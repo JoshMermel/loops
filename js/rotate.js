@@ -9,7 +9,7 @@
 // Because the rotation is logical (not CSS-only), column/row labels (A.. across top, 1.. down left),
 // directional hints in js/explain.js, Auto-X, Auto-Shade, and drag gestures all remain 100% consistent,
 // while localStorage saves stay in canonical base orientation.
-import { compile, puzzleHash } from './logic.js';
+import { compile, puzzleHash, legacyPuzzleHash } from './logic.js';
 import { rotateSlitherCW } from './variants/slitherlink.js';
 import { rotateMidloopCW } from './variants/midloop.js';
 import { rotateCastleCW } from './variants/castlewall.js';
@@ -17,6 +17,7 @@ import { rotateCorralCW } from './variants/corral.js';
 import { numFacesOf } from './marks.js';
 
 export const MIN_PX = 26;
+export const FIT_MIN_PX = 14;
 export const MAX_PX = 48;
 
 /** Rotate a 4-bit direction mask (bits 0=U, 1=R, 2=D, 3=L) 90° clockwise. */
@@ -67,6 +68,7 @@ export function rotatePuzzleCW(P) {
     tier: P.tier,
     score: P.score,
     hashKey: puzzleHash(P),
+    legacyHashKey: legacyPuzzleHash(P),
   });
 }
 
@@ -167,7 +169,10 @@ export function chooseLayout(baseRows, baseCols, availW, availH, override = null
     const fitsW = pxW >= MIN_PX;
     const fitsH = pxH >= MIN_PX;
     const raw = fitsH ? Math.min(pxW, pxH) : pxW;
-    const px = Math.max(MIN_PX, Math.min(MAX_PX, Math.floor(raw)));
+    // Shrink below MIN_PX when needed so boards don't clip horizontally off narrow screens
+    const px = fitsW
+      ? Math.max(MIN_PX, Math.min(MAX_PX, Math.floor(raw)))
+      : Math.max(FIT_MIN_PX, Math.floor(pxW));
     return { px, pxW, pxH, fitsW, fitsH, fitsBoth: fitsW && fitsH };
   };
 
@@ -178,7 +183,9 @@ export function chooseLayout(baseRows, baseCols, availW, availH, override = null
   if (override !== null) return { rotated: !!override, px: override ? b.px : a.px };
 
   let rotated = false;
-  if (!b.fitsW) {
+  if (!a.fitsW && !b.fitsW) {
+    rotated = baseCols > baseRows;
+  } else if (!b.fitsW) {
     rotated = false;
   } else if (!a.fitsW) {
     rotated = true;

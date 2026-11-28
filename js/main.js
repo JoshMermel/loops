@@ -1,6 +1,6 @@
 // App controller: books, deep links, marks, undo/redo, persistence, Correct-so-far, Hint, Browse, Settings, Print.
 import {
-  compile, parseCsv, puzzleHash, isSolved, decodeSolution, WHITE, BLACK,
+  compile, parseCsv, puzzleHash, legacyPuzzleHash, isSolved, decodeSolution, WHITE, BLACK,
 } from './logic.js';
 import { TIER_INFO, beyondHints } from './rating.js';
 import { computeHint, advanceHint, checkMarksAgainstSolution } from './hintstep.js';
@@ -25,11 +25,28 @@ import {
 } from './offline.js';
 
 const $ = (id) => document.getElementById(id);
+const MAX_REMEMBER_FILE_CHARS = 512 * 1024;
+const MAX_HISTORY_PUZZLES = 30;
+let saveWarningShown = false;
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
-  set(k, v) { try { localStorage.setItem(k, v); } catch { /* ignore */ } },
+  set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } },
   del(k) { try { localStorage.removeItem(k); } catch { /* ignore */ } },
 };
+function persistProgress(k, v) {
+  if (store.set(k, v)) return true;
+  // Evict any cached imported CSV so temporary file books never block progress saves
+  if (store.get('loops_file_book') !== null) {
+    store.del('loops_file_book');
+    if (store.set(k, v)) return true;
+  }
+  if (!saveWarningShown) {
+    saveWarningShown = true;
+    toast('Could not save progress — browser storage is full.');
+  }
+  return false;
+}
+const sessionHistory = new Map();
 
 const state = {
   books: [],
@@ -474,11 +491,27 @@ function updateButtons() {
 // ------------------------------------------------------------ persistence
 
 const saveKey = (P) => `loops_save_${puzzleHash(P)}`;
-const hasSave = (P) => store.get(saveKey(P)) !== null;
+const legacySaveKey = (P) => `loops_save_${legacyPuzzleHash(P)}`;
+const parseSavedFor = (P, raw) => {
+  if (!raw) return null;
+  try {
+    const s = JSON.parse(raw);
+    const expectedEdges = P.numEdges || 2 * P.rows * P.cols;
+    return s && s.e && s.e.length === expectedEdges ? s : null;
+  } catch { return null; }
+};
+const hasSave = (P) => (
+  store.get(saveKey(P)) !== null || parseSavedFor(P, store.get(legacySaveKey(P))) !== null
+);
+const isPuzzleSolved = (P, solved) => solved.has(puzzleHash(P)) || solved.has(legacyPuzzleHash(P));
 
 function save() {
   const baseP = state.baseP, m = state.marks;
-  if (isPristine(m)) { store.del(saveKey(baseP)); return; }
+  if (isPristine(m)) {
+    store.del(saveKey(baseP));
+    if (parseSavedFor(baseP, store.get(legacySaveKey(baseP)))) store.del(legacySaveKey(baseP));
+    return;
+  }
   const canon = state.rotated ? unrotateMarksCW(baseP, state.rotP, m) : m;
   const payload = {
     e: Array.from(canon.edges).join(''),
@@ -490,13 +523,13 @@ function save() {
     payload.g = Array.from(canon.grays).join('');
     payload.ag = Array.from(canon.autoG).join('');
   }
-  store.set(saveKey(baseP), JSON.stringify(payload));
+  persistProgress(saveKey(baseP), JSON.stringify(payload));
 }
 
 function load(P) {
   try {
-    const s = JSON.parse(store.get(saveKey(P)) || 'null');
-    if (s && s.e && s.e.length === P.numEdges) {
+    const s = parseSavedFor(P, store.get(saveKey(P))) || parseSavedFor(P, store.get(legacySaveKey(P)));
+    if (s) {
       const m = emptyMarks(P);
       for (let x = 0; x < P.numEdges; x++) m.edges[x] = P.edgeA[x] >= 0 ? +s.e[x] : 0;
       if (s.ae && s.ae.length === P.numEdges) {
@@ -540,7 +573,7 @@ const bookSolvedMap = () => {
 function recordBookSolved(book) {
   if (!book) return;
   const solved = solvedSet();
-  const n = book.puzzles.filter((p) => solved.has(puzzleHash(p))).length;
+  const n = book.puzzles.filter((p) => isPuzzleSolved(p, solved)).length;
   const map = bookSolvedMap();
   map[book.id] = n;
   store.set('loops_book_solved', JSON.stringify(map));
@@ -551,7 +584,7 @@ function markSolved() {
   const set = solvedSet();
   if (set.has(h)) return;
   set.add(h);
-  store.set('loops_solved', JSON.stringify([...set]));
+  persistProgress('loops_solved', JSON.stringify([...set]));
   recordBookSolved(state.book);
 }
 
@@ -791,11 +824,27 @@ function showInfo() {
   info.title = P.tier && TIER_INFO[P.tier] ? `${P.tier}: ${TIER_INFO[P.tier].blurb}` : '';
 }
 
+function stashSessionHistory() {
+  if (!state.baseP) return;
+  const key = puzzleHash(state.baseP);
+  sessionHistory.delete(key);
+  if (!state.undo.length && !state.redo.length) return;
+  const toCanon = state.rotated ? (m) => unrotateMarksCW(state.baseP, state.rotP, m) : cloneMarks;
+  sessionHistory.set(key, {
+    undo: state.undo.map(toCanon),
+    redo: state.redo.map(toCanon),
+  });
+  while (sessionHistory.size > MAX_HISTORY_PUZZLES) {
+    sessionHistory.delete(sessionHistory.keys().next().value);
+  }
+}
+
 function openPuzzle(idx) {
   const book = state.book;
   if (!book || !book.puzzles.length) return;
   if (board.gesture) board.cancel();
   flushAuto();
+  stashSessionHistory();
   idx = Math.max(0, Math.min(Math.trunc(idx) || 0, book.puzzles.length - 1));
   state.idx = idx;
   const raw = book.puzzles[idx];
@@ -818,8 +867,15 @@ function openPuzzle(idx) {
   state.P = state.rotated ? state.rotP : baseP;
   const canonMarks = load(baseP);
   state.marks = state.rotated ? rotateMarksCW(baseP, state.rotP, canonMarks) : canonMarks;
-  state.undo = [];
-  state.redo = [];
+  const savedHist = sessionHistory.get(puzzleHash(baseP));
+  if (savedHist) {
+    const fromCanon = state.rotated ? (m) => rotateMarksCW(baseP, state.rotP, m) : cloneMarks;
+    state.undo = savedHist.undo.map(fromCanon);
+    state.redo = savedHist.redo.map(fromCanon);
+  } else {
+    state.undo = [];
+    state.redo = [];
+  }
   state.hint = null;
   state.solved = isSolved(state.P, state.marks.edges);
 
@@ -855,7 +911,15 @@ async function openBook(bookId, idx = 0) {
   openPuzzle(idx);
 }
 
-function rememberFileBook(name, text) { store.set('loops_file_book', JSON.stringify({ name, text })); }
+function rememberFileBook(name, text) {
+  if (text.length > MAX_REMEMBER_FILE_CHARS) {
+    store.del('loops_file_book');
+    return false;
+  }
+  const ok = store.set('loops_file_book', JSON.stringify({ name, text }));
+  if (!ok) store.del('loops_file_book');
+  return ok;
+}
 function restoreFileBook() {
   try {
     const f = JSON.parse(store.get('loops_file_book') || 'null');
@@ -937,10 +1001,9 @@ function renderBrowse() {
   const book = state.book;
   if (!book) return;
   const solved = solvedSet();
-  const hashes = book.puzzles.map((P) => puzzleHash(P));
   const grid = $('browse-grid');
   grid.textContent = '';
-  const doneCount = hashes.filter((h) => solved.has(h)).length;
+  const doneCount = book.puzzles.filter((P) => isPuzzleSolved(P, solved)).length;
   $('browse-summary').textContent = `${book.name}: ${doneCount} of ${book.puzzles.length} solved`;
 
   const TIER_ORDER = ['Beginner', 'Medium', 'Hard', 'Expert', 'Expert+ (beyond hints)'];
@@ -977,7 +1040,7 @@ function renderBrowse() {
       grid.append(head);
       sectionNodes.push({ label: sec, el: head });
     }
-    const done = solved.has(hashes[i]), started = !done && store.get(`loops_save_${hashes[i]}`) !== null;
+    const done = isPuzzleSolved(P, solved), started = !done && hasSave(P);
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'browse-tile' + (done ? ' bt-solved' : started ? ' bt-in-progress' : '') + (i === state.idx ? ' bt-current' : '');
@@ -1016,7 +1079,7 @@ function renderBrowse() {
 const browseModal = setupModal('browse-modal', 'browse-btn', renderBrowse);
 $('browse-jump-btn').addEventListener('click', () => {
   const solved = solvedSet();
-  const next = state.book && state.book.puzzles.findIndex((P) => !solved.has(puzzleHash(P)));
+  const next = state.book && state.book.puzzles.findIndex((P) => !isPuzzleSolved(P, solved));
   browseModal.close();
   if (next >= 0) openPuzzle(next); else toast('You have solved every puzzle in this book!');
 });
@@ -1426,6 +1489,9 @@ clearBtn.addEventListener('click', () => {
       .filter((k) => k.startsWith('loops_save_') || k === 'loops_solved' || k === 'loops_book_solved')
       .forEach((k) => localStorage.removeItem(k));
   } catch { /* ignore */ }
+  sessionHistory.clear();
+  state.undo = [];
+  state.redo = [];
   disarmClear();
   if (state.P) openPuzzle(state.idx);
   toast('Saved progress cleared.');
@@ -1458,7 +1524,7 @@ function renderOfflineStatus(status) {
   offlineActions.hidden = !status.enabled;
   offlineRefreshBtn.disabled = offlineBusy || navigator.onLine === false;
   if (!status.enabled) {
-    offlineDesc.textContent = `Save the app and ${count} (~15 MB) to play without internet`;
+    offlineDesc.textContent = `Save the app and ${count} (~7 MB download, ~25 MB stored) to play without internet`;
   } else if (status.total === 0) {
     offlineDesc.textContent = 'Ready offline';
   } else if (status.cached >= status.total) {
@@ -1592,12 +1658,13 @@ $('csv-file').addEventListener('change', async (e) => {
     return;
   }
   if (!puzzles.length) { toast('No puzzles found in that file.'); return; }
-  rememberFileBook(f.name, text);
+  const remembered = rememberFileBook(f.name, text);
   const id = `file:${f.name}`;
   state.books = state.books.filter((b) => b.id !== id);
   state.books.push({ id, name: f.name, puzzles, count: puzzles.length });
   settingsModal.close();
-  openBook(id, 0);
+  await openBook(id, 0);
+  if (!remembered) toast(`Loaded "${f.name}" for this session only (too large to save across reloads).`);
 });
 
 // ---- Print booklet modal

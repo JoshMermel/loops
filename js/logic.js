@@ -1528,9 +1528,8 @@ export function symmetryKey(p) {
   return best;
 }
 
-/** Orientation-specific short stable hash of size + clues (+ slither / midloop / castle / fullBoard / voids / givens), for localStorage save keys. */
-export function puzzleHash(p) {
-  if (p.hashKey) return p.hashKey;
+/** Canonical orientation-specific key string of size + clues (+ variants / fullBoard / voids / givens). */
+function puzzleHashInput(p) {
   const sorted = [...p.clues].sort((a, b) => (a.r * p.cols + a.c) - (b.r * p.cols + b.c));
   const sortedS = p.slither && p.slither.length
     ? [...p.slither].sort((a, b) => (a.r * (p.cols - 1) + a.c) - (b.r * (p.cols - 1) + b.c))
@@ -1554,8 +1553,28 @@ export function puzzleHash(p) {
   const body = (p.fullBoard || sortedS || sortedM || sortedC || sortedK || sortedV || sortedG)
     ? puzzleCluesToString({ fullBoard: p.fullBoard, voids: sortedV || [], clues: sorted, slither: sortedS || [], midloop: sortedM || [], castle: sortedC || [], corral: sortedK || [], givens: sortedG || [] })
     : cluesToString(sorted);
-  const s = `${p.rows}x${p.cols}|${body}`;
+  return `${p.rows}x${p.cols}|${body}`;
+}
+
+/** Legacy 32-bit DJB2 puzzle hash (for reading pre-v2 localStorage keys during migration). */
+export function legacyPuzzleHash(p) {
+  if (p.legacyHashKey) return p.legacyHashKey;
+  const s = puzzleHashInput(p);
   let h = 5381;
   for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
   return h.toString(36);
+}
+
+/** Orientation-specific 64-bit stable hash of size + clues (+ variants / fullBoard / voids / givens), for localStorage save keys. */
+export function puzzleHash(p) {
+  if (p.hashKey) return p.hashKey;
+  const s = puzzleHashInput(p);
+  let h1 = 5381;
+  let h2 = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s.charCodeAt(i);
+    h1 = ((h1 * 33) ^ ch) >>> 0;
+    h2 = Math.imul(h2 ^ ch, 16777619) >>> 0;
+  }
+  return h1.toString(36).padStart(7, '0') + h2.toString(36).padStart(7, '0');
 }

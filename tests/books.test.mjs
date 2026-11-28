@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { compile, parseCsv, isSolved, WHITE, BLACK } from '../js/logic.js';
+import { compile, parseCsv, isSolved, puzzleHash, legacyPuzzleHash, WHITE, BLACK } from '../js/logic.js';
 import { computeHint, checkMarksAgainstSolution } from '../js/hintstep.js';
 import { reconcileAutoGray } from '../js/marks.js';
 
@@ -19,6 +19,8 @@ test('manifest.json matches every shipped CSV file, count, and section hierarchy
 
   const ids = new Set();
   const files = new Set();
+  const seenHashes = new Map();
+  let prevCollA = null, prevCollB = null;
   for (const b of manifest.books) {
     assert.equal(ids.has(b.id), false, `duplicate book id ${b.id}`);
     assert.equal(files.has(b.file), false, `duplicate book file ${b.file}`);
@@ -28,6 +30,16 @@ test('manifest.json matches every shipped CSV file, count, and section hierarchy
     assert.ok(fs.existsSync(full), `missing book file ${b.file}`);
     const ps = parseCsv(fs.readFileSync(full, 'utf8'));
     assert.equal(ps.length, b.count, `manifest count mismatch for ${b.id}`);
+    if (b.id === '16x16-medium') prevCollA = ps[213];
+    if (b.id === 'midloop-10x16-expert') prevCollB = ps[81];
+    if (!b.hidden) {
+      for (let i = 0; i < ps.length; i++) {
+        const h = puzzleHash(ps[i]);
+        const prev = seenHashes.get(h);
+        assert.equal(prev, undefined, `puzzleHash collision ${h} between ${prev} and ${b.id}#${i + 1}`);
+        seenHashes.set(h, `${b.id}#${i + 1}`);
+      }
+    }
     if (!b.hidden) {
       const g = manifest.groups.find((x) => x.name === b.group);
       assert.ok(g, `book ${b.id} references unknown group "${b.group}"`);
@@ -55,6 +67,13 @@ test('manifest.json matches every shipped CSV file, count, and section hierarchy
     for (const subName of Object.keys(g.subs || {})) {
       assert.ok(visible.some((b) => b.group === g.name && b.sub === subName), `empty manifest sub "${g.name}/${subName}"`);
     }
+  }
+
+  // Regression check: former 32-bit DJB2 collision pair now has distinct 64-bit hashes while legacy hash stays compatible
+  if (prevCollA && prevCollB) {
+    assert.equal(legacyPuzzleHash(prevCollA), 'n4uvj5');
+    assert.equal(legacyPuzzleHash(prevCollB), 'n4uvj5');
+    assert.notEqual(puzzleHash(prevCollA), puzzleHash(prevCollB));
   }
 });
 

@@ -19,8 +19,11 @@
   <link rel="manifest" href="manifest.webmanifest">
   <script>
     (function () {
-      var dark = false;
-      try { dark = localStorage.getItem('loops_dark') === '1'; } catch (e) {}
+      var saved = null;
+      try { saved = localStorage.getItem('loops_dark'); } catch (e) {}
+      var dark = saved !== null
+        ? saved === '1'
+        : Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
       document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
       var meta = document.querySelector('meta[name="theme-color"]');
       if (meta) meta.setAttribute('content', dark ? '#1a1a1a' : '#1976d2');
@@ -495,7 +498,7 @@
             <label class="settings-row" id="offline-row">
               <div class="settings-row-text">
                 <span class="settings-label">Offline play</span>
-                <span class="settings-desc" id="offline-desc">Save the app and all puzzle books (~15 MB) to play without internet</span>
+                <span class="settings-desc" id="offline-desc">Save the app and all puzzle books (~7 MB download, ~25 MB stored) to play without internet</span>
               </div>
               <div class="toggle-switch">
                 <input type="checkbox" id="setting-offline" role="switch">

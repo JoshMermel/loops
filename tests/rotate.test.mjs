@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { compile, parseCsv, decodeSolution, encodeSolution, solve, isSolved, puzzleHash } from '../js/logic.js';
+import { compile, parseCsv, decodeSolution, encodeSolution, solve, isSolved, puzzleHash, legacyPuzzleHash } from '../js/logic.js';
 import { facesFromSolvedLoop, numFacesOf, reconcileAutoX, reconcileAutoShade } from '../js/marks.js';
 import { computeHint } from '../js/hintstep.js';
 import { rotatePuzzleCW, rotateMarksCW, unrotateMarksCW, chooseLayout } from '../js/rotate.js';
@@ -19,6 +19,7 @@ test('rotatePuzzleCW produces a valid rotated puzzle with matching solution and 
   assert.equal(rotP.cols, baseP.rows);
   assert.equal(rotP.clues.length, baseP.clues.length);
   assert.equal(puzzleHash(rotP), puzzleHash(baseP));
+  assert.equal(legacyPuzzleHash(rotP), legacyPuzzleHash(baseP));
 
   const sol = decodeSolution(rotP, rotP.solution);
   assert.equal(isSolved(rotP, sol.e), true);
@@ -139,6 +140,12 @@ test('chooseLayout auto-rotates tall boards on landscape screens without horizon
   // Manual override respected on non-square boards, ignored on square boards
   assert.deepEqual(chooseLayout(20, 6, 1340, 580, false), { rotated: false, px: 28 });
   assert.deepEqual(chooseLayout(16, 16, 1340, 580, true), { rotated: false, px: 35 });
+
+  // Narrow phone screens (375px -> availW 351; 320px -> availW 296): shrink below MIN_PX to avoid clipping
+  assert.deepEqual(chooseLayout(16, 16, 351, 500), { rotated: false, px: 21 });
+  assert.deepEqual(chooseLayout(16, 16, 296, 500), { rotated: false, px: 17 });
+  assert.deepEqual(chooseLayout(24, 16, 351, 500), { rotated: false, px: 21 });
+  assert.deepEqual(chooseLayout(16, 24, 351, 500), { rotated: true, px: 21 });
 });
 
 test('rotatePuzzleCW rotates shaped board voids cleanly and preserves exact solution', () => {

@@ -1133,7 +1133,12 @@ export class Board {
   }
 
   down(e) {
-    if (!this.P || this.gesture || (e.button !== 0 && e.button !== 2)) return;
+    if (!this.P) return;
+    if (this.gesture) {
+      if (e.pointerType === 'touch' && e.pointerId !== this.gesture.id) this.cancel();
+      return;
+    }
+    if ((e.pointerType === 'touch' && e.isPrimary === false) || (e.button !== 0 && e.button !== 2)) return;
     const c = this.coordsFromEvent(e);
     const hit = c ? hitTestCoords(this.P, c.gx, c.gy) : null;
     if (!hit) return;

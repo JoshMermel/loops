@@ -143,7 +143,7 @@ button.ghost { background: transparent; }
 
 /* ---- Board SVG (scoped to #board / .help-fig so screen styles never leak into #print-root) ---- */
 .board-wrap { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-#board { margin: 0 auto; touch-action: none; user-select: none; -webkit-user-select: none; }
+#board { margin: 0 auto; touch-action: pinch-zoom; user-select: none; -webkit-user-select: none; }
 #board svg { width: 100%; height: auto; display: block; }
 #board .board-bg { fill: var(--cell-bg); stroke: var(--border-light); stroke-width: 1.5; }
 #board.solved .board-bg { stroke: var(--color-solved); stroke-width: 2.5; }
