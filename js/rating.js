@@ -815,6 +815,30 @@ function findSamePathExits(P, st, opts) {
   return out;
 }
 
+/** Check whether turning all edges in `closeEdges` ON would leave any variant clue unsatisfied. */
+function unsatisfiedOnCloseEdges(P, st, closeEdges) {
+  if (!closeEdges.length) return null;
+  if (!P.hasSlither && !P.hasMidloop && !P.hasCastle && !P.hasCorral) return null;
+  const e = st.e;
+  const lastIdx = closeEdges.length - 1;
+  const prev = new Int8Array(lastIdx);
+  for (let i = 0; i < lastIdx; i++) {
+    prev[i] = e[closeEdges[i]];
+    e[closeEdges[i]] = E_ON;
+  }
+  const lastX = closeEdges[lastIdx];
+  const slFace = firstUnsatisfiedSlitherOnClose(P, st, lastX);
+  const midIdx = slFace >= 0 ? -1 : firstUnsatisfiedMidloopOnClose(P, st, lastX);
+  const castleIdx = (slFace >= 0 || midIdx >= 0) ? -1 : firstUnsatisfiedCastleOnClose(P, st, lastX);
+  const corralIdx = (slFace >= 0 || midIdx >= 0 || castleIdx >= 0) ? -1 : firstUnsatisfiedCorralOnClose(P, st, lastX);
+  for (let i = 0; i < lastIdx; i++) e[closeEdges[i]] = prev[i];
+  if (slFace >= 0) return { slitherFace: slFace };
+  if (midIdx >= 0) return { midIdx };
+  if (castleIdx >= 0) return { castleIdx };
+  if (corralIdx >= 0) return { corralIdx };
+  return null;
+}
+
 function findClosingCell(P, st, opts) {
   const { find, size, loopCount, cycleRoot } = onComponents(P, st, opts);
   if (cycleRoot >= 0) return [];
@@ -828,11 +852,14 @@ function findClosingCell(P, st, opts) {
     }
     if (exits.length !== 2) continue;
     const ra = find(exits[0][1]), rb = find(exits[1][1]);
-    if (ra === rb && size[ra] >= 2 && size[ra] < loopCount) {
-      out.push({
-        sets: [['c', i, OFF], ['e', exits[0][0], E_OFF], ['e', exits[1][0], E_OFF]],
-        info: { cell: i, a: exits[0][1], b: exits[1][1] },
-      });
+    if (ra === rb && size[ra] >= 2) {
+      const unsat = size[ra] < loopCount ? null : unsatisfiedOnCloseEdges(P, st, [exits[0][0], exits[1][0]]);
+      if (size[ra] < loopCount || unsat) {
+        out.push({
+          sets: [['c', i, OFF], ['e', exits[0][0], E_OFF], ['e', exits[1][0], E_OFF]],
+          info: { cell: i, a: exits[0][1], b: exits[1][1], ...(unsat || {}) },
+        });
+      }
     }
   }
   return out;
@@ -1242,7 +1269,18 @@ function findCorridorNoEarlyClose(P, st, opts) {
     };
     visited[start] = 1;
     const w1 = walk(exitsOf[start][0][0], exitsOf[start][0][1]);
-    if (w1.closed) continue;
+    if (w1.closed) {
+      const cells = [start, ...w1.cells];
+      const edges = w1.edges;
+      const unsat = loopCount > 0 ? null : unsatisfiedOnCloseEdges(P, st, edges);
+      if (loopCount > 0 || unsat) {
+        const sets = [];
+        for (const c of cells) sets.push(['c', c, OFF]);
+        for (const x of edges) sets.push(['e', x, E_OFF]);
+        out.push({ sets, info: { cells, edges, closed: true, ...(unsat || {}) } });
+      }
+      continue;
+    }
     const w2 = walk(exitsOf[start][1][0], exitsOf[start][1][1]);
     if (w2.closed) continue;
     const cells = [...w1.cells.reverse(), start, ...w2.cells];
@@ -1250,12 +1288,14 @@ function findCorridorNoEarlyClose(P, st, opts) {
     const t1 = w1.term, t2 = w2.term;
     if (t1 === t2 || onCount(P, st, t1) !== 1 || onCount(P, st, t2) !== 1) continue;
     const ra = find(t1);
-    if (ra !== find(t2) || size[ra] < 2 || size[ra] >= loopCount) continue;
+    if (ra !== find(t2) || size[ra] < 2) continue;
     const edges = [...w1.edges.reverse(), ...w2.edges];
+    const unsat = size[ra] < loopCount ? null : unsatisfiedOnCloseEdges(P, st, edges);
+    if (size[ra] >= loopCount && !unsat) continue;
     const sets = [];
     for (const c of cells) sets.push(['c', c, OFF]);
     for (const x of edges) sets.push(['e', x, E_OFF]);
-    out.push({ sets, info: { cells, edges, a: t1, b: t2 } });
+    out.push({ sets, info: { cells, edges, a: t1, b: t2, ...(unsat || {}) } });
   }
   return out;
 }
@@ -2290,7 +2330,9 @@ export const RULES = [
   defRule({ id: 'boxStrand', tier: 'Medium', weight: 20, find: findBoxStrand, label: 'closing two active corners of a 2×2 square cannot seal off both escapes of an open end on the opposite side' }),
 
   // Hard (circle-diagonal shading, global topology, and short single-thread lookahead)
-  defRule({ id: 'corridorNoEarlyClose', tier: 'Hard', weight: 30, find: findCorridorNoEarlyClose, label: 'a forced multi-cell corridor joining the two ends of one path would close the loop early' }),
+  defRule({ id: 'corridorNoEarlyClose', tier: 'Hard', weight: 30, find: findCorridorNoEarlyClose, label: 'a forced multi-cell corridor joining the two ends of one path (or forming an isolated closed ring) would close the loop early' }),
+  ...CASTLE_RULES.filter((r) => r.tier === 'Hard').map((r) => defRule({ ...r, castleOnly: true })),
+  ...CORRAL_RULES.filter((r) => r.tier === 'Hard').map((r) => defRule({ ...r, corralOnly: true })),
   defRule({ id: 'checkerParity', tier: 'Hard', weight: 36, fullBoardOnly: true, find: findChecker(false), label: 'checkerboard light/dark dot counts in a full-board region force its exit segments' }),
   defRule({ id: 'faceCircle', tier: 'Hard', weight: 38, find: (P, st, o) => (!P.clueCells.length && P.hasSlither ? [] : findFaceCircle(P, st, o)), extra: extraFaceCircle, label: 'advanced inside/outside shading (white-circle or Mid-loop diagonals, black 3-to-1 corners, or relative coloring) forces an edge' }),
   defRule({ id: 'faceSlither', tier: 'Hard', weight: 30, slitherOnly: true, find: findFaceSlither, extra: extraFaceCircle, label: 'inside/outside shading around numbered Slitherlink squares (and circles on hybrids) forces an edge' }),

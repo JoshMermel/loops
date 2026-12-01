@@ -1014,3 +1014,30 @@ export function explainMidloopStep(P, { rule, info, targets }, helpers) {
       return null;
   }
 }
+
+export const midloopVariant = {
+  id: 'midloop',
+  name: 'Mid-loop',
+  active: (P) => Boolean(P && P.hasMidloop),
+  stateKey: 'midloopState',
+  helpCardId: 'help-card-midloop',
+  helpClause: 'passing straight through the midpoint of every teal Mid-loop dot',
+  guideAnchor: '#variant-midloop',
+  hintClueLabel: 'the Mid-loop dot',
+  hasHintClue: (P, rule, roles) => Boolean(
+    P && P.hasMidloop
+    && (rule.startsWith('mid') || (roles && roles.clue && roles.clue.some((i) => P.midloopAtCell[i] >= 0))),
+  ),
+  compile: compileMidloop,
+  serialize: serializeMidloop,
+  parseToken: parseMidloopToken,
+  symmetry: symmetryMidloop,
+  rotateCW: rotateMidloopCW,
+  isSatisfied: isMidloopSatisfied,
+  propagateClue: propagateMidloopDot,
+  clueStates: midloopStates,
+  autoX: autoXMidloop,
+  rules: MIDLOOP_RULES,
+  explain: explainMidloopStep,
+  describeChainStep: describeMidloopChainStep,
+};

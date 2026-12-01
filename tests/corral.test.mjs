@@ -5,6 +5,7 @@ import {
   parseCsv, toCsv, symmetryKey, puzzleHash, decodeSolution,
 } from '../js/logic.js';
 import { rate, RULES, applySets } from '../js/rating.js';
+import { explainStep } from '../js/explain.js';
 import { corralStates, earlyLoopEdges } from '../js/clues.js';
 import { computeHint } from '../js/hintstep.js';
 import { applyAutoShade, applyAutoX, reconcileAutoShade, shadeConflicts, FACE_IN, FACE_OUT } from '../js/marks.js';
@@ -438,4 +439,78 @@ test('generatePuzzle supports corral pure and all 5 hybrids with mutual necessit
     const svg = boardSvg(p, sol);
     assert.ok(svg.includes('corral-print-badge') && svg.includes('corral-print-num'), `${style} print SVG missing Corral badges`);
   }
+});
+
+test('Corral named Hard rules (generalized corralSeparate connCap, corralCorridor, corralCapPinch) fire accurately with clean explanations', () => {
+  // 1. Generalized corralSeparate (connCap): 5 at (0,0) and 3 at (0,2) in a 5x5 vertex (4x4 square) board.
+  //    (0,0) and (0,2) CAN connect (minSpan = 3 <= 3), BUT even if connected, the 3 at (0,2) caps (0,0)'s
+  //    right reach at capConn = 3 - 0 - 1 - 0 = 2 (instead of 3), dropping totalMax from 7 to 6 ->
+  //    actually set (0,0) n=6! With right capped at 2 and down max 3, totalMax = 1+2+3 = 6 ->
+  //    (0,0) MUST extend all 3 squares DOWN!
+  const Pcc = compile({
+    name: 'ksep_conn',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    corral: [{ r: 0, c: 0, n: 6 }, { r: 0, c: 2, n: 3 }],
+  });
+  const stCc = initialState(Pcc);
+  const sepRule = RULES.find((r) => r.id === 'corralSeparate');
+  const ccHits = sepRule.find(Pcc, stCc);
+  const down0 = Pcc.corral[0].rays[2][0];
+  const hitCc = ccHits.find((h) => h.sets.some(([k, x, v]) => k === 'e' && x === down0 && v === E_OFF));
+  assert.ok(hitCc && hitCc.info.connCap === true, 'generalized corralSeparate must cap reach even when clues can connect');
+  const expCc = explainStep(Pcc, { rule: 'corralSeparate', sets: hitCc.sets, info: hitCc.info });
+  assert.ok(expCc.text.includes('Even if') && expCc.faces.clue.length === 2);
+
+  // 2. corralCorridor (overshoot -> E_ON): 2 at face (0,0) on 4x4 vertices (3x3 squares), with top/left border
+  //    drawn and bottom/right of (0,0) still open; isolate vertex (1,1) as a 2-exit corner whose ONLY 2 exits
+  //    are the right edge (0,1)-(1,1) and bottom edge (1,0)-(1,1) of face (0,0) by crossing out (1,1)-(1,2) and (1,1)-(2,1).
+  //    Wait: if both exits of (1,1) are E_OFF, (0,0) sees right + down (at least 1+1+1 = 3 > 2)!
+  //    So the 2-exit corridor through (1,1) MUST be E_ON!
+  const Pcorr = compile({
+    name: 'kcorr',
+    rows: 4,
+    cols: 4,
+    clues: [],
+    corral: [{ r: 0, c: 0, n: 2 }],
+  });
+  const stCorr = initialState(Pcorr);
+  // Make vertex (1,1) a 2-exit corridor corner with exits U=(0,1)-(1,1) and L=(1,0)-(1,1)
+  stCorr.e[Pcorr.ed[(1 * 4 + 1) * 4 + 1]] = E_OFF; // R
+  stCorr.e[Pcorr.ed[(1 * 4 + 1) * 4 + 2]] = E_OFF; // D
+  const corrRule = RULES.find((r) => r.id === 'corralCorridor');
+  assert.ok(corrRule, 'corralCorridor must be registered in RULES');
+  const corrHits = corrRule.find(Pcorr, stCorr);
+  const ovHit = corrHits.find((h) => h.info.mode === 'overshoot');
+  assert.ok(ovHit, 'corralCorridor must detect the 2-exit overshoot corridor at (1,1)');
+  assert.equal(ovHit.info.val, E_ON);
+  const expCorr = explainStep(Pcorr, { rule: 'corralCorridor', sets: ovHit.sets, info: ovHit.info });
+  assert.ok(expCorr.text.includes('two-exit corridor') && expCorr.nudgeRoles.area.includes(5));
+
+  // 3. corralCapPinch (doubleCap -> E_ON): on 4x4 vertices (3x3 squares),
+  //    clue A = 2 at (0,0) and clue B = 2 at (1,1).
+  //    Suppose (0,0) has top/left borders ON and right=(0,1)-(1,1) UNKNOWN, down=(1,0)-(1,1) UNKNOWN,
+  //    and (1,1) has bottom=(2,1)-(2,2) OFF and right=(1,2)-(2,2) OFF? Even simpler:
+  //    Put A = 2 at (1,1) and B = 2 at (0,0).
+  //    If crossing out A's bottom edge x=(2,1)-(2,2) pushes A to totalMin=2, A MUST cap BOTH
+  //    top=(1,1)-(1,2) = ON and left=(1,1)-(2,1) = ON! Those two caps meet at vertex (1,1) (degree 2!),
+  //    crossing out (0,1)-(1,1) and (1,0)-(1,1) — which opens B=(0,0) to see >= 3 squares (> 2)!
+  //    Therefore x = (2,1)-(2,2) MUST be E_ON!
+  const Pcp = compile({
+    name: 'kcp_double',
+    rows: 4,
+    cols: 4,
+    clues: [],
+    corral: [{ r: 0, c: 0, n: 2 }, { r: 1, c: 1, n: 2 }],
+  });
+  const stCp = initialState(Pcp);
+  const xBot = Pcp.faceEdges[(1 * 3 + 1) * 4 + 2]; // bottom edge of face (1,1): (2,1)-(2,2)
+  const cpRule = RULES.find((r) => r.id === 'corralCapPinch');
+  assert.ok(cpRule, 'corralCapPinch must be registered in RULES');
+  const cpHits = cpRule.find(Pcp, stCp);
+  const hitBot = cpHits.find((h) => h.sets.some(([k, x, v]) => k === 'e' && x === xBot && v === E_ON));
+  assert.ok(hitBot && hitBot.info.mode === 'doubleCap', 'corralCapPinch must catch doubleCap corner collision');
+  const expCp = explainStep(Pcp, { rule: 'corralCapPinch', sets: hitBot.sets, info: hitBot.info });
+  assert.ok(expCp.text.includes('cap its sightline') && expCp.faces.clue.length === 2);
 });

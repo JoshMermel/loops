@@ -529,6 +529,17 @@
         <div class="settings-list">
           <div class="settings-row">
             <div class="settings-row-text">
+              <span class="settings-label">Back up progress</span>
+              <span class="settings-desc">Export solved and in-progress puzzles to a JSON file, or merge a backup back in.</span>
+            </div>
+            <div class="settings-actions">
+              <button type="button" id="export-progress-btn">Export…</button>
+              <button type="button" id="import-progress-btn">Import…</button>
+              <input type="file" id="progress-file" accept=".json,application/json" hidden>
+            </div>
+          </div>
+          <div class="settings-row">
+            <div class="settings-row-text">
               <span class="settings-label">Clear saves</span>
               <span class="settings-desc">Erases your progress on every puzzle in this browser. Settings are kept.</span>
             </div>

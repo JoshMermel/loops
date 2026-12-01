@@ -11,6 +11,7 @@
 // Works standalone or composed with Masyu, Slitherlink, Mid-loop, Castle Wall, Hamilton cycle,
 // givens, and Swiss cheese voids.
 
+const UNKNOWN = 0, OFF = 1, LOOP = 2;
 const E_UNKNOWN = 0, E_ON = 1, E_OFF = 2;
 const DR = [-1, 0, 1, 0];
 const DC = [0, 1, 0, -1];
@@ -656,10 +657,6 @@ function scanSameLineCorral(P, e, outMask, dirtyCorrals, onAction, precomp = fal
   const fe = P.faceEdges;
   const fc = P.cols - 1;
   const faceExt = P.faceExterior || null;
-  const useMin = precomp ? propMin : slMin;
-  const useMax = precomp ? propMax : slMax;
-  const useJump = precomp ? propJump : slJump;
-
   const otherSrc = (s1, s2, self) => (s1 >= 0 && s1 !== self ? s1 : (s2 >= 0 && s2 !== self ? s2 : -1));
 
   const processAxis = (groups, isRow) => {
@@ -706,6 +703,9 @@ function scanSameLineCorral(P, e, outMask, dirtyCorrals, onAction, precomp = fal
               fillStatsSlot(corral[line[start + ri]], e, outMask, slMin, slMax, slJump, slTotMin, slTotMax, ri);
             }
           }
+          const useMin = precomp ? propMin : slMin;
+          const useMax = precomp ? propMax : slMax;
+          const useJump = precomp ? propJump : slJump;
 
           const firstCi = line[start], lastCi = line[end];
           const first = corral[firstCi], last = corral[lastCi];
@@ -826,9 +826,6 @@ function scanSameLineCorral(P, e, outMask, dirtyCorrals, onAction, precomp = fal
  */
 function scanSeparateCorral(P, e, outMask, dirtyCorrals, onAction, precomp = false) {
   const corral = P.corral;
-  const useMin = precomp ? propMin : slMin;
-  const useMax = precomp ? propMax : slMax;
-  const useTotMax = precomp ? propTotMax : slTotMax;
 
   const processAxis = (groups, isRow) => {
     const posDir = isRow ? 1 : 2;
@@ -851,6 +848,9 @@ function scanSeparateCorral(P, e, outMask, dirtyCorrals, onAction, precomp = fal
           fillStatsSlot(corral[line[i]], e, outMask, slMin, slMax, slJump, slTotMin, slTotMax, i);
         }
       }
+      const useMin = precomp ? propMin : slMin;
+      const useMax = precomp ? propMax : slMax;
+      const useTotMax = precomp ? propTotMax : slTotMax;
 
       for (let i = 0; i < len; i++) {
         const ciA = line[i];
@@ -861,7 +861,7 @@ function scanSeparateCorral(P, e, outMask, dirtyCorrals, onAction, precomp = fal
         const aMinNeg = useMin[bA + negDir], aMaxNeg = useMax[bA + negDir];
         const aPerp = useMin[bA + perpA] + useMin[bA + perpB];
 
-        let bestPosCap = aMaxPos, posBlocker = -1;
+        let bestPosCap = aMaxPos, posBlocker = -1, posConn = false;
         for (let j = i + 1; j < len; j++) {
           const ciB = line[j];
           const krB = corral[ciB];
@@ -874,11 +874,16 @@ function scanSeparateCorral(P, e, outMask, dirtyCorrals, onAction, precomp = fal
           if (minSpan + aPerp > krA.n || minSpan + bPerp > krB.n) {
             const cap = dist - 1 - bMinNeg;
             if (cap < 0) return false;
-            if (cap < bestPosCap) { bestPosCap = cap; posBlocker = ciB; }
+            if (cap < bestPosCap) { bestPosCap = cap; posBlocker = ciB; posConn = false; }
+          } else {
+            // Even if A and B connect, B's count bounds their shared axis span:
+            // vis_pos(A) + 1 + aMinNeg + bPerp <= krB.n  ==>  vis_pos(A) <= krB.n - bPerp - 1 - aMinNeg
+            const capConn = krB.n - bPerp - 1 - aMinNeg;
+            if (capConn < bestPosCap) { bestPosCap = capConn; posBlocker = ciB; posConn = true; }
           }
         }
 
-        let bestNegCap = aMaxNeg, negBlocker = -1;
+        let bestNegCap = aMaxNeg, negBlocker = -1, negConn = false;
         for (let j = i - 1; j >= 0; j--) {
           const ciB = line[j];
           const krB = corral[ciB];
@@ -891,7 +896,10 @@ function scanSeparateCorral(P, e, outMask, dirtyCorrals, onAction, precomp = fal
           if (minSpan + aPerp > krA.n || minSpan + bPerp > krB.n) {
             const cap = dist - 1 - bMinPos;
             if (cap < 0) return false;
-            if (cap < bestNegCap) { bestNegCap = cap; negBlocker = ciB; }
+            if (cap < bestNegCap) { bestNegCap = cap; negBlocker = ciB; negConn = false; }
+          } else {
+            const capConn = krB.n - bPerp - 1 - aMinPos;
+            if (capConn < bestNegCap) { bestNegCap = capConn; negBlocker = ciB; negConn = true; }
           }
         }
 
@@ -905,13 +913,13 @@ function scanSeparateCorral(P, e, outMask, dirtyCorrals, onAction, precomp = fal
         if (posBlocker >= 0 && bestPosCap === aMinPos) {
           const x = krA.rays[posDir][bestPosCap];
           if (x >= 0 && e[x] === E_UNKNOWN) {
-            if (!onAction(x, E_ON, { ci: ciA, ci2: posBlocker, dir: posDir, blockDir: posDir, axis: axisName, mode: 'cap' })) return false;
+            if (!onAction(x, E_ON, { ci: ciA, ci2: posBlocker, dir: posDir, blockDir: posDir, axis: axisName, mode: 'cap', connCap: posConn })) return false;
           }
         }
         if (negBlocker >= 0 && bestNegCap === aMinNeg) {
           const x = krA.rays[negDir][bestNegCap];
           if (x >= 0 && e[x] === E_UNKNOWN) {
-            if (!onAction(x, E_ON, { ci: ciA, ci2: negBlocker, dir: negDir, blockDir: negDir, axis: axisName, mode: 'cap' })) return false;
+            if (!onAction(x, E_ON, { ci: ciA, ci2: negBlocker, dir: negDir, blockDir: negDir, axis: axisName, mode: 'cap', connCap: negConn })) return false;
           }
         }
 
@@ -921,12 +929,13 @@ function scanSeparateCorral(P, e, outMask, dirtyCorrals, onAction, precomp = fal
           if (need <= useMin[bA + d]) continue;
           const blk = (d === posDir ? negBlocker : d === negDir ? posBlocker : (posBlocker >= 0 ? posBlocker : negBlocker));
           const blkDir = blk === posBlocker ? posDir : negDir;
+          const blkConn = blk === posBlocker ? posConn : negConn;
           if (blk < 0) continue;
           const ray = krA.rays[d];
           for (let s = 0; s < need; s++) {
             const x = ray[s];
             if (x >= 0 && e[x] === E_UNKNOWN) {
-              if (!onAction(x, E_OFF, { ci: ciA, ci2: blk, dir: d, blockDir: blkDir, axis: axisName, mode: 'extend', need })) return false;
+              if (!onAction(x, E_OFF, { ci: ciA, ci2: blk, dir: d, blockDir: blkDir, axis: axisName, mode: 'extend', need, connCap: blkConn })) return false;
             }
           }
         }
@@ -1421,7 +1430,7 @@ function findCorralSeparate(P, st) {
         corralIdx: info.ci, corralIdx2: info.ci2,
         face: kr1.f, face2: kr2.f, n: kr1.n, n2: kr2.n,
         dir: info.dir, blockDir: info.blockDir, axis: info.axis,
-        mode: info.mode, need: info.need, val,
+        mode: info.mode, need: info.need, val, connCap: Boolean(info.connCap),
       },
     });
     return true;
@@ -1469,6 +1478,425 @@ function findCorralParityBound(P, st) {
   return out;
 }
 
+/**
+ * Hard Rule: Corral Forced Corridor (`corralCorridor`).
+ * A chain (or ring) of empty 2-exit vertices couples all of its edges to take the same state
+ * (all E_ON or all E_OFF). If setting the whole corridor E_OFF overshoots a Corral clue
+ * (or breaks collinear clue separation), the entire corridor must be E_ON; if setting it E_ON
+ * starves a Corral clue (or splits adjacent Corral clues), the entire corridor must be E_OFF.
+ */
+function findCorralCorridor(P, st) {
+  if (!P.hasCorral) return [];
+  const { N, ed, nb, edgeA, edgeB, corral, _ekOff: ekOff, _ekData: ekData, faceEdges: fe, corralAt } = P;
+  const fr = P.rows - 1, fc = P.cols - 1;
+  const faceExt = P.faceExterior || null;
+  const e = st.e, cell = st.cell;
+
+  const onDeg = new Uint8Array(N);
+  const exList = P._krEdgeX;
+  for (let i = 0; i < exList.length; i++) {
+    const x = exList[i];
+    if (e[x] === E_ON) { onDeg[edgeA[x]]++; onDeg[edgeB[x]]++; }
+  }
+
+  const isCorr = new Uint8Array(N);
+  const exitsOf = new Array(N);
+  for (let i = 0; i < N; i++) {
+    if (cell[i] !== UNKNOWN || onDeg[i] !== 0) continue;
+    const i4 = i * 4;
+    let e0 = -1, n0 = -1, e1 = -1, n1 = -1, cnt = 0;
+    for (let d = 0; d < 4; d++) {
+      const x = ed[i4 + d];
+      if (x < 0 || e[x] !== E_UNKNOWN) continue;
+      const v = nb[i4 + d];
+      if (cell[v] === OFF || onDeg[v] >= 2) continue;
+      if (cnt === 0) { e0 = x; n0 = v; }
+      else if (cnt === 1) { e1 = x; n1 = v; }
+      cnt++;
+    }
+    if (cnt === 2) {
+      isCorr[i] = 1;
+      exitsOf[i] = [[e0, n0], [e1, n1]];
+    }
+  }
+
+  const visited = new Uint8Array(N);
+  const dirty = new Uint8Array(corral.length);
+  const out = [];
+
+  for (let start = 0; start < N; start++) {
+    if (!isCorr[start] || visited[start]) continue;
+    const walk = (firstEdge, firstNbr) => {
+      const cells = [], edges = [firstEdge];
+      let prev = start, cur = firstNbr;
+      while (isCorr[cur]) {
+        if (cur === start) return { closed: true, cells, edges };
+        visited[cur] = 1;
+        cells.push(cur);
+        const [a, b] = exitsOf[cur];
+        const next = a[1] === prev ? b : a;
+        edges.push(next[0]);
+        prev = cur;
+        cur = next[1];
+      }
+      return { closed: false, cells, edges };
+    };
+    visited[start] = 1;
+    const w1 = walk(exitsOf[start][0][0], exitsOf[start][0][1]);
+    let cells, edges;
+    if (w1.closed) {
+      cells = [start, ...w1.cells];
+      edges = w1.edges;
+    } else {
+      const w2 = walk(exitsOf[start][1][0], exitsOf[start][1][1]);
+      cells = [...w1.cells.reverse(), start, ...w2.cells];
+      edges = [...w1.edges.reverse(), ...w2.edges];
+    }
+    if (edges.length < 2) continue;
+
+    // Gather Corral clues touched by any edge of this corridor
+    const touched = [];
+    for (let i = 0; i < edges.length; i++) {
+      const x = edges[i];
+      for (let j = ekOff[x], end = ekOff[x + 1]; j < end; j++) {
+        const ci = ekData[j];
+        if (!dirty[ci]) { dirty[ci] = 1; touched.push(ci); }
+      }
+    }
+    if (!touched.length) continue;
+
+    // 1. Test corridor = ALL E_OFF
+    for (let i = 0; i < edges.length; i++) e[edges[i]] = E_OFF;
+    let offHit = null;
+    for (let ti = 0; ti < touched.length; ti++) {
+      const ci = touched[ti];
+      const kr = corral[ci];
+      const f4 = kr.f * 4;
+      for (let d = 0; d < 4; d++) {
+        const bx = fe[f4 + d];
+        if (bx < 0 || e[bx] !== E_OFF) continue;
+        const nr = kr.r + DR[d], nc = kr.c + DC[d];
+        if (nr < 0 || nr >= fr || nc < 0 || nc >= fc || (faceExt && faceExt[nr * fc + nc])) {
+          offHit = { corralIdx: ci, face: kr.f, n: kr.n, mode: 'border' };
+          break;
+        }
+      }
+      if (offHit) break;
+      const rs = rayStatsInto(kr, e, null, RS0);
+      if (rs.totalMin > kr.n) {
+        offHit = { corralIdx: ci, face: kr.f, n: kr.n, got: rs.totalMin, mode: 'overshoot' };
+        break;
+      }
+    }
+    if (!offHit && !scanSeparateCorral(P, e, null, dirty, null)) {
+      const ci0 = touched[0];
+      offHit = { corralIdx: ci0, face: corral[ci0].f, n: corral[ci0].n, mode: 'separate' };
+    }
+    for (let i = 0; i < edges.length; i++) e[edges[i]] = E_UNKNOWN;
+
+    if (offHit) {
+      for (let ti = 0; ti < touched.length; ti++) dirty[touched[ti]] = 0;
+      out.push({
+        sets: edges.map((x) => ['e', x, E_ON]),
+        info: { ...offHit, cells, edges, val: E_ON },
+      });
+      continue;
+    }
+
+    // 2. Test corridor = ALL E_ON
+    for (let i = 0; i < edges.length; i++) e[edges[i]] = E_ON;
+    let onHit = null;
+    for (let ti = 0; ti < touched.length; ti++) {
+      const ci = touched[ti];
+      const kr = corral[ci];
+      const f4 = kr.f * 4;
+      for (let d = 0; d < 4; d++) {
+        const bx = fe[f4 + d];
+        if (bx < 0 || e[bx] !== E_ON) continue;
+        const nr = kr.r + DR[d], nc = kr.c + DC[d];
+        if (nr >= 0 && nr < fr && nc >= 0 && nc < fc && corralAt[nr * fc + nc] >= 0) {
+          onHit = { corralIdx: ci, face: kr.f, n: kr.n, mode: 'split' };
+          break;
+        }
+      }
+      if (onHit) break;
+      const rs = rayStatsInto(kr, e, null, RS0);
+      if (rs.totalMax < kr.n) {
+        onHit = { corralIdx: ci, face: kr.f, n: kr.n, max: rs.totalMax, mode: 'starve' };
+        break;
+      }
+    }
+    for (let i = 0; i < edges.length; i++) e[edges[i]] = E_UNKNOWN;
+    for (let ti = 0; ti < touched.length; ti++) dirty[touched[ti]] = 0;
+
+    if (onHit) {
+      const sets = [];
+      for (const c of cells) sets.push(['c', c, OFF]);
+      for (const x of edges) sets.push(['e', x, E_OFF]);
+      out.push({ sets, info: { ...onHit, cells, edges, val: E_OFF } });
+    }
+  }
+  return out;
+}
+
+/**
+ * Hard Rule: Corral Cap Pinch (`corralCapPinch`).
+ * Two 1-step cap-collision patterns around Corral clues:
+ *  - `doubleCap`: crossing out a frontier ray edge `x` of clue A forces A to close off
+ *    one or more caps whose degree-2 corner(s) cross out exits that break another clue B
+ *    (or strand/overfill a corner) -> `x = E_ON`.
+ *  - `capCollision` / `deadEndPinch`: drawing an edge `y` at a degree-1 vertex crosses out
+ *    its other exit(s) (and any 1-hop dead end), either directly overshooting a clue or
+ *    forcing clue A to close a cap that meets `y` / another line at degree 2 and breaks clue B
+ *    -> `y = E_OFF`.
+ */
+function findCorralCapPinch(P, st) {
+  if (!P.hasCorral) return [];
+  const { N, ed, nb, edgeA, edgeB, corral, _ekOff: ekOff, _ekData: ekData, faceEdges: fe } = P;
+  const fr = P.rows - 1, fc = P.cols - 1;
+  const faceExt = P.faceExterior || null;
+  const e = st.e, cell = st.cell;
+
+  const baseDeg = new Uint8Array(N);
+  const exList = P._krEdgeX;
+  for (let i = 0; i < exList.length; i++) {
+    const x = exList[i];
+    if (e[x] === E_ON) { baseDeg[edgeA[x]]++; baseDeg[edgeB[x]]++; }
+  }
+
+  const out = [];
+  const seenKey = new Set();
+  const undo = [];
+  const degDeltas = [];
+  const setTemp = (x, val) => {
+    if (e[x] !== E_UNKNOWN) return false;
+    e[x] = val;
+    undo.push(x);
+    if (val === E_ON) {
+      const a = edgeA[x], b = edgeB[x];
+      baseDeg[a]++; baseDeg[b]++;
+      degDeltas.push(a, b);
+    }
+    return true;
+  };
+  const restore = () => {
+    while (degDeltas.length) baseDeg[degDeltas.pop()]--;
+    while (undo.length) e[undo.pop()] = E_UNKNOWN;
+  };
+
+  // Helper: check if any vertex in `verts` exceeded degree 2 or became stranded, and apply
+  // `fullCell` at any newly degree-2 vertex, returning `{ broke, extraOff }`.
+  const propagateVerts = (verts, extraOff) => {
+    for (let i = 0; i < verts.length; i++) {
+      const v = verts[i];
+      const dOn = baseDeg[v];
+      if (dOn > 2) return { kind: 'branch', vert: v };
+      const v4 = v * 4;
+      if (dOn === 2) {
+        for (let d = 0; d < 4; d++) {
+          const ux = ed[v4 + d];
+          if (ux >= 0 && e[ux] === E_UNKNOWN) {
+            setTemp(ux, E_OFF);
+            extraOff.push(ux);
+          }
+        }
+      } else if (dOn === 1 || cell[v] === LOOP) {
+        let avail = dOn;
+        for (let d = 0; d < 4; d++) {
+          const ux = ed[v4 + d];
+          if (ux >= 0 && e[ux] === E_UNKNOWN && cell[nb[v4 + d]] !== OFF && baseDeg[nb[v4 + d]] < 2) avail++;
+        }
+        if (avail < 2) return { kind: 'stranded', vert: v };
+      }
+    }
+    return null;
+  };
+
+  const checkCorralsTouchedBy = (edgesList) => {
+    const checked = new Set();
+    for (let i = 0; i < edgesList.length; i++) {
+      const ox = edgesList[i];
+      for (let j = ekOff[ox], end = ekOff[ox + 1]; j < end; j++) {
+        const ci = ekData[j];
+        if (checked.has(ci)) continue;
+        checked.add(ci);
+        const kr = corral[ci];
+        const f4 = kr.f * 4;
+        for (let d = 0; d < 4; d++) {
+          const bx = fe[f4 + d];
+          if (bx < 0 || e[bx] !== E_OFF) continue;
+          const nr = kr.r + DR[d], nc = kr.c + DC[d];
+          if (nr < 0 || nr >= fr || nc < 0 || nc >= fc || (faceExt && faceExt[nr * fc + nc])) {
+            return { kind: 'border', ci, face: kr.f, n: kr.n };
+          }
+        }
+        const rs = rayStatsInto(kr, e, null, RS0);
+        if (rs.totalMin > kr.n) return { kind: 'overshoot', ci, face: kr.f, n: kr.n, got: rs.totalMin };
+      }
+    }
+    return null;
+  };
+
+  // Mode A: doubleCap / capStrand (x = E_OFF on clue A's frontier -> A caps -> corner breaks clue B or strands)
+  const frontEdges = [-1, -1, -1, -1];
+  for (let ciA = 0; ciA < corral.length; ciA++) {
+    const krA = corral[ciA];
+    const rs0 = rayStatsInto(krA, e, null, RS0);
+    if (rs0.totalMin > krA.n || rs0.totalMax < krA.n) continue;
+    for (let d = 0; d < 4; d++) {
+      const fx = krA.rays[d][rs0.minV[d]];
+      frontEdges[d] = fx === undefined ? -1 : fx;
+    }
+    for (let d = 0; d < 4; d++) {
+      const x = frontEdges[d];
+      if (x < 0 || e[x] !== E_UNKNOWN) continue;
+      if (seenKey.has(x * 3 + E_ON)) continue;
+
+      setTemp(x, E_OFF);
+      const rs1 = rayStatsInto(krA, e, null, RS1);
+      let hit = null;
+      if (rs1.totalMin <= krA.n) {
+        const caps = [];
+        const capVerts = [];
+        for (let d2 = 0; d2 < 4; d2++) {
+          if (d2 === d) continue;
+          if (rs1.jump[d2] > 0 && rs1.totalMin + rs1.jump[d2] > krA.n) {
+            const z = krA.rays[d2][rs1.minV[d2]];
+            if (z !== undefined && z >= 0 && e[z] === E_UNKNOWN) {
+              setTemp(z, E_ON);
+              caps.push(z);
+              capVerts.push(edgeA[z], edgeB[z]);
+            }
+          }
+        }
+        if (caps.length) {
+          const extraOff = [];
+          const vBroke = propagateVerts(capVerts, extraOff);
+          if (vBroke) {
+            hit = { edge: x, corralIdx: ciA, face: krA.f, n: krA.n, vert: vBroke.vert, mode: vBroke.kind };
+          } else if (extraOff.length) {
+            const cBroke = checkCorralsTouchedBy(extraOff);
+            if (cBroke) {
+              hit = {
+                edge: x, corralIdx: ciA, face: krA.f, n: krA.n,
+                corralIdx2: cBroke.ci, face2: cBroke.face, n2: cBroke.n,
+                got: cBroke.got, mode: 'doubleCap',
+              };
+            }
+          }
+        }
+      }
+      restore();
+      if (hit) {
+        seenKey.add(x * 3 + E_ON);
+        out.push({ sets: [['e', x, E_ON]], info: hit });
+      }
+    }
+  }
+
+  // Mode B: capCollision & deadEndPinch (y = E_ON at deg-1 vertex -> forcedOff (+ 1-hop deadEnd) -> breaks clue or triggers cap collision)
+  const edgeVisited = new Set();
+  for (let v = 0; v < N; v++) {
+    if (baseDeg[v] !== 1) continue;
+    const v4 = v * 4;
+    for (let d = 0; d < 4; d++) {
+      const y = ed[v4 + d];
+      if (y < 0 || e[y] !== E_UNKNOWN || edgeVisited.has(y)) continue;
+      edgeVisited.add(y);
+      if (seenKey.has(y * 3 + E_OFF)) continue;
+
+      setTemp(y, E_ON);
+      const forcedOff = [];
+      const a = edgeA[y], b = edgeB[y];
+      const vBroke0 = propagateVerts([a, b], forcedOff);
+      let hit = null;
+      if (!vBroke0 && forcedOff.length) {
+        // 1-hop dead-end cascade from forcedOff
+        const deadOff = [];
+        for (let fi = 0; fi < forcedOff.length; fi++) {
+          const ox = forcedOff[fi];
+          const oa = edgeA[ox], ob = edgeB[ox];
+          for (let wi = 0; wi < 2; wi++) {
+            const w = wi === 0 ? oa : ob;
+            if (cell[w] !== UNKNOWN || baseDeg[w] !== 0) continue;
+            const w4 = w * 4;
+            let lastX = -1, uCnt = 0;
+            for (let wd = 0; wd < 4; wd++) {
+              const ux = ed[w4 + wd];
+              if (ux >= 0 && e[ux] === E_UNKNOWN && cell[nb[w4 + wd]] !== OFF && baseDeg[nb[w4 + wd]] < 2) {
+                lastX = ux; uCnt++;
+              }
+            }
+            if (uCnt === 1 && lastX >= 0) {
+              setTemp(lastX, E_OFF);
+              deadOff.push(lastX);
+            }
+          }
+        }
+        if (deadOff.length) {
+          const dBroke = checkCorralsTouchedBy(deadOff);
+          if (dBroke) {
+            hit = { edge: y, corralIdx: dBroke.ci, face: dBroke.face, n: dBroke.n, got: dBroke.got, mode: 'deadEndPinch' };
+          }
+        }
+        if (!hit) {
+          const allOff = deadOff.length ? [...forcedOff, ...deadOff] : forcedOff;
+          const touchedA = new Set();
+          for (let i = 0; i < allOff.length; i++) {
+            const ox = allOff[i];
+            for (let j = ekOff[ox], end = ekOff[ox + 1]; j < end; j++) touchedA.add(ekData[j]);
+          }
+          for (const ciA of touchedA) {
+            const krA = corral[ciA];
+            const rs1 = rayStatsInto(krA, e, null, RS1);
+            if (rs1.totalMin > krA.n) continue; // already handled by corralWallCap
+            const caps = [];
+            const capVerts = [];
+            const markLen = undo.length;
+            const degMark = degDeltas.length;
+            for (let d2 = 0; d2 < 4; d2++) {
+              if (rs1.jump[d2] > 0 && rs1.totalMin + rs1.jump[d2] > krA.n) {
+                const z = krA.rays[d2][rs1.minV[d2]];
+                if (z !== undefined && z >= 0 && e[z] === E_UNKNOWN) {
+                  setTemp(z, E_ON);
+                  caps.push(z);
+                  capVerts.push(edgeA[z], edgeB[z]);
+                }
+              }
+            }
+            if (caps.length) {
+              const extraOff = [];
+              const vBroke = propagateVerts(capVerts, extraOff);
+              if (vBroke) {
+                hit = { edge: y, corralIdx: ciA, face: krA.f, n: krA.n, vert: vBroke.vert, mode: 'capCollisionStrand' };
+              } else if (extraOff.length) {
+                const cBroke = checkCorralsTouchedBy(extraOff);
+                if (cBroke) {
+                  hit = {
+                    edge: y, corralIdx: ciA, face: krA.f, n: krA.n,
+                    corralIdx2: cBroke.ci, face2: cBroke.face, n2: cBroke.n,
+                    got: cBroke.got, mode: 'capCollision',
+                  };
+                }
+              }
+            }
+            while (degDeltas.length > degMark) baseDeg[degDeltas.pop()]--;
+            while (undo.length > markLen) e[undo.pop()] = E_UNKNOWN;
+            if (hit) break;
+          }
+        }
+      }
+      restore();
+      if (hit) {
+        seenKey.add(y * 3 + E_OFF);
+        out.push({ sets: [['e', y, E_OFF]], info: hit });
+      }
+    }
+  }
+
+  return out;
+}
+
 export const CORRAL_RULES = [
   {
     id: 'corralEdge',
@@ -1503,7 +1931,7 @@ export const CORRAL_RULES = [
     tier: 'Medium',
     weight: 14,
     find: findCorralSeparate,
-    label: 'two Corral numbers in the same row or column that would exceed one of their counts if connected must be separated by a fence, capping reach toward each other',
+    label: 'two Corral numbers in the same row or column bound each other’s reach along that line, forcing extensions or a separating fence',
   },
   {
     id: 'corralParityBound',
@@ -1511,6 +1939,20 @@ export const CORRAL_RULES = [
     weight: 15,
     find: findCorralParityBound,
     label: 'Outside squares block a Corral number’s sightline, forcing it to extend further in the other directions',
+  },
+  {
+    id: 'corralCorridor',
+    tier: 'Hard',
+    weight: 32,
+    find: findCorralCorridor,
+    label: 'a forced corridor of two-exit corners must be all fence or all open, and one choice breaks a Corral number’s sightline',
+  },
+  {
+    id: 'corralCapPinch',
+    tier: 'Hard',
+    weight: 34,
+    find: findCorralCapPinch,
+    label: 'a Corral number’s forced fence cap collides at a corner (or dead-end cascade) and breaks a neighboring Corral number',
   },
 ];
 
@@ -1670,6 +2112,10 @@ export function describeCorralChainStep(P, s, { faceName, edgeName }) {
       return `the ${info.n} at ${fn} cannot connect to the ${info.n2} at ${faceName(P, info.face2)}, forcing its ${DIR_WORD[info.dir]} sightline`;
     case 'corralParityBound':
       return `Outside shading caps the ${info.n} at ${fn}, forcing it to extend ${DIR_WORD[info.dir]}`;
+    case 'corralCorridor':
+      return `the forced corridor next to the ${info.n} at ${fn} must be ${info.val === E_ON ? 'drawn' : 'crossed out'} to keep its sightline valid`;
+    case 'corralCapPinch':
+      return `avoiding a fence-cap collision around the ${info.n} at ${fn} forces ${edgeName ? edgeName(P, info.edge) : 'that edge'}`;
     default:
       return null;
   }
@@ -1763,6 +2209,13 @@ export function explainCorralStep(P, step, helpers) {
         };
       }
       const bWord = DIR_WORD[info.blockDir];
+      if (info.connCap) {
+        return {
+          nudge: `Check how far the ${info.n} at ${fn} can reach ${bWord} past the ${info.n2} at ${f2}.`,
+          text: `Even if the ${info.n} at ${fn} connects to the ${info.n2} at ${f2} ${bWord}, the ${info.n2} limits that shared ${info.axis} span, capping ${fn}'s ${bWord} reach and forcing it to extend ${dirWord} — ${marks}.`,
+          faces,
+        };
+      }
       return {
         nudge: `Check whether the ${info.n} at ${fn} can reach the ${info.n2} at ${f2} ${bWord}.`,
         text: `The ${info.n} at ${fn} cannot connect to the ${info.n2} at ${f2} ${bWord} without exceeding a clue count, capping its ${bWord} reach and forcing it to extend ${dirWord} — ${marks}.`,
@@ -1777,6 +2230,73 @@ export function explainCorralStep(P, step, helpers) {
         faces,
       };
     }
+    case 'corralCorridor': {
+      const faces = { in: [info.face], out: [], clue: [info.face], focus: [], anchored: true };
+      if (info.cells && roles) {
+        roles.area.push(...info.cells);
+        nudgeRoles.area.push(...info.cells);
+      }
+      const cText = info.cells && cellName && joinList
+        ? joinList(info.cells.map((v) => cellName(P, v)))
+        : 'those corners';
+      if (info.val === E_ON) {
+        const why = info.mode === 'separate'
+          ? `make collinear Corral clues around ${fn} incompatible`
+          : info.mode === 'border'
+            ? `open the Corral square ${fn} to the board border`
+            : `let the ${info.n} at ${fn} see at least ${info.got} squares (> ${info.n})`;
+        return {
+          nudge: `Trace the forced two-exit corridor (${cText}) next to the ${info.n} at ${fn} — check what happens if none of it is drawn.`,
+          text: `The two-exit corridor (${cText}) must be either all fence or all open; leaving it open would ${why}, so the whole corridor must be drawn — ${marks}.`,
+          faces,
+        };
+      }
+      const why = info.mode === 'split'
+        ? `separate adjacent Corral clues at ${fn}`
+        : `cut the ${info.n} at ${fn} down to at most ${info.max} squares (< ${info.n})`;
+      return {
+        nudge: `Trace the forced two-exit corridor (${cText}) next to the ${info.n} at ${fn} — check what happens if it is drawn.`,
+        text: `The two-exit corridor (${cText}) must be either all fence or all open; drawing it would ${why}, so the whole corridor is off — ${marks}.`,
+        faces,
+      };
+    }
+    case 'corralCapPinch': {
+      const clueList = info.face2 !== undefined && info.face2 >= 0 ? [info.face, info.face2] : [info.face];
+      const faces = { in: clueList, out: [], clue: clueList, focus: [], anchored: true };
+      const en = edgeName ? edgeName(P, info.edge) : 'that segment';
+      if (info.vert !== undefined && info.vert >= 0 && roles) {
+        roles.focus.push(info.vert);
+        nudgeRoles.focus.push(info.vert);
+      }
+      if (info.mode === 'deadEndPinch') {
+        return {
+          nudge: `Check the dead-end cascade from ${en} toward the ${info.n} at ${fn}.`,
+          text: `Drawing ${en} completes degree 2 and forces a dead-end cross that opens the ${info.n} at ${fn} past ${info.n} — ${marks}.`,
+          faces,
+        };
+      }
+      const f2 = info.face2 !== undefined && info.face2 >= 0 ? faceName(P, info.face2) : '';
+      if (info.mode === 'doubleCap') {
+        return {
+          nudge: `Check what happens to the ${info.n2} at ${f2} if ${en} is crossed out and the ${info.n} at ${fn} must cap its other directions.`,
+          text: `Crossing out ${en} forces the ${info.n} at ${fn} to cap its sightline, filling a corner whose cross opens the ${info.n2} at ${f2} past ${info.n2} — ${marks}.`,
+          faces,
+        };
+      }
+      if (info.mode === 'capCollision') {
+        return {
+          nudge: `Check what happens when drawing ${en} forces the ${info.n} at ${fn} to cap into a corner beside the ${info.n2} at ${f2}.`,
+          text: `Drawing ${en} forces the ${info.n} at ${fn} to cap its sightline into a degree-2 corner, whose cross opens the ${info.n2} at ${f2} past ${info.n2} — ${marks}.`,
+          faces,
+        };
+      }
+      const vn = info.vert !== undefined && info.vert >= 0 && cellName ? cellName(P, info.vert) : 'a corner';
+      return {
+        nudge: `Check what happens at ${vn} when the ${info.n} at ${fn} is forced to cap its sightline.`,
+        text: `The opposite choice on ${en} forces the ${info.n} at ${fn} to cap its sightline and ${info.mode === 'branch' ? 'branch' : 'strand the loop'} at ${vn} — ${marks}.`,
+        faces,
+      };
+    }
     default:
       return null;
   }
@@ -1786,6 +2306,12 @@ export const corralVariant = {
   id: 'corral',
   name: 'Corral',
   active: (P) => Boolean(P && P.hasCorral),
+  stateKey: 'corralState',
+  helpCardId: 'help-card-corral',
+  helpClause: 'keeping every circled Corral number strictly <b>inside</b> (matching its visible inside square count)',
+  guideAnchor: '#variant-corral',
+  hintClueLabel: null,
+  hasHintClue: null,
   compile: compileCorral,
   serialize: serializeCorral,
   parseToken: parseCorralToken,

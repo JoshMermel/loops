@@ -1,0 +1,185 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { compile, parseCsv } from '../js/logic.js';
+import { VARIANTS, activeVariants, variantById } from '../js/variants/index.js';
+import { buildHelpModel, hintClueLabel } from '../js/helptext.js';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+
+test('VARIANTS registry has complete, unique descriptors in priority order', () => {
+  assert.deepEqual(VARIANTS.map((v) => v.id), ['corral', 'castlewall', 'midloop', 'slitherlink']);
+
+  const seenState = new Set();
+  const seenCard = new Set();
+  const seenAnchor = new Set();
+  for (const v of VARIANTS) {
+    assert.equal(variantById(v.id), v);
+    assert.equal(typeof v.name, 'string');
+    assert.equal(typeof v.active, 'function');
+    assert.equal(typeof v.compile, 'function');
+    assert.equal(typeof v.serialize, 'function');
+    assert.equal(typeof v.parseToken, 'function');
+    assert.equal(typeof v.symmetry, 'function');
+    assert.equal(typeof v.rotateCW, 'function');
+    assert.equal(typeof v.isSatisfied, 'function');
+    assert.equal(typeof v.clueStates, 'function');
+    assert.equal(typeof v.autoX, 'function');
+    assert.ok(Array.isArray(v.rules) && v.rules.length > 0);
+    assert.equal(typeof v.explain, 'function');
+    assert.equal(typeof v.describeChainStep, 'function');
+
+    assert.equal(typeof v.stateKey, 'string');
+    assert.equal(seenState.has(v.stateKey), false, `duplicate stateKey ${v.stateKey}`);
+    seenState.add(v.stateKey);
+
+    assert.equal(typeof v.helpCardId, 'string');
+    assert.equal(seenCard.has(v.helpCardId), false, `duplicate helpCardId ${v.helpCardId}`);
+    seenCard.add(v.helpCardId);
+
+    assert.equal(typeof v.helpClause, 'string');
+    assert.ok(v.helpClause.length > 10);
+
+    assert.equal(typeof v.guideAnchor, 'string');
+    assert.ok(v.guideAnchor.startsWith('#variant-'));
+    assert.equal(seenAnchor.has(v.guideAnchor), false, `duplicate guideAnchor ${v.guideAnchor}`);
+    seenAnchor.add(v.guideAnchor);
+  }
+  assert.equal(variantById('nonexistent'), null);
+  assert.deepEqual(activeVariants(null), []);
+});
+
+test('buildHelpModel locks cards, controls, guideHref priority, and intro clauses across all 32 shipped clue combinations (plus null)', () => {
+  // Null (pre-load default Masyu help)
+  const mNull = buildHelpModel(null);
+  assert.equal(mNull.introHtml, 'Draw <b>one single closed loop</b> along the grid lines visiting every circle, with no crossings or branches. Empty intersections are optional.');
+  assert.equal(mNull.guideHref, 'docs/how_to_solve.html');
+  assert.deepEqual(mNull.cards, {
+    'help-card-white': true,
+    'help-card-black': true,
+    'help-card-slither': false,
+    'help-card-midloop': false,
+    'help-card-castle': false,
+    'help-card-corral': false,
+    'help-card-gray': false,
+    'help-card-full': false,
+    'help-card-voids': false,
+  });
+  assert.equal(mNull.fullCard, null);
+  assert.deepEqual(mNull.controls, { 'help-ctrl-gray': false, 'help-ctrl-voids': false });
+
+  // Scan every distinct clue-type combo in data/
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'data', 'manifest.json'), 'utf8'));
+  const combos = new Map();
+  for (const b of manifest.books) {
+    const rows = parseCsv(fs.readFileSync(path.join(root, b.file), 'utf8'));
+    for (const raw of rows) {
+      const key = [
+        raw.clues && raw.clues.length ? 'C' : '-',
+        raw.clues && raw.clues.some((c) => c.t === 'G') ? 'G' : '-',
+        raw.slither && raw.slither.length ? 'S' : '-',
+        raw.midloop && raw.midloop.length ? 'M' : '-',
+        raw.castle && raw.castle.length ? 'W' : '-',
+        raw.corral && raw.corral.length ? 'K' : '-',
+        raw.fullBoard ? 'F' : '-',
+        raw.givens && raw.givens.some((g) => g.v === 1) ? 'L' : '-',
+        raw.givens && raw.givens.some((g) => g.v === 0) ? 'X' : '-',
+        raw.voids && raw.voids.length ? 'V' : '-',
+      ].join('');
+      if (!combos.has(key)) combos.set(key, raw);
+    }
+  }
+  assert.ok(combos.size >= 32, `expected >= 32 distinct combos, found ${combos.size}`);
+
+  for (const [key, raw] of combos.entries()) {
+    const P = compile({ ...raw });
+    const m = buildHelpModel(P);
+    const hasClues = Boolean(P.clues && P.clues.length > 0);
+    const hasGray = Boolean(P.grays && P.grays.length > 0);
+    const isFull = Boolean(P.fullBoard);
+    const hasGivens = Boolean(P.hasGivens);
+    const hasPlainVoids = Boolean(P.voids && P.voids.length > 0);
+
+    // Card visibility must match exact active rulesets
+    assert.equal(m.cards['help-card-white'], hasClues, `${key} white card`);
+    assert.equal(m.cards['help-card-black'], hasClues, `${key} black card`);
+    assert.equal(m.cards['help-card-slither'], Boolean(P.hasSlither), `${key} slither card`);
+    assert.equal(m.cards['help-card-midloop'], Boolean(P.hasMidloop), `${key} midloop card`);
+    assert.equal(m.cards['help-card-castle'], Boolean(P.hasCastle), `${key} castle card`);
+    assert.equal(m.cards['help-card-corral'], Boolean(P.hasCorral), `${key} corral card`);
+    assert.equal(m.cards['help-card-gray'], hasGray, `${key} gray card`);
+    assert.equal(m.cards['help-card-full'], isFull, `${key} full card`);
+    assert.equal(m.cards['help-card-voids'], hasPlainVoids, `${key} voids card`);
+
+    // Controls visibility
+    assert.equal(m.controls['help-ctrl-gray'], hasGray, `${key} gray control`);
+    assert.equal(m.controls['help-ctrl-voids'], hasPlainVoids, `${key} voids control`);
+
+    // Exact guide link priority: Corral -> Castle Wall -> Mid-loop -> Slitherlink -> Gray -> Full -> Swiss -> ''
+    const expectedHash = P.hasCorral ? '#variant-corral'
+      : P.hasCastle ? '#variant-castlewall'
+      : P.hasMidloop ? '#variant-midloop'
+      : P.hasSlither ? '#variant-slitherlink'
+      : hasGray ? '#variant-gray'
+      : isFull ? '#variant-full'
+      : hasPlainVoids ? '#variant-swiss'
+      : '';
+    assert.equal(m.guideHref, `docs/how_to_solve.html${expectedHash}`, `${key} guideHref`);
+
+    // Intro sanity: always starts with core sentence and mentions every active variant clause
+    assert.ok(m.introHtml.startsWith('Draw <b>one single closed loop</b> along the grid lines '), `${key} intro prefix`);
+    for (const v of activeVariants(P)) {
+      assert.ok(m.introHtml.includes(v.helpClause), `${key} intro missing clause for ${v.id}`);
+    }
+    if (isFull) {
+      assert.ok(m.fullCard, `${key} fullCard`);
+      assert.equal(m.fullCard.title, hasGivens ? 'Hamilton cycle & givens' : 'Hamilton cycle');
+      assert.equal(m.fullCard.showGiven, Boolean(hasGivens && P.givens.some((g) => g.v === 1)));
+      assert.equal(m.fullCard.showWall, Boolean(hasGivens && P.givens.some((g) => g.v === 0)));
+    } else {
+      assert.equal(m.fullCard, null, `${key} fullCard should be null`);
+    }
+
+    // Registry-driven analyse stateKey parity
+    const emptyMarks = { edges: new Uint8Array(P.numEdges), faces: new Uint8Array((P.rows - 1) * (P.cols - 1)) };
+    for (const v of VARIANTS) {
+      const st = v.active(P) ? v.clueStates(P, emptyMarks) : [];
+      assert.ok(Array.isArray(st), `${key} ${v.stateKey} array`);
+    }
+  }
+});
+
+test('hintClueLabel preserves exact precedence across face clues, Castle Wall, Mid-loop, and Masyu circles', () => {
+  const P = compile({
+    name: 'hybrid_hint_lbl',
+    rows: 6,
+    cols: 6,
+    clues: [{ r: 1, c: 1, t: 'W' }],
+    midloop: [{ r: 2, c: 2, dir: 'C' }],
+    castle: [{ r: 4, c: 4, wall: 'B', dir: 'U', n: 1 }],
+  });
+  const wCell = 1 * 6 + 1;
+  const mCell = 2 * 6 + 2;
+  const cwCell = 4 * 6 + 4;
+
+  // Face clues take top precedence
+  assert.equal(hintClueLabel(P, 'corralBound', { clue: [] }, { clue: [0] }), 'the clue');
+  assert.equal(hintClueLabel(P, 'faceSlither', { clue: [wCell] }, { clue: [0] }), 'the clues');
+
+  // Castle Wall alone vs combined with circle or Mid-loop
+  assert.equal(hintClueLabel(P, 'castleCount', { clue: [cwCell] }, null), 'the Castle Wall clue');
+  assert.equal(hintClueLabel(P, 'castleRayBound', { clue: [] }, null), 'the Castle Wall clue');
+  assert.equal(hintClueLabel(P, 'imagineLocal', { clue: [cwCell, wCell] }, null), 'the clues');
+  assert.equal(hintClueLabel(P, 'imagineLocal', { clue: [cwCell, mCell] }, null), 'the clues');
+
+  // Mid-loop alone vs combined with circle
+  assert.equal(hintClueLabel(P, 'midSymExtend', { clue: [mCell] }, null), 'the Mid-loop dot');
+  assert.equal(hintClueLabel(P, 'midLengthForce', { clue: [] }, null), 'the Mid-loop dot');
+  assert.equal(hintClueLabel(P, 'imagineLocal', { clue: [mCell, wCell] }, null), 'the clues');
+
+  // Plain Masyu circle or non-clue step returns null (uses default legend label)
+  assert.equal(hintClueLabel(P, 'whiteStraight', { clue: [wCell] }, null), null);
+  assert.equal(hintClueLabel(P, 'deadEnd', { clue: [] }, null), null);
+});

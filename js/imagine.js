@@ -1159,20 +1159,30 @@ function pruneChain(P, baseState, edge, val, rawSteps, area, costCap, grayCell =
   if (costCap <= MEDIUM_MAX && rawBroke && (rawBroke.kind === 'earlyClose' || rawBroke.kind === 'twoLoops')) return null;
   const forbid = new Set();
   const kept = [];
+  let bestLen = rawSteps.length;
+  let bestCost = rawBroke
+    ? classifyImagine(P, baseState, edge, rawSteps, rawBroke, area, grayCell).cost
+    : Infinity;
   for (let k = rawSteps.length - 1; k >= 0; k--) {
     const sig = rawSteps[k].sig;
     forbid.add(sig);
     const r = runHypothesis(P, baseState, edge, val, {
-      maxSteps: rawSteps.length + 2,
+      maxSteps: bestLen,
       checkArea: area,
       forbid,
       grayCell,
     });
-    if (!r.broke) {
-      // Needed!
+    const rCost = r.broke
+      ? classifyImagine(P, baseState, edge, r.steps, r.broke, r.area, grayCell).cost
+      : Infinity;
+    if (!r.broke || r.steps.length > bestLen || rCost > bestCost) {
+      // Needed (or dropping it forced a longer/costlier proof)!
       forbid.delete(sig);
       kept.push(rawSteps[k]);
       if (minImagineCost(kept.length, area, isFrontier) >= costCap) return null;
+    } else {
+      bestLen = r.steps.length;
+      bestCost = rCost;
     }
   }
   // Replay once with final `forbid` to get the exact clean chronological trace and final contradiction

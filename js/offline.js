@@ -140,14 +140,29 @@ export async function getOfflineStatus(books) {
   return { supported: true, enabled: true, cached, total: visible.length };
 }
 
-export async function cacheBooks(books, { force = false, onProgress, signal } = {}) {
+function countCsvRows(text) {
+  if (!text) return 0;
+  const lines = text.split(/\r?\n/);
+  let n = 0;
+  for (let i = 1; i < lines.length; i++) if (lines[i].trim()) n++;
+  return n;
+}
+
+export async function cacheBooks(books, { force = false, revalidate = false, onProgress, signal } = {}) {
   const { all, visible } = bookUrlsOf(books);
   // Never prune BOOK_CACHE when the manifest hasn't loaded yet
   if (!all.length) {
-    return { aborted: Boolean(signal?.aborted), ok: !signal?.aborted, cached: 0, total: 0, failed: 0 };
+    return { aborted: Boolean(signal?.aborted), ok: !signal?.aborted, cached: 0, total: 0, failed: 0, updated: 0 };
   }
   const allSet = new Set(all);
   const visibleSet = new Set(visible);
+  const countByUrl = new Map();
+  const baseUrl = typeof location !== 'undefined' ? location.href : 'http://localhost/';
+  for (const b of books || []) {
+    if (b && b.file && Number.isInteger(b.count)) {
+      countByUrl.set(new URL(b.file, baseUrl).href, b.count);
+    }
+  }
   const cache = await caches.open(BOOK_CACHE);
   const existing = new Set((await cache.keys()).map((r) => r.url));
 
@@ -155,9 +170,18 @@ export async function cacheBooks(books, { force = false, onProgress, signal } = 
   const stale = [...existing].filter((u) => !allSet.has(u));
   if (stale.length) await Promise.all(stale.map((u) => cache.delete(u)));
 
-  const todo = force ? all : all.filter((u) => !existing.has(u));
+  const missing = all.filter((u) => !existing.has(u));
+  const present = all.filter((u) => existing.has(u));
+  // Download missing books first; optionally revalidate already-cached books for updates
+  const todo = force
+    ? all.map((url) => ({ url, mode: 'reload' }))
+    : [
+        ...missing.map((url) => ({ url, mode: 'fetch' })),
+        ...(revalidate ? present.map((url) => ({ url, mode: 'revalidate' })) : []),
+      ];
   let cachedVisible = force ? 0 : visible.filter((u) => existing.has(u)).length;
   let failed = 0;
+  let updated = 0;
   onProgress?.(cachedVisible, visible.length);
 
   let next = 0;
@@ -166,9 +190,40 @@ export async function cacheBooks(books, { force = false, onProgress, signal } = 
   const worker = async () => {
     while (next < todo.length) {
       if (signal?.aborted) return;
-      const url = todo[next++];
+      const item = todo[next++];
+      const { url, mode } = item;
       try {
-        const req = new Request(url, force ? { cache: 'reload' } : undefined);
+        if (mode === 'revalidate') {
+          const prev = await cache.match(url);
+          const etag = prev?.headers?.get?.('etag') || '';
+          const lastMod = prev?.headers?.get?.('last-modified') || '';
+          if (etag || lastMod) {
+            const headers = {};
+            if (etag) headers['If-None-Match'] = etag;
+            if (lastMod) headers['If-Modified-Since'] = lastMod;
+            const res = await fetch(new Request(url, { cache: 'no-cache', headers }), { signal });
+            if (res.status === 304) continue;
+            if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
+            if (!controlledByOurs) await cache.put(url, res);
+            else res.body?.cancel?.().catch(() => {});
+            updated++;
+          } else {
+            // Fallback when server omits ETag & Last-Modified: refresh if stored puzzle count drifted from manifest
+            const wantCount = countByUrl.get(url);
+            if (wantCount && prev) {
+              const haveCount = countCsvRows(await prev.text());
+              if (haveCount === wantCount) continue;
+              const res = await fetch(new Request(url, { cache: 'reload' }), { signal });
+              if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
+              if (!controlledByOurs) await cache.put(url, res);
+              else res.body?.cancel?.().catch(() => {});
+              updated++;
+            }
+          }
+          continue;
+        }
+
+        const req = new Request(url, mode === 'reload' ? { cache: 'reload' } : undefined);
         const res = await fetch(req, { signal });
         if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
         // When our sw.js already controls this page, handleBookRequest writes to BOOK_CACHE on miss/reload.
@@ -196,6 +251,7 @@ export async function cacheBooks(books, { force = false, onProgress, signal } = 
     cached: cachedVisible,
     total: visible.length,
     failed,
+    updated,
   };
 }
 
@@ -257,12 +313,12 @@ export async function disableOffline() {
   } catch { /* ignore */ }
 }
 
-export async function syncMissingBooks(books, { signal } = {}) {
+export async function syncMissingBooks(books, { signal, revalidate = true } = {}) {
   if (!books?.length || !isOfflineSupported() || !navigator.onLine || signal?.aborted) return null;
   const reg = await getSwRegistration();
   if (!reg || signal?.aborted) return null;
   try {
-    return await cacheBooks(books, { force: false, signal });
+    return await cacheBooks(books, { force: false, revalidate, signal });
   } catch {
     return null;
   }

@@ -1270,6 +1270,39 @@ function evalCastleRayBoundOne(P, st, k) {
     }
   }
 
+  if (!sets.length) {
+    // Check perpendicular exits at shared vertices between consecutive unknown ray edges:
+    // if one perpendicular is blocked and the other is unknown, test whether forcing it OFF or ON
+    // breaks this ray's corridor/turn/parity bounds.
+    for (let j = 0; j + 1 < unks.length; j++) {
+      const sv = cwSharedVert(edgeA, edgeB, unks[j], unks[j + 1]);
+      if (sv < 0) continue;
+      if (cwIsOn(ed, e, sv, p0) || cwIsOn(ed, e, sv, p1)) continue;
+      const blk0 = cwIsBlk(ed, nb, e, cell, sv, p0);
+      const blk1 = cwIsBlk(ed, nb, e, cell, sv, p1);
+      if (blk0 === blk1) continue;
+      const pDir = blk0 ? p1 : p0;
+      const px = ed[sv * 4 + pDir];
+      if (px < 0 || e[px] !== E_UNKNOWN) continue;
+      e[px] = E_OFF;
+      const offBad = propagateCastleRayBoundOne(P, st, k, null) < 0;
+      e[px] = E_ON;
+      const onBad = propagateCastleRayBoundOne(P, st, k, null) < 0;
+      e[px] = E_UNKNOWN;
+      if (offBad && onBad) return { contradiction: true };
+      if (offBad) {
+        sets.push(['e', px, E_ON]);
+        reason = 'turnExit';
+        return { sets, info: { castleIdx: k, cell: cw.cell, dir: cw.dir, n: cw.n, rem, reason, vert: sv } };
+      }
+      if (onBad) {
+        sets.push(['e', px, E_OFF]);
+        reason = 'noTurnExit';
+        return { sets, info: { castleIdx: k, cell: cw.cell, dir: cw.dir, n: cw.n, rem, reason, vert: sv } };
+      }
+    }
+  }
+
   if (!sets.length) return null;
   return {
     sets,
@@ -1371,6 +1404,21 @@ function propagateCastleRayBoundOne(P, st, k, setEdge) {
 
   if (rem < minTotal) return -1;
   if (rem > maxTotal || (oddCount === 0 && ((rem - minTotal) & 1) === 1)) return -2;
+
+  // Tightened feasibility check: coupled runs that cannot fit must contribute 0, and runs
+  // whose omission starves rem must contribute their full length.
+  let effMin = minTotal, effMax = maxTotal, effOdd = oddCount;
+  for (let g = 0; g < ng; g++) {
+    if (rbKind[g] !== GRP_RUN) continue;
+    const len = rbMax[g];
+    const tooLong = minTotal + len > rem;
+    const required = maxTotal - len < rem;
+    if (tooLong && required) return -2;
+    if (tooLong) { effMax -= len; if (len & 1) effOdd--; }
+    else if (required) { effMin += len; if (len & 1) effOdd--; }
+  }
+  if (rem < effMin) return -1;
+  if (rem > effMax || (effOdd === 0 && ((rem - effMin) & 1) === 1)) return -2;
   if (!setEdge) return 0;
 
   if (rem === minTotal) {
@@ -1462,12 +1510,227 @@ export function propagateCastleMedium(P, st, setEdge, dirtyFlags = null) {
   return true;
 }
 
+/**
+ * Hard Rule 6: Crossing Castle Wall rays.
+ * If numbered clue A forces a min/max turn bound (exact1 / max1 / min1) on the two perpendicular
+ * unknown edges (p0, p1) meeting at a vertex on A's ray, feed that bound directly into any
+ * crossing numbered clue B whose ray contains both p0 and p1.
+ */
+export function findCastleCrossRay(P, st) {
+  if (!P.hasCastle) return [];
+  const { castle, ed, nb, edgeA, edgeB } = P;
+  const e = st.e, cell = st.cell;
+  if (castle.length < 2) return [];
+
+  // Phase 1: collect crossing-pair bounds at shared vertices along each numbered ray A
+  // Map key = sv (vertex index) -> { sv, x0, x1, min, max, sourceIdx, horizSrc }
+  const crossByVert = new Map();
+  for (let k = 0; k < castle.length; k++) {
+    const cw = castle[k];
+    if (!cw.dir) continue;
+    const es = cw.edges;
+    let on = 0;
+    const unks = [];
+    for (let j = 0; j < es.length; j++) {
+      const v = e[es[j]];
+      if (v === E_ON) on++;
+      else if (v === E_UNKNOWN) unks.push(es[j]);
+    }
+    const rem = cw.n - on;
+    if (unks.length < 2 || rem <= 0 || rem >= unks.length) continue;
+    if (propagateCastleRayBoundOne(P, st, k, null) < 0) continue;
+
+    const p0 = (cw.d + 1) & 3, p1 = (cw.d + 3) & 3;
+    const horizSrc = (cw.d & 1) === 1;
+    for (let j = 0; j + 1 < unks.length; j++) {
+      const u0 = unks[j], u1 = unks[j + 1];
+      const sv = cwSharedVert(edgeA, edgeB, u0, u1);
+      if (sv < 0) continue;
+      if (cwIsBlk(ed, nb, e, cell, sv, p0) || cwIsBlk(ed, nb, e, cell, sv, p1)) continue;
+      const x0 = ed[sv * 4 + p0], x1 = ed[sv * 4 + p1];
+      if (x0 < 0 || x1 < 0 || e[x0] !== E_UNKNOWN || e[x1] !== E_UNKNOWN) continue;
+
+      // Test both perpendiculars OFF (merges u0 & u1 into a coupled run)
+      e[x0] = E_OFF; e[x1] = E_OFF;
+      const bothOffBad = propagateCastleRayBoundOne(P, st, k, null) < 0;
+      e[x0] = E_UNKNOWN; e[x1] = E_UNKNOWN;
+
+      // Test both perpendiculars ON (fills sv to deg 2 -> kills BOTH u0 and u1)
+      e[u0] = E_OFF; e[u1] = E_OFF;
+      const remUnk = unks.length - 2;
+      const bothOnBad = rem > remUnk || (remUnk >= 2 && propagateCastleRayBoundOne(P, st, k, null) < 0);
+      e[u0] = E_UNKNOWN; e[u1] = E_UNKNOWN;
+
+      if (!bothOffBad && !bothOnBad) continue;
+      const min = bothOffBad ? 1 : 0;
+      const max = bothOnBad ? 1 : 2;
+      const prev = crossByVert.get(sv);
+      if (!prev || (max - min) < (prev.max - prev.min)) {
+        crossByVert.set(sv, { sv, x0, x1, min, max, sourceIdx: k, horizSrc });
+      }
+    }
+  }
+  if (!crossByVert.size) return [];
+
+  // Phase 2: apply crossing-pair bounds inside each perpendicular numbered ray B
+  const out = [];
+  for (let kB = 0; kB < castle.length; kB++) {
+    const cw = castle[kB];
+    if (!cw.dir) continue;
+    const es = cw.edges;
+    let on = 0;
+    const unks = [];
+    for (let j = 0; j < es.length; j++) {
+      const v = e[es[j]];
+      if (v === E_ON) on++;
+      else if (v === E_UNKNOWN) unks.push(es[j]);
+    }
+    const rem = cw.n - on;
+    if (unks.length < 3 || rem <= 0 || rem >= unks.length) continue;
+
+    const p0 = (cw.d + 1) & 3, p1 = (cw.d + 3) & 3;
+    const horizB = (cw.d & 1) === 1;
+    let hasCross = false;
+    for (let j = 0; j + 1 < unks.length; j++) {
+      const sv = cwSharedVert(edgeA, edgeB, unks[j], unks[j + 1]);
+      if (sv < 0) continue;
+      const cp = crossByVert.get(sv);
+      if (cp && cp.horizSrc !== horizB) { hasCross = true; break; }
+    }
+    if (!hasCross) continue;
+
+    const groups = [];
+    const usedCross = [];
+    let i = 0;
+    while (i < unks.length) {
+      if (i + 1 < unks.length) {
+        const sv = cwSharedVert(edgeA, edgeB, unks[i], unks[i + 1]);
+        if (sv >= 0) {
+          const on0 = cwIsOn(ed, e, sv, p0), on1 = cwIsOn(ed, e, sv, p1);
+          if (on0 !== on1) {
+            const otherBlk = on0 ? cwIsBlk(ed, nb, e, cell, sv, p1) : cwIsBlk(ed, nb, e, cell, sv, p0);
+            const otherPerp = on0 ? ed[sv * 4 + p1] : ed[sv * 4 + p0];
+            groups.push({
+              kind: otherBlk ? 'exact1' : 'max1',
+              edges: [unks[i], unks[i + 1]],
+              min: otherBlk ? 1 : 0,
+              max: 1,
+              otherPerp: otherBlk ? -1 : otherPerp,
+            });
+            i += 2;
+            continue;
+          }
+          const cp = crossByVert.get(sv);
+          if (cp && cp.horizSrc !== horizB) {
+            const kind = cp.min === 1 && cp.max === 1 ? 'crossExact1' : cp.max === 1 ? 'crossMax1' : 'crossMin1';
+            groups.push({ kind, edges: [unks[i], unks[i + 1]], min: cp.min, max: cp.max, otherPerp: -1, cp });
+            usedCross.push(cp);
+            i += 2;
+            continue;
+          }
+        }
+      }
+      const run = [unks[i]];
+      while (i + 1 < unks.length) {
+        const sv = cwSharedVert(edgeA, edgeB, unks[i], unks[i + 1]);
+        if (sv < 0) break;
+        if (!cwIsBlk(ed, nb, e, cell, sv, p0) || !cwIsBlk(ed, nb, e, cell, sv, p1)) break;
+        run.push(unks[i + 1]);
+        i++;
+      }
+      groups.push({ kind: run.length >= 2 ? 'run' : 'single', edges: run, min: 0, max: run.length, otherPerp: -1 });
+      i++;
+    }
+    if (!usedCross.length) continue;
+
+    let minTotal = 0, maxTotal = 0, oddIdx = -1, oddCount = 0;
+    for (let g = 0; g < groups.length; g++) {
+      const gr = groups[g];
+      minTotal += gr.min;
+      maxTotal += gr.max;
+      if (gr.kind === 'run' || gr.kind === 'single') {
+        if ((gr.max & 1) === 1) { oddIdx = g; oddCount++; }
+      } else if (gr.kind === 'max1' || gr.kind === 'crossMax1' || gr.kind === 'crossMin1') {
+        oddIdx = g; oddCount++;
+      }
+    }
+    if (rem < minTotal || rem > maxTotal || (oddCount === 0 && ((rem - minTotal) & 1) === 1)) continue;
+
+    const sets = [];
+    let mode = null;
+    if (rem === minTotal) {
+      for (const gr of groups) {
+        if (gr.min === 0 && gr.max > 0) {
+          for (const x of gr.edges) sets.push(['e', x, E_OFF]);
+        }
+      }
+      mode = 'cap';
+    } else if (rem === maxTotal) {
+      for (const gr of groups) {
+        if (gr.kind === 'run' || gr.kind === 'single' || gr.kind === 'crossMin1') {
+          for (const x of gr.edges) sets.push(['e', x, E_ON]);
+        } else if (gr.kind === 'max1' && gr.otherPerp >= 0 && e[gr.otherPerp] === E_UNKNOWN) {
+          sets.push(['e', gr.otherPerp, E_OFF]);
+        }
+      }
+      mode = 'fill';
+    } else {
+      for (const gr of groups) {
+        if (gr.kind !== 'run') continue;
+        if (minTotal + gr.max > rem && (!mode || mode === 'runTooLong')) {
+          for (const x of gr.edges) sets.push(['e', x, E_OFF]);
+          mode = 'runTooLong';
+        } else if (maxTotal - gr.max < rem && (!mode || mode === 'runRequired')) {
+          for (const x of gr.edges) sets.push(['e', x, E_ON]);
+          mode = 'runRequired';
+        }
+      }
+      if (!sets.length && oddCount === 1) {
+        const gr = groups[oddIdx];
+        const needOdd = ((rem - minTotal) & 1) === 1;
+        if (gr.kind === 'run' || gr.kind === 'single') {
+          const val = needOdd ? E_ON : E_OFF;
+          for (const x of gr.edges) sets.push(['e', x, val]);
+          mode = 'parity';
+        } else if (gr.kind === 'crossMax1' && !needOdd) {
+          for (const x of gr.edges) sets.push(['e', x, E_OFF]);
+          mode = 'parity';
+        } else if (gr.kind === 'crossMin1' && !needOdd) {
+          for (const x of gr.edges) sets.push(['e', x, E_ON]);
+          mode = 'parity';
+        }
+      }
+    }
+    if (sets.length) {
+      const cp0 = usedCross[0];
+      out.push({
+        sets,
+        info: {
+          castleIdx: kB,
+          castleIdx2: cp0.sourceIdx,
+          cell: cw.cell,
+          cell2: castle[cp0.sourceIdx].cell,
+          vert: cp0.sv,
+          crossMin: cp0.min,
+          crossMax: cp0.max,
+          dir: cw.dir,
+          n: cw.n,
+          rem,
+          mode,
+        },
+      });
+    }
+  }
+  return out;
+}
+
 export const CASTLE_RULES = [
   { id: 'castleZero', tier: 'Beginner', weight: 2, find: findCastleZero, label: 'a 0 arrow crosses out every parallel segment along its ray' },
   { id: 'castleCount', tier: 'Beginner', weight: 2, find: findCastleCount, label: 'a numbered arrow whose open segments match its count fills or crosses out the rest of its ray' },
   { id: 'castleWallEdge', tier: 'Beginner', weight: 3, find: findCastleWallEdge, label: 'an edge directly separating a white (inside) wall from the border or a black (outside) wall must be drawn, while same-color gaps are crossed out' },
   { id: 'castleRayDiff', tier: 'Medium', weight: 10, find: findCastleRayDiff, label: 'two same-direction arrows in the same row or column pin the exact segment count in the gap between them' },
   { id: 'castleRayBound', tier: 'Medium', weight: 12, find: findCastleRayBound, label: 'coupled straight corridors and forced turns along an arrow ray bound which segments can fit its count' },
+  { id: 'castleCrossRay', tier: 'Hard', weight: 32, find: findCastleCrossRay, label: 'a turn requirement along one arrow ray pins the segment count of a crossing perpendicular arrow ray' },
 ];
 
 /** Fast short-circuiting Beginner-level step for `js/imagine.js` lookahead propagation. */
@@ -1602,6 +1865,8 @@ export function describeCastleChainStep(P, s, { cellName }) {
       return `comparing the collinear arrows at ${cn} and ${cellName(P, info.cell2)} forces the gap between them`;
     case 'castleRayBound':
       return `corridor and turn bounds along the ${arrow} ray from ${cn} force its remaining segments`;
+    case 'castleCrossRay':
+      return `the crossing arrows at ${cn} and ${cellName(P, info.cell2)} pin the segments along ${arrow}`;
     default:
       return null;
   }
@@ -1677,18 +1942,50 @@ export function explainCastleStep(P, step, helpers) {
     }
     case 'castleRayBound': {
       if (cw) { roles.clue.push(cw.cell); nudgeRoles.clue.push(cw.cell); }
-      const why = info.reason === 'runTooLong'
-        ? `a forced straight corridor along the ray is longer than the ${info.rem} remaining segment${info.rem === 1 ? '' : 's'} allowed`
-        : info.reason === 'runRequired'
-          ? `the remaining edges outside a forced straight corridor cannot reach the ${info.rem} needed segment${info.rem === 1 ? '' : 's'}`
-          : info.reason === 'turnCap'
-            ? `forced turns along the ray already account for ${info.rem === 1 ? 'the 1 remaining segment' : `all ${info.rem} remaining segments`}`
-            : info.reason === 'turnNeed'
-              ? `turn limits along the ray leave zero spare capacity to reach ${info.rem} remaining segment${info.rem === 1 ? '' : 's'}`
-              : `even/odd corridor parity along the ray pins the only odd-length segment`;
+      if (info.vert !== undefined && info.vert >= 0) {
+        roles.focus.push(info.vert);
+        nudgeRoles.focus.push(info.vert);
+      }
+      const vn = info.vert !== undefined && info.vert >= 0 ? cellName(P, info.vert) : '';
+      const why = info.reason === 'turnExit'
+        ? `the loop must turn out at ${vn} (blocking that exit would couple a straight run that cannot make ${info.rem} remaining segment${info.rem === 1 ? '' : 's'})`
+        : info.reason === 'noTurnExit'
+          ? `turning out at ${vn} would lock an impossible segment count for the ${info.rem} remaining segment${info.rem === 1 ? '' : 's'}`
+          : info.reason === 'runTooLong'
+            ? `a forced straight corridor along the ray is longer than the ${info.rem} remaining segment${info.rem === 1 ? '' : 's'} allowed`
+            : info.reason === 'runRequired'
+              ? `the remaining edges outside a forced straight corridor cannot reach the ${info.rem} needed segment${info.rem === 1 ? '' : 's'}`
+              : info.reason === 'turnCap'
+                ? `forced turns along the ray already account for ${info.rem === 1 ? 'the 1 remaining segment' : `all ${info.rem} remaining segments`}`
+                : info.reason === 'turnNeed'
+                  ? `turn limits along the ray leave zero spare capacity to reach ${info.rem} remaining segment${info.rem === 1 ? '' : 's'}`
+                  : `even/odd corridor parity along the ray pins the only odd-length segment`;
       return {
-        nudge: `Look at the straight corridors and turns ${dirWord} from the ${arrow} clue at ${cn}.`,
+        nudge: vn
+          ? `Look at whether the loop can go straight or must turn at ${vn} along the ${arrow} ray from ${cn}.`
+          : `Look at the straight corridors and turns ${dirWord} from the ${arrow} clue at ${cn}.`,
         text: `Along the ${arrow} ray from ${cn}, ${why} — ${marks}.`,
+      };
+    }
+    case 'castleCrossRay': {
+      const cw2 = P.castle[info.castleIdx2];
+      const a2 = cw2 && cw2.dir ? `${cw2.n}${DIR_ARROW[cw2.dir]}` : '';
+      const cn2 = cw2 ? cellName(P, cw2.cell) : '';
+      const vn = info.vert !== undefined && info.vert >= 0 ? cellName(P, info.vert) : '';
+      if (cw) { roles.clue.push(cw.cell); nudgeRoles.clue.push(cw.cell); }
+      if (cw2) { roles.clue.push(cw2.cell); nudgeRoles.clue.push(cw2.cell); }
+      if (info.vert !== undefined && info.vert >= 0) {
+        roles.focus.push(info.vert);
+        nudgeRoles.focus.push(info.vert);
+      }
+      const boundPhrase = info.crossMin === 1 && info.crossMax === 1
+        ? `forces exactly 1 of the two perpendicular segments meeting at ${vn}`
+        : info.crossMax === 1
+          ? `allows at most 1 of the two perpendicular segments meeting at ${vn}`
+          : `requires at least 1 of the two perpendicular segments meeting at ${vn}`;
+      return {
+        nudge: `Compare the crossing arrows ${a2} at ${cn2} and ${arrow} at ${cn} where their rays meet at ${vn}.`,
+        text: `The ${a2} clue at ${cn2} ${boundPhrase}; combining that with the ${arrow} ray from ${cn} forces the rest of its count — ${marks}.`,
       };
     }
     default:
@@ -1700,6 +1997,15 @@ export const castlewallVariant = {
   id: 'castlewall',
   name: 'Castle Wall',
   active: (P) => Boolean(P && P.hasCastle),
+  stateKey: 'castleState',
+  helpCardId: 'help-card-castle',
+  helpClause: 'going around every Castle Wall tile (white <b>inside</b>, black <b>outside</b>, matching every arrow)',
+  guideAnchor: '#variant-castlewall',
+  hintClueLabel: 'the Castle Wall clue',
+  hasHintClue: (P, rule, roles) => Boolean(
+    P && P.hasCastle
+    && (rule.startsWith('castle') || (roles && roles.clue && roles.clue.some((i) => P.castleAtCell[i] >= 0))),
+  ),
   compile: compileCastle,
   serialize: serializeCastle,
   parseToken: parseCastleToken,

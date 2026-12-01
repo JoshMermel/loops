@@ -11,7 +11,9 @@ import {
   reconcileAutoX, applyAutoX, reconcileAutoShade, applyAutoShade, shadeConflicts,
   facesFromSolvedLoop,
 } from './marks.js';
-import { clueStates, slitherStates, midloopStates, castleStates, corralStates, earlyLoopEdges, trappedFullCells } from './clues.js';
+import { clueStates, earlyLoopEdges, trappedFullCells } from './clues.js';
+import { VARIANTS } from './variants/index.js';
+import { buildHelpModel, hintClueLabel } from './helptext.js';
 import { makeAutoGrace } from './grace.js';
 import { Board, CELL_SIZE } from './board.js';
 import { rotatePuzzleCW, rotateMarksCW, unrotateMarksCW, chooseLayout } from './rotate.js';
@@ -23,29 +25,22 @@ import { parseSelection, planPrint, buildPrintRoot } from './print.js';
 import {
   isOfflineSupported, getOfflineStatus, enableOffline, disableOffline, syncMissingBooks,
 } from './offline.js';
+import {
+  createStore, persistProgress as persistProgressTo, exportProgress, importProgress,
+  rememberFileBook as rememberFileBookIn, restoreFileBook as restoreFileBookFrom,
+} from './storage.js';
 
 const $ = (id) => document.getElementById(id);
-const MAX_REMEMBER_FILE_CHARS = 512 * 1024;
 const MAX_HISTORY_PUZZLES = 30;
 let saveWarningShown = false;
-const store = {
-  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
-  set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } },
-  del(k) { try { localStorage.removeItem(k); } catch { /* ignore */ } },
-};
-function persistProgress(k, v) {
-  if (store.set(k, v)) return true;
-  // Evict any cached imported CSV so temporary file books never block progress saves
-  if (store.get('loops_file_book') !== null) {
-    store.del('loops_file_book');
-    if (store.set(k, v)) return true;
-  }
+const store = createStore();
+const onStorageFull = () => {
   if (!saveWarningShown) {
     saveWarningShown = true;
     toast('Could not save progress — browser storage is full.');
   }
-  return false;
-}
+};
+const persistProgress = (k, v) => persistProgressTo(store, k, v, onStorageFull);
 const sessionHistory = new Map();
 
 const state = {
@@ -395,16 +390,17 @@ function reset() {
 // ------------------------------------------------------------ board refresh & fit
 
 function analyse() {
-  return {
+  const info = {
     clueState: state.solved ? state.P.clues.map(() => '') : clueStates(state.P, state.marks),
-    slitherState: state.solved || !state.P.hasSlither ? [] : slitherStates(state.P, state.marks),
-    midloopState: state.solved || !state.P.hasMidloop ? [] : midloopStates(state.P, state.marks),
-    castleState: state.solved || !state.P.hasCastle ? [] : castleStates(state.P, state.marks),
-    corralState: state.solved || !state.P.hasCorral ? [] : corralStates(state.P, state.marks),
     badFaces: state.solved ? new Set() : shadeConflicts(state.P, state.marks, settings.autoShade),
     earlyLoops: earlyLoopEdges(state.P, state.marks),
     trappedCells: state.solved ? new Set() : trappedFullCells(state.P, state.marks),
   };
+  for (let i = 0; i < VARIANTS.length; i++) {
+    const v = VARIANTS[i];
+    info[v.stateKey] = state.solved || !v.active(state.P) ? [] : v.clueStates(state.P, state.marks);
+  }
+  return info;
 }
 
 function viewportSpace() {
@@ -753,23 +749,7 @@ function renderCurrentHint() {
     if (activeFaces.clue && activeFaces.clue.length && !usedRoles.includes('clue')) usedRoles.push('clue');
     if (activeFaces.problem && activeFaces.problem.length && !usedRoles.includes('problem')) usedRoles.push('problem');
   }
-  const hasClueFaces = !!(activeFaces && activeFaces.clue && activeFaces.clue.length);
-  const hasMidClue = Boolean(
-    state.P && state.P.hasMidloop
-    && (h.rule.startsWith('mid') || (roles.clue && roles.clue.some((i) => state.P.midloopAtCell[i] >= 0)))
-  );
-  const hasCastleClue = Boolean(
-    state.P && state.P.hasCastle
-    && (h.rule.startsWith('castle') || (roles.clue && roles.clue.some((i) => state.P.castleAtCell[i] >= 0)))
-  );
-  const hasCircleClue = Boolean(roles.clue && state.P && roles.clue.some((i) => state.P.clue[i] !== 0));
-  const clueLabel = hasClueFaces
-    ? (roles.clue && roles.clue.length ? 'the clues' : 'the clue')
-    : hasCastleClue
-      ? (hasCircleClue || hasMidClue ? 'the clues' : 'the Castle Wall clue')
-      : hasMidClue
-        ? (hasCircleClue ? 'the clues' : 'the Mid-loop dot')
-        : null;
+  const clueLabel = hintClueLabel(state.P, h.rule, roles, activeFaces);
   const faceLabels = full && item.faces && (item.faces.in.length || item.faces.out.length)
     ? {
         hasIn: item.faces.in.length > 0,
@@ -911,18 +891,12 @@ async function openBook(bookId, idx = 0) {
   openPuzzle(idx);
 }
 
-function rememberFileBook(name, text) {
-  if (text.length > MAX_REMEMBER_FILE_CHARS) {
-    store.del('loops_file_book');
-    return false;
-  }
-  const ok = store.set('loops_file_book', JSON.stringify({ name, text }));
-  if (!ok) store.del('loops_file_book');
-  return ok;
+async function rememberFileBook(name, text) {
+  return rememberFileBookIn(store, name, text);
 }
-function restoreFileBook() {
+async function restoreFileBook() {
   try {
-    const f = JSON.parse(store.get('loops_file_book') || 'null');
+    const f = await restoreFileBookFrom(store);
     const puzzles = f && parseCsv(f.text);
     if (puzzles && puzzles.length) state.books.push({ id: `file:${f.name}`, name: f.name, puzzles, count: puzzles.length });
   } catch { /* ignore */ }
@@ -933,7 +907,7 @@ async function init() {
   try { manifest = await (await fetch('data/manifest.json')).json(); } catch { /* ignore */ }
   state.books = manifest.books || [];
   state.groups = manifest.groups || [];
-  restoreFileBook();
+  await restoreFileBook();
   syncBookButton();
   syncOfflineUI();
   if (!state.books.length) { $('puz-info').textContent = 'No puzzle books found.'; return; }
@@ -1249,113 +1223,32 @@ const settingsModal = setupModal('settings-modal', 'settings-btn', () => {
   syncOfflineUI();
 });
 function renderHelpModal() {
-  const P = state.P;
-  const hasClues = !P || (P.clues && P.clues.length > 0);
-  const hasSlither = Boolean(P && P.hasSlither);
-  const hasMidloop = Boolean(P && P.hasMidloop);
-  const hasCastle = Boolean(P && P.hasCastle);
-  const hasCorral = Boolean(P && P.hasCorral);
-  const hasGray = Boolean(P && P.grays && P.grays.length > 0);
-  const isFull = Boolean(P && P.fullBoard);
-  const hasGivens = Boolean(P && P.hasGivens);
-  const hasPlainVoids = Boolean(P && P.voids && P.voids.length > 0);
+  const model = buildHelpModel(state.P);
 
   const intro = $('help-intro');
-  if (intro) {
-    if (hasCorral && hasCastle) {
-      intro.innerHTML = 'Draw <b>one single closed loop</b> along the grid lines keeping every circled Corral number strictly <b>inside</b> (matching its visible inside square count) while obeying every Castle Wall tile and arrow, with no crossings or branches.';
-    } else if (hasCorral && hasClues) {
-      intro.innerHTML = 'Draw <b>one single closed loop</b> along the grid lines visiting every Masyu circle while keeping every circled Corral number strictly <b>inside</b> and matching its orthogonal sightline count, with no crossings or branches.';
-    } else if (hasCorral && hasSlither) {
-      intro.innerHTML = 'Draw <b>one single closed loop</b> along the grid lines matching every plain Slitherlink digit (loop edges around the square) and every circled Corral number (visible inside squares), with no crossings or branches.';
-    } else if (hasCorral && hasMidloop) {
-      intro.innerHTML = 'Draw <b>one single closed loop</b> along the grid lines centered on every teal Mid-loop dot while keeping every circled Corral number strictly <b>inside</b> and matching its sightline count, with no crossings or branches.';
-    } else if (hasCorral && isFull) {
-      intro.innerHTML = 'Draw <b>one single closed loop</b> along the grid lines visiting <b>every intersection</b> while keeping every circled Corral number strictly <b>inside</b> and matching its visible inside square count.';
-    } else if (hasCorral) {
-      intro.innerHTML = 'Draw <b>one single closed loop</b> along the grid lines so every circled Corral number lies strictly <b>inside</b> the loop and sees that many inside squares orthogonally (including itself), with no crossings or branches.';
-    } else if (hasCastle && hasClues) {
-      intro.innerHTML = 'Draw <b>one single closed loop</b> along the grid lines around the Castle Wall tiles, matching every arrow count, inside/outside wall color, and Masyu circle, with no crossings or branches.';
-    } else if (hasCastle && hasSlither) {
-      intro.innerHTML = 'Draw <b>one single closed loop</b> along the grid lines around the Castle Wall tiles, matching every arrow count, inside/outside wall color, and numbered square, with no crossings or branches.';
-    } else if (hasCastle && hasMidloop) {
-      intro.innerHTML = 'Draw <b>one single closed loop</b> along the grid lines around the Castle Wall tiles, matching every arrow count, wall color, and teal Mid-loop dot, with no crossings or branches.';
-    } else if (hasCastle && isFull) {
-      intro.innerHTML = 'Draw <b>one single closed loop</b> along the grid lines visiting <b>every open intersection</b> around the Castle Wall tiles while matching every arrow count and wall color.';
-    } else if (hasCastle) {
-      intro.innerHTML = 'Draw <b>one single closed loop</b> along the grid lines around the blocked Castle Wall tiles — keeping white tiles <b>inside</b>, black tiles <b>outside</b>, and matching every numbered arrow count.';
-    } else if (hasMidloop && hasClues) {
-      intro.innerHTML = 'Draw <b>one single closed loop</b> along the grid lines visiting every circle and centered on every teal Mid-loop dot, with no crossings or branches.';
-    } else if (hasMidloop && hasSlither) {
-      intro.innerHTML = 'Draw <b>one single closed loop</b> along the grid lines matching every numbered square and centered on every teal Mid-loop dot, with no crossings or branches.';
-    } else if (hasMidloop && isFull) {
-      intro.innerHTML = 'Draw <b>one single closed loop</b> along the grid lines visiting <b>every intersection</b> and centered on every teal Mid-loop dot, with no crossings or branches.';
-    } else if (hasMidloop) {
-      intro.innerHTML = 'Draw <b>one single closed loop</b> along the grid lines passing straight through the exact midpoint of every teal Mid-loop dot, with no crossings or branches.';
-    } else if (hasSlither && hasClues) {
-      intro.innerHTML = 'Draw <b>one single closed loop</b> along the grid lines visiting every circle and matching every numbered square, with no crossings or branches.';
-    } else if (hasSlither && isFull) {
-      intro.innerHTML = 'Draw <b>one single closed loop</b> along the grid lines visiting <b>every intersection</b> and matching every numbered square, with no crossings or branches.';
-    } else if (hasSlither) {
-      intro.innerHTML = 'Draw <b>one single closed loop</b> along the grid lines so each numbered square has that many loop segments around it, with no crossings or branches.';
-    } else if (isFull && !hasClues) {
-      const hasGivenLines = Boolean(hasGivens && P.givens.some((g) => g.v === 1));
-      const hasWalls = Boolean(hasGivens && P.givens.some((g) => g.v === 0));
-      const givenPart = hasGivenLines && hasWalls
-        ? ', respecting all pre-filled segments and walls'
-        : hasGivenLines
-          ? ', respecting all pre-filled segments'
-          : hasWalls
-            ? ', respecting all permanent walls'
-            : '';
-      intro.innerHTML = `Draw <b>one single closed loop</b> along the grid lines visiting <b>every intersection</b>${givenPart}, with no crossings or branches.`;
-    } else if (isFull) {
-      intro.innerHTML = 'Draw <b>one single closed loop</b> along the grid lines visiting <b>every intersection</b> and every circle, with no crossings or branches.';
-    } else if (hasPlainVoids) {
-      intro.innerHTML = 'Draw <b>one single closed loop</b> along the grid lines visiting every circle while avoiding the cutout holes, with no crossings or branches. Empty intersections are optional.';
-    } else {
-      intro.innerHTML = 'Draw <b>one single closed loop</b> along the grid lines visiting every circle, with no crossings or branches. Empty intersections are optional.';
-    }
+  if (intro) intro.innerHTML = model.introHtml;
+
+  for (const [cardId, visible] of Object.entries(model.cards)) {
+    $(cardId).hidden = !visible;
   }
 
-  $('help-card-white').hidden = !hasClues;
-  $('help-card-black').hidden = !hasClues;
-  $('help-card-slither').hidden = !hasSlither;
-  $('help-card-midloop').hidden = !hasMidloop;
-  $('help-card-castle').hidden = !hasCastle;
-  $('help-card-corral').hidden = !hasCorral;
-  $('help-card-gray').hidden = !hasGray;
-  $('help-card-full').hidden = !isFull;
-  $('help-card-voids').hidden = !hasPlainVoids;
-
-  if (isFull) {
-    const hasGivenLines = Boolean(hasGivens && P.givens.some((g) => g.v === 1));
-    const hasWalls = Boolean(hasGivens && P.givens.some((g) => g.v === 0));
-    $('help-full-title').textContent = hasGivens ? 'Hamilton cycle & givens' : 'Hamilton cycle';
-    const givenNote = hasGivenLines && hasWalls
-      ? 'Dark pre-filled segments and bold <b>✕</b> walls are permanent givens.'
-      : hasGivenLines
-        ? 'Dark pre-filled segments are permanent givens.'
-        : 'Bold <b>✕</b> walls are permanent givens.';
-    $('help-full-desc').innerHTML = hasGivens
-      ? `The loop must visit <b>every</b> intersection dot — none may be left empty. ${givenNote}`
-      : 'The loop must visit <b>every</b> intersection dot — none may be left empty.';
-    $('help-full-ok').textContent = hasGivens ? '✓ Every dot + givens' : '✓ Visits every dot';
+  if (model.fullCard) {
+    $('help-full-title').textContent = model.fullCard.title;
+    $('help-full-desc').innerHTML = model.fullCard.descHtml;
+    $('help-full-ok').textContent = model.fullCard.okText;
     const fullSvg = $('help-card-full').querySelector('svg');
     if (fullSvg) {
-      fullSvg.querySelector('.hr-given')?.toggleAttribute('hidden', !hasGivenLines);
-      fullSvg.querySelector('.hr-wall')?.toggleAttribute('hidden', !hasWalls);
+      fullSvg.querySelector('.hr-given')?.toggleAttribute('hidden', !model.fullCard.showGiven);
+      fullSvg.querySelector('.hr-wall')?.toggleAttribute('hidden', !model.fullCard.showWall);
     }
   }
 
-  $('help-ctrl-gray').hidden = !hasGray;
-  $('help-ctrl-voids').hidden = !hasPlainVoids;
+  for (const [ctrlId, visible] of Object.entries(model.controls)) {
+    $(ctrlId).hidden = !visible;
+  }
 
   const link = $('help-guide-link');
-  if (link) {
-    const hash = hasCorral ? '#variant-corral' : hasCastle ? '#variant-castlewall' : hasMidloop ? '#variant-midloop' : hasSlither ? '#variant-slitherlink' : hasGray ? '#variant-gray' : isFull ? '#variant-full' : hasPlainVoids ? '#variant-swiss' : '';
-    link.setAttribute('href', `docs/how_to_solve.html${hash}`);
-  }
+  if (link) link.setAttribute('href', model.guideHref);
 }
 const helpModal = setupModal('help-modal', 'help-btn', renderHelpModal);
 // Don't auto-open help if deep-linking directly to a puzzle (e.g. from docs/how_to_solve.md or armory)
@@ -1495,6 +1388,46 @@ clearBtn.addEventListener('click', () => {
   disarmClear();
   if (state.P) openPuzzle(state.idx);
   toast('Saved progress cleared.');
+});
+
+$('export-progress-btn').addEventListener('click', () => {
+  const data = exportProgress(store);
+  const stamp = data.exportedAt.slice(0, 10);
+  const blob = new Blob([JSON.stringify(data, null, 2) + '\n'], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `loops-progress-${stamp}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast(`Exported ${data.solved.length} solved and ${Object.keys(data.saves).length} saved puzzle${Object.keys(data.saves).length === 1 ? '' : 's'}.`);
+});
+
+$('import-progress-btn').addEventListener('click', () => $('progress-file').click());
+$('progress-file').addEventListener('change', async (e) => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  let res;
+  try {
+    const text = await f.text();
+    res = importProgress(store, text, { mode: 'merge', onFull: onStorageFull });
+  } catch (err) {
+    toast(err?.message || 'Could not import that backup file.');
+    return;
+  }
+  for (const loaded of state.loaded.values()) recordBookSolved(loaded);
+  if (state.book) recordBookSolved(state.book);
+  sessionHistory.clear();
+  if (state.P) openPuzzle(state.idx);
+  const parts = [];
+  if (res.solvedAdded) parts.push(`+${res.solvedAdded} solved`);
+  const savesChanged = res.savesAdded + res.savesUpdated;
+  if (savesChanged) parts.push(`${savesChanged} save${savesChanged === 1 ? '' : 's'}`);
+  const summary = parts.length ? `Imported progress (${parts.join(', ')}).` : 'Backup imported — everything was already up to date.';
+  toast(res.failed ? `${summary} Some saves could not fit in browser storage.` : summary);
 });
 
 $('csv-btn').addEventListener('click', () => $('csv-file').click());
@@ -1658,13 +1591,13 @@ $('csv-file').addEventListener('change', async (e) => {
     return;
   }
   if (!puzzles.length) { toast('No puzzles found in that file.'); return; }
-  const remembered = rememberFileBook(f.name, text);
+  const remembered = await rememberFileBook(f.name, text);
   const id = `file:${f.name}`;
   state.books = state.books.filter((b) => b.id !== id);
   state.books.push({ id, name: f.name, puzzles, count: puzzles.length });
   settingsModal.close();
   await openBook(id, 0);
-  if (!remembered) toast(`Loaded "${f.name}" for this session only (too large to save across reloads).`);
+  if (!remembered.saved) toast(`Loaded "${f.name}" for this session only (browser storage unavailable).`);
 });
 
 // ---- Print booklet modal

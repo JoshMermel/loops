@@ -337,6 +337,7 @@ svg [hidden] { display: none; }
 .settings-label { font-weight: 600; font-size: 0.95rem; color: var(--text-primary); }
 .settings-desc { font-size: 0.78rem; color: var(--text-secondary); line-height: 1.35; }
 .settings-row button { white-space: nowrap; flex-shrink: 0; }
+.settings-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; flex-shrink: 0; }
 #palette-group[hidden], .palette-custom[hidden], #offline-actions[hidden] { display: none; }
 #offline-group { border-bottom: 1px solid var(--border-subtle); }
 #offline-group .settings-row { border-bottom: none; }

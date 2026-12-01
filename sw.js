@@ -1,8 +1,9 @@
 // Opt-in service worker for offline Loops play.
 // Registered only when the user enables "Offline play" in Settings.
 const CACHE_PREFIX = 'loops-';
-const APP_CACHE = 'loops-app-v2';
+const APP_CACHE = 'loops-app-v4';
 const BOOK_CACHE = 'loops-books-v1';
+const NETWORK_TIMEOUT_MS = 4000;
 
 const APP_SHELL = [
   './',
@@ -12,12 +13,14 @@ const APP_SHELL = [
   'apple-touch-icon.png',
   'manifest.webmanifest',
   'data/manifest.json',
+  'docs/how_to_solve.html',
   'js/board.js',
   'js/clues.js',
   'js/colormath.js',
   'js/explain.js',
   'js/faceparity.js',
   'js/grace.js',
+  'js/helptext.js',
   'js/hintstep.js',
   'js/imagine.js',
   'js/lineends.js',
@@ -31,8 +34,10 @@ const APP_SHELL = [
   'js/print.js',
   'js/rating.js',
   'js/rotate.js',
+  'js/storage.js',
   'js/variants/castlewall.js',
   'js/variants/corral.js',
+  'js/variants/index.js',
   'js/variants/midloop.js',
   'js/variants/slitherlink.js',
 ];
@@ -40,6 +45,20 @@ const APP_SHELL = [
 const scopeUrl = () => new URL('./', self.registration.scope);
 const resolveAsset = (path) => new URL(path, self.registration.scope).href;
 const isCacheable = (res) => Boolean(res && res.status === 200 && res.type !== 'opaque');
+
+// Versioned app-shell URLs (everything in APP_SHELL except standalone data/manifest.json and docs/).
+// These are only written atomically by precacheAppShell() so an interrupted load never mixes module versions.
+let versionedShellUrls = null;
+function isVersionedShellUrl(href) {
+  if (!versionedShellUrls) {
+    versionedShellUrls = new Set(
+      APP_SHELL
+        .filter((p) => p !== 'data/manifest.json' && !p.startsWith('docs/'))
+        .map((p) => resolveAsset(p)),
+    );
+  }
+  return versionedShellUrls.has(href);
+}
 
 async function cleanResponse(res) {
   if (!res.redirected) return res;
@@ -54,22 +73,61 @@ async function safePut(cache, key, res) {
   } catch { /* ignore storage quota or non-cacheable errors */ }
 }
 
+function fetchWithTimeout(request, timeoutMs = NETWORK_TIMEOUT_MS) {
+  if (!(timeoutMs > 0) || typeof setTimeout !== 'function') return fetch(request);
+  const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+  let timer;
+  const timeoutPromise = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      if (ctrl) ctrl.abort();
+      reject(new Error('Network timeout'));
+    }, timeoutMs);
+  });
+  const fetchPromise = ctrl ? fetch(request, { signal: ctrl.signal }) : fetch(request);
+  fetchPromise.catch(() => {});
+  return Promise.race([fetchPromise, timeoutPromise]).finally(() => clearTimeout(timer));
+}
+
+function extractDocImages(html) {
+  const seen = new Set();
+  const re = /src="(images\/[^"]+)"/g;
+  let m;
+  while ((m = re.exec(html))) seen.add(`docs/${m[1]}`);
+  return [...seen];
+}
+
 async function precacheAppShell() {
-  // Fetch all shell assets before writing so a transient failure never leaves a mixed-version cache
+  // Fetch all shell assets (and any rule diagrams referenced by docs/how_to_solve.html) BEFORE writing
+  // so a transient failure never leaves a mixed-version app-shell cache.
   const fetched = await Promise.all(APP_SHELL.map(async (path) => {
     const url = resolveAsset(path);
     const res = await fetch(new Request(url, { cache: 'reload' }));
     if (!isCacheable(res)) throw new Error(`Failed to cache ${path}: HTTP ${res.status}`);
-    return [url, await cleanResponse(res)];
+    return [url, await cleanResponse(res), path];
   }));
+
+  const docEntry = fetched.find(([, , p]) => p === 'docs/how_to_solve.html');
+  if (docEntry) {
+    const html = await docEntry[1].clone().text();
+    const imgPaths = extractDocImages(html);
+    if (imgPaths.length) {
+      const imgFetched = await Promise.all(imgPaths.map(async (p) => {
+        const url = resolveAsset(p);
+        const res = await fetch(new Request(url, { cache: 'reload' }));
+        if (!isCacheable(res)) throw new Error(`Failed to cache ${p}: HTTP ${res.status}`);
+        return [url, await cleanResponse(res), p];
+      }));
+      fetched.push(...imgFetched);
+    }
+  }
+
   const cache = await caches.open(APP_CACHE);
   await Promise.all(fetched.map(([url, res]) => cache.put(url, res)));
   const keep = new Set(fetched.map(([url]) => url));
-  const docsPrefix = `${scopeUrl().href}docs/`;
   const keys = await cache.keys();
   await Promise.all(
     keys
-      .filter((req) => !keep.has(req.url) && !req.url.startsWith(docsPrefix))
+      .filter((req) => !keep.has(req.url))
       .map((req) => cache.delete(req)),
   );
 }
@@ -103,11 +161,13 @@ function isBookCsv(url) {
 async function handleBookRequest(event, request) {
   const cache = await caches.open(BOOK_CACHE);
   const isReload = request.cache === 'reload';
-  const cached = isReload ? null : await cache.match(request);
+  const isRevalidate = request.cache === 'no-cache'
+    || Boolean(request.headers && (request.headers.has('if-none-match') || request.headers.has('if-modified-since')));
+  const cached = (isReload || isRevalidate) ? null : await cache.match(request);
   const networkPromise = fetch(request).then(async (res) => {
     if (isCacheable(res)) {
-      if (isReload) await cache.put(request, res.clone());
-      else await safePut(cache, request, res.clone());
+      if (isReload) await cache.put(request.url, res.clone());
+      else await safePut(cache, request.url, res.clone());
     }
     return res;
   });
@@ -122,32 +182,43 @@ async function handleNavigation(request, url) {
   const cache = await caches.open(APP_CACHE);
   const indexUrl = resolveAsset('index.html');
   const rootNav = isAppRootNavigation(url);
+  const canonicalDoc = url.pathname.startsWith(`${scopeUrl().pathname}docs/`)
+    ? `${url.origin}${url.pathname}`
+    : null;
+  const cached = rootNav
+    ? (await cache.match(indexUrl)) || (await cache.match(resolveAsset('./')))
+    : (await cache.match(request)) || (canonicalDoc ? await cache.match(canonicalDoc) : undefined);
   try {
-    const raw = await fetch(request);
+    const raw = cached ? await fetchWithTimeout(request) : await fetch(request);
     const res = raw.redirected && isCacheable(raw) ? await cleanResponse(raw) : raw;
     if (isCacheable(res)) {
-      await safePut(cache, rootNav ? indexUrl : request, res.clone());
+      // Never overwrite an already-precached root index.html individually (keeps app shell atomic);
+      // populate on miss or update non-shell docs pages.
+      if (rootNav) {
+        if (!cached) await safePut(cache, indexUrl, res.clone());
+      } else {
+        await safePut(cache, canonicalDoc || request, res.clone());
+      }
     }
     return res;
   } catch (err) {
-    const fallback = rootNav
-      ? (await cache.match(indexUrl)) || (await cache.match(resolveAsset('./')))
-      : await cache.match(request);
-    if (fallback) return fallback;
+    if (cached) return cached;
     throw err;
   }
 }
 
-async function handleAsset(request) {
+async function handleAsset(request, url) {
   const cache = await caches.open(APP_CACHE);
+  const cached = await cache.match(request);
+  const isShell = isVersionedShellUrl(url.href);
   try {
-    const res = await fetch(request);
-    if (isCacheable(res)) {
+    const res = cached ? await fetchWithTimeout(request) : await fetch(request);
+    // Keep versioned app-shell modules atomic: only cache individually if not yet cached or non-shell
+    if (isCacheable(res) && (!isShell || !cached)) {
       await safePut(cache, request, res.clone());
     }
     return res;
   } catch (err) {
-    const cached = await cache.match(request);
     if (cached) return cached;
     throw err;
   }
@@ -165,7 +236,7 @@ self.addEventListener('fetch', (event) => {
   } else if (request.mode === 'navigate') {
     event.respondWith(handleNavigation(request, url));
   } else {
-    event.respondWith(handleAsset(request));
+    event.respondWith(handleAsset(request, url));
   }
 });
 

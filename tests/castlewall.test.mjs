@@ -5,7 +5,7 @@ import {
   toCsvRow, parseCsv, symmetryKey, puzzleHash, initialState, E_ON, E_OFF,
 } from '../js/logic.js';
 import { Board, interiorPlainVoids } from '../js/board.js';
-import { rate, nextSteps, detectSymmetries } from '../js/rating.js';
+import { rate, nextSteps, detectSymmetries, RULES } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
 import { computeHint, checkMarksAgainstSolution } from '../js/hintstep.js';
 import {
@@ -13,7 +13,7 @@ import {
   facesFromSolvedLoop, shadeConflicts, FACE_BLANK, FACE_IN, FACE_OUT,
 } from '../js/marks.js';
 import { castleStates, earlyLoopEdges } from '../js/clues.js';
-import { findCastleRayBound, castleContradiction } from '../js/variants/castlewall.js';
+import { findCastleRayBound, findCastleCrossRay, castleContradiction } from '../js/variants/castlewall.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
 import { boardSvg } from '../js/print.js';
 import { makeRng, randomLoop, generatePuzzle } from '../js/generator.js';
@@ -895,4 +895,75 @@ test('generatePuzzle supports Castle Wall Bonus gimmicks (allgray, allwhite, all
     assert.equal(solve(psym, { limit: 2, maxNodes: 50000 }).count, 1);
     assert.equal(rate(compile(psym)).score, psym.score);
   }
+});
+
+test('Castle Wall named turn-exit (castleRayBound), crossing-ray (castleCrossRay), and isolated closed-ring corridorNoEarlyClose', () => {
+  // 1. castleRayBound turnExit: ray (0,0) B R1 on 3x4 grid -> edges (0,1)-(0,2) and (0,2)-(0,3),
+  //    shared vertex (0,2) has top border blocked and down exit (0,2)-(1,2) UNKNOWN.
+  //    Crossing out (0,2)-(1,2) merges the 2 edges into a coupled 2-run (0 or 2 != 1), so (0,2)-(1,2) MUST be ON!
+  const pTE = compile({
+    name: 'cw_turn_exit',
+    rows: 3,
+    cols: 4,
+    clues: [],
+    castle: [{ r: 0, c: 0, wall: 'B', dir: 'R', n: 1 }],
+  });
+  const stTE = initialState(pTE);
+  const rbTE = findCastleRayBound(pTE, stTE);
+  assert.equal(rbTE.length, 1);
+  assert.equal(rbTE[0].info.reason, 'turnExit');
+  const pxTE = pTE.ed[(0 * 4 + 2) * 4 + 2]; // (0,2)-(1,2)
+  assert.deepEqual(rbTE[0].sets, [['e', pxTE, E_ON]]);
+  const expTE = explainStep(pTE, { rule: 'castleRayBound', sets: rbTE[0].sets, info: rbTE[0].info });
+  assert.ok(expTE.text.includes('must turn out') && expTE.nudgeRoles.focus.includes(2));
+
+  // 2. castleCrossRay (exact1): vertical clue A at (0,2) B D1 has 2 unknown ray edges (1,2)-(2,2) and (2,2)-(3,2)
+  //    meeting at (2,2) with both horizontal perpendiculars (2,1)-(2,2) and (2,2)-(2,3) UNKNOWN -> exact1 on that pair.
+  //    Horizontal clue B at (2,4) B L1 has ray edges (2,0)-(2,1), (2,1)-(2,2), (2,2)-(2,3) -> exact1 accounts for 1,
+  //    so (2,0)-(2,1) MUST be OFF!
+  const pCR = compile({
+    name: 'cw_cross_ray',
+    rows: 4,
+    cols: 5,
+    clues: [],
+    castle: [
+      { r: 0, c: 2, wall: 'B', dir: 'D', n: 1 },
+      { r: 2, c: 4, wall: 'B', dir: 'L', n: 1 },
+    ],
+  });
+  const stCR = initialState(pCR);
+  const crHits = findCastleCrossRay(pCR, stCR);
+  assert.equal(crHits.length, 1);
+  assert.equal(crHits[0].info.crossMin, 1);
+  assert.equal(crHits[0].info.crossMax, 1);
+  const farLeft = pCR.ed[(2 * 5 + 0) * 4 + 1]; // (2,0)-(2,1)
+  assert.deepEqual(crHits[0].sets, [['e', farLeft, E_OFF]]);
+  const expCR = explainStep(pCR, { rule: 'castleCrossRay', sets: crHits[0].sets, info: crHits[0].info });
+  assert.ok(expCR.text.includes('exactly 1') && expCR.nudgeRoles.clue.length === 2);
+
+  // 3. Closed isolated 2x2 ring in corridorNoEarlyClose: top-left 2x2 box isolated by OFF edges
+  //    while another LOOP segment exists elsewhere -> entire 2x2 ring is marked OFF/E_OFF.
+  const pRing = compile({
+    name: 'cw_closed_ring',
+    rows: 4,
+    cols: 4,
+    clues: [],
+    castle: [{ r: 2, c: 2, wall: 'W', dir: '', n: -1 }],
+  });
+  const stRing = initialState(pRing);
+  // Isolate top-left 2x2 vertices {(0,0),(0,1),(1,0),(1,1)} by blocking exits to col 2 and row 2
+  stRing.e[pRing.ed[(0 * 4 + 1) * 4 + 1]] = E_OFF;
+  stRing.e[pRing.ed[(1 * 4 + 1) * 4 + 1]] = E_OFF;
+  stRing.e[pRing.ed[(1 * 4 + 0) * 4 + 2]] = E_OFF;
+  stRing.e[pRing.ed[(1 * 4 + 1) * 4 + 2]] = E_OFF;
+  // Place an unrelated ON edge elsewhere so loopCount > 0
+  stRing.e[pRing.ed[(3 * 4 + 0) * 4 + 1]] = E_ON;
+  stRing.cell[3 * 4 + 0] = 2;
+  stRing.cell[3 * 4 + 1] = 2;
+  const ringRule = RULES.find((r) => r.id === 'corridorNoEarlyClose');
+  const ringHits = ringRule.find(pRing, stRing);
+  const ring2x2 = ringHits.find((h) => h.info.closed && h.info.cells.length === 4);
+  assert.ok(ring2x2, 'corridorNoEarlyClose must detect the isolated 2x2 closed ring');
+  const expRing = explainStep(pRing, { rule: 'corridorNoEarlyClose', sets: ring2x2.sets, info: ring2x2.info });
+  assert.ok(expRing.text.includes('mini-loop') && expRing.nudgeRoles.area.length === 4);
 });

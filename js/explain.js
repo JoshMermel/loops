@@ -158,7 +158,9 @@ function describeChainStep(P, s) {
     case 'boxStrand':
       return `drawing ${edgeName(P, info.edge)} would strand ${cellName(P, info.active)} inside the 2×2 box`;
     case 'corridorNoEarlyClose':
-      return `the forced corridor between ${cellName(P, info.a)} and ${cellName(P, info.b)} would close the loop early`;
+      return info.closed
+        ? `the isolated ring of forced corners (${joinList(info.cells.map((k) => cellName(P, k)))}) would close into a separate mini-loop`
+        : `the forced corridor between ${cellName(P, info.a)} and ${cellName(P, info.b)} would close the loop early`;
     case 'faceShade':
     case 'faceCircle':
       return `inside/outside shading forces ${describeMarks(P, targetsOf(sets))}`;
@@ -613,11 +615,23 @@ export function explainStep(P, step, st = null) {
     }
     case 'corridorNoEarlyClose': {
       roles.area.push(...info.cells);
-      roles.path.push(info.a, info.b);
       nudgeRoles.area.push(...info.cells);
-      nudgeRoles.path.push(info.a, info.b);
-      nudge = `Look at the narrow corridor between ${cellName(P, info.a)} and ${cellName(P, info.b)} — check what happens to the loop if it enters.`;
-      text = `The forced corridor (${joinList(info.cells.map((k) => cellName(P, k)))}) only connects the two ends of one open path (${cellName(P, info.a)} and ${cellName(P, info.b)}) while other loop cells lie outside it: entering it would close the loop early, so ${describeMarks(P, targets)}.`;
+      if (info.closed) {
+        nudge = `Look at the isolated ring of two-exit corners (${joinList(info.cells.map((k) => cellName(P, k)))}) — check what happens if the loop enters it.`;
+        text = `The isolated ring of two-exit corners (${joinList(info.cells.map((k) => cellName(P, k)))}) has no exits out: entering it would close a separate mini-loop, so ${describeMarks(P, targets)}.`;
+      } else {
+        roles.path.push(info.a, info.b);
+        nudgeRoles.path.push(info.a, info.b);
+        const why = info.slitherFace >= 0
+          ? `before the ${P.slitherNum[info.slitherFace]} square ${faceName(P, info.slitherFace)} is satisfied`
+          : info.castleIdx >= 0 && P.castle?.[info.castleIdx]
+            ? `before the Castle Wall clue at ${cellName(P, P.castle[info.castleIdx].cell)} is satisfied`
+            : info.corralIdx >= 0 && P.corral?.[info.corralIdx]
+              ? `before the Corral clue at ${faceName(P, P.corral[info.corralIdx].f)} is satisfied`
+              : `while other loop cells lie outside it`;
+        nudge = `Look at the narrow corridor between ${cellName(P, info.a)} and ${cellName(P, info.b)} — check what happens to the loop if it enters.`;
+        text = `The forced corridor (${joinList(info.cells.map((k) => cellName(P, k)))}) only connects the two ends of one open path (${cellName(P, info.a)} and ${cellName(P, info.b)}) ${why}: entering it would close the loop early, so ${describeMarks(P, targets)}.`;
+      }
       break;
     }
     case 'faceShade': {

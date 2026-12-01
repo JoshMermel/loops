@@ -31,7 +31,7 @@ function walkJsImports(entryRel) {
   return seen;
 }
 
-function makeMockEnv({ scope = 'https://example.com/loops/', fetchImpl }) {
+function makeMockEnv({ scope = 'https://example.com/loops/', fetchImpl, networkTimeoutMs = null }) {
   const store = new Map(); // cacheName -> Map<url, Response>
   const getMap = (name) => {
     if (!store.has(name)) store.set(name, new Map());
@@ -79,17 +79,23 @@ function makeMockEnv({ scope = 'https://example.com/loops/', fetchImpl }) {
   const context = vm.createContext({
     self: selfObj,
     caches,
-    fetch: (req) => fetchImpl(req),
+    fetch: (req, opts) => fetchImpl(req, opts),
     Request,
     Response,
     Headers,
     URL,
     Promise,
     Error,
+    AbortController,
+    setTimeout,
+    clearTimeout,
   });
 
+  const src = networkTimeoutMs !== null
+    ? SW_SRC.replace(/const NETWORK_TIMEOUT_MS = \d+;/, `const NETWORK_TIMEOUT_MS = ${networkTimeoutMs};`)
+    : SW_SRC;
   vm.runInContext(
-    `${SW_SRC}\nself.__exports = { CACHE_PREFIX, APP_CACHE, BOOK_CACHE, APP_SHELL };`,
+    `${src}\nself.__exports = { CACHE_PREFIX, APP_CACHE, BOOK_CACHE, APP_SHELL, NETWORK_TIMEOUT_MS };`,
     context,
   );
 
@@ -160,8 +166,8 @@ test('sw.js APP_SHELL covers all browser modules and static assets', () => {
     assert.ok(fs.existsSync(path.join(ROOT, asset)), `APP_SHELL entry missing on disk: ${asset}`);
   }
 
-  // Required core assets
-  for (const req of ['./', 'index.html', 'style.css', 'favicon.svg', 'apple-touch-icon.png', 'manifest.webmanifest', 'data/manifest.json']) {
+  // Required core assets (including solving guide)
+  for (const req of ['./', 'index.html', 'style.css', 'favicon.svg', 'apple-touch-icon.png', 'manifest.webmanifest', 'data/manifest.json', 'docs/how_to_solve.html']) {
     assert.ok(shell.has(req), `Required core asset missing in APP_SHELL: ${req}`);
   }
 
@@ -246,14 +252,14 @@ test('sw.js handles navigation with query params, asset fallback, and book CSV S
   const csvReload = await env.dispatchFetch(new Request(csvUrl, { cache: 'reload' }));
   assert.equal(await csvReload.response.text(), `v3:${csvUrl}`);
 
-  // Go offline: deep-link navigation, JS asset, solving guide, and cached CSV all work
+  // Go offline: deep-link navigation serves atomic precached index.html, JS asset, solving guide, and cached CSV all work
   online = false;
   const navOffline = await env.dispatchFetch({
     url: 'https://example.com/loops/?book=12x12-hard&puzzle=99',
     method: 'GET',
     mode: 'navigate',
   });
-  assert.match(await navOffline.response.text(), /v1:https:\/\/example\.com\/loops\/\?book=8x8-medium&puzzle=5/);
+  assert.equal(await navOffline.response.text(), 'v1:https://example.com/loops/index.html');
 
   const jsOffline = await env.dispatchFetch(new Request('https://example.com/loops/js/main.js'));
   assert.equal(await jsOffline.response.text(), 'v1:https://example.com/loops/js/main.js');
@@ -560,4 +566,142 @@ test('bookUrlsOf separates visible and hidden books and ignores file uploads', (
     'https://example.com/loops/data/intro.csv',
     'https://example.com/loops/data/8x8-beginner.csv',
   ]);
+});
+
+test('sw.js enforces network timeout fallback, keeps app-shell atomic on interrupted updates, and precaches docs/ + diagrams', async () => {
+  let version = 1;
+  let hang = false;
+  let docImgs = ['images/whiteStraight.svg', 'images/blackWall.svg'];
+  const env = makeMockEnv({
+    networkTimeoutMs: 40,
+    fetchImpl: async (req, opts) => {
+      if (hang) {
+        return new Promise((_, reject) => {
+          opts?.signal?.addEventListener('abort', () => reject(Object.assign(new Error('Aborted'), { name: 'AbortError' })), { once: true });
+        });
+      }
+      const url = typeof req === 'string' ? req : req.url;
+      if (url.endsWith('docs/how_to_solve.html')) {
+        const imgs = docImgs.map((p) => `<img src="${p}">`).join('');
+        return new Response(`<html>v${version}:${imgs}</html>`, { status: 200 });
+      }
+      return new Response(`v${version}:${url}`, { status: 200 });
+    },
+  });
+
+  // 1. Install precaches docs/how_to_solve.html and every referenced docs/images/*.svg before first visit
+  await env.dispatchLifecycle('install');
+  const appCache = await env.caches.open(env.exports.APP_CACHE);
+  assert.ok(await appCache.match('https://example.com/loops/docs/how_to_solve.html'));
+  assert.ok(await appCache.match('https://example.com/loops/docs/images/whiteStraight.svg'));
+  assert.ok(await appCache.match('https://example.com/loops/docs/images/blackWall.svg'));
+
+  // 2. Network-first timeout falls back cleanly to cached navigation, JS asset, and precached docs/
+  hang = true;
+  const navTimeout = await env.dispatchFetch({ url: 'https://example.com/loops/?book=intro', method: 'GET', mode: 'navigate' });
+  assert.equal(await navTimeout.response.text(), 'v1:https://example.com/loops/index.html');
+  const jsTimeout = await env.dispatchFetch(new Request('https://example.com/loops/js/main.js'));
+  assert.equal(await jsTimeout.response.text(), 'v1:https://example.com/loops/js/main.js');
+  const docTimeout = await env.dispatchFetch({ url: 'https://example.com/loops/docs/how_to_solve.html', method: 'GET', mode: 'navigate' });
+  assert.match(await docTimeout.response.text(), /v1:.*whiteStraight\.svg/);
+  const imgTimeout = await env.dispatchFetch(new Request('https://example.com/loops/docs/images/whiteStraight.svg'));
+  assert.equal(await imgTimeout.response.text(), 'v1:https://example.com/loops/docs/images/whiteStraight.svg');
+  hang = false;
+
+  // 3. Per-file handleAsset fetch at v2 returns v2 online but does NOT overwrite coherent v1 APP_CACHE
+  version = 2;
+  const liveMain = await env.dispatchFetch(new Request('https://example.com/loops/js/main.js'));
+  assert.equal(await liveMain.response.text(), 'v2:https://example.com/loops/js/main.js');
+  // Manifest.json IS allowed to update independently
+  await env.dispatchFetch(new Request('https://example.com/loops/data/manifest.json'));
+  assert.equal(await (await appCache.match('https://example.com/loops/data/manifest.json')).text(), 'v2:https://example.com/loops/data/manifest.json');
+  // Meanwhile js/main.js and js/helptext.js in APP_CACHE both stay coherently at v1!
+  assert.equal(await (await appCache.match('https://example.com/loops/js/main.js')).text(), 'v1:https://example.com/loops/js/main.js');
+  assert.equal(await (await appCache.match('https://example.com/loops/js/helptext.js')).text(), 'v1:https://example.com/loops/js/helptext.js');
+
+  // 4. Atomic REFRESH_APP upgrades everything together and prunes removed doc diagrams
+  docImgs = ['images/whiteStraight.svg'];
+  const reply = await env.dispatchMessage({ type: 'REFRESH_APP' });
+  assert.equal(reply?.ok, true);
+  assert.equal(await (await appCache.match('https://example.com/loops/js/main.js')).text(), 'v2:https://example.com/loops/js/main.js');
+  assert.equal(await (await appCache.match('https://example.com/loops/docs/images/blackWall.svg')), undefined);
+});
+
+test('syncMissingBooks revalidates regenerated books via ETag (304 vs 200) and manifest count fallback', async () => {
+  const base = 'https://example.com/loops/';
+  const books = [
+    { id: 'intro', file: 'data/intro.csv', count: 2 },
+    { id: 'corral-7x7-beginner', file: 'data/corral-7x7-beginner.csv', count: 2 },
+    { id: 'no-etag-book', file: 'data/no-etag-book.csv', count: 2 },
+  ];
+
+  const store = new Map();
+  const getMap = (name) => { if (!store.has(name)) store.set(name, new Map()); return store.get(name); };
+  const makeCache = (name) => ({
+    async put(req, res) { getMap(name).set(typeof req === 'string' ? req : req.url, res.clone()); },
+    async match(req) { const h = getMap(name).get(typeof req === 'string' ? req : req.url); return h ? h.clone() : undefined; },
+    async delete(req) { return getMap(name).delete(typeof req === 'string' ? req : req.url); },
+    async keys() { return [...getMap(name).keys()].map((u) => new Request(u)); },
+  });
+  const mockCaches = {
+    async open(name) { return makeCache(name); },
+    async has(name) { return store.has(name); },
+    async keys() { return [...store.keys()]; },
+    async delete(name) { return store.delete(name); },
+  };
+
+  const server = new Map([
+    [`${base}data/intro.csv`, { etag: '"v1"', body: 'h\nr1\nr2\n' }],
+    [`${base}data/corral-7x7-beginner.csv`, { etag: '"v1"', body: 'h\nc1\nc2\n' }],
+    [`${base}data/no-etag-book.csv`, { etag: '', body: 'h\nn1\nn2\n' }],
+  ]);
+
+  const reg = { active: { scriptURL: `${base}sw.js`, state: 'activated' } };
+  const mockNav = {
+    onLine: true,
+    serviceWorker: { controller: null, async getRegistration() { return reg; } },
+  };
+  const keysToPatch = ['window', 'location', 'caches', 'navigator', 'fetch'];
+  const origDescs = Object.fromEntries(keysToPatch.map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
+
+  try {
+    Object.defineProperty(globalThis, 'window', { value: { isSecureContext: true, caches: mockCaches }, configurable: true, writable: true });
+    Object.defineProperty(globalThis, 'location', { value: new URL(`${base}index.html`), configurable: true, writable: true });
+    Object.defineProperty(globalThis, 'caches', { value: mockCaches, configurable: true, writable: true });
+    Object.defineProperty(globalThis, 'navigator', { value: mockNav, configurable: true, writable: true });
+
+    const seenIfNoneMatch = [];
+    globalThis.fetch = async (req) => {
+      const url = typeof req === 'string' ? req : req.url;
+      const inm = req.headers?.get?.('if-none-match');
+      if (inm) seenIfNoneMatch.push([url, inm]);
+      const item = server.get(url);
+      if (item.etag && inm === item.etag) return new Response(null, { status: 304 });
+      const headers = item.etag ? { ETag: item.etag } : {};
+      return new Response(item.body, { status: 200, headers });
+    };
+
+    // Initial cache
+    await cacheBooks(books, { force: false, revalidate: false });
+    assert.equal(getMap(BOOK_CACHE).size, 3);
+
+    // Regenerate corral-7x7-beginner (new ETag, same row count) and grow no-etag-book (no ETag, count 2 -> 3)
+    server.set(`${base}data/corral-7x7-beginner.csv`, { etag: '"v2"', body: 'h\nc1_new\nc2_new\n' });
+    server.set(`${base}data/no-etag-book.csv`, { etag: '', body: 'h\nn1\nn2\nn3\n' });
+    books[2].count = 3;
+
+    const syncRes = await syncMissingBooks(books);
+    assert.equal(syncRes.ok, true);
+    assert.equal(syncRes.updated, 2);
+    // intro stayed at 304 (v1), corral updated to v2, no-etag-book updated via count mismatch!
+    assert.equal(await (await (await mockCaches.open(BOOK_CACHE)).match(`${base}data/intro.csv`)).text(), 'h\nr1\nr2\n');
+    assert.equal(await (await (await mockCaches.open(BOOK_CACHE)).match(`${base}data/corral-7x7-beginner.csv`)).text(), 'h\nc1_new\nc2_new\n');
+    assert.equal(await (await (await mockCaches.open(BOOK_CACHE)).match(`${base}data/no-etag-book.csv`)).text(), 'h\nn1\nn2\nn3\n');
+    assert.ok(seenIfNoneMatch.some(([u, e]) => u.endsWith('intro.csv') && e === '"v1"'));
+  } finally {
+    for (const k of keysToPatch) {
+      if (origDescs[k]) Object.defineProperty(globalThis, k, origDescs[k]);
+      else delete globalThis[k];
+    }
+  }
 });
