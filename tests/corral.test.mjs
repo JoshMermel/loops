@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  compile, solve, isSolved, initialState, E_ON, E_OFF,
+  compile, solve, propagate, cloneState, isSolved, initialState, E_ON, E_OFF, E_UNKNOWN,
   parseCsv, toCsv, symmetryKey, puzzleHash, decodeSolution,
 } from '../js/logic.js';
+import { captureCorralParityBase, setCorralParityBase } from '../js/variants/corral.js';
 import { rate, RULES, applySets } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
 import { corralStates, earlyLoopEdges } from '../js/clues.js';
@@ -513,4 +514,62 @@ test('Corral named Hard rules (generalized corralSeparate connCap, corralCorrido
   assert.ok(hitBot && hitBot.info.mode === 'doubleCap', 'corralCapPinch must catch doubleCap corner collision');
   const expCp = explainStep(Pcp, { rule: 'corralCapPinch', sets: hitBot.sets, info: hitBot.info });
   assert.ok(expCp.text.includes('cap its sightline') && expCp.faces.clue.length === 2);
+});
+
+test('captureCorralParityBase incremental snapshot matches full propagate() bit-for-bit (pure, voids, and Castle hybrid)', () => {
+  const boards = [
+    compile({
+      name: 'snap_kr_pure',
+      rows: 6,
+      cols: 6,
+      clues: [],
+      corral: [{ r: 0, c: 1, n: 4 }, { r: 2, c: 2, n: 5 }, { r: 2, c: 4, n: 3 }, { r: 4, c: 1, n: 3 }],
+    }),
+    compile({
+      name: 'snap_kr_voids',
+      rows: 6,
+      cols: 6,
+      clues: [],
+      voids: [{ r: 0, c: 0 }, { r: 2, c: 2 }],
+      corral: [{ r: 0, c: 2, n: 3 }, { r: 3, c: 1, n: 4 }, { r: 3, c: 3, n: 3 }],
+    }),
+    compile({
+      name: 'snap_kr_cw',
+      rows: 6,
+      cols: 6,
+      clues: [],
+      castle: [{ r: 1, c: 1, wall: 'W', dir: 'R', n: 1 }, { r: 4, c: 4, wall: 'B', dir: 'U', n: 1 }],
+      corral: [{ r: 0, c: 3, n: 3 }, { r: 3, c: 1, n: 4 }],
+    }),
+  ];
+
+  for (const P of boards) {
+    const stBase = initialState(P);
+    assert.equal(propagate(P, stBase), true, `${P.name} base propagate`);
+    const snap = captureCorralParityBase(P, stBase);
+    assert.ok(snap, `${P.name} must capture parity snapshot`);
+    for (let x = 0; x < P.numEdges; x++) {
+      if (P.edgeA[x] < 0 || stBase.e[x] !== E_UNKNOWN) continue;
+      for (const val of [E_ON, E_OFF]) {
+        const stFull = cloneState(stBase);
+        stFull.e[x] = val;
+        const okFull = propagate(P, stFull, x, -1);
+
+        const stSnap = cloneState(stBase);
+        stSnap.e[x] = val;
+        let okSnap;
+        setCorralParityBase(snap);
+        try {
+          okSnap = propagate(P, stSnap, x, -1);
+        } finally {
+          setCorralParityBase(null);
+        }
+        assert.equal(okSnap, okFull, `${P.name} edge=${x} val=${val} ok mismatch`);
+        if (okFull) {
+          assert.deepEqual(stSnap.e, stFull.e, `${P.name} edge=${x} val=${val} edge state mismatch`);
+          assert.deepEqual(stSnap.cell, stFull.cell, `${P.name} edge=${x} val=${val} cell state mismatch`);
+        }
+      }
+    }
+  }
 });

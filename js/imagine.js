@@ -1382,10 +1382,12 @@ export function bestImagine(P, st, { costCap = Infinity, without = null, stepCac
   const propTrial = (x) => {
     if (corralSnap) setCorralParityBase(corralSnap);
     if (castleSnap) setCastleParityBase(castleSnap);
-    const ok = propagate(P, stProp, baseOk ? x : -1, -1);
-    if (corralSnap) setCorralParityBase(null);
-    if (castleSnap) setCastleParityBase(null);
-    return ok;
+    try {
+      return propagate(P, stProp, baseOk ? x : -1, -1);
+    } finally {
+      if (corralSnap) setCorralParityBase(null);
+      if (castleSnap) setCastleParityBase(null);
+    }
   };
   const wantEdges = ic.allDone ? ic.edges : candidateEdges(P, st, frontierOnly);
   if (!wantEdges.length && !unresolvedGrays.length) return null;
@@ -1512,7 +1514,8 @@ export function bestImagine(P, st, { costCap = Infinity, without = null, stepCac
         const key = (x << 2) | val;
         if (ic.easyHitSet.has(key) || ic.noAreaSet.has(key)) continue;
         // If propagate made 0 edge/OFF deductions beyond `x = val`, findEasyStep fires 0 steps -> cannot be an area hit
-        if (baseFixed && !ic.changed[ei * 2 + vi]) continue;
+        // (disabled on Corral/Slitherlink where findEasyStep has corralWallCap / 2-square slitherLineIn outside exact=false propagate)
+        if (baseFixed && !P.hasCorral && !P.hasSlither && !ic.changed[ei * 2 + vi]) continue;
         let mayHit;
         if (baseOk && bVal !== E_UNKNOWN) {
           mayHit = bVal !== val || ic.baseHasArea;

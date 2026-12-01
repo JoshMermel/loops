@@ -166,7 +166,7 @@ function findCloseTarget(P, info) {
   const ctx = { cellName, edgeName, faceName };
   for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
     const v = VARIANTS_CANONICAL[vi];
-    if (!v.describeCloseTarget) continue;
+    if (!v.active(P) || !v.describeCloseTarget) continue;
     const res = v.describeCloseTarget(P, info, ctx);
     if (res) return res;
   }
@@ -179,7 +179,7 @@ function describeContradiction(P, broke, finalState) {
   const brokeCtx = { cellName, edgeName, faceName };
   for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
     const v = VARIANTS_CANONICAL[vi];
-    if (!v.describeBroke) continue;
+    if (!v.active(P) || !v.describeBroke) continue;
     const res = v.describeBroke(P, broke, brokeCtx);
     if (res) return res;
   }

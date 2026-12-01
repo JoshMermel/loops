@@ -126,7 +126,7 @@ export function compileSlither(P, raw) {
       const { r, c, n, f } = slither[si];
       const f4 = f * 4;
       for (let d = 0; d < 4; d++) addWake(faceEdges[f4 + d], f);
-      if (n === 1 || n === 3) {
+      if (n >= 1) {
         for (let ci = 0; ci < 4; ci++) {
           const sp = CORNER_SPEC[ci];
           const v = (r + sp[0]) * cols + (c + sp[1]);
@@ -217,7 +217,7 @@ export function isSlitherSatisfied(P, edges) {
  * Applies exact count completion plus O(1) blocked-corner (3/1) and 3-line-in deductions.
  * Returns false on contradiction.
  */
-export function propagateSlitherFace(P, st, f, setEdge) {
+export function propagateSlitherFace(P, st, f, setEdge, exact = false) {
   const n = P.slitherNum[f];
   if (n < 0) return true;
   const e = st.e;
@@ -245,8 +245,10 @@ export function propagateSlitherFace(P, st, f, setEdge) {
       if (e3 >= 0 && e[e3] === E_UNKNOWN) setEdge(e3, E_ON);
       return true;
     }
-    // O(1) blocked-corner (3/1) and 3-line-in deductions (zero-alloc, accelerates solve() dramatically)
-    if (n === 3 || n === 1) {
+    // O(1) blocked-corner (3/1) and generalized line-in (unk === rem + 1, enabled in exact solve()) deductions
+    const rem = n - on;
+    const isLineIn = exact && unk === rem + 1 && unk >= 2;
+    if (n === 3 || n === 1 || isLineIn) {
       const cols = P.cols, fc = cols - 1, ed = P.ed, nb = P.nb, cell = st.cell;
       const fr = (f / fc) | 0, c = f % fc;
       for (let ci = 0; ci < 4; ci++) {
@@ -256,7 +258,7 @@ export function propagateSlitherFace(P, st, f, setEdge) {
         const xA = ed[v * 4 + odA], xB = ed[v * 4 + odB];
         const blkA = xA < 0 || e[xA] === E_OFF || cell[nb[v * 4 + odA]] === OFF;
         const blkB = xB < 0 || e[xB] === E_OFF || cell[nb[v * 4 + odB]] === OFF;
-        if (blkA && blkB) {
+        if ((n === 3 || n === 1) && blkA && blkB) {
           const ea = fe[f4 + sp[2]], eb = fe[f4 + sp[3]];
           if (ea >= 0 && eb >= 0) {
             if (n === 3) {
@@ -269,9 +271,11 @@ export function propagateSlitherFace(P, st, f, setEdge) {
               if (e[eb] === E_UNKNOWN) setEdge(eb, E_OFF);
             }
           }
-        } else if (n === 3) {
-          const onA = xA >= 0 && e[xA] === E_ON;
-          const onB = xB >= 0 && e[xB] === E_ON;
+          continue;
+        }
+        const onA = xA >= 0 && e[xA] === E_ON;
+        const onB = xB >= 0 && e[xB] === E_ON;
+        if (n === 3) {
           if (onA !== onB) {
             const eoA = fe[f4 + sp[4]], eoB = fe[f4 + sp[5]];
             const otherOut = onA ? xB : xA;
@@ -287,12 +291,25 @@ export function propagateSlitherFace(P, st, f, setEdge) {
           } else if (onA && onB) {
             return false;
           }
-        } else {
+          continue;
+        }
+        if (isLineIn && (onA || onB)) {
+          const ea = fe[f4 + sp[2]], eb = fe[f4 + sp[3]];
+          if (ea >= 0 && eb >= 0 && e[ea] === E_UNKNOWN && e[eb] === E_UNKNOWN) {
+            if (onA && onB) return false;
+            const eoA = fe[f4 + sp[4]], eoB = fe[f4 + sp[5]];
+            const otherOut = onA ? xB : xA;
+            let faceMut = false;
+            if (eoA >= 0 && e[eoA] === E_UNKNOWN) { setEdge(eoA, E_ON); faceMut = true; }
+            if (eoB >= 0 && e[eoB] === E_UNKNOWN) { setEdge(eoB, E_ON); faceMut = true; }
+            if (otherOut >= 0 && e[otherOut] === E_UNKNOWN) setEdge(otherOut, E_OFF);
+            if (faceMut) return true;
+          }
+        }
+        if (n === 1) {
           // n === 1: a line entering corner v from outside whose other outside exit is blocked MUST turn
           // into the 1 square (using up its single segment on ea/eb), so both opposite sides (eoA, eoB)
           // must be E_OFF; two outside lines at v complete degree 2 so both ea and eb must be E_OFF.
-          const onA = xA >= 0 && e[xA] === E_ON;
-          const onB = xB >= 0 && e[xB] === E_ON;
           if ((onA && blkB) || (onB && blkA)) {
             const eoA = fe[f4 + sp[4]], eoB = fe[f4 + sp[5]];
             if (eoA >= 0) {
@@ -607,7 +624,6 @@ export function propagateSlitherParity(P, st, setEdge) {
     if (f < 0 || f >= F) return EXT;
     return faceExt ? (faceExt[f] ? EXT : faceRep[f]) : f;
   };
-  const faceAt = (r, c) => (r < 0 || r >= fr || c < 0 || c >= fc) ? EXT : canonFace(r * fc + c);
 
   const e = st.e, edgeA = P.edgeA, edgeFaces = P.edgeFaces, numEdges = P.numEdges;
   if (slUnk.length < numEdges) slUnk = new Int32Array(numEdges);
@@ -1262,9 +1278,10 @@ export const slitherlinkVariant = {
   explain: explainSlitherStep,
   describeChainStep: describeSlitherChainStep,
   describeCloseTarget(P, info, { faceName }) {
+    if (!P.hasSlither) return null;
     const f = info.slitherFace !== undefined && info.slitherFace >= 0 ? info.slitherFace
       : (info.face !== undefined && info.face >= 0 ? info.face : -1);
-    if (f < 0) return null;
+    if (f < 0 || P.slitherNum[f] < 0) return null;
     const n = info.n !== undefined ? info.n : P.slitherNum[f];
     return {
       label: `the ${n} square ${faceName(P, f)}`,

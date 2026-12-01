@@ -388,6 +388,10 @@ export function chokepointCheck(P, st, boolOnly = false, precomp = null) {
         if (subLoop[u] > 0) {
           dfsChildLoop[parIdx]++;
           if (subSize[u] < dfsSmallArea[parIdx]) dfsSmallArea[parIdx] = subSize[u];
+          if (boolOnly && dfsChildLoop[parIdx] >= 2) {
+            bestCut = { kind: 'cutVertex', cut: par, seed: -1, areaSize: 0 };
+            break;
+          }
         }
       } else if (low[u] >= tin[par] && subLoop[u] > 0) {
         const outsideLoops = totalLoops - subLoop[u] - isLoop[par];

@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { compile, parseCsv } from '../js/logic.js';
+import { compile, parseCsv, initialState, propagate, E_ON, E_OFF, E_UNKNOWN } from '../js/logic.js';
 import { VARIANTS, VARIANTS_CANONICAL, activeVariants, variantById } from '../js/variants/index.js';
 import { buildHelpModel, hintClueLabel } from '../js/helptext.js';
+import { explainStep } from '../js/explain.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -43,6 +44,9 @@ test('VARIANTS registry has complete, unique descriptors in priority and canonic
     assert.ok(Array.isArray(v.rules) && v.rules.length > 0);
     assert.equal(typeof v.explain, 'function');
     assert.equal(typeof v.describeChainStep, 'function');
+    assert.equal(typeof v.describeCloseTarget, 'function');
+    assert.equal(typeof v.describeBroke, 'function');
+    assert.equal(typeof v.preservesSymmetry, 'function');
     assert.ok(v.docSection && typeof v.docSection.id === 'string' && typeof v.docSection.title === 'string');
     assert.equal(typeof v.badKeyPrefix, 'string');
     assert.ok(v.renderLayer === 'face' || v.renderLayer === 'overlay');
@@ -203,4 +207,59 @@ test('hintClueLabel preserves exact precedence across face clues, Castle Wall, M
   // Plain Masyu circle or non-clue step returns null (uses default legend label)
   assert.equal(hintClueLabel(P, 'whiteStraight', { clue: [wCell] }, null), null);
   assert.equal(hintClueLabel(P, 'deadEnd', { clue: [] }, null), null);
+});
+
+test('describeCloseTarget skips inactive variants and non-Slitherlink faces, and propagateSlitherFace handles generalized line-in', () => {
+  // Pure Corral (no Slitherlink): bare `face` alongside `corralIdx` must never crash or match Slitherlink
+  const Pk = compile({ name: 'close_corral', rows: 5, cols: 5, clues: [], corral: [{ r: 1, c: 1, n: 3 }] });
+  const ek = explainStep(Pk, {
+    rule: 'noEarlyClose',
+    sets: [['e', 0, E_OFF]],
+    info: { edge: 0, a: 0, b: 1, face: 0, corralIdx: 0 },
+  });
+  assert.ok(ek.text.includes('Corral clue 3'), `expected Corral close text, got: ${ek.text}`);
+
+  // Slitherlink+Corral hybrid: bare `face` pointing at a Corral square (not a Slitherlink clue) must attribute to Corral
+  const Ph = compile({
+    name: 'close_hybrid',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    slither: [{ r: 2, c: 2, n: 2 }],
+    corral: [{ r: 0, c: 0, n: 3 }],
+  });
+  const eh = explainStep(Ph, {
+    rule: 'noEarlyClose',
+    sets: [['e', 0, E_OFF]],
+    info: { edge: 0, a: 0, b: 1, face: 0, corralIdx: 0 },
+  });
+  assert.ok(eh.text.includes('Corral clue 3'), `expected Corral close text on hybrid, got: ${eh.text}`);
+  assert.ok(!eh.text.includes('-1 square'), `must not misdescribe non-Slitherlink face: ${eh.text}`);
+
+  // Generalized line-in inside propagateSlitherFace on a 2-square (on=0, unk=3, rem=2):
+  // Square (1,1) has bottom side E_OFF and an outside line entering its NW corner (1,1) from above ->
+  // remaining opposite side (right side of (1,1)) must be E_ON and left outside exit from (1,1) must be E_OFF!
+  const Ps = compile({ name: 'sl_linein2', rows: 4, cols: 4, clues: [], slither: [{ r: 1, c: 1, n: 2 }] });
+  const st = initialState(Ps);
+  const f = 1 * 3 + 1;
+  const fBot = Ps.faceEdges[f * 4 + 2];
+  const fRight = Ps.faceEdges[f * 4 + 1];
+  const nw = 1 * 4 + 1;
+  const outUp = Ps.ed[nw * 4 + 0];
+  const outLeft = Ps.ed[nw * 4 + 3];
+  st.e[fBot] = E_OFF;
+  st.e[outUp] = E_ON;
+  assert.equal(propagate(Ps, st, -1, -1, true), true);
+  assert.equal(st.e[fRight], E_ON, '2-square generalized line-in must force remaining opposite side E_ON');
+  assert.equal(st.e[outLeft], E_OFF, '2-square generalized line-in must force other outside exit E_OFF');
+
+  // Verify seedEdge incremental wake works when E_OFF on the 2-square is the triggering edge
+  const stSeed = initialState(Ps);
+  stSeed.e[outUp] = E_ON;
+  assert.equal(propagate(Ps, stSeed, -1, -1, true), true);
+  assert.equal(stSeed.e[fRight], E_UNKNOWN);
+  stSeed.e[fBot] = E_OFF;
+  assert.equal(propagate(Ps, stSeed, fBot, -1, true), true);
+  assert.equal(stSeed.e[fRight], E_ON);
+  assert.equal(stSeed.e[outLeft], E_OFF);
 });

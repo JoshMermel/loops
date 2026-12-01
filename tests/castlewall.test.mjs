@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  compile, solve, propagate, isSolved, encodeSolution, decodeSolution,
-  toCsvRow, parseCsv, symmetryKey, puzzleHash, initialState, E_ON, E_OFF,
+  compile, solve, propagate, cloneState, isSolved, encodeSolution, decodeSolution,
+  toCsvRow, parseCsv, symmetryKey, puzzleHash, initialState, E_ON, E_OFF, E_UNKNOWN,
 } from '../js/logic.js';
 import { Board, interiorPlainVoids } from '../js/board.js';
 import { rate, nextSteps, detectSymmetries, RULES } from '../js/rating.js';
@@ -13,7 +13,10 @@ import {
   facesFromSolvedLoop, shadeConflicts, FACE_BLANK, FACE_IN, FACE_OUT,
 } from '../js/marks.js';
 import { castleStates, earlyLoopEdges } from '../js/clues.js';
-import { findCastleRayBound, findCastleCrossRay, castleContradiction } from '../js/variants/castlewall.js';
+import {
+  findCastleRayBound, findCastleCrossRay, castleContradiction,
+  captureCastleParityBase, setCastleParityBase,
+} from '../js/variants/castlewall.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
 import { boardSvg } from '../js/print.js';
 import { makeRng, randomLoop, generatePuzzle } from '../js/generator.js';
@@ -1010,4 +1013,60 @@ test('Castle Wall named turn-exit (castleRayBound), crossing-ray (castleCrossRay
   assert.ok(ring2x2, 'corridorNoEarlyClose must detect the isolated 2x2 closed ring');
   const expRing = explainStep(pRing, { rule: 'corridorNoEarlyClose', sets: ring2x2.sets, info: ring2x2.info });
   assert.ok(expRing.text.includes('mini-loop') && expRing.nudgeRoles.area.length === 4);
+});
+
+test('captureCastleParityBase incremental snapshot matches full propagate() bit-for-bit (pure and Masyu hybrid)', () => {
+  const boards = [
+    compile({
+      name: 'snap_cw_pure',
+      rows: 6,
+      cols: 6,
+      clues: [],
+      castle: [
+        { r: 1, c: 2, wall: 'W', dir: 'D', n: 2 },
+        { r: 3, c: 1, wall: 'B', dir: 'R', n: 1 },
+        { r: 4, c: 4, wall: 'W', dir: 'L', n: 2 },
+      ],
+    }),
+    compile({
+      name: 'snap_cw_masyu',
+      rows: 6,
+      cols: 6,
+      clues: [{ r: 0, c: 2, t: 'W' }, { r: 0, c: 5, t: 'B' }],
+      castle: [
+        { r: 2, c: 2, wall: 'W', dir: 'R', n: 1 },
+        { r: 4, c: 3, wall: 'B', dir: 'U', n: 1 },
+      ],
+    }),
+  ];
+
+  for (const P of boards) {
+    const stBase = initialState(P);
+    assert.equal(propagate(P, stBase), true, `${P.name} base propagate`);
+    const snap = captureCastleParityBase(P, stBase);
+    assert.ok(snap, `${P.name} must capture Castle parity snapshot`);
+    for (let x = 0; x < P.numEdges; x++) {
+      if (P.edgeA[x] < 0 || stBase.e[x] !== E_UNKNOWN) continue;
+      for (const val of [E_ON, E_OFF]) {
+        const stFull = cloneState(stBase);
+        stFull.e[x] = val;
+        const okFull = propagate(P, stFull, x, -1);
+
+        const stSnap = cloneState(stBase);
+        stSnap.e[x] = val;
+        let okSnap;
+        setCastleParityBase(snap);
+        try {
+          okSnap = propagate(P, stSnap, x, -1);
+        } finally {
+          setCastleParityBase(null);
+        }
+        assert.equal(okSnap, okFull, `${P.name} edge=${x} val=${val} ok mismatch`);
+        if (okFull) {
+          assert.deepEqual(stSnap.e, stFull.e, `${P.name} edge=${x} val=${val} edge state mismatch`);
+          assert.deepEqual(stSnap.cell, stFull.cell, `${P.name} edge=${x} val=${val} cell state mismatch`);
+        }
+      }
+    }
+  }
 });

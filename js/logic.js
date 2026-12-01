@@ -805,7 +805,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
         const f = qFace[fHead];
         fHead = (fHead + 1) & qMask;
         inFaceQ[f] = 0;
-        if (!propagateSlitherFace(P, st, f, setEdge)) ok = false;
+        if (!propagateSlitherFace(P, st, f, setEdge, useSlitherParity)) ok = false;
       }
 
       while (ok && mHead !== mTail) {
