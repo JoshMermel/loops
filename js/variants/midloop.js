@@ -1059,6 +1059,35 @@ export const midloopVariant = {
   rules: MIDLOOP_RULES,
   explain: explainMidloopStep,
   describeChainStep: describeMidloopChainStep,
+  describeCloseTarget(P, info, { cellName, edgeName }) {
+    const m = info.midIdx !== undefined && info.midIdx >= 0 && P.midloop ? P.midloop[info.midIdx] : null;
+    if (!m) return null;
+    return {
+      label: `the Mid-loop dot at ${midDotLoc(P, m, { cellName, edgeName })}`,
+      cells: m.dir === 'C' ? [m.cell] : [m.a, m.b],
+    };
+  },
+  describeBroke(P, broke, { cellName, edgeName }) {
+    if (broke.kind !== 'midloop') return null;
+    const m = P.midloop && P.midloop[broke.midIdx];
+    const loc = m ? (m.dir === 'C' ? cellName(P, m.cell) : edgeName(P, m.edge)) : cellName(P, broke.cell);
+    const cells = m ? (m.dir === 'C' ? [m.cell] : [m.a, m.b]) : [broke.cell];
+    return {
+      text: `the Mid-loop dot at ${loc} has no valid symmetric straight segment`,
+      cells,
+      area: [],
+    };
+  },
+  preservesSymmetry(P, def, cellMap, edgeMap) {
+    for (let i = 0; i < P.N; i++) {
+      if ((P.midloopAtCell[i] >= 0) !== (P.midloopAtCell[cellMap[i]] >= 0)) return false;
+    }
+    for (let x = 0; x < P.numEdges; x++) {
+      if (P.edgeA[x] < 0) continue;
+      if ((P.midloopAtEdge[x] >= 0) !== (P.midloopAtEdge[edgeMap[x]] >= 0)) return false;
+    }
+    return true;
+  },
   auditLabel: 'Mid-loop dots',
   auditSeed: 45678,
   auditRaw(raw, { allVoids, seenCircles, givenWalls }) {

@@ -371,9 +371,76 @@ let satPar = new Int8Array(0);
 let satQ = new Int32Array(0);
 let cwPar = new Int32Array(0);
 let cwDiff = new Uint8Array(0);
+let cwRank = new Uint8Array(0);
 let cwCompBad = new Uint8Array(0);
 let cwCompSeen = new Int8Array(0);
 let cwUnk = new Int32Array(0);
+let activeCastleBaseSnap = null;
+
+/** Capture a precomputed Castle Wall parity union-find snapshot for an exact-propagated `stBase`. */
+export function captureCastleParityBase(P, stBase) {
+  if (!P.hasCastleWalls || P.castleImpossible || !P._cwEdgeX) return null;
+  const { rows, cols, _cwEdgeX, _cwEdgeFA, _cwEdgeFB, _cwAnchorF, _cwAnchorWant } = P;
+  const F = (rows - 1) * (cols - 1), EXT = F, V = F + 1;
+  if (cwPar.length < V) {
+    cwPar = new Int32Array(V);
+    cwDiff = new Uint8Array(V);
+    cwRank = new Uint8Array(V);
+    cwCompBad = new Uint8Array(V);
+    cwCompSeen = new Int8Array(V);
+  }
+  for (let i = 0; i < V; i++) { cwPar[i] = i; cwDiff[i] = 0; cwRank[i] = 0; }
+  const find = (u) => {
+    let r = u, p = 0;
+    while (cwPar[r] !== r) { p ^= cwDiff[r]; r = cwPar[r]; }
+    let cur = u, acc = p;
+    while (cwPar[cur] !== r) {
+      const nxt = cwPar[cur];
+      const d = cwDiff[cur];
+      cwPar[cur] = r;
+      cwDiff[cur] = acc;
+      acc ^= d;
+      cur = nxt;
+    }
+    return r;
+  };
+  const link = (u, v, xor) => {
+    const ru = find(u), rv = find(v);
+    const pu = cwDiff[u], pv = cwDiff[v];
+    if (ru === rv) return (pu ^ pv) === xor;
+    if (rv === EXT || (ru !== EXT && cwRank[ru] < cwRank[rv])) {
+      cwPar[ru] = rv; cwDiff[ru] = pu ^ pv ^ xor;
+    } else {
+      cwPar[rv] = ru; cwDiff[rv] = pu ^ pv ^ xor;
+      if (ru !== EXT && cwRank[ru] === cwRank[rv]) cwRank[ru]++;
+    }
+    return true;
+  };
+  const e = stBase.e;
+  const nEdges = _cwEdgeX.length;
+  if (cwUnk.length < nEdges) cwUnk = new Int32Array(nEdges);
+  let nUnk = 0;
+  for (let i = 0; i < nEdges; i++) {
+    const ev = e[_cwEdgeX[i]];
+    if (ev === E_UNKNOWN) { cwUnk[nUnk++] = i; continue; }
+    if (!link(_cwEdgeFA[i], _cwEdgeFB[i], ev === E_ON ? 1 : 0)) return null;
+  }
+  for (let i = 0; i < _cwAnchorF.length; i++) {
+    if (!link(EXT, _cwAnchorF[i], _cwAnchorWant[i])) return null;
+  }
+  return {
+    P,
+    V,
+    par: cwPar.slice(0, V),
+    diff: cwDiff.slice(0, V),
+    rank: cwRank.slice(0, V),
+    unk: cwUnk.slice(0, nUnk),
+  };
+}
+
+export function setCastleParityBase(snap) {
+  activeCastleBaseSnap = snap;
+}
 let lastParityBadIdx = 0;
 
 // Zero-allocation scratch arrays for evalCastleRayBoundFast / propagateCastleMedium
@@ -517,13 +584,21 @@ export function propagateCastleParity(P, st, setEdge) {
   const { rows, cols, _cwEdgeX, _cwEdgeFA, _cwEdgeFB, _cwAnchorF, _cwAnchorWant, _cwAnchorK } = P;
   if (!_cwEdgeX) return true;
   const F = (rows - 1) * (cols - 1), EXT = F, V = F + 1;
+  const snap = setEdge && activeCastleBaseSnap && activeCastleBaseSnap.P === P ? activeCastleBaseSnap : null;
   if (cwPar.length < V) {
     cwPar = new Int32Array(V);
     cwDiff = new Uint8Array(V);
+    cwRank = new Uint8Array(V);
     cwCompBad = new Uint8Array(V);
     cwCompSeen = new Int8Array(V);
   }
-  for (let i = 0; i < V; i++) { cwPar[i] = i; cwDiff[i] = 0; }
+  if (snap) {
+    cwPar.set(snap.par);
+    cwDiff.set(snap.diff);
+    cwRank.set(snap.rank);
+  } else {
+    for (let i = 0; i < V; i++) { cwPar[i] = i; cwDiff[i] = 0; cwRank[i] = 0; }
+  }
   if (!setEdge) {
     cwCompBad.fill(0, 0, V);
     cwCompSeen.fill(-1, 0, V);
@@ -546,8 +621,16 @@ export function propagateCastleParity(P, st, setEdge) {
     const ru = find(u), rv = find(v);
     const pu = cwDiff[u], pv = cwDiff[v];
     if (ru === rv) return (pu ^ pv) === xor;
-    if (rv === EXT) { cwPar[ru] = rv; cwDiff[ru] = pu ^ pv ^ xor; if (!setEdge) cwCompBad[rv] |= cwCompBad[ru]; }
-    else { cwPar[rv] = ru; cwDiff[rv] = pu ^ pv ^ xor; if (!setEdge) cwCompBad[ru] |= cwCompBad[rv]; }
+    if (rv === EXT || (ru !== EXT && cwRank[ru] < cwRank[rv])) {
+      cwPar[ru] = rv;
+      cwDiff[ru] = pu ^ pv ^ xor;
+      if (!setEdge) cwCompBad[rv] |= cwCompBad[ru];
+    } else {
+      cwPar[rv] = ru;
+      cwDiff[rv] = pu ^ pv ^ xor;
+      if (ru !== EXT && cwRank[ru] === cwRank[rv]) cwRank[ru]++;
+      if (!setEdge) cwCompBad[ru] |= cwCompBad[rv];
+    }
     return true;
   };
 
@@ -556,6 +639,34 @@ export function propagateCastleParity(P, st, setEdge) {
   const nEdges = _cwEdgeX.length;
   let nUnk = 0;
   if (setEdge && cwUnk.length < nEdges) cwUnk = new Int32Array(nEdges);
+  if (snap) {
+    const sUnk = snap.unk;
+    for (let j = 0; j < sUnk.length; j++) {
+      const i = sUnk[j];
+      const ev = e[_cwEdgeX[i]];
+      if (ev === E_UNKNOWN) {
+        cwUnk[nUnk++] = i;
+        continue;
+      }
+      if (!link(_cwEdgeFA[i], _cwEdgeFB[i], ev === E_ON ? 1 : 0)) {
+        lastParityBadIdx = _cwAnchorK.length ? _cwAnchorK[0] : 0;
+        return false;
+      }
+    }
+    // Anchors are already linked in `snap`, jump directly to Pass 2 edge forcing
+    for (let j = 0; j < nUnk; j++) {
+      const i = cwUnk[j];
+      const a = _cwEdgeFA[i], b = _cwEdgeFB[i];
+      if (find(a) === find(b)) {
+        const want = (cwDiff[a] ^ cwDiff[b]) ? E_ON : E_OFF;
+        if (!setEdge(_cwEdgeX[i], want)) {
+          lastParityBadIdx = _cwAnchorK.length ? _cwAnchorK[0] : 0;
+          return false;
+        }
+      }
+    }
+    return true;
+  }
   for (let i = 0; i < nEdges; i++) {
     const ev = e[_cwEdgeX[i]];
     if (ev === E_UNKNOWN) {
@@ -2000,6 +2111,20 @@ export function explainCastleStep(P, step, helpers) {
   }
 }
 
+function emitCastleArrow(cw, cx, cy, S, classAttr, extraAttrs) {
+  const fs = cw.n >= 10 ? S * 0.30 : S * 0.40;
+  const cls = classAttr ? ` class="${classAttr}"` : '';
+  const tail = extraAttrs ? ` ${extraAttrs}` : '';
+  if (cw.dir === 'R') return `<text${cls} x="${cx}" y="${cy}" font-size="${fs}"${tail}>${cw.n}→</text>`;
+  if (cw.dir === 'L') return `<text${cls} x="${cx}" y="${cy}" font-size="${fs}"${tail}>←${cw.n}</text>`;
+  if (cw.dir === 'U') {
+    return `<text${cls} x="${cx}" y="${cy - S * 0.17}" font-size="${S * 0.32}"${tail}>↑</text>`
+      + `<text${cls} x="${cx}" y="${cy + S * 0.16}" font-size="${fs * 0.94}"${tail}>${cw.n}</text>`;
+  }
+  return `<text${cls} x="${cx}" y="${cy - S * 0.15}" font-size="${fs * 0.94}"${tail}>${cw.n}</text>`
+    + `<text${cls} x="${cx}" y="${cy + S * 0.18}" font-size="${S * 0.32}"${tail}>↓</text>`;
+}
+
 export const castlewallVariant = {
   id: 'castlewall',
   name: 'Castle Wall',
@@ -2048,6 +2173,55 @@ export const castlewallVariant = {
   rules: CASTLE_RULES,
   explain: explainCastleStep,
   describeChainStep: describeCastleChainStep,
+  describeCloseTarget(P, info, { cellName }) {
+    const cw = info.castleIdx !== undefined && info.castleIdx >= 0 && P.castle ? P.castle[info.castleIdx] : null;
+    if (!cw) return null;
+    return {
+      label: `the Castle Wall clue at ${cellName(P, cw.cell)}`,
+      cells: [cw.cell],
+    };
+  },
+  describeBroke(P, broke, { cellName }) {
+    if (broke.kind === 'castleBroken') {
+      const cw = P.castle && P.castle[broke.castleIdx];
+      const cn = cw ? cellName(P, cw.cell) : '';
+      return {
+        text: broke.over
+          ? `the Castle Wall clue at ${cn} ends up with too many segments along its ray`
+          : `the Castle Wall clue at ${cn} cannot reach ${cw ? cw.n : ''} segment${cw && cw.n === 1 ? '' : 's'} along its ray`,
+        cells: cw ? [cw.cell] : [],
+        area: [],
+      };
+    }
+    if (broke.kind === 'castleParity') {
+      const cw = P.castle && P.castle[broke.castleIdx];
+      return {
+        text: `a white/black Castle Wall inside-outside constraint is violated`,
+        cells: cw ? [cw.cell] : [],
+        area: [],
+      };
+    }
+    return null;
+  },
+  preservesSymmetry(P, def, cellMap) {
+    const cwDR = [-1, 0, 1, 0], cwDC = [0, 1, 0, -1], cwDS = ['U', 'R', 'D', 'L'];
+    const { rows, cols } = P;
+    for (let k = 0; k < P.castle.length; k++) {
+      const cw = P.castle[k];
+      const j = P.castleAtCell[cellMap[cw.cell]];
+      if (j < 0) return false;
+      const cw2 = P.castle[j];
+      if (cw2.wall !== cw.wall || cw2.n !== cw.n || Boolean(cw2.dir) !== Boolean(cw.dir)) return false;
+      if (cw.dir) {
+        const [r0, c0] = def.map(cw.r, cw.c, rows, cols);
+        const [r1, c1] = def.map(cw.r + cwDR[cw.d], cw.c + cwDC[cw.d], rows, cols);
+        const dr = r1 - r0, dc = c1 - c0;
+        const nd = dr === -1 ? 0 : dc === 1 ? 1 : dr === 1 ? 2 : 3;
+        if (cwDS[nd] !== cw2.dir) return false;
+      }
+    }
+    return true;
+  },
   auditLabel: 'Castle Wall clues',
   auditSeed: 56789,
   auditPreVoid(raw, seenV) {
@@ -2096,21 +2270,7 @@ export const castlewallVariant = {
         g += `<rect class="castle-bad-halo" x="${cx - half - 2}" y="${cy - half - 2}" width="${tileSz + 4}" height="${tileSz + 4}" rx="7"/>`;
       }
       g += `<rect class="castle-tile-${cw.wall}${tileSt}" x="${cx - half}" y="${cy - half}" width="${tileSz}" height="${tileSz}" rx="5"/>`;
-      if (cw.dir) {
-        const tc = `castle-text-${cw.wall}${textSt}`;
-        const fs = cw.n >= 10 ? S * 0.30 : S * 0.40;
-        if (cw.dir === 'R') {
-          g += `<text class="${tc}" x="${cx}" y="${cy}" font-size="${fs}">${cw.n}→</text>`;
-        } else if (cw.dir === 'L') {
-          g += `<text class="${tc}" x="${cx}" y="${cy}" font-size="${fs}">←${cw.n}</text>`;
-        } else if (cw.dir === 'U') {
-          g += `<text class="${tc}" x="${cx}" y="${cy - S * 0.17}" font-size="${S * 0.32}">↑</text>`;
-          g += `<text class="${tc}" x="${cx}" y="${cy + S * 0.16}" font-size="${fs * 0.94}">${cw.n}</text>`;
-        } else {
-          g += `<text class="${tc}" x="${cx}" y="${cy - S * 0.15}" font-size="${fs * 0.94}">${cw.n}</text>`;
-          g += `<text class="${tc}" x="${cx}" y="${cy + S * 0.18}" font-size="${S * 0.32}">↓</text>`;
-        }
-      }
+      if (cw.dir) g += emitCastleArrow(cw, cx, cy, S, `castle-text-${cw.wall}${textSt}`, '');
     }
     return g;
   },
@@ -2137,19 +2297,8 @@ export const castlewallVariant = {
       const ink = cw.wall === 'B' ? '#fff' : INK;
       g += `<rect class="castle-print" x="${cw.c - 0.43}" y="${cw.r - 0.43}" width="0.86" height="0.86" rx="0.12" fill="${fill}" stroke="${INK}" stroke-width="0.06"/>`;
       if (cw.dir) {
-        const fs = cw.n >= 10 ? 0.30 : 0.40;
         const attrs = `font-weight="700" font-family="system-ui, sans-serif" text-anchor="middle" dominant-baseline="central" fill="${ink}"`;
-        if (cw.dir === 'R') {
-          g += `<text x="${cw.c}" y="${cw.r}" font-size="${fs}" ${attrs}>${cw.n}→</text>`;
-        } else if (cw.dir === 'L') {
-          g += `<text x="${cw.c}" y="${cw.r}" font-size="${fs}" ${attrs}>←${cw.n}</text>`;
-        } else if (cw.dir === 'U') {
-          g += `<text x="${cw.c}" y="${cw.r - 0.17}" font-size="0.32" ${attrs}>↑</text>`;
-          g += `<text x="${cw.c}" y="${cw.r + 0.16}" font-size="${fs * 0.94}" ${attrs}>${cw.n}</text>`;
-        } else {
-          g += `<text x="${cw.c}" y="${cw.r - 0.15}" font-size="${fs * 0.94}" ${attrs}>${cw.n}</text>`;
-          g += `<text x="${cw.c}" y="${cw.r + 0.18}" font-size="0.32" ${attrs}>↓</text>`;
-        }
+        g += emitCastleArrow(cw, cw.c, cw.r, 1, '', attrs);
       }
     }
     return g;
@@ -2164,17 +2313,8 @@ export const castlewallVariant = {
       const ink = cw.wall === 'B' ? '#ffffff' : '#111111';
       g += `<rect x="${cx - half}" y="${cy - half}" width="${tileSz}" height="${tileSz}" rx="5" fill="${fill}" stroke="${stroke}" stroke-width="2.2"/>`;
       if (cw.dir) {
-        const fs = cw.n >= 10 ? S * 0.30 : S * 0.40;
         const attrs = `font-weight="700" font-family="system-ui, sans-serif" text-anchor="middle" dominant-baseline="central" fill="${ink}"`;
-        if (cw.dir === 'R') g += `<text x="${cx}" y="${cy}" font-size="${fs}" ${attrs}>${cw.n}→</text>`;
-        else if (cw.dir === 'L') g += `<text x="${cx}" y="${cy}" font-size="${fs}" ${attrs}>←${cw.n}</text>`;
-        else if (cw.dir === 'U') {
-          g += `<text x="${cx}" y="${cy - S * 0.17}" font-size="${S * 0.32}" ${attrs}>↑</text>`;
-          g += `<text x="${cx}" y="${cy + S * 0.16}" font-size="${fs * 0.94}" ${attrs}>${cw.n}</text>`;
-        } else {
-          g += `<text x="${cx}" y="${cy - S * 0.15}" font-size="${fs * 0.94}" ${attrs}>${cw.n}</text>`;
-          g += `<text x="${cx}" y="${cy + S * 0.18}" font-size="${S * 0.32}" ${attrs}>↓</text>`;
-        }
+        g += emitCastleArrow(cw, cx, cy, S, '', attrs);
       }
     }
     // Outer highlight frames above Castle Wall tiles so clue/focus/problem highlights are clearly visible

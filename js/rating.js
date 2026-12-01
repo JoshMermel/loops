@@ -125,6 +125,14 @@ let scratchSubLoop = new Int32Array(0);
 let scratchSubSize = new Int32Array(0);
 let scratchSeen2 = new Uint8Array(0);
 let scratchStack = new Int32Array(0);
+let scratchDfsU = new Int32Array(0);
+let scratchDfsP = new Int32Array(0);
+let scratchDfsD = new Uint8Array(0);
+let scratchDfsChildLoop = new Int32Array(0);
+let scratchDfsSmallArea = new Int32Array(0);
+let scratchBkQ = new Int32Array(0);
+let scratchBkInQ = new Uint8Array(0);
+let scratchBkMask = 0;
 let scratchBridge = new Uint8Array(0);
 
 function ensureRatingScratch(N, numEdges = 0) {
@@ -139,6 +147,16 @@ function ensureRatingScratch(N, numEdges = 0) {
     scratchSubSize = new Int32Array(N);
     scratchSeen2 = new Uint8Array(N);
     scratchStack = new Int32Array(N);
+    scratchDfsU = new Int32Array(N);
+    scratchDfsP = new Int32Array(N);
+    scratchDfsD = new Uint8Array(N);
+    scratchDfsChildLoop = new Int32Array(N);
+    scratchDfsSmallArea = new Int32Array(N);
+    let cap = 64;
+    while (cap <= N) cap <<= 1;
+    scratchBkQ = new Int32Array(cap);
+    scratchBkMask = cap - 1;
+    scratchBkInQ = new Uint8Array(N);
   }
   if (numEdges > 0 && scratchBridge.length < numEdges) {
     scratchBridge = new Uint8Array(numEdges);
@@ -294,65 +312,99 @@ export function chokepointCheck(P, st, boolOnly = false, precomp = null) {
     }
   }
 
-  // 2. Tarjan's articulation points + subtree loop counts on the connected component of firstLoop
+  // 2. Iterative Tarjan's articulation points + subtree loop counts on the connected component of firstLoop
   const tin = scratchTin;
   const low = scratchLow;
   const subLoop = scratchSubLoop;
   const subSize = scratchSubSize;
+  const dfsU = scratchDfsU;
+  const dfsP = scratchDfsP;
+  const dfsD = scratchDfsD;
+  const dfsChildLoop = scratchDfsChildLoop;
+  const dfsSmallArea = scratchDfsSmallArea;
   tin.fill(-1, 0, N);
   let timer = 0;
   let bestCut = null;
 
-  const dfs = (u, p) => {
-    tin[u] = low[u] = timer++;
-    subLoop[u] = isLoop[u];
-    subSize[u] = 1;
-    let childWithLoop = 0;
-    let smallAreaSize = N;
+  let top = 0;
+  dfsU[0] = firstLoop;
+  dfsP[0] = -1;
+  dfsD[0] = 0;
+  dfsChildLoop[0] = 0;
+  dfsSmallArea[0] = N;
+  tin[firstLoop] = low[firstLoop] = timer++;
+  subLoop[firstLoop] = isLoop[firstLoop];
+  subSize[firstLoop] = 1;
+
+  while (top >= 0) {
+    const u = dfsU[top];
+    const p = dfsP[top];
+    let d = dfsD[top];
     const u4 = u * 4, uOpen = canOpen[u];
-    for (let d = 0; d < 4; d++) {
+    let descended = false;
+    while (d < 4) {
       const x = ed[u4 + d];
+      d++;
       if (x < 0) continue;
       const ev = e[x];
       if (ev === E_OFF) continue;
-      const v = nb[u4 + d];
+      const v = nb[u4 + d - 1];
       if (ev !== E_ON && (!uOpen || !canOpen[v])) continue;
       if (v === p) continue;
       if (tin[v] >= 0) {
         if (tin[v] < low[u]) low[u] = tin[v];
       } else {
-        dfs(v, u);
-        if (boolOnly && bestCut) return;
-        subLoop[u] += subLoop[v];
-        subSize[u] += subSize[v];
-        if (low[v] < low[u]) low[u] = low[v];
-        if (p < 0) {
-          if (subLoop[v] > 0) {
-            childWithLoop++;
-            if (subSize[v] < smallAreaSize) smallAreaSize = subSize[v];
+        dfsD[top] = d;
+        top++;
+        dfsU[top] = v;
+        dfsP[top] = u;
+        dfsD[top] = 0;
+        dfsChildLoop[top] = 0;
+        dfsSmallArea[top] = N;
+        tin[v] = low[v] = timer++;
+        subLoop[v] = isLoop[v];
+        subSize[v] = 1;
+        descended = true;
+        break;
+      }
+    }
+    if (descended) continue;
+
+    if (p < 0) {
+      if (dfsChildLoop[top] >= 2) {
+        const smallAreaSize = dfsSmallArea[top];
+        if (!bestCut || smallAreaSize < bestCut.areaSize) {
+          bestCut = { kind: 'cutVertex', cut: u, seed: -1, areaSize: smallAreaSize };
+        }
+      }
+    } else {
+      const parIdx = top - 1;
+      const par = dfsU[parIdx];
+      const gp = dfsP[parIdx];
+      subLoop[par] += subLoop[u];
+      subSize[par] += subSize[u];
+      if (low[u] < low[par]) low[par] = low[u];
+      if (gp < 0) {
+        if (subLoop[u] > 0) {
+          dfsChildLoop[parIdx]++;
+          if (subSize[u] < dfsSmallArea[parIdx]) dfsSmallArea[parIdx] = subSize[u];
+        }
+      } else if (low[u] >= tin[par] && subLoop[u] > 0) {
+        const outsideLoops = totalLoops - subLoop[u] - isLoop[par];
+        if (outsideLoops > 0) {
+          if (boolOnly) {
+            bestCut = { kind: 'cutVertex', cut: par, seed: u, areaSize: 0 };
+            break;
           }
-        } else if (low[v] >= tin[u] && subLoop[v] > 0) {
-          const outsideLoops = totalLoops - subLoop[v] - isLoop[u];
-          if (outsideLoops > 0) {
-            if (boolOnly) {
-              bestCut = { kind: 'cutVertex', cut: u, seed: v, areaSize: 0 };
-              return;
-            }
-            const sideSize = Math.min(subSize[v], comp0Size - 1 - subSize[v]);
-            if (!bestCut || sideSize < bestCut.areaSize) {
-              bestCut = { kind: 'cutVertex', cut: u, seed: v, areaSize: sideSize };
-            }
+          const sideSize = Math.min(subSize[u], comp0Size - 1 - subSize[u]);
+          if (!bestCut || sideSize < bestCut.areaSize) {
+            bestCut = { kind: 'cutVertex', cut: par, seed: u, areaSize: sideSize };
           }
         }
       }
     }
-    if (p < 0 && childWithLoop >= 2) {
-      if (!bestCut || smallAreaSize < bestCut.areaSize) {
-        bestCut = { kind: 'cutVertex', cut: u, seed: -1, areaSize: smallAreaSize };
-      }
-    }
-  };
-  dfs(firstLoop, -1);
+    top--;
+  }
   if (boolOnly) {
     if (bestCut) return { kind: 'cutVertex', cut: bestCut.cut, area: [] };
     if (subLoop[firstLoop] < totalLoops) return { kind: 'disconnected', area: [] };
@@ -1759,49 +1811,9 @@ export function detectSymmetries(P) {
     }
     if (!ok) continue;
 
-    if (P.hasSlither) {
-      const fr = rows - 1, fc = cols - 1;
-      for (let r = 0; r < fr && ok; r++) {
-        for (let c = 0; c < fc; c++) {
-          const [r2, c2] = def.map(r, c, fr, fc);
-          if (P.slitherNum[r * fc + c] !== P.slitherNum[r2 * fc + c2]) { ok = false; break; }
-        }
-      }
-    }
-    if (ok && P.hasMidloop) {
-      for (let i = 0; i < N && ok; i++) {
-        if ((P.midloopAtCell[i] >= 0) !== (P.midloopAtCell[cellMap[i]] >= 0)) ok = false;
-      }
-      for (let x = 0; x < numEdges && ok; x++) {
-        if (edgeA[x] < 0) continue;
-        if ((P.midloopAtEdge[x] >= 0) !== (P.midloopAtEdge[edgeMap[x]] >= 0)) ok = false;
-      }
-    }
-    if (ok && P.hasCastle) {
-      const cwDR = [-1, 0, 1, 0], cwDC = [0, 1, 0, -1], cwDS = ['U', 'R', 'D', 'L'];
-      for (let k = 0; k < P.castle.length && ok; k++) {
-        const cw = P.castle[k];
-        const j = P.castleAtCell[cellMap[cw.cell]];
-        if (j < 0) { ok = false; break; }
-        const cw2 = P.castle[j];
-        if (cw2.wall !== cw.wall || cw2.n !== cw.n || Boolean(cw2.dir) !== Boolean(cw.dir)) { ok = false; break; }
-        if (cw.dir) {
-          const [r0, c0] = def.map(cw.r, cw.c, rows, cols);
-          const [r1, c1] = def.map(cw.r + cwDR[cw.d], cw.c + cwDC[cw.d], rows, cols);
-          const dr = r1 - r0, dc = c1 - c0;
-          const nd = dr === -1 ? 0 : dc === 1 ? 1 : dr === 1 ? 2 : 3;
-          if (cwDS[nd] !== cw2.dir) { ok = false; break; }
-        }
-      }
-    }
-    if (ok && P.hasCorral) {
-      const fr = rows - 1, fc = cols - 1;
-      for (let r = 0; r < fr && ok; r++) {
-        for (let c = 0; c < fc; c++) {
-          const [r2, c2] = def.map(r, c, fr, fc);
-          if (P.corralNum[r * fc + c] !== P.corralNum[r2 * fc + c2]) { ok = false; break; }
-        }
-      }
+    for (let vi = 0; vi < VARIANTS_CANONICAL.length && ok; vi++) {
+      const v = VARIANTS_CANONICAL[vi];
+      if (v.active(P) && v.preservesSymmetry && !v.preservesSymmetry(P, def, cellMap, edgeMap)) ok = false;
     }
     if (!ok) continue;
     out.push({ id: def.id, refl: def.refl, cellMap, edgeMap });
@@ -2412,9 +2424,98 @@ export function closure(P, st, upto = FIRST_LOOKAHEAD, maxSteps = Infinity, chec
 
 /** Drain all free bookkeeping rules in-place into `st`, returning false on conflict. */
 function runFreeBookkeeping(P, st, bookkeeping = null, limit = 6) {
-  const { N, numEdges, ed, edgeA, edgeB } = P;
+  const { N, numEdges, ed, nb, edgeA, edgeB } = P;
   const { cell, e } = st;
   const maxFree = Math.min(limit, 6);
+
+  // Fast fused single-pass + dirty-cell worklist for the standard full-bookkeeping case (limit >= 6)
+  if (maxFree === 6) {
+    ensureRatingScratch(N);
+    const q = scratchBkQ;
+    const inQ = scratchBkInQ;
+    const qMask = scratchBkMask;
+    const clue = st.clue || P.clue;
+    const hasGray = Boolean(st.hasGray);
+    let qHead = 0, qTail = 0;
+    let totalOnTwice = 0;
+    let maybeSolved = true;
+
+    const wake = (j) => {
+      if (!inQ[j]) { inQ[j] = 1; q[qTail] = j; qTail = (qTail + 1) & qMask; }
+    };
+
+    const processCell = (i, trackSolve) => {
+      const b = i * 4;
+      const x0 = ed[b], x1 = ed[b + 1], x2 = ed[b + 2], x3 = ed[b + 3];
+      const v0 = x0 >= 0 ? e[x0] : E_OFF;
+      const v1 = x1 >= 0 ? e[x1] : E_OFF;
+      const v2 = x2 >= 0 ? e[x2] : E_OFF;
+      const v3 = x3 >= 0 ? e[x3] : E_OFF;
+      let on = 0, unk = 0;
+      if (v0 === E_ON) on++; else if (v0 === E_UNKNOWN) unk++;
+      if (v1 === E_ON) on++; else if (v1 === E_UNKNOWN) unk++;
+      if (v2 === E_ON) on++; else if (v2 === E_UNKNOWN) unk++;
+      if (v3 === E_ON) on++; else if (v3 === E_UNKNOWN) unk++;
+
+      if (trackSolve) {
+        totalOnTwice += on;
+        if (maybeSolved && ((on === 1 || on > 2) || (clue[i] !== 0 && on !== 2))) maybeSolved = false;
+      }
+
+      const s = cell[i];
+      if (s === OFF) {
+        if (unk > 0) {
+          if (v0 === E_UNKNOWN) { e[x0] = E_OFF; wake(nb[b]); }
+          if (v1 === E_UNKNOWN) { e[x1] = E_OFF; wake(nb[b + 1]); }
+          if (v2 === E_UNKNOWN) { e[x2] = E_OFF; wake(nb[b + 2]); }
+          if (v3 === E_UNKNOWN) { e[x3] = E_OFF; wake(nb[b + 3]); }
+          if (bookkeeping) bookkeeping.edgesOffCellOff = true;
+        }
+        return;
+      }
+      if (s === UNKNOWN) {
+        if (on > 0) {
+          cell[i] = LOOP;
+          if (bookkeeping) bookkeeping.edgeEnds = true;
+        } else if (unk === 0) {
+          cell[i] = OFF;
+          if (bookkeeping) bookkeeping.isolatedCellOff = true;
+          return;
+        }
+      }
+      if (on === 2) {
+        if (unk > 0) {
+          if (v0 === E_UNKNOWN) { e[x0] = E_OFF; wake(nb[b]); }
+          if (v1 === E_UNKNOWN) { e[x1] = E_OFF; wake(nb[b + 1]); }
+          if (v2 === E_UNKNOWN) { e[x2] = E_OFF; wake(nb[b + 2]); }
+          if (v3 === E_UNKNOWN) { e[x3] = E_OFF; wake(nb[b + 3]); }
+          if (bookkeeping) bookkeeping.fullCell = true;
+        }
+        if (hasGray && clue[i] === GRAY) {
+          const straight = (v0 === E_ON && v2 === E_ON) || (v1 === E_ON && v3 === E_ON);
+          clue[i] = straight ? WHITE : BLACK;
+          if (bookkeeping) bookkeeping.grayFromShape = true;
+        }
+      }
+    };
+
+    for (let i = 0; i < N; i++) processCell(i, true);
+    while (qHead !== qTail) {
+      const i = q[qHead];
+      qHead = (qHead + 1) & qMask;
+      inQ[i] = 0;
+      processCell(i, false);
+    }
+
+    if (maybeSolved && totalOnTwice >= 8 && isSolved(P, e)) {
+      let ch = false;
+      for (let i = 0; i < N; i++) if (cell[i] === UNKNOWN) { cell[i] = OFF; ch = true; }
+      for (let x = 0; x < numEdges; x++) if (edgeA[x] >= 0 && e[x] === E_UNKNOWN) { e[x] = E_OFF; ch = true; }
+      if (ch && bookkeeping) bookkeeping.closedLoopRestOff = true;
+    }
+    return true;
+  }
+
   for (;;) {
     let any = false;
 

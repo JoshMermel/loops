@@ -1,12 +1,14 @@
 // Masyu, Gray circles, Patterns (masks), Hamilton cycle (full-board), and Shaped/Swiss-cheese generators.
 import {
-  compile, propagate, initialState, solve, isSolved, encodeSolution, E_ON, E_UNKNOWN,
+  compile, propagate, initialState, solve, encodeSolution, E_ON, E_UNKNOWN,
 } from '../logic.js';
 import { RULES, rate, solvedByRules, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
 import {
   shuffle, quadrantStats, allowedClues, clueOrbitKeys, tightLoop,
   BEGINNER_UPTO, MEDIUM_UPTO, symEdgeMapFor, isImpossibleSymFull, sampleSymmetricFullLoop,
   swissCheeseVoids, randomShapedLoop,
+  solvedByPropagate, binarySearchMaxWithin, rateMatchesTarget,
+  verifyUniqueSolution, attachPuzzleMeta,
 } from './core.js';
 
 export const FULL_STYLES = new Set(['full-masyu', 'full-gray', 'full-lines', 'full-walls', 'full-mixed', 'full-swiss']);
@@ -252,28 +254,15 @@ export function generateMaskPuzzle({
     }
 
     if (res.count !== 1) continue;
-    const verify = solve(P, { limit: 2, maxNodes: verifyMaxNodes });
-    if (verify.exceeded || verify.count !== 1) continue;
-    const sol = verify.solutions[0];
-    if (!isSolved(P, sol.e)) continue;
+    const sol = verifyUniqueSolution(P, verifyMaxNodes);
+    if (!sol) continue;
     const solStr = encodeSolution(P, sol);
     if (!checkBoundsAndFill(solStr)) continue;
 
     const rated = rate(P);
-    if (wantUnsolved) {
-      if (rated.solved) continue;
-    } else if (!rated.solved) {
-      if (!allowUnsolved) continue;
-    } else {
-      if (TIERS.indexOf(rated.tier) > maxTierIdx) continue;
-      if (targetTier && rated.tier !== targetTier) continue;
-    }
+    if (!rateMatchesTarget(rated, { wantUnsolved, allowUnsolved, maxTierIdx, targetTier })) continue;
 
-    P.solution = solStr;
-    P.rules = rated.rules;
-    P.tier = rated.tier;
-    P.score = rated.score;
-    return P;
+    return attachPuzzleMeta(P, sol, rated);
   }
   return null;
 }
@@ -300,12 +289,6 @@ export function generateFullBoardPuzzle({
   if (symLayout && isImpossibleSymFull(rows, cols, symLayout)) return null;
   const N = rows * cols;
   const pruneNodeCap = N <= 64 ? 15000 : N <= 100 ? 25000 : 40000;
-  const solvedByPropagate = (P) => {
-    const st = initialState(P);
-    if (!propagate(P, st)) return false;
-    for (let x = 0; x < P.numEdges; x++) if (P.edgeA[x] >= 0 && st.e[x] === E_UNKNOWN) return false;
-    return isSolved(P, st.e);
-  };
   const isWithin = (r) => (allowUnsolved && !r.solved) || (r.solved && TIERS.indexOf(r.tier) <= effectiveMaxTier);
   const baseEmpty = !isSwiss ? compile({ name: 'ef', rows, cols, clues: [], fullBoard: true }) : null;
   const symEm = (symLayout && baseEmpty) ? symEdgeMapFor(baseEmpty, symLayout) : null;
@@ -406,15 +389,13 @@ export function generateFullBoardPuzzle({
           cachedRated = rated;
         } else if (removed.length > 0 && Date.now() < deadline) {
           const base = current;
-          let lo = 0, hi = removed.length, bestC = base.concat(removed), bestR = null;
-          while (lo + 1 < hi && Date.now() < deadline) {
-            const mid = (lo + hi) >> 1;
-            const cand = sortClues(base.concat(removed.slice(mid)));
-            const r = rate(compileFM(cand));
-            if (isWithin(r)) { lo = mid; bestC = cand; bestR = r; }
-            else hi = mid;
-          }
-          current = bestC;
+          const { bestMid, bestRated: bestR } = binarySearchMaxWithin(
+            removed.length,
+            deadline,
+            (mid) => rate(compileFM(sortClues(base.concat(removed.slice(mid))))),
+            isWithin,
+          );
+          current = base.concat(removed.slice(bestMid));
           cachedRated = bestR;
         }
       }
@@ -429,27 +410,16 @@ export function generateFullBoardPuzzle({
 
       const P = compileFM(current);
       const rated = cachedRated || rate(P);
-      if (wantUnsolved) { if (rated.solved) continue; }
-      else if (!rated.solved) { if (!allowUnsolved) continue; }
-      else {
-        if (TIERS.indexOf(rated.tier) > maxTierIdx) continue;
-        if (targetTier && rated.tier !== targetTier) continue;
-      }
+      if (!rateMatchesTarget(rated, { wantUnsolved, allowUnsolved, maxTierIdx, targetTier })) continue;
 
       // Must GENUINELY require the full-board rule (standard Masyu without fullBoard must have >= 2 solutions!)
       const withoutFull = solve(compileFM(current, { fullBoard: false }), { limit: 2, maxNodes: 50000, rng: rand });
       if (withoutFull.count < 2) continue;
 
-      const verify = solve(P, { limit: 2, maxNodes: verifyMaxNodes });
-      if (verify.exceeded || verify.count !== 1) continue;
-      const sol = verify.solutions[0];
-      if (!isSolved(P, sol.e)) continue;
+      const sol = verifyUniqueSolution(P, verifyMaxNodes);
+      if (!sol) continue;
 
-      P.solution = encodeSolution(P, sol);
-      P.rules = rated.rules;
-      P.tier = rated.tier;
-      P.score = rated.score;
-      return P;
+      return attachPuzzleMeta(P, sol, rated);
     }
 
     // Zero-circle Full-board puzzles: 'full-lines' | 'full-walls' | 'full-mixed' | 'full-swiss' (with optional symmetry)
@@ -528,16 +498,13 @@ export function generateFullBoardPuzzle({
         cachedRated = rated;
       } else if (removed.length > 0 && Date.now() < deadline) {
         const base = current;
-        let lo = 0, hi = removed.length;
-        let bestG = base.concat(...removed).sort(cmpG), bestR = null;
-        while (lo + 1 < hi && Date.now() < deadline) {
-          const mid = (lo + hi) >> 1;
-          const cand = base.concat(...removed.slice(mid)).sort(cmpG);
-          const r = rate(compileG(cand));
-          if (isWithin(r)) { lo = mid; bestG = cand; bestR = r; }
-          else hi = mid;
-        }
-        current = bestG;
+        const { bestMid, bestRated: bestR } = binarySearchMaxWithin(
+          removed.length,
+          deadline,
+          (mid) => rate(compileG(base.concat(...removed.slice(mid)).sort(cmpG))),
+          isWithin,
+        );
+        current = base.concat(...removed.slice(bestMid)).sort(cmpG);
         cachedRated = bestR;
       }
     }
@@ -552,26 +519,15 @@ export function generateFullBoardPuzzle({
     const P = compile({ name, rows, cols, clues: [], voids: useVoids, fullBoard: true, givens: cleanGivens });
 
     const rated = cachedRated || rate(P);
-    if (wantUnsolved) { if (rated.solved) continue; }
-    else if (!rated.solved) { if (!allowUnsolved) continue; }
-    else {
-      if (TIERS.indexOf(rated.tier) > maxTierIdx) continue;
-      if (targetTier && rated.tier !== targetTier) continue;
-    }
+    if (!rateMatchesTarget(rated, { wantUnsolved, allowUnsolved, maxTierIdx, targetTier })) continue;
 
-    const verify = solve(P, { limit: 2, maxNodes: verifyMaxNodes });
-    if (verify.exceeded || verify.count !== 1) continue;
-    const sol = verify.solutions[0];
-    if (!isSolved(P, sol.e)) continue;
+    const sol = verifyUniqueSolution(P, verifyMaxNodes);
+    if (!sol) continue;
     // Must genuinely require the full-board rule (non-fullBoard must have >= 2 solutions)
     const noFull = compile({ name: 'nf', rows, cols, clues: [], voids: useVoids, givens: cleanGivens });
     if (solve(noFull, { limit: 2, maxNodes: 50000, rng: rand }).count < 2) continue;
 
-    P.solution = encodeSolution(P, sol);
-    P.rules = rated.rules;
-    P.tier = rated.tier;
-    P.score = rated.score;
-    return P;
+    return attachPuzzleMeta(P, sol, rated);
   }
   return null;
 }
@@ -586,12 +542,6 @@ export function generateShapedPuzzle({
   const baseGrid = compile({ name: 'sh_empty', rows, cols, voids, clues: [] });
   const minLoopCells = Math.max(10, Math.floor(baseGrid.activeCount * (minFill ?? 0.58)));
   const pruneNodeCap = baseGrid.activeCount <= 64 ? 15000 : 25000;
-  const solvedByPropagate = (P) => {
-    const st = initialState(P);
-    if (!propagate(P, st)) return false;
-    for (let x = 0; x < P.numEdges; x++) if (P.edgeA[x] >= 0 && st.e[x] === E_UNKNOWN) return false;
-    return isSolved(P, st.e);
-  };
 
   while (Date.now() < deadline) {
     // 1. Build and anneal a shaped loop until all allowed clues uniquely determine it
@@ -716,18 +666,18 @@ export function generateShapedPuzzle({
         cachedRated = rated;
       } else if (removed.length > 0 && Date.now() < deadline) {
         const strippedBase = current;
-        let lo = 0, hi = removed.length;
-        let bestClues = strippedBase.concat(removed).sort((a, b) => (a.r * cols + a.c) - (b.r * cols + b.c));
-        let bestRated = null;
-        while (lo + 1 < hi && Date.now() < deadline) {
-          const mid = (lo + hi) >> 1;
-          const cand = strippedBase.concat(removed.slice(mid))
-            .sort((a, b) => (a.r * cols + a.c) - (b.r * cols + b.c));
-          const r = rate(compile({ name, rows, cols, voids, clues: cand }));
-          if (isWithin(r)) { lo = mid; bestClues = cand; bestRated = r; }
-          else hi = mid;
-        }
-        current = bestClues;
+        const { bestMid, bestRated } = binarySearchMaxWithin(
+          removed.length,
+          deadline,
+          (mid) => {
+            const cand = strippedBase.concat(removed.slice(mid))
+              .sort((a, b) => (a.r * cols + a.c) - (b.r * cols + b.c));
+            return rate(compile({ name, rows, cols, voids, clues: cand }));
+          },
+          isWithin,
+        );
+        current = strippedBase.concat(removed.slice(bestMid))
+          .sort((a, b) => (a.r * cols + a.c) - (b.r * cols + b.c));
         cachedRated = bestRated;
       }
     }
@@ -739,23 +689,12 @@ export function generateShapedPuzzle({
     const P = compile({ name, rows, cols, voids, clues: current });
 
     const rated = cachedRated || rate(P);
-    if (wantUnsolved) { if (rated.solved) continue; }
-    else if (!rated.solved) { if (!allowUnsolved) continue; }
-    else {
-      if (TIERS.indexOf(rated.tier) > maxTierIdx) continue;
-      if (targetTier && rated.tier !== targetTier) continue;
-    }
+    if (!rateMatchesTarget(rated, { wantUnsolved, allowUnsolved, maxTierIdx, targetTier })) continue;
 
-    const verify = solve(P, { limit: 2, maxNodes: verifyMaxNodes });
-    if (verify.exceeded || verify.count !== 1) continue;
-    const sol = verify.solutions[0];
-    if (!isSolved(P, sol.e)) continue;
+    const sol = verifyUniqueSolution(P, verifyMaxNodes);
+    if (!sol) continue;
 
-    P.solution = encodeSolution(P, sol);
-    P.rules = rated.rules;
-    P.tier = rated.tier;
-    P.score = rated.score;
-    return P;
+    return attachPuzzleMeta(P, sol, rated);
   }
   return null;
 }
@@ -770,12 +709,6 @@ export function generateMasyuPuzzle({
 }) {
   const N = rows * cols;
   const pruneNodeCap = N <= 64 ? 15000 : N <= 100 ? 25000 : N < 320 ? 40000 : 6000;
-  const solvedByPropagate = (P) => {
-    const st = initialState(P);
-    if (!propagate(P, st)) return false;
-    for (let x = 0; x < P.numEdges; x++) if (P.edgeA[x] >= 0 && st.e[x] === E_UNKNOWN) return false;
-    return isSolved(P, st.e);
-  };
   const pairedStrip = layout === 'rot180' || layout === 'mirror' || layout === 'transpose' || layout === 'rot90'
     || layout === 'yinyang' || layout === 'yinyang-mirror' || layout === 'yinyang-transpose';
 
@@ -954,23 +887,18 @@ export function generateMasyuPuzzle({
         cachedRated = rated;
       } else if (removed.length > 0 && Date.now() < deadline) {
         const strippedBase = current;
-        let lo = 0, hi = removed.length;
-        let bestClues = strippedBase.concat(...removed).sort((a, b) => (a.r * cols + a.c) - (b.r * cols + b.c));
-        let bestRated = null;
-        while (lo + 1 < hi && Date.now() < deadline) {
-          const mid = (lo + hi) >> 1;
-          const cand = strippedBase.concat(...removed.slice(mid))
-            .sort((a, b) => (a.r * cols + a.c) - (b.r * cols + b.c));
-          const r = rate(compile({ name, rows, cols, clues: cand }));
-          if (isWithin(r)) {
-            lo = mid;
-            bestClues = cand;
-            bestRated = r;
-          } else {
-            hi = mid;
-          }
-        }
-        current = bestClues;
+        const { bestMid, bestRated } = binarySearchMaxWithin(
+          removed.length,
+          deadline,
+          (mid) => {
+            const cand = strippedBase.concat(...removed.slice(mid))
+              .sort((a, b) => (a.r * cols + a.c) - (b.r * cols + b.c));
+            return rate(compile({ name, rows, cols, clues: cand }));
+          },
+          isWithin,
+        );
+        current = strippedBase.concat(...removed.slice(bestMid))
+          .sort((a, b) => (a.r * cols + a.c) - (b.r * cols + b.c));
         cachedRated = bestRated;
       }
     }
@@ -1009,26 +937,13 @@ export function generateMasyuPuzzle({
 
     // Human-style rating BEFORE expensive exact verification
     const rated = cachedRated || rate(P);
-    if (wantUnsolved) {
-      if (rated.solved) continue;
-    } else if (!rated.solved) {
-      if (!allowUnsolved) continue;
-    } else {
-      if (TIERS.indexOf(rated.tier) > maxTierIdx) continue;
-      if (targetTier && rated.tier !== targetTier) continue;
-    }
+    if (!rateMatchesTarget(rated, { wantUnsolved, allowUnsolved, maxTierIdx, targetTier })) continue;
 
     // Independent verification: complete exact search (never trust exceeded!)
-    const verify = solve(P, { limit: 2, maxNodes: verifyMaxNodes });
-    if (verify.exceeded || verify.count !== 1) continue;
-    const sol = verify.solutions[0];
-    if (!isSolved(P, sol.e)) continue;
+    const sol = verifyUniqueSolution(P, verifyMaxNodes);
+    if (!sol) continue;
 
-    P.solution = encodeSolution(P, sol);
-    P.rules = rated.rules;
-    P.tier = rated.tier;
-    P.score = rated.score;
-    return P;
+    return attachPuzzleMeta(P, sol, rated);
   }
 
   return null;

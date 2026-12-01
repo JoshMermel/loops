@@ -22,6 +22,7 @@ let scratchOut = new Uint8Array(0);
 let scratchBfsQ = new Int32Array(0);
 let scratchPar = new Int32Array(0);
 let scratchDiff = new Uint8Array(0);
+let scratchRank = new Uint8Array(0);
 let scratchStack = new Int32Array(0);
 let scratchUnk = new Int32Array(0);
 
@@ -45,6 +46,47 @@ let propMax = new Int16Array(0);
 let propJump = new Int16Array(0);
 let propTotMin = new Int16Array(0);
 let propTotMax = new Int16Array(0);
+let propDirtyCorral = new Uint8Array(0);
+let propDirtyList = new Int32Array(0);
+let activeCorralBaseSnap = null;
+
+/**
+ * Capture a precomputed parity + rayStats snapshot for an exact-propagated base state `stBase`.
+ * Used by `bestImagine` so every `stBase + [x=val]` trial links only newly changed edges and
+ * recomputes rayStats only for dirty clues (100% mathematically identical to full `propagateCorralParity`).
+ */
+export function captureCorralParityBase(P, stBase) {
+  if (!P.hasCorral) return null;
+  const e = stBase.e;
+  const bp = buildBasicParity(P, e, true, true);
+  if (bp.conflict) return null;
+  const fr = P.rows - 1, fc = P.cols - 1, F = fr * fc, V = F + 1;
+  const K = P.corral.length;
+  ensurePropClueScratch(K);
+  for (let ci = 0; ci < K; ci++) {
+    fillStatsSlot(P.corral[ci], e, bp.outMask, propMin, propMax, propJump, propTotMin, propTotMax, ci);
+  }
+  return {
+    P,
+    V,
+    F,
+    K,
+    par: scratchPar.slice(0, V),
+    diff: scratchDiff.slice(0, V),
+    rank: scratchRank.slice(0, V),
+    outMask: bp.outMask.slice(0, F),
+    unk: scratchUnk.slice(0, bp.nUnk),
+    propMin: propMin.slice(0, K * 4),
+    propMax: propMax.slice(0, K * 4),
+    propJump: propJump.slice(0, K * 4),
+    propTotMin: propTotMin.slice(0, K),
+    propTotMax: propTotMax.slice(0, K),
+  };
+}
+
+export function setCorralParityBase(snap) {
+  activeCorralBaseSnap = snap;
+}
 
 // Scratch arrays for zero-GC live corralStates CSR adjacency & BFS
 let csHead = new Int32Array(0);
@@ -72,6 +114,7 @@ function ensureFaceScratch(F) {
 function ensureParScratch(V, nEdges = 0) {
   if (scratchPar.length < V) scratchPar = new Int32Array(V);
   if (scratchDiff.length < V) scratchDiff = new Uint8Array(V);
+  if (scratchRank.length < V) scratchRank = new Uint8Array(V);
   if (scratchStack.length < V) scratchStack = new Int32Array(V);
   if (scratchOutMask.length < V) scratchOutMask = new Uint8Array(V);
   if (nEdges > 0 && scratchUnk.length < nEdges) scratchUnk = new Int32Array(nEdges);
@@ -157,6 +200,7 @@ export function compileCorral(P, raw) {
   const corral = [];
   let corralAt = null, corralNum = null;
   let _ekOff = null, _ekData = null, _ekDir = null, _ekPos = null;
+  let _fkOff = null, _fkData = null;
   let _krBorderMask = null;
   let _corralByRow = null, _corralByCol = null;
   let _krMultiRow = null, _krMultiCol = null;
@@ -276,6 +320,26 @@ export function compileCorral(P, raw) {
       }
     }
 
+    // Build CSR face -> Corral clues whose rays pass through face f (for incremental outMask updates)
+    const faceLists = Array.from({ length: F }, () => []);
+    for (let ci = 0; ci < corral.length; ci++) {
+      const kr = corral[ci];
+      for (let d = 0; d < 4; d++) {
+        const rf = kr.rayFaces[d];
+        for (let i = 0; i < rf.length; i++) faceLists[rf[i]].push(ci);
+      }
+    }
+    _fkOff = new Int32Array(F + 1);
+    let fTotal = 0;
+    for (let f = 0; f < F; f++) { _fkOff[f] = fTotal; fTotal += faceLists[f].length; }
+    _fkOff[F] = fTotal;
+    _fkData = new Int32Array(fTotal);
+    for (let f = 0; f < F; f++) {
+      const list = faceLists[f];
+      let off = _fkOff[f];
+      for (let i = 0; i < list.length; i++) _fkData[off++] = list[i];
+    }
+
     // Precompute flat active-edge canonical dual-face pairs & static Inside/Outside anchors
     const EXT = F;
     const faceRep = P.hasVoids ? P.faceRep : null;
@@ -331,6 +395,8 @@ export function compileCorral(P, raw) {
   P._ekData = _ekData;
   P._ekDir = _ekDir;
   P._ekPos = _ekPos;
+  P._fkOff = _fkOff;
+  P._fkData = _fkData;
   P._krBorderMask = _krBorderMask;
   P._corralByRow = _corralByRow;
   P._corralByCol = _corralByCol;
@@ -466,17 +532,15 @@ function rayStatsInto(kr, e, outMask, out) {
     const len = ray.length;
     let mn = 0;
     while (mn < len && (ray[mn] < 0 || e[ray[mn]] === E_OFF)) mn++;
-    let mx;
+    let mx = mn;
     if (outMask) {
       const rFaces = kr.rayFaces[d];
-      mx = 0;
       while (mx < len) {
         const x = ray[mx];
         if ((x >= 0 && e[x] === E_ON) || outMask[rFaces[mx]]) break;
         mx++;
       }
     } else {
-      mx = mn;
       while (mx < len) {
         const x = ray[mx];
         if (x >= 0 && e[x] === E_ON) break;
@@ -575,8 +639,8 @@ function buildBasicParity(P, e, captureUnk = false, buildOutMask = false) {
   const ex = P._krEdgeX, fa = P._krEdgeFA, fb = P._krEdgeFB;
   const nEdges = ex.length;
   ensureParScratch(V, captureUnk ? nEdges : 0);
-  const par = scratchPar, diff = scratchDiff, stk = scratchStack;
-  for (let i = 0; i < V; i++) { par[i] = i; diff[i] = 0; }
+  const par = scratchPar, diff = scratchDiff, rank = scratchRank, stk = scratchStack;
+  for (let i = 0; i < V; i++) { par[i] = i; diff[i] = 0; rank[i] = 0; }
 
   const compress = (u) => {
     let cur = u, sp = 0;
@@ -597,8 +661,14 @@ function buildBasicParity(P, e, captureUnk = false, buildOutMask = false) {
     const ru = compress(u), pu = diff[u];
     const rv = compress(v), pv = diff[v];
     if (ru === rv) { if ((pu ^ pv) !== xor) conflict = true; return; }
-    if (rv === EXT) { par[ru] = rv; diff[ru] = pu ^ pv ^ xor; }
-    else { par[rv] = ru; diff[rv] = pu ^ pv ^ xor; }
+    if (rv === EXT || (ru !== EXT && rank[ru] < rank[rv])) {
+      par[ru] = rv;
+      diff[ru] = pu ^ pv ^ xor;
+    } else {
+      par[rv] = ru;
+      diff[rv] = pu ^ pv ^ xor;
+      if (ru !== EXT && rank[ru] === rank[rv]) rank[ru]++;
+    }
   };
 
   // Static Inside/Outside anchors (Corral clues + Castle Wall W/B tiles)
@@ -957,11 +1027,179 @@ function scanSeparateCorral(P, e, outMask, dirtyCorrals, onAction, precomp = fal
 export function propagateCorralParity(P, st, setEdge) {
   if (!P.hasCorral) return true;
   const e = st.e;
+  const snap = activeCorralBaseSnap && activeCorralBaseSnap.P === P ? activeCorralBaseSnap : null;
+  const ex = P._krEdgeX, fa = P._krEdgeFA, fb = P._krEdgeFB;
+
+  if (snap) {
+    // Fast incremental path from precomputed `stBase` snapshot (O(delta) edges + dirty clues)
+    const { V, F, K } = snap;
+    const EXT = F;
+    ensureParScratch(V, snap.unk.length);
+    const par = scratchPar, diff = scratchDiff, rank = scratchRank, stk = scratchStack;
+    par.set(snap.par);
+    diff.set(snap.diff);
+    rank.set(snap.rank);
+
+    const compress = (u) => {
+      let cur = u, sp = 0;
+      while (par[cur] !== cur) { stk[sp++] = cur; cur = par[cur]; }
+      const root = cur;
+      let p = 0;
+      for (let i = sp - 1; i >= 0; i--) {
+        const node = stk[i];
+        p ^= diff[node];
+        par[node] = root;
+        diff[node] = p;
+      }
+      return root;
+    };
+    let conflict = false;
+    let extChanged = false;
+    const link = (u, v, xor) => {
+      if (u === v) { if (xor) conflict = true; return; }
+      const ru = compress(u), pu = diff[u];
+      const rv = compress(v), pv = diff[v];
+      if (ru === rv) { if ((pu ^ pv) !== xor) conflict = true; return; }
+      if (ru === EXT || rv === EXT) extChanged = true;
+      if (rv === EXT || (ru !== EXT && rank[ru] < rank[rv])) {
+        par[ru] = rv;
+        diff[ru] = pu ^ pv ^ xor;
+      } else {
+        par[rv] = ru;
+        diff[rv] = pu ^ pv ^ xor;
+        if (ru !== EXT && rank[ru] === rank[rv]) rank[ru]++;
+      }
+    };
+
+    if (propDirtyCorral.length < K) {
+      propDirtyCorral = new Uint8Array(K);
+      propDirtyList = new Int32Array(K);
+    }
+    const ekOff = P._ekOff, ekData = P._ekData;
+    const sUnk = snap.unk;
+    const unk = scratchUnk;
+    let nUnk = 0, dirtyLen = 0;
+    for (let j = 0; j < sUnk.length; j++) {
+      const i = sUnk[j];
+      const x = ex[i];
+      const ev = e[x];
+      if (ev === E_UNKNOWN) {
+        unk[nUnk++] = i;
+        continue;
+      }
+      link(fa[i], fb[i], ev === E_ON ? 1 : 0);
+      if (conflict) {
+        for (let k = 0; k < dirtyLen; k++) propDirtyCorral[propDirtyList[k]] = 0;
+        return false;
+      }
+      const s = ekOff[x], end = ekOff[x + 1];
+      for (let t = s; t < end; t++) {
+        const ci = ekData[t];
+        if (!propDirtyCorral[ci]) {
+          propDirtyCorral[ci] = 1;
+          propDirtyList[dirtyLen++] = ci;
+        }
+      }
+    }
+
+    // 1. Force any undecided active edge whose flanking faces are now in the same parity component
+    let parityChanged = false;
+    for (let j = 0; j < nUnk; j++) {
+      const i = unk[j];
+      const a = fa[i], b = fb[i];
+      if (compress(a) === compress(b)) {
+        const want = (diff[a] ^ diff[b]) ? E_ON : E_OFF;
+        if (!setEdge(ex[i], want)) {
+          for (let k = 0; k < dirtyLen; k++) propDirtyCorral[propDirtyList[k]] = 0;
+          return false;
+        }
+        parityChanged = true;
+      }
+    }
+    if (parityChanged) {
+      for (let k = 0; k < dirtyLen; k++) propDirtyCorral[propDirtyList[k]] = 0;
+      return true;
+    }
+
+    // 2. Ray stats: update outMask incrementally if EXT changed, marking only newly-Outside ray clues dirty!
+    let outMask = snap.outMask;
+    if (extChanged) {
+      outMask = scratchOutMask;
+      outMask.set(snap.outMask);
+      const fkOff = P._fkOff, fkData = P._fkData;
+      const faceExt = P.hasVoids ? P.faceExterior : null;
+      const faceRep = P.hasVoids ? P.faceRep : null;
+      for (let f = 0; f < F; f++) {
+        if (outMask[f]) continue;
+        const cf = faceExt ? faceRep[f] : f;
+        if (compress(cf) === EXT && diff[cf] === 0) {
+          outMask[f] = 1;
+          const s = fkOff[f], end = fkOff[f + 1];
+          for (let t = s; t < end; t++) {
+            const ci = fkData[t];
+            if (!propDirtyCorral[ci]) {
+              propDirtyCorral[ci] = 1;
+              propDirtyList[dirtyLen++] = ci;
+            }
+          }
+        }
+      }
+    }
+    if (dirtyLen === 0) return true;
+
+    const corral = P.corral;
+    ensurePropClueScratch(K);
+    propMin.set(snap.propMin);
+    propMax.set(snap.propMax);
+    propJump.set(snap.propJump);
+    propTotMin.set(snap.propTotMin);
+    propTotMax.set(snap.propTotMax);
+    let boundChanged = false;
+    for (let k = 0; k < dirtyLen; k++) {
+      const ci = propDirtyList[k];
+      const kr = corral[ci];
+      const rs = fillStatsSlot(kr, e, outMask, propMin, propMax, propJump, propTotMin, propTotMax, ci);
+      if (rs.totalMin > kr.n || rs.totalMax < kr.n) {
+        for (let t = 0; t < dirtyLen; t++) propDirtyCorral[propDirtyList[t]] = 0;
+        return false;
+      }
+      const minV = rs.minV, maxV = rs.maxV, totalMax = rs.totalMax;
+      for (let d = 0; d < 4; d++) {
+        const need = kr.n - (totalMax - maxV[d]);
+        if (need > minV[d]) {
+          const ray = kr.rays[d];
+          for (let i = 0; i < need; i++) {
+            const x = ray[i];
+            if (x < 0) continue;
+            if (e[x] === E_ON) {
+              for (let t = 0; t < dirtyLen; t++) propDirtyCorral[propDirtyList[t]] = 0;
+              return false;
+            }
+            if (e[x] === E_UNKNOWN) {
+              if (!setEdge(x, E_OFF)) {
+                for (let t = 0; t < dirtyLen; t++) propDirtyCorral[propDirtyList[t]] = 0;
+                return false;
+              }
+              boundChanged = true;
+            }
+          }
+        }
+      }
+    }
+    if (boundChanged) {
+      for (let k = 0; k < dirtyLen; k++) propDirtyCorral[propDirtyList[k]] = 0;
+      return true;
+    }
+    const okSL = scanSameLineCorral(P, e, outMask, propDirtyCorral, (x, val) => setEdge(x, val), true);
+    const okSep = okSL && scanSeparateCorral(P, e, outMask, propDirtyCorral, (x, val) => setEdge(x, val), true);
+    for (let k = 0; k < dirtyLen; k++) propDirtyCorral[propDirtyList[k]] = 0;
+    return okSep;
+  }
+
   const bp = buildBasicParity(P, e, true, true);
   if (bp.conflict) return false;
 
   const { nUnk, compress, diff, outMask } = bp;
-  const ex = P._krEdgeX, fa = P._krEdgeFA, fb = P._krEdgeFB;
   const unk = scratchUnk;
 
   // 1. Force any undecided active edge whose two flanking faces are in the same parity component
@@ -2343,6 +2581,39 @@ export const corralVariant = {
   rules: CORRAL_RULES,
   explain: explainCorralStep,
   describeChainStep: describeCorralChainStep,
+  describeCloseTarget(P, info, { faceName }) {
+    const kr = info.corralIdx !== undefined && info.corralIdx >= 0 && P.corral ? P.corral[info.corralIdx] : null;
+    if (!kr) return null;
+    return {
+      label: `the Corral clue ${kr.n} at ${faceName(P, kr.f)}`,
+      shortLabel: `the Corral clue at ${faceName(P, kr.f)}`,
+      faces: { in: [kr.f], out: [], clue: [kr.f], focus: [], anchored: true },
+    };
+  },
+  describeBroke(P, broke, { faceName }) {
+    switch (broke.kind) {
+      case 'corralOutside':
+        return { text: `the Corral square ${faceName(P, broke.face)} ends up outside the loop`, cells: [], area: [] };
+      case 'corralSplit':
+        return { text: `the loop separates adjacent Corral squares ${faceName(P, broke.face)} and ${faceName(P, broke.face2)}`, cells: [], area: [] };
+      case 'corralHigh':
+        return { text: `the ${broke.n} Corral clue at ${faceName(P, broke.face)} sees too many squares (${broke.got} > ${broke.n})`, cells: [], area: [] };
+      case 'corralLow':
+        return { text: `the ${broke.n} Corral clue at ${faceName(P, broke.face)} can see at most ${broke.max} squares (< ${broke.n})`, cells: [], area: [] };
+      default:
+        return null;
+    }
+  },
+  preservesSymmetry(P, def) {
+    const fr = P.rows - 1, fc = P.cols - 1;
+    for (let r = 0; r < fr; r++) {
+      for (let c = 0; c < fc; c++) {
+        const [r2, c2] = def.map(r, c, fr, fc);
+        if (P.corralNum[r * fc + c] !== P.corralNum[r2 * fc + c2]) return false;
+      }
+    }
+    return true;
+  },
   auditLabel: 'Corral numbers',
   auditSeed: 67891,
   auditCompiled(P) {

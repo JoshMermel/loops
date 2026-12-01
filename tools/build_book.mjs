@@ -8,7 +8,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseCsv, toCsv, symmetryKey } from '../js/logic.js';
-import { TIERS } from '../js/rating.js';
 import { repoRoot, arg, byOrder } from './_cli.mjs';
 
 const root = repoRoot(import.meta.url);

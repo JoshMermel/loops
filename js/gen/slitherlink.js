@@ -1,10 +1,12 @@
 // Slitherlink & Slitherlink-hybrid puzzle generator.
-import { compile, propagate, initialState, solve, isSolved, encodeSolution, E_UNKNOWN } from '../logic.js';
+import { compile, solve } from '../logic.js';
 import { rate, solvedByRules, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
 import {
   shuffle, randomLoop, randomSymmetricLoop, allowedClues, allowedSlither, clueOrbitKeys,
   BEGINNER_UPTO, MEDIUM_UPTO, isImpossibleSymFull, sampleSymmetricFullLoop,
   swissCheeseVoids, randomShapedLoop,
+  solvedByPropagate, hasSecondSolution, binarySearchMaxWithin,
+  rateMatchesTarget, verifyUniqueSolution, attachPuzzleMeta,
 } from './core.js';
 
 export const SLITHER_STYLES = new Set([
@@ -50,12 +52,6 @@ export function generateSlitherPuzzle({
   const baseEmpty = !isSwiss ? compile({ name: 'esl', rows, cols, clues: [], fullBoard: isFull }) : null;
   const hamEmpty = (style === 'slither-all3' && !isSwiss) ? compile({ name: 'eham', rows, cols, clues: [], fullBoard: true }) : null;
 
-  const solvedByPropagate = (P) => {
-    const st = initialState(P);
-    if (!propagate(P, st)) return false;
-    for (let x = 0; x < P.numEdges; x++) if (P.edgeA[x] >= 0 && st.e[x] === E_UNKNOWN) return false;
-    return isSolved(P, st.e);
-  };
   const isWithin = (r) => (allowUnsolved && !r.solved) || (r.solved && TIERS.indexOf(r.tier) <= effectiveMaxTier);
   const fastUpto = beginnerOnly ? BEGINNER_UPTO : mediumOnly ? MEDIUM_UPTO : FIRST_LOOKAHEAD;
   const deepStrip = stripMode === 'deep' || wantUnsolved || targetTier === 'Hard' || targetTier === 'Expert';
@@ -293,23 +289,18 @@ export function generateSlitherPuzzle({
       if (wantUnsolved || isWithin(rated)) {
         cachedRated = rated;
       } else if (removed.length > 0 && Date.now() < deadline) {
-        let lo = 0, hi = removed.length;
-        let bestMid = 0;
-        let bestRated = (r1Pre && isWithin(r1Pre)) ? r1Pre : null;
-        while (lo + 1 < hi && Date.now() < deadline) {
-          const mid = (lo + hi) >> 1;
-          for (let j = mid; j < removed.length; j++) for (const idx of removed[j]) active[idx] = 1;
-          const { clues: cc, slither: cs } = extractActive();
-          for (let j = mid; j < removed.length; j++) for (const idx of removed[j]) active[idx] = 0;
-          const r = rate(compileS(cc, cs));
-          if (isWithin(r)) {
-            lo = mid;
-            bestMid = mid;
-            bestRated = r;
-          } else {
-            hi = mid;
-          }
-        }
+        const { bestMid, bestRated } = binarySearchMaxWithin(
+          removed.length,
+          deadline,
+          (mid) => {
+            for (let j = mid; j < removed.length; j++) for (const idx of removed[j]) active[idx] = 1;
+            const { clues: cc, slither: cs } = extractActive();
+            for (let j = mid; j < removed.length; j++) for (const idx of removed[j]) active[idx] = 0;
+            return rate(compileS(cc, cs));
+          },
+          isWithin,
+          { initBest: 0, initRated: (r1Pre && isWithin(r1Pre)) ? r1Pre : null },
+        );
         for (let j = bestMid; j < removed.length; j++) for (const idx of removed[j]) active[idx] = 1;
         cachedRated = bestRated;
       }
@@ -345,38 +336,21 @@ export function generateSlitherPuzzle({
 
     // Check tier filter BEFORE expensive exact verification & necessity searches
     const rated = cachedRated || rate(P);
-    if (wantUnsolved) {
-      if (rated.solved) continue;
-    } else if (!rated.solved) {
-      if (!allowUnsolved) continue;
-    } else {
-      if (TIERS.indexOf(rated.tier) > maxTierIdx) continue;
-      if (targetTier && rated.tier !== targetTier) continue;
-    }
+    if (!rateMatchesTarget(rated, { wantUnsolved, allowUnsolved, maxTierIdx, targetTier })) continue;
 
     // Independent exact verification
-    const verify = solve(P, { limit: 2, maxNodes: verifyMaxNodes });
-    if (verify.exceeded || verify.count !== 1) continue;
-    const sol = verify.solutions[0];
-    if (!isSolved(P, sol.e)) continue;
+    const sol = verifyUniqueSolution(P, verifyMaxNodes);
+    if (!sol) continue;
 
     // Hybrid necessity checks: fast-reject via propagation, then single capped randomized search
-    const hasSecondSol = (altP) => {
-      if (solvedByPropagate(altP)) return false;
-      return solve(altP, { limit: 2, maxNodes: 30000, rng: rand }).count >= 2;
-    };
     if (isHybrid) {
-      if (!hasSecondSol(compileS([], fin.slither, { name: `${name}_s` }))) continue;
-      if (!hasSecondSol(compileS(fin.clues, [], { name: `${name}_m` }))) continue;
+      if (!hasSecondSolution(compileS([], fin.slither, { name: `${name}_s` }), rand)) continue;
+      if (!hasSecondSolution(compileS(fin.clues, [], { name: `${name}_m` }), rand)) continue;
     } else if (isFull) {
-      if (!hasSecondSol(compileS([], fin.slither, { name: `${name}_nf`, fullBoard: false }))) continue;
+      if (!hasSecondSolution(compileS([], fin.slither, { name: `${name}_nf`, fullBoard: false }), rand)) continue;
     }
 
-    P.solution = encodeSolution(P, sol);
-    P.rules = rated.rules;
-    P.tier = rated.tier;
-    P.score = rated.score;
-    return P;
+    return attachPuzzleMeta(P, sol, rated);
   }
   return null;
 }

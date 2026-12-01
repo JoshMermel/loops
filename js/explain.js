@@ -8,7 +8,6 @@ import { ruleLabel, oddOpenEnds, checkerImbalance, chokepointCheck } from './rat
 import { replayImagine } from './imagine.js';
 import { faceCoords } from './faceparity.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
-import { midDotLoc } from './variants/midloop.js';
 
 export const cellName = (P, i) => `${colName(i % P.cols)}${((i / P.cols) | 0) + 1}`;
 export const edgeName = (P, x) => {
@@ -112,20 +111,11 @@ function describeChainStep(P, s) {
       const segs = sets.filter(([k, , v]) => k === 'e' && v === E_ON).map(([, x]) => edgeName(P, x));
       return segs.length ? `${c} must use ${joinList(segs)}` : `${c} is forced to extend`;
     }
-    case 'noEarlyClose':
-      if (info.slitherFace !== undefined && info.slitherFace >= 0) {
-        return `${edgeName(P, info.edge)} cannot close the loop early before the ${P.slitherNum[info.slitherFace]} square ${faceName(P, info.slitherFace)} is satisfied`;
-      }
-      if (info.midIdx !== undefined && info.midIdx >= 0 && P.midloop && P.midloop[info.midIdx]) {
-        return `${edgeName(P, info.edge)} cannot close the loop early before the Mid-loop dot at ${midDotLoc(P, P.midloop[info.midIdx], { cellName, edgeName })} is satisfied`;
-      }
-      if (info.castleIdx !== undefined && info.castleIdx >= 0 && P.castle && P.castle[info.castleIdx]) {
-        return `${edgeName(P, info.edge)} cannot close the loop early before the Castle Wall clue at ${cellName(P, P.castle[info.castleIdx].cell)} is satisfied`;
-      }
-      if (info.corralIdx !== undefined && info.corralIdx >= 0 && P.corral && P.corral[info.corralIdx]) {
-        return `${edgeName(P, info.edge)} cannot close the loop early before the Corral clue at ${faceName(P, P.corral[info.corralIdx].f)} is satisfied`;
-      }
+    case 'noEarlyClose': {
+      const tgt = findCloseTarget(P, info);
+      if (tgt) return `${edgeName(P, info.edge)} cannot close the loop early before ${tgt.shortLabel || tgt.label} is satisfied`;
       return `${edgeName(P, info.edge)} cannot close the loop early`;
+    }
     case 'threeWhites':
       return `the three white circles at ${joinList(info.cells.map((k) => cellName(P, k)))} must cross ${info.axis === 'v' ? 'vertically' : 'horizontally'}`;
     case 'twoWhitesStraight':
@@ -171,9 +161,28 @@ function describeChainStep(P, s) {
   }
 }
 
+function findCloseTarget(P, info) {
+  if (!info) return null;
+  const ctx = { cellName, edgeName, faceName };
+  for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
+    const v = VARIANTS_CANONICAL[vi];
+    if (!v.describeCloseTarget) continue;
+    const res = v.describeCloseTarget(P, info, ctx);
+    if (res) return res;
+  }
+  return null;
+}
+
 /** Describe what broke at the end of an imagined chain. */
 function describeContradiction(P, broke, finalState) {
   if (!broke) return { text: 'a contradiction is reached', cells: [], area: [] };
+  const brokeCtx = { cellName, edgeName, faceName };
+  for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
+    const v = VARIANTS_CANONICAL[vi];
+    if (!v.describeBroke) continue;
+    const res = v.describeBroke(P, broke, brokeCtx);
+    if (res) return res;
+  }
   switch (broke.kind) {
     case 'threeLines':
       return { text: `${cellName(P, broke.cell)} ends up with three segments`, cells: [broke.cell], area: [] };
@@ -191,96 +200,12 @@ function describeContradiction(P, broke, finalState) {
       return { text: `the black circle at ${cellName(P, broke.cell)} would go straight instead of turning`, cells: [broke.cell], area: [] };
     case 'grayBroken':
       return { text: `the gray circle at ${cellName(P, broke.cell)} cannot be either white or black`, cells: [broke.cell], area: [] };
-    case 'slitherBroken':
-      return {
-        text: broke.over
-          ? `the ${broke.n} square ${faceName(P, broke.face)} ends up with too many segments`
-          : `the ${broke.n} square ${faceName(P, broke.face)} cannot reach ${broke.n} segment${broke.n === 1 ? '' : 's'}`,
-        cells: [],
-        area: [],
-        face: broke.face,
-      };
-    case 'midloop': {
-      const m = P.midloop && P.midloop[broke.midIdx];
-      const loc = m ? (m.dir === 'C' ? cellName(P, m.cell) : edgeName(P, m.edge)) : cellName(P, broke.cell);
-      const cells = m ? (m.dir === 'C' ? [m.cell] : [m.a, m.b]) : [broke.cell];
-      return {
-        text: `the Mid-loop dot at ${loc} has no valid symmetric straight segment`,
-        cells,
-        area: [],
-      };
-    }
-    case 'castleBroken': {
-      const cw = P.castle && P.castle[broke.castleIdx];
-      const cn = cw ? cellName(P, cw.cell) : '';
-      return {
-        text: broke.over
-          ? `the Castle Wall clue at ${cn} ends up with too many segments along its ray`
-          : `the Castle Wall clue at ${cn} cannot reach ${cw ? cw.n : ''} segment${cw && cw.n === 1 ? '' : 's'} along its ray`,
-        cells: cw ? [cw.cell] : [],
-        area: [],
-      };
-    }
-    case 'castleParity': {
-      const cw = P.castle && P.castle[broke.castleIdx];
-      return {
-        text: `a white/black Castle Wall inside-outside constraint is violated`,
-        cells: cw ? [cw.cell] : [],
-        area: [],
-      };
-    }
-    case 'corralOutside':
-      return {
-        text: `the Corral square ${faceName(P, broke.face)} ends up outside the loop`,
-        cells: [],
-        area: [],
-      };
-    case 'corralSplit':
-      return {
-        text: `the loop separates adjacent Corral squares ${faceName(P, broke.face)} and ${faceName(P, broke.face2)}`,
-        cells: [],
-        area: [],
-      };
-    case 'corralHigh':
-      return {
-        text: `the ${broke.n} Corral clue at ${faceName(P, broke.face)} sees too many squares (${broke.got} > ${broke.n})`,
-        cells: [],
-        area: [],
-      };
-    case 'corralLow':
-      return {
-        text: `the ${broke.n} Corral clue at ${faceName(P, broke.face)} can see at most ${broke.max} squares (< ${broke.n})`,
-        cells: [],
-        area: [],
-      };
     case 'earlyClose': {
-      if (broke.face !== undefined) {
-        return { text: `the loop closes early before the ${broke.n} square ${faceName(P, broke.face)} is satisfied`, cells: [], area: [], face: broke.face };
-      }
-      if (broke.midIdx !== undefined && broke.midIdx >= 0 && P.midloop && P.midloop[broke.midIdx]) {
-        const m = P.midloop[broke.midIdx];
-        const loc = midDotLoc(P, m, { cellName, edgeName });
-        return {
-          text: `the loop closes early before the Mid-loop dot at ${loc} is satisfied`,
-          cells: m.dir === 'C' ? [m.cell] : [m.a, m.b],
-          area: [],
-        };
-      }
-      if (broke.castleIdx !== undefined && broke.castleIdx >= 0 && P.castle && P.castle[broke.castleIdx]) {
-        const cw = P.castle[broke.castleIdx];
-        return {
-          text: `the loop closes early before the Castle Wall clue at ${cellName(P, cw.cell)} is satisfied`,
-          cells: [cw.cell],
-          area: [],
-        };
-      }
-      if (broke.corralIdx !== undefined && broke.corralIdx >= 0 && P.corral && P.corral[broke.corralIdx]) {
-        const kr = P.corral[broke.corralIdx];
-        return {
-          text: `the loop closes early before the Corral clue ${kr.n} at ${faceName(P, kr.f)} is satisfied`,
-          cells: [],
-          area: [],
-        };
+      const tgt = findCloseTarget(P, broke);
+      if (tgt) {
+        const res = { text: `the loop closes early before ${tgt.label} is satisfied`, cells: tgt.cells || [], area: [] };
+        if (tgt.face !== undefined) res.face = tgt.face;
+        return res;
       }
       return { text: `the loop closes early while ${cellName(P, broke.cell)} is still outside it`, cells: [broke.cell], area: [] };
     }
@@ -456,23 +381,14 @@ export function explainStep(P, step, st = null) {
       roles.path.push(info.a, info.b);
       nudgeRoles.path.push(info.a, info.b);
       nudge = `Look at ${cellName(P, info.a)} and ${cellName(P, info.b)} — check if they are both ends of the same open path.`;
-      if (info.slitherFace !== undefined && info.slitherFace >= 0) {
-        faces = { in: [], out: [], clue: [info.slitherFace], focus: [] };
-        text = `${cellName(P, info.a)} and ${cellName(P, info.b)} are the two ends of the same open path, and closing them with ${edgeName(P, info.edge)} would leave the ${P.slitherNum[info.slitherFace]} square ${faceName(P, info.slitherFace)} unsatisfied — so ${edgeName(P, info.edge)} must be off.`;
-      } else if (info.midIdx !== undefined && info.midIdx >= 0 && P.midloop && P.midloop[info.midIdx]) {
-        const m = P.midloop[info.midIdx];
-        const loc = midDotLoc(P, m, { cellName, edgeName });
-        if (m.dir === 'C') { roles.clue.push(m.cell); nudgeRoles.clue.push(m.cell); }
-        else { roles.clue.push(m.a, m.b); nudgeRoles.clue.push(m.a, m.b); }
-        text = `${cellName(P, info.a)} and ${cellName(P, info.b)} are the two ends of the same open path, and closing them with ${edgeName(P, info.edge)} would leave the Mid-loop dot at ${loc} unsatisfied — so ${edgeName(P, info.edge)} must be off.`;
-      } else if (info.castleIdx !== undefined && info.castleIdx >= 0 && P.castle && P.castle[info.castleIdx]) {
-        const cw = P.castle[info.castleIdx];
-        roles.clue.push(cw.cell); nudgeRoles.clue.push(cw.cell);
-        text = `${cellName(P, info.a)} and ${cellName(P, info.b)} are the two ends of the same open path, and closing them with ${edgeName(P, info.edge)} would leave the Castle Wall clue at ${cellName(P, cw.cell)} unsatisfied — so ${edgeName(P, info.edge)} must be off.`;
-      } else if (info.corralIdx !== undefined && info.corralIdx >= 0 && P.corral && P.corral[info.corralIdx]) {
-        const kr = P.corral[info.corralIdx];
-        faces = { in: [kr.f], out: [], clue: [kr.f], focus: [], anchored: true };
-        text = `${cellName(P, info.a)} and ${cellName(P, info.b)} are the two ends of the same open path, and closing them with ${edgeName(P, info.edge)} would leave the Corral clue ${kr.n} at ${faceName(P, kr.f)} unsatisfied — so ${edgeName(P, info.edge)} must be off.`;
+      const tgt = findCloseTarget(P, info);
+      if (tgt) {
+        if (tgt.faces) faces = tgt.faces;
+        if (tgt.cells && tgt.cells.length) {
+          roles.clue.push(...tgt.cells);
+          nudgeRoles.clue.push(...tgt.cells);
+        }
+        text = `${cellName(P, info.a)} and ${cellName(P, info.b)} are the two ends of the same open path, and closing them with ${edgeName(P, info.edge)} would leave ${tgt.label} unsatisfied — so ${edgeName(P, info.edge)} must be off.`;
       } else {
         text = `${cellName(P, info.a)} and ${cellName(P, info.b)} are the two ends of the same open path while other loop cells lie outside it, so ${edgeName(P, info.edge)} cannot connect them.`;
       }
@@ -617,13 +533,8 @@ export function explainStep(P, step, st = null) {
       } else {
         roles.path.push(info.a, info.b);
         nudgeRoles.path.push(info.a, info.b);
-        const why = info.slitherFace >= 0
-          ? `before the ${P.slitherNum[info.slitherFace]} square ${faceName(P, info.slitherFace)} is satisfied`
-          : info.castleIdx >= 0 && P.castle?.[info.castleIdx]
-            ? `before the Castle Wall clue at ${cellName(P, P.castle[info.castleIdx].cell)} is satisfied`
-            : info.corralIdx >= 0 && P.corral?.[info.corralIdx]
-              ? `before the Corral clue at ${faceName(P, P.corral[info.corralIdx].f)} is satisfied`
-              : `while other loop cells lie outside it`;
+        const tgt = findCloseTarget(P, info);
+        const why = tgt ? `before ${tgt.shortLabel || tgt.label} is satisfied` : `while other loop cells lie outside it`;
         nudge = `Look at the narrow corridor between ${cellName(P, info.a)} and ${cellName(P, info.b)} — check what happens to the loop if it enters.`;
         text = `The forced corridor (${joinList(info.cells.map((k) => cellName(P, k)))}) only connects the two ends of one open path (${cellName(P, info.a)} and ${cellName(P, info.b)}) ${why}: entering it would close the loop early, so ${describeMarks(P, targets)}.`;
       }

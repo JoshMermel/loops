@@ -19,10 +19,12 @@ import {
 import {
   firstUnsatisfiedCastle, firstUnsatisfiedCastleOnClose,
   findEasyCastleStep, findMediumCastleStep, castleContradiction,
+  captureCastleParityBase, setCastleParityBase,
 } from './variants/castlewall.js';
 import {
   firstUnsatisfiedCorral, firstUnsatisfiedCorralOnClose, isCorralFrontierEdge,
   findEasyCorralStep, findMediumCorralStep, corralContradiction,
+  captureCorralParityBase, setCorralParityBase,
 } from './variants/corral.js';
 
 export const isFrontierEdge = (P, st, x) => (
@@ -1334,20 +1336,30 @@ export function bestImagine(P, st, { costCap = Infinity, without = null, stepCac
 
   let ic = stepCache && stepCache.imagine ? stepCache.imagine : null;
   if (!ic) {
-    // Check once whether `st` is already a propagate() fixed point (including UNKNOWN->LOOP endpoints)
-    // so trial calls can safely use O(local) seedEdge
+    // Compute exact propagate() fixed point `stBase` once per step:
+    // because propagate() is monotone & idempotent, any trial `st + [x=val]` has the exact same
+    // propagated closure as `stBase + [x=val]`, letting us skip already-decided edges in O(1)
+    // and ALWAYS use O(local) `seedEdge = x` on undecided edges!
     stProp.cell.set(st.cell);
     stProp.e.set(st.e);
     if (st.hasGray) stProp.clue.set(st.clue);
     stProp.cycle = st.cycle;
-    let baseFixed = !st.hasGray && propagate(P, stProp) && lastPropChanges === 0;
+    const baseOk = !st.hasGray && propagate(P, stProp);
+    let baseFixed = baseOk && lastPropChanges === 0;
     if (baseFixed) {
       for (let i = 0; i < P.N; i++) {
         if (stProp.cell[i] !== st.cell[i]) { baseFixed = false; break; }
       }
     }
     ic = {
+      baseOk,
       baseFixed,
+      baseCell: baseOk ? new Int8Array(stProp.cell) : null,
+      baseE: baseOk ? new Int8Array(stProp.e) : null,
+      baseCycle: baseOk ? stProp.cycle : false,
+      baseHasArea: null,
+      corralSnap: baseOk && P.hasCorral ? captureCorralParityBase(P, stProp) : null,
+      castleSnap: baseOk && P.hasCastleWalls && !P.hasCorral ? captureCastleParityBase(P, stProp) : null,
       edges: [],
       edgeSeen: new Set(),
       changed: [],
@@ -1360,7 +1372,21 @@ export function bestImagine(P, st, { costCap = Infinity, without = null, stepCac
     if (stepCache) stepCache.imagine = ic;
   }
 
+  const baseOk = ic.baseOk;
   const baseFixed = ic.baseFixed;
+  const baseCell = ic.baseCell;
+  const baseE = ic.baseE;
+  const baseCycle = ic.baseCycle;
+  const corralSnap = ic.corralSnap;
+  const castleSnap = ic.castleSnap;
+  const propTrial = (x) => {
+    if (corralSnap) setCorralParityBase(corralSnap);
+    if (castleSnap) setCastleParityBase(castleSnap);
+    const ok = propagate(P, stProp, baseOk ? x : -1, -1);
+    if (corralSnap) setCorralParityBase(null);
+    if (castleSnap) setCastleParityBase(null);
+    return ok;
+  };
   const wantEdges = ic.allDone ? ic.edges : candidateEdges(P, st, frontierOnly);
   if (!wantEdges.length && !unresolvedGrays.length) return null;
 
@@ -1372,15 +1398,23 @@ export function bestImagine(P, st, { costCap = Infinity, without = null, stepCac
       const slot = ic.edges.length;
       ic.edges.push(x);
       const isFront = isFrontierEdge(P, st, x);
+      const bVal = baseOk ? baseE[x] : E_UNKNOWN;
       for (let vi = 0; vi < 2; vi++) {
         const val = vi === 0 ? E_ON : E_OFF;
-        stProp.cell.set(st.cell);
-        stProp.e.set(st.e);
-        if (st.hasGray) stProp.clue.set(st.clue);
-        stProp.cycle = st.cycle;
-        stProp.e[x] = val;
-        if (!propagate(P, stProp, baseFixed ? x : -1, -1)) {
+        let propOk;
+        if (baseOk && bVal !== E_UNKNOWN) {
+          propOk = bVal === val;
           ic.changed[slot * 2 + vi] = 1;
+        } else {
+          stProp.cell.set(baseOk ? baseCell : st.cell);
+          stProp.e.set(baseOk ? baseE : st.e);
+          if (st.hasGray) stProp.clue.set(st.clue);
+          stProp.cycle = baseOk ? baseCycle : st.cycle;
+          stProp.e[x] = val;
+          propOk = propTrial(x);
+          ic.changed[slot * 2 + vi] = (!propOk || lastPropChanges > 0) ? 1 : 0;
+        }
+        if (!propOk) {
           const r = runHypothesis(P, st, x, val, { maxSteps: MAX_STEPS, checkArea: false });
           if (r.broke) {
             ic.easyHits.push({ edge: x, grayCell: -1, hyp: val, rawSteps: r.steps, rawBroke: r.broke, area: false, isFront });
@@ -1389,8 +1423,6 @@ export function bestImagine(P, st, { costCap = Infinity, without = null, stepCac
             // Zero easy steps fired -> loop 2 cannot produce a >=1-step area hit either
             ic.noAreaSet.add((x << 2) | val);
           }
-        } else {
-          ic.changed[slot * 2 + vi] = lastPropChanges > 0 ? 1 : 0;
         }
       }
     }
@@ -1466,22 +1498,35 @@ export function bestImagine(P, st, { costCap = Infinity, without = null, stepCac
   if (easyChecked < MAX_CAND && effectiveCap > AREA_MIN_COST) {
     const areaHits = [];
     const edges = ic.edges;
+    if (baseOk && ic.baseHasArea === null) {
+      stProp.cell.set(baseCell);
+      stProp.e.set(baseE);
+      stProp.cycle = baseCycle;
+      ic.baseHasArea = Boolean(fullContradiction(P, stProp, true));
+    }
     for (let ei = 0; ei < edges.length; ei++) {
       const x = edges[ei];
+      const bVal = baseOk ? baseE[x] : E_UNKNOWN;
       for (let vi = 0; vi < 2; vi++) {
         const val = vi === 0 ? E_ON : E_OFF;
         const key = (x << 2) | val;
         if (ic.easyHitSet.has(key) || ic.noAreaSet.has(key)) continue;
         // If propagate made 0 edge/OFF deductions beyond `x = val`, findEasyStep fires 0 steps -> cannot be an area hit
         if (baseFixed && !ic.changed[ei * 2 + vi]) continue;
-        stProp.cell.set(st.cell);
-        stProp.e.set(st.e);
-        if (st.hasGray) stProp.clue.set(st.clue);
-        stProp.cycle = st.cycle;
-        stProp.e[x] = val;
-        // skipEasy=true when propagate succeeded (already guaranteed no easy contradiction);
-        // if propagate contradicted beyond MAX_STEPS, still check for a shorter <=AREA_STEPS area hit
-        if (!propagate(P, stProp, baseFixed ? x : -1, -1) || fullContradiction(P, stProp, true)) {
+        let mayHit;
+        if (baseOk && bVal !== E_UNKNOWN) {
+          mayHit = bVal !== val || ic.baseHasArea;
+        } else {
+          stProp.cell.set(baseOk ? baseCell : st.cell);
+          stProp.e.set(baseOk ? baseE : st.e);
+          if (st.hasGray) stProp.clue.set(st.clue);
+          stProp.cycle = baseOk ? baseCycle : st.cycle;
+          stProp.e[x] = val;
+          // skipEasy=true when propagate succeeded (already guaranteed no easy contradiction);
+          // if propagate contradicted beyond MAX_STEPS, still check for a shorter <=AREA_STEPS area hit
+          mayHit = !propTrial(x) || fullContradiction(P, stProp, true);
+        }
+        if (mayHit) {
           const r = runHypothesis(P, st, x, val, { maxSteps: AREA_STEPS, checkArea: true });
           if (r.broke) {
             areaHits.push({ edge: x, grayCell: -1, hyp: val, rawSteps: r.steps, rawBroke: r.broke, area: r.area });

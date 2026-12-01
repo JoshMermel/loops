@@ -11,7 +11,8 @@
 // Edge states: 0 unknown, 1 on (loop segment), 2 off (no segment).
 // Cell states: 0 unknown, 1 off (not on the loop), 2 loop (on the loop; all circles start as LOOP).
 import {
-  compileSlither, isSlitherSatisfied, propagateSlitherFace, firstUnsatisfiedSlitherOnClose,
+  compileSlither, isSlitherSatisfied, propagateSlitherFace, propagateSlitherParity,
+  firstUnsatisfiedSlitherOnClose,
 } from './variants/slitherlink.js';
 import {
   compileMidloop, isMidloopSatisfied, propagateMidloopDot, firstUnsatisfiedMidloopOnClose,
@@ -409,7 +410,7 @@ function getEdgeClues(P) {
  * Optional `seedEdge` / `seedCell` restricts the initial worklist to the local neighborhood
  * of a single newly assigned edge/cell (used by `solve()` after a prior fixed point).
  */
-export function propagate(P, st, seedEdge = -1, seedCell = -1) {
+export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity = false) {
   const { N, cols, nb, ed, ed2, edgeA, edgeB, whites, blacks, grays } = P;
   if (P.fullBoard && P.activeLight !== P.activeDark) return false;
   const cell = st.cell, e = st.e;
@@ -829,6 +830,11 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1) {
       }
     }
     if (!ok) break;
+    if (useSlitherParity && hasSlither && !st.cycle && (seedEdge >= 0 || seedCell < 0 || changes > 0)) {
+      const beforeSl = changes;
+      if (!propagateSlitherParity(P, st, setEdgeOk)) { ok = false; break; }
+      if (changes > beforeSl) continue;
+    }
     if (hasCorral && !st.cycle && (seedEdge >= 0 || seedCell < 0 || changes > 0)) {
       const beforeKr = changes;
       if (!propagateCorralParity(P, st, setEdgeOk)) { ok = false; break; }
@@ -993,7 +999,7 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
   const dfs = (st, seedEdge, seedCell) => {
     if (solutions.length >= limit || exceeded) return;
     if (++nodes > maxNodes) { exceeded = true; return; }
-    if (!propagate(P, st, seedEdge, seedCell)) return;
+    if (!propagate(P, st, seedEdge, seedCell, P.hasSlither)) return;
 
     const cell = st.cell, e = st.e;
     // Pick a LOOP cell that still has undecided edges:
@@ -1012,17 +1018,61 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
       if (x2 >= 0) { const v = e[x2]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
       if (x3 >= 0) { const v = e[x3]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
       if (unk === 0) continue;
-      const isClue = (clue[i] !== NONE || (isSlV && isSlV[i]) || (hasMid && midAtCell[i] >= 0)) ? 1 : 0;
+      const isClue = (isSlV && isSlV[i] === 2) ? 2
+        : (clue[i] !== NONE || (isSlV && isSlV[i]) || (hasMid && midAtCell[i] >= 0)) ? 1 : 0;
       const key = on * 100 + isClue * 10 + (4 - unk);
       if (ties) {
         if (key > bestKey) { bestKey = key; ties.length = 0; }
         if (key === bestKey) ties.push(i);
       } else if (key > bestKey) {
         bestKey = key; bi = i;
-        if (key === 112) break; // maximum possible priority after propagate() (on=1, isClue=1, unk=2)
+        if (key === (isSlV ? 122 : 112)) break; // maximum possible priority after propagate()
       }
     }
     if (ties && ties.length) bi = ties[(rng() * ties.length) | 0];
+
+    // On Slitherlink boards, if no open end already touches a 3-square (bestKey < 120),
+    // branch on an undecided edge of the tightest unsatisfied 3-square first:
+    // its E_OFF branch immediately forces all remaining sides ON, collapsing search trees dramatically.
+    if (P.hasSlither && bestKey < 120) {
+      let slEdge = -1, slPri = -1;
+      const slTies3 = rng ? [] : null;
+      const fe = P.faceEdges;
+      for (let si = 0; si < P.slither.length; si++) {
+        const sc = P.slither[si];
+        if (sc.n !== 3) continue;
+        const f4 = sc.f * 4;
+        let on = 0, unk = 0, firstUnk = -1;
+        for (let d = 0; d < 4; d++) {
+          const y = fe[f4 + d];
+          if (y < 0) continue;
+          const v = e[y];
+          if (v === E_ON) on++;
+          else if (v === E_UNKNOWN) { unk++; if (firstUnk < 0) firstUnk = y; }
+        }
+        if (unk === 0 || on >= 3) continue;
+        const pri = on * 10 + (4 - unk);
+        if (slTies3) {
+          if (pri > slPri) { slPri = pri; slTies3.length = 0; }
+          if (pri === slPri) {
+            for (let d = 0; d < 4; d++) { const y = fe[f4 + d]; if (y >= 0 && e[y] === E_UNKNOWN) slTies3.push(y); }
+          }
+        } else if (pri > slPri) { slPri = pri; slEdge = firstUnk; }
+      }
+      if (slTies3 && slTies3.length) slEdge = slTies3[(rng() * slTies3.length) | 0];
+      if (slEdge >= 0) {
+        const onFirst = rng ? rng() < 0.5 : true;
+        const v0 = onFirst ? E_ON : E_OFF;
+        const v1 = onFirst ? E_OFF : E_ON;
+        const a = cloneState(st);
+        a.e[slEdge] = v0;
+        dfs(a, slEdge, -1);
+        if (solutions.length >= limit || exceeded) return;
+        st.e[slEdge] = v1;
+        dfs(st, slEdge, -1);
+        return;
+      }
+    }
 
     if (bi >= 0) {
       let x = -1;

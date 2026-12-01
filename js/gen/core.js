@@ -3,7 +3,7 @@
 import {
   compile, propagate, initialState, cloneState, solve, isSolved, encodeSolution, WHITE, BLACK, GRAY, E_ON, E_OFF, E_UNKNOWN,
 } from '../logic.js';
-import { RULES, rate, solvedByRules, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
+import { RULES, TIERS } from '../rating.js';
 
 /** Deterministic PRNG (Mulberry32). */
 export function makeRng(seed = 1) {
@@ -1016,4 +1016,62 @@ export function randomShapedLoop(P, rng, { targetFill = null, steps = null } = {
   }
   const res = toEdges();
   return { ...res, grid: g };
+}
+
+/** Fast check: does exact propagation alone solve `P` to a valid loop? */
+export function solvedByPropagate(P) {
+  const st = initialState(P);
+  if (!propagate(P, st)) return false;
+  for (let x = 0; x < P.numEdges; x++) if (P.edgeA[x] >= 0 && st.e[x] === E_UNKNOWN) return false;
+  return isSolved(P, st.e);
+}
+
+/** Fast hybrid/full-board necessity check: return true iff `altP` has at least 2 solutions. */
+export function hasSecondSolution(altP, rand, maxNodes = 30000) {
+  if (solvedByPropagate(altP)) return false;
+  return solve(altP, { limit: 2, maxNodes, rng: rand }).count >= 2;
+}
+
+/** Binary-search the largest index in `[0, hi)` whose `evalAt(mid)` satisfies `isWithin(r)`. */
+export function binarySearchMaxWithin(hi, deadline, evalAt, isWithin, { initBest = 0, initRated = null } = {}) {
+  let lo = 0, bestMid = initBest, bestRated = initRated;
+  while (lo + 1 < hi && Date.now() < deadline) {
+    const mid = (lo + hi) >> 1;
+    const r = evalAt(mid);
+    if (isWithin(r)) {
+      lo = mid;
+      bestMid = mid;
+      bestRated = r;
+    } else {
+      hi = mid;
+    }
+  }
+  return { bestMid, bestRated };
+}
+
+/** Check whether a rating result matches the requested tier/solved filter. */
+export function rateMatchesTarget(rated, { wantUnsolved, allowUnsolved, maxTierIdx, targetTier }) {
+  if (wantUnsolved) return !rated.solved;
+  if (!rated.solved) return Boolean(allowUnsolved);
+  if (TIERS.indexOf(rated.tier) > maxTierIdx) return false;
+  if (targetTier && rated.tier !== targetTier) return false;
+  return true;
+}
+
+/** Independently verify unique solvability of `P`, returning the unique solution state or null. */
+export function verifyUniqueSolution(P, verifyMaxNodes, provedSol = null) {
+  if (provedSol && isSolved(P, provedSol.e)) return provedSol;
+  const verify = solve(P, { limit: 2, maxNodes: verifyMaxNodes });
+  if (verify.exceeded || verify.count !== 1) return null;
+  const sol = verify.solutions[0];
+  return isSolved(P, sol.e) ? sol : null;
+}
+
+/** Attach encoded solution and rating metadata to compiled puzzle `P` and return it. */
+export function attachPuzzleMeta(P, sol, rated) {
+  P.solution = encodeSolution(P, sol);
+  P.rules = rated.rules;
+  P.tier = rated.tier;
+  P.score = rated.score;
+  return P;
 }

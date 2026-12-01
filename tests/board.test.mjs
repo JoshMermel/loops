@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { compile } from '../js/logic.js';
-import { hitTestCoords, advanceDrag, advanceFaceDrag, tilesOutlinePath, CELL_SIZE } from '../js/board.js';
+import { Board, hitTestCoords, advanceDrag, advanceFaceDrag, tilesOutlinePath, CELL_SIZE } from '../js/board.js';
 import { clueStates, slitherStates, earlyLoopEdges, trappedFullCells } from '../js/clues.js';
 import { otherEnd } from '../js/lineends.js';
 import { makeColorKeeper, assignPathColors } from '../js/pathcolors.js';
@@ -462,4 +462,89 @@ test('shaped boards: unified interior-hole hit-testing, exterior cutout rejectio
   assert.equal((dDonut.match(/Z/g) || []).length, 2, 'donut silhouette should have outer + inner loop');
   const dCross = tilesOutlinePath(6, 6, (r, c) => !cross.isVoid[r * 6 + c], 0, 0, S, S, 8);
   assert.equal((dCross.match(/Z/g) || []).length, 1, 'cross silhouette should have 1 single outer loop');
+});
+
+test('Board.render mounts static SVG layers once per puzzle and patches only dirty dynamic layers', () => {
+  const P1 = compile({
+    name: 'layered_1',
+    rows: 5,
+    cols: 5,
+    clues: [{ r: 1, c: 1, t: 'W' }],
+    slither: [{ r: 2, c: 2, n: 2 }],
+  });
+  const P2 = compile({ name: 'layered_2', rows: 4, cols: 4, clues: [{ r: 1, c: 1, t: 'B' }] });
+
+  const layerWrites = new Map();
+  let rootWrites = 0;
+  let rootHtml = '';
+  const makeLayer = (name) => {
+    let html = '';
+    return {
+      name,
+      children: [],
+      replaceChildren() {},
+      get innerHTML() { return html; },
+      set innerHTML(v) { html = v; layerWrites.set(name, (layerWrites.get(name) || 0) + 1); },
+    };
+  };
+  let mockLayers = null;
+  const mockEl = {
+    addEventListener() {},
+    removeEventListener() {},
+    get innerHTML() { return rootHtml; },
+    set innerHTML(v) {
+      rootHtml = v;
+      rootWrites++;
+      if (!v) { mockLayers = null; return; }
+      const names = ['faces', 'hint-under', 'dots', 'face-clues', 'segs', 'overlay-clues', 'marks-top', 'face-hover', 'top-hover', 'col-labels', 'row-labels'];
+      mockLayers = new Map(names.map((n) => [n, makeLayer(n)]));
+    },
+    get firstElementChild() {
+      if (!mockLayers) return null;
+      return { querySelector: (sel) => mockLayers.get(/\[data-layer="([^"]+)"\]/.exec(sel)?.[1]) || null };
+    },
+  };
+
+  const board = new Board(mockEl, { onStart() {}, onEnd() {} });
+  board.setPuzzle(P1);
+  const marks = {
+    edges: new Uint8Array(P1.numEdges),
+    autoE: new Uint8Array(P1.numEdges),
+    faces: new Uint8Array((P1.rows - 1) * (P1.cols - 1)),
+    autoF: new Uint8Array((P1.rows - 1) * (P1.cols - 1)),
+  };
+  const info = { clueState: [''], slitherState: [''], earlyLoops: new Set() };
+
+  // First render mounts the full SVG once
+  board.render(marks, info, null);
+  assert.equal(rootWrites, 1);
+  assert.equal(layerWrites.size, 0);
+
+  // Drawing a segment updates only segs + dots (static defs/grid/labels, faces, clues, marks-top untouched!)
+  marks.edges[0] = 1;
+  board.render(marks, info, null);
+  assert.equal(rootWrites, 1, 'static SVG root must not be rebuilt on same-puzzle updates');
+  assert.equal(layerWrites.get('segs'), 1);
+  assert.equal(layerWrites.get('dots'), 1);
+  assert.equal(layerWrites.get('faces'), undefined);
+  assert.equal(layerWrites.get('face-clues'), undefined);
+  assert.equal(layerWrites.get('overlay-clues'), undefined);
+  assert.equal(layerWrites.get('marks-top'), undefined);
+
+  // Shading a face updates only faces
+  marks.faces[0] = 1;
+  board.render(marks, info, null);
+  assert.equal(rootWrites, 1);
+  assert.equal(layerWrites.get('faces'), 1);
+  assert.equal(layerWrites.get('segs'), 1);
+
+  // Switching puzzles triggers a fresh static mount
+  board.setPuzzle(P2);
+  board.render({
+    edges: new Uint8Array(P2.numEdges),
+    autoE: new Uint8Array(P2.numEdges),
+    faces: new Uint8Array((P2.rows - 1) * (P2.cols - 1)),
+    autoF: new Uint8Array((P2.rows - 1) * (P2.cols - 1)),
+  }, { clueState: [''], earlyLoops: new Set() }, null);
+  assert.equal(rootWrites, 2);
 });

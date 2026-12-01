@@ -105,10 +105,11 @@ export function compileSlither(P, raw) {
       slither.push({ r, c, n, f });
       if (n > 0) {
         const tl = r * cols + c;
-        isSlitherVertex[tl] = 1;
-        isSlitherVertex[tl + 1] = 1;
-        isSlitherVertex[tl + cols] = 1;
-        isSlitherVertex[tl + cols + 1] = 1;
+        const pri = n === 3 ? 2 : 1;
+        if (pri > isSlitherVertex[tl]) isSlitherVertex[tl] = pri;
+        if (pri > isSlitherVertex[tl + 1]) isSlitherVertex[tl + 1] = pri;
+        if (pri > isSlitherVertex[tl + cols]) isSlitherVertex[tl + cols] = pri;
+        if (pri > isSlitherVertex[tl + cols + 1]) isSlitherVertex[tl + cols + 1] = pri;
       }
     });
 
@@ -285,6 +286,33 @@ export function propagateSlitherFace(P, st, f, setEdge) {
             if (otherOut >= 0 && e[otherOut] === E_UNKNOWN) setEdge(otherOut, E_OFF);
           } else if (onA && onB) {
             return false;
+          }
+        } else {
+          // n === 1: a line entering corner v from outside whose other outside exit is blocked MUST turn
+          // into the 1 square (using up its single segment on ea/eb), so both opposite sides (eoA, eoB)
+          // must be E_OFF; two outside lines at v complete degree 2 so both ea and eb must be E_OFF.
+          const onA = xA >= 0 && e[xA] === E_ON;
+          const onB = xB >= 0 && e[xB] === E_ON;
+          if ((onA && blkB) || (onB && blkA)) {
+            const eoA = fe[f4 + sp[4]], eoB = fe[f4 + sp[5]];
+            if (eoA >= 0) {
+              if (e[eoA] === E_ON) return false;
+              if (e[eoA] === E_UNKNOWN) setEdge(eoA, E_OFF);
+            }
+            if (eoB >= 0) {
+              if (e[eoB] === E_ON) return false;
+              if (e[eoB] === E_UNKNOWN) setEdge(eoB, E_OFF);
+            }
+          } else if (onA && onB) {
+            const ea = fe[f4 + sp[2]], eb = fe[f4 + sp[3]];
+            if (ea >= 0) {
+              if (e[ea] === E_ON) return false;
+              if (e[ea] === E_UNKNOWN) setEdge(ea, E_OFF);
+            }
+            if (eb >= 0) {
+              if (e[eb] === E_ON) return false;
+              if (e[eb] === E_UNKNOWN) setEdge(eb, E_OFF);
+            }
           }
         }
       }
@@ -514,6 +542,107 @@ export function applySlitherParity(P, st, ctx) {
     }
   }
   return anyLinked;
+}
+
+let slPar = new Int32Array(0);
+let slDiff = new Uint8Array(0);
+let slRank = new Uint8Array(0);
+let slUnk = new Int32Array(0);
+
+/**
+ * Fast dual-face Inside/Outside parity propagation for Slitherlink exact search (`solve()`).
+ * Combines known ON/OFF edges with `applySlitherParity` (diagonal/adjacent 3s + count + mod-2 law)
+ * to prune exponential Slitherlink search trees without touching human rating (`bestImagine`).
+ * Returns false on contradiction.
+ */
+export function propagateSlitherParity(P, st, setEdge) {
+  if (!P.hasSlither) return true;
+  const fr = P.rows - 1, fc = P.cols - 1, F = fr * fc, EXT = F, V = F + 1;
+  if (slPar.length < V) {
+    slPar = new Int32Array(V);
+    slDiff = new Uint8Array(V);
+    slRank = new Uint8Array(V);
+  }
+  for (let i = 0; i < V; i++) { slPar[i] = i; slDiff[i] = 0; slRank[i] = 0; }
+
+  const find = (u) => {
+    let r = u, p = 0;
+    while (slPar[r] !== r) { p ^= slDiff[r]; r = slPar[r]; }
+    let cur = u, acc = p;
+    while (slPar[cur] !== r) {
+      const nxt = slPar[cur];
+      const d = slDiff[cur];
+      slPar[cur] = r;
+      slDiff[cur] = acc;
+      acc ^= d;
+      cur = nxt;
+    }
+    return r;
+  };
+  let conflict = false;
+  const addLink = (u, v, xor) => {
+    if (u === v) { if (xor) conflict = true; return false; }
+    const ru = find(u), rv = find(v);
+    const pu = slDiff[u], pv = slDiff[v];
+    if (ru === rv) { if ((pu ^ pv) !== xor) conflict = true; return false; }
+    if (rv === EXT || (ru !== EXT && slRank[ru] < slRank[rv])) {
+      slPar[ru] = rv;
+      slDiff[ru] = pu ^ pv ^ xor;
+    } else {
+      slPar[rv] = ru;
+      slDiff[rv] = pu ^ pv ^ xor;
+      if (ru !== EXT && slRank[ru] === slRank[rv]) slRank[ru]++;
+    }
+    return true;
+  };
+  const relate = (u, v) => {
+    if (u === v) return 0;
+    const ru = find(u), rv = find(v);
+    return ru === rv ? (slDiff[u] ^ slDiff[v]) : -1;
+  };
+
+  const faceExt = P.hasVoids ? P.faceExterior : null;
+  const faceRep = P.hasVoids ? P.faceRep : null;
+  const canonFace = (f) => {
+    if (f < 0 || f >= F) return EXT;
+    return faceExt ? (faceExt[f] ? EXT : faceRep[f]) : f;
+  };
+  const faceAt = (r, c) => (r < 0 || r >= fr || c < 0 || c >= fc) ? EXT : canonFace(r * fc + c);
+
+  const e = st.e, edgeA = P.edgeA, edgeFaces = P.edgeFaces, numEdges = P.numEdges;
+  if (slUnk.length < numEdges) slUnk = new Int32Array(numEdges);
+  let nUnk = 0;
+  for (let x = 0; x < numEdges; x++) {
+    if (edgeA[x] < 0) continue;
+    const ev = e[x];
+    if (ev === E_UNKNOWN) { slUnk[nUnk++] = x; continue; }
+    const a = canonFace(edgeFaces[x * 2]);
+    const b = canonFace(edgeFaces[x * 2 + 1]);
+    addLink(a, b, ev === E_ON ? 1 : 0);
+    if (conflict) return false;
+  }
+
+  applySlitherParity(P, st, {
+    EXT,
+    buildGraph: false,
+    canonFace,
+    link: addLink,
+    relate,
+    hasConflict: () => conflict,
+    markConflict: () => { conflict = true; },
+  });
+  if (conflict) return false;
+
+  for (let i = 0; i < nUnk; i++) {
+    const x = slUnk[i];
+    const a = canonFace(edgeFaces[x * 2]);
+    const b = canonFace(edgeFaces[x * 2 + 1]);
+    if (find(a) === find(b)) {
+      const want = (slDiff[a] ^ slDiff[b]) ? E_ON : E_OFF;
+      if (!setEdge(x, want)) return false;
+    }
+  }
+  return true;
 }
 
 // ------------------------------------------------------------ Human-style solving rules
@@ -1132,6 +1261,38 @@ export const slitherlinkVariant = {
   rules: SLITHER_RULES,
   explain: explainSlitherStep,
   describeChainStep: describeSlitherChainStep,
+  describeCloseTarget(P, info, { faceName }) {
+    const f = info.slitherFace !== undefined && info.slitherFace >= 0 ? info.slitherFace
+      : (info.face !== undefined && info.face >= 0 ? info.face : -1);
+    if (f < 0) return null;
+    const n = info.n !== undefined ? info.n : P.slitherNum[f];
+    return {
+      label: `the ${n} square ${faceName(P, f)}`,
+      faces: { in: [], out: [], clue: [f], focus: [] },
+      face: f,
+    };
+  },
+  describeBroke(P, broke, { faceName }) {
+    if (broke.kind !== 'slitherBroken') return null;
+    return {
+      text: broke.over
+        ? `the ${broke.n} square ${faceName(P, broke.face)} ends up with too many segments`
+        : `the ${broke.n} square ${faceName(P, broke.face)} cannot reach ${broke.n} segment${broke.n === 1 ? '' : 's'}`,
+      cells: [],
+      area: [],
+      face: broke.face,
+    };
+  },
+  preservesSymmetry(P, def) {
+    const fr = P.rows - 1, fc = P.cols - 1;
+    for (let r = 0; r < fr; r++) {
+      for (let c = 0; c < fc; c++) {
+        const [r2, c2] = def.map(r, c, fr, fc);
+        if (P.slitherNum[r * fc + c] !== P.slitherNum[r2 * fc + c2]) return false;
+      }
+    }
+    return true;
+  },
   auditLabel: 'Slitherlink numbers',
   auditSeed: 34567,
   auditRaw(raw, { allVoids }) {

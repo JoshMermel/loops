@@ -1,9 +1,11 @@
 // Castle Wall & Castle Wall-hybrid puzzle generator.
-import { compile, propagate, initialState, solve, isSolved, encodeSolution, E_ON, E_UNKNOWN } from '../logic.js';
+import { compile, solve, E_ON } from '../logic.js';
 import { rate, solvedByRules, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
 import {
   shuffle, randomLoop, randomSymmetricLoop, allowedClues, allowedSlither, allowedMidloop,
   BEGINNER_UPTO, MEDIUM_UPTO, swissCheeseVoids, randomShapedLoop,
+  solvedByPropagate, hasSecondSolution, binarySearchMaxWithin,
+  verifyUniqueSolution, attachPuzzleMeta,
 } from './core.js';
 
 export const CASTLE_STYLES = new Set([
@@ -59,12 +61,6 @@ export function generateCastlePuzzle({
         : [3, 2, 1, 0][d]
   );
 
-  const solvedByPropagate = (P) => {
-    const st = initialState(P);
-    if (!propagate(P, st)) return false;
-    for (let x = 0; x < P.numEdges; x++) if (P.edgeA[x] >= 0 && st.e[x] === E_UNKNOWN) return false;
-    return isSolved(P, st.e);
-  };
   const isWithin = (r) => (allowUnsolved && !r.solved) || (r.solved && TIERS.indexOf(r.tier) <= effectiveMaxTier);
   const fastUpto = beginnerOnly ? BEGINNER_UPTO : mediumOnly ? MEDIUM_UPTO : FIRST_LOOKAHEAD;
   const deepStrip = stripMode === 'deep' || wantUnsolved || targetTier === 'Hard' || targetTier === 'Expert';
@@ -863,17 +859,21 @@ export function generateCastlePuzzle({
           else { pass2Failed = true; }
         }
         if (!pass2Failed) {
-          while (lo + 1 < hi && Date.now() < deadline) {
-            const mid = (lo + hi) >> 1;
-            setCursor(mid);
-            const cc = extract();
-            const r = rate(compileC(cc.castle, cc.clues, cc.slither, cc.midloop));
-            if (isWithin(r)) { lo = mid; bestK = mid; bestRated = r; }
-            else hi = mid;
-          }
+          const { bestMid, bestRated: bsRated } = binarySearchMaxWithin(
+            pass2Log.length,
+            deadline,
+            (mid) => {
+              setCursor(mid);
+              const cc = extract();
+              return rate(compileC(cc.castle, cc.clues, cc.slither, cc.midloop));
+            },
+            isWithin,
+            { initBest: bestK, initRated: bestRated },
+          );
+          bestK = bestMid;
           setCursor(bestK);
           provedSol = bestK > 0 ? pass2Log[bestK - 1].sol : null;
-          cachedRated = bestRated;
+          cachedRated = bsRated;
         }
       } else {
         pass2Failed = true;
@@ -999,39 +999,26 @@ export function generateCastlePuzzle({
       }
     }
 
-    let sol = provedSol;
-    if (!sol || !isSolved(P, sol.e)) {
-      const verify = solve(P, { limit: 2, maxNodes: verifyMaxNodes });
-      if (verify.exceeded || verify.count !== 1) continue;
-      sol = verify.solutions[0];
-      if (!isSolved(P, sol.e)) continue;
-    }
+    const sol = verifyUniqueSolution(P, verifyMaxNodes, provedSol);
+    if (!sol) continue;
 
     // Hybrid necessity checks (keeping blocked tiles as plain voids when testing the other family alone!)
     const plainVoids = fin.castle.map(({ r, c }) => ({ r, c }));
-    const hasSecondSol = (altP) => {
-      if (solvedByPropagate(altP)) return false;
-      return solve(altP, { limit: 2, maxNodes: 30000, rng: rand }).count >= 2;
-    };
     if (isMasyu) {
-      if (!hasSecondSol(compileC(fin.castle, [], [], [], { name: `${name}_cw` }))) continue;
-      if (!hasSecondSol(compileC([], fin.clues, [], [], { name: `${name}_ms`, voids: plainVoids }))) continue;
+      if (!hasSecondSolution(compileC(fin.castle, [], [], [], { name: `${name}_cw` }), rand)) continue;
+      if (!hasSecondSolution(compileC([], fin.clues, [], [], { name: `${name}_ms`, voids: plainVoids }), rand)) continue;
     } else if (isSlither) {
-      if (!hasSecondSol(compileC(fin.castle, [], [], [], { name: `${name}_cw` }))) continue;
-      if (!hasSecondSol(compileC([], [], fin.slither, [], { name: `${name}_sl`, voids: plainVoids }))) continue;
+      if (!hasSecondSolution(compileC(fin.castle, [], [], [], { name: `${name}_cw` }), rand)) continue;
+      if (!hasSecondSolution(compileC([], [], fin.slither, [], { name: `${name}_sl`, voids: plainVoids }), rand)) continue;
     } else if (isMidloop) {
-      if (!hasSecondSol(compileC(fin.castle, [], [], [], { name: `${name}_cw` }))) continue;
-      if (!hasSecondSol(compileC([], [], [], fin.midloop, { name: `${name}_ml`, voids: plainVoids }))) continue;
+      if (!hasSecondSolution(compileC(fin.castle, [], [], [], { name: `${name}_cw` }), rand)) continue;
+      if (!hasSecondSolution(compileC([], [], [], fin.midloop, { name: `${name}_ml`, voids: plainVoids }), rand)) continue;
     } else if (isFull) {
-      if (!hasSecondSol(compileC(fin.castle, [], [], [], { name: `${name}_nf`, fullBoard: false }))) continue;
-      if (!hasSecondSol(compileC([], [], [], [], { name: `${name}_cw_voids`, voids: plainVoids }))) continue;
+      if (!hasSecondSolution(compileC(fin.castle, [], [], [], { name: `${name}_nf`, fullBoard: false }), rand)) continue;
+      if (!hasSecondSolution(compileC([], [], [], [], { name: `${name}_cw_voids`, voids: plainVoids }), rand)) continue;
     }
 
-    P.solution = encodeSolution(P, sol);
-    P.rules = rated.rules;
-    P.tier = rated.tier;
-    P.score = rated.score;
-    return P;
+    return attachPuzzleMeta(P, sol, rated);
   }
   return null;
 }

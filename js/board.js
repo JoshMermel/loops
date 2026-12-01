@@ -551,6 +551,9 @@ export class Board {
     this.hoverEdge = -1;
     this.hoverFace = -1;
     this._svg = null;
+    this._mountedP = null;
+    this._layers = null;
+    this._layerHtml = null;
     this._faceHoverG = null;
     this._topHoverG = null;
     this._colLabels = null;
@@ -578,6 +581,9 @@ export class Board {
     this.hoverEdge = -1;
     this.hoverFace = -1;
     this._svg = null;
+    this._mountedP = null;
+    this._layers = null;
+    this._layerHtml = null;
     this._faceHoverG = null;
     this._topHoverG = null;
     this._colLabels = null;
@@ -632,7 +638,14 @@ export class Board {
 
   render(marks, info, hint = null) {
     const P = this.P;
-    if (!P) { this.el.innerHTML = ''; this._svg = null; return; }
+    if (!P) {
+      this.el.innerHTML = '';
+      this._svg = null;
+      this._mountedP = null;
+      this._layers = null;
+      this._layerHtml = null;
+      return;
+    }
     this.marks = marks; this.info = info; this.hint = hint;
     this._renderSeq = (this._renderSeq || 0) + 1;
 
@@ -667,15 +680,11 @@ export class Board {
     };
 
     const { deg, colorOf, find } = this.analyseLines(marks);
-    const boardW = (P.cols - 1) * S + 2 * PAD;
-    const boardH = (P.rows - 1) * S + 2 * PAD;
-
     const shape = getShapePaths(P);
-    let g = (shape && shape.boardPath)
-      ? `<path class="board-bg" fill-rule="evenodd" d="${shape.boardPath}"/>`
-      : `<rect class="board-bg" x="1.5" y="1.5" width="${boardW - 3}" height="${boardH - 3}" rx="8"/>`;
+    const needMount = this._mountedP !== P || !this._svg || !this._layers;
 
-    // Dual-face Inside / Outside shading (under grid lines and hint overlays; interior holes render as one unified polygon)
+    // 1. Dynamic dual-face Inside / Outside shading
+    let facesHtml = '';
     const fr = P.rows - 1, fc = P.cols - 1;
     const faceExt = P.hasVoids ? P.faceExterior : null;
     const faceExtShade = P.faceExtShade || null;
@@ -691,23 +700,23 @@ export class Board {
           if (doneHoles.has(hid)) continue;
           doneHoles.add(hid);
           const cls = (v === 1 ? 'face-in' : 'face-out') + (marks.autoF && marks.autoF[f] ? ' auto' : '');
-          g += `<path class="${cls}" fill-rule="evenodd" d="${shape.holePaths[hid]}"/>`;
+          facesHtml += `<path class="${cls}" fill-rule="evenodd" d="${shape.holePaths[hid]}"/>`;
           if (show.has(`f${f}`)) {
-            g += `<path class="face-bad" fill-rule="evenodd" d="${shape.holeInsetPaths[hid]}"/>`;
+            facesHtml += `<path class="face-bad" fill-rule="evenodd" d="${shape.holeInsetPaths[hid]}"/>`;
           }
           continue;
         }
         const r = (f / fc) | 0, c = f % fc;
         const cls = (v === 1 ? 'face-in' : 'face-out') + (marks.autoF && marks.autoF[f] ? ' auto' : '');
-        g += `<rect class="${cls}" x="${vx(c)}" y="${vy(r)}" width="${S}" height="${S}"/>`;
+        facesHtml += `<rect class="${cls}" x="${vx(c)}" y="${vy(r)}" width="${S}" height="${S}"/>`;
         if (show.has(`f${f}`)) {
-          g += `<rect class="face-bad" x="${vx(c) + 2.5}" y="${vy(r) + 2.5}" width="${S - 5}" height="${S - 5}" rx="3"/>`;
+          facesHtml += `<rect class="face-bad" x="${vx(c) + 2.5}" y="${vy(r) + 2.5}" width="${S - 5}" height="${S - 5}" rx="3"/>`;
         }
       }
     }
-    g += '<g data-layer="face-hover"></g>';
 
-    // Hint dual-tile tints (centered on intersections, under the lattice tracks)
+    // 2. Dynamic hint dual-tile tints (centered on intersections, under the lattice tracks)
+    let hintUnderHtml = '';
     if (hint) {
       if (hint.faces && fr > 0 && fc > 0) {
         const emitHintFaces = (list, cls) => {
@@ -718,10 +727,10 @@ export class Board {
             if (hid >= 0) {
               if (seenH.has(hid)) continue;
               seenH.add(hid);
-              g += `<path class="${cls}" fill-rule="evenodd" d="${shape.holeInsetPaths[hid]}"/>`;
+              hintUnderHtml += `<path class="${cls}" fill-rule="evenodd" d="${shape.holeInsetPaths[hid]}"/>`;
             } else {
               const r = (f / fc) | 0, c = f % fc;
-              g += `<rect class="${cls}" x="${vx(c) + 2}" y="${vy(r) + 2}" width="${S - 4}" height="${S - 4}" rx="4"/>`;
+              hintUnderHtml += `<rect class="${cls}" x="${vx(c) + 2}" y="${vy(r) + 2}" width="${S - 4}" height="${S - 4}" rx="4"/>`;
             }
           }
         };
@@ -732,67 +741,44 @@ export class Board {
         emitHintFaces(hint.faces.problem, 'hint-problem');
       }
       const tile = (i, cls, pad = 0) => `<rect class="${cls}" x="${ix(i) - S / 2 + pad}" y="${iy(i) - S / 2 + pad}" width="${S - 2 * pad}" height="${S - 2 * pad}" rx="${pad ? 8 : 0}"/>`;
-      for (const i of hint.undecided || []) if (!P.hasVoids || !P.isVoid[i]) g += tile(i, 'hint-undecided', 2);
+      for (const i of hint.undecided || []) if (!P.hasVoids || !P.isVoid[i]) hintUnderHtml += tile(i, 'hint-undecided', 2);
       const roles = hint.roles || {};
-      for (const i of roles.area || []) if (!P.hasVoids || !P.isVoid[i]) g += tile(i, 'hint-area', 0);
+      for (const i of roles.area || []) if (!P.hasVoids || !P.isVoid[i]) hintUnderHtml += tile(i, 'hint-area', 0);
       for (const role of ['clue', 'path', 'problem', 'focus']) {
-        for (const i of roles[role] || []) if (!P.hasVoids || !P.isVoid[i]) g += tile(i, `hint-${role}`, 3);
+        for (const i of roles[role] || []) if (!P.hasVoids || !P.isVoid[i]) hintUnderHtml += tile(i, `hint-${role}`, 3);
       }
     }
 
-    // Solid cutout fill + crisp frame & subtle hatch on top of shading so shading wraps around holes without tinting inside them
-    if (shape && shape.voidHatchPath) {
-      g += `<path class="void-cutout" d="${shape.voidHatchPath}"/>`;
-      g += `<path class="void-cutout-frame" d="${shape.voidHatchPath}"/>`;
-    }
-
-    // Lattice tracks (only active edges so cutouts/walls have no stray tracks; batched into one <path>)
-    if (P.hasVoids) {
-      let dGrid = '';
-      for (let x = 0; x < P.numEdges; x++) {
-        if (P.edgeA[x] < 0) continue;
-        const [x1, y1, x2, y2] = segCoords(x);
-        dGrid += `M${x1} ${y1}L${x2} ${y2}`;
-      }
-      if (dGrid) g += `<path class="grid-line" d="${dGrid}"/>`;
-    } else {
-      for (let r = 0; r < P.rows; r++) {
-        g += `<line class="grid-line" x1="${vx(0)}" y1="${vy(r)}" x2="${vx(P.cols - 1)}" y2="${vy(r)}"/>`;
-      }
-      for (let c = 0; c < P.cols; c++) {
-        g += `<line class="grid-line" x1="${vx(c)}" y1="${vy(0)}" x2="${vx(c)}" y2="${vy(P.rows - 1)}"/>`;
-      }
-    }
-
-    // Subtle anchor dots at empty active intersections (bolder on full-board puzzles to show unvisited dots)
+    // 3. Dynamic anchor dots at empty active intersections
+    let dotsHtml = '';
     const dotR = P.fullBoard ? 2.6 : 1.4;
     const dotCls = P.fullBoard ? 'grid-dot full-board' : 'grid-dot';
     for (let i = 0; i < P.N; i++) {
       if ((P.hasVoids && P.isVoid[i]) || P.clue[i] || deg[i] > 0) continue;
       if (P.hasMidloop && P.midloopAtCell[i] >= 0) continue;
-      g += `<circle class="${dotCls}" cx="${ix(i)}" cy="${iy(i)}" r="${dotR}"/>`;
+      dotsHtml += `<circle class="${dotCls}" cx="${ix(i)}" cy="${iy(i)}" r="${dotR}"/>`;
     }
 
-    // Face-layer variant clues (Slitherlink, Corral) above shading & grid lines
+    // 4. Face-layer variant clues (Slitherlink, Corral) above shading & grid lines
+    let faceCluesHtml = '';
     for (const v of VARIANTS_CANONICAL) {
       if (v.active(P) && v.renderLayer === 'face' && v.renderBoard) {
-        g += v.renderBoard(P, { S, vx, vy, states: info[v.stateKey] || [], show });
+        faceCluesHtml += v.renderBoard(P, { S, vx, vy, states: info[v.stateKey] || [], show });
       }
     }
 
-    // Branching error ring (deg > 2) & full-board trapped-intersection error ring
+    // 5. Dynamic error rings, drawn loop segments, and hint chain / ghost segments
+    let segsHtml = '';
     for (let i = 0; i < P.N; i++) {
-      if (deg[i] > 2) g += `<circle class="over" cx="${ix(i)}" cy="${iy(i)}" r="${S * 0.30}"/>`;
-      else if (show.has(`t${i}`)) g += `<circle class="trapped-cell" cx="${ix(i)}" cy="${iy(i)}" r="${S * 0.21}"/>`;
+      if (deg[i] > 2) segsHtml += `<circle class="over" cx="${ix(i)}" cy="${iy(i)}" r="${S * 0.30}"/>`;
+      else if (show.has(`t${i}`)) segsHtml += `<circle class="trapped-cell" cx="${ix(i)}" cy="${iy(i)}" r="${S * 0.21}"/>`;
     }
-
-    // Drawn loop segments directly along the lattice tracks (behind all pearls so circles read crisply)
     const pc = this.opts.pathColors;
     const givenE = P.hasGivens ? P.givenE : null;
     for (let x = 0; x < P.numEdges; x++) {
       if (marks.edges[x] !== 1 || !show.has(`l${x}`)) continue;
       const [x1, y1, x2, y2] = segCoords(x);
-      g += `<line class="seg-bad-halo" stroke-width="${S * 0.30}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+      segsHtml += `<line class="seg-bad-halo" stroke-width="${S * 0.30}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
     }
     for (let x = 0; x < P.numEdges; x++) {
       if (marks.edges[x] !== 1) continue;
@@ -800,33 +786,32 @@ export class Board {
       const isBadLoop = show.has(`l${x}`);
       const isGiven = givenE && givenE[x] === E_ON;
       if (isGiven) {
-        g += `<line class="seg-given${isBadLoop ? ' bad' : ''}" stroke-width="${S * 0.165}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+        segsHtml += `<line class="seg-given${isBadLoop ? ' bad' : ''}" stroke-width="${S * 0.165}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
       } else {
         const a = P.edgeA[x];
         const style = !isBadLoop && this.opts.colorLines && pc
           ? ` style="stroke:${pc[colorOf.get(find(a)) % pc.length]}"`
           : '';
-        g += `<line class="seg${isBadLoop ? ' bad' : ''}"${style} stroke-width="${S * 0.14}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+        segsHtml += `<line class="seg${isBadLoop ? ' bad' : ''}"${style} stroke-width="${S * 0.14}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
       }
     }
-
-    // Hint chain & ghost segments (drawn below pearls and Mid-loop dots so clues stay crisp)
     if (hint) {
       const targets = hint.targets || {};
       for (const x of hint.chain || []) {
         const [x1, y1, x2, y2] = segCoords(x);
-        g += `<line class="chain-seg" stroke-width="${S * 0.11}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+        segsHtml += `<line class="chain-seg" stroke-width="${S * 0.11}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
       }
       for (const x of targets.segOn || []) {
         const [x1, y1, x2, y2] = segCoords(x);
         const len = Math.hypot(x2 - x1, y2 - y1);
         const inset = (P.hasMidloop && P.midloopAtEdge[x] >= 0) ? S * 0.12 : S * 0.24;
         const k = inset / len;
-        g += `<line class="ghost-seg" stroke-width="${S * 0.14}" x1="${x1 + (x2 - x1) * k}" y1="${y1 + (y2 - y1) * k}" x2="${x2 - (x2 - x1) * k}" y2="${y2 - (y2 - y1) * k}"/>`;
+        segsHtml += `<line class="ghost-seg" stroke-width="${S * 0.14}" x1="${x1 + (x2 - x1) * k}" y1="${y1 + (y2 - y1) * k}" x2="${x2 - (x2 - x1) * k}" y2="${y2 - (y2 - y1) * k}"/>`;
       }
     }
 
-    // Circles (white, black, unlabeled gray, and 0° 2×2 checkerboard labeled gray) on top of loop segments
+    // 6. Overlay-layer clues (Masyu circles, Mid-loop dots, Castle Wall tiles)
+    let overlayCluesHtml = '';
     const rWhite = S * 0.21;
     const rBlack = S * 0.22;
     const rGray = S * 0.215;
@@ -846,35 +831,34 @@ export class Board {
       const cx = vx(cl.c), cy = vy(cl.r);
       const st = info.clueState[k] === 'bad' && show.has(`c${k}`) ? 'bad' : '';
       if (cl.t === 'W') {
-        g += `<circle class="pearl-white-fill ${st}" cx="${cx}" cy="${cy}" r="${rWhite}"/>`;
-        g += `<circle class="pearl-white-ring ${st}" cx="${cx}" cy="${cy}" r="${rWhite}"/>`;
+        overlayCluesHtml += `<circle class="pearl-white-fill ${st}" cx="${cx}" cy="${cy}" r="${rWhite}"/>`;
+        overlayCluesHtml += `<circle class="pearl-white-ring ${st}" cx="${cx}" cy="${cy}" r="${rWhite}"/>`;
       } else if (cl.t === 'G') {
         const { lbl } = grayLabel(cl.r * P.cols + cl.c);
         if (lbl === 0) {
-          g += `<circle class="pearl-gray-fill ${st}" cx="${cx}" cy="${cy}" r="${rGray}"/>`;
-          g += `<circle class="pearl-gray-ring ${st}" cx="${cx}" cy="${cy}" r="${rGray}"/>`;
+          overlayCluesHtml += `<circle class="pearl-gray-fill ${st}" cx="${cx}" cy="${cy}" r="${rGray}"/>`;
+          overlayCluesHtml += `<circle class="pearl-gray-ring ${st}" cx="${cx}" cy="${cy}" r="${rGray}"/>`;
         } else if (lbl === WHITE) {
-          g += `<circle class="pearl-white-fill ${st}" cx="${cx}" cy="${cy}" r="${rChecker}"/>`;
-          g += `<path class="pearl-gray-quad-w" d="${checkerQuads(cx, cy, rChecker)}"/>`;
-          g += `<circle class="pearl-white-ring ${st}" cx="${cx}" cy="${cy}" r="${rChecker}"/>`;
+          overlayCluesHtml += `<circle class="pearl-white-fill ${st}" cx="${cx}" cy="${cy}" r="${rChecker}"/>`;
+          overlayCluesHtml += `<path class="pearl-gray-quad-w" d="${checkerQuads(cx, cy, rChecker)}"/>`;
+          overlayCluesHtml += `<circle class="pearl-white-ring ${st}" cx="${cx}" cy="${cy}" r="${rChecker}"/>`;
         } else if (lbl === BLACK) {
-          g += `<circle class="pearl-black-fill ${st}" cx="${cx}" cy="${cy}" r="${rChecker}"/>`;
-          g += `<path class="pearl-gray-quad-b" d="${checkerQuads(cx, cy, rChecker)}"/>`;
-          g += `<circle class="pearl-black-ring ${st}" cx="${cx}" cy="${cy}" r="${rChecker}"/>`;
+          overlayCluesHtml += `<circle class="pearl-black-fill ${st}" cx="${cx}" cy="${cy}" r="${rChecker}"/>`;
+          overlayCluesHtml += `<path class="pearl-gray-quad-b" d="${checkerQuads(cx, cy, rChecker)}"/>`;
+          overlayCluesHtml += `<circle class="pearl-black-ring ${st}" cx="${cx}" cy="${cy}" r="${rChecker}"/>`;
         }
       } else {
-        g += `<circle class="pearl-black ${st}" cx="${cx}" cy="${cy}" r="${rBlack}"/>`;
+        overlayCluesHtml += `<circle class="pearl-black ${st}" cx="${cx}" cy="${cy}" r="${rBlack}"/>`;
       }
     }
-
-    // Overlay-layer variant clues (Mid-loop, Castle Wall) above loop segments & Masyu pearls
     for (const v of VARIANTS_CANONICAL) {
       if (v.active(P) && v.renderLayer === 'overlay' && v.renderBoard) {
-        g += v.renderBoard(P, { S, vx, vy, states: info[v.stateKey] || [], show });
+        overlayCluesHtml += v.renderBoard(P, { S, vx, vy, states: info[v.stateKey] || [], show });
       }
     }
 
-    // Small crisp ✕ marks on crossed-out lattice tracks (batched by style into <= 6 <path> nodes)
+    // 7. Dynamic X marks and top hint overlays
+    let marksTopHtml = '';
     let dGiven = '', dManual = '', dAuto = '';
     for (let x = 0; x < P.numEdges; x++) {
       if (marks.edges[x] !== 2) continue;
@@ -886,49 +870,96 @@ export class Board {
       else if (marks.autoE && marks.autoE[x]) dAuto += seg;
       else dManual += seg;
     }
-    if (dAuto) g += `<path class="edge-x-halo auto" d="${dAuto}"/><path class="edge-x auto" d="${dAuto}"/>`;
-    if (dManual) g += `<path class="edge-x-halo" d="${dManual}"/><path class="edge-x" d="${dManual}"/>`;
-    if (dGiven) g += `<path class="wall-given-halo" d="${dGiven}"/><path class="wall-given" d="${dGiven}"/>`;
+    if (dAuto) marksTopHtml += `<path class="edge-x-halo auto" d="${dAuto}"/><path class="edge-x auto" d="${dAuto}"/>`;
+    if (dManual) marksTopHtml += `<path class="edge-x-halo" d="${dManual}"/><path class="edge-x" d="${dManual}"/>`;
+    if (dGiven) marksTopHtml += `<path class="wall-given-halo" d="${dGiven}"/><path class="wall-given" d="${dGiven}"/>`;
 
-    // Hint overlays (rings, variant tile frames, ghost X, gray label ghosts, wrong marks)
     if (hint) {
       const roles = hint.roles || {};
       const targets = hint.targets || {};
       for (const v of VARIANTS_CANONICAL) {
         if (v.active(P) && v.renderBoardHint) {
-          g += v.renderBoardHint(P, { S, ix, iy, roles });
+          marksTopHtml += v.renderBoardHint(P, { S, ix, iy, roles });
         }
       }
-      for (const i of roles.exit || []) g += `<circle class="hint-exit" cx="${ix(i)}" cy="${iy(i)}" r="${S * 0.30}"/>`;
+      for (const i of roles.exit || []) marksTopHtml += `<circle class="hint-exit" cx="${ix(i)}" cy="${iy(i)}" r="${S * 0.30}"/>`;
       for (const i of roles.focus || []) {
         if (VARIANTS_CANONICAL.some((v) => v.active(P) && v.suppressFocusRing && v.suppressFocusRing(P, i))) continue;
-        g += `<circle class="hint-focus-ring" cx="${ix(i)}" cy="${iy(i)}" r="${S * 0.32}"/>`;
+        marksTopHtml += `<circle class="hint-focus-ring" cx="${ix(i)}" cy="${iy(i)}" r="${S * 0.32}"/>`;
       }
       for (const x of targets.segOff || []) {
         const [x1, y1, x2, y2] = segCoords(x);
         const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, d = S * 0.11;
         const path = `M${mx - d} ${my - d}L${mx + d} ${my + d}M${mx - d} ${my + d}L${mx + d} ${my - d}`;
-        g += `<path class="ghost-x-halo" d="${path}"/><path class="ghost-x" d="${path}"/>`;
+        marksTopHtml += `<path class="ghost-x-halo" d="${path}"/><path class="ghost-x" d="${path}"/>`;
       }
       for (const i of targets.grayWhite || []) {
-        g += `<circle class="ghost-gray-white" cx="${ix(i)}" cy="${iy(i)}" r="${S * 0.165}"/>`;
+        marksTopHtml += `<circle class="ghost-gray-white" cx="${ix(i)}" cy="${iy(i)}" r="${S * 0.165}"/>`;
       }
       for (const i of targets.grayBlack || []) {
-        g += `<circle class="ghost-gray-black" cx="${ix(i)}" cy="${iy(i)}" r="${S * 0.165}"/>`;
+        marksTopHtml += `<circle class="ghost-gray-black" cx="${ix(i)}" cy="${iy(i)}" r="${S * 0.165}"/>`;
       }
       for (const x of hint.wrongEdges || []) {
         const [x1, y1, x2, y2] = segCoords(x);
-        g += `<line class="wrong-seg" stroke-width="${S * 0.2}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+        marksTopHtml += `<line class="wrong-seg" stroke-width="${S * 0.2}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
       }
       for (const i of hint.wrongClues || []) {
-        g += `<circle class="wrong-clue" cx="${ix(i)}" cy="${iy(i)}" r="${S * 0.30}"/>`;
+        marksTopHtml += `<circle class="wrong-clue" cx="${ix(i)}" cy="${iy(i)}" r="${S * 0.30}"/>`;
       }
     }
 
-    // Hover feedback layer populated incrementally by renderHover()
-    g += '<g data-layer="top-hover"></g>';
+    const dynHtml = {
+      faces: facesHtml,
+      hintUnder: hintUnderHtml,
+      dots: dotsHtml,
+      faceClues: faceCluesHtml,
+      segs: segsHtml,
+      overlayClues: overlayCluesHtml,
+      marksTop: marksTopHtml,
+    };
 
-    // Axis labels aligned directly with the grid lines ('.here' toggled by renderHover())
+    if (!needMount) {
+      // Incremental browser patch: static <defs>, axis labels, board bg, cutouts, and grid lines stay untouched!
+      for (const key of Object.keys(dynHtml)) {
+        if (this._layerHtml[key] !== dynHtml[key]) {
+          this._layers[key].innerHTML = dynHtml[key];
+          this._layerHtml[key] = dynHtml[key];
+        }
+      }
+      this._lines = { deg, colorOf, find };
+      this.renderHover();
+      return;
+    }
+
+    // Initial full mount for puzzle P (builds static layers once; also emits full SVG for non-DOM test mocks)
+    const boardW = (P.cols - 1) * S + 2 * PAD;
+    const boardH = (P.rows - 1) * S + 2 * PAD;
+    const bgHtml = (shape && shape.boardPath)
+      ? `<path class="board-bg" fill-rule="evenodd" d="${shape.boardPath}"/>`
+      : `<rect class="board-bg" x="1.5" y="1.5" width="${boardW - 3}" height="${boardH - 3}" rx="8"/>`;
+
+    let gridStaticHtml = '';
+    if (shape && shape.voidHatchPath) {
+      gridStaticHtml += `<path class="void-cutout" d="${shape.voidHatchPath}"/>`;
+      gridStaticHtml += `<path class="void-cutout-frame" d="${shape.voidHatchPath}"/>`;
+    }
+    if (P.hasVoids) {
+      let dGrid = '';
+      for (let x = 0; x < P.numEdges; x++) {
+        if (P.edgeA[x] < 0) continue;
+        const [x1, y1, x2, y2] = segCoords(x);
+        dGrid += `M${x1} ${y1}L${x2} ${y2}`;
+      }
+      if (dGrid) gridStaticHtml += `<path class="grid-line" d="${dGrid}"/>`;
+    } else {
+      for (let r = 0; r < P.rows; r++) {
+        gridStaticHtml += `<line class="grid-line" x1="${vx(0)}" y1="${vy(r)}" x2="${vx(P.cols - 1)}" y2="${vy(r)}"/>`;
+      }
+      for (let c = 0; c < P.cols; c++) {
+        gridStaticHtml += `<line class="grid-line" x1="${vx(c)}" y1="${vy(0)}" x2="${vx(c)}" y2="${vy(P.rows - 1)}"/>`;
+      }
+    }
+
     let colLabels = '<g data-layer="col-labels">';
     for (let c = 0; c < P.cols; c++) {
       colLabels += `<text class="axis-label" x="${LABEL + vx(c)}" y="${LABEL - 3}">${colName(c)}</text>`;
@@ -941,15 +972,42 @@ export class Board {
     rowLabels += '</g>';
 
     const defs = `<defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="hatch-bg" width="8" height="8"/><line class="hatch-line" x1="0" y1="0" x2="0" y2="8" stroke-width="3"/></pattern><pattern id="void-hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="void-hatch-line" x1="0" y1="0" x2="0" y2="10" stroke-width="1.2"/></pattern></defs>`;
+    const g = `<g data-layer="board-bg">${bgHtml}</g>`
+      + `<g data-layer="faces">${facesHtml}</g>`
+      + '<g data-layer="face-hover"></g>'
+      + `<g data-layer="hint-under">${hintUnderHtml}</g>`
+      + `<g data-layer="grid-static">${gridStaticHtml}</g>`
+      + `<g data-layer="dots">${dotsHtml}</g>`
+      + `<g data-layer="face-clues">${faceCluesHtml}</g>`
+      + `<g data-layer="segs">${segsHtml}</g>`
+      + `<g data-layer="overlay-clues">${overlayCluesHtml}</g>`
+      + `<g data-layer="marks-top">${marksTopHtml}</g>`
+      + '<g data-layer="top-hover"></g>';
     this.el.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">${defs}${colLabels}${rowLabels}<g transform="translate(${LABEL} ${LABEL})">${g}</g></svg>`;
     this._lines = { deg, colorOf, find };
     this._svg = this.el.firstElementChild || null;
     if (this._svg && typeof this._svg.querySelector === 'function') {
-      this._faceHoverG = this._svg.querySelector('[data-layer="face-hover"]');
-      this._topHoverG = this._svg.querySelector('[data-layer="top-hover"]');
-      this._colLabels = this._svg.querySelector('[data-layer="col-labels"]')?.children || null;
-      this._rowLabels = this._svg.querySelector('[data-layer="row-labels"]')?.children || null;
+      const q = (name) => this._svg.querySelector(`[data-layer="${name}"]`);
+      const layers = {
+        faces: q('faces'),
+        hintUnder: q('hint-under'),
+        dots: q('dots'),
+        faceClues: q('face-clues'),
+        segs: q('segs'),
+        overlayClues: q('overlay-clues'),
+        marksTop: q('marks-top'),
+      };
+      this._layers = Object.values(layers).every(Boolean) ? layers : null;
+      this._layerHtml = this._layers ? dynHtml : null;
+      this._mountedP = this._layers ? P : null;
+      this._faceHoverG = q('face-hover');
+      this._topHoverG = q('top-hover');
+      this._colLabels = q('col-labels')?.children || null;
+      this._rowLabels = q('row-labels')?.children || null;
     } else {
+      this._layers = null;
+      this._layerHtml = null;
+      this._mountedP = null;
       this._faceHoverG = null;
       this._topHoverG = null;
       this._colLabels = null;

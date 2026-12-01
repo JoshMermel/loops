@@ -1,9 +1,11 @@
 // Corral (Bag / Cave) & Corral-hybrid puzzle generator.
-import { compile, propagate, initialState, solve, isSolved, encodeSolution, E_ON, E_UNKNOWN } from '../logic.js';
+import { compile, solve, E_ON } from '../logic.js';
 import { rate, solvedByRules, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
 import {
   shuffle, randomLoop, randomSymmetricLoop, allowedClues, allowedSlither, allowedMidloop,
   BEGINNER_UPTO, MEDIUM_UPTO, randomShapedLoop,
+  solvedByPropagate, hasSecondSolution, binarySearchMaxWithin,
+  rateMatchesTarget, verifyUniqueSolution, attachPuzzleMeta,
 } from './core.js';
 
 export const CORRAL_STYLES = new Set([
@@ -104,12 +106,6 @@ export function generateCorralPuzzle({
   const pruneNodeCap = N >= 144 ? 10000 : N >= 100 ? 18000 : 25000;
   const baseEmpty = !isCastle ? compile({ name: 'ekr', rows, cols, clues: [], fullBoard: isFull }) : null;
 
-  const solvedByPropagate = (P) => {
-    const st = initialState(P);
-    if (!propagate(P, st)) return false;
-    for (let x = 0; x < P.numEdges; x++) if (P.edgeA[x] >= 0 && st.e[x] === E_UNKNOWN) return false;
-    return isSolved(P, st.e);
-  };
   const isWithin = (r) => (allowUnsolved && !r.solved) || (r.solved && TIERS.indexOf(r.tier) <= effectiveMaxTier);
   const fastUpto = beginnerOnly ? BEGINNER_UPTO : mediumOnly ? MEDIUM_UPTO : FIRST_LOOKAHEAD;
   const deepStrip = stripMode === 'deep' || wantUnsolved || targetTier === 'Hard' || targetTier === 'Expert';
@@ -515,17 +511,21 @@ export function generateCorralPuzzle({
           else { pass2Failed = true; }
         }
         if (!pass2Failed) {
-          while (lo + 1 < hi && Date.now() < deadline) {
-            const mid = (lo + hi) >> 1;
-            setCursor(mid);
-            const cc = extract();
-            const r = rate(compileK(cc.corral, cc.clues, cc.slither, cc.midloop, cc.castle));
-            if (isWithin(r)) { lo = mid; bestK = mid; bestRated = r; }
-            else hi = mid;
-          }
+          const { bestMid, bestRated: bsRated } = binarySearchMaxWithin(
+            pass2Log.length,
+            deadline,
+            (mid) => {
+              setCursor(mid);
+              const cc = extract();
+              return rate(compileK(cc.corral, cc.clues, cc.slither, cc.midloop, cc.castle));
+            },
+            isWithin,
+            { initBest: bestK, initRated: bestRated },
+          );
+          bestK = bestMid;
           setCursor(bestK);
           provedSol = bestK > 0 ? pass2Log[bestK - 1].sol : null;
-          cachedRated = bestRated;
+          cachedRated = bsRated;
         }
       } else {
         pass2Failed = true;
@@ -573,50 +573,30 @@ export function generateCorralPuzzle({
     if (isCastle && P.castle.some((cw) => (cw.wall === 'G' && (!cw.dir || cw.isExterior)) || (cw.wall === 'B' && !cw.dir && cw.isExterior) || (cw.wall === 'W' && cw.isExterior))) continue;
 
     const rated = cachedRated || rate(P);
-    if (wantUnsolved) {
-      if (rated.solved) continue;
-    } else if (!rated.solved) {
-      if (!allowUnsolved) continue;
-    } else {
-      if (TIERS.indexOf(rated.tier) > maxTierIdx) continue;
-      if (targetTier && rated.tier !== targetTier) continue;
-    }
+    if (!rateMatchesTarget(rated, { wantUnsolved, allowUnsolved, maxTierIdx, targetTier })) continue;
 
-    let sol = provedSol;
-    if (!sol || !isSolved(P, sol.e)) {
-      const verify = solve(P, { limit: 2, maxNodes: verifyMaxNodes });
-      if (verify.exceeded || verify.count !== 1) continue;
-      sol = verify.solutions[0];
-      if (!isSolved(P, sol.e)) continue;
-    }
+    const sol = verifyUniqueSolution(P, verifyMaxNodes, provedSol);
+    if (!sol) continue;
 
-    const hasSecondSol = (altP) => {
-      if (solvedByPropagate(altP)) return false;
-      return solve(altP, { limit: 2, maxNodes: 30000, rng: rand }).count >= 2;
-    };
     if (isMasyu) {
-      if (!hasSecondSol(compileK(fin.corral, [], [], [], [], { name: `${name}_kr` }))) continue;
-      if (!hasSecondSol(compileK([], fin.clues, [], [], [], { name: `${name}_ms` }))) continue;
+      if (!hasSecondSolution(compileK(fin.corral, [], [], [], [], { name: `${name}_kr` }), rand)) continue;
+      if (!hasSecondSolution(compileK([], fin.clues, [], [], [], { name: `${name}_ms` }), rand)) continue;
     } else if (isSlither) {
-      if (!hasSecondSol(compileK(fin.corral, [], [], [], [], { name: `${name}_kr` }))) continue;
-      if (!hasSecondSol(compileK([], [], fin.slither, [], [], { name: `${name}_sl` }))) continue;
+      if (!hasSecondSolution(compileK(fin.corral, [], [], [], [], { name: `${name}_kr` }), rand)) continue;
+      if (!hasSecondSolution(compileK([], [], fin.slither, [], [], { name: `${name}_sl` }), rand)) continue;
     } else if (isMidloop) {
-      if (!hasSecondSol(compileK(fin.corral, [], [], [], [], { name: `${name}_kr` }))) continue;
-      if (!hasSecondSol(compileK([], [], [], fin.midloop, [], { name: `${name}_ml` }))) continue;
+      if (!hasSecondSolution(compileK(fin.corral, [], [], [], [], { name: `${name}_kr` }), rand)) continue;
+      if (!hasSecondSolution(compileK([], [], [], fin.midloop, [], { name: `${name}_ml` }), rand)) continue;
     } else if (isCastle) {
       const plainVoids = fin.castle.map(({ r, c }) => ({ r, c }));
-      if (!hasSecondSol(compileK(fin.corral, [], [], [], [], { name: `${name}_kr`, voids: plainVoids }))) continue;
-      if (!hasSecondSol(compileK([], [], [], [], fin.castle, { name: `${name}_cw` }))) continue;
+      if (!hasSecondSolution(compileK(fin.corral, [], [], [], [], { name: `${name}_kr`, voids: plainVoids }), rand)) continue;
+      if (!hasSecondSolution(compileK([], [], [], [], fin.castle, { name: `${name}_cw` }), rand)) continue;
     } else if (isFull) {
-      if (!hasSecondSol(compileK(fin.corral, [], [], [], [], { name: `${name}_nf`, fullBoard: false }))) continue;
-      if (!hasSecondSol(compileK([], [], [], [], [], { name: `${name}_nk`, fullBoard: true }))) continue;
+      if (!hasSecondSolution(compileK(fin.corral, [], [], [], [], { name: `${name}_nf`, fullBoard: false }), rand)) continue;
+      if (!hasSecondSolution(compileK([], [], [], [], [], { name: `${name}_nk`, fullBoard: true }), rand)) continue;
     }
 
-    P.solution = encodeSolution(P, sol);
-    P.rules = rated.rules;
-    P.tier = rated.tier;
-    P.score = rated.score;
-    return P;
+    return attachPuzzleMeta(P, sol, rated);
   }
   return null;
 }
