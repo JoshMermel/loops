@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compile, solve, encodeSolution, decodeSolution } from '../js/logic.js';
-import { parseSelection, layoutFor, planPrint, boardSvg, boardUnits, SITE_URL } from '../js/print.js';
+import { parseSelection, layoutFor, planPrint, boardSvg, boardUnits, buildPrintRoot, SITE_URL } from '../js/print.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -104,5 +104,70 @@ test('style.css has no unscoped screen rules that collide with print SVG classes
         assert.equal(re.test(sel), false, `unscoped CSS selector "${sel}" collides with print SVG class ".${cls}"`);
       }
     }
+  }
+});
+
+test('buildPrintRoot builds puzzle pages and answer key pages with mm-sized SVGs', () => {
+  const P = compile({ name: 'pr1', rows: 3, cols: 3, clues: [{ r: 0, c: 0, t: 'B' }, { r: 2, c: 2, t: 'B' }], tier: 'Beginner' });
+  const sol = solve(P, { limit: 2 }).solutions[0];
+  P.solution = encodeSolution(P, sol);
+
+  const makeNode = (tag) => {
+    const props = {};
+    const children = [];
+    const node = {
+      tagName: tag.toUpperCase(),
+      id: '',
+      className: '',
+      href: '',
+      textContent: '',
+      children,
+      style: {
+        setProperty(k, v) { props[k] = String(v); },
+        get props() { return props; },
+      },
+      append(...ns) { children.push(...ns); },
+      appendChild(n) { children.push(n); return n; },
+      insertAdjacentHTML(_pos, html) {
+        const svgNode = makeNode('svg');
+        svgNode.html = html;
+        children.push(svgNode);
+      },
+      get lastElementChild() { return children[children.length - 1] || null; },
+    };
+    return node;
+  };
+
+  const body = makeNode('body');
+  const prevDoc = globalThis.document;
+  globalThis.document = {
+    body,
+    getElementById(id) { return body.children.find((c) => c.id === id) || null; },
+    createElement: makeNode,
+  };
+
+  try {
+    const rootEl = buildPrintRoot({
+      book: { title: 'Test Book' },
+      puzzles: [P, P],
+      ids: [1, 2],
+      size: 'comfortable',
+      includeKey: true,
+      solutionOf: (p) => decodeSolution(p, p.solution),
+    });
+    assert.equal(rootEl.id, 'print-root');
+    // 1 puzzle page + 1 answer key page
+    assert.equal(rootEl.children.length, 2);
+    const puzzlePage = rootEl.children[0];
+    const keyPage = rootEl.children[1];
+    assert.equal(puzzlePage.className, 'print-page');
+    assert.ok(keyPage.children[0].children[2].textContent.includes('Answers'));
+    const firstSvg = puzzlePage.children[1].children[0].lastElementChild;
+    assert.ok(firstSvg.style.width.endsWith('mm') && firstSvg.style.height.endsWith('mm'));
+    assert.ok(firstSvg.html.includes('<svg '));
+    const keySvg = keyPage.children[1].children[0].lastElementChild;
+    assert.ok(keySvg.html.includes('class="loop"'));
+  } finally {
+    globalThis.document = prevDoc;
   }
 });

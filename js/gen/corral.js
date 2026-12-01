@@ -87,7 +87,7 @@ export function allowedCorral(rows, cols, edges, empty = null) {
  *   - 'corral-full'     Corral + Hamilton cycle (verified full-board necessity)
  */
 export function generateCorralPuzzle({
-  rows, cols, style, layout = 'none', rand, deadline, maxTierIdx, effectiveMaxTier, targetTier,
+  rows, cols, style, layout = 'none', rand, deadline, maxAttempts = Infinity, maxTierIdx, effectiveMaxTier, targetTier,
   wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name, minLoopCells,
 }) {
   const isFull = style === 'corral-full';
@@ -123,7 +123,7 @@ export function generateCorralPuzzle({
   const kDR = [-1, 0, 1, 0], kDC = [0, 1, 0, -1], dirList = ['U', 'R', 'D', 'L'];
   const isBorderCell = (r, c) => r === 0 || r === rows - 1 || c === 0 || c === cols - 1;
 
-  while (Date.now() < deadline) {
+  for (let attempt = 0; attempt < maxAttempts && Date.now() < deadline; attempt++) {
     let empty = baseEmpty;
     let edges = null;
     let castleInit = [];

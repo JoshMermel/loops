@@ -1,0 +1,501 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { compile, solve, encodeSolution, decodeSolution, puzzleHash, WHITE, BLACK } from '../js/logic.js';
+import { createStore, persistProgress } from '../js/storage.js';
+import { rotatePuzzleCW } from '../js/rotate.js';
+import {
+  isGivenEdge, emptyMarks, cloneMarks, sameMarks, isPristine, edgeBetween,
+  paintSolvedFaces, analyseBoard, saveKey, parseSavedFor, serializeMarks, deserializeMarks,
+  createProgressTracker, createSessionHistory,
+} from '../js/session.js';
+import { bookPathOf, countTextForBook, resolvePickerView, classifyBrowseSections } from '../js/bookpicker.js';
+import { createOfflineUI } from '../js/offline_ui.js';
+import { createModalManager, formatImportSummary, wireBackupButtons, wirePrintModal } from '../js/modals.js';
+
+function makeMemStorage() {
+  const data = new Map();
+  return {
+    get length() { return data.size; },
+    key(i) { return [...data.keys()][i] ?? null; },
+    getItem(k) { return data.has(k) ? data.get(k) : null; },
+    setItem(k, v) { data.set(String(k), String(v)); },
+    removeItem(k) { data.delete(k); },
+  };
+}
+
+function makeFakeElement(tag = 'div', id = '') {
+  const listeners = new Map();
+  const classes = new Set();
+  const attrs = new Map();
+  const children = [];
+  const el = {
+    tagName: tag.toUpperCase(),
+    id,
+    textContent: '',
+    innerHTML: '',
+    value: '',
+    checked: false,
+    disabled: false,
+    hidden: false,
+    inert: false,
+    focused: false,
+    clicked: false,
+    removed: false,
+    children,
+    classList: {
+      add(...cs) { cs.forEach((c) => classes.add(c)); },
+      remove(...cs) { cs.forEach((c) => classes.delete(c)); },
+      contains(c) { return classes.has(c); },
+      toggle(c, force) {
+        const next = force === undefined ? !classes.has(c) : Boolean(force);
+        if (next) classes.add(c); else classes.delete(c);
+        return next;
+      },
+    },
+    setAttribute(k, v) { attrs.set(k, String(v)); },
+    getAttribute(k) { return attrs.get(k) ?? null; },
+    removeAttribute(k) { attrs.delete(k); },
+    addEventListener(type, fn) {
+      if (!listeners.has(type)) listeners.set(type, []);
+      listeners.get(type).push(fn);
+    },
+    dispatch(type, event = {}) {
+      for (const fn of listeners.get(type) || []) fn(event);
+    },
+    append(...nodes) { children.push(...nodes); },
+    appendChild(n) { children.push(n); return n; },
+    replaceChildren(...nodes) { children.length = 0; children.push(...nodes); },
+    remove() { el.removed = true; },
+    click() { el.clicked = true; el.dispatch('click', { target: el }); },
+    focus() { el.focused = true; },
+    querySelector(sel) {
+      if (sel === '[data-close]') return children.find((c) => c.getAttribute?.('data-close') !== null) || null;
+      return null;
+    },
+  };
+  return el;
+}
+
+test('js/session.js tracks marks, canonical rotated saves, solved counts, and LRU session history', () => {
+  const baseP = compile({
+    name: 'sess_rect',
+    rows: 4,
+    cols: 3,
+    clues: [{ r: 0, c: 0, t: 'B' }, { r: 3, c: 2, t: 'G' }],
+    givens: [{ r: 0, c: 0, dir: 'H', v: 1 }],
+  });
+  const sol = solve(baseP, { limit: 2 }).solutions[0];
+  baseP.solution = encodeSolution(baseP, sol);
+  const rotP = rotatePuzzleCW(baseP);
+
+  assert.equal(isGivenEdge(baseP, baseP.givens[0].edge), true);
+  assert.equal(edgeBetween(baseP, 0, 1), 0);
+  assert.equal(edgeBetween(baseP, 0, 5), -1);
+
+  const m0 = emptyMarks(baseP);
+  assert.equal(isPristine(m0, baseP), true);
+  assert.equal(m0.edges[baseP.givens[0].edge], 1);
+
+  const m1 = cloneMarks(m0);
+  assert.equal(sameMarks(m0, m1), true);
+  m1.edges[1] = 1;
+  m1.grays[0] = WHITE;
+  assert.equal(sameMarks(m0, m1), false);
+  assert.equal(isPristine(m1, baseP), false);
+
+  // Serialize / deserialize round-trip + corrupt JSON rejection
+  const raw = serializeMarks(m1);
+  const parsed = parseSavedFor(baseP, raw);
+  assert.ok(parsed);
+  assert.equal(parseSavedFor(baseP, '{bad'), null);
+  assert.equal(parseSavedFor(baseP, JSON.stringify({ e: '01' })), null);
+  const restored = deserializeMarks(baseP, parsed, { autoX: false, autoShade: false });
+  assert.equal(restored.edges[1], 1);
+  assert.equal(restored.grays[0], WHITE);
+
+  // Progress tracker: save, load, markSolved, recordBookSolved, clearAllProgress
+  const store = createStore(makeMemStorage());
+  const tracker = createProgressTracker(store, (k, v) => persistProgress(store, k, v));
+  assert.equal(tracker.hasSave(baseP), false);
+  tracker.saveMarks(baseP, rotP, false, m1);
+  assert.equal(tracker.hasSave(baseP), true);
+  assert.ok(store.get(saveKey(baseP)));
+
+  // Saving pristine marks removes the save
+  tracker.saveMarks(baseP, rotP, false, m0);
+  assert.equal(tracker.hasSave(baseP), false);
+
+  // Mark solved + book solved count + paintSolvedFaces + analyseBoard
+  const book = { id: 'demo', puzzles: [baseP] };
+  assert.equal(tracker.markSolved(baseP, book), true);
+  assert.equal(tracker.markSolved(baseP, book), false);
+  assert.equal(tracker.bookSolvedMap().demo, 1);
+  assert.equal(tracker.solvedSet().has(puzzleHash(baseP)), true);
+
+  const mSol = emptyMarks(baseP);
+  const dec = decodeSolution(baseP, baseP.solution);
+  for (let x = 0; x < baseP.numEdges; x++) mSol.edges[x] = dec.e[x] === 1 ? 1 : 0;
+  paintSolvedFaces(baseP, mSol);
+  assert.ok(mSol.faces.some((v) => v === 1));
+  const infoSolved = analyseBoard(baseP, mSol, { solved: true, autoShade: true });
+  assert.deepEqual(infoSolved.clueState, ['', '']);
+  assert.equal(infoSolved.badFaces.size, 0);
+
+  tracker.saveMarks(baseP, rotP, false, m1);
+  tracker.clearAllProgress();
+  assert.equal(tracker.hasSave(baseP), false);
+  assert.equal(tracker.solvedSet().size, 0);
+  assert.deepEqual(tracker.bookSolvedMap(), {});
+
+  // LRU session history: canonicalizes rotated undo/redo and evicts oldest entry past cap
+  const hist = createSessionHistory(2);
+  hist.stash(baseP, rotP, false, [m0], [m1]);
+  const rRot = hist.restore(baseP, rotP, true);
+  assert.equal(rRot.undo.length, 1);
+  assert.equal(rRot.redo.length, 1);
+  const p2 = compile({ name: 'h2', rows: 3, cols: 3, clues: [{ r: 0, c: 0, t: 'B' }] });
+  const p3 = compile({ name: 'h3', rows: 3, cols: 3, clues: [{ r: 2, c: 2, t: 'B' }] });
+  hist.stash(p2, null, false, [emptyMarks(p2)], []);
+  hist.stash(p3, null, false, [emptyMarks(p3)], []);
+  assert.equal(hist.size(), 2);
+  assert.deepEqual(hist.restore(baseP, rotP, false), { undo: [], redo: [] });
+  hist.clear();
+  assert.equal(hist.size(), 0);
+});
+
+test('js/bookpicker.js resolves nested hierarchy, single-child unwrapping, and browse sections', () => {
+  const groups = [
+    { name: 'Start here', icon: '🌱' },
+    { name: 'Castle Wall', icon: '🏰', subs: { Classic: { icon: '🏛', subs: { '7×7': {}, '10×10': {} } } } },
+  ];
+  const books = [
+    { id: 'intro', name: 'Intro', group: 'Start here', count: 10 },
+    { id: 'cw7b', name: 'CW 7x7 Beg', group: 'Castle Wall', sub: 'Classic', sub2: '7×7', count: 500 },
+    { id: 'cw7m', name: 'CW 7x7 Med', group: 'Castle Wall', sub: 'Classic', sub2: '7×7', count: 500 },
+    { id: 'cw10b', name: 'CW 10x10 Beg', group: 'Castle Wall', sub: 'Classic', sub2: '10×10', count: 500 },
+    { id: 'armory', name: 'Armory', hidden: true, count: 59 },
+    { id: 'file:mine.csv', name: 'mine.csv', count: 3 },
+  ];
+
+  assert.deepEqual(bookPathOf(books[1]), ['Castle Wall', 'Classic', '7×7']);
+  assert.deepEqual(bookPathOf(books[5]), ['Your files']);
+  assert.deepEqual(countTextForBook(books[0], { intro: 10 }), { text: '10 / 10 solved', done: true });
+  assert.deepEqual(countTextForBook(books[0], { intro: 4 }), { text: '4 / 10 solved', done: false });
+
+  // Root groups include "Your files" and skip hidden armory
+  const root = resolvePickerView(groups, books, [], { intro: 2 }, 'cw7b');
+  assert.equal(root.kind, 'root');
+  assert.deepEqual(root.cards.map((c) => c.name), ['Start here', 'Castle Wall', 'Your files']);
+  assert.equal(root.cards[0].onlyBook.id, 'intro');
+  assert.equal(root.cards[1].current, true);
+
+  // Single-child "Classic" wrapper auto-unwraps to sizes {7x7, 10x10}
+  const cwView = resolvePickerView(groups, books, ['Castle Wall'], {}, 'cw7b');
+  assert.equal(cwView.kind, 'branch');
+  assert.deepEqual(cwView.cards.map((c) => c.name), ['7×7', '10×10']);
+  assert.deepEqual(cwView.cards[0].nextPath, ['Castle Wall', 'Classic', '7×7']);
+  assert.equal(cwView.cards[1].onlyBook.id, 'cw10b');
+
+  // Navigating into 7x7 collapses back-path past the unwrapped Classic wrapper straight to Castle Wall
+  const leaf = resolvePickerView(groups, books, ['Castle Wall', 'Classic', '7×7'], {}, 'cw7b');
+  assert.equal(leaf.kind, 'books');
+  assert.deepEqual(leaf.backPath, ['Castle Wall']);
+  assert.equal(leaf.backLabel, '← Castle Wall');
+  assert.equal(leaf.direct.length, 2);
+
+  // Browse section classifier: tier mode, oversized tail mode, size mode, flat mode
+  const mk = (rows, cols, tier, rules = 'whiteStraight') => ({ rows, cols, tier, rules });
+  const tierPlan = classifyBrowseSections([
+    ...Array.from({ length: 40 }, () => mk(8, 8, 'Beginner')),
+    ...Array.from({ length: 40 }, () => mk(8, 8, 'Medium')),
+  ]);
+  assert.equal(tierPlan.mode, 'tier');
+  assert.deepEqual(tierPlan.sections.map((s) => s.label), ['Beginner', 'Medium']);
+  assert.equal(tierPlan.jumps.length, 2);
+
+  const tailPlan = classifyBrowseSections([
+    mk(8, 8, 'Beginner'), mk(8, 8, 'Hard'), mk(10, 10, 'Expert'),
+  ]);
+  assert.equal(tailPlan.mode, 'oversizedTail');
+  assert.deepEqual(tailPlan.sections.map((s) => s.label), ['Beginner', 'Hard', 'Bonus · 10×10']);
+
+  const sizePlan = classifyBrowseSections([mk(6, 6, ''), mk(8, 8, '')]);
+  assert.equal(sizePlan.mode, 'size');
+  assert.deepEqual(sizePlan.sections.map((s) => s.label), ['6×6', '8×8']);
+
+  const flatPlan = classifyBrowseSections(Array.from({ length: 150 }, () => mk(8, 8, 'Medium')));
+  assert.equal(flatPlan.mode, 'flat');
+  assert.deepEqual(flatPlan.jumps.map((j) => j.label), ['1–100', '101–150']);
+});
+
+test('js/offline_ui.js serializes toggle/refresh/disable operations, aborts superseded ops, and guards offline state', async () => {
+  const toggle = makeFakeElement('input');
+  const desc = makeFakeElement('div');
+  const actions = makeFakeElement('div');
+  const refreshBtn = makeFakeElement('button');
+  const toasts = [];
+  let online = true;
+  let books = [{ id: 'b1', file: 'data/b1.csv' }];
+  let enabled = false;
+  let abortedCount = 0;
+
+  const api = {
+    isOfflineSupported: () => true,
+    getOfflineStatus: async (bs) => ({ supported: true, enabled, cached: enabled ? bs.length : 0, total: bs.length }),
+    enableOffline: async (bs, { force, signal, onProgress }) => {
+      onProgress(0, bs.length);
+      if (signal.aborted) { abortedCount++; return { ok: false }; }
+      await new Promise((r) => setTimeout(r, 5));
+      if (signal.aborted) { abortedCount++; return { ok: false }; }
+      enabled = true;
+      onProgress(bs.length, bs.length);
+      return { ok: true, force };
+    },
+    disableOffline: async () => { enabled = false; },
+    syncMissingBooks: async () => ({ synced: 1 }),
+    fetch: async () => new Response(JSON.stringify({
+      books: [{ id: 'b1', file: 'data/b1.csv' }, { id: 'b2', file: 'data/b2.csv' }],
+      groups: [{ name: 'G' }],
+    }), { status: 200 }),
+  };
+
+  const ui = createOfflineUI({
+    toggle, desc, actions, refreshBtn,
+    getBooks: () => books,
+    setManifest: (m) => { books = m.books; },
+    toast: (msg) => toasts.push(msg),
+    isOnline: () => online,
+    api,
+    win: null,
+  });
+
+  await ui.syncUI();
+  assert.equal(toggle.checked, false);
+  assert.equal(actions.hidden, true);
+  assert.ok(desc.textContent.includes('all 1 puzzle books'));
+
+  // Enable offline
+  await ui.runSync(false);
+  assert.equal(toggle.checked, true);
+  assert.equal(actions.hidden, false);
+  assert.equal(desc.textContent, 'Ready offline — all 1 books saved');
+
+  // Force refresh fetches new manifest and shows toast
+  await ui.runSync(true);
+  assert.equal(books.length, 2);
+  assert.equal(desc.textContent, 'Ready offline — all 2 books saved');
+  assert.equal(toasts.at(-1), 'Offline copy updated.');
+
+  // Refresh while offline is rejected cleanly with toast
+  online = false;
+  refreshBtn.click();
+  assert.ok(toasts.at(-1).includes('Connect to the internet'));
+  online = true;
+
+  // Rapid enable -> disable: wait until enable is in-flight, then disable aborts it cleanly
+  const pEnable = ui.runSync(false);
+  await new Promise((r) => setTimeout(r, 1));
+  const pDisable = ui.runDisable();
+  await Promise.all([pEnable, pDisable]);
+  assert.equal(abortedCount, 1);
+  assert.equal(enabled, false);
+  assert.equal(toggle.checked, false);
+
+  // Also verify background sync runs when online and skips when offline
+  online = false;
+  assert.equal(ui.queueBackgroundSync(), null);
+  online = true;
+  await ui.queueBackgroundSync();
+
+  // Unsupported browser state disables toggle
+  ui.renderStatus({ supported: false, enabled: false, cached: 0, total: 0 });
+  assert.equal(toggle.disabled, true);
+  assert.equal(actions.hidden, true);
+});
+
+test('js/modals.js manages inert/focus/escape cleanly and wires backup export/import', async () => {
+  const container = makeFakeElement('div', 'game-container');
+  const mainArea = makeFakeElement('main', 'main');
+  const toastEl = makeFakeElement('div', 'toast');
+  container.append(mainArea, toastEl);
+
+  const openBtn = makeFakeElement('button', 'open-btn');
+  const modal = makeFakeElement('div', 'test-modal');
+  modal.classList.add('modal-hidden');
+  const closeBtn = makeFakeElement('button');
+  closeBtn.setAttribute('data-close', '');
+  modal.append(closeBtn);
+
+  const byId = new Map([['open-btn', openBtn], ['test-modal', modal]]);
+  const mgr = createModalManager(container, (id) => byId.get(id));
+  let opened = 0;
+  const handle = mgr.setupModal('test-modal', 'open-btn', () => { opened++; });
+
+  assert.equal(mgr.isOpen(), false);
+  assert.equal(modal.inert, true);
+  openBtn.click();
+  assert.equal(opened, 1);
+  assert.equal(mgr.isOpen(), true);
+  assert.equal(mainArea.inert, true);
+  assert.equal(toastEl.inert, false, 'toast must stay interactive while modal is open');
+  assert.equal(closeBtn.focused, true);
+
+  assert.equal(mgr.closeTop(), true);
+  assert.equal(mgr.isOpen(), false);
+  assert.equal(mainArea.inert, false);
+  assert.equal(openBtn.focused, true);
+  assert.equal(mgr.closeTop(), false);
+
+  // Backdrop click closes modal
+  handle.open();
+  modal.dispatch('click', { target: modal });
+  assert.equal(mgr.isOpen(), false);
+
+  // Import summary formatter
+  assert.equal(formatImportSummary({ solvedAdded: 2, savesAdded: 1, savesUpdated: 0, failed: 0 }), 'Imported progress (+2 solved, 1 save).');
+  assert.equal(formatImportSummary({ solvedAdded: 0, savesAdded: 0, savesUpdated: 0, failed: 0 }), 'Backup imported — everything was already up to date.');
+  assert.ok(formatImportSummary({ solvedAdded: 1, savesAdded: 0, savesUpdated: 0, failed: 1 }).includes('could not fit'));
+
+  // Backup export & import wiring
+  const store = createStore(makeMemStorage());
+  store.set('loops_solved', JSON.stringify(['abc12345678901']));
+  const exportBtn = makeFakeElement('button');
+  const importBtn = makeFakeElement('button');
+  const fileInput = makeFakeElement('input');
+  const toasts = [];
+  let createdLink = null;
+  const fakeDoc = {
+    body: makeFakeElement('body'),
+    createElement(tag) { createdLink = makeFakeElement(tag); return createdLink; },
+  };
+  let revoked = null;
+  const fakeUrl = {
+    createObjectURL: () => 'blob:mock',
+    revokeObjectURL: (u) => { revoked = u; },
+  };
+  let importedCount = 0;
+  wireBackupButtons({
+    exportBtn, importBtn, fileInput, store,
+    onFull: () => {},
+    onImported: () => { importedCount++; },
+    toast: (m) => toasts.push(m),
+    doc: fakeDoc,
+    urlApi: fakeUrl,
+  });
+
+  exportBtn.click();
+  assert.ok(createdLink && createdLink.clicked && createdLink.removed && createdLink.download.startsWith('loops-progress-'));
+  assert.ok(toasts.at(-1).includes('Exported 1 solved'));
+
+  importBtn.click();
+  assert.equal(fileInput.clicked, true);
+
+  const payload = JSON.stringify({
+    app: 'loops',
+    version: 1,
+    solved: ['new12345678901'],
+    saves: {},
+  });
+  await fileInput.dispatch('change', {
+    target: { files: [{ text: async () => payload }], value: 'backup.json' },
+  });
+  // Allow async change handler to resolve
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(importedCount, 1);
+  assert.ok(toasts.at(-1).includes('+1 solved'));
+  assert.equal(revoked === null || revoked === 'blob:mock', true);
+
+  // Print modal wiring: validates ranges, updates summary, persists prefs, and cleans up after print
+  const pDemo = compile({ name: 'pm1', rows: 3, cols: 3, clues: [{ r: 0, c: 0, t: 'B' }, { r: 2, c: 2, t: 'B' }], tier: 'Beginner' });
+  pDemo.solution = encodeSolution(pDemo, solve(pDemo, { limit: 2 }).solutions[0]);
+  const printModalEl = makeFakeElement('div', 'print-modal');
+  printModalEl.classList.add('modal-hidden');
+  const printCloseBtn = makeFakeElement('button');
+  printCloseBtn.setAttribute('data-close', '');
+  printModalEl.append(printCloseBtn);
+  const printBtn = makeFakeElement('button', 'print-btn');
+  const settingsBtn = makeFakeElement('button', 'settings-btn');
+  const selInput = makeFakeElement('input', 'print-selection');
+  selInput.select = () => {};
+  const sizeSel = makeFakeElement('select', 'print-size');
+  sizeSel.options = [{ value: 'compact' }, { value: 'comfortable' }, { value: 'large' }];
+  sizeSel.value = 'comfortable';
+  const keyBox = makeFakeElement('input', 'print-answer-key');
+  const errEl = makeFakeElement('div', 'print-error');
+  const summaryEl = makeFakeElement('div', 'print-summary');
+  const goBtn = makeFakeElement('button', 'print-go-btn');
+  const bookNameEl = makeFakeElement('span', 'print-book-name');
+  const bookTotalEl = makeFakeElement('span', 'print-book-total');
+  const printRootEl = makeFakeElement('div', 'print-root');
+  const printIds = new Map([
+    ['print-modal', printModalEl], ['print-btn', printBtn], ['settings-btn', settingsBtn],
+    ['print-selection', selInput], ['print-size', sizeSel], ['print-answer-key', keyBox],
+    ['print-error', errEl], ['print-summary', summaryEl], ['print-go-btn', goBtn],
+    ['print-book-name', bookNameEl], ['print-book-total', bookTotalEl], ['print-root', printRootEl],
+  ]);
+  const printMgr = createModalManager(container, (id) => printIds.get(id));
+  let settingsClosed = 0;
+  let printed = 0;
+  let afterPrintCb = null;
+  const fakeWin = {
+    addEventListener(type, fn) { if (type === 'afterprint') afterPrintCb = fn; },
+    matchMedia: () => ({ matches: false, addEventListener() {} }),
+    print() { printed++; },
+  };
+  const fakePrintBody = makeFakeElement('body');
+  const prevDoc = globalThis.document;
+  const fakePrintDoc = {
+    body: fakePrintBody,
+    getElementById: (id) => (id === 'print-root' ? printRootEl : null),
+    createElement(tag) {
+      const n = makeFakeElement(tag);
+      n.style = { setProperty() {} };
+      n.insertAdjacentHTML = (_pos, html) => {
+        const s = makeFakeElement('svg');
+        s.style = {};
+        s.html = html;
+        n.children.push(s);
+      };
+      Object.defineProperty(n, 'lastElementChild', { get: () => n.children[n.children.length - 1] || null });
+      return n;
+    },
+  };
+  globalThis.document = fakePrintDoc;
+  try {
+    const pm = wirePrintModal({
+      getById: (id) => printIds.get(id),
+      modalManager: printMgr,
+      settingsModal: { close: () => { settingsClosed++; } },
+      store,
+      getBook: () => ({ name: 'Demo Book', puzzles: [pDemo, pDemo] }),
+      getIdx: () => 0,
+      win: fakeWin,
+      doc: fakePrintDoc,
+    });
+    printBtn.click();
+    assert.equal(settingsClosed, 1);
+    assert.equal(selInput.value, '1-2');
+    assert.equal(goBtn.disabled, false);
+    assert.ok(summaryEl.textContent.includes('2 puzzles') && summaryEl.textContent.includes('answers'));
+
+    // Invalid selection disables Print button
+    selInput.value = '99';
+    selInput.dispatch('input');
+    assert.equal(goBtn.disabled, true);
+    assert.equal(errEl.hidden, false);
+
+    // Valid selection + click Go builds print root and calls window.print()
+    selInput.value = '1-2';
+    selInput.dispatch('input');
+    goBtn.click();
+    assert.equal(printed, 1);
+    assert.equal(fakePrintBody.classList.contains('printing-booklet'), true);
+    assert.ok(printRootEl.children.length >= 2);
+    afterPrintCb();
+    assert.equal(fakePrintBody.classList.contains('printing-booklet'), false);
+    assert.equal(printRootEl.children.length, 0);
+    assert.ok(pm.modal);
+  } finally {
+    globalThis.document = prevDoc;
+  }
+});

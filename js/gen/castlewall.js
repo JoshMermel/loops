@@ -27,7 +27,7 @@ export const CASTLE_STYLES = new Set([
  *   - 'castle-full'     Castle Wall + Hamilton cycle hybrid (verified full-board necessity)
  */
 export function generateCastlePuzzle({
-  rows, cols, style, layout = 'none', voids = null, rand, deadline, maxTierIdx, effectiveMaxTier, targetTier,
+  rows, cols, style, layout = 'none', voids = null, rand, deadline, maxAttempts = Infinity, maxTierIdx, effectiveMaxTier, targetTier,
   wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name,
 }) {
   const isFull = style === 'castle-full';
@@ -196,7 +196,7 @@ export function generateCastlePuzzle({
     return pts;
   };
 
-  while (Date.now() < deadline) {
+  for (let attempt = 0; attempt < maxAttempts && Date.now() < deadline; attempt++) {
     const useVoids = isSwiss
       ? (hasExplicitVoids ? voids : swissCheeseVoids(rows, cols, rand))
       : [];

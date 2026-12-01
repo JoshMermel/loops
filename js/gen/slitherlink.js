@@ -31,7 +31,7 @@ export const SLITHER_STYLES = new Set([
  *   - 'slither-full-swiss' Slitherlink + Hamilton cycle on a balanced Swiss cheese board (verified full-board necessity)
  */
 export function generateSlitherPuzzle({
-  rows, cols, style, layout = 'none', voids = null, rand, deadline, maxTierIdx, effectiveMaxTier, targetTier,
+  rows, cols, style, layout = 'none', voids = null, rand, deadline, maxAttempts = Infinity, maxTierIdx, effectiveMaxTier, targetTier,
   wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name, minLoopCells,
 }) {
   const isAll3 = style === 'slither-all3' || style === 'slither-all3-masyu' || style === 'slither-all3-full';
@@ -68,7 +68,7 @@ export function generateSlitherPuzzle({
     return [...new Set(pts.map(([rr, cc]) => rr * fc + cc))];
   };
 
-  while (Date.now() < deadline) {
+  for (let attempt = 0; attempt < maxAttempts && Date.now() < deadline; attempt++) {
     const useVoids = isSwiss
       ? ((voids && voids.length) ? voids : swissCheeseVoids(rows, cols, rand, { balanced: isFull }))
       : [];

@@ -1,0 +1,289 @@
+// Pure Book Picker hierarchy & Browse Grid section models + thin DOM renderers.
+import { beyondHints } from './rating.js';
+import { isPuzzleSolved } from './session.js';
+
+export function bookPathOf(b) {
+  const p = [b.group || 'Your files'];
+  if (Array.isArray(b.sub)) p.push(...b.sub.filter(Boolean));
+  else if (b.sub) p.push(b.sub);
+  if (b.sub2) p.push(b.sub2);
+  return p;
+}
+
+export function countTextForBook(b, solvedCounts) {
+  const total = b.count ?? (b.puzzles ? b.puzzles.length : null);
+  const rawDone = (solvedCounts && solvedCounts[b.id]) || 0;
+  const done = total !== null ? Math.min(rawDone, total) : rawDone;
+  return {
+    text: total === null ? '' : done ? `${done} / ${total} solved` : `${total} puzzles`,
+    done: total !== null && done > 0 && done >= total,
+  };
+}
+
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/**
+ * Resolve the visible view model for the Book Picker at `path`, including:
+ *   - grouping user-uploaded files under "Your files"
+ *   - transparently unwrapping single-child wrapper levels (e.g. Castle Wall -> Classic -> Sizes)
+ *   - collapsing back-navigation past unwrapped wrapper levels
+ */
+export function resolvePickerView(baseGroups, allBooks, path = [], solvedCounts = {}, currentBookId = null) {
+  const groups = [...baseGroups];
+  const listed = allBooks.filter((b) => !b.hidden);
+  for (const b of listed) {
+    const g = b.group || 'Your files';
+    if (!groups.some((x) => x.name === g)) groups.push({ name: g, icon: '📂' });
+  }
+  const isCurrent = (b) => Boolean(currentBookId && b.id === currentBookId);
+
+  if (!path.length) {
+    const cards = [];
+    for (const g of groups) {
+      const books = listed.filter((b) => bookPathOf(b)[0] === g.name);
+      if (!books.length) continue;
+      const only = books.length === 1 ? books[0] : null;
+      cards.push({
+        icon: g.icon || '📖',
+        name: g.name,
+        blurb: g.blurb || (only && (only.blurb || only.name)) || '',
+        meta: only ? countTextForBook(only, solvedCounts).text : plural(books.length, 'book'),
+        current: books.some(isCurrent),
+        onlyBook: only,
+        nextPath: only ? null : [g.name],
+      });
+    }
+    return { kind: 'root', cards, direct: [], title: null, blurb: null, backLabel: null, backPath: null };
+  }
+
+  const rootGroup = groups.find((g) => g.name === path[0]);
+  if (!rootGroup) return resolvePickerView(baseGroups, allBooks, [], solvedCounts, currentBookId);
+
+  const inspectNode = (p) => {
+    const d = p.length;
+    let m = rootGroup;
+    for (let i = 1; i < d; i++) m = m?.subs?.[p[i]] || {};
+    const books = listed.filter((b) => {
+      const bp = bookPathOf(b);
+      if (bp.length < d) return false;
+      for (let i = 0; i < d; i++) if (bp[i] !== p[i]) return false;
+      return true;
+    });
+    const children = [];
+    for (const k of (m?.subs ? Object.keys(m.subs) : [])) {
+      if (books.some((b) => bookPathOf(b)[d] === k)) children.push(k);
+    }
+    for (const b of books) {
+      const k = bookPathOf(b)[d];
+      if (k && !children.includes(k)) children.push(k);
+    }
+    const direct = books.filter((b) => bookPathOf(b).length === d);
+    return { meta: m, books, children, direct };
+  };
+
+  const origNode = inspectNode(path);
+  const effPath = path.slice();
+  let node = origNode;
+  while (node.children.length === 1 && !node.direct.length) {
+    effPath.push(node.children[0]);
+    node = inspectNode(effPath);
+  }
+  let backPath = path.slice(0, -1);
+  while (backPath.length >= 2) {
+    const parent = inspectNode(backPath.slice(0, -1));
+    if (parent.children.length === 1 && !parent.direct.length) backPath = backPath.slice(0, -1);
+    else break;
+  }
+
+  const title = !backPath.length ? path[0] : `${backPath[backPath.length - 1]} · ${path[path.length - 1]}`;
+  const backLabel = !backPath.length ? '← All books' : `← ${backPath[backPath.length - 1]}`;
+
+  if (!node.children.length) {
+    return {
+      kind: 'books',
+      title,
+      blurb: origNode.meta?.blurb || '',
+      backLabel,
+      backPath,
+      cards: [],
+      direct: node.books.map((b) => ({
+        book: b,
+        current: isCurrent(b),
+        count: countTextForBook(b, solvedCounts),
+      })),
+    };
+  }
+
+  const effDepth = effPath.length;
+  const cards = node.children.map((name) => {
+    const subBooks = node.books.filter((b) => bookPathOf(b)[effDepth] === name);
+    const info = node.meta?.subs?.[name] || {};
+    const only = subBooks.length === 1 ? subBooks[0] : null;
+    return {
+      icon: info.icon || node.meta?.icon || rootGroup.icon || '📖',
+      name,
+      blurb: info.blurb || (only && only.blurb) || '',
+      meta: only ? countTextForBook(only, solvedCounts).text : plural(subBooks.length, 'book'),
+      current: subBooks.some(isCurrent),
+      onlyBook: only,
+      nextPath: only ? null : [...effPath, name],
+    };
+  });
+  const direct = node.direct.map((b) => ({
+    book: b,
+    current: isCurrent(b),
+    count: countTextForBook(b, solvedCounts),
+  }));
+
+  return { kind: 'branch', title, blurb: origNode.meta?.blurb || '', backLabel, backPath, cards, direct };
+}
+
+export function renderBookPickerDom({ body, groups, books, path, solvedCounts, currentBookId, onPick, onNavigate }) {
+  body.textContent = '';
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  };
+  const view = resolvePickerView(groups, books, path, solvedCounts, currentBookId);
+
+  if (view.backPath) {
+    const back = el('button', 'bp-back', view.backLabel);
+    back.type = 'button';
+    back.addEventListener('click', () => onNavigate(view.backPath));
+    body.append(back);
+  }
+  if (view.title) body.append(el('h3', 'bp-title', view.title));
+  if (view.blurb) body.append(el('p', 'bp-blurb', view.blurb));
+
+  if (view.cards.length) {
+    const grid = el('div', 'bp-cards');
+    for (const c of view.cards) {
+      const node = el('button', 'bp-card' + (c.current ? ' bp-current' : ''));
+      node.type = 'button';
+      if (c.current) node.setAttribute('aria-current', 'true');
+      node.append(el('span', 'bp-card-icon', c.icon), el('span', 'bp-card-name', c.name));
+      if (c.blurb) node.append(el('span', 'bp-card-blurb', c.blurb));
+      if (c.meta) node.append(el('span', 'bp-card-meta', c.meta));
+      node.addEventListener('click', () => (c.onlyBook ? onPick(c.onlyBook) : onNavigate(c.nextPath)));
+      grid.append(node);
+    }
+    body.append(grid);
+  }
+
+  if (view.direct.length) {
+    const list = el('div', 'bp-list');
+    for (const item of view.direct) {
+      const b = item.book;
+      const node = el('button', 'bp-book' + (item.current ? ' bp-current' : ''));
+      node.type = 'button';
+      if (item.current) node.setAttribute('aria-current', 'true');
+      const text = el('span', 'bp-book-text');
+      text.append(el('span', 'bp-book-title', b.label || b.name));
+      if (b.blurb) text.append(el('span', 'bp-book-blurb', b.blurb));
+      const count = el('span', 'bp-count', item.count.text);
+      count.classList.toggle('bp-count-done', item.count.done);
+      node.append(text, count);
+      node.addEventListener('click', () => onPick(b));
+      list.append(node);
+    }
+    body.append(list);
+  }
+}
+
+const TIER_ORDER = ['Beginner', 'Medium', 'Hard', 'Expert', 'Expert+ (beyond hints)'];
+
+/** Pure section classifier for Browse grid headers and jump-pill intervals. */
+export function classifyBrowseSections(puzzles) {
+  const tierLabel = (P) => (beyondHints(P) ? 'Expert+ (beyond hints)' : P.tier);
+  const inOrder = (vals) => new Set(vals).size > 1 && vals.every((v, i) => i === 0 || v >= vals[i - 1]);
+  const mainArea = puzzles.length ? puzzles[0].rows * puzzles[0].cols : 0;
+  const mainPuzzles = puzzles.filter((P) => P.rows * P.cols === mainArea);
+  const tailPuzzles = puzzles.slice(mainPuzzles.length);
+  const hasOversizedTail = mainPuzzles.length > 0 && tailPuzzles.length > 0
+    && mainPuzzles.every((P, idx) => puzzles[idx] === P)
+    && tailPuzzles.every((P) => P.rows * P.cols > mainArea)
+    && mainPuzzles.every((P) => P.tier)
+    && inOrder(mainPuzzles.map((P) => TIER_ORDER.indexOf(tierLabel(P))));
+  const byTier = !hasOversizedTail && puzzles.every((P) => P.tier) && inOrder(puzzles.map((P) => TIER_ORDER.indexOf(tierLabel(P))));
+  const bySize = !hasOversizedTail && !byTier && inOrder(puzzles.map((P) => P.rows * P.cols));
+
+  const sectionOf = (P) => (
+    hasOversizedTail ? (P.rows * P.cols > mainArea ? `Bonus · ${P.cols}×${P.rows}` : tierLabel(P))
+      : byTier ? tierLabel(P)
+      : bySize ? `${P.cols}×${P.rows}`
+      : null
+  );
+
+  const sections = [];
+  let cur = null;
+  for (let i = 0; i < puzzles.length; i++) {
+    const sec = sectionOf(puzzles[i]);
+    if (sec && sec !== cur) {
+      cur = sec;
+      sections.push({ label: sec, index: i });
+    }
+  }
+
+  let jumps = [];
+  if (sections.length > 1 && puzzles.length > 60) {
+    jumps = sections.map((s) => ({ label: s.label.replace(' (beyond hints)', ''), targetKind: 'section', index: s.index }));
+  } else if (puzzles.length > 100) {
+    const step = puzzles.length > 600 ? 200 : 100;
+    for (let k = 0; k < puzzles.length; k += step) {
+      jumps.push({ label: `${k + 1}–${Math.min(puzzles.length, k + step)}`, targetKind: 'tile', index: k });
+    }
+  }
+  return { mode: hasOversizedTail ? 'oversizedTail' : byTier ? 'tier' : bySize ? 'size' : 'flat', sectionOf, sections, jumps };
+}
+
+export function renderBrowseDom({ book, currentIdx, solved, hasSave, grid, summary, jumps, onPick }) {
+  grid.textContent = '';
+  const doneCount = book.puzzles.filter((P) => isPuzzleSolved(P, solved)).length;
+  summary.textContent = `${book.name}: ${doneCount} of ${book.puzzles.length} solved`;
+
+  const plan = classifyBrowseSections(book.puzzles);
+  let current = null;
+  const sectionByIdx = new Map();
+  const tileNodes = [];
+  book.puzzles.forEach((P, i) => {
+    const sec = plan.sectionOf(P);
+    if (sec && sec !== current) {
+      current = sec;
+      const head = document.createElement('div');
+      head.className = 'browse-section-header';
+      head.innerHTML = '<span class="browse-section-name"></span>';
+      head.firstChild.textContent = sec;
+      grid.append(head);
+      sectionByIdx.set(i, head);
+    }
+    const done = isPuzzleSolved(P, solved), started = !done && hasSave(P);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'browse-tile' + (done ? ' bt-solved' : started ? ' bt-in-progress' : '') + (i === currentIdx ? ' bt-current' : '');
+    b.textContent = i + 1;
+    const what = `${P.name} · ${P.cols}×${P.rows}${P.tier ? ' · ' + P.tier : ''}`;
+    b.title = what;
+    b.setAttribute('aria-label', `Puzzle ${i + 1}, ${what}${done ? ' (solved)' : started ? ' (in progress)' : ''}`);
+    b.addEventListener('click', () => onPick(i));
+    grid.append(b);
+    tileNodes.push(b);
+  });
+
+  jumps.textContent = '';
+  jumps.hidden = plan.jumps.length < 2;
+  for (const jt of plan.jumps) {
+    const targetEl = jt.targetKind === 'section' ? sectionByIdx.get(jt.index) : tileNodes[jt.index];
+    if (!targetEl) continue;
+    const pill = document.createElement('button');
+    pill.type = 'button';
+    pill.className = 'browse-jump-pill';
+    pill.textContent = jt.label;
+    pill.addEventListener('click', () => targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    jumps.append(pill);
+  }
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => grid.querySelector('.bt-current')?.scrollIntoView({ block: 'nearest' }));
+  }
+}

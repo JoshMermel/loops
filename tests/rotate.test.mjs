@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { compile, parseCsv, decodeSolution, encodeSolution, solve, isSolved, puzzleHash, legacyPuzzleHash } from '../js/logic.js';
+import { compile, parseCsv, decodeSolution, encodeSolution, solve, isSolved, puzzleHash } from '../js/logic.js';
 import { facesFromSolvedLoop, numFacesOf, reconcileAutoX, reconcileAutoShade } from '../js/marks.js';
 import { computeHint } from '../js/hintstep.js';
 import { rotatePuzzleCW, rotateMarksCW, unrotateMarksCW, chooseLayout } from '../js/rotate.js';
@@ -19,7 +19,6 @@ test('rotatePuzzleCW produces a valid rotated puzzle with matching solution and 
   assert.equal(rotP.cols, baseP.rows);
   assert.equal(rotP.clues.length, baseP.clues.length);
   assert.equal(puzzleHash(rotP), puzzleHash(baseP));
-  assert.equal(legacyPuzzleHash(rotP), legacyPuzzleHash(baseP));
 
   const sol = decodeSolution(rotP, rotP.solution);
   assert.equal(isSolved(rotP, sol.e), true);

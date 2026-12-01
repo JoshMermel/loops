@@ -1,18 +1,15 @@
-// App controller: books, deep links, marks, undo/redo, persistence, Correct-so-far, Hint, Browse, Settings, Print.
+// App controller: coordinates board gestures, hints, deep links, and extracted session/bookpicker/offline/modal modules.
 import {
-  compile, parseCsv, puzzleHash, legacyPuzzleHash, isSolved, decodeSolution, WHITE, BLACK,
+  compile, parseCsv, isSolved, WHITE, BLACK,
 } from './logic.js';
 import { TIER_INFO, beyondHints } from './rating.js';
 import { computeHint, advanceHint, checkMarksAgainstSolution } from './hintstep.js';
 import { ROLES, describeMarks } from './explain.js';
 import {
-  cycleEdgeMark, toggleEdgeCross, cycleFaceMark, cycleFaceMarkReverse, numFacesOf, setFaceGroup,
+  cycleEdgeMark, toggleEdgeCross, cycleFaceMark, cycleFaceMarkReverse, setFaceGroup,
   cycleGrayLabel, cycleGrayLabelReverse, reconcileAutoGray,
-  reconcileAutoX, applyAutoX, reconcileAutoShade, applyAutoShade, shadeConflicts,
-  facesFromSolvedLoop,
+  reconcileAutoX, applyAutoX, reconcileAutoShade, applyAutoShade,
 } from './marks.js';
-import { clueStates, earlyLoopEdges, trappedFullCells } from './clues.js';
-import { VARIANTS } from './variants/index.js';
 import { buildHelpModel, hintClueLabel } from './helptext.js';
 import { makeAutoGrace } from './grace.js';
 import { Board, CELL_SIZE } from './board.js';
@@ -21,14 +18,18 @@ import {
   PRESETS, CUSTOM, MIN_CUSTOM, MAX_CUSTOM, sanitizeCustom, validId,
   lightColors, resolvePalette, eyesOf, alikeMatrix,
 } from './palettes.js';
-import { parseSelection, planPrint, buildPrintRoot } from './print.js';
 import {
-  isOfflineSupported, getOfflineStatus, enableOffline, disableOffline, syncMissingBooks,
-} from './offline.js';
-import {
-  createStore, persistProgress as persistProgressTo, exportProgress, importProgress,
+  createStore, persistProgress as persistProgressTo,
   rememberFileBook as rememberFileBookIn, restoreFileBook as restoreFileBookFrom,
 } from './storage.js';
+import {
+  isGivenEdge, emptyMarks, cloneMarks, sameMarks, isPristine as isPristineMarks,
+  edgeBetween, paintSolvedFaces, analyseBoard, isPuzzleSolved,
+  createProgressTracker, createSessionHistory,
+} from './session.js';
+import { renderBookPickerDom, renderBrowseDom } from './bookpicker.js';
+import { createOfflineUI } from './offline_ui.js';
+import { createModalManager, wirePrintModal, wireBackupButtons } from './modals.js';
 
 const $ = (id) => document.getElementById(id);
 const MAX_HISTORY_PUZZLES = 30;
@@ -41,7 +42,8 @@ const onStorageFull = () => {
   }
 };
 const persistProgress = (k, v) => persistProgressTo(store, k, v, onStorageFull);
-const sessionHistory = new Map();
+const progress = createProgressTracker(store, persistProgress);
+const sessionHistory = createSessionHistory(MAX_HISTORY_PUZZLES);
 
 const state = {
   books: [],
@@ -110,54 +112,13 @@ board.setOptions({ colorLines: settings.colorLines, ...paletteOptions() });
 
 // ------------------------------------------------------------ marks & undo
 
-const isGivenEdge = (P, x) => Boolean(P && P.hasGivens && P.givenE[x] !== 0);
-
-const emptyMarks = (P) => {
-  const edges = new Uint8Array(P.numEdges);
-  if (P.hasGivens) {
-    for (const gv of P.givens) edges[gv.edge] = gv.v ? 1 : 2;
-  }
-  return {
-    edges,
-    autoE: new Uint8Array(P.numEdges),
-    faces: new Uint8Array(numFacesOf(P)),
-    autoF: new Uint8Array(numFacesOf(P)),
-    grays: new Uint8Array(P.grays ? P.grays.length : 0),
-    autoG: new Uint8Array(P.grays ? P.grays.length : 0),
-  };
-};
 const freshMarks = (P) => {
   const m = emptyMarks(P);
   reconcileAuto(P, m);
   return m;
 };
-const cloneMarks = (m) => ({
-  edges: m.edges.slice(),
-  autoE: m.autoE.slice(),
-  faces: m.faces.slice(),
-  autoF: m.autoF.slice(),
-  grays: m.grays.slice(),
-  autoG: m.autoG.slice(),
-});
 const snapshot = () => cloneMarks(state.marks);
-const sameMarks = (a, b) => (
-  a.edges.every((v, i) => v === b.edges[i])
-  && a.autoE.every((v, i) => v === b.autoE[i])
-  && a.faces.every((v, i) => v === b.faces[i])
-  && a.autoF.every((v, i) => v === b.autoF[i])
-  && a.grays.every((v, i) => v === b.grays[i])
-  && a.autoG.every((v, i) => v === b.autoG[i])
-);
-const isPristine = (m, P = state.P) => (
-  m.edges.every((v, x) => isGivenEdge(P, x) || v === 0 || (v === 2 && m.autoE[x]))
-  && m.faces.every((v, f) => v === 0 || m.autoF[f])
-  && m.grays.every((v, k) => v === 0 || m.autoG[k])
-);
-
-function edgeBetween(P, a, b) {
-  for (let d = 0; d < 4; d++) if (P.nb[a * 4 + d] === b) return P.ed[a * 4 + d];
-  return -1;
-}
+const isPristine = (m, P = state.P) => isPristineMarks(m, P);
 
 const AUTO_GRACE_MS = 180;
 const autoGrace = makeAutoGrace({ delayMs: AUTO_GRACE_MS });
@@ -175,14 +136,12 @@ function commitAutoGrace({ force = false } = {}) {
   save();
   refresh();
   if (state.pending) state.pending = snapshot();
-  if (state.solved) markSolved();
+  if (state.solved) progress.markSolved(state.P, state.book);
   return true;
 }
 
 const flushAuto = (exceptKey = null) => autoGrace.flush(exceptKey);
-
 const faceGraceKey = (P, f) => (P.hasVoids && P.faceHoleId && P.faceHoleId[f] >= 0 ? `fh:${P.faceHoleId[f]}` : `f:${f}`);
-
 const isAutoX = (m, x) => m.edges[x] === 2 && !!m.autoE[x];
 
 function cycleGray(cell, reverse = false) {
@@ -356,7 +315,7 @@ function endGesture(cancelled) {
     save();
   }
   autoGrace.flushIfMissed();
-  if (state.solved) markSolved();
+  if (state.solved) progress.markSolved(state.P, state.book);
   updateButtons();
 }
 
@@ -389,19 +348,9 @@ function reset() {
 
 // ------------------------------------------------------------ board refresh & fit
 
-function analyse() {
-  const info = {
-    clueState: state.solved ? state.P.clues.map(() => '') : clueStates(state.P, state.marks),
-    badFaces: state.solved ? new Set() : shadeConflicts(state.P, state.marks, settings.autoShade),
-    earlyLoops: earlyLoopEdges(state.P, state.marks),
-    trappedCells: state.solved ? new Set() : trappedFullCells(state.P, state.marks),
-  };
-  for (let i = 0; i < VARIANTS.length; i++) {
-    const v = VARIANTS[i];
-    info[v.stateKey] = state.solved || !v.active(state.P) ? [] : v.clueStates(state.P, state.marks);
-  }
-  return info;
-}
+const analyse = () => analyseBoard(state.P, state.marks, { solved: state.solved, autoShade: settings.autoShade });
+const save = () => progress.saveMarks(state.baseP, state.rotP, state.rotated, state.marks);
+const load = (P) => progress.loadMarks(P, { autoX: settings.autoX, autoShade: settings.autoShade, freshMarks });
 
 function viewportSpace() {
   const availW = Math.min(window.innerWidth - 24, 1500);
@@ -451,16 +400,6 @@ function toggleTurn() {
   fitBoard();
 }
 
-function paintSolvedFaces(P, m) {
-  const exactFaces = facesFromSolvedLoop(P, m.edges);
-  for (let f = 0; f < exactFaces.length; f++) {
-    if (m.faces[f] !== exactFaces[f] || m.autoF[f]) {
-      m.faces[f] = exactFaces[f];
-      m.autoF[f] = 1;
-    }
-  }
-}
-
 function refresh() {
   state.hint = null;
   hideToast();
@@ -468,7 +407,7 @@ function refresh() {
   if (solved) {
     // Only auto-paint on win/reopen when Auto-Shade is ON (so manual/inverted color schemes are never touched)
     if (settings.autoShade) paintSolvedFaces(state.P, state.marks);
-    if (!state.solved && !board.gesture) markSolved();
+    if (!state.solved && !board.gesture) progress.markSolved(state.P, state.book);
   }
   state.solved = solved;
   board.render(state.marks, analyse());
@@ -482,106 +421,6 @@ function updateButtons() {
   $('undo-btn').disabled = !state.undo.length;
   $('redo-btn').disabled = !state.redo.length;
   $('reset-btn').disabled = isPristine(state.marks);
-}
-
-// ------------------------------------------------------------ persistence
-
-const saveKey = (P) => `loops_save_${puzzleHash(P)}`;
-const legacySaveKey = (P) => `loops_save_${legacyPuzzleHash(P)}`;
-const parseSavedFor = (P, raw) => {
-  if (!raw) return null;
-  try {
-    const s = JSON.parse(raw);
-    const expectedEdges = P.numEdges || 2 * P.rows * P.cols;
-    return s && s.e && s.e.length === expectedEdges ? s : null;
-  } catch { return null; }
-};
-const hasSave = (P) => (
-  store.get(saveKey(P)) !== null || parseSavedFor(P, store.get(legacySaveKey(P))) !== null
-);
-const isPuzzleSolved = (P, solved) => solved.has(puzzleHash(P)) || solved.has(legacyPuzzleHash(P));
-
-function save() {
-  const baseP = state.baseP, m = state.marks;
-  if (isPristine(m)) {
-    store.del(saveKey(baseP));
-    if (parseSavedFor(baseP, store.get(legacySaveKey(baseP)))) store.del(legacySaveKey(baseP));
-    return;
-  }
-  const canon = state.rotated ? unrotateMarksCW(baseP, state.rotP, m) : m;
-  const payload = {
-    e: Array.from(canon.edges).join(''),
-    ae: Array.from(canon.autoE).join(''),
-    f: Array.from(canon.faces).join(''),
-    af: Array.from(canon.autoF).join(''),
-  };
-  if (canon.grays && canon.grays.length) {
-    payload.g = Array.from(canon.grays).join('');
-    payload.ag = Array.from(canon.autoG).join('');
-  }
-  persistProgress(saveKey(baseP), JSON.stringify(payload));
-}
-
-function load(P) {
-  try {
-    const s = parseSavedFor(P, store.get(saveKey(P))) || parseSavedFor(P, store.get(legacySaveKey(P)));
-    if (s) {
-      const m = emptyMarks(P);
-      for (let x = 0; x < P.numEdges; x++) m.edges[x] = P.edgeA[x] >= 0 ? +s.e[x] : 0;
-      if (s.ae && s.ae.length === P.numEdges) {
-        for (let x = 0; x < P.numEdges; x++) m.autoE[x] = P.edgeA[x] >= 0 ? +s.ae[x] : 0;
-      }
-      const F = m.faces.length;
-      if (s.f && s.f.length === F) {
-        for (let f = 0; f < F; f++) m.faces[f] = +s.f[f];
-      }
-      if (s.af && s.af.length === F) {
-        for (let f = 0; f < F; f++) m.autoF[f] = +s.af[f];
-      }
-      const G = m.grays.length;
-      if (G && s.g && s.g.length === G) {
-        for (let k = 0; k < G; k++) m.grays[k] = +s.g[k];
-      }
-      if (G && s.ag && s.ag.length === G) {
-        for (let k = 0; k < G; k++) m.autoG[k] = +s.ag[k];
-      }
-      if (P.hasGivens) {
-        for (const gv of P.givens) { m.edges[gv.edge] = gv.v ? 1 : 2; m.autoE[gv.edge] = 0; }
-      }
-      reconcileAutoGray(P, m);
-      applyAutoX(P, m, settings.autoX, { useShade: settings.autoShade });
-      applyAutoShade(P, m, settings.autoShade);
-      if (settings.autoShade && isSolved(P, m.edges)) paintSolvedFaces(P, m);
-      return m;
-    }
-  } catch { /* corrupt save */ }
-  return freshMarks(P);
-}
-
-const solvedSet = () => { try { return new Set(JSON.parse(store.get('loops_solved') || '[]')); } catch { return new Set(); } };
-const bookSolvedMap = () => {
-  try {
-    const o = JSON.parse(store.get('loops_book_solved') || '{}');
-    return o && typeof o === 'object' && !Array.isArray(o) ? o : {};
-  } catch { return {}; }
-};
-
-function recordBookSolved(book) {
-  if (!book) return;
-  const solved = solvedSet();
-  const n = book.puzzles.filter((p) => isPuzzleSolved(p, solved)).length;
-  const map = bookSolvedMap();
-  map[book.id] = n;
-  store.set('loops_book_solved', JSON.stringify(map));
-}
-
-function markSolved() {
-  const h = puzzleHash(state.P);
-  const set = solvedSet();
-  if (set.has(h)) return;
-  set.add(h);
-  persistProgress('loops_solved', JSON.stringify([...set]));
-  recordBookSolved(state.book);
 }
 
 // ------------------------------------------------------------ toasts, check, hint
@@ -804,27 +643,12 @@ function showInfo() {
   info.title = P.tier && TIER_INFO[P.tier] ? `${P.tier}: ${TIER_INFO[P.tier].blurb}` : '';
 }
 
-function stashSessionHistory() {
-  if (!state.baseP) return;
-  const key = puzzleHash(state.baseP);
-  sessionHistory.delete(key);
-  if (!state.undo.length && !state.redo.length) return;
-  const toCanon = state.rotated ? (m) => unrotateMarksCW(state.baseP, state.rotP, m) : cloneMarks;
-  sessionHistory.set(key, {
-    undo: state.undo.map(toCanon),
-    redo: state.redo.map(toCanon),
-  });
-  while (sessionHistory.size > MAX_HISTORY_PUZZLES) {
-    sessionHistory.delete(sessionHistory.keys().next().value);
-  }
-}
-
 function openPuzzle(idx) {
   const book = state.book;
   if (!book || !book.puzzles.length) return;
   if (board.gesture) board.cancel();
   flushAuto();
-  stashSessionHistory();
+  sessionHistory.stash(state.baseP, state.rotP, state.rotated, state.undo, state.redo);
   idx = Math.max(0, Math.min(Math.trunc(idx) || 0, book.puzzles.length - 1));
   state.idx = idx;
   const raw = book.puzzles[idx];
@@ -847,15 +671,9 @@ function openPuzzle(idx) {
   state.P = state.rotated ? state.rotP : baseP;
   const canonMarks = load(baseP);
   state.marks = state.rotated ? rotateMarksCW(baseP, state.rotP, canonMarks) : canonMarks;
-  const savedHist = sessionHistory.get(puzzleHash(baseP));
-  if (savedHist) {
-    const fromCanon = state.rotated ? (m) => rotateMarksCW(baseP, state.rotP, m) : cloneMarks;
-    state.undo = savedHist.undo.map(fromCanon);
-    state.redo = savedHist.redo.map(fromCanon);
-  } else {
-    state.undo = [];
-    state.redo = [];
-  }
+  const restored = sessionHistory.restore(baseP, state.rotP, state.rotated);
+  state.undo = restored.undo;
+  state.redo = restored.redo;
   state.hint = null;
   state.solved = isSolved(state.P, state.marks.edges);
 
@@ -886,14 +704,11 @@ async function openBook(bookId, idx = 0) {
   if (seq !== openBookSeq) return;
   state.book = { id: entry.id, name: entry.name, puzzles: raw };
   state.rotOverride = null;
-  recordBookSolved(state.book);
+  progress.recordBookSolved(state.book);
   syncBookButton();
   openPuzzle(idx);
 }
 
-async function rememberFileBook(name, text) {
-  return rememberFileBookIn(store, name, text);
-}
 async function restoreFileBook() {
   try {
     const f = await restoreFileBookFrom(store);
@@ -909,7 +724,7 @@ async function init() {
   state.groups = manifest.groups || [];
   await restoreFileBook();
   syncBookButton();
-  syncOfflineUI();
+  offlineUI.syncUI();
   if (!state.books.length) { $('puz-info').textContent = 'No puzzle books found.'; return; }
 
   const params = new URLSearchParams(location.search);
@@ -920,7 +735,7 @@ async function init() {
   if (!known) bookId = manifest.default || state.books[0].id;
   const idx = !known ? 0 : params.has('puzzle') ? +params.get('puzzle') - 1 : (last && last.book === bookId ? last.idx : 0);
   await openBook(bookId, Number.isFinite(idx) ? idx : 0);
-  queueBackgroundSync();
+  offlineUI.queueBackgroundSync();
 }
 
 // ------------------------------------------------------------ UI wiring & modals
@@ -936,129 +751,32 @@ $('turn-btn').addEventListener('click', toggleTurn);
 $('check-btn').addEventListener('click', checkSoFar);
 $('hint-btn').addEventListener('click', () => hint());
 
-const modals = [];
-const modalOpen = () => modals.some(({ modal }) => !modal.classList.contains('modal-hidden'));
-const syncModalInert = () => {
-  const open = modalOpen();
-  for (const child of $('game-container').children) {
-    if (child.id !== 'toast') child.inert = open;
-  }
-};
-function setupModal(modalId, openBtnId, onOpen, returnFocusId = openBtnId) {
-  const modal = $(modalId), openBtn = $(openBtnId);
-  modal.inert = true;
-  modal.setAttribute('aria-hidden', 'true');
-  const close = () => {
-    modal.classList.add('modal-hidden');
-    modal.inert = true;
-    modal.setAttribute('aria-hidden', 'true');
-    syncModalInert();
-    $(returnFocusId).focus();
-  };
-  const open = () => {
-    onOpen?.();
-    modal.inert = false;
-    modal.removeAttribute('aria-hidden');
-    modal.classList.remove('modal-hidden');
-    syncModalInert();
-    modal.querySelector('[data-close]').focus();
-  };
-  openBtn.addEventListener('click', open);
-  modal.querySelector('[data-close]').addEventListener('click', close);
-  modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
-  modals.push({ modal, close });
-  return { open, close };
-}
+const modalManager = createModalManager($('game-container'), $);
 
 // ---- Browse grid
 function renderBrowse() {
-  const book = state.book;
-  if (!book) return;
-  const solved = solvedSet();
-  const grid = $('browse-grid');
-  grid.textContent = '';
-  const doneCount = book.puzzles.filter((P) => isPuzzleSolved(P, solved)).length;
-  $('browse-summary').textContent = `${book.name}: ${doneCount} of ${book.puzzles.length} solved`;
-
-  const TIER_ORDER = ['Beginner', 'Medium', 'Hard', 'Expert', 'Expert+ (beyond hints)'];
-  const tierLabel = (P) => (beyondHints(P) ? 'Expert+ (beyond hints)' : P.tier);
-  const inOrder = (vals) => new Set(vals).size > 1 && vals.every((v, i) => i === 0 || v >= vals[i - 1]);
-  const mainArea = book.puzzles.length ? book.puzzles[0].rows * book.puzzles[0].cols : 0;
-  const mainPuzzles = book.puzzles.filter((P) => P.rows * P.cols === mainArea);
-  const tailPuzzles = book.puzzles.slice(mainPuzzles.length);
-  const hasOversizedTail = mainPuzzles.length > 0 && tailPuzzles.length > 0
-    && mainPuzzles.every((P, idx) => book.puzzles[idx] === P)
-    && tailPuzzles.every((P) => P.rows * P.cols > mainArea)
-    && mainPuzzles.every((P) => P.tier)
-    && inOrder(mainPuzzles.map((P) => TIER_ORDER.indexOf(tierLabel(P))));
-  const byTier = !hasOversizedTail && book.puzzles.every((P) => P.tier) && inOrder(book.puzzles.map((P) => TIER_ORDER.indexOf(tierLabel(P))));
-  const bySize = !hasOversizedTail && !byTier && inOrder(book.puzzles.map((P) => P.rows * P.cols));
-  const section = (P) => (
-    hasOversizedTail ? (P.rows * P.cols > mainArea ? `Bonus · ${P.cols}×${P.rows}` : tierLabel(P))
-      : byTier ? tierLabel(P)
-      : bySize ? `${P.cols}×${P.rows}`
-      : null
-  );
-
-  let current = null;
-  const sectionNodes = [];
-  const tileNodes = [];
-  book.puzzles.forEach((P, i) => {
-    const sec = section(P);
-    if (sec && sec !== current) {
-      current = sec;
-      const head = document.createElement('div');
-      head.className = 'browse-section-header';
-      head.innerHTML = '<span class="browse-section-name"></span>';
-      head.firstChild.textContent = sec;
-      grid.append(head);
-      sectionNodes.push({ label: sec, el: head });
-    }
-    const done = isPuzzleSolved(P, solved), started = !done && hasSave(P);
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'browse-tile' + (done ? ' bt-solved' : started ? ' bt-in-progress' : '') + (i === state.idx ? ' bt-current' : '');
-    b.textContent = i + 1;
-    const what = `${P.name} · ${P.cols}×${P.rows}${P.tier ? ' · ' + P.tier : ''}`;
-    b.title = what;
-    b.setAttribute('aria-label', `Puzzle ${i + 1}, ${what}${done ? ' (solved)' : started ? ' (in progress)' : ''}`);
-    b.addEventListener('click', () => { browseModal.close(); openPuzzle(i); });
-    grid.append(b);
-    tileNodes.push(b);
+  if (!state.book) return;
+  renderBrowseDom({
+    book: state.book,
+    currentIdx: state.idx,
+    solved: progress.solvedSet(),
+    hasSave: progress.hasSave,
+    grid: $('browse-grid'),
+    summary: $('browse-summary'),
+    jumps: $('browse-jumps'),
+    onPick: (i) => { browseModal.close(); openPuzzle(i); },
   });
-
-  const jumps = $('browse-jumps');
-  jumps.textContent = '';
-  const jumpTargets = [];
-  if (sectionNodes.length > 1 && book.puzzles.length > 60) {
-    for (const s of sectionNodes) jumpTargets.push({ label: s.label.replace(' (beyond hints)', ''), el: s.el });
-  } else if (book.puzzles.length > 100) {
-    const step = book.puzzles.length > 600 ? 200 : 100;
-    for (let k = 0; k < book.puzzles.length; k += step) {
-      jumpTargets.push({ label: `${k + 1}–${Math.min(book.puzzles.length, k + step)}`, el: tileNodes[k] });
-    }
-  }
-  jumps.hidden = jumpTargets.length < 2;
-  for (const jt of jumpTargets) {
-    const pill = document.createElement('button');
-    pill.type = 'button';
-    pill.className = 'browse-jump-pill';
-    pill.textContent = jt.label;
-    pill.addEventListener('click', () => jt.el.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-    jumps.append(pill);
-  }
-  requestAnimationFrame(() => grid.querySelector('.bt-current')?.scrollIntoView({ block: 'nearest' }));
 }
 
-const browseModal = setupModal('browse-modal', 'browse-btn', renderBrowse);
+const browseModal = modalManager.setupModal('browse-modal', 'browse-btn', renderBrowse);
 $('browse-jump-btn').addEventListener('click', () => {
-  const solved = solvedSet();
+  const solved = progress.solvedSet();
   const next = state.book && state.book.puzzles.findIndex((P) => !isPuzzleSolved(P, solved));
   browseModal.close();
   if (next >= 0) openPuzzle(next); else toast('You have solved every puzzle in this book!');
 });
 
-// ---- Book picker (never loads unopened books; uses manifest counts + saved solved counts)
+// ---- Book picker
 function syncBookButton() {
   const btn = $('book-btn');
   btn.textContent = '';
@@ -1072,156 +790,51 @@ function syncBookButton() {
 
 function renderBookPicker(path = []) {
   const body = $('bp-body');
-  body.textContent = '';
-  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-  const groups = [...state.groups];
-  const listed = state.books.filter((b) => !b.hidden);
-  const bookPath = (b) => {
-    const p = [b.group || 'Your files'];
-    if (Array.isArray(b.sub)) p.push(...b.sub.filter(Boolean));
-    else if (b.sub) p.push(b.sub);
-    if (b.sub2) p.push(b.sub2);
-    return p;
-  };
-  for (const b of listed) {
-    const g = b.group || 'Your files';
-    if (!groups.some((x) => x.name === g)) groups.push({ name: g, icon: '📂' });
-  }
-  const isCurrent = (b) => !!state.book && b.id === state.book.id;
-  const solvedCounts = bookSolvedMap();
-  const countText = (b) => {
-    const total = b.count ?? (b.puzzles ? b.puzzles.length : null);
-    const rawDone = solvedCounts[b.id] || 0;
-    const done = total !== null ? Math.min(rawDone, total) : rawDone;
-    return { text: total === null ? '' : done ? `${done} / ${total} solved` : `${total} puzzles`, done: total !== null && done > 0 && done >= total };
-  };
-  const pick = (b) => { bookModal.close(); if (!isCurrent(b)) openBook(b.id, 0); };
-  const show = (nextPath) => {
-    renderBookPicker(nextPath);
-    const box = body.closest('.modal-box');
-    if (box) box.scrollTop = 0;
-    body.querySelector('.bp-back, .bp-card, .bp-book')?.focus();
-  };
-
-  const card = (icon, name, blurb, meta, current, onClick) => {
-    const node = el('button', 'bp-card' + (current ? ' bp-current' : ''));
-    node.type = 'button';
-    if (current) node.setAttribute('aria-current', 'true');
-    node.append(el('span', 'bp-card-icon', icon || '📖'), el('span', 'bp-card-name', name));
-    if (blurb) node.append(el('span', 'bp-card-blurb', blurb));
-    if (meta) node.append(el('span', 'bp-card-meta', meta));
-    node.addEventListener('click', onClick);
-    return node;
-  };
-  const header = (title, blurb, backLabel, onBack) => {
-    if (onBack) { const back = el('button', 'bp-back', backLabel); back.type = 'button'; back.addEventListener('click', onBack); body.append(back); }
-    body.append(el('h3', 'bp-title', title));
-    if (blurb) body.append(el('p', 'bp-blurb', blurb));
-  };
-  const bookList = (books) => {
-    const list = el('div', 'bp-list');
-    for (const b of books) {
-      const node = el('button', 'bp-book' + (isCurrent(b) ? ' bp-current' : ''));
-      node.type = 'button';
-      if (isCurrent(b)) node.setAttribute('aria-current', 'true');
-      const text = el('span', 'bp-book-text');
-      text.append(el('span', 'bp-book-title', b.label || b.name));
-      if (b.blurb) text.append(el('span', 'bp-book-blurb', b.blurb));
-      const c = countText(b), count = el('span', 'bp-count', c.text);
-      count.classList.toggle('bp-count-done', c.done);
-      node.append(text, count);
-      node.addEventListener('click', () => pick(b));
-      list.append(node);
-    }
-    body.append(list);
-  };
-  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-
-  if (!path.length) {
-    const grid = el('div', 'bp-cards');
-    for (const g of groups) {
-      const books = listed.filter((b) => bookPath(b)[0] === g.name);
-      if (!books.length) continue;
-      const only = books.length === 1 ? books[0] : null;
-      grid.append(card(g.icon, g.name, g.blurb || (only && (only.blurb || only.name)), only ? countText(only).text : plural(books.length, 'book'),
-        books.some(isCurrent), () => (only ? pick(only) : show([g.name]))));
-    }
-    body.append(grid);
-    return;
-  }
-
-  // Walk the metadata tree along `path`, transparently unwrapping any single-child-only wrapper levels
-  // (e.g. Castle Wall -> Classic -> {7×7, 10×10, 12×12, 10×16} while Classic is its only subcategory).
-  const rootGroup = groups.find((g) => g.name === path[0]);
-  if (!rootGroup) { show([]); return; }
-  const inspectNode = (p) => {
-    const d = p.length;
-    let m = rootGroup;
-    for (let i = 1; i < d; i++) m = m?.subs?.[p[i]] || {};
-    const books = listed.filter((b) => {
-      const bp = bookPath(b);
-      if (bp.length < d) return false;
-      for (let i = 0; i < d; i++) if (bp[i] !== p[i]) return false;
-      return true;
-    });
-    const children = [];
-    for (const k of (m?.subs ? Object.keys(m.subs) : [])) {
-      if (books.some((b) => bookPath(b)[d] === k)) children.push(k);
-    }
-    for (const b of books) {
-      const k = bookPath(b)[d];
-      if (k && !children.includes(k)) children.push(k);
-    }
-    const direct = books.filter((b) => bookPath(b).length === d);
-    return { meta: m, books, children, direct };
-  };
-
-  const origNode = inspectNode(path);
-  const effPath = path.slice();
-  let node = origNode;
-  while (node.children.length === 1 && !node.direct.length) {
-    effPath.push(node.children[0]);
-    node = inspectNode(effPath);
-  }
-  let backPath = path.slice(0, -1);
-  while (backPath.length >= 2) {
-    const parent = inspectNode(backPath.slice(0, -1));
-    if (parent.children.length === 1 && !parent.direct.length) backPath = backPath.slice(0, -1);
-    else break;
-  }
-
-  const title = !backPath.length ? path[0] : `${backPath[backPath.length - 1]} · ${path[path.length - 1]}`;
-  const backLabel = !backPath.length ? '← All books' : `← ${backPath[backPath.length - 1]}`;
-  header(title, origNode.meta?.blurb, backLabel, () => show(backPath));
-
-  if (!node.children.length) {
-    bookList(node.books);
-    return;
-  }
-
-  const effDepth = effPath.length;
-  const grid = el('div', 'bp-cards');
-  for (const name of node.children) {
-    const subBooks = node.books.filter((b) => bookPath(b)[effDepth] === name);
-    const info = node.meta?.subs?.[name] || {};
-    const only = subBooks.length === 1 ? subBooks[0] : null;
-    grid.append(card(info.icon || node.meta?.icon || rootGroup.icon, name, info.blurb || (only && only.blurb),
-      only ? countText(only).text : plural(subBooks.length, 'book'),
-      subBooks.some(isCurrent), () => (only ? pick(only) : show([...effPath, name]))));
-  }
-  body.append(grid);
-  if (node.direct.length) bookList(node.direct);
+  renderBookPickerDom({
+    body,
+    groups: state.groups,
+    books: state.books,
+    path,
+    solvedCounts: progress.bookSolvedMap(),
+    currentBookId: state.book ? state.book.id : null,
+    onPick: (b) => {
+      bookModal.close();
+      if (!state.book || b.id !== state.book.id) openBook(b.id, 0);
+    },
+    onNavigate: (nextPath) => {
+      renderBookPicker(nextPath);
+      const box = body.closest('.modal-box');
+      if (box) box.scrollTop = 0;
+      body.querySelector('.bp-back, .bp-card, .bp-book')?.focus();
+    },
+  });
 }
-const bookModal = setupModal('book-modal', 'book-btn', () => renderBookPicker([]));
+const bookModal = modalManager.setupModal('book-modal', 'book-btn', () => renderBookPicker([]));
 
-// ---- Settings, palettes, help, print
+// ---- Offline play UI
+const offlineUI = createOfflineUI({
+  toggle: $('setting-offline'),
+  desc: $('offline-desc'),
+  actions: $('offline-actions'),
+  refreshBtn: $('offline-refresh-btn'),
+  getBooks: () => state.books,
+  setManifest: (manifest) => {
+    const customBooks = state.books.filter((b) => !b.file);
+    state.books = [...manifest.books, ...customBooks];
+    if (Array.isArray(manifest.groups)) state.groups = manifest.groups;
+  },
+  toast,
+});
+
+// ---- Settings, palettes, help, backup, print
 const clearBtn = $('clear-saves-btn');
 const disarmClear = () => { clearBtn.classList.remove('danger-btn--confirm'); clearBtn.textContent = 'Clear saves'; };
-const settingsModal = setupModal('settings-modal', 'settings-btn', () => {
+const settingsModal = modalManager.setupModal('settings-modal', 'settings-btn', () => {
   $('setting-dark-mode').checked = document.documentElement.dataset.theme === 'dark';
   disarmClear();
-  syncOfflineUI();
+  offlineUI.syncUI();
 });
+
 function renderHelpModal() {
   const model = buildHelpModel(state.P);
 
@@ -1250,7 +863,7 @@ function renderHelpModal() {
   const link = $('help-guide-link');
   if (link) link.setAttribute('href', model.guideHref);
 }
-const helpModal = setupModal('help-modal', 'help-btn', renderHelpModal);
+const helpModal = modalManager.setupModal('help-modal', 'help-btn', renderHelpModal);
 // Don't auto-open help if deep-linking directly to a puzzle (e.g. from docs/how_to_solve.md or armory)
 if (!store.get('loops_seenHelp') && !new URLSearchParams(location.search).has('book')) {
   store.set('loops_seenHelp', '1');
@@ -1377,11 +990,7 @@ clearBtn.addEventListener('click', () => {
     return;
   }
   autoGrace.cancel();
-  try {
-    Object.keys(localStorage)
-      .filter((k) => k.startsWith('loops_save_') || k === 'loops_solved' || k === 'loops_book_solved')
-      .forEach((k) => localStorage.removeItem(k));
-  } catch { /* ignore */ }
+  progress.clearAllProgress();
   sessionHistory.clear();
   state.undo = [];
   state.redo = [];
@@ -1390,193 +999,22 @@ clearBtn.addEventListener('click', () => {
   toast('Saved progress cleared.');
 });
 
-$('export-progress-btn').addEventListener('click', () => {
-  const data = exportProgress(store);
-  const stamp = data.exportedAt.slice(0, 10);
-  const blob = new Blob([JSON.stringify(data, null, 2) + '\n'], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `loops-progress-${stamp}.json`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  toast(`Exported ${data.solved.length} solved and ${Object.keys(data.saves).length} saved puzzle${Object.keys(data.saves).length === 1 ? '' : 's'}.`);
-});
-
-$('import-progress-btn').addEventListener('click', () => $('progress-file').click());
-$('progress-file').addEventListener('change', async (e) => {
-  const f = e.target.files[0];
-  e.target.value = '';
-  if (!f) return;
-  let res;
-  try {
-    const text = await f.text();
-    res = importProgress(store, text, { mode: 'merge', onFull: onStorageFull });
-  } catch (err) {
-    toast(err?.message || 'Could not import that backup file.');
-    return;
-  }
-  for (const loaded of state.loaded.values()) recordBookSolved(loaded);
-  if (state.book) recordBookSolved(state.book);
-  sessionHistory.clear();
-  if (state.P) openPuzzle(state.idx);
-  const parts = [];
-  if (res.solvedAdded) parts.push(`+${res.solvedAdded} solved`);
-  const savesChanged = res.savesAdded + res.savesUpdated;
-  if (savesChanged) parts.push(`${savesChanged} save${savesChanged === 1 ? '' : 's'}`);
-  const summary = parts.length ? `Imported progress (${parts.join(', ')}).` : 'Backup imported — everything was already up to date.';
-  toast(res.failed ? `${summary} Some saves could not fit in browser storage.` : summary);
+wireBackupButtons({
+  exportBtn: $('export-progress-btn'),
+  importBtn: $('import-progress-btn'),
+  fileInput: $('progress-file'),
+  store,
+  onFull: onStorageFull,
+  onImported: () => {
+    for (const [id, puzzles] of state.loaded.entries()) progress.recordBookSolved({ id, puzzles });
+    if (state.book) progress.recordBookSolved(state.book);
+    sessionHistory.clear();
+    if (state.P) openPuzzle(state.idx);
+  },
+  toast,
 });
 
 $('csv-btn').addEventListener('click', () => $('csv-file').click());
-
-// ---- Offline play (opt-in service worker)
-const offlineToggle = $('setting-offline');
-const offlineDesc = $('offline-desc');
-const offlineActions = $('offline-actions');
-const offlineRefreshBtn = $('offline-refresh-btn');
-let offlineAbort = null;
-let offlineQueue = Promise.resolve();
-let offlineBusy = false;
-let offlineSeq = 0;
-let offlineUiSeq = 0;
-
-function renderOfflineStatus(status) {
-  const count = status.total ? `all ${status.total} puzzle books` : 'all puzzle books';
-  if (!status.supported) {
-    offlineToggle.checked = false;
-    offlineToggle.disabled = true;
-    offlineActions.hidden = true;
-    offlineDesc.textContent = 'Unavailable in this browser or private window';
-    return;
-  }
-  offlineToggle.disabled = false;
-  offlineToggle.checked = status.enabled;
-  offlineActions.hidden = !status.enabled;
-  offlineRefreshBtn.disabled = offlineBusy || navigator.onLine === false;
-  if (!status.enabled) {
-    offlineDesc.textContent = `Save the app and ${count} (~7 MB download, ~25 MB stored) to play without internet`;
-  } else if (status.total === 0) {
-    offlineDesc.textContent = 'Ready offline';
-  } else if (status.cached >= status.total) {
-    offlineDesc.textContent = `Ready offline — all ${status.total} books saved`;
-  } else {
-    offlineDesc.textContent = `${status.cached} of ${status.total} books saved — connect to finish downloading`;
-  }
-}
-
-async function syncOfflineUI() {
-  if (offlineBusy) return;
-  const opSeq = offlineSeq;
-  const uiSeq = ++offlineUiSeq;
-  const status = await getOfflineStatus(state.books);
-  if (offlineBusy || opSeq !== offlineSeq || uiSeq !== offlineUiSeq) return;
-  renderOfflineStatus(status);
-}
-
-function queueOfflineOp(fn) {
-  const seq = ++offlineSeq;
-  if (offlineAbort) offlineAbort.abort();
-  const ctrl = new AbortController();
-  offlineAbort = ctrl;
-  const run = offlineQueue.catch(() => {}).then(() => {
-    if (seq !== offlineSeq || ctrl.signal.aborted) return null;
-    return fn(ctrl.signal, seq);
-  });
-  offlineQueue = run.catch(() => {});
-  return run;
-}
-
-async function refreshManifestBooks(signal) {
-  try {
-    const res = await fetch(new Request('data/manifest.json', { cache: 'reload' }), { signal });
-    if (!res.ok) return;
-    const manifest = await res.json();
-    if (!Array.isArray(manifest.books) || !manifest.books.length) return;
-    const customBooks = state.books.filter((b) => !b.file);
-    state.books = [...manifest.books, ...customBooks];
-    if (Array.isArray(manifest.groups)) state.groups = manifest.groups;
-  } catch { /* keep current manifest */ }
-}
-
-function runOfflineSync(force) {
-  if (!isOfflineSupported()) return;
-  queueOfflineOp(async (signal, seq) => {
-    offlineBusy = true;
-    offlineToggle.checked = true;
-    offlineActions.hidden = false;
-    offlineRefreshBtn.disabled = true;
-    const verb = force ? 'Updating offline copy' : 'Downloading books';
-    offlineDesc.textContent = force ? 'Updating offline copy…' : 'Setting up offline play…';
-
-    let res = null;
-    let failed = false;
-    try {
-      if (force || !state.books.some((b) => b.file)) await refreshManifestBooks(signal);
-      if (signal.aborted) return;
-      res = await enableOffline(state.books, {
-        force,
-        signal,
-        onProgress: (done, total) => {
-          if (signal.aborted) return;
-          offlineDesc.textContent = total ? `${verb}… ${done} / ${total}` : `${verb}…`;
-        },
-      });
-    } catch {
-      failed = true;
-    } finally {
-      if (seq === offlineSeq) offlineBusy = false;
-    }
-
-    if (signal.aborted || seq !== offlineSeq) return;
-    await syncOfflineUI();
-    if (failed) {
-      toast(force ? 'Could not update offline copy.' : 'Could not enable offline play.');
-    } else if (force) {
-      toast(res?.ok ? 'Offline copy updated.' : 'Some files could not be updated.');
-    }
-  });
-}
-
-function queueBackgroundSync() {
-  if (offlineBusy || !state.books.length || !isOfflineSupported() || navigator.onLine === false) return;
-  queueOfflineOp(async (signal, seq) => {
-    const res = await syncMissingBooks(state.books, { signal });
-    if (res && !signal.aborted && seq === offlineSeq) await syncOfflineUI();
-  });
-}
-
-offlineToggle.addEventListener('change', () => {
-  if (offlineToggle.checked) {
-    runOfflineSync(false);
-    return;
-  }
-  queueOfflineOp(async (signal, seq) => {
-    offlineBusy = true;
-    offlineRefreshBtn.disabled = true;
-    offlineActions.hidden = true;
-    offlineDesc.textContent = 'Removing offline copy…';
-    try {
-      await disableOffline();
-    } finally {
-      if (seq === offlineSeq) offlineBusy = false;
-    }
-    if (!signal.aborted && seq === offlineSeq) await syncOfflineUI();
-  });
-});
-
-offlineRefreshBtn.addEventListener('click', () => {
-  if (navigator.onLine === false) {
-    toast('Connect to the internet to update your offline copy.');
-    return;
-  }
-  runOfflineSync(true);
-});
-
-window.addEventListener('online', () => { syncOfflineUI(); queueBackgroundSync(); });
-window.addEventListener('offline', () => { syncOfflineUI(); });
 $('csv-file').addEventListener('change', async (e) => {
   const f = e.target.files[0];
   e.target.value = '';
@@ -1591,7 +1029,7 @@ $('csv-file').addEventListener('change', async (e) => {
     return;
   }
   if (!puzzles.length) { toast('No puzzles found in that file.'); return; }
-  const remembered = await rememberFileBook(f.name, text);
+  const remembered = await rememberFileBookIn(store, f.name, text);
   const id = `file:${f.name}`;
   state.books = state.books.filter((b) => b.id !== id);
   state.books.push({ id, name: f.name, puzzles, count: puzzles.length });
@@ -1600,82 +1038,19 @@ $('csv-file').addEventListener('change', async (e) => {
   if (!remembered.saved) toast(`Loaded "${f.name}" for this session only (browser storage unavailable).`);
 });
 
-// ---- Print booklet modal
-const endBookletPrint = () => {
-  document.body.classList.remove('printing-booklet');
-  $('print-root')?.replaceChildren();
-};
-window.addEventListener('afterprint', endBookletPrint);
-matchMedia('print').addEventListener?.('change', (e) => { if (!e.matches) endBookletPrint(); });
-const printSolution = (P) => {
-  if (!P.solution) return null;
-  const C = P.N ? P : compile(P);
-  return decodeSolution(C, C.solution);
-};
-
-function setupPrint() {
-  const sel = $('print-selection'), sizeSel = $('print-size'), keyBox = $('print-answer-key');
-  const err = $('print-error'), summary = $('print-summary'), go = $('print-go-btn');
-  const savedSize = store.get('loops_printSize');
-  if ([...sizeSel.options].some((o) => o.value === savedSize)) sizeSel.value = savedSize;
-  keyBox.checked = store.get('loops_printKey') !== '0';
-
-  const update = () => {
-    const puzzles = state.book ? state.book.puzzles : [];
-    const { ids, error } = parseSelection(sel.value, puzzles.length);
-    err.hidden = !error;
-    err.textContent = error ?? '';
-    go.disabled = Boolean(error);
-    if (error) { summary.textContent = ''; return null; }
-    const size = sizeSel.value;
-    const keyIds = keyBox.checked ? ids.filter((id) => puzzles[id - 1].solution) : [];
-    const plan = planPrint({ puzzles, ids, keyIds, size });
-    const pages = (n) => `${n} page${n === 1 ? '' : 's'}`;
-    summary.textContent = `${ids.length} puzzle${ids.length === 1 ? '' : 's'}, ${plan.perPage} per page: ${pages(plan.puzzlePages)}`
-      + (plan.keyPages ? ` + ${pages(plan.keyPages)} of answers (${plan.keyPerPage} per page).` : '.');
-    return { ids, puzzles, size };
-  };
-
-  setupModal('print-modal', 'print-btn', () => {
-    settingsModal.close();
-    const total = state.book ? state.book.puzzles.length : 0;
-    $('print-book-name').textContent = state.book ? state.book.name : '';
-    $('print-book-total').textContent = total;
-    const from = state.idx + 1, to = Math.min(total, state.idx + 10);
-    sel.value = total <= 1 ? '1' : (from === to ? String(from) : `${from}-${to}`);
-    update();
-    if (matchMedia('(pointer: fine)').matches) setTimeout(() => { sel.focus(); sel.select(); }, 0);
-  }, 'settings-btn');
-
-  sel.addEventListener('input', update);
-  sizeSel.addEventListener('change', () => { store.set('loops_printSize', sizeSel.value); update(); });
-  keyBox.addEventListener('change', () => { store.set('loops_printKey', keyBox.checked ? '1' : '0'); update(); });
-  go.addEventListener('click', () => {
-    const r = update();
-    if (!r) return;
-    for (const id of r.ids) {
-      const p = r.puzzles[id - 1];
-      if (p && !p.N) r.puzzles[id - 1] = compile(p);
-    }
-    buildPrintRoot({
-      book: { title: state.book.name },
-      puzzles: r.puzzles,
-      ids: r.ids,
-      size: r.size,
-      includeKey: keyBox.checked,
-      solutionOf: printSolution,
-    });
-    document.body.classList.add('printing-booklet');
-    window.print();
-  });
-}
-setupPrint();
+wirePrintModal({
+  getById: $,
+  modalManager,
+  settingsModal,
+  store,
+  getBook: () => state.book,
+  getIdx: () => state.idx,
+});
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (board.gesture) { board.cancel(); return; }
-    const openModal = modals.find(({ modal }) => !modal.classList.contains('modal-hidden'));
-    if (openModal) { openModal.close(); return; }
+    if (modalManager.closeTop()) return;
     const toastEl = $('toast');
     if ((state.hint && state.hint.visible) || (!toastEl.hidden && !toastEl.classList.contains('ghost'))) {
       dismissToast();
@@ -1683,7 +1058,7 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
-  if (modalOpen() || board.gesture) return;
+  if (modalManager.isOpen() || board.gesture) return;
   const mod = e.metaKey || e.ctrlKey;
   if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
   else if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }

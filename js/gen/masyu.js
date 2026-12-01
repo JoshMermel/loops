@@ -167,7 +167,7 @@ export function maskPoints(layout, rows, cols) {
  * (all dots present, none elsewhere) via guided W<->B hill-climbing toward uniqueness.
  */
 export function generateMaskPuzzle({
-  rows, cols, pts, rand, deadline, maxTierIdx, targetTier, wantUnsolved, allowUnsolved, verifyMaxNodes, name, minLoopCells,
+  rows, cols, pts, rand, deadline, maxAttempts = Infinity, maxTierIdx, targetTier, wantUnsolved, allowUnsolved, verifyMaxNodes, name, minLoopCells,
 }) {
   const K = pts.length;
   if (K < 4) return null;
@@ -211,7 +211,7 @@ export function generateMaskPuzzle({
   };
   const stepNodeCap = K <= 16 ? 8000 : K <= 20 ? 12000 : 16000;
 
-  while (Date.now() < deadline) {
+  for (let attempt = 0; attempt < maxAttempts && Date.now() < deadline; attempt++) {
     const pW = 0.36 + 0.28 * rand();
     const types = pts.map(() => (rand() < pW ? 'W' : 'B'));
     for (let i = 0; i < K; i++) {
@@ -277,7 +277,7 @@ export function generateMaskPuzzle({
  *   - 'full-swiss': zero circles, mixed givens on a bipartite-balanced Swiss cheese cutout board.
  */
 export function generateFullBoardPuzzle({
-  rows, cols, style, layout = 'none', voids = null, rand, deadline, maxTierIdx, effectiveMaxTier, targetTier,
+  rows, cols, style, layout = 'none', voids = null, rand, deadline, maxAttempts = Infinity, maxTierIdx, effectiveMaxTier, targetTier,
   wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name,
 }) {
   const hasExplicitVoids = Boolean(voids && voids.length > 0);
@@ -293,7 +293,7 @@ export function generateFullBoardPuzzle({
   const baseEmpty = !isSwiss ? compile({ name: 'ef', rows, cols, clues: [], fullBoard: true }) : null;
   const symEm = (symLayout && baseEmpty) ? symEdgeMapFor(baseEmpty, symLayout) : null;
 
-  while (Date.now() < deadline) {
+  for (let attempt = 0; attempt < maxAttempts && Date.now() < deadline; attempt++) {
     const useVoids = isSwiss
       ? (hasExplicitVoids ? voids : swissCheeseVoids(rows, cols, rand, { balanced: true }))
       : [];
@@ -536,14 +536,14 @@ export function generateFullBoardPuzzle({
  * Generate one verified, rated Shaped / Cutout Masyu puzzle for explicit `voids` (or named shape / swiss-cheese).
  */
 export function generateShapedPuzzle({
-  rows, cols, voids, style, rand, deadline, maxTierIdx, effectiveMaxTier, targetTier,
+  rows, cols, voids, style, rand, deadline, maxAttempts = Infinity, maxTierIdx, effectiveMaxTier, targetTier,
   wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name, minFill,
 }) {
   const baseGrid = compile({ name: 'sh_empty', rows, cols, voids, clues: [] });
   const minLoopCells = Math.max(10, Math.floor(baseGrid.activeCount * (minFill ?? 0.58)));
   const pruneNodeCap = baseGrid.activeCount <= 64 ? 15000 : 25000;
 
-  while (Date.now() < deadline) {
+  for (let attempt = 0; attempt < maxAttempts && Date.now() < deadline; attempt++) {
     // 1. Build and anneal a shaped loop until all allowed clues uniquely determine it
     const init = randomShapedLoop(baseGrid, rand, { targetFill: 0.45 + 0.25 * rand() });
     if (!init.valid) continue;
@@ -703,7 +703,7 @@ export function generateShapedPuzzle({
  * Generate one verified, rated classic Masyu / Gray / White / Black / Sparse puzzle.
  */
 export function generateMasyuPuzzle({
-  rows, cols, style, layout, rand, deadline, maxTierIdx, effectiveMaxTier, targetTier,
+  rows, cols, style, layout, rand, deadline, maxAttempts = Infinity, maxTierIdx, effectiveMaxTier, targetTier,
   wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, keepFrac, verifyMaxNodes,
   name, minFill, minLoopCells, reqQuadFill, reqQuadClues,
 }) {
@@ -712,7 +712,7 @@ export function generateMasyuPuzzle({
   const pairedStrip = layout === 'rot180' || layout === 'mirror' || layout === 'transpose' || layout === 'rot90'
     || layout === 'yinyang' || layout === 'yinyang-mirror' || layout === 'yinyang-transpose';
 
-  while (Date.now() < deadline) {
+  for (let attempt = 0; attempt < maxAttempts && Date.now() < deadline; attempt++) {
     const base = tightLoop(rows, cols, rand, {
       style: (style === 'white' || style === 'black' || style === 'gray-all') ? style : 'balanced',
       layout,

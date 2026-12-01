@@ -1,0 +1,195 @@
+// Modal focus/inert management, booklet print dialog controller, and backup/clear-saves helpers.
+import { compile, decodeSolution } from './logic.js';
+import { parseSelection, planPrint, buildPrintRoot } from './print.js';
+import { exportProgress, importProgress } from './storage.js';
+
+export function createModalManager(containerEl, getById = (id) => document.getElementById(id)) {
+  const modals = [];
+  const isOpen = () => modals.some(({ modal }) => !modal.classList.contains('modal-hidden'));
+
+  const syncInert = () => {
+    const open = isOpen();
+    for (const child of containerEl.children) {
+      if (child.id !== 'toast') child.inert = open;
+    }
+  };
+
+  function setupModal(modalId, openBtnId, onOpen, returnFocusId = openBtnId) {
+    const modal = getById(modalId);
+    const openBtn = getById(openBtnId);
+    modal.inert = true;
+    modal.setAttribute('aria-hidden', 'true');
+    const close = () => {
+      modal.classList.add('modal-hidden');
+      modal.inert = true;
+      modal.setAttribute('aria-hidden', 'true');
+      syncInert();
+      getById(returnFocusId)?.focus();
+    };
+    const open = () => {
+      onOpen?.();
+      modal.inert = false;
+      modal.removeAttribute('aria-hidden');
+      modal.classList.remove('modal-hidden');
+      syncInert();
+      modal.querySelector('[data-close]')?.focus();
+    };
+    openBtn.addEventListener('click', open);
+    modal.querySelector('[data-close]')?.addEventListener('click', close);
+    modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+    modals.push({ modal, close });
+    return { open, close };
+  }
+
+  function closeTop() {
+    const openModal = modals.find(({ modal }) => !modal.classList.contains('modal-hidden'));
+    if (!openModal) return false;
+    openModal.close();
+    return true;
+  }
+
+  return { setupModal, isOpen, closeTop, syncInert };
+}
+
+export function formatImportSummary(res) {
+  const parts = [];
+  if (res.solvedAdded) parts.push(`+${res.solvedAdded} solved`);
+  const savesChanged = res.savesAdded + res.savesUpdated;
+  if (savesChanged) parts.push(`${savesChanged} save${savesChanged === 1 ? '' : 's'}`);
+  const summary = parts.length ? `Imported progress (${parts.join(', ')}).` : 'Backup imported — everything was already up to date.';
+  return res.failed ? `${summary} Some saves could not fit in browser storage.` : summary;
+}
+
+export function wirePrintModal({
+  getById = (id) => document.getElementById(id),
+  modalManager,
+  settingsModal,
+  store,
+  getBook,
+  getIdx,
+  win = typeof window !== 'undefined' ? window : null,
+  doc = typeof document !== 'undefined' ? document : null,
+}) {
+  const endBookletPrint = () => {
+    doc?.body?.classList.remove('printing-booklet');
+    getById('print-root')?.replaceChildren();
+  };
+  win?.addEventListener?.('afterprint', endBookletPrint);
+  win?.matchMedia?.('print')?.addEventListener?.('change', (e) => { if (!e.matches) endBookletPrint(); });
+
+  const printSolution = (P) => {
+    if (!P.solution) return null;
+    const C = P.N ? P : compile(P);
+    return decodeSolution(C, C.solution);
+  };
+
+  const sel = getById('print-selection');
+  const sizeSel = getById('print-size');
+  const keyBox = getById('print-answer-key');
+  const err = getById('print-error');
+  const summary = getById('print-summary');
+  const go = getById('print-go-btn');
+
+  const savedSize = store.get('loops_printSize');
+  if ([...sizeSel.options].some((o) => o.value === savedSize)) sizeSel.value = savedSize;
+  keyBox.checked = store.get('loops_printKey') !== '0';
+
+  const update = () => {
+    const book = getBook();
+    const puzzles = book ? book.puzzles : [];
+    const { ids, error } = parseSelection(sel.value, puzzles.length);
+    err.hidden = !error;
+    err.textContent = error ?? '';
+    go.disabled = Boolean(error);
+    if (error) { summary.textContent = ''; return null; }
+    const size = sizeSel.value;
+    const keyIds = keyBox.checked ? ids.filter((id) => puzzles[id - 1].solution) : [];
+    const plan = planPrint({ puzzles, ids, keyIds, size });
+    const pages = (n) => `${n} page${n === 1 ? '' : 's'}`;
+    summary.textContent = `${ids.length} puzzle${ids.length === 1 ? '' : 's'}, ${plan.perPage} per page: ${pages(plan.puzzlePages)}`
+      + (plan.keyPages ? ` + ${pages(plan.keyPages)} of answers (${plan.keyPerPage} per page).` : '.');
+    return { ids, puzzles, size };
+  };
+
+  const modal = modalManager.setupModal('print-modal', 'print-btn', () => {
+    settingsModal.close();
+    const book = getBook();
+    const idx = getIdx();
+    const total = book ? book.puzzles.length : 0;
+    getById('print-book-name').textContent = book ? book.name : '';
+    getById('print-book-total').textContent = total;
+    const from = idx + 1, to = Math.min(total, idx + 10);
+    sel.value = total <= 1 ? '1' : (from === to ? String(from) : `${from}-${to}`);
+    update();
+    if (win?.matchMedia?.('(pointer: fine)')?.matches) setTimeout(() => { sel.focus(); sel.select(); }, 0);
+  }, 'settings-btn');
+
+  sel.addEventListener('input', update);
+  sizeSel.addEventListener('change', () => { store.set('loops_printSize', sizeSel.value); update(); });
+  keyBox.addEventListener('change', () => { store.set('loops_printKey', keyBox.checked ? '1' : '0'); update(); });
+  go.addEventListener('click', () => {
+    const r = update();
+    if (!r) return;
+    for (const id of r.ids) {
+      const p = r.puzzles[id - 1];
+      if (p && !p.N) r.puzzles[id - 1] = compile(p);
+    }
+    buildPrintRoot({
+      book: { title: getBook().name },
+      puzzles: r.puzzles,
+      ids: r.ids,
+      size: r.size,
+      includeKey: keyBox.checked,
+      solutionOf: printSolution,
+    });
+    doc?.body?.classList.add('printing-booklet');
+    win?.print?.();
+  });
+
+  return { modal, update, endBookletPrint };
+}
+
+export function wireBackupButtons({
+  exportBtn,
+  importBtn,
+  fileInput,
+  store,
+  onFull,
+  onImported,
+  toast,
+  doc = typeof document !== 'undefined' ? document : null,
+  urlApi = typeof URL !== 'undefined' ? URL : null,
+}) {
+  exportBtn.addEventListener('click', () => {
+    const data = exportProgress(store);
+    const stamp = data.exportedAt.slice(0, 10);
+    const blob = new Blob([JSON.stringify(data, null, 2) + '\n'], { type: 'application/json' });
+    const url = urlApi.createObjectURL(blob);
+    const a = doc.createElement('a');
+    a.href = url;
+    a.download = `loops-progress-${stamp}.json`;
+    doc.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => urlApi.revokeObjectURL(url), 1000);
+    const nSaves = Object.keys(data.saves).length;
+    toast(`Exported ${data.solved.length} solved and ${nSaves} saved puzzle${nSaves === 1 ? '' : 's'}.`);
+  });
+
+  importBtn.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', async (e) => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    let res;
+    try {
+      const text = await f.text();
+      res = importProgress(store, text, { mode: 'merge', onFull });
+    } catch (err) {
+      toast(err?.message || 'Could not import that backup file.');
+      return;
+    }
+    onImported?.(res);
+    toast(formatImportSummary(res));
+  });
+}

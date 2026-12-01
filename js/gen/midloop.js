@@ -28,7 +28,7 @@ export const MIDLOOP_STYLES = new Set([
  *   - 'midloop-full'    Mid-loop + Hamilton cycle hybrid (verified full-board necessity)
  */
 export function generateMidloopPuzzle({
-  rows, cols, style, layout = 'none', voids = null, rand, deadline, maxTierIdx, effectiveMaxTier, targetTier,
+  rows, cols, style, layout = 'none', voids = null, rand, deadline, maxAttempts = Infinity, maxTierIdx, effectiveMaxTier, targetTier,
   wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name, minLoopCells,
 }) {
   const isFull = style === 'midloop-full';
@@ -95,7 +95,7 @@ export function generateMidloopPuzzle({
     return k1 === k0 ? [k0] : [k0, k1];
   };
 
-  while (Date.now() < deadline) {
+  for (let attempt = 0; attempt < maxAttempts && Date.now() < deadline; attempt++) {
     const useVoids = isSwiss
       ? ((voids && voids.length) ? voids : swissCheeseVoids(rows, cols, rand))
       : [];

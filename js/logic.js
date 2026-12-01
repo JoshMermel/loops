@@ -1599,15 +1599,6 @@ function puzzleHashInput(p) {
   return `${p.rows}x${p.cols}|${body}`;
 }
 
-/** Legacy 32-bit DJB2 puzzle hash (for reading pre-v2 localStorage keys during migration). */
-export function legacyPuzzleHash(p) {
-  if (p.legacyHashKey) return p.legacyHashKey;
-  const s = puzzleHashInput(p);
-  let h = 5381;
-  for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
-  return h.toString(36);
-}
-
 /** Orientation-specific 64-bit stable hash of size + clues (+ variants / fullBoard / voids / givens), for localStorage save keys. */
 export function puzzleHash(p) {
   if (p.hashKey) return p.hashKey;

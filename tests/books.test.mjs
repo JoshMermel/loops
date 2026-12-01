@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { compile, parseCsv, isSolved, puzzleHash, legacyPuzzleHash, WHITE, BLACK } from '../js/logic.js';
+import { compile, parseCsv, isSolved, puzzleHash, WHITE, BLACK } from '../js/logic.js';
 import { computeHint, checkMarksAgainstSolution } from '../js/hintstep.js';
 import { reconcileAutoGray } from '../js/marks.js';
 
@@ -69,12 +69,26 @@ test('manifest.json matches every shipped CSV file, count, and section hierarchy
     }
   }
 
-  // Regression check: former 32-bit DJB2 collision pair now has distinct 64-bit hashes while legacy hash stays compatible
+  // Regression check: former 32-bit DJB2 collision pair has distinct 64-bit hashes
   if (prevCollA && prevCollB) {
-    assert.equal(legacyPuzzleHash(prevCollA), 'n4uvj5');
-    assert.equal(legacyPuzzleHash(prevCollB), 'n4uvj5');
     assert.notEqual(puzzleHash(prevCollA), puzzleHash(prevCollB));
   }
+
+  // Meta copy & manifest.webmanifest must stay in sync with visible puzzle total and active families
+  const visibleTotal = visible.reduce((sum, b) => sum + b.count, 0);
+  const expectedFloor = `${(Math.floor(visibleTotal / 100) * 100).toLocaleString('en-US')}+`;
+  const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const webManifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
+  const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
+  const families = ['Masyu', 'Slitherlink', 'Mid-loop', 'Castle Wall', 'Corral', 'Hamilton cycle'];
+  for (const label of families) {
+    assert.ok(indexHtml.includes(label), `index.html meta copy missing family "${label}"`);
+    assert.ok(webManifest.description.includes(label), `manifest.webmanifest missing family "${label}"`);
+    assert.ok(readme.includes(label), `README.md missing family "${label}"`);
+  }
+  assert.ok(indexHtml.includes(expectedFloor), `index.html meta copy should mention ${expectedFloor} puzzles (visible total: ${visibleTotal})`);
+  assert.ok(webManifest.description.includes(expectedFloor), `manifest.webmanifest should mention ${expectedFloor} puzzles (visible total: ${visibleTotal})`);
+  assert.ok(readme.includes(visibleTotal.toLocaleString('en-US')), `README.md should mention ${visibleTotal.toLocaleString('en-US')} audited puzzles`);
 });
 
 test('following hints from an empty board solves shipped Beginner and Medium puzzles across sizes and variants', () => {

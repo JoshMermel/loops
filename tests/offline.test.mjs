@@ -8,6 +8,7 @@ import {
   CACHE_PREFIX, BOOK_CACHE, isOfflineSupported, bookUrlsOf,
   getOfflineStatus, cacheBooks, enableOffline, disableOffline, syncMissingBooks,
 } from '../js/offline.js';
+import { computeShellVersion } from '../tools/stamp_sw.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SW_SRC = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
@@ -95,7 +96,7 @@ function makeMockEnv({ scope = 'https://example.com/loops/', fetchImpl, networkT
     ? SW_SRC.replace(/const NETWORK_TIMEOUT_MS = \d+;/, `const NETWORK_TIMEOUT_MS = ${networkTimeoutMs};`)
     : SW_SRC;
   vm.runInContext(
-    `${src}\nself.__exports = { CACHE_PREFIX, APP_CACHE, BOOK_CACHE, APP_SHELL, NETWORK_TIMEOUT_MS };`,
+    `${src}\nself.__exports = { CACHE_PREFIX, SHELL_VERSION, APP_CACHE, BOOK_CACHE, APP_SHELL, NETWORK_TIMEOUT_MS };`,
     context,
   );
 
@@ -165,6 +166,15 @@ test('sw.js APP_SHELL covers all browser modules and static assets', () => {
     if (asset === './') continue;
     assert.ok(fs.existsSync(path.join(ROOT, asset)), `APP_SHELL entry missing on disk: ${asset}`);
   }
+
+  // SHELL_VERSION must match the SHA-256 content hash of APP_SHELL code/UI assets so offline caches auto-refresh
+  const expectedShellVer = computeShellVersion(ROOT, SW_SRC);
+  assert.equal(
+    env.exports.SHELL_VERSION,
+    expectedShellVer,
+    `sw.js SHELL_VERSION is stale (got ${env.exports.SHELL_VERSION}, expected ${expectedShellVer}); run: node tools/stamp_sw.mjs`,
+  );
+  assert.equal(env.exports.APP_CACHE, `loops-app-${expectedShellVer}`);
 
   // Required core assets (including solving guide)
   for (const req of ['./', 'index.html', 'style.css', 'favicon.svg', 'apple-touch-icon.png', 'manifest.webmanifest', 'data/manifest.json', 'docs/how_to_solve.html']) {

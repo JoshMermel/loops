@@ -49,7 +49,8 @@ const STYLE_DISPATCH = [
  *   stripMode            'beginner' | 'medium' | 'deep' | null
  *   allowUnsolved        allow Expert+ puzzles beyond the human rater
  *   keepFrac             0..1: optional minimum fraction of initial clues to keep
- *   budgetMs             time budget in ms (default 15000)
+ *   budgetMs             time budget in ms (default 15000, or Infinity when maxAttempts is set)
+ *   maxAttempts          deterministic outer-attempt cap (default Infinity); when set without budgetMs, disables wall-clock cutoff
  *   verifyMaxNodes       node cap for complete uniqueness check (default 500000)
  *   name                 puzzle name
  */
@@ -67,12 +68,15 @@ export function generatePuzzle({
   stripMode = null,
   allowUnsolved = false,
   keepFrac = null,
-  budgetMs = 15000,
+  budgetMs = null,
+  maxAttempts = Infinity,
   verifyMaxNodes = 500000,
   name = `masyu_${cols}x${rows}_${seed}`,
 } = {}) {
   const rand = rng || makeRng(seed);
-  const deadline = Date.now() + budgetMs;
+  const hasMaxAttempts = Number.isFinite(maxAttempts) && maxAttempts > 0;
+  const effectiveBudget = budgetMs ?? (hasMaxAttempts ? Infinity : 15000);
+  const deadline = Number.isFinite(effectiveBudget) ? Date.now() + effectiveBudget : Infinity;
   if (style === 'swiss-cheese' && (!voids || !voids.length)) {
     voids = swissCheeseVoids(rows, cols, rand);
   }
@@ -92,7 +96,7 @@ export function generatePuzzle({
   const mediumOnly = stripMode === 'medium' || (stripMode === null && effectiveMaxTier === 1);
 
   const ctx = {
-    rows, cols, style, layout, voids, rand, deadline, maxTierIdx, effectiveMaxTier,
+    rows, cols, style, layout, voids, rand, deadline, maxAttempts, maxTierIdx, effectiveMaxTier,
     targetTier: wantUnsolved ? null : targetTier,
     wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name,
     minLoopCells, minFill, keepFrac, reqQuadFill, reqQuadClues,
@@ -107,7 +111,7 @@ export function generatePuzzle({
   const pts = maskPoints(layout, rows, cols);
   if (pts) {
     return generateMaskPuzzle({
-      rows, cols, pts, rand, deadline, maxTierIdx, targetTier: ctx.targetTier,
+      rows, cols, pts, rand, deadline, maxAttempts, maxTierIdx, targetTier: ctx.targetTier,
       wantUnsolved, allowUnsolved, verifyMaxNodes, name, minLoopCells,
     });
   }

@@ -426,7 +426,7 @@ test('generatePuzzle supports corral pure and all 5 hybrids with mutual necessit
   const styles = ['corral', 'corral-masyu', 'corral-slither', 'corral-midloop', 'corral-castle', 'corral-full'];
   for (let i = 0; i < styles.length; i++) {
     const style = styles[i];
-    const p = generatePuzzle({ rows: 8, cols: 8, style, seed: 5100 + i * 73, budgetMs: 8000 });
+    const p = generatePuzzle({ rows: 8, cols: 8, style, seed: 5100 + i * 73, maxAttempts: 5000 });
     assert.ok(p, `failed to generate ${style}`);
     assert.ok(p.corral && p.corral.length >= 4, `${style} should have >= 4 Corral clues`);
     const sol = decodeSolution(p, p.solution);

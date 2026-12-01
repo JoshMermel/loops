@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { compile } from '../js/logic.js';
-import { Board, hitTestCoords, advanceDrag, advanceFaceDrag, tilesOutlinePath, CELL_SIZE } from '../js/board.js';
+import { Board, hitTestCoords, advanceDrag, advanceFaceDrag, tilesOutlinePath, CELL_SIZE, LABEL } from '../js/board.js';
 import { clueStates, slitherStates, earlyLoopEdges, trappedFullCells } from '../js/clues.js';
 import { otherEnd } from '../js/lineends.js';
 import { makeColorKeeper, assignPathColors } from '../js/pathcolors.js';
@@ -547,4 +547,136 @@ test('Board.render mounts static SVG layers once per puzzle and patches only dir
     autoF: new Uint8Array((P2.rows - 1) * (P2.cols - 1)),
   }, { clueState: [''], earlyLoops: new Set() }, null);
   assert.equal(rootWrites, 2);
+});
+
+test('Board pointer gestures handle edge taps, face drags, gray taps, multi-touch cancel, and hover overlays', () => {
+  const P = compile({
+    name: 'ptr_test',
+    rows: 4,
+    cols: 4,
+    clues: [{ r: 1, c: 1, t: 'G' }],
+  });
+  const listeners = new Map();
+  const events = [];
+  const makeLayer = () => {
+    let html = '';
+    const kids = [];
+    return {
+      children: kids,
+      get innerHTML() { return html; },
+      set innerHTML(v) { html = v; },
+      replaceChildren(...nodes) { kids.length = 0; kids.push(...nodes); },
+    };
+  };
+  let mockLayers = null;
+  let captured = null;
+  const mockEl = {
+    addEventListener(type, fn) { listeners.set(type, fn); },
+    setPointerCapture(id) { captured = id; },
+    releasePointerCapture(id) { if (captured === id) captured = null; },
+    get innerHTML() { return ''; },
+    set innerHTML(v) {
+      if (!v) { mockLayers = null; return; }
+      const names = ['faces', 'hint-under', 'dots', 'face-clues', 'segs', 'overlay-clues', 'marks-top', 'face-hover', 'top-hover', 'col-labels', 'row-labels'];
+      mockLayers = new Map(names.map((n) => [n, makeLayer()]));
+      const mkLabel = () => {
+        const cls = new Set();
+        return { classList: { add: (c) => cls.add(c), remove: (c) => cls.delete(c), has: (c) => cls.has(c) } };
+      };
+      mockLayers.get('col-labels').children.push(...Array.from({ length: P.cols }, mkLabel));
+      mockLayers.get('row-labels').children.push(...Array.from({ length: P.rows }, mkLabel));
+    },
+    get firstElementChild() {
+      if (!mockLayers) return null;
+      return {
+        getBoundingClientRect: () => ({ left: 0, top: 0, width: board.size().W, height: board.size().H }),
+        querySelector: (sel) => mockLayers.get(/\[data-layer="([^"]+)"\]/.exec(sel)?.[1]) || null,
+      };
+    },
+  };
+
+  const prevDoc = globalThis.document;
+  globalThis.document = {
+    createElementNS(ns, tag) {
+      const attrs = {};
+      return { ns, tag, attrs, setAttribute(k, v) { attrs[k] = String(v); } };
+    },
+  };
+
+  const board = new Board(mockEl, {
+    onStart: () => events.push(['start']),
+    onBeginDrag: () => events.push(['beginDrag']),
+    onEdgeTap: (x) => events.push(['edgeTap', x]),
+    onEdgeRight: (x) => events.push(['edgeRight', x]),
+    onFaceTap: (f) => events.push(['faceTap', f]),
+    onFaceRight: (f) => events.push(['faceRight', f]),
+    onFaceDrag: (f) => events.push(['faceDrag', f]),
+    onCellTap: (c) => events.push(['cellTap', c]),
+    onCellRight: (c) => events.push(['cellRight', c]),
+    onStep: (a, b, first) => events.push(['step', a, b, first]),
+    onCrossStep: (a, b, first) => events.push(['crossStep', a, b, first]),
+    onEnd: (cancelled) => events.push(['end', cancelled]),
+  });
+
+  try {
+    board.setPuzzle(P);
+    const marks = {
+      edges: new Uint8Array(P.numEdges),
+      autoE: new Uint8Array(P.numEdges),
+      faces: new Uint8Array(9),
+      autoF: new Uint8Array(9),
+      grays: new Uint8Array(1),
+      autoG: new Uint8Array(1),
+    };
+    marks.edges[0] = 1; // open path (0,0)-(0,1) so hover on cell 0 draws line-end diamonds
+    board.render(marks, { clueState: [''], earlyLoops: new Set() }, null);
+
+    const PAD = 24;
+    const pt = (gx, gy, extra = {}) => ({
+      pointerId: 1, pointerType: 'mouse', button: 0, isPrimary: true,
+      clientX: LABEL + PAD + gx, clientY: LABEL + PAD + gy,
+      preventDefault() {},
+      ...extra,
+    });
+
+    // Hover over edge, face, gray cell, and open line-end vertex
+    listeners.get('pointermove')(pt(1.5 * S, 0));
+    assert.equal(mockLayers.get('top-hover').children.length, 1);
+    listeners.get('pointermove')(pt(0.5 * S, 0.5 * S));
+    assert.equal(mockLayers.get('face-hover').children.length, 1);
+    listeners.get('pointermove')(pt(1 * S, 1 * S));
+    assert.ok(mockLayers.get('top-hover').children.some((n) => n.attrs.class === 'pearl-hover'));
+    listeners.get('pointermove')(pt(0, 0));
+    assert.ok(mockLayers.get('top-hover').children.some((n) => n.attrs.class === 'line-end'));
+    listeners.get('pointerleave')();
+    assert.equal(board.hoverCell, -1);
+
+    // Left tap on edge (0,1)-(0,2)
+    listeners.get('pointerdown')(pt(1.5 * S, 0));
+    listeners.get('pointerup')(pt(1.5 * S, 0));
+    assert.ok(events.some((e) => e[0] === 'edgeTap'));
+    assert.deepEqual(events.at(-1), ['end', false]);
+
+    // Right tap on gray pearl at (1,1) -> cell 5
+    events.length = 0;
+    listeners.get('pointerdown')(pt(1 * S, 1 * S, { button: 2 }));
+    listeners.get('pointerup')(pt(1 * S, 1 * S, { button: 2 }));
+    assert.deepEqual(events, [['start'], ['cellRight', 5], ['end', false]]);
+
+    // Face tap + drag into adjacent square
+    events.length = 0;
+    listeners.get('pointerdown')(pt(0.5 * S, 0.5 * S));
+    listeners.get('pointermove')(pt(1.5 * S, 0.5 * S));
+    listeners.get('pointerup')(pt(1.5 * S, 0.5 * S));
+    assert.deepEqual(events, [['start'], ['faceTap', 0], ['faceDrag', 1], ['end', false]]);
+
+    // Multi-touch second finger cancels active touch gesture (pinch-zoom safety)
+    events.length = 0;
+    listeners.get('pointerdown')(pt(0, 0, { pointerId: 10, pointerType: 'touch' }));
+    listeners.get('pointerdown')(pt(2 * S, 2 * S, { pointerId: 11, pointerType: 'touch', isPrimary: false }));
+    assert.deepEqual(events, [['start'], ['end', true]]);
+    assert.equal(board.gesture, null);
+  } finally {
+    globalThis.document = prevDoc;
+  }
 });

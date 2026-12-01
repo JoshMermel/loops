@@ -95,8 +95,8 @@ Progress is saved in `localStorage` keyed by `loops_save_<puzzleHash>` (a stable
 | `js/imagine.js` | Unified "imagine a segment on/off" lookahead with ablation chain pruning and dynamic pricing |
 | `js/explain.js`, `js/hintstep.js`, `js/helptext.js` | Turns solver steps into sentences, highlight roles, ghost marks, dashed imagined chains, and registry-driven Help modal / Hint legend text |
 | `js/generator.js`, `js/gen/` | Solution-first generator facade (`js/generator.js`) dispatching to modular Node-only generators (`core.js`, `masyu.js`, `slitherlink.js`, `midloop.js`, `castlewall.js`, `corral.js`) |
-| `js/board.js`, `js/main.js`, `js/rotate.js`, `js/storage.js` | SVG board, edge/face pointer gestures, pure 90° CW board rotation, app controller, modals, JSON progress backup & IndexedDB CSV persistence, deep links |
-| `sw.js`, `js/offline.js`, `manifest.webmanifest` | Opt-in offline service worker (network-first app shell, stale-while-revalidate book CSVs, Settings toggle + update/cleanup) and PWA manifest |
+| `js/board.js`, `js/main.js`, `js/session.js`, `js/bookpicker.js`, `js/modals.js`, `js/rotate.js`, `js/storage.js` | SVG board, edge/face pointer gestures, pure 90° CW board rotation, app coordinator, session/save/history tracker, book picker & browse models, modal/print/backup controllers, JSON progress backup & IndexedDB CSV persistence, deep links |
+| `sw.js`, `js/offline.js`, `js/offline_ui.js`, `manifest.webmanifest` | Opt-in offline service worker (content-hashed atomic app shell, stale-while-revalidate book CSVs, Settings UI controller + update/cleanup) and PWA manifest |
 | `js/marks.js`, `js/clues.js`, `js/grace.js`, `js/lineends.js` | Pure UI logic: tap cycles, Auto-X & Auto-Shade, live circle error checks, red grace period, open-end rings |
 | `js/palettes.js`, `js/palette_presets.js`, `js/colormath.js`, `js/pathcolors.js` | Lab-optimized color-blind-friendly palettes and stable per-path colors |
 | `js/print.js` | Fixed black-and-white SVG booklet layout and generator (A4 and Letter) |
@@ -110,7 +110,7 @@ Progress is saved in `localStorage` keyed by `loops_save_<puzzleHash>` (a stable
 
 ## Difficulty: rules, tiers, and score
 
-The human-style solver (`js/rating.js`) always applies the cheapest applicable rule and never looks at the stored solution. A puzzle's **tier** is the tier of the hardest rule it needed; its **score** is the sum of step costs (+100 per undecided cell if the rules get stuck, making it **Expert**, "beyond the hints"). Re-binning a rule or changing a cost is a one-line edit in `RULES`; run `node tools/rescore.mjs` afterward to refresh book scores.
+The human-style solver (`js/rating.js`) always applies the cheapest applicable rule and never looks at the stored solution. Ties among equally cheap firings break by board scan order, so rotated or reflected copies of the same puzzle can occasionally follow different step paths and score slightly differently. A puzzle's **tier** is the tier of the hardest rule it needed; its **score** is the sum of step costs (+100 per undecided cell if the rules get stuck, making it **Expert**, "beyond the hints"). Re-binning a rule or changing a cost is a one-line edit in `RULES`; run `node tools/rescore.mjs` afterward to refresh book scores.
 
 | # | Rule | What it does | Tier | Cost |
 | --- | --- | --- | --- | --- |

@@ -1,0 +1,240 @@
+// Pure puzzle session, marks serialization, save/solved tracking, LRU undo history, and live board analysis (no DOM).
+import { puzzleHash, isSolved } from './logic.js';
+import {
+  numFacesOf, reconcileAutoGray, applyAutoX, applyAutoShade, shadeConflicts, facesFromSolvedLoop,
+} from './marks.js';
+import { clueStates, earlyLoopEdges, trappedFullCells } from './clues.js';
+import { VARIANTS } from './variants/index.js';
+import { rotateMarksCW, unrotateMarksCW } from './rotate.js';
+
+export const isGivenEdge = (P, x) => Boolean(P && P.hasGivens && P.givenE[x] !== 0);
+
+export function emptyMarks(P) {
+  const edges = new Uint8Array(P.numEdges);
+  if (P.hasGivens) {
+    for (const gv of P.givens) edges[gv.edge] = gv.v ? 1 : 2;
+  }
+  return {
+    edges,
+    autoE: new Uint8Array(P.numEdges),
+    faces: new Uint8Array(numFacesOf(P)),
+    autoF: new Uint8Array(numFacesOf(P)),
+    grays: new Uint8Array(P.grays ? P.grays.length : 0),
+    autoG: new Uint8Array(P.grays ? P.grays.length : 0),
+  };
+}
+
+export const cloneMarks = (m) => ({
+  edges: m.edges.slice(),
+  autoE: m.autoE.slice(),
+  faces: m.faces.slice(),
+  autoF: m.autoF.slice(),
+  grays: m.grays.slice(),
+  autoG: m.autoG.slice(),
+});
+
+export const sameMarks = (a, b) => (
+  a.edges.every((v, i) => v === b.edges[i])
+  && a.autoE.every((v, i) => v === b.autoE[i])
+  && a.faces.every((v, i) => v === b.faces[i])
+  && a.autoF.every((v, i) => v === b.autoF[i])
+  && a.grays.every((v, i) => v === b.grays[i])
+  && a.autoG.every((v, i) => v === b.autoG[i])
+);
+
+export const isPristine = (m, P) => (
+  m.edges.every((v, x) => isGivenEdge(P, x) || v === 0 || (v === 2 && m.autoE[x]))
+  && m.faces.every((v, f) => v === 0 || m.autoF[f])
+  && m.grays.every((v, k) => v === 0 || m.autoG[k])
+);
+
+export function edgeBetween(P, a, b) {
+  for (let d = 0; d < 4; d++) if (P.nb[a * 4 + d] === b) return P.ed[a * 4 + d];
+  return -1;
+}
+
+export function paintSolvedFaces(P, m) {
+  const exactFaces = facesFromSolvedLoop(P, m.edges);
+  for (let f = 0; f < exactFaces.length; f++) {
+    if (m.faces[f] !== exactFaces[f] || m.autoF[f]) {
+      m.faces[f] = exactFaces[f];
+      m.autoF[f] = 1;
+    }
+  }
+}
+
+export function analyseBoard(P, marks, { solved = false, autoShade = true } = {}) {
+  const info = {
+    clueState: solved ? P.clues.map(() => '') : clueStates(P, marks),
+    badFaces: solved ? new Set() : shadeConflicts(P, marks, autoShade),
+    earlyLoops: earlyLoopEdges(P, marks),
+    trappedCells: solved ? new Set() : trappedFullCells(P, marks),
+  };
+  for (let i = 0; i < VARIANTS.length; i++) {
+    const v = VARIANTS[i];
+    info[v.stateKey] = solved || !v.active(P) ? [] : v.clueStates(P, marks);
+  }
+  return info;
+}
+
+export const saveKey = (P) => `loops_save_${puzzleHash(P)}`;
+
+export function parseSavedFor(P, raw) {
+  if (!raw) return null;
+  try {
+    const s = JSON.parse(raw);
+    const expectedEdges = P.numEdges || 2 * P.rows * P.cols;
+    return s && s.e && s.e.length === expectedEdges ? s : null;
+  } catch { return null; }
+}
+
+export function serializeMarks(canon) {
+  const payload = {
+    e: Array.from(canon.edges).join(''),
+    ae: Array.from(canon.autoE).join(''),
+    f: Array.from(canon.faces).join(''),
+    af: Array.from(canon.autoF).join(''),
+  };
+  if (canon.grays && canon.grays.length) {
+    payload.g = Array.from(canon.grays).join('');
+    payload.ag = Array.from(canon.autoG).join('');
+  }
+  return JSON.stringify(payload);
+}
+
+export function deserializeMarks(P, s, { autoX = true, autoShade = true } = {}) {
+  const m = emptyMarks(P);
+  for (let x = 0; x < P.numEdges; x++) m.edges[x] = P.edgeA[x] >= 0 ? +s.e[x] : 0;
+  if (s.ae && s.ae.length === P.numEdges) {
+    for (let x = 0; x < P.numEdges; x++) m.autoE[x] = P.edgeA[x] >= 0 ? +s.ae[x] : 0;
+  }
+  const F = m.faces.length;
+  if (s.f && s.f.length === F) {
+    for (let f = 0; f < F; f++) m.faces[f] = +s.f[f];
+  }
+  if (s.af && s.af.length === F) {
+    for (let f = 0; f < F; f++) m.autoF[f] = +s.af[f];
+  }
+  const G = m.grays.length;
+  if (G && s.g && s.g.length === G) {
+    for (let k = 0; k < G; k++) m.grays[k] = +s.g[k];
+  }
+  if (G && s.ag && s.ag.length === G) {
+    for (let k = 0; k < G; k++) m.autoG[k] = +s.ag[k];
+  }
+  if (P.hasGivens) {
+    for (const gv of P.givens) { m.edges[gv.edge] = gv.v ? 1 : 2; m.autoE[gv.edge] = 0; }
+  }
+  reconcileAutoGray(P, m);
+  applyAutoX(P, m, autoX, { useShade: autoShade });
+  applyAutoShade(P, m, autoShade);
+  if (autoShade && isSolved(P, m.edges)) paintSolvedFaces(P, m);
+  return m;
+}
+
+export const isPuzzleSolved = (P, solved) => solved.has(puzzleHash(P));
+
+export function createProgressTracker(store, persistProgress) {
+  const hasSave = (P) => parseSavedFor(P, store.get(saveKey(P))) !== null;
+
+  const solvedSet = () => {
+    try { return new Set(JSON.parse(store.get('loops_solved') || '[]')); } catch { return new Set(); }
+  };
+
+  const bookSolvedMap = () => {
+    try {
+      const o = JSON.parse(store.get('loops_book_solved') || '{}');
+      return o && typeof o === 'object' && !Array.isArray(o) ? o : {};
+    } catch { return {}; }
+  };
+
+  const recordBookSolved = (book) => {
+    if (!book || !book.puzzles) return;
+    const solved = solvedSet();
+    const n = book.puzzles.filter((p) => isPuzzleSolved(p, solved)).length;
+    const map = bookSolvedMap();
+    map[book.id] = n;
+    store.set('loops_book_solved', JSON.stringify(map));
+  };
+
+  const markSolved = (P, book) => {
+    const h = puzzleHash(P);
+    const set = solvedSet();
+    if (set.has(h)) return false;
+    set.add(h);
+    persistProgress('loops_solved', JSON.stringify([...set]));
+    recordBookSolved(book);
+    return true;
+  };
+
+  const saveMarks = (baseP, rotP, rotated, marks) => {
+    const P = rotated ? rotP : baseP;
+    if (isPristine(marks, P)) {
+      store.del(saveKey(baseP));
+      return false;
+    }
+    const canon = rotated ? unrotateMarksCW(baseP, rotP, marks) : marks;
+    return persistProgress(saveKey(baseP), serializeMarks(canon));
+  };
+
+  const loadMarks = (P, { autoX = true, autoShade = true, freshMarks } = {}) => {
+    try {
+      const s = parseSavedFor(P, store.get(saveKey(P)));
+      if (s) return deserializeMarks(P, s, { autoX, autoShade });
+    } catch { /* corrupt save */ }
+    return freshMarks ? freshMarks(P) : emptyMarks(P);
+  };
+
+  const clearAllProgress = () => {
+    for (const k of store.keys()) {
+      if (k.startsWith('loops_save_') || k === 'loops_solved' || k === 'loops_book_solved') {
+        store.del(k);
+      }
+    }
+  };
+
+  return {
+    hasSave,
+    solvedSet,
+    bookSolvedMap,
+    recordBookSolved,
+    markSolved,
+    saveMarks,
+    loadMarks,
+    clearAllProgress,
+  };
+}
+
+export function createSessionHistory(maxPuzzles = 30) {
+  const map = new Map();
+
+  const stash = (baseP, rotP, rotated, undo, redo) => {
+    if (!baseP) return;
+    const key = puzzleHash(baseP);
+    map.delete(key);
+    if (!undo.length && !redo.length) return;
+    const toCanon = rotated ? (m) => unrotateMarksCW(baseP, rotP, m) : cloneMarks;
+    map.set(key, {
+      undo: undo.map(toCanon),
+      redo: redo.map(toCanon),
+    });
+    while (map.size > maxPuzzles) {
+      map.delete(map.keys().next().value);
+    }
+  };
+
+  const restore = (baseP, rotP, rotated) => {
+    const saved = baseP ? map.get(puzzleHash(baseP)) : null;
+    if (!saved) return { undo: [], redo: [] };
+    const fromCanon = rotated ? (m) => rotateMarksCW(baseP, rotP, m) : cloneMarks;
+    return {
+      undo: saved.undo.map(fromCanon),
+      redo: saved.redo.map(fromCanon),
+    };
+  };
+
+  const clear = () => map.clear();
+  const size = () => map.size;
+
+  return { stash, restore, clear, size };
+}

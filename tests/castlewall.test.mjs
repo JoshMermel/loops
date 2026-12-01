@@ -258,7 +258,7 @@ test('Castle Wall human rules (including castleRayDiff and castleRayBound) are 1
   const firedRules = new Set();
   let replayed = 0;
   for (let i = 0; i < 10; i++) {
-    const p = generatePuzzle({ rows: i < 5 ? 6 : 7, cols: i < 5 ? 6 : 7, style: 'castle', seed: 900 + i * 137, budgetMs: 6000 });
+    const p = generatePuzzle({ rows: i < 5 ? 6 : 7, cols: i < 5 ? 6 : 7, style: 'castle', seed: 900 + i * 137, maxAttempts: 5000 });
     assert.ok(p, `failed to generate castle puzzle ${i}`);
     const P = compile(p);
     const sol = decodeSolution(P, p.solution);
@@ -353,13 +353,13 @@ test('Castle Wall live error states, early loop detection, Auto-X, Auto-Shade, a
 });
 
 test('generatePuzzle supports castle, castle-masyu, castle-slither, castle-midloop, and castle-full with necessity checks', () => {
-  const pc = generatePuzzle({ rows: 6, cols: 6, style: 'castle', seed: 701, budgetMs: 8000 });
+  const pc = generatePuzzle({ rows: 6, cols: 6, style: 'castle', seed: 701, maxAttempts: 5000 });
   assert.ok(pc, 'failed to generate pure castle');
   assert.ok(pc.castle.length >= 3 && pc.clues.length === 0);
   assert.equal(solve(pc, { limit: 2, maxNodes: 50000 }).count, 1);
   assert.equal(rate(compile(pc)).score, pc.score);
 
-  const pcm = generatePuzzle({ rows: 7, cols: 7, style: 'castle-masyu', seed: 702, budgetMs: 8000 });
+  const pcm = generatePuzzle({ rows: 7, cols: 7, style: 'castle-masyu', seed: 702, maxAttempts: 5000 });
   assert.ok(pcm, 'failed to generate castle-masyu');
   assert.ok(pcm.castle.length >= 3 && pcm.clues.length >= 3);
   assert.equal(solve(pcm, { limit: 2, maxNodes: 50000 }).count, 1);
@@ -368,7 +368,7 @@ test('generatePuzzle supports castle, castle-masyu, castle-slither, castle-midlo
   assert.ok(solve(compile({ name: 'a', rows: 7, cols: 7, clues: [], castle: pcm.castle }), { limit: 2, maxNodes: 50000 }).count >= 2);
   assert.ok(solve(compile({ name: 'b', rows: 7, cols: 7, clues: pcm.clues, voids: plainVoidsM }), { limit: 2, maxNodes: 50000 }).count >= 2);
 
-  const pcs = generatePuzzle({ rows: 7, cols: 7, style: 'castle-slither', seed: 703, budgetMs: 8000 });
+  const pcs = generatePuzzle({ rows: 7, cols: 7, style: 'castle-slither', seed: 703, maxAttempts: 5000 });
   assert.ok(pcs, 'failed to generate castle-slither');
   assert.ok(pcs.castle.length >= 3 && pcs.slither.length >= 3);
   assert.equal(solve(pcs, { limit: 2, maxNodes: 50000 }).count, 1);
@@ -377,7 +377,7 @@ test('generatePuzzle supports castle, castle-masyu, castle-slither, castle-midlo
   assert.ok(solve(compile({ name: 'c', rows: 7, cols: 7, clues: [], castle: pcs.castle }), { limit: 2, maxNodes: 50000 }).count >= 2);
   assert.ok(solve(compile({ name: 'd', rows: 7, cols: 7, clues: [], slither: pcs.slither, voids: plainVoidsS }), { limit: 2, maxNodes: 50000 }).count >= 2);
 
-  const pcml = generatePuzzle({ rows: 7, cols: 7, style: 'castle-midloop', seed: 704, budgetMs: 8000 });
+  const pcml = generatePuzzle({ rows: 7, cols: 7, style: 'castle-midloop', seed: 704, maxAttempts: 5000 });
   assert.ok(pcml, 'failed to generate castle-midloop');
   assert.ok(pcml.castle.length >= 3 && pcml.midloop.length >= 3);
   assert.equal(solve(pcml, { limit: 2, maxNodes: 50000 }).count, 1);
@@ -386,7 +386,7 @@ test('generatePuzzle supports castle, castle-masyu, castle-slither, castle-midlo
   assert.ok(solve(compile({ name: 'e', rows: 7, cols: 7, clues: [], castle: pcml.castle }), { limit: 2, maxNodes: 50000 }).count >= 2);
   assert.ok(solve(compile({ name: 'f', rows: 7, cols: 7, clues: [], midloop: pcml.midloop, voids: plainVoidsMl }), { limit: 2, maxNodes: 50000 }).count >= 2);
 
-  const pcf = generatePuzzle({ rows: 7, cols: 7, style: 'castle-full', seed: 705, budgetMs: 8000 });
+  const pcf = generatePuzzle({ rows: 7, cols: 7, style: 'castle-full', seed: 705, maxAttempts: 5000 });
   assert.ok(pcf, 'failed to generate castle-full');
   assert.equal(pcf.fullBoard, true);
   assert.ok(pcf.castle.length >= 3);
@@ -394,7 +394,7 @@ test('generatePuzzle supports castle, castle-masyu, castle-slither, castle-midlo
   assert.equal(rate(compile(pcf)).score, pcf.score);
   assert.ok(solve(compile({ name: 'g', rows: 7, cols: 7, clues: [], castle: pcf.castle, fullBoard: false }), { limit: 2, maxNodes: 50000 }).count >= 2);
 
-  const pBeg = generatePuzzle({ rows: 7, cols: 7, style: 'castle', targetTier: 'Beginner', seed: 706, budgetMs: 8000 });
+  const pBeg = generatePuzzle({ rows: 7, cols: 7, style: 'castle', targetTier: 'Beginner', seed: 706, maxAttempts: 5000 });
   assert.ok(pBeg && pBeg.tier === 'Beginner', 'failed to generate Beginner 7x7 castle');
 
   // Verify castle-full ALSO requires Castle Wall clues (plain voids + fullBoard is non-unique)
@@ -850,7 +850,7 @@ test('Castle Wall live error highlights catch closed-loop, deg-blocked, ray-boun
   // 5. Zero-false-positive fuzz: valid partial subsets of real solved Castle Wall puzzles never flag any tile bad
   const rng = makeRng(2026);
   for (let s = 0; s < 12; s++) {
-    const pGen = generatePuzzle({ rows: 7, cols: 7, style: 'castle', seed: 900 + s, budgetMs: 6000 });
+    const pGen = generatePuzzle({ rows: 7, cols: 7, style: 'castle', seed: 900 + s, maxAttempts: 5000 });
     assert.ok(pGen);
     const P = compile(pGen);
     const sol = decodeSolution(P, P.solution);
@@ -905,38 +905,38 @@ test('Castle Wall live error highlights catch closed-loop, deg-blocked, ray-boun
 });
 
 test('generatePuzzle supports Castle Wall Bonus gimmicks (allgray, allwhite, allblack, swiss, symmetry)', () => {
-  const pag = generatePuzzle({ rows: 8, cols: 8, style: 'castle-allgray', seed: 801, budgetMs: 8000 });
+  const pag = generatePuzzle({ rows: 8, cols: 8, style: 'castle-allgray', seed: 801, maxAttempts: 5000 });
   assert.ok(pag && pag.castle.length >= 4);
   assert.ok(pag.castle.every((cw) => cw.wall === 'G' && Boolean(cw.dir) && !cw.isExterior));
   assert.equal(solve(pag, { limit: 2, maxNodes: 50000 }).count, 1);
   assert.equal(rate(compile(pag)).score, pag.score);
 
-  const pcg = generatePuzzle({ rows: 8, cols: 8, style: 'castle-gray', seed: 806, budgetMs: 8000 });
+  const pcg = generatePuzzle({ rows: 8, cols: 8, style: 'castle-gray', seed: 806, maxAttempts: 5000 });
   assert.ok(pcg && pcg.castle.length >= 4 && pcg.clues.length >= 4);
   assert.ok(pcg.castle.every((cw) => cw.wall === 'G' && Boolean(cw.dir) && !cw.isExterior), 'castle-gray must use interior numbered all-gray Castle Wall tiles');
   assert.ok(pcg.clues.every((cl) => cl.t === 'G'), 'castle-gray must use all-gray Masyu circles');
   assert.equal(solve(pcg, { limit: 2, maxNodes: 50000 }).count, 1);
   assert.equal(rate(compile(pcg)).score, pcg.score);
 
-  const paw = generatePuzzle({ rows: 8, cols: 8, style: 'castle-allwhite', seed: 802, budgetMs: 8000 });
+  const paw = generatePuzzle({ rows: 8, cols: 8, style: 'castle-allwhite', seed: 802, maxAttempts: 5000 });
   assert.ok(paw && paw.castle.length >= 4);
   assert.ok(paw.castle.every((cw) => cw.wall === 'W' && !cw.isExterior));
   assert.equal(solve(paw, { limit: 2, maxNodes: 50000 }).count, 1);
   assert.equal(rate(compile(paw)).score, paw.score);
 
-  const pab = generatePuzzle({ rows: 8, cols: 8, style: 'castle-allblack', seed: 803, budgetMs: 8000 });
+  const pab = generatePuzzle({ rows: 8, cols: 8, style: 'castle-allblack', seed: 803, maxAttempts: 5000 });
   assert.ok(pab && pab.castle.length >= 4);
   assert.ok(pab.castle.every((cw) => cw.wall === 'B'));
   assert.equal(solve(pab, { limit: 2, maxNodes: 50000 }).count, 1);
   assert.equal(rate(compile(pab)).score, pab.score);
 
-  const psw = generatePuzzle({ rows: 10, cols: 10, style: 'castle-swiss', seed: 804, budgetMs: 8000 });
+  const psw = generatePuzzle({ rows: 10, cols: 10, style: 'castle-swiss', seed: 804, maxAttempts: 5000 });
   assert.ok(psw && psw.castle.length >= 4 && psw.voids && psw.voids.length >= 1);
   assert.equal(solve(psw, { limit: 2, maxNodes: 50000 }).count, 1);
   assert.equal(rate(compile(psw)).score, psw.score);
 
   for (const layout of ['rot180', 'mirror', 'transpose']) {
-    const psym = generatePuzzle({ rows: 9, cols: 9, style: 'castle', layout, seed: 805, budgetMs: 8000 });
+    const psym = generatePuzzle({ rows: 9, cols: 9, style: 'castle', layout, seed: 805, maxAttempts: 5000 });
     assert.ok(psym, `failed to generate castle ${layout} puzzle`);
     assert.ok(detectSymmetries(psym).length > 0, `castle ${layout} must have detected symmetry`);
     assert.equal(solve(psym, { limit: 2, maxNodes: 50000 }).count, 1);

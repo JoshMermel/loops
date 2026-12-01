@@ -281,13 +281,13 @@ test('Mid-loop live error states, early loop detection, Auto-X, and symmetry det
 });
 
 test('generatePuzzle supports midloop, midloop-masyu, midloop-slither, and midloop-full with necessity checks', () => {
-  const pm = generatePuzzle({ rows: 6, cols: 6, style: 'midloop', seed: 601, budgetMs: 8000 });
+  const pm = generatePuzzle({ rows: 6, cols: 6, style: 'midloop', seed: 601, maxAttempts: 5000 });
   assert.ok(pm, 'failed to generate pure midloop');
   assert.ok(pm.midloop.length >= 4 && pm.clues.length === 0);
   assert.equal(solve(pm, { limit: 2, maxNodes: 50000 }).count, 1);
   assert.equal(rate(compile(pm)).score, pm.score);
 
-  const pmm = generatePuzzle({ rows: 6, cols: 6, style: 'midloop-masyu', seed: 602, budgetMs: 8000 });
+  const pmm = generatePuzzle({ rows: 6, cols: 6, style: 'midloop-masyu', seed: 602, maxAttempts: 5000 });
   assert.ok(pmm, 'failed to generate midloop-masyu');
   assert.ok(pmm.midloop.length >= 4 && pmm.clues.length >= 3);
   assert.equal(solve(pmm, { limit: 2, maxNodes: 50000 }).count, 1);
@@ -295,7 +295,7 @@ test('generatePuzzle supports midloop, midloop-masyu, midloop-slither, and midlo
   assert.ok(solve(compile({ name: 'a', rows: 6, cols: 6, clues: [], midloop: pmm.midloop }), { limit: 2, maxNodes: 50000 }).count >= 2);
   assert.ok(solve(compile({ name: 'b', rows: 6, cols: 6, clues: pmm.clues }), { limit: 2, maxNodes: 50000 }).count >= 2);
 
-  const pms = generatePuzzle({ rows: 6, cols: 6, style: 'midloop-slither', seed: 603, budgetMs: 8000 });
+  const pms = generatePuzzle({ rows: 6, cols: 6, style: 'midloop-slither', seed: 603, maxAttempts: 5000 });
   assert.ok(pms, 'failed to generate midloop-slither');
   assert.ok(pms.midloop.length >= 4 && pms.slither.length >= 4);
   assert.equal(solve(pms, { limit: 2, maxNodes: 50000 }).count, 1);
@@ -303,7 +303,7 @@ test('generatePuzzle supports midloop, midloop-masyu, midloop-slither, and midlo
   assert.ok(solve(compile({ name: 'c', rows: 6, cols: 6, clues: [], midloop: pms.midloop }), { limit: 2, maxNodes: 50000 }).count >= 2);
   assert.ok(solve(compile({ name: 'd', rows: 6, cols: 6, clues: [], slither: pms.slither }), { limit: 2, maxNodes: 50000 }).count >= 2);
 
-  const pmf = generatePuzzle({ rows: 6, cols: 6, style: 'midloop-full', seed: 604, budgetMs: 8000 });
+  const pmf = generatePuzzle({ rows: 6, cols: 6, style: 'midloop-full', seed: 604, maxAttempts: 5000 });
   assert.ok(pmf, 'failed to generate midloop-full');
   assert.equal(pmf.fullBoard, true);
   assert.ok(pmf.midloop.length >= 4);
@@ -312,24 +312,24 @@ test('generatePuzzle supports midloop, midloop-masyu, midloop-slither, and midlo
   assert.ok(solve(compile({ name: 'e', rows: 6, cols: 6, clues: [], midloop: pmf.midloop, fullBoard: false }), { limit: 2, maxNodes: 50000 }).count >= 2);
 
   // Symmetric & Beginner Mid-loop generation
-  const pSym = generatePuzzle({ rows: 7, cols: 7, style: 'midloop', layout: 'rot180', seed: 605, budgetMs: 8000 });
+  const pSym = generatePuzzle({ rows: 7, cols: 7, style: 'midloop', layout: 'rot180', seed: 605, maxAttempts: 5000 });
   assert.ok(pSym, 'failed to generate rot180 midloop');
   assert.ok(detectSymmetries(pSym).some((s) => s.id === 'rot180'), 'rot180 midloop should preserve 180° symmetry');
-  const pBeg = generatePuzzle({ rows: 8, cols: 8, style: 'midloop', targetTier: 'Beginner', seed: 606, budgetMs: 8000 });
+  const pBeg = generatePuzzle({ rows: 8, cols: 8, style: 'midloop', targetTier: 'Beginner', seed: 606, maxAttempts: 5000 });
   assert.ok(pBeg && pBeg.tier === 'Beginner', 'failed to generate Beginner 8x8 midloop');
 
   // Pure Mid-loop gimmicks: all-even, all-odd, swiss, long runs, interior-only, hollow frame
-  const pEven = generatePuzzle({ rows: 7, cols: 7, style: 'midloop-even', seed: 607, budgetMs: 8000 });
+  const pEven = generatePuzzle({ rows: 7, cols: 7, style: 'midloop-even', seed: 607, maxAttempts: 5000 });
   assert.ok(pEven && pEven.midloop.every((m) => m.dir === 'C'), 'midloop-even must only place intersection dots');
-  const pOdd = generatePuzzle({ rows: 8, cols: 8, style: 'midloop-odd', seed: 608, budgetMs: 8000 });
+  const pOdd = generatePuzzle({ rows: 8, cols: 8, style: 'midloop-odd', seed: 608, maxAttempts: 5000 });
   assert.ok(pOdd && pOdd.midloop.every((m) => m.dir !== 'C'), 'midloop-odd must only place edge dots');
-  const pSwiss = generatePuzzle({ rows: 10, cols: 10, style: 'midloop-swiss', seed: 609, budgetMs: 8000 });
+  const pSwiss = generatePuzzle({ rows: 10, cols: 10, style: 'midloop-swiss', seed: 609, maxAttempts: 5000 });
   assert.ok(pSwiss && pSwiss.voids.length > 0 && pSwiss.midloop.length >= 4, 'midloop-swiss must place voids & dots');
-  const pLong = generatePuzzle({ rows: 8, cols: 8, style: 'midloop-long', seed: 610, budgetMs: 8000 });
+  const pLong = generatePuzzle({ rows: 8, cols: 8, style: 'midloop-long', seed: 610, maxAttempts: 5000 });
   assert.ok(pLong && pLong.midloop.length >= 4, 'midloop-long should generate cleanly');
-  const pInt = generatePuzzle({ rows: 8, cols: 8, style: 'midloop', layout: 'interior', seed: 611, budgetMs: 8000 });
+  const pInt = generatePuzzle({ rows: 8, cols: 8, style: 'midloop', layout: 'interior', seed: 611, maxAttempts: 5000 });
   assert.ok(pInt && pInt.midloop.every((m) => m.r > 0 && m.c > 0 && m.r < 7 && m.c < 7), 'interior midloop must avoid border');
-  const pFrm = generatePuzzle({ rows: 8, cols: 8, style: 'midloop', layout: 'frame', seed: 612, budgetMs: 8000 });
+  const pFrm = generatePuzzle({ rows: 8, cols: 8, style: 'midloop', layout: 'frame', seed: 612, maxAttempts: 5000 });
   assert.ok(pFrm && pFrm.midloop.every((m) => {
     const rr = m.dir === 'V' ? m.r + 0.5 : m.r;
     const cc = m.dir === 'H' ? m.c + 0.5 : m.c;
