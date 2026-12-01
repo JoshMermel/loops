@@ -2305,6 +2305,9 @@ export function explainCorralStep(P, step, helpers) {
 export const corralVariant = {
   id: 'corral',
   name: 'Corral',
+  field: 'corral',
+  ruleFlag: 'corralOnly',
+  closeInfoKey: 'corralIdx',
   active: (P) => Boolean(P && P.hasCorral),
   stateKey: 'corralState',
   helpCardId: 'help-card-corral',
@@ -2312,17 +2315,75 @@ export const corralVariant = {
   guideAnchor: '#variant-corral',
   hintClueLabel: null,
   hasHintClue: null,
+  docSection: {
+    id: 'variant-corral',
+    title: 'Corral',
+    icon: '🐄',
+    summaryMd: 'Also known as **Bag** or **Cave**. Every circled number sits strictly **Inside** the single closed loop and counts the total number of **Inside** squares orthogonally visible from that square in all four directions (up, down, left, right), **including itself**, stopping in each direction at the loop fence or board edge. Every Corral square automatically anchors Inside/Outside shading (`faceShade`).',
+    summaryHtml: 'Also known as <b>Bag</b> or <b>Cave</b>. Every circled number sits strictly <b>Inside</b> the single closed loop and counts the total number of <b>Inside</b> squares orthogonally visible from that square in all four directions (up, down, left, right), <b>including itself</b>, stopping in each direction at the loop fence or board edge. Every Corral square automatically anchors Inside/Outside shading (<a href="#faceShade"><code>faceShade</code></a>).',
+  },
   compile: compileCorral,
   serialize: serializeCorral,
   parseToken: parseCorralToken,
   symmetry: symmetryCorral,
   rotateCW: rotateCorralCW,
   isSatisfied: isCorralSatisfied,
+  firstUnsatisfiedOnClose: firstUnsatisfiedCorralOnClose,
   propagateClue: propagateCorralClue,
   propagateParity: propagateCorralParity,
   clueStates: corralStates,
   autoX: autoXCorral,
+  autoXIterative: false,
+  shadeAnchors: (P) => {
+    if (!P.hasCorral) return [];
+    const out = [];
+    for (let k = 0; k < P.corral.length; k++) out.push({ face: P.corral[k].f, side: 1 });
+    return out;
+  },
   rules: CORRAL_RULES,
   explain: explainCorralStep,
   describeChainStep: describeCorralChainStep,
+  auditLabel: 'Corral numbers',
+  auditSeed: 67891,
+  auditCompiled(P) {
+    for (const kr of P.corral) {
+      if (kr.n < 2 || kr.n > kr.maxPossible) return `invalid corral count ${kr.n}/${kr.maxPossible}`;
+    }
+    return null;
+  },
+  badKeyPrefix: 'k',
+  renderLayer: 'face',
+  renderBoard(P, { S, vx, vy, states, show }) {
+    let g = '';
+    const rBadge = S * 0.34;
+    for (let k = 0; k < P.corral.length; k++) {
+      const kr = P.corral[k];
+      const cx = vx(kr.c) + S / 2, cy = vy(kr.r) + S / 2;
+      const st = states[k] === 'bad' && show.has(`k${k}`) ? ' bad' : '';
+      const fs = kr.n >= 10 ? S * 0.36 : S * 0.44;
+      g += `<circle class="corral-badge${st}" cx="${cx}" cy="${cy}" r="${rBadge}"/>`;
+      g += `<text class="corral-num${st}" x="${cx}" y="${cy}" font-size="${fs}">${kr.n}</text>`;
+    }
+    return g;
+  },
+  renderPrint(P, { INK }) {
+    let g = '';
+    for (const kr of P.corral) {
+      const cx = kr.c + 0.5, cy = kr.r + 0.5;
+      const fs = kr.n >= 10 ? 0.38 : 0.46;
+      g += `<circle class="corral-print-badge" cx="${cx}" cy="${cy}" r="0.34" fill="#fff" stroke="${INK}" stroke-width="0.045"/>`;
+      g += `<text class="corral-print-num" x="${cx}" y="${cy}" font-size="${fs}" font-weight="700" font-family="system-ui, sans-serif" text-anchor="middle" dominant-baseline="central" fill="${INK}">${kr.n}</text>`;
+    }
+    return g;
+  },
+  renderDoc(P, { S, vx, vy }) {
+    let g = '';
+    for (const kr of P.corral) {
+      const cx = vx(kr.c) + S / 2, cy = vy(kr.r) + S / 2;
+      const fs = kr.n >= 10 ? S * 0.36 : S * 0.44;
+      g += `<circle cx="${cx}" cy="${cy}" r="${S * 0.34}" fill="#eef7f0" stroke="#2e7d32" stroke-width="1.8"/>`;
+      g += `<text x="${cx}" y="${cy}" font-size="${fs}" font-weight="700" font-family="system-ui, sans-serif" text-anchor="middle" dominant-baseline="central" fill="#1b5e20">${kr.n}</text>`;
+    }
+    return g;
+  },
 };

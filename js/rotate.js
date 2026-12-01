@@ -10,10 +10,7 @@
 // directional hints in js/explain.js, Auto-X, Auto-Shade, and drag gestures all remain 100% consistent,
 // while localStorage saves stay in canonical base orientation.
 import { compile, puzzleHash, legacyPuzzleHash } from './logic.js';
-import { rotateSlitherCW } from './variants/slitherlink.js';
-import { rotateMidloopCW } from './variants/midloop.js';
-import { rotateCastleCW } from './variants/castlewall.js';
-import { rotateCorralCW } from './variants/corral.js';
+import { VARIANTS_CANONICAL } from './variants/index.js';
 import { numFacesOf } from './marks.js';
 
 export const MIN_PX = 26;
@@ -27,10 +24,11 @@ const rotDirMaskCW = (m) => ((m << 1) | (m >> 3)) & 15;
 export function rotatePuzzleCW(P) {
   const R = P.rows, C = P.cols;
   const clues = P.clues.map((cl) => ({ r: cl.c, c: R - 1 - cl.r, t: cl.t }));
-  const slither = rotateSlitherCW(P);
-  const midloop = rotateMidloopCW(P);
-  const castle = rotateCastleCW(P);
-  const corral = rotateCorralCW(P);
+  const variantFields = {};
+  for (const v of VARIANTS_CANONICAL) {
+    const rotated = v.rotateCW(P);
+    if (rotated && rotated.length) variantFields[v.field] = rotated;
+  }
   const voids = (P.voids || []).map((v) => ({ r: v.c, c: R - 1 - v.r }));
   const givens = (P.givens || []).map((gv) => (
     gv.dir === 'H'
@@ -56,10 +54,7 @@ export function rotatePuzzleCW(P) {
     rows: C,
     cols: R,
     clues,
-    ...(slither.length ? { slither } : {}),
-    ...(midloop.length ? { midloop } : {}),
-    ...(castle.length ? { castle } : {}),
-    ...(corral.length ? { corral } : {}),
+    ...variantFields,
     ...(P.fullBoard ? { fullBoard: true } : {}),
     ...(voids.length ? { voids } : {}),
     ...(givens.length ? { givens } : {}),

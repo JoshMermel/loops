@@ -21,6 +21,7 @@ import { spawn } from 'node:child_process';
 import {
   parseCsv, compile, solve, decodeSolution, encodeSolution, isSolved, symmetryKey,
 } from '../js/logic.js';
+import { VARIANTS_CANONICAL } from '../js/variants/index.js';
 import { rate, solvedByRules, FIRST_LOOKAHEAD } from '../js/rating.js';
 import { makeRng } from '../js/generator.js';
 import { repoRoot, arg } from './_cli.mjs';
@@ -47,21 +48,13 @@ if (process.argv.includes('--worker')) {
       if (seenV.has(idx)) return fail('duplicate void');
       seenV.add(idx);
     }
-    const seenCW = new Set();
-    for (const cw of raw.castle || []) {
-      if (!Number.isInteger(cw.r) || !Number.isInteger(cw.c) || cw.r < 0 || cw.c < 0 || cw.r >= raw.rows || cw.c >= raw.cols) {
-        return fail('castle wall tile outside the board');
-      }
-      if (cw.wall !== 'W' && cw.wall !== 'B' && cw.wall !== 'G') return fail(`bad castle wall color "${cw.wall}"`);
-      if (cw.dir && cw.dir !== 'U' && cw.dir !== 'R' && cw.dir !== 'D' && cw.dir !== 'L') return fail(`bad castle dir "${cw.dir}"`);
-      if (cw.dir && (!Number.isInteger(cw.n) || cw.n < 0)) return fail(`bad castle count "${cw.n}"`);
-      if (cw.wall === 'G' && !cw.dir) return fail('unnumbered gray castle wall tile');
-      const idx = cw.r * raw.cols + cw.c;
-      if (seenCW.has(idx)) return fail('duplicate castle wall tile on one cell');
-      if (seenV.has(idx)) return fail('castle wall tile collides with plain void');
-      seenCW.add(idx);
+    const allVoids = new Set(seenV);
+    for (const v of VARIANTS_CANONICAL) {
+      if (!v.auditPreVoid) continue;
+      const res = v.auditPreVoid(raw, seenV);
+      if (res.err) return fail(res.err);
+      for (const idx of res.cells) allVoids.add(idx);
     }
-    const allVoids = seenCW.size ? new Set([...seenV, ...seenCW]) : seenV;
     const seen = new Set();
     for (const c of raw.clues) {
       if (c.r < 0 || c.c < 0 || c.r >= raw.rows || c.c >= raw.cols) return fail('clue outside the board');
@@ -87,55 +80,19 @@ if (process.argv.includes('--worker')) {
       seenG.add(ek);
       if (gv.v === 0) givenWalls.add(ek);
     }
-    const seenS = new Set();
-    for (const sc of raw.slither || []) {
-      if (sc.r < 0 || sc.c < 0 || sc.r >= raw.rows - 1 || sc.c >= raw.cols - 1) return fail('slither clue outside the board');
-      if (sc.n !== 0 && sc.n !== 1 && sc.n !== 2 && sc.n !== 3) return fail(`bad slither value "${sc.n}"`);
-      const fk = sc.r * (raw.cols - 1) + sc.c;
-      if (seenS.has(fk)) return fail('duplicate slither clue on one square');
-      seenS.add(fk);
-      if (allVoids.has(sc.r * raw.cols + sc.c) || allVoids.has(sc.r * raw.cols + sc.c + 1)
-        || allVoids.has((sc.r + 1) * raw.cols + sc.c) || allVoids.has((sc.r + 1) * raw.cols + sc.c + 1)) {
-        return fail('slither clue touches a void/castle cell');
-      }
-    }
-    const seenM = new Set();
-    for (const md of raw.midloop || []) {
-      if (md.dir !== 'C' && md.dir !== 'H' && md.dir !== 'V') return fail(`bad midloop dir "${md.dir}"`);
-      if (md.r < 0 || md.c < 0 || (md.dir === 'C' ? (md.r >= raw.rows || md.c >= raw.cols)
-        : md.dir === 'H' ? (md.r >= raw.rows || md.c >= raw.cols - 1)
-        : (md.r >= raw.rows - 1 || md.c >= raw.cols))) {
-        return fail('midloop dot outside the board');
-      }
-      const mk = `${md.r}:${md.c}:${md.dir}`;
-      if (seenM.has(mk)) return fail('duplicate midloop dot');
-      seenM.add(mk);
-      if (md.dir === 'C') {
-        const idx = md.r * raw.cols + md.c;
-        if (allVoids.has(idx)) return fail('midloop dot on void/castle cell');
-        if (seen.has(idx)) return fail('midloop dot collides with circle clue');
-      } else {
-        const a = md.r * raw.cols + md.c;
-        const b = md.dir === 'H' ? a + 1 : a + raw.cols;
-        if (allVoids.has(a) || allVoids.has(b)) return fail('midloop edge dot touches a void/castle cell');
-        if (givenWalls.has(mk)) return fail('midloop edge dot on a given wall');
-      }
+    const rawAuditCtx = { allVoids, seenCircles: seen, givenWalls };
+    for (const v of VARIANTS_CANONICAL) {
+      if (!v.auditRaw) continue;
+      const err = v.auditRaw(raw, rawAuditCtx);
+      if (err) return fail(err);
     }
 
     let P;
     try { P = compile(raw); } catch (e) { return fail(`does not compile: ${e.message}`); }
-    if (P.hasCastle) {
-      for (const cw of P.castle) {
-        if (cw.wall === 'W' && cw.isExterior) return fail('white castle wall tile on exterior/border');
-        if (cw.wall === 'B' && !cw.dir && cw.isExterior) return fail('meaningless unnumbered exterior black castle wall tile');
-        if (cw.wall === 'G' && cw.isExterior) return fail('meaningless exterior gray castle wall tile');
-        if (cw.dir && (cw.edges.length === 0 || cw.n > cw.edges.length)) return fail(`invalid castle arrow ray count ${cw.n}/${cw.edges.length}`);
-      }
-    }
-    if (P.hasCorral) {
-      for (const kr of P.corral) {
-        if (kr.n < 2 || kr.n > kr.maxPossible) return fail(`invalid corral count ${kr.n}/${kr.maxPossible}`);
-      }
+    for (const v of VARIANTS_CANONICAL) {
+      if (!v.active(P) || !v.auditCompiled) continue;
+      const err = v.auditCompiled(P);
+      if (err) return fail(err);
     }
     if (!raw.solution || raw.solution.length !== P.N) return fail('missing or wrong-length stored solution');
 
@@ -169,6 +126,14 @@ if (process.argv.includes('--worker')) {
       return alt;
     };
 
+    const variantFieldsOf = (src) => {
+      const fields = {};
+      for (const v of VARIANTS_CANONICAL) {
+        if (src[v.field] && src[v.field].length) fields[v.field] = src[v.field];
+      }
+      return fields;
+    };
+
     // Verify full-board necessity: dropping `fullBoard` must leave >= 2 valid solutions
     if (P.fullBoard && !entry.hidden) {
       const noFull = compile({
@@ -176,10 +141,7 @@ if (process.argv.includes('--worker')) {
         rows: raw.rows,
         cols: raw.cols,
         clues: raw.clues,
-        ...(raw.slither && raw.slither.length ? { slither: raw.slither } : {}),
-        ...(raw.midloop && raw.midloop.length ? { midloop: raw.midloop } : {}),
-        ...(raw.castle && raw.castle.length ? { castle: raw.castle } : {}),
-        ...(raw.corral && raw.corral.length ? { corral: raw.corral } : {}),
+        ...variantFieldsOf(raw),
         ...(raw.voids && raw.voids.length ? { voids: raw.voids } : {}),
         ...(raw.givens && raw.givens.length ? { givens: raw.givens } : {}),
         fullBoard: false,
@@ -188,51 +150,46 @@ if (process.argv.includes('--worker')) {
       if (alt.exceeded && alt.count < 2) return fail('fullBoard necessity not proved: hit node cap');
       if (alt.count < 2) return fail('fullBoard rule is redundant (uniquely solvable without fullBoard)');
       // For Castle Wall + Hamilton cycle, also verify Castle Wall clues themselves aren't redundant given plain voids + fullBoard
-      if (P.hasCastle && P.clueCells.length === 0 && !P.hasSlither && !P.hasMidloop) {
-        const noCastle = compile({
+      const activeList = VARIANTS_CANONICAL.filter((v) => v.active(P));
+      if (activeList.length === 1 && activeList[0].auditDropClues && P.clueCells.length === 0) {
+        const dropOpts = {
           name: raw.name,
           rows: raw.rows,
           cols: raw.cols,
           clues: [],
-          voids: [...(raw.voids || []), ...raw.castle.map(({ r, c }) => ({ r, c }))],
+          ...(raw.voids && raw.voids.length ? { voids: raw.voids } : {}),
           ...(raw.givens && raw.givens.length ? { givens: raw.givens } : {}),
           fullBoard: true,
-        });
-        const altCw = proveNonUnique(noCastle, 67890 + from + k);
-        if (altCw.exceeded && altCw.count < 2) return fail('castle-full Castle Wall necessity not proved: hit node cap');
-        if (altCw.count < 2) return fail('Castle Wall clues are redundant on castle-full (plain voids + fullBoard already unique)');
+        };
+        activeList[0].auditDropClues(raw, dropOpts);
+        const altCw = proveNonUnique(compile(dropOpts), 67890 + from + k);
+        if (altCw.exceeded && altCw.count < 2) return fail(`${activeList[0].id}-full ${activeList[0].auditLabel} necessity not proved: hit node cap`);
+        if (altCw.count < 2) return fail(`${activeList[0].auditLabel} are redundant on ${activeList[0].id}-full (plain voids + fullBoard already unique)`);
       }
     }
 
-    // Verify mutual necessity across any 2-way or 3-way clue-family hybrid (Masyu / Slitherlink / Mid-loop / Castle Wall):
+    // Verify mutual necessity across any 2-way or 3-way clue-family hybrid:
     // dropping any one active clue family (while keeping all others + fullBoard/voids/givens) must leave >= 2 solutions.
-    // When dropping Castle Wall clues, keep their blocked tile cells as plain voids so the board geometry stays intact.
     if (!entry.hidden) {
       const families = [];
-      if (P.clueCells.length > 0) families.push({ key: 'clues', label: 'Masyu circles', seed: 23456 });
-      if (P.hasSlither) families.push({ key: 'slither', label: 'Slitherlink numbers', seed: 34567 });
-      if (P.hasMidloop) families.push({ key: 'midloop', label: 'Mid-loop dots', seed: 45678 });
-      if (P.hasCastle) families.push({ key: 'castle', label: 'Castle Wall clues', seed: 56789 });
-      if (P.hasCorral) families.push({ key: 'corral', label: 'Corral numbers', seed: 67891 });
+      if (P.clueCells.length > 0) families.push({ key: 'clues', label: 'Masyu circles', seed: 23456, v: null });
+      for (const v of VARIANTS_CANONICAL) {
+        if (v.active(P)) families.push({ key: v.field, label: v.auditLabel, seed: v.auditSeed, v });
+      }
       if (families.length >= 2) {
         const fullOpts = {
           name: raw.name,
           rows: raw.rows,
           cols: raw.cols,
           clues: raw.clues,
-          ...(raw.slither && raw.slither.length ? { slither: raw.slither } : {}),
-          ...(raw.midloop && raw.midloop.length ? { midloop: raw.midloop } : {}),
-          ...(raw.castle && raw.castle.length ? { castle: raw.castle } : {}),
-          ...(raw.corral && raw.corral.length ? { corral: raw.corral } : {}),
+          ...variantFieldsOf(raw),
           ...(P.fullBoard ? { fullBoard: true } : {}),
           ...(raw.voids && raw.voids.length ? { voids: raw.voids } : {}),
           ...(raw.givens && raw.givens.length ? { givens: raw.givens } : {}),
         };
         for (const fam of families) {
           const dropOpts = { ...fullOpts, [fam.key]: [] };
-          if (fam.key === 'castle') {
-            dropOpts.voids = [...(raw.voids || []), ...raw.castle.map(({ r, c }) => ({ r, c }))];
-          }
+          if (fam.v && fam.v.auditDropClues) fam.v.auditDropClues(raw, dropOpts);
           const withoutFam = compile(dropOpts);
           const alt = proveNonUnique(withoutFam, fam.seed + from + k);
           if (alt.exceeded && alt.count < 2) return fail(`hybrid ${fam.label} necessity not proved: hit node cap`);

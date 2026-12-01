@@ -13,6 +13,14 @@ export const VARIANTS = Object.freeze([
   slitherlinkVariant,
 ]);
 
+/** Canonical CSV / symmetryKey / RULES registration order (preserves exact hashes & rule tie-breaks). */
+export const VARIANTS_CANONICAL = Object.freeze([
+  slitherlinkVariant,
+  midloopVariant,
+  castlewallVariant,
+  corralVariant,
+]);
+
 /** Return the ordered list of variant descriptors active on puzzle `P`. */
 export function activeVariants(P) {
   if (!P) return [];

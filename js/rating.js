@@ -10,10 +10,8 @@ import {
 } from './logic.js';
 import { bestImagine, setFullContradiction, easyContradiction, MEDIUM_MAX, HARD_MAX } from './imagine.js';
 import { findFaceShade, findFaceCircle, findFaceSlither } from './faceparity.js';
-import { SLITHER_RULES, isSlitherEdge, firstUnsatisfiedSlitherOnClose } from './variants/slitherlink.js';
-import { MIDLOOP_RULES, firstUnsatisfiedMidloopOnClose } from './variants/midloop.js';
-import { CASTLE_RULES, firstUnsatisfiedCastleOnClose } from './variants/castlewall.js';
-import { CORRAL_RULES, firstUnsatisfiedCorralOnClose } from './variants/corral.js';
+import { VARIANTS_CANONICAL } from './variants/index.js';
+import { isSlitherEdge } from './variants/slitherlink.js';
 
 export const TIERS = ['Beginner', 'Medium', 'Hard', 'Expert'];
 
@@ -765,6 +763,16 @@ function findWhiteBothStraight(P, st) {
   return out;
 }
 
+function firstUnsatisfiedVariantOnClose(P, st, closingEdge) {
+  for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
+    const v = VARIANTS_CANONICAL[vi];
+    if (!v.active(P) || !v.firstUnsatisfiedOnClose) continue;
+    const idx = v.firstUnsatisfiedOnClose(P, st, closingEdge);
+    if (idx >= 0) return { [v.closeInfoKey]: idx };
+  }
+  return null;
+}
+
 function findNoEarlyClose(P, st, opts) {
   const { find, size, loopCount, cycleRoot } = onComponents(P, st, opts);
   if (cycleRoot >= 0) return [];
@@ -776,17 +784,9 @@ function findNoEarlyClose(P, st, opts) {
     const ra = find(a);
     if (ra !== find(b)) continue;
     const missesLoop = size[ra] < loopCount;
-    const slFace = missesLoop ? -1 : firstUnsatisfiedSlitherOnClose(P, st, x);
-    const midIdx = (missesLoop || slFace >= 0) ? -1 : firstUnsatisfiedMidloopOnClose(P, st, x);
-    const castleIdx = (missesLoop || slFace >= 0 || midIdx >= 0) ? -1 : firstUnsatisfiedCastleOnClose(P, st, x);
-    const corralIdx = (missesLoop || slFace >= 0 || midIdx >= 0 || castleIdx >= 0) ? -1 : firstUnsatisfiedCorralOnClose(P, st, x);
-    if (missesLoop || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0) {
-      const info = slFace >= 0 ? { edge: x, a, b, slitherFace: slFace }
-        : midIdx >= 0 ? { edge: x, a, b, midIdx }
-        : castleIdx >= 0 ? { edge: x, a, b, castleIdx }
-        : corralIdx >= 0 ? { edge: x, a, b, corralIdx }
-        : { edge: x, a, b };
-      out.push({ sets: [['e', x, E_OFF]], info });
+    const unsat = missesLoop ? null : firstUnsatisfiedVariantOnClose(P, st, x);
+    if (missesLoop || unsat) {
+      out.push({ sets: [['e', x, E_OFF]], info: unsat ? { edge: x, a, b, ...unsat } : { edge: x, a, b } });
     }
   }
   return out;
@@ -818,7 +818,11 @@ function findSamePathExits(P, st, opts) {
 /** Check whether turning all edges in `closeEdges` ON would leave any variant clue unsatisfied. */
 function unsatisfiedOnCloseEdges(P, st, closeEdges) {
   if (!closeEdges.length) return null;
-  if (!P.hasSlither && !P.hasMidloop && !P.hasCastle && !P.hasCorral) return null;
+  let anyActive = false;
+  for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
+    if (VARIANTS_CANONICAL[vi].active(P)) { anyActive = true; break; }
+  }
+  if (!anyActive) return null;
   const e = st.e;
   const lastIdx = closeEdges.length - 1;
   const prev = new Int8Array(lastIdx);
@@ -826,17 +830,9 @@ function unsatisfiedOnCloseEdges(P, st, closeEdges) {
     prev[i] = e[closeEdges[i]];
     e[closeEdges[i]] = E_ON;
   }
-  const lastX = closeEdges[lastIdx];
-  const slFace = firstUnsatisfiedSlitherOnClose(P, st, lastX);
-  const midIdx = slFace >= 0 ? -1 : firstUnsatisfiedMidloopOnClose(P, st, lastX);
-  const castleIdx = (slFace >= 0 || midIdx >= 0) ? -1 : firstUnsatisfiedCastleOnClose(P, st, lastX);
-  const corralIdx = (slFace >= 0 || midIdx >= 0 || castleIdx >= 0) ? -1 : firstUnsatisfiedCorralOnClose(P, st, lastX);
+  const unsat = firstUnsatisfiedVariantOnClose(P, st, closeEdges[lastIdx]);
   for (let i = 0; i < lastIdx; i++) e[closeEdges[i]] = prev[i];
-  if (slFace >= 0) return { slitherFace: slFace };
-  if (midIdx >= 0) return { midIdx };
-  if (castleIdx >= 0) return { castleIdx };
-  if (corralIdx >= 0) return { corralIdx };
-  return null;
+  return unsat;
 }
 
 function findClosingCell(P, st, opts) {
@@ -2280,6 +2276,10 @@ function defRule(r) {
   };
 }
 
+const variantRulesFor = (tier) => VARIANTS_CANONICAL.flatMap((v) => (
+  v.rules.filter((r) => r.tier === tier).map((r) => defRule({ ...r, [v.ruleFlag]: true, variant: v }))
+));
+
 export const RULES = [
   // Bookkeeping (cost 1, applied silently before each step, charged once per step where they fire)
   defRule({ id: 'edgesOffCellOff', tier: 'Beginner', weight: 1, free: true, find: findEdgesOffCellOff, label: 'a segment touching an off-loop cell is off' }),
@@ -2289,11 +2289,8 @@ export const RULES = [
   defRule({ id: 'closedLoopRestOff', tier: 'Beginner', weight: 1, free: true, find: findClosedLoopRestOff, label: 'once the single loop is closed, all remaining cells are off the loop' }),
   defRule({ id: 'grayFromShape', tier: 'Beginner', weight: 1, free: true, find: findGrayFromShape, label: 'a gray circle with two drawn segments resolves to white (straight) or black (turn)' }),
 
-  // Beginner (single-segment / direct rule violations + iconic three-whites + Slitherlink, Mid-loop & Castle Wall basics)
-  ...SLITHER_RULES.filter((r) => r.tier === 'Beginner').map((r) => defRule({ ...r, slitherOnly: true })),
-  ...MIDLOOP_RULES.filter((r) => r.tier === 'Beginner').map((r) => defRule({ ...r, midloopOnly: true })),
-  ...CASTLE_RULES.filter((r) => r.tier === 'Beginner').map((r) => defRule({ ...r, castleOnly: true })),
-  ...CORRAL_RULES.filter((r) => r.tier === 'Beginner').map((r) => defRule({ ...r, corralOnly: true })),
+  // Beginner (single-segment / direct rule violations + iconic three-whites + variant basics)
+  ...variantRulesFor('Beginner'),
   defRule({ id: 'grayMustBeBlack', tier: 'Beginner', weight: 2, grayOnly: true, find: findGrayMustBeBlack, label: 'a gray circle that cannot go straight along either axis must be black' }),
   defRule({ id: 'whiteStraight', tier: 'Beginner', weight: 2, circleOnly: true, find: findWhiteStraight, label: 'a white circle blocked on one axis goes straight along the other' }),
   defRule({ id: 'blackExtend', tier: 'Beginner', weight: 2, circleOnly: true, find: findBlackExtend, label: 'a black circle continues straight two cells from an existing segment and turns away from the opposite side' }),
@@ -2308,10 +2305,7 @@ export const RULES = [
   defRule({ id: 'threeWhites', tier: 'Beginner', weight: 8, circleOnly: true, find: findThreeWhites, label: 'three white circles in a row must all cross perpendicular to the row' }),
 
   // Medium (local multi-segment inferences, Auto-Shade border parity, and 1-step local lookahead)
-  ...SLITHER_RULES.filter((r) => r.tier === 'Medium').map((r) => defRule({ ...r, slitherOnly: true })),
-  ...MIDLOOP_RULES.filter((r) => r.tier === 'Medium').map((r) => defRule({ ...r, midloopOnly: true })),
-  ...CASTLE_RULES.filter((r) => r.tier === 'Medium').map((r) => defRule({ ...r, castleOnly: true })),
-  ...CORRAL_RULES.filter((r) => r.tier === 'Medium').map((r) => defRule({ ...r, corralOnly: true })),
+  ...variantRulesFor('Medium'),
   defRule({ id: 'whiteBothStraight', tier: 'Medium', weight: 10, circleOnly: true, find: findWhiteBothStraight, label: 'a white circle cannot use an axis where both neighbors already continue straight' }),
   defRule({ id: 'closingCell', tier: 'Medium', weight: 11, find: findClosingCell, label: 'an empty cell whose only two exits meet one path cannot be on the loop' }),
   defRule({ id: 'samePathExits', tier: 'Medium', weight: 11, find: findSamePathExits, label: 'a loop cell with three exits where two meet one path must use the third' }),
@@ -2331,8 +2325,7 @@ export const RULES = [
 
   // Hard (circle-diagonal shading, global topology, and short single-thread lookahead)
   defRule({ id: 'corridorNoEarlyClose', tier: 'Hard', weight: 30, find: findCorridorNoEarlyClose, label: 'a forced multi-cell corridor joining the two ends of one path (or forming an isolated closed ring) would close the loop early' }),
-  ...CASTLE_RULES.filter((r) => r.tier === 'Hard').map((r) => defRule({ ...r, castleOnly: true })),
-  ...CORRAL_RULES.filter((r) => r.tier === 'Hard').map((r) => defRule({ ...r, corralOnly: true })),
+  ...variantRulesFor('Hard'),
   defRule({ id: 'checkerParity', tier: 'Hard', weight: 36, fullBoardOnly: true, find: findChecker(false), label: 'checkerboard light/dark dot counts in a full-board region force its exit segments' }),
   defRule({ id: 'faceCircle', tier: 'Hard', weight: 38, find: (P, st, o) => (!P.clueCells.length && P.hasSlither ? [] : findFaceCircle(P, st, o)), extra: extraFaceCircle, label: 'advanced inside/outside shading (white-circle or Mid-loop diagonals, black 3-to-1 corners, or relative coloring) forces an edge' }),
   defRule({ id: 'faceSlither', tier: 'Hard', weight: 30, slitherOnly: true, find: findFaceSlither, extra: extraFaceCircle, label: 'inside/outside shading around numbered Slitherlink squares (and circles on hybrids) forces an edge' }),
@@ -2368,20 +2361,15 @@ export const ruleLabel = (id) => (id === 'unsolved' ? 'none of the current rules
 
 const IMAGINE_AFTER = 20; // Beginner + local Medium + faceShade + boxStrand (<= 20) always run before searching imagined chains (min cost 22)
 
-const isHybridBoard = (P) => (
-  (P.hasSlither ? 1 : 0)
-  + (P.hasMidloop ? 1 : 0)
-  + (P.hasCastle ? 1 : 0)
-  + (P.hasCorral ? 1 : 0)
-  + (P.clueCells.length > 0 ? 1 : 0)
-  + (P.fullBoard ? 1 : 0)
-) >= 2;
+const isHybridBoard = (P) => {
+  let n = (P.clueCells.length > 0 ? 1 : 0) + (P.fullBoard ? 1 : 0);
+  for (let i = 0; i < VARIANTS_CANONICAL.length; i++) if (VARIANTS_CANONICAL[i].active(P)) n++;
+  return n >= 2;
+};
 
 const ruleApplies = (rule, P, st) => (
-  (!rule.slitherOnly || P.hasSlither)
-  && (!rule.midloopOnly || P.hasMidloop)
-  && (!rule.castleOnly || P.hasCastle)
-  && (!rule.corralOnly || P.hasCorral)
+  (!rule.variant || rule.variant.active(P))
+  && (!rule.slitherOnly || P.hasSlither)
   && (!rule.circleOnly || P.clueCells.length > 0)
   && (!rule.grayOnly || st.hasGray)
   && (!rule.fullBoardOnly || P.fullBoard)

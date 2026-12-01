@@ -2003,6 +2003,9 @@ export function explainCastleStep(P, step, helpers) {
 export const castlewallVariant = {
   id: 'castlewall',
   name: 'Castle Wall',
+  field: 'castle',
+  ruleFlag: 'castleOnly',
+  closeInfoKey: 'castleIdx',
   active: (P) => Boolean(P && P.hasCastle),
   stateKey: 'castleState',
   helpCardId: 'help-card-castle',
@@ -2013,17 +2016,178 @@ export const castlewallVariant = {
     P && P.hasCastle
     && (rule.startsWith('castle') || (roles && roles.clue && roles.clue.some((i) => P.castleAtCell[i] >= 0))),
   ),
+  docSection: {
+    id: 'variant-castlewall',
+    title: 'Castle Wall',
+    icon: '🏰',
+    summaryMd: 'Blocked wall tiles cannot be entered by the loop. **White walls** must lie **Inside** the loop, **black walls** must lie **Outside** the loop, and **gray walls** may lie on either side. Each numbered arrow counts the total number of loop segments running **parallel** to the arrow from that tile all the way to the board edge (looking past any other wall tiles). White and black walls automatically anchor Inside/Outside shading (`faceShade`).',
+    summaryHtml: 'Blocked wall tiles cannot be entered by the loop. <b>White walls</b> must lie <b>Inside</b> the loop, <b>black walls</b> must lie <b>Outside</b> the loop, and <b>gray walls</b> may lie on either side. Each numbered arrow counts the total number of loop segments running <b>parallel</b> to the arrow from that tile all the way to the board edge (looking past any other wall tiles). White and black walls automatically anchor Inside/Outside shading (<a href="#faceShade"><code>faceShade</code></a>).',
+  },
   compile: compileCastle,
   serialize: serializeCastle,
   parseToken: parseCastleToken,
   symmetry: symmetryCastle,
   rotateCW: rotateCastleCW,
   isSatisfied: isCastleSatisfied,
+  firstUnsatisfiedOnClose: firstUnsatisfiedCastleOnClose,
   propagateClue: propagateCastleClue,
   propagateParity: propagateCastleParity,
   clueStates: castleStates,
   autoX: autoXCastle,
+  autoXIterative: false,
+  shadeAnchors: (P) => {
+    if (!P.hasCastleWalls) return [];
+    const out = [];
+    for (let k = 0; k < P.castle.length; k++) {
+      const cw = P.castle[k];
+      if (cw.wall === 'G' || cw.isExterior || cw.face < 0) continue;
+      out.push({ face: cw.face, side: cw.wall === 'W' ? 1 : 2 });
+    }
+    return out;
+  },
   rules: CASTLE_RULES,
   explain: explainCastleStep,
   describeChainStep: describeCastleChainStep,
+  auditLabel: 'Castle Wall clues',
+  auditSeed: 56789,
+  auditPreVoid(raw, seenV) {
+    const cells = new Set();
+    for (const cw of raw.castle || []) {
+      if (!Number.isInteger(cw.r) || !Number.isInteger(cw.c) || cw.r < 0 || cw.c < 0 || cw.r >= raw.rows || cw.c >= raw.cols) {
+        return { err: 'castle wall tile outside the board', cells };
+      }
+      if (cw.wall !== 'W' && cw.wall !== 'B' && cw.wall !== 'G') return { err: `bad castle wall color "${cw.wall}"`, cells };
+      if (cw.dir && cw.dir !== 'U' && cw.dir !== 'R' && cw.dir !== 'D' && cw.dir !== 'L') return { err: `bad castle dir "${cw.dir}"`, cells };
+      if (cw.dir && (!Number.isInteger(cw.n) || cw.n < 0)) return { err: `bad castle count "${cw.n}"`, cells };
+      if (cw.wall === 'G' && !cw.dir) return { err: 'unnumbered gray castle wall tile', cells };
+      const idx = cw.r * raw.cols + cw.c;
+      if (cells.has(idx)) return { err: 'duplicate castle wall tile on one cell', cells };
+      if (seenV.has(idx)) return { err: 'castle wall tile collides with plain void', cells };
+      cells.add(idx);
+    }
+    return { err: null, cells };
+  },
+  auditCompiled(P) {
+    for (const cw of P.castle) {
+      if (cw.wall === 'W' && cw.isExterior) return 'white castle wall tile on exterior/border';
+      if (cw.wall === 'B' && !cw.dir && cw.isExterior) return 'meaningless unnumbered exterior black castle wall tile';
+      if (cw.wall === 'G' && cw.isExterior) return 'meaningless exterior gray castle wall tile';
+      if (cw.dir && (cw.edges.length === 0 || cw.n > cw.edges.length)) return `invalid castle arrow ray count ${cw.n}/${cw.edges.length}`;
+    }
+    return null;
+  },
+  auditDropClues(raw, opts) {
+    opts.voids = [...(raw.voids || []), ...(raw.castle || []).map(({ r, c }) => ({ r, c }))];
+  },
+  badKeyPrefix: 'w',
+  renderLayer: 'overlay',
+  renderBoard(P, { S, vx, vy, states, show }) {
+    let g = '';
+    const tileSz = S - 4;
+    const half = tileSz / 2;
+    for (let k = 0; k < P.castle.length; k++) {
+      const cw = P.castle[k];
+      const cx = vx(cw.c), cy = vy(cw.r);
+      const isBad = states[k] === 'bad' && show.has(`w${k}`);
+      const isDone = !isBad && states[k] === 'done';
+      const tileSt = isBad ? ' bad' : '';
+      const textSt = isBad ? ' bad' : isDone ? ' done' : '';
+      if (isBad) {
+        g += `<rect class="castle-bad-halo" x="${cx - half - 2}" y="${cy - half - 2}" width="${tileSz + 4}" height="${tileSz + 4}" rx="7"/>`;
+      }
+      g += `<rect class="castle-tile-${cw.wall}${tileSt}" x="${cx - half}" y="${cy - half}" width="${tileSz}" height="${tileSz}" rx="5"/>`;
+      if (cw.dir) {
+        const tc = `castle-text-${cw.wall}${textSt}`;
+        const fs = cw.n >= 10 ? S * 0.30 : S * 0.40;
+        if (cw.dir === 'R') {
+          g += `<text class="${tc}" x="${cx}" y="${cy}" font-size="${fs}">${cw.n}→</text>`;
+        } else if (cw.dir === 'L') {
+          g += `<text class="${tc}" x="${cx}" y="${cy}" font-size="${fs}">←${cw.n}</text>`;
+        } else if (cw.dir === 'U') {
+          g += `<text class="${tc}" x="${cx}" y="${cy - S * 0.17}" font-size="${S * 0.32}">↑</text>`;
+          g += `<text class="${tc}" x="${cx}" y="${cy + S * 0.16}" font-size="${fs * 0.94}">${cw.n}</text>`;
+        } else {
+          g += `<text class="${tc}" x="${cx}" y="${cy - S * 0.15}" font-size="${fs * 0.94}">${cw.n}</text>`;
+          g += `<text class="${tc}" x="${cx}" y="${cy + S * 0.18}" font-size="${S * 0.32}">↓</text>`;
+        }
+      }
+    }
+    return g;
+  },
+  renderBoardHint(P, { S, ix, iy, roles }) {
+    let g = '';
+    const half = (S - 4) / 2 + 1.5;
+    const sz = half * 2;
+    const emitCwFrame = (list, cls) => {
+      for (const i of list || []) {
+        if (P.castleAtCell[i] < 0) continue;
+        g += `<rect class="${cls}" x="${ix(i) - half}" y="${iy(i) - half}" width="${sz}" height="${sz}" rx="6.5"/>`;
+      }
+    };
+    emitCwFrame(roles.clue, 'hint-castle-clue');
+    emitCwFrame(roles.focus, 'hint-castle-focus');
+    emitCwFrame(roles.problem, 'hint-castle-problem');
+    return g;
+  },
+  suppressFocusRing: (P, i) => P.castleAtCell[i] >= 0,
+  renderPrint(P, { INK }) {
+    let g = '';
+    for (const cw of P.castle) {
+      const fill = cw.wall === 'W' ? '#fff' : cw.wall === 'B' ? INK : '#c8c8c8';
+      const ink = cw.wall === 'B' ? '#fff' : INK;
+      g += `<rect class="castle-print" x="${cw.c - 0.43}" y="${cw.r - 0.43}" width="0.86" height="0.86" rx="0.12" fill="${fill}" stroke="${INK}" stroke-width="0.06"/>`;
+      if (cw.dir) {
+        const fs = cw.n >= 10 ? 0.30 : 0.40;
+        const attrs = `font-weight="700" font-family="system-ui, sans-serif" text-anchor="middle" dominant-baseline="central" fill="${ink}"`;
+        if (cw.dir === 'R') {
+          g += `<text x="${cw.c}" y="${cw.r}" font-size="${fs}" ${attrs}>${cw.n}→</text>`;
+        } else if (cw.dir === 'L') {
+          g += `<text x="${cw.c}" y="${cw.r}" font-size="${fs}" ${attrs}>←${cw.n}</text>`;
+        } else if (cw.dir === 'U') {
+          g += `<text x="${cw.c}" y="${cw.r - 0.17}" font-size="0.32" ${attrs}>↑</text>`;
+          g += `<text x="${cw.c}" y="${cw.r + 0.16}" font-size="${fs * 0.94}" ${attrs}>${cw.n}</text>`;
+        } else {
+          g += `<text x="${cw.c}" y="${cw.r - 0.15}" font-size="${fs * 0.94}" ${attrs}>${cw.n}</text>`;
+          g += `<text x="${cw.c}" y="${cw.r + 0.18}" font-size="0.32" ${attrs}>↓</text>`;
+        }
+      }
+    }
+    return g;
+  },
+  renderDoc(P, { S, vx, vy, ix, iy, roles }) {
+    let g = '';
+    const tileSz = S - 4, half = tileSz / 2;
+    for (const cw of P.castle) {
+      const cx = vx(cw.c), cy = vy(cw.r);
+      const fill = cw.wall === 'W' ? '#ffffff' : cw.wall === 'B' ? '#1f2429' : '#c4cbd3';
+      const stroke = cw.wall === 'G' ? '#4b5563' : '#1f2429';
+      const ink = cw.wall === 'B' ? '#ffffff' : '#111111';
+      g += `<rect x="${cx - half}" y="${cy - half}" width="${tileSz}" height="${tileSz}" rx="5" fill="${fill}" stroke="${stroke}" stroke-width="2.2"/>`;
+      if (cw.dir) {
+        const fs = cw.n >= 10 ? S * 0.30 : S * 0.40;
+        const attrs = `font-weight="700" font-family="system-ui, sans-serif" text-anchor="middle" dominant-baseline="central" fill="${ink}"`;
+        if (cw.dir === 'R') g += `<text x="${cx}" y="${cy}" font-size="${fs}" ${attrs}>${cw.n}→</text>`;
+        else if (cw.dir === 'L') g += `<text x="${cx}" y="${cy}" font-size="${fs}" ${attrs}>←${cw.n}</text>`;
+        else if (cw.dir === 'U') {
+          g += `<text x="${cx}" y="${cy - S * 0.17}" font-size="${S * 0.32}" ${attrs}>↑</text>`;
+          g += `<text x="${cx}" y="${cy + S * 0.16}" font-size="${fs * 0.94}" ${attrs}>${cw.n}</text>`;
+        } else {
+          g += `<text x="${cx}" y="${cy - S * 0.15}" font-size="${fs * 0.94}" ${attrs}>${cw.n}</text>`;
+          g += `<text x="${cx}" y="${cy + S * 0.18}" font-size="${S * 0.32}" ${attrs}>↓</text>`;
+        }
+      }
+    }
+    // Outer highlight frames above Castle Wall tiles so clue/focus/problem highlights are clearly visible
+    const fHalf = half + 1.5, fSz = fHalf * 2;
+    const emitCwFrame = (list, strokeCol, dash = '') => {
+      for (const i of list || []) {
+        if (P.castleAtCell[i] < 0) continue;
+        g += `<rect x="${ix(i) - fHalf}" y="${iy(i) - fHalf}" width="${fSz}" height="${fSz}" rx="6.5" fill="none" stroke="${strokeCol}" stroke-width="3.2"${dash}/>`;
+      }
+    };
+    emitCwFrame(roles.clue, '#1976d2');
+    emitCwFrame(roles.focus, '#8a6d00');
+    emitCwFrame(roles.problem, '#d55e00', ' stroke-dasharray="5 3"');
+    return g;
+  },
 };

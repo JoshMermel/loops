@@ -1018,6 +1018,9 @@ export function explainMidloopStep(P, { rule, info, targets }, helpers) {
 export const midloopVariant = {
   id: 'midloop',
   name: 'Mid-loop',
+  field: 'midloop',
+  ruleFlag: 'midloopOnly',
+  closeInfoKey: 'midIdx',
   active: (P) => Boolean(P && P.hasMidloop),
   stateKey: 'midloopState',
   helpCardId: 'help-card-midloop',
@@ -1028,16 +1031,93 @@ export const midloopVariant = {
     P && P.hasMidloop
     && (rule.startsWith('mid') || (roles && roles.clue && roles.clue.some((i) => P.midloopAtCell[i] >= 0))),
   ),
+  docSection: {
+    id: 'variant-midloop',
+    title: 'Mid-loop',
+    icon: '🎯',
+    summaryMd: 'Every teal dot sits either on an intersection (even straight run: 2, 4, …) or on a segment midpoint (odd straight run: 1, 3, …). The single closed loop must pass **straight through** every teal dot with **equal straight lengths** on both sides up to the 90° turns at each end. Because intersection dots always go straight through, diagonal Inside/Outside shading (`faceCircle`) also applies to them.',
+    summaryHtml: 'Every teal dot sits either on an intersection (even straight run: 2, 4, …) or on a segment midpoint (odd straight run: 1, 3, …). The single closed loop must pass <b>straight through</b> every teal dot with <b>equal straight lengths</b> on both sides up to the 90° turns at each end. Because intersection dots always go straight through, diagonal Inside/Outside shading (<a href="#faceCircle"><code>faceCircle</code></a>) also applies to them.',
+  },
   compile: compileMidloop,
   serialize: serializeMidloop,
   parseToken: parseMidloopToken,
   symmetry: symmetryMidloop,
   rotateCW: rotateMidloopCW,
   isSatisfied: isMidloopSatisfied,
+  firstUnsatisfiedOnClose: firstUnsatisfiedMidloopOnClose,
   propagateClue: propagateMidloopDot,
   clueStates: midloopStates,
   autoX: autoXMidloop,
+  autoXIterative: true,
+  requiredCells: (P) => {
+    const out = [];
+    for (let k = 0; k < P.midloop.length; k++) {
+      out.push(P.midloop[k].a, P.midloop[k].b);
+    }
+    return out;
+  },
   rules: MIDLOOP_RULES,
   explain: explainMidloopStep,
   describeChainStep: describeMidloopChainStep,
+  auditLabel: 'Mid-loop dots',
+  auditSeed: 45678,
+  auditRaw(raw, { allVoids, seenCircles, givenWalls }) {
+    const seenM = new Set();
+    for (const md of raw.midloop || []) {
+      if (md.dir !== 'C' && md.dir !== 'H' && md.dir !== 'V') return `bad midloop dir "${md.dir}"`;
+      if (md.r < 0 || md.c < 0 || (md.dir === 'C' ? (md.r >= raw.rows || md.c >= raw.cols)
+        : md.dir === 'H' ? (md.r >= raw.rows || md.c >= raw.cols - 1)
+        : (md.r >= raw.rows - 1 || md.c >= raw.cols))) {
+        return 'midloop dot outside the board';
+      }
+      const mk = `${md.r}:${md.c}:${md.dir}`;
+      if (seenM.has(mk)) return 'duplicate midloop dot';
+      seenM.add(mk);
+      if (md.dir === 'C') {
+        const idx = md.r * raw.cols + md.c;
+        if (allVoids.has(idx)) return 'midloop dot on void/castle cell';
+        if (seenCircles.has(idx)) return 'midloop dot collides with circle clue';
+      } else {
+        const a = md.r * raw.cols + md.c;
+        const b = md.dir === 'H' ? a + 1 : a + raw.cols;
+        if (allVoids.has(a) || allVoids.has(b)) return 'midloop edge dot touches a void/castle cell';
+        if (givenWalls.has(mk)) return 'midloop edge dot on a given wall';
+      }
+    }
+    return null;
+  },
+  badKeyPrefix: 'm',
+  renderLayer: 'overlay',
+  renderBoard(P, { S, vx, vy, states, show }) {
+    let g = '';
+    const rMid = S * 0.165;
+    for (let k = 0; k < P.midloop.length; k++) {
+      const md = P.midloop[k];
+      const mx = md.dir === 'H' ? vx(md.c) + S / 2 : vx(md.c);
+      const my = md.dir === 'V' ? vy(md.r) + S / 2 : vy(md.r);
+      const st = states[k] === 'bad' && show.has(`m${k}`) ? ' bad' : '';
+      g += `<circle class="midloop-dot${st}" cx="${mx}" cy="${my}" r="${rMid}"/>`;
+    }
+    return g;
+  },
+  renderPrint(P, { INK }) {
+    let g = '';
+    for (const md of P.midloop) {
+      const mx = md.dir === 'H' ? md.c + 0.5 : md.c;
+      const my = md.dir === 'V' ? md.r + 0.5 : md.r;
+      g += `<circle class="midloop-halo" cx="${mx}" cy="${my}" r="0.20" fill="#fff"/>`;
+      g += `<circle class="midloop-dot" cx="${mx}" cy="${my}" r="0.155" fill="${INK}"/>`;
+      g += `<circle class="midloop-core" cx="${mx}" cy="${my}" r="0.07" fill="#fff"/>`;
+    }
+    return g;
+  },
+  renderDoc(P, { S, vx, vy }) {
+    let g = '';
+    for (const md of P.midloop) {
+      const mx = md.dir === 'H' ? vx(md.c) + S / 2 : vx(md.c);
+      const my = md.dir === 'V' ? vy(md.r) + S / 2 : vy(md.r);
+      g += `<circle cx="${mx}" cy="${my}" r="${S * 0.165}" fill="#0d9488" stroke="#ffffff" stroke-width="2"/>`;
+    }
+    return g;
+  },
 };

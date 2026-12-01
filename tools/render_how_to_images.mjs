@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { compile, parseCsv, colName, edgeCells } from '../js/logic.js';
+import { VARIANTS_CANONICAL } from '../js/variants/index.js';
 import { tilesOutlinePath } from '../js/board.js';
 import { describeMarks } from '../js/explain.js';
 import { repoRoot } from './_cli.mjs';
@@ -128,17 +129,9 @@ for (const ex of examples) {
       g += `<circle cx="${ix(i)}" cy="${iy(i)}" r="2.3" fill="#666666"/>`;
     }
   }
-  if (P.hasSlither) {
-    for (const sc of P.slither) {
-      g += `<text x="${vx(sc.c) + S / 2}" y="${vy(sc.r) + S / 2}" font-size="${S * 0.48}" font-weight="700" font-family="system-ui, sans-serif" text-anchor="middle" dominant-baseline="central" fill="#111111">${sc.n}</text>`;
-    }
-  }
-  if (P.hasCorral) {
-    for (const kr of P.corral) {
-      const cx = vx(kr.c) + S / 2, cy = vy(kr.r) + S / 2;
-      const fs = kr.n >= 10 ? S * 0.36 : S * 0.44;
-      g += `<circle cx="${cx}" cy="${cy}" r="${S * 0.34}" fill="#eef7f0" stroke="#2e7d32" stroke-width="1.8"/>`;
-      g += `<text x="${cx}" y="${cy}" font-size="${fs}" font-weight="700" font-family="system-ui, sans-serif" text-anchor="middle" dominant-baseline="central" fill="#1b5e20">${kr.n}</text>`;
+  for (const v of VARIANTS_CANONICAL) {
+    if (v.active(P) && v.renderLayer === 'face' && v.renderDoc) {
+      g += v.renderDoc(P, { S, vx, vy, ix, iy, roles });
     }
   }
 
@@ -194,46 +187,10 @@ for (const ex of examples) {
       g += `<circle cx="${cx}" cy="${cy}" r="${S * 0.22}" fill="#111111"/>`;
     }
   }
-  if (P.hasMidloop) {
-    for (const md of P.midloop) {
-      const mx = md.dir === 'H' ? vx(md.c) + S / 2 : vx(md.c);
-      const my = md.dir === 'V' ? vy(md.r) + S / 2 : vy(md.r);
-      g += `<circle cx="${mx}" cy="${my}" r="${S * 0.165}" fill="#0d9488" stroke="#ffffff" stroke-width="2"/>`;
+  for (const v of VARIANTS_CANONICAL) {
+    if (v.active(P) && v.renderLayer === 'overlay' && v.renderDoc) {
+      g += v.renderDoc(P, { S, vx, vy, ix, iy, roles });
     }
-  }
-  if (P.hasCastle) {
-    const tileSz = S - 4, half = tileSz / 2;
-    for (const cw of P.castle) {
-      const cx = vx(cw.c), cy = vy(cw.r);
-      const fill = cw.wall === 'W' ? '#ffffff' : cw.wall === 'B' ? '#1f2429' : '#c4cbd3';
-      const stroke = cw.wall === 'G' ? '#4b5563' : '#1f2429';
-      const ink = cw.wall === 'B' ? '#ffffff' : '#111111';
-      g += `<rect x="${cx - half}" y="${cy - half}" width="${tileSz}" height="${tileSz}" rx="5" fill="${fill}" stroke="${stroke}" stroke-width="2.2"/>`;
-      if (cw.dir) {
-        const fs = cw.n >= 10 ? S * 0.30 : S * 0.40;
-        const attrs = `font-weight="700" font-family="system-ui, sans-serif" text-anchor="middle" dominant-baseline="central" fill="${ink}"`;
-        if (cw.dir === 'R') g += `<text x="${cx}" y="${cy}" font-size="${fs}" ${attrs}>${cw.n}→</text>`;
-        else if (cw.dir === 'L') g += `<text x="${cx}" y="${cy}" font-size="${fs}" ${attrs}>←${cw.n}</text>`;
-        else if (cw.dir === 'U') {
-          g += `<text x="${cx}" y="${cy - S * 0.17}" font-size="${S * 0.32}" ${attrs}>↑</text>`;
-          g += `<text x="${cx}" y="${cy + S * 0.16}" font-size="${fs * 0.94}" ${attrs}>${cw.n}</text>`;
-        } else {
-          g += `<text x="${cx}" y="${cy - S * 0.15}" font-size="${fs * 0.94}" ${attrs}>${cw.n}</text>`;
-          g += `<text x="${cx}" y="${cy + S * 0.18}" font-size="${S * 0.32}" ${attrs}>↓</text>`;
-        }
-      }
-    }
-    // Outer highlight frames above Castle Wall tiles so clue/focus/problem highlights are clearly visible
-    const fHalf = half + 1.5, fSz = fHalf * 2;
-    const emitCwFrame = (list, strokeCol, dash = '') => {
-      for (const i of list || []) {
-        if (P.castleAtCell[i] < 0) continue;
-        g += `<rect x="${ix(i) - fHalf}" y="${iy(i) - fHalf}" width="${fSz}" height="${fSz}" rx="6.5" fill="none" stroke="${strokeCol}" stroke-width="3.2"${dash}/>`;
-      }
-    };
-    emitCwFrame(roles.clue, '#1976d2');
-    emitCwFrame(roles.focus, '#8a6d00');
-    emitCwFrame(roles.problem, '#d55e00', ' stroke-dasharray="5 3"');
   }
 
   // Existing edge X marks (given walls in bold dark ink)
@@ -249,7 +206,7 @@ for (const ex of examples) {
   // Hint overlays (rings, ghost X, gray label ghosts)
   for (const i of roles.exit || []) g += `<circle cx="${ix(i)}" cy="${iy(i)}" r="${S * 0.36}" fill="none" stroke="#2e7d32" stroke-width="2.2" stroke-dasharray="4 3"/>`;
   for (const i of roles.focus || []) {
-    if (P.hasCastle && P.castleAtCell[i] >= 0) continue;
+    if (VARIANTS_CANONICAL.some((v) => v.active(P) && v.suppressFocusRing && v.suppressFocusRing(P, i))) continue;
     g += `<circle cx="${ix(i)}" cy="${iy(i)}" r="${S * 0.38}" fill="none" stroke="#8a6d00" stroke-width="2.8"/>`;
   }
 

@@ -1100,6 +1100,9 @@ export function explainSlitherStep(P, step, helpers) {
 export const slitherlinkVariant = {
   id: 'slitherlink',
   name: 'Slitherlink',
+  field: 'slither',
+  ruleFlag: 'slitherOnly',
+  closeInfoKey: 'slitherFace',
   active: (P) => Boolean(P && P.hasSlither),
   stateKey: 'slitherState',
   helpCardId: 'help-card-slither',
@@ -1107,17 +1110,68 @@ export const slitherlinkVariant = {
   guideAnchor: '#variant-slitherlink',
   hintClueLabel: null,
   hasHintClue: null,
+  docSection: {
+    id: 'variant-slitherlink',
+    title: 'Slitherlink',
+    icon: '🔢',
+    summaryMd: 'Each number **0–3** sits inside a grid square and tells how many of that square’s four sides belong to the single closed loop (blank squares can have any number of sides).',
+    summaryHtml: 'Each number <b>0–3</b> sits inside a grid square and tells how many of that square’s four sides belong to the single closed loop (blank squares can have any number of sides).',
+  },
   compile: compileSlither,
   serialize: serializeSlither,
   parseToken: parseSlitherToken,
   symmetry: symmetrySlither,
   rotateCW: rotateSlitherCW,
   isSatisfied: isSlitherSatisfied,
+  firstUnsatisfiedOnClose: firstUnsatisfiedSlitherOnClose,
   propagateFace: propagateSlitherFace,
   clueStates: slitherStates,
   autoX: autoXSlither,
+  autoXIterative: false,
   applyFaceParity: applySlitherParity,
   rules: SLITHER_RULES,
   explain: explainSlitherStep,
   describeChainStep: describeSlitherChainStep,
+  auditLabel: 'Slitherlink numbers',
+  auditSeed: 34567,
+  auditRaw(raw, { allVoids }) {
+    const seenS = new Set();
+    for (const sc of raw.slither || []) {
+      if (sc.r < 0 || sc.c < 0 || sc.r >= raw.rows - 1 || sc.c >= raw.cols - 1) return 'slither clue outside the board';
+      if (sc.n !== 0 && sc.n !== 1 && sc.n !== 2 && sc.n !== 3) return `bad slither value "${sc.n}"`;
+      const fk = sc.r * (raw.cols - 1) + sc.c;
+      if (seenS.has(fk)) return 'duplicate slither clue on one square';
+      seenS.add(fk);
+      if (allVoids.has(sc.r * raw.cols + sc.c) || allVoids.has(sc.r * raw.cols + sc.c + 1)
+        || allVoids.has((sc.r + 1) * raw.cols + sc.c) || allVoids.has((sc.r + 1) * raw.cols + sc.c + 1)) {
+        return 'slither clue touches a void/castle cell';
+      }
+    }
+    return null;
+  },
+  badKeyPrefix: 's',
+  renderLayer: 'face',
+  renderBoard(P, { S, vx, vy, states, show }) {
+    let g = '';
+    for (let k = 0; k < P.slither.length; k++) {
+      const sc = P.slither[k];
+      const st = states[k] === 'bad' && show.has(`s${k}`) ? ' bad' : '';
+      g += `<text class="slither-num${st}" x="${vx(sc.c) + S / 2}" y="${vy(sc.r) + S / 2}">${sc.n}</text>`;
+    }
+    return g;
+  },
+  renderPrint(P, { INK }) {
+    let g = '';
+    for (const sc of P.slither) {
+      g += `<text class="slither-num" x="${sc.c + 0.5}" y="${sc.r + 0.5}" font-size="0.52" font-weight="700" font-family="system-ui, sans-serif" text-anchor="middle" dominant-baseline="central" fill="${INK}">${sc.n}</text>`;
+    }
+    return g;
+  },
+  renderDoc(P, { S, vx, vy }) {
+    let g = '';
+    for (const sc of P.slither) {
+      g += `<text x="${vx(sc.c) + S / 2}" y="${vy(sc.r) + S / 2}" font-size="${S * 0.48}" font-weight="700" font-family="system-ui, sans-serif" text-anchor="middle" dominant-baseline="central" fill="#111111">${sc.n}</text>`;
+    }
+    return g;
+  },
 };

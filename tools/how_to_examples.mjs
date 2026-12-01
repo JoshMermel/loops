@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { compile, parseCsv, toCsv, isSolved, symmetryKey, WHITE, BLACK } from '../js/logic.js';
+import { VARIANTS_CANONICAL } from '../js/variants/index.js';
 import { RULES, rate } from '../js/rating.js';
 import { computeHint } from '../js/hintstep.js';
 import { reconcileAutoGray } from '../js/marks.js';
@@ -66,24 +67,23 @@ for (const p of candidates) {
     addCand(p);
   }
 }
-const variantCount = (p) => (
-  (p.slither && p.slither.length ? 1 : 0)
-  + (p.midloop && p.midloop.length ? 1 : 0)
-  + (p.castle && p.castle.length ? 1 : 0)
-  + (p.corral && p.corral.length ? 1 : 0)
-  + (p.fullBoard ? 1 : 0)
-  + (p.voids && p.voids.length ? 1 : 0)
-  + (p.clues.some((c) => c.t === 'G') ? 1 : 0)
-  + (p.givens && p.givens.length ? 1 : 0)
-);
-const isHybridCand = (p) => (
-  (p.slither && p.slither.length ? 1 : 0)
-  + (p.midloop && p.midloop.length ? 1 : 0)
-  + (p.castle && p.castle.length ? 1 : 0)
-  + (p.corral && p.corral.length ? 1 : 0)
-  + (p.clues && p.clues.length ? 1 : 0)
-  + (p.fullBoard ? 1 : 0)
-) >= 2;
+const variantCount = (p) => {
+  let n = (p.fullBoard ? 1 : 0)
+    + (p.voids && p.voids.length ? 1 : 0)
+    + (p.clues.some((c) => c.t === 'G') ? 1 : 0)
+    + (p.givens && p.givens.length ? 1 : 0);
+  for (const v of VARIANTS_CANONICAL) {
+    if (p[v.field] && p[v.field].length) n++;
+  }
+  return n;
+};
+const isHybridCand = (p) => {
+  let n = (p.clues && p.clues.length ? 1 : 0) + (p.fullBoard ? 1 : 0);
+  for (const v of VARIANTS_CANONICAL) {
+    if (p[v.field] && p[v.field].length) n++;
+  }
+  return n >= 2;
+};
 const familyQuota = {
   slither: 200, midloop: 150, castle: 180, castleHard: 120, corral: 180, corralHard: 120,
   full: 120, voids: 80, gray: 120,

@@ -4,20 +4,32 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compile, parseCsv } from '../js/logic.js';
-import { VARIANTS, activeVariants, variantById } from '../js/variants/index.js';
+import { VARIANTS, VARIANTS_CANONICAL, activeVariants, variantById } from '../js/variants/index.js';
 import { buildHelpModel, hintClueLabel } from '../js/helptext.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
-test('VARIANTS registry has complete, unique descriptors in priority order', () => {
+test('VARIANTS registry has complete, unique descriptors in priority and canonical order', () => {
   assert.deepEqual(VARIANTS.map((v) => v.id), ['corral', 'castlewall', 'midloop', 'slitherlink']);
+  assert.deepEqual(VARIANTS_CANONICAL.map((v) => v.id), ['slitherlink', 'midloop', 'castlewall', 'corral']);
 
   const seenState = new Set();
   const seenCard = new Set();
   const seenAnchor = new Set();
+  const seenField = new Set();
+  const seenRuleFlag = new Set();
   for (const v of VARIANTS) {
     assert.equal(variantById(v.id), v);
     assert.equal(typeof v.name, 'string');
+    assert.equal(typeof v.field, 'string');
+    assert.equal(seenField.has(v.field), false, `duplicate field ${v.field}`);
+    seenField.add(v.field);
+
+    assert.equal(typeof v.ruleFlag, 'string');
+    assert.equal(seenRuleFlag.has(v.ruleFlag), false, `duplicate ruleFlag ${v.ruleFlag}`);
+    seenRuleFlag.add(v.ruleFlag);
+
+    assert.equal(typeof v.closeInfoKey, 'string');
     assert.equal(typeof v.active, 'function');
     assert.equal(typeof v.compile, 'function');
     assert.equal(typeof v.serialize, 'function');
@@ -25,11 +37,20 @@ test('VARIANTS registry has complete, unique descriptors in priority order', () 
     assert.equal(typeof v.symmetry, 'function');
     assert.equal(typeof v.rotateCW, 'function');
     assert.equal(typeof v.isSatisfied, 'function');
+    assert.equal(typeof v.firstUnsatisfiedOnClose, 'function');
     assert.equal(typeof v.clueStates, 'function');
     assert.equal(typeof v.autoX, 'function');
     assert.ok(Array.isArray(v.rules) && v.rules.length > 0);
     assert.equal(typeof v.explain, 'function');
     assert.equal(typeof v.describeChainStep, 'function');
+    assert.ok(v.docSection && typeof v.docSection.id === 'string' && typeof v.docSection.title === 'string');
+    assert.equal(typeof v.badKeyPrefix, 'string');
+    assert.ok(v.renderLayer === 'face' || v.renderLayer === 'overlay');
+    assert.equal(typeof v.renderBoard, 'function');
+    assert.equal(typeof v.renderPrint, 'function');
+    assert.equal(typeof v.renderDoc, 'function');
+    assert.equal(typeof v.auditLabel, 'string');
+    assert.equal(typeof v.auditSeed, 'number');
 
     assert.equal(typeof v.stateKey, 'string');
     assert.equal(seenState.has(v.stateKey), false, `duplicate stateKey ${v.stateKey}`);

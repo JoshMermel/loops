@@ -89,12 +89,12 @@ Progress is saved in `localStorage` keyed by `loops_save_<puzzleHash>` (a stable
 | Path | Purpose |
 | --- | --- |
 | `js/logic.js` | Pure logic (no DOM): compile, incremental `propagate()` + exact uniqueness solver (`solve`), `isSolved`, CSV, `symmetryKey`, `puzzleHash` |
-| `js/variants/` | Modular single-loop variant registry (`index.js`) and puzzle-specific modules (`slitherlink.js`, `midloop.js`, `castlewall.js`, `corral.js`: exact propagators, Auto-X, live error states, human rules, hints, and UI descriptors) |
+| `js/variants/` | Modular single-loop variant registry (`index.js`, exporting priority `VARIANTS` and canonical `VARIANTS_CANONICAL`) and puzzle-specific modules (`slitherlink.js`, `midloop.js`, `castlewall.js`, `corral.js`: exact propagators, CSV/symmetry/rotation, Auto-X & Auto-Shade anchors, live error states, human rules, hints, board/print/doc SVG renderers, audit hooks, and Help/guide descriptors) |
 | `js/rating.js` | Rule table (`RULES`), `closure`, `nextSteps`, `rate`, `solvedByRules` |
 | `js/faceparity.js` | Dual-face Inside/Outside parity union-find & proof paths (lines, crosses, white diagonals, black 3-to-1 + 2-step legs) |
 | `js/imagine.js` | Unified "imagine a segment on/off" lookahead with ablation chain pruning and dynamic pricing |
 | `js/explain.js`, `js/hintstep.js`, `js/helptext.js` | Turns solver steps into sentences, highlight roles, ghost marks, dashed imagined chains, and registry-driven Help modal / Hint legend text |
-| `js/generator.js` | Solution-first generator: dual-face `tightLoop` + two-pass clue stripping + fixed-mask pattern hill-climber + independent verification |
+| `js/generator.js`, `js/gen/` | Solution-first generator facade (`js/generator.js`) dispatching to modular Node-only generators (`core.js`, `masyu.js`, `slitherlink.js`, `midloop.js`, `castlewall.js`, `corral.js`) |
 | `js/board.js`, `js/main.js`, `js/rotate.js`, `js/storage.js` | SVG board, edge/face pointer gestures, pure 90° CW board rotation, app controller, modals, JSON progress backup & IndexedDB CSV persistence, deep links |
 | `sw.js`, `js/offline.js`, `manifest.webmanifest` | Opt-in offline service worker (network-first app shell, stale-while-revalidate book CSVs, Settings toggle + update/cleanup) and PWA manifest |
 | `js/marks.js`, `js/clues.js`, `js/grace.js`, `js/lineends.js` | Pure UI logic: tap cycles, Auto-X & Auto-Shade, live circle error checks, red grace period, open-end rings |

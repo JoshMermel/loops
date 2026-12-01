@@ -16,6 +16,7 @@
 //   * tap any other intersection      -> no-op (prevents accidental marks)
 // handlers.onStart() / handlers.onEnd(cancelled) bracket every gesture (1 undo step per gesture).
 import { colName, edgeCells, WHITE, BLACK, GRAY, E_ON, E_OFF } from './logic.js';
+import { VARIANTS_CANONICAL } from './variants/index.js';
 import { makeColorKeeper, assignPathColors } from './pathcolors.js';
 import { makeGrace } from './grace.js';
 import { otherEnd } from './lineends.js';
@@ -637,10 +638,10 @@ export class Board {
 
     const wanted = new Set();
     (info.clueState || []).forEach((st, k) => { if (st === 'bad') wanted.add(`c${k}`); });
-    (info.slitherState || []).forEach((st, k) => { if (st === 'bad') wanted.add(`s${k}`); });
-    (info.midloopState || []).forEach((st, k) => { if (st === 'bad') wanted.add(`m${k}`); });
-    (info.castleState || []).forEach((st, k) => { if (st === 'bad') wanted.add(`w${k}`); });
-    (info.corralState || []).forEach((st, k) => { if (st === 'bad') wanted.add(`k${k}`); });
+    for (const v of VARIANTS_CANONICAL) {
+      if (!v.active(P)) continue;
+      (info[v.stateKey] || []).forEach((st, k) => { if (st === 'bad') wanted.add(`${v.badKeyPrefix}${k}`); });
+    }
     if (info.badFaces) for (const f of info.badFaces) wanted.add(`f${f}`);
     if (info.earlyLoops) for (const x of info.earlyLoops) wanted.add(`l${x}`);
     if (info.trappedCells) for (const i of info.trappedCells) wanted.add(`t${i}`);
@@ -772,27 +773,10 @@ export class Board {
       g += `<circle class="${dotCls}" cx="${ix(i)}" cy="${iy(i)}" r="${dotR}"/>`;
     }
 
-    // Slitherlink face numbers (0..3) centered inside dual squares, above shading & grid lines
-    if (P.hasSlither) {
-      const sStates = info.slitherState || [];
-      for (let k = 0; k < P.slither.length; k++) {
-        const sc = P.slither[k];
-        const st = sStates[k] === 'bad' && show.has(`s${k}`) ? ' bad' : '';
-        g += `<text class="slither-num${st}" x="${vx(sc.c) + S / 2}" y="${vy(sc.r) + S / 2}">${sc.n}</text>`;
-      }
-    }
-
-    // Corral face numbers (circled badge so they stay clearly distinct from Slitherlink digits)
-    if (P.hasCorral) {
-      const kStates = info.corralState || [];
-      const rBadge = S * 0.34;
-      for (let k = 0; k < P.corral.length; k++) {
-        const kr = P.corral[k];
-        const cx = vx(kr.c) + S / 2, cy = vy(kr.r) + S / 2;
-        const st = kStates[k] === 'bad' && show.has(`k${k}`) ? ' bad' : '';
-        const fs = kr.n >= 10 ? S * 0.36 : S * 0.44;
-        g += `<circle class="corral-badge${st}" cx="${cx}" cy="${cy}" r="${rBadge}"/>`;
-        g += `<text class="corral-num${st}" x="${cx}" y="${cy}" font-size="${fs}">${kr.n}</text>`;
+    // Face-layer variant clues (Slitherlink, Corral) above shading & grid lines
+    for (const v of VARIANTS_CANONICAL) {
+      if (v.active(P) && v.renderLayer === 'face' && v.renderBoard) {
+        g += v.renderBoard(P, { S, vx, vy, states: info[v.stateKey] || [], show });
       }
     }
 
@@ -883,50 +867,10 @@ export class Board {
       }
     }
 
-    // Mid-loop midpoint dots (distinct teal accent so they coexist cleanly with Masyu pearls)
-    if (P.hasMidloop) {
-      const mStates = info.midloopState || [];
-      const rMid = S * 0.165;
-      for (let k = 0; k < P.midloop.length; k++) {
-        const md = P.midloop[k];
-        const mx = md.dir === 'H' ? vx(md.c) + S / 2 : vx(md.c);
-        const my = md.dir === 'V' ? vy(md.r) + S / 2 : vy(md.r);
-        const st = mStates[k] === 'bad' && show.has(`m${k}`) ? ' bad' : '';
-        g += `<circle class="midloop-dot${st}" cx="${mx}" cy="${my}" r="${rMid}"/>`;
-      }
-    }
-
-    // Castle Wall blocked clue tiles (White=Inside, Black=Outside, Gray=Either, with directional segment count)
-    if (P.hasCastle) {
-      const cwStates = info.castleState || [];
-      const tileSz = S - 4;
-      const half = tileSz / 2;
-      for (let k = 0; k < P.castle.length; k++) {
-        const cw = P.castle[k];
-        const cx = vx(cw.c), cy = vy(cw.r);
-        const isBad = cwStates[k] === 'bad' && show.has(`w${k}`);
-        const isDone = !isBad && cwStates[k] === 'done';
-        const tileSt = isBad ? ' bad' : '';
-        const textSt = isBad ? ' bad' : isDone ? ' done' : '';
-        if (isBad) {
-          g += `<rect class="castle-bad-halo" x="${cx - half - 2}" y="${cy - half - 2}" width="${tileSz + 4}" height="${tileSz + 4}" rx="7"/>`;
-        }
-        g += `<rect class="castle-tile-${cw.wall}${tileSt}" x="${cx - half}" y="${cy - half}" width="${tileSz}" height="${tileSz}" rx="5"/>`;
-        if (cw.dir) {
-          const tc = `castle-text-${cw.wall}${textSt}`;
-          const fs = cw.n >= 10 ? S * 0.30 : S * 0.40;
-          if (cw.dir === 'R') {
-            g += `<text class="${tc}" x="${cx}" y="${cy}" font-size="${fs}">${cw.n}→</text>`;
-          } else if (cw.dir === 'L') {
-            g += `<text class="${tc}" x="${cx}" y="${cy}" font-size="${fs}">←${cw.n}</text>`;
-          } else if (cw.dir === 'U') {
-            g += `<text class="${tc}" x="${cx}" y="${cy - S * 0.17}" font-size="${S * 0.32}">↑</text>`;
-            g += `<text class="${tc}" x="${cx}" y="${cy + S * 0.16}" font-size="${fs * 0.94}">${cw.n}</text>`;
-          } else {
-            g += `<text class="${tc}" x="${cx}" y="${cy - S * 0.15}" font-size="${fs * 0.94}">${cw.n}</text>`;
-            g += `<text class="${tc}" x="${cx}" y="${cy + S * 0.18}" font-size="${S * 0.32}">↓</text>`;
-          }
-        }
+    // Overlay-layer variant clues (Mid-loop, Castle Wall) above loop segments & Masyu pearls
+    for (const v of VARIANTS_CANONICAL) {
+      if (v.active(P) && v.renderLayer === 'overlay' && v.renderBoard) {
+        g += v.renderBoard(P, { S, vx, vy, states: info[v.stateKey] || [], show });
       }
     }
 
@@ -946,26 +890,18 @@ export class Board {
     if (dManual) g += `<path class="edge-x-halo" d="${dManual}"/><path class="edge-x" d="${dManual}"/>`;
     if (dGiven) g += `<path class="wall-given-halo" d="${dGiven}"/><path class="wall-given" d="${dGiven}"/>`;
 
-    // Hint overlays (rings, Castle Wall tile frames, ghost X, gray label ghosts, wrong marks)
+    // Hint overlays (rings, variant tile frames, ghost X, gray label ghosts, wrong marks)
     if (hint) {
       const roles = hint.roles || {};
       const targets = hint.targets || {};
-      if (P.hasCastle) {
-        const half = (S - 4) / 2 + 1.5;
-        const sz = half * 2;
-        const emitCwFrame = (list, cls) => {
-          for (const i of list || []) {
-            if (P.castleAtCell[i] < 0) continue;
-            g += `<rect class="${cls}" x="${ix(i) - half}" y="${iy(i) - half}" width="${sz}" height="${sz}" rx="6.5"/>`;
-          }
-        };
-        emitCwFrame(roles.clue, 'hint-castle-clue');
-        emitCwFrame(roles.focus, 'hint-castle-focus');
-        emitCwFrame(roles.problem, 'hint-castle-problem');
+      for (const v of VARIANTS_CANONICAL) {
+        if (v.active(P) && v.renderBoardHint) {
+          g += v.renderBoardHint(P, { S, ix, iy, roles });
+        }
       }
       for (const i of roles.exit || []) g += `<circle class="hint-exit" cx="${ix(i)}" cy="${iy(i)}" r="${S * 0.30}"/>`;
       for (const i of roles.focus || []) {
-        if (P.hasCastle && P.castleAtCell[i] >= 0) continue;
+        if (VARIANTS_CANONICAL.some((v) => v.active(P) && v.suppressFocusRing && v.suppressFocusRing(P, i))) continue;
         g += `<circle class="hint-focus-ring" cx="${ix(i)}" cy="${iy(i)}" r="${S * 0.32}"/>`;
       }
       for (const x of targets.segOff || []) {

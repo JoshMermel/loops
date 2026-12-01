@@ -1,13 +1,11 @@
 // Live circle & Slitherlink error feedback from player edge marks and gray labels alone (never looks at the stored solution).
 // Returns an array of 'bad' | '' per clue (only broken clues are marked; completion is left to the player).
 import { NONE, WHITE, BLACK, GRAY } from './logic.js';
+import { VARIANTS_CANONICAL } from './variants/index.js';
 export { slitherStates } from './variants/slitherlink.js';
-import { midloopStates, isMidloopSatisfied } from './variants/midloop.js';
-export { midloopStates };
-import { castleStates, isCastleSatisfied } from './variants/castlewall.js';
-export { castleStates };
-import { corralStates, isCorralSatisfied } from './variants/corral.js';
-export { corralStates };
+export { midloopStates } from './variants/midloop.js';
+export { castleStates } from './variants/castlewall.js';
+export { corralStates } from './variants/corral.js';
 
 export function clueStates(P, marks) {
   const { ed, ed2, nb } = P;
@@ -115,33 +113,14 @@ export function earlyLoopEdges(P, marks) {
     const missesClue = (compClues.get(r) || 0) < totalClues;
     const missesFull = P.fullBoard && edges.length < P.activeCount;
     const hasOtherSegments = edges.length < totalOn;
-    let missesSlither = false;
-    if (P.hasSlither && !hasOtherSegments) {
-      const fe = P.faceEdges;
-      for (let k = 0; k < P.slither.length; k++) {
-        const sc = P.slither[k];
-        const f4 = sc.f * 4;
-        let on = 0;
-        for (let d = 0; d < 4; d++) {
-          const x = fe[f4 + d];
-          if (x >= 0 && e[x] === 1) on++;
-        }
-        if (on !== sc.n) { missesSlither = true; break; }
+    let missesVariant = false;
+    if (!hasOtherSegments) {
+      for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
+        const v = VARIANTS_CANONICAL[vi];
+        if (v.active(P) && !v.isSatisfied(P, e)) { missesVariant = true; break; }
       }
     }
-    let missesMidloop = false;
-    if (P.hasMidloop && !hasOtherSegments) {
-      missesMidloop = !isMidloopSatisfied(P, e);
-    }
-    let missesCastle = false;
-    if (P.hasCastle && !hasOtherSegments) {
-      missesCastle = !isCastleSatisfied(P, e);
-    }
-    let missesCorral = false;
-    if (P.hasCorral && !hasOtherSegments) {
-      missesCorral = !isCorralSatisfied(P, e);
-    }
-    if (missesClue || missesFull || missesSlither || missesMidloop || missesCastle || missesCorral || hasOtherSegments) {
+    if (missesClue || missesFull || missesVariant || hasOtherSegments) {
       for (const x of edges) bad.add(x);
     }
   }

@@ -6,10 +6,7 @@
 // Auto-Shade:   m.autoF[f] = 1 when face f's tint was placed automatically by Auto-Shade mode (0 for manual).
 // Gray labels:  m.grays[k] = 0 unlabeled, 1 White, 2 Black (indexed by P.grays[k]); m.autoG[k] = 1 if auto-labeled.
 import { NONE, WHITE, BLACK } from './logic.js';
-import { autoXSlither } from './variants/slitherlink.js';
-import { autoXMidloop, isMidloopSatisfied } from './variants/midloop.js';
-import { autoXCastle, isCastleSatisfied } from './variants/castlewall.js';
-import { autoXCorral, isCorralSatisfied } from './variants/corral.js';
+import { VARIANTS_CANONICAL } from './variants/index.js';
 
 export const FACE_BLANK = 0, FACE_IN = 1, FACE_OUT = 2;
 
@@ -157,35 +154,15 @@ export function autoXForced(P, m, { useShade = false } = {}) {
   // Rule 4: dead-end intersections (1 exit) and dead-end pockets (2-exit corridor returning to same node)
   let anyDegGt0 = false;
   for (let i = 0; i < N; i++) if (deg[i] > 0) { anyDegGt0 = true; break; }
-  const cycleViolatesSlither = (cycleEdges) => {
-    if (!P.hasSlither) return false;
-    const inCyc = new Uint8Array(numEdges);
-    for (let k = 0; k < cycleEdges.length; k++) inCyc[cycleEdges[k]] = 1;
-    const fe = P.faceEdges, sl = P.slither;
-    for (let k = 0; k < sl.length; k++) {
-      const sc = sl[k];
-      const f4 = sc.f * 4;
-      let on = 0;
-      const e0 = fe[f4], e1 = fe[f4 + 1], e2 = fe[f4 + 2], e3 = fe[f4 + 3];
-      if (e0 >= 0 && inCyc[e0]) on++;
-      if (e1 >= 0 && inCyc[e1]) on++;
-      if (e2 >= 0 && inCyc[e2]) on++;
-      if (e3 >= 0 && inCyc[e3]) on++;
-      if (on !== sc.n) return true;
+  const activeVars = VARIANTS_CANONICAL.filter((v) => v.active(P));
+  const cycleViolatesVariant = (cycleEdges) => {
+    if (!activeVars.length) return false;
+    const cyc = new Uint8Array(numEdges);
+    for (let k = 0; k < cycleEdges.length; k++) cyc[cycleEdges[k]] = 1;
+    for (let vi = 0; vi < activeVars.length; vi++) {
+      if (!activeVars[vi].isSatisfied(P, cyc)) return true;
     }
     return false;
-  };
-  const cycleViolatesCastle = (cycleEdges) => {
-    if (!P.hasCastle) return false;
-    const cyc = new Uint8Array(numEdges);
-    for (let k = 0; k < cycleEdges.length; k++) cyc[cycleEdges[k]] = 1;
-    return !isCastleSatisfied(P, cyc);
-  };
-  const cycleViolatesCorral = (cycleEdges) => {
-    if (!P.hasCorral) return false;
-    const cyc = new Uint8Array(numEdges);
-    for (let k = 0; k < cycleEdges.length; k++) cyc[cycleEdges[k]] = 1;
-    return !isCorralSatisfied(P, cyc);
   };
 
   const availEdges = (i) => {
@@ -197,32 +174,26 @@ export function autoXForced(P, m, { useShade = false } = {}) {
     return out;
   };
 
-  // Slitherlink, Castle Wall & Corral bookkeeping (only needs one pass since `add` never turns an edge ON)
-  if (P.hasSlither) autoXSlither(P, w, add);
-  if (P.hasCastle) autoXCastle(P, w, add);
-  if (P.hasCorral) autoXCorral(P, w, add);
+  // Single-pass variant Auto-X bookkeeping (only needs one pass since `add` never turns an edge ON)
+  for (let vi = 0; vi < activeVars.length; vi++) {
+    const v = activeVars[vi];
+    if (!v.autoXIterative && v.autoX) v.autoX(P, w, add);
+  }
 
   const reqCell = new Uint8Array(N);
   for (let i = 0; i < N; i++) if (clue[i] !== NONE) reqCell[i] = 1;
-  if (P.hasMidloop) {
-    for (let k = 0; k < P.midloop.length; k++) {
-      const md = P.midloop[k];
-      reqCell[md.a] = 1;
-      reqCell[md.b] = 1;
-    }
+  for (let vi = 0; vi < activeVars.length; vi++) {
+    const v = activeVars[vi];
+    if (v.requiredCells) for (const ci of v.requiredCells(P)) reqCell[ci] = 1;
   }
-  const cycleViolatesMidloopAt = (t, cycleEdges) => {
-    if (!P.hasMidloop) return false;
-    if (P.midloop.length > 1 || P.midloop[0].dir !== 'C' || P.midloop[0].cell !== t) return true;
-    const cyc = new Uint8Array(numEdges);
-    for (let k = 0; k < cycleEdges.length; k++) cyc[cycleEdges[k]] = 1;
-    return !isMidloopSatisfied(P, cyc);
-  };
 
   let changed = true;
   while (changed) {
     changed = false;
-    if (P.hasMidloop && autoXMidloop(P, w, add)) changed = true;
+    for (let vi = 0; vi < activeVars.length; vi++) {
+      const v = activeVars[vi];
+      if (v.autoXIterative && v.autoX && v.autoX(P, w, add)) changed = true;
+    }
     // Rule 4: dead-end intersections & pockets (disabled on fullBoard since every intersection must be visited)
     if (!P.fullBoard) {
       for (let i = 0; i < N; i++) {
@@ -270,8 +241,7 @@ export function autoXForced(P, m, { useShade = false } = {}) {
 
         const w1 = walk(eA);
         if (w1.closed) {
-          const impossible = P.clueCells.length > 0 || P.hasMidloop || anyDegGt0
-            || cycleViolatesSlither(w1.edges) || cycleViolatesCastle(w1.edges) || cycleViolatesCorral(w1.edges);
+          const impossible = P.clueCells.length > 0 || anyDegGt0 || cycleViolatesVariant(w1.edges);
           if (impossible) {
             for (const x of w1.edges) if (add(x)) changed = true;
           }
@@ -283,10 +253,7 @@ export function autoXForced(P, m, { useShade = false } = {}) {
           let impossible = deg[t] >= 1;
           if (!impossible) for (const ci of P.clueCells) if (ci !== t) { impossible = true; break; }
           if (!impossible && anyDegGt0) impossible = true;
-          if (!impossible && P.hasSlither) impossible = cycleViolatesSlither(w1.edges.concat(w2.edges));
-          if (!impossible && P.hasMidloop) impossible = cycleViolatesMidloopAt(t, w1.edges.concat(w2.edges));
-          if (!impossible && P.hasCastle) impossible = cycleViolatesCastle(w1.edges.concat(w2.edges));
-          if (!impossible && P.hasCorral) impossible = cycleViolatesCorral(w1.edges.concat(w2.edges));
+          if (!impossible && activeVars.length) impossible = cycleViolatesVariant(w1.edges.concat(w2.edges));
           if (impossible) {
             for (const x of w1.edges) if (add(x)) changed = true;
             for (const x of w2.edges) if (add(x)) changed = true;
@@ -447,18 +414,11 @@ export function autoShadeCompute(P, m) {
     }
   }
 
-  // Seed 1b: Castle Wall White (Inside) and Black (Outside) blocks anchor their void hole parity automatically
-  if (P.hasCastleWalls) {
-    for (let k = 0; k < P.castle.length; k++) {
-      const cw = P.castle[k];
-      if (cw.wall === 'G' || cw.isExterior || cw.face < 0) continue;
-      mark(cw.face, cw.wall === 'W' ? FACE_IN : FACE_OUT);
-    }
-  }
-
-  // Seed 1c: Corral numbered squares always lie strictly Inside the loop
-  if (P.hasCorral) {
-    for (let k = 0; k < P.corral.length; k++) mark(P.corral[k].f, FACE_IN);
+  // Seed 1b: variant Inside/Outside face anchors (e.g. Castle Wall W/B blocks, Corral squares)
+  for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
+    const v = VARIANTS_CANONICAL[vi];
+    if (!v.active(P) || !v.shadeAnchors) continue;
+    for (const a of v.shadeAnchors(P)) mark(a.face, a.side);
   }
 
   // Seed 2: any active edge bordering exterior (outer rectangle edge OR indented exterior cutout)
@@ -597,20 +557,14 @@ export function shadeConflicts(P, m, checkBorder = true) {
       addBad(b);
     }
   }
-  if (checkBorder && P.hasCastleWalls) {
-    for (let k = 0; k < P.castle.length; k++) {
-      const cw = P.castle[k];
-      if (cw.wall === 'G' || cw.isExterior || cw.face < 0) continue;
-      const v = m.faces[cw.face];
-      if (!v) continue;
-      const want = cw.wall === 'W' ? FACE_IN : FACE_OUT;
-      if (v !== want) addBad(cw.face);
-    }
-  }
-  if (checkBorder && P.hasCorral) {
-    for (let k = 0; k < P.corral.length; k++) {
-      const f = P.corral[k].f;
-      if (m.faces[f] === FACE_OUT) addBad(f);
+  if (checkBorder) {
+    for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
+      const v = VARIANTS_CANONICAL[vi];
+      if (!v.active(P) || !v.shadeAnchors) continue;
+      for (const a of v.shadeAnchors(P)) {
+        const cur = m.faces[a.face];
+        if (cur && cur !== a.side) addBad(a.face);
+      }
     }
   }
   return bad;

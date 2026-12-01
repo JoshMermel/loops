@@ -1,6 +1,7 @@
 // Printable Loops booklets: fixed black-and-white SVG laid out by cell size to fit both A4 and Letter.
 // Every page header links back to the site. Everything except buildPrintRoot is pure (tested in tests/print.test.mjs).
 import { E_ON } from './logic.js';
+import { VARIANTS_CANONICAL } from './variants/index.js';
 import { tilesOutlinePath, interiorPlainVoids } from './board.js';
 
 const INK = '#111', GRID = '#8c8c8c';
@@ -105,17 +106,10 @@ export function boardSvg(P, sol = null) {
       g += `<circle class="full-dot" cx="${c}" cy="${r}" r="0.065" fill="#555"/>`;
     }
   }
-  if (P.hasSlither) {
-    for (const sc of P.slither) {
-      g += `<text class="slither-num" x="${sc.c + 0.5}" y="${sc.r + 0.5}" font-size="0.52" font-weight="700" font-family="system-ui, sans-serif" text-anchor="middle" dominant-baseline="central" fill="${INK}">${sc.n}</text>`;
-    }
-  }
-  if (P.hasCorral) {
-    for (const kr of P.corral) {
-      const cx = kr.c + 0.5, cy = kr.r + 0.5;
-      const fs = kr.n >= 10 ? 0.38 : 0.46;
-      g += `<circle class="corral-print-badge" cx="${cx}" cy="${cy}" r="0.34" fill="#fff" stroke="${INK}" stroke-width="0.045"/>`;
-      g += `<text class="corral-print-num" x="${cx}" y="${cy}" font-size="${fs}" font-weight="700" font-family="system-ui, sans-serif" text-anchor="middle" dominant-baseline="central" fill="${INK}">${kr.n}</text>`;
+  // Face-layer variant clues (Slitherlink, Corral) below drawn solution loop
+  for (const v of VARIANTS_CANONICAL) {
+    if (v.active(P) && v.renderLayer === 'face' && v.renderPrint) {
+      g += v.renderPrint(P, { INK });
     }
   }
   if (sol) {
@@ -150,37 +144,10 @@ export function boardSvg(P, sol = null) {
       g += `<circle class="black-circle" cx="${cl.c}" cy="${cl.r}" r="0.225" fill="${INK}"/>`;
     }
   }
-  // Mid-loop midpoint dots (distinct bullseye in B&W print so they stay distinguishable from Masyu pearls)
-  if (P.hasMidloop) {
-    for (const md of P.midloop) {
-      const mx = md.dir === 'H' ? md.c + 0.5 : md.c;
-      const my = md.dir === 'V' ? md.r + 0.5 : md.r;
-      g += `<circle class="midloop-halo" cx="${mx}" cy="${my}" r="0.20" fill="#fff"/>`;
-      g += `<circle class="midloop-dot" cx="${mx}" cy="${my}" r="0.155" fill="${INK}"/>`;
-      g += `<circle class="midloop-core" cx="${mx}" cy="${my}" r="0.07" fill="#fff"/>`;
-    }
-  }
-  // Castle Wall tiles (White=Inside, Black=Outside, Gray=Either) in crisp B&W print
-  if (P.hasCastle) {
-    for (const cw of P.castle) {
-      const fill = cw.wall === 'W' ? '#fff' : cw.wall === 'B' ? INK : '#c8c8c8';
-      const ink = cw.wall === 'B' ? '#fff' : INK;
-      g += `<rect class="castle-print" x="${cw.c - 0.43}" y="${cw.r - 0.43}" width="0.86" height="0.86" rx="0.12" fill="${fill}" stroke="${INK}" stroke-width="0.06"/>`;
-      if (cw.dir) {
-        const fs = cw.n >= 10 ? 0.30 : 0.40;
-        const attrs = `font-weight="700" font-family="system-ui, sans-serif" text-anchor="middle" dominant-baseline="central" fill="${ink}"`;
-        if (cw.dir === 'R') {
-          g += `<text x="${cw.c}" y="${cw.r}" font-size="${fs}" ${attrs}>${cw.n}→</text>`;
-        } else if (cw.dir === 'L') {
-          g += `<text x="${cw.c}" y="${cw.r}" font-size="${fs}" ${attrs}>←${cw.n}</text>`;
-        } else if (cw.dir === 'U') {
-          g += `<text x="${cw.c}" y="${cw.r - 0.17}" font-size="0.32" ${attrs}>↑</text>`;
-          g += `<text x="${cw.c}" y="${cw.r + 0.16}" font-size="${fs * 0.94}" ${attrs}>${cw.n}</text>`;
-        } else {
-          g += `<text x="${cw.c}" y="${cw.r - 0.15}" font-size="${fs * 0.94}" ${attrs}>${cw.n}</text>`;
-          g += `<text x="${cw.c}" y="${cw.r + 0.18}" font-size="0.32" ${attrs}>↓</text>`;
-        }
-      }
+  // Overlay-layer variant clues (Mid-loop, Castle Wall) above loop line & Masyu pearls
+  for (const v of VARIANTS_CANONICAL) {
+    if (v.active(P) && v.renderLayer === 'overlay' && v.renderPrint) {
+      g += v.renderPrint(P, { INK });
     }
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" class="print-board" viewBox="${-pad} ${-pad} ${w + 2 * pad} ${h + 2 * pad}">${g}</svg>`;

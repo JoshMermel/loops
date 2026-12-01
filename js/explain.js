@@ -7,10 +7,8 @@ import {
 import { ruleLabel, oddOpenEnds, checkerImbalance, chokepointCheck } from './rating.js';
 import { replayImagine } from './imagine.js';
 import { faceCoords } from './faceparity.js';
-import { describeSlitherChainStep, explainSlitherStep } from './variants/slitherlink.js';
-import { describeMidloopChainStep, explainMidloopStep, midDotLoc } from './variants/midloop.js';
-import { describeCastleChainStep, explainCastleStep } from './variants/castlewall.js';
-import { describeCorralChainStep, explainCorralStep } from './variants/corral.js';
+import { VARIANTS_CANONICAL } from './variants/index.js';
+import { midDotLoc } from './variants/midloop.js';
 
 export const cellName = (P, i) => `${colName(i % P.cols)}${((i / P.cols) | 0) + 1}`;
 export const edgeName = (P, x) => {
@@ -80,14 +78,11 @@ export function describeMarks(P, targets) {
 
 /** One short clause describing a single derived step inside an imagined chain. */
 function describeChainStep(P, s) {
-  const slText = describeSlitherChainStep(P, s, { faceName });
-  if (slText) return slText;
-  const mlText = describeMidloopChainStep(P, s, { cellName, edgeName });
-  if (mlText) return mlText;
-  const cwText = describeCastleChainStep(P, s, { cellName });
-  if (cwText) return cwText;
-  const krText = describeCorralChainStep(P, s, { faceName, cellName, edgeName });
-  if (krText) return krText;
+  const helpers = { faceName, cellName, edgeName };
+  for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
+    const txt = VARIANTS_CANONICAL[vi].describeChainStep?.(P, s, helpers);
+    if (txt) return txt;
+  }
   const { rule, info, sets } = s;
   const c = info && info.cell !== undefined ? cellName(P, info.cell) : '';
   switch (rule) {
@@ -939,49 +934,24 @@ export function explainStep(P, step, st = null) {
       break;
     }
     default: {
-      const slFaces = { in: [], out: [], clue: [], focus: [] };
-      const slExp = explainSlitherStep(P, { rule, info, targets }, { cellName, faceName, describeMarks, roles, nudgeRoles, faces: slFaces });
-      if (slExp) {
-        nudge = slExp.nudge;
-        text = slExp.text;
-        if (slFaces.focus.length || slFaces.clue.length) faces = slFaces;
+      const vFaces = { in: [], out: [], clue: [], focus: [] };
+      const vHelpers = { cellName, faceName, edgeName, joinList, describeMarks, roles, nudgeRoles, faces: vFaces };
+      let matched = false;
+      for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
+        const exp = VARIANTS_CANONICAL[vi].explain?.(P, { rule, info, targets }, vHelpers);
+        if (!exp) continue;
+        nudge = exp.nudge;
+        text = exp.text;
+        if (exp.faces) faces = exp.faces;
+        else if (vFaces.focus.length || vFaces.clue.length) faces = vFaces;
         for (const x of [...targets.segOn, ...targets.segOff]) {
           const [a, b] = edgeCells(P, x);
-          if (!nudgeRoles.focus.length && !slFaces.focus.length) nudgeRoles.focus.push(a, b);
+          if (!nudgeRoles.focus.length && !nudgeRoles.clue.length && !vFaces.focus.length) nudgeRoles.focus.push(a, b);
         }
+        matched = true;
         break;
       }
-      const mlExp = explainMidloopStep(P, { rule, info, targets }, { cellName, edgeName, describeMarks, roles, nudgeRoles });
-      if (mlExp) {
-        nudge = mlExp.nudge;
-        text = mlExp.text;
-        for (const x of [...targets.segOn, ...targets.segOff]) {
-          const [a, b] = edgeCells(P, x);
-          if (!nudgeRoles.focus.length && !nudgeRoles.clue.length) nudgeRoles.focus.push(a, b);
-        }
-        break;
-      }
-      const cwExp = explainCastleStep(P, { rule, info, targets }, { cellName, describeMarks, roles, nudgeRoles });
-      if (cwExp) {
-        nudge = cwExp.nudge;
-        text = cwExp.text;
-        for (const x of [...targets.segOn, ...targets.segOff]) {
-          const [a, b] = edgeCells(P, x);
-          if (!nudgeRoles.focus.length && !nudgeRoles.clue.length) nudgeRoles.focus.push(a, b);
-        }
-        break;
-      }
-      const krExp = explainCorralStep(P, { rule, info, targets }, { faceName, cellName, edgeName, joinList, describeMarks, roles, nudgeRoles });
-      if (krExp) {
-        nudge = krExp.nudge;
-        text = krExp.text;
-        if (krExp.faces) faces = krExp.faces;
-        for (const x of [...targets.segOn, ...targets.segOff]) {
-          const [a, b] = edgeCells(P, x);
-          if (!nudgeRoles.focus.length && !nudgeRoles.clue.length) nudgeRoles.focus.push(a, b);
-        }
-        break;
-      }
+      if (matched) break;
       for (const x of [...targets.segOn, ...targets.segOff]) {
         const [a, b] = edgeCells(P, x);
         nudgeRoles.focus.push(a, b);

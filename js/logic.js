@@ -11,23 +11,20 @@
 // Edge states: 0 unknown, 1 on (loop segment), 2 off (no segment).
 // Cell states: 0 unknown, 1 off (not on the loop), 2 loop (on the loop; all circles start as LOOP).
 import {
-  compileSlither, serializeSlither, parseSlitherToken, symmetrySlither,
-  isSlitherSatisfied, propagateSlitherFace, firstUnsatisfiedSlitherOnClose,
+  compileSlither, isSlitherSatisfied, propagateSlitherFace, firstUnsatisfiedSlitherOnClose,
 } from './variants/slitherlink.js';
 import {
-  compileMidloop, serializeMidloop, parseMidloopToken, symmetryMidloop,
-  isMidloopSatisfied, propagateMidloopDot, firstUnsatisfiedMidloopOnClose,
+  compileMidloop, isMidloopSatisfied, propagateMidloopDot, firstUnsatisfiedMidloopOnClose,
 } from './variants/midloop.js';
 import {
-  compileCastle, serializeCastle, parseCastleToken, symmetryCastle,
-  isCastleSatisfied, propagateCastleClue, propagateCastleParity, propagateCastleMedium,
+  compileCastle, isCastleSatisfied, propagateCastleClue, propagateCastleParity, propagateCastleMedium,
   firstUnsatisfiedCastleOnClose,
 } from './variants/castlewall.js';
 import {
-  compileCorral, serializeCorral, parseCorralToken, symmetryCorral,
-  isCorralSatisfied, propagateCorralClue, propagateCorralParity,
+  compileCorral, isCorralSatisfied, propagateCorralClue, propagateCorralParity,
   firstUnsatisfiedCorralOnClose,
 } from './variants/corral.js';
+import { VARIANTS_CANONICAL } from './variants/index.js';
 
 /** Column letters like a spreadsheet: 0 -> A, 25 -> Z, 26 -> AA. */
 export function colName(c) {
@@ -1385,23 +1382,23 @@ export function cluesToString(clues) {
   return (clues || []).map((c) => `${c.r}:${c.c}:${c.t}`).join(';');
 }
 
-/** Serialize fullBoard flag, voids, circle clues, Slitherlink numbers, Mid-loop dots, and given edges/walls into the CSV clues field. */
+/** Serialize fullBoard flag, voids, circle clues, active variant clues, and given edges/walls into the CSV clues field. */
 export function puzzleCluesToString(p) {
   const parts = [];
   if (p.fullBoard) parts.push('full');
   for (const v of p.voids || []) parts.push(`${v.r}:${v.c}:X`);
   for (const c of p.clues || []) parts.push(`${c.r}:${c.c}:${c.t}`);
-  serializeSlither(p, parts);
-  serializeMidloop(p, parts);
-  serializeCastle(p, parts);
-  serializeCorral(p, parts);
+  for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
+    VARIANTS_CANONICAL[vi].serialize(p, parts);
+  }
   for (const gv of p.givens || []) parts.push(`${gv.r}:${gv.c}:${gv.dir}${gv.v}`);
   return parts.join(';');
 }
 
-/** Parse the CSV clues field into `{ clues, slither, midloop, castle, corral, fullBoard, givens, voids }`. */
+/** Parse the CSV clues field into `{ clues, <variant fields>, fullBoard, givens, voids }`. */
 export function parseCluesField(s) {
-  const acc = { clues: [], slither: [], midloop: [], castle: [], corral: [], givens: [], voids: [], fullBoard: false };
+  const acc = { clues: [], givens: [], voids: [], fullBoard: false };
+  for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) acc[VARIANTS_CANONICAL[vi].field] = [];
   if (!s) return acc;
   for (const tok of s.split(';')) {
     if (!tok) continue;
@@ -1417,16 +1414,12 @@ export function parseCluesField(s) {
       acc.voids.push({ r, c });
     } else if (tag === 'H0' || tag === 'H1' || tag === 'V0' || tag === 'V1') {
       acc.givens.push({ r, c, dir: tag[0], v: tag[1] === '1' ? 1 : 0 });
-    } else if (parseSlitherToken(r, c, tag, acc)) {
-      // handled by Slitherlink variant
-    } else if (parseMidloopToken(r, c, tag, acc)) {
-      // handled by Mid-loop variant
-    } else if (parseCastleToken(r, c, tag, acc)) {
-      // handled by Castle Wall variant
-    } else if (parseCorralToken(r, c, tag, acc)) {
-      // handled by Corral variant
     } else {
-      throw new Error(`bad clue "${tok}"`);
+      let matched = false;
+      for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
+        if (VARIANTS_CANONICAL[vi].parseToken(r, c, tag, acc)) { matched = true; break; }
+      }
+      if (!matched) throw new Error(`bad clue "${tok}"`);
     }
   }
   return acc;
@@ -1518,11 +1511,11 @@ export function symmetryKey(p) {
         return [(r * C + c) * 2 + (dir === 'V' ? 1 : 0), `${r}:${c}:${dir}${gv.v}`];
       }).sort((a, b) => a[0] - b[0]).map((x) => x[1]).join(';');
     }
-    const sPart = symmetrySlither(p, swap, flipR, flipC);
-    const mPart = symmetryMidloop(p, swap, flipR, flipC);
-    const cPart = symmetryCastle(p, swap, flipR, flipC);
-    const kPart = symmetryCorral(p, swap, flipR, flipC);
-    const key = `${prefix}${R}x${C}|${items}${sPart}${mPart}${cPart}${kPart}${vPart}${gPart}`;
+    let varParts = '';
+    for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
+      varParts += VARIANTS_CANONICAL[vi].symmetry(p, swap, flipR, flipC);
+    }
+    const key = `${prefix}${R}x${C}|${items}${varParts}${vPart}${gPart}`;
     if (best === null || key < best) best = key;
   }
   return best;

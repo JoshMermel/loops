@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { RULES, TIERS, TIER_INFO, HUMAN_ORDER } from '../js/rating.js';
+import { VARIANTS_CANONICAL } from '../js/variants/index.js';
 import { MEDIUM_MAX, HARD_MAX } from '../js/imagine.js';
 import { repoRoot } from './_cli.mjs';
 
@@ -30,7 +31,9 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 // Partition rules into universal loop fundamentals vs. puzzle-family-specific & cross-family hybrid rules
 const isGrayRule = (r) => Boolean(r.grayOnly || r.id === 'grayFromShape');
 const isHybridRule = (r) => Boolean(r.hybridOnly);
-const isPuzzleSpecific = (r) => Boolean(r.circleOnly || isGrayRule(r) || r.slitherOnly || r.midloopOnly || r.castleOnly || r.corralOnly || r.fullBoardOnly || isHybridRule(r));
+const isPuzzleSpecific = (r) => Boolean(
+  r.circleOnly || isGrayRule(r) || VARIANTS_CANONICAL.some((v) => r[v.ruleFlag]) || r.fullBoardOnly || isHybridRule(r),
+);
 const sortByLadder = (list) => list.slice().sort((a, b) => (
   TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier) || a.cost - b.cost
 ));
@@ -69,42 +72,11 @@ const PUZZLE_SECTIONS = [
       },
     ],
   },
-  {
-    id: 'variant-slitherlink',
-    title: 'Slitherlink',
-    icon: '🔢',
-    summaryMd: 'Each number **0–3** sits inside a grid square and tells how many of that square’s four sides belong to the single closed loop (blank squares can have any number of sides).',
-    summaryHtml: 'Each number <b>0–3</b> sits inside a grid square and tells how many of that square’s four sides belong to the single closed loop (blank squares can have any number of sides).',
-    rules: sortByLadder(RULES.filter((r) => r.slitherOnly && !r.free && !isHybridRule(r))),
+  ...VARIANTS_CANONICAL.map((v) => ({
+    ...v.docSection,
+    rules: sortByLadder(RULES.filter((r) => r[v.ruleFlag] && !r.free && !isHybridRule(r))),
     subgroups: [],
-  },
-  {
-    id: 'variant-midloop',
-    title: 'Mid-loop',
-    icon: '🎯',
-    summaryMd: 'Every teal dot sits either on an intersection (even straight run: 2, 4, …) or on a segment midpoint (odd straight run: 1, 3, …). The single closed loop must pass **straight through** every teal dot with **equal straight lengths** on both sides up to the 90° turns at each end. Because intersection dots always go straight through, diagonal Inside/Outside shading (`faceCircle`) also applies to them.',
-    summaryHtml: 'Every teal dot sits either on an intersection (even straight run: 2, 4, …) or on a segment midpoint (odd straight run: 1, 3, …). The single closed loop must pass <b>straight through</b> every teal dot with <b>equal straight lengths</b> on both sides up to the 90° turns at each end. Because intersection dots always go straight through, diagonal Inside/Outside shading (<a href="#faceCircle"><code>faceCircle</code></a>) also applies to them.',
-    rules: sortByLadder(RULES.filter((r) => r.midloopOnly && !r.free)),
-    subgroups: [],
-  },
-  {
-    id: 'variant-castlewall',
-    title: 'Castle Wall',
-    icon: '🏰',
-    summaryMd: 'Blocked wall tiles cannot be entered by the loop. **White walls** must lie **Inside** the loop, **black walls** must lie **Outside** the loop, and **gray walls** may lie on either side. Each numbered arrow counts the total number of loop segments running **parallel** to the arrow from that tile all the way to the board edge (looking past any other wall tiles). White and black walls automatically anchor Inside/Outside shading (`faceShade`).',
-    summaryHtml: 'Blocked wall tiles cannot be entered by the loop. <b>White walls</b> must lie <b>Inside</b> the loop, <b>black walls</b> must lie <b>Outside</b> the loop, and <b>gray walls</b> may lie on either side. Each numbered arrow counts the total number of loop segments running <b>parallel</b> to the arrow from that tile all the way to the board edge (looking past any other wall tiles). White and black walls automatically anchor Inside/Outside shading (<a href="#faceShade"><code>faceShade</code></a>).',
-    rules: sortByLadder(RULES.filter((r) => r.castleOnly && !r.free)),
-    subgroups: [],
-  },
-  {
-    id: 'variant-corral',
-    title: 'Corral',
-    icon: '🐄',
-    summaryMd: 'Also known as **Bag** or **Cave**. Every circled number sits strictly **Inside** the single closed loop and counts the total number of **Inside** squares orthogonally visible from that square in all four directions (up, down, left, right), **including itself**, stopping in each direction at the loop fence or board edge. Every Corral square automatically anchors Inside/Outside shading (`faceShade`).',
-    summaryHtml: 'Also known as <b>Bag</b> or <b>Cave</b>. Every circled number sits strictly <b>Inside</b> the single closed loop and counts the total number of <b>Inside</b> squares orthogonally visible from that square in all four directions (up, down, left, right), <b>including itself</b>, stopping in each direction at the loop fence or board edge. Every Corral square automatically anchors Inside/Outside shading (<a href="#faceShade"><code>faceShade</code></a>).',
-    rules: sortByLadder(RULES.filter((r) => r.corralOnly && !r.free)),
-    subgroups: [],
-  },
+  })),
   {
     id: 'variant-full',
     title: 'Hamilton cycle',
