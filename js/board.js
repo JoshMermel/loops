@@ -904,13 +904,16 @@ export class Board {
       for (let k = 0; k < P.castle.length; k++) {
         const cw = P.castle[k];
         const cx = vx(cw.c), cy = vy(cw.r);
-        const st = cwStates[k] === 'bad' && show.has(`w${k}`) ? ' bad' : '';
-        if (st) {
+        const isBad = cwStates[k] === 'bad' && show.has(`w${k}`);
+        const isDone = !isBad && cwStates[k] === 'done';
+        const tileSt = isBad ? ' bad' : '';
+        const textSt = isBad ? ' bad' : isDone ? ' done' : '';
+        if (isBad) {
           g += `<rect class="castle-bad-halo" x="${cx - half - 2}" y="${cy - half - 2}" width="${tileSz + 4}" height="${tileSz + 4}" rx="7"/>`;
         }
-        g += `<rect class="castle-tile-${cw.wall}${st}" x="${cx - half}" y="${cy - half}" width="${tileSz}" height="${tileSz}" rx="5"/>`;
+        g += `<rect class="castle-tile-${cw.wall}${tileSt}" x="${cx - half}" y="${cy - half}" width="${tileSz}" height="${tileSz}" rx="5"/>`;
         if (cw.dir) {
-          const tc = `castle-text-${cw.wall}${st}`;
+          const tc = `castle-text-${cw.wall}${textSt}`;
           const fs = cw.n >= 10 ? S * 0.30 : S * 0.40;
           if (cw.dir === 'R') {
             g += `<text class="${tc}" x="${cx}" y="${cy}" font-size="${fs}">${cw.n}→</text>`;

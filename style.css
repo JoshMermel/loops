@@ -228,6 +228,9 @@ svg [hidden] { display: none; }
 :is(#board, .help-fig) .castle-text-W.bad { fill: #b71c1c; }
 :is(#board, .help-fig) .castle-text-B.bad { fill: #ff9494; }
 :is(#board, .help-fig) .castle-text-G.bad { fill: #8c1212; }
+#board .castle-text-W.done { opacity: 0.36; font-weight: 500; }
+#board .castle-text-B.done { opacity: 0.38; font-weight: 500; }
+#board .castle-text-G.done { opacity: 0.38; font-weight: 500; }
 :root[data-theme="dark"] :is(#board, .help-fig) .castle-tile-W { fill: #f0f3f7; stroke: #111111; }
 :root[data-theme="dark"] :is(#board, .help-fig) .castle-tile-B { fill: #0d1117; stroke: #8d96a0; }
 :root[data-theme="dark"] :is(#board, .help-fig) .castle-tile-G { fill: #4c5664; stroke: #9aa4b2; }

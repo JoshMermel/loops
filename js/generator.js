@@ -2609,7 +2609,7 @@ function generateMidloopPuzzle({
  *   - 'castle-allblack' pure Castle Wall with Black (Outside) tiles only
  *   - 'castle-swiss'    Castle Wall on a Swiss cheese cutout board (plain interior cutout holes + Castle Wall tiles)
  *   - 'castle-masyu'    Castle Wall + Masyu hybrid (verified mutual necessity)
- *   - 'castle-gray'     Castle Wall + All-gray Masyu circles hybrid (verified mutual necessity)
+ *   - 'castle-gray'     All-gray Castle Wall arrows + All-gray Masyu circles hybrid (verified mutual necessity)
  *   - 'castle-slither'  Castle Wall + Slitherlink hybrid (verified mutual necessity)
  *   - 'castle-midloop'  Castle Wall + Mid-loop hybrid (verified mutual necessity)
  *   - 'castle-full'     Castle Wall + Hamilton cycle hybrid (verified full-board necessity)
@@ -2620,7 +2620,7 @@ function generateCastlePuzzle({
 }) {
   const isFull = style === 'castle-full';
   const isGray = style === 'castle-gray';
-  const isAllGray = style === 'castle-allgray';
+  const isAllGray = style === 'castle-allgray' || isGray;
   const isAllWhite = style === 'castle-allwhite';
   const isAllBlack = style === 'castle-allblack';
   const isSingleColor = isAllGray || isAllWhite || isAllBlack;
@@ -3480,7 +3480,7 @@ function generateCastlePuzzle({
     if (nNum < minNumFloor) continue;
     if (nZero > Math.max(2, Math.floor(nNum * 0.30))) continue;
     if (!isSingleColor && (nW < 1 || nB < 1)) continue;
-    if ((isHybrid || isFull) && (nW + nB) < Math.max(2, Math.ceil(fin.castle.length * 0.5))) continue;
+    if (!isSingleColor && (isHybrid || isFull) && (nW + nB) < Math.max(2, Math.ceil(fin.castle.length * 0.5))) continue;
     if (isMasyu) {
       const mcW = fin.clues.filter(isClW).length;
       const mcB = fin.clues.length - mcW;

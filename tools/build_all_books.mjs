@@ -776,9 +776,9 @@ const recipes = [
     blurb: 'Castle Wall blocks and arrows paired with Masyu circles — every puzzle requires both.',
   },
   {
-    id: 'hybrid-castle-gray', name: 'Castle Wall + Gray dots', label: '🏰🔘 Gray dots (8×8)', group: 'Hybrids', sub: 'Castle Wall + Masyu',
+    id: 'hybrid-castle-gray', name: 'Castle Wall + Gray dots', label: '🏰🔘 All-gray (8×8)', group: 'Hybrids', sub: 'Castle Wall + Masyu',
     glob: 'hybrid_castle_gray_8x8', tiers: '4,8,8,4',
-    blurb: 'Castle Wall blocks and arrows paired with mystery gray circles — deduce white vs. black as you go.',
+    blurb: 'All-gray Castle Wall arrows paired with all-gray mystery Masyu circles — every wall and circle keeps its color secret.',
   },
   {
     id: 'hybrid-castle-slither', name: 'Castle Wall + Slitherlink', label: '🏰🔢 Classic (8×8)', group: 'Hybrids', sub: 'Castle Wall + Slitherlink',

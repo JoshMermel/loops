@@ -1669,12 +1669,12 @@
     {
       "id": "hybrid-castle-gray",
       "name": "Castle Wall + Gray dots",
-      "label": "🏰🔘 Gray dots (8×8)",
+      "label": "🏰🔘 All-gray (8×8)",
       "file": "data/hybrid-castle-gray.csv",
       "count": 24,
       "group": "Hybrids",
       "sub": "Castle Wall + Masyu",
-      "blurb": "Castle Wall blocks and arrows paired with mystery gray circles — deduce white vs. black as you go."
+      "blurb": "All-gray Castle Wall arrows paired with all-gray mystery Masyu circles — every wall and circle keeps its color secret."
     },
     {
       "id": "hybrid-castle-slither",

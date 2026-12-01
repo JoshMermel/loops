@@ -757,7 +757,7 @@ test('Castle Wall live error highlights catch closed-loop, deg-blocked, ray-boun
   assert.equal(stLoop[0], 'bad', 'Black tile trapped inside closed loop must flag bad');
   assert.equal(stLoop[1], 'bad', 'White tile left outside completed single closed loop must flag bad');
   assert.equal(stLoop[2], 'bad', 'under-filled arrow on completed single closed loop must flag bad');
-  assert.equal(stLoop[3], '', 'satisfied arrow on completed single closed loop must stay clean');
+  assert.equal(stLoop[3], 'done', 'satisfied arrow on completed single closed loop must report done');
 
   // Even with another stray open segment elsewhere, the Black tile trapped inside the closed cycle still flags bad
   mLoop.edges[pLoop.ed[(4 * 5 + 1) * 4 + 1]] = 1;
@@ -859,9 +859,46 @@ test('Castle Wall live error highlights catch closed-loop, deg-blocked, ray-boun
         if (rng() < frac) m.edges[x] = sol.e[x] === E_ON ? 1 : 2;
       }
       const states = castleStates(P, m);
-      assert.ok(states.every((v) => v === ''), `false positive on valid partial state (seed=${900 + s}, frac=${frac}): ${states}`);
+      assert.ok(states.every((v) => v !== 'bad'), `false positive on valid partial state (seed=${900 + s}, frac=${frac}): ${states}`);
+      if (frac === 1.0) {
+        // On a fully-marked valid solution, every numbered arrow must report 'done' and unnumbered walls stay ''
+        for (let k = 0; k < P.castle.length; k++) {
+          assert.equal(states[k], P.castle[k].dir ? 'done' : '', `expected ${P.castle[k].dir ? 'done' : 'empty'} on full solution tile ${k}`);
+        }
+      }
     }
   }
+
+  // 6. Satisfied ('done') state & subtle Board rendering:
+  //    - 0-> with blank ray stays '' (not yet crossed out); once crossed out -> 'done'
+  //    - numbered White tile whose arrow is satisfied BUT wall parity is broken stays 'bad' (never 'done')
+  //    - Board renders .castle-text-W.done without altering .castle-tile-W
+  const pDone = compile({
+    name: 'cw_done',
+    rows: 4,
+    cols: 5,
+    clues: [],
+    castle: [
+      { r: 1, c: 1, wall: 'W', dir: 'R', n: 0 },
+      { r: 2, c: 3, wall: 'B', dir: '', n: -1 },
+    ],
+  });
+  const mDone = { edges: new Uint8Array(pDone.numEdges) };
+  assert.deepEqual(castleStates(pDone, mDone), ['', ''], 'uncrossed 0-> must stay neutral until ray is decided');
+  for (const rx of pDone.castle[0].edges) mDone.edges[rx] = 2; // cross out entire 0-> ray
+  assert.deepEqual(castleStates(pDone, mDone), ['done', ''], 'decided 0-> reports done while unnumbered wall stays neutral');
+  const elDone = { innerHTML: '', addEventListener() {} };
+  const bDone = new Board(elDone, {});
+  bDone.setPuzzle(pDone);
+  bDone.render(mDone, { clueState: [], slitherState: [], midloopState: [], castleState: ['done', ''] });
+  assert.ok(elDone.innerHTML.includes('class="castle-text-W done"'), 'Board must apply subtle .done class to satisfied arrow text');
+  assert.ok(elDone.innerHTML.includes('class="castle-tile-W"'), 'Board must keep tile fill/border crisp when arrow is satisfied');
+  // Now break the White tile's Inside parity by crossing out its border-facing edge to exterior -> must be 'bad', not 'done'
+  mDone.edges[pDone.ed[(1 * 5 + 0) * 4 + 2]] = 2;
+  mDone.edges[pDone.ed[(0 * 5 + 0) * 4 + 2]] = 2;
+  mDone.edges[pDone.ed[(0 * 5 + 1) * 4 + 1]] = 2;
+  mDone.edges[pDone.ed[(0 * 5 + 0) * 4 + 1]] = 2;
+  assert.equal(castleStates(pDone, mDone)[0], 'bad', 'parity violation must override arrow done state');
 });
 
 test('generatePuzzle supports Castle Wall Bonus gimmicks (allgray, allwhite, allblack, swiss, symmetry)', () => {
@@ -870,6 +907,13 @@ test('generatePuzzle supports Castle Wall Bonus gimmicks (allgray, allwhite, all
   assert.ok(pag.castle.every((cw) => cw.wall === 'G' && Boolean(cw.dir) && !cw.isExterior));
   assert.equal(solve(pag, { limit: 2, maxNodes: 50000 }).count, 1);
   assert.equal(rate(compile(pag)).score, pag.score);
+
+  const pcg = generatePuzzle({ rows: 8, cols: 8, style: 'castle-gray', seed: 806, budgetMs: 8000 });
+  assert.ok(pcg && pcg.castle.length >= 4 && pcg.clues.length >= 4);
+  assert.ok(pcg.castle.every((cw) => cw.wall === 'G' && Boolean(cw.dir) && !cw.isExterior), 'castle-gray must use interior numbered all-gray Castle Wall tiles');
+  assert.ok(pcg.clues.every((cl) => cl.t === 'G'), 'castle-gray must use all-gray Masyu circles');
+  assert.equal(solve(pcg, { limit: 2, maxNodes: 50000 }).count, 1);
+  assert.equal(rate(compile(pcg)).score, pcg.score);
 
   const paw = generatePuzzle({ rows: 8, cols: 8, style: 'castle-allwhite', seed: 802, budgetMs: 8000 });
   assert.ok(paw && paw.castle.length >= 4);

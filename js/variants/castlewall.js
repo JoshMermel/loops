@@ -765,6 +765,7 @@ export function castleStates(P, marks) {
   const effSt = { e: effE, cell: P.isVoid || new Uint8Array(N) };
 
   // 2. Numbered arrow checks: direct count, deg-blocked availability, single-closed-loop exact match, and local ray bounds
+  const rayDone = new Uint8Array(castle.length);
   for (let k = 0; k < castle.length; k++) {
     const cw = castle[k];
     if (!cw.dir) continue;
@@ -780,6 +781,8 @@ export function castleStates(P, marks) {
       out[k] = 'bad';
     } else if (propagateCastleRayBoundOne(P, effSt, k, null) < 0) {
       out[k] = 'bad';
+    } else if (on === cw.n && avail === 0) {
+      rayDone[k] = 1;
     }
   }
 
@@ -996,6 +999,10 @@ export function castleStates(P, marks) {
         }
       }
     }
+  }
+  // 4. Mark numbered arrows whose ray is fully decided with exact count as 'done' (never overriding 'bad')
+  for (let k = 0; k < castle.length; k++) {
+    if (out[k] === '' && rayDone[k]) out[k] = 'done';
   }
   return out;
 }
