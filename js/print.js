@@ -35,7 +35,10 @@ export const PAGE = { w: 186, h: 252, head: 14, caption: 8.5, colGap: 5, rowGap:
 const SVG_PAD = 0.55;
 const CAPTION_CHAR_MM = 2.0;
 
-export const boardUnits = (P) => [P.cols - 1 + 2 * SVG_PAD, P.rows - 1 + 2 * SVG_PAD];
+export const boardUnits = (P) => [
+  (P.bounds ? P.bounds.w : P.cols - 1) + 2 * SVG_PAD,
+  (P.bounds ? P.bounds.h : P.rows - 1) + 2 * SVG_PAD,
+];
 
 export function captionMm(P, answer = false) {
   const chars = 1 + 3 + (!answer && P.tier ? 3 + P.tier.length : 0);
@@ -77,11 +80,15 @@ export function planPrint({ puzzles, ids, keyIds = [], size = 'comfortable' }) {
 export function boardSvg(P, sol = null) {
   const { rows, cols } = P;
   const pad = SVG_PAD;
-  const w = cols - 1, h = rows - 1;
+  const w = P.bounds ? P.bounds.w : cols - 1;
+  const h = P.bounds ? P.bounds.h : rows - 1;
+  const vx = (i) => (P.vx ? P.vx[i] : (i % cols));
+  const vy = (i) => (P.vy ? P.vy[i] : ((i / cols) | 0));
+  const isSquare = !P.grid || P.grid === 'square';
   let g = `<rect x="${-pad}" y="${-pad}" width="${w + 2 * pad}" height="${h + 2 * pad}" fill="#fff"/>`;
   const hasPlainVoids = hasPlainVoidsOf(P);
-  if (P.hasVoids) {
-    if (hasPlainVoids) {
+  if (P.hasVoids || !isSquare) {
+    if (isSquare && hasPlainVoids) {
       const outline = tilesOutlinePath(rows, cols, (r, c) => !isPlainVoidCell(P, r * cols + c), -0.5, -0.5, 1, 1, 0.14);
       g += `<path class="shape-outline" fill="#fff" fill-rule="evenodd" stroke="#999" stroke-width="0.04" d="${outline}"/>`;
       const interiorVoid = interiorPlainVoids(P);
@@ -91,7 +98,7 @@ export function boardSvg(P, sol = null) {
     for (let x = 0; x < P.numEdges; x++) {
       if (P.edgeA[x] < 0) continue;
       const a = P.edgeA[x], b = P.edgeB[x];
-      g += `<line x1="${a % cols}" y1="${(a / cols) | 0}" x2="${b % cols}" y2="${(b / cols) | 0}" stroke="${GRID}" stroke-width="0.03"/>`;
+      g += `<line x1="${vx(a)}" y1="${vy(a)}" x2="${vx(b)}" y2="${vy(b)}" stroke="${GRID}" stroke-width="0.03"/>`;
     }
   } else {
     for (let c = 0; c < cols; c++) g += `<line x1="${c}" y1="0" x2="${c}" y2="${h}" stroke="${GRID}" stroke-width="0.03"/>`;
@@ -100,11 +107,10 @@ export function boardSvg(P, sol = null) {
 
   if (P.fullBoard) {
     const vertexVariants = VARIANTS_CANONICAL.filter((v) => v.hasVertexClueAt && v.active(P));
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-      const idx = r * cols + c;
+    for (let idx = 0; idx < P.N; idx++) {
       if ((P.hasVoids && P.isVoid[idx]) || P.clue[idx]) continue;
       if (vertexVariants.some((v) => v.hasVertexClueAt(P, idx))) continue;
-      g += `<circle class="full-dot" cx="${c}" cy="${r}" r="0.065" fill="#555"/>`;
+      g += `<circle class="full-dot" cx="${vx(idx)}" cy="${vy(idx)}" r="0.065" fill="#555"/>`;
     }
   }
   // Face-layer variant clues (Slitherlink, Corral) below drawn solution loop
@@ -116,13 +122,15 @@ export function boardSvg(P, sol = null) {
   if (sol) {
     for (let x = 0; x < P.numEdges; x++) {
       if (sol.e[x] !== E_ON) continue;
-      const a = x >> 1, b = (x & 1) ? a + cols : a + 1;
-      g += `<line class="loop" x1="${a % cols}" y1="${(a / cols) | 0}" x2="${b % cols}" y2="${(b / cols) | 0}" stroke="${INK}" stroke-width="0.14" stroke-linecap="round"/>`;
+      const a = P.edgeA[x], b = P.edgeB[x];
+      if (a < 0) continue;
+      g += `<line class="loop" x1="${vx(a)}" y1="${vy(a)}" x2="${vx(b)}" y2="${vy(b)}" stroke="${INK}" stroke-width="0.14" stroke-linecap="round"/>`;
     }
   }
   if (P.hasGivens) {
     for (const gv of P.givens) {
-      const x1 = gv.c, y1 = gv.r, x2 = gv.dir === 'H' ? gv.c + 1 : gv.c, y2 = gv.dir === 'V' ? gv.r + 1 : gv.r;
+      const a = P.edgeA[gv.edge], b = P.edgeB[gv.edge];
+      const x1 = vx(a), y1 = vy(a), x2 = vx(b), y2 = vy(b);
       if (gv.v === 1) {
         if (!sol) g += `<line class="given-line" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${INK}" stroke-width="0.16" stroke-linecap="round"/>`;
       } else {
@@ -135,14 +143,15 @@ export function boardSvg(P, sol = null) {
   }
   // Circles on intersections (drawn above loop line so white/gray circles stay unobstructed)
   for (const cl of P.clues) {
+    const cx = vx(cl.r * cols + cl.c), cy = vy(cl.r * cols + cl.c);
     if (cl.t === 'W') {
-      g += `<circle class="white-fill" cx="${cl.c}" cy="${cl.r}" r="0.21" fill="#fff"/>`;
-      g += `<circle class="white-circle" cx="${cl.c}" cy="${cl.r}" r="0.21" fill="none" stroke="${INK}" stroke-width="0.065"/>`;
+      g += `<circle class="white-fill" cx="${cx}" cy="${cy}" r="0.21" fill="#fff"/>`;
+      g += `<circle class="white-circle" cx="${cx}" cy="${cy}" r="0.21" fill="none" stroke="${INK}" stroke-width="0.065"/>`;
     } else if (cl.t === 'G') {
-      g += `<circle class="gray-fill" cx="${cl.c}" cy="${cl.r}" r="0.215" fill="#b4b4b4"/>`;
-      g += `<circle class="gray-circle" cx="${cl.c}" cy="${cl.r}" r="0.215" fill="none" stroke="#444" stroke-width="0.06"/>`;
+      g += `<circle class="gray-fill" cx="${cx}" cy="${cy}" r="0.215" fill="#b4b4b4"/>`;
+      g += `<circle class="gray-circle" cx="${cx}" cy="${cy}" r="0.215" fill="none" stroke="#444" stroke-width="0.06"/>`;
     } else {
-      g += `<circle class="black-circle" cx="${cl.c}" cy="${cl.r}" r="0.225" fill="${INK}"/>`;
+      g += `<circle class="black-circle" cx="${cx}" cy="${cy}" r="0.225" fill="${INK}"/>`;
     }
   }
   // Overlay-layer variant clues (Mid-loop, Castle Wall) above loop line & Masyu circles

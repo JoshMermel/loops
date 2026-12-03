@@ -13,8 +13,28 @@ import os from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { toCsvRow, parseCsv, CSV_HEADER, symmetryKey } from '../js/logic.js';
 import { generatePuzzle, makeRng } from '../js/generator.js';
+import {
+  generateGridSlither,
+  generateGridSimple,
+  generateGridCorral,
+  generateGridMyopia,
+  generateGridMidloop,
+  generateGridCastle,
+} from '../js/gen/hex_tri.js';
 import { repoRoot, arg, verifyPuzzle } from './_cli.mjs';
 import { POOL_JOBS } from './catalog.mjs';
+
+const genForJob = (job, opts) => (
+  job.style === 'hex-slither' ? generateGridSlither({ ...opts, grid: 'hex', maxAttempts: 80 })
+    : job.style === 'tri-slither' ? generateGridSlither({ ...opts, grid: 'tri', maxAttempts: 80 })
+    : job.style === 'hex-simple' ? generateGridSimple({ ...opts, grid: 'hex', maxAttempts: 80 })
+    : job.style === 'tri-simple' ? generateGridSimple({ ...opts, grid: 'tri', maxAttempts: 80 })
+    : job.style === 'hex-corral' ? generateGridCorral({ ...opts, grid: 'hex', maxAttempts: 80 })
+    : job.style === 'hex-myopia' ? generateGridMyopia({ ...opts, grid: 'hex', maxAttempts: 80 })
+    : job.style === 'tri-midloop' ? generateGridMidloop({ ...opts, grid: 'tri', maxAttempts: 80 })
+    : job.style === 'tri-castle' ? generateGridCastle({ ...opts, grid: 'tri', maxAttempts: 120 })
+    : generatePuzzle(opts)
+);
 
 function bucketOf(p, buckets) {
   if (p.rules === 'unsolved') return buckets['Expert+'] ? 'Expert+' : null;
@@ -81,7 +101,7 @@ if (!isMainThread) {
         const mode = pickMode();
         if (!mode) break;
         const remMs = Math.min(job.perPuzzleMs || 15000, Math.max(500, deadline - Date.now()));
-        const p = generatePuzzle({
+        const p = genForJob(job, {
           rows: job.rows,
           cols: job.cols,
           rng,
@@ -120,7 +140,7 @@ if (!isMainThread) {
     let seq = 0;
     while (out.length < targetCount && Date.now() < deadline) {
       const remMs = Math.min(job.perPuzzleMs || 15000, Math.max(500, deadline - Date.now()));
-      const p = generatePuzzle({
+      const p = genForJob(job, {
         rows: job.rows,
         cols: job.cols,
         rng,

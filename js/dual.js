@@ -5,7 +5,7 @@ import { E_UNKNOWN, E_ON } from './constants.js';
 
 /** Map dual face `f` (or `-1` for exterior) to its canonical parity node in `0..F` (`EXT = F`). */
 export function canonFaceOf(P, f) {
-  const F = (P.rows - 1) * (P.cols - 1);
+  const F = P.numFaces ?? (P.rows - 1) * (P.cols - 1);
   if (f < 0 || f >= F) return F;
   if (P.hasVoids) {
     if (P.faceExterior && P.faceExterior[f]) return F;
@@ -21,8 +21,9 @@ export function canonFaceOf(P, f) {
  */
 export function getDualEdges(P) {
   if (P._dualEdges) return P._dualEdges;
-  const { rows, cols, numEdges, edgeA } = P;
-  const fr = Math.max(0, rows - 1), fc = Math.max(0, cols - 1), F = fr * fc, EXT = F;
+  const { numEdges, edgeA, edgeFaceA, edgeFaceB } = P;
+  const F = P.numFaces ?? Math.max(0, P.rows - 1) * Math.max(0, P.cols - 1);
+  const EXT = F;
   const faceExt = P.hasVoids ? P.faceExterior : null;
   const faceRep = P.hasVoids ? P.faceRep : null;
   const canon = faceExt
@@ -37,19 +38,9 @@ export function getDualEdges(P) {
   let p = 0;
   for (let x = 0; x < numEdges; x++) {
     if (edgeA[x] < 0) continue;
-    const cell = x >> 1;
-    const r = (cell / cols) | 0, c = cell % cols;
-    let a, b;
-    if ((x & 1) === 0) {
-      a = r > 0 && c < fc ? (r - 1) * fc + c : -1;
-      b = r < fr && c < fc ? r * fc + c : -1;
-    } else {
-      a = r < fr && c > 0 ? r * fc + (c - 1) : -1;
-      b = r < fr && c < fc ? r * fc + c : -1;
-    }
     ex[p] = x;
-    fa[p] = canon(a);
-    fb[p] = canon(b);
+    fa[p] = canon(edgeFaceA[x]);
+    fb[p] = canon(edgeFaceB[x]);
     p++;
   }
   const tables = { ex, fa, fb, n: count, F, EXT };
@@ -160,46 +151,30 @@ export function createParityDSU() {
 let clPar = new Int8Array(0);
 let clQ = new Int32Array(0);
 
+const clDsu = createParityDSU();
+
 /**
  * Compute exact Inside(1) / Outside(0) parity for every dual face given a complete loop `edges`
  * (optionally treating `extraOnEdge` as E_ON and every other non-E_ON edge as OFF).
  * Returns scratch `Int8Array` (`parity[f] = 1` Inside, `0` Outside) or `null` if parity is inconsistent.
  */
 export function computeClosedLoopParity(P, edges, extraOnEdge = -1) {
-  const { rows, cols, edgeA } = P;
-  const fr = rows - 1, fc = cols - 1;
-  if (fr <= 0 || fc <= 0) return null;
-  const F = fr * fc;
-  if (clPar.length < F) {
-    clPar = new Int8Array(F);
-    clQ = new Int32Array(F);
+  const { ex, fa, fb, n, F, EXT } = getDualEdges(P);
+  if (F <= 0) return null;
+  if (clPar.length < F) clPar = new Int8Array(F);
+  clDsu.reset(F + 1);
+  for (let i = 0; i < n; i++) {
+    const x = ex[i];
+    const xor = (x === extraOnEdge || edges[x] === E_ON) ? 1 : 0;
+    if (!clDsu.link(fa[i], fb[i], xor)) return null;
   }
-  clPar.fill(-1, 0, F);
-  let qh = 0, qt = 0;
-  const isWall = (x) => edgeA[x] >= 0 && (x === extraOnEdge || edges[x] === E_ON);
-  const seed = (f, p) => {
-    if (clPar[f] !== -1) return clPar[f] === p;
-    clPar[f] = p;
-    clQ[qt++] = f;
-    return true;
-  };
-
-  for (let c = 0; c < fc; c++) {
-    if (!seed(c, isWall(2 * c) ? 1 : 0)) return null;
-    if (!seed((fr - 1) * fc + c, isWall(2 * ((rows - 1) * cols + c)) ? 1 : 0)) return null;
-  }
-  for (let r = 0; r < fr; r++) {
-    if (!seed(r * fc, isWall(2 * (r * cols) + 1) ? 1 : 0)) return null;
-    if (!seed(r * fc + fc - 1, isWall(2 * (r * cols + cols - 1) + 1) ? 1 : 0)) return null;
-  }
-  while (qh < qt) {
-    const f = clQ[qh++];
-    const r = (f / fc) | 0, c = f % fc;
-    const fp = clPar[f];
-    if (r > 0 && !seed(f - fc, fp ^ (isWall(2 * (r * cols + c)) ? 1 : 0))) return null;
-    if (r + 1 < fr && !seed(f + fc, fp ^ (isWall(2 * ((r + 1) * cols + c)) ? 1 : 0))) return null;
-    if (c > 0 && !seed(f - 1, fp ^ (isWall(2 * (r * cols + c) + 1) ? 1 : 0))) return null;
-    if (c + 1 < fc && !seed(f + 1, fp ^ (isWall(2 * (r * cols + c + 1) + 1) ? 1 : 0))) return null;
+  const faceExt = P.hasVoids ? P.faceExterior : null;
+  const faceRep = P.hasVoids ? P.faceRep : null;
+  for (let f = 0; f < F; f++) {
+    if (faceExt && faceExt[f]) { clPar[f] = 0; continue; }
+    const cf = faceRep ? faceRep[f] : f;
+    const p = clDsu.relate(cf, EXT);
+    clPar[f] = p >= 0 ? p : 0;
   }
   return clPar;
 }

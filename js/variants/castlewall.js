@@ -17,7 +17,20 @@ import { OFF, E_UNKNOWN, E_ON, E_OFF, DR, DC, DIR_STR, DIR_WORD } from '../const
 import { getDualEdges, computeClosedLoopParity } from '../dual.js';
 
 const DIR_IDX = { U: 0, R: 1, D: 2, L: 3 };
-const DIR_ARROW = { U: '↑', R: '→', D: '↓', L: '←', '': '' };
+const DIR_ARROW = { U: '↑', R: '→', D: '↓', L: '←', 0: '→', 1: '↘', 2: '↙', 3: '←', 4: '↖', 5: '↗', '': '' };
+
+function triStep(r, c, d, rows, cols) {
+  const odd = r & 1;
+  let nr = r, nc = c;
+  if (d === 0) nc = c + 1;
+  else if (d === 1) { nr = r + 1; nc = c + odd; }
+  else if (d === 2) { nr = r + 1; nc = c + odd - 1; }
+  else if (d === 3) nc = c - 1;
+  else if (d === 4) { nr = r - 1; nc = c + odd - 1; }
+  else { nr = r - 1; nc = c + odd; }
+  if (nr < 0 || nc < 0 || nr >= rows || nc >= cols) return null;
+  return [nr, nc];
+}
 
 /**
  * Compile Castle Wall tiles onto puzzle `P`.
@@ -26,6 +39,7 @@ const DIR_ARROW = { U: '↑', R: '→', D: '↓', L: '←', '': '' };
  */
 export function compileCastle(P, raw) {
   const { rows, cols, N, ed, edgeA, isVoid, faceExterior, faceRep } = P;
+  const isTri = P.grid === 'tri';
   const rawList = raw.castle || [];
   const castle = [];
   const castleAtCell = new Int16Array(N).fill(-1);
@@ -42,7 +56,8 @@ export function compileCastle(P, raw) {
     if (wall !== 'W' && wall !== 'B' && wall !== 'G') {
       throw new Error(`invalid Castle Wall color "${wall}" at ${r},${c}`);
     }
-    if (dir !== '' && !(dir in DIR_IDX)) {
+    const validDir = dir === '' || (isTri ? /^[0-5]$/.test(dir) : (dir in DIR_IDX));
+    if (!validDir) {
       throw new Error(`invalid Castle Wall direction "${dir}" at ${r},${c}`);
     }
     if (dir !== '' && (!Number.isInteger(n) || n < 0)) {
@@ -59,26 +74,51 @@ export function compileCastle(P, raw) {
       throw new Error(`Castle Wall tile overlaps Mid-loop dot at ${r},${c}`);
     }
 
-    const d = dir ? DIR_IDX[dir] : -1;
+    const d = dir ? (isTri ? Number(dir) : DIR_IDX[dir]) : -1;
     const rayEdges = [];
     if (d >= 0) {
-      // Collect every active lattice edge running parallel to `dir` along the ray from (r, c) to the board edge.
-      // Edges are ordered from closest to (r, c) outward toward the border.
-      let rr = r + DR[d], cc = c + DC[d];
-      while (rr >= 0 && rr < rows && cc >= 0 && cc < cols) {
-        const nr = rr + DR[d], nc = cc + DC[d];
-        if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) break;
-        const u = rr * cols + cc;
-        const x = ed[u * 4 + d];
-        if (x >= 0 && edgeA[x] >= 0) rayEdges.push(x);
-        rr = nr; cc = nc;
+      if (isTri) {
+        let cur = triStep(r, c, d, rows, cols);
+        while (cur) {
+          const nxt = triStep(cur[0], cur[1], d, rows, cols);
+          if (!nxt) break;
+          const u = cur[0] * cols + cur[1];
+          const x = ed[u * 6 + d];
+          if (x >= 0 && edgeA[x] >= 0) rayEdges.push(x);
+          cur = nxt;
+        }
+      } else {
+        // Collect every active lattice edge running parallel to `dir` along the ray from (r, c) to the board edge.
+        // Edges are ordered from closest to (r, c) outward toward the border.
+        let rr = r + DR[d], cc = c + DC[d];
+        while (rr >= 0 && rr < rows && cc >= 0 && cc < cols) {
+          const nr = rr + DR[d], nc = cc + DC[d];
+          if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) break;
+          const u = rr * cols + cc;
+          const x = ed[u * 4 + d];
+          if (x >= 0 && edgeA[x] >= 0) rayEdges.push(x);
+          rr = nr; cc = nc;
+        }
       }
     }
 
-    // Representative dual face touching void vertex (r, c) (all up-to-4 touching faces share one hole or exterior)
+    // Representative dual face touching void vertex (r, c)
     let face = -1;
     let isExterior = false;
-    if (fr > 0 && fc > 0) {
+    if (isTri) {
+      if (r === 0 || r === rows - 1 || c === 0 || c === cols - 1) {
+        isExterior = true;
+      } else {
+        for (let f = 0; f < P.numFaces; f++) {
+          const fBase = f * P.maxFaceSize;
+          if (P.faceVerts[fBase] === cell || P.faceVerts[fBase + 1] === cell || P.faceVerts[fBase + 2] === cell) {
+            if (faceExterior && faceExterior[f]) { isExterior = true; face = -1; break; }
+            face = faceRep ? faceRep[f] : f;
+            break;
+          }
+        }
+      }
+    } else if (fr > 0 && fc > 0) {
       for (const [dr, dc] of [[-1, -1], [-1, 0], [0, -1], [0, 0]]) {
         const rr = r + dr, cc = c + dc;
         if (rr < 0 || rr >= fr || cc < 0 || cc >= fc) continue;
@@ -189,8 +229,8 @@ export function compileCastle(P, raw) {
     _castleRayDiffPairs = diffPairs;
 
     // Precompute flat active-edge canonical face pairs & static wall-boundary edge groups
-    if (hasCastleWalls && fr > 0 && fc > 0) {
-      const F = fr * fc, EXT = F;
+    if (hasCastleWalls && (isTri || (fr > 0 && fc > 0))) {
+      const F = P.numFaces ?? fr * fc, EXT = F;
       const canon = (f) => {
         if (f < 0 || f >= F) return EXT;
         if (faceExterior && faceExterior[f]) return EXT;
@@ -302,7 +342,7 @@ export function serializeCastle(p, parts) {
 
 /** Parse one Castle Wall CSV token into `acc.castle`. Returns true if matched. */
 export function parseCastleToken(r, c, t, acc) {
-  const m = /^C([WBG])(?:([UDLR])(\d+))?$/.exec(t);
+  const m = /^C([WBG])(?:([UDLR0-5])(\d+))?$/.exec(t);
   if (!m) return false;
   const wall = m[1];
   const dir = m[2] || '';
@@ -364,7 +404,7 @@ let activeCastleBaseSnap = null;
 export function captureCastleParityBase(P, stBase) {
   if (!P.hasCastleWalls || P.castleImpossible || !P._cwEdgeX) return null;
   const { rows, cols, _cwEdgeX, _cwEdgeFA, _cwEdgeFB, _cwAnchorF, _cwAnchorWant } = P;
-  const F = (rows - 1) * (cols - 1), EXT = F, V = F + 1;
+  const F = P.numFaces ?? (rows - 1) * (cols - 1), EXT = F, V = F + 1;
   if (cwPar.length < V) {
     cwPar = new Int32Array(V);
     cwDiff = new Uint8Array(V);
@@ -522,7 +562,7 @@ export function propagateCastleParity(P, st, setEdge) {
   if (P.castleImpossible) { lastParityBadIdx = 0; return false; }
   const { rows, cols, _cwEdgeX, _cwEdgeFA, _cwEdgeFB, _cwAnchorF, _cwAnchorWant, _cwAnchorK } = P;
   if (!_cwEdgeX) return true;
-  const F = (rows - 1) * (cols - 1), EXT = F, V = F + 1;
+  const F = P.numFaces ?? (rows - 1) * (cols - 1), EXT = F, V = F + 1;
   const snap = setEdge && activeCastleBaseSnap && activeCastleBaseSnap.P === P ? activeCastleBaseSnap : null;
   if (cwPar.length < V) {
     cwPar = new Int32Array(V);
@@ -859,7 +899,7 @@ export function castleStates(P, marks) {
   // 3. Inside/Outside parity checks for White/Black tiles
   if (P.hasCastleWalls && P._cwEdgeX) {
     const { _cwEdgeX, _cwEdgeFA, _cwEdgeFB, _cwAnchorF, _cwAnchorWant, _cwAnchorK } = P;
-    const F = (rows - 1) * (cols - 1), EXT = F, V = F + 1;
+    const F = P.numFaces ?? (rows - 1) * (cols - 1), EXT = F, V = F + 1;
 
     // 3a. Direct single-edge wall boundary violations (immune to unrelated parity conflicts)
     const wallGroups = P._castleWallGroups;
@@ -1173,6 +1213,7 @@ export function findCastleWallEdge(P, st) {
  * Medium Rule 4: collinear same-direction ray difference (uses precomputed collinear suffix pairs).
  */
 export function findCastleRayDiff(P, st) {
+  if (P.grid && P.grid !== 'square') return [];
   const pairs = P._castleRayDiffPairs;
   if (!pairs || !pairs.length) return [];
   const e = st.e;
@@ -1450,7 +1491,7 @@ function evalCastleRayBoundOne(P, st, k) {
  * Medium Rule 5: coupled straight runs & forced/at-most-1 turn pairs along a Castle Wall ray.
  */
 export function findCastleRayBound(P, st) {
-  if (!P.hasCastle) return [];
+  if (!P.hasCastle || (P.grid && P.grid !== 'square')) return [];
   const out = [];
   for (let k = 0; k < P.castle.length; k++) {
     const res = evalCastleRayBoundOne(P, st, k);
@@ -1501,7 +1542,7 @@ function propagateCastleRayBoundOne(P, st, k, setEdge) {
  * Pass optional `dirtyFlags` (`Uint8Array` indexed by castleIdx) to scan only dirty rays!
  */
 export function propagateCastleMedium(P, st, setEdge, dirtyFlags = null) {
-  if (!P.hasCastle) return true;
+  if (!P.hasCastle || (P.grid && P.grid !== 'square')) return true;
   const e = st.e;
   const pairs = P._castleRayDiffPairs;
   if (pairs && pairs.length) {
@@ -1539,7 +1580,7 @@ export function propagateCastleMedium(P, st, setEdge, dirtyFlags = null) {
  * crossing numbered clue B whose ray contains both p0 and p1.
  */
 export function findCastleCrossRay(P, st) {
-  if (!P.hasCastle) return [];
+  if (!P.hasCastle || (P.grid && P.grid !== 'square')) return [];
   const { castle, ed, nb, edgeA, edgeB } = P;
   const e = st.e, cell = st.cell;
   if (castle.length < 2) return [];
@@ -1676,7 +1717,7 @@ export function findEasyCastleStep(P, st, tryEmit, scopeCastles = null) {
 
 /** Medium-level step for `js/imagine.js` lookahead (used when easy steps are exhausted). */
 export function findMediumCastleStep(P, st, tryEmit, scopeCastles = null) {
-  if (!P.hasCastle) return null;
+  if (!P.hasCastle || (P.grid && P.grid !== 'square')) return null;
   const e = st.e;
   const pairs = P._castleRayDiffPairs;
   if (pairs && pairs.length) {
@@ -1860,8 +1901,12 @@ function emitCastleArrow(cw, cx, cy, S, classAttr, extraAttrs) {
     return `<text${cls} x="${cx}" y="${cy - S * 0.17}" font-size="${S * 0.32}"${tail}>↑</text>`
       + `<text${cls} x="${cx}" y="${cy + S * 0.16}" font-size="${fs * 0.94}"${tail}>${cw.n}</text>`;
   }
-  return `<text${cls} x="${cx}" y="${cy - S * 0.15}" font-size="${fs * 0.94}"${tail}>${cw.n}</text>`
-    + `<text${cls} x="${cx}" y="${cy + S * 0.18}" font-size="${S * 0.32}"${tail}>↓</text>`;
+  if (cw.dir === 'D') {
+    return `<text${cls} x="${cx}" y="${cy - S * 0.15}" font-size="${fs * 0.94}"${tail}>${cw.n}</text>`
+      + `<text${cls} x="${cx}" y="${cy + S * 0.18}" font-size="${S * 0.32}"${tail}>↓</text>`;
+  }
+  const arrow = DIR_ARROW[cw.dir] || '';
+  return `<text${cls} x="${cx}" y="${cy}" font-size="${fs * 0.85}"${tail}>${cw.n}${arrow}</text>`;
 }
 
 export const castlewallVariant = {
@@ -1981,7 +2026,8 @@ export const castlewallVariant = {
         return { err: 'castle wall tile outside the board', cells };
       }
       if (cw.wall !== 'W' && cw.wall !== 'B' && cw.wall !== 'G') return { err: `bad castle wall color "${cw.wall}"`, cells };
-      if (cw.dir && cw.dir !== 'U' && cw.dir !== 'R' && cw.dir !== 'D' && cw.dir !== 'L') return { err: `bad castle dir "${cw.dir}"`, cells };
+      const validDir = !cw.dir || (raw.grid === 'tri' ? /^[0-5]$/.test(cw.dir) : (cw.dir === 'U' || cw.dir === 'R' || cw.dir === 'D' || cw.dir === 'L'));
+      if (!validDir) return { err: `bad castle dir "${cw.dir}"`, cells };
       if (cw.dir && (!Number.isInteger(cw.n) || cw.n < 0)) return { err: `bad castle count "${cw.n}"`, cells };
       if (cw.wall === 'G' && !cw.dir) return { err: 'unnumbered gray castle wall tile', cells };
       const idx = cw.r * raw.cols + cw.c;
@@ -2007,19 +2053,21 @@ export const castlewallVariant = {
   renderLayer: 'overlay',
   renderBoard(P, { S, vx, vy, states, show }) {
     let g = '';
-    const tileSz = S - 4;
+    const tileSz = P.grid === 'tri' ? S * 0.72 : S - 4;
     const half = tileSz / 2;
+    const rx = P.grid === 'tri' ? half : 5;
     for (let k = 0; k < P.castle.length; k++) {
       const cw = P.castle[k];
-      const cx = vx(cw.c), cy = vy(cw.r);
+      const cx = P.vx ? vx(P.vx[cw.cell]) : vx(cw.c);
+      const cy = P.vy ? vy(P.vy[cw.cell]) : vy(cw.r);
       const isBad = states[k] === 'bad' && show.has(`w${k}`);
       const isDone = !isBad && states[k] === 'done';
       const tileSt = isBad ? ' bad' : '';
       const textSt = isBad ? ' bad' : isDone ? ' done' : '';
       if (isBad) {
-        g += `<rect class="castle-bad-halo" x="${cx - half - 2}" y="${cy - half - 2}" width="${tileSz + 4}" height="${tileSz + 4}" rx="7"/>`;
+        g += `<rect class="castle-bad-halo" x="${cx - half - 2}" y="${cy - half - 2}" width="${tileSz + 4}" height="${tileSz + 4}" rx="${rx + 2}"/>`;
       }
-      g += `<rect class="castle-tile-${cw.wall}${tileSt}" x="${cx - half}" y="${cy - half}" width="${tileSz}" height="${tileSz}" rx="5"/>`;
+      g += `<rect class="castle-tile-${cw.wall}${tileSt}" x="${cx - half}" y="${cy - half}" width="${tileSz}" height="${tileSz}" rx="${rx}"/>`;
       if (cw.dir) g += emitCastleArrow(cw, cx, cy, S, `castle-text-${cw.wall}${textSt}`, '');
     }
     return g;
@@ -2042,37 +2090,44 @@ export const castlewallVariant = {
   suppressFocusRing: (P, i) => P.castleAtCell[i] >= 0,
   renderPrint(P, { INK }) {
     let g = '';
+    const sz = P.grid === 'tri' ? 0.72 : 0.86;
+    const half = sz / 2;
+    const rx = P.grid === 'tri' ? half : 0.12;
     for (const cw of P.castle) {
+      const cx = P.vx ? P.vx[cw.cell] : cw.c;
+      const cy = P.vy ? P.vy[cw.cell] : cw.r;
       const fill = cw.wall === 'W' ? '#fff' : cw.wall === 'B' ? INK : '#c8c8c8';
       const ink = cw.wall === 'B' ? '#fff' : INK;
-      g += `<rect class="castle-print" x="${cw.c - 0.43}" y="${cw.r - 0.43}" width="0.86" height="0.86" rx="0.12" fill="${fill}" stroke="${INK}" stroke-width="0.06"/>`;
+      g += `<rect class="castle-print" x="${cx - half}" y="${cy - half}" width="${sz}" height="${sz}" rx="${rx}" fill="${fill}" stroke="${INK}" stroke-width="0.06"/>`;
       if (cw.dir) {
         const attrs = `font-weight="700" font-family="system-ui, sans-serif" text-anchor="middle" dominant-baseline="central" fill="${ink}"`;
-        g += emitCastleArrow(cw, cw.c, cw.r, 1, '', attrs);
+        g += emitCastleArrow(cw, cx, cy, 1, '', attrs);
       }
     }
     return g;
   },
   renderDoc(P, { S, vx, vy, ix, iy, roles }) {
     let g = '';
-    const tileSz = S - 4, half = tileSz / 2;
+    const tileSz = P.grid === 'tri' ? S * 0.62 : S - 4, half = tileSz / 2;
+    const rx = P.grid === 'tri' ? half : 5;
     for (const cw of P.castle) {
-      const cx = vx(cw.c), cy = vy(cw.r);
+      const cx = P.vx ? vx(P.vx[cw.cell]) : vx(cw.c);
+      const cy = P.vy ? vy(P.vy[cw.cell]) : vy(cw.r);
       const fill = cw.wall === 'W' ? '#ffffff' : cw.wall === 'B' ? '#1f2429' : '#c4cbd3';
       const stroke = cw.wall === 'G' ? '#4b5563' : '#1f2429';
       const ink = cw.wall === 'B' ? '#ffffff' : '#111111';
-      g += `<rect x="${cx - half}" y="${cy - half}" width="${tileSz}" height="${tileSz}" rx="5" fill="${fill}" stroke="${stroke}" stroke-width="2.2"/>`;
+      g += `<rect x="${cx - half}" y="${cy - half}" width="${tileSz}" height="${tileSz}" rx="${rx}" fill="${fill}" stroke="${stroke}" stroke-width="2.2"/>`;
       if (cw.dir) {
         const attrs = `font-weight="700" font-family="system-ui, sans-serif" text-anchor="middle" dominant-baseline="central" fill="${ink}"`;
         g += emitCastleArrow(cw, cx, cy, S, '', attrs);
       }
     }
     // Outer highlight frames above Castle Wall tiles so clue/focus/problem highlights are clearly visible
-    const fHalf = half + 1.5, fSz = fHalf * 2;
+    const fHalf = half + 1.5, fSz = fHalf * 2, fRx = P.grid === 'tri' ? fHalf : 6.5;
     const emitCwFrame = (list, strokeCol, dash = '') => {
       for (const i of list || []) {
         if (P.castleAtCell[i] < 0) continue;
-        g += `<rect x="${ix(i) - fHalf}" y="${iy(i) - fHalf}" width="${fSz}" height="${fSz}" rx="6.5" fill="none" stroke="${strokeCol}" stroke-width="3.2"${dash}/>`;
+        g += `<rect x="${ix(i) - fHalf}" y="${iy(i) - fHalf}" width="${fSz}" height="${fSz}" rx="${fRx}" fill="none" stroke="${strokeCol}" stroke-width="3.2"${dash}/>`;
       }
     };
     emitCwFrame(roles.clue, '#1976d2');

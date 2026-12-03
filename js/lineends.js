@@ -1,9 +1,11 @@
 // Find the other end of a plain open path starting from `cell`, for hover rings in js/board.js.
 export function otherEnd(P, edges, cell) {
+  const deg = P.deg || 4;
   const next = (i, from) => {
     const out = [];
-    for (let d = 0; d < 4; d++) {
-      const x = P.ed[i * 4 + d], j = P.nb[i * 4 + d];
+    const base = i * deg;
+    for (let d = 0; d < deg; d++) {
+      const x = P.ed[base + d], j = P.nb[base + d];
       if (x >= 0 && edges[x] === 1 && j !== from) out.push(j);
     }
     return out;

@@ -36,6 +36,7 @@ export function verifyPuzzle(p, { maxNodes = 500000 } = {}) {
   }
   const fresh = compile({
     name: p.name,
+    ...(p.grid ? { grid: p.grid } : {}),
     rows: p.rows,
     cols: p.cols,
     clues: p.clues,

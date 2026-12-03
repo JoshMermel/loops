@@ -9,12 +9,16 @@ import { replayImagine } from './imagine.js';
 import { faceCoords } from './faceparity.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 
-export const cellName = (P, i) => `${colName(i % P.cols)}${((i / P.cols) | 0) + 1}`;
+export const cellName = (P, i) => (
+  P.grid === 'hex' ? `v${i + 1}` : `${colName(i % P.cols)}${((i / P.cols) | 0) + 1}`
+);
 export const edgeName = (P, x) => {
   const [a, b] = edgeCells(P, x);
   return `${cellName(P, a)}–${cellName(P, b)}`;
 };
 export const faceName = (P, f) => {
+  if (f < 0 || f >= (P.numFaces ?? (P.rows - 1) * (P.cols - 1))) return 'outside the board';
+  if (P.grid && P.grid !== 'square') return `face ${f + 1}`;
   const fc = faceCoords(P, f);
   if (!fc) return 'outside the board';
   return `${colName(fc.c)}${fc.r + 1}–${colName(fc.c + 1)}${fc.r + 2}`;

@@ -206,10 +206,14 @@ test('tools/catalog.mjs BOOK_RECIPES and POOL_JOBS match manifest.json with zero
     for (const p of r.glob.split(',')) recipePools.add(p);
     if (r.bonusGlob) for (const p of r.bonusGlob.split(',')) recipePools.add(p);
   }
+  const HEX_TRI_STYLES = new Set([
+    'hex-simple', 'tri-simple', 'hex-slither', 'tri-slither',
+    'hex-corral', 'hex-myopia', 'tri-midloop', 'tri-castle',
+  ]);
   const jobPools = new Set();
   for (const j of POOL_JOBS) {
     jobPools.add(j.pool);
-    if (j.style) assert.ok(ALL_STYLES.has(j.style), `unknown style "${j.style}" in POOL_JOBS (${j.pool})`);
+    if (j.style) assert.ok(ALL_STYLES.has(j.style) || HEX_TRI_STYLES.has(j.style), `unknown style "${j.style}" in POOL_JOBS (${j.pool})`);
   }
   assert.deepEqual([...recipePools].sort(), [...jobPools].sort(), 'BOOK_RECIPES and POOL_JOBS must reference the exact same pools');
 });

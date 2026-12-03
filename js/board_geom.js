@@ -177,8 +177,102 @@ export function getShapePaths(P) {
  *   - { kind: 'cell', cell, edge: -1 } when near an active intersection vertex (or outer margin)
  *   - null outside the board or inside an exterior cutout.
  */
+/** Test whether unit-space point (px, py) lies inside convex dual face `f` (with optional inset fraction toward centroid). */
+export function pointInFace(P, f, px, py, inset = 0) {
+  const fSz = P.faceSize[f];
+  const fBase = f * P.maxFaceSize;
+  const cx = P.fx[f], cy = P.fy[f];
+  const scale = inset > 0 ? 1 - inset : 1;
+  let sign = 0;
+  for (let k = 0; k < fSz; k++) {
+    const a = P.faceVerts[fBase + k];
+    const b = P.faceVerts[fBase + ((k + 1) % fSz)];
+    const ax = cx + (P.vx[a] - cx) * scale, ay = cy + (P.vy[a] - cy) * scale;
+    const bx = cx + (P.vx[b] - cx) * scale, by = cy + (P.vy[b] - cy) * scale;
+    const cross = (bx - ax) * (py - ay) - (by - ay) * (px - ax);
+    if (Math.abs(cross) < 1e-9) continue;
+    const s = cross > 0 ? 1 : -1;
+    if (sign === 0) sign = s;
+    else if (sign !== s) return false;
+  }
+  return sign !== 0;
+}
+
+/** Find the dual face containing unit-space point (px, py), or -1 if outside all faces. */
+export function findFaceAt(P, px, py, inset = 0) {
+  let best = -1, bestD2 = Infinity;
+  for (let f = 0; f < P.numFaces; f++) {
+    const dx = px - P.fx[f], dy = py - P.fy[f];
+    const d2 = dx * dx + dy * dy;
+    if (d2 > 1.5) continue;
+    if (pointInFace(P, f, px, py, inset) && d2 < bestD2) {
+      bestD2 = d2;
+      best = f;
+    }
+  }
+  return best;
+}
+
+function hitTestGeneral(P, gx, gy) {
+  const px = gx / S, py = gy / S;
+  const bound = 0.52;
+  if (px < -bound || py < -bound || px > P.bounds.w + bound || py > P.bounds.h + bound) return null;
+
+  let bestCell = -1, bestCellD2 = Infinity;
+  for (let i = 0; i < P.N; i++) {
+    const dx = px - P.vx[i], dy = py - P.vy[i];
+    const d2 = dx * dx + dy * dy;
+    if (d2 < bestCellD2) { bestCellD2 = d2; bestCell = i; }
+  }
+  const cellIsVoid = P.hasVoids && P.isVoid[bestCell];
+
+  let bestEdge = -1, bestEdgeDist = EDGE_TOL;
+  for (let x = 0; x < P.numEdges; x++) {
+    const a = P.edgeA[x];
+    if (a < 0) continue;
+    const b = P.edgeB[x];
+    const ax = P.vx[a], ay = P.vy[a], ux = P.vx[b] - ax, uy = P.vy[b] - ay;
+    const len2 = ux * ux + uy * uy;
+    if (len2 < 1e-9) continue;
+    const t = ((px - ax) * ux + (py - ay) * uy) / len2;
+    if (t <= END_DEAD || t >= 1 - END_DEAD) continue;
+    const dist = Math.hypot(px - (ax + t * ux), py - (ay + t * uy));
+    if (dist < bestEdgeDist) {
+      bestEdgeDist = dist;
+      bestEdge = x;
+    }
+  }
+  if (bestEdge >= 0) return { kind: 'edge', edge: bestEdge, cell: cellIsVoid ? P.edgeA[bestEdge] : bestCell };
+
+  const rawF = findFaceAt(P, px, py, 0);
+  if (rawF >= 0 && (!P.hasVoids || !P.faceExterior[rawF])) {
+    const isHole = P.hasVoids && P.faceHoleId[rawF] >= 0;
+    if (isHole) {
+      if (cellIsVoid || Math.sqrt(bestCellD2) >= EDGE_TOL) {
+        return { kind: 'face', face: P.faceRep[rawF], cell: -1, edge: -1 };
+      }
+    } else if (Math.sqrt(bestCellD2) >= EDGE_TOL && pointInFace(P, rawF, px, py, EDGE_TOL * 0.8)) {
+      return { kind: 'face', face: rawF, cell: bestCell, edge: -1 };
+    }
+  }
+
+  if (cellIsVoid) {
+    for (let f = 0; f < P.numFaces; f++) {
+      if (!P.faceHoleId || P.faceHoleId[f] < 0) continue;
+      const fBase = f * P.maxFaceSize;
+      for (let k = 0; k < P.faceSize[f]; k++) {
+        if (P.faceVerts[fBase + k] === bestCell) return { kind: 'face', face: P.faceRep[f], cell: -1, edge: -1 };
+      }
+    }
+    return null;
+  }
+
+  return { kind: 'cell', cell: bestCell, edge: -1 };
+}
+
 export function hitTestCoords(P, gx, gy) {
   if (!P) return null;
+  if (P.grid && P.grid !== 'square') return hitTestGeneral(P, gx, gy);
   const maxX = (P.cols - 1) * S, maxY = (P.rows - 1) * S;
   const bound = S * 0.52;
   if (gx < -bound || gy < -bound || gx > maxX + bound || gy > maxY + bound) return null;
