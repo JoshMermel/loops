@@ -99,10 +99,11 @@ export function boardSvg(P, sol = null) {
   }
 
   if (P.fullBoard) {
+    const vertexVariants = VARIANTS_CANONICAL.filter((v) => v.hasVertexClueAt && v.active(P));
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       const idx = r * cols + c;
       if ((P.hasVoids && P.isVoid[idx]) || P.clue[idx]) continue;
-      if (P.hasMidloop && P.midloopAtCell[idx] >= 0) continue;
+      if (vertexVariants.some((v) => v.hasVertexClueAt(P, idx))) continue;
       g += `<circle class="full-dot" cx="${c}" cy="${r}" r="0.065" fill="#555"/>`;
     }
   }

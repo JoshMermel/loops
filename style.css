@@ -385,7 +385,7 @@ svg [hidden] { display: none; }
 .settings-desc { font-size: 0.78rem; color: var(--text-secondary); line-height: 1.35; }
 .settings-row button { white-space: nowrap; flex-shrink: 0; }
 .settings-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; flex-shrink: 0; }
-#palette-group[hidden], .palette-custom[hidden], #offline-actions[hidden] { display: none; }
+#palette-group[hidden], .palette-custom[hidden], #offline-actions[hidden], #browse-jumps[hidden] { display: none; }
 #offline-group { border-bottom: 1px solid var(--border-subtle); }
 #offline-group .settings-row { border-bottom: none; }
 .offline-actions { display: flex; align-items: center; gap: 8px; padding: 0 0 12px; }

@@ -1021,6 +1021,7 @@ export const midloopVariant = {
   helpClause: 'passing straight through the midpoint of every teal Mid-loop dot',
   guideAnchor: '#variant-midloop',
   hintClueLabel: 'the Mid-loop dot',
+  hasVertexClueAt: (P, i) => Boolean(P.hasMidloop && P.midloopAtCell[i] >= 0),
   hasHintClue: (P, rule, roles) => Boolean(
     P && P.hasMidloop
     && (rule.startsWith('mid') || (roles && roles.clue && roles.clue.some((i) => P.midloopAtCell[i] >= 0))),
@@ -1053,6 +1054,18 @@ export const midloopVariant = {
   rules: MIDLOOP_RULES,
   explain: explainMidloopStep,
   describeChainStep: describeMidloopChainStep,
+  describeParityLink(P, reason, dst, col, { cellName }) {
+    return reason.kind === 'midDiag'
+      ? `flipping diagonally across Mid-loop dot ${cellName(P, reason.cell)} makes ${dst} ${col}`
+      : null;
+  },
+  faceParityCopy(P, clueCells, edgeStr) {
+    if (!P.hasMidloop || !clueCells.some((c) => P.midloopAtCell[c] >= 0)) return null;
+    return {
+      heading: 'Mid-loop shading',
+      nudge: `Look at ${edgeStr} and the highlighted Mid-loop ${clueCells.length === 1 ? 'dot' : 'dots'} — use diagonal Inside/Outside shading to compare the squares on either side.`,
+    };
+  },
   describeCloseTarget(P, info, { cellName, edgeName }) {
     const m = info.midIdx !== undefined && info.midIdx >= 0 && P.midloop ? P.midloop[info.midIdx] : null;
     if (!m) return null;

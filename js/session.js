@@ -84,7 +84,7 @@ export function parseSavedFor(P, raw) {
   try {
     const s = JSON.parse(raw);
     const expectedEdges = P.numEdges || 2 * P.rows * P.cols;
-    return s && s.e && s.e.length === expectedEdges ? s : null;
+    return s && typeof s.e === 'string' && s.e.length === expectedEdges ? s : null;
   } catch { return null; }
 }
 
@@ -154,7 +154,7 @@ export function createProgressTracker(store, persistProgress) {
     const n = book.puzzles.filter((p) => isPuzzleSolved(p, solved)).length;
     const map = bookSolvedMap();
     map[book.id] = n;
-    store.set('loops_book_solved', JSON.stringify(map));
+    persistProgress('loops_book_solved', JSON.stringify(map));
   };
 
   const markSolved = (P, book) => {

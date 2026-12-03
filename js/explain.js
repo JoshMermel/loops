@@ -490,8 +490,9 @@ export function explainStep(P, step, st = null) {
       roles.focus.push(info.j);
       nudgeRoles.clue.push(info.b);
       nudgeRoles.focus.push(info.j);
-      const subj = info.kind === 'midloop' ? `the Mid-loop dot at ${cellName(P, info.j)}` : cellName(P, info.j);
-      nudge = `Look at the black circle at ${cellName(P, info.b)} and ${info.kind === 'midloop' ? `the Mid-loop dot at ${cellName(P, info.j)}` : `its must-visit neighbor ${cellName(P, info.j)}`} — check what happens if ${edgeName(P, info.edge)} is crossed out.`;
+      const hv = info.kind ? VARIANTS_CANONICAL.find((v) => v.id === info.kind) : null;
+      const subj = hv && hv.hintClueLabel ? `${hv.hintClueLabel} at ${cellName(P, info.j)}` : cellName(P, info.j);
+      nudge = `Look at the black circle at ${cellName(P, info.b)} and ${hv && hv.hintClueLabel ? `${hv.hintClueLabel} at ${cellName(P, info.j)}` : `its must-visit neighbor ${cellName(P, info.j)}`} — check what happens if ${edgeName(P, info.edge)} is crossed out.`;
       text = `Because ${subj} must be visited and is already blocked on one perpendicular side, crossing out ${edgeName(P, info.edge)} would also block the black circle at ${cellName(P, info.b)} from entering through ${edgeName(P, info.eTo)} — stranding ${cellName(P, info.j)}. So draw ${edgeName(P, info.edge)}.`;
       break;
     }
@@ -626,22 +627,28 @@ export function explainStep(P, step, st = null) {
       nudgeRoles.clue.push(...(info.clues || []));
       const isSl = rule === 'faceSlither';
       const clueCells = info.clues || [];
-      const hasMidClues = P.hasMidloop && clueCells.some((c) => P.midloopAtCell[c] >= 0);
-      const hasCastleClues = P.hasCastle && clueCells.some((c) => P.castleAtCell[c] >= 0);
+      const edgeStr = edgeName(P, info.edge);
       const hasCircleClues = clueCells.some((c) => P.clue[c] !== 0);
+      const activeVariants = VARIANTS_CANONICAL.filter((v) => v.active(P));
+      const variantCopies = [];
+      for (const v of activeVariants) {
+        if (v.faceParityCopy) {
+          const cp = v.faceParityCopy(P, clueCells, edgeStr);
+          if (cp) variantCopies.push(cp);
+        }
+      }
       nudge = isSl
-        ? `Look at ${edgeName(P, info.edge)} — use Inside/Outside shading around the numbered squares to compare the two sides.`
+        ? `Look at ${edgeStr} — use Inside/Outside shading around the numbered squares to compare the two sides.`
         : clueCells.length
-          ? (hasCastleClues && !hasCircleClues && !hasMidClues
-            ? `Look at ${edgeName(P, info.edge)} and the highlighted Castle Wall ${clueCells.length === 1 ? 'tile' : 'tiles'} — use Inside/Outside shading to compare the squares on either side.`
-            : hasMidClues && !hasCircleClues && !hasCastleClues
-              ? `Look at ${edgeName(P, info.edge)} and the highlighted Mid-loop ${clueCells.length === 1 ? 'dot' : 'dots'} — use diagonal Inside/Outside shading to compare the squares on either side.`
-              : (hasMidClues || hasCastleClues)
-                ? `Look at ${edgeName(P, info.edge)} and the highlighted clues — use Inside/Outside shading to compare the squares on either side.`
-                : `Look at ${edgeName(P, info.edge)} and the highlighted circles — use circle Inside/Outside shading to compare the squares on either side.`)
-          : `Look at ${edgeName(P, info.edge)} — use relative Inside/Outside shading to compare the squares on either side.`;
+          ? (variantCopies.length === 1 && !hasCircleClues
+            ? variantCopies[0].nudge
+            : variantCopies.length > 0
+              ? `Look at ${edgeStr} and the highlighted clues — use Inside/Outside shading to compare the squares on either side.`
+              : `Look at ${edgeStr} and the highlighted circles — use circle Inside/Outside shading to compare the squares on either side.`)
+          : `Look at ${edgeStr} — use relative Inside/Outside shading to compare the squares on either side.`;
       faces = { in: info.facesIn || [], out: info.facesOut || [], clue: info.slitherFaces || [], focus: [], anchored: !!info.anchored };
       const label = (par) => (info.anchored ? (par === 1 ? 'Inside' : 'Outside') : (par === 1 ? 'Side A' : 'Side B'));
+      const linkHelpers = { cellName, faceName };
       const describeLink = (s, destPar) => {
         const dst = faceName(P, s.to);
         const col = label(destPar);
@@ -652,29 +659,17 @@ export function explainStep(P, step, st = null) {
             return `crossing ✕ at ${edgeName(P, s.reason.edge)} keeps ${dst} ${col}`;
           case 'whiteDiag':
             return `flipping diagonally across white circle ${cellName(P, s.reason.cell)} makes ${dst} ${col}`;
-          case 'midDiag':
-            return `flipping diagonally across Mid-loop dot ${cellName(P, s.reason.cell)} makes ${dst} ${col}`;
-          case 'castleWall':
-            return `the ${s.reason.wall === 'W' ? 'white (inside)' : 'black (outside)'} wall at ${cellName(P, s.reason.cell)} makes ${dst} ${col}`;
-          case 'corralInside':
-            return `the Corral number ${s.reason.n} at ${faceName(P, s.reason.face)} lies inside the loop, making ${dst} ${col}`;
-          case 'inoutAnchor':
-            return `the ${s.reason.side === 'I' ? 'IN' : 'OUT'} square ${faceName(P, s.reason.face)} makes ${dst} ${col}`;
           case 'blackDiag':
             return `by the 3-to-1 corner rule at black circle ${cellName(P, s.reason.cell)}, ${dst} is ${col}`;
           case 'blackLeg':
             return `black circle ${cellName(P, s.reason.cell)}'s forced 2-step leg makes ${dst} ${col}`;
-          case 'slither0':
-            return `the 0 square ${faceName(P, s.reason.face)} keeps ${dst} ${col}`;
-          case 'slither33':
-            return `the adjacent 3 squares ${faceName(P, s.reason.face)} and ${faceName(P, s.reason.face2)} make ${dst} ${col}`;
-          case 'slitherDiag33':
-            return `the diagonal 3 squares ${faceName(P, s.reason.face)} and ${faceName(P, s.reason.face2)} make ${dst} ${col}`;
-          case 'slitherCount':
-            return `the ${s.reason.n} square ${faceName(P, s.reason.face)} makes ${dst} ${col}`;
-          case 'slitherMod2':
-            return `even/odd parity around the ${s.reason.n} square ${faceName(P, s.reason.face)} makes ${dst} ${col}`;
           default:
+            for (const v of activeVariants) {
+              if (v.describeParityLink) {
+                const msg = v.describeParityLink(P, s.reason, dst, col, linkHelpers);
+                if (msg) return msg;
+              }
+            }
             return `${dst} is ${col}`;
         }
       };
@@ -692,15 +687,13 @@ export function explainStep(P, step, st = null) {
         ? (extraSteps > 0 ? `${clauses.join('; ')} (+${plural(extraSteps, 'more step')})` : clauses.join('; '))
         : '';
       const sideStr = info.val === E_ON
-        ? `puts opposite sides (${label(info.parA)} and ${label(info.parB)}) across ${edgeName(P, info.edge)}, so draw ${edgeName(P, info.edge)}`
-        : `puts ${label(info.parA)} on both sides of ${edgeName(P, info.edge)}, so cross out ${edgeName(P, info.edge)}`;
+        ? `puts opposite sides (${label(info.parA)} and ${label(info.parB)}) across ${edgeStr}, so draw ${edgeStr}`
+        : `puts ${label(info.parA)} on both sides of ${edgeStr}, so cross out ${edgeStr}`;
       const heading = isSl || !clueCells.length
         ? 'Inside/outside shading'
-        : (hasCastleClues && !hasCircleClues && !hasMidClues
-          ? 'Wall shading'
-          : hasMidClues && !hasCircleClues && !hasCastleClues
-            ? 'Mid-loop shading'
-            : (hasMidClues || hasCastleClues) ? 'Clue shading' : 'Circle shading');
+        : (variantCopies.length === 1 && !hasCircleClues
+          ? variantCopies[0].heading
+          : variantCopies.length > 0 ? 'Clue shading' : 'Circle shading');
       text = chainDesc
         ? `${heading}: ${chainDesc}. That ${sideStr}.`
         : `${heading} ${sideStr}.`;

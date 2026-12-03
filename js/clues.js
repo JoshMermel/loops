@@ -137,10 +137,11 @@ export function trappedFullCells(P, marks) {
   const bad = new Set();
   if (!P.fullBoard) return bad;
   const e = marks.edges;
+  const vertexVariants = VARIANTS_CANONICAL.filter((v) => v.hasVertexClueAt && v.active(P));
   for (let i = 0; i < P.N; i++) {
     if (P.isVoid && P.isVoid[i]) continue;
     if (P.clue[i] !== NONE) continue;
-    if (P.hasMidloop && P.midloopAtCell[i] >= 0) continue;
+    if (vertexVariants.some((v) => v.hasVertexClueAt(P, i))) continue;
     let avail = 0;
     for (let d = 0; d < 4; d++) {
       const x = P.ed[i * 4 + d];

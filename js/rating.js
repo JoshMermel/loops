@@ -1526,9 +1526,10 @@ export const ruleLabel = (id) => (id === 'unsolved' ? 'none of the current rules
 const IMAGINE_AFTER = 20; // Beginner + local Medium + faceShade + boxStrand (<= 20) always run before searching imagined chains (min cost 22)
 
 const isHybridBoard = (P) => {
+  if (P._isHybrid !== undefined) return P._isHybrid;
   let n = (P.clueCells.length > 0 ? 1 : 0) + (P.fullBoard ? 1 : 0);
   for (let i = 0; i < VARIANTS_CANONICAL.length; i++) if (VARIANTS_CANONICAL[i].active(P)) n++;
-  return n >= 2;
+  return (P._isHybrid = n >= 2);
 };
 
 const ruleApplies = (rule, P, st) => (

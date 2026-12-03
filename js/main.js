@@ -893,25 +893,32 @@ $('setting-color-lines').addEventListener('change', (e) => {
   renderPaletteUI();
 });
 
+function resyncAutoMarks({ renderOnNoChange = false } = {}) {
+  if (!state.P) return;
+  const syncOne = (m) => {
+    reconcileAutoGray(state.P, m);
+    const preShade = settings.autoX ? applyAutoX(state.P, m, true, { useShade: settings.autoShade }) : null;
+    if (!settings.autoX) applyAutoX(state.P, m, false, { useShade: settings.autoShade });
+    if (settings.autoShade) {
+      reconcileAutoShade(state.P, m, true, preShade);
+      if (isSolved(state.P, m.edges)) paintSolvedFaces(state.P, m);
+    } else {
+      applyAutoShade(state.P, m, false);
+    }
+  };
+  const before = snapshot();
+  syncOne(state.marks);
+  for (const m of [...state.undo, ...state.redo]) syncOne(m);
+  if (!sameMarks(before, state.marks)) { save(); refresh(); }
+  else if (renderOnNoChange) board.render(state.marks, analyse());
+}
+
 $('setting-auto-x').checked = settings.autoX;
 $('setting-auto-x').addEventListener('change', (e) => {
   autoGrace.cancel();
   settings.autoX = e.target.checked;
   store.set('loops_autoX', settings.autoX ? '1' : '0');
-  if (state.P) {
-    const syncOne = (m) => {
-      reconcileAutoGray(state.P, m);
-      applyAutoX(state.P, m, settings.autoX, { useShade: settings.autoShade });
-      if (settings.autoShade) {
-        reconcileAutoShade(state.P, m, true);
-        if (isSolved(state.P, m.edges)) paintSolvedFaces(state.P, m);
-      }
-    };
-    const before = snapshot();
-    syncOne(state.marks);
-    for (const m of [...state.undo, ...state.redo]) syncOne(m);
-    if (!sameMarks(before, state.marks)) { save(); refresh(); }
-  }
+  resyncAutoMarks();
 });
 
 $('setting-auto-shade').checked = settings.autoShade;
@@ -919,21 +926,7 @@ $('setting-auto-shade').addEventListener('change', (e) => {
   autoGrace.cancel();
   settings.autoShade = e.target.checked;
   store.set('loops_autoShade', settings.autoShade ? '1' : '0');
-  if (state.P) {
-    const syncOne = (m) => {
-      reconcileAutoGray(state.P, m);
-      if (settings.autoX) {
-        applyAutoX(state.P, m, true, { useShade: settings.autoShade });
-      }
-      applyAutoShade(state.P, m, settings.autoShade);
-      if (settings.autoShade && isSolved(state.P, m.edges)) paintSolvedFaces(state.P, m);
-    };
-    const before = snapshot();
-    syncOne(state.marks);
-    for (const m of [...state.undo, ...state.redo]) syncOne(m);
-    if (!sameMarks(before, state.marks)) { save(); refresh(); }
-    else board.render(state.marks, analyse());
-  }
+  resyncAutoMarks({ renderOnNoChange: true });
 });
 
 $('setting-incremental-hints').checked = settings.incrementalHints;
@@ -972,7 +965,7 @@ function renderPaletteUI() {
   $('palette-add').disabled = custom && settings.custom.length >= MAX_CUSTOM;
 }
 function changeCustom(redraw) {
-  store.set('loops_pathCustom', JSON.stringify(settings.custom));
+  if (settings.custom) store.set('loops_pathCustom', JSON.stringify(settings.custom));
   board.setOptions(paletteOptions());
   if (redraw) renderPaletteUI();
 }
@@ -981,7 +974,11 @@ $('setting-palette').addEventListener('change', (e) => {
   if (e.target.value === CUSTOM && !settings.custom) settings.custom = lightColors(settings.palette, null).slice(0, 8);
   settings.palette = e.target.value;
   store.set('loops_pathPalette', settings.palette);
-  changeCustom(true);
+  if (settings.palette === CUSTOM) changeCustom(true);
+  else {
+    board.setOptions(paletteOptions());
+    renderPaletteUI();
+  }
 });
 $('palette-add').addEventListener('click', () => {
   settings.custom.push(PRESETS[0].light.find((c) => !settings.custom.includes(c)) || '#808080');

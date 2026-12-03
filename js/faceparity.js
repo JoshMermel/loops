@@ -592,9 +592,10 @@ function findShadeConnectCore(P, st, opts, advanced) {
   const fp = buildFaceParity(P, st, { buildGraph: false, useClues: advanced, useSlither: advanced });
   if (fp.conflict || fp.F === 0) return [];
 
-  const { F, EXT, compress, diff, edgeFaceA, edgeFaceB } = fp;
+  const { F, EXT, compress, diff } = fp;
   const V = F + 1;
   const numEdges = P.numEdges;
+  const dual = getDualEdges(P);
   const faceExt = P.hasVoids ? P.faceExterior : null;
   const faceRep = P.hasVoids ? P.faceRep : null;
   const faceHoleId = P.hasVoids ? P.faceHoleId : null;
@@ -614,11 +615,10 @@ function findShadeConnectCore(P, st, opts, advanced) {
   let ptr = 0;
   let unkCount = 0;
   const e = st.e;
-  const edgeA = P.edgeA;
-  for (let x = numEdges - 1; x >= 0; x--) {
-    if (edgeA[x] < 0 || e[x] === E_ON) continue;
-    const u = edgeFaceA(x), v = edgeFaceB(x);
-    if (u === v) continue;
+  for (let i = dual.n - 1; i >= 0; i--) {
+    const x = dual.ex[i];
+    if (e[x] === E_ON) continue;
+    const u = dual.fa[i], v = dual.fb[i];
     to[ptr] = v; edgeX[ptr] = x; next[ptr] = head[u]; head[u] = ptr++;
     to[ptr] = u; edgeX[ptr] = x; next[ptr] = head[v]; head[v] = ptr++;
     if (e[x] === E_UNKNOWN) {

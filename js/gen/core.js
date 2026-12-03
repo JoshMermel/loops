@@ -892,7 +892,7 @@ export function swissCheeseVoids(rows, cols, rng, { minHoles = null, maxHoles = 
  * - Interior hole super-faces (`P.holeList[h]`) toggle all together via an exact single-cycle check.
  */
 export function makeShapedDualGrid(P) {
-  const { rows, cols, N, isVoid, faceExterior, faceHoleId, holeList } = P;
+  const { rows, cols, N, faceExterior, faceHoleId, holeList } = P;
   const fr = rows - 1, fc = cols - 1, F = fr * fc;
   const inS = new Uint8Array(F);
   const regFaces = [];
@@ -1274,7 +1274,7 @@ export function pruneExactWithRollback({
     while (cursor < target) { pass2Log[cursor].undo = applyAct(pass2Log[cursor].act); cursor++; }
   };
 
-  let bestK = 0, bestRated = (r1Pre && isWithin(r1Pre)) ? r1Pre : null;
+  let bestRated = (r1Pre && isWithin(r1Pre)) ? r1Pre : null;
   if (checkK0 && !bestRated) {
     setCursor(0);
     const r0 = rate(compileCurrent());
@@ -1287,7 +1287,7 @@ export function pruneExactWithRollback({
     deadline,
     (mid) => { setCursor(mid); return rate(compileCurrent()); },
     isWithin,
-    { initBest: bestK, initRated: bestRated },
+    { initBest: 0, initRated: bestRated },
   );
   setCursor(bestMid);
   if (checkK0) provedSol = bestMid > 0 ? pass2Log[bestMid - 1].sol : null;

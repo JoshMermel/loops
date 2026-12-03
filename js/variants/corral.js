@@ -126,11 +126,6 @@ function ensureLineScratch(len) {
   slTotMax = new Int16Array(lineCap);
 }
 
-/** True if edge `x` lies on any Corral clue's border or sightline ray. */
-export function isCorralEdge(P, x) {
-  return Boolean(P.hasCorral && P._ekOff && P._ekOff[x] < P._ekOff[x + 1]);
-}
-
 /**
  * Tighter frontier predicate for `imagine.js`: true iff `x` is a direct border edge of a Corral square
  * OR lies on an unblocked ray segment (no E_ON wall between the clue and `x`) of at least one Corral clue.
@@ -1314,48 +1309,50 @@ function findCorralEdge(P, st) {
   return out;
 }
 
+function scanCorralBoundOne(ci, kr, e, includeTotalMax, onHit) {
+  const rs = rayStatsInto(kr, e, null, RS0);
+  if (rs.totalMin > kr.n || rs.totalMax < kr.n) return null;
+  const minV = rs.minV, maxV = rs.maxV, jump = rs.jump;
+  const totalMin = rs.totalMin, totalMax = rs.totalMax;
+  for (let d = 0; d < 4; d++) {
+    const ray = kr.rays[d];
+    const need = kr.n - (totalMax - maxV[d]);
+    if (need > minV[d]) {
+      const sets = [];
+      for (let i = 0; i < need; i++) {
+        const x = ray[i];
+        if (x >= 0 && e[x] === E_UNKNOWN) sets.push(['e', x, E_OFF]);
+      }
+      if (sets.length) {
+        const info = includeTotalMax
+          ? { corralIdx: ci, face: kr.f, n: kr.n, dir: d, mode: 'extend', need, totalMax }
+          : { corralIdx: ci, face: kr.f, n: kr.n, dir: d, mode: 'extend', need };
+        const stop = onHit(sets, info);
+        if (stop) return stop;
+      }
+    }
+    if (jump[d] > 0 && totalMin + jump[d] > kr.n) {
+      const x = ray[minV[d]];
+      if (x >= 0 && e[x] === E_UNKNOWN) {
+        const stop = onHit([['e', x, E_ON]], {
+          corralIdx: ci, face: kr.f, n: kr.n, dir: d,
+          mode: totalMin === kr.n ? 'exactCap' : 'overshootCap',
+          totalMin, jump: jump[d],
+        });
+        if (stop) return stop;
+      }
+    }
+  }
+  return null;
+}
+
 function findCorralBound(P, st) {
   if (!P.hasCorral) return [];
   const out = [];
   const e = st.e;
   const corral = P.corral;
-  for (let ci = 0; ci < corral.length; ci++) {
-    const kr = corral[ci];
-    const rs = rayStatsInto(kr, e, null, RS0);
-    if (rs.totalMin > kr.n || rs.totalMax < kr.n) continue;
-    const minV = rs.minV, maxV = rs.maxV, jump = rs.jump;
-    const totalMin = rs.totalMin, totalMax = rs.totalMax;
-    for (let d = 0; d < 4; d++) {
-      const ray = kr.rays[d];
-      const need = kr.n - (totalMax - maxV[d]);
-      if (need > minV[d]) {
-        const sets = [];
-        for (let i = 0; i < need; i++) {
-          const x = ray[i];
-          if (x >= 0 && e[x] === E_UNKNOWN) sets.push(['e', x, E_OFF]);
-        }
-        if (sets.length) {
-          out.push({
-            sets,
-            info: { corralIdx: ci, face: kr.f, n: kr.n, dir: d, mode: 'extend', need, totalMax },
-          });
-        }
-      }
-      if (jump[d] > 0 && totalMin + jump[d] > kr.n) {
-        const x = ray[minV[d]];
-        if (x >= 0 && e[x] === E_UNKNOWN) {
-          out.push({
-            sets: [['e', x, E_ON]],
-            info: {
-              corralIdx: ci, face: kr.f, n: kr.n, dir: d,
-              mode: totalMin === kr.n ? 'exactCap' : 'overshootCap',
-              totalMin, jump: jump[d],
-            },
-          });
-        }
-      }
-    }
-  }
+  const push = (sets, info) => { out.push({ sets, info }); return null; };
+  for (let ci = 0; ci < corral.length; ci++) scanCorralBoundOne(ci, corral[ci], e, true, push);
   return out;
 }
 
@@ -2138,35 +2135,8 @@ export function findEasyCorralStep(P, st, tryEmit, dirtyCorrals = null) {
         if (res) return res;
       }
     }
-    const rs = rayStatsInto(kr, e, null, RS0);
-    if (rs.totalMin > kr.n || rs.totalMax < kr.n) continue;
-    const minV = rs.minV, maxV = rs.maxV, jump = rs.jump;
-    const totalMin = rs.totalMin, totalMax = rs.totalMax;
-    for (let d = 0; d < 4; d++) {
-      const ray = kr.rays[d];
-      const need = kr.n - (totalMax - maxV[d]);
-      if (need > minV[d]) {
-        const sets = [];
-        for (let i = 0; i < need; i++) {
-          const x = ray[i];
-          if (x >= 0 && e[x] === E_UNKNOWN) sets.push(['e', x, E_OFF]);
-        }
-        if (sets.length) {
-          const res = tryEmit('corralBound', sets, { corralIdx: ci, face: kr.f, n: kr.n, dir: d, mode: 'extend', need });
-          if (res) return res;
-        }
-      }
-      if (jump[d] > 0 && totalMin + jump[d] > kr.n) {
-        const x = ray[minV[d]];
-        if (x >= 0 && e[x] === E_UNKNOWN) {
-          const res = tryEmit('corralBound', [['e', x, E_ON]], {
-            corralIdx: ci, face: kr.f, n: kr.n, dir: d,
-            mode: totalMin === kr.n ? 'exactCap' : 'overshootCap', totalMin, jump: jump[d],
-          });
-          if (res) return res;
-        }
-      }
-    }
+    const res = scanCorralBoundOne(ci, kr, e, false, (sets, info) => tryEmit('corralBound', sets, info));
+    if (res) return res;
   }
   return null;
 }
@@ -2466,6 +2436,11 @@ export const corralVariant = {
   rules: CORRAL_RULES,
   explain: explainCorralStep,
   describeChainStep: describeCorralChainStep,
+  describeParityLink(P, reason, dst, col, { faceName }) {
+    return reason.kind === 'corralInside'
+      ? `the Corral number ${reason.n} at ${faceName(P, reason.face)} lies inside the loop, making ${dst} ${col}`
+      : null;
+  },
   describeCloseTarget(P, info, { faceName }) {
     const kr = info.corralIdx !== undefined && info.corralIdx >= 0 && P.corral ? P.corral[info.corralIdx] : null;
     if (!kr) return null;

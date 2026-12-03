@@ -246,6 +246,7 @@ export function renderBrowseDom({ book, currentIdx, solved, hasSave, grid, summa
   let doneCount = 0;
   const sectionByIdx = new Map();
   const tileNodes = [];
+  const frag = document.createDocumentFragment();
   book.puzzles.forEach((P, i) => {
     const sec = plan.sectionOf(P);
     if (sec && sec !== current) {
@@ -256,7 +257,7 @@ export function renderBrowseDom({ book, currentIdx, solved, hasSave, grid, summa
       labelEl.className = 'browse-section-name';
       labelEl.textContent = sec;
       head.append(labelEl);
-      grid.append(head);
+      frag.append(head);
       sectionByIdx.set(i, head);
     }
     const done = isPuzzleSolved(P, solved), started = !done && hasSave(P);
@@ -269,9 +270,10 @@ export function renderBrowseDom({ book, currentIdx, solved, hasSave, grid, summa
     b.title = what;
     b.setAttribute('aria-label', `Puzzle ${i + 1}, ${what}${done ? ' (solved)' : started ? ' (in progress)' : ''}`);
     b.addEventListener('click', () => onPick(i));
-    grid.append(b);
+    frag.append(b);
     tileNodes.push(b);
   });
+  grid.append(frag);
   summary.textContent = `${book.name}: ${doneCount} of ${book.puzzles.length} solved`;
 
   jumps.textContent = '';

@@ -2,14 +2,43 @@
 import {
   compile, propagate, initialState, solve, encodeSolution, E_ON, E_UNKNOWN,
 } from '../logic.js';
-import { RULES, rate, solvedByRules, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
+import { rate, solvedByRules, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
 import {
   shuffle, quadrantStats, allowedClues, clueOrbitKeys, tightLoop,
   BEGINNER_UPTO, MEDIUM_UPTO, symEdgeMapFor, isImpossibleSymFull, sampleSymmetricFullLoop,
   swissCheeseVoids, randomShapedLoop,
-  solvedByPropagate, binarySearchMaxWithin, rateMatchesTarget,
+  solvedByPropagate, checkFullPoolSolvable, pruneRulePass, pruneExactWithRollback, rateMatchesTarget,
   verifyUniqueSolution, attachPuzzleMeta,
 } from './core.js';
+
+function makeMaskPruner(items, compileList, minCount = 0) {
+  const n = items.length;
+  const active = new Uint8Array(n).fill(1);
+  let remaining = n;
+  const extract = () => {
+    const out = [];
+    for (let i = 0; i < n; i++) if (active[i]) out.push(items[i]);
+    return out;
+  };
+  const compileCurrent = () => compileList(extract());
+  const canDrop = (idxs) => {
+    if (remaining - idxs.length < minCount) return false;
+    for (let k = 0; k < idxs.length; k++) if (!active[idxs[k]]) return false;
+    return true;
+  };
+  const applyDrop = (idxs) => {
+    for (let k = 0; k < idxs.length; k++) { active[idxs[k]] = 0; remaining--; }
+    return () => {
+      for (let k = 0; k < idxs.length; k++) { active[idxs[k]] = 1; remaining++; }
+    };
+  };
+  const activeIndices = () => {
+    const out = [];
+    for (let i = 0; i < n; i++) if (active[i]) out.push([i]);
+    return out;
+  };
+  return { active, extract, compileCurrent, canDrop, applyDrop, activeIndices };
+}
 
 export const FULL_STYLES = new Set(['full-masyu', 'full-gray', 'full-lines', 'full-walls', 'full-mixed', 'full-swiss', 'full-uchisoto']);
 
@@ -346,15 +375,12 @@ export function generateFullBoardPuzzle({
       if (hasExplicitVoids) return null;
       continue;
     }
-    const isCornerEdge = (x) => {
-      const a = emptyFull.edgeA[x], b = emptyFull.edgeB[x];
-      const degOf = (i) => {
-        let d = 0;
-        for (let dir = 0; dir < 4; dir++) if (emptyFull.nb[i * 4 + dir] >= 0) d++;
-        return d;
-      };
-      return degOf(a) === 2 || degOf(b) === 2;
+    const degOf = (i) => {
+      let d = 0;
+      for (let dir = 0; dir < 4; dir++) if (emptyFull.nb[i * 4 + dir] >= 0) d++;
+      return d;
     };
+    const isCornerEdge = (x) => degOf(emptyFull.edgeA[x]) === 2 || degOf(emptyFull.edgeB[x]) === 2;
 
     // Sample a general (or symmetric) random Hamiltonian cycle on emptyFull
     let edges;
@@ -379,67 +405,43 @@ export function generateFullBoardPuzzle({
       const rawClues = isGray
         ? whites.concat(blacks).map(({ r, c }) => ({ r, c, t: 'G' }))
         : whites.concat(blacks);
-      let current = shuffle(rawClues, rand);
-      if (current.length < 4) continue;
-      const Pfull = compileFM(current);
-      let baseTight = solvedByPropagate(Pfull);
-      if (!baseTight) {
-        if (beginnerOnly && !solvedByRules(Pfull, BEGINNER_UPTO).solved) continue;
-        if (!beginnerOnly) {
-          const chk = solve(Pfull, { limit: 2, maxNodes: pruneNodeCap });
-          if (chk.exceeded || chk.count !== 1) continue;
-        }
-      }
+      const initClues = shuffle(rawClues, rand);
+      if (initClues.length < 4) continue;
+      const fastUpto = beginnerOnly ? BEGINNER_UPTO : mediumOnly ? MEDIUM_UPTO : FIRST_LOOKAHEAD;
+      const p0 = checkFullPoolSolvable(compileFM(initClues), { beginnerOnly, fastUpto, pruneNodeCap });
+      if (!p0.ok) continue;
+
+      const sortClues = (list) => list.slice().sort((a, b) => (a.r * cols + a.c) - (b.r * cols + b.c));
+      const pr = makeMaskPruner(initClues, (list) => compileFM(sortClues(list)), 2);
 
       // Pass 0: propagation-only pruning
-      if (baseTight) {
-        for (let i = current.length - 1; i >= 0 && Date.now() < deadline && current.length > 2; i--) {
-          const trial = current.slice(0, i).concat(current.slice(i + 1));
-          if (solvedByPropagate(compileFM(trial))) current = trial;
-        }
+      if (p0.baseTight) {
+        pruneRulePass(pr.activeIndices().reverse(), {
+          deadline, canAct: pr.canDrop, applyAct: pr.applyDrop, compileCurrent: pr.compileCurrent, mode: 'propagate',
+        });
       }
       // Pass 1: sound human-rule pruning
-      const fastUpto = beginnerOnly ? BEGINNER_UPTO : mediumOnly ? MEDIUM_UPTO : FIRST_LOOKAHEAD;
-      shuffle(current, rand);
-      for (let i = current.length - 1; i >= 0 && Date.now() < deadline && current.length > 2; i--) {
-        const trial = current.slice(0, i).concat(current.slice(i + 1));
-        if (solvedByRules(compileFM(trial), fastUpto).solved) current = trial;
-      }
-      const sortClues = (list) => list.slice().sort((a, b) => (a.r * cols + a.c) - (b.r * cols + b.c));
+      pruneRulePass(shuffle(pr.activeIndices(), rand), {
+        deadline, canAct: pr.canDrop, applyAct: pr.applyDrop, compileCurrent: pr.compileCurrent, mode: 'rules', fastUpto,
+      });
       // Pass 2: exact-search pruning + binary search back to effectiveMaxTier
-      let cachedRated = null;
-      let skipPass2 = beginnerOnly;
-      if (!skipPass2 && mediumOnly && Date.now() < deadline) {
-        const r1 = rate(compileFM(sortClues(current)));
-        if (!r1.solved || TIERS.indexOf(r1.tier) >= 1) { cachedRated = r1; skipPass2 = true; }
-      }
-      if (!skipPass2 && Date.now() < deadline) {
-        shuffle(current, rand);
-        const deepStrip = stripMode === 'deep' || wantUnsolved || targetTier === 'Hard' || targetTier === 'Expert';
-        const maxStrips = deepStrip ? current.length : Math.max(2, Math.min(8, Math.ceil(current.length * 0.4)));
-        const removed = [];
-        for (let i = current.length - 1; i >= 0 && Date.now() < deadline && current.length > 2 && removed.length < maxStrips; i--) {
-          const trial = current.slice(0, i).concat(current.slice(i + 1));
-          const ex = solve(compileFM(trial), { limit: 2, maxNodes: pruneNodeCap });
-          if (ex.exceeded || ex.count !== 1) continue;
-          removed.push(current[i]);
-          current = trial;
-        }
-        const rated = rate(compileFM(sortClues(current)));
-        if (wantUnsolved || isWithin(rated)) {
-          cachedRated = rated;
-        } else if (removed.length > 0 && Date.now() < deadline) {
-          const base = current;
-          const { bestMid, bestRated: bestR } = binarySearchMaxWithin(
-            removed.length,
-            deadline,
-            (mid) => rate(compileFM(sortClues(base.concat(removed.slice(mid))))),
-            isWithin,
-          );
-          current = base.concat(removed.slice(bestMid));
-          cachedRated = bestR;
-        }
-      }
+      const deepStrip = stripMode === 'deep' || wantUnsolved || targetTier === 'Hard' || targetTier === 'Expert';
+      const { cachedRated } = pruneExactWithRollback({
+        buildPass2Actions: () => shuffle(pr.activeIndices(), rand),
+        deadline,
+        canAct: pr.canDrop,
+        applyAct: pr.applyDrop,
+        compileCurrent: pr.compileCurrent,
+        pruneNodeCap,
+        maxStrips: (rem) => (deepStrip ? rem.length : Math.max(2, Math.min(8, Math.ceil(rem.length * 0.4)))),
+        wantUnsolved,
+        isWithin,
+        beginnerOnly,
+        mediumOnly,
+        effectiveMaxTier,
+        mediumPolicy: 'skipGe1',
+      });
+      let current = pr.extract();
 
       if (Date.now() >= deadline) break;
       if (isGray) {
@@ -510,57 +512,39 @@ export function generateFullBoardPuzzle({
       const sortIo = (list) => list.slice().sort((a, b) => (a.r * fc + a.c) - (b.r * fc + b.c));
       const combine = (cells) => lockedCells.concat(cells);
 
-      let curFree = shuffle(freeCells, rand);
-      if (lockedCells.length + curFree.length < 4) continue;
+      const initFree = shuffle(freeCells, rand);
+      if (lockedCells.length + initFree.length < 4) continue;
+      const pr = makeMaskPruner(initFree, (list) => compileIO(sortIo(combine(list))), 0);
 
       // Pass 0: propagation-only pruning (skipped for Beginner so we don't drop into Medium faceShade)
       if (!beginnerOnly) {
-        for (let i = curFree.length - 1; i >= 0 && Date.now() < deadline; i--) {
-          const trial = curFree.slice(0, i).concat(curFree.slice(i + 1));
-          if (solvedByPropagate(compileIO(combine(trial)))) curFree = trial;
-        }
+        pruneRulePass(pr.activeIndices().reverse(), {
+          deadline, canAct: pr.canDrop, applyAct: pr.applyDrop, compileCurrent: pr.compileCurrent, mode: 'propagate',
+        });
       }
       // Pass 1: sound human-rule pruning
       const fastUpto = beginnerOnly ? BEGINNER_UPTO : mediumOnly ? MEDIUM_UPTO : FIRST_LOOKAHEAD;
-      shuffle(curFree, rand);
-      for (let i = curFree.length - 1; i >= 0 && Date.now() < deadline; i--) {
-        const trial = curFree.slice(0, i).concat(curFree.slice(i + 1));
-        if (solvedByRules(compileIO(combine(trial)), fastUpto).solved) curFree = trial;
-      }
+      pruneRulePass(shuffle(pr.activeIndices(), rand), {
+        deadline, canAct: pr.canDrop, applyAct: pr.applyDrop, compileCurrent: pr.compileCurrent, mode: 'rules', fastUpto,
+      });
       // Pass 2: exact-search pruning + binary search back to effectiveMaxTier
-      let cachedRated = null;
-      let skipPass2 = beginnerOnly;
-      if (!skipPass2 && mediumOnly && Date.now() < deadline) {
-        const r1 = rate(compileIO(sortIo(combine(curFree))));
-        if (!r1.solved || TIERS.indexOf(r1.tier) >= 1) { cachedRated = r1; skipPass2 = true; }
-      }
-      if (!skipPass2 && Date.now() < deadline) {
-        shuffle(curFree, rand);
-        const deepStrip = stripMode === 'deep' || wantUnsolved || targetTier === 'Hard' || targetTier === 'Expert';
-        const maxStrips = deepStrip ? curFree.length : Math.max(2, Math.min(8, Math.ceil(curFree.length * 0.45)));
-        const removed = [];
-        for (let i = curFree.length - 1; i >= 0 && Date.now() < deadline && removed.length < maxStrips; i--) {
-          const trial = curFree.slice(0, i).concat(curFree.slice(i + 1));
-          const ex = solve(compileIO(combine(trial)), { limit: 2, maxNodes: pruneNodeCap });
-          if (ex.exceeded || ex.count !== 1) continue;
-          removed.push(curFree[i]);
-          curFree = trial;
-        }
-        const rated = rate(compileIO(sortIo(combine(curFree))));
-        if (wantUnsolved || isWithin(rated)) {
-          cachedRated = rated;
-        } else if (removed.length > 0 && Date.now() < deadline) {
-          const base = curFree;
-          const { bestMid, bestRated: bestR } = binarySearchMaxWithin(
-            removed.length,
-            deadline,
-            (mid) => rate(compileIO(sortIo(combine(base.concat(removed.slice(mid)))))),
-            isWithin,
-          );
-          curFree = base.concat(removed.slice(bestMid));
-          cachedRated = bestR;
-        }
-      }
+      const deepStrip = stripMode === 'deep' || wantUnsolved || targetTier === 'Hard' || targetTier === 'Expert';
+      const { cachedRated } = pruneExactWithRollback({
+        buildPass2Actions: () => shuffle(pr.activeIndices(), rand),
+        deadline,
+        canAct: pr.canDrop,
+        applyAct: pr.applyDrop,
+        compileCurrent: pr.compileCurrent,
+        pruneNodeCap,
+        maxStrips: (rem) => (deepStrip ? rem.length : Math.max(2, Math.min(8, Math.ceil(rem.length * 0.45)))),
+        wantUnsolved,
+        isWithin,
+        beginnerOnly,
+        mediumOnly,
+        effectiveMaxTier,
+        mediumPolicy: 'skipGe1',
+      });
+      const curFree = pr.extract();
 
       if (Date.now() >= deadline) break;
       const current = sortIo(combine(curFree));
@@ -593,77 +577,54 @@ export function generateFullBoardPuzzle({
       pool.push(givenObj(x, isOn));
     }
     const cmpG = (a, b) => ((a.r * cols + a.c) * 2 + (a.dir === 'V' ? 1 : 0)) - ((b.r * cols + b.c) * 2 + (b.dir === 'V' ? 1 : 0));
-    const buildGivenUnits = (list) => {
-      if (!symEm) return list.map((g) => ({ keys: [g._x], items: [g] }));
-      const byX = new Map(list.map((g) => [g._x, g]));
-      const used = new Set(), units = [];
-      for (const g of list) {
-        if (used.has(g._x)) continue;
-        const tx = symEm[g._x];
-        const orb = (tx >= 0 && tx !== g._x && byX.has(tx)) ? [g._x, tx] : [g._x];
-        for (const ox of orb) used.add(ox);
-        units.push({ keys: orb, items: orb.map((ox) => byX.get(ox)) });
-      }
-      return units;
-    };
-    const stripUnit = (list, u) => {
-      const drop = new Set(u.keys);
-      return list.filter((g) => !drop.has(g._x));
-    };
+    const sortedPool = pool.slice().sort(cmpG);
     const compileG = (list) => compile({
       name, rows, cols, clues: [], voids: useVoids, fullBoard: true,
       givens: list.slice().sort(cmpG),
     });
+    const pr = makeMaskPruner(sortedPool, compileG, 2);
+    const idxByX = new Map(sortedPool.map((g, i) => [g._x, i]));
+    const buildGivenUnits = () => {
+      const units = [];
+      const used = new Set();
+      for (let i = 0; i < sortedPool.length; i++) {
+        if (!pr.active[i] || used.has(i)) continue;
+        const tx = symEm ? symEm[sortedPool[i]._x] : -1;
+        const j = tx >= 0 ? idxByX.get(tx) : undefined;
+        const orb = (j !== undefined && j !== i && pr.active[j]) ? [i, j] : [i];
+        for (const ox of orb) used.add(ox);
+        units.push(orb);
+      }
+      return shuffle(units, rand);
+    };
 
-    let current = pool.slice().sort(cmpG);
     // Pass 0: ultra-fast propagation-only pruning
-    for (const u of shuffle(buildGivenUnits(current), rand)) {
-      if (Date.now() >= deadline || current.length - u.keys.length < 2) break;
-      const trial = stripUnit(current, u);
-      if (solvedByPropagate(compileG(trial))) current = trial;
-    }
+    pruneRulePass(buildGivenUnits(), {
+      deadline, canAct: pr.canDrop, applyAct: pr.applyDrop, compileCurrent: pr.compileCurrent, mode: 'propagate',
+    });
     // Pass 1: sound human-rule pruning
     const fastUpto = beginnerOnly ? BEGINNER_UPTO : mediumOnly ? MEDIUM_UPTO : FIRST_LOOKAHEAD;
-    for (const u of shuffle(buildGivenUnits(current), rand)) {
-      if (Date.now() >= deadline || current.length - u.keys.length < 2) break;
-      const trial = stripUnit(current, u);
-      if (solvedByRules(compileG(trial), fastUpto).solved) current = trial;
-    }
+    pruneRulePass(buildGivenUnits(), {
+      deadline, canAct: pr.canDrop, applyAct: pr.applyDrop, compileCurrent: pr.compileCurrent, mode: 'rules', fastUpto,
+    });
     // Pass 2: exact-search pruning + binary search back to effectiveMaxTier
-    let cachedRated = null;
-    let skipPass2 = beginnerOnly;
-    if (!skipPass2 && mediumOnly && Date.now() < deadline) {
-      const r1 = rate(compileG(current));
-      if (!r1.solved || TIERS.indexOf(r1.tier) >= 1) { cachedRated = r1; skipPass2 = true; }
-    }
-    if (!skipPass2 && Date.now() < deadline) {
-      const remUnits = shuffle(buildGivenUnits(current), rand);
-      const deepStrip = stripMode === 'deep' || wantUnsolved || targetTier === 'Hard' || targetTier === 'Expert';
-      const maxStrips = deepStrip ? remUnits.length : Math.max(2, Math.min(8, Math.ceil(remUnits.length * 0.4)));
-      const removed = [];
-      for (const u of remUnits) {
-        if (Date.now() >= deadline || current.length - u.keys.length < 2 || removed.length >= maxStrips) break;
-        const trial = stripUnit(current, u);
-        const ex = solve(compileG(trial), { limit: 2, maxNodes: pruneNodeCap });
-        if (ex.exceeded || ex.count !== 1) continue;
-        removed.push(u.items);
-        current = trial;
-      }
-      const rated = rate(compileG(current));
-      if (wantUnsolved || isWithin(rated)) {
-        cachedRated = rated;
-      } else if (removed.length > 0 && Date.now() < deadline) {
-        const base = current;
-        const { bestMid, bestRated: bestR } = binarySearchMaxWithin(
-          removed.length,
-          deadline,
-          (mid) => rate(compileG(base.concat(...removed.slice(mid)).sort(cmpG))),
-          isWithin,
-        );
-        current = base.concat(...removed.slice(bestMid)).sort(cmpG);
-        cachedRated = bestR;
-      }
-    }
+    const deepStrip = stripMode === 'deep' || wantUnsolved || targetTier === 'Hard' || targetTier === 'Expert';
+    const { cachedRated } = pruneExactWithRollback({
+      buildPass2Actions: buildGivenUnits,
+      deadline,
+      canAct: pr.canDrop,
+      applyAct: pr.applyDrop,
+      compileCurrent: pr.compileCurrent,
+      pruneNodeCap,
+      maxStrips: (rem) => (deepStrip ? rem.length : Math.max(2, Math.min(8, Math.ceil(rem.length * 0.4)))),
+      wantUnsolved,
+      isWithin,
+      beginnerOnly,
+      mediumOnly,
+      effectiveMaxTier,
+      mediumPolicy: 'skipGe1',
+    });
+    const current = pr.extract();
 
     if (Date.now() >= deadline) break;
     if (style === 'full-mixed' || style === 'full-swiss') {
@@ -769,74 +730,42 @@ export function generateShapedPuzzle({
     }
 
     // 2. Strip clues (Pass 1 fast rules + Pass 2 exact solve + binary search back to targetTier)
-    let current = cur.clues.slice().sort((a, b) => (a.r * cols + a.c) - (b.r * cols + b.c));
+    const initClues = cur.clues.slice().sort((a, b) => (a.r * cols + a.c) - (b.r * cols + b.c));
     const fastUpto = beginnerOnly ? BEGINNER_UPTO : mediumOnly ? MEDIUM_UPTO : FIRST_LOOKAHEAD;
-    const order1 = shuffle(current.slice(), rand);
-    for (const cl of order1) {
-      if (Date.now() >= deadline || current.length <= 4) break;
-      const trial = current.filter((x) => x !== cl);
-      const P = compile({ name, rows, cols, voids, clues: trial });
-      if (beginnerOnly ? solvedByRules(P, fastUpto).solved : solvedByPropagate(P)) current = trial;
-    }
+    const pr = makeMaskPruner(initClues, (list) => compile({ name, rows, cols, voids, clues: list }), 4);
+    pruneRulePass(shuffle(pr.activeIndices(), rand), {
+      deadline, canAct: pr.canDrop, applyAct: pr.applyDrop, compileCurrent: pr.compileCurrent,
+      mode: beginnerOnly ? 'rules' : 'propagate', fastUpto,
+    });
     if (!beginnerOnly && Date.now() < deadline) {
-      const order1b = shuffle(current.slice(), rand);
-      const p1Cap = baseGrid.activeCount >= 200 ? 22 : order1b.length;
-      let p1Tried = 0;
-      for (const cl of order1b) {
-        if (Date.now() >= deadline || current.length <= 4 || p1Tried >= p1Cap) break;
-        p1Tried++;
-        const trial = current.filter((x) => x !== cl);
-        if (solvedByRules(compile({ name, rows, cols, voids, clues: trial }), fastUpto).solved) current = trial;
-      }
+      const order1b = shuffle(pr.activeIndices(), rand);
+      pruneRulePass(order1b, {
+        deadline, canAct: pr.canDrop, applyAct: pr.applyDrop, compileCurrent: pr.compileCurrent,
+        mode: 'rules', fastUpto, cap: baseGrid.activeCount >= 200 ? 22 : order1b.length,
+      });
     }
 
-    let cachedRated = null;
-    let skipPass2 = beginnerOnly;
-    if (!skipPass2 && mediumOnly && Date.now() < deadline) {
-      const r1 = rate(compile({ name, rows, cols, voids, clues: current }));
-      if (r1.solved && r1.tier === 'Medium') { cachedRated = r1; skipPass2 = true; }
-    }
-    if (!skipPass2 && Date.now() < deadline) {
-      const order2 = shuffle(current.slice(), rand);
-      const deepStrip = stripMode === 'deep' || wantUnsolved || targetTier === 'Hard' || targetTier === 'Expert';
-      const maxStrips = wantUnsolved
-        ? order2.length
-        : baseGrid.activeCount >= 200
-          ? (deepStrip ? 14 : 5)
-          : (deepStrip ? order2.length : Math.max(3, Math.min(10, Math.ceil(order2.length * 0.38))));
-      const maxPass2Tries = (wantUnsolved || baseGrid.activeCount < 200) ? order2.length : 50;
-      const removed = [];
-      let p2Tried = 0;
-      for (const cl of order2) {
-        if (Date.now() >= deadline || current.length <= 4 || removed.length >= maxStrips || p2Tried >= maxPass2Tries) break;
-        p2Tried++;
-        const trial = current.filter((x) => x !== cl);
-        const ex = solve(compile({ name, rows, cols, voids, clues: trial }), { limit: 2, maxNodes: pruneNodeCap });
-        if (ex.exceeded || ex.count !== 1) continue;
-        current = trial;
-        removed.push(cl);
-      }
-      const isWithin = (r) => (allowUnsolved && !r.solved) || (r.solved && TIERS.indexOf(r.tier) <= effectiveMaxTier);
-      const rated = rate(compile({ name, rows, cols, voids, clues: current }));
-      if (wantUnsolved || isWithin(rated)) {
-        cachedRated = rated;
-      } else if (removed.length > 0 && Date.now() < deadline) {
-        const strippedBase = current;
-        const { bestMid, bestRated } = binarySearchMaxWithin(
-          removed.length,
-          deadline,
-          (mid) => {
-            const cand = strippedBase.concat(removed.slice(mid))
-              .sort((a, b) => (a.r * cols + a.c) - (b.r * cols + b.c));
-            return rate(compile({ name, rows, cols, voids, clues: cand }));
-          },
-          isWithin,
-        );
-        current = strippedBase.concat(removed.slice(bestMid))
-          .sort((a, b) => (a.r * cols + a.c) - (b.r * cols + b.c));
-        cachedRated = bestRated;
-      }
-    }
+    const deepStrip = stripMode === 'deep' || wantUnsolved || targetTier === 'Hard' || targetTier === 'Expert';
+    const isWithin = (r) => (allowUnsolved && !r.solved) || (r.solved && TIERS.indexOf(r.tier) <= effectiveMaxTier);
+    const { cachedRated } = pruneExactWithRollback({
+      buildPass2Actions: () => shuffle(pr.activeIndices(), rand),
+      deadline,
+      canAct: pr.canDrop,
+      applyAct: pr.applyDrop,
+      compileCurrent: pr.compileCurrent,
+      pruneNodeCap,
+      maxStrips: (rem) => (wantUnsolved ? rem.length
+        : baseGrid.activeCount >= 200 ? (deepStrip ? 14 : 5)
+        : (deepStrip ? rem.length : Math.max(3, Math.min(10, Math.ceil(rem.length * 0.38))))),
+      maxTries: (rem) => ((wantUnsolved || baseGrid.activeCount < 200) ? rem.length : 50),
+      wantUnsolved,
+      isWithin,
+      beginnerOnly,
+      mediumOnly,
+      effectiveMaxTier,
+      mediumPolicy: 'skipEqMed',
+    });
+    const current = pr.extract();
 
     if (Date.now() >= deadline) break;
     if (!current.some((c) => c.t === 'W') || !current.some((c) => c.t === 'B')) continue;
@@ -961,103 +890,56 @@ export function generateMasyuPuzzle({
       for (let i = 0; i < keyed.length; i++) units[i] = keyed[i].u;
     }
 
+    const pr = makeMaskPruner(current, (list) => compile({
+      name, rows, cols,
+      clues: list.slice().sort((a, b) => (a.r * cols + a.c) - (b.r * cols + b.c)),
+    }), minKeep);
+    const cellToIdx = new Map(current.map((c, i) => [c.r * cols + c.c, i]));
+    const unitToIdxs = (u) => u.keys.map((k) => cellToIdx.get(k));
+    const buildActiveUnits = () => shuffle(
+      buildUnits(pr.extract()).map(unitToIdxs),
+      rand,
+    );
+
     // Pass 0: ultra-fast propagation-only pruning (sub-millisecond per clue, Beginner-sound).
-    // Strips the bulk of redundant clues cheaply before running full human-rule or exact-search passes.
-    const keepSet = new Set(current.map((c) => c.r * cols + c.c));
     if (baseTight) {
-      for (const u of units) {
-        if (Date.now() >= deadline || current.length - u.keys.length < minKeep) break;
-        if (u.keys.some((k) => !keepSet.has(k))) continue;
-        const drop = new Set(u.keys);
-        const trial = current.filter((x) => !drop.has(x.r * cols + x.c));
-        const P = compile({ name, rows, cols, clues: trial });
-        if (solvedByPropagate(P)) {
-          current = trial;
-          for (const k of u.keys) keepSet.delete(k);
-        }
-      }
+      pruneRulePass(units.map(unitToIdxs), {
+        deadline, canAct: pr.canDrop, applyAct: pr.applyDrop, compileCurrent: pr.compileCurrent, mode: 'propagate',
+      });
     }
 
     // Pass 1: sound human-rule pruning (no search needed) on remaining clues.
-    // On giant boards (N >= 320), Pass 0 already stripped propagation-redundant clues cheaply;
-    // skip Pass 1 when Pass 2 will strip directly with exact search, and cap it for beginnerOnly/mediumOnly.
     const fastUpto = beginnerOnly ? BEGINNER_UPTO : mediumOnly ? MEDIUM_UPTO : FIRST_LOOKAHEAD;
-    const remPass1 = (N >= 320 && !beginnerOnly && !mediumOnly && base.unk === 0) ? [] : shuffle(buildUnits(current), rand);
-    const pass1Cap = N >= 320 ? 15 : remPass1.length;
-    let pass1Tried = 0;
-    for (const u of remPass1) {
-      if (Date.now() >= deadline || current.length - u.keys.length < minKeep || pass1Tried >= pass1Cap) break;
-      if (u.keys.some((k) => !keepSet.has(k))) continue;
-      pass1Tried++;
-      const drop = new Set(u.keys);
-      const trial = current.filter((x) => !drop.has(x.r * cols + x.c));
-      const P = compile({ name, rows, cols, clues: trial });
-      if (solvedByRules(P, fastUpto).solved) {
-        current = trial;
-        for (const k of u.keys) keepSet.delete(k);
-      }
-    }
+    const remPass1 = (N >= 320 && !beginnerOnly && !mediumOnly && base.unk === 0) ? [] : buildActiveUnits();
+    pruneRulePass(remPass1, {
+      deadline, canAct: pr.canDrop, applyAct: pr.applyDrop, compileCurrent: pr.compileCurrent,
+      mode: 'rules', fastUpto, cap: N >= 320 ? 15 : remPass1.length,
+    });
 
-    // Pass 2: for Medium (if Pass 1 stayed Beginner) / Hard / Expert / sparse, strip further using fast exact
-    // uniqueness checks, remembering removed units so we can binary-search back if we step past maxTier.
-    let cachedRated = null;
-    let skipPass2 = beginnerOnly;
-    if (!skipPass2 && mediumOnly && Date.now() < deadline) {
-      const P1 = compile({ name, rows, cols, clues: current });
-      const r1 = rate(P1);
-      if (r1.solved && r1.tier === 'Medium') {
-        cachedRated = r1;
-        skipPass2 = true;
-      }
-    }
-    if (!skipPass2 && Date.now() < deadline) {
-      const remUnits = shuffle(buildUnits(current), rand);
-      const deepStrip = stripMode === 'deep' || wantUnsolved || targetTier === 'Hard' || targetTier === 'Expert';
-      const maxStrips = style === 'sparse' ? remUnits.length
+    // Pass 2: exact uniqueness pruning + binary-search rollback
+    const deepStrip = stripMode === 'deep' || wantUnsolved || targetTier === 'Hard' || targetTier === 'Expert';
+    const isWithin = (r) => (allowUnsolved && !r.solved) || (r.solved && TIERS.indexOf(r.tier) <= effectiveMaxTier);
+    const { cachedRated } = pruneExactWithRollback({
+      buildPass2Actions: buildActiveUnits,
+      deadline,
+      canAct: pr.canDrop,
+      applyAct: pr.applyDrop,
+      compileCurrent: pr.compileCurrent,
+      pruneNodeCap,
+      maxStrips: (rem) => (style === 'sparse' ? rem.length
         : N >= 320 ? (stripMode === 'medium' || targetTier === 'Medium' ? 2 : (stripMode === 'deep' || wantUnsolved || targetTier === 'Expert') ? 7 : targetTier === 'Hard' ? 4 : 3)
-        : deepStrip ? remUnits.length
-        : (stripMode === 'medium' || targetTier === 'Medium') ? Math.max(2, Math.min(8, Math.ceil(remUnits.length * 0.28)))
-        : Math.max(3, Math.min(12, Math.ceil(remUnits.length * 0.45)));
-      const maxPass2Tries = N >= 320 && style !== 'sparse' ? 60 : remUnits.length;
-
-      let stripped = 0, tried = 0;
-      const removed = [];
-      for (const u of remUnits) {
-        if (Date.now() >= deadline || current.length - u.keys.length < minKeep || stripped >= maxStrips || tried >= maxPass2Tries) break;
-        tried++;
-        const drop = new Set(u.keys);
-        const trial = current.filter((x) => !drop.has(x.r * cols + x.c));
-        const P = compile({ name, rows, cols, clues: trial });
-        const exact = solve(P, { limit: 2, maxNodes: pruneNodeCap });
-        if (exact.exceeded || exact.count !== 1) continue;
-        current = trial;
-        removed.push(u.items);
-        stripped++;
-      }
-
-      // If rating gets stuck (Expert+) or exceeds maxTier, restore removed units via binary search
-      // (O(log k) rate() calls instead of O(k)) unless Expert+ / allowUnsolved wants unsolved puzzles!
-      const isWithin = (r) => (allowUnsolved && !r.solved) || (r.solved && TIERS.indexOf(r.tier) <= effectiveMaxTier);
-      let rated = rate(compile({ name, rows, cols, clues: current }));
-      if (wantUnsolved || isWithin(rated)) {
-        cachedRated = rated;
-      } else if (removed.length > 0 && Date.now() < deadline) {
-        const strippedBase = current;
-        const { bestMid, bestRated } = binarySearchMaxWithin(
-          removed.length,
-          deadline,
-          (mid) => {
-            const cand = strippedBase.concat(...removed.slice(mid))
-              .sort((a, b) => (a.r * cols + a.c) - (b.r * cols + b.c));
-            return rate(compile({ name, rows, cols, clues: cand }));
-          },
-          isWithin,
-        );
-        current = strippedBase.concat(...removed.slice(bestMid))
-          .sort((a, b) => (a.r * cols + a.c) - (b.r * cols + b.c));
-        cachedRated = bestRated;
-      }
-    }
+        : deepStrip ? rem.length
+        : (stripMode === 'medium' || targetTier === 'Medium') ? Math.max(2, Math.min(8, Math.ceil(rem.length * 0.28)))
+        : Math.max(3, Math.min(12, Math.ceil(rem.length * 0.45)))),
+      maxTries: (rem) => (N >= 320 && style !== 'sparse' ? 60 : rem.length),
+      wantUnsolved,
+      isWithin,
+      beginnerOnly,
+      mediumOnly,
+      effectiveMaxTier,
+      mediumPolicy: 'skipEqMed',
+    });
+    current = pr.extract();
 
     if (Date.now() >= deadline) break;
 

@@ -629,6 +629,87 @@ export const isBlockedDir = (P, st, v, d) => {
   return j < 0 || st.cell[j] === OFF;
 };
 
+function evalSlitherZeroCountOne(sc, fe, e) {
+  const f4 = sc.f * 4;
+  const e0 = fe[f4], e1 = fe[f4 + 1], e2 = fe[f4 + 2], e3 = fe[f4 + 3];
+  let on = 0, unk = 0;
+  if (e0 >= 0) { const v = e[e0]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
+  if (e1 >= 0) { const v = e[e1]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
+  if (e2 >= 0) { const v = e[e2]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
+  if (e3 >= 0) { const v = e[e3]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
+  if (unk === 0) return null;
+  if (sc.n !== 0 && on !== sc.n && on + unk !== sc.n) return null;
+  const val = (sc.n === 0 || on === sc.n) ? E_OFF : E_ON;
+  const sets = [];
+  if (e0 >= 0 && e[e0] === E_UNKNOWN) sets.push(['e', e0, val]);
+  if (e1 >= 0 && e[e1] === E_UNKNOWN) sets.push(['e', e1, val]);
+  if (e2 >= 0 && e[e2] === E_UNKNOWN) sets.push(['e', e2, val]);
+  if (e3 >= 0 && e[e3] === E_UNKNOWN) sets.push(['e', e3, val]);
+  return {
+    rule: sc.n === 0 ? 'slitherZero' : 'slitherCount',
+    sets,
+    info: sc.n === 0 ? { face: sc.f, n: 0 } : { face: sc.f, n: sc.n, mode: val === E_OFF ? 'done' : 'fill' },
+  };
+}
+
+function scanSlitherCornerOne(sc, P, st, onHit) {
+  if (sc.n !== 3 && sc.n !== 1) return null;
+  const { cols, faceEdges } = P;
+  const e = st.e;
+  const f4 = sc.f * 4;
+  const val = sc.n === 3 ? E_ON : E_OFF;
+  for (let ci = 0; ci < 4; ci++) {
+    const [dr, dc, fea, feb, , , odA, odB] = CORNER_SPEC[ci];
+    const ea = faceEdges[f4 + fea], eb = faceEdges[f4 + feb];
+    if (ea < 0 || eb < 0 || (e[ea] !== E_UNKNOWN && e[eb] !== E_UNKNOWN)) continue;
+    const v = (sc.r + dr) * cols + (sc.c + dc);
+    if (!isBlockedDir(P, st, v, odA) || !isBlockedDir(P, st, v, odB)) continue;
+    const sets = [];
+    if (e[ea] === E_UNKNOWN) sets.push(['e', ea, val]);
+    if (e[eb] === E_UNKNOWN) sets.push(['e', eb, val]);
+    const stop = onHit(sets, { face: sc.f, n: sc.n, cell: v });
+    if (stop) return stop;
+  }
+  return null;
+}
+
+function scanSlitherLineInOne(sc, P, st, onHit) {
+  if (sc.n === 0) return null;
+  const { cols, faceEdges, ed } = P;
+  const e = st.e;
+  const f4 = sc.f * 4;
+  let on = 0, unk = 0;
+  for (let d = 0; d < 4; d++) {
+    const x = faceEdges[f4 + d];
+    if (x < 0) continue;
+    if (e[x] === E_ON) on++;
+    else if (e[x] === E_UNKNOWN) unk++;
+  }
+  const rem = sc.n - on;
+  if (rem < 1 || unk !== rem + 1 || unk < 2) return null;
+  for (let ci = 0; ci < 4; ci++) {
+    const [dr, dc, fea, feb, oppA, oppB, odA, odB] = CORNER_SPEC[ci];
+    const ea = faceEdges[f4 + fea], eb = faceEdges[f4 + feb];
+    if (ea < 0 || eb < 0 || e[ea] !== E_UNKNOWN || e[eb] !== E_UNKNOWN) continue;
+    const v = (sc.r + dr) * cols + (sc.c + dc);
+    const xA = ed[v * 4 + odA], xB = ed[v * 4 + odB];
+    const onA = xA >= 0 && e[xA] === E_ON;
+    const onB = xB >= 0 && e[xB] === E_ON;
+    if (onA === onB) continue; // need exactly one outside line entering v
+    const otherOut = onA ? xB : xA;
+    const eoA = faceEdges[f4 + oppA], eoB = faceEdges[f4 + oppB];
+    if ((eoA < 0 || e[eoA] !== E_UNKNOWN) && (eoB < 0 || e[eoB] !== E_UNKNOWN)
+      && (otherOut < 0 || e[otherOut] !== E_UNKNOWN)) continue;
+    const sets = [];
+    if (eoA >= 0 && e[eoA] === E_UNKNOWN) sets.push(['e', eoA, E_ON]);
+    if (eoB >= 0 && e[eoB] === E_UNKNOWN) sets.push(['e', eoB, E_ON]);
+    if (otherOut >= 0 && e[otherOut] === E_UNKNOWN) sets.push(['e', otherOut, E_OFF]);
+    const stop = onHit(sets, { face: sc.f, n: sc.n, cell: v, rem, unk });
+    if (stop) return stop;
+  }
+  return null;
+}
+
 /** 0 face -> cross out all 4 surrounding edges. */
 export function findSlitherZero(P, st) {
   if (!P.hasSlither) return [];
@@ -638,13 +719,8 @@ export function findSlitherZero(P, st) {
   for (let k = 0; k < slither.length; k++) {
     const sc = slither[k];
     if (sc.n !== 0) continue;
-    const f4 = sc.f * 4;
-    const sets = [];
-    for (let d = 0; d < 4; d++) {
-      const x = faceEdges[f4 + d];
-      if (x >= 0 && e[x] === E_UNKNOWN) sets.push(['e', x, E_OFF]);
-    }
-    if (sets.length) out.push({ sets, info: { face: sc.f, n: 0 } });
+    const hit = evalSlitherZeroCountOne(sc, faceEdges, e);
+    if (hit) out.push({ sets: hit.sets, info: hit.info });
   }
   return out;
 }
@@ -658,23 +734,8 @@ export function findSlitherCount(P, st) {
   for (let k = 0; k < slither.length; k++) {
     const sc = slither[k];
     if (sc.n === 0) continue;
-    const f4 = sc.f * 4;
-    const e0 = faceEdges[f4], e1 = faceEdges[f4 + 1], e2 = faceEdges[f4 + 2], e3 = faceEdges[f4 + 3];
-    let on = 0, unk = 0;
-    if (e0 >= 0) { const v = e[e0]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
-    if (e1 >= 0) { const v = e[e1]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
-    if (e2 >= 0) { const v = e[e2]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
-    if (e3 >= 0) { const v = e[e3]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
-    if (unk === 0) continue;
-    if (on === sc.n || on + unk === sc.n) {
-      const val = on === sc.n ? E_OFF : E_ON;
-      const sets = [];
-      if (e0 >= 0 && e[e0] === E_UNKNOWN) sets.push(['e', e0, val]);
-      if (e1 >= 0 && e[e1] === E_UNKNOWN) sets.push(['e', e1, val]);
-      if (e2 >= 0 && e[e2] === E_UNKNOWN) sets.push(['e', e2, val]);
-      if (e3 >= 0 && e[e3] === E_UNKNOWN) sets.push(['e', e3, val]);
-      out.push({ sets, info: { face: sc.f, n: sc.n, mode: val === E_OFF ? 'done' : 'fill' } });
-    }
+    const hit = evalSlitherZeroCountOne(sc, faceEdges, e);
+    if (hit) out.push({ sets: hit.sets, info: hit.info });
   }
   return out;
 }
@@ -682,26 +743,9 @@ export function findSlitherCount(P, st) {
 /** Corner patterns on a 3 or 1 at any corner vertex whose two outside exits are blocked (board corner, 0, or X). */
 export function findSlitherCorner(P, st) {
   if (!P.hasSlither) return [];
-  const { cols, slither, faceEdges } = P;
-  const e = st.e;
   const out = [];
-  for (let k = 0; k < slither.length; k++) {
-    const sc = slither[k];
-    if (sc.n !== 3 && sc.n !== 1) continue;
-    const f4 = sc.f * 4;
-    for (let ci = 0; ci < 4; ci++) {
-      const [dr, dc, fea, feb, , , odA, odB] = CORNER_SPEC[ci];
-      const v = (sc.r + dr) * cols + (sc.c + dc);
-      if (!isBlockedDir(P, st, v, odA) || !isBlockedDir(P, st, v, odB)) continue;
-      const ea = faceEdges[f4 + fea], eb = faceEdges[f4 + feb];
-      if (ea < 0 || eb < 0) continue;
-      const val = sc.n === 3 ? E_ON : E_OFF;
-      const sets = [];
-      if (e[ea] === E_UNKNOWN) sets.push(['e', ea, val]);
-      if (e[eb] === E_UNKNOWN) sets.push(['e', eb, val]);
-      if (sets.length) out.push({ sets, info: { face: sc.f, n: sc.n, cell: v } });
-    }
-  }
+  const push = (sets, info) => { out.push({ sets, info }); return null; };
+  for (let k = 0; k < P.slither.length; k++) scanSlitherCornerOne(P.slither[k], P, st, push);
   return out;
 }
 
@@ -832,40 +876,9 @@ export function findSlitherDiag3(P, st) {
  */
 export function findSlitherLineIn(P, st) {
   if (!P.hasSlither) return [];
-  const { cols, slither, faceEdges, ed } = P;
-  const e = st.e;
   const out = [];
-  for (let k = 0; k < slither.length; k++) {
-    const sc = slither[k];
-    if (sc.n === 0) continue;
-    const f4 = sc.f * 4;
-    let on = 0, unk = 0;
-    for (let d = 0; d < 4; d++) {
-      const x = faceEdges[f4 + d];
-      if (x < 0) continue;
-      if (e[x] === E_ON) on++;
-      else if (e[x] === E_UNKNOWN) unk++;
-    }
-    const rem = sc.n - on;
-    if (rem < 1 || unk !== rem + 1 || unk < 2) continue;
-    for (let ci = 0; ci < 4; ci++) {
-      const [dr, dc, fea, feb, oppA, oppB, odA, odB] = CORNER_SPEC[ci];
-      const ea = faceEdges[f4 + fea], eb = faceEdges[f4 + feb];
-      if (ea < 0 || eb < 0 || e[ea] !== E_UNKNOWN || e[eb] !== E_UNKNOWN) continue;
-      const v = (sc.r + dr) * cols + (sc.c + dc);
-      const xA = ed[v * 4 + odA], xB = ed[v * 4 + odB];
-      const onA = xA >= 0 && e[xA] === E_ON;
-      const onB = xB >= 0 && e[xB] === E_ON;
-      if (onA === onB) continue; // need exactly one outside line entering v
-      const otherOut = onA ? xB : xA;
-      const sets = [];
-      const eoA = faceEdges[f4 + oppA], eoB = faceEdges[f4 + oppB];
-      if (eoA >= 0 && e[eoA] === E_UNKNOWN) sets.push(['e', eoA, E_ON]);
-      if (eoB >= 0 && e[eoB] === E_UNKNOWN) sets.push(['e', eoB, E_ON]);
-      if (otherOut >= 0 && e[otherOut] === E_UNKNOWN) sets.push(['e', otherOut, E_OFF]);
-      if (sets.length) out.push({ sets, info: { face: sc.f, n: sc.n, cell: v, rem, unk } });
-    }
-  }
+  const push = (sets, info) => { out.push({ sets, info }); return null; };
+  for (let k = 0; k < P.slither.length; k++) scanSlitherLineInOne(P.slither[k], P, st, push);
   return out;
 }
 
@@ -1214,81 +1227,24 @@ export function slitherContradiction(P, st, scopedFaces = null) {
 /** Easy step hook for js/imagine.js (mirrors slitherZero / slitherCount / slitherCorner 3&1 / slitherLineIn). */
 export function findEasySlitherStep(P, st, tryEmit, scopedFaces = null) {
   if (!P.hasSlither) return null;
-  const e = st.e, ed = P.ed, fe = P.faceEdges, cols = P.cols;
+  const e = st.e, fe = P.faceEdges;
   const slLen = scopedFaces ? scopedFaces.length : P.slither.length;
   for (let k = 0; k < slLen; k++) {
-    const sc = P.slither[scopedFaces ? scopedFaces[k] : k];
-    const f4 = sc.f * 4;
-    const e0 = fe[f4], e1 = fe[f4 + 1], e2 = fe[f4 + 2], e3 = fe[f4 + 3];
-    let on = 0, unk = 0;
-    if (e0 >= 0) { const v = e[e0]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
-    if (e1 >= 0) { const v = e[e1]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
-    if (e2 >= 0) { const v = e[e2]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
-    if (e3 >= 0) { const v = e[e3]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
-    if (unk === 0) continue;
-    if (sc.n === 0 || on === sc.n || on + unk === sc.n) {
-      const val = (sc.n === 0 || on === sc.n) ? E_OFF : E_ON;
-      const sets = [];
-      if (e0 >= 0 && e[e0] === E_UNKNOWN) sets.push(['e', e0, val]);
-      if (e1 >= 0 && e[e1] === E_UNKNOWN) sets.push(['e', e1, val]);
-      if (e2 >= 0 && e[e2] === E_UNKNOWN) sets.push(['e', e2, val]);
-      if (e3 >= 0 && e[e3] === E_UNKNOWN) sets.push(['e', e3, val]);
-      const s = sc.n === 0
-        ? tryEmit('slitherZero', sets, { face: sc.f, n: 0 })
-        : tryEmit('slitherCount', sets, { face: sc.f, n: sc.n, mode: val === E_OFF ? 'done' : 'fill' });
+    const hit = evalSlitherZeroCountOne(P.slither[scopedFaces ? scopedFaces[k] : k], fe, e);
+    if (hit) {
+      const s = tryEmit(hit.rule, hit.sets, hit.info);
       if (s) return s;
     }
   }
+  const emitCorner = (sets, info) => tryEmit('slitherCorner', sets, info);
   for (let k = 0; k < slLen; k++) {
-    const sc = P.slither[scopedFaces ? scopedFaces[k] : k];
-    if (sc.n !== 3 && sc.n !== 1) continue;
-    const f4 = sc.f * 4;
-    const val = sc.n === 3 ? E_ON : E_OFF;
-    for (let ci = 0; ci < 4; ci++) {
-      const [dr, dc, fea, feb, , , odA, odB] = CORNER_SPEC[ci];
-      const ea = fe[f4 + fea], eb = fe[f4 + feb];
-      if (ea < 0 || eb < 0 || (e[ea] !== E_UNKNOWN && e[eb] !== E_UNKNOWN)) continue;
-      const v = (sc.r + dr) * cols + (sc.c + dc);
-      if (!isBlockedDir(P, st, v, odA) || !isBlockedDir(P, st, v, odB)) continue;
-      const sets = [];
-      if (e[ea] === E_UNKNOWN) sets.push(['e', ea, val]);
-      if (e[eb] === E_UNKNOWN) sets.push(['e', eb, val]);
-      const s = tryEmit('slitherCorner', sets, { face: sc.f, n: sc.n, cell: v });
-      if (s) return s;
-    }
+    const s = scanSlitherCornerOne(P.slither[scopedFaces ? scopedFaces[k] : k], P, st, emitCorner);
+    if (s) return s;
   }
+  const emitLineIn = (sets, info) => tryEmit('slitherLineIn', sets, info);
   for (let k = 0; k < slLen; k++) {
-    const sc = P.slither[scopedFaces ? scopedFaces[k] : k];
-    if (sc.n === 0) continue;
-    const f4 = sc.f * 4;
-    let on = 0, unk = 0;
-    const e0 = fe[f4], e1 = fe[f4 + 1], e2 = fe[f4 + 2], e3 = fe[f4 + 3];
-    if (e0 >= 0) { const v = e[e0]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
-    if (e1 >= 0) { const v = e[e1]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
-    if (e2 >= 0) { const v = e[e2]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
-    if (e3 >= 0) { const v = e[e3]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
-    const rem = sc.n - on;
-    if (rem < 1 || unk !== rem + 1 || unk < 2) continue;
-    for (let ci = 0; ci < 4; ci++) {
-      const [dr, dc, fea, feb, oppA, oppB, odA, odB] = CORNER_SPEC[ci];
-      const ea = fe[f4 + fea], eb = fe[f4 + feb];
-      if (ea < 0 || eb < 0 || e[ea] !== E_UNKNOWN || e[eb] !== E_UNKNOWN) continue;
-      const v = (sc.r + dr) * cols + (sc.c + dc);
-      const xA = ed[v * 4 + odA], xB = ed[v * 4 + odB];
-      const onA = xA >= 0 && e[xA] === E_ON;
-      const onB = xB >= 0 && e[xB] === E_ON;
-      if (onA === onB) continue;
-      const otherOut = onA ? xB : xA;
-      const eoA = fe[f4 + oppA], eoB = fe[f4 + oppB];
-      if ((eoA < 0 || e[eoA] !== E_UNKNOWN) && (eoB < 0 || e[eoB] !== E_UNKNOWN)
-        && (otherOut < 0 || e[otherOut] !== E_UNKNOWN)) continue;
-      const sets = [];
-      if (eoA >= 0 && e[eoA] === E_UNKNOWN) sets.push(['e', eoA, E_ON]);
-      if (eoB >= 0 && e[eoB] === E_UNKNOWN) sets.push(['e', eoB, E_ON]);
-      if (otherOut >= 0 && e[otherOut] === E_UNKNOWN) sets.push(['e', otherOut, E_OFF]);
-      const s = tryEmit('slitherLineIn', sets, { face: sc.f, n: sc.n, cell: v, rem, unk });
-      if (s) return s;
-    }
+    const s = scanSlitherLineInOne(P.slither[scopedFaces ? scopedFaces[k] : k], P, st, emitLineIn);
+    if (s) return s;
   }
   return null;
 }
@@ -1328,6 +1284,16 @@ export const slitherlinkVariant = {
   rules: SLITHER_RULES,
   explain: explainSlitherStep,
   describeChainStep: describeSlitherChainStep,
+  describeParityLink(P, reason, dst, col, { faceName }) {
+    switch (reason.kind) {
+      case 'slither0': return `the 0 square ${faceName(P, reason.face)} keeps ${dst} ${col}`;
+      case 'slither33': return `the adjacent 3 squares ${faceName(P, reason.face)} and ${faceName(P, reason.face2)} make ${dst} ${col}`;
+      case 'slitherDiag33': return `the diagonal 3 squares ${faceName(P, reason.face)} and ${faceName(P, reason.face2)} make ${dst} ${col}`;
+      case 'slitherCount': return `the ${reason.n} square ${faceName(P, reason.face)} makes ${dst} ${col}`;
+      case 'slitherMod2': return `even/odd parity around the ${reason.n} square ${faceName(P, reason.face)} makes ${dst} ${col}`;
+      default: return null;
+    }
+  },
   describeCloseTarget(P, info, { faceName }) {
     if (!P.hasSlither) return null;
     const f = info.slitherFace !== undefined && info.slitherFace >= 0 ? info.slitherFace

@@ -458,7 +458,7 @@ function ensureRbScratch(len) {
 export function firstUnsatisfiedCastle(P, e) {
   if (!P.hasCastle) return -1;
   if (P.castleImpossible) return 0;
-  const { castle, rows, cols, edgeA } = P;
+  const { castle } = P;
   for (let k = 0; k < castle.length; k++) {
     const cw = castle[k];
     if (!cw.dir) continue;
@@ -1912,6 +1912,18 @@ export const castlewallVariant = {
   rules: CASTLE_RULES,
   explain: explainCastleStep,
   describeChainStep: describeCastleChainStep,
+  describeParityLink(P, reason, dst, col, { cellName }) {
+    return reason.kind === 'castleWall'
+      ? `the ${reason.wall === 'W' ? 'white (inside)' : 'black (outside)'} wall at ${cellName(P, reason.cell)} makes ${dst} ${col}`
+      : null;
+  },
+  faceParityCopy(P, clueCells, edgeStr) {
+    if (!P.hasCastle || !clueCells.some((c) => P.castleAtCell[c] >= 0)) return null;
+    return {
+      heading: 'Wall shading',
+      nudge: `Look at ${edgeStr} and the highlighted Castle Wall ${clueCells.length === 1 ? 'tile' : 'tiles'} — use Inside/Outside shading to compare the squares on either side.`,
+    };
+  },
   describeCloseTarget(P, info, { cellName }) {
     const cw = info.castleIdx !== undefined && info.castleIdx >= 0 && P.castle ? P.castle[info.castleIdx] : null;
     if (!cw) return null;

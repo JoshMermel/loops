@@ -1422,9 +1422,7 @@ export function bestImagine(P, st, { costCap = Infinity, without = null, stepCac
     }
     return accepted;
   };
-  const easyChecked = without
-    ? evalCandidates(easyHits, MAX_CAND)
-    : (evalCandidates(easyHits.slice(0, MAX_CAND), MAX_CAND), easyHits.length);
+  const easyChecked = evalCandidates(without ? easyHits : easyHits.slice(0, MAX_CAND), MAX_CAND);
 
   // Area contradictions require >= 1 easy step (min cost AREA_MIN_COST = 98); skip whenever effectiveCap <= AREA_MIN_COST
   const effectiveCap = best ? Math.min(costCap, best.cost) : costCap;

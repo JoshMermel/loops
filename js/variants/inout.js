@@ -480,6 +480,11 @@ export const inoutVariant = {
   rules: INOUT_RULES,
   explain: explainInoutStep,
   describeChainStep: describeInoutChainStep,
+  describeParityLink(P, reason, dst, col, { faceName }) {
+    return reason.kind === 'inoutAnchor'
+      ? `the ${reason.side === 'I' ? 'IN' : 'OUT'} square ${faceName(P, reason.face)} makes ${dst} ${col}`
+      : null;
+  },
   describeCloseTarget(P, info, { faceName }) {
     const io = info.inoutIdx !== undefined && info.inoutIdx >= 0 && P.inout ? P.inout[info.inoutIdx] : null;
     if (!io) return null;
