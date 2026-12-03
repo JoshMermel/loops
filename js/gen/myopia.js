@@ -59,7 +59,7 @@ export function allowedMyopia(rows, cols, edges, empty = null) {
       }
       checkDir(8, dL);
 
-      if (mask && minDist < INF) out.push({ r, c, mask });
+      if (mask && minDist < INF) out.push({ r, c, mask, dist: minDist });
     }
   }
   return out;
@@ -206,7 +206,11 @@ export function generateMyopiaPuzzle({
       if (sample.count === 0) continue;
       edges = sample.solutions[0].e;
     } else {
-      const loop = randomLoop(rows, cols, rand, { minCells: minLoopCells });
+      const loop = randomLoop(rows, cols, rand, {
+        minCells: minLoopCells,
+        targetFill: isHybrid ? (0.42 + 0.16 * rand()) : (0.36 + 0.18 * rand()),
+        steps: Math.max(180, fr * fc * 26),
+      });
       if (!loop) continue;
       edges = loop.edges;
     }
@@ -292,7 +296,19 @@ export function generateMyopiaPuzzle({
       return true;
     };
 
-    let current = shuffle(items, rand);
+    // Gentle distance-variety ordering: strip d*=1 clues slightly earlier than d*>=2 / 4-way clues
+    // (loops iterate from end -> start, so smaller keys near index 0 are tried LAST and survive more often).
+    const orderForPrune = (list) => list
+      .map((entry) => ({
+        entry,
+        key: rand()
+          + (entry.kind === 'my' && entry.item.dist >= 2 ? -0.60 : 0)
+          + (entry.kind === 'my' && entry.item.mask === 15 ? -0.35 : 0),
+      }))
+      .sort((a, b) => a.key - b.key)
+      .map((x) => x.entry);
+
+    let current = orderForPrune(items);
     const Pfull = compileList(current);
     const baseTight = solvedByPropagate(Pfull);
     if (!baseTight) {
@@ -313,7 +329,7 @@ export function generateMyopiaPuzzle({
     }
 
     // Pass 1: sound human-rule pruning
-    shuffle(current, rand);
+    current = orderForPrune(current);
     for (let i = current.length - 1; i >= 0 && Date.now() < deadline; i--) {
       if (!canDrop(current, i)) continue;
       const trial = current.slice(0, i).concat(current.slice(i + 1));
@@ -328,7 +344,7 @@ export function generateMyopiaPuzzle({
       if (!r1.solved || TIERS.indexOf(r1.tier) >= 1) { cachedRated = r1; skipPass2 = true; }
     }
     if (!skipPass2 && Date.now() < deadline) {
-      shuffle(current, rand);
+      current = orderForPrune(current);
       const maxStrips = deepStrip ? current.length : Math.max(2, Math.min(8, Math.ceil(current.length * 0.45)));
       const removed = [];
       for (let i = current.length - 1; i >= 0 && Date.now() < deadline && removed.length < maxStrips; i--) {
@@ -358,6 +374,12 @@ export function generateMyopiaPuzzle({
     if (Date.now() >= deadline) break;
     const fin = extractFrom(current);
     if (fin.my.length < minMyopia) continue;
+    // Ensure genuine distance variety on pure 8x8+ Myopia (mix of both d*=1 and d*>=2, never all d*=1 or all d*>=2)
+    if (!isHybrid && !isFull && rows >= 8 && cols >= 8) {
+      let nFar = 0;
+      for (let i = 0; i < fin.my.length; i++) if (fin.my[i].dist >= 2) nFar++;
+      if (nFar < 2 || nFar > fin.my.length - 2) continue;
+    }
     if (isMasyu) {
       const nW = fin.cl.filter((c) => c.t === 'W').length;
       if (fin.cl.length < minClues || nW < 1 || fin.cl.length - nW < 1) continue;

@@ -145,6 +145,28 @@ test('myopiaStates has zero false positives, catches violations, and Auto-X casc
   const mBad = emptyMarks(tiny);
   mBad.edges[tiny.myopia[0].rays[0][0]] = 1;
   assert.deepEqual(myopiaStates(tiny, mBad), ['bad']);
+
+  // 4-way arrow (+) on a multi-clue board forbids dist 1 (would close an invalid 1x1 loop):
+  // Auto-X crosses all 4 bordering edges immediately, and drawing on a bordering edge triggers 'bad'.
+  const fourWay = compile({
+    name: 'my-4way',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    myopia: [{ r: 1, c: 1, mask: 15 }, { r: 3, c: 3, mask: 1 }],
+  });
+  assert.equal(fourWay.myopia[0].forbidDist1, true);
+  const ax4 = autoXForced(fourWay, emptyMarks(fourWay));
+  for (let d = 0; d < 4; d++) assert.equal(ax4[fourWay.myopia[0].rays[d][0]], 1, `4-way border dir ${d} auto-crossed`);
+  const m4Bad = emptyMarks(fourWay);
+  m4Bad.edges[fourWay.myopia[0].rays[0][0]] = 1;
+  assert.equal(myopiaStates(fourWay, m4Bad)[0], 'bad');
+
+  // Degenerate 1-clue 4-way board where 1x1 loop IS a valid solution keeps forbidDist1 === false (matches referenceCount!)
+  const solo4 = { name: 'my-solo4', rows: 4, cols: 4, clues: [], myopia: [{ r: 1, c: 1, mask: 15 }] };
+  const Psolo4 = compile(solo4);
+  assert.equal(Psolo4.myopia[0].forbidDist1, false);
+  assert.equal(solve(Psolo4, { limit: 100 }).count, referenceCount(solo4));
 });
 
 test('generatePuzzle myopia produces unique, sound, hint-solvable puzzles with explanations', () => {

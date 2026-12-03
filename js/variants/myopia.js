@@ -95,7 +95,7 @@ export function compileMyopia(P, raw) {
     const idx = list.length;
     myopiaAt[f] = idx;
     myopiaMask[f] = mask;
-    list.push({ r, c, f, mask, rays });
+    list.push({ r, c, f, mask, rays, forbidDist1: false });
   }
 
   // Build flat CSR edge -> myopia clue index mapping (`_emyOff` / `_emyData`) for O(affected) propagation
@@ -222,10 +222,11 @@ export function myopiaFeasibleRange(my, e) {
     }
   }
 
-  if (upper < 1) return { ok: false, kMin: 0, kMax: -1 };
+  const kStart = my.forbidDist1 ? 2 : 1;
+  if (upper < kStart) return { ok: false, kMin: 0, kMax: -1 };
 
   let kMin = 0, kMax = -1;
-  for (let k = 1; k <= upper; k++) {
+  for (let k = kStart; k <= upper; k++) {
     let feasible = true;
     for (let d = 0; d < 4; d++) {
       if (!(mask & (1 << d))) continue;
@@ -505,7 +506,9 @@ export function explainMyopiaStep(P, step, helpers) {
   const nudge = `Look at the Myopia arrows (${dirs}) at ${faceName(P, info.face)} — compare how close the nearest loop segment can be in each direction.`;
   const text = info.mode === 'pin'
     ? `At ${faceName(P, info.face)}, distance ${info.dist} is the only remaining closest distance for its ${dirs} arrow(s), so we must ${describeMarks(P, targets)}.`
-    : `At ${faceName(P, info.face)}, its ${dirs} arrow(s) cannot hit a loop segment closer than distance ${info.dist}, so closer or tied non-arrow positions must stay empty: ${describeMarks(P, targets)}.`;
+    : (info.mask === 15 && info.dist === 2)
+      ? `At ${faceName(P, info.face)}, a 4-way arrow at distance 1 would close an invalid 1×1 loop around itself, so all four arrows must reach at least distance 2: ${describeMarks(P, targets)}.`
+      : `At ${faceName(P, info.face)}, its ${dirs} arrow(s) cannot hit a loop segment closer than distance ${info.dist}, so closer or tied non-arrow positions must stay empty: ${describeMarks(P, targets)}.`;
   return { nudge, text, faces };
 }
 

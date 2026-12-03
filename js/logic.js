@@ -252,6 +252,21 @@ export function compile(p) {
   compileCorral(compiled, p);
   compileInout(compiled, p);
   compileMyopia(compiled, p);
+  if (compiled.hasMyopia) {
+    for (let k = 0; k < compiled.myopia.length; k++) {
+      const my = compiled.myopia[k];
+      if (my.mask !== 15) continue;
+      const e1 = new Int8Array(compiled.numEdges).fill(E_OFF);
+      const f4 = my.f * 4;
+      let allOk = true;
+      for (let d = 0; d < 4; d++) {
+        const x = compiled.faceEdges[f4 + d];
+        if (x < 0) { allOk = false; break; }
+        e1[x] = E_ON;
+      }
+      my.forbidDist1 = !allOk || !isSolved(compiled, e1);
+    }
+  }
   return compiled;
 }
 
