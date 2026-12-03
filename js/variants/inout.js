@@ -9,56 +9,14 @@
 //
 // CSV tokens: `r:c:FI` (Inside) and `r:c:FO` (Outside), 0-based face row/col.
 
-const E_UNKNOWN = 0, E_ON = 1, E_OFF = 2;
-const DR = [-1, 0, 1, 0];
-const DC = [0, 1, 0, -1];
+import { E_UNKNOWN, E_ON, E_OFF, DR, DC } from '../constants.js';
+import {
+  canonFaceOf, getDualEdges, createParityDSU, linkKnownDualEdges,
+  computeClosedLoopParity, isClosedLoopMarks, solveLiveParity,
+} from '../dual.js';
 
-// Reusable scratch buffers for zero-allocation BFS, parity union-find, and live states
-let scratchSide = new Int8Array(0);
-let scratchQ = new Int32Array(0);
-let scratchPar = new Int32Array(0);
-let scratchDiff = new Uint8Array(0);
-let scratchRank = new Uint8Array(0);
-let scratchStack = new Int32Array(0);
-let scratchUnk = new Int32Array(0);
-
-// Scratch arrays for live inoutStates CSR adjacency & BFS
-let isHead = new Int32Array(0);
-let isNext = new Int32Array(0);
-let isTo = new Int32Array(0);
-let isXor = new Uint8Array(0);
-let isCompId = new Int32Array(0);
-let isCompCol = new Int8Array(0);
-let isCompBad = new Uint8Array(0);
-let isQ = new Int32Array(0);
-
-function ensureFaceScratch(F) {
-  if (scratchSide.length < F) scratchSide = new Int8Array(F);
-  if (scratchQ.length < F) scratchQ = new Int32Array(F);
-}
-
-function ensureParScratch(V, nEdges = 0) {
-  if (scratchPar.length < V) scratchPar = new Int32Array(V);
-  if (scratchDiff.length < V) scratchDiff = new Uint8Array(V);
-  if (scratchRank.length < V) scratchRank = new Uint8Array(V);
-  if (scratchStack.length < V) scratchStack = new Int32Array(V);
-  if (nEdges > 0 && scratchUnk.length < nEdges) scratchUnk = new Int32Array(nEdges);
-}
-
-function ensureStateScratch(V, maxDirEdges) {
-  if (isHead.length < V) {
-    isHead = new Int32Array(V);
-    isCompId = new Int32Array(V);
-    isCompCol = new Int8Array(V);
-    isCompBad = new Uint8Array(V);
-    isQ = new Int32Array(V);
-  }
-  if (isNext.length < maxDirEdges) {
-    isNext = new Int32Array(maxDirEdges);
-    isTo = new Int32Array(maxDirEdges);
-    isXor = new Uint8Array(maxDirEdges);
-  }
-}
+const ioDsu = createParityDSU();
+let ioUnk = new Int32Array(0);
 
 /** True iff edge `x` borders at least one IN/OUT clue square. */
 export function isInoutEdge(P, x) {
@@ -84,8 +42,12 @@ export function compileInout(P, raw) {
   for (let k = 0; k < rawList.length; k++) {
     const item = rawList[k];
     const r = item.r, c = item.c, side = item.side;
-    if (r < 0 || r >= fr || c < 0 || c >= fc) continue;
-    if (side !== 'I' && side !== 'O') continue;
+    if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || r >= fr || c < 0 || c >= fc) {
+      throw new Error(`IN/OUT clue out of bounds at ${r},${c}`);
+    }
+    if (side !== 'I' && side !== 'O') {
+      throw new Error(`unknown IN/OUT side "${side}" at ${r},${c}`);
+    }
     const f = r * fc + c;
     const code = side === 'I' ? 1 : 2;
     if (inoutAt[f] >= 0) {
@@ -214,66 +176,11 @@ export function rotateInoutCW(p) {
   return p.inout.map((io) => ({ r: io.c, c: fr - 1 - io.r, side: io.side }));
 }
 
-/**
- * Compute exact Inside(1) / Outside(0) parity for every dual face given a complete loop `e`
- * (optionally treating `closingEdge` as E_ON and every other E_UNKNOWN as E_OFF).
- * Writes result into `scratchSide[0..F-1]` and returns `scratchSide`.
- */
-function computeFaceInside(P, e, closingEdge = -1) {
-  const fr = P.rows - 1, fc = P.cols - 1, F = fr * fc;
-  ensureFaceScratch(F);
-  const side = scratchSide;
-  const q = scratchQ;
-  for (let f = 0; f < F; f++) side[f] = -1;
-  const fe = P.faceEdges;
-  const faceExt = P.faceExterior;
-  let head = 0, tail = 0;
-
-  // Seed faces adjacent to outer board boundary or exterior void faces
-  for (let f = 0; f < F; f++) {
-    if (faceExt && faceExt[f]) {
-      side[f] = 0;
-      q[tail++] = f;
-      continue;
-    }
-    const r = (f / fc) | 0, c = f % fc;
-    const f4 = f * 4;
-    for (let d = 0; d < 4; d++) {
-      const nr = r + DR[d], nc = c + DC[d];
-      if (nr >= 0 && nr < fr && nc >= 0 && nc < fc) continue;
-      const x = fe[f4 + d];
-      const flip = (x >= 0 && (e[x] === E_ON || x === closingEdge)) ? 1 : 0;
-      if (side[f] === -1) {
-        side[f] = flip;
-        q[tail++] = f;
-      }
-      break;
-    }
-  }
-
-  while (head < tail) {
-    const f = q[head++];
-    const sf = side[f];
-    const r = (f / fc) | 0, c = f % fc;
-    const f4 = f * 4;
-    for (let d = 0; d < 4; d++) {
-      const nr = r + DR[d], nc = c + DC[d];
-      if (nr < 0 || nr >= fr || nc < 0 || nc >= fc) continue;
-      const nf = nr * fc + nc;
-      if (side[nf] !== -1) continue;
-      const x = fe[f4 + d];
-      const flip = (x >= 0 && (e[x] === E_ON || x === closingEdge)) ? 1 : 0;
-      side[nf] = sf ^ flip;
-      q[tail++] = nf;
-    }
-  }
-  return side;
-}
-
 /** Return index of first violated IN/OUT clue on a complete loop `e`, or -1 if all satisfied. */
 export function firstUnsatisfiedInout(P, e, closingEdge = -1) {
   if (!P.hasInout) return -1;
-  const side = computeFaceInside(P, e, closingEdge);
+  const side = computeClosedLoopParity(P, e, closingEdge);
+  if (!side) return 0;
   const list = P.inout;
   for (let k = 0; k < list.length; k++) {
     const io = list[k];
@@ -300,79 +207,27 @@ export function firstUnsatisfiedInoutOnClose(P, st, closingEdge) {
 export function propagateInoutParity(P, st, setEdge) {
   if (!P.hasInout) return true;
   if (P.inoutImpossible) return false;
-  const fr = P.rows - 1, fc = P.cols - 1, F = fr * fc, EXT = F, V = F + 1;
-  const numEdges = P.numEdges;
-  ensureParScratch(V, numEdges);
-  const par = scratchPar, diff = scratchDiff, rank = scratchRank, stack = scratchStack, unk = scratchUnk;
-  for (let i = 0; i < V; i++) { par[i] = i; diff[i] = 0; rank[i] = 0; }
+  const { ex, fa, fb, n, F, EXT } = getDualEdges(P);
+  ioDsu.reset(F + 1);
 
-  const find = (a) => {
-    let sp = 0, cur = a;
-    while (par[cur] !== cur) { stack[sp++] = cur; cur = par[cur]; }
-    let acc = 0;
-    while (sp > 0) {
-      const node = stack[--sp];
-      acc ^= diff[node];
-      par[node] = cur;
-      diff[node] = acc;
-    }
-    return cur;
-  };
-  const link = (a, b, rel) => {
-    const ra = find(a), rb = find(b);
-    const need = diff[a] ^ diff[b] ^ rel;
-    if (ra === rb) return need === 0;
-    if (rank[ra] < rank[rb]) {
-      par[ra] = rb; diff[ra] = need;
-    } else {
-      par[rb] = ra; diff[rb] = need;
-      if (rank[ra] === rank[rb]) rank[ra]++;
-    }
-    return true;
-  };
-
-  const faceExt = P.faceExterior;
-  const canonFace = (f) => (f < 0 || (faceExt && faceExt[f]) ? EXT : f);
-  const edgeA = P.edgeA;
-  const cols = P.cols;
-  const edgeFaceA = (x) => {
-    const i = x >> 1, r = (i / cols) | 0, c = i % cols;
-    if ((x & 1) === 0) return canonFace(r > 0 ? (r - 1) * fc + c : -1);
-    return canonFace(c > 0 ? r * fc + (c - 1) : -1);
-  };
-  const edgeFaceB = (x) => {
-    const i = x >> 1, r = (i / cols) | 0, c = i % cols;
-    if ((x & 1) === 0) return canonFace(r < fr ? r * fc + c : -1);
-    return canonFace(c < fc ? r * fc + c : -1);
-  };
-
-  // Anchor all IN/OUT faces to EXT
   const list = P.inout;
   for (let k = 0; k < list.length; k++) {
     const io = list[k];
-    if (!link(EXT, canonFace(io.f), io.side === 'I' ? 1 : 0)) return false;
+    if (!ioDsu.link(EXT, canonFaceOf(P, io.f), io.side === 'I' ? 1 : 0)) return false;
   }
 
-  // Link all known edges and record undecided edges
+  if (ioUnk.length < n) ioUnk = new Int32Array(n);
   const e = st.e;
-  let nUnk = 0;
-  for (let x = 0; x < numEdges; x++) {
-    if (edgeA[x] < 0) continue;
-    const v = e[x];
-    if (v === E_UNKNOWN) {
-      unk[nUnk++] = x;
-    } else {
-      const fA = edgeFaceA(x), fB = edgeFaceB(x);
-      if (!link(fA, fB, v === E_ON ? 1 : 0)) return false;
-    }
-  }
+  const nUnk = linkKnownDualEdges(P, e, ioDsu, ioUnk);
+  if (nUnk < 0) return false;
 
-  // Force any undecided edge whose two sides are now parity-related
+  const diff = ioDsu.diff;
   for (let i = 0; i < nUnk; i++) {
-    const x = unk[i];
+    const idx = ioUnk[i];
+    const x = ex[idx];
     if (e[x] !== E_UNKNOWN) continue;
-    const fA = edgeFaceA(x), fB = edgeFaceB(x);
-    if (find(fA) === find(fB)) {
+    const fA = fa[idx], fB = fb[idx];
+    if (ioDsu.find(fA) === ioDsu.find(fB)) {
       const want = (diff[fA] ^ diff[fB]) ? E_ON : E_OFF;
       if (!setEdge(x, want)) return false;
     }
@@ -394,119 +249,39 @@ export function inoutStates(P, marks) {
   const K = list.length;
   const states = new Array(K).fill('');
   const me = marks.edges; // 0 empty, 1 line, 2 cross
-  const fr = P.rows - 1, fc = P.cols - 1, F = fr * fc, EXT = F, V = F + 1;
-  const cols = P.cols;
-  const faceExt = P.faceExterior;
-  const canonFace = (f) => (f < 0 || (faceExt && faceExt[f]) ? EXT : f);
 
-  let maxDir = 0;
-  for (let x = 0; x < P.numEdges; x++) {
-    if (P.edgeA[x] >= 0 && (me[x] === 1 || me[x] === 2)) maxDir += 2;
-  }
-  ensureStateScratch(V, Math.max(2, maxDir));
-  isHead.fill(-1, 0, V);
-  isCompId.fill(-1, 0, V);
-  isCompCol.fill(-1, 0, V);
-  isCompBad.fill(0, 0, V);
-
-  let ep = 0;
-  const addDir = (u, v, x) => { isTo[ep] = v; isXor[ep] = x; isNext[ep] = isHead[u]; isHead[u] = ep++; };
-  for (let x = 0; x < P.numEdges; x++) {
-    if (P.edgeA[x] < 0) continue;
-    const mv = me[x];
-    if (mv !== 1 && mv !== 2) continue;
-    const i = x >> 1, r = (i / cols) | 0, c = i % cols;
-    let fA, fB;
-    if ((x & 1) === 0) {
-      fA = canonFace(r > 0 ? (r - 1) * fc + c : -1);
-      fB = canonFace(r < fr ? r * fc + c : -1);
-    } else {
-      fA = canonFace(c > 0 ? r * fc + (c - 1) : -1);
-      fB = canonFace(c < fc ? r * fc + c : -1);
-    }
-    const xr = mv === 1 ? 1 : 0;
-    addDir(fA, fB, xr);
-    addDir(fB, fA, xr);
-  }
-
-  let compCount = 0;
-  // BFS EXT component first so compId 0 is always EXT
-  for (let start = EXT; start >= 0; start--) {
-    const u0 = start === EXT ? EXT : start;
-    if (isCompId[u0] !== -1) continue;
-    const cid = compCount++;
-    let head = 0, tail = 0;
-    isCompId[u0] = cid;
-    isCompCol[u0] = 0;
-    isQ[tail++] = u0;
-    let inconsistent = false;
-    while (head < tail) {
-      const u = isQ[head++];
-      const cu = isCompCol[u];
-      for (let ei = isHead[u]; ei !== -1; ei = isNext[ei]) {
-        const v = isTo[ei];
-        const want = cu ^ isXor[ei];
-        if (isCompId[v] === -1) {
-          isCompId[v] = cid;
-          isCompCol[v] = want;
-          isQ[tail++] = v;
-        } else if (isCompCol[v] !== want) {
-          inconsistent = true;
-        }
-      }
-    }
-    if (inconsistent) isCompBad[cid] = 1;
-  }
-
-  const extCid = isCompId[EXT];
-  // Track per-component agreement for unanchored components (bit 1 = saw need=0, bit 2 = saw need=1)
-  const compNeeds = new Uint8Array(compCount);
+  const { compId, compCol, compBad, extCid, extColor } = solveLiveParity(P, me);
+  const compNeeds = new Map();
   for (let k = 0; k < K; k++) {
     const io = list[k];
-    const f = canonFace(io.f);
-    const cid = isCompId[f];
-    if (isCompBad[cid]) continue;
+    const f = canonFaceOf(P, io.f);
+    const cid = compId[f];
+    if (compBad[cid]) continue;
     const want = io.side === 'I' ? 1 : 0;
     if (cid === extCid) {
-      if (isCompCol[f] !== want) states[k] = 'bad';
+      if ((compCol[f] ^ extColor) !== want) states[k] = 'bad';
     } else {
-      const need = isCompCol[f] ^ want;
-      compNeeds[cid] |= (need ? 2 : 1);
+      const need = (compCol[f] ^ want) ? 2 : 1;
+      compNeeds.set(cid, (compNeeds.get(cid) || 0) | need);
     }
   }
   for (let k = 0; k < K; k++) {
     if (states[k] === 'bad') continue;
-    const f = canonFace(list[k].f);
-    const cid = isCompId[f];
-    if (cid !== extCid && !isCompBad[cid] && compNeeds[cid] === 3) {
+    const f = canonFaceOf(P, list[k].f);
+    const cid = compId[f];
+    if (cid !== extCid && !compBad[cid] && compNeeds.get(cid) === 3) {
       states[k] = 'bad';
     }
   }
 
-  // Also check if player has drawn a single closed loop (all active vertices have deg 0 or 2, >=1 loop)
-  let onEdges = 0;
-  let allDeg02 = true;
-  const { N, ed } = P;
-  for (let i = 0; i < N; i++) {
-    if (P.isVoid[i]) continue;
-    const base = i * 4;
-    let deg = 0;
-    for (let d = 0; d < 4; d++) {
-      const x = ed[base + d];
-      if (x >= 0 && me[x] === 1) deg++;
-    }
-    if (deg !== 0 && deg !== 2) { allDeg02 = false; break; }
-    onEdges += deg;
-  }
-  if (allDeg02 && onEdges > 0) {
-    // Convert marks (1 -> E_ON, else E_OFF) via a quick parity check
-    const tmpE = new Int8Array(P.numEdges);
-    for (let x = 0; x < P.numEdges; x++) tmpE[x] = me[x] === 1 ? E_ON : E_OFF;
-    const side = computeFaceInside(P, tmpE, -1);
-    for (let k = 0; k < K; k++) {
-      const io = list[k];
-      const want = io.side === 'I' ? 1 : 0;
-      if (side[io.f] !== want) states[k] = 'bad';
+  if (isClosedLoopMarks(P, me)) {
+    const side = computeClosedLoopParity(P, me, -1);
+    if (side) {
+      for (let k = 0; k < K; k++) {
+        const io = list[k];
+        const want = io.side === 'I' ? 1 : 0;
+        if (side[io.f] !== want) states[k] = 'bad';
+      }
     }
   }
 
@@ -539,113 +314,72 @@ export function autoXInout(P, w, add) {
   }
 }
 
-/** Beginner human rule: force outer border edges of IN/OUT squares and shared edges of adjacent IN/OUT pairs. */
-export function findInoutEdge(P, st) {
-  if (!P.hasInout) return [];
+/**
+ * Iterate every border/adjacent IN/OUT edge constraint.
+ * Calls `cb(x, want, info)` and stops early if `cb` returns a truthy value (returning that value).
+ */
+function scanInoutRelations(P, cb) {
   const fr = P.rows - 1, fc = P.cols - 1;
   const fe = P.faceEdges;
   const faceExt = P.faceExterior;
   const list = P.inout;
-  const e = st.e;
-  const out = [];
-
   for (let k = 0; k < list.length; k++) {
     const io = list[k];
     const f4 = io.f * 4;
     for (let d = 0; d < 4; d++) {
       const x = fe[f4 + d];
-      if (x < 0 || e[x] !== E_UNKNOWN) continue;
+      if (x < 0) continue;
       const nr = io.r + DR[d], nc = io.c + DC[d];
       const isExt = nr < 0 || nr >= fr || nc < 0 || nc >= fc || (faceExt && faceExt[nr * fc + nc]);
       if (isExt) {
         const val = io.side === 'I' ? E_ON : E_OFF;
-        out.push({
-          sets: [['e', x, val]],
-          info: { mode: 'border', edge: x, face: io.f, side: io.side, val },
-        });
+        const res = cb(x, val, { mode: 'border', edge: x, face: io.f, side: io.side, val });
+        if (res) return res;
       } else {
         const nf = nr * fc + nc;
-        if (nf < io.f) continue; // emit each adjacent pair once
+        if (nf < io.f) continue; // visit each adjacent pair once
         const ni = P.inoutAt[nf];
         if (ni < 0) continue;
         const io2 = list[ni];
         const val = io.side === io2.side ? E_OFF : E_ON;
-        out.push({
-          sets: [['e', x, val]],
-          info: { mode: 'adj', edge: x, face: io.f, face2: nf, side: io.side, side2: io2.side, val },
-        });
+        const res = cb(x, val, { mode: 'adj', edge: x, face: io.f, face2: nf, side: io.side, side2: io2.side, val });
+        if (res) return res;
       }
     }
   }
+  return null;
+}
+
+/** Beginner human rule: force outer border edges of IN/OUT squares and shared edges of adjacent IN/OUT pairs. */
+export function findInoutEdge(P, st) {
+  if (!P.hasInout) return [];
+  const e = st.e;
+  const out = [];
+  scanInoutRelations(P, (x, val, info) => {
+    if (e[x] === E_UNKNOWN) out.push({ sets: [['e', x, val]], info });
+  });
   return out;
 }
 
 /** Easy step hook for js/imagine.js (mirrors inoutEdge). */
 export function findEasyInoutStep(P, st, tryEmit) {
   if (!P.hasInout) return null;
-  const fr = P.rows - 1, fc = P.cols - 1;
-  const fe = P.faceEdges;
-  const faceExt = P.faceExterior;
-  const list = P.inout;
   const e = st.e;
-  for (let k = 0; k < list.length; k++) {
-    const io = list[k];
-    const f4 = io.f * 4;
-    for (let d = 0; d < 4; d++) {
-      const x = fe[f4 + d];
-      if (x < 0 || e[x] !== E_UNKNOWN) continue;
-      const nr = io.r + DR[d], nc = io.c + DC[d];
-      const isExt = nr < 0 || nr >= fr || nc < 0 || nc >= fc || (faceExt && faceExt[nr * fc + nc]);
-      if (isExt) {
-        const val = io.side === 'I' ? E_ON : E_OFF;
-        const s = tryEmit('inoutEdge', [['e', x, val]], { mode: 'border', edge: x, face: io.f, side: io.side, val });
-        if (s) return s;
-      } else {
-        const nf = nr * fc + nc;
-        if (nf < io.f) continue;
-        const ni = P.inoutAt[nf];
-        if (ni < 0) continue;
-        const io2 = list[ni];
-        const val = io.side === io2.side ? E_OFF : E_ON;
-        const s = tryEmit('inoutEdge', [['e', x, val]], { mode: 'adj', edge: x, face: io.f, face2: nf, side: io.side, side2: io2.side, val });
-        if (s) return s;
-      }
-    }
-  }
-  return null;
+  return scanInoutRelations(P, (x, val, info) => (
+    e[x] === E_UNKNOWN ? tryEmit('inoutEdge', [['e', x, val]], info) : null
+  ));
 }
 
 /** Local contradiction check for js/imagine.js (border or adjacent IN/OUT mismatch). */
 export function inoutContradiction(P, st) {
   if (!P.hasInout) return null;
-  const fr = P.rows - 1, fc = P.cols - 1;
-  const fe = P.faceEdges;
-  const faceExt = P.faceExterior;
-  const list = P.inout;
   const e = st.e;
-  for (let k = 0; k < list.length; k++) {
-    const io = list[k];
-    const f4 = io.f * 4;
-    for (let d = 0; d < 4; d++) {
-      const x = fe[f4 + d];
-      if (x < 0 || e[x] === E_UNKNOWN) continue;
-      const nr = io.r + DR[d], nc = io.c + DC[d];
-      const isExt = nr < 0 || nr >= fr || nc < 0 || nc >= fc || (faceExt && faceExt[nr * fc + nc]);
-      if (isExt) {
-        const want = io.side === 'I' ? E_ON : E_OFF;
-        if (e[x] !== want) return { kind: 'inoutBorder', face: io.f, side: io.side, edge: x };
-      } else {
-        const nf = nr * fc + nc;
-        if (nf < io.f) continue;
-        const ni = P.inoutAt[nf];
-        if (ni < 0) continue;
-        const io2 = list[ni];
-        const want = io.side === io2.side ? E_OFF : E_ON;
-        if (e[x] !== want) return { kind: 'inoutAdj', face: io.f, face2: nf, side: io.side, side2: io2.side, edge: x };
-      }
-    }
-  }
-  return null;
+  return scanInoutRelations(P, (x, want, info) => {
+    if (e[x] === E_UNKNOWN || e[x] === want) return null;
+    return info.mode === 'border'
+      ? { kind: 'inoutBorder', face: info.face, side: info.side, edge: x }
+      : { kind: 'inoutAdj', face: info.face, face2: info.face2, side: info.side, side2: info.side2, edge: x };
+  });
 }
 
 export const INOUT_RULES = [
@@ -653,7 +387,6 @@ export const INOUT_RULES = [
     id: 'inoutEdge',
     tier: 'Beginner',
     weight: 4,
-    inoutOnly: true,
     find: findInoutEdge,
     label: 'IN/OUT square on the board edge or adjacent to another IN/OUT square forces their shared edge',
   },

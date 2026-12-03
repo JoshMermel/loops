@@ -1,6 +1,7 @@
 // Printable Loops booklets: fixed black-and-white SVG laid out by cell size to fit both A4 and Letter.
 // Every page header links back to the site. Everything except buildPrintRoot is pure (tested in tests/print.test.mjs).
 import { E_ON } from './logic.js';
+import { isPlainVoidCell, hasPlainVoids as hasPlainVoidsOf } from './constants.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 import { tilesOutlinePath, interiorPlainVoids } from './board.js';
 
@@ -72,17 +73,16 @@ export function planPrint({ puzzles, ids, keyIds = [], size = 'comfortable' }) {
   };
 }
 
-/** Fixed black-and-white Masyu board SVG (intersection-grid, 1 unit per step). Optional `sol` draws the loop. */
+/** Fixed black-and-white single-loop board SVG (intersection-grid, 1 unit per step). Optional `sol` draws the loop. */
 export function boardSvg(P, sol = null) {
   const { rows, cols } = P;
   const pad = SVG_PAD;
   const w = cols - 1, h = rows - 1;
   let g = `<rect x="${-pad}" y="${-pad}" width="${w + 2 * pad}" height="${h + 2 * pad}" fill="#fff"/>`;
-  const isPlainVoid = (u) => P.isVoid[u] && !(P.hasCastle && P.castleAtCell[u] >= 0) && !(P.hasInout && P.inoutVoidMask[u]);
-  const hasPlainVoids = Boolean(P.voids && P.voids.some((v) => isPlainVoid(v.r * cols + v.c)));
+  const hasPlainVoids = hasPlainVoidsOf(P);
   if (P.hasVoids) {
     if (hasPlainVoids) {
-      const outline = tilesOutlinePath(rows, cols, (r, c) => !isPlainVoid(r * cols + c), -0.5, -0.5, 1, 1, 0.14);
+      const outline = tilesOutlinePath(rows, cols, (r, c) => !isPlainVoidCell(P, r * cols + c), -0.5, -0.5, 1, 1, 0.14);
       g += `<path class="shape-outline" fill="#fff" fill-rule="evenodd" stroke="#999" stroke-width="0.04" d="${outline}"/>`;
       const interiorVoid = interiorPlainVoids(P);
       const holePath = tilesOutlinePath(rows, cols, (r, c) => interiorVoid[r * cols + c], -0.5, -0.5, 1, 1, 0.14);
@@ -144,7 +144,7 @@ export function boardSvg(P, sol = null) {
       g += `<circle class="black-circle" cx="${cl.c}" cy="${cl.r}" r="0.225" fill="${INK}"/>`;
     }
   }
-  // Overlay-layer variant clues (Mid-loop, Castle Wall) above loop line & Masyu pearls
+  // Overlay-layer variant clues (Mid-loop, Castle Wall) above loop line & Masyu circles
   for (const v of VARIANTS_CANONICAL) {
     if (v.active(P) && v.renderLayer === 'overlay' && v.renderPrint) {
       g += v.renderPrint(P, { INK });

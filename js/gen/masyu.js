@@ -770,7 +770,7 @@ export function generateShapedPuzzle({
 
     // 2. Strip clues (Pass 1 fast rules + Pass 2 exact solve + binary search back to targetTier)
     let current = cur.clues.slice().sort((a, b) => (a.r * cols + a.c) - (b.r * cols + b.c));
-    const fastUpto = beginnerOnly ? RULES.findIndex((r) => r.tier !== 'Beginner') : FIRST_LOOKAHEAD;
+    const fastUpto = beginnerOnly ? BEGINNER_UPTO : mediumOnly ? MEDIUM_UPTO : FIRST_LOOKAHEAD;
     const order1 = shuffle(current.slice(), rand);
     for (const cl of order1) {
       if (Date.now() >= deadline || current.length <= 4) break;

@@ -125,8 +125,8 @@ const autoGrace = makeAutoGrace({ delayMs: AUTO_GRACE_MS });
 
 const reconcileAuto = (P, m) => {
   reconcileAutoGray(P, m);
-  reconcileAutoX(P, m, settings.autoX, { useShade: settings.autoShade });
-  reconcileAutoShade(P, m, settings.autoShade);
+  const preShade = reconcileAutoX(P, m, settings.autoX, { useShade: settings.autoShade });
+  reconcileAutoShade(P, m, settings.autoShade, preShade);
 };
 
 function commitAutoGrace({ force = false } = {}) {
@@ -390,7 +390,11 @@ function fitBoard() {
   }
   applyBoardSize(layout.px);
 }
-window.addEventListener('resize', fitBoard);
+let fitRaf = 0;
+window.addEventListener('resize', () => {
+  if (fitRaf) return;
+  fitRaf = requestAnimationFrame(() => { fitRaf = 0; fitBoard(); });
+});
 window.addEventListener('pagehide', () => flushAuto());
 
 function toggleTurn() {
@@ -514,7 +518,7 @@ function showHintToast(meta, text, extraLine, usedRoles, faceLabels = null, clue
     el.append(more);
   }
 
-  const roleLabel = (r) => (r === 'clue' && clueLabel ? clueLabel : (r === 'clue' && state.P && !state.P.clues.length ? 'the clue' : (ROLES[r] || r)));
+  const roleLabel = (r) => (r === 'clue' && clueLabel ? clueLabel : (r === 'clue' && state.P && state.P.clues.length ? 'the circle' : (ROLES[r] || r)));
   const legendItems = (usedRoles || []).map((r) => [ROLE_COLORS[r] || 'var(--hint-focus)', roleLabel(r)]);
   if (faceLabels) {
     if (faceLabels.hasIn) legendItems.push([ROLE_COLORS.faceIn, faceLabels.inLabel]);
@@ -822,6 +826,9 @@ const offlineUI = createOfflineUI({
     const customBooks = state.books.filter((b) => !b.file);
     state.books = [...manifest.books, ...customBooks];
     if (Array.isArray(manifest.groups)) state.groups = manifest.groups;
+    for (const key of [...state.loaded.keys()]) {
+      if (state.books.some((b) => b.id === key && b.file)) state.loaded.delete(key);
+    }
   },
   toast,
 });
@@ -1022,8 +1029,7 @@ $('csv-file').addEventListener('change', async (e) => {
   let text, puzzles;
   try {
     text = await f.text();
-    puzzles = parseCsv(text);
-    for (const p of puzzles) compile(p);
+    puzzles = parseCsv(text).map((p) => compile(p));
   } catch {
     toast('Could not read that CSV file.');
     return;

@@ -196,7 +196,7 @@
     <section class="rule-card" id="imagineLocal">
       <h3><code>imagineLocal</code></h3>
       <div class="rule-meta">Medium, cost 22–28 (dynamic)</div>
-      <p>Imagine a segment on or off at a circle or open end: one local step immediately breaks a rule.</p>
+      <p>Imagine a segment on or off at a clue or open end: one local step immediately breaks a rule.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=59"><img src="images/imagineLocal.svg" alt="imagineLocal hint example" loading="lazy"></a>
       <p class="caption">ARMORY-59 (7×7, after 13 earlier hints). Click the picture to open this puzzle in the app.</p>
       <blockquote>Hint says: "Imagine a segment at D5–D6: then the 3→ clue at B6 needs all of its remaining open segments; and finally the Castle Wall clue at B7 cannot reach 3 segments along its ray. So cross out D5–D6."</blockquote>
@@ -223,20 +223,20 @@
       <blockquote>Hint says: "If G2–H3 were Outside, the Inside region at H2–I3 would be cut off from the rest of the loop’s interior. So G2–H3 must be Inside: draw G2–G3; cross out H2–H3."</blockquote>
     </section>
 
-    <section class="rule-card" id="faceCircle">
-      <h3><code>faceCircle</code></h3>
+    <section class="rule-card" id="faceClue">
+      <h3><code>faceClue</code></h3>
       <div class="rule-meta">Hard, cost 38</div>
       <p>Advanced inside/outside shading (white-circle or Mid-loop diagonals, black 3-to-1 corners, or relative coloring) forces an edge.</p>
-      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=49"><img src="images/faceCircle.svg" alt="faceCircle hint example" loading="lazy"></a>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=49"><img src="images/faceClue.svg" alt="faceClue hint example" loading="lazy"></a>
       <p class="caption">ARMORY-49 (10×10, after 58 earlier hints). Click the picture to open this puzzle in the app.</p>
       <blockquote>Hint says: "Circle shading: crossing line B1–C1 makes B1–C2 Inside; flipping diagonally across white circle B2 makes A2–B3 Outside. That puts Outside on both sides of A2–A3, so cross out A2–A3."</blockquote>
     </section>
 
-    <section class="rule-card" id="shadeConnectCircle">
-      <h3><code>shadeConnectCircle</code></h3>
+    <section class="rule-card" id="shadeConnectClue">
+      <h3><code>shadeConnectClue</code></h3>
       <div class="rule-meta">Hard, cost 40</div>
       <p>Advanced or relative Inside/Outside shading reveals a bottleneck square or doorway that cannot split same-side regions apart.</p>
-      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=52"><img src="images/shadeConnectCircle.svg" alt="shadeConnectCircle hint example" loading="lazy"></a>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=52"><img src="images/shadeConnectClue.svg" alt="shadeConnectClue hint example" loading="lazy"></a>
       <p class="caption">ARMORY-52 (10×10, after 59 earlier hints). Click the picture to open this puzzle in the app.</p>
       <blockquote>Hint says: "Advanced shading puts the highlighted teal squares on the same side of the loop. If C1–D2 were the opposite side, E4–F5 would be cut off from the rest of its side. So C1–D2 must match the teal side: cross out C2–D2."</blockquote>
     </section>
@@ -605,7 +605,7 @@
     </section>
 
     <h2 id="variant-midloop">🎯 Mid-loop</h2>
-    <p>Every teal dot sits either on an intersection (even straight run: 2, 4, …) or on a segment midpoint (odd straight run: 1, 3, …). The single closed loop must pass <b>straight through</b> every teal dot with <b>equal straight lengths</b> on both sides up to the 90° turns at each end. Because intersection dots always go straight through, diagonal Inside/Outside shading (<a href="#faceCircle"><code>faceCircle</code></a>) also applies to them.</p>
+    <p>Every teal dot sits either on an intersection (even straight run: 2, 4, …) or on a segment midpoint (odd straight run: 1, 3, …). The single closed loop must pass <b>straight through</b> every teal dot with <b>equal straight lengths</b> on both sides up to the 90° turns at each end. Because intersection dots always go straight through, diagonal Inside/Outside shading (<a href="#faceClue"><code>faceClue</code></a>) also applies to them.</p>
 
     <section class="rule-card" id="midEdgeDot">
       <h3><code>midEdgeDot</code></h3>
@@ -858,7 +858,7 @@
 
     <h2 id="variant-rules">Board modifiers &amp; Hybrids</h2>
     <h3 class="sub-heading" id="variant-swiss">🧀 Swiss cheese</h3>
-    <p>Cutout holes cannot be entered. Every enclosed hole lies entirely <b>Inside</b> or entirely <b>Outside</b> the loop (tap anywhere in a hole to shade it). All loop techniques — especially border rules, <a href="#chokepoint"><code>chokepoint</code></a>, <a href="#faceShade"><code>faceShade</code></a>, <a href="#faceCircle"><code>faceCircle</code></a>, and <a href="#faceSlither"><code>faceSlither</code></a> — work naturally around and across interior holes.</p>
+    <p>Cutout holes cannot be entered. Every enclosed hole lies entirely <b>Inside</b> or entirely <b>Outside</b> the loop (tap anywhere in a hole to shade it). All loop techniques — especially border rules, <a href="#chokepoint"><code>chokepoint</code></a>, <a href="#faceShade"><code>faceShade</code></a>, <a href="#faceClue"><code>faceClue</code></a>, and <a href="#faceSlither"><code>faceSlither</code></a> — work naturally around and across interior holes.</p>
     <h3 class="sub-heading" id="hybrids">🔀 Hybrids</h3>
     <p>In <b>Hybrids</b> books, two clue families (Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, and Hamilton cycle in pairs) share one single closed loop, and every puzzle is verified to genuinely require both rule sets. Inside/Outside shading, Castle Wall rays, Corral sightlines, and Mid-loop constraints automatically combine across clue families, and the Hint button also knows these dedicated cross-family deductions:</p>
     

@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { compile, parseCsv, colName, edgeCells } from '../js/logic.js';
 import { VARIANTS_CANONICAL } from '../js/variants/index.js';
+import { isPlainVoidCell, hasPlainVoids as hasPlainVoidsOf } from '../js/constants.js';
 import { tilesOutlinePath } from '../js/board.js';
 import { describeMarks } from '../js/explain.js';
 import { repoRoot } from './_cli.mjs';
@@ -60,10 +61,9 @@ for (const ex of examples) {
     return [ix(a), iy(a), ix(b), iy(b)];
   };
 
-  const hasPlainVoids = Boolean(P.voids && P.voids.length > 0);
-  const isPlainVoid = (u) => P.isVoid[u] && !(P.hasCastle && P.castleAtCell[u] >= 0);
+  const hasPlainVoids = hasPlainVoidsOf(P);
   let g = hasPlainVoids
-    ? `<path fill="#ffffff" fill-rule="evenodd" stroke="#e0e0e0" stroke-width="1.5" d="${tilesOutlinePath(P.rows, P.cols, (r, c) => !isPlainVoid(r * P.cols + c), PAD - S / 2, PAD - S / 2, S, S, 8)}"/>`
+    ? `<path fill="#ffffff" fill-rule="evenodd" stroke="#e0e0e0" stroke-width="1.5" d="${tilesOutlinePath(P.rows, P.cols, (r, c) => !isPlainVoidCell(P, r * P.cols + c), PAD - S / 2, PAD - S / 2, S, S, 8)}"/>`
     : `<rect x="1" y="1" width="${innerW - 2}" height="${innerH - 2}" rx="8" fill="#ffffff" stroke="#e0e0e0" stroke-width="1.5"/>`;
 
   // Dual-face Inside/Outside hint shading (for faceParity)

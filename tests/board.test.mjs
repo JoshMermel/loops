@@ -645,7 +645,7 @@ test('Board pointer gestures handle edge taps, face drags, gray taps, multi-touc
     listeners.get('pointermove')(pt(0.5 * S, 0.5 * S));
     assert.equal(mockLayers.get('face-hover').children.length, 1);
     listeners.get('pointermove')(pt(1 * S, 1 * S));
-    assert.ok(mockLayers.get('top-hover').children.some((n) => n.attrs.class === 'pearl-hover'));
+    assert.ok(mockLayers.get('top-hover').children.some((n) => n.attrs.class === 'circle-hover'));
     listeners.get('pointermove')(pt(0, 0));
     assert.ok(mockLayers.get('top-hover').children.some((n) => n.attrs.class === 'line-end'));
     listeners.get('pointerleave')();

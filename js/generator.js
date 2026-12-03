@@ -7,6 +7,7 @@
 //   * js/gen/midloop.js     — Mid-loop & Mid-loop hybrids
 //   * js/gen/castlewall.js  — Castle Wall & Castle Wall hybrids
 //   * js/gen/corral.js      — Corral & Corral hybrids
+//   * js/gen/myopia.js      — Myopia & Myopia hybrids
 import { TIERS } from './rating.js';
 import { makeRng, swissCheeseVoids } from './gen/core.js';
 import {
@@ -36,6 +37,12 @@ const STYLE_DISPATCH = [
   { styles: MYOPIA_STYLES, run: generateMyopiaPuzzle },
 ];
 
+export const ALL_STYLES = new Set([
+  'balanced', 'white', 'black', 'sparse', 'gray-mixed', 'gray-all',
+  'shaped', 'swiss-cheese',
+  ...STYLE_DISPATCH.flatMap((entry) => [...entry.styles]),
+]);
+
 /**
  * Generate one verified, rated single-loop puzzle.
  * Options:
@@ -43,7 +50,7 @@ const STYLE_DISPATCH = [
  *   seed                 PRNG seed (or pass `rng` directly)
  *   style                'balanced' | 'white' | 'black' | 'sparse' | 'gray-mixed' | 'gray-all'
  *                        | 'full-*' | 'shaped' | 'swiss-cheese'
- *                        | 'slither*' | 'midloop*' | 'castle*' | 'corral*'
+ *                        | 'slither*' | 'midloop*' | 'castle*' | 'corral*' | 'myopia*'
  *   voids                optional explicit array of `{ r, c }` cutout voids
  *   layout               clue filter or geometric pattern mask name (default 'none')
  *   minFill              minimum loop fill fraction (e.g. 1.0 for Full board)
@@ -74,7 +81,7 @@ export function generatePuzzle({
   budgetMs = null,
   maxAttempts = Infinity,
   verifyMaxNodes = 500000,
-  name = `masyu_${cols}x${rows}_${seed}`,
+  name = `loop_${cols}x${rows}_${seed}`,
 } = {}) {
   const rand = rng || makeRng(seed);
   const hasMaxAttempts = Number.isFinite(maxAttempts) && maxAttempts > 0;

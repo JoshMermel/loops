@@ -4,8 +4,8 @@ import { rate, solvedByRules, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
 import {
   shuffle, randomLoop, randomSymmetricLoop, allowedClues, allowedSlither, allowedMidloop,
   BEGINNER_UPTO, MEDIUM_UPTO, swissCheeseVoids, randomShapedLoop,
-  solvedByPropagate, hasSecondSolution, binarySearchMaxWithin,
-  verifyUniqueSolution, attachPuzzleMeta,
+  solvedByPropagate, checkHybridNecessity, binarySearchMaxWithin,
+  rateMatchesTarget, verifyUniqueSolution, attachPuzzleMeta,
 } from './core.js';
 
 export const CASTLE_STYLES = new Set([
@@ -848,7 +848,6 @@ export function generateCastlePuzzle({
           while (cursor > target) { cursor--; pass2Log[cursor].undo(); }
           while (cursor < target) { pass2Log[cursor].undo = applyAct(pass2Log[cursor].act); cursor++; }
         };
-        let lo = 0, hi = pass2Log.length;
         let bestK = -1, bestRated = null;
         if (r1Pre && isWithin(r1Pre)) { bestK = 0; bestRated = r1Pre; }
         else {
@@ -923,14 +922,7 @@ export function generateCastlePuzzle({
     if (P.castle.some((cw) => (cw.wall === 'G' && (!cw.dir || cw.isExterior)) || (cw.wall === 'B' && !cw.dir && cw.isExterior))) continue;
 
     let rated = cachedRated || rate(P);
-    if (wantUnsolved) {
-      if (rated.solved) continue;
-    } else if (!rated.solved) {
-      if (!allowUnsolved) continue;
-    } else {
-      if (TIERS.indexOf(rated.tier) > maxTierIdx) continue;
-      if (targetTier && rated.tier !== targetTier) continue;
-    }
+    if (!rateMatchesTarget(rated, { wantUnsolved, allowUnsolved, maxTierIdx, targetTier })) continue;
 
     // Tier-preserving redundant-number stripping pass: turn interior W/B arrows into bare walls
     // whenever removing the number preserves uniqueness and does not raise the puzzle's tier.
@@ -1002,21 +994,8 @@ export function generateCastlePuzzle({
     const sol = verifyUniqueSolution(P, verifyMaxNodes, provedSol);
     if (!sol) continue;
 
-    // Hybrid necessity checks (keeping blocked tiles as plain voids when testing the other family alone!)
-    const plainVoids = fin.castle.map(({ r, c }) => ({ r, c }));
-    if (isMasyu) {
-      if (!hasSecondSolution(compileC(fin.castle, [], [], [], { name: `${name}_cw` }), rand)) continue;
-      if (!hasSecondSolution(compileC([], fin.clues, [], [], { name: `${name}_ms`, voids: plainVoids }), rand)) continue;
-    } else if (isSlither) {
-      if (!hasSecondSolution(compileC(fin.castle, [], [], [], { name: `${name}_cw` }), rand)) continue;
-      if (!hasSecondSolution(compileC([], [], fin.slither, [], { name: `${name}_sl`, voids: plainVoids }), rand)) continue;
-    } else if (isMidloop) {
-      if (!hasSecondSolution(compileC(fin.castle, [], [], [], { name: `${name}_cw` }), rand)) continue;
-      if (!hasSecondSolution(compileC([], [], [], fin.midloop, { name: `${name}_ml`, voids: plainVoids }), rand)) continue;
-    } else if (isFull) {
-      if (!hasSecondSolution(compileC(fin.castle, [], [], [], { name: `${name}_nf`, fullBoard: false }), rand)) continue;
-      if (!hasSecondSolution(compileC([], [], [], [], { name: `${name}_cw_voids`, voids: plainVoids }), rand)) continue;
-    }
+    // Hybrid & full-board necessity checks (keeping blocked tiles as plain voids when testing the other family alone)
+    if (!checkHybridNecessity(P, rand)) continue;
 
     return attachPuzzleMeta(P, sol, rated);
   }

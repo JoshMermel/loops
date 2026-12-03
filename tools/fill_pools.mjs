@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// Multi-core pool filler for Masyu using worker_threads.
+// Multi-core pool filler for Loops using worker_threads.
 // Supports both single-tier jobs and streaming multi-bucket jobs with score bands & Expert+.
 // Independently verifies every puzzle (valid solution, exact uniqueness, human-rated) before storing.
 //
 // Usage:
 //   node tools/fill_pools.mjs [--workers 9] [--only groupName] [--pool pool1,pool2] [--max-budget sec] [--skip-expert-plus]
 //
-// Groups: core | giants | bonus | bonus-cookie | bonus-gray | full-board | swiss | slither | slither-classic | midloop | midloop-classic | midloop-bonus | slither-hybrid-grow | gray-hybrid-token | castle-hybrids | castle-classic | castle-bonus | corral-intro | corral-hybrids | corral-classic | myopia-classic | myopia-hybrids | variants-token | intro-extra | bonus-patterns | bonus-finales | all (default: all)
+// Groups: core | giants | bonus | bonus-cookie | bonus-gray | full-board | uchisoto | swiss | slither | slither-classic | midloop | midloop-classic | midloop-bonus | slither-hybrid-grow | gray-hybrid-token | castle-hybrids | castle-classic | castle-bonus | corral-intro | corral-hybrids | corral-classic | myopia-intro | myopia-classic | myopia-bonus | myopia-hybrids | variants-token | intro-extra | bonus-patterns | bonus-finales | all (default: all)
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -807,6 +807,9 @@ if (!isMainThread) {
       buckets: { Beginner: { need: 505 }, Medium: { need: 505 }, Hard: { need: 505 }, Expert: { need: 505 } },
       budgetSec: 1800, perPuzzleMs: 30000,
     },
+    // ---- Myopia intro (100) + Classic + Bonus tasting books + Hybrids
+    { group: 'myopia-intro', pool: 'intro_myopia_6x6', cols: 6, rows: 6, style: 'myopia', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 6000 },
+    { group: 'myopia-intro', pool: 'intro_myopia_7x7', cols: 7, rows: 7, style: 'myopia', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 8000 },
     {
       group: 'myopia-classic', pool: 'myopia_8x8', cols: 8, rows: 8, style: 'myopia',
       buckets: { Beginner: { need: 505 }, Medium: { need: 505 }, Hard: { need: 505 }, Expert: { need: 505 } },
@@ -856,6 +859,31 @@ if (!isMainThread) {
       group: 'myopia-hybrids', pool: 'hybrid_myopia_full_8x8', cols: 8, rows: 8, style: 'myopia-full',
       buckets: { Beginner: { need: 52 }, Medium: { need: 204 }, Hard: { need: 204 }, Expert: { need: 52 } },
       budgetSec: 360, perPuzzleMs: 15000,
+    },
+    {
+      group: 'myopia-bonus', pool: 'myopia_1arrow_8x8', cols: 8, rows: 8, style: 'myopia-1arrow',
+      buckets: { Beginner: { need: 6 }, Medium: { need: 10 }, Hard: { need: 10 }, Expert: { need: 6 } },
+      budgetSec: 180, perPuzzleMs: 12000,
+    },
+    {
+      group: 'myopia-bonus', pool: 'myopia_ties_8x8', cols: 8, rows: 8, style: 'myopia-ties',
+      buckets: { Beginner: { need: 6 }, Medium: { need: 10 }, Hard: { need: 10 }, Expert: { need: 6 } },
+      budgetSec: 180, perPuzzleMs: 12000,
+    },
+    {
+      group: 'myopia-bonus', pool: 'myopia_sym_8x8', cols: 8, rows: 8, style: 'myopia', layout: 'rot180',
+      buckets: { Beginner: { need: 6 }, Medium: { need: 10 }, Hard: { need: 10 }, Expert: { need: 6 } },
+      budgetSec: 180, perPuzzleMs: 12000,
+    },
+    {
+      group: 'myopia-bonus', pool: 'myopia_sky_6x18', cols: 6, rows: 18, style: 'myopia',
+      buckets: { Beginner: { need: 6 }, Medium: { need: 10 }, Hard: { need: 10 }, Expert: { need: 6 } },
+      budgetSec: 240, perPuzzleMs: 18000,
+    },
+    {
+      group: 'myopia-bonus', pool: 'myopia_swiss_10x10', cols: 10, rows: 10, style: 'myopia-swiss',
+      buckets: { Beginner: { need: 6 }, Medium: { need: 10 }, Hard: { need: 10 }, Expert: { need: 6 } },
+      budgetSec: 240, perPuzzleMs: 15000,
     },
   ];
 
@@ -970,11 +998,18 @@ if (!isMainThread) {
       }));
     }
 
+    let failed = false;
     try {
       await Promise.all(donePromises);
+    } catch (err) {
+      failed = true;
+      throw err;
     } finally {
       for (const w of workers) {
-        try { w.postMessage({ stop: true }); } catch { /* ignore */ }
+        try {
+          if (failed) w.terminate();
+          else w.postMessage({ stop: true });
+        } catch { /* ignore */ }
       }
       flush();
     }

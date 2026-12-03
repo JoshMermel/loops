@@ -147,7 +147,7 @@ Closing two active corners of a 2×2 square cannot seal off both escapes of an o
 
 *Medium, cost 22–28 (dynamic)*
 
-Imagine a segment on or off at a circle or open end: one local step immediately breaks a rule.
+Imagine a segment on or off at a clue or open end: one local step immediately breaks a rule.
 
 <a href="../index.html?book=armory&puzzle=59"><img src="images/imagineLocal.svg" width="480" alt="imagineLocal hint example"></a>
 
@@ -189,13 +189,13 @@ An Inside/Outside shading bottleneck cannot trap an Outside pocket away from the
 
 ---
 
-#### faceCircle
+#### faceClue
 
 *Hard, cost 38*
 
 Advanced inside/outside shading (white-circle or Mid-loop diagonals, black 3-to-1 corners, or relative coloring) forces an edge.
 
-<a href="../index.html?book=armory&puzzle=49"><img src="images/faceCircle.svg" width="480" alt="faceCircle hint example"></a>
+<a href="../index.html?book=armory&puzzle=49"><img src="images/faceClue.svg" width="480" alt="faceClue hint example"></a>
 
 *ARMORY-49 (10×10, after 58 earlier hints). Click the picture to open this puzzle in the app.*
 
@@ -203,13 +203,13 @@ Advanced inside/outside shading (white-circle or Mid-loop diagonals, black 3-to-
 
 ---
 
-#### shadeConnectCircle
+#### shadeConnectClue
 
 *Hard, cost 40*
 
 Advanced or relative Inside/Outside shading reveals a bottleneck square or doorway that cannot split same-side regions apart.
 
-<a href="../index.html?book=armory&puzzle=52"><img src="images/shadeConnectCircle.svg" width="480" alt="shadeConnectCircle hint example"></a>
+<a href="../index.html?book=armory&puzzle=52"><img src="images/shadeConnectClue.svg" width="480" alt="shadeConnectClue hint example"></a>
 
 *ARMORY-52 (10×10, after 59 earlier hints). Click the picture to open this puzzle in the app.*
 
@@ -775,7 +775,7 @@ Inside/outside shading around numbered Slitherlink squares (and circles on hybri
 
 ## Mid-loop
 
-Every teal dot sits either on an intersection (even straight run: 2, 4, …) or on a segment midpoint (odd straight run: 1, 3, …). The single closed loop must pass **straight through** every teal dot with **equal straight lengths** on both sides up to the 90° turns at each end. Because intersection dots always go straight through, diagonal Inside/Outside shading (`faceCircle`) also applies to them.
+Every teal dot sits either on an intersection (even straight run: 2, 4, …) or on a segment midpoint (odd straight run: 1, 3, …). The single closed loop must pass **straight through** every teal dot with **equal straight lengths** on both sides up to the 90° turns at each end. Because intersection dots always go straight through, diagonal Inside/Outside shading (`faceClue`) also applies to them.
 
 ### midEdgeDot
 
@@ -1165,7 +1165,7 @@ Checkerboard light/dark dot counts in a full-board region force its exit segment
 
 ### Swiss cheese
 
-Cutout holes cannot be entered. Every enclosed hole lies entirely **Inside** or entirely **Outside** the loop (tap anywhere in a hole to shade it). All loop techniques — especially border rules, `chokepoint`, `faceShade`, `faceCircle`, and `faceSlither` — work naturally around and across interior holes.
+Cutout holes cannot be entered. Every enclosed hole lies entirely **Inside** or entirely **Outside** the loop (tap anywhere in a hole to shade it). All loop techniques — especially border rules, `chokepoint`, `faceShade`, `faceClue`, and `faceSlither` — work naturally around and across interior holes.
 
 ### Hybrids
 

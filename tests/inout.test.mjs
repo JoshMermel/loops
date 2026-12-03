@@ -275,3 +275,33 @@ test('generatePuzzle full-uchisoto produces unique, sound, hint-solvable puzzles
   }
   assert.equal(propagate(P, st0), true);
 });
+
+test('IN/OUT parity and live error highlights unify interior plain-void holes via faceRep', () => {
+  // 5x5 board with interior void at (2,2) merges dual faces (1,1),(1,2),(2,1),(2,2) into one hole.
+  // Placing IN at (0,1) above the hole and OUT at (2,3) right of the hole: crossing out the shared
+  // edges from both clues into the hole forces the single hole to be both IN and OUT.
+  const P = compile({
+    name: 'io_hole_rep',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    voids: [{ r: 2, c: 2 }],
+    inout: [{ r: 0, c: 1, side: 'I' }, { r: 2, c: 3, side: 'O' }],
+  });
+  const eTopHole = P.faceEdges[(0 * 4 + 1) * 4 + 2];   // shared edge between (0,1) and hole face (1,1)
+  const eRightHole = P.faceEdges[(2 * 4 + 3) * 4 + 3]; // shared edge between (2,3) and hole face (2,2)
+  assert.ok(eTopHole >= 0 && eRightHole >= 0);
+
+  // Solver parity must detect the contradiction across the unified hole
+  const st = initialState(P);
+  st.e[eTopHole] = E_OFF;
+  st.e[eRightHole] = E_OFF;
+  assert.equal(propagate(P, st), false, 'propagate must flag IN/OUT conflict bridged by an interior hole');
+
+  // Live error highlights must also flag both IN/OUT clues as bad
+  const edges = new Uint8Array(P.numEdges);
+  edges[eTopHole] = 2;
+  edges[eRightHole] = 2;
+  const states = inoutStates(P, { edges });
+  assert.deepEqual(states, ['bad', 'bad']);
+});

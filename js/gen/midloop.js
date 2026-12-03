@@ -2,10 +2,10 @@
 import { compile, solve } from '../logic.js';
 import { rate, solvedByRules, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
 import {
-  shuffle, randomLoop, randomSymmetricLoop, allowedClues, allowedSlither, allowedMidloop, clueOrbitKeys,
+  shuffle, randomLoop, randomSymmetricLoop, allowedClues, allowedSlither, allowedMidloop, clueOrbitKeys, faceOrbitKeys,
   BEGINNER_UPTO, MEDIUM_UPTO, isImpossibleSymFull, sampleSymmetricFullLoop,
   swissCheeseVoids, randomShapedLoop,
-  solvedByPropagate, hasSecondSolution, binarySearchMaxWithin,
+  solvedByPropagate, checkHybridNecessity, binarySearchMaxWithin,
   rateMatchesTarget, verifyUniqueSolution, attachPuzzleMeta,
 } from './core.js';
 
@@ -85,13 +85,6 @@ export function generateMidloopPuzzle({
       d2 = dir === 'H' ? 'V' : dir === 'V' ? 'H' : 'C';
     }
     const k1 = midKey(r2, c2, d2);
-    return k1 === k0 ? [k0] : [k0, k1];
-  };
-  const faceOrbitKeys = (r, c) => {
-    if (!symLayout) return [r * fc + c];
-    const r2 = symLayout === 'rot180' ? fr - 1 - r : symLayout === 'mirror' ? r : c;
-    const c2 = symLayout === 'rot180' ? fc - 1 - c : symLayout === 'mirror' ? fc - 1 - c : r;
-    const k0 = r * fc + c, k1 = r2 * fc + c2;
     return k1 === k0 ? [k0] : [k0, k1];
   };
 
@@ -264,7 +257,7 @@ export function generateMidloopPuzzle({
       for (let i = 0; i < sLen; i++) {
         const idx = cLen + i;
         if (usedS.has(idx)) continue;
-        const orb = faceOrbitKeys(slitherInit[i].r, slitherInit[i].c)
+        const orb = faceOrbitKeys(symLayout, fr, fc, slitherInit[i].r, slitherInit[i].c)
           .map((k) => sByKey.get(k))
           .filter((x) => x !== undefined);
         for (const x of orb) usedS.add(x);
@@ -435,16 +428,8 @@ export function generateMidloopPuzzle({
     const sol = verifyUniqueSolution(P, verifyMaxNodes);
     if (!sol) continue;
 
-    // Hybrid necessity checks
-    if (isMasyu) {
-      if (!hasSecondSolution(compileM([], [], fin.midloop, { name: `${name}_ml` }), rand)) continue;
-      if (!hasSecondSolution(compileM(fin.clues, [], [], { name: `${name}_ms` }), rand)) continue;
-    } else if (isSlither) {
-      if (!hasSecondSolution(compileM([], [], fin.midloop, { name: `${name}_ml` }), rand)) continue;
-      if (!hasSecondSolution(compileM([], fin.slither, [], { name: `${name}_sl` }), rand)) continue;
-    } else if (isFull) {
-      if (!hasSecondSolution(compileM([], [], fin.midloop, { name: `${name}_nf`, fullBoard: false }), rand)) continue;
-    }
+    // Hybrid & full-board necessity checks
+    if (!checkHybridNecessity(P, rand)) continue;
 
     return attachPuzzleMeta(P, sol, rated);
   }

@@ -133,7 +133,7 @@ test('imagine explanation describes the chain of consequences, not just the verd
     assert.ok(exp.text.startsWith('Imagine '), `unexpected imagine text on ${raw.name}: ${exp.text}`);
     assert.ok(exp.text.includes('So '), `missing verdict on ${raw.name}: ${exp.text}`);
     assert.ok(exp.text.length > 40);
-    assert.ok(!/\b(faceShade|faceCircle|whiteStraight|blackWall|forcedExits)\b/.test(exp.text), `leaked rule id: ${exp.text}`);
+    assert.ok(!/\b(faceShade|faceClue|whiteStraight|blackWall|forcedExits)\b/.test(exp.text), `leaked rule id: ${exp.text}`);
     checkedImagine++;
   }
   assert.ok(checkedImagine >= 3, `expected >= 3 imagine puzzles in armory, checked ${checkedImagine}`);
@@ -153,7 +153,7 @@ test('imagine explanation describes the chain of consequences, not just the verd
   assert.ok(txt.includes('label C3 black'));
 });
 
-test('faceCircle and faceShade explanations include shading text and Inside/Outside face overlays', () => {
+test('faceClue and faceShade explanations include shading text and Inside/Outside face overlays', () => {
   const P = compile({
     name: 'fp_exp', rows: 5, cols: 5,
     clues: [{ r: 0, c: 2, t: 'W' }, { r: 1, c: 1, t: 'W' }],
@@ -164,7 +164,7 @@ test('faceCircle and faceShade explanations include shading text and Inside/Outs
   st.e[P.ed[(0 * 5 + 2) * 4 + 1]] = E_ON;
   st.e[P.ed[(0 * 5 + 2) * 4 + 3]] = E_ON;
   const step = nextSteps(P, st);
-  assert.equal(step.rule, 'faceCircle');
+  assert.equal(step.rule, 'faceClue');
   const exp = explainStep(P, { rule: step.rule, tier: step.tier, weight: step.weight, sets: step.firings[0].sets, info: step.firings[0].info }, st);
   assert.ok(exp.text.includes('Circle shading'), `unexpected text: ${exp.text}`);
   assert.ok(exp.faces && (exp.faces.in.length > 0 || exp.faces.out.length > 0));
@@ -292,9 +292,9 @@ test('describeChainStep handles samePathExits & closingCell, and non-armory / un
     assert.ok(Object.values(exp.nudgeRoles).some((arr) => arr.length > 0), `empty nudgeRoles for ${step.rule}`);
   }
 
-  // Unanchored faceCircle with empty clues must not mention "highlighted circles"
+  // Unanchored faceClue with empty clues must not mention "highlighted circles"
   const fc = explainStep(P, {
-    rule: 'faceCircle', tier: 'Hard', weight: 32,
+    rule: 'faceClue', tier: 'Hard', weight: 32,
     sets: [['e', e0, E_OFF]],
     info: { edge: e0, val: E_OFF, fA: 0, fB: 1, parA: 1, parB: 1, anchored: false, clues: [], chains: [], hops: 1, facesIn: [0, 1], facesOut: [] },
   });
@@ -396,9 +396,13 @@ test('gray pearl hints: end-to-end solving, wrong manual gray label detection, a
   assert.equal(hWrong.kind, 'wrong');
   assert.deepEqual(hWrong.wrongClues, [0]);
 
-  // If marked autoG=1 without wrong edges, checkMarksAgainstSolution skips autoG (manual labels only)
+  // If marked autoG=1 without wrong edges, checkMarksAgainstSolution skips autoG (manual labels only),
+  // while computeHint still flags the stale wrong autoG so the player is not misled.
   m1.autoG[0] = 1;
   assert.equal(checkMarksAgainstSolution(P1, m1).wrongClues.length, 0);
+  const hAutoWrong = computeHint(P1, m1);
+  assert.equal(hAutoWrong.kind, 'wrong');
+  assert.deepEqual(hAutoWrong.wrongClues, [0]);
 
   // 2. Explanations and non-spoiling nudges for gray rules and gray imagine hypothesis
   const Pg = compile({

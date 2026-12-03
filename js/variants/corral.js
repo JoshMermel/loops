@@ -11,11 +11,8 @@
 // Works standalone or composed with Masyu, Slitherlink, Mid-loop, Castle Wall, Hamilton cycle,
 // givens, and Swiss cheese voids.
 
-const UNKNOWN = 0, OFF = 1, LOOP = 2;
-const E_UNKNOWN = 0, E_ON = 1, E_OFF = 2;
-const DR = [-1, 0, 1, 0];
-const DC = [0, 1, 0, -1];
-const DIR_WORD = ['up', 'right', 'down', 'left'];
+import { UNKNOWN, OFF, LOOP, E_UNKNOWN, E_ON, E_OFF, DR, DC, DIR_WORD } from '../constants.js';
+import { canonFaceOf, getDualEdges, isClosedLoopMarks, solveLiveParity } from '../dual.js';
 
 // Reusable scratch buffers for zero-allocation BFS, parity union-find, ray stats, and live states
 let scratchOut = new Uint8Array(0);
@@ -88,17 +85,6 @@ export function setCorralParityBase(snap) {
   activeCorralBaseSnap = snap;
 }
 
-// Scratch arrays for zero-GC live corralStates CSR adjacency & BFS
-let csHead = new Int32Array(0);
-let csNext = new Int32Array(0);
-let csTo = new Int32Array(0);
-let csXor = new Uint8Array(0);
-let csCompId = new Int32Array(0);
-let csCompCol = new Int8Array(0);
-let csWant = new Uint8Array(0);
-let csCompBad = new Uint8Array(0);
-let csQ = new Int32Array(0);
-
 // Scratch arrays for corralWallCap (on-degree + clue/edge deduplication)
 let wcSeen = new Int32Array(0);
 let wcStamp = 0;
@@ -138,22 +124,6 @@ function ensureLineScratch(len) {
   slJump = new Int16Array(lineCap * 4);
   slTotMin = new Int16Array(lineCap);
   slTotMax = new Int16Array(lineCap);
-}
-
-function ensureCsScratch(V, maxHalfEdges) {
-  if (csHead.length < V) {
-    csHead = new Int32Array(V);
-    csCompId = new Int32Array(V);
-    csCompCol = new Int8Array(V);
-    csWant = new Uint8Array(V);
-    csCompBad = new Uint8Array(V);
-    csQ = new Int32Array(V);
-  }
-  if (csTo.length < maxHalfEdges) {
-    csNext = new Int32Array(maxHalfEdges);
-    csTo = new Int32Array(maxHalfEdges);
-    csXor = new Uint8Array(maxHalfEdges);
-  }
 }
 
 /** True if edge `x` lies on any Corral clue's border or sightline ray. */
@@ -340,7 +310,7 @@ export function compileCorral(P, raw) {
       for (let i = 0; i < list.length; i++) _fkData[off++] = list[i];
     }
 
-    // Precompute flat active-edge canonical dual-face pairs & static Inside/Outside anchors
+    // Reuse canonical active-edge dual-face pairs & precompute static Inside/Outside anchors
     const EXT = F;
     const faceRep = P.hasVoids ? P.faceRep : null;
     const canon = (f) => {
@@ -348,22 +318,10 @@ export function compileCorral(P, raw) {
       if (faceExt) return faceExt[f] ? EXT : faceRep[f];
       return f;
     };
-    const exList = [], faList = [], fbList = [];
-    for (let x = 0; x < numEdges; x++) {
-      if (edgeA[x] < 0) continue;
-      const cell = x >> 1;
-      const r = (cell / cols) | 0, c = cell % cols;
-      const a = (x & 1) === 0
-        ? canon(r > 0 && c < fc ? (r - 1) * fc + c : EXT)
-        : canon(r < fr && c > 0 ? r * fc + (c - 1) : EXT);
-      const b = canon(r < fr && c < fc ? r * fc + c : EXT);
-      exList.push(x);
-      faList.push(a);
-      fbList.push(b);
-    }
-    _krEdgeX = Int32Array.from(exList);
-    _krEdgeFA = Int32Array.from(faList);
-    _krEdgeFB = Int32Array.from(fbList);
+    const dual = getDualEdges(P);
+    _krEdgeX = dual.ex;
+    _krEdgeFA = dual.fa;
+    _krEdgeFB = dual.fb;
 
     const afList = [], awList = [];
     for (let k = 0; k < corral.length; k++) {
@@ -1102,6 +1060,10 @@ export function propagateCorralParity(P, st, setEdge) {
       }
     }
 
+    const clearDirty = () => {
+      for (let k = 0; k < dirtyLen; k++) propDirtyCorral[propDirtyList[k]] = 0;
+    };
+
     // 1. Force any undecided active edge whose flanking faces are now in the same parity component
     let parityChanged = false;
     for (let j = 0; j < nUnk; j++) {
@@ -1109,17 +1071,11 @@ export function propagateCorralParity(P, st, setEdge) {
       const a = fa[i], b = fb[i];
       if (compress(a) === compress(b)) {
         const want = (diff[a] ^ diff[b]) ? E_ON : E_OFF;
-        if (!setEdge(ex[i], want)) {
-          for (let k = 0; k < dirtyLen; k++) propDirtyCorral[propDirtyList[k]] = 0;
-          return false;
-        }
+        if (!setEdge(ex[i], want)) { clearDirty(); return false; }
         parityChanged = true;
       }
     }
-    if (parityChanged) {
-      for (let k = 0; k < dirtyLen; k++) propDirtyCorral[propDirtyList[k]] = 0;
-      return true;
-    }
+    if (parityChanged) { clearDirty(); return true; }
 
     // 2. Ray stats: update outMask incrementally if EXT changed, marking only newly-Outside ray clues dirty!
     let outMask = snap.outMask;
@@ -1147,53 +1103,15 @@ export function propagateCorralParity(P, st, setEdge) {
     }
     if (dirtyLen === 0) return true;
 
-    const corral = P.corral;
     ensurePropClueScratch(K);
     propMin.set(snap.propMin);
     propMax.set(snap.propMax);
     propJump.set(snap.propJump);
     propTotMin.set(snap.propTotMin);
     propTotMax.set(snap.propTotMax);
-    let boundChanged = false;
-    for (let k = 0; k < dirtyLen; k++) {
-      const ci = propDirtyList[k];
-      const kr = corral[ci];
-      const rs = fillStatsSlot(kr, e, outMask, propMin, propMax, propJump, propTotMin, propTotMax, ci);
-      if (rs.totalMin > kr.n || rs.totalMax < kr.n) {
-        for (let t = 0; t < dirtyLen; t++) propDirtyCorral[propDirtyList[t]] = 0;
-        return false;
-      }
-      const minV = rs.minV, maxV = rs.maxV, totalMax = rs.totalMax;
-      for (let d = 0; d < 4; d++) {
-        const need = kr.n - (totalMax - maxV[d]);
-        if (need > minV[d]) {
-          const ray = kr.rays[d];
-          for (let i = 0; i < need; i++) {
-            const x = ray[i];
-            if (x < 0) continue;
-            if (e[x] === E_ON) {
-              for (let t = 0; t < dirtyLen; t++) propDirtyCorral[propDirtyList[t]] = 0;
-              return false;
-            }
-            if (e[x] === E_UNKNOWN) {
-              if (!setEdge(x, E_OFF)) {
-                for (let t = 0; t < dirtyLen; t++) propDirtyCorral[propDirtyList[t]] = 0;
-                return false;
-              }
-              boundChanged = true;
-            }
-          }
-        }
-      }
-    }
-    if (boundChanged) {
-      for (let k = 0; k < dirtyLen; k++) propDirtyCorral[propDirtyList[k]] = 0;
-      return true;
-    }
-    const okSL = scanSameLineCorral(P, e, outMask, propDirtyCorral, (x, val) => setEdge(x, val), true);
-    const okSep = okSL && scanSeparateCorral(P, e, outMask, propDirtyCorral, (x, val) => setEdge(x, val), true);
-    for (let k = 0; k < dirtyLen; k++) propDirtyCorral[propDirtyList[k]] = 0;
-    return okSep;
+    const okTail = propagateCorralRayTail(P, e, outMask, propDirtyList, dirtyLen, propDirtyCorral, setEdge);
+    clearDirty();
+    return okTail;
   }
 
   const bp = buildBasicParity(P, e, true, true);
@@ -1215,12 +1133,17 @@ export function propagateCorralParity(P, st, setEdge) {
   }
   if (parityChanged) return true; // let cheap local worklist drain before scanning rays
 
-  // 2. Single-pass rayStats into propMin/Max/Jump + parity-tightened sightline bounds
-  const corral = P.corral;
-  const K = corral.length;
+  const K = P.corral.length;
   ensurePropClueScratch(K);
+  return propagateCorralRayTail(P, e, outMask, null, K, null, setEdge);
+}
+
+/** Shared Pass 2-4 tail for `propagateCorralParity` (full scan when `dirtyList === null`, else dirty subset). */
+function propagateCorralRayTail(P, e, outMask, dirtyList, count, dirtyMask, setEdge) {
+  const corral = P.corral;
   let boundChanged = false;
-  for (let ci = 0; ci < K; ci++) {
+  for (let k = 0; k < count; k++) {
+    const ci = dirtyList ? dirtyList[k] : k;
     const kr = corral[ci];
     const rs = fillStatsSlot(kr, e, outMask, propMin, propMax, propJump, propTotMin, propTotMax, ci);
     if (rs.totalMin > kr.n || rs.totalMax < kr.n) return false;
@@ -1242,13 +1165,8 @@ export function propagateCorralParity(P, st, setEdge) {
     }
   }
   if (boundChanged) return true;
-
-  // 3. Aligned E_OFF-connected clues along rows & columns (reusing propMin/Max/Jump)
-  if (!scanSameLineCorral(P, e, outMask, null, (x, val) => setEdge(x, val), true)) return false;
-
-  // 4. Incompatible collinear clue separation bounds (reusing propMin/Max/TotMax)
-  if (!scanSeparateCorral(P, e, outMask, null, (x, val) => setEdge(x, val), true)) return false;
-
+  if (!scanSameLineCorral(P, e, outMask, dirtyMask, (x, val) => setEdge(x, val), true)) return false;
+  if (!scanSeparateCorral(P, e, outMask, dirtyMask, (x, val) => setEdge(x, val), true)) return false;
   return true;
 }
 
@@ -1262,69 +1180,15 @@ export function propagateCorralParity(P, st, setEdge) {
 export function corralStates(P, marks) {
   if (!P.hasCorral) return [];
   const e = marks.edges; // 0 empty, 1 segment, 2 cross (matches E_UNKNOWN=0, E_ON=1, E_OFF=2)
-  const fr = P.rows - 1, fc = P.cols - 1, F = fr * fc, EXT = F, V = F + 1;
-  const ex = P._krEdgeX, fa = P._krEdgeFA, fb = P._krEdgeFB;
-  const nEdges = ex.length;
-  ensureCsScratch(V, nEdges * 2);
+  const fr = P.rows - 1, fc = P.cols - 1, F = fr * fc;
 
-  const head = csHead, next = csNext, to = csTo, xorArr = csXor;
-  const compId = csCompId, compCol = csCompCol, want = csWant, compBad = csCompBad, q = csQ;
-  head.fill(-1, 0, V);
-  compId.fill(-1, 0, V);
-  compCol.fill(-1, 0, V);
-  want.fill(0, 0, V);
-
-  let ptr = 0;
-  for (let i = 0; i < nEdges; i++) {
-    const ev = e[ex[i]];
-    if (ev !== 1 && ev !== 2) continue;
-    const a = fa[i], b = fb[i], x = ev === 1 ? 1 : 0;
-    to[ptr] = b; xorArr[ptr] = x; next[ptr] = head[a]; head[a] = ptr++;
-    to[ptr] = a; xorArr[ptr] = x; next[ptr] = head[b]; head[b] = ptr++;
-  }
-
-  // Anchor bitmask: bit 0 = wants Outside (EXT / Black Castle), bit 1 = wants Inside (Corral / White Castle)
-  want[EXT] |= 1;
-  const af = P._krAnchorF, aw = P._krAnchorWant;
-  for (let k = 0; k < af.length; k++) want[af[k]] |= (aw[k] ? 2 : 1);
-
-  let nComp = 0;
-  for (let s = 0; s < V; s++) {
-    if (compId[s] >= 0) continue;
-    const cid = nComp++;
-    compId[s] = cid;
-    compCol[s] = 0;
-    let bad = 0;
-    let s0w0 = false, s0w1 = false, s1w0 = false, s1w1 = false;
-    let qh = 0, qt = 0;
-    q[qt++] = s;
-    while (qh < qt) {
-      const u = q[qh++];
-      const cu = compCol[u];
-      const wu = want[u];
-      if (wu & 1) { if (cu === 0) s0w0 = true; else s1w0 = true; }
-      if (wu & 2) { if (cu === 0) s0w1 = true; else s1w1 = true; }
-      for (let ei = head[u]; ei >= 0; ei = next[ei]) {
-        const v = to[ei];
-        const cv = cu ^ xorArr[ei];
-        if (compId[v] < 0) { compId[v] = cid; compCol[v] = cv; q[qt++] = v; }
-        else if (compCol[v] !== cv) bad = 1;
-      }
-    }
-    const okNormal = !s0w1 && !s1w0;
-    const okFlipped = !s0w0 && !s1w1;
-    if (!okNormal && !okFlipped) bad = 1;
-    compBad[cid] = bad;
-  }
+  const { compId, compCol, compBad, extCid, extColor } = solveLiveParity(P, e, (want) => {
+    const af = P._krAnchorF, aw = P._krAnchorWant;
+    for (let k = 0; k < af.length; k++) want[af[k]] |= (aw[k] ? 2 : 1);
+  });
 
   const faceExt = P.hasVoids ? P.faceExterior : null;
   const faceRep = P.hasVoids ? P.faceRep : null;
-  const canon = faceExt
-    ? (f) => (f < 0 || f >= F ? EXT : (faceExt[f] ? EXT : faceRep[f]))
-    : (f) => (f < 0 || f >= F ? EXT : f);
-
-  const extCid = compId[EXT];
-  const extColor = compCol[EXT];
   let outMask = null;
   if (!compBad[extCid]) {
     if (scratchOutMask.length < F) scratchOutMask = new Uint8Array(F);
@@ -1349,7 +1213,7 @@ export function corralStates(P, marks) {
 
   for (let ci = 0; ci < corral.length; ci++) {
     const kr = corral[ci];
-    if (compBad[compId[canon(kr.f)]]) { out[ci] = 'bad'; continue; }
+    if (compBad[compId[canonFaceOf(P, kr.f)]]) { out[ci] = 'bad'; continue; }
     const f4 = kr.f * 4;
     let directBad = false;
     for (let d = 0; d < 4; d++) {
@@ -1365,6 +1229,27 @@ export function corralStates(P, marks) {
     if (directBad) { out[ci] = 'bad'; continue; }
     const rs = rayStatsInto(kr, e, outMask, RS0);
     if (rs.totalMin > kr.n || rs.totalMax < kr.n) out[ci] = 'bad';
+  }
+
+  // Also check complete closed loops (all active vertices deg 0 or 2, >=1 drawn segment):
+  // every Corral clue must lie strictly Inside and see exact visible count `n`.
+  if (isClosedLoopMarks(P, e)) {
+    const outside = computeOutsideScratch(P, e, -1);
+    for (let ci = 0; ci < corral.length; ci++) {
+      if (out[ci] === 'bad') continue;
+      const kr = corral[ci];
+      if (outside[kr.f]) { out[ci] = 'bad'; continue; }
+      let vis = 1;
+      for (let d = 0; d < 4; d++) {
+        const ray = kr.rays[d];
+        for (let i = 0; i < ray.length; i++) {
+          const x = ray[i];
+          if (x >= 0 && e[x] === 1) break;
+          vis++;
+        }
+      }
+      if (vis !== kr.n) out[ci] = 'bad';
+    }
   }
   return out;
 }

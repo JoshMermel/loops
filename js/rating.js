@@ -9,16 +9,18 @@ import {
   initialState, cloneState, isSolved,
 } from './logic.js';
 import { bestImagine, setFullContradiction, easyContradiction, MEDIUM_MAX, HARD_MAX } from './imagine.js';
-import { findFaceShade, findFaceCircle, findFaceSlither, findShadeConnect, findShadeConnectCircle } from './faceparity.js';
+import { findFaceShade, findFaceClue, findFaceSlither, findShadeConnect, findShadeConnectClue } from './faceparity.js';
+import { detectSymmetries, findSymmetry } from './symmetry.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 import { isSlitherEdge } from './variants/slitherlink.js';
+export { detectSymmetries, findSymmetry } from './symmetry.js';
 
 export const TIERS = ['Beginner', 'Medium', 'Hard', 'Expert'];
 
 export const TIER_INFO = {
-  Beginner: { name: 'Beginner', blurb: 'basic circle rules, rows of three white circles, dead ends, forced exits, and not closing the loop early' },
+  Beginner: { name: 'Beginner', blurb: 'direct clue deductions, dead ends, forced exits, and avoiding early loop closures' },
   Medium: { name: 'Medium', blurb: 'local multi-segment inferences, basic inside/outside shading, and 1-step local lookahead' },
-  Hard: { name: 'Hard', blurb: 'circle-diagonal shading, global topology (pockets, chokepoints, paired ends), and short single-thread lookahead' },
+  Hard: { name: 'Hard', blurb: 'advanced clue-parity shading, global topology (pockets, chokepoints, paired ends), and short single-thread lookahead' },
   Expert: { name: 'Expert', blurb: 'long or multi-front lookahead chains, full multi-rule trial and error, or beyond what Hint can explain' },
 };
 
@@ -615,7 +617,6 @@ function findGrayWhiteNoTurn(P, st) {
   if (!st.hasGray) return [];
   const out = [];
   for (const i of graysOf(P, st)) {
-    const u = P.ed[i * 4 + 0], r = P.ed[i * 4 + 1], dn = P.ed[i * 4 + 2], l = P.ed[i * 4 + 3];
     const axisOk = (d1, d2, p1, p2) => {
       const e1 = P.ed[i * 4 + d1], e2 = P.ed[i * 4 + d2];
       if (e1 < 0 || e2 < 0 || st.e[e1] === E_OFF || st.e[e2] === E_OFF) return false;
@@ -1482,24 +1483,24 @@ function computeAllParities(P, st) {
     if (a < 0) continue;
     const b = edgeB[x];
     if (st.cell[a] === OFF || st.cell[b] === OFF) continue;
-    const isB = !bridge || bridge[x] === 1;
+    const isB = bridge[x] === 1;
     const tryOn = isB || onc[a] >= 1 || onc[b] >= 1;
     const tryOff = isB;
     if (tryOn) {
       s2.e[x] = E_ON;
-      const easy = easyContradiction(P, s2);
-      const odd = easy ? null : oddOpenEnds(P, s2);
+      const odd = oddOpenEnds(P, s2);
+      const valid = odd && !easyContradiction(P, s2);
       s2.e[x] = E_UNKNOWN;
-      if (odd) {
+      if (valid) {
         out.push({ sets: [['e', x, E_OFF]], info: { edge: x, hyp: E_ON, ends: odd.ends, area: odd.cells } });
       }
     }
     if (tryOff) {
       s2.e[x] = E_OFF;
-      const easy = easyContradiction(P, s2);
-      const odd = easy ? null : oddOpenEnds(P, s2);
+      const odd = oddOpenEnds(P, s2);
+      const valid = odd && !easyContradiction(P, s2);
       s2.e[x] = E_UNKNOWN;
-      if (odd) {
+      if (valid) {
         out.push({ sets: [['e', x, E_ON]], info: { edge: x, hyp: E_OFF, ends: odd.ends, area: odd.cells } });
       }
     }
@@ -1549,12 +1550,13 @@ function computeAllChecker(P, st) {
     if (a < 0) continue;
     const b = edgeB[x];
     if (onc[a] >= 2 || onc[b] >= 2) continue;
-    const isB = !bridge || bridge[x] === 1;
+    const isB = bridge[x] === 1;
     if (isB || onc[a] >= 1 || onc[b] >= 1) {
       s2.e[x] = E_ON;
-      const imb = easyContradiction(P, s2) ? null : checkerImbalance(P, s2);
+      const imb = checkerImbalance(P, s2);
+      const valid = imb && !easyContradiction(P, s2);
       s2.e[x] = E_UNKNOWN;
-      if (imb) {
+      if (valid) {
         pushUnique([['e', x, E_OFF]], {
           mode: 'hyp', edge: x, hyp: E_ON, area: imb.cells,
           needLight: imb.needLight, needDark: imb.needDark,
@@ -1563,9 +1565,10 @@ function computeAllChecker(P, st) {
     }
     if (isB) {
       s2.e[x] = E_OFF;
-      const imb = easyContradiction(P, s2) ? null : checkerImbalance(P, s2);
+      const imb = checkerImbalance(P, s2);
+      const valid = imb && !easyContradiction(P, s2);
       s2.e[x] = E_UNKNOWN;
-      if (imb) {
+      if (valid) {
         pushUnique([['e', x, E_ON]], {
           mode: 'hyp', edge: x, hyp: E_OFF, area: imb.cells,
           needLight: imb.needLight, needDark: imb.needDark,
@@ -1764,437 +1767,6 @@ function findCrossingParity(P, st) {
   return out;
 }
 
-// ------------------------------------------------------------ Symmetry uniqueness inference
-
-const SYM_DEFS = [
-  { id: 'flipH', refl: true, square: false, map: (r, c, R, C) => [r, C - 1 - c] },
-  { id: 'flipV', refl: true, square: false, map: (r, c, R, C) => [R - 1 - r, c] },
-  { id: 'rot180', refl: false, square: false, map: (r, c, R, C) => [R - 1 - r, C - 1 - c] },
-  { id: 'transpose', refl: true, square: true, map: (r, c) => [c, r] },
-  { id: 'antiTranspose', refl: true, square: true, map: (r, c, R, C) => [C - 1 - c, R - 1 - r] },
-  { id: 'rot90', refl: false, square: true, map: (r, c, R) => [c, R - 1 - r] },
-];
-
-/**
- * Detect all non-identity dihedral automorphisms of puzzle `P` (preserving dimensions, voids,
- * circle positions & colors, and permanent givens). Cached on `P._syms`.
- */
-export function detectSymmetries(P) {
-  if (P._syms) return P._syms;
-  const { rows, cols, N, numEdges, clue, isVoid, hasGivens, givenE, edgeA, edgeB, nb, ed } = P;
-  const out = [];
-
-  for (const def of SYM_DEFS) {
-    if (def.square && rows !== cols) continue;
-    const cellMap = new Int16Array(N);
-    let ok = true;
-    for (let r = 0; r < rows && ok; r++) {
-      for (let c = 0; c < cols; c++) {
-        const i = r * cols + c;
-        const [r2, c2] = def.map(r, c, rows, cols);
-        const j = r2 * cols + c2;
-        if (isVoid[i] !== isVoid[j] || clue[i] !== clue[j]) { ok = false; break; }
-        cellMap[i] = j;
-      }
-    }
-    if (!ok) continue;
-
-    const edgeMap = new Int16Array(numEdges).fill(-1);
-    for (let x = 0; x < numEdges && ok; x++) {
-      const a = edgeA[x];
-      if (a < 0) continue;
-      const b = edgeB[x];
-      const a2 = cellMap[a], b2 = cellMap[b];
-      let tx = -1;
-      for (let d = 0; d < 4; d++) {
-        if (nb[a2 * 4 + d] === b2) { tx = ed[a2 * 4 + d]; break; }
-      }
-      if (tx < 0) { ok = false; break; }
-      if (hasGivens && givenE[x] !== givenE[tx]) { ok = false; break; }
-      edgeMap[x] = tx;
-    }
-    if (!ok) continue;
-
-    for (let vi = 0; vi < VARIANTS_CANONICAL.length && ok; vi++) {
-      const v = VARIANTS_CANONICAL[vi];
-      if (v.active(P) && v.preservesSymmetry && !v.preservesSymmetry(P, def, cellMap, edgeMap)) ok = false;
-    }
-    if (!ok) continue;
-    out.push({ id: def.id, refl: def.refl, cellMap, edgeMap });
-  }
-
-  P._syms = out;
-  return out;
-}
-
-/**
- * Uniqueness-based symmetry inference: on a puzzle with exact dihedral symmetry and a unique solution,
- * the unique solution must have the exact same symmetry (otherwise reflecting/rotating it yields a second solution).
- * Deduces:
- *   1. Direct symmetry copy of known edges / resolved gray circles
- *   2. 180° rotational center avoidance (odd×odd center vertex, even×odd center edge)
- *   3. Odd-axis reflection edges (cannot run along the mirror line) & diagonal vertex exit pairing
- *   4. Reflection exact-2-crossings law (a single symmetric closed loop crosses any mirror axis exactly twice)
- *   5. Symmetric early-loop / degree-3 rejection (adding an edge together with its symmetry orbit)
- */
-export function findSymmetry(P, st, opts) {
-  if (opts && opts.noUniqueness) return [];
-  const syms = detectSymmetries(P);
-  if (!syms.length) return [];
-
-  const { rows, cols, N, numEdges, ed, edgeA, edgeB, isVoid } = P;
-  const out = [];
-  const seenEdge = new Set();
-
-  // 1. Direct mirror/rotation copy of known edges and resolved gray pearls
-  for (const sym of syms) {
-    const { edgeMap, cellMap } = sym;
-    for (let x = 0; x < numEdges; x++) {
-      if (edgeA[x] < 0) continue;
-      const v = st.e[x];
-      if (v === E_UNKNOWN) continue;
-      const tx = edgeMap[x];
-      if (tx >= 0 && tx !== x && st.e[tx] === E_UNKNOWN && !seenEdge.has(tx)) {
-        seenEdge.add(tx);
-        out.push({
-          sets: [['e', tx, v]],
-          info: { kind: 'copy', sym: sym.id, src: x, dst: tx, val: v },
-        });
-      }
-    }
-    if (st.hasGray) {
-      for (const i of P.grays) {
-        const cv = st.clue[i];
-        if (cv !== WHITE && cv !== BLACK) continue;
-        const ti = cellMap[i];
-        if (ti !== i && st.clue[ti] === GRAY) {
-          out.push({
-            sets: [['g', ti, cv]],
-            info: { kind: 'copy', sym: sym.id, srcCell: i, dstCell: ti, grayVal: cv },
-          });
-        }
-      }
-    }
-  }
-  if (out.length) return out;
-
-  // 2. Center & reflection axis laws
-  for (const sym of syms) {
-    const { id, cellMap, edgeMap } = sym;
-
-    // 2a. rot180 center avoidance
-    if (id === 'rot180') {
-      if ((rows & 1) && (cols & 1)) {
-        const mid = ((rows - 1) >> 1) * cols + ((cols - 1) >> 1);
-        if (!isVoid[mid]) {
-          const sets = [];
-          for (let d = 0; d < 4; d++) {
-            const x = ed[mid * 4 + d];
-            if (x >= 0 && st.e[x] === E_UNKNOWN) sets.push(['e', x, E_OFF]);
-          }
-          if (sets.length) {
-            out.push({ sets, info: { kind: 'center', sym: id, cells: [mid] } });
-          }
-        }
-      } else if ((rows & 1) !== (cols & 1)) {
-        for (let x = 0; x < numEdges; x++) {
-          if (edgeA[x] >= 0 && edgeMap[x] === x && st.e[x] === E_UNKNOWN) {
-            out.push({
-              sets: [['e', x, E_OFF]],
-              info: { kind: 'center', sym: id, cells: [edgeA[x], edgeB[x]], edge: x },
-            });
-          }
-        }
-      }
-      continue;
-    }
-
-    if (!sym.refl) continue;
-
-    // 2b. Odd flipH / flipV: edges running along the mirror axis cannot be on the loop
-    if ((id === 'flipH' && (cols & 1)) || (id === 'flipV' && (rows & 1))) {
-      const axisEdges = [];
-      const axisCells = [];
-      for (let x = 0; x < numEdges; x++) {
-        const a = edgeA[x];
-        if (a < 0 || edgeMap[x] !== x) continue;
-        const b = edgeB[x];
-        if (cellMap[a] === a && cellMap[b] === b && st.e[x] === E_UNKNOWN) {
-          axisEdges.push(['e', x, E_OFF]);
-          axisCells.push(a, b);
-        }
-      }
-      if (axisEdges.length) {
-        out.push({ sets: axisEdges, info: { kind: 'axisEdge', sym: id, cells: axisCells } });
-      }
-    }
-
-    // 2c. Diagonal reflection (transpose / antiTranspose): exit pairing on each diagonal vertex
-    if (id === 'transpose' || id === 'antiTranspose') {
-      const pair1 = id === 'transpose' ? [0, 3] : [0, 1];
-      const pair2 = id === 'transpose' ? [2, 1] : [2, 3];
-      for (let k = 0; k < rows; k++) {
-        const v = id === 'transpose' ? k * cols + k : k * cols + (cols - 1 - k);
-        if (isVoid[v]) continue;
-        const e1a = ed[v * 4 + pair1[0]], e1b = ed[v * 4 + pair1[1]];
-        const e2a = ed[v * 4 + pair2[0]], e2b = ed[v * 4 + pair2[1]];
-        const p1On = (e1a >= 0 && st.e[e1a] === E_ON) || (e1b >= 0 && st.e[e1b] === E_ON);
-        const p2On = (e2a >= 0 && st.e[e2a] === E_ON) || (e2b >= 0 && st.e[e2b] === E_ON);
-        const p1Off = e1a < 0 || e1b < 0 || st.e[e1a] === E_OFF || st.e[e1b] === E_OFF;
-        const p2Off = e2a < 0 || e2b < 0 || st.e[e2a] === E_OFF || st.e[e2b] === E_OFF;
-        const sets = [];
-        const pushE = (x, val) => { if (x >= 0 && st.e[x] === E_UNKNOWN) sets.push(['e', x, val]); };
-        if (p1On) {
-          pushE(e1a, E_ON); pushE(e1b, E_ON);
-          pushE(e2a, E_OFF); pushE(e2b, E_OFF);
-        } else if (p2On) {
-          pushE(e2a, E_ON); pushE(e2b, E_ON);
-          pushE(e1a, E_OFF); pushE(e1b, E_OFF);
-        } else {
-          if (p1Off) { pushE(e1a, E_OFF); pushE(e1b, E_OFF); }
-          if (p2Off) { pushE(e2a, E_OFF); pushE(e2b, E_OFF); }
-          if (st.cell[v] === LOOP) {
-            if (p1Off && !p2Off) { pushE(e2a, E_ON); pushE(e2b, E_ON); }
-            else if (p2Off && !p1Off) { pushE(e1a, E_ON); pushE(e1b, E_ON); }
-          }
-        }
-        if (sets.length) {
-          out.push({ sets, info: { kind: 'diagPair', sym: id, cell: v } });
-        }
-      }
-    }
-
-    // 2d. Reflection exact-2-crossings law across the mirror axis
-    const slots = [];
-    if ((id === 'flipH' && (cols & 1) === 0) || (id === 'flipV' && (rows & 1) === 0)) {
-      for (let x = 0; x < numEdges; x++) {
-        if (edgeA[x] >= 0 && edgeMap[x] === x) {
-          const ev = st.e[x];
-          slots.push({
-            status: ev === E_ON ? 1 : ev === E_OFF ? -1 : 0,
-            cells: [edgeA[x], edgeB[x]],
-            setOn: () => [['e', x, E_ON]],
-            setOff: () => [['e', x, E_OFF]],
-          });
-        }
-      }
-    } else if (id === 'flipH' || id === 'flipV') {
-      const dA = id === 'flipH' ? 3 : 0;
-      const dB = id === 'flipH' ? 1 : 2;
-      const len = id === 'flipH' ? rows : cols;
-      const mid = (id === 'flipH' ? cols : rows) >> 1;
-      for (let k = 0; k < len; k++) {
-        const v = id === 'flipH' ? k * cols + mid : mid * cols + k;
-        if (isVoid[v]) continue;
-        const eA = ed[v * 4 + dA], eB = ed[v * 4 + dB];
-        const isOn = st.cell[v] === LOOP || (eA >= 0 && st.e[eA] === E_ON) || (eB >= 0 && st.e[eB] === E_ON);
-        const isOff = st.cell[v] === OFF || eA < 0 || eB < 0 || st.e[eA] === E_OFF || st.e[eB] === E_OFF;
-        slots.push({
-          status: isOn ? 1 : isOff ? -1 : 0,
-          cells: [v],
-          setOn: () => {
-            const s = [];
-            if (eA >= 0 && st.e[eA] === E_UNKNOWN) s.push(['e', eA, E_ON]);
-            if (eB >= 0 && st.e[eB] === E_UNKNOWN) s.push(['e', eB, E_ON]);
-            return s;
-          },
-          setOff: () => {
-            const s = [];
-            if (eA >= 0 && st.e[eA] === E_UNKNOWN) s.push(['e', eA, E_OFF]);
-            if (eB >= 0 && st.e[eB] === E_UNKNOWN) s.push(['e', eB, E_OFF]);
-            return s;
-          },
-        });
-      }
-    } else if (id === 'transpose' || id === 'antiTranspose') {
-      const pair1 = id === 'transpose' ? [0, 3] : [0, 1];
-      const pair2 = id === 'transpose' ? [2, 1] : [2, 3];
-      for (let k = 0; k < rows; k++) {
-        const v = id === 'transpose' ? k * cols + k : k * cols + (cols - 1 - k);
-        if (isVoid[v]) continue;
-        const e1a = ed[v * 4 + pair1[0]], e1b = ed[v * 4 + pair1[1]];
-        const e2a = ed[v * 4 + pair2[0]], e2b = ed[v * 4 + pair2[1]];
-        const p1Off = e1a < 0 || e1b < 0 || st.e[e1a] === E_OFF || st.e[e1b] === E_OFF;
-        const p2Off = e2a < 0 || e2b < 0 || st.e[e2a] === E_OFF || st.e[e2b] === E_OFF;
-        const anyOn = (e1a >= 0 && st.e[e1a] === E_ON) || (e1b >= 0 && st.e[e1b] === E_ON)
-          || (e2a >= 0 && st.e[e2a] === E_ON) || (e2b >= 0 && st.e[e2b] === E_ON);
-        const isOn = st.cell[v] === LOOP || anyOn;
-        const isOff = st.cell[v] === OFF || (p1Off && p2Off);
-        slots.push({
-          status: isOn ? 1 : isOff ? -1 : 0,
-          cells: [v],
-          setOn: () => {
-            const s = [];
-            if (st.cell[v] === UNKNOWN) s.push(['c', v, LOOP]);
-            if (p1Off && !p2Off) {
-              if (e2a >= 0 && st.e[e2a] === E_UNKNOWN) s.push(['e', e2a, E_ON]);
-              if (e2b >= 0 && st.e[e2b] === E_UNKNOWN) s.push(['e', e2b, E_ON]);
-            } else if (p2Off && !p1Off) {
-              if (e1a >= 0 && st.e[e1a] === E_UNKNOWN) s.push(['e', e1a, E_ON]);
-              if (e1b >= 0 && st.e[e1b] === E_UNKNOWN) s.push(['e', e1b, E_ON]);
-            }
-            return s;
-          },
-          setOff: () => {
-            const s = [];
-            for (let d = 0; d < 4; d++) {
-              const x = ed[v * 4 + d];
-              if (x >= 0 && st.e[x] === E_UNKNOWN) s.push(['e', x, E_OFF]);
-            }
-            return s;
-          },
-        });
-      }
-    }
-
-    if (slots.length) {
-      const onSlots = slots.filter((s) => s.status === 1);
-      const unkSlots = slots.filter((s) => s.status === 0);
-      if (onSlots.length === 2 && unkSlots.length > 0) {
-        const sets = [];
-        const axisCells = [];
-        for (const s of unkSlots) {
-          const add = s.setOff();
-          if (add.length) { sets.push(...add); axisCells.push(...s.cells); }
-        }
-        if (sets.length) {
-          out.push({
-            sets,
-            info: { kind: 'twoCrossings', sym: id, onCount: 2, onCells: onSlots.flatMap((s) => s.cells), cells: axisCells },
-          });
-        }
-      } else if (onSlots.length + unkSlots.length === 2 && unkSlots.length > 0) {
-        const sets = [];
-        const axisCells = [];
-        for (const s of unkSlots) {
-          const add = s.setOn();
-          if (add.length) { sets.push(...add); axisCells.push(...s.cells); }
-        }
-        if (sets.length) {
-          out.push({
-            sets,
-            info: { kind: 'twoCrossings', sym: id, onCount: onSlots.length, onCells: onSlots.flatMap((s) => s.cells), cells: axisCells },
-          });
-        }
-      }
-    }
-  }
-  if (out.length) return out;
-
-  // 3. Symmetric orbit early-loop / degree-3 rejection (adding an edge together with its symmetric twins)
-  const baseDeg = new Uint8Array(N);
-  const basePar = new Int32Array(N);
-  const baseLoopInComp = new Int32Array(N);
-  const baseEdgesInComp = new Int32Array(N);
-  let totalLoopCells = 0, totalOnEdges = 0;
-  for (let i = 0; i < N; i++) {
-    basePar[i] = i;
-    if (st.cell[i] === LOOP) { totalLoopCells++; baseLoopInComp[i] = 1; }
-  }
-  const bFind = (a) => { while (basePar[a] !== a) { basePar[a] = basePar[basePar[a]]; a = basePar[a]; } return a; };
-  for (let x = 0; x < numEdges; x++) {
-    if (st.e[x] !== E_ON) continue;
-    const a = edgeA[x], b = edgeB[x];
-    baseDeg[a]++; baseDeg[b]++;
-    totalOnEdges++;
-    const ra = bFind(a), rb = bFind(b);
-    if (ra !== rb) {
-      basePar[rb] = ra;
-      baseLoopInComp[ra] += baseLoopInComp[rb];
-      baseEdgesInComp[ra] += baseEdgesInComp[rb] + 1;
-    } else {
-      baseEdgesInComp[ra]++;
-    }
-  }
-  const needLoopCount = P.fullBoard ? P.activeCount : totalLoopCells;
-
-  const orbVisited = new Uint8Array(numEdges);
-  for (let x = 0; x < numEdges; x++) {
-    if (edgeA[x] < 0 || st.e[x] !== E_UNKNOWN || orbVisited[x]) continue;
-    const orbit = [x];
-    orbVisited[x] = 1;
-    for (let qi = 0; qi < orbit.length; qi++) {
-      const cur = orbit[qi];
-      for (const sym of syms) {
-        const nxt = sym.edgeMap[cur];
-        if (nxt >= 0 && !orbVisited[nxt]) {
-          orbVisited[nxt] = 1;
-          orbit.push(nxt);
-        }
-      }
-    }
-    if (orbit.length < 2) continue;
-    if (orbit.some((e) => st.e[e] !== E_UNKNOWN)) continue;
-
-    const touchedDeg = new Map();
-    let branchCell = -1;
-    for (const oe of orbit) {
-      const a = edgeA[oe], b = edgeB[oe];
-      const da = (touchedDeg.get(a) ?? baseDeg[a]) + 1;
-      const db = (touchedDeg.get(b) ?? baseDeg[b]) + 1;
-      touchedDeg.set(a, da);
-      touchedDeg.set(b, db);
-      if (da > 2) { branchCell = a; break; }
-      if (db > 2) { branchCell = b; break; }
-    }
-    if (branchCell >= 0) {
-      out.push({
-        sets: orbit.map((oe) => ['e', oe, E_OFF]),
-        info: { kind: 'orbitClose', reason: 'branch', sym: syms[0].id, edge: x, orbit, branchCell },
-      });
-      continue;
-    }
-
-    const locPar = new Map();
-    const locLoop = new Map();
-    const locEdges = new Map();
-    const lFind = (r) => {
-      let cur = r;
-      while (locPar.has(cur) && locPar.get(cur) !== cur) cur = locPar.get(cur);
-      return cur;
-    };
-    const initRoot = (u) => {
-      const r = bFind(u);
-      if (!locPar.has(r)) {
-        locPar.set(r, r);
-        locLoop.set(r, baseLoopInComp[r]);
-        locEdges.set(r, baseEdgesInComp[r]);
-      }
-      return lFind(r);
-    };
-
-    let earlyClose = false;
-    let cycCells = [];
-    for (const oe of orbit) {
-      const a = edgeA[oe], b = edgeB[oe];
-      const ra = initRoot(a), rb = initRoot(b);
-      if (ra === rb) {
-        const edgeCnt = locEdges.get(ra) + 1;
-        locEdges.set(ra, edgeCnt);
-        const loopCnt = locLoop.get(ra);
-        const missesLoop = loopCnt < needLoopCount;
-        const leavesOtherSegs = edgeCnt < totalOnEdges + orbit.length;
-        if (missesLoop || leavesOtherSegs) {
-          earlyClose = true;
-          cycCells = orbit.flatMap((e) => [edgeA[e], edgeB[e]]);
-          break;
-        }
-      } else {
-        locPar.set(rb, ra);
-        locLoop.set(ra, locLoop.get(ra) + locLoop.get(rb));
-        locEdges.set(ra, locEdges.get(ra) + locEdges.get(rb) + 1);
-      }
-    }
-    if (earlyClose) {
-      out.push({
-        sets: orbit.map((oe) => ['e', oe, E_OFF]),
-        info: { kind: 'orbitClose', reason: 'earlyLoop', sym: syms[0].id, edge: x, orbit, cells: cycCells },
-      });
-    }
-  }
-  return out;
-}
-
 function findTryEdge(P, st, { upto }) {
   // Prefer edges touching LOOP cells or nonzero Slitherlink faces first, then fall back to remaining edges
   const primary = [];
@@ -2249,7 +1821,7 @@ function findTryEdge(P, st, { upto }) {
 
 // ------------------------------------------------------------ rule table
 
-const extraFaceCircle = (P, st, f) => Math.max(0, (f.info.hops || 1) - 3) * 2;
+const extraFaceClue = (P, st, f) => Math.max(0, (f.info.hops || 1) - 3) * 2;
 const extraParity = (P, st, f) => Math.max(0, (f.info.ends ? f.info.ends.length : 0) - 3) * 2;
 const extraTrial = (P, st, f) => (f.info.steps || 0) * 2;
 
@@ -2339,14 +1911,14 @@ export const RULES = [
   defRule({ id: 'checkerPocket', tier: 'Medium', weight: 18, fullBoardOnly: true, find: findChecker(true), label: 'checkerboard light/dark dot counts in a small full-board pocket force its exit segments' }),
   defRule({ id: 'boxStrand', tier: 'Medium', weight: 20, find: findBoxStrand, label: 'closing two active corners of a 2×2 square cannot seal off both escapes of an open end on the opposite side' }),
 
-  // Hard (circle-diagonal shading, global topology, and short single-thread lookahead)
+  // Hard (advanced clue-parity shading, global topology, and short single-thread lookahead)
   defRule({ id: 'corridorNoEarlyClose', tier: 'Hard', weight: 30, find: findCorridorNoEarlyClose, label: 'a forced multi-cell corridor joining the two ends of one path (or forming an isolated closed ring) would close the loop early' }),
   ...variantRulesFor('Hard'),
   defRule({ id: 'shadeConnect', tier: 'Hard', weight: 34, find: findShadeConnect, label: 'an Inside/Outside shading bottleneck cannot trap an Outside pocket away from the border or split Inside regions apart' }),
   defRule({ id: 'checkerParity', tier: 'Hard', weight: 36, fullBoardOnly: true, find: findChecker(false), label: 'checkerboard light/dark dot counts in a full-board region force its exit segments' }),
-  defRule({ id: 'faceCircle', tier: 'Hard', weight: 38, find: (P, st, o) => (!P.clueCells.length && P.hasSlither ? [] : findFaceCircle(P, st, o)), extra: extraFaceCircle, label: 'advanced inside/outside shading (white-circle or Mid-loop diagonals, black 3-to-1 corners, or relative coloring) forces an edge' }),
-  defRule({ id: 'shadeConnectCircle', tier: 'Hard', weight: 40, find: findShadeConnectCircle, label: 'advanced or relative Inside/Outside shading reveals a bottleneck square or doorway that cannot split same-side regions apart' }),
-  defRule({ id: 'faceSlither', tier: 'Hard', weight: 30, slitherOnly: true, find: findFaceSlither, extra: extraFaceCircle, label: 'inside/outside shading around numbered Slitherlink squares (and circles on hybrids) forces an edge' }),
+  defRule({ id: 'faceClue', tier: 'Hard', weight: 38, find: (P, st, o) => (!P.clueCells.length && P.hasSlither ? [] : findFaceClue(P, st, o)), extra: extraFaceClue, label: 'advanced inside/outside shading (white-circle or Mid-loop diagonals, black 3-to-1 corners, or relative coloring) forces an edge' }),
+  defRule({ id: 'shadeConnectClue', tier: 'Hard', weight: 40, find: findShadeConnectClue, label: 'advanced or relative Inside/Outside shading reveals a bottleneck square or doorway that cannot split same-side regions apart' }),
+  defRule({ id: 'faceSlither', tier: 'Hard', weight: 30, slitherOnly: true, find: findFaceSlither, extra: extraFaceClue, label: 'inside/outside shading around numbered Slitherlink squares (and circles on hybrids) forces an edge' }),
   defRule({ id: 'twoEndsJoin', tier: 'Hard', weight: 44, find: findTwoEndsJoin, label: 'a sealed area with just two open ends must connect them, so their far ends cannot join early' }),
   defRule({ id: 'chokepoint', tier: 'Hard', weight: 48, costly: true, find: findChokepoint(true), label: 'blocking this segment would cut off a small area or leave a single chokepoint cell' }),
   defRule({ id: 'parityPocket', tier: 'Hard', weight: 52, costly: true, find: findParity(true), label: 'the other choice would seal off a small pocket with an odd number of open ends' }),
@@ -2359,7 +1931,7 @@ export const RULES = [
   defRule({ id: 'tryEdge', tier: 'Expert', weight: 120, lookahead: true, find: findTryEdge, extra: extraTrial, label: 'trying a segment one way leads to a contradiction' }),
 
   // Unified imagine rules (priced dynamically by cognitive load and slotted into HUMAN_ORDER by cost)
-  defRule({ id: 'imagineLocal', tier: 'Medium', weight: MEDIUM_MAX, virtual: true, costly: true, find: imagineFind, label: 'imagine a segment on or off at a circle or open end: one local step immediately breaks a rule' }),
+  defRule({ id: 'imagineLocal', tier: 'Medium', weight: MEDIUM_MAX, virtual: true, costly: true, find: imagineFind, label: 'imagine a segment on or off at a clue or open end: one local step immediately breaks a rule' }),
   defRule({ id: 'imagineTrace', tier: 'Hard', weight: 54, virtual: true, costly: true, find: imagineFind, label: 'imagine a segment on or off and trace one single thread 2–3 steps ahead until something breaks' }),
   defRule({ id: 'imagineChain', tier: 'Expert', weight: 90, virtual: true, costly: true, find: imagineFind, label: 'imagine a segment on or off and follow a long, multi-front, or area-parity chain until something breaks' }),
 ];
@@ -2372,8 +1944,10 @@ export const HUMAN_ORDER = RULES
 
 export const FIRST_LOOKAHEAD = RULES.findIndex((r) => r.lookahead);
 export const RULE_IDS = RULES.map((r) => r.id);
-export const tierOfRule = (id) => (id === 'unsolved' ? 'Expert' : RULES.find((r) => r.id === id).tier);
-export const ruleLabel = (id) => (id === 'unsolved' ? 'none of the current rules finishes it' : RULES.find((r) => r.id === id).label);
+const RULE_BY_ID = new Map(RULES.map((r) => [r.id, r]));
+const RULE_IDX_BY_ID = new Map(RULES.map((r, i) => [r.id, i]));
+export const tierOfRule = (id) => (id === 'unsolved' ? 'Expert' : (RULE_BY_ID.get(id)?.tier ?? 'Expert'));
+export const ruleLabel = (id) => (id === 'unsolved' ? 'none of the current rules finishes it' : (RULE_BY_ID.get(id)?.label ?? id));
 
 // ------------------------------------------------------------ closure / stepping / rating
 
@@ -2402,7 +1976,7 @@ export function closure(P, st, upto = FIRST_LOOKAHEAD, maxSteps = Infinity, chec
   const trace = [];
   for (let guard = 0; guard < 5000; guard++) {
     // Drain free bookkeeping rules first (they don't affect `steps` or `trace`, avoiding redundant contradiction scans)
-    if (!runFreeBookkeeping(P, st, null, limit)) return { contradiction: true, steps, trace };
+    runFreeBookkeeping(P, st, null, limit);
     if (checkContra && contradiction(P, st)) return { contradiction: true, steps, trace };
     if (steps >= maxSteps) return { contradiction: false, steps, trace };
     const stepCache = {};
@@ -2519,114 +2093,22 @@ function runFreeBookkeeping(P, st, bookkeeping = null, limit = 6) {
       for (let x = 0; x < numEdges; x++) if (edgeA[x] >= 0 && e[x] === E_UNKNOWN) { e[x] = E_OFF; ch = true; }
       if (ch && bookkeeping) bookkeeping.closedLoopRestOff = true;
     }
-    return true;
+    return;
   }
 
   for (;;) {
     let any = false;
-
-    // 0. edgesOffCellOff: OFF cell -> all unknown incident edges OFF
-    if (maxFree > 0) {
-      let ch = false;
-      for (let i = 0; i < N; i++) {
-        if (cell[i] !== OFF) continue;
-        const b = i * 4;
-        let x = ed[b]; if (x >= 0 && e[x] === E_UNKNOWN) { e[x] = E_OFF; ch = true; }
-        x = ed[b + 1]; if (x >= 0 && e[x] === E_UNKNOWN) { e[x] = E_OFF; ch = true; }
-        x = ed[b + 2]; if (x >= 0 && e[x] === E_UNKNOWN) { e[x] = E_OFF; ch = true; }
-        x = ed[b + 3]; if (x >= 0 && e[x] === E_UNKNOWN) { e[x] = E_OFF; ch = true; }
-      }
-      if (ch) { any = true; if (bookkeeping) bookkeeping.edgesOffCellOff = true; }
+    for (let r = 0; r < maxFree; r++) {
+      const rule = RULES[r];
+      if (!ruleApplies(rule, P, st)) continue;
+      const fs = rule.find(P, st);
+      if (!fs.length) continue;
+      for (const f of fs) applySets(st, f.sets);
+      if (bookkeeping) bookkeeping[rule.id] = true;
+      any = true;
     }
-
-    // 1. edgeEnds: ON edge -> UNKNOWN endpoints become LOOP
-    let totalOn = 0;
-    if (maxFree > 1) {
-      let ch = false;
-      for (let x = 0; x < numEdges; x++) {
-        if (e[x] !== E_ON) continue;
-        totalOn++;
-        const a = edgeA[x], b = edgeB[x];
-        if (cell[a] === UNKNOWN) { cell[a] = LOOP; ch = true; }
-        if (cell[b] === UNKNOWN) { cell[b] = LOOP; ch = true; }
-      }
-      if (ch) { any = true; if (bookkeeping) bookkeeping.edgeEnds = true; }
-    }
-
-    // 2. fullCell: cell with 2 ON edges -> remaining unknown incident edges OFF
-    let maybeSolved = totalOn >= 4;
-    if (maxFree > 2) {
-      let ch = false;
-      const clue = st.clue || P.clue;
-      for (let i = 0; i < N; i++) {
-        const b = i * 4;
-        const x0 = ed[b], x1 = ed[b + 1], x2 = ed[b + 2], x3 = ed[b + 3];
-        let on = 0;
-        if (x0 >= 0 && e[x0] === E_ON) on++;
-        if (x1 >= 0 && e[x1] === E_ON) on++;
-        if (x2 >= 0 && e[x2] === E_ON) on++;
-        if (x3 >= 0 && e[x3] === E_ON) on++;
-        if (maybeSolved && ((on === 1 || on > 2) || (clue[i] !== 0 && on !== 2))) maybeSolved = false;
-        if (on === 2) {
-          if (x0 >= 0 && e[x0] === E_UNKNOWN) { e[x0] = E_OFF; ch = true; }
-          if (x1 >= 0 && e[x1] === E_UNKNOWN) { e[x1] = E_OFF; ch = true; }
-          if (x2 >= 0 && e[x2] === E_UNKNOWN) { e[x2] = E_OFF; ch = true; }
-          if (x3 >= 0 && e[x3] === E_UNKNOWN) { e[x3] = E_OFF; ch = true; }
-        }
-      }
-      if (ch) { any = true; if (bookkeeping) bookkeeping.fullCell = true; }
-    }
-
-    // 3. isolatedCellOff: UNKNOWN cell with all incident edges OFF -> OFF
-    if (maxFree > 3) {
-      let ch = false;
-      for (let i = 0; i < N; i++) {
-        if (cell[i] !== UNKNOWN) continue;
-        const b = i * 4;
-        const x0 = ed[b], x1 = ed[b + 1], x2 = ed[b + 2], x3 = ed[b + 3];
-        if ((x0 < 0 || e[x0] === E_OFF) && (x1 < 0 || e[x1] === E_OFF)
-          && (x2 < 0 || e[x2] === E_OFF) && (x3 < 0 || e[x3] === E_OFF)) {
-          cell[i] = OFF;
-          ch = true;
-        }
-      }
-      if (ch) { any = true; if (bookkeeping) bookkeeping.isolatedCellOff = true; }
-    }
-
-    // 4. closedLoopRestOff: if solved, all remaining UNKNOWN cells/edges become OFF
-    if (maxFree > 4 && maybeSolved && isSolved(P, e)) {
-      let ch = false;
-      for (let i = 0; i < N; i++) if (cell[i] === UNKNOWN) { cell[i] = OFF; ch = true; }
-      for (let x = 0; x < numEdges; x++) if (edgeA[x] >= 0 && e[x] === E_UNKNOWN) { e[x] = E_OFF; ch = true; }
-      if (ch) { any = true; if (bookkeeping) bookkeeping.closedLoopRestOff = true; }
-    }
-
-    // 5. grayFromShape: unresolved gray circle with 2 ON edges resolves to WHITE or BLACK
-    if (maxFree > 5 && st.hasGray) {
-      let ch = false;
-      const cl = st.clue, grays = P.grays;
-      for (let k = 0; k < grays.length; k++) {
-        const i = grays[k];
-        if (cl[i] !== GRAY) continue;
-        const b = i * 4;
-        const u = ed[b], r = ed[b + 1], dn = ed[b + 2], l = ed[b + 3];
-        let on = 0;
-        if (u >= 0 && e[u] === E_ON) on++;
-        if (r >= 0 && e[r] === E_ON) on++;
-        if (dn >= 0 && e[dn] === E_ON) on++;
-        if (l >= 0 && e[l] === E_ON) on++;
-        if (on !== 2) continue;
-        const straight = (u >= 0 && dn >= 0 && e[u] === E_ON && e[dn] === E_ON)
-          || (r >= 0 && l >= 0 && e[r] === E_ON && e[l] === E_ON);
-        cl[i] = straight ? WHITE : BLACK;
-        ch = true;
-      }
-      if (ch) { any = true; if (bookkeeping) bookkeeping.grayFromShape = true; }
-    }
-
     if (!any) break;
   }
-  return true;
 }
 
 /**
@@ -2634,7 +2116,7 @@ function runFreeBookkeeping(P, st, bookkeeping = null, limit = 6) {
  * Applies silent bookkeeping to `st` first (recording any active bookkeeping rules in `bookkeeping`).
  */
 export function nextSteps(P, st, bookkeeping = null, without = null) {
-  if (!runFreeBookkeeping(P, st, bookkeeping)) return null;
+  runFreeBookkeeping(P, st, bookkeeping);
   const noImagine = !!without
     && without.includes('imagineLocal') && without.includes('imagineTrace') && without.includes('imagineChain');
   const stepCache = {};
@@ -2679,7 +2161,7 @@ export function nextSteps(P, st, bookkeeping = null, without = null) {
 export function nextStep(P, st, bookkeeping = null, without = null) {
   const r = nextSteps(P, st, bookkeeping, without);
   if (!r) return null;
-  const rule = RULES[RULE_IDS.indexOf(r.rule)];
+  const rule = RULE_BY_ID.get(r.rule);
   const f = r.firings[0];
   const extra = rule.extra ? rule.extra(P, st, f) : 0;
   return { rule: r.rule, tier: r.tier, weight: r.weight, extra, sets: f.sets, info: f.info };
@@ -2693,19 +2175,24 @@ export function rate(P, { without = null } = {}) {
   const st = initialState(P);
   const steps = [];
   const counts = {};
+  let maybeSolved = true;
 
   for (let guard = 0; guard < 3000; guard++) {
-    if (isSolved(P, st.e)) break;
+    if (maybeSolved && isSolved(P, st.e)) break;
+    maybeSolved = false;
     if (guard === 0 && contradiction(P, st)) break;
     const bk = {};
     const step = nextStep(P, st, bk, without);
     for (const id of Object.keys(bk)) {
-      const rule = RULES.find((q) => q.id === id);
+      const rule = RULE_BY_ID.get(id);
       steps.push({ rule: id, tier: rule.tier, weight: rule.weight, sets: [], info: { bookkeeping: true } });
       counts[id] = (counts[id] || 0) + 1;
     }
     if (!step) break;
     if (!applySets(st, step.sets)) break;
+    for (let i = 0; i < step.sets.length; i++) {
+      if (step.sets[i][0] === 'e' && step.sets[i][2] === E_ON) { maybeSolved = true; break; }
+    }
     steps.push(step);
     counts[step.rule] = (counts[step.rule] || 0) + 1;
   }
@@ -2714,7 +2201,7 @@ export function rate(P, { without = null } = {}) {
   const finalBk = {};
   runFreeBookkeeping(P, st, finalBk);
   for (const id of Object.keys(finalBk)) {
-    const rule = RULES.find((q) => q.id === id);
+    const rule = RULE_BY_ID.get(id);
     steps.push({ rule: id, tier: rule.tier, weight: rule.weight, sets: [], info: { bookkeeping: true } });
     counts[id] = (counts[id] || 0) + 1;
   }
@@ -2723,11 +2210,11 @@ export function rate(P, { without = null } = {}) {
   let hardest = 'unsolved';
   if (solved) {
     const rank = (s) => {
-      const idx = RULE_IDS.indexOf(s.rule);
+      const idx = RULE_IDX_BY_ID.get(s.rule);
       const tIdx = TIERS.indexOf(s.tier);
       return tIdx * 100000 + (s.weight + (s.extra || 0)) * 100 + idx;
     };
-    const nonFree = steps.filter((s) => !RULES[RULE_IDS.indexOf(s.rule)].free);
+    const nonFree = steps.filter((s) => !RULE_BY_ID.get(s.rule).free);
     const pool = nonFree.length ? nonFree : steps;
     hardest = pool.length ? pool.reduce((best, s) => (rank(s) > rank(best) ? s : best), pool[0]).rule : 'whiteStraight';
   }

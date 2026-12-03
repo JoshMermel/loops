@@ -1,7 +1,7 @@
 // Opt-in service worker for offline Loops play.
 // Registered only when the user enables "Offline play" in Settings.
 const CACHE_PREFIX = 'loops-';
-const SHELL_VERSION = 'c96b7baaf5';
+const SHELL_VERSION = 'e8d3ddd7a6';
 const APP_CACHE = `loops-app-${SHELL_VERSION}`;
 const BOOK_CACHE = 'loops-books-v1';
 const NETWORK_TIMEOUT_MS = 4000;
@@ -19,6 +19,8 @@ const APP_SHELL = [
   'js/bookpicker.js',
   'js/clues.js',
   'js/colormath.js',
+  'js/constants.js',
+  'js/dual.js',
   'js/explain.js',
   'js/faceparity.js',
   'js/grace.js',
@@ -40,6 +42,7 @@ const APP_SHELL = [
   'js/rotate.js',
   'js/session.js',
   'js/storage.js',
+  'js/symmetry.js',
   'js/variants/castlewall.js',
   'js/variants/corral.js',
   'js/variants/index.js',
@@ -103,27 +106,36 @@ function extractDocImages(html) {
   return [...seen];
 }
 
+async function mapConcurrent(items, limit, fn) {
+  const out = new Array(items.length);
+  let next = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) {
+      const idx = next++;
+      out[idx] = await fn(items[idx], idx);
+    }
+  });
+  await Promise.all(workers);
+  return out;
+}
+
 async function precacheAppShell() {
   // Fetch all shell assets (and any rule diagrams referenced by docs/how_to_solve.html) BEFORE writing
   // so a transient failure never leaves a mixed-version app-shell cache.
-  const fetched = await Promise.all(APP_SHELL.map(async (path) => {
-    const url = resolveAsset(path);
+  const fetchAsset = async (p) => {
+    const url = resolveAsset(p);
     const res = await fetch(new Request(url, { cache: 'reload' }));
-    if (!isCacheable(res)) throw new Error(`Failed to cache ${path}: HTTP ${res.status}`);
-    return [url, await cleanResponse(res), path];
-  }));
+    if (!isCacheable(res)) throw new Error(`Failed to cache ${p}: HTTP ${res.status}`);
+    return [url, await cleanResponse(res), p];
+  };
+  const fetched = await mapConcurrent(APP_SHELL, 8, fetchAsset);
 
   const docEntry = fetched.find(([, , p]) => p === 'docs/how_to_solve.html');
   if (docEntry) {
     const html = await docEntry[1].clone().text();
     const imgPaths = extractDocImages(html);
     if (imgPaths.length) {
-      const imgFetched = await Promise.all(imgPaths.map(async (p) => {
-        const url = resolveAsset(p);
-        const res = await fetch(new Request(url, { cache: 'reload' }));
-        if (!isCacheable(res)) throw new Error(`Failed to cache ${p}: HTTP ${res.status}`);
-        return [url, await cleanResponse(res), p];
-      }));
+      const imgFetched = await mapConcurrent(imgPaths, 8, fetchAsset);
       fetched.push(...imgFetched);
     }
   }

@@ -1,9 +1,9 @@
-// Single-loop puzzle core (Masyu, Slitherlink, Mid-loop, Castle Wall, Hamilton cycle, and hybrids; pure logic, no DOM).
+// Single-loop puzzle core (Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Myopia, Inside/Outside, Hamilton cycle, and hybrids; pure logic, no DOM).
 //
 // Shared rules: draw one single closed loop along the orthogonal grid lines (no crossings, no branches).
 // Modular constraint layers compose freely on the same board:
 //   * Masyu circles (W/B/G on intersections)
-//   * Slitherlink numbers (S0..S3 inside dual squares)
+//   * Variant modules in js/variants/ (Slitherlink, Mid-loop, Castle Wall, Corral, Inside/Outside, Myopia)
 //   * Full board (Hamiltonian cycle visiting every active intersection) + givens (H1/H0/V1/V0) + voids (X)
 //
 // Coordinates: vertex (r, c) has index r*cols + c. Directions: 0=U 1=R 2=D 3=L.
@@ -11,27 +11,34 @@
 // Edge states: 0 unknown, 1 on (loop segment), 2 off (no segment).
 // Cell states: 0 unknown, 1 off (not on the loop), 2 loop (on the loop; all circles start as LOOP).
 import {
-  compileSlither, isSlitherSatisfied, propagateSlitherFace, propagateSlitherParity,
+  compileSlither, propagateSlitherFace, propagateSlitherParity,
   firstUnsatisfiedSlitherOnClose,
 } from './variants/slitherlink.js';
 import {
-  compileMidloop, isMidloopSatisfied, propagateMidloopDot, firstUnsatisfiedMidloopOnClose,
+  compileMidloop, propagateMidloopDot, firstUnsatisfiedMidloopOnClose,
 } from './variants/midloop.js';
 import {
-  compileCastle, isCastleSatisfied, propagateCastleClue, propagateCastleParity, propagateCastleMedium,
+  compileCastle, propagateCastleClue, propagateCastleParity, propagateCastleMedium,
   firstUnsatisfiedCastleOnClose,
 } from './variants/castlewall.js';
 import {
-  compileCorral, isCorralSatisfied, propagateCorralClue, propagateCorralParity,
+  compileCorral, propagateCorralClue, propagateCorralParity,
   firstUnsatisfiedCorralOnClose,
 } from './variants/corral.js';
 import {
-  compileInout, isInoutSatisfied, propagateInoutParity, firstUnsatisfiedInoutOnClose,
+  compileInout, propagateInoutParity, firstUnsatisfiedInoutOnClose,
 } from './variants/inout.js';
 import {
-  compileMyopia, isMyopiaSatisfied, propagateMyopiaClue, firstUnsatisfiedMyopiaOnClose, myopiaRangePacked,
+  compileMyopia, propagateMyopiaClue, firstUnsatisfiedMyopiaOnClose, myopiaRangePacked,
 } from './variants/myopia.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
+
+import {
+  DR, DC, NONE, WHITE, BLACK, GRAY, UNKNOWN, OFF, LOOP, E_UNKNOWN, E_ON, E_OFF,
+} from './constants.js';
+export {
+  DR, DC, NONE, WHITE, BLACK, GRAY, UNKNOWN, OFF, LOOP, E_UNKNOWN, E_ON, E_OFF,
+} from './constants.js';
 
 /** Column letters like a spreadsheet: 0 -> A, 25 -> Z, 26 -> AA. */
 export function colName(c) {
@@ -39,13 +46,6 @@ export function colName(c) {
   for (let n = c + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
   return s;
 }
-
-export const DR = [-1, 0, 1, 0];
-export const DC = [0, 1, 0, -1];
-
-export const NONE = 0, WHITE = 1, BLACK = 2, GRAY = 3;
-export const UNKNOWN = 0, OFF = 1, LOOP = 2;
-export const E_UNKNOWN = 0, E_ON = 1, E_OFF = 2;
 
 /**
  * Puzzle = { name, rows, cols, clues: [{ r, c, t: 'W'|'B'|'G' }], solution?, rules?, tier?, score? }.
@@ -244,7 +244,7 @@ export function compile(p) {
     faceExterior, faceHoleId, faceRep, holeList,
     fullBoard, givens, hasGivens: givens.length > 0, givenE,
     nb, ed, step2, ed2, edgeA, edgeB,
-    _ecOff: null, _ecData: null, _syms: null,
+    _ecOff: null, _ecData: null, _syms: null, _dualEdges: null,
   });
   compileSlither(compiled, p);
   compileMidloop(compiled, p);
@@ -579,7 +579,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       mTail = (mTail + 1) & midMask;
     }
   };
-  const frMax = P.rows - 1, fcMax = P.cols - 1, pCols = P.cols;
+  const pCols = P.cols;
   const pushVertexMid = (v) => {
     const r = (v / pCols) | 0, c = v - r * pCols;
     const rl = midByRow[r];
@@ -688,6 +688,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
     if (hasMyopia) for (let mi = 0; mi < myoLen; mi++) pushMyo(mi);
   }
 
+  let lastSlChanges = -1, lastKrChanges = -1, lastIoChanges = -1, lastCwParityChanges = -1;
   while (ok) {
     // Inner local fixed-point worklist (Steps 1-4): only revisits cells/clues/faces/midloop/castle/corral/myopia clues whose neighborhood changed.
     while (ok && (cHead !== cTail || kHead !== kTail || fHead !== fTail || mHead !== mTail || cwHead !== cwTail || krHead !== krTail || myoHead !== myoTail)) {
@@ -904,24 +905,29 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       }
     }
     if (!ok) break;
-    if (useSlitherParity && hasSlither && !st.cycle && (seedEdge >= 0 || seedCell < 0 || changes > 0)) {
+    const parityAllowed = !st.cycle && (seedEdge >= 0 || seedCell < 0 || changes > 0);
+    if (useSlitherParity && hasSlither && parityAllowed && changes !== lastSlChanges) {
+      lastSlChanges = changes;
       const beforeSl = changes;
       if (!propagateSlitherParity(P, st, setEdgeOk)) { ok = false; break; }
       if (changes > beforeSl) continue;
     }
-    if (hasCorral && !st.cycle && (seedEdge >= 0 || seedCell < 0 || changes > 0)) {
+    if (hasCorral && parityAllowed && changes !== lastKrChanges) {
+      lastKrChanges = changes;
       const beforeKr = changes;
       if (!propagateCorralParity(P, st, setEdgeOk)) { ok = false; break; }
       if (changes > beforeKr) continue;
     }
-    if (hasInout && !st.cycle && (seedEdge >= 0 || seedCell < 0 || changes > 0)) {
+    if (hasInout && parityAllowed && changes !== lastIoChanges) {
+      lastIoChanges = changes;
       const beforeIo = changes;
       if (!propagateInoutParity(P, st, setEdgeOk)) { ok = false; break; }
       if (changes > beforeIo) continue;
     }
-    if (hasCastle && !st.cycle && (seedEdge >= 0 || seedCell < 0 || changes > 0)) {
+    if (hasCastle && parityAllowed) {
       const before = changes;
-      if (P.hasCastleWalls && !hasCorral) {
+      if (P.hasCastleWalls && !hasCorral && changes !== lastCwParityChanges) {
+        lastCwParityChanges = changes;
         if (!propagateCastleParity(P, st, setEdgeOk)) { ok = false; break; }
       }
       if (cwDirtyLen > 0) {
@@ -1045,11 +1051,11 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
           if (edgeA[x] >= 0 && e[x] === E_UNKNOWN) setEdge(x, E_OFF);
         }
       }
-      if (hasMidloop && !isMidloopSatisfied(P, e)) { ok = false; break; }
-      if (hasCastle && !isCastleSatisfied(P, e)) { ok = false; break; }
-      if (hasCorral && !isCorralSatisfied(P, e)) { ok = false; break; }
-      if (hasInout && !isInoutSatisfied(P, e)) { ok = false; break; }
-      if (hasMyopia && !isMyopiaSatisfied(P, e)) { ok = false; break; }
+      for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
+        const v = VARIANTS_CANONICAL[vi];
+        if (v.active(P) && !v.isSatisfied(P, e)) { ok = false; break; }
+      }
+      if (!ok) break;
       st.cycle = true;
     } else {
       st.cycle = false;
@@ -1079,6 +1085,18 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
   const { N, ed, clue } = P;
   const solutions = [];
   let nodes = 0, exceeded = false;
+
+  const branchEdge = (st, x) => {
+    const onFirst = rng ? rng() < 0.5 : true;
+    const v0 = onFirst ? E_ON : E_OFF;
+    const v1 = onFirst ? E_OFF : E_ON;
+    const a = cloneState(st);
+    a.e[x] = v0;
+    dfs(a, x, -1);
+    if (solutions.length >= limit || exceeded) return;
+    st.e[x] = v1;
+    dfs(st, x, -1);
+  };
 
   const dfs = (st, seedEdge, seedCell) => {
     if (solutions.length >= limit || exceeded) return;
@@ -1174,26 +1192,17 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
           if (y >= 0 && e[y] === E_UNKNOWN) { x = y; break; }
         }
       }
-      const onFirst = rng ? rng() < 0.5 : true;
-      const v0 = onFirst ? E_ON : E_OFF;
-      const v1 = onFirst ? E_OFF : E_ON;
-      const a = cloneState(st);
-      a.e[x] = v0;
-      dfs(a, x, -1);
-      if (solutions.length >= limit || exceeded) return;
-      st.e[x] = v1;
-      dfs(st, x, -1);
+      branchEdge(st, x);
       return;
     }
 
-    // If a cycle is already closed covering all LOOP cells, verify active constraints (Slitherlink, Mid-loop, Castle Wall, Corral) and record.
+    // If a cycle is already closed covering all LOOP cells, verify active variant constraints and record.
     if (st.cycle) {
-      if ((!P.hasSlither || isSlitherSatisfied(P, e))
-        && (!P.hasMidloop || isMidloopSatisfied(P, e))
-        && (!P.hasCastle || isCastleSatisfied(P, e))
-        && (!P.hasCorral || isCorralSatisfied(P, e))
-        && (!P.hasInout || isInoutSatisfied(P, e))
-        && (!P.hasMyopia || isMyopiaSatisfied(P, e))) solutions.push(st);
+      for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
+        const v = VARIANTS_CANONICAL[vi];
+        if (v.active(P) && !v.isSatisfied(P, e)) return;
+      }
+      solutions.push(st);
       return;
     }
 
@@ -1226,18 +1235,7 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
         } else if (pri > bestPri) { bestPri = pri; bestEdge = firstUnk; }
       }
       if (slTies && slTies.length) bestEdge = slTies[(rng() * slTies.length) | 0];
-      if (bestEdge >= 0) {
-        const onFirst = rng ? rng() < 0.5 : true;
-        const v0 = onFirst ? E_ON : E_OFF;
-        const v1 = onFirst ? E_OFF : E_ON;
-        const a = cloneState(st);
-        a.e[bestEdge] = v0;
-        dfs(a, bestEdge, -1);
-        if (solutions.length >= limit || exceeded) return;
-        st.e[bestEdge] = v1;
-        dfs(st, bestEdge, -1);
-        return;
-      }
+      if (bestEdge >= 0) { branchEdge(st, bestEdge); return; }
     }
 
     // If there are no undecided LOOP vertices yet on a Castle Wall board, branch on an edge of the tightest unsatisfied ray.
@@ -1265,18 +1263,7 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
         } else if (pri > bestPri) { bestPri = pri; bestEdge = firstUnk; }
       }
       if (cwTies && cwTies.length) bestEdge = cwTies[(rng() * cwTies.length) | 0];
-      if (bestEdge >= 0) {
-        const onFirst = rng ? rng() < 0.5 : true;
-        const v0 = onFirst ? E_ON : E_OFF;
-        const v1 = onFirst ? E_OFF : E_ON;
-        const a = cloneState(st);
-        a.e[bestEdge] = v0;
-        dfs(a, bestEdge, -1);
-        if (solutions.length >= limit || exceeded) return;
-        st.e[bestEdge] = v1;
-        dfs(st, bestEdge, -1);
-        return;
-      }
+      if (bestEdge >= 0) { branchEdge(st, bestEdge); return; }
     }
 
     // If there are no undecided LOOP vertices yet on a Corral board, branch on the first undecided edge of the tightest Corral ray.
@@ -1308,18 +1295,7 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
         } else if (pri > bestPri) { bestPri = pri; bestEdge = firstUnk; }
       }
       if (krTies && krTies.length) bestEdge = krTies[(rng() * krTies.length) | 0];
-      if (bestEdge >= 0) {
-        const onFirst = rng ? rng() < 0.5 : true;
-        const v0 = onFirst ? E_ON : E_OFF;
-        const v1 = onFirst ? E_OFF : E_ON;
-        const a = cloneState(st);
-        a.e[bestEdge] = v0;
-        dfs(a, bestEdge, -1);
-        if (solutions.length >= limit || exceeded) return;
-        st.e[bestEdge] = v1;
-        dfs(st, bestEdge, -1);
-        return;
-      }
+      if (bestEdge >= 0) { branchEdge(st, bestEdge); return; }
     }
 
     // If there are no undecided LOOP vertices yet on a Myopia board, branch on the nearest undecided arrow-ray edge of the tightest Myopia clue.
@@ -1345,18 +1321,7 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
         } else if (pri > bestPri) { bestPri = pri; bestEdge = candEdge; }
       }
       if (myTies && myTies.length) bestEdge = myTies[(rng() * myTies.length) | 0];
-      if (bestEdge >= 0) {
-        const onFirst = rng ? rng() < 0.5 : true;
-        const v0 = onFirst ? E_ON : E_OFF;
-        const v1 = onFirst ? E_OFF : E_ON;
-        const a = cloneState(st);
-        a.e[bestEdge] = v0;
-        dfs(a, bestEdge, -1);
-        if (solutions.length >= limit || exceeded) return;
-        st.e[bestEdge] = v1;
-        dfs(st, bestEdge, -1);
-        return;
-      }
+      if (bestEdge >= 0) { branchEdge(st, bestEdge); return; }
     }
 
     // Only reachable if there are 0 LOOP cells (e.g., a puzzle with no circles/numbers at all):
@@ -1435,14 +1400,18 @@ export function decodeSolution(P, str) {
   return st;
 }
 
+let scratchSolvedDeg = new Int8Array(0);
+
 /**
  * Independent solution checker: returns true iff `edges` (Int8Array/Uint8Array where 1 = E_ON)
- * forms a valid complete Masyu solution for compiled puzzle `P`.
+ * forms a valid complete single-loop solution for compiled puzzle `P`.
  * Never looks at P.solution; any valid solution counts.
  */
 export function isSolved(P, edges) {
   const { N, numEdges, ed, nb, edgeA, edgeB, whites, blacks, clueCells } = P;
-  const deg = new Int8Array(N);
+  if (scratchSolvedDeg.length < N) scratchSolvedDeg = new Int8Array(N);
+  const deg = scratchSolvedDeg;
+  deg.fill(0, 0, N);
   for (let x = 0; x < numEdges; x++) {
     if (edges[x] !== E_ON) continue;
     const a = edgeA[x], b = edgeB[x];
@@ -1538,12 +1507,10 @@ export function isSolved(P, edges) {
     }
   }
 
-  if (!isSlitherSatisfied(P, edges)) return false;
-  if (!isMidloopSatisfied(P, edges)) return false;
-  if (!isCastleSatisfied(P, edges)) return false;
-  if (!isCorralSatisfied(P, edges)) return false;
-  if (!isInoutSatisfied(P, edges)) return false;
-  if (!isMyopiaSatisfied(P, edges)) return false;
+  for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
+    const v = VARIANTS_CANONICAL[vi];
+    if (v.active(P) && !v.isSatisfied(P, edges)) return false;
+  }
 
   return true;
 }
@@ -1732,9 +1699,13 @@ function puzzleHashInput(p) {
   return `${p.rows}x${p.cols}|${body}`;
 }
 
+const puzzleHashCache = new WeakMap();
+
 /** Orientation-specific 64-bit stable hash of size + clues (+ variants / fullBoard / voids / givens), for localStorage save keys. */
 export function puzzleHash(p) {
   if (p.hashKey) return p.hashKey;
+  const cached = puzzleHashCache.get(p);
+  if (cached !== undefined) return cached;
   const s = puzzleHashInput(p);
   let h1 = 5381;
   let h2 = 2166136261;
@@ -1743,5 +1714,7 @@ export function puzzleHash(p) {
     h1 = ((h1 * 33) ^ ch) >>> 0;
     h2 = Math.imul(h2 ^ ch, 16777619) >>> 0;
   }
-  return h1.toString(36).padStart(7, '0') + h2.toString(36).padStart(7, '0');
+  const h = h1.toString(36).padStart(7, '0') + h2.toString(36).padStart(7, '0');
+  puzzleHashCache.set(p, h);
+  return h;
 }

@@ -11,7 +11,7 @@ import { nextSteps, contradiction } from './rating.js';
 import { buildFaceParity } from './faceparity.js';
 import { explainStep } from './explain.js';
 
-/** Convert player board marks (edges + optional gray pearl labels) into a solver state `st`. */
+/** Convert player board marks (edges + optional gray circle labels) into a solver state `st`. */
 export function stateFromMarks(P, marks) {
   const st = initialState(P);
   for (let x = 0; x < P.numEdges; x++) {
@@ -34,31 +34,44 @@ function validSolutionState(P, solutionStr = P.solution) {
   return isSolved(P, sol.e) ? sol : null;
 }
 
-/**
- * Compare player marks (drawn segments, manual X's, and manual gray pearl labels) against the stored solution.
- * Auto-placed marks (`autoE`, `autoG`) are excluded so error counts only report the player's own mistakes.
- * Returns { wrongEdges: [edgeIdx], wrongClues: [cellIdx], total: number }.
- */
-export function checkMarksAgainstSolution(P, marks, solutionStr = P.solution) {
+function diffMarksAgainstSolution(P, marks, sol) {
   const wrongEdges = [];
   const wrongClues = [];
-  const sol = validSolutionState(P, solutionStr);
-  if (!sol) return { wrongEdges, wrongClues, total: 0 };
+  const wrongAutoEdges = [];
+  const wrongAutoClues = [];
   for (let x = 0; x < P.numEdges; x++) {
     if (P.edgeA[x] < 0) continue;
     if (P.hasGivens && P.givenE[x] !== 0) continue;
     if (marks.edges[x] === 1 && sol.e[x] !== E_ON) wrongEdges.push(x);
-    else if (marks.edges[x] === 2 && sol.e[x] === E_ON && !(marks.autoE && marks.autoE[x])) wrongEdges.push(x);
+    else if (marks.edges[x] === 2 && sol.e[x] === E_ON) {
+      if (marks.autoE && marks.autoE[x]) wrongAutoEdges.push(x);
+      else wrongEdges.push(x);
+    }
   }
   if (P.grays && P.grays.length && marks.grays) {
     for (let k = 0; k < P.grays.length; k++) {
       const lbl = marks.grays[k];
-      if ((lbl === WHITE || lbl === BLACK) && !(marks.autoG && marks.autoG[k])) {
+      if (lbl === WHITE || lbl === BLACK) {
         const i = P.grays[k];
-        if (sol.clue[i] !== lbl) wrongClues.push(i);
+        if (sol.clue[i] !== lbl) {
+          if (marks.autoG && marks.autoG[k]) wrongAutoClues.push(i);
+          else wrongClues.push(i);
+        }
       }
     }
   }
+  return { wrongEdges, wrongClues, wrongAutoEdges, wrongAutoClues };
+}
+
+/**
+ * Compare player marks (drawn segments, manual X's, and manual gray circle labels) against the stored solution.
+ * Auto-placed marks (`autoE`, `autoG`) are excluded so error counts only report the player's own mistakes.
+ * Returns { wrongEdges: [edgeIdx], wrongClues: [cellIdx], total: number }.
+ */
+export function checkMarksAgainstSolution(P, marks, solutionStr = P.solution) {
+  const sol = validSolutionState(P, solutionStr);
+  if (!sol) return { wrongEdges: [], wrongClues: [], total: 0 };
+  const { wrongEdges, wrongClues } = diffMarksAgainstSolution(P, marks, sol);
   return { wrongEdges, wrongClues, total: wrongEdges.length + wrongClues.length };
 }
 
@@ -70,36 +83,25 @@ export function checkMarksAgainstSolution(P, marks, solutionStr = P.solution) {
 export function computeHint(P, marks) {
   const sol = validSolutionState(P);
   if (sol) {
-    const wrongEdges = [];
-    const wrongClues = [];
-    const wrongAuto = [];
-    for (let x = 0; x < P.numEdges; x++) {
-      if (P.edgeA[x] < 0) continue;
-      if (P.hasGivens && P.givenE[x] !== 0) continue;
-      if (marks.edges[x] === 1 && sol.e[x] !== E_ON) wrongEdges.push(x);
-      else if (marks.edges[x] === 2 && sol.e[x] === E_ON) {
-        if (marks.autoE && marks.autoE[x]) wrongAuto.push(x);
-        else wrongEdges.push(x);
-      }
-    }
-    if (P.grays && P.grays.length && marks.grays) {
-      for (let k = 0; k < P.grays.length; k++) {
-        const lbl = marks.grays[k];
-        if ((lbl === WHITE || lbl === BLACK) && !(marks.autoG && marks.autoG[k])) {
-          const i = P.grays[k];
-          if (sol.clue[i] !== lbl) wrongClues.push(i);
-        }
-      }
-    }
+    const { wrongEdges, wrongClues, wrongAutoEdges, wrongAutoClues } = diffMarksAgainstSolution(P, marks, sol);
     const total = wrongEdges.length + wrongClues.length;
     if (total > 0) return { kind: 'wrong', wrongEdges, wrongClues, total };
-    if (wrongAuto.length > 0) return { kind: 'wrong', wrongEdges: wrongAuto, wrongClues: [], total: wrongAuto.length, fromShade: true };
+    const autoTotal = wrongAutoEdges.length + wrongAutoClues.length;
+    if (autoTotal > 0) {
+      return {
+        kind: 'wrong',
+        wrongEdges: wrongAutoEdges,
+        wrongClues: wrongAutoClues,
+        total: autoTotal,
+        fromShade: wrongAutoEdges.length > 0,
+      };
+    }
   }
 
   const st = stateFromMarks(P, marks);
   if (!sol) {
     const chk = cloneState(st);
-    if (!propagate(P, chk) || contradiction(P, chk) || buildFaceParity(P, chk, { buildGraph: false, useCircles: true, useSlither: Boolean(P.hasSlither) }).conflict) {
+    if (!propagate(P, chk) || contradiction(P, chk) || buildFaceParity(P, chk, { buildGraph: false, useClues: true, useSlither: Boolean(P.hasSlither) }).conflict) {
       return { kind: 'wrong', wrongEdges: [], wrongClues: [], total: 0, contradiction: true };
     }
   }

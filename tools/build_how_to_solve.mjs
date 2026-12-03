@@ -197,7 +197,7 @@ say(
   '',
   '### Swiss cheese',
   '',
-  'Cutout holes cannot be entered. Every enclosed hole lies entirely **Inside** or entirely **Outside** the loop (tap anywhere in a hole to shade it). All loop techniques — especially border rules, `chokepoint`, `faceShade`, `faceCircle`, and `faceSlither` — work naturally around and across interior holes.',
+  'Cutout holes cannot be entered. Every enclosed hole lies entirely **Inside** or entirely **Outside** the loop (tap anywhere in a hole to shade it). All loop techniques — especially border rules, `chokepoint`, `faceShade`, `faceClue`, and `faceSlither` — work naturally around and across interior holes.',
   '',
   '### Hybrids',
   '',
@@ -376,7 +376,7 @@ for (const sec of PUZZLE_SECTIONS) {
 htmlParts.push(`
     <h2 id="variant-rules">Board modifiers &amp; Hybrids</h2>
     <h3 class="sub-heading" id="variant-swiss">🧀 Swiss cheese</h3>
-    <p>Cutout holes cannot be entered. Every enclosed hole lies entirely <b>Inside</b> or entirely <b>Outside</b> the loop (tap anywhere in a hole to shade it). All loop techniques — especially border rules, <a href="#chokepoint"><code>chokepoint</code></a>, <a href="#faceShade"><code>faceShade</code></a>, <a href="#faceCircle"><code>faceCircle</code></a>, and <a href="#faceSlither"><code>faceSlither</code></a> — work naturally around and across interior holes.</p>
+    <p>Cutout holes cannot be entered. Every enclosed hole lies entirely <b>Inside</b> or entirely <b>Outside</b> the loop (tap anywhere in a hole to shade it). All loop techniques — especially border rules, <a href="#chokepoint"><code>chokepoint</code></a>, <a href="#faceShade"><code>faceShade</code></a>, <a href="#faceClue"><code>faceClue</code></a>, and <a href="#faceSlither"><code>faceSlither</code></a> — work naturally around and across interior holes.</p>
     <h3 class="sub-heading" id="hybrids">🔀 Hybrids</h3>
     <p>In <b>Hybrids</b> books, two clue families (Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, and Hamilton cycle in pairs) share one single closed loop, and every puzzle is verified to genuinely require both rule sets. Inside/Outside shading, Castle Wall rays, Corral sightlines, and Mid-loop constraints automatically combine across clue families, and the Hint button also knows these dedicated cross-family deductions:</p>
     ${hybridRules.map((r) => renderRuleCardHtml(r)).join('\n')}

@@ -3,18 +3,17 @@
 // Guarantees zero duplicates across books (--exclude).
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { execFileSync } from 'node:child_process';
+import { parseCsv, symmetryKey } from '../js/logic.js';
+import { buildBook } from './build_book.mjs';
 import { repoRoot } from './_cli.mjs';
 
 const root = repoRoot(import.meta.url);
-const buildScript = fileURLToPath(new URL('./build_book.mjs', import.meta.url));
 const manifestPath = path.join(root, 'data', 'manifest.json');
 
 fs.mkdirSync(path.join(root, 'data'), { recursive: true });
 
 const manifest = {
-  default: 'intro',
+  default: 'intro-masyu',
   groups: [
     {
       name: 'Start here',
@@ -329,7 +328,7 @@ const manifest = {
 const recipes = [
   // ---- Start here
   {
-    id: 'intro', name: 'Masyu intro', label: '⚪ Masyu', group: 'Start here',
+    id: 'intro-masyu', name: 'Masyu intro', label: '⚪ Masyu', group: 'Start here',
     glob: 'intro_5x5,intro_6x6', limit: 100, onlyTier: 'Beginner', balanceGroups: true,
     blurb: 'Small 5×5 and 6×6 Beginner Masyu warm-ups, easiest first.',
   },
@@ -365,125 +364,45 @@ const recipes = [
     blurb: 'Small Beginner Hamilton cycle warm-ups with given lines & walls, easiest first.',
   },
 
-  // ---- Default: 8×8 (4 separate books × 500, + 10 Expert+ in Expert)
-  {
-    id: '8x8-beginner', name: '8×8 Beginner', label: 'Beginner', group: 'Masyu', sub: 'Classic', sub2: '8×8',
-    glob: 'balanced_8x8', limit: 500, onlyTier: 'Beginner', maxScore: 235,
-    blurb: 'Warm-up puzzles using the core circle rules.',
-  },
-  {
-    id: '8x8-medium', name: '8×8 Medium', label: 'Medium', group: 'Masyu', sub: 'Classic', sub2: '8×8',
-    glob: 'balanced_8x8', limit: 500, onlyTier: 'Medium', minScore: 215, maxScore: 270,
-    blurb: 'Local patterns, basic shading, and 1-step lookahead.',
-  },
-  {
-    id: '8x8-hard', name: '8×8 Hard', label: 'Hard', group: 'Masyu', sub: 'Classic', sub2: '8×8',
-    glob: 'balanced_8x8', limit: 500, onlyTier: 'Hard', minScore: 265, maxScore: 420,
-    blurb: 'Circle shading, topology, and short single-thread lookahead.',
-  },
-  {
-    id: '8x8-expert', name: '8×8 Expert', label: 'Expert', group: 'Masyu', sub: 'Classic', sub2: '8×8',
-    glob: 'balanced_8x8', limit: 500, onlyTier: 'Expert', minScore: 420, maxScore: 900, expertPlus: 10,
-    blurb: 'Complex lookahead chains, plus 10 Expert+ puzzles beyond hints.',
-  },
-
-  // ---- Default: 12×12 (4 separate books × 500, + 10 Expert+ in Expert)
-  {
-    id: '12x12-beginner', name: '12×12 Beginner', label: 'Beginner', group: 'Masyu', sub: 'Classic', sub2: '12×12',
-    glob: 'balanced_12x12', limit: 500, onlyTier: 'Beginner', maxScore: 535,
-    blurb: 'Warm-up puzzles using the core circle rules.',
-  },
-  {
-    id: '12x12-medium', name: '12×12 Medium', label: 'Medium', group: 'Masyu', sub: 'Classic', sub2: '12×12',
-    glob: 'balanced_12x12', limit: 500, onlyTier: 'Medium', minScore: 495, maxScore: 585,
-    blurb: 'Local patterns, basic shading, and 1-step lookahead.',
-  },
-  {
-    id: '12x12-hard', name: '12×12 Hard', label: 'Hard', group: 'Masyu', sub: 'Classic', sub2: '12×12',
-    glob: 'balanced_12x12', limit: 500, onlyTier: 'Hard', minScore: 575, maxScore: 820,
-    blurb: 'Circle shading, topology, and short single-thread lookahead.',
-  },
-  {
-    id: '12x12-expert', name: '12×12 Expert', label: 'Expert', group: 'Masyu', sub: 'Classic', sub2: '12×12',
-    glob: 'balanced_12x12', limit: 500, onlyTier: 'Expert', minScore: 820, maxScore: 1700, expertPlus: 10,
-    blurb: 'Complex lookahead chains, plus 10 Expert+ puzzles beyond hints.',
-  },
-
-  // ---- Default: 16×16 (4 separate books × 500, + 10 Expert+ in Expert)
-  {
-    id: '16x16-beginner', name: '16×16 Beginner', label: 'Beginner', group: 'Masyu', sub: 'Classic', sub2: '16×16',
-    glob: 'balanced_16x16', limit: 500, onlyTier: 'Beginner', maxScore: 950,
-    blurb: 'Warm-up puzzles using the core circle rules.',
-  },
-  {
-    id: '16x16-medium', name: '16×16 Medium', label: 'Medium', group: 'Masyu', sub: 'Classic', sub2: '16×16',
-    glob: 'balanced_16x16', limit: 500, onlyTier: 'Medium', minScore: 870, maxScore: 1050,
-    blurb: 'Local patterns, basic shading, and 1-step lookahead.',
-  },
-  {
-    id: '16x16-hard', name: '16×16 Hard', label: 'Hard', group: 'Masyu', sub: 'Classic', sub2: '16×16',
-    glob: 'balanced_16x16', limit: 500, onlyTier: 'Hard', minScore: 990, maxScore: 1450,
-    blurb: 'Circle shading, topology, and short single-thread lookahead.',
-  },
-  {
-    id: '16x16-expert', name: '16×16 Expert', label: 'Expert', group: 'Masyu', sub: 'Classic', sub2: '16×16',
-    glob: 'balanced_16x16', limit: 500, onlyTier: 'Expert', minScore: 1350, maxScore: 3000, expertPlus: 10,
-    blurb: 'Complex lookahead chains, plus 10 Expert+ puzzles beyond hints.',
-  },
-
-  // ---- Default: 12×20 (4 separate books × 500, + 10 Expert+ in Expert)
-  {
-    id: '12x20-beginner', name: '12×20 Beginner', label: 'Beginner', group: 'Masyu', sub: 'Classic', sub2: '12×20',
-    glob: 'balanced_12x20', limit: 500, onlyTier: 'Beginner', maxScore: 890,
-    blurb: 'Warm-up puzzles using the core circle rules.',
-  },
-  {
-    id: '12x20-medium', name: '12×20 Medium', label: 'Medium', group: 'Masyu', sub: 'Classic', sub2: '12×20',
-    glob: 'balanced_12x20', limit: 500, onlyTier: 'Medium', minScore: 815, maxScore: 980,
-    blurb: 'Local patterns, basic shading, and 1-step lookahead.',
-  },
-  {
-    id: '12x20-hard', name: '12×20 Hard', label: 'Hard', group: 'Masyu', sub: 'Classic', sub2: '12×20',
-    glob: 'balanced_12x20', limit: 500, onlyTier: 'Hard', minScore: 940, maxScore: 1350,
-    blurb: 'Circle shading, topology, and short single-thread lookahead.',
-  },
-  {
-    id: '12x20-expert', name: '12×20 Expert', label: 'Expert', group: 'Masyu', sub: 'Classic', sub2: '12×20',
-    glob: 'balanced_12x20', limit: 500, onlyTier: 'Expert', minScore: 1240, maxScore: 2800, expertPlus: 10,
-    blurb: 'Complex lookahead chains, plus 10 Expert+ puzzles beyond hints.',
-  },
-
-  // ---- Default: 16×24 (4 separate books × 500, + 10 Expert+ in Expert)
-  {
-    id: '16x24-beginner', name: '16×24 Beginner', label: 'Beginner', group: 'Masyu', sub: 'Classic', sub2: '16×24',
-    glob: 'balanced_16x24', limit: 500, onlyTier: 'Beginner', maxScore: 1420,
-    blurb: 'Warm-up puzzles using the core circle rules.',
-  },
-  {
-    id: '16x24-medium', name: '16×24 Medium', label: 'Medium', group: 'Masyu', sub: 'Classic', sub2: '16×24',
-    glob: 'balanced_16x24', limit: 500, onlyTier: 'Medium', minScore: 1310, maxScore: 1550,
-    blurb: 'Local patterns, basic shading, and 1-step lookahead.',
-  },
-  {
-    id: '16x24-hard', name: '16×24 Hard', label: 'Hard', group: 'Masyu', sub: 'Classic', sub2: '16×24',
-    glob: 'balanced_16x24', limit: 500, onlyTier: 'Hard', minScore: 1480, maxScore: 2150,
-    blurb: 'Circle shading, topology, and short single-thread lookahead.',
-  },
-  {
-    id: '16x24-expert', name: '16×24 Expert', label: 'Expert', group: 'Masyu', sub: 'Classic', sub2: '16×24',
-    glob: 'balanced_16x24', limit: 500, onlyTier: 'Expert', minScore: 2050, maxScore: 3900, expertPlus: 10,
-    blurb: 'Complex lookahead chains, plus 10 Expert+ puzzles beyond hints.',
-  },
+  // ---- Masyu Classic (5 sizes × 4 difficulties = 20 books × 500, + 10 Expert+ in Expert)
+  ...([
+    ['8x8', '8×8', 'balanced_8x8', [235, 215, 270, 265, 420, 420, 900]],
+    ['12x12', '12×12', 'balanced_12x12', [535, 495, 585, 575, 820, 820, 1700]],
+    ['16x16', '16×16', 'balanced_16x16', [950, 870, 1050, 990, 1450, 1350, 3000]],
+    ['12x20', '12×20', 'balanced_12x20', [890, 815, 980, 940, 1350, 1240, 2800]],
+    ['16x24', '16×24', 'balanced_16x24', [1420, 1310, 1550, 1480, 2150, 2050, 3900]],
+  ].flatMap(([slug, dimLabel, glob, [bMax, mMin, mMax, hMin, hMax, eMin, eMax]]) => [
+    {
+      id: `masyu-${slug}-beginner`, name: `${dimLabel} Beginner`, label: 'Beginner',
+      group: 'Masyu', sub: 'Classic', sub2: dimLabel, glob, limit: 500, onlyTier: 'Beginner', maxScore: bMax,
+      blurb: 'Warm-up puzzles using the core circle rules.',
+    },
+    {
+      id: `masyu-${slug}-medium`, name: `${dimLabel} Medium`, label: 'Medium',
+      group: 'Masyu', sub: 'Classic', sub2: dimLabel, glob, limit: 500, onlyTier: 'Medium', minScore: mMin, maxScore: mMax,
+      blurb: 'Local patterns, basic shading, and 1-step lookahead.',
+    },
+    {
+      id: `masyu-${slug}-hard`, name: `${dimLabel} Hard`, label: 'Hard',
+      group: 'Masyu', sub: 'Classic', sub2: dimLabel, glob, limit: 500, onlyTier: 'Hard', minScore: hMin, maxScore: hMax,
+      blurb: 'Circle shading, topology, and short single-thread lookahead.',
+    },
+    {
+      id: `masyu-${slug}-expert`, name: `${dimLabel} Expert`, label: 'Expert',
+      group: 'Masyu', sub: 'Classic', sub2: dimLabel, glob, limit: 500, onlyTier: 'Expert', minScore: eMin, maxScore: eMax, expertPlus: 10,
+      blurb: 'Complex lookahead chains, plus 10 Expert+ puzzles beyond hints.',
+    },
+  ])),
 
   // ---- Gray circles (top-level section)
   {
-    id: 'bonus-gray', name: 'Gray circles', label: '🔘 Gray circles (8×8)', group: 'Masyu', sub: 'Gray dots',
+    id: 'masyu-gray', name: 'Gray circles', label: '🔘 Gray circles (8×8)', group: 'Masyu', sub: 'Gray dots',
     glob: 'gray_8x8', tiers: '50,200,200,50', tierBands: '0:265,235:315,300:540,520:1500',
     expertPlus: 10, bonusGlob: 'gray_12x20', bonusCount: 10,
     blurb: 'Gray circles mixed with white and black — deduce which color each gray circle is (tap to label).',
   },
   {
-    id: 'bonus-allgray', name: 'All gray', label: '🌫️ All gray (8×8)', group: 'Masyu', sub: 'Gray dots',
+    id: 'masyu-allgray', name: 'All gray', label: '🌫️ All gray (8×8)', group: 'Masyu', sub: 'Gray dots',
     glob: 'allgray_8x8', tiers: '50,200,200,50', tierBands: '0:270,245:325,310:520,500:1600',
     expertPlus: 10, bonusGlob: 'allgray_10x12', bonusCount: 10,
     blurb: 'Every circle is gray — figure out white vs. black for every dot from scratch (tap to label).',
@@ -576,25 +495,25 @@ const recipes = [
 
   // ---- Swiss cheese (top-level section: 10x10, 12x12, 16x16, 12x20 — 500 core + Expert+ tail)
   {
-    id: 'swiss-10x10', name: 'Swiss cheese (10×10)', label: '🧀 10×10', group: 'Masyu', sub: 'Swiss cheese',
+    id: 'masyu-swiss-10x10', name: 'Swiss cheese (10×10)', label: '🧀 10×10', group: 'Masyu', sub: 'Swiss cheese',
     glob: 'shaped_swiss_10x10', tiers: '50,200,200,50', tierBands: '0:350,300:410,355:620,520:1300',
     expertPlus: 10,
     blurb: 'Compact 10×10 boards with 3–5 interior cutout holes across all four difficulties, plus Expert+.',
   },
   {
-    id: 'swiss-12x12', name: 'Swiss cheese (12×12)', label: '🧀 12×12', group: 'Masyu', sub: 'Swiss cheese',
+    id: 'masyu-swiss-12x12', name: 'Swiss cheese (12×12)', label: '🧀 12×12', group: 'Masyu', sub: 'Swiss cheese',
     glob: 'swiss_12x12', tiers: '50,200,200,50', tierBands: '0:485,440:560,490:820,600:1700',
     expertPlus: 10,
     blurb: 'Classic 12×12 boards with 5–8 interior cutout holes across all four difficulties, plus Expert+.',
   },
   {
-    id: 'swiss-16x16', name: 'Swiss cheese (16×16)', label: '🧀 16×16', group: 'Masyu', sub: 'Swiss cheese',
+    id: 'masyu-swiss-16x16', name: 'Swiss cheese (16×16)', label: '🧀 16×16', group: 'Masyu', sub: 'Swiss cheese',
     glob: 'swiss_16x16', tiers: '50,200,200,50', tierBands: '0:870,780:960,890:1350,1100:2900',
     expertPlus: 10,
     blurb: 'Big 16×16 boards with 8–13 scattered cutout holes across all four difficulties, plus Expert+.',
   },
   {
-    id: 'swiss-12x20', name: 'Swiss cheese (12×20)', label: '🧀 12×20', group: 'Masyu', sub: 'Swiss cheese',
+    id: 'masyu-swiss-12x20', name: 'Swiss cheese (12×20)', label: '🧀 12×20', group: 'Masyu', sub: 'Swiss cheese',
     glob: 'swiss_12x20', tiers: '50,200,200,50', tierBands: '0:810,725:900,800:1250,1020:2700',
     expertPlus: 10,
     blurb: 'Tall 12×20 boards with 8–13 scattered cutout holes across all four difficulties, plus Expert+.',
@@ -602,39 +521,39 @@ const recipes = [
 
   // ---- Bonus: one fixed-size book per gimmick (500 puzzles at 10/40/40/10 + 10 Expert+ + 10 Mega finale) + Patterns
   {
-    id: 'bonus-white', name: 'All white', label: '⚪ All white (8×8)', group: 'Masyu', sub: 'Bonus',
+    id: 'masyu-white', name: 'All white', label: '⚪ All white (8×8)', group: 'Masyu', sub: 'Bonus',
     glob: 'white_8x8', tiers: '50,200,200,50', tierBands: '0:265,240:305,300:485,470:950',
     expertPlus: 10, bonusGlob: 'white_12x20', bonusCount: 10,
     blurb: 'Every circle is white — straight lines and forced turns.',
   },
   {
-    id: 'bonus-black', name: 'All black', label: '⚫ All black (10×10)', group: 'Masyu', sub: 'Bonus',
+    id: 'masyu-black', name: 'All black', label: '⚫ All black (10×10)', group: 'Masyu', sub: 'Bonus',
     glob: 'black_10x10', tiers: '50,200,200,50', tierBands: '0:345,315:380,365:510,500:1100',
     expertPlus: 10, bonusGlob: 'black_12x20', bonusCount: 10,
     blurb: 'Every circle is black — sharp corners and long legs.',
   },
   {
-    id: 'bonus-cookie', name: 'Black & White Cookie', label: '🍪 Black & White Cookie (10×10)', group: 'Masyu', sub: 'Bonus',
+    id: 'masyu-cookie', name: 'Black & White Cookie', label: '🍪 Black & White Cookie (10×10)', group: 'Masyu', sub: 'Bonus',
     glob: 'cookie_angle_10x10',
     tiers: '50,200,200,50', tierBands: '0:375,345:430,415:625,600:1200',
     expertPlus: 10, bonusGlob: 'cookie_angle_12x20', bonusCount: 10,
     blurb: 'The board is split in half with black dots on one side and white dots on the other.',
   },
   {
-    id: 'bonus-skyscraper', name: 'Skyscraper', label: '🏙️ Skyscraper (6×20)', group: 'Masyu', sub: 'Bonus',
+    id: 'masyu-skyscraper', name: 'Skyscraper', label: '🏙️ Skyscraper (6×20)', group: 'Masyu', sub: 'Bonus',
     glob: 'sky_6x20', tiers: '50,200,200,50', tierBands: '0:455,415:505,480:730,700:1300',
     expertPlus: 10, bonusGlob: 'tallsky_6x40', bonusCount: 10,
     blurb: 'Tall, narrow towers where the loop snakes up and down.',
   },
   {
-    id: 'bonus-symmetry', name: 'Symmetry', label: '🪞 Symmetry (10×10)', group: 'Masyu', sub: 'Bonus',
+    id: 'masyu-symmetry', name: 'Symmetry', label: '🪞 Symmetry (10×10)', group: 'Masyu', sub: 'Bonus',
     glob: 'sym_rot180_10x10,sym_mirror_10x10,sym_transpose_10x10',
     tiers: '50,200,200,50', tierBands: '0:365,315:420,375:600,570:1200', balanceGroups: true, interleaveGroups: true, maxRun: 3,
     expertPlus: 10, bonusGlob: 'sym_rot180_14x14,sym_mirror_14x14,sym_transpose_14x14', bonusCount: 10,
     blurb: 'Mirror, diagonal, and 180° symmetric clues and loops.',
   },
   {
-    id: 'bonus-patterns', name: 'Patterns', label: '💠 Patterns (9×9 – 13×13)', group: 'Masyu', sub: 'Bonus',
+    id: 'masyu-patterns', name: 'Patterns', label: '💠 Patterns (9×9 – 13×13)', group: 'Masyu', sub: 'Bonus',
     glob: 'lattice_9x9,lattice_13x13,pat_blocks2x2_9x9,pat_quilt2x2_10x10,pat_circle_10x10,pat_honeycomb_10x10,pat_pillars_9x9,pat_hourglass_10x10,pat_brackets_10x10,pat_xbracket_9x9,pat_spiral_10x10,pat_stairs_9x9,pat_smallx_9x9,pat_bricks_10x10,pat_dominoes_10x10,pat_ltiles_10x10,pat_mirrorltiles_10x10,pat_herringbone_10x10,pat_slashes_10x10,pat_zigzags_10x10',
     tierBands: '0:,0:,0:,0:1300', interleaveGroups: true, maxRun: 2,
     blurb: 'Bold shapes & repeating wallpapers — lattice, pillars, hourglass, spiral, brickwork, herringbone, and more.',
@@ -831,7 +750,7 @@ const recipes = [
 
   // ---- Hybrids (two loop rule sets combined — every puzzle requires both)
   {
-    id: 'full-masyu-8x8', name: 'Masyu + Hamilton cycle', label: '⚪🔁 Classic (8×8)', group: 'Hybrids', sub: 'Masyu + Hamilton cycle',
+    id: 'hybrid-masyu-full', name: 'Masyu + Hamilton cycle', label: '⚪🔁 Classic (8×8)', group: 'Hybrids', sub: 'Masyu + Hamilton cycle',
     glob: 'full_masyu_8x8', tiers: '50,200,200,50', tierBands: '0:245,210:295,265:520,470:1300',
     blurb: 'Sparse Masyu circles where visiting every dot is required to find the unique loop.',
   },
@@ -976,49 +895,47 @@ const onlyArg = process.argv.find((a, i) => process.argv[i - 1] === '--only')
   || (process.argv.find((a) => a.startsWith('--only=')) || '').slice(7);
 const onlySet = onlyArg ? new Set(onlyArg.split(',').map((s) => s.trim()).filter(Boolean)) : null;
 
-const builtFiles = [];
+const finalManifest = fs.existsSync(manifestPath)
+  ? JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
+  : { groups: [], books: [] };
+finalManifest.books = finalManifest.books || [];
+
+const libDir = path.join(root, 'tools', 'library');
+const dirFiles = fs.existsSync(libDir)
+  ? fs.readdirSync(libDir).filter((f) => f.endsWith('.csv')).sort()
+  : [];
+const poolCache = new Map();
+const excludedKeys = new Set();
+
 if (onlySet) {
   for (const r of recipes) {
-    if (!onlySet.has(r.id) && fs.existsSync(path.join(root, 'data', `${r.id}.csv`))) {
-      builtFiles.push(`data/${r.id}.csv`);
+    const csvPath = path.join(root, 'data', `${r.id}.csv`);
+    if (!onlySet.has(r.id) && fs.existsSync(csvPath)) {
+      for (const p of parseCsv(fs.readFileSync(csvPath, 'utf8'))) excludedKeys.add(symmetryKey(p));
     }
   }
 }
 
+const buildCtx = {
+  root,
+  excludedKeys,
+  poolCache,
+  dirFiles,
+  manifest: finalManifest,
+  writeManifest: false,
+};
+
 for (const r of recipes) {
   if (onlySet && !onlySet.has(r.id)) continue;
-  const args = [
-    buildScript,
-    '--id', r.id,
-    '--name', r.name,
-    '--label', r.label,
-    '--group', r.group,
-    '--glob', r.glob,
-    '--blurb', r.blurb,
-    '--sub', r.sub || '',
-    '--sub2', r.sub2 || '',
-  ];
-  if (r.limit) args.push('--limit', String(r.limit));
-  if (r.tiers) args.push('--tiers', r.tiers);
-  if (r.onlyTier) args.push('--only-tier', r.onlyTier);
-  if (r.minScore !== undefined) args.push('--min-score', String(r.minScore));
-  if (r.maxScore !== undefined) args.push('--max-score', String(r.maxScore));
-  if (r.tierBands) args.push('--tier-bands', r.tierBands);
-  if (r.expertPlus) args.push('--expert-plus', String(r.expertPlus));
-  if (r.bonusGlob) args.push('--bonus-glob', r.bonusGlob);
-  if (r.bonusCount) args.push('--bonus-count', String(r.bonusCount));
-  if (r.balanceGroups) args.push('--balance-groups');
-  if (r.interleaveGroups) args.push('--interleave-groups');
-  if (r.sortByGroup) args.push('--sort-by-group');
-  if (r.maxRun) args.push('--max-run', String(r.maxRun));
-  if (builtFiles.length) args.push('--exclude', builtFiles.join(','));
-  execFileSync(process.execPath, args, { stdio: 'inherit' });
-  builtFiles.push(`data/${r.id}.csv`);
+  buildBook({
+    ...r,
+    sub: r.sub || '',
+    sub2: r.sub2 || '',
+  }, buildCtx);
 }
 
 // Re-order manifest.books so non-hidden books appear in recipe order, hidden at the end,
 // and sync recipe metadata (name/label/group/sub/sub2/blurb) even for skipped untouched books.
-const finalManifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 const byId = new Map(finalManifest.books.map((b) => [b.id, b]));
 for (const r of recipes) {
   const entry = byId.get(r.id);

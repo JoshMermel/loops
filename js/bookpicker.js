@@ -240,11 +240,10 @@ export function classifyBrowseSections(puzzles) {
 
 export function renderBrowseDom({ book, currentIdx, solved, hasSave, grid, summary, jumps, onPick }) {
   grid.textContent = '';
-  const doneCount = book.puzzles.filter((P) => isPuzzleSolved(P, solved)).length;
-  summary.textContent = `${book.name}: ${doneCount} of ${book.puzzles.length} solved`;
 
   const plan = classifyBrowseSections(book.puzzles);
   let current = null;
+  let doneCount = 0;
   const sectionByIdx = new Map();
   const tileNodes = [];
   book.puzzles.forEach((P, i) => {
@@ -253,12 +252,15 @@ export function renderBrowseDom({ book, currentIdx, solved, hasSave, grid, summa
       current = sec;
       const head = document.createElement('div');
       head.className = 'browse-section-header';
-      head.innerHTML = '<span class="browse-section-name"></span>';
-      head.firstChild.textContent = sec;
+      const labelEl = document.createElement('span');
+      labelEl.className = 'browse-section-name';
+      labelEl.textContent = sec;
+      head.append(labelEl);
       grid.append(head);
       sectionByIdx.set(i, head);
     }
     const done = isPuzzleSolved(P, solved), started = !done && hasSave(P);
+    if (done) doneCount++;
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'browse-tile' + (done ? ' bt-solved' : started ? ' bt-in-progress' : '') + (i === currentIdx ? ' bt-current' : '');
@@ -270,6 +272,7 @@ export function renderBrowseDom({ book, currentIdx, solved, hasSave, grid, summa
     grid.append(b);
     tileNodes.push(b);
   });
+  summary.textContent = `${book.name}: ${doneCount} of ${book.puzzles.length} solved`;
 
   jumps.textContent = '';
   jumps.hidden = plan.jumps.length < 2;

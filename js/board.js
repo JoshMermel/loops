@@ -16,6 +16,7 @@
 //   * tap any other intersection      -> no-op (prevents accidental marks)
 // handlers.onStart() / handlers.onEnd(cancelled) bracket every gesture (1 undo step per gesture).
 import { colName, edgeCells, WHITE, BLACK, GRAY, E_ON, E_OFF } from './logic.js';
+import { isPlainVoidCell, hasPlainVoids as hasPlainVoidsOf } from './constants.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 import { makeColorKeeper, assignPathColors } from './pathcolors.js';
 import { makeGrace } from './grace.js';
@@ -149,7 +150,7 @@ export function interiorPlainVoids(P) {
   if (!P.voids || !P.voids.length) return out;
   const isPlain = new Uint8Array(N);
   for (let u = 0; u < N; u++) {
-    if (isVoid[u] && !(P.hasCastle && P.castleAtCell[u] >= 0) && !(P.hasInout && P.inoutVoidMask[u])) isPlain[u] = 1;
+    if (isPlainVoidCell(P, u)) isPlain[u] = 1;
   }
   const ext = new Uint8Array(N);
   const q = new Int32Array(N);
@@ -181,10 +182,9 @@ function getShapePaths(P) {
   const fr = rows - 1, fc = cols - 1;
   const ox = PAD - S / 2;
   const oy = PAD - S / 2;
-  const isPlainVoid = (u) => isVoid[u] && !(P.hasCastle && P.castleAtCell[u] >= 0) && !(P.hasInout && P.inoutVoidMask[u]);
-  const hasPlainVoids = Boolean(P.voids && P.voids.some((v) => isPlainVoid(v.r * cols + v.c)));
+  const hasPlainVoids = hasPlainVoidsOf(P);
   const boardPath = hasPlainVoids
-    ? tilesOutlinePath(rows, cols, (r, c) => !isPlainVoid(r * cols + c), ox, oy, S, S, 8)
+    ? tilesOutlinePath(rows, cols, (r, c) => !isPlainVoidCell(P, r * cols + c), ox, oy, S, S, 8)
     : '';
   // Interior plain-void cutouts (exact 4-connected interior holes matching boardPath) for crisp inner framing
   const interiorVoid = hasPlainVoids ? interiorPlainVoids(P) : null;
@@ -598,7 +598,8 @@ export class Board {
   }
 
   setOptions(opts) {
-    if (opts.pathColors && this.opts.pathColors && opts.pathColors.length !== this.opts.pathColors.length) {
+    if ((opts.pathColors && this.opts.pathColors && opts.pathColors.length !== this.opts.pathColors.length)
+      || (opts.colorLines && !this.opts.colorLines)) {
       this.colors = null;
     }
     Object.assign(this.opts, opts);
@@ -616,6 +617,15 @@ export class Board {
   analyseLines(marks) {
     const P = this.P;
     const deg = new Uint8Array(P.N);
+    if (!this.opts.colorLines) {
+      for (let x = 0; x < P.numEdges; x++) {
+        if (marks.edges[x] !== 1) continue;
+        const a = P.edgeA[x];
+        if (a < 0) continue;
+        deg[a]++; deg[P.edgeB[x]]++;
+      }
+      return { deg, colorOf: null, find: null };
+    }
     const onOnly = new Uint8Array(P.numEdges);
     const parent = new Int32Array(P.N);
     for (let i = 0; i < P.N; i++) parent[i] = i;
@@ -831,24 +841,24 @@ export class Board {
       const cx = vx(cl.c), cy = vy(cl.r);
       const st = info.clueState[k] === 'bad' && show.has(`c${k}`) ? 'bad' : '';
       if (cl.t === 'W') {
-        overlayCluesHtml += `<circle class="pearl-white-fill ${st}" cx="${cx}" cy="${cy}" r="${rWhite}"/>`;
-        overlayCluesHtml += `<circle class="pearl-white-ring ${st}" cx="${cx}" cy="${cy}" r="${rWhite}"/>`;
+        overlayCluesHtml += `<circle class="circle-white-fill ${st}" cx="${cx}" cy="${cy}" r="${rWhite}"/>`;
+        overlayCluesHtml += `<circle class="circle-white-ring ${st}" cx="${cx}" cy="${cy}" r="${rWhite}"/>`;
       } else if (cl.t === 'G') {
         const { lbl } = grayLabel(cl.r * P.cols + cl.c);
         if (lbl === 0) {
-          overlayCluesHtml += `<circle class="pearl-gray-fill ${st}" cx="${cx}" cy="${cy}" r="${rGray}"/>`;
-          overlayCluesHtml += `<circle class="pearl-gray-ring ${st}" cx="${cx}" cy="${cy}" r="${rGray}"/>`;
+          overlayCluesHtml += `<circle class="circle-gray-fill ${st}" cx="${cx}" cy="${cy}" r="${rGray}"/>`;
+          overlayCluesHtml += `<circle class="circle-gray-ring ${st}" cx="${cx}" cy="${cy}" r="${rGray}"/>`;
         } else if (lbl === WHITE) {
-          overlayCluesHtml += `<circle class="pearl-white-fill ${st}" cx="${cx}" cy="${cy}" r="${rChecker}"/>`;
-          overlayCluesHtml += `<path class="pearl-gray-quad-w" d="${checkerQuads(cx, cy, rChecker)}"/>`;
-          overlayCluesHtml += `<circle class="pearl-white-ring ${st}" cx="${cx}" cy="${cy}" r="${rChecker}"/>`;
+          overlayCluesHtml += `<circle class="circle-white-fill ${st}" cx="${cx}" cy="${cy}" r="${rChecker}"/>`;
+          overlayCluesHtml += `<path class="circle-gray-quad-w" d="${checkerQuads(cx, cy, rChecker)}"/>`;
+          overlayCluesHtml += `<circle class="circle-white-ring ${st}" cx="${cx}" cy="${cy}" r="${rChecker}"/>`;
         } else if (lbl === BLACK) {
-          overlayCluesHtml += `<circle class="pearl-black-fill ${st}" cx="${cx}" cy="${cy}" r="${rChecker}"/>`;
-          overlayCluesHtml += `<path class="pearl-gray-quad-b" d="${checkerQuads(cx, cy, rChecker)}"/>`;
-          overlayCluesHtml += `<circle class="pearl-black-ring ${st}" cx="${cx}" cy="${cy}" r="${rChecker}"/>`;
+          overlayCluesHtml += `<circle class="circle-black-fill ${st}" cx="${cx}" cy="${cy}" r="${rChecker}"/>`;
+          overlayCluesHtml += `<path class="circle-gray-quad-b" d="${checkerQuads(cx, cy, rChecker)}"/>`;
+          overlayCluesHtml += `<circle class="circle-black-ring ${st}" cx="${cx}" cy="${cy}" r="${rChecker}"/>`;
         }
       } else {
-        overlayCluesHtml += `<circle class="pearl-black ${st}" cx="${cx}" cy="${cy}" r="${rBlack}"/>`;
+        overlayCluesHtml += `<circle class="circle-black ${st}" cx="${cx}" cy="${cy}" r="${rBlack}"/>`;
       }
     }
     for (const v of VARIANTS_CANONICAL) {
@@ -1081,7 +1091,7 @@ export class Board {
             const k = P.grayAt ? P.grayAt[this.hoverCell] : -1;
             const lbl = k >= 0 && marks.grays ? marks.grays[k] : 0;
             const auto = !!(lbl && marks.autoG && marks.autoG[k]);
-            if (!auto) nodes.push(svgEl('circle', { class: 'pearl-hover', cx: ix(this.hoverCell), cy: iy(this.hoverCell), r: S * 0.29 }));
+            if (!auto) nodes.push(svgEl('circle', { class: 'circle-hover', cx: ix(this.hoverCell), cy: iy(this.hoverCell), r: S * 0.29 }));
           }
           if (this._lines && this._lines.deg[this.hoverCell] === 1) {
             const far = otherEnd(P, marks.edges, this.hoverCell);

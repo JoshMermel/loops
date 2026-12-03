@@ -2,9 +2,9 @@
 import { compile, solve, E_ON } from '../logic.js';
 import { rate, solvedByRules, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
 import {
-  shuffle, randomLoop, randomSymmetricLoop, allowedClues, allowedSlither, allowedMidloop,
+  shuffle, randomLoop, randomSymmetricLoop, allowedClues, allowedSlither, allowedMidloop, faceOrbitKeys,
   BEGINNER_UPTO, MEDIUM_UPTO, randomShapedLoop,
-  solvedByPropagate, hasSecondSolution, binarySearchMaxWithin,
+  solvedByPropagate, checkHybridNecessity, binarySearchMaxWithin,
   rateMatchesTarget, verifyUniqueSolution, attachPuzzleMeta,
 } from './core.js';
 
@@ -316,11 +316,11 @@ export function generateCorralPuzzle({
       for (let i = 0; i < corralInit.length; i++) {
         if (seenK[i]) continue;
         const kr = corralInit[i];
-        const [sr, sc] = symLayout === 'rot180' ? [fr - 1 - kr.r, fc - 1 - kr.c]
-          : symLayout === 'mirror' ? [kr.r, fc - 1 - kr.c] : [kr.c, kr.r];
-        const j = byF.get(sr * fc + sc);
-        if (j === undefined || j === i) { seenK[i] = 1; krOrbits.push([i]); }
-        else { seenK[i] = 1; seenK[j] = 1; krOrbits.push([i, j]); }
+        const orb = faceOrbitKeys(symLayout, fr, fc, kr.r, kr.c)
+          .map((k) => byF.get(k))
+          .filter((idx) => idx !== undefined);
+        for (const idx of orb) seenK[idx] = 1;
+        krOrbits.push(orb);
       }
     }
 
@@ -500,7 +500,6 @@ export function generateCorralPuzzle({
           while (cursor > target) { cursor--; pass2Log[cursor].undo(); }
           while (cursor < target) { pass2Log[cursor].undo = applyAct(pass2Log[cursor].act); cursor++; }
         };
-        let lo = 0, hi = pass2Log.length;
         let bestK = -1, bestRated = null;
         if (r1Pre && isWithin(r1Pre)) { bestK = 0; bestRated = r1Pre; }
         else {
@@ -578,23 +577,7 @@ export function generateCorralPuzzle({
     const sol = verifyUniqueSolution(P, verifyMaxNodes, provedSol);
     if (!sol) continue;
 
-    if (isMasyu) {
-      if (!hasSecondSolution(compileK(fin.corral, [], [], [], [], { name: `${name}_kr` }), rand)) continue;
-      if (!hasSecondSolution(compileK([], fin.clues, [], [], [], { name: `${name}_ms` }), rand)) continue;
-    } else if (isSlither) {
-      if (!hasSecondSolution(compileK(fin.corral, [], [], [], [], { name: `${name}_kr` }), rand)) continue;
-      if (!hasSecondSolution(compileK([], [], fin.slither, [], [], { name: `${name}_sl` }), rand)) continue;
-    } else if (isMidloop) {
-      if (!hasSecondSolution(compileK(fin.corral, [], [], [], [], { name: `${name}_kr` }), rand)) continue;
-      if (!hasSecondSolution(compileK([], [], [], fin.midloop, [], { name: `${name}_ml` }), rand)) continue;
-    } else if (isCastle) {
-      const plainVoids = fin.castle.map(({ r, c }) => ({ r, c }));
-      if (!hasSecondSolution(compileK(fin.corral, [], [], [], [], { name: `${name}_kr`, voids: plainVoids }), rand)) continue;
-      if (!hasSecondSolution(compileK([], [], [], [], fin.castle, { name: `${name}_cw` }), rand)) continue;
-    } else if (isFull) {
-      if (!hasSecondSolution(compileK(fin.corral, [], [], [], [], { name: `${name}_nf`, fullBoard: false }), rand)) continue;
-      if (!hasSecondSolution(compileK([], [], [], [], [], { name: `${name}_nk`, fullBoard: true }), rand)) continue;
-    }
+    if (!checkHybridNecessity(P, rand)) continue;
 
     return attachPuzzleMeta(P, sol, rated);
   }

@@ -1,6 +1,7 @@
 // Shared CLI helpers for Loops tooling scripts in tools/.
 import { fileURLToPath } from 'node:url';
 import { compile, solve, isSolved, decodeSolution, encodeSolution } from '../js/logic.js';
+import { VARIANTS_CANONICAL } from '../js/variants/index.js';
 import { rate, solvedByRules, FIRST_LOOKAHEAD, TIERS } from '../js/rating.js';
 
 /** Absolute path to repository root from any script directly inside `tools/`. */
@@ -29,6 +30,10 @@ export const byOrder = (a, b) => (
  * Returns the rating object from `rate()`, or `null` if verification fails.
  */
 export function verifyPuzzle(p, { maxNodes = 500000 } = {}) {
+  const variantFields = {};
+  for (const v of VARIANTS_CANONICAL) {
+    if (p[v.field] && p[v.field].length) variantFields[v.field] = p[v.field];
+  }
   const fresh = compile({
     name: p.name,
     rows: p.rows,
@@ -37,12 +42,7 @@ export function verifyPuzzle(p, { maxNodes = 500000 } = {}) {
     ...(p.fullBoard ? { fullBoard: true } : {}),
     ...(p.voids && p.voids.length ? { voids: p.voids } : {}),
     ...(p.givens && p.givens.length ? { givens: p.givens } : {}),
-    ...(p.slither && p.slither.length ? { slither: p.slither } : {}),
-    ...(p.midloop && p.midloop.length ? { midloop: p.midloop } : {}),
-    ...(p.castle && p.castle.length ? { castle: p.castle } : {}),
-    ...(p.corral && p.corral.length ? { corral: p.corral } : {}),
-    ...(p.inout && p.inout.length ? { inout: p.inout } : {}),
-    ...(p.myopia && p.myopia.length ? { myopia: p.myopia } : {}),
+    ...variantFields,
   });
   const dec = decodeSolution(fresh, p.solution);
   if (!isSolved(fresh, dec.e)) return null;

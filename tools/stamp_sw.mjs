@@ -23,11 +23,29 @@ export function parseAppShell(swSrc) {
   return out;
 }
 
+export function extractDocImages(html) {
+  const seen = new Set();
+  const re = /src="(images\/[^"]+)"/g;
+  let m;
+  while ((m = re.exec(html))) seen.add(`docs/${m[1]}`);
+  return [...seen];
+}
+
 export function computeShellVersion(root = ROOT, swSrc = null) {
   const src = swSrc ?? fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  const assets = parseAppShell(src)
-    .filter((p) => p !== './' && p !== 'data/manifest.json')
-    .sort();
+  const assetSet = new Set(
+    parseAppShell(src).filter((p) => p !== './' && p !== 'data/manifest.json'),
+  );
+  if (assetSet.has('docs/how_to_solve.html')) {
+    const docPath = path.join(root, 'docs/how_to_solve.html');
+    if (fs.existsSync(docPath)) {
+      const html = fs.readFileSync(docPath, 'utf8');
+      for (const img of extractDocImages(html)) {
+        if (fs.existsSync(path.join(root, img))) assetSet.add(img);
+      }
+    }
+  }
+  const assets = [...assetSet].sort();
   const h = crypto.createHash('sha256');
   for (const rel of assets) {
     h.update(rel);

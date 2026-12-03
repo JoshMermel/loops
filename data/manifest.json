@@ -1,5 +1,5 @@
 {
-  "default": "intro",
+  "default": "intro-masyu",
   "groups": [
     {
       "name": "Start here",
@@ -311,10 +311,10 @@
   ],
   "books": [
     {
-      "id": "intro",
+      "id": "intro-masyu",
       "name": "Masyu intro",
       "label": "⚪ Masyu",
-      "file": "data/intro.csv",
+      "file": "data/intro-masyu.csv",
       "count": 100,
       "group": "Start here",
       "blurb": "Small 5×5 and 6×6 Beginner Masyu warm-ups, easiest first."
@@ -374,10 +374,10 @@
       "blurb": "Small Beginner Hamilton cycle warm-ups with given lines & walls, easiest first."
     },
     {
-      "id": "8x8-beginner",
+      "id": "masyu-8x8-beginner",
       "name": "8×8 Beginner",
       "label": "Beginner",
-      "file": "data/8x8-beginner.csv",
+      "file": "data/masyu-8x8-beginner.csv",
       "count": 500,
       "group": "Masyu",
       "sub": "Classic",
@@ -385,10 +385,10 @@
       "blurb": "Warm-up puzzles using the core circle rules."
     },
     {
-      "id": "8x8-medium",
+      "id": "masyu-8x8-medium",
       "name": "8×8 Medium",
       "label": "Medium",
-      "file": "data/8x8-medium.csv",
+      "file": "data/masyu-8x8-medium.csv",
       "count": 500,
       "group": "Masyu",
       "sub": "Classic",
@@ -396,10 +396,10 @@
       "blurb": "Local patterns, basic shading, and 1-step lookahead."
     },
     {
-      "id": "8x8-hard",
+      "id": "masyu-8x8-hard",
       "name": "8×8 Hard",
       "label": "Hard",
-      "file": "data/8x8-hard.csv",
+      "file": "data/masyu-8x8-hard.csv",
       "count": 500,
       "group": "Masyu",
       "sub": "Classic",
@@ -407,10 +407,10 @@
       "blurb": "Circle shading, topology, and short single-thread lookahead."
     },
     {
-      "id": "8x8-expert",
+      "id": "masyu-8x8-expert",
       "name": "8×8 Expert",
       "label": "Expert",
-      "file": "data/8x8-expert.csv",
+      "file": "data/masyu-8x8-expert.csv",
       "count": 504,
       "group": "Masyu",
       "sub": "Classic",
@@ -418,10 +418,10 @@
       "blurb": "Complex lookahead chains, plus 10 Expert+ puzzles beyond hints."
     },
     {
-      "id": "12x12-beginner",
+      "id": "masyu-12x12-beginner",
       "name": "12×12 Beginner",
       "label": "Beginner",
-      "file": "data/12x12-beginner.csv",
+      "file": "data/masyu-12x12-beginner.csv",
       "count": 500,
       "group": "Masyu",
       "sub": "Classic",
@@ -429,10 +429,10 @@
       "blurb": "Warm-up puzzles using the core circle rules."
     },
     {
-      "id": "12x12-medium",
+      "id": "masyu-12x12-medium",
       "name": "12×12 Medium",
       "label": "Medium",
-      "file": "data/12x12-medium.csv",
+      "file": "data/masyu-12x12-medium.csv",
       "count": 500,
       "group": "Masyu",
       "sub": "Classic",
@@ -440,10 +440,10 @@
       "blurb": "Local patterns, basic shading, and 1-step lookahead."
     },
     {
-      "id": "12x12-hard",
+      "id": "masyu-12x12-hard",
       "name": "12×12 Hard",
       "label": "Hard",
-      "file": "data/12x12-hard.csv",
+      "file": "data/masyu-12x12-hard.csv",
       "count": 500,
       "group": "Masyu",
       "sub": "Classic",
@@ -451,10 +451,10 @@
       "blurb": "Circle shading, topology, and short single-thread lookahead."
     },
     {
-      "id": "12x12-expert",
+      "id": "masyu-12x12-expert",
       "name": "12×12 Expert",
       "label": "Expert",
-      "file": "data/12x12-expert.csv",
+      "file": "data/masyu-12x12-expert.csv",
       "count": 510,
       "group": "Masyu",
       "sub": "Classic",
@@ -462,10 +462,10 @@
       "blurb": "Complex lookahead chains, plus 10 Expert+ puzzles beyond hints."
     },
     {
-      "id": "16x16-beginner",
+      "id": "masyu-16x16-beginner",
       "name": "16×16 Beginner",
       "label": "Beginner",
-      "file": "data/16x16-beginner.csv",
+      "file": "data/masyu-16x16-beginner.csv",
       "count": 500,
       "group": "Masyu",
       "sub": "Classic",
@@ -473,10 +473,10 @@
       "blurb": "Warm-up puzzles using the core circle rules."
     },
     {
-      "id": "16x16-medium",
+      "id": "masyu-16x16-medium",
       "name": "16×16 Medium",
       "label": "Medium",
-      "file": "data/16x16-medium.csv",
+      "file": "data/masyu-16x16-medium.csv",
       "count": 500,
       "group": "Masyu",
       "sub": "Classic",
@@ -484,10 +484,10 @@
       "blurb": "Local patterns, basic shading, and 1-step lookahead."
     },
     {
-      "id": "16x16-hard",
+      "id": "masyu-16x16-hard",
       "name": "16×16 Hard",
       "label": "Hard",
-      "file": "data/16x16-hard.csv",
+      "file": "data/masyu-16x16-hard.csv",
       "count": 500,
       "group": "Masyu",
       "sub": "Classic",
@@ -495,10 +495,10 @@
       "blurb": "Circle shading, topology, and short single-thread lookahead."
     },
     {
-      "id": "16x16-expert",
+      "id": "masyu-16x16-expert",
       "name": "16×16 Expert",
       "label": "Expert",
-      "file": "data/16x16-expert.csv",
+      "file": "data/masyu-16x16-expert.csv",
       "count": 503,
       "group": "Masyu",
       "sub": "Classic",
@@ -506,10 +506,10 @@
       "blurb": "Complex lookahead chains, plus 10 Expert+ puzzles beyond hints."
     },
     {
-      "id": "12x20-beginner",
+      "id": "masyu-12x20-beginner",
       "name": "12×20 Beginner",
       "label": "Beginner",
-      "file": "data/12x20-beginner.csv",
+      "file": "data/masyu-12x20-beginner.csv",
       "count": 500,
       "group": "Masyu",
       "sub": "Classic",
@@ -517,10 +517,10 @@
       "blurb": "Warm-up puzzles using the core circle rules."
     },
     {
-      "id": "12x20-medium",
+      "id": "masyu-12x20-medium",
       "name": "12×20 Medium",
       "label": "Medium",
-      "file": "data/12x20-medium.csv",
+      "file": "data/masyu-12x20-medium.csv",
       "count": 500,
       "group": "Masyu",
       "sub": "Classic",
@@ -528,10 +528,10 @@
       "blurb": "Local patterns, basic shading, and 1-step lookahead."
     },
     {
-      "id": "12x20-hard",
+      "id": "masyu-12x20-hard",
       "name": "12×20 Hard",
       "label": "Hard",
-      "file": "data/12x20-hard.csv",
+      "file": "data/masyu-12x20-hard.csv",
       "count": 500,
       "group": "Masyu",
       "sub": "Classic",
@@ -539,10 +539,10 @@
       "blurb": "Circle shading, topology, and short single-thread lookahead."
     },
     {
-      "id": "12x20-expert",
+      "id": "masyu-12x20-expert",
       "name": "12×20 Expert",
       "label": "Expert",
-      "file": "data/12x20-expert.csv",
+      "file": "data/masyu-12x20-expert.csv",
       "count": 502,
       "group": "Masyu",
       "sub": "Classic",
@@ -550,10 +550,10 @@
       "blurb": "Complex lookahead chains, plus 10 Expert+ puzzles beyond hints."
     },
     {
-      "id": "16x24-beginner",
+      "id": "masyu-16x24-beginner",
       "name": "16×24 Beginner",
       "label": "Beginner",
-      "file": "data/16x24-beginner.csv",
+      "file": "data/masyu-16x24-beginner.csv",
       "count": 500,
       "group": "Masyu",
       "sub": "Classic",
@@ -561,10 +561,10 @@
       "blurb": "Warm-up puzzles using the core circle rules."
     },
     {
-      "id": "16x24-medium",
+      "id": "masyu-16x24-medium",
       "name": "16×24 Medium",
       "label": "Medium",
-      "file": "data/16x24-medium.csv",
+      "file": "data/masyu-16x24-medium.csv",
       "count": 500,
       "group": "Masyu",
       "sub": "Classic",
@@ -572,10 +572,10 @@
       "blurb": "Local patterns, basic shading, and 1-step lookahead."
     },
     {
-      "id": "16x24-hard",
+      "id": "masyu-16x24-hard",
       "name": "16×24 Hard",
       "label": "Hard",
-      "file": "data/16x24-hard.csv",
+      "file": "data/masyu-16x24-hard.csv",
       "count": 500,
       "group": "Masyu",
       "sub": "Classic",
@@ -583,10 +583,10 @@
       "blurb": "Circle shading, topology, and short single-thread lookahead."
     },
     {
-      "id": "16x24-expert",
+      "id": "masyu-16x24-expert",
       "name": "16×24 Expert",
       "label": "Expert",
-      "file": "data/16x24-expert.csv",
+      "file": "data/masyu-16x24-expert.csv",
       "count": 504,
       "group": "Masyu",
       "sub": "Classic",
@@ -594,20 +594,20 @@
       "blurb": "Complex lookahead chains, plus 10 Expert+ puzzles beyond hints."
     },
     {
-      "id": "bonus-gray",
+      "id": "masyu-gray",
       "name": "Gray circles",
       "label": "🔘 Gray circles (8×8)",
-      "file": "data/bonus-gray.csv",
+      "file": "data/masyu-gray.csv",
       "count": 519,
       "group": "Masyu",
       "sub": "Gray dots",
       "blurb": "Gray circles mixed with white and black — deduce which color each gray circle is (tap to label)."
     },
     {
-      "id": "bonus-allgray",
+      "id": "masyu-allgray",
       "name": "All gray",
       "label": "🌫️ All gray (8×8)",
-      "file": "data/bonus-allgray.csv",
+      "file": "data/masyu-allgray.csv",
       "count": 519,
       "group": "Masyu",
       "sub": "Gray dots",
@@ -894,100 +894,100 @@
       "blurb": "10×10 Myopia boards punched with interior cutout holes."
     },
     {
-      "id": "swiss-10x10",
+      "id": "masyu-swiss-10x10",
       "name": "Swiss cheese (10×10)",
       "label": "🧀 10×10",
-      "file": "data/swiss-10x10.csv",
+      "file": "data/masyu-swiss-10x10.csv",
       "count": 503,
       "group": "Masyu",
       "sub": "Swiss cheese",
       "blurb": "Compact 10×10 boards with 3–5 interior cutout holes across all four difficulties, plus Expert+."
     },
     {
-      "id": "swiss-12x12",
+      "id": "masyu-swiss-12x12",
       "name": "Swiss cheese (12×12)",
       "label": "🧀 12×12",
-      "file": "data/swiss-12x12.csv",
+      "file": "data/masyu-swiss-12x12.csv",
       "count": 506,
       "group": "Masyu",
       "sub": "Swiss cheese",
       "blurb": "Classic 12×12 boards with 5–8 interior cutout holes across all four difficulties, plus Expert+."
     },
     {
-      "id": "swiss-16x16",
+      "id": "masyu-swiss-16x16",
       "name": "Swiss cheese (16×16)",
       "label": "🧀 16×16",
-      "file": "data/swiss-16x16.csv",
+      "file": "data/masyu-swiss-16x16.csv",
       "count": 502,
       "group": "Masyu",
       "sub": "Swiss cheese",
       "blurb": "Big 16×16 boards with 8–13 scattered cutout holes across all four difficulties, plus Expert+."
     },
     {
-      "id": "swiss-12x20",
+      "id": "masyu-swiss-12x20",
       "name": "Swiss cheese (12×20)",
       "label": "🧀 12×20",
-      "file": "data/swiss-12x20.csv",
+      "file": "data/masyu-swiss-12x20.csv",
       "count": 504,
       "group": "Masyu",
       "sub": "Swiss cheese",
       "blurb": "Tall 12×20 boards with 8–13 scattered cutout holes across all four difficulties, plus Expert+."
     },
     {
-      "id": "bonus-white",
+      "id": "masyu-white",
       "name": "All white",
       "label": "⚪ All white (8×8)",
-      "file": "data/bonus-white.csv",
+      "file": "data/masyu-white.csv",
       "count": 517,
       "group": "Masyu",
       "sub": "Bonus",
       "blurb": "Every circle is white — straight lines and forced turns."
     },
     {
-      "id": "bonus-black",
+      "id": "masyu-black",
       "name": "All black",
       "label": "⚫ All black (10×10)",
-      "file": "data/bonus-black.csv",
+      "file": "data/masyu-black.csv",
       "count": 513,
       "group": "Masyu",
       "sub": "Bonus",
       "blurb": "Every circle is black — sharp corners and long legs."
     },
     {
-      "id": "bonus-cookie",
+      "id": "masyu-cookie",
       "name": "Black & White Cookie",
       "label": "🍪 Black & White Cookie (10×10)",
-      "file": "data/bonus-cookie.csv",
+      "file": "data/masyu-cookie.csv",
       "count": 514,
       "group": "Masyu",
       "sub": "Bonus",
       "blurb": "The board is split in half with black dots on one side and white dots on the other."
     },
     {
-      "id": "bonus-skyscraper",
+      "id": "masyu-skyscraper",
       "name": "Skyscraper",
       "label": "🏙️ Skyscraper (6×20)",
-      "file": "data/bonus-skyscraper.csv",
+      "file": "data/masyu-skyscraper.csv",
       "count": 514,
       "group": "Masyu",
       "sub": "Bonus",
       "blurb": "Tall, narrow towers where the loop snakes up and down."
     },
     {
-      "id": "bonus-symmetry",
+      "id": "masyu-symmetry",
       "name": "Symmetry",
       "label": "🪞 Symmetry (10×10)",
-      "file": "data/bonus-symmetry.csv",
+      "file": "data/masyu-symmetry.csv",
       "count": 520,
       "group": "Masyu",
       "sub": "Bonus",
       "blurb": "Mirror, diagonal, and 180° symmetric clues and loops."
     },
     {
-      "id": "bonus-patterns",
+      "id": "masyu-patterns",
       "name": "Patterns",
       "label": "💠 Patterns (9×9 – 13×13)",
-      "file": "data/bonus-patterns.csv",
+      "file": "data/masyu-patterns.csv",
       "count": 303,
       "group": "Masyu",
       "sub": "Bonus",
@@ -1838,10 +1838,10 @@
       "blurb": "Deep lookahead chains on pure Corral grids."
     },
     {
-      "id": "full-masyu-8x8",
+      "id": "hybrid-masyu-full",
       "name": "Masyu + Hamilton cycle",
       "label": "⚪🔁 Classic (8×8)",
-      "file": "data/full-masyu-8x8.csv",
+      "file": "data/hybrid-masyu-full.csv",
       "count": 500,
       "group": "Hybrids",
       "blurb": "Sparse Masyu circles where visiting every dot is required to find the unique loop.",

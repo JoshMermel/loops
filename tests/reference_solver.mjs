@@ -1,4 +1,4 @@
-// Slow, obviously-correct Masyu reference solver for tiny boards (<= 5x5),
+// Slow, obviously-correct single-loop reference solver for tiny boards (<= 5x5),
 // used only to cross-check js/logic.js.
 // Enumerates every simple cycle on the grid by pure vertex-list DFS, completely independent of logic.js's
 // edge numbering, propagation, union-find, or checkSolved().
@@ -13,8 +13,8 @@ function isTurn(a, b, c, cols) {
 }
 
 /**
- * Count all valid Masyu solutions for puzzle `p = { rows, cols, clues: [{r, c, t}] }`.
- * Enumerates every undirected simple cycle on the grid and checks Masyu rules directly on the cycle's vertices.
+ * Count all valid single-loop solutions for puzzle `p = { rows, cols, clues: [{r, c, t}], ... }`.
+ * Enumerates every undirected simple cycle on the grid and checks all active clue rules directly on the cycle's vertices.
  */
 export function referenceCount(p) {
   const { rows, cols, clues = [], slither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], fullBoard = false, givens = [], voids = [] } = p;

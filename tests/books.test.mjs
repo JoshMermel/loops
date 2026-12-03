@@ -93,10 +93,10 @@ test('manifest.json matches every shipped CSV file, count, and section hierarchy
 
 test('following hints from an empty board solves shipped Beginner and Medium puzzles across sizes and variants', () => {
   const bookIds = [
-    'intro', 'intro-slither', 'intro-midloop', 'intro-castle', 'intro-corral', 'intro-hamilton',
-    '8x8-beginner', '8x8-medium', '12x12-beginner', '12x12-medium',
-    '16x16-beginner', '16x16-medium', '12x20-beginner', '12x20-medium',
-    '16x24-beginner', '16x24-medium',
+    'intro-masyu', 'intro-slither', 'intro-midloop', 'intro-castle', 'intro-corral', 'intro-myopia', 'intro-hamilton',
+    'masyu-8x8-beginner', 'masyu-8x8-medium', 'masyu-12x12-beginner', 'masyu-12x12-medium',
+    'masyu-16x16-beginner', 'masyu-16x16-medium', 'masyu-12x20-beginner', 'masyu-12x20-medium',
+    'masyu-16x24-beginner', 'masyu-16x24-medium',
     'slither-7x7-beginner', 'slither-7x7-medium',
     'slither-10x10-beginner', 'slither-10x10-medium',
     'slither-12x12-beginner', 'slither-12x12-medium',
@@ -123,7 +123,7 @@ test('following hints from an empty board solves shipped Beginner and Medium puz
     'corral-12x12-beginner', 'corral-12x12-medium',
     'corral-10x16-beginner', 'corral-10x16-medium',
     'hybrid-corral-masyu', 'hybrid-corral-slither', 'hybrid-corral-midloop', 'hybrid-corral-castle', 'hybrid-corral-full',
-    'bonus-gray', 'swiss-10x10',
+    'masyu-gray', 'masyu-swiss-10x10', 'hybrid-masyu-full',
   ];
   for (const id of bookIds) {
     const ps = parseCsv(fs.readFileSync(path.join(root, 'data', `${id}.csv`), 'utf8'));

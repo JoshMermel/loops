@@ -2,10 +2,10 @@
 import { compile, solve } from '../logic.js';
 import { rate, solvedByRules, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
 import {
-  shuffle, randomLoop, randomSymmetricLoop, allowedClues, allowedSlither, clueOrbitKeys,
+  shuffle, randomLoop, randomSymmetricLoop, allowedClues, allowedSlither, clueOrbitKeys, faceOrbitKeys,
   BEGINNER_UPTO, MEDIUM_UPTO, isImpossibleSymFull, sampleSymmetricFullLoop,
   swissCheeseVoids, randomShapedLoop,
-  solvedByPropagate, hasSecondSolution, binarySearchMaxWithin,
+  solvedByPropagate, checkHybridNecessity, binarySearchMaxWithin,
   rateMatchesTarget, verifyUniqueSolution, attachPuzzleMeta,
 } from './core.js';
 
@@ -59,14 +59,6 @@ export function generateSlitherPuzzle({
   const reqQuadItems = rows >= 10 && cols >= 10 ? Math.max(2, Math.floor((N / 4) * 0.08)) : 0;
   const minClues = isHybrid ? (N >= 100 ? 6 : N >= 64 ? 5 : 3) : 0;
   const minSlither = isHybrid ? (N >= 100 ? 8 : N >= 64 ? 6 : 4) : Math.max(4, Math.floor(N * 0.08));
-
-  const faceOrbitKeys = (r, c) => {
-    if (!symLayout) return [r * fc + c];
-    const pts = symLayout === 'rot180' ? [[r, c], [fr - 1 - r, fc - 1 - c]]
-      : symLayout === 'mirror' ? [[r, c], [r, fc - 1 - c]]
-      : [[r, c], [c, r]];
-    return [...new Set(pts.map(([rr, cc]) => rr * fc + cc))];
-  };
 
   for (let attempt = 0; attempt < maxAttempts && Date.now() < deadline; attempt++) {
     const useVoids = isSwiss
@@ -194,7 +186,7 @@ export function generateSlitherPuzzle({
       for (let i = 0; i < slitherInit.length; i++) {
         const idx = cLen + i;
         if (usedS.has(idx)) continue;
-        const orb = faceOrbitKeys(slitherInit[i].r, slitherInit[i].c)
+        const orb = faceOrbitKeys(symLayout, fr, fc, slitherInit[i].r, slitherInit[i].c)
           .map((k) => sByKey.get(k))
           .filter((x) => x !== undefined);
         for (const x of orb) usedS.add(x);
@@ -342,13 +334,8 @@ export function generateSlitherPuzzle({
     const sol = verifyUniqueSolution(P, verifyMaxNodes);
     if (!sol) continue;
 
-    // Hybrid necessity checks: fast-reject via propagation, then single capped randomized search
-    if (isHybrid) {
-      if (!hasSecondSolution(compileS([], fin.slither, { name: `${name}_s` }), rand)) continue;
-      if (!hasSecondSolution(compileS(fin.clues, [], { name: `${name}_m` }), rand)) continue;
-    } else if (isFull) {
-      if (!hasSecondSolution(compileS([], fin.slither, { name: `${name}_nf`, fullBoard: false }), rand)) continue;
-    }
+    // Hybrid & full-board necessity checks
+    if (!checkHybridNecessity(P, rand)) continue;
 
     return attachPuzzleMeta(P, sol, rated);
   }

@@ -5,7 +5,7 @@
 //   node tools/audit_books.mjs [--book id[,id...]] [--jobs N] [--chunk 25] [--rate] [--all]
 //
 // Checks per puzzle:
-//   - clues in bounds, distinct cells, valid type W|B|G
+//   - all clues, voids, givens, and variant constraints in bounds and valid
 //   - stored solution is valid (isSolved)
 //   - exactly ONE solution proved independently (sound rules, or complete exhaustive search without hitting node cap)
 //   - with --rate: stored tier, rules, and score match a fresh rate(P)
@@ -97,7 +97,7 @@ if (process.argv.includes('--worker')) {
     if (!raw.solution || raw.solution.length !== P.N) return fail('missing or wrong-length stored solution');
 
     const sol = decodeSolution(P, raw.solution);
-    if (!isSolved(P, sol.e)) return fail('stored solution is not a valid Masyu solution');
+    if (!isSolved(P, sol.e)) return fail('stored solution is not a valid single-loop solution');
 
     // Prove uniqueness independently (sound non-lookahead rules first, else complete exhaustive search)
     const byRules = solvedByRules(P, FIRST_LOOKAHEAD);

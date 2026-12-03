@@ -1,4 +1,4 @@
-// Live circle & Slitherlink error feedback from player edge marks and gray labels alone (never looks at the stored solution).
+// Live clue error feedback from player edge marks and gray labels alone (never looks at the stored solution).
 // Returns an array of 'bad' | '' per clue (only broken clues are marked; completion is left to the player).
 import { NONE, WHITE, BLACK, GRAY } from './logic.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
@@ -66,7 +66,7 @@ export function clueStates(P, marks) {
 
 /**
  * Return a Set of edge indices belonging to any closed simple loop that closes early
- * (misses at least one circle, or leaves other drawn segments outside the loop).
+ * (misses at least one required clue/variant condition, or leaves other drawn segments outside the loop).
  */
 export function earlyLoopEdges(P, marks) {
   const bad = new Set();

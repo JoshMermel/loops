@@ -30,18 +30,18 @@ export function cycleFaceMarkReverse(cur) {
   return cur === 0 ? FACE_OUT : cur === FACE_OUT ? FACE_IN : FACE_BLANK;
 }
 
-/** Left-tap on a gray pearl cycles: unlabeled (0) -> White (1) -> Black (2) -> unlabeled (0). */
+/** Left-tap on a gray circle cycles: unlabeled (0) -> White (1) -> Black (2) -> unlabeled (0). */
 export function cycleGrayLabel(cur) {
   return cur === 0 ? WHITE : cur === WHITE ? BLACK : 0;
 }
 
-/** Right-click on a gray pearl cycles in reverse: unlabeled (0) -> Black (2) -> White (1) -> unlabeled (0). */
+/** Right-click on a gray circle cycles in reverse: unlabeled (0) -> Black (2) -> White (1) -> unlabeled (0). */
 export function cycleGrayLabelReverse(cur) {
   return cur === 0 ? BLACK : cur === BLACK ? WHITE : 0;
 }
 
 /**
- * Auto-label unlabeled gray pearls that already have 2 drawn loop segments (straight -> White, turn -> Black).
+ * Auto-label unlabeled gray circles that already have 2 drawn loop segments (straight -> White, turn -> Black).
  * Never overwrites a manual label (`autoG[k] === 0`); cleanly unwinds when one of the 2 segments is erased.
  */
 export function reconcileAutoGray(P, cur) {
@@ -80,7 +80,7 @@ export function reconcileAutoGray(P, cur) {
  * two identically shaded squares (including outer-border edges adjacent to an Outside-shaded square).
  * Returns a Uint8Array(numEdges) where 1 indicates the edge is forced to X.
  */
-export function autoXForced(P, m, { useShade = false } = {}) {
+export function autoXForced(P, m, { useShade = false, outShade = null } = {}) {
   const { N, numEdges, ed, ed2, clue, whites, blacks } = P;
   const autoE = m.autoE;
   const w = new Uint8Array(numEdges);
@@ -111,7 +111,7 @@ export function autoXForced(P, m, { useShade = false } = {}) {
     }
   }
 
-  // Effective white & black circles (includes labeled gray pearls when present)
+  // Effective white & black circles (includes labeled gray circles when present)
   let effWhites = whites, effBlacks = blacks;
   if (P.grays && P.grays.length && m.grays) {
     let extraW = false, extraB = false;
@@ -165,15 +165,6 @@ export function autoXForced(P, m, { useShade = false } = {}) {
     return false;
   };
 
-  const availEdges = (i) => {
-    const out = [];
-    for (let d = 0; d < 4; d++) {
-      const x = ed[i * 4 + d];
-      if (x >= 0 && w[x] === 0) out.push(x);
-    }
-    return out;
-  };
-
   // Single-pass variant Auto-X bookkeeping (only needs one pass since `add` never turns an edge ON)
   for (let vi = 0; vi < activeVars.length; vi++) {
     const v = activeVars[vi];
@@ -187,9 +178,15 @@ export function autoXForced(P, m, { useShade = false } = {}) {
     if (v.requiredCells) for (const ci of v.requiredCells(P)) reqCell[ci] = 1;
   }
 
+  const isCorridorNode = new Uint8Array(N);
+  const corridorE0 = new Int32Array(N);
+  const corridorE1 = new Int32Array(N);
+  const visitedEdge = new Uint8Array(numEdges);
+  let lastShade = null;
   let changed = true;
   while (changed) {
     changed = false;
+    lastShade = null;
     for (let vi = 0; vi < activeVars.length; vi++) {
       const v = activeVars[vi];
       if (v.autoXIterative && v.autoX && v.autoX(P, w, add)) changed = true;
@@ -211,17 +208,24 @@ export function autoXForced(P, m, { useShade = false } = {}) {
       }
       if (changed) continue;
 
-      const isCorridorNode = new Uint8Array(N);
-      const nodeExits = new Array(N);
+      isCorridorNode.fill(0);
       for (let i = 0; i < N; i++) {
         if (reqCell[i] || deg[i] !== 0) continue;
-        const ex = availEdges(i);
-        if (ex.length === 2) { isCorridorNode[i] = 1; nodeExits[i] = ex; }
+        let cnt = 0, e0 = -1, e1 = -1;
+        for (let d = 0; d < 4; d++) {
+          const x = ed[i * 4 + d];
+          if (x < 0 || w[x] === 2) continue;
+          if (cnt === 0) e0 = x;
+          else if (cnt === 1) e1 = x;
+          cnt++;
+          if (cnt > 2) break;
+        }
+        if (cnt === 2) { isCorridorNode[i] = 1; corridorE0[i] = e0; corridorE1[i] = e1; }
       }
-      const visitedEdge = new Uint8Array(numEdges);
+      visitedEdge.fill(0);
       for (let startNode = 0; startNode < N; startNode++) {
         if (!isCorridorNode[startNode]) continue;
-        const [eA, eB] = nodeExits[startNode];
+        const eA = corridorE0[startNode], eB = corridorE1[startNode];
         if (visitedEdge[eA]) continue;
 
         const walk = (firstEdge) => {
@@ -233,8 +237,7 @@ export function autoXForced(P, m, { useShade = false } = {}) {
             const nxt = P.edgeA[edge] === cur ? P.edgeB[edge] : P.edgeA[edge];
             if (nxt === startNode) return { term: startNode, edges, closed: true };
             if (!isCorridorNode[nxt]) return { term: nxt, edges, closed: false };
-            const [x0, x1] = nodeExits[nxt];
-            edge = x0 === edge ? x1 : x0;
+            edge = corridorE0[nxt] === edge ? corridorE1[nxt] : corridorE0[nxt];
             cur = nxt;
           }
         };
@@ -268,6 +271,7 @@ export function autoXForced(P, m, { useShade = false } = {}) {
     if (useShade && P.rows > 1 && P.cols > 1) {
       const fr = P.rows - 1, fc = P.cols - 1;
       const sh = autoShadeCompute(P, { edges: w, faces: m.faces, autoF: m.autoF });
+      lastShade = sh;
       const faceExt = P.hasVoids ? P.faceExterior : null;
       const colAt = (r, c) => {
         if (r < 0 || c < 0 || r >= fr || c >= fc) return FACE_OUT;
@@ -298,12 +302,14 @@ export function autoXForced(P, m, { useShade = false } = {}) {
     }
   }
 
+  if (outShade) outShade.shade = lastShade;
   return forced;
 }
 
 export function reconcileAutoX(P, cur, enabled = true, opts = undefined) {
   if (!cur.autoE) cur.autoE = new Uint8Array(P.numEdges);
-  const now = enabled ? autoXForced(P, cur, opts) : null;
+  const shadeBox = enabled && opts && opts.useShade ? { shade: null } : null;
+  const now = enabled ? autoXForced(P, cur, shadeBox ? { ...opts, outShade: shadeBox } : opts) : null;
 
   for (let x = 0; x < P.numEdges; x++) {
     if (P.edgeA[x] < 0) continue;
@@ -314,6 +320,7 @@ export function reconcileAutoX(P, cur, enabled = true, opts = undefined) {
       cur.edges[x] = 2; cur.autoE[x] = 1;
     }
   }
+  return shadeBox ? shadeBox.shade : null;
 }
 
 export function applyAutoX(P, m, on, opts = undefined) {
@@ -475,11 +482,11 @@ export function autoShadeCompute(P, m) {
  * Reconcile automatic Inside/Outside face shading in `cur` from current manual marks and edges.
  * Manual face marks (`autoF[f] === 0`) are never overwritten.
  */
-export function reconcileAutoShade(P, cur, enabled = true) {
+export function reconcileAutoShade(P, cur, enabled = true, precomputed = null) {
   const F = numFacesOf(P);
   if (!cur.faces) cur.faces = new Uint8Array(F);
   if (!cur.autoF) cur.autoF = new Uint8Array(F);
-  const now = enabled ? autoShadeCompute(P, cur) : null;
+  const now = enabled ? (precomputed || autoShadeCompute(P, cur)) : null;
   const faceExt = P.hasVoids ? P.faceExterior : null;
   const faceExtShade = P.faceExtShade || null;
 
@@ -611,23 +618,21 @@ export function facesFromSolvedLoop(P, edges) {
     if (fA < 0 && fB >= 0) seed(fB, col);
     else if (fB < 0 && fA >= 0) seed(fA, col);
   }
+  const stepNbr = (nr, nc, x, col) => {
+    if (P.edgeA[x] < 0) return;
+    const g = faceAt(nr, nc);
+    if (g < 0 || out[g]) return;
+    seed(g, edges[x] === 1 ? flipColor(col) : col);
+  };
   let head = 0;
   while (head < q.length) {
     const f = q[head++];
     const col = out[f];
     const r = (f / fc) | 0, c = f % fc;
-    const nbrs = [
-      [r - 1, c, 2 * (r * P.cols + c)],
-      [r + 1, c, 2 * ((r + 1) * P.cols + c)],
-      [r, c - 1, 2 * (r * P.cols + c) + 1],
-      [r, c + 1, 2 * (r * P.cols + c + 1) + 1],
-    ];
-    for (const [nr, nc, x] of nbrs) {
-      if (P.edgeA[x] < 0) continue;
-      const g = faceAt(nr, nc);
-      if (g < 0 || out[g]) continue;
-      seed(g, edges[x] === 1 ? flipColor(col) : col);
-    }
+    stepNbr(r - 1, c, 2 * (r * P.cols + c), col);
+    stepNbr(r + 1, c, 2 * ((r + 1) * P.cols + c), col);
+    stepNbr(r, c - 1, 2 * (r * P.cols + c) + 1, col);
+    stepNbr(r, c + 1, 2 * (r * P.cols + c + 1) + 1, col);
   }
   if (P.faceExtShade) {
     for (let f = 0; f < F; f++) if (P.faceExtShade[f]) out[f] = FACE_OUT;

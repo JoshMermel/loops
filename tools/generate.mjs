@@ -9,7 +9,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { toCsvRow, parseCsv, CSV_HEADER, symmetryKey } from '../js/logic.js';
-import { generatePuzzle, makeRng } from '../js/generator.js';
+import { VARIANTS_CANONICAL } from '../js/variants/index.js';
+import { generatePuzzle, makeRng, ALL_STYLES } from '../js/generator.js';
 import { TIERS } from '../js/rating.js';
 import { arg, repoRoot, verifyPuzzle } from './_cli.mjs';
 
@@ -28,21 +29,9 @@ if (!Number.isFinite(count) || count < 1 || !Number.isFinite(seed) || !Number.is
   console.error('Invalid numeric flag (--count, --seed, --budget, --per-puzzle-ms must be valid positive numbers)');
   process.exit(1);
 }
-const VALID_STYLES = new Set([
-  'balanced', 'white', 'black', 'sparse', 'gray-mixed', 'gray-all',
-  'full-masyu', 'full-gray', 'full-lines', 'full-walls', 'full-mixed', 'full-swiss',
-  'shaped', 'swiss-cheese',
-  'slither', 'slither-swiss', 'slither-all3', 'slither-all2-full', 'slither-all3-full',
-  'slither-masyu', 'slither-all2-masyu', 'slither-all3-masyu', 'slither-gray', 'slither-masyu-swiss',
-  'slither-full', 'slither-full-swiss',
-  'midloop', 'midloop-swiss', 'midloop-even', 'midloop-odd', 'midloop-long',
-  'midloop-masyu', 'midloop-gray', 'midloop-slither', 'midloop-slither-swiss', 'midloop-slither2', 'midloop-full',
-  'castle', 'castle-allgray', 'castle-allwhite', 'castle-allblack', 'castle-swiss', 'castle-masyu', 'castle-gray', 'castle-slither', 'castle-midloop', 'castle-full',
-  'corral', 'corral-masyu', 'corral-slither', 'corral-midloop', 'corral-castle', 'corral-full',
-]);
 const style = arg('style', 'balanced');
-if (!VALID_STYLES.has(style)) {
-  console.error(`Invalid --style "${style}" (valid: ${[...VALID_STYLES].join(', ')})`);
+if (!ALL_STYLES.has(style)) {
+  console.error(`Invalid --style "${style}" (valid: ${[...ALL_STYLES].join(', ')})`);
   process.exit(1);
 }
 const layout = arg('layout', 'none');   // none | checkerboard | interior | frame | stripes | rot180 | mirror | transpose | rot90 | yinyang | yinyang-mirror | yinyang-transpose | cookie | cookie-horiz | cookie-diag | cookie-angle | cookie:<deg> | lattice
@@ -132,9 +121,10 @@ while (added < count && Date.now() < deadline) {
   tierCounts[p.tier] = (tierCounts[p.tier] || 0) + 1;
   const parts = [];
   if (p.clues.length) parts.push(`${p.clues.length} circles`);
-  if (p.slither && p.slither.length) parts.push(`${p.slither.length} numbers`);
-  if (p.midloop && p.midloop.length) parts.push(`${p.midloop.length} dots`);
-  if (p.castle && p.castle.length) parts.push(`${p.castle.length} walls`);
+  for (const v of VARIANTS_CANONICAL) {
+    const arr = p[v.field];
+    if (arr && arr.length) parts.push(`${arr.length} ${v.field}`);
+  }
   if (p.givens && p.givens.length) parts.push(`${p.givens.length} givens`);
   process.stdout.write(`[${added}/${count}] ${p.name} (${parts.join(', ') || '0 clues'}) -> ${p.tier} / ${p.rules} / ${p.score}\n`);
 }

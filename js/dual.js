@@ -1,0 +1,338 @@
+// Shared zero-GC dual-face Inside/Outside parity engine (DSU, canonical edge-face tables,
+// closed-loop Jordan parity BFS, and live-state CSR parity 2-coloring).
+// Pure logic, zero DOM, imports only js/constants.js.
+import { E_UNKNOWN, E_ON } from './constants.js';
+
+/** Map dual face `f` (or `-1` for exterior) to its canonical parity node in `0..F` (`EXT = F`). */
+export function canonFaceOf(P, f) {
+  const F = (P.rows - 1) * (P.cols - 1);
+  if (f < 0 || f >= F) return F;
+  if (P.hasVoids) {
+    if (P.faceExterior && P.faceExterior[f]) return F;
+    if (P.faceRep) return P.faceRep[f];
+  }
+  return f;
+}
+
+/**
+ * Lazily compute and cache canonical active-edge dual-face tables on compiled puzzle `P`:
+ *   - `ex[k]` = edge index `x` (only active on-board edges where `edgeA[x] >= 0`)
+ *   - `fa[k]`, `fb[k]` = canonical dual faces (`0..F-1` via `faceRep`, or `EXT = F`) on either side of `x`
+ */
+export function getDualEdges(P) {
+  if (P._dualEdges) return P._dualEdges;
+  const { rows, cols, numEdges, edgeA } = P;
+  const fr = Math.max(0, rows - 1), fc = Math.max(0, cols - 1), F = fr * fc, EXT = F;
+  const faceExt = P.hasVoids ? P.faceExterior : null;
+  const faceRep = P.hasVoids ? P.faceRep : null;
+  const canon = faceExt
+    ? (f) => (f < 0 || f >= F ? EXT : (faceExt[f] ? EXT : faceRep[f]))
+    : (f) => (f < 0 || f >= F ? EXT : f);
+
+  let count = 0;
+  for (let x = 0; x < numEdges; x++) if (edgeA[x] >= 0) count++;
+  const ex = new Int32Array(count);
+  const fa = new Int32Array(count);
+  const fb = new Int32Array(count);
+  let p = 0;
+  for (let x = 0; x < numEdges; x++) {
+    if (edgeA[x] < 0) continue;
+    const cell = x >> 1;
+    const r = (cell / cols) | 0, c = cell % cols;
+    let a, b;
+    if ((x & 1) === 0) {
+      a = r > 0 && c < fc ? (r - 1) * fc + c : -1;
+      b = r < fr && c < fc ? r * fc + c : -1;
+    } else {
+      a = r < fr && c > 0 ? r * fc + (c - 1) : -1;
+      b = r < fr && c < fc ? r * fc + c : -1;
+    }
+    ex[p] = x;
+    fa[p] = canon(a);
+    fb[p] = canon(b);
+    p++;
+  }
+  const tables = { ex, fa, fb, n: count, F, EXT };
+  P._dualEdges = tables;
+  return tables;
+}
+
+/**
+ * Create a reusable zero-GC signed union-find over dual faces `0..V-1` (`EXT = V - 1`).
+ * `diff[u]` stores the XOR parity between `u` and its parent; root `EXT` is always preserved as component root.
+ */
+export function createParityDSU() {
+  let par = new Int32Array(0);
+  let diff = new Uint8Array(0);
+  let rank = new Uint8Array(0);
+  let extNode = 0;
+  let size = 0;
+
+  const ensure = (V) => {
+    if (par.length < V) {
+      par = new Int32Array(V);
+      diff = new Uint8Array(V);
+      rank = new Uint8Array(V);
+    }
+  };
+
+  const reset = (V) => {
+    ensure(V);
+    size = V;
+    extNode = V - 1;
+    for (let i = 0; i < V; i++) {
+      par[i] = i;
+      diff[i] = 0;
+      rank[i] = 0;
+    }
+  };
+
+  const find = (u) => {
+    let r = u, p = 0;
+    while (par[r] !== r) { p ^= diff[r]; r = par[r]; }
+    let cur = u, acc = p;
+    while (par[cur] !== r) {
+      const nxt = par[cur];
+      const d = diff[cur];
+      par[cur] = r;
+      diff[cur] = acc;
+      acc ^= d;
+      cur = nxt;
+    }
+    return r;
+  };
+
+  /** Link `u` and `v` with required parity XOR `xor` (0 = same side, 1 = opposite). Returns false on conflict. */
+  const link = (u, v, xor) => {
+    if (u === v) return xor === 0;
+    const ru = find(u), rv = find(v);
+    const pu = diff[u], pv = diff[v];
+    if (ru === rv) return (pu ^ pv) === xor;
+    const need = pu ^ pv ^ xor;
+    if (rv === extNode || (ru !== extNode && rank[ru] < rank[rv])) {
+      par[ru] = rv;
+      diff[ru] = need;
+    } else {
+      par[rv] = ru;
+      diff[rv] = need;
+      if (ru !== extNode && rank[ru] === rank[rv]) rank[ru]++;
+    }
+    return true;
+  };
+
+  /** Return relative parity (0 = same, 1 = opposite) if `u` and `v` are in the same component, else -1. */
+  const relate = (u, v) => {
+    if (u === v) return 0;
+    const ru = find(u), rv = find(v);
+    return ru === rv ? (diff[u] ^ diff[v]) : -1;
+  };
+
+  const snapshot = () => ({
+    V: size,
+    par: par.slice(0, size),
+    diff: diff.slice(0, size),
+    rank: rank.slice(0, size),
+  });
+
+  const restore = (snap) => {
+    ensure(snap.V);
+    size = snap.V;
+    extNode = snap.V - 1;
+    par.set(snap.par, 0);
+    diff.set(snap.diff, 0);
+    rank.set(snap.rank, 0);
+  };
+
+  return {
+    reset,
+    find,
+    link,
+    relate,
+    snapshot,
+    restore,
+    get par() { return par; },
+    get diff() { return diff; },
+    get rank() { return rank; },
+  };
+}
+
+// Shared scratch for closed-loop Jordan parity BFS
+let clPar = new Int8Array(0);
+let clQ = new Int32Array(0);
+
+/**
+ * Compute exact Inside(1) / Outside(0) parity for every dual face given a complete loop `edges`
+ * (optionally treating `extraOnEdge` as E_ON and every other non-E_ON edge as OFF).
+ * Returns scratch `Int8Array` (`parity[f] = 1` Inside, `0` Outside) or `null` if parity is inconsistent.
+ */
+export function computeClosedLoopParity(P, edges, extraOnEdge = -1) {
+  const { rows, cols, edgeA } = P;
+  const fr = rows - 1, fc = cols - 1;
+  if (fr <= 0 || fc <= 0) return null;
+  const F = fr * fc;
+  if (clPar.length < F) {
+    clPar = new Int8Array(F);
+    clQ = new Int32Array(F);
+  }
+  clPar.fill(-1, 0, F);
+  let qh = 0, qt = 0;
+  const isWall = (x) => edgeA[x] >= 0 && (x === extraOnEdge || edges[x] === E_ON);
+  const seed = (f, p) => {
+    if (clPar[f] !== -1) return clPar[f] === p;
+    clPar[f] = p;
+    clQ[qt++] = f;
+    return true;
+  };
+
+  for (let c = 0; c < fc; c++) {
+    if (!seed(c, isWall(2 * c) ? 1 : 0)) return null;
+    if (!seed((fr - 1) * fc + c, isWall(2 * ((rows - 1) * cols + c)) ? 1 : 0)) return null;
+  }
+  for (let r = 0; r < fr; r++) {
+    if (!seed(r * fc, isWall(2 * (r * cols) + 1) ? 1 : 0)) return null;
+    if (!seed(r * fc + fc - 1, isWall(2 * (r * cols + cols - 1) + 1) ? 1 : 0)) return null;
+  }
+  while (qh < qt) {
+    const f = clQ[qh++];
+    const r = (f / fc) | 0, c = f % fc;
+    const fp = clPar[f];
+    if (r > 0 && !seed(f - fc, fp ^ (isWall(2 * (r * cols + c)) ? 1 : 0))) return null;
+    if (r + 1 < fr && !seed(f + fc, fp ^ (isWall(2 * ((r + 1) * cols + c)) ? 1 : 0))) return null;
+    if (c > 0 && !seed(f - 1, fp ^ (isWall(2 * (r * cols + c) + 1) ? 1 : 0))) return null;
+    if (c + 1 < fc && !seed(f + 1, fp ^ (isWall(2 * (r * cols + c + 1) + 1) ? 1 : 0))) return null;
+  }
+  return clPar;
+}
+
+/** True iff player `edgeMarks` (`1` = drawn segment) form >= 1 closed cycle (all active vertices deg 0 or 2). */
+export function isClosedLoopMarks(P, edgeMarks) {
+  const { N, ed, isVoid } = P;
+  let onEdges = 0;
+  for (let i = 0; i < N; i++) {
+    if (isVoid && isVoid[i]) continue;
+    const base = i * 4;
+    let deg = 0;
+    for (let d = 0; d < 4; d++) {
+      const x = ed[base + d];
+      if (x >= 0 && edgeMarks[x] === 1) deg++;
+    }
+    if (deg !== 0 && deg !== 2) return false;
+    onEdges += deg;
+  }
+  return onEdges > 0;
+}
+
+// Shared scratch for live-state CSR parity 2-coloring
+let lpHead = new Int32Array(0);
+let lpNext = new Int32Array(0);
+let lpTo = new Int32Array(0);
+let lpXor = new Uint8Array(0);
+let lpCompId = new Int32Array(0);
+let lpCompCol = new Int8Array(0);
+let lpWant = new Uint8Array(0);
+let lpCompBad = new Uint8Array(0);
+let lpQ = new Int32Array(0);
+
+function ensureLiveParityScratch(V, maxDir) {
+  if (lpHead.length < V) {
+    lpHead = new Int32Array(V);
+    lpCompId = new Int32Array(V);
+    lpCompCol = new Int8Array(V);
+    lpWant = new Uint8Array(V);
+    lpCompBad = new Uint8Array(V);
+    lpQ = new Int32Array(V);
+  }
+  if (lpTo.length < maxDir) {
+    lpNext = new Int32Array(maxDir);
+    lpTo = new Int32Array(maxDir);
+    lpXor = new Uint8Array(maxDir);
+  }
+}
+
+/**
+ * Zero-GC live-state dual-face parity 2-coloring over player edge marks (`1` = line, `2` = cross).
+ * `anchors` is an optional array/callback `fillWant(want, EXT, canon)` setting bit 0 (wants Outside)
+ * and/or bit 1 (wants Inside) on canonical dual faces. `want[EXT] |= 1` is always set.
+ * Returns scratch views `{ compId, compCol, compBad, extCid, extColor, F, EXT }`.
+ */
+export function solveLiveParity(P, edgeMarks, fillWant = null) {
+  const { ex, fa, fb, n, F, EXT } = getDualEdges(P);
+  const V = F + 1;
+  ensureLiveParityScratch(V, Math.max(2, n * 2));
+  lpHead.fill(-1, 0, V);
+  lpCompId.fill(-1, 0, V);
+  lpCompCol.fill(-1, 0, V);
+  lpWant.fill(0, 0, V);
+
+  let ptr = 0;
+  for (let i = 0; i < n; i++) {
+    const ev = edgeMarks[ex[i]];
+    if (ev !== 1 && ev !== 2) continue;
+    const a = fa[i], b = fb[i], x = ev === 1 ? 1 : 0;
+    lpTo[ptr] = b; lpXor[ptr] = x; lpNext[ptr] = lpHead[a]; lpHead[a] = ptr++;
+    lpTo[ptr] = a; lpXor[ptr] = x; lpNext[ptr] = lpHead[b]; lpHead[b] = ptr++;
+  }
+
+  lpWant[EXT] |= 1;
+  if (fillWant) fillWant(lpWant, EXT);
+
+  let nComp = 0;
+  for (let s = 0; s < V; s++) {
+    if (lpCompId[s] >= 0) continue;
+    const cid = nComp++;
+    lpCompId[s] = cid;
+    lpCompCol[s] = 0;
+    let bad = 0;
+    let s0w0 = false, s0w1 = false, s1w0 = false, s1w1 = false;
+    let qh = 0, qt = 0;
+    lpQ[qt++] = s;
+    while (qh < qt) {
+      const u = lpQ[qh++];
+      const cu = lpCompCol[u];
+      const wu = lpWant[u];
+      if (wu & 1) { if (cu === 0) s0w0 = true; else s1w0 = true; }
+      if (wu & 2) { if (cu === 0) s0w1 = true; else s1w1 = true; }
+      for (let ei = lpHead[u]; ei >= 0; ei = lpNext[ei]) {
+        const v = lpTo[ei];
+        const cv = cu ^ lpXor[ei];
+        if (lpCompId[v] < 0) { lpCompId[v] = cid; lpCompCol[v] = cv; lpQ[qt++] = v; }
+        else if (lpCompCol[v] !== cv) bad = 1;
+      }
+    }
+    const okNormal = !s0w1 && !s1w0;
+    const okFlipped = !s0w0 && !s1w1;
+    if (!okNormal && !okFlipped) bad = 1;
+    lpCompBad[cid] = bad;
+  }
+
+  const extCid = lpCompId[EXT];
+  const extColor = lpCompCol[EXT];
+  return {
+    compId: lpCompId,
+    compCol: lpCompCol,
+    compBad: lpCompBad,
+    extCid,
+    extColor,
+    F,
+    EXT,
+  };
+}
+
+/**
+ * Helper for exact parity propagation: link all active known ON/OFF edges into `dsu`,
+ * collecting unknown edge slots (into `unkBuf` if provided) or directly forcing deduced edges.
+ * Returns `nUnk` (>= 0) on success, or `-1` on contradiction.
+ */
+export function linkKnownDualEdges(P, e, dsu, unkBuf) {
+  const { ex, fa, fb, n } = getDualEdges(P);
+  let nUnk = 0;
+  for (let i = 0; i < n; i++) {
+    const ev = e[ex[i]];
+    if (ev === E_UNKNOWN) {
+      if (unkBuf) unkBuf[nUnk++] = i;
+      continue;
+    }
+    if (!dsu.link(fa[i], fb[i], ev === E_ON ? 1 : 0)) return -1;
+  }
+  return nUnk;
+}

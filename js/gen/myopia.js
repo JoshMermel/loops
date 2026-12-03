@@ -3,9 +3,9 @@ import { compile, solve, E_ON } from '../logic.js';
 import { rate, solvedByRules, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
 import {
   shuffle, randomLoop, randomSymmetricLoop, randomShapedLoop, swissCheeseVoids,
-  allowedClues, allowedSlither, allowedMidloop,
+  allowedClues, allowedSlither, allowedMidloop, faceOrbitKeys,
   BEGINNER_UPTO, MEDIUM_UPTO,
-  solvedByPropagate, hasSecondSolution, binarySearchMaxWithin, rateMatchesTarget,
+  solvedByPropagate, checkHybridNecessity, binarySearchMaxWithin, rateMatchesTarget,
   verifyUniqueSolution, attachPuzzleMeta,
 } from './core.js';
 import { allowedCorral } from './corral.js';
@@ -236,11 +236,10 @@ export function generateMyopiaPuzzle({
       edges = res.edges;
     } else {
       const loop = randomLoop(rows, cols, rand, {
-        minCells: minLoopCells,
         targetFill: isHybrid ? (0.42 + 0.16 * rand()) : (0.36 + 0.18 * rand()),
         steps: Math.max(180, fr * fc * 26),
       });
-      if (!loop) continue;
+      if (!loop || loop.loopCells < Math.max(12, Math.floor(N * 0.36)) || loop.emptyBorders > 0) continue;
       edges = loop.edges;
     }
 
@@ -289,18 +288,11 @@ export function generateMyopiaPuzzle({
       for (const x of myInit) {
         const f = x.r * fc + x.c;
         if (seenF.has(f)) continue;
-        const r2 = symLayout === 'rot180' ? fr - 1 - x.r : x.r;
-        const c2 = fc - 1 - x.c;
-        const f2 = r2 * fc + c2;
-        seenF.add(f);
-        if (f2 === f) {
-          items.push({ kind: 'my', item: x, orbit: [x] });
-        } else {
-          const y = byFace.get(f2);
-          if (!y) continue;
-          seenF.add(f2);
-          items.push({ kind: 'my', item: x, orbit: [x, y] });
-        }
+        const keys = faceOrbitKeys(symLayout, fr, fc, x.r, x.c);
+        for (const k of keys) seenF.add(k);
+        const orbit = keys.map((k) => byFace.get(k));
+        if (orbit.some((y) => !y)) continue;
+        items.push({ kind: 'my', item: x, orbit });
       }
     } else {
       for (const x of myInit) items.push({ kind: 'my', item: x });
@@ -341,9 +333,10 @@ export function generateMyopiaPuzzle({
       return compileM(ex.my, ex.cl, ex.sl, ex.ml, ex.cw, ex.kr);
     };
     const minByKind = { my: minMyopia, cl: minClues, sl: minSlither, ml: minMid, cw: minCastle, kr: minCorral };
+    const itemWeight = (it) => (it.orbit ? it.orbit.length : 1);
     const kindCounts = { my: 0, cl: 0, sl: 0, ml: 0, cw: 0, kr: 0 };
-    for (let i = 0; i < items.length; i++) kindCounts[items[i].kind]++;
-    const canDropKind = (k) => kindCounts[k] > (minByKind[k] || 0);
+    for (let i = 0; i < items.length; i++) kindCounts[items[i].kind] += itemWeight(items[i]);
+    const canDropItem = (it) => (kindCounts[it.kind] - itemWeight(it)) >= (minByKind[it.kind] || 0);
 
     // Gentle distance-variety ordering: strip d*=1 clues slightly earlier than d*>=2 / 4-way clues
     // (loops iterate from end -> start, so smaller keys near index 0 are tried LAST and survive more often).
@@ -371,11 +364,11 @@ export function generateMyopiaPuzzle({
     // Pass 0: propagation-only pruning
     if (baseTight) {
       for (let i = current.length - 1; i >= 0 && Date.now() < deadline; i--) {
-        const k = current[i].kind;
-        if (!canDropKind(k)) continue;
+        const it = current[i];
+        if (!canDropItem(it)) continue;
         if (solvedByPropagate(compileList(current, i))) {
           current.splice(i, 1);
-          kindCounts[k]--;
+          kindCounts[it.kind] -= itemWeight(it);
         }
       }
     }
@@ -383,11 +376,11 @@ export function generateMyopiaPuzzle({
     // Pass 1: sound human-rule pruning
     current = orderForPrune(current);
     for (let i = current.length - 1; i >= 0 && Date.now() < deadline; i--) {
-      const k = current[i].kind;
-      if (!canDropKind(k)) continue;
+      const it = current[i];
+      if (!canDropItem(it)) continue;
       if (solvedByRules(compileList(current, i), fastUpto).solved) {
         current.splice(i, 1);
-        kindCounts[k]--;
+        kindCounts[it.kind] -= itemWeight(it);
       }
     }
 
@@ -403,13 +396,13 @@ export function generateMyopiaPuzzle({
       const maxStrips = deepStrip ? current.length : Math.max(2, Math.min(8, Math.ceil(current.length * 0.45)));
       const removed = [];
       for (let i = current.length - 1; i >= 0 && Date.now() < deadline && removed.length < maxStrips; i--) {
-        const k = current[i].kind;
-        if (!canDropKind(k)) continue;
+        const it = current[i];
+        if (!canDropItem(it)) continue;
         const ex = solve(compileList(current, i), { limit: 2, maxNodes: pruneNodeCap });
         if (ex.exceeded || ex.count !== 1) continue;
-        removed.push(current[i]);
+        removed.push(it);
         current.splice(i, 1);
-        kindCounts[k]--;
+        kindCounts[it.kind] -= itemWeight(it);
       }
       const rated = rate(compileList(current));
       if (wantUnsolved || isWithin(rated)) {
@@ -474,27 +467,8 @@ export function generateMyopiaPuzzle({
     const sol = verifyUniqueSolution(P, verifyMaxNodes);
     if (!sol) continue;
 
-    // Mutual necessity verification for every hybrid
-    if (isMasyu) {
-      if (!hasSecondSolution(compileM(fin.my, [], [], [], [], [], { name: `${name}_my` }), rand)) continue;
-      if (!hasSecondSolution(compileM([], fin.cl, [], [], [], [], { name: `${name}_ms` }), rand)) continue;
-    } else if (isSlither) {
-      if (!hasSecondSolution(compileM(fin.my, [], [], [], [], [], { name: `${name}_my` }), rand)) continue;
-      if (!hasSecondSolution(compileM([], [], fin.sl, [], [], [], { name: `${name}_sl` }), rand)) continue;
-    } else if (isMidloop) {
-      if (!hasSecondSolution(compileM(fin.my, [], [], [], [], [], { name: `${name}_my` }), rand)) continue;
-      if (!hasSecondSolution(compileM([], [], [], fin.ml, [], [], { name: `${name}_ml` }), rand)) continue;
-    } else if (isCastle) {
-      const plainVoids = fin.cw.map(({ r, c }) => ({ r, c }));
-      if (!hasSecondSolution(compileM(fin.my, [], [], [], [], [], { name: `${name}_my`, voids: plainVoids }), rand)) continue;
-      if (!hasSecondSolution(compileM([], [], [], [], fin.cw, [], { name: `${name}_cw` }), rand)) continue;
-    } else if (isCorral) {
-      if (!hasSecondSolution(compileM(fin.my, [], [], [], [], [], { name: `${name}_my` }), rand)) continue;
-      if (!hasSecondSolution(compileM([], [], [], [], [], fin.kr, { name: `${name}_kr` }), rand)) continue;
-    } else if (isFull) {
-      if (!hasSecondSolution(compileM(fin.my, [], [], [], [], [], { name: `${name}_nf`, fullBoard: false }), rand)) continue;
-      if (!hasSecondSolution(compileM([], [], [], [], [], [], { name: `${name}_nm`, fullBoard: true }), rand)) continue;
-    }
+    // Mutual necessity verification for every hybrid & full-board variant
+    if (!checkHybridNecessity(P, rand)) continue;
 
     return attachPuzzleMeta(P, sol, rated);
   }

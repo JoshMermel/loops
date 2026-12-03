@@ -9,7 +9,7 @@ import {
 } from '../js/logic.js';
 import { RULES, rate, solvedByRules, nextSteps, applySets, TIERS, detectSymmetries, findSymmetry } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
-import { findFaceShade, findFaceCircle, findFaceSlither, findShadeConnect, findShadeConnectCircle, buildFaceParity } from '../js/faceparity.js';
+import { findFaceShade, findFaceClue, findFaceSlither, findShadeConnect, findShadeConnectClue, buildFaceParity } from '../js/faceparity.js';
 import { classifyImagine } from '../js/imagine.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -206,7 +206,7 @@ test('shadeConnect detects trapped-Outside and split-Inside face bottlenecks', (
   assert.equal(hIn[0].info.mode, 'inFace');
   assert.equal(hIn[0].info.face, 1 * 3 + 1);
 
-  // Unanchored relative bottleneck (shadeConnectCircle): 5x6 board (4x5 faces), zero border edges marked.
+  // Unanchored relative bottleneck (shadeConnectClue): 5x6 board (4x5 faces), zero border edges marked.
   // Pocket (1,1) has E_ON on U/L/D (linking (1,1) != (0,1),(1,0),(2,1)); E_OFF along (0,1)-(0,2)-(0,3) and E_ON on (0,3)-(1,3)
   // puts (1,1) and (1,3) on the SAME unanchored side with (1,2) as the sole passage out of (1,1).
   const Prel = compile({ name: 'sc_rel', rows: 5, cols: 6, clues: [] });
@@ -219,16 +219,16 @@ test('shadeConnect detects trapped-Outside and split-Inside face bottlenecks', (
   stRel.e[Prel.faceEdges[(0 * fc + 2) * 4 + 1]] = E_OFF; // (0,2)-(0,3)
   stRel.e[Prel.faceEdges[(0 * fc + 3) * 4 + 2]] = E_ON;  // (0,3)-(1,3)
   assert.equal(findShadeConnect(Prel, stRel).length, 0, 'basic shadeConnect should not fire when unanchored');
-  const hRel = findShadeConnectCircle(Prel, stRel);
+  const hRel = findShadeConnectClue(Prel, stRel);
   const hitRel = hRel.find((h) => h.info.mode === 'relFace' && h.info.face === 1 * fc + 2);
-  assert.ok(hitRel, 'expected shadeConnectCircle relFace bottleneck at (1,2)');
+  assert.ok(hitRel, 'expected shadeConnectClue relFace bottleneck at (1,2)');
   const eDoorRel = Prel.faceEdges[(1 * fc + 1) * 4 + 1];
   assert.ok(hitRel.sets.some(([k, idx, val]) => k === 'e' && idx === eDoorRel && val === E_OFF));
-  const expRel = explainStep(Prel, { rule: 'shadeConnectCircle', sets: hitRel.sets, info: hitRel.info });
+  const expRel = explainStep(Prel, { rule: 'shadeConnectClue', sets: hitRel.sets, info: hitRel.info });
   assert.ok(expRel.text.includes('same side') && expRel.faces && expRel.faces.anchored === false);
 });
 
-test('faceShade only uses border-anchored lines/X while faceCircle adds white diagonals and black 3-to-1 corners', () => {
+test('faceShade only uses border-anchored lines/X while faceClue adds white diagonals and black 3-to-1 corners', () => {
   // 5x5 board: border white at (0,2) forces faces (0,1) & (0,2) = IN; interior white at (1,1) flips (0,1)=IN -> (1,0)=OUT;
   // that puts OUT on both sides of left border edge (1,0)-(2,0) -> MUST be E_OFF!
   const P1 = compile({
@@ -238,7 +238,7 @@ test('faceShade only uses border-anchored lines/X while faceCircle adds white di
   const st1 = initialState(P1);
   // With no edges marked yet, faceShade (plain line/X shading) must find nothing
   assert.equal(findFaceShade(P1, st1).length, 0);
-  const f1 = findFaceCircle(P1, st1);
+  const f1 = findFaceClue(P1, st1);
   const eLeft12 = P1.ed[(1 * 5 + 0) * 4 + 2]; // (1,0)-(2,0)
   const hit1 = f1.find((x) => x.info.edge === eLeft12);
   assert.ok(hit1, 'expected white-circle diagonal parity to deduce left border edge (1,0)-(2,0)');
@@ -274,7 +274,7 @@ test('faceShade only uses border-anchored lines/X while faceCircle adds white di
   st2.e[P2.ed[(1 * 5 + 2) * 4 + 1]] = E_OFF;
   st2.e[P2.ed[(2 * 5 + 4) * 4 + 2]] = E_ON;
   st2.e[P2.ed[(2 * 5 + 3) * 4 + 2]] = E_OFF;
-  const f2 = findFaceCircle(P2, st2);
+  const f2 = findFaceClue(P2, st2);
   const eLeftB = P2.ed[(2 * 5 + 2) * 4 + 3]; // (2,1)-(2,2)
   const hit2 = f2.find((x) => x.info.edge === eLeftB);
   assert.ok(hit2, 'expected black-circle 3-to-1 rule to force SW=IN and cross out (2,1)-(2,2)');
@@ -291,7 +291,7 @@ test('faceShade only uses border-anchored lines/X while faceCircle adds white di
   // Draw interior segment (1,1)-(1,2) -> face(0,1) != face(1,1); draw (1,2)-(2,2) -> face(1,1) != face(1,2).
   // White at (1,1) gives face(0,1) != face(1,0), so face(1,0) == face(1,1), forcing interior edge (1,1)-(2,1) OFF!
   st3.e[P3.ed[(1 * 5 + 1) * 4 + 1]] = E_ON;
-  const f3 = findFaceCircle(P3, st3);
+  const f3 = findFaceClue(P3, st3);
   const eDown11 = P3.ed[(1 * 5 + 1) * 4 + 2]; // (1,1)-(2,1)
   const hit3 = f3.find((x) => x.info.edge === eDown11);
   assert.ok(hit3, 'expected unanchored relative coloring to deduce interior edge (1,1)-(2,1)');
@@ -341,7 +341,7 @@ test('difficulty tier assignments match the calibrated rule ladder', () => {
   assert.equal(tier('boxStrand'), 'Medium');
   assert.equal(tier('imagineLocal'), 'Medium');
   assert.equal(tier('corridorNoEarlyClose'), 'Hard');
-  assert.equal(tier('faceCircle'), 'Hard');
+  assert.equal(tier('faceClue'), 'Hard');
   assert.equal(tier('twoEndsJoin'), 'Hard');
   assert.equal(tier('chokepoint'), 'Hard');
   assert.equal(tier('parityPocket'), 'Hard');
@@ -514,7 +514,7 @@ test('named Medium/Hard pattern rules fire cleanly and respect negative/boundary
   assert.equal(RULES.find((r) => r.id === 'chokepoint').find(Pbad, stBad, {}).length, 0);
 
   // 14. nextSteps(..., without) filtering one imagine tier still finds costlier allowed imagine tiers
-  const exp12 = parseCsv(fs.readFileSync(path.join(root, 'data', '12x12-expert.csv'), 'utf8'));
+  const exp12 = parseCsv(fs.readFileSync(path.join(root, 'data', 'masyu-12x12-expert.csv'), 'utf8'));
   const withoutLocal = RULES
     .filter((r) => r.id !== 'imagineTrace' && r.id !== 'imagineChain' && r.weight >= 28 && r.weight <= 54)
     .map((r) => r.id)
@@ -847,8 +847,8 @@ test('symmetry uniqueness inference: copy, center, axisEdge, diagPair, twoCrossi
   assert.equal(findSymmetry(pAmbig, initialState(pAmbig), { noUniqueness: true }).length, 0);
   assert.equal(solvedByRules(pAmbig).solved, false);
 
-  // 6. Soundness check on a sample of real bonus-symmetry puzzles where symmetry fires
-  const symBook = parseCsv(fs.readFileSync(path.join(root, 'data', 'bonus-symmetry.csv'), 'utf8'));
+  // 6. Soundness check on a sample of real masyu-symmetry puzzles where symmetry fires
+  const symBook = parseCsv(fs.readFileSync(path.join(root, 'data', 'masyu-symmetry.csv'), 'utf8'));
   let symFired = 0;
   for (const raw of symBook.slice(440, 480)) {
     const P = compile({ ...raw });
@@ -909,7 +909,7 @@ test('Slitherlink rules & faceSlither fire cleanly and are 100% sound on pure, +
   });
   assert.equal(solve(PadjOnes, { limit: 2 }).count, 1, '1x2 box must be the unique solution');
   assert.equal(RULES.find((r) => r.id === 'slitherAdjacent3').find(PadjOnes, initialState(PadjOnes)).length, 0);
-  assert.equal(buildFaceParity(PadjOnes, initialState(PadjOnes), { useCircles: true, useSlither: true }).conflict, false);
+  assert.equal(buildFaceParity(PadjOnes, initialState(PadjOnes), { useClues: true, useSlither: true }).conflict, false);
   assert.equal(rate(PadjOnes).solved, true, 'rate() must solve adjacent 3-3 surrounded by 1s cleanly');
   // With a third clue outside, adjacent 3-3 fires cleanly!
   const Padj = compile({ name: 'sa', rows: 5, cols: 5, clues: [], slither: [{ r: 1, c: 1, n: 3 }, { r: 1, c: 2, n: 3 }, { r: 3, c: 3, n: 1 }] });

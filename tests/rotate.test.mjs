@@ -12,7 +12,7 @@ const loadFirst = (file) => {
 };
 
 test('rotatePuzzleCW produces a valid rotated puzzle with matching solution and stable hashKey', () => {
-  const baseP = loadFirst('12x20-medium.csv');
+  const baseP = loadFirst('masyu-12x20-medium.csv');
   const rotP = rotatePuzzleCW(baseP);
 
   assert.equal(rotP.rows, baseP.cols);
@@ -36,7 +36,7 @@ test('rotatePuzzleCW produces a valid rotated puzzle with matching solution and 
 });
 
 test('rotateMarksCW and unrotateMarksCW round-trip edges, autoE, faces, and autoF exactly', () => {
-  const baseP = loadFirst('bonus-skyscraper.csv'); // 20x6
+  const baseP = loadFirst('masyu-skyscraper.csv'); // 20x6
   const rotP = rotatePuzzleCW(baseP);
 
   const solBase = decodeSolution(baseP, baseP.solution);
@@ -100,7 +100,7 @@ test('rotateMarksCW and unrotateMarksCW round-trip edges, autoE, faces, and auto
 });
 
 test('hints and auto-marks work identically on rotated puzzles', () => {
-  const baseP = loadFirst('12x20-medium.csv');
+  const baseP = loadFirst('masyu-12x20-medium.csv');
   const rotP = rotatePuzzleCW(baseP);
   const m = {
     edges: new Uint8Array(rotP.numEdges),

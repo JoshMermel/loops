@@ -573,3 +573,19 @@ test('captureCorralParityBase incremental snapshot matches full propagate() bit-
     }
   }
 });
+
+test('corralStates flags violated Corral clues on a complete closed loop even with no X marks', () => {
+  const P = compile({
+    name: 'kr_closed_no_x',
+    rows: 4,
+    cols: 4,
+    clues: [],
+    corral: [{ r: 1, c: 1, n: 3 }],
+  });
+  // Draw a 1x1 closed loop around face (1,1) only (visible Inside count = 1 !== 3), with zero X marks
+  const edges = new Uint8Array(P.numEdges);
+  const f = 1 * 3 + 1;
+  for (let d = 0; d < 4; d++) edges[P.faceEdges[f * 4 + d]] = 1;
+  const states = corralStates(P, { edges });
+  assert.deepEqual(states, ['bad']);
+});

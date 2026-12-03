@@ -38,7 +38,7 @@ Plain static HTML/CSS/ES modules, no build step:
 python3 -m http.server 8766
 ```
 
-Then open <http://localhost:8766> (deep-link example: `http://localhost:8766/index.html?book=8x8-beginner&puzzle=1`).
+Then open <http://localhost:8766> (deep-link example: `http://localhost:8766/index.html?book=masyu-8x8-beginner&puzzle=1`).
 
 Run the full test suite:
 
@@ -149,7 +149,7 @@ The human-style solver (`js/rating.js`) always applies the cheapest applicable r
 | 33 | `boxStrand` | closing two active corners of a 2×2 square cannot seal off both escapes of an open end on the opposite side | Medium | 20 |
 | 34 | `corridorNoEarlyClose` | a forced multi-cell corridor joining the two ends of one path would close the loop early | Hard | 30 |
 | 35 | `checkerParity` | checkerboard light/dark dot counts in a full-board region force its exit segments | Hard | 36 |
-| 36 | `faceCircle` | advanced inside/outside shading (white-circle diagonals, black 3-to-1 corners, or relative coloring) forces an edge | Hard | 38 |
+| 36 | `faceClue` | advanced inside/outside shading (white-circle diagonals, black 3-to-1 corners, or relative coloring) forces an edge | Hard | 38 |
 | 37 | `twoEndsJoin` | a sealed area with just two open ends must connect them, so their far ends cannot join early | Hard | 44 |
 | 38 | `chokepoint` | blocking this segment would cut off a small area or leave a single chokepoint cell | Hard | 48 |
 | 39 | `parityPocket` | the other choice would seal off a small pocket with an odd number of open ends | Hard | 52 |

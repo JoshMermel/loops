@@ -2485,7 +2485,7 @@
     "faces": null
   },
   {
-    "rule": "faceCircle",
+    "rule": "faceClue",
     "tier": "Hard",
     "weight": 38,
     "puzzle": 49,
@@ -2530,7 +2530,7 @@
     }
   },
   {
-    "rule": "shadeConnectCircle",
+    "rule": "shadeConnectClue",
     "tier": "Hard",
     "weight": 40,
     "puzzle": 52,

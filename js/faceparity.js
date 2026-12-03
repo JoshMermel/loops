@@ -16,6 +16,7 @@
 //   - same parity     -> E_OFF (cross)
 //   - opposite parity -> E_ON (loop segment)
 import { WHITE, BLACK, E_UNKNOWN, E_ON, E_OFF } from './logic.js';
+import { getDualEdges } from './dual.js';
 import { applySlitherParity } from './variants/slitherlink.js';
 
 /** Convert dual face index (0..F-1) to { r, c } or null for EXT. */
@@ -70,8 +71,8 @@ function ensureScScratch(V, numEdges) {
 
 /**
  * Build the Inside/Outside parity union-find (and optionally proof graph) for state `st`.
- * When `useCircles` is false, only links adjacent faces across known E_ON / E_OFF edges (matching Auto-Shade).
- * When `useCircles` is true, also applies white-circle diagonal flips and black-circle 3-to-1 / forced-leg rules.
+ * When `useClues` is false, only links adjacent faces across known E_ON / E_OFF edges (matching Auto-Shade).
+ * When `useClues` is true, also applies white-circle diagonal flips and black-circle 3-to-1 / forced-leg rules.
  * Returns { EXT, F, find, compress, diff, relate, adj, conflict, edgeFaceA, edgeFaceB }.
  */
 /**
@@ -79,7 +80,7 @@ function ensureScScratch(V, numEdges) {
  * Note: when `buildGraph: false`, the returned closures reference module-level scratch buffers
  * (`fpParent`/`fpDiff`) that are reused by the next fast-mode call — do not retain across calls.
  */
-export function buildFaceParity(P, st, { buildGraph = true, useCircles = true, useSlither = false } = {}) {
+export function buildFaceParity(P, st, { buildGraph = true, useClues = true, useSlither = false } = {}) {
   const { rows, cols } = P;
   const fr = rows - 1, fc = cols - 1;
   if (fr <= 0 || fc <= 0) {
@@ -222,17 +223,18 @@ export function buildFaceParity(P, st, { buildGraph = true, useCircles = true, u
   }
 
   // 1. Known loop segments (E_ON -> opposite) and crosses (E_OFF -> same)
-  for (let x = 0; x < P.numEdges; x++) {
-    if (P.edgeA[x] < 0) continue;
+  const dual = getDualEdges(P);
+  const { ex, fa, fb, n: nDual } = dual;
+  for (let i = 0; i < nDual; i++) {
+    const x = ex[i];
     const ev = st.e[x];
     if (ev !== E_ON && ev !== E_OFF) continue;
-    const a = edgeFaceA(x), b = edgeFaceB(x);
-    link(a, b, ev === E_ON ? 1 : 0, buildGraph ? { kind: ev === E_ON ? 'edgeOn' : 'edgeOff', edge: x } : null);
+    link(fa[i], fb[i], ev === E_ON ? 1 : 0, buildGraph ? { kind: ev === E_ON ? 'edgeOn' : 'edgeOff', edge: x } : null);
   }
 
   const clue = st.clue || P.clue;
-  const whites = useCircles ? (st.hasGray ? P.clueCells.filter((i) => clue[i] === WHITE) : P.whites) : [];
-  const blacks = useCircles ? (st.hasGray ? P.clueCells.filter((i) => clue[i] === BLACK) : P.blacks) : [];
+  const whites = useClues ? (st.hasGray ? P.clueCells.filter((i) => clue[i] === WHITE) : P.whites) : [];
+  const blacks = useClues ? (st.hasGray ? P.clueCells.filter((i) => clue[i] === BLACK) : P.blacks) : [];
   const runSlither = Boolean(useSlither && P.hasSlither);
 
   if (whites.length > 0) {
@@ -250,7 +252,7 @@ export function buildFaceParity(P, st, { buildGraph = true, useCircles = true, u
     }
   }
 
-  if (useCircles && P.hasMidloop) {
+  if (useClues && P.hasMidloop) {
     // 2b. Vertex Mid-loop dots ('C') always go straight through, so both diagonal corner pairs have opposite parity
     for (let k = 0; k < P.midloop.length; k++) {
       const md = P.midloop[k];
@@ -418,12 +420,12 @@ function shortestPath(adj, src, dst, maxDepth = Infinity) {
 
 /**
  * Shared finder for Inside/Outside dual-face parity.
- * - `useCircles: false, anchoredOnly: true` -> `findFaceShade` (exact match to Auto-Shade: border-anchored lines & X's only)
- * - `useCircles: true, anchoredOnly: false` -> `findFaceCircle` (full white-diagonal, black 3-to-1, and relative Side A/B parity)
+ * - `useClues: false, anchoredOnly: true` -> `findFaceShade` (exact match to Auto-Shade: border-anchored lines & X's only)
+ * - `useClues: true, anchoredOnly: false` -> `findFaceClue` (full white-diagonal, black 3-to-1, and relative Side A/B parity)
  */
-function findFaceParityCore(P, st, opts, { useCircles, useSlither = false, anchoredOnly }) {
+function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchoredOnly }) {
   const fast = !!(opts && opts.fast);
-  const fp = buildFaceParity(P, st, { buildGraph: !fast, useCircles, useSlither });
+  const fp = buildFaceParity(P, st, { buildGraph: !fast, useClues, useSlither });
   if (fp.conflict || fp.F === 0) return [];
   const { EXT, compress, diff, relate, adj, edgeFaceA, edgeFaceB } = fp;
 
@@ -552,7 +554,7 @@ function findFaceParityCore(P, st, opts, { useCircles, useSlither = false, ancho
         slitherFaces,
         facesIn,
         facesOut,
-        shadeOnly: !useCircles,
+        shadeOnly: !useClues,
       },
     });
   }
@@ -567,12 +569,12 @@ function findFaceParityCore(P, st, opts, { useCircles, useSlither = false, ancho
 
 /** Basic Auto-Shade parity: edges flanked by two border-anchored squares already shaded via lines & X's. */
 export function findFaceShade(P, st, opts = null) {
-  return findFaceParityCore(P, st, opts, { useCircles: false, anchoredOnly: true });
+  return findFaceParityCore(P, st, opts, { useClues: false, anchoredOnly: true });
 }
 
 /** Advanced circle/relative Inside/Outside parity: includes white diagonals, black 3-to-1 corners, and unanchored chains. */
-export function findFaceCircle(P, st, opts = null) {
-  return findFaceParityCore(P, st, opts, { useCircles: true, useSlither: false, anchoredOnly: false });
+export function findFaceClue(P, st, opts = null) {
+  return findFaceParityCore(P, st, opts, { useClues: true, useSlither: false, anchoredOnly: false });
 }
 
 /**
@@ -587,7 +589,7 @@ export function findFaceCircle(P, st, opts = null) {
  */
 function findShadeConnectCore(P, st, opts, advanced) {
   const fast = !!(opts && opts.fast);
-  const fp = buildFaceParity(P, st, { buildGraph: false, useCircles: advanced, useSlither: advanced });
+  const fp = buildFaceParity(P, st, { buildGraph: false, useClues: advanced, useSlither: advanced });
   if (fp.conflict || fp.F === 0) return [];
 
   const { F, EXT, compress, diff, edgeFaceA, edgeFaceB } = fp;
@@ -791,7 +793,7 @@ function findShadeConnectCore(P, st, opts, advanced) {
       if (!bridgeEdge[x]) continue;
       const u = unkU[i], v = unkV[i];
       if (col[u] === forbidColor || col[v] === forbidColor) continue;
-      // Already handled by faceShade/faceCircle if both endpoints have known color
+      // Already handled by faceShade/faceClue if both endpoints have known color
       if (col[u] === side && col[v] === side) continue;
 
       if (fast) {
@@ -883,15 +885,15 @@ export function findShadeConnect(P, st, opts = null) {
 
 /**
  * Advanced Inside/Outside connectivity bottleneck rule:
- * Same Jordan Curve connectivity logic as `findShadeConnect`, powered by full `faceCircle` / `faceSlither`
+ * Same Jordan Curve connectivity logic as `findShadeConnect`, powered by full `faceClue` / `faceSlither`
  * parity — including unanchored relative Side A / Side B connectivity (keeping `EXT` passable).
  */
-export function findShadeConnectCircle(P, st, opts = null) {
+export function findShadeConnectClue(P, st, opts = null) {
   return findShadeConnectCore(P, st, opts, true);
 }
 
 /** Slitherlink (and hybrid Slitherlink+Masyu) Inside/Outside parity across numbered faces and circles. */
 export function findFaceSlither(P, st, opts = null) {
   if (!P.hasSlither) return [];
-  return findFaceParityCore(P, st, opts, { useCircles: true, useSlither: true, anchoredOnly: false });
+  return findFaceParityCore(P, st, opts, { useClues: true, useSlither: true, anchoredOnly: false });
 }

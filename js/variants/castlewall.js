@@ -13,14 +13,11 @@
 // CSV tokens: `r:c:CWU2`, `r:c:CBD0`, `r:c:CGL3`, `r:c:CWR1`, or unnumbered `r:c:CW` / `r:c:CB` / `r:c:CG`.
 // Works standalone or composed with Masyu, Slitherlink, Mid-loop, Hamilton cycle, givens, and Swiss cheese voids.
 
-const E_UNKNOWN = 0, E_ON = 1, E_OFF = 2;
-const OFF = 1;
+import { OFF, E_UNKNOWN, E_ON, E_OFF, DR, DC, DIR_STR, DIR_WORD } from '../constants.js';
+import { getDualEdges, computeClosedLoopParity } from '../dual.js';
+
 const DIR_IDX = { U: 0, R: 1, D: 2, L: 3 };
-const DIR_STR = ['U', 'R', 'D', 'L'];
-const DIR_WORD = ['up', 'right', 'down', 'left'];
 const DIR_ARROW = { U: '↑', R: '→', D: '↓', L: '←', '': '' };
-const DR = [-1, 0, 1, 0];
-const DC = [0, 1, 0, -1];
 
 /**
  * Compile Castle Wall tiles onto puzzle `P`.
@@ -199,22 +196,10 @@ export function compileCastle(P, raw) {
         if (faceExterior && faceExterior[f]) return EXT;
         return faceRep ? faceRep[f] : f;
       };
-      const exList = [], faList = [], fbList = [];
-      for (let x = 0; x < P.numEdges; x++) {
-        if (edgeA[x] < 0) continue;
-        const cell = x >> 1;
-        const r = (cell / cols) | 0, c = cell % cols;
-        const a = (x & 1) === 0
-          ? canon(r > 0 && c < fc ? (r - 1) * fc + c : EXT)
-          : canon(r < fr && c > 0 ? r * fc + (c - 1) : EXT);
-        const b = canon(r < fr && c < fc ? r * fc + c : EXT);
-        exList.push(x);
-        faList.push(a);
-        fbList.push(b);
-      }
-      _cwEdgeX = Int32Array.from(exList);
-      _cwEdgeFA = Int32Array.from(faList);
-      _cwEdgeFB = Int32Array.from(fbList);
+      const dual = getDualEdges(P);
+      _cwEdgeX = dual.ex;
+      _cwEdgeFA = dual.fa;
+      _cwEdgeFB = dual.fb;
 
       const afList = [], awList = [], akList = [];
       const known = new Map();
@@ -366,9 +351,7 @@ export function rotateCastleCW(P) {
 
 // ------------------------------------------------------------ Exact satisfaction & solver propagation
 
-// Reusable scratch arrays for satisfaction BFS, parity union-find, and zero-alloc ray bounds
-let satPar = new Int8Array(0);
-let satQ = new Int32Array(0);
+// Reusable scratch arrays for parity union-find and zero-alloc ray bounds
 let cwPar = new Int32Array(0);
 let cwDiff = new Uint8Array(0);
 let cwRank = new Uint8Array(0);
@@ -483,54 +466,8 @@ export function firstUnsatisfiedCastle(P, e) {
     if (on !== cw.n) return k;
   }
   if (!P.hasCastleWalls) return -1;
-  const fr = rows - 1, fc = cols - 1;
-  if (fr <= 0 || fc <= 0) return 0;
-  const F = fr * fc;
-  if (satPar.length < F) {
-    satPar = new Int8Array(F);
-    satQ = new Int32Array(F);
-  }
-  satPar.fill(-1, 0, F);
-  let qh = 0, qt = 0;
-  const seed = (f, p) => {
-    if (satPar[f] !== -1) return satPar[f] === p;
-    satPar[f] = p;
-    satQ[qt++] = f;
-    return true;
-  };
-  for (let c = 0; c < fc; c++) {
-    const topE = 2 * c;
-    if (!seed(c, (edgeA[topE] >= 0 && e[topE] === E_ON) ? 1 : 0)) return 0;
-    const botE = 2 * ((rows - 1) * cols + c);
-    if (!seed((fr - 1) * fc + c, (edgeA[botE] >= 0 && e[botE] === E_ON) ? 1 : 0)) return 0;
-  }
-  for (let r = 0; r < fr; r++) {
-    const leftE = 2 * (r * cols) + 1;
-    if (!seed(r * fc, (edgeA[leftE] >= 0 && e[leftE] === E_ON) ? 1 : 0)) return 0;
-    const rightE = 2 * (r * cols + cols - 1) + 1;
-    if (!seed(r * fc + fc - 1, (edgeA[rightE] >= 0 && e[rightE] === E_ON) ? 1 : 0)) return 0;
-  }
-  while (qh < qt) {
-    const f = satQ[qh++];
-    const r = (f / fc) | 0, c = f % fc;
-    const fp = satPar[f];
-    if (r > 0) {
-      const x = 2 * (r * cols + c);
-      if (!seed(f - fc, fp ^ ((edgeA[x] >= 0 && e[x] === E_ON) ? 1 : 0))) return 0;
-    }
-    if (r + 1 < fr) {
-      const x = 2 * ((r + 1) * cols + c);
-      if (!seed(f + fc, fp ^ ((edgeA[x] >= 0 && e[x] === E_ON) ? 1 : 0))) return 0;
-    }
-    if (c > 0) {
-      const x = 2 * (r * cols + c) + 1;
-      if (!seed(f - 1, fp ^ ((edgeA[x] >= 0 && e[x] === E_ON) ? 1 : 0))) return 0;
-    }
-    if (c + 1 < fc) {
-      const x = 2 * (r * cols + c + 1) + 1;
-      if (!seed(f + 1, fp ^ ((edgeA[x] >= 0 && e[x] === E_ON) ? 1 : 0))) return 0;
-    }
-  }
+  const satPar = computeClosedLoopParity(P, e, -1);
+  if (!satPar) return 0;
   for (let k = 0; k < castle.length; k++) {
     const cw = castle[k];
     if (cw.wall === 'G') continue;
@@ -2204,7 +2141,6 @@ export const castlewallVariant = {
     return null;
   },
   preservesSymmetry(P, def, cellMap) {
-    const cwDR = [-1, 0, 1, 0], cwDC = [0, 1, 0, -1], cwDS = ['U', 'R', 'D', 'L'];
     const { rows, cols } = P;
     for (let k = 0; k < P.castle.length; k++) {
       const cw = P.castle[k];
@@ -2214,10 +2150,10 @@ export const castlewallVariant = {
       if (cw2.wall !== cw.wall || cw2.n !== cw.n || Boolean(cw2.dir) !== Boolean(cw.dir)) return false;
       if (cw.dir) {
         const [r0, c0] = def.map(cw.r, cw.c, rows, cols);
-        const [r1, c1] = def.map(cw.r + cwDR[cw.d], cw.c + cwDC[cw.d], rows, cols);
+        const [r1, c1] = def.map(cw.r + DR[cw.d], cw.c + DC[cw.d], rows, cols);
         const dr = r1 - r0, dc = c1 - c0;
         const nd = dr === -1 ? 0 : dc === 1 ? 1 : dr === 1 ? 2 : 3;
-        if (cwDS[nd] !== cw2.dir) return false;
+        if (DIR_STR[nd] !== cw2.dir) return false;
       }
     }
     return true;

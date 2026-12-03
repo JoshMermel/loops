@@ -3,6 +3,7 @@
 import {
   compile, propagate, initialState, cloneState, solve, isSolved, encodeSolution, WHITE, BLACK, GRAY, E_ON, E_OFF, E_UNKNOWN,
 } from '../logic.js';
+import { VARIANTS_CANONICAL } from '../variants/index.js';
 import { RULES, TIERS } from '../rating.js';
 
 /** Deterministic PRNG (Mulberry32). */
@@ -1026,10 +1027,76 @@ export function solvedByPropagate(P) {
   return isSolved(P, st.e);
 }
 
+/** Return the distinct dual-face indices in `(r, c)`'s symmetry orbit under `symLayout` (`rot180` | `mirror` | `transpose`). */
+export function faceOrbitKeys(symLayout, fr, fc, r, c) {
+  const k0 = r * fc + c;
+  if (!symLayout) return [k0];
+  const r2 = symLayout === 'rot180' ? fr - 1 - r : symLayout === 'mirror' ? r : c;
+  const c2 = symLayout === 'rot180' ? fc - 1 - c : symLayout === 'mirror' ? fc - 1 - c : r;
+  const k1 = r2 * fc + c2;
+  return k1 === k0 ? [k0] : [k0, k1];
+}
+
 /** Fast hybrid/full-board necessity check: return true iff `altP` has at least 2 solutions. */
 export function hasSecondSolution(altP, rand, maxNodes = 30000) {
   if (solvedByPropagate(altP)) return false;
   return solve(altP, { limit: 2, maxNodes, rng: rand }).count >= 2;
+}
+
+/**
+ * Unified mutual-necessity check for any hybrid or full-board puzzle `P` (mirrors `tools/audit_books.mjs`).
+ * Verifies that dropping `fullBoard` (when active) OR dropping any single clue family (when >= 2 families
+ * are active, or when paired with `fullBoard`) leaves at least 2 valid solutions.
+ */
+export function checkHybridNecessity(P, rand, { maxNodes = 30000 } = {}) {
+  const variantFields = {};
+  const families = [];
+  if (P.clues && P.clues.length) families.push({ key: 'clues', v: null });
+  for (const v of VARIANTS_CANONICAL) {
+    if (v.active(P)) {
+      variantFields[v.field] = P[v.field];
+      families.push({ key: v.field, v });
+    }
+  }
+  const baseOpts = {
+    name: P.name,
+    rows: P.rows,
+    cols: P.cols,
+    clues: P.clues || [],
+    ...variantFields,
+    ...(P.voids && P.voids.length ? { voids: P.voids } : {}),
+    ...(P.givens && P.givens.length ? { givens: P.givens } : {}),
+    ...(P.fullBoard ? { fullBoard: true } : {}),
+  };
+
+  if (P.fullBoard) {
+    if (!hasSecondSolution(compile({ ...baseOpts, name: `${P.name}_nf`, fullBoard: false }), rand, maxNodes)) {
+      return false;
+    }
+    if (families.length === 1) {
+      const f0 = families[0];
+      const dropOpts = { ...baseOpts, name: `${P.name}_n0` };
+      if (f0.key === 'clues') dropOpts.clues = [];
+      else {
+        delete dropOpts[f0.key];
+        if (f0.v && f0.v.auditDropClues) f0.v.auditDropClues(P, dropOpts);
+      }
+      if (!hasSecondSolution(compile(dropOpts), rand, maxNodes)) return false;
+    }
+  }
+
+  if (families.length >= 2) {
+    for (const fam of families) {
+      const dropOpts = { ...baseOpts, name: `${P.name}_no_${fam.key}` };
+      if (fam.key === 'clues') dropOpts.clues = [];
+      else {
+        delete dropOpts[fam.key];
+        if (fam.v && fam.v.auditDropClues) fam.v.auditDropClues(P, dropOpts);
+      }
+      if (!hasSecondSolution(compile(dropOpts), rand, maxNodes)) return false;
+    }
+  }
+  return true;
 }
 
 /** Binary-search the largest index in `[0, hi)` whose `evalAt(mid)` satisfies `isWithin(r)`. */

@@ -86,7 +86,9 @@ export function compileMyopia(P, raw) {
     const item = rawList[k];
     const r = item.r, c = item.c;
     const mask = typeof item.mask === 'number' ? (item.mask & 15) : parseMyopiaMask(item.dirs);
-    if (r < 0 || r >= fr || c < 0 || c >= fc) continue;
+    if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || r >= fr || c < 0 || c >= fc) {
+      throw new Error(`Myopia clue out of bounds at ${r},${c}`);
+    }
     if (!mask) { impossible = true; continue; }
     const f = r * fc + c;
     if (myopiaAt[f] >= 0) {
@@ -273,16 +275,6 @@ export function myopiaRangePacked(my, e) {
   return (kMin << 12) | kMax;
 }
 
-/**
- * Compute exact feasible closest-distance range `[kMin, kMax]` for a single Myopia clue `my`
- * against edge array `e` (values: 0=unknown, 1=ON, 2=OFF).
- * Returns `{ ok, kMin, kMax }` where `ok === false` iff no feasible closest distance exists.
- */
-export function myopiaFeasibleRange(my, e) {
-  const packed = myopiaRangePacked(my, e);
-  return packed ? { ok: true, kMin: packed >>> 12, kMax: packed & 4095 } : { ok: false, kMin: 0, kMax: -1 };
-}
-
 /** Return index of first violated Myopia clue on complete loop `e` (optionally treating `closingEdge` as E_ON), or -1. */
 export function firstUnsatisfiedMyopia(P, e, closingEdge = -1) {
   if (!P.hasMyopia) return -1;
@@ -426,13 +418,10 @@ export function autoXMyopia(P, w, add) {
   return changed;
 }
 
-/** Beginner human rule: single-clue feasible-distance bounds (cross out closer edges; draw pinned closest edges). */
-export function findMyopiaRay(P, st) {
-  if (!P.hasMyopia) return [];
+/** Scan all Myopia clues for direct distance-bound deductions (`pin` or `clear`), invoking `emit(sets, info)`. */
+function scanMyopiaRaySteps(P, st, emit) {
   const e = st.e;
   const list = P.myopia;
-  const out = [];
-
   for (let k = 0; k < list.length; k++) {
     const my = list[k];
     const packed = myopiaRangePacked(my, e);
@@ -440,9 +429,8 @@ export function findMyopiaRay(P, st) {
     const kMin = packed >>> 12, kMax = packed & 4095;
     const mask = my.mask;
     const rays = my.rays;
-    const offSets = [];
     const onSets = [];
-
+    const offSets = [];
     for (let d = 0; d < 4; d++) {
       const ray = rays[d];
       const isArrow = (mask & (1 << d)) !== 0;
@@ -457,58 +445,29 @@ export function findMyopiaRay(P, st) {
       }
     }
     if (onSets.length) {
-      out.push({
-        sets: onSets,
-        info: { mode: 'pin', myIdx: k, face: my.f, dist: kMin, mask },
-      });
+      const r = emit(onSets, { mode: 'pin', myIdx: k, face: my.f, dist: kMin, mask });
+      if (r) return r;
     }
     if (offSets.length) {
-      out.push({
-        sets: offSets,
-        info: { mode: 'clear', myIdx: k, face: my.f, dist: kMin, mask },
-      });
+      const r = emit(offSets, { mode: 'clear', myIdx: k, face: my.f, dist: kMin, mask });
+      if (r) return r;
     }
   }
+  return null;
+}
+
+/** Beginner human rule: single-clue feasible-distance bounds (cross out closer edges; draw pinned closest edges). */
+export function findMyopiaRay(P, st) {
+  if (!P.hasMyopia) return [];
+  const out = [];
+  scanMyopiaRaySteps(P, st, (sets, info) => { out.push({ sets, info }); });
   return out;
 }
 
 /** Easy step hook for js/imagine.js (mirrors myopiaRay). */
 export function findEasyMyopiaStep(P, st, tryEmit) {
   if (!P.hasMyopia) return null;
-  const e = st.e;
-  const list = P.myopia;
-  for (let k = 0; k < list.length; k++) {
-    const my = list[k];
-    const packed = myopiaRangePacked(my, e);
-    if (!packed) continue;
-    const kMin = packed >>> 12, kMax = packed & 4095;
-    const mask = my.mask;
-    const rays = my.rays;
-    const onSets = [];
-    const offSets = [];
-    for (let d = 0; d < 4; d++) {
-      const ray = rays[d];
-      const isArrow = (mask & (1 << d)) !== 0;
-      const offLim = isArrow ? Math.min(ray.length, kMin - 1) : Math.min(ray.length, kMin);
-      for (let s = 0; s < offLim; s++) {
-        const x = ray[s];
-        if (x >= 0 && e[x] === E_UNKNOWN) offSets.push(['e', x, E_OFF]);
-      }
-      if (isArrow && kMin === kMax) {
-        const x = ray[kMin - 1];
-        if (x >= 0 && e[x] === E_UNKNOWN) onSets.push(['e', x, E_ON]);
-      }
-    }
-    if (onSets.length) {
-      const s = tryEmit('myopiaRay', onSets, { mode: 'pin', myIdx: k, face: my.f, dist: kMin, mask });
-      if (s) return s;
-    }
-    if (offSets.length) {
-      const s = tryEmit('myopiaRay', offSets, { mode: 'clear', myIdx: k, face: my.f, dist: kMin, mask });
-      if (s) return s;
-    }
-  }
-  return null;
+  return scanMyopiaRaySteps(P, st, (sets, info) => tryEmit('myopiaRay', sets, info));
 }
 
 /** Local contradiction check for js/imagine.js. */
@@ -773,7 +732,6 @@ export const MYOPIA_RULES = [
     id: 'myopiaRay',
     tier: 'Beginner',
     weight: 4,
-    myopiaOnly: true,
     find: findMyopiaRay,
     label: 'arrow clue bounds the closest loop segment distance (blocking closer non-arrow edges or pinning the unique distance)',
   },
@@ -781,7 +739,6 @@ export const MYOPIA_RULES = [
     id: 'myopiaLocalDist',
     tier: 'Medium',
     weight: 12,
-    myopiaOnly: true,
     find: findMyopiaLocalDist,
     label: 'candidate distance for a Myopia arrow clue immediately causes a dead end, 3-way branch, or peer arrow conflict',
   },
@@ -789,7 +746,6 @@ export const MYOPIA_RULES = [
     id: 'myopiaCommon',
     tier: 'Hard',
     weight: 30,
-    myopiaOnly: true,
     find: findMyopiaCommon,
     label: 'every remaining feasible distance of a Myopia clue forces the same local loop edge or cross',
   },

@@ -1,4 +1,4 @@
-// Grace period before newly violated circles turn red, so mid-gesture edits don't flash red.
+// Grace period before newly violated clues, trapped dots, or early loops turn red, so mid-gesture edits don't flash red.
 export function makeGrace() {
   let shown = new Set(), waiting = new Set(), waitKey = '';
   return {

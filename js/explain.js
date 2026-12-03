@@ -29,7 +29,7 @@ const joinList = (items) => {
 
 /** Roles a highlighted cell can have (the board gives each its own color/outline). */
 export const ROLES = {
-  clue: 'the circle',
+  clue: 'the clue',
   area: 'the area involved',
   focus: 'the cell being decided',
   problem: 'where a contradiction occurs',
@@ -37,7 +37,7 @@ export const ROLES = {
   path: 'the ends of a path',
 };
 
-/** Extract deduplicated ghost targets from a firing's `sets` (segments, crosses, and gray-pearl labels). */
+/** Extract deduplicated ghost targets from a firing's `sets` (segments, crosses, and gray-circle labels). */
 export function targetsOf(sets) {
   const segOn = [], segOff = [], grayWhite = [], grayBlack = [];
   const seenOn = new Set(), seenOff = new Set(), seenGW = new Set(), seenGB = new Set();
@@ -147,7 +147,7 @@ function describeChainStep(P, s) {
         ? `the isolated ring of forced corners (${joinList(info.cells.map((k) => cellName(P, k)))}) would close into a separate mini-loop`
         : `the forced corridor between ${cellName(P, info.a)} and ${cellName(P, info.b)} would close the loop early`;
     case 'faceShade':
-    case 'faceCircle':
+    case 'faceClue':
       return `inside/outside shading forces ${describeMarks(P, targetsOf(sets))}`;
     case 'twoEndsJoin':
       return `connecting the two open ends forces ${describeMarks(P, targetsOf(sets))}`;
@@ -239,7 +239,7 @@ function describeContradiction(P, broke, finalState) {
             : { text: `${cellName(P, ck.cut)} becomes a single chokepoint separating loop cells`, cells: [ck.cut], area: ck.area };
         }
       }
-      return { text: 'the loop topology becomes impossible (odd open ends or disconnected circles)', cells: [], area: [] };
+      return { text: 'the loop topology becomes impossible (odd open ends or disconnected clues)', cells: [], area: [] };
     }
     default:
       return { text: 'a contradiction is reached', cells: [], area: [] };
@@ -557,7 +557,7 @@ export function explainStep(P, step, st = null) {
       break;
     }
     case 'shadeConnect':
-    case 'shadeConnectCircle': {
+    case 'shadeConnectClue': {
       const isOut = info.side === 0;
       const trapped = info.trapped || [];
       if (info.mode === 'relFace') {
@@ -617,7 +617,7 @@ export function explainStep(P, step, st = null) {
       }
       break;
     }
-    case 'faceCircle':
+    case 'faceClue':
     case 'faceSlither': {
       const [a, b] = edgeCells(P, info.edge);
       roles.focus.push(a, b);
@@ -918,9 +918,13 @@ export function explainStep(P, step, st = null) {
         text = exp.text;
         if (exp.faces) faces = exp.faces;
         else if (vFaces.focus.length || vFaces.clue.length) faces = vFaces;
-        for (const x of [...targets.segOn, ...targets.segOff]) {
-          const [a, b] = edgeCells(P, x);
-          if (!nudgeRoles.focus.length && !nudgeRoles.clue.length && !vFaces.focus.length) nudgeRoles.focus.push(a, b);
+        const hasExpFaces = Boolean(exp.faces && ((exp.faces.focus && exp.faces.focus.length) || (exp.faces.clue && exp.faces.clue.length)));
+        const needFocus = !nudgeRoles.focus.length && !nudgeRoles.clue.length && !vFaces.focus.length && !vFaces.clue.length && !hasExpFaces;
+        if (needFocus) {
+          for (const x of [...targets.segOn, ...targets.segOff]) {
+            const [a, b] = edgeCells(P, x);
+            nudgeRoles.focus.push(a, b);
+          }
         }
         matched = true;
         break;

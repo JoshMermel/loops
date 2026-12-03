@@ -2,33 +2,19 @@
 // Assemble a book from pool CSVs in tools/library/ into data/<id>.csv and register it in data/manifest.json.
 //
 // Usage:
-//   node tools/build_book.mjs --id 8x8 --name "8×8" --glob balanced_8x8 [--dir tools/library]
+//   node tools/build_book.mjs --id masyu-8x8 --name "8×8" --glob balanced_8x8 [--dir tools/library]
 //                             [--limit 45] [--even-tiers] [--tiers 15,15,15] [--only-tier Beginner]
-//                             [--group Default] [--sub ""] [--blurb "..."] [--exclude data/intro.csv]
+//                             [--group Default] [--sub ""] [--blurb "..."] [--exclude data/intro-masyu.csv]
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseCsv, toCsv, symmetryKey } from '../js/logic.js';
+import { makeRng } from '../js/gen/core.js';
 import { repoRoot, arg, byOrder } from './_cli.mjs';
 
-const root = repoRoot(import.meta.url);
-const hasFlag = (name) => process.argv.includes(`--${name}`);
+const defaultRoot = repoRoot(import.meta.url);
 
-const id = arg('id');
-if (!id) { console.error('Missing --id'); process.exit(1); }
-const name = arg('name', id);
-const label = arg('label', name);
-const prefixes = arg('glob', id).split(',');
-const dir = path.resolve(root, arg('dir', 'tools/library'));
-const limit = +arg('limit', 0);
-const evenTiers = hasFlag('even-tiers');
-const tierShares = arg('tiers', '') ? arg('tiers').split(',').map(Number) : null; // B,M,H,E
-const onlyTier = arg('only-tier', null);
-const minScore = arg('min-score', null) !== null ? +arg('min-score') : null;
-const maxScore = arg('max-score', null) !== null ? +arg('max-score') : null;
-const expertPlus = +arg('expert-plus', 0);
-const bonusPrefixes = arg('bonus-glob', '') ? arg('bonus-glob').split(',').filter(Boolean) : [];
-const bonusCount = +arg('bonus-count', 0);
-const parseBands = (s) => {
+function parseBands(s) {
   if (!s) return null;
   const parts = s.split(',');
   const out = {};
@@ -39,106 +25,7 @@ const parseBands = (s) => {
     out[t] = { min: lo !== '' && lo !== undefined ? +lo : null, max: hi !== '' && hi !== undefined ? +hi : null };
   });
   return out;
-};
-const tierBands = parseBands(arg('tier-bands', ''));
-const group = arg('group', null);
-const sub = arg('sub', null);
-const sub2 = arg('sub2', null);
-const blurb = arg('blurb', null);
-const hidden = hasFlag('hidden');
-const preserveExisting = hasFlag('preserve-existing');
-const balanceGroups = hasFlag('balance-groups');
-const interleaveGroups = hasFlag('interleave-groups');
-const sortByGroup = hasFlag('sort-by-group');
-const maxRun = Math.max(1, +arg('max-run', 3));
-const excludeFiles = arg('exclude', '') ? arg('exclude').split(',').filter(Boolean) : [];
-
-const matchesBand = (p) => {
-  if (p.rules === 'unsolved') return expertPlus > 0;
-  if (onlyTier && p.tier !== onlyTier) return false;
-  const sc = p.score ?? 0;
-  if (minScore !== null && sc < minScore) return false;
-  if (maxScore !== null && sc > maxScore) return false;
-  if (tierBands && tierBands[p.tier]) {
-    const b = tierBands[p.tier];
-    if (b.min !== null && sc < b.min) return false;
-    if (b.max !== null && sc > b.max) return false;
-  }
-  return true;
-};
-
-const excluded = new Set();
-for (const ef of excludeFiles) {
-  const p = path.resolve(root, ef);
-  if (fs.existsSync(p)) {
-    for (const q of parseCsv(fs.readFileSync(p, 'utf8'))) excluded.add(symmetryKey(q));
-  }
 }
-
-const seen = new Set(excluded);
-const locked = [];
-const lockedExpertPlus = [];
-const lockedBonus = [];
-const lockedBySk = new Map();
-const bonusKeyToGrp = new Map();
-if (preserveExisting && bonusPrefixes.length && bonusCount > 0 && fs.existsSync(dir)) {
-  const bFiles = fs.readdirSync(dir)
-    .filter((f) => bonusPrefixes.some((pre) => f.startsWith(pre)) && f.endsWith('.csv'))
-    .sort();
-  for (const f of bFiles) {
-    const grp = bonusPrefixes.find((pre) => f.startsWith(pre)) || f;
-    for (const p of parseCsv(fs.readFileSync(path.join(dir, f), 'utf8'))) {
-      const sk = symmetryKey(p);
-      if (!bonusKeyToGrp.has(sk)) bonusKeyToGrp.set(sk, grp);
-    }
-  }
-}
-const existingBookPath = path.join(root, 'data', `${id}.csv`);
-if (preserveExisting && fs.existsSync(existingBookPath)) {
-  for (const p of parseCsv(fs.readFileSync(existingBookPath, 'utf8'))) {
-    const sk = symmetryKey(p);
-    if (seen.has(sk)) continue;
-    if (bonusKeyToGrp.has(sk)) {
-      seen.add(sk);
-      p._group = bonusKeyToGrp.get(sk);
-      lockedBonus.push(p);
-      continue;
-    }
-    if (!matchesBand(p)) continue;
-    seen.add(sk);
-    lockedBySk.set(sk, p);
-    if (p.rules === 'unsolved') lockedExpertPlus.push(p);
-    else locked.push(p);
-  }
-}
-
-let puzzles = [];
-const expertPlusPool = [];
-if (fs.existsSync(dir)) {
-  const files = fs.readdirSync(dir)
-    .filter((f) => prefixes.some((pre) => f.startsWith(pre)) && f.endsWith('.csv'))
-    .sort();
-  for (const f of files) {
-    const grp = prefixes.find((pre) => f.startsWith(pre)) || f;
-    for (const p of parseCsv(fs.readFileSync(path.join(dir, f), 'utf8'))) {
-      if (!matchesBand(p)) continue;
-      const sk = symmetryKey(p);
-      if (lockedBySk.has(sk)) {
-        const lp = lockedBySk.get(sk);
-        if (!lp._group) lp._group = grp;
-        continue;
-      }
-      if (seen.has(sk)) continue;
-      seen.add(sk);
-      p._group = grp;
-      if (p.rules === 'unsolved') expertPlusPool.push(p);
-      else puzzles.push(p);
-    }
-  }
-}
-
-puzzles.sort(byOrder);
-expertPlusPool.sort(byOrder);
 
 const pickEvenly = (list, n) => {
   if (n <= 0) return [];
@@ -185,34 +72,13 @@ function pickBalancedAcrossGroups(poolList, target, groups, existingCounts = nul
   return { picked, alloc, avail };
 }
 
-const pickWithLocked = (lockedList, poolList, target) => {
-  if (!target) return [...lockedList, ...poolList];
-  if (lockedList.length >= target) return lockedList.slice(0, target);
-  const need = target - lockedList.length;
-  if (balanceGroups && prefixes.length > 1) {
-    const existingCounts = new Map(prefixes.map((g) => [g, 0]));
-    for (const p of lockedList) {
-      const g = existingCounts.has(p._group) ? p._group : prefixes[0];
-      existingCounts.set(g, existingCounts.get(g) + 1);
-    }
-    return [...lockedList, ...pickBalancedAcrossGroups(poolList, need, prefixes, existingCounts).picked];
-  }
-  return [...lockedList, ...pickEvenly(poolList, need)];
-};
-
 function makeSeededRng(seedStr) {
   let h = 2166136261 >>> 0;
   for (let i = 0; i < seedStr.length; i++) {
     h ^= seedStr.charCodeAt(i);
     h = Math.imul(h, 16777619);
   }
-  let a = h >>> 0;
-  return () => {
-    a = (a + 0x6D2B79F5) >>> 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+  return makeRng(h >>> 0);
 }
 
 /**
@@ -285,177 +151,364 @@ function interleaveByGroup(list, groups, { limitRun = 3, seed = 'interleave', ca
   return out;
 }
 
-const interleavePerTier = (res) => {
-  const byT = { Beginner: [], Medium: [], Hard: [], Expert: [] };
-  for (const p of res) if (byT[p.tier]) byT[p.tier].push(p);
-  const out = [];
-  for (const tierName of ['Beginner', 'Medium', 'Hard', 'Expert']) {
-    if (!byT[tierName].length) continue;
-    out.push(...interleaveByGroup(byT[tierName], prefixes, { limitRun: maxRun, seed: `${id}:${tierName}`, carry: runCarry }));
-  }
-  return out;
-};
+/**
+ * Assemble one book CSV and update the manifest entry.
+ * Optional `ctx` enables fast in-process batch runs (shared `excludedKeys`, `poolCache`, `dirFiles`, `manifest`).
+ */
+export function buildBook(opts, ctx = {}) {
+  const root = ctx.root || defaultRoot;
+  const id = opts.id;
+  if (!id) throw new Error('Missing book id');
+  const name = opts.name ?? id;
+  const label = opts.label ?? name;
+  const prefixes = Array.isArray(opts.glob) ? opts.glob : String(opts.glob ?? id).split(',');
+  const dir = path.resolve(root, opts.dir || 'tools/library');
+  const limit = +(opts.limit || 0);
+  const evenTiers = Boolean(opts.evenTiers);
+  const tierShares = opts.tiers
+    ? (Array.isArray(opts.tiers) ? opts.tiers.map(Number) : String(opts.tiers).split(',').map(Number))
+    : null;
+  const onlyTier = opts.onlyTier ?? null;
+  const minScore = opts.minScore !== undefined && opts.minScore !== null ? +opts.minScore : null;
+  const maxScore = opts.maxScore !== undefined && opts.maxScore !== null ? +opts.maxScore : null;
+  const expertPlus = +(opts.expertPlus || 0);
+  const bonusPrefixes = opts.bonusGlob
+    ? (Array.isArray(opts.bonusGlob) ? opts.bonusGlob : String(opts.bonusGlob).split(',').filter(Boolean))
+    : [];
+  const bonusCount = +(opts.bonusCount || 0);
+  const tierBands = typeof opts.tierBands === 'string' ? parseBands(opts.tierBands) : (opts.tierBands || null);
+  const group = opts.group ?? null;
+  const sub = opts.sub ?? null;
+  const sub2 = opts.sub2 ?? null;
+  const blurb = opts.blurb ?? null;
+  const hidden = Boolean(opts.hidden);
+  const preserveExisting = Boolean(opts.preserveExisting);
+  const balanceGroups = Boolean(opts.balanceGroups);
+  const interleaveGroups = Boolean(opts.interleaveGroups);
+  const sortByGroup = Boolean(opts.sortByGroup);
+  const maxRun = Math.max(1, +(opts.maxRun || 3));
+  const excludeFiles = opts.exclude
+    ? (Array.isArray(opts.exclude) ? opts.exclude : String(opts.exclude).split(',').filter(Boolean))
+    : [];
 
-const groupReport = [];
-const runCarry = { prevG: null, runLen: 0 };
-if (tierShares) {
-  const lByT = { Beginner: [], Medium: [], Hard: [], Expert: [] };
-  const byT = { Beginner: [], Medium: [], Hard: [], Expert: [] };
-  for (const p of locked) if (lByT[p.tier]) lByT[p.tier].push(p);
-  for (const p of puzzles) if (byT[p.tier]) byT[p.tier].push(p);
-  const picked = [];
-  const specs = [
-    ['Beginner', tierShares[0] || 0],
-    ['Medium', tierShares[1] || 0],
-    ['Hard', tierShares[2] || 0],
-    ['Expert', tierShares[3] || 0],
-  ];
-  for (const [tierName, target] of specs) {
-    if (target <= 0) continue;
-    const res = pickWithLocked(lByT[tierName], byT[tierName], target);
-    const ordered = (interleaveGroups && prefixes.length > 1)
-      ? interleaveByGroup(res, prefixes, { limitRun: maxRun, seed: `${id}:${tierName}`, carry: runCarry })
-      : res.sort(byOrder);
-    picked.push(...ordered);
-    if (balanceGroups && prefixes.length > 1) {
-      const counts = prefixes.map((g) => `${g}=${res.filter((p) => p._group === g).length}`).join(' ');
-      groupReport.push(`  ${tierName}: ${counts}`);
+  const poolCache = ctx.poolCache || new Map();
+  const readPool = (filePath) => {
+    let cached = poolCache.get(filePath);
+    if (!cached) {
+      cached = parseCsv(fs.readFileSync(filePath, 'utf8')).map((p) => ({ p, sk: symmetryKey(p) }));
+      poolCache.set(filePath, cached);
+    }
+    return cached;
+  };
+  const dirFiles = ctx.dirFiles || (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.csv')).sort() : []);
+
+  const matchesBand = (p) => {
+    if (p.rules === 'unsolved') return expertPlus > 0;
+    if (onlyTier && p.tier !== onlyTier) return false;
+    const sc = p.score ?? 0;
+    if (minScore !== null && sc < minScore) return false;
+    if (maxScore !== null && sc > maxScore) return false;
+    if (tierBands && tierBands[p.tier]) {
+      const b = tierBands[p.tier];
+      if (b.min !== null && sc < b.min) return false;
+      if (b.max !== null && sc > b.max) return false;
+    }
+    return true;
+  };
+
+  const excluded = ctx.excludedKeys ? new Set(ctx.excludedKeys) : new Set();
+  for (const ef of excludeFiles) {
+    const p = path.resolve(root, ef);
+    if (fs.existsSync(p)) {
+      for (const { sk } of readPool(p)) excluded.add(sk);
     }
   }
-  puzzles = interleaveGroups ? picked : picked.sort(byOrder);
-} else if (evenTiers && limit > 0) {
-  const lByT = { Beginner: [], Medium: [], Hard: [], Expert: [] };
-  const byT = { Beginner: [], Medium: [], Hard: [], Expert: [] };
-  for (const p of locked) if (lByT[p.tier]) lByT[p.tier].push(p);
-  for (const p of puzzles) if (byT[p.tier]) byT[p.tier].push(p);
-  const activeTiers = byT.Expert.length + lByT.Expert.length > 0 ? ['Beginner', 'Medium', 'Hard', 'Expert'] : ['Beginner', 'Medium', 'Hard'];
-  const per = Math.floor(limit / activeTiers.length);
-  const rem = limit - per * activeTiers.length;
-  const picked = [];
-  activeTiers.forEach((tierName, idx) => {
-    const target = per + (idx < rem ? 1 : 0);
-    const res = pickWithLocked(lByT[tierName], byT[tierName], target);
-    const ordered = (interleaveGroups && prefixes.length > 1)
-      ? interleaveByGroup(res, prefixes, { limitRun: maxRun, seed: `${id}:${tierName}`, carry: runCarry })
-      : res.sort(byOrder);
-    picked.push(...ordered);
-    if (balanceGroups && prefixes.length > 1) {
-      const counts = prefixes.map((g) => `${g}=${res.filter((p) => p._group === g).length}`).join(' ');
-      groupReport.push(`  ${tierName}: ${counts}`);
+
+  const seen = new Set(excluded);
+  const locked = [];
+  const lockedExpertPlus = [];
+  const lockedBonus = [];
+  const lockedBySk = new Map();
+  const bonusKeyToGrp = new Map();
+  if (preserveExisting && bonusPrefixes.length && bonusCount > 0 && dirFiles.length) {
+    const bFiles = dirFiles.filter((f) => bonusPrefixes.some((pre) => f.startsWith(pre)));
+    for (const f of bFiles) {
+      const grp = bonusPrefixes.find((pre) => f.startsWith(pre)) || f;
+      for (const { sk } of readPool(path.join(dir, f))) {
+        if (!bonusKeyToGrp.has(sk)) bonusKeyToGrp.set(sk, grp);
+      }
     }
-  });
-  puzzles = interleaveGroups ? picked : picked.sort(byOrder);
-} else if (limit > 0) {
-  const res = pickWithLocked(locked, puzzles, limit);
-  puzzles = (interleaveGroups && prefixes.length > 1)
-    ? interleavePerTier(res)
-    : res.sort(byOrder);
-} else {
-  const res = [...locked, ...puzzles];
-  puzzles = (interleaveGroups && prefixes.length > 1)
-    ? interleavePerTier(res)
-    : res.sort(byOrder);
-}
-
-if (expertPlus > 0) {
-  const rawPlus = pickWithLocked(lockedExpertPlus, expertPlusPool, expertPlus);
-  const pickedPlus = (interleaveGroups && prefixes.length > 1)
-    ? interleaveByGroup(rawPlus, prefixes, { limitRun: maxRun, seed: `${id}:expertPlus`, carry: runCarry })
-    : rawPlus.sort(byOrder);
-  puzzles = [...puzzles, ...pickedPlus];
-  if (!interleaveGroups) puzzles.sort(byOrder);
-}
-
-if (sortByGroup) {
-  const gIdx = (g) => { const idx = prefixes.indexOf(g); return idx >= 0 ? idx : prefixes.length; };
-  puzzles.sort((a, b) => gIdx(a._group) - gIdx(b._group) || byOrder(a, b));
-}
-
-let bonusPickedCount = 0;
-if (bonusPrefixes.length && bonusCount > 0 && fs.existsSync(dir)) {
-  const bonusPool = [];
-  const bonusFiles = fs.readdirSync(dir)
-    .filter((f) => bonusPrefixes.some((pre) => f.startsWith(pre)) && f.endsWith('.csv'))
-    .sort();
-  for (const f of bonusFiles) {
-    const grp = bonusPrefixes.find((pre) => f.startsWith(pre)) || f;
-    for (const p of parseCsv(fs.readFileSync(path.join(dir, f), 'utf8'))) {
-      if (p.rules === 'unsolved') continue;
+  }
+  const existingBookPath = path.join(root, 'data', `${id}.csv`);
+  if (preserveExisting && fs.existsSync(existingBookPath)) {
+    for (const raw of parseCsv(fs.readFileSync(existingBookPath, 'utf8'))) {
+      const p = { ...raw };
       const sk = symmetryKey(p);
       if (seen.has(sk)) continue;
+      if (bonusKeyToGrp.has(sk)) {
+        seen.add(sk);
+        p._group = bonusKeyToGrp.get(sk);
+        lockedBonus.push(p);
+        continue;
+      }
+      if (!matchesBand(p)) continue;
       seen.add(sk);
-      p._group = grp;
-      bonusPool.push(p);
+      lockedBySk.set(sk, p);
+      if (p.rules === 'unsolved') lockedExpertPlus.push(p);
+      else locked.push(p);
     }
   }
-  bonusPool.sort(byOrder);
-  const needBonus = Math.max(0, bonusCount - lockedBonus.length);
-  const extraBonus = needBonus > 0
-    ? ((balanceGroups && bonusPrefixes.length > 1)
-      ? pickBalancedAcrossGroups(bonusPool, needBonus, bonusPrefixes).picked
-      : pickEvenly(bonusPool, needBonus))
-    : [];
-  const rawBonus = [...lockedBonus.slice(0, bonusCount), ...extraBonus];
-  const pickedBonus = (interleaveGroups && bonusPrefixes.length > 1)
-    ? interleaveByGroup(rawBonus, bonusPrefixes, { limitRun: maxRun, seed: `${id}:bonus`, carry: runCarry })
-      .sort((a, b) => (a.rows * a.cols) - (b.rows * b.cols))
-    : rawBonus.sort(byOrder);
-  bonusPickedCount = pickedBonus.length;
-  puzzles = [...puzzles, ...pickedBonus];
+
+  let puzzles = [];
+  const expertPlusPool = [];
+  if (dirFiles.length) {
+    const files = dirFiles.filter((f) => prefixes.some((pre) => f.startsWith(pre)));
+    for (const f of files) {
+      const grp = prefixes.find((pre) => f.startsWith(pre)) || f;
+      for (const { p: src, sk } of readPool(path.join(dir, f))) {
+        if (!matchesBand(src)) continue;
+        if (lockedBySk.has(sk)) {
+          const lp = lockedBySk.get(sk);
+          if (!lp._group) lp._group = grp;
+          continue;
+        }
+        if (seen.has(sk)) continue;
+        seen.add(sk);
+        const p = { ...src, _group: grp, _sk: sk };
+        if (p.rules === 'unsolved') expertPlusPool.push(p);
+        else puzzles.push(p);
+      }
+    }
+  }
+
+  puzzles.sort(byOrder);
+  expertPlusPool.sort(byOrder);
+
+  const pickWithLocked = (lockedList, poolList, target) => {
+    if (!target) return [...lockedList, ...poolList];
+    if (lockedList.length >= target) return lockedList.slice(0, target);
+    const need = target - lockedList.length;
+    if (balanceGroups && prefixes.length > 1) {
+      const existingCounts = new Map(prefixes.map((g) => [g, 0]));
+      for (const p of lockedList) {
+        const g = existingCounts.has(p._group) ? p._group : prefixes[0];
+        existingCounts.set(g, existingCounts.get(g) + 1);
+      }
+      return [...lockedList, ...pickBalancedAcrossGroups(poolList, need, prefixes, existingCounts).picked];
+    }
+    return [...lockedList, ...pickEvenly(poolList, need)];
+  };
+
+  const runCarry = { prevG: null, runLen: 0 };
+  const interleavePerTier = (res) => {
+    const byT = { Beginner: [], Medium: [], Hard: [], Expert: [] };
+    for (const p of res) if (byT[p.tier]) byT[p.tier].push(p);
+    const out = [];
+    for (const tierName of ['Beginner', 'Medium', 'Hard', 'Expert']) {
+      if (!byT[tierName].length) continue;
+      out.push(...interleaveByGroup(byT[tierName], prefixes, { limitRun: maxRun, seed: `${id}:${tierName}`, carry: runCarry }));
+    }
+    return out;
+  };
+
+  const groupReport = [];
+  if (tierShares) {
+    const lByT = { Beginner: [], Medium: [], Hard: [], Expert: [] };
+    const byT = { Beginner: [], Medium: [], Hard: [], Expert: [] };
+    for (const p of locked) if (lByT[p.tier]) lByT[p.tier].push(p);
+    for (const p of puzzles) if (byT[p.tier]) byT[p.tier].push(p);
+    const picked = [];
+    const specs = [
+      ['Beginner', tierShares[0] || 0],
+      ['Medium', tierShares[1] || 0],
+      ['Hard', tierShares[2] || 0],
+      ['Expert', tierShares[3] || 0],
+    ];
+    for (const [tierName, target] of specs) {
+      if (target <= 0) continue;
+      const res = pickWithLocked(lByT[tierName], byT[tierName], target);
+      const ordered = (interleaveGroups && prefixes.length > 1)
+        ? interleaveByGroup(res, prefixes, { limitRun: maxRun, seed: `${id}:${tierName}`, carry: runCarry })
+        : res.sort(byOrder);
+      picked.push(...ordered);
+      if (balanceGroups && prefixes.length > 1) {
+        const counts = prefixes.map((g) => `${g}=${res.filter((p) => p._group === g).length}`).join(' ');
+        groupReport.push(`  ${tierName}: ${counts}`);
+      }
+    }
+    puzzles = interleaveGroups ? picked : picked.sort(byOrder);
+  } else if (evenTiers && limit > 0) {
+    const lByT = { Beginner: [], Medium: [], Hard: [], Expert: [] };
+    const byT = { Beginner: [], Medium: [], Hard: [], Expert: [] };
+    for (const p of locked) if (lByT[p.tier]) lByT[p.tier].push(p);
+    for (const p of puzzles) if (byT[p.tier]) byT[p.tier].push(p);
+    const activeTiers = byT.Expert.length + lByT.Expert.length > 0 ? ['Beginner', 'Medium', 'Hard', 'Expert'] : ['Beginner', 'Medium', 'Hard'];
+    const per = Math.floor(limit / activeTiers.length);
+    const rem = limit - per * activeTiers.length;
+    const picked = [];
+    activeTiers.forEach((tierName, idx) => {
+      const target = per + (idx < rem ? 1 : 0);
+      const res = pickWithLocked(lByT[tierName], byT[tierName], target);
+      const ordered = (interleaveGroups && prefixes.length > 1)
+        ? interleaveByGroup(res, prefixes, { limitRun: maxRun, seed: `${id}:${tierName}`, carry: runCarry })
+        : res.sort(byOrder);
+      picked.push(...ordered);
+      if (balanceGroups && prefixes.length > 1) {
+        const counts = prefixes.map((g) => `${g}=${res.filter((p) => p._group === g).length}`).join(' ');
+        groupReport.push(`  ${tierName}: ${counts}`);
+      }
+    });
+    puzzles = interleaveGroups ? picked : picked.sort(byOrder);
+  } else if (limit > 0) {
+    const res = pickWithLocked(locked, puzzles, limit);
+    puzzles = (interleaveGroups && prefixes.length > 1)
+      ? interleavePerTier(res)
+      : res.sort(byOrder);
+  } else {
+    const res = [...locked, ...puzzles];
+    puzzles = (interleaveGroups && prefixes.length > 1)
+      ? interleavePerTier(res)
+      : res.sort(byOrder);
+  }
+
+  if (expertPlus > 0) {
+    const rawPlus = pickWithLocked(lockedExpertPlus, expertPlusPool, expertPlus);
+    const pickedPlus = (interleaveGroups && prefixes.length > 1)
+      ? interleaveByGroup(rawPlus, prefixes, { limitRun: maxRun, seed: `${id}:expertPlus`, carry: runCarry })
+      : rawPlus.sort(byOrder);
+    puzzles = [...puzzles, ...pickedPlus];
+    if (!interleaveGroups) puzzles.sort(byOrder);
+  }
+
+  if (sortByGroup) {
+    const gIdx = (g) => { const idx = prefixes.indexOf(g); return idx >= 0 ? idx : prefixes.length; };
+    puzzles.sort((a, b) => gIdx(a._group) - gIdx(b._group) || byOrder(a, b));
+  }
+
+  let bonusPickedCount = 0;
+  if (bonusPrefixes.length && bonusCount > 0 && dirFiles.length) {
+    const bonusPool = [];
+    const bonusFiles = dirFiles.filter((f) => bonusPrefixes.some((pre) => f.startsWith(pre)));
+    for (const f of bonusFiles) {
+      const grp = bonusPrefixes.find((pre) => f.startsWith(pre)) || f;
+      for (const { p: src, sk } of readPool(path.join(dir, f))) {
+        if (src.rules === 'unsolved') continue;
+        if (seen.has(sk)) continue;
+        seen.add(sk);
+        bonusPool.push({ ...src, _group: grp, _sk: sk });
+      }
+    }
+    bonusPool.sort(byOrder);
+    const needBonus = Math.max(0, bonusCount - lockedBonus.length);
+    const extraBonus = needBonus > 0
+      ? ((balanceGroups && bonusPrefixes.length > 1)
+        ? pickBalancedAcrossGroups(bonusPool, needBonus, bonusPrefixes).picked
+        : pickEvenly(bonusPool, needBonus))
+      : [];
+    const rawBonus = [...lockedBonus.slice(0, bonusCount), ...extraBonus];
+    const pickedBonus = (interleaveGroups && bonusPrefixes.length > 1)
+      ? interleaveByGroup(rawBonus, bonusPrefixes, { limitRun: maxRun, seed: `${id}:bonus`, carry: runCarry })
+        .sort((a, b) => (a.rows * a.cols) - (b.rows * b.cols))
+      : rawBonus.sort(byOrder);
+    bonusPickedCount = pickedBonus.length;
+    puzzles = [...puzzles, ...pickedBonus];
+  }
+
+  const pad = Math.max(2, String(puzzles.length).length);
+  const tag = id.toUpperCase().replace(/[^A-Z0-9]+/g, '-');
+  if (sortByGroup) {
+    const perGroupCount = new Map();
+    puzzles.forEach((p) => {
+      const rawG = (p._group || id).replace(/^shape_/, '');
+      const gTag = rawG.toUpperCase().replace(/[^A-Z0-9]+/g, '-');
+      const n = (perGroupCount.get(gTag) || 0) + 1;
+      perGroupCount.set(gTag, n);
+      p.name = `${gTag}-${String(n).padStart(2, '0')}`;
+    });
+  } else {
+    puzzles.forEach((p, i) => {
+      p.name = `${tag}-${String(i + 1).padStart(pad, '0')}`;
+    });
+  }
+
+  fs.mkdirSync(path.join(root, 'data'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'data', `${id}.csv`), toCsv(puzzles), 'utf8');
+
+  if (ctx.excludedKeys) {
+    for (const p of puzzles) ctx.excludedKeys.add(p._sk || symmetryKey(p));
+  }
+
+  const manifestPath = path.join(root, 'data', 'manifest.json');
+  const manifest = ctx.manifest || (fs.existsSync(manifestPath)
+    ? JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
+    : { groups: [], books: [] });
+  manifest.books = manifest.books || [];
+  const at = manifest.books.findIndex((b) => b.id === id);
+  const prev = at >= 0 ? manifest.books[at] : {};
+  const entry = {
+    ...prev,
+    id,
+    name,
+    label,
+    file: `data/${id}.csv`,
+    count: puzzles.length,
+  };
+  if (group !== null) entry.group = group;
+  if (sub !== null) { if (sub) entry.sub = sub; else delete entry.sub; }
+  if (sub2 !== null) { if (sub2) entry.sub2 = sub2; else delete entry.sub2; }
+  if (blurb !== null) entry.blurb = blurb;
+  if (hidden) entry.hidden = true;
+
+  if (at >= 0) manifest.books[at] = entry;
+  else manifest.books.push(entry);
+  if (!manifest.default && !hidden) manifest.default = id;
+  if (ctx.writeManifest !== false) {
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+  }
+
+  const tc = { Beginner: 0, Medium: 0, Hard: 0, Expert: 0, Plus: 0 };
+  for (const p of puzzles) {
+    if (p.rules === 'unsolved') tc.Plus++;
+    else tc[p.tier] = (tc[p.tier] || 0) + 1;
+  }
+  const plusTag = tc.Plus ? ` E+=${tc.Plus}` : '';
+  const bonusTag = bonusPickedCount ? ` +${bonusPickedCount} bonus` : '';
+  console.log(`Built data/${id}.csv: ${puzzles.length} puzzles (B=${tc.Beginner} M=${tc.Medium} H=${tc.Hard} E=${tc.Expert}${plusTag}${bonusTag})`);
+  for (const line of groupReport) console.log(line);
+  return { entry, puzzles };
 }
 
-const pad = Math.max(2, String(puzzles.length).length);
-const tag = id.toUpperCase().replace(/[^A-Z0-9]+/g, '-');
-if (sortByGroup) {
-  const perGroupCount = new Map();
-  puzzles.forEach((p) => {
-    const rawG = (p._group || id).replace(/^shape_/, '');
-    const gTag = rawG.toUpperCase().replace(/[^A-Z0-9]+/g, '-');
-    const n = (perGroupCount.get(gTag) || 0) + 1;
-    perGroupCount.set(gTag, n);
-    p.name = `${gTag}-${String(n).padStart(2, '0')}`;
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  const hasFlag = (flag) => process.argv.includes(`--${flag}`);
+  const id = arg('id');
+  if (!id) { console.error('Missing --id'); process.exit(1); }
+  buildBook({
+    id,
+    name: arg('name', id),
+    label: arg('label', arg('name', id)),
+    glob: arg('glob', id),
+    dir: arg('dir', 'tools/library'),
+    limit: +arg('limit', 0),
+    evenTiers: hasFlag('even-tiers'),
+    tiers: arg('tiers', ''),
+    onlyTier: arg('only-tier', null),
+    minScore: arg('min-score', null),
+    maxScore: arg('max-score', null),
+    expertPlus: +arg('expert-plus', 0),
+    bonusGlob: arg('bonus-glob', ''),
+    bonusCount: +arg('bonus-count', 0),
+    tierBands: arg('tier-bands', ''),
+    group: arg('group', null),
+    sub: arg('sub', null),
+    sub2: arg('sub2', null),
+    blurb: arg('blurb', null),
+    hidden: hasFlag('hidden'),
+    preserveExisting: hasFlag('preserve-existing'),
+    balanceGroups: hasFlag('balance-groups'),
+    interleaveGroups: hasFlag('interleave-groups'),
+    sortByGroup: hasFlag('sort-by-group'),
+    maxRun: +arg('max-run', 3),
+    exclude: arg('exclude', ''),
   });
-} else {
-  puzzles.forEach((p, i) => {
-    p.name = `${tag}-${String(i + 1).padStart(pad, '0')}`;
-  });
 }
-
-fs.mkdirSync(path.join(root, 'data'), { recursive: true });
-fs.writeFileSync(path.join(root, 'data', `${id}.csv`), toCsv(puzzles), 'utf8');
-
-const manifestPath = path.join(root, 'data', 'manifest.json');
-const manifest = fs.existsSync(manifestPath)
-  ? JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
-  : { groups: [], books: [] };
-manifest.books = manifest.books || [];
-const at = manifest.books.findIndex((b) => b.id === id);
-const prev = at >= 0 ? manifest.books[at] : {};
-const entry = {
-  ...prev,
-  id,
-  name,
-  label,
-  file: `data/${id}.csv`,
-  count: puzzles.length,
-};
-if (group !== null) entry.group = group;
-if (sub !== null) { if (sub) entry.sub = sub; else delete entry.sub; }
-if (sub2 !== null) { if (sub2) entry.sub2 = sub2; else delete entry.sub2; }
-if (blurb !== null) entry.blurb = blurb;
-if (hidden) entry.hidden = true;
-
-if (at >= 0) manifest.books[at] = entry;
-else manifest.books.push(entry);
-if (!manifest.default && !hidden) manifest.default = id;
-fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
-
-const tc = { Beginner: 0, Medium: 0, Hard: 0, Expert: 0, Plus: 0 };
-for (const p of puzzles) {
-  if (p.rules === 'unsolved') tc.Plus++;
-  else tc[p.tier] = (tc[p.tier] || 0) + 1;
-}
-const plusTag = tc.Plus ? ` E+=${tc.Plus}` : '';
-const bonusTag = bonusPickedCount ? ` +${bonusPickedCount} bonus` : '';
-console.log(`Built data/${id}.csv: ${puzzles.length} puzzles (B=${tc.Beginner} M=${tc.Medium} H=${tc.Hard} E=${tc.Expert}${plusTag}${bonusTag})`);
-for (const line of groupReport) console.log(line);

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Rate every puzzle in one or more CSV files and print tier, score, and rule usage.
-// Usage: node tools/rate_puzzles.mjs data/8x8.csv [--steps]
+// Usage: node tools/rate_puzzles.mjs data/masyu-8x8-beginner.csv [--steps]
 import fs from 'node:fs';
 import { compile, parseCsv } from '../js/logic.js';
 import { rate } from '../js/rating.js';
