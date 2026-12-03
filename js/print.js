@@ -3,7 +3,7 @@
 import { E_ON } from './logic.js';
 import { isPlainVoidCell, hasPlainVoids as hasPlainVoidsOf } from './constants.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
-import { tilesOutlinePath, interiorPlainVoids } from './board.js';
+import { tilesOutlinePath, interiorPlainVoids } from './board_geom.js';
 
 const INK = '#111', GRID = '#8c8c8c';
 export const MAX_PRINT = 500;

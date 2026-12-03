@@ -265,7 +265,7 @@ test('incremental propagate(P, st, seedEdge) matches full propagate() and compil
   assert.equal(shortDec.cell[P.N - 1], 1, 'trailing cells on short solution must stay OFF, not LOOP');
 });
 
-test('gray pearls: cross-check fast solver against brute-force reference on 120 random mixed & all-gray 4x4/5x5 boards', () => {
+test('gray circles: cross-check fast solver against brute-force reference on 120 random mixed & all-gray 4x4/5x5 boards', () => {
   const rng = mulberry32(777);
   let checkedNonZero = 0;
   for (let k = 0; k < 120; k++) {
@@ -299,7 +299,7 @@ test('gray pearls: cross-check fast solver against brute-force reference on 120 
       const dec = decodeSolution(P, enc);
       assert.equal(isSolved(P, dec.e), true);
       for (const i of P.grays) {
-        assert.ok(dec.clue[i] === 1 || dec.clue[i] === 2, 'decoded gray pearl must resolve to WHITE or BLACK');
+        assert.ok(dec.clue[i] === 1 || dec.clue[i] === 2, 'decoded gray circle must resolve to WHITE or BLACK');
       }
     }
     if (ref > 0) checkedNonZero++;

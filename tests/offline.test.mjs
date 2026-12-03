@@ -201,7 +201,7 @@ test('sw.js install precaches app shell and activate prunes old loops caches onl
 
   // Pre-seed an obsolete loops cache, the current book cache, and an unrelated cache
   await (await env.caches.open('loops-app-v0')).put('https://example.com/loops/old.js', new Response('old'));
-  await (await env.caches.open(BOOK_CACHE)).put('https://example.com/loops/data/intro.csv', new Response('csv'));
+  await (await env.caches.open(BOOK_CACHE)).put('https://example.com/loops/data/intro-masyu.csv', new Response('csv'));
   await (await env.caches.open('other-site-v1')).put('https://example.com/other', new Response('other'));
 
   await env.dispatchLifecycle('install');
@@ -244,7 +244,7 @@ test('sw.js handles navigation with query params, asset fallback, and book CSV S
   assert.match(await guideOnline.response.text(), /how_to_solve\.html/);
 
   // Book CSV cache miss -> fetches v1 and caches in BOOK_CACHE
-  const csvUrl = 'https://example.com/loops/data/intro.csv';
+  const csvUrl = 'https://example.com/loops/data/intro-masyu.csv';
   const csvMiss = await env.dispatchFetch(new Request(csvUrl));
   assert.equal(await csvMiss.response.text(), `v1:${csvUrl}`);
 
@@ -293,7 +293,7 @@ test('sw.js handles navigation with query params, asset fallback, and book CSV S
   assert.equal(xOrigin.handled, false);
   const outScope = await env.dispatchFetch(new Request('https://example.com/other/app.js'));
   assert.equal(outScope.handled, false);
-  const postReq = await env.dispatchFetch(new Request('https://example.com/loops/data/intro.csv', { method: 'POST' }));
+  const postReq = await env.dispatchFetch(new Request('https://example.com/loops/data/intro-masyu.csv', { method: 'POST' }));
   assert.equal(postReq.handled, false);
 
   // REFRESH_APP message refreshes app shell when online and reports error when offline
@@ -349,7 +349,7 @@ test('sw.js handles redirected responses, non-200/206 responses, QuotaExceededEr
 
   // Non-200 / 206 responses never overwrite good cached entries and never fail online fetches
   mode = 'ok';
-  const csvUrl = 'https://example.com/loops/data/intro.csv';
+  const csvUrl = 'https://example.com/loops/data/intro-masyu.csv';
   await env.dispatchFetch(new Request(csvUrl));
   mode = 'status-500';
   const badAsset = await env.dispatchFetch(new Request('https://example.com/loops/js/main.js'));
@@ -388,8 +388,8 @@ test('sw.js handles redirected responses, non-200/206 responses, QuotaExceededEr
 test('js/offline.js controller handles status, cacheBooks pruning/abort, enableOffline, disableOffline, and syncMissingBooks', async () => {
   const base = 'https://example.com/loops/';
   const books = [
-    { id: 'intro', file: 'data/intro.csv' },
-    { id: '8x8-beginner', file: 'data/8x8-beginner.csv' },
+    { id: 'intro-masyu', file: 'data/intro-masyu.csv' },
+    { id: 'masyu-8x8-beginner', file: 'data/masyu-8x8-beginner.csv' },
     { id: 'armory', file: 'data/armory.csv', hidden: true },
   ];
 
@@ -524,7 +524,7 @@ test('js/offline.js controller handles status, cacheBooks pruning/abort, enableO
     refreshReply = { ok: true };
 
     // Book fetch failure increments failed count cleanly
-    fetchFailUrl = `${base}data/intro.csv`;
+    fetchFailUrl = `${base}data/intro-masyu.csv`;
     const partial = await enableOffline(books, { force: true });
     assert.equal(partial.ok, false);
     assert.equal(partial.failed, 1);
@@ -561,20 +561,20 @@ test('js/offline.js controller handles status, cacheBooks pruning/abort, enableO
 
 test('bookUrlsOf separates visible and hidden books and ignores file uploads', () => {
   const books = [
-    { id: 'intro', file: 'data/intro.csv' },
-    { id: '8x8-beginner', file: 'data/8x8-beginner.csv' },
+    { id: 'intro-masyu', file: 'data/intro-masyu.csv' },
+    { id: 'masyu-8x8-beginner', file: 'data/masyu-8x8-beginner.csv' },
     { id: 'armory', file: 'data/armory.csv', hidden: true },
     { id: 'file:custom.csv', puzzles: [] },
   ];
   const { all, visible } = bookUrlsOf(books, 'https://example.com/loops/index.html?book=intro');
   assert.deepEqual(all, [
-    'https://example.com/loops/data/intro.csv',
-    'https://example.com/loops/data/8x8-beginner.csv',
+    'https://example.com/loops/data/intro-masyu.csv',
+    'https://example.com/loops/data/masyu-8x8-beginner.csv',
     'https://example.com/loops/data/armory.csv',
   ]);
   assert.deepEqual(visible, [
-    'https://example.com/loops/data/intro.csv',
-    'https://example.com/loops/data/8x8-beginner.csv',
+    'https://example.com/loops/data/intro-masyu.csv',
+    'https://example.com/loops/data/masyu-8x8-beginner.csv',
   ]);
 });
 
@@ -640,7 +640,7 @@ test('sw.js enforces network timeout fallback, keeps app-shell atomic on interru
 test('syncMissingBooks revalidates regenerated books via ETag (304 vs 200) and manifest count fallback', async () => {
   const base = 'https://example.com/loops/';
   const books = [
-    { id: 'intro', file: 'data/intro.csv', count: 2 },
+    { id: 'intro-masyu', file: 'data/intro-masyu.csv', count: 2 },
     { id: 'corral-7x7-beginner', file: 'data/corral-7x7-beginner.csv', count: 2 },
     { id: 'no-etag-book', file: 'data/no-etag-book.csv', count: 2 },
   ];
@@ -661,7 +661,7 @@ test('syncMissingBooks revalidates regenerated books via ETag (304 vs 200) and m
   };
 
   const server = new Map([
-    [`${base}data/intro.csv`, { etag: '"v1"', body: 'h\nr1\nr2\n' }],
+    [`${base}data/intro-masyu.csv`, { etag: '"v1"', body: 'h\nr1\nr2\n' }],
     [`${base}data/corral-7x7-beginner.csv`, { etag: '"v1"', body: 'h\nc1\nc2\n' }],
     [`${base}data/no-etag-book.csv`, { etag: '', body: 'h\nn1\nn2\n' }],
   ]);
@@ -704,10 +704,10 @@ test('syncMissingBooks revalidates regenerated books via ETag (304 vs 200) and m
     assert.equal(syncRes.ok, true);
     assert.equal(syncRes.updated, 2);
     // intro stayed at 304 (v1), corral updated to v2, no-etag-book updated via count mismatch!
-    assert.equal(await (await (await mockCaches.open(BOOK_CACHE)).match(`${base}data/intro.csv`)).text(), 'h\nr1\nr2\n');
+    assert.equal(await (await (await mockCaches.open(BOOK_CACHE)).match(`${base}data/intro-masyu.csv`)).text(), 'h\nr1\nr2\n');
     assert.equal(await (await (await mockCaches.open(BOOK_CACHE)).match(`${base}data/corral-7x7-beginner.csv`)).text(), 'h\nc1_new\nc2_new\n');
     assert.equal(await (await (await mockCaches.open(BOOK_CACHE)).match(`${base}data/no-etag-book.csv`)).text(), 'h\nn1\nn2\nn3\n');
-    assert.ok(seenIfNoneMatch.some(([u, e]) => u.endsWith('intro.csv') && e === '"v1"'));
+    assert.ok(seenIfNoneMatch.some(([u, e]) => u.endsWith('intro-masyu.csv') && e === '"v1"'));
   } finally {
     for (const k of keysToPatch) {
       if (origDescs[k]) Object.defineProperty(globalThis, k, origDescs[k]);

@@ -4,7 +4,7 @@ import { rate, solvedByRules, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
 import {
   shuffle, randomLoop, randomSymmetricLoop, allowedClues, allowedSlither, allowedMidloop,
   BEGINNER_UPTO, MEDIUM_UPTO, swissCheeseVoids, randomShapedLoop,
-  solvedByPropagate, checkHybridNecessity, binarySearchMaxWithin,
+  solvedByPropagate, pruneRulePass, pruneExactWithRollback, checkHybridNecessity,
   rateMatchesTarget, verifyUniqueSolution, attachPuzzleMeta,
 } from './core.js';
 
@@ -12,6 +12,139 @@ export const CASTLE_STYLES = new Set([
   'castle', 'castle-allgray', 'castle-allwhite', 'castle-allblack', 'castle-swiss',
   'castle-masyu', 'castle-gray', 'castle-slither', 'castle-midloop', 'castle-full',
 ]);
+
+const CW_DR = [-1, 0, 1, 0];
+const CW_DC = [0, 1, 0, -1];
+const CW_DIR_LIST = ['U', 'R', 'D', 'L'];
+
+/** True if any Castle Wall tile violates exterior/numbering placement rules. */
+export function hasInvalidCastleTile(P) {
+  return P.castle.some((cw) => (
+    (cw.wall === 'G' && (!cw.dir || cw.isExterior))
+    || (cw.wall === 'B' && !cw.dir && cw.isExterior)
+    || (cw.wall === 'W' && cw.isExterior)
+  ));
+}
+
+/**
+ * Extract Castle Wall tile colors and weighted arrow directions for `tilePts` on loop `edges`.
+ * Returns `{ castleInit, tileCands }` or `null` if an exterior/all-gray tile has no valid arrow ray.
+ */
+export function extractCastleTilesFromLoop(empty, edges, tilePts, rand, {
+  isAllGray = false, isAllWhite = false, isAllBlack = false, withCands = false,
+} = {}) {
+  const { rows, cols } = empty;
+  const fr = rows - 1, fc = cols - 1;
+  const isBorderCell = (r, c) => r === 0 || r === rows - 1 || c === 0 || c === cols - 1;
+  const isVoidExtAt = (r, c) => {
+    if (isBorderCell(r, c)) return true;
+    for (const [dr, dc] of [[-1, -1], [-1, 0], [0, -1], [0, 0]]) {
+      const rr = r + dr, cc = c + dc;
+      if (rr >= 0 && rr < fr && cc >= 0 && cc < fc && empty.faceExterior && empty.faceExterior[rr * fc + cc]) return true;
+    }
+    return false;
+  };
+  const candDirsFor = (r, c) => {
+    const out = [];
+    for (let d = 0; d < 4; d++) {
+      const rayEs = withCands ? [] : null;
+      let len = 0, cnt = 0;
+      let rr = r + CW_DR[d], cc = c + CW_DC[d];
+      while (rr >= 0 && rr < rows && cc >= 0 && cc < cols) {
+        const nr = rr + CW_DR[d], nc = cc + CW_DC[d];
+        if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) break;
+        const ex = empty.ed[(rr * cols + cc) * 4 + d];
+        if (ex >= 0) {
+          if (rayEs) rayEs.push(ex);
+          len++;
+          if (edges[ex] === E_ON) cnt++;
+        }
+        rr = nr; cc = nc;
+      }
+      if (len >= 1) out.push(rayEs ? { d, dir: CW_DIR_LIST[d], n: cnt, len, rayEs } : { dir: CW_DIR_LIST[d], n: cnt, len });
+    }
+    return out;
+  };
+  const wallAt = (r, c) => {
+    let crossings = 0;
+    if (r < rows - 1) {
+      for (let cc = c + 1; cc < cols; cc++) {
+        const ex = 2 * (r * cols + cc) + 1;
+        if (empty.edgeA[ex] >= 0 && edges[ex] === E_ON) crossings++;
+      }
+    }
+    return (crossings & 1) === 1 ? 'W' : 'B';
+  };
+
+  const castleInit = [];
+  const tileCands = withCands ? [] : null;
+  for (const v of tilePts) {
+    const isExt = isVoidExtAt(v.r, v.c);
+    const wall = wallAt(v.r, v.c);
+    if ((isAllWhite && wall !== 'W') || (isAllBlack && wall !== 'B') || (isAllGray && isExt)) continue;
+    const candDirs = candDirsFor(v.r, v.c);
+    if (!candDirs.length) {
+      if (isExt || isAllGray) return null;
+      castleInit.push({ r: v.r, c: v.c, wall, dir: '', n: -1, isExt });
+      if (tileCands) tileCands.push([]);
+      continue;
+    }
+    const weighted = candDirs.map((cd) => ({
+      cd,
+      w: (cd.len >= 2 ? 2 : 0.6) * (cd.n > 0 ? 2.5 : 1) * (0.5 + rand()),
+    }));
+    weighted.sort((a, b) => b.w - a.w);
+    const pick = weighted[0].cd;
+    castleInit.push({ r: v.r, c: v.c, wall, dir: pick.dir, n: pick.n, isExt });
+    if (tileCands) tileCands.push(candDirs);
+  }
+  return { castleInit, tileCands };
+}
+
+/**
+ * Sample non-clumping Castle Wall tile positions + a random shaped loop for Castle-hybrid generators.
+ * Returns `{ empty, edges, castleInit }` or `null`.
+ */
+export function sampleCastleHybridTiles(rows, cols, rand, {
+  minCastle, maxFrac = 0.18, baseFrac = 0.10, jitterFrac = 0.05,
+  loopFill = 0.50, minLoopFrac = 0.45, name = 'ecw',
+} = {}) {
+  const N = rows * cols, fr = rows - 1, fc = cols - 1;
+  const targetK = Math.max(5, Math.min(Math.floor(N * maxFrac), Math.round(N * (baseFrac + jitterFrac * rand()))));
+  const maxBorder = Math.max(1, Math.floor(targetK * 0.28));
+  let nBorder = 0;
+  const grid = new Uint8Array(N);
+  const cand = [];
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) cand.push([r, c]);
+  shuffle(cand, rand);
+  const tilePts = [];
+  for (const [r, c] of cand) {
+    if (tilePts.length >= targetK) break;
+    if ((r === 0 || r === rows - 1) && (c === 0 || c === cols - 1)) continue;
+    const onB = r === 0 || r === rows - 1 || c === 0 || c === cols - 1;
+    if (onB && nBorder >= maxBorder) continue;
+    let orth = 0;
+    for (let d = 0; d < 4; d++) {
+      const nr = r + CW_DR[d], nc = c + CW_DC[d];
+      if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && grid[nr * cols + nc]) orth++;
+    }
+    if (orth > 1) continue;
+    grid[r * cols + c] = 1;
+    if (onB) nBorder++;
+    tilePts.push({ r, c });
+  }
+  if (tilePts.length < minCastle) return null;
+  const empty = compile({ name, rows, cols, clues: [], voids: tilePts });
+  const res = randomShapedLoop(empty, rand, {
+    targetFill: loopFill + 0.16 * rand(),
+    steps: Math.max(180, fr * fc * 26),
+  });
+  if (!res.valid || res.loopCells < Math.max(12, Math.floor(empty.activeCount * minLoopFrac))) return null;
+  const ext = extractCastleTilesFromLoop(empty, res.edges, tilePts, rand);
+  if (!ext || ext.castleInit.length < minCastle) return null;
+  ext.castleInit.sort((a, b) => (a.r * cols + a.c) - (b.r * cols + b.c));
+  return { empty, edges: res.edges, castleInit: ext.castleInit };
+}
 
 /**
  * Generate one verified, rated Castle Wall or Castle Wall hybrid puzzle:
@@ -774,110 +907,50 @@ export function generateCastlePuzzle({
       return () => {};
     };
 
+    const compileCurrent = () => {
+      const cur = extract();
+      return compileC(cur.castle, cur.clues, cur.slither, cur.midloop);
+    };
+
     // Pass 0: propagation-only fast pruning
     if (baseTight && !beginnerOnly) {
-      for (const a of buildActions()) {
-        if (Date.now() >= deadline) break;
-        if (!canAct(a)) continue;
-        const undo = applyAct(a);
-        const cur = extract();
-        if (!solvedByPropagate(compileC(cur.castle, cur.clues, cur.slither, cur.midloop))) undo();
-        else provedSol = null;
-      }
+      ({ provedSol } = pruneRulePass(buildActions(), {
+        deadline, canAct, applyAct, compileCurrent, mode: 'propagate', initProvedSol: provedSol,
+      }));
     }
 
     // Pass 1: sound human-rule pruning
     if (p0FastOk) {
-      for (const a of buildActions()) {
-        if (Date.now() >= deadline) break;
-        if (!canAct(a)) continue;
-        const undo = applyAct(a);
-        const cur = extract();
-        const r = solvedByRules(compileC(cur.castle, cur.clues, cur.slither, cur.midloop), fastUpto);
-        if (!r.solved) undo();
-        else provedSol = r.state;
-      }
+      ({ provedSol } = pruneRulePass(buildActions(), {
+        deadline, canAct, applyAct, compileCurrent, mode: 'rules', fastUpto, initProvedSol: provedSol,
+      }));
     }
 
     // Pass 2: exact uniqueness pruning + true binary-search rollback to stay within effectiveMaxTier
-    let cachedRated = null;
-    let skipPass2 = beginnerOnly;
-    let r1Pre = null;
-    let pass2Failed = false;
-    if (!skipPass2 && mediumOnly && Date.now() < deadline) {
-      const cur = extract();
-      r1Pre = rate(compileC(cur.castle, cur.clues, cur.slither, cur.midloop));
-      if (!r1Pre.solved || TIERS.indexOf(r1Pre.tier) > effectiveMaxTier) {
-        pass2Failed = true;
-        skipPass2 = true;
-      }
-    }
-    if (!skipPass2 && Date.now() < deadline) {
-      const alreadyMed = Boolean(mediumOnly && r1Pre && TIERS.indexOf(r1Pre.tier) === 1);
-      const rem = buildActions(true, alreadyMed && !isFull);
-      const maxStrips = alreadyMed
-        ? Math.min(rem.length, N >= 144 ? 8 : 6)
-        : N >= 144
-          ? (deepStrip ? 24 : 12)
-          : deepStrip ? rem.length
-            : (stripMode === 'medium' || targetTier === 'Medium') ? Math.max(4, Math.min(12, Math.ceil(rem.length * 0.40)))
-              : Math.max(4, Math.min(14, Math.ceil(rem.length * 0.55)));
-      const maxPass2Tries = N >= 144 ? Math.min(rem.length, 50) : rem.length;
-      const pass2Log = []; // [{ act, undo, sol }]
-      let tried = 0;
-      for (const a of rem) {
-        if (Date.now() >= deadline || pass2Log.length >= maxStrips || tried >= maxPass2Tries) break;
-        if (!canAct(a)) continue;
-        tried++;
-        const undo = applyAct(a);
-        const cur = extract();
-        const exact = solve(compileC(cur.castle, cur.clues, cur.slither, cur.midloop), { limit: 2, maxNodes: pruneNodeCap });
-        if (exact.exceeded || exact.count !== 1) { undo(); continue; }
-        pass2Log.push({ act: a, undo, sol: exact.solutions[0] });
-        provedSol = exact.solutions[0];
-      }
-
-      const cur = extract();
-      const rated = (pass2Log.length === 0 && r1Pre) ? r1Pre : rate(compileC(cur.castle, cur.clues, cur.slither, cur.midloop));
-      if (wantUnsolved || isWithin(rated)) {
-        cachedRated = rated;
-      } else if (pass2Log.length > 0 && Date.now() < deadline) {
-        // Binary search on prefix length `k` in [0, pass2Log.length] using exact LIFO cursor stepping
-        let cursor = pass2Log.length;
-        const setCursor = (target) => {
-          while (cursor > target) { cursor--; pass2Log[cursor].undo(); }
-          while (cursor < target) { pass2Log[cursor].undo = applyAct(pass2Log[cursor].act); cursor++; }
-        };
-        let bestK = -1, bestRated = null;
-        if (r1Pre && isWithin(r1Pre)) { bestK = 0; bestRated = r1Pre; }
-        else {
-          setCursor(0);
-          const cc0 = extract();
-          const r0 = rate(compileC(cc0.castle, cc0.clues, cc0.slither, cc0.midloop));
-          if (isWithin(r0)) { bestK = 0; bestRated = r0; }
-          else { pass2Failed = true; }
-        }
-        if (!pass2Failed) {
-          const { bestMid, bestRated: bsRated } = binarySearchMaxWithin(
-            pass2Log.length,
-            deadline,
-            (mid) => {
-              setCursor(mid);
-              const cc = extract();
-              return rate(compileC(cc.castle, cc.clues, cc.slither, cc.midloop));
-            },
-            isWithin,
-            { initBest: bestK, initRated: bestRated },
-          );
-          bestK = bestMid;
-          setCursor(bestK);
-          provedSol = bestK > 0 ? pass2Log[bestK - 1].sol : null;
-          cachedRated = bsRated;
-        }
-      } else {
-        pass2Failed = true;
-      }
-    }
+    const { cachedRated, provedSol: p2Sol, failed: pass2Failed } = pruneExactWithRollback({
+      buildPass2Actions: () => buildActions(true, false),
+      deadline,
+      canAct,
+      applyAct,
+      compileCurrent,
+      pruneNodeCap,
+      maxStrips: (rem) => (N >= 144 ? (deepStrip ? 24 : 12)
+        : deepStrip ? rem.length
+          : (stripMode === 'medium' || targetTier === 'Medium') ? Math.max(4, Math.min(12, Math.ceil(rem.length * 0.40)))
+            : Math.max(4, Math.min(14, Math.ceil(rem.length * 0.55)))),
+      maxTries: (rem) => (N >= 144 ? Math.min(rem.length, 50) : rem.length),
+      wantUnsolved,
+      isWithin,
+      beginnerOnly,
+      mediumOnly,
+      effectiveMaxTier,
+      mediumPolicy: 'capMed',
+      capMedLimit: N >= 144 ? 8 : 6,
+      capMedActions: () => buildActions(true, !isFull),
+      checkK0: true,
+      initProvedSol: provedSol,
+    });
+    provedSol = p2Sol;
 
     if (pass2Failed || Date.now() >= deadline) continue;
     const fin = extract();

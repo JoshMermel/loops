@@ -590,7 +590,7 @@ test('Auto-X + Auto-Shade places X between same-color squares and between Outsid
   assert.equal(m2.edges[eIntV], 0, 'clearing one same-color face must unwind the auto-X');
 });
 
-test('gray pearl cycling, auto-labeling (autoG), unwinding, and Auto-X integration', () => {
+test('gray circle cycling, auto-labeling (autoG), unwinding, and Auto-X integration', () => {
   assert.equal(cycleGrayLabel(0), WHITE);
   assert.equal(cycleGrayLabel(WHITE), BLACK);
   assert.equal(cycleGrayLabel(BLACK), 0);
@@ -655,7 +655,7 @@ test('gray pearl cycling, auto-labeling (autoG), unwinding, and Auto-X integrati
   assert.equal(m.grays[0], BLACK);
   assert.equal(m.autoG[0], 0);
 
-  // 7. Auto-X Rule 4 never auto-Xes the last exit of an unlabeled gray pearl
+  // 7. Auto-X Rule 4 never auto-Xes the last exit of an unlabeled gray circle
   const P2 = compile({ name: 'gdead', rows: 4, cols: 4, clues: [{ r: 1, c: 1, t: 'G' }] });
   const m2 = blank(P2);
   const c11 = 1 * 4 + 1;
@@ -663,7 +663,7 @@ test('gray pearl cycling, auto-labeling (autoG), unwinding, and Auto-X integrati
   m2.edges[P2.ed[c11 * 4 + 1]] = 2;
   m2.edges[P2.ed[c11 * 4 + 2]] = 2;
   reconcileAutoX(P2, m2, true);
-  assert.equal(m2.edges[P2.ed[c11 * 4 + 3]], 0, 'must never auto-X last exit of gray pearl');
+  assert.equal(m2.edges[P2.ed[c11 * 4 + 3]], 0, 'must never auto-X last exit of gray circle');
 });
 
 test('Auto-X skips Rule 4 dead ends on fullBoard puzzles', () => {

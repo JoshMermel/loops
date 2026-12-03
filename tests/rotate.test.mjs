@@ -63,7 +63,7 @@ test('rotateMarksCW and unrotateMarksCW round-trip edges, autoE, faces, and auto
   assert.deepEqual(backM.faces, m.faces);
   assert.deepEqual(backM.autoF, m.autoF);
 
-  // Also verify grays/autoG round-trip cleanly on a non-square board with gray pearls
+  // Also verify grays/autoG round-trip cleanly on a non-square board with gray circles
   const gBase = compile({ name: 'grot', rows: 6, cols: 4, clues: [{ r: 0, c: 0, t: 'G' }, { r: 2, c: 3, t: 'G' }, { r: 5, c: 1, t: 'W' }] });
   const gRot = rotatePuzzleCW(gBase);
   const gm = {

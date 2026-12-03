@@ -378,7 +378,7 @@ test('every armory rule produces a non-spoiling nudge and at least one nudgeRole
   assert.equal(sawImagineChain, true, 'expected at least one armory imagine step to populate dashed chain edges');
 });
 
-test('gray pearl hints: end-to-end solving, wrong manual gray label detection, and nudges', () => {
+test('gray circle hints: end-to-end solving, wrong manual gray label detection, and nudges', () => {
   // 1. Wrong manual gray label is detected before logical hints
   const P1 = compile({
     name: 'g_wrong', rows: 4, cols: 4,

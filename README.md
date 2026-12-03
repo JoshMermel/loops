@@ -2,7 +2,7 @@
 
 **Play online:** <https://joshmermelstein.com/loops/> · **[How to solve (illustrated guide)](https://joshmermelstein.com/loops/docs/how_to_solve.html)**
 
-A browser game and puzzle toolkit for **single-loop logic puzzles** (**Masyu**, **Slitherlink**, **Mid-loop**, **Castle Wall**, **Corral**, **Hamilton cycle**, and cross-family **Hybrids**), built in the same puzzle-toolkit pattern as `yajilin`, `polyomino-panel`, and `multiverse-star-battle`: an exact uniqueness solver cross-checked against a brute-force reference, a human-style rule scorer, self-explaining hints, a solution-first generator, verified books, and a zero-build static HTML/CSS/ES-modules GUI.
+A browser game and puzzle toolkit for **single-loop logic puzzles** (**Masyu**, **Slitherlink**, **Mid-loop**, **Castle Wall**, **Corral**, **Myopia**, **Hamilton cycle**, and cross-family **Hybrids**), built in the same puzzle-toolkit pattern as `yajilin`, `polyomino-panel`, and `multiverse-star-battle`: an exact uniqueness solver cross-checked against a brute-force reference, a human-style rule scorer, self-explaining hints, a solution-first generator, verified books, and a zero-build static HTML/CSS/ES-modules GUI.
 
 **Rules:** draw **one single closed loop** along the grid lines orthogonally with no crossings or branches, satisfying every clue family on the board:
 
@@ -15,6 +15,7 @@ A browser game and puzzle toolkit for **single-loop logic puzzles** (**Masyu**, 
 - **Mid-loop:** the loop must pass straight through every teal dot at the exact midpoint of its straight segment (dots on intersections sit on even-length runs; dots on segment midpoints sit on odd-length runs).
 - **Castle Wall:** blocked wall tiles cannot be entered — **white** walls lie inside the loop, **black** walls lie outside, **gray** walls may lie on either side, and each numbered arrow counts the total parallel loop segments in that direction to the board edge.
 - **Corral** *(also known as Bag / Cave)*: every circled number lies strictly **inside** the loop and counts the total inside squares visible orthogonally in all four directions (including itself) up to the loop fence.
+- **Myopia** *(Arrows)*: arrows inside squares point toward the closest orthogonal loop segment(s).
 - Empty intersections may or may not be on the loop (except in **Hamilton cycle** books and hybrids).
 
 ## Status
@@ -78,7 +79,7 @@ node tools/build_how_to_solve.mjs
 name,rows,cols,clues,solution,rules,tier,score
 ```
 
-- `clues`: semicolon-separated tokens: optional `full` (full-board rule), circle clues `row:col:W|B|G` (0-based row/col, `W` = white, `B` = black, `G` = mystery gray), Slitherlink face numbers `row:col:S0|S1|S2|S3` (0-based dual-square row/col), Mid-loop midpoint dots `row:col:MC|MH|MV` (`C` = vertex, `H`/`V` = right/bottom segment midpoint), Castle Wall tiles `row:col:CW|CB|CG[U|R|D|L<n>]` (`W` = inside, `B` = outside, `G` = either, optional direction + parallel segment count), Corral sightline numbers `row:col:K<n>` (0-based dual-square row/col), cutout voids `row:col:X`, and optional permanent given edges `row:col:H1|H0|V1|V0` (`H`/`V` = right/bottom track, `1` = given segment, `0` = given wall).
+- `clues`: semicolon-separated tokens: optional `full` (full-board rule), circle clues `row:col:W|B|G` (0-based row/col, `W` = white, `B` = black, `G` = mystery gray), Slitherlink face numbers `row:col:S0|S1|S2|S3` (0-based dual-square row/col), Mid-loop midpoint dots `row:col:MC|MH|MV` (`C` = vertex, `H`/`V` = right/bottom segment midpoint), Castle Wall tiles `row:col:CW|CB|CG[U|R|D|L<n>]` (`W` = inside, `B` = outside, `G` = either, optional direction + parallel segment count), Corral sightline numbers `row:col:K<n>` (0-based dual-square row/col), Myopia arrow masks `row:col:A[U][R][D][L]` (0-based dual-square row/col), cutout voids `row:col:X`, and optional permanent given edges `row:col:H1|H0|V1|V0` (`H`/`V` = right/bottom track, `1` = given segment, `0` = given wall).
 - `solution`: one char per cell, row-major: a hex digit of the loop cell's exits (`U=1, R=2, D=4, L=8`, so `3`=UR, `5`=UD, `6`=RD, `9`=UL, `a`=RL, `c`=DL), or `#` for a cell not on the loop.
 - `rules`, `tier`, `score`: hardest rule needed, difficulty tier (`Beginner`, `Medium`, `Hard`, `Expert`), and integer step-cost sum from `js/rating.js`.
 
@@ -89,12 +90,12 @@ Progress is saved in `localStorage` keyed by `loops_save_<puzzleHash>` (a stable
 | Path | Purpose |
 | --- | --- |
 | `js/logic.js` | Pure logic (no DOM): compile, incremental `propagate()` + exact uniqueness solver (`solve`), `isSolved`, CSV, `symmetryKey`, `puzzleHash` |
-| `js/variants/` | Modular single-loop variant registry (`index.js`, exporting priority `VARIANTS` and canonical `VARIANTS_CANONICAL`) and puzzle-specific modules (`slitherlink.js`, `midloop.js`, `castlewall.js`, `corral.js`: exact propagators, CSV/symmetry/rotation, Auto-X & Auto-Shade anchors, live error states, human rules, hints, board/print/doc SVG renderers, audit hooks, and Help/guide descriptors) |
+| `js/variants/` | Modular single-loop variant registry (`index.js`, exporting priority `VARIANTS` and canonical `VARIANTS_CANONICAL`) and puzzle-specific modules (`slitherlink.js`, `midloop.js`, `castlewall.js`, `corral.js`, `myopia.js`, `inout.js`: exact propagators, CSV/symmetry/rotation, Auto-X & Auto-Shade anchors, live error states, human rules, hints, board/print/doc SVG renderers, audit hooks, and Help/guide descriptors) |
 | `js/rating.js` | Rule table (`RULES`), `closure`, `nextSteps`, `rate`, `solvedByRules` |
 | `js/faceparity.js` | Dual-face Inside/Outside parity union-find & proof paths (lines, crosses, white diagonals, black 3-to-1 + 2-step legs) |
 | `js/imagine.js` | Unified "imagine a segment on/off" lookahead with ablation chain pruning and dynamic pricing |
 | `js/explain.js`, `js/hintstep.js`, `js/helptext.js` | Turns solver steps into sentences, highlight roles, ghost marks, dashed imagined chains, and registry-driven Help modal / Hint legend text |
-| `js/generator.js`, `js/gen/` | Solution-first generator facade (`js/generator.js`) dispatching to modular Node-only generators (`core.js`, `masyu.js`, `slitherlink.js`, `midloop.js`, `castlewall.js`, `corral.js`) |
+| `js/generator.js`, `js/gen/` | Solution-first generator facade (`js/generator.js`) dispatching to modular Node-only generators (`core.js`, `masyu.js`, `slitherlink.js`, `midloop.js`, `castlewall.js`, `corral.js`, `myopia.js`) |
 | `js/board.js`, `js/main.js`, `js/session.js`, `js/bookpicker.js`, `js/modals.js`, `js/rotate.js`, `js/storage.js` | SVG board, edge/face pointer gestures, pure 90° CW board rotation, app coordinator, session/save/history tracker, book picker & browse models, modal/print/backup controllers, JSON progress backup & IndexedDB CSV persistence, deep links |
 | `sw.js`, `js/offline.js`, `js/offline_ui.js`, `manifest.webmanifest` | Opt-in offline service worker (content-hashed atomic app shell, stale-while-revalidate book CSVs, Settings UI controller + update/cleanup) and PWA manifest |
 | `js/marks.js`, `js/clues.js`, `js/grace.js`, `js/lineends.js` | Pure UI logic: tap cycles, Auto-X & Auto-Shade, live circle error checks, red grace period, open-end rings |

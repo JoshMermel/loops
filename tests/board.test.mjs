@@ -657,7 +657,7 @@ test('Board pointer gestures handle edge taps, face drags, gray taps, multi-touc
     assert.ok(events.some((e) => e[0] === 'edgeTap'));
     assert.deepEqual(events.at(-1), ['end', false]);
 
-    // Right tap on gray pearl at (1,1) -> cell 5
+    // Right tap on gray circle at (1,1) -> cell 5
     events.length = 0;
     listeners.get('pointerdown')(pt(1 * S, 1 * S, { button: 2 }));
     listeners.get('pointerup')(pt(1 * S, 1 * S, { button: 2 }));

@@ -426,8 +426,9 @@ export function setCastleParityBase(snap) {
 }
 let lastParityBadIdx = 0;
 
-// Zero-allocation scratch arrays for evalCastleRayBoundFast / propagateCastleMedium
+// Zero-allocation scratch arrays for partitionCastleRay / propagateCastleMedium
 const GRP_SINGLE = 0, GRP_RUN = 1, GRP_EXACT1 = 2, GRP_MAX1 = 3;
+const GRP_CROSS_EXACT1 = 4, GRP_CROSS_MAX1 = 5, GRP_CROSS_MIN1 = 6;
 let rbUnks = new Int32Array(64);
 let rbKind = new Uint8Array(64);
 let rbStart = new Int16Array(64);
@@ -435,6 +436,7 @@ let rbLen = new Int16Array(64);
 let rbMin = new Int16Array(64);
 let rbMax = new Int16Array(64);
 let rbPerp = new Int32Array(64);
+const rbSummary = { nUnk: 0, rem: 0, ng: 0, minTotal: 0, maxTotal: 0, oddIdx: -1, oddCount: 0 };
 
 function ensureRbScratch(len) {
   if (rbUnks.length >= len) return;
@@ -1057,6 +1059,75 @@ export function castleStates(P, marks) {
 
 // ------------------------------------------------------------ Human-style solving rules
 
+function evalCastleZeroOne(cw, k, e) {
+  if (!cw.dir || cw.n !== 0) return null;
+  let sets = null;
+  const es = cw.edges;
+  for (let j = 0; j < es.length; j++) {
+    if (e[es[j]] === E_UNKNOWN) {
+      if (!sets) sets = [];
+      sets.push(['e', es[j], E_OFF]);
+    }
+  }
+  return sets ? { sets, info: { castleIdx: k, cell: cw.cell, dir: cw.dir, n: 0 } } : null;
+}
+
+function evalCastleCountOne(cw, k, e) {
+  if (!cw.dir || cw.n === 0) return null;
+  const es = cw.edges;
+  let on = 0, unk = 0;
+  for (let j = 0; j < es.length; j++) {
+    const v = e[es[j]];
+    if (v === E_ON) on++;
+    else if (v === E_UNKNOWN) unk++;
+  }
+  if (unk === 0 || (on !== cw.n && on + unk !== cw.n)) return null;
+  const val = on === cw.n ? E_OFF : E_ON;
+  const sets = [];
+  for (let j = 0; j < es.length; j++) {
+    if (e[es[j]] === E_UNKNOWN) sets.push(['e', es[j], val]);
+  }
+  return sets.length
+    ? { sets, info: { castleIdx: k, cell: cw.cell, dir: cw.dir, n: cw.n, mode: val === E_ON ? 'fill' : 'done' } }
+    : null;
+}
+
+function evalCastleWallGroup(gr, e) {
+  const es = gr.edges;
+  let sets = null;
+  for (let j = 0; j < es.length; j++) {
+    if (e[es[j]] === E_UNKNOWN) {
+      if (!sets) sets = [];
+      sets.push(['e', es[j], gr.info.val]);
+    }
+  }
+  return sets ? { sets, info: gr.info } : null;
+}
+
+function evalCastleRayDiffPair(pr, e) {
+  const es = pr.edges;
+  let on = 0, unk = 0;
+  for (let k = 0; k < es.length; k++) {
+    const v = e[es[k]];
+    if (v === E_ON) on++;
+    else if (v === E_UNKNOWN) unk++;
+  }
+  if (unk === 0 || (on !== pr.diff && on + unk !== pr.diff)) return null;
+  const val = on === pr.diff ? E_OFF : E_ON;
+  const sets = [];
+  for (let k = 0; k < es.length; k++) {
+    if (e[es[k]] === E_UNKNOWN) sets.push(['e', es[k], val]);
+  }
+  if (!sets.length) return null;
+  return {
+    sets,
+    info: {
+      castleIdx: pr.i, castleIdx2: pr.j, cell: pr.cell1, cell2: pr.cell2,
+      dir: pr.dir, n1: pr.n1, n2: pr.n2, diff: pr.diff, mode: val === E_ON ? 'fill' : 'done',
+    },
+  };
+}
+
 /** Beginner Rule 1: a 0 arrow crosses out every parallel segment along its ray. */
 export function findCastleZero(P, st) {
   if (!P.hasCastle) return [];
@@ -1064,14 +1135,8 @@ export function findCastleZero(P, st) {
   const e = st.e;
   const out = [];
   for (let k = 0; k < castle.length; k++) {
-    const cw = castle[k];
-    if (!cw.dir || cw.n !== 0) continue;
-    const sets = [];
-    const es = cw.edges;
-    for (let j = 0; j < es.length; j++) {
-      if (e[es[j]] === E_UNKNOWN) sets.push(['e', es[j], E_OFF]);
-    }
-    if (sets.length) out.push({ sets, info: { castleIdx: k, cell: cw.cell, dir: cw.dir, n: 0 } });
+    const res = evalCastleZeroOne(castle[k], k, e);
+    if (res) out.push(res);
   }
   return out;
 }
@@ -1083,29 +1148,8 @@ export function findCastleCount(P, st) {
   const e = st.e;
   const out = [];
   for (let k = 0; k < castle.length; k++) {
-    const cw = castle[k];
-    if (!cw.dir || cw.n === 0) continue;
-    const es = cw.edges;
-    let on = 0, unk = 0;
-    for (let j = 0; j < es.length; j++) {
-      const v = e[es[j]];
-      if (v === E_ON) on++;
-      else if (v === E_UNKNOWN) unk++;
-    }
-    if (unk === 0) continue;
-    if (on === cw.n || on + unk === cw.n) {
-      const val = on === cw.n ? E_OFF : E_ON;
-      const sets = [];
-      for (let j = 0; j < es.length; j++) {
-        if (e[es[j]] === E_UNKNOWN) sets.push(['e', es[j], val]);
-      }
-      if (sets.length) {
-        out.push({
-          sets,
-          info: { castleIdx: k, cell: cw.cell, dir: cw.dir, n: cw.n, mode: val === E_ON ? 'fill' : 'done' },
-        });
-      }
-    }
+    const res = evalCastleCountOne(castle[k], k, e);
+    if (res) out.push(res);
   }
   return out;
 }
@@ -1119,16 +1163,8 @@ export function findCastleWallEdge(P, st) {
   const e = st.e;
   const out = [];
   for (let i = 0; i < groups.length; i++) {
-    const gr = groups[i];
-    const es = gr.edges;
-    let sets = null;
-    for (let j = 0; j < es.length; j++) {
-      if (e[es[j]] === E_UNKNOWN) {
-        if (!sets) sets = [];
-        sets.push(['e', es[j], gr.info.val]);
-      }
-    }
-    if (sets) out.push({ sets, info: gr.info });
+    const res = evalCastleWallGroup(groups[i], e);
+    if (res) out.push(res);
   }
   return out;
 }
@@ -1142,31 +1178,8 @@ export function findCastleRayDiff(P, st) {
   const e = st.e;
   const out = [];
   for (let p = 0; p < pairs.length; p++) {
-    const pr = pairs[p];
-    const es = pr.edges;
-    let on = 0, unk = 0;
-    for (let k = 0; k < es.length; k++) {
-      const v = e[es[k]];
-      if (v === E_ON) on++;
-      else if (v === E_UNKNOWN) unk++;
-    }
-    if (unk === 0) continue;
-    if (on === pr.diff || on + unk === pr.diff) {
-      const val = on === pr.diff ? E_OFF : E_ON;
-      const sets = [];
-      for (let k = 0; k < es.length; k++) {
-        if (e[es[k]] === E_UNKNOWN) sets.push(['e', es[k], val]);
-      }
-      if (sets.length) {
-        out.push({
-          sets,
-          info: {
-            castleIdx: pr.i, castleIdx2: pr.j, cell: pr.cell1, cell2: pr.cell2,
-            dir: pr.dir, n1: pr.n1, n2: pr.n2, diff: pr.diff, mode: val === E_ON ? 'fill' : 'done',
-          },
-        });
-      }
-    }
+    const res = evalCastleRayDiffPair(pairs[p], e);
+    if (res) out.push(res);
   }
   return out;
 }
@@ -1191,6 +1204,189 @@ function cwSharedVert(edgeA, edgeB, xA, xB) {
 }
 
 /**
+ * Zero-allocation ray partitioner shared by `evalCastleRayBoundOne`, `propagateCastleRayBoundOne`,
+ * and `findCastleCrossRay`. Populates `rbUnks`..`rbPerp` and returns `rbSummary`, or `null` if skipped.
+ */
+function partitionCastleRay(P, st, cw, allowExtreme, crossByVert = null, usedCross = null) {
+  const { ed, nb, edgeA, edgeB } = P;
+  const e = st.e, cell = st.cell;
+  const es = cw.edges;
+  ensureRbScratch(es.length);
+  let on = 0, nUnk = 0;
+  for (let j = 0; j < es.length; j++) {
+    const x = es[j];
+    const v = e[x];
+    if (v === E_ON) on++;
+    else if (v === E_UNKNOWN) rbUnks[nUnk++] = x;
+  }
+  const rem = cw.n - on;
+  if (nUnk <= 1 || rem < 0 || rem > nUnk) return null;
+  if (!allowExtreme && (rem === 0 || rem === nUnk)) return null;
+  if (crossByVert && nUnk < 3) return null;
+
+  const p0 = (cw.d + 1) & 3, p1 = (cw.d + 3) & 3;
+  const horizB = (cw.d & 1) === 1;
+  if (crossByVert) {
+    let hasCross = false;
+    for (let j = 0; j + 1 < nUnk; j++) {
+      const sv = cwSharedVert(edgeA, edgeB, rbUnks[j], rbUnks[j + 1]);
+      if (sv < 0) continue;
+      const cp = crossByVert.get(sv);
+      if (cp && cp.horizSrc !== horizB) { hasCross = true; break; }
+    }
+    if (!hasCross) return null;
+  }
+
+  let ng = 0;
+  let i = 0;
+  while (i < nUnk) {
+    if (i + 1 < nUnk) {
+      const sv = cwSharedVert(edgeA, edgeB, rbUnks[i], rbUnks[i + 1]);
+      if (sv >= 0) {
+        const on0 = cwIsOn(ed, e, sv, p0), on1 = cwIsOn(ed, e, sv, p1);
+        if (on0 !== on1) {
+          const otherBlk = on0 ? cwIsBlk(ed, nb, e, cell, sv, p1) : cwIsBlk(ed, nb, e, cell, sv, p0);
+          rbKind[ng] = otherBlk ? GRP_EXACT1 : GRP_MAX1;
+          rbStart[ng] = i;
+          rbLen[ng] = 2;
+          rbMin[ng] = otherBlk ? 1 : 0;
+          rbMax[ng] = 1;
+          rbPerp[ng] = otherBlk ? -1 : (on0 ? ed[sv * 4 + p1] : ed[sv * 4 + p0]);
+          ng++;
+          i += 2;
+          continue;
+        }
+        if (crossByVert) {
+          const cp = crossByVert.get(sv);
+          if (cp && cp.horizSrc !== horizB) {
+            rbKind[ng] = (cp.min === 1 && cp.max === 1) ? GRP_CROSS_EXACT1 : cp.max === 1 ? GRP_CROSS_MAX1 : GRP_CROSS_MIN1;
+            rbStart[ng] = i;
+            rbLen[ng] = 2;
+            rbMin[ng] = cp.min;
+            rbMax[ng] = cp.max;
+            rbPerp[ng] = -1;
+            usedCross.push(cp);
+            ng++;
+            i += 2;
+            continue;
+          }
+        }
+      }
+    }
+    const start = i;
+    while (i + 1 < nUnk) {
+      const sv = cwSharedVert(edgeA, edgeB, rbUnks[i], rbUnks[i + 1]);
+      if (sv < 0) break;
+      if (!cwIsBlk(ed, nb, e, cell, sv, p0) || !cwIsBlk(ed, nb, e, cell, sv, p1)) break;
+      i++;
+    }
+    const len = i - start + 1;
+    rbKind[ng] = len >= 2 ? GRP_RUN : GRP_SINGLE;
+    rbStart[ng] = start;
+    rbLen[ng] = len;
+    rbMin[ng] = 0;
+    rbMax[ng] = len;
+    rbPerp[ng] = -1;
+    ng++;
+    i++;
+  }
+  if (crossByVert && !usedCross.length) return null;
+
+  let minTotal = 0, maxTotal = 0, oddIdx = -1, oddCount = 0;
+  for (let g = 0; g < ng; g++) {
+    minTotal += rbMin[g];
+    maxTotal += rbMax[g];
+    const kd = rbKind[g];
+    if (kd === GRP_RUN || kd === GRP_SINGLE) {
+      if ((rbMax[g] & 1) === 1) { oddIdx = g; oddCount++; }
+    } else if (kd === GRP_MAX1 || kd === GRP_CROSS_MAX1 || kd === GRP_CROSS_MIN1) {
+      oddIdx = g; oddCount++;
+    }
+  }
+  rbSummary.nUnk = nUnk;
+  rbSummary.rem = rem;
+  rbSummary.ng = ng;
+  rbSummary.minTotal = minTotal;
+  rbSummary.maxTotal = maxTotal;
+  rbSummary.oddIdx = oddIdx;
+  rbSummary.oddCount = oddCount;
+  return rbSummary;
+}
+
+/**
+ * Emit forced deductions from the last `partitionCastleRay` result via `emit(edgeIdx, val)`.
+ * Returns `'abort'` if `emit` returns false, otherwise the deduction reason string or `null`.
+ */
+function emitCastleRayBound(e, s, firstReasonOnly, allowMax1Parity, emit) {
+  const { rem, ng, minTotal, maxTotal, oddIdx, oddCount } = s;
+  const emitGroup = (g, val) => {
+    const start = rbStart[g], end = start + rbLen[g];
+    for (let j = start; j < end; j++) if (!emit(rbUnks[j], val)) return false;
+    return true;
+  };
+  let reason = null;
+  if (rem === minTotal) {
+    for (let g = 0; g < ng; g++) {
+      if (rbMin[g] === 0 && rbMax[g] > 0 && !emitGroup(g, E_OFF)) return 'abort';
+    }
+    return 'turnCap';
+  }
+  if (rem === maxTotal) {
+    for (let g = 0; g < ng; g++) {
+      const kd = rbKind[g];
+      if (kd === GRP_RUN || kd === GRP_SINGLE || kd === GRP_CROSS_MIN1) {
+        if (!emitGroup(g, E_ON)) return 'abort';
+      } else if (kd === GRP_MAX1) {
+        const px = rbPerp[g];
+        if (px >= 0 && e[px] === E_UNKNOWN && !emit(px, E_OFF)) return 'abort';
+      }
+    }
+    return 'turnNeed';
+  }
+  let emitted = false;
+  for (let g = 0; g < ng; g++) {
+    if (rbKind[g] !== GRP_RUN) continue;
+    const len = rbMax[g];
+    if (minTotal + len > rem && (!firstReasonOnly || !reason || reason === 'runTooLong')) {
+      if (!emitGroup(g, E_OFF)) return 'abort';
+      reason = 'runTooLong';
+      emitted = true;
+    } else if (maxTotal - len < rem && (!firstReasonOnly || !reason || reason === 'runRequired')) {
+      if (!emitGroup(g, E_ON)) return 'abort';
+      reason = 'runRequired';
+      emitted = true;
+    }
+  }
+  if (!emitted && oddCount === 1) {
+    const kd = rbKind[oddIdx];
+    const needOdd = ((rem - minTotal) & 1) === 1;
+    if (kd === GRP_RUN || kd === GRP_SINGLE) {
+      if (!emitGroup(oddIdx, needOdd ? E_ON : E_OFF)) return 'abort';
+      return 'rayParity';
+    }
+    if (kd === GRP_MAX1 && allowMax1Parity) {
+      if (needOdd) {
+        const px = rbPerp[oddIdx];
+        if (px >= 0 && e[px] === E_UNKNOWN) {
+          if (!emit(px, E_OFF)) return 'abort';
+          return 'rayParity';
+        }
+      } else {
+        if (!emitGroup(oddIdx, E_OFF)) return 'abort';
+        return 'rayParity';
+      }
+    } else if (kd === GRP_CROSS_MAX1 && !needOdd) {
+      if (!emitGroup(oddIdx, E_OFF)) return 'abort';
+      return 'rayParity';
+    } else if (kd === GRP_CROSS_MIN1 && !needOdd) {
+      if (!emitGroup(oddIdx, E_ON)) return 'abort';
+      return 'rayParity';
+    }
+  }
+  return reason;
+}
+
+/**
  * Evaluate ray-bound partition for one Castle Wall clue `k`.
  * Returns:
  *   - `{ contradiction: true }` if `rem < minTotal || rem > maxTotal`
@@ -1200,137 +1396,24 @@ function cwSharedVert(edgeA, edgeB, xA, xB) {
 function evalCastleRayBoundOne(P, st, k) {
   const cw = P.castle[k];
   if (!cw.dir) return null;
-  const { ed, nb, edgeA, edgeB } = P;
-  const e = st.e, cell = st.cell;
-  const es = cw.edges;
-  let on = 0;
-  const unks = [];
-  for (let j = 0; j < es.length; j++) {
-    const v = e[es[j]];
-    if (v === E_ON) on++;
-    else if (v === E_UNKNOWN) unks.push(es[j]);
-  }
-  const rem = cw.n - on;
-  if (unks.length <= 1 || rem <= 0 || rem >= unks.length) return null;
-
-  const p0 = (cw.d + 1) & 3, p1 = (cw.d + 3) & 3;
-  const groups = [];
-  let i = 0;
-  while (i < unks.length) {
-    if (i + 1 < unks.length) {
-      const sv = cwSharedVert(edgeA, edgeB, unks[i], unks[i + 1]);
-      if (sv >= 0) {
-        const on0 = cwIsOn(ed, e, sv, p0), on1 = cwIsOn(ed, e, sv, p1);
-        if (on0 !== on1) {
-          const otherBlk = on0 ? cwIsBlk(ed, nb, e, cell, sv, p1) : cwIsBlk(ed, nb, e, cell, sv, p0);
-          const otherPerp = on0 ? ed[sv * 4 + p1] : ed[sv * 4 + p0];
-          groups.push({
-            kind: otherBlk ? 'exact1' : 'max1',
-            edges: [unks[i], unks[i + 1]],
-            min: otherBlk ? 1 : 0,
-            max: 1,
-            otherPerp: otherBlk ? -1 : otherPerp,
-          });
-          i += 2;
-          continue;
-        }
-      }
-    }
-    const run = [unks[i]];
-    while (i + 1 < unks.length) {
-      const sv = cwSharedVert(edgeA, edgeB, unks[i], unks[i + 1]);
-      if (sv < 0) break;
-      if (!cwIsBlk(ed, nb, e, cell, sv, p0) || !cwIsBlk(ed, nb, e, cell, sv, p1)) break;
-      run.push(unks[i + 1]);
-      i++;
-    }
-    groups.push({
-      kind: run.length >= 2 ? 'run' : 'single',
-      edges: run,
-      min: 0,
-      max: run.length,
-      otherPerp: -1,
-    });
-    i++;
-  }
-
-  let minTotal = 0, maxTotal = 0;
-  let oddIdx = -1, oddCount = 0;
-  for (let g = 0; g < groups.length; g++) {
-    const gr = groups[g];
-    minTotal += gr.min;
-    maxTotal += gr.max;
-    if (gr.kind === 'run' || gr.kind === 'single') {
-      if ((gr.max & 1) === 1) { oddIdx = g; oddCount++; }
-    } else if (gr.kind === 'max1') {
-      oddIdx = g; oddCount++;
-    }
-  }
-
+  const s = partitionCastleRay(P, st, cw, false);
+  if (!s) return null;
+  const { nUnk, rem, minTotal, maxTotal, oddCount } = s;
   if (rem < minTotal || rem > maxTotal || (oddCount === 0 && ((rem - minTotal) & 1) === 1)) {
     return { contradiction: true };
   }
 
   const sets = [];
-  let reason = null;
-  if (rem === minTotal) {
-    for (let g = 0; g < groups.length; g++) {
-      const gr = groups[g];
-      if (gr.min === 0 && gr.max > 0) {
-        for (let j = 0; j < gr.edges.length; j++) sets.push(['e', gr.edges[j], E_OFF]);
-      }
-    }
-    reason = 'turnCap';
-  } else if (rem === maxTotal) {
-    for (let g = 0; g < groups.length; g++) {
-      const gr = groups[g];
-      if (gr.kind === 'run' || gr.kind === 'single') {
-        for (let j = 0; j < gr.edges.length; j++) sets.push(['e', gr.edges[j], E_ON]);
-      } else if (gr.kind === 'max1' && gr.otherPerp >= 0 && e[gr.otherPerp] === E_UNKNOWN) {
-        sets.push(['e', gr.otherPerp, E_OFF]);
-      }
-    }
-    reason = 'turnNeed';
-  } else {
-    // Emit only matching-reason runs so explanation stays exact (runTooLong first, else runRequired)
-    for (let g = 0; g < groups.length; g++) {
-      const gr = groups[g];
-      if (gr.kind !== 'run') continue;
-      if (minTotal + gr.max > rem && (!reason || reason === 'runTooLong')) {
-        for (let j = 0; j < gr.edges.length; j++) sets.push(['e', gr.edges[j], E_OFF]);
-        reason = 'runTooLong';
-      } else if (maxTotal - gr.max < rem && (!reason || reason === 'runRequired')) {
-        for (let j = 0; j < gr.edges.length; j++) sets.push(['e', gr.edges[j], E_ON]);
-        reason = 'runRequired';
-      }
-    }
-    if (!sets.length && oddCount === 1) {
-      const gr = groups[oddIdx];
-      const needOdd = ((rem - minTotal) & 1) === 1;
-      if (gr.kind === 'run' || gr.kind === 'single') {
-        const val = needOdd ? E_ON : E_OFF;
-        for (let j = 0; j < gr.edges.length; j++) sets.push(['e', gr.edges[j], val]);
-        reason = 'rayParity';
-      } else if (gr.kind === 'max1') {
-        if (needOdd) {
-          if (gr.otherPerp >= 0 && e[gr.otherPerp] === E_UNKNOWN) {
-            sets.push(['e', gr.otherPerp, E_OFF]);
-            reason = 'rayParity';
-          }
-        } else {
-          for (let j = 0; j < gr.edges.length; j++) sets.push(['e', gr.edges[j], E_OFF]);
-          reason = 'rayParity';
-        }
-      }
-    }
-  }
+  let reason = emitCastleRayBound(st.e, s, true, true, (x, val) => { sets.push(['e', x, val]); return true; });
 
   if (!sets.length) {
-    // Check perpendicular exits at shared vertices between consecutive unknown ray edges:
-    // if one perpendicular is blocked and the other is unknown, test whether forcing it OFF or ON
-    // breaks this ray's corridor/turn/parity bounds.
-    for (let j = 0; j + 1 < unks.length; j++) {
-      const sv = cwSharedVert(edgeA, edgeB, unks[j], unks[j + 1]);
+    // Copy rbUnks before calling propagateCastleRayBoundOne inside the probe loop (shares rbUnks).
+    const probeUnks = rbUnks.slice(0, nUnk);
+    const { ed, nb, edgeA, edgeB } = P;
+    const e = st.e, cell = st.cell;
+    const p0 = (cw.d + 1) & 3, p1 = (cw.d + 3) & 3;
+    for (let j = 0; j + 1 < probeUnks.length; j++) {
+      const sv = cwSharedVert(edgeA, edgeB, probeUnks[j], probeUnks[j + 1]);
       if (sv < 0) continue;
       if (cwIsOn(ed, e, sv, p0) || cwIsOn(ed, e, sv, p1)) continue;
       const blk0 = cwIsBlk(ed, nb, e, cell, sv, p0);
@@ -1347,18 +1430,16 @@ function evalCastleRayBoundOne(P, st, k) {
       if (offBad && onBad) return { contradiction: true };
       if (offBad) {
         sets.push(['e', px, E_ON]);
-        reason = 'turnExit';
-        return { sets, info: { castleIdx: k, cell: cw.cell, dir: cw.dir, n: cw.n, rem, reason, vert: sv } };
+        return { sets, info: { castleIdx: k, cell: cw.cell, dir: cw.dir, n: cw.n, rem, reason: 'turnExit', vert: sv } };
       }
       if (onBad) {
         sets.push(['e', px, E_OFF]);
-        reason = 'noTurnExit';
-        return { sets, info: { castleIdx: k, cell: cw.cell, dir: cw.dir, n: cw.n, rem, reason, vert: sv } };
+        return { sets, info: { castleIdx: k, cell: cw.cell, dir: cw.dir, n: cw.n, rem, reason: 'noTurnExit', vert: sv } };
       }
     }
+    return null;
   }
 
-  if (!sets.length) return null;
   return {
     sets,
     info: { castleIdx: k, cell: cw.cell, dir: cw.dir, n: cw.n, rem, reason },
@@ -1389,73 +1470,9 @@ export function findCastleRayBound(P, st) {
 function propagateCastleRayBoundOne(P, st, k, setEdge) {
   const cw = P.castle[k];
   if (!cw.dir) return 0;
-  const { ed, nb, edgeA, edgeB } = P;
-  const e = st.e, cell = st.cell;
-  const es = cw.edges;
-  ensureRbScratch(es.length);
-  let on = 0, nUnk = 0;
-  for (let j = 0; j < es.length; j++) {
-    const x = es[j];
-    const v = e[x];
-    if (v === E_ON) on++;
-    else if (v === E_UNKNOWN) rbUnks[nUnk++] = x;
-  }
-  const rem = cw.n - on;
-  if (nUnk <= 1 || rem < 0 || rem > nUnk) return 0;
-  if (setEdge && (rem === 0 || rem === nUnk)) return 0;
-
-  const p0 = (cw.d + 1) & 3, p1 = (cw.d + 3) & 3;
-  let ng = 0;
-  let i = 0;
-  while (i < nUnk) {
-    if (i + 1 < nUnk) {
-      const sv = cwSharedVert(edgeA, edgeB, rbUnks[i], rbUnks[i + 1]);
-      if (sv >= 0) {
-        const on0 = cwIsOn(ed, e, sv, p0), on1 = cwIsOn(ed, e, sv, p1);
-        if (on0 !== on1) {
-          const otherBlk = on0 ? cwIsBlk(ed, nb, e, cell, sv, p1) : cwIsBlk(ed, nb, e, cell, sv, p0);
-          rbKind[ng] = otherBlk ? GRP_EXACT1 : GRP_MAX1;
-          rbStart[ng] = i;
-          rbLen[ng] = 2;
-          rbMin[ng] = otherBlk ? 1 : 0;
-          rbMax[ng] = 1;
-          rbPerp[ng] = otherBlk ? -1 : (on0 ? ed[sv * 4 + p1] : ed[sv * 4 + p0]);
-          ng++;
-          i += 2;
-          continue;
-        }
-      }
-    }
-    const start = i;
-    while (i + 1 < nUnk) {
-      const sv = cwSharedVert(edgeA, edgeB, rbUnks[i], rbUnks[i + 1]);
-      if (sv < 0) break;
-      if (!cwIsBlk(ed, nb, e, cell, sv, p0) || !cwIsBlk(ed, nb, e, cell, sv, p1)) break;
-      i++;
-    }
-    const len = i - start + 1;
-    rbKind[ng] = len >= 2 ? GRP_RUN : GRP_SINGLE;
-    rbStart[ng] = start;
-    rbLen[ng] = len;
-    rbMin[ng] = 0;
-    rbMax[ng] = len;
-    rbPerp[ng] = -1;
-    ng++;
-    i++;
-  }
-
-  let minTotal = 0, maxTotal = 0;
-  let oddIdx = -1, oddCount = 0;
-  for (let g = 0; g < ng; g++) {
-    minTotal += rbMin[g];
-    maxTotal += rbMax[g];
-    const kd = rbKind[g];
-    if (kd === GRP_RUN || kd === GRP_SINGLE) {
-      if ((rbMax[g] & 1) === 1) { oddIdx = g; oddCount++; }
-    } else if (kd === GRP_MAX1) {
-      oddIdx = g; oddCount++;
-    }
-  }
+  const s = partitionCastleRay(P, st, cw, !setEdge);
+  if (!s) return 0;
+  const { rem, ng, minTotal, maxTotal, oddCount } = s;
 
   if (rem < minTotal) return -1;
   if (rem > maxTotal || (oddCount === 0 && ((rem - minTotal) & 1) === 1)) return -2;
@@ -1476,57 +1493,7 @@ function propagateCastleRayBoundOne(P, st, k, setEdge) {
   if (rem > effMax || (effOdd === 0 && ((rem - effMin) & 1) === 1)) return -2;
   if (!setEdge) return 0;
 
-  if (rem === minTotal) {
-    for (let g = 0; g < ng; g++) {
-      if (rbMin[g] === 0 && rbMax[g] > 0) {
-        const s = rbStart[g], end = s + rbLen[g];
-        for (let j = s; j < end; j++) if (!setEdge(rbUnks[j], E_OFF)) return -2;
-      }
-    }
-  } else if (rem === maxTotal) {
-    for (let g = 0; g < ng; g++) {
-      const kd = rbKind[g];
-      if (kd === GRP_RUN || kd === GRP_SINGLE) {
-        const s = rbStart[g], end = s + rbLen[g];
-        for (let j = s; j < end; j++) if (!setEdge(rbUnks[j], E_ON)) return -2;
-      } else if (kd === GRP_MAX1) {
-        const px = rbPerp[g];
-        if (px >= 0 && e[px] === E_UNKNOWN && !setEdge(px, E_OFF)) return -2;
-      }
-    }
-  } else {
-    let emitted = false;
-    for (let g = 0; g < ng; g++) {
-      if (rbKind[g] !== GRP_RUN) continue;
-      if (minTotal + rbMax[g] > rem) {
-        const s = rbStart[g], end = s + rbLen[g];
-        for (let j = s; j < end; j++) if (!setEdge(rbUnks[j], E_OFF)) return -2;
-        emitted = true;
-      } else if (maxTotal - rbMax[g] < rem) {
-        const s = rbStart[g], end = s + rbLen[g];
-        for (let j = s; j < end; j++) if (!setEdge(rbUnks[j], E_ON)) return -2;
-        emitted = true;
-      }
-    }
-    if (!emitted && oddCount === 1) {
-      const kd = rbKind[oddIdx];
-      const needOdd = ((rem - minTotal) & 1) === 1;
-      if (kd === GRP_RUN || kd === GRP_SINGLE) {
-        const val = needOdd ? E_ON : E_OFF;
-        const s = rbStart[oddIdx], end = s + rbLen[oddIdx];
-        for (let j = s; j < end; j++) if (!setEdge(rbUnks[j], val)) return -2;
-      } else if (kd === GRP_MAX1) {
-        if (needOdd) {
-          const px = rbPerp[oddIdx];
-          if (px >= 0 && e[px] === E_UNKNOWN && !setEdge(px, E_OFF)) return -2;
-        } else {
-          const s = rbStart[oddIdx], end = s + rbLen[oddIdx];
-          for (let j = s; j < end; j++) if (!setEdge(rbUnks[j], E_OFF)) return -2;
-        }
-      }
-    }
-  }
-  return 0;
+  return emitCastleRayBound(st.e, s, false, true, setEdge) === 'abort' ? -2 : 0;
 }
 
 /**
@@ -1632,130 +1599,18 @@ export function findCastleCrossRay(P, st) {
   for (let kB = 0; kB < castle.length; kB++) {
     const cw = castle[kB];
     if (!cw.dir) continue;
-    const es = cw.edges;
-    let on = 0;
-    const unks = [];
-    for (let j = 0; j < es.length; j++) {
-      const v = e[es[j]];
-      if (v === E_ON) on++;
-      else if (v === E_UNKNOWN) unks.push(es[j]);
-    }
-    const rem = cw.n - on;
-    if (unks.length < 3 || rem <= 0 || rem >= unks.length) continue;
-
-    const p0 = (cw.d + 1) & 3, p1 = (cw.d + 3) & 3;
-    const horizB = (cw.d & 1) === 1;
-    let hasCross = false;
-    for (let j = 0; j + 1 < unks.length; j++) {
-      const sv = cwSharedVert(edgeA, edgeB, unks[j], unks[j + 1]);
-      if (sv < 0) continue;
-      const cp = crossByVert.get(sv);
-      if (cp && cp.horizSrc !== horizB) { hasCross = true; break; }
-    }
-    if (!hasCross) continue;
-
-    const groups = [];
     const usedCross = [];
-    let i = 0;
-    while (i < unks.length) {
-      if (i + 1 < unks.length) {
-        const sv = cwSharedVert(edgeA, edgeB, unks[i], unks[i + 1]);
-        if (sv >= 0) {
-          const on0 = cwIsOn(ed, e, sv, p0), on1 = cwIsOn(ed, e, sv, p1);
-          if (on0 !== on1) {
-            const otherBlk = on0 ? cwIsBlk(ed, nb, e, cell, sv, p1) : cwIsBlk(ed, nb, e, cell, sv, p0);
-            const otherPerp = on0 ? ed[sv * 4 + p1] : ed[sv * 4 + p0];
-            groups.push({
-              kind: otherBlk ? 'exact1' : 'max1',
-              edges: [unks[i], unks[i + 1]],
-              min: otherBlk ? 1 : 0,
-              max: 1,
-              otherPerp: otherBlk ? -1 : otherPerp,
-            });
-            i += 2;
-            continue;
-          }
-          const cp = crossByVert.get(sv);
-          if (cp && cp.horizSrc !== horizB) {
-            const kind = cp.min === 1 && cp.max === 1 ? 'crossExact1' : cp.max === 1 ? 'crossMax1' : 'crossMin1';
-            groups.push({ kind, edges: [unks[i], unks[i + 1]], min: cp.min, max: cp.max, otherPerp: -1, cp });
-            usedCross.push(cp);
-            i += 2;
-            continue;
-          }
-        }
-      }
-      const run = [unks[i]];
-      while (i + 1 < unks.length) {
-        const sv = cwSharedVert(edgeA, edgeB, unks[i], unks[i + 1]);
-        if (sv < 0) break;
-        if (!cwIsBlk(ed, nb, e, cell, sv, p0) || !cwIsBlk(ed, nb, e, cell, sv, p1)) break;
-        run.push(unks[i + 1]);
-        i++;
-      }
-      groups.push({ kind: run.length >= 2 ? 'run' : 'single', edges: run, min: 0, max: run.length, otherPerp: -1 });
-      i++;
-    }
-    if (!usedCross.length) continue;
-
-    let minTotal = 0, maxTotal = 0, oddIdx = -1, oddCount = 0;
-    for (let g = 0; g < groups.length; g++) {
-      const gr = groups[g];
-      minTotal += gr.min;
-      maxTotal += gr.max;
-      if (gr.kind === 'run' || gr.kind === 'single') {
-        if ((gr.max & 1) === 1) { oddIdx = g; oddCount++; }
-      } else if (gr.kind === 'max1' || gr.kind === 'crossMax1' || gr.kind === 'crossMin1') {
-        oddIdx = g; oddCount++;
-      }
-    }
+    const s = partitionCastleRay(P, st, cw, false, crossByVert, usedCross);
+    if (!s) continue;
+    const { rem, minTotal, maxTotal, oddCount } = s;
     if (rem < minTotal || rem > maxTotal || (oddCount === 0 && ((rem - minTotal) & 1) === 1)) continue;
 
     const sets = [];
-    let mode = null;
-    if (rem === minTotal) {
-      for (const gr of groups) {
-        if (gr.min === 0 && gr.max > 0) {
-          for (const x of gr.edges) sets.push(['e', x, E_OFF]);
-        }
-      }
-      mode = 'cap';
-    } else if (rem === maxTotal) {
-      for (const gr of groups) {
-        if (gr.kind === 'run' || gr.kind === 'single' || gr.kind === 'crossMin1') {
-          for (const x of gr.edges) sets.push(['e', x, E_ON]);
-        } else if (gr.kind === 'max1' && gr.otherPerp >= 0 && e[gr.otherPerp] === E_UNKNOWN) {
-          sets.push(['e', gr.otherPerp, E_OFF]);
-        }
-      }
-      mode = 'fill';
-    } else {
-      for (const gr of groups) {
-        if (gr.kind !== 'run') continue;
-        if (minTotal + gr.max > rem && (!mode || mode === 'runTooLong')) {
-          for (const x of gr.edges) sets.push(['e', x, E_OFF]);
-          mode = 'runTooLong';
-        } else if (maxTotal - gr.max < rem && (!mode || mode === 'runRequired')) {
-          for (const x of gr.edges) sets.push(['e', x, E_ON]);
-          mode = 'runRequired';
-        }
-      }
-      if (!sets.length && oddCount === 1) {
-        const gr = groups[oddIdx];
-        const needOdd = ((rem - minTotal) & 1) === 1;
-        if (gr.kind === 'run' || gr.kind === 'single') {
-          const val = needOdd ? E_ON : E_OFF;
-          for (const x of gr.edges) sets.push(['e', x, val]);
-          mode = 'parity';
-        } else if (gr.kind === 'crossMax1' && !needOdd) {
-          for (const x of gr.edges) sets.push(['e', x, E_OFF]);
-          mode = 'parity';
-        } else if (gr.kind === 'crossMin1' && !needOdd) {
-          for (const x of gr.edges) sets.push(['e', x, E_ON]);
-          mode = 'parity';
-        }
-      }
-    }
+    const rawReason = emitCastleRayBound(e, s, true, false, (x, val) => { sets.push(['e', x, val]); return true; });
+    const mode = rawReason === 'turnCap' ? 'cap'
+      : rawReason === 'turnNeed' ? 'fill'
+      : rawReason === 'rayParity' ? 'parity'
+      : rawReason;
     if (sets.length) {
       const cp0 = usedCross[0];
       out.push({
@@ -1798,38 +1653,10 @@ export function findEasyCastleStep(P, st, tryEmit, scopeCastles = null) {
     if (scopeCastles && !scopeCastles[k]) continue;
     const cw = castle[k];
     if (!cw.dir) continue;
-    const es = cw.edges;
-    if (cw.n === 0) {
-      let sets = null;
-      for (let j = 0; j < es.length; j++) {
-        if (e[es[j]] === E_UNKNOWN) {
-          if (!sets) sets = [];
-          sets.push(['e', es[j], E_OFF]);
-        }
-      }
-      if (sets) {
-        const em = tryEmit('castleZero', sets, { castleIdx: k, cell: cw.cell, dir: cw.dir, n: 0 });
-        if (em) return em;
-      }
-      continue;
-    }
-    let on = 0, unk = 0;
-    for (let j = 0; j < es.length; j++) {
-      const v = e[es[j]];
-      if (v === E_ON) on++;
-      else if (v === E_UNKNOWN) unk++;
-    }
-    if (unk === 0) continue;
-    if (on === cw.n || on + unk === cw.n) {
-      const val = on === cw.n ? E_OFF : E_ON;
-      const sets = [];
-      for (let j = 0; j < es.length; j++) {
-        if (e[es[j]] === E_UNKNOWN) sets.push(['e', es[j], val]);
-      }
-      if (sets.length) {
-        const em = tryEmit('castleCount', sets, { castleIdx: k, cell: cw.cell, dir: cw.dir, n: cw.n, mode: val === E_ON ? 'fill' : 'done' });
-        if (em) return em;
-      }
+    const res = cw.n === 0 ? evalCastleZeroOne(cw, k, e) : evalCastleCountOne(cw, k, e);
+    if (res) {
+      const em = tryEmit(cw.n === 0 ? 'castleZero' : 'castleCount', res.sets, res.info);
+      if (em) return em;
     }
   }
   // 2. castleWallEdge (static precomputed groups are tiny and already decided after turn 1;
@@ -1837,17 +1664,9 @@ export function findEasyCastleStep(P, st, tryEmit, scopeCastles = null) {
   const groups = P._castleWallGroups;
   if (groups && groups.length) {
     for (let i = 0; i < groups.length; i++) {
-      const gr = groups[i];
-      const es = gr.edges;
-      let sets = null;
-      for (let j = 0; j < es.length; j++) {
-        if (e[es[j]] === E_UNKNOWN) {
-          if (!sets) sets = [];
-          sets.push(['e', es[j], gr.info.val]);
-        }
-      }
-      if (sets) {
-        const em = tryEmit('castleWallEdge', sets, gr.info);
+      const res = evalCastleWallGroup(groups[i], e);
+      if (res) {
+        const em = tryEmit('castleWallEdge', res.sets, res.info);
         if (em) return em;
       }
     }
@@ -1864,27 +1683,10 @@ export function findMediumCastleStep(P, st, tryEmit, scopeCastles = null) {
     for (let p = 0; p < pairs.length; p++) {
       const pr = pairs[p];
       if (scopeCastles && !scopeCastles[pr.i] && !scopeCastles[pr.j]) continue;
-      const es = pr.edges;
-      let on = 0, unk = 0;
-      for (let k = 0; k < es.length; k++) {
-        const v = e[es[k]];
-        if (v === E_ON) on++;
-        else if (v === E_UNKNOWN) unk++;
-      }
-      if (unk === 0) continue;
-      if (on === pr.diff || on + unk === pr.diff) {
-        const val = on === pr.diff ? E_OFF : E_ON;
-        const sets = [];
-        for (let k = 0; k < es.length; k++) {
-          if (e[es[k]] === E_UNKNOWN) sets.push(['e', es[k], val]);
-        }
-        if (sets.length) {
-          const em = tryEmit('castleRayDiff', sets, {
-            castleIdx: pr.i, castleIdx2: pr.j, cell: pr.cell1, cell2: pr.cell2,
-            dir: pr.dir, n1: pr.n1, n2: pr.n2, diff: pr.diff, mode: val === E_ON ? 'fill' : 'done',
-          });
-          if (em) return em;
-        }
+      const res = evalCastleRayDiffPair(pr, e);
+      if (res) {
+        const em = tryEmit('castleRayDiff', res.sets, res.info);
+        if (em) return em;
       }
     }
   }

@@ -16,522 +16,19 @@
 //   * tap any other intersection      -> no-op (prevents accidental marks)
 // handlers.onStart() / handlers.onEnd(cancelled) bracket every gesture (1 undo step per gesture).
 import { colName, edgeCells, WHITE, BLACK, GRAY, E_ON, E_OFF } from './logic.js';
-import { isPlainVoidCell, hasPlainVoids as hasPlainVoidsOf } from './constants.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 import { makeColorKeeper, assignPathColors } from './pathcolors.js';
 import { makeGrace } from './grace.js';
 import { otherEnd } from './lineends.js';
+import { CELL_SIZE, PAD, LABEL, getShapePaths, hitTestCoords } from './board_geom.js';
+import { advanceDrag, advanceFaceDrag } from './drag.js';
 
-export const CELL_SIZE = 44;
+export { CELL_SIZE, LABEL, tilesOutlinePath, interiorPlainVoids, hitTestCoords } from './board_geom.js';
+export { advanceDrag, advanceFaceDrag } from './drag.js';
+
 const S = CELL_SIZE;
-const PAD = 24;        // breathing room around outer intersections for circles, rings, and highlights
-export const LABEL = 16;
-const EDGE_TOL = 0.26; // perpendicular hit tolerance around a grid track for taps/hover (fraction of S)
-const END_DEAD = 0.13; // neutral vertex pivot for taps/hover (leaves 74% of each segment clickable)
-const DRAG_STRAIGHT_MIN = 0.30; // travel past intersection to continue straight during a drag
-const DRAG_FIRST_MIN = 0.34;    // travel out of a vertex to commit the first segment of a drag
-const DRAG_TURN_MIN = 0.40;     // deeper travel required to commit a 90° turn (prevents accidental turns across white dots)
-const DRAG_STRAIGHT_TOL = 0.22; // perpendicular drag tolerance when continuing straight
-const DRAG_FIRST_TOL = 0.20;    // perpendicular drag tolerance on the first segment
-const DRAG_TURN_TOL = 0.18;     // tighter perpendicular drag tolerance for a 90° turn
-const DRAG_BACKTRACK_T = 0.25;  // pull back within 25% of the previous vertex to undo the last dragged segment (>= DRAG_VERTEX_RAD)
-const DRAG_BACKTRACK_TOL = 0.28;
-const DRAG_VERTEX_RAD = 0.24;   // vertex snap radius for fast multi-cell swipes
 const DRAG_SLOP_PX = 6; // ignore sub-6px pointer jitter before starting a drag
 const BAD_DELAY_MS = 300;
-const EPS = 1e-6;
-
-const cellDist = (P, a, b) => (
-  Math.abs(((a / P.cols) | 0) - ((b / P.cols) | 0))
-  + Math.abs((a % P.cols) - (b % P.cols))
-);
-
-/**
- * Trace the exact orthogonal outline of a union of grid tiles as one SVG path (`fill-rule="evenodd"`).
- * `hasTile(r, c)` returns truthy for tiles in `0 <= r < rows, 0 <= c < cols`.
- * Tile `(r, c)` occupies `[ox + c*cw, ox + (c+1)*cw] × [oy + r*ch, oy + (r+1)*ch]`.
- * Handles arbitrary cutouts, interior holes, and diagonal corner touches without self-intersection.
- */
-export function tilesOutlinePath(rows, cols, hasTile, ox, oy, cw, ch, radius = 0) {
-  const V = cols + 1;
-  const out = new Map();
-  const addSeg = (vr, vc, dir) => {
-    const k = vr * V + vc;
-    let list = out.get(k);
-    if (!list) { list = []; out.set(k, list); }
-    list.push({ dir, used: false });
-  };
-  const DR_S = [-1, 0, 1, 0], DC_S = [0, 1, 0, -1];
-  const inside = (r, c) => r >= 0 && c >= 0 && r < rows && c < cols && !!hasTile(r, c);
-
-  // Keep the 1-region on the RIGHT of each directed boundary edge (CW outer contours, CCW holes)
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      if (!inside(r, c)) continue;
-      if (!inside(r - 1, c)) addSeg(r, c, 1);           // top: E
-      if (!inside(r, c + 1)) addSeg(r, c + 1, 2);       // right: S
-      if (!inside(r + 1, c)) addSeg(r + 1, c + 1, 3);   // bottom: W
-      if (!inside(r, c - 1)) addSeg(r + 1, c, 0);       // left: N
-    }
-  }
-
-  const fmt = (n) => (Math.round(n * 100) / 100);
-  const parts = [];
-
-  for (const [startK, list] of out) {
-    for (const seg of list) {
-      if (seg.used) continue;
-      const pts = [];
-      let vr = (startK / V) | 0, vc = startK % V;
-      let cur = seg;
-      while (cur && !cur.used) {
-        cur.used = true;
-        pts.push([vr, vc, cur.dir]);
-        const dir = cur.dir;
-        vr += DR_S[dir];
-        vc += DC_S[dir];
-        const nxtList = out.get(vr * V + vc);
-        if (!nxtList) break;
-        // Prefer tight right turn at diagonal touches so corner-touching tiles stay non-crossing
-        const pref = [(dir + 1) & 3, dir, (dir + 3) & 3];
-        let picked = null;
-        for (const pd of pref) {
-          picked = nxtList.find((s) => !s.used && s.dir === pd);
-          if (picked) break;
-        }
-        cur = picked;
-      }
-      if (pts.length < 4) continue;
-
-      // Collapse collinear edges into corner vertices
-      const corners = [];
-      for (let i = 0; i < pts.length; i++) {
-        const prev = pts[(i - 1 + pts.length) % pts.length];
-        if (prev[2] !== pts[i][2]) {
-          corners.push([ox + pts[i][1] * cw, oy + pts[i][0] * ch]);
-        }
-      }
-      const m = corners.length;
-      if (m < 4) continue;
-
-      if (radius <= 0) {
-        let d = `M${fmt(corners[0][0])} ${fmt(corners[0][1])}`;
-        for (let i = 1; i < m; i++) d += `L${fmt(corners[i][0])} ${fmt(corners[i][1])}`;
-        parts.push(d + 'Z');
-      } else {
-        let d = '';
-        for (let i = 0; i < m; i++) {
-          const p0 = corners[(i - 1 + m) % m];
-          const p1 = corners[i];
-          const p2 = corners[(i + 1) % m];
-          const dx1 = p1[0] - p0[0], dy1 = p1[1] - p0[1];
-          const dx2 = p2[0] - p1[0], dy2 = p2[1] - p1[1];
-          const l1 = Math.hypot(dx1, dy1), l2 = Math.hypot(dx2, dy2);
-          const r = Math.min(radius, l1 * 0.45, l2 * 0.45);
-          const ax = p1[0] - (dx1 / l1) * r, ay = p1[1] - (dy1 / l1) * r;
-          const bx = p1[0] + (dx2 / l2) * r, by = p1[1] + (dy2 / l2) * r;
-          d += (i === 0 ? `M${fmt(ax)} ${fmt(ay)}` : `L${fmt(ax)} ${fmt(ay)}`);
-          d += `Q${fmt(p1[0])} ${fmt(p1[1])} ${fmt(bx)} ${fmt(by)}`;
-        }
-        parts.push(d + 'Z');
-      }
-    }
-  }
-  return parts.join('');
-}
-
-/**
- * Return a `Uint8Array(P.N)` marking every interior plain void (plain Swiss-cheese void not
- * 4-connected to the outer grid border). Matches the exact interior holes of `tilesOutlinePath(!isPlainVoid)`.
- */
-export function interiorPlainVoids(P) {
-  const { rows, cols, N, isVoid } = P;
-  const out = new Uint8Array(N);
-  if (!P.voids || !P.voids.length) return out;
-  const isPlain = new Uint8Array(N);
-  for (let u = 0; u < N; u++) {
-    if (isPlainVoidCell(P, u)) isPlain[u] = 1;
-  }
-  const ext = new Uint8Array(N);
-  const q = new Int32Array(N);
-  let qh = 0, qt = 0;
-  const push = (u) => {
-    if (!isPlain[u] || ext[u]) return;
-    ext[u] = 1;
-    q[qt++] = u;
-  };
-  for (let c = 0; c < cols; c++) { push(c); push((rows - 1) * cols + c); }
-  for (let r = 0; r < rows; r++) { push(r * cols); push(r * cols + cols - 1); }
-  while (qh < qt) {
-    const u = q[qh++];
-    const r = (u / cols) | 0, c = u - r * cols;
-    if (r > 0) push(u - cols);
-    if (r + 1 < rows) push(u + cols);
-    if (c > 0) push(u - 1);
-    if (c + 1 < cols) push(u + 1);
-  }
-  for (let u = 0; u < N; u++) if (isPlain[u] && !ext[u]) out[u] = 1;
-  return out;
-}
-
-/** Return cached SVG paths for a shaped puzzle's board silhouette, void cutouts, and unified interior holes. */
-function getShapePaths(P) {
-  if (!P.hasVoids) return null;
-  if (P._shapePaths) return P._shapePaths;
-  const { rows, cols, isVoid, holeList } = P;
-  const fr = rows - 1, fc = cols - 1;
-  const ox = PAD - S / 2;
-  const oy = PAD - S / 2;
-  const hasPlainVoids = hasPlainVoidsOf(P);
-  const boardPath = hasPlainVoids
-    ? tilesOutlinePath(rows, cols, (r, c) => !isPlainVoidCell(P, r * cols + c), ox, oy, S, S, 8)
-    : '';
-  // Interior plain-void cutouts (exact 4-connected interior holes matching boardPath) for crisp inner framing
-  const interiorVoid = hasPlainVoids ? interiorPlainVoids(P) : null;
-  // Exact un-shifted inner cutout path (matches the hole in boardPath) for subtle hatch overlay
-  const voidHatchPath = interiorVoid
-    ? tilesOutlinePath(rows, cols, (r, c) => interiorVoid[r * cols + c], ox, oy, S, S, 6)
-    : '';
-  const holePaths = (holeList || []).map((grp) => {
-    const inH = new Uint8Array(fr * fc);
-    for (const f of grp) inH[f] = 1;
-    return tilesOutlinePath(fr, fc, (r, c) => inH[r * fc + c], PAD, PAD, S, S, 0);
-  });
-  const holeInsetPaths = (holeList || []).map((grp) => {
-    const inH = new Uint8Array(fr * fc);
-    for (const f of grp) inH[f] = 1;
-    return tilesOutlinePath(fr, fc, (r, c) => inH[r * fc + c], PAD, PAD, S, S, 4);
-  });
-  P._shapePaths = { boardPath, voidHatchPath, holePaths, holeInsetPaths };
-  return P._shapePaths;
-}
-
-/**
- * Pure drag-gesture progression helper using raw lattice coordinates (gx, gy).
- * Features:
- *   1. Tighter mid-drag edge targets than tap targets, ignoring dual square centers mid-drag.
- *   2. Straight-line hysteresis (deeper travel + narrower band required for 90° turns than continuing straight).
- *   3. Drag-to-backtrack: pulling back along the most recently drawn segment undoes it cleanly.
- *   4. Edge-to-edge swipes: pressing on A4-A5 and dragging to A5-A6 (or around a corner) applies both segments.
- */
-export function advanceDrag(P, g, gx, gy, step, undoStep = null, beginDrag = null) {
-  if (!P || !g) return;
-  if (!g.trail) g.trail = [];
-  if (g.startHit && g.startHit.kind === 'face') return;
-
-  const px = gx / S, py = gy / S;
-  const maxX = P.cols - 1, maxY = P.rows - 1;
-  if (px < -0.52 || py < -0.52 || px > maxX + 0.52 || py > maxY + 0.52) return;
-
-  const edgeBetween = (a, b) => {
-    for (let d = 0; d < 4; d++) if (P.nb[a * 4 + d] === b) return P.ed[a * 4 + d];
-    return -1;
-  };
-
-  const fireEdge = (a, b, edgeIdx = edgeBetween(a, b)) => {
-    if (edgeIdx < 0) return;
-    g.dragged = true;
-    step(a, b, g.firstStep);
-    g.firstStep = false;
-    g.lastEdge = edgeIdx;
-    g.curCell = b;
-    g.trail.push({ a, b, edge: edgeIdx });
-  };
-
-  const lastDir = () => {
-    if (!g.trail.length) return null;
-    const { a, b } = g.trail[g.trail.length - 1];
-    return { dr: ((b / P.cols) | 0) - ((a / P.cols) | 0), dc: (b % P.cols) - (a % P.cols) };
-  };
-
-  const pickNeighborFrom = (from, dirHint, skipCell = -1) => {
-    const cr = (from / P.cols) | 0, cc = from % P.cols;
-    const rx = px - cc, ry = py - cr;
-    let best = null, bestScore = -Infinity;
-    for (let d = 0; d < 4; d++) {
-      const nxt = P.nb[from * 4 + d];
-      if (nxt < 0 || nxt === skipCell) continue;
-      const dr = ((nxt / P.cols) | 0) - cr;
-      const dc = (nxt % P.cols) - cc;
-      if (dirHint && dr === -dirHint.dr && dc === -dirHint.dc) continue; // reverse is handled by backtrack
-      const along = rx * dc + ry * dr;
-      const perp = Math.abs(rx * (-dr) + ry * dc);
-      const isStraight = !!(dirHint && dr === dirHint.dr && dc === dirHint.dc);
-      const isTurn = !!(dirHint && !isStraight);
-      const minT = isStraight ? DRAG_STRAIGHT_MIN : isTurn ? DRAG_TURN_MIN : DRAG_FIRST_MIN;
-      const maxPerp = isStraight ? DRAG_STRAIGHT_TOL : isTurn ? DRAG_TURN_TOL : DRAG_FIRST_TOL;
-      const ratio = isStraight ? 1.0 : isTurn ? 1.4 : 1.2;
-      if (along >= minT - EPS && perp <= maxPerp + EPS && along > perp * ratio - EPS) {
-        const score = along - perp;
-        if (score > bestScore) {
-          bestScore = score;
-          best = { nxt, edge: P.ed[from * 4 + d] };
-        }
-      }
-    }
-    return best;
-  };
-
-  const walkCells = (from, to) => {
-    let cur = from, safety = 0;
-    while (cur !== to && safety++ < 20) {
-      const cr = (cur / P.cols) | 0, cc = cur % P.cols;
-      const tr = (to / P.cols) | 0, tc = to % P.cols;
-      const dr = tr - cr, dc = tc - cc;
-      const dir = lastDir();
-      const cands = [];
-      if (dir && ((dir.dr && Math.sign(dr) === dir.dr) || (dir.dc && Math.sign(dc) === dir.dc))) {
-        cands.push((cr + dir.dr) * P.cols + (cc + dir.dc));
-      }
-      if (Math.abs(dr) >= Math.abs(dc)) {
-        if (dr !== 0) cands.push((cr + Math.sign(dr)) * P.cols + cc);
-        if (dc !== 0) cands.push(cr * P.cols + (cc + Math.sign(dc)));
-      } else {
-        if (dc !== 0) cands.push(cr * P.cols + (cc + Math.sign(dc)));
-        if (dr !== 0) cands.push((cr + Math.sign(dr)) * P.cols + cc);
-      }
-      let nxt = -1, ex = -1;
-      for (const c of cands) {
-        const e = edgeBetween(cur, c);
-        if (e >= 0) { nxt = c; ex = e; break; }
-      }
-      if (nxt < 0) break;
-      fireEdge(cur, nxt, ex);
-      cur = nxt;
-    }
-  };
-
-  // 1. Backtrack: pulling back along the most recently drawn segment undoes it
-  let backSafety = 0;
-  while (g.trail.length > 0 && backSafety++ < 20) {
-    const top = g.trail[g.trail.length - 1];
-    const ar = (top.a / P.cols) | 0, ac = top.a % P.cols;
-    const br = (top.b / P.cols) | 0, bc = top.b % P.cols;
-    const ux = bc - ac, uy = br - ar;
-    const t = (px - ac) * ux + (py - ar) * uy;
-    const perp = Math.abs((px - ac) * (-uy) + (py - ar) * ux);
-    if (t <= DRAG_BACKTRACK_T + EPS && perp <= DRAG_BACKTRACK_TOL + EPS) {
-      g.trail.pop();
-      g.curCell = top.a;
-      g.lastEdge = g.trail.length ? g.trail[g.trail.length - 1].edge : -1;
-      if (!g.trail.length) g.firstStep = true;
-      undoStep?.(top.a, top.b, top.edge);
-    } else {
-      break;
-    }
-  }
-
-  // 2. Starting a drag directly on a grid track: commit the starting track once the pointer advances past either endpoint
-  if (!g.dragged && g.startHit && g.startHit.kind === 'edge') {
-    const [sa, sb] = edgeCells(P, g.startHit.edge);
-    const dirAB = { dr: ((sb / P.cols) | 0) - ((sa / P.cols) | 0), dc: (sb % P.cols) - (sa % P.cols) };
-    const dirBA = { dr: -dirAB.dr, dc: -dirAB.dc };
-    const hitB = pickNeighborFrom(sb, dirAB, sa);
-    const hitA = pickNeighborFrom(sa, dirBA, sb);
-    if (hitB) {
-      beginDrag?.();
-      fireEdge(sa, sb, g.startHit.edge);
-      fireEdge(sb, hitB.nxt, hitB.edge);
-    } else if (hitA) {
-      beginDrag?.();
-      fireEdge(sb, sa, g.startHit.edge);
-      fireEdge(sa, hitA.nxt, hitA.edge);
-    } else {
-      // Check fast swipe straight to a vertex beyond sa or sb
-      const nc = Math.max(0, Math.min(P.cols - 1, Math.round(px)));
-      const nr = Math.max(0, Math.min(P.rows - 1, Math.round(py)));
-      const v = nr * P.cols + nc;
-      if ((!P.hasVoids || !P.isVoid[v]) && v !== sa && v !== sb && Math.hypot(px - nc, py - nr) <= DRAG_VERTEX_RAD + EPS) {
-        beginDrag?.();
-        if (cellDist(P, sa, v) < cellDist(P, sb, v)) {
-          fireEdge(sb, sa, g.startHit.edge);
-          walkCells(sa, v);
-        } else {
-          fireEdge(sa, sb, g.startHit.edge);
-          walkCells(sb, v);
-        }
-      }
-      return;
-    }
-  }
-
-  // 3. Step along immediate neighbors using direction-aware hysteresis
-  let safety = 0;
-  while (safety++ < 20) {
-    const pick = pickNeighborFrom(g.curCell, lastDir());
-    if (!pick) break;
-    fireEdge(g.curCell, pick.nxt, pick.edge);
-  }
-
-  // 4. Fast-swipe fallback: only snap if pointer landed squarely on a distant vertex or tight non-adjacent track
-  const nc = Math.max(0, Math.min(P.cols - 1, Math.round(px)));
-  const nr = Math.max(0, Math.min(P.rows - 1, Math.round(py)));
-  const v = nr * P.cols + nc;
-  const prevBack = g.trail.length ? g.trail[g.trail.length - 1].a : -1;
-  if ((!P.hasVoids || !P.isVoid[v]) && v !== g.curCell && v !== prevBack && Math.hypot(px - nc, py - nr) <= DRAG_VERTEX_RAD + EPS) {
-    // Don't let vertex snap bypass 90° turn hysteresis for an immediate neighbor unless very close to that vertex
-    walkCells(g.curCell, v);
-    return;
-  }
-
-  // Tight track fallback for fast corner swipes (strictly away from intersections, ignoring face centers)
-  let farEdge = -1, farDist = DRAG_TURN_TOL;
-  const fc = Math.floor(px);
-  if (fc >= 0 && fc + 1 < P.cols) {
-    const t = px - fc, dist = Math.abs(py - nr);
-    const cand = 2 * (nr * P.cols + fc);
-    if (P.edgeA[cand] >= 0 && t >= DRAG_TURN_MIN - EPS && t <= 1 - DRAG_TURN_MIN + EPS && dist <= farDist + EPS) {
-      farDist = dist;
-      farEdge = cand;
-    }
-  }
-  const fr = Math.floor(py);
-  if (fr >= 0 && fr + 1 < P.rows) {
-    const t = py - fr, dist = Math.abs(px - nc);
-    const cand = 2 * (fr * P.cols + nc) + 1;
-    if (P.edgeA[cand] >= 0 && t >= DRAG_TURN_MIN - EPS && t <= 1 - DRAG_TURN_MIN + EPS && dist <= farDist + EPS) {
-      farDist = dist;
-      farEdge = cand;
-    }
-  }
-  if (farEdge >= 0 && farEdge !== g.lastEdge) {
-    const [a, b] = edgeCells(P, farEdge);
-    if (a !== g.curCell && b !== g.curCell) {
-      const near = cellDist(P, g.curCell, a) <= cellDist(P, g.curCell, b) ? a : b;
-      const far = near === a ? b : a;
-      walkCells(g.curCell, near);
-      fireEdge(near, far, farEdge);
-    }
-  }
-}
-
-const FACE_DRAG_INSET = 0.08; // 8% inset from grid lines so diagonal drags across corners don't graze off-diagonal squares
-
-/**
- * Pure face-painting drag stepper for dual squares.
- * Interpolates from (g.lastGx, g.lastGy) to (gx, gy) so fast swipes never skip intermediate squares,
- * and invokes `onFace(faceIdx)` at most once per square per drag.
- */
-export function advanceFaceDrag(P, g, gx, gy, onFace) {
-  if (!P || !g || g.startHit.kind !== 'face') return;
-  const frMax = P.rows - 1, fcMax = P.cols - 1;
-  if (frMax <= 0 || fcMax <= 0) return;
-
-  const prevX = g.lastGx ?? gx;
-  const prevY = g.lastGy ?? gy;
-  const dist = Math.hypot(gx - prevX, gy - prevY);
-  const steps = Math.max(1, Math.ceil(dist / (S * 0.25)));
-
-  for (let s = 1; s <= steps; s++) {
-    const t = s / steps;
-    const x = prevX + (gx - prevX) * t;
-    const y = prevY + (gy - prevY) * t;
-    const fc = Math.floor(x / S);
-    const fr = Math.floor(y / S);
-    if (fc < 0 || fc >= fcMax || fr < 0 || fr >= frMax) continue;
-    const rawF = fr * fcMax + fc;
-    if (P.hasVoids && P.faceExterior[rawF]) continue;
-    const isHole = P.hasVoids && P.faceHoleId[rawF] >= 0;
-    if (!isHole) {
-      const fx = x / S - fc;
-      const fy = y / S - fr;
-      if (fx < FACE_DRAG_INSET || fx > 1 - FACE_DRAG_INSET || fy < FACE_DRAG_INSET || fy > 1 - FACE_DRAG_INSET) continue;
-    }
-    const f = P.hasVoids ? P.faceRep[rawF] : rawF;
-    if (f >= 0 && !g.paintedFaces.has(f)) {
-      g.paintedFaces.add(f);
-      g.dragged = true;
-      onFace(f);
-    }
-  }
-  g.lastGx = gx;
-  g.lastGy = gy;
-}
-
-/**
- * Pure hit-testing in lattice coordinates where intersection (r, c) is at (c*S, r*S).
- * Returns:
- *   - { kind: 'edge', edge, cell } when near an active track midpoint
- *   - { kind: 'face', face, cell, edge: -1 } when inside a dual square or anywhere inside an interior cutout hole
- *   - { kind: 'cell', cell, edge: -1 } when near an active intersection vertex (or outer margin)
- *   - null outside the board or inside an exterior cutout.
- */
-export function hitTestCoords(P, gx, gy) {
-  if (!P) return null;
-  const maxX = (P.cols - 1) * S, maxY = (P.rows - 1) * S;
-  const bound = S * 0.52;
-  if (gx < -bound || gy < -bound || gx > maxX + bound || gy > maxY + bound) return null;
-
-  const nc = Math.max(0, Math.min(P.cols - 1, Math.round(gx / S)));
-  const nr = Math.max(0, Math.min(P.rows - 1, Math.round(gy / S)));
-  const cell = nr * P.cols + nc;
-  const cellIsVoid = P.hasVoids && P.isVoid[cell];
-
-  let bestEdge = -1, bestDist = EDGE_TOL * S;
-
-  // Check nearest active horizontal track: row nr, between col fc and fc+1
-  const fc = Math.floor(gx / S);
-  if (fc >= 0 && fc + 1 < P.cols) {
-    const cand = 2 * (nr * P.cols + fc);
-    if (P.edgeA[cand] >= 0) {
-      const t = gx / S - fc;
-      const dist = Math.abs(gy - nr * S);
-      if (t > END_DEAD && t < 1 - END_DEAD && dist < bestDist) {
-        bestDist = dist;
-        bestEdge = cand;
-      }
-    }
-  }
-
-  // Check nearest active vertical track: col nc, between row fr and fr+1
-  const fr = Math.floor(gy / S);
-  if (fr >= 0 && fr + 1 < P.rows) {
-    const cand = 2 * (fr * P.cols + nc) + 1;
-    if (P.edgeA[cand] >= 0) {
-      const t = gy / S - fr;
-      const dist = Math.abs(gx - nc * S);
-      if (t > END_DEAD && t < 1 - END_DEAD && dist < bestDist) {
-        bestDist = dist;
-        bestEdge = cand;
-      }
-    }
-  }
-
-  if (bestEdge >= 0) return { kind: 'edge', edge: bestEdge, cell: cellIsVoid ? P.edgeA[bestEdge] : cell };
-
-  const fCols = P.cols - 1;
-  // Inside a dual square: either a normal square center or anywhere in an interior cutout hole (one big click target)
-  if (fr >= 0 && fr + 1 < P.rows && fc >= 0 && fc + 1 < P.cols) {
-    const rawF = fr * fCols + fc;
-    if (!P.hasVoids || !P.faceExterior[rawF]) {
-      const isHole = P.hasVoids && P.faceHoleId[rawF] >= 0;
-      if (isHole) {
-        // Keep a small active-vertex pivot around rim intersections so drags & gray-pearl taps still work on the rim
-        if (cellIsVoid || Math.hypot(gx - nc * S, gy - nr * S) >= EDGE_TOL * S) {
-          return { kind: 'face', face: P.faceRep[rawF], cell: -1, edge: -1 };
-        }
-      } else {
-        const fx = gx / S - fc, fy = gy / S - fr;
-        if (fx >= EDGE_TOL && fx <= 1 - EDGE_TOL && fy >= EDGE_TOL && fy <= 1 - EDGE_TOL) {
-          return { kind: 'face', face: rawF, cell, edge: -1 };
-        }
-      }
-    }
-  }
-
-  if (cellIsVoid) {
-    // Directly on top of a void intersection: if it belongs to an interior hole, hit that hole; else exterior cutout -> null
-    for (const [dr, dc] of [[-1, -1], [-1, 0], [0, -1], [0, 0]]) {
-      const r2 = nr + dr, c2 = nc + dc;
-      if (r2 < 0 || c2 < 0 || r2 >= P.rows - 1 || c2 >= fCols) continue;
-      const f = r2 * fCols + c2;
-      if (P.faceHoleId[f] >= 0) return { kind: 'face', face: P.faceRep[f], cell: -1, edge: -1 };
-    }
-    return null;
-  }
-
-  return { kind: 'cell', cell, edge: -1 };
-}
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -546,21 +43,7 @@ export class Board {
     this.el = el;
     this.h = handlers;
     this.P = null;
-    this.gesture = null;
-    this.hoverCell = -1;
-    this.hoverEdge = -1;
-    this.hoverFace = -1;
-    this._svg = null;
-    this._mountedP = null;
-    this._layers = null;
-    this._layerHtml = null;
-    this._faceHoverG = null;
-    this._topHoverG = null;
-    this._colLabels = null;
-    this._rowLabels = null;
-    this._lines = null;
-    this._hc = -1;
-    this._hr = -1;
+    this._resetViewState();
     this.opts = { colorLines: false, pathColors: null, pathAlike: null };
     this.grace = makeGrace();
     this._badTimer = 0;
@@ -574,8 +57,7 @@ export class Board {
     el.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
-  setPuzzle(P) {
-    this.P = P;
+  _resetViewState() {
     this.gesture = null;
     this.hoverCell = -1;
     this.hoverEdge = -1;
@@ -591,6 +73,11 @@ export class Board {
     this._lines = null;
     this._hc = -1;
     this._hr = -1;
+  }
+
+  setPuzzle(P) {
+    this.P = P;
+    this._resetViewState();
     this.colors = null;
     this.grace.reset();
     clearTimeout(this._badTimer);
@@ -828,10 +315,7 @@ export class Board {
     const rChecker = S * 0.22;
     const grayLabel = (cell) => {
       const k = P.grayAt ? P.grayAt[cell] : -1;
-      if (k < 0) return { lbl: 0, auto: false };
-      const lbl = marks.grays ? marks.grays[k] : 0;
-      const auto = !!(lbl && marks.autoG && marks.autoG[k]);
-      return { lbl, auto };
+      return k >= 0 && marks.grays ? marks.grays[k] : 0;
     };
     const checkerQuads = (cx, cy, r) => (
       `M${cx} ${cy}V${cy - r}A${r} ${r} 0 0 1 ${cx + r} ${cy}ZM${cx} ${cy}V${cy + r}A${r} ${r} 0 0 1 ${cx - r} ${cy}Z`
@@ -844,7 +328,7 @@ export class Board {
         overlayCluesHtml += `<circle class="circle-white-fill ${st}" cx="${cx}" cy="${cy}" r="${rWhite}"/>`;
         overlayCluesHtml += `<circle class="circle-white-ring ${st}" cx="${cx}" cy="${cy}" r="${rWhite}"/>`;
       } else if (cl.t === 'G') {
-        const { lbl } = grayLabel(cl.r * P.cols + cl.c);
+        const lbl = grayLabel(cl.r * P.cols + cl.c);
         if (lbl === 0) {
           overlayCluesHtml += `<circle class="circle-gray-fill ${st}" cx="${cx}" cy="${cy}" r="${rGray}"/>`;
           overlayCluesHtml += `<circle class="circle-gray-ring ${st}" cx="${cx}" cy="${cy}" r="${rGray}"/>`;

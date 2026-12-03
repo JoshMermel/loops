@@ -305,7 +305,7 @@ export function initialState(P) {
     }
   }
   const hasGray = P.grays && P.grays.length > 0;
-  // Share immutable P.clue when there are no gray pearls (zero allocation overhead on standard puzzles).
+  // Share immutable P.clue when there are no gray circles (zero allocation overhead on standard puzzles).
   const clue = hasGray ? P.clue.slice() : P.clue;
   return { cell, e, clue, hasGray, cycle: false };
 }

@@ -5,8 +5,8 @@ import {
   shuffle, randomLoop, randomSymmetricLoop, allowedClues, allowedSlither, clueOrbitKeys, faceOrbitKeys,
   BEGINNER_UPTO, MEDIUM_UPTO, isImpossibleSymFull, sampleSymmetricFullLoop,
   swissCheeseVoids, randomShapedLoop,
-  solvedByPropagate, checkHybridNecessity, binarySearchMaxWithin,
-  rateMatchesTarget, verifyUniqueSolution, attachPuzzleMeta,
+  checkFullPoolSolvable, pruneRulePass, pruneExactWithRollback,
+  checkHybridNecessity, rateMatchesTarget, verifyUniqueSolution, attachPuzzleMeta,
 } from './core.js';
 
 export const SLITHER_STYLES = new Set([
@@ -139,24 +139,8 @@ export function generateSlitherPuzzle({
 
     // Verify full pool is uniquely solvable before stripping
     const P0 = compileS(cluesInit, slitherInit);
-    let baseTight = solvedByPropagate(P0);
-    let p0FastOk = baseTight;
-    if (!baseTight) {
-      if (beginnerOnly) {
-        if (!solvedByRules(P0, BEGINNER_UPTO).solved) continue;
-        p0FastOk = true;
-      } else {
-        p0FastOk = solvedByRules(P0, fastUpto).solved;
-        if (!p0FastOk) {
-          const ex = solve(P0, { limit: 2, maxNodes: pruneNodeCap });
-          if (ex.exceeded || ex.count !== 1) continue;
-        }
-        if (mediumOnly && !p0FastOk) {
-          const r0 = rate(P0);
-          if (!r0.solved || TIERS.indexOf(r0.tier) > 1) continue;
-        }
-      }
-    }
+    const p0 = checkFullPoolSolvable(P0, { beginnerOnly, mediumOnly, fastUpto, pruneNodeCap });
+    if (!p0.ok) continue;
 
     // Track active items via O(1) Uint8Array mask (always extracts canonically sorted clues & slither!)
     const totalItems = cluesInit.length + slitherInit.length;
@@ -194,16 +178,15 @@ export function generateSlitherPuzzle({
       }
     }
 
-    const extractActive = (skipIdxs = null) => {
-      const s0 = skipIdxs && skipIdxs.length > 0 ? skipIdxs[0] : -1;
-      const s1 = skipIdxs && skipIdxs.length > 1 ? skipIdxs[1] : -1;
+    const extractActive = () => {
       const cs = [], ss = [];
-      for (let i = 0; i < cLen; i++) if (active[i] && i !== s0 && i !== s1) cs.push(cluesInit[i]);
-      for (let i = 0; i < slitherInit.length; i++) {
-        const idx = cLen + i;
-        if (active[idx] && idx !== s0 && idx !== s1) ss.push(slitherInit[i]);
-      }
+      for (let i = 0; i < cLen; i++) if (active[i]) cs.push(cluesInit[i]);
+      for (let i = 0; i < slitherInit.length; i++) if (active[cLen + i]) ss.push(slitherInit[i]);
       return { clues: cs, slither: ss };
+    };
+    const compileCurrent = () => {
+      const cur = extractActive();
+      return compileS(cur.clues, cur.slither);
     };
     const buildUnits = () => {
       const us = allUnits.filter((u) => active[u.idxs[0]]);
@@ -215,88 +198,49 @@ export function generateSlitherPuzzle({
       return shuffle(us, rand);
     };
     const canDrop = (u) => (u.isC ? nC - u.idxs.length >= minClues : nS - u.idxs.length >= minSlither);
-    const dropUnit = (u) => {
+    const applyDrop = (u) => {
       for (const idx of u.idxs) active[idx] = 0;
       if (u.isC) nC -= u.idxs.length; else nS -= u.idxs.length;
+      return () => {
+        for (const idx of u.idxs) active[idx] = 1;
+        if (u.isC) nC += u.idxs.length; else nS += u.idxs.length;
+      };
     };
 
     // Pass 0: ultra-fast propagation-only pruning
-    if (baseTight) {
-      for (const u of buildUnits()) {
-        if (Date.now() >= deadline) break;
-        if (!canDrop(u)) continue;
-        const { clues: tc, slither: ts } = extractActive(u.idxs);
-        if (solvedByPropagate(compileS(tc, ts))) dropUnit(u);
-      }
+    if (p0.baseTight) {
+      pruneRulePass(buildUnits(), { deadline, canAct: canDrop, applyAct: applyDrop, compileCurrent, mode: 'propagate' });
     }
 
     // Pass 1: sound human-rule pruning (capped on large boards; skip if full pool wasn't solved by fastUpto)
-    if (p0FastOk) {
+    if (p0.p0FastOk) {
       const p1Units = buildUnits();
-      const pass1Cap = N >= 200 ? 24 : p1Units.length;
-      for (let k = 0; k < p1Units.length && k < pass1Cap; k++) {
-        if (Date.now() >= deadline) break;
-        const u = p1Units[k];
-        if (!canDrop(u)) continue;
-        const { clues: tc, slither: ts } = extractActive(u.idxs);
-        if (solvedByRules(compileS(tc, ts), fastUpto).solved) dropUnit(u);
-      }
+      pruneRulePass(p1Units, {
+        deadline, canAct: canDrop, applyAct: applyDrop, compileCurrent,
+        mode: 'rules', fastUpto, cap: N >= 200 ? 24 : p1Units.length,
+      });
     }
 
     // Pass 2: exact uniqueness pruning + binary-search rollback to stay within effectiveMaxTier
-    let cachedRated = null;
-    let skipPass2 = beginnerOnly;
-    let r1Pre = null;
-    if (!skipPass2 && mediumOnly && Date.now() < deadline) {
-      const { clues: tc, slither: ts } = extractActive();
-      r1Pre = rate(compileS(tc, ts));
-      if (!r1Pre.solved || TIERS.indexOf(r1Pre.tier) >= 1) {
-        cachedRated = r1Pre;
-        skipPass2 = true;
-      }
-    }
-    if (!skipPass2 && Date.now() < deadline) {
-      const rem = buildUnits();
-      const maxStrips = N >= 225 && !wantUnsolved ? (deepStrip ? 8 : 4)
+    const { cachedRated } = pruneExactWithRollback({
+      buildPass2Actions: buildUnits,
+      deadline,
+      canAct: canDrop,
+      applyAct: applyDrop,
+      compileCurrent,
+      pruneNodeCap,
+      maxStrips: (rem) => (N >= 225 && !wantUnsolved ? (deepStrip ? 8 : 4)
         : deepStrip ? rem.length
         : (stripMode === 'medium' || targetTier === 'Medium') ? Math.max(2, Math.min(8, Math.ceil(rem.length * 0.30)))
-        : Math.max(3, Math.min(12, Math.ceil(rem.length * 0.50)));
-      const maxPass2Tries = N >= 200 && !wantUnsolved ? 40 : rem.length;
-      let stripped = 0, tried = 0;
-      const removed = [];
-      for (const u of rem) {
-        if (Date.now() >= deadline || stripped >= maxStrips || tried >= maxPass2Tries) break;
-        if (!canDrop(u)) continue;
-        tried++;
-        const { clues: tc, slither: ts } = extractActive(u.idxs);
-        const exact = solve(compileS(tc, ts), { limit: 2, maxNodes: pruneNodeCap });
-        if (exact.exceeded || exact.count !== 1) continue;
-        dropUnit(u);
-        removed.push(u.idxs);
-        stripped++;
-      }
-
-      const { clues: cNow, slither: sNow } = extractActive();
-      const rated = (removed.length === 0 && r1Pre) ? r1Pre : rate(compileS(cNow, sNow));
-      if (wantUnsolved || isWithin(rated)) {
-        cachedRated = rated;
-      } else if (removed.length > 0 && Date.now() < deadline) {
-        const { bestMid, bestRated } = binarySearchMaxWithin(
-          removed.length,
-          deadline,
-          (mid) => {
-            for (let j = mid; j < removed.length; j++) for (const idx of removed[j]) active[idx] = 1;
-            const { clues: cc, slither: cs } = extractActive();
-            for (let j = mid; j < removed.length; j++) for (const idx of removed[j]) active[idx] = 0;
-            return rate(compileS(cc, cs));
-          },
-          isWithin,
-          { initBest: 0, initRated: (r1Pre && isWithin(r1Pre)) ? r1Pre : null },
-        );
-        for (let j = bestMid; j < removed.length; j++) for (const idx of removed[j]) active[idx] = 1;
-        cachedRated = bestRated;
-      }
-    }
+        : Math.max(3, Math.min(12, Math.ceil(rem.length * 0.50)))),
+      maxTries: (rem) => (N >= 200 && !wantUnsolved ? 40 : rem.length),
+      wantUnsolved,
+      isWithin,
+      beginnerOnly,
+      mediumOnly,
+      effectiveMaxTier,
+      mediumPolicy: 'skipGe1',
+    });
 
     if (Date.now() >= deadline) break;
     const fin = extractActive();

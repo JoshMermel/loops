@@ -4,9 +4,10 @@ import { rate, solvedByRules, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
 import {
   shuffle, randomLoop, randomSymmetricLoop, allowedClues, allowedSlither, allowedMidloop, faceOrbitKeys,
   BEGINNER_UPTO, MEDIUM_UPTO, randomShapedLoop,
-  solvedByPropagate, checkHybridNecessity, binarySearchMaxWithin,
-  rateMatchesTarget, verifyUniqueSolution, attachPuzzleMeta,
+  checkFullPoolSolvable, pruneRulePass, pruneExactWithRollback,
+  checkHybridNecessity, rateMatchesTarget, verifyUniqueSolution, attachPuzzleMeta,
 } from './core.js';
+import { sampleCastleHybridTiles, hasInvalidCastleTile } from './castlewall.js';
 
 export const CORRAL_STYLES = new Set([
   'corral', 'corral-masyu', 'corral-slither', 'corral-midloop', 'corral-castle', 'corral-full',
@@ -129,81 +130,13 @@ export function generateCorralPuzzle({
     let castleInit = [];
 
     if (isCastle) {
-      const targetK = Math.max(5, Math.min(Math.floor(N * 0.18), Math.round(N * (0.10 + 0.05 * rand()))));
-      const maxBorder = Math.max(1, Math.floor(targetK * 0.28));
-      let nBorder = 0;
-      const grid = new Uint8Array(N);
-      const cand = [];
-      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) cand.push([r, c]);
-      shuffle(cand, rand);
-      const tilePts = [];
-      for (const [r, c] of cand) {
-        if (tilePts.length >= targetK) break;
-        if ((r === 0 || r === rows - 1) && (c === 0 || c === cols - 1)) continue;
-        const onB = isBorderCell(r, c);
-        if (onB && nBorder >= maxBorder) continue;
-        let orth = 0;
-        for (let d = 0; d < 4; d++) {
-          const nr = r + kDR[d], nc = c + kDC[d];
-          if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && grid[nr * cols + nc]) orth++;
-        }
-        if (orth > 1) continue;
-        grid[r * cols + c] = 1;
-        if (onB) nBorder++;
-        tilePts.push({ r, c });
-      }
-      if (tilePts.length < minCastle) continue;
-      empty = compile({ name: 'ekrcw', rows, cols, clues: [], voids: tilePts });
-      const res = randomShapedLoop(empty, rand, {
-        targetFill: 0.50 + 0.16 * rand(),
-        steps: Math.max(180, fr * fc * 26),
+      const sampled = sampleCastleHybridTiles(rows, cols, rand, {
+        minCastle, maxFrac: 0.18, baseFrac: 0.10, loopFill: 0.50, minLoopFrac: 0.45, name: 'ekrcw',
       });
-      if (!res.valid || res.loopCells < Math.max(12, Math.floor(empty.activeCount * 0.45))) continue;
-      edges = res.edges;
-      const isVoidExtAt = (r, c) => {
-        if (isBorderCell(r, c)) return true;
-        for (const [dr, dc] of [[-1, -1], [-1, 0], [0, -1], [0, 0]]) {
-          const rr = r + dr, cc = c + dc;
-          if (rr >= 0 && rr < fr && cc >= 0 && cc < fc && empty.faceExterior && empty.faceExterior[rr * fc + cc]) return true;
-        }
-        return false;
-      };
-      let badTile = false;
-      for (const v of tilePts) {
-        const isExt = isVoidExtAt(v.r, v.c);
-        let crossings = 0;
-        if (v.r < rows - 1) {
-          for (let cc = v.c + 1; cc < cols; cc++) {
-            const ex = 2 * (v.r * cols + cc) + 1;
-            if (empty.edgeA[ex] >= 0 && edges[ex] === E_ON) crossings++;
-          }
-        }
-        const wall = (crossings & 1) === 1 ? 'W' : 'B';
-        const cands = [];
-        for (let d = 0; d < 4; d++) {
-          let len = 0, cnt = 0, rr = v.r + kDR[d], cc = v.c + kDC[d];
-          while (rr >= 0 && rr < rows && cc >= 0 && cc < cols) {
-            const nr = rr + kDR[d], nc = cc + kDC[d];
-            if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) break;
-            const ex = empty.ed[(rr * cols + cc) * 4 + d];
-            if (ex >= 0) { len++; if (edges[ex] === E_ON) cnt++; }
-            rr = nr; cc = nc;
-          }
-          if (len >= 1) cands.push({ dir: dirList[d], n: cnt, len });
-        }
-        if (!cands.length) {
-          if (isExt) { badTile = true; break; }
-          castleInit.push({ r: v.r, c: v.c, wall, dir: '', n: -1, isExt });
-        } else {
-          const weighted = cands.map((cd) => ({ cd, w: (cd.len >= 2 ? 2 : 0.6) * (cd.n > 0 ? 2.5 : 1) * (0.5 + rand()) }));
-          weighted.sort((a, b) => b.w - a.w);
-          const pick = weighted[0].cd;
-          castleInit.push({ r: v.r, c: v.c, wall, dir: pick.dir, n: pick.n, isExt });
-        }
-      }
-      if (badTile) continue;
-      castleInit.sort((a, b) => (a.r * cols + a.c) - (b.r * cols + b.c));
-      if (castleInit.length < minCastle) continue;
+      if (!sampled) continue;
+      empty = sampled.empty;
+      edges = sampled.edges;
+      castleInit = sampled.castleInit;
     } else if (isFull) {
       const sample = solve(empty, { limit: 1, maxNodes: 4000, rng: rand });
       if (sample.count === 0) continue;
@@ -266,30 +199,10 @@ export function generateCorralPuzzle({
     const toRawCw = (list) => list.map(({ r, c, wall, dir, n }) => ({ r, c, wall, dir, n }));
 
     const P0 = compileK(corralInit, cluesInit, slitherInit, midInit, toRawCw(castleInit));
-    let baseTight = false, p0FastOk = false, provedSol = null;
-    if (beginnerOnly) {
-      const rBeg = solvedByRules(P0, BEGINNER_UPTO);
-      if (!rBeg.solved) continue;
-      p0FastOk = true;
-      provedSol = rBeg.state;
-    } else {
-      baseTight = solvedByPropagate(P0);
-      if (baseTight) {
-        p0FastOk = true;
-      } else {
-        const rFast = solvedByRules(P0, fastUpto);
-        if (rFast.solved) { p0FastOk = true; provedSol = rFast.state; }
-      }
-      if (!p0FastOk) {
-        const ex = solve(P0, { limit: 2, maxNodes: pruneNodeCap });
-        if (ex.exceeded || ex.count !== 1) continue;
-        provedSol = ex.solutions[0];
-        if (mediumOnly) {
-          const r0 = rate(P0);
-          if (!r0.solved || TIERS.indexOf(r0.tier) > 1) continue;
-        }
-      }
-    }
+    const p0 = checkFullPoolSolvable(P0, {
+      beginnerOnly, mediumOnly, fastUpto, pruneNodeCap, skipPropagateForBeginner: true,
+    });
+    if (!p0.ok) continue;
 
     const krAct = new Uint8Array(corralInit.length).fill(1);
     const clAct = new Uint8Array(cluesInit.length).fill(1);
@@ -431,105 +344,46 @@ export function generateCorralPuzzle({
       return () => {};
     };
 
-    if (baseTight && !beginnerOnly) {
-      for (const a of buildActions()) {
-        if (Date.now() >= deadline) break;
-        if (!canAct(a)) continue;
-        const undo = applyAct(a);
-        const cur = extract();
-        if (!solvedByPropagate(compileK(cur.corral, cur.clues, cur.slither, cur.midloop, cur.castle))) undo();
-        else provedSol = null;
-      }
-    }
-
-    if (p0FastOk) {
-      for (const a of buildActions()) {
-        if (Date.now() >= deadline) break;
-        if (!canAct(a)) continue;
-        const undo = applyAct(a);
-        const cur = extract();
-        const r = solvedByRules(compileK(cur.corral, cur.clues, cur.slither, cur.midloop, cur.castle), fastUpto);
-        if (!r.solved) undo();
-        else provedSol = r.state;
-      }
-    }
-
-    let cachedRated = null;
-    let skipPass2 = beginnerOnly;
-    let r1Pre = null;
-    let pass2Failed = false;
-    if (!skipPass2 && mediumOnly && Date.now() < deadline) {
+    const compileCurrent = () => {
       const cur = extract();
-      r1Pre = rate(compileK(cur.corral, cur.clues, cur.slither, cur.midloop, cur.castle));
-      if (!r1Pre.solved || TIERS.indexOf(r1Pre.tier) > effectiveMaxTier) {
-        pass2Failed = true;
-        skipPass2 = true;
-      }
+      return compileK(cur.corral, cur.clues, cur.slither, cur.midloop, cur.castle);
+    };
+    let provedSol = p0.provedSol;
+    if (p0.baseTight && !beginnerOnly) {
+      ({ provedSol } = pruneRulePass(buildActions(), {
+        deadline, canAct, applyAct, compileCurrent, mode: 'propagate', initProvedSol: provedSol,
+      }));
     }
-    if (!skipPass2 && Date.now() < deadline) {
-      const rem = buildActions();
-      const alreadyMed = Boolean(mediumOnly && r1Pre && TIERS.indexOf(r1Pre.tier) === 1);
-      const maxStrips = alreadyMed
-        ? Math.min(rem.length, 6)
-        : N >= 144 ? (deepStrip ? 20 : 10)
-          : deepStrip ? rem.length
-            : (stripMode === 'medium' || targetTier === 'Medium') ? Math.max(4, Math.min(12, Math.ceil(rem.length * 0.40)))
-              : Math.max(4, Math.min(14, Math.ceil(rem.length * 0.55)));
-      const maxPass2Tries = N >= 144 ? Math.min(rem.length, 50) : rem.length;
-      const pass2Log = [];
-      let tried = 0;
-      for (const a of rem) {
-        if (Date.now() >= deadline || pass2Log.length >= maxStrips || tried >= maxPass2Tries) break;
-        if (!canAct(a)) continue;
-        tried++;
-        const undo = applyAct(a);
-        const cur = extract();
-        const exact = solve(compileK(cur.corral, cur.clues, cur.slither, cur.midloop, cur.castle), { limit: 2, maxNodes: pruneNodeCap });
-        if (exact.exceeded || exact.count !== 1) { undo(); continue; }
-        pass2Log.push({ act: a, undo, sol: exact.solutions[0] });
-        provedSol = exact.solutions[0];
-      }
 
-      const cur = extract();
-      const rated = (pass2Log.length === 0 && r1Pre) ? r1Pre : rate(compileK(cur.corral, cur.clues, cur.slither, cur.midloop, cur.castle));
-      if (wantUnsolved || isWithin(rated)) {
-        cachedRated = rated;
-      } else if (pass2Log.length > 0 && Date.now() < deadline) {
-        let cursor = pass2Log.length;
-        const setCursor = (target) => {
-          while (cursor > target) { cursor--; pass2Log[cursor].undo(); }
-          while (cursor < target) { pass2Log[cursor].undo = applyAct(pass2Log[cursor].act); cursor++; }
-        };
-        let bestK = -1, bestRated = null;
-        if (r1Pre && isWithin(r1Pre)) { bestK = 0; bestRated = r1Pre; }
-        else {
-          setCursor(0);
-          const cc0 = extract();
-          const r0 = rate(compileK(cc0.corral, cc0.clues, cc0.slither, cc0.midloop, cc0.castle));
-          if (isWithin(r0)) { bestK = 0; bestRated = r0; }
-          else { pass2Failed = true; }
-        }
-        if (!pass2Failed) {
-          const { bestMid, bestRated: bsRated } = binarySearchMaxWithin(
-            pass2Log.length,
-            deadline,
-            (mid) => {
-              setCursor(mid);
-              const cc = extract();
-              return rate(compileK(cc.corral, cc.clues, cc.slither, cc.midloop, cc.castle));
-            },
-            isWithin,
-            { initBest: bestK, initRated: bestRated },
-          );
-          bestK = bestMid;
-          setCursor(bestK);
-          provedSol = bestK > 0 ? pass2Log[bestK - 1].sol : null;
-          cachedRated = bsRated;
-        }
-      } else {
-        pass2Failed = true;
-      }
+    if (p0.p0FastOk) {
+      ({ provedSol } = pruneRulePass(buildActions(), {
+        deadline, canAct, applyAct, compileCurrent, mode: 'rules', fastUpto, initProvedSol: provedSol,
+      }));
     }
+
+    const { cachedRated, provedSol: p2Sol, failed: pass2Failed } = pruneExactWithRollback({
+      buildPass2Actions: buildActions,
+      deadline,
+      canAct,
+      applyAct,
+      compileCurrent,
+      pruneNodeCap,
+      maxStrips: (rem) => (N >= 144 ? (deepStrip ? 20 : 10)
+        : deepStrip ? rem.length
+          : (stripMode === 'medium' || targetTier === 'Medium') ? Math.max(4, Math.min(12, Math.ceil(rem.length * 0.40)))
+            : Math.max(4, Math.min(14, Math.ceil(rem.length * 0.55)))),
+      maxTries: (rem) => (N >= 144 ? Math.min(rem.length, 50) : rem.length),
+      wantUnsolved,
+      isWithin,
+      beginnerOnly,
+      mediumOnly,
+      effectiveMaxTier,
+      mediumPolicy: 'capMed',
+      capMedLimit: 6,
+      checkK0: true,
+      initProvedSol: provedSol,
+    });
+    provedSol = p2Sol;
 
     if (pass2Failed || Date.now() >= deadline) continue;
     const fin = extract();
@@ -569,7 +423,7 @@ export function generateCorralPuzzle({
     }
 
     const P = compileK(fin.corral, fin.clues, fin.slither, fin.midloop, fin.castle);
-    if (isCastle && P.castle.some((cw) => (cw.wall === 'G' && (!cw.dir || cw.isExterior)) || (cw.wall === 'B' && !cw.dir && cw.isExterior) || (cw.wall === 'W' && cw.isExterior))) continue;
+    if (isCastle && hasInvalidCastleTile(P)) continue;
 
     const rated = cachedRated || rate(P);
     if (!rateMatchesTarget(rated, { wantUnsolved, allowUnsolved, maxTierIdx, targetTier })) continue;

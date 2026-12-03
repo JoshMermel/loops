@@ -248,7 +248,7 @@ svg [hidden] { display: none; }
 }
 .help-fig .hr-num.bad { fill: var(--clue-bad); }
 
-/* Masyu circles (pearls) & Mid-loop dots */
+/* Masyu circles & Mid-loop dots */
 :is(#board, .help-fig) .circle-white-fill { fill: var(--circle-white-fill); pointer-events: none; }
 :is(#board, .help-fig) .circle-white-ring { fill: none; stroke: var(--clue-ink); stroke-width: 2.6; pointer-events: none; }
 :is(#board, .help-fig) .circle-white-ring.bad { stroke: var(--clue-bad); stroke-width: 3.1; }

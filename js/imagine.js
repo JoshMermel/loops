@@ -8,6 +8,7 @@ import {
   NONE, WHITE, BLACK, GRAY, UNKNOWN, OFF, LOOP, E_UNKNOWN, E_ON, E_OFF,
   cloneState, propagate, lastPropChanges,
 } from './logic.js';
+import { onCount, availCount, applySets, areaContradiction } from './topology.js';
 import {
   isSlitherSatisfied, isSlitherEdge, firstUnsatisfiedSlitherOnClose,
   findEasySlitherStep, slitherContradiction,
@@ -135,43 +136,6 @@ const MAX_CAND = 10;
 const MAX_STEPS = 24;
 const AREA_STEPS = 10;
 
-let fullContradiction = () => false;
-export const setFullContradiction = (fn) => { fullContradiction = fn; };
-
-const onCount = (P, st, i) => {
-  const ed = P.ed, e = st.e, i4 = i * 4;
-  let n = 0;
-  let x = ed[i4]; if (x >= 0 && e[x] === E_ON) n++;
-  x = ed[i4 + 1]; if (x >= 0 && e[x] === E_ON) n++;
-  x = ed[i4 + 2]; if (x >= 0 && e[x] === E_ON) n++;
-  x = ed[i4 + 3]; if (x >= 0 && e[x] === E_ON) n++;
-  return n;
-};
-
-const availCount = (P, st, i) => {
-  const ed = P.ed, nb = P.nb, e = st.e, cell = st.cell, i4 = i * 4;
-  let n = 0;
-  for (let d = 0; d < 4; d++) {
-    const x = ed[i4 + d];
-    if (x < 0) continue;
-    const ev = e[x];
-    if (ev === E_OFF) continue;
-    const j = nb[i4 + d];
-    if (cell[j] === OFF) continue;
-    if (ev !== E_ON) {
-      const j4 = j * 4;
-      let jon = 0;
-      let y = ed[j4]; if (y >= 0 && e[y] === E_ON) jon++;
-      y = ed[j4 + 1]; if (y >= 0 && e[y] === E_ON) jon++;
-      y = ed[j4 + 2]; if (y >= 0 && e[y] === E_ON) jon++;
-      y = ed[j4 + 3]; if (y >= 0 && e[y] === E_ON) jon++;
-      if (jon >= 2) continue;
-    }
-    n++;
-  }
-  return n;
-};
-
 let scratchOnc = new Int8Array(0);
 
 const insertSortNum = (arr) => {
@@ -181,22 +145,6 @@ const insertSortNum = (arr) => {
     while (j >= 0 && arr[j] > v) { arr[j + 1] = arr[j]; j--; }
     arr[j + 1] = v;
   }
-};
-
-const applySets = (st, sets) => {
-  for (const [kind, idx, v] of sets) {
-    if (kind === 'g') {
-      if (st.clue[idx] === v) continue;
-      if (st.clue[idx] !== GRAY) return false;
-      st.clue[idx] = v;
-      continue;
-    }
-    const arr = kind === 'c' ? st.cell : st.e;
-    if (arr[idx] === v) continue;
-    if (arr[idx] !== 0) return false;
-    arr[idx] = v;
-  }
-  return true;
 };
 
 let scratchParent = new Int16Array(0);
@@ -1065,7 +1013,7 @@ function runHypothesis(P, baseState, edge, val, {
     if (c0) return { broke: c0, area: false, steps: [], state: st };
     // Direct 0-step area contradictions belong to dedicated rules (chokepoint / parityPocket / chokepointArea / parityForces),
     // never hijacked by imagine or wrapped in spurious extra easy steps.
-    if (checkArea && fullContradiction(P, st, true)) return { broke: null, area: false, steps: [], state: st };
+    if (checkArea && areaContradiction(P, st)) return { broke: null, area: false, steps: [], state: st };
 
     const steps = [];
     const touched = [];
@@ -1101,7 +1049,7 @@ function runHypothesis(P, baseState, edge, val, {
       if (scoped) sortScope();
       const c = easyContradiction(P, st, scope);
       if (c) return { broke: c, area: false, steps, state: st };
-      if (checkArea && steps.length <= AREA_STEPS && fullContradiction(P, st, true)) {
+      if (checkArea && steps.length <= AREA_STEPS && areaContradiction(P, st)) {
         return { broke: { kind: 'area' }, area: true, steps, state: st };
       }
     }
@@ -1298,7 +1246,7 @@ function candidateEdges(P, st, frontierOnly = false) {
  * Search for the cheapest "imagine a segment ON or OFF" contradiction in `st`.
  * Uses `propagate()` as an exact O(1)-allocation superset pre-filter:
  *   - If `propagate(P, st + [x=val])` succeeds, no sequence of easy rules can contradict.
- *   - Because oddOpenEnds and chokepointCheck are monotone, `fullContradiction` on the propagated
+ *   - Because oddOpenEnds and chokepointCheck are monotone, `areaContradiction` on the propagated
  *     fixed point is also an exact pre-filter for area contradictions.
  * Optional `costCap`: skip candidates that cannot beat `costCap` (strictly `< costCap`).
  * Optional `stepCache`: reuses frontier pass across `costCap` escalations within the same `nextSteps` call.
@@ -1420,7 +1368,7 @@ export function bestImagine(P, st, { costCap = Infinity, without = null, stepCac
 
   if (!ic.graysDone) {
     ic.graysDone = true;
-    // Also test imagining each unresolved gray pearl as WHITE or BLACK (natural human technique for Gray Masyu!)
+    // Also test imagining each unresolved gray circle as WHITE or BLACK (natural human technique for Gray Masyu!)
     for (let gi = 0; gi < unresolvedGrays.length; gi++) {
       const gc = unresolvedGrays[gi];
       for (const hypColor of [WHITE, BLACK]) {
@@ -1487,7 +1435,7 @@ export function bestImagine(P, st, { costCap = Infinity, without = null, stepCac
       stProp.cell.set(baseCell);
       stProp.e.set(baseE);
       stProp.cycle = baseCycle;
-      ic.baseHasArea = Boolean(fullContradiction(P, stProp, true));
+      ic.baseHasArea = areaContradiction(P, stProp);
     }
     for (let ei = 0; ei < edges.length; ei++) {
       const x = edges[ei];
@@ -1510,7 +1458,7 @@ export function bestImagine(P, st, { costCap = Infinity, without = null, stepCac
           stProp.e[x] = val;
           // skipEasy=true when propagate succeeded (already guaranteed no easy contradiction);
           // if propagate contradicted beyond MAX_STEPS, still check for a shorter <=AREA_STEPS area hit
-          mayHit = !propTrial(x) || fullContradiction(P, stProp, true);
+          mayHit = !propTrial(x) || areaContradiction(P, stProp);
         }
         if (mayHit) {
           const r = runHypothesis(P, st, x, val, { maxSteps: AREA_STEPS, checkArea: true });
@@ -1530,7 +1478,7 @@ export function bestImagine(P, st, { costCap = Infinity, without = null, stepCac
         stProp.clue.set(st.clue);
         stProp.cycle = st.cycle;
         stProp.clue[gc] = hypColor;
-        if (!propagate(P, stProp) || fullContradiction(P, stProp, true)) {
+        if (!propagate(P, stProp) || areaContradiction(P, stProp)) {
           const r = runHypothesis(P, st, -1, hypColor, { maxSteps: AREA_STEPS, checkArea: true, grayCell: gc });
           if (r.broke && r.area) {
             areaHits.push({ edge: -1, grayCell: gc, hyp: hypColor, rawSteps: r.steps, rawBroke: r.broke, area: true });

@@ -5,10 +5,12 @@ import {
   shuffle, randomLoop, randomSymmetricLoop, randomShapedLoop, swissCheeseVoids,
   allowedClues, allowedSlither, allowedMidloop, faceOrbitKeys,
   BEGINNER_UPTO, MEDIUM_UPTO,
-  solvedByPropagate, checkHybridNecessity, binarySearchMaxWithin, rateMatchesTarget,
+  checkFullPoolSolvable, pruneRulePass, pruneExactWithRollback,
+  checkHybridNecessity, rateMatchesTarget,
   verifyUniqueSolution, attachPuzzleMeta,
 } from './core.js';
 import { allowedCorral } from './corral.js';
+import { sampleCastleHybridTiles, hasInvalidCastleTile } from './castlewall.js';
 
 export const MYOPIA_STYLES = new Set([
   'myopia', 'myopia-1arrow', 'myopia-ties', 'myopia-swiss',
@@ -150,79 +152,13 @@ export function generateMyopiaPuzzle({
       if (!res.valid || res.loopCells < Math.max(12, Math.floor(empty.activeCount * 0.42))) continue;
       edges = res.edges;
     } else if (isCastle) {
-      const targetK = Math.max(5, Math.min(Math.floor(N * 0.16), Math.round(N * (0.09 + 0.05 * rand()))));
-      const maxBorder = Math.max(1, Math.floor(targetK * 0.28));
-      let nBorder = 0;
-      const grid = new Uint8Array(N);
-      const cand = [];
-      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) cand.push([r, c]);
-      shuffle(cand, rand);
-      const tilePts = [];
-      for (const [r, c] of cand) {
-        if (tilePts.length >= targetK) break;
-        if ((r === 0 || r === rows - 1) && (c === 0 || c === cols - 1)) continue;
-        const onB = isBorderCell(r, c);
-        if (onB && nBorder >= maxBorder) continue;
-        let orth = 0;
-        for (let d = 0; d < 4; d++) {
-          const nr = r + kDR[d], nc = c + kDC[d];
-          if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && grid[nr * cols + nc]) orth++;
-        }
-        if (orth > 1) continue;
-        grid[r * cols + c] = 1;
-        if (onB) nBorder++;
-        tilePts.push({ r, c });
-      }
-      if (tilePts.length < minCastle) continue;
-      empty = compile({ name: 'emycw', rows, cols, clues: [], voids: tilePts });
-      const res = randomShapedLoop(empty, rand, {
-        targetFill: 0.48 + 0.16 * rand(),
-        steps: Math.max(180, fr * fc * 26),
+      const sampled = sampleCastleHybridTiles(rows, cols, rand, {
+        minCastle, maxFrac: 0.16, baseFrac: 0.09, loopFill: 0.48, minLoopFrac: 0.44, name: 'emycw',
       });
-      if (!res.valid || res.loopCells < Math.max(12, Math.floor(empty.activeCount * 0.44))) continue;
-      edges = res.edges;
-      const isVoidExtAt = (r, c) => {
-        if (isBorderCell(r, c)) return true;
-        for (const [dr, dc] of [[-1, -1], [-1, 0], [0, -1], [0, 0]]) {
-          const rr = r + dr, cc = c + dc;
-          if (rr >= 0 && rr < fr && cc >= 0 && cc < fc && empty.faceExterior && empty.faceExterior[rr * fc + cc]) return true;
-        }
-        return false;
-      };
-      let badTile = false;
-      for (const v of tilePts) {
-        const isExt = isVoidExtAt(v.r, v.c);
-        let crossings = 0;
-        if (v.r < rows - 1) {
-          for (let cc = v.c + 1; cc < cols; cc++) {
-            const ex = 2 * (v.r * cols + cc) + 1;
-            if (empty.edgeA[ex] >= 0 && edges[ex] === E_ON) crossings++;
-          }
-        }
-        const wall = (crossings & 1) === 1 ? 'W' : 'B';
-        const cands = [];
-        for (let d = 0; d < 4; d++) {
-          let len = 0, cnt = 0, rr = v.r + kDR[d], cc = v.c + kDC[d];
-          while (rr >= 0 && rr < rows && cc >= 0 && cc < cols) {
-            const nr = rr + kDR[d], nc = cc + kDC[d];
-            if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) break;
-            const ex = empty.ed[(rr * cols + cc) * 4 + d];
-            if (ex >= 0) { len++; if (edges[ex] === E_ON) cnt++; }
-            rr = nr; cc = nc;
-          }
-          if (len >= 1) cands.push({ dir: dirList[d], n: cnt, len });
-        }
-        if (!cands.length) {
-          if (isExt) { badTile = true; break; }
-          castleInit.push({ r: v.r, c: v.c, wall, dir: '', n: -1, isExt });
-        } else {
-          const weighted = cands.map((cd) => ({ cd, w: (cd.len >= 2 ? 2 : 0.6) * (cd.n > 0 ? 2.5 : 1) * (0.5 + rand()) }));
-          weighted.sort((a, b) => b.w - a.w);
-          const pick = weighted[0].cd;
-          castleInit.push({ r: v.r, c: v.c, wall, dir: pick.dir, n: pick.n, isExt });
-        }
-      }
-      if (badTile || castleInit.length < minCastle) continue;
+      if (!sampled) continue;
+      empty = sampled.empty;
+      edges = sampled.edges;
+      castleInit = sampled.castleInit;
     } else if (isFull) {
       const sample = solve(empty, { limit: 1, maxNodes: 4000, rng: rand });
       if (sample.count === 0) continue;
@@ -350,78 +286,71 @@ export function generateMyopiaPuzzle({
       .sort((a, b) => a.key - b.key)
       .map((x) => x.entry);
 
-    let current = orderForPrune(items);
-    const Pfull = compileList(current);
-    const baseTight = solvedByPropagate(Pfull);
-    if (!baseTight) {
-      if (beginnerOnly && !solvedByRules(Pfull, BEGINNER_UPTO).solved) continue;
-      if (!beginnerOnly) {
-        const chk = solve(Pfull, { limit: 2, maxNodes: pruneNodeCap });
-        if (chk.exceeded || chk.count !== 1) continue;
-      }
-    }
+    const orderedItems = orderForPrune(items);
+    const p0 = checkFullPoolSolvable(compileList(orderedItems), {
+      beginnerOnly, mediumOnly, fastUpto, pruneNodeCap,
+    });
+    if (!p0.ok) continue;
+
+    // Mask-based pruning over orderedItems (preserves exact order & zero-alloc rollback)
+    const active = new Uint8Array(orderedItems.length).fill(1);
+    const compileCurrent = () => {
+      const cur = [];
+      for (let i = 0; i < orderedItems.length; i++) if (active[i]) cur.push(orderedItems[i]);
+      const f = extractFrom(cur);
+      return compileM(f.my, f.cl, f.sl, f.ml, f.cw, f.kr);
+    };
+    const canDropIdx = (idx) => canDropItem(orderedItems[idx]);
+    const applyDropIdx = (idx) => {
+      active[idx] = 0;
+      const w = itemWeight(orderedItems[idx]);
+      kindCounts[orderedItems[idx].kind] -= w;
+      return () => {
+        active[idx] = 1;
+        kindCounts[orderedItems[idx].kind] += w;
+      };
+    };
+    const buildActiveIdxs = (reOrder) => {
+      const rem = [];
+      for (let i = 0; i < orderedItems.length; i++) if (active[i]) rem.push(i);
+      if (!reOrder) { rem.reverse(); return rem; }
+      const ordered = orderForPrune(rem.map((idx) => ({ ...orderedItems[idx], _idx: idx })));
+      return ordered.map((x) => x._idx).reverse();
+    };
 
     // Pass 0: propagation-only pruning
-    if (baseTight) {
-      for (let i = current.length - 1; i >= 0 && Date.now() < deadline; i--) {
-        const it = current[i];
-        if (!canDropItem(it)) continue;
-        if (solvedByPropagate(compileList(current, i))) {
-          current.splice(i, 1);
-          kindCounts[it.kind] -= itemWeight(it);
-        }
-      }
+    if (p0.baseTight) {
+      pruneRulePass(buildActiveIdxs(false), {
+        deadline, canAct: canDropIdx, applyAct: applyDropIdx, compileCurrent, mode: 'propagate',
+      });
     }
 
     // Pass 1: sound human-rule pruning
-    current = orderForPrune(current);
-    for (let i = current.length - 1; i >= 0 && Date.now() < deadline; i--) {
-      const it = current[i];
-      if (!canDropItem(it)) continue;
-      if (solvedByRules(compileList(current, i), fastUpto).solved) {
-        current.splice(i, 1);
-        kindCounts[it.kind] -= itemWeight(it);
-      }
-    }
+    pruneRulePass(buildActiveIdxs(true), {
+      deadline, canAct: canDropIdx, applyAct: applyDropIdx, compileCurrent, mode: 'rules', fastUpto,
+    });
 
     // Pass 2: exact-search pruning + binary search back to effectiveMaxTier
-    let cachedRated = null;
-    let skipPass2 = beginnerOnly;
-    if (!skipPass2 && mediumOnly && Date.now() < deadline) {
-      const r1 = rate(compileList(current));
-      if (!r1.solved || TIERS.indexOf(r1.tier) >= 1) { cachedRated = r1; skipPass2 = true; }
-    }
-    if (!skipPass2 && Date.now() < deadline) {
-      current = orderForPrune(current);
-      const maxStrips = deepStrip ? current.length : Math.max(2, Math.min(8, Math.ceil(current.length * 0.45)));
-      const removed = [];
-      for (let i = current.length - 1; i >= 0 && Date.now() < deadline && removed.length < maxStrips; i--) {
-        const it = current[i];
-        if (!canDropItem(it)) continue;
-        const ex = solve(compileList(current, i), { limit: 2, maxNodes: pruneNodeCap });
-        if (ex.exceeded || ex.count !== 1) continue;
-        removed.push(it);
-        current.splice(i, 1);
-        kindCounts[it.kind] -= itemWeight(it);
-      }
-      const rated = rate(compileList(current));
-      if (wantUnsolved || isWithin(rated)) {
-        cachedRated = rated;
-      } else if (removed.length > 0 && Date.now() < deadline) {
-        const base = current;
-        const { bestMid, bestRated: bestR } = binarySearchMaxWithin(
-          removed.length,
-          deadline,
-          (mid) => rate(compileList(base.concat(removed.slice(mid)))),
-          isWithin,
-        );
-        current = base.concat(removed.slice(bestMid));
-        cachedRated = bestR;
-      }
-    }
+    const { cachedRated } = pruneExactWithRollback({
+      buildPass2Actions: () => buildActiveIdxs(true),
+      deadline,
+      canAct: canDropIdx,
+      applyAct: applyDropIdx,
+      compileCurrent,
+      pruneNodeCap,
+      maxStrips: (rem) => (deepStrip ? rem.length : Math.max(2, Math.min(8, Math.ceil(rem.length * 0.45)))),
+      wantUnsolved,
+      isWithin,
+      beginnerOnly,
+      mediumOnly,
+      effectiveMaxTier,
+      mediumPolicy: 'skipGe1',
+    });
 
     if (Date.now() >= deadline) break;
-    const fin = extractFrom(current);
+    const activeFinal = [];
+    for (let i = 0; i < orderedItems.length; i++) if (active[i]) activeFinal.push(orderedItems[i]);
+    const fin = extractFrom(activeFinal);
     if (fin.my.length < minMyopia) continue;
     // Ensure genuine distance variety on pure 8x8+ Myopia (mix of both d*=1 and d*>=2, never all d*=1 or all d*>=2)
     if (!isHybrid && !isFull && !isOneArrow && !isTies && !symLayout && rows >= 8 && cols >= 8) {
@@ -459,7 +388,7 @@ export function generateMyopiaPuzzle({
     }
 
     const P = compileM(fin.my, fin.cl, fin.sl, fin.ml, fin.cw, fin.kr);
-    if (isCastle && P.castle.some((cw) => (cw.wall === 'G' && (!cw.dir || cw.isExterior)) || (cw.wall === 'B' && !cw.dir && cw.isExterior) || (cw.wall === 'W' && cw.isExterior))) continue;
+    if (isCastle && hasInvalidCastleTile(P)) continue;
 
     const rated = cachedRated || rate(P);
     if (!rateMatchesTarget(rated, { wantUnsolved, allowUnsolved, maxTierIdx, targetTier })) continue;

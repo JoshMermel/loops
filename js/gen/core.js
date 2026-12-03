@@ -4,7 +4,7 @@ import {
   compile, propagate, initialState, cloneState, solve, isSolved, encodeSolution, WHITE, BLACK, GRAY, E_ON, E_OFF, E_UNKNOWN,
 } from '../logic.js';
 import { VARIANTS_CANONICAL } from '../variants/index.js';
-import { RULES, TIERS } from '../rating.js';
+import { RULES, TIERS, rate, solvedByRules } from '../rating.js';
 
 /** Deterministic PRNG (Mulberry32). */
 export function makeRng(seed = 1) {
@@ -1141,4 +1141,155 @@ export function attachPuzzleMeta(P, sol, rated) {
   P.tier = rated.tier;
   P.score = rated.score;
   return P;
+}
+
+/**
+ * Shared P0 full-pool solvability precheck across puzzle generators.
+ * Returns `{ ok, baseTight, p0FastOk, provedSol }`.
+ */
+export function checkFullPoolSolvable(P0, {
+  beginnerOnly, mediumOnly, fastUpto, pruneNodeCap, skipPropagateForBeginner = false,
+}) {
+  if (beginnerOnly) {
+    if (!skipPropagateForBeginner && solvedByPropagate(P0)) {
+      return { ok: true, baseTight: true, p0FastOk: true, provedSol: null };
+    }
+    const rBeg = solvedByRules(P0, BEGINNER_UPTO);
+    return rBeg.solved
+      ? { ok: true, baseTight: false, p0FastOk: true, provedSol: rBeg.state }
+      : { ok: false, baseTight: false, p0FastOk: false, provedSol: null };
+  }
+  const baseTight = solvedByPropagate(P0);
+  if (baseTight) return { ok: true, baseTight: true, p0FastOk: true, provedSol: null };
+  const rFast = solvedByRules(P0, fastUpto);
+  if (rFast.solved) return { ok: true, baseTight: false, p0FastOk: true, provedSol: rFast.state };
+  const ex = solve(P0, { limit: 2, maxNodes: pruneNodeCap });
+  if (ex.exceeded || ex.count !== 1) {
+    return { ok: false, baseTight: false, p0FastOk: false, provedSol: null };
+  }
+  if (mediumOnly) {
+    const r0 = rate(P0);
+    if (!r0.solved || TIERS.indexOf(r0.tier) > 1) {
+      return { ok: false, baseTight: false, p0FastOk: false, provedSol: null };
+    }
+  }
+  return { ok: true, baseTight: false, p0FastOk: false, provedSol: ex.solutions[0] };
+}
+
+/**
+ * Greedy Pass 0 (`mode: 'propagate'`) or Pass 1 (`mode: 'rules'`) stripping loop.
+ * Returns `{ provedSol }` (updated whenever a drop succeeds).
+ */
+export function pruneRulePass(actions, {
+  deadline, canAct, applyAct, compileCurrent, mode, fastUpto, cap = Infinity, initProvedSol = null,
+}) {
+  let provedSol = initProvedSol;
+  let count = 0;
+  for (const a of actions) {
+    if (Date.now() >= deadline || count >= cap) break;
+    count++;
+    if (!canAct(a)) continue;
+    const undo = applyAct(a);
+    const P = compileCurrent();
+    if (mode === 'propagate') {
+      if (!solvedByPropagate(P)) undo();
+      else provedSol = null;
+    } else {
+      const r = solvedByRules(P, fastUpto);
+      if (!r.solved) undo();
+      else provedSol = r.state;
+    }
+  }
+  return { provedSol };
+}
+
+/**
+ * Shared Pass 2 exact uniqueness stripping + `binarySearchMaxWithin` LIFO rollback.
+ * Returns `{ cachedRated, provedSol, failed }`.
+ */
+export function pruneExactWithRollback({
+  buildPass2Actions, deadline, canAct, applyAct, compileCurrent, pruneNodeCap,
+  maxStrips, maxTries = Infinity, wantUnsolved, isWithin, beginnerOnly, mediumOnly,
+  effectiveMaxTier, mediumPolicy = 'skipGe1', capMedLimit = 6, capMedActions = null,
+  checkK0 = false, initProvedSol = null,
+}) {
+  let cachedRated = null;
+  let provedSol = initProvedSol;
+  let skipPass2 = beginnerOnly;
+  let r1Pre = null;
+
+  if (!skipPass2 && mediumOnly && Date.now() < deadline) {
+    r1Pre = rate(compileCurrent());
+    const tierIdx = TIERS.indexOf(r1Pre.tier);
+    if (mediumPolicy === 'capMed') {
+      if (!r1Pre.solved || tierIdx > effectiveMaxTier) {
+        return { cachedRated: null, provedSol, failed: true };
+      }
+    } else if (mediumPolicy === 'skipEqMed') {
+      if (r1Pre.solved && r1Pre.tier === 'Medium') {
+        cachedRated = r1Pre;
+        skipPass2 = true;
+      }
+    } else {
+      if (!r1Pre.solved || tierIdx >= 1) {
+        cachedRated = r1Pre;
+        skipPass2 = true;
+      }
+    }
+  }
+
+  if (skipPass2 || Date.now() >= deadline) {
+    return { cachedRated, provedSol, failed: false };
+  }
+
+  const alreadyMed = Boolean(mediumPolicy === 'capMed' && mediumOnly && r1Pre && TIERS.indexOf(r1Pre.tier) === 1);
+  const rem = alreadyMed && capMedActions ? capMedActions() : buildPass2Actions();
+  const limit = alreadyMed ? Math.min(rem.length, capMedLimit) : (typeof maxStrips === 'function' ? maxStrips(rem) : maxStrips);
+  const tryCap = typeof maxTries === 'function' ? maxTries(rem) : maxTries;
+
+  const pass2Log = [];
+  let tried = 0;
+  for (const a of rem) {
+    if (Date.now() >= deadline || pass2Log.length >= limit || tried >= tryCap) break;
+    if (!canAct(a)) continue;
+    tried++;
+    const undo = applyAct(a);
+    const exact = solve(compileCurrent(), { limit: 2, maxNodes: pruneNodeCap });
+    if (exact.exceeded || exact.count !== 1) { undo(); continue; }
+    pass2Log.push({ act: a, undo, sol: exact.solutions[0] });
+    provedSol = exact.solutions[0];
+  }
+
+  const rated = (pass2Log.length === 0 && r1Pre) ? r1Pre : rate(compileCurrent());
+  if (wantUnsolved || isWithin(rated)) {
+    return { cachedRated: rated, provedSol, failed: false };
+  }
+  if (pass2Log.length === 0 || Date.now() >= deadline) {
+    return { cachedRated: null, provedSol, failed: checkK0 };
+  }
+
+  let cursor = pass2Log.length;
+  const setCursor = (target) => {
+    while (cursor > target) { cursor--; pass2Log[cursor].undo(); }
+    while (cursor < target) { pass2Log[cursor].undo = applyAct(pass2Log[cursor].act); cursor++; }
+  };
+
+  let bestK = 0, bestRated = (r1Pre && isWithin(r1Pre)) ? r1Pre : null;
+  if (checkK0 && !bestRated) {
+    setCursor(0);
+    const r0 = rate(compileCurrent());
+    if (!isWithin(r0)) return { cachedRated: null, provedSol, failed: true };
+    bestRated = r0;
+  }
+
+  const { bestMid, bestRated: bsRated } = binarySearchMaxWithin(
+    pass2Log.length,
+    deadline,
+    (mid) => { setCursor(mid); return rate(compileCurrent()); },
+    isWithin,
+    { initBest: bestK, initRated: bestRated },
+  );
+  setCursor(bestMid);
+  if (checkK0) provedSol = bestMid > 0 ? pass2Log[bestMid - 1].sol : null;
+  return { cachedRated: bsRated, provedSol, failed: false };
 }

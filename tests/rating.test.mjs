@@ -537,7 +537,7 @@ test('named Medium/Hard pattern rules fire cleanly and respect negative/boundary
   assert.equal(sawFiltered, true, 'excluding imagineLocal must still allow imagineTrace/imagineChain');
 });
 
-test('gray pearl human rules fire cleanly and are 100% sound on random unique mixed & all-gray boards', () => {
+test('gray circle human rules fire cleanly and are 100% sound on random unique mixed & all-gray boards', () => {
   // 1. grayMustBeBlack on a corner
   const Pg1 = compile({ name: 'gmbb', rows: 4, cols: 4, clues: [{ r: 0, c: 0, t: 'G' }] });
   const s1 = nextSteps(Pg1, initialState(Pg1));
@@ -550,7 +550,7 @@ test('gray pearl human rules fire cleanly and are 100% sound on random unique mi
   assert.equal(s2.rule, 'grayMustBeWhite');
   assert.deepEqual(s2.firings[0].sets, [['g', 1 * 5 + 2, WHITE]]);
 
-  // 3. grayFromShape resolves a gray pearl with 2 drawn segments (bookkeeping) and unlocks blackExtend
+  // 3. grayFromShape resolves a gray circle with 2 drawn segments (bookkeeping) and unlocks blackExtend
   const Pg3 = compile({ name: 'gfs', rows: 5, cols: 5, clues: [{ r: 2, c: 2, t: 'G' }] });
   const st3 = initialState(Pg3);
   st3.e[Pg3.ed[(2 * 5 + 2) * 4 + 0]] = E_ON;
@@ -865,7 +865,7 @@ test('symmetry uniqueness inference: copy, center, axisEdge, diagPair, twoCrossi
       assert.ok(exp.nudge && exp.text, `symmetry explanation missing on ${raw.name}`);
     }
   }
-  assert.ok(symFired >= 5, `expected symmetry to fire on real bonus-symmetry puzzles, got ${symFired}`);
+  assert.ok(symFired >= 5, `expected symmetry to fire on real masyu-symmetry puzzles, got ${symFired}`);
 });
 
 test('Slitherlink rules & faceSlither fire cleanly and are 100% sound on pure, +Masyu, and +Full-board puzzles', () => {

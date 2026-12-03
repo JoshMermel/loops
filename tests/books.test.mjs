@@ -189,3 +189,27 @@ test('docs/how_to_solve.md and docs/how_to_solve.html exist with all referenced 
     assert.ok(html.includes(`id="${anchor}"`), `missing #${anchor} anchor in docs/how_to_solve.html`);
   }
 });
+
+test('tools/catalog.mjs BOOK_RECIPES and POOL_JOBS match manifest.json with zero orphan pools', async () => {
+  const { MANIFEST_META, BOOK_RECIPES, POOL_JOBS } = await import('../tools/catalog.mjs');
+  const { ALL_STYLES } = await import('../js/generator.js');
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'data', 'manifest.json'), 'utf8'));
+
+  assert.equal(MANIFEST_META.default, manifest.default);
+  assert.deepEqual(MANIFEST_META.groups, manifest.groups);
+
+  const nonHidden = manifest.books.filter((b) => !b.hidden).map((b) => b.id);
+  assert.deepEqual(BOOK_RECIPES.map((r) => r.id), nonHidden, 'BOOK_RECIPES IDs and order should match manifest.json');
+
+  const recipePools = new Set();
+  for (const r of BOOK_RECIPES) {
+    for (const p of r.glob.split(',')) recipePools.add(p);
+    if (r.bonusGlob) for (const p of r.bonusGlob.split(',')) recipePools.add(p);
+  }
+  const jobPools = new Set();
+  for (const j of POOL_JOBS) {
+    jobPools.add(j.pool);
+    if (j.style) assert.ok(ALL_STYLES.has(j.style), `unknown style "${j.style}" in POOL_JOBS (${j.pool})`);
+  }
+  assert.deepEqual([...recipePools].sort(), [...jobPools].sort(), 'BOOK_RECIPES and POOL_JOBS must reference the exact same pools');
+});

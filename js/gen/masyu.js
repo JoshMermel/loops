@@ -96,7 +96,7 @@ export function maskPoints(layout, rows, cols) {
         r >= 1 && r <= rows - 2 && c >= 1 && c <= cols - 2
         && (r - c === 0 || r - c === 1 || r - c === -4 || r - c === -3 || r - c === 4 || r - c === 5)
       ));
-    case 'small-x': // 9x9: four 5-pearl X motifs
+    case 'small-x': // 9x9: four 5-circle X motifs
       if (rows !== 9 || cols !== 9) return [];
       return [
         [1, 1], [1, 3], [2, 2], [3, 1], [3, 3],
@@ -112,7 +112,7 @@ export function maskPoints(layout, rows, cols) {
           || ((r & 1) === 0 && (c === 3 || c === 4 || c === 7 || c === 8))
         )
       ));
-    case 'dominoes': // 10x10: symmetric 4x3 wallpaper of horizontal 2-pearl dominoes
+    case 'dominoes': // 10x10: symmetric 4x3 wallpaper of horizontal 2-circle dominoes
       if (rows !== 10 || cols !== 10) return [];
       return collect((r, c) => (
         (r === 1 || r === 3 || r === 6 || r === 8)
@@ -889,7 +889,7 @@ export function generateMasyuPuzzle({
     let current = base.clues.slice();
     let baseTight = base.unk === 0;
 
-    // For gray-mixed, convert ~55% of the initial clue pool into mystery gray pearls while preserving uniqueness
+    // For gray-mixed, convert ~55% of the initial clue pool into mystery gray circles while preserving uniqueness
     // (trying a fast batch flip first, then sub-ms propagation-guided greedy flips).
     if (style === 'gray-mixed' && !pairedStrip) {
       const targetG = Math.max(3, Math.round(current.length * (0.48 + 0.16 * rand())));

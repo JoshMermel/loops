@@ -6,7 +6,7 @@ import path from 'node:path';
 import { compile, parseCsv, colName, edgeCells } from '../js/logic.js';
 import { VARIANTS_CANONICAL } from '../js/variants/index.js';
 import { isPlainVoidCell, hasPlainVoids as hasPlainVoidsOf } from '../js/constants.js';
-import { tilesOutlinePath } from '../js/board.js';
+import { tilesOutlinePath } from '../js/board_geom.js';
 import { describeMarks } from '../js/explain.js';
 import { repoRoot } from './_cli.mjs';
 
@@ -135,7 +135,7 @@ for (const ex of examples) {
     }
   }
 
-  // Existing segments (behind all pearls & Mid-loop dots so clues read cleanly; given segments in dark ink)
+  // Existing segments (behind all circles & Mid-loop dots so clues read cleanly; given segments in dark ink)
   const givenE = P.hasGivens ? P.givenE : null;
   for (let x = 0; x < P.numEdges; x++) {
     if (edges[x] !== 1) continue;
@@ -144,7 +144,7 @@ for (const ex of examples) {
     g += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${isGiven ? '#111111' : '#1976d2'}" stroke-width="${S * (isGiven ? 0.16 : 0.14)}" stroke-linecap="round"/>`;
   }
 
-  // Hint chain & ghost segments (drawn below pearls and Mid-loop dots so clues stay crisp)
+  // Hint chain & ghost segments (drawn below circles and Mid-loop dots so clues stay crisp)
   const targets = ex.targets || {};
   for (const x of ex.chain || []) {
     const [x1, y1, x2, y2] = segCoords(x);
