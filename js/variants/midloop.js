@@ -10,6 +10,8 @@
 // Works standalone (pure Mid-loop) or composed with Masyu circles, Slitherlink numbers,
 // Full board (Hamiltonian cycle), givens, and Swiss cheese voids.
 
+import { createParityDSU, getDualEdges, canonFaceOf, linkKnownDualEdges } from '../dual.js';
+
 const E_UNKNOWN = 0, E_ON = 1, E_OFF = 2;
 const LOOP = 2, OFF = 1;
 const WHITE = 1, BLACK = 2;
@@ -41,6 +43,54 @@ function ensureRayScratch(maxLen) {
   mlPosE2 = new Int16Array(cap);
   mlNegC2 = new Int16Array(cap);
   mlPosC2 = new Int16Array(cap);
+}
+
+const mlDsu = createParityDSU();
+let mlUnk = new Int32Array(0);
+
+/**
+ * Fast dual-face Inside/Outside parity propagation for Mid-loop exact search (`solve()`).
+ * Links vertex ('C') dots' diagonal corner pairs (NW != SE, NE != SW) alongside known ON/OFF
+ * edges to prune exact-search trees without altering human rating (`bestImagine`).
+ */
+export function propagateMidloopParity(P, st, setEdge) {
+  if (!P.hasMidloop) return true;
+  const { ex, fa, fb, n, F, EXT } = getDualEdges(P);
+  if (F <= 0) return true;
+  mlDsu.reset(F + 1);
+  const e = st.e;
+  if (mlUnk.length < n) mlUnk = new Int32Array(n);
+  const nUnk = linkKnownDualEdges(P, e, mlDsu, mlUnk);
+  if (nUnk < 0) return false;
+
+  const { rows, cols, midloop } = P;
+  const fr = rows - 1, fc = cols - 1;
+  let anyC = false;
+  for (let k = 0; k < midloop.length; k++) {
+    const md = midloop[k];
+    if (md.dir !== 'C') continue;
+    anyC = true;
+    const mr = md.r, mc = md.c;
+    const nw = mr > 0 && mc > 0 ? canonFaceOf(P, (mr - 1) * fc + (mc - 1)) : EXT;
+    const ne = mr > 0 && mc < fc ? canonFaceOf(P, (mr - 1) * fc + mc) : EXT;
+    const sw = mr < fr && mc > 0 ? canonFaceOf(P, mr * fc + (mc - 1)) : EXT;
+    const se = mr < fr && mc < fc ? canonFaceOf(P, mr * fc + mc) : EXT;
+    if (!mlDsu.link(nw, se, 1) || !mlDsu.link(ne, sw, 1)) return false;
+  }
+  if (!anyC) return true;
+
+  const diff = mlDsu.diff;
+  for (let i = 0; i < nUnk; i++) {
+    const idx = mlUnk[i];
+    const x = ex[idx];
+    if (e[x] !== E_UNKNOWN) continue;
+    const a = fa[idx], b = fb[idx];
+    if (mlDsu.find(a) === mlDsu.find(b)) {
+      const want = (diff[a] ^ diff[b]) ? E_ON : E_OFF;
+      if (!setEdge(x, want)) return false;
+    }
+  }
+  return true;
 }
 
 /** True if edge `x` directly carries or touches a Mid-loop dot (used for lookahead frontier). */

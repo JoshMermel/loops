@@ -15,7 +15,7 @@ import {
   firstUnsatisfiedSlitherOnClose,
 } from './variants/slitherlink.js';
 import {
-  compileMidloop, propagateMidloopDot, firstUnsatisfiedMidloopOnClose,
+  compileMidloop, propagateMidloopDot, propagateMidloopParity, firstUnsatisfiedMidloopOnClose,
 } from './variants/midloop.js';
 import {
   compileCastle, propagateCastleClue, propagateCastleParity, propagateCastleMedium,
@@ -711,7 +711,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
     if (hasMyopia) for (let mi = 0; mi < myoLen; mi++) pushMyo(mi);
   }
 
-  let lastSlChanges = -1, lastKrChanges = -1, lastIoChanges = -1, lastCwParityChanges = -1;
+  let lastSlChanges = -1, lastMlChanges = -1, lastKrChanges = -1, lastIoChanges = -1, lastCwParityChanges = -1;
   while (ok) {
     // Inner local fixed-point worklist (Steps 1-4): only revisits cells/clues/faces/midloop/castle/corral/myopia clues whose neighborhood changed.
     while (ok && (cHead !== cTail || kHead !== kTail || fHead !== fTail || mHead !== mTail || cwHead !== cwTail || krHead !== krTail || myoHead !== myoTail)) {
@@ -934,6 +934,12 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       const beforeSl = changes;
       if (!propagateSlitherParity(P, st, setEdgeOk)) { ok = false; break; }
       if (changes > beforeSl) continue;
+    }
+    if (useSlitherParity && hasMidloop && !hasSlither && !hasCorral && !hasCastle && !hasInout && parityAllowed && changes !== lastMlChanges) {
+      lastMlChanges = changes;
+      const beforeMl = changes;
+      if (!propagateMidloopParity(P, st, setEdgeOk)) { ok = false; break; }
+      if (changes > beforeMl) continue;
     }
     if (hasCorral && parityAllowed && changes !== lastKrChanges) {
       lastKrChanges = changes;

@@ -4,19 +4,19 @@ import {
 } from './logic.js';
 import { TIER_INFO, beyondHints } from './rating.js';
 import { computeHint, advanceHint, checkMarksAgainstSolution } from './hintstep.js';
-import { ROLES, describeMarks } from './explain.js';
 import {
   cycleEdgeMark, toggleEdgeCross, cycleFaceMark, cycleFaceMarkReverse, setFaceGroup,
   cycleGrayLabel, cycleGrayLabelReverse, reconcileAutoGray,
   reconcileAutoX, applyAutoX, reconcileAutoShade, applyAutoShade,
 } from './marks.js';
-import { buildHelpModel, hintClueLabel } from './helptext.js';
+import { buildHelpModel } from './helptext.js';
+import { showHintToast, renderActiveHint } from './hint_ui.js';
+import { wirePaletteUI } from './palette_ui.js';
 import { makeAutoGrace } from './grace.js';
 import { Board, CELL_SIZE } from './board.js';
 import { rotatePuzzleCW, rotateMarksCW, unrotateMarksCW, chooseLayout } from './rotate.js';
 import {
-  PRESETS, CUSTOM, MIN_CUSTOM, MAX_CUSTOM, sanitizeCustom, validId,
-  lightColors, resolvePalette, eyesOf, alikeMatrix,
+  sanitizeCustom, validId, resolvePalette, eyesOf, alikeMatrix,
 } from './palettes.js';
 import {
   createStore, persistProgress as persistProgressTo,
@@ -129,6 +129,8 @@ const reconcileAuto = (P, m) => {
   reconcileAutoShade(P, m, settings.autoShade, preShade);
 };
 
+// Save + markSolved lifecycle: refresh() handles immediate wins outside a gesture, endGesture()
+// commits undo/save/solved when a drag/tap finishes, and commitAutoGrace() commits deferred auto-marks.
 function commitAutoGrace({ force = false } = {}) {
   if (!state.P || !state.marks) return true;
   if (!force && board.gesture) return false;
@@ -485,61 +487,17 @@ function checkSoFar() {
   else toast(`${total} mark${total === 1 ? ' is' : 's are'} incorrect.`);
 }
 
-const ROLE_COLORS = {
-  clue: 'var(--hint-clue)',
-  area: 'var(--hint-range)',
-  focus: 'var(--hint-focus)',
-  problem: 'var(--hint-problem)',
-  exit: 'var(--color-solved)',
-  path: 'var(--hint-path)',
-  faceIn: 'var(--face-in)',
-  faceOut: 'var(--face-out)',
-};
-
-function showHintToast(meta, text, extraLine, usedRoles, faceLabels = null, clueLabel = null) {
-  clearTimeout(toastTimer);
-  const el = $('toast');
-  el.className = 'toast hint below';
-  el.innerHTML = '';
-
-  const m = document.createElement('div');
-  m.className = 'hint-meta';
-  m.textContent = meta;
-  el.append(m);
-
-  const body = document.createElement('div');
-  body.textContent = text;
-  el.append(body);
-
-  if (extraLine) {
-    const more = document.createElement('div');
-    more.className = 'hint-more';
-    more.textContent = extraLine;
-    el.append(more);
-  }
-
-  const roleLabel = (r) => (r === 'clue' && clueLabel ? clueLabel : (r === 'clue' && state.P && state.P.clues.length ? 'the circle' : (ROLES[r] || r)));
-  const legendItems = (usedRoles || []).map((r) => [ROLE_COLORS[r] || 'var(--hint-focus)', roleLabel(r)]);
-  if (faceLabels) {
-    if (faceLabels.hasIn) legendItems.push([ROLE_COLORS.faceIn, faceLabels.inLabel]);
-    if (faceLabels.hasOut) legendItems.push([ROLE_COLORS.faceOut, faceLabels.outLabel]);
-  }
-  if (legendItems.length) {
-    const leg = document.createElement('div');
-    leg.className = 'hint-legend';
-    for (const [bg, lbl] of legendItems) {
-      const item = document.createElement('span');
-      const chip = document.createElement('span');
-      chip.className = 'chip';
-      chip.style.background = bg;
-      item.append(chip, lbl);
-      leg.append(item);
-    }
-    el.append(leg);
-  }
-
-  el.hidden = false;
-}
+const showHint = (meta, text, extraLine, usedRoles, faceLabels = null, clueLabel = null) => showHintToast({
+  el: $('toast'),
+  clearTimer: () => clearTimeout(toastTimer),
+  meta,
+  text,
+  extraLine,
+  usedRoles,
+  P: state.P,
+  faceLabels,
+  clueLabel,
+});
 
 function hint(opts = {}) {
   if (!state.P) return;
@@ -556,13 +514,13 @@ function hint(opts = {}) {
       : h.contradiction
         ? 'The current marks lead to a contradiction. Fix or undo a recent move first.'
         : `${h.total} mark${h.total === 1 ? '' : 's'} (highlighted in red) disagree${h.total === 1 ? 's' : ''} with the solution. Fix or undo ${h.total === 1 ? 'it' : 'them'} first.`;
-    showHintToast('Mistake found', msg, null, []);
+    showHint('Mistake found', msg, null, []);
     return;
   }
 
   if (h.kind === 'stuck') {
     board.render(state.marks, analyse(), { undecided: h.undecided });
-    showHintToast(
+    showHint(
       'Solver stuck',
       'None of the hint rules can find a next step here (tinted cells still have undecided edges).',
       null,
@@ -571,48 +529,7 @@ function hint(opts = {}) {
     return;
   }
 
-  renderCurrentHint();
-}
-
-function renderCurrentHint() {
-  const h = state.hint;
-  const item = h.hints[h.index];
-  const full = h.stage >= 2;
-  const roles = full ? item.roles : item.nudgeRoles;
-  const nudgeFaces = item.faces && ((item.faces.clue && item.faces.clue.length) || (item.faces.focus && item.faces.focus.length))
-    ? { in: [], out: [], clue: item.faces.clue || [], focus: item.faces.focus || [] }
-    : null;
-  const activeFaces = full ? item.faces : nudgeFaces;
-  board.render(state.marks, analyse(), full
-    ? { roles, targets: item.targets, chain: item.chain, faces: activeFaces }
-    : { roles, faces: activeFaces });
-  const usedRoles = Object.keys(roles).filter((k) => roles[k].length > 0);
-  if (activeFaces) {
-    if (activeFaces.focus && activeFaces.focus.length && !usedRoles.includes('focus')) usedRoles.push('focus');
-    if (activeFaces.clue && activeFaces.clue.length && !usedRoles.includes('clue')) usedRoles.push('clue');
-    if (activeFaces.problem && activeFaces.problem.length && !usedRoles.includes('problem')) usedRoles.push('problem');
-  }
-  const clueLabel = hintClueLabel(state.P, h.rule, roles, activeFaces);
-  const faceLabels = full && item.faces && (item.faces.in.length || item.faces.out.length)
-    ? {
-        hasIn: item.faces.in.length > 0,
-        hasOut: item.faces.out.length > 0,
-        inLabel: item.faces.anchored ? 'Inside' : 'Side A',
-        outLabel: item.faces.anchored ? 'Outside' : 'Side B',
-      }
-    : null;
-  const count = h.hints.length > 1 ? ` · ${h.index + 1}/${h.hints.length}` : '';
-  if (!full) {
-    const meta = `${h.tier} · ${h.rule}${count} · where to look`;
-    showHintToast(meta, item.nudge, 'Press Hint again for the full deduction.', usedRoles, null, clueLabel);
-    return;
-  }
-  const meta = `${h.tier} · ${h.rule} (cost ${h.weight})${count}`;
-  const move = describeMarks(state.P, item.targets);
-  const more = h.hints.length > 1
-    ? `Move: ${move}. Press Hint again for another firing of ${h.rule}.`
-    : `Move: ${move}.`;
-  showHintToast(meta, item.text, more, usedRoles, faceLabels, clueLabel);
+  renderActiveHint({ P: state.P, marks: state.marks, hint: h, analyse, board, showToast: showHint });
 }
 
 // ------------------------------------------------------------ books & navigation
@@ -935,57 +852,7 @@ $('setting-incremental-hints').addEventListener('change', (e) => {
   store.set('loops_incrementalHints', settings.incrementalHints ? '1' : '0');
 });
 
-function renderPaletteUI() {
-  const custom = settings.palette === CUSTOM;
-  $('palette-group').hidden = !settings.colorLines;
-  $('setting-palette').value = settings.palette;
-  $('palette-desc').textContent = custom ? 'Colors you pick yourself' : PRESETS.find((p) => p.id === settings.palette).desc;
-  $('palette-custom').hidden = !custom;
-  const strip = $('palette-strip');
-  strip.replaceChildren();
-  (custom ? settings.custom : pathColors()).forEach((color, i, all) => {
-    const sw = document.createElement('span');
-    sw.className = 'swatch';
-    sw.style.background = color;
-    sw.title = `Color ${i + 1}`;
-    if (custom) {
-      const input = document.createElement('input');
-      input.type = 'color'; input.value = color; input.setAttribute('aria-label', `Color ${i + 1}`);
-      input.addEventListener('input', () => { settings.custom[i] = input.value; sw.style.background = input.value; changeCustom(false); });
-      sw.append(input);
-      if (all.length > MIN_CUSTOM) {
-        const x = document.createElement('button');
-        x.type = 'button'; x.className = 'swatch-x'; x.textContent = '×'; x.setAttribute('aria-label', `Remove color ${i + 1}`);
-        x.addEventListener('click', () => { settings.custom.splice(i, 1); changeCustom(true); });
-        sw.append(x);
-      }
-    }
-    strip.append(sw);
-  });
-  $('palette-add').disabled = custom && settings.custom.length >= MAX_CUSTOM;
-}
-function changeCustom(redraw) {
-  if (settings.custom) store.set('loops_pathCustom', JSON.stringify(settings.custom));
-  board.setOptions(paletteOptions());
-  if (redraw) renderPaletteUI();
-}
-for (const p of [...PRESETS, { id: CUSTOM, name: 'Custom…' }]) $('setting-palette').add(new Option(p.name, p.id));
-$('setting-palette').addEventListener('change', (e) => {
-  if (e.target.value === CUSTOM && !settings.custom) settings.custom = lightColors(settings.palette, null).slice(0, 8);
-  settings.palette = e.target.value;
-  store.set('loops_pathPalette', settings.palette);
-  if (settings.palette === CUSTOM) changeCustom(true);
-  else {
-    board.setOptions(paletteOptions());
-    renderPaletteUI();
-  }
-});
-$('palette-add').addEventListener('click', () => {
-  settings.custom.push(PRESETS[0].light.find((c) => !settings.custom.includes(c)) || '#808080');
-  changeCustom(true);
-});
-$('palette-reset').addEventListener('click', () => { settings.custom = PRESETS[0].light.slice(0, 8); changeCustom(true); });
-renderPaletteUI();
+const renderPaletteUI = wirePaletteUI({ $, settings, store, pathColors, board, paletteOptions });
 
 clearBtn.addEventListener('click', () => {
   if (!clearBtn.classList.contains('danger-btn--confirm')) {
