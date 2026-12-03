@@ -127,10 +127,10 @@ export function generateMyopiaPuzzle({
     ...extra,
   });
 
-  const sortFace = (list) => list.slice().sort((a, b) => (a.r * fc + a.c) - (b.r * fc + b.c));
-  const sortCell = (list) => list.slice().sort((a, b) => (a.r * cols + a.c) - (b.r * cols + b.c));
+  const sortFace = (list) => (list.length > 1 ? list.slice().sort((a, b) => (a.r * fc + a.c) - (b.r * fc + b.c)) : list);
+  const sortCell = (list) => (list.length > 1 ? list.slice().sort((a, b) => (a.r * cols + a.c) - (b.r * cols + b.c)) : list);
   const dirOrd = (d) => (d === 'C' ? 0 : d === 'H' ? 1 : 2);
-  const sortMid = (list) => list.slice().sort((a, b) => ((a.r * cols + a.c) * 3 + dirOrd(a.dir)) - ((b.r * cols + b.c) * 3 + dirOrd(b.dir)));
+  const sortMid = (list) => (list.length > 1 ? list.slice().sort((a, b) => ((a.r * cols + a.c) * 3 + dirOrd(a.dir)) - ((b.r * cols + b.c) * 3 + dirOrd(b.dir))) : list);
 
   for (let attempt = 0; attempt < maxAttempts && Date.now() < deadline; attempt++) {
     let empty = baseEmpty;
@@ -313,9 +313,10 @@ export function generateMyopiaPuzzle({
     const cwKeep = castleInit.map((cw) => ({ r: cw.r, c: cw.c, wall: cw.wall, dir: cw.dir, n: cw.n, isExt: cw.isExt }));
     for (const cw of cwKeep) items.push({ kind: 'cw', item: cw });
 
-    const extractFrom = (list) => {
+    const extractFrom = (list, skipIdx = -1) => {
       const my = [], cl = [], sl = [], ml = [], cw = [], kr = [];
       for (let i = 0; i < list.length; i++) {
+        if (i === skipIdx) continue;
         const it = list[i];
         if (it.kind === 'my') {
           if (it.orbit) for (const o of it.orbit) my.push(o);
@@ -335,22 +336,14 @@ export function generateMyopiaPuzzle({
         kr: sortFace(kr),
       };
     };
-    const compileList = (list) => {
-      const ex = extractFrom(list);
+    const compileList = (list, skipIdx = -1) => {
+      const ex = extractFrom(list, skipIdx);
       return compileM(ex.my, ex.cl, ex.sl, ex.ml, ex.cw, ex.kr);
     };
-    const canDrop = (list, idx) => {
-      const k = list[idx].kind;
-      let cnt = 0;
-      for (let i = 0; i < list.length; i++) if (list[i].kind === k) cnt++;
-      if (k === 'my') return cnt > minMyopia;
-      if (k === 'cl') return cnt > minClues;
-      if (k === 'sl') return cnt > minSlither;
-      if (k === 'ml') return cnt > minMid;
-      if (k === 'cw') return cnt > minCastle;
-      if (k === 'kr') return cnt > minCorral;
-      return true;
-    };
+    const minByKind = { my: minMyopia, cl: minClues, sl: minSlither, ml: minMid, cw: minCastle, kr: minCorral };
+    const kindCounts = { my: 0, cl: 0, sl: 0, ml: 0, cw: 0, kr: 0 };
+    for (let i = 0; i < items.length; i++) kindCounts[items[i].kind]++;
+    const canDropKind = (k) => kindCounts[k] > (minByKind[k] || 0);
 
     // Gentle distance-variety ordering: strip d*=1 clues slightly earlier than d*>=2 / 4-way clues
     // (loops iterate from end -> start, so smaller keys near index 0 are tried LAST and survive more often).
@@ -378,18 +371,24 @@ export function generateMyopiaPuzzle({
     // Pass 0: propagation-only pruning
     if (baseTight) {
       for (let i = current.length - 1; i >= 0 && Date.now() < deadline; i--) {
-        if (!canDrop(current, i)) continue;
-        const trial = current.slice(0, i).concat(current.slice(i + 1));
-        if (solvedByPropagate(compileList(trial))) current = trial;
+        const k = current[i].kind;
+        if (!canDropKind(k)) continue;
+        if (solvedByPropagate(compileList(current, i))) {
+          current.splice(i, 1);
+          kindCounts[k]--;
+        }
       }
     }
 
     // Pass 1: sound human-rule pruning
     current = orderForPrune(current);
     for (let i = current.length - 1; i >= 0 && Date.now() < deadline; i--) {
-      if (!canDrop(current, i)) continue;
-      const trial = current.slice(0, i).concat(current.slice(i + 1));
-      if (solvedByRules(compileList(trial), fastUpto).solved) current = trial;
+      const k = current[i].kind;
+      if (!canDropKind(k)) continue;
+      if (solvedByRules(compileList(current, i), fastUpto).solved) {
+        current.splice(i, 1);
+        kindCounts[k]--;
+      }
     }
 
     // Pass 2: exact-search pruning + binary search back to effectiveMaxTier
@@ -404,12 +403,13 @@ export function generateMyopiaPuzzle({
       const maxStrips = deepStrip ? current.length : Math.max(2, Math.min(8, Math.ceil(current.length * 0.45)));
       const removed = [];
       for (let i = current.length - 1; i >= 0 && Date.now() < deadline && removed.length < maxStrips; i--) {
-        if (!canDrop(current, i)) continue;
-        const trial = current.slice(0, i).concat(current.slice(i + 1));
-        const ex = solve(compileList(trial), { limit: 2, maxNodes: pruneNodeCap });
+        const k = current[i].kind;
+        if (!canDropKind(k)) continue;
+        const ex = solve(compileList(current, i), { limit: 2, maxNodes: pruneNodeCap });
         if (ex.exceeded || ex.count !== 1) continue;
         removed.push(current[i]);
-        current = trial;
+        current.splice(i, 1);
+        kindCounts[k]--;
       }
       const rated = rate(compileList(current));
       if (wantUnsolved || isWithin(rated)) {

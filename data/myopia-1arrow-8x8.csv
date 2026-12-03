@@ -20,6 +20,6 @@ MYOPIA-1ARROW-8X8-18,8,8,0:0:AD;0:2:AR;0:5:AD;0:6:AD;2:1:AL;2:3:AD;2:4:AD;3:6:AD
 MYOPIA-1ARROW-8X8-19,8,8,0:1:AD;0:5:AL;2:4:AD;3:0:AR;3:1:AL;3:2:AU;3:6:AL;4:4:AU;5:2:AU;6:0:AU;6:6:AU,###6c###6aa95###3c6a9####53ac6c##5##395##3aac#3c####3aa9########,imagineTrace,Hard,522
 MYOPIA-1ARROW-8X8-20,8,8,0:0:AR;0:6:AD;1:1:AR;1:5:AD;2:6:AD;4:3:AR;4:5:AD;5:1:AU;6:0:AU;6:1:AR;6:6:AU,##6c######55######53ac##6a96c3ac56a95##539##56c5###69539###3a9##,imagineTrace,Hard,607
 MYOPIA-1ARROW-8X8-21,8,8,0:2:AU;0:6:AD;1:0:AR;1:2:AD;1:3:AD;1:4:AD;3:5:AL;4:0:AL;4:5:AU;5:6:AU;6:0:AU;6:4:AL;6:6:AL,#6aaac###5###3ac#56aaac5693aac395#6aa9##5#3c####3ac3c#####3a9###,imagineChain,Expert,583
-MYOPIA-1ARROW-8X8-22,8,8,0:0:AR;0:4:AL;0:6:AD;1:3:AL;2:1:AD;3:2:AL;3:6:AL;4:0:AD;4:4:AL;5:5:AD;6:3:AU,#6ac#####5#5#6ac69#5#5693ac3a95###56c#5#6a955#3c3aa93aa9########,imagineChain,Expert,624
+MYOPIA-1ARROW-8X8-22,8,8,0:0:AR;0:4:AL;0:6:AD;1:3:AL;2:1:AD;3:2:AL;3:6:AL;4:0:AD;4:4:AL;5:5:AD;6:3:AU,#6ac#####5#5#6ac69#5#5693ac3a95###56c#5#6a955#3c3aa93aa9########,imagineChain,Expert,607
 MYOPIA-1ARROW-8X8-23,8,8,0:0:AD;0:5:AL;1:0:AD;1:5:AD;2:2:AR;3:2:AR;3:4:AD;4:0:AU;5:3:AU;5:4:AR;6:1:AU;6:6:AL,###6ac####6969##6a9696ac5##5#3c53ac56a95#69396a9#3ac#3c####3aa9#,imagineChain,Expert,634
 MYOPIA-1ARROW-8X8-24,8,8,0:0:AD;0:6:AD;1:2:AD;1:6:AL;2:1:AR;2:4:AL;4:0:AL;4:3:AU;4:5:AL;5:2:AD;6:0:AU;6:6:AU,##6c####6a93aac#5#6ac#5#5#569#3c5#53ac#5569#69#5396a96a9##3aa9##,tryEdge,Expert,1020

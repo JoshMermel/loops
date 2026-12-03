@@ -29,7 +29,7 @@ import {
   compileInout, isInoutSatisfied, propagateInoutParity, firstUnsatisfiedInoutOnClose,
 } from './variants/inout.js';
 import {
-  compileMyopia, isMyopiaSatisfied, propagateMyopiaClue, firstUnsatisfiedMyopiaOnClose, myopiaFeasibleRange,
+  compileMyopia, isMyopiaSatisfied, propagateMyopiaClue, firstUnsatisfiedMyopiaOnClose, myopiaRangePacked,
 } from './variants/myopia.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 
@@ -253,10 +253,15 @@ export function compile(p) {
   compileInout(compiled, p);
   compileMyopia(compiled, p);
   if (compiled.hasMyopia) {
+    let e1 = null;
     for (let k = 0; k < compiled.myopia.length; k++) {
       const my = compiled.myopia[k];
       if (my.mask !== 15) continue;
-      const e1 = new Int8Array(compiled.numEdges).fill(E_OFF);
+      if (compiled.fullBoard && compiled.activeCount > 4) {
+        my.forbidDist1 = true;
+        continue;
+      }
+      if (!e1) e1 = new Int8Array(compiled.numEdges).fill(E_OFF);
       const f4 = my.f * 4;
       let allOk = true;
       for (let d = 0; d < 4; d++) {
@@ -265,6 +270,10 @@ export function compile(p) {
         e1[x] = E_ON;
       }
       my.forbidDist1 = !allOk || !isSolved(compiled, e1);
+      for (let d = 0; d < 4; d++) {
+        const x = compiled.faceEdges[f4 + d];
+        if (x >= 0) e1[x] = E_OFF;
+      }
     }
   }
   return compiled;
@@ -1319,8 +1328,9 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
       const myTies = rng ? [] : null;
       for (let mi = 0; mi < P.myopia.length; mi++) {
         const my = P.myopia[mi];
-        const { ok, kMin, kMax } = myopiaFeasibleRange(my, e);
-        if (!ok) return;
+        const packed = myopiaRangePacked(my, e);
+        if (!packed) return;
+        const kMin = packed >>> 12, kMax = packed & 4095;
         let candEdge = -1;
         for (let d = 0; d < 4; d++) {
           if (!(my.mask & (1 << d))) continue;
