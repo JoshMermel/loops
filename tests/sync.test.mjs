@@ -1,0 +1,204 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createStore } from '../js/storage.js';
+import { compile, encodeSolution, isSolved, puzzleHash, solve } from '../js/logic.js';
+import { createProgressTracker, marksFromSolution } from '../js/session.js';
+import {
+  createCloudSync, hasProgress, OWNER_KEY, CLEARED_KEY, EPOCH_KEY, SYNC_COLLECTION,
+} from '../js/sync.js';
+
+function memoryBackend(initial = {}) {
+  const map = new Map(Object.entries(initial));
+  return {
+    get length() { return map.size; },
+    key: (i) => [...map.keys()][i] ?? null,
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => { map.set(k, String(v)); },
+    removeItem: (k) => { map.delete(k); },
+    _raw: map,
+  };
+}
+
+function makeFakeFirebase(initialDocs = {}) {
+  const docs = new Map(Object.entries(initialDocs).map(([k, v]) => [k, structuredClone(v)]));
+  let authCb = null;
+  let currentUser = null;
+  const writes = [];
+  const adapter = {
+    db: {
+      collection: (col) => {
+        assert.equal(col, SYNC_COLLECTION);
+        return {
+          doc: (uid) => ({
+            async get() {
+              const d = docs.get(uid);
+              return { exists: !!d, data: () => (d ? structuredClone(d) : undefined) };
+            },
+            async set(payload, opts) {
+              writes.push({ uid, payload, opts });
+              const prev = docs.get(uid) || {};
+              const next = opts?.merge ? { ...prev } : {};
+              for (const [k, v] of Object.entries(payload)) {
+                if (v && v.__union) {
+                  next[k] = [...new Set([...(Array.isArray(prev[k]) ? prev[k] : []), ...v.__union])];
+                } else {
+                  next[k] = v;
+                }
+              }
+              docs.set(uid, next);
+            },
+          }),
+        };
+      },
+    },
+    auth: {
+      onAuthStateChanged: (cb) => { authCb = cb; },
+      signInWithPopup: async () => {},
+      signOut: async () => { currentUser = null; authCb?.(null); },
+    },
+    createGoogleProvider: () => ({}),
+    arrayUnion: (...items) => ({ __union: items }),
+  };
+  const triggerAuth = async (user) => {
+    currentUser = user;
+    authCb?.(user);
+    await new Promise((r) => setTimeout(r, 0));
+  };
+  return { adapter, docs, writes, triggerAuth };
+}
+
+test('cloudSync degrades gracefully when Firebase is unavailable', async () => {
+  const store = createStore(memoryBackend());
+  const sync = createCloudSync({ store, firebaseAdapter: null, win: null });
+  assert.equal(sync.isAvailable(), false);
+  assert.equal(sync.getUser(), null);
+  assert.equal(await sync.signIn(), false);
+  sync.pushSolved('abc'); // no-op, should not throw
+  await sync.clearAllAndSync();
+  assert.equal(hasProgress(store), false);
+});
+
+test('cloudSync merges local and cloud solved hashes bidirectionally', async () => {
+  const store = createStore(memoryBackend({ loops_solved: JSON.stringify(['local1', 'shared']) }));
+  const { adapter, docs, triggerAuth } = makeFakeFirebase({
+    u1: { solved: ['shared', 'cloud1'] },
+  });
+  let loadedCount = 0;
+  const sync = createCloudSync({
+    store,
+    firebaseAdapter: adapter,
+    win: null,
+    onCloudDataLoaded: () => { loadedCount++; },
+  });
+  assert.equal(sync.isAvailable(), true);
+  await triggerAuth({ uid: 'u1', email: 'a@example.com' });
+
+  const merged = JSON.parse(store.get('loops_solved'));
+  assert.deepEqual(merged.sort(), ['cloud1', 'local1', 'shared']);
+  assert.deepEqual(docs.get('u1').solved.sort(), ['cloud1', 'local1', 'shared']);
+  assert.equal(store.get(OWNER_KEY), 'u1');
+  assert.equal(loadedCount, 1);
+
+  sync.pushSolved('new_solve');
+  await new Promise((r) => setTimeout(r, 0));
+  assert.ok(docs.get('u1').solved.includes('new_solve'));
+});
+
+test('cloudSync handles account mismatch (switch sets aside & restores; merge combines)', async () => {
+  const backend = memoryBackend({
+    [OWNER_KEY]: 'u1',
+    loops_solved: JSON.stringify(['u1_solve']),
+    loops_save_u1_solve: JSON.stringify({ e: '1010' }),
+  });
+  const store = createStore(backend);
+  const { adapter, docs, triggerAuth } = makeFakeFirebase({
+    u1: { solved: ['u1_solve'] },
+    u2: { solved: ['u2_cloud'] },
+  });
+
+  let nextChoice = 'switch';
+  let replacedCalls = 0;
+  createCloudSync({
+    store,
+    firebaseAdapter: adapter,
+    win: null,
+    onAccountMismatch: async () => nextChoice,
+    onDataReplaced: () => { replacedCalls++; },
+  });
+
+  // Switch to u2 -> u1 progress is set aside, u2 gets u2_cloud only
+  await triggerAuth({ uid: 'u2' });
+  assert.equal(store.get(OWNER_KEY), 'u2');
+  assert.deepEqual(JSON.parse(store.get('loops_solved')), ['u2_cloud']);
+  assert.equal(store.get('loops_save_u1_solve'), null);
+  assert.equal(replacedCalls, 1);
+
+  // Switch back to u1 -> u1 progress is restored
+  await triggerAuth({ uid: 'u1' });
+  assert.equal(store.get(OWNER_KEY), 'u1');
+  assert.deepEqual(JSON.parse(store.get('loops_solved')).sort(), ['u1_solve']);
+  assert.ok(store.get('loops_save_u1_solve'));
+
+  // Merge into u2 -> u1_solve is merged into u2
+  nextChoice = 'merge';
+  await triggerAuth({ uid: 'u2' });
+  assert.deepEqual(JSON.parse(store.get('loops_solved')).sort(), ['u1_solve', 'u2_cloud']);
+  assert.deepEqual(docs.get('u2').solved.sort(), ['u1_solve', 'u2_cloud']);
+});
+
+test('cloudSync propagates clearedAt from another device and clearAllAndSync clears cloud', async () => {
+  const store = createStore(memoryBackend({
+    [OWNER_KEY]: 'u1',
+    [CLEARED_KEY]: '100',
+    loops_solved: JSON.stringify(['s1']),
+    loops_save_s1: JSON.stringify({ e: '11' }),
+  }));
+  const { adapter, docs, triggerAuth } = makeFakeFirebase({
+    u1: { solved: [], clearedAt: 200 },
+  });
+  let replaced = 0;
+  const sync = createCloudSync({
+    store,
+    firebaseAdapter: adapter,
+    win: null,
+    onDataReplaced: () => { replaced++; },
+  });
+
+  await triggerAuth({ uid: 'u1' });
+  assert.equal(replaced, 1);
+  assert.equal(store.get('loops_solved'), null);
+  assert.equal(store.get('loops_save_s1'), null);
+  assert.equal(store.get(CLEARED_KEY), '200');
+
+  sync.pushSolved('s2');
+  store.set('loops_solved', JSON.stringify(['s2']));
+  await sync.clearAllAndSync();
+  assert.deepEqual(docs.get('u1').solved, []);
+  assert.ok(docs.get('u1').clearedAt > 200);
+  assert.ok(store.get(EPOCH_KEY));
+});
+
+test('loadMarks reconstructs solved board from P.solution when solved on another device', () => {
+  const P = compile({
+    name: 'reconstruct_test',
+    rows: 4,
+    cols: 4,
+    clues: [{ r: 0, c: 0, t: 'B' }, { r: 2, c: 2, t: 'B' }],
+  });
+  const res = solve(P, { limit: 1 });
+  assert.equal(res.count, 1);
+  P.solution = encodeSolution(P, res.solutions[0]);
+
+  const store = createStore(memoryBackend({
+    loops_solved: JSON.stringify([puzzleHash(P)]),
+  }));
+  const tracker = createProgressTracker(store, (k, v) => store.set(k, v));
+  assert.equal(tracker.hasSave(P), false);
+
+  const m = tracker.loadMarks(P, { autoX: true, autoShade: true });
+  assert.equal(isSolved(P, m.edges), true);
+  assert.equal(tracker.hasSave(P), true);
+
+  const m2 = marksFromSolution(P, P.solution, { autoX: false, autoShade: false });
+  assert.equal(isSolved(P, m2.edges), true);
+});

@@ -587,6 +587,13 @@
         <div class="settings-list">
           <div class="settings-row">
             <div class="settings-row-text">
+              <span class="settings-label">Account sync</span>
+              <span class="settings-desc" id="auth-desc">Sign in with Google to back up and sync solved puzzles across devices.</span>
+            </div>
+            <button type="button" id="auth-btn">Sign in</button>
+          </div>
+          <div class="settings-row">
+            <div class="settings-row-text">
               <span class="settings-label">Back up progress</span>
               <span class="settings-desc">Export solved and in-progress puzzles to a JSON file, or merge a backup back in.</span>
             </div>
@@ -599,10 +606,29 @@
           <div class="settings-row">
             <div class="settings-row-text">
               <span class="settings-label">Clear saves</span>
-              <span class="settings-desc">Erases your progress on every puzzle in this browser. Settings are kept.</span>
+              <span class="settings-desc">Erases your progress on every puzzle in this browser (and synced cloud solves if signed in). Settings are kept.</span>
             </div>
             <button type="button" id="clear-saves-btn" class="danger-btn">Clear saves</button>
           </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="account-modal" class="modal-overlay modal-hidden" role="dialog" aria-modal="true" aria-hidden="true" inert aria-labelledby="account-modal-title">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2 id="account-modal-title">Different account</h2>
+        <button data-choice="cancel" aria-label="Close and sign out">✕</button>
+      </div>
+      <div class="modal-body">
+        <p>The progress saved in this browser belongs to another account. You've signed in as <strong id="account-name">this account</strong>.</p>
+        <p><strong>Use this account's progress</strong> puts the other account's progress away on this browser. It comes back when that account signs in again.</p>
+        <p><strong>Merge</strong> adds the progress on this browser to this account.</p>
+        <div class="print-actions account-actions">
+          <button data-choice="cancel" type="button">Sign out</button>
+          <button data-choice="merge" type="button">Merge</button>
+          <button data-choice="switch" type="button" class="primary-btn">Use this account's progress</button>
         </div>
       </div>
     </div>
@@ -634,6 +660,9 @@
     </div>
   </div>
 
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

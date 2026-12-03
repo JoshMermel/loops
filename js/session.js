@@ -1,5 +1,5 @@
 // Pure puzzle session, marks serialization, save/solved tracking, LRU undo history, and live board analysis (no DOM).
-import { puzzleHash, isSolved } from './logic.js';
+import { puzzleHash, isSolved, decodeSolution } from './logic.js';
 import {
   numFacesOf, reconcileAutoGray, applyAutoX, applyAutoShade, shadeConflicts, facesFromSolvedLoop,
 } from './marks.js';
@@ -145,9 +145,22 @@ export function deserializeMarks(P, s, { autoX = true, autoShade = true } = {}) 
   return m;
 }
 
+export function marksFromSolution(P, rawSolution, { autoX = true, autoShade = true } = {}) {
+  const sol = decodeSolution(P, rawSolution);
+  const m = emptyMarks(P);
+  for (let x = 0; x < P.numEdges; x++) {
+    m.edges[x] = P.edgeA[x] >= 0 ? (sol.e[x] === 1 ? 1 : 0) : 0;
+  }
+  reconcileAutoGray(P, m);
+  applyAutoX(P, m, autoX, { useShade: autoShade });
+  applyAutoShade(P, m, autoShade);
+  if (autoShade && isSolved(P, m.edges)) paintSolvedFaces(P, m);
+  return m;
+}
+
 export const isPuzzleSolved = (P, solved) => solved.has(puzzleHash(P));
 
-export function createProgressTracker(store, persistProgress) {
+export function createProgressTracker(store, persistProgress, { onSolved } = {}) {
   const hasSave = (P) => parseSavedFor(P, store.get(saveKey(P))) !== null;
 
   const solvedSet = () => {
@@ -177,6 +190,7 @@ export function createProgressTracker(store, persistProgress) {
     set.add(h);
     persistProgress('loops_solved', JSON.stringify([...set]));
     recordBookSolved(book);
+    onSolved?.(h);
     return true;
   };
 
@@ -190,11 +204,18 @@ export function createProgressTracker(store, persistProgress) {
     return persistProgress(saveKey(baseP), serializeMarks(canon));
   };
 
-  const loadMarks = (P, { autoX = true, autoShade = true, freshMarks } = {}) => {
+  const loadMarks = (P, { autoX = true, autoShade = true, freshMarks, allowReconstruct = true } = {}) => {
     try {
       const s = parseSavedFor(P, store.get(saveKey(P)));
       if (s) return deserializeMarks(P, s, { autoX, autoShade });
     } catch { /* corrupt save */ }
+    if (allowReconstruct && P.solution && isPuzzleSolved(P, solvedSet())) {
+      try {
+        const m = marksFromSolution(P, P.solution, { autoX, autoShade });
+        persistProgress(saveKey(P), serializeMarks(m));
+        return m;
+      } catch { /* fallback to fresh */ }
+    }
     return freshMarks ? freshMarks(P) : emptyMarks(P);
   };
 

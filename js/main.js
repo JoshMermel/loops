@@ -1,6 +1,6 @@
 // App controller: coordinates board gestures, hints, deep links, and extracted session/bookpicker/offline/modal modules.
 import {
-  compile, parseCsv, isSolved, WHITE, BLACK,
+  compile, parseCsv, isSolved, puzzleHash, WHITE, BLACK,
 } from './logic.js';
 import { TIER_INFO, beyondHints } from './rating.js';
 import { computeHint, advanceHint, checkMarksAgainstSolution } from './hintstep.js';
@@ -30,6 +30,7 @@ import {
 import { renderBookPickerDom, renderBrowseDom } from './bookpicker.js';
 import { createOfflineUI } from './offline_ui.js';
 import { createModalManager, wirePrintModal, wireBackupButtons } from './modals.js';
+import { createCloudSync } from './sync.js';
 
 const $ = (id) => document.getElementById(id);
 const MAX_HISTORY_PUZZLES = 30;
@@ -42,7 +43,10 @@ const onStorageFull = () => {
   }
 };
 const persistProgress = (k, v) => persistProgressTo(store, k, v, onStorageFull);
-const progress = createProgressTracker(store, persistProgress);
+let cloudSync = null;
+const progress = createProgressTracker(store, persistProgress, {
+  onSolved: (hash) => cloudSync?.pushSolved(hash),
+});
 const sessionHistory = createSessionHistory(MAX_HISTORY_PUZZLES);
 
 const state = {
@@ -750,6 +754,95 @@ const offlineUI = createOfflineUI({
   toast,
 });
 
+// ---- Cloud sync & account UI
+const authBtn = $('auth-btn');
+const authDesc = $('auth-desc');
+const accountModal = $('account-modal');
+const accountName = $('account-name');
+let answerAccountPrompt = null;
+const answerAccount = (choice) => {
+  if (!answerAccountPrompt) return;
+  const resolve = answerAccountPrompt;
+  answerAccountPrompt = null;
+  accountModal.classList.add('modal-hidden');
+  accountModal.setAttribute('aria-hidden', 'true');
+  accountModal.setAttribute('inert', '');
+  modalManager.syncInert();
+  resolve(choice);
+};
+accountModal.querySelectorAll('[data-choice]').forEach((btn) => {
+  btn.addEventListener('click', () => answerAccount(btn.dataset.choice));
+});
+accountModal.addEventListener('click', (e) => {
+  if (e.target === accountModal) answerAccount('cancel');
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && answerAccountPrompt) answerAccount('cancel');
+});
+
+const recomputeLoadedBookCounts = () => {
+  for (const [id, puzzles] of state.loaded.entries()) progress.recordBookSolved({ id, puzzles });
+  if (state.book) progress.recordBookSolved(state.book);
+};
+
+cloudSync = createCloudSync({
+  store,
+  persistProgress,
+  onAuthChange: (user) => {
+    answerAccount('cancel');
+    if (authBtn) authBtn.textContent = user ? 'Sign out' : 'Sign in';
+    if (authDesc) {
+      authDesc.textContent = user
+        ? `Signed in as ${user.email || user.displayName || 'your account'} — solved puzzles sync across devices.`
+        : (cloudSync?.isAvailable()
+          ? 'Sign in with Google to back up and sync solved puzzles across devices.'
+          : 'Cloud sync is unavailable offline.');
+    }
+  },
+  onCloudDataLoaded: () => {
+    recomputeLoadedBookCounts();
+    if (state.P && !state.solved && progress.solvedSet().has(puzzleHash(state.baseP))
+      && !progress.hasSave(state.baseP) && isPristineMarks(state.marks, state.P)) {
+      const canonMarks = load(state.baseP);
+      state.marks = state.rotated ? rotateMarksCW(state.baseP, state.rotP, canonMarks) : canonMarks;
+      state.solved = isSolved(state.P, state.marks.edges);
+      refresh();
+    }
+    if (browseModal?.isOpen?.()) renderBrowse();
+    if (bookModal?.isOpen?.()) renderBookPicker([]);
+  },
+  onDataReplaced: () => {
+    sessionHistory.clear();
+    state.undo = [];
+    state.redo = [];
+    recomputeLoadedBookCounts();
+    if (state.P) openPuzzle(state.idx);
+    if (browseModal?.isOpen?.()) renderBrowse();
+    if (bookModal?.isOpen?.()) renderBookPicker([]);
+  },
+  onAccountMismatch: (user) => new Promise((resolve) => {
+    accountName.textContent = user.email || user.displayName || 'this account';
+    answerAccountPrompt = resolve;
+    accountModal.classList.remove('modal-hidden');
+    accountModal.setAttribute('aria-hidden', 'false');
+    accountModal.removeAttribute('inert');
+    modalManager.syncInert();
+  }),
+  onSwitchFailed: () => toast("Couldn't switch accounts: browser storage is full. You've been signed out."),
+});
+cloudSync._connectIfReady();
+
+if (authBtn) {
+  authBtn.disabled = !cloudSync.isAvailable();
+  if (!cloudSync.isAvailable() && authDesc) {
+    authDesc.textContent = 'Cloud sync is unavailable offline.';
+  }
+  authBtn.addEventListener('click', () => {
+    if (cloudSync.getUser()) cloudSync.signOut();
+    else cloudSync.signIn();
+  });
+}
+
 // ---- Settings, palettes, help, backup, print
 const clearBtn = $('clear-saves-btn');
 const disarmClear = () => { clearBtn.classList.remove('danger-btn--confirm'); clearBtn.textContent = 'Clear saves'; };
@@ -854,14 +947,14 @@ $('setting-incremental-hints').addEventListener('change', (e) => {
 
 const renderPaletteUI = wirePaletteUI({ $, settings, store, pathColors, board, paletteOptions });
 
-clearBtn.addEventListener('click', () => {
+clearBtn.addEventListener('click', async () => {
   if (!clearBtn.classList.contains('danger-btn--confirm')) {
     clearBtn.classList.add('danger-btn--confirm');
     clearBtn.textContent = 'Are you sure?';
     return;
   }
   autoGrace.cancel();
-  progress.clearAllProgress();
+  await cloudSync.clearAllAndSync();
   sessionHistory.clear();
   state.undo = [];
   state.redo = [];
@@ -877,10 +970,10 @@ wireBackupButtons({
   store,
   onFull: onStorageFull,
   onImported: () => {
-    for (const [id, puzzles] of state.loaded.entries()) progress.recordBookSolved({ id, puzzles });
-    if (state.book) progress.recordBookSolved(state.book);
+    recomputeLoadedBookCounts();
     sessionHistory.clear();
     if (state.P) openPuzzle(state.idx);
+    cloudSync.syncNow();
   },
   toast,
 });

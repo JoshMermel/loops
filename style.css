@@ -512,7 +512,8 @@ svg [hidden] { display: none; }
 .print-form input[type="checkbox"] { justify-self: start; width: 18px; height: 18px; }
 .print-error { color: var(--color-error); font-size: 0.85rem; margin: 6px 0; }
 .print-summary { color: var(--text-secondary); font-size: 0.85rem; min-height: 1.3em; }
-.print-actions { display: flex; justify-content: flex-end; }
+.print-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.account-actions .primary-btn { background: var(--accent, #1976d2); color: #fff; border-color: var(--accent, #1976d2); }
 
 #print-root { display: none; }
 #print-root, #print-root * { box-sizing: border-box; }
