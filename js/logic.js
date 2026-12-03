@@ -48,8 +48,29 @@ export function colName(c) {
 }
 
 /**
+ * Compiled puzzle object produced by `compile()`.
+ * Note: `clues`, `clue`, and `clueCells` hold **Masyu circles only** (`W`/`B`/`G`).
+ * `isVoid[i]` is 1 for plain cutouts, Castle Wall blocks, and void-backed IN/OUT rooms (use `isPlainVoidCell(P, i)` for plain cutouts).
+ * Raw `givens` use `v: 0 | 1`, whereas compiled `givenE[x]` stores `0` (none), `E_ON = 1`, or `E_OFF = 2`.
+ * @typedef {Object} CompiledPuzzle
+ * @property {number} rows
+ * @property {number} cols
+ * @property {number} N - Vertex count (`rows * cols`).
+ * @property {number} numEdges - Edge slots (`2 * N`; `2*i` right, `2*i+1` bottom).
+ * @property {Uint8Array} clue - Per-vertex Masyu clue (`NONE=0`, `WHITE=1`, `BLACK=2`, `GRAY=3`).
+ * @property {Int32Array} grayAt - Maps vertex index `i` to index `k` in `grays` / `marks.grays`, or `-1`.
+ * @property {Uint8Array} isVoid - 1 for any non-traversable vertex (cutout, Castle Wall, or IN/OUT room).
+ * @property {Uint8Array} givenE - Per-edge permanent given (`0`, `E_ON=1`, `E_OFF=2`).
+ * @property {Int32Array} edgeA - First endpoint vertex of edge `x` (`< 0` if inactive/void-incident).
+ * @property {Int32Array} edgeB - Second endpoint vertex of edge `x` (`< 0` if inactive/void-incident).
+ * @property {boolean} fullBoard - True for Hamilton-cycle boards visiting every active vertex.
+ */
+
+/**
  * Puzzle = { name, rows, cols, clues: [{ r, c, t: 'W'|'B'|'G' }], solution?, rules?, tier?, score? }.
  * compile() attaches the lookup tables every other function uses.
+ * @param {Object} p
+ * @returns {CompiledPuzzle}
  */
 export function compile(p) {
   const { rows, cols } = p;
@@ -475,6 +496,8 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
   let needLoopCheck = false;
   let changes = 0;
 
+  // Hot-path optimization: propagate() wires variant CSR wakeups and typed-array worklists directly
+  // rather than looping over VARIANTS_CANONICAL so exact solving stays zero-allocation in inner loops.
   if (!P._ecData) getEdgeClues(P);
   const ecOff = P._ecOff, ecData = P._ecData;
   const hasSlither = Boolean(P.hasSlither);

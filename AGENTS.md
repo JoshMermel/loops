@@ -17,7 +17,7 @@
   - 100% sound human rules in `js/rating.js` / `js/variants/*`.
   - Zero-false-positive live error highlights (`js/clues.js` / variant state helpers).
   - Mutual-necessity checks for hybrids in `js/generator.js`.
-- **Book hierarchy:** All four main Classic families (Masyu, Slitherlink, Mid-loop, Castle Wall) follow the 3-level `Family → Classic → Size → Difficulty` hierarchy; single-child subcategories auto-unwrap in the book picker.
+- **Book hierarchy:** All six main Classic families (Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Myopia) follow the 3-level `Family → Classic → Size → Difficulty` hierarchy; single-child subcategories auto-unwrap in the book picker.
 - **Resumable pools:** `tools/library/` stores gitignored puzzle pools; `tools/fill_pools.mjs` is resumable and idempotent.
 - **Castle Wall specifics:**
   - `tools/audit_books.mjs` forbids exterior White/Gray tiles, unnumbered exterior Black tiles, and zero-length arrow rays.

@@ -114,7 +114,7 @@ export const MANIFEST_META = {
     },
     {
       name: 'Myopia',
-      icon: '👁️',
+      icon: '↔️',
       blurb: 'Arrows inside squares point toward the closest orthogonal loop segment(s).',
       subs: {
         Classic: {
@@ -153,12 +153,12 @@ export const MANIFEST_META = {
         'Corral + Mid-loop': { icon: '🐄🎯', blurb: 'Corral sightline numbers paired with teal Mid-loop midpoint dots.' },
         'Corral + Castle Wall': { icon: '🐄🏰', blurb: 'Corral sightline numbers paired with Castle Wall blocks and arrows.' },
         'Corral + Hamilton cycle': { icon: '🐄🔁', blurb: 'Corral sightline numbers on a Hamilton cycle visiting every dot.' },
-        'Myopia + Masyu': { icon: '👁️⚪', blurb: 'Myopia closest-segment arrows paired with Masyu circles.' },
-        'Myopia + Slitherlink': { icon: '👁️🔢', blurb: 'Myopia arrows paired with Slitherlink edge-count numbers on disjoint squares.' },
-        'Myopia + Mid-loop': { icon: '👁️🎯', blurb: 'Myopia arrows paired with teal Mid-loop midpoint dots.' },
-        'Myopia + Castle Wall': { icon: '👁️🏰', blurb: 'Myopia arrows paired with Castle Wall blocks and arrows.' },
-        'Myopia + Corral': { icon: '👁️🐄', blurb: 'Myopia closest-segment arrows paired with circled Corral sightline numbers.' },
-        'Myopia + Hamilton cycle': { icon: '👁️🔁', blurb: 'Myopia arrows on a Hamilton cycle visiting every dot.' },
+        'Myopia + Masyu': { icon: '↔️⚪', blurb: 'Myopia closest-segment arrows paired with Masyu circles.' },
+        'Myopia + Slitherlink': { icon: '↔️🔢', blurb: 'Myopia arrows paired with Slitherlink edge-count numbers on disjoint squares.' },
+        'Myopia + Mid-loop': { icon: '↔️🎯', blurb: 'Myopia arrows paired with teal Mid-loop midpoint dots.' },
+        'Myopia + Castle Wall': { icon: '↔️🏰', blurb: 'Myopia arrows paired with Castle Wall blocks and arrows.' },
+        'Myopia + Corral': { icon: '↔️🐄', blurb: 'Myopia closest-segment arrows paired with circled Corral sightline numbers.' },
+        'Myopia + Hamilton cycle': { icon: '↔️🔁', blurb: 'Myopia arrows on a Hamilton cycle visiting every dot.' },
       },
     },
   ],
@@ -371,7 +371,7 @@ addIntroBook({
   ],
 });
 addIntroBook({
-  id: 'intro-myopia', name: 'Myopia intro', label: '👁️ Myopia',
+  id: 'intro-myopia', name: 'Myopia intro', label: '↔️ Myopia',
   blurb: 'Small 6×6 and 7×7 Beginner Myopia warm-ups, easiest first.',
   pools: [
     { group: 'myopia-intro', pool: 'intro_myopia_6x6', cols: 6, rows: 6, style: 'myopia', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 6000 },
@@ -488,19 +488,23 @@ addClassicFamily({
   ],
 });
 
-for (const [id, name, label, blurb, poolSpec] of [
+for (const [id, name, label, blurb, pools, extra = {}] of [
   ['myopia-1arrow-8x8', 'Single arrows (8×8)', '➡️ Single arrows (8×8)', 'Every Myopia square has exactly one arrow — no ties allowed.',
-    { group: 'myopia-bonus', pool: 'myopia_1arrow_8x8', cols: 8, rows: 8, style: 'myopia-1arrow', needs: [6, 10, 10, 6], budgetSec: 180, perPuzzleMs: 12000 }],
+    [{ group: 'myopia-bonus', pool: 'myopia_1arrow_8x8', cols: 8, rows: 8, style: 'myopia-1arrow', needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 12000 }]],
   ['myopia-ties-8x8', 'Ties only (8×8)', '✛ Ties only (8×8)', 'Every Myopia square has 2, 3, or 4 tied arrows — no single arrows.',
-    { group: 'myopia-bonus', pool: 'myopia_ties_8x8', cols: 8, rows: 8, style: 'myopia-ties', needs: [6, 10, 10, 6], budgetSec: 180, perPuzzleMs: 12000 }],
+    [{ group: 'myopia-bonus', pool: 'myopia_ties_8x8', cols: 8, rows: 8, style: 'myopia-ties', needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 12000 }]],
   ['myopia-sym-8x8', 'Symmetry (8×8)', '🪞 Symmetry (8×8)', 'Mirror and 180° rotationally symmetric Myopia boards.',
-    { group: 'myopia-bonus', pool: 'myopia_sym_8x8', cols: 8, rows: 8, style: 'myopia', layout: 'rot180', needs: [6, 10, 10, 6], budgetSec: 180, perPuzzleMs: 12000 }],
+    [
+      { group: 'myopia-bonus', pool: 'myopia_sym_8x8', cols: 8, rows: 8, style: 'myopia', layout: 'rot180', needs: [26, 102, 102, 26], budgetSec: 240, perPuzzleMs: 12000 },
+      { group: 'myopia-bonus', pool: 'myopia_sym_mirror_8x8', cols: 8, rows: 8, style: 'myopia', layout: 'mirror', needs: [26, 102, 102, 26], budgetSec: 240, perPuzzleMs: 12000 },
+    ],
+    { balanceGroups: true, interleaveGroups: true, maxRun: 2 }],
   ['myopia-sky-6x18', 'Skyscraper (6×18)', '🏙️ Skyscraper (6×18)', 'Narrow 6×18 corridor pairing short-axis bounds with long-axis sightlines.',
-    { group: 'myopia-bonus', pool: 'myopia_sky_6x18', cols: 6, rows: 18, style: 'myopia', needs: [6, 10, 10, 6], budgetSec: 240, perPuzzleMs: 18000 }],
+    [{ group: 'myopia-bonus', pool: 'myopia_sky_6x18', cols: 6, rows: 18, style: 'myopia', needs: [52, 204, 204, 52], budgetSec: 420, perPuzzleMs: 18000 }]],
   ['myopia-swiss-10x10', 'Swiss cheese (10×10)', '🧀 Swiss cheese (10×10)', '10×10 Myopia boards punched with interior cutout holes.',
-    { group: 'myopia-bonus', pool: 'myopia_swiss_10x10', cols: 10, rows: 10, style: 'myopia-swiss', needs: [6, 10, 10, 6], budgetSec: 240, perPuzzleMs: 15000 }],
+    [{ group: 'myopia-bonus', pool: 'myopia_swiss_10x10', cols: 10, rows: 10, style: 'myopia-swiss', needs: [52, 204, 204, 52], budgetSec: 420, perPuzzleMs: 15000 }]],
 ]) {
-  addMultiTierBook({ id, name, label, group: 'Myopia', sub: 'Bonus', tiers: '4,8,8,4', blurb, pools: [poolSpec] });
+  addMultiTierBook({ id, name, label, group: 'Myopia', sub: 'Bonus', tiers: '50,200,200,50', blurb, pools, ...extra });
 }
 
 // ---- Masyu Swiss cheese & Bonus
@@ -798,7 +802,7 @@ const HYBRIDS = [
     { bands: [245, 210, 295, 265, 520, 470, 1300], group: 'full-board', pool: 'full_masyu_8x8', cols: 8, rows: 8, style: 'full-masyu', budgetSec: 240, perPuzzleMs: 12000 }],
   ['hybrid-gray-full', 'Gray dots + Hamilton cycle', '🔘🔁 Gray dots (8×8)', 'Masyu + Hamilton cycle',
     'Mystery gray circles on a Hamilton cycle visiting every dot — deduce white vs. black as you go.',
-    { tiers: '4,8,8,4', needs: [5, 10, 10, 5], group: 'gray-hybrid-token', pool: 'hybrid_gray_full_8x8', cols: 8, rows: 8, style: 'full-gray', budgetSec: 120, perPuzzleMs: 15000 }],
+    { group: 'gray-hybrid-token', pool: 'hybrid_gray_full_8x8', cols: 8, rows: 8, style: 'full-gray', budgetSec: 360, perPuzzleMs: 15000 }],
   ['hybrid-slither-masyu', 'Slitherlink + Masyu', '🔢⚪ Classic (8×8)', 'Slitherlink + Masyu',
     'Numbered squares and Masyu circles share one single loop — every puzzle genuinely requires both.',
     { group: 'slither', pool: 'hybrid_slither_masyu_8x8', cols: 8, rows: 8, style: 'slither-masyu', budgetSec: 300, perPuzzleMs: 15000 }],
@@ -819,7 +823,7 @@ const HYBRIDS = [
     { group: 'midloop', pool: 'hybrid_midloop_masyu_8x8', cols: 8, rows: 8, style: 'midloop-masyu', budgetSec: 360, perPuzzleMs: 15000 }],
   ['hybrid-midloop-gray', 'Mid-loop + Gray dots', '🎯🔘 Gray dots (8×8)', 'Mid-loop + Masyu',
     'Teal midpoint dots paired with mystery gray circles — deduce white vs. black as you go.',
-    { tiers: '4,8,8,4', needs: [5, 10, 10, 5], group: 'gray-hybrid-token', pool: 'hybrid_midloop_gray_8x8', cols: 8, rows: 8, style: 'midloop-gray', budgetSec: 120, perPuzzleMs: 15000 }],
+    { group: 'gray-hybrid-token', pool: 'hybrid_midloop_gray_8x8', cols: 8, rows: 8, style: 'midloop-gray', budgetSec: 360, perPuzzleMs: 15000 }],
   ['hybrid-midloop-slither', 'Mid-loop + Slitherlink', '🎯🔢 Classic (8×8)', 'Mid-loop + Slitherlink',
     'Teal midpoint dots and Slitherlink numbers share one single loop — every puzzle genuinely requires both.',
     { group: 'midloop', pool: 'hybrid_midloop_slither_8x8', cols: 8, rows: 8, style: 'midloop-slither', budgetSec: 420, perPuzzleMs: 15000 }],
@@ -834,7 +838,7 @@ const HYBRIDS = [
     { group: 'castle-hybrids', pool: 'hybrid_castle_masyu_8x8', cols: 8, rows: 8, style: 'castle-masyu', budgetSec: 360, perPuzzleMs: 15000 }],
   ['hybrid-castle-gray', 'Castle Wall + Gray dots', '🏰🔘 All-gray (8×8)', 'Castle Wall + Masyu',
     'All-gray Castle Wall arrows paired with all-gray mystery Masyu circles — every wall and circle keeps its color secret.',
-    { tiers: '4,8,8,4', needs: [5, 10, 10, 5], group: 'gray-hybrid-token', pool: 'hybrid_castle_gray_8x8', cols: 8, rows: 8, style: 'castle-gray', budgetSec: 120, perPuzzleMs: 15000 }],
+    { group: 'gray-hybrid-token', pool: 'hybrid_castle_gray_8x8', cols: 8, rows: 8, style: 'castle-gray', budgetSec: 360, perPuzzleMs: 15000 }],
   ['hybrid-castle-slither', 'Castle Wall + Slitherlink', '🏰🔢 Classic (8×8)', 'Castle Wall + Slitherlink',
     'Castle Wall blocks and arrows paired with numbered Slitherlink squares — every puzzle requires both.',
     { group: 'castle-hybrids', pool: 'hybrid_castle_slither_8x8', cols: 8, rows: 8, style: 'castle-slither', budgetSec: 360, perPuzzleMs: 15000 }],
@@ -859,22 +863,22 @@ const HYBRIDS = [
   ['hybrid-corral-full', 'Corral + Hamilton cycle', '🐄🔁 Classic (8×8)', 'Corral + Hamilton cycle',
     'Circled Corral sightline numbers on a Hamilton cycle visiting every dot.',
     { group: 'corral-hybrids', pool: 'hybrid_corral_full_8x8', cols: 8, rows: 8, style: 'corral-full', budgetSec: 420, perPuzzleMs: 15000 }],
-  ['hybrid-myopia-masyu', 'Myopia + Masyu', '👁️⚪ Classic (8×8)', 'Myopia + Masyu',
+  ['hybrid-myopia-masyu', 'Myopia + Masyu', '↔️⚪ Classic (8×8)', 'Myopia + Masyu',
     'Myopia closest-segment arrows paired with Masyu circles — every puzzle requires both.',
     { group: 'myopia-hybrids', pool: 'hybrid_myopia_masyu_8x8', cols: 8, rows: 8, style: 'myopia-masyu', budgetSec: 360, perPuzzleMs: 15000 }],
-  ['hybrid-myopia-slither', 'Myopia + Slitherlink', '👁️🔢 Classic (8×8)', 'Myopia + Slitherlink',
+  ['hybrid-myopia-slither', 'Myopia + Slitherlink', '↔️🔢 Classic (8×8)', 'Myopia + Slitherlink',
     'Myopia arrows paired with Slitherlink numbers on disjoint squares — every puzzle requires both.',
     { group: 'myopia-hybrids', pool: 'hybrid_myopia_slither_8x8', cols: 8, rows: 8, style: 'myopia-slither', budgetSec: 360, perPuzzleMs: 15000 }],
-  ['hybrid-myopia-midloop', 'Myopia + Mid-loop', '👁️🎯 Classic (8×8)', 'Myopia + Mid-loop',
+  ['hybrid-myopia-midloop', 'Myopia + Mid-loop', '↔️🎯 Classic (8×8)', 'Myopia + Mid-loop',
     'Myopia arrows paired with teal Mid-loop midpoint dots — every puzzle requires both.',
     { group: 'myopia-hybrids', pool: 'hybrid_myopia_midloop_8x8', cols: 8, rows: 8, style: 'myopia-midloop', budgetSec: 360, perPuzzleMs: 15000 }],
-  ['hybrid-myopia-castle', 'Myopia + Castle Wall', '👁️🏰 Classic (8×8)', 'Myopia + Castle Wall',
+  ['hybrid-myopia-castle', 'Myopia + Castle Wall', '↔️🏰 Classic (8×8)', 'Myopia + Castle Wall',
     'Myopia arrows paired with Castle Wall blocks and arrows — every puzzle requires both.',
     { group: 'myopia-hybrids', pool: 'hybrid_myopia_castle_8x8', cols: 8, rows: 8, style: 'myopia-castle', budgetSec: 420, perPuzzleMs: 18000 }],
-  ['hybrid-myopia-corral', 'Myopia + Corral', '👁️🐄 Classic (8×8)', 'Myopia + Corral',
+  ['hybrid-myopia-corral', 'Myopia + Corral', '↔️🐄 Classic (8×8)', 'Myopia + Corral',
     'Myopia closest-segment arrows paired with circled Corral sightline numbers — every puzzle requires both.',
     { group: 'myopia-hybrids', pool: 'hybrid_myopia_corral_8x8', cols: 8, rows: 8, style: 'myopia-corral', budgetSec: 360, perPuzzleMs: 15000 }],
-  ['hybrid-myopia-full', 'Myopia + Hamilton cycle', '👁️🔁 Classic (8×8)', 'Myopia + Hamilton cycle',
+  ['hybrid-myopia-full', 'Myopia + Hamilton cycle', '↔️🔁 Classic (8×8)', 'Myopia + Hamilton cycle',
     'Myopia arrows on a Hamilton cycle visiting every dot — every puzzle requires both.',
     { group: 'myopia-hybrids', pool: 'hybrid_myopia_full_8x8', cols: 8, rows: 8, style: 'myopia-full', budgetSec: 360, perPuzzleMs: 15000 }],
 ];

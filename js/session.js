@@ -9,6 +9,19 @@ import { rotateMarksCW, unrotateMarksCW } from './rotate.js';
 
 export const isGivenEdge = (P, x) => Boolean(P && P.hasGivens && P.givenE[x] !== 0);
 
+/**
+ * Player UI mark state for a compiled puzzle `P`.
+ * Note: `grays` and `autoG` are indexed by `k = P.grayAt[cell]` (`0..P.grays.length - 1`), not by vertex index.
+ * @typedef {Object} Marks
+ * @property {Uint8Array} edges - `0` blank, `1` loop segment, `2` cross (`✕`).
+ * @property {Uint8Array} autoE - `1` where `edges[x]` was placed by Auto-X.
+ * @property {Uint8Array} faces - `0` blank, `1` Inside (`FACE_IN`), `2` Outside (`FACE_OUT`).
+ * @property {Uint8Array} autoF - `1` where `faces[f]` was placed by Auto-Shade.
+ * @property {Uint8Array} grays - `0` unlabeled, `1` WHITE, `2` BLACK (indexed by `P.grayAt[cell]`).
+ * @property {Uint8Array} autoG - `1` where `grays[k]` was auto-labeled.
+ */
+
+/** @param {Object} P @returns {Marks} */
 export function emptyMarks(P) {
   const edges = new Uint8Array(P.numEdges);
   if (P.hasGivens) {

@@ -860,7 +860,7 @@ export const myopiaVariant = {
   docSection: {
     id: 'variant-myopia',
     title: 'Myopia',
-    icon: '👁️',
+    icon: '↔️',
     summaryMd: 'Arrows inside a square point in **all** orthogonal directions that tie for the **nearest** loop segment from that square. Every non-arrow direction must either hit the loop strictly farther away or not hit it at all. Arrow squares may lie inside or outside the loop.',
     summaryHtml: 'Arrows inside a square point in <b>all</b> orthogonal directions that tie for the <b>nearest</b> loop segment from that square. Every non-arrow direction must either hit the loop strictly farther away or not hit it at all. Arrow squares may lie inside or outside the loop.',
   },

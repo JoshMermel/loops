@@ -36,6 +36,7 @@ import {
   findEasyMyopiaStep, myopiaContradiction,
 } from './variants/myopia.js';
 
+// Explicit per-variant fast path (mirrors js/logic.js propagate()) to avoid virtual dispatch in lookahead.
 export const isFrontierEdge = (P, st, x) => (
   st.cell[P.edgeA[x]] === LOOP || st.cell[P.edgeB[x]] === LOOP
   || isSlitherEdge(P, x) || isMidloopEdge(P, x)

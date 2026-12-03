@@ -1,6 +1,64 @@
 // Central registry of single-loop puzzle variant modules (no DOM, no import cycles).
 // Fixed priority order determines solving-guide link priority and hint clue-label precedence:
 //   Corral -> Castle Wall -> Mid-loop -> Slitherlink -> Inside/Outside -> Myopia
+//
+// When adding a new variant:
+//   1. Export a descriptor satisfying VariantDescriptor below and register it in VARIANTS & VARIANTS_CANONICAL.
+//   2. Wire its fast-path CSR wakeups / worklist into js/logic.js (propagate), js/imagine.js (isFrontierEdge),
+//      and js/generator.js (STYLE_DISPATCH).
+
+/**
+ * Contract implemented by each variant descriptor in `js/variants/*.js` (enforced in `tests/variants.test.mjs`).
+ * @typedef {Object} VariantDescriptor
+ * @property {string} id
+ * @property {string} name
+ * @property {string} field - Raw puzzle array/field name (e.g. `'slither'`, `'corral'`).
+ * @property {string} ruleFlag - Rule filter flag set on `RULES` entries (e.g. `'slitherOnly'`).
+ * @property {string} closeInfoKey - Key used in `firstUnsatisfied*OnClose` info objects.
+ * @property {(P: CompiledPuzzle) => boolean} active
+ * @property {(compiled: CompiledPuzzle, raw: Object) => void} compile
+ * @property {(raw: Object) => string[]} serialize
+ * @property {(tok: string, parts: string[], target: Object) => boolean} parseToken
+ * @property {(P: CompiledPuzzle, t: Function) => boolean} symmetry
+ * @property {(raw: Object, rotated: Object) => void} rotateCW
+ * @property {(P: CompiledPuzzle, st: Object) => boolean} isSatisfied
+ * @property {(P: CompiledPuzzle, st: Object) => ?Object} firstUnsatisfiedOnClose
+ * @property {(P: CompiledPuzzle, marks: Marks, info: Object) => Array} clueStates
+ * @property {(P: CompiledPuzzle, st: Object, edgeMarks: Uint8Array) => void} autoX
+ * @property {Array<Object>} rules
+ * @property {(rule: Object, P: CompiledPuzzle, sets: Array, info: Object, ctx: Object) => ?Object} explain
+ * @property {(ruleId: string, info: Object, ctx: Object) => ?string} describeChainStep
+ * @property {(P: CompiledPuzzle, info: Object, ctx: Object) => ?string} describeCloseTarget
+ * @property {(P: CompiledPuzzle, info: Object, ctx: Object) => ?string} describeBroke
+ * @property {(P: CompiledPuzzle) => boolean} preservesSymmetry
+ * @property {{ id: string, title: string }} docSection
+ * @property {string} badKeyPrefix
+ * @property {'face'|'overlay'} renderLayer
+ * @property {Function} renderBoard
+ * @property {Function} renderPrint
+ * @property {Function} renderDoc
+ * @property {string} auditLabel
+ * @property {number} auditSeed
+ * @property {string} stateKey
+ * @property {string} helpCardId
+ * @property {string} helpClause
+ * @property {string} guideAnchor
+ * @property {Function} [propagateFace] - Optional hook called by `dual.js`.
+ * @property {Function} [propagateClue] - Optional hook called by `dual.js`.
+ * @property {Function} [propagateParity] - Optional hook called by `dual.js`.
+ * @property {Function} [applyFaceParity] - Optional hook called by `faceparity.js`.
+ * @property {Function} [shadeAnchors] - Optional Inside/Outside Auto-Shade anchor hook.
+ * @property {Function} [faceParityCopy] - Optional `explain.js` face-parity copy hook.
+ * @property {Function} [describeParityLink] - Optional `explain.js` parity-link prose hook.
+ * @property {Function} [auditRaw] - Optional raw-puzzle invariant check in `audit_books.mjs`.
+ * @property {Function} [auditCompiled] - Optional compiled-puzzle invariant check in `audit_books.mjs`.
+ * @property {Function} [auditPreVoid] - Optional pre-void check in `audit_books.mjs`.
+ * @property {boolean} [autoXIterative] - True if Auto-X requires fixed-point iteration.
+ * @property {(P: CompiledPuzzle, i: number) => boolean} [hasVertexClueAt] - Optional vertex-clue guard (`clues.js`/`print.js`).
+ * @property {(P: CompiledPuzzle, i: number) => boolean} [suppressFocusRing] - Optional `clues.js` focus-ring suppression.
+ * @property {(P: CompiledPuzzle, info: Object) => ?string} [hintClueLabel] - Optional `helptext.js` hint label override.
+ * @property {(P: CompiledPuzzle, info: Object) => boolean} [hasHintClue] - Optional `helptext.js` hint-clue detector.
+ */
 import { corralVariant } from './corral.js';
 import { castlewallVariant } from './castlewall.js';
 import { midloopVariant } from './midloop.js';
