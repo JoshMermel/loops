@@ -3,7 +3,7 @@
 // and rewrite their rules / tier / score columns in place. Run after changing costs/tiers in js/rating.js.
 //
 // Usage:
-//   node tools/rescore.mjs [file.csv ...] [--dry] [--jobs N]
+//   node tools/rescore.mjs [file.csv ...] [--dry] [--jobs N] [--min-tier Hard]
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -28,7 +28,10 @@ if (!isMainThread) {
     process.exit(1);
   }
   const jobs = Math.max(1, Math.trunc(rawJobs));
-  let files = args.filter((a, i) => !a.startsWith('--') && !(ji >= 0 && i === ji + 1));
+  const mti = args.indexOf('--min-tier');
+  const TIER_ORD = { Beginner: 0, Medium: 1, Hard: 2, Expert: 3 };
+  const minTierOrd = mti >= 0 ? (TIER_ORD[args[mti + 1]] ?? 0) : 0;
+  let files = args.filter((a, i) => !a.startsWith('--') && !(ji >= 0 && i === ji + 1) && !(mti >= 0 && i === mti + 1));
 
   if (!files.length) {
     const walk = (d) => (fs.existsSync(d)
@@ -50,9 +53,15 @@ if (!isMainThread) {
     const ps = parseCsv(fs.readFileSync(f, 'utf8'));
     if (!ps.length) continue;
     const isShippedBook = path.resolve(f).startsWith(dataDir);
-    const book = { f, ps, isShippedBook, wasSorted: isSorted(ps), changed: 0, left: ps.length };
+    const book = { f, ps, isShippedBook, wasSorted: isSorted(ps), changed: 0, left: 0 };
     books.push(book);
-    ps.forEach((p, i) => tasks.push({ book, i, cells: p.rows * p.cols }));
+    ps.forEach((p, i) => {
+      const ord = p.rules === 'unsolved' ? 3 : (TIER_ORD[p.tier] ?? 3);
+      if (ord < minTierOrd) return;
+      book.left++;
+      tasks.push({ book, i, cells: p.rows * p.cols });
+    });
+    if (book.left === 0) books.pop();
   }
   if (!tasks.length) { console.log('No CSV puzzles found.'); process.exit(0); }
   tasks.sort((a, b) => b.cells - a.cells);

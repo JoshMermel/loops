@@ -206,7 +206,25 @@ const manifest = {
       subs: {
         Classic: {
           icon: '📚',
-          blurb: 'Standard Myopia boards across four sizes (8×8, 10×10, 12×12, 10×16).',
+          blurb: 'Standard Myopia boards across four sizes (8×8, 10×10, 12×12, 10×16) and four difficulties.',
+          subs: {
+            '8×8': {
+              icon: '8️⃣',
+              blurb: 'Compact 8×8 Myopia boards across all four difficulties.',
+            },
+            '10×10': {
+              icon: '🔟',
+              blurb: 'Classic 10×10 Myopia boards with room for longer sightlines and 4-way ties.',
+            },
+            '12×12': {
+              icon: '🔷',
+              blurb: 'Medium-large 12×12 Myopia boards across all four difficulties.',
+            },
+            '10×16': {
+              icon: '📏',
+              blurb: 'Tall magazine-page 10×16 Myopia boards across all four difficulties.',
+            },
+          },
         },
         Bonus: {
           icon: '✨',
@@ -502,26 +520,34 @@ const recipes = [
     glob: 'full_uchisoto_8x8', tiers: '50,200,200,50',
     blurb: 'Visit every dot while keeping every IN room inside the loop and every OUT room outside.',
   },
-  {
-    id: 'myopia-8x8', name: 'Myopia (8×8)', label: '👁️ 8×8', group: 'Myopia', sub: 'Classic',
-    glob: 'myopia_8x8', tiers: '4,8,8,4',
-    blurb: 'Compact 8×8 Myopia tasting book across all four difficulties.',
-  },
-  {
-    id: 'myopia-10x10', name: 'Myopia (10×10)', label: '👁️ 10×10', group: 'Myopia', sub: 'Classic',
-    glob: 'myopia_10x10', tiers: '4,8,8,4',
-    blurb: '10×10 Myopia tasting book with room for longer sightlines and 4-way ties.',
-  },
-  {
-    id: 'myopia-12x12', name: 'Myopia (12×12)', label: '👁️ 12×12', group: 'Myopia', sub: 'Classic',
-    glob: 'myopia_12x12', tiers: '4,8,8,4',
-    blurb: 'Medium-large 12×12 Myopia tasting book across all four difficulties.',
-  },
-  {
-    id: 'myopia-10x16', name: 'Myopia (10×16)', label: '👁️ 10×16', group: 'Myopia', sub: 'Classic',
-    glob: 'myopia_10x16', tiers: '4,8,8,4',
-    blurb: 'Wide 10×16 Myopia tasting book across all four difficulties.',
-  },
+  // ---- Myopia Classic (per-size/per-difficulty 500-puzzle books, matching Slitherlink/Mid-loop/Castle/Corral)
+  ...([
+    ['8x8', '8×8', 'myopia_8x8'],
+    ['10x10', '10×10', 'myopia_10x10'],
+    ['12x12', '12×12', 'myopia_12x12'],
+    ['10x16', '10×16', 'myopia_10x16'],
+  ].flatMap(([slug, dimLabel, glob]) => [
+    {
+      id: `myopia-${slug}-beginner`, name: `Myopia ${dimLabel} Beginner`, label: 'Beginner',
+      group: 'Myopia', sub: 'Classic', sub2: dimLabel, glob, limit: 500, onlyTier: 'Beginner',
+      blurb: 'Warm-up Myopia boards using direct ray bounds, 4-way rules, and forced exits.',
+    },
+    {
+      id: `myopia-${slug}-medium`, name: `Myopia ${dimLabel} Medium`, label: 'Medium',
+      group: 'Myopia', sub: 'Classic', sub2: dimLabel, glob, limit: 500, onlyTier: 'Medium',
+      blurb: 'Local distance eliminations, basic shading, and 1-step lookahead.',
+    },
+    {
+      id: `myopia-${slug}-hard`, name: `Myopia ${dimLabel} Hard`, label: 'Hard',
+      group: 'Myopia', sub: 'Classic', sub2: dimLabel, glob, limit: 500, onlyTier: 'Hard',
+      blurb: 'Common-exit distance intersections, shading connectivity, and short lookahead.',
+    },
+    {
+      id: `myopia-${slug}-expert`, name: `Myopia ${dimLabel} Expert`, label: 'Expert',
+      group: 'Myopia', sub: 'Classic', sub2: dimLabel, glob, limit: 500, onlyTier: 'Expert',
+      blurb: 'Deep lookahead chains on pure Myopia arrow grids.',
+    },
+  ])),
   {
     id: 'myopia-1arrow-8x8', name: 'Single arrows (8×8)', label: '➡️ Single arrows (8×8)', group: 'Myopia', sub: 'Bonus',
     glob: 'myopia_1arrow_8x8', tiers: '4,8,8,4',
@@ -916,32 +942,32 @@ const recipes = [
   },
   {
     id: 'hybrid-myopia-masyu', name: 'Myopia + Masyu', label: '👁️⚪ Classic (8×8)', group: 'Hybrids', sub: 'Myopia + Masyu',
-    glob: 'hybrid_myopia_masyu_8x8', tiers: '4,8,8,4',
+    glob: 'hybrid_myopia_masyu_8x8', tiers: '50,200,200,50',
     blurb: 'Myopia closest-segment arrows paired with Masyu circles — every puzzle requires both.',
   },
   {
     id: 'hybrid-myopia-slither', name: 'Myopia + Slitherlink', label: '👁️🔢 Classic (8×8)', group: 'Hybrids', sub: 'Myopia + Slitherlink',
-    glob: 'hybrid_myopia_slither_8x8', tiers: '4,8,8,4',
+    glob: 'hybrid_myopia_slither_8x8', tiers: '50,200,200,50',
     blurb: 'Myopia arrows paired with Slitherlink numbers on disjoint squares — every puzzle requires both.',
   },
   {
     id: 'hybrid-myopia-midloop', name: 'Myopia + Mid-loop', label: '👁️🎯 Classic (8×8)', group: 'Hybrids', sub: 'Myopia + Mid-loop',
-    glob: 'hybrid_myopia_midloop_8x8', tiers: '4,8,8,4',
+    glob: 'hybrid_myopia_midloop_8x8', tiers: '50,200,200,50',
     blurb: 'Myopia arrows paired with teal Mid-loop midpoint dots — every puzzle requires both.',
   },
   {
     id: 'hybrid-myopia-castle', name: 'Myopia + Castle Wall', label: '👁️🏰 Classic (8×8)', group: 'Hybrids', sub: 'Myopia + Castle Wall',
-    glob: 'hybrid_myopia_castle_8x8', tiers: '4,8,8,4',
+    glob: 'hybrid_myopia_castle_8x8', tiers: '50,200,200,50',
     blurb: 'Myopia arrows paired with Castle Wall blocks and arrows — every puzzle requires both.',
   },
   {
     id: 'hybrid-myopia-corral', name: 'Myopia + Corral', label: '👁️🐄 Classic (8×8)', group: 'Hybrids', sub: 'Myopia + Corral',
-    glob: 'hybrid_myopia_corral_8x8', tiers: '4,8,8,4',
+    glob: 'hybrid_myopia_corral_8x8', tiers: '50,200,200,50',
     blurb: 'Myopia closest-segment arrows paired with circled Corral sightline numbers — every puzzle requires both.',
   },
   {
     id: 'hybrid-myopia-full', name: 'Myopia + Hamilton cycle', label: '👁️🔁 Classic (8×8)', group: 'Hybrids', sub: 'Myopia + Hamilton cycle',
-    glob: 'hybrid_myopia_full_8x8', tiers: '4,8,8,4',
+    glob: 'hybrid_myopia_full_8x8', tiers: '50,200,200,50',
     blurb: 'Myopia arrows on a Hamilton cycle visiting every dot — every puzzle requires both.',
   },
 ];

@@ -9,7 +9,7 @@ import {
 } from '../js/logic.js';
 import { RULES, rate, solvedByRules, nextSteps, applySets, TIERS, detectSymmetries, findSymmetry } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
-import { findFaceShade, findFaceCircle, findFaceSlither, findShadeConnect, buildFaceParity } from '../js/faceparity.js';
+import { findFaceShade, findFaceCircle, findFaceSlither, findShadeConnect, findShadeConnectCircle, buildFaceParity } from '../js/faceparity.js';
 import { classifyImagine } from '../js/imagine.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -205,6 +205,27 @@ test('shadeConnect detects trapped-Outside and split-Inside face bottlenecks', (
   assert.ok(hIn.length >= 1, 'expected shadeConnect inFace bottleneck at (1,1)');
   assert.equal(hIn[0].info.mode, 'inFace');
   assert.equal(hIn[0].info.face, 1 * 3 + 1);
+
+  // Unanchored relative bottleneck (shadeConnectCircle): 5x6 board (4x5 faces), zero border edges marked.
+  // Pocket (1,1) has E_ON on U/L/D (linking (1,1) != (0,1),(1,0),(2,1)); E_OFF along (0,1)-(0,2)-(0,3) and E_ON on (0,3)-(1,3)
+  // puts (1,1) and (1,3) on the SAME unanchored side with (1,2) as the sole passage out of (1,1).
+  const Prel = compile({ name: 'sc_rel', rows: 5, cols: 6, clues: [] });
+  const stRel = initialState(Prel);
+  const fc = 5;
+  stRel.e[Prel.faceEdges[(1 * fc + 1) * 4 + 0]] = E_ON;  // U of (1,1)
+  stRel.e[Prel.faceEdges[(1 * fc + 1) * 4 + 3]] = E_ON;  // L of (1,1)
+  stRel.e[Prel.faceEdges[(1 * fc + 1) * 4 + 2]] = E_ON;  // D of (1,1)
+  stRel.e[Prel.faceEdges[(0 * fc + 1) * 4 + 1]] = E_OFF; // (0,1)-(0,2)
+  stRel.e[Prel.faceEdges[(0 * fc + 2) * 4 + 1]] = E_OFF; // (0,2)-(0,3)
+  stRel.e[Prel.faceEdges[(0 * fc + 3) * 4 + 2]] = E_ON;  // (0,3)-(1,3)
+  assert.equal(findShadeConnect(Prel, stRel).length, 0, 'basic shadeConnect should not fire when unanchored');
+  const hRel = findShadeConnectCircle(Prel, stRel);
+  const hitRel = hRel.find((h) => h.info.mode === 'relFace' && h.info.face === 1 * fc + 2);
+  assert.ok(hitRel, 'expected shadeConnectCircle relFace bottleneck at (1,2)');
+  const eDoorRel = Prel.faceEdges[(1 * fc + 1) * 4 + 1];
+  assert.ok(hitRel.sets.some(([k, idx, val]) => k === 'e' && idx === eDoorRel && val === E_OFF));
+  const expRel = explainStep(Prel, { rule: 'shadeConnectCircle', sets: hitRel.sets, info: hitRel.info });
+  assert.ok(expRel.text.includes('same side') && expRel.faces && expRel.faces.anchored === false);
 });
 
 test('faceShade only uses border-anchored lines/X while faceCircle adds white diagonals and black 3-to-1 corners', () => {
@@ -494,6 +515,10 @@ test('named Medium/Hard pattern rules fire cleanly and respect negative/boundary
 
   // 14. nextSteps(..., without) filtering one imagine tier still finds costlier allowed imagine tiers
   const exp12 = parseCsv(fs.readFileSync(path.join(root, 'data', '12x12-expert.csv'), 'utf8'));
+  const withoutLocal = RULES
+    .filter((r) => r.id !== 'imagineTrace' && r.id !== 'imagineChain' && r.weight >= 28 && r.weight <= 54)
+    .map((r) => r.id)
+    .concat(['tryEdge']);
   let sawFiltered = false;
   for (const row of exp12.slice(0, 25)) {
     const p11 = compile({ ...row });
@@ -502,7 +527,7 @@ test('named Medium/Hard pattern rules fire cleanly and respect negative/boundary
       const base = nextSteps(p11, { cell: st11.cell.slice(), e: st11.e.slice(), cycle: st11.cycle });
       if (!base) break;
       if (base.rule === 'imagineLocal') {
-        const alt = nextSteps(p11, { cell: st11.cell.slice(), e: st11.e.slice(), cycle: st11.cycle }, null, ['imagineLocal', 'tryEdge']);
+        const alt = nextSteps(p11, { cell: st11.cell.slice(), e: st11.e.slice(), cycle: st11.cycle }, null, withoutLocal);
         if (alt && (alt.rule === 'imagineTrace' || alt.rule === 'imagineChain')) { sawFiltered = true; break; }
       }
       for (const f of base.firings) applySets(st11, f.sets);

@@ -556,10 +556,34 @@ export function explainStep(P, step, st = null) {
         : `Inside/outside shading puts ${sideName(info.parA)} on both sides of ${edgeName(P, info.edge)}, so the loop cannot pass between them (cross out ${edgeName(P, info.edge)}).`;
       break;
     }
-    case 'shadeConnect': {
+    case 'shadeConnect':
+    case 'shadeConnectCircle': {
       const isOut = info.side === 0;
       const trapped = info.trapped || [];
-      if (info.mode === 'outFace' || info.mode === 'inFace') {
+      if (info.mode === 'relFace') {
+        faces = {
+          in: info.sameFaces || trapped,
+          out: info.oppFaces || [],
+          clue: [],
+          focus: info.focusFaces || [info.face],
+          anchored: false,
+        };
+        nudge = `Look at ${faceName(P, info.face)} — the highlighted teal squares share the same side of the loop, and the opposite shading blocks every other path between them.`;
+        text = `Advanced shading puts the highlighted teal squares on the same side of the loop. If ${faceName(P, info.face)} were the opposite side, ${faceName(P, info.trappedFace)} would be cut off from the rest of its side. So ${faceName(P, info.face)} must match the teal side: ${describeMarks(P, targets)}.`;
+      } else if (info.mode === 'relEdge') {
+        const [a, b] = edgeCells(P, info.edge);
+        roles.focus.push(a, b);
+        nudgeRoles.focus.push(a, b);
+        faces = {
+          in: info.sameFaces || trapped,
+          out: info.oppFaces || [],
+          clue: [],
+          focus: [],
+          anchored: false,
+        };
+        nudge = `Look at ${edgeName(P, info.edge)} — it is the last passage keeping the highlighted same-side squares connected.`;
+        text = `Drawing ${edgeName(P, info.edge)} would split the highlighted same-side squares (trapping ${faceName(P, info.trappedFace)}), so cross out ${edgeName(P, info.edge)}.`;
+      } else if (info.mode === 'outFace' || info.mode === 'inFace') {
         faces = {
           in: isOut ? [] : trapped,
           out: isOut ? trapped : [],

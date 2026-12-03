@@ -191,7 +191,25 @@
       "subs": {
         "Classic": {
           "icon": "📚",
-          "blurb": "Standard Myopia boards across four sizes (8×8, 10×10, 12×12, 10×16)."
+          "blurb": "Standard Myopia boards across four sizes (8×8, 10×10, 12×12, 10×16) and four difficulties.",
+          "subs": {
+            "8×8": {
+              "icon": "8️⃣",
+              "blurb": "Compact 8×8 Myopia boards across all four difficulties."
+            },
+            "10×10": {
+              "icon": "🔟",
+              "blurb": "Classic 10×10 Myopia boards with room for longer sightlines and 4-way ties."
+            },
+            "12×12": {
+              "icon": "🔷",
+              "blurb": "Medium-large 12×12 Myopia boards across all four difficulties."
+            },
+            "10×16": {
+              "icon": "📏",
+              "blurb": "Tall magazine-page 10×16 Myopia boards across all four difficulties."
+            }
+          }
         },
         "Bonus": {
           "icon": "✨",
@@ -393,7 +411,7 @@
       "name": "8×8 Expert",
       "label": "Expert",
       "file": "data/8x8-expert.csv",
-      "count": 510,
+      "count": 504,
       "group": "Masyu",
       "sub": "Classic",
       "sub2": "8×8",
@@ -525,7 +543,7 @@
       "name": "12×20 Expert",
       "label": "Expert",
       "file": "data/12x20-expert.csv",
-      "count": 504,
+      "count": 502,
       "group": "Masyu",
       "sub": "Classic",
       "sub2": "12×20",
@@ -569,7 +587,7 @@
       "name": "16×24 Expert",
       "label": "Expert",
       "file": "data/16x24-expert.csv",
-      "count": 505,
+      "count": 504,
       "group": "Masyu",
       "sub": "Classic",
       "sub2": "16×24",
@@ -580,7 +598,7 @@
       "name": "Gray circles",
       "label": "🔘 Gray circles (8×8)",
       "file": "data/bonus-gray.csv",
-      "count": 520,
+      "count": 519,
       "group": "Masyu",
       "sub": "Gray dots",
       "blurb": "Gray circles mixed with white and black — deduce which color each gray circle is (tap to label)."
@@ -590,7 +608,7 @@
       "name": "All gray",
       "label": "🌫️ All gray (8×8)",
       "file": "data/bonus-allgray.csv",
-      "count": 520,
+      "count": 519,
       "group": "Masyu",
       "sub": "Gray dots",
       "blurb": "Every circle is gray — figure out white vs. black for every dot from scratch (tap to label)."
@@ -636,7 +654,7 @@
       "name": "Symmetry (8×8)",
       "label": "🪞 Symmetry (8×8)",
       "file": "data/full-sym-8x8.csv",
-      "count": 500,
+      "count": 498,
       "group": "Hamilton cycle",
       "blurb": "Mirror and 180° symmetric given lines and walls on a full-board loop."
     },
@@ -650,44 +668,180 @@
       "blurb": "Visit every dot while keeping every IN room inside the loop and every OUT room outside."
     },
     {
-      "id": "myopia-8x8",
-      "name": "Myopia (8×8)",
-      "label": "👁️ 8×8",
-      "file": "data/myopia-8x8.csv",
-      "count": 24,
+      "id": "myopia-8x8-beginner",
+      "name": "Myopia 8×8 Beginner",
+      "label": "Beginner",
+      "file": "data/myopia-8x8-beginner.csv",
+      "count": 500,
       "group": "Myopia",
       "sub": "Classic",
-      "blurb": "Compact 8×8 Myopia tasting book across all four difficulties."
+      "sub2": "8×8",
+      "blurb": "Warm-up Myopia boards using direct ray bounds, 4-way rules, and forced exits."
     },
     {
-      "id": "myopia-10x10",
-      "name": "Myopia (10×10)",
-      "label": "👁️ 10×10",
-      "file": "data/myopia-10x10.csv",
-      "count": 24,
+      "id": "myopia-8x8-medium",
+      "name": "Myopia 8×8 Medium",
+      "label": "Medium",
+      "file": "data/myopia-8x8-medium.csv",
+      "count": 500,
       "group": "Myopia",
       "sub": "Classic",
-      "blurb": "10×10 Myopia tasting book with room for longer sightlines and 4-way ties."
+      "sub2": "8×8",
+      "blurb": "Local distance eliminations, basic shading, and 1-step lookahead."
     },
     {
-      "id": "myopia-12x12",
-      "name": "Myopia (12×12)",
-      "label": "👁️ 12×12",
-      "file": "data/myopia-12x12.csv",
-      "count": 24,
+      "id": "myopia-8x8-hard",
+      "name": "Myopia 8×8 Hard",
+      "label": "Hard",
+      "file": "data/myopia-8x8-hard.csv",
+      "count": 500,
       "group": "Myopia",
       "sub": "Classic",
-      "blurb": "Medium-large 12×12 Myopia tasting book across all four difficulties."
+      "sub2": "8×8",
+      "blurb": "Common-exit distance intersections, shading connectivity, and short lookahead."
     },
     {
-      "id": "myopia-10x16",
-      "name": "Myopia (10×16)",
-      "label": "👁️ 10×16",
-      "file": "data/myopia-10x16.csv",
-      "count": 24,
+      "id": "myopia-8x8-expert",
+      "name": "Myopia 8×8 Expert",
+      "label": "Expert",
+      "file": "data/myopia-8x8-expert.csv",
+      "count": 500,
       "group": "Myopia",
       "sub": "Classic",
-      "blurb": "Wide 10×16 Myopia tasting book across all four difficulties."
+      "sub2": "8×8",
+      "blurb": "Deep lookahead chains on pure Myopia arrow grids."
+    },
+    {
+      "id": "myopia-10x10-beginner",
+      "name": "Myopia 10×10 Beginner",
+      "label": "Beginner",
+      "file": "data/myopia-10x10-beginner.csv",
+      "count": 500,
+      "group": "Myopia",
+      "sub": "Classic",
+      "sub2": "10×10",
+      "blurb": "Warm-up Myopia boards using direct ray bounds, 4-way rules, and forced exits."
+    },
+    {
+      "id": "myopia-10x10-medium",
+      "name": "Myopia 10×10 Medium",
+      "label": "Medium",
+      "file": "data/myopia-10x10-medium.csv",
+      "count": 500,
+      "group": "Myopia",
+      "sub": "Classic",
+      "sub2": "10×10",
+      "blurb": "Local distance eliminations, basic shading, and 1-step lookahead."
+    },
+    {
+      "id": "myopia-10x10-hard",
+      "name": "Myopia 10×10 Hard",
+      "label": "Hard",
+      "file": "data/myopia-10x10-hard.csv",
+      "count": 500,
+      "group": "Myopia",
+      "sub": "Classic",
+      "sub2": "10×10",
+      "blurb": "Common-exit distance intersections, shading connectivity, and short lookahead."
+    },
+    {
+      "id": "myopia-10x10-expert",
+      "name": "Myopia 10×10 Expert",
+      "label": "Expert",
+      "file": "data/myopia-10x10-expert.csv",
+      "count": 500,
+      "group": "Myopia",
+      "sub": "Classic",
+      "sub2": "10×10",
+      "blurb": "Deep lookahead chains on pure Myopia arrow grids."
+    },
+    {
+      "id": "myopia-12x12-beginner",
+      "name": "Myopia 12×12 Beginner",
+      "label": "Beginner",
+      "file": "data/myopia-12x12-beginner.csv",
+      "count": 500,
+      "group": "Myopia",
+      "sub": "Classic",
+      "sub2": "12×12",
+      "blurb": "Warm-up Myopia boards using direct ray bounds, 4-way rules, and forced exits."
+    },
+    {
+      "id": "myopia-12x12-medium",
+      "name": "Myopia 12×12 Medium",
+      "label": "Medium",
+      "file": "data/myopia-12x12-medium.csv",
+      "count": 500,
+      "group": "Myopia",
+      "sub": "Classic",
+      "sub2": "12×12",
+      "blurb": "Local distance eliminations, basic shading, and 1-step lookahead."
+    },
+    {
+      "id": "myopia-12x12-hard",
+      "name": "Myopia 12×12 Hard",
+      "label": "Hard",
+      "file": "data/myopia-12x12-hard.csv",
+      "count": 500,
+      "group": "Myopia",
+      "sub": "Classic",
+      "sub2": "12×12",
+      "blurb": "Common-exit distance intersections, shading connectivity, and short lookahead."
+    },
+    {
+      "id": "myopia-12x12-expert",
+      "name": "Myopia 12×12 Expert",
+      "label": "Expert",
+      "file": "data/myopia-12x12-expert.csv",
+      "count": 500,
+      "group": "Myopia",
+      "sub": "Classic",
+      "sub2": "12×12",
+      "blurb": "Deep lookahead chains on pure Myopia arrow grids."
+    },
+    {
+      "id": "myopia-10x16-beginner",
+      "name": "Myopia 10×16 Beginner",
+      "label": "Beginner",
+      "file": "data/myopia-10x16-beginner.csv",
+      "count": 500,
+      "group": "Myopia",
+      "sub": "Classic",
+      "sub2": "10×16",
+      "blurb": "Warm-up Myopia boards using direct ray bounds, 4-way rules, and forced exits."
+    },
+    {
+      "id": "myopia-10x16-medium",
+      "name": "Myopia 10×16 Medium",
+      "label": "Medium",
+      "file": "data/myopia-10x16-medium.csv",
+      "count": 500,
+      "group": "Myopia",
+      "sub": "Classic",
+      "sub2": "10×16",
+      "blurb": "Local distance eliminations, basic shading, and 1-step lookahead."
+    },
+    {
+      "id": "myopia-10x16-hard",
+      "name": "Myopia 10×16 Hard",
+      "label": "Hard",
+      "file": "data/myopia-10x16-hard.csv",
+      "count": 500,
+      "group": "Myopia",
+      "sub": "Classic",
+      "sub2": "10×16",
+      "blurb": "Common-exit distance intersections, shading connectivity, and short lookahead."
+    },
+    {
+      "id": "myopia-10x16-expert",
+      "name": "Myopia 10×16 Expert",
+      "label": "Expert",
+      "file": "data/myopia-10x16-expert.csv",
+      "count": 500,
+      "group": "Myopia",
+      "sub": "Classic",
+      "sub2": "10×16",
+      "blurb": "Deep lookahead chains on pure Myopia arrow grids."
     },
     {
       "id": "myopia-1arrow-8x8",
@@ -744,7 +898,7 @@
       "name": "Swiss cheese (10×10)",
       "label": "🧀 10×10",
       "file": "data/swiss-10x10.csv",
-      "count": 505,
+      "count": 503,
       "group": "Masyu",
       "sub": "Swiss cheese",
       "blurb": "Compact 10×10 boards with 3–5 interior cutout holes across all four difficulties, plus Expert+."
@@ -754,7 +908,7 @@
       "name": "Swiss cheese (12×12)",
       "label": "🧀 12×12",
       "file": "data/swiss-12x12.csv",
-      "count": 509,
+      "count": 506,
       "group": "Masyu",
       "sub": "Swiss cheese",
       "blurb": "Classic 12×12 boards with 5–8 interior cutout holes across all four difficulties, plus Expert+."
@@ -764,7 +918,7 @@
       "name": "Swiss cheese (16×16)",
       "label": "🧀 16×16",
       "file": "data/swiss-16x16.csv",
-      "count": 503,
+      "count": 502,
       "group": "Masyu",
       "sub": "Swiss cheese",
       "blurb": "Big 16×16 boards with 8–13 scattered cutout holes across all four difficulties, plus Expert+."
@@ -774,7 +928,7 @@
       "name": "Swiss cheese (12×20)",
       "label": "🧀 12×20",
       "file": "data/swiss-12x20.csv",
-      "count": 507,
+      "count": 504,
       "group": "Masyu",
       "sub": "Swiss cheese",
       "blurb": "Tall 12×20 boards with 8–13 scattered cutout holes across all four difficulties, plus Expert+."
@@ -784,7 +938,7 @@
       "name": "All white",
       "label": "⚪ All white (8×8)",
       "file": "data/bonus-white.csv",
-      "count": 520,
+      "count": 517,
       "group": "Masyu",
       "sub": "Bonus",
       "blurb": "Every circle is white — straight lines and forced turns."
@@ -804,7 +958,7 @@
       "name": "Black & White Cookie",
       "label": "🍪 Black & White Cookie (10×10)",
       "file": "data/bonus-cookie.csv",
-      "count": 520,
+      "count": 514,
       "group": "Masyu",
       "sub": "Bonus",
       "blurb": "The board is split in half with black dots on one side and white dots on the other."
@@ -814,7 +968,7 @@
       "name": "Skyscraper",
       "label": "🏙️ Skyscraper (6×20)",
       "file": "data/bonus-skyscraper.csv",
-      "count": 519,
+      "count": 514,
       "group": "Masyu",
       "sub": "Bonus",
       "blurb": "Tall, narrow towers where the loop snakes up and down."
@@ -1908,7 +2062,7 @@
       "name": "Myopia + Masyu",
       "label": "👁️⚪ Classic (8×8)",
       "file": "data/hybrid-myopia-masyu.csv",
-      "count": 24,
+      "count": 500,
       "group": "Hybrids",
       "sub": "Myopia + Masyu",
       "blurb": "Myopia closest-segment arrows paired with Masyu circles — every puzzle requires both."
@@ -1918,7 +2072,7 @@
       "name": "Myopia + Slitherlink",
       "label": "👁️🔢 Classic (8×8)",
       "file": "data/hybrid-myopia-slither.csv",
-      "count": 24,
+      "count": 500,
       "group": "Hybrids",
       "sub": "Myopia + Slitherlink",
       "blurb": "Myopia arrows paired with Slitherlink numbers on disjoint squares — every puzzle requires both."
@@ -1928,7 +2082,7 @@
       "name": "Myopia + Mid-loop",
       "label": "👁️🎯 Classic (8×8)",
       "file": "data/hybrid-myopia-midloop.csv",
-      "count": 24,
+      "count": 500,
       "group": "Hybrids",
       "sub": "Myopia + Mid-loop",
       "blurb": "Myopia arrows paired with teal Mid-loop midpoint dots — every puzzle requires both."
@@ -1938,7 +2092,7 @@
       "name": "Myopia + Castle Wall",
       "label": "👁️🏰 Classic (8×8)",
       "file": "data/hybrid-myopia-castle.csv",
-      "count": 24,
+      "count": 500,
       "group": "Hybrids",
       "sub": "Myopia + Castle Wall",
       "blurb": "Myopia arrows paired with Castle Wall blocks and arrows — every puzzle requires both."
@@ -1948,7 +2102,7 @@
       "name": "Myopia + Corral",
       "label": "👁️🐄 Classic (8×8)",
       "file": "data/hybrid-myopia-corral.csv",
-      "count": 24,
+      "count": 500,
       "group": "Hybrids",
       "sub": "Myopia + Corral",
       "blurb": "Myopia closest-segment arrows paired with circled Corral sightline numbers — every puzzle requires both."
@@ -1958,7 +2112,7 @@
       "name": "Myopia + Hamilton cycle",
       "label": "👁️🔁 Classic (8×8)",
       "file": "data/hybrid-myopia-full.csv",
-      "count": 24,
+      "count": 500,
       "group": "Hybrids",
       "sub": "Myopia + Hamilton cycle",
       "blurb": "Myopia arrows on a Hamilton cycle visiting every dot — every puzzle requires both."
@@ -1969,7 +2123,7 @@
       "label": "Armory",
       "group": "Hidden",
       "file": "data/armory.csv",
-      "count": 65,
+      "count": 63,
       "hidden": true
     }
   ]

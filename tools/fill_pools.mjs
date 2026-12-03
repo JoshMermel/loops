@@ -6,7 +6,7 @@
 // Usage:
 //   node tools/fill_pools.mjs [--workers 9] [--only groupName] [--pool pool1,pool2] [--max-budget sec] [--skip-expert-plus]
 //
-// Groups: core | giants | bonus | bonus-cookie | bonus-gray | full-board | swiss | slither | slither-classic | midloop | midloop-classic | midloop-bonus | slither-hybrid-grow | gray-hybrid-token | castle-hybrids | castle-classic | castle-bonus | corral-intro | corral-hybrids | corral-classic | variants-token | intro-extra | bonus-patterns | bonus-finales | all (default: all)
+// Groups: core | giants | bonus | bonus-cookie | bonus-gray | full-board | swiss | slither | slither-classic | midloop | midloop-classic | midloop-bonus | slither-hybrid-grow | gray-hybrid-token | castle-hybrids | castle-classic | castle-bonus | corral-intro | corral-hybrids | corral-classic | myopia-classic | myopia-hybrids | variants-token | intro-extra | bonus-patterns | bonus-finales | all (default: all)
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -806,6 +806,56 @@ if (!isMainThread) {
       group: 'corral-classic', pool: 'corral_11x17', cols: 11, rows: 17, style: 'corral',
       buckets: { Beginner: { need: 505 }, Medium: { need: 505 }, Hard: { need: 505 }, Expert: { need: 505 } },
       budgetSec: 1800, perPuzzleMs: 30000,
+    },
+    {
+      group: 'myopia-classic', pool: 'myopia_8x8', cols: 8, rows: 8, style: 'myopia',
+      buckets: { Beginner: { need: 505 }, Medium: { need: 505 }, Hard: { need: 505 }, Expert: { need: 505 } },
+      budgetSec: 360, perPuzzleMs: 12000,
+    },
+    {
+      group: 'myopia-classic', pool: 'myopia_10x10', cols: 10, rows: 10, style: 'myopia',
+      buckets: { Beginner: { need: 505 }, Medium: { need: 505 }, Hard: { need: 505 }, Expert: { need: 505 } },
+      budgetSec: 480, perPuzzleMs: 15000,
+    },
+    {
+      group: 'myopia-classic', pool: 'myopia_12x12', cols: 12, rows: 12, style: 'myopia',
+      buckets: { Beginner: { need: 505 }, Medium: { need: 505 }, Hard: { need: 505 }, Expert: { need: 505 } },
+      budgetSec: 600, perPuzzleMs: 20000,
+    },
+    {
+      group: 'myopia-classic', pool: 'myopia_10x16', cols: 10, rows: 16, style: 'myopia',
+      buckets: { Beginner: { need: 505 }, Medium: { need: 505 }, Hard: { need: 505 }, Expert: { need: 505 } },
+      budgetSec: 900, perPuzzleMs: 25000,
+    },
+    {
+      group: 'myopia-hybrids', pool: 'hybrid_myopia_masyu_8x8', cols: 8, rows: 8, style: 'myopia-masyu',
+      buckets: { Beginner: { need: 52 }, Medium: { need: 204 }, Hard: { need: 204 }, Expert: { need: 52 } },
+      budgetSec: 360, perPuzzleMs: 15000,
+    },
+    {
+      group: 'myopia-hybrids', pool: 'hybrid_myopia_slither_8x8', cols: 8, rows: 8, style: 'myopia-slither',
+      buckets: { Beginner: { need: 52 }, Medium: { need: 204 }, Hard: { need: 204 }, Expert: { need: 52 } },
+      budgetSec: 360, perPuzzleMs: 15000,
+    },
+    {
+      group: 'myopia-hybrids', pool: 'hybrid_myopia_midloop_8x8', cols: 8, rows: 8, style: 'myopia-midloop',
+      buckets: { Beginner: { need: 52 }, Medium: { need: 204 }, Hard: { need: 204 }, Expert: { need: 52 } },
+      budgetSec: 360, perPuzzleMs: 15000,
+    },
+    {
+      group: 'myopia-hybrids', pool: 'hybrid_myopia_castle_8x8', cols: 8, rows: 8, style: 'myopia-castle',
+      buckets: { Beginner: { need: 52 }, Medium: { need: 204 }, Hard: { need: 204 }, Expert: { need: 52 } },
+      budgetSec: 420, perPuzzleMs: 18000,
+    },
+    {
+      group: 'myopia-hybrids', pool: 'hybrid_myopia_corral_8x8', cols: 8, rows: 8, style: 'myopia-corral',
+      buckets: { Beginner: { need: 52 }, Medium: { need: 204 }, Hard: { need: 204 }, Expert: { need: 52 } },
+      budgetSec: 360, perPuzzleMs: 15000,
+    },
+    {
+      group: 'myopia-hybrids', pool: 'hybrid_myopia_full_8x8', cols: 8, rows: 8, style: 'myopia-full',
+      buckets: { Beginner: { need: 52 }, Medium: { need: 204 }, Hard: { need: 204 }, Expert: { need: 52 } },
+      budgetSec: 360, perPuzzleMs: 15000,
     },
   ];
 

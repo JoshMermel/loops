@@ -585,9 +585,9 @@ export function findFaceCircle(P, st, opts = null) {
  *      bottleneck square whose removal splits Inside regions must be Inside; any single bridge edge
  *      whose closure splits Inside regions must be crossed out (`E_OFF`).
  */
-export function findShadeConnect(P, st, opts = null) {
+function findShadeConnectCore(P, st, opts, advanced) {
   const fast = !!(opts && opts.fast);
-  const fp = buildFaceParity(P, st, { buildGraph: false, useCircles: false, useSlither: false });
+  const fp = buildFaceParity(P, st, { buildGraph: false, useCircles: advanced, useSlither: advanced });
   if (fp.conflict || fp.F === 0) return [];
 
   const { F, EXT, compress, diff, edgeFaceA, edgeFaceB } = fp;
@@ -605,25 +605,6 @@ export function findShadeConnect(P, st, opts = null) {
   const parentEdge = scParentEdge, isArtic = scIsArtic, vis = scVis, q = scQ;
   const to = scTo, edgeX = scEdgeX, next = scNext, bridgeEdge = scBridgeEdge;
   const unkX = scUnkX, unkU = scUnkU, unkV = scUnkV;
-
-  // Canonical node color: 0 = Outside, 1 = Inside, -1 = Unknown, -2 = non-representative alias
-  col.fill(-2, 0, V);
-  col[EXT] = 0;
-  const outNodes = [];
-  const inNodes = [];
-  for (let f = 0; f < F; f++) {
-    if (faceExt && faceExt[f]) continue;
-    if (faceRep && faceRep[f] !== f) continue;
-    if (compress(f) === EXT) {
-      const c = diff[f];
-      col[f] = c;
-      if (c === 0) outNodes.push(f);
-      else inNodes.push(f);
-    } else {
-      col[f] = -1;
-    }
-  }
-  if (!outNodes.length && inNodes.length < 2) return [];
 
   // Build flat CSR dual-face adjacency over all non-ON edges in reverse x order so adjacency lists
   // iterate in ascending x order (matching original push order).
@@ -682,10 +663,14 @@ export function findShadeConnect(P, st, opts = null) {
 
   const out = [];
 
-  // Single O(V + E) iterative Tarjan DFS per side finds ALL articulation faces and bridge edges at once:
-  // side === 0: Outside connectivity to EXT (forbidColor = 1)
-  // side === 1: Inside connectivity to inNodes[0] (forbidColor = 0)
-  const scanSide = (side, startNode, targets) => {
+  // Single O(V + E) iterative Tarjan DFS finds ALL articulation faces and bridge edges for one side of a component.
+  // col[u] semantics for the active component:
+  //   0 / 1 = the two opposite sides of the component (side = target side, forbidColor = side ^ 1)
+  //   -1    = uncolored (passable, NOT in this component)
+  //   -2    = non-representative void alias (impassable)
+  // When `anchored` is false (relative component), col[EXT] = -1 so EXT stays passable (Outside shortcuts allowed)
+  // and EXT is never treated as a colored neighbor of `w`.
+  const scanSide = (side, startNode, targets, anchored, oppNodes) => {
     const forbidColor = side ^ 1;
     if (col[startNode] === forbidColor || col[startNode] === -2) return;
 
@@ -746,9 +731,10 @@ export function findShadeConnect(P, st, opts = null) {
     seenW.fill(0, 0, V);
     for (let i = 0; i < unkCount; i++) {
       const u = unkU[i], v = unkV[i];
-      if (col[u] === -1 && (col[v] === 0 || col[v] === 1)) seenW[u] = 1;
-      if (col[v] === -1 && (col[u] === 0 || col[u] === 1)) seenW[v] = 1;
+      if (col[u] === -1 && u !== EXT && (col[v] === 0 || col[v] === 1)) seenW[u] = 1;
+      if (col[v] === -1 && v !== EXT && (col[u] === 0 || col[u] === 1)) seenW[v] = 1;
     }
+    const faceMode = anchored ? (side === 0 ? 'outFace' : 'inFace') : 'relFace';
     for (let w = 0; w < F; w++) {
       if (!seenW[w] || !isArtic[w]) continue;
 
@@ -764,7 +750,7 @@ export function findShadeConnect(P, st, opts = null) {
       if (!sets.length) continue;
 
       if (fast) {
-        out.push({ sets, info: { mode: side === 0 ? 'outFace' : 'inFace', face: w, side } });
+        out.push({ sets, info: { mode: faceMode, face: w, side, anchored } });
         return; // in fast mode, one hit suffices for rate()
       }
       bfsCollect(startNode, forbidColor, w, -1);
@@ -778,31 +764,38 @@ export function findShadeConnect(P, st, opts = null) {
       }
       const focusFaces = [];
       expandNode(w, focusFaces);
-      out.push({
-        sets,
-        info: {
-          mode: side === 0 ? 'outFace' : 'inFace',
-          face: w,
-          side,
-          trappedFace: firstTrapped,
-          trapped,
-          focusFaces,
-        },
-      });
+      const info = {
+        mode: faceMode,
+        face: w,
+        side,
+        anchored,
+        trappedFace: firstTrapped,
+        trapped,
+        focusFaces,
+      };
+      if (!anchored && oppNodes) {
+        const oppFaces = [];
+        for (let i = 0; i < oppNodes.length; i++) expandNode(oppNodes[i], oppFaces);
+        info.oppFaces = oppFaces;
+        const sameFaces = [];
+        for (let i = 0; i < targets.length; i++) expandNode(targets[i], sameFaces);
+        info.sameFaces = sameFaces;
+      }
+      out.push({ sets, info });
     }
 
     // 2. Single-edge doorway / bridge: closing undecided edge `x` directly disconnects a target
-    // Iterate unk arrays in reverse (ascending x order).
+    const edgeMode = anchored ? (side === 0 ? 'outEdge' : 'inEdge') : 'relEdge';
     for (let i = unkCount - 1; i >= 0; i--) {
       const x = unkX[i];
       if (!bridgeEdge[x]) continue;
       const u = unkU[i], v = unkV[i];
       if (col[u] === forbidColor || col[v] === forbidColor) continue;
-      // Already handled by faceShade if both endpoints have known color
+      // Already handled by faceShade/faceCircle if both endpoints have known color
       if (col[u] === side && col[v] === side) continue;
 
       if (fast) {
-        out.push({ sets: [['e', x, E_OFF]], info: { mode: side === 0 ? 'outEdge' : 'inEdge', edge: x, side } });
+        out.push({ sets: [['e', x, E_OFF]], info: { mode: edgeMode, edge: x, side, anchored } });
         return;
       }
       bfsCollect(startNode, forbidColor, -1, x);
@@ -814,22 +807,87 @@ export function findShadeConnect(P, st, opts = null) {
           expandNode(targets[t], trapped);
         }
       }
-      out.push({
-        sets: [['e', x, E_OFF]],
-        info: {
-          mode: side === 0 ? 'outEdge' : 'inEdge',
-          edge: x,
-          side,
-          trappedFace: firstTrapped,
-          trapped,
-        },
-      });
+      const info = {
+        mode: edgeMode,
+        edge: x,
+        side,
+        anchored,
+        trappedFace: firstTrapped,
+        trapped,
+      };
+      if (!anchored && oppNodes) {
+        const oppFaces = [];
+        for (let t = 0; t < oppNodes.length; t++) expandNode(oppNodes[t], oppFaces);
+        info.oppFaces = oppFaces;
+        const sameFaces = [];
+        for (let t = 0; t < targets.length; t++) expandNode(targets[t], sameFaces);
+        info.sameFaces = sameFaces;
+      }
+      out.push({ sets: [['e', x, E_OFF]], info });
     }
   };
 
-  if (outNodes.length) scanSide(0, EXT, outNodes);
-  if (inNodes.length >= 2 && !(fast && out.length)) scanSide(1, inNodes[0], inNodes);
+  // Canonical anchored pass (`EXT` parity component)
+  col.fill(-2, 0, V);
+  col[EXT] = 0;
+  const outNodes = [];
+  const inNodes = [];
+  const relGroups = advanced ? new Map() : null;
+  for (let f = 0; f < F; f++) {
+    if (faceExt && faceExt[f]) continue;
+    if (faceRep && faceRep[f] !== f) continue;
+    const r = compress(f);
+    if (r === EXT) {
+      const c = diff[f];
+      col[f] = c;
+      if (c === 0) outNodes.push(f);
+      else inNodes.push(f);
+    } else {
+      col[f] = -1;
+      if (relGroups) {
+        let g = relGroups.get(r);
+        if (!g) { g = { c0: [], c1: [] }; relGroups.set(r, g); }
+        if (diff[f] === 0) g.c0.push(f);
+        else g.c1.push(f);
+      }
+    }
+  }
+  if (outNodes.length) scanSide(0, EXT, outNodes, true, inNodes);
+  if (inNodes.length >= 2 && !(fast && out.length)) scanSide(1, inNodes[0], inNodes, true, outNodes);
+
+  // Advanced mode: also check unanchored relative parity components (keeping EXT passable)
+  if (relGroups && !(fast && out.length)) {
+    for (const g of relGroups.values()) {
+      if (g.c0.length < 2 && g.c1.length < 2) continue;
+      // Set col: valid canonical faces -> -1, aliases -> -2, EXT -> -1 (passable!), g.c0 -> 0, g.c1 -> 1
+      col.fill(-2, 0, V);
+      col[EXT] = -1;
+      for (let f = 0; f < F; f++) {
+        if (faceExt && faceExt[f]) continue;
+        if (faceRep && faceRep[f] !== f) continue;
+        col[f] = -1;
+      }
+      for (let i = 0; i < g.c0.length; i++) col[g.c0[i]] = 0;
+      for (let i = 0; i < g.c1.length; i++) col[g.c1[i]] = 1;
+      if (g.c0.length >= 2) scanSide(0, g.c0[0], g.c0, false, g.c1);
+      if (g.c1.length >= 2 && !(fast && out.length)) scanSide(1, g.c1[0], g.c1, false, g.c0);
+      if (fast && out.length) break;
+    }
+  }
   return out;
+}
+
+export function findShadeConnect(P, st, opts = null) {
+  return findShadeConnectCore(P, st, opts, false);
+}
+
+/**
+ * Advanced Inside/Outside connectivity bottleneck rule:
+ * Same Jordan Curve connectivity logic as `findShadeConnect`, powered by full `faceCircle` / `faceSlither`
+ * parity — including unanchored relative Side A / Side B connectivity (keeping `EXT` passable).
+ */
+export function findShadeConnectCircle(P, st, opts = null) {
+  return findShadeConnectCore(P, st, opts, true);
 }
 
 /** Slitherlink (and hybrid Slitherlink+Masyu) Inside/Outside parity across numbered faces and circles. */

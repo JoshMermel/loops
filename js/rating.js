@@ -9,7 +9,7 @@ import {
   initialState, cloneState, isSolved,
 } from './logic.js';
 import { bestImagine, setFullContradiction, easyContradiction, MEDIUM_MAX, HARD_MAX } from './imagine.js';
-import { findFaceShade, findFaceCircle, findFaceSlither, findShadeConnect } from './faceparity.js';
+import { findFaceShade, findFaceCircle, findFaceSlither, findShadeConnect, findShadeConnectCircle } from './faceparity.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 import { isSlitherEdge } from './variants/slitherlink.js';
 
@@ -2345,6 +2345,7 @@ export const RULES = [
   defRule({ id: 'shadeConnect', tier: 'Hard', weight: 34, find: findShadeConnect, label: 'an Inside/Outside shading bottleneck cannot trap an Outside pocket away from the border or split Inside regions apart' }),
   defRule({ id: 'checkerParity', tier: 'Hard', weight: 36, fullBoardOnly: true, find: findChecker(false), label: 'checkerboard light/dark dot counts in a full-board region force its exit segments' }),
   defRule({ id: 'faceCircle', tier: 'Hard', weight: 38, find: (P, st, o) => (!P.clueCells.length && P.hasSlither ? [] : findFaceCircle(P, st, o)), extra: extraFaceCircle, label: 'advanced inside/outside shading (white-circle or Mid-loop diagonals, black 3-to-1 corners, or relative coloring) forces an edge' }),
+  defRule({ id: 'shadeConnectCircle', tier: 'Hard', weight: 40, find: findShadeConnectCircle, label: 'advanced or relative Inside/Outside shading reveals a bottleneck square or doorway that cannot split same-side regions apart' }),
   defRule({ id: 'faceSlither', tier: 'Hard', weight: 30, slitherOnly: true, find: findFaceSlither, extra: extraFaceCircle, label: 'inside/outside shading around numbered Slitherlink squares (and circles on hybrids) forces an edge' }),
   defRule({ id: 'twoEndsJoin', tier: 'Hard', weight: 44, find: findTwoEndsJoin, label: 'a sealed area with just two open ends must connect them, so their far ends cannot join early' }),
   defRule({ id: 'chokepoint', tier: 'Hard', weight: 48, costly: true, find: findChokepoint(true), label: 'blocking this segment would cut off a small area or leave a single chokepoint cell' }),
