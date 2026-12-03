@@ -4,7 +4,7 @@
 // Independently verifies every puzzle (valid solution, exact uniqueness, human-rated) before storing.
 //
 // Usage:
-//   node tools/fill_pools.mjs [--workers 9] [--only groupName]
+//   node tools/fill_pools.mjs [--workers 9] [--only groupName] [--pool pool1,pool2] [--max-budget sec] [--skip-expert-plus]
 //
 // Groups: core | giants | bonus | bonus-cookie | bonus-gray | full-board | swiss | slither | slither-classic | midloop | midloop-classic | midloop-bonus | slither-hybrid-grow | gray-hybrid-token | castle-hybrids | castle-classic | castle-bonus | corral-intro | corral-hybrids | corral-classic | variants-token | intro-extra | bonus-patterns | bonus-finales | all (default: all)
 import fs from 'node:fs';
@@ -158,6 +158,9 @@ if (!isMainThread) {
   }
   const numWorkers = Math.max(1, Math.min(os.cpus().length, Math.trunc(rawWorkers)));
   const onlyGroup = arg('only', 'all');
+  const onlyPoolArg = arg('pool', '');
+  const maxBudgetSec = arg('max-budget', '') ? Number(arg('max-budget')) : null;
+  const skipExpertPlus = process.argv.includes('--skip-expert-plus');
   const libDir = path.resolve(repoRoot(import.meta.url), 'tools', 'library');
   fs.mkdirSync(libDir, { recursive: true });
 
@@ -815,7 +818,11 @@ if (!isMainThread) {
       process.exit(1);
     }
   }
-  const selected = groups ? JOBS.filter((j) => groups.has(j.group)) : JOBS;
+  let selected = groups ? JOBS.filter((j) => groups.has(j.group)) : JOBS;
+  if (onlyPoolArg) {
+    const pools = new Set(onlyPoolArg.split(',').filter(Boolean));
+    selected = selected.filter((j) => pools.has(j.pool));
+  }
 
   async function runBucketedJob(job, jobIdx) {
     const outPath = path.join(libDir, `${job.pool}.csv`);
@@ -837,6 +844,7 @@ if (!isMainThread) {
     const deficits = {};
     let totalNeed = 0;
     for (const [k, spec] of Object.entries(job.buckets)) {
+      if (skipExpertPlus && k === 'Expert+') { deficits[k] = 0; continue; }
       deficits[k] = Math.max(0, spec.need - have[k]);
       totalNeed += deficits[k];
     }
@@ -868,6 +876,7 @@ if (!isMainThread) {
       }
     };
 
+    const effBudgetSec = maxBudgetSec != null ? Math.min(job.budgetSec || 300, maxBudgetSec) : (job.budgetSec || 300);
     const donePromises = [];
     for (let i = 0; i < wCount; i++) {
       donePromises.push(new Promise((resolve, reject) => {
@@ -875,7 +884,7 @@ if (!isMainThread) {
           workerData: {
             job,
             seedStart: baseSeed + i * 131,
-            budgetMs: (job.budgetSec || 300) * 1000,
+            budgetMs: effBudgetSec * 1000,
             initialDeficits: { ...deficits },
           },
         });
@@ -953,6 +962,7 @@ if (!isMainThread) {
     const t0 = Date.now();
     const baseSeed = 10000 + jobIdx * 1000 + totalHave * 7;
 
+    const effBudgetSec = maxBudgetSec != null ? Math.min(job.budgetSec || 60, maxBudgetSec) : (job.budgetSec || 60);
     const promises = [];
     for (let w = 0; w < wCount; w++) {
       promises.push(new Promise((resolve, reject) => {
@@ -961,7 +971,7 @@ if (!isMainThread) {
             job,
             seedStart: baseSeed + w * 97,
             targetCount: perWorker,
-            budgetMs: (job.budgetSec || 60) * 1000,
+            budgetMs: effBudgetSec * 1000,
           },
         });
         let settled = false;
