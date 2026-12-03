@@ -740,36 +740,36 @@ addClassicFamily({
 
 addMultiTierBook({
   id: 'castle-allgray-8x8', name: 'Castle Wall — All gray', label: '🌫️ All gray (8×8)', group: 'Castle Wall', sub: 'Bonus',
-  tiers: '4,8,8,4',
+  tiers: '50,200,200,50',
   blurb: 'Every tile is mystery gray with an arrow — zero inside/outside wall hints, pure directional counts.',
-  pools: [{ group: 'castle-bonus', pool: 'castle_allgray_8x8', cols: 8, rows: 8, style: 'castle-allgray', needs: [5, 10, 10, 5], budgetSec: 120, perPuzzleMs: 15000 }],
+  pools: [{ group: 'castle-bonus', pool: 'castle_allgray_8x8', cols: 8, rows: 8, style: 'castle-allgray', needs: [52, 204, 204, 52], budgetSec: 420, perPuzzleMs: 15000 }],
 });
 addMultiTierBook({
   id: 'castle-allwhite-8x8', name: 'Castle Wall — All white', label: '⬜ All white (8×8)', group: 'Castle Wall', sub: 'Bonus',
-  tiers: '4,8,8,4',
+  tiers: '50,200,200,50',
   blurb: 'Every Castle Wall tile is white — the single loop must enclose every tile while matching every arrow.',
-  pools: [{ group: 'castle-bonus', pool: 'castle_allwhite_8x8', cols: 8, rows: 8, style: 'castle-allwhite', needs: [5, 10, 10, 5], budgetSec: 120, perPuzzleMs: 15000 }],
+  pools: [{ group: 'castle-bonus', pool: 'castle_allwhite_8x8', cols: 8, rows: 8, style: 'castle-allwhite', needs: [52, 204, 204, 52], budgetSec: 600, perPuzzleMs: 18000 }],
 });
 addMultiTierBook({
   id: 'castle-allblack-8x8', name: 'Castle Wall — All black', label: '⬛ All black (8×8)', group: 'Castle Wall', sub: 'Bonus',
-  tiers: '4,8,8,4',
+  tiers: '50,200,200,50',
   blurb: 'Every Castle Wall tile is black — weave the loop strictly outside every obstacle while matching every arrow.',
-  pools: [{ group: 'castle-bonus', pool: 'castle_allblack_8x8', cols: 8, rows: 8, style: 'castle-allblack', needs: [5, 10, 10, 5], budgetSec: 120, perPuzzleMs: 15000 }],
+  pools: [{ group: 'castle-bonus', pool: 'castle_allblack_8x8', cols: 8, rows: 8, style: 'castle-allblack', needs: [52, 204, 204, 52], budgetSec: 420, perPuzzleMs: 15000 }],
 });
 addMultiTierBook({
   id: 'castle-sky-6x18', name: 'Castle Wall — Skyscraper', label: '🏙️ Skyscraper (6×18)', group: 'Castle Wall', sub: 'Bonus',
-  tiers: '4,8,8,4',
+  tiers: '50,200,200,50',
   blurb: 'Tall, narrow Castle Wall towers with sweeping vertical arrow sightlines.',
-  pools: [{ group: 'castle-bonus', pool: 'castle_sky_6x18', cols: 6, rows: 18, style: 'castle', needs: [5, 10, 10, 5], budgetSec: 120, perPuzzleMs: 15000 }],
+  pools: [{ group: 'castle-bonus', pool: 'castle_sky_6x18', cols: 6, rows: 18, style: 'castle', needs: [52, 204, 204, 52], budgetSec: 480, perPuzzleMs: 18000 }],
 });
 addMultiTierBook({
   id: 'castle-sym-9x9', name: 'Castle Wall — Symmetry', label: '🪞 Symmetry (9×9)', group: 'Castle Wall', sub: 'Bonus',
-  tiers: '4,8,8,4', balanceGroups: true, interleaveGroups: true, maxRun: 2,
+  tiers: '50,200,200,50', balanceGroups: true, interleaveGroups: true, maxRun: 2,
   blurb: 'Mirror, diagonal, and 180° symmetric Castle Wall tiles, arrows, and loops.',
   pools: [
-    { group: 'castle-bonus', pool: 'castle_sym_rot180_9x9', cols: 9, rows: 9, style: 'castle', layout: 'rot180', needs: [2, 4, 4, 2], budgetSec: 90, perPuzzleMs: 15000 },
-    { group: 'castle-bonus', pool: 'castle_sym_mirror_9x9', cols: 9, rows: 9, style: 'castle', layout: 'mirror', needs: [2, 4, 4, 2], budgetSec: 90, perPuzzleMs: 15000 },
-    { group: 'castle-bonus', pool: 'castle_sym_transpose_9x9', cols: 9, rows: 9, style: 'castle', layout: 'transpose', needs: [2, 4, 4, 2], budgetSec: 90, perPuzzleMs: 15000 },
+    { group: 'castle-bonus', pool: 'castle_sym_rot180_9x9', cols: 9, rows: 9, style: 'castle', layout: 'rot180', needs: [18, 68, 68, 18], budgetSec: 240, perPuzzleMs: 15000 },
+    { group: 'castle-bonus', pool: 'castle_sym_mirror_9x9', cols: 9, rows: 9, style: 'castle', layout: 'mirror', needs: [18, 68, 68, 18], budgetSec: 240, perPuzzleMs: 15000 },
+    { group: 'castle-bonus', pool: 'castle_sym_transpose_9x9', cols: 9, rows: 9, style: 'castle', layout: 'transpose', needs: [18, 68, 68, 18], budgetSec: 240, perPuzzleMs: 15000 },
   ],
 });
 

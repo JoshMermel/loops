@@ -1616,7 +1616,7 @@
       "name": "Castle Wall — All gray",
       "label": "🌫️ All gray (8×8)",
       "file": "data/castle-allgray-8x8.csv",
-      "count": 24,
+      "count": 500,
       "group": "Castle Wall",
       "sub": "Bonus",
       "blurb": "Every tile is mystery gray with an arrow — zero inside/outside wall hints, pure directional counts."
@@ -1626,7 +1626,7 @@
       "name": "Castle Wall — All white",
       "label": "⬜ All white (8×8)",
       "file": "data/castle-allwhite-8x8.csv",
-      "count": 24,
+      "count": 500,
       "group": "Castle Wall",
       "sub": "Bonus",
       "blurb": "Every Castle Wall tile is white — the single loop must enclose every tile while matching every arrow."
@@ -1636,7 +1636,7 @@
       "name": "Castle Wall — All black",
       "label": "⬛ All black (8×8)",
       "file": "data/castle-allblack-8x8.csv",
-      "count": 24,
+      "count": 500,
       "group": "Castle Wall",
       "sub": "Bonus",
       "blurb": "Every Castle Wall tile is black — weave the loop strictly outside every obstacle while matching every arrow."
@@ -1646,7 +1646,7 @@
       "name": "Castle Wall — Skyscraper",
       "label": "🏙️ Skyscraper (6×18)",
       "file": "data/castle-sky-6x18.csv",
-      "count": 24,
+      "count": 500,
       "group": "Castle Wall",
       "sub": "Bonus",
       "blurb": "Tall, narrow Castle Wall towers with sweeping vertical arrow sightlines."
@@ -1656,7 +1656,7 @@
       "name": "Castle Wall — Symmetry",
       "label": "🪞 Symmetry (9×9)",
       "file": "data/castle-sym-9x9.csv",
-      "count": 24,
+      "count": 500,
       "group": "Castle Wall",
       "sub": "Bonus",
       "blurb": "Mirror, diagonal, and 180° symmetric Castle Wall tiles, arrows, and loops."
