@@ -1,0 +1,222 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  compile, solve, isSolved, parseCsv, toCsv, symmetryKey, puzzleHash,
+  initialState, propagate, decodeSolution, E_ON, E_OFF,
+} from '../js/logic.js';
+import { rate, nextStep } from '../js/rating.js';
+import { explainStep } from '../js/explain.js';
+import { myopiaStates, findMyopiaRay } from '../js/variants/myopia.js';
+import { autoXForced } from '../js/marks.js';
+import { rotatePuzzleCW } from '../js/rotate.js';
+import { boardSvg } from '../js/print.js';
+import { generatePuzzle, makeRng } from '../js/generator.js';
+import { referenceCount } from './reference_solver.mjs';
+
+const emptyMarks = (P) => ({
+  edges: new Array(P.numEdges).fill(0),
+  faces: new Array((P.rows - 1) * (P.cols - 1)).fill(0),
+  autoX: new Array(P.numEdges).fill(0),
+  autoFace: new Array((P.rows - 1) * (P.cols - 1)).fill(0),
+  grays: {},
+});
+
+test('Myopia exact solver matches brute-force referenceCount on 60 random pure and hybrid 4x4 boards', () => {
+  const rand = makeRng(20261203);
+  // 40 random pure 4x4 Myopia boards
+  for (let t = 0; t < 40; t++) {
+    const myopia = [];
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        if (rand() < 0.45) myopia.push({ r, c, mask: 1 + Math.floor(rand() * 15) });
+      }
+    }
+    if (!myopia.length) myopia.push({ r: 1, c: 1, mask: 3 });
+    const raw = { name: `my_pure_${t}`, rows: 4, cols: 4, clues: [], myopia };
+    const P = compile(raw);
+    const fast = solve(P, { limit: 200 });
+    const ref = referenceCount(raw);
+    assert.equal(fast.count, ref, `mismatch on 4x4 pure myopia #${t}: fast=${fast.count} ref=${ref}`);
+    for (const s of fast.solutions) assert.equal(isSolved(P, s.e), true);
+  }
+
+  // 20 random 4x4 Masyu + Myopia hybrid boards
+  for (let t = 0; t < 20; t++) {
+    const myopia = [];
+    const clues = [];
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        if (rand() < 0.35) myopia.push({ r, c, mask: 1 + Math.floor(rand() * 15) });
+      }
+    }
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        if (rand() < 0.12) clues.push({ r, c, t: rand() < 0.5 ? 'W' : 'B' });
+      }
+    }
+    if (!myopia.length) myopia.push({ r: 1, c: 1, mask: 5 });
+    const raw = { name: `my_hyb_${t}`, rows: 4, cols: 4, clues, myopia };
+    const P = compile(raw);
+    const fast = solve(P, { limit: 200 });
+    const ref = referenceCount(raw);
+    assert.equal(fast.count, ref, `mismatch on 4x4 masyu+myopia #${t}: fast=${fast.count} ref=${ref}`);
+  }
+});
+
+test('Myopia CSV round-trip, symmetryKey invariance, 90° CW rotation, and print SVG', () => {
+  const raw = {
+    name: 'MYOPIA-TEST',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    myopia: [
+      { r: 0, c: 0, mask: 2 },   // R
+      { r: 1, c: 2, mask: 5 },   // UD
+      { r: 3, c: 1, mask: 11 },  // URL
+    ],
+    solution: '',
+    rules: '',
+    tier: 'Beginner',
+    score: 10,
+  };
+  const csv = toCsv([raw]);
+  assert.ok(csv.includes('0:0:AR'));
+  assert.ok(csv.includes('1:2:AUD'));
+  assert.ok(csv.includes('3:1:AURL'));
+  const [parsed] = parseCsv(csv);
+  assert.deepEqual(parsed.myopia, raw.myopia);
+
+  const k0 = symmetryKey(raw);
+  const h0 = puzzleHash(raw);
+  const rot1 = rotatePuzzleCW(raw);
+  assert.equal(symmetryKey(rot1), k0);
+  assert.equal(puzzleHash(rot1), h0);
+  // R(2) -> D(4), UD(5) -> RL(10), URL(11) -> RDU(7)
+  assert.deepEqual(rot1.myopia.map(({ r, c, mask }) => ({ r, c, mask })), [
+    { r: 0, c: 3, mask: 4 },
+    { r: 2, c: 2, mask: 10 },
+    { r: 1, c: 0, mask: 7 },
+  ]);
+  const rot4 = rotatePuzzleCW(rotatePuzzleCW(rotatePuzzleCW(rot1)));
+  assert.deepEqual(rot4.myopia.map(({ r, c, mask }) => ({ r, c, mask })), raw.myopia);
+
+  const P = compile(raw);
+  const svg = boardSvg(P);
+  assert.equal((svg.match(/myopia-print-arrow/g) || []).length, 3);
+});
+
+test('myopiaStates has zero false positives, catches violations, and Auto-X cascades non-arrow rays', () => {
+  const gen = generatePuzzle({ rows: 6, cols: 6, seed: 12, style: 'myopia', maxAttempts: 80 });
+  assert.ok(gen, 'expected generated 6x6 myopia puzzle');
+  const P = compile(gen);
+  const solEdges = decodeSolution(P, gen.solution).e;
+
+  // Zero false positives across 50 random subsets of the true solution
+  const rand = makeRng(77);
+  for (let trial = 0; trial < 50; trial++) {
+    const marks = emptyMarks(P);
+    for (let x = 0; x < P.numEdges; x++) {
+      if (P.edgeA[x] < 0) continue;
+      if (rand() < 0.65) marks.edges[x] = solEdges[x] === E_ON ? 1 : 2;
+    }
+    const st = myopiaStates(P, marks);
+    assert.ok(st.every((s) => s === ''), `false positive on partial solution trial ${trial}`);
+  }
+
+  // Violation & Auto-X check on a tiny 4x4 board with single Right arrow at (1, 1)
+  const tiny = compile({ name: 'my-tiny', rows: 4, cols: 4, clues: [], myopia: [{ r: 1, c: 1, mask: 2 }] });
+  const m0 = emptyMarks(tiny);
+  const ax0 = autoXForced(tiny, m0);
+  // Distance 1 on non-arrow directions (U, D, L) must be auto-crossed immediately!
+  assert.equal(ax0[tiny.myopia[0].rays[0][0]], 1, 'U dist 1 auto-crossed');
+  assert.equal(ax0[tiny.myopia[0].rays[2][0]], 1, 'D dist 1 auto-crossed');
+  assert.equal(ax0[tiny.myopia[0].rays[3][0]], 1, 'L dist 1 auto-crossed');
+  assert.equal(ax0[tiny.myopia[0].rays[1][0]], 0, 'R dist 1 stays open');
+
+  // Crossing out R dist 1 cascades Auto-X to distance 2 on U, D, L!
+  const m1 = emptyMarks(tiny);
+  m1.edges[tiny.myopia[0].rays[1][0]] = 2;
+  const ax1 = autoXForced(tiny, m1);
+  assert.equal(ax1[tiny.myopia[0].rays[0][1]], 1, 'U dist 2 auto-crossed on cascade');
+  assert.equal(ax1[tiny.myopia[0].rays[2][1]], 1, 'D dist 2 auto-crossed on cascade');
+  assert.equal(ax1[tiny.myopia[0].rays[3][1]], 1, 'L dist 2 auto-crossed on cascade');
+
+  // Drawing a segment on a non-arrow direction at dist 1 triggers 'bad'
+  const mBad = emptyMarks(tiny);
+  mBad.edges[tiny.myopia[0].rays[0][0]] = 1;
+  assert.deepEqual(myopiaStates(tiny, mBad), ['bad']);
+});
+
+test('generatePuzzle myopia produces unique, sound, hint-solvable puzzles with explanations', () => {
+  const gen = generatePuzzle({ rows: 6, cols: 6, seed: 3, style: 'myopia', maxAttempts: 80 });
+  assert.ok(gen, 'expected generated myopia puzzle');
+  assert.ok(gen.myopia && gen.myopia.length >= 4);
+
+  const P = compile(gen);
+  const sol = decodeSolution(P, gen.solution).e;
+  const rated = rate(P);
+  assert.equal(rated.solved, true);
+  assert.equal(rated.tier, gen.tier);
+  assert.equal(rated.score, gen.score);
+
+  const st = initialState(P);
+  let steps = 0;
+  while (steps < 250) {
+    const step = nextStep(P, st);
+    if (!step) break;
+    const exp = explainStep(P, step);
+    assert.ok(exp && exp.text && exp.text.length > 10, `missing explanation for ${step.rule}`);
+    for (const [k, idx, val] of step.sets) {
+      if (k === 'e') {
+        assert.equal(sol[idx], val, `unsound step ${step.rule} on edge ${idx}`);
+        st.e[idx] = val;
+      } else if (k === 'c') {
+        st.cell[idx] = val;
+      }
+    }
+    steps++;
+  }
+  assert.equal(isSolved(P, st.e), true);
+
+  // Verify findMyopiaRay soundness on initial state
+  const st0 = initialState(P);
+  for (const h of findMyopiaRay(P, st0)) {
+    for (const [, idx, val] of h.sets) assert.equal(sol[idx], val);
+  }
+  assert.equal(propagate(P, st0), true);
+});
+
+test('Myopia hybrids match referenceCount and generate unique mutual-necessity puzzles', () => {
+  // Brute-force cross-check on 4x4 Myopia + Slitherlink, Mid-loop, Castle Wall, Corral, and Full-board
+  const rand = makeRng(20261204);
+  for (let t = 0; t < 10; t++) {
+    const myopia = [{ r: 0, c: 0, mask: 1 + Math.floor(rand() * 15) }, { r: 2, c: 2, mask: 1 + Math.floor(rand() * 15) }];
+    const slither = [{ r: 1, c: 1, n: Math.floor(rand() * 4) }];
+    const raw = { name: `my_sl_${t}`, rows: 4, cols: 4, clues: [], slither, myopia };
+    assert.equal(solve(compile(raw), { limit: 200 }).count, referenceCount(raw));
+  }
+  for (let t = 0; t < 10; t++) {
+    const myopia = [{ r: 0, c: 2, mask: 1 + Math.floor(rand() * 15) }, { r: 2, c: 0, mask: 1 + Math.floor(rand() * 15) }];
+    const raw = { name: `my_full_${t}`, rows: 4, cols: 4, clues: [], myopia, fullBoard: true };
+    assert.equal(solve(compile(raw), { limit: 200 }).count, referenceCount(raw));
+  }
+
+  // Generate 1 verified mutual-necessity puzzle for each of the 6 Myopia hybrid styles on 6x6
+  for (const style of ['myopia-masyu', 'myopia-slither', 'myopia-midloop', 'myopia-castle', 'myopia-corral', 'myopia-full']) {
+    const p = generatePuzzle({ rows: 6, cols: 6, seed: 101, style, maxAttempts: 120 });
+    assert.ok(p, `expected generated ${style} puzzle`);
+    assert.ok(p.myopia && p.myopia.length >= 4, `${style} should have >=4 myopia clues`);
+    const P = compile(p);
+    assert.equal(solve(P, { limit: 2 }).count, 1, `${style} must be unique`);
+    // Verify mutual necessity: removing myopia leaves >= 2 solutions
+    const withoutMy = compile({
+      name: 'nomy', rows: p.rows, cols: p.cols, clues: p.clues || [],
+      ...(p.slither ? { slither: p.slither } : {}),
+      ...(p.midloop ? { midloop: p.midloop } : {}),
+      ...(p.castle ? { castle: p.castle } : {}),
+      ...(p.corral ? { corral: p.corral } : {}),
+      ...(p.fullBoard ? { fullBoard: true } : {}),
+    });
+    assert.equal(solve(withoutMy, { limit: 2 }).count, 2, `${style} must require myopia`);
+  }
+});

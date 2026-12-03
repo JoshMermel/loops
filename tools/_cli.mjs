@@ -42,6 +42,7 @@ export function verifyPuzzle(p, { maxNodes = 500000 } = {}) {
     ...(p.castle && p.castle.length ? { castle: p.castle } : {}),
     ...(p.corral && p.corral.length ? { corral: p.corral } : {}),
     ...(p.inout && p.inout.length ? { inout: p.inout } : {}),
+    ...(p.myopia && p.myopia.length ? { myopia: p.myopia } : {}),
   });
   const dec = decodeSolution(fresh, p.solution);
   if (!isSolved(fresh, dec.e)) return null;

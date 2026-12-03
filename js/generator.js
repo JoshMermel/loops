@@ -17,6 +17,7 @@ import { SLITHER_STYLES, generateSlitherPuzzle } from './gen/slitherlink.js';
 import { MIDLOOP_STYLES, generateMidloopPuzzle } from './gen/midloop.js';
 import { CASTLE_STYLES, generateCastlePuzzle } from './gen/castlewall.js';
 import { CORRAL_STYLES, generateCorralPuzzle } from './gen/corral.js';
+import { MYOPIA_STYLES, generateMyopiaPuzzle } from './gen/myopia.js';
 
 export {
   makeRng, quadrantStats, randomLoop, allowedClues, allowedSlither, allowedMidloop,
@@ -24,6 +25,7 @@ export {
 } from './gen/core.js';
 export { maskPoints } from './gen/masyu.js';
 export { allowedCorral } from './gen/corral.js';
+export { allowedMyopia } from './gen/myopia.js';
 
 const STYLE_DISPATCH = [
   { styles: FULL_STYLES, run: generateFullBoardPuzzle },
@@ -31,6 +33,7 @@ const STYLE_DISPATCH = [
   { styles: MIDLOOP_STYLES, run: generateMidloopPuzzle },
   { styles: CASTLE_STYLES, run: generateCastlePuzzle },
   { styles: CORRAL_STYLES, run: generateCorralPuzzle },
+  { styles: MYOPIA_STYLES, run: generateMyopiaPuzzle },
 ];
 
 /**

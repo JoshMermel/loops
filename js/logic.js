@@ -28,6 +28,9 @@ import {
 import {
   compileInout, isInoutSatisfied, propagateInoutParity, firstUnsatisfiedInoutOnClose,
 } from './variants/inout.js';
+import {
+  compileMyopia, isMyopiaSatisfied, propagateMyopiaClue, firstUnsatisfiedMyopiaOnClose, myopiaFeasibleRange,
+} from './variants/myopia.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 
 /** Column letters like a spreadsheet: 0 -> A, 25 -> Z, 26 -> AA. */
@@ -248,6 +251,7 @@ export function compile(p) {
   compileCastle(compiled, p);
   compileCorral(compiled, p);
   compileInout(compiled, p);
+  compileMyopia(compiled, p);
   return compiled;
 }
 
@@ -323,6 +327,9 @@ let scratchCwCap = 0;
 let scratchKrQ = new Int16Array(0);
 let scratchInKrQ = new Uint8Array(0);
 let scratchKrCap = 0;
+let scratchMyoQ = new Int16Array(0);
+let scratchInMyoQ = new Uint8Array(0);
+let scratchMyoCap = 0;
 let scratchQCap = 0;
 
 /** Number of edge assignments or cell=OFF deductions made by the most recent propagate() call. */
@@ -361,6 +368,16 @@ function ensureKrScratch(K) {
     while (cap <= K) cap <<= 1;
     scratchKrCap = cap;
     scratchKrQ = new Int16Array(cap);
+  }
+}
+
+function ensureMyoScratch(K) {
+  if (scratchInMyoQ.length < K) scratchInMyoQ = new Uint8Array(K);
+  if (scratchMyoCap <= K) {
+    let cap = 32;
+    while (cap <= K) cap <<= 1;
+    scratchMyoCap = cap;
+    scratchMyoQ = new Int16Array(cap);
   }
 }
 
@@ -456,6 +473,21 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
   if (hasCorral && P.corralImpossible) return false;
   const hasInout = Boolean(P.hasInout);
   if (hasInout && P.inoutImpossible) return false;
+  const hasMyopia = Boolean(P.hasMyopia);
+  if (hasMyopia && P.myopiaImpossible) return false;
+  const emyOff = P._emyOff, emyData = P._emyData;
+  const myoLen = hasMyopia ? P.myopia.length : 0;
+  if (hasMyopia) ensureMyoScratch(myoLen);
+  const qMyo = scratchMyoQ, inMyoQ = scratchInMyoQ;
+  const myoMask = scratchMyoCap - 1;
+  let myoHead = 0, myoTail = 0;
+  const pushMyo = (k) => {
+    if (!inMyoQ[k]) {
+      inMyoQ[k] = 1;
+      qMyo[myoTail] = k;
+      myoTail = (myoTail + 1) & myoMask;
+    }
+  };
   const ekOff = P._ekOff, ekData = P._ekData;
   const krLen = hasCorral ? P.corral.length : 0;
   if (hasCorral) ensureKrScratch(krLen);
@@ -572,6 +604,10 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       const kEnd = ekOff[x + 1];
       for (let k = ekOff[x]; k < kEnd; k++) pushKr(ekData[k]);
     }
+    if (hasMyopia) {
+      const myEnd = emyOff[x + 1];
+      for (let k = emyOff[x]; k < myEnd; k++) pushMyo(emyData[k]);
+    }
   };
 
   const setCell = (i, v) => {
@@ -629,11 +665,12 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
     if (hasMidloop) for (let mi = 0; mi < P.midloop.length; mi++) pushMid(mi);
     if (hasCastle) for (let ci = 0; ci < cwLen; ci++) if (P.castle[ci].dir) { pushCw(ci); markCwDirty(ci); }
     if (hasCorral) for (let ki = 0; ki < krLen; ki++) pushKr(ki);
+    if (hasMyopia) for (let mi = 0; mi < myoLen; mi++) pushMyo(mi);
   }
 
   while (ok) {
-    // Inner local fixed-point worklist (Steps 1-4): only revisits cells/clues/faces/midloop/castle/corral clues whose neighborhood changed.
-    while (ok && (cHead !== cTail || kHead !== kTail || fHead !== fTail || mHead !== mTail || cwHead !== cwTail || krHead !== krTail)) {
+    // Inner local fixed-point worklist (Steps 1-4): only revisits cells/clues/faces/midloop/castle/corral/myopia clues whose neighborhood changed.
+    while (ok && (cHead !== cTail || kHead !== kTail || fHead !== fTail || mHead !== mTail || cwHead !== cwTail || krHead !== krTail || myoHead !== myoTail)) {
       while (ok && cHead !== cTail) {
         const i = qCell[cHead];
         cHead = (cHead + 1) & qMask;
@@ -838,6 +875,13 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
         inKrQ[ki] = 0;
         if (!propagateCorralClue(P, st, ki, setEdgeOk)) ok = false;
       }
+
+      while (ok && myoHead !== myoTail) {
+        const mi = qMyo[myoHead];
+        myoHead = (myoHead + 1) & myoMask;
+        inMyoQ[mi] = 0;
+        if (!propagateMyopiaClue(P, st, mi, setEdgeOk)) ok = false;
+      }
     }
     if (!ok) break;
     if (useSlitherParity && hasSlither && !st.cycle && (seedEdge >= 0 || seedCell < 0 || changes > 0)) {
@@ -932,6 +976,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
                 if (!forbid && hasCastle) forbid = firstUnsatisfiedCastleOnClose(P, st, ex) >= 0;
                 if (!forbid && hasCorral) forbid = firstUnsatisfiedCorralOnClose(P, st, ex) >= 0;
                 if (!forbid && hasInout) forbid = firstUnsatisfiedInoutOnClose(P, st, ex) >= 0;
+                if (!forbid && hasMyopia) forbid = firstUnsatisfiedMyopiaOnClose(P, st, ex) >= 0;
                 if (forbid) setEdge(ex, E_OFF);
               }
               break;
@@ -975,7 +1020,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       for (let i = 0; i < N; i++) {
         if (cell[i] === UNKNOWN) setCell(i, OFF);
       }
-      if (hasSlither || hasMidloop || hasCastle || hasCorral || hasInout) {
+      if (hasSlither || hasMidloop || hasCastle || hasCorral || hasInout || hasMyopia) {
         for (let x = 0; x < P.numEdges; x++) {
           if (edgeA[x] >= 0 && e[x] === E_UNKNOWN) setEdge(x, E_OFF);
         }
@@ -984,11 +1029,12 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       if (hasCastle && !isCastleSatisfied(P, e)) { ok = false; break; }
       if (hasCorral && !isCorralSatisfied(P, e)) { ok = false; break; }
       if (hasInout && !isInoutSatisfied(P, e)) { ok = false; break; }
+      if (hasMyopia && !isMyopiaSatisfied(P, e)) { ok = false; break; }
       st.cycle = true;
     } else {
       st.cycle = false;
     }
-    if (cHead === cTail && kHead === kTail && fHead === fTail && mHead === mTail && cwHead === cwTail && krHead === krTail) break;
+    if (cHead === cTail && kHead === kTail && fHead === fTail && mHead === mTail && cwHead === cwTail && krHead === krTail && myoHead === myoTail) break;
   }
 
   // O(touched) cleanup of queued flags on early contradiction exit
@@ -998,6 +1044,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
   while (mHead !== mTail) { inMidQ[qMid[mHead]] = 0; mHead = (mHead + 1) & midMask; }
   while (cwHead !== cwTail) { inCwQ[qCw[cwHead]] = 0; cwHead = (cwHead + 1) & cwMask; }
   while (krHead !== krTail) { inKrQ[qKr[krHead]] = 0; krHead = (krHead + 1) & krMask; }
+  while (myoHead !== myoTail) { inMyoQ[qMyo[myoHead]] = 0; myoHead = (myoHead + 1) & myoMask; }
   for (let i = 0; i < cwDirtyLen; i++) cwDirty[cwDirtyList[i]] = 0;
   lastPropChanges = changes;
   return ok;
@@ -1125,7 +1172,8 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
         && (!P.hasMidloop || isMidloopSatisfied(P, e))
         && (!P.hasCastle || isCastleSatisfied(P, e))
         && (!P.hasCorral || isCorralSatisfied(P, e))
-        && (!P.hasInout || isInoutSatisfied(P, e))) solutions.push(st);
+        && (!P.hasInout || isInoutSatisfied(P, e))
+        && (!P.hasMyopia || isMyopiaSatisfied(P, e))) solutions.push(st);
       return;
     }
 
@@ -1240,6 +1288,42 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
         } else if (pri > bestPri) { bestPri = pri; bestEdge = firstUnk; }
       }
       if (krTies && krTies.length) bestEdge = krTies[(rng() * krTies.length) | 0];
+      if (bestEdge >= 0) {
+        const onFirst = rng ? rng() < 0.5 : true;
+        const v0 = onFirst ? E_ON : E_OFF;
+        const v1 = onFirst ? E_OFF : E_ON;
+        const a = cloneState(st);
+        a.e[bestEdge] = v0;
+        dfs(a, bestEdge, -1);
+        if (solutions.length >= limit || exceeded) return;
+        st.e[bestEdge] = v1;
+        dfs(st, bestEdge, -1);
+        return;
+      }
+    }
+
+    // If there are no undecided LOOP vertices yet on a Myopia board, branch on the nearest undecided arrow-ray edge of the tightest Myopia clue.
+    if (P.hasMyopia) {
+      let bestEdge = -1, bestPri = -1e9;
+      const myTies = rng ? [] : null;
+      for (let mi = 0; mi < P.myopia.length; mi++) {
+        const my = P.myopia[mi];
+        const { ok, kMin, kMax } = myopiaFeasibleRange(my, e);
+        if (!ok) return;
+        let candEdge = -1;
+        for (let d = 0; d < 4; d++) {
+          if (!(my.mask & (1 << d))) continue;
+          const x = my.rays[d][kMin - 1];
+          if (x >= 0 && e[x] === E_UNKNOWN) { candEdge = x; break; }
+        }
+        if (candEdge < 0) continue;
+        const pri = -(kMax - kMin) * 16 - kMin;
+        if (myTies) {
+          if (pri > bestPri) { bestPri = pri; myTies.length = 0; }
+          if (pri === bestPri) myTies.push(candEdge);
+        } else if (pri > bestPri) { bestPri = pri; bestEdge = candEdge; }
+      }
+      if (myTies && myTies.length) bestEdge = myTies[(rng() * myTies.length) | 0];
       if (bestEdge >= 0) {
         const onFirst = rng ? rng() < 0.5 : true;
         const v0 = onFirst ? E_ON : E_OFF;
@@ -1438,6 +1522,7 @@ export function isSolved(P, edges) {
   if (!isCastleSatisfied(P, edges)) return false;
   if (!isCorralSatisfied(P, edges)) return false;
   if (!isInoutSatisfied(P, edges)) return false;
+  if (!isMyopiaSatisfied(P, edges)) return false;
 
   return true;
 }
@@ -1517,7 +1602,7 @@ export function parseCsv(text) {
     const parts = t.split(',');
     if (parts.length < 4) throw new Error(`malformed CSV row: "${t.slice(0, 60)}"`);
     const [name, rows, cols, cluesStr, solution, rules, tier, score] = parts;
-    const { clues, slither, midloop, castle, corral, inout, fullBoard, givens, voids } = parseCluesField(cluesStr);
+    const { clues, slither, midloop, castle, corral, inout, myopia, fullBoard, givens, voids } = parseCluesField(cluesStr);
     const rec = {
       name,
       rows: +rows,
@@ -1533,6 +1618,7 @@ export function parseCsv(text) {
     if (castle.length) rec.castle = castle;
     if (corral.length) rec.corral = corral;
     if (inout.length) rec.inout = inout;
+    if (myopia.length) rec.myopia = myopia;
     if (fullBoard) rec.fullBoard = true;
     if (givens.length) rec.givens = givens;
     if (voids.length) rec.voids = voids;
@@ -1610,14 +1696,17 @@ function puzzleHashInput(p) {
   const sortedIO = p.inout && p.inout.length
     ? [...p.inout].sort((a, b) => (a.r * (p.cols - 1) + a.c) - (b.r * (p.cols - 1) + b.c))
     : null;
+  const sortedMy = p.myopia && p.myopia.length
+    ? [...p.myopia].sort((a, b) => (a.r * (p.cols - 1) + a.c) - (b.r * (p.cols - 1) + b.c))
+    : null;
   const sortedV = p.voids && p.voids.length
     ? [...p.voids].sort((a, b) => (a.r * p.cols + a.c) - (b.r * p.cols + b.c))
     : null;
   const sortedG = p.givens && p.givens.length
     ? [...p.givens].sort((a, b) => ((a.r * p.cols + a.c) * 2 + (a.dir === 'V' ? 1 : 0)) - ((b.r * p.cols + b.c) * 2 + (b.dir === 'V' ? 1 : 0)))
     : null;
-  const body = (p.fullBoard || sortedS || sortedM || sortedC || sortedK || sortedIO || sortedV || sortedG)
-    ? puzzleCluesToString({ fullBoard: p.fullBoard, voids: sortedV || [], clues: sorted, slither: sortedS || [], midloop: sortedM || [], castle: sortedC || [], corral: sortedK || [], inout: sortedIO || [], givens: sortedG || [] })
+  const body = (p.fullBoard || sortedS || sortedM || sortedC || sortedK || sortedIO || sortedMy || sortedV || sortedG)
+    ? puzzleCluesToString({ fullBoard: p.fullBoard, voids: sortedV || [], clues: sorted, slither: sortedS || [], midloop: sortedM || [], castle: sortedC || [], corral: sortedK || [], inout: sortedIO || [], myopia: sortedMy || [], givens: sortedG || [] })
     : cluesToString(sorted);
   return `${p.rows}x${p.cols}|${body}`;
 }

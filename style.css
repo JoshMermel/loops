@@ -231,6 +231,16 @@ button.ghost { background: transparent; }
 :root[data-theme="dark"] :is(#board, .help-fig) .inout-text-O { fill: #dde3ec; }
 :root[data-theme="dark"] :is(#board, .help-fig) .inout-text-I.bad,
 :root[data-theme="dark"] :is(#board, .help-fig) .inout-text-O.bad { fill: #ff9494; }
+:is(#board, .help-fig) .myopia-hub { fill: #5e35b1; pointer-events: none; }
+:is(#board, .help-fig) .myopia-arrow {
+  fill: none; stroke: #5e35b1; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; pointer-events: none;
+}
+:is(#board, .help-fig) .myopia-hub.bad { fill: var(--pearl-bad); }
+:is(#board, .help-fig) .myopia-arrow.bad { stroke: var(--pearl-bad); stroke-width: 2.7; }
+:root[data-theme="dark"] :is(#board, .help-fig) .myopia-hub { fill: #b8a0f0; }
+:root[data-theme="dark"] :is(#board, .help-fig) .myopia-arrow { stroke: #b8a0f0; }
+:root[data-theme="dark"] :is(#board, .help-fig) .myopia-hub.bad { fill: var(--pearl-bad); }
+:root[data-theme="dark"] :is(#board, .help-fig) .myopia-arrow.bad { stroke: var(--pearl-bad); }
 svg [hidden] { display: none; }
 .help-fig .hr-num {
   fill: var(--pearl-ink); font-size: 13px; font-weight: 700;

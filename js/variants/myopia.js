@@ -1,0 +1,661 @@
+// Myopia (Arrows) constraint module (pure logic, no DOM).
+//
+// Rules:
+//   - Each arrow clue sits inside a dual square `(r, c)` in the `(rows-1) x (cols-1)` square grid
+//     and holds a non-empty subset of the 4 orthogonal directions (U=1, R=2, D=4, L=8).
+//   - Measuring orthogonal grid steps from the square to the FIRST loop segment crossed in each
+//     direction (1 = the square's own border edge in that direction, 2 = one square farther, ...),
+//     the arrows point in ALL direction(s) that tie for the strictly closest loop segment, and NO
+//     other direction may contain a loop segment at that distance or closer.
+//   - Clues may lie either Inside or Outside the loop.
+//
+// CSV tokens: `r:c:A<dirs>` where `<dirs>` is a non-empty canonical subset of `U`, `R`, `D`, `L`
+// (e.g. `2:3:AUR`, `0:1:AD`).
+
+const E_UNKNOWN = 0, E_ON = 1, E_OFF = 2;
+const DIR_CHAR = ['U', 'R', 'D', 'L'];
+const DIR_WORD = ['up', 'right', 'down', 'left'];
+
+// Scratch buffers for zero-allocation feasible-distance computation
+const SCR_FIRST_ON = new Int16Array(4);
+const SCR_LEN = new Int16Array(4);
+
+/** Parse direction letters (subset of U/R/D/L) into 4-bit mask (U=1, R=2, D=4, L=8), or 0 if invalid. */
+export function parseMyopiaMask(str) {
+  if (!str || str.length > 4) return 0;
+  let mask = 0;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str[i];
+    const bit = ch === 'U' ? 1 : ch === 'R' ? 2 : ch === 'D' ? 4 : ch === 'L' ? 8 : 0;
+    if (!bit || (mask & bit)) return 0;
+    mask |= bit;
+  }
+  return mask;
+}
+
+/** Canonical string for a 4-bit direction mask (order U, R, D, L). */
+export function formatMyopiaMask(mask) {
+  let s = '';
+  for (let d = 0; d < 4; d++) if (mask & (1 << d)) s += DIR_CHAR[d];
+  return s;
+}
+
+/** True iff edge `x` lies on any orthogonal ray of any Myopia clue. */
+export function isMyopiaEdge(P, x) {
+  return Boolean(P.hasMyopia && P._emyOff && P._emyOff[x] < P._emyOff[x + 1]);
+}
+
+/** Compile Myopia clues onto compiled board `P`. */
+export function compileMyopia(P, raw) {
+  const fr = P.rows - 1, fc = P.cols - 1, F = fr * fc;
+  const myopiaAt = new Int16Array(F).fill(-1);
+  const myopiaMask = new Uint8Array(F);
+  const list = [];
+  let impossible = false;
+
+  const rawList = Array.isArray(raw.myopia) ? raw.myopia : [];
+  const fe = P.faceEdges;
+  const faceExt = P.faceExterior;
+
+  for (let k = 0; k < rawList.length; k++) {
+    const item = rawList[k];
+    const r = item.r, c = item.c;
+    const mask = typeof item.mask === 'number' ? (item.mask & 15) : parseMyopiaMask(item.dirs);
+    if (r < 0 || r >= fr || c < 0 || c >= fc) continue;
+    if (!mask) { impossible = true; continue; }
+    const f = r * fc + c;
+    if (myopiaAt[f] >= 0) {
+      if (myopiaMask[f] !== mask) impossible = true;
+      continue;
+    }
+    if (faceExt && faceExt[f]) { impossible = true; continue; }
+
+    // Precompute orthogonal edge rays in all 4 directions:
+    // d=0 (U): top edges of (r, c), (r-1, c), ..., (0, c)
+    // d=1 (R): right edges of (r, c), (r, c+1), ..., (r, fc-1)
+    // d=2 (D): bottom edges of (r, c), (r+1, c), ..., (fr-1, c)
+    // d=3 (L): left edges of (r, c), (r, c-1), ..., (r, 0)
+    const rays = [null, null, null, null];
+    const uRay = new Int32Array(r + 1);
+    for (let s = 0; s <= r; s++) uRay[s] = fe[((r - s) * fc + c) * 4 + 0];
+    rays[0] = uRay;
+
+    const rRay = new Int32Array(fc - c);
+    for (let s = 0; s < fc - c; s++) rRay[s] = fe[(r * fc + (c + s)) * 4 + 1];
+    rays[1] = rRay;
+
+    const dRay = new Int32Array(fr - r);
+    for (let s = 0; s < fr - r; s++) dRay[s] = fe[((r + s) * fc + c) * 4 + 2];
+    rays[2] = dRay;
+
+    const lRay = new Int32Array(c + 1);
+    for (let s = 0; s <= c; s++) lRay[s] = fe[(r * fc + (c - s)) * 4 + 3];
+    rays[3] = lRay;
+
+    const idx = list.length;
+    myopiaAt[f] = idx;
+    myopiaMask[f] = mask;
+    list.push({ r, c, f, mask, rays });
+  }
+
+  // Build flat CSR edge -> myopia clue index mapping (`_emyOff` / `_emyData`) for O(affected) propagation
+  const numEdges = P.numEdges;
+  const deg = new Int32Array(numEdges);
+  for (let k = 0; k < list.length; k++) {
+    const rays = list[k].rays;
+    for (let d = 0; d < 4; d++) {
+      const ray = rays[d];
+      for (let s = 0; s < ray.length; s++) {
+        const x = ray[s];
+        if (x >= 0) deg[x]++;
+      }
+    }
+  }
+  const off = new Int32Array(numEdges + 1);
+  for (let x = 0; x < numEdges; x++) off[x + 1] = off[x] + deg[x];
+  const data = new Int32Array(off[numEdges]);
+  const cursor = off.slice(0, numEdges);
+  for (let k = 0; k < list.length; k++) {
+    const rays = list[k].rays;
+    for (let d = 0; d < 4; d++) {
+      const ray = rays[d];
+      for (let s = 0; s < ray.length; s++) {
+        const x = ray[s];
+        if (x >= 0) data[cursor[x]++] = k;
+      }
+    }
+  }
+
+  P.myopia = list;
+  P.hasMyopia = list.length > 0;
+  P.myopiaAt = myopiaAt;
+  P.myopiaMask = myopiaMask;
+  P._emyOff = off;
+  P._emyData = data;
+  P.myopiaImpossible = impossible;
+}
+
+export function serializeMyopia(p, parts) {
+  if (!p.myopia || !p.myopia.length) return;
+  for (let k = 0; k < p.myopia.length; k++) {
+    const my = p.myopia[k];
+    const dirs = typeof my.mask === 'number' ? formatMyopiaMask(my.mask) : my.dirs;
+    parts.push(`${my.r}:${my.c}:A${dirs}`);
+  }
+}
+
+export function parseMyopiaToken(r, c, tag, out) {
+  if (tag.length >= 2 && tag.length <= 5 && tag[0] === 'A') {
+    const mask = parseMyopiaMask(tag.slice(1));
+    if (mask) {
+      out.myopia.push({ r, c, mask });
+      return true;
+    }
+  }
+  return false;
+}
+
+function transformMask(mask, swap, flipR, flipC) {
+  let out = 0;
+  for (let d = 0; d < 4; d++) {
+    if (!(mask & (1 << d))) continue;
+    let nd = d;
+    if (swap) nd = nd === 0 ? 3 : nd === 3 ? 0 : nd === 1 ? 2 : 1; // U<->L, R<->D
+    if (flipR && (nd === 0 || nd === 2)) nd ^= 2;
+    if (flipC && (nd === 1 || nd === 3)) nd ^= 2;
+    out |= (1 << nd);
+  }
+  return out;
+}
+
+export function symmetryMyopia(p, swap, flipR, flipC) {
+  if (!p.myopia || !p.myopia.length) return '';
+  const fr = p.rows - 1, fc = p.cols - 1;
+  const fR = swap ? fc : fr, fC = swap ? fr : fc;
+  const items = p.myopia.map((my) => {
+    let r = my.r, c = my.c;
+    if (swap) [r, c] = [c, r];
+    if (flipR) r = fR - 1 - r;
+    if (flipC) c = fC - 1 - c;
+    const m2 = transformMask(my.mask, swap, flipR, flipC);
+    return [r * fC + c, `${r}:${c}:A${formatMyopiaMask(m2)}`];
+  }).sort((a, b) => a[0] - b[0]).map((x) => x[1]).join(';');
+  return '|MY:' + items;
+}
+
+export function rotateMyopiaCW(p) {
+  if (!p.myopia || !p.myopia.length) return [];
+  const fr = p.rows - 1;
+  return p.myopia.map((my) => {
+    const m = my.mask;
+    const rotM = ((m << 1) | (m >> 3)) & 15; // U->R->D->L->U
+    return { r: my.c, c: fr - 1 - my.r, mask: rotM };
+  });
+}
+
+/**
+ * Compute exact feasible closest-distance range `[kMin, kMax]` for a single Myopia clue `my`
+ * against edge array `e` (values: 0=unknown, 1=ON, 2=OFF).
+ * Returns `{ ok, kMin, kMax }` where `ok === false` iff no feasible closest distance exists.
+ */
+export function myopiaFeasibleRange(my, e) {
+  const mask = my.mask;
+  const rays = my.rays;
+  const INF = 10000;
+  let upper = INF;
+
+  for (let d = 0; d < 4; d++) {
+    const ray = rays[d];
+    const len = ray.length;
+    SCR_LEN[d] = len;
+    let firstOn = INF;
+    for (let s = 0; s < len; s++) {
+      const x = ray[s];
+      if (x >= 0 && e[x] === E_ON) { firstOn = s + 1; break; }
+    }
+    SCR_FIRST_ON[d] = firstOn;
+    if (mask & (1 << d)) {
+      const cap = firstOn < len ? firstOn : len;
+      if (cap < upper) upper = cap;
+    } else if (firstOn < INF) {
+      if (firstOn - 1 < upper) upper = firstOn - 1;
+    }
+  }
+
+  if (upper < 1) return { ok: false, kMin: 0, kMax: -1 };
+
+  let kMin = 0, kMax = -1;
+  for (let k = 1; k <= upper; k++) {
+    let feasible = true;
+    for (let d = 0; d < 4; d++) {
+      if (!(mask & (1 << d))) continue;
+      // Arrow ray must have an available (non-OFF) edge at distance k
+      const x = rays[d][k - 1];
+      if (x < 0 || e[x] === E_OFF) { feasible = false; break; }
+    }
+    if (feasible) {
+      if (kMin === 0) kMin = k;
+      kMax = k;
+    }
+  }
+  return kMin > 0 ? { ok: true, kMin, kMax } : { ok: false, kMin: 0, kMax: -1 };
+}
+
+/** Return index of first violated Myopia clue on complete loop `e` (optionally treating `closingEdge` as E_ON), or -1. */
+export function firstUnsatisfiedMyopia(P, e, closingEdge = -1) {
+  if (!P.hasMyopia) return -1;
+  const list = P.myopia;
+  const INF = 10000;
+  for (let k = 0; k < list.length; k++) {
+    const my = list[k];
+    const rays = my.rays;
+    let minDist = INF;
+    let bestMask = 0;
+    for (let d = 0; d < 4; d++) {
+      const ray = rays[d];
+      let dist = INF;
+      for (let s = 0; s < ray.length; s++) {
+        const x = ray[s];
+        if (x >= 0 && (e[x] === E_ON || x === closingEdge)) { dist = s + 1; break; }
+      }
+      if (dist < minDist) {
+        minDist = dist;
+        bestMask = 1 << d;
+      } else if (dist === minDist && dist < INF) {
+        bestMask |= (1 << d);
+      }
+    }
+    if (minDist === INF || bestMask !== my.mask) return k;
+  }
+  return -1;
+}
+
+export function isMyopiaSatisfied(P, e) {
+  return !P.hasMyopia || firstUnsatisfiedMyopia(P, e, -1) < 0;
+}
+
+export function firstUnsatisfiedMyopiaOnClose(P, st, closingEdge) {
+  if (!P.hasMyopia) return -1;
+  return firstUnsatisfiedMyopia(P, st.e, closingEdge);
+}
+
+/** Exact single-clue propagator for `P.myopia[mi]`. Returns false on contradiction. */
+export function propagateMyopiaClue(P, st, mi, setEdge) {
+  const my = P.myopia[mi];
+  const e = st.e;
+  const { ok, kMin, kMax } = myopiaFeasibleRange(my, e);
+  if (!ok) return false;
+  const mask = my.mask;
+  const rays = my.rays;
+
+  for (let d = 0; d < 4; d++) {
+    const ray = rays[d];
+    const isArrow = (mask & (1 << d)) !== 0;
+    const offLim = isArrow ? Math.min(ray.length, kMin - 1) : Math.min(ray.length, kMin);
+    for (let s = 0; s < offLim; s++) {
+      const x = ray[s];
+      if (x >= 0 && e[x] === E_UNKNOWN) {
+        if (!setEdge(x, E_OFF)) return false;
+      }
+    }
+    if (isArrow && kMin === kMax) {
+      const x = ray[kMin - 1];
+      if (x >= 0 && e[x] === E_UNKNOWN) {
+        if (!setEdge(x, E_ON)) return false;
+      }
+    }
+  }
+  return true;
+}
+
+/** Live error highlights for Myopia clues from player marks alone (zero false positives). */
+export function myopiaStates(P, marks) {
+  if (!P.hasMyopia) return [];
+  const list = P.myopia;
+  const K = list.length;
+  const states = new Array(K).fill('');
+  const me = marks.edges; // 0 empty, 1 line (E_ON), 2 cross (E_OFF) — exact same numeric codes!
+
+  for (let k = 0; k < K; k++) {
+    if (!myopiaFeasibleRange(list[k], me).ok) states[k] = 'bad';
+  }
+
+  // Also check if player has drawn a closed loop (all active vertices have deg 0 or 2, >=1 loop edge)
+  let onEdges = 0;
+  let allDeg02 = true;
+  const { N, ed } = P;
+  for (let i = 0; i < N; i++) {
+    if (P.isVoid[i]) continue;
+    const base = i * 4;
+    let deg = 0;
+    for (let d = 0; d < 4; d++) {
+      const x = ed[base + d];
+      if (x >= 0 && me[x] === 1) deg++;
+    }
+    if (deg !== 0 && deg !== 2) { allDeg02 = false; break; }
+    onEdges += deg;
+  }
+  if (allDeg02 && onEdges > 0) {
+    const INF = 10000;
+    for (let k = 0; k < K; k++) {
+      if (states[k] === 'bad') continue;
+      const my = list[k];
+      let minDist = INF, bestMask = 0;
+      for (let d = 0; d < 4; d++) {
+        const ray = my.rays[d];
+        let dist = INF;
+        for (let s = 0; s < ray.length; s++) {
+          const x = ray[s];
+          if (x >= 0 && me[x] === 1) { dist = s + 1; break; }
+        }
+        if (dist < minDist) { minDist = dist; bestMask = 1 << d; }
+        else if (dist === minDist && dist < INF) bestMask |= (1 << d);
+      }
+      if (minDist === INF || bestMask !== my.mask) states[k] = 'bad';
+    }
+  }
+
+  return states;
+}
+
+/** Auto-X helper (iterative): cross out every distance < kMin on all rays and <= kMin on non-arrow rays. */
+export function autoXMyopia(P, w, add) {
+  if (!P.hasMyopia) return false;
+  let changed = false;
+  const list = P.myopia;
+  for (let k = 0; k < list.length; k++) {
+    const my = list[k];
+    const { ok, kMin } = myopiaFeasibleRange(my, w);
+    if (!ok) continue;
+    const mask = my.mask;
+    const rays = my.rays;
+    for (let d = 0; d < 4; d++) {
+      const ray = rays[d];
+      const isArrow = (mask & (1 << d)) !== 0;
+      const offLim = isArrow ? Math.min(ray.length, kMin - 1) : Math.min(ray.length, kMin);
+      for (let s = 0; s < offLim; s++) {
+        const x = ray[s];
+        if (x >= 0 && w[x] === 0 && add(x)) changed = true;
+      }
+    }
+  }
+  return changed;
+}
+
+/** Beginner human rule: single-clue feasible-distance bounds (cross out closer edges; draw pinned closest edges). */
+export function findMyopiaRay(P, st) {
+  if (!P.hasMyopia) return [];
+  const e = st.e;
+  const list = P.myopia;
+  const out = [];
+
+  for (let k = 0; k < list.length; k++) {
+    const my = list[k];
+    const { ok, kMin, kMax } = myopiaFeasibleRange(my, e);
+    if (!ok) continue;
+    const mask = my.mask;
+    const rays = my.rays;
+    const offSets = [];
+    const onSets = [];
+
+    for (let d = 0; d < 4; d++) {
+      const ray = rays[d];
+      const isArrow = (mask & (1 << d)) !== 0;
+      const offLim = isArrow ? Math.min(ray.length, kMin - 1) : Math.min(ray.length, kMin);
+      for (let s = 0; s < offLim; s++) {
+        const x = ray[s];
+        if (x >= 0 && e[x] === E_UNKNOWN) offSets.push(['e', x, E_OFF]);
+      }
+      if (isArrow && kMin === kMax) {
+        const x = ray[kMin - 1];
+        if (x >= 0 && e[x] === E_UNKNOWN) onSets.push(['e', x, E_ON]);
+      }
+    }
+    if (onSets.length) {
+      out.push({
+        sets: onSets,
+        info: { mode: 'pin', myIdx: k, face: my.f, dist: kMin, mask },
+      });
+    }
+    if (offSets.length) {
+      out.push({
+        sets: offSets,
+        info: { mode: 'clear', myIdx: k, face: my.f, dist: kMin, mask },
+      });
+    }
+  }
+  return out;
+}
+
+/** Easy step hook for js/imagine.js (mirrors myopiaRay). */
+export function findEasyMyopiaStep(P, st, tryEmit) {
+  if (!P.hasMyopia) return null;
+  const e = st.e;
+  const list = P.myopia;
+  for (let k = 0; k < list.length; k++) {
+    const my = list[k];
+    const { ok, kMin, kMax } = myopiaFeasibleRange(my, e);
+    if (!ok) continue;
+    const mask = my.mask;
+    const rays = my.rays;
+    const onSets = [];
+    const offSets = [];
+    for (let d = 0; d < 4; d++) {
+      const ray = rays[d];
+      const isArrow = (mask & (1 << d)) !== 0;
+      const offLim = isArrow ? Math.min(ray.length, kMin - 1) : Math.min(ray.length, kMin);
+      for (let s = 0; s < offLim; s++) {
+        const x = ray[s];
+        if (x >= 0 && e[x] === E_UNKNOWN) offSets.push(['e', x, E_OFF]);
+      }
+      if (isArrow && kMin === kMax) {
+        const x = ray[kMin - 1];
+        if (x >= 0 && e[x] === E_UNKNOWN) onSets.push(['e', x, E_ON]);
+      }
+    }
+    if (onSets.length) {
+      const s = tryEmit('myopiaRay', onSets, { mode: 'pin', myIdx: k, face: my.f, dist: kMin, mask });
+      if (s) return s;
+    }
+    if (offSets.length) {
+      const s = tryEmit('myopiaRay', offSets, { mode: 'clear', myIdx: k, face: my.f, dist: kMin, mask });
+      if (s) return s;
+    }
+  }
+  return null;
+}
+
+/** Local contradiction check for js/imagine.js. */
+export function myopiaContradiction(P, st) {
+  if (!P.hasMyopia) return null;
+  const e = st.e;
+  const list = P.myopia;
+  for (let k = 0; k < list.length; k++) {
+    const my = list[k];
+    if (!myopiaFeasibleRange(my, e).ok) {
+      return { kind: 'myopiaBroken', face: my.f, myIdx: k, mask: my.mask };
+    }
+  }
+  return null;
+}
+
+export const MYOPIA_RULES = [
+  {
+    id: 'myopiaRay',
+    tier: 'Beginner',
+    weight: 4,
+    myopiaOnly: true,
+    find: findMyopiaRay,
+    label: 'arrow clue bounds the closest loop segment distance (blocking closer non-arrow edges or pinning the unique distance)',
+  },
+];
+
+function dirListWords(mask) {
+  const out = [];
+  for (let d = 0; d < 4; d++) if (mask & (1 << d)) out.push(DIR_WORD[d]);
+  return out.join('/');
+}
+
+export function explainMyopiaStep(P, step, helpers) {
+  const { rule, info, targets } = step;
+  if (rule !== 'myopiaRay') return null;
+  const { faceName, describeMarks } = helpers;
+  const dirs = dirListWords(info.mask);
+  const faces = { in: [], out: [], clue: [info.face], focus: [], anchored: false };
+  const nudge = `Look at the Myopia arrows (${dirs}) at ${faceName(P, info.face)} — compare how close the nearest loop segment can be in each direction.`;
+  const text = info.mode === 'pin'
+    ? `At ${faceName(P, info.face)}, distance ${info.dist} is the only remaining closest distance for its ${dirs} arrow(s), so we must ${describeMarks(P, targets)}.`
+    : `At ${faceName(P, info.face)}, its ${dirs} arrow(s) cannot hit a loop segment closer than distance ${info.dist}, so closer or tied non-arrow positions must stay empty: ${describeMarks(P, targets)}.`;
+  return { nudge, text, faces };
+}
+
+export function describeMyopiaChainStep(P, step, helpers) {
+  if (step.rule !== 'myopiaRay') return null;
+  const { faceName } = helpers;
+  const info = step.info || {};
+  return info.mode === 'pin'
+    ? `arrows at ${faceName(P, info.face)} pin the closest segment at distance ${info.dist}`
+    : `arrows at ${faceName(P, info.face)} forbid closer segments (minimum distance ${info.dist})`;
+}
+
+/** Build crisp SVG arrow paths radiating from (cx, cy) with unit cell size `S`. */
+function arrowPaths(cx, cy, S, mask) {
+  const r0 = S * 0.04;
+  const tip = S * 0.34;
+  const head = S * 0.11;
+  const wing = S * 0.085;
+  let d = '';
+  if (mask & 1) { // Up
+    const y1 = cy - r0, y2 = cy - tip;
+    d += `M${cx} ${y1}L${cx} ${y2}M${cx - wing} ${y2 + head}L${cx} ${y2}L${cx + wing} ${y2 + head}`;
+  }
+  if (mask & 2) { // Right
+    const x1 = cx + r0, x2 = cx + tip;
+    d += `M${x1} ${cy}L${x2} ${cy}M${x2 - head} ${cy - wing}L${x2} ${cy}L${x2 - head} ${cy + wing}`;
+  }
+  if (mask & 4) { // Down
+    const y1 = cy + r0, y2 = cy + tip;
+    d += `M${cx} ${y1}L${cx} ${y2}M${cx - wing} ${y2 - head}L${cx} ${y2}L${cx + wing} ${y2 - head}`;
+  }
+  if (mask & 8) { // Left
+    const x1 = cx - r0, x2 = cx - tip;
+    d += `M${x1} ${cy}L${x2} ${cy}M${x2 + head} ${cy - wing}L${x2} ${cy}L${x2 + head} ${cy + wing}`;
+  }
+  return d;
+}
+
+export const myopiaVariant = {
+  id: 'myopia',
+  name: 'Myopia',
+  field: 'myopia',
+  ruleFlag: 'myopiaOnly',
+  closeInfoKey: 'myopiaIdx',
+  active: (P) => Boolean(P && P.hasMyopia),
+  stateKey: 'myopiaState',
+  helpCardId: 'help-card-myopia',
+  helpClause: 'matching every Myopia arrow square to the <b>closest</b> orthogonal loop segment(s)',
+  guideAnchor: '#variant-myopia',
+  hintClueLabel: null,
+  hasHintClue: null,
+  docSection: {
+    id: 'variant-myopia',
+    title: 'Myopia',
+    icon: '👁️',
+    summaryMd: 'Arrows inside a square point in **all** orthogonal directions that tie for the **nearest** loop segment from that square. Every non-arrow direction must either hit the loop strictly farther away or not hit it at all. Arrow squares may lie inside or outside the loop.',
+    summaryHtml: 'Arrows inside a square point in <b>all</b> orthogonal directions that tie for the <b>nearest</b> loop segment from that square. Every non-arrow direction must either hit the loop strictly farther away or not hit it at all. Arrow squares may lie inside or outside the loop.',
+  },
+  compile: compileMyopia,
+  serialize: serializeMyopia,
+  parseToken: parseMyopiaToken,
+  symmetry: symmetryMyopia,
+  rotateCW: rotateMyopiaCW,
+  isSatisfied: isMyopiaSatisfied,
+  firstUnsatisfiedOnClose: firstUnsatisfiedMyopiaOnClose,
+  propagateClue: propagateMyopiaClue,
+  clueStates: myopiaStates,
+  autoX: autoXMyopia,
+  autoXIterative: true,
+  shadeAnchors: () => [],
+  rules: MYOPIA_RULES,
+  explain: explainMyopiaStep,
+  describeChainStep: describeMyopiaChainStep,
+  describeCloseTarget(P, info, { faceName }) {
+    const my = info.myopiaIdx !== undefined && info.myopiaIdx >= 0 && P.myopia ? P.myopia[info.myopiaIdx] : null;
+    if (!my) return null;
+    return {
+      label: `the Myopia arrows at ${faceName(P, my.f)}`,
+      shortLabel: `the arrows at ${faceName(P, my.f)}`,
+      faces: { in: [], out: [], clue: [my.f], focus: [], anchored: false },
+    };
+  },
+  describeBroke(P, broke, { faceName }) {
+    if (broke.kind === 'myopiaBroken') {
+      return {
+        text: `the Myopia arrows at ${faceName(P, broke.face)} can no longer match the nearest loop segment`,
+        cells: [],
+        area: [],
+      };
+    }
+    return null;
+  },
+  preservesSymmetry(P, def) {
+    const fr = P.rows - 1, fc = P.cols - 1;
+    // Map direction d under symmetry def
+    const dirMap = [0, 1, 2, 3].map((d) => {
+      const dr = d === 0 ? -1 : d === 2 ? 1 : 0;
+      const dc = d === 1 ? 1 : d === 3 ? -1 : 0;
+      const [r0, c0] = def.map(1, 1, 3, 3);
+      const [r1, c1] = def.map(1 + dr, 1 + dc, 3, 3);
+      const ndr = r1 - r0, ndc = c1 - c0;
+      return ndr === -1 ? 0 : ndc === 1 ? 1 : ndr === 1 ? 2 : 3;
+    });
+    for (let r = 0; r < fr; r++) {
+      for (let c = 0; c < fc; c++) {
+        const m1 = P.myopiaMask[r * fc + c];
+        const [r2, c2] = def.map(r, c, fr, fc);
+        const m2 = P.myopiaMask[r2 * fc + c2];
+        let mapped = 0;
+        for (let d = 0; d < 4; d++) if (m1 & (1 << d)) mapped |= (1 << dirMap[d]);
+        if (mapped !== m2) return false;
+      }
+    }
+    return true;
+  },
+  auditLabel: 'Myopia arrows',
+  auditSeed: 89012,
+  auditCompiled(P) {
+    return P.myopiaImpossible ? 'invalid Myopia clue mask or void overlap' : null;
+  },
+  badKeyPrefix: 'my',
+  renderLayer: 'face',
+  renderBoard(P, { S, vx, vy, states, show }) {
+    let g = '';
+    const rHub = S * 0.055;
+    for (let k = 0; k < P.myopia.length; k++) {
+      const my = P.myopia[k];
+      const cx = vx(my.c) + S / 2, cy = vy(my.r) + S / 2;
+      const st = states[k] === 'bad' && show.has(`my${k}`) ? ' bad' : '';
+      g += `<circle class="myopia-hub${st}" cx="${cx}" cy="${cy}" r="${rHub}"/>`;
+      g += `<path class="myopia-arrow${st}" d="${arrowPaths(cx, cy, S, my.mask)}"/>`;
+    }
+    return g;
+  },
+  renderPrint(P, { INK }) {
+    let g = '';
+    for (const my of P.myopia) {
+      const cx = my.c + 0.5, cy = my.r + 0.5;
+      g += `<circle class="myopia-print-hub" cx="${cx}" cy="${cy}" r="0.055" fill="${INK}"/>`;
+      g += `<path class="myopia-print-arrow" d="${arrowPaths(cx, cy, 1, my.mask)}" fill="none" stroke="${INK}" stroke-width="0.065" stroke-linecap="round" stroke-linejoin="round"/>`;
+    }
+    return g;
+  },
+  renderDoc(P, { S, vx, vy }) {
+    let g = '';
+    for (const my of P.myopia) {
+      const cx = vx(my.c) + S / 2, cy = vy(my.r) + S / 2;
+      g += `<circle cx="${cx}" cy="${cy}" r="${S * 0.055}" fill="#5e35b1"/>`;
+      g += `<path d="${arrowPaths(cx, cy, S, my.mask)}" fill="none" stroke="#5e35b1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`;
+    }
+    return g;
+  },
+};

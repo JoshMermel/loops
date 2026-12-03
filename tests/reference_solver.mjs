@@ -17,7 +17,7 @@ function isTurn(a, b, c, cols) {
  * Enumerates every undirected simple cycle on the grid and checks Masyu rules directly on the cycle's vertices.
  */
 export function referenceCount(p) {
-  const { rows, cols, clues = [], slither = [], midloop = [], castle = [], corral = [], inout = [], fullBoard = false, givens = [], voids = [] } = p;
+  const { rows, cols, clues = [], slither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], fullBoard = false, givens = [], voids = [] } = p;
   const N = rows * cols;
   const voidSet = new Set([...voids.map((v) => v.r * cols + v.c), ...castle.map((cw) => cw.r * cols + cw.c)]);
   const activeCount = N - voidSet.size;
@@ -79,7 +79,7 @@ export function referenceCount(p) {
     for (const mi of midVerts) if (!visited[mi]) return false;
     // Must include every required given edge (and Mid-loop edge dot)
     let cycEdges = null;
-    if (reqEdges.size > 0 || slither.length > 0 || castle.length > 0 || corral.length > 0 || inout.length > 0) {
+    if (reqEdges.size > 0 || slither.length > 0 || castle.length > 0 || corral.length > 0 || inout.length > 0 || myopia.length > 0) {
       cycEdges = new Set();
       for (let k = 0; k < L; k++) cycEdges.add(edgeKey(path[k], path[(k + 1) % L]));
       if (reqEdges.size > 0) {
@@ -189,6 +189,42 @@ export function referenceCount(p) {
         }
         const inside = (crossings & 1) === 1;
         if ((io.side === 'I') !== inside) return false;
+      }
+    }
+    // Check Myopia arrow clues independently by scanning orthogonal rays for closest loop segment
+    if (myopia.length > 0) {
+      const fr = rows - 1, fc = cols - 1;
+      for (const my of myopia) {
+        let minD = 1e9, gotMask = 0;
+        const record = (bit, d) => {
+          if (d < minD) { minD = d; gotMask = bit; }
+          else if (d === minD && d < 1e9) gotMask |= bit;
+        };
+        let dU = 1e9;
+        for (let s = 0; s <= my.r; s++) {
+          const a = (my.r - s) * cols + my.c;
+          if (cycEdges.has(edgeKey(a, a + 1))) { dU = s + 1; break; }
+        }
+        record(1, dU);
+        let dR = 1e9;
+        for (let s = 0; s < fc - my.c; s++) {
+          const a = my.r * cols + (my.c + 1 + s);
+          if (cycEdges.has(edgeKey(a, a + cols))) { dR = s + 1; break; }
+        }
+        record(2, dR);
+        let dD = 1e9;
+        for (let s = 0; s < fr - my.r; s++) {
+          const a = (my.r + 1 + s) * cols + my.c;
+          if (cycEdges.has(edgeKey(a, a + 1))) { dD = s + 1; break; }
+        }
+        record(4, dD);
+        let dL = 1e9;
+        for (let s = 0; s <= my.c; s++) {
+          const a = my.r * cols + (my.c - s);
+          if (cycEdges.has(edgeKey(a, a + cols))) { dL = s + 1; break; }
+        }
+        record(8, dL);
+        if (minD >= 1e9 || gotMask !== my.mask) return false;
       }
     }
     // Check white and black rules along the cycle

@@ -30,6 +30,10 @@ import {
   firstUnsatisfiedInout, firstUnsatisfiedInoutOnClose, isInoutEdge,
   findEasyInoutStep, inoutContradiction,
 } from './variants/inout.js';
+import {
+  firstUnsatisfiedMyopia, firstUnsatisfiedMyopiaOnClose, isMyopiaEdge,
+  findEasyMyopiaStep, myopiaContradiction,
+} from './variants/myopia.js';
 
 export const isFrontierEdge = (P, st, x) => (
   st.cell[P.edgeA[x]] === LOOP || st.cell[P.edgeB[x]] === LOOP
@@ -37,6 +41,7 @@ export const isFrontierEdge = (P, st, x) => (
   || (P.hasCastle && P._ecwOff[x] < P._ecwOff[x + 1])
   || isCorralFrontierEdge(P, st, x)
   || isInoutEdge(P, x)
+  || isMyopiaEdge(P, x)
 );
 
 export const MEDIUM_MAX = 28; // imagineLocal (22..26) sits in Medium above faceShade (18)
@@ -388,6 +393,12 @@ export function easyContradiction(P, st, scope = null) {
     if (ioc) return ioc;
   }
 
+  // 3h. Myopia ray distance contradiction
+  if (P.hasMyopia) {
+    const myc = myopiaContradiction(P, st);
+    if (myc) return myc;
+  }
+
   // 4. Early closed loop (or 2 cycles) — skip when no E_ON edge was added in the hypothesis
   if (scope) {
     if (!scope.checkCycle) return null;
@@ -478,6 +489,13 @@ export function easyContradiction(P, st, scope = null) {
       if (badIo >= 0) {
         const ioc = inoutContradiction(P, st);
         return ioc || { kind: 'earlyClose', inoutIdx: badIo };
+      }
+    }
+    if (P.hasMyopia) {
+      const badMy = firstUnsatisfiedMyopia(P, e);
+      if (badMy >= 0) {
+        const myc = myopiaContradiction(P, st);
+        return myc || { kind: 'earlyClose', myopiaIdx: badMy };
       }
     }
   }
@@ -608,6 +626,12 @@ function findEasyStep(P, st, forbid, scope = null) {
   // 0a4. Inside/Outside easy rules
   if (P.hasInout) {
     const emitted = findEasyInoutStep(P, st, tryEmit);
+    if (emitted) return emitted;
+  }
+
+  // 0a5. Myopia easy rules
+  if (P.hasMyopia) {
+    const emitted = findEasyMyopiaStep(P, st, tryEmit);
     if (emitted) return emitted;
   }
 
@@ -949,12 +973,14 @@ function findEasyStep(P, st, forbid, scope = null) {
     const castleIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0) ? -1 : firstUnsatisfiedCastleOnClose(P, st, x);
     const corralIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0) ? -1 : firstUnsatisfiedCorralOnClose(P, st, x);
     const inoutIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0) ? -1 : firstUnsatisfiedInoutOnClose(P, st, x);
-    if (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0) {
+    const myopiaIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0) ? -1 : firstUnsatisfiedMyopiaOnClose(P, st, x);
+    if (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0) {
       const info = slFace >= 0 ? { edge: x, a, b, slitherFace: slFace }
         : midIdx >= 0 ? { edge: x, a, b, midIdx }
         : castleIdx >= 0 ? { edge: x, a, b, castleIdx }
         : corralIdx >= 0 ? { edge: x, a, b, corralIdx }
         : inoutIdx >= 0 ? { edge: x, a, b, inoutIdx }
+        : myopiaIdx >= 0 ? { edge: x, a, b, myopiaIdx }
         : { edge: x, a, b };
       const step = tryEmit('noEarlyClose', [['e', x, E_OFF]], info);
       if (step) return step;
@@ -1333,6 +1359,18 @@ function candidateEdges(P, st, frontierOnly = false) {
       for (let d = 0; d < 4; d++) {
         const x = fe[f4 + d];
         if (x >= 0 && edgeA[x] >= 0) { near[edgeA[x]] = 1; near[edgeB[x]] = 1; }
+      }
+    }
+  }
+  if (P.hasMyopia) {
+    for (let k = 0; k < P.myopia.length; k++) {
+      const rays = P.myopia[k].rays;
+      for (let d = 0; d < 4; d++) {
+        const ray = rays[d];
+        for (let s = 0; s < ray.length; s++) {
+          const x = ray[s];
+          if (x >= 0 && edgeA[x] >= 0) { near[edgeA[x]] = 1; near[edgeB[x]] = 1; }
+        }
       }
     }
   }

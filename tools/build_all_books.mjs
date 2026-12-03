@@ -200,6 +200,11 @@ const manifest = {
       blurb: 'Visit every single dot on the grid — guided by given lines, given walls, or both.',
     },
     {
+      name: 'Myopia',
+      icon: '👁️',
+      blurb: 'Arrows inside squares point toward the closest orthogonal loop segment(s).',
+    },
+    {
       name: 'Hybrids',
       icon: '🔀',
       blurb: 'Two loop puzzle rules combined on one board — every puzzle genuinely needs both.',
@@ -263,6 +268,30 @@ const manifest = {
         'Corral + Hamilton cycle': {
           icon: '🐄🔁',
           blurb: 'Corral sightline numbers on a Hamilton cycle visiting every dot.',
+        },
+        'Myopia + Masyu': {
+          icon: '👁️⚪',
+          blurb: 'Myopia closest-segment arrows paired with Masyu circles.',
+        },
+        'Myopia + Slitherlink': {
+          icon: '👁️🔢',
+          blurb: 'Myopia arrows paired with Slitherlink edge-count numbers on disjoint squares.',
+        },
+        'Myopia + Mid-loop': {
+          icon: '👁️🎯',
+          blurb: 'Myopia arrows paired with teal Mid-loop midpoint dots.',
+        },
+        'Myopia + Castle Wall': {
+          icon: '👁️🏰',
+          blurb: 'Myopia arrows paired with Castle Wall blocks and arrows.',
+        },
+        'Myopia + Corral': {
+          icon: '👁️🐄',
+          blurb: 'Myopia closest-segment arrows paired with circled Corral sightline numbers.',
+        },
+        'Myopia + Hamilton cycle': {
+          icon: '👁️🔁',
+          blurb: 'Myopia arrows on a Hamilton cycle visiting every dot.',
         },
       },
     },
@@ -457,6 +486,11 @@ const recipes = [
     id: 'full-uchisoto-8x8', name: 'Uchisoto (8×8)', label: '◐ Uchisoto (8×8)', group: 'Hamilton cycle',
     glob: 'full_uchisoto_8x8', tiers: '50,200,200,50',
     blurb: 'Visit every dot while keeping every IN room inside the loop and every OUT room outside.',
+  },
+  {
+    id: 'myopia-8x8', name: 'Myopia (8×8)', label: '👁️ Myopia (8×8)', group: 'Myopia',
+    glob: 'myopia_8x8', tiers: '4,8,8,4',
+    blurb: 'Arrows point in all orthogonal directions that tie for the closest loop segment.',
   },
 
   // ---- Swiss cheese (top-level section: 10x10, 12x12, 16x16, 12x20 — 500 core + Expert+ tail)
@@ -824,6 +858,36 @@ const recipes = [
     id: 'hybrid-corral-full', name: 'Corral + Hamilton cycle', label: '🐄🔁 Classic (8×8)', group: 'Hybrids', sub: 'Corral + Hamilton cycle',
     glob: 'hybrid_corral_full_8x8', tiers: '50,200,200,50',
     blurb: 'Circled Corral sightline numbers on a Hamilton cycle visiting every dot.',
+  },
+  {
+    id: 'hybrid-myopia-masyu', name: 'Myopia + Masyu', label: '👁️⚪ Classic (8×8)', group: 'Hybrids', sub: 'Myopia + Masyu',
+    glob: 'hybrid_myopia_masyu_8x8', tiers: '4,8,8,4',
+    blurb: 'Myopia closest-segment arrows paired with Masyu circles — every puzzle requires both.',
+  },
+  {
+    id: 'hybrid-myopia-slither', name: 'Myopia + Slitherlink', label: '👁️🔢 Classic (8×8)', group: 'Hybrids', sub: 'Myopia + Slitherlink',
+    glob: 'hybrid_myopia_slither_8x8', tiers: '4,8,8,4',
+    blurb: 'Myopia arrows paired with Slitherlink numbers on disjoint squares — every puzzle requires both.',
+  },
+  {
+    id: 'hybrid-myopia-midloop', name: 'Myopia + Mid-loop', label: '👁️🎯 Classic (8×8)', group: 'Hybrids', sub: 'Myopia + Mid-loop',
+    glob: 'hybrid_myopia_midloop_8x8', tiers: '4,8,8,4',
+    blurb: 'Myopia arrows paired with teal Mid-loop midpoint dots — every puzzle requires both.',
+  },
+  {
+    id: 'hybrid-myopia-castle', name: 'Myopia + Castle Wall', label: '👁️🏰 Classic (8×8)', group: 'Hybrids', sub: 'Myopia + Castle Wall',
+    glob: 'hybrid_myopia_castle_8x8', tiers: '4,8,8,4',
+    blurb: 'Myopia arrows paired with Castle Wall blocks and arrows — every puzzle requires both.',
+  },
+  {
+    id: 'hybrid-myopia-corral', name: 'Myopia + Corral', label: '👁️🐄 Classic (8×8)', group: 'Hybrids', sub: 'Myopia + Corral',
+    glob: 'hybrid_myopia_corral_8x8', tiers: '4,8,8,4',
+    blurb: 'Myopia closest-segment arrows paired with circled Corral sightline numbers — every puzzle requires both.',
+  },
+  {
+    id: 'hybrid-myopia-full', name: 'Myopia + Hamilton cycle', label: '👁️🔁 Classic (8×8)', group: 'Hybrids', sub: 'Myopia + Hamilton cycle',
+    glob: 'hybrid_myopia_full_8x8', tiers: '4,8,8,4',
+    blurb: 'Myopia arrows on a Hamilton cycle visiting every dot — every puzzle requires both.',
   },
 ];
 

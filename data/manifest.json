@@ -185,6 +185,11 @@
       "blurb": "Visit every single dot on the grid — guided by given lines, given walls, or both."
     },
     {
+      "name": "Myopia",
+      "icon": "👁️",
+      "blurb": "Arrows inside squares point toward the closest orthogonal loop segment(s)."
+    },
+    {
       "name": "Hybrids",
       "icon": "🔀",
       "blurb": "Two loop puzzle rules combined on one board — every puzzle genuinely needs both.",
@@ -248,6 +253,30 @@
         "Corral + Hamilton cycle": {
           "icon": "🐄🔁",
           "blurb": "Corral sightline numbers on a Hamilton cycle visiting every dot."
+        },
+        "Myopia + Masyu": {
+          "icon": "👁️⚪",
+          "blurb": "Myopia closest-segment arrows paired with Masyu circles."
+        },
+        "Myopia + Slitherlink": {
+          "icon": "👁️🔢",
+          "blurb": "Myopia arrows paired with Slitherlink edge-count numbers on disjoint squares."
+        },
+        "Myopia + Mid-loop": {
+          "icon": "👁️🎯",
+          "blurb": "Myopia arrows paired with teal Mid-loop midpoint dots."
+        },
+        "Myopia + Castle Wall": {
+          "icon": "👁️🏰",
+          "blurb": "Myopia arrows paired with Castle Wall blocks and arrows."
+        },
+        "Myopia + Corral": {
+          "icon": "👁️🐄",
+          "blurb": "Myopia closest-segment arrows paired with circled Corral sightline numbers."
+        },
+        "Myopia + Hamilton cycle": {
+          "icon": "👁️🔁",
+          "blurb": "Myopia arrows on a Hamilton cycle visiting every dot."
         }
       }
     }
@@ -600,6 +629,15 @@
       "count": 500,
       "group": "Hamilton cycle",
       "blurb": "Visit every dot while keeping every IN room inside the loop and every OUT room outside."
+    },
+    {
+      "id": "myopia-8x8",
+      "name": "Myopia (8×8)",
+      "label": "👁️ Myopia (8×8)",
+      "file": "data/myopia-8x8.csv",
+      "count": 24,
+      "group": "Myopia",
+      "blurb": "Arrows point in all orthogonal directions that tie for the closest loop segment."
     },
     {
       "id": "swiss-10x10",
@@ -1764,6 +1802,66 @@
       "group": "Hybrids",
       "sub": "Corral + Hamilton cycle",
       "blurb": "Circled Corral sightline numbers on a Hamilton cycle visiting every dot."
+    },
+    {
+      "id": "hybrid-myopia-masyu",
+      "name": "Myopia + Masyu",
+      "label": "👁️⚪ Classic (8×8)",
+      "file": "data/hybrid-myopia-masyu.csv",
+      "count": 24,
+      "group": "Hybrids",
+      "sub": "Myopia + Masyu",
+      "blurb": "Myopia closest-segment arrows paired with Masyu circles — every puzzle requires both."
+    },
+    {
+      "id": "hybrid-myopia-slither",
+      "name": "Myopia + Slitherlink",
+      "label": "👁️🔢 Classic (8×8)",
+      "file": "data/hybrid-myopia-slither.csv",
+      "count": 24,
+      "group": "Hybrids",
+      "sub": "Myopia + Slitherlink",
+      "blurb": "Myopia arrows paired with Slitherlink numbers on disjoint squares — every puzzle requires both."
+    },
+    {
+      "id": "hybrid-myopia-midloop",
+      "name": "Myopia + Mid-loop",
+      "label": "👁️🎯 Classic (8×8)",
+      "file": "data/hybrid-myopia-midloop.csv",
+      "count": 24,
+      "group": "Hybrids",
+      "sub": "Myopia + Mid-loop",
+      "blurb": "Myopia arrows paired with teal Mid-loop midpoint dots — every puzzle requires both."
+    },
+    {
+      "id": "hybrid-myopia-castle",
+      "name": "Myopia + Castle Wall",
+      "label": "👁️🏰 Classic (8×8)",
+      "file": "data/hybrid-myopia-castle.csv",
+      "count": 24,
+      "group": "Hybrids",
+      "sub": "Myopia + Castle Wall",
+      "blurb": "Myopia arrows paired with Castle Wall blocks and arrows — every puzzle requires both."
+    },
+    {
+      "id": "hybrid-myopia-corral",
+      "name": "Myopia + Corral",
+      "label": "👁️🐄 Classic (8×8)",
+      "file": "data/hybrid-myopia-corral.csv",
+      "count": 24,
+      "group": "Hybrids",
+      "sub": "Myopia + Corral",
+      "blurb": "Myopia closest-segment arrows paired with circled Corral sightline numbers — every puzzle requires both."
+    },
+    {
+      "id": "hybrid-myopia-full",
+      "name": "Myopia + Hamilton cycle",
+      "label": "👁️🔁 Classic (8×8)",
+      "file": "data/hybrid-myopia-full.csv",
+      "count": 24,
+      "group": "Hybrids",
+      "sub": "Myopia + Hamilton cycle",
+      "blurb": "Myopia arrows on a Hamilton cycle visiting every dot — every puzzle requires both."
     },
     {
       "id": "armory",
