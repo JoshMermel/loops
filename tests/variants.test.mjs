@@ -168,7 +168,7 @@ test('buildHelpModel locks cards, controls, guideHref priority, and intro clause
     }
     if (isFull) {
       assert.ok(m.fullCard, `${key} fullCard`);
-      assert.equal(m.fullCard.title, hasGivens ? 'Hamilton cycle & givens' : 'Hamilton cycle');
+      assert.equal(m.fullCard.title, hasGivens ? 'Simple Loop & givens' : 'Simple Loop');
       assert.equal(m.fullCard.showGiven, Boolean(hasGivens && P.givens.some((g) => g.v === 1)));
       assert.equal(m.fullCard.showWall, Boolean(hasGivens && P.givens.some((g) => g.v === 0)));
     } else {

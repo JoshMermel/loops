@@ -108,7 +108,7 @@ export const MANIFEST_META = {
       },
     },
     {
-      name: 'Hamilton cycle',
+      name: 'Simple Loop',
       icon: '🔁',
       blurb: 'Visit every single dot on the grid — guided by given lines, given walls, or both.',
     },
@@ -138,27 +138,27 @@ export const MANIFEST_META = {
       icon: '🔀',
       blurb: 'Two loop puzzle rules combined on one board — every puzzle genuinely needs both.',
       subs: {
-        'Masyu + Hamilton cycle': { icon: '⚪🔁', blurb: 'Masyu circles on a loop that must visit every dot on the grid.' },
+        'Masyu + Simple Loop': { icon: '⚪🔁', blurb: 'Masyu circles on a loop that must visit every dot on the grid.' },
         'Slitherlink + Masyu': { icon: '🔢⚪', blurb: 'Numbered squares and Masyu circles sharing one single closed loop.' },
-        'Slitherlink + Hamilton cycle': { icon: '🔢🔁', blurb: 'Slitherlink numbers on a Hamilton cycle that visits every single dot.' },
+        'Slitherlink + Simple Loop': { icon: '🔢🔁', blurb: 'Slitherlink numbers on a Simple Loop that visits every single dot.' },
         'Mid-loop + Masyu': { icon: '🎯⚪', blurb: 'Teal midpoint dots and Masyu circles sharing one single closed loop.' },
         'Mid-loop + Slitherlink': { icon: '🎯🔢', blurb: 'Teal midpoint dots and numbered Slitherlink squares sharing one single closed loop.' },
-        'Mid-loop + Hamilton cycle': { icon: '🎯🔁', blurb: 'Teal midpoint dots on a Hamilton cycle that visits every single dot.' },
+        'Mid-loop + Simple Loop': { icon: '🎯🔁', blurb: 'Teal midpoint dots on a Simple Loop that visits every single dot.' },
         'Castle Wall + Masyu': { icon: '🏰⚪', blurb: 'Castle Wall inside/outside blocks and arrows paired with Masyu circles.' },
         'Castle Wall + Slitherlink': { icon: '🏰🔢', blurb: 'Castle Wall blocks and arrows paired with numbered Slitherlink squares.' },
         'Castle Wall + Mid-loop': { icon: '🏰🎯', blurb: 'Castle Wall blocks and arrows paired with Mid-loop teal midpoint dots.' },
-        'Castle Wall + Hamilton cycle': { icon: '🏰🔁', blurb: 'Castle Wall blocks and arrows on a loop that must visit every remaining dot.' },
+        'Castle Wall + Simple Loop': { icon: '🏰🔁', blurb: 'Castle Wall blocks and arrows on a loop that must visit every remaining dot.' },
         'Corral + Masyu': { icon: '🐄⚪', blurb: 'Corral sightline numbers paired with Masyu circles.' },
         'Corral + Slitherlink': { icon: '🐄🔢', blurb: 'Circled Corral sightline numbers paired with plain Slitherlink edge counts.' },
         'Corral + Mid-loop': { icon: '🐄🎯', blurb: 'Corral sightline numbers paired with teal Mid-loop midpoint dots.' },
         'Corral + Castle Wall': { icon: '🐄🏰', blurb: 'Corral sightline numbers paired with Castle Wall blocks and arrows.' },
-        'Corral + Hamilton cycle': { icon: '🐄🔁', blurb: 'Corral sightline numbers on a Hamilton cycle visiting every dot.' },
+        'Corral + Simple Loop': { icon: '🐄🔁', blurb: 'Corral sightline numbers on a Simple Loop visiting every dot.' },
         'Myopia + Masyu': { icon: '↔️⚪', blurb: 'Myopia closest-segment arrows paired with Masyu circles.' },
         'Myopia + Slitherlink': { icon: '↔️🔢', blurb: 'Myopia arrows paired with Slitherlink edge-count numbers on disjoint squares.' },
         'Myopia + Mid-loop': { icon: '↔️🎯', blurb: 'Myopia arrows paired with teal Mid-loop midpoint dots.' },
         'Myopia + Castle Wall': { icon: '↔️🏰', blurb: 'Myopia arrows paired with Castle Wall blocks and arrows.' },
         'Myopia + Corral': { icon: '↔️🐄', blurb: 'Myopia closest-segment arrows paired with circled Corral sightline numbers.' },
-        'Myopia + Hamilton cycle': { icon: '↔️🔁', blurb: 'Myopia arrows on a Hamilton cycle visiting every dot.' },
+        'Myopia + Simple Loop': { icon: '↔️🔁', blurb: 'Myopia arrows on a Simple Loop visiting every dot.' },
       },
     },
   ],
@@ -379,8 +379,8 @@ addIntroBook({
   ],
 });
 addIntroBook({
-  id: 'intro-hamilton', name: 'Hamilton cycle intro', label: '🔁 Hamilton cycle', limit: 42,
-  blurb: 'Small Beginner Hamilton cycle warm-ups with given lines & walls, easiest first.',
+  id: 'intro-simple', name: 'Simple Loop intro', label: '🔁 Simple Loop', limit: 42,
+  blurb: 'Small Beginner Simple Loop warm-ups with given lines & walls, easiest first.',
   pools: [
     { group: 'intro-extra', pool: 'intro_ham_lines_4x6', cols: 4, rows: 6, style: 'full-lines', tier: 'Beginner', total: 9, budgetSec: 30, perPuzzleMs: 6000 },
     { group: 'intro-extra', pool: 'intro_ham_walls_4x6', cols: 4, rows: 6, style: 'full-walls', tier: 'Beginner', total: 9, budgetSec: 30, perPuzzleMs: 6000 },
@@ -428,41 +428,41 @@ addMultiTierBook({
   bonusPools: [{ group: 'bonus-gray', pool: 'allgray_10x12', cols: 10, rows: 12, style: 'gray-all', total: 12, budgetSec: 120, perPuzzleMs: 25000 }],
 });
 
-// ---- Hamilton cycle
+// ---- Simple Loop
 addMultiTierBook({
-  id: 'full-lines-8x8', name: 'Given lines (8×8)', label: '➖ Given lines (8×8)', group: 'Hamilton cycle',
+  id: 'simple-lines-8x8', name: 'Given lines (8×8)', label: '➖ Given lines (8×8)', group: 'Simple Loop',
   bands: [245, 215, 295, 255, 480, 430, 1200],
   blurb: 'Visit every dot using only permanent pre-filled loop segments.',
   pools: [{ group: 'full-board', pool: 'full_lines_8x8', cols: 8, rows: 8, style: 'full-lines', needs: [52, 204, 204, 52], budgetSec: 240, perPuzzleMs: 12000 }],
 });
 addMultiTierBook({
-  id: 'full-walls-8x8', name: 'Given walls (8×8)', label: '✕ Given walls (8×8)', group: 'Hamilton cycle',
+  id: 'simple-walls-8x8', name: 'Given walls (8×8)', label: '✕ Given walls (8×8)', group: 'Simple Loop',
   bands: [255, 220, 300, 265, 480, 430, 1200],
   blurb: 'Visit every dot using only permanent blocked walls (✕).',
   pools: [{ group: 'full-board', pool: 'full_walls_8x8', cols: 8, rows: 8, style: 'full-walls', needs: [52, 204, 204, 52], budgetSec: 240, perPuzzleMs: 12000 }],
 });
 addMultiTierBook({
-  id: 'full-mixed-8x8', name: 'Lines & walls (8×8)', label: '🚧 Lines & walls (8×8)', group: 'Hamilton cycle',
+  id: 'simple-mixed-8x8', name: 'Lines & walls (8×8)', label: '🚧 Lines & walls (8×8)', group: 'Simple Loop',
   bands: [255, 220, 300, 265, 500, 450, 1200],
   blurb: 'Visit every dot guided by a mix of permanent segments and walls.',
   pools: [{ group: 'full-board', pool: 'full_mixed_8x8', cols: 8, rows: 8, style: 'full-mixed', needs: [52, 204, 204, 52], budgetSec: 240, perPuzzleMs: 12000 }],
 });
 addMultiTierBook({
-  id: 'full-swiss-10x10', name: 'Swiss cheese (10×10)', label: '🧀 Swiss cheese (10×10)', group: 'Hamilton cycle',
+  id: 'simple-swiss-10x10', name: 'Swiss cheese (10×10)', label: '🧀 Swiss cheese (10×10)', group: 'Simple Loop',
   blurb: 'Visit every remaining dot on a 10×10 grid punched with balanced interior holes.',
   pools: [{ group: 'variants-token', pool: 'full_swiss_10x10', cols: 10, rows: 10, style: 'full-swiss', needs: [52, 204, 204, 52], budgetSec: 300, perPuzzleMs: 12000 }],
 });
 addMultiTierBook({
-  id: 'full-sym-8x8', name: 'Symmetry (8×8)', label: '🪞 Symmetry (8×8)', group: 'Hamilton cycle',
+  id: 'simple-sym-8x8', name: 'Symmetry (8×8)', label: '🪞 Symmetry (8×8)', group: 'Simple Loop',
   balanceGroups: true, interleaveGroups: true, maxRun: 2,
-  blurb: 'Mirror and 180° symmetric given lines and walls on a full-board loop.',
+  blurb: 'Mirror and 180° symmetric given lines and walls on a Simple Loop.',
   pools: [
     { group: 'variants-token', pool: 'full_sym_rot180_8x8', cols: 8, rows: 8, style: 'full-mixed', layout: 'rot180', needs: [26, 102, 102, 26], budgetSec: 180, perPuzzleMs: 10000 },
     { group: 'variants-token', pool: 'full_sym_mirror_8x8', cols: 8, rows: 8, style: 'full-mixed', layout: 'mirror', needs: [26, 102, 102, 26], budgetSec: 180, perPuzzleMs: 10000 },
   ],
 });
 addMultiTierBook({
-  id: 'full-uchisoto-8x8', name: 'Uchisoto (8×8)', label: '◐ Uchisoto (8×8)', group: 'Hamilton cycle',
+  id: 'simple-uchisoto-8x8', name: 'Uchisoto (8×8)', label: '◐ Uchisoto (8×8)', group: 'Simple Loop',
   blurb: 'Visit every dot while keeping every IN room inside the loop and every OUT room outside.',
   pools: [{ group: 'uchisoto', pool: 'full_uchisoto_8x8', cols: 8, rows: 8, style: 'full-uchisoto', needs: [52, 204, 204, 52], budgetSec: 180, perPuzzleMs: 12000 }],
 });
@@ -797,11 +797,11 @@ addClassicFamily({
 // ============================================================ Hybrids (27 books)
 
 const HYBRIDS = [
-  ['hybrid-masyu-full', 'Masyu + Hamilton cycle', '⚪🔁 Classic (8×8)', 'Masyu + Hamilton cycle',
+  ['hybrid-masyu-simple', 'Masyu + Simple Loop', '⚪🔁 Classic (8×8)', 'Masyu + Simple Loop',
     'Sparse Masyu circles where visiting every dot is required to find the unique loop.',
     { bands: [245, 210, 295, 265, 520, 470, 1300], group: 'full-board', pool: 'full_masyu_8x8', cols: 8, rows: 8, style: 'full-masyu', budgetSec: 240, perPuzzleMs: 12000 }],
-  ['hybrid-gray-full', 'Gray dots + Hamilton cycle', '🔘🔁 Gray dots (8×8)', 'Masyu + Hamilton cycle',
-    'Mystery gray circles on a Hamilton cycle visiting every dot — deduce white vs. black as you go.',
+  ['hybrid-gray-simple', 'Gray dots + Simple Loop', '🔘🔁 Gray dots (8×8)', 'Masyu + Simple Loop',
+    'Mystery gray circles on a Simple Loop visiting every dot — deduce white vs. black as you go.',
     { group: 'gray-hybrid-token', pool: 'hybrid_gray_full_8x8', cols: 8, rows: 8, style: 'full-gray', budgetSec: 360, perPuzzleMs: 15000 }],
   ['hybrid-slither-masyu', 'Slitherlink + Masyu', '🔢⚪ Classic (8×8)', 'Slitherlink + Masyu',
     'Numbered squares and Masyu circles share one single loop — every puzzle genuinely requires both.',
@@ -809,14 +809,14 @@ const HYBRIDS = [
   ['hybrid-slither-gray', 'Slitherlink + Gray dots', '🔢🔘 Gray dots (8×8)', 'Slitherlink + Masyu',
     'Slitherlink numbers paired with mystery gray circles — deduce white vs. black as you go.',
     { group: 'slither-hybrid-grow', pool: 'hybrid_slither_gray_8x8', cols: 8, rows: 8, style: 'slither-gray', budgetSec: 360, perPuzzleMs: 15000 }],
-  ['hybrid-slither-full', 'Slitherlink + Hamilton cycle', '🔢🔁 Classic (8×8)', 'Slitherlink + Hamilton cycle',
-    'Slitherlink numbers on a Hamilton cycle that visits every single dot.',
+  ['hybrid-slither-simple', 'Slitherlink + Simple Loop', '🔢🔁 Classic (8×8)', 'Slitherlink + Simple Loop',
+    'Slitherlink numbers on a Simple Loop that visits every single dot.',
     { group: 'slither', pool: 'hybrid_slither_full_8x8', cols: 8, rows: 8, style: 'slither-full', budgetSec: 300, perPuzzleMs: 15000 }],
-  ['hybrid-slither2-full', 'All 2s + Hamilton cycle', '2️⃣🔁 All 2s (6×7)', 'Slitherlink + Hamilton cycle',
-    'Every clue is a 2 on a Hamilton cycle that visits every single dot.',
+  ['hybrid-slither2-simple', 'All 2s + Simple Loop', '2️⃣🔁 All 2s (6×7)', 'Slitherlink + Simple Loop',
+    'Every clue is a 2 on a Simple Loop that visits every single dot.',
     { group: 'variants-token', pool: 'hybrid_slither2_full_6x7', cols: 6, rows: 7, style: 'slither-all2-full', budgetSec: 300, perPuzzleMs: 15000 }],
-  ['hybrid-slither3-full', 'All 3s + Hamilton cycle', '3️⃣🔁 All 3s (8×8)', 'Slitherlink + Hamilton cycle',
-    'Every numbered square is a 3 on a Hamilton cycle — verified to require visiting every dot.',
+  ['hybrid-slither3-simple', 'All 3s + Simple Loop', '3️⃣🔁 All 3s (8×8)', 'Slitherlink + Simple Loop',
+    'Every numbered square is a 3 on a Simple Loop — verified to require visiting every dot.',
     { group: 'slither-hybrid-grow', pool: 'hybrid_slither3_full_8x8', cols: 8, rows: 8, style: 'slither-all3-full', budgetSec: 360, perPuzzleMs: 15000 }],
   ['hybrid-midloop-masyu', 'Mid-loop + Masyu', '🎯⚪ Classic (8×8)', 'Mid-loop + Masyu',
     'Teal midpoint dots and Masyu circles share one single loop — every puzzle genuinely requires both.',
@@ -830,8 +830,8 @@ const HYBRIDS = [
   ['hybrid-midloop-slither2', 'Mid-loop + All 2s', '🎯2️⃣ All 2s (8×8)', 'Mid-loop + Slitherlink',
     'Teal midpoint dots paired with all-2s Slitherlink squares — every puzzle requires both.',
     { group: 'slither-hybrid-grow', pool: 'hybrid_midloop_slither2_8x8', cols: 8, rows: 8, style: 'midloop-slither2', budgetSec: 420, perPuzzleMs: 15000 }],
-  ['hybrid-midloop-full', 'Mid-loop + Hamilton cycle', '🎯🔁 Classic (8×8)', 'Mid-loop + Hamilton cycle',
-    'Teal midpoint dots on a Hamilton cycle that visits every single dot.',
+  ['hybrid-midloop-simple', 'Mid-loop + Simple Loop', '🎯🔁 Classic (8×8)', 'Mid-loop + Simple Loop',
+    'Teal midpoint dots on a Simple Loop that visits every single dot.',
     { group: 'midloop', pool: 'hybrid_midloop_full_8x8', cols: 8, rows: 8, style: 'midloop-full', budgetSec: 420, perPuzzleMs: 15000 }],
   ['hybrid-castle-masyu', 'Castle Wall + Masyu', '🏰⚪ Classic (8×8)', 'Castle Wall + Masyu',
     'Castle Wall blocks and arrows paired with Masyu circles — every puzzle requires both.',
@@ -845,8 +845,8 @@ const HYBRIDS = [
   ['hybrid-castle-midloop', 'Castle Wall + Mid-loop', '🏰🎯 Classic (8×8)', 'Castle Wall + Mid-loop',
     'Castle Wall blocks and arrows paired with Mid-loop teal dots — every puzzle requires both.',
     { group: 'castle-hybrids', pool: 'hybrid_castle_midloop_8x8', cols: 8, rows: 8, style: 'castle-midloop', budgetSec: 360, perPuzzleMs: 15000 }],
-  ['hybrid-castle-full', 'Castle Wall + Hamilton cycle', '🏰🔁 Classic (8×8)', 'Castle Wall + Hamilton cycle',
-    'Castle Wall blocks and arrows on a Hamilton cycle visiting every remaining dot.',
+  ['hybrid-castle-simple', 'Castle Wall + Simple Loop', '🏰🔁 Classic (8×8)', 'Castle Wall + Simple Loop',
+    'Castle Wall blocks and arrows on a Simple Loop visiting every remaining dot.',
     { group: 'castle-hybrids', pool: 'hybrid_castle_full_8x8', cols: 8, rows: 8, style: 'castle-full', budgetSec: 360, perPuzzleMs: 15000 }],
   ['hybrid-corral-masyu', 'Corral + Masyu', '🐄⚪ Classic (8×8)', 'Corral + Masyu',
     'Circled Corral sightline numbers paired with Masyu circles — every puzzle requires both.',
@@ -860,8 +860,8 @@ const HYBRIDS = [
   ['hybrid-corral-castle', 'Corral + Castle Wall', '🐄🏰 Classic (8×8)', 'Corral + Castle Wall',
     'Circled Corral sightline numbers paired with Castle Wall blocks and arrows — every puzzle requires both.',
     { group: 'corral-hybrids', pool: 'hybrid_corral_castle_8x8', cols: 8, rows: 8, style: 'corral-castle', budgetSec: 480, perPuzzleMs: 18000 }],
-  ['hybrid-corral-full', 'Corral + Hamilton cycle', '🐄🔁 Classic (8×8)', 'Corral + Hamilton cycle',
-    'Circled Corral sightline numbers on a Hamilton cycle visiting every dot.',
+  ['hybrid-corral-simple', 'Corral + Simple Loop', '🐄🔁 Classic (8×8)', 'Corral + Simple Loop',
+    'Circled Corral sightline numbers on a Simple Loop visiting every dot.',
     { group: 'corral-hybrids', pool: 'hybrid_corral_full_8x8', cols: 8, rows: 8, style: 'corral-full', budgetSec: 420, perPuzzleMs: 15000 }],
   ['hybrid-myopia-masyu', 'Myopia + Masyu', '↔️⚪ Classic (8×8)', 'Myopia + Masyu',
     'Myopia closest-segment arrows paired with Masyu circles — every puzzle requires both.',
@@ -878,8 +878,8 @@ const HYBRIDS = [
   ['hybrid-myopia-corral', 'Myopia + Corral', '↔️🐄 Classic (8×8)', 'Myopia + Corral',
     'Myopia closest-segment arrows paired with circled Corral sightline numbers — every puzzle requires both.',
     { group: 'myopia-hybrids', pool: 'hybrid_myopia_corral_8x8', cols: 8, rows: 8, style: 'myopia-corral', budgetSec: 360, perPuzzleMs: 15000 }],
-  ['hybrid-myopia-full', 'Myopia + Hamilton cycle', '↔️🔁 Classic (8×8)', 'Myopia + Hamilton cycle',
-    'Myopia arrows on a Hamilton cycle visiting every dot — every puzzle requires both.',
+  ['hybrid-myopia-simple', 'Myopia + Simple Loop', '↔️🔁 Classic (8×8)', 'Myopia + Simple Loop',
+    'Myopia arrows on a Simple Loop visiting every dot — every puzzle requires both.',
     { group: 'myopia-hybrids', pool: 'hybrid_myopia_full_8x8', cols: 8, rows: 8, style: 'myopia-full', budgetSec: 360, perPuzzleMs: 15000 }],
 ];
 

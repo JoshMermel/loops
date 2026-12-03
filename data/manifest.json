@@ -180,7 +180,7 @@
       }
     },
     {
-      "name": "Hamilton cycle",
+      "name": "Simple Loop",
       "icon": "🔁",
       "blurb": "Visit every single dot on the grid — guided by given lines, given walls, or both."
     },
@@ -222,7 +222,7 @@
       "icon": "🔀",
       "blurb": "Two loop puzzle rules combined on one board — every puzzle genuinely needs both.",
       "subs": {
-        "Masyu + Hamilton cycle": {
+        "Masyu + Simple Loop": {
           "icon": "⚪🔁",
           "blurb": "Masyu circles on a loop that must visit every dot on the grid."
         },
@@ -230,9 +230,9 @@
           "icon": "🔢⚪",
           "blurb": "Numbered squares and Masyu circles sharing one single closed loop."
         },
-        "Slitherlink + Hamilton cycle": {
+        "Slitherlink + Simple Loop": {
           "icon": "🔢🔁",
-          "blurb": "Slitherlink numbers on a Hamilton cycle that visits every single dot."
+          "blurb": "Slitherlink numbers on a Simple Loop that visits every single dot."
         },
         "Mid-loop + Masyu": {
           "icon": "🎯⚪",
@@ -242,9 +242,9 @@
           "icon": "🎯🔢",
           "blurb": "Teal midpoint dots and numbered Slitherlink squares sharing one single closed loop."
         },
-        "Mid-loop + Hamilton cycle": {
+        "Mid-loop + Simple Loop": {
           "icon": "🎯🔁",
-          "blurb": "Teal midpoint dots on a Hamilton cycle that visits every single dot."
+          "blurb": "Teal midpoint dots on a Simple Loop that visits every single dot."
         },
         "Castle Wall + Masyu": {
           "icon": "🏰⚪",
@@ -258,7 +258,7 @@
           "icon": "🏰🎯",
           "blurb": "Castle Wall blocks and arrows paired with Mid-loop teal midpoint dots."
         },
-        "Castle Wall + Hamilton cycle": {
+        "Castle Wall + Simple Loop": {
           "icon": "🏰🔁",
           "blurb": "Castle Wall blocks and arrows on a loop that must visit every remaining dot."
         },
@@ -278,9 +278,9 @@
           "icon": "🐄🏰",
           "blurb": "Corral sightline numbers paired with Castle Wall blocks and arrows."
         },
-        "Corral + Hamilton cycle": {
+        "Corral + Simple Loop": {
           "icon": "🐄🔁",
-          "blurb": "Corral sightline numbers on a Hamilton cycle visiting every dot."
+          "blurb": "Corral sightline numbers on a Simple Loop visiting every dot."
         },
         "Myopia + Masyu": {
           "icon": "↔️⚪",
@@ -302,9 +302,9 @@
           "icon": "↔️🐄",
           "blurb": "Myopia closest-segment arrows paired with circled Corral sightline numbers."
         },
-        "Myopia + Hamilton cycle": {
+        "Myopia + Simple Loop": {
           "icon": "↔️🔁",
-          "blurb": "Myopia arrows on a Hamilton cycle visiting every dot."
+          "blurb": "Myopia arrows on a Simple Loop visiting every dot."
         }
       }
     }
@@ -365,13 +365,13 @@
       "blurb": "Small 6×6 and 7×7 Beginner Myopia warm-ups, easiest first."
     },
     {
-      "id": "intro-hamilton",
-      "name": "Hamilton cycle intro",
-      "label": "🔁 Hamilton cycle",
-      "file": "data/intro-hamilton.csv",
+      "id": "intro-simple",
+      "name": "Simple Loop intro",
+      "label": "🔁 Simple Loop",
+      "file": "data/intro-simple.csv",
       "count": 42,
       "group": "Start here",
-      "blurb": "Small Beginner Hamilton cycle warm-ups with given lines & walls, easiest first."
+      "blurb": "Small Beginner Simple Loop warm-ups with given lines & walls, easiest first."
     },
     {
       "id": "masyu-8x8-beginner",
@@ -614,57 +614,57 @@
       "blurb": "Every circle is gray — figure out white vs. black for every dot from scratch (tap to label)."
     },
     {
-      "id": "full-lines-8x8",
+      "id": "simple-lines-8x8",
       "name": "Given lines (8×8)",
       "label": "➖ Given lines (8×8)",
-      "file": "data/full-lines-8x8.csv",
+      "file": "data/simple-lines-8x8.csv",
       "count": 500,
-      "group": "Hamilton cycle",
+      "group": "Simple Loop",
       "blurb": "Visit every dot using only permanent pre-filled loop segments."
     },
     {
-      "id": "full-walls-8x8",
+      "id": "simple-walls-8x8",
       "name": "Given walls (8×8)",
       "label": "✕ Given walls (8×8)",
-      "file": "data/full-walls-8x8.csv",
+      "file": "data/simple-walls-8x8.csv",
       "count": 500,
-      "group": "Hamilton cycle",
+      "group": "Simple Loop",
       "blurb": "Visit every dot using only permanent blocked walls (✕)."
     },
     {
-      "id": "full-mixed-8x8",
+      "id": "simple-mixed-8x8",
       "name": "Lines & walls (8×8)",
       "label": "🚧 Lines & walls (8×8)",
-      "file": "data/full-mixed-8x8.csv",
+      "file": "data/simple-mixed-8x8.csv",
       "count": 500,
-      "group": "Hamilton cycle",
+      "group": "Simple Loop",
       "blurb": "Visit every dot guided by a mix of permanent segments and walls."
     },
     {
-      "id": "full-swiss-10x10",
+      "id": "simple-swiss-10x10",
       "name": "Swiss cheese (10×10)",
       "label": "🧀 Swiss cheese (10×10)",
-      "file": "data/full-swiss-10x10.csv",
+      "file": "data/simple-swiss-10x10.csv",
       "count": 500,
-      "group": "Hamilton cycle",
+      "group": "Simple Loop",
       "blurb": "Visit every remaining dot on a 10×10 grid punched with balanced interior holes."
     },
     {
-      "id": "full-sym-8x8",
+      "id": "simple-sym-8x8",
       "name": "Symmetry (8×8)",
       "label": "🪞 Symmetry (8×8)",
-      "file": "data/full-sym-8x8.csv",
+      "file": "data/simple-sym-8x8.csv",
       "count": 500,
-      "group": "Hamilton cycle",
-      "blurb": "Mirror and 180° symmetric given lines and walls on a full-board loop."
+      "group": "Simple Loop",
+      "blurb": "Mirror and 180° symmetric given lines and walls on a Simple Loop."
     },
     {
-      "id": "full-uchisoto-8x8",
+      "id": "simple-uchisoto-8x8",
       "name": "Uchisoto (8×8)",
       "label": "◐ Uchisoto (8×8)",
-      "file": "data/full-uchisoto-8x8.csv",
+      "file": "data/simple-uchisoto-8x8.csv",
       "count": 500,
-      "group": "Hamilton cycle",
+      "group": "Simple Loop",
       "blurb": "Visit every dot while keeping every IN room inside the loop and every OUT room outside."
     },
     {
@@ -1838,24 +1838,24 @@
       "blurb": "Deep lookahead chains on pure Corral grids."
     },
     {
-      "id": "hybrid-masyu-full",
-      "name": "Masyu + Hamilton cycle",
+      "id": "hybrid-masyu-simple",
+      "name": "Masyu + Simple Loop",
       "label": "⚪🔁 Classic (8×8)",
-      "file": "data/hybrid-masyu-full.csv",
+      "file": "data/hybrid-masyu-simple.csv",
       "count": 500,
       "group": "Hybrids",
-      "blurb": "Sparse Masyu circles where visiting every dot is required to find the unique loop.",
-      "sub": "Masyu + Hamilton cycle"
+      "sub": "Masyu + Simple Loop",
+      "blurb": "Sparse Masyu circles where visiting every dot is required to find the unique loop."
     },
     {
-      "id": "hybrid-gray-full",
-      "name": "Gray dots + Hamilton cycle",
+      "id": "hybrid-gray-simple",
+      "name": "Gray dots + Simple Loop",
       "label": "🔘🔁 Gray dots (8×8)",
-      "file": "data/hybrid-gray-full.csv",
+      "file": "data/hybrid-gray-simple.csv",
       "count": 500,
       "group": "Hybrids",
-      "sub": "Masyu + Hamilton cycle",
-      "blurb": "Mystery gray circles on a Hamilton cycle visiting every dot — deduce white vs. black as you go."
+      "sub": "Masyu + Simple Loop",
+      "blurb": "Mystery gray circles on a Simple Loop visiting every dot — deduce white vs. black as you go."
     },
     {
       "id": "hybrid-slither-masyu",
@@ -1878,34 +1878,34 @@
       "blurb": "Slitherlink numbers paired with mystery gray circles — deduce white vs. black as you go."
     },
     {
-      "id": "hybrid-slither-full",
-      "name": "Slitherlink + Hamilton cycle",
+      "id": "hybrid-slither-simple",
+      "name": "Slitherlink + Simple Loop",
       "label": "🔢🔁 Classic (8×8)",
-      "file": "data/hybrid-slither-full.csv",
+      "file": "data/hybrid-slither-simple.csv",
       "count": 500,
       "group": "Hybrids",
-      "blurb": "Slitherlink numbers on a Hamilton cycle that visits every single dot.",
-      "sub": "Slitherlink + Hamilton cycle"
+      "sub": "Slitherlink + Simple Loop",
+      "blurb": "Slitherlink numbers on a Simple Loop that visits every single dot."
     },
     {
-      "id": "hybrid-slither2-full",
-      "name": "All 2s + Hamilton cycle",
+      "id": "hybrid-slither2-simple",
+      "name": "All 2s + Simple Loop",
       "label": "2️⃣🔁 All 2s (6×7)",
-      "file": "data/hybrid-slither2-full.csv",
+      "file": "data/hybrid-slither2-simple.csv",
       "count": 500,
       "group": "Hybrids",
-      "blurb": "Every clue is a 2 on a Hamilton cycle that visits every single dot.",
-      "sub": "Slitherlink + Hamilton cycle"
+      "sub": "Slitherlink + Simple Loop",
+      "blurb": "Every clue is a 2 on a Simple Loop that visits every single dot."
     },
     {
-      "id": "hybrid-slither3-full",
-      "name": "All 3s + Hamilton cycle",
+      "id": "hybrid-slither3-simple",
+      "name": "All 3s + Simple Loop",
       "label": "3️⃣🔁 All 3s (8×8)",
-      "file": "data/hybrid-slither3-full.csv",
+      "file": "data/hybrid-slither3-simple.csv",
       "count": 500,
       "group": "Hybrids",
-      "sub": "Slitherlink + Hamilton cycle",
-      "blurb": "Every numbered square is a 3 on a Hamilton cycle — verified to require visiting every dot."
+      "sub": "Slitherlink + Simple Loop",
+      "blurb": "Every numbered square is a 3 on a Simple Loop — verified to require visiting every dot."
     },
     {
       "id": "hybrid-midloop-masyu",
@@ -1948,14 +1948,14 @@
       "blurb": "Teal midpoint dots paired with all-2s Slitherlink squares — every puzzle requires both."
     },
     {
-      "id": "hybrid-midloop-full",
-      "name": "Mid-loop + Hamilton cycle",
+      "id": "hybrid-midloop-simple",
+      "name": "Mid-loop + Simple Loop",
       "label": "🎯🔁 Classic (8×8)",
-      "file": "data/hybrid-midloop-full.csv",
+      "file": "data/hybrid-midloop-simple.csv",
       "count": 500,
       "group": "Hybrids",
-      "sub": "Mid-loop + Hamilton cycle",
-      "blurb": "Teal midpoint dots on a Hamilton cycle that visits every single dot."
+      "sub": "Mid-loop + Simple Loop",
+      "blurb": "Teal midpoint dots on a Simple Loop that visits every single dot."
     },
     {
       "id": "hybrid-castle-masyu",
@@ -1998,14 +1998,14 @@
       "blurb": "Castle Wall blocks and arrows paired with Mid-loop teal dots — every puzzle requires both."
     },
     {
-      "id": "hybrid-castle-full",
-      "name": "Castle Wall + Hamilton cycle",
+      "id": "hybrid-castle-simple",
+      "name": "Castle Wall + Simple Loop",
       "label": "🏰🔁 Classic (8×8)",
-      "file": "data/hybrid-castle-full.csv",
+      "file": "data/hybrid-castle-simple.csv",
       "count": 500,
       "group": "Hybrids",
-      "sub": "Castle Wall + Hamilton cycle",
-      "blurb": "Castle Wall blocks and arrows on a Hamilton cycle visiting every remaining dot."
+      "sub": "Castle Wall + Simple Loop",
+      "blurb": "Castle Wall blocks and arrows on a Simple Loop visiting every remaining dot."
     },
     {
       "id": "hybrid-corral-masyu",
@@ -2048,14 +2048,14 @@
       "blurb": "Circled Corral sightline numbers paired with Castle Wall blocks and arrows — every puzzle requires both."
     },
     {
-      "id": "hybrid-corral-full",
-      "name": "Corral + Hamilton cycle",
+      "id": "hybrid-corral-simple",
+      "name": "Corral + Simple Loop",
       "label": "🐄🔁 Classic (8×8)",
-      "file": "data/hybrid-corral-full.csv",
+      "file": "data/hybrid-corral-simple.csv",
       "count": 500,
       "group": "Hybrids",
-      "sub": "Corral + Hamilton cycle",
-      "blurb": "Circled Corral sightline numbers on a Hamilton cycle visiting every dot."
+      "sub": "Corral + Simple Loop",
+      "blurb": "Circled Corral sightline numbers on a Simple Loop visiting every dot."
     },
     {
       "id": "hybrid-myopia-masyu",
@@ -2108,14 +2108,14 @@
       "blurb": "Myopia closest-segment arrows paired with circled Corral sightline numbers — every puzzle requires both."
     },
     {
-      "id": "hybrid-myopia-full",
-      "name": "Myopia + Hamilton cycle",
+      "id": "hybrid-myopia-simple",
+      "name": "Myopia + Simple Loop",
       "label": "↔️🔁 Classic (8×8)",
-      "file": "data/hybrid-myopia-full.csv",
+      "file": "data/hybrid-myopia-simple.csv",
       "count": 500,
       "group": "Hybrids",
-      "sub": "Myopia + Hamilton cycle",
-      "blurb": "Myopia arrows on a Hamilton cycle visiting every dot — every puzzle requires both."
+      "sub": "Myopia + Simple Loop",
+      "blurb": "Myopia arrows on a Simple Loop visiting every dot — every puzzle requires both."
     },
     {
       "id": "armory",

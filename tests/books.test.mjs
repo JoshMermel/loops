@@ -80,7 +80,7 @@ test('manifest.json matches every shipped CSV file, count, and section hierarchy
   const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const webManifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
-  const families = ['Masyu', 'Slitherlink', 'Mid-loop', 'Castle Wall', 'Corral', 'Hamilton cycle'];
+  const families = ['Masyu', 'Slitherlink', 'Mid-loop', 'Castle Wall', 'Corral', 'Simple Loop'];
   for (const label of families) {
     assert.ok(indexHtml.includes(label), `index.html meta copy missing family "${label}"`);
     assert.ok(webManifest.description.includes(label), `manifest.webmanifest missing family "${label}"`);
@@ -93,7 +93,7 @@ test('manifest.json matches every shipped CSV file, count, and section hierarchy
 
 test('following hints from an empty board solves shipped Beginner and Medium puzzles across sizes and variants', () => {
   const bookIds = [
-    'intro-masyu', 'intro-slither', 'intro-midloop', 'intro-castle', 'intro-corral', 'intro-myopia', 'intro-hamilton',
+    'intro-masyu', 'intro-slither', 'intro-midloop', 'intro-castle', 'intro-corral', 'intro-myopia', 'intro-simple',
     'masyu-8x8-beginner', 'masyu-8x8-medium', 'masyu-12x12-beginner', 'masyu-12x12-medium',
     'masyu-16x16-beginner', 'masyu-16x16-medium', 'masyu-12x20-beginner', 'masyu-12x20-medium',
     'masyu-16x24-beginner', 'masyu-16x24-medium',
@@ -102,28 +102,28 @@ test('following hints from an empty board solves shipped Beginner and Medium puz
     'slither-12x12-beginner', 'slither-12x12-medium',
     'slither-10x16-beginner', 'slither-10x16-medium',
     'hybrid-slither-masyu', 'hybrid-slither-gray',
-    'hybrid-slither-full', 'hybrid-slither2-full', 'hybrid-slither3-full',
-    'full-swiss-10x10', 'full-sym-8x8', 'hybrid-gray-full',
+    'hybrid-slither-simple', 'hybrid-slither2-simple', 'hybrid-slither3-simple',
+    'simple-swiss-10x10', 'simple-sym-8x8', 'hybrid-gray-simple',
     'slither-swiss-10x10', 'slither-sky-6x18', 'slither-sym-9x9', 'slither-all3-8x8',
     'midloop-7x7-beginner', 'midloop-7x7-medium',
     'midloop-10x10-beginner', 'midloop-10x10-medium',
     'midloop-12x12-beginner', 'midloop-12x12-medium',
     'midloop-10x16-beginner', 'midloop-10x16-medium',
     'midloop-even-7x7', 'midloop-odd-9x9', 'midloop-swiss-10x10', 'midloop-sky-6x18', 'midloop-sym-9x9',
-    'hybrid-midloop-masyu', 'hybrid-midloop-gray', 'hybrid-midloop-slither', 'hybrid-midloop-slither2', 'hybrid-midloop-full',
+    'hybrid-midloop-masyu', 'hybrid-midloop-gray', 'hybrid-midloop-slither', 'hybrid-midloop-slither2', 'hybrid-midloop-simple',
     'castle-7x7-beginner', 'castle-7x7-medium',
     'castle-10x10-beginner', 'castle-10x10-medium',
     'castle-12x12-beginner', 'castle-12x12-medium',
     'castle-10x16-beginner', 'castle-10x16-medium',
     'castle-allgray-8x8', 'castle-allwhite-8x8', 'castle-allblack-8x8',
     'castle-sky-6x18', 'castle-sym-9x9',
-    'hybrid-castle-masyu', 'hybrid-castle-gray', 'hybrid-castle-slither', 'hybrid-castle-midloop', 'hybrid-castle-full',
+    'hybrid-castle-masyu', 'hybrid-castle-gray', 'hybrid-castle-slither', 'hybrid-castle-midloop', 'hybrid-castle-simple',
     'corral-7x7-beginner', 'corral-7x7-medium',
     'corral-10x10-beginner', 'corral-10x10-medium',
     'corral-12x12-beginner', 'corral-12x12-medium',
     'corral-10x16-beginner', 'corral-10x16-medium',
-    'hybrid-corral-masyu', 'hybrid-corral-slither', 'hybrid-corral-midloop', 'hybrid-corral-castle', 'hybrid-corral-full',
-    'masyu-gray', 'masyu-swiss-10x10', 'hybrid-masyu-full',
+    'hybrid-corral-masyu', 'hybrid-corral-slither', 'hybrid-corral-midloop', 'hybrid-corral-castle', 'hybrid-corral-simple',
+    'masyu-gray', 'masyu-swiss-10x10', 'hybrid-masyu-simple',
   ];
   for (const id of bookIds) {
     const ps = parseCsv(fs.readFileSync(path.join(root, 'data', `${id}.csv`), 'utf8'));

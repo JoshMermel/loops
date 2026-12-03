@@ -122,9 +122,11 @@ test('following hints from an empty board solves every Beginner and Medium puzzl
 test('imagine explanation describes the chain of consequences, not just the verdict', () => {
   // Use real puzzles from data/armory.csv that genuinely fire imagine rules
   const armory = parseCsv(fs.readFileSync(path.join(root, 'data', 'armory.csv'), 'utf8'));
+  const examples = JSON.parse(fs.readFileSync(path.join(root, 'docs', 'examples', 'examples.json'), 'utf8'));
+  const imagineNames = new Set(examples.filter((e) => e.rule.startsWith('imagine')).map((e) => e.name));
   let checkedImagine = 0;
   for (const raw of armory) {
-    if (!raw.rules.startsWith('imagine')) continue;
+    if (!raw.rules.startsWith('imagine') && !imagineNames.has(raw.name)) continue;
     const P = compile({ ...raw });
     const r = rate(P);
     const imgStep = r.steps.find((s) => s.rule === 'imagineLocal' || s.rule === 'imagineTrace' || s.rule === 'imagineChain');

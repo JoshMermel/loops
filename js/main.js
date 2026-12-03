@@ -556,7 +556,7 @@ function updateUrl() {
 
 function showInfo() {
   const P = state.P;
-  const full = P.fullBoard ? ' · Hamilton cycle' : '';
+  const full = P.fullBoard ? ' · Simple Loop' : '';
   const tier = P.tier ? ` · ${P.tier}` : '';
   const extra = beyondHints(P) ? ' (beyond hints)' : '';
   const info = $('puz-info');

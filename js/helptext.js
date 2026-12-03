@@ -73,7 +73,7 @@ export function buildHelpModel(P) {
         ? 'Dark pre-filled segments are permanent givens.'
         : 'Bold <b>✕</b> walls are permanent givens.';
     fullCard = {
-      title: hasGivens ? 'Hamilton cycle & givens' : 'Hamilton cycle',
+      title: hasGivens ? 'Simple Loop & givens' : 'Simple Loop',
       descHtml: hasGivens
         ? `The loop must visit <b>every</b> intersection dot — none may be left empty. ${givenNote}`
         : 'The loop must visit <b>every</b> intersection dot — none may be left empty.',
@@ -89,7 +89,7 @@ export function buildHelpModel(P) {
   };
 
   // Guide link priority: VARIANTS order (Corral -> Castle Wall -> Mid-loop -> Slitherlink),
-  // then Gray circles -> Hamilton cycle -> Swiss cheese -> top of guide
+  // then Gray circles -> Simple Loop -> Swiss cheese -> top of guide
   let hash = '';
   for (let i = 0; i < active.length; i++) {
     if (active[i].guideAnchor) { hash = active[i].guideAnchor; break; }

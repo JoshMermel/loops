@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>How to Solve — Loop Puzzles</title>
-  <meta name="description" content="Every solving technique the Hint button knows across Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Myopia, Hamilton cycle, and Hybrids, with interactive examples.">
+  <meta name="description" content="Every solving technique the Hint button knows across Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Myopia, Simple Loop, and Hybrids, with interactive examples.">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <script>
     (function () {
@@ -75,7 +75,7 @@
   <main>
     <a class="back" href="../index.html">← Back to Puzzles</a>
     <h1>How to Solve — Loop Puzzles</h1>
-    <p class="lead">Every solving technique the Hint button knows across <b>Masyu</b>, <b>Slitherlink</b>, <b>Mid-loop</b>, <b>Castle Wall</b>, <b>Corral</b>, <b>Myopia</b>, <b>Hamilton cycle</b>, and <b>Hybrids</b>. Click any diagram to open that exact puzzle in the app.</p>
+    <p class="lead">Every solving technique the Hint button knows across <b>Masyu</b>, <b>Slitherlink</b>, <b>Mid-loop</b>, <b>Castle Wall</b>, <b>Corral</b>, <b>Myopia</b>, <b>Simple Loop</b>, and <b>Hybrids</b>. Click any diagram to open that exact puzzle in the app.</p>
     <nav class="toc" aria-label="Jump to section">
       <a href="#rules">Rules at a glance</a>
       <a href="#loop-fundamentals">Loop fundamentals</a>
@@ -86,7 +86,7 @@
       <a href="#variant-corral">🐄 Corral</a>
       <a href="#variant-inout">◐ Uchisoto (Inside / Outside)</a>
       <a href="#variant-myopia">↔️ Myopia</a>
-      <a href="#variant-full">🔁 Hamilton cycle</a>
+      <a href="#variant-full">🔁 Simple Loop</a>
       <a href="#variant-swiss">🧀 Modifiers &amp; Hybrids</a>
     </nav>
 
@@ -99,7 +99,7 @@
       <a class="family-card" href="#variant-castlewall"><b>🏰 Castle Wall</b><span>White walls stay inside, black walls stay outside, and arrows count parallel loop segments to the board edge.</span></a>
       <a class="family-card" href="#variant-corral"><b>🐄 Corral</b><span>Also known as Bag / Cave: circled numbers stay inside the loop and count visible inside squares in all 4 directions.</span></a>
       <a class="family-card" href="#variant-myopia"><b>↔️ Myopia</b><span>Arrows inside squares point in all orthogonal directions that tie for the nearest loop segment.</span></a>
-      <a class="family-card" href="#variant-full"><b>🔁 Hamilton cycle</b><span>Visit every active intersection dot on the grid, guided by given lines, ✕ walls, or Uchisoto IN/OUT rooms.</span></a>
+      <a class="family-card" href="#variant-full"><b>🔁 Simple Loop</b><span>Visit every active intersection dot on the grid, guided by given lines, ✕ walls, or Uchisoto IN/OUT rooms.</span></a>
       <a class="family-card" href="#variant-gray"><b>🔘 Gray circles</b><span>Masyu circles whose color (white or black) is hidden — deduce which each one is as you solve.</span></a>
       <a class="family-card" href="#variant-swiss"><b>🧀 Swiss cheese &amp; Hybrids</b><span>Cutout holes (each entirely Inside or Outside) and two-ruleset hybrids that genuinely require both.</span></a>
     </div>
@@ -307,8 +307,8 @@
       <div class="rule-meta">Hard, cost 70</div>
       <p>A puzzle with exact symmetry and a unique solution must have a symmetric loop.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=62"><img src="images/symmetry.svg" alt="symmetry hint example" loading="lazy"></a>
-      <p class="caption">ARMORY-62 (9×9, after 33 earlier hints). Click the picture to open this puzzle in the app.</p>
-      <blockquote>Hint says: "Because this puzzle has diagonal symmetry and a unique solution, drawing D3–D4 together with its symmetric twin would close a loop early without visiting the rest of the board; therefore cross out D3–D4 and C4–D4."</blockquote>
+      <p class="caption">ARMORY-62 (8×8, after 42 earlier hints). Click the picture to open this puzzle in the app.</p>
+      <blockquote>Hint says: "Because this puzzle has top-bottom mirror symmetry and a unique solution, the single loop must cross the mirror axis exactly twice (2 crossings already known), so cross out C4–C5 and F4–F5."</blockquote>
     </section>
 
     <h3 class="sub-heading" id="expert">Expert</h3>
@@ -498,8 +498,8 @@
       <div class="rule-meta">Beginner, cost 3</div>
       <p>A gray circle that cannot extend two straight segments along both axes must be white.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=21"><img src="images/grayMustBeWhite.svg" alt="grayMustBeWhite hint example" loading="lazy"></a>
-      <p class="caption">ARMORY-21 (8×8, after 3 earlier hints). Click the picture to open this puzzle in the app.</p>
-      <blockquote>Hint says: "The gray circle at A3 cannot be black because it lacks room for two straight segments horizontally — it must be a white circle."</blockquote>
+      <p class="caption">ARMORY-21 (8×8, after 6 earlier hints). Click the picture to open this puzzle in the app.</p>
+      <blockquote>Hint says: "The gray circle at B3 cannot be black because it lacks room for two straight segments on either axis — it must be a white circle."</blockquote>
     </section>
 
     <section class="rule-card" id="grayWhiteNoTurn">
@@ -507,8 +507,8 @@
       <div class="rule-meta">Medium, cost 12</div>
       <p>A gray circle that cannot make a valid white-circle turn on either axis must be black.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=42"><img src="images/grayWhiteNoTurn.svg" alt="grayWhiteNoTurn hint example" loading="lazy"></a>
-      <p class="caption">ARMORY-42 (8×8, after 22 earlier hints). Click the picture to open this puzzle in the app.</p>
-      <blockquote>Hint says: "If the gray circle at F4 were white, it could not make a required 90° turn on either axis; so it must be a black circle."</blockquote>
+      <p class="caption">ARMORY-42 (8×8, after 26 earlier hints). Click the picture to open this puzzle in the app.</p>
+      <blockquote>Hint says: "If the gray circle at H4 were white, it could not make a required 90° turn on either axis; so it must be a black circle."</blockquote>
     </section>
 
     <h2 id="variant-slitherlink">🔢 Slitherlink</h2>
@@ -822,8 +822,8 @@
       <div class="rule-meta">Medium, cost 12</div>
       <p>Candidate distance for a Myopia arrow clue immediately causes a dead end, 3-way branch, or peer arrow conflict.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=38"><img src="images/myopiaLocalDist.svg" alt="myopiaLocalDist hint example" loading="lazy"></a>
-      <p class="caption">ARMORY-38 (8×8, after 23 earlier hints). Click the picture to open this puzzle in the app.</p>
-      <blockquote>Hint says: "At C1–D2, putting its right/down arrow(s) at distance 1 would force 3 lines at D2, raising its minimum distance to 3: cross out 5 edges."</blockquote>
+      <p class="caption">ARMORY-38 (8×8, after 17 earlier hints). Click the picture to open this puzzle in the app.</p>
+      <blockquote>Hint says: "At B5–C6, testing distances 1 and 4 and 5 on its up/right arrow(s) fails locally (for example, distance 1 would force 3 lines at C5), leaving distance 3 as the only choice: draw B3–C3 and E5–E6; cross out 6 edges."</blockquote>
     </section>
 
     <section class="rule-card" id="myopiaCommon">
@@ -831,11 +831,11 @@
       <div class="rule-meta">Hard, cost 30</div>
       <p>Every remaining feasible distance of a Myopia clue forces the same local loop edge or cross.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=56"><img src="images/myopiaCommon.svg" alt="myopiaCommon hint example" loading="lazy"></a>
-      <p class="caption">ARMORY-56 (8×8, after 24 earlier hints). Click the picture to open this puzzle in the app.</p>
-      <blockquote>Hint says: "At D2–E3 (up/down/left), checking immediate exits eliminates every distance except 1, so we must draw 4 segments; cross out 4 edges."</blockquote>
+      <p class="caption">ARMORY-56 (8×8, after 16 earlier hints). Click the picture to open this puzzle in the app.</p>
+      <blockquote>Hint says: "At A3–B4 (up/right/down), checking immediate exits eliminates every distance except 1, so we must draw 5 segments; cross out 4 edges."</blockquote>
     </section>
 
-    <h2 id="variant-full">🔁 Hamilton cycle</h2>
+    <h2 id="variant-full">🔁 Simple Loop</h2>
     <p>The loop must visit <b>every</b> active intersection dot on the grid (none may be left empty). Dark pre-filled segments and bold <b>✕</b> walls are permanent givens.</p>
 
     <section class="rule-card" id="checkerPocket">

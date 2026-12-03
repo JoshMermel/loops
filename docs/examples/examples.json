@@ -787,13 +787,13 @@
     "name": "ARMORY-21",
     "rows": 8,
     "cols": 8,
-    "hints": 3,
-    "edges": "00000000000000000000000000000000201010000000000000000000000000000000000000000000000000000001000000000200000100000010100000000000",
-    "grays": "000000000",
-    "text": "The gray circle at A3 cannot be black because it lacks room for two straight segments horizontally — it must be a white circle.",
+    "hints": 6,
+    "edges": "11100002000000000100000100000000000000010000000010100000000000000000000000000000000100000000000000010000000000002010100000000000",
+    "grays": "000000",
+    "text": "The gray circle at B3 cannot be black because it lacks room for two straight segments on either axis — it must be a white circle.",
     "roles": {
       "clue": [
-        16
+        17
       ],
       "area": [],
       "focus": [],
@@ -805,7 +805,7 @@
       "segOn": [],
       "segOff": [],
       "grayWhite": [
-        16
+        17
       ],
       "grayBlack": []
     },
@@ -1576,27 +1576,31 @@
     "name": "ARMORY-38",
     "rows": 8,
     "cols": 8,
-    "hints": 23,
-    "edges": "00202200000020020000001001002002000000201200200200010222220221020000022020021001022000211100000022000010000000022000000000002000",
-    "text": "At C1–D2, putting its right/down arrow(s) at distance 1 would force 3 lines at D2, raising its minimum distance to 3: cross out 5 edges.",
+    "hints": 17,
+    "edges": "00001012010000000000222201000000000000100020020000000000000000000002100000000000002000110202000000000021220000000000001010000000",
+    "text": "At B5–C6, testing distances 1 and 4 and 5 on its up/right arrow(s) fails locally (for example, distance 1 would force 3 lines at C5), leaving distance 3 as the only choice: draw B3–C3 and E5–E6; cross out 6 edges.",
     "roles": {
       "clue": [],
       "area": [],
       "focus": [
-        11
+        34
       ],
       "problem": [],
       "exit": [],
       "path": []
     },
     "targets": {
-      "segOn": [],
+      "segOn": [
+        34,
+        73
+      ],
       "segOff": [
-        7,
-        20,
-        36,
-        3,
-        1
+        66,
+        50,
+        69,
+        98,
+        114,
+        65
       ],
       "grayWhite": [],
       "grayBlack": []
@@ -1606,7 +1610,7 @@
       "in": [],
       "out": [],
       "clue": [
-        2
+        29
       ],
       "focus": [],
       "anchored": false
@@ -1767,13 +1771,13 @@
     "name": "ARMORY-42",
     "rows": 8,
     "cols": 8,
-    "hints": 22,
-    "edges": "11101021000000002111100000000000012100001010200021100200000000001210122000000001000000000000000100000000001010020000000000202000",
-    "grays": "211201020010100",
-    "text": "If the gray circle at F4 were white, it could not make a required 90° turn on either axis; so it must be a black circle.",
+    "hints": 26,
+    "edges": "00000010122120020000000100101001000101010000000120010110100000000020121010102000000001101200000001000102010202011010202010101000",
+    "grays": "012012",
+    "text": "If the gray circle at H4 were white, it could not make a required 90° turn on either axis; so it must be a black circle.",
     "roles": {
       "clue": [
-        29
+        31
       ],
       "area": [],
       "focus": [],
@@ -1786,7 +1790,7 @@
       "segOff": [],
       "grayWhite": [],
       "grayBlack": [
-        29
+        31
       ]
     },
     "chain": [],
@@ -2352,9 +2356,9 @@
     "name": "ARMORY-56",
     "rows": 8,
     "cols": 8,
-    "hints": 24,
-    "edges": "00000000102122020000000002202000000000002000110100000000220220010000000120000000000011020200000200001212000020020020202000002000",
-    "text": "At D2–E3 (up/down/left), checking immediate exits eliminates every distance except 1, so we must draw 4 segments; cross out 4 edges.",
+    "hints": 16,
+    "edges": "22000010120100000000020220000000020000000022020000000000200000000002220000000002002000000202000000002102000000020000101000002000",
+    "text": "At A3–B4 (up/right/down), checking immediate exits eliminates every distance except 1, so we must draw 5 segments; cross out 4 edges.",
     "roles": {
       "clue": [],
       "area": [],
@@ -2365,16 +2369,17 @@
     },
     "targets": {
       "segOn": [
-        22,
-        38,
-        23,
-        41
+        32,
+        35,
+        48,
+        17,
+        49
       ],
       "segOff": [
-        7,
-        20,
-        39,
-        36
+        19,
+        34,
+        50,
+        51
       ],
       "grayWhite": [],
       "grayBlack": []
@@ -2384,7 +2389,7 @@
       "in": [],
       "out": [],
       "clue": [
-        10
+        14
       ],
       "focus": [],
       "anchored": false
@@ -2851,30 +2856,34 @@
     "weight": 70,
     "puzzle": 62,
     "name": "ARMORY-62",
-    "rows": 9,
-    "cols": 9,
-    "hints": 33,
-    "edges": "220000222011102102001110010001001001000100001000001100221000000000110000020001002220010000111000000200120001010000111021000001120111000000000000201000000010100000",
-    "text": "Because this puzzle has diagonal symmetry and a unique solution, drawing D3–D4 together with its symmetric twin would close a loop early without visiting the rest of the board; therefore cross out D3–D4 and C4–D4.",
+    "rows": 8,
+    "cols": 8,
+    "hints": 42,
+    "edges": "11120020001012012120000000202001120102000002110222210002022021022201020000022102110000000000100121220000002022011010002000101000",
+    "text": "Because this puzzle has top-bottom mirror symmetry and a unique solution, the single loop must cross the mirror axis exactly twice (2 crossings already known), so cross out C4–C5 and F4–F5.",
     "roles": {
-      "clue": [],
+      "clue": [
+        25,
+        33,
+        30,
+        38
+      ],
       "area": [],
       "focus": [
-        21,
-        30
+        26,
+        34,
+        29,
+        37
       ],
       "problem": [],
       "exit": [],
-      "path": [
-        29,
-        30
-      ]
+      "path": []
     },
     "targets": {
       "segOn": [],
       "segOff": [
-        43,
-        58
+        53,
+        59
       ],
       "grayWhite": [],
       "grayBlack": []

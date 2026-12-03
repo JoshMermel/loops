@@ -1,4 +1,4 @@
-// Single-loop puzzle core (Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Myopia, Inside/Outside, Hamilton cycle, and hybrids; pure logic, no DOM).
+// Single-loop puzzle core (Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Myopia, Inside/Outside, Simple Loop, and hybrids; pure logic, no DOM).
 //
 // Shared rules: draw one single closed loop along the orthogonal grid lines (no crossings, no branches).
 // Modular constraint layers compose freely on the same board:
@@ -63,7 +63,7 @@ export function colName(c) {
  * @property {Uint8Array} givenE - Per-edge permanent given (`0`, `E_ON=1`, `E_OFF=2`).
  * @property {Int32Array} edgeA - First endpoint vertex of edge `x` (`< 0` if inactive/void-incident).
  * @property {Int32Array} edgeB - Second endpoint vertex of edge `x` (`< 0` if inactive/void-incident).
- * @property {boolean} fullBoard - True for Hamilton-cycle boards visiting every active vertex.
+ * @property {boolean} fullBoard - True for Simple Loop boards visiting every active vertex.
  */
 
 /**
@@ -1556,7 +1556,7 @@ export function cluesToString(clues) {
 /** Serialize fullBoard flag, voids, circle clues, active variant clues, and given edges/walls into the CSV clues field. */
 export function puzzleCluesToString(p) {
   const parts = [];
-  if (p.fullBoard) parts.push('full');
+  if (p.fullBoard) parts.push('simple');
   for (const v of p.voids || []) parts.push(`${v.r}:${v.c}:X`);
   for (const c of p.clues || []) parts.push(`${c.r}:${c.c}:${c.t}`);
   for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
@@ -1573,7 +1573,7 @@ export function parseCluesField(s) {
   if (!s) return acc;
   for (const tok of s.split(';')) {
     if (!tok) continue;
-    if (tok === 'full') { acc.fullBoard = true; continue; }
+    if (tok === 'simple' || tok === 'full') { acc.fullBoard = true; continue; }
     const parts = tok.split(':');
     if (parts.length !== 3 || !/^\d+$/.test(parts[0]) || !/^\d+$/.test(parts[1])) {
       throw new Error(`bad clue "${tok}"`);
