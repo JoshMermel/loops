@@ -368,11 +368,18 @@ function applyBoardSize(px) {
   $('game-container').style.maxWidth = `${Math.max(640, width + 24)}px`;
 }
 
+function layoutForPuzzle(baseP, availW, availH, rotOverride) {
+  if (baseP.grid && baseP.grid !== 'square' && baseP.bounds) {
+    return chooseLayout(baseP.bounds.h + 1, baseP.bounds.w + 1, availW, availH, false);
+  }
+  return chooseLayout(baseP.rows, baseP.cols, availW, availH, rotOverride);
+}
+
 function fitBoard() {
   const baseP = state.baseP;
   if (!baseP) return;
   const { availW, availH } = viewportSpace();
-  const layout = chooseLayout(baseP.rows, baseP.cols, availW, availH, state.rotOverride);
+  const layout = layoutForPuzzle(baseP, availW, availH, state.rotOverride);
   if (layout.rotated !== state.rotated) {
     if (board.gesture) board.cancel();
     flushAuto();
@@ -578,7 +585,7 @@ function openPuzzle(idx) {
   state.baseP = baseP;
   state.rotP = baseP.rows !== baseP.cols ? rotatePuzzleCW(baseP) : null;
 
-  $('turn-btn').hidden = baseP.rows === baseP.cols;
+  $('turn-btn').hidden = (baseP.grid && baseP.grid !== 'square') || baseP.rows === baseP.cols;
   $('puz-num').value = idx + 1;
   $('puz-num').max = book.puzzles.length;
   $('puz-total').textContent = book.puzzles.length;
@@ -587,7 +594,7 @@ function openPuzzle(idx) {
 
   dropToast();
   const { availW, availH } = viewportSpace();
-  const layout = chooseLayout(baseP.rows, baseP.cols, availW, availH, state.rotOverride);
+  const layout = layoutForPuzzle(baseP, availW, availH, state.rotOverride);
   state.rotated = layout.rotated;
   state.P = state.rotated ? state.rotP : baseP;
   const canonMarks = load(baseP);
