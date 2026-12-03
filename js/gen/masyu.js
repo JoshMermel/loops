@@ -11,7 +11,7 @@ import {
   verifyUniqueSolution, attachPuzzleMeta,
 } from './core.js';
 
-export const FULL_STYLES = new Set(['full-masyu', 'full-gray', 'full-lines', 'full-walls', 'full-mixed', 'full-swiss']);
+export const FULL_STYLES = new Set(['full-masyu', 'full-gray', 'full-lines', 'full-walls', 'full-mixed', 'full-swiss', 'full-uchisoto']);
 
 /**
  * Return the fixed dot coordinates [[r, c], ...] for a named geometric pattern mask, or null if not a mask layout.
@@ -285,7 +285,8 @@ export function generateFullBoardPuzzle({
   const isSwiss = style === 'full-swiss' || hasExplicitVoids;
   const isGray = style === 'full-gray';
   const isMasyu = style === 'full-masyu' || isGray;
-  const symLayout = (!isSwiss && !isMasyu && (layout === 'rot180' || layout === 'mirror')) ? layout : null;
+  const isUchisoto = style === 'full-uchisoto';
+  const symLayout = (!isSwiss && !isMasyu && !isUchisoto && (layout === 'rot180' || layout === 'mirror')) ? layout : null;
   if (symLayout && isImpossibleSymFull(rows, cols, symLayout)) return null;
   const N = rows * cols;
   const pruneNodeCap = N <= 64 ? 15000 : N <= 100 ? 25000 : 40000;
@@ -415,6 +416,93 @@ export function generateFullBoardPuzzle({
       // Must GENUINELY require the full-board rule (standard Masyu without fullBoard must have >= 2 solutions!)
       const withoutFull = solve(compileFM(current, { fullBoard: false }), { limit: 2, maxNodes: 50000, rng: rand });
       if (withoutFull.count < 2) continue;
+
+      const sol = verifyUniqueSolution(P, verifyMaxNodes);
+      if (!sol) continue;
+
+      return attachPuzzleMeta(P, sol, rated);
+    }
+
+    if (isUchisoto) {
+      const fr = rows - 1, fc = cols - 1;
+      const compileIO = (inout) => compile({
+        name, rows, cols, clues: [], inout,
+        ...(useVoids.length ? { voids: useVoids } : {}),
+        fullBoard: true,
+      });
+      // Extract exact Inside/Outside side for every non-exterior dual square via row ray-casting
+      const allIo = [];
+      for (let r = 0; r < fr; r++) {
+        for (let c = 0; c < fc; c++) {
+          if (emptyFull.faceExt && emptyFull.faceExt[r * fc + c]) continue;
+          let crossings = 0;
+          for (let cc = c + 1; cc < cols; cc++) {
+            const x = (r * cols + cc) * 2 + 1;
+            if (edges[x] === E_ON) crossings++;
+          }
+          allIo.push({ r, c, side: (crossings & 1) === 1 ? 'I' : 'O' });
+        }
+      }
+      let current = shuffle(allIo, rand);
+      if (current.length < 4) continue;
+      const sortIo = (list) => list.slice().sort((a, b) => (a.r * fc + a.c) - (b.r * fc + b.c));
+
+      // Pass 0: propagation-only pruning (skipped for Beginner so we don't drop into Medium faceShade)
+      if (!beginnerOnly) {
+        for (let i = current.length - 1; i >= 0 && Date.now() < deadline && current.length > 4; i--) {
+          const trial = current.slice(0, i).concat(current.slice(i + 1));
+          if (solvedByPropagate(compileIO(trial))) current = trial;
+        }
+      }
+      // Pass 1: sound human-rule pruning
+      const fastUpto = beginnerOnly ? BEGINNER_UPTO : mediumOnly ? MEDIUM_UPTO : FIRST_LOOKAHEAD;
+      shuffle(current, rand);
+      for (let i = current.length - 1; i >= 0 && Date.now() < deadline && current.length > 4; i--) {
+        const trial = current.slice(0, i).concat(current.slice(i + 1));
+        if (solvedByRules(compileIO(trial), fastUpto).solved) current = trial;
+      }
+      // Pass 2: exact-search pruning + binary search back to effectiveMaxTier
+      let cachedRated = null;
+      let skipPass2 = beginnerOnly;
+      if (!skipPass2 && mediumOnly && Date.now() < deadline) {
+        const r1 = rate(compileIO(sortIo(current)));
+        if (!r1.solved || TIERS.indexOf(r1.tier) >= 1) { cachedRated = r1; skipPass2 = true; }
+      }
+      if (!skipPass2 && Date.now() < deadline) {
+        shuffle(current, rand);
+        const deepStrip = stripMode === 'deep' || wantUnsolved || targetTier === 'Hard' || targetTier === 'Expert';
+        const maxStrips = deepStrip ? current.length : Math.max(2, Math.min(8, Math.ceil(current.length * 0.4)));
+        const removed = [];
+        for (let i = current.length - 1; i >= 0 && Date.now() < deadline && current.length > 4 && removed.length < maxStrips; i--) {
+          const trial = current.slice(0, i).concat(current.slice(i + 1));
+          const ex = solve(compileIO(trial), { limit: 2, maxNodes: pruneNodeCap });
+          if (ex.exceeded || ex.count !== 1) continue;
+          removed.push(current[i]);
+          current = trial;
+        }
+        const rated = rate(compileIO(sortIo(current)));
+        if (wantUnsolved || isWithin(rated)) {
+          cachedRated = rated;
+        } else if (removed.length > 0 && Date.now() < deadline) {
+          const base = current;
+          const { bestMid, bestRated: bestR } = binarySearchMaxWithin(
+            removed.length,
+            deadline,
+            (mid) => rate(compileIO(sortIo(base.concat(removed.slice(mid))))),
+            isWithin,
+          );
+          current = base.concat(removed.slice(bestMid));
+          cachedRated = bestR;
+        }
+      }
+
+      if (Date.now() >= deadline) break;
+      if (!current.some((x) => x.side === 'I') || !current.some((x) => x.side === 'O')) continue;
+      current = sortIo(current);
+
+      const P = compileIO(current);
+      const rated = cachedRated || rate(P);
+      if (!rateMatchesTarget(rated, { wantUnsolved, allowUnsolved, maxTierIdx, targetTier })) continue;
 
       const sol = verifyUniqueSolution(P, verifyMaxNodes);
       if (!sol) continue;

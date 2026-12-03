@@ -26,12 +26,17 @@ import {
   findEasyCorralStep, findMediumCorralStep, corralContradiction,
   captureCorralParityBase, setCorralParityBase,
 } from './variants/corral.js';
+import {
+  firstUnsatisfiedInout, firstUnsatisfiedInoutOnClose, isInoutEdge,
+  findEasyInoutStep, inoutContradiction,
+} from './variants/inout.js';
 
 export const isFrontierEdge = (P, st, x) => (
   st.cell[P.edgeA[x]] === LOOP || st.cell[P.edgeB[x]] === LOOP
   || isSlitherEdge(P, x) || isMidloopEdge(P, x)
   || (P.hasCastle && P._ecwOff[x] < P._ecwOff[x + 1])
   || isCorralFrontierEdge(P, st, x)
+  || isInoutEdge(P, x)
 );
 
 export const MEDIUM_MAX = 28; // imagineLocal (22..26) sits in Medium above faceShade (18)
@@ -377,6 +382,12 @@ export function easyContradiction(P, st, scope = null) {
     if (kc) return kc;
   }
 
+  // 3g. Inside/Outside border or adjacent-pair contradiction
+  if (P.hasInout) {
+    const ioc = inoutContradiction(P, st);
+    if (ioc) return ioc;
+  }
+
   // 4. Early closed loop (or 2 cycles) — skip when no E_ON edge was added in the hypothesis
   if (scope) {
     if (!scope.checkCycle) return null;
@@ -460,6 +471,13 @@ export function easyContradiction(P, st, scope = null) {
       if (badKr >= 0) {
         const kc = corralContradiction(P, st, null);
         return kc || { kind: 'earlyClose', corralIdx: badKr };
+      }
+    }
+    if (P.hasInout) {
+      const badIo = firstUnsatisfiedInout(P, e);
+      if (badIo >= 0) {
+        const ioc = inoutContradiction(P, st);
+        return ioc || { kind: 'earlyClose', inoutIdx: badIo };
       }
     }
   }
@@ -584,6 +602,12 @@ function findEasyStep(P, st, forbid, scope = null) {
   // 0a3. Corral easy rules
   if (P.hasCorral) {
     const emitted = findEasyCorralStep(P, st, tryEmit, scope ? scope.corrals : null);
+    if (emitted) return emitted;
+  }
+
+  // 0a4. Inside/Outside easy rules
+  if (P.hasInout) {
+    const emitted = findEasyInoutStep(P, st, tryEmit);
     if (emitted) return emitted;
   }
 
@@ -924,11 +948,13 @@ function findEasyStep(P, st, forbid, scope = null) {
     const midIdx = (pathVerts < loopCount || slFace >= 0) ? -1 : firstUnsatisfiedMidloopOnClose(P, st, x);
     const castleIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0) ? -1 : firstUnsatisfiedCastleOnClose(P, st, x);
     const corralIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0) ? -1 : firstUnsatisfiedCorralOnClose(P, st, x);
-    if (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0) {
+    const inoutIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0) ? -1 : firstUnsatisfiedInoutOnClose(P, st, x);
+    if (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0) {
       const info = slFace >= 0 ? { edge: x, a, b, slitherFace: slFace }
         : midIdx >= 0 ? { edge: x, a, b, midIdx }
         : castleIdx >= 0 ? { edge: x, a, b, castleIdx }
         : corralIdx >= 0 ? { edge: x, a, b, corralIdx }
+        : inoutIdx >= 0 ? { edge: x, a, b, inoutIdx }
         : { edge: x, a, b };
       const step = tryEmit('noEarlyClose', [['e', x, E_OFF]], info);
       if (step) return step;
@@ -1297,6 +1323,16 @@ function candidateEdges(P, st, frontierOnly = false) {
           const x = ray[j];
           if (x >= 0 && edgeA[x] >= 0) { near[edgeA[x]] = 1; near[edgeB[x]] = 1; }
         }
+      }
+    }
+  }
+  if (P.hasInout) {
+    const fe = P.faceEdges;
+    for (let k = 0; k < P.inout.length; k++) {
+      const f4 = P.inout[k].f * 4;
+      for (let d = 0; d < 4; d++) {
+        const x = fe[f4 + d];
+        if (x >= 0 && edgeA[x] >= 0) { near[edgeA[x]] = 1; near[edgeB[x]] = 1; }
       }
     }
   }

@@ -593,6 +593,15 @@
       "blurb": "Mirror and 180° symmetric given lines and walls on a full-board loop."
     },
     {
+      "id": "full-uchisoto-8x8",
+      "name": "Uchisoto (8×8)",
+      "label": "◐ Uchisoto (8×8)",
+      "file": "data/full-uchisoto-8x8.csv",
+      "count": 24,
+      "group": "Hamilton cycle",
+      "blurb": "Visit every dot while keeping every IN square inside the loop and every OUT square outside."
+    },
+    {
       "id": "swiss-10x10",
       "name": "Swiss cheese (10×10)",
       "label": "🧀 10×10",

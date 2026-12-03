@@ -597,6 +597,8 @@ export function explainStep(P, step, st = null) {
             return `the ${s.reason.wall === 'W' ? 'white (inside)' : 'black (outside)'} wall at ${cellName(P, s.reason.cell)} makes ${dst} ${col}`;
           case 'corralInside':
             return `the Corral number ${s.reason.n} at ${faceName(P, s.reason.face)} lies inside the loop, making ${dst} ${col}`;
+          case 'inoutAnchor':
+            return `the ${s.reason.side === 'I' ? 'IN' : 'OUT'} square ${faceName(P, s.reason.face)} makes ${dst} ${col}`;
           case 'blackDiag':
             return `by the 3-to-1 corner rule at black circle ${cellName(P, s.reason.cell)}, ${dst} is ${col}`;
           case 'blackLeg':

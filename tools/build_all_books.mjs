@@ -453,6 +453,11 @@ const recipes = [
     glob: 'full_sym_rot180_8x8,full_sym_mirror_8x8', tiers: '50,200,200,50', balanceGroups: true, interleaveGroups: true, maxRun: 2,
     blurb: 'Mirror and 180° symmetric given lines and walls on a full-board loop.',
   },
+  {
+    id: 'full-uchisoto-8x8', name: 'Uchisoto (8×8)', label: '◐ Uchisoto (8×8)', group: 'Hamilton cycle',
+    glob: 'full_uchisoto_8x8', tiers: '4,8,8,4',
+    blurb: 'Visit every dot while keeping every IN square inside the loop and every OUT square outside.',
+  },
 
   // ---- Swiss cheese (top-level section: 10x10, 12x12, 16x16, 12x20 — 500 core + Expert+ tail)
   {

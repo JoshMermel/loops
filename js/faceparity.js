@@ -177,6 +177,14 @@ export function buildFaceParity(P, st, { buildGraph = true, useCircles = true, u
     }
   }
 
+  // 0c. Inside / Outside face clues: IN = Inside (1), OUT = Outside (0)
+  if (P.hasInout) {
+    for (let k = 0; k < P.inout.length; k++) {
+      const io = P.inout[k];
+      link(EXT, canonFace(io.f), io.side === 'I' ? 1 : 0, buildGraph ? { kind: 'inoutAnchor', face: io.f, side: io.side } : null);
+    }
+  }
+
   // 1. Known loop segments (E_ON -> opposite) and crosses (E_OFF -> same)
   for (let x = 0; x < P.numEdges; x++) {
     if (P.edgeA[x] < 0) continue;

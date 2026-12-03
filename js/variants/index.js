@@ -1,16 +1,18 @@
 // Central registry of single-loop puzzle variant modules (no DOM, no import cycles).
 // Fixed priority order determines solving-guide link priority and hint clue-label precedence:
-//   Corral -> Castle Wall -> Mid-loop -> Slitherlink
+//   Corral -> Castle Wall -> Mid-loop -> Slitherlink -> Inside/Outside
 import { corralVariant } from './corral.js';
 import { castlewallVariant } from './castlewall.js';
 import { midloopVariant } from './midloop.js';
 import { slitherlinkVariant } from './slitherlink.js';
+import { inoutVariant } from './inout.js';
 
 export const VARIANTS = Object.freeze([
   corralVariant,
   castlewallVariant,
   midloopVariant,
   slitherlinkVariant,
+  inoutVariant,
 ]);
 
 /** Canonical CSV / symmetryKey / RULES registration order (preserves exact hashes & rule tie-breaks). */
@@ -19,6 +21,7 @@ export const VARIANTS_CANONICAL = Object.freeze([
   midloopVariant,
   castlewallVariant,
   corralVariant,
+  inoutVariant,
 ]);
 
 /** Return the ordered list of variant descriptors active on puzzle `P`. */

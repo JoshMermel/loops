@@ -25,6 +25,9 @@ import {
   compileCorral, isCorralSatisfied, propagateCorralClue, propagateCorralParity,
   firstUnsatisfiedCorralOnClose,
 } from './variants/corral.js';
+import {
+  compileInout, isInoutSatisfied, propagateInoutParity, firstUnsatisfiedInoutOnClose,
+} from './variants/inout.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 
 /** Column letters like a spreadsheet: 0 -> A, 25 -> Z, 26 -> AA. */
@@ -244,6 +247,7 @@ export function compile(p) {
   compileMidloop(compiled, p);
   compileCastle(compiled, p);
   compileCorral(compiled, p);
+  compileInout(compiled, p);
   return compiled;
 }
 
@@ -446,6 +450,8 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
   if (hasCastle && P.castleImpossible) return false;
   const hasCorral = Boolean(P.hasCorral);
   if (hasCorral && P.corralImpossible) return false;
+  const hasInout = Boolean(P.hasInout);
+  if (hasInout && P.inoutImpossible) return false;
   const ekOff = P._ekOff, ekData = P._ekData;
   const krLen = hasCorral ? P.corral.length : 0;
   if (hasCorral) ensureKrScratch(krLen);
@@ -840,6 +846,11 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       if (!propagateCorralParity(P, st, setEdgeOk)) { ok = false; break; }
       if (changes > beforeKr) continue;
     }
+    if (hasInout && !st.cycle && (seedEdge >= 0 || seedCell < 0 || changes > 0)) {
+      const beforeIo = changes;
+      if (!propagateInoutParity(P, st, setEdgeOk)) { ok = false; break; }
+      if (changes > beforeIo) continue;
+    }
     if (hasCastle && !st.cycle && (seedEdge >= 0 || seedCell < 0 || changes > 0)) {
       const before = changes;
       if (P.hasCastleWalls && !hasCorral) {
@@ -916,6 +927,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
                 if (!forbid && hasMidloop) forbid = firstUnsatisfiedMidloopOnClose(P, st, ex) >= 0;
                 if (!forbid && hasCastle) forbid = firstUnsatisfiedCastleOnClose(P, st, ex) >= 0;
                 if (!forbid && hasCorral) forbid = firstUnsatisfiedCorralOnClose(P, st, ex) >= 0;
+                if (!forbid && hasInout) forbid = firstUnsatisfiedInoutOnClose(P, st, ex) >= 0;
                 if (forbid) setEdge(ex, E_OFF);
               }
               break;
@@ -959,7 +971,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       for (let i = 0; i < N; i++) {
         if (cell[i] === UNKNOWN) setCell(i, OFF);
       }
-      if (hasSlither || hasMidloop || hasCastle || hasCorral) {
+      if (hasSlither || hasMidloop || hasCastle || hasCorral || hasInout) {
         for (let x = 0; x < P.numEdges; x++) {
           if (edgeA[x] >= 0 && e[x] === E_UNKNOWN) setEdge(x, E_OFF);
         }
@@ -967,6 +979,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       if (hasMidloop && !isMidloopSatisfied(P, e)) { ok = false; break; }
       if (hasCastle && !isCastleSatisfied(P, e)) { ok = false; break; }
       if (hasCorral && !isCorralSatisfied(P, e)) { ok = false; break; }
+      if (hasInout && !isInoutSatisfied(P, e)) { ok = false; break; }
       st.cycle = true;
     } else {
       st.cycle = false;
@@ -1107,7 +1120,8 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
       if ((!P.hasSlither || isSlitherSatisfied(P, e))
         && (!P.hasMidloop || isMidloopSatisfied(P, e))
         && (!P.hasCastle || isCastleSatisfied(P, e))
-        && (!P.hasCorral || isCorralSatisfied(P, e))) solutions.push(st);
+        && (!P.hasCorral || isCorralSatisfied(P, e))
+        && (!P.hasInout || isInoutSatisfied(P, e))) solutions.push(st);
       return;
     }
 
@@ -1419,6 +1433,7 @@ export function isSolved(P, edges) {
   if (!isMidloopSatisfied(P, edges)) return false;
   if (!isCastleSatisfied(P, edges)) return false;
   if (!isCorralSatisfied(P, edges)) return false;
+  if (!isInoutSatisfied(P, edges)) return false;
 
   return true;
 }
@@ -1498,7 +1513,7 @@ export function parseCsv(text) {
     const parts = t.split(',');
     if (parts.length < 4) throw new Error(`malformed CSV row: "${t.slice(0, 60)}"`);
     const [name, rows, cols, cluesStr, solution, rules, tier, score] = parts;
-    const { clues, slither, midloop, castle, corral, fullBoard, givens, voids } = parseCluesField(cluesStr);
+    const { clues, slither, midloop, castle, corral, inout, fullBoard, givens, voids } = parseCluesField(cluesStr);
     const rec = {
       name,
       rows: +rows,
@@ -1513,6 +1528,7 @@ export function parseCsv(text) {
     if (midloop.length) rec.midloop = midloop;
     if (castle.length) rec.castle = castle;
     if (corral.length) rec.corral = corral;
+    if (inout.length) rec.inout = inout;
     if (fullBoard) rec.fullBoard = true;
     if (givens.length) rec.givens = givens;
     if (voids.length) rec.voids = voids;
@@ -1587,14 +1603,17 @@ function puzzleHashInput(p) {
   const sortedK = p.corral && p.corral.length
     ? [...p.corral].sort((a, b) => (a.r * (p.cols - 1) + a.c) - (b.r * (p.cols - 1) + b.c))
     : null;
+  const sortedIO = p.inout && p.inout.length
+    ? [...p.inout].sort((a, b) => (a.r * (p.cols - 1) + a.c) - (b.r * (p.cols - 1) + b.c))
+    : null;
   const sortedV = p.voids && p.voids.length
     ? [...p.voids].sort((a, b) => (a.r * p.cols + a.c) - (b.r * p.cols + b.c))
     : null;
   const sortedG = p.givens && p.givens.length
     ? [...p.givens].sort((a, b) => ((a.r * p.cols + a.c) * 2 + (a.dir === 'V' ? 1 : 0)) - ((b.r * p.cols + b.c) * 2 + (b.dir === 'V' ? 1 : 0)))
     : null;
-  const body = (p.fullBoard || sortedS || sortedM || sortedC || sortedK || sortedV || sortedG)
-    ? puzzleCluesToString({ fullBoard: p.fullBoard, voids: sortedV || [], clues: sorted, slither: sortedS || [], midloop: sortedM || [], castle: sortedC || [], corral: sortedK || [], givens: sortedG || [] })
+  const body = (p.fullBoard || sortedS || sortedM || sortedC || sortedK || sortedIO || sortedV || sortedG)
+    ? puzzleCluesToString({ fullBoard: p.fullBoard, voids: sortedV || [], clues: sorted, slither: sortedS || [], midloop: sortedM || [], castle: sortedC || [], corral: sortedK || [], inout: sortedIO || [], givens: sortedG || [] })
     : cluesToString(sorted);
   return `${p.rows}x${p.cols}|${body}`;
 }

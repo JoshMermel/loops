@@ -197,6 +197,40 @@ button.ghost { background: transparent; }
 }
 :root[data-theme="dark"] :is(#board, .help-fig) .corral-num { fill: #d8f3e5; }
 :root[data-theme="dark"] :is(#board, .help-fig) .corral-num.bad { fill: #ff9494; }
+:is(#board, .help-fig) .inout-badge-I {
+  fill: #3d6399; stroke: #24426b; stroke-width: 1.5; pointer-events: none;
+}
+:is(#board, .help-fig) .inout-badge-O {
+  fill: rgba(255, 255, 255, 0.90); stroke: #7b6f60; stroke-width: 1.5; pointer-events: none;
+}
+:is(#board, .help-fig) .inout-badge-I.bad,
+:is(#board, .help-fig) .inout-badge-O.bad {
+  fill: #fde8e8; stroke: var(--pearl-bad); stroke-width: 2.4;
+}
+:is(#board, .help-fig) .inout-text-I {
+  fill: #ffffff; font-weight: 700; letter-spacing: 0.03em;
+  text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
+}
+:is(#board, .help-fig) .inout-text-O {
+  fill: #4a4035; font-weight: 700; letter-spacing: 0.02em;
+  text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
+}
+:is(#board, .help-fig) .inout-text-I.bad,
+:is(#board, .help-fig) .inout-text-O.bad { fill: #b71c1c; }
+:root[data-theme="dark"] :is(#board, .help-fig) .inout-badge-I {
+  fill: #4a7ac0; stroke: #8cb4ec;
+}
+:root[data-theme="dark"] :is(#board, .help-fig) .inout-badge-O {
+  fill: rgba(30, 34, 42, 0.92); stroke: #9aa3b2;
+}
+:root[data-theme="dark"] :is(#board, .help-fig) .inout-badge-I.bad,
+:root[data-theme="dark"] :is(#board, .help-fig) .inout-badge-O.bad {
+  fill: #4a151b; stroke: var(--pearl-bad);
+}
+:root[data-theme="dark"] :is(#board, .help-fig) .inout-text-I { fill: #ffffff; }
+:root[data-theme="dark"] :is(#board, .help-fig) .inout-text-O { fill: #dde3ec; }
+:root[data-theme="dark"] :is(#board, .help-fig) .inout-text-I.bad,
+:root[data-theme="dark"] :is(#board, .help-fig) .inout-text-O.bad { fill: #ff9494; }
 svg [hidden] { display: none; }
 .help-fig .hr-num {
   fill: var(--pearl-ink); font-size: 13px; font-weight: 700;

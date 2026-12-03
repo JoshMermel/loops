@@ -17,7 +17,7 @@ function isTurn(a, b, c, cols) {
  * Enumerates every undirected simple cycle on the grid and checks Masyu rules directly on the cycle's vertices.
  */
 export function referenceCount(p) {
-  const { rows, cols, clues = [], slither = [], midloop = [], castle = [], corral = [], fullBoard = false, givens = [], voids = [] } = p;
+  const { rows, cols, clues = [], slither = [], midloop = [], castle = [], corral = [], inout = [], fullBoard = false, givens = [], voids = [] } = p;
   const N = rows * cols;
   const voidSet = new Set([...voids.map((v) => v.r * cols + v.c), ...castle.map((cw) => cw.r * cols + cw.c)]);
   const activeCount = N - voidSet.size;
@@ -79,7 +79,7 @@ export function referenceCount(p) {
     for (const mi of midVerts) if (!visited[mi]) return false;
     // Must include every required given edge (and Mid-loop edge dot)
     let cycEdges = null;
-    if (reqEdges.size > 0 || slither.length > 0 || castle.length > 0 || corral.length > 0) {
+    if (reqEdges.size > 0 || slither.length > 0 || castle.length > 0 || corral.length > 0 || inout.length > 0) {
       cycEdges = new Set();
       for (let k = 0; k < L; k++) cycEdges.add(edgeKey(path[k], path[(k + 1) % L]));
       if (reqEdges.size > 0) {
@@ -178,6 +178,17 @@ export function referenceCount(p) {
           }
         }
         if (vis !== kr.n) return false;
+      }
+    }
+    // Check Inside/Outside face clues independently via Jordan-curve ray-casting
+    if (inout.length > 0) {
+      for (const io of inout) {
+        let crossings = 0;
+        for (let cc = io.c + 1; cc < cols; cc++) {
+          if (cycEdges.has(edgeKey(io.r * cols + cc, (io.r + 1) * cols + cc))) crossings++;
+        }
+        const inside = (crossings & 1) === 1;
+        if ((io.side === 'I') !== inside) return false;
       }
     }
     // Check white and black rules along the cycle
