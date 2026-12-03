@@ -9,7 +9,7 @@ import {
 } from '../js/logic.js';
 import { RULES, rate, solvedByRules, nextSteps, applySets, TIERS, detectSymmetries, findSymmetry } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
-import { findFaceShade, findFaceCircle, findFaceSlither, buildFaceParity } from '../js/faceparity.js';
+import { findFaceShade, findFaceCircle, findFaceSlither, findShadeConnect, buildFaceParity } from '../js/faceparity.js';
 import { classifyImagine } from '../js/imagine.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -170,6 +170,41 @@ test('stuck puzzle scores Expert with UNDETERMINED penalty', () => {
   assert.equal(r.rules, 'unsolved');
   assert.equal(r.tier, 'Expert');
   assert.ok(r.score >= 100);
+});
+
+test('shadeConnect detects trapped-Outside and split-Inside face bottlenecks', () => {
+  const Pout = compile({
+    name: 'sc_out',
+    rows: 4,
+    cols: 5,
+    clues: [],
+    inout: [
+      { r: 1, c: 1, side: 'O' },
+      { r: 0, c: 1, side: 'I' }, { r: 1, c: 0, side: 'I' }, { r: 2, c: 1, side: 'I' },
+      { r: 0, c: 2, side: 'I' }, { r: 2, c: 2, side: 'I' },
+    ],
+  });
+  const hOut = findShadeConnect(Pout, initialState(Pout));
+  assert.ok(hOut.length >= 1, 'expected shadeConnect outFace bottleneck at (1,2)');
+  assert.equal(hOut[0].info.mode, 'outFace');
+  assert.equal(hOut[0].info.face, 1 * 4 + 2);
+  const eDoor = Pout.faceEdges[(1 * 4 + 1) * 4 + 1];
+  assert.ok(hOut[0].sets.some(([k, idx, val]) => k === 'e' && idx === eDoor && val === E_OFF));
+
+  const Pin = compile({
+    name: 'sc_in',
+    rows: 4,
+    cols: 4,
+    clues: [],
+    inout: [
+      { r: 1, c: 0, side: 'I' }, { r: 1, c: 2, side: 'I' },
+      { r: 0, c: 1, side: 'O' }, { r: 2, c: 1, side: 'O' },
+    ],
+  });
+  const hIn = findShadeConnect(Pin, initialState(Pin));
+  assert.ok(hIn.length >= 1, 'expected shadeConnect inFace bottleneck at (1,1)');
+  assert.equal(hIn[0].info.mode, 'inFace');
+  assert.equal(hIn[0].info.face, 1 * 3 + 1);
 });
 
 test('faceShade only uses border-anchored lines/X while faceCircle adds white diagonals and black 3-to-1 corners', () => {

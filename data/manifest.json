@@ -187,7 +187,17 @@
     {
       "name": "Myopia",
       "icon": "👁️",
-      "blurb": "Arrows inside squares point toward the closest orthogonal loop segment(s)."
+      "blurb": "Arrows inside squares point toward the closest orthogonal loop segment(s).",
+      "subs": {
+        "Classic": {
+          "icon": "📚",
+          "blurb": "Standard Myopia boards across four sizes (8×8, 10×10, 12×12, 10×16)."
+        },
+        "Bonus": {
+          "icon": "✨",
+          "blurb": "Special Myopia themes: Single arrows, Ties only, Symmetry, Skyscraper, and Swiss cheese."
+        }
+      }
     },
     {
       "name": "Hybrids",
@@ -326,6 +336,15 @@
       "count": 100,
       "group": "Start here",
       "blurb": "Small 4×4 and 5×5-square Beginner Corral (Bag / Cave) warm-ups, easiest first."
+    },
+    {
+      "id": "intro-myopia",
+      "name": "Myopia intro",
+      "label": "👁️ Myopia",
+      "file": "data/intro-myopia.csv",
+      "count": 100,
+      "group": "Start here",
+      "blurb": "Small 6×6 and 7×7 Beginner Myopia warm-ups, easiest first."
     },
     {
       "id": "intro-hamilton",
@@ -633,11 +652,92 @@
     {
       "id": "myopia-8x8",
       "name": "Myopia (8×8)",
-      "label": "👁️ Myopia (8×8)",
+      "label": "👁️ 8×8",
       "file": "data/myopia-8x8.csv",
       "count": 24,
       "group": "Myopia",
-      "blurb": "Arrows point in all orthogonal directions that tie for the closest loop segment."
+      "sub": "Classic",
+      "blurb": "Compact 8×8 Myopia tasting book across all four difficulties."
+    },
+    {
+      "id": "myopia-10x10",
+      "name": "Myopia (10×10)",
+      "label": "👁️ 10×10",
+      "file": "data/myopia-10x10.csv",
+      "count": 24,
+      "group": "Myopia",
+      "sub": "Classic",
+      "blurb": "10×10 Myopia tasting book with room for longer sightlines and 4-way ties."
+    },
+    {
+      "id": "myopia-12x12",
+      "name": "Myopia (12×12)",
+      "label": "👁️ 12×12",
+      "file": "data/myopia-12x12.csv",
+      "count": 24,
+      "group": "Myopia",
+      "sub": "Classic",
+      "blurb": "Medium-large 12×12 Myopia tasting book across all four difficulties."
+    },
+    {
+      "id": "myopia-10x16",
+      "name": "Myopia (10×16)",
+      "label": "👁️ 10×16",
+      "file": "data/myopia-10x16.csv",
+      "count": 24,
+      "group": "Myopia",
+      "sub": "Classic",
+      "blurb": "Wide 10×16 Myopia tasting book across all four difficulties."
+    },
+    {
+      "id": "myopia-1arrow-8x8",
+      "name": "Single arrows (8×8)",
+      "label": "➡️ Single arrows (8×8)",
+      "file": "data/myopia-1arrow-8x8.csv",
+      "count": 24,
+      "group": "Myopia",
+      "sub": "Bonus",
+      "blurb": "Every Myopia square has exactly one arrow — no ties allowed."
+    },
+    {
+      "id": "myopia-ties-8x8",
+      "name": "Ties only (8×8)",
+      "label": "✛ Ties only (8×8)",
+      "file": "data/myopia-ties-8x8.csv",
+      "count": 24,
+      "group": "Myopia",
+      "sub": "Bonus",
+      "blurb": "Every Myopia square has 2, 3, or 4 tied arrows — no single arrows."
+    },
+    {
+      "id": "myopia-sym-8x8",
+      "name": "Symmetry (8×8)",
+      "label": "🪞 Symmetry (8×8)",
+      "file": "data/myopia-sym-8x8.csv",
+      "count": 24,
+      "group": "Myopia",
+      "sub": "Bonus",
+      "blurb": "Mirror and 180° rotationally symmetric Myopia boards."
+    },
+    {
+      "id": "myopia-sky-6x18",
+      "name": "Skyscraper (6×18)",
+      "label": "🏙️ Skyscraper (6×18)",
+      "file": "data/myopia-sky-6x18.csv",
+      "count": 24,
+      "group": "Myopia",
+      "sub": "Bonus",
+      "blurb": "Narrow 6×18 corridor pairing short-axis bounds with long-axis sightlines."
+    },
+    {
+      "id": "myopia-swiss-10x10",
+      "name": "Swiss cheese (10×10)",
+      "label": "🧀 Swiss cheese (10×10)",
+      "file": "data/myopia-swiss-10x10.csv",
+      "count": 24,
+      "group": "Myopia",
+      "sub": "Bonus",
+      "blurb": "10×10 Myopia boards punched with interior cutout holes."
     },
     {
       "id": "swiss-10x10",
@@ -1869,7 +1969,7 @@
       "label": "Armory",
       "group": "Hidden",
       "file": "data/armory.csv",
-      "count": 59,
+      "count": 65,
       "hidden": true
     }
   ]

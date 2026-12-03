@@ -147,7 +147,8 @@ say(
   '- **[Mid-loop](#mid-loop):** Pass straight through every teal dot (on intersections for even runs, or segment midpoints for odd runs) with equal straight length on both sides.',
   '- **[Castle Wall](#castle-wall):** Keep white walls inside the loop, black walls outside, and match every directional arrow’s total parallel segment count to the board edge.',
   '- **[Corral](#corral):** Keep every circled number strictly inside the loop so it sees that many inside squares orthogonally (including itself) — also known as Bag or Cave.',
-  '- **[Hamilton cycle](#hamilton-cycle):** Visit every active intersection dot on the grid, respecting any given lines and walls.',
+  '- **[Myopia](#myopia):** Arrows inside squares point in all orthogonal directions that tie for the nearest loop segment (non-arrow directions must hit strictly farther away or not at all).',
+  '- **[Hamilton cycle](#hamilton-cycle):** Visit every active intersection dot on the grid, respecting any given lines, walls, or **Uchisoto** `IN` / `OUT` rooms.',
   '- **[Modifiers & Hybrids](#board-modifiers--hybrids):** Gray circles (mystery white/black), Swiss cheese cutout holes (each hole is entirely Inside or Outside), and two-ruleset hybrids where every puzzle genuinely needs both.',
   '',
   '## How the examples work',
@@ -326,7 +327,8 @@ htmlParts.push(`<!DOCTYPE html>
       <a class="family-card" href="#variant-midloop"><b>🎯 Mid-loop</b><span>Pass straight through every teal dot at the exact midpoint of its straight segment (equal length on both sides).</span></a>
       <a class="family-card" href="#variant-castlewall"><b>🏰 Castle Wall</b><span>White walls stay inside, black walls stay outside, and arrows count parallel loop segments to the board edge.</span></a>
       <a class="family-card" href="#variant-corral"><b>🐄 Corral</b><span>Also known as Bag / Cave: circled numbers stay inside the loop and count visible inside squares in all 4 directions.</span></a>
-      <a class="family-card" href="#variant-full"><b>🔁 Hamilton cycle</b><span>Visit every active intersection dot on the grid, guided by permanent given lines and ✕ walls.</span></a>
+      <a class="family-card" href="#variant-myopia"><b>👁️ Myopia</b><span>Arrows inside squares point in all orthogonal directions that tie for the nearest loop segment.</span></a>
+      <a class="family-card" href="#variant-full"><b>🔁 Hamilton cycle</b><span>Visit every active intersection dot on the grid, guided by given lines, ✕ walls, or Uchisoto IN/OUT rooms.</span></a>
       <a class="family-card" href="#variant-gray"><b>🔘 Gray circles</b><span>Masyu circles whose color (white or black) is hidden — deduce which each one is as you solve.</span></a>
       <a class="family-card" href="#variant-swiss"><b>🧀 Swiss cheese &amp; Hybrids</b><span>Cutout holes (each entirely Inside or Outside) and two-ruleset hybrids that genuinely require both.</span></a>
     </div>

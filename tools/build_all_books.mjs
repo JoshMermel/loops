@@ -203,6 +203,16 @@ const manifest = {
       name: 'Myopia',
       icon: '👁️',
       blurb: 'Arrows inside squares point toward the closest orthogonal loop segment(s).',
+      subs: {
+        Classic: {
+          icon: '📚',
+          blurb: 'Standard Myopia boards across four sizes (8×8, 10×10, 12×12, 10×16).',
+        },
+        Bonus: {
+          icon: '✨',
+          blurb: 'Special Myopia themes: Single arrows, Ties only, Symmetry, Skyscraper, and Swiss cheese.',
+        },
+      },
     },
     {
       name: 'Hybrids',
@@ -324,6 +334,11 @@ const recipes = [
     id: 'intro-corral', name: 'Corral intro', label: '🐄 Corral', group: 'Start here',
     glob: 'intro_corral_5x5,intro_corral_6x6', limit: 100, onlyTier: 'Beginner', balanceGroups: true,
     blurb: 'Small 4×4 and 5×5-square Beginner Corral (Bag / Cave) warm-ups, easiest first.',
+  },
+  {
+    id: 'intro-myopia', name: 'Myopia intro', label: '👁️ Myopia', group: 'Start here',
+    glob: 'intro_myopia_6x6,intro_myopia_7x7', limit: 100, onlyTier: 'Beginner', balanceGroups: true,
+    blurb: 'Small 6×6 and 7×7 Beginner Myopia warm-ups, easiest first.',
   },
   {
     id: 'intro-hamilton', name: 'Hamilton cycle intro', label: '🔁 Hamilton cycle', group: 'Start here',
@@ -488,9 +503,49 @@ const recipes = [
     blurb: 'Visit every dot while keeping every IN room inside the loop and every OUT room outside.',
   },
   {
-    id: 'myopia-8x8', name: 'Myopia (8×8)', label: '👁️ Myopia (8×8)', group: 'Myopia',
+    id: 'myopia-8x8', name: 'Myopia (8×8)', label: '👁️ 8×8', group: 'Myopia', sub: 'Classic',
     glob: 'myopia_8x8', tiers: '4,8,8,4',
-    blurb: 'Arrows point in all orthogonal directions that tie for the closest loop segment.',
+    blurb: 'Compact 8×8 Myopia tasting book across all four difficulties.',
+  },
+  {
+    id: 'myopia-10x10', name: 'Myopia (10×10)', label: '👁️ 10×10', group: 'Myopia', sub: 'Classic',
+    glob: 'myopia_10x10', tiers: '4,8,8,4',
+    blurb: '10×10 Myopia tasting book with room for longer sightlines and 4-way ties.',
+  },
+  {
+    id: 'myopia-12x12', name: 'Myopia (12×12)', label: '👁️ 12×12', group: 'Myopia', sub: 'Classic',
+    glob: 'myopia_12x12', tiers: '4,8,8,4',
+    blurb: 'Medium-large 12×12 Myopia tasting book across all four difficulties.',
+  },
+  {
+    id: 'myopia-10x16', name: 'Myopia (10×16)', label: '👁️ 10×16', group: 'Myopia', sub: 'Classic',
+    glob: 'myopia_10x16', tiers: '4,8,8,4',
+    blurb: 'Wide 10×16 Myopia tasting book across all four difficulties.',
+  },
+  {
+    id: 'myopia-1arrow-8x8', name: 'Single arrows (8×8)', label: '➡️ Single arrows (8×8)', group: 'Myopia', sub: 'Bonus',
+    glob: 'myopia_1arrow_8x8', tiers: '4,8,8,4',
+    blurb: 'Every Myopia square has exactly one arrow — no ties allowed.',
+  },
+  {
+    id: 'myopia-ties-8x8', name: 'Ties only (8×8)', label: '✛ Ties only (8×8)', group: 'Myopia', sub: 'Bonus',
+    glob: 'myopia_ties_8x8', tiers: '4,8,8,4',
+    blurb: 'Every Myopia square has 2, 3, or 4 tied arrows — no single arrows.',
+  },
+  {
+    id: 'myopia-sym-8x8', name: 'Symmetry (8×8)', label: '🪞 Symmetry (8×8)', group: 'Myopia', sub: 'Bonus',
+    glob: 'myopia_sym_8x8', tiers: '4,8,8,4',
+    blurb: 'Mirror and 180° rotationally symmetric Myopia boards.',
+  },
+  {
+    id: 'myopia-sky-6x18', name: 'Skyscraper (6×18)', label: '🏙️ Skyscraper (6×18)', group: 'Myopia', sub: 'Bonus',
+    glob: 'myopia_sky_6x18', tiers: '4,8,8,4',
+    blurb: 'Narrow 6×18 corridor pairing short-axis bounds with long-axis sightlines.',
+  },
+  {
+    id: 'myopia-swiss-10x10', name: 'Swiss cheese (10×10)', label: '🧀 Swiss cheese (10×10)', group: 'Myopia', sub: 'Bonus',
+    glob: 'myopia_swiss_10x10', tiers: '4,8,8,4',
+    blurb: '10×10 Myopia boards punched with interior cutout holes.',
   },
 
   // ---- Swiss cheese (top-level section: 10x10, 12x12, 16x16, 12x20 — 500 core + Expert+ tail)

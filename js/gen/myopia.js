@@ -2,7 +2,8 @@
 import { compile, solve, E_ON } from '../logic.js';
 import { rate, solvedByRules, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
 import {
-  shuffle, randomLoop, randomShapedLoop, allowedClues, allowedSlither, allowedMidloop,
+  shuffle, randomLoop, randomSymmetricLoop, randomShapedLoop, swissCheeseVoids,
+  allowedClues, allowedSlither, allowedMidloop,
   BEGINNER_UPTO, MEDIUM_UPTO,
   solvedByPropagate, hasSecondSolution, binarySearchMaxWithin, rateMatchesTarget,
   verifyUniqueSolution, attachPuzzleMeta,
@@ -10,8 +11,11 @@ import {
 import { allowedCorral } from './corral.js';
 
 export const MYOPIA_STYLES = new Set([
-  'myopia', 'myopia-masyu', 'myopia-slither', 'myopia-midloop', 'myopia-castle', 'myopia-corral', 'myopia-full',
+  'myopia', 'myopia-1arrow', 'myopia-ties', 'myopia-swiss',
+  'myopia-masyu', 'myopia-slither', 'myopia-midloop', 'myopia-castle', 'myopia-corral', 'myopia-full',
 ]);
+
+const pop4 = (m) => ((m & 1) + ((m >> 1) & 1) + ((m >> 2) & 1) + ((m >> 3) & 1));
 
 /**
  * Compute every valid Myopia arrow clue `{ r, c, mask }` (non-empty closest-segment direction mask)
@@ -76,9 +80,12 @@ export function allowedMyopia(rows, cols, edges, empty = null) {
  *   - 'myopia-full'     Myopia + Hamilton cycle (verified full-board necessity)
  */
 export function generateMyopiaPuzzle({
-  rows, cols, style = 'myopia', rand, deadline, maxAttempts = Infinity, maxTierIdx, effectiveMaxTier, targetTier,
+  rows, cols, style = 'myopia', layout = 'none', voids = null, rand, deadline, maxAttempts = Infinity, maxTierIdx, effectiveMaxTier, targetTier,
   wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name, minLoopCells,
 }) {
+  const isOneArrow = style === 'myopia-1arrow';
+  const isTies = style === 'myopia-ties';
+  const isSwiss = style === 'myopia-swiss' || Boolean(voids && voids.length);
   const isMasyu = style === 'myopia-masyu';
   const isSlither = style === 'myopia-slither';
   const isMidloop = style === 'myopia-midloop';
@@ -86,6 +93,7 @@ export function generateMyopiaPuzzle({
   const isCorral = style === 'myopia-corral';
   const isFull = style === 'myopia-full';
   const isHybrid = isMasyu || isSlither || isMidloop || isCastle || isCorral;
+  const symLayout = (!isHybrid && !isFull && !isSwiss && (layout === 'rot180' || layout === 'mirror')) ? layout : null;
 
   if (isFull && ((rows * cols) & 1)) return null;
 
@@ -106,6 +114,7 @@ export function generateMyopiaPuzzle({
   const kDR = [-1, 0, 1, 0], kDC = [0, 1, 0, -1], dirList = ['U', 'R', 'D', 'L'];
   const isBorderCell = (r, c) => r === 0 || r === rows - 1 || c === 0 || c === cols - 1;
   const baseEmpty = isFull ? compile({ name: 'emyf', rows, cols, clues: [], fullBoard: true }) : null;
+  let activeVoids = [];
 
   const compileM = (myopia, clues = [], slither = [], midloop = [], castle = [], corral = [], extra = {}) => compile({
     name, rows, cols, clues, myopia,
@@ -113,6 +122,7 @@ export function generateMyopiaPuzzle({
     ...(midloop.length ? { midloop } : {}),
     ...(castle.length ? { castle } : {}),
     ...(corral.length ? { corral } : {}),
+    ...(activeVoids.length ? { voids: activeVoids } : {}),
     ...(isFull ? { fullBoard: true } : {}),
     ...extra,
   });
@@ -126,8 +136,20 @@ export function generateMyopiaPuzzle({
     let empty = baseEmpty;
     let edges = null;
     let castleInit = [];
+    activeVoids = [];
 
-    if (isCastle) {
+    if (isSwiss) {
+      const useVoids = (voids && voids.length) ? voids : swissCheeseVoids(rows, cols, rand);
+      if (!useVoids.length) continue;
+      activeVoids = useVoids;
+      empty = compile({ name: 'emysw', rows, cols, clues: [], voids: useVoids });
+      const res = randomShapedLoop(empty, rand, {
+        targetFill: 0.42 + 0.16 * rand(),
+        steps: Math.max(180, fr * fc * 26),
+      });
+      if (!res.valid || res.loopCells < Math.max(12, Math.floor(empty.activeCount * 0.42))) continue;
+      edges = res.edges;
+    } else if (isCastle) {
       const targetK = Math.max(5, Math.min(Math.floor(N * 0.16), Math.round(N * (0.09 + 0.05 * rand()))));
       const maxBorder = Math.max(1, Math.floor(targetK * 0.28));
       let nBorder = 0;
@@ -205,6 +227,13 @@ export function generateMyopiaPuzzle({
       const sample = solve(empty, { limit: 1, maxNodes: 4000, rng: rand });
       if (sample.count === 0) continue;
       edges = sample.solutions[0].e;
+    } else if (symLayout) {
+      const res = randomSymmetricLoop(rows, cols, rand, symLayout, {
+        targetFill: 0.38 + 0.16 * rand(),
+        steps: Math.max(180, fr * fc * 26),
+      });
+      if (!res || res.loopCells < Math.max(12, Math.floor(N * 0.36))) continue;
+      edges = res.edges;
     } else {
       const loop = randomLoop(rows, cols, rand, {
         minCells: minLoopCells,
@@ -216,6 +245,8 @@ export function generateMyopiaPuzzle({
     }
 
     let myInit = allowedMyopia(rows, cols, edges, empty);
+    if (isOneArrow) myInit = myInit.filter((my) => pop4(my.mask) === 1);
+    else if (isTies) myInit = myInit.filter((my) => pop4(my.mask) >= 2);
     if (myInit.length < minMyopia) continue;
 
     let cluesInit = [], slitherInit = [], midInit = [], corralInit = [];
@@ -249,8 +280,31 @@ export function generateMyopiaPuzzle({
     }
 
     // Build unified tagged clue pool so both families get pruned interleaved cleanly
+    // (When symLayout is set, pair symmetric Myopia faces into atomic orbits so symmetry is preserved.)
     const items = [];
-    for (const x of myInit) items.push({ kind: 'my', item: x });
+    if (symLayout) {
+      const byFace = new Map();
+      for (const x of myInit) byFace.set(x.r * fc + x.c, x);
+      const seenF = new Set();
+      for (const x of myInit) {
+        const f = x.r * fc + x.c;
+        if (seenF.has(f)) continue;
+        const r2 = symLayout === 'rot180' ? fr - 1 - x.r : x.r;
+        const c2 = fc - 1 - x.c;
+        const f2 = r2 * fc + c2;
+        seenF.add(f);
+        if (f2 === f) {
+          items.push({ kind: 'my', item: x, orbit: [x] });
+        } else {
+          const y = byFace.get(f2);
+          if (!y) continue;
+          seenF.add(f2);
+          items.push({ kind: 'my', item: x, orbit: [x, y] });
+        }
+      }
+    } else {
+      for (const x of myInit) items.push({ kind: 'my', item: x });
+    }
     for (const x of cluesInit) items.push({ kind: 'cl', item: x });
     for (const x of slitherInit) items.push({ kind: 'sl', item: x });
     for (const x of midInit) items.push({ kind: 'ml', item: x });
@@ -263,8 +317,10 @@ export function generateMyopiaPuzzle({
       const my = [], cl = [], sl = [], ml = [], cw = [], kr = [];
       for (let i = 0; i < list.length; i++) {
         const it = list[i];
-        if (it.kind === 'my') my.push(it.item);
-        else if (it.kind === 'cl') cl.push(it.item);
+        if (it.kind === 'my') {
+          if (it.orbit) for (const o of it.orbit) my.push(o);
+          else my.push(it.item);
+        } else if (it.kind === 'cl') cl.push(it.item);
         else if (it.kind === 'sl') sl.push(it.item);
         else if (it.kind === 'ml') ml.push(it.item);
         else if (it.kind === 'cw') cw.push({ r: it.item.r, c: it.item.c, wall: it.item.wall, dir: it.item.dir, n: it.item.n });
@@ -375,7 +431,7 @@ export function generateMyopiaPuzzle({
     const fin = extractFrom(current);
     if (fin.my.length < minMyopia) continue;
     // Ensure genuine distance variety on pure 8x8+ Myopia (mix of both d*=1 and d*>=2, never all d*=1 or all d*>=2)
-    if (!isHybrid && !isFull && rows >= 8 && cols >= 8) {
+    if (!isHybrid && !isFull && !isOneArrow && !isTies && !symLayout && rows >= 8 && cols >= 8) {
       let nFar = 0;
       for (let i = 0; i < fin.my.length; i++) if (fin.my[i].dist >= 2) nFar++;
       if (nFar < 2 || nFar > fin.my.length - 2) continue;

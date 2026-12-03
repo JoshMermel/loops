@@ -86,8 +86,9 @@ const isHybridCand = (p) => {
 };
 const familyQuota = {
   slither: 200, midloop: 150, castle: 180, castleHard: 120, corral: 180, corralHard: 120,
+  inout: 60, myopia: 150, myopiaHard: 120,
   full: 120, voids: 80, gray: 120,
-  hybridSlitherMasyu: 60, hybridSlitherFull: 60, hybridFullMasyu: 60, hybridMidloop: 60, hybridCastle: 60, hybridCorral: 60,
+  hybridSlitherMasyu: 60, hybridSlitherFull: 60, hybridFullMasyu: 60, hybridMidloop: 60, hybridCastle: 60, hybridCorral: 60, hybridMyopia: 60,
 };
 for (const p of candidates) {
   if (isHybridCand(p)) {
@@ -95,7 +96,9 @@ for (const p of candidates) {
     const hasM = p.midloop && p.midloop.length > 0;
     const hasCW = p.castle && p.castle.length > 0;
     const hasKR = p.corral && p.corral.length > 0;
+    const hasMY = p.myopia && p.myopia.length > 0;
     const hasC = p.clues && p.clues.length > 0;
+    if (hasMY && familyQuota.hybridMyopia > 0 && addCand(p)) { familyQuota.hybridMyopia--; continue; }
     if (hasKR && familyQuota.hybridCorral > 0 && addCand(p)) { familyQuota.hybridCorral--; continue; }
     if (hasCW && familyQuota.hybridCastle > 0 && addCand(p)) { familyQuota.hybridCastle--; continue; }
     if (hasM && familyQuota.hybridMidloop > 0 && addCand(p)) { familyQuota.hybridMidloop--; continue; }
@@ -105,10 +108,13 @@ for (const p of candidates) {
   }
   if (p.castle && p.castle.length && p.tier === 'Hard' && familyQuota.castleHard > 0 && addCand(p)) familyQuota.castleHard--;
   else if (p.corral && p.corral.length && p.tier === 'Hard' && familyQuota.corralHard > 0 && addCand(p)) familyQuota.corralHard--;
+  else if (p.myopia && p.myopia.length && p.tier === 'Hard' && familyQuota.myopiaHard > 0 && addCand(p)) familyQuota.myopiaHard--;
   else if (p.slither && p.slither.length && familyQuota.slither > 0 && addCand(p)) familyQuota.slither--;
   else if (p.midloop && p.midloop.length && familyQuota.midloop > 0 && addCand(p)) familyQuota.midloop--;
   else if (p.castle && p.castle.length && familyQuota.castle > 0 && addCand(p)) familyQuota.castle--;
   else if (p.corral && p.corral.length && familyQuota.corral > 0 && addCand(p)) familyQuota.corral--;
+  else if (p.myopia && p.myopia.length && familyQuota.myopia > 0 && addCand(p)) familyQuota.myopia--;
+  else if (p.inout && p.inout.length && familyQuota.inout > 0 && addCand(p)) familyQuota.inout--;
   else if (p.fullBoard && familyQuota.full > 0 && addCand(p)) familyQuota.full--;
   else if (p.voids && p.voids.length && familyQuota.voids > 0 && addCand(p)) familyQuota.voids--;
   else if (p.clues.some((c) => c.t === 'G') && familyQuota.gray > 0 && addCand(p)) familyQuota.gray--;

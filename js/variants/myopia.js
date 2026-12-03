@@ -480,6 +480,223 @@ export function myopiaContradiction(P, st) {
   return null;
 }
 
+/** Collect all feasible distances `k` for clue `my` under edge state `e`. */
+function feasibleDistances(my, e) {
+  const { ok, kMin, kMax } = myopiaFeasibleRange(my, e);
+  if (!ok) return [];
+  const out = [];
+  for (let k = kMin; k <= kMax; k++) {
+    let good = true;
+    for (let d = 0; d < 4; d++) {
+      if ((my.mask & (1 << d)) && (my.rays[d][k - 1] < 0 || e[my.rays[d][k - 1]] === E_OFF)) {
+        good = false;
+        break;
+      }
+    }
+    if (good) out.push(k);
+  }
+  return out;
+}
+
+/**
+ * Test placing `my` at exact closest distance `k` on a copy of `st.e`, with `maxHops` (0 or 1)
+ * of strictly local vertex degree-2 / dead-end propagation and immediate peer Myopia validity.
+ */
+function testMyopiaDistance(P, st, my, k, maxHops) {
+  const e2 = st.e.slice();
+  const touchedEdges = [];
+  for (let d = 0; d < 4; d++) {
+    const ray = my.rays[d];
+    const isA = (my.mask & (1 << d)) !== 0;
+    const offLim = isA ? Math.min(ray.length, k - 1) : Math.min(ray.length, k);
+    for (let s = 0; s < offLim; s++) {
+      const x = ray[s];
+      if (x >= 0) {
+        if (e2[x] === E_ON) return { ok: false, why: 'ray' };
+        if (e2[x] === E_UNKNOWN) { e2[x] = E_OFF; touchedEdges.push(x); }
+      }
+    }
+    if (isA) {
+      const x = ray[k - 1];
+      if (x < 0 || e2[x] === E_OFF) return { ok: false, why: 'ray' };
+      if (e2[x] === E_UNKNOWN) { e2[x] = E_ON; touchedEdges.push(x); }
+    }
+  }
+
+  const { ed, edgeA, edgeB, fullBoard, isVoid } = P;
+  const checkVert = (v) => {
+    const base = v * 4;
+    let on = 0, unk = 0, u0 = -1;
+    for (let d = 0; d < 4; d++) {
+      const x = ed[base + d];
+      if (x < 0) continue;
+      if (e2[x] === E_ON) on++;
+      else if (e2[x] === E_UNKNOWN) { if (unk === 0) u0 = x; unk++; }
+    }
+    if (on > 2) return { ok: false, why: 'deg3', cell: v };
+    if (on === 1 && unk === 0) return { ok: false, why: 'deadEnd', cell: v };
+    if (fullBoard && !isVoid[v] && on + unk < 2) return { ok: false, why: 'deadEnd', cell: v };
+    return { ok: true, on, unk, u0 };
+  };
+
+  let frontier = new Set();
+  for (let i = 0; i < touchedEdges.length; i++) {
+    const x = touchedEdges[i];
+    frontier.add(edgeA[x]);
+    frontier.add(edgeB[x]);
+  }
+  const allTouched = touchedEdges.slice();
+
+  for (let hop = 0; hop <= maxHops; hop++) {
+    const nextF = new Set();
+    const hopEdges = [];
+    for (const v of frontier) {
+      const r = checkVert(v);
+      if (!r.ok) return { ok: false, why: r.why, cell: r.cell, hops: hop };
+      if (hop === maxHops) continue;
+      const base = v * 4;
+      if (r.on === 2 && r.unk > 0) {
+        for (let d = 0; d < 4; d++) {
+          const x = ed[base + d];
+          if (x >= 0 && e2[x] === E_UNKNOWN) {
+            e2[x] = E_OFF;
+            hopEdges.push(x);
+            nextF.add(edgeA[x]);
+            nextF.add(edgeB[x]);
+          }
+        }
+      } else if (r.on === 1 && r.unk === 1) {
+        e2[r.u0] = E_ON;
+        hopEdges.push(r.u0);
+        nextF.add(edgeA[r.u0]);
+        nextF.add(edgeB[r.u0]);
+      } else if (r.on === 0 && r.unk === 1 && !(fullBoard && !isVoid[v])) {
+        e2[r.u0] = E_OFF;
+        hopEdges.push(r.u0);
+        nextF.add(edgeA[r.u0]);
+        nextF.add(edgeB[r.u0]);
+      }
+    }
+    // Check peer Myopia clues affected by any touched edge so far
+    const checkedPeers = new Set();
+    const checkList = hop === 0 ? touchedEdges : hopEdges;
+    for (let i = 0; i < checkList.length; i++) {
+      const x = checkList[i];
+      for (let p = P._emyOff[x]; p < P._emyOff[x + 1]; p++) {
+        const m2 = P._emyData[p];
+        if (checkedPeers.has(m2)) continue;
+        checkedPeers.add(m2);
+        if (!myopiaFeasibleRange(P.myopia[m2], e2).ok) {
+          return { ok: false, why: 'peer', peerFace: P.myopia[m2].f, hops: hop };
+        }
+      }
+    }
+    for (let i = 0; i < hopEdges.length; i++) allTouched.push(hopEdges[i]);
+    if (!nextF.size) break;
+    frontier = nextF;
+  }
+  return { ok: true, e2, touched: allTouched };
+}
+
+/** Medium rule: eliminate candidate distance(s) `k` of a Myopia clue that immediately cause a dead end, 3-way branch, or peer Myopia conflict. */
+export function findMyopiaLocalDist(P, st) {
+  if (!P.hasMyopia) return [];
+  const e = st.e;
+  const out = [];
+  for (let mi = 0; mi < P.myopia.length; mi++) {
+    const my = P.myopia[mi];
+    const cands = feasibleDistances(my, e);
+    if (cands.length < 2) continue;
+    const origMin = cands[0];
+    const surv = [];
+    const elim = [];
+    for (let i = 0; i < cands.length; i++) {
+      const k = cands[i];
+      const res = testMyopiaDistance(P, st, my, k, 0);
+      if (res.ok) surv.push(k);
+      else elim.push({ k, why: res.why, cell: res.cell, peerFace: res.peerFace });
+    }
+    if (!surv.length || surv.length === cands.length) continue;
+    const newMin = surv[0], newMax = surv[surv.length - 1];
+    const sets = [];
+    const mask = my.mask, rays = my.rays;
+    for (let d = 0; d < 4; d++) {
+      const ray = rays[d];
+      const isA = (mask & (1 << d)) !== 0;
+      const offLim = isA ? Math.min(ray.length, newMin - 1) : Math.min(ray.length, newMin);
+      for (let s = 0; s < offLim; s++) {
+        const x = ray[s];
+        if (x >= 0 && e[x] === E_UNKNOWN) sets.push(['e', x, E_OFF]);
+      }
+      if (isA && newMin === newMax) {
+        const x = ray[newMin - 1];
+        if (x >= 0 && e[x] === E_UNKNOWN) sets.push(['e', x, E_ON]);
+      }
+    }
+    if (!sets.length) continue;
+    const sample = elim[0];
+    out.push({
+      sets,
+      info: {
+        myIdx: mi, face: my.f, mask,
+        origMin, newMin, pinned: newMin === newMax,
+        elimDist: sample.k, why: sample.why, cell: sample.cell, peerFace: sample.peerFace,
+      },
+    });
+  }
+  return out;
+}
+
+/** Hard rule: when a Myopia clue has 2-3 feasible distances, any edge forced identically across all surviving distances (with 1-hop local exits) must hold. */
+export function findMyopiaCommon(P, st) {
+  if (!P.hasMyopia) return [];
+  const e = st.e;
+  const out = [];
+
+  for (let mi = 0; mi < P.myopia.length; mi++) {
+    const my = P.myopia[mi];
+    const cands = feasibleDistances(my, e);
+    if (cands.length < 2 || cands.length > 3) continue;
+    const surv = [];
+    const elim = [];
+    for (let i = 0; i < cands.length; i++) {
+      const k = cands[i];
+      const res = testMyopiaDistance(P, st, my, k, 1);
+      if (res.ok) surv.push({ k, e2: res.e2, touched: res.touched });
+      else elim.push({ k, why: res.why, cell: res.cell, peerFace: res.peerFace });
+    }
+    if (!surv.length) continue;
+
+    // Intersect all surviving branches over edges touched in branch 0
+    const seen = new Set();
+    const sets = [];
+    const base = surv[0];
+    for (let i = 0; i < base.touched.length; i++) {
+      const x = base.touched[i];
+      if (seen.has(x) || e[x] !== E_UNKNOWN) continue;
+      seen.add(x);
+      const val = base.e2[x];
+      if (val === E_UNKNOWN) continue;
+      let allAgree = true;
+      for (let b = 1; b < surv.length; b++) {
+        if (surv[b].e2[x] !== val) { allAgree = false; break; }
+      }
+      if (allAgree) sets.push(['e', x, val]);
+    }
+    if (sets.length) {
+      out.push({
+        sets,
+        info: {
+          myIdx: mi, face: my.f, mask: my.mask,
+          dists: surv.map((s) => s.k),
+          eliminated: elim.length ? elim[0] : null,
+        },
+      });
+    }
+  }
+  return out;
+}
+
 export const MYOPIA_RULES = [
   {
     id: 'myopiaRay',
@@ -488,6 +705,22 @@ export const MYOPIA_RULES = [
     myopiaOnly: true,
     find: findMyopiaRay,
     label: 'arrow clue bounds the closest loop segment distance (blocking closer non-arrow edges or pinning the unique distance)',
+  },
+  {
+    id: 'myopiaLocalDist',
+    tier: 'Medium',
+    weight: 12,
+    myopiaOnly: true,
+    find: findMyopiaLocalDist,
+    label: 'candidate distance for a Myopia arrow clue immediately causes a dead end, 3-way branch, or peer arrow conflict',
+  },
+  {
+    id: 'myopiaCommon',
+    tier: 'Hard',
+    weight: 30,
+    myopiaOnly: true,
+    find: findMyopiaCommon,
+    label: 'every remaining feasible distance of a Myopia clue forces the same local loop edge or cross',
   },
 ];
 
@@ -499,17 +732,52 @@ function dirListWords(mask) {
 
 export function explainMyopiaStep(P, step, helpers) {
   const { rule, info, targets } = step;
-  if (rule !== 'myopiaRay') return null;
-  const { faceName, describeMarks } = helpers;
-  const dirs = dirListWords(info.mask);
-  const faces = { in: [], out: [], clue: [info.face], focus: [], anchored: false };
-  const nudge = `Look at the Myopia arrows (${dirs}) at ${faceName(P, info.face)} — compare how close the nearest loop segment can be in each direction.`;
-  const text = info.mode === 'pin'
-    ? `At ${faceName(P, info.face)}, distance ${info.dist} is the only remaining closest distance for its ${dirs} arrow(s), so we must ${describeMarks(P, targets)}.`
-    : (info.mask === 15 && info.dist === 2)
-      ? `At ${faceName(P, info.face)}, a 4-way arrow at distance 1 would close an invalid 1×1 loop around itself, so all four arrows must reach at least distance 2: ${describeMarks(P, targets)}.`
-      : `At ${faceName(P, info.face)}, its ${dirs} arrow(s) cannot hit a loop segment closer than distance ${info.dist}, so closer or tied non-arrow positions must stay empty: ${describeMarks(P, targets)}.`;
-  return { nudge, text, faces };
+  const { cellName, faceName, describeMarks, roles, nudgeRoles } = helpers;
+  if (rule === 'myopiaRay') {
+    const dirs = dirListWords(info.mask);
+    const faces = { in: [], out: [], clue: [info.face], focus: [], anchored: false };
+    const nudge = `Look at the Myopia arrows (${dirs}) at ${faceName(P, info.face)} — compare how close the nearest loop segment can be in each direction.`;
+    const text = info.mode === 'pin'
+      ? `At ${faceName(P, info.face)}, distance ${info.dist} is the only remaining closest distance for its ${dirs} arrow(s), so we must ${describeMarks(P, targets)}.`
+      : (info.mask === 15 && info.dist === 2)
+        ? `At ${faceName(P, info.face)}, a 4-way arrow at distance 1 would close an invalid 1×1 loop around itself, so all four arrows must reach at least distance 2: ${describeMarks(P, targets)}.`
+        : `At ${faceName(P, info.face)}, its ${dirs} arrow(s) cannot hit a loop segment closer than distance ${info.dist}, so closer or tied non-arrow positions must stay empty: ${describeMarks(P, targets)}.`;
+    return { nudge, text, faces };
+  }
+  if (rule === 'myopiaLocalDist') {
+    const dirs = dirListWords(info.mask);
+    const clueFaces = [info.face];
+    if (info.why === 'peer' && info.peerFace !== undefined) clueFaces.push(info.peerFace);
+    if (info.cell !== undefined && info.cell >= 0) {
+      roles.focus.push(info.cell);
+      nudgeRoles.focus.push(info.cell);
+    }
+    const faces = { in: [], out: [], clue: clueFaces, focus: [], anchored: false };
+    const reason = info.why === 'deg3' ? `would force 3 lines at ${cellName(P, info.cell)}`
+      : info.why === 'deadEnd' ? `would trap a dead end at ${cellName(P, info.cell)}`
+      : info.why === 'peer' ? `would break the Myopia arrows at ${faceName(P, info.peerFace)}`
+      : 'is locally blocked';
+    const nudge = `Test distance ${info.elimDist} on the Myopia arrows (${dirs}) at ${faceName(P, info.face)} — check whether it fits locally.`;
+    const verdict = info.pinned
+      ? `leaving distance ${info.newMin} as the only choice`
+      : `raising its minimum distance to ${info.newMin}`;
+    const text = `At ${faceName(P, info.face)}, putting its ${dirs} arrow(s) at distance ${info.elimDist} ${reason}, ${verdict}: ${describeMarks(P, targets)}.`;
+    return { nudge, text, faces };
+  }
+  if (rule === 'myopiaCommon') {
+    const dirs = dirListWords(info.mask);
+    const clueFaces = [info.face];
+    if (info.eliminated && info.eliminated.why === 'peer' && info.eliminated.peerFace !== undefined) {
+      clueFaces.push(info.eliminated.peerFace);
+    }
+    const faces = { in: [], out: [], clue: clueFaces, focus: [], anchored: false };
+    const nudge = `Check each remaining possible distance for the Myopia arrows (${dirs}) at ${faceName(P, info.face)} — they all force the same move.`;
+    const text = info.dists.length === 1
+      ? `At ${faceName(P, info.face)} (${dirs}), checking immediate exits eliminates every distance except ${info.dists[0]}, so we must ${describeMarks(P, targets)}.`
+      : `Whether the ${dirs} arrow(s) at ${faceName(P, info.face)} hit at distance ${info.dists.join(' or ')}, immediate local exits force the same move: ${describeMarks(P, targets)}.`;
+    return { nudge, text, faces };
+  }
+  return null;
 }
 
 export function describeMyopiaChainStep(P, step, helpers) {

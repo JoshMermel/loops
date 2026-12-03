@@ -556,6 +556,43 @@ export function explainStep(P, step, st = null) {
         : `Inside/outside shading puts ${sideName(info.parA)} on both sides of ${edgeName(P, info.edge)}, so the loop cannot pass between them (cross out ${edgeName(P, info.edge)}).`;
       break;
     }
+    case 'shadeConnect': {
+      const isOut = info.side === 0;
+      const trapped = info.trapped || [];
+      if (info.mode === 'outFace' || info.mode === 'inFace') {
+        faces = {
+          in: isOut ? [] : trapped,
+          out: isOut ? trapped : [],
+          clue: [],
+          focus: info.focusFaces || [info.face],
+          anchored: true,
+        };
+        const opp = isOut ? 'Inside' : 'Outside';
+        const keep = isOut ? 'Outside' : 'Inside';
+        const reason = isOut
+          ? `the Outside pocket at ${faceName(P, info.trappedFace)} would be trapped with no way out to the border`
+          : `the Inside region at ${faceName(P, info.trappedFace)} would be cut off from the rest of the loop’s interior`;
+        nudge = `Look at ${faceName(P, info.face)} — check what happens to the highlighted ${keep} pocket if ${faceName(P, info.face)} were ${opp}.`;
+        text = `If ${faceName(P, info.face)} were ${opp}, ${reason}. So ${faceName(P, info.face)} must be ${keep}: ${describeMarks(P, targets)}.`;
+      } else {
+        const [a, b] = edgeCells(P, info.edge);
+        roles.focus.push(a, b);
+        nudgeRoles.focus.push(a, b);
+        faces = {
+          in: isOut ? [] : trapped,
+          out: isOut ? trapped : [],
+          clue: [],
+          focus: [],
+          anchored: true,
+        };
+        const reason = isOut
+          ? `the Outside pocket at ${faceName(P, info.trappedFace)} would be sealed off from the border`
+          : `the Inside region at ${faceName(P, info.trappedFace)} would be disconnected from the rest of the interior`;
+        nudge = `Look at ${edgeName(P, info.edge)} — it is the only remaining passage for the highlighted ${isOut ? 'Outside' : 'Inside'} pocket.`;
+        text = `Drawing ${edgeName(P, info.edge)} would close the last passage so ${reason}, so cross out ${edgeName(P, info.edge)}.`;
+      }
+      break;
+    }
     case 'faceCircle':
     case 'faceSlither': {
       const [a, b] = edgeCells(P, info.edge);

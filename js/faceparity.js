@@ -539,6 +539,200 @@ export function findFaceCircle(P, st, opts = null) {
   return findFaceParityCore(P, st, opts, { useCircles: true, useSlither: false, anchoredOnly: false });
 }
 
+/**
+ * Dual-face Inside/Outside connectivity bottleneck rule (Jordan Curve Theorem for a single closed loop):
+ *   1. Outside escape: every shaded Outside square must stay 4-connected (via non-ON edges) to the
+ *      board exterior `EXT`. Any uncolored bottleneck square whose removal traps an Outside pocket
+ *      must be Outside (forcing its undecided edges against known neighbors); any single doorway edge
+ *      whose closure traps an Outside pocket must be crossed out (`E_OFF`).
+ *   2. Inside connection: all shaded Inside squares must stay 4-connected to each other. Any uncolored
+ *      bottleneck square whose removal splits Inside regions must be Inside; any single bridge edge
+ *      whose closure splits Inside regions must be crossed out (`E_OFF`).
+ */
+export function findShadeConnect(P, st, opts = null) {
+  const fast = !!(opts && opts.fast);
+  const fp = buildFaceParity(P, st, { buildGraph: false, useCircles: false, useSlither: false });
+  if (fp.conflict || fp.F === 0) return [];
+
+  const { F, EXT, compress, diff, edgeFaceA, edgeFaceB } = fp;
+  const V = F + 1;
+  const faceExt = P.hasVoids ? P.faceExterior : null;
+  const faceRep = P.hasVoids ? P.faceRep : null;
+  const faceHoleId = P.hasVoids ? P.faceHoleId : null;
+  const holeList = P.hasVoids ? P.holeList : null;
+
+  // Canonical node color: 0 = Outside, 1 = Inside, -1 = Unknown, -2 = non-representative alias
+  const col = new Int8Array(V).fill(-2);
+  col[EXT] = 0;
+  const outNodes = [];
+  const inNodes = [];
+  for (let f = 0; f < F; f++) {
+    if (faceExt && faceExt[f]) continue;
+    if (faceRep && faceRep[f] !== f) continue;
+    if (compress(f) === EXT) {
+      const c = diff[f];
+      col[f] = c;
+      if (c === 0) outNodes.push(f);
+      else inNodes.push(f);
+    } else {
+      col[f] = -1;
+    }
+  }
+  if (!outNodes.length && inNodes.length < 2) return [];
+
+  // Build passable dual-face adjacency over all non-ON edges
+  const adj = Array.from({ length: V }, () => []);
+  const unkEdges = [];
+  for (let x = 0; x < P.numEdges; x++) {
+    if (P.edgeA[x] < 0 || st.e[x] === E_ON) continue;
+    const u = edgeFaceA(x), v = edgeFaceB(x);
+    if (u === v) continue;
+    adj[u].push({ to: v, edge: x });
+    adj[v].push({ to: u, edge: x });
+    if (st.e[x] === E_UNKNOWN) unkEdges.push({ x, u, v });
+  }
+  if (!unkEdges.length) return [];
+
+  const vis = new Uint8Array(V);
+  const q = new Int32Array(V);
+  const bfs = (start, forbidColor, banNode, banEdge) => {
+    vis.fill(0);
+    if (start === banNode || col[start] === forbidColor || col[start] === -2) return;
+    let qh = 0, qt = 0;
+    vis[start] = 1;
+    q[qt++] = start;
+    while (qh < qt) {
+      const u = q[qh++];
+      const list = adj[u];
+      for (let i = 0; i < list.length; i++) {
+        const { to, edge } = list[i];
+        if (edge === banEdge || to === banNode || vis[to]) continue;
+        const c = col[to];
+        if (c === forbidColor || c === -2) continue;
+        vis[to] = 1;
+        q[qt++] = to;
+      }
+    }
+  };
+
+  const expandNode = (u, dst) => {
+    if (u === EXT) return;
+    const hid = faceHoleId ? faceHoleId[u] : -1;
+    if (hid >= 0) {
+      const grp = holeList[hid];
+      for (let i = 0; i < grp.length; i++) dst.push(grp[i]);
+    } else {
+      dst.push(u);
+    }
+  };
+
+  const out = [];
+
+  // Helper to run both face-bottleneck and edge-bridge checks for one side:
+  // side === 0: Outside connectivity to EXT (forbidColor = 1)
+  // side === 1: Inside connectivity to inNodes[0] (forbidColor = 0)
+  const scanSide = (side, startNode, targets) => {
+    const forbidColor = side ^ 1;
+    // Baseline reachability check: skip if already disconnected (invalid state)
+    bfs(startNode, forbidColor, -1, -1);
+    for (let i = 0; i < targets.length; i++) if (!vis[targets[i]]) return;
+
+    // 1. Face bottlenecks: uncolored node `w` adjacent to >= 1 known-colored node via an E_UNKNOWN edge
+    const seenW = new Uint8Array(V);
+    for (let i = 0; i < unkEdges.length; i++) {
+      const { u, v } = unkEdges[i];
+      if (col[u] === -1 && (col[v] === 0 || col[v] === 1)) seenW[u] = 1;
+      if (col[v] === -1 && (col[u] === 0 || col[u] === 1)) seenW[v] = 1;
+    }
+    for (let w = 0; w < F; w++) {
+      if (!seenW[w]) continue;
+      // Only nodes with >= 2 passable neighbors in this side's subgraph can be articulation points
+      let deg = 0;
+      const list = adj[w];
+      for (let i = 0; i < list.length; i++) {
+        const c = col[list[i].to];
+        if (c !== forbidColor && c !== -2) deg++;
+      }
+      if (deg < 2) continue;
+
+      bfs(startNode, forbidColor, w, -1);
+      let firstTrapped = -1;
+      for (let i = 0; i < targets.length; i++) {
+        if (!vis[targets[i]]) { firstTrapped = targets[i]; break; }
+      }
+      if (firstTrapped < 0) continue;
+
+      // Node `w` MUST have color `side`; collect every undecided edge bordering `w` against a known-colored neighbor
+      const sets = [];
+      const seenE = new Set();
+      for (let i = 0; i < list.length; i++) {
+        const { to, edge } = list[i];
+        if (st.e[edge] !== E_UNKNOWN || seenE.has(edge)) continue;
+        const cTo = col[to];
+        if (cTo !== 0 && cTo !== 1) continue;
+        seenE.add(edge);
+        sets.push(['e', edge, cTo === side ? E_OFF : E_ON]);
+      }
+      if (!sets.length) continue;
+
+      if (fast) {
+        out.push({ sets, info: { mode: side === 0 ? 'outFace' : 'inFace', face: w, side } });
+        return; // in fast mode, one hit suffices for rate()
+      }
+      const trapped = [];
+      for (let i = 0; i < targets.length; i++) if (!vis[targets[i]]) expandNode(targets[i], trapped);
+      const focusFaces = [];
+      expandNode(w, focusFaces);
+      out.push({
+        sets,
+        info: {
+          mode: side === 0 ? 'outFace' : 'inFace',
+          face: w,
+          side,
+          trappedFace: firstTrapped,
+          trapped,
+          focusFaces,
+        },
+      });
+    }
+
+    // 2. Single-edge doorway / bridge: closing undecided edge `x` directly disconnects a target
+    for (let i = 0; i < unkEdges.length; i++) {
+      const { x, u, v } = unkEdges[i];
+      if (col[u] === forbidColor || col[v] === forbidColor) continue;
+      // Already handled by faceShade if both endpoints have known color
+      if (col[u] === side && col[v] === side) continue;
+      bfs(startNode, forbidColor, -1, x);
+      let firstTrapped = -1;
+      for (let t = 0; t < targets.length; t++) {
+        if (!vis[targets[t]]) { firstTrapped = targets[t]; break; }
+      }
+      if (firstTrapped < 0) continue;
+
+      if (fast) {
+        out.push({ sets: [['e', x, E_OFF]], info: { mode: side === 0 ? 'outEdge' : 'inEdge', edge: x, side } });
+        return;
+      }
+      const trapped = [];
+      for (let t = 0; t < targets.length; t++) if (!vis[targets[t]]) expandNode(targets[t], trapped);
+      out.push({
+        sets: [['e', x, E_OFF]],
+        info: {
+          mode: side === 0 ? 'outEdge' : 'inEdge',
+          edge: x,
+          side,
+          trappedFace: firstTrapped,
+          trapped,
+        },
+      });
+    }
+  };
+
+  if (outNodes.length) scanSide(0, EXT, outNodes);
+  if (inNodes.length >= 2 && !(fast && out.length)) scanSide(1, inNodes[0], inNodes);
+  return out;
+}
+
 /** Slitherlink (and hybrid Slitherlink+Masyu) Inside/Outside parity across numbered faces and circles. */
 export function findFaceSlither(P, st, opts = null) {
   if (!P.hasSlither) return [];

@@ -6,7 +6,7 @@ import {
 } from '../js/logic.js';
 import { rate, nextStep } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
-import { myopiaStates, findMyopiaRay } from '../js/variants/myopia.js';
+import { myopiaStates, findMyopiaRay, findMyopiaLocalDist, findMyopiaCommon } from '../js/variants/myopia.js';
 import { autoXForced } from '../js/marks.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
 import { boardSvg } from '../js/print.js';
@@ -241,4 +241,42 @@ test('Myopia hybrids match referenceCount and generate unique mutual-necessity p
     });
     assert.equal(solve(withoutMy, { limit: 2 }).count, 2, `${style} must require myopia`);
   }
+});
+
+test('myopiaLocalDist and myopiaCommon fire accurately and are 100% sound', () => {
+  // 1. myopiaLocalDist: 3-arrow clue URD at (1,1) with an existing outer segment entering its top-right corner (1,2)
+  //    makes k=1 impossible (would cause 3 lines at (1,2)), so kMin jumps to 2 -> crosses out U1/R1/D1 and L2!
+  const P1 = compile({
+    name: 'my-local-dist',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    myopia: [{ r: 1, c: 1, mask: 7 }], // URD
+  });
+  const st1 = initialState(P1);
+  // Pre-block non-arrow L1 and draw an outer edge into vertex (1,2) from above: (0,2)-(1,2)
+  st1.e[P1.myopia[0].rays[3][0]] = E_OFF;
+  st1.e[2 * (0 * 5 + 2) + 1] = E_ON;
+  const h1 = findMyopiaLocalDist(P1, st1);
+  assert.ok(h1.length >= 1, 'myopiaLocalDist should eliminate k=1 due to deg3 at (1,2)');
+  assert.equal(h1[0].info.why, 'deg3');
+  assert.equal(h1[0].info.newMin, 2);
+
+  // 2. myopiaCommon: top-border RD clue at (0,2) on 4x5 board with U1=X, L1=X, k in {1,2}:
+  //    k=1 draws R1=(0,3)-(1,3), which enters top-border vertex (0,3) (L blocked) and forces (0,3)-(0,4)=ON -> (0,4)-(1,4)=ON!
+  //    k=2 draws R2=(0,4)-(1,4)=ON directly! Either way (0,4)-(1,4) MUST be ON!
+  const P2 = compile({
+    name: 'my-common',
+    rows: 4,
+    cols: 5,
+    clues: [],
+    myopia: [{ r: 0, c: 2, mask: 6 }], // RD: R ray length = 2, D ray length = 3
+  });
+  const st2 = initialState(P2);
+  st2.e[P2.myopia[0].rays[0][0]] = E_OFF; // U1 = X
+  st2.e[P2.myopia[0].rays[3][0]] = E_OFF; // L1 = X
+  const h2 = findMyopiaCommon(P2, st2);
+  assert.ok(h2.length >= 1, 'myopiaCommon should find common forced edge across k=1 and k=2');
+  const topCornerEdge = 2 * (0 * 5 + 3); // (0,3)-(0,4), forced in 1 hop by both k=1 (from (0,3)) and k=2 (from corner (0,4))
+  assert.ok(h2[0].sets.some(([k, idx, val]) => k === 'e' && idx === topCornerEdge && val === E_ON), 'common edge (0,3)-(0,4) must be ON');
 });

@@ -559,11 +559,97 @@
     }
   },
   {
+    "rule": "inoutEdge",
+    "tier": "Beginner",
+    "weight": 4,
+    "puzzle": 15,
+    "name": "ARMORY-15",
+    "rows": 8,
+    "cols": 8,
+    "hints": 0,
+    "edges": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "text": "Squares C2–D3 (IN) and D2–E3 (OUT) lie on opposite sides of the loop, so the loop must pass between them — draw D2–D3.",
+    "roles": {
+      "clue": [],
+      "area": [],
+      "focus": [
+        11,
+        19
+      ],
+      "problem": [],
+      "exit": [],
+      "path": []
+    },
+    "targets": {
+      "segOn": [
+        23
+      ],
+      "segOff": [],
+      "grayWhite": [],
+      "grayBlack": []
+    },
+    "chain": [],
+    "faces": {
+      "in": [
+        9
+      ],
+      "out": [
+        10
+      ],
+      "clue": [
+        9,
+        10
+      ],
+      "focus": [],
+      "anchored": true
+    }
+  },
+  {
+    "rule": "myopiaRay",
+    "tier": "Beginner",
+    "weight": 4,
+    "puzzle": 16,
+    "name": "ARMORY-16",
+    "rows": 6,
+    "cols": 6,
+    "hints": 0,
+    "edges": "000000000000000000000000000000000000000000000000000000000000000000000000",
+    "text": "At B2–C3, its down arrow(s) cannot hit a loop segment closer than distance 1, so closer or tied non-arrow positions must stay empty: cross out B2–C2, C2–C3, and B2–B3.",
+    "roles": {
+      "clue": [],
+      "area": [],
+      "focus": [],
+      "problem": [],
+      "exit": [],
+      "path": []
+    },
+    "targets": {
+      "segOn": [],
+      "segOff": [
+        14,
+        17,
+        15
+      ],
+      "grayWhite": [],
+      "grayBlack": []
+    },
+    "chain": [],
+    "faces": {
+      "in": [],
+      "out": [],
+      "clue": [
+        6
+      ],
+      "focus": [],
+      "anchored": false
+    }
+  },
+  {
     "rule": "grayMustBeBlack",
     "tier": "Beginner",
     "weight": 2,
-    "puzzle": 15,
-    "name": "ARMORY-15",
+    "puzzle": 17,
+    "name": "ARMORY-17",
     "rows": 8,
     "cols": 8,
     "hints": 0,
@@ -595,8 +681,8 @@
     "rule": "whiteStraight",
     "tier": "Beginner",
     "weight": 2,
-    "puzzle": 16,
-    "name": "ARMORY-16",
+    "puzzle": 18,
+    "name": "ARMORY-18",
     "rows": 5,
     "cols": 5,
     "hints": 0,
@@ -630,8 +716,8 @@
     "rule": "blackExtend",
     "tier": "Beginner",
     "weight": 2,
-    "puzzle": 17,
-    "name": "ARMORY-17",
+    "puzzle": 19,
+    "name": "ARMORY-19",
     "rows": 5,
     "cols": 5,
     "hints": 2,
@@ -662,8 +748,8 @@
     "rule": "blackWall",
     "tier": "Beginner",
     "weight": 2,
-    "puzzle": 18,
-    "name": "ARMORY-18",
+    "puzzle": 20,
+    "name": "ARMORY-20",
     "rows": 5,
     "cols": 5,
     "hints": 0,
@@ -697,8 +783,8 @@
     "rule": "grayMustBeWhite",
     "tier": "Beginner",
     "weight": 3,
-    "puzzle": 19,
-    "name": "ARMORY-19",
+    "puzzle": 21,
+    "name": "ARMORY-21",
     "rows": 8,
     "cols": 8,
     "hints": 3,
@@ -730,8 +816,8 @@
     "rule": "blackAdjacent",
     "tier": "Beginner",
     "weight": 3,
-    "puzzle": 20,
-    "name": "ARMORY-20",
+    "puzzle": 22,
+    "name": "ARMORY-22",
     "rows": 8,
     "cols": 8,
     "hints": 7,
@@ -766,8 +852,8 @@
     "rule": "whiteMustTurn",
     "tier": "Beginner",
     "weight": 3,
-    "puzzle": 21,
-    "name": "ARMORY-21",
+    "puzzle": 23,
+    "name": "ARMORY-23",
     "rows": 5,
     "cols": 5,
     "hints": 5,
@@ -802,8 +888,8 @@
     "rule": "deadEnd",
     "tier": "Beginner",
     "weight": 4,
-    "puzzle": 22,
-    "name": "ARMORY-22",
+    "puzzle": 24,
+    "name": "ARMORY-24",
     "rows": 5,
     "cols": 5,
     "hints": 4,
@@ -834,8 +920,8 @@
     "rule": "forcedExits",
     "tier": "Beginner",
     "weight": 4,
-    "puzzle": 17,
-    "name": "ARMORY-17",
+    "puzzle": 19,
+    "name": "ARMORY-19",
     "rows": 5,
     "cols": 5,
     "hints": 6,
@@ -868,8 +954,8 @@
     "rule": "blackPerp",
     "tier": "Beginner",
     "weight": 5,
-    "puzzle": 23,
-    "name": "ARMORY-23",
+    "puzzle": 25,
+    "name": "ARMORY-25",
     "rows": 5,
     "cols": 5,
     "hints": 6,
@@ -905,8 +991,8 @@
     "rule": "noEarlyClose",
     "tier": "Beginner",
     "weight": 6,
-    "puzzle": 24,
-    "name": "ARMORY-24",
+    "puzzle": 26,
+    "name": "ARMORY-26",
     "rows": 6,
     "cols": 6,
     "hints": 15,
@@ -938,8 +1024,8 @@
     "rule": "threeWhites",
     "tier": "Beginner",
     "weight": 8,
-    "puzzle": 22,
-    "name": "ARMORY-22",
+    "puzzle": 24,
+    "name": "ARMORY-24",
     "rows": 5,
     "cols": 5,
     "hints": 9,
@@ -982,8 +1068,8 @@
     "rule": "slitherCorner2",
     "tier": "Medium",
     "weight": 10,
-    "puzzle": 25,
-    "name": "ARMORY-25",
+    "puzzle": 27,
+    "name": "ARMORY-27",
     "rows": 8,
     "cols": 8,
     "hints": 15,
@@ -1021,16 +1107,16 @@
     "rule": "slitherStraightCorner",
     "tier": "Medium",
     "weight": 11,
-    "puzzle": 26,
-    "name": "ARMORY-26",
+    "puzzle": 28,
+    "name": "ARMORY-28",
     "rows": 8,
     "cols": 8,
-    "hints": 15,
-    "edges": "00000000000000000000000000000001000000000000200100000000000000001010000000010000010222022112100012122122210000002000101000000000",
-    "text": "Because the loop passes straight through the white circle at D3, it uses exactly one of the 3 square's two sides at D3 — so both opposite sides of the 3 square must be drawn: draw D2–E2 and E2–E3.",
+    "hints": 16,
+    "edges": "02111210122100000010010000000000111200000200000010002010121020000000000000000000010000000000000021110101000000001000100000000000",
+    "text": "Because the loop passes straight through the white circle at D6, it uses exactly one of the 3 square's two sides at D6 — so both opposite sides of the 3 square must be drawn: draw C5–D5 and C5–C6.",
     "roles": {
       "clue": [
-        19
+        43
       ],
       "area": [],
       "focus": [],
@@ -1040,8 +1126,8 @@
     },
     "targets": {
       "segOn": [
-        22,
-        25
+        68,
+        69
       ],
       "segOff": [],
       "grayWhite": [],
@@ -1053,7 +1139,7 @@
       "out": [],
       "clue": [],
       "focus": [
-        10
+        30
       ]
     }
   },
@@ -1061,8 +1147,8 @@
     "rule": "slither1LineIn",
     "tier": "Medium",
     "weight": 12,
-    "puzzle": 25,
-    "name": "ARMORY-25",
+    "puzzle": 27,
+    "name": "ARMORY-27",
     "rows": 8,
     "cols": 8,
     "hints": 10,
@@ -1101,28 +1187,28 @@
     "rule": "slitherMustVisitCorner",
     "tier": "Medium",
     "weight": 12,
-    "puzzle": 27,
-    "name": "ARMORY-27",
+    "puzzle": 29,
+    "name": "ARMORY-29",
     "rows": 6,
     "cols": 6,
     "hints": 26,
-    "edges": "111200001001211100000000010001000001210102102101211212102201101010101000",
-    "text": "Corner D4 must be visited and has only one open exit outside the 2 square at C3–D4, while the square can take at most one more segment — so D4 must use its outside exit and one side of the square, leaving no segments for the square's other open sides: cross out C3–D3.",
+    "edges": "111012001001120000020000110010000001210100002101211202010101101010001000",
+    "text": "Corner D2 must be visited and has only one open exit outside the 2 square at C1–D2, while the square can take at most one more segment — so D2 cannot take both of the square's sides and must use its outside exit: draw D2–E2.",
     "roles": {
       "clue": [],
       "area": [],
       "focus": [
-        21
+        9
       ],
       "problem": [],
       "exit": [],
       "path": []
     },
     "targets": {
-      "segOn": [],
-      "segOff": [
-        28
+      "segOn": [
+        18
       ],
+      "segOff": [],
       "grayWhite": [],
       "grayBlack": []
     },
@@ -1132,7 +1218,7 @@
       "out": [],
       "clue": [],
       "focus": [
-        12
+        2
       ]
     }
   },
@@ -1140,8 +1226,8 @@
     "rule": "slitherDiag32",
     "tier": "Medium",
     "weight": 14,
-    "puzzle": 28,
-    "name": "ARMORY-28",
+    "puzzle": 30,
+    "name": "ARMORY-30",
     "rows": 8,
     "cols": 8,
     "hints": 16,
@@ -1183,8 +1269,8 @@
     "rule": "midLengthForce",
     "tier": "Medium",
     "weight": 11,
-    "puzzle": 29,
-    "name": "ARMORY-29",
+    "puzzle": 31,
+    "name": "ARMORY-31",
     "rows": 7,
     "cols": 7,
     "hints": 7,
@@ -1216,8 +1302,8 @@
     "rule": "midVertexParity",
     "tier": "Medium",
     "weight": 12,
-    "puzzle": 30,
-    "name": "ARMORY-30",
+    "puzzle": 32,
+    "name": "ARMORY-32",
     "rows": 7,
     "cols": 7,
     "hints": 15,
@@ -1252,8 +1338,8 @@
     "rule": "castleRayDiff",
     "tier": "Medium",
     "weight": 10,
-    "puzzle": 31,
-    "name": "ARMORY-31",
+    "puzzle": 33,
+    "name": "ARMORY-33",
     "rows": 7,
     "cols": 7,
     "hints": 4,
@@ -1285,8 +1371,8 @@
     "rule": "castleRayBound",
     "tier": "Medium",
     "weight": 12,
-    "puzzle": 32,
-    "name": "ARMORY-32",
+    "puzzle": 34,
+    "name": "ARMORY-34",
     "rows": 7,
     "cols": 7,
     "hints": 5,
@@ -1317,8 +1403,8 @@
     "rule": "corralWallCap",
     "tier": "Medium",
     "weight": 12,
-    "puzzle": 33,
-    "name": "ARMORY-33",
+    "puzzle": 35,
+    "name": "ARMORY-35",
     "rows": 8,
     "cols": 8,
     "hints": 8,
@@ -1360,8 +1446,8 @@
     "rule": "corralSameLine",
     "tier": "Medium",
     "weight": 13,
-    "puzzle": 34,
-    "name": "ARMORY-34",
+    "puzzle": 36,
+    "name": "ARMORY-36",
     "rows": 8,
     "cols": 8,
     "hints": 14,
@@ -1402,8 +1488,8 @@
     "rule": "corralSeparate",
     "tier": "Medium",
     "weight": 14,
-    "puzzle": 34,
-    "name": "ARMORY-34",
+    "puzzle": 36,
+    "name": "ARMORY-36",
     "rows": 8,
     "cols": 8,
     "hints": 16,
@@ -1444,8 +1530,8 @@
     "rule": "corralParityBound",
     "tier": "Medium",
     "weight": 15,
-    "puzzle": 35,
-    "name": "ARMORY-35",
+    "puzzle": 37,
+    "name": "ARMORY-37",
     "rows": 8,
     "cols": 8,
     "hints": 10,
@@ -1484,11 +1570,52 @@
     }
   },
   {
+    "rule": "myopiaLocalDist",
+    "tier": "Medium",
+    "weight": 12,
+    "puzzle": 38,
+    "name": "ARMORY-38",
+    "rows": 8,
+    "cols": 8,
+    "hints": 15,
+    "edges": "00000020000000000200002000020000220001000020000200212102000220020020100000200200000000200200000000000000000000000000000020000000",
+    "text": "At E4–F5, putting its up/down/left arrow(s) at distance 3 would break the Myopia arrows at G4–H5, leaving distance 1 as the only choice: draw E4–F4, E5–F5, and E4–E5.",
+    "roles": {
+      "clue": [],
+      "area": [],
+      "focus": [],
+      "problem": [],
+      "exit": [],
+      "path": []
+    },
+    "targets": {
+      "segOn": [
+        56,
+        72,
+        57
+      ],
+      "segOff": [],
+      "grayWhite": [],
+      "grayBlack": []
+    },
+    "chain": [],
+    "faces": {
+      "in": [],
+      "out": [],
+      "clue": [
+        25,
+        27
+      ],
+      "focus": [],
+      "anchored": false
+    }
+  },
+  {
     "rule": "whiteBothStraight",
     "tier": "Medium",
     "weight": 10,
-    "puzzle": 36,
-    "name": "ARMORY-36",
+    "puzzle": 39,
+    "name": "ARMORY-39",
     "rows": 6,
     "cols": 6,
     "hints": 22,
@@ -1523,8 +1650,8 @@
     "rule": "closingCell",
     "tier": "Medium",
     "weight": 11,
-    "puzzle": 24,
-    "name": "ARMORY-24",
+    "puzzle": 26,
+    "name": "ARMORY-26",
     "rows": 6,
     "cols": 6,
     "hints": 17,
@@ -1559,29 +1686,29 @@
     "rule": "samePathExits",
     "tier": "Medium",
     "weight": 11,
-    "puzzle": 37,
-    "name": "ARMORY-37",
+    "puzzle": 40,
+    "name": "ARMORY-40",
     "rows": 8,
     "cols": 8,
-    "hints": 11,
-    "edges": "11000001001010010000000100100101101000000020210100000000000000000000000000000000000000000000000001000002000000011000101000001000",
-    "text": "B2 is on the loop with three exits, and two of them (B1 and A2) lead to the ends of one path; using both would close the loop early, so it must take B2–C2.",
+    "hints": 6,
+    "edges": "11000000000010010000000000000000000000000000000000000000000000000000000000101000000000000001000001000000000100011000000000001000",
+    "text": "G7 is on the loop with three exits, and two of them (H7 and G8) lead to the ends of one path; using both would close the loop early, so it must take G6–G7.",
     "roles": {
       "clue": [],
       "area": [],
       "focus": [
-        9
+        54
       ],
       "problem": [],
       "exit": [],
       "path": [
-        1,
-        8
+        55,
+        62
       ]
     },
     "targets": {
       "segOn": [
-        18
+        93
       ],
       "segOff": [],
       "grayWhite": [],
@@ -1594,8 +1721,8 @@
     "rule": "twoWhitesStraight",
     "tier": "Medium",
     "weight": 12,
-    "puzzle": 38,
-    "name": "ARMORY-38",
+    "puzzle": 41,
+    "name": "ARMORY-41",
     "rows": 8,
     "cols": 8,
     "hints": 23,
@@ -1634,8 +1761,8 @@
     "rule": "grayWhiteNoTurn",
     "tier": "Medium",
     "weight": 12,
-    "puzzle": 39,
-    "name": "ARMORY-39",
+    "puzzle": 42,
+    "name": "ARMORY-42",
     "rows": 8,
     "cols": 8,
     "hints": 22,
@@ -1667,8 +1794,8 @@
     "rule": "whiteNoTurnAxis",
     "tier": "Medium",
     "weight": 14,
-    "puzzle": 40,
-    "name": "ARMORY-40",
+    "puzzle": 43,
+    "name": "ARMORY-43",
     "rows": 8,
     "cols": 8,
     "hints": 34,
@@ -1706,8 +1833,8 @@
     "rule": "blackNoEarlyClose",
     "tier": "Medium",
     "weight": 14,
-    "puzzle": 41,
-    "name": "ARMORY-41",
+    "puzzle": 44,
+    "name": "ARMORY-44",
     "rows": 8,
     "cols": 8,
     "hints": 22,
@@ -1746,8 +1873,8 @@
     "rule": "blackTwoDiagWhites",
     "tier": "Medium",
     "weight": 15,
-    "puzzle": 42,
-    "name": "ARMORY-42",
+    "puzzle": 45,
+    "name": "ARMORY-45",
     "rows": 8,
     "cols": 8,
     "hints": 20,
@@ -1782,8 +1909,8 @@
     "rule": "blackWhiteNoTurn",
     "tier": "Medium",
     "weight": 16,
-    "puzzle": 43,
-    "name": "ARMORY-43",
+    "puzzle": 46,
+    "name": "ARMORY-46",
     "rows": 8,
     "cols": 8,
     "hints": 13,
@@ -1820,20 +1947,20 @@
     "rule": "blackMustVisitReach",
     "tier": "Medium",
     "weight": 13,
-    "puzzle": 37,
-    "name": "ARMORY-37",
+    "puzzle": 40,
+    "name": "ARMORY-40",
     "rows": 8,
     "cols": 8,
-    "hints": 12,
-    "edges": "11000001001010010010000100100101101000000020210100000000000000000000000000000000000000000000000001000002000000011000101000001000",
-    "text": "Because E1 must be visited and is already blocked on one perpendicular side, crossing out E1–F1 would also block the black circle at D1 from entering through D1–E1 — stranding E1. So draw E1–F1.",
+    "hints": 7,
+    "edges": "11000000000010010000000000000000000000000000000000000000000000000000000000101000000000000001010001000000000100011000000000001000",
+    "text": "Because H4 must be visited and is already blocked on one perpendicular side, crossing out H3–H4 would also block the black circle at H5 from entering through H4–H5 — stranding H4. So draw H3–H4.",
     "roles": {
       "clue": [
-        3
+        39
       ],
       "area": [],
       "focus": [
-        4
+        31
       ],
       "problem": [],
       "exit": [],
@@ -1841,7 +1968,7 @@
     },
     "targets": {
       "segOn": [
-        8
+        47
       ],
       "segOff": [],
       "grayWhite": [],
@@ -1854,8 +1981,8 @@
     "rule": "whiteCornerPinch",
     "tier": "Medium",
     "weight": 17,
-    "puzzle": 44,
-    "name": "ARMORY-44",
+    "puzzle": 47,
+    "name": "ARMORY-47",
     "rows": 8,
     "cols": 8,
     "hints": 16,
@@ -1892,8 +2019,8 @@
     "rule": "whiteDeadEndPinch",
     "tier": "Medium",
     "weight": 17,
-    "puzzle": 45,
-    "name": "ARMORY-45",
+    "puzzle": 48,
+    "name": "ARMORY-48",
     "rows": 8,
     "cols": 8,
     "hints": 30,
@@ -1929,12 +2056,12 @@
     "rule": "faceShade",
     "tier": "Medium",
     "weight": 18,
-    "puzzle": 46,
-    "name": "ARMORY-46",
+    "puzzle": 49,
+    "name": "ARMORY-49",
     "rows": 10,
     "cols": 10,
-    "hints": 46,
-    "edges": "00101200102111121001020000000001101201011100000000101200200101000000121021010000121000010100011210001110202121202111000001000100021222210000000001101212212100010000020201010200000100101010201010101000",
+    "hints": 43,
+    "edges": "00101200102111121001000000000001101201010100000000101200200101000000101021010000121000010100011210001110202121202111000001000100021222210000000001101212212100010000020201010200000100101010201010101000",
     "text": "Inside/outside shading puts Outside on both sides of J4–J5, so the loop cannot pass between them (cross out J4–J5).",
     "roles": {
       "clue": [],
@@ -1974,8 +2101,8 @@
     "rule": "checkerPocket",
     "tier": "Medium",
     "weight": 18,
-    "puzzle": 47,
-    "name": "ARMORY-47",
+    "puzzle": 50,
+    "name": "ARMORY-50",
     "rows": 8,
     "cols": 8,
     "hints": 10,
@@ -2022,8 +2149,8 @@
     "rule": "boxStrand",
     "tier": "Medium",
     "weight": 20,
-    "puzzle": 48,
-    "name": "ARMORY-48",
+    "puzzle": 51,
+    "name": "ARMORY-51",
     "rows": 20,
     "cols": 6,
     "hints": 62,
@@ -2058,8 +2185,8 @@
     "rule": "corridorNoEarlyClose",
     "tier": "Hard",
     "weight": 30,
-    "puzzle": 49,
-    "name": "ARMORY-49",
+    "puzzle": 52,
+    "name": "ARMORY-52",
     "rows": 10,
     "cols": 10,
     "hints": 53,
@@ -2096,8 +2223,8 @@
     "rule": "castleCrossRay",
     "tier": "Hard",
     "weight": 32,
-    "puzzle": 50,
-    "name": "ARMORY-50",
+    "puzzle": 53,
+    "name": "ARMORY-53",
     "rows": 7,
     "cols": 7,
     "hints": 11,
@@ -2132,8 +2259,8 @@
     "rule": "corralCorridor",
     "tier": "Hard",
     "weight": 32,
-    "puzzle": 51,
-    "name": "ARMORY-51",
+    "puzzle": 54,
+    "name": "ARMORY-54",
     "rows": 8,
     "cols": 8,
     "hints": 26,
@@ -2177,8 +2304,8 @@
     "rule": "corralCapPinch",
     "tier": "Hard",
     "weight": 34,
-    "puzzle": 52,
-    "name": "ARMORY-52",
+    "puzzle": 55,
+    "name": "ARMORY-55",
     "rows": 8,
     "cols": 8,
     "hints": 17,
@@ -2216,11 +2343,116 @@
     }
   },
   {
+    "rule": "myopiaCommon",
+    "tier": "Hard",
+    "weight": 30,
+    "puzzle": 56,
+    "name": "ARMORY-56",
+    "rows": 8,
+    "cols": 8,
+    "hints": 17,
+    "edges": "00200000202222020000000200002002000000200020020000200000000000000002000000200000022000200200000022020200000000002020200000200000",
+    "text": "At B1–C2 (right/down/left), checking immediate exits eliminates every distance except 1, so we must draw 5 segments; cross out 4 edges.",
+    "roles": {
+      "clue": [],
+      "area": [],
+      "focus": [],
+      "problem": [],
+      "exit": [],
+      "path": []
+    },
+    "targets": {
+      "segOn": [
+        5,
+        18,
+        3,
+        4,
+        0
+      ],
+      "segOff": [
+        20,
+        21,
+        19,
+        16
+      ],
+      "grayWhite": [],
+      "grayBlack": []
+    },
+    "chain": [],
+    "faces": {
+      "in": [],
+      "out": [],
+      "clue": [
+        1
+      ],
+      "focus": [],
+      "anchored": false
+    }
+  },
+  {
+    "rule": "shadeConnect",
+    "tier": "Hard",
+    "weight": 34,
+    "puzzle": 57,
+    "name": "ARMORY-57",
+    "rows": 8,
+    "cols": 8,
+    "hints": 46,
+    "edges": "22111000012022020201000001001101000210102220210110120002022121010201021121122201222122212102110202010001010001022010102010102000",
+    "text": "If B3–C4 were Outside, the Inside region at G2–H3 would be cut off from the rest of the loop’s interior. So B3–C4 must be Inside: cross out B3–C3.",
+    "roles": {
+      "clue": [],
+      "area": [],
+      "focus": [],
+      "problem": [],
+      "exit": [],
+      "path": []
+    },
+    "targets": {
+      "segOn": [],
+      "segOff": [
+        34
+      ],
+      "grayWhite": [],
+      "grayBlack": []
+    },
+    "chain": [],
+    "faces": {
+      "in": [
+        13,
+        20,
+        23,
+        24,
+        25,
+        27,
+        29,
+        30,
+        32,
+        33,
+        34,
+        36,
+        37,
+        39,
+        40,
+        43,
+        44,
+        46,
+        47
+      ],
+      "out": [],
+      "clue": [],
+      "focus": [
+        15
+      ],
+      "anchored": true
+    }
+  },
+  {
     "rule": "checkerParity",
     "tier": "Hard",
     "weight": 36,
-    "puzzle": 53,
-    "name": "ARMORY-53",
+    "puzzle": 58,
+    "name": "ARMORY-58",
     "rows": 7,
     "cols": 6,
     "hints": 12,
@@ -2269,12 +2501,12 @@
     "rule": "faceCircle",
     "tier": "Hard",
     "weight": 38,
-    "puzzle": 46,
-    "name": "ARMORY-46",
+    "puzzle": 49,
+    "name": "ARMORY-49",
     "rows": 10,
     "cols": 10,
-    "hints": 41,
-    "edges": "00101200102111121001000000000001101201010100000000000200200101000000101021010000121000010100011210001110202121202111000001000100021222210000000001101212212100010000020201010200000100101010201010101000",
+    "hints": 58,
+    "edges": "00101200102111121001000000000001101201010100000000101210220101000000121021111002121000010100011210011110202121202111010101000100021222211200000001101212212111010000021201110210000100101010201010101000",
     "text": "Circle shading: crossing line B1–C1 makes B1–C2 Inside; flipping diagonally across white circle B2 makes A2–B3 Outside. That puts Outside on both sides of A2–A3, so cross out A2–A3.",
     "roles": {
       "clue": [
@@ -2314,8 +2546,8 @@
     "rule": "faceSlither",
     "tier": "Hard",
     "weight": 30,
-    "puzzle": 54,
-    "name": "ARMORY-54",
+    "puzzle": 59,
+    "name": "ARMORY-59",
     "rows": 18,
     "cols": 6,
     "hints": 27,
@@ -2357,8 +2589,8 @@
     "rule": "twoEndsJoin",
     "tier": "Hard",
     "weight": 44,
-    "puzzle": 55,
-    "name": "ARMORY-55",
+    "puzzle": 60,
+    "name": "ARMORY-60",
     "rows": 7,
     "cols": 7,
     "hints": 14,
@@ -2397,41 +2629,38 @@
     "rule": "chokepoint",
     "tier": "Hard",
     "weight": 48,
-    "puzzle": 56,
-    "name": "ARMORY-56",
-    "rows": 8,
-    "cols": 8,
-    "hints": 47,
-    "edges": "22111000012022020201000001001101000212102220210110120002022121010201021121122201222122212102110202010001010001022010102010102000",
-    "text": "Without E1–F1, B3 would be the only cell connecting the highlighted area to the rest of the loop (a single loop cannot pass through it twice), so E1–F1 must be drawn.",
+    "puzzle": 61,
+    "name": "ARMORY-61",
+    "rows": 7,
+    "cols": 7,
+    "hints": 13,
+    "edges": "11101010101001010000000000011001001110100000212200012002221000000000000200000000000020200020200000",
+    "text": "Without D4–E4, E5 would be the only cell connecting the highlighted area to the rest of the loop (a single loop cannot pass through it twice), so D4–E4 must be drawn.",
     "roles": {
       "clue": [],
       "area": [
-        9,
-        1,
-        2,
-        3,
-        11,
-        10,
-        18,
-        19,
-        20,
-        12,
-        4
+        25,
+        26,
+        33,
+        40,
+        47,
+        48,
+        41,
+        34
       ],
       "focus": [
-        4,
-        5
+        24,
+        25
       ],
       "problem": [
-        17
+        32
       ],
       "exit": [],
       "path": []
     },
     "targets": {
       "segOn": [
-        8
+        48
       ],
       "segOff": [],
       "grayWhite": [],
@@ -2444,39 +2673,35 @@
     "rule": "parityPocket",
     "tier": "Hard",
     "weight": 52,
-    "puzzle": 56,
-    "name": "ARMORY-56",
+    "puzzle": 62,
+    "name": "ARMORY-62",
     "rows": 8,
     "cols": 8,
-    "hints": 46,
-    "edges": "22111000012022020201000001001101000210102220210110120002022121010201021121122201222122212102110202010001010001022010102010102000",
-    "text": "If you tried drawing C3–C4, the highlighted area would be sealed off with 3 open ends (odd, so they can't all pair up); therefore cross out C3–C4.",
+    "hints": 37,
+    "edges": "11100100221121020100121212201001101021220200220100000002202200010100010002000001010021101220020121000002001021011000000000001000",
+    "text": "If you tried drawing C4–C5, the highlighted area would be sealed off with 1 open end (odd, so they can't all pair up); therefore cross out C4–C5.",
     "roles": {
       "clue": [],
       "area": [
-        16,
         24,
         32,
         33,
-        34,
-        17
+        25
       ],
       "focus": [
-        18,
-        26
+        26,
+        34
       ],
       "problem": [],
       "exit": [],
       "path": [
-        24,
-        33,
-        17
+        32
       ]
     },
     "targets": {
       "segOn": [],
       "segOff": [
-        37
+        53
       ],
       "grayWhite": [],
       "grayBlack": []
@@ -2488,46 +2713,50 @@
     "rule": "chokepointArea",
     "tier": "Hard",
     "weight": 64,
-    "puzzle": 46,
-    "name": "ARMORY-46",
+    "puzzle": 52,
+    "name": "ARMORY-52",
     "rows": 10,
     "cols": 10,
-    "hints": 44,
-    "edges": "00101200102111121001020000000001101201011100000000000200200101000000121021010000121000010100011210001110202121202111000001000100021222210000000001101212212100010000020201010200000100101010201010101000",
-    "text": "Without G3–H3, J5 would be the only cell connecting the highlighted area to the rest of the loop (a single loop cannot pass through it twice), so G3–H3 must be drawn.",
+    "hints": 59,
+    "edges": "11100010102111121001012200000001011110000122101002000001200201200101101020121001121000010100001001012211102001020000010100011110200211102001110201110100011110020100010110100201220210102010101010002000",
+    "text": "Without F3–G3, C4 would be the only cell connecting the highlighted area to the rest of the loop (a single loop cannot pass through it twice), so F3–G3 must be drawn.",
     "roles": {
       "clue": [],
       "area": [
-        39,
-        38,
-        37,
-        47,
-        48,
-        27,
-        28,
-        18,
-        17,
-        16,
-        6,
-        7,
-        8,
-        9,
-        19,
-        29
+        22,
+        23,
+        24,
+        25,
+        15,
+        5,
+        4,
+        3,
+        2,
+        1,
+        0,
+        10,
+        20,
+        30,
+        40,
+        41,
+        42,
+        13,
+        14,
+        12
       ],
       "focus": [
-        26,
-        27
+        25,
+        26
       ],
       "problem": [
-        49
+        32
       ],
       "exit": [],
       "path": []
     },
     "targets": {
       "segOn": [
-        52
+        50
       ],
       "segOff": [],
       "grayWhite": [],
@@ -2540,8 +2769,8 @@
     "rule": "parityForces",
     "tier": "Hard",
     "weight": 68,
-    "puzzle": 49,
-    "name": "ARMORY-49",
+    "puzzle": 52,
+    "name": "ARMORY-52",
     "rows": 10,
     "cols": 10,
     "hints": 58,
@@ -2588,8 +2817,8 @@
     "rule": "symmetry",
     "tier": "Hard",
     "weight": 70,
-    "puzzle": 57,
-    "name": "ARMORY-57",
+    "puzzle": 63,
+    "name": "ARMORY-63",
     "rows": 6,
     "cols": 6,
     "hints": 17,
@@ -2635,8 +2864,8 @@
     "rule": "tryEdge",
     "tier": "Expert",
     "weight": 120,
-    "puzzle": 58,
-    "name": "ARMORY-58",
+    "puzzle": 64,
+    "name": "ARMORY-64",
     "rows": 6,
     "cols": 6,
     "hints": 5,
@@ -2668,8 +2897,8 @@
     "rule": "imagineLocal",
     "tier": "Medium",
     "weight": 26,
-    "puzzle": 55,
-    "name": "ARMORY-55",
+    "puzzle": 60,
+    "name": "ARMORY-60",
     "rows": 7,
     "cols": 7,
     "hints": 13,
@@ -2706,22 +2935,22 @@
     "rule": "imagineTrace",
     "tier": "Hard",
     "weight": 60,
-    "puzzle": 46,
-    "name": "ARMORY-46",
+    "puzzle": 52,
+    "name": "ARMORY-52",
     "rows": 10,
     "cols": 10,
-    "hints": 43,
-    "edges": "00101200102111121001020000000001101201011100000000000200200101000000101021010000121000010100011210001110202121202111000001000100021222210000000001101212212100010000020201010200000100101010201010101000",
-    "text": "Imagine a segment at E4–E5: then F5 becomes a dead end; then F6 becomes a dead end; then F7 must use E7–F7; and finally the loop closes early while B1 is still outside it. So cross out E4–E5.",
+    "hints": 54,
+    "edges": "11100010102111121001010000000001011110000120101000000001200201000101101020121001121000010100001001012211102001020000010100011110200211102001110201110100011110020100010110100201220210102010101010002000",
+    "text": "Imagine a segment at B4–C4: then the black circle at C3 is blocked down and goes two cells up; then B2 becomes a dead end; then B3 becomes a dead end; and finally B4 is left with only one way out. So cross out B4–C4.",
     "roles": {
       "clue": [],
       "area": [],
       "focus": [
-        34,
-        44
+        31,
+        32
       ],
       "problem": [
-        1
+        31
       ],
       "exit": [],
       "path": []
@@ -2729,14 +2958,15 @@
     "targets": {
       "segOn": [],
       "segOff": [
-        69
+        62
       ],
       "grayWhite": [],
       "grayBlack": []
     },
     "chain": [
-      69,
-      128
+      62,
+      5,
+      25
     ],
     "faces": null
   },
@@ -2744,12 +2974,12 @@
     "rule": "imagineChain",
     "tier": "Expert",
     "weight": 100,
-    "puzzle": 59,
-    "name": "ARMORY-59",
+    "puzzle": 65,
+    "name": "ARMORY-65",
     "rows": 16,
     "cols": 10,
-    "hints": 125,
-    "edges": "11012220110000020000211212012100101200000111211202000001000012001021000000020001221112000000000220010201110000000001000002010000000001020000110000100000000100002120000000020201000012101020101221210100220002210120212112011102010020201202110212011200000011212100112222111010202110011221110022021102110200102020202010102000",
+    "hints": 124,
+    "edges": "11012220110000020000211212012100101200000111211202000001000012001021000000020001221112000000000220010201110000000001000002010000000001020000110000100000000100002120000000020201000012101020101221210100220002210120212112011102010020201202110212211200000011212100112222111010202110011221110022021102110200102020202010102000",
     "text": "Imagine a segment at C8–D8: then the Mid-loop dot at D7 must go straight horizontally; then the Mid-loop dot at D8–E8 must extend symmetrically horizontally; then the Mid-loop dot at D7 must turn symmetrically on both ends; then E7 must use E6–E7; then the Mid-loop dot at E6 must go straight vertically; and finally D6 is left with only one way out. So cross out C8–D8.",
     "roles": {
       "clue": [],

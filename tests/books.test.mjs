@@ -185,7 +185,7 @@ test('docs/how_to_solve.md and docs/how_to_solve.html exist with all referenced 
   for (const rel of imgs) {
     assert.ok(fs.existsSync(path.join(root, 'docs', rel)), `missing doc image docs/${rel}`);
   }
-  for (const anchor of ['variant-gray', 'variant-full', 'variant-swiss', 'variant-slitherlink', 'variant-midloop', 'variant-castlewall', 'variant-corral']) {
+  for (const anchor of ['variant-gray', 'variant-full', 'variant-swiss', 'variant-slitherlink', 'variant-midloop', 'variant-castlewall', 'variant-corral', 'variant-myopia']) {
     assert.ok(html.includes(`id="${anchor}"`), `missing #${anchor} anchor in docs/how_to_solve.html`);
   }
 });
