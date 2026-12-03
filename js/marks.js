@@ -84,16 +84,14 @@ export function autoXForced(P, m, { useShade = false } = {}) {
   const { N, numEdges, ed, ed2, clue, whites, blacks } = P;
   const autoE = m.autoE;
   const w = new Uint8Array(numEdges);
-  const seam = P.hasInoutSeams ? P.inoutSeamEdge : null;
   for (let x = 0; x < numEdges; x++) {
     if (P.edgeA[x] < 0) continue;
-    if (seam && seam[x]) { w[x] = 2; continue; }
     w[x] = (m.edges[x] === 2 && autoE && autoE[x]) ? 0 : m.edges[x];
   }
 
   const forced = new Uint8Array(numEdges);
   const add = (x) => {
-    if (x < 0 || w[x] === 1 || (seam && seam[x])) return false;
+    if (x < 0 || w[x] === 1) return false;
     forced[x] = 1;
     if (w[x] === 0) { w[x] = 2; return true; }
     return false;
@@ -342,11 +340,8 @@ export const numFacesOf = (P) => Math.max(0, (P.rows - 1) * (P.cols - 1));
 export function faceGroupOf(P, f) {
   const F = numFacesOf(P);
   if (f < 0 || f >= F) return [];
-  if (P.hasVoids && P.faceExterior && P.faceExterior[f]) return [];
-  if (P.hasInout && P.inoutGroupOf && P.inoutGroupOf[f] >= 0) {
-    return P.inoutGroups[P.inoutGroupOf[f]].faces;
-  }
   if (P.hasVoids) {
+    if (P.faceExterior && P.faceExterior[f]) return [];
     const hid = P.faceHoleId ? P.faceHoleId[f] : -1;
     if (hid >= 0) return P.holeList[hid];
   }

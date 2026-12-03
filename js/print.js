@@ -80,7 +80,7 @@ export function boardSvg(P, sol = null) {
   let g = `<rect x="${-pad}" y="${-pad}" width="${w + 2 * pad}" height="${h + 2 * pad}" fill="#fff"/>`;
   const isPlainVoid = (u) => P.isVoid[u] && !(P.hasCastle && P.castleAtCell[u] >= 0) && !(P.hasInout && P.inoutVoidMask[u]);
   const hasPlainVoids = Boolean(P.voids && P.voids.some((v) => isPlainVoid(v.r * cols + v.c)));
-  if (P.hasVoids || P.hasInoutSeams) {
+  if (P.hasVoids) {
     if (hasPlainVoids) {
       const outline = tilesOutlinePath(rows, cols, (r, c) => !isPlainVoid(r * cols + c), -0.5, -0.5, 1, 1, 0.14);
       g += `<path class="shape-outline" fill="#fff" fill-rule="evenodd" stroke="#999" stroke-width="0.04" d="${outline}"/>`;
@@ -90,7 +90,6 @@ export function boardSvg(P, sol = null) {
     }
     for (let x = 0; x < P.numEdges; x++) {
       if (P.edgeA[x] < 0) continue;
-      if (P.hasInoutSeams && P.inoutSeamEdge[x]) continue;
       const a = P.edgeA[x], b = P.edgeB[x];
       g += `<line x1="${a % cols}" y1="${(a / cols) | 0}" x2="${b % cols}" y2="${(b / cols) | 0}" stroke="${GRID}" stroke-width="0.03"/>`;
     }

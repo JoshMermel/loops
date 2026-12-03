@@ -294,22 +294,10 @@ export function generateFullBoardPuzzle({
   const baseEmpty = (!isSwiss && !isUchisoto) ? compile({ name: 'ef', rows, cols, clues: [], fullBoard: true }) : null;
   const symEm = (symLayout && baseEmpty) ? symEdgeMapFor(baseEmpty, symLayout) : null;
 
-  // Pick checkerboard-balanced interior void vertices for Inaba-style 2x2 / 2x3 merged Uchisoto rooms
+  // Pick checkerboard-balanced interior void vertices for strictly square merged Uchisoto rooms
+  // (disjoint 2x2 pairs on 8x8, plus optional 3x3 squares on >= 10x10 boards).
   const pickUchisotoVoids = () => {
     if (rows < 6 || cols < 6) return [];
-    const u = rand();
-    if (u < 0.22) return []; // pure 1x2 / 1x3 / L + 1x1 rooms
-    if (u < 0.60) {
-      // One 2x3 or 3x2 merged room (2 adjacent interior vertices -> always 1 light + 1 dark)
-      const horiz = rand() < 0.5;
-      const rMax = horiz ? rows - 2 : rows - 3;
-      const cMax = horiz ? cols - 3 : cols - 2;
-      if (rMax < 1 || cMax < 1) return [];
-      const r = 1 + Math.floor(rand() * rMax);
-      const c = 1 + Math.floor(rand() * cMax);
-      return horiz ? [{ r, c }, { r, c: c + 1 }] : [{ r, c }, { r: r + 1, c }];
-    }
-    // Two disjoint 2x2 merged rooms on opposite checkerboard parities (1 light + 1 dark)
     const lights = [], darks = [];
     for (let r = 1; r <= rows - 2; r++) {
       for (let c = 1; c <= cols - 2; c++) {
@@ -317,12 +305,32 @@ export function generateFullBoardPuzzle({
         else darks.push({ r, c });
       }
     }
-    for (let tries = 0; tries < 20; tries++) {
-      const a = lights[Math.floor(rand() * lights.length)];
-      const b = darks[Math.floor(rand() * darks.length)];
-      if (Math.abs(a.r - b.r) >= 2 || Math.abs(a.c - b.c) >= 2) return [a, b];
+    const disjoint2x2 = (pts, cand) => pts.every((p) => Math.abs(p.r - cand.r) >= 2 || Math.abs(p.c - cand.c) >= 2);
+
+    // Optional 3x3 square (2x2 block of 4 voids = 2 light + 2 dark) on larger boards (>= 10x10)
+    if (rows >= 10 && cols >= 10 && rand() < 0.30) {
+      const r = 1 + Math.floor(rand() * (rows - 3));
+      const c = 1 + Math.floor(rand() * (cols - 3));
+      return [{ r, c }, { r, c: c + 1 }, { r: r + 1, c }, { r: r + 1, c: c + 1 }];
     }
-    return [];
+
+    const picked = [];
+    const wantPairs = (rows >= 8 && cols >= 8 && rand() < 0.25) ? 2 : 1;
+    for (let pair = 0; pair < wantPairs; pair++) {
+      let found = false;
+      for (let tries = 0; tries < 30; tries++) {
+        const a = lights[Math.floor(rand() * lights.length)];
+        if (!disjoint2x2(picked, a)) continue;
+        const b = darks[Math.floor(rand() * darks.length)];
+        if (Math.abs(a.r - b.r) < 2 && Math.abs(a.c - b.c) < 2) continue;
+        if (!disjoint2x2(picked, b)) continue;
+        picked.push(a, b);
+        found = true;
+        break;
+      }
+      if (!found) break;
+    }
+    return picked;
   };
 
   for (let attempt = 0; attempt < maxAttempts && Date.now() < deadline; attempt++) {
@@ -477,140 +485,90 @@ export function generateFullBoardPuzzle({
         }
       }
 
-      // Group faces into Inaba-style rooms: locked 2D void rooms (2x2 / 2x3) + carved 1x2 / 1x3 / L / 1x1 rooms
+      // Lock void-backed square rooms (2x2 or 3x3) so no unlabeled voids remain; prune remaining 1x1 squares individually
       const usedFace = new Uint8Array(F);
-      const lockedRooms = []; // void-backed 2x2 / 2x3 rooms (never stripped so no unlabeled holes remain)
+      const lockedCells = [];
       const holeList = emptyFull.holeList || [];
       for (let hi = 0; hi < holeList.length; hi++) {
         const grp = holeList[hi];
         const s0 = sideOf[grp[0]];
         if (!s0) continue;
-        const cells = [];
         for (let i = 0; i < grp.length; i++) {
           const f = grp[i];
           usedFace[f] = 1;
-          cells.push({ r: (f / fc) | 0, c: f % fc, side: s0 === 1 ? 'I' : 'O' });
-        }
-        lockedRooms.push(cells);
-      }
-      // Mark faces adjacent to void holes so carved 1x2/L rooms stay cleanly separated from 2x2/2x3 rectangles
-      const nearHole = new Uint8Array(F);
-      const DIRS4 = [[-1, 0], [0, 1], [1, 0], [0, -1]];
-      for (let f = 0; f < F; f++) {
-        if (!usedFace[f]) continue;
-        const r = (f / fc) | 0, c = f % fc;
-        for (const [dr, dc] of DIRS4) {
-          const nr = r + dr, nc = c + dc;
-          if (nr >= 0 && nr < fr && nc >= 0 && nc < fc) nearHole[nr * fc + nc] = 1;
+          lockedCells.push({ r: (f / fc) | 0, c: f % fc, side: s0 === 1 ? 'I' : 'O' });
         }
       }
 
-      const freeRooms = [];
-      const order = [];
-      for (let f = 0; f < F; f++) if (!usedFace[f] && sideOf[f]) order.push(f);
-      shuffle(order, rand);
-      for (let oi = 0; oi < order.length; oi++) {
-        const f0 = order[oi];
-        if (usedFace[f0]) continue;
-        const s0 = sideOf[f0];
-        const wantSize = rand() < 0.35 ? 1 : (rand() < 0.72 ? 2 : 3);
-        const picked = [f0];
-        usedFace[f0] = 1;
-        while (picked.length < wantSize) {
-          const cands = [];
-          for (let pi = 0; pi < picked.length; pi++) {
-            const pf = picked[pi];
-            const pr = (pf / fc) | 0, pc = pf % fc;
-            for (const [dr, dc] of DIRS4) {
-              const nr = pr + dr, nc = pc + dc;
-              if (nr < 0 || nr >= fr || nc < 0 || nc >= fc) continue;
-              const nf = nr * fc + nc;
-              if (usedFace[nf] || sideOf[nf] !== s0) continue;
-              if (nearHole[nf] && nearHole[f0]) continue;
-              cands.push(nf);
-            }
-          }
-          if (!cands.length) break;
-          const nxt = cands[Math.floor(rand() * cands.length)];
-          usedFace[nxt] = 1;
-          picked.push(nxt);
+      const freeCells = [];
+      for (let f = 0; f < F; f++) {
+        if (!usedFace[f] && sideOf[f]) {
+          freeCells.push({ r: (f / fc) | 0, c: f % fc, side: sideOf[f] === 1 ? 'I' : 'O' });
         }
-        freeRooms.push(picked.map((f) => ({ r: (f / fc) | 0, c: f % fc, side: s0 === 1 ? 'I' : 'O' })));
       }
 
       const sortIo = (list) => list.slice().sort((a, b) => (a.r * fc + a.c) - (b.r * fc + b.c));
-      const flatten = (rooms) => {
-        const out = [];
-        for (let i = 0; i < lockedRooms.length; i++) for (const x of lockedRooms[i]) out.push(x);
-        for (let i = 0; i < rooms.length; i++) for (const x of rooms[i]) out.push(x);
-        return out;
-      };
+      const combine = (cells) => lockedCells.concat(cells);
 
-      let curRooms = shuffle(freeRooms, rand);
-      if (flatten(curRooms).length < 4) continue;
+      let curFree = shuffle(freeCells, rand);
+      if (lockedCells.length + curFree.length < 4) continue;
 
-      // Pass 0: propagation-only room pruning (skipped for Beginner so we don't drop into Medium faceShade)
+      // Pass 0: propagation-only pruning (skipped for Beginner so we don't drop into Medium faceShade)
       if (!beginnerOnly) {
-        for (let i = curRooms.length - 1; i >= 0 && Date.now() < deadline && curRooms.length > 2; i--) {
-          const trial = curRooms.slice(0, i).concat(curRooms.slice(i + 1));
-          if (solvedByPropagate(compileIO(flatten(trial)))) curRooms = trial;
+        for (let i = curFree.length - 1; i >= 0 && Date.now() < deadline; i--) {
+          const trial = curFree.slice(0, i).concat(curFree.slice(i + 1));
+          if (solvedByPropagate(compileIO(combine(trial)))) curFree = trial;
         }
       }
-      // Pass 1: sound human-rule room pruning
+      // Pass 1: sound human-rule pruning
       const fastUpto = beginnerOnly ? BEGINNER_UPTO : mediumOnly ? MEDIUM_UPTO : FIRST_LOOKAHEAD;
-      shuffle(curRooms, rand);
-      for (let i = curRooms.length - 1; i >= 0 && Date.now() < deadline && curRooms.length > 2; i--) {
-        const trial = curRooms.slice(0, i).concat(curRooms.slice(i + 1));
-        if (solvedByRules(compileIO(flatten(trial)), fastUpto).solved) curRooms = trial;
+      shuffle(curFree, rand);
+      for (let i = curFree.length - 1; i >= 0 && Date.now() < deadline; i--) {
+        const trial = curFree.slice(0, i).concat(curFree.slice(i + 1));
+        if (solvedByRules(compileIO(combine(trial)), fastUpto).solved) curFree = trial;
       }
-      // Pass 2: exact-search room pruning + binary search back to effectiveMaxTier
+      // Pass 2: exact-search pruning + binary search back to effectiveMaxTier
       let cachedRated = null;
       let skipPass2 = beginnerOnly;
       if (!skipPass2 && mediumOnly && Date.now() < deadline) {
-        const r1 = rate(compileIO(sortIo(flatten(curRooms))));
+        const r1 = rate(compileIO(sortIo(combine(curFree))));
         if (!r1.solved || TIERS.indexOf(r1.tier) >= 1) { cachedRated = r1; skipPass2 = true; }
       }
       if (!skipPass2 && Date.now() < deadline) {
-        shuffle(curRooms, rand);
+        shuffle(curFree, rand);
         const deepStrip = stripMode === 'deep' || wantUnsolved || targetTier === 'Hard' || targetTier === 'Expert';
-        const maxStrips = deepStrip ? curRooms.length : Math.max(2, Math.min(8, Math.ceil(curRooms.length * 0.45)));
+        const maxStrips = deepStrip ? curFree.length : Math.max(2, Math.min(8, Math.ceil(curFree.length * 0.45)));
         const removed = [];
-        for (let i = curRooms.length - 1; i >= 0 && Date.now() < deadline && curRooms.length > 2 && removed.length < maxStrips; i--) {
-          const trial = curRooms.slice(0, i).concat(curRooms.slice(i + 1));
-          const ex = solve(compileIO(flatten(trial)), { limit: 2, maxNodes: pruneNodeCap });
+        for (let i = curFree.length - 1; i >= 0 && Date.now() < deadline && removed.length < maxStrips; i--) {
+          const trial = curFree.slice(0, i).concat(curFree.slice(i + 1));
+          const ex = solve(compileIO(combine(trial)), { limit: 2, maxNodes: pruneNodeCap });
           if (ex.exceeded || ex.count !== 1) continue;
-          removed.push(curRooms[i]);
-          curRooms = trial;
+          removed.push(curFree[i]);
+          curFree = trial;
         }
-        const rated = rate(compileIO(sortIo(flatten(curRooms))));
+        const rated = rate(compileIO(sortIo(combine(curFree))));
         if (wantUnsolved || isWithin(rated)) {
           cachedRated = rated;
         } else if (removed.length > 0 && Date.now() < deadline) {
-          const base = curRooms;
+          const base = curFree;
           const { bestMid, bestRated: bestR } = binarySearchMaxWithin(
             removed.length,
             deadline,
-            (mid) => rate(compileIO(sortIo(flatten(base.concat(removed.slice(mid)))))),
+            (mid) => rate(compileIO(sortIo(combine(base.concat(removed.slice(mid)))))),
             isWithin,
           );
-          curRooms = base.concat(removed.slice(bestMid));
+          curFree = base.concat(removed.slice(bestMid));
           cachedRated = bestR;
         }
       }
 
       if (Date.now() >= deadline) break;
-      const current = sortIo(flatten(curRooms));
+      const current = sortIo(combine(curFree));
       if (!current.some((x) => x.side === 'I') || !current.some((x) => x.side === 'O')) continue;
 
       const P = compileIO(current);
-      // Require at least one multi-square merged room and keep every merged room compact (<= 6 squares, no sprawling blobs)
-      let hasMerged = false, tooBig = false;
-      for (let gi = 0; gi < P.inoutGroups.length; gi++) {
-        const len = P.inoutGroups[gi].faces.length;
-        if (len >= 2) hasMerged = true;
-        if (len > 6) { tooBig = true; break; }
-      }
-      if (!hasMerged || tooBig) continue;
+      // Require at least one void-backed square merged room (2x2 or 3x3) when board size supports it
+      if (rows >= 6 && cols >= 6 && !P.inoutGroups.some((g) => g.faces.length >= 4)) continue;
       const rated = cachedRated || rate(P);
       if (!rateMatchesTarget(rated, { wantUnsolved, allowUnsolved, maxTierIdx, targetTier })) continue;
 

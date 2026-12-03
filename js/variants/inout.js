@@ -65,14 +65,13 @@ export function isInoutEdge(P, x) {
   return Boolean(P.hasInout && P.inoutEdgeMask && P.inoutEdgeMask[x]);
 }
 
-/** Compile IN/OUT face clues onto compiled board `P`, grouping orthogonally adjacent same-side clues into merged rooms. */
+/** Compile IN/OUT face clues onto compiled board `P`. Only void-backed interior holes (e.g. 2x2 or 3x3 squares) whose faces share one side merge into a single room; adjacent 1x1 clues stay separate. */
 export function compileInout(P, raw) {
   const fr = P.rows - 1, fc = P.cols - 1, F = fr * fc;
   const cols = P.cols;
   const inoutAt = new Int16Array(F).fill(-1);
   const inoutSide = new Int8Array(F); // 0 none, 1 'I', 2 'O'
   const inoutEdgeMask = new Uint8Array(P.numEdges);
-  const inoutSeamEdge = new Uint8Array(P.numEdges);
   const inoutVoidMask = new Uint8Array(P.N);
   const inoutGroupOf = new Int16Array(F).fill(-1);
   const list = [];
@@ -108,62 +107,30 @@ export function compileInout(P, raw) {
     }
   }
 
-  // Detect interior seam edges between two adjacent same-side IN/OUT faces
-  let hasInoutSeams = false;
-  if (list.length > 0) {
-    for (let x = 0; x < P.numEdges; x++) {
-      if (P.edgeA[x] < 0) continue;
-      const i = x >> 1, r = (i / cols) | 0, c = i % cols;
-      let fA = -1, fB = -1;
-      if ((x & 1) === 0) {
-        if (r > 0 && r < fr) { fA = (r - 1) * fc + c; fB = r * fc + c; }
-      } else if (c > 0 && c < fc) {
-        fA = r * fc + (c - 1); fB = r * fc + c;
-      }
-      if (fA >= 0 && fB >= 0 && inoutSide[fA] > 0 && inoutSide[fA] === inoutSide[fB]) {
-        inoutSeamEdge[x] = 1;
-        hasInoutSeams = true;
-      }
-    }
-  }
-
-  // Detect interior void vertices completely enclosed by 4 same-side IN/OUT faces (2x2, 2x3, ... merged rooms)
-  if (P.hasVoids && list.length > 0) {
-    for (let r = 1; r < P.rows - 1; r++) {
-      for (let c = 1; c < cols - 1; c++) {
-        const u = r * cols + c;
-        if (!P.isVoid[u]) continue;
-        const s0 = inoutSide[(r - 1) * fc + (c - 1)];
-        if (s0 > 0
-          && inoutSide[(r - 1) * fc + c] === s0
-          && inoutSide[r * fc + (c - 1)] === s0
-          && inoutSide[r * fc + c] === s0) {
-          inoutVoidMask[u] = 1;
-        }
-      }
-    }
-  }
-
-  // Group orthogonally connected same-side IN/OUT faces into unified visual rooms
+  // Build visual label groups:
+  // 1) Void-backed interior holes whose faces all share one IN/OUT side become one merged room (e.g. 2x2 or 3x3 square).
+  // 2) Every other labeled face remains its own 1x1 square (never auto-merged with adjacent 1x1 faces).
   const groups = [];
-  if (list.length > 0) {
-    const q = new Int32Array(F);
-    for (let k = 0; k < list.length; k++) {
-      const f0 = list[k].f;
-      if (inoutGroupOf[f0] >= 0) continue;
+  if (P.hasVoids && P.holeList && list.length > 0) {
+    for (let hi = 0; hi < P.holeList.length; hi++) {
+      const grp = P.holeList[hi];
+      if (!grp.length) continue;
+      const s0 = inoutSide[grp[0]];
+      if (!s0) continue;
+      let allSame = true;
+      for (let i = 1; i < grp.length; i++) {
+        if (inoutSide[grp[i]] !== s0) { allSame = false; break; }
+      }
+      if (!allSame) continue;
       const gid = groups.length;
-      const code = inoutSide[f0];
-      const side = list[k].side;
-      let qh = 0, qt = 0;
-      inoutGroupOf[f0] = gid;
-      q[qt++] = f0;
-      const faces = [];
+      const side = s0 === 1 ? 'I' : 'O';
+      const faces = grp.slice();
       const indices = [];
       let minR = fr, maxR = -1, minC = fc, maxC = -1;
       let sumR = 0, sumC = 0;
-      while (qh < qt) {
-        const f = q[qh++];
-        faces.push(f);
+      for (let i = 0; i < faces.length; i++) {
+        const f = faces[i];
+        inoutGroupOf[f] = gid;
         indices.push(inoutAt[f]);
         const r = (f / fc) | 0, c = f % fc;
         if (r < minR) minR = r;
@@ -172,53 +139,32 @@ export function compileInout(P, raw) {
         if (c > maxC) maxC = c;
         sumR += r + 0.5;
         sumC += c + 0.5;
-        for (let d = 0; d < 4; d++) {
-          const nr = r + DR[d], nc = c + DC[d];
-          if (nr < 0 || nr >= fr || nc < 0 || nc >= fc) continue;
-          const nf = nr * fc + nc;
-          if (inoutGroupOf[nf] < 0 && inoutSide[nf] === code) {
-            inoutGroupOf[nf] = gid;
-            q[qt++] = nf;
+      }
+      // Mark every interior void vertex enclosed by faces of this merged room
+      for (let vr = Math.max(1, minR + 1); vr <= Math.min(P.rows - 2, maxR); vr++) {
+        for (let vc = Math.max(1, minC + 1); vc <= Math.min(cols - 2, maxC); vc++) {
+          const u = vr * cols + vc;
+          if (!P.isVoid[u]) continue;
+          if (inoutGroupOf[(vr - 1) * fc + (vc - 1)] === gid
+            && inoutGroupOf[(vr - 1) * fc + vc] === gid
+            && inoutGroupOf[vr * fc + (vc - 1)] === gid
+            && inoutGroupOf[vr * fc + vc] === gid) {
+            inoutVoidMask[u] = 1;
           }
         }
       }
-      // Choose an unobstructed visual center (cx, cy) in grid units
-      let cx, cy;
       const isRect = faces.length === (maxR - minR + 1) * (maxC - minC + 1);
-      let rectCenterOk = isRect;
-      if (rectCenterOk && (maxR - minR) >= 1 && (maxC - minC) >= 1) {
-        for (let vr = minR + 1; vr <= maxR && rectCenterOk; vr++) {
-          for (let vc = minC + 1; vc <= maxC; vc++) {
-            if (!inoutVoidMask[vr * cols + vc]) { rectCenterOk = false; break; }
-          }
-        }
-      }
-      if (rectCenterOk) {
-        cx = (minC + maxC + 1) / 2;
-        cy = (minR + maxR + 1) / 2;
-      } else {
-        const avgC = sumC / faces.length;
-        const avgR = sumR / faces.length;
-        let bestScore = Infinity;
-        cx = (faces[0] % fc) + 0.5;
-        cy = ((faces[0] / fc) | 0) + 0.5;
-        const consider = (x, y, bonus) => {
-          const sc = (x - avgC) * (x - avgC) + (y - avgR) * (y - avgR) + bonus;
-          if (sc < bestScore) { bestScore = sc; cx = x; cy = y; }
-        };
-        for (let i = 0; i < faces.length; i++) {
-          const f = faces[i];
-          const r = (f / fc) | 0, c = f % fc;
-          consider(c + 0.5, r + 0.5, 0);
-          if (c + 1 < fc && inoutGroupOf[f + 1] === gid) consider(c + 1, r + 0.5, -0.02);
-          if (r + 1 < fr && inoutGroupOf[f + fc] === gid) consider(c + 0.5, r + 1, -0.02);
-          if (r + 1 < fr && c + 1 < fc && inoutVoidMask[(r + 1) * cols + (c + 1)]) {
-            consider(c + 1, r + 1, -0.06);
-          }
-        }
-      }
+      const cx = isRect ? (minC + maxC + 1) / 2 : sumC / faces.length;
+      const cy = isRect ? (minR + maxR + 1) / 2 : sumR / faces.length;
       groups.push({ id: gid, side, faces, indices, cx, cy });
     }
+  }
+  for (let k = 0; k < list.length; k++) {
+    const io = list[k];
+    if (inoutGroupOf[io.f] >= 0) continue;
+    const gid = groups.length;
+    inoutGroupOf[io.f] = gid;
+    groups.push({ id: gid, side: io.side, faces: [io.f], indices: [k], cx: io.c + 0.5, cy: io.r + 0.5 });
   }
 
   P.inout = list;
@@ -226,8 +172,6 @@ export function compileInout(P, raw) {
   P.inoutAt = inoutAt;
   P.inoutSide = inoutSide;
   P.inoutEdgeMask = inoutEdgeMask;
-  P.inoutSeamEdge = inoutSeamEdge;
-  P.hasInoutSeams = hasInoutSeams;
   P.inoutVoidMask = inoutVoidMask;
   P.inoutGroups = groups;
   P.inoutGroupOf = inoutGroupOf;
@@ -569,7 +513,7 @@ export function inoutStates(P, marks) {
   return states;
 }
 
-/** Auto-X helper: cross out outer border edges of OUT squares (interior same-side seams are already merged). */
+/** Auto-X helper: cross out outer border edges of OUT squares and shared edges between adjacent same-side squares. */
 export function autoXInout(P, w, add) {
   if (!P.hasInout) return;
   const fr = P.rows - 1, fc = P.cols - 1;
@@ -578,14 +522,19 @@ export function autoXInout(P, w, add) {
   const list = P.inout;
   for (let k = 0; k < list.length; k++) {
     const io = list[k];
-    if (io.side !== 'O') continue;
     const f4 = io.f * 4;
     for (let d = 0; d < 4; d++) {
       const x = fe[f4 + d];
       if (x < 0 || w[x] === 1) continue;
       const nr = io.r + DR[d], nc = io.c + DC[d];
       const isExt = nr < 0 || nr >= fr || nc < 0 || nc >= fc || (faceExt && faceExt[nr * fc + nc]);
-      if (isExt) add(x);
+      if (isExt) {
+        if (io.side === 'O') add(x);
+      } else {
+        const nf = nr * fc + nc;
+        const ni = P.inoutAt[nf];
+        if (ni >= 0 && list[ni].side === io.side) add(x);
+      }
     }
   }
 }

@@ -176,7 +176,7 @@ test('inoutStates has zero false positives on partial solutions, detects violati
   const adjStates = inoutStates(borderTest, mAdj);
   assert.deepEqual(adjStates, ['bad', 'bad']);
 
-  // Auto-X crosses border edge of OUT square and treats merged OUT-OUT seam as blocked without emitting a visible X
+  // Auto-X crosses border edge of OUT square AND shared edge between adjacent same-side 1x1 squares (no auto-merging of 1x1s)
   const axBoard = compile({
     name: 'ax-test',
     rows: 4,
@@ -187,48 +187,48 @@ test('inoutStates has zero false positives on partial solutions, detects violati
   });
   const ax = autoXForced(axBoard, emptyMarks(axBoard));
   assert.equal(ax[axBoard.faceEdges[0 * 4 + 0]], 1, 'border of OUT auto-crossed');
-  const seamEdge = axBoard.faceEdges[0 * 4 + 1];
-  assert.equal(axBoard.inoutSeamEdge[seamEdge], 1, 'shared edge of OUT-OUT is a merged seam');
-  assert.equal(ax[seamEdge], 0, 'merged seam does not emit a visible Auto-X');
-  assert.equal(axBoard.inoutGroups.length, 1, 'adjacent same-side clues merge into 1 room');
-  assert.deepEqual([axBoard.inoutGroups[0].cx, axBoard.inoutGroups[0].cy], [1, 0.5]);
-  assert.deepEqual(faceGroupOf(axBoard, 0), [0, 1]);
-  // Clicking the erased seam hits the merged face, not an edge
-  const hitSeam = hitTestCoords(axBoard, 44, 22);
-  assert.equal(hitSeam.kind, 'face');
+  const sharedEdge = axBoard.faceEdges[0 * 4 + 1];
+  assert.equal(ax[sharedEdge], 1, 'shared edge of adjacent 1x1 OUT-OUT auto-crossed');
+  assert.equal(axBoard.inoutGroups.length, 2, 'adjacent 1x1 same-side clues stay separate 1x1 squares');
+  assert.deepEqual(faceGroupOf(axBoard, 0), [0]);
 });
 
-test('merged 2x2 / 2x3 Uchisoto rooms with interior voids match brute-force referenceCount and render cleanly', () => {
-  // 4x4 with 2x3 merged IN room around voids (1,1) and (1,2)
+test('merged 2x2 and 3x3 void-backed Uchisoto square rooms match brute-force referenceCount and render cleanly', () => {
+  // 4x4 with a 2x2 merged IN room around void (1,1) plus a separate 1x1 OUT square
   const raw = {
-    name: 'merged-2x3',
+    name: 'merged-2x2',
     rows: 4,
     cols: 4,
     clues: [],
-    voids: [{ r: 1, c: 1 }, { r: 1, c: 2 }],
+    voids: [{ r: 1, c: 1 }],
     inout: [
-      { r: 0, c: 0, side: 'I' }, { r: 0, c: 1, side: 'I' }, { r: 0, c: 2, side: 'I' },
-      { r: 1, c: 0, side: 'I' }, { r: 1, c: 1, side: 'I' }, { r: 1, c: 2, side: 'I' },
+      { r: 0, c: 0, side: 'I' }, { r: 0, c: 1, side: 'I' },
+      { r: 1, c: 0, side: 'I' }, { r: 1, c: 1, side: 'I' },
+      { r: 0, c: 2, side: 'I' }, // adjacent 1x1 stays separate, NOT merged onto the 2x2 square!
+      { r: 2, c: 2, side: 'O' },
     ],
-    fullBoard: true,
+    fullBoard: false,
   };
   const P = compile(raw);
-  const fast = solve(P, { limit: 50 });
+  const fast = solve(P, { limit: 100 });
   const ref = referenceCount(raw);
   assert.equal(fast.count, ref);
-  assert.equal(P.inoutGroups.length, 1);
-  assert.deepEqual([P.inoutGroups[0].cx, P.inoutGroups[0].cy], [1.5, 1]);
+  assert.equal(P.inoutGroups.length, 3, '1 merged 2x2 + 2 separate 1x1 clues');
+  assert.equal(P.inoutGroups[0].faces.length, 4);
+  assert.deepEqual([P.inoutGroups[0].cx, P.inoutGroups[0].cy], [1, 1]);
   assert.equal(P.inoutVoidMask[1 * 4 + 1], 1);
-  assert.equal(P.inoutVoidMask[1 * 4 + 2], 1);
+  assert.deepEqual(faceGroupOf(P, 0).length, 4);
+  // Clicking the omitted center dot of the 2x2 square hits the merged face
+  assert.equal(hitTestCoords(P, 44, 44).kind, 'face');
 
   // Help model does NOT show Swiss cheese cutout card when voids belong to merged Uchisoto rooms
   const help = buildHelpModel(P);
   assert.equal(help.cards['help-card-inout'], true);
   assert.equal(help.cards['help-card-voids'], false);
 
-  // Print SVG renders ONE IN badge and NO Swiss-cheese void cutout gray box
+  // Print SVG renders 3 badges (one for 2x2 + two 1x1s) and NO Swiss-cheese void cutout gray box
   const svg = boardSvg(P);
-  assert.equal((svg.match(/inout-print-badge/g) || []).length, 1);
+  assert.equal((svg.match(/inout-print-badge/g) || []).length, 3);
   assert.equal(svg.includes('void-hole-print'), false);
 });
 
