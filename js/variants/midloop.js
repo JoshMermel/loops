@@ -111,7 +111,6 @@ export function isMidloopEdge(P, x) {
  */
 export function compileMidloop(P, raw) {
   const { rows, cols, N, numEdges, isVoid, clueAt, edgeA, givenE } = P;
-  const isTri = P.grid === 'tri';
   const rawMid = Array.isArray(raw.midloop) ? raw.midloop : [];
   const midloop = [];
   let midloopAtCell = null;
@@ -127,13 +126,13 @@ export function compileMidloop(P, raw) {
 
     rawMid.forEach((md, k) => {
       const { r, c, dir } = md;
-      const isTriEdge = isTri && (dir === '0' || dir === '1' || dir === '2');
-      if (dir !== 'C' && !isTriEdge && (isTri || (dir !== 'H' && dir !== 'V'))) {
+      if (dir !== 'C' && dir !== 'H' && dir !== 'V') {
         throw new Error(`bad midloop dir "${dir}" at ${r},${c}`);
       }
-      if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || c < 0 || r >= rows || c >= cols
-        || (!isTri && dir === 'H' && c >= cols - 1)
-        || (!isTri && dir === 'V' && r >= rows - 1)) {
+      if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || c < 0
+        || (dir === 'C' ? (r >= rows || c >= cols)
+          : dir === 'H' ? (r >= rows || c >= cols - 1)
+          : (r >= rows - 1 || c >= cols))) {
         throw new Error(`midloop dot out of bounds at ${r},${c},${dir}`);
       }
       if (dir === 'C') {
@@ -145,16 +144,6 @@ export function compileMidloop(P, raw) {
         midloop.push({ r, c, dir: 'C', cell, edge: -1, a: cell, b: cell, axis: -1 });
         midloopByRow[r].push(k);
         midloopByCol[c].push(k);
-      } else if (isTriEdge) {
-        const ax = Number(dir);
-        const a = r * cols + c;
-        const edge = 3 * a + ax;
-        const b = P.nb[a * 6 + ax];
-        if (b < 0 || edgeA[edge] < 0) throw new Error(`midloop edge dot out of bounds/void at ${r},${c},${dir}`);
-        if (givenE && givenE[edge] === E_OFF) throw new Error(`midloop edge dot on given wall at ${r},${c},${dir}`);
-        if (midloopAtEdge[edge] >= 0) throw new Error(`duplicate midloop edge dot at ${r},${c},${dir}`);
-        midloopAtEdge[edge] = k;
-        midloop.push({ r, c, dir, cell: -1, edge, a, b, axis: ax });
       } else if (dir === 'H') {
         const a = r * cols + c, b = a + 1, edge = 2 * a;
         if (edgeA[edge] < 0) throw new Error(`midloop edge dot touches void at ${r},${c},H`);
@@ -190,7 +179,7 @@ export function serializeMidloop(p, parts) {
 
 /** Parse a `MC` | `MH` | `MV` CSV clue token. Returns true if consumed. */
 export function parseMidloopToken(r, c, tag, acc) {
-  if (tag === 'MC' || tag === 'MH' || tag === 'MV' || tag === 'M0' || tag === 'M1' || tag === 'M2') {
+  if (tag === 'MC' || tag === 'MH' || tag === 'MV') {
     acc.midloop.push({ r, c, dir: tag[1] });
     return true;
   }
@@ -235,38 +224,27 @@ export function rotateMidloopCW(P) {
 
 // ------------------------------------------------------------ Zero-allocation core ray helpers
 
-function axisDirs(isTri, axis) {
-  return isTri ? [axis + 3, axis] : [AXIS_NEG[axis], AXIS_POS[axis]];
-}
-
-/** True if vertex `u` has at least one non-axis edge ON along `axis`. */
-function hasPerpOnAt(ed, e, u, deg, dNeg, dPos) {
-  const base = u * deg;
-  for (let d = 0; d < deg; d++) {
-    if (d === dNeg || d === dPos) continue;
-    const x = ed[base + d];
-    if (x >= 0 && e[x] === E_ON) return true;
-  }
-  return false;
+/** True if vertex `u` has at least one perpendicular edge ON along `axis`. */
+function hasPerpOnAt(ed, e, u, p0, p1) {
+  const x0 = ed[u * 4 + p0], x1 = ed[u * 4 + p1];
+  return (x0 >= 0 && e[x0] === E_ON) || (x1 >= 0 && e[x1] === E_ON);
 }
 
 /**
- * True if vertex `u` can serve as a turn endpoint along `axis`:
- * must NOT already have 2+ non-axis edges ON (would force degree >= 3),
- * and must have at least one non-axis edge available (on-board, not OFF, neighbor not OFF).
+ * True if vertex `u` can serve as a 90° turn endpoint along `axis`:
+ * must NOT already have BOTH perpendicular edges ON (would force degree 3),
+ * and must have at least one perpendicular edge available (on-board, not OFF, neighbor not OFF).
  */
-function canTurnAt(ed, nb, e, cell, clue, u, deg, dNeg, dPos) {
+function canTurnAt(ed, nb, e, cell, clue, u, p0, p1) {
   if (clue && clue[u] === WHITE) return false;
-  const base = u * deg;
-  let nonOn = 0, nonAvail = 0;
-  for (let d = 0; d < deg; d++) {
-    if (d === dNeg || d === dPos) continue;
-    const x = ed[base + d];
-    if (x < 0) continue;
-    if (e[x] === E_ON) nonOn++;
-    if (e[x] !== E_OFF && (!cell || cell[nb[base + d]] !== OFF)) nonAvail++;
-  }
-  return nonOn < 2 && nonAvail > 0;
+  const u4 = u * 4;
+  const x0 = ed[u4 + p0], x1 = ed[u4 + p1];
+  const on0 = x0 >= 0 && e[x0] === E_ON;
+  const on1 = x1 >= 0 && e[x1] === E_ON;
+  if (on0 && on1) return false;
+  const ok0 = x0 >= 0 && e[x0] !== E_OFF && (!cell || cell[nb[u4 + p0]] !== OFF);
+  const ok1 = x1 >= 0 && e[x1] !== E_OFF && (!cell || cell[nb[u4 + p1]] !== OFF);
+  return ok0 || ok1;
 }
 
 /**
@@ -275,12 +253,12 @@ function canTurnAt(ed, nb, e, cell, clue, u, deg, dNeg, dPos) {
  * If `stopAtFirst` is true, returns `1` immediately upon finding the first valid `k` (fast contradiction / live-state check).
  */
 function scanMidloopAxis(P, st, m, axis, negE, posE, negC, posC, stopAtFirst = false) {
-  const { ed, nb, midloopAtCell, midloopAtEdge, deg = 4 } = P;
-  const isTri = P.grid === 'tri';
+  const { ed, nb, midloopAtCell, midloopAtEdge } = P;
   const e = st.e;
   const cell = st.cell;
   const clue = P.clueCells && P.clueCells.length ? (st.clue || P.clue) : null;
-  const [dNeg, dPos] = axisDirs(isTri, axis);
+  const dNeg = AXIS_NEG[axis], dPos = AXIS_POS[axis];
+  const p0 = AXIS_PERP0[axis], p1 = AXIS_PERP1[axis];
   const isC = m.dir === 'C';
   const kMin = isC ? 1 : 0;
 
@@ -288,7 +266,7 @@ function scanMidloopAxis(P, st, m, axis, negE, posE, negC, posC, stopAtFirst = f
   if (!isC) {
     if (e[m.edge] === E_OFF) return 0;
     if (midloopAtCell && (midloopAtCell[m.a] >= 0 || midloopAtCell[m.b] >= 0)) return 0;
-  } else if (hasPerpOnAt(ed, e, m.a, deg, dNeg, dPos)) {
+  } else if (hasPerpOnAt(ed, e, m.a, p0, p1)) {
     return 0;
   }
 
@@ -300,13 +278,13 @@ function scanMidloopAxis(P, st, m, axis, negE, posE, negC, posC, stopAtFirst = f
   // Test k = 0 for edge dots before tracing step 1 (a Black circle cannot turn after a length-1 run)
   if (kMin === 0) {
     const blackBlocked = clue && (clue[curN] === BLACK || clue[curP] === BLACK);
-    const nextN = ed[curN * deg + dNeg];
-    const nextP = ed[curP * deg + dPos];
+    const nextN = ed[curN * 4 + dNeg];
+    const nextP = ed[curP * 4 + dPos];
     const forcedN = nextN >= 0 && (e[nextN] === E_ON || (midloopAtEdge && midloopAtEdge[nextN] >= 0));
     const forcedP = nextP >= 0 && (e[nextP] === E_ON || (midloopAtEdge && midloopAtEdge[nextP] >= 0));
     if (!blackBlocked && !forcedN && !forcedP
-      && canTurnAt(ed, nb, e, cell, clue, curN, deg, dNeg, dPos)
-      && canTurnAt(ed, nb, e, cell, clue, curP, deg, dNeg, dPos)) {
+      && canTurnAt(ed, nb, e, cell, clue, curN, p0, p1)
+      && canTurnAt(ed, nb, e, cell, clue, curP, p0, p1)) {
       if (stopAtFirst) return 1;
       validCount = 1;
       minK = 0;
@@ -316,16 +294,16 @@ function scanMidloopAxis(P, st, m, axis, negE, posE, negC, posC, stopAtFirst = f
   for (let j = 1; ; j++) {
     // Extending to step j makes curN and curP strict interior vertices of the straight run (no perp ON, no Black circle)
     if ((!isC || j > 1) && (
-      hasPerpOnAt(ed, e, curN, deg, dNeg, dPos) || hasPerpOnAt(ed, e, curP, deg, dNeg, dPos)
+      hasPerpOnAt(ed, e, curN, p0, p1) || hasPerpOnAt(ed, e, curP, p0, p1)
       || (clue && (clue[curN] === BLACK || clue[curP] === BLACK))
     )) break;
-    const ne = ed[curN * deg + dNeg];
-    const pe = ed[curP * deg + dPos];
+    const ne = ed[curN * 4 + dNeg];
+    const pe = ed[curP * 4 + dPos];
     if (ne < 0 || pe < 0) break;
     if (e[ne] === E_OFF || e[pe] === E_OFF) break;
     if (midloopAtEdge && (midloopAtEdge[ne] >= 0 || midloopAtEdge[pe] >= 0)) break;
-    const nn = nb[curN * deg + dNeg];
-    const np = nb[curP * deg + dPos];
+    const nn = nb[curN * 4 + dNeg];
+    const np = nb[curP * 4 + dPos];
     if (cell && (cell[nn] === OFF || cell[np] === OFF)) break;
     if (midloopAtCell && (midloopAtCell[nn] >= 0 || midloopAtCell[np] >= 0)) break;
 
@@ -333,13 +311,13 @@ function scanMidloopAxis(P, st, m, axis, negE, posE, negC, posC, stopAtFirst = f
     curN = nn;
     curP = np;
 
-    const nextN = ed[curN * deg + dNeg];
-    const nextP = ed[curP * deg + dPos];
+    const nextN = ed[curN * 4 + dNeg];
+    const nextP = ed[curP * 4 + dPos];
     const forcedN = nextN >= 0 && (e[nextN] === E_ON || (midloopAtEdge && midloopAtEdge[nextN] >= 0));
     const forcedP = nextP >= 0 && (e[nextP] === E_ON || (midloopAtEdge && midloopAtEdge[nextP] >= 0));
     if (!forcedN && !forcedP
-      && canTurnAt(ed, nb, e, cell, clue, curN, deg, dNeg, dPos)
-      && canTurnAt(ed, nb, e, cell, clue, curP, deg, dNeg, dPos)) {
+      && canTurnAt(ed, nb, e, cell, clue, curN, p0, p1)
+      && canTurnAt(ed, nb, e, cell, clue, curP, p0, p1)) {
       if (stopAtFirst) return 1;
       if (validCount === 0) minK = j;
       validCount++;
@@ -359,40 +337,35 @@ export function hasValidMidloopK(P, st, m, axis) {
  */
 export function firstUnsatisfiedMidloop(P, edges) {
   if (!P.hasMidloop) return -1;
-  const { ed, nb, midloop, deg = 4 } = P;
-  const isTri = P.grid === 'tri';
-  const numAxes = isTri ? 3 : 2;
+  const { ed, nb, midloop } = P;
   for (let k = 0; k < midloop.length; k++) {
     const m = midloop[k];
     let axis = m.axis;
     if (m.dir === 'C') {
-      const iBase = m.cell * deg;
-      let matchAx = -1, matchCnt = 0;
-      for (let ax = 0; ax < numAxes; ax++) {
-        const [dNeg, dPos] = axisDirs(isTri, ax);
-        const en = ed[iBase + dNeg], ep = ed[iBase + dPos];
-        if (en >= 0 && ep >= 0 && edges[en] === E_ON && edges[ep] === E_ON) { matchAx = ax; matchCnt++; }
-      }
-      if (matchCnt !== 1) return k;
-      axis = matchAx;
+      const i4 = m.cell * 4;
+      const u = ed[i4], r = ed[i4 + 1], dn = ed[i4 + 2], l = ed[i4 + 3];
+      const vert = u >= 0 && dn >= 0 && edges[u] === E_ON && edges[dn] === E_ON;
+      const horiz = r >= 0 && l >= 0 && edges[r] === E_ON && edges[l] === E_ON;
+      if (vert === horiz) return k;
+      axis = vert ? 0 : 1;
     } else if (edges[m.edge] !== E_ON) {
       return k;
     }
-    const [dNeg, dPos] = axisDirs(isTri, axis);
+    const dNeg = AXIS_NEG[axis], dPos = AXIS_POS[axis];
     let lenN = 0, cur = m.a;
     while (true) {
-      const x = ed[cur * deg + dNeg];
+      const x = ed[cur * 4 + dNeg];
       if (x < 0 || edges[x] !== E_ON) break;
       lenN++;
-      cur = nb[cur * deg + dNeg];
+      cur = nb[cur * 4 + dNeg];
     }
     let lenP = 0;
     cur = m.b;
     while (true) {
-      const x = ed[cur * deg + dPos];
+      const x = ed[cur * 4 + dPos];
       if (x < 0 || edges[x] !== E_ON) break;
       lenP++;
-      cur = nb[cur * deg + dPos];
+      cur = nb[cur * 4 + dPos];
     }
     if (lenN !== lenP || (m.dir === 'C' && lenN < 1)) return k;
   }
@@ -424,9 +397,7 @@ export function firstUnsatisfiedMidloopOnClose(P, st, closingEdge) {
  */
 export function propagateMidloopDot(P, st, k, setEdge, setCell) {
   const m = P.midloop[k];
-  const { ed, deg = 4 } = P;
-  const isTri = P.grid === 'tri';
-  const numAxes = isTri ? 3 : 2;
+  const { ed } = P;
   ensureRayScratch(P.rows > P.cols ? P.rows : P.cols);
 
   let packed = 0;
@@ -439,36 +410,20 @@ export function propagateMidloopDot(P, st, k, setEdge, setCell) {
     if (packed === 0) return false;
   } else {
     if (!setCell(m.cell, LOOP)) return false;
-    let validAx = -1, validCnt = 0, validPacked = 0;
-    for (let ax = 0; ax < numAxes; ax++) {
-      const nE = ax === 0 ? mlNegE : mlNegE2;
-      const pE = ax === 0 ? mlPosE : mlPosE2;
-      const nC = ax === 0 ? mlNegC : mlNegC2;
-      const pC = ax === 0 ? mlPosC : mlPosC2;
-      const pk = scanMidloopAxis(P, st, m, ax, nE, pE, nC, pC, false);
-      if (pk !== 0) {
-        validCnt++;
-        if (validCnt === 1) {
-          validAx = ax; validPacked = pk;
-          negE = nE; posE = pE; negC = nC; posC = pC;
-        }
-      }
+    const pV = scanMidloopAxis(P, st, m, 0, mlNegE, mlPosE, mlNegC, mlPosC, false);
+    const pH = scanMidloopAxis(P, st, m, 1, mlNegE2, mlPosE2, mlNegC2, mlPosC2, false);
+    if (pV === 0 && pH === 0) return false;
+    if (pV !== 0 && pH !== 0) return true; // orientation still undecided
+    if (pV !== 0) {
+      packed = pV; axis = 0;
+    } else {
+      packed = pH; axis = 1;
+      negE = mlNegE2; posE = mlPosE2; negC = mlNegC2; posC = mlPosC2;
     }
-    if (validCnt === 0) return false;
-    if (validCnt > 1) return true; // orientation still undecided
-    if (validAx > 1) {
-      validPacked = scanMidloopAxis(P, st, m, validAx, mlNegE, mlPosE, mlNegC, mlPosC, false);
-      negE = mlNegE; posE = mlPosE; negC = mlNegC; posC = mlPosC;
-    }
-    packed = validPacked;
-    axis = validAx;
-    const [dNeg, dPos] = axisDirs(isTri, axis);
-    const base = m.cell * deg;
-    for (let d = 0; d < deg; d++) {
-      if (d === dNeg || d === dPos) continue;
-      const pe = ed[base + d];
-      if (pe >= 0 && !setEdge(pe, E_OFF)) return false;
-    }
+    const p0e = ed[m.cell * 4 + AXIS_PERP0[axis]];
+    const p1e = ed[m.cell * 4 + AXIS_PERP1[axis]];
+    if (p0e >= 0 && !setEdge(p0e, E_OFF)) return false;
+    if (p1e >= 0 && !setEdge(p1e, E_OFF)) return false;
   }
 
   const validCount = packed >>> 16;
@@ -478,9 +433,8 @@ export function propagateMidloopDot(P, st, k, setEdge, setCell) {
     if (!setEdge(posE[j], E_ON)) return false;
   }
   if (validCount === 1) {
-    const [dNeg, dPos] = axisDirs(isTri, axis);
-    const capN = ed[negC[minK] * deg + dNeg];
-    const capP = ed[posC[minK] * deg + dPos];
+    const capN = ed[negC[minK] * 4 + AXIS_NEG[axis]];
+    const capP = ed[posC[minK] * 4 + AXIS_POS[axis]];
     if (capN >= 0 && !setEdge(capN, E_OFF)) return false;
     if (capP >= 0 && !setEdge(capP, E_OFF)) return false;
   }
@@ -496,18 +450,12 @@ export function propagateMidloopDot(P, st, k, setEdge, setCell) {
  */
 export function autoXMidloop(P, w, add) {
   if (!P.hasMidloop) return false;
-  const { ed, nb, midloop, deg = 4 } = P;
-  const isTri = P.grid === 'tri';
-  const numAxes = isTri ? 3 : 2;
+  const { ed, nb, midloop } = P;
   let changed = false;
-  const hasPerp = (cell, dNeg, dPos) => {
-    const base = cell * deg;
-    for (let d = 0; d < deg; d++) {
-      if (d === dNeg || d === dPos) continue;
-      const p = ed[base + d];
-      if (p >= 0 && w[p] === 1) return true;
-    }
-    return false;
+  const hasPerp = (cell, axis) => {
+    const p0 = ed[cell * 4 + AXIS_PERP0[axis]];
+    const p1 = ed[cell * 4 + AXIS_PERP1[axis]];
+    return (p0 >= 0 && w[p0] === 1) || (p1 >= 0 && w[p1] === 1);
   };
   for (let k = 0; k < midloop.length; k++) {
     const m = midloop[k];
@@ -518,48 +466,47 @@ export function autoXMidloop(P, w, add) {
       startNeg = m.a;
       startPos = m.b;
     } else {
-      const base = m.cell * deg;
-      let onAx = -1, onAxCnt = 0, bothOn = false;
-      for (let ax = 0; ax < numAxes; ax++) {
-        const [dNeg, dPos] = axisDirs(isTri, ax);
-        const en = ed[base + dNeg], ep = ed[base + dPos];
-        const nOn = en >= 0 && w[en] === 1;
-        const pOn = ep >= 0 && w[ep] === 1;
-        if (nOn || pOn) { onAx = ax; onAxCnt++; bothOn = nOn && pOn; }
-      }
-      if (onAxCnt === 1) {
-        const [dNeg, dPos] = axisDirs(isTri, onAx);
-        for (let d = 0; d < deg; d++) {
-          if (d === dNeg || d === dPos) continue;
-          const x = ed[base + d];
-          if (x >= 0 && w[x] !== 1 && add(x)) changed = true;
-        }
-        if (bothOn) { axis = onAx; startNeg = m.cell; startPos = m.cell; }
+      const i4 = m.cell * 4;
+      const u = ed[i4], r = ed[i4 + 1], dn = ed[i4 + 2], l = ed[i4 + 3];
+      const uOn = u >= 0 && w[u] === 1;
+      const dOn = dn >= 0 && w[dn] === 1;
+      const rOn = r >= 0 && w[r] === 1;
+      const lOn = l >= 0 && w[l] === 1;
+      const vOn = uOn || dOn;
+      const hOn = rOn || lOn;
+      if (vOn && !hOn) {
+        if (r >= 0 && w[r] !== 1 && add(r)) changed = true;
+        if (l >= 0 && w[l] !== 1 && add(l)) changed = true;
+        if (uOn && dOn) { axis = 0; startNeg = m.cell; startPos = m.cell; }
+      } else if (hOn && !vOn) {
+        if (u >= 0 && w[u] !== 1 && add(u)) changed = true;
+        if (dn >= 0 && w[dn] !== 1 && add(dn)) changed = true;
+        if (lOn && rOn) { axis = 1; startNeg = m.cell; startPos = m.cell; }
       }
     }
     if (axis < 0) continue;
 
-    const [dNeg, dPos] = axisDirs(isTri, axis);
+    const dNeg = AXIS_NEG[axis], dPos = AXIS_POS[axis];
     let lenNeg = 0, tipNeg = startNeg;
     while (true) {
-      const x = ed[tipNeg * deg + dNeg];
+      const x = ed[tipNeg * 4 + dNeg];
       if (x < 0 || w[x] !== 1) break;
       lenNeg++;
-      tipNeg = nb[tipNeg * deg + dNeg];
+      tipNeg = nb[tipNeg * 4 + dNeg];
     }
     let lenPos = 0, tipPos = startPos;
     while (true) {
-      const x = ed[tipPos * deg + dPos];
+      const x = ed[tipPos * 4 + dPos];
       if (x < 0 || w[x] !== 1) break;
       lenPos++;
-      tipPos = nb[tipPos * deg + dPos];
+      tipPos = nb[tipPos * 4 + dPos];
     }
     if (lenNeg !== lenPos) continue;
 
-    const nextNeg = ed[tipNeg * deg + dNeg];
-    const nextPos = ed[tipPos * deg + dPos];
-    const negStopped = nextNeg < 0 || w[nextNeg] === 2 || hasPerp(tipNeg, dNeg, dPos);
-    const posStopped = nextPos < 0 || w[nextPos] === 2 || hasPerp(tipPos, dNeg, dPos);
+    const nextNeg = ed[tipNeg * 4 + dNeg];
+    const nextPos = ed[tipPos * 4 + dPos];
+    const negStopped = nextNeg < 0 || w[nextNeg] === 2 || hasPerp(tipNeg, axis);
+    const posStopped = nextPos < 0 || w[nextPos] === 2 || hasPerp(tipPos, axis);
     if (negStopped && nextPos >= 0 && w[nextPos] !== 1 && add(nextPos)) changed = true;
     if (posStopped && nextNeg >= 0 && w[nextNeg] !== 1 && add(nextNeg)) changed = true;
   }
@@ -573,14 +520,12 @@ export function autoXMidloop(P, w, add) {
 export function midloopStates(P, marks) {
   if (!P.hasMidloop) return [];
   const fakeSt = { e: marks.edges, cell: null };
-  const numAxes = P.grid === 'tri' ? 3 : 2;
   return P.midloop.map((m) => {
     if (m.dir !== 'C') {
       if (marks.edges[m.edge] === E_OFF) return 'bad';
       return hasValidMidloopK(P, fakeSt, m, m.axis) ? '' : 'bad';
     }
-    for (let ax = 0; ax < numAxes; ax++) if (hasValidMidloopK(P, fakeSt, m, ax)) return '';
-    return 'bad';
+    return (hasValidMidloopK(P, fakeSt, m, 0) || hasValidMidloopK(P, fakeSt, m, 1)) ? '' : 'bad';
   });
 }
 
@@ -614,10 +559,10 @@ function sideBlockedDist(P, st, start, dir, axis, checkStartPerp) {
   const { ed, nb, midloopAtCell, midloopAtEdge } = P;
   const e = st.e, cell = st.cell;
   const clue = P.clueCells && P.clueCells.length ? (st.clue || P.clue) : null;
-  const dNeg = AXIS_NEG[axis], dPos = AXIS_POS[axis];
+  const p0 = AXIS_PERP0[axis], p1 = AXIS_PERP1[axis];
   let cur = start;
   for (let d = 0; ; d++) {
-    if ((d > 0 || checkStartPerp) && (hasPerpOnAt(ed, e, cur, 4, dNeg, dPos) || (clue && clue[cur] === BLACK))) return d;
+    if ((d > 0 || checkStartPerp) && (hasPerpOnAt(ed, e, cur, p0, p1) || (clue && clue[cur] === BLACK))) return d;
     const x = ed[cur * 4 + dir];
     if (x < 0 || e[x] === E_OFF) return d;
     // A collinear edge dot at edge d+1 prevents stopping at distance d (would merge runs), so max stop is d-1
@@ -633,8 +578,8 @@ function sideBlockedDist(P, st, start, dir, axis, checkStartPerp) {
 function localAxisOk(P, st, i, axis) {
   const { ed, nb, midloopAtCell, midloopAtEdge } = P;
   const e = st.e, cell = st.cell;
+  if (hasPerpOnAt(ed, e, i, AXIS_PERP0[axis], AXIS_PERP1[axis])) return false;
   const d0 = AXIS_NEG[axis], d1 = AXIS_POS[axis];
-  if (hasPerpOnAt(ed, e, i, 4, d0, d1)) return false;
   const x0 = ed[i * 4 + d0];
   if (x0 < 0 || e[x0] === E_OFF || (midloopAtEdge && midloopAtEdge[x0] >= 0)) return false;
   const j0 = nb[i * 4 + d0];
@@ -774,7 +719,7 @@ function findMidEdgeDot(P, st) {
 
 /** Rule 2 (Beginner, weight 3): a vertex Mid-loop dot blocked on one axis goes straight along the other. */
 function findMidVertexAxis(P, st) {
-  if (!P.hasMidloop || (P.grid && P.grid !== 'square')) return [];
+  if (!P.hasMidloop) return [];
   const out = [];
   for (let k = 0; k < P.midloop.length; k++) {
     const h = checkMidVertexAxis(P, st, k);
@@ -785,7 +730,7 @@ function findMidVertexAxis(P, st) {
 
 /** Rule 3 (Beginner, weight 4): symmetric arm extension. */
 function findMidSymExtend(P, st) {
-  if (!P.hasMidloop || (P.grid && P.grid !== 'square')) return [];
+  if (!P.hasMidloop) return [];
   const out = [];
   for (let k = 0; k < P.midloop.length; k++) {
     const h = checkMidSymExtend(P, st, k);
@@ -796,7 +741,7 @@ function findMidSymExtend(P, st) {
 
 /** Rule 4 (Beginner, weight 5): symmetric turn cap. */
 function findMidSymCap(P, st) {
-  if (!P.hasMidloop || (P.grid && P.grid !== 'square')) return [];
+  if (!P.hasMidloop) return [];
   const out = [];
   for (let k = 0; k < P.midloop.length; k++) {
     const h = checkMidSymCap(P, st, k);
@@ -856,7 +801,7 @@ function checkMidLengthForce(P, st, k) {
  * eliminating impossible stop lengths forces a larger minimum extension or a unique cap.
  */
 function findMidLengthForce(P, st) {
-  if (!P.hasMidloop || (P.grid && P.grid !== 'square')) return [];
+  if (!P.hasMidloop) return [];
   const out = [];
   for (let k = 0; k < P.midloop.length; k++) {
     const h = checkMidLengthForce(P, st, k);
@@ -897,7 +842,7 @@ function checkMidVertexParity(P, st, k) {
  * one axis has zero feasible symmetric half-lengths must run along the other axis.
  */
 function findMidVertexParity(P, st) {
-  if (!P.hasMidloop || (P.grid && P.grid !== 'square')) return [];
+  if (!P.hasMidloop) return [];
   const out = [];
   for (let k = 0; k < P.midloop.length; k++) {
     const h = checkMidVertexParity(P, st, k);
@@ -911,7 +856,7 @@ function findMidVertexParity(P, st) {
  * keeps `runHypothesis` in sync with `propagateMidloopDot` so Mid-loop lookaheads don't fall through to `tryEdge`.
  */
 export function findMediumMidloopStep(P, st, tryEmit, scopeMids = null) {
-  if (!P.hasMidloop || (P.grid && P.grid !== 'square')) return null;
+  if (!P.hasMidloop) return null;
   const len = scopeMids ? scopeMids.length : P.midloop.length;
   for (let i = 0; i < len; i++) {
     const k = scopeMids ? scopeMids[i] : i;
@@ -932,7 +877,7 @@ export function findMediumMidloopStep(P, st, tryEmit, scopeMids = null) {
  * ablation never skips later hits or later rules.
  */
 export function findEasyMidloopStep(P, st, tryEmit, scopeMids = null) {
-  if (!P.hasMidloop || (P.grid && P.grid !== 'square')) return null;
+  if (!P.hasMidloop) return null;
   const len = scopeMids ? scopeMids.length : P.midloop.length;
   for (let i = 0; i < len; i++) {
     const k = scopeMids ? scopeMids[i] : i;
@@ -1203,14 +1148,12 @@ export const midloopVariant = {
   auditLabel: 'Mid-loop dots',
   auditSeed: 45678,
   auditRaw(raw, { allVoids, seenCircles, givenWalls }) {
-    const isTri = raw.grid === 'tri';
     const seenM = new Set();
     for (const md of raw.midloop || []) {
-      const isTriEdge = isTri && (md.dir === '0' || md.dir === '1' || md.dir === '2');
-      if (md.dir !== 'C' && !isTriEdge && (isTri || (md.dir !== 'H' && md.dir !== 'V'))) return `bad midloop dir "${md.dir}"`;
-      if (md.r < 0 || md.c < 0 || md.r >= raw.rows || md.c >= raw.cols
-        || (!isTri && md.dir === 'H' && md.c >= raw.cols - 1)
-        || (!isTri && md.dir === 'V' && md.r >= raw.rows - 1)) {
+      if (md.dir !== 'C' && md.dir !== 'H' && md.dir !== 'V') return `bad midloop dir "${md.dir}"`;
+      if (md.r < 0 || md.c < 0 || (md.dir === 'C' ? (md.r >= raw.rows || md.c >= raw.cols)
+        : md.dir === 'H' ? (md.r >= raw.rows || md.c >= raw.cols - 1)
+        : (md.r >= raw.rows - 1 || md.c >= raw.cols))) {
         return 'midloop dot outside the board';
       }
       const mk = `${md.r}:${md.c}:${md.dir}`;
@@ -1236,8 +1179,8 @@ export const midloopVariant = {
     const rMid = S * 0.165;
     for (let k = 0; k < P.midloop.length; k++) {
       const md = P.midloop[k];
-      const mx = P.vx ? vx((P.vx[md.a] + P.vx[md.b]) / 2) : (md.dir === 'H' ? vx(md.c) + S / 2 : vx(md.c));
-      const my = P.vy ? vy((P.vy[md.a] + P.vy[md.b]) / 2) : (md.dir === 'V' ? vy(md.r) + S / 2 : vy(md.r));
+      const mx = md.dir === 'H' ? vx(md.c) + S / 2 : vx(md.c);
+      const my = md.dir === 'V' ? vy(md.r) + S / 2 : vy(md.r);
       const st = states[k] === 'bad' && show.has(`m${k}`) ? ' bad' : '';
       g += `<circle class="midloop-dot${st}" cx="${mx}" cy="${my}" r="${rMid}"/>`;
     }
@@ -1246,8 +1189,8 @@ export const midloopVariant = {
   renderPrint(P, { INK }) {
     let g = '';
     for (const md of P.midloop) {
-      const mx = P.vx ? (P.vx[md.a] + P.vx[md.b]) / 2 : (md.dir === 'H' ? md.c + 0.5 : md.c);
-      const my = P.vy ? (P.vy[md.a] + P.vy[md.b]) / 2 : (md.dir === 'V' ? md.r + 0.5 : md.r);
+      const mx = md.dir === 'H' ? md.c + 0.5 : md.c;
+      const my = md.dir === 'V' ? md.r + 0.5 : md.r;
       g += `<circle class="midloop-halo" cx="${mx}" cy="${my}" r="0.20" fill="#fff"/>`;
       g += `<circle class="midloop-dot" cx="${mx}" cy="${my}" r="0.155" fill="${INK}"/>`;
       g += `<circle class="midloop-core" cx="${mx}" cy="${my}" r="0.07" fill="#fff"/>`;
@@ -1257,8 +1200,8 @@ export const midloopVariant = {
   renderDoc(P, { S, vx, vy }) {
     let g = '';
     for (const md of P.midloop) {
-      const mx = P.vx ? vx((P.vx[md.a] + P.vx[md.b]) / 2) : (md.dir === 'H' ? vx(md.c) + S / 2 : vx(md.c));
-      const my = P.vy ? vy((P.vy[md.a] + P.vy[md.b]) / 2) : (md.dir === 'V' ? vy(md.r) + S / 2 : vy(md.r));
+      const mx = md.dir === 'H' ? vx(md.c) + S / 2 : vx(md.c);
+      const my = md.dir === 'V' ? vy(md.r) + S / 2 : vy(md.r);
       g += `<circle cx="${mx}" cy="${my}" r="${S * 0.165}" fill="#0d9488" stroke="#ffffff" stroke-width="2"/>`;
     }
     return g;

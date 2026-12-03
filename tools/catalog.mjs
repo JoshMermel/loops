@@ -105,7 +105,6 @@ export const MANIFEST_META = {
             '10×16': { icon: '📏', blurb: 'Tall magazine-page 10×16-square boards across all four difficulties.' },
           },
         },
-        Bonus: { icon: '🎁', blurb: 'Hexagonal Corral tasting book.' },
       },
     },
     {
@@ -467,16 +466,6 @@ addMultiTierBook({
   blurb: 'Visit every dot while keeping every IN room inside the loop and every OUT room outside.',
   pools: [{ group: 'uchisoto', pool: 'full_uchisoto_8x8', cols: 8, rows: 8, style: 'full-uchisoto', needs: [52, 204, 204, 52], budgetSec: 180, perPuzzleMs: 12000 }],
 });
-addMultiTierBook({
-  id: 'simple-hex-3x4', name: 'Hexagonal (3×4)', label: '⬡ Hexagonal (3×4)', group: 'Simple Loop', tiers: '24,0,0,0',
-  blurb: 'Tasting book: visit every remaining vertex on a hexagonal lattice.',
-  pools: [{ group: 'hex-tri', pool: 'simple_hex_3x4', cols: 4, rows: 3, style: 'hex-simple', needs: [26, 0, 0, 0], budgetSec: 60, perPuzzleMs: 12000 }],
-});
-addMultiTierBook({
-  id: 'simple-tri-5x5', name: 'Triangular (5×5)', label: '△ Triangular (5×5)', group: 'Simple Loop', tiers: '4,8,8,4',
-  blurb: 'Tasting book: visit every remaining vertex on a triangular lattice.',
-  pools: [{ group: 'hex-tri', pool: 'simple_tri_5x5', cols: 5, rows: 5, style: 'tri-simple', needs: [5, 10, 10, 5], budgetSec: 120, perPuzzleMs: 12000 }],
-});
 
 // ============================================================ Myopia Classic & Bonus
 
@@ -517,11 +506,6 @@ for (const [id, name, label, blurb, pools, extra = {}] of [
 ]) {
   addMultiTierBook({ id, name, label, group: 'Myopia', sub: 'Bonus', tiers: '50,200,200,50', blurb, pools, ...extra });
 }
-addMultiTierBook({
-  id: 'myopia-hex-4x4', name: 'Myopia — Hexagonal', label: '⬡ Hexagonal (4×4)', group: 'Myopia', sub: 'Bonus', tiers: '4,8,8,4',
-  blurb: 'Myopia 6-way closest-segment arrows on a hexagonal grid.',
-  pools: [{ group: 'hex-tri', pool: 'myopia_hex_4x4', cols: 4, rows: 4, style: 'hex-myopia', needs: [5, 10, 10, 5], budgetSec: 120, perPuzzleMs: 12000 }],
-});
 
 // ---- Masyu Swiss cheese & Bonus
 for (const [id, name, label, blurb, bands, poolSpec] of [
@@ -680,16 +664,6 @@ addMultiTierBook({
   blurb: 'Pure Slitherlink where every single numbered square is a 3.',
   pools: [{ group: 'variants-token', pool: 'slither_all3_8x8', cols: 8, rows: 8, style: 'slither-all3', needs: [52, 204, 204, 52], budgetSec: 300, perPuzzleMs: 12000 }],
 });
-addMultiTierBook({
-  id: 'slither-hex-4x4', name: 'Slitherlink — Hexagonal', label: '⬡ Hexagonal (4×4)', group: 'Slitherlink', sub: 'Bonus', tiers: '4,8,8,4',
-  blurb: 'Tasting book: Slitherlink on a 4×4 honeycomb of 6-sided faces (0–5).',
-  pools: [{ group: 'hex-tri', pool: 'slither_hex_4x4', cols: 4, rows: 4, style: 'hex-slither', needs: [5, 10, 10, 5], budgetSec: 120, perPuzzleMs: 12000 }],
-});
-addMultiTierBook({
-  id: 'slither-tri-5x5', name: 'Slitherlink — Triangular', label: '△ Triangular (5×5)', group: 'Slitherlink', sub: 'Bonus', tiers: '4,8,8,4',
-  blurb: 'Tasting book: Slitherlink on a 5×5 triangular lattice of 3-sided faces (0–2).',
-  pools: [{ group: 'hex-tri', pool: 'slither_tri_5x5', cols: 5, rows: 5, style: 'tri-slither', needs: [5, 10, 10, 8], budgetSec: 120, perPuzzleMs: 12000 }],
-});
 
 // ============================================================ Mid-loop Classic & Bonus
 
@@ -741,11 +715,6 @@ addMultiTierBook({
     { group: 'midloop-bonus', pool: 'midloop_sym_mirror_9x9', cols: 9, rows: 9, style: 'midloop', layout: 'mirror', needs: [18, 68, 68, 18], budgetSec: 240, perPuzzleMs: 15000 },
     { group: 'midloop-bonus', pool: 'midloop_sym_transpose_9x9', cols: 9, rows: 9, style: 'midloop', layout: 'transpose', needs: [18, 68, 68, 18], budgetSec: 240, perPuzzleMs: 15000 },
   ],
-});
-addMultiTierBook({
-  id: 'midloop-tri-5x5', name: 'Mid-loop — Triangular', label: '△ Triangular (5×5)', group: 'Mid-loop', sub: 'Bonus', tiers: '4,8,8,4',
-  blurb: 'Mid-loop midpoint dots along the 3 straight lattice axes of a triangular grid.',
-  pools: [{ group: 'hex-tri', pool: 'midloop_tri_5x5', cols: 5, rows: 5, style: 'tri-midloop', needs: [5, 10, 10, 5], budgetSec: 120, perPuzzleMs: 12000 }],
 });
 
 // ============================================================ Castle Wall Classic & Bonus
@@ -803,11 +772,6 @@ addMultiTierBook({
     { group: 'castle-bonus', pool: 'castle_sym_transpose_9x9', cols: 9, rows: 9, style: 'castle', layout: 'transpose', needs: [18, 68, 68, 18], budgetSec: 240, perPuzzleMs: 15000 },
   ],
 });
-addMultiTierBook({
-  id: 'castle-tri-5x5', name: 'Castle Wall — Triangular', label: '△ Triangular (5×5)', group: 'Castle Wall', sub: 'Bonus', tiers: '4,8,8,4',
-  blurb: 'Castle Wall blocks and 6-way arrows on a triangular grid.',
-  pools: [{ group: 'hex-tri', pool: 'castle_tri_5x5', cols: 5, rows: 5, style: 'tri-castle', needs: [5, 10, 10, 5], budgetSec: 120, perPuzzleMs: 12000 }],
-});
 
 // ============================================================ Corral Classic
 
@@ -828,11 +792,6 @@ addClassicFamily({
     { slug: '12x12', dimLabel: '12×12', pool: 'corral_13x13', cols: 13, rows: 13, fillGroup: 'corral-classic', budgetSec: 1500, perPuzzleMs: 25000 },
     { slug: '10x16', dimLabel: '10×16', pool: 'corral_11x17', cols: 11, rows: 17, fillGroup: 'corral-classic', budgetSec: 1800, perPuzzleMs: 30000 },
   ],
-});
-addMultiTierBook({
-  id: 'corral-hex-5x5', name: 'Corral — Hexagonal', label: '⬡ Hexagonal (5×5)', group: 'Corral', sub: 'Bonus', tiers: '12,12,0,0',
-  blurb: 'Corral 6-way sightline counts on a hexagonal grid.',
-  pools: [{ group: 'hex-tri', pool: 'corral_hex_5x5', cols: 5, rows: 5, style: 'hex-corral', needs: [13, 13, 0, 0], budgetSec: 120, perPuzzleMs: 12000 }],
 });
 
 // ============================================================ Hybrids (27 books)

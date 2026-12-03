@@ -175,7 +175,6 @@ export function easyContradiction(P, st, scope = null) {
   const grays = !st.hasGray ? null : P.grays.filter((i) => clue[i] === GRAY);
 
   // 1. Cell degree / OFF consistency
-  const deg = P.deg || 4;
   if (scope) {
     const sc = scope.cells;
     for (let k = 0; k < sc.length; k++) {
@@ -183,9 +182,8 @@ export function easyContradiction(P, st, scope = null) {
       const s = cell[i];
       if (s === OFF) {
         if (clue[i] !== NONE) return { kind: 'clueOff', cell: i };
-        const iBase = i * deg;
-        for (let d = 0; d < deg; d++) {
-          const x = ed[iBase + d];
+        for (let d = 0; d < 4; d++) {
+          const x = ed[i * 4 + d];
           if (x >= 0 && e[x] === E_ON) return { kind: 'offLine', cell: i, edge: x };
         }
         continue;
@@ -205,12 +203,11 @@ export function easyContradiction(P, st, scope = null) {
     for (let i = 0; i < N; i++) {
       const s = cell[i];
       const on = onc[i];
-      const iBase = i * deg;
       if (s === OFF) {
         if (clue[i] !== NONE) return { kind: 'clueOff', cell: i };
         if (on > 0) {
-          for (let d = 0; d < deg; d++) {
-            const x = ed[iBase + d];
+          for (let d = 0; d < 4; d++) {
+            const x = ed[i * 4 + d];
             if (x >= 0 && e[x] === E_ON) return { kind: 'offLine', cell: i, edge: x };
           }
         }
@@ -218,13 +215,14 @@ export function easyContradiction(P, st, scope = null) {
       }
       if (on > 2) return { kind: 'threeLines', cell: i };
       if (s === LOOP || on > 0) {
+        const i4 = i * 4;
         let av = 0;
-        for (let d = 0; d < deg; d++) {
-          const x = ed[iBase + d];
+        for (let d = 0; d < 4; d++) {
+          const x = ed[i4 + d];
           if (x < 0) continue;
           const ev = e[x];
           if (ev === E_OFF) continue;
-          const j = nb[iBase + d];
+          const j = nb[i4 + d];
           if (cell[j] === OFF) continue;
           if (ev !== E_ON && onc[j] >= 2) continue;
           av++;
@@ -347,28 +345,20 @@ export function easyContradiction(P, st, scope = null) {
         const a = edgeA[ex], b = edgeB[ex];
         let prev = b, cur = a;
         for (let hop = 0; hop <= N; hop++) {
+          const c4 = cur * 4;
           let nxt = -1;
-          if (deg === 4) {
-            const c4 = cur * 4;
-            let y = ed[c4];
-            if (y >= 0 && e[y] === E_ON && nb[c4] !== prev) nxt = nb[c4];
+          let y = ed[c4];
+          if (y >= 0 && e[y] === E_ON && nb[c4] !== prev) nxt = nb[c4];
+          else {
+            y = ed[c4 + 1];
+            if (y >= 0 && e[y] === E_ON && nb[c4 + 1] !== prev) nxt = nb[c4 + 1];
             else {
-              y = ed[c4 + 1];
-              if (y >= 0 && e[y] === E_ON && nb[c4 + 1] !== prev) nxt = nb[c4 + 1];
+              y = ed[c4 + 2];
+              if (y >= 0 && e[y] === E_ON && nb[c4 + 2] !== prev) nxt = nb[c4 + 2];
               else {
-                y = ed[c4 + 2];
-                if (y >= 0 && e[y] === E_ON && nb[c4 + 2] !== prev) nxt = nb[c4 + 2];
-                else {
-                  y = ed[c4 + 3];
-                  if (y >= 0 && e[y] === E_ON && nb[c4 + 3] !== prev) nxt = nb[c4 + 3];
-                }
+                y = ed[c4 + 3];
+                if (y >= 0 && e[y] === E_ON && nb[c4 + 3] !== prev) nxt = nb[c4 + 3];
               }
-            }
-          } else {
-            const cBase = cur * deg;
-            for (let d = 0; d < deg; d++) {
-              const y = ed[cBase + d];
-              if (y >= 0 && e[y] === E_ON && nb[cBase + d] !== prev) { nxt = nb[cBase + d]; break; }
             }
           }
           if (nxt < 0) break;
@@ -399,12 +389,12 @@ export function easyContradiction(P, st, scope = null) {
       if (cell[i] === LOOP && find(i) !== cyc) return { kind: 'earlyClose', cell: i };
     }
     if (P.hasSlither && !isSlitherSatisfied(P, e)) {
-      const fe = P.faceEdges, mfs = P.maxFaceSize || 4, fs = P.faceSize;
+      const fe = P.faceEdges;
       for (let si = 0; si < P.slither.length; si++) {
         const sc = P.slither[si];
-        const fSz = fs ? fs[sc.f] : 4, fBase = sc.f * mfs;
+        const f4 = sc.f * 4;
         let on = 0;
-        for (let d = 0; d < fSz; d++) if (fe[fBase + d] >= 0 && e[fe[fBase + d]] === E_ON) on++;
+        for (let d = 0; d < 4; d++) if (fe[f4 + d] >= 0 && e[fe[f4 + d]] === E_ON) on++;
         if (on !== sc.n) return { kind: 'earlyClose', face: sc.f, n: sc.n };
       }
     }
@@ -469,15 +459,14 @@ function runBookkeeping(P, st, seedCells = null, onTouch = null) {
     for (let i = 0; i < N; i++) push(i);
   }
 
-  const deg = P.deg || 4;
   let ok = true;
   while (head < tail) {
     const i = bkQueue[head++];
     bkInQ[i] = 0;
     if (!ok) continue;
-    const base = i * deg;
+    const base = i * 4;
     if (cell[i] === OFF) {
-      for (let d = 0; d < deg; d++) {
+      for (let d = 0; d < 4; d++) {
         const x = ed[base + d];
         if (x < 0) continue;
         if (e[x] === E_ON) { ok = false; break; }
@@ -491,7 +480,7 @@ function runBookkeeping(P, st, seedCells = null, onTouch = null) {
       continue;
     }
     let on = 0, unk = 0;
-    for (let d = 0; d < deg; d++) {
+    for (let d = 0; d < 4; d++) {
       const x = ed[base + d];
       if (x < 0) continue;
       if (e[x] === E_ON) {
@@ -514,7 +503,7 @@ function runBookkeeping(P, st, seedCells = null, onTouch = null) {
         st.clue[i] = straight ? WHITE : BLACK;
       }
       if (unk > 0) {
-        for (let d = 0; d < deg; d++) {
+        for (let d = 0; d < 4; d++) {
           const x = ed[base + d];
           if (x >= 0 && e[x] === E_UNKNOWN) {
             e[x] = E_OFF;
@@ -917,21 +906,11 @@ function runHypothesis(P, baseState, edge, val, {
     dirtyFaceAdded = true;
   };
   const markCellFaces = (c) => {
-    if (!P.grid || P.grid === 'square') {
-      const r = (c / cols) | 0, col = c - r * cols;
-      if (r > 0 && col > 0) markFace((r - 1) * fc + (col - 1));
-      if (r > 0 && col < fc) markFace((r - 1) * fc + col);
-      if (r < fr && col > 0) markFace(r * fc + (col - 1));
-      if (r < fr && col < fc) markFace(r * fc + col);
-    } else {
-      const deg = P.deg || 4, b = c * deg;
-      for (let d = 0; d < deg; d++) {
-        const x = P.ed[b + d];
-        if (x < 0) continue;
-        if (P.edgeFaceA[x] >= 0) markFace(P.edgeFaceA[x]);
-        if (P.edgeFaceB[x] >= 0) markFace(P.edgeFaceB[x]);
-      }
-    }
+    const r = (c / cols) | 0, col = c - r * cols;
+    if (r > 0 && col > 0) markFace((r - 1) * fc + (col - 1));
+    if (r > 0 && col < fc) markFace((r - 1) * fc + col);
+    if (r < fr && col > 0) markFace(r * fc + (col - 1));
+    if (r < fr && col < fc) markFace(r * fc + col);
   };
   const markCellMids = (c) => {
     const r = (c / cols) | 0, col = c - r * cols;
@@ -961,11 +940,10 @@ function runHypothesis(P, baseState, edge, val, {
     if (hasCastle) markCellCastles(i);
     if (hasCorral) markCellCorrals(i);
     markCell(i);
-    const deg = P.deg || 4;
-    const b = i * deg;
-    for (let d = 0; d < deg; d++) {
+    const b = i * 4;
+    for (let d = 0; d < 4; d++) {
       markCell(P.nb[b + d]);
-      if (P.step2) markCell(P.step2[b + d]);
+      markCell(P.step2[b + d]);
     }
   };
   const sortScope = () => {

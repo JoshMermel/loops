@@ -82,13 +82,11 @@ export function contradiction(P, st, skipEasy = false) {
 
 function findEdgesOffCellOff(P, st) {
   const out = [];
-  const deg = P.deg || 4;
   for (let i = 0; i < P.N; i++) {
     if (st.cell[i] !== OFF) continue;
     const sets = [];
-    const iBase = i * deg;
-    for (let d = 0; d < deg; d++) {
-      const x = P.ed[iBase + d];
+    for (let d = 0; d < 4; d++) {
+      const x = P.ed[i * 4 + d];
       if (x >= 0 && st.e[x] === E_UNKNOWN) sets.push(['e', x, E_OFF]);
     }
     if (sets.length) out.push({ sets, info: { cell: i } });
@@ -111,13 +109,11 @@ function findEdgeEnds(P, st) {
 
 function findFullCell(P, st) {
   const out = [];
-  const deg = P.deg || 4;
   for (let i = 0; i < P.N; i++) {
     if (onCount(P, st, i) !== 2) continue;
     const sets = [];
-    const iBase = i * deg;
-    for (let d = 0; d < deg; d++) {
-      const x = P.ed[iBase + d];
+    for (let d = 0; d < 4; d++) {
+      const x = P.ed[i * 4 + d];
       if (x >= 0 && st.e[x] === E_UNKNOWN) sets.push(['e', x, E_OFF]);
     }
     if (sets.length) out.push({ sets, info: { cell: i } });
@@ -127,13 +123,11 @@ function findFullCell(P, st) {
 
 function findIsolatedCellOff(P, st) {
   const out = [];
-  const deg = P.deg || 4;
   for (let i = 0; i < P.N; i++) {
     if (st.cell[i] !== UNKNOWN) continue;
     let hasOpen = false;
-    const iBase = i * deg;
-    for (let d = 0; d < deg; d++) {
-      const x = P.ed[iBase + d];
+    for (let d = 0; d < 4; d++) {
+      const x = P.ed[i * 4 + d];
       if (x >= 0 && st.e[x] !== E_OFF) { hasOpen = true; break; }
     }
     if (!hasOpen) out.push({ sets: [['c', i, OFF]], info: { cell: i } });
@@ -349,14 +343,12 @@ function findWhiteMustTurn(P, st) {
 
 function findDeadEnd(P, st) {
   const out = [];
-  const deg = P.deg || 4;
   for (let i = 0; i < P.N; i++) {
     if (st.cell[i] !== UNKNOWN) continue;
     if (availCount(P, st, i) < 2) {
       const edgeSets = [];
-      const iBase = i * deg;
-      for (let d = 0; d < deg; d++) {
-        const x = P.ed[iBase + d];
+      for (let d = 0; d < 4; d++) {
+        const x = P.ed[i * 4 + d];
         if (x >= 0 && st.e[x] === E_UNKNOWN) edgeSets.push(['e', x, E_OFF]);
       }
       if (edgeSets.length) out.push({ sets: [['c', i, OFF], ...edgeSets], info: { cell: i } });
@@ -367,18 +359,18 @@ function findDeadEnd(P, st) {
 
 function findForcedExits(P, st) {
   const out = [];
-  const { N, ed, nb, deg = 4 } = P;
+  const { N, ed, nb } = P;
   const { cell, e } = st;
   for (let i = 0; i < N; i++) {
     if (cell[i] !== LOOP) continue;
-    const iBase = i * deg;
+    const i4 = i * 4;
     let on = 0, uCnt = 0, u0 = -1, u1 = -1;
-    for (let d = 0; d < deg; d++) {
-      const x = ed[iBase + d];
+    for (let d = 0; d < 4; d++) {
+      const x = ed[i4 + d];
       if (x < 0) continue;
       const ev = e[x];
       if (ev === E_ON) on++;
-      else if (ev === E_UNKNOWN && cell[nb[iBase + d]] !== OFF) {
+      else if (ev === E_UNKNOWN && cell[nb[i4 + d]] !== OFF) {
         if (uCnt === 0) u0 = x;
         else if (uCnt === 1) u1 = x;
         uCnt++;
@@ -470,14 +462,12 @@ function findSamePathExits(P, st, opts) {
   const { find, size, loopCount, cycleRoot } = onComponents(P, st, opts);
   if (cycleRoot >= 0) return [];
   const out = [];
-  const deg = P.deg || 4;
   for (let i = 0; i < P.N; i++) {
     if (st.cell[i] !== LOOP || onCount(P, st, i) !== 0) continue;
     const exits = [];
-    const iBase = i * deg;
-    for (let d = 0; d < deg; d++) {
-      const x = P.ed[iBase + d];
-      if (x >= 0 && st.e[x] === E_UNKNOWN && st.cell[P.nb[iBase + d]] !== OFF) exits.push([x, P.nb[iBase + d]]);
+    for (let d = 0; d < 4; d++) {
+      const x = P.ed[i * 4 + d];
+      if (x >= 0 && st.e[x] === E_UNKNOWN && st.cell[P.nb[i * 4 + d]] !== OFF) exits.push([x, P.nb[i * 4 + d]]);
     }
     if (exits.length !== 3) continue;
     for (const [p, q, r] of [[0, 1, 2], [0, 2, 1], [1, 2, 0]]) {
@@ -515,14 +505,12 @@ function findClosingCell(P, st, opts) {
   const { find, size, loopCount, cycleRoot } = onComponents(P, st, opts);
   if (cycleRoot >= 0) return [];
   const out = [];
-  const deg = P.deg || 4;
   for (let i = 0; i < P.N; i++) {
     if (st.cell[i] !== UNKNOWN) continue;
     const exits = [];
-    const iBase = i * deg;
-    for (let d = 0; d < deg; d++) {
-      const x = P.ed[iBase + d];
-      if (x >= 0 && st.e[x] === E_UNKNOWN && st.cell[P.nb[iBase + d]] !== OFF) exits.push([x, P.nb[iBase + d]]);
+    for (let d = 0; d < 4; d++) {
+      const x = P.ed[i * 4 + d];
+      if (x >= 0 && st.e[x] === E_UNKNOWN && st.cell[P.nb[i * 4 + d]] !== OFF) exits.push([x, P.nb[i * 4 + d]]);
     }
     if (exits.length !== 2) continue;
     const ra = find(exits[0][1]), rb = find(exits[1][1]);
@@ -912,14 +900,12 @@ function findCorridorNoEarlyClose(P, st, opts) {
   if (cycleRoot >= 0) return [];
   const isCorr = new Uint8Array(P.N);
   const exitsOf = new Array(P.N);
-  const deg = P.deg || 4;
   for (let i = 0; i < P.N; i++) {
     if (st.cell[i] !== UNKNOWN || onCount(P, st, i) !== 0) continue;
     const ex = [];
-    const iBase = i * deg;
-    for (let d = 0; d < deg; d++) {
-      const x = P.ed[iBase + d];
-      if (x >= 0 && st.e[x] === E_UNKNOWN && st.cell[P.nb[iBase + d]] !== OFF) ex.push([x, P.nb[iBase + d]]);
+    for (let d = 0; d < 4; d++) {
+      const x = P.ed[i * 4 + d];
+      if (x >= 0 && st.e[x] === E_UNKNOWN && st.cell[P.nb[i * 4 + d]] !== OFF) ex.push([x, P.nb[i * 4 + d]]);
     }
     if (ex.length === 2) { isCorr[i] = 1; exitsOf[i] = ex; }
   }
@@ -1000,11 +986,9 @@ function findTwoEndsJoin(P, st, opts) {
     const uFar = farEnd(u, ru), vFar = farEnd(v, rv);
     if (uFar < 0 || vFar < 0) continue;
     // If there is an undecided edge directly between uFar and vFar (and outside g), it cannot be ON
-    const deg = P.deg || 4;
-    const uBase = uFar * deg;
-    for (let d = 0; d < deg; d++) {
-      if (P.nb[uBase + d] === vFar) {
-        const x = P.ed[uBase + d];
+    for (let d = 0; d < 4; d++) {
+      if (P.nb[uFar * 4 + d] === vFar) {
+        const x = P.ed[uFar * 4 + d];
         if (x >= 0 && st.e[x] === E_UNKNOWN && !(inArea.has(uFar) && inArea.has(vFar))) {
           out.push({ sets: [['e', x, E_OFF]], info: { edge: x, u, v, uFar, vFar, area: g.cells } });
         }
@@ -1113,7 +1097,7 @@ function findParity(smallOnly) {
  *      or `-kD` (all dark exits ON, all light exits OFF).
  */
 function computeAllChecker(P, st) {
-  if (!P.fullBoard || P.bipartite === false) return [];
+  if (!P.fullBoard) return [];
   const { rows, cols, N, numEdges, ed, nb, edgeA, edgeB } = P;
   if (checkerImbalance(P, st) !== null) return [];
   const onc = new Int8Array(N);
@@ -1256,7 +1240,6 @@ let cpHOn = new Int16Array(0);
 let cpHUnk = new Int16Array(0);
 
 function findCrossingParity(P, st) {
-  if (P.grid && P.grid !== 'square') return [];
   const { rows, cols, ed } = P;
   const W = cols + 1, H = rows + 1;
   const vSize = rows * W, hSize = cols * H;
@@ -1614,97 +1597,57 @@ function runFreeBookkeeping(P, st, bookkeeping = null, limit = 6) {
       if (!inQ[j]) { inQ[j] = 1; q[qTail] = j; qTail = (qTail + 1) & qMask; }
     };
 
-    const deg = P.deg || 4;
     const processCell = (i, trackSolve) => {
+      const b = i * 4;
+      const x0 = ed[b], x1 = ed[b + 1], x2 = ed[b + 2], x3 = ed[b + 3];
+      const v0 = x0 >= 0 ? e[x0] : E_OFF;
+      const v1 = x1 >= 0 ? e[x1] : E_OFF;
+      const v2 = x2 >= 0 ? e[x2] : E_OFF;
+      const v3 = x3 >= 0 ? e[x3] : E_OFF;
       let on = 0, unk = 0;
-      const b = i * deg;
-      if (deg === 4) {
-        const x0 = ed[b], x1 = ed[b + 1], x2 = ed[b + 2], x3 = ed[b + 3];
-        const v0 = x0 >= 0 ? e[x0] : E_OFF;
-        const v1 = x1 >= 0 ? e[x1] : E_OFF;
-        const v2 = x2 >= 0 ? e[x2] : E_OFF;
-        const v3 = x3 >= 0 ? e[x3] : E_OFF;
-        if (v0 === E_ON) on++; else if (v0 === E_UNKNOWN) unk++;
-        if (v1 === E_ON) on++; else if (v1 === E_UNKNOWN) unk++;
-        if (v2 === E_ON) on++; else if (v2 === E_UNKNOWN) unk++;
-        if (v3 === E_ON) on++; else if (v3 === E_UNKNOWN) unk++;
+      if (v0 === E_ON) on++; else if (v0 === E_UNKNOWN) unk++;
+      if (v1 === E_ON) on++; else if (v1 === E_UNKNOWN) unk++;
+      if (v2 === E_ON) on++; else if (v2 === E_UNKNOWN) unk++;
+      if (v3 === E_ON) on++; else if (v3 === E_UNKNOWN) unk++;
 
-        if (trackSolve) {
-          totalOnTwice += on;
-          if (maybeSolved && ((on === 1 || on > 2) || (clue[i] !== 0 && on !== 2))) maybeSolved = false;
+      if (trackSolve) {
+        totalOnTwice += on;
+        if (maybeSolved && ((on === 1 || on > 2) || (clue[i] !== 0 && on !== 2))) maybeSolved = false;
+      }
+
+      const s = cell[i];
+      if (s === OFF) {
+        if (unk > 0) {
+          if (v0 === E_UNKNOWN) { e[x0] = E_OFF; wake(nb[b]); }
+          if (v1 === E_UNKNOWN) { e[x1] = E_OFF; wake(nb[b + 1]); }
+          if (v2 === E_UNKNOWN) { e[x2] = E_OFF; wake(nb[b + 2]); }
+          if (v3 === E_UNKNOWN) { e[x3] = E_OFF; wake(nb[b + 3]); }
+          if (bookkeeping) bookkeeping.edgesOffCellOff = true;
         }
-
-        const s = cell[i];
-        if (s === OFF) {
-          if (unk > 0) {
-            if (v0 === E_UNKNOWN) { e[x0] = E_OFF; wake(nb[b]); }
-            if (v1 === E_UNKNOWN) { e[x1] = E_OFF; wake(nb[b + 1]); }
-            if (v2 === E_UNKNOWN) { e[x2] = E_OFF; wake(nb[b + 2]); }
-            if (v3 === E_UNKNOWN) { e[x3] = E_OFF; wake(nb[b + 3]); }
-            if (bookkeeping) bookkeeping.edgesOffCellOff = true;
-          }
+        return;
+      }
+      if (s === UNKNOWN) {
+        if (on > 0) {
+          cell[i] = LOOP;
+          if (bookkeeping) bookkeeping.edgeEnds = true;
+        } else if (unk === 0) {
+          cell[i] = OFF;
+          if (bookkeeping) bookkeeping.isolatedCellOff = true;
           return;
         }
-        if (s === UNKNOWN) {
-          if (on > 0) {
-            cell[i] = LOOP;
-            if (bookkeeping) bookkeeping.edgeEnds = true;
-          } else if (unk === 0) {
-            cell[i] = OFF;
-            if (bookkeeping) bookkeeping.isolatedCellOff = true;
-            return;
-          }
-        }
-        if (on === 2) {
-          if (unk > 0) {
-            if (v0 === E_UNKNOWN) { e[x0] = E_OFF; wake(nb[b]); }
-            if (v1 === E_UNKNOWN) { e[x1] = E_OFF; wake(nb[b + 1]); }
-            if (v2 === E_UNKNOWN) { e[x2] = E_OFF; wake(nb[b + 2]); }
-            if (v3 === E_UNKNOWN) { e[x3] = E_OFF; wake(nb[b + 3]); }
-            if (bookkeeping) bookkeeping.fullCell = true;
-          }
-          if (hasGray && clue[i] === GRAY) {
-            const straight = (v0 === E_ON && v2 === E_ON) || (v1 === E_ON && v3 === E_ON);
-            clue[i] = straight ? WHITE : BLACK;
-            if (bookkeeping) bookkeeping.grayFromShape = true;
-          }
-        }
-      } else {
-        for (let d = 0; d < deg; d++) {
-          const x = ed[b + d];
-          if (x >= 0) { const v = e[x]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
-        }
-        if (trackSolve) {
-          totalOnTwice += on;
-          if (maybeSolved && ((on === 1 || on > 2) || (clue[i] !== 0 && on !== 2))) maybeSolved = false;
-        }
-        const s = cell[i];
-        if (s === OFF) {
-          if (unk > 0) {
-            for (let d = 0; d < deg; d++) {
-              const x = ed[b + d];
-              if (x >= 0 && e[x] === E_UNKNOWN) { e[x] = E_OFF; wake(nb[b + d]); }
-            }
-            if (bookkeeping) bookkeeping.edgesOffCellOff = true;
-          }
-          return;
-        }
-        if (s === UNKNOWN) {
-          if (on > 0) {
-            cell[i] = LOOP;
-            if (bookkeeping) bookkeeping.edgeEnds = true;
-          } else if (unk === 0) {
-            cell[i] = OFF;
-            if (bookkeeping) bookkeeping.isolatedCellOff = true;
-            return;
-          }
-        }
-        if (on === 2 && unk > 0) {
-          for (let d = 0; d < deg; d++) {
-            const x = ed[b + d];
-            if (x >= 0 && e[x] === E_UNKNOWN) { e[x] = E_OFF; wake(nb[b + d]); }
-          }
+      }
+      if (on === 2) {
+        if (unk > 0) {
+          if (v0 === E_UNKNOWN) { e[x0] = E_OFF; wake(nb[b]); }
+          if (v1 === E_UNKNOWN) { e[x1] = E_OFF; wake(nb[b + 1]); }
+          if (v2 === E_UNKNOWN) { e[x2] = E_OFF; wake(nb[b + 2]); }
+          if (v3 === E_UNKNOWN) { e[x3] = E_OFF; wake(nb[b + 3]); }
           if (bookkeeping) bookkeeping.fullCell = true;
+        }
+        if (hasGray && clue[i] === GRAY) {
+          const straight = (v0 === E_ON && v2 === E_ON) || (v1 === E_ON && v3 === E_ON);
+          clue[i] = straight ? WHITE : BLACK;
+          if (bookkeeping) bookkeeping.grayFromShape = true;
         }
       }
     };
@@ -1717,7 +1660,7 @@ function runFreeBookkeeping(P, st, bookkeeping = null, limit = 6) {
       processCell(i, false);
     }
 
-    if (maybeSolved && totalOnTwice >= (P.minLoopLen || 4) * 2 && isSolved(P, e)) {
+    if (maybeSolved && totalOnTwice >= 8 && isSolved(P, e)) {
       let ch = false;
       for (let i = 0; i < N; i++) if (cell[i] === UNKNOWN) { cell[i] = OFF; ch = true; }
       for (let x = 0; x < numEdges; x++) if (edgeA[x] >= 0 && e[x] === E_UNKNOWN) { e[x] = E_OFF; ch = true; }
@@ -1852,13 +1795,11 @@ export function rate(P, { without = null } = {}) {
   // Count undecided cells (cells with at least one undecided incident edge, or UNKNOWN cell state)
   let unknown = 0;
   if (!solved) {
-    const deg = P.deg || 4;
     for (let i = 0; i < P.N; i++) {
       let hasUnk = st.cell[i] === UNKNOWN;
       if (!hasUnk) {
-        const iBase = i * deg;
-        for (let d = 0; d < deg; d++) {
-          const x = P.ed[iBase + d];
+        for (let d = 0; d < 4; d++) {
+          const x = P.ed[i * 4 + d];
           if (x >= 0 && st.e[x] === E_UNKNOWN) { hasUnk = true; break; }
         }
       }

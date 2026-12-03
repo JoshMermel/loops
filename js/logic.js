@@ -32,7 +32,6 @@ import {
   compileMyopia, propagateMyopiaClue, firstUnsatisfiedMyopiaOnClose, myopiaRangePacked,
 } from './variants/myopia.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
-import { buildTopology } from './grid.js';
 
 import {
   DR, DC, NONE, WHITE, BLACK, GRAY, UNKNOWN, OFF, LOOP, E_UNKNOWN, E_ON, E_OFF,
@@ -75,36 +74,25 @@ export function colName(c) {
  */
 export function compile(p) {
   const { rows, cols } = p;
-  const grid = p.grid || 'square';
-  const minDim = grid === 'hex' ? 1 : 2;
-  if (!Number.isInteger(rows) || !Number.isInteger(cols) || rows < minDim || cols < minDim) {
-    throw new Error(`invalid board size ${rows}x${cols} for grid "${grid}"`);
+  if (!Number.isInteger(rows) || !Number.isInteger(cols) || rows < 2 || cols < 2) {
+    throw new Error(`invalid board size ${rows}x${cols}`);
   }
-
-  // Build base topology first when vertex count N isn't rows*cols (hex), else precompute isVoid for square/tri
-  const rawVoids = Array.isArray(p.voids) ? p.voids : [];
-  const rawCastle = Array.isArray(p.castle) ? p.castle : [];
-  let topo = grid === 'hex' ? buildTopology(grid, rows, cols, null) : null;
-  const N = topo ? topo.N : rows * cols;
+  const N = rows * cols;
+  const numEdges = 2 * N;
 
   // Optional cutout voids (intersections removed from the board) + Castle Wall blocked tiles
+  const rawVoids = Array.isArray(p.voids) ? p.voids : [];
+  const rawCastle = Array.isArray(p.castle) ? p.castle : [];
   const isVoid = new Uint8Array(N);
   const voids = [];
   for (const v of rawVoids) {
-    let i;
-    if (Number.isInteger(v.i)) {
-      if (v.i < 0 || v.i >= N) throw new Error(`void index out of bounds at ${v.i}`);
-      i = v.i;
-      voids.push({ i });
-    } else {
-      if (!Number.isInteger(v.r) || !Number.isInteger(v.c) || v.r < 0 || v.c < 0 || v.r >= rows || v.c >= cols || grid === 'hex') {
-        throw new Error(`void out of bounds at ${v.r},${v.c}`);
-      }
-      i = v.r * cols + v.c;
-      voids.push({ r: v.r, c: v.c });
+    if (!Number.isInteger(v.r) || !Number.isInteger(v.c) || v.r < 0 || v.c < 0 || v.r >= rows || v.c >= cols) {
+      throw new Error(`void out of bounds at ${v.r},${v.c}`);
     }
-    if (isVoid[i]) throw new Error(`duplicate void at ${v.i ?? `${v.r},${v.c}`}`);
+    const i = v.r * cols + v.c;
+    if (isVoid[i]) throw new Error(`duplicate void at ${v.r},${v.c}`);
     isVoid[i] = 1;
+    voids.push({ r: v.r, c: v.c });
   }
   let castleVoidCount = 0;
   for (const cw of rawCastle) {
@@ -117,23 +105,13 @@ export function compile(p) {
     castleVoidCount++;
   }
   const hasVoids = voids.length > 0 || castleVoidCount > 0;
-  if (!topo) topo = buildTopology(grid, rows, cols, hasVoids ? isVoid : null);
-  else if (hasVoids) topo = buildTopology(grid, rows, cols, isVoid);
-
-  const {
-    deg, numEdges, numFaces, maxFaceSize, vx, vy, bounds,
-    edgeA, edgeB, nb, ed, step2, ed2, oppDir, bipartite, vParity, minLoopLen,
-    fx, fy, faceSize, faceVerts, faceEdges, edgeFaceA, edgeFaceB,
-  } = topo;
-
   const activeCount = N - voids.length - castleVoidCount;
   let activeLight = 0, activeDark = 0;
-  if (bipartite && vParity) {
-    for (let i = 0; i < N; i++) {
-      if (isVoid[i]) continue;
-      if (vParity[i] === 0) activeLight++;
-      else activeDark++;
-    }
+  for (let i = 0; i < N; i++) {
+    if (isVoid[i]) continue;
+    const r = (i / cols) | 0, c = i % cols;
+    if (((r + c) & 1) === 0) activeLight++;
+    else activeDark++;
   }
 
   const clue = new Uint8Array(N); // 0 none, 1 white, 2 black, 3 gray
@@ -157,6 +135,41 @@ export function compile(p) {
     else { grayAt[i] = grays.length; grays.push(i); }
   });
 
+  const edgeA = new Int16Array(numEdges).fill(-1);
+  const edgeB = new Int16Array(numEdges).fill(-1);
+  const nb = new Int16Array(N * 4).fill(-1);
+  const ed = new Int16Array(N * 4).fill(-1);
+  for (let i = 0; i < N; i++) {
+    if (isVoid[i]) continue;
+    const r = (i / cols) | 0, c = i % cols;
+    for (let d = 0; d < 4; d++) {
+      const nr = r + DR[d], nc = c + DC[d];
+      if (nr < 0 || nc < 0 || nr >= rows || nc >= cols) continue;
+      const j = nr * cols + nc;
+      if (isVoid[j]) continue;
+      const x = d === 1 ? 2 * i : d === 2 ? 2 * i + 1 : d === 3 ? 2 * j : 2 * j + 1;
+      if (edgeA[x] < 0) { edgeA[x] = Math.min(i, j); edgeB[x] = Math.max(i, j); }
+      nb[i * 4 + d] = j;
+      ed[i * 4 + d] = x;
+    }
+  }
+
+  // Two steps away in direction d (for black circles' straight-2 and white circles' turn check)
+  const step2 = new Int16Array(N * 4).fill(-1);
+  const ed2 = new Int16Array(N * 4).fill(-1);
+  for (let i = 0; i < N; i++) {
+    if (isVoid[i]) continue;
+    for (let d = 0; d < 4; d++) {
+      const j = nb[i * 4 + d];
+      if (j < 0) continue;
+      const j2 = nb[j * 4 + d];
+      if (j2 >= 0) {
+        step2[i * 4 + d] = j2;
+        ed2[i * 4 + d] = ed[j * 4 + d];
+      }
+    }
+  }
+
   // Optional full-board flag & given edges (v=1 given segment, v=0 given wall/X)
   const fullBoard = Boolean(p.fullBoard);
   const rawGivens = Array.isArray(p.givens) ? p.givens : [];
@@ -165,35 +178,28 @@ export function compile(p) {
   if (rawGivens.length) {
     givenE = new Int8Array(numEdges);
     for (const gv of rawGivens) {
-      const { v } = gv;
+      const { r, c, dir, v } = gv;
+      if (dir !== 'H' && dir !== 'V') throw new Error(`bad given dir "${dir}"`);
       if (v !== 0 && v !== 1) throw new Error(`bad given value "${v}"`);
-      let edge;
-      if (Number.isInteger(gv.edge)) {
-        edge = gv.edge;
-        if (edge < 0 || edge >= numEdges) throw new Error(`given edge out of bounds at ${edge}`);
-      } else {
-        const { r, c, dir } = gv;
-        if (dir !== 'H' && dir !== 'V') throw new Error(`bad given dir "${dir}"`);
-        if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || c < 0
-          || (dir === 'H' ? (r >= rows || c >= cols - 1) : (r >= rows - 1 || c >= cols))) {
-          throw new Error(`given edge out of bounds at ${r},${c},${dir}`);
-        }
-        edge = dir === 'H' ? 2 * (r * cols + c) : 2 * (r * cols + c) + 1;
+      if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || c < 0
+        || (dir === 'H' ? (r >= rows || c >= cols - 1) : (r >= rows - 1 || c >= cols))) {
+        throw new Error(`given edge out of bounds at ${r},${c},${dir}`);
       }
-      if (edgeA[edge] < 0) throw new Error(`given edge touches void at ${edge}`);
-      if (givenE[edge] !== 0) throw new Error(`duplicate given on edge ${edge}`);
+      const edge = dir === 'H' ? 2 * (r * cols + c) : 2 * (r * cols + c) + 1;
+      if (edgeA[edge] < 0) throw new Error(`given edge touches void at ${r},${c},${dir}`);
+      if (givenE[edge] !== 0) throw new Error(`duplicate given on edge ${r},${c},${dir}`);
       givenE[edge] = v ? E_ON : E_OFF;
-      givens.push(Number.isInteger(gv.edge) ? { edge, v } : { r: gv.r, c: gv.c, dir: gv.dir, v, edge });
+      givens.push({ r, c, dir, v, edge });
     }
   }
 
   // Dual-face topology for shaped boards:
-  // Missing (void-incident) edges never carry loop segments, so their flanking dual faces always
+  // Missing (void-incident) edges never carry loop segments, so their flanking dual squares always
   // share Inside/Outside parity. Components touching the outer boundary collapse into exterior cutouts
   // (`faceExterior`); enclosed components form interior holes (`holeList`, `faceHoleId`, `faceRep`).
   let faceExterior = null, faceHoleId = null, faceRep = null, holeList = null;
-  if (hasVoids && numFaces > 0) {
-    const F = numFaces, EXT = F;
+  if (hasVoids && rows > 1 && cols > 1) {
+    const fr = rows - 1, fc = cols - 1, F = fr * fc, EXT = F;
     const par = new Int32Array(F + 1);
     for (let f = 0; f <= F; f++) par[f] = f;
     const find = (u) => { while (par[u] !== u) { par[u] = par[par[u]]; u = par[u]; } return u; };
@@ -203,11 +209,21 @@ export function compile(p) {
       if (rv === EXT) par[ru] = rv;
       else par[rv] = ru;
     };
-    for (let x = 0; x < numEdges; x++) {
-      if (edgeA[x] >= 0) continue;
-      const a = edgeFaceA[x] >= 0 ? edgeFaceA[x] : EXT;
-      const b = edgeFaceB[x] >= 0 ? edgeFaceB[x] : EXT;
-      unite(a, b);
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < fc; c++) {
+        if (edgeA[2 * (r * cols + c)] >= 0) continue;
+        const a = r > 0 ? (r - 1) * fc + c : EXT;
+        const b = r < fr ? r * fc + c : EXT;
+        unite(a, b);
+      }
+    }
+    for (let r = 0; r < fr; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (edgeA[2 * (r * cols + c) + 1] >= 0) continue;
+        const a = c > 0 ? r * fc + (c - 1) : EXT;
+        const b = c < fc ? r * fc + c : EXT;
+        unite(a, b);
+      }
     }
     faceExterior = new Uint8Array(F);
     faceHoleId = new Int16Array(F).fill(-1);
@@ -222,12 +238,9 @@ export function compile(p) {
         faceRep[f] = -1;
         continue;
       }
-      let touchesVoid = false;
-      const fBase = f * maxFaceSize;
-      const fSz = faceSize[f];
-      for (let k = 0; k < fSz; k++) {
-        if (isVoid[faceVerts[fBase + k]]) { touchesVoid = true; break; }
-      }
+      const r = (f / fc) | 0, c = f % fc;
+      const touchesVoid = isVoid[r * cols + c] || isVoid[r * cols + c + 1]
+        || isVoid[(r + 1) * cols + c] || isVoid[(r + 1) * cols + c + 1];
       if (touchesVoid) {
         let hid = rootToHole.get(root);
         if (hid === undefined) {
@@ -247,10 +260,7 @@ export function compile(p) {
   }
 
   const compiled = Object.assign(p, {
-    grid, deg, N, numEdges, numFaces, maxFaceSize,
-    vx, vy, bounds, oppDir, bipartite, vParity, minLoopLen,
-    fx, fy, faceSize, faceVerts, faceEdges, edgeFaceA, edgeFaceB,
-    clue, clueAt, grayAt, clueCells, whites, blacks, grays,
+    N, numEdges, clue, clueAt, grayAt, clueCells, whites, blacks, grays,
     voids, isVoid, hasVoids, activeCount, activeLight, activeDark,
     faceExterior, faceHoleId, faceRep, holeList,
     fullBoard, givens, hasGivens: givens.length > 0, givenE,
@@ -265,27 +275,24 @@ export function compile(p) {
   compileMyopia(compiled, p);
   if (compiled.hasMyopia) {
     let e1 = null;
-    const allMask = compiled.grid === 'hex' ? 63 : 15;
-    const mfs = compiled.maxFaceSize || 4;
     for (let k = 0; k < compiled.myopia.length; k++) {
       const my = compiled.myopia[k];
-      if (my.mask !== allMask) continue;
-      const fSz = compiled.faceSize ? compiled.faceSize[my.f] : 4;
-      if (compiled.fullBoard && compiled.activeCount > fSz) {
+      if (my.mask !== 15) continue;
+      if (compiled.fullBoard && compiled.activeCount > 4) {
         my.forbidDist1 = true;
         continue;
       }
       if (!e1) e1 = new Int8Array(compiled.numEdges).fill(E_OFF);
-      const fBase = my.f * mfs;
+      const f4 = my.f * 4;
       let allOk = true;
-      for (let d = 0; d < fSz; d++) {
-        const x = compiled.faceEdges[fBase + d];
+      for (let d = 0; d < 4; d++) {
+        const x = compiled.faceEdges[f4 + d];
         if (x < 0) { allOk = false; break; }
         e1[x] = E_ON;
       }
       my.forbidDist1 = !allOk || !isSolved(compiled, e1);
-      for (let d = 0; d < fSz; d++) {
-        const x = compiled.faceEdges[fBase + d];
+      for (let d = 0; d < 4; d++) {
+        const x = compiled.faceEdges[f4 + d];
         if (x >= 0) e1[x] = E_OFF;
       }
     }
@@ -436,10 +443,10 @@ function ensurePropScratch(N) {
 /** Lazily build compact CSR table of clues within distance 1 of each edge's endpoints. */
 function getEdgeClues(P) {
   if (P._ecData) return P;
-  const { numEdges, deg = 4, edgeA, edgeB, nb, clue } = P;
+  const { numEdges, edgeA, edgeB, nb, clue } = P;
   const off = new Int32Array(numEdges + 1);
   const tmp = [];
-  const seen = new Int16Array(2 + deg * 2);
+  const seen = new Int16Array(10);
   for (let x = 0; x < numEdges; x++) {
     off[x] = tmp.length;
     const a = edgeA[x];
@@ -453,9 +460,9 @@ function getEdgeClues(P) {
       tmp.push(j);
     };
     add(a); add(b);
-    const aBase = a * deg, bBase = b * deg;
-    for (let d = 0; d < deg; d++) add(nb[aBase + d]);
-    for (let d = 0; d < deg; d++) add(nb[bBase + d]);
+    const a4 = a * 4, b4 = b * 4;
+    add(nb[a4]); add(nb[a4 + 1]); add(nb[a4 + 2]); add(nb[a4 + 3]);
+    add(nb[b4]); add(nb[b4 + 1]); add(nb[b4 + 2]); add(nb[b4 + 3]);
   }
   off[numEdges] = tmp.length;
   P._ecOff = off;
@@ -470,8 +477,8 @@ function getEdgeClues(P) {
  * of a single newly assigned edge/cell (used by `solve()` after a prior fixed point).
  */
 export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity = false) {
-  const { N, cols, deg = 4, nb, ed, ed2, edgeA, edgeB, whites, blacks, grays } = P;
-  if (P.fullBoard && P.bipartite && P.activeLight !== P.activeDark) return false;
+  const { N, cols, nb, ed, ed2, edgeA, edgeB, whites, blacks, grays } = P;
+  if (P.fullBoard && P.activeLight !== P.activeDark) return false;
   const cell = st.cell, e = st.e;
   const clue = st.clue || P.clue;
 
@@ -560,10 +567,6 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
     }
   };
   const markCellCw = (u) => {
-    if (P.grid === 'tri') {
-      for (let j = 0; j < cwLen; j++) if (P.castle[j].dir) markCwDirty(j);
-      return;
-    }
     const r = (u / cols) | 0, col = u - r * cols;
     const rl = cwByRow[r];
     for (let j = 0; j < rl.length; j++) markCwDirty(rl[j]);
@@ -601,7 +604,6 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
   };
   const pCols = P.cols;
   const pushVertexMid = (v) => {
-    if (P.grid === 'tri') { for (let j = 0; j < P.midloop.length; j++) pushMid(j); return; }
     const r = (v / pCols) | 0, c = v - r * pCols;
     const rl = midByRow[r];
     for (let j = 0; j < rl.length; j++) pushMid(rl[j]);
@@ -609,7 +611,6 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
     for (let j = 0; j < cl.length; j++) pushMid(cl[j]);
   };
   const pushEdgeMid = (x, a) => {
-    if (P.grid === 'tri') { for (let j = 0; j < P.midloop.length; j++) pushMid(j); return; }
     const r = (a / pCols) | 0, c = a - r * pCols;
     const rl = midByRow[r];
     for (let j = 0; j < rl.length; j++) pushMid(rl[j]);
@@ -683,9 +684,9 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
     clue[i] = v;
     changes++;
     pushClue(i);
-    const iBase = i * deg;
-    for (let d = 0; d < deg; d++) {
-      const j = nb[iBase + d];
+    const i4 = i * 4;
+    for (let d = 0; d < 4; d++) {
+      const j = nb[i4 + d];
       if (j >= 0 && clue[j] !== NONE) pushClue(j);
     }
   };
@@ -720,78 +721,41 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
         inCellQ[i] = 0;
 
         const s = cell[i];
-        if (deg === 4) {
-          const i4 = i * 4;
-          if (s === OFF) {
-            if (clue[i] !== NONE) { ok = false; break; }
-            const x0 = ed[i4], x1 = ed[i4 + 1], x2 = ed[i4 + 2], x3 = ed[i4 + 3];
-            if (x0 >= 0 && e[x0] !== E_OFF) setEdge(x0, E_OFF);
-            if (x1 >= 0 && e[x1] !== E_OFF) setEdge(x1, E_OFF);
-            if (x2 >= 0 && e[x2] !== E_OFF) setEdge(x2, E_OFF);
-            if (x3 >= 0 && e[x3] !== E_OFF) setEdge(x3, E_OFF);
-            continue;
-          }
-          let on = 0, unk = 0;
+        const i4 = i * 4;
+        if (s === OFF) {
+          if (clue[i] !== NONE) { ok = false; break; }
           const x0 = ed[i4], x1 = ed[i4 + 1], x2 = ed[i4 + 2], x3 = ed[i4 + 3];
-          if (x0 >= 0) { const v = e[x0]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
-          if (x1 >= 0) { const v = e[x1]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
-          if (x2 >= 0) { const v = e[x2]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
-          if (x3 >= 0) { const v = e[x3]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
-          if (on > 2) { ok = false; break; }
-          if (s === UNKNOWN) {
-            if (on >= 1) setCell(i, LOOP);
-            else if (unk < 2) setCell(i, OFF);
-            continue;
-          }
-          // s === LOOP
-          if (on + unk < 2) { ok = false; break; }
-          if (unk > 0) {
-            if (on === 2) {
-              if (x0 >= 0 && e[x0] === E_UNKNOWN) setEdge(x0, E_OFF);
-              if (x1 >= 0 && e[x1] === E_UNKNOWN) setEdge(x1, E_OFF);
-              if (x2 >= 0 && e[x2] === E_UNKNOWN) setEdge(x2, E_OFF);
-              if (x3 >= 0 && e[x3] === E_UNKNOWN) setEdge(x3, E_OFF);
-            } else if (on + unk === 2) {
-              if (x0 >= 0 && e[x0] === E_UNKNOWN) setEdge(x0, E_ON);
-              if (x1 >= 0 && e[x1] === E_UNKNOWN) setEdge(x1, E_ON);
-              if (x2 >= 0 && e[x2] === E_UNKNOWN) setEdge(x2, E_ON);
-              if (x3 >= 0 && e[x3] === E_UNKNOWN) setEdge(x3, E_ON);
-            }
-          }
-        } else {
-          const iBase = i * deg;
-          if (s === OFF) {
-            if (clue[i] !== NONE) { ok = false; break; }
-            for (let d = 0; d < deg; d++) {
-              const x = ed[iBase + d];
-              if (x >= 0 && e[x] !== E_OFF) setEdge(x, E_OFF);
-            }
-            continue;
-          }
-          let on = 0, unk = 0;
-          for (let d = 0; d < deg; d++) {
-            const x = ed[iBase + d];
-            if (x >= 0) { const v = e[x]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
-          }
-          if (on > 2) { ok = false; break; }
-          if (s === UNKNOWN) {
-            if (on >= 1) setCell(i, LOOP);
-            else if (unk < 2) setCell(i, OFF);
-            continue;
-          }
-          if (on + unk < 2) { ok = false; break; }
-          if (unk > 0) {
-            if (on === 2) {
-              for (let d = 0; d < deg; d++) {
-                const x = ed[iBase + d];
-                if (x >= 0 && e[x] === E_UNKNOWN) setEdge(x, E_OFF);
-              }
-            } else if (on + unk === 2) {
-              for (let d = 0; d < deg; d++) {
-                const x = ed[iBase + d];
-                if (x >= 0 && e[x] === E_UNKNOWN) setEdge(x, E_ON);
-              }
-            }
+          if (x0 >= 0 && e[x0] !== E_OFF) setEdge(x0, E_OFF);
+          if (x1 >= 0 && e[x1] !== E_OFF) setEdge(x1, E_OFF);
+          if (x2 >= 0 && e[x2] !== E_OFF) setEdge(x2, E_OFF);
+          if (x3 >= 0 && e[x3] !== E_OFF) setEdge(x3, E_OFF);
+          continue;
+        }
+        let on = 0, unk = 0;
+        const x0 = ed[i4], x1 = ed[i4 + 1], x2 = ed[i4 + 2], x3 = ed[i4 + 3];
+        if (x0 >= 0) { const v = e[x0]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
+        if (x1 >= 0) { const v = e[x1]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
+        if (x2 >= 0) { const v = e[x2]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
+        if (x3 >= 0) { const v = e[x3]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
+        if (on > 2) { ok = false; break; }
+        if (s === UNKNOWN) {
+          if (on >= 1) setCell(i, LOOP);
+          else if (unk < 2) setCell(i, OFF);
+          continue;
+        }
+        // s === LOOP
+        if (on + unk < 2) { ok = false; break; }
+        if (unk > 0) {
+          if (on === 2) {
+            if (x0 >= 0 && e[x0] === E_UNKNOWN) setEdge(x0, E_OFF);
+            if (x1 >= 0 && e[x1] === E_UNKNOWN) setEdge(x1, E_OFF);
+            if (x2 >= 0 && e[x2] === E_UNKNOWN) setEdge(x2, E_OFF);
+            if (x3 >= 0 && e[x3] === E_UNKNOWN) setEdge(x3, E_OFF);
+          } else if (on + unk === 2) {
+            if (x0 >= 0 && e[x0] === E_UNKNOWN) setEdge(x0, E_ON);
+            if (x1 >= 0 && e[x1] === E_UNKNOWN) setEdge(x1, E_ON);
+            if (x2 >= 0 && e[x2] === E_UNKNOWN) setEdge(x2, E_ON);
+            if (x3 >= 0 && e[x3] === E_UNKNOWN) setEdge(x3, E_ON);
           }
         }
       }
@@ -1027,24 +991,15 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
     }
 
     let cycLen = 0, cycCount = 0;
-    const minLoopLen = P.minLoopLen || 4;
     for (let li = 0; li < loopCount; li++) {
       const u = loopCells[li];
       if (vis[u]) continue;
+      const u4 = u * 4;
       let next1 = -1, next2 = -1;
-      if (deg === 4) {
-        const u4 = u * 4;
-        let x = ed[u4]; if (x >= 0 && e[x] === E_ON) next1 = nb[u4];
-        x = ed[u4 + 1]; if (x >= 0 && e[x] === E_ON) { if (next1 < 0) next1 = nb[u4 + 1]; else next2 = nb[u4 + 1]; }
-        x = ed[u4 + 2]; if (x >= 0 && e[x] === E_ON) { if (next1 < 0) next1 = nb[u4 + 2]; else next2 = nb[u4 + 2]; }
-        x = ed[u4 + 3]; if (x >= 0 && e[x] === E_ON) { if (next1 < 0) next1 = nb[u4 + 3]; else next2 = nb[u4 + 3]; }
-      } else {
-        const uBase = u * deg;
-        for (let d = 0; d < deg; d++) {
-          const x = ed[uBase + d];
-          if (x >= 0 && e[x] === E_ON) { if (next1 < 0) next1 = nb[uBase + d]; else { next2 = nb[uBase + d]; break; } }
-        }
-      }
+      let x = ed[u4]; if (x >= 0 && e[x] === E_ON) next1 = nb[u4];
+      x = ed[u4 + 1]; if (x >= 0 && e[x] === E_ON) { if (next1 < 0) next1 = nb[u4 + 1]; else next2 = nb[u4 + 1]; }
+      x = ed[u4 + 2]; if (x >= 0 && e[x] === E_ON) { if (next1 < 0) next1 = nb[u4 + 2]; else next2 = nb[u4 + 2]; }
+      x = ed[u4 + 3]; if (x >= 0 && e[x] === E_ON) { if (next1 < 0) next1 = nb[u4 + 3]; else next2 = nb[u4 + 3]; }
 
       if (next1 < 0) { vis[u] = 1; continue; } // isolated LOOP cell (degOn === 0)
       if (next2 >= 0) continue; // interior of a path or cycle (wait until second pass for pure cycles)
@@ -1054,30 +1009,21 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       let prev = u, cur = next1, len = 2;
       for (;;) {
         vis[cur] = 1;
+        const c4 = cur * 4;
         let nxt = -1;
-        if (deg === 4) {
-          const c4 = cur * 4;
-          let x = ed[c4]; if (x >= 0 && e[x] === E_ON && nb[c4] !== prev) nxt = nb[c4];
-          else { x = ed[c4 + 1]; if (x >= 0 && e[x] === E_ON && nb[c4 + 1] !== prev) nxt = nb[c4 + 1];
-          else { x = ed[c4 + 2]; if (x >= 0 && e[x] === E_ON && nb[c4 + 2] !== prev) nxt = nb[c4 + 2];
-          else { x = ed[c4 + 3]; if (x >= 0 && e[x] === E_ON && nb[c4 + 3] !== prev) nxt = nb[c4 + 3]; } } }
-        } else {
-          const cBase = cur * deg;
-          for (let d = 0; d < deg; d++) {
-            const x = ed[cBase + d];
-            if (x >= 0 && e[x] === E_ON && nb[cBase + d] !== prev) { nxt = nb[cBase + d]; break; }
-          }
-        }
+        x = ed[c4]; if (x >= 0 && e[x] === E_ON && nb[c4] !== prev) nxt = nb[c4];
+        else { x = ed[c4 + 1]; if (x >= 0 && e[x] === E_ON && nb[c4 + 1] !== prev) nxt = nb[c4 + 1];
+        else { x = ed[c4 + 2]; if (x >= 0 && e[x] === E_ON && nb[c4 + 2] !== prev) nxt = nb[c4 + 2];
+        else { x = ed[c4 + 3]; if (x >= 0 && e[x] === E_ON && nb[c4 + 3] !== prev) nxt = nb[c4 + 3]; } } }
         if (nxt < 0) break;
         prev = cur; cur = nxt; len++;
       }
-      if (len >= minLoopLen) {
-        const uBase = u * deg;
-        const canAdj = deg !== 4 || ((u > cur ? u - cur : cur - u) === 1 || (u > cur ? u - cur : cur - u) === cols);
-        if (canAdj) {
-          for (let d = 0; d < deg; d++) {
-            if (nb[uBase + d] === cur) {
-              const ex = ed[uBase + d];
+      if (len >= 4) {
+        const diff = u > cur ? u - cur : cur - u;
+        if (diff === 1 || diff === cols) {
+          for (let d = 0; d < 4; d++) {
+            if (nb[u4 + d] === cur) {
+              const ex = ed[u4 + d];
               if (e[ex] === E_UNKNOWN) {
                 let forbid = len < loopCount;
                 if (!forbid && hasSlither) forbid = firstUnsatisfiedSlitherOnClose(P, st, ex) >= 0;
@@ -1102,38 +1048,22 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       cycCount++;
       if (cycCount > 1) { ok = false; break; }
       vis[start] = 2;
+      const s4 = start * 4;
       let cur = -1;
-      if (deg === 4) {
-        const s4 = start * 4;
-        let x = ed[s4]; if (x >= 0 && e[x] === E_ON) cur = nb[s4];
-        else { x = ed[s4 + 1]; if (x >= 0 && e[x] === E_ON) cur = nb[s4 + 1];
-        else { x = ed[s4 + 2]; if (x >= 0 && e[x] === E_ON) cur = nb[s4 + 2];
-        else { x = ed[s4 + 3]; if (x >= 0 && e[x] === E_ON) cur = nb[s4 + 3]; } } }
-      } else {
-        const sBase = start * deg;
-        for (let d = 0; d < deg; d++) {
-          const x = ed[sBase + d];
-          if (x >= 0 && e[x] === E_ON) { cur = nb[sBase + d]; break; }
-        }
-      }
+      let x = ed[s4]; if (x >= 0 && e[x] === E_ON) cur = nb[s4];
+      else { x = ed[s4 + 1]; if (x >= 0 && e[x] === E_ON) cur = nb[s4 + 1];
+      else { x = ed[s4 + 2]; if (x >= 0 && e[x] === E_ON) cur = nb[s4 + 2];
+      else { x = ed[s4 + 3]; if (x >= 0 && e[x] === E_ON) cur = nb[s4 + 3]; } } }
       let prev = start, len = 1;
       while (cur >= 0 && cur !== start) {
         vis[cur] = 2;
         len++;
+        const c4 = cur * 4;
         let nxt = -1;
-        if (deg === 4) {
-          const c4 = cur * 4;
-          let x = ed[c4]; if (x >= 0 && e[x] === E_ON && nb[c4] !== prev) nxt = nb[c4];
-          else { x = ed[c4 + 1]; if (x >= 0 && e[x] === E_ON && nb[c4 + 1] !== prev) nxt = nb[c4 + 1];
-          else { x = ed[c4 + 2]; if (x >= 0 && e[x] === E_ON && nb[c4 + 2] !== prev) nxt = nb[c4 + 2];
-          else { x = ed[c4 + 3]; if (x >= 0 && e[x] === E_ON && nb[c4 + 3] !== prev) nxt = nb[c4 + 3]; } } }
-        } else {
-          const cBase = cur * deg;
-          for (let d = 0; d < deg; d++) {
-            const x = ed[cBase + d];
-            if (x >= 0 && e[x] === E_ON && nb[cBase + d] !== prev) { nxt = nb[cBase + d]; break; }
-          }
-        }
+        x = ed[c4]; if (x >= 0 && e[x] === E_ON && nb[c4] !== prev) nxt = nb[c4];
+        else { x = ed[c4 + 1]; if (x >= 0 && e[x] === E_ON && nb[c4 + 1] !== prev) nxt = nb[c4 + 1];
+        else { x = ed[c4 + 2]; if (x >= 0 && e[x] === E_ON && nb[c4 + 2] !== prev) nxt = nb[c4 + 2];
+        else { x = ed[c4 + 3]; if (x >= 0 && e[x] === E_ON && nb[c4 + 3] !== prev) nxt = nb[c4 + 3]; } } }
         prev = cur; cur = nxt;
       }
       cycLen = len;
@@ -1209,25 +1139,25 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
     const ties = rng ? [] : null;
     const isSlV = P.hasSlither ? P.isSlitherVertex : null;
     const hasMid = P.hasMidloop, midAtCell = P.midloopAtCell;
-    const deg = P.deg || 4;
     for (let i = 0; i < N; i++) {
       if (cell[i] !== LOOP) continue;
-      const iBase = i * deg;
+      const i4 = i * 4;
       let on = 0, unk = 0;
-      for (let d = 0; d < deg; d++) {
-        const y = ed[iBase + d];
-        if (y >= 0) { const v = e[y]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
-      }
+      const x0 = ed[i4], x1 = ed[i4 + 1], x2 = ed[i4 + 2], x3 = ed[i4 + 3];
+      if (x0 >= 0) { const v = e[x0]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
+      if (x1 >= 0) { const v = e[x1]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
+      if (x2 >= 0) { const v = e[x2]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
+      if (x3 >= 0) { const v = e[x3]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
       if (unk === 0) continue;
       const isClue = (isSlV && isSlV[i] === 2) ? 2
         : (clue[i] !== NONE || (isSlV && isSlV[i]) || (hasMid && midAtCell[i] >= 0)) ? 1 : 0;
-      const key = on * 100 + isClue * 10 + (deg - unk);
+      const key = on * 100 + isClue * 10 + (4 - unk);
       if (ties) {
         if (key > bestKey) { bestKey = key; ties.length = 0; }
         if (key === bestKey) ties.push(i);
       } else if (key > bestKey) {
         bestKey = key; bi = i;
-        if (key === (isSlV ? 120 + (deg - 2) : 110 + (deg - 2))) break; // maximum possible priority after propagate()
+        if (key === (isSlV ? 122 : 112)) break; // maximum possible priority after propagate()
       }
     }
     if (ties && ties.length) bi = ties[(rng() * ties.length) | 0];
@@ -1239,27 +1169,24 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
       let slEdge = -1, slPri = -1;
       const slTies3 = rng ? [] : null;
       const fe = P.faceEdges;
-      const mfs = P.maxFaceSize || 4;
-      const fs = P.faceSize;
       for (let si = 0; si < P.slither.length; si++) {
         const sc = P.slither[si];
-        const fSz = fs ? fs[sc.f] : 4;
-        if (sc.n !== fSz - 1) continue;
-        const fBase = sc.f * mfs;
+        if (sc.n !== 3) continue;
+        const f4 = sc.f * 4;
         let on = 0, unk = 0, firstUnk = -1;
-        for (let d = 0; d < fSz; d++) {
-          const y = fe[fBase + d];
+        for (let d = 0; d < 4; d++) {
+          const y = fe[f4 + d];
           if (y < 0) continue;
           const v = e[y];
           if (v === E_ON) on++;
           else if (v === E_UNKNOWN) { unk++; if (firstUnk < 0) firstUnk = y; }
         }
-        if (unk === 0 || on >= sc.n) continue;
-        const pri = on * 10 + (fSz - unk);
+        if (unk === 0 || on >= 3) continue;
+        const pri = on * 10 + (4 - unk);
         if (slTies3) {
           if (pri > slPri) { slPri = pri; slTies3.length = 0; }
           if (pri === slPri) {
-            for (let d = 0; d < fSz; d++) { const y = fe[fBase + d]; if (y >= 0 && e[y] === E_UNKNOWN) slTies3.push(y); }
+            for (let d = 0; d < 4; d++) { const y = fe[f4 + d]; if (y >= 0 && e[y] === E_UNKNOWN) slTies3.push(y); }
           }
         } else if (pri > slPri) { slPri = pri; slEdge = firstUnk; }
       }
@@ -1280,17 +1207,17 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
 
     if (bi >= 0) {
       let x = -1;
-      const bBase = bi * deg;
+      const b4 = bi * 4;
       if (rng) {
         const open = [];
-        for (let d = 0; d < deg; d++) {
-          const y = ed[bBase + d];
+        for (let d = 0; d < 4; d++) {
+          const y = ed[b4 + d];
           if (y >= 0 && e[y] === E_UNKNOWN) open.push(y);
         }
         x = open[(rng() * open.length) | 0];
       } else {
-        for (let d = 0; d < deg; d++) {
-          const y = ed[bBase + d];
+        for (let d = 0; d < 4; d++) {
+          const y = ed[b4 + d];
           if (y >= 0 && e[y] === E_UNKNOWN) { x = y; break; }
         }
       }
@@ -1314,16 +1241,13 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
       let bestEdge = -1, bestPri = -1;
       const slTies = rng ? [] : null;
       const fe = P.faceEdges;
-      const mfs = P.maxFaceSize || 4;
-      const fs = P.faceSize;
       for (let si = 0; si < P.slither.length; si++) {
         const sc = P.slither[si];
         if (sc.n === 0) continue;
-        const fSz = fs ? fs[sc.f] : 4;
-        const fBase = sc.f * mfs;
+        const f4 = sc.f * 4;
         let on = 0, unk = 0, firstUnk = -1;
-        for (let d = 0; d < fSz; d++) {
-          const y = fe[fBase + d];
+        for (let d = 0; d < 4; d++) {
+          const y = fe[f4 + d];
           if (y < 0) continue;
           if (e[y] === E_ON) on++;
           else if (e[y] === E_UNKNOWN) { unk++; if (firstUnk < 0) firstUnk = y; }
@@ -1331,11 +1255,11 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
         if (unk === 0) continue;
         const need = sc.n - on;
         if (need <= 0) continue;
-        const pri = sc.n * 20 + (fSz - unk) * 4 + (need === 1 ? 2 : 0);
+        const pri = sc.n * 20 + (4 - unk) * 4 + (need === 1 ? 2 : 0);
         if (slTies) {
           if (pri > bestPri) { bestPri = pri; slTies.length = 0; }
           if (pri === bestPri) {
-            for (let d = 0; d < fSz; d++) { const y = fe[fBase + d]; if (y >= 0 && e[y] === E_UNKNOWN) slTies.push(y); }
+            for (let d = 0; d < 4; d++) { const y = fe[f4 + d]; if (y >= 0 && e[y] === E_UNKNOWN) slTies.push(y); }
           }
         } else if (pri > bestPri) { bestPri = pri; bestEdge = firstUnk; }
       }
@@ -1460,19 +1384,15 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
  * Encode a solved state as a string of length N:
  * a hex digit of the loop cell's exits (U=1, R=2, D=4, L=8), or '#' if not on the loop.
  */
-const SOL64 = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_';
-
 export function encodeSolution(P, st) {
-  const deg = P.deg || 4;
   let s = '';
   for (let i = 0; i < P.N; i++) {
     let m = 0;
-    const base = i * deg;
-    for (let d = 0; d < deg; d++) {
-      const x = P.ed[base + d];
+    for (let d = 0; d < 4; d++) {
+      const x = P.ed[i * 4 + d];
       if (x >= 0 && st.e[x] === E_ON) m |= 1 << d;
     }
-    s += m ? (deg <= 4 ? m.toString(16) : SOL64[m]) : '#';
+    s += m ? m.toString(16) : '#';
   }
   return s;
 }
@@ -1483,18 +1403,16 @@ export function decodeSolution(P, str) {
   st.cell.fill(OFF);
   st.e.fill(E_OFF);
   if (typeof str !== 'string') return st;
-  const deg = P.deg || 4;
   const lim = Math.min(P.N, str.length);
   for (let i = 0; i < lim; i++) {
     const ch = str[i];
     if (!ch || ch === '#') continue;
-    const m = deg <= 4 ? parseInt(ch, 16) : SOL64.indexOf(ch);
-    if (!Number.isFinite(m) || m < 0) continue;
+    const m = parseInt(ch, 16);
+    if (!Number.isFinite(m)) continue;
     st.cell[i] = LOOP;
-    const base = i * deg;
-    for (let d = 0; d < deg; d++) {
+    for (let d = 0; d < 4; d++) {
       if (m & (1 << d)) {
-        const x = P.ed[base + d];
+        const x = P.ed[i * 4 + d];
         if (x >= 0) st.e[x] = E_ON;
       }
     }
@@ -1520,7 +1438,6 @@ let scratchSolvedDeg = new Int8Array(0);
  */
 export function isSolved(P, edges) {
   const { N, numEdges, ed, nb, edgeA, edgeB, whites, blacks, clueCells } = P;
-  const degLen = P.deg || 4;
   if (scratchSolvedDeg.length < N) scratchSolvedDeg = new Int8Array(N);
   const deg = scratchSolvedDeg;
   deg.fill(0, 0, N);
@@ -1537,7 +1454,7 @@ export function isSolved(P, edges) {
     if (deg[i] !== 0 && deg[i] !== 2) return false;
     if (deg[i] === 2) { loopCells++; if (start < 0) start = i; }
   }
-  if (loopCells < (P.minLoopLen || 4)) return false;
+  if (loopCells < 4) return false;
   if (P.fullBoard && loopCells !== P.activeCount) return false;
 
   // Every given edge/wall must be respected
@@ -1554,11 +1471,10 @@ export function isSolved(P, edges) {
   let prev = -1, cur = start, steps = 0;
   do {
     let next = -1;
-    const cBase = cur * degLen;
-    for (let d = 0; d < degLen; d++) {
-      const x = ed[cBase + d];
+    for (let d = 0; d < 4; d++) {
+      const x = ed[cur * 4 + d];
       if (x >= 0 && edges[x] === E_ON) {
-        const j = nb[cBase + d];
+        const j = nb[cur * 4 + d];
         if (j !== prev) { next = j; break; }
       }
     }
@@ -1640,37 +1556,24 @@ export function cluesToString(clues) {
 /** Serialize fullBoard flag, voids, circle clues, active variant clues, and given edges/walls into the CSV clues field. */
 export function puzzleCluesToString(p) {
   const parts = [];
-  if (p.grid && p.grid !== 'square') parts.push(`grid=${p.grid}`);
   if (p.fullBoard) parts.push('simple');
-  for (const v of p.voids || []) parts.push(Number.isInteger(v.i) ? `V${v.i}:X` : `${v.r}:${v.c}:X`);
+  for (const v of p.voids || []) parts.push(`${v.r}:${v.c}:X`);
   for (const c of p.clues || []) parts.push(`${c.r}:${c.c}:${c.t}`);
   for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
     VARIANTS_CANONICAL[vi].serialize(p, parts);
   }
-  for (const gv of p.givens || []) {
-    parts.push(Number.isInteger(gv.edge) && gv.r == null ? `E${gv.edge}:${gv.v}` : `${gv.r}:${gv.c}:${gv.dir}${gv.v}`);
-  }
+  for (const gv of p.givens || []) parts.push(`${gv.r}:${gv.c}:${gv.dir}${gv.v}`);
   return parts.join(';');
 }
 
-/** Parse the CSV clues field into `{ grid, clues, <variant fields>, fullBoard, givens, voids }`. */
+/** Parse the CSV clues field into `{ clues, <variant fields>, fullBoard, givens, voids }`. */
 export function parseCluesField(s) {
-  const acc = { grid: null, clues: [], givens: [], voids: [], fullBoard: false };
+  const acc = { clues: [], givens: [], voids: [], fullBoard: false };
   for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) acc[VARIANTS_CANONICAL[vi].field] = [];
   if (!s) return acc;
   for (const tok of s.split(';')) {
     if (!tok) continue;
     if (tok === 'simple' || tok === 'full') { acc.fullBoard = true; continue; }
-    if (tok === 'grid=hex' || tok === 'grid=tri') { acc.grid = tok.slice(5); continue; }
-    if (tok.startsWith('V') && tok.endsWith(':X') && /^V\d+:X$/.test(tok)) {
-      acc.voids.push({ i: +tok.slice(1, -2) });
-      continue;
-    }
-    if (tok.startsWith('E') && /^E\d+:[01]$/.test(tok)) {
-      const [ePart, vPart] = tok.slice(1).split(':');
-      acc.givens.push({ edge: +ePart, v: +vPart });
-      continue;
-    }
     const parts = tok.split(':');
     if (parts.length !== 3 || !/^\d+$/.test(parts[0]) || !/^\d+$/.test(parts[1])) {
       throw new Error(`bad clue "${tok}"`);
@@ -1716,7 +1619,7 @@ export function parseCsv(text) {
     const parts = t.split(',');
     if (parts.length < 4) throw new Error(`malformed CSV row: "${t.slice(0, 60)}"`);
     const [name, rows, cols, cluesStr, solution, rules, tier, score] = parts;
-    const { grid, clues, slither, midloop, castle, corral, inout, myopia, fullBoard, givens, voids } = parseCluesField(cluesStr);
+    const { clues, slither, midloop, castle, corral, inout, myopia, fullBoard, givens, voids } = parseCluesField(cluesStr);
     const rec = {
       name,
       rows: +rows,
@@ -1727,7 +1630,6 @@ export function parseCsv(text) {
       tier: tier || '',
       score: score === undefined || score === '' ? null : +score,
     };
-    if (grid) rec.grid = grid;
     if (slither.length) rec.slither = slither;
     if (midloop.length) rec.midloop = midloop;
     if (castle.length) rec.castle = castle;
@@ -1748,7 +1650,6 @@ export function parseCsv(text) {
  */
 export function symmetryKey(p) {
   const { rows, cols } = p;
-  if (p.grid && p.grid !== 'square') return `${p.grid}:${rows}x${cols}|${puzzleCluesToString(p)}`;
   const givens = p.givens || [];
   const voids = p.voids || [];
   const prefix = p.fullBoard ? 'F|' : '';

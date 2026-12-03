@@ -21,10 +21,8 @@ import { applySlitherParity } from './variants/slitherlink.js';
 
 /** Convert dual face index (0..F-1) to { r, c } or null for EXT. */
 export function faceCoords(P, f) {
-  const F = P.numFaces ?? (P.rows - 1) * (P.cols - 1);
+  const fr = P.rows - 1, fc = P.cols - 1, F = fr * fc;
   if (f < 0 || f >= F) return null;
-  if (P.grid && P.grid !== 'square') return { r: f, c: 0 };
-  const fc = P.cols - 1;
   return { r: (f / fc) | 0, c: f % fc };
 }
 
@@ -85,10 +83,10 @@ function ensureScScratch(V, numEdges) {
 export function buildFaceParity(P, st, { buildGraph = true, useClues = true, useSlither = false } = {}) {
   const { rows, cols } = P;
   const fr = rows - 1, fc = cols - 1;
-  const F = P.numFaces ?? Math.max(0, fr) * Math.max(0, fc);
-  if (F <= 0) {
+  if (fr <= 0 || fc <= 0) {
     return { EXT: 0, F: 0, find: () => [0, 0], relate: () => -1, adj: [], conflict: false };
   }
+  const F = fr * fc;
   const EXT = F;
   const V = F + 1;
 
@@ -183,8 +181,17 @@ export function buildFaceParity(P, st, { buildGraph = true, useClues = true, use
     return f;
   };
 
-  const edgeFaceA = (x) => canonFace(P.edgeFaceA[x] >= 0 ? P.edgeFaceA[x] : EXT);
-  const edgeFaceB = (x) => canonFace(P.edgeFaceB[x] >= 0 ? P.edgeFaceB[x] : EXT);
+  const edgeFaceA = (x) => {
+    const cell = x >> 1;
+    const r = (cell / cols) | 0, c = cell % cols;
+    if ((x & 1) === 0) return canonFace(r > 0 && c < fc ? (r - 1) * fc + c : EXT);
+    return canonFace(r < fr && c > 0 ? r * fc + (c - 1) : EXT);
+  };
+  const edgeFaceB = (x) => {
+    const cell = x >> 1;
+    const r = (cell / cols) | 0, c = cell % cols;
+    return canonFace(r < fr && c < fc ? r * fc + c : EXT);
+  };
 
   // 0. Castle Wall blocks: White ('W') is strictly Inside (1), Black ('B') is strictly Outside (0)
   if (P.hasCastleWalls) {
@@ -324,19 +331,10 @@ export function buildFaceParity(P, st, { buildGraph = true, useClues = true, use
           const rel1 = relate(edgeFaceA(e1), edgeFaceB(e1));
           if (rel1 === 1) {
             if (forceBlackLeg(bi, d)) progress = true;
-          } else if (rel1 === 0 || relate(edgeFaceA(e2), edgeFaceB(e2)) === 0) {
+          } else if (rel1 === 0) {
             if (forceBlackLeg(bi, d ^ 2)) progress = true;
-          } else {
-            // If n1 has a same-color diagonal pair, the loop cannot go straight through n1
-            const n1 = P.nb[bi * 4 + d];
-            const nr = (n1 / cols) | 0, nc = n1 % cols;
-            const nw1 = canonFace(nr > 0 && nc > 0 ? (nr - 1) * fc + (nc - 1) : EXT);
-            const ne1 = canonFace(nr > 0 && nc < fc ? (nr - 1) * fc + nc : EXT);
-            const sw1 = canonFace(nr < fr && nc > 0 ? nr * fc + (nc - 1) : EXT);
-            const se1 = canonFace(nr < fr && nc < fc ? nr * fc + nc : EXT);
-            if (relate(nw1, se1) === 0 || relate(ne1, sw1) === 0) {
-              if (forceBlackLeg(bi, d ^ 2)) progress = true;
-            }
+          } else if (relate(edgeFaceA(e2), edgeFaceB(e2)) === 0) {
+            if (forceBlackLeg(bi, d ^ 2)) progress = true;
           }
         }
         if (conflict) break;

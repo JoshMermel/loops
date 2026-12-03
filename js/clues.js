@@ -143,10 +143,8 @@ export function trappedFullCells(P, marks) {
     if (P.clue[i] !== NONE) continue;
     if (vertexVariants.some((v) => v.hasVertexClueAt(P, i))) continue;
     let avail = 0;
-    const deg = P.deg || 4;
-    const iBase = i * deg;
-    for (let d = 0; d < deg; d++) {
-      const x = P.ed[iBase + d];
+    for (let d = 0; d < 4; d++) {
+      const x = P.ed[i * 4 + d];
       if (x >= 0 && e[x] !== 2) avail++;
     }
     if (avail < 2) bad.add(i);

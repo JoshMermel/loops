@@ -17,7 +17,6 @@ const SYM_DEFS = [
  */
 export function detectSymmetries(P) {
   if (P._syms) return P._syms;
-  if (P.grid && P.grid !== 'square') return (P._syms = []);
   const { rows, cols, N, numEdges, clue, isVoid, hasGivens, givenE, edgeA, edgeB, nb, ed } = P;
   const out = [];
 

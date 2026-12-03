@@ -95,12 +95,9 @@ export class Board {
 
   size() {
     if (!this.P) return { W: 0, H: 0 };
-    const bw = this.P.bounds ? this.P.bounds.w * S : (this.P.cols - 1) * S;
-    const bh = this.P.bounds ? this.P.bounds.h * S : (this.P.rows - 1) * S;
-    const lbl = (!this.P.grid || this.P.grid === 'square') ? LABEL : 0;
     return {
-      W: bw + 2 * PAD + lbl,
-      H: bh + 2 * PAD + lbl,
+      W: (this.P.cols - 1) * S + 2 * PAD + LABEL,
+      H: (this.P.rows - 1) * S + 2 * PAD + LABEL,
     };
   }
 
@@ -170,49 +167,33 @@ export class Board {
     }
 
     const { W, H } = this.size();
-    const isSquare = !P.grid || P.grid === 'square';
     const vx = (c) => PAD + c * S;
     const vy = (r) => PAD + r * S;
-    const ix = (i) => PAD + (P.vx ? P.vx[i] : (i % P.cols)) * S;
-    const iy = (i) => PAD + (P.vy ? P.vy[i] : ((i / P.cols) | 0)) * S;
+    const ix = (i) => PAD + (i % P.cols) * S;
+    const iy = (i) => PAD + ((i / P.cols) | 0) * S;
     const segCoords = (x) => {
       const [a, b] = edgeCells(P, x);
       return [ix(a), iy(a), ix(b), iy(b)];
     };
-    const facePolyHtml = (f, cls, inset = 0) => {
-      if (isSquare) {
-        const fc = P.cols - 1, r = (f / fc) | 0, c = f % fc;
-        return `<rect class="${cls}" x="${vx(c) + inset}" y="${vy(r) + inset}" width="${S - 2 * inset}" height="${S - 2 * inset}"${inset ? ' rx="3"' : ''}/>`;
-      }
-      const fSz = P.faceSize[f], fBase = f * P.maxFaceSize;
-      const cx = PAD + P.fx[f] * S, cy = PAD + P.fy[f] * S;
-      const scale = inset > 0 ? Math.max(0.1, 1 - inset / (S * 0.45)) : 1;
-      const pts = [];
-      for (let k = 0; k < fSz; k++) {
-        const v = P.faceVerts[fBase + k];
-        pts.push(`${(cx + (ix(v) - cx) * scale).toFixed(2)},${(cy + (iy(v) - cy) * scale).toFixed(2)}`);
-      }
-      return `<polygon class="${cls}" points="${pts.join(' ')}"/>`;
-    };
 
     const { deg, colorOf, find } = this.analyseLines(marks);
-    const shape = isSquare ? getShapePaths(P) : null;
+    const shape = getShapePaths(P);
     const needMount = this._mountedP !== P || !this._svg || !this._layers;
 
     // 1. Dynamic dual-face Inside / Outside shading
     let facesHtml = '';
-    const numFaces = P.numFaces ?? Math.max(0, P.rows - 1) * Math.max(0, P.cols - 1);
+    const fr = P.rows - 1, fc = P.cols - 1;
     const faceExt = P.hasVoids ? P.faceExterior : null;
     const faceExtShade = P.faceExtShade || null;
     const faceHoleId = P.hasVoids ? P.faceHoleId : null;
-    if (marks.faces && numFaces > 0) {
+    if (marks.faces && fr > 0 && fc > 0) {
       const doneHoles = faceHoleId ? new Set() : null;
-      for (let f = 0; f < numFaces; f++) {
+      for (let f = 0; f < fr * fc; f++) {
         if (faceExt && faceExt[f] && !(faceExtShade && faceExtShade[f])) continue;
         const v = marks.faces[f];
         if (!v) continue;
         const hid = faceHoleId ? faceHoleId[f] : -1;
-        if (hid >= 0 && shape) {
+        if (hid >= 0) {
           if (doneHoles.has(hid)) continue;
           doneHoles.add(hid);
           const cls = (v === 1 ? 'face-in' : 'face-out') + (marks.autoF && marks.autoF[f] ? ' auto' : '');
@@ -222,10 +203,11 @@ export class Board {
           }
           continue;
         }
+        const r = (f / fc) | 0, c = f % fc;
         const cls = (v === 1 ? 'face-in' : 'face-out') + (marks.autoF && marks.autoF[f] ? ' auto' : '');
-        facesHtml += facePolyHtml(f, cls, 0);
+        facesHtml += `<rect class="${cls}" x="${vx(c)}" y="${vy(r)}" width="${S}" height="${S}"/>`;
         if (show.has(`f${f}`)) {
-          facesHtml += facePolyHtml(f, 'face-bad', 2.5);
+          facesHtml += `<rect class="face-bad" x="${vx(c) + 2.5}" y="${vy(r) + 2.5}" width="${S - 5}" height="${S - 5}" rx="3"/>`;
         }
       }
     }
@@ -245,7 +227,7 @@ export class Board {
               hintUnderHtml += `<path class="${cls}" fill-rule="evenodd" d="${shape.holeInsetPaths[hid]}"/>`;
             } else {
               const r = (f / fc) | 0, c = f % fc;
-              hintUnderHtml += facePolyHtml(f, cls, 2);
+              hintUnderHtml += `<rect class="${cls}" x="${vx(c) + 2}" y="${vy(r) + 2}" width="${S - 4}" height="${S - 4}" rx="4"/>`;
             }
           }
         };
@@ -444,8 +426,8 @@ export class Board {
     }
 
     // Initial full mount for puzzle P (builds static layers once; also emits full SVG for non-DOM test mocks)
-    const boardW = (P.bounds ? P.bounds.w * S : (P.cols - 1) * S) + 2 * PAD;
-    const boardH = (P.bounds ? P.bounds.h * S : (P.rows - 1) * S) + 2 * PAD;
+    const boardW = (P.cols - 1) * S + 2 * PAD;
+    const boardH = (P.rows - 1) * S + 2 * PAD;
     const bgHtml = (shape && shape.boardPath)
       ? `<path class="board-bg" fill-rule="evenodd" d="${shape.boardPath}"/>`
       : `<rect class="board-bg" x="1.5" y="1.5" width="${boardW - 3}" height="${boardH - 3}" rx="8"/>`;
@@ -455,7 +437,7 @@ export class Board {
       gridStaticHtml += `<path class="void-cutout" d="${shape.voidHatchPath}"/>`;
       gridStaticHtml += `<path class="void-cutout-frame" d="${shape.voidHatchPath}"/>`;
     }
-    if (P.hasVoids || !isSquare) {
+    if (P.hasVoids) {
       let dGrid = '';
       for (let x = 0; x < P.numEdges; x++) {
         if (P.edgeA[x] < 0) continue;
@@ -473,16 +455,14 @@ export class Board {
     }
 
     let colLabels = '<g data-layer="col-labels">';
-    let rowLabels = '<g data-layer="row-labels">';
-    if (isSquare) {
-      for (let c = 0; c < P.cols; c++) {
-        colLabels += `<text class="axis-label" x="${LABEL + vx(c)}" y="${LABEL - 3}">${colName(c)}</text>`;
-      }
-      for (let r = 0; r < P.rows; r++) {
-        rowLabels += `<text class="axis-label side" x="${LABEL - 4}" y="${LABEL + vy(r)}">${r + 1}</text>`;
-      }
+    for (let c = 0; c < P.cols; c++) {
+      colLabels += `<text class="axis-label" x="${LABEL + vx(c)}" y="${LABEL - 3}">${colName(c)}</text>`;
     }
     colLabels += '</g>';
+    let rowLabels = '<g data-layer="row-labels">';
+    for (let r = 0; r < P.rows; r++) {
+      rowLabels += `<text class="axis-label side" x="${LABEL - 4}" y="${LABEL + vy(r)}">${r + 1}</text>`;
+    }
     rowLabels += '</g>';
 
     const defs = `<defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="hatch-bg" width="8" height="8"/><line class="hatch-line" x1="0" y1="0" x2="0" y2="8" stroke-width="3"/></pattern><pattern id="void-hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="void-hatch-line" x1="0" y1="0" x2="0" y2="10" stroke-width="1.2"/></pattern></defs>`;
@@ -554,36 +534,24 @@ export class Board {
       }
     }
 
-    const isSquare = !P.grid || P.grid === 'square';
     const vx = (c) => PAD + c * S;
     const vy = (r) => PAD + r * S;
-    const ix = (i) => PAD + (P.vx ? P.vx[i] : (i % P.cols)) * S;
-    const iy = (i) => PAD + (P.vy ? P.vy[i] : ((i / P.cols) | 0)) * S;
+    const ix = (i) => PAD + (i % P.cols) * S;
+    const iy = (i) => PAD + ((i / P.cols) | 0) * S;
 
     // Face hover layer (below void cutouts, grid lines, and hints)
     if (this._faceHoverG) {
-      const numFaces = P.numFaces ?? Math.max(0, P.rows - 1) * Math.max(0, P.cols - 1);
+      const fr = P.rows - 1, fc = P.cols - 1;
       const hoverAutoFace = this.hoverFace >= 0 && marks.faces && marks.faces[this.hoverFace] && marks.autoF && marks.autoF[this.hoverFace];
-      if (!this.gesture && this.hoverFace >= 0 && !hoverAutoFace && numFaces > 0) {
+      if (!this.gesture && this.hoverFace >= 0 && !hoverAutoFace && fr > 0 && fc > 0) {
         const faceHoleId = P.hasVoids ? P.faceHoleId : null;
         const hid = faceHoleId ? faceHoleId[this.hoverFace] : -1;
-        if (hid >= 0 && isSquare) {
+        if (hid >= 0) {
           const shape = getShapePaths(P);
           this._faceHoverG.replaceChildren(svgEl('path', { class: 'face-hover', 'fill-rule': 'evenodd', d: shape.holeInsetPaths[hid] }));
-        } else if (isSquare) {
-          const fc = P.cols - 1;
+        } else {
           const r = (this.hoverFace / fc) | 0, c = this.hoverFace % fc;
           this._faceHoverG.replaceChildren(svgEl('rect', { class: 'face-hover', x: vx(c) + 3, y: vy(r) + 3, width: S - 6, height: S - 6, rx: 4 }));
-        } else {
-          const f = this.hoverFace, fSz = P.faceSize[f], fBase = f * P.maxFaceSize;
-          const cx = PAD + P.fx[f] * S, cy = PAD + P.fy[f] * S;
-          const scale = 0.86;
-          const pts = [];
-          for (let k = 0; k < fSz; k++) {
-            const v = P.faceVerts[fBase + k];
-            pts.push(`${(cx + (ix(v) - cx) * scale).toFixed(2)},${(cy + (iy(v) - cy) * scale).toFixed(2)}`);
-          }
-          this._faceHoverG.replaceChildren(svgEl('polygon', { class: 'face-hover', points: pts.join(' ') }));
         }
       } else {
         this._faceHoverG.replaceChildren();

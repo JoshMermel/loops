@@ -35,16 +35,15 @@ export function firstUnsatisfiedSlitherOnClose(P, st, closingEdge) {
   if (!P.hasSlither) return -1;
   const ef0 = P.edgeFaces[closingEdge * 2], ef1 = P.edgeFaces[closingEdge * 2 + 1];
   const fe = P.faceEdges, e = st.e, sl = P.slither;
-  const mfs = P.maxFaceSize || 4, fs = P.faceSize;
   for (let si = 0; si < sl.length; si++) {
     const sc = sl[si];
-    const fSz = fs ? fs[sc.f] : 4;
-    const fBase = sc.f * mfs;
+    const f4 = sc.f * 4;
     let fon = (sc.f === ef0 || sc.f === ef1) ? 1 : 0;
-    for (let d = 0; d < fSz; d++) {
-      const x = fe[fBase + d];
-      if (x >= 0 && e[x] === E_ON) fon++;
-    }
+    const e0 = fe[f4], e1 = fe[f4 + 1], e2 = fe[f4 + 2], e3 = fe[f4 + 3];
+    if (e0 >= 0 && e[e0] === E_ON) fon++;
+    if (e1 >= 0 && e[e1] === E_ON) fon++;
+    if (e2 >= 0 && e[e2] === E_ON) fon++;
+    if (e3 >= 0 && e[e3] === E_ON) fon++;
     if (fon !== sc.n) return sc.f;
   }
   return -1;
@@ -58,88 +57,9 @@ export function firstUnsatisfiedSlitherOnClose(P, st, closingEdge) {
  */
 export function compileSlither(P, raw) {
   const { rows, cols, numEdges, edgeA } = P;
+  const fr = Math.max(0, rows - 1), fc = Math.max(0, cols - 1), F = fr * fc;
   const rawSlither = Array.isArray(raw.slither) ? raw.slither : [];
   const hasRaw = rawSlither.length > 0;
-  if (P.grid && P.grid !== 'square') {
-    if (!hasRaw) {
-      P.edgeFaces = null;
-      P.slither = [];
-      P.hasSlither = false;
-      P.slitherNum = null;
-      P.slitherAt = null;
-      P.isSlitherVertex = null;
-      P._efOff = null;
-      P._efData = null;
-      return;
-    }
-    const F = P.numFaces;
-    const fc = P.grid === 'hex' ? cols : 2 * (cols - 1);
-    const fr = P.grid === 'hex' ? rows : rows - 1;
-    const edgeFaces = new Int32Array(numEdges * 2).fill(-1);
-    for (let x = 0; x < numEdges; x++) {
-      if (edgeA[x] < 0) continue;
-      edgeFaces[x * 2] = P.edgeFaceA[x];
-      edgeFaces[x * 2 + 1] = P.edgeFaceB[x];
-    }
-    const slitherNum = new Int8Array(F).fill(-1);
-    const slitherAt = new Int16Array(F).fill(-1);
-    const isSlitherVertex = new Uint8Array(P.N);
-    const slither = [];
-    const mfs = P.maxFaceSize;
-    rawSlither.forEach((sc, k) => {
-      const { r, c, n } = sc;
-      if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || c < 0 || r >= fr || c >= fc) {
-        throw new Error(`slitherlink clue out of bounds at ${r},${c}`);
-      }
-      const f = r * fc + c;
-      const maxN = P.faceSize[f] - 1;
-      if (!Number.isInteger(n) || n < 0 || n > maxN) {
-        throw new Error(`bad slitherlink clue value "${n}" at ${r},${c}`);
-      }
-      if (P.faceExterior && P.faceExterior[f]) throw new Error(`slitherlink clue on exterior void at ${r},${c}`);
-      if (P.faceHoleId && P.faceHoleId[f] >= 0) throw new Error(`slitherlink clue on void hole at ${r},${c}`);
-      if (slitherAt[f] >= 0) throw new Error(`duplicate slitherlink clue at ${r},${c}`);
-      slitherAt[f] = k;
-      slitherNum[f] = n;
-      slither.push({ r, c, n, f });
-      if (n > 0) {
-        const pri = n === maxN ? 2 : 1;
-        const fBase = f * mfs;
-        for (let d = 0; d < P.faceSize[f]; d++) {
-          const v = P.faceVerts[fBase + d];
-          if (pri > isSlitherVertex[v]) isSlitherVertex[v] = pri;
-        }
-      }
-    });
-    const edgeLists = Array.from({ length: numEdges }, () => []);
-    for (let si = 0; si < slither.length; si++) {
-      const f = slither[si].f;
-      const fBase = f * mfs;
-      for (let d = 0; d < P.faceSize[f]; d++) {
-        const x = P.faceEdges[fBase + d];
-        if (x >= 0 && edgeA[x] >= 0) edgeLists[x].push(f);
-      }
-    }
-    const efOff = new Int32Array(numEdges + 1);
-    let total = 0;
-    for (let x = 0; x < numEdges; x++) { efOff[x] = total; total += edgeLists[x].length; }
-    efOff[numEdges] = total;
-    const efData = new Int32Array(total);
-    for (let x = 0; x < numEdges; x++) {
-      const list = edgeLists[x], off = efOff[x];
-      for (let i = 0; i < list.length; i++) efData[off + i] = list[i];
-    }
-    P.edgeFaces = edgeFaces;
-    P.slither = slither;
-    P.hasSlither = slither.length > 0;
-    P.slitherNum = slitherNum;
-    P.slitherAt = slitherAt;
-    P.isSlitherVertex = isSlitherVertex;
-    P._efOff = efOff;
-    P._efData = efData;
-    return;
-  }
-  const fr = Math.max(0, rows - 1), fc = Math.max(0, cols - 1), F = fr * fc;
 
   // Dual face adjacency tables (skip edgeFaces allocation when puzzle has no Slitherlink clues)
   const faceEdges = new Int32Array(F * 4).fill(-1);
@@ -253,9 +173,9 @@ export function serializeSlither(p, parts) {
   for (const sc of p.slither || []) parts.push(`${sc.r}:${sc.c}:S${sc.n}`);
 }
 
-/** Parse a `S0`..`S5` CSV clue token. Returns true if consumed. */
+/** Parse a `S0`..`S3` CSV clue token. Returns true if consumed. */
 export function parseSlitherToken(r, c, tag, acc) {
-  if (/^S[0-5]$/.test(tag)) {
+  if (tag === 'S0' || tag === 'S1' || tag === 'S2' || tag === 'S3') {
     acc.slither.push({ r, c, n: Number(tag[1]) });
     return true;
   }
@@ -287,16 +207,15 @@ export function rotateSlitherCW(P) {
 export function isSlitherSatisfied(P, edges) {
   if (!P.hasSlither) return true;
   const { faceEdges, slither } = P;
-  const mfs = P.maxFaceSize || 4, fs = P.faceSize;
   for (let k = 0; k < slither.length; k++) {
     const sc = slither[k];
-    const fSz = fs ? fs[sc.f] : 4;
-    const fBase = sc.f * mfs;
+    const f4 = sc.f * 4;
     let on = 0;
-    for (let d = 0; d < fSz; d++) {
-      const x = faceEdges[fBase + d];
-      if (x >= 0 && edges[x] === E_ON) on++;
-    }
+    const e0 = faceEdges[f4], e1 = faceEdges[f4 + 1], e2 = faceEdges[f4 + 2], e3 = faceEdges[f4 + 3];
+    if (e0 >= 0 && edges[e0] === E_ON) on++;
+    if (e1 >= 0 && edges[e1] === E_ON) on++;
+    if (e2 >= 0 && edges[e2] === E_ON) on++;
+    if (e3 >= 0 && edges[e3] === E_ON) on++;
     if (on !== sc.n) return false;
   }
   return true;
@@ -312,23 +231,6 @@ export function propagateSlitherFace(P, st, f, setEdge, exact = false) {
   if (n < 0) return true;
   const e = st.e;
   const fe = P.faceEdges;
-  if (P.grid && P.grid !== 'square') {
-    const fSz = P.faceSize[f], fBase = f * P.maxFaceSize;
-    let on = 0, unk = 0;
-    for (let d = 0; d < fSz; d++) {
-      const x = fe[fBase + d];
-      if (x >= 0) { const v = e[x]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
-    }
-    if (on > n || on + unk < n) return false;
-    if (unk > 0) {
-      if (on === n) {
-        for (let d = 0; d < fSz; d++) { const x = fe[fBase + d]; if (x >= 0 && e[x] === E_UNKNOWN) setEdge(x, E_OFF); }
-      } else if (on + unk === n) {
-        for (let d = 0; d < fSz; d++) { const x = fe[fBase + d]; if (x >= 0 && e[x] === E_UNKNOWN) setEdge(x, E_ON); }
-      }
-    }
-    return true;
-  }
   const f4 = f * 4;
   const e0 = fe[f4], e1 = fe[f4 + 1], e2 = fe[f4 + 2], e3 = fe[f4 + 3];
   let on = 0, unk = 0;
@@ -453,13 +355,11 @@ export function slitherStates(P, marks) {
   if (!P.hasSlither) return [];
   const e = marks.edges;
   const fe = P.faceEdges;
-  const mfs = P.maxFaceSize || 4, fs = P.faceSize;
   return P.slither.map((sc) => {
-    const fSz = fs ? fs[sc.f] : 4;
-    const fBase = sc.f * mfs;
+    const f4 = sc.f * 4;
     let on = 0, avail = 0;
-    for (let d = 0; d < fSz; d++) {
-      const x = fe[fBase + d];
+    for (let d = 0; d < 4; d++) {
+      const x = fe[f4 + d];
       if (x < 0) continue;
       if (e[x] === 1) { on++; avail++; }
       else if (e[x] === 0) avail++;
@@ -477,20 +377,18 @@ export function slitherStates(P, marks) {
 export function autoXSlither(P, w, add) {
   if (!P.hasSlither) return false;
   const fe = P.faceEdges;
-  const mfs = P.maxFaceSize || 4, fs = P.faceSize;
   let changed = false;
   for (let k = 0; k < P.slither.length; k++) {
     const sc = P.slither[k];
-    const fSz = fs ? fs[sc.f] : 4;
-    const fBase = sc.f * mfs;
+    const f4 = sc.f * 4;
     let on = 0;
-    for (let d = 0; d < fSz; d++) {
-      const x = fe[fBase + d];
+    for (let d = 0; d < 4; d++) {
+      const x = fe[f4 + d];
       if (x >= 0 && w[x] === 1) on++;
     }
     if (on === sc.n) {
-      for (let d = 0; d < fSz; d++) {
-        const x = fe[fBase + d];
+      for (let d = 0; d < 4; d++) {
+        const x = fe[f4 + d];
         if (x >= 0 && w[x] === 0 && add(x)) changed = true;
       }
     }
@@ -556,7 +454,7 @@ function hasLoopOutsideAdj3(P, st, r1, c1, r2, c2, f1, f2) {
 }
 
 export function applySlitherParity(P, st, ctx) {
-  if (!P.hasSlither || (P.grid && P.grid !== 'square')) return false;
+  if (!P.hasSlither) return false;
   const { rows, cols, slither, slitherNum } = P;
   const fr = rows - 1, fc = cols - 1;
   const { EXT, relate, link, canonFace = (f) => f, buildGraph = true } = ctx;
@@ -731,23 +629,22 @@ export const isBlockedDir = (P, st, v, d) => {
   return j < 0 || st.cell[j] === OFF;
 };
 
-function evalSlitherZeroCountOne(sc, fe, e, P = null) {
-  const mfs = (P && P.maxFaceSize) || 4;
-  const fSz = (P && P.faceSize) ? P.faceSize[sc.f] : 4;
-  const fBase = sc.f * mfs;
+function evalSlitherZeroCountOne(sc, fe, e) {
+  const f4 = sc.f * 4;
+  const e0 = fe[f4], e1 = fe[f4 + 1], e2 = fe[f4 + 2], e3 = fe[f4 + 3];
   let on = 0, unk = 0;
-  for (let d = 0; d < fSz; d++) {
-    const x = fe[fBase + d];
-    if (x >= 0) { const v = e[x]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
-  }
+  if (e0 >= 0) { const v = e[e0]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
+  if (e1 >= 0) { const v = e[e1]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
+  if (e2 >= 0) { const v = e[e2]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
+  if (e3 >= 0) { const v = e[e3]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
   if (unk === 0) return null;
   if (sc.n !== 0 && on !== sc.n && on + unk !== sc.n) return null;
   const val = (sc.n === 0 || on === sc.n) ? E_OFF : E_ON;
   const sets = [];
-  for (let d = 0; d < fSz; d++) {
-    const x = fe[fBase + d];
-    if (x >= 0 && e[x] === E_UNKNOWN) sets.push(['e', x, val]);
-  }
+  if (e0 >= 0 && e[e0] === E_UNKNOWN) sets.push(['e', e0, val]);
+  if (e1 >= 0 && e[e1] === E_UNKNOWN) sets.push(['e', e1, val]);
+  if (e2 >= 0 && e[e2] === E_UNKNOWN) sets.push(['e', e2, val]);
+  if (e3 >= 0 && e[e3] === E_UNKNOWN) sets.push(['e', e3, val]);
   return {
     rule: sc.n === 0 ? 'slitherZero' : 'slitherCount',
     sets,
@@ -822,7 +719,7 @@ export function findSlitherZero(P, st) {
   for (let k = 0; k < slither.length; k++) {
     const sc = slither[k];
     if (sc.n !== 0) continue;
-    const hit = evalSlitherZeroCountOne(sc, faceEdges, e, P);
+    const hit = evalSlitherZeroCountOne(sc, faceEdges, e);
     if (hit) out.push({ sets: hit.sets, info: hit.info });
   }
   return out;
@@ -837,7 +734,7 @@ export function findSlitherCount(P, st) {
   for (let k = 0; k < slither.length; k++) {
     const sc = slither[k];
     if (sc.n === 0) continue;
-    const hit = evalSlitherZeroCountOne(sc, faceEdges, e, P);
+    const hit = evalSlitherZeroCountOne(sc, faceEdges, e);
     if (hit) out.push({ sets: hit.sets, info: hit.info });
   }
   return out;
@@ -845,7 +742,7 @@ export function findSlitherCount(P, st) {
 
 /** Corner patterns on a 3 or 1 at any corner vertex whose two outside exits are blocked (board corner, 0, or X). */
 export function findSlitherCorner(P, st) {
-  if (!P.hasSlither || (P.grid && P.grid !== 'square')) return [];
+  if (!P.hasSlither) return [];
   const out = [];
   const push = (sets, info) => { out.push({ sets, info }); return null; };
   for (let k = 0; k < P.slither.length; k++) scanSlitherCornerOne(P.slither[k], P, st, push);
@@ -854,7 +751,7 @@ export function findSlitherCorner(P, st) {
 
 /** Blocked-corner 2: both corner sides are coupled (both ON or both OFF), forcing adjacent-corner outside exits. */
 export function findSlitherCorner2(P, st) {
-  if (!P.hasSlither || (P.grid && P.grid !== 'square')) return [];
+  if (!P.hasSlither) return [];
   const { cols, slither, faceEdges, ed } = P;
   const e = st.e;
   const out = [];
@@ -894,7 +791,7 @@ export function findSlitherCorner2(P, st) {
 
 /** Two orthogonally adjacent 3s force 3 parallel segments ON and the 2 collinear extensions off their shared vertices OFF. */
 export function findSlitherAdjacent3(P, st) {
-  if (!P.hasSlither || (P.grid && P.grid !== 'square')) return [];
+  if (!P.hasSlither) return [];
   const { rows, cols, slither, slitherNum, faceEdges, ed } = P;
   const fr = rows - 1, fc = cols - 1;
   const e = st.e;
@@ -939,7 +836,7 @@ export function findSlitherAdjacent3(P, st) {
 
 /** Two diagonally adjacent 3s force the 2 outer corner edges of each 3 ON. */
 export function findSlitherDiag3(P, st) {
-  if (!P.hasSlither || (P.grid && P.grid !== 'square')) return [];
+  if (!P.hasSlither) return [];
   const { rows, cols, slither, slitherNum, faceEdges } = P;
   const fr = rows - 1, fc = cols - 1;
   const e = st.e;
@@ -978,7 +875,7 @@ export function findSlitherDiag3(P, st) {
  * other outside exit at `v`.
  */
 export function findSlitherLineIn(P, st) {
-  if (!P.hasSlither || (P.grid && P.grid !== 'square')) return [];
+  if (!P.hasSlither) return [];
   const out = [];
   const push = (sets, info) => { out.push({ sets, info }); return null; };
   for (let k = 0; k < P.slither.length; k++) scanSlitherLineInOne(P.slither[k], P, st, push);
@@ -987,7 +884,7 @@ export function findSlitherLineIn(P, st) {
 
 /** A line forced to enter a corner of a 1 (the other outside exit is blocked) crosses out the two opposite edges of the 1. */
 export function findSlither1LineIn(P, st) {
-  if (!P.hasSlither || (P.grid && P.grid !== 'square')) return [];
+  if (!P.hasSlither) return [];
   const { cols, slither, faceEdges, ed } = P;
   const e = st.e;
   const out = [];
@@ -1014,7 +911,7 @@ export function findSlither1LineIn(P, st) {
 
 /** Diagonal 3-2-...-2-3 chain (one or more 2s between two 3s along a diagonal) forces the outer corner edges of both 3s ON. */
 export function findSlitherDiag32(P, st) {
-  if (!P.hasSlither || (P.grid && P.grid !== 'square')) return [];
+  if (!P.hasSlither) return [];
   const { rows, cols, slither, slitherNum, faceEdges } = P;
   const fr = rows - 1, fc = cols - 1;
   const e = st.e;
@@ -1050,7 +947,7 @@ export function findSlitherDiag32(P, st) {
  * forcing the square's two opposite sides (both ON for 3, both OFF for 1, sum=1 for 2).
  */
 export function findSlitherStraightCorner(P, st) {
-  if (!P.hasSlither || (P.grid && P.grid !== 'square') || (!P.clueCells.length && !P.hasMidloop)) return [];
+  if (!P.hasSlither || (!P.clueCells.length && !P.hasMidloop)) return [];
   const { cols, slither, faceEdges, midloopAtCell } = P;
   const clue = st.clue || P.clue;
   const e = st.e;
@@ -1095,7 +992,7 @@ export function findSlitherStraightCorner(P, st) {
  * crossing out the square's two opposite sides.
  */
 export function findSlitherMustVisitCorner(P, st) {
-  if (!P.hasSlither || (P.grid && P.grid !== 'square') || (!P.fullBoard && !P.clueCells.length && !P.hasMidloop)) return [];
+  if (!P.hasSlither || (!P.fullBoard && !P.clueCells.length && !P.hasMidloop)) return [];
   const { cols, slither, faceEdges, ed, fullBoard, midloopAtCell } = P;
   const clue = st.clue || P.clue;
   const e = st.e;
@@ -1312,17 +1209,16 @@ export function explainSlitherStep(P, step, helpers) {
 export function slitherContradiction(P, st, scopedFaces = null) {
   if (!P.hasSlither) return null;
   const e = st.e, fe = P.faceEdges;
-  const mfs = P.maxFaceSize || 4, fs = P.faceSize;
   const slLen = scopedFaces ? scopedFaces.length : P.slither.length;
   for (let k = 0; k < slLen; k++) {
     const sc = P.slither[scopedFaces ? scopedFaces[k] : k];
-    const fSz = fs ? fs[sc.f] : 4;
-    const fBase = sc.f * mfs;
+    const f4 = sc.f * 4;
     let on = 0, unk = 0;
-    for (let d = 0; d < fSz; d++) {
-      const x = fe[fBase + d];
-      if (x >= 0) { const v = e[x]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
-    }
+    const e0 = fe[f4], e1 = fe[f4 + 1], e2 = fe[f4 + 2], e3 = fe[f4 + 3];
+    if (e0 >= 0) { const v = e[e0]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
+    if (e1 >= 0) { const v = e[e1]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
+    if (e2 >= 0) { const v = e[e2]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
+    if (e3 >= 0) { const v = e[e3]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
     if (on > sc.n || on + unk < sc.n) return { kind: 'slitherBroken', face: sc.f, n: sc.n, over: on > sc.n };
   }
   return null;
@@ -1334,13 +1230,12 @@ export function findEasySlitherStep(P, st, tryEmit, scopedFaces = null) {
   const e = st.e, fe = P.faceEdges;
   const slLen = scopedFaces ? scopedFaces.length : P.slither.length;
   for (let k = 0; k < slLen; k++) {
-    const hit = evalSlitherZeroCountOne(P.slither[scopedFaces ? scopedFaces[k] : k], fe, e, P);
+    const hit = evalSlitherZeroCountOne(P.slither[scopedFaces ? scopedFaces[k] : k], fe, e);
     if (hit) {
       const s = tryEmit(hit.rule, hit.sets, hit.info);
       if (s) return s;
     }
   }
-  if (P.grid && P.grid !== 'square') return null;
   const emitCorner = (sets, info) => tryEmit('slitherCorner', sets, info);
   for (let k = 0; k < slLen; k++) {
     const s = scanSlitherCornerOne(P.slither[scopedFaces ? scopedFaces[k] : k], P, st, emitCorner);
@@ -1435,19 +1330,15 @@ export const slitherlinkVariant = {
   auditLabel: 'Slitherlink numbers',
   auditSeed: 34567,
   auditRaw(raw, { allVoids }) {
-    const isHex = raw.grid === 'hex', isTri = raw.grid === 'tri';
-    const fr = isHex ? raw.rows : raw.rows - 1;
-    const fc = isHex ? raw.cols : isTri ? 2 * (raw.cols - 1) : raw.cols - 1;
-    const maxN = isHex ? 5 : isTri ? 2 : 3;
     const seenS = new Set();
     for (const sc of raw.slither || []) {
-      if (sc.r < 0 || sc.c < 0 || sc.r >= fr || sc.c >= fc) return 'slither clue outside the board';
-      if (!Number.isInteger(sc.n) || sc.n < 0 || sc.n > maxN) return `bad slither value "${sc.n}"`;
-      const fk = sc.r * fc + sc.c;
+      if (sc.r < 0 || sc.c < 0 || sc.r >= raw.rows - 1 || sc.c >= raw.cols - 1) return 'slither clue outside the board';
+      if (sc.n !== 0 && sc.n !== 1 && sc.n !== 2 && sc.n !== 3) return `bad slither value "${sc.n}"`;
+      const fk = sc.r * (raw.cols - 1) + sc.c;
       if (seenS.has(fk)) return 'duplicate slither clue on one square';
       seenS.add(fk);
-      if (!isHex && !isTri && (allVoids.has(sc.r * raw.cols + sc.c) || allVoids.has(sc.r * raw.cols + sc.c + 1)
-        || allVoids.has((sc.r + 1) * raw.cols + sc.c) || allVoids.has((sc.r + 1) * raw.cols + sc.c + 1))) {
+      if (allVoids.has(sc.r * raw.cols + sc.c) || allVoids.has(sc.r * raw.cols + sc.c + 1)
+        || allVoids.has((sc.r + 1) * raw.cols + sc.c) || allVoids.has((sc.r + 1) * raw.cols + sc.c + 1)) {
         return 'slither clue touches a void/castle cell';
       }
     }
@@ -1460,28 +1351,21 @@ export const slitherlinkVariant = {
     for (let k = 0; k < P.slither.length; k++) {
       const sc = P.slither[k];
       const st = states[k] === 'bad' && show.has(`s${k}`) ? ' bad' : '';
-      const x = P.fx ? vx(P.fx[sc.f]) : vx(sc.c) + S / 2;
-      const y = P.fy ? vy(P.fy[sc.f]) : vy(sc.r) + S / 2;
-      g += `<text class="slither-num${st}" x="${x}" y="${y}">${sc.n}</text>`;
+      g += `<text class="slither-num${st}" x="${vx(sc.c) + S / 2}" y="${vy(sc.r) + S / 2}">${sc.n}</text>`;
     }
     return g;
   },
   renderPrint(P, { INK }) {
     let g = '';
-    const fs = P.grid === 'tri' ? '0.36' : '0.52';
     for (const sc of P.slither) {
-      const x = P.fx ? P.fx[sc.f] : sc.c + 0.5;
-      const y = P.fy ? P.fy[sc.f] : sc.r + 0.5;
-      g += `<text class="slither-num" x="${x}" y="${y}" font-size="${fs}" font-weight="700" font-family="system-ui, sans-serif" text-anchor="middle" dominant-baseline="central" fill="${INK}">${sc.n}</text>`;
+      g += `<text class="slither-num" x="${sc.c + 0.5}" y="${sc.r + 0.5}" font-size="0.52" font-weight="700" font-family="system-ui, sans-serif" text-anchor="middle" dominant-baseline="central" fill="${INK}">${sc.n}</text>`;
     }
     return g;
   },
   renderDoc(P, { S, vx, vy }) {
     let g = '';
     for (const sc of P.slither) {
-      const x = P.fx ? vx(P.fx[sc.f]) : vx(sc.c) + S / 2;
-      const y = P.fy ? vy(P.fy[sc.f]) : vy(sc.r) + S / 2;
-      g += `<text x="${x}" y="${y}" font-size="${S * 0.48}" font-weight="700" font-family="system-ui, sans-serif" text-anchor="middle" dominant-baseline="central" fill="#111111">${sc.n}</text>`;
+      g += `<text x="${vx(sc.c) + S / 2}" y="${vy(sc.r) + S / 2}" font-size="${S * 0.48}" font-weight="700" font-family="system-ui, sans-serif" text-anchor="middle" dominant-baseline="central" fill="#111111">${sc.n}</text>`;
     }
     return g;
   },

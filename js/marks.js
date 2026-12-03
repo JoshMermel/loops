@@ -82,8 +82,6 @@ export function reconcileAutoGray(P, cur) {
  */
 export function autoXForced(P, m, { useShade = false, outShade = null } = {}) {
   const { N, numEdges, ed, ed2, clue, whites, blacks } = P;
-  const pdeg = P.deg || 4;
-  const oppDir = P.oppDir || null;
   const autoE = m.autoE;
   const w = new Uint8Array(numEdges);
   for (let x = 0; x < numEdges; x++) {
@@ -107,8 +105,8 @@ export function autoXForced(P, m, { useShade = false, outShade = null } = {}) {
   // Rule 1: cell with 2 segments -> X out the other incident edges
   for (let i = 0; i < N; i++) {
     if (deg[i] !== 2) continue;
-    for (let d = 0; d < pdeg; d++) {
-      const x = ed[i * pdeg + d];
+    for (let d = 0; d < 4; d++) {
+      const x = ed[i * 4 + d];
       if (x >= 0 && w[x] !== 1) add(x);
     }
   }
@@ -132,28 +130,23 @@ export function autoXForced(P, m, { useShade = false, outShade = null } = {}) {
   }
 
   // Rule 2: white circle with both straight segments drawn and continuing straight on one side -> X out straight past the other side
-  if (oppDir && ed2) {
-    for (const i of effWhites) {
-      for (let d = 0; d < pdeg; d++) {
-        const od = oppDir[d];
-        const e1 = ed[i * pdeg + d], e2 = ed[i * pdeg + od], ext1 = ed2[i * pdeg + d];
-        if (e1 >= 0 && e2 >= 0 && ext1 >= 0 && w[e1] === 1 && w[e2] === 1 && w[ext1] === 1) {
-          const oppExt = ed2[i * pdeg + od];
-          if (oppExt >= 0 && w[oppExt] !== 1) add(oppExt);
-        }
+  for (const i of effWhites) {
+    for (let d = 0; d < 4; d++) {
+      const e1 = ed[i * 4 + d], e2 = ed[i * 4 + (d ^ 2)], ext1 = ed2[i * 4 + d];
+      if (e1 >= 0 && e2 >= 0 && ext1 >= 0 && w[e1] === 1 && w[e2] === 1 && w[ext1] === 1) {
+        const oppExt = ed2[i * 4 + (d ^ 2)];
+        if (oppExt >= 0 && w[oppExt] !== 1) add(oppExt);
       }
     }
   }
 
   // Rule 3: black circle going in direction d -> X out the opposite direction
-  if (oppDir) {
-    for (const i of effBlacks) {
-      for (let d = 0; d < pdeg; d++) {
-        const e1 = ed[i * pdeg + d];
-        if (e1 >= 0 && w[e1] === 1) {
-          const opp = ed[i * pdeg + oppDir[d]];
-          if (opp >= 0 && w[opp] !== 1) add(opp);
-        }
+  for (const i of effBlacks) {
+    for (let d = 0; d < 4; d++) {
+      const e1 = ed[i * 4 + d];
+      if (e1 >= 0 && w[e1] === 1) {
+        const opp = ed[i * 4 + (d ^ 2)];
+        if (opp >= 0 && w[opp] !== 1) add(opp);
       }
     }
   }
@@ -203,8 +196,8 @@ export function autoXForced(P, m, { useShade = false, outShade = null } = {}) {
       for (let i = 0; i < N; i++) {
         if (reqCell[i] || deg[i] !== 0) continue;
         let avail = 0, lastX = -1;
-        for (let d = 0; d < pdeg; d++) {
-          const x = ed[i * pdeg + d];
+        for (let d = 0; d < 4; d++) {
+          const x = ed[i * 4 + d];
           if (x < 0 || w[x] === 2) continue;
           avail++;
           lastX = x;
@@ -219,8 +212,8 @@ export function autoXForced(P, m, { useShade = false, outShade = null } = {}) {
       for (let i = 0; i < N; i++) {
         if (reqCell[i] || deg[i] !== 0) continue;
         let cnt = 0, e0 = -1, e1 = -1;
-        for (let d = 0; d < pdeg; d++) {
-          const x = ed[i * pdeg + d];
+        for (let d = 0; d < 4; d++) {
+          const x = ed[i * 4 + d];
           if (x < 0 || w[x] === 2) continue;
           if (cnt === 0) e0 = x;
           else if (cnt === 1) e1 = x;
@@ -273,19 +266,37 @@ export function autoXForced(P, m, { useShade = false, outShade = null } = {}) {
       if (changed) continue;
     }
 
-    // Rule 5 (when both Auto-X and Auto-Shade are ON): cross out edges separating two identically shaded faces,
-    // including outer-border and exterior-cutout edges bordering an Outside-shaded face (exterior is always Outside).
-    if (useShade && numFacesOf(P) > 0) {
+    // Rule 5 (when both Auto-X and Auto-Shade are ON): cross out edges separating two identically shaded squares,
+    // including outer-border and exterior-cutout edges bordering an Outside-shaded square (exterior is always Outside).
+    if (useShade && P.rows > 1 && P.cols > 1) {
+      const fr = P.rows - 1, fc = P.cols - 1;
       const sh = autoShadeCompute(P, { edges: w, faces: m.faces, autoF: m.autoF });
       lastShade = sh;
       const faceExt = P.hasVoids ? P.faceExterior : null;
-      const efa = P.edgeFaceA, efb = P.edgeFaceB;
-      const colOf = (f) => (f < 0 || (faceExt && faceExt[f])) ? FACE_OUT : sh.color[f];
-      for (let x = 0; x < numEdges; x++) {
-        if (P.edgeA[x] < 0) continue;
-        const cA = colOf(efa[x]), cB = colOf(efb[x]);
-        if (cA && cA === cB) {
-          if (add(x)) changed = true;
+      const colAt = (r, c) => {
+        if (r < 0 || c < 0 || r >= fr || c >= fc) return FACE_OUT;
+        const f = r * fc + c;
+        if (faceExt && faceExt[f]) return FACE_OUT;
+        return sh.color[f];
+      };
+      for (let r = 0; r < P.rows; r++) {
+        for (let c = 0; c < fc; c++) {
+          const x = 2 * (r * P.cols + c);
+          if (P.edgeA[x] < 0) continue;
+          const cA = colAt(r - 1, c), cB = colAt(r, c);
+          if (cA && cA === cB) {
+            if (add(x)) changed = true;
+          }
+        }
+      }
+      for (let r = 0; r < fr; r++) {
+        for (let c = 0; c < P.cols; c++) {
+          const x = 2 * (r * P.cols + c) + 1;
+          if (P.edgeA[x] < 0) continue;
+          const cA = colAt(r, c - 1), cB = colAt(r, c);
+          if (cA && cA === cB) {
+            if (add(x)) changed = true;
+          }
         }
       }
     }
@@ -329,8 +340,8 @@ export function applyAutoX(P, m, on, opts = undefined) {
 
 // ------------------------------------------------------------ Auto-Shade (Inside / Outside dual faces)
 
-/** Number of dual faces for puzzle P. */
-export const numFacesOf = (P) => P.numFaces ?? Math.max(0, (P.rows - 1) * (P.cols - 1));
+/** Number of dual faces for puzzle P: (rows - 1) * (cols - 1). */
+export const numFacesOf = (P) => Math.max(0, (P.rows - 1) * (P.cols - 1));
 
 /** All dual face indices belonging to the same interactive unit as `f` (whole interior hole, single face, or [] for exterior cutout). */
 export function faceGroupOf(P, f) {
@@ -371,16 +382,19 @@ const flipColor = (v) => (v === FACE_IN ? FACE_OUT : v === FACE_OUT ? FACE_IN : 
  * conflicting deductions (both IN and OUT reached) leave color[f] = 0 so conflicts never corrupt the board.
  */
 export function autoShadeCompute(P, m) {
-  const F = numFacesOf(P);
+  const fr = P.rows - 1, fc = P.cols - 1, F = Math.max(0, fr * fc);
   const mask = new Uint8Array(F); // bit 0 = IN (1), bit 1 = OUT (2), 3 = conflict
   if (F === 0) return { color: new Uint8Array(0) };
 
   const faceExt = P.hasVoids ? P.faceExterior : null;
   const faceHoleId = P.hasVoids ? P.faceHoleId : null;
   const holeList = P.hasVoids ? P.holeList : null;
-  const efa = P.edgeFaceA, efb = P.edgeFaceB;
-  const fe = P.faceEdges, fs = P.faceSize, mfs = P.maxFaceSize || 4;
-  const canon = (f) => (f < 0 || f >= F || (faceExt && faceExt[f])) ? -1 : f;
+
+  const faceAt = (r, c) => {
+    if (r < 0 || c < 0 || r >= fr || c >= fc) return -1;
+    const f = r * fc + c;
+    return (faceExt && faceExt[f]) ? -1 : f;
+  };
   const queue = [];
 
   const markOne = (f, col) => {
@@ -414,32 +428,45 @@ export function autoShadeCompute(P, m) {
     for (const a of v.shadeAnchors(P)) mark(a.face, a.side);
   }
 
-  // Seed 2: any active edge bordering exterior (outer boundary OR indented exterior cutout)
+  // Seed 2: any active edge bordering exterior (outer rectangle edge OR indented exterior cutout)
   for (let x = 0; x < P.numEdges; x++) {
     if (P.edgeA[x] < 0) continue;
     const ev = m.edges[x];
     if (ev !== 1 && ev !== 2) continue;
-    const fA = canon(efa[x]), fB = canon(efb[x]);
+    const cell = x >> 1;
+    const r = (cell / P.cols) | 0, c = cell % P.cols;
+    let fA, fB;
+    if ((x & 1) === 0) {
+      fA = faceAt(r - 1, c);
+      fB = faceAt(r, c);
+    } else {
+      fA = faceAt(r, c - 1);
+      fB = faceAt(r, c);
+    }
     if (fA < 0 && fB >= 0) mark(fB, ev === 1 ? FACE_IN : FACE_OUT);
     else if (fB < 0 && fA >= 0) mark(fA, ev === 1 ? FACE_IN : FACE_OUT);
   }
 
   // Propagate both color bits independently via BFS across active interior lines (opposite) and X's (same)
   // so any conflicted parity component clears to 0 regardless of seed or face-index order.
+  const stepNbr = (nr, nc, x, col) => {
+    if (P.edgeA[x] < 0) return;
+    const g = faceAt(nr, nc);
+    if (g < 0) return;
+    const ev = m.edges[x];
+    if (ev === 1) mark(g, flipColor(col));
+    else if (ev === 2) mark(g, col);
+  };
   let head = 0;
   while (head < queue.length) {
     const f = queue[head++];
     const col = queue[head++];
-    const fSz = fs ? fs[f] : mfs, fBase = f * mfs;
-    for (let d = 0; d < fSz; d++) {
-      const x = fe[fBase + d];
-      if (x < 0 || P.edgeA[x] < 0) continue;
-      const g = canon(efa[x] === f ? efb[x] : efa[x]);
-      if (g < 0) continue;
-      const ev = m.edges[x];
-      if (ev === 1) mark(g, flipColor(col));
-      else if (ev === 2) mark(g, col);
-    }
+    const r = (f / fc) | 0, c = f % fc;
+    const base = r * P.cols + c;
+    stepNbr(r - 1, c, 2 * base, col);
+    stepNbr(r + 1, c, 2 * (base + P.cols), col);
+    stepNbr(r, c - 1, 2 * base + 1, col);
+    stepNbr(r, c + 1, 2 * (base + 1) + 1, col);
   }
 
   const faceExtShade = P.faceExtShade || null;
@@ -500,12 +527,18 @@ export function applyAutoShade(P, m, on) {
  */
 export function shadeConflicts(P, m, checkBorder = true) {
   const bad = new Set();
-  const F = numFacesOf(P);
+  const fr = P.rows - 1, fc = P.cols - 1, F = Math.max(0, fr * fc);
   if (!m.faces || F === 0) return bad;
   const faceExt = P.hasVoids ? P.faceExterior : null;
-  const efa = P.edgeFaceA, efb = P.edgeFaceB;
-  const canon = (f) => (f < 0 || f >= F || (faceExt && faceExt[f])) ? -1 : f;
-  const valOf = (f) => (f >= 0 ? m.faces[f] : (checkBorder ? FACE_OUT : FACE_BLANK));
+  const faceAt = (r, c) => {
+    if (r < 0 || c < 0 || r >= fr || c >= fc) return -1;
+    const f = r * fc + c;
+    return (faceExt && faceExt[f]) ? -1 : f;
+  };
+  const valAt = (r, c) => {
+    const f = faceAt(r, c);
+    return f >= 0 ? m.faces[f] : (checkBorder ? FACE_OUT : FACE_BLANK);
+  };
   const addBad = (f) => {
     if (f < 0) return;
     for (const g of faceGroupOf(P, f)) bad.add(g);
@@ -515,8 +548,16 @@ export function shadeConflicts(P, m, checkBorder = true) {
     if (P.edgeA[x] < 0) continue;
     const ev = m.edges[x];
     if (ev !== 1 && ev !== 2) continue;
-    const a = canon(efa[x]), b = canon(efb[x]);
-    const va = valOf(a), vb = valOf(b);
+    const cell = x >> 1;
+    const r = (cell / P.cols) | 0, c = cell % P.cols;
+    let a, b, va, vb;
+    if ((x & 1) === 0) {
+      a = faceAt(r - 1, c); b = faceAt(r, c);
+      va = valAt(r - 1, c); vb = valAt(r, c);
+    } else {
+      a = faceAt(r, c - 1); b = faceAt(r, c);
+      va = valAt(r, c - 1); vb = valAt(r, c);
+    }
     if (!va || !vb) continue;
     if ((ev === 1 && va === vb) || (ev === 2 && va !== vb)) {
       addBad(a);
@@ -541,15 +582,17 @@ export function shadeConflicts(P, m, checkBorder = true) {
  * Uses BFS from the exterior (always Outside), flipping color whenever crossing a loop segment.
  */
 export function facesFromSolvedLoop(P, edges) {
-  const F = numFacesOf(P);
+  const fr = P.rows - 1, fc = P.cols - 1, F = Math.max(0, fr * fc);
   const out = new Uint8Array(F);
   if (F === 0) return out;
   const faceExt = P.hasVoids ? P.faceExterior : null;
   const faceHoleId = P.hasVoids ? P.faceHoleId : null;
   const holeList = P.hasVoids ? P.holeList : null;
-  const efa = P.edgeFaceA, efb = P.edgeFaceB;
-  const fe = P.faceEdges, fs = P.faceSize, mfs = P.maxFaceSize || 4;
-  const canon = (f) => (f < 0 || f >= F || (faceExt && faceExt[f])) ? -1 : f;
+  const faceAt = (r, c) => {
+    if (r < 0 || c < 0 || r >= fr || c >= fc) return -1;
+    const f = r * fc + c;
+    return (faceExt && faceExt[f]) ? -1 : f;
+  };
   const q = [];
   const seed = (f, col) => {
     if (f < 0 || out[f]) return;
@@ -566,23 +609,30 @@ export function facesFromSolvedLoop(P, edges) {
   };
   for (let x = 0; x < P.numEdges; x++) {
     if (P.edgeA[x] < 0) continue;
-    const fA = canon(efa[x]), fB = canon(efb[x]);
+    const cell = x >> 1;
+    const r = (cell / P.cols) | 0, c = cell % P.cols;
+    let fA, fB;
+    if ((x & 1) === 0) { fA = faceAt(r - 1, c); fB = faceAt(r, c); }
+    else { fA = faceAt(r, c - 1); fB = faceAt(r, c); }
     const col = edges[x] === 1 ? FACE_IN : FACE_OUT;
     if (fA < 0 && fB >= 0) seed(fB, col);
     else if (fB < 0 && fA >= 0) seed(fA, col);
   }
+  const stepNbr = (nr, nc, x, col) => {
+    if (P.edgeA[x] < 0) return;
+    const g = faceAt(nr, nc);
+    if (g < 0 || out[g]) return;
+    seed(g, edges[x] === 1 ? flipColor(col) : col);
+  };
   let head = 0;
   while (head < q.length) {
     const f = q[head++];
     const col = out[f];
-    const fSz = fs ? fs[f] : mfs, fBase = f * mfs;
-    for (let d = 0; d < fSz; d++) {
-      const x = fe[fBase + d];
-      if (x < 0 || P.edgeA[x] < 0) continue;
-      const g = canon(efa[x] === f ? efb[x] : efa[x]);
-      if (g < 0 || out[g]) continue;
-      seed(g, edges[x] === 1 ? flipColor(col) : col);
-    }
+    const r = (f / fc) | 0, c = f % fc;
+    stepNbr(r - 1, c, 2 * (r * P.cols + c), col);
+    stepNbr(r + 1, c, 2 * ((r + 1) * P.cols + c), col);
+    stepNbr(r, c - 1, 2 * (r * P.cols + c) + 1, col);
+    stepNbr(r, c + 1, 2 * (r * P.cols + c + 1) + 1, col);
   }
   if (P.faceExtShade) {
     for (let f = 0; f < F; f++) if (P.faceExtShade[f]) out[f] = FACE_OUT;

@@ -1,7 +1,7 @@
 // Opt-in service worker for offline Loops play.
 // Registered only when the user enables "Offline play" in Settings.
 const CACHE_PREFIX = 'loops-';
-const SHELL_VERSION = 'f734fdbb85';
+const SHELL_VERSION = '8cd2696df2';
 const APP_CACHE = `loops-app-${SHELL_VERSION}`;
 const BOOK_CACHE = 'loops-books-v1';
 const NETWORK_TIMEOUT_MS = 4000;
@@ -26,7 +26,6 @@ const APP_SHELL = [
   'js/explain.js',
   'js/faceparity.js',
   'js/grace.js',
-  'js/grid.js',
   'js/helptext.js',
   'js/hint_ui.js',
   'js/hintstep.js',

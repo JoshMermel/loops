@@ -3,34 +3,33 @@
 import { GRAY, OFF, LOOP, E_UNKNOWN, E_ON, E_OFF } from './constants.js';
 
 export function onCount(P, st, i) {
-  const ed = P.ed, e = st.e, deg = P.deg || 4, b = i * deg;
+  const ed = P.ed, e = st.e, b = i * 4;
   let n = 0;
-  if (deg === 4) {
-    let x = ed[b]; if (x >= 0 && e[x] === E_ON) n++;
-    x = ed[b + 1]; if (x >= 0 && e[x] === E_ON) n++;
-    x = ed[b + 2]; if (x >= 0 && e[x] === E_ON) n++;
-    x = ed[b + 3]; if (x >= 0 && e[x] === E_ON) n++;
-    return n;
-  }
-  for (let d = 0; d < deg; d++) {
-    const x = ed[b + d];
-    if (x >= 0 && e[x] === E_ON) n++;
-  }
+  let x = ed[b]; if (x >= 0 && e[x] === E_ON) n++;
+  x = ed[b + 1]; if (x >= 0 && e[x] === E_ON) n++;
+  x = ed[b + 2]; if (x >= 0 && e[x] === E_ON) n++;
+  x = ed[b + 3]; if (x >= 0 && e[x] === E_ON) n++;
   return n;
 }
 
 export function availCount(P, st, i) {
-  const ed = P.ed, nb = P.nb, e = st.e, cell = st.cell, deg = P.deg || 4, iBase = i * deg;
+  const ed = P.ed, nb = P.nb, e = st.e, cell = st.cell, i4 = i * 4;
   let n = 0;
-  for (let d = 0; d < deg; d++) {
-    const x = ed[iBase + d];
+  for (let d = 0; d < 4; d++) {
+    const x = ed[i4 + d];
     if (x < 0) continue;
     const ev = e[x];
     if (ev === E_OFF) continue;
-    const j = nb[iBase + d];
+    const j = nb[i4 + d];
     if (cell[j] === OFF) continue;
     if (ev !== E_ON) {
-      if (onCount(P, st, j) >= 2) continue;
+      const j4 = j * 4;
+      let jon = 0;
+      let y = ed[j4]; if (y >= 0 && e[y] === E_ON) jon++;
+      y = ed[j4 + 1]; if (y >= 0 && e[y] === E_ON) jon++;
+      y = ed[j4 + 2]; if (y >= 0 && e[y] === E_ON) jon++;
+      y = ed[j4 + 3]; if (y >= 0 && e[y] === E_ON) jon++;
+      if (jon >= 2) continue;
     }
     n++;
   }
@@ -132,7 +131,6 @@ export function openEndGroups(P, st) {
   onc.fill(0, 0, N);
   seen.fill(0, 0, N);
   for (let x = 0; x < P.numEdges; x++) if (st.e[x] === E_ON) { onc[P.edgeA[x]]++; onc[P.edgeB[x]]++; }
-  const deg = P.deg || 4;
   const groups = [];
   for (let i = 0; i < N; i++) {
     if (seen[i] || st.cell[i] === OFF || onc[i] >= 2) continue;
@@ -144,11 +142,10 @@ export function openEndGroups(P, st) {
       const u = stack[--sp];
       cells.push(u);
       if (onc[u] === 1) ends.push(u);
-      const uBase = u * deg;
-      for (let d = 0; d < deg; d++) {
-        const x = ed[uBase + d];
+      for (let d = 0; d < 4; d++) {
+        const x = ed[u * 4 + d];
         if (x < 0 || st.e[x] !== E_UNKNOWN) continue;
-        const v = nb[uBase + d];
+        const v = nb[u * 4 + d];
         if (seen[v] || st.cell[v] === OFF || onc[v] >= 2) continue;
         seen[v] = 1;
         stack[sp++] = v;
@@ -178,8 +175,7 @@ export function oddOpenEnds(P, st) {
  */
 export function checkerImbalance(P, st) {
   if (!P.fullBoard) return null;
-  if (P.bipartite === false) return null;
-  const { cols, vParity } = P;
+  const { cols } = P;
   const groups = openEndGroups(P, st);
   const onc = scratchOnc;
   let best = null;
@@ -188,8 +184,7 @@ export function checkerImbalance(P, st) {
     for (let k = 0; k < g.cells.length; k++) {
       const u = g.cells[k];
       const need = 2 - onc[u];
-      const par = vParity ? vParity[u] : ((((u / cols) | 0) + (u % cols)) & 1);
-      if (par === 0) needLight += need;
+      if (((((u / cols) | 0) + (u % cols)) & 1) === 0) needLight += need;
       else needDark += need;
     }
     if (needLight !== needDark) {
@@ -243,16 +238,15 @@ export function chokepointCheck(P, st, boolOnly = false, precomp = null) {
     vis[firstLoop] = 1;
     let seenLoops = 1;
     comp0Size = 1;
-    const deg = P.deg || 4;
     while (sp > 0) {
       const u = stack[--sp];
-      const uBase = u * deg, uOpen = canOpen[u];
-      for (let d = 0; d < deg; d++) {
-        const x = ed[uBase + d];
+      const u4 = u * 4, uOpen = canOpen[u];
+      for (let d = 0; d < 4; d++) {
+        const x = ed[u4 + d];
         if (x < 0) continue;
         const ev = e[x];
         if (ev === E_OFF) continue;
-        const v = nb[uBase + d];
+        const v = nb[u4 + d];
         if (ev !== E_ON && (!uOpen || !canOpen[v])) continue;
         if (!vis[v]) {
           vis[v] = 1;
@@ -296,20 +290,19 @@ export function chokepointCheck(P, st, boolOnly = false, precomp = null) {
   subLoop[firstLoop] = isLoop[firstLoop];
   subSize[firstLoop] = 1;
 
-  const deg = P.deg || 4;
   while (top >= 0) {
     const u = dfsU[top];
     const p = dfsP[top];
     let d = dfsD[top];
-    const uBase = u * deg, uOpen = canOpen[u];
+    const u4 = u * 4, uOpen = canOpen[u];
     let descended = false;
-    while (d < deg) {
-      const x = ed[uBase + d];
+    while (d < 4) {
+      const x = ed[u4 + d];
       d++;
       if (x < 0) continue;
       const ev = e[x];
       if (ev === E_OFF) continue;
-      const v = nb[uBase + d - 1];
+      const v = nb[u4 + d - 1];
       if (ev !== E_ON && (!uOpen || !canOpen[v])) continue;
       if (v === p) continue;
       if (tin[v] >= 0) {
@@ -383,13 +376,13 @@ export function chokepointCheck(P, st, boolOnly = false, precomp = null) {
   seen2.fill(0, 0, N);
   seen2[cut] = 1;
   let smallestArea = null;
-  const cutBase = cut * deg, cutOpen = canOpen[cut];
-  for (let d = 0; d < deg; d++) {
-    const cx = ed[cutBase + d];
+  const cut4 = cut * 4, cutOpen = canOpen[cut];
+  for (let d = 0; d < 4; d++) {
+    const cx = ed[cut4 + d];
     if (cx < 0) continue;
     const cev = e[cx];
     if (cev === E_OFF) continue;
-    const start = nb[cutBase + d];
+    const start = nb[cut4 + d];
     if (cev !== E_ON && (!cutOpen || !canOpen[start])) continue;
     if (seen2[start]) continue;
     seen2[start] = 1;
@@ -401,13 +394,13 @@ export function chokepointCheck(P, st, boolOnly = false, precomp = null) {
       const u = stack[--qsp];
       area.push(u);
       if (isLoop[u]) hasL = true;
-      const uBase = u * deg, uOpen = canOpen[u];
-      for (let dd = 0; dd < deg; dd++) {
-        const x = ed[uBase + dd];
+      const u4 = u * 4, uOpen = canOpen[u];
+      for (let dd = 0; dd < 4; dd++) {
+        const x = ed[u4 + dd];
         if (x < 0) continue;
         const ev = e[x];
         if (ev === E_OFF) continue;
-        const v = nb[uBase + dd];
+        const v = nb[u4 + dd];
         if (ev !== E_ON && (!uOpen || !canOpen[v])) continue;
         if (!seen2[v]) { seen2[v] = 1; stack[qsp++] = v; }
       }
@@ -425,7 +418,7 @@ export function chokepointCheck(P, st, boolOnly = false, precomp = null) {
  *     and adds +2 open ends to the same component, so parity cannot change.
  */
 export function markUnknownBridges(P, st, onc) {
-  const { N, numEdges, deg = 4, ed, nb } = P;
+  const { N, numEdges, ed, nb } = P;
   ensureTopoScratch(N, numEdges);
   const tin = scratchTin, low = scratchLow, bridge = scratchBridge;
   tin.fill(-1, 0, N);
@@ -433,11 +426,11 @@ export function markUnknownBridges(P, st, onc) {
   let timer = 0;
   const dfs = (u, parentEdge) => {
     tin[u] = low[u] = timer++;
-    const uBase = u * deg;
-    for (let d = 0; d < deg; d++) {
-      const x = ed[uBase + d];
+    const u4 = u * 4;
+    for (let d = 0; d < 4; d++) {
+      const x = ed[u4 + d];
       if (x < 0 || x === parentEdge || st.e[x] !== E_UNKNOWN) continue;
-      const v = nb[uBase + d];
+      const v = nb[u4 + d];
       if (st.cell[v] === OFF || onc[v] >= 2) continue;
       if (tin[v] >= 0) {
         if (tin[v] < low[u]) low[u] = tin[v];

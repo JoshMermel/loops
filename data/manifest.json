@@ -176,10 +176,6 @@
               "blurb": "Tall magazine-page 10×16-square boards across all four difficulties."
             }
           }
-        },
-        "Bonus": {
-          "icon": "🎁",
-          "blurb": "Hexagonal Corral tasting book."
         }
       }
     },
@@ -672,24 +668,6 @@
       "blurb": "Visit every dot while keeping every IN room inside the loop and every OUT room outside."
     },
     {
-      "id": "simple-hex-3x4",
-      "name": "Hexagonal (3×4)",
-      "label": "⬡ Hexagonal (3×4)",
-      "file": "data/simple-hex-3x4.csv",
-      "count": 24,
-      "group": "Simple Loop",
-      "blurb": "Tasting book: visit every remaining vertex on a hexagonal lattice."
-    },
-    {
-      "id": "simple-tri-5x5",
-      "name": "Triangular (5×5)",
-      "label": "△ Triangular (5×5)",
-      "file": "data/simple-tri-5x5.csv",
-      "count": 24,
-      "group": "Simple Loop",
-      "blurb": "Tasting book: visit every remaining vertex on a triangular lattice."
-    },
-    {
       "id": "myopia-8x8-beginner",
       "name": "Myopia 8×8 Beginner",
       "label": "Beginner",
@@ -914,16 +892,6 @@
       "group": "Myopia",
       "sub": "Bonus",
       "blurb": "10×10 Myopia boards punched with interior cutout holes."
-    },
-    {
-      "id": "myopia-hex-4x4",
-      "name": "Myopia — Hexagonal",
-      "label": "⬡ Hexagonal (4×4)",
-      "file": "data/myopia-hex-4x4.csv",
-      "count": 24,
-      "group": "Myopia",
-      "sub": "Bonus",
-      "blurb": "Myopia 6-way closest-segment arrows on a hexagonal grid."
     },
     {
       "id": "masyu-swiss-10x10",
@@ -1242,26 +1210,6 @@
       "sub": "Bonus"
     },
     {
-      "id": "slither-hex-4x4",
-      "name": "Slitherlink — Hexagonal",
-      "label": "⬡ Hexagonal (4×4)",
-      "file": "data/slither-hex-4x4.csv",
-      "count": 24,
-      "group": "Slitherlink",
-      "sub": "Bonus",
-      "blurb": "Tasting book: Slitherlink on a 4×4 honeycomb of 6-sided faces (0–5)."
-    },
-    {
-      "id": "slither-tri-5x5",
-      "name": "Slitherlink — Triangular",
-      "label": "△ Triangular (5×5)",
-      "file": "data/slither-tri-5x5.csv",
-      "count": 24,
-      "group": "Slitherlink",
-      "sub": "Bonus",
-      "blurb": "Tasting book: Slitherlink on a 5×5 triangular lattice of 3-sided faces (0–2)."
-    },
-    {
       "id": "midloop-7x7-beginner",
       "name": "Mid-loop 7×7 Beginner",
       "label": "Beginner",
@@ -1486,16 +1434,6 @@
       "group": "Mid-loop",
       "sub": "Bonus",
       "blurb": "Mirror, diagonal, and 180° symmetric Mid-loop dots and loops."
-    },
-    {
-      "id": "midloop-tri-5x5",
-      "name": "Mid-loop — Triangular",
-      "label": "△ Triangular (5×5)",
-      "file": "data/midloop-tri-5x5.csv",
-      "count": 24,
-      "group": "Mid-loop",
-      "sub": "Bonus",
-      "blurb": "Mid-loop midpoint dots along the 3 straight lattice axes of a triangular grid."
     },
     {
       "id": "castle-7x7-beginner",
@@ -1724,16 +1662,6 @@
       "blurb": "Mirror, diagonal, and 180° symmetric Castle Wall tiles, arrows, and loops."
     },
     {
-      "id": "castle-tri-5x5",
-      "name": "Castle Wall — Triangular",
-      "label": "△ Triangular (5×5)",
-      "file": "data/castle-tri-5x5.csv",
-      "count": 24,
-      "group": "Castle Wall",
-      "sub": "Bonus",
-      "blurb": "Castle Wall blocks and 6-way arrows on a triangular grid."
-    },
-    {
       "id": "corral-7x7-beginner",
       "name": "Corral 7×7 Beginner",
       "label": "Beginner",
@@ -1908,16 +1836,6 @@
       "sub": "Classic",
       "sub2": "10×16",
       "blurb": "Deep lookahead chains on pure Corral grids."
-    },
-    {
-      "id": "corral-hex-5x5",
-      "name": "Corral — Hexagonal",
-      "label": "⬡ Hexagonal (5×5)",
-      "file": "data/corral-hex-5x5.csv",
-      "count": 24,
-      "group": "Corral",
-      "sub": "Bonus",
-      "blurb": "Corral 6-way sightline counts on a hexagonal grid."
     },
     {
       "id": "hybrid-masyu-simple",
