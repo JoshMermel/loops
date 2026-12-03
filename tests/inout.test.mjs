@@ -7,7 +7,9 @@ import {
 import { rate, nextStep } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
 import { inoutStates, findInoutEdge } from '../js/variants/inout.js';
-import { autoXForced, autoShadeCompute } from '../js/marks.js';
+import { autoXForced, autoShadeCompute, faceGroupOf } from '../js/marks.js';
+import { hitTestCoords } from '../js/board.js';
+import { buildHelpModel } from '../js/helptext.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
 import { boardSvg } from '../js/print.js';
 import { generatePuzzle, makeRng } from '../js/generator.js';
@@ -174,7 +176,7 @@ test('inoutStates has zero false positives on partial solutions, detects violati
   const adjStates = inoutStates(borderTest, mAdj);
   assert.deepEqual(adjStates, ['bad', 'bad']);
 
-  // Auto-X crosses border edge of OUT square and shared edge between same-side squares
+  // Auto-X crosses border edge of OUT square and treats merged OUT-OUT seam as blocked without emitting a visible X
   const axBoard = compile({
     name: 'ax-test',
     rows: 4,
@@ -185,7 +187,49 @@ test('inoutStates has zero false positives on partial solutions, detects violati
   });
   const ax = autoXForced(axBoard, emptyMarks(axBoard));
   assert.equal(ax[axBoard.faceEdges[0 * 4 + 0]], 1, 'border of OUT auto-crossed');
-  assert.equal(ax[axBoard.faceEdges[0 * 4 + 1]], 1, 'shared edge of OUT-OUT auto-crossed');
+  const seamEdge = axBoard.faceEdges[0 * 4 + 1];
+  assert.equal(axBoard.inoutSeamEdge[seamEdge], 1, 'shared edge of OUT-OUT is a merged seam');
+  assert.equal(ax[seamEdge], 0, 'merged seam does not emit a visible Auto-X');
+  assert.equal(axBoard.inoutGroups.length, 1, 'adjacent same-side clues merge into 1 room');
+  assert.deepEqual([axBoard.inoutGroups[0].cx, axBoard.inoutGroups[0].cy], [1, 0.5]);
+  assert.deepEqual(faceGroupOf(axBoard, 0), [0, 1]);
+  // Clicking the erased seam hits the merged face, not an edge
+  const hitSeam = hitTestCoords(axBoard, 44, 22);
+  assert.equal(hitSeam.kind, 'face');
+});
+
+test('merged 2x2 / 2x3 Uchisoto rooms with interior voids match brute-force referenceCount and render cleanly', () => {
+  // 4x4 with 2x3 merged IN room around voids (1,1) and (1,2)
+  const raw = {
+    name: 'merged-2x3',
+    rows: 4,
+    cols: 4,
+    clues: [],
+    voids: [{ r: 1, c: 1 }, { r: 1, c: 2 }],
+    inout: [
+      { r: 0, c: 0, side: 'I' }, { r: 0, c: 1, side: 'I' }, { r: 0, c: 2, side: 'I' },
+      { r: 1, c: 0, side: 'I' }, { r: 1, c: 1, side: 'I' }, { r: 1, c: 2, side: 'I' },
+    ],
+    fullBoard: true,
+  };
+  const P = compile(raw);
+  const fast = solve(P, { limit: 50 });
+  const ref = referenceCount(raw);
+  assert.equal(fast.count, ref);
+  assert.equal(P.inoutGroups.length, 1);
+  assert.deepEqual([P.inoutGroups[0].cx, P.inoutGroups[0].cy], [1.5, 1]);
+  assert.equal(P.inoutVoidMask[1 * 4 + 1], 1);
+  assert.equal(P.inoutVoidMask[1 * 4 + 2], 1);
+
+  // Help model does NOT show Swiss cheese cutout card when voids belong to merged Uchisoto rooms
+  const help = buildHelpModel(P);
+  assert.equal(help.cards['help-card-inout'], true);
+  assert.equal(help.cards['help-card-voids'], false);
+
+  // Print SVG renders ONE IN badge and NO Swiss-cheese void cutout gray box
+  const svg = boardSvg(P);
+  assert.equal((svg.match(/inout-print-badge/g) || []).length, 1);
+  assert.equal(svg.includes('void-hole-print'), false);
 });
 
 test('generatePuzzle full-uchisoto produces unique, sound, hint-solvable puzzles with valid explanations', () => {

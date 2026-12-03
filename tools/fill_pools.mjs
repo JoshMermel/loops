@@ -493,6 +493,11 @@ if (!isMainThread) {
       budgetSec: 300, perPuzzleMs: 12000,
     },
     {
+      group: 'uchisoto', pool: 'full_uchisoto_8x8', cols: 8, rows: 8, style: 'full-uchisoto',
+      buckets: { Beginner: { need: 52 }, Medium: { need: 204 }, Hard: { need: 204 }, Expert: { need: 52 } },
+      budgetSec: 180, perPuzzleMs: 12000,
+    },
+    {
       group: 'variants-token', pool: 'full_sym_rot180_8x8', cols: 8, rows: 8, style: 'full-mixed', layout: 'rot180',
       buckets: { Beginner: { need: 26 }, Medium: { need: 102 }, Hard: { need: 102 }, Expert: { need: 26 } },
       budgetSec: 180, perPuzzleMs: 10000,

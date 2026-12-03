@@ -597,9 +597,9 @@
       "name": "Uchisoto (8×8)",
       "label": "◐ Uchisoto (8×8)",
       "file": "data/full-uchisoto-8x8.csv",
-      "count": 24,
+      "count": 500,
       "group": "Hamilton cycle",
-      "blurb": "Visit every dot while keeping every IN square inside the loop and every OUT square outside."
+      "blurb": "Visit every dot while keeping every IN room inside the loop and every OUT room outside."
     },
     {
       "id": "swiss-10x10",

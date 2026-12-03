@@ -19,7 +19,7 @@ export function buildHelpModel(P) {
   const hasGray = Boolean(P && P.grays && P.grays.length > 0);
   const isFull = Boolean(P && P.fullBoard);
   const hasGivens = Boolean(P && P.hasGivens);
-  const hasPlainVoids = Boolean(P && P.voids && P.voids.length > 0);
+  const hasPlainVoids = Boolean(P && P.voids && P.voids.some((v) => !(P.hasInout && P.inoutVoidMask[v.r * P.cols + v.c])));
   const hasBlocked = Boolean((P && P.hasCastle) || hasPlainVoids);
 
   // Compose one intro sentence from the active non-family modifiers and variant clauses

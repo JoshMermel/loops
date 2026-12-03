@@ -267,6 +267,10 @@ export function initialState(P) {
     }
   }
   const e = new Int8Array(P.numEdges);
+  if (P.hasInoutSeams) {
+    const seam = P.inoutSeamEdge;
+    for (let x = 0; x < P.numEdges; x++) if (seam[x]) e[x] = E_OFF;
+  }
   if (P.hasGivens) {
     for (const gv of P.givens) {
       e[gv.edge] = gv.v ? E_ON : E_OFF;

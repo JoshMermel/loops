@@ -127,7 +127,7 @@ test('buildHelpModel locks cards, controls, guideHref priority, and intro clause
     const hasGray = Boolean(P.grays && P.grays.length > 0);
     const isFull = Boolean(P.fullBoard);
     const hasGivens = Boolean(P.hasGivens);
-    const hasPlainVoids = Boolean(P.voids && P.voids.length > 0);
+    const hasPlainVoids = Boolean(P.voids && P.voids.some((v) => !(P.hasInout && P.inoutVoidMask[v.r * P.cols + v.c])));
 
     // Card visibility must match exact active rulesets
     assert.equal(m.cards['help-card-white'], hasClues, `${key} white card`);

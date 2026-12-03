@@ -149,7 +149,7 @@ export function interiorPlainVoids(P) {
   if (!P.voids || !P.voids.length) return out;
   const isPlain = new Uint8Array(N);
   for (let u = 0; u < N; u++) {
-    if (isVoid[u] && !(P.hasCastle && P.castleAtCell[u] >= 0)) isPlain[u] = 1;
+    if (isVoid[u] && !(P.hasCastle && P.castleAtCell[u] >= 0) && !(P.hasInout && P.inoutVoidMask[u])) isPlain[u] = 1;
   }
   const ext = new Uint8Array(N);
   const q = new Int32Array(N);
@@ -181,8 +181,8 @@ function getShapePaths(P) {
   const fr = rows - 1, fc = cols - 1;
   const ox = PAD - S / 2;
   const oy = PAD - S / 2;
-  const hasPlainVoids = Boolean(P.voids && P.voids.length > 0);
-  const isPlainVoid = (u) => isVoid[u] && !(P.hasCastle && P.castleAtCell[u] >= 0);
+  const isPlainVoid = (u) => isVoid[u] && !(P.hasCastle && P.castleAtCell[u] >= 0) && !(P.hasInout && P.inoutVoidMask[u]);
+  const hasPlainVoids = Boolean(P.voids && P.voids.some((v) => isPlainVoid(v.r * cols + v.c)));
   const boardPath = hasPlainVoids
     ? tilesOutlinePath(rows, cols, (r, c) => !isPlainVoid(r * cols + c), ox, oy, S, S, 8)
     : '';
@@ -224,7 +224,12 @@ export function advanceDrag(P, g, gx, gy, step, undoStep = null, beginDrag = nul
   if (px < -0.52 || py < -0.52 || px > maxX + 0.52 || py > maxY + 0.52) return;
 
   const edgeBetween = (a, b) => {
-    for (let d = 0; d < 4; d++) if (P.nb[a * 4 + d] === b) return P.ed[a * 4 + d];
+    for (let d = 0; d < 4; d++) {
+      if (P.nb[a * 4 + d] === b) {
+        const x = P.ed[a * 4 + d];
+        return (x >= 0 && P.hasInoutSeams && P.inoutSeamEdge[x]) ? -1 : x;
+      }
+    }
     return -1;
   };
 
@@ -473,7 +478,7 @@ export function hitTestCoords(P, gx, gy) {
   const fc = Math.floor(gx / S);
   if (fc >= 0 && fc + 1 < P.cols) {
     const cand = 2 * (nr * P.cols + fc);
-    if (P.edgeA[cand] >= 0) {
+    if (P.edgeA[cand] >= 0 && !(P.hasInoutSeams && P.inoutSeamEdge[cand])) {
       const t = gx / S - fc;
       const dist = Math.abs(gy - nr * S);
       if (t > END_DEAD && t < 1 - END_DEAD && dist < bestDist) {
@@ -487,7 +492,7 @@ export function hitTestCoords(P, gx, gy) {
   const fr = Math.floor(gy / S);
   if (fr >= 0 && fr + 1 < P.rows) {
     const cand = 2 * (fr * P.cols + nc) + 1;
-    if (P.edgeA[cand] >= 0) {
+    if (P.edgeA[cand] >= 0 && !(P.hasInoutSeams && P.inoutSeamEdge[cand])) {
       const t = gy / S - fr;
       const dist = Math.abs(gx - nc * S);
       if (t > END_DEAD && t < 1 - END_DEAD && dist < bestDist) {
@@ -500,15 +505,18 @@ export function hitTestCoords(P, gx, gy) {
   if (bestEdge >= 0) return { kind: 'edge', edge: bestEdge, cell: cellIsVoid ? P.edgeA[bestEdge] : cell };
 
   const fCols = P.cols - 1;
-  // Inside a dual square: either a normal square center or anywhere in an interior cutout hole (one big click target)
+  // Inside a dual square: either a normal square center or anywhere in an interior cutout hole / merged IN/OUT room
   if (fr >= 0 && fr + 1 < P.rows && fc >= 0 && fc + 1 < P.cols) {
     const rawF = fr * fCols + fc;
     if (!P.hasVoids || !P.faceExterior[rawF]) {
+      const ioGid = P.hasInout && P.inoutGroupOf ? P.inoutGroupOf[rawF] : -1;
+      const isMergedIo = ioGid >= 0 && P.inoutGroups[ioGid].faces.length > 1;
       const isHole = P.hasVoids && P.faceHoleId[rawF] >= 0;
-      if (isHole) {
+      if (isHole || isMergedIo) {
         // Keep a small active-vertex pivot around rim intersections so drags & gray-pearl taps still work on the rim
         if (cellIsVoid || Math.hypot(gx - nc * S, gy - nr * S) >= EDGE_TOL * S) {
-          return { kind: 'face', face: P.faceRep[rawF], cell: -1, edge: -1 };
+          const repF = isMergedIo ? P.inoutGroups[ioGid].faces[0] : P.faceRep[rawF];
+          return { kind: 'face', face: repF, cell: -1, edge: -1 };
         }
       } else {
         const fx = gx / S - fc, fy = gy / S - fr;
@@ -862,6 +870,7 @@ export class Board {
     let dGiven = '', dManual = '', dAuto = '';
     for (let x = 0; x < P.numEdges; x++) {
       if (marks.edges[x] !== 2) continue;
+      if (P.hasInoutSeams && P.inoutSeamEdge[x]) continue;
       const [x1, y1, x2, y2] = segCoords(x);
       const isGivenWall = givenE && givenE[x] === E_OFF;
       const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, d = isGivenWall ? S * 0.105 : S * 0.085;
@@ -943,10 +952,11 @@ export class Board {
       gridStaticHtml += `<path class="void-cutout" d="${shape.voidHatchPath}"/>`;
       gridStaticHtml += `<path class="void-cutout-frame" d="${shape.voidHatchPath}"/>`;
     }
-    if (P.hasVoids) {
+    if (P.hasVoids || P.hasInoutSeams) {
       let dGrid = '';
       for (let x = 0; x < P.numEdges; x++) {
         if (P.edgeA[x] < 0) continue;
+        if (P.hasInoutSeams && P.inoutSeamEdge[x]) continue;
         const [x1, y1, x2, y2] = segCoords(x);
         dGrid += `M${x1} ${y1}L${x2} ${y2}`;
       }
