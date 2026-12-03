@@ -20,7 +20,7 @@ export function isPlainVoidCell(P, u) {
 
 /** True if puzzle `P` has at least one plain Swiss-cheese void cell. */
 export function hasPlainVoids(P) {
-  return Boolean(P && P.voids && P.voids.some((v) => isPlainVoidCell(P, v.r * P.cols + v.c)));
+  return Boolean(P && P.voids && P.voids.some((v) => isPlainVoidCell(P, v.i !== undefined ? v.i : v.r * P.cols + v.c)));
 }
 
 /**

@@ -43,8 +43,14 @@ if (process.argv.includes('--worker')) {
 
     const seenV = new Set();
     for (const v of raw.voids || []) {
-      if (v.r < 0 || v.c < 0 || v.r >= raw.rows || v.c >= raw.cols) return fail('void outside the board');
-      const idx = v.r * raw.cols + v.c;
+      let idx;
+      if (v.i !== undefined) {
+        if (!Number.isInteger(v.i) || v.i < 0) return fail('void outside the board');
+        idx = v.i;
+      } else {
+        if (v.r < 0 || v.c < 0 || v.r >= raw.rows || v.c >= raw.cols) return fail('void outside the board');
+        idx = v.r * raw.cols + v.c;
+      }
       if (seenV.has(idx)) return fail('duplicate void');
       seenV.add(idx);
     }
@@ -67,8 +73,16 @@ if (process.argv.includes('--worker')) {
     const seenG = new Set();
     const givenWalls = new Set();
     for (const gv of raw.givens || []) {
-      if (gv.dir !== 'H' && gv.dir !== 'V') return fail(`bad given dir "${gv.dir}"`);
       if (gv.v !== 0 && gv.v !== 1) return fail(`bad given value "${gv.v}"`);
+      if (gv.edge !== undefined) {
+        if (!Number.isInteger(gv.edge) || gv.edge < 0) return fail('given edge outside the board');
+        const ek = `E${gv.edge}`;
+        if (seenG.has(ek)) return fail('duplicate given edge');
+        seenG.add(ek);
+        if (gv.v === 0) givenWalls.add(ek);
+        continue;
+      }
+      if (gv.dir !== 'H' && gv.dir !== 'V') return fail(`bad given dir "${gv.dir}"`);
       if (gv.r < 0 || gv.c < 0 || (gv.dir === 'H' ? (gv.r >= raw.rows || gv.c >= raw.cols - 1) : (gv.r >= raw.rows - 1 || gv.c >= raw.cols))) {
         return fail('given edge outside the board');
       }
@@ -138,6 +152,7 @@ if (process.argv.includes('--worker')) {
     if (P.fullBoard && !entry.hidden) {
       const noFull = compile({
         name: raw.name,
+        ...(raw.grid && raw.grid !== 'square' ? { grid: raw.grid } : {}),
         rows: raw.rows,
         cols: raw.cols,
         clues: raw.clues,
@@ -154,6 +169,7 @@ if (process.argv.includes('--worker')) {
       if (activeList.length === 1 && activeList[0].auditDropClues && P.clueCells.length === 0) {
         const dropOpts = {
           name: raw.name,
+          ...(raw.grid && raw.grid !== 'square' ? { grid: raw.grid } : {}),
           rows: raw.rows,
           cols: raw.cols,
           clues: [],
