@@ -1515,7 +1515,6 @@ export const HUMAN_ORDER = RULES
   .map(([r]) => r);
 
 export const FIRST_LOOKAHEAD = RULES.findIndex((r) => r.lookahead);
-export const RULE_IDS = RULES.map((r) => r.id);
 const RULE_BY_ID = new Map(RULES.map((r) => [r.id, r]));
 const RULE_IDX_BY_ID = new Map(RULES.map((r, i) => [r.id, i]));
 export const tierOfRule = (id) => (id === 'unsolved' ? 'Expert' : (RULE_BY_ID.get(id)?.tier ?? 'Expert'));

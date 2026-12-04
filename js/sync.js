@@ -4,8 +4,32 @@
 export const SYNC_COLLECTION = 'loops_users';
 export const OWNER_KEY = 'loops_owner';
 export const CLEARED_KEY = 'loops_cleared_at';
+export const LAST_SYNCED_KEY = 'loops_last_synced_solved';
 export const EPOCH_KEY = 'loops_data_epoch';
-export const PROGRESS_PREFIXES = ['loops_solved', 'loops_book_solved', 'loops_save_', 'loops_cleared_at'];
+export const PROGRESS_PREFIXES = ['loops_solved', 'loops_book_solved', 'loops_save_', 'loops_cleared_at', 'loops_last_synced_solved'];
+
+export const FIREBASE_SDK_URLS = [
+  'https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js',
+  'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js',
+  'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js',
+];
+
+/** Load the Firebase compat SDK scripts sequentially without blocking initial page render. */
+export async function loadFirebaseSdk(doc = typeof document !== 'undefined' ? document : null) {
+  if (typeof globalThis !== 'undefined' && globalThis.firebase) return true;
+  if (!doc || !doc.head) return false;
+  for (const src of FIREBASE_SDK_URLS) {
+    await new Promise((resolve, reject) => {
+      const s = doc.createElement('script');
+      s.src = src;
+      s.async = false;
+      s.onload = () => resolve();
+      s.onerror = () => reject(new Error(`Failed to load ${src}`));
+      doc.head.append(s);
+    });
+  }
+  return Boolean(typeof globalThis !== 'undefined' && globalThis.firebase);
+}
 
 export const FIREBASE_CONFIG = {
   apiKey: 'AIzaSyB0a0ypQx03ZtyYlJ9EvBD0cJqryRqDINA',
@@ -92,14 +116,22 @@ export function restoreProgress(store, uid) {
   return restored;
 }
 
-function readSolvedList(store) {
+function readSolvedList(store, key = 'loops_solved') {
   try {
-    const parsed = JSON.parse(store.get('loops_solved') || '[]');
+    const parsed = JSON.parse(store.get(key) || '[]');
     if (Array.isArray(parsed)) {
       return [...new Set(parsed.filter((h) => typeof h === 'string' && h.length > 0))];
     }
   } catch { /* ignore */ }
   return [];
+}
+
+function readBookCounts(store) {
+  try {
+    const parsed = JSON.parse(store.get('loops_book_solved') || '{}');
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
+  } catch { /* ignore */ }
+  return {};
 }
 
 function defaultFirebaseAdapter() {
@@ -129,18 +161,20 @@ export function createCloudSync({
   firebaseAdapter = defaultFirebaseAdapter(),
   win = typeof window !== 'undefined' ? window : null,
   onAuthChange,
+  onSdkReady,
   onCloudDataLoaded,
   onDataReplaced,
   onAccountMismatch,
   onSwitchFailed,
 } = {}) {
-  const db = firebaseAdapter?.db || null;
-  const auth = firebaseAdapter?.auth || null;
-  const createGoogleProvider = firebaseAdapter?.createGoogleProvider || null;
-  const arrayUnion = firebaseAdapter?.arrayUnion || null;
+  let db = firebaseAdapter?.db || null;
+  let auth = firebaseAdapter?.auth || null;
+  let createGoogleProvider = firebaseAdapter?.createGoogleProvider || null;
+  let arrayUnion = firebaseAdapter?.arrayUnion || null;
 
   let user = null;
   let awaitingUi = false;
+  let authWired = false;
 
   const ownsLocalData = () => {
     if (!user || !db) return false;
@@ -160,11 +194,15 @@ export function createCloudSync({
   async function syncToCloud() {
     if (!ownsLocalData()) return;
     const solved = readSolvedList(store);
-    if (solved.length === 0) return;
+    const bookCounts = readBookCounts(store);
+    const hasCounts = Object.keys(bookCounts).length > 0;
+    if (solved.length === 0 && !hasCounts) return;
+    const payload = {};
+    if (solved.length > 0) payload.solved = arrayUnion(...solved);
+    if (hasCounts) payload.bookCounts = bookCounts;
     try {
-      await db.collection(SYNC_COLLECTION).doc(user.uid).set({
-        solved: arrayUnion(...solved),
-      }, { merge: true });
+      await db.collection(SYNC_COLLECTION).doc(user.uid).set(payload, { merge: true });
+      store.set(LAST_SYNCED_KEY, JSON.stringify(solved));
     } catch (err) {
       console.error('Error syncing solves to cloud', err);
     }
@@ -179,13 +217,35 @@ export function createCloudSync({
       if (user !== activeUser || !ownsLocalData()) return;
       const data = docSnap && docSnap.exists ? (docSnap.data() || {}) : {};
 
-      const clearedAt = Number(data.clearedAt) || 0;
+      const cloudClearedAt = Number(data.clearedAt) || 0;
       const lastSeen = store.get(CLEARED_KEY);
-      const cleared = lastSeen !== null && clearedAt > Number(lastSeen);
-      if (cleared) {
-        dropProgress(store);
+      const localClearedAt = Number(lastSeen) || 0;
+      if (lastSeen !== null && localClearedAt > cloudClearedAt) {
+        // Local clear is newer than cloud (e.g. cleared while offline): push clear before merging.
+        const localSolved = readSolvedList(store);
+        const localCounts = readBookCounts(store);
+        await docRef.set(
+          { solved: localSolved, bookCounts: localCounts, clearedAt: localClearedAt },
+          { merge: true },
+        );
+        store.set(LAST_SYNCED_KEY, JSON.stringify(localSolved));
+        onCloudDataLoaded?.();
+        return;
       }
-      store.set(CLEARED_KEY, String(clearedAt));
+
+      const cleared = lastSeen !== null && cloudClearedAt > localClearedAt;
+      if (cleared) {
+        const lastSyncedRaw = store.get(LAST_SYNCED_KEY);
+        const lastSynced = lastSyncedRaw !== null ? new Set(readSolvedList(store, LAST_SYNCED_KEY)) : null;
+        const survivingSolved = lastSynced
+          ? readSolvedList(store).filter((h) => !lastSynced.has(h))
+          : [];
+        dropProgress(store);
+        if (survivingSolved.length > 0) {
+          persistProgress('loops_solved', JSON.stringify(survivingSolved));
+        }
+      }
+      store.set(CLEARED_KEY, String(cloudClearedAt));
 
       const localSolved = readSolvedList(store);
       const cloudSolved = Array.isArray(data.solved)
@@ -194,7 +254,21 @@ export function createCloudSync({
       const merged = [...new Set([...localSolved, ...cloudSolved])];
       if (merged.length !== localSolved.length) {
         persistProgress('loops_solved', JSON.stringify(merged));
-        store.del('loops_book_solved');
+      }
+      store.set(LAST_SYNCED_KEY, JSON.stringify(merged));
+
+      // Merge per-book solved counts so unopened books don't lose counts on sync.
+      const cloudCounts = data.bookCounts && typeof data.bookCounts === 'object' ? data.bookCounts : {};
+      const localCounts = readBookCounts(store);
+      let countsChanged = false;
+      for (const [id, n] of Object.entries(cloudCounts)) {
+        if (typeof n === 'number' && n > (localCounts[id] || 0)) {
+          localCounts[id] = n;
+          countsChanged = true;
+        }
+      }
+      if (countsChanged) {
+        persistProgress('loops_book_solved', JSON.stringify(localCounts));
       }
 
       if (cleared) {
@@ -277,7 +351,14 @@ export function createCloudSync({
     if (!hash || !ownsLocalData()) return;
     db.collection(SYNC_COLLECTION).doc(user.uid).set({
       solved: arrayUnion(hash),
-    }, { merge: true }).catch((err) => console.error('Error pushing solve to cloud', err));
+      bookCounts: readBookCounts(store),
+    }, { merge: true }).then(() => {
+      const synced = readSolvedList(store, LAST_SYNCED_KEY);
+      if (!synced.includes(hash)) {
+        synced.push(hash);
+        store.set(LAST_SYNCED_KEY, JSON.stringify(synced));
+      }
+    }).catch((err) => console.error('Error pushing solve to cloud', err));
   }
 
   async function syncNow() {
@@ -285,26 +366,29 @@ export function createCloudSync({
     await syncFromCloud();
   }
 
-  async function clearAllAndSync() {
+  function clearAllAndSync() {
     const syncing = ownsLocalData();
+    const hadOwner = Boolean(user || store.get(OWNER_KEY));
     const lastCleared = Number(store.get(CLEARED_KEY)) || 0;
     dropProgress(store);
     if (!user) store.del(OWNER_KEY);
 
-    let cloudCleared = null;
-    if (syncing) {
+    if (hadOwner) {
       const clearedAt = Math.max(Date.now(), lastCleared + 1);
       store.set(CLEARED_KEY, String(clearedAt));
-      cloudCleared = db.collection(SYNC_COLLECTION).doc(user.uid).set(
-        { solved: [], clearedAt },
-        { merge: true },
-      ).catch((err) => console.error('Error clearing cloud data', err));
+      if (syncing) {
+        db.collection(SYNC_COLLECTION).doc(user.uid).set(
+          { solved: [], bookCounts: {}, clearedAt },
+          { merge: true },
+        ).catch((err) => console.error('Error clearing cloud data', err));
+      }
     }
     tellOtherTabs();
-    await cloudCleared;
   }
 
-  if (auth) {
+  function wireAuth() {
+    if (!auth || authWired) return;
+    authWired = true;
     auth.onAuthStateChanged((nextUser) => {
       user = nextUser || null;
       onAuthChange?.(user);
@@ -314,10 +398,26 @@ export function createCloudSync({
       console.error('Redirect sign-in error', err);
     });
   }
+  wireAuth();
+
+  function connectSdk(nextAdapter = defaultFirebaseAdapter()) {
+    if (!nextAdapter) {
+      onSdkReady?.(false);
+      return false;
+    }
+    db = nextAdapter.db || null;
+    auth = nextAdapter.auth || null;
+    createGoogleProvider = nextAdapter.createGoogleProvider || null;
+    arrayUnion = nextAdapter.arrayUnion || null;
+    wireAuth();
+    onSdkReady?.(Boolean(auth && db));
+    return Boolean(auth && db);
+  }
 
   return {
     isAvailable: () => Boolean(auth && db),
     getUser: () => user,
+    connectSdk,
     signIn,
     signOut,
     pushSolved,

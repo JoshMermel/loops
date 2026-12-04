@@ -35,7 +35,7 @@ export function createOfflineUI({
     actions.hidden = !status.enabled;
     refreshBtn.disabled = busy || !isOnline();
     if (!status.enabled) {
-      desc.textContent = `Save the app and ${count} (~7 MB download, ~25 MB stored) to play without internet`;
+      desc.textContent = `Save the app and ${count} (~7.5 MB download, ~30 MB stored) to play without internet`;
     } else if (status.total === 0) {
       desc.textContent = 'Ready offline';
     } else if (status.cached >= status.total) {

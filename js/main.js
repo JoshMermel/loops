@@ -30,7 +30,7 @@ import {
 import { renderBookPickerDom, renderBrowseDom } from './bookpicker.js';
 import { createOfflineUI } from './offline_ui.js';
 import { createModalManager, wirePrintModal, wireBackupButtons } from './modals.js';
-import { createCloudSync } from './sync.js';
+import { createCloudSync, loadFirebaseSdk } from './sync.js';
 
 const $ = (id) => document.getElementById(id);
 const MAX_HISTORY_PUZZLES = 30;
@@ -785,20 +785,29 @@ const recomputeLoadedBookCounts = () => {
   if (state.book) progress.recordBookSolved(state.book);
 };
 
-cloudSync = createCloudSync({
-  store,
-  persistProgress,
-  onAuthChange: (user) => {
-    answerAccount('cancel');
-    if (authBtn) authBtn.textContent = user ? 'Sign out' : 'Sign in';
+  const syncAuthUi = (available = Boolean(cloudSync?.isAvailable())) => {
+    const u = cloudSync?.getUser?.();
+    if (authBtn) {
+      authBtn.disabled = !available;
+      authBtn.textContent = u ? 'Sign out' : 'Sign in';
+    }
     if (authDesc) {
-      authDesc.textContent = user
-        ? `Signed in as ${user.email || user.displayName || 'your account'} — solved puzzles sync across devices.`
-        : (cloudSync?.isAvailable()
+      authDesc.textContent = u
+        ? `Signed in as ${u.email || u.displayName || 'your account'} — solved puzzles sync across devices.`
+        : (available
           ? 'Sign in with Google to back up and sync solved puzzles across devices.'
           : 'Cloud sync is unavailable offline.');
     }
-  },
+  };
+
+  cloudSync = createCloudSync({
+    store,
+    persistProgress,
+    onAuthChange: () => {
+      answerAccount('cancel');
+      syncAuthUi(Boolean(cloudSync?.isAvailable()));
+    },
+    onSdkReady: (ready) => syncAuthUi(ready),
   onCloudDataLoaded: () => {
     recomputeLoadedBookCounts();
     if (state.P && !state.solved && progress.solvedSet().has(puzzleHash(state.baseP))
@@ -833,10 +842,7 @@ cloudSync = createCloudSync({
 cloudSync._connectIfReady();
 
 if (authBtn) {
-  authBtn.disabled = !cloudSync.isAvailable();
-  if (!cloudSync.isAvailable() && authDesc) {
-    authDesc.textContent = 'Cloud sync is unavailable offline.';
-  }
+  syncAuthUi(cloudSync.isAvailable());
   authBtn.addEventListener('click', () => {
     if (cloudSync.getUser()) cloudSync.signOut();
     else cloudSync.signIn();
@@ -947,14 +953,14 @@ $('setting-incremental-hints').addEventListener('change', (e) => {
 
 const renderPaletteUI = wirePaletteUI({ $, settings, store, pathColors, board, paletteOptions });
 
-clearBtn.addEventListener('click', async () => {
+clearBtn.addEventListener('click', () => {
   if (!clearBtn.classList.contains('danger-btn--confirm')) {
     clearBtn.classList.add('danger-btn--confirm');
     clearBtn.textContent = 'Are you sure?';
     return;
   }
   autoGrace.cancel();
-  await cloudSync.clearAllAndSync();
+  cloudSync.clearAllAndSync();
   sessionHistory.clear();
   state.undo = [];
   state.redo = [];
@@ -1054,4 +1060,8 @@ if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
   };
 }
 
-init();
+init().then(() => {
+  loadFirebaseSdk()
+    .then((ok) => { if (ok) cloudSync.connectSdk(); else syncAuthUi(false); })
+    .catch(() => syncAuthUi(false));
+});

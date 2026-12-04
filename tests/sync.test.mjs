@@ -202,3 +202,50 @@ test('loadMarks reconstructs solved board from P.solution when solved on another
   const m2 = marksFromSolution(P, P.solution, { autoX: false, autoShade: false });
   assert.equal(isSolved(P, m2.edges), true);
 });
+
+test('cloudSync offline clearAllAndSync clears immediately and pushes clear on reconnect', async () => {
+  const backend = memoryBackend({
+    [OWNER_KEY]: 'u1',
+    [CLEARED_KEY]: '100',
+    loops_solved: JSON.stringify(['s1', 's2']),
+    loops_book_solved: JSON.stringify({ 'intro-masyu': 2 }),
+  });
+  const store = createStore(backend);
+  // Offline startup: no Firebase adapter yet
+  const sync = createCloudSync({ store, firebaseAdapter: null, win: null });
+  sync.clearAllAndSync();
+  assert.equal(hasProgress(store), false);
+  assert.ok(Number(store.get(CLEARED_KEY)) > 100);
+
+  // Reconnect later: cloud still has old clearedAt=100 and ['s1', 's2']
+  const { adapter, docs, triggerAuth } = makeFakeFirebase({
+    u1: { solved: ['s1', 's2'], bookCounts: { 'intro-masyu': 2 }, clearedAt: 100 },
+  });
+  assert.equal(sync.connectSdk(adapter), true);
+  await triggerAuth({ uid: 'u1' });
+  assert.deepEqual(JSON.parse(store.get('loops_solved') || '[]'), []);
+  assert.deepEqual(docs.get('u1').solved, []);
+  assert.ok(docs.get('u1').clearedAt > 100);
+});
+
+test('cloudSync remote clear preserves solves earned while signed out and merges bookCounts', async () => {
+  const backend = memoryBackend({
+    [OWNER_KEY]: 'u1',
+    [CLEARED_KEY]: '100',
+    loops_last_synced_solved: JSON.stringify(['s1']),
+    loops_solved: JSON.stringify(['s1', 'signed_out_solve']),
+    loops_book_solved: JSON.stringify({ 'intro-masyu': 1 }),
+  });
+  const store = createStore(backend);
+  const { adapter, docs, triggerAuth } = makeFakeFirebase({
+    u1: { solved: ['other_device'], bookCounts: { 'slither-7x7-beginner': 3 }, clearedAt: 200 },
+  });
+  const sync = createCloudSync({ store, firebaseAdapter: adapter, win: null });
+  await triggerAuth({ uid: 'u1' });
+
+  const localSolved = JSON.parse(store.get('loops_solved'));
+  assert.deepEqual(localSolved.sort(), ['other_device', 'signed_out_solve']);
+  assert.deepEqual(docs.get('u1').solved.sort(), ['other_device', 'signed_out_solve']);
+  const counts = JSON.parse(store.get('loops_book_solved'));
+  assert.equal(counts['slither-7x7-beginner'], 3);
+});

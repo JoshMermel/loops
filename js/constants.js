@@ -22,20 +22,3 @@ export function isPlainVoidCell(P, u) {
 export function hasPlainVoids(P) {
   return Boolean(P && P.voids && P.voids.some((v) => isPlainVoidCell(P, v.r * P.cols + v.c)));
 }
-
-/**
- * Build a flat Compressed Sparse Row (CSR) lookup `{ off: Int32Array(numBuckets + 1), data: Int32Array }`
- * from parallel bucket/value arrays (or an array of per-bucket lists).
- */
-export function buildCSRFromLists(numBuckets, lists) {
-  const off = new Int32Array(numBuckets + 1);
-  for (let b = 0; b < numBuckets; b++) off[b + 1] = off[b] + (lists[b] ? lists[b].length : 0);
-  const data = new Int32Array(off[numBuckets]);
-  for (let b = 0; b < numBuckets; b++) {
-    const list = lists[b];
-    if (!list || !list.length) continue;
-    let p = off[b];
-    for (let i = 0; i < list.length; i++) data[p++] = list[i];
-  }
-  return { off, data };
-}
