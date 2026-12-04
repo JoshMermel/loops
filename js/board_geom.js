@@ -194,7 +194,7 @@ export function hitTestCoords(P, gx, gy) {
   const fc = Math.floor(gx / S);
   if (fc >= 0 && fc + 1 < P.cols) {
     const cand = 2 * (nr * P.cols + fc);
-    if (P.edgeA[cand] >= 0) {
+    if (P.edgeA[cand] >= 0 && !(P.deadEdge && P.deadEdge[cand])) {
       const t = gx / S - fc;
       const dist = Math.abs(gy - nr * S);
       if (t > END_DEAD && t < 1 - END_DEAD && dist < bestDist) {
@@ -208,7 +208,7 @@ export function hitTestCoords(P, gx, gy) {
   const fr = Math.floor(gy / S);
   if (fr >= 0 && fr + 1 < P.rows) {
     const cand = 2 * (fr * P.cols + nc) + 1;
-    if (P.edgeA[cand] >= 0) {
+    if (P.edgeA[cand] >= 0 && !(P.deadEdge && P.deadEdge[cand])) {
       const t = gy / S - fr;
       const dist = Math.abs(gx - nc * S);
       if (t > END_DEAD && t < 1 - END_DEAD && dist < bestDist) {

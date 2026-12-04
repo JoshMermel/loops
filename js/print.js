@@ -89,7 +89,7 @@ export function boardSvg(P, sol = null) {
       if (holePath) g += `<path class="void-hole-print" fill="#e2e2e2" stroke="#777" stroke-width="0.04" d="${holePath}"/>`;
     }
     for (let x = 0; x < P.numEdges; x++) {
-      if (P.edgeA[x] < 0) continue;
+      if (P.edgeA[x] < 0 || (P.deadEdge && P.deadEdge[x])) continue;
       const a = P.edgeA[x], b = P.edgeB[x];
       g += `<line x1="${a % cols}" y1="${(a / cols) | 0}" x2="${b % cols}" y2="${(b / cols) | 0}" stroke="${GRID}" stroke-width="0.03"/>`;
     }

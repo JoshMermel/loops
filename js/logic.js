@@ -259,9 +259,11 @@ export function compile(p) {
     }
   }
 
+  const deadEdge = hasVoids ? computeDeadEdges(N, numEdges, isVoid, nb, ed) : null;
+
   const compiled = Object.assign(p, {
     N, numEdges, clue, clueAt, grayAt, clueCells, whites, blacks, grays,
-    voids, isVoid, hasVoids, activeCount, activeLight, activeDark,
+    voids, isVoid, hasVoids, deadEdge, activeCount, activeLight, activeDark,
     faceExterior, faceHoleId, faceRep, holeList,
     fullBoard, givens, hasGivens: givens.length > 0, givenE,
     nb, ed, step2, ed2, edgeA, edgeB,
@@ -298,6 +300,35 @@ export function compile(p) {
     }
   }
   return compiled;
+}
+
+/** Iteratively peel degree-1 dead-end vertices on voided boards so drawing/input can hide hanging stubs. */
+function computeDeadEdges(N, numEdges, isVoid, nb, ed) {
+  const deg = new Uint8Array(N);
+  const q = [];
+  for (let i = 0; i < N; i++) {
+    if (isVoid[i]) continue;
+    let dCount = 0;
+    for (let d = 0; d < 4; d++) if (nb[i * 4 + d] >= 0) dCount++;
+    deg[i] = dCount;
+    if (dCount === 1) q.push(i);
+  }
+  if (!q.length) return null;
+  const dead = new Uint8Array(numEdges);
+  for (let head = 0; head < q.length; head++) {
+    const i = q[head];
+    for (let d = 0; d < 4; d++) {
+      const j = nb[i * 4 + d];
+      const x = ed[i * 4 + d];
+      if (j < 0 || x < 0 || dead[x]) continue;
+      dead[x] = 1;
+      if (deg[j] > 0) {
+        deg[j]--;
+        if (deg[j] === 1) q.push(j);
+      }
+    }
+  }
+  return dead;
 }
 
 export function initialState(P) {

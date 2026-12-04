@@ -4,7 +4,7 @@ import {
   compile, solve, propagate, cloneState, isSolved, encodeSolution, decodeSolution,
   toCsvRow, parseCsv, symmetryKey, puzzleHash, initialState, E_ON, E_OFF, E_UNKNOWN,
 } from '../js/logic.js';
-import { Board, interiorPlainVoids } from '../js/board.js';
+import { Board, interiorPlainVoids, CELL_SIZE, hitTestCoords } from '../js/board.js';
 import { rate, nextSteps, detectSymmetries, RULES } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
 import { computeHint, checkMarksAgainstSolution } from '../js/hintstep.js';
@@ -1130,4 +1130,38 @@ test('Gray Castle Wall manual labels (cwGrays): session serialization, rotation,
   const chk = checkMarksAgainstSolution(P, mBad, solStr);
   assert.equal(chk.total, 1);
   assert.deepEqual(chk.wrongClues, [P.grayCastles[0]]);
+});
+
+test('deadEdge iteratively prunes 1-exit dead-end stubs from drawing and hit-testing', () => {
+  // Make (0,0) a 1-exit node by placing Castle Wall voids at (0,1) and (1,0)? Wait:
+  // (0,0) only has R=(0,1) and D=(1,0). Blocking (1,0) makes (0,0) degree 1 with exit (0,0)-(0,1)!
+  // Blocking (1,1) as well makes (0,1) peel to degree 1 too if (0,2) is void: test a 2-step dead-end (0,0)-(0,1)-(0,2)!
+  const P = compile({
+    name: 'cw_dead_end',
+    rows: 4,
+    cols: 4,
+    clues: [],
+    castle: [
+      { r: 1, c: 0, wall: 'B', dir: '', n: -1 },
+      { r: 1, c: 1, wall: 'B', dir: '', n: -1 },
+    ],
+  });
+  const e00_01 = P.ed[(0 * 4 + 0) * 4 + 1];
+  const e01_02 = P.ed[(0 * 4 + 1) * 4 + 1];
+  const e02_12 = P.ed[(0 * 4 + 2) * 4 + 2];
+  assert.ok(P.deadEdge, 'expected deadEdge array on voided board');
+  assert.equal(P.deadEdge[e00_01], 1, '(0,0)-(0,1) must be pruned as degree-1 stub');
+  assert.equal(P.deadEdge[e01_02], 1, '(0,1)-(0,2) must be iteratively pruned as degree-1 stub');
+  assert.equal(P.deadEdge[e02_12], 0, '(0,2)-(1,2) is part of the main graph');
+
+  // hitTestCoords ignores pruned dead-end edges
+  const hitDead = hitTestCoords(P, 0.5 * CELL_SIZE, 0);
+  assert.notEqual(hitDead?.edge, e00_01);
+  const hitLive = hitTestCoords(P, 2 * CELL_SIZE, 0.5 * CELL_SIZE);
+  assert.equal(hitLive?.edge, e02_12);
+
+  // print SVG omits pruned dead-end lines
+  const svg = boardSvg(P, null, { showSolution: false });
+  assert.ok(!svg.includes('x1="0" y1="0" x2="1" y2="0"'), 'print SVG should omit (0,0)-(0,1) dead-end stub');
+  assert.ok(!svg.includes('x1="1" y1="0" x2="2" y2="0"'), 'print SVG should omit (0,1)-(0,2) dead-end stub');
 });

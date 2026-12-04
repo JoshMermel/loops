@@ -355,7 +355,7 @@ export class Board {
     let marksTopHtml = '';
     let dGiven = '', dManual = '', dAuto = '';
     for (let x = 0; x < P.numEdges; x++) {
-      if (marks.edges[x] !== 2) continue;
+      if (marks.edges[x] !== 2 || (P.deadEdge && P.deadEdge[x])) continue;
       const [x1, y1, x2, y2] = segCoords(x);
       const isGivenWall = givenE && givenE[x] === E_OFF;
       const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, d = isGivenWall ? S * 0.105 : S * 0.085;
@@ -440,7 +440,7 @@ export class Board {
     if (P.hasVoids) {
       let dGrid = '';
       for (let x = 0; x < P.numEdges; x++) {
-        if (P.edgeA[x] < 0) continue;
+        if (P.edgeA[x] < 0 || (P.deadEdge && P.deadEdge[x])) continue;
         const [x1, y1, x2, y2] = segCoords(x);
         dGrid += `M${x1} ${y1}L${x2} ${y2}`;
       }

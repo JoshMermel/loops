@@ -64,7 +64,8 @@ export function advanceDrag(P, g, gx, gy, step, undoStep = null, beginDrag = nul
     let best = null, bestScore = -Infinity;
     for (let d = 0; d < 4; d++) {
       const nxt = P.nb[from * 4 + d];
-      if (nxt < 0 || nxt === skipCell) continue;
+      const eIdx = P.ed[from * 4 + d];
+      if (nxt < 0 || nxt === skipCell || (P.deadEdge && P.deadEdge[eIdx])) continue;
       const dr = ((nxt / P.cols) | 0) - cr;
       const dc = (nxt % P.cols) - cc;
       if (dirHint && dr === -dirHint.dr && dc === -dirHint.dc) continue; // reverse is handled by backtrack
@@ -194,7 +195,7 @@ export function advanceDrag(P, g, gx, gy, step, undoStep = null, beginDrag = nul
   if (fc >= 0 && fc + 1 < P.cols) {
     const t = px - fc, dist = Math.abs(py - nr);
     const cand = 2 * (nr * P.cols + fc);
-    if (P.edgeA[cand] >= 0 && t >= DRAG_TURN_MIN - EPS && t <= 1 - DRAG_TURN_MIN + EPS && dist <= farDist + EPS) {
+    if (P.edgeA[cand] >= 0 && !(P.deadEdge && P.deadEdge[cand]) && t >= DRAG_TURN_MIN - EPS && t <= 1 - DRAG_TURN_MIN + EPS && dist <= farDist + EPS) {
       farDist = dist;
       farEdge = cand;
     }
@@ -203,7 +204,7 @@ export function advanceDrag(P, g, gx, gy, step, undoStep = null, beginDrag = nul
   if (fr >= 0 && fr + 1 < P.rows) {
     const t = py - fr, dist = Math.abs(px - nc);
     const cand = 2 * (fr * P.cols + nc) + 1;
-    if (P.edgeA[cand] >= 0 && t >= DRAG_TURN_MIN - EPS && t <= 1 - DRAG_TURN_MIN + EPS && dist <= farDist + EPS) {
+    if (P.edgeA[cand] >= 0 && !(P.deadEdge && P.deadEdge[cand]) && t >= DRAG_TURN_MIN - EPS && t <= 1 - DRAG_TURN_MIN + EPS && dist <= farDist + EPS) {
       farDist = dist;
       farEdge = cand;
     }
