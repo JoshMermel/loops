@@ -671,3 +671,63 @@ test('Inside/Outside/Gray Corral CSV round-trip, rotation, Auto-Shade, print SVG
   assert.equal(solve(compile(gen), { limit: 2 }).count, 1);
   assert.ok(rate(compile(gen)).solved || gen.rules === 'unsolved');
 });
+
+test('corralGraySide (reach & parity) and oppMaxLen opposite-side sightline cap', () => {
+  // 1. reach: (0,0) G6 next to (0,1) O2 on 4x4 dual grid -> if Inside, oppMaxLen[R]=0 limits max reach to 4 < 6, so must be Outside
+  const pReach = compile({
+    name: 'kgray_reach',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    corral: [{ r: 0, c: 0, n: 6, side: 'G' }, { r: 0, c: 1, n: 2, side: 'O' }],
+  });
+  const stReach = initialState(pReach);
+  const grayRule = RULES.find((r) => r.id === 'corralGraySide');
+  assert.ok(grayRule, 'corralGraySide must be registered in RULES');
+  const reachHits = grayRule.find(pReach, stReach);
+  const hitReach = reachHits.find((h) => h.info.corralIdx === 0 && h.info.reason === 'reach');
+  assert.ok(hitReach, 'corralGraySide must force (0,0) Outside via reach');
+  assert.equal(hitReach.info.forcedSide, 'O');
+  const expReach = explainStep(pReach, { rule: 'corralGraySide', sets: hitReach.sets, info: hitReach.info });
+  assert.ok(expReach.text.includes('Outside'));
+
+  // 2. parity: (0,0) G3 connected via E_OFF to (0,2) I2 -> outMask propagates Inside to (0,0), forcing border E_ON
+  const pParity = compile({
+    name: 'kgray_parity',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    corral: [{ r: 0, c: 0, n: 3, side: 'G' }, { r: 0, c: 2, n: 2 }],
+  });
+  const stParity = initialState(pParity);
+  stParity.e[pParity.faceEdges[0 * 4 + 1]] = E_OFF; // (0,0)-(0,1)
+  stParity.e[pParity.faceEdges[1 * 4 + 1]] = E_OFF; // (0,1)-(0,2)
+  const bpParity = captureCorralParityBase(pParity, stParity);
+  setCorralParityBase(bpParity);
+  try {
+    const parityHits = grayRule.find(pParity, stParity);
+    const hitParity = parityHits.find((h) => h.info.corralIdx === 0 && h.info.reason === 'parity');
+    assert.ok(hitParity, 'corralGraySide must force (0,0) Inside via parity');
+    assert.equal(hitParity.info.forcedSide, 'I');
+    assert.ok(hitParity.sets.some(([, , v]) => v === E_ON));
+    const expParity = explainStep(pParity, { rule: 'corralGraySide', sets: hitParity.sets, info: hitParity.info });
+    assert.ok(expParity.text.includes('Inside'));
+  } finally {
+    setCorralParityBase(null);
+  }
+
+  // 3. oppMaxLen: (0,0) I4 next to (0,1) O2 -> right ray capped at 0, so corralBound extends 3 squares down
+  const pOpp = compile({
+    name: 'k_opp_cap',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    corral: [{ r: 0, c: 0, n: 4 }, { r: 0, c: 1, n: 2, side: 'O' }],
+  });
+  assert.equal(pOpp.corral[0].oppMaxLen[1], 0);
+  const stOpp = initialState(pOpp);
+  const boundRule = RULES.find((r) => r.id === 'corralBound');
+  const oppHits = boundRule.find(pOpp, stOpp);
+  const hitOpp = oppHits.find((h) => h.info.corralIdx === 0 && h.info.dir === 2 && h.info.mode === 'extend');
+  assert.ok(hitOpp && hitOpp.info.need === 3, 'oppMaxLen[R]=0 must force (0,0) I4 to extend 3 squares down');
+});

@@ -11,7 +11,7 @@ import { sampleCastleHybridTiles, hasInvalidCastleTile } from './castlewall.js';
 
 export const CORRAL_STYLES = new Set([
   'corral', 'corral-out', 'corral-inout', 'corral-inout-gray', 'corral-gray',
-  'corral-masyu', 'corral-slither', 'corral-midloop', 'corral-castle', 'corral-full',
+  'corral-masyu', 'corral-gray-masyu', 'corral-slither', 'corral-midloop', 'corral-castle', 'corral-gray-castle', 'corral-full', 'corral-gray-full',
 ]);
 
 /**
@@ -98,16 +98,18 @@ export function generateCorralPuzzle({
   rows, cols, style, layout = 'none', rand, deadline, maxAttempts = Infinity, maxTierIdx, effectiveMaxTier, targetTier,
   wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name, minLoopCells,
 }) {
-  const isFull = style === 'corral-full';
+  const isFull = style === 'corral-full' || style === 'corral-gray-full';
   const isOutOnly = style === 'corral-out';
   const isInOut = style === 'corral-inout';
   const isInOutGray = style === 'corral-inout-gray';
-  const isGrayOnly = style === 'corral-gray';
+  const isGrayMasyu = style === 'corral-gray-masyu';
+  const isGrayCastle = style === 'corral-gray-castle';
+  const isGrayOnly = style === 'corral-gray' || isGrayMasyu || isGrayCastle || style === 'corral-gray-full';
   const isDualSide = isInOut || isInOutGray || isGrayOnly;
-  const isMasyu = style === 'corral-masyu';
+  const isMasyu = style === 'corral-masyu' || isGrayMasyu;
   const isSlither = style === 'corral-slither';
   const isMidloop = style === 'corral-midloop';
-  const isCastle = style === 'corral-castle';
+  const isCastle = style === 'corral-castle' || isGrayCastle;
   const isHybrid = isMasyu || isSlither || isMidloop || isCastle;
   const symLayout = (!isHybrid && !isFull && (layout === 'rot180' || layout === 'mirror' || layout === 'transpose')) ? layout : null;
   if (layout && layout !== 'none' && !symLayout) return null;
@@ -148,7 +150,10 @@ export function generateCorralPuzzle({
       if (!sampled) continue;
       empty = sampled.empty;
       edges = sampled.edges;
-      castleInit = sampled.castleInit;
+      castleInit = isGrayCastle
+        ? sampled.castleInit.filter((cw) => cw.dir && !cw.isExt).map((cw) => ({ ...cw, wall: 'G' }))
+        : sampled.castleInit;
+      if (isGrayCastle && castleInit.length < minCastle) continue;
     } else if (isFull) {
       const sample = solve(empty, { limit: 1, maxNodes: 4000, rng: rand });
       if (sample.count === 0) continue;
@@ -197,7 +202,9 @@ export function generateCorralPuzzle({
     let cluesInit = [], slitherInit = [], midInit = [];
     if (isMasyu) {
       const { whites, blacks } = allowedClues(rows, cols, edges, empty);
-      cluesInit = whites.concat(blacks);
+      cluesInit = isGrayMasyu
+        ? whites.concat(blacks).map(({ r, c }) => ({ r, c, t: 'G' }))
+        : whites.concat(blacks);
       if (cluesInit.length < Math.max(4, minClues)) continue;
       cluesInit.sort((a, b) => (a.r * cols + a.c) - (b.r * cols + b.c));
     } else if (isSlither) {
@@ -323,8 +330,8 @@ export function generateCorralPuzzle({
       }
       if (a.kind === 'dropCl') {
         if (!clAct[a.i] || nCl <= minClues) return false;
-        if (cluesInit[a.i].t === 'W' && nClW <= 1) return false;
-        if (cluesInit[a.i].t === 'B' && nClB <= 1) return false;
+        if (!isGrayMasyu && cluesInit[a.i].t === 'W' && nClW <= 1) return false;
+        if (!isGrayMasyu && cluesInit[a.i].t === 'B' && nClB <= 1) return false;
         return true;
       }
       if (a.kind === 'dropSl') return slAct[a.i] && nSl > minSlither;
@@ -452,7 +459,7 @@ export function generateCorralPuzzle({
     if (isMasyu) {
       const mcW = fin.clues.filter((c) => c.t === 'W').length;
       const mcB = fin.clues.length - mcW;
-      if (fin.clues.length < minClues || mcW < 1 || mcB < 1) continue;
+      if (fin.clues.length < minClues || (!isGrayMasyu && (mcW < 1 || mcB < 1))) continue;
       const ratio = fin.corral.length / fin.clues.length;
       if (ratio < 0.40 || ratio > 2.5) continue;
     }
@@ -471,7 +478,7 @@ export function generateCorralPuzzle({
       const nB = fin.castle.filter((c) => c.wall === 'B').length;
       const nNum = fin.castle.filter((c) => c.dir).length;
       const nZero = fin.castle.filter((c) => c.dir && c.n === 0).length;
-      if (fin.castle.length < minCastle || nW < 1 || nB < 1 || nNum < minCwNum) continue;
+      if (fin.castle.length < minCastle || (!isGrayCastle && (nW < 1 || nB < 1)) || nNum < minCwNum) continue;
       if (nZero > Math.max(2, Math.floor(nNum * 0.30))) continue;
       const ratio = fin.corral.length / fin.castle.length;
       if (ratio < 0.40 || ratio > 2.5) continue;

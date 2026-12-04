@@ -34,7 +34,18 @@ export function buildHelpModel(P) {
     clauses.push(hasVariant ? 'visiting every Masyu circle' : 'visiting every circle');
   }
   for (let i = 0; i < active.length; i++) {
-    clauses.push(active[i].helpClause);
+    const v = active[i];
+    if (v.id === 'corral' && P && P.hasCorral) {
+      const hasIn = P.corral.some((k) => k.side !== 'O' && k.side !== 'G');
+      const hasOut = Boolean(P.hasOutCorral);
+      const hasG = Boolean(P.hasGrayCorral);
+      if (!hasOut && !hasG) clauses.push(v.helpClause);
+      else if (!hasIn && hasOut && !hasG) clauses.push('keeping every dark Corral number strictly <b>outside</b> (matching its visible outside square count)');
+      else if (!hasIn && !hasOut && hasG) clauses.push('matching every gray Corral number to its visible same-side square count (inside or outside)');
+      else clauses.push('matching every Corral number to its visible same-side square count (green = inside, dark = outside, gray = either)');
+    } else {
+      clauses.push(v.helpClause);
+    }
   }
   if (hasGivens) {
     const hasGivenLines = P.givens.some((g) => g.v === 1);
@@ -83,6 +94,28 @@ export function buildHelpModel(P) {
     };
   }
 
+  let corralCard = null;
+  if (P && P.hasCorral) {
+    const hasIn = P.corral.some((k) => k.side !== 'O' && k.side !== 'G');
+    const hasOut = Boolean(P.hasOutCorral);
+    const hasG = Boolean(P.hasGrayCorral);
+    const parts = [];
+    if (hasIn) parts.push('<b>Green</b> clues must lie strictly <b>inside</b> the loop and count visible <b>inside</b> squares.');
+    if (hasOut) parts.push('<b>Dark</b> clues must lie strictly <b>outside</b> the loop and count visible <b>outside</b> squares.');
+    if (hasG) parts.push('<b>Gray</b> clues may lie on <b>either side</b> (inside or outside) and count visible <b>same-side</b> squares — tap the square to shade it Inside/Outside while solving.');
+    const sightNote = 'Each number counts visible same-side squares orthogonally in all four directions (up, down, left, right), <b>including its own square</b>, stopping at the loop fence or board edge.';
+    const slitherNote = P.hasSlither ? ' <i>(In hybrids with Slitherlink, circled numbers are Corral sightline counts and plain numbers are Slitherlink edge counts.)</i>' : '';
+    corralCard = {
+      title: (hasOut || hasG) ? 'Corral numbers (Inside / Outside / Gray)' : 'Corral numbers (also known as Bag / Cave)',
+      descHtml: (hasOut || hasG)
+        ? `${parts.join(' ')} ${sightNote}${slitherNote}`
+        : `Every circled number must lie strictly <b>inside</b> the loop. Its value counts the total number of <b>inside squares</b> visible orthogonally in all four directions (up, down, left, right), <b>including its own square</b>, stopping in each direction at the loop fence or board edge.${slitherNote}`,
+      showIn: hasIn || (!hasOut && !hasG),
+      showOut: hasOut,
+      showGray: hasG,
+    };
+  }
+
   const controls = {
     'help-ctrl-gray': hasGray,
     'help-ctrl-voids': hasPlainVoids,
@@ -98,7 +131,7 @@ export function buildHelpModel(P) {
     hash = hasGray ? '#variant-gray' : isFull ? '#variant-full' : hasPlainVoids ? '#variant-swiss' : '';
   }
 
-  return { introHtml, cards, fullCard, controls, guideHref: `docs/how_to_solve.html${hash}` };
+  return { introHtml, cards, fullCard, corralCard, controls, guideHref: `docs/how_to_solve.html${hash}` };
 }
 
 /**

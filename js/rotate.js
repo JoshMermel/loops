@@ -95,6 +95,7 @@ export function mapFaceCW(baseP, f) {
 /** Transform a marks bundle `{ edges, autoE, faces, autoF, grays?, autoG? }` from `baseP` into `rotP` (90° CW). */
 export function rotateMarksCW(baseP, rotP, m) {
   const gLen = rotP.grays ? rotP.grays.length : 0;
+  const cwLen = rotP.grayCastles ? rotP.grayCastles.length : 0;
   const out = {
     edges: new Uint8Array(rotP.numEdges),
     autoE: new Uint8Array(rotP.numEdges),
@@ -102,6 +103,7 @@ export function rotateMarksCW(baseP, rotP, m) {
     autoF: new Uint8Array(numFacesOf(rotP)),
     grays: m.grays ? m.grays.slice() : new Uint8Array(gLen),
     autoG: m.autoG ? m.autoG.slice() : new Uint8Array(gLen),
+    cwGrays: new Uint8Array(cwLen),
   };
   for (let x = 0; x < baseP.numEdges; x++) {
     const x2 = mapEdgeCW(baseP, x);
@@ -118,12 +120,23 @@ export function rotateMarksCW(baseP, rotP, m) {
       out.autoF[f2] = m.autoF[f];
     }
   }
+  if (m.cwGrays?.length && baseP.grayCastles && rotP.grayCastleAt) {
+    for (let gk = 0; gk < baseP.grayCastles.length; gk++) {
+      const cell = baseP.grayCastles[gk];
+      const r = (cell / baseP.cols) | 0;
+      const c = cell % baseP.cols;
+      const cell2 = c * rotP.cols + (baseP.rows - 1 - r);
+      const gk2 = rotP.grayCastleAt[cell2];
+      if (gk2 >= 0) out.cwGrays[gk2] = m.cwGrays[gk];
+    }
+  }
   return out;
 }
 
 /** Inverse of `rotateMarksCW`: transform marks from `rotP` back into canonical `baseP` (90° CCW). */
 export function unrotateMarksCW(baseP, rotP, m) {
   const gLen = baseP.grays ? baseP.grays.length : 0;
+  const cwLen = baseP.grayCastles ? baseP.grayCastles.length : 0;
   const out = {
     edges: new Uint8Array(baseP.numEdges),
     autoE: new Uint8Array(baseP.numEdges),
@@ -131,6 +144,7 @@ export function unrotateMarksCW(baseP, rotP, m) {
     autoF: new Uint8Array(numFacesOf(baseP)),
     grays: m.grays ? m.grays.slice() : new Uint8Array(gLen),
     autoG: m.autoG ? m.autoG.slice() : new Uint8Array(gLen),
+    cwGrays: new Uint8Array(cwLen),
   };
   for (let x = 0; x < baseP.numEdges; x++) {
     const x2 = mapEdgeCW(baseP, x);
@@ -145,6 +159,16 @@ export function unrotateMarksCW(baseP, rotP, m) {
     if (f2 >= 0) {
       out.faces[f] = m.faces[f2];
       out.autoF[f] = m.autoF[f2];
+    }
+  }
+  if (m.cwGrays?.length && baseP.grayCastles && rotP.grayCastleAt) {
+    for (let gk = 0; gk < baseP.grayCastles.length; gk++) {
+      const cell = baseP.grayCastles[gk];
+      const r = (cell / baseP.cols) | 0;
+      const c = cell % baseP.cols;
+      const cell2 = c * rotP.cols + (baseP.rows - 1 - r);
+      const gk2 = rotP.grayCastleAt[cell2];
+      if (gk2 >= 0) out.cwGrays[gk] = m.cwGrays[gk2];
     }
   }
   return out;

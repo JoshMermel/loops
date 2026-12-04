@@ -345,6 +345,22 @@ export function compileCorral(P, raw) {
   P.hasCorral = corral.length > 0;
   P.hasGrayCorral = corral.some((k) => k.side === 'G');
   P.hasOutCorral = corral.some((k) => k.side === 'O');
+  for (let k = 0; k < corral.length; k++) {
+    const kr = corral[k];
+    const opp = new Int16Array(4);
+    for (let d = 0; d < 4; d++) {
+      const rf = kr.rayFaces[d];
+      let lim = rf.length;
+      if (kr.side !== 'G') {
+        for (let i = 0; i < rf.length; i++) {
+          const ci2 = corralAt[rf[i]];
+          if (ci2 >= 0 && corral[ci2].side !== 'G' && corral[ci2].side !== kr.side) { lim = i; break; }
+        }
+      }
+      opp[d] = lim;
+    }
+    kr.oppMaxLen = opp;
+  }
   P.corralAt = corralAt;
   P.corralNum = corralNum;
   P.corralImpossible = corralImpossible;
@@ -493,13 +509,14 @@ export function firstUnsatisfiedCorralOnClose(P, st, closingEdge) {
 }
 
 /** Fill per-direction ray metrics into `out` (`RS0` or `RS1`) with zero heap allocations. */
-function rayStatsInto(kr, e, outMask, out) {
+function rayStatsInto(kr, e, outMask, out, forceOppCode = 0) {
   const minV = out.minV, maxV = out.maxV, jump = out.jump;
-  const oppCode = !outMask ? 0 : (kr.side === 'O' ? 2 : kr.side === 'G' ? (outMask[kr.f] ? (outMask[kr.f] ^ 3) : 0) : 1);
+  const oppCode = forceOppCode || (!outMask ? 0 : (kr.side === 'O' ? 2 : kr.side === 'G' ? (outMask[kr.f] ? (outMask[kr.f] ^ 3) : 0) : 1));
+  const oppMaxLen = kr.oppMaxLen;
   let totalMin = 1, totalMax = 1;
   for (let d = 0; d < 4; d++) {
     const ray = kr.rays[d];
-    const len = ray.length;
+    const len = oppMaxLen ? oppMaxLen[d] : ray.length;
     let mn = 0;
     while (mn < len && (ray[mn] < 0 || e[ray[mn]] === E_OFF)) mn++;
     let mx = mn;
@@ -1404,6 +1421,101 @@ function scanCorralBoundOne(ci, kr, e, includeTotalMax, onHit) {
   return null;
 }
 
+function scanCorralGraySideOne(P, e, outMask, ci, kr, onHit) {
+  if (kr.side !== 'G') return null;
+  let forcedSide = '';
+  let reason = 'parity';
+  if (outMask && outMask[kr.f]) {
+    forcedSide = outMask[kr.f] === 2 ? 'I' : 'O';
+  } else {
+    const rsIn = rayStatsInto(kr, e, outMask, RS0, 1);
+    const rsOut = rayStatsInto(kr, e, outMask, RS1, 2);
+    const inOk = rsIn.totalMin <= kr.n && rsIn.totalMax >= kr.n;
+    const outOk = rsOut.totalMin <= kr.n && rsOut.totalMax >= kr.n;
+    if (inOk === outOk) return null;
+    forcedSide = inOk ? 'I' : 'O';
+    reason = 'reach';
+  }
+  const fr = P.rows - 1, fc = P.cols - 1;
+  const fe = P.faceEdges, f4 = kr.f * 4;
+  const faceExt = P.faceExterior || null;
+  const corralAt = P.corralAt, corral = P.corral;
+  const borderSets = [];
+  for (let d = 0; d < 4; d++) {
+    const x = fe[f4 + d];
+    if (x < 0 || e[x] !== E_UNKNOWN) continue;
+    const nr = kr.r + DR[d], nc = kr.c + DC[d];
+    const isBorder = nr < 0 || nr >= fr || nc < 0 || nc >= fc || (faceExt && faceExt[nr * fc + nc]);
+    if (isBorder) {
+      borderSets.push(['e', x, forcedSide === 'I' ? E_ON : E_OFF]);
+    } else {
+      const ci2 = corralAt[nr * fc + nc];
+      if (ci2 >= 0 && corral[ci2].side !== 'G') {
+        const val = corral[ci2].side === forcedSide ? E_OFF : E_ON;
+        const stop = onHit([['e', x, val]], {
+          corralIdx: ci, corralIdx2: ci2, face: kr.f, face2: nr * fc + nc, n: kr.n,
+          forcedSide, reason, val, mode: 'neighbor',
+        });
+        if (stop) return stop;
+      }
+    }
+  }
+  if (borderSets.length) {
+    const val = forcedSide === 'I' ? E_ON : E_OFF;
+    const stop = onHit(borderSets, {
+      corralIdx: ci, corralIdx2: -1, face: kr.f, n: kr.n,
+      forcedSide, reason, val, mode: 'border',
+    });
+    if (stop) return stop;
+  }
+  // Also check sightline bounds under the forced side parity
+  if (outMask) {
+    const oppCode = forcedSide === 'I' ? 1 : 2;
+    const rs = rayStatsInto(kr, e, outMask, RS0, oppCode);
+    if (rs.totalMin <= kr.n && rs.totalMax >= kr.n) {
+      for (let d = 0; d < 4; d++) {
+        const ray = kr.rays[d];
+        const need = kr.n - (rs.totalMax - rs.maxV[d]);
+        if (need > rs.minV[d]) {
+          const sets = [];
+          for (let i = 0; i < need; i++) {
+            const x = ray[i];
+            if (x >= 0 && e[x] === E_UNKNOWN) sets.push(['e', x, E_OFF]);
+          }
+          if (sets.length) {
+            const stop = onHit(sets, {
+              corralIdx: ci, face: kr.f, n: kr.n, dir: d, forcedSide, reason, mode: 'extend', val: E_OFF,
+            });
+            if (stop) return stop;
+          }
+        }
+        if (rs.jump[d] > 0 && rs.totalMin + rs.jump[d] > kr.n) {
+          const x = ray[rs.minV[d]];
+          if (x >= 0 && e[x] === E_UNKNOWN) {
+            const stop = onHit([['e', x, E_ON]], {
+              corralIdx: ci, face: kr.f, n: kr.n, dir: d, forcedSide, reason, mode: 'cap', val: E_ON,
+            });
+            if (stop) return stop;
+          }
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function findCorralGraySide(P, st) {
+  if (!P.hasCorral || !P.hasGrayCorral) return [];
+  const bp = buildBasicParity(P, st.e, true, true);
+  if (bp.conflict) return [];
+  const out = [];
+  const push = (sets, info) => { out.push({ sets, info }); return null; };
+  for (let ci = 0; ci < P.corral.length; ci++) {
+    scanCorralGraySideOne(P, st.e, bp.outMask, ci, P.corral[ci], push);
+  }
+  return out;
+}
+
 function findCorralBound(P, st) {
   if (!P.hasCorral) return [];
   const out = [];
@@ -2093,6 +2205,13 @@ export const CORRAL_RULES = [
     label: 'a Corral number must extend far enough to reach its count and must close off any direction that would overshoot it',
   },
   {
+    id: 'corralGraySide',
+    tier: 'Medium',
+    weight: 11,
+    find: findCorralGraySide,
+    label: 'a gray Corral clue can only satisfy its count on one side of the loop (Inside or Outside), forcing its border or sightlines',
+  },
+  {
     id: 'corralWallCap',
     tier: 'Medium',
     weight: 12,
@@ -2211,6 +2330,16 @@ export function findEasyCorralStep(P, st, tryEmit, dirtyCorrals = null) {
 export function findMediumCorralStep(P, st, tryEmit, dirtyCorrals = null) {
   if (!P.hasCorral) return null;
   let emitted = null;
+  if (P.hasGrayCorral) {
+    const bp = buildBasicParity(P, st.e, true, true);
+    if (!bp.conflict) {
+      for (let ci = 0; ci < P.corral.length; ci++) {
+        if (dirtyCorrals && !dirtyCorrals[ci]) continue;
+        const hit = scanCorralGraySideOne(P, st.e, bp.outMask, ci, P.corral[ci], (sets, info) => tryEmit('corralGraySide', sets, info));
+        if (hit) return hit;
+      }
+    }
+  }
   scanWallCapCorral(P, st, dirtyCorrals, (info) => {
     const res = tryEmit('corralWallCap', [['e', info.edge, E_OFF]], info);
     if (res) { emitted = res; return true; }
@@ -2257,8 +2386,12 @@ export function describeCorralChainStep(P, s, { faceName, edgeName }) {
   switch (rule) {
     case 'corralEdge':
       return info.val === E_ON
-        ? `the Corral number at ${fn} sits inside the loop, forcing its border fence`
-        : `adjacent Corral numbers at ${fn} and ${faceName(P, info.face2)} are both inside, so no fence can separate them`;
+        ? `the Corral number at ${fn} forces its border/opposite-side fence`
+        : `adjacent same-side Corral numbers at ${fn} and ${faceName(P, info.face2)} cannot be separated by a fence`;
+    case 'corralGraySide': {
+      const sideWord = info.forcedSide === 'O' ? 'outside' : 'inside';
+      return `the gray Corral number at ${fn} must lie ${sideWord} the loop`;
+    }
     case 'corralBound':
       return info.mode === 'extend'
         ? `the ${info.n} at ${fn} must extend ${DIR_WORD[info.dir]} to reach ${info.n} visible squares`
@@ -2386,6 +2519,24 @@ export function explainCorralStep(P, step, helpers) {
       return {
         nudge: `Use Inside/Outside shading to see where the ${info.n} at ${fn} is blocked by an Outside square.`,
         text: `Inside/Outside shading proves a square along one ray of ${info.n} at ${fn} is Outside, forcing it to extend ${dirWord} to reach ${info.n} — ${marks}.`,
+        faces,
+      };
+    }
+    case 'corralGraySide': {
+      const sideWord = info.forcedSide === 'O' ? 'Outside' : 'Inside';
+      const faces = {
+        in: info.forcedSide === 'I' ? [info.face] : [],
+        out: info.forcedSide === 'O' ? [info.face] : [],
+        clue: info.face2 !== undefined ? [info.face, info.face2] : [info.face],
+        focus: [],
+        anchored: true,
+      };
+      const why = info.reason === 'reach'
+        ? `only the ${sideWord} side can reach ${info.n} squares from ${fn}`
+        : `Inside/Outside parity already places ${fn} ${sideWord}`;
+      return {
+        nudge: `Check whether the gray ${info.n} at ${fn} can satisfy its count on the Inside vs. the Outside.`,
+        text: `The gray ${info.n} at ${fn} must lie ${sideWord} (${why}), so ${marks}.`,
         faces,
       };
     }
@@ -2562,14 +2713,15 @@ export const corralVariant = {
   },
   badKeyPrefix: 'k',
   renderLayer: 'face',
-  renderBoard(P, { S, vx, vy, states, show }) {
+  renderBoard(P, { S, vx, vy, states, show, marks }) {
     let g = '';
     const rBadge = S * 0.34;
     for (let k = 0; k < P.corral.length; k++) {
       const kr = P.corral[k];
       const cx = vx(kr.c) + S / 2, cy = vy(kr.r) + S / 2;
       const st = states[k] === 'bad' && show.has(`k${k}`) ? ' bad' : (states[k] === 'done' ? ' done' : '');
-      const sfx = kr.side === 'O' ? '-O' : (kr.side === 'G' ? '-G' : '');
+      const fLbl = kr.side === 'G' && marks?.faces ? marks.faces[kr.f] : 0;
+      const sfx = kr.side === 'O' ? '-O' : (kr.side === 'G' ? (fLbl === 1 ? '-G-in' : fLbl === 2 ? '-G-out' : '-G') : '');
       const fs = kr.n >= 10 ? S * 0.36 : S * 0.44;
       g += `<circle class="corral-badge${sfx}${st}" cx="${cx}" cy="${cy}" r="${rBadge}"/>`;
       g += `<text class="corral-num${sfx}${st}" x="${cx}" y="${cy}" font-size="${fs}">${kr.n}</text>`;

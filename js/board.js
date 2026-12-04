@@ -260,7 +260,7 @@ export class Board {
     let faceCluesHtml = '';
     for (const v of VARIANTS_CANONICAL) {
       if (v.active(P) && v.renderLayer === 'face' && v.renderBoard) {
-        faceCluesHtml += v.renderBoard(P, { S, vx, vy, states: info[v.stateKey] || [], show });
+        faceCluesHtml += v.renderBoard(P, { S, vx, vy, states: info[v.stateKey] || [], show, marks });
       }
     }
 
@@ -347,7 +347,7 @@ export class Board {
     }
     for (const v of VARIANTS_CANONICAL) {
       if (v.active(P) && v.renderLayer === 'overlay' && v.renderBoard) {
-        overlayCluesHtml += v.renderBoard(P, { S, vx, vy, states: info[v.stateKey] || [], show });
+        overlayCluesHtml += v.renderBoard(P, { S, vx, vy, states: info[v.stateKey] || [], show, marks });
       }
     }
 
@@ -576,6 +576,9 @@ export class Board {
             const lbl = k >= 0 && marks.grays ? marks.grays[k] : 0;
             const auto = !!(lbl && marks.autoG && marks.autoG[k]);
             if (!auto) nodes.push(svgEl('circle', { class: 'circle-hover', cx: ix(this.hoverCell), cy: iy(this.hoverCell), r: S * 0.29 }));
+          } else if (P.grayCastleAt && P.grayCastleAt[this.hoverCell] >= 0) {
+            const hSz = S - 1;
+            nodes.push(svgEl('rect', { class: 'circle-hover', x: ix(this.hoverCell) - hSz / 2, y: iy(this.hoverCell) - hSz / 2, width: hSz, height: hSz, rx: 6 }));
           }
           if (this._lines && this._lines.deg[this.hoverCell] === 1) {
             const far = otherEnd(P, marks.edges, this.hoverCell);

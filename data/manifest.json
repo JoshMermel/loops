@@ -2062,6 +2062,16 @@
       "blurb": "Circled Corral sightline numbers paired with Masyu circles — every puzzle requires both."
     },
     {
+      "id": "hybrid-corral-gray",
+      "name": "Corral + Gray dots",
+      "label": "🐄🔘 All-gray (8×8)",
+      "file": "data/hybrid-corral-gray.csv",
+      "count": 24,
+      "group": "Hybrids",
+      "sub": "Corral + Masyu",
+      "blurb": "All-gray Corral sightline numbers paired with all-gray Masyu circles — deduce every side and color."
+    },
+    {
       "id": "hybrid-corral-slither",
       "name": "Corral + Slitherlink",
       "label": "🐄🔢 Classic (8×8)",
@@ -2092,6 +2102,16 @@
       "blurb": "Circled Corral sightline numbers paired with Castle Wall blocks and arrows — every puzzle requires both."
     },
     {
+      "id": "hybrid-castle-gray-corral",
+      "name": "Gray Castle + Gray Corral",
+      "label": "🏰🐄 All-gray (8×8)",
+      "file": "data/hybrid-castle-gray-corral.csv",
+      "count": 24,
+      "group": "Hybrids",
+      "sub": "Corral + Castle Wall",
+      "blurb": "All-gray Castle Wall arrows paired with all-gray Corral numbers — every tile and clue keeps its side secret."
+    },
+    {
       "id": "hybrid-corral-simple",
       "name": "Corral + Simple Loop",
       "label": "🐄🔁 Classic (8×8)",
@@ -2100,6 +2120,16 @@
       "group": "Hybrids",
       "sub": "Corral + Simple Loop",
       "blurb": "Circled Corral sightline numbers on a Simple Loop visiting every dot."
+    },
+    {
+      "id": "hybrid-corral-gray-simple",
+      "name": "Gray Corral + Simple Loop",
+      "label": "🐄🔁 All-gray (8×8)",
+      "file": "data/hybrid-corral-gray-simple.csv",
+      "count": 24,
+      "group": "Hybrids",
+      "sub": "Corral + Simple Loop",
+      "blurb": "All-gray Corral sightline numbers on a Simple Loop visiting every dot — deduce every clue’s side."
     },
     {
       "id": "hybrid-myopia-masyu",

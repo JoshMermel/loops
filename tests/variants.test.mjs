@@ -164,7 +164,11 @@ test('buildHelpModel locks cards, controls, guideHref priority, and intro clause
     // Intro sanity: always starts with core sentence and mentions every active variant clause
     assert.ok(m.introHtml.startsWith('Draw <b>one single closed loop</b> along the grid lines '), `${key} intro prefix`);
     for (const v of activeVariants(P)) {
-      assert.ok(m.introHtml.includes(v.helpClause), `${key} intro missing clause for ${v.id}`);
+      if (v.id === 'corral' && (P.hasOutCorral || P.hasGrayCorral)) {
+        assert.ok(m.introHtml.includes('Corral number'), `${key} intro missing Corral clause`);
+      } else {
+        assert.ok(m.introHtml.includes(v.helpClause), `${key} intro missing clause for ${v.id}`);
+      }
     }
     if (isFull) {
       assert.ok(m.fullCard, `${key} fullCard`);

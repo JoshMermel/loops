@@ -155,7 +155,17 @@ function cycleGray(cell, reverse = false) {
   const key = `g:${cell}`;
   flushAuto(key);
   const k = P.grayAt ? P.grayAt[cell] : -1;
-  if (k < 0 || (m.grays[k] && m.autoG[k])) return;
+  if (k < 0) {
+    const gk = P.grayCastleAt ? P.grayCastleAt[cell] : -1;
+    if (gk < 0 || !m.cwGrays) return;
+    const prev = m.cwGrays[gk];
+    m.cwGrays[gk] = reverse ? cycleGrayLabelReverse(prev) : cycleGrayLabel(prev);
+    autoGrace.cancel();
+    reconcileAuto(P, m);
+    refresh();
+    return;
+  }
+  if (m.grays[k] && m.autoG[k]) return;
   const prev = m.grays[k];
   const next = reverse ? cycleGrayLabelReverse(prev) : cycleGrayLabel(prev);
   m.grays[k] = next;
@@ -880,6 +890,15 @@ function renderHelpModal() {
       fullSvg.querySelector('.hr-given')?.toggleAttribute('hidden', !model.fullCard.showGiven);
       fullSvg.querySelector('.hr-wall')?.toggleAttribute('hidden', !model.fullCard.showWall);
     }
+  }
+
+  if (model.corralCard) {
+    $('help-corral-title').textContent = model.corralCard.title;
+    $('help-corral-desc').innerHTML = model.corralCard.descHtml;
+    $('help-corral-fig-in').hidden = !model.corralCard.showIn;
+    $('help-corral-fig-bad').hidden = !model.corralCard.showIn;
+    $('help-corral-fig-out').hidden = !model.corralCard.showOut;
+    $('help-corral-fig-gray').hidden = !model.corralCard.showGray;
   }
 
   for (const [ctrlId, visible] of Object.entries(model.controls)) {

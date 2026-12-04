@@ -34,6 +34,7 @@ export function emptyMarks(P) {
     autoF: new Uint8Array(numFacesOf(P)),
     grays: new Uint8Array(P.grays ? P.grays.length : 0),
     autoG: new Uint8Array(P.grays ? P.grays.length : 0),
+    cwGrays: new Uint8Array(P.grayCastles ? P.grayCastles.length : 0),
   };
 }
 
@@ -44,6 +45,7 @@ export const cloneMarks = (m) => ({
   autoF: m.autoF.slice(),
   grays: m.grays.slice(),
   autoG: m.autoG.slice(),
+  cwGrays: (m.cwGrays || new Uint8Array(0)).slice(),
 });
 
 export const sameMarks = (a, b) => (
@@ -53,12 +55,16 @@ export const sameMarks = (a, b) => (
   && a.autoF.every((v, i) => v === b.autoF[i])
   && a.grays.every((v, i) => v === b.grays[i])
   && a.autoG.every((v, i) => v === b.autoG[i])
+  && ((!a.cwGrays && !b.cwGrays)
+    || (a.cwGrays && b.cwGrays && a.cwGrays.length === b.cwGrays.length
+      && a.cwGrays.every((v, i) => v === b.cwGrays[i])))
 );
 
 export const isPristine = (m, P) => (
   m.edges.every((v, x) => isGivenEdge(P, x) || v === 0 || (v === 2 && m.autoE[x]))
   && m.faces.every((v, f) => v === 0 || m.autoF[f])
   && m.grays.every((v, k) => v === 0 || m.autoG[k])
+  && (!m.cwGrays || m.cwGrays.every((v) => v === 0))
 );
 
 export function edgeBetween(P, a, b) {
@@ -117,6 +123,9 @@ export function serializeMarks(canon) {
     payload.g = Array.from(canon.grays).join('');
     payload.ag = Array.from(canon.autoG).join('');
   }
+  if (canon.cwGrays && canon.cwGrays.length) {
+    payload.cw = Array.from(canon.cwGrays).join('');
+  }
   return JSON.stringify(payload);
 }
 
@@ -139,6 +148,10 @@ export function deserializeMarks(P, s, { autoX = true, autoShade = true } = {}) 
   }
   if (G && s.ag && s.ag.length === G) {
     for (let k = 0; k < G; k++) m.autoG[k] = +s.ag[k];
+  }
+  const CWG = m.cwGrays.length;
+  if (CWG && s.cw && s.cw.length === CWG) {
+    for (let k = 0; k < CWG; k++) m.cwGrays[k] = +s.cw[k];
   }
   if (P.hasGivens) {
     for (const gv of P.givens) { m.edges[gv.edge] = gv.v ? 1 : 2; m.autoE[gv.edge] = 0; }

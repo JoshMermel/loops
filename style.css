@@ -187,7 +187,13 @@ button.ghost { background: transparent; }
 :is(#board, .help-fig) .corral-badge-G {
   fill: rgba(218, 222, 228, 0.90); stroke: #52606d; stroke-width: 2; pointer-events: none;
 }
-:is(#board, .help-fig) :is(.corral-badge, .corral-badge-O, .corral-badge-G).bad {
+:is(#board, .help-fig) .corral-badge-G-in {
+  fill: rgba(235, 248, 240, 0.94); stroke: #52606d; stroke-width: 2; stroke-dasharray: 3.5 2; pointer-events: none;
+}
+:is(#board, .help-fig) .corral-badge-G-out {
+  fill: #1b4332; stroke: #9aa4b2; stroke-width: 2; stroke-dasharray: 3.5 2; pointer-events: none;
+}
+:is(#board, .help-fig) :is(.corral-badge, .corral-badge-O, .corral-badge-G, .corral-badge-G-in, .corral-badge-G-out).bad {
   fill: #fde8e8; stroke: var(--clue-bad); stroke-width: 2.8;
 }
 :is(#board, .help-fig) .corral-num {
@@ -202,7 +208,15 @@ button.ghost { background: transparent; }
   fill: #1f2933; font-weight: 700;
   text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
 }
-:is(#board, .help-fig) :is(.corral-num, .corral-num-O, .corral-num-G).bad { fill: #b71c1c; }
+:is(#board, .help-fig) .corral-num-G-in {
+  fill: #1b4332; font-weight: 700;
+  text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
+}
+:is(#board, .help-fig) .corral-num-G-out {
+  fill: #ffffff; font-weight: 700;
+  text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
+}
+:is(#board, .help-fig) :is(.corral-num, .corral-num-O, .corral-num-G, .corral-num-G-in, .corral-num-G-out).bad { fill: #b71c1c; }
 #board :is(.corral-badge, .corral-badge-O, .corral-badge-G).done,
 #board.solved :is(.corral-badge, .corral-badge-O, .corral-badge-G) { opacity: 0.45; }
 #board :is(.corral-num, .corral-num-O, .corral-num-G).done,
@@ -216,13 +230,21 @@ button.ghost { background: transparent; }
 :root[data-theme="dark"] :is(#board, .help-fig) .corral-badge-G {
   fill: rgba(76, 86, 100, 0.92); stroke: #9aa4b2;
 }
-:root[data-theme="dark"] :is(#board, .help-fig) :is(.corral-badge, .corral-badge-O, .corral-badge-G).bad {
+:root[data-theme="dark"] :is(#board, .help-fig) .corral-badge-G-in {
+  fill: rgba(22, 40, 31, 0.94); stroke: #9aa4b2; stroke-dasharray: 3.5 2;
+}
+:root[data-theme="dark"] :is(#board, .help-fig) .corral-badge-G-out {
+  fill: #0f2419; stroke: #9aa4b2; stroke-dasharray: 3.5 2;
+}
+:root[data-theme="dark"] :is(#board, .help-fig) :is(.corral-badge, .corral-badge-O, .corral-badge-G, .corral-badge-G-in, .corral-badge-G-out).bad {
   fill: #4a151b; stroke: var(--clue-bad);
 }
 :root[data-theme="dark"] :is(#board, .help-fig) .corral-num { fill: #d8f3e5; }
 :root[data-theme="dark"] :is(#board, .help-fig) .corral-num-O { fill: #ffffff; }
 :root[data-theme="dark"] :is(#board, .help-fig) .corral-num-G { fill: #f0f4f8; }
-:root[data-theme="dark"] :is(#board, .help-fig) :is(.corral-num, .corral-num-O, .corral-num-G).bad { fill: #ff9494; }
+:root[data-theme="dark"] :is(#board, .help-fig) .corral-num-G-in { fill: #d8f3e5; }
+:root[data-theme="dark"] :is(#board, .help-fig) .corral-num-G-out { fill: #ffffff; }
+:root[data-theme="dark"] :is(#board, .help-fig) :is(.corral-num, .corral-num-O, .corral-num-G, .corral-num-G-in, .corral-num-G-out).bad { fill: #ff9494; }
 :is(#board, .help-fig) .inout-badge-I {
   fill: #3d6399; stroke: #24426b; stroke-width: 1.5; pointer-events: none;
 }
@@ -285,6 +307,7 @@ svg [hidden] { display: none; }
 :is(#board, .help-fig) .castle-tile-W { fill: #ffffff; stroke: #222222; stroke-width: 2.2; pointer-events: none; }
 :is(#board, .help-fig) .castle-tile-B { fill: #1f2429; stroke: #1f2429; stroke-width: 2.2; pointer-events: none; }
 :is(#board, .help-fig) .castle-tile-G { fill: #c4cbd3; stroke: #4b5563; stroke-width: 2; pointer-events: none; }
+#board .castle-gray-tag { fill: #8b949e; pointer-events: none; }
 #help-modal .help-fig .castle-tile-W,
 #help-modal .help-fig .castle-tile-B,
 #help-modal .help-fig .castle-tile-G { stroke-width: 1.2; }

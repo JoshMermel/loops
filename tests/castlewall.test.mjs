@@ -17,7 +17,8 @@ import {
   findCastleRayBound, findCastleCrossRay, castleContradiction,
   captureCastleParityBase, setCastleParityBase,
 } from '../js/variants/castlewall.js';
-import { rotatePuzzleCW } from '../js/rotate.js';
+import { rotatePuzzleCW, rotateMarksCW, unrotateMarksCW } from '../js/rotate.js';
+import { emptyMarks, cloneMarks, sameMarks, isPristine, serializeMarks, deserializeMarks } from '../js/session.js';
 import { boardSvg } from '../js/print.js';
 import { makeRng, randomLoop, generatePuzzle } from '../js/generator.js';
 import { referenceCount } from './reference_solver.mjs';
@@ -1069,4 +1070,64 @@ test('captureCastleParityBase incremental snapshot matches full propagate() bit-
       }
     }
   }
+});
+
+test('Gray Castle Wall manual labels (cwGrays): session serialization, rotation, and checkMarksAgainstSolution', () => {
+  const raw = {
+    name: 'cw_gray_labels',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    castle: [
+      { r: 1, c: 2, wall: 'G', dir: 'R', n: 1 },
+      { r: 2, c: 1, wall: 'G', dir: 'D', n: 1 },
+    ],
+  };
+  const P = compile(raw);
+  assert.equal(P.grayCastles.length, 2);
+  assert.equal(P.grayCastleAt[1 * 5 + 2], 0);
+  assert.equal(P.grayCastleAt[2 * 5 + 1], 1);
+
+  const m = emptyMarks(P);
+  assert.equal(isPristine(m, P), true);
+  m.cwGrays[0] = 1; // W / Inside
+  m.cwGrays[1] = 2; // B / Outside
+  assert.equal(isPristine(m, P), false);
+  assert.equal(sameMarks(m, cloneMarks(m)), true);
+
+  // Serialization round-trip
+  const saved = JSON.parse(serializeMarks(m));
+  assert.equal(saved.cw, '12');
+  const mRt = deserializeMarks(P, saved, { autoX: false, autoShade: false });
+  assert.deepEqual(Array.from(mRt.cwGrays), [1, 2]);
+
+  // Rotation round-trip (note: 90° CW reorders castle array by (r, c))
+  const rotRaw = rotatePuzzleCW(raw);
+  const rotP = compile(rotRaw);
+  const rotM = rotateMarksCW(P, rotP, m);
+  const rotCell0 = 2 * rotP.cols + (P.rows - 1 - 1); // (1,2) -> (2,3)
+  const rotCell1 = 1 * rotP.cols + (P.rows - 1 - 2); // (2,1) -> (1,2)
+  assert.equal(rotM.cwGrays[rotP.grayCastleAt[rotCell0]], 1);
+  assert.equal(rotM.cwGrays[rotP.grayCastleAt[rotCell1]], 2);
+  const unrotM = unrotateMarksCW(P, rotP, rotM);
+  assert.deepEqual(Array.from(unrotM.cwGrays), [1, 2]);
+
+  // Solution checking flags wrong manual cwGrays labels
+  const ex = solve(P, { limit: 1 });
+  assert.equal(ex.count, 1);
+  const solStr = encodeSolution(P, ex.solutions[0]);
+  const solFaces = facesFromSolvedLoop(P, ex.solutions[0].e);
+  const exp0 = solFaces[P.castle[P.castleAtCell[P.grayCastles[0]]].face];
+  const exp1 = solFaces[P.castle[P.castleAtCell[P.grayCastles[1]]].face];
+
+  const mGood = emptyMarks(P);
+  mGood.cwGrays[0] = exp0;
+  mGood.cwGrays[1] = exp1;
+  assert.equal(checkMarksAgainstSolution(P, mGood, solStr).total, 0);
+
+  const mBad = emptyMarks(P);
+  mBad.cwGrays[0] = exp0 === 1 ? 2 : 1;
+  const chk = checkMarksAgainstSolution(P, mBad, solStr);
+  assert.equal(chk.total, 1);
+  assert.deepEqual(chk.wrongClues, [P.grayCastles[0]]);
 });
