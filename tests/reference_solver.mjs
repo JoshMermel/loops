@@ -168,11 +168,13 @@ export function referenceCount(p) {
         return row;
       });
       for (const kr of corral) {
-        if (!inside[kr.r][kr.c]) return false;
+        const mySide = inside[kr.r][kr.c];
+        if ((kr.side || 'I') === 'I' && !mySide) return false;
+        if (kr.side === 'O' && mySide) return false;
         let vis = 1;
         for (const [dr, dc] of DIRS) {
           let rr = kr.r + dr, cc = kr.c + dc;
-          while (rr >= 0 && rr < fr && cc >= 0 && cc < fc && inside[rr][cc]) {
+          while (rr >= 0 && rr < fr && cc >= 0 && cc < fc && inside[rr][cc] === mySide) {
             vis++;
             rr += dr; cc += dc;
           }

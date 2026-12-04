@@ -615,3 +615,59 @@ test('corralStates marks a Corral clue done only when all 4 sightlines are bound
   edges[P.faceEdges[f1 * 4 + 0]] = 0;
   assert.deepEqual(corralStates(P, { edges }), ['']);
 });
+
+test('Inside/Outside/Gray Corral exact solver matches referenceCount across random boards', () => {
+  const rng = makeRng(20261204);
+  const sides = ['I', 'O', 'G'];
+  for (let trial = 0; trial < 40; trial++) {
+    const rows = trial < 20 ? 4 : 5;
+    const cols = trial < 20 ? 4 : 5;
+    const fr = rows - 1, fc = cols - 1;
+    const corral = [];
+    const used = new Set();
+    const nClues = 2 + Math.floor(rng() * 3);
+    for (let k = 0; k < nClues; k++) {
+      const r = Math.floor(rng() * fr), c = Math.floor(rng() * fc);
+      const key = r * fc + c;
+      if (used.has(key)) continue;
+      used.add(key);
+      const side = sides[Math.floor(rng() * 3)];
+      const n = 2 + Math.floor(rng() * (fr + fc - 2));
+      corral.push(side === 'I' ? { r, c, n } : { r, c, n, side });
+    }
+    const raw = { name: `kgray_ref_${trial}`, rows, cols, clues: [], corral };
+    const P = compile(raw);
+    const res = solve(P, { limit: 10000 });
+    const ref = referenceCount(raw);
+    assert.equal(res.count, ref, `mismatch on trial ${trial}: solver=${res.count}, ref=${ref}`);
+  }
+});
+
+test('Inside/Outside/Gray Corral CSV round-trip, rotation, Auto-Shade, print SVG, and corral-gray generator', () => {
+  const raw = {
+    name: 'kgray_rt',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    corral: [{ r: 0, c: 0, n: 2, side: 'O' }, { r: 1, c: 1, n: 3, side: 'G' }, { r: 2, c: 2, n: 4 }],
+  };
+  const csv = toCsv([raw]);
+  assert.ok(csv.includes('0:0:KO2;1:1:KG3;2:2:K4'));
+  const [parsed] = parseCsv(csv);
+  assert.deepEqual(parsed.corral, raw.corral);
+  assert.equal(symmetryKey(raw), symmetryKey(rotatePuzzleCW(raw)));
+
+  const P = compile(raw);
+  const faces = new Uint8Array(16);
+  applyAutoShade(P, { edges: new Uint8Array(P.numEdges), faces }, true);
+  assert.equal(faces[0 * 4 + 0], FACE_OUT); // KO -> Outside
+  assert.equal(faces[1 * 4 + 1], 0);        // KG -> unanchored
+  assert.equal(faces[2 * 4 + 2], FACE_IN);  // K  -> Inside
+  assert.ok(boardSvg(P, null, { showSolution: false }).includes('corral-print-badge'));
+
+  const gen = generatePuzzle({ rows: 7, cols: 7, style: 'corral-gray', seed: 777, budgetMs: 10000 });
+  assert.ok(gen, 'expected corral-gray generator to produce a puzzle on 7x7');
+  assert.ok(gen.corral.every((kr) => kr.side === 'G'));
+  assert.equal(solve(compile(gen), { limit: 2 }).count, 1);
+  assert.ok(rate(compile(gen)).solved || gen.rules === 'unsolved');
+});

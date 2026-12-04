@@ -10,15 +10,16 @@ import {
 import { sampleCastleHybridTiles, hasInvalidCastleTile } from './castlewall.js';
 
 export const CORRAL_STYLES = new Set([
-  'corral', 'corral-masyu', 'corral-slither', 'corral-midloop', 'corral-castle', 'corral-full',
+  'corral', 'corral-out', 'corral-inout', 'corral-inout-gray', 'corral-gray',
+  'corral-masyu', 'corral-slither', 'corral-midloop', 'corral-castle', 'corral-full',
 ]);
 
 /**
  * Compute every valid Corral face clue `{ r, c, n }` (with `n >= 2`) for loop `edges` on `rows x cols`.
- * Every Corral clue sits on an Inside dual face (never exterior/void-hole) and counts visible Inside squares
- * along all 4 orthogonal rays (stopping at the loop fence or exterior).
+ * By default only Inside faces are included; `includeInside` / `includeOutside` control which sides are
+ * collected, and `clueSide` (`'auto' | 'G'`) chooses whether the emitted clue keeps its true side or `'G'`.
  */
-export function allowedCorral(rows, cols, edges, empty = null) {
+export function allowedCorral(rows, cols, edges, empty = null, { includeInside = true, includeOutside = false, clueSide = 'auto' } = {}) {
   const fr = rows - 1, fc = cols - 1, F = fr * fc;
   if (fr <= 0 || fc <= 0) return [];
   const faceExt = empty && empty.faceExterior ? empty.faceExterior : null;
@@ -59,7 +60,9 @@ export function allowedCorral(rows, cols, edges, empty = null) {
   for (let r = 0; r < fr; r++) {
     for (let c = 0; c < fc; c++) {
       const f = r * fc + c;
-      if (out[f]) continue;
+      const myOut = out[f];
+      if (myOut && !includeOutside) continue;
+      if (!myOut && !includeInside) continue;
       if (faceExt && faceExt[f]) continue;
       if (faceHole && faceHole[f] >= 0) continue;
       let vis = 1;
@@ -67,12 +70,16 @@ export function allowedCorral(rows, cols, edges, empty = null) {
         let rr = r + kDR[d], cc = c + kDC[d];
         while (rr >= 0 && rr < fr && cc >= 0 && cc < fc) {
           const nf = rr * fc + cc;
-          if (out[nf] || (faceExt && faceExt[nf])) break;
+          if (out[nf] !== myOut || (faceExt && faceExt[nf])) break;
           vis++;
           rr += kDR[d]; cc += kDC[d];
         }
       }
-      if (vis >= 2) res.push({ r, c, n: vis });
+      if (vis >= 2) {
+        const solSide = myOut ? 'O' : 'I';
+        const side = clueSide === 'G' ? 'G' : solSide;
+        res.push((includeOutside || !includeInside) ? { r, c, n: vis, side, _solSide: solSide } : { r, c, n: vis });
+      }
     }
   }
   return res;
@@ -92,6 +99,11 @@ export function generateCorralPuzzle({
   wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name, minLoopCells,
 }) {
   const isFull = style === 'corral-full';
+  const isOutOnly = style === 'corral-out';
+  const isInOut = style === 'corral-inout';
+  const isInOutGray = style === 'corral-inout-gray';
+  const isGrayOnly = style === 'corral-gray';
+  const isDualSide = isInOut || isInOutGray || isGrayOnly;
   const isMasyu = style === 'corral-masyu';
   const isSlither = style === 'corral-slither';
   const isMidloop = style === 'corral-midloop';
@@ -160,8 +172,27 @@ export function generateCorralPuzzle({
       edges = res.edges;
     }
 
-    let corralInit = allowedCorral(rows, cols, edges, empty);
+    let corralInit = allowedCorral(rows, cols, edges, empty, {
+      includeInside: !isOutOnly,
+      includeOutside: isOutOnly || isDualSide,
+      clueSide: isGrayOnly ? 'G' : 'auto',
+    });
     if (corralInit.length < minCorral) continue;
+    if (isInOutGray) {
+      for (const kr of corralInit) {
+        if (rand() < 0.42) kr.side = 'G';
+      }
+    }
+    if (isDualSide) {
+      let nIn = 0, nOut = 0, nG = 0;
+      for (const kr of corralInit) {
+        if (kr._solSide === 'O') nOut++;
+        else nIn++;
+        if (kr.side === 'G') nG++;
+      }
+      if (nIn < 2 || nOut < 2) continue;
+      if (isInOutGray && (nG < 2 || nIn - nG < 0)) continue;
+    }
 
     let cluesInit = [], slitherInit = [], midInit = [];
     if (isMasyu) {
@@ -189,7 +220,7 @@ export function generateCorralPuzzle({
 
     const compileK = (corral, clues, slither, midloop, castle, extra = {}) => compile({
       name, rows, cols, clues,
-      ...(corral.length ? { corral } : {}),
+      ...(corral.length ? { corral: corral.map(({ r, c, n, side }) => (side && side !== 'I' ? { r, c, n, side } : { r, c, n })) } : {}),
       ...(slither.length ? { slither } : {}),
       ...(midloop.length ? { midloop } : {}),
       ...(castle.length ? { castle } : {}),
@@ -210,6 +241,10 @@ export function generateCorralPuzzle({
     const mlAct = new Uint8Array(midInit.length).fill(1);
     const cwState = castleInit.map((cw) => ({ ...cw, active: true }));
     let nKr = corralInit.length, nCl = cluesInit.length, nSl = slitherInit.length, nMl = midInit.length;
+    let nKrIn = isDualSide ? corralInit.filter((c) => c._solSide !== 'O').length : 0;
+    let nKrOut = isDualSide ? corralInit.length - nKrIn : 0;
+    let nKrGray = isInOutGray ? corralInit.filter((c) => c.side === 'G').length : 0;
+    let nKrKnown = isInOutGray ? corralInit.length - nKrGray : 0;
     let nCw = cwState.length;
     let nWAct = cwState.filter((c) => c.wall === 'W').length;
     let nBAct = cwState.filter((c) => c.wall === 'B').length;
@@ -269,7 +304,23 @@ export function generateCorralPuzzle({
     };
 
     const canAct = (a) => {
-      if (a.kind === 'dropKr') return krAct[a.idxs[0]] && nKr - a.idxs.length >= minCorral;
+      if (a.kind === 'dropKr') {
+        if (!krAct[a.idxs[0]] || nKr - a.idxs.length < minCorral) return false;
+        if (isDualSide || isInOutGray) {
+          let dIn = 0, dOut = 0, dGray = 0, dKnown = 0;
+          for (const idx of a.idxs) {
+            if (corralInit[idx]._solSide === 'O') dOut++;
+            else dIn++;
+            if (isInOutGray) {
+              if (corralInit[idx].side === 'G') dGray++;
+              else dKnown++;
+            }
+          }
+          if (isDualSide && (nKrIn - dIn < 2 || nKrOut - dOut < 2)) return false;
+          if (isInOutGray && (nKrGray - dGray < 2 || nKrKnown - dKnown < 2)) return false;
+        }
+        return true;
+      }
       if (a.kind === 'dropCl') {
         if (!clAct[a.i] || nCl <= minClues) return false;
         if (cluesInit[a.i].t === 'W' && nClW <= 1) return false;
@@ -304,8 +355,18 @@ export function generateCorralPuzzle({
 
     const applyAct = (a) => {
       if (a.kind === 'dropKr') {
-        for (const idx of a.idxs) { krAct[idx] = 0; nKr--; }
-        return () => { for (const idx of a.idxs) { krAct[idx] = 1; nKr++; } };
+        for (const idx of a.idxs) {
+          krAct[idx] = 0; nKr--;
+          if (isDualSide) { if (corralInit[idx]._solSide === 'O') nKrOut--; else nKrIn--; }
+          if (isInOutGray) { if (corralInit[idx].side === 'G') nKrGray--; else nKrKnown--; }
+        }
+        return () => {
+          for (const idx of a.idxs) {
+            krAct[idx] = 1; nKr++;
+            if (isDualSide) { if (corralInit[idx]._solSide === 'O') nKrOut++; else nKrIn++; }
+            if (isInOutGray) { if (corralInit[idx].side === 'G') nKrGray++; else nKrKnown++; }
+          }
+        };
       }
       if (a.kind === 'dropCl') {
         clAct[a.i] = 0; nCl--;

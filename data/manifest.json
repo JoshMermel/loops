@@ -176,6 +176,10 @@
               "blurb": "Tall magazine-page 10×16-square boards across all four difficulties."
             }
           }
+        },
+        "Bonus": {
+          "icon": "🎁",
+          "blurb": "Inside, Outside, and Gray Corral variations (24-puzzle tasting books)."
         }
       }
     },
@@ -1836,6 +1840,46 @@
       "sub": "Classic",
       "sub2": "10×16",
       "blurb": "Deep lookahead chains on pure Corral grids."
+    },
+    {
+      "id": "corral-out-7x7",
+      "name": "Corral — Outside only",
+      "label": "⬛ Outside only (7×7)",
+      "file": "data/corral-out-7x7.csv",
+      "count": 24,
+      "group": "Corral",
+      "sub": "Bonus",
+      "blurb": "Every Corral clue sits strictly outside the loop, counting visible Outside squares to the loop or board edge."
+    },
+    {
+      "id": "corral-inout-7x7",
+      "name": "Corral — Inside & Outside",
+      "label": "◐ Inside & Outside (7×7)",
+      "file": "data/corral-inout-7x7.csv",
+      "count": 24,
+      "group": "Corral",
+      "sub": "Bonus",
+      "blurb": "White clues lie inside the loop and dark clues lie outside — each counts same-side squares."
+    },
+    {
+      "id": "corral-inout-gray-7x7",
+      "name": "Corral — Gray mixed",
+      "label": "🔘 Gray mixed (7×7)",
+      "file": "data/corral-inout-gray-7x7.csv",
+      "count": 24,
+      "group": "Corral",
+      "sub": "Bonus",
+      "blurb": "Inside, Outside, and mystery Gray Corral clues mixed on one board."
+    },
+    {
+      "id": "corral-gray-7x7",
+      "name": "Corral — All gray",
+      "label": "🌫️ All gray (7×7)",
+      "file": "data/corral-gray-7x7.csv",
+      "count": 24,
+      "group": "Corral",
+      "sub": "Bonus",
+      "blurb": "Every Corral clue is mystery Gray — deduce which numbers lie inside vs. outside the loop."
     },
     {
       "id": "hybrid-masyu-simple",

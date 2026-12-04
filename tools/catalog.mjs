@@ -105,6 +105,7 @@ export const MANIFEST_META = {
             '10×16': { icon: '📏', blurb: 'Tall magazine-page 10×16-square boards across all four difficulties.' },
           },
         },
+        Bonus: { icon: '🎁', blurb: 'Inside, Outside, and Gray Corral variations (24-puzzle tasting books).' },
       },
     },
     {
@@ -864,6 +865,18 @@ addClassicFamily({
     { slug: '10x16', dimLabel: '10×16', pool: 'corral_11x17', cols: 11, rows: 17, fillGroup: 'corral-classic', budgetSec: 1800, perPuzzleMs: 30000 },
   ],
 });
+
+for (const [id, name, label, blurb, pool, style, budgetSec] of [
+  ['corral-out-7x7', 'Corral — Outside only', '⬛ Outside only (7×7)', 'Every Corral clue sits strictly outside the loop, counting visible Outside squares to the loop or board edge.', 'corral_out_8x8', 'corral-out', 180],
+  ['corral-inout-7x7', 'Corral — Inside & Outside', '◐ Inside & Outside (7×7)', 'White clues lie inside the loop and dark clues lie outside — each counts same-side squares.', 'corral_inout_8x8', 'corral-inout', 90],
+  ['corral-inout-gray-7x7', 'Corral — Gray mixed', '🔘 Gray mixed (7×7)', 'Inside, Outside, and mystery Gray Corral clues mixed on one board.', 'corral_inout_gray_8x8', 'corral-inout-gray', 120],
+  ['corral-gray-7x7', 'Corral — All gray', '🌫️ All gray (7×7)', 'Every Corral clue is mystery Gray — deduce which numbers lie inside vs. outside the loop.', 'corral_gray_8x8', 'corral-gray', 120],
+]) {
+  addMultiTierBook({
+    id, name, label, group: 'Corral', sub: 'Bonus', tiers: '4,8,8,4', blurb,
+    pools: [{ group: 'corral-bonus', pool, cols: 8, rows: 8, style, needs: [5, 9, 9, 5], budgetSec, perPuzzleMs: 12000 }],
+  });
+}
 
 // ============================================================ Hybrids (27 books)
 

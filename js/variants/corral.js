@@ -219,11 +219,12 @@ export function compileCorral(P, raw) {
       }
 
       if (n > maxPossible) corralImpossible = true;
+      const side = kr.side === 'O' || kr.side === 'G' ? kr.side : 'I';
       corralAt[f] = corral.length;
       corralNum[f] = n;
       byRow[r].push(corral.length);
       byCol[c].push(corral.length);
-      corral.push({ r, c, n, f, rays, rayFaces, maxPossible });
+      corral.push({ r, c, n, side, f, rays, rayFaces, maxPossible });
     }
 
     const multiRow = [], multiCol = [];
@@ -320,8 +321,9 @@ export function compileCorral(P, raw) {
 
     const afList = [], awList = [];
     for (let k = 0; k < corral.length; k++) {
+      if (corral[k].side === 'G') continue;
       afList.push(canon(corral[k].f));
-      awList.push(1);
+      awList.push(corral[k].side === 'O' ? 0 : 1);
     }
     if (P.hasCastleWalls) {
       for (let k = 0; k < P.castle.length; k++) {
@@ -341,6 +343,8 @@ export function compileCorral(P, raw) {
 
   P.corral = corral;
   P.hasCorral = corral.length > 0;
+  P.hasGrayCorral = corral.some((k) => k.side === 'G');
+  P.hasOutCorral = corral.some((k) => k.side === 'O');
   P.corralAt = corralAt;
   P.corralNum = corralNum;
   P.corralImpossible = corralImpossible;
@@ -362,15 +366,20 @@ export function compileCorral(P, raw) {
   P._krAnchorWant = _krAnchorWant;
 }
 
-/** Append CSV tokens `r:c:K<n>` to `parts`. */
+/** Append CSV tokens `r:c:K[O|G]<n>` to `parts`. */
 export function serializeCorral(p, parts) {
-  for (const kr of p.corral || []) parts.push(`${kr.r}:${kr.c}:K${kr.n}`);
+  for (const kr of p.corral || []) {
+    const pfx = kr.side === 'O' || kr.side === 'G' ? kr.side : '';
+    parts.push(`${kr.r}:${kr.c}:K${pfx}${kr.n}`);
+  }
 }
 
-/** Parse a `K<n>` CSV clue token. Returns true if consumed. */
+/** Parse a `K[O|G]<n>` CSV clue token. Returns true if consumed. */
 export function parseCorralToken(r, c, tag, acc) {
-  if (tag.length >= 2 && tag[0] === 'K' && /^\d+$/.test(tag.slice(1))) {
-    acc.corral.push({ r, c, n: Number(tag.slice(1)) });
+  const m = /^K([OG]?)(\d+)$/.exec(tag);
+  if (m) {
+    const side = m[1] || 'I';
+    acc.corral.push({ r, c, n: Number(m[2]), ...(side !== 'I' ? { side } : {}) });
     return true;
   }
   return false;
@@ -387,14 +396,20 @@ export function symmetryCorral(p, swap, flipR, flipC) {
     if (swap) [r, c] = [c, r];
     if (flipR) r = fR - 1 - r;
     if (flipC) c = fC - 1 - c;
-    return [r * fC + c, `${r}:${c}:${kr.n}`];
+    const pfx = kr.side === 'O' || kr.side === 'G' ? kr.side : '';
+    return [r * fC + c, `${r}:${c}:${pfx}${kr.n}`];
   }).sort((a, b) => a[0] - b[0]).map((x) => x[1]).join(';');
 }
 
 /** Rotate Corral face clues 90° CW for a board of size R x C -> C x R. */
 export function rotateCorralCW(P) {
   const fR = P.rows - 1;
-  return (P.corral || []).map((kr) => ({ r: kr.c, c: fR - 1 - kr.r, n: kr.n }));
+  return (P.corral || []).map((kr) => ({
+    r: kr.c,
+    c: fR - 1 - kr.r,
+    n: kr.n,
+    ...(kr.side && kr.side !== 'I' ? { side: kr.side } : {}),
+  }));
 }
 
 /**
@@ -450,7 +465,8 @@ export function firstUnsatisfiedCorral(P, edges, extraOnEdge = -1) {
   const corral = P.corral;
   for (let ci = 0; ci < corral.length; ci++) {
     const kr = corral[ci];
-    if (outside[kr.f]) return ci;
+    if (kr.side === 'I' && outside[kr.f]) return ci;
+    if (kr.side === 'O' && !outside[kr.f]) return ci;
     let vis = 1;
     for (let d = 0; d < 4; d++) {
       const ray = kr.rays[d];
@@ -479,6 +495,7 @@ export function firstUnsatisfiedCorralOnClose(P, st, closingEdge) {
 /** Fill per-direction ray metrics into `out` (`RS0` or `RS1`) with zero heap allocations. */
 function rayStatsInto(kr, e, outMask, out) {
   const minV = out.minV, maxV = out.maxV, jump = out.jump;
+  const oppCode = !outMask ? 0 : (kr.side === 'O' ? 2 : kr.side === 'G' ? (outMask[kr.f] ? (outMask[kr.f] ^ 3) : 0) : 1);
   let totalMin = 1, totalMax = 1;
   for (let d = 0; d < 4; d++) {
     const ray = kr.rays[d];
@@ -486,11 +503,11 @@ function rayStatsInto(kr, e, outMask, out) {
     let mn = 0;
     while (mn < len && (ray[mn] < 0 || e[ray[mn]] === E_OFF)) mn++;
     let mx = mn;
-    if (outMask) {
+    if (oppCode) {
       const rFaces = kr.rayFaces[d];
       while (mx < len) {
         const x = ray[mx];
-        if ((x >= 0 && e[x] === E_ON) || outMask[rFaces[mx]]) break;
+        if ((x >= 0 && e[x] === E_ON) || outMask[rFaces[mx]] === oppCode) break;
         mx++;
       }
     } else {
@@ -529,6 +546,20 @@ function fillStatsSlot(kr, e, outMask, dstMin, dstMax, dstJump, dstTotMin, dstTo
   return rs;
 }
 
+/** Required state (E_ON, E_OFF, or 0 if unforced) for edge in direction `d` from `kr` to `(nr, nc)`. */
+function directEdgeNeed(kr, nr, nc, fr, fc, faceExt, corralAt, corral) {
+  if (nr < 0 || nr >= fr || nc < 0 || nc >= fc || (faceExt && faceExt[nr * fc + nc])) {
+    return kr.side === 'G' ? 0 : (kr.side === 'O' ? E_OFF : E_ON);
+  }
+  const ci2 = corralAt[nr * fc + nc];
+  if (ci2 >= 0) {
+    const kr2 = corral[ci2];
+    if (kr.side === 'G' || kr2.side === 'G') return 0;
+    return kr.side === kr2.side ? E_OFF : E_ON;
+  }
+  return 0;
+}
+
 /**
  * Exact local propagation for Corral clue `ci` inside `propagate()`.
  * Applies immediate border/adjacent-clue edge forcing plus 4-ray sightline reach & overshoot bounds.
@@ -541,20 +572,17 @@ export function propagateCorralClue(P, st, ci, setEdge) {
   const fe = P.faceEdges;
   const faceExt = P.faceExterior || null;
   const corralAt = P.corralAt;
+  const corral = P.corral;
   const f4 = kr.f * 4;
 
-  // 1. Border edges of a Corral square must be ON; edges between adjacent Corral squares must be OFF.
+  // 1. Border / adjacent-clue edge forcing (depends on Inside/Outside/Gray side)
   for (let d = 0; d < 4; d++) {
     const x = fe[f4 + d];
     if (x < 0) continue;
-    const nr = kr.r + DR[d], nc = kr.c + DC[d];
-    if (nr < 0 || nr >= fr || nc < 0 || nc >= fc || (faceExt && faceExt[nr * fc + nc])) {
-      if (e[x] === E_OFF) return false;
-      if (e[x] === E_UNKNOWN && !setEdge(x, E_ON)) return false;
-    } else if (corralAt[nr * fc + nc] >= 0) {
-      if (e[x] === E_ON) return false;
-      if (e[x] === E_UNKNOWN && !setEdge(x, E_OFF)) return false;
-    }
+    const need = directEdgeNeed(kr, kr.r + DR[d], kr.c + DC[d], fr, fc, faceExt, corralAt, corral);
+    if (!need) continue;
+    if (e[x] !== E_UNKNOWN && e[x] !== need) return false;
+    if (e[x] === E_UNKNOWN && !setEdge(x, need)) return false;
   }
 
   // 2. 4-ray sightline bounds (reach lower bound & overshoot upper bound)
@@ -655,11 +683,11 @@ function buildBasicParity(P, e, captureUnk = false, buildOutMask = false) {
       for (let f = 0; f < F; f++) {
         if (faceExt[f]) { outMask[f] = 1; continue; }
         const cf = faceRep[f];
-        outMask[f] = (compress(cf) === EXT && diff[cf] === 0) ? 1 : 0;
+        outMask[f] = compress(cf) === EXT ? (diff[cf] === 0 ? 1 : 2) : 0;
       }
     } else {
       for (let f = 0; f < F; f++) {
-        outMask[f] = (compress(f) === EXT && diff[f] === 0) ? 1 : 0;
+        outMask[f] = compress(f) === EXT ? (diff[f] === 0 ? 1 : 2) : 0;
       }
     }
   }
@@ -705,6 +733,7 @@ function scanSameLineCorral(P, e, outMask, dirtyCorrals, onAction, precomp = fal
         while (end + 1 < len) {
           const a = corral[line[end]];
           const b = corral[line[end + 1]];
+          if (a.side === 'G' || a.side !== b.side) break;
           const steps = isRow ? (b.c - a.c) : (b.r - a.r);
           let connected = true;
           let cr = a.r, cc = a.c;
@@ -888,6 +917,7 @@ function scanSeparateCorral(P, e, outMask, dirtyCorrals, onAction, precomp = fal
         for (let j = i + 1; j < len; j++) {
           const ciB = line[j];
           const krB = corral[ciB];
+          if (krA.side === 'G' || krA.side !== krB.side) continue;
           const dist = isRow ? (krB.c - krA.c) : (krB.r - krA.r);
           if (dist > aMaxPos) break;
           const bB = (precomp ? ciB : j) * 4;
@@ -1083,11 +1113,18 @@ export function propagateCorralParity(P, st, setEdge) {
       for (let f = 0; f < F; f++) {
         if (outMask[f]) continue;
         const cf = faceExt ? faceRep[f] : f;
-        if (compress(cf) === EXT && diff[cf] === 0) {
-          outMask[f] = 1;
+        if (compress(cf) === EXT) {
+          outMask[f] = diff[cf] === 0 ? 1 : 2;
           const s = fkOff[f], end = fkOff[f + 1];
           for (let t = s; t < end; t++) {
             const ci = fkData[t];
+            if (!propDirtyCorral[ci]) {
+              propDirtyCorral[ci] = 1;
+              propDirtyList[dirtyLen++] = ci;
+            }
+          }
+          if (P.hasGrayCorral && P.corralAt[f] >= 0) {
+            const ci = P.corralAt[f];
             if (!propDirtyCorral[ci]) {
               propDirtyCorral[ci] = 1;
               propDirtyList[dirtyLen++] = ci;
@@ -1192,11 +1229,11 @@ export function corralStates(P, marks) {
       for (let f = 0; f < F; f++) {
         if (faceExt[f]) { outMask[f] = 1; continue; }
         const cf = faceRep[f];
-        outMask[f] = (compId[cf] === extCid && compCol[cf] === extColor) ? 1 : 0;
+        outMask[f] = compId[cf] === extCid ? (compCol[cf] === extColor ? 1 : 2) : 0;
       }
     } else {
       for (let f = 0; f < F; f++) {
-        outMask[f] = (compId[f] === extCid && compCol[f] === extColor) ? 1 : 0;
+        outMask[f] = compId[f] === extCid ? (compCol[f] === extColor ? 1 : 2) : 0;
       }
     }
   }
@@ -1214,12 +1251,8 @@ export function corralStates(P, marks) {
     for (let d = 0; d < 4; d++) {
       const x = fe[f4 + d];
       if (x < 0) continue;
-      const nr = kr.r + DR[d], nc = kr.c + DC[d];
-      if (nr < 0 || nr >= fr || nc < 0 || nc >= fc || (faceExt && faceExt[nr * fc + nc])) {
-        if (e[x] === 2) { directBad = true; break; }
-      } else if (corralAt[nr * fc + nc] >= 0) {
-        if (e[x] === 1) { directBad = true; break; }
-      }
+      const need = directEdgeNeed(kr, kr.r + DR[d], kr.c + DC[d], fr, fc, faceExt, corralAt, corral);
+      if (need && e[x] !== 0 && e[x] !== need) { directBad = true; break; }
     }
     if (directBad) { out[ci] = 'bad'; continue; }
     const rs = rayStatsInto(kr, e, outMask, RS0);
@@ -1242,7 +1275,7 @@ export function corralStates(P, marks) {
     for (let ci = 0; ci < corral.length; ci++) {
       if (out[ci] === 'bad') continue;
       const kr = corral[ci];
-      if (outside[kr.f]) { out[ci] = 'bad'; continue; }
+      if ((kr.side === 'I' && outside[kr.f]) || (kr.side === 'O' && !outside[kr.f])) { out[ci] = 'bad'; continue; }
       let vis = 1;
       for (let d = 0; d < 4; d++) {
         const ray = kr.rays[d];
@@ -1258,21 +1291,32 @@ export function corralStates(P, marks) {
   return out;
 }
 
-/** Auto-X helper for Corral: cross out shared edges between adjacent Corral clues (guaranteed Inside-Inside). */
+/** Auto-X helper for Corral: cross out border edges of Outside clues and shared edges between same-side adjacent clues. */
 export function autoXCorral(P, w, add) {
   if (!P.hasCorral) return;
   const fr = P.rows - 1, fc = P.cols - 1;
   const fe = P.faceEdges;
+  const faceExt = P.faceExterior || null;
   const corralAt = P.corralAt;
-  for (let ci = 0; ci < P.corral.length; ci++) {
-    const kr = P.corral[ci];
+  const corral = P.corral;
+  for (let ci = 0; ci < corral.length; ci++) {
+    const kr = corral[ci];
+    if (kr.side === 'G') continue;
     const f4 = kr.f * 4;
+    if (kr.side === 'O') {
+      for (let d = 0; d < 4; d++) {
+        const x = fe[f4 + d];
+        if (x < 0 || w[x] !== 0) continue;
+        const nr = kr.r + DR[d], nc = kr.c + DC[d];
+        if (nr < 0 || nr >= fr || nc < 0 || nc >= fc || (faceExt && faceExt[nr * fc + nc])) add(x);
+      }
+    }
     // Only check Right (1) and Down (2) to visit each adjacent pair once
-    if (kr.c + 1 < fc && corralAt[kr.f + 1] >= 0) {
+    if (kr.c + 1 < fc && corralAt[kr.f + 1] >= 0 && corral[corralAt[kr.f + 1]].side === kr.side) {
       const x = fe[f4 + 1];
       if (x >= 0 && w[x] === 0) add(x);
     }
-    if (kr.r + 1 < fr && corralAt[kr.f + fc] >= 0) {
+    if (kr.r + 1 < fr && corralAt[kr.f + fc] >= 0 && corral[corralAt[kr.f + fc]].side === kr.side) {
       const x = fe[f4 + 2];
       if (x >= 0 && w[x] === 0) add(x);
     }
@@ -1289,29 +1333,34 @@ function findCorralEdge(P, st) {
   const fe = P.faceEdges;
   const faceExt = P.faceExterior || null;
   const corralAt = P.corralAt;
+  const corral = P.corral;
 
-  for (let ci = 0; ci < P.corral.length; ci++) {
-    const kr = P.corral[ci];
+  for (let ci = 0; ci < corral.length; ci++) {
+    const kr = corral[ci];
+    if (kr.side === 'G') continue;
     const f4 = kr.f * 4;
-    const borderOn = [];
+    const borderEdges = [];
     for (let d = 0; d < 4; d++) {
       const x = fe[f4 + d];
       if (x < 0 || e[x] !== E_UNKNOWN) continue;
       const nr = kr.r + DR[d], nc = kr.c + DC[d];
+      const need = directEdgeNeed(kr, nr, nc, fr, fc, faceExt, corralAt, corral);
+      if (!need) continue;
       if (nr < 0 || nr >= fr || nc < 0 || nc >= fc || (faceExt && faceExt[nr * fc + nc])) {
-        borderOn.push(x);
+        borderEdges.push(x);
       } else if (corralAt[nr * fc + nc] >= 0 && (d === 1 || d === 2)) {
         const ci2 = corralAt[nr * fc + nc];
         out.push({
-          sets: [['e', x, E_OFF]],
-          info: { corralIdx: ci, corralIdx2: ci2, face: kr.f, face2: nr * fc + nc, val: E_OFF },
+          sets: [['e', x, need]],
+          info: { corralIdx: ci, corralIdx2: ci2, face: kr.f, face2: nr * fc + nc, val: need },
         });
       }
     }
-    if (borderOn.length) {
+    if (borderEdges.length) {
+      const val = kr.side === 'O' ? E_OFF : E_ON;
       out.push({
-        sets: borderOn.map((x) => ['e', x, E_ON]),
-        info: { corralIdx: ci, corralIdx2: -1, face: kr.f, val: E_ON },
+        sets: borderEdges.map((x) => ['e', x, val]),
+        info: { corralIdx: ci, corralIdx2: -1, face: kr.f, val },
       });
     }
   }
@@ -1464,14 +1513,16 @@ function scanWallCapCorral(P, st, dirtyCorrals, onHit) {
           const kr = corral[ci];
 
           let borderHit = false;
-          const f4 = kr.f * 4;
-          for (let d = 0; d < 4; d++) {
-            const bx = fe[f4 + d];
-            if (bx < 0 || e[bx] !== E_OFF) continue;
-            const nr = kr.r + DR[d], nc = kr.c + DC[d];
-            if (nr < 0 || nr >= fr || nc < 0 || nc >= fc || (faceExt && faceExt[nr * fc + nc])) {
-              borderHit = true;
-              break;
+          if (kr.side === 'I') {
+            const f4 = kr.f * 4;
+            for (let d = 0; d < 4; d++) {
+              const bx = fe[f4 + d];
+              if (bx < 0 || e[bx] !== E_OFF) continue;
+              const nr = kr.r + DR[d], nc = kr.c + DC[d];
+              if (nr < 0 || nr >= fr || nc < 0 || nc >= fc || (faceExt && faceExt[nr * fc + nc])) {
+                borderHit = true;
+                break;
+              }
             }
           }
           if (borderHit) {
@@ -2105,10 +2156,12 @@ export function corralContradiction(P, st, dirtyCorrals = null) {
       const x = fe[f4 + d];
       if (x < 0) continue;
       const nr = kr.r + DR[d], nc = kr.c + DC[d];
-      if (nr < 0 || nr >= fr || nc < 0 || nc >= fc || (faceExt && faceExt[nr * fc + nc])) {
-        if (e[x] === E_OFF) return { kind: 'corralOutside', corralIdx: ci, face: kr.f, n: kr.n };
-      } else if (corralAt[nr * fc + nc] >= 0) {
-        if (e[x] === E_ON) return { kind: 'corralSplit', corralIdx: ci, face: kr.f, face2: nr * fc + nc };
+      const need = directEdgeNeed(kr, nr, nc, fr, fc, faceExt, corralAt, corral);
+      if (need && e[x] !== E_UNKNOWN && e[x] !== need) {
+        if (nr < 0 || nr >= fr || nc < 0 || nc >= fc || (faceExt && faceExt[nr * fc + nc])) {
+          return { kind: 'corralOutside', corralIdx: ci, face: kr.f, n: kr.n };
+        }
+        return { kind: 'corralSplit', corralIdx: ci, face: kr.f, face2: nr * fc + nc };
       }
     }
     const rs = rayStatsInto(kr, e, null, RS0);
@@ -2136,13 +2189,17 @@ export function findEasyCorralStep(P, st, tryEmit, dirtyCorrals = null) {
       const x = fe[f4 + d];
       if (x < 0 || e[x] !== E_UNKNOWN) continue;
       const nr = kr.r + DR[d], nc = kr.c + DC[d];
-      if (nr < 0 || nr >= fr || nc < 0 || nc >= fc || (faceExt && faceExt[nr * fc + nc])) {
-        const res = tryEmit('corralEdge', [['e', x, E_ON]], { corralIdx: ci, corralIdx2: -1, face: kr.f, val: E_ON });
-        if (res) return res;
-      } else if (corralAt[nr * fc + nc] >= 0) {
-        const res = tryEmit('corralEdge', [['e', x, E_OFF]], { corralIdx: ci, corralIdx2: corralAt[nr * fc + nc], face: kr.f, face2: nr * fc + nc, val: E_OFF });
-        if (res) return res;
-      }
+      const need = directEdgeNeed(kr, nr, nc, fr, fc, faceExt, corralAt, corral);
+      if (!need) continue;
+      const isBorder = nr < 0 || nr >= fr || nc < 0 || nc >= fc || (faceExt && faceExt[nr * fc + nc]);
+      const res = tryEmit(
+        'corralEdge',
+        [['e', x, need]],
+        isBorder
+          ? { corralIdx: ci, corralIdx2: -1, face: kr.f, val: need }
+          : { corralIdx: ci, corralIdx2: corralAt[nr * fc + nc], face: kr.f, face2: nr * fc + nc, val: need },
+      );
+      if (res) return res;
     }
     const res = scanCorralBoundOne(ci, kr, e, false, (sets, info) => tryEmit('corralBound', sets, info));
     if (res) return res;
@@ -2439,16 +2496,24 @@ export const corralVariant = {
   shadeAnchors: (P) => {
     if (!P.hasCorral) return [];
     const out = [];
-    for (let k = 0; k < P.corral.length; k++) out.push({ face: P.corral[k].f, side: 1 });
+    for (let k = 0; k < P.corral.length; k++) {
+      const kr = P.corral[k];
+      if (kr.side === 'G') continue;
+      out.push({ face: kr.f, side: kr.side === 'O' ? 2 : 1 });
+    }
     return out;
   },
   rules: CORRAL_RULES,
   explain: explainCorralStep,
   describeChainStep: describeCorralChainStep,
   describeParityLink(P, reason, dst, col, { faceName }) {
-    return reason.kind === 'corralInside'
-      ? `the Corral number ${reason.n} at ${faceName(P, reason.face)} lies inside the loop, making ${dst} ${col}`
-      : null;
+    if (reason.kind === 'corralInside') {
+      return `the Corral number ${reason.n} at ${faceName(P, reason.face)} lies inside the loop, making ${dst} ${col}`;
+    }
+    if (reason.kind === 'corralOutside') {
+      return `the Corral number ${reason.n} at ${faceName(P, reason.face)} lies outside the loop, making ${dst} ${col}`;
+    }
+    return null;
   },
   describeCloseTarget(P, info, { faceName }) {
     const kr = info.corralIdx !== undefined && info.corralIdx >= 0 && P.corral ? P.corral[info.corralIdx] : null;
@@ -2478,7 +2543,11 @@ export const corralVariant = {
     for (let r = 0; r < fr; r++) {
       for (let c = 0; c < fc; c++) {
         const [r2, c2] = def.map(r, c, fr, fc);
-        if (P.corralNum[r * fc + c] !== P.corralNum[r2 * fc + c2]) return false;
+        const f1 = r * fc + c, f2 = r2 * fc + c2;
+        if (P.corralNum[f1] !== P.corralNum[f2]) return false;
+        const s1 = P.corralAt[f1] >= 0 ? P.corral[P.corralAt[f1]].side : '';
+        const s2 = P.corralAt[f2] >= 0 ? P.corral[P.corralAt[f2]].side : '';
+        if (s1 !== s2) return false;
       }
     }
     return true;
@@ -2500,9 +2569,10 @@ export const corralVariant = {
       const kr = P.corral[k];
       const cx = vx(kr.c) + S / 2, cy = vy(kr.r) + S / 2;
       const st = states[k] === 'bad' && show.has(`k${k}`) ? ' bad' : (states[k] === 'done' ? ' done' : '');
+      const sfx = kr.side === 'O' ? '-O' : (kr.side === 'G' ? '-G' : '');
       const fs = kr.n >= 10 ? S * 0.36 : S * 0.44;
-      g += `<circle class="corral-badge${st}" cx="${cx}" cy="${cy}" r="${rBadge}"/>`;
-      g += `<text class="corral-num${st}" x="${cx}" y="${cy}" font-size="${fs}">${kr.n}</text>`;
+      g += `<circle class="corral-badge${sfx}${st}" cx="${cx}" cy="${cy}" r="${rBadge}"/>`;
+      g += `<text class="corral-num${sfx}${st}" x="${cx}" y="${cy}" font-size="${fs}">${kr.n}</text>`;
     }
     return g;
   },
@@ -2511,8 +2581,10 @@ export const corralVariant = {
     for (const kr of P.corral) {
       const cx = kr.c + 0.5, cy = kr.r + 0.5;
       const fs = kr.n >= 10 ? 0.38 : 0.46;
-      g += `<circle class="corral-print-badge" cx="${cx}" cy="${cy}" r="0.34" fill="#fff" stroke="${INK}" stroke-width="0.045"/>`;
-      g += `<text class="corral-print-num" x="${cx}" y="${cy}" font-size="${fs}" font-weight="700" font-family="system-ui, sans-serif" text-anchor="middle" dominant-baseline="central" fill="${INK}">${kr.n}</text>`;
+      const fill = kr.side === 'O' ? INK : (kr.side === 'G' ? '#d4d8df' : '#fff');
+      const textFill = kr.side === 'O' ? '#fff' : INK;
+      g += `<circle class="corral-print-badge" cx="${cx}" cy="${cy}" r="0.34" fill="${fill}" stroke="${INK}" stroke-width="0.045"/>`;
+      g += `<text class="corral-print-num" x="${cx}" y="${cy}" font-size="${fs}" font-weight="700" font-family="system-ui, sans-serif" text-anchor="middle" dominant-baseline="central" fill="${textFill}">${kr.n}</text>`;
     }
     return g;
   },
@@ -2521,8 +2593,11 @@ export const corralVariant = {
     for (const kr of P.corral) {
       const cx = vx(kr.c) + S / 2, cy = vy(kr.r) + S / 2;
       const fs = kr.n >= 10 ? S * 0.36 : S * 0.44;
-      g += `<circle cx="${cx}" cy="${cy}" r="${S * 0.34}" fill="#eef7f0" stroke="#2e7d32" stroke-width="1.8"/>`;
-      g += `<text x="${cx}" y="${cy}" font-size="${fs}" font-weight="700" font-family="system-ui, sans-serif" text-anchor="middle" dominant-baseline="central" fill="#1b5e20">${kr.n}</text>`;
+      const fill = kr.side === 'O' ? '#1b4332' : (kr.side === 'G' ? '#d4d8df' : '#eef7f0');
+      const stroke = kr.side === 'G' ? '#52606d' : '#2e7d32';
+      const textFill = kr.side === 'O' ? '#ffffff' : (kr.side === 'G' ? '#1f2933' : '#1b5e20');
+      g += `<circle cx="${cx}" cy="${cy}" r="${S * 0.34}" fill="${fill}" stroke="${stroke}" stroke-width="1.8"/>`;
+      g += `<text x="${cx}" y="${cy}" font-size="${fs}" font-weight="700" font-family="system-ui, sans-serif" text-anchor="middle" dominant-baseline="central" fill="${textFill}">${kr.n}</text>`;
     }
     return g;
   },

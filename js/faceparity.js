@@ -206,11 +206,13 @@ export function buildFaceParity(P, st, { buildGraph = true, useClues = true, use
     }
   }
 
-  // 0b. Corral clues: every numbered Corral square is strictly Inside (1)
+  // 0b. Corral clues: 'I' is strictly Inside (1), 'O' is strictly Outside (0), 'G' may lie on either side
   if (P.hasCorral) {
     for (let k = 0; k < P.corral.length; k++) {
       const kr = P.corral[k];
-      link(EXT, canonFace(kr.f), 1, buildGraph ? { kind: 'corralInside', face: kr.f, n: kr.n } : null);
+      if (kr.side === 'G') continue;
+      const isOut = kr.side === 'O';
+      link(EXT, canonFace(kr.f), isOut ? 0 : 1, buildGraph ? { kind: isOut ? 'corralOutside' : 'corralInside', face: kr.f, n: kr.n } : null);
     }
   }
 
