@@ -311,6 +311,21 @@
           "blurb": "Myopia arrows on a Simple Loop visiting every dot."
         }
       }
+    },
+    {
+      "name": "Labs",
+      "icon": "🧪",
+      "blurb": "Experimental tasting books and playtest prototypes.",
+      "subs": {
+        "Masyu Ratio Tasting": {
+          "icon": "⚪⚫",
+          "blurb": "White-heavy, Balanced, and Black-heavy 12×12 Masyu tasting books."
+        },
+        "Slitherlink + Masyu Ratio Tasting": {
+          "icon": "🔢⚪",
+          "blurb": "Slitherlink-heavy, Balanced, and Masyu-heavy 8×8 hybrid tasting books."
+        }
+      }
     }
   ],
   "books": [
@@ -616,6 +631,36 @@
       "group": "Masyu",
       "sub": "Gray dots",
       "blurb": "Every circle is gray — figure out white vs. black for every dot from scratch (tap to label)."
+    },
+    {
+      "id": "masyu-taste-white",
+      "name": "Masyu · White-heavy",
+      "label": "⚪ White-heavy (12×12)",
+      "file": "data/masyu-taste-white.csv",
+      "count": 24,
+      "group": "Labs",
+      "sub": "Masyu Ratio Tasting",
+      "blurb": "Ratio tasting book: White-heavy Masyu (≥ 62% white circles) for flowing straight-through chains."
+    },
+    {
+      "id": "masyu-taste-balanced",
+      "name": "Masyu · Balanced",
+      "label": "⚪⚫ Balanced (12×12)",
+      "file": "data/masyu-taste-balanced.csv",
+      "count": 24,
+      "group": "Labs",
+      "sub": "Masyu Ratio Tasting",
+      "blurb": "Ratio tasting book: Balanced Masyu (40–60% white circles)."
+    },
+    {
+      "id": "masyu-taste-black",
+      "name": "Masyu · Black-heavy",
+      "label": "⚫ Black-heavy (12×12)",
+      "file": "data/masyu-taste-black.csv",
+      "count": 24,
+      "group": "Labs",
+      "sub": "Masyu Ratio Tasting",
+      "blurb": "Ratio tasting book: Black-heavy Masyu (≥ 62% black circles) for rigid corner-turn skeletons."
     },
     {
       "id": "simple-lines-8x8",
@@ -2190,6 +2235,36 @@
       "group": "Hybrids",
       "sub": "Myopia + Simple Loop",
       "blurb": "Myopia arrows on a Simple Loop visiting every dot — every puzzle requires both."
+    },
+    {
+      "id": "hybrid-slither-masyu-a",
+      "name": "Slitherlink + Masyu · Slither-heavy",
+      "label": "🔢 Slither-heavy (8×8)",
+      "file": "data/hybrid-slither-masyu-a.csv",
+      "count": 24,
+      "group": "Labs",
+      "sub": "Slitherlink + Masyu Ratio Tasting",
+      "blurb": "Ratio tasting book: Slitherlink-heavy (≥ 60% numbered squares) anchored by key Masyu circles."
+    },
+    {
+      "id": "hybrid-slither-masyu-bal",
+      "name": "Slitherlink + Masyu · Balanced",
+      "label": "🔢⚪ Balanced (8×8)",
+      "file": "data/hybrid-slither-masyu-bal.csv",
+      "count": 24,
+      "group": "Labs",
+      "sub": "Slitherlink + Masyu Ratio Tasting",
+      "blurb": "Ratio tasting book: Balanced Slitherlink + Masyu (42–58% numbered squares)."
+    },
+    {
+      "id": "hybrid-slither-masyu-b",
+      "name": "Slitherlink + Masyu · Masyu-heavy",
+      "label": "⚪ Masyu-heavy (8×8)",
+      "file": "data/hybrid-slither-masyu-b.csv",
+      "count": 24,
+      "group": "Labs",
+      "sub": "Slitherlink + Masyu Ratio Tasting",
+      "blurb": "Ratio tasting book: Masyu-heavy (≥ 60% circles) unlocked by key Slitherlink numbers."
     },
     {
       "id": "armory",

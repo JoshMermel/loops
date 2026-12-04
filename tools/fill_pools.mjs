@@ -93,6 +93,7 @@ if (!isMainThread) {
           stripMode: mode.stripMode,
           allowUnsolved: mode.allowUnsolved,
           keepFrac: job.keepFrac ?? null,
+          targetMix: job.targetMix ?? null,
           budgetMs: remMs,
           name: `${job.pool}_${seedStart}_${++seq}`,
         });
@@ -131,6 +132,7 @@ if (!isMainThread) {
         targetTier: job.tier || null,
         allowUnsolved: job.tier === 'Expert+',
         keepFrac: job.keepFrac ?? null,
+        targetMix: job.targetMix ?? null,
         budgetMs: remMs,
         name: `${job.pool}_${seedStart}_${++seq}`,
       });

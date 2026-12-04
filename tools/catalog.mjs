@@ -162,6 +162,15 @@ export const MANIFEST_META = {
         'Myopia + Simple Loop': { icon: '↔️🔁', blurb: 'Myopia arrows on a Simple Loop visiting every dot.' },
       },
     },
+    {
+      name: 'Labs',
+      icon: '🧪',
+      blurb: 'Experimental tasting books and playtest prototypes.',
+      subs: {
+        'Masyu Ratio Tasting': { icon: '⚪⚫', blurb: 'White-heavy, Balanced, and Black-heavy 12×12 Masyu tasting books.' },
+        'Slitherlink + Masyu Ratio Tasting': { icon: '🔢⚪', blurb: 'Slitherlink-heavy, Balanced, and Masyu-heavy 8×8 hybrid tasting books.' },
+      },
+    },
   ],
 };
 
@@ -182,7 +191,7 @@ function bucketsFrom(needs, bands, expertPlusNeed = 0) {
   return out;
 }
 
-function makePoolJob({ group, pool, cols, rows, style, layout, tier, total, totalTier, buckets, budgetSec, perPuzzleMs }) {
+function makePoolJob({ group, pool, cols, rows, style, layout, targetMix, tier, total, totalTier, buckets, budgetSec, perPuzzleMs }) {
   return {
     group,
     pool,
@@ -190,6 +199,7 @@ function makePoolJob({ group, pool, cols, rows, style, layout, tier, total, tota
     rows,
     ...(style ? { style } : {}),
     ...(layout ? { layout } : {}),
+    ...(targetMix ? { targetMix } : {}),
     ...(tier ? { tier } : {}),
     ...(total !== undefined ? { total } : {}),
     ...(totalTier !== undefined ? { totalTier } : {}),
@@ -430,6 +440,24 @@ addMultiTierBook({
   blurb: 'Every circle is gray — figure out white vs. black for every dot from scratch (tap to label).',
   pools: [{ group: 'bonus-gray', pool: 'allgray_8x8', cols: 8, rows: 8, style: 'gray-all', needs: [52, 204, 204, 52], inlineExpertPlus: 12, budgetSec: 240, perPuzzleMs: 12000 }],
   bonusPools: [{ group: 'bonus-gray', pool: 'allgray_10x12', cols: 10, rows: 12, style: 'gray-all', total: 12, budgetSec: 120, perPuzzleMs: 25000 }],
+});
+addMultiTierBook({
+  id: 'masyu-taste-white', name: 'Masyu · White-heavy', label: '⚪ White-heavy (12×12)', group: 'Labs', sub: 'Masyu Ratio Tasting',
+  tiers: '4,8,8,4',
+  blurb: 'Ratio tasting book: White-heavy Masyu (≥ 62% white circles) for flowing straight-through chains.',
+  pools: [{ group: 'ratio-taste', pool: 'masyu_taste_white_12x12', cols: 12, rows: 12, style: 'balanced', targetMix: { W: 0.75, B: 0.25 }, needs: [5, 9, 9, 5], budgetSec: 180, perPuzzleMs: 15000 }],
+});
+addMultiTierBook({
+  id: 'masyu-taste-balanced', name: 'Masyu · Balanced', label: '⚪⚫ Balanced (12×12)', group: 'Labs', sub: 'Masyu Ratio Tasting',
+  tiers: '4,8,8,4',
+  blurb: 'Ratio tasting book: Balanced Masyu (40–60% white circles).',
+  pools: [{ group: 'ratio-taste', pool: 'masyu_taste_bal_12x12', cols: 12, rows: 12, style: 'balanced', targetMix: { W: 0.5, B: 0.5 }, needs: [5, 9, 9, 5], budgetSec: 180, perPuzzleMs: 15000 }],
+});
+addMultiTierBook({
+  id: 'masyu-taste-black', name: 'Masyu · Black-heavy', label: '⚫ Black-heavy (12×12)', group: 'Labs', sub: 'Masyu Ratio Tasting',
+  tiers: '4,8,8,4',
+  blurb: 'Ratio tasting book: Black-heavy Masyu (≥ 62% black circles) for rigid corner-turn skeletons.',
+  pools: [{ group: 'ratio-taste', pool: 'masyu_taste_black_12x12', cols: 12, rows: 12, style: 'balanced', targetMix: { W: 0.25, B: 0.75 }, needs: [5, 9, 9, 5], budgetSec: 180, perPuzzleMs: 15000 }],
 });
 
 // ---- Simple Loop
@@ -988,5 +1016,29 @@ for (const [id, name, label, sub, blurb, cfg] of HYBRIDS) {
     bands,
     blurb,
     pools: [{ ...pool, needs }],
+  });
+}
+
+// ---- Labs: Slitherlink + Masyu ratio tasting books
+for (const [id, name, label, blurb, cfg] of [
+  ['hybrid-slither-masyu-a', 'Slitherlink + Masyu · Slither-heavy', '🔢 Slither-heavy (8×8)',
+    'Ratio tasting book: Slitherlink-heavy (≥ 60% numbered squares) anchored by key Masyu circles.',
+    { group: 'ratio-taste', pool: 'hybrid_slither_masyu_a_8x8', cols: 8, rows: 8, style: 'slither-masyu', targetMix: { S: 0.72, C: 0.28 }, budgetSec: 180, perPuzzleMs: 15000 }],
+  ['hybrid-slither-masyu-bal', 'Slitherlink + Masyu · Balanced', '🔢⚪ Balanced (8×8)',
+    'Ratio tasting book: Balanced Slitherlink + Masyu (42–58% numbered squares).',
+    { group: 'ratio-taste', pool: 'hybrid_slither_masyu_bal_8x8', cols: 8, rows: 8, style: 'slither-masyu', targetMix: { S: 0.5, C: 0.5 }, budgetSec: 180, perPuzzleMs: 15000 }],
+  ['hybrid-slither-masyu-b', 'Slitherlink + Masyu · Masyu-heavy', '⚪ Masyu-heavy (8×8)',
+    'Ratio tasting book: Masyu-heavy (≥ 60% circles) unlocked by key Slitherlink numbers.',
+    { group: 'ratio-taste', pool: 'hybrid_slither_masyu_b_8x8', cols: 8, rows: 8, style: 'slither-masyu', targetMix: { S: 0.28, C: 0.72 }, budgetSec: 180, perPuzzleMs: 15000 }],
+]) {
+  addMultiTierBook({
+    id,
+    name,
+    label,
+    group: 'Labs',
+    sub: 'Slitherlink + Masyu Ratio Tasting',
+    tiers: '4,8,8,4',
+    blurb,
+    pools: [{ ...cfg, needs: [5, 9, 9, 5] }],
   });
 }

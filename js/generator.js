@@ -78,6 +78,7 @@ export function generatePuzzle({
   stripMode = null,
   allowUnsolved = false,
   keepFrac = null,
+  targetMix = null,
   budgetMs = null,
   maxAttempts = Infinity,
   verifyMaxNodes = 500000,
@@ -109,7 +110,7 @@ export function generatePuzzle({
     rows, cols, style, layout, voids, rand, deadline, maxAttempts, maxTierIdx, effectiveMaxTier,
     targetTier: wantUnsolved ? null : targetTier,
     wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name,
-    minLoopCells, minFill, keepFrac, reqQuadFill, reqQuadClues,
+    minLoopCells, minFill, keepFrac, targetMix, reqQuadFill, reqQuadClues,
   };
 
   for (const entry of STYLE_DISPATCH) {

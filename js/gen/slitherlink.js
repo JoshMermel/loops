@@ -6,7 +6,7 @@ import {
   BEGINNER_UPTO, MEDIUM_UPTO, isImpossibleSymFull, sampleSymmetricFullLoop,
   swissCheeseVoids, randomShapedLoop,
   checkFullPoolSolvable, pruneRulePass, pruneExactWithRollback,
-  checkHybridNecessity, rateMatchesTarget, verifyUniqueSolution, attachPuzzleMeta,
+  checkHybridNecessity, rateMatchesTarget, verifyUniqueSolution, attachPuzzleMeta, orderUnitsByMix,
 } from './core.js';
 
 export const SLITHER_STYLES = new Set([
@@ -32,7 +32,7 @@ export const SLITHER_STYLES = new Set([
  */
 export function generateSlitherPuzzle({
   rows, cols, style, layout = 'none', voids = null, rand, deadline, maxAttempts = Infinity, maxTierIdx, effectiveMaxTier, targetTier,
-  wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name, minLoopCells,
+  wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name, minLoopCells, targetMix = null,
 }) {
   const isAll3 = style === 'slither-all3' || style === 'slither-all3-masyu' || style === 'slither-all3-full';
   const isAll2 = style === 'slither-all2-full' || style === 'slither-all2-masyu';
@@ -190,6 +190,9 @@ export function generateSlitherPuzzle({
     };
     const buildUnits = () => {
       const us = allUnits.filter((u) => active[u.idxs[0]]);
+      if (targetMix && isHybrid) {
+        return orderUnitsByMix(us, (u) => (u.isC ? 'C' : 'S'), targetMix, rand);
+      }
       if (isHybrid) {
         const keyed = us.map((u) => ({ u, k: (!u.isC ? 0 : 0.22) + rand() }));
         keyed.sort((a, b) => a.k - b.k);
@@ -257,6 +260,12 @@ export function generateSlitherPuzzle({
         const nW = fin.clues.filter((c) => c.t === 'W').length;
         const nB = fin.clues.filter((c) => c.t === 'B').length;
         if (fin.clues.length < minClues || (rows >= 5 && cols >= 5 && (nW < 1 || nB < 1))) continue;
+      }
+      if (targetMix) {
+        const sShare = fin.slither.length / (fin.slither.length + fin.clues.length);
+        if ((targetMix.S ?? 0) >= 0.65 && sShare < 0.60) continue;
+        if ((targetMix.C ?? 0) >= 0.65 && sShare > 0.40) continue;
+        if (targetMix.S === 0.5 && (sShare < 0.42 || sShare > 0.58)) continue;
       }
     }
     if (reqQuadItems > 0) {

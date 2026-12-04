@@ -1293,3 +1293,25 @@ export function pruneExactWithRollback({
   if (checkK0) provedSol = bestMid > 0 ? pass2Log[bestMid - 1].sol : null;
   return { cachedRated: bsRated, provedSol, failed: false };
 }
+
+/**
+ * Order pruning units by relative surplus above `targetWeights` (`{ [bucket]: weight }`, summing to ~1).
+ * Over-represented buckets are tried first; under-represented buckets are protected until last.
+ */
+export function orderUnitsByMix(units, bucketOf, targetWeights, rand) {
+  const out = shuffle(units.slice(), rand);
+  const total = out.length;
+  if (!total || !targetWeights) return out;
+  const counts = Object.create(null);
+  for (let i = 0; i < total; i++) {
+    const b = bucketOf(out[i]);
+    counts[b] = (counts[b] || 0) + 1;
+  }
+  const keyed = out.map((u) => {
+    const b = bucketOf(u);
+    const surplus = (counts[b] / total) - (targetWeights[b] ?? 0);
+    return { u, k: surplus + (rand() - 0.5) * 0.12 };
+  });
+  keyed.sort((a, b) => b.k - a.k);
+  return keyed.map((x) => x.u);
+}

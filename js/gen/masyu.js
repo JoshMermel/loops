@@ -8,7 +8,7 @@ import {
   BEGINNER_UPTO, MEDIUM_UPTO, symEdgeMapFor, isImpossibleSymFull, sampleSymmetricFullLoop,
   swissCheeseVoids, randomShapedLoop,
   solvedByPropagate, checkFullPoolSolvable, pruneRulePass, pruneExactWithRollback, rateMatchesTarget,
-  verifyUniqueSolution, attachPuzzleMeta,
+  verifyUniqueSolution, attachPuzzleMeta, orderUnitsByMix,
 } from './core.js';
 
 function makeMaskPruner(items, compileList, minCount = 0) {
@@ -789,7 +789,7 @@ export function generateShapedPuzzle({
  */
 export function generateMasyuPuzzle({
   rows, cols, style, layout, rand, deadline, maxAttempts = Infinity, maxTierIdx, effectiveMaxTier, targetTier,
-  wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, keepFrac, verifyMaxNodes,
+  wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, keepFrac, targetMix = null, verifyMaxNodes,
   name, minFill, minLoopCells, reqQuadFill, reqQuadClues,
 }) {
   const N = rows * cols;
@@ -896,14 +896,15 @@ export function generateMasyuPuzzle({
     }), minKeep);
     const cellToIdx = new Map(current.map((c, i) => [c.r * cols + c.c, i]));
     const unitToIdxs = (u) => u.keys.map((k) => cellToIdx.get(k));
-    const buildActiveUnits = () => shuffle(
-      buildUnits(pr.extract()).map(unitToIdxs),
-      rand,
-    );
+    const buildActiveUnits = () => {
+      const us = buildUnits(pr.extract()).map(unitToIdxs);
+      return targetMix ? orderUnitsByMix(us, (u) => current[u[0]].t, targetMix, rand) : shuffle(us, rand);
+    };
 
     // Pass 0: ultra-fast propagation-only pruning (sub-millisecond per clue, Beginner-sound).
     if (baseTight) {
-      pruneRulePass(units.map(unitToIdxs), {
+      const p0Units = units.map(unitToIdxs);
+      pruneRulePass(targetMix ? orderUnitsByMix(p0Units, (u) => current[u[0]].t, targetMix, rand) : p0Units, {
         deadline, canAct: pr.canDrop, applyAct: pr.applyDrop, compileCurrent: pr.compileCurrent, mode: 'propagate',
       });
     }
@@ -947,6 +948,12 @@ export function generateMasyuPuzzle({
       const nW = current.filter((c) => c.t === 'W').length;
       const nB = current.filter((c) => c.t === 'B').length;
       if (nW < 1 || nB < 1) continue;
+      if (targetMix) {
+        const wShare = nW / (nW + nB);
+        if ((targetMix.W ?? 0) >= 0.65 && wShare < 0.62) continue;
+        if ((targetMix.B ?? 0) >= 0.65 && wShare > 0.38) continue;
+        if (targetMix.W === 0.5 && (wShare < 0.40 || wShare > 0.60)) continue;
+      }
       if (typeof layout === 'string' && layout.startsWith('cookie')) {
         const minHalf = rows >= 10 && cols >= 10 ? 4 : rows >= 8 && cols >= 8 ? 2 : 1;
         if (nW < minHalf || nB < minHalf) continue;
