@@ -288,7 +288,6 @@ svg [hidden] { display: none; }
 :is(#board, .help-fig) .castle-tile-W { fill: #ffffff; stroke: #222222; stroke-width: 2.2; pointer-events: none; }
 :is(#board, .help-fig) .castle-tile-B { fill: #1f2429; stroke: #1f2429; stroke-width: 2.2; pointer-events: none; }
 :is(#board, .help-fig) .castle-tile-G { fill: #c4cbd3; stroke: #4b5563; stroke-width: 2; pointer-events: none; }
-#board .castle-gray-tag { fill: #8b949e; pointer-events: none; }
 #help-modal .help-fig .castle-tile-W,
 #help-modal .help-fig .castle-tile-B,
 #help-modal .help-fig .castle-tile-G { stroke-width: 1.2; }

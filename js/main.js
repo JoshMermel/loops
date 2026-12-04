@@ -155,17 +155,7 @@ function cycleGray(cell, reverse = false) {
   const key = `g:${cell}`;
   flushAuto(key);
   const k = P.grayAt ? P.grayAt[cell] : -1;
-  if (k < 0) {
-    const gk = P.grayCastleAt ? P.grayCastleAt[cell] : -1;
-    if (gk < 0 || !m.cwGrays) return;
-    const prev = m.cwGrays[gk];
-    m.cwGrays[gk] = reverse ? cycleGrayLabelReverse(prev) : cycleGrayLabel(prev);
-    autoGrace.cancel();
-    reconcileAuto(P, m);
-    refresh();
-    return;
-  }
-  if (m.grays[k] && m.autoG[k]) return;
+  if (k < 0 || (m.grays[k] && m.autoG[k])) return;
   const prev = m.grays[k];
   const next = reverse ? cycleGrayLabelReverse(prev) : cycleGrayLabel(prev);
   m.grays[k] = next;

@@ -62,30 +62,18 @@ function diffMarksAgainstSolution(P, marks, sol) {
       }
     }
   }
-  let solFaces = null;
   if (marks.faces && marks.faces.length) {
     let hasManualFace = false;
     for (let f = 0; f < marks.faces.length; f++) {
       if (marks.faces[f] && !(marks.autoF && marks.autoF[f])) { hasManualFace = true; break; }
     }
     if (hasManualFace) {
-      solFaces = facesFromSolvedLoop(P, sol.e);
+      const solFaces = facesFromSolvedLoop(P, sol.e);
       for (let f = 0; f < Math.min(marks.faces.length, solFaces.length); f++) {
         if (marks.faces[f] && !(marks.autoF && marks.autoF[f]) && marks.faces[f] !== solFaces[f]) {
           wrongFaces.push(f);
         }
       }
-    }
-  }
-  if (P.hasCastle && P.grayCastles?.length && marks.cwGrays?.length) {
-    for (let gk = 0; gk < P.grayCastles.length; gk++) {
-      const lbl = marks.cwGrays[gk];
-      if (!lbl) continue;
-      if (!solFaces) solFaces = facesFromSolvedLoop(P, sol.e);
-      const cell = P.grayCastles[gk];
-      const cw = P.castle[P.castleAtCell[cell]];
-      const expected = cw.isExterior ? 2 : solFaces[cw.face];
-      if (lbl !== expected) wrongClues.push(cell);
     }
   }
   return { wrongEdges, wrongClues, wrongFaces, wrongAutoEdges, wrongAutoClues };

@@ -103,19 +103,9 @@ export function compileCastle(P, raw) {
   }
 
   const hasCastle = castle.length > 0;
-  const grayCastles = [];
-  const grayCastleAt = hasCastle ? new Int16Array(N).fill(-1) : null;
-  for (let k = 0; k < castle.length; k++) {
-    if (castle[k].wall === 'G') {
-      grayCastleAt[castle[k].cell] = grayCastles.length;
-      grayCastles.push(castle[k].cell);
-    }
-  }
   P.castle = castle;
   P.hasCastle = hasCastle;
   P.castleAtCell = castleAtCell;
-  P.grayCastles = grayCastles;
-  P.grayCastleAt = grayCastleAt;
 
   // Precompute CSR edge -> numbered Castle Wall clue wakeup table + static tables & impossibility check
   let _ecwOff = null, _ecwData = null;
@@ -2015,7 +2005,7 @@ export const castlewallVariant = {
   },
   badKeyPrefix: 'w',
   renderLayer: 'overlay',
-  renderBoard(P, { S, vx, vy, states, show, marks }) {
+  renderBoard(P, { S, vx, vy, states, show }) {
     let g = '';
     const tileSz = S - 4;
     const half = tileSz / 2;
@@ -2026,19 +2016,11 @@ export const castlewallVariant = {
       const isDone = !isBad && states[k] === 'done';
       const tileSt = isBad ? ' bad' : '';
       const textSt = isBad ? ' bad' : isDone ? ' done' : '';
-      const gk = cw.wall === 'G' && P.grayCastleAt ? P.grayCastleAt[cw.cell] : -1;
-      const gLbl = gk >= 0 && marks?.cwGrays ? marks.cwGrays[gk] : 0;
-      const wallVis = gLbl === 1 ? 'W' : gLbl === 2 ? 'B' : cw.wall;
       if (isBad) {
         g += `<rect class="castle-bad-halo" x="${cx - half - 2}" y="${cy - half - 2}" width="${tileSz + 4}" height="${tileSz + 4}" rx="7"/>`;
       }
-      g += `<rect class="castle-tile-${wallVis}${tileSt}" x="${cx - half}" y="${cy - half}" width="${tileSz}" height="${tileSz}" rx="5"/>`;
-      if (gLbl) {
-        const tag = Math.max(7, Math.round(tileSz * 0.28));
-        const x0 = cx + half - 1, y0 = cy - half + 1;
-        g += `<path class="castle-gray-tag" d="M${x0 - tag} ${y0}H${x0}V${y0 + tag}Z"/>`;
-      }
-      if (cw.dir) g += emitCastleArrow(cw, cx, cy, S, `castle-text-${wallVis}${textSt}`, '');
+      g += `<rect class="castle-tile-${cw.wall}${tileSt}" x="${cx - half}" y="${cy - half}" width="${tileSz}" height="${tileSz}" rx="5"/>`;
+      if (cw.dir) g += emitCastleArrow(cw, cx, cy, S, `castle-text-${cw.wall}${textSt}`, '');
     }
     return g;
   },

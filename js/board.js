@@ -576,9 +576,6 @@ export class Board {
             const lbl = k >= 0 && marks.grays ? marks.grays[k] : 0;
             const auto = !!(lbl && marks.autoG && marks.autoG[k]);
             if (!auto) nodes.push(svgEl('circle', { class: 'circle-hover', cx: ix(this.hoverCell), cy: iy(this.hoverCell), r: S * 0.29 }));
-          } else if (P.grayCastleAt && P.grayCastleAt[this.hoverCell] >= 0) {
-            const hSz = S - 1;
-            nodes.push(svgEl('rect', { class: 'circle-hover', x: ix(this.hoverCell) - hSz / 2, y: iy(this.hoverCell) - hSz / 2, width: hSz, height: hSz, rx: 6 }));
           }
           if (this._lines && this._lines.deg[this.hoverCell] === 1) {
             const far = otherEnd(P, marks.edges, this.hoverCell);
@@ -700,11 +697,9 @@ export class Board {
     const g = this.gesture;
     this.gesture = null;
     try { this.el.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
-    const hitCell = g.startHit.cell;
-    const isGrayTarget = this.P && (this.P.clue[hitCell] === GRAY || (this.P.grayCastleAt && this.P.grayCastleAt[hitCell] >= 0));
-    if (!g.dragged && g.startHit.kind === 'cell' && isGrayTarget) {
-      if (g.right) this.h.onCellRight?.(hitCell);
-      else this.h.onCellTap?.(hitCell);
+    if (!g.dragged && g.startHit.kind === 'cell' && this.P && this.P.clue[g.startHit.cell] === GRAY) {
+      if (g.right) this.h.onCellRight?.(g.startHit.cell);
+      else this.h.onCellTap?.(g.startHit.cell);
     }
     if (e.pointerType === 'touch') {
       this.hoverCell = -1; this.hoverEdge = -1; this.hoverFace = -1;
