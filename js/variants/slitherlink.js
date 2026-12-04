@@ -364,7 +364,8 @@ export function slitherStates(P, marks) {
       if (e[x] === 1) { on++; avail++; }
       else if (e[x] === 0) avail++;
     }
-    return (on > sc.n || avail < sc.n) ? 'bad' : '';
+    if (on > sc.n || avail < sc.n) return 'bad';
+    return (on === sc.n && avail === sc.n) ? 'done' : '';
   });
 }
 
@@ -1350,7 +1351,7 @@ export const slitherlinkVariant = {
     let g = '';
     for (let k = 0; k < P.slither.length; k++) {
       const sc = P.slither[k];
-      const st = states[k] === 'bad' && show.has(`s${k}`) ? ' bad' : '';
+      const st = states[k] === 'bad' && show.has(`s${k}`) ? ' bad' : (states[k] === 'done' ? ' done' : '');
       g += `<text class="slither-num${st}" x="${vx(sc.c) + S / 2}" y="${vy(sc.r) + S / 2}">${sc.n}</text>`;
     }
     return g;

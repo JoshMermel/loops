@@ -90,8 +90,8 @@
   --axis: #999;
   --axis-here: #64b5f6;
   --edge-hover: rgba(100, 181, 246, 0.35);
-  --face-in: rgba(52, 211, 153, 0.36);
-  --face-out: rgba(224, 155, 245, 0.46);
+  --face-in: rgba(52, 211, 153, 0.28);
+  --face-out: rgba(224, 155, 245, 0.30);
   --face-in-stroke: rgba(52, 211, 153, 0.78);
   --face-out-stroke: rgba(224, 155, 245, 0.78);
   --face-hover: rgba(255, 255, 255, 0.07);
@@ -173,7 +173,10 @@ button.ghost { background: transparent; }
 #board .slither-num {
   fill: var(--clue-ink); font-size: 21px; font-weight: 700;
   text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
+  paint-order: stroke; stroke: var(--cell-bg); stroke-width: 2.4px; stroke-linejoin: round;
 }
+#board .slither-num.done,
+#board.solved .slither-num { opacity: 0.42; }
 #board .slither-num.bad { fill: var(--clue-bad); }
 :root[data-theme="dark"] #board .slither-num.bad {
   fill: #ff6b6b; paint-order: stroke; stroke: var(--cell-bg); stroke-width: 3px; stroke-linejoin: round;
@@ -224,10 +227,10 @@ button.ghost { background: transparent; }
 :root[data-theme="dark"] :is(#board, .help-fig) .corral-num-G { fill: #ffffff; }
 :root[data-theme="dark"] :is(#board, .help-fig) :is(.corral-num, .corral-num-O, .corral-num-G).bad { fill: #ff9494; }
 :is(#board, .help-fig) .inout-badge-I {
-  fill: #3d6399; stroke: #24426b; stroke-width: 1.5; pointer-events: none;
+  fill: #3d6399; stroke: none; pointer-events: none;
 }
 :is(#board, .help-fig) .inout-badge-O {
-  fill: rgba(255, 255, 255, 0.90); stroke: #7b6f60; stroke-width: 1.5; pointer-events: none;
+  fill: rgba(255, 255, 255, 0.90); stroke: none; pointer-events: none;
 }
 :is(#board, .help-fig) .inout-badge-I.bad,
 :is(#board, .help-fig) .inout-badge-O.bad {
@@ -244,10 +247,10 @@ button.ghost { background: transparent; }
 :is(#board, .help-fig) .inout-text-I.bad,
 :is(#board, .help-fig) .inout-text-O.bad { fill: #b71c1c; }
 :root[data-theme="dark"] :is(#board, .help-fig) .inout-badge-I {
-  fill: #4a7ac0; stroke: #8cb4ec;
+  fill: #4a7ac0; stroke: none;
 }
 :root[data-theme="dark"] :is(#board, .help-fig) .inout-badge-O {
-  fill: rgba(30, 34, 42, 0.92); stroke: #9aa3b2;
+  fill: rgba(30, 34, 42, 0.92); stroke: none;
 }
 :root[data-theme="dark"] :is(#board, .help-fig) .inout-badge-I.bad,
 :root[data-theme="dark"] :is(#board, .help-fig) .inout-badge-O.bad {
@@ -263,8 +266,8 @@ button.ghost { background: transparent; }
 }
 :is(#board, .help-fig) .myopia-hub.bad { fill: var(--clue-bad); }
 :is(#board, .help-fig) .myopia-arrow.bad { stroke: var(--clue-bad); stroke-width: 2.7; }
-:root[data-theme="dark"] :is(#board, .help-fig) .myopia-hub { fill: #b8a0f0; }
-:root[data-theme="dark"] :is(#board, .help-fig) .myopia-arrow { stroke: #b8a0f0; }
+:root[data-theme="dark"] :is(#board, .help-fig) .myopia-hub { fill: #cbb6ff; }
+:root[data-theme="dark"] :is(#board, .help-fig) .myopia-arrow { stroke: #cbb6ff; }
 :root[data-theme="dark"] :is(#board, .help-fig) .myopia-hub.bad { fill: var(--clue-bad); }
 :root[data-theme="dark"] :is(#board, .help-fig) .myopia-arrow.bad { stroke: var(--clue-bad); }
 svg [hidden] { display: none; }
