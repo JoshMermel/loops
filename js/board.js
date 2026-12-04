@@ -700,9 +700,11 @@ export class Board {
     const g = this.gesture;
     this.gesture = null;
     try { this.el.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
-    if (!g.dragged && g.startHit.kind === 'cell' && this.P && this.P.clue[g.startHit.cell] === GRAY) {
-      if (g.right) this.h.onCellRight?.(g.startHit.cell);
-      else this.h.onCellTap?.(g.startHit.cell);
+    const hitCell = g.startHit.cell;
+    const isGrayTarget = this.P && (this.P.clue[hitCell] === GRAY || (this.P.grayCastleAt && this.P.grayCastleAt[hitCell] >= 0));
+    if (!g.dragged && g.startHit.kind === 'cell' && isGrayTarget) {
+      if (g.right) this.h.onCellRight?.(hitCell);
+      else this.h.onCellTap?.(hitCell);
     }
     if (e.pointerType === 'touch') {
       this.hoverCell = -1; this.hoverEdge = -1; this.hoverFace = -1;

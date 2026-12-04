@@ -220,6 +220,11 @@ export function hitTestCoords(P, gx, gy) {
 
   if (bestEdge >= 0) return { kind: 'edge', edge: bestEdge, cell: cellIsVoid ? P.edgeA[bestEdge] : cell };
 
+  if (P.grayCastleAt && P.grayCastleAt[cell] >= 0
+    && Math.abs(gx - nc * S) <= 0.45 * S && Math.abs(gy - nr * S) <= 0.45 * S) {
+    return { kind: 'cell', cell, edge: -1 };
+  }
+
   const fCols = P.cols - 1;
   // Inside a dual square: either a normal square center or anywhere in an interior cutout hole (one big click target)
   if (fr >= 0 && fr + 1 < P.rows && fc >= 0 && fc + 1 < P.cols) {

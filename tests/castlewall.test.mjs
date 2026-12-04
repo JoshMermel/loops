@@ -1087,6 +1087,7 @@ test('Gray Castle Wall manual labels (cwGrays): session serialization, rotation,
   assert.equal(P.grayCastles.length, 2);
   assert.equal(P.grayCastleAt[1 * 5 + 2], 0);
   assert.equal(P.grayCastleAt[2 * 5 + 1], 1);
+  assert.deepEqual(hitTestCoords(P, 2 * CELL_SIZE, 1 * CELL_SIZE), { kind: 'cell', cell: 1 * 5 + 2, edge: -1 });
 
   const m = emptyMarks(P);
   assert.equal(isPristine(m, P), true);
