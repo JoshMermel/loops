@@ -309,14 +309,28 @@ test('computeHint catches wrong Auto-X caused by wrong manual shade and solution
   P.solution = encodeSolution(P, sol);
 
   // Wrong auto-X on a true solution edge (e.g. triggered by wrong manual Outside shade with Auto-X + Auto-Shade)
-  const marks = { edges: new Uint8Array(P.numEdges), autoE: new Uint8Array(P.numEdges) };
+  const marks = { edges: new Uint8Array(P.numEdges), autoE: new Uint8Array(P.numEdges), faces: new Uint8Array(4), autoF: new Uint8Array(4) };
   const trueEdge = P.ed[0 * 4 + 1]; // (0,0)-(0,1) is ON in solution
   marks.edges[trueEdge] = 2;
   marks.autoE[trueEdge] = 1;
+  const chkAuto = checkMarksAgainstSolution(P, marks);
+  assert.equal(chkAuto.total, 0);
+  assert.equal(chkAuto.autoTotal, 1);
   const h = computeHint(P, marks);
   assert.equal(h.kind, 'wrong');
   assert.equal(h.fromShade, true);
   assert.deepEqual(h.wrongEdges, [trueEdge]);
+
+  // Wrong manual face shading (even without Auto-X) is caught by both checkMarksAgainstSolution and computeHint
+  const faceMarks = { edges: new Uint8Array(P.numEdges), autoE: new Uint8Array(P.numEdges), faces: new Uint8Array(4), autoF: new Uint8Array(4) };
+  faceMarks.faces[0] = 2; // top-left square is Inside (1) in this 3x3 solution, so 2 is wrong
+  const chkFace = checkMarksAgainstSolution(P, faceMarks);
+  assert.equal(chkFace.total, 1);
+  assert.deepEqual(chkFace.wrongFaces, [0]);
+  const hf = computeHint(P, faceMarks);
+  assert.equal(hf.kind, 'wrong');
+  assert.equal(hf.fromFaceOnly, true);
+  assert.deepEqual(hf.wrongFaces, [0]);
 
   // Solution-less puzzle with contradictory marks reports kind: 'wrong', contradiction: true
   const PnoSol = compile({ name: 'nosol', rows: 3, cols: 3, clues: [{ r: 0, c: 0, t: 'B' }] });

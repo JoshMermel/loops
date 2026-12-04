@@ -10,6 +10,7 @@ import {
 import { nextSteps, contradiction } from './rating.js';
 import { buildFaceParity } from './faceparity.js';
 import { explainStep } from './explain.js';
+import { facesFromSolvedLoop } from './marks.js';
 
 /** Convert player board marks (edges + optional gray circle labels) into a solver state `st`. */
 export function stateFromMarks(P, marks) {
@@ -37,6 +38,7 @@ function validSolutionState(P, solutionStr = P.solution) {
 function diffMarksAgainstSolution(P, marks, sol) {
   const wrongEdges = [];
   const wrongClues = [];
+  const wrongFaces = [];
   const wrongAutoEdges = [];
   const wrongAutoClues = [];
   for (let x = 0; x < P.numEdges; x++) {
@@ -60,19 +62,41 @@ function diffMarksAgainstSolution(P, marks, sol) {
       }
     }
   }
-  return { wrongEdges, wrongClues, wrongAutoEdges, wrongAutoClues };
+  if (marks.faces && marks.faces.length) {
+    let hasManualFace = false;
+    for (let f = 0; f < marks.faces.length; f++) {
+      if (marks.faces[f] && !(marks.autoF && marks.autoF[f])) { hasManualFace = true; break; }
+    }
+    if (hasManualFace) {
+      const solFaces = facesFromSolvedLoop(P, sol.e);
+      for (let f = 0; f < Math.min(marks.faces.length, solFaces.length); f++) {
+        if (marks.faces[f] && !(marks.autoF && marks.autoF[f]) && marks.faces[f] !== solFaces[f]) {
+          wrongFaces.push(f);
+        }
+      }
+    }
+  }
+  return { wrongEdges, wrongClues, wrongFaces, wrongAutoEdges, wrongAutoClues };
 }
 
 /**
- * Compare player marks (drawn segments, manual X's, and manual gray circle labels) against the stored solution.
- * Auto-placed marks (`autoE`, `autoG`) are excluded so error counts only report the player's own mistakes.
- * Returns { wrongEdges: [edgeIdx], wrongClues: [cellIdx], total: number }.
+ * Compare player marks (drawn segments, manual X's, manual gray circle labels, and manual face shading)
+ * against the stored solution. Auto-placed marks (`autoE`, `autoG`, `autoF`) are excluded from `total`,
+ * while `autoTotal` reports any erroneous auto-placed consequences.
  */
 export function checkMarksAgainstSolution(P, marks, solutionStr = P.solution) {
   const sol = validSolutionState(P, solutionStr);
-  if (!sol) return { wrongEdges: [], wrongClues: [], total: 0 };
-  const { wrongEdges, wrongClues } = diffMarksAgainstSolution(P, marks, sol);
-  return { wrongEdges, wrongClues, total: wrongEdges.length + wrongClues.length };
+  if (!sol) return { wrongEdges: [], wrongClues: [], wrongFaces: [], wrongAutoEdges: [], wrongAutoClues: [], total: 0, autoTotal: 0 };
+  const { wrongEdges, wrongClues, wrongFaces, wrongAutoEdges, wrongAutoClues } = diffMarksAgainstSolution(P, marks, sol);
+  return {
+    wrongEdges,
+    wrongClues,
+    wrongFaces,
+    wrongAutoEdges,
+    wrongAutoClues,
+    total: wrongEdges.length + wrongClues.length + wrongFaces.length,
+    autoTotal: wrongAutoEdges.length + wrongAutoClues.length,
+  };
 }
 
 /**
@@ -83,7 +107,7 @@ export function checkMarksAgainstSolution(P, marks, solutionStr = P.solution) {
 export function computeHint(P, marks) {
   const sol = validSolutionState(P);
   if (sol) {
-    const { wrongEdges, wrongClues, wrongAutoEdges, wrongAutoClues } = diffMarksAgainstSolution(P, marks, sol);
+    const { wrongEdges, wrongClues, wrongFaces, wrongAutoEdges, wrongAutoClues } = diffMarksAgainstSolution(P, marks, sol);
     const total = wrongEdges.length + wrongClues.length;
     if (total > 0) return { kind: 'wrong', wrongEdges, wrongClues, total };
     const autoTotal = wrongAutoEdges.length + wrongAutoClues.length;
@@ -94,6 +118,16 @@ export function computeHint(P, marks) {
         wrongClues: wrongAutoClues,
         total: autoTotal,
         fromShade: wrongAutoEdges.length > 0,
+      };
+    }
+    if (wrongFaces.length > 0) {
+      return {
+        kind: 'wrong',
+        wrongEdges: [],
+        wrongClues: [],
+        wrongFaces,
+        total: wrongFaces.length,
+        fromFaceOnly: true,
       };
     }
   }

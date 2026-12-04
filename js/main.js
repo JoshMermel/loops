@@ -486,9 +486,10 @@ function checkSoFar() {
   dismissToast();
   if (state.solved) { toast('Solved!'); return; }
   if (!state.P.solution) { toast('No stored solution to check against.'); return; }
-  const { total } = checkMarksAgainstSolution(state.P, state.marks);
-  if (total === 0) toast('So far so good!');
-  else toast(`${total} mark${total === 1 ? ' is' : 's are'} incorrect.`);
+  const { total, autoTotal } = checkMarksAgainstSolution(state.P, state.marks);
+  if (total > 0) toast(`${total} mark${total === 1 ? ' is' : 's are'} incorrect.`);
+  else if (autoTotal > 0) toast('Some auto-placed marks are incorrect (check your shaded squares).');
+  else toast('So far so good!');
 }
 
 const showHint = (meta, text, extraLine, usedRoles, faceLabels = null, clueLabel = null) => showHintToast({
@@ -515,9 +516,11 @@ function hint(opts = {}) {
     board.render(state.marks, analyse(), { wrongEdges: h.wrongEdges, wrongClues: h.wrongClues });
     const msg = h.fromShade
       ? 'Auto-X crossed out a required segment because of a conflicting Inside/Outside shade (highlighted in red). Fix or undo your shaded squares first.'
-      : h.contradiction
-        ? 'The current marks lead to a contradiction. Fix or undo a recent move first.'
-        : `${h.total} mark${h.total === 1 ? '' : 's'} (highlighted in red) disagree${h.total === 1 ? 's' : ''} with the solution. Fix or undo ${h.total === 1 ? 'it' : 'them'} first.`;
+      : h.fromFaceOnly
+        ? `${h.total} shaded square${h.total === 1 ? '' : 's'} disagree${h.total === 1 ? 's' : ''} with the solution. Fix or undo ${h.total === 1 ? 'it' : 'them'} first.`
+        : h.contradiction
+          ? 'The current marks lead to a contradiction. Fix or undo a recent move first.'
+          : `${h.total} mark${h.total === 1 ? '' : 's'} (highlighted in red) disagree${h.total === 1 ? 's' : ''} with the solution. Fix or undo ${h.total === 1 ? 'it' : 'them'} first.`;
     showHint('Mistake found', msg, null, []);
     return;
   }
