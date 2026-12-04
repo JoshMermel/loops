@@ -213,3 +213,43 @@ test('tools/catalog.mjs BOOK_RECIPES and POOL_JOBS match manifest.json with zero
   }
   assert.deepEqual([...recipePools].sort(), [...jobPools].sort(), 'BOOK_RECIPES and POOL_JOBS must reference the exact same pools');
 });
+
+test('orderUnitsByMix, mixRatioOf, pickStratifiedMix, and targetMix across generators', async () => {
+  const { orderUnitsByMix, makeRng } = await import('../js/gen/core.js');
+  const { generatePuzzle } = await import('../js/generator.js');
+  const { mixRatioOf, pickStratifiedMix } = await import('../tools/build_book.mjs');
+
+  // 1. 3-bucket surplus ordering: 'A' is 60% vs target 20% -> pruned first; 'C' is 10% vs target 50% -> protected last
+  const units = ['A', 'A', 'A', 'A', 'A', 'A', 'B', 'B', 'B', 'C'];
+  const ordered = orderUnitsByMix(units, (u) => u, { A: 0.2, B: 0.3, C: 0.5 }, makeRng(42));
+  assert.equal(ordered[0], 'A');
+  assert.equal(ordered[ordered.length - 1], 'C');
+
+  // 2. mixRatioOf & pickStratifiedMix keep balanced 25/50/25 representation across ratio buckets
+  const fakePool = [
+    ...Array.from({ length: 10 }, (_, i) => ({ score: 10 + i, clues: Array(8).fill({ t: 'W' }).concat(Array(2).fill({ t: 'B' })) })), // 0.80
+    ...Array.from({ length: 20 }, (_, i) => ({ score: 20 + i, clues: Array(5).fill({ t: 'W' }).concat(Array(5).fill({ t: 'B' })) })), // 0.50
+    ...Array.from({ length: 10 }, (_, i) => ({ score: 30 + i, clues: Array(2).fill({ t: 'W' }).concat(Array(8).fill({ t: 'B' })) })), // 0.20
+  ];
+  assert.equal(mixRatioOf(fakePool[0]).toFixed(1), '0.8');
+  const picked = pickStratifiedMix(fakePool, 12);
+  assert.equal(picked.length, 12);
+  const low = picked.filter((p) => mixRatioOf(p) < 0.42).length;
+  const mid = picked.filter((p) => mixRatioOf(p) >= 0.42 && mixRatioOf(p) <= 0.58).length;
+  const high = picked.filter((p) => mixRatioOf(p) > 0.58).length;
+  assert.deepEqual([low, mid, high], [3, 6, 3]);
+
+  // 3. Smoke-test targetMix on all newly wired generators
+  const cases = [
+    { rows: 7, cols: 7, style: 'castle-masyu', targetMix: { Cw: 0.70, Sec: 0.30 }, seed: 101 },
+    { rows: 7, cols: 7, style: 'corral-masyu', targetMix: { Kr: 0.35, Sec: 0.65 }, seed: 102 },
+    { rows: 7, cols: 7, style: 'midloop-masyu', targetMix: { D: 0.70, Sec: 0.30 }, seed: 103 },
+    { rows: 7, cols: 7, style: 'myopia-masyu', targetMix: { My: 0.70, Sec: 0.30 }, seed: 104 },
+    { rows: 7, cols: 7, style: 'slither', targetMix: { A: 0.70, B: 0.30 }, seed: 105 },
+    { rows: 8, cols: 8, style: 'full-mixed', targetMix: { L: 0.70, X: 0.30 }, seed: 106 },
+  ];
+  for (const cfg of cases) {
+    const p = generatePuzzle({ ...cfg, budgetMs: 8000 });
+    assert.ok(p, `expected ${cfg.style} with targetMix to generate a valid puzzle`);
+  }
+});

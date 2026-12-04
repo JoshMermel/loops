@@ -7,7 +7,7 @@ import {
   BEGINNER_UPTO, MEDIUM_UPTO,
   checkFullPoolSolvable, pruneRulePass, pruneExactWithRollback,
   checkHybridNecessity, rateMatchesTarget,
-  verifyUniqueSolution, attachPuzzleMeta,
+  verifyUniqueSolution, attachPuzzleMeta, orderUnitsByMix,
 } from './core.js';
 import { allowedCorral } from './corral.js';
 import { sampleCastleHybridTiles, hasInvalidCastleTile } from './castlewall.js';
@@ -83,7 +83,7 @@ export function allowedMyopia(rows, cols, edges, empty = null) {
  */
 export function generateMyopiaPuzzle({
   rows, cols, style = 'myopia', layout = 'none', voids = null, rand, deadline, maxAttempts = Infinity, maxTierIdx, effectiveMaxTier, targetTier,
-  wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name, minLoopCells,
+  wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name, minLoopCells, targetMix = null,
 }) {
   const isOneArrow = style === 'myopia-1arrow';
   const isTies = style === 'myopia-ties';
@@ -313,6 +313,13 @@ export function generateMyopiaPuzzle({
     const buildActiveIdxs = (reOrder) => {
       const rem = [];
       for (let i = 0; i < orderedItems.length; i++) if (active[i]) rem.push(i);
+      if (targetMix) {
+        return orderUnitsByMix(rem, (idx) => {
+          const it = orderedItems[idx];
+          if (isHybrid) return it.kind === 'my' ? 'My' : 'Sec';
+          return pop4(it.item.mask) === 1 ? 'One' : 'Tie';
+        }, targetMix, rand);
+      }
       if (!reOrder) { rem.reverse(); return rem; }
       const ordered = orderForPrune(rem.map((idx) => ({ ...orderedItems[idx], _idx: idx })));
       return ordered.map((x) => x._idx).reverse();

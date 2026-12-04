@@ -38,6 +38,80 @@ const pickEvenly = (list, n) => {
   return out;
 };
 
+/** Compute a 0..1 primary symbol share for ratio-bucket stratification across pure & hybrid puzzles. */
+export function mixRatioOf(p) {
+  const nCl = p.clues ? p.clues.length : 0;
+  const nSl = p.slither ? p.slither.length : 0;
+  const nMl = p.midloop ? p.midloop.length : 0;
+  const nCw = p.castle ? p.castle.length : 0;
+  const nKr = p.corral ? p.corral.length : 0;
+  const nMy = p.myopia ? p.myopia.length : 0;
+  const activeFamilies = [nCl > 0, nSl > 0, nMl > 0, nCw > 0, nKr > 0, nMy > 0].filter(Boolean).length;
+  if (activeFamilies >= 2) {
+    const tot = nCl + nSl + nMl + nCw + nKr + nMy;
+    const primary = nMy || nKr || nCw || nMl || nSl;
+    return primary / tot;
+  }
+  if (nCl > 0) {
+    const w = p.clues.filter((c) => c.t === 'W').length;
+    return w / nCl;
+  }
+  if (nSl > 0) {
+    const anc = p.slither.filter((s) => s.n === 0 || s.n === 3).length;
+    return anc / nSl;
+  }
+  if (nCw > 0) {
+    const w = p.castle.filter((c) => c.wall === 'W').length;
+    return w / nCw;
+  }
+  if (nKr > 0) {
+    const ins = p.corral.filter((c) => !c.side || c.side === 'I').length;
+    return ins / nKr;
+  }
+  if (nMy > 0) {
+    const one = p.myopia.filter((m) => (m.mask & (m.mask - 1)) === 0).length;
+    return one / nMy;
+  }
+  if (p.givens && p.givens.length) {
+    const on = p.givens.filter((g) => g.v).length;
+    return on / p.givens.length;
+  }
+  return 0.5;
+}
+
+/** Pick `n` items from `list` while targeting a 25% / 50% / 25% spread across low / mid / high ratio buckets. */
+export function pickStratifiedMix(list, n) {
+  if (n <= 0) return [];
+  if (list.length <= n) return list.slice();
+  const buckets = [[], [], []];
+  for (const p of list) {
+    const r = mixRatioOf(p);
+    buckets[r < 0.42 ? 0 : r > 0.58 ? 2 : 1].push(p);
+  }
+  const nonEmpty = buckets.filter((b) => b.length > 0).length;
+  if (nonEmpty < 2) return pickEvenly(list, n);
+  const targets = [Math.round(n * 0.25), n - 2 * Math.round(n * 0.25), Math.round(n * 0.25)];
+  const alloc = [0, 0, 0];
+  let rem = n;
+  for (let i = 0; i < 3; i++) {
+    alloc[i] = Math.min(buckets[i].length, targets[i]);
+    rem -= alloc[i];
+  }
+  while (rem > 0) {
+    let best = -1, bestSlack = 0;
+    for (let i = 0; i < 3; i++) {
+      const slack = buckets[i].length - alloc[i];
+      if (slack > bestSlack) { bestSlack = slack; best = i; }
+    }
+    if (best < 0) break;
+    alloc[best]++;
+    rem--;
+  }
+  const picked = [];
+  for (let i = 0; i < 3; i++) picked.push(...pickEvenly(buckets[i], alloc[i]));
+  return picked.sort(byOrder);
+}
+
 /**
  * Apportion `target` evenly across `groups` using largest-remainder + level-fill backfill
  * (same pattern as multiverse-star-battle/tools/build_books.py).
@@ -284,6 +358,8 @@ export function buildBook(opts, ctx = {}) {
   puzzles.sort(byOrder);
   expertPlusPool.sort(byOrder);
 
+  const stratifyMix = opts.stratifyMix || false;
+  const pickSlice = (list, n) => (stratifyMix ? pickStratifiedMix(list, n) : pickEvenly(list, n));
   const pickWithLocked = (lockedList, poolList, target) => {
     if (!target) return [...lockedList, ...poolList];
     if (lockedList.length >= target) return lockedList.slice(0, target);
@@ -296,7 +372,7 @@ export function buildBook(opts, ctx = {}) {
       }
       return [...lockedList, ...pickBalancedAcrossGroups(poolList, need, prefixes, existingCounts).picked];
     }
-    return [...lockedList, ...pickEvenly(poolList, need)];
+    return [...lockedList, ...pickSlice(poolList, need)];
   };
 
   const runCarry = { prevG: null, runLen: 0 };

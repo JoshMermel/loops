@@ -5,7 +5,7 @@ import {
   shuffle, randomLoop, randomSymmetricLoop, allowedClues, allowedSlither, allowedMidloop,
   BEGINNER_UPTO, MEDIUM_UPTO, swissCheeseVoids, randomShapedLoop,
   solvedByPropagate, pruneRulePass, pruneExactWithRollback, checkHybridNecessity,
-  rateMatchesTarget, verifyUniqueSolution, attachPuzzleMeta,
+  rateMatchesTarget, verifyUniqueSolution, attachPuzzleMeta, orderUnitsByMix,
 } from './core.js';
 
 export const CASTLE_STYLES = new Set([
@@ -161,7 +161,7 @@ export function sampleCastleHybridTiles(rows, cols, rand, {
  */
 export function generateCastlePuzzle({
   rows, cols, style, layout = 'none', voids = null, rand, deadline, maxAttempts = Infinity, maxTierIdx, effectiveMaxTier, targetTier,
-  wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name,
+  wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name, targetMix = null,
 }) {
   const isFull = style === 'castle-full';
   const isGray = style === 'castle-gray';
@@ -783,6 +783,11 @@ export function generateCastlePuzzle({
       for (let i = 0; i < cluesInit.length; i++) if (clAct[i]) acts.push({ kind: 'dropCl', i });
       for (let i = 0; i < slitherInit.length; i++) if (slAct[i]) acts.push({ kind: 'dropSl', i });
       for (let i = 0; i < midInit.length; i++) if (mlAct[i]) acts.push({ kind: 'dropMl', i });
+      if (targetMix) {
+        return orderUnitsByMix(acts, (a) => (isHybrid
+          ? (a.kind.endsWith('Cw') ? 'Cw' : 'Sec')
+          : (a.kind === 'dropCw' ? cwState[a.idxs[0]].wall : '_')), targetMix, rand);
+      }
       if (isHybrid) {
         // Strip secondary clues slightly earlier so Castle Wall stays prominent
         const keyed = acts.map((a) => ({ a, k: (a.kind.endsWith('Cw') ? (a.kind === 'dropCw' ? 0.15 : 0.30) : 0) + rand() }));

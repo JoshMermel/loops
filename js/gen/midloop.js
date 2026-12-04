@@ -6,7 +6,7 @@ import {
   BEGINNER_UPTO, MEDIUM_UPTO, isImpossibleSymFull, sampleSymmetricFullLoop,
   swissCheeseVoids, randomShapedLoop,
   checkFullPoolSolvable, pruneRulePass, pruneExactWithRollback,
-  checkHybridNecessity, rateMatchesTarget, verifyUniqueSolution, attachPuzzleMeta,
+  checkHybridNecessity, rateMatchesTarget, verifyUniqueSolution, attachPuzzleMeta, orderUnitsByMix,
 } from './core.js';
 
 export const MIDLOOP_STYLES = new Set([
@@ -29,7 +29,7 @@ export const MIDLOOP_STYLES = new Set([
  */
 export function generateMidloopPuzzle({
   rows, cols, style, layout = 'none', voids = null, rand, deadline, maxAttempts = Infinity, maxTierIdx, effectiveMaxTier, targetTier,
-  wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name, minLoopCells,
+  wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name, minLoopCells, targetMix = null,
 }) {
   const isFull = style === 'midloop-full';
   const isGray = style === 'midloop-gray';
@@ -290,6 +290,9 @@ export function generateMidloopPuzzle({
     };
     const buildUnits = () => {
       const us = allUnits.filter((u) => active[u.idxs[0]]);
+      if (targetMix && (isMasyu || isSlither)) {
+        return orderUnitsByMix(us, (u) => (u.kind === 2 ? 'D' : 'Sec'), targetMix, rand);
+      }
       if (isMasyu || isSlither) {
         const keyed = us.map((u) => ({ u, k: (u.kind === 2 ? 0.15 : 0) + rand() }));
         keyed.sort((a, b) => a.k - b.k);

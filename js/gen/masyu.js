@@ -307,7 +307,7 @@ export function generateMaskPuzzle({
  */
 export function generateFullBoardPuzzle({
   rows, cols, style, layout = 'none', voids = null, rand, deadline, maxAttempts = Infinity, maxTierIdx, effectiveMaxTier, targetTier,
-  wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name,
+  wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name, targetMix = null,
 }) {
   const hasExplicitVoids = Boolean(voids && voids.length > 0);
   if (!hasExplicitVoids && ((rows * cols) & 1)) return null;
@@ -583,6 +583,23 @@ export function generateFullBoardPuzzle({
       givens: list.slice().sort(cmpG),
     });
     const pr = makeMaskPruner(sortedPool, compileG, 2);
+    let nOnAct = 0, nOffAct = 0;
+    for (const g of sortedPool) if (g.v) nOnAct++; else nOffAct++;
+    const needMixed = style === 'full-mixed' || style === 'full-swiss';
+    const canDropG = (u) => {
+      if (!pr.canDrop(u)) return false;
+      if (!needMixed) return true;
+      let dOn = 0, dOff = 0;
+      for (const idx of u) if (sortedPool[idx].v) dOn++; else dOff++;
+      return nOnAct - dOn >= 2 && nOffAct - dOff >= 2;
+    };
+    const applyDropG = (u) => {
+      const undo = pr.applyDrop(u);
+      let dOn = 0, dOff = 0;
+      for (const idx of u) if (sortedPool[idx].v) dOn++; else dOff++;
+      nOnAct -= dOn; nOffAct -= dOff;
+      return () => { undo(); nOnAct += dOn; nOffAct += dOff; };
+    };
     const idxByX = new Map(sortedPool.map((g, i) => [g._x, i]));
     const buildGivenUnits = () => {
       const units = [];
@@ -595,25 +612,25 @@ export function generateFullBoardPuzzle({
         for (const ox of orb) used.add(ox);
         units.push(orb);
       }
-      return shuffle(units, rand);
+      return targetMix ? orderUnitsByMix(units, (u) => (sortedPool[u[0]].v ? 'L' : 'X'), targetMix, rand) : shuffle(units, rand);
     };
 
     // Pass 0: ultra-fast propagation-only pruning
     pruneRulePass(buildGivenUnits(), {
-      deadline, canAct: pr.canDrop, applyAct: pr.applyDrop, compileCurrent: pr.compileCurrent, mode: 'propagate',
+      deadline, canAct: canDropG, applyAct: applyDropG, compileCurrent: pr.compileCurrent, mode: 'propagate',
     });
     // Pass 1: sound human-rule pruning
     const fastUpto = beginnerOnly ? BEGINNER_UPTO : mediumOnly ? MEDIUM_UPTO : FIRST_LOOKAHEAD;
     pruneRulePass(buildGivenUnits(), {
-      deadline, canAct: pr.canDrop, applyAct: pr.applyDrop, compileCurrent: pr.compileCurrent, mode: 'rules', fastUpto,
+      deadline, canAct: canDropG, applyAct: applyDropG, compileCurrent: pr.compileCurrent, mode: 'rules', fastUpto,
     });
     // Pass 2: exact-search pruning + binary search back to effectiveMaxTier
     const deepStrip = stripMode === 'deep' || wantUnsolved || targetTier === 'Hard' || targetTier === 'Expert';
     const { cachedRated } = pruneExactWithRollback({
       buildPass2Actions: buildGivenUnits,
       deadline,
-      canAct: pr.canDrop,
-      applyAct: pr.applyDrop,
+      canAct: canDropG,
+      applyAct: applyDropG,
       compileCurrent: pr.compileCurrent,
       pruneNodeCap,
       maxStrips: (rem) => (deepStrip ? rem.length : Math.max(2, Math.min(8, Math.ceil(rem.length * 0.4)))),

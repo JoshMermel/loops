@@ -190,8 +190,10 @@ export function generateSlitherPuzzle({
     };
     const buildUnits = () => {
       const us = allUnits.filter((u) => active[u.idxs[0]]);
-      if (targetMix && isHybrid) {
-        return orderUnitsByMix(us, (u) => (u.isC ? 'C' : 'S'), targetMix, rand);
+      if (targetMix) {
+        return orderUnitsByMix(us, (u) => (isHybrid
+          ? (u.isC ? 'C' : 'S')
+          : ((slitherInit[u.idxs[0] - cLen].n === 0 || slitherInit[u.idxs[0] - cLen].n === 3) ? 'A' : 'B')), targetMix, rand);
       }
       if (isHybrid) {
         const keyed = us.map((u) => ({ u, k: (!u.isC ? 0 : 0.22) + rand() }));

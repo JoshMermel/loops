@@ -5,7 +5,7 @@ import {
   shuffle, randomLoop, randomSymmetricLoop, allowedClues, allowedSlither, allowedMidloop, faceOrbitKeys,
   BEGINNER_UPTO, MEDIUM_UPTO, randomShapedLoop,
   checkFullPoolSolvable, pruneRulePass, pruneExactWithRollback,
-  checkHybridNecessity, rateMatchesTarget, verifyUniqueSolution, attachPuzzleMeta,
+  checkHybridNecessity, rateMatchesTarget, verifyUniqueSolution, attachPuzzleMeta, orderUnitsByMix,
 } from './core.js';
 import { sampleCastleHybridTiles, hasInvalidCastleTile } from './castlewall.js';
 
@@ -96,7 +96,7 @@ export function allowedCorral(rows, cols, edges, empty = null, { includeInside =
  */
 export function generateCorralPuzzle({
   rows, cols, style, layout = 'none', rand, deadline, maxAttempts = Infinity, maxTierIdx, effectiveMaxTier, targetTier,
-  wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name, minLoopCells,
+  wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name, minLoopCells, targetMix = null,
 }) {
   const isFull = style === 'corral-full' || style === 'corral-gray-full';
   const isOutOnly = style === 'corral-out';
@@ -301,6 +301,11 @@ export function generateCorralPuzzle({
           if (rand() < 0.30) acts.push({ kind: 'grayCw', i });
           acts.push({ kind: 'bareCw', i });
         }
+      }
+      if (targetMix) {
+        return orderUnitsByMix(acts, (a) => (isHybrid
+          ? (a.kind === 'dropKr' ? 'Kr' : 'Sec')
+          : (a.kind === 'dropKr' ? corralInit[a.idxs[0]].side : '_')), targetMix, rand);
       }
       if (isHybrid) {
         const keyed = acts.map((a) => ({ a, k: (a.kind === 'dropKr' ? 0.15 : 0) + rand() }));

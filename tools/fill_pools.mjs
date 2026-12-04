@@ -25,6 +25,21 @@ function bucketOf(p, buckets) {
   return p.tier;
 }
 
+function pickJobMix(job, rng) {
+  if (job.targetMix) return job.targetMix;
+  const pal = job.mixPalette;
+  if (!pal || !pal.length) return null;
+  let totalW = 0;
+  for (const entry of pal) totalW += entry.weight ?? 1;
+  let r = rng() * totalW;
+  for (const entry of pal) {
+    r -= entry.weight ?? 1;
+    if (r <= 0) return entry.mix || entry;
+  }
+  const last = pal[pal.length - 1];
+  return last.mix || last;
+}
+
 if (!isMainThread) {
   const { job, seedStart, targetCount, budgetMs, initialDeficits } = workerData;
   const rng = makeRng(seedStart);
@@ -93,7 +108,7 @@ if (!isMainThread) {
           stripMode: mode.stripMode,
           allowUnsolved: mode.allowUnsolved,
           keepFrac: job.keepFrac ?? null,
-          targetMix: job.targetMix ?? null,
+          targetMix: pickJobMix(job, rng),
           budgetMs: remMs,
           name: `${job.pool}_${seedStart}_${++seq}`,
         });
@@ -132,7 +147,7 @@ if (!isMainThread) {
         targetTier: job.tier || null,
         allowUnsolved: job.tier === 'Expert+',
         keepFrac: job.keepFrac ?? null,
-        targetMix: job.targetMix ?? null,
+        targetMix: pickJobMix(job, rng),
         budgetMs: remMs,
         name: `${job.pool}_${seedStart}_${++seq}`,
       });

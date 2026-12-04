@@ -191,7 +191,7 @@ function bucketsFrom(needs, bands, expertPlusNeed = 0) {
   return out;
 }
 
-function makePoolJob({ group, pool, cols, rows, style, layout, targetMix, tier, total, totalTier, buckets, budgetSec, perPuzzleMs }) {
+function makePoolJob({ group, pool, cols, rows, style, layout, targetMix, mixPalette, tier, total, totalTier, buckets, budgetSec, perPuzzleMs }) {
   return {
     group,
     pool,
@@ -200,6 +200,7 @@ function makePoolJob({ group, pool, cols, rows, style, layout, targetMix, tier, 
     ...(style ? { style } : {}),
     ...(layout ? { layout } : {}),
     ...(targetMix ? { targetMix } : {}),
+    ...(mixPalette ? { mixPalette } : {}),
     ...(tier ? { tier } : {}),
     ...(total !== undefined ? { total } : {}),
     ...(totalTier !== undefined ? { totalTier } : {}),
