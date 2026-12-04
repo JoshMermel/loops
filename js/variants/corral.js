@@ -1223,7 +1223,16 @@ export function corralStates(P, marks) {
     }
     if (directBad) { out[ci] = 'bad'; continue; }
     const rs = rayStatsInto(kr, e, outMask, RS0);
-    if (rs.totalMin > kr.n || rs.totalMax < kr.n) out[ci] = 'bad';
+    if (rs.totalMin > kr.n || rs.totalMax < kr.n) {
+      out[ci] = 'bad';
+    } else if (rs.totalMin === kr.n && rs.totalMax === kr.n) {
+      let capped = true;
+      for (let d = 0; d < 4; d++) {
+        const mn = rs.minV[d], ray = kr.rays[d];
+        if (mn < ray.length && e[ray[mn]] !== E_ON) { capped = false; break; }
+      }
+      if (capped) out[ci] = 'done';
+    }
   }
 
   // Also check complete closed loops (all active vertices deg 0 or 2, >=1 drawn segment):
@@ -2490,7 +2499,7 @@ export const corralVariant = {
     for (let k = 0; k < P.corral.length; k++) {
       const kr = P.corral[k];
       const cx = vx(kr.c) + S / 2, cy = vy(kr.r) + S / 2;
-      const st = states[k] === 'bad' && show.has(`k${k}`) ? ' bad' : '';
+      const st = states[k] === 'bad' && show.has(`k${k}`) ? ' bad' : (states[k] === 'done' ? ' done' : '');
       const fs = kr.n >= 10 ? S * 0.36 : S * 0.44;
       g += `<circle class="corral-badge${st}" cx="${cx}" cy="${cy}" r="${rBadge}"/>`;
       g += `<text class="corral-num${st}" x="${cx}" y="${cy}" font-size="${fs}">${kr.n}</text>`;

@@ -141,6 +141,23 @@ test('js/session.js tracks marks, canonical rotated saves, solved counts, and LR
   assert.deepEqual(infoSolved.clueState, ['', '']);
   assert.equal(infoSolved.badFaces.size, 0);
 
+  // Non-circular impliedX / impliedShade: manual X and manual shade do not self-imply
+  const pPlain = compile({ name: 'plain_implied', rows: 4, cols: 3, clues: [] });
+  const mManual = emptyMarks(pPlain);
+  const testEdge = edgeBetween(pPlain, 0, 1);
+  mManual.edges[testEdge] = 2;
+  mManual.faces[1] = 1; // manual shade on top-right face (row 0, col 1)
+  const infoIsolated = analyseBoard(pPlain, mManual, { solved: false, autoX: true, autoShade: true });
+  assert.equal(infoIsolated.impliedX[testEdge], 0);
+  assert.equal(infoIsolated.impliedShade[1], 0);
+  // Once drawn loop lines force testEdge (deg=2 at vertex 1) and face 1 (right border ON -> Inside), both become implied
+  mManual.edges[edgeBetween(pPlain, 1, 2)] = 1;
+  mManual.edges[edgeBetween(pPlain, 1, 4)] = 1;
+  mManual.edges[edgeBetween(pPlain, 2, 5)] = 1;
+  const infoForced = analyseBoard(pPlain, mManual, { solved: false, autoX: true, autoShade: true });
+  assert.equal(infoForced.impliedX[testEdge], 1);
+  assert.equal(infoForced.impliedShade[1], 1);
+
   tracker.saveMarks(baseP, rotP, false, m1);
   tracker.clearAllProgress();
   assert.equal(tracker.hasSave(baseP), false);

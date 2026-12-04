@@ -152,7 +152,7 @@ button.ghost { background: transparent; }
 #board .void-hatch-line { stroke: var(--void-hatch-stroke); opacity: var(--void-hatch-opacity); }
 :is(#board, .help-fig) .face-in { fill: var(--face-in); pointer-events: none; }
 :is(#board, .help-fig) .face-out { fill: var(--face-out); pointer-events: none; }
-#board .face-in.auto, #board .face-out.auto { opacity: 0.72; }
+#board .face-in.auto, #board .face-out.auto, #board.solved .face-in, #board.solved .face-out { opacity: 0.72; }
 #board .face-hover { fill: var(--face-hover); pointer-events: none; }
 #board .face-bad { fill: none; stroke: var(--color-error); stroke-width: 1.8; stroke-dasharray: 4 3; opacity: 0.85; pointer-events: none; }
 #board .grid-line { stroke: var(--cell-border); stroke-width: 1; stroke-dasharray: 2 3.5; stroke-linecap: round; fill: none; pointer-events: none; }
@@ -164,9 +164,9 @@ button.ghost { background: transparent; }
 #board .seg-given.bad { stroke: var(--color-error); }
 #board .seg-bad-halo { stroke: var(--color-error); stroke-linecap: round; fill: none; opacity: 0.28; pointer-events: none; }
 #board .edge-x { stroke: var(--edge-x); stroke-width: 1.8; stroke-linecap: round; fill: none; pointer-events: none; }
-#board .edge-x.auto { opacity: 0.45; }
+#board .edge-x.auto, #board.solved .edge-x { opacity: 0.45; }
 #board .edge-x-halo { stroke: var(--cell-bg); stroke-width: 3.8; stroke-linecap: round; fill: none; pointer-events: none; }
-#board .edge-x-halo.auto { opacity: 0.6; }
+#board .edge-x-halo.auto, #board.solved .edge-x-halo { opacity: 0.6; }
 #board .wall-given { stroke: var(--clue-ink); stroke-width: 2.8; stroke-linecap: round; fill: none; pointer-events: none; }
 #board .wall-given-halo { stroke: var(--cell-bg); stroke-width: 5.2; stroke-linecap: round; fill: none; pointer-events: none; }
 :is(#board, .help-fig) .trapped-cell { fill: none; stroke: var(--color-error); stroke-width: 2.6; pointer-events: none; }
@@ -189,6 +189,8 @@ button.ghost { background: transparent; }
   text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
 }
 :is(#board, .help-fig) .corral-num.bad { fill: #b71c1c; }
+#board .corral-badge.done, #board.solved .corral-badge { opacity: 0.45; }
+#board .corral-num.done, #board.solved .corral-num { opacity: 0.5; }
 :root[data-theme="dark"] :is(#board, .help-fig) .corral-badge {
   fill: rgba(22, 34, 28, 0.9); stroke: #5fb889;
 }
@@ -272,9 +274,9 @@ svg [hidden] { display: none; }
 :is(#board, .help-fig) .castle-text-W.bad { fill: #b71c1c; }
 :is(#board, .help-fig) .castle-text-B.bad { fill: #ff9494; }
 :is(#board, .help-fig) .castle-text-G.bad { fill: #8c1212; }
-#board .castle-text-W.done { opacity: 0.36; font-weight: 500; }
-#board .castle-text-B.done { opacity: 0.38; font-weight: 500; }
-#board .castle-text-G.done { opacity: 0.38; font-weight: 500; }
+#board .castle-text-W.done, #board.solved .castle-text-W { opacity: 0.36; font-weight: 500; }
+#board .castle-text-B.done, #board.solved .castle-text-B { opacity: 0.38; font-weight: 500; }
+#board .castle-text-G.done, #board.solved .castle-text-G { opacity: 0.38; font-weight: 500; }
 :root[data-theme="dark"] :is(#board, .help-fig) .castle-tile-W { fill: #f0f3f7; stroke: #111111; }
 :root[data-theme="dark"] :is(#board, .help-fig) .castle-tile-B { fill: #0d1117; stroke: #8d96a0; }
 :root[data-theme="dark"] :is(#board, .help-fig) .castle-tile-G { fill: #4c5664; stroke: #9aa4b2; }

@@ -343,7 +343,7 @@ test('Corral live error highlights have zero false positives on partial solution
         if (P.edgeA[x] >= 0 && rng() < 0.65) e[x] = loop.edges[x] === E_ON ? 1 : 2;
       }
       const st = corralStates(P, { edges: e });
-      assert.ok(st.every((v) => v === ''), `false positive in corralStates on partial valid solution: ${JSON.stringify(st)}`);
+      assert.ok(st.every((v) => v !== 'bad'), `false positive in corralStates on partial valid solution: ${JSON.stringify(st)}`);
     }
   }
 
@@ -588,4 +588,30 @@ test('corralStates flags violated Corral clues on a complete closed loop even wi
   for (let d = 0; d < 4; d++) edges[P.faceEdges[f * 4 + d]] = 1;
   const states = corralStates(P, { edges });
   assert.deepEqual(states, ['bad']);
+});
+
+test('corralStates marks a Corral clue done only when all 4 sightlines are bounded by loop lines/borders with count n', () => {
+  const P = compile({
+    name: 'kr_done',
+    rows: 4,
+    cols: 4,
+    clues: [],
+    corral: [{ r: 1, c: 1, n: 2 }],
+  });
+  const edges = new Uint8Array(P.numEdges);
+  // Visible faces: (1,1) and (1,2), separated by an interior X; bounded by E_ON on all outer sides
+  const f1 = 1 * 3 + 1;
+  const f2 = 1 * 3 + 2;
+  const shared = P.faceEdges[f1 * 4 + 1]; // R edge of (1,1)
+  edges[shared] = 2;
+  for (let d = 0; d < 4; d++) {
+    const e1 = P.faceEdges[f1 * 4 + d];
+    const e2 = P.faceEdges[f2 * 4 + d];
+    if (e1 >= 0 && e1 !== shared) edges[e1] = 1;
+    if (e2 >= 0 && e2 !== shared) edges[e2] = 1;
+  }
+  assert.deepEqual(corralStates(P, { edges }), ['done']);
+  // Removing one bounding E_ON (leaving E_UNKNOWN) drops 'done'
+  edges[P.faceEdges[f1 * 4 + 0]] = 0;
+  assert.deepEqual(corralStates(P, { edges }), ['']);
 });

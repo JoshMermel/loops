@@ -196,7 +196,7 @@ export class Board {
         if (hid >= 0) {
           if (doneHoles.has(hid)) continue;
           doneHoles.add(hid);
-          const cls = (v === 1 ? 'face-in' : 'face-out') + (marks.autoF && marks.autoF[f] ? ' auto' : '');
+          const cls = (v === 1 ? 'face-in' : 'face-out') + ((marks.autoF && marks.autoF[f]) || (info.impliedShade && info.impliedShade[f]) ? ' auto' : '');
           facesHtml += `<path class="${cls}" fill-rule="evenodd" d="${shape.holePaths[hid]}"/>`;
           if (show.has(`f${f}`)) {
             facesHtml += `<path class="face-bad" fill-rule="evenodd" d="${shape.holeInsetPaths[hid]}"/>`;
@@ -204,7 +204,7 @@ export class Board {
           continue;
         }
         const r = (f / fc) | 0, c = f % fc;
-        const cls = (v === 1 ? 'face-in' : 'face-out') + (marks.autoF && marks.autoF[f] ? ' auto' : '');
+        const cls = (v === 1 ? 'face-in' : 'face-out') + ((marks.autoF && marks.autoF[f]) || (info.impliedShade && info.impliedShade[f]) ? ' auto' : '');
         facesHtml += `<rect class="${cls}" x="${vx(c)}" y="${vy(r)}" width="${S}" height="${S}"/>`;
         if (show.has(`f${f}`)) {
           facesHtml += `<rect class="face-bad" x="${vx(c) + 2.5}" y="${vy(r) + 2.5}" width="${S - 5}" height="${S - 5}" rx="3"/>`;
@@ -361,7 +361,7 @@ export class Board {
       const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, d = isGivenWall ? S * 0.105 : S * 0.085;
       const seg = `M${mx - d} ${my - d}L${mx + d} ${my + d}M${mx - d} ${my + d}L${mx + d} ${my - d}`;
       if (isGivenWall) dGiven += seg;
-      else if (marks.autoE && marks.autoE[x]) dAuto += seg;
+      else if ((marks.autoE && marks.autoE[x]) || (info.impliedX && info.impliedX[x])) dAuto += seg;
       else dManual += seg;
     }
     if (dAuto) marksTopHtml += `<path class="edge-x-halo auto" d="${dAuto}"/><path class="edge-x auto" d="${dAuto}"/>`;

@@ -5,7 +5,7 @@
 // Face marks:   m.faces[f] = 0 blank, 1 Inside (IN), 2 Outside (OUT) on the (rows-1) x (cols-1) dual grid.
 // Auto-Shade:   m.autoF[f] = 1 when face f's tint was placed automatically by Auto-Shade mode (0 for manual).
 // Gray labels:  m.grays[k] = 0 unlabeled, 1 White, 2 Black (indexed by P.grays[k]); m.autoG[k] = 1 if auto-labeled.
-import { NONE, WHITE, BLACK } from './logic.js';
+import { NONE, WHITE, BLACK, E_OFF } from './logic.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 
 export const FACE_BLANK = 0, FACE_IN = 1, FACE_OUT = 2;
@@ -518,6 +518,42 @@ export function applyAutoShade(P, m, on) {
   let changed = 0;
   for (let f = 0; f < F; f++) if (m.faces[f] !== was[f]) changed++;
   return changed;
+}
+
+/**
+ * Non-circular implication check: given only drawn loop segments (`edges[x] === 1`), permanent
+ * givens, and variant anchors/rules (no manual X's or manual shades), return `{ impliedX, impliedShade }`
+ * so manual marks that are now structurally forced can render dimmed without circular self-dimming.
+ */
+export function impliedAutoMarks(P, cur, { autoX = true, autoShade = true } = {}) {
+  if (!P || (!autoX && !autoShade)) return { impliedX: null, impliedShade: null };
+  const edges = new Uint8Array(P.numEdges);
+  const givenE = P.hasGivens ? P.givenE : null;
+  for (let x = 0; x < P.numEdges; x++) {
+    if (cur.edges[x] === 1) edges[x] = 1;
+    else if (givenE && givenE[x] === E_OFF) edges[x] = 2;
+  }
+  const F = numFacesOf(P);
+  const G = P.grays ? P.grays.length : 0;
+  const base = {
+    edges,
+    autoE: new Uint8Array(P.numEdges),
+    faces: new Uint8Array(F),
+    autoF: new Uint8Array(F),
+    grays: cur.grays || new Uint8Array(G),
+    autoG: cur.autoG || new Uint8Array(G),
+  };
+  let impliedX = null;
+  let impliedShade = null;
+  if (autoX) {
+    const shadeBox = autoShade ? { shade: null } : null;
+    impliedX = autoXForced(P, base, shadeBox ? { useShade: true, outShade: shadeBox } : undefined);
+    if (shadeBox && shadeBox.shade) impliedShade = shadeBox.shade.color;
+  }
+  if (autoShade && !impliedShade) {
+    impliedShade = autoShadeCompute(P, base).color;
+  }
+  return { impliedX, impliedShade };
 }
 
 /**

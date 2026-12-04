@@ -1,7 +1,7 @@
 // Pure puzzle session, marks serialization, save/solved tracking, LRU undo history, and live board analysis (no DOM).
 import { puzzleHash, isSolved, decodeSolution } from './logic.js';
 import {
-  numFacesOf, reconcileAutoGray, applyAutoX, applyAutoShade, shadeConflicts, facesFromSolvedLoop,
+  numFacesOf, reconcileAutoGray, applyAutoX, applyAutoShade, impliedAutoMarks, shadeConflicts, facesFromSolvedLoop,
 } from './marks.js';
 import { clueStates, earlyLoopEdges, trappedFullCells } from './clues.js';
 import { VARIANTS } from './variants/index.js';
@@ -76,12 +76,17 @@ export function paintSolvedFaces(P, m) {
   }
 }
 
-export function analyseBoard(P, marks, { solved = false, autoShade = true } = {}) {
+export function analyseBoard(P, marks, { solved = false, autoX = true, autoShade = true } = {}) {
+  const { impliedX, impliedShade } = solved
+    ? { impliedX: null, impliedShade: null }
+    : impliedAutoMarks(P, marks, { autoX, autoShade });
   const info = {
     clueState: solved ? P.clues.map(() => '') : clueStates(P, marks),
     badFaces: solved ? new Set() : shadeConflicts(P, marks, autoShade),
     earlyLoops: earlyLoopEdges(P, marks),
     trappedCells: solved ? new Set() : trappedFullCells(P, marks),
+    impliedX,
+    impliedShade,
   };
   for (let i = 0; i < VARIANTS.length; i++) {
     const v = VARIANTS[i];

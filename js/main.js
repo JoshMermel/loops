@@ -354,7 +354,7 @@ function reset() {
 
 // ------------------------------------------------------------ board refresh & fit
 
-const analyse = () => analyseBoard(state.P, state.marks, { solved: state.solved, autoShade: settings.autoShade });
+const analyse = () => analyseBoard(state.P, state.marks, { solved: state.solved, autoX: settings.autoX, autoShade: settings.autoShade });
 const save = () => progress.saveMarks(state.baseP, state.rotP, state.rotated, state.marks);
 const load = (P) => progress.loadMarks(P, { autoX: settings.autoX, autoShade: settings.autoShade, freshMarks });
 
