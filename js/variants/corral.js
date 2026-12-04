@@ -2713,15 +2713,14 @@ export const corralVariant = {
   },
   badKeyPrefix: 'k',
   renderLayer: 'face',
-  renderBoard(P, { S, vx, vy, states, show, marks }) {
+  renderBoard(P, { S, vx, vy, states, show }) {
     let g = '';
     const rBadge = S * 0.34;
     for (let k = 0; k < P.corral.length; k++) {
       const kr = P.corral[k];
       const cx = vx(kr.c) + S / 2, cy = vy(kr.r) + S / 2;
       const st = states[k] === 'bad' && show.has(`k${k}`) ? ' bad' : (states[k] === 'done' ? ' done' : '');
-      const fLbl = kr.side === 'G' && marks?.faces ? marks.faces[kr.f] : 0;
-      const sfx = kr.side === 'O' ? '-O' : (kr.side === 'G' ? (fLbl === 1 ? '-G-in' : fLbl === 2 ? '-G-out' : '-G') : '');
+      const sfx = kr.side === 'O' ? '-O' : (kr.side === 'G' ? '-G' : '');
       const fs = kr.n >= 10 ? S * 0.36 : S * 0.44;
       g += `<circle class="corral-badge${sfx}${st}" cx="${cx}" cy="${cy}" r="${rBadge}"/>`;
       g += `<text class="corral-num${sfx}${st}" x="${cx}" y="${cy}" font-size="${fs}">${kr.n}</text>`;
