@@ -294,7 +294,7 @@ function addClassicFamily({
 
 function addMultiTierBook({
   id, name, label, group, sub, blurb,
-  tiers = '50,200,200,50', bands, expertPlus, bonusPools,
+  tiers = '50,200,200,50', bands, expertPlus, bonusPools, expertPlusPools,
   balanceGroups, interleaveGroups, maxRun,
   pools,
 }) {
@@ -325,6 +325,9 @@ function addMultiTierBook({
   }
   if (bonusPools) {
     for (const bp of bonusPools) POOL_JOBS.push(makePoolJob(bp));
+  }
+  if (expertPlusPools) {
+    for (const ep of expertPlusPools) POOL_JOBS.push(makePoolJob(ep));
   }
 }
 
@@ -490,19 +493,33 @@ addClassicFamily({
 
 for (const [id, name, label, blurb, pools, extra = {}] of [
   ['myopia-1arrow-8x8', 'Single arrows (8×8)', '➡️ Single arrows (8×8)', 'Every Myopia square has exactly one arrow — no ties allowed.',
-    [{ group: 'myopia-bonus', pool: 'myopia_1arrow_8x8', cols: 8, rows: 8, style: 'myopia-1arrow', needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 12000 }]],
+    [{ group: 'myopia-bonus', pool: 'myopia_1arrow_8x8', cols: 8, rows: 8, style: 'myopia-1arrow', needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 12000 }],
+    { bonusPools: [{ group: 'bonus-finales', pool: 'myopia_1arrow_12x12', cols: 12, rows: 12, style: 'myopia-1arrow', total: 12, budgetSec: 300, perPuzzleMs: 25000 }] }],
   ['myopia-ties-8x8', 'Ties only (8×8)', '✛ Ties only (8×8)', 'Every Myopia square has 2, 3, or 4 tied arrows — no single arrows.',
-    [{ group: 'myopia-bonus', pool: 'myopia_ties_8x8', cols: 8, rows: 8, style: 'myopia-ties', needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 12000 }]],
+    [{ group: 'myopia-bonus', pool: 'myopia_ties_8x8', cols: 8, rows: 8, style: 'myopia-ties', needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 12000 }],
+    { bonusPools: [{ group: 'bonus-finales', pool: 'myopia_ties_12x12', cols: 12, rows: 12, style: 'myopia-ties', total: 12, budgetSec: 120, perPuzzleMs: 15000 }] }],
   ['myopia-sym-8x8', 'Symmetry (8×8)', '🪞 Symmetry (8×8)', 'Mirror and 180° rotationally symmetric Myopia boards.',
     [
       { group: 'myopia-bonus', pool: 'myopia_sym_8x8', cols: 8, rows: 8, style: 'myopia', layout: 'rot180', needs: [26, 102, 102, 26], budgetSec: 240, perPuzzleMs: 12000 },
       { group: 'myopia-bonus', pool: 'myopia_sym_mirror_8x8', cols: 8, rows: 8, style: 'myopia', layout: 'mirror', needs: [26, 102, 102, 26], budgetSec: 240, perPuzzleMs: 12000 },
     ],
-    { balanceGroups: true, interleaveGroups: true, maxRun: 2 }],
+    {
+      balanceGroups: true, interleaveGroups: true, maxRun: 2, expertPlus: 10,
+      expertPlusPools: [
+        { group: 'bonus-finales', pool: 'myopia_sym_8x8', cols: 8, rows: 8, style: 'myopia', layout: 'rot180', tier: 'Expert+', totalTier: 6, budgetSec: 180, perPuzzleMs: 18000 },
+        { group: 'bonus-finales', pool: 'myopia_sym_mirror_8x8', cols: 8, rows: 8, style: 'myopia', layout: 'mirror', tier: 'Expert+', totalTier: 6, budgetSec: 180, perPuzzleMs: 18000 },
+      ],
+      bonusPools: [
+        { group: 'bonus-finales', pool: 'myopia_sym_12x12', cols: 12, rows: 12, style: 'myopia', layout: 'rot180', total: 6, budgetSec: 120, perPuzzleMs: 15000 },
+        { group: 'bonus-finales', pool: 'myopia_sym_mirror_12x12', cols: 12, rows: 12, style: 'myopia', layout: 'mirror', total: 6, budgetSec: 120, perPuzzleMs: 15000 },
+      ],
+    }],
   ['myopia-sky-6x18', 'Skyscraper (6×18)', '🏙️ Skyscraper (6×18)', 'Narrow 6×18 corridor pairing short-axis bounds with long-axis sightlines.',
-    [{ group: 'myopia-bonus', pool: 'myopia_sky_6x18', cols: 6, rows: 18, style: 'myopia', needs: [52, 204, 204, 52], budgetSec: 420, perPuzzleMs: 18000 }]],
+    [{ group: 'myopia-bonus', pool: 'myopia_sky_6x18', cols: 6, rows: 18, style: 'myopia', needs: [52, 204, 204, 52], budgetSec: 420, perPuzzleMs: 18000 }],
+    { bonusPools: [{ group: 'bonus-finales', pool: 'myopia_sky_6x36', cols: 6, rows: 36, style: 'myopia', total: 12, budgetSec: 120, perPuzzleMs: 15000 }] }],
   ['myopia-swiss-10x10', 'Swiss cheese (10×10)', '🧀 Swiss cheese (10×10)', '10×10 Myopia boards punched with interior cutout holes.',
-    [{ group: 'myopia-bonus', pool: 'myopia_swiss_10x10', cols: 10, rows: 10, style: 'myopia-swiss', needs: [52, 204, 204, 52], budgetSec: 420, perPuzzleMs: 15000 }]],
+    [{ group: 'myopia-bonus', pool: 'myopia_swiss_10x10', cols: 10, rows: 10, style: 'myopia-swiss', needs: [52, 204, 204, 52], budgetSec: 420, perPuzzleMs: 15000 }],
+    { bonusPools: [{ group: 'bonus-finales', pool: 'myopia_swiss_12x16', cols: 12, rows: 16, style: 'myopia-swiss', total: 12, budgetSec: 120, perPuzzleMs: 15000 }] }],
 ]) {
   addMultiTierBook({ id, name, label, group: 'Myopia', sub: 'Bonus', tiers: '50,200,200,50', blurb, pools, ...extra });
 }
@@ -641,28 +658,45 @@ addClassicFamily({
 
 addMultiTierBook({
   id: 'slither-swiss-10x10', name: 'Slitherlink — Swiss cheese', label: '🧀 Swiss cheese (10×10)', group: 'Slitherlink', sub: 'Bonus',
+  expertPlus: 10,
   blurb: 'Slitherlink on boards punched with random interior holes — each hole is entirely Inside or Outside.',
   pools: [{ group: 'variants-token', pool: 'slither_swiss_10x10', cols: 10, rows: 10, style: 'slither-swiss', needs: [52, 204, 204, 52], budgetSec: 300, perPuzzleMs: 15000 }],
+  expertPlusPools: [{ group: 'bonus-finales', pool: 'slither_swiss_10x10', cols: 10, rows: 10, style: 'slither-swiss', tier: 'Expert+', totalTier: 12, budgetSec: 360, perPuzzleMs: 25000 }],
+  bonusPools: [{ group: 'bonus-finales', pool: 'slither_swiss_12x16', cols: 12, rows: 16, style: 'slither-swiss', total: 12, budgetSec: 240, perPuzzleMs: 20000 }],
 });
 addMultiTierBook({
   id: 'slither-sky-6x18', name: 'Slitherlink — Skyscraper', label: '🏙️ Skyscraper (6×18)', group: 'Slitherlink', sub: 'Bonus',
+  expertPlus: 10,
   blurb: 'Tall, narrow Slitherlink towers where the loop weaves up and down.',
   pools: [{ group: 'variants-token', pool: 'slither_sky_6x18', cols: 6, rows: 18, style: 'slither', needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 18000 }],
+  expertPlusPools: [{ group: 'bonus-finales', pool: 'slither_sky_6x18', cols: 6, rows: 18, style: 'slither', tier: 'Expert+', totalTier: 12, budgetSec: 420, perPuzzleMs: 30000 }],
+  bonusPools: [{ group: 'bonus-finales', pool: 'slither_sky_6x36', cols: 6, rows: 36, style: 'slither', total: 12, budgetSec: 120, perPuzzleMs: 15000 }],
 });
 addMultiTierBook({
   id: 'slither-sym-9x9', name: 'Slitherlink — Symmetry', label: '🪞 Symmetry (9×9)', group: 'Slitherlink', sub: 'Bonus',
-  balanceGroups: true, interleaveGroups: true, maxRun: 2,
+  balanceGroups: true, interleaveGroups: true, maxRun: 2, expertPlus: 10,
   blurb: 'Mirror, diagonal, and 180° symmetric Slitherlink clues and loops.',
   pools: [
     { group: 'variants-token', pool: 'slither_sym_rot180_9x9', cols: 9, rows: 9, style: 'slither', layout: 'rot180', needs: [18, 68, 68, 18], budgetSec: 240, perPuzzleMs: 15000 },
     { group: 'variants-token', pool: 'slither_sym_mirror_9x9', cols: 9, rows: 9, style: 'slither', layout: 'mirror', needs: [18, 68, 68, 18], budgetSec: 240, perPuzzleMs: 15000 },
     { group: 'variants-token', pool: 'slither_sym_transpose_9x9', cols: 9, rows: 9, style: 'slither', layout: 'transpose', needs: [18, 68, 68, 18], budgetSec: 240, perPuzzleMs: 15000 },
   ],
+  expertPlusPools: [
+    { group: 'bonus-finales', pool: 'slither_sym_rot180_9x9', cols: 9, rows: 9, style: 'slither', layout: 'rot180', tier: 'Expert+', totalTier: 4, budgetSec: 180, perPuzzleMs: 18000 },
+    { group: 'bonus-finales', pool: 'slither_sym_mirror_9x9', cols: 9, rows: 9, style: 'slither', layout: 'mirror', tier: 'Expert+', totalTier: 4, budgetSec: 180, perPuzzleMs: 18000 },
+    { group: 'bonus-finales', pool: 'slither_sym_transpose_9x9', cols: 9, rows: 9, style: 'slither', layout: 'transpose', tier: 'Expert+', totalTier: 4, budgetSec: 180, perPuzzleMs: 18000 },
+  ],
+  bonusPools: [
+    { group: 'bonus-finales', pool: 'slither_sym_rot180_13x13', cols: 13, rows: 13, style: 'slither', layout: 'rot180', total: 4, budgetSec: 120, perPuzzleMs: 15000 },
+    { group: 'bonus-finales', pool: 'slither_sym_mirror_13x13', cols: 13, rows: 13, style: 'slither', layout: 'mirror', total: 4, budgetSec: 120, perPuzzleMs: 15000 },
+    { group: 'bonus-finales', pool: 'slither_sym_transpose_13x13', cols: 13, rows: 13, style: 'slither', layout: 'transpose', total: 4, budgetSec: 120, perPuzzleMs: 15000 },
+  ],
 });
 addMultiTierBook({
   id: 'slither-all3-8x8', name: 'Slitherlink — All 3s', label: '3️⃣ All 3s (8×8)', group: 'Slitherlink', sub: 'Bonus',
   blurb: 'Pure Slitherlink where every single numbered square is a 3.',
   pools: [{ group: 'variants-token', pool: 'slither_all3_8x8', cols: 8, rows: 8, style: 'slither-all3', needs: [52, 204, 204, 52], budgetSec: 300, perPuzzleMs: 12000 }],
+  bonusPools: [{ group: 'bonus-finales', pool: 'slither_all3_12x12', cols: 12, rows: 12, style: 'slither-all3', total: 12, budgetSec: 240, perPuzzleMs: 20000 }],
 });
 
 // ============================================================ Mid-loop Classic & Bonus
@@ -688,32 +722,53 @@ addClassicFamily({
 
 addMultiTierBook({
   id: 'midloop-even-7x7', name: 'Mid-loop — All even', label: '✚ All even (7×7)', group: 'Mid-loop', sub: 'Bonus',
+  expertPlus: 10,
   blurb: 'Every dot sits on a grid intersection — every clued straight run has even length (2, 4, 6…).',
   pools: [{ group: 'midloop-bonus', pool: 'midloop_even_7x7', cols: 7, rows: 7, style: 'midloop-even', needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 12000 }],
+  expertPlusPools: [{ group: 'bonus-finales', pool: 'midloop_even_7x7', cols: 7, rows: 7, style: 'midloop-even', tier: 'Expert+', totalTier: 12, budgetSec: 420, perPuzzleMs: 25000 }],
 });
 addMultiTierBook({
   id: 'midloop-odd-9x9', name: 'Mid-loop — All odd', label: '➖ All odd (9×9)', group: 'Mid-loop', sub: 'Bonus',
+  expertPlus: 10,
   blurb: 'Every dot sits on a segment midpoint — every clued straight run has odd length (1, 3, 5…).',
   pools: [{ group: 'midloop-bonus', pool: 'midloop_odd_9x9', cols: 9, rows: 9, style: 'midloop-odd', needs: [52, 204, 204, 52], budgetSec: 420, perPuzzleMs: 15000 }],
+  expertPlusPools: [{ group: 'bonus-finales', pool: 'midloop_odd_9x9', cols: 9, rows: 9, style: 'midloop-odd', tier: 'Expert+', totalTier: 12, budgetSec: 240, perPuzzleMs: 18000 }],
+  bonusPools: [{ group: 'bonus-finales', pool: 'midloop_odd_11x11', cols: 11, rows: 11, style: 'midloop-odd', total: 12, budgetSec: 120, perPuzzleMs: 15000 }],
 });
 addMultiTierBook({
   id: 'midloop-swiss-10x10', name: 'Mid-loop — Swiss cheese', label: '🧀 Swiss cheese (10×10)', group: 'Mid-loop', sub: 'Bonus',
+  expertPlus: 10,
   blurb: 'Mid-loop on boards punched with random interior holes that slice straight corridors.',
   pools: [{ group: 'midloop-bonus', pool: 'midloop_swiss_10x10', cols: 10, rows: 10, style: 'midloop-swiss', needs: [52, 204, 204, 52], budgetSec: 420, perPuzzleMs: 15000 }],
+  expertPlusPools: [{ group: 'bonus-finales', pool: 'midloop_swiss_10x10', cols: 10, rows: 10, style: 'midloop-swiss', tier: 'Expert+', totalTier: 12, budgetSec: 240, perPuzzleMs: 30000 }],
+  bonusPools: [{ group: 'bonus-finales', pool: 'midloop_swiss_12x16', cols: 12, rows: 16, style: 'midloop-swiss', total: 12, budgetSec: 120, perPuzzleMs: 15000 }],
 });
 addMultiTierBook({
   id: 'midloop-sky-6x18', name: 'Mid-loop — Skyscraper', label: '🏙️ Skyscraper (6×18)', group: 'Mid-loop', sub: 'Bonus',
+  expertPlus: 10,
   blurb: 'Tall, narrow Mid-loop towers with short horizontal caps and sweeping vertical runs.',
   pools: [{ group: 'midloop-bonus', pool: 'midloop_sky_6x18', cols: 6, rows: 18, style: 'midloop', needs: [52, 204, 204, 52], budgetSec: 480, perPuzzleMs: 18000 }],
+  expertPlusPools: [{ group: 'bonus-finales', pool: 'midloop_sky_6x18', cols: 6, rows: 18, style: 'midloop', tier: 'Expert+', totalTier: 12, budgetSec: 240, perPuzzleMs: 20000 }],
+  bonusPools: [{ group: 'bonus-finales', pool: 'midloop_sky_6x36', cols: 6, rows: 36, style: 'midloop', total: 12, budgetSec: 120, perPuzzleMs: 15000 }],
 });
 addMultiTierBook({
   id: 'midloop-sym-9x9', name: 'Mid-loop — Symmetry', label: '🪞 Symmetry (9×9)', group: 'Mid-loop', sub: 'Bonus',
-  balanceGroups: true, interleaveGroups: true, maxRun: 2,
+  balanceGroups: true, interleaveGroups: true, maxRun: 2, expertPlus: 10,
   blurb: 'Mirror, diagonal, and 180° symmetric Mid-loop dots and loops.',
   pools: [
     { group: 'midloop-bonus', pool: 'midloop_sym_rot180_9x9', cols: 9, rows: 9, style: 'midloop', layout: 'rot180', needs: [18, 68, 68, 18], budgetSec: 240, perPuzzleMs: 15000 },
     { group: 'midloop-bonus', pool: 'midloop_sym_mirror_9x9', cols: 9, rows: 9, style: 'midloop', layout: 'mirror', needs: [18, 68, 68, 18], budgetSec: 240, perPuzzleMs: 15000 },
     { group: 'midloop-bonus', pool: 'midloop_sym_transpose_9x9', cols: 9, rows: 9, style: 'midloop', layout: 'transpose', needs: [18, 68, 68, 18], budgetSec: 240, perPuzzleMs: 15000 },
+  ],
+  expertPlusPools: [
+    { group: 'bonus-finales', pool: 'midloop_sym_rot180_9x9', cols: 9, rows: 9, style: 'midloop', layout: 'rot180', tier: 'Expert+', totalTier: 4, budgetSec: 120, perPuzzleMs: 15000 },
+    { group: 'bonus-finales', pool: 'midloop_sym_mirror_9x9', cols: 9, rows: 9, style: 'midloop', layout: 'mirror', tier: 'Expert+', totalTier: 4, budgetSec: 120, perPuzzleMs: 15000 },
+    { group: 'bonus-finales', pool: 'midloop_sym_transpose_9x9', cols: 9, rows: 9, style: 'midloop', layout: 'transpose', tier: 'Expert+', totalTier: 4, budgetSec: 120, perPuzzleMs: 15000 },
+  ],
+  bonusPools: [
+    { group: 'bonus-finales', pool: 'midloop_sym_rot180_13x13', cols: 13, rows: 13, style: 'midloop', layout: 'rot180', total: 4, budgetSec: 120, perPuzzleMs: 15000 },
+    { group: 'bonus-finales', pool: 'midloop_sym_mirror_13x13', cols: 13, rows: 13, style: 'midloop', layout: 'mirror', total: 4, budgetSec: 120, perPuzzleMs: 15000 },
+    { group: 'bonus-finales', pool: 'midloop_sym_transpose_13x13', cols: 13, rows: 13, style: 'midloop', layout: 'transpose', total: 4, budgetSec: 120, perPuzzleMs: 15000 },
   ],
 });
 
@@ -740,9 +795,11 @@ addClassicFamily({
 
 addMultiTierBook({
   id: 'castle-allgray-8x8', name: 'Castle Wall — All gray', label: '🌫️ All gray (8×8)', group: 'Castle Wall', sub: 'Bonus',
-  tiers: '50,200,200,50',
+  tiers: '50,200,200,50', expertPlus: 10,
   blurb: 'Every tile is mystery gray with an arrow — zero inside/outside wall hints, pure directional counts.',
   pools: [{ group: 'castle-bonus', pool: 'castle_allgray_8x8', cols: 8, rows: 8, style: 'castle-allgray', needs: [52, 204, 204, 52], budgetSec: 420, perPuzzleMs: 15000 }],
+  expertPlusPools: [{ group: 'bonus-finales', pool: 'castle_allgray_8x8', cols: 8, rows: 8, style: 'castle-allgray', tier: 'Expert+', totalTier: 12, budgetSec: 240, perPuzzleMs: 18000 }],
+  bonusPools: [{ group: 'bonus-finales', pool: 'castle_allgray_12x12', cols: 12, rows: 12, style: 'castle-allgray', total: 12, budgetSec: 120, perPuzzleMs: 15000 }],
 });
 addMultiTierBook({
   id: 'castle-allwhite-8x8', name: 'Castle Wall — All white', label: '⬜ All white (8×8)', group: 'Castle Wall', sub: 'Bonus',
@@ -752,24 +809,38 @@ addMultiTierBook({
 });
 addMultiTierBook({
   id: 'castle-allblack-8x8', name: 'Castle Wall — All black', label: '⬛ All black (8×8)', group: 'Castle Wall', sub: 'Bonus',
-  tiers: '50,200,200,50',
+  tiers: '50,200,200,50', expertPlus: 10,
   blurb: 'Every Castle Wall tile is black — weave the loop strictly outside every obstacle while matching every arrow.',
   pools: [{ group: 'castle-bonus', pool: 'castle_allblack_8x8', cols: 8, rows: 8, style: 'castle-allblack', needs: [52, 204, 204, 52], budgetSec: 420, perPuzzleMs: 15000 }],
+  expertPlusPools: [{ group: 'bonus-finales', pool: 'castle_allblack_8x8', cols: 8, rows: 8, style: 'castle-allblack', tier: 'Expert+', totalTier: 12, budgetSec: 240, perPuzzleMs: 18000 }],
+  bonusPools: [{ group: 'bonus-finales', pool: 'castle_allblack_12x12', cols: 12, rows: 12, style: 'castle-allblack', total: 12, budgetSec: 420, perPuzzleMs: 25000 }],
 });
 addMultiTierBook({
   id: 'castle-sky-6x18', name: 'Castle Wall — Skyscraper', label: '🏙️ Skyscraper (6×18)', group: 'Castle Wall', sub: 'Bonus',
-  tiers: '50,200,200,50',
+  tiers: '50,200,200,50', expertPlus: 10,
   blurb: 'Tall, narrow Castle Wall towers with sweeping vertical arrow sightlines.',
   pools: [{ group: 'castle-bonus', pool: 'castle_sky_6x18', cols: 6, rows: 18, style: 'castle', needs: [52, 204, 204, 52], budgetSec: 480, perPuzzleMs: 18000 }],
+  expertPlusPools: [{ group: 'bonus-finales', pool: 'castle_sky_6x18', cols: 6, rows: 18, style: 'castle', tier: 'Expert+', totalTier: 12, budgetSec: 180, perPuzzleMs: 18000 }],
+  bonusPools: [{ group: 'bonus-finales', pool: 'castle_sky_6x36', cols: 6, rows: 36, style: 'castle', total: 12, budgetSec: 360, perPuzzleMs: 25000 }],
 });
 addMultiTierBook({
   id: 'castle-sym-9x9', name: 'Castle Wall — Symmetry', label: '🪞 Symmetry (9×9)', group: 'Castle Wall', sub: 'Bonus',
-  tiers: '50,200,200,50', balanceGroups: true, interleaveGroups: true, maxRun: 2,
+  tiers: '50,200,200,50', balanceGroups: true, interleaveGroups: true, maxRun: 2, expertPlus: 10,
   blurb: 'Mirror, diagonal, and 180° symmetric Castle Wall tiles, arrows, and loops.',
   pools: [
     { group: 'castle-bonus', pool: 'castle_sym_rot180_9x9', cols: 9, rows: 9, style: 'castle', layout: 'rot180', needs: [18, 68, 68, 18], budgetSec: 240, perPuzzleMs: 15000 },
     { group: 'castle-bonus', pool: 'castle_sym_mirror_9x9', cols: 9, rows: 9, style: 'castle', layout: 'mirror', needs: [18, 68, 68, 18], budgetSec: 240, perPuzzleMs: 15000 },
     { group: 'castle-bonus', pool: 'castle_sym_transpose_9x9', cols: 9, rows: 9, style: 'castle', layout: 'transpose', needs: [18, 68, 68, 18], budgetSec: 240, perPuzzleMs: 15000 },
+  ],
+  expertPlusPools: [
+    { group: 'bonus-finales', pool: 'castle_sym_rot180_9x9', cols: 9, rows: 9, style: 'castle', layout: 'rot180', tier: 'Expert+', totalTier: 4, budgetSec: 180, perPuzzleMs: 18000 },
+    { group: 'bonus-finales', pool: 'castle_sym_mirror_9x9', cols: 9, rows: 9, style: 'castle', layout: 'mirror', tier: 'Expert+', totalTier: 4, budgetSec: 180, perPuzzleMs: 18000 },
+    { group: 'bonus-finales', pool: 'castle_sym_transpose_9x9', cols: 9, rows: 9, style: 'castle', layout: 'transpose', tier: 'Expert+', totalTier: 4, budgetSec: 180, perPuzzleMs: 18000 },
+  ],
+  bonusPools: [
+    { group: 'bonus-finales', pool: 'castle_sym_rot180_13x13', cols: 13, rows: 13, style: 'castle', layout: 'rot180', total: 4, budgetSec: 120, perPuzzleMs: 15000 },
+    { group: 'bonus-finales', pool: 'castle_sym_mirror_13x13', cols: 13, rows: 13, style: 'castle', layout: 'mirror', total: 4, budgetSec: 120, perPuzzleMs: 15000 },
+    { group: 'bonus-finales', pool: 'castle_sym_transpose_13x13', cols: 13, rows: 13, style: 'castle', layout: 'transpose', total: 4, budgetSec: 120, perPuzzleMs: 15000 },
   ],
 });
 
