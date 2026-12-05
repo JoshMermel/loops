@@ -856,12 +856,6 @@ addMultiTierBook({
     { group: 'bonus-finales', pool: 'castle_sym_transpose_13x13', cols: 13, rows: 13, style: 'castle', layout: 'transpose', total: 4, budgetSec: 120, perPuzzleMs: 15000 },
   ],
 });
-addMultiTierBook({
-  id: 'castle-swiss-10x10', name: 'Castle Wall — Swiss cheese', label: '🧀 Swiss cheese (10×10)', group: 'Castle Wall', sub: 'Bonus',
-  tiers: '4,8,8,4',
-  blurb: 'Castle Wall on boards punched with random interior holes — each hole is entirely Inside or Outside (24-puzzle tasting book).',
-  pools: [{ group: 'castle-tasting', pool: 'castle_swiss_10x10', cols: 10, rows: 10, style: 'castle-swiss', needs: [5, 9, 9, 5], budgetSec: 180, perPuzzleMs: 15000 }],
-});
 
 // ============================================================ Corral Classic
 
@@ -897,25 +891,19 @@ for (const [id, name, label, blurb, pool, style, budgetSec, mixPalette, stratify
   });
 }
 addMultiTierBook({
-  id: 'corral-swiss-10x10', name: 'Corral — Swiss cheese', label: '🧀 Swiss cheese (10×10)', group: 'Corral', sub: 'Bonus',
-  tiers: '4,8,8,4',
-  blurb: 'Corral on boards punched with random interior holes — each hole is entirely Inside or Outside (24-puzzle tasting book).',
-  pools: [{ group: 'corral-tasting', pool: 'corral_swiss_10x10', cols: 10, rows: 10, style: 'corral-swiss', needs: [5, 9, 9, 5], budgetSec: 180, perPuzzleMs: 15000 }],
-});
-addMultiTierBook({
   id: 'corral-sky-6x18', name: 'Corral — Skyscraper', label: '🏙️ Skyscraper (6×18)', group: 'Corral', sub: 'Bonus',
-  tiers: '4,8,8,4',
-  blurb: 'Tall, narrow Corral towers with sweeping vertical sightlines (24-puzzle tasting book).',
-  pools: [{ group: 'corral-tasting', pool: 'corral_sky_6x18', cols: 6, rows: 18, style: 'corral', needs: [5, 9, 9, 5], budgetSec: 180, perPuzzleMs: 15000 }],
+  tiers: '50,200,200,50',
+  blurb: 'Tall, narrow Corral towers with sweeping vertical sightlines.',
+  pools: [{ group: 'corral-bonus', pool: 'corral_sky_6x18', cols: 6, rows: 18, style: 'corral', needs: [52, 204, 204, 52], budgetSec: 480, perPuzzleMs: 15000 }],
 });
 addMultiTierBook({
   id: 'corral-sym-9x9', name: 'Corral — Symmetry', label: '🪞 Symmetry (9×9)', group: 'Corral', sub: 'Bonus',
-  tiers: '4,8,8,4', balanceGroups: true, interleaveGroups: true, maxRun: 2,
-  blurb: 'Mirror, diagonal, and 180° symmetric Corral clues and loops (24-puzzle tasting book).',
+  tiers: '50,200,200,50', balanceGroups: true, interleaveGroups: true, maxRun: 2,
+  blurb: 'Mirror, diagonal, and 180° symmetric Corral clues and loops.',
   pools: [
-    { group: 'corral-tasting', pool: 'corral_sym_rot180_9x9', cols: 9, rows: 9, style: 'corral', layout: 'rot180', needs: [2, 3, 3, 2], budgetSec: 120, perPuzzleMs: 15000 },
-    { group: 'corral-tasting', pool: 'corral_sym_mirror_9x9', cols: 9, rows: 9, style: 'corral', layout: 'mirror', needs: [2, 3, 3, 2], budgetSec: 120, perPuzzleMs: 15000 },
-    { group: 'corral-tasting', pool: 'corral_sym_transpose_9x9', cols: 9, rows: 9, style: 'corral', layout: 'transpose', needs: [2, 3, 3, 2], budgetSec: 120, perPuzzleMs: 15000 },
+    { group: 'corral-bonus', pool: 'corral_sym_rot180_9x9', cols: 9, rows: 9, style: 'corral', layout: 'rot180', needs: [18, 68, 68, 18], budgetSec: 240, perPuzzleMs: 15000 },
+    { group: 'corral-bonus', pool: 'corral_sym_mirror_9x9', cols: 9, rows: 9, style: 'corral', layout: 'mirror', needs: [18, 68, 68, 18], budgetSec: 240, perPuzzleMs: 15000 },
+    { group: 'corral-bonus', pool: 'corral_sym_transpose_9x9', cols: 9, rows: 9, style: 'corral', layout: 'transpose', needs: [18, 68, 68, 18], budgetSec: 240, perPuzzleMs: 15000 },
   ],
 });
 

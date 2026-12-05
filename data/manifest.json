@@ -1628,16 +1628,6 @@
       "blurb": "Mirror, diagonal, and 180° symmetric Castle Wall tiles, arrows, and loops."
     },
     {
-      "id": "castle-swiss-10x10",
-      "name": "Castle Wall — Swiss cheese",
-      "label": "🧀 Swiss cheese (10×10)",
-      "file": "data/castle-swiss-10x10.csv",
-      "count": 24,
-      "group": "Castle Wall",
-      "sub": "Bonus",
-      "blurb": "Castle Wall on boards punched with random interior holes — each hole is entirely Inside or Outside (24-puzzle tasting book)."
-    },
-    {
       "id": "corral-7x7-beginner",
       "name": "Corral 7×7 Beginner",
       "label": "Beginner",
@@ -1854,34 +1844,24 @@
       "blurb": "Every Corral clue is mystery Gray — deduce which numbers lie inside vs. outside the loop."
     },
     {
-      "id": "corral-swiss-10x10",
-      "name": "Corral — Swiss cheese",
-      "label": "🧀 Swiss cheese (10×10)",
-      "file": "data/corral-swiss-10x10.csv",
-      "count": 24,
-      "group": "Corral",
-      "sub": "Bonus",
-      "blurb": "Corral on boards punched with random interior holes — each hole is entirely Inside or Outside (24-puzzle tasting book)."
-    },
-    {
       "id": "corral-sky-6x18",
       "name": "Corral — Skyscraper",
       "label": "🏙️ Skyscraper (6×18)",
       "file": "data/corral-sky-6x18.csv",
-      "count": 24,
+      "count": 500,
       "group": "Corral",
       "sub": "Bonus",
-      "blurb": "Tall, narrow Corral towers with sweeping vertical sightlines (24-puzzle tasting book)."
+      "blurb": "Tall, narrow Corral towers with sweeping vertical sightlines."
     },
     {
       "id": "corral-sym-9x9",
       "name": "Corral — Symmetry",
       "label": "🪞 Symmetry (9×9)",
       "file": "data/corral-sym-9x9.csv",
-      "count": 24,
+      "count": 500,
       "group": "Corral",
       "sub": "Bonus",
-      "blurb": "Mirror, diagonal, and 180° symmetric Corral clues and loops (24-puzzle tasting book)."
+      "blurb": "Mirror, diagonal, and 180° symmetric Corral clues and loops."
     },
     {
       "id": "hybrid-masyu-simple",
