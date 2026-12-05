@@ -65,6 +65,7 @@ import { midloopVariant } from './midloop.js';
 import { slitherlinkVariant } from './slitherlink.js';
 import { inoutVariant } from './inout.js';
 import { myopiaVariant } from './myopia.js';
+import { creekVariant } from './creek.js';
 
 export const VARIANTS = Object.freeze([
   corralVariant,
@@ -73,6 +74,7 @@ export const VARIANTS = Object.freeze([
   slitherlinkVariant,
   inoutVariant,
   myopiaVariant,
+  creekVariant,
 ]);
 
 /** Canonical CSV / symmetryKey / RULES registration order (preserves exact hashes & rule tie-breaks). */
@@ -83,6 +85,7 @@ export const VARIANTS_CANONICAL = Object.freeze([
   corralVariant,
   inoutVariant,
   myopiaVariant,
+  creekVariant,
 ]);
 
 /** Return the ordered list of variant descriptors active on puzzle `P`. */

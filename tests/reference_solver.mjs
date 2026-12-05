@@ -17,7 +17,7 @@ function isTurn(a, b, c, cols) {
  * Enumerates every undirected simple cycle on the grid and checks all active clue rules directly on the cycle's vertices.
  */
 export function referenceCount(p) {
-  const { rows, cols, clues = [], slither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], fullBoard = false, givens = [], voids = [] } = p;
+  const { rows, cols, clues = [], slither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], creek = [], fullBoard = false, givens = [], voids = [] } = p;
   const N = rows * cols;
   const voidSet = new Set([...voids.map((v) => v.r * cols + v.c), ...castle.map((cw) => cw.r * cols + cw.c)]);
   const activeCount = N - voidSet.size;
@@ -79,7 +79,7 @@ export function referenceCount(p) {
     for (const mi of midVerts) if (!visited[mi]) return false;
     // Must include every required given edge (and Mid-loop edge dot)
     let cycEdges = null;
-    if (reqEdges.size > 0 || slither.length > 0 || castle.length > 0 || corral.length > 0 || inout.length > 0 || myopia.length > 0) {
+    if (reqEdges.size > 0 || slither.length > 0 || castle.length > 0 || corral.length > 0 || inout.length > 0 || myopia.length > 0 || creek.length > 0) {
       cycEdges = new Set();
       for (let k = 0; k < L; k++) cycEdges.add(edgeKey(path[k], path[(k + 1) % L]));
       if (reqEdges.size > 0) {
@@ -191,6 +191,24 @@ export function referenceCount(p) {
         }
         const inside = (crossings & 1) === 1;
         if ((io.side === 'I') !== inside) return false;
+      }
+    }
+    // Check Modified Creek vertex clues independently via Jordan-curve ray-casting on touching faces
+    if (creek.length > 0) {
+      const fr = rows - 1, fc = cols - 1;
+      for (const ck of creek) {
+        let out = 0;
+        for (const [dr, dc] of [[-1, -1], [-1, 0], [0, 0], [0, -1]]) {
+          const rr = ck.r + dr, cc = ck.c + dc;
+          if (rr < 0 || rr >= fr || cc < 0 || cc >= fc) continue;
+          let crossings = 0;
+          for (let k = cc + 1; k < cols; k++) {
+            if (cycEdges.has(edgeKey(rr * cols + k, (rr + 1) * cols + k))) crossings++;
+          }
+          const inside = (crossings & 1) === 1;
+          if (!inside) out++;
+        }
+        if (out !== ck.n) return false;
       }
     }
     // Check Myopia arrow clues independently by scanning orthogonal rays for closest loop segment

@@ -224,6 +224,23 @@ export function buildFaceParity(P, st, { buildGraph = true, useClues = true, use
     }
   }
 
+  // 0d. Modified Creek vertex clues: 0/4 anchor touching faces, 2 links opposite diagonal faces
+  if (P.hasCreek && !P.creekImpossible) {
+    for (let k = 0; k < P.creek.length; k++) {
+      const ck = P.creek[k];
+      const faces = ck.faces;
+      if (faces.length === 4 && ck.n === 2) {
+        link(canonFace(faces[0]), canonFace(faces[2]), 1, buildGraph ? { kind: 'creekDiag', cell: ck.i } : null);
+        link(canonFace(faces[1]), canonFace(faces[3]), 1, buildGraph ? { kind: 'creekDiag', cell: ck.i } : null);
+      } else if (ck.n === 0 || ck.n === faces.length) {
+        const side = ck.n === 0 ? 1 : 0;
+        for (let j = 0; j < faces.length; j++) {
+          link(EXT, canonFace(faces[j]), side, buildGraph ? { kind: 'creekAnchor', cell: ck.i, n: ck.n } : null);
+        }
+      }
+    }
+  }
+
   // 1. Known loop segments (E_ON -> opposite) and crosses (E_OFF -> same)
   const dual = getDualEdges(P);
   const { ex, fa, fb, n: nDual } = dual;

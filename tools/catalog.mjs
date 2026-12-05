@@ -169,6 +169,7 @@ export const MANIFEST_META = {
       subs: {
         'Masyu Ratio Tasting': { icon: '⚪⚫', blurb: 'White-heavy, Balanced, and Black-heavy 12×12 Masyu tasting books.' },
         'Slitherlink + Masyu Ratio Tasting': { icon: '🔢⚪', blurb: 'Slitherlink-heavy, Balanced, and Masyu-heavy 8×8 hybrid tasting books.' },
+        'Modified Creek': { icon: '🔢', blurb: 'Vertex 0–4 Outside-square count tasting book.' },
       },
     },
   ],
@@ -1081,3 +1082,15 @@ for (const [id, name, label, blurb, cfg] of [
     pools: [{ ...cfg, needs: [5, 9, 9, 5] }],
   });
 }
+
+// ---- Labs: Modified Creek tasting book (24 puzzles: 4/8/8/4)
+addMultiTierBook({
+  id: 'creek-8x8-tasting',
+  name: 'Modified Creek · Tasting',
+  label: '🔢 Modified Creek (8×8)',
+  group: 'Labs',
+  sub: 'Modified Creek',
+  tiers: '4,8,8,4',
+  blurb: 'Each vertex number (0–4) counts how many touching squares lie Outside the single closed loop. Diagonal checkerboards are impossible, so 0/4 stay unvisited, 1/3 are turns, and 2 goes straight.',
+  pools: [{ group: 'creek-taste', pool: 'creek_8x8', cols: 8, rows: 8, style: 'creek', needs: [5, 9, 9, 5], budgetSec: 90, perPuzzleMs: 12000 }],
+});

@@ -11,8 +11,8 @@ import { explainStep } from '../js/explain.js';
 const root = fileURLToPath(new URL('..', import.meta.url));
 
 test('VARIANTS registry has complete, unique descriptors in priority and canonical order', () => {
-  assert.deepEqual(VARIANTS.map((v) => v.id), ['corral', 'castlewall', 'midloop', 'slitherlink', 'inout', 'myopia']);
-  assert.deepEqual(VARIANTS_CANONICAL.map((v) => v.id), ['slitherlink', 'midloop', 'castlewall', 'corral', 'inout', 'myopia']);
+  assert.deepEqual(VARIANTS.map((v) => v.id), ['corral', 'castlewall', 'midloop', 'slitherlink', 'inout', 'myopia', 'creek']);
+  assert.deepEqual(VARIANTS_CANONICAL.map((v) => v.id), ['slitherlink', 'midloop', 'castlewall', 'corral', 'inout', 'myopia', 'creek']);
 
   const seenState = new Set();
   const seenCard = new Set();
@@ -90,6 +90,7 @@ test('buildHelpModel locks cards, controls, guideHref priority, and intro clause
     'help-card-corral': false,
     'help-card-inout': false,
     'help-card-myopia': false,
+    'help-card-creek': false,
     'help-card-gray': false,
     'help-card-full': false,
     'help-card-voids': false,
@@ -112,6 +113,7 @@ test('buildHelpModel locks cards, controls, guideHref priority, and intro clause
         raw.corral && raw.corral.length ? 'K' : '-',
         raw.inout && raw.inout.length ? 'I' : '-',
         raw.myopia && raw.myopia.length ? 'A' : '-',
+        raw.creek && raw.creek.length ? 'Q' : '-',
         raw.fullBoard ? 'F' : '-',
         raw.givens && raw.givens.some((g) => g.v === 1) ? 'L' : '-',
         raw.givens && raw.givens.some((g) => g.v === 0) ? 'X' : '-',
@@ -140,6 +142,7 @@ test('buildHelpModel locks cards, controls, guideHref priority, and intro clause
     assert.equal(m.cards['help-card-corral'], Boolean(P.hasCorral), `${key} corral card`);
     assert.equal(m.cards['help-card-inout'], Boolean(P.hasInout), `${key} inout card`);
     assert.equal(m.cards['help-card-myopia'], Boolean(P.hasMyopia), `${key} myopia card`);
+    assert.equal(m.cards['help-card-creek'], Boolean(P.hasCreek), `${key} creek card`);
     assert.equal(m.cards['help-card-gray'], hasGray, `${key} gray card`);
     assert.equal(m.cards['help-card-full'], isFull, `${key} full card`);
     assert.equal(m.cards['help-card-voids'], hasPlainVoids, `${key} voids card`);
@@ -155,6 +158,7 @@ test('buildHelpModel locks cards, controls, guideHref priority, and intro clause
       : P.hasSlither ? '#variant-slitherlink'
       : P.hasInout ? '#variant-full'
       : P.hasMyopia ? '#variant-myopia'
+      : P.hasCreek ? '#variant-creek'
       : hasGray ? '#variant-gray'
       : isFull ? '#variant-full'
       : hasPlainVoids ? '#variant-swiss'
