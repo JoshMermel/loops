@@ -33,6 +33,14 @@ export const SIZES = {
 };
 export const PAGE = { w: 186, h: 252, head: 14, caption: 8.5, colGap: 5, rowGap: 6 };
 export const RULES_BANNER_MM = 22;
+
+export function rulesBannerMm(puzzles) {
+  const { items } = printRulesModel(puzzles);
+  const cards = items.filter((it) => it.cardId).length;
+  if (!cards) return RULES_BANNER_MM;
+  const rows = Math.ceil(cards / 3);
+  return 10 + rows * 28;
+}
 const SVG_PAD = 0.55;
 const CAPTION_CHAR_MM = 2.0;
 
@@ -65,7 +73,7 @@ export function planPrint({ puzzles, ids, keyIds = [], size = 'comfortable', inc
   const { puzzle: puzzleMm, answer: answerMm } = SIZES[size] ?? SIZES.comfortable;
   const selected = ids.map((id) => puzzles[id - 1]);
   const puzzleLayout = layoutFor(selected, puzzleMm);
-  const page1Layout = includeRules ? layoutFor(selected, puzzleMm, false, RULES_BANNER_MM) : puzzleLayout;
+  const page1Layout = includeRules ? layoutFor(selected, puzzleMm, false, rulesBannerMm(selected)) : puzzleLayout;
   const keyLayout = keyIds.length ? layoutFor(keyIds.map((id) => puzzles[id - 1]), answerMm, true) : null;
   const puzzlePages = ids.length <= page1Layout.perPage
     ? (ids.length ? 1 : 0)
@@ -137,35 +145,36 @@ export function printRulesModel(puzzles) {
 
   const icon = (body) => `<svg class="print-rule-icon" viewBox="0 0 16 16" aria-hidden="true">${body}</svg>`;
   const items = [];
-  if (hasWhite) items.push({ id: 'white', icon: icon('<circle cx="8" cy="8" r="5.5" fill="#fff" stroke="#111" stroke-width="1.6"/>'), text: 'Go straight; turn before or after' });
-  if (hasBlack) items.push({ id: 'black', icon: icon('<circle cx="8" cy="8" r="5.5" fill="#111"/>'), text: 'Turn 90°; go straight both ways' });
-  if (hasGray) items.push({ id: 'gray', icon: icon('<circle cx="8" cy="8" r="5.5" fill="#999" stroke="#111" stroke-width="1.2"/>'), text: 'Acts as white or black' });
-  if (hasSlither) items.push({ id: 'slither', icon: icon('<rect x="2" y="2" width="12" height="12" fill="#fff" stroke="#8c8c8c" stroke-width="1"/><text x="8" y="8.4" font-size="9.5" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="central">2</text>'), text: 'Loop edges on this square' });
-  if (hasMidloop) items.push({ id: 'midloop', icon: icon('<circle cx="8" cy="8" r="3.4" fill="#fff" stroke="#111" stroke-width="1.8"/>'), text: 'Midpoint of a straight loop segment' });
+  if (hasWhite) items.push({ id: 'white', cardId: 'help-card-white', icon: icon('<circle cx="8" cy="8" r="5.5" fill="#fff" stroke="#111" stroke-width="1.6"/>'), text: 'Go straight; turn before or after' });
+  if (hasBlack) items.push({ id: 'black', cardId: 'help-card-black', icon: icon('<circle cx="8" cy="8" r="5.5" fill="#111"/>'), text: 'Turn 90°; go straight both ways' });
+  if (hasGray) items.push({ id: 'gray', cardId: 'help-card-gray', icon: icon('<circle cx="8" cy="8" r="5.5" fill="#999" stroke="#111" stroke-width="1.2"/>'), text: 'Acts as white or black' });
+  if (hasSlither) items.push({ id: 'slither', cardId: 'help-card-slither', icon: icon('<rect x="2" y="2" width="12" height="12" fill="#fff" stroke="#8c8c8c" stroke-width="1"/><text x="8" y="8.4" font-size="9.5" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="central">2</text>'), text: 'Loop edges on this square' });
+  if (hasMidloop) items.push({ id: 'midloop', cardId: 'help-card-midloop', icon: icon('<circle cx="8" cy="8" r="3.4" fill="#fff" stroke="#111" stroke-width="1.8"/>'), text: 'Midpoint of a straight loop segment' });
   if (hasCastle) {
     const parts = [];
     if (hasCastleW) parts.push('white = Inside');
     if (hasCastleB) parts.push('black = Outside');
     if (hasCastleG) parts.push('gray = either');
     const arrowTxt = hasCastleArrow ? '; arrow = wall units in ray' : '';
-    items.push({ id: 'castle', icon: icon('<rect x="1.5" y="1.5" width="13" height="13" rx="2" fill="#111"/><text x="8" y="8.3" font-size="7.5" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central">2→</text>'), text: `Castle (${parts.join(', ')}${arrowTxt})` });
+    items.push({ id: 'castle', cardId: 'help-card-castle', icon: icon('<rect x="1.5" y="1.5" width="13" height="13" rx="2" fill="#111"/><text x="8" y="8.3" font-size="7.5" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central">2→</text>'), text: `Castle (${parts.join(', ')}${arrowTxt})` });
   }
   if (hasCorral) {
     const sideParts = [];
-    if (hasCorralIn) sideParts.push('white = Inside');
-    if (hasCorralOut) sideParts.push('dark = Outside');
-    if (hasCorralGray) sideParts.push('gray = either');
-    items.push({ id: 'corral', icon: icon('<circle cx="8" cy="8" r="6" fill="#fff" stroke="#111" stroke-width="1.2"/><text x="8" y="8.4" font-size="8.5" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="central">5</text>'), text: `Corral (${sideParts.join(', ')}): visible same-side squares` });
+    const figIds = [];
+    if (hasCorralIn) { sideParts.push('white = Inside'); figIds.push('help-corral-fig-in', 'help-corral-fig-bad'); }
+    if (hasCorralOut) { sideParts.push('dark = Outside'); figIds.push('help-corral-fig-out'); }
+    if (hasCorralGray) { sideParts.push('gray = either'); figIds.push('help-corral-fig-gray'); }
+    items.push({ id: 'corral', cardId: 'help-card-corral', figIds, icon: icon('<circle cx="8" cy="8" r="6" fill="#fff" stroke="#111" stroke-width="1.2"/><text x="8" y="8.4" font-size="8.5" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="central">5</text>'), text: `Corral (${sideParts.join(', ')}): visible same-side squares` });
   }
   if (hasInoutI || hasInoutO) {
     const ioTxt = hasInoutI && hasInoutO ? 'IN = Inside, OUT = Outside' : hasInoutI ? 'IN = Inside' : 'OUT = Outside';
-    items.push({ id: 'inout', icon: icon('<rect x="2" y="2" width="12" height="12" fill="#e5e5e5" stroke="#8c8c8c" stroke-width="1"/><text x="8" y="8.4" font-size="5.5" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="central">IN</text>'), text: ioTxt });
+    items.push({ id: 'inout', cardId: 'help-card-inout', icon: icon('<rect x="2" y="2" width="12" height="12" fill="#e5e5e5" stroke="#8c8c8c" stroke-width="1"/><text x="8" y="8.4" font-size="5.5" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="central">IN</text>'), text: ioTxt });
   }
-  if (hasMyopia) items.push({ id: 'myopia', icon: icon('<circle cx="8" cy="8" r="1.4" fill="#111"/><path d="M8 7V2.5M6.3 4.3L8 2.5L9.7 4.3M9 8H13.5M11.7 6.3L13.5 8L11.7 9.7" fill="none" stroke="#111" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'), text: 'Points in all nearest loop direction(s)' });
-  if (hasFull) items.push({ id: 'full', icon: icon('<circle cx="8" cy="8" r="2.2" fill="#555"/>'), text: 'Loop must visit every dot' });
-  if (hasGivensOn) items.push({ id: 'givenOn', icon: icon('<line x1="2" y1="8" x2="14" y2="8" stroke="#111" stroke-width="2.4" stroke-linecap="round"/>'), text: 'Pre-drawn loop edge' });
-  if (hasGivensOff) items.push({ id: 'givenOff', icon: icon('<line x1="5" y1="5" x2="11" y2="11" stroke="#555" stroke-width="1.6"/><line x1="11" y1="5" x2="5" y2="11" stroke="#555" stroke-width="1.6"/>'), text: 'Forbidden edge' });
-  if (hasPlainVoids) items.push({ id: 'void', icon: icon('<rect x="2" y="2" width="12" height="12" fill="#e2e2e2" stroke="#777" stroke-width="1.2"/>'), text: 'Void (no edges)' });
+  if (hasMyopia) items.push({ id: 'myopia', cardId: 'help-card-myopia', icon: icon('<circle cx="8" cy="8" r="1.4" fill="#111"/><path d="M8 7V2.5M6.3 4.3L8 2.5L9.7 4.3M9 8H13.5M11.7 6.3L13.5 8L11.7 9.7" fill="none" stroke="#111" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'), text: 'Points in all nearest loop direction(s)' });
+  if (hasFull) items.push({ id: 'full', cardId: 'help-card-full', showGiven: hasGivensOn, showWall: hasGivensOff, icon: icon('<circle cx="8" cy="8" r="2.2" fill="#555"/>'), text: 'Loop must visit every dot' });
+  if (hasGivensOn && !hasFull) items.push({ id: 'givenOn', icon: icon('<line x1="2" y1="8" x2="14" y2="8" stroke="#111" stroke-width="2.4" stroke-linecap="round"/>'), text: 'Pre-drawn loop edge' });
+  if (hasGivensOff && !hasFull) items.push({ id: 'givenOff', icon: icon('<line x1="5" y1="5" x2="11" y2="11" stroke="#555" stroke-width="1.6"/><line x1="11" y1="5" x2="5" y2="11" stroke="#555" stroke-width="1.6"/>'), text: 'Forbidden edge' });
+  if (hasPlainVoids) items.push({ id: 'void', cardId: 'help-card-voids', icon: icon('<rect x="2" y="2" width="12" height="12" fill="#e2e2e2" stroke="#777" stroke-width="1.2"/>'), text: 'Void (no edges)' });
 
   const clauses = [];
   if (hasWhite || hasBlack || hasGray) clauses.push('visiting every circle');
@@ -180,6 +189,47 @@ export function printRulesHtml(puzzles) {
   const { goal, items } = printRulesModel(puzzles);
   const legend = items.map((it) => `<span class="print-rule-item">${it.icon}<span>${it.text}</span></span>`).join('');
   return `<div class="print-rules"><div class="print-rules-goal">${goal}</div>${legend ? `<div class="print-rules-legend">${legend}</div>` : ''}</div>`;
+}
+
+function buildPrintRulesEl(puzzles) {
+  const { goal, items } = printRulesModel(puzzles);
+  const wrap = div('print-rules');
+  div('print-rules-goal', wrap, goal);
+  const cardsEl = div('print-rules-cards');
+  const chipsEl = div('print-rules-legend');
+
+  for (const it of items) {
+    const srcCard = it.cardId ? document.getElementById(it.cardId) : null;
+    if (!srcCard) {
+      const chip = document.createElement('span');
+      chip.className = 'print-rule-item';
+      chip.innerHTML = `${it.icon}<span>${it.text}</span>`;
+      chipsEl.appendChild(chip);
+      continue;
+    }
+    const card = div('print-rule-card', cardsEl);
+    const title = srcCard.querySelector('.help-rule-title')?.textContent?.trim();
+    if (title) div('print-rule-card-title', card, title);
+    const diags = div('print-rule-card-diags', card);
+    const srcFigs = it.figIds
+      ? it.figIds.map((fid) => document.getElementById(fid)).filter(Boolean)
+      : [...srcCard.querySelectorAll('.help-fig')];
+    for (const srcFig of srcFigs) {
+      const fig = srcFig.cloneNode(true);
+      fig.removeAttribute('id');
+      fig.removeAttribute('hidden');
+      if (it.id === 'full') {
+        const svg = fig.querySelector('svg');
+        svg?.querySelector('.hr-given')?.toggleAttribute('hidden', !it.showGiven);
+        svg?.querySelector('.hr-wall')?.toggleAttribute('hidden', !it.showWall);
+      }
+      fig.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
+      diags.appendChild(fig);
+    }
+  }
+  if (cardsEl.childElementCount) wrap.appendChild(cardsEl);
+  if (chipsEl.childElementCount) wrap.appendChild(chipsEl);
+  return wrap;
 }
 
 /** Fixed black-and-white single-loop board SVG (intersection-grid, 1 unit per step). Optional `sol` draws the loop. */
@@ -277,7 +327,8 @@ export function buildPrintRoot({ book, puzzles, ids, size = 'comfortable', inclu
   root.textContent = '';
 
   const link = (text, cls) => { const a = document.createElement('a'); a.href = SITE_URL; a.textContent = text; a.className = cls; return a; };
-  const rulesBannerHtml = includeRules ? printRulesHtml(ids.map((id) => puzzles[id - 1])) : '';
+  const selectedPuzzles = ids.map((id) => puzzles[id - 1]);
+  const rulesBannerEl = includeRules ? buildPrintRulesEl(selectedPuzzles) : null;
   const addPages = (list, layout, withSolution, heading, firstLayout = layout) => {
     for (let i = 0, pageIdx = 0; i < list.length; pageIdx++) {
       const curLayout = pageIdx === 0 ? firstLayout : layout;
@@ -287,8 +338,8 @@ export function buildPrintRoot({ book, puzzles, ids, size = 'comfortable', inclu
       div('print-brand', head).append(link('Loops', 'print-name'));
       head.append(link(SITE_TEXT, 'print-url'));
       div('print-book', head, `${book.title}${heading ? ` · ${heading}` : ''}`);
-      if (!withSolution && pageIdx === 0 && rulesBannerHtml) {
-        page.insertAdjacentHTML('beforeend', rulesBannerHtml);
+      if (!withSolution && pageIdx === 0 && rulesBannerEl) {
+        page.appendChild(rulesBannerEl);
       }
       const slice = list.slice(i, i + k);
       i += k;
