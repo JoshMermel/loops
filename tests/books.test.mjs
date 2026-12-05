@@ -225,7 +225,7 @@ test('orderUnitsByMix, mixRatioOf, pickStratifiedMix, and targetMix across gener
   assert.equal(ordered[0], 'A');
   assert.equal(ordered[ordered.length - 1], 'C');
 
-  // 2. mixRatioOf & pickStratifiedMix keep balanced 25/50/25 representation across ratio buckets
+  // 2. mixRatioOf & pickStratifiedMix keep balanced 15/70/15 representation across ratio buckets
   const fakePool = [
     ...Array.from({ length: 10 }, (_, i) => ({ score: 10 + i, clues: Array(8).fill({ t: 'W' }).concat(Array(2).fill({ t: 'B' })) })), // 0.80
     ...Array.from({ length: 20 }, (_, i) => ({ score: 20 + i, clues: Array(5).fill({ t: 'W' }).concat(Array(5).fill({ t: 'B' })) })), // 0.50
@@ -237,7 +237,7 @@ test('orderUnitsByMix, mixRatioOf, pickStratifiedMix, and targetMix across gener
   const low = picked.filter((p) => mixRatioOf(p) < 0.42).length;
   const mid = picked.filter((p) => mixRatioOf(p) >= 0.42 && mixRatioOf(p) <= 0.58).length;
   const high = picked.filter((p) => mixRatioOf(p) > 0.58).length;
-  assert.deepEqual([low, mid, high], [3, 6, 3]);
+  assert.deepEqual([low, mid, high], [2, 8, 2]);
 
   // 3. Smoke-test targetMix on all newly wired generators
   const cases = [

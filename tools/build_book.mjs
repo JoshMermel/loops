@@ -79,7 +79,7 @@ export function mixRatioOf(p) {
   return 0.5;
 }
 
-/** Pick `n` items from `list` while targeting a 25% / 50% / 25% spread across low / mid / high ratio buckets. */
+/** Pick `n` items from `list` while targeting a 15% / 70% / 15% spread across low / mid / high ratio buckets. */
 export function pickStratifiedMix(list, n) {
   if (n <= 0) return [];
   if (list.length <= n) return list.slice();
@@ -90,7 +90,7 @@ export function pickStratifiedMix(list, n) {
   }
   const nonEmpty = buckets.filter((b) => b.length > 0).length;
   if (nonEmpty < 2) return pickEvenly(list, n);
-  const targets = [Math.round(n * 0.25), n - 2 * Math.round(n * 0.25), Math.round(n * 0.25)];
+  const targets = [Math.round(n * 0.15), n - 2 * Math.round(n * 0.15), Math.round(n * 0.15)];
   const alloc = [0, 0, 0];
   let rem = n;
   for (let i = 0; i < 3; i++) {

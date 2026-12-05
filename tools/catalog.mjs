@@ -231,9 +231,9 @@ function addIntroBook({ id, name, label, blurb, limit = 100, pools }) {
 const hybridPalette = (a, b, hi = 0.72) => {
   const lo = +(1 - hi).toFixed(2);
   return [
-    { mix: { [a]: hi, [b]: lo }, weight: 1 },
-    { mix: { [a]: 0.5, [b]: 0.5 }, weight: 2 },
-    { mix: { [a]: lo, [b]: hi }, weight: 1 },
+    { mix: { [a]: hi, [b]: lo }, weight: 3 },
+    { mix: { [a]: 0.5, [b]: 0.5 }, weight: 14 },
+    { mix: { [a]: lo, [b]: hi }, weight: 3 },
   ];
 };
 const PAL_MASYU_WB = hybridPalette('W', 'B', 0.72);
@@ -446,8 +446,8 @@ addClassicFamily({
     { slug: '8x8', dimLabel: '8×8', pool: 'balanced_8x8', cols: 8, rows: 8, bands: [235, 215, 270, 265, 420, 420, 900], fillGroup: 'core', mixPalette: PAL_MASYU_WB, stratifyMix: true, budgetSec: 360, perPuzzleMs: 12000 },
     { slug: '12x12', dimLabel: '12×12', pool: 'balanced_12x12', cols: 12, rows: 12, bands: [535, 495, 585, 575, 820, 820, 1700], fillGroup: 'core', mixPalette: PAL_MASYU_WB, stratifyMix: true, budgetSec: 600, perPuzzleMs: 25000 },
     { slug: '16x16', dimLabel: '16×16', pool: 'balanced_16x16', cols: 16, rows: 16, bands: [950, 870, 1050, 990, 1450, 1350, 3000], fillGroup: 'giants', mixPalette: PAL_MASYU_WB, stratifyMix: true, budgetSec: 900, perPuzzleMs: 30000 },
-    { slug: '12x20', dimLabel: '12×20', pool: 'balanced_12x20', cols: 12, rows: 20, bands: [890, 815, 980, 940, 1350, 1240, 2800], fillGroup: 'giants', budgetSec: 900, perPuzzleMs: 35000 },
-    { slug: '16x24', dimLabel: '16×24', pool: 'balanced_16x24', cols: 16, rows: 24, bands: [1420, 1310, 1550, 1480, 2150, 2050, 3900], fillGroup: 'giants', budgetSec: 900, perPuzzleMs: 30000 },
+    { slug: '12x20', dimLabel: '12×20', pool: 'balanced_12x20', cols: 12, rows: 20, bands: [890, 815, 980, 940, 1350, 1240, 2800], fillGroup: 'giants', mixPalette: PAL_MASYU_WB, stratifyMix: true, budgetSec: 900, perPuzzleMs: 35000 },
+    { slug: '16x24', dimLabel: '16×24', pool: 'balanced_16x24', cols: 16, rows: 24, bands: [1420, 1310, 1550, 1480, 2150, 2050, 3900], fillGroup: 'giants', mixPalette: PAL_MASYU_WB, stratifyMix: true, budgetSec: 900, perPuzzleMs: 30000 },
   ],
 });
 
