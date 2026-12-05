@@ -307,7 +307,7 @@ function addClassicFamily({
 function addMultiTierBook({
   id, name, label, group, sub, blurb,
   tiers = '50,200,200,50', bands, expertPlus, bonusPools, expertPlusPools,
-  balanceGroups, interleaveGroups, maxRun,
+  balanceGroups, interleaveGroups, maxRun, stratifyMix,
   pools,
 }) {
   const tierBands = bandsString(bands);
@@ -327,6 +327,7 @@ function addMultiTierBook({
     ...(balanceGroups ? { balanceGroups } : {}),
     ...(interleaveGroups ? { interleaveGroups } : {}),
     ...(maxRun ? { maxRun } : {}),
+    ...(stratifyMix ? { stratifyMix } : {}),
     blurb,
   });
   for (const p of pools) {
@@ -909,6 +910,20 @@ for (const [id, name, label, blurb, pool, style, budgetSec] of [
 
 // ============================================================ Hybrids (27 books)
 
+const hybridPalette = (a, b, hi = 0.72) => {
+  const lo = +(1 - hi).toFixed(2);
+  return [
+    { mix: { [a]: hi, [b]: lo }, weight: 1 },
+    { mix: { [a]: 0.5, [b]: 0.5 }, weight: 2 },
+    { mix: { [a]: lo, [b]: hi }, weight: 1 },
+  ];
+};
+const PAL_SLITHER = hybridPalette('S', 'C', 0.72);
+const PAL_MIDLOOP = hybridPalette('D', 'Sec', 0.72);
+const PAL_CASTLE = hybridPalette('Cw', 'Sec', 0.70);
+const PAL_CORRAL = hybridPalette('Kr', 'Sec', 0.70);
+const PAL_MYOPIA = hybridPalette('My', 'Sec', 0.72);
+
 const HYBRIDS = [
   ['hybrid-masyu-simple', 'Masyu + Simple Loop', '⚪🔁 Classic (8×8)', 'Masyu + Simple Loop',
     'Sparse Masyu circles where visiting every dot is required to find the unique loop.',
@@ -918,10 +933,10 @@ const HYBRIDS = [
     { group: 'gray-hybrid-token', pool: 'hybrid_gray_full_8x8', cols: 8, rows: 8, style: 'full-gray', budgetSec: 360, perPuzzleMs: 15000 }],
   ['hybrid-slither-masyu', 'Slitherlink + Masyu', '🔢⚪ Classic (8×8)', 'Slitherlink + Masyu',
     'Numbered squares and Masyu circles share one single loop — every puzzle genuinely requires both.',
-    { group: 'slither', pool: 'hybrid_slither_masyu_8x8', cols: 8, rows: 8, style: 'slither-masyu', budgetSec: 300, perPuzzleMs: 15000 }],
+    { group: 'slither', pool: 'hybrid_slither_masyu_8x8', cols: 8, rows: 8, style: 'slither-masyu', mixPalette: PAL_SLITHER, stratifyMix: true, budgetSec: 300, perPuzzleMs: 15000 }],
   ['hybrid-slither-gray', 'Slitherlink + Gray dots', '🔢🔘 Gray dots (8×8)', 'Slitherlink + Masyu',
     'Slitherlink numbers paired with mystery gray circles — deduce white vs. black as you go.',
-    { group: 'slither-hybrid-grow', pool: 'hybrid_slither_gray_8x8', cols: 8, rows: 8, style: 'slither-gray', budgetSec: 360, perPuzzleMs: 15000 }],
+    { group: 'slither-hybrid-grow', pool: 'hybrid_slither_gray_8x8', cols: 8, rows: 8, style: 'slither-gray', mixPalette: PAL_SLITHER, stratifyMix: true, budgetSec: 360, perPuzzleMs: 15000 }],
   ['hybrid-slither-simple', 'Slitherlink + Simple Loop', '🔢🔁 Classic (8×8)', 'Slitherlink + Simple Loop',
     'Slitherlink numbers on a Simple Loop that visits every single dot.',
     { group: 'slither', pool: 'hybrid_slither_full_8x8', cols: 8, rows: 8, style: 'slither-full', budgetSec: 300, perPuzzleMs: 15000 }],
@@ -933,49 +948,49 @@ const HYBRIDS = [
     { group: 'slither-hybrid-grow', pool: 'hybrid_slither3_full_8x8', cols: 8, rows: 8, style: 'slither-all3-full', budgetSec: 360, perPuzzleMs: 15000 }],
   ['hybrid-midloop-masyu', 'Mid-loop + Masyu', '🎯⚪ Classic (8×8)', 'Mid-loop + Masyu',
     'Teal midpoint dots and Masyu circles share one single loop — every puzzle genuinely requires both.',
-    { group: 'midloop', pool: 'hybrid_midloop_masyu_8x8', cols: 8, rows: 8, style: 'midloop-masyu', budgetSec: 360, perPuzzleMs: 15000 }],
+    { group: 'midloop', pool: 'hybrid_midloop_masyu_8x8', cols: 8, rows: 8, style: 'midloop-masyu', mixPalette: PAL_MIDLOOP, stratifyMix: true, budgetSec: 360, perPuzzleMs: 15000 }],
   ['hybrid-midloop-gray', 'Mid-loop + Gray dots', '🎯🔘 Gray dots (8×8)', 'Mid-loop + Masyu',
     'Teal midpoint dots paired with mystery gray circles — deduce white vs. black as you go.',
-    { group: 'gray-hybrid-token', pool: 'hybrid_midloop_gray_8x8', cols: 8, rows: 8, style: 'midloop-gray', budgetSec: 360, perPuzzleMs: 15000 }],
+    { group: 'gray-hybrid-token', pool: 'hybrid_midloop_gray_8x8', cols: 8, rows: 8, style: 'midloop-gray', mixPalette: PAL_MIDLOOP, stratifyMix: true, budgetSec: 360, perPuzzleMs: 15000 }],
   ['hybrid-midloop-slither', 'Mid-loop + Slitherlink', '🎯🔢 Classic (8×8)', 'Mid-loop + Slitherlink',
     'Teal midpoint dots and Slitherlink numbers share one single loop — every puzzle genuinely requires both.',
-    { group: 'midloop', pool: 'hybrid_midloop_slither_8x8', cols: 8, rows: 8, style: 'midloop-slither', budgetSec: 420, perPuzzleMs: 15000 }],
+    { group: 'midloop', pool: 'hybrid_midloop_slither_8x8', cols: 8, rows: 8, style: 'midloop-slither', mixPalette: PAL_MIDLOOP, stratifyMix: true, budgetSec: 420, perPuzzleMs: 15000 }],
   ['hybrid-midloop-slither2', 'Mid-loop + All 2s', '🎯2️⃣ All 2s (8×8)', 'Mid-loop + Slitherlink',
     'Teal midpoint dots paired with all-2s Slitherlink squares — every puzzle requires both.',
-    { group: 'slither-hybrid-grow', pool: 'hybrid_midloop_slither2_8x8', cols: 8, rows: 8, style: 'midloop-slither2', budgetSec: 420, perPuzzleMs: 15000 }],
+    { group: 'slither-hybrid-grow', pool: 'hybrid_midloop_slither2_8x8', cols: 8, rows: 8, style: 'midloop-slither2', mixPalette: PAL_MIDLOOP, stratifyMix: true, budgetSec: 420, perPuzzleMs: 15000 }],
   ['hybrid-midloop-simple', 'Mid-loop + Simple Loop', '🎯🔁 Classic (8×8)', 'Mid-loop + Simple Loop',
     'Teal midpoint dots on a Simple Loop that visits every single dot.',
     { group: 'midloop', pool: 'hybrid_midloop_full_8x8', cols: 8, rows: 8, style: 'midloop-full', budgetSec: 420, perPuzzleMs: 15000 }],
   ['hybrid-castle-masyu', 'Castle Wall + Masyu', '🏰⚪ Classic (8×8)', 'Castle Wall + Masyu',
     'Castle Wall blocks and arrows paired with Masyu circles — every puzzle requires both.',
-    { group: 'castle-hybrids', pool: 'hybrid_castle_masyu_8x8', cols: 8, rows: 8, style: 'castle-masyu', budgetSec: 360, perPuzzleMs: 15000 }],
+    { group: 'castle-hybrids', pool: 'hybrid_castle_masyu_8x8', cols: 8, rows: 8, style: 'castle-masyu', mixPalette: PAL_CASTLE, stratifyMix: true, budgetSec: 360, perPuzzleMs: 15000 }],
   ['hybrid-castle-gray', 'Castle Wall + Gray dots', '🏰🔘 All-gray (8×8)', 'Castle Wall + Masyu',
     'All-gray Castle Wall arrows paired with all-gray mystery Masyu circles — every wall and circle keeps its color secret.',
-    { group: 'gray-hybrid-token', pool: 'hybrid_castle_gray_8x8', cols: 8, rows: 8, style: 'castle-gray', budgetSec: 360, perPuzzleMs: 15000 }],
+    { group: 'gray-hybrid-token', pool: 'hybrid_castle_gray_8x8', cols: 8, rows: 8, style: 'castle-gray', mixPalette: PAL_CASTLE, stratifyMix: true, budgetSec: 360, perPuzzleMs: 15000 }],
   ['hybrid-castle-slither', 'Castle Wall + Slitherlink', '🏰🔢 Classic (8×8)', 'Castle Wall + Slitherlink',
     'Castle Wall blocks and arrows paired with numbered Slitherlink squares — every puzzle requires both.',
-    { group: 'castle-hybrids', pool: 'hybrid_castle_slither_8x8', cols: 8, rows: 8, style: 'castle-slither', budgetSec: 360, perPuzzleMs: 15000 }],
+    { group: 'castle-hybrids', pool: 'hybrid_castle_slither_8x8', cols: 8, rows: 8, style: 'castle-slither', mixPalette: PAL_CASTLE, stratifyMix: true, budgetSec: 360, perPuzzleMs: 15000 }],
   ['hybrid-castle-midloop', 'Castle Wall + Mid-loop', '🏰🎯 Classic (8×8)', 'Castle Wall + Mid-loop',
     'Castle Wall blocks and arrows paired with Mid-loop teal dots — every puzzle requires both.',
-    { group: 'castle-hybrids', pool: 'hybrid_castle_midloop_8x8', cols: 8, rows: 8, style: 'castle-midloop', budgetSec: 360, perPuzzleMs: 15000 }],
+    { group: 'castle-hybrids', pool: 'hybrid_castle_midloop_8x8', cols: 8, rows: 8, style: 'castle-midloop', mixPalette: PAL_CASTLE, stratifyMix: true, budgetSec: 360, perPuzzleMs: 15000 }],
   ['hybrid-castle-simple', 'Castle Wall + Simple Loop', '🏰🔁 Classic (8×8)', 'Castle Wall + Simple Loop',
     'Castle Wall blocks and arrows on a Simple Loop visiting every remaining dot.',
     { group: 'castle-hybrids', pool: 'hybrid_castle_full_8x8', cols: 8, rows: 8, style: 'castle-full', budgetSec: 360, perPuzzleMs: 15000 }],
   ['hybrid-corral-masyu', 'Corral + Masyu', '🐄⚪ Classic (8×8)', 'Corral + Masyu',
     'Circled Corral sightline numbers paired with Masyu circles — every puzzle requires both.',
-    { group: 'corral-hybrids', pool: 'hybrid_corral_masyu_8x8', cols: 8, rows: 8, style: 'corral-masyu', budgetSec: 420, perPuzzleMs: 15000 }],
+    { group: 'corral-hybrids', pool: 'hybrid_corral_masyu_8x8', cols: 8, rows: 8, style: 'corral-masyu', mixPalette: PAL_CORRAL, stratifyMix: true, budgetSec: 420, perPuzzleMs: 15000 }],
   ['hybrid-corral-gray', 'Corral + Gray dots', '🐄🔘 All-gray (8×8)', 'Corral + Masyu',
     'All-gray Corral sightline numbers paired with all-gray Masyu circles — deduce every side and color.',
     { group: 'corral-gray-taste', tiers: '4,8,8,4', needs: [5, 9, 9, 5], pool: 'hybrid_corral_gray_8x8', cols: 8, rows: 8, style: 'corral-gray-masyu', budgetSec: 180, perPuzzleMs: 15000 }],
   ['hybrid-corral-slither', 'Corral + Slitherlink', '🐄🔢 Classic (8×8)', 'Corral + Slitherlink',
     'Circled Corral sightline numbers paired with plain Slitherlink edge counts — every puzzle requires both.',
-    { group: 'corral-hybrids', pool: 'hybrid_corral_slither_8x8', cols: 8, rows: 8, style: 'corral-slither', budgetSec: 420, perPuzzleMs: 15000 }],
+    { group: 'corral-hybrids', pool: 'hybrid_corral_slither_8x8', cols: 8, rows: 8, style: 'corral-slither', mixPalette: PAL_CORRAL, stratifyMix: true, budgetSec: 420, perPuzzleMs: 15000 }],
   ['hybrid-corral-midloop', 'Corral + Mid-loop', '🐄🎯 Classic (8×8)', 'Corral + Mid-loop',
     'Circled Corral sightline numbers paired with teal Mid-loop dots — every puzzle requires both.',
-    { group: 'corral-hybrids', pool: 'hybrid_corral_midloop_8x8', cols: 8, rows: 8, style: 'corral-midloop', budgetSec: 420, perPuzzleMs: 15000 }],
+    { group: 'corral-hybrids', pool: 'hybrid_corral_midloop_8x8', cols: 8, rows: 8, style: 'corral-midloop', mixPalette: PAL_CORRAL, stratifyMix: true, budgetSec: 420, perPuzzleMs: 15000 }],
   ['hybrid-corral-castle', 'Corral + Castle Wall', '🐄🏰 Classic (8×8)', 'Corral + Castle Wall',
     'Circled Corral sightline numbers paired with Castle Wall blocks and arrows — every puzzle requires both.',
-    { group: 'corral-hybrids', pool: 'hybrid_corral_castle_8x8', cols: 8, rows: 8, style: 'corral-castle', budgetSec: 480, perPuzzleMs: 18000 }],
+    { group: 'corral-hybrids', pool: 'hybrid_corral_castle_8x8', cols: 8, rows: 8, style: 'corral-castle', mixPalette: PAL_CORRAL, stratifyMix: true, budgetSec: 480, perPuzzleMs: 18000 }],
   ['hybrid-castle-gray-corral', 'Gray Castle + Gray Corral', '🏰🐄 All-gray (8×8)', 'Corral + Castle Wall',
     'All-gray Castle Wall arrows paired with all-gray Corral numbers — every tile and clue keeps its side secret.',
     { group: 'corral-gray-taste', tiers: '4,8,8,4', needs: [5, 9, 9, 5], pool: 'hybrid_castle_gray_corral_8x8', cols: 8, rows: 8, style: 'corral-gray-castle', budgetSec: 240, perPuzzleMs: 18000 }],
@@ -987,26 +1002,26 @@ const HYBRIDS = [
     { group: 'corral-gray-taste', tiers: '4,8,8,4', needs: [5, 9, 9, 5], pool: 'hybrid_corral_gray_full_8x8', cols: 8, rows: 8, style: 'corral-gray-full', budgetSec: 180, perPuzzleMs: 15000 }],
   ['hybrid-myopia-masyu', 'Myopia + Masyu', '↔️⚪ Classic (8×8)', 'Myopia + Masyu',
     'Myopia closest-segment arrows paired with Masyu circles — every puzzle requires both.',
-    { group: 'myopia-hybrids', pool: 'hybrid_myopia_masyu_8x8', cols: 8, rows: 8, style: 'myopia-masyu', budgetSec: 360, perPuzzleMs: 15000 }],
+    { group: 'myopia-hybrids', pool: 'hybrid_myopia_masyu_8x8', cols: 8, rows: 8, style: 'myopia-masyu', mixPalette: PAL_MYOPIA, stratifyMix: true, budgetSec: 360, perPuzzleMs: 15000 }],
   ['hybrid-myopia-slither', 'Myopia + Slitherlink', '↔️🔢 Classic (8×8)', 'Myopia + Slitherlink',
     'Myopia arrows paired with Slitherlink numbers on disjoint squares — every puzzle requires both.',
-    { group: 'myopia-hybrids', pool: 'hybrid_myopia_slither_8x8', cols: 8, rows: 8, style: 'myopia-slither', budgetSec: 360, perPuzzleMs: 15000 }],
+    { group: 'myopia-hybrids', pool: 'hybrid_myopia_slither_8x8', cols: 8, rows: 8, style: 'myopia-slither', mixPalette: PAL_MYOPIA, stratifyMix: true, budgetSec: 360, perPuzzleMs: 15000 }],
   ['hybrid-myopia-midloop', 'Myopia + Mid-loop', '↔️🎯 Classic (8×8)', 'Myopia + Mid-loop',
     'Myopia arrows paired with teal Mid-loop midpoint dots — every puzzle requires both.',
-    { group: 'myopia-hybrids', pool: 'hybrid_myopia_midloop_8x8', cols: 8, rows: 8, style: 'myopia-midloop', budgetSec: 360, perPuzzleMs: 15000 }],
+    { group: 'myopia-hybrids', pool: 'hybrid_myopia_midloop_8x8', cols: 8, rows: 8, style: 'myopia-midloop', mixPalette: PAL_MYOPIA, stratifyMix: true, budgetSec: 360, perPuzzleMs: 15000 }],
   ['hybrid-myopia-castle', 'Myopia + Castle Wall', '↔️🏰 Classic (8×8)', 'Myopia + Castle Wall',
     'Myopia arrows paired with Castle Wall blocks and arrows — every puzzle requires both.',
-    { group: 'myopia-hybrids', pool: 'hybrid_myopia_castle_8x8', cols: 8, rows: 8, style: 'myopia-castle', budgetSec: 420, perPuzzleMs: 18000 }],
+    { group: 'myopia-hybrids', pool: 'hybrid_myopia_castle_8x8', cols: 8, rows: 8, style: 'myopia-castle', mixPalette: PAL_MYOPIA, stratifyMix: true, budgetSec: 420, perPuzzleMs: 18000 }],
   ['hybrid-myopia-corral', 'Myopia + Corral', '↔️🐄 Classic (8×8)', 'Myopia + Corral',
     'Myopia closest-segment arrows paired with circled Corral sightline numbers — every puzzle requires both.',
-    { group: 'myopia-hybrids', pool: 'hybrid_myopia_corral_8x8', cols: 8, rows: 8, style: 'myopia-corral', budgetSec: 360, perPuzzleMs: 15000 }],
+    { group: 'myopia-hybrids', pool: 'hybrid_myopia_corral_8x8', cols: 8, rows: 8, style: 'myopia-corral', mixPalette: PAL_MYOPIA, stratifyMix: true, budgetSec: 360, perPuzzleMs: 15000 }],
   ['hybrid-myopia-simple', 'Myopia + Simple Loop', '↔️🔁 Classic (8×8)', 'Myopia + Simple Loop',
     'Myopia arrows on a Simple Loop visiting every dot — every puzzle requires both.',
     { group: 'myopia-hybrids', pool: 'hybrid_myopia_full_8x8', cols: 8, rows: 8, style: 'myopia-full', budgetSec: 360, perPuzzleMs: 15000 }],
 ];
 
 for (const [id, name, label, sub, blurb, cfg] of HYBRIDS) {
-  const { tiers = '50,200,200,50', needs = [52, 204, 204, 52], bands, ...pool } = cfg;
+  const { tiers = '50,200,200,50', needs = [52, 204, 204, 52], bands, stratifyMix, ...pool } = cfg;
   addMultiTierBook({
     id,
     name,
@@ -1015,6 +1030,7 @@ for (const [id, name, label, sub, blurb, cfg] of HYBRIDS) {
     sub,
     tiers,
     bands,
+    stratifyMix,
     blurb,
     pools: [{ ...pool, needs }],
   });
