@@ -1,7 +1,11 @@
+import fs from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeHintRunner } from '../js/hintrunner.js';
 import { runHintTask } from '../js/hintworker.js';
+import { compile, parseCsv } from '../js/logic.js';
+import { computeHint } from '../js/hintstep.js';
+import { reconcileAutoX } from '../js/marks.js';
 
 test('makeHintRunner delivers results asynchronously and cancels stale workers cleanly', async () => {
   const events = [];
@@ -88,4 +92,41 @@ test('makeHintRunner.warm pre-boots worker & runHintTask caches compiled puzzle'
     puzzle: { rows: 4, cols: 4, clues: [{ r: 0, c: 0, t: 'B' }, { r: 3, c: 3, t: 'B' }] },
   });
   assert.equal(warmRes, null);
+});
+
+test('computeHint with maxWeight cap never leaks expensive imagineChain past Hard rules', () => {
+  const csv = fs.readFileSync(new URL('../data/slither-7x7-hard.csv', import.meta.url), 'utf8');
+  const P = compile(parseCsv(csv)[0]);
+  const onEdges = [
+    [0, 1, 0, 2], [0, 2, 0, 3], [0, 3, 0, 4], [0, 4, 0, 5],
+    [0, 1, 1, 1], [0, 5, 1, 5],
+    [1, 0, 1, 1], [1, 3, 1, 4], [1, 4, 1, 5], [1, 6, 1, 7],
+    [1, 0, 2, 0], [1, 3, 2, 3], [1, 6, 2, 6], [1, 7, 2, 7],
+    [2, 0, 2, 1], [2, 3, 2, 4], [2, 4, 2, 5], [2, 5, 2, 6],
+    [2, 1, 3, 1], [2, 7, 3, 7],
+    [3, 6, 3, 7], [3, 6, 4, 6], [4, 6, 4, 7], [4, 7, 5, 7], [5, 6, 5, 7],
+    [5, 2, 6, 2], [5, 6, 6, 6], [6, 1, 6, 2], [6, 5, 6, 6], [6, 5, 7, 5],
+    [7, 1, 7, 2], [7, 2, 7, 3], [7, 3, 7, 4], [7, 4, 7, 5],
+  ];
+  const edgeId = (r1, c1, r2, c2) => (
+    r1 === r2 ? 2 * (r1 * P.cols + Math.min(c1, c2)) : 2 * (Math.min(r1, r2) * P.cols + c1) + 1
+  );
+  const marks = {
+    edges: new Uint8Array(P.numEdges),
+    autoE: new Uint8Array(P.numEdges),
+    faces: new Uint8Array((P.rows - 1) * (P.cols - 1)),
+    autoF: new Uint8Array((P.rows - 1) * (P.cols - 1)),
+  };
+  for (const [r1, c1, r2, c2] of onEdges) marks.edges[edgeId(r1, c1, r2, c2)] = 1;
+  reconcileAutoX(P, marks, true, { useShade: false });
+
+  // Fast-path cap (<= 20) must return null so the worker runs Hard rules instead of falling through to imagineChain
+  assert.equal(computeHint(P, marks, { maxWeight: 20 }), null);
+
+  // Full hint (worker path) finds the Hard faceSlither step (cost 30) rather than Expert imagineChain (cost 102)
+  const full = computeHint(P, marks);
+  assert.equal(full.kind, 'step');
+  assert.equal(full.rule, 'faceSlither');
+  assert.equal(full.tier, 'Hard');
+  assert.equal(full.weight, 30);
 });

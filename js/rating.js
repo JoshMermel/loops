@@ -1756,7 +1756,7 @@ export function nextSteps(P, st, bookkeeping = null, without = null, maxWeight =
     // Before costly or lookahead rules, search imagine up to the current tier ceiling so cheaper imagine
     // skips expensive Tarjan/parity scans (while Hard ceiling HARD_MAX+1 skips non-frontier & area scans).
     if (rule.costly || rule.lookahead) {
-      const cap = rule.weight <= HARD_MAX ? HARD_MAX + 1 : Infinity;
+      const cap = Math.min(rule.weight <= HARD_MAX ? HARD_MAX + 1 : Infinity, maxWeight + 1);
       const f = imagined(cap);
       if (f && f.cost < rule.weight) return imagineStep(f);
     } else if (imagineAllowed(found) && found.cost < rule.weight) {
@@ -1766,13 +1766,14 @@ export function nextSteps(P, st, bookkeeping = null, without = null, maxWeight =
     if (firings.length) {
       if (rule.weight > IMAGINE_AFTER) {
         const ruleCost = rule.weight + (rule.extra ? rule.extra(P, st, firings[0]) : 0);
-        const f = imagined(ruleCost);
+        const f = imagined(Math.min(ruleCost, maxWeight + 1));
         if (f && f.cost < ruleCost) return imagineStep(f);
       }
       return { rule: rule.id, tier: rule.tier, weight: rule.weight, firings };
     }
   }
-  const f = imagined(Infinity);
+  if (maxWeight <= IMAGINE_AFTER) return null;
+  const f = imagined(maxWeight < Infinity ? maxWeight + 1 : Infinity);
   return f ? imagineStep(f) : null;
 }
 

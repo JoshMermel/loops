@@ -550,7 +550,8 @@ function cloneMarksForWorker(m) {
     autoE: m.autoE ? new Uint8Array(m.autoE) : null,
     faces: m.faces ? new Uint8Array(m.faces) : null,
     autoF: m.autoF ? new Uint8Array(m.autoF) : null,
-    gray: m.gray ? new Uint8Array(m.gray) : null,
+    grays: m.grays ? new Uint8Array(m.grays) : null,
+    autoG: m.autoG ? new Uint8Array(m.autoG) : null,
   };
 }
 
