@@ -1011,9 +1011,16 @@ if (!store.get('loops_seenHelp') && !new URLSearchParams(location.search).has('b
 
 const osDarkMedia = window.matchMedia?.('(prefers-color-scheme: dark)') || null;
 
+function currentThemeMode() {
+  const saved = store.get('loops_dark');
+  return saved === '1' ? 'dark' : saved === '0' ? 'light' : 'system';
+}
+
 function syncThemeControls() {
-  $('setting-match-os').checked = store.get('loops_dark') === null;
-  $('setting-dark-mode').checked = document.documentElement.dataset.theme === 'dark';
+  const mode = currentThemeMode();
+  for (const btn of $('setting-theme').querySelectorAll('[data-theme-mode]')) {
+    btn.setAttribute('aria-checked', String(btn.dataset.themeMode === mode));
+  }
 }
 
 function applyTheme(dark) {
@@ -1024,19 +1031,17 @@ function applyTheme(dark) {
   syncThemeControls();
 }
 
-$('setting-match-os').addEventListener('change', (e) => {
-  if (e.target.checked) {
+$('setting-theme').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-theme-mode]');
+  if (!btn) return;
+  const mode = btn.dataset.themeMode;
+  if (mode === 'system') {
     store.del('loops_dark');
     applyTheme(Boolean(osDarkMedia?.matches));
   } else {
-    store.set('loops_dark', document.documentElement.dataset.theme === 'dark' ? '1' : '0');
-    syncThemeControls();
+    store.set('loops_dark', mode === 'dark' ? '1' : '0');
+    applyTheme(mode === 'dark');
   }
-});
-
-$('setting-dark-mode').addEventListener('change', (e) => {
-  store.set('loops_dark', e.target.checked ? '1' : '0');
-  applyTheme(e.target.checked);
 });
 
 osDarkMedia?.addEventListener('change', (e) => {

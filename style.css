@@ -431,6 +431,19 @@ svg [hidden] { display: none; }
 .settings-row .danger-btn { border: 1.5px solid #d9534f; background: transparent; color: #d9534f; font-weight: 600; }
 .settings-row .danger-btn:hover, .settings-row .danger-btn.danger-btn--confirm { background: #d9534f; color: #fff; border-color: #d9534f; }
 
+.settings-row--static { cursor: default; }
+.segmented {
+  display: inline-flex; flex-shrink: 0; gap: 2px; padding: 2px;
+  background: var(--bg-light); border: 1px solid var(--border-strong); border-radius: 8px;
+}
+.segmented button {
+  padding: 5px 10px; font-size: 0.82rem; font-weight: 500; border: none; border-radius: 6px;
+  background: transparent; color: var(--text-secondary); cursor: pointer;
+}
+.segmented button[aria-checked="true"] {
+  background: var(--accent, #1976d2); color: #fff; font-weight: 600;
+}
+
 .toggle-switch { flex-shrink: 0; position: relative; }
 .toggle-switch input { position: absolute; opacity: 0; width: 0; height: 0; }
 .toggle-track { display: block; width: 44px; height: 24px; background: var(--border-strong); border-radius: 12px; position: relative; transition: background 0.2s; cursor: pointer; }

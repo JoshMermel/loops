@@ -506,26 +506,17 @@
       </div>
       <div class="modal-body">
         <div class="settings-list">
-          <label class="settings-row">
+          <div class="settings-row settings-row--static">
             <div class="settings-row-text">
-              <span class="settings-label">Match system theme</span>
-              <span class="settings-desc">Follow your device's light or dark appearance automatically</span>
+              <span class="settings-label">Color theme</span>
+              <span class="settings-desc">Match your system appearance, or force light or dark mode</span>
             </div>
-            <div class="toggle-switch">
-              <input type="checkbox" id="setting-match-os" role="switch">
-              <span class="toggle-track"><span class="toggle-thumb"></span></span>
+            <div class="segmented" id="setting-theme" role="radiogroup" aria-label="Color theme">
+              <button type="button" role="radio" data-theme-mode="system" aria-checked="true">System</button>
+              <button type="button" role="radio" data-theme-mode="light" aria-checked="false">Light</button>
+              <button type="button" role="radio" data-theme-mode="dark" aria-checked="false">Dark</button>
             </div>
-          </label>
-          <label class="settings-row">
-            <div class="settings-row-text">
-              <span class="settings-label">Dark mode</span>
-              <span class="settings-desc">Use a dark color theme throughout the app</span>
-            </div>
-            <div class="toggle-switch">
-              <input type="checkbox" id="setting-dark-mode" role="switch">
-              <span class="toggle-track"><span class="toggle-thumb"></span></span>
-            </div>
-          </label>
+          </div>
           <label class="settings-row">
             <div class="settings-row-text">
               <span class="settings-label">Color separate lines</span>
