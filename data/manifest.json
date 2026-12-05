@@ -1846,7 +1846,7 @@
       "name": "Corral — Outside only",
       "label": "⬛ Outside only (7×7)",
       "file": "data/corral-out-7x7.csv",
-      "count": 24,
+      "count": 500,
       "group": "Corral",
       "sub": "Bonus",
       "blurb": "Every Corral clue sits strictly outside the loop, counting visible Outside squares to the loop or board edge."
@@ -1856,7 +1856,7 @@
       "name": "Corral — Inside & Outside",
       "label": "◐ Inside & Outside (7×7)",
       "file": "data/corral-inout-7x7.csv",
-      "count": 24,
+      "count": 500,
       "group": "Corral",
       "sub": "Bonus",
       "blurb": "White clues lie inside the loop and dark clues lie outside — each counts same-side squares."
@@ -1866,7 +1866,7 @@
       "name": "Corral — Gray mixed",
       "label": "🔘 Gray mixed (7×7)",
       "file": "data/corral-inout-gray-7x7.csv",
-      "count": 24,
+      "count": 500,
       "group": "Corral",
       "sub": "Bonus",
       "blurb": "Inside, Outside, and mystery Gray Corral clues mixed on one board."
@@ -1876,7 +1876,7 @@
       "name": "Corral — All gray",
       "label": "🌫️ All gray (7×7)",
       "file": "data/corral-gray-7x7.csv",
-      "count": 24,
+      "count": 500,
       "group": "Corral",
       "sub": "Bonus",
       "blurb": "Every Corral clue is mystery Gray — deduce which numbers lie inside vs. outside the loop."
@@ -2066,7 +2066,7 @@
       "name": "Corral + Gray dots",
       "label": "🐄🔘 All-gray (8×8)",
       "file": "data/hybrid-corral-gray.csv",
-      "count": 24,
+      "count": 500,
       "group": "Hybrids",
       "sub": "Corral + Masyu",
       "blurb": "All-gray Corral sightline numbers paired with all-gray Masyu circles — deduce every side and color."
@@ -2106,7 +2106,7 @@
       "name": "Gray Castle + Gray Corral",
       "label": "🏰🐄 All-gray (8×8)",
       "file": "data/hybrid-castle-gray-corral.csv",
-      "count": 24,
+      "count": 500,
       "group": "Hybrids",
       "sub": "Corral + Castle Wall",
       "blurb": "All-gray Castle Wall arrows paired with all-gray Corral numbers — every tile and clue keeps its side secret."
@@ -2126,7 +2126,7 @@
       "name": "Gray Corral + Simple Loop",
       "label": "🐄🔁 All-gray (8×8)",
       "file": "data/hybrid-corral-gray-simple.csv",
-      "count": 24,
+      "count": 500,
       "group": "Hybrids",
       "sub": "Corral + Simple Loop",
       "blurb": "All-gray Corral sightline numbers on a Simple Loop visiting every dot — deduce every clue’s side."

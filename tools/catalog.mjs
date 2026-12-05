@@ -900,15 +900,16 @@ addClassicFamily({
   ],
 });
 
-for (const [id, name, label, blurb, pool, style, budgetSec] of [
-  ['corral-out-7x7', 'Corral — Outside only', '⬛ Outside only (7×7)', 'Every Corral clue sits strictly outside the loop, counting visible Outside squares to the loop or board edge.', 'corral_out_8x8', 'corral-out', 180],
-  ['corral-inout-7x7', 'Corral — Inside & Outside', '◐ Inside & Outside (7×7)', 'White clues lie inside the loop and dark clues lie outside — each counts same-side squares.', 'corral_inout_8x8', 'corral-inout', 90],
-  ['corral-inout-gray-7x7', 'Corral — Gray mixed', '🔘 Gray mixed (7×7)', 'Inside, Outside, and mystery Gray Corral clues mixed on one board.', 'corral_inout_gray_8x8', 'corral-inout-gray', 120],
-  ['corral-gray-7x7', 'Corral — All gray', '🌫️ All gray (7×7)', 'Every Corral clue is mystery Gray — deduce which numbers lie inside vs. outside the loop.', 'corral_gray_8x8', 'corral-gray', 120],
+const PAL_CORRAL_IO = hybridPalette('I', 'O', 0.72);
+for (const [id, name, label, blurb, pool, style, budgetSec, mixPalette, stratifyMix] of [
+  ['corral-out-7x7', 'Corral — Outside only', '⬛ Outside only (7×7)', 'Every Corral clue sits strictly outside the loop, counting visible Outside squares to the loop or board edge.', 'corral_out_8x8', 'corral-out', 600, null, false],
+  ['corral-inout-7x7', 'Corral — Inside & Outside', '◐ Inside & Outside (7×7)', 'White clues lie inside the loop and dark clues lie outside — each counts same-side squares.', 'corral_inout_8x8', 'corral-inout', 420, PAL_CORRAL_IO, true],
+  ['corral-inout-gray-7x7', 'Corral — Gray mixed', '🔘 Gray mixed (7×7)', 'Inside, Outside, and mystery Gray Corral clues mixed on one board.', 'corral_inout_gray_8x8', 'corral-inout-gray', 480, PAL_CORRAL_IO, true],
+  ['corral-gray-7x7', 'Corral — All gray', '🌫️ All gray (7×7)', 'Every Corral clue is mystery Gray — deduce which numbers lie inside vs. outside the loop.', 'corral_gray_8x8', 'corral-gray', 480, null, false],
 ]) {
   addMultiTierBook({
-    id, name, label, group: 'Corral', sub: 'Bonus', tiers: '4,8,8,4', blurb,
-    pools: [{ group: 'corral-bonus', pool, cols: 8, rows: 8, style, needs: [5, 9, 9, 5], budgetSec, perPuzzleMs: 12000 }],
+    id, name, label, group: 'Corral', sub: 'Bonus', tiers: '50,200,200,50', stratifyMix, blurb,
+    pools: [{ group: 'corral-bonus', pool, cols: 8, rows: 8, style, ...(mixPalette ? { mixPalette } : {}), needs: [52, 204, 204, 52], budgetSec, perPuzzleMs: 12000 }],
   });
 }
 
@@ -977,7 +978,7 @@ const HYBRIDS = [
     { group: 'corral-hybrids', pool: 'hybrid_corral_masyu_8x8', cols: 8, rows: 8, style: 'corral-masyu', mixPalette: PAL_CORRAL, stratifyMix: true, budgetSec: 420, perPuzzleMs: 15000 }],
   ['hybrid-corral-gray', 'Corral + Gray dots', '🐄🔘 All-gray (8×8)', 'Corral + Masyu',
     'All-gray Corral sightline numbers paired with all-gray Masyu circles — deduce every side and color.',
-    { group: 'corral-gray-taste', tiers: '4,8,8,4', needs: [5, 9, 9, 5], pool: 'hybrid_corral_gray_8x8', cols: 8, rows: 8, style: 'corral-gray-masyu', budgetSec: 180, perPuzzleMs: 15000 }],
+    { group: 'corral-hybrids', pool: 'hybrid_corral_gray_8x8', cols: 8, rows: 8, style: 'corral-gray-masyu', mixPalette: PAL_CORRAL, stratifyMix: true, budgetSec: 480, perPuzzleMs: 15000 }],
   ['hybrid-corral-slither', 'Corral + Slitherlink', '🐄🔢 Classic (8×8)', 'Corral + Slitherlink',
     'Circled Corral sightline numbers paired with plain Slitherlink edge counts — every puzzle requires both.',
     { group: 'corral-hybrids', pool: 'hybrid_corral_slither_8x8', cols: 8, rows: 8, style: 'corral-slither', mixPalette: PAL_CORRAL, stratifyMix: true, budgetSec: 420, perPuzzleMs: 15000 }],
@@ -989,13 +990,13 @@ const HYBRIDS = [
     { group: 'corral-hybrids', pool: 'hybrid_corral_castle_8x8', cols: 8, rows: 8, style: 'corral-castle', mixPalette: PAL_CORRAL, stratifyMix: true, budgetSec: 480, perPuzzleMs: 18000 }],
   ['hybrid-castle-gray-corral', 'Gray Castle + Gray Corral', '🏰🐄 All-gray (8×8)', 'Corral + Castle Wall',
     'All-gray Castle Wall arrows paired with all-gray Corral numbers — every tile and clue keeps its side secret.',
-    { group: 'corral-gray-taste', tiers: '4,8,8,4', needs: [5, 9, 9, 5], pool: 'hybrid_castle_gray_corral_8x8', cols: 8, rows: 8, style: 'corral-gray-castle', budgetSec: 240, perPuzzleMs: 18000 }],
+    { group: 'corral-hybrids', pool: 'hybrid_castle_gray_corral_8x8', cols: 8, rows: 8, style: 'corral-gray-castle', mixPalette: PAL_CORRAL, stratifyMix: true, budgetSec: 600, perPuzzleMs: 18000 }],
   ['hybrid-corral-simple', 'Corral + Simple Loop', '🐄🔁 Classic (8×8)', 'Corral + Simple Loop',
     'Circled Corral sightline numbers on a Simple Loop visiting every dot.',
     { group: 'corral-hybrids', pool: 'hybrid_corral_full_8x8', cols: 8, rows: 8, style: 'corral-full', budgetSec: 420, perPuzzleMs: 15000 }],
   ['hybrid-corral-gray-simple', 'Gray Corral + Simple Loop', '🐄🔁 All-gray (8×8)', 'Corral + Simple Loop',
     'All-gray Corral sightline numbers on a Simple Loop visiting every dot — deduce every clue’s side.',
-    { group: 'corral-gray-taste', tiers: '4,8,8,4', needs: [5, 9, 9, 5], pool: 'hybrid_corral_gray_full_8x8', cols: 8, rows: 8, style: 'corral-gray-full', budgetSec: 180, perPuzzleMs: 15000 }],
+    { group: 'corral-hybrids', pool: 'hybrid_corral_gray_full_8x8', cols: 8, rows: 8, style: 'corral-gray-full', budgetSec: 480, perPuzzleMs: 15000 }],
   ['hybrid-myopia-masyu', 'Myopia + Masyu', '↔️⚪ Classic (8×8)', 'Myopia + Masyu',
     'Myopia closest-segment arrows paired with Masyu circles — every puzzle requires both.',
     { group: 'myopia-hybrids', pool: 'hybrid_myopia_masyu_8x8', cols: 8, rows: 8, style: 'myopia-masyu', mixPalette: PAL_MYOPIA, stratifyMix: true, budgetSec: 360, perPuzzleMs: 15000 }],
