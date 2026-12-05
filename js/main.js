@@ -4,6 +4,7 @@ import {
 } from './logic.js';
 import { TIER_INFO, beyondHints } from './rating.js';
 import { computeHint, advanceHint, checkMarksAgainstSolution } from './hintstep.js';
+import { makeHintRunner } from './hintrunner.js';
 import {
   cycleEdgeMark, toggleEdgeCross, cycleFaceMark, cycleFaceMarkReverse, setFaceGroup,
   cycleGrayLabel, cycleGrayLabelReverse, reconcileAutoGray,
@@ -389,6 +390,7 @@ function fitBoard() {
     state.rotated = layout.rotated;
     state.P = state.rotated ? state.rotP : baseP;
     state.hint = null;
+    hintRunner.cancel();
     hideToast();
     board.setPuzzle(state.P);
     showInfo();
@@ -412,6 +414,7 @@ function toggleTurn() {
 
 function refresh() {
   state.hint = null;
+  hintRunner.cancel();
   hideToast();
   const solved = isSolved(state.P, state.marks.edges);
   if (solved) {
@@ -504,14 +507,40 @@ const showHint = (meta, text, extraLine, usedRoles, faceLabels = null, clueLabel
   clueLabel,
 });
 
-function hint(opts = {}) {
-  if (!state.P) return;
-  flushAuto();
-  if (state.solved) { toast('Already solved!'); return; }
+const hintRunner = makeHintRunner({
+  createWorker: () => new Worker(new URL('./hintworker.js', import.meta.url), { type: 'module' }),
+  runHere: (task) => computeHint(state.P, task.marks),
+});
 
-  state.hint = advanceHint(state.hint, () => computeHint(state.P, state.marks), { full: !settings.incrementalHints, ...opts });
-  const h = state.hint;
+function serializePuzzleForWorker(P) {
+  return {
+    rows: P.rows,
+    cols: P.cols,
+    clues: P.clues,
+    slither: P.slither,
+    midloop: P.midloop,
+    castle: P.castle,
+    corral: P.corral,
+    inout: P.inout,
+    myopia: P.myopia,
+    fullBoard: P.fullBoard,
+    givens: P.givens,
+    voids: P.voids,
+    solution: P.solution,
+  };
+}
 
+function cloneMarksForWorker(m) {
+  return {
+    edges: new Uint8Array(m.edges),
+    autoE: m.autoE ? new Uint8Array(m.autoE) : null,
+    faces: m.faces ? new Uint8Array(m.faces) : null,
+    autoF: m.autoF ? new Uint8Array(m.autoF) : null,
+    gray: m.gray ? new Uint8Array(m.gray) : null,
+  };
+}
+
+function applyHintResult(h) {
   if (h.kind === 'wrong') {
     board.render(state.marks, analyse(), { wrongEdges: h.wrongEdges, wrongClues: h.wrongClues });
     const msg = h.fromShade
@@ -537,6 +566,36 @@ function hint(opts = {}) {
   }
 
   renderActiveHint({ P: state.P, marks: state.marks, hint: h, analyse, board, showToast: showHint });
+}
+
+function hint(opts = {}) {
+  if (!state.P) return;
+  flushAuto();
+  if (state.solved) { toast('Already solved!'); return; }
+
+  const full = !settings.incrementalHints;
+  if (state.hint) {
+    state.hint = advanceHint(state.hint, null, { full, ...opts });
+    applyHintResult(state.hint);
+    return;
+  }
+  if (hintRunner.busy) return;
+
+  const targetP = state.P;
+  const task = {
+    puzzle: serializePuzzleForWorker(targetP),
+    marks: cloneMarksForWorker(state.marks),
+  };
+  toast('Thinking…');
+  hintRunner.run(task, (err, res) => {
+    if (state.P !== targetP || state.solved) return;
+    if (err || !res) {
+      toast('Hint failed — try again.');
+      return;
+    }
+    state.hint = advanceHint(null, () => res, { full, ...opts });
+    applyHintResult(state.hint);
+  });
 }
 
 // ------------------------------------------------------------ books & navigation
@@ -603,6 +662,7 @@ function openPuzzle(idx) {
   state.undo = restored.undo;
   state.redo = restored.redo;
   state.hint = null;
+  hintRunner.cancel();
   state.solved = isSolved(state.P, state.marks.edges);
 
   board.setPuzzle(state.P);
