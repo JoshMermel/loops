@@ -8,7 +8,7 @@ import { makeHintRunner } from './hintrunner.js';
 import {
   cycleEdgeMark, toggleEdgeCross, cycleFaceMark, cycleFaceMarkReverse, setFaceGroup,
   cycleGrayLabel, cycleGrayLabelReverse, reconcileAutoGray,
-  reconcileAutoX, applyAutoX, reconcileAutoShade, applyAutoShade,
+  reconcileAutoX, reconcileAutoShade, applyAutoShade,
 } from './marks.js';
 import { buildHelpModel } from './helptext.js';
 import { showHintToast, renderActiveHint } from './hint_ui.js';
@@ -1055,8 +1055,7 @@ function resyncAutoMarks({ renderOnNoChange = false } = {}) {
   if (!state.P) return;
   const syncOne = (m) => {
     reconcileAutoGray(state.P, m);
-    const preShade = settings.autoX ? applyAutoX(state.P, m, true, { useShade: settings.autoShade }) : null;
-    if (!settings.autoX) applyAutoX(state.P, m, false, { useShade: settings.autoShade });
+    const preShade = reconcileAutoX(state.P, m, settings.autoX, { useShade: settings.autoShade });
     if (settings.autoShade) {
       reconcileAutoShade(state.P, m, true, preShade);
       if (isSolved(state.P, m.edges)) paintSolvedFaces(state.P, m);
@@ -1076,7 +1075,7 @@ $('setting-auto-x').addEventListener('change', (e) => {
   autoGrace.cancel();
   settings.autoX = e.target.checked;
   store.set('loops_autoX', settings.autoX ? '1' : '0');
-  resyncAutoMarks();
+  resyncAutoMarks({ renderOnNoChange: true });
 });
 
 $('setting-auto-shade').checked = settings.autoShade;
