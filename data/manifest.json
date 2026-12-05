@@ -942,7 +942,7 @@
       "name": "All white",
       "label": "⚪ All white (8×8)",
       "file": "data/masyu-white.csv",
-      "count": 517,
+      "count": 520,
       "group": "Masyu",
       "sub": "Bonus",
       "blurb": "Every circle is white — straight lines and forced turns."
@@ -952,7 +952,7 @@
       "name": "All black",
       "label": "⚫ All black (10×10)",
       "file": "data/masyu-black.csv",
-      "count": 513,
+      "count": 518,
       "group": "Masyu",
       "sub": "Bonus",
       "blurb": "Every circle is black — sharp corners and long legs."
@@ -972,7 +972,7 @@
       "name": "Skyscraper",
       "label": "🏙️ Skyscraper (6×20)",
       "file": "data/masyu-skyscraper.csv",
-      "count": 514,
+      "count": 520,
       "group": "Masyu",
       "sub": "Bonus",
       "blurb": "Tall, narrow towers where the loop snakes up and down."
@@ -992,7 +992,7 @@
       "name": "Patterns",
       "label": "💠 Patterns (9×9 – 13×13)",
       "file": "data/masyu-patterns.csv",
-      "count": 303,
+      "count": 320,
       "group": "Masyu",
       "sub": "Bonus",
       "blurb": "Bold shapes & repeating wallpapers — lattice, pillars, hourglass, spiral, brickwork, herringbone, and more."

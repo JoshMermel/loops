@@ -434,24 +434,24 @@ addClassicFamily({
     'Complex lookahead chains, plus 10 Expert+ puzzles beyond hints.',
   ],
   sizes: [
-    { slug: '8x8', dimLabel: '8×8', pool: 'balanced_8x8', cols: 8, rows: 8, bands: [235, 215, 270, 265, 420, 420, 900], fillGroup: 'core', mixPalette: PAL_MASYU_WB, stratifyMix: true, budgetSec: 360, perPuzzleMs: 12000 },
-    { slug: '12x12', dimLabel: '12×12', pool: 'balanced_12x12', cols: 12, rows: 12, bands: [535, 495, 585, 575, 820, 820, 1700], fillGroup: 'core', mixPalette: PAL_MASYU_WB, stratifyMix: true, budgetSec: 600, perPuzzleMs: 25000 },
-    { slug: '16x16', dimLabel: '16×16', pool: 'balanced_16x16', cols: 16, rows: 16, bands: [950, 870, 1050, 990, 1450, 1350, 3000], fillGroup: 'giants', mixPalette: PAL_MASYU_WB, stratifyMix: true, budgetSec: 900, perPuzzleMs: 30000 },
-    { slug: '12x20', dimLabel: '12×20', pool: 'balanced_12x20', cols: 12, rows: 20, bands: [890, 815, 980, 940, 1350, 1240, 2800], fillGroup: 'giants', mixPalette: PAL_MASYU_WB, stratifyMix: true, budgetSec: 900, perPuzzleMs: 35000 },
-    { slug: '16x24', dimLabel: '16×24', pool: 'balanced_16x24', cols: 16, rows: 24, bands: [1420, 1310, 1550, 1480, 2150, 2050, 3900], fillGroup: 'giants', mixPalette: PAL_MASYU_WB, stratifyMix: true, budgetSec: 900, perPuzzleMs: 30000 },
+    { slug: '8x8', dimLabel: '8×8', pool: 'balanced_8x8', cols: 8, rows: 8, bands: [235, 10, 75, 30, 260, 165, 750], fillGroup: 'core', mixPalette: PAL_MASYU_WB, stratifyMix: true, budgetSec: 360, perPuzzleMs: 12000 },
+    { slug: '12x12', dimLabel: '12×12', pool: 'balanced_12x12', cols: 12, rows: 12, bands: [535, 10, 110, 34, 400, 290, 1300], fillGroup: 'core', mixPalette: PAL_MASYU_WB, stratifyMix: true, budgetSec: 600, perPuzzleMs: 25000 },
+    { slug: '16x16', dimLabel: '16×16', pool: 'balanced_16x16', cols: 16, rows: 16, bands: [950, 10, 160, 55, 670, 400, 2200], fillGroup: 'giants', mixPalette: PAL_MASYU_WB, stratifyMix: true, budgetSec: 900, perPuzzleMs: 30000 },
+    { slug: '12x20', dimLabel: '12×20', pool: 'balanced_12x20', cols: 12, rows: 20, bands: [890, 10, 180, 52, 610, 350, 2100], fillGroup: 'giants', mixPalette: PAL_MASYU_WB, stratifyMix: true, budgetSec: 900, perPuzzleMs: 35000 },
+    { slug: '16x24', dimLabel: '16×24', pool: 'balanced_16x24', cols: 16, rows: 24, bands: [1420, 10, 185, 76, 870, 630, 2700], fillGroup: 'giants', mixPalette: PAL_MASYU_WB, stratifyMix: true, budgetSec: 900, perPuzzleMs: 30000 },
   ],
 });
 
 addMultiTierBook({
   id: 'masyu-gray', name: 'Gray circles', label: '🔘 Gray circles (8×8)', group: 'Masyu', sub: 'Gray dots',
-  bands: [265, 235, 315, 300, 540, 520, 1500], expertPlus: 10,
+  bands: [265, 10, 180, 34, 570, 240, 2600], expertPlus: 10,
   blurb: 'Gray circles mixed with white and black — deduce which color each gray circle is (tap to label).',
   pools: [{ group: 'bonus-gray', pool: 'gray_8x8', cols: 8, rows: 8, style: 'gray-mixed', needs: [52, 204, 204, 52], inlineExpertPlus: 12, budgetSec: 240, perPuzzleMs: 12000 }],
   bonusPools: [{ group: 'bonus-gray', pool: 'gray_12x20', cols: 12, rows: 20, style: 'gray-mixed', total: 12, budgetSec: 120, perPuzzleMs: 25000 }],
 });
 addMultiTierBook({
   id: 'masyu-allgray', name: 'All gray', label: '🌫️ All gray (8×8)', group: 'Masyu', sub: 'Gray dots',
-  bands: [270, 245, 325, 310, 520, 500, 1600], expertPlus: 10,
+  bands: [270, 10, 75, 34, 360, 107, 3000], expertPlus: 10,
   blurb: 'Every circle is gray — figure out white vs. black for every dot from scratch (tap to label).',
   pools: [{ group: 'bonus-gray', pool: 'allgray_8x8', cols: 8, rows: 8, style: 'gray-all', needs: [52, 204, 204, 52], inlineExpertPlus: 12, budgetSec: 240, perPuzzleMs: 12000 }],
   bonusPools: [{ group: 'bonus-gray', pool: 'allgray_10x12', cols: 10, rows: 12, style: 'gray-all', total: 12, budgetSec: 120, perPuzzleMs: 25000 }],
@@ -461,19 +461,19 @@ addMultiTierBook({
 // ---- Simple Loop
 addMultiTierBook({
   id: 'simple-lines-8x8', name: 'Given lines (8×8)', label: '➖ Given lines (8×8)', group: 'Simple Loop',
-  bands: [245, 215, 295, 255, 480, 430, 1200],
+  bands: [245, 10, 110, 34, 330, 169, 1100],
   blurb: 'Visit every dot using only permanent pre-filled loop segments.',
   pools: [{ group: 'full-board', pool: 'full_lines_8x8', cols: 8, rows: 8, style: 'full-lines', needs: [52, 204, 204, 52], budgetSec: 240, perPuzzleMs: 12000 }],
 });
 addMultiTierBook({
   id: 'simple-walls-8x8', name: 'Given walls (8×8)', label: '✕ Given walls (8×8)', group: 'Simple Loop',
-  bands: [255, 220, 300, 265, 480, 430, 1200],
+  bands: [255, 10, 95, 34, 390, 161, 950],
   blurb: 'Visit every dot using only permanent blocked walls (✕).',
   pools: [{ group: 'full-board', pool: 'full_walls_8x8', cols: 8, rows: 8, style: 'full-walls', needs: [52, 204, 204, 52], budgetSec: 240, perPuzzleMs: 12000 }],
 });
 addMultiTierBook({
   id: 'simple-mixed-8x8', name: 'Lines & walls (8×8)', label: '🚧 Lines & walls (8×8)', group: 'Simple Loop',
-  bands: [255, 220, 300, 265, 500, 450, 1200], stratifyMix: true,
+  bands: [255, 10, 110, 34, 280, 238, 950], stratifyMix: true,
   blurb: 'Visit every dot guided by a mix of permanent segments and walls.',
   pools: [{ group: 'full-board', pool: 'full_mixed_8x8', cols: 8, rows: 8, style: 'full-mixed', mixPalette: PAL_SIMPLE_LX, needs: [52, 204, 204, 52], budgetSec: 240, perPuzzleMs: 12000 }],
 });
@@ -559,19 +559,19 @@ for (const [id, name, label, blurb, pools, extra = {}] of [
 for (const [id, name, label, blurb, bands, poolSpec] of [
   ['masyu-swiss-10x10', 'Swiss cheese (10×10)', '🧀 10×10',
     'Compact 10×10 boards with 3–5 interior cutout holes across all four difficulties, plus Expert+.',
-    [350, 300, 410, 355, 620, 520, 1300],
+    [350, 10, 80, 30, 360, 150, 1050],
     { group: 'swiss', pool: 'shaped_swiss_10x10', cols: 10, rows: 10, style: 'swiss-cheese', needs: [52, 204, 204, 52], inlineExpertPlus: 10, budgetSec: 180, perPuzzleMs: 12000 }],
   ['masyu-swiss-12x12', 'Swiss cheese (12×12)', '🧀 12×12',
     'Classic 12×12 boards with 5–8 interior cutout holes across all four difficulties, plus Expert+.',
-    [485, 440, 560, 490, 820, 600, 1700],
+    [485, 10, 105, 30, 420, 143, 1500],
     { group: 'swiss', pool: 'swiss_12x12', cols: 12, rows: 12, style: 'swiss-cheese', needs: [52, 204, 204, 52], inlineExpertPlus: 10, budgetSec: 240, perPuzzleMs: 15000 }],
   ['masyu-swiss-16x16', 'Swiss cheese (16×16)', '🧀 16×16',
     'Big 16×16 boards with 8–13 scattered cutout holes across all four difficulties, plus Expert+.',
-    [870, 780, 960, 890, 1350, 1100, 2900],
+    [870, 10, 155, 52, 640, 249, 2600],
     { group: 'swiss', pool: 'swiss_16x16', cols: 16, rows: 16, style: 'swiss-cheese', needs: [52, 204, 204, 52], inlineExpertPlus: 10, budgetSec: 360, perPuzzleMs: 25000 }],
   ['masyu-swiss-12x20', 'Swiss cheese (12×20)', '🧀 12×20',
     'Tall 12×20 boards with 8–13 scattered cutout holes across all four difficulties, plus Expert+.',
-    [810, 725, 900, 800, 1250, 1020, 2700],
+    [810, 10, 125, 58, 680, 258, 2200],
     { group: 'swiss', pool: 'swiss_12x20', cols: 12, rows: 20, style: 'swiss-cheese', needs: [52, 204, 204, 52], inlineExpertPlus: 10, budgetSec: 360, perPuzzleMs: 25000 }],
 ]) {
   addMultiTierBook({ id, name, label, group: 'Masyu', sub: 'Swiss cheese', bands, expertPlus: 10, blurb, pools: [poolSpec] });
@@ -579,7 +579,7 @@ for (const [id, name, label, blurb, bands, poolSpec] of [
 
 addMultiTierBook({
   id: 'masyu-white', name: 'All white', label: '⚪ All white (8×8)', group: 'Masyu', sub: 'Bonus',
-  bands: [265, 240, 305, 300, 485, 470, 950], expertPlus: 10,
+  bands: [265, 10, 90, 34, 390, 96, 1300], expertPlus: 10,
   blurb: 'Every circle is white — straight lines and forced turns.',
   pools: [{ group: 'bonus', pool: 'white_8x8', cols: 8, rows: 8, style: 'white', needs: [52, 204, 204, 52], budgetSec: 240, perPuzzleMs: 15000 }],
   bonusPools: [
@@ -589,7 +589,7 @@ addMultiTierBook({
 });
 addMultiTierBook({
   id: 'masyu-black', name: 'All black', label: '⚫ All black (10×10)', group: 'Masyu', sub: 'Bonus',
-  bands: [345, 315, 380, 365, 510, 500, 1100], expertPlus: 10,
+  bands: [345, 10, 110, 30, 280, 109, 2200], expertPlus: 10,
   blurb: 'Every circle is black — sharp corners and long legs.',
   pools: [{ group: 'bonus', pool: 'black_10x10', cols: 10, rows: 10, style: 'black', needs: [52, 204, 204, 52], budgetSec: 300, perPuzzleMs: 20000 }],
   bonusPools: [
@@ -599,14 +599,14 @@ addMultiTierBook({
 });
 addMultiTierBook({
   id: 'masyu-cookie', name: 'Black & White Cookie', label: '🍪 Black & White Cookie (10×10)', group: 'Masyu', sub: 'Bonus',
-  bands: [375, 345, 430, 415, 625, 600, 1200], expertPlus: 10,
+  bands: [375, 10, 110, 34, 380, 131, 2500], expertPlus: 10,
   blurb: 'The board is split in half with black dots on one side and white dots on the other.',
   pools: [{ group: 'bonus-cookie', pool: 'cookie_angle_10x10', cols: 10, rows: 10, layout: 'cookie-angle', needs: [52, 204, 204, 52], inlineExpertPlus: 12, budgetSec: 240, perPuzzleMs: 20000 }],
   bonusPools: [{ group: 'bonus-cookie', pool: 'cookie_angle_12x20', cols: 12, rows: 20, layout: 'cookie-angle', total: 12, budgetSec: 120, perPuzzleMs: 30000 }],
 });
 addMultiTierBook({
   id: 'masyu-skyscraper', name: 'Skyscraper', label: '🏙️ Skyscraper (6×20)', group: 'Masyu', sub: 'Bonus',
-  bands: [455, 415, 505, 480, 730, 700, 1300], expertPlus: 10,
+  bands: [455, 10, 105, 34, 490, 154, 1400], expertPlus: 10,
   blurb: 'Tall, narrow towers where the loop snakes up and down.',
   pools: [{ group: 'bonus', pool: 'sky_6x20', cols: 6, rows: 20, needs: [52, 204, 204, 52], budgetSec: 300, perPuzzleMs: 20000 }],
   bonusPools: [
@@ -616,7 +616,7 @@ addMultiTierBook({
 });
 addMultiTierBook({
   id: 'masyu-symmetry', name: 'Symmetry', label: '🪞 Symmetry (10×10)', group: 'Masyu', sub: 'Bonus',
-  bands: [365, 315, 420, 375, 600, 570, 1200], expertPlus: 10,
+  bands: [365, 10, 130, 30, 610, 124, 1900], expertPlus: 10,
   balanceGroups: true, interleaveGroups: true, maxRun: 3,
   blurb: 'Mirror, diagonal, and 180° symmetric clues and loops.',
   pools: [
@@ -924,7 +924,7 @@ const PAL_MYOPIA = hybridPalette('My', 'Sec', 0.72);
 const HYBRIDS = [
   ['hybrid-masyu-simple', 'Masyu + Simple Loop', '⚪🔁 Classic (8×8)', 'Masyu + Simple Loop',
     'Sparse Masyu circles where visiting every dot is required to find the unique loop.',
-    { bands: [245, 210, 295, 265, 520, 470, 1300], group: 'full-board', pool: 'full_masyu_8x8', cols: 8, rows: 8, style: 'full-masyu', budgetSec: 240, perPuzzleMs: 12000 }],
+    { bands: [245, 10, 100, 40, 370, 182, 1100], group: 'full-board', pool: 'full_masyu_8x8', cols: 8, rows: 8, style: 'full-masyu', budgetSec: 240, perPuzzleMs: 12000 }],
   ['hybrid-gray-simple', 'Gray dots + Simple Loop', '🔘🔁 Gray dots (8×8)', 'Masyu + Simple Loop',
     'Mystery gray circles on a Simple Loop visiting every dot — deduce white vs. black as you go.',
     { group: 'gray-hybrid-token', pool: 'hybrid_gray_full_8x8', cols: 8, rows: 8, style: 'full-gray', budgetSec: 360, perPuzzleMs: 15000 }],

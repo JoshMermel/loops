@@ -359,8 +359,26 @@ export function buildBook(opts, ctx = {}) {
   expertPlusPool.sort(byOrder);
 
   const stratifyMix = opts.stratifyMix || false;
-  const pickSlice = (list, n) => (stratifyMix ? pickStratifiedMix(list, n) : pickEvenly(list, n));
-  const pickWithLocked = (lockedList, poolList, target) => {
+  const softMinScore = (tName, rows, cols) => {
+    const cells = rows * cols;
+    if (tName === 'Medium') return cells <= 64 ? 16 : cells <= 144 ? 24 : 32;
+    if (tName === 'Hard') return cells <= 64 ? 40 : cells <= 144 ? 65 : cells <= 256 ? 100 : 140;
+    if (tName === 'Expert') return cells <= 64 ? 110 : cells <= 144 ? 200 : cells <= 256 ? 350 : 550;
+    return 0;
+  };
+  const pickSlice = (list, n, tierHint = null) => {
+    const rawPick = (arr, k) => (stratifyMix ? pickStratifiedMix(arr, k) : pickEvenly(arr, k));
+    const tName = tierHint || onlyTier;
+    const floor = list.length ? softMinScore(tName, list[0].rows, list[0].cols) : 0;
+    if (!floor || n <= 0 || list.length <= n) return rawPick(list, n);
+    const pref = list.filter((p) => (p.score ?? 0) >= floor);
+    if (pref.length >= n) return rawPick(pref, n);
+    const rest = list.filter((p) => (p.score ?? 0) < floor);
+    const short = n - pref.length;
+    console.log(`[soft-floor] ${id} (${tName}): ${short}/${n} backfilled below score ${floor}`);
+    return [...pref, ...rawPick(rest, short)].sort(byOrder);
+  };
+  const pickWithLocked = (lockedList, poolList, target, tierHint = null) => {
     if (!target) return [...lockedList, ...poolList];
     if (lockedList.length >= target) return lockedList.slice(0, target);
     const need = target - lockedList.length;
@@ -372,7 +390,7 @@ export function buildBook(opts, ctx = {}) {
       }
       return [...lockedList, ...pickBalancedAcrossGroups(poolList, need, prefixes, existingCounts).picked];
     }
-    return [...lockedList, ...pickSlice(poolList, need)];
+    return [...lockedList, ...pickSlice(poolList, need, tierHint)];
   };
 
   const runCarry = { prevG: null, runLen: 0 };
@@ -402,7 +420,7 @@ export function buildBook(opts, ctx = {}) {
     ];
     for (const [tierName, target] of specs) {
       if (target <= 0) continue;
-      const res = pickWithLocked(lByT[tierName], byT[tierName], target);
+      const res = pickWithLocked(lByT[tierName], byT[tierName], target, tierName);
       const ordered = (interleaveGroups && prefixes.length > 1)
         ? interleaveByGroup(res, prefixes, { limitRun: maxRun, seed: `${id}:${tierName}`, carry: runCarry })
         : res.sort(byOrder);
@@ -424,7 +442,7 @@ export function buildBook(opts, ctx = {}) {
     const picked = [];
     activeTiers.forEach((tierName, idx) => {
       const target = per + (idx < rem ? 1 : 0);
-      const res = pickWithLocked(lByT[tierName], byT[tierName], target);
+      const res = pickWithLocked(lByT[tierName], byT[tierName], target, tierName);
       const ordered = (interleaveGroups && prefixes.length > 1)
         ? interleaveByGroup(res, prefixes, { limitRun: maxRun, seed: `${id}:${tierName}`, carry: runCarry })
         : res.sort(byOrder);

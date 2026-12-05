@@ -1806,8 +1806,12 @@ export function rate(P, { without = null } = {}) {
     }
   }
 
-  const score = steps.reduce((a, s) => a + s.weight + (s.extra || 0), 0) + (solved ? 0 : unknown * UNDETERMINED_WEIGHT);
-  return { solved, rules: hardest, tier: tierOfRule(hardest), score, steps, counts, state: st };
+  const tier = tierOfRule(hardest);
+  const score = steps.reduce((a, s) => {
+    if (tier !== 'Beginner' && s.tier === 'Beginner') return a;
+    return a + s.weight + (s.extra || 0);
+  }, 0) + (solved ? 0 : unknown * UNDETERMINED_WEIGHT);
+  return { solved, rules: hardest, tier, score, steps, counts, state: st };
 }
 
 /**
