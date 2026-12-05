@@ -540,12 +540,12 @@ export function applySlitherParity(P, st, ctx) {
       }
       if (opp > n || same > 4 - n) { ctx.markConflict(); break; }
       if (opp === n && same < 4 - n) {
-        const rc = buildGraph ? { kind: 'slitherCount', face: sc.f, n } : null;
+        const rc = buildGraph ? { kind: 'slitherCount', face: sc.f, n, mode: 'done' } : null;
         for (let d = 0; d < 4; d++) {
           if (scratchRel[d] < 0 && addLink(f, scratchNb[d], 0, rc)) changed = true;
         }
       } else if (same === 4 - n && opp < n) {
-        const rc = buildGraph ? { kind: 'slitherCount', face: sc.f, n } : null;
+        const rc = buildGraph ? { kind: 'slitherCount', face: sc.f, n, mode: 'fill' } : null;
         for (let d = 0; d < 4; d++) {
           if (scratchRel[d] < 0 && addLink(f, scratchNb[d], 1, rc)) changed = true;
         }
@@ -558,9 +558,9 @@ export function applySlitherParity(P, st, ctx) {
         const rAB = relate(a, b);
         const rCD = relate(c2, d2);
         if (rAB >= 0 && rCD < 0) {
-          if (addLink(c2, d2, rAB ^ par, buildGraph ? { kind: 'slitherMod2', face: sc.f, n } : null)) changed = true;
+          if (addLink(c2, d2, rAB ^ par, buildGraph ? { kind: 'slitherMod2', face: sc.f, n, from: [a, b], fromXor: rAB } : null)) changed = true;
         } else if (rCD >= 0 && rAB < 0) {
-          if (addLink(a, b, rCD ^ par, buildGraph ? { kind: 'slitherMod2', face: sc.f, n } : null)) changed = true;
+          if (addLink(a, b, rCD ^ par, buildGraph ? { kind: 'slitherMod2', face: sc.f, n, from: [c2, d2], fromXor: rCD } : null)) changed = true;
         } else if (rAB >= 0 && rCD >= 0 && (rAB ^ rCD) !== par) {
           ctx.markConflict();
           break;
@@ -1122,7 +1122,7 @@ export function explainSlitherStep(P, step, helpers) {
       if (info.cell !== undefined) { roles.focus.push(info.cell); nudgeRoles.focus.push(info.cell); }
       return {
         nudge: `Look at the 2 square at ${fn} near the blocked corner ${cellName(P, info.cell)} and check its two adjacent corners.`,
-        text: `Because corner ${cellName(P, info.cell)} of the 2 square at ${fn} has no outside exits, the two sides at that corner are either both on or both off — forcing ${marks}.`,
+        text: `Because corner ${cellName(P, info.cell)} of the 2 square at ${fn} has no outside exits, the two sides at that corner are either both on or both off — so its adjacent corners must each send one segment outside the 2: ${marks}.`,
       };
     case 'slitherAdjacent3':
       addFace(faces.focus, info.face);
@@ -1285,13 +1285,92 @@ export const slitherlinkVariant = {
   rules: SLITHER_RULES,
   explain: explainSlitherStep,
   describeChainStep: describeSlitherChainStep,
-  describeParityLink(P, reason, dst, col, { faceName }) {
+  describeParityLink(P, reason, dst, col, { faceName, edgeName, EXT, step }) {
+    const place = (f) => (f === EXT ? 'the outside border' : faceName(P, f));
+    const describeMod2 = (s, isPremise, dstLabel, colLabel) => {
+      const r = s.reason;
+      const fn = faceName(P, r.face);
+      const eo = (r.n & 1) ? 'odd' : 'even';
+      const relOut = s.xor ? 'opposite sides' : 'the same side';
+      let outPhrase;
+      if (isPremise) {
+        if (s.from === EXT || s.to === EXT) {
+          const other = s.from === EXT ? s.to : s.from;
+          outPhrase = `${place(other)} must be ${s.xor ? 'Inside' : 'Outside'}`;
+        } else {
+          outPhrase = `${place(s.from)} and ${place(s.to)} must be on ${relOut}`;
+        }
+      } else if (s.from === EXT) {
+        outPhrase = `${dstLabel} must be ${s.xor ? 'opposite' : 'on the same side as'} the outside border (${colLabel})`;
+      } else if (s.to === EXT) {
+        outPhrase = `${place(s.from)} must be ${s.xor ? 'opposite' : 'on the same side as'} the outside border`;
+      } else {
+        outPhrase = `${dstLabel} must be ${s.xor ? 'opposite' : 'on the same side as'} ${place(s.from)} (${colLabel})`;
+      }
+      const pr = s.premise;
+      if (!pr) return `around the ${r.n} square ${fn} (${eo}), ${outPhrase}`;
+      if (pr.kind === 'ownSides') {
+        let sidesDesc;
+        if (pr.onEdges.length === 2) {
+          sidesDesc = `already has 2 sides drawn (${edgeName(P, pr.onEdges[0])} and ${edgeName(P, pr.onEdges[1])})`;
+        } else if (pr.offEdges.length === 2) {
+          sidesDesc = `already has 2 sides crossed out (${edgeName(P, pr.offEdges[0])} and ${edgeName(P, pr.offEdges[1])})`;
+        } else {
+          sidesDesc = `has 1 side drawn (${edgeName(P, pr.onEdges[0])}) and 1 crossed out (${edgeName(P, pr.offEdges[0])})`;
+        }
+        return `the ${r.n} square ${fn} ${sidesDesc}, so ${isPremise ? `its other two neighbors ${outPhrase}` : outPhrase}`;
+      }
+      if (pr.kind === 'sameNode') {
+        return `two sides of the ${r.n} square ${fn} touch ${place(pr.node)}, so around the ${eo} ${r.n} square, ${outPhrase}`;
+      }
+      if (pr.kind === 'chained' && pr.steps && pr.steps.length) {
+        const preParts = [];
+        for (const ps of pr.steps) {
+          if (ps.reason.kind === 'slitherMod2') {
+            preParts.push(describeMod2(ps, true, '', ''));
+          } else if (ps.reason.kind === 'slither33' || ps.reason.kind === 'slitherDiag33') {
+            const adjKind = ps.reason.kind === 'slither33' ? 'adjacent' : 'diagonal';
+            preParts.push(`the ${adjKind} 3 squares ${faceName(P, ps.reason.face)} and ${faceName(P, ps.reason.face2)} put ${place(ps.from)} and ${place(ps.to)} on ${ps.xor ? 'opposite sides' : 'the same side'}`);
+          } else if (ps.reason.kind === 'slither0') {
+            preParts.push(`the 0 square ${faceName(P, ps.reason.face)} keeps ${place(ps.from)} and ${place(ps.to)} on the same side`);
+          } else if (ps.reason.kind === 'slitherCount') {
+            preParts.push(`the ${ps.reason.n} square ${faceName(P, ps.reason.face)} puts ${place(ps.from)} and ${place(ps.to)} on ${ps.xor ? 'opposite sides' : 'the same side'}`);
+          } else {
+            preParts.push(`${place(ps.from)} and ${place(ps.to)} are on ${ps.xor ? 'opposite sides' : 'the same side'}`);
+          }
+        }
+        return `${preParts.join('; ')}; then around the ${r.n} square ${fn} (${eo}), ${outPhrase}`;
+      }
+      if (pr.kind === 'shadedPair') {
+        let pairDesc;
+        if (pr.anchored) {
+          if (pr.parU === pr.parV) {
+            pairDesc = `${place(pr.u)} and ${place(pr.v)} are both ${pr.parU === 1 ? 'Inside' : 'Outside'}`;
+          } else {
+            pairDesc = `${place(pr.u)} is ${pr.parU === 1 ? 'Inside' : 'Outside'} and ${place(pr.v)} is ${pr.parV === 1 ? 'Inside' : 'Outside'}`;
+          }
+        } else {
+          pairDesc = `${place(pr.u)} and ${place(pr.v)} are on ${pr.fromXor ? 'opposite sides' : 'the same side'}`;
+        }
+        return `${pairDesc}, so around the ${r.n} square ${fn} (${eo}), ${outPhrase}`;
+      }
+      return `around the ${r.n} square ${fn} (${eo}), ${outPhrase}`;
+    };
+
     switch (reason.kind) {
       case 'slither0': return `the 0 square ${faceName(P, reason.face)} keeps ${dst} ${col}`;
       case 'slither33': return `the adjacent 3 squares ${faceName(P, reason.face)} and ${faceName(P, reason.face2)} make ${dst} ${col}`;
       case 'slitherDiag33': return `the diagonal 3 squares ${faceName(P, reason.face)} and ${faceName(P, reason.face2)} make ${dst} ${col}`;
-      case 'slitherCount': return `the ${reason.n} square ${faceName(P, reason.face)} makes ${dst} ${col}`;
-      case 'slitherMod2': return `even/odd parity around the ${reason.n} square ${faceName(P, reason.face)} makes ${dst} ${col}`;
+      case 'slitherCount':
+        return reason.mode === 'done'
+          ? `the ${reason.n} square ${faceName(P, reason.face)} already has ${reason.n} opposite-side neighbors, so ${dst} must match it (${col})`
+          : reason.mode === 'fill'
+            ? `the ${reason.n} square ${faceName(P, reason.face)} needs all remaining sides to cross the loop, making ${dst} ${col}`
+            : `the ${reason.n} square ${faceName(P, reason.face)} makes ${dst} ${col}`;
+      case 'slitherMod2':
+        return step
+          ? describeMod2(step, false, dst, col)
+          : `around the ${reason.n} square ${faceName(P, reason.face)}, ${dst} is ${col}`;
       default: return null;
     }
   },

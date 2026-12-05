@@ -114,6 +114,8 @@ function findSlitherBlackCorner(P, st, { fast } = {}) {
   return out;
 }
 
+const DIR_WORD = ['up', 'right', 'down', 'left'];
+
 export const HYBRID_RULES = [
   {
     id: 'corralThroughSlither3',
@@ -125,13 +127,14 @@ export const HYBRID_RULES = [
     label: 'a Corral ray cannot pass straight through a Slitherlink 3, capping its reach and forcing edges on the remaining rays',
     explain(P, { info, targets }, { faceName, edgeName, joinList }) {
       const fn = faceName(P, info.face);
+      const dirWord = DIR_WORD[info.dir];
       const blocks = info.blockers.map((bf) => `the 3 at ${faceName(P, bf)}`);
       const bText = blocks.length ? joinList(blocks) : 'a Slitherlink 3';
       const offNames = joinList(targets.segOff.map((x) => edgeName(P, x)));
       return {
         clueFaces: [info.face, ...info.blockers],
         nudge: `Look at Corral ${P.corralNum[info.face]} at ${fn} — remember a Corral ray can never pass straight through ${bText}.`,
-        text: `Corral ${P.corralNum[info.face]} at ${fn} cannot pass straight through ${bText} (that would leave the 3 with two opposite crossed-out sides), so this ray must extend to satisfy its count — cross out ${offNames}.`,
+        text: `Corral ${P.corralNum[info.face]} at ${fn} cannot pass straight through ${bText} (that would leave the 3 with two opposite crossed-out sides), so it must extend ${dirWord} to reach its count — cross out ${offNames}.`,
       };
     },
     describeChainStep(P, s, { faceName, edgeName, joinList }) {

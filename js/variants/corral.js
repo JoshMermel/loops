@@ -2423,18 +2423,33 @@ export function explainCorralStep(P, step, helpers) {
 
   switch (rule) {
     case 'corralEdge': {
-      const fList = info.face2 !== undefined && info.face2 >= 0 ? [info.face, info.face2] : [info.face];
-      const faces = { in: fList, out: [], clue: fList, focus: [], anchored: true };
-      if (info.val === E_ON) {
+      const kr = P.corral[info.corralIdx];
+      const kr2 = info.corralIdx2 >= 0 ? P.corral[info.corralIdx2] : null;
+      const isBorder = !kr2 || info.face2 === undefined || info.face2 < 0;
+      const fList = isBorder ? [info.face] : [info.face, info.face2];
+      const facesIn = [];
+      const facesOut = [];
+      if (kr.side === 'O') facesOut.push(info.face); else facesIn.push(info.face);
+      if (!isBorder) {
+        if (kr2.side === 'O') facesOut.push(info.face2); else facesIn.push(info.face2);
+      }
+      const faces = { in: facesIn, out: facesOut, clue: fList, focus: [], anchored: true };
+      if (isBorder) {
+        const multi = (info.val === E_ON ? targets.segOn.length : targets.segOff.length) > 1;
         return {
-          nudge: `Look along the border of the Corral square ${fn}.`,
-          text: `The Corral square ${fn} must lie strictly inside the loop, so its outer border edge${targets.segOn.length > 1 ? 's' : ''} must be on the loop — ${marks}.`,
+          nudge: `Look along the outer border of the Corral square ${fn}.`,
+          text: kr.side === 'O'
+            ? `The outside Corral square ${fn} and the board border both lie outside the loop, so no loop fence can separate them — ${marks}.`
+            : `The Corral square ${fn} must lie strictly inside the loop, so its outer border edge${multi ? 's' : ''} must be on the loop — ${marks}.`,
           faces,
         };
       }
+      const f2 = faceName(P, info.face2);
       return {
-        nudge: `Look between the two adjacent Corral squares ${fn} and ${faceName(P, info.face2)}.`,
-        text: `Both Corral squares ${fn} and ${faceName(P, info.face2)} lie inside the loop, so no loop fence can separate them — ${marks}.`,
+        nudge: `Look between the two adjacent Corral squares ${fn} and ${f2}.`,
+        text: info.val === E_ON
+          ? `Corral squares ${fn} and ${f2} lie on opposite sides of the loop, so a loop fence must separate them — ${marks}.`
+          : `Both Corral squares ${fn} and ${f2} lie ${kr.side === 'O' ? 'outside' : 'inside'} the loop, so no loop fence can separate them — ${marks}.`,
         faces,
       };
     }
@@ -2503,22 +2518,27 @@ export function explainCorralStep(P, step, helpers) {
       const bWord = DIR_WORD[info.blockDir];
       if (info.connCap) {
         return {
-          nudge: `Check how far the ${info.n} at ${fn} can reach ${bWord} past the ${info.n2} at ${f2}.`,
-          text: `Even if the ${info.n} at ${fn} connects to the ${info.n2} at ${f2} ${bWord}, the ${info.n2} limits that shared ${info.axis} span, capping ${fn}'s ${bWord} reach and forcing it to extend ${dirWord} — ${marks}.`,
+          nudge: `Check how far ${bWord} the ${info.n} at ${fn} can reach past the ${info.n2} at ${f2}.`,
+          text: `Even if the ${info.n} at ${fn} connects ${bWord} to the ${info.n2} at ${f2}, the ${info.n2} limits that shared ${info.axis} span, capping ${fn}'s ${bWord} reach and forcing it to extend ${dirWord} — ${marks}.`,
           faces,
         };
       }
       return {
-        nudge: `Check whether the ${info.n} at ${fn} can reach the ${info.n2} at ${f2} ${bWord}.`,
-        text: `The ${info.n} at ${fn} cannot connect to the ${info.n2} at ${f2} ${bWord} without exceeding a clue count, capping its ${bWord} reach and forcing it to extend ${dirWord} — ${marks}.`,
+        nudge: `Check whether the ${info.n} at ${fn} can reach ${bWord} to the ${info.n2} at ${f2}.`,
+        text: `The ${info.n} at ${fn} cannot connect ${bWord} to the ${info.n2} at ${f2} without exceeding a clue count, capping its ${bWord} reach and forcing it to extend ${dirWord} — ${marks}.`,
         faces,
       };
     }
     case 'corralParityBound': {
-      const faces = { in: [info.face], out: info.outFaces || [], clue: [info.face], focus: [], anchored: true };
+      const outList = info.outFaces || [];
+      const faces = { in: [info.face], out: outList, clue: [info.face], focus: [], anchored: true };
+      const outNames = outList.length && joinList
+        ? joinList(outList.slice(0, 2).map((f) => faceName(P, f)))
+        : 'a square along one ray';
+      const verb = outList.length > 1 ? 'are Outside' : 'is Outside';
       return {
         nudge: `Use Inside/Outside shading to see where the ${info.n} at ${fn} is blocked by an Outside square.`,
-        text: `Inside/Outside shading proves a square along one ray of ${info.n} at ${fn} is Outside, forcing it to extend ${dirWord} to reach ${info.n} — ${marks}.`,
+        text: `Inside/Outside shading proves ${outNames} ${verb}, capping the ${info.n} at ${fn} and forcing it to extend ${dirWord} to reach ${info.n} — ${marks}.`,
         faces,
       };
     }

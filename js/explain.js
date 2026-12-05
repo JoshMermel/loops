@@ -21,6 +21,7 @@ export const faceName = (P, f) => {
   return `${colName(fc.c)}${fc.r + 1}–${colName(fc.c + 1)}${fc.r + 2}`;
 };
 const DIR_WORD = ['up', 'right', 'down', 'left'];
+const EDGE_WORD = ['top', 'right', 'bottom', 'left'];
 const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 const joinList = (items) => {
   if (items.length <= 1) return items[0] || '';
@@ -78,7 +79,7 @@ export function describeMarks(P, targets) {
 
 /** One short clause describing a single derived step inside an imagined chain. */
 function describeChainStep(P, s) {
-  const helpers = { faceName, cellName, edgeName };
+  const helpers = { faceName, cellName, edgeName, joinList };
   for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
     const txt = VARIANTS_CANONICAL[vi].describeChainStep?.(P, s, helpers);
     if (txt) return txt;
@@ -97,7 +98,7 @@ function describeChainStep(P, s) {
     case 'grayWhiteNoTurn':
       return `the gray circle at ${c} cannot make a valid white-circle turn on either axis and must be black`;
     case 'grayCommonEdge':
-      return `the gray circle at ${c} forces ${describeMarks(P, sets)} whether it is white or black`;
+      return `the gray circle at ${c} requires us to ${describeMarks(P, targetsOf(sets))} whether it is white or black`;
     case 'blackExtend':
       return `the black circle at ${c} must go two cells ${DIR_WORD[info.dir]}`;
     case 'blackWall':
@@ -153,16 +154,16 @@ function describeChainStep(P, s) {
         : `the forced corridor between ${cellName(P, info.a)} and ${cellName(P, info.b)} would close the loop early`;
     case 'faceShade':
     case 'faceClue':
-      return `inside/outside shading forces ${describeMarks(P, targetsOf(sets))}`;
+      return `inside/outside shading requires us to ${describeMarks(P, targetsOf(sets))}`;
     case 'twoEndsJoin':
-      return `connecting the two open ends forces ${describeMarks(P, targetsOf(sets))}`;
+      return `connecting the two open ends requires us to ${describeMarks(P, targetsOf(sets))}`;
     case 'checkerPocket':
     case 'checkerParity':
-      return `full-board checkerboard parity forces ${describeMarks(P, targetsOf(sets))}`;
+      return `full-board checkerboard counts require us to ${describeMarks(P, targetsOf(sets))}`;
     case 'crossingParity':
-      return `loop crossing parity forces ${describeMarks(P, targetsOf(sets))}`;
+      return `even loop crossings require us to ${describeMarks(P, targetsOf(sets))}`;
     default:
-      return `forced deductions require ${describeMarks(P, targetsOf(sets))}`;
+      return `forced moves require us to ${describeMarks(P, targetsOf(sets))}`;
   }
 }
 
@@ -331,7 +332,7 @@ export function explainStep(P, step, st = null) {
       roles.clue.push(c);
       nudgeRoles.clue.push(c);
       nudge = `Look at the black circle at ${cellName(P, c)} — check whether it has room for two straight segments in each direction.`;
-      const why = info.nearEdge ? `too close to the ${DIR_WORD[info.blockedDir]} edge` : `blocked ${DIR_WORD[info.blockedDir]}`;
+      const why = info.nearEdge ? `too close to the ${EDGE_WORD[info.blockedDir]} edge` : `blocked ${DIR_WORD[info.blockedDir]}`;
       text = `The black circle at ${cellName(P, c)} is ${why} to go two straight cells ${DIR_WORD[info.blockedDir]}, so it must go two cells ${DIR_WORD[info.dir]}.`;
       break;
     }
@@ -661,7 +662,7 @@ export function explainStep(P, step, st = null) {
           : `Look at ${edgeStr} — use relative Inside/Outside shading to compare the squares on either side.`;
       faces = { in: info.facesIn || [], out: info.facesOut || [], clue: info.slitherFaces || [], focus: [], anchored: !!info.anchored };
       const label = (par) => (info.anchored ? (par === 1 ? 'Inside' : 'Outside') : (par === 1 ? 'Side A' : 'Side B'));
-      const linkHelpers = { cellName, faceName };
+      const linkHelpers = { cellName, faceName, edgeName, EXT: info.EXT };
       const describeLink = (s, destPar) => {
         const dst = faceName(P, s.to);
         const col = label(destPar);
@@ -672,32 +673,57 @@ export function explainStep(P, step, st = null) {
             return `crossing ✕ at ${edgeName(P, s.reason.edge)} keeps ${dst} ${col}`;
           case 'whiteDiag':
             return `flipping diagonally across white circle ${cellName(P, s.reason.cell)} makes ${dst} ${col}`;
-          case 'blackDiag':
-            return `by the 3-to-1 corner rule at black circle ${cellName(P, s.reason.cell)}, ${dst} is ${col}`;
+          case 'blackDiag': {
+            const cn = cellName(P, s.reason.cell);
+            if (s.reason.from && s.reason.from.length === 2) {
+              const place = (f) => (f === info.EXT ? 'the outside border' : faceName(P, f));
+              const [u, v] = s.reason.from;
+              const rel = s.reason.sameKnown ? 'the same side' : 'opposite sides';
+              return `around black circle ${cn}, ${place(u)} and ${place(v)} are on ${rel}, so the opposite diagonal makes ${dst} ${col}`;
+            }
+            return `by the 3-to-1 corner rule at black circle ${cn}, ${dst} is ${col}`;
+          }
           case 'blackLeg':
             return `black circle ${cellName(P, s.reason.cell)}'s forced 2-step leg makes ${dst} ${col}`;
           default:
             for (const v of activeVariants) {
               if (v.describeParityLink) {
-                const msg = v.describeParityLink(P, s.reason, dst, col, linkHelpers);
+                const msg = v.describeParityLink(P, s.reason, dst, col, { ...linkHelpers, step: s });
                 if (msg) return msg;
               }
             }
             return `${dst} is ${col}`;
         }
       };
-      const clauses = [];
+      const allSteps = [];
       for (const ch of info.chains || []) {
         if (!ch.length) continue;
         let curP = ch[0].from === info.EXT ? 0 : (ch[0].from === info.fA ? info.parA : info.parB);
         for (const s of ch) {
           curP ^= s.xor;
-          if (clauses.length < 4) clauses.push(describeLink(s, curP));
+          const isBasic = s.reason.kind === 'edgeOn' || s.reason.kind === 'edgeOff';
+          allSteps.push({ s, curP, isBasic });
         }
       }
-      const extraSteps = (info.hops || 0) - clauses.length;
+      // Keep all non-trivial clue steps so leading edgeOn/edgeOff shading hops never truncate the key deduction
+      let picked = allSteps;
+      let omitted = 0;
+      let truncated = false;
+      if (allSteps.length > 4) {
+        const clueOnly = allSteps.filter((x) => !x.isBasic);
+        if (clueOnly.length > 0 && clueOnly.length <= 4) {
+          picked = clueOnly;
+        } else {
+          picked = allSteps.slice(0, 4);
+          omitted = allSteps.length - 4;
+          truncated = true;
+        }
+      }
+      const clauses = picked.map((x) => describeLink(x.s, x.curP));
       const chainDesc = clauses.length
-        ? (extraSteps > 0 ? `${clauses.join('; ')} (+${plural(extraSteps, 'more step')})` : clauses.join('; '))
+        ? (truncated && omitted > 0
+          ? `${clauses.join('; ')} (+${plural(omitted, 'more step')})`
+          : clauses.join('; '))
         : '';
       const sideStr = info.val === E_ON
         ? `puts opposite sides (${label(info.parA)} and ${label(info.parB)}) across ${edgeStr}, so draw ${edgeStr}`
@@ -753,7 +779,7 @@ export function explainStep(P, step, st = null) {
           roles.focus.push(a, b);
         }
         nudge = `Look at the highlighted full-board region — count how many segment ends its checkerboard light vs. dark dots still need.`;
-        text = `Checkerboard parity on the highlighted full-board region: light dots need ${info.needLight} more segment ends and dark dots need ${info.needDark} (difference ${Math.abs(info.diff)}), which forces ${describeMarks(P, targets)}.`;
+        text = `Checkerboard parity on the highlighted full-board region: light dots need ${info.needLight} more segment ends and dark dots need ${info.needDark} (difference ${Math.abs(info.diff)}) — ${describeMarks(P, targets)}.`;
       }
       break;
     }

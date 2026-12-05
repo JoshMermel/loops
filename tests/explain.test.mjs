@@ -184,6 +184,18 @@ test('faceClue and faceShade explanations include shading text and Inside/Outsid
   }, st2);
   assert.ok(exp2.text.includes('Inside/outside shading'), `unexpected text: ${exp2.text}`);
   assert.ok(exp2.faces && exp2.faces.in.length === 1 && exp2.faces.out.length === 1);
+
+  // faceSlither chained slitherMod2 explanation includes prerequisite square and highlights both clue squares
+  const slRaw = parseCsv(fs.readFileSync(path.join(root, 'data', 'slither-7x7-hard.csv'), 'utf8'))[0];
+  const P3 = compile(slRaw);
+  const r3 = rate(P3);
+  const fsStep = r3.steps.find((s) => s.rule === 'faceSlither');
+  assert.ok(fsStep, 'expected faceSlither step on SLITHER-7X7-HARD-001');
+  const exp3 = explainStep(P3, fsStep);
+  assert.ok(exp3.text.includes('B6–C7'), `expected prerequisite 3 square B6–C7 in text: ${exp3.text}`);
+  assert.ok(exp3.text.includes('A5–B6'), `expected 2 square A5–B6 in text: ${exp3.text}`);
+  assert.ok(!exp3.text.includes('even/odd parity'), `unexpected jargon in text: ${exp3.text}`);
+  assert.ok(exp3.faces.clue.includes(28) && exp3.faces.clue.includes(36), `expected both clue faces highlighted: ${exp3.faces.clue}`);
 });
 
 test('advanceHint implements two-press progression, multi-firing cycling, dismiss recovery, and immediate wrong/stuck', () => {
@@ -655,4 +667,61 @@ test('Slitherlink & hybrid hints: end-to-end solving, explanations, nudges, and 
     },
   });
   assert.equal(expSing.text.includes('1 segments'), false, `pluralization bug: ${expSing.text}`);
+});
+
+test('hint text audit regressions: corralEdge Outside/opposite, blackWall top edge, myopia singular, and chain step helpers', () => {
+  // 1. corralEdge on Outside border and Inside/Outside adjacent pair
+  const Pco = compile({
+    name: 'co_edge', rows: 4, cols: 4, clues: [],
+    corral: [{ r: 0, c: 0, n: 2, side: 'O' }, { r: 0, c: 1, n: 2, side: 'I' }],
+  });
+  const eTop = Pco.faceEdges[0];
+  const eMid = Pco.faceEdges[1];
+  const expOutBorder = explainStep(Pco, {
+    rule: 'corralEdge', tier: 'Beginner', weight: 3,
+    sets: [['e', eTop, E_OFF]],
+    info: { corralIdx: 0, corralIdx2: -1, face: 0, val: E_OFF },
+  });
+  assert.ok(expOutBorder.text.includes('outside'), `expected Outside wording: ${expOutBorder.text}`);
+  assert.ok(!expOutBorder.text.includes('outside the board'), `unexpected fallback face: ${expOutBorder.text}`);
+  assert.deepEqual(expOutBorder.faces.out, [0]);
+
+  const expOpp = explainStep(Pco, {
+    rule: 'corralEdge', tier: 'Beginner', weight: 3,
+    sets: [['e', eMid, E_ON]],
+    info: { corralIdx: 0, corralIdx2: 1, face: 0, face2: 1, val: E_ON },
+  });
+  assert.ok(expOpp.text.includes('opposite sides'), `expected opposite-sides wording: ${expOpp.text}`);
+  assert.deepEqual(expOpp.faces.out, [0]);
+  assert.deepEqual(expOpp.faces.in, [1]);
+
+  // 2. blackWall uses top/bottom edge instead of up/down edge
+  const Pbw = compile({ name: 'bw', rows: 4, cols: 4, clues: [{ r: 0, c: 1, t: 'B' }] });
+  const expBw = explainStep(Pbw, {
+    rule: 'blackWall', tier: 'Beginner', weight: 2,
+    sets: [['e', Pbw.ed[1 * 4 + 2], E_ON]],
+    info: { cell: 1, blockedDir: 0, dir: 2, nearEdge: true },
+  });
+  assert.ok(expBw.text.includes('top edge'), `expected top edge: ${expBw.text}`);
+
+  // 3. grayCommonEdge and corralThroughSlither3 inside tryEdge trace never throw
+  const Pmix = compile({
+    name: 'mix', rows: 5, cols: 5,
+    clues: [{ r: 1, c: 1, t: 'G' }],
+    corral: [{ r: 0, c: 0, n: 3, side: 'I' }],
+    slither: [{ r: 0, c: 2, n: 3 }],
+  });
+  const expTrace = explainStep(Pmix, {
+    rule: 'tryEdge', tier: 'Expert', weight: 120,
+    sets: [['e', Pmix.faceEdges[0], E_OFF]],
+    info: {
+      edge: Pmix.faceEdges[0], hyp: E_ON, steps: 2,
+      trace: [
+        { rule: 'grayCommonEdge', info: { cell: 6 }, sets: [['e', Pmix.ed[6 * 4 + 1], E_ON]] },
+        { rule: 'corralThroughSlither3', info: { face: 0 }, sets: [['e', Pmix.faceEdges[1], E_OFF]] },
+      ],
+    },
+  });
+  assert.ok(expTrace.text.includes('gray circle at B2'), `unexpected grayCommonEdge trace: ${expTrace.text}`);
+  assert.ok(expTrace.text.includes('Corral 3 at A1–B2'), `unexpected corralThroughSlither3 trace: ${expTrace.text}`);
 });

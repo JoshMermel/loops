@@ -127,6 +127,7 @@ export function buildFaceParity(P, st, { buildGraph = true, useClues = true, use
 
   const adj = buildGraph ? Array.from({ length: V }, () => []) : null;
   const edgeSeen = buildGraph ? new Set() : null;
+  let edgeSeq = 0;
   let conflict = false;
 
   const link = (u, v, xor, reason) => {
@@ -145,8 +146,9 @@ export function buildFaceParity(P, st, { buildGraph = true, useClues = true, use
         const key = u < v ? u * V + v : v * V + u;
         if (!edgeSeen.has(key)) {
           edgeSeen.add(key);
-          adj[u].push({ to: v, xor, reason });
-          adj[v].push({ to: u, xor, reason });
+          const seq = ++edgeSeq;
+          adj[u].push({ to: v, xor, reason, seq });
+          adj[v].push({ to: u, xor, reason, seq });
         }
       }
       return false;
@@ -163,8 +165,9 @@ export function buildFaceParity(P, st, { buildGraph = true, useClues = true, use
       const key = u < v ? u * V + v : v * V + u;
       if (!edgeSeen.has(key)) {
         edgeSeen.add(key);
-        adj[u].push({ to: v, xor, reason });
-        adj[v].push({ to: u, xor, reason });
+        const seq = ++edgeSeq;
+        adj[u].push({ to: v, xor, reason, seq });
+        adj[v].push({ to: u, xor, reason, seq });
       }
     }
     return true;
@@ -364,7 +367,7 @@ function bfsTree(adj, src) {
       const v = step.to;
       if (prev[v] !== -1) continue;
       prev[v] = u;
-      prevStep[v] = { from: u, to: v, xor: step.xor, reason: step.reason };
+      prevStep[v] = { from: u, to: v, xor: step.xor, reason: step.reason, seq: step.seq };
       q[tail++] = v;
     }
   }
@@ -380,8 +383,8 @@ function extractPath(tree, src, dst) {
   return path;
 }
 
-/** Shortest path in `adj` from `src` to `dst` with optional `maxDepth` cutoff. */
-function shortestPath(adj, src, dst, maxDepth = Infinity) {
+/** Shortest path in `adj` from `src` to `dst` with optional `maxDepth` and `maxSeq` cutoffs. */
+function shortestPath(adj, src, dst, maxDepth = Infinity, maxSeq = Infinity) {
   if (src === dst) return [];
   if (maxDepth < 1) return null;
   const V = adj.length;
@@ -404,11 +407,12 @@ function shortestPath(adj, src, dst, maxDepth = Infinity) {
     const list = adj[u];
     for (let i = 0; i < list.length; i++) {
       const step = list[i];
+      if (step.seq >= maxSeq) continue;
       const v = step.to;
       if (bfsPrev[v] !== -1) continue;
       bfsPrev[v] = u;
       bfsDist[v] = du + 1;
-      prevStep[v] = { from: u, to: v, xor: step.xor, reason: step.reason };
+      prevStep[v] = { from: u, to: v, xor: step.xor, reason: step.reason, seq: step.seq };
       if (v === dst) { head = tail; break; }
       bfsQueue[tail++] = v;
     }
@@ -522,20 +526,70 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
     const seenClue = new Set();
     const slitherFaces = [];
     const seenSlFace = new Set();
+    const addReasonHighlights = (reason) => {
+      if (!reason) return;
+      if (reason.cell !== undefined && !seenClue.has(reason.cell)) {
+        seenClue.add(reason.cell);
+        clues.push(reason.cell);
+      }
+      if (reason.face !== undefined && !seenSlFace.has(reason.face)) {
+        seenSlFace.add(reason.face);
+        slitherFaces.push(reason.face);
+      }
+      if (reason.face2 !== undefined && !seenSlFace.has(reason.face2)) {
+        seenSlFace.add(reason.face2);
+        slitherFaces.push(reason.face2);
+      }
+    };
+    const isClueReason = (k) => (
+      k === 'slitherMod2' || k === 'slitherCount' || k === 'slither33' || k === 'slitherDiag33'
+      || k === 'slither0' || k === 'whiteDiag' || k === 'midDiag' || k === 'blackDiag' || k === 'blackLeg'
+    );
+    const faceRep = P.hasVoids ? P.faceRep : null;
+    const canonOf = (f) => (f < 0 || f >= fp.F ? EXT : (faceRep ? faceRep[f] : f));
+    const annotateMod2 = (step, depth = 0) => {
+      const r = step.reason;
+      if (!r || r.kind !== 'slitherMod2' || !r.from) return;
+      const [u, v] = r.from;
+      const fromXor = r.fromXor;
+      if (u === v) {
+        step.premise = { kind: 'sameNode', node: u };
+        return;
+      }
+      const pPath = shortestPath(adj, u, v, Infinity, step.seq);
+      if (pPath && pPath.length === 2
+        && pPath[0].to === canonOf(r.face)
+        && (pPath[0].reason.kind === 'edgeOn' || pPath[0].reason.kind === 'edgeOff')
+        && (pPath[1].reason.kind === 'edgeOn' || pPath[1].reason.kind === 'edgeOff')) {
+        const onEdges = [];
+        const offEdges = [];
+        for (const ps of pPath) {
+          if (ps.reason.kind === 'edgeOn') onEdges.push(ps.reason.edge);
+          else offEdges.push(ps.reason.edge);
+        }
+        step.premise = { kind: 'ownSides', face: r.face, onEdges, offEdges };
+        return;
+      }
+      const clueSteps = pPath ? pPath.filter((ps) => isClueReason(ps.reason.kind)) : [];
+      if (clueSteps.length > 0 && depth < 3) {
+        for (const ps of clueSteps) {
+          addReasonHighlights(ps.reason);
+          if (ps.reason.kind === 'slitherMod2') annotateMod2(ps, depth + 1);
+        }
+        step.premise = { kind: 'chained', u, v, fromXor, steps: clueSteps };
+        return;
+      }
+      const anc = compress(u) === EXT;
+      if (anc) {
+        recordFace(u, diff[u]);
+        recordFace(v, diff[v]);
+      }
+      step.premise = { kind: 'shadedPair', u, v, fromXor, anchored: anc, parU: diff[u], parV: diff[v] };
+    };
     for (const ch of chains) {
       for (const s of ch) {
-        if (s.reason.cell !== undefined && !seenClue.has(s.reason.cell)) {
-          seenClue.add(s.reason.cell);
-          clues.push(s.reason.cell);
-        }
-        if (s.reason.face !== undefined && !seenSlFace.has(s.reason.face)) {
-          seenSlFace.add(s.reason.face);
-          slitherFaces.push(s.reason.face);
-        }
-        if (s.reason.face2 !== undefined && !seenSlFace.has(s.reason.face2)) {
-          seenSlFace.add(s.reason.face2);
-          slitherFaces.push(s.reason.face2);
-        }
+        addReasonHighlights(s.reason);
+        if (s.reason.kind === 'slitherMod2') annotateMod2(s, 0);
       }
     }
 

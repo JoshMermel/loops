@@ -1816,7 +1816,7 @@ export function explainCastleStep(P, step, helpers) {
                 ? `forced turns along the ray already account for ${info.rem === 1 ? 'the 1 remaining segment' : `all ${info.rem} remaining segments`}`
                 : info.reason === 'turnNeed'
                   ? `turn limits along the ray leave zero spare capacity to reach ${info.rem} remaining segment${info.rem === 1 ? '' : 's'}`
-                  : `even/odd corridor parity along the ray pins the only odd-length segment`;
+                  : `every other forced straight run along the ray has an even length, so the only odd-length segment is pinned to match the ${info.rem} remaining segment${info.rem === 1 ? '' : 's'}`;
       return {
         nudge: vn
           ? `Look at whether the loop can go straight or must turn at ${vn} along the ${arrow} ray from ${cn}.`

@@ -757,22 +757,30 @@ function dirListWords(mask) {
   return out.join('/');
 }
 
+function arrowNoun(mask) {
+  let n = 0;
+  for (let d = 0; d < 4; d++) if (mask & (1 << d)) n++;
+  return n === 1 ? 'arrow' : 'arrows';
+}
+
 export function explainMyopiaStep(P, step, helpers) {
   const { rule, info, targets } = step;
   const { cellName, faceName, describeMarks, roles, nudgeRoles } = helpers;
   if (rule === 'myopiaRay') {
     const dirs = dirListWords(info.mask);
+    const noun = arrowNoun(info.mask);
     const faces = { in: [], out: [], clue: [info.face], focus: [], anchored: false };
-    const nudge = `Look at the Myopia arrows (${dirs}) at ${faceName(P, info.face)} — compare how close the nearest loop segment can be in each direction.`;
+    const nudge = `Look at the Myopia ${noun} (${dirs}) at ${faceName(P, info.face)} — compare how close the nearest loop segment can be in each direction.`;
     const text = info.mode === 'pin'
-      ? `At ${faceName(P, info.face)}, distance ${info.dist} is the only remaining closest distance for its ${dirs} arrow(s), so we must ${describeMarks(P, targets)}.`
+      ? `At ${faceName(P, info.face)}, distance ${info.dist} is the only remaining closest distance for its ${dirs} ${noun}, so we must ${describeMarks(P, targets)}.`
       : (info.mask === 15 && info.dist === 2 && P.myopia[info.myIdx]?.forbidDist1)
         ? `At ${faceName(P, info.face)}, a 4-way arrow at distance 1 would close an invalid 1×1 loop around itself, so all four arrows must reach at least distance 2: ${describeMarks(P, targets)}.`
-        : `At ${faceName(P, info.face)}, its ${dirs} arrow(s) cannot hit a loop segment closer than distance ${info.dist}, so closer or tied non-arrow positions must stay empty: ${describeMarks(P, targets)}.`;
+        : `At ${faceName(P, info.face)}, its ${dirs} ${noun} cannot hit a loop segment closer than distance ${info.dist}, so closer or tied non-arrow positions must stay empty: ${describeMarks(P, targets)}.`;
     return { nudge, text, faces };
   }
   if (rule === 'myopiaLocalDist') {
     const dirs = dirListWords(info.mask);
+    const noun = arrowNoun(info.mask);
     const clueFaces = [info.face];
     if (info.why === 'peer' && info.peerFace !== undefined) clueFaces.push(info.peerFace);
     if (info.cell !== undefined && info.cell >= 0) {
@@ -784,26 +792,27 @@ export function explainMyopiaStep(P, step, helpers) {
       : info.why === 'deadEnd' ? `would trap a dead end at ${cellName(P, info.cell)}`
       : info.why === 'peer' ? `would break the Myopia arrows at ${faceName(P, info.peerFace)}`
       : 'is locally blocked';
-    const nudge = `Test distance ${info.elimDist} on the Myopia arrows (${dirs}) at ${faceName(P, info.face)} — check whether it fits locally.`;
+    const nudge = `Test distance ${info.elimDist} on the Myopia ${noun} (${dirs}) at ${faceName(P, info.face)} — check whether it fits locally.`;
     const verdict = info.pinned
       ? `leaving distance ${info.newMin} as the only choice`
       : `raising its minimum distance to ${info.newMin}`;
     const text = info.elimDists && info.elimDists.length > 1
-      ? `At ${faceName(P, info.face)}, testing distances ${info.elimDists.join(' and ')} on its ${dirs} arrow(s) fails locally (for example, distance ${info.elimDist} ${reason}), ${verdict}: ${describeMarks(P, targets)}.`
-      : `At ${faceName(P, info.face)}, putting its ${dirs} arrow(s) at distance ${info.elimDist} ${reason}, ${verdict}: ${describeMarks(P, targets)}.`;
+      ? `At ${faceName(P, info.face)}, testing distances ${info.elimDists.join(' and ')} on its ${dirs} ${noun} fails locally (for example, distance ${info.elimDist} ${reason}), ${verdict}: ${describeMarks(P, targets)}.`
+      : `At ${faceName(P, info.face)}, putting its ${dirs} ${noun} at distance ${info.elimDist} ${reason}, ${verdict}: ${describeMarks(P, targets)}.`;
     return { nudge, text, faces };
   }
   if (rule === 'myopiaCommon') {
     const dirs = dirListWords(info.mask);
+    const noun = arrowNoun(info.mask);
     const clueFaces = [info.face];
     if (info.eliminated && info.eliminated.why === 'peer' && info.eliminated.peerFace !== undefined) {
       clueFaces.push(info.eliminated.peerFace);
     }
     const faces = { in: [], out: [], clue: clueFaces, focus: [], anchored: false };
-    const nudge = `Check each remaining possible distance for the Myopia arrows (${dirs}) at ${faceName(P, info.face)} — they all force the same move.`;
+    const nudge = `Check each remaining possible distance for the Myopia ${noun} (${dirs}) at ${faceName(P, info.face)} — they all force the same move.`;
     const text = info.dists.length === 1
       ? `At ${faceName(P, info.face)} (${dirs}), checking immediate exits eliminates every distance except ${info.dists[0]}, so we must ${describeMarks(P, targets)}.`
-      : `Whether the ${dirs} arrow(s) at ${faceName(P, info.face)} hit at distance ${info.dists.join(' or ')}, immediate local exits force the same move: ${describeMarks(P, targets)}.`;
+      : `Whether the ${dirs} ${noun} at ${faceName(P, info.face)} ${noun === 'arrow' ? 'hits' : 'hit'} at distance ${info.dists.join(' or ')}, immediate local exits force the same move: ${describeMarks(P, targets)}.`;
     return { nudge, text, faces };
   }
   return null;

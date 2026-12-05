@@ -1032,7 +1032,7 @@ export function explainMidloopStep(P, { rule, info, targets }, helpers) {
     case 'midSymExtend':
       return {
         nudge: `Look at the Mid-loop dot at ${loc} — compare how far the straight segment extends on each side.`,
-        text: `Because ${loc} must sit at the midpoint of its straight segment, extending the matching side forces ${describeMarks(P, targets)}.`,
+        text: `Because ${loc} must sit at the midpoint of its straight segment, extending the matching side requires us to ${describeMarks(P, targets)}.`,
       };
     case 'midSymCap':
       return info.cap === 0
@@ -1047,7 +1047,7 @@ export function explainMidloopStep(P, { rule, info, targets }, helpers) {
     case 'midLengthForce':
       return {
         nudge: `Look at the Mid-loop dot at ${loc} — check which symmetric straight lengths are still possible on both sides.`,
-        text: `Eliminating blocked stop lengths around the Mid-loop dot at ${loc} forces ${describeMarks(P, targets)}.`,
+        text: `Every remaining valid symmetric length around the Mid-loop dot at ${loc} agrees on this move — ${describeMarks(P, targets)}.`,
       };
     case 'midVertexParity':
       return {
