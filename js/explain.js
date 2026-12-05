@@ -8,6 +8,7 @@ import { ruleLabel, oddOpenEnds, checkerImbalance, chokepointCheck } from './rat
 import { replayImagine } from './imagine.js';
 import { faceCoords } from './faceparity.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
+import { explainHybridStep, describeHybridChainStep } from './variants/hybrids.js';
 
 export const cellName = (P, i) => `${colName(i % P.cols)}${((i / P.cols) | 0) + 1}`;
 export const edgeName = (P, x) => {
@@ -82,6 +83,8 @@ function describeChainStep(P, s) {
     const txt = VARIANTS_CANONICAL[vi].describeChainStep?.(P, s, helpers);
     if (txt) return txt;
   }
+  const hTxt = describeHybridChainStep(P, s, helpers);
+  if (hTxt) return hTxt;
   const { rule, info, sets } = s;
   const c = info && info.cell !== undefined ? cellName(P, info.cell) : '';
   switch (rule) {
@@ -93,6 +96,8 @@ function describeChainStep(P, s) {
       return `the gray circle at ${c} cannot extend two straight segments both ways and must be white`;
     case 'grayWhiteNoTurn':
       return `the gray circle at ${c} cannot make a valid white-circle turn on either axis and must be black`;
+    case 'grayCommonEdge':
+      return `the gray circle at ${c} forces ${describeMarks(P, sets)} whether it is white or black`;
     case 'blackExtend':
       return `the black circle at ${c} must go two cells ${DIR_WORD[info.dir]}`;
     case 'blackWall':
@@ -295,6 +300,14 @@ export function explainStep(P, step, st = null) {
       nudgeRoles.clue.push(c);
       nudge = `Look at the gray circle at ${cellName(P, c)} — check whether it could satisfy the white-circle turn rule on either axis.`;
       text = `If the gray circle at ${cellName(P, c)} were white, it could not make a required 90° turn on either axis; so it must be a black circle.`;
+      break;
+    }
+    case 'grayCommonEdge': {
+      const c = info.cell;
+      roles.clue.push(c);
+      nudgeRoles.clue.push(c);
+      nudge = `Look at the gray circle at ${cellName(P, c)} — check which segment(s) are forced whether it ends up white or black.`;
+      text = `Whether the gray circle at ${cellName(P, c)} is white or black, it must ${describeMarks(P, targets)}.`;
       break;
     }
     case 'whiteStraight': {
@@ -904,7 +917,25 @@ export function explainStep(P, step, st = null) {
       const vFaces = { in: [], out: [], clue: [], focus: [] };
       const vHelpers = { cellName, faceName, edgeName, joinList, describeMarks, roles, nudgeRoles, faces: vFaces };
       let matched = false;
-      for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
+      const hExp = explainHybridStep(P, { rule, info, targets }, vHelpers);
+      if (hExp) {
+        matched = true;
+        nudge = hExp.nudge;
+        text = hExp.text;
+        if (hExp.roles) {
+          roles.clue.push(...hExp.roles.clue);
+          roles.focus.push(...hExp.roles.focus);
+          roles.path.push(...hExp.roles.path);
+          if (hExp.roles.clueFaces?.length) vFaces.clue.push(...hExp.roles.clueFaces);
+          if (hExp.roles.focusFaces?.length) vFaces.focus.push(...hExp.roles.focusFaces);
+        }
+        if (hExp.nudgeRoles) {
+          nudgeRoles.clue.push(...hExp.nudgeRoles.clue);
+          nudgeRoles.focus.push(...hExp.nudgeRoles.focus);
+        }
+        if (vFaces.focus.length || vFaces.clue.length) faces = vFaces;
+      }
+      for (let vi = 0; vi < VARIANTS_CANONICAL.length && !matched; vi++) {
         const exp = VARIANTS_CANONICAL[vi].explain?.(P, { rule, info, targets }, vHelpers);
         if (!exp) continue;
         nudge = exp.nudge;

@@ -201,7 +201,7 @@ say(
   '',
   '### Hybrids',
   '',
-  'In **Hybrids** books, two clue families (Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Myopia, and Simple Loop in pairs) share one single closed loop, and every puzzle is verified to genuinely require both rule sets. Inside/Outside shading, Castle Wall rays, Corral sightlines, Myopia arrows, and Mid-loop constraints automatically combine across clue families, and the Hint button also knows these dedicated cross-family deductions:',
+  'In **Hybrids** books, two clue families (Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Myopia, and Simple Loop in pairs) share one single closed loop, and every puzzle is verified to genuinely require both rule sets. Inside/Outside shading, Castle Wall rays, Corral sightlines, Myopia arrows, and Mid-loop constraints automatically combine across clue families, and the Hint button also knows these dedicated cross-family deductions (with `corralThroughSlither3` and `slitherBlackCorner` inspired by [KrazyDad’s Area 51](https://krazydad.com/area51/), originally designed by David Millar):',
   '',
 );
 for (const r of hybridRules) emitRuleMd(r, '####');
@@ -378,7 +378,7 @@ htmlParts.push(`
     <h3 class="sub-heading" id="variant-swiss">🧀 Swiss cheese</h3>
     <p>Cutout holes cannot be entered. Every enclosed hole lies entirely <b>Inside</b> or entirely <b>Outside</b> the loop (tap anywhere in a hole to shade it). All loop techniques — especially border rules, <a href="#chokepoint"><code>chokepoint</code></a>, <a href="#faceShade"><code>faceShade</code></a>, <a href="#faceClue"><code>faceClue</code></a>, and <a href="#faceSlither"><code>faceSlither</code></a> — work naturally around and across interior holes.</p>
     <h3 class="sub-heading" id="hybrids">🔀 Hybrids</h3>
-    <p>In <b>Hybrids</b> books, two clue families (Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Myopia, and Hamilton cycle in pairs) share one single closed loop, and every puzzle is verified to genuinely require both rule sets. Inside/Outside shading, Castle Wall rays, Corral sightlines, Myopia arrows, and Mid-loop constraints automatically combine across clue families, and the Hint button also knows these dedicated cross-family deductions:</p>
+    <p>In <b>Hybrids</b> books, two clue families (Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Myopia, and Hamilton cycle in pairs) share one single closed loop, and every puzzle is verified to genuinely require both rule sets. Inside/Outside shading, Castle Wall rays, Corral sightlines, Myopia arrows, and Mid-loop constraints automatically combine across clue families, and the Hint button also knows these dedicated cross-family deductions (with <code>corralThroughSlither3</code> and <code>slitherBlackCorner</code> inspired by <a href="https://krazydad.com/area51/" target="_blank" rel="noopener">KrazyDad’s Area 51</a>, originally designed by David Millar):</p>
     ${hybridRules.map((r) => renderRuleCardHtml(r)).join('\n')}
   </main>
 </body>

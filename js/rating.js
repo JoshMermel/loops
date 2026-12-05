@@ -16,6 +16,7 @@ import {
 import { findFaceShade, findFaceClue, findFaceSlither, findShadeConnect, findShadeConnectClue } from './faceparity.js';
 import { detectSymmetries, findSymmetry } from './symmetry.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
+import { hybridRulesFor } from './variants/hybrids.js';
 import { isSlitherEdge } from './variants/slitherlink.js';
 export { detectSymmetries, findSymmetry } from './symmetry.js';
 export { onCount, availCount, applySets, oddOpenEnds, checkerImbalance, chokepointCheck } from './topology.js';
@@ -238,6 +239,47 @@ function findGrayWhiteNoTurn(P, st) {
     if (!axisOk(0, 2, 1, 3) && !axisOk(1, 3, 0, 2)) {
       out.push({ sets: [['g', i, BLACK]], info: { cell: i } });
     }
+  }
+  return out;
+}
+
+function findGrayCommonEdge(P, st) {
+  if (!st.hasGray) return [];
+  const out = [];
+  for (const i of graysOf(P, st)) {
+    const axisOk = (d1, d2, p1, p2) => {
+      const e1 = P.ed[i * 4 + d1], e2 = P.ed[i * 4 + d2];
+      if (e1 < 0 || e2 < 0 || st.e[e1] === E_OFF || st.e[e2] === E_OFF) return false;
+      const ep1 = P.ed[i * 4 + p1], ep2 = P.ed[i * 4 + p2];
+      if ((ep1 >= 0 && st.e[ep1] === E_ON) || (ep2 >= 0 && st.e[ep2] === E_ON)) return false;
+      const r1 = forcedStraightReason(P, st, i, d1);
+      const r2 = r1 ? forcedStraightReason(P, st, i, d2) : null;
+      return !(r1 && r2);
+    };
+    const vWhite = axisOk(0, 2, 1, 3);
+    const hWhite = axisOk(1, 3, 0, 2);
+    if (!vWhite && !hWhite) continue;
+    const canB = [
+      canGrayBeBlackLeg(P, st, i, 0),
+      canGrayBeBlackLeg(P, st, i, 1),
+      canGrayBeBlackLeg(P, st, i, 2),
+      canGrayBeBlackLeg(P, st, i, 3),
+    ];
+    if (!(canB[0] || canB[2]) || !(canB[1] || canB[3])) continue;
+
+    const sets = [];
+    for (let d = 0; d < 4; d++) {
+      const x = P.ed[i * 4 + d];
+      if (x < 0 || st.e[x] !== E_UNKNOWN) continue;
+      const isV = d === 0 || d === 2;
+      const wOn = (vWhite && !hWhite && isV) || (hWhite && !vWhite && !isV);
+      const wOff = (vWhite && !hWhite && !isV) || (hWhite && !vWhite && isV);
+      const bOn = canB[d] && !canB[d ^ 2];
+      const bOff = !canB[d];
+      if (wOn && bOn) sets.push(['e', x, E_ON]);
+      else if (wOff && bOff) sets.push(['e', x, E_OFF]);
+    }
+    if (sets.length) out.push({ sets, info: { cell: i } });
   }
   return out;
 }
@@ -1466,11 +1508,13 @@ export const RULES = [
 
   // Medium (local multi-segment inferences, Auto-Shade border parity, and 1-step local lookahead)
   ...variantRulesFor('Medium'),
+  ...hybridRulesFor('Medium', defRule),
   defRule({ id: 'whiteBothStraight', tier: 'Medium', weight: 10, circleOnly: true, find: findWhiteBothStraight, label: 'a white circle cannot use an axis where both neighbors already continue straight' }),
   defRule({ id: 'closingCell', tier: 'Medium', weight: 11, find: findClosingCell, label: 'an empty cell whose only two exits meet one path cannot be on the loop' }),
   defRule({ id: 'samePathExits', tier: 'Medium', weight: 11, find: findSamePathExits, label: 'a loop cell with three exits where two meet one path must use the third' }),
   defRule({ id: 'twoWhitesStraight', tier: 'Medium', weight: 12, circleOnly: true, find: findTwoWhitesStraight, label: 'two touching white circles with a straight segment entering one cannot connect, so both cross perpendicular' }),
   defRule({ id: 'grayWhiteNoTurn', tier: 'Medium', weight: 12, grayOnly: true, find: findGrayWhiteNoTurn, label: 'a gray circle that cannot make a valid white-circle turn on either axis must be black' }),
+  defRule({ id: 'grayCommonEdge', tier: 'Medium', weight: 13, grayOnly: true, find: findGrayCommonEdge, label: 'an edge around a gray circle that is forced whether the circle turns out white or black is forced immediately' }),
   defRule({ id: 'whiteNoTurnAxis', tier: 'Medium', weight: 14, circleOnly: true, find: findWhiteNoTurnAxis, label: 'a white circle cannot use an axis whose two neighbors are both unable to turn' }),
   defRule({ id: 'blackNoEarlyClose', tier: 'Medium', weight: 14, circleOnly: true, find: findBlackNoEarlyClose, label: 'a black circle cannot extend two cells into the other end of its own path and close the loop early' }),
   defRule({ id: 'blackBlockedTarget', tier: 'Medium', weight: 15, circleOnly: true, find: findBlackBlockedTarget, label: 'a black circle cannot extend toward a circle two cells away that cannot accept a straight segment' }),
@@ -1533,6 +1577,7 @@ const isHybridBoard = (P) => {
 
 const ruleApplies = (rule, P, st) => (
   (!rule.variant || rule.variant.active(P))
+  && (!rule.active || rule.active(P, st))
   && (!rule.slitherOnly || P.hasSlither)
   && (!rule.circleOnly || P.clueCells.length > 0)
   && (!rule.grayOnly || st.hasGray)

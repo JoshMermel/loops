@@ -629,6 +629,16 @@ A gray circle that cannot make a valid white-circle turn on either axis must be 
 
 ---
 
+#### grayCommonEdge
+
+*Medium, cost 13*
+
+An edge around a gray circle that is forced whether the circle turns out white or black is forced immediately.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
 ## Slitherlink
 
 Each number **0–3** sits inside a grid square and tells how many of that square’s four sides belong to the single closed loop (blank squares can have any number of sides).
@@ -1179,7 +1189,7 @@ Cutout holes cannot be entered. Every enclosed hole lies entirely **Inside** or 
 
 ### Hybrids
 
-In **Hybrids** books, two clue families (Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Myopia, and Simple Loop in pairs) share one single closed loop, and every puzzle is verified to genuinely require both rule sets. Inside/Outside shading, Castle Wall rays, Corral sightlines, Myopia arrows, and Mid-loop constraints automatically combine across clue families, and the Hint button also knows these dedicated cross-family deductions:
+In **Hybrids** books, two clue families (Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Myopia, and Simple Loop in pairs) share one single closed loop, and every puzzle is verified to genuinely require both rule sets. Inside/Outside shading, Castle Wall rays, Corral sightlines, Myopia arrows, and Mid-loop constraints automatically combine across clue families, and the Hint button also knows these dedicated cross-family deductions (with `corralThroughSlither3` and `slitherBlackCorner` inspired by [KrazyDad’s Area 51](https://krazydad.com/area51/), originally designed by David Millar):
 
 #### slitherStraightCorner
 
@@ -1206,6 +1216,26 @@ A must-visit corner of a Slitherlink square needing one more segment with only o
 *ARMORY-29 (6×6, after 27 earlier hints). Click the picture to open this puzzle in the app.*
 
 > Hint says: "Corner D4 must be visited and has only one open exit outside the 2 square at C3–D4, while the square can take at most one more segment — so D4 cannot take both of the square's sides and must use its outside exit: draw D4–E4."
+
+---
+
+#### corralThroughSlither3
+
+*Medium, cost 12*
+
+A Corral ray cannot pass straight through a Slitherlink 3, capping its reach and forcing edges on the remaining rays.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+#### slitherBlackCorner
+
+*Medium, cost 12*
+
+A black Masyu circle on a corner of a Slitherlink 2 cannot use a side whose far perpendicular edge of the 2 is already drawn.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
 
 ---
 

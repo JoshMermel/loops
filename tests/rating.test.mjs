@@ -1113,3 +1113,58 @@ test('cross-family hybrid rules (slitherStraightCorner, slitherMustVisitCorner, 
   assert.ok(fbm.some((f) => f.sets.some(([k, x, v]) => k === 'e' && x === farE && v === E_ON)),
     'must-visit border dot next to black circle must force far straight edge ON');
 });
+
+test('Area 51 hybrid rules (corralThroughSlither3, slitherBlackCorner) fire soundly and explain cleanly', () => {
+  // 1. corralThroughSlither3: 5x5 faces (6x6 vertices), Corral 8 at (2,2), Slitherlink 3 at (2,3) caps Right at 1
+  const Pcs = compile({
+    name: 'hcs3', rows: 6, cols: 6, clues: [],
+    corral: [{ r: 2, c: 2, n: 8 }],
+    slither: [{ r: 2, c: 3, n: 3 }],
+  });
+  const rCS = RULES.find((r) => r.id === 'corralThroughSlither3');
+  const fcs = rCS.find(Pcs, initialState(Pcs));
+  assert.ok(fcs.length > 0, 'corralThroughSlither3 should fire when Slitherlink 3 caps a Corral ray');
+  const step0 = { rule: 'corralThroughSlither3', info: fcs[0].info, sets: fcs[0].sets };
+  const expCS = explainStep(Pcs, step0);
+  assert.ok(expCS.text.includes('the 3 at') && expCS.nudge.includes('Corral 8'));
+
+  // 2. slitherBlackCorner: 4x4 vertices, Slitherlink 2 at (1,1), Black circle at (1,1), Right edge drawn -> Top edge OFF
+  const Psb = compile({
+    name: 'hsb2', rows: 4, cols: 4,
+    clues: [{ r: 1, c: 1, t: 'B' }],
+    slither: [{ r: 1, c: 1, n: 2 }],
+  });
+  const stSb = initialState(Psb);
+  const f4 = (1 * 3 + 1) * 4;
+  stSb.e[Psb.faceEdges[f4 + 1]] = E_ON;
+  const rSB = RULES.find((r) => r.id === 'slitherBlackCorner');
+  const fsb = rSB.find(Psb, stSb);
+  assert.ok(fsb.some((f) => f.sets.some(([k, x, v]) => k === 'e' && x === Psb.faceEdges[f4 + 0] && v === E_OFF)),
+    'slitherBlackCorner must cross out Top edge when Right edge of 2 is drawn');
+  const expSB = explainStep(Psb, { rule: 'slitherBlackCorner', info: fsb[0].info, sets: fsb[0].sets });
+  assert.ok(expSB.text.includes('black circle') && expSB.nudge.includes('Slitherlink 2'));
+});
+
+test('grayCommonEdge fires when both White and Black force an edge on a gray circle', () => {
+  // Gray circle on top-border (0, 2) of 5x5 grid with (0, 1)-(0, 2) crossed out?
+  // No: if (0, 1)-(0, 2) is OFF, White is impossible horizontally (can only go... wait: White on top border MUST go horizontally!
+  // Put Gray circle at (1, 0) on left border, with (0, 0)-(1, 0) OFF -> White must go... wait:
+  // On left border (1, 0), Left edge doesn't exist, Up=(0,0)-(1,0), Down=(1,0)-(2,0), Right=(1,0)-(1,1).
+  // If Up is OFF -> White is impossible vertically (no Up), impossible horizontally (no Left).
+  // Put Gray circle at (0, 2) (top border, Up missing), and cross out Left=(0,1)-(0,2)? No, that blocks White too.
+  // Instead: Gray circle at (1, 1) in 5x5, Up=(0,1)-(1,1) OFF, Left=(1,0)-(1,1) OFF? Then it's a corner (Black only).
+  // Put Gray circle at (1, 1) with Up=(0,1)-(1,1) OFF, Right=(1,1)-(1,2) ON? No, if Right is ON, White can ONLY go horizontally (Left+Right ON), and Black (since Up is OFF, Down is only V leg!) MUST go Down+Right!
+  //Wait: if Right is already ON, Left is forced ON by White (not Black), Down is forced ON by Black (not White).
+  // What if Gray circle at (0, 1) on top border (Up missing), and (0,1)-(0,2) is ON? No, at (0,1) on top border (0,0)-(0,1) is length 1, so Left CANNOT go 2 straight!
+  // Let's test on (0, 1) of 5x5: Up missing, Left=(0,0)-(0,1) length 1 (so Black CANNOT go Left; Black MUST go Right or Down!).
+  // Wait: if (0,1)-(1,1) (Down) is blocked/not White? On top border, White MUST go horizontally (Left+Right ON), while Black can go Down+Right (cannot go Left because length 1!).
+  // So BOTH White and Black require Right=(0,1)-(0,2) ON!!
+  const Pg = compile({ name: 'gce', rows: 5, cols: 5, clues: [{ r: 0, c: 1, t: 'G' }] });
+  const rGCE = RULES.find((r) => r.id === 'grayCommonEdge');
+  const fg = rGCE.find(Pg, initialState(Pg));
+  const rightE = Pg.ed[(0 * 5 + 1) * 4 + 1];
+  assert.ok(fg.some((f) => f.sets.some(([k, x, v]) => k === 'e' && x === rightE && v === E_ON)),
+    'grayCommonEdge must force Right edge ON when both White (horiz) and Black (Right+Down) require it');
+  const expG = explainStep(Pg, { rule: 'grayCommonEdge', info: fg[0].info, sets: fg[0].sets });
+  assert.ok(expG.text.includes('white or black'));
+});

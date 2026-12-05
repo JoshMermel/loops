@@ -511,6 +511,13 @@
       <blockquote>Hint says: "If the gray circle at H4 were white, it could not make a required 90° turn on either axis; so it must be a black circle."</blockquote>
     </section>
 
+    <section class="rule-card" id="grayCommonEdge">
+      <h3><code>grayCommonEdge</code></h3>
+      <div class="rule-meta">Medium, cost 13</div>
+      <p>An edge around a gray circle that is forced whether the circle turns out white or black is forced immediately.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
     <h2 id="variant-slitherlink">🔢 Slitherlink</h2>
     <p>Each number <b>0–3</b> sits inside a grid square and tells how many of that square’s four sides belong to the single closed loop (blank squares can have any number of sides).</p>
 
@@ -867,7 +874,7 @@
     <h3 class="sub-heading" id="variant-swiss">🧀 Swiss cheese</h3>
     <p>Cutout holes cannot be entered. Every enclosed hole lies entirely <b>Inside</b> or entirely <b>Outside</b> the loop (tap anywhere in a hole to shade it). All loop techniques — especially border rules, <a href="#chokepoint"><code>chokepoint</code></a>, <a href="#faceShade"><code>faceShade</code></a>, <a href="#faceClue"><code>faceClue</code></a>, and <a href="#faceSlither"><code>faceSlither</code></a> — work naturally around and across interior holes.</p>
     <h3 class="sub-heading" id="hybrids">🔀 Hybrids</h3>
-    <p>In <b>Hybrids</b> books, two clue families (Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Myopia, and Hamilton cycle in pairs) share one single closed loop, and every puzzle is verified to genuinely require both rule sets. Inside/Outside shading, Castle Wall rays, Corral sightlines, Myopia arrows, and Mid-loop constraints automatically combine across clue families, and the Hint button also knows these dedicated cross-family deductions:</p>
+    <p>In <b>Hybrids</b> books, two clue families (Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Myopia, and Hamilton cycle in pairs) share one single closed loop, and every puzzle is verified to genuinely require both rule sets. Inside/Outside shading, Castle Wall rays, Corral sightlines, Myopia arrows, and Mid-loop constraints automatically combine across clue families, and the Hint button also knows these dedicated cross-family deductions (with <code>corralThroughSlither3</code> and <code>slitherBlackCorner</code> inspired by <a href="https://krazydad.com/area51/" target="_blank" rel="noopener">KrazyDad’s Area 51</a>, originally designed by David Millar):</p>
     
     <section class="rule-card" id="slitherStraightCorner">
       <h3><code>slitherStraightCorner</code></h3>
@@ -885,6 +892,20 @@
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=29"><img src="images/slitherMustVisitCorner.svg" alt="slitherMustVisitCorner hint example" loading="lazy"></a>
       <p class="caption">ARMORY-29 (6×6, after 27 earlier hints). Click the picture to open this puzzle in the app.</p>
       <blockquote>Hint says: "Corner D4 must be visited and has only one open exit outside the 2 square at C3–D4, while the square can take at most one more segment — so D4 cannot take both of the square's sides and must use its outside exit: draw D4–E4."</blockquote>
+    </section>
+
+    <section class="rule-card" id="corralThroughSlither3">
+      <h3><code>corralThroughSlither3</code></h3>
+      <div class="rule-meta">Medium, cost 12</div>
+      <p>A Corral ray cannot pass straight through a Slitherlink 3, capping its reach and forcing edges on the remaining rays.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="slitherBlackCorner">
+      <h3><code>slitherBlackCorner</code></h3>
+      <div class="rule-meta">Medium, cost 12</div>
+      <p>A black Masyu circle on a corner of a Slitherlink 2 cannot use a side whose far perpendicular edge of the 2 is already drawn.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
     </section>
 
     <section class="rule-card" id="blackMustVisitReach">
