@@ -228,11 +228,28 @@ function addIntroBook({ id, name, label, blurb, limit = 100, pools }) {
   for (const p of pools) POOL_JOBS.push(makePoolJob(p));
 }
 
+const hybridPalette = (a, b, hi = 0.72) => {
+  const lo = +(1 - hi).toFixed(2);
+  return [
+    { mix: { [a]: hi, [b]: lo }, weight: 1 },
+    { mix: { [a]: 0.5, [b]: 0.5 }, weight: 2 },
+    { mix: { [a]: lo, [b]: hi }, weight: 1 },
+  ];
+};
+const PAL_MASYU_WB = hybridPalette('W', 'B', 0.72);
+const PAL_SLITHER_AB = hybridPalette('A', 'B', 0.68);
+const PAL_CASTLE_WB = hybridPalette('W', 'B', 0.68);
+const PAL_MYOPIA_1T = hybridPalette('One', 'Tie', 0.70);
+const PAL_SIMPLE_LX = hybridPalette('L', 'X', 0.68);
+
 function addClassicFamily({
   prefix, titlePrefix, group, style, sizes, tierBlurbs, hasExpertPlus = false,
+  mixPalette = null, stratifyMix = false,
 }) {
   for (const sz of sizes) {
     const { slug, dimLabel, pool, cols, rows, bands, fillGroup, budgetSec, perPuzzleMs } = sz;
+    const szMix = sz.mixPalette ?? mixPalette;
+    const szStrat = sz.stratifyMix ?? stratifyMix;
     const b = bands;
     const [bBlurb, mBlurb, hBlurb, eBlurb] = tierBlurbs;
     const namePfx = titlePrefix ? `${titlePrefix} ` : '';
@@ -248,6 +265,7 @@ function addClassicFamily({
         limit: 500,
         onlyTier: 'Beginner',
         ...(b ? { maxScore: b[0] } : {}),
+        ...(szStrat ? { stratifyMix: true } : {}),
         blurb: bBlurb,
       },
       {
@@ -261,6 +279,7 @@ function addClassicFamily({
         limit: 500,
         onlyTier: 'Medium',
         ...(b ? { minScore: b[1], maxScore: b[2] } : {}),
+        ...(szStrat ? { stratifyMix: true } : {}),
         blurb: mBlurb,
       },
       {
@@ -274,6 +293,7 @@ function addClassicFamily({
         limit: 500,
         onlyTier: 'Hard',
         ...(b ? { minScore: b[3], maxScore: b[4] } : {}),
+        ...(szStrat ? { stratifyMix: true } : {}),
         blurb: hBlurb,
       },
       {
@@ -288,6 +308,7 @@ function addClassicFamily({
         onlyTier: 'Expert',
         ...(b ? { minScore: b[5], maxScore: b[6] } : {}),
         ...(hasExpertPlus ? { expertPlus: 10 } : {}),
+        ...(szStrat ? { stratifyMix: true } : {}),
         blurb: eBlurb,
       },
     );
@@ -297,6 +318,7 @@ function addClassicFamily({
       cols,
       rows,
       style,
+      ...(szMix ? { mixPalette: szMix } : {}),
       buckets: bucketsFrom([505, 505, 505, 505], b, hasExpertPlus ? 12 : 0),
       budgetSec,
       perPuzzleMs,
@@ -421,9 +443,9 @@ addClassicFamily({
     'Complex lookahead chains, plus 10 Expert+ puzzles beyond hints.',
   ],
   sizes: [
-    { slug: '8x8', dimLabel: '8×8', pool: 'balanced_8x8', cols: 8, rows: 8, bands: [235, 215, 270, 265, 420, 420, 900], fillGroup: 'core', budgetSec: 360, perPuzzleMs: 12000 },
-    { slug: '12x12', dimLabel: '12×12', pool: 'balanced_12x12', cols: 12, rows: 12, bands: [535, 495, 585, 575, 820, 820, 1700], fillGroup: 'core', budgetSec: 600, perPuzzleMs: 25000 },
-    { slug: '16x16', dimLabel: '16×16', pool: 'balanced_16x16', cols: 16, rows: 16, bands: [950, 870, 1050, 990, 1450, 1350, 3000], fillGroup: 'giants', budgetSec: 900, perPuzzleMs: 30000 },
+    { slug: '8x8', dimLabel: '8×8', pool: 'balanced_8x8', cols: 8, rows: 8, bands: [235, 215, 270, 265, 420, 420, 900], fillGroup: 'core', mixPalette: PAL_MASYU_WB, stratifyMix: true, budgetSec: 360, perPuzzleMs: 12000 },
+    { slug: '12x12', dimLabel: '12×12', pool: 'balanced_12x12', cols: 12, rows: 12, bands: [535, 495, 585, 575, 820, 820, 1700], fillGroup: 'core', mixPalette: PAL_MASYU_WB, stratifyMix: true, budgetSec: 600, perPuzzleMs: 25000 },
+    { slug: '16x16', dimLabel: '16×16', pool: 'balanced_16x16', cols: 16, rows: 16, bands: [950, 870, 1050, 990, 1450, 1350, 3000], fillGroup: 'giants', mixPalette: PAL_MASYU_WB, stratifyMix: true, budgetSec: 900, perPuzzleMs: 30000 },
     { slug: '12x20', dimLabel: '12×20', pool: 'balanced_12x20', cols: 12, rows: 20, bands: [890, 815, 980, 940, 1350, 1240, 2800], fillGroup: 'giants', budgetSec: 900, perPuzzleMs: 35000 },
     { slug: '16x24', dimLabel: '16×24', pool: 'balanced_16x24', cols: 16, rows: 24, bands: [1420, 1310, 1550, 1480, 2150, 2050, 3900], fillGroup: 'giants', budgetSec: 900, perPuzzleMs: 30000 },
   ],
@@ -477,14 +499,15 @@ addMultiTierBook({
 });
 addMultiTierBook({
   id: 'simple-mixed-8x8', name: 'Lines & walls (8×8)', label: '🚧 Lines & walls (8×8)', group: 'Simple Loop',
-  bands: [255, 220, 300, 265, 500, 450, 1200],
+  bands: [255, 220, 300, 265, 500, 450, 1200], stratifyMix: true,
   blurb: 'Visit every dot guided by a mix of permanent segments and walls.',
-  pools: [{ group: 'full-board', pool: 'full_mixed_8x8', cols: 8, rows: 8, style: 'full-mixed', needs: [52, 204, 204, 52], budgetSec: 240, perPuzzleMs: 12000 }],
+  pools: [{ group: 'full-board', pool: 'full_mixed_8x8', cols: 8, rows: 8, style: 'full-mixed', mixPalette: PAL_SIMPLE_LX, needs: [52, 204, 204, 52], budgetSec: 240, perPuzzleMs: 12000 }],
 });
 addMultiTierBook({
   id: 'simple-swiss-10x10', name: 'Swiss cheese (10×10)', label: '🧀 Swiss cheese (10×10)', group: 'Simple Loop',
+  stratifyMix: true,
   blurb: 'Visit every remaining dot on a 10×10 grid punched with balanced interior holes.',
-  pools: [{ group: 'variants-token', pool: 'full_swiss_10x10', cols: 10, rows: 10, style: 'full-swiss', needs: [52, 204, 204, 52], budgetSec: 300, perPuzzleMs: 12000 }],
+  pools: [{ group: 'variants-token', pool: 'full_swiss_10x10', cols: 10, rows: 10, style: 'full-swiss', mixPalette: PAL_SIMPLE_LX, needs: [52, 204, 204, 52], budgetSec: 300, perPuzzleMs: 12000 }],
 });
 addMultiTierBook({
   id: 'simple-sym-8x8', name: 'Symmetry (8×8)', label: '🪞 Symmetry (8×8)', group: 'Simple Loop',
@@ -497,8 +520,9 @@ addMultiTierBook({
 });
 addMultiTierBook({
   id: 'simple-uchisoto-8x8', name: 'Uchisoto (8×8)', label: '◐ Uchisoto (8×8)', group: 'Simple Loop',
+  stratifyMix: true,
   blurb: 'Visit every dot while keeping every IN room inside the loop and every OUT room outside.',
-  pools: [{ group: 'uchisoto', pool: 'full_uchisoto_8x8', cols: 8, rows: 8, style: 'full-uchisoto', needs: [52, 204, 204, 52], budgetSec: 180, perPuzzleMs: 12000 }],
+  pools: [{ group: 'uchisoto', pool: 'full_uchisoto_8x8', cols: 8, rows: 8, style: 'full-uchisoto', mixPalette: PAL_SIMPLE_LX, needs: [52, 204, 204, 52], budgetSec: 180, perPuzzleMs: 12000 }],
 });
 
 // ============================================================ Myopia Classic & Bonus
@@ -520,6 +544,8 @@ addClassicFamily({
     { slug: '12x12', dimLabel: '12×12', pool: 'myopia_12x12', cols: 12, rows: 12, fillGroup: 'myopia-classic', budgetSec: 600, perPuzzleMs: 20000 },
     { slug: '10x16', dimLabel: '10×16', pool: 'myopia_10x16', cols: 10, rows: 16, fillGroup: 'myopia-classic', budgetSec: 900, perPuzzleMs: 25000 },
   ],
+  mixPalette: PAL_MYOPIA_1T,
+  stratifyMix: true,
 });
 
 for (const [id, name, label, blurb, pools, extra = {}] of [
@@ -685,6 +711,8 @@ addClassicFamily({
     { slug: '12x12', dimLabel: '12×12', pool: 'slither_13x13', cols: 13, rows: 13, fillGroup: 'slither-classic', budgetSec: 900, perPuzzleMs: 22000 },
     { slug: '10x16', dimLabel: '10×16', pool: 'slither_11x17', cols: 11, rows: 17, fillGroup: 'slither-classic', budgetSec: 1200, perPuzzleMs: 25000 },
   ],
+  mixPalette: PAL_SLITHER_AB,
+  stratifyMix: true,
 });
 
 addMultiTierBook({
@@ -822,6 +850,8 @@ addClassicFamily({
     { slug: '12x12', dimLabel: '12×12', pool: 'castle_12x12', cols: 12, rows: 12, fillGroup: 'castle-classic', budgetSec: 1200, perPuzzleMs: 25000 },
     { slug: '10x16', dimLabel: '10×16', pool: 'castle_10x16', cols: 10, rows: 16, fillGroup: 'castle-classic', budgetSec: 1500, perPuzzleMs: 30000 },
   ],
+  mixPalette: PAL_CASTLE_WB,
+  stratifyMix: true,
 });
 
 addMultiTierBook({
@@ -910,14 +940,6 @@ for (const [id, name, label, blurb, pool, style, budgetSec] of [
 
 // ============================================================ Hybrids (27 books)
 
-const hybridPalette = (a, b, hi = 0.72) => {
-  const lo = +(1 - hi).toFixed(2);
-  return [
-    { mix: { [a]: hi, [b]: lo }, weight: 1 },
-    { mix: { [a]: 0.5, [b]: 0.5 }, weight: 2 },
-    { mix: { [a]: lo, [b]: hi }, weight: 1 },
-  ];
-};
 const PAL_SLITHER = hybridPalette('S', 'C', 0.72);
 const PAL_MIDLOOP = hybridPalette('D', 'Sec', 0.72);
 const PAL_CASTLE = hybridPalette('Cw', 'Sec', 0.70);
