@@ -34,18 +34,16 @@ export function generateCreekPuzzle({
     const side = computeClosedLoopParity(baseP, loopEdges);
     if (!side) continue;
 
-    // Collect interior vertices (each touches 4 active grid faces -> crisp 0..4 clues)
+    // Collect all vertices (4 faces inside -> 0..4, 2 faces on border -> 0..2, 1 face at corner -> 0..1)
     const ckInit = [];
-    for (let r = 1; r <= rows - 2; r++) {
-      for (let c = 1; c <= cols - 2; c++) {
-        const faces = [
-          (r - 1) * fc + (c - 1),
-          (r - 1) * fc + c,
-          r * fc + c,
-          r * fc + (c - 1),
-        ];
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
         let out = 0;
-        for (let j = 0; j < 4; j++) if (side[faces[j]] === 0) out++;
+        for (const [dr, dc] of [[-1, -1], [-1, 0], [0, 0], [0, -1]]) {
+          const rr = r + dr, cc = c + dc;
+          if (rr < 0 || rr >= fr || cc < 0 || cc >= fc) continue;
+          if (side[rr * fc + cc] === 0) out++;
+        }
         ckInit.push({ r, c, n: out });
       }
     }
