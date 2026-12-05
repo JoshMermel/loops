@@ -32,6 +32,7 @@ export const SIZES = {
   compact: { label: 'Compact', puzzle: 5.5, answer: 3.2 },
 };
 export const PAGE = { w: 186, h: 252, head: 14, caption: 8.5, colGap: 5, rowGap: 6 };
+export const RULES_BANNER_MM = 22;
 const SVG_PAD = 0.55;
 const CAPTION_CHAR_MM = 2.0;
 
@@ -42,35 +43,143 @@ export function captionMm(P, answer = false) {
   return chars * CAPTION_CHAR_MM;
 }
 
-export function layoutFor(puzzles, cellMm, answer = false) {
+export function layoutFor(puzzles, cellMm, answer = false, extraHeadMm = 0) {
   let w = 0, h = 0;
   for (const p of puzzles) {
     const [pw, ph] = boardUnits(p);
     w = Math.max(w, pw);
     h = Math.max(h, ph);
   }
+  const availH = Math.max(20, PAGE.h - PAGE.head - extraHeadMm);
   if (!w) return { cellMm, cols: 1, rows: 1, perPage: 1 };
-  const cell = Math.min(cellMm, PAGE.w / w, (PAGE.h - PAGE.head - PAGE.caption) / h);
+  const cell = Math.min(cellMm, PAGE.w / w, (availH - PAGE.caption) / h);
   const boardH = h * cell;
   let itemW = 0;
   for (const p of puzzles) itemW = Math.max(itemW, boardUnits(p)[0] * cell, captionMm(p, answer));
   const cols = Math.max(1, Math.floor((PAGE.w + PAGE.colGap) / (itemW + PAGE.colGap)));
-  const rows = Math.max(1, Math.floor((PAGE.h - PAGE.head + PAGE.rowGap) / (boardH + PAGE.caption + PAGE.rowGap)));
+  const rows = Math.max(1, Math.floor((availH + PAGE.rowGap) / (boardH + PAGE.caption + PAGE.rowGap)));
   return { cellMm: cell, cols, rows, perPage: cols * rows };
 }
 
-export function planPrint({ puzzles, ids, keyIds = [], size = 'comfortable' }) {
+export function planPrint({ puzzles, ids, keyIds = [], size = 'comfortable', includeRules = false }) {
   const { puzzle: puzzleMm, answer: answerMm } = SIZES[size] ?? SIZES.comfortable;
-  const puzzleLayout = layoutFor(ids.map((id) => puzzles[id - 1]), puzzleMm);
+  const selected = ids.map((id) => puzzles[id - 1]);
+  const puzzleLayout = layoutFor(selected, puzzleMm);
+  const page1Layout = includeRules ? layoutFor(selected, puzzleMm, false, RULES_BANNER_MM) : puzzleLayout;
   const keyLayout = keyIds.length ? layoutFor(keyIds.map((id) => puzzles[id - 1]), answerMm, true) : null;
+  const puzzlePages = ids.length <= page1Layout.perPage
+    ? (ids.length ? 1 : 0)
+    : 1 + Math.ceil((ids.length - page1Layout.perPage) / puzzleLayout.perPage);
   return {
+    page1Layout,
     puzzleLayout,
     keyLayout,
     perPage: puzzleLayout.perPage,
     keyPerPage: keyLayout?.perPage ?? 0,
-    puzzlePages: Math.ceil(ids.length / puzzleLayout.perPage),
+    puzzlePages,
     keyPages: keyLayout ? Math.ceil(keyIds.length / keyLayout.perPage) : 0,
   };
+}
+
+/** Build concise core rule goal + inline B&W symbol legend for only the clue types present in `puzzles`. */
+export function printRulesModel(puzzles) {
+  let hasWhite = false, hasBlack = false, hasGray = false;
+  let hasSlither = false, hasMidloop = false, hasCastle = false, hasCastleArrow = false;
+  let hasCastleW = false, hasCastleB = false, hasCastleG = false;
+  let hasCorral = false, hasCorralIn = false, hasCorralOut = false, hasCorralGray = false;
+  let hasInoutI = false, hasInoutO = false, hasMyopia = false;
+  let hasFull = false, hasGivensOn = false, hasGivensOff = false, hasPlainVoids = false;
+
+  for (const p of puzzles) {
+    if (!p) continue;
+    if (p.clues) {
+      for (const c of p.clues) {
+        if (c.t === 'W') hasWhite = true;
+        else if (c.t === 'B') hasBlack = true;
+        else if (c.t === 'G') hasGray = true;
+      }
+    }
+    if (p.slither?.length) hasSlither = true;
+    if (p.midloop?.length) hasMidloop = true;
+    if (p.castle?.length) {
+      hasCastle = true;
+      for (const cw of p.castle) {
+        if (cw.wall === 'W') hasCastleW = true;
+        else if (cw.wall === 'B') hasCastleB = true;
+        else if (cw.wall === 'G') hasCastleG = true;
+        if (cw.dir) hasCastleArrow = true;
+      }
+    }
+    if (p.corral?.length) {
+      hasCorral = true;
+      for (const kr of p.corral) {
+        if (!kr.side || kr.side === 'I') hasCorralIn = true;
+        else if (kr.side === 'O') hasCorralOut = true;
+        else if (kr.side === 'G') hasCorralGray = true;
+      }
+    }
+    if (p.inout?.length) {
+      for (const io of p.inout) {
+        if (io.side === 'I') hasInoutI = true;
+        else if (io.side === 'O') hasInoutO = true;
+      }
+    }
+    if (p.myopia?.length) hasMyopia = true;
+    if (p.fullBoard) hasFull = true;
+    if (p.givens?.length) {
+      for (const g of p.givens) {
+        if (g.v === 1) hasGivensOn = true;
+        else hasGivensOff = true;
+      }
+    }
+    if (p.voids?.length && !(p.inout?.length)) hasPlainVoids = true;
+  }
+
+  const icon = (body) => `<svg class="print-rule-icon" viewBox="0 0 16 16" aria-hidden="true">${body}</svg>`;
+  const items = [];
+  if (hasWhite) items.push({ id: 'white', icon: icon('<circle cx="8" cy="8" r="5.5" fill="#fff" stroke="#111" stroke-width="1.6"/>'), text: 'Go straight; turn before or after' });
+  if (hasBlack) items.push({ id: 'black', icon: icon('<circle cx="8" cy="8" r="5.5" fill="#111"/>'), text: 'Turn 90°; go straight both ways' });
+  if (hasGray) items.push({ id: 'gray', icon: icon('<circle cx="8" cy="8" r="5.5" fill="#999" stroke="#111" stroke-width="1.2"/>'), text: 'Acts as white or black' });
+  if (hasSlither) items.push({ id: 'slither', icon: icon('<rect x="2" y="2" width="12" height="12" fill="#fff" stroke="#8c8c8c" stroke-width="1"/><text x="8" y="8.4" font-size="9.5" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="central">2</text>'), text: 'Loop edges on this square' });
+  if (hasMidloop) items.push({ id: 'midloop', icon: icon('<circle cx="8" cy="8" r="3.4" fill="#fff" stroke="#111" stroke-width="1.8"/>'), text: 'Midpoint of a straight loop segment' });
+  if (hasCastle) {
+    const parts = [];
+    if (hasCastleW) parts.push('white = Inside');
+    if (hasCastleB) parts.push('black = Outside');
+    if (hasCastleG) parts.push('gray = either');
+    const arrowTxt = hasCastleArrow ? '; arrow = wall units in ray' : '';
+    items.push({ id: 'castle', icon: icon('<rect x="1.5" y="1.5" width="13" height="13" rx="2" fill="#111"/><text x="8" y="8.3" font-size="7.5" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central">2→</text>'), text: `Castle (${parts.join(', ')}${arrowTxt})` });
+  }
+  if (hasCorral) {
+    const sideParts = [];
+    if (hasCorralIn) sideParts.push('white = Inside');
+    if (hasCorralOut) sideParts.push('dark = Outside');
+    if (hasCorralGray) sideParts.push('gray = either');
+    items.push({ id: 'corral', icon: icon('<circle cx="8" cy="8" r="6" fill="#fff" stroke="#111" stroke-width="1.2"/><text x="8" y="8.4" font-size="8.5" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="central">5</text>'), text: `Corral (${sideParts.join(', ')}): visible same-side squares` });
+  }
+  if (hasInoutI || hasInoutO) {
+    const ioTxt = hasInoutI && hasInoutO ? 'IN = Inside, OUT = Outside' : hasInoutI ? 'IN = Inside' : 'OUT = Outside';
+    items.push({ id: 'inout', icon: icon('<rect x="2" y="2" width="12" height="12" fill="#e5e5e5" stroke="#8c8c8c" stroke-width="1"/><text x="8" y="8.4" font-size="5.5" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="central">IN</text>'), text: ioTxt });
+  }
+  if (hasMyopia) items.push({ id: 'myopia', icon: icon('<circle cx="8" cy="8" r="1.4" fill="#111"/><path d="M8 7V2.5M6.3 4.3L8 2.5L9.7 4.3M9 8H13.5M11.7 6.3L13.5 8L11.7 9.7" fill="none" stroke="#111" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'), text: 'Points in all nearest loop direction(s)' });
+  if (hasFull) items.push({ id: 'full', icon: icon('<circle cx="8" cy="8" r="2.2" fill="#555"/>'), text: 'Loop must visit every dot' });
+  if (hasGivensOn) items.push({ id: 'givenOn', icon: icon('<line x1="2" y1="8" x2="14" y2="8" stroke="#111" stroke-width="2.4" stroke-linecap="round"/>'), text: 'Pre-drawn loop edge' });
+  if (hasGivensOff) items.push({ id: 'givenOff', icon: icon('<line x1="5" y1="5" x2="11" y2="11" stroke="#555" stroke-width="1.6"/><line x1="11" y1="5" x2="5" y2="11" stroke="#555" stroke-width="1.6"/>'), text: 'Forbidden edge' });
+  if (hasPlainVoids) items.push({ id: 'void', icon: icon('<rect x="2" y="2" width="12" height="12" fill="#e2e2e2" stroke="#777" stroke-width="1.2"/>'), text: 'Void (no edges)' });
+
+  const clauses = [];
+  if (hasWhite || hasBlack || hasGray) clauses.push('visiting every circle');
+  if (hasFull) clauses.push('visiting every dot');
+  if (hasMidloop) clauses.push('centered on every Mid-loop dot');
+  const tail = clauses.length ? ` ${clauses.join(' and ')}` : '';
+  const goal = `Draw one single closed loop along the grid lines${tail}, with no crossings or branches.`;
+  return { goal, items };
+}
+
+export function printRulesHtml(puzzles) {
+  const { goal, items } = printRulesModel(puzzles);
+  const legend = items.map((it) => `<span class="print-rule-item">${it.icon}<span>${it.text}</span></span>`).join('');
+  return `<div class="print-rules"><div class="print-rules-goal">${goal}</div>${legend ? `<div class="print-rules-legend">${legend}</div>` : ''}</div>`;
 }
 
 /** Fixed black-and-white single-loop board SVG (intersection-grid, 1 unit per step). Optional `sol` draws the loop. */
@@ -162,23 +271,29 @@ const div = (cls, parent, text) => {
   return el;
 };
 
-export function buildPrintRoot({ book, puzzles, ids, size = 'comfortable', includeKey, solutionOf }) {
+export function buildPrintRoot({ book, puzzles, ids, size = 'comfortable', includeKey, includeRules = false, solutionOf }) {
   let root = document.getElementById('print-root');
   if (!root) { root = document.createElement('div'); root.id = 'print-root'; document.body.appendChild(root); }
   root.textContent = '';
 
   const link = (text, cls) => { const a = document.createElement('a'); a.href = SITE_URL; a.textContent = text; a.className = cls; return a; };
-  const addPages = (list, layout, withSolution, heading) => {
-    const k = layout.perPage;
-    for (let i = 0; i < list.length; i += k) {
+  const rulesBannerHtml = includeRules ? printRulesHtml(ids.map((id) => puzzles[id - 1])) : '';
+  const addPages = (list, layout, withSolution, heading, firstLayout = layout) => {
+    for (let i = 0, pageIdx = 0; i < list.length; pageIdx++) {
+      const curLayout = pageIdx === 0 ? firstLayout : layout;
+      const k = curLayout.perPage;
       const page = div('print-page', root);
       const head = div('print-head', page);
       div('print-brand', head).append(link('Loops', 'print-name'));
       head.append(link(SITE_TEXT, 'print-url'));
       div('print-book', head, `${book.title}${heading ? ` · ${heading}` : ''}`);
+      if (!withSolution && pageIdx === 0 && rulesBannerHtml) {
+        page.insertAdjacentHTML('beforeend', rulesBannerHtml);
+      }
       const slice = list.slice(i, i + k);
+      i += k;
       const grid = div('print-grid', page);
-      grid.style.setProperty('--cols', Math.min(layout.cols, slice.length));
+      grid.style.setProperty('--cols', Math.min(curLayout.cols, slice.length));
       for (const id of slice) {
         const P = puzzles[id - 1];
         const fig = div('print-item', grid);
@@ -186,8 +301,8 @@ export function buildPrintRoot({ book, puzzles, ids, size = 'comfortable', inclu
         fig.insertAdjacentHTML('beforeend', boardSvg(P, withSolution ? solutions.get(id) : null));
         const [uw, uh] = boardUnits(P);
         const svgEl = fig.lastElementChild;
-        svgEl.style.width = `${uw * layout.cellMm}mm`;
-        svgEl.style.height = `${uh * layout.cellMm}mm`;
+        svgEl.style.width = `${uw * curLayout.cellMm}mm`;
+        svgEl.style.height = `${uh * curLayout.cellMm}mm`;
       }
     }
   };
@@ -200,8 +315,8 @@ export function buildPrintRoot({ book, puzzles, ids, size = 'comfortable', inclu
       if (sol) { solutions.set(id, sol); keyIds.push(id); }
     }
   }
-  const plan = planPrint({ puzzles, ids, keyIds, size });
-  addPages(ids, plan.puzzleLayout, false, null);
+  const plan = planPrint({ puzzles, ids, keyIds, size, includeRules });
+  addPages(ids, plan.puzzleLayout, false, null, plan.page1Layout);
   if (keyIds.length) addPages(keyIds, plan.keyLayout, true, 'Answers');
   return root;
 }

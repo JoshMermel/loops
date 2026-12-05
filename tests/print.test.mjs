@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compile, solve, encodeSolution, decodeSolution } from '../js/logic.js';
-import { parseSelection, layoutFor, planPrint, boardSvg, boardUnits, buildPrintRoot, SITE_URL } from '../js/print.js';
+import { parseSelection, layoutFor, planPrint, boardSvg, boardUnits, buildPrintRoot, printRulesModel, printRulesHtml, SITE_URL } from '../js/print.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -170,4 +170,21 @@ test('buildPrintRoot builds puzzle pages and answer key pages with mm-sized SVGs
   } finally {
     globalThis.document = prevDoc;
   }
+});
+
+test('printRulesModel and planPrint render concise Page-1 rules & symbols banner when includeRules is true', () => {
+  const mixed = [
+    compile({ name: 'm1', rows: 6, cols: 6, clues: [{ r: 0, c: 0, t: 'B' }, { r: 2, c: 2, t: 'W' }], corral: [{ r: 1, c: 1, n: 3, side: 'G' }] }),
+    compile({ name: 'm2', rows: 6, cols: 6, clues: [{ r: 1, c: 1, t: 'G' }], slither: [{ r: 0, c: 0, n: 2 }] }),
+  ];
+  const m = printRulesModel(mixed);
+  assert.ok(m.goal.includes('visiting every circle'));
+  assert.deepEqual(m.items.map((i) => i.id), ['white', 'black', 'gray', 'slither', 'corral']);
+  const html = printRulesHtml(mixed);
+  assert.ok(html.includes('print-rules') && html.includes('<svg'));
+
+  const many = Array.from({ length: 12 }, (_, i) => ({ rows: 8, cols: 8, tier: 'Medium', name: `P${i + 1}` }));
+  const plan = planPrint({ puzzles: many, ids: Array.from({ length: 12 }, (_, i) => i + 1), size: 'comfortable', includeRules: true });
+  assert.ok(plan.page1Layout.perPage <= plan.puzzleLayout.perPage);
+  assert.ok(plan.puzzlePages >= 2);
 });

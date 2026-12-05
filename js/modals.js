@@ -86,6 +86,7 @@ export function wirePrintModal({
   const sel = getById('print-selection');
   const sizeSel = getById('print-size');
   const keyBox = getById('print-answer-key');
+  const rulesBox = getById('print-rules');
   const err = getById('print-error');
   const summary = getById('print-summary');
   const go = getById('print-go-btn');
@@ -93,6 +94,7 @@ export function wirePrintModal({
   const savedSize = store.get('loops_printSize');
   if ([...sizeSel.options].some((o) => o.value === savedSize)) sizeSel.value = savedSize;
   keyBox.checked = store.get('loops_printKey') !== '0';
+  if (rulesBox) rulesBox.checked = store.get('loops_printRules') !== '0';
 
   const update = () => {
     const book = getBook();
@@ -103,12 +105,13 @@ export function wirePrintModal({
     go.disabled = Boolean(error);
     if (error) { summary.textContent = ''; return null; }
     const size = sizeSel.value;
+    const includeRules = rulesBox ? rulesBox.checked : false;
     const keyIds = keyBox.checked ? ids.filter((id) => puzzles[id - 1].solution) : [];
-    const plan = planPrint({ puzzles, ids, keyIds, size });
+    const plan = planPrint({ puzzles, ids, keyIds, size, includeRules });
     const pages = (n) => `${n} page${n === 1 ? '' : 's'}`;
     summary.textContent = `${ids.length} puzzle${ids.length === 1 ? '' : 's'}, ${plan.perPage} per page: ${pages(plan.puzzlePages)}`
       + (plan.keyPages ? ` + ${pages(plan.keyPages)} of answers (${plan.keyPerPage} per page).` : '.');
-    return { ids, puzzles, size };
+    return { ids, puzzles, size, includeRules };
   };
 
   const modal = modalManager.setupModal('print-modal', 'print-btn', () => {
@@ -127,6 +130,7 @@ export function wirePrintModal({
   sel.addEventListener('input', update);
   sizeSel.addEventListener('change', () => { store.set('loops_printSize', sizeSel.value); update(); });
   keyBox.addEventListener('change', () => { store.set('loops_printKey', keyBox.checked ? '1' : '0'); update(); });
+  if (rulesBox) rulesBox.addEventListener('change', () => { store.set('loops_printRules', rulesBox.checked ? '1' : '0'); update(); });
   go.addEventListener('click', () => {
     const r = update();
     if (!r) return;
@@ -140,6 +144,7 @@ export function wirePrintModal({
       ids: r.ids,
       size: r.size,
       includeKey: keyBox.checked,
+      includeRules: r.includeRules,
       solutionOf: printSolution,
     });
     doc?.body?.classList.add('printing-booklet');
