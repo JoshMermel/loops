@@ -9,7 +9,7 @@
     {
       "name": "Masyu",
       "icon": "⚪",
-      "blurb": "Classic Masyu by size, plus Gray dots, Swiss cheese, and Bonus themes.",
+      "blurb": "Classic Masyu by size, plus Bonus themes (Gray dots, Swiss cheese, and more).",
       "subs": {
         "Classic": {
           "icon": "📚",
@@ -36,14 +36,6 @@
               "blurb": "Full-page 2:3 boards across all four difficulties."
             }
           }
-        },
-        "Gray dots": {
-          "icon": "🔘",
-          "blurb": "Gray circles are secretly either white or black — figuring out which is part of the puzzle (tap any gray circle to label it)."
-        },
-        "Swiss cheese": {
-          "icon": "🧀",
-          "blurb": "Boards punched with random interior holes across four sizes — each hole is entirely Inside or Outside the loop."
         },
         "Bonus": {
           "icon": "🎁",
@@ -373,7 +365,7 @@
       "name": "Simple Loop intro",
       "label": "🔁 Simple Loop",
       "file": "data/intro-simple.csv",
-      "count": 42,
+      "count": 100,
       "group": "Start here",
       "blurb": "Small Beginner Simple Loop warm-ups with given lines & walls, easiest first."
     },
@@ -602,9 +594,9 @@
       "name": "Gray circles",
       "label": "🔘 Gray circles (8×8)",
       "file": "data/masyu-gray.csv",
-      "count": 519,
+      "count": 520,
       "group": "Masyu",
-      "sub": "Gray dots",
+      "sub": "Bonus",
       "blurb": "Gray circles mixed with white and black — deduce which color each gray circle is (tap to label)."
     },
     {
@@ -612,9 +604,9 @@
       "name": "All gray",
       "label": "🌫️ All gray (8×8)",
       "file": "data/masyu-allgray.csv",
-      "count": 519,
+      "count": 520,
       "group": "Masyu",
-      "sub": "Gray dots",
+      "sub": "Bonus",
       "blurb": "Every circle is gray — figure out white vs. black for every dot from scratch (tap to label)."
     },
     {
@@ -900,42 +892,12 @@
     {
       "id": "masyu-swiss-10x10",
       "name": "Swiss cheese (10×10)",
-      "label": "🧀 10×10",
+      "label": "🧀 Swiss cheese (10×10)",
       "file": "data/masyu-swiss-10x10.csv",
-      "count": 503,
+      "count": 510,
       "group": "Masyu",
-      "sub": "Swiss cheese",
+      "sub": "Bonus",
       "blurb": "Compact 10×10 boards with 3–5 interior cutout holes across all four difficulties, plus Expert+."
-    },
-    {
-      "id": "masyu-swiss-12x12",
-      "name": "Swiss cheese (12×12)",
-      "label": "🧀 12×12",
-      "file": "data/masyu-swiss-12x12.csv",
-      "count": 506,
-      "group": "Masyu",
-      "sub": "Swiss cheese",
-      "blurb": "Classic 12×12 boards with 5–8 interior cutout holes across all four difficulties, plus Expert+."
-    },
-    {
-      "id": "masyu-swiss-16x16",
-      "name": "Swiss cheese (16×16)",
-      "label": "🧀 16×16",
-      "file": "data/masyu-swiss-16x16.csv",
-      "count": 502,
-      "group": "Masyu",
-      "sub": "Swiss cheese",
-      "blurb": "Big 16×16 boards with 8–13 scattered cutout holes across all four difficulties, plus Expert+."
-    },
-    {
-      "id": "masyu-swiss-12x20",
-      "name": "Swiss cheese (12×20)",
-      "label": "🧀 12×20",
-      "file": "data/masyu-swiss-12x20.csv",
-      "count": 504,
-      "group": "Masyu",
-      "sub": "Swiss cheese",
-      "blurb": "Tall 12×20 boards with 8–13 scattered cutout holes across all four difficulties, plus Expert+."
     },
     {
       "id": "masyu-white",
@@ -952,7 +914,7 @@
       "name": "All black",
       "label": "⚫ All black (10×10)",
       "file": "data/masyu-black.csv",
-      "count": 518,
+      "count": 520,
       "group": "Masyu",
       "sub": "Bonus",
       "blurb": "Every circle is black — sharp corners and long legs."
@@ -962,7 +924,7 @@
       "name": "Black & White Cookie",
       "label": "🍪 Black & White Cookie (10×10)",
       "file": "data/masyu-cookie.csv",
-      "count": 514,
+      "count": 520,
       "group": "Masyu",
       "sub": "Bonus",
       "blurb": "The board is split in half with black dots on one side and white dots on the other."
@@ -992,7 +954,7 @@
       "name": "Patterns",
       "label": "💠 Patterns (9×9 – 13×13)",
       "file": "data/masyu-patterns.csv",
-      "count": 320,
+      "count": 322,
       "group": "Masyu",
       "sub": "Bonus",
       "blurb": "Bold shapes & repeating wallpapers — lattice, pillars, hourglass, spiral, brickwork, herringbone, and more."
@@ -1666,6 +1628,16 @@
       "blurb": "Mirror, diagonal, and 180° symmetric Castle Wall tiles, arrows, and loops."
     },
     {
+      "id": "castle-swiss-10x10",
+      "name": "Castle Wall — Swiss cheese",
+      "label": "🧀 Swiss cheese (10×10)",
+      "file": "data/castle-swiss-10x10.csv",
+      "count": 24,
+      "group": "Castle Wall",
+      "sub": "Bonus",
+      "blurb": "Castle Wall on boards punched with random interior holes — each hole is entirely Inside or Outside (24-puzzle tasting book)."
+    },
+    {
       "id": "corral-7x7-beginner",
       "name": "Corral 7×7 Beginner",
       "label": "Beginner",
@@ -1880,6 +1852,36 @@
       "group": "Corral",
       "sub": "Bonus",
       "blurb": "Every Corral clue is mystery Gray — deduce which numbers lie inside vs. outside the loop."
+    },
+    {
+      "id": "corral-swiss-10x10",
+      "name": "Corral — Swiss cheese",
+      "label": "🧀 Swiss cheese (10×10)",
+      "file": "data/corral-swiss-10x10.csv",
+      "count": 24,
+      "group": "Corral",
+      "sub": "Bonus",
+      "blurb": "Corral on boards punched with random interior holes — each hole is entirely Inside or Outside (24-puzzle tasting book)."
+    },
+    {
+      "id": "corral-sky-6x18",
+      "name": "Corral — Skyscraper",
+      "label": "🏙️ Skyscraper (6×18)",
+      "file": "data/corral-sky-6x18.csv",
+      "count": 24,
+      "group": "Corral",
+      "sub": "Bonus",
+      "blurb": "Tall, narrow Corral towers with sweeping vertical sightlines (24-puzzle tasting book)."
+    },
+    {
+      "id": "corral-sym-9x9",
+      "name": "Corral — Symmetry",
+      "label": "🪞 Symmetry (9×9)",
+      "file": "data/corral-sym-9x9.csv",
+      "count": 24,
+      "group": "Corral",
+      "sub": "Bonus",
+      "blurb": "Mirror, diagonal, and 180° symmetric Corral clues and loops (24-puzzle tasting book)."
     },
     {
       "id": "hybrid-masyu-simple",

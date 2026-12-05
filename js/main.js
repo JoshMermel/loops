@@ -671,7 +671,26 @@ function openPuzzle(idx) {
   showInfo();
   refresh();
   store.set('loops_last', JSON.stringify({ book: book.id, idx }));
+  writeBookIdx(book.id, idx);
   updateUrl();
+}
+
+function readBookIndices() {
+  try {
+    const parsed = JSON.parse(store.get('loops_book_idx') || 'null');
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch { return {}; }
+}
+
+function savedBookIdx(bookId) {
+  const idx = readBookIndices()[bookId];
+  return Number.isInteger(idx) && idx >= 0 ? idx : 0;
+}
+
+function writeBookIdx(bookId, idx) {
+  const map = readBookIndices();
+  map[bookId] = idx;
+  store.set('loops_book_idx', JSON.stringify(map));
 }
 
 let openBookSeq = 0;
@@ -722,7 +741,9 @@ async function init() {
   let bookId = params.get('book') || (last && last.book) || manifest.default || state.books[0].id;
   const known = state.books.some((b) => b.id === bookId);
   if (!known) bookId = manifest.default || state.books[0].id;
-  const idx = !known ? 0 : params.has('puzzle') ? +params.get('puzzle') - 1 : (last && last.book === bookId ? last.idx : 0);
+  const idx = !known ? 0
+    : params.has('puzzle') ? +params.get('puzzle') - 1
+    : (last && last.book === bookId ? last.idx : savedBookIdx(bookId));
   await openBook(bookId, Number.isFinite(idx) ? idx : 0);
   offlineUI.queueBackgroundSync();
 }
@@ -788,7 +809,7 @@ function renderBookPicker(path = []) {
     currentBookId: state.book ? state.book.id : null,
     onPick: (b) => {
       bookModal.close();
-      if (!state.book || b.id !== state.book.id) openBook(b.id, 0);
+      if (!state.book || b.id !== state.book.id) openBook(b.id, savedBookIdx(b.id));
     },
     onNavigate: (nextPath) => {
       renderBookPicker(nextPath);
@@ -917,7 +938,7 @@ if (authBtn) {
 const clearBtn = $('clear-saves-btn');
 const disarmClear = () => { clearBtn.classList.remove('danger-btn--confirm'); clearBtn.textContent = 'Clear saves'; };
 const settingsModal = modalManager.setupModal('settings-modal', 'settings-btn', () => {
-  $('setting-dark-mode').checked = document.documentElement.dataset.theme === 'dark';
+  syncThemeControls();
   disarmClear();
   offlineUI.syncUI();
 });
@@ -966,12 +987,38 @@ if (!store.get('loops_seenHelp') && !new URLSearchParams(location.search).has('b
   helpModal.open();
 }
 
-$('setting-dark-mode').addEventListener('change', (e) => {
-  document.documentElement.setAttribute('data-theme', e.target.checked ? 'dark' : 'light');
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', e.target.checked ? '#1a1a1a' : '#1976d2');
-  store.set('loops_dark', e.target.checked ? '1' : '0');
+const osDarkMedia = window.matchMedia?.('(prefers-color-scheme: dark)') || null;
+
+function syncThemeControls() {
+  $('setting-match-os').checked = store.get('loops_dark') === null;
+  $('setting-dark-mode').checked = document.documentElement.dataset.theme === 'dark';
+}
+
+function applyTheme(dark) {
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#1a1a1a' : '#1976d2');
   board.setOptions(paletteOptions());
   renderPaletteUI();
+  syncThemeControls();
+}
+
+$('setting-match-os').addEventListener('change', (e) => {
+  if (e.target.checked) {
+    store.del('loops_dark');
+    applyTheme(Boolean(osDarkMedia?.matches));
+  } else {
+    store.set('loops_dark', document.documentElement.dataset.theme === 'dark' ? '1' : '0');
+    syncThemeControls();
+  }
+});
+
+$('setting-dark-mode').addEventListener('change', (e) => {
+  store.set('loops_dark', e.target.checked ? '1' : '0');
+  applyTheme(e.target.checked);
+});
+
+osDarkMedia?.addEventListener('change', (e) => {
+  if (store.get('loops_dark') === null) applyTheme(e.matches);
 });
 
 $('setting-color-lines').checked = settings.colorLines;

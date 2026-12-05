@@ -3,14 +3,14 @@ import { compile, solve, E_ON } from '../logic.js';
 import { rate, solvedByRules, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
 import {
   shuffle, randomLoop, randomSymmetricLoop, allowedClues, allowedSlither, allowedMidloop, faceOrbitKeys,
-  BEGINNER_UPTO, MEDIUM_UPTO, randomShapedLoop,
+  BEGINNER_UPTO, MEDIUM_UPTO, randomShapedLoop, swissCheeseVoids,
   checkFullPoolSolvable, pruneRulePass, pruneExactWithRollback,
   checkHybridNecessity, rateMatchesTarget, verifyUniqueSolution, attachPuzzleMeta, orderUnitsByMix,
 } from './core.js';
 import { sampleCastleHybridTiles, hasInvalidCastleTile } from './castlewall.js';
 
 export const CORRAL_STYLES = new Set([
-  'corral', 'corral-out', 'corral-inout', 'corral-inout-gray', 'corral-gray',
+  'corral', 'corral-out', 'corral-inout', 'corral-inout-gray', 'corral-gray', 'corral-swiss',
   'corral-masyu', 'corral-gray-masyu', 'corral-slither', 'corral-midloop', 'corral-castle', 'corral-gray-castle', 'corral-full', 'corral-gray-full',
 ]);
 
@@ -95,10 +95,12 @@ export function allowedCorral(rows, cols, edges, empty = null, { includeInside =
  *   - 'corral-full'     Corral + Hamilton cycle (verified full-board necessity)
  */
 export function generateCorralPuzzle({
-  rows, cols, style, layout = 'none', rand, deadline, maxAttempts = Infinity, maxTierIdx, effectiveMaxTier, targetTier,
+  rows, cols, style, layout = 'none', voids = null, rand, deadline, maxAttempts = Infinity, maxTierIdx, effectiveMaxTier, targetTier,
   wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name, minLoopCells, targetMix = null,
 }) {
   const isFull = style === 'corral-full' || style === 'corral-gray-full';
+  const hasExplicitVoids = Boolean(voids && voids.length > 0);
+  const isSwiss = style === 'corral-swiss' || hasExplicitVoids;
   const isOutOnly = style === 'corral-out';
   const isInOut = style === 'corral-inout';
   const isInOutGray = style === 'corral-inout-gray';
@@ -111,7 +113,7 @@ export function generateCorralPuzzle({
   const isMidloop = style === 'corral-midloop';
   const isCastle = style === 'corral-castle' || isGrayCastle;
   const isHybrid = isMasyu || isSlither || isMidloop || isCastle;
-  const symLayout = (!isHybrid && !isFull && (layout === 'rot180' || layout === 'mirror' || layout === 'transpose')) ? layout : null;
+  const symLayout = (!isHybrid && !isFull && !isSwiss && (layout === 'rot180' || layout === 'mirror' || layout === 'transpose')) ? layout : null;
   if (layout && layout !== 'none' && !symLayout) return null;
   if (isFull && ((rows * cols) & 1)) return null;
   if (symLayout === 'transpose' && rows !== cols) return null;
@@ -119,7 +121,7 @@ export function generateCorralPuzzle({
   const N = rows * cols;
   const fr = rows - 1, fc = cols - 1, F = fr * fc;
   const pruneNodeCap = N >= 144 ? 10000 : N >= 100 ? 18000 : 25000;
-  const baseEmpty = !isCastle ? compile({ name: 'ekr', rows, cols, clues: [], fullBoard: isFull }) : null;
+  const baseEmpty = (!isCastle && !isSwiss) ? compile({ name: 'ekr', rows, cols, clues: [], fullBoard: isFull }) : null;
 
   const isWithin = (r) => (allowUnsolved && !r.solved) || (r.solved && TIERS.indexOf(r.tier) <= effectiveMaxTier);
   const fastUpto = beginnerOnly ? BEGINNER_UPTO : mediumOnly ? MEDIUM_UPTO : FIRST_LOOKAHEAD;
@@ -142,6 +144,10 @@ export function generateCorralPuzzle({
     let empty = baseEmpty;
     let edges = null;
     let castleInit = [];
+    const useVoids = isSwiss
+      ? (hasExplicitVoids ? voids : swissCheeseVoids(rows, cols, rand))
+      : [];
+    if (isSwiss && !useVoids.length) continue;
 
     if (isCastle) {
       const sampled = sampleCastleHybridTiles(rows, cols, rand, {
@@ -158,6 +164,14 @@ export function generateCorralPuzzle({
       const sample = solve(empty, { limit: 1, maxNodes: 4000, rng: rand });
       if (sample.count === 0) continue;
       edges = sample.solutions[0].e;
+    } else if (isSwiss) {
+      empty = compile({ name: 'ekr', rows, cols, clues: [], voids: useVoids });
+      const res = randomShapedLoop(empty, rand, {
+        targetFill: 0.44 + 0.16 * rand(),
+        steps: Math.max(180, fr * fc * 26),
+      });
+      if (!res || res.loopCells < Math.max(12, Math.floor((empty.activeCells || N) * 0.44))) continue;
+      edges = res.edges;
     } else if (symLayout) {
       const res = randomSymmetricLoop(rows, cols, rand, symLayout, {
         targetFill: 0.44 + 0.16 * rand(),
@@ -227,6 +241,7 @@ export function generateCorralPuzzle({
 
     const compileK = (corral, clues, slither, midloop, castle, extra = {}) => compile({
       name, rows, cols, clues,
+      ...(useVoids.length ? { voids: useVoids } : {}),
       ...(corral.length ? { corral: corral.map(({ r, c, n, side }) => (side && side !== 'I' ? { r, c, n, side } : { r, c, n })) } : {}),
       ...(slither.length ? { slither } : {}),
       ...(midloop.length ? { midloop } : {}),

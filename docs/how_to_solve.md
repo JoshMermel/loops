@@ -981,6 +981,16 @@ A Corral number must extend far enough to reach its count and must close off any
 
 ---
 
+### corralGraySide
+
+*Medium, cost 11*
+
+A gray Corral clue can only satisfy its count on one side of the loop (Inside or Outside), forcing its border or sightlines.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
 ### corralWallCap
 
 *Medium, cost 12*

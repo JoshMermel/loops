@@ -12,7 +12,7 @@ export const MANIFEST_META = {
     {
       name: 'Masyu',
       icon: '⚪',
-      blurb: 'Classic Masyu by size, plus Gray dots, Swiss cheese, and Bonus themes.',
+      blurb: 'Classic Masyu by size, plus Bonus themes (Gray dots, Swiss cheese, and more).',
       subs: {
         Classic: {
           icon: '📚',
@@ -24,14 +24,6 @@ export const MANIFEST_META = {
             '12×20': { icon: '📏', blurb: 'Tall magazine-page boards across all four difficulties.' },
             '16×24': { icon: '📄', blurb: 'Full-page 2:3 boards across all four difficulties.' },
           },
-        },
-        'Gray dots': {
-          icon: '🔘',
-          blurb: 'Gray circles are secretly either white or black — figuring out which is part of the puzzle (tap any gray circle to label it).',
-        },
-        'Swiss cheese': {
-          icon: '🧀',
-          blurb: 'Boards punched with random interior holes across four sizes — each hole is entirely Inside or Outside the loop.',
         },
         Bonus: { icon: '🎁', blurb: 'Themed variations with the same Masyu rules.' },
       },
@@ -408,15 +400,15 @@ addIntroBook({
   ],
 });
 addIntroBook({
-  id: 'intro-simple', name: 'Simple Loop intro', label: '🔁 Simple Loop', limit: 42,
+  id: 'intro-simple', name: 'Simple Loop intro', label: '🔁 Simple Loop', limit: 100,
   blurb: 'Small Beginner Simple Loop warm-ups with given lines & walls, easiest first.',
   pools: [
-    { group: 'intro-extra', pool: 'intro_ham_lines_4x6', cols: 4, rows: 6, style: 'full-lines', tier: 'Beginner', total: 9, budgetSec: 30, perPuzzleMs: 6000 },
-    { group: 'intro-extra', pool: 'intro_ham_walls_4x6', cols: 4, rows: 6, style: 'full-walls', tier: 'Beginner', total: 9, budgetSec: 30, perPuzzleMs: 6000 },
-    { group: 'intro-extra', pool: 'intro_ham_mixed_4x6', cols: 4, rows: 6, style: 'full-mixed', tier: 'Beginner', total: 9, budgetSec: 30, perPuzzleMs: 6000 },
-    { group: 'intro-extra', pool: 'intro_ham_lines_6x6', cols: 6, rows: 6, style: 'full-lines', tier: 'Beginner', total: 9, budgetSec: 30, perPuzzleMs: 8000 },
-    { group: 'intro-extra', pool: 'intro_ham_walls_6x6', cols: 6, rows: 6, style: 'full-walls', tier: 'Beginner', total: 9, budgetSec: 30, perPuzzleMs: 8000 },
-    { group: 'intro-extra', pool: 'intro_ham_mixed_6x6', cols: 6, rows: 6, style: 'full-mixed', tier: 'Beginner', total: 9, budgetSec: 30, perPuzzleMs: 8000 },
+    { group: 'intro-extra', pool: 'intro_ham_lines_4x6', cols: 4, rows: 6, style: 'full-lines', tier: 'Beginner', total: 18, budgetSec: 40, perPuzzleMs: 6000 },
+    { group: 'intro-extra', pool: 'intro_ham_walls_4x6', cols: 4, rows: 6, style: 'full-walls', tier: 'Beginner', total: 18, budgetSec: 40, perPuzzleMs: 6000 },
+    { group: 'intro-extra', pool: 'intro_ham_mixed_4x6', cols: 4, rows: 6, style: 'full-mixed', tier: 'Beginner', total: 18, budgetSec: 40, perPuzzleMs: 6000 },
+    { group: 'intro-extra', pool: 'intro_ham_lines_6x6', cols: 6, rows: 6, style: 'full-lines', tier: 'Beginner', total: 18, budgetSec: 40, perPuzzleMs: 8000 },
+    { group: 'intro-extra', pool: 'intro_ham_walls_6x6', cols: 6, rows: 6, style: 'full-walls', tier: 'Beginner', total: 18, budgetSec: 40, perPuzzleMs: 8000 },
+    { group: 'intro-extra', pool: 'intro_ham_mixed_6x6', cols: 6, rows: 6, style: 'full-mixed', tier: 'Beginner', total: 18, budgetSec: 40, perPuzzleMs: 8000 },
   ],
 });
 
@@ -443,14 +435,14 @@ addClassicFamily({
 });
 
 addMultiTierBook({
-  id: 'masyu-gray', name: 'Gray circles', label: '🔘 Gray circles (8×8)', group: 'Masyu', sub: 'Gray dots',
+  id: 'masyu-gray', name: 'Gray circles', label: '🔘 Gray circles (8×8)', group: 'Masyu', sub: 'Bonus',
   bands: [265, 10, 180, 34, 570, 240, 2600], expertPlus: 10,
   blurb: 'Gray circles mixed with white and black — deduce which color each gray circle is (tap to label).',
   pools: [{ group: 'bonus-gray', pool: 'gray_8x8', cols: 8, rows: 8, style: 'gray-mixed', needs: [52, 204, 204, 52], inlineExpertPlus: 12, budgetSec: 240, perPuzzleMs: 12000 }],
   bonusPools: [{ group: 'bonus-gray', pool: 'gray_12x20', cols: 12, rows: 20, style: 'gray-mixed', total: 12, budgetSec: 120, perPuzzleMs: 25000 }],
 });
 addMultiTierBook({
-  id: 'masyu-allgray', name: 'All gray', label: '🌫️ All gray (8×8)', group: 'Masyu', sub: 'Gray dots',
+  id: 'masyu-allgray', name: 'All gray', label: '🌫️ All gray (8×8)', group: 'Masyu', sub: 'Bonus',
   bands: [270, 10, 75, 34, 360, 107, 3000], expertPlus: 10,
   blurb: 'Every circle is gray — figure out white vs. black for every dot from scratch (tap to label).',
   pools: [{ group: 'bonus-gray', pool: 'allgray_8x8', cols: 8, rows: 8, style: 'gray-all', needs: [52, 204, 204, 52], inlineExpertPlus: 12, budgetSec: 240, perPuzzleMs: 12000 }],
@@ -556,26 +548,12 @@ for (const [id, name, label, blurb, pools, extra = {}] of [
 }
 
 // ---- Masyu Swiss cheese & Bonus
-for (const [id, name, label, blurb, bands, poolSpec] of [
-  ['masyu-swiss-10x10', 'Swiss cheese (10×10)', '🧀 10×10',
-    'Compact 10×10 boards with 3–5 interior cutout holes across all four difficulties, plus Expert+.',
-    [350, 10, 80, 30, 360, 150, 1050],
-    { group: 'swiss', pool: 'shaped_swiss_10x10', cols: 10, rows: 10, style: 'swiss-cheese', needs: [52, 204, 204, 52], inlineExpertPlus: 10, budgetSec: 180, perPuzzleMs: 12000 }],
-  ['masyu-swiss-12x12', 'Swiss cheese (12×12)', '🧀 12×12',
-    'Classic 12×12 boards with 5–8 interior cutout holes across all four difficulties, plus Expert+.',
-    [485, 10, 105, 30, 420, 143, 1500],
-    { group: 'swiss', pool: 'swiss_12x12', cols: 12, rows: 12, style: 'swiss-cheese', needs: [52, 204, 204, 52], inlineExpertPlus: 10, budgetSec: 240, perPuzzleMs: 15000 }],
-  ['masyu-swiss-16x16', 'Swiss cheese (16×16)', '🧀 16×16',
-    'Big 16×16 boards with 8–13 scattered cutout holes across all four difficulties, plus Expert+.',
-    [870, 10, 155, 52, 640, 249, 2600],
-    { group: 'swiss', pool: 'swiss_16x16', cols: 16, rows: 16, style: 'swiss-cheese', needs: [52, 204, 204, 52], inlineExpertPlus: 10, budgetSec: 360, perPuzzleMs: 25000 }],
-  ['masyu-swiss-12x20', 'Swiss cheese (12×20)', '🧀 12×20',
-    'Tall 12×20 boards with 8–13 scattered cutout holes across all four difficulties, plus Expert+.',
-    [810, 10, 125, 58, 680, 258, 2200],
-    { group: 'swiss', pool: 'swiss_12x20', cols: 12, rows: 20, style: 'swiss-cheese', needs: [52, 204, 204, 52], inlineExpertPlus: 10, budgetSec: 360, perPuzzleMs: 25000 }],
-]) {
-  addMultiTierBook({ id, name, label, group: 'Masyu', sub: 'Swiss cheese', bands, expertPlus: 10, blurb, pools: [poolSpec] });
-}
+addMultiTierBook({
+  id: 'masyu-swiss-10x10', name: 'Swiss cheese (10×10)', label: '🧀 Swiss cheese (10×10)', group: 'Masyu', sub: 'Bonus',
+  bands: [350, 10, 80, 30, 360, 150, 1050], expertPlus: 10,
+  blurb: 'Compact 10×10 boards with 3–5 interior cutout holes across all four difficulties, plus Expert+.',
+  pools: [{ group: 'swiss', pool: 'shaped_swiss_10x10', cols: 10, rows: 10, style: 'swiss-cheese', needs: [52, 204, 204, 52], inlineExpertPlus: 10, budgetSec: 180, perPuzzleMs: 12000 }],
+});
 
 addMultiTierBook({
   id: 'masyu-white', name: 'All white', label: '⚪ All white (8×8)', group: 'Masyu', sub: 'Bonus',
@@ -878,6 +856,12 @@ addMultiTierBook({
     { group: 'bonus-finales', pool: 'castle_sym_transpose_13x13', cols: 13, rows: 13, style: 'castle', layout: 'transpose', total: 4, budgetSec: 120, perPuzzleMs: 15000 },
   ],
 });
+addMultiTierBook({
+  id: 'castle-swiss-10x10', name: 'Castle Wall — Swiss cheese', label: '🧀 Swiss cheese (10×10)', group: 'Castle Wall', sub: 'Bonus',
+  tiers: '4,8,8,4',
+  blurb: 'Castle Wall on boards punched with random interior holes — each hole is entirely Inside or Outside (24-puzzle tasting book).',
+  pools: [{ group: 'castle-tasting', pool: 'castle_swiss_10x10', cols: 10, rows: 10, style: 'castle-swiss', needs: [5, 9, 9, 5], budgetSec: 180, perPuzzleMs: 15000 }],
+});
 
 // ============================================================ Corral Classic
 
@@ -912,6 +896,28 @@ for (const [id, name, label, blurb, pool, style, budgetSec, mixPalette, stratify
     pools: [{ group: 'corral-bonus', pool, cols: 8, rows: 8, style, ...(mixPalette ? { mixPalette } : {}), needs: [52, 204, 204, 52], budgetSec, perPuzzleMs: 12000 }],
   });
 }
+addMultiTierBook({
+  id: 'corral-swiss-10x10', name: 'Corral — Swiss cheese', label: '🧀 Swiss cheese (10×10)', group: 'Corral', sub: 'Bonus',
+  tiers: '4,8,8,4',
+  blurb: 'Corral on boards punched with random interior holes — each hole is entirely Inside or Outside (24-puzzle tasting book).',
+  pools: [{ group: 'corral-tasting', pool: 'corral_swiss_10x10', cols: 10, rows: 10, style: 'corral-swiss', needs: [5, 9, 9, 5], budgetSec: 180, perPuzzleMs: 15000 }],
+});
+addMultiTierBook({
+  id: 'corral-sky-6x18', name: 'Corral — Skyscraper', label: '🏙️ Skyscraper (6×18)', group: 'Corral', sub: 'Bonus',
+  tiers: '4,8,8,4',
+  blurb: 'Tall, narrow Corral towers with sweeping vertical sightlines (24-puzzle tasting book).',
+  pools: [{ group: 'corral-tasting', pool: 'corral_sky_6x18', cols: 6, rows: 18, style: 'corral', needs: [5, 9, 9, 5], budgetSec: 180, perPuzzleMs: 15000 }],
+});
+addMultiTierBook({
+  id: 'corral-sym-9x9', name: 'Corral — Symmetry', label: '🪞 Symmetry (9×9)', group: 'Corral', sub: 'Bonus',
+  tiers: '4,8,8,4', balanceGroups: true, interleaveGroups: true, maxRun: 2,
+  blurb: 'Mirror, diagonal, and 180° symmetric Corral clues and loops (24-puzzle tasting book).',
+  pools: [
+    { group: 'corral-tasting', pool: 'corral_sym_rot180_9x9', cols: 9, rows: 9, style: 'corral', layout: 'rot180', needs: [2, 3, 3, 2], budgetSec: 120, perPuzzleMs: 15000 },
+    { group: 'corral-tasting', pool: 'corral_sym_mirror_9x9', cols: 9, rows: 9, style: 'corral', layout: 'mirror', needs: [2, 3, 3, 2], budgetSec: 120, perPuzzleMs: 15000 },
+    { group: 'corral-tasting', pool: 'corral_sym_transpose_9x9', cols: 9, rows: 9, style: 'corral', layout: 'transpose', needs: [2, 3, 3, 2], budgetSec: 120, perPuzzleMs: 15000 },
+  ],
+});
 
 // ============================================================ Hybrids (27 books)
 
