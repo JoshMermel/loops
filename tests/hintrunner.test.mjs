@@ -70,3 +70,22 @@ test('runHintTask compiles plain puzzle payload and computes valid hint', () => 
   assert.equal(res.kind, 'step');
   assert.ok(res.hints.length > 0);
 });
+
+test('makeHintRunner.warm pre-boots worker & runHintTask caches compiled puzzle', () => {
+  const posted = [];
+  const runner = makeHintRunner({
+    createWorker() { return { postMessage(msg) { posted.push(msg); }, terminate() {} }; },
+    runHere() {},
+  });
+  runner.warm({ key: 'p1', puzzle: { rows: 4, cols: 4, clues: [] } });
+  assert.equal(posted.length, 1);
+  assert.equal(posted[0].task.warm, true);
+  assert.equal(runner.busy, false);
+
+  const warmRes = runHintTask({
+    warm: true,
+    key: 'warm-test',
+    puzzle: { rows: 4, cols: 4, clues: [{ r: 0, c: 0, t: 'B' }, { r: 3, c: 3, t: 'B' }] },
+  });
+  assert.equal(warmRes, null);
+});

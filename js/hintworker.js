@@ -13,15 +13,17 @@ export function runHintTask(task) {
     P = compile(task.puzzle);
     if (task.key) { cachedKey = task.key; cachedP = P; }
   }
+  if (task.warm) return null;
   return computeHint(P, task.marks);
 }
 
 if (typeof self !== 'undefined') {
   self.onmessage = ({ data: { id, task } }) => {
     try {
-      self.postMessage({ id, result: runHintTask(task) });
+      const result = runHintTask(task);
+      if (!task.warm) self.postMessage({ id, result });
     } catch (err) {
-      self.postMessage({ id, error: String(err?.stack || err) });
+      if (!task.warm) self.postMessage({ id, error: String(err?.stack || err) });
     }
   };
 }

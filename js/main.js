@@ -513,6 +513,19 @@ const hintRunner = makeHintRunner({
   runHere: (task) => computeHint(state.P, task.marks),
 });
 
+function scheduleHintWarm(targetP) {
+  if (!targetP || state.solved) return;
+  const go = () => {
+    if (state.P !== targetP || state.solved || hintRunner.busy) return;
+    hintRunner.warm({
+      key: targetP.hashKey || targetP.name,
+      puzzle: serializePuzzleForWorker(targetP),
+    });
+  };
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 600 });
+  else setTimeout(go, 150);
+}
+
 function serializePuzzleForWorker(P) {
   return {
     rows: P.rows,
@@ -681,6 +694,7 @@ function openPuzzle(idx) {
   store.set('loops_last', JSON.stringify({ book: book.id, idx }));
   writeBookIdx(book.id, idx);
   updateUrl();
+  scheduleHintWarm(state.P);
 }
 
 function readBookIndices() {

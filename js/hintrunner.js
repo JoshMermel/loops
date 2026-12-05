@@ -33,24 +33,38 @@ export function makeHintRunner({ createWorker, runHere }) {
     if (job) here(job);
   }
 
+  function ensureWorker() {
+    if (!worker) {
+      worker = createWorker();
+      worker.onmessage = ({ data }) => {
+        if (job && data.id === job.id) finish(data.error ? new Error(data.error) : null, data.result);
+      };
+      worker.onerror = (e) => { e?.preventDefault?.(); giveUpOnWorkers(); };
+    }
+    return worker;
+  }
+
   /** Start `task`; `done(error, result)` is called later, unless the task is abandoned first. */
   function run(task, done) {
     cancel();
     const j = job = { id: ++ids, task, done };
     if (unusable) { here(j); return; }
     try {
-      if (!worker) {
-        worker = createWorker();
-        worker.onmessage = ({ data }) => {
-          if (job && data.id === job.id) finish(data.error ? new Error(data.error) : null, data.result);
-        };
-        worker.onerror = (e) => { e?.preventDefault?.(); giveUpOnWorkers(); };
-      }
-      worker.postMessage({ id: j.id, task });
+      ensureWorker().postMessage({ id: j.id, task });
     } catch {
       giveUpOnWorkers();
     }
   }
 
-  return { run, cancel, get busy() { return job !== null; } };
+  /** Pre-boot the worker and pre-compile a puzzle while idle (no-op if busy or workers unusable). */
+  function warm(task) {
+    if (unusable || job) return;
+    try {
+      ensureWorker().postMessage({ id: 0, task: { ...task, warm: true } });
+    } catch {
+      giveUpOnWorkers();
+    }
+  }
+
+  return { run, warm, cancel, get busy() { return job !== null; } };
 }
