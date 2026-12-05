@@ -25,7 +25,7 @@ import {
 } from './storage.js';
 import {
   isGivenEdge, emptyMarks, cloneMarks, sameMarks, isPristine as isPristineMarks,
-  edgeBetween, paintSolvedFaces, analyseBoard, isPuzzleSolved,
+  edgeBetween, xSolvedEdges, paintSolvedFaces, analyseBoard, isPuzzleSolved,
   createProgressTracker, createSessionHistory,
 } from './session.js';
 import { renderBookPickerDom, renderBrowseDom } from './bookpicker.js';
@@ -418,7 +418,8 @@ function refresh() {
   hideToast();
   const solved = isSolved(state.P, state.marks.edges);
   if (solved) {
-    // Only auto-paint on win/reopen when Auto-Shade is ON (so manual/inverted color schemes are never touched)
+    // Only auto-mark on win/reopen when the corresponding auto setting is ON (so manual choices are never touched)
+    if (settings.autoX) xSolvedEdges(state.P, state.marks);
     if (settings.autoShade) paintSolvedFaces(state.P, state.marks);
     if (!state.solved && !board.gesture) progress.markSolved(state.P, state.book);
   }

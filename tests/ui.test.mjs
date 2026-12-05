@@ -5,7 +5,7 @@ import { createStore, persistProgress } from '../js/storage.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
 import {
   isGivenEdge, emptyMarks, cloneMarks, sameMarks, isPristine, edgeBetween,
-  paintSolvedFaces, analyseBoard, saveKey, parseSavedFor, serializeMarks, deserializeMarks,
+  xSolvedEdges, paintSolvedFaces, analyseBoard, saveKey, parseSavedFor, serializeMarks, deserializeMarks, marksFromSolution,
   createProgressTracker, createSessionHistory,
 } from '../js/session.js';
 import { bookPathOf, countTextForBook, resolvePickerView, classifyBrowseSections } from '../js/bookpicker.js';
@@ -135,8 +135,20 @@ test('js/session.js tracks marks, canonical rotated saves, solved counts, and LR
   const mSol = emptyMarks(baseP);
   const dec = decodeSolution(baseP, baseP.solution);
   for (let x = 0; x < baseP.numEdges; x++) mSol.edges[x] = dec.e[x] === 1 ? 1 : 0;
+  xSolvedEdges(baseP, mSol);
   paintSolvedFaces(baseP, mSol);
   assert.ok(mSol.faces.some((v) => v === 1));
+  for (let x = 0; x < baseP.numEdges; x++) {
+    if (baseP.edgeA[x] < 0) continue;
+    assert.ok(mSol.edges[x] === 1 || mSol.edges[x] === 2);
+    if (mSol.edges[x] === 2) assert.equal(mSol.autoE[x], 1);
+  }
+  const mFromSolOn = marksFromSolution(baseP, baseP.solution, { autoX: true, autoShade: true });
+  for (let x = 0; x < baseP.numEdges; x++) {
+    if (baseP.edgeA[x] >= 0) assert.notEqual(mFromSolOn.edges[x], 0);
+  }
+  const mFromSolOff = marksFromSolution(baseP, baseP.solution, { autoX: false, autoShade: false });
+  assert.ok(mFromSolOff.edges.some((v, x) => baseP.edgeA[x] >= 0 && v === 0));
   const infoSolved = analyseBoard(baseP, mSol, { solved: true, autoShade: true });
   assert.deepEqual(infoSolved.clueState, ['', '']);
   assert.equal(infoSolved.badFaces.size, 0);

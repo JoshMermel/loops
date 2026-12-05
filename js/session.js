@@ -66,6 +66,17 @@ export function edgeBetween(P, a, b) {
   return -1;
 }
 
+export function xSolvedEdges(P, m) {
+  if (!m.autoE) m.autoE = new Uint8Array(P.numEdges);
+  for (let x = 0; x < P.numEdges; x++) {
+    if (P.edgeA[x] < 0) continue;
+    if (m.edges[x] === 0) {
+      m.edges[x] = 2;
+      m.autoE[x] = 1;
+    }
+  }
+}
+
 export function paintSolvedFaces(P, m) {
   const exactFaces = facesFromSolvedLoop(P, m.edges);
   for (let f = 0; f < exactFaces.length; f++) {
@@ -146,7 +157,9 @@ export function deserializeMarks(P, s, { autoX = true, autoShade = true } = {}) 
   reconcileAutoGray(P, m);
   applyAutoX(P, m, autoX, { useShade: autoShade });
   applyAutoShade(P, m, autoShade);
-  if (autoShade && isSolved(P, m.edges)) paintSolvedFaces(P, m);
+  const solved = (autoX || autoShade) && isSolved(P, m.edges);
+  if (solved && autoX) xSolvedEdges(P, m);
+  if (solved && autoShade) paintSolvedFaces(P, m);
   return m;
 }
 
@@ -159,7 +172,9 @@ export function marksFromSolution(P, rawSolution, { autoX = true, autoShade = tr
   reconcileAutoGray(P, m);
   applyAutoX(P, m, autoX, { useShade: autoShade });
   applyAutoShade(P, m, autoShade);
-  if (autoShade && isSolved(P, m.edges)) paintSolvedFaces(P, m);
+  const solved = (autoX || autoShade) && isSolved(P, m.edges);
+  if (solved && autoX) xSolvedEdges(P, m);
+  if (solved && autoShade) paintSolvedFaces(P, m);
   return m;
 }
 
