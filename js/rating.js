@@ -1732,7 +1732,7 @@ function runFreeBookkeeping(P, st, bookkeeping = null, limit = 6) {
  * Find the cheapest applicable rule in `st`, returning { rule, tier, weight, firings } or null.
  * Applies silent bookkeeping to `st` first (recording any active bookkeeping rules in `bookkeeping`).
  */
-export function nextSteps(P, st, bookkeeping = null, without = null) {
+export function nextSteps(P, st, bookkeeping = null, without = null, maxWeight = Infinity) {
   runFreeBookkeeping(P, st, bookkeeping);
   const noImagine = !!without
     && without.includes('imagineLocal') && without.includes('imagineTrace') && without.includes('imagineChain');
@@ -1750,6 +1750,7 @@ export function nextSteps(P, st, bookkeeping = null, without = null) {
   };
 
   for (const rule of HUMAN_ORDER) {
+    if (rule.weight > maxWeight) break;
     if (without && without.includes(rule.id)) continue;
     if (!ruleApplies(rule, P, st)) continue;
     // Before costly or lookahead rules, search imagine up to the current tier ceiling so cheaper imagine

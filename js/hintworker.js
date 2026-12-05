@@ -2,8 +2,17 @@
 import { compile } from './logic.js';
 import { computeHint } from './hintstep.js';
 
+let cachedKey = null;
+let cachedP = null;
+
 export function runHintTask(task) {
-  const P = compile(task.puzzle);
+  let P;
+  if (task.key && task.key === cachedKey && cachedP) {
+    P = cachedP;
+  } else {
+    P = compile(task.puzzle);
+    if (task.key) { cachedKey = task.key; cachedP = P; }
+  }
   return computeHint(P, task.marks);
 }
 

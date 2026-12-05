@@ -104,7 +104,7 @@ export function checkMarksAgainstSolution(P, marks, solutionStr = P.solution) {
  * First reports any wrong marks (if a valid solution is known); otherwise checks for local/topological/parity
  * contradictions and replays the scorer's nextSteps() explaining every firing of the cheapest rule.
  */
-export function computeHint(P, marks) {
+export function computeHint(P, marks, { maxWeight = Infinity } = {}) {
   const sol = validSolutionState(P);
   if (sol) {
     const { wrongEdges, wrongClues, wrongFaces, wrongAutoEdges, wrongAutoClues } = diffMarksAgainstSolution(P, marks, sol);
@@ -139,8 +139,9 @@ export function computeHint(P, marks) {
       return { kind: 'wrong', wrongEdges: [], wrongClues: [], total: 0, contradiction: true };
     }
   }
-  const res = nextSteps(P, st);
+  const res = nextSteps(P, st, null, null, maxWeight);
   if (!res) {
+    if (maxWeight < Infinity) return null;
     const undecided = [];
     for (let i = 0; i < P.N; i++) {
       let hasUnk = false;

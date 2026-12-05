@@ -583,7 +583,15 @@ function hint(opts = {}) {
   if (hintRunner.busy) return;
 
   const targetP = state.P;
+  const fast = computeHint(targetP, state.marks, { maxWeight: 20 });
+  if (fast) {
+    state.hint = advanceHint(null, () => fast, { full, ...opts });
+    applyHintResult(state.hint);
+    return;
+  }
+
   const task = {
+    key: targetP.hashKey || targetP.name,
     puzzle: serializePuzzleForWorker(targetP),
     marks: cloneMarksForWorker(state.marks),
   };
