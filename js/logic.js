@@ -31,9 +31,6 @@ import {
 import {
   compileMyopia, propagateMyopiaClue, firstUnsatisfiedMyopiaOnClose, myopiaRangePacked,
 } from './variants/myopia.js';
-import {
-  compileCreek, propagateCreekParity, firstUnsatisfiedCreekOnClose,
-} from './variants/creek.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 
 import {
@@ -278,7 +275,6 @@ export function compile(p) {
   compileCorral(compiled, p);
   compileInout(compiled, p);
   compileMyopia(compiled, p);
-  compileCreek(compiled, p);
   if (compiled.hasMyopia) {
     let e1 = null;
     for (let k = 0; k < compiled.myopia.length; k++) {
@@ -551,8 +547,6 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
   if (hasCorral && P.corralImpossible) return false;
   const hasInout = Boolean(P.hasInout);
   if (hasInout && P.inoutImpossible) return false;
-  const hasCreek = Boolean(P.hasCreek);
-  if (hasCreek && P.creekImpossible) return false;
   const hasMyopia = Boolean(P.hasMyopia);
   if (hasMyopia && P.myopiaImpossible) return false;
   const emyOff = P._emyOff, emyData = P._emyData;
@@ -748,7 +742,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
     if (hasMyopia) for (let mi = 0; mi < myoLen; mi++) pushMyo(mi);
   }
 
-  let lastSlChanges = -1, lastMlChanges = -1, lastKrChanges = -1, lastIoChanges = -1, lastCkChanges = -1, lastCwParityChanges = -1;
+  let lastSlChanges = -1, lastMlChanges = -1, lastKrChanges = -1, lastIoChanges = -1, lastCwParityChanges = -1;
   while (ok) {
     // Inner local fixed-point worklist (Steps 1-4): only revisits cells/clues/faces/midloop/castle/corral/myopia clues whose neighborhood changed.
     while (ok && (cHead !== cTail || kHead !== kTail || fHead !== fTail || mHead !== mTail || cwHead !== cwTail || krHead !== krTail || myoHead !== myoTail)) {
@@ -990,12 +984,6 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       if (!propagateInoutParity(P, st, setEdgeOk)) { ok = false; break; }
       if (changes > beforeIo) continue;
     }
-    if (hasCreek && parityAllowed && changes !== lastCkChanges) {
-      lastCkChanges = changes;
-      const beforeCk = changes;
-      if (!propagateCreekParity(P, st, setEdgeOk)) { ok = false; break; }
-      if (changes > beforeCk) continue;
-    }
     if (hasCastle && parityAllowed) {
       const before = changes;
       if (P.hasCastleWalls && !hasCorral && changes !== lastCwParityChanges) {
@@ -1074,7 +1062,6 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
                 if (!forbid && hasCastle) forbid = firstUnsatisfiedCastleOnClose(P, st, ex) >= 0;
                 if (!forbid && hasCorral) forbid = firstUnsatisfiedCorralOnClose(P, st, ex) >= 0;
                 if (!forbid && hasInout) forbid = firstUnsatisfiedInoutOnClose(P, st, ex) >= 0;
-                if (!forbid && hasCreek) forbid = firstUnsatisfiedCreekOnClose(P, st, ex) >= 0;
                 if (!forbid && hasMyopia) forbid = firstUnsatisfiedMyopiaOnClose(P, st, ex) >= 0;
                 if (forbid) setEdge(ex, E_OFF);
               }
@@ -1119,7 +1106,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       for (let i = 0; i < N; i++) {
         if (cell[i] === UNKNOWN) setCell(i, OFF);
       }
-      if (hasSlither || hasMidloop || hasCastle || hasCorral || hasInout || hasCreek || hasMyopia) {
+      if (hasSlither || hasMidloop || hasCastle || hasCorral || hasInout || hasMyopia) {
         for (let x = 0; x < P.numEdges; x++) {
           if (edgeA[x] >= 0 && e[x] === E_UNKNOWN) setEdge(x, E_OFF);
         }
@@ -1663,7 +1650,7 @@ export function parseCsv(text) {
     const parts = t.split(',');
     if (parts.length < 4) throw new Error(`malformed CSV row: "${t.slice(0, 60)}"`);
     const [name, rows, cols, cluesStr, solution, rules, tier, score] = parts;
-    const { clues, slither, midloop, castle, corral, inout, myopia, creek, fullBoard, givens, voids } = parseCluesField(cluesStr);
+    const { clues, slither, midloop, castle, corral, inout, myopia, fullBoard, givens, voids } = parseCluesField(cluesStr);
     const rec = {
       name,
       rows: +rows,
@@ -1680,7 +1667,6 @@ export function parseCsv(text) {
     if (corral.length) rec.corral = corral;
     if (inout.length) rec.inout = inout;
     if (myopia.length) rec.myopia = myopia;
-    if (creek.length) rec.creek = creek;
     if (fullBoard) rec.fullBoard = true;
     if (givens.length) rec.givens = givens;
     if (voids.length) rec.voids = voids;
@@ -1761,17 +1747,14 @@ function puzzleHashInput(p) {
   const sortedMy = p.myopia && p.myopia.length
     ? [...p.myopia].sort((a, b) => (a.r * (p.cols - 1) + a.c) - (b.r * (p.cols - 1) + b.c))
     : null;
-  const sortedCk = p.creek && p.creek.length
-    ? [...p.creek].sort((a, b) => (a.r * p.cols + a.c) - (b.r * p.cols + b.c))
-    : null;
   const sortedV = p.voids && p.voids.length
     ? [...p.voids].sort((a, b) => (a.r * p.cols + a.c) - (b.r * p.cols + b.c))
     : null;
   const sortedG = p.givens && p.givens.length
     ? [...p.givens].sort((a, b) => ((a.r * p.cols + a.c) * 2 + (a.dir === 'V' ? 1 : 0)) - ((b.r * p.cols + b.c) * 2 + (b.dir === 'V' ? 1 : 0)))
     : null;
-  const body = (p.fullBoard || sortedS || sortedM || sortedC || sortedK || sortedIO || sortedMy || sortedCk || sortedV || sortedG)
-    ? puzzleCluesToString({ fullBoard: p.fullBoard, voids: sortedV || [], clues: sorted, slither: sortedS || [], midloop: sortedM || [], castle: sortedC || [], corral: sortedK || [], inout: sortedIO || [], myopia: sortedMy || [], creek: sortedCk || [], givens: sortedG || [] })
+  const body = (p.fullBoard || sortedS || sortedM || sortedC || sortedK || sortedIO || sortedMy || sortedV || sortedG)
+    ? puzzleCluesToString({ fullBoard: p.fullBoard, voids: sortedV || [], clues: sorted, slither: sortedS || [], midloop: sortedM || [], castle: sortedC || [], corral: sortedK || [], inout: sortedIO || [], myopia: sortedMy || [], givens: sortedG || [] })
     : cluesToString(sorted);
   return `${p.rows}x${p.cols}|${body}`;
 }

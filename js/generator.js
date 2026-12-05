@@ -19,7 +19,6 @@ import { MIDLOOP_STYLES, generateMidloopPuzzle } from './gen/midloop.js';
 import { CASTLE_STYLES, generateCastlePuzzle } from './gen/castlewall.js';
 import { CORRAL_STYLES, generateCorralPuzzle } from './gen/corral.js';
 import { MYOPIA_STYLES, generateMyopiaPuzzle } from './gen/myopia.js';
-import { CREEK_STYLES, generateCreekPuzzle } from './gen/creek.js';
 
 export {
   makeRng, quadrantStats, randomLoop, allowedClues, allowedSlither, allowedMidloop,
@@ -36,7 +35,6 @@ const STYLE_DISPATCH = [
   { styles: CASTLE_STYLES, run: generateCastlePuzzle },
   { styles: CORRAL_STYLES, run: generateCorralPuzzle },
   { styles: MYOPIA_STYLES, run: generateMyopiaPuzzle },
-  { styles: CREEK_STYLES, run: generateCreekPuzzle },
 ];
 
 export const ALL_STYLES = new Set([

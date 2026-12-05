@@ -35,9 +35,6 @@ import {
   firstUnsatisfiedMyopia, firstUnsatisfiedMyopiaOnClose, isMyopiaEdge,
   findEasyMyopiaStep, myopiaContradiction,
 } from './variants/myopia.js';
-import {
-  firstUnsatisfiedCreekOnClose,
-} from './variants/creek.js';
 
 // Explicit per-variant fast path (mirrors js/logic.js propagate()) to avoid virtual dispatch in lookahead.
 export const isFrontierEdge = (P, st, x) => (
@@ -835,15 +832,13 @@ function findEasyStep(P, st, forbid, scope = null) {
     const corralIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0) ? -1 : firstUnsatisfiedCorralOnClose(P, st, x);
     const inoutIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0) ? -1 : firstUnsatisfiedInoutOnClose(P, st, x);
     const myopiaIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0) ? -1 : firstUnsatisfiedMyopiaOnClose(P, st, x);
-    const creekIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0) ? -1 : firstUnsatisfiedCreekOnClose(P, st, x);
-    if (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || creekIdx >= 0) {
+    if (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0) {
       const info = slFace >= 0 ? { edge: x, a, b, slitherFace: slFace }
         : midIdx >= 0 ? { edge: x, a, b, midIdx }
         : castleIdx >= 0 ? { edge: x, a, b, castleIdx }
         : corralIdx >= 0 ? { edge: x, a, b, corralIdx }
         : inoutIdx >= 0 ? { edge: x, a, b, inoutIdx }
         : myopiaIdx >= 0 ? { edge: x, a, b, myopiaIdx }
-        : creekIdx >= 0 ? { edge: x, a, b, creekIdx }
         : { edge: x, a, b };
       const step = tryEmit('noEarlyClose', [['e', x, E_OFF]], info);
       if (step) return step;

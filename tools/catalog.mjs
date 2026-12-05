@@ -162,14 +162,6 @@ export const MANIFEST_META = {
         'Myopia + Simple Loop': { icon: '↔️🔁', blurb: 'Myopia arrows on a Simple Loop visiting every dot.' },
       },
     },
-    {
-      name: 'Labs',
-      icon: '🧪',
-      blurb: 'Experimental tasting books and playtest prototypes.',
-      subs: {
-        'Modified Creek': { icon: '🔢', blurb: 'Vertex Outside-square count tasting book.' },
-      },
-    },
   ],
 };
 
@@ -1040,14 +1032,4 @@ for (const [id, name, label, sub, blurb, cfg] of HYBRIDS) {
   });
 }
 
-// ---- Labs: Modified Creek tasting book (24 puzzles: 4/8/8/4)
-addMultiTierBook({
-  id: 'creek-8x8-tasting',
-  name: 'Modified Creek · Tasting',
-  label: '🔢 Modified Creek (8×8)',
-  group: 'Labs',
-  sub: 'Modified Creek',
-  tiers: '4,8,8,4',
-  blurb: 'Each vertex number (0–4 inside, 0–2 on borders, 0–1 at corners) counts how many touching in-grid squares lie Outside the single closed loop.',
-  pools: [{ group: 'creek-taste', pool: 'creek_8x8', cols: 8, rows: 8, style: 'creek', needs: [5, 9, 9, 5], budgetSec: 90, perPuzzleMs: 12000 }],
-});
+
