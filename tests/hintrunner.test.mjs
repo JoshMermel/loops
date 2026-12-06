@@ -95,8 +95,10 @@ test('makeHintRunner.warm pre-boots worker & runHintTask caches compiled puzzle'
 });
 
 test('computeHint with maxWeight cap never leaks expensive imagineChain past Hard rules', () => {
-  const csv = fs.readFileSync(new URL('../data/slither-7x7-hard.csv', import.meta.url), 'utf8');
-  const P = compile(parseCsv(csv)[0]);
+  const P = compile(parseCsv(
+    'name,rows,cols,clues,solution,rules,tier,score\n'
+    + 'SLITHER-7X7-HARD-001,8,8,0:2:S1;0:4:S3;0:6:S1;1:0:S3;1:1:S0;1:3:S3;1:4:S2;3:2:S2;3:3:S1;3:6:S3;4:0:S2;5:1:S3;5:4:S0;5:6:S2;6:2:S1;6:3:S1;6:6:S0,#6aaac##69#6a96c3c#3aa95696aac693a9#693c6c6a9#69539##69#3aaaa9##,faceSlither,Hard,40\n',
+  )[0]);
   const onEdges = [
     [0, 1, 0, 2], [0, 2, 0, 3], [0, 3, 0, 4], [0, 4, 0, 5],
     [0, 1, 1, 1], [0, 5, 1, 5],

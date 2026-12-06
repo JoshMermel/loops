@@ -143,10 +143,13 @@ const prefer = (prev, cand) => {
 for (const raw of prioritized) {
   if (best.size === targetRules.size) break;
   const P = compile({ ...raw });
+  const numFaces = Math.max(0, (P.rows - 1) * (P.cols - 1));
   const marks = {
     edges: new Uint8Array(P.numEdges),
     grays: new Uint8Array(P.grays.length),
     autoG: new Uint8Array(P.grays.length),
+    faces: new Uint8Array(numFaces),
+    autoF: new Uint8Array(numFaces),
   };
   if (P.hasGivens) {
     for (const gv of P.givens) marks.edges[gv.edge] = gv.v ? 1 : 2;
@@ -157,10 +160,12 @@ for (const raw of prioritized) {
     if (h.kind !== 'step') break;
     const item = h.hints[0];
     if (targetRules.has(h.rule)) {
+      const hasShaded = marks.faces.some((v) => v !== 0);
       const cand = {
         puzzleObj: raw,
         edgesStr: Array.from(marks.edges).join(''),
         graysStr: P.grays.length ? Array.from(marks.grays).join('') : '',
+        shadedStr: hasShaded ? Array.from(marks.faces).join('') : '',
         hintsCount: step,
         rule: h.rule,
         tier: h.tier,
@@ -176,6 +181,8 @@ for (const raw of prioritized) {
     let changed = false;
     for (const x of item.targets.segOn) if (marks.edges[x] !== 1) { marks.edges[x] = 1; changed = true; }
     for (const x of item.targets.segOff) if (marks.edges[x] !== 2) { marks.edges[x] = 2; changed = true; }
+    for (const f of item.targets.faceIn || []) if (marks.faces[f] !== 1) { marks.faces[f] = 1; marks.autoF[f] = 0; changed = true; }
+    for (const f of item.targets.faceOut || []) if (marks.faces[f] !== 2) { marks.faces[f] = 2; marks.autoF[f] = 0; changed = true; }
     for (const cell of item.targets.grayWhite || []) {
       const k = P.grayAt[cell];
       if (k >= 0 && marks.grays[k] !== WHITE) { marks.grays[k] = WHITE; marks.autoG[k] = 0; changed = true; }
@@ -224,6 +231,7 @@ for (const r of RULES) {
     hints: ex.hintsCount,
     edges: ex.edgesStr,
     ...(ex.graysStr ? { grays: ex.graysStr } : {}),
+    ...(ex.shadedStr ? { shaded: ex.shadedStr } : {}),
     text: ex.text,
     roles: ex.roles,
     targets: ex.targets,

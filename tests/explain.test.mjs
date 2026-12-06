@@ -23,14 +23,22 @@ function mulberry32(seed) {
 }
 
 function emptyMarks(P) {
-  return { edges: new Uint8Array(P.numEdges) };
+  return {
+    edges: new Uint8Array(P.numEdges),
+    faces: new Uint8Array(Math.max(0, (P.rows - 1) * (P.cols - 1))),
+    autoF: new Uint8Array(Math.max(0, (P.rows - 1) * (P.cols - 1))),
+  };
 }
 
-/** Apply a hint's ghost edge targets directly to player marks, exactly as a human following hints would. */
+/** Apply a hint's ghost edge and face targets directly to player marks, exactly as a human following hints would. */
 function applyHintToMarks(marks, hint) {
   let changed = false;
   for (const x of hint.targets.segOn) if (marks.edges[x] !== 1) { marks.edges[x] = 1; changed = true; }
   for (const x of hint.targets.segOff) if (marks.edges[x] !== 2) { marks.edges[x] = 2; changed = true; }
+  if (marks.faces) {
+    for (const f of hint.targets.faceIn || []) if (marks.faces[f] !== 1) { marks.faces[f] = 1; changed = true; }
+    for (const f of hint.targets.faceOut || []) if (marks.faces[f] !== 2) { marks.faces[f] = 2; changed = true; }
+  }
   return changed;
 }
 
@@ -145,14 +153,16 @@ test('imagine explanation describes the chain of consequences, not just the verd
   assert.deepEqual(targetsOf([
     ['e', 0, E_ON], ['e', 0, E_ON], ['e', 1, E_OFF], ['e', 1, E_OFF],
     ['g', 5, 1], ['g', 5, 1], ['g', 10, 2],
+    ['f', 2, 1], ['f', 3, 2],
   ]), {
-    segOn: [0], segOff: [1], grayWhite: [5], grayBlack: [10],
+    segOn: [0], segOff: [1], grayWhite: [5], grayBlack: [10], faceIn: [2], faceOut: [3],
   });
-  const txt = describeMarks(P0, { segOn: [0], segOff: [1], grayWhite: [5], grayBlack: [10] });
+  const txt = describeMarks(P0, { segOn: [0], segOff: [1], grayWhite: [5], grayBlack: [10], faceIn: [2], faceOut: [3] });
   assert.ok(txt.includes('draw '));
   assert.ok(txt.includes('cross out '));
   assert.ok(txt.includes('label B2 white'));
   assert.ok(txt.includes('label C3 black'));
+  assert.ok(txt.includes('shade '));
 });
 
 test('faceClue and faceShade explanations include shading text and Inside/Outside face overlays', () => {
@@ -185,17 +195,27 @@ test('faceClue and faceShade explanations include shading text and Inside/Outsid
   assert.ok(exp2.text.includes('Inside/outside shading'), `unexpected text: ${exp2.text}`);
   assert.ok(exp2.faces && exp2.faces.in.length === 1 && exp2.faces.out.length === 1);
 
-  // faceSlither chained slitherMod2 explanation includes prerequisite square and highlights both clue squares
-  const slRaw = parseCsv(fs.readFileSync(path.join(root, 'data', 'slither-7x7-hard.csv'), 'utf8'))[0];
+  // faceSlither chained slitherMod2 explanation emits first-class face shading step, then faceShade draws the edge
+  const slRaw = parseCsv(
+    'name,rows,cols,clues,solution,rules,tier,score\n'
+    + 'SLITHER-7X7-HARD-001,8,8,0:2:S1;0:4:S3;0:6:S1;1:0:S3;1:1:S0;1:3:S3;1:4:S2;3:2:S2;3:3:S1;3:6:S3;4:0:S2;5:1:S3;5:4:S0;5:6:S2;6:2:S1;6:3:S1;6:6:S0,#6aaac##69#6a96c3c#3aa95696aac693a9#693c6c6a9#69539##69#3aaaa9##,faceSlither,Hard,40\n',
+  )[0];
   const P3 = compile(slRaw);
   const r3 = rate(P3);
-  const fsStep = r3.steps.find((s) => s.rule === 'faceSlither');
-  assert.ok(fsStep, 'expected faceSlither step on SLITHER-7X7-HARD-001');
+  const fsIdx = r3.steps.findIndex((s) => s.rule === 'faceSlither');
+  assert.ok(fsIdx >= 0, 'expected faceSlither step on SLITHER-7X7-HARD-001');
+  const fsStep = r3.steps[fsIdx];
   const exp3 = explainStep(P3, fsStep);
   assert.ok(exp3.text.includes('B6–C7'), `expected prerequisite 3 square B6–C7 in text: ${exp3.text}`);
   assert.ok(exp3.text.includes('A5–B6'), `expected 2 square A5–B6 in text: ${exp3.text}`);
+  assert.ok(exp3.text.includes('shade A4–B5 Inside'), `expected face-shading move in text: ${exp3.text}`);
+  assert.deepEqual(exp3.targets.faceIn, [21]);
+  assert.equal(exp3.targets.segOn.length, 0);
   assert.ok(!exp3.text.includes('even/odd parity'), `unexpected jargon in text: ${exp3.text}`);
   assert.ok(exp3.faces.clue.includes(28) && exp3.faces.clue.includes(36), `expected both clue faces highlighted: ${exp3.faces.clue}`);
+  // Following step should be faceShade using the newly shaded face A4–B5 to draw A4–A5
+  const nextNonBk = r3.steps.slice(fsIdx + 1).find((s) => !s.info?.bookkeeping);
+  assert.equal(nextNonBk.rule, 'faceShade');
 });
 
 test('advanceHint implements two-press progression, multi-firing cycling, dismiss recovery, and immediate wrong/stuck', () => {
@@ -378,7 +398,7 @@ test('every armory rule produces a non-spoiling nudge and at least one nudgeRole
   for (const raw of armory) {
     const P = compile({ ...raw });
     const r = rate(P);
-    const marks = { edges: new Uint8Array(P.numEdges) };
+    const marks = emptyMarks(P);
     // Also verify real computeHint on armory initial/live steps and imagine chain replay
     for (const s of r.steps) {
       if (s.weight <= 1) continue; // skip free bookkeeping rules
@@ -486,7 +506,13 @@ test('gray circle hints: end-to-end solving, wrong manual gray label detection, 
     if (!r.solved) continue;
     P.solution = encodeSolution(P, exact.solutions[0]);
 
-    const marks = { edges: new Uint8Array(P.numEdges), grays: new Uint8Array(P.grays.length), autoG: new Uint8Array(P.grays.length) };
+    const marks = {
+      edges: new Uint8Array(P.numEdges),
+      grays: new Uint8Array(P.grays.length),
+      autoG: new Uint8Array(P.grays.length),
+      faces: new Uint8Array(Math.max(0, (P.rows - 1) * (P.cols - 1))),
+      autoF: new Uint8Array(Math.max(0, (P.rows - 1) * (P.cols - 1))),
+    };
     let steps = 0;
     while (!isSolved(P, marks.edges) && steps < 400) {
       const h = computeHint(P, marks);
@@ -558,7 +584,7 @@ test('fullBoard & given edges/walls hints: end-to-end solving, checkerPocket exp
     if (!r.solved) continue;
     P.solution = encodeSolution(P, exact.solutions[0]);
 
-    const marks = { edges: new Uint8Array(P.numEdges) };
+    const marks = emptyMarks(P);
     for (const gv of P.givens) marks.edges[gv.edge] = gv.v ? 1 : 2;
     let steps = 0;
     while (!isSolved(P, marks.edges) && steps < 300) {
@@ -617,7 +643,7 @@ test('Slitherlink & hybrid hints: end-to-end solving, explanations, nudges, and 
     if (!r.solved) continue;
     P.solution = encodeSolution(P, exact.solutions[0]);
 
-    const marks = { edges: new Uint8Array(P.numEdges) };
+    const marks = emptyMarks(P);
     let steps = 0;
     while (!isSolved(P, marks.edges) && steps < 300) {
       const h = computeHint(P, marks);

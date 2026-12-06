@@ -630,6 +630,13 @@ test('Board pointer gestures handle edge taps, face drags, gray taps, multi-touc
     };
     marks.edges[0] = 1; // open path (0,0)-(0,1) so hover on cell 0 draws line-end diamonds
     board.render(marks, { clueState: [''], earlyLoops: new Set() }, null);
+    board.render(marks, { clueState: [''], earlyLoops: new Set() }, {
+      faces: { in: [0], out: [], clue: [], focus: [1] },
+      targets: { segOn: [], segOff: [], faceIn: [1], faceOut: [2] },
+    });
+    assert.ok(mockLayers.get('hint-under').innerHTML.includes('ghost-face-in'));
+    assert.ok(mockLayers.get('hint-under').innerHTML.includes('ghost-face-out'));
+    board.render(marks, { clueState: [''], earlyLoops: new Set() }, null);
 
     const PAD = 24;
     const pt = (gx, gy, extra = {}) => ({

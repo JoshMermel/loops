@@ -15,7 +15,7 @@
 // Any undecided edge whose two flanking faces are in the same parity component is immediately forced:
 //   - same parity     -> E_OFF (cross)
 //   - opposite parity -> E_ON (loop segment)
-import { WHITE, BLACK, E_UNKNOWN, E_ON, E_OFF } from './logic.js';
+import { WHITE, BLACK, E_UNKNOWN, E_ON, E_OFF, FACE_IN, FACE_OUT } from './logic.js';
 import { getDualEdges } from './dual.js';
 import { applySlitherParity } from './variants/slitherlink.js';
 
@@ -227,6 +227,16 @@ export function buildFaceParity(P, st, { buildGraph = true, useClues = true, use
     }
   }
 
+  // 0d. Known face colors in st.face (from prior shading deductions or validated player marks)
+  if (st.face) {
+    for (let f = 0; f < F; f++) {
+      if (faceExt && faceExt[f]) continue;
+      const fv = st.face[f];
+      if (fv !== FACE_IN && fv !== FACE_OUT) continue;
+      link(EXT, canonFace(f), fv === FACE_IN ? 1 : 0, buildGraph ? { kind: 'knownFace', face: f, side: fv } : null);
+    }
+  }
+
   // 1. Known loop segments (E_ON -> opposite) and crosses (E_OFF -> same)
   const dual = getDualEdges(P);
   const { ex, fa, fb, n: nDual } = dual;
@@ -425,24 +435,80 @@ function shortestPath(adj, src, dst, maxDepth = Infinity, maxSeq = Infinity) {
 }
 
 /**
+ * Propagate free Auto-Shade face colors in-place into `st.face` (border + variant anchors +
+ * existing `st.face` across known `E_ON` / `E_OFF` edges and interior void holes).
+ * Matches `autoShadeCompute` in `js/marks.js` and is a no-op when `st.face` is null.
+ */
+export function syncAutoFace(P, st) {
+  if (!st.face) return;
+  const fp = buildFaceParity(P, st, { buildGraph: false, useClues: false, useSlither: false });
+  if (fp.conflict || fp.F === 0) return;
+  const { F, EXT, compress, diff } = fp;
+  const faceExt = P.hasVoids ? P.faceExterior : null;
+  const faceRep = P.hasVoids ? P.faceRep : null;
+  for (let f = 0; f < F; f++) {
+    if (st.face[f] !== 0 || (faceExt && faceExt[f])) continue;
+    const cf = faceRep ? faceRep[f] : f;
+    if (compress(cf) === EXT) {
+      st.face[f] = diff[cf] === 1 ? FACE_IN : FACE_OUT;
+    }
+  }
+}
+
+/**
  * Shared finder for Inside/Outside dual-face parity.
  * - `useClues: false, anchoredOnly: true` -> `findFaceShade` (exact match to Auto-Shade: border-anchored lines & X's only)
- * - `useClues: true, anchoredOnly: false` -> `findFaceClue` (full white-diagonal, black 3-to-1, and relative Side A/B parity)
+ * - `useClues: true, anchoredOnly: false` -> `findFaceClue` / `findFaceSlither`
+ *   When `st.face` is tracked and anchored deductions exist, emits first-class face-shading moves
+ *   `['f', face, FACE_IN|FACE_OUT]` for the first newly deduced square(s) along the proof chain;
+ *   otherwise emits edge moves `['e', x, E_ON|E_OFF]` directly (unanchored Side A/B or fallback).
  */
 function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchoredOnly }) {
   const fast = !!(opts && opts.fast);
+  if (st.face) syncAutoFace(P, st);
   const fp = buildFaceParity(P, st, { buildGraph: !fast, useClues, useSlither });
   if (fp.conflict || fp.F === 0) return [];
   const { EXT, compress, diff, relate, adj, edgeFaceA, edgeFaceB } = fp;
+  const emitFaces = Boolean(useClues && st.face);
+  const faceHoleId = P.hasVoids ? P.faceHoleId : null;
+  const holeList = P.hasVoids ? P.holeList : null;
+  const expandFaceSets = (facePairs) => {
+    const sets = [];
+    const seen = new Set();
+    for (const { f, par } of facePairs) {
+      const val = par === 1 ? FACE_IN : FACE_OUT;
+      const hid = faceHoleId ? faceHoleId[f] : -1;
+      if (hid >= 0) {
+        for (const hf of holeList[hid]) {
+          if (!seen.has(hf)) { seen.add(hf); sets.push(['f', hf, val]); }
+        }
+      } else if (!seen.has(f)) {
+        seen.add(f);
+        sets.push(['f', f, val]);
+      }
+    }
+    return sets;
+  };
 
   if (fast) {
     const out = [];
+    const seenF = emitFaces ? new Set() : null;
     for (let x = 0; x < P.numEdges; x++) {
       if (P.edgeA[x] < 0 || st.e[x] !== E_UNKNOWN) continue;
       const fA = edgeFaceA(x), fB = edgeFaceB(x);
       const rel = relate(fA, fB);
       if (rel === -1) continue;
-      if (anchoredOnly && compress(fA) !== EXT) continue;
+      const anc = compress(fA) === EXT;
+      if (anchoredOnly && !anc) continue;
+      if (emitFaces && anc) {
+        const unsh = [];
+        if (fA !== EXT && st.face[fA] === 0 && !seenF.has(fA)) { seenF.add(fA); unsh.push({ f: fA, par: diff[fA] }); }
+        if (fB !== EXT && st.face[fB] === 0 && !seenF.has(fB)) { seenF.add(fB); unsh.push({ f: fB, par: diff[fB] }); }
+        if (unsh.length) {
+          out.push({ sets: expandFaceSets(unsh), info: { faceOnly: true, anchored: true } });
+          continue;
+        }
+      }
       out.push({ sets: [['e', x, rel === 1 ? E_ON : E_OFF]], info: { edge: x, val: rel === 1 ? E_ON : E_OFF } });
     }
     return out;
@@ -468,6 +534,7 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
   // One single BFS from EXT serves ALL anchored edges
   const extTree = anyAnchored ? bfsTree(adj, EXT) : null;
   const out = [];
+  const faceOutByKey = emitFaces && anyAnchored ? new Map() : null;
 
   for (let hi = 0; hi < hits.length; hi++) {
     const { x, fA, fB, rel, anchored, parA } = hits[hi];
@@ -480,9 +547,9 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
     const recordFace = (f, par) => {
       if (f === EXT || seenFace.has(f)) return;
       seenFace.add(f);
-      const hid = P.hasVoids && P.faceHoleId ? P.faceHoleId[f] : -1;
+      const hid = faceHoleId ? faceHoleId[f] : -1;
       if (hid >= 0) {
-        for (const hf of P.holeList[hid]) {
+        for (const hf of holeList[hid]) {
           seenFace.add(hf);
           if (par === 1) facesIn.push(hf);
           else facesOut.push(hf);
@@ -501,33 +568,73 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
         : [fB, fA, pB, pA, parA ^ rel];
       const direct = pFar.length > 1 ? shortestPath(adj, near, far, pFar.length - 1) : null;
       chains = direct ? [pNear, direct] : [pA, pB];
-      let curP = 0;
-      for (const s of pNear) { curP ^= s.xor; recordFace(s.to, curP); }
-      if (direct) {
-        curP = parNear;
-        recordFace(near, parNear);
-        for (const s of direct) { curP ^= s.xor; recordFace(s.to, curP); }
-      } else {
-        curP = 0;
-        for (const s of pFar) { curP ^= s.xor; recordFace(s.to, curP); }
+    } else {
+      const direct = shortestPath(adj, fA, fB) || [];
+      chains = [direct];
+    }
+
+    // For anchored clue deductions with st.face enabled, find the first newly deduced unshaded face(s)
+    // along the proof chain and emit a clean "shade square(s) Inside/Outside" step instead of bundling
+    // multi-square chains with the final edge move.
+    let faceTarget = null;
+    if (faceOutByKey && anchored) {
+      let firstStep = null;
+      let prefixChain = null;
+      for (const ch of chains) {
+        for (let si = 0; si < ch.length; si++) {
+          const s = ch[si];
+          if (s.to !== EXT && st.face[s.to] === 0 && s.reason.kind !== 'knownFace') {
+            firstStep = s;
+            // Keep only non-knownFace steps up to and including firstStep
+            prefixChain = ch.slice(0, si + 1).filter((stStep) => stStep.reason.kind !== 'knownFace');
+            break;
+          }
+        }
+        if (firstStep) break;
+      }
+      if (firstStep) {
+        const targetPairs = [{ f: firstStep.to, par: diff[firstStep.to] }];
+        // Group simultaneous sibling faces proven by the exact same rule firing (e.g. a 2 forcing both remaining neighbors)
+        const srcAdj = adj[firstStep.from];
+        for (let ai = 0; ai < srcAdj.length; ai++) {
+          const e2 = srcAdj[ai];
+          if (e2.reason !== firstStep.reason) continue;
+          const f2 = e2.to;
+          if (f2 === EXT || f2 === firstStep.to || st.face[f2] !== 0) continue;
+          if (compress(f2) !== EXT) continue;
+          targetPairs.push({ f: f2, par: diff[f2] });
+        }
+        targetPairs.sort((a, b) => a.f - b.f);
+        faceTarget = { targetPairs, prefixChain };
+        chains = [prefixChain];
+      }
+    }
+
+    // Record premise shading faces for visual overlays
+    if (faceTarget) {
+      for (const s of faceTarget.prefixChain) {
+        if (s.from !== EXT && compress(s.from) === EXT) recordFace(s.from, diff[s.from]);
+      }
+    } else if (anchored) {
+      for (const ch of chains) {
+        let curP = ch.length && ch[0].from === EXT ? 0 : (ch.length && compress(ch[0].from) === EXT ? diff[ch[0].from] : 0);
+        for (const s of ch) { curP ^= s.xor; recordFace(s.to, curP); }
       }
       recordFace(fA, parA);
       recordFace(fB, parA ^ rel);
     } else {
-      const direct = shortestPath(adj, fA, fB) || [];
-      chains = [direct];
       let curP = 1; // assign fA -> group A (shown in teal), flip along chain
       recordFace(fA, curP);
-      for (const s of direct) { curP ^= s.xor; recordFace(s.to, curP); }
+      for (const s of chains[0]) { curP ^= s.xor; recordFace(s.to, curP); }
     }
 
-    const hops = chains.reduce((acc, c) => acc + c.length, 0);
+    const hops = chains.reduce((acc, c) => acc + c.filter((s) => s.reason.kind !== 'knownFace').length, 0);
     const clues = [];
     const seenClue = new Set();
     const slitherFaces = [];
     const seenSlFace = new Set();
     const addReasonHighlights = (reason) => {
-      if (!reason) return;
+      if (!reason || reason.kind === 'knownFace') return;
       if (reason.cell !== undefined && !seenClue.has(reason.cell)) {
         seenClue.add(reason.cell);
         clues.push(reason.cell);
@@ -542,19 +649,45 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
       }
     };
     const isClueReason = (k) => (
-      k === 'slitherMod2' || k === 'slitherCount' || k === 'slither33' || k === 'slitherDiag33'
+      k === 'slitherMod2' || k === 'slitherPair' || k === 'slitherCount' || k === 'slither33' || k === 'slitherDiag33'
       || k === 'slither0' || k === 'whiteDiag' || k === 'midDiag' || k === 'blackDiag' || k === 'blackLeg'
     );
     const faceRep = P.hasVoids ? P.faceRep : null;
     const canonOf = (f) => (f < 0 || f >= fp.F ? EXT : (faceRep ? faceRep[f] : f));
     const annotateMod2 = (step, depth = 0) => {
       const r = step.reason;
-      if (!r || r.kind !== 'slitherMod2' || !r.from) return;
+      if (!r || (r.kind !== 'slitherMod2' && r.kind !== 'slitherPair') || !r.from) return;
       const [u, v] = r.from;
       const fromXor = r.fromXor;
       if (u === v) {
         step.premise = { kind: 'sameNode', node: u };
         return;
+      }
+      // Prefer concrete own-sides check on st.e (e.g. "3 square already has 2 sides drawn") even when neighbors are already shaded
+      if (P.faceEdges && r.face >= 0) {
+        const fc = P.cols - 1;
+        const sr = (r.face / fc) | 0, sc = r.face % fc;
+        const f4 = r.face * 4;
+        const nbFaces = [
+          canonOf(sr > 0 ? (sr - 1) * fc + sc : EXT),
+          canonOf(sc + 1 < fc ? sr * fc + sc + 1 : EXT),
+          canonOf(sr + 1 < P.rows - 1 ? (sr + 1) * fc + sc : EXT),
+          canonOf(sc > 0 ? sr * fc + sc - 1 : EXT),
+        ];
+        const onEdges = [];
+        const offEdges = [];
+        let matched = 0;
+        for (let d = 0; d < 4; d++) {
+          if (nbFaces[d] !== u && nbFaces[d] !== v) continue;
+          const fx = P.faceEdges[f4 + d];
+          if (fx < 0) continue;
+          if (st.e[fx] === E_ON) { onEdges.push(fx); matched++; }
+          else if (st.e[fx] === E_OFF) { offEdges.push(fx); matched++; }
+        }
+        if (matched === 2) {
+          step.premise = { kind: 'ownSides', face: r.face, onEdges, offEdges };
+          return;
+        }
       }
       const pPath = shortestPath(adj, u, v, Infinity, step.seq);
       if (pPath && pPath.length === 2
@@ -574,7 +707,7 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
       if (clueSteps.length > 0 && depth < 3) {
         for (const ps of clueSteps) {
           addReasonHighlights(ps.reason);
-          if (ps.reason.kind === 'slitherMod2') annotateMod2(ps, depth + 1);
+          if (ps.reason.kind === 'slitherMod2' || ps.reason.kind === 'slitherPair') annotateMod2(ps, depth + 1);
         }
         step.premise = { kind: 'chained', u, v, fromXor, steps: clueSteps };
         return;
@@ -589,8 +722,43 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
     for (const ch of chains) {
       for (const s of ch) {
         addReasonHighlights(s.reason);
-        if (s.reason.kind === 'slitherMod2') annotateMod2(s, 0);
+        if (s.reason.kind === 'slitherMod2' || s.reason.kind === 'slitherPair') annotateMod2(s, 0);
       }
+    }
+
+    if (faceTarget) {
+      const sets = expandFaceSets(faceTarget.targetPairs);
+      const key = sets.map(([, fi, fv]) => `${fi}:${fv}`).join(',');
+      const ch0 = chains[0];
+      const startPar = ch0 && ch0.length
+        ? (ch0[0].from === EXT ? 0 : diff[ch0[0].from])
+        : 0;
+      const cand = {
+        sets,
+        info: {
+          faceOnly: true,
+          targetFaces: faceTarget.targetPairs,
+          startPar,
+          edge: x,
+          val,
+          fA,
+          fB,
+          EXT,
+          anchored: true,
+          parA,
+          parB: parA ^ rel,
+          chains,
+          hops,
+          clues,
+          slitherFaces,
+          facesIn,
+          facesOut,
+          shadeOnly: false,
+        },
+      };
+      const prev = faceOutByKey.get(key);
+      if (!prev || cand.info.hops < prev.info.hops) faceOutByKey.set(key, cand);
+      continue;
     }
 
     out.push({
@@ -613,6 +781,16 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
         shadeOnly: !useClues,
       },
     });
+  }
+
+  if (faceOutByKey && faceOutByKey.size > 0) {
+    const faceOut = [...faceOutByKey.values()];
+    faceOut.sort((a, b) => (
+      a.info.hops - b.info.hops
+      || b.sets.length - a.sets.length
+      || a.sets[0][1] - b.sets[0][1]
+    ));
+    return faceOut;
   }
 
   out.sort((a, b) => (
@@ -645,6 +823,7 @@ export function findFaceClue(P, st, opts = null) {
  */
 function findShadeConnectCore(P, st, opts, advanced) {
   const fast = !!(opts && opts.fast);
+  if (st.face) syncAutoFace(P, st);
   const fp = buildFaceParity(P, st, { buildGraph: false, useClues: advanced, useSlither: advanced });
   if (fp.conflict || fp.F === 0) return [];
 
@@ -796,15 +975,24 @@ function findShadeConnectCore(P, st, opts, advanced) {
     for (let w = 0; w < F; w++) {
       if (!seenW[w] || !isArtic[w]) continue;
 
-      // Node `w` MUST have color `side`; collect every undecided edge bordering `w` against a known-colored neighbor
-      const sets = [];
+      // Node `w` MUST have color `side`; verify at least one undecided edge borders `w` against a known neighbor
+      let hasAdjEdge = false;
+      const edgeSets = [];
       for (let he = head[w]; he !== -1; he = next[he]) {
         const x = edgeX[he];
         if (e[x] !== E_UNKNOWN) continue;
         const cTo = col[to[he]];
         if (cTo !== 0 && cTo !== 1) continue;
-        sets.push(['e', x, cTo === side ? E_OFF : E_ON]);
+        hasAdjEdge = true;
+        if (!anchored || !st.face) edgeSets.push(['e', x, cTo === side ? E_OFF : E_ON]);
       }
+      if (!hasAdjEdge) continue;
+
+      const focusFaces = [];
+      expandNode(w, focusFaces);
+      const sets = (anchored && st.face && st.face[w] === 0)
+        ? focusFaces.map((f) => ['f', f, side === 1 ? FACE_IN : FACE_OUT])
+        : edgeSets;
       if (!sets.length) continue;
 
       if (fast) {
@@ -820,8 +1008,6 @@ function findShadeConnectCore(P, st, opts, advanced) {
           expandNode(targets[i], trapped);
         }
       }
-      const focusFaces = [];
-      expandNode(w, focusFaces);
       const info = {
         mode: faceMode,
         face: w,

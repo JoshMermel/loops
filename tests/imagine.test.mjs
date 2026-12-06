@@ -117,3 +117,14 @@ test('bestImagine handles Castle Wall frontier rays and ray-bound pre-filter sup
   assert.equal(hit.edge, P.ed[(1 * 5 + 2) * 4 + 2]);
   assert.equal(hit.deduce, E_ON);
 });
+
+test('pruneChain accepts strict length reductions and evalCandidates scans past rejected hits', () => {
+  const raw = parseCsv(
+    'name,rows,cols,clues,solution,rules,tier,score\n'
+    + 'HYBRID-MIDLOOP-SLITHER-406,8,8,2:3:S2;2:4:S1;3:2:S2;3:5:S1;4:1:S1;4:3:S2;5:0:S2;5:1:S1;6:1:S1;6:2:S1;6:6:S0;0:3:MC;0:6:MH;1:5:MC;2:2:MC;4:3:MV;4:5:MC;5:6:MC;6:4:MV;6:5:MV,#6aaac6c#3aac5556aaa93953aaaac#56aac#5695##3a95#3aaac69#####39##,imagineTrace,Hard,182\n',
+  )[0];
+  const P = compile(raw);
+  const r = rate(P);
+  assert.equal(r.solved, true);
+  assert.equal(r.tier, 'Hard', `expected Hard via 2-step imagineTrace, got ${r.tier}/${r.rules}`);
+});

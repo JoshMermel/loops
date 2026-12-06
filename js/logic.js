@@ -38,6 +38,7 @@ import {
 } from './constants.js';
 export {
   DR, DC, NONE, WHITE, BLACK, GRAY, UNKNOWN, OFF, LOOP, E_UNKNOWN, E_ON, E_OFF,
+  FACE_UNKNOWN, FACE_IN, FACE_OUT,
 } from './constants.js';
 
 /** Column letters like a spreadsheet: 0 -> A, 25 -> Z, 26 -> AA. */
@@ -359,7 +360,7 @@ export function initialState(P) {
   const hasGray = P.grays && P.grays.length > 0;
   // Share immutable P.clue when there are no gray circles (zero allocation overhead on standard puzzles).
   const clue = hasGray ? P.clue.slice() : P.clue;
-  return { cell, e, clue, hasGray, cycle: false };
+  return { cell, e, clue, hasGray, face: null, cycle: false };
 }
 
 export function cloneState(st) {
@@ -368,6 +369,7 @@ export function cloneState(st) {
     e: st.e.slice(),
     clue: st.hasGray && st.clue ? st.clue.slice() : st.clue,
     hasGray: Boolean(st.hasGray),
+    face: st.face ? st.face.slice() : null,
     cycle: st.cycle,
   };
 }

@@ -347,6 +347,8 @@ svg [hidden] { display: none; }
 /* ---- Hint overlays ---- */
 #board .hint-face-in { fill: var(--face-in); stroke: var(--face-in-stroke); stroke-width: 1.5; stroke-dasharray: 4 3; pointer-events: none; }
 #board .hint-face-out { fill: var(--face-out); stroke: var(--face-out-stroke); stroke-width: 1.5; stroke-dasharray: 4 3; pointer-events: none; }
+#board .ghost-face-in { fill: var(--face-in); stroke: var(--face-in-stroke); stroke-width: 2.6; stroke-dasharray: 5 3; pointer-events: none; }
+#board .ghost-face-out { fill: var(--face-out); stroke: var(--face-out-stroke); stroke-width: 2.6; stroke-dasharray: 5 3; pointer-events: none; }
 #board .hint-undecided { fill: var(--hint-undecided); pointer-events: none; }
 #board .hint-area { fill: var(--hint-range); pointer-events: none; }
 #board .hint-clue { fill: var(--hint-clue); pointer-events: none; }

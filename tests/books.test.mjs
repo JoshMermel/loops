@@ -138,6 +138,8 @@ test('following hints from an empty board solves shipped Beginner and Medium puz
         edges: new Uint8Array(P.numEdges),
         grays: new Uint8Array(P.grays.length),
         autoG: new Uint8Array(P.grays.length),
+        faces: new Uint8Array(Math.max(0, (P.rows - 1) * (P.cols - 1))),
+        autoF: new Uint8Array(Math.max(0, (P.rows - 1) * (P.cols - 1))),
       };
       if (P.hasGivens) {
         for (const gv of P.givens) marks.edges[gv.edge] = gv.v ? 1 : 2;
@@ -150,6 +152,8 @@ test('following hints from an empty board solves shipped Beginner and Medium puz
         let changed = false;
         for (const x of t.segOn) if (marks.edges[x] !== 1) { marks.edges[x] = 1; changed = true; }
         for (const x of t.segOff) if (marks.edges[x] !== 2) { marks.edges[x] = 2; changed = true; }
+        for (const f of t.faceIn || []) if (marks.faces[f] !== 1) { marks.faces[f] = 1; marks.autoF[f] = 0; changed = true; }
+        for (const f of t.faceOut || []) if (marks.faces[f] !== 2) { marks.faces[f] = 2; marks.autoF[f] = 0; changed = true; }
         for (const cell of t.grayWhite || []) {
           const k = P.grayAt[cell];
           if (k >= 0 && marks.grays[k] !== WHITE) { marks.grays[k] = WHITE; marks.autoG[k] = 0; changed = true; }

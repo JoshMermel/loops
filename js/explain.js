@@ -1,7 +1,7 @@
 // Turns a step of the human-style solver (js/rating.js) into something the Hint button can show:
 // a clear English sentence, the cells to look at (by role), and the ghost marks to draw on the board.
 import {
-  WHITE, BLACK, E_ON, E_OFF,
+  WHITE, BLACK, E_ON, E_OFF, FACE_IN, FACE_OUT,
   colName, edgeCells,
 } from './logic.js';
 import { ruleLabel, oddOpenEnds, checkerImbalance, chokepointCheck } from './rating.js';
@@ -39,10 +39,11 @@ export const ROLES = {
   path: 'the ends of a path',
 };
 
-/** Extract deduplicated ghost targets from a firing's `sets` (segments, crosses, and gray-circle labels). */
+/** Extract deduplicated ghost targets from a firing's `sets` (segments, crosses, gray-circle labels, and face shading). */
 export function targetsOf(sets) {
-  const segOn = [], segOff = [], grayWhite = [], grayBlack = [];
+  const segOn = [], segOff = [], grayWhite = [], grayBlack = [], faceIn = [], faceOut = [];
   const seenOn = new Set(), seenOff = new Set(), seenGW = new Set(), seenGB = new Set();
+  const seenFI = new Set(), seenFO = new Set();
   for (const [kind, idx, v] of sets) {
     if (kind === 'e') {
       if (v === E_ON && !seenOn.has(idx)) { seenOn.add(idx); segOn.push(idx); }
@@ -50,9 +51,12 @@ export function targetsOf(sets) {
     } else if (kind === 'g') {
       if (v === WHITE && !seenGW.has(idx)) { seenGW.add(idx); grayWhite.push(idx); }
       else if (v === BLACK && !seenGB.has(idx)) { seenGB.add(idx); grayBlack.push(idx); }
+    } else if (kind === 'f') {
+      if (v === FACE_IN && !seenFI.has(idx)) { seenFI.add(idx); faceIn.push(idx); }
+      else if (v === FACE_OUT && !seenFO.has(idx)) { seenFO.add(idx); faceOut.push(idx); }
     }
   }
-  return { segOn, segOff, grayWhite, grayBlack };
+  return { segOn, segOff, grayWhite, grayBlack, faceIn, faceOut };
 }
 
 /** Short human description of the ghost marks to place. */
@@ -63,6 +67,16 @@ export function describeMarks(P, targets) {
   }
   if (targets.grayBlack && targets.grayBlack.length) {
     parts.push(`label ${joinList(targets.grayBlack.map((i) => cellName(P, i)))} black`);
+  }
+  if (targets.faceIn && targets.faceIn.length) {
+    parts.push(targets.faceIn.length <= 3
+      ? `shade ${joinList(targets.faceIn.map((f) => faceName(P, f)))} Inside`
+      : `shade ${plural(targets.faceIn.length, 'square')} Inside`);
+  }
+  if (targets.faceOut && targets.faceOut.length) {
+    parts.push(targets.faceOut.length <= 3
+      ? `shade ${joinList(targets.faceOut.map((f) => faceName(P, f)))} Outside`
+      : `shade ${plural(targets.faceOut.length, 'square')} Outside`);
   }
   if (targets.segOn.length) {
     parts.push(targets.segOn.length <= 3
@@ -612,7 +626,10 @@ export function explainStep(P, step, st = null) {
           ? `the Outside pocket at ${faceName(P, info.trappedFace)} would be trapped with no way out to the border`
           : `the Inside region at ${faceName(P, info.trappedFace)} would be cut off from the rest of the loop’s interior`;
         nudge = `Look at ${faceName(P, info.face)} — check what happens to the highlighted ${keep} pocket if ${faceName(P, info.face)} were ${opp}.`;
-        text = `If ${faceName(P, info.face)} were ${opp}, ${reason}. So ${faceName(P, info.face)} must be ${keep}: ${describeMarks(P, targets)}.`;
+        const isFaceMove = targets.faceIn.length > 0 || targets.faceOut.length > 0;
+        text = isFaceMove
+          ? `If ${faceName(P, info.face)} were ${opp}, ${reason} — ${describeMarks(P, targets)}.`
+          : `If ${faceName(P, info.face)} were ${opp}, ${reason}. So ${faceName(P, info.face)} must be ${keep}: ${describeMarks(P, targets)}.`;
       } else {
         const [a, b] = edgeCells(P, info.edge);
         roles.focus.push(a, b);
@@ -634,37 +651,63 @@ export function explainStep(P, step, st = null) {
     }
     case 'faceClue':
     case 'faceSlither': {
-      const [a, b] = edgeCells(P, info.edge);
-      roles.focus.push(a, b);
+      const isFaceMove = Boolean(info.faceOnly || targets.faceIn.length || targets.faceOut.length);
+      const targetFaceList = [...targets.faceIn, ...targets.faceOut];
+      if (!isFaceMove) {
+        const [a, b] = edgeCells(P, info.edge);
+        roles.focus.push(a, b);
+        nudgeRoles.focus.push(a, b);
+      }
       roles.clue.push(...(info.clues || []));
-      nudgeRoles.focus.push(a, b);
       nudgeRoles.clue.push(...(info.clues || []));
       const isSl = rule === 'faceSlither';
       const clueCells = info.clues || [];
-      const edgeStr = edgeName(P, info.edge);
+      const edgeStr = isFaceMove ? '' : edgeName(P, info.edge);
+      const targetStr = isFaceMove
+        ? (targetFaceList.length <= 2 ? joinList(targetFaceList.map((f) => faceName(P, f))) : 'the highlighted squares')
+        : edgeStr;
       const hasCircleClues = clueCells.some((c) => P.clue[c] !== 0);
       const activeVariants = VARIANTS_CANONICAL.filter((v) => v.active(P));
       const variantCopies = [];
       for (const v of activeVariants) {
         if (v.faceParityCopy) {
-          const cp = v.faceParityCopy(P, clueCells, edgeStr);
+          const cp = v.faceParityCopy(P, clueCells, targetStr);
           if (cp) variantCopies.push(cp);
         }
       }
-      nudge = isSl
-        ? `Look at ${edgeStr} — use Inside/Outside shading around the numbered squares to compare the two sides.`
-        : clueCells.length
-          ? (variantCopies.length === 1 && !hasCircleClues
-            ? variantCopies[0].nudge
-            : variantCopies.length > 0
-              ? `Look at ${edgeStr} and the highlighted clues — use Inside/Outside shading to compare the squares on either side.`
-              : `Look at ${edgeStr} and the highlighted circles — use circle Inside/Outside shading to compare the squares on either side.`)
-          : `Look at ${edgeStr} — use relative Inside/Outside shading to compare the squares on either side.`;
-      faces = { in: info.facesIn || [], out: info.facesOut || [], clue: info.slitherFaces || [], focus: [], anchored: !!info.anchored };
+      const slCount = (info.slitherFaces || []).length;
+      nudge = isFaceMove
+        ? (isSl
+          ? `Look at ${targetStr} and the highlighted numbered ${slCount === 1 ? 'square' : 'squares'} — use Inside/Outside shading to deduce ${targetFaceList.length === 1 ? 'its color' : 'their colors'}.`
+          : clueCells.length
+            ? `Look at ${targetStr} and the highlighted ${clueCells.length === 1 ? 'clue' : 'clues'} — use Inside/Outside shading to deduce ${targetFaceList.length === 1 ? 'its color' : 'their colors'}.`
+            : `Look at ${targetStr} — use Inside/Outside shading to deduce ${targetFaceList.length === 1 ? 'its color' : 'their colors'}.`)
+        : isSl
+          ? `Look at ${edgeStr} — use Inside/Outside shading around the numbered squares to compare the two sides.`
+          : clueCells.length
+            ? (variantCopies.length === 1 && !hasCircleClues
+              ? variantCopies[0].nudge
+              : variantCopies.length > 0
+                ? `Look at ${edgeStr} and the highlighted clues — use Inside/Outside shading to compare the squares on either side.`
+                : `Look at ${edgeStr} and the highlighted circles — use circle Inside/Outside shading to compare the squares on either side.`)
+            : `Look at ${edgeStr} — use relative Inside/Outside shading to compare the squares on either side.`;
+      const targetSet = isFaceMove ? new Set(targetFaceList) : null;
+      faces = {
+        in: isFaceMove ? (info.facesIn || []).filter((f) => !targetSet.has(f)) : (info.facesIn || []),
+        out: isFaceMove ? (info.facesOut || []).filter((f) => !targetSet.has(f)) : (info.facesOut || []),
+        clue: info.slitherFaces || [],
+        focus: isFaceMove ? targetFaceList : [],
+        anchored: !!info.anchored,
+      };
       const label = (par) => (info.anchored ? (par === 1 ? 'Inside' : 'Outside') : (par === 1 ? 'Side A' : 'Side B'));
       const linkHelpers = { cellName, faceName, edgeName, EXT: info.EXT };
       const describeLink = (s, destPar) => {
-        const dst = faceName(P, s.to);
+        const sameColorGroup = isFaceMove && info.targetFaces && info.targetFaces.length > 1
+          && info.targetFaces.some((tf) => tf.f === s.to)
+          && info.targetFaces.every((tf) => tf.par === destPar);
+        const dst = sameColorGroup
+          ? joinList(info.targetFaces.map((tf) => faceName(P, tf.f)))
+          : faceName(P, s.to);
         const col = label(destPar);
         switch (s.reason.kind) {
           case 'edgeOn':
@@ -696,11 +739,21 @@ export function explainStep(P, step, st = null) {
         }
       };
       const allSteps = [];
+      const seenEdgePairs = new Set();
       for (const ch of info.chains || []) {
         if (!ch.length) continue;
-        let curP = ch[0].from === info.EXT ? 0 : (ch[0].from === info.fA ? info.parA : info.parB);
+        let curP = ch[0].from === info.EXT
+          ? 0
+          : (info.startPar !== undefined && isFaceMove
+            ? info.startPar
+            : (ch[0].from === info.fA ? info.parA : info.parB));
         for (const s of ch) {
           curP ^= s.xor;
+          if (s.reason.kind === 'knownFace') continue;
+          // Skip traversing the exact same proof-graph link backwards (e.g. pNear then direct revisiting the same slitherPair)
+          const pairKey = s.from < s.to ? `${s.from}:${s.to}` : `${s.to}:${s.from}`;
+          if (seenEdgePairs.has(pairKey)) continue;
+          seenEdgePairs.add(pairKey);
           const isBasic = s.reason.kind === 'edgeOn' || s.reason.kind === 'edgeOff';
           allSteps.push({ s, curP, isBasic });
         }
@@ -719,23 +772,38 @@ export function explainStep(P, step, st = null) {
           truncated = true;
         }
       }
-      const clauses = picked.map((x) => describeLink(x.s, x.curP));
+      const seenSlitherPair = new Set();
+      const clauses = picked.map((x) => {
+        if (x.s.reason.kind === 'slitherPair') {
+          const pk = `${x.s.reason.face}:${x.s.reason.fromXor}`;
+          if (seenSlitherPair.has(pk)) return `and likewise ${faceName(P, x.s.to)} must be ${label(x.curP)}`;
+          seenSlitherPair.add(pk);
+        }
+        return describeLink(x.s, x.curP);
+      });
       const chainDesc = clauses.length
         ? (truncated && omitted > 0
           ? `${clauses.join('; ')} (+${plural(omitted, 'more step')})`
           : clauses.join('; '))
         : '';
-      const sideStr = info.val === E_ON
-        ? `puts opposite sides (${label(info.parA)} and ${label(info.parB)}) across ${edgeStr}, so draw ${edgeStr}`
-        : `puts ${label(info.parA)} on both sides of ${edgeStr}, so cross out ${edgeStr}`;
       const heading = isSl || !clueCells.length
         ? 'Inside/outside shading'
         : (variantCopies.length === 1 && !hasCircleClues
           ? variantCopies[0].heading
           : variantCopies.length > 0 ? 'Clue shading' : 'Circle shading');
-      text = chainDesc
-        ? `${heading}: ${chainDesc}. That ${sideStr}.`
-        : `${heading} ${sideStr}.`;
+      if (isFaceMove) {
+        const marksText = describeMarks(P, targets);
+        text = chainDesc
+          ? `${heading}: ${chainDesc} — ${marksText}.`
+          : `${heading}: ${marksText}.`;
+      } else {
+        const sideStr = info.val === E_ON
+          ? `puts opposite sides (${label(info.parA)} and ${label(info.parB)}) across ${edgeStr}, so draw ${edgeStr}`
+          : `puts ${label(info.parA)} on both sides of ${edgeStr}, so cross out ${edgeStr}`;
+        text = chainDesc
+          ? `${heading}: ${chainDesc}. That ${sideStr}.`
+          : `${heading} ${sideStr}.`;
+      }
       break;
     }
     case 'twoEndsJoin': {

@@ -77,12 +77,16 @@ export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast 
     if (activeFaces.problem && activeFaces.problem.length && !usedRoles.includes('problem')) usedRoles.push('problem');
   }
   const clueLabel = hintClueLabel(P, h.rule, roles, activeFaces);
-  const faceLabels = full && item.faces && (item.faces.in.length || item.faces.out.length)
+  const hasTargetIn = Boolean(item.targets && item.targets.faceIn && item.targets.faceIn.length);
+  const hasTargetOut = Boolean(item.targets && item.targets.faceOut && item.targets.faceOut.length);
+  const hasFaceIn = Boolean((item.faces && item.faces.in && item.faces.in.length) || hasTargetIn);
+  const hasFaceOut = Boolean((item.faces && item.faces.out && item.faces.out.length) || hasTargetOut);
+  const faceLabels = full && (hasFaceIn || hasFaceOut)
     ? {
-        hasIn: item.faces.in.length > 0,
-        hasOut: item.faces.out.length > 0,
-        inLabel: item.faces.anchored ? 'Inside' : 'Side A',
-        outLabel: item.faces.anchored ? 'Outside' : 'Side B',
+        hasIn: hasFaceIn,
+        hasOut: hasFaceOut,
+        inLabel: (item.faces && !item.faces.anchored && !hasTargetIn && !hasTargetOut) ? 'Side A' : 'Inside',
+        outLabel: (item.faces && !item.faces.anchored && !hasTargetIn && !hasTargetOut) ? 'Side B' : 'Outside',
       }
     : null;
   const count = h.hints.length > 1 ? ` · ${h.index + 1}/${h.hints.length}` : '';

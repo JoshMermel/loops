@@ -4,7 +4,7 @@
 //   marks.edges: Uint8Array(numEdges) — 0 blank, 1 loop segment (ON), 2 crossed out (X / OFF)
 //   marks.autoE: optional Uint8Array(numEdges) — 1 where an X was placed automatically by Auto-X
 import {
-  WHITE, BLACK, E_UNKNOWN, E_ON, E_OFF,
+  WHITE, BLACK, E_UNKNOWN, E_ON, E_OFF, FACE_IN, FACE_OUT,
   initialState, cloneState, propagate, decodeSolution, isSolved,
 } from './logic.js';
 import { nextSteps, contradiction } from './rating.js';
@@ -12,7 +12,7 @@ import { buildFaceParity } from './faceparity.js';
 import { explainStep } from './explain.js';
 import { facesFromSolvedLoop } from './marks.js';
 
-/** Convert player board marks (edges + optional gray circle labels) into a solver state `st`. */
+/** Convert player board marks (edges, optional gray circle labels, and validated face shading) into a solver state `st`. */
 export function stateFromMarks(P, marks) {
   const st = initialState(P);
   for (let x = 0; x < P.numEdges; x++) {
@@ -24,6 +24,17 @@ export function stateFromMarks(P, marks) {
     for (let k = 0; k < P.grays.length; k++) {
       const lbl = marks.grays[k];
       if (lbl === WHITE || lbl === BLACK) st.clue[P.grays[k]] = lbl;
+    }
+  }
+  const F = Math.max(0, (P.rows - 1) * (P.cols - 1));
+  if (F > 0) {
+    st.face = new Uint8Array(F);
+    if (marks.faces && marks.faces.length) {
+      const lim = Math.min(F, marks.faces.length);
+      for (let f = 0; f < lim; f++) {
+        const fv = marks.faces[f];
+        if (fv === FACE_IN || fv === FACE_OUT) st.face[f] = fv;
+      }
     }
   }
   return st;

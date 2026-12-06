@@ -1087,8 +1087,8 @@ function pruneChain(P, baseState, edge, val, rawSteps, area, costCap, grayCell =
     const rCost = r.broke
       ? classifyImagine(P, baseState, edge, r.steps, r.broke, r.area, grayCell).cost
       : Infinity;
-    if (!r.broke || r.steps.length > bestLen || rCost > bestCost) {
-      // Needed (or dropping it forced a longer/costlier proof)!
+    if (!r.broke || r.steps.length > bestLen || (r.steps.length === bestLen && rCost > bestCost)) {
+      // Needed (or dropping it forced a longer chain, or a costlier proof of the same length)!
       forbid.delete(sig);
       kept.push(rawSteps[k]);
       if (minImagineCost(kept.length, area, isFrontier) >= costCap) return null;
@@ -1423,7 +1423,7 @@ export function bestImagine(P, st, { costCap = Infinity, without = null, stepCac
     }
     return accepted;
   };
-  const easyChecked = evalCandidates(without ? easyHits : easyHits.slice(0, MAX_CAND), MAX_CAND);
+  const easyChecked = evalCandidates(easyHits, MAX_CAND);
 
   // Area contradictions require >= 1 easy step (min cost AREA_MIN_COST = 98); skip whenever effectiveCap <= AREA_MIN_COST
   const effectiveCap = best ? Math.min(costCap, best.cost) : costCap;

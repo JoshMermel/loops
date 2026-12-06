@@ -550,21 +550,61 @@ export function applySlitherParity(P, st, ctx) {
           if (scratchRel[d] < 0 && addLink(f, scratchNb[d], 1, rc)) changed = true;
         }
       }
-      // Universal mod-2 law: relate(a, b) ^ relate(c, d) === (n & 1)
+      // Neighbor-pair laws for n = 1, 2, 3 + universal mod-2 law:
+      //   n = 2 (2 Inside, 2 Outside):
+      //     a === b -> c2 and d2 are BOTH opposite to a/b (covers 2-same, 3-known, and 3-same contradictions)
+      //     a !== b -> c2 !== d2 (slitherMod2)
+      //   n = 1 (3 match f, 1 differs):
+      //     a === b -> f matches a & b (and c2 !== d2)
+      //     a !== b -> f matches c2 & d2 (and c2 === d2)
+      //   n = 3 (3 differ from f, 1 matches):
+      //     a === b -> f differs from a & b (and c2 !== d2)
+      //     a !== b -> f differs from c2 & d2 (and c2 === d2)
       const par = n & 1;
-      for (let pi = 0; pi < 3; pi++) {
+      const ensureLink = (u, v, wantXor, reason) => {
+        const cur = relate(u, v);
+        if (cur === wantXor) return false;
+        if (cur >= 0) { ctx.markConflict(); return false; }
+        return addLink(u, v, wantXor, reason);
+      };
+      const applyPair = (u, v, rUV, w, z) => {
+        if (n === 2) {
+          if (rUV === 0) {
+            const anchor = v === EXT ? v : u;
+            const rp = buildGraph ? { kind: 'slitherPair', face: sc.f, n: 2, from: [u, v], fromXor: 0 } : null;
+            if (ensureLink(anchor, w, 1, rp)) changed = true;
+            if (!ctx.hasConflict() && ensureLink(anchor, z, 1, rp)) changed = true;
+          } else if (ensureLink(w, z, 1, buildGraph ? { kind: 'slitherMod2', face: sc.f, n: 2, from: [u, v], fromXor: 1 } : null)) {
+            changed = true;
+          }
+          return;
+        }
+        const wantXor = n === 3 ? 1 : 0;
+        const rp = buildGraph ? { kind: 'slitherPair', face: sc.f, n, from: [u, v], fromXor: rUV } : null;
+        if (rUV === 0) {
+          const anchor = v === EXT ? v : u;
+          const other = anchor === u ? v : u;
+          if (ensureLink(f, anchor, wantXor, rp)) changed = true;
+          if (!ctx.hasConflict() && ensureLink(f, other, wantXor, rp)) changed = true;
+          if (!ctx.hasConflict() && ensureLink(w, z, 1, buildGraph ? { kind: 'slitherMod2', face: sc.f, n, from: [u, v], fromXor: 0 } : null)) {
+            changed = true;
+          }
+        } else {
+          if (ensureLink(f, w, wantXor, rp)) changed = true;
+          if (!ctx.hasConflict() && ensureLink(f, z, wantXor, rp)) changed = true;
+        }
+      };
+      for (let pi = 0; pi < 3 && !ctx.hasConflict(); pi++) {
         const p = PARITY_PAIRS[pi];
         const a = scratchNb[p[0]], b = scratchNb[p[1]], c2 = scratchNb[p[2]], d2 = scratchNb[p[3]];
         const rAB = relate(a, b);
         const rCD = relate(c2, d2);
-        if (rAB >= 0 && rCD < 0) {
-          if (addLink(c2, d2, rAB ^ par, buildGraph ? { kind: 'slitherMod2', face: sc.f, n, from: [a, b], fromXor: rAB } : null)) changed = true;
-        } else if (rCD >= 0 && rAB < 0) {
-          if (addLink(a, b, rCD ^ par, buildGraph ? { kind: 'slitherMod2', face: sc.f, n, from: [c2, d2], fromXor: rCD } : null)) changed = true;
-        } else if (rAB >= 0 && rCD >= 0 && (rAB ^ rCD) !== par) {
+        if (rAB >= 0 && rCD >= 0 && (rAB ^ rCD) !== par) {
           ctx.markConflict();
           break;
         }
+        if (rAB >= 0) applyPair(a, b, rAB, c2, d2);
+        if (!ctx.hasConflict() && rCD >= 0) applyPair(c2, d2, rCD, a, b);
       }
     }
   }
@@ -1324,21 +1364,7 @@ export const slitherlinkVariant = {
         return `two sides of the ${r.n} square ${fn} touch ${place(pr.node)}, so around the ${eo} ${r.n} square, ${outPhrase}`;
       }
       if (pr.kind === 'chained' && pr.steps && pr.steps.length) {
-        const preParts = [];
-        for (const ps of pr.steps) {
-          if (ps.reason.kind === 'slitherMod2') {
-            preParts.push(describeMod2(ps, true, '', ''));
-          } else if (ps.reason.kind === 'slither33' || ps.reason.kind === 'slitherDiag33') {
-            const adjKind = ps.reason.kind === 'slither33' ? 'adjacent' : 'diagonal';
-            preParts.push(`the ${adjKind} 3 squares ${faceName(P, ps.reason.face)} and ${faceName(P, ps.reason.face2)} put ${place(ps.from)} and ${place(ps.to)} on ${ps.xor ? 'opposite sides' : 'the same side'}`);
-          } else if (ps.reason.kind === 'slither0') {
-            preParts.push(`the 0 square ${faceName(P, ps.reason.face)} keeps ${place(ps.from)} and ${place(ps.to)} on the same side`);
-          } else if (ps.reason.kind === 'slitherCount') {
-            preParts.push(`the ${ps.reason.n} square ${faceName(P, ps.reason.face)} puts ${place(ps.from)} and ${place(ps.to)} on ${ps.xor ? 'opposite sides' : 'the same side'}`);
-          } else {
-            preParts.push(`${place(ps.from)} and ${place(ps.to)} are on ${ps.xor ? 'opposite sides' : 'the same side'}`);
-          }
-        }
+        const preParts = pr.steps.map((ps) => describePremiseStep(ps));
         return `${preParts.join('; ')}; then around the ${r.n} square ${fn} (${eo}), ${outPhrase}`;
       }
       if (pr.kind === 'shadedPair') {
@@ -1357,6 +1383,82 @@ export const slitherlinkVariant = {
       return `around the ${r.n} square ${fn} (${eo}), ${outPhrase}`;
     };
 
+    const describePair = (s, isPremise, dstLabel, colLabel) => {
+      const r = s.reason;
+      const fn = faceName(P, r.face);
+      const pr = s.premise;
+      let conclusion;
+      if (r.n === 2) {
+        if (isPremise) {
+          if (s.from === EXT || s.to === EXT) {
+            const other = s.from === EXT ? s.to : s.from;
+            conclusion = `since the 2 square ${fn} must have 2 Inside and 2 Outside neighbors, ${place(other)} must be Inside`;
+          } else {
+            conclusion = `since the 2 square ${fn} must have 2 Inside and 2 Outside neighbors, ${place(s.from)} and ${place(s.to)} must be on opposite sides`;
+          }
+        } else {
+          conclusion = `since the 2 square ${fn} must have 2 Inside and 2 Outside neighbors, ${dstLabel} must be ${colLabel}`;
+        }
+      } else if (r.fromXor === 0) {
+        const verb = r.n === 3 ? 'cannot match both of them' : 'cannot differ from both of them';
+        conclusion = isPremise
+          ? `the ${r.n} square ${fn} ${verb}, putting ${place(s.from)} and ${place(s.to)} on ${s.xor ? 'opposite sides' : 'the same side'}`
+          : `the ${r.n} square ${fn} ${verb}, making ${dstLabel} ${colLabel}`;
+      } else {
+        const used = r.n === 3 ? 'single non-loop side' : 'single loop edge';
+        conclusion = isPremise
+          ? `that uses up the ${r.n} square ${fn}'s ${used}, putting ${place(s.from)} and ${place(s.to)} on ${s.xor ? 'opposite sides' : 'the same side'}`
+          : `that uses up the ${r.n} square ${fn}'s ${used}, making ${dstLabel} ${colLabel}`;
+      }
+      if (!pr) return conclusion;
+      if (pr.kind === 'sameNode') {
+        return `two sides of the ${r.n} square ${fn} touch ${place(pr.node)}, so ${conclusion}`;
+      }
+      if (pr.kind === 'ownSides') {
+        let sidesDesc;
+        if (pr.onEdges.length === 2) {
+          sidesDesc = `already has 2 sides drawn (${edgeName(P, pr.onEdges[0])} and ${edgeName(P, pr.onEdges[1])})`;
+        } else if (pr.offEdges.length === 2) {
+          sidesDesc = `already has 2 sides crossed out (${edgeName(P, pr.offEdges[0])} and ${edgeName(P, pr.offEdges[1])})`;
+        } else {
+          sidesDesc = `has 1 side drawn (${edgeName(P, pr.onEdges[0])}) and 1 crossed out (${edgeName(P, pr.offEdges[0])})`;
+        }
+        return `the ${r.n} square ${fn} ${sidesDesc}, so ${conclusion}`;
+      }
+      if (pr.kind === 'chained' && pr.steps && pr.steps.length) {
+        const preParts = pr.steps.map((ps) => describePremiseStep(ps));
+        return `${preParts.join('; ')}; then ${conclusion}`;
+      }
+      if (pr.kind === 'shadedPair') {
+        let pairDesc;
+        if (pr.anchored) {
+          pairDesc = pr.parU === pr.parV
+            ? `${place(pr.u)} and ${place(pr.v)} are both ${pr.parU === 1 ? 'Inside' : 'Outside'}`
+            : `${place(pr.u)} is ${pr.parU === 1 ? 'Inside' : 'Outside'} and ${place(pr.v)} is ${pr.parV === 1 ? 'Inside' : 'Outside'}`;
+        } else {
+          pairDesc = `${place(pr.u)} and ${place(pr.v)} are on ${pr.fromXor ? 'opposite sides' : 'the same side'}`;
+        }
+        const joiner = (r.n !== 2 && r.fromXor === 1) ? ' — ' : ', so ';
+        return `${pairDesc}${joiner}${conclusion}`;
+      }
+      return conclusion;
+    };
+    const describePremiseStep = (ps) => {
+      if (ps.reason.kind === 'slitherMod2') return describeMod2(ps, true, '', '');
+      if (ps.reason.kind === 'slitherPair') return describePair(ps, true, '', '');
+      if (ps.reason.kind === 'slither33' || ps.reason.kind === 'slitherDiag33') {
+        const adjKind = ps.reason.kind === 'slither33' ? 'adjacent' : 'diagonal';
+        return `the ${adjKind} 3 squares ${faceName(P, ps.reason.face)} and ${faceName(P, ps.reason.face2)} put ${place(ps.from)} and ${place(ps.to)} on ${ps.xor ? 'opposite sides' : 'the same side'}`;
+      }
+      if (ps.reason.kind === 'slither0') {
+        return `the 0 square ${faceName(P, ps.reason.face)} keeps ${place(ps.from)} and ${place(ps.to)} on the same side`;
+      }
+      if (ps.reason.kind === 'slitherCount') {
+        return `the ${ps.reason.n} square ${faceName(P, ps.reason.face)} puts ${place(ps.from)} and ${place(ps.to)} on ${ps.xor ? 'opposite sides' : 'the same side'}`;
+      }
+      return `${place(ps.from)} and ${place(ps.to)} are on ${ps.xor ? 'opposite sides' : 'the same side'}`;
+    };
+
     switch (reason.kind) {
       case 'slither0': return `the 0 square ${faceName(P, reason.face)} keeps ${dst} ${col}`;
       case 'slither33': return `the adjacent 3 squares ${faceName(P, reason.face)} and ${faceName(P, reason.face2)} make ${dst} ${col}`;
@@ -1370,6 +1472,10 @@ export const slitherlinkVariant = {
       case 'slitherMod2':
         return step
           ? describeMod2(step, false, dst, col)
+          : `around the ${reason.n} square ${faceName(P, reason.face)}, ${dst} is ${col}`;
+      case 'slitherPair':
+        return step
+          ? describePair(step, false, dst, col)
           : `around the ${reason.n} square ${faceName(P, reason.face)}, ${dst} is ${col}`;
       default: return null;
     }

@@ -1532,9 +1532,9 @@ export const RULES = [
   ...variantRulesFor('Hard'),
   defRule({ id: 'shadeConnect', tier: 'Hard', weight: 34, find: findShadeConnect, label: 'an Inside/Outside shading bottleneck cannot trap an Outside pocket away from the border or split Inside regions apart' }),
   defRule({ id: 'checkerParity', tier: 'Hard', weight: 36, fullBoardOnly: true, find: findChecker(false), label: 'checkerboard light/dark dot counts in a full-board region force its exit segments' }),
-  defRule({ id: 'faceClue', tier: 'Hard', weight: 38, find: (P, st, o) => (!P.clueCells.length && P.hasSlither ? [] : findFaceClue(P, st, o)), extra: extraFaceClue, label: 'advanced inside/outside shading (white-circle or Mid-loop diagonals, black 3-to-1 corners, or relative coloring) forces an edge' }),
+  defRule({ id: 'faceClue', tier: 'Hard', weight: 38, find: (P, st, o) => (!P.clueCells.length && P.hasSlither ? [] : findFaceClue(P, st, o)), extra: extraFaceClue, label: 'advanced inside/outside shading (white-circle or Mid-loop diagonals, black 3-to-1 corners, or relative coloring) shades a square Inside or Outside, or forces an edge' }),
   defRule({ id: 'shadeConnectClue', tier: 'Hard', weight: 40, find: findShadeConnectClue, label: 'advanced or relative Inside/Outside shading reveals a bottleneck square or doorway that cannot split same-side regions apart' }),
-  defRule({ id: 'faceSlither', tier: 'Hard', weight: 30, slitherOnly: true, find: findFaceSlither, extra: extraFaceClue, label: 'inside/outside shading around numbered Slitherlink squares (and circles on hybrids) forces an edge' }),
+  defRule({ id: 'faceSlither', tier: 'Hard', weight: 30, slitherOnly: true, find: findFaceSlither, extra: extraFaceClue, label: 'inside/outside shading around numbered Slitherlink squares (and circles on hybrids) — a 2 always has two Inside and two Outside neighbors, a 1 has three matching its own color and one opposite, and a 3 has three opposite and one matching — shades a square Inside or Outside, or forces an edge' }),
   defRule({ id: 'twoEndsJoin', tier: 'Hard', weight: 44, find: findTwoEndsJoin, label: 'a sealed area with just two open ends must connect them, so their far ends cannot join early' }),
   defRule({ id: 'chokepoint', tier: 'Hard', weight: 48, costly: true, find: findChokepoint(true), label: 'blocking this segment would cut off a small area or leave a single chokepoint cell' }),
   defRule({ id: 'parityPocket', tier: 'Hard', weight: 52, costly: true, find: findParity(true), label: 'the other choice would seal off a small pocket with an odd number of open ends' }),
@@ -1585,8 +1585,17 @@ const ruleApplies = (rule, P, st) => (
   && (!rule.hybridOnly || isHybridBoard(P))
 );
 
+/** Lazily initialize first-class `st.face` array for rating/closure/hints (kept null in exact DFS solve()). */
+function ensureFaceState(P, st) {
+  if (!st.face) {
+    const F = Math.max(0, (P.rows - 1) * (P.cols - 1));
+    if (F > 0) st.face = new Uint8Array(F);
+  }
+}
+
 /** Apply all non-costly rules below `upto` until fixed point, contradiction, or `maxSteps`. Mutates `st`. */
 export function closure(P, st, upto = FIRST_LOOKAHEAD, maxSteps = Infinity, checkContra = true) {
+  ensureFaceState(P, st);
   const allowed = Array.isArray(upto) ? new Set(upto) : null;
   const limit = allowed ? RULES.length : upto;
   let steps = 0;
@@ -1792,6 +1801,7 @@ export function nextStep(P, st, bookkeeping = null, without = null) {
  */
 export function rate(P, { without = null } = {}) {
   const st = initialState(P);
+  ensureFaceState(P, st);
   const steps = [];
   const counts = {};
   let maybeSolved = true;

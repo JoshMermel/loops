@@ -236,6 +236,28 @@ export class Board {
         emitHintFaces(hint.faces.clue, 'hint-clue');
         emitHintFaces(hint.faces.focus, 'hint-focus');
         emitHintFaces(hint.faces.problem, 'hint-problem');
+        if (hint.targets) {
+          emitHintFaces(hint.targets.faceIn, 'ghost-face-in');
+          emitHintFaces(hint.targets.faceOut, 'ghost-face-out');
+        }
+      } else if (hint.targets && fr > 0 && fc > 0 && ((hint.targets.faceIn && hint.targets.faceIn.length) || (hint.targets.faceOut && hint.targets.faceOut.length))) {
+        const emitGhostFaces = (list, cls) => {
+          const seenH = faceHoleId ? new Set() : null;
+          for (const f of list || []) {
+            if (faceExt && faceExt[f]) continue;
+            const hid = faceHoleId ? faceHoleId[f] : -1;
+            if (hid >= 0) {
+              if (seenH.has(hid)) continue;
+              seenH.add(hid);
+              hintUnderHtml += `<path class="${cls}" fill-rule="evenodd" d="${shape.holeInsetPaths[hid]}"/>`;
+            } else {
+              const r = (f / fc) | 0, c = f % fc;
+              hintUnderHtml += `<rect class="${cls}" x="${vx(c) + 2}" y="${vy(r) + 2}" width="${S - 4}" height="${S - 4}" rx="4"/>`;
+            }
+          }
+        };
+        emitGhostFaces(hint.targets.faceIn, 'ghost-face-in');
+        emitGhostFaces(hint.targets.faceOut, 'ghost-face-out');
       }
       const tile = (i, cls, pad = 0) => `<rect class="${cls}" x="${ix(i) - S / 2 + pad}" y="${iy(i) - S / 2 + pad}" width="${S - 2 * pad}" height="${S - 2 * pad}" rx="${pad ? 8 : 0}"/>`;
       for (const i of hint.undecided || []) if (!P.hasVoids || !P.isVoid[i]) hintUnderHtml += tile(i, 'hint-undecided', 2);

@@ -36,7 +36,7 @@ export function availCount(P, st, i) {
   return n;
 }
 
-/** Apply [['c'|'e'|'g', idx, val], ...]. Returns false on conflict. */
+/** Apply [['c'|'e'|'g'|'f', idx, val], ...]. Returns false on conflict. */
 export function applySets(st, sets) {
   for (const [kind, idx, v] of sets) {
     if (kind === 'g') {
@@ -44,6 +44,14 @@ export function applySets(st, sets) {
       if (cur === v) continue;
       if (cur !== GRAY) return false;
       st.clue[idx] = v;
+      continue;
+    }
+    if (kind === 'f') {
+      if (!st.face) continue;
+      const cur = st.face[idx];
+      if (cur === v) continue;
+      if (cur !== 0) return false;
+      st.face[idx] = v;
       continue;
     }
     const arr = kind === 'c' ? st.cell : st.e;

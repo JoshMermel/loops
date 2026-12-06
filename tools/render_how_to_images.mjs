@@ -66,28 +66,51 @@ for (const ex of examples) {
     ? `<path fill="#ffffff" fill-rule="evenodd" stroke="#e0e0e0" stroke-width="1.5" d="${tilesOutlinePath(P.rows, P.cols, (r, c) => !isPlainVoidCell(P, r * P.cols + c), PAD - S / 2, PAD - S / 2, S, S, 8)}"/>`
     : `<rect x="1" y="1" width="${innerW - 2}" height="${innerH - 2}" rx="8" fill="#ffffff" stroke="#e0e0e0" stroke-width="1.5"/>`;
 
-  // Dual-face Inside/Outside hint shading (for faceParity)
-  if (ex.faces && P.rows > 1 && P.cols > 1) {
+  // Existing shaded faces (from earlier face-shading hints)
+  if (ex.shaded && P.rows > 1 && P.cols > 1) {
     const fc = P.cols - 1;
-    for (const f of ex.faces.in || []) {
+    const shaded = Uint8Array.from(ex.shaded, Number);
+    for (let f = 0; f < shaded.length; f++) {
+      if (!shaded[f]) continue;
       const r = (f / fc) | 0, c = f % fc;
-      g += `<rect x="${vx(c) + 2}" y="${vy(r) + 2}" width="${S - 4}" height="${S - 4}" rx="4" fill="rgba(38,166,154,0.28)" stroke="rgba(38,166,154,0.75)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+      const fill = shaded[f] === 1 ? 'rgba(38,166,154,0.28)' : 'rgba(245,166,85,0.28)';
+      g += `<rect x="${vx(c)}" y="${vy(r)}" width="${S}" height="${S}" fill="${fill}"/>`;
     }
-    for (const f of ex.faces.out || []) {
-      const r = (f / fc) | 0, c = f % fc;
-      g += `<rect x="${vx(c) + 2}" y="${vy(r) + 2}" width="${S - 4}" height="${S - 4}" rx="4" fill="rgba(245,166,85,0.28)" stroke="rgba(230,140,50,0.75)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+  }
+
+  // Dual-face Inside/Outside hint shading & ghost face targets
+  const targets = ex.targets || {};
+  if (P.rows > 1 && P.cols > 1) {
+    const fc = P.cols - 1;
+    if (ex.faces) {
+      for (const f of ex.faces.in || []) {
+        const r = (f / fc) | 0, c = f % fc;
+        g += `<rect x="${vx(c) + 2}" y="${vy(r) + 2}" width="${S - 4}" height="${S - 4}" rx="4" fill="rgba(38,166,154,0.28)" stroke="rgba(38,166,154,0.75)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+      }
+      for (const f of ex.faces.out || []) {
+        const r = (f / fc) | 0, c = f % fc;
+        g += `<rect x="${vx(c) + 2}" y="${vy(r) + 2}" width="${S - 4}" height="${S - 4}" rx="4" fill="rgba(245,166,85,0.28)" stroke="rgba(230,140,50,0.75)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+      }
+      for (const f of ex.faces.clue || []) {
+        const r = (f / fc) | 0, c = f % fc;
+        g += `<rect x="${vx(c) + 2}" y="${vy(r) + 2}" width="${S - 4}" height="${S - 4}" rx="4" fill="rgba(25,118,210,0.22)"/>`;
+      }
+      for (const f of ex.faces.focus || []) {
+        const r = (f / fc) | 0, c = f % fc;
+        g += `<rect x="${vx(c) + 2}" y="${vy(r) + 2}" width="${S - 4}" height="${S - 4}" rx="4" fill="rgba(244,236,156,0.8)"/>`;
+      }
+      for (const f of ex.faces.problem || []) {
+        const r = (f / fc) | 0, c = f % fc;
+        g += `<rect x="${vx(c) + 2}" y="${vy(r) + 2}" width="${S - 4}" height="${S - 4}" rx="4" fill="url(#hatch)"/>`;
+      }
     }
-    for (const f of ex.faces.clue || []) {
+    for (const f of targets.faceIn || []) {
       const r = (f / fc) | 0, c = f % fc;
-      g += `<rect x="${vx(c) + 2}" y="${vy(r) + 2}" width="${S - 4}" height="${S - 4}" rx="4" fill="rgba(25,118,210,0.22)"/>`;
+      g += `<rect x="${vx(c) + 2}" y="${vy(r) + 2}" width="${S - 4}" height="${S - 4}" rx="4" fill="rgba(38,166,154,0.28)" stroke="rgba(38,166,154,0.75)" stroke-width="2.6" stroke-dasharray="5 3"/>`;
     }
-    for (const f of ex.faces.focus || []) {
+    for (const f of targets.faceOut || []) {
       const r = (f / fc) | 0, c = f % fc;
-      g += `<rect x="${vx(c) + 2}" y="${vy(r) + 2}" width="${S - 4}" height="${S - 4}" rx="4" fill="rgba(244,236,156,0.8)"/>`;
-    }
-    for (const f of ex.faces.problem || []) {
-      const r = (f / fc) | 0, c = f % fc;
-      g += `<rect x="${vx(c) + 2}" y="${vy(r) + 2}" width="${S - 4}" height="${S - 4}" rx="4" fill="url(#hatch)"/>`;
+      g += `<rect x="${vx(c) + 2}" y="${vy(r) + 2}" width="${S - 4}" height="${S - 4}" rx="4" fill="rgba(245,166,85,0.28)" stroke="rgba(230,140,50,0.75)" stroke-width="2.6" stroke-dasharray="5 3"/>`;
     }
   }
 
@@ -145,7 +168,6 @@ for (const ex of examples) {
   }
 
   // Hint chain & ghost segments (drawn below circles and Mid-loop dots so clues stay crisp)
-  const targets = ex.targets || {};
   for (const x of ex.chain || []) {
     const [x1, y1, x2, y2] = segCoords(x);
     g += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#d55e00" stroke-width="${S * 0.11}" stroke-linecap="round" stroke-dasharray="6 5" opacity="0.92"/>`;

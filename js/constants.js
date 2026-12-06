@@ -8,6 +8,7 @@ export const DIR_WORD = ['up', 'right', 'down', 'left'];
 export const NONE = 0, WHITE = 1, BLACK = 2, GRAY = 3;
 export const UNKNOWN = 0, OFF = 1, LOOP = 2;
 export const E_UNKNOWN = 0, E_ON = 1, E_OFF = 2;
+export const FACE_UNKNOWN = 0, FACE_IN = 1, FACE_OUT = 2;
 
 /** True if cell `u` is a plain Swiss-cheese void (not a Castle Wall block or void-backed IN/OUT room). */
 export function isPlainVoidCell(P, u) {

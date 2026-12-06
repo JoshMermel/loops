@@ -10,6 +10,7 @@ import {
 import { RULES, rate, solvedByRules, nextSteps, applySets, TIERS, detectSymmetries, findSymmetry } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
 import { findFaceShade, findFaceClue, findFaceSlither, findShadeConnect, findShadeConnectClue, buildFaceParity } from '../js/faceparity.js';
+import { facesFromSolvedLoop } from '../js/marks.js';
 import { classifyImagine } from '../js/imagine.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -960,6 +961,39 @@ test('Slitherlink rules & faceSlither fire cleanly and are 100% sound on pure, +
   const rfs = findFaceSlither(Pfs, initialState(Pfs));
   assert.ok(rfs.length >= 2, 'findFaceSlither must deduce forced edges from 0-2 border parity');
 
+  // slitherPair neighbor-pair laws for 2 (2 Inside / 2 Outside), 1 (3 match / 1 differs), and 3 (3 differ / 1 matches)
+  // 1) Interior 2 with two Outside neighbors (top & left) forces both bottom and right neighbors Inside; 3 Outside neighbors -> conflict
+  const Pp2 = compile({ name: 'sp2', rows: 5, cols: 5, clues: [], slither: [{ r: 1, c: 1, n: 2 }] });
+  const stP2 = initialState(Pp2);
+  // Anchor (0,1) Outside via top border X, and (1,0) Outside via left border X
+  stP2.e[Pp2.faceEdges[1 * 4 + 0]] = E_OFF; // top edge of (0,1)
+  stP2.e[Pp2.faceEdges[4 * 4 + 3]] = E_OFF; // left edge of (1,0)
+  const fp2 = buildFaceParity(Pp2, stP2, { useClues: true, useSlither: true });
+  assert.equal(fp2.conflict, false);
+  assert.equal(fp2.relate(fp2.EXT, 1 * 4 + 2), 1, 'right neighbor of 2 must be Inside');
+  assert.equal(fp2.relate(fp2.EXT, 2 * 4 + 1), 1, 'bottom neighbor of 2 must be Inside');
+  // Adding a 3rd Outside neighbor on the 2 triggers immediate conflict
+  stP2.e[Pp2.faceEdges[6 * 4 + 1]] = E_OFF; // (1,2)-(1,3) X
+  stP2.e[Pp2.faceEdges[7 * 4 + 1]] = E_OFF; // (1,3) right border X -> (1,2) Outside
+  assert.equal(buildFaceParity(Pp2, stP2, { useClues: true, useSlither: true }).conflict, true);
+
+  // 2) Interior 1 with two opposite-colored neighbors forces its other two edges OFF; with two same-colored neighbors matches them
+  const Pp1 = compile({ name: 'sp1', rows: 5, cols: 5, clues: [], slither: [{ r: 1, c: 1, n: 1 }] });
+  const stP1 = initialState(Pp1);
+  stP1.e[Pp1.faceEdges[1 * 4 + 0]] = E_ON;  // (0,1) Inside
+  stP1.e[Pp1.faceEdges[4 * 4 + 3]] = E_OFF; // (1,0) Outside
+  const fp1 = buildFaceParity(Pp1, stP1, { useClues: true, useSlither: true });
+  assert.equal(fp1.relate(5, 6), 0, '1 with opposite top/left must match right neighbor (edge OFF)');
+  assert.equal(fp1.relate(5, 9), 0, '1 with opposite top/left must match bottom neighbor (edge OFF)');
+
+  // 3) Interior 3 with two same-colored neighbors is opposite them; with two opposite neighbors is opposite the other two
+  const Pp3 = compile({ name: 'sp3', rows: 5, cols: 5, clues: [], slither: [{ r: 1, c: 1, n: 3 }] });
+  const stP3 = initialState(Pp3);
+  stP3.e[Pp3.faceEdges[1 * 4 + 0]] = E_OFF; // (0,1) Outside
+  stP3.e[Pp3.faceEdges[4 * 4 + 3]] = E_OFF; // (1,0) Outside
+  const fp3 = buildFaceParity(Pp3, stP3, { useClues: true, useSlither: true });
+  assert.equal(fp3.relate(fp3.EXT, 5), 1, '3 with two Outside neighbors must be Inside');
+
   // Regression: classifyImagine with a 'g' (gray cell) step must treat idx as a cell, not an edge index
   const Pgray = compile({ name: 'gcls', rows: 5, cols: 5, clues: [{ r: 4, c: 4, t: 'G' }] });
   const clsG = classifyImagine(
@@ -1037,12 +1071,14 @@ test('Slitherlink rules & faceSlither fire cleanly and are 100% sound on pure, +
     else checkedFull++;
 
     const exactSol = exact.solutions[0];
+    const exactFaces = facesFromSolvedLoop(P, exactSol.e);
     const r = rate(P);
     for (const s of r.steps) {
       if (s.rule.startsWith('slither') || s.rule === 'faceSlither') slitherRulesSeen.add(s.rule);
       for (const [k, idx, val] of s.sets) {
         if (k === 'e') assert.equal(val, exactSol.e[idx], `UNSOUND edge by ${s.rule} on ${P.name}`);
         else if (k === 'c') assert.equal(val, exactSol.cell[idx], `UNSOUND cell by ${s.rule} on ${P.name}`);
+        else if (k === 'f') assert.equal(val, exactFaces[idx], `UNSOUND face by ${s.rule} on ${P.name}`);
       }
     }
     if (r.solved) {
