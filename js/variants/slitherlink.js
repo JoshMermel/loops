@@ -371,16 +371,19 @@ export function slitherStates(P, marks) {
 
 /**
  * Auto-X bookkeeping for Slitherlink numbers:
- * When a numbered face `n` (including `0`) already has `n` player-drawn segments (`w[x] === 1`),
- * automatically X out its remaining open sides. Pure bookkeeping (never draws lines or makes
- * multi-clue inferences) and cleanly unwinds when a segment is erased.
+ * - When a numbered face `n` (including `0`) already has `n` player-drawn segments (`w[x] === 1`),
+ *   automatically X out its remaining open sides.
+ * - When two orthogonally adjacent `3` faces already have all 3 parallel segments drawn (`| 3 | 3 |`),
+ *   automatically X out the 2 collinear extensions off their shared vertices.
+ * Pure bookkeeping (never draws lines or makes empty-board deductions) and cleanly unwinds when a segment is erased.
  */
 export function autoXSlither(P, w, add) {
   if (!P.hasSlither) return false;
-  const fe = P.faceEdges;
+  const { rows, cols, faceEdges: fe, slither, slitherNum, ed } = P;
+  const fr = rows - 1, fc = cols - 1;
   let changed = false;
-  for (let k = 0; k < P.slither.length; k++) {
-    const sc = P.slither[k];
+  for (let k = 0; k < slither.length; k++) {
+    const sc = slither[k];
     const f4 = sc.f * 4;
     let on = 0;
     for (let d = 0; d < 4; d++) {
@@ -391,6 +394,28 @@ export function autoXSlither(P, w, add) {
       for (let d = 0; d < 4; d++) {
         const x = fe[f4 + d];
         if (x >= 0 && w[x] === 0 && add(x)) changed = true;
+      }
+    }
+    if (sc.n !== 3) continue;
+    const { r, c, f } = sc;
+    // Horizontal 3-3 pair: once all 3 parallel vertical edges are drawn, X out the 2 shared-vertex extensions
+    if (c + 1 < fc && slitherNum[f + 1] === 3) {
+      const eMid = fe[f4 + 1], eLeft = fe[f4 + 3], eRight = fe[(f + 1) * 4 + 1];
+      if (eMid >= 0 && eLeft >= 0 && eRight >= 0 && w[eMid] === 1 && w[eLeft] === 1 && w[eRight] === 1) {
+        const extUp = ed[(r * cols + (c + 1)) * 4 + 0];
+        const extDn = ed[((r + 1) * cols + (c + 1)) * 4 + 2];
+        if (extUp >= 0 && w[extUp] !== 1 && add(extUp)) changed = true;
+        if (extDn >= 0 && w[extDn] !== 1 && add(extDn)) changed = true;
+      }
+    }
+    // Vertical 3-3 pair: once all 3 parallel horizontal edges are drawn, X out the 2 shared-vertex extensions
+    if (r + 1 < fr && slitherNum[f + fc] === 3) {
+      const eMid = fe[f4 + 2], eTop = fe[f4 + 0], eBot = fe[(f + fc) * 4 + 2];
+      if (eMid >= 0 && eTop >= 0 && eBot >= 0 && w[eMid] === 1 && w[eTop] === 1 && w[eBot] === 1) {
+        const extL = ed[((r + 1) * cols + c) * 4 + 3];
+        const extR = ed[((r + 1) * cols + (c + 1)) * 4 + 1];
+        if (extL >= 0 && w[extL] !== 1 && add(extL)) changed = true;
+        if (extR >= 0 && w[extR] !== 1 && add(extR)) changed = true;
       }
     }
   }

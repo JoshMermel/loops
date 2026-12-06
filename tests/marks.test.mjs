@@ -795,3 +795,74 @@ test('Slitherlink Auto-X marks 0 faces and satisfied numbered faces, chains with
   // Meanwhile non-solution interior edge (1,1)-(1,2) between two Inside faces MUST be auto-X'd
   assert.equal(mp.edges[Ppure.ed[(1 * 4 + 1) * 4 + 1]], 2);
 });
+
+test('Slitherlink Auto-X crosses out adjacent 3-3 extensions once all 3 parallel lines are drawn and unwinds cleanly', () => {
+  // Horizontal 3-3 pair at faces (1,1) and (1,2) on a 5x5 dot grid (4x4 faces)
+  const Ph = compile({
+    name: 'sl_adj3_h', rows: 5, cols: 5, clues: [],
+    slither: [{ r: 1, c: 1, n: 3 }, { r: 1, c: 2, n: 3 }],
+  });
+  const fcH = Ph.cols - 1;
+  const f1 = 1 * fcH + 1, f2 = 1 * fcH + 2;
+  const eLeft = Ph.faceEdges[f1 * 4 + 3];
+  const eMid = Ph.faceEdges[f1 * 4 + 1];
+  const eRight = Ph.faceEdges[f2 * 4 + 1];
+  const extUp = Ph.ed[(1 * 5 + 2) * 4 + 0];
+  const extDn = Ph.ed[(2 * 5 + 2) * 4 + 2];
+
+  const mh = blank(Ph);
+  // Empty board: never spoil adjacent 3-3 before lines are drawn
+  reconcileAutoX(Ph, mh, true);
+  assert.equal(mh.edges[extUp], 0);
+  assert.equal(mh.edges[extDn], 0);
+
+  // Only 2 of the 3 parallel lines drawn: still no auto-X on extensions
+  mh.edges[eMid] = 1;
+  mh.edges[eLeft] = 1;
+  reconcileAutoX(Ph, mh, true);
+  assert.equal(mh.edges[extUp], 0);
+  assert.equal(mh.edges[extDn], 0);
+
+  // All 3 parallel lines drawn: both extensions auto-X
+  mh.edges[eRight] = 1;
+  reconcileAutoX(Ph, mh, true);
+  assert.equal(mh.edges[extUp], 2);
+  assert.equal(mh.edges[extDn], 2);
+  assert.equal(mh.autoE[extUp], 1);
+  assert.equal(mh.autoE[extDn], 1);
+
+  // Erasing one of the 3 lines unwinds both extension auto-X's cleanly
+  mh.edges[eLeft] = 0;
+  reconcileAutoX(Ph, mh, true);
+  assert.equal(mh.edges[extUp], 0);
+  assert.equal(mh.edges[extDn], 0);
+
+  // Vertical 3-3 pair on left border: faces (1,0) and (2,0) — left extension is off-board, right is in-bounds
+  const Pv = compile({
+    name: 'sl_adj3_v', rows: 5, cols: 5, clues: [],
+    slither: [{ r: 1, c: 0, n: 3 }, { r: 2, c: 0, n: 3 }],
+  });
+  const fcV = Pv.cols - 1;
+  const fv1 = 1 * fcV + 0, fv2 = 2 * fcV + 0;
+  const eTop = Pv.faceEdges[fv1 * 4 + 0];
+  const eMidV = Pv.faceEdges[fv1 * 4 + 2];
+  const eBot = Pv.faceEdges[fv2 * 4 + 2];
+  const extR = Pv.ed[(2 * 5 + 1) * 4 + 1];
+
+  const mv = blank(Pv);
+  mv.edges[eTop] = 1;
+  mv.edges[eMidV] = 1;
+  reconcileAutoX(Pv, mv, true);
+  assert.equal(mv.edges[extR], 0);
+
+  mv.edges[eBot] = 1;
+  reconcileAutoX(Pv, mv, true);
+  assert.equal(mv.edges[extR], 2);
+  assert.equal(mv.autoE[extR], 1);
+
+  // Never overwrites a player-drawn line on the extension
+  mv.edges[extR] = 1;
+  mv.autoE[extR] = 0;
+  reconcileAutoX(Pv, mv, true);
+  assert.equal(mv.edges[extR], 1);
+});
