@@ -38,6 +38,9 @@ test('boardSvg outputs fixed black-and-white SVG with white/black/gray circles a
   P.solution = encodeSolution(P, sol);
 
   const svgBlank = boardSvg(P, null);
+  assert.ok(svgBlank.includes('class="print-grid-line"'));
+  assert.ok(svgBlank.includes('stroke-dasharray="0.01 0.19"'));
+  assert.ok(svgBlank.includes('stroke-linecap="round"'));
   assert.ok(svgBlank.includes('class="white-circle"'));
   assert.ok(svgBlank.includes('class="black-circle"'));
   assert.ok(svgBlank.includes('class="gray-circle"'));

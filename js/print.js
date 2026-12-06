@@ -5,7 +5,8 @@ import { isPlainVoidCell, hasPlainVoids as hasPlainVoidsOf } from './constants.j
 import { VARIANTS_CANONICAL } from './variants/index.js';
 import { tilesOutlinePath, interiorPlainVoids } from './board_geom.js';
 
-const INK = '#111', GRID = '#8c8c8c';
+const INK = '#111', GRID = '#9a9a9a';
+const GRID_ATTRS = `class="print-grid-line" stroke="${GRID}" stroke-width="0.036" stroke-dasharray="0.01 0.19" stroke-dashoffset="0.005" stroke-linecap="round"`;
 export const MAX_PRINT = 500;
 export const SITE_URL = 'https://joshmermelstein.com/loops/';
 export const SITE_TEXT = SITE_URL.replace(/^https:\/\//, '').replace(/\/$/, '');
@@ -250,11 +251,11 @@ export function boardSvg(P, sol = null) {
     for (let x = 0; x < P.numEdges; x++) {
       if (P.edgeA[x] < 0 || (P.deadEdge && P.deadEdge[x])) continue;
       const a = P.edgeA[x], b = P.edgeB[x];
-      g += `<line x1="${a % cols}" y1="${(a / cols) | 0}" x2="${b % cols}" y2="${(b / cols) | 0}" stroke="${GRID}" stroke-width="0.03"/>`;
+      g += `<line x1="${a % cols}" y1="${(a / cols) | 0}" x2="${b % cols}" y2="${(b / cols) | 0}" ${GRID_ATTRS}/>`;
     }
   } else {
-    for (let c = 0; c < cols; c++) g += `<line x1="${c}" y1="0" x2="${c}" y2="${h}" stroke="${GRID}" stroke-width="0.03"/>`;
-    for (let r = 0; r < rows; r++) g += `<line x1="0" y1="${r}" x2="${w}" y2="${r}" stroke="${GRID}" stroke-width="0.03"/>`;
+    for (let c = 0; c < cols; c++) g += `<line x1="${c}" y1="0" x2="${c}" y2="${h}" ${GRID_ATTRS}/>`;
+    for (let r = 0; r < rows; r++) g += `<line x1="0" y1="${r}" x2="${w}" y2="${r}" ${GRID_ATTRS}/>`;
   }
 
   if (P.fullBoard) {
