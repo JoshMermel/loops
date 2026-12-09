@@ -117,6 +117,7 @@ test('following hints from an empty board solves shipped Beginner and Medium puz
     'slither-10x10-beginner', 'slither-10x10-medium',
     'slither-12x12-beginner', 'slither-12x12-medium',
     'slither-10x16-beginner', 'slither-10x16-medium',
+    'slither-16x24-beginner', 'slither-16x24-medium',
     'hybrid-slither-masyu', 'hybrid-slither-gray',
     'hybrid-slither-simple', 'hybrid-slither2-simple', 'hybrid-slither3-simple',
     'simple-swiss-10x10', 'simple-sym-8x8', 'hybrid-gray-simple',

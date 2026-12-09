@@ -88,12 +88,13 @@ export const MANIFEST_META = {
       subs: {
         Classic: {
           icon: '📚',
-          blurb: 'Standard Slitherlink boards by size (counted in numbered squares), from 7×7 up to tall 10×16.',
+          blurb: 'Standard Slitherlink boards by size (counted in numbered squares), from 7×7 up to full-page 16×24.',
           subs: {
             '7×7': { icon: '7️⃣', blurb: 'Compact 7×7-square boards across all four difficulties.' },
             '10×10': { icon: '🔟', blurb: 'Classic 10×10-square boards across all four difficulties.' },
             '12×12': { icon: '🔷', blurb: 'Big 12×12-square boards across all four difficulties.' },
             '10×16': { icon: '📏', blurb: 'Tall magazine-page 10×16-square boards across all four difficulties.' },
+            '16×24': { icon: '📄', blurb: 'Full-page 2:3 16×24-square boards across all four difficulties.' },
           },
         },
         Bonus: { icon: '🎁', blurb: 'Themed variations with the same Slitherlink rules.' },
@@ -713,6 +714,7 @@ addClassicFamily({
     { slug: '10x10', dimLabel: '10×10', pool: 'slither_11x11', cols: 11, rows: 11, fillGroup: 'slither-classic', budgetSec: 600, perPuzzleMs: 18000 },
     { slug: '12x12', dimLabel: '12×12', pool: 'slither_13x13', cols: 13, rows: 13, fillGroup: 'slither-classic', budgetSec: 900, perPuzzleMs: 22000 },
     { slug: '10x16', dimLabel: '10×16', pool: 'slither_11x17', cols: 11, rows: 17, fillGroup: 'slither-classic', budgetSec: 1200, perPuzzleMs: 25000 },
+    { slug: '16x24', dimLabel: '16×24', pool: 'slither_17x25', cols: 17, rows: 25, fillGroup: 'slither-classic', budgetSec: 1800, perPuzzleMs: 30000 },
   ],
   mixPalette: PAL_SLITHER_AB,
   stratifyMix: true,

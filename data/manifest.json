@@ -86,7 +86,7 @@
       "subs": {
         "Classic": {
           "icon": "📚",
-          "blurb": "Standard Slitherlink boards by size (counted in numbered squares), from 7×7 up to tall 10×16.",
+          "blurb": "Standard Slitherlink boards by size (counted in numbered squares), from 7×7 up to full-page 16×24.",
           "subs": {
             "7×7": {
               "icon": "7️⃣",
@@ -103,6 +103,10 @@
             "10×16": {
               "icon": "📏",
               "blurb": "Tall magazine-page 10×16-square boards across all four difficulties."
+            },
+            "16×24": {
+              "icon": "📄",
+              "blurb": "Full-page 2:3 16×24-square boards across all four difficulties."
             }
           }
         },
@@ -1310,6 +1314,50 @@
       "group": "Slitherlink",
       "sub": "Classic",
       "sub2": "10×16",
+      "blurb": "Deep lookahead chains on pure Slitherlink grids."
+    },
+    {
+      "id": "slither-16x24-beginner",
+      "name": "Slitherlink 16×24 Beginner",
+      "label": "Beginner",
+      "file": "data/slither-16x24-beginner.csv",
+      "count": 500,
+      "group": "Slitherlink",
+      "sub": "Classic",
+      "sub2": "16×24",
+      "blurb": "Warm-up Slitherlink boards using core number and corner rules."
+    },
+    {
+      "id": "slither-16x24-medium",
+      "name": "Slitherlink 16×24 Medium",
+      "label": "Medium",
+      "file": "data/slither-16x24-medium.csv",
+      "count": 500,
+      "group": "Slitherlink",
+      "sub": "Classic",
+      "sub2": "16×24",
+      "blurb": "Corner-2 couplings, 1-line-in patterns, basic shading, and 1-step lookahead."
+    },
+    {
+      "id": "slither-16x24-hard",
+      "name": "Slitherlink 16×24 Hard",
+      "label": "Hard",
+      "file": "data/slither-16x24-hard.csv",
+      "count": 500,
+      "group": "Slitherlink",
+      "sub": "Classic",
+      "sub2": "16×24",
+      "blurb": "Slitherlink shading, loop topology, and short single-thread lookahead."
+    },
+    {
+      "id": "slither-16x24-expert",
+      "name": "Slitherlink 16×24 Expert",
+      "label": "Expert",
+      "file": "data/slither-16x24-expert.csv",
+      "count": 500,
+      "group": "Slitherlink",
+      "sub": "Classic",
+      "sub2": "16×24",
       "blurb": "Deep lookahead chains on pure Slitherlink grids."
     },
     {

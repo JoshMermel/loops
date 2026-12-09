@@ -138,8 +138,11 @@ export function generateSlitherPuzzle({
     slitherInit.sort((a, b) => (a.r * fc + a.c) - (b.r * fc + b.c));
 
     // Verify full pool is uniquely solvable before stripping
+    // (Skip Pass-0 propagate for Beginner because propagateSlitherParity includes Medium/Hard parity rules.)
     const P0 = compileS(cluesInit, slitherInit);
-    const p0 = checkFullPoolSolvable(P0, { beginnerOnly, mediumOnly, fastUpto, pruneNodeCap });
+    const p0 = checkFullPoolSolvable(P0, {
+      beginnerOnly, mediumOnly, fastUpto, pruneNodeCap, skipPropagateForBeginner: true,
+    });
     if (!p0.ok) continue;
 
     // Track active items via O(1) Uint8Array mask (always extracts canonically sorted clues & slither!)
@@ -217,12 +220,12 @@ export function generateSlitherPuzzle({
       pruneRulePass(buildUnits(), { deadline, canAct: canDrop, applyAct: applyDrop, compileCurrent, mode: 'propagate' });
     }
 
-    // Pass 1: sound human-rule pruning (capped on large boards; skip if full pool wasn't solved by fastUpto)
+    // Pass 1: sound human-rule pruning (capped on large boards when Pass 0 already ran; skip if full pool wasn't solved by fastUpto)
     if (p0.p0FastOk) {
       const p1Units = buildUnits();
       pruneRulePass(p1Units, {
         deadline, canAct: canDrop, applyAct: applyDrop, compileCurrent,
-        mode: 'rules', fastUpto, cap: N >= 200 ? 24 : p1Units.length,
+        mode: 'rules', fastUpto, cap: (N >= 200 && p0.baseTight) ? 24 : p1Units.length,
       });
     }
 
