@@ -640,7 +640,7 @@ test('Board pointer gestures handle edge taps, touch long-press, face drags, gra
 
     const PAD = 24;
     const pt = (gx, gy, extra = {}) => ({
-      pointerId: 1, pointerType: 'mouse', button: 0, isPrimary: true,
+      pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1, isPrimary: true,
       clientX: LABEL + PAD + gx, clientY: LABEL + PAD + gy,
       preventDefault() {},
       ...extra,
@@ -706,6 +706,34 @@ test('Board pointer gestures handle edge taps, touch long-press, face drags, gra
     await new Promise((r) => setTimeout(r, 40));
     listeners.get('pointerup')(pt(0.5 * S, 0.5 * S, { pointerId: 22, pointerType: 'touch' }));
     assert.deepEqual(events.map((e) => e[0]), ['start', 'faceTap', 'beginDrag', 'faceRight', 'end']);
+
+    // Trackpad/mouse lostpointercapture before pointerup must commit the drag (not revert it!)
+    events.length = 0;
+    listeners.get('pointerdown')(pt(0, 1 * S, { pointerId: 30, pointerType: 'mouse' }));
+    listeners.get('pointermove')(pt(0.6 * S, 1 * S, { pointerId: 30, pointerType: 'mouse' }));
+    listeners.get('lostpointercapture')(pt(0.6 * S, 1 * S, { pointerId: 30, pointerType: 'mouse' }));
+    listeners.get('pointerup')(pt(0.6 * S, 1 * S, { pointerId: 30, pointerType: 'mouse' }));
+    assert.ok(events.some((e) => e[0] === 'step'));
+    assert.deepEqual(events.at(-1), ['end', false]);
+
+    // Trackpad/mouse pointercancel after dragging commits; undragged touch pointercancel still cancels
+    events.length = 0;
+    listeners.get('pointerdown')(pt(0, 1 * S, { pointerId: 31, pointerType: 'mouse' }));
+    listeners.get('pointermove')(pt(0.6 * S, 1 * S, { pointerId: 31, pointerType: 'mouse' }));
+    listeners.get('pointercancel')(pt(0.6 * S, 1 * S, { pointerId: 31, pointerType: 'mouse' }));
+    assert.deepEqual(events.at(-1), ['end', false]);
+
+    events.length = 0;
+    listeners.get('pointerdown')(pt(1.5 * S, 0, { pointerId: 32, pointerType: 'touch' }));
+    listeners.get('pointercancel')(pt(1.5 * S, 0, { pointerId: 32, pointerType: 'touch' }));
+    assert.deepEqual(events.at(-1), ['end', true]);
+
+    // Mouse move with buttons===0 (missed pointerup) commits cleanly
+    events.length = 0;
+    listeners.get('pointerdown')(pt(0, 1 * S, { pointerId: 33, pointerType: 'mouse' }));
+    listeners.get('pointermove')(pt(0.6 * S, 1 * S, { pointerId: 33, pointerType: 'mouse', buttons: 1 }));
+    listeners.get('pointermove')(pt(0.7 * S, 1 * S, { pointerId: 33, pointerType: 'mouse', buttons: 0 }));
+    assert.deepEqual(events.at(-1), ['end', false]);
   } finally {
     globalThis.document = prevDoc;
   }

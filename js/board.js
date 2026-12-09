@@ -52,10 +52,17 @@ export class Board {
     el.addEventListener('pointerdown', (e) => this.down(e));
     el.addEventListener('pointermove', (e) => this.move(e));
     el.addEventListener('pointerup', (e) => this.up(e));
-    el.addEventListener('pointercancel', (e) => { if (this.gesture && e.pointerId === this.gesture.id) this.cancel(); });
-    el.addEventListener('lostpointercapture', (e) => { if (this.gesture && e.pointerId === this.gesture.id) this.cancel(); });
+    el.addEventListener('pointercancel', (e) => {
+      if (!this.gesture || e.pointerId !== this.gesture.id) return;
+      if (e.pointerType === 'touch' && !this.gesture.dragged) this.cancel();
+      else this.finish();
+    });
+    el.addEventListener('lostpointercapture', (e) => {
+      if (this.gesture && e.pointerId === this.gesture.id) this.finish();
+    });
     el.addEventListener('pointerleave', () => { if (!this.gesture) this.setHover(-1, -1, -1); });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
+    el.addEventListener('dragstart', (e) => e.preventDefault());
   }
 
   _clearLongPress() {
@@ -724,6 +731,10 @@ export class Board {
       return;
     }
     if (e.pointerId !== this.gesture.id || !c) return;
+    if (e.pointerType === 'mouse' && e.buttons === 0) {
+      this.finish();
+      return;
+    }
     if (!this.gesture.dragged && Math.hypot(e.clientX - this.gesture.startX, e.clientY - this.gesture.startY) < DRAG_SLOP_PX) {
       return;
     }
@@ -759,6 +770,17 @@ export class Board {
       else if (hit.kind === 'face') { this.hoverCell = -1; this.hoverEdge = -1; this.hoverFace = hit.face; }
       else { this.hoverCell = hit.cell; this.hoverEdge = hit.kind === 'edge' ? hit.edge : -1; this.hoverFace = -1; }
     }
+    const prevRender = this._renderSeq || 0;
+    this.h.onEnd(false);
+    if (this.marks && (this._renderSeq || 0) === prevRender) this.renderHover();
+  }
+
+  finish() {
+    this._clearLongPress();
+    if (!this.gesture) return;
+    const id = this.gesture.id;
+    this.gesture = null;
+    try { this.el.releasePointerCapture(id); } catch { /* ignore */ }
     const prevRender = this._renderSeq || 0;
     this.h.onEnd(false);
     if (this.marks && (this._renderSeq || 0) === prevRender) this.renderHover();
