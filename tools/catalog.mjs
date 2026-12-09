@@ -1,18 +1,70 @@
 // Single source of truth for shipped book recipes, manifest hierarchy, and library pool jobs.
 // Consumed by `tools/build_all_books.mjs`, `tools/fill_pools.mjs`, and `tests/books.test.mjs`.
 
+const FAMILY_ICONS = {
+  Masyu: '⚪',
+  Slitherlink: '🔢',
+  'Mid-loop': '🎯',
+  'Castle Wall': '🏰',
+  Corral: '🐄',
+  'Simple Loop': '🔁',
+  Myopia: '↔️',
+};
+const FAMILY_ORDER = Object.keys(FAMILY_ICONS);
+const HYBRID_PAIR_BLURBS = {
+  'Masyu + Simple Loop': 'Masyu circles on a loop that must visit every dot on the grid.',
+  'Slitherlink + Masyu': 'Numbered squares and Masyu circles sharing one single closed loop.',
+  'Slitherlink + Simple Loop': 'Slitherlink numbers on a Simple Loop that visits every single dot.',
+  'Mid-loop + Masyu': 'Teal midpoint dots and Masyu circles sharing one single closed loop.',
+  'Mid-loop + Slitherlink': 'Teal midpoint dots and numbered Slitherlink squares sharing one single closed loop.',
+  'Mid-loop + Simple Loop': 'Teal midpoint dots on a Simple Loop that visits every single dot.',
+  'Castle Wall + Masyu': 'Castle Wall inside/outside blocks and arrows paired with Masyu circles.',
+  'Castle Wall + Slitherlink': 'Castle Wall blocks and arrows paired with numbered Slitherlink squares.',
+  'Castle Wall + Mid-loop': 'Castle Wall blocks and arrows paired with Mid-loop teal midpoint dots.',
+  'Castle Wall + Simple Loop': 'Castle Wall blocks and arrows on a loop that must visit every remaining dot.',
+  'Corral + Masyu': 'Corral sightline numbers paired with Masyu circles.',
+  'Corral + Slitherlink': 'Circled Corral sightline numbers paired with plain Slitherlink edge counts.',
+  'Corral + Mid-loop': 'Corral sightline numbers paired with teal Mid-loop midpoint dots.',
+  'Corral + Castle Wall': 'Corral sightline numbers paired with Castle Wall blocks and arrows.',
+  'Corral + Simple Loop': 'Corral sightline numbers on a Simple Loop visiting every dot.',
+  'Myopia + Masyu': 'Myopia closest-segment arrows paired with Masyu circles.',
+  'Myopia + Slitherlink': 'Myopia arrows paired with Slitherlink edge-count numbers on disjoint squares.',
+  'Myopia + Mid-loop': 'Myopia arrows paired with teal Mid-loop midpoint dots.',
+  'Myopia + Castle Wall': 'Myopia arrows paired with Castle Wall blocks and arrows.',
+  'Myopia + Corral': 'Myopia closest-segment arrows paired with circled Corral sightline numbers.',
+  'Myopia + Simple Loop': 'Myopia arrows on a Simple Loop visiting every dot.',
+};
+
+function hybridsSubFor(family) {
+  const subs = {};
+  for (const other of FAMILY_ORDER) {
+    if (other === family) continue;
+    const blurb = HYBRID_PAIR_BLURBS[`${family} + ${other}`] || HYBRID_PAIR_BLURBS[`${other} + ${family}`];
+    subs[other] = {
+      icon: `${FAMILY_ICONS[family]}${FAMILY_ICONS[other]}`,
+      title: `${family} + ${other}`,
+      blurb,
+    };
+  }
+  return {
+    icon: '🔀',
+    blurb: `${family} combined with another loop puzzle family — every puzzle genuinely needs both.`,
+    subs,
+  };
+}
+
 export const MANIFEST_META = {
   default: 'intro-masyu',
   groups: [
     {
       name: 'Start here',
       icon: '🌱',
-      blurb: 'Small Beginner warm-ups to learn Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, and Hamilton cycle.',
+      blurb: 'Small Beginner warm-ups to learn Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Myopia, and Simple Loop.',
     },
     {
       name: 'Masyu',
       icon: '⚪',
-      blurb: 'Classic Masyu by size, plus Bonus themes (Gray dots, Swiss cheese, and more).',
+      blurb: 'Classic Masyu by size, plus Bonus themes and two-family Hybrids.',
       subs: {
         Classic: {
           icon: '📚',
@@ -26,12 +78,13 @@ export const MANIFEST_META = {
           },
         },
         Bonus: { icon: '🎁', blurb: 'Themed variations with the same Masyu rules.' },
+        Hybrids: hybridsSubFor('Masyu'),
       },
     },
     {
       name: 'Slitherlink',
       icon: '🔢',
-      blurb: 'Classic Slitherlink by size & difficulty, plus Swiss cheese, Skyscraper, Symmetry, and All 3s.',
+      blurb: 'Classic Slitherlink by size & difficulty, plus Bonus themes and Hybrids.',
       subs: {
         Classic: {
           icon: '📚',
@@ -44,12 +97,13 @@ export const MANIFEST_META = {
           },
         },
         Bonus: { icon: '🎁', blurb: 'Themed variations with the same Slitherlink rules.' },
+        Hybrids: hybridsSubFor('Slitherlink'),
       },
     },
     {
       name: 'Mid-loop',
       icon: '🎯',
-      blurb: 'Pass straight through every teal dot at the exact midpoint of its straight loop segment — Classic sizes plus Bonus gimmicks.',
+      blurb: 'Pass straight through every teal dot at the exact midpoint of its straight loop segment — Classic, Bonus, and Hybrids.',
       subs: {
         Classic: {
           icon: '📚',
@@ -62,12 +116,13 @@ export const MANIFEST_META = {
           },
         },
         Bonus: { icon: '🎁', blurb: 'Themed variations with the same Mid-loop rules.' },
+        Hybrids: hybridsSubFor('Mid-loop'),
       },
     },
     {
       name: 'Castle Wall',
       icon: '🏰',
-      blurb: 'Keep white walls inside the loop, black walls outside, and match every directional segment count — Classic sizes plus Bonus gimmicks.',
+      blurb: 'Keep white walls inside the loop, black walls outside, and match every directional segment count — Classic, Bonus, and Hybrids.',
       subs: {
         Classic: {
           icon: '📚',
@@ -80,6 +135,7 @@ export const MANIFEST_META = {
           },
         },
         Bonus: { icon: '🎁', blurb: 'Themed variations with the same Castle Wall rules.' },
+        Hybrids: hybridsSubFor('Castle Wall'),
       },
     },
     {
@@ -98,12 +154,24 @@ export const MANIFEST_META = {
           },
         },
         Bonus: { icon: '🎁', blurb: 'Inside, Outside, and Gray Corral variations (24-puzzle tasting books).' },
+        Hybrids: hybridsSubFor('Corral'),
       },
     },
     {
       name: 'Simple Loop',
       icon: '🔁',
-      blurb: 'Visit every single dot on the grid — guided by given lines, given walls, or both.',
+      blurb: 'Visit every single dot on the grid — Classic givens, Bonus themes, and Hybrids.',
+      subs: {
+        Classic: {
+          icon: '📚',
+          blurb: 'Visit every dot on an 8×8 grid guided by given lines, given walls, or both.',
+        },
+        Bonus: {
+          icon: '🎁',
+          blurb: 'Themed Simple Loop variations: Swiss cheese, Symmetry, and Uchisoto IN/OUT rooms.',
+        },
+        Hybrids: hybridsSubFor('Simple Loop'),
+      },
     },
     {
       name: 'Myopia',
@@ -124,34 +192,7 @@ export const MANIFEST_META = {
           icon: '✨',
           blurb: 'Special Myopia themes: Single arrows, Ties only, Symmetry, Skyscraper, and Swiss cheese.',
         },
-      },
-    },
-    {
-      name: 'Hybrids',
-      icon: '🔀',
-      blurb: 'Two loop puzzle rules combined on one board — every puzzle genuinely needs both.',
-      subs: {
-        'Masyu + Simple Loop': { icon: '⚪🔁', blurb: 'Masyu circles on a loop that must visit every dot on the grid.' },
-        'Slitherlink + Masyu': { icon: '🔢⚪', blurb: 'Numbered squares and Masyu circles sharing one single closed loop.' },
-        'Slitherlink + Simple Loop': { icon: '🔢🔁', blurb: 'Slitherlink numbers on a Simple Loop that visits every single dot.' },
-        'Mid-loop + Masyu': { icon: '🎯⚪', blurb: 'Teal midpoint dots and Masyu circles sharing one single closed loop.' },
-        'Mid-loop + Slitherlink': { icon: '🎯🔢', blurb: 'Teal midpoint dots and numbered Slitherlink squares sharing one single closed loop.' },
-        'Mid-loop + Simple Loop': { icon: '🎯🔁', blurb: 'Teal midpoint dots on a Simple Loop that visits every single dot.' },
-        'Castle Wall + Masyu': { icon: '🏰⚪', blurb: 'Castle Wall inside/outside blocks and arrows paired with Masyu circles.' },
-        'Castle Wall + Slitherlink': { icon: '🏰🔢', blurb: 'Castle Wall blocks and arrows paired with numbered Slitherlink squares.' },
-        'Castle Wall + Mid-loop': { icon: '🏰🎯', blurb: 'Castle Wall blocks and arrows paired with Mid-loop teal midpoint dots.' },
-        'Castle Wall + Simple Loop': { icon: '🏰🔁', blurb: 'Castle Wall blocks and arrows on a loop that must visit every remaining dot.' },
-        'Corral + Masyu': { icon: '🐄⚪', blurb: 'Corral sightline numbers paired with Masyu circles.' },
-        'Corral + Slitherlink': { icon: '🐄🔢', blurb: 'Circled Corral sightline numbers paired with plain Slitherlink edge counts.' },
-        'Corral + Mid-loop': { icon: '🐄🎯', blurb: 'Corral sightline numbers paired with teal Mid-loop midpoint dots.' },
-        'Corral + Castle Wall': { icon: '🐄🏰', blurb: 'Corral sightline numbers paired with Castle Wall blocks and arrows.' },
-        'Corral + Simple Loop': { icon: '🐄🔁', blurb: 'Corral sightline numbers on a Simple Loop visiting every dot.' },
-        'Myopia + Masyu': { icon: '↔️⚪', blurb: 'Myopia closest-segment arrows paired with Masyu circles.' },
-        'Myopia + Slitherlink': { icon: '↔️🔢', blurb: 'Myopia arrows paired with Slitherlink edge-count numbers on disjoint squares.' },
-        'Myopia + Mid-loop': { icon: '↔️🎯', blurb: 'Myopia arrows paired with teal Mid-loop midpoint dots.' },
-        'Myopia + Castle Wall': { icon: '↔️🏰', blurb: 'Myopia arrows paired with Castle Wall blocks and arrows.' },
-        'Myopia + Corral': { icon: '↔️🐄', blurb: 'Myopia closest-segment arrows paired with circled Corral sightline numbers.' },
-        'Myopia + Simple Loop': { icon: '↔️🔁', blurb: 'Myopia arrows on a Simple Loop visiting every dot.' },
+        Hybrids: hybridsSubFor('Myopia'),
       },
     },
   ],
@@ -310,7 +351,7 @@ function addClassicFamily({
 }
 
 function addMultiTierBook({
-  id, name, label, group, sub, blurb,
+  id, name, label, group, sub, sub2, alsoIn, blurb,
   tiers = '50,200,200,50', bands, expertPlus, bonusPools, expertPlusPools,
   balanceGroups, interleaveGroups, maxRun, stratifyMix,
   pools,
@@ -324,6 +365,8 @@ function addMultiTierBook({
     label,
     group,
     ...(sub ? { sub } : {}),
+    ...(sub2 ? { sub2 } : {}),
+    ...(alsoIn?.length ? { alsoIn } : {}),
     glob,
     tiers,
     ...(tierBands ? { tierBands } : {}),
@@ -452,31 +495,31 @@ addMultiTierBook({
 
 // ---- Simple Loop
 addMultiTierBook({
-  id: 'simple-lines-8x8', name: 'Given lines (8×8)', label: '➖ Given lines (8×8)', group: 'Simple Loop',
+  id: 'simple-lines-8x8', name: 'Given lines (8×8)', label: '➖ Given lines (8×8)', group: 'Simple Loop', sub: 'Classic',
   bands: [245, 10, 110, 34, 330, 169, 1100],
   blurb: 'Visit every dot using only permanent pre-filled loop segments.',
   pools: [{ group: 'full-board', pool: 'full_lines_8x8', cols: 8, rows: 8, style: 'full-lines', needs: [52, 204, 204, 52], budgetSec: 240, perPuzzleMs: 12000 }],
 });
 addMultiTierBook({
-  id: 'simple-walls-8x8', name: 'Given walls (8×8)', label: '✕ Given walls (8×8)', group: 'Simple Loop',
+  id: 'simple-walls-8x8', name: 'Given walls (8×8)', label: '✕ Given walls (8×8)', group: 'Simple Loop', sub: 'Classic',
   bands: [255, 10, 95, 34, 390, 161, 950],
   blurb: 'Visit every dot using only permanent blocked walls (✕).',
   pools: [{ group: 'full-board', pool: 'full_walls_8x8', cols: 8, rows: 8, style: 'full-walls', needs: [52, 204, 204, 52], budgetSec: 240, perPuzzleMs: 12000 }],
 });
 addMultiTierBook({
-  id: 'simple-mixed-8x8', name: 'Lines & walls (8×8)', label: '🚧 Lines & walls (8×8)', group: 'Simple Loop',
+  id: 'simple-mixed-8x8', name: 'Lines & walls (8×8)', label: '🚧 Lines & walls (8×8)', group: 'Simple Loop', sub: 'Classic',
   bands: [255, 10, 110, 34, 280, 238, 950], stratifyMix: true,
   blurb: 'Visit every dot guided by a mix of permanent segments and walls.',
   pools: [{ group: 'full-board', pool: 'full_mixed_8x8', cols: 8, rows: 8, style: 'full-mixed', mixPalette: PAL_SIMPLE_LX, needs: [52, 204, 204, 52], budgetSec: 240, perPuzzleMs: 12000 }],
 });
 addMultiTierBook({
-  id: 'simple-swiss-10x10', name: 'Swiss cheese (10×10)', label: '🧀 Swiss cheese (10×10)', group: 'Simple Loop',
+  id: 'simple-swiss-10x10', name: 'Swiss cheese (10×10)', label: '🧀 Swiss cheese (10×10)', group: 'Simple Loop', sub: 'Bonus',
   stratifyMix: true,
   blurb: 'Visit every remaining dot on a 10×10 grid punched with balanced interior holes.',
   pools: [{ group: 'variants-token', pool: 'full_swiss_10x10', cols: 10, rows: 10, style: 'full-swiss', mixPalette: PAL_SIMPLE_LX, needs: [52, 204, 204, 52], budgetSec: 300, perPuzzleMs: 12000 }],
 });
 addMultiTierBook({
-  id: 'simple-sym-8x8', name: 'Symmetry (8×8)', label: '🪞 Symmetry (8×8)', group: 'Simple Loop',
+  id: 'simple-sym-8x8', name: 'Symmetry (8×8)', label: '🪞 Symmetry (8×8)', group: 'Simple Loop', sub: 'Bonus',
   balanceGroups: true, interleaveGroups: true, maxRun: 2,
   blurb: 'Mirror and 180° symmetric given lines and walls on a Simple Loop.',
   pools: [
@@ -485,7 +528,7 @@ addMultiTierBook({
   ],
 });
 addMultiTierBook({
-  id: 'simple-uchisoto-8x8', name: 'Uchisoto (8×8)', label: '◐ Uchisoto (8×8)', group: 'Simple Loop',
+  id: 'simple-uchisoto-8x8', name: 'Uchisoto (8×8)', label: '◐ Uchisoto (8×8)', group: 'Simple Loop', sub: 'Bonus',
   stratifyMix: true,
   blurb: 'Visit every dot while keeping every IN room inside the loop and every OUT room outside.',
   pools: [{ group: 'uchisoto', pool: 'full_uchisoto_8x8', cols: 8, rows: 8, style: 'full-uchisoto', mixPalette: PAL_SIMPLE_LX, needs: [52, 204, 204, 52], budgetSec: 180, perPuzzleMs: 12000 }],
@@ -1011,14 +1054,17 @@ const HYBRIDS = [
     { group: 'myopia-hybrids', pool: 'hybrid_myopia_full_8x8', cols: 8, rows: 8, style: 'myopia-full', budgetSec: 360, perPuzzleMs: 15000 }],
 ];
 
-for (const [id, name, label, sub, blurb, cfg] of HYBRIDS) {
+for (const [id, name, label, pair, blurb, cfg] of HYBRIDS) {
+  const [famA, famB] = pair.split(' + ');
   const { tiers = '50,200,200,50', needs = [52, 204, 204, 52], bands, stratifyMix, ...pool } = cfg;
   addMultiTierBook({
     id,
     name,
     label,
-    group: 'Hybrids',
-    sub,
+    group: famA,
+    sub: 'Hybrids',
+    sub2: famB,
+    alsoIn: [[famB, 'Hybrids', famA]],
     tiers,
     bands,
     stratifyMix,

@@ -56,11 +56,12 @@ for (const r of recipes) {
     ...r,
     sub: r.sub || '',
     sub2: r.sub2 || '',
+    alsoIn: r.alsoIn || [],
   }, buildCtx);
 }
 
 // Re-order manifest.books so non-hidden books appear in recipe order, hidden at the end,
-// and sync recipe metadata (name/label/group/sub/sub2/blurb) even for skipped untouched books.
+// and sync recipe metadata (name/label/group/sub/sub2/alsoIn/blurb) even for skipped untouched books.
 const byId = new Map(finalManifest.books.map((b) => [b.id, b]));
 for (const r of recipes) {
   const entry = byId.get(r.id);
@@ -73,6 +74,8 @@ for (const r of recipes) {
   else delete entry.sub;
   if (r.sub2) entry.sub2 = r.sub2;
   else delete entry.sub2;
+  if (r.alsoIn?.length) entry.alsoIn = r.alsoIn;
+  else delete entry.alsoIn;
 }
 finalManifest.default = manifest.default;
 finalManifest.groups = manifest.groups;

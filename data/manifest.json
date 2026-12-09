@@ -4,12 +4,12 @@
     {
       "name": "Start here",
       "icon": "🌱",
-      "blurb": "Small Beginner warm-ups to learn Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, and Hamilton cycle."
+      "blurb": "Small Beginner warm-ups to learn Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Myopia, and Simple Loop."
     },
     {
       "name": "Masyu",
       "icon": "⚪",
-      "blurb": "Classic Masyu by size, plus Bonus themes (Gray dots, Swiss cheese, and more).",
+      "blurb": "Classic Masyu by size, plus Bonus themes and two-family Hybrids.",
       "subs": {
         "Classic": {
           "icon": "📚",
@@ -40,13 +40,49 @@
         "Bonus": {
           "icon": "🎁",
           "blurb": "Themed variations with the same Masyu rules."
+        },
+        "Hybrids": {
+          "icon": "🔀",
+          "blurb": "Masyu combined with another loop puzzle family — every puzzle genuinely needs both.",
+          "subs": {
+            "Slitherlink": {
+              "icon": "⚪🔢",
+              "title": "Masyu + Slitherlink",
+              "blurb": "Numbered squares and Masyu circles sharing one single closed loop."
+            },
+            "Mid-loop": {
+              "icon": "⚪🎯",
+              "title": "Masyu + Mid-loop",
+              "blurb": "Teal midpoint dots and Masyu circles sharing one single closed loop."
+            },
+            "Castle Wall": {
+              "icon": "⚪🏰",
+              "title": "Masyu + Castle Wall",
+              "blurb": "Castle Wall inside/outside blocks and arrows paired with Masyu circles."
+            },
+            "Corral": {
+              "icon": "⚪🐄",
+              "title": "Masyu + Corral",
+              "blurb": "Corral sightline numbers paired with Masyu circles."
+            },
+            "Simple Loop": {
+              "icon": "⚪🔁",
+              "title": "Masyu + Simple Loop",
+              "blurb": "Masyu circles on a loop that must visit every dot on the grid."
+            },
+            "Myopia": {
+              "icon": "⚪↔️",
+              "title": "Masyu + Myopia",
+              "blurb": "Myopia closest-segment arrows paired with Masyu circles."
+            }
+          }
         }
       }
     },
     {
       "name": "Slitherlink",
       "icon": "🔢",
-      "blurb": "Classic Slitherlink by size & difficulty, plus Swiss cheese, Skyscraper, Symmetry, and All 3s.",
+      "blurb": "Classic Slitherlink by size & difficulty, plus Bonus themes and Hybrids.",
       "subs": {
         "Classic": {
           "icon": "📚",
@@ -73,13 +109,49 @@
         "Bonus": {
           "icon": "🎁",
           "blurb": "Themed variations with the same Slitherlink rules."
+        },
+        "Hybrids": {
+          "icon": "🔀",
+          "blurb": "Slitherlink combined with another loop puzzle family — every puzzle genuinely needs both.",
+          "subs": {
+            "Masyu": {
+              "icon": "🔢⚪",
+              "title": "Slitherlink + Masyu",
+              "blurb": "Numbered squares and Masyu circles sharing one single closed loop."
+            },
+            "Mid-loop": {
+              "icon": "🔢🎯",
+              "title": "Slitherlink + Mid-loop",
+              "blurb": "Teal midpoint dots and numbered Slitherlink squares sharing one single closed loop."
+            },
+            "Castle Wall": {
+              "icon": "🔢🏰",
+              "title": "Slitherlink + Castle Wall",
+              "blurb": "Castle Wall blocks and arrows paired with numbered Slitherlink squares."
+            },
+            "Corral": {
+              "icon": "🔢🐄",
+              "title": "Slitherlink + Corral",
+              "blurb": "Circled Corral sightline numbers paired with plain Slitherlink edge counts."
+            },
+            "Simple Loop": {
+              "icon": "🔢🔁",
+              "title": "Slitherlink + Simple Loop",
+              "blurb": "Slitherlink numbers on a Simple Loop that visits every single dot."
+            },
+            "Myopia": {
+              "icon": "🔢↔️",
+              "title": "Slitherlink + Myopia",
+              "blurb": "Myopia arrows paired with Slitherlink edge-count numbers on disjoint squares."
+            }
+          }
         }
       }
     },
     {
       "name": "Mid-loop",
       "icon": "🎯",
-      "blurb": "Pass straight through every teal dot at the exact midpoint of its straight loop segment — Classic sizes plus Bonus gimmicks.",
+      "blurb": "Pass straight through every teal dot at the exact midpoint of its straight loop segment — Classic, Bonus, and Hybrids.",
       "subs": {
         "Classic": {
           "icon": "📚",
@@ -106,13 +178,49 @@
         "Bonus": {
           "icon": "🎁",
           "blurb": "Themed variations with the same Mid-loop rules."
+        },
+        "Hybrids": {
+          "icon": "🔀",
+          "blurb": "Mid-loop combined with another loop puzzle family — every puzzle genuinely needs both.",
+          "subs": {
+            "Masyu": {
+              "icon": "🎯⚪",
+              "title": "Mid-loop + Masyu",
+              "blurb": "Teal midpoint dots and Masyu circles sharing one single closed loop."
+            },
+            "Slitherlink": {
+              "icon": "🎯🔢",
+              "title": "Mid-loop + Slitherlink",
+              "blurb": "Teal midpoint dots and numbered Slitherlink squares sharing one single closed loop."
+            },
+            "Castle Wall": {
+              "icon": "🎯🏰",
+              "title": "Mid-loop + Castle Wall",
+              "blurb": "Castle Wall blocks and arrows paired with Mid-loop teal midpoint dots."
+            },
+            "Corral": {
+              "icon": "🎯🐄",
+              "title": "Mid-loop + Corral",
+              "blurb": "Corral sightline numbers paired with teal Mid-loop midpoint dots."
+            },
+            "Simple Loop": {
+              "icon": "🎯🔁",
+              "title": "Mid-loop + Simple Loop",
+              "blurb": "Teal midpoint dots on a Simple Loop that visits every single dot."
+            },
+            "Myopia": {
+              "icon": "🎯↔️",
+              "title": "Mid-loop + Myopia",
+              "blurb": "Myopia arrows paired with teal Mid-loop midpoint dots."
+            }
+          }
         }
       }
     },
     {
       "name": "Castle Wall",
       "icon": "🏰",
-      "blurb": "Keep white walls inside the loop, black walls outside, and match every directional segment count — Classic sizes plus Bonus gimmicks.",
+      "blurb": "Keep white walls inside the loop, black walls outside, and match every directional segment count — Classic, Bonus, and Hybrids.",
       "subs": {
         "Classic": {
           "icon": "📚",
@@ -139,6 +247,42 @@
         "Bonus": {
           "icon": "🎁",
           "blurb": "Themed variations with the same Castle Wall rules."
+        },
+        "Hybrids": {
+          "icon": "🔀",
+          "blurb": "Castle Wall combined with another loop puzzle family — every puzzle genuinely needs both.",
+          "subs": {
+            "Masyu": {
+              "icon": "🏰⚪",
+              "title": "Castle Wall + Masyu",
+              "blurb": "Castle Wall inside/outside blocks and arrows paired with Masyu circles."
+            },
+            "Slitherlink": {
+              "icon": "🏰🔢",
+              "title": "Castle Wall + Slitherlink",
+              "blurb": "Castle Wall blocks and arrows paired with numbered Slitherlink squares."
+            },
+            "Mid-loop": {
+              "icon": "🏰🎯",
+              "title": "Castle Wall + Mid-loop",
+              "blurb": "Castle Wall blocks and arrows paired with Mid-loop teal midpoint dots."
+            },
+            "Corral": {
+              "icon": "🏰🐄",
+              "title": "Castle Wall + Corral",
+              "blurb": "Corral sightline numbers paired with Castle Wall blocks and arrows."
+            },
+            "Simple Loop": {
+              "icon": "🏰🔁",
+              "title": "Castle Wall + Simple Loop",
+              "blurb": "Castle Wall blocks and arrows on a loop that must visit every remaining dot."
+            },
+            "Myopia": {
+              "icon": "🏰↔️",
+              "title": "Castle Wall + Myopia",
+              "blurb": "Myopia arrows paired with Castle Wall blocks and arrows."
+            }
+          }
         }
       }
     },
@@ -172,13 +316,95 @@
         "Bonus": {
           "icon": "🎁",
           "blurb": "Inside, Outside, and Gray Corral variations (24-puzzle tasting books)."
+        },
+        "Hybrids": {
+          "icon": "🔀",
+          "blurb": "Corral combined with another loop puzzle family — every puzzle genuinely needs both.",
+          "subs": {
+            "Masyu": {
+              "icon": "🐄⚪",
+              "title": "Corral + Masyu",
+              "blurb": "Corral sightline numbers paired with Masyu circles."
+            },
+            "Slitherlink": {
+              "icon": "🐄🔢",
+              "title": "Corral + Slitherlink",
+              "blurb": "Circled Corral sightline numbers paired with plain Slitherlink edge counts."
+            },
+            "Mid-loop": {
+              "icon": "🐄🎯",
+              "title": "Corral + Mid-loop",
+              "blurb": "Corral sightline numbers paired with teal Mid-loop midpoint dots."
+            },
+            "Castle Wall": {
+              "icon": "🐄🏰",
+              "title": "Corral + Castle Wall",
+              "blurb": "Corral sightline numbers paired with Castle Wall blocks and arrows."
+            },
+            "Simple Loop": {
+              "icon": "🐄🔁",
+              "title": "Corral + Simple Loop",
+              "blurb": "Corral sightline numbers on a Simple Loop visiting every dot."
+            },
+            "Myopia": {
+              "icon": "🐄↔️",
+              "title": "Corral + Myopia",
+              "blurb": "Myopia closest-segment arrows paired with circled Corral sightline numbers."
+            }
+          }
         }
       }
     },
     {
       "name": "Simple Loop",
       "icon": "🔁",
-      "blurb": "Visit every single dot on the grid — guided by given lines, given walls, or both."
+      "blurb": "Visit every single dot on the grid — Classic givens, Bonus themes, and Hybrids.",
+      "subs": {
+        "Classic": {
+          "icon": "📚",
+          "blurb": "Visit every dot on an 8×8 grid guided by given lines, given walls, or both."
+        },
+        "Bonus": {
+          "icon": "🎁",
+          "blurb": "Themed Simple Loop variations: Swiss cheese, Symmetry, and Uchisoto IN/OUT rooms."
+        },
+        "Hybrids": {
+          "icon": "🔀",
+          "blurb": "Simple Loop combined with another loop puzzle family — every puzzle genuinely needs both.",
+          "subs": {
+            "Masyu": {
+              "icon": "🔁⚪",
+              "title": "Simple Loop + Masyu",
+              "blurb": "Masyu circles on a loop that must visit every dot on the grid."
+            },
+            "Slitherlink": {
+              "icon": "🔁🔢",
+              "title": "Simple Loop + Slitherlink",
+              "blurb": "Slitherlink numbers on a Simple Loop that visits every single dot."
+            },
+            "Mid-loop": {
+              "icon": "🔁🎯",
+              "title": "Simple Loop + Mid-loop",
+              "blurb": "Teal midpoint dots on a Simple Loop that visits every single dot."
+            },
+            "Castle Wall": {
+              "icon": "🔁🏰",
+              "title": "Simple Loop + Castle Wall",
+              "blurb": "Castle Wall blocks and arrows on a loop that must visit every remaining dot."
+            },
+            "Corral": {
+              "icon": "🔁🐄",
+              "title": "Simple Loop + Corral",
+              "blurb": "Corral sightline numbers on a Simple Loop visiting every dot."
+            },
+            "Myopia": {
+              "icon": "🔁↔️",
+              "title": "Simple Loop + Myopia",
+              "blurb": "Myopia arrows on a Simple Loop visiting every dot."
+            }
+          }
+        }
+      }
     },
     {
       "name": "Myopia",
@@ -210,97 +436,42 @@
         "Bonus": {
           "icon": "✨",
           "blurb": "Special Myopia themes: Single arrows, Ties only, Symmetry, Skyscraper, and Swiss cheese."
-        }
-      }
-    },
-    {
-      "name": "Hybrids",
-      "icon": "🔀",
-      "blurb": "Two loop puzzle rules combined on one board — every puzzle genuinely needs both.",
-      "subs": {
-        "Masyu + Simple Loop": {
-          "icon": "⚪🔁",
-          "blurb": "Masyu circles on a loop that must visit every dot on the grid."
         },
-        "Slitherlink + Masyu": {
-          "icon": "🔢⚪",
-          "blurb": "Numbered squares and Masyu circles sharing one single closed loop."
-        },
-        "Slitherlink + Simple Loop": {
-          "icon": "🔢🔁",
-          "blurb": "Slitherlink numbers on a Simple Loop that visits every single dot."
-        },
-        "Mid-loop + Masyu": {
-          "icon": "🎯⚪",
-          "blurb": "Teal midpoint dots and Masyu circles sharing one single closed loop."
-        },
-        "Mid-loop + Slitherlink": {
-          "icon": "🎯🔢",
-          "blurb": "Teal midpoint dots and numbered Slitherlink squares sharing one single closed loop."
-        },
-        "Mid-loop + Simple Loop": {
-          "icon": "🎯🔁",
-          "blurb": "Teal midpoint dots on a Simple Loop that visits every single dot."
-        },
-        "Castle Wall + Masyu": {
-          "icon": "🏰⚪",
-          "blurb": "Castle Wall inside/outside blocks and arrows paired with Masyu circles."
-        },
-        "Castle Wall + Slitherlink": {
-          "icon": "🏰🔢",
-          "blurb": "Castle Wall blocks and arrows paired with numbered Slitherlink squares."
-        },
-        "Castle Wall + Mid-loop": {
-          "icon": "🏰🎯",
-          "blurb": "Castle Wall blocks and arrows paired with Mid-loop teal midpoint dots."
-        },
-        "Castle Wall + Simple Loop": {
-          "icon": "🏰🔁",
-          "blurb": "Castle Wall blocks and arrows on a loop that must visit every remaining dot."
-        },
-        "Corral + Masyu": {
-          "icon": "🐄⚪",
-          "blurb": "Corral sightline numbers paired with Masyu circles."
-        },
-        "Corral + Slitherlink": {
-          "icon": "🐄🔢",
-          "blurb": "Circled Corral sightline numbers paired with plain Slitherlink edge counts."
-        },
-        "Corral + Mid-loop": {
-          "icon": "🐄🎯",
-          "blurb": "Corral sightline numbers paired with teal Mid-loop midpoint dots."
-        },
-        "Corral + Castle Wall": {
-          "icon": "🐄🏰",
-          "blurb": "Corral sightline numbers paired with Castle Wall blocks and arrows."
-        },
-        "Corral + Simple Loop": {
-          "icon": "🐄🔁",
-          "blurb": "Corral sightline numbers on a Simple Loop visiting every dot."
-        },
-        "Myopia + Masyu": {
-          "icon": "↔️⚪",
-          "blurb": "Myopia closest-segment arrows paired with Masyu circles."
-        },
-        "Myopia + Slitherlink": {
-          "icon": "↔️🔢",
-          "blurb": "Myopia arrows paired with Slitherlink edge-count numbers on disjoint squares."
-        },
-        "Myopia + Mid-loop": {
-          "icon": "↔️🎯",
-          "blurb": "Myopia arrows paired with teal Mid-loop midpoint dots."
-        },
-        "Myopia + Castle Wall": {
-          "icon": "↔️🏰",
-          "blurb": "Myopia arrows paired with Castle Wall blocks and arrows."
-        },
-        "Myopia + Corral": {
-          "icon": "↔️🐄",
-          "blurb": "Myopia closest-segment arrows paired with circled Corral sightline numbers."
-        },
-        "Myopia + Simple Loop": {
-          "icon": "↔️🔁",
-          "blurb": "Myopia arrows on a Simple Loop visiting every dot."
+        "Hybrids": {
+          "icon": "🔀",
+          "blurb": "Myopia combined with another loop puzzle family — every puzzle genuinely needs both.",
+          "subs": {
+            "Masyu": {
+              "icon": "↔️⚪",
+              "title": "Myopia + Masyu",
+              "blurb": "Myopia closest-segment arrows paired with Masyu circles."
+            },
+            "Slitherlink": {
+              "icon": "↔️🔢",
+              "title": "Myopia + Slitherlink",
+              "blurb": "Myopia arrows paired with Slitherlink edge-count numbers on disjoint squares."
+            },
+            "Mid-loop": {
+              "icon": "↔️🎯",
+              "title": "Myopia + Mid-loop",
+              "blurb": "Myopia arrows paired with teal Mid-loop midpoint dots."
+            },
+            "Castle Wall": {
+              "icon": "↔️🏰",
+              "title": "Myopia + Castle Wall",
+              "blurb": "Myopia arrows paired with Castle Wall blocks and arrows."
+            },
+            "Corral": {
+              "icon": "↔️🐄",
+              "title": "Myopia + Corral",
+              "blurb": "Myopia closest-segment arrows paired with circled Corral sightline numbers."
+            },
+            "Simple Loop": {
+              "icon": "↔️🔁",
+              "title": "Myopia + Simple Loop",
+              "blurb": "Myopia arrows on a Simple Loop visiting every dot."
+            }
+          }
         }
       }
     }
@@ -616,7 +787,8 @@
       "file": "data/simple-lines-8x8.csv",
       "count": 500,
       "group": "Simple Loop",
-      "blurb": "Visit every dot using only permanent pre-filled loop segments."
+      "blurb": "Visit every dot using only permanent pre-filled loop segments.",
+      "sub": "Classic"
     },
     {
       "id": "simple-walls-8x8",
@@ -625,7 +797,8 @@
       "file": "data/simple-walls-8x8.csv",
       "count": 500,
       "group": "Simple Loop",
-      "blurb": "Visit every dot using only permanent blocked walls (✕)."
+      "blurb": "Visit every dot using only permanent blocked walls (✕).",
+      "sub": "Classic"
     },
     {
       "id": "simple-mixed-8x8",
@@ -634,7 +807,8 @@
       "file": "data/simple-mixed-8x8.csv",
       "count": 500,
       "group": "Simple Loop",
-      "blurb": "Visit every dot guided by a mix of permanent segments and walls."
+      "blurb": "Visit every dot guided by a mix of permanent segments and walls.",
+      "sub": "Classic"
     },
     {
       "id": "simple-swiss-10x10",
@@ -643,7 +817,8 @@
       "file": "data/simple-swiss-10x10.csv",
       "count": 500,
       "group": "Simple Loop",
-      "blurb": "Visit every remaining dot on a 10×10 grid punched with balanced interior holes."
+      "blurb": "Visit every remaining dot on a 10×10 grid punched with balanced interior holes.",
+      "sub": "Bonus"
     },
     {
       "id": "simple-sym-8x8",
@@ -652,7 +827,8 @@
       "file": "data/simple-sym-8x8.csv",
       "count": 500,
       "group": "Simple Loop",
-      "blurb": "Mirror and 180° symmetric given lines and walls on a Simple Loop."
+      "blurb": "Mirror and 180° symmetric given lines and walls on a Simple Loop.",
+      "sub": "Bonus"
     },
     {
       "id": "simple-uchisoto-8x8",
@@ -661,7 +837,8 @@
       "file": "data/simple-uchisoto-8x8.csv",
       "count": 500,
       "group": "Simple Loop",
-      "blurb": "Visit every dot while keeping every IN room inside the loop and every OUT room outside."
+      "blurb": "Visit every dot while keeping every IN room inside the loop and every OUT room outside.",
+      "sub": "Bonus"
     },
     {
       "id": "myopia-8x8-beginner",
@@ -1869,9 +2046,17 @@
       "label": "⚪🔁 Classic (8×8)",
       "file": "data/hybrid-masyu-simple.csv",
       "count": 500,
-      "group": "Hybrids",
-      "sub": "Masyu + Simple Loop",
-      "blurb": "Sparse Masyu circles where visiting every dot is required to find the unique loop."
+      "group": "Masyu",
+      "sub": "Hybrids",
+      "blurb": "Sparse Masyu circles where visiting every dot is required to find the unique loop.",
+      "sub2": "Simple Loop",
+      "alsoIn": [
+        [
+          "Simple Loop",
+          "Hybrids",
+          "Masyu"
+        ]
+      ]
     },
     {
       "id": "hybrid-gray-simple",
@@ -1879,9 +2064,17 @@
       "label": "🔘🔁 Gray dots (8×8)",
       "file": "data/hybrid-gray-simple.csv",
       "count": 500,
-      "group": "Hybrids",
-      "sub": "Masyu + Simple Loop",
-      "blurb": "Mystery gray circles on a Simple Loop visiting every dot — deduce white vs. black as you go."
+      "group": "Masyu",
+      "sub": "Hybrids",
+      "blurb": "Mystery gray circles on a Simple Loop visiting every dot — deduce white vs. black as you go.",
+      "sub2": "Simple Loop",
+      "alsoIn": [
+        [
+          "Simple Loop",
+          "Hybrids",
+          "Masyu"
+        ]
+      ]
     },
     {
       "id": "hybrid-slither-masyu",
@@ -1889,9 +2082,17 @@
       "label": "🔢⚪ Classic (8×8)",
       "file": "data/hybrid-slither-masyu.csv",
       "count": 500,
-      "group": "Hybrids",
+      "group": "Slitherlink",
       "blurb": "Numbered squares and Masyu circles share one single loop — every puzzle genuinely requires both.",
-      "sub": "Slitherlink + Masyu"
+      "sub": "Hybrids",
+      "sub2": "Masyu",
+      "alsoIn": [
+        [
+          "Masyu",
+          "Hybrids",
+          "Slitherlink"
+        ]
+      ]
     },
     {
       "id": "hybrid-slither-gray",
@@ -1899,9 +2100,17 @@
       "label": "🔢🔘 Gray dots (8×8)",
       "file": "data/hybrid-slither-gray.csv",
       "count": 500,
-      "group": "Hybrids",
-      "sub": "Slitherlink + Masyu",
-      "blurb": "Slitherlink numbers paired with mystery gray circles — deduce white vs. black as you go."
+      "group": "Slitherlink",
+      "sub": "Hybrids",
+      "blurb": "Slitherlink numbers paired with mystery gray circles — deduce white vs. black as you go.",
+      "sub2": "Masyu",
+      "alsoIn": [
+        [
+          "Masyu",
+          "Hybrids",
+          "Slitherlink"
+        ]
+      ]
     },
     {
       "id": "hybrid-slither-simple",
@@ -1909,9 +2118,17 @@
       "label": "🔢🔁 Classic (8×8)",
       "file": "data/hybrid-slither-simple.csv",
       "count": 500,
-      "group": "Hybrids",
-      "sub": "Slitherlink + Simple Loop",
-      "blurb": "Slitherlink numbers on a Simple Loop that visits every single dot."
+      "group": "Slitherlink",
+      "sub": "Hybrids",
+      "blurb": "Slitherlink numbers on a Simple Loop that visits every single dot.",
+      "sub2": "Simple Loop",
+      "alsoIn": [
+        [
+          "Simple Loop",
+          "Hybrids",
+          "Slitherlink"
+        ]
+      ]
     },
     {
       "id": "hybrid-slither2-simple",
@@ -1919,9 +2136,17 @@
       "label": "2️⃣🔁 All 2s (6×7)",
       "file": "data/hybrid-slither2-simple.csv",
       "count": 500,
-      "group": "Hybrids",
-      "sub": "Slitherlink + Simple Loop",
-      "blurb": "Every clue is a 2 on a Simple Loop that visits every single dot."
+      "group": "Slitherlink",
+      "sub": "Hybrids",
+      "blurb": "Every clue is a 2 on a Simple Loop that visits every single dot.",
+      "sub2": "Simple Loop",
+      "alsoIn": [
+        [
+          "Simple Loop",
+          "Hybrids",
+          "Slitherlink"
+        ]
+      ]
     },
     {
       "id": "hybrid-slither3-simple",
@@ -1929,9 +2154,17 @@
       "label": "3️⃣🔁 All 3s (8×8)",
       "file": "data/hybrid-slither3-simple.csv",
       "count": 500,
-      "group": "Hybrids",
-      "sub": "Slitherlink + Simple Loop",
-      "blurb": "Every numbered square is a 3 on a Simple Loop — verified to require visiting every dot."
+      "group": "Slitherlink",
+      "sub": "Hybrids",
+      "blurb": "Every numbered square is a 3 on a Simple Loop — verified to require visiting every dot.",
+      "sub2": "Simple Loop",
+      "alsoIn": [
+        [
+          "Simple Loop",
+          "Hybrids",
+          "Slitherlink"
+        ]
+      ]
     },
     {
       "id": "hybrid-midloop-masyu",
@@ -1939,9 +2172,17 @@
       "label": "🎯⚪ Classic (8×8)",
       "file": "data/hybrid-midloop-masyu.csv",
       "count": 500,
-      "group": "Hybrids",
-      "sub": "Mid-loop + Masyu",
-      "blurb": "Teal midpoint dots and Masyu circles share one single loop — every puzzle genuinely requires both."
+      "group": "Mid-loop",
+      "sub": "Hybrids",
+      "blurb": "Teal midpoint dots and Masyu circles share one single loop — every puzzle genuinely requires both.",
+      "sub2": "Masyu",
+      "alsoIn": [
+        [
+          "Masyu",
+          "Hybrids",
+          "Mid-loop"
+        ]
+      ]
     },
     {
       "id": "hybrid-midloop-gray",
@@ -1949,9 +2190,17 @@
       "label": "🎯🔘 Gray dots (8×8)",
       "file": "data/hybrid-midloop-gray.csv",
       "count": 500,
-      "group": "Hybrids",
-      "sub": "Mid-loop + Masyu",
-      "blurb": "Teal midpoint dots paired with mystery gray circles — deduce white vs. black as you go."
+      "group": "Mid-loop",
+      "sub": "Hybrids",
+      "blurb": "Teal midpoint dots paired with mystery gray circles — deduce white vs. black as you go.",
+      "sub2": "Masyu",
+      "alsoIn": [
+        [
+          "Masyu",
+          "Hybrids",
+          "Mid-loop"
+        ]
+      ]
     },
     {
       "id": "hybrid-midloop-slither",
@@ -1959,9 +2208,17 @@
       "label": "🎯🔢 Classic (8×8)",
       "file": "data/hybrid-midloop-slither.csv",
       "count": 500,
-      "group": "Hybrids",
-      "sub": "Mid-loop + Slitherlink",
-      "blurb": "Teal midpoint dots and Slitherlink numbers share one single loop — every puzzle genuinely requires both."
+      "group": "Mid-loop",
+      "sub": "Hybrids",
+      "blurb": "Teal midpoint dots and Slitherlink numbers share one single loop — every puzzle genuinely requires both.",
+      "sub2": "Slitherlink",
+      "alsoIn": [
+        [
+          "Slitherlink",
+          "Hybrids",
+          "Mid-loop"
+        ]
+      ]
     },
     {
       "id": "hybrid-midloop-slither2",
@@ -1969,9 +2226,17 @@
       "label": "🎯2️⃣ All 2s (8×8)",
       "file": "data/hybrid-midloop-slither2.csv",
       "count": 500,
-      "group": "Hybrids",
-      "sub": "Mid-loop + Slitherlink",
-      "blurb": "Teal midpoint dots paired with all-2s Slitherlink squares — every puzzle requires both."
+      "group": "Mid-loop",
+      "sub": "Hybrids",
+      "blurb": "Teal midpoint dots paired with all-2s Slitherlink squares — every puzzle requires both.",
+      "sub2": "Slitherlink",
+      "alsoIn": [
+        [
+          "Slitherlink",
+          "Hybrids",
+          "Mid-loop"
+        ]
+      ]
     },
     {
       "id": "hybrid-midloop-simple",
@@ -1979,9 +2244,17 @@
       "label": "🎯🔁 Classic (8×8)",
       "file": "data/hybrid-midloop-simple.csv",
       "count": 500,
-      "group": "Hybrids",
-      "sub": "Mid-loop + Simple Loop",
-      "blurb": "Teal midpoint dots on a Simple Loop that visits every single dot."
+      "group": "Mid-loop",
+      "sub": "Hybrids",
+      "blurb": "Teal midpoint dots on a Simple Loop that visits every single dot.",
+      "sub2": "Simple Loop",
+      "alsoIn": [
+        [
+          "Simple Loop",
+          "Hybrids",
+          "Mid-loop"
+        ]
+      ]
     },
     {
       "id": "hybrid-castle-masyu",
@@ -1989,9 +2262,17 @@
       "label": "🏰⚪ Classic (8×8)",
       "file": "data/hybrid-castle-masyu.csv",
       "count": 500,
-      "group": "Hybrids",
-      "sub": "Castle Wall + Masyu",
-      "blurb": "Castle Wall blocks and arrows paired with Masyu circles — every puzzle requires both."
+      "group": "Castle Wall",
+      "sub": "Hybrids",
+      "blurb": "Castle Wall blocks and arrows paired with Masyu circles — every puzzle requires both.",
+      "sub2": "Masyu",
+      "alsoIn": [
+        [
+          "Masyu",
+          "Hybrids",
+          "Castle Wall"
+        ]
+      ]
     },
     {
       "id": "hybrid-castle-gray",
@@ -1999,9 +2280,17 @@
       "label": "🏰🔘 All-gray (8×8)",
       "file": "data/hybrid-castle-gray.csv",
       "count": 500,
-      "group": "Hybrids",
-      "sub": "Castle Wall + Masyu",
-      "blurb": "All-gray Castle Wall arrows paired with all-gray mystery Masyu circles — every wall and circle keeps its color secret."
+      "group": "Castle Wall",
+      "sub": "Hybrids",
+      "blurb": "All-gray Castle Wall arrows paired with all-gray mystery Masyu circles — every wall and circle keeps its color secret.",
+      "sub2": "Masyu",
+      "alsoIn": [
+        [
+          "Masyu",
+          "Hybrids",
+          "Castle Wall"
+        ]
+      ]
     },
     {
       "id": "hybrid-castle-slither",
@@ -2009,9 +2298,17 @@
       "label": "🏰🔢 Classic (8×8)",
       "file": "data/hybrid-castle-slither.csv",
       "count": 500,
-      "group": "Hybrids",
-      "sub": "Castle Wall + Slitherlink",
-      "blurb": "Castle Wall blocks and arrows paired with numbered Slitherlink squares — every puzzle requires both."
+      "group": "Castle Wall",
+      "sub": "Hybrids",
+      "blurb": "Castle Wall blocks and arrows paired with numbered Slitherlink squares — every puzzle requires both.",
+      "sub2": "Slitherlink",
+      "alsoIn": [
+        [
+          "Slitherlink",
+          "Hybrids",
+          "Castle Wall"
+        ]
+      ]
     },
     {
       "id": "hybrid-castle-midloop",
@@ -2019,9 +2316,17 @@
       "label": "🏰🎯 Classic (8×8)",
       "file": "data/hybrid-castle-midloop.csv",
       "count": 500,
-      "group": "Hybrids",
-      "sub": "Castle Wall + Mid-loop",
-      "blurb": "Castle Wall blocks and arrows paired with Mid-loop teal dots — every puzzle requires both."
+      "group": "Castle Wall",
+      "sub": "Hybrids",
+      "blurb": "Castle Wall blocks and arrows paired with Mid-loop teal dots — every puzzle requires both.",
+      "sub2": "Mid-loop",
+      "alsoIn": [
+        [
+          "Mid-loop",
+          "Hybrids",
+          "Castle Wall"
+        ]
+      ]
     },
     {
       "id": "hybrid-castle-simple",
@@ -2029,9 +2334,17 @@
       "label": "🏰🔁 Classic (8×8)",
       "file": "data/hybrid-castle-simple.csv",
       "count": 500,
-      "group": "Hybrids",
-      "sub": "Castle Wall + Simple Loop",
-      "blurb": "Castle Wall blocks and arrows on a Simple Loop visiting every remaining dot."
+      "group": "Castle Wall",
+      "sub": "Hybrids",
+      "blurb": "Castle Wall blocks and arrows on a Simple Loop visiting every remaining dot.",
+      "sub2": "Simple Loop",
+      "alsoIn": [
+        [
+          "Simple Loop",
+          "Hybrids",
+          "Castle Wall"
+        ]
+      ]
     },
     {
       "id": "hybrid-corral-masyu",
@@ -2039,9 +2352,17 @@
       "label": "🐄⚪ Classic (8×8)",
       "file": "data/hybrid-corral-masyu.csv",
       "count": 500,
-      "group": "Hybrids",
-      "sub": "Corral + Masyu",
-      "blurb": "Circled Corral sightline numbers paired with Masyu circles — every puzzle requires both."
+      "group": "Corral",
+      "sub": "Hybrids",
+      "blurb": "Circled Corral sightline numbers paired with Masyu circles — every puzzle requires both.",
+      "sub2": "Masyu",
+      "alsoIn": [
+        [
+          "Masyu",
+          "Hybrids",
+          "Corral"
+        ]
+      ]
     },
     {
       "id": "hybrid-corral-gray",
@@ -2049,9 +2370,17 @@
       "label": "🐄🔘 All-gray (8×8)",
       "file": "data/hybrid-corral-gray.csv",
       "count": 500,
-      "group": "Hybrids",
-      "sub": "Corral + Masyu",
-      "blurb": "All-gray Corral sightline numbers paired with all-gray Masyu circles — deduce every side and color."
+      "group": "Corral",
+      "sub": "Hybrids",
+      "blurb": "All-gray Corral sightline numbers paired with all-gray Masyu circles — deduce every side and color.",
+      "sub2": "Masyu",
+      "alsoIn": [
+        [
+          "Masyu",
+          "Hybrids",
+          "Corral"
+        ]
+      ]
     },
     {
       "id": "hybrid-corral-slither",
@@ -2059,9 +2388,17 @@
       "label": "🐄🔢 Classic (8×8)",
       "file": "data/hybrid-corral-slither.csv",
       "count": 500,
-      "group": "Hybrids",
-      "sub": "Corral + Slitherlink",
-      "blurb": "Circled Corral sightline numbers paired with plain Slitherlink edge counts — every puzzle requires both."
+      "group": "Corral",
+      "sub": "Hybrids",
+      "blurb": "Circled Corral sightline numbers paired with plain Slitherlink edge counts — every puzzle requires both.",
+      "sub2": "Slitherlink",
+      "alsoIn": [
+        [
+          "Slitherlink",
+          "Hybrids",
+          "Corral"
+        ]
+      ]
     },
     {
       "id": "hybrid-corral-midloop",
@@ -2069,9 +2406,17 @@
       "label": "🐄🎯 Classic (8×8)",
       "file": "data/hybrid-corral-midloop.csv",
       "count": 500,
-      "group": "Hybrids",
-      "sub": "Corral + Mid-loop",
-      "blurb": "Circled Corral sightline numbers paired with teal Mid-loop dots — every puzzle requires both."
+      "group": "Corral",
+      "sub": "Hybrids",
+      "blurb": "Circled Corral sightline numbers paired with teal Mid-loop dots — every puzzle requires both.",
+      "sub2": "Mid-loop",
+      "alsoIn": [
+        [
+          "Mid-loop",
+          "Hybrids",
+          "Corral"
+        ]
+      ]
     },
     {
       "id": "hybrid-corral-castle",
@@ -2079,9 +2424,17 @@
       "label": "🐄🏰 Classic (8×8)",
       "file": "data/hybrid-corral-castle.csv",
       "count": 500,
-      "group": "Hybrids",
-      "sub": "Corral + Castle Wall",
-      "blurb": "Circled Corral sightline numbers paired with Castle Wall blocks and arrows — every puzzle requires both."
+      "group": "Corral",
+      "sub": "Hybrids",
+      "blurb": "Circled Corral sightline numbers paired with Castle Wall blocks and arrows — every puzzle requires both.",
+      "sub2": "Castle Wall",
+      "alsoIn": [
+        [
+          "Castle Wall",
+          "Hybrids",
+          "Corral"
+        ]
+      ]
     },
     {
       "id": "hybrid-castle-gray-corral",
@@ -2089,9 +2442,17 @@
       "label": "🏰🐄 All-gray (8×8)",
       "file": "data/hybrid-castle-gray-corral.csv",
       "count": 500,
-      "group": "Hybrids",
-      "sub": "Corral + Castle Wall",
-      "blurb": "All-gray Castle Wall arrows paired with all-gray Corral numbers — every tile and clue keeps its side secret."
+      "group": "Corral",
+      "sub": "Hybrids",
+      "blurb": "All-gray Castle Wall arrows paired with all-gray Corral numbers — every tile and clue keeps its side secret.",
+      "sub2": "Castle Wall",
+      "alsoIn": [
+        [
+          "Castle Wall",
+          "Hybrids",
+          "Corral"
+        ]
+      ]
     },
     {
       "id": "hybrid-corral-simple",
@@ -2099,9 +2460,17 @@
       "label": "🐄🔁 Classic (8×8)",
       "file": "data/hybrid-corral-simple.csv",
       "count": 500,
-      "group": "Hybrids",
-      "sub": "Corral + Simple Loop",
-      "blurb": "Circled Corral sightline numbers on a Simple Loop visiting every dot."
+      "group": "Corral",
+      "sub": "Hybrids",
+      "blurb": "Circled Corral sightline numbers on a Simple Loop visiting every dot.",
+      "sub2": "Simple Loop",
+      "alsoIn": [
+        [
+          "Simple Loop",
+          "Hybrids",
+          "Corral"
+        ]
+      ]
     },
     {
       "id": "hybrid-corral-gray-simple",
@@ -2109,9 +2478,17 @@
       "label": "🐄🔁 All-gray (8×8)",
       "file": "data/hybrid-corral-gray-simple.csv",
       "count": 500,
-      "group": "Hybrids",
-      "sub": "Corral + Simple Loop",
-      "blurb": "All-gray Corral sightline numbers on a Simple Loop visiting every dot — deduce every clue’s side."
+      "group": "Corral",
+      "sub": "Hybrids",
+      "blurb": "All-gray Corral sightline numbers on a Simple Loop visiting every dot — deduce every clue’s side.",
+      "sub2": "Simple Loop",
+      "alsoIn": [
+        [
+          "Simple Loop",
+          "Hybrids",
+          "Corral"
+        ]
+      ]
     },
     {
       "id": "hybrid-myopia-masyu",
@@ -2119,9 +2496,17 @@
       "label": "↔️⚪ Classic (8×8)",
       "file": "data/hybrid-myopia-masyu.csv",
       "count": 500,
-      "group": "Hybrids",
-      "sub": "Myopia + Masyu",
-      "blurb": "Myopia closest-segment arrows paired with Masyu circles — every puzzle requires both."
+      "group": "Myopia",
+      "sub": "Hybrids",
+      "blurb": "Myopia closest-segment arrows paired with Masyu circles — every puzzle requires both.",
+      "sub2": "Masyu",
+      "alsoIn": [
+        [
+          "Masyu",
+          "Hybrids",
+          "Myopia"
+        ]
+      ]
     },
     {
       "id": "hybrid-myopia-slither",
@@ -2129,9 +2514,17 @@
       "label": "↔️🔢 Classic (8×8)",
       "file": "data/hybrid-myopia-slither.csv",
       "count": 500,
-      "group": "Hybrids",
-      "sub": "Myopia + Slitherlink",
-      "blurb": "Myopia arrows paired with Slitherlink numbers on disjoint squares — every puzzle requires both."
+      "group": "Myopia",
+      "sub": "Hybrids",
+      "blurb": "Myopia arrows paired with Slitherlink numbers on disjoint squares — every puzzle requires both.",
+      "sub2": "Slitherlink",
+      "alsoIn": [
+        [
+          "Slitherlink",
+          "Hybrids",
+          "Myopia"
+        ]
+      ]
     },
     {
       "id": "hybrid-myopia-midloop",
@@ -2139,9 +2532,17 @@
       "label": "↔️🎯 Classic (8×8)",
       "file": "data/hybrid-myopia-midloop.csv",
       "count": 500,
-      "group": "Hybrids",
-      "sub": "Myopia + Mid-loop",
-      "blurb": "Myopia arrows paired with teal Mid-loop midpoint dots — every puzzle requires both."
+      "group": "Myopia",
+      "sub": "Hybrids",
+      "blurb": "Myopia arrows paired with teal Mid-loop midpoint dots — every puzzle requires both.",
+      "sub2": "Mid-loop",
+      "alsoIn": [
+        [
+          "Mid-loop",
+          "Hybrids",
+          "Myopia"
+        ]
+      ]
     },
     {
       "id": "hybrid-myopia-castle",
@@ -2149,9 +2550,17 @@
       "label": "↔️🏰 Classic (8×8)",
       "file": "data/hybrid-myopia-castle.csv",
       "count": 500,
-      "group": "Hybrids",
-      "sub": "Myopia + Castle Wall",
-      "blurb": "Myopia arrows paired with Castle Wall blocks and arrows — every puzzle requires both."
+      "group": "Myopia",
+      "sub": "Hybrids",
+      "blurb": "Myopia arrows paired with Castle Wall blocks and arrows — every puzzle requires both.",
+      "sub2": "Castle Wall",
+      "alsoIn": [
+        [
+          "Castle Wall",
+          "Hybrids",
+          "Myopia"
+        ]
+      ]
     },
     {
       "id": "hybrid-myopia-corral",
@@ -2159,9 +2568,17 @@
       "label": "↔️🐄 Classic (8×8)",
       "file": "data/hybrid-myopia-corral.csv",
       "count": 500,
-      "group": "Hybrids",
-      "sub": "Myopia + Corral",
-      "blurb": "Myopia closest-segment arrows paired with circled Corral sightline numbers — every puzzle requires both."
+      "group": "Myopia",
+      "sub": "Hybrids",
+      "blurb": "Myopia closest-segment arrows paired with circled Corral sightline numbers — every puzzle requires both.",
+      "sub2": "Corral",
+      "alsoIn": [
+        [
+          "Corral",
+          "Hybrids",
+          "Myopia"
+        ]
+      ]
     },
     {
       "id": "hybrid-myopia-simple",
@@ -2169,9 +2586,17 @@
       "label": "↔️🔁 Classic (8×8)",
       "file": "data/hybrid-myopia-simple.csv",
       "count": 500,
-      "group": "Hybrids",
-      "sub": "Myopia + Simple Loop",
-      "blurb": "Myopia arrows on a Simple Loop visiting every dot — every puzzle requires both."
+      "group": "Myopia",
+      "sub": "Hybrids",
+      "blurb": "Myopia arrows on a Simple Loop visiting every dot — every puzzle requires both.",
+      "sub2": "Simple Loop",
+      "alsoIn": [
+        [
+          "Simple Loop",
+          "Hybrids",
+          "Myopia"
+        ]
+      ]
     },
     {
       "id": "armory",

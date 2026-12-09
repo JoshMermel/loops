@@ -8,7 +8,7 @@ import {
   xSolvedEdges, paintSolvedFaces, analyseBoard, saveKey, parseSavedFor, serializeMarks, deserializeMarks, marksFromSolution,
   createProgressTracker, createSessionHistory,
 } from '../js/session.js';
-import { bookPathOf, countTextForBook, resolvePickerView, classifyBrowseSections } from '../js/bookpicker.js';
+import { bookPathOf, bookPathsOf, countTextForBook, resolvePickerView, classifyBrowseSections } from '../js/bookpicker.js';
 import { createOfflineUI } from '../js/offline_ui.js';
 import { createModalManager, formatImportSummary, wireBackupButtons, wirePrintModal } from '../js/modals.js';
 
@@ -231,6 +231,80 @@ test('js/bookpicker.js resolves nested hierarchy, single-child unwrapping, and b
   assert.deepEqual(leaf.backPath, ['Castle Wall']);
   assert.equal(leaf.backLabel, '← Castle Wall');
   assert.equal(leaf.direct.length, 2);
+
+  // Multi-path hybrids (`alsoIn`): one book entry appears under both parent families with shared state
+  const hGroups = [
+    {
+      name: 'Masyu', icon: '⚪',
+      subs: {
+        Classic: { icon: '📚' },
+        Hybrids: {
+          icon: '🔀',
+          subs: {
+            Slitherlink: { icon: '⚪🔢', title: 'Masyu + Slitherlink', blurb: 'Masyu & Slitherlink' },
+            Myopia: { icon: '⚪↔️', title: 'Masyu + Myopia', blurb: 'Masyu & Myopia' },
+          },
+        },
+      },
+    },
+    {
+      name: 'Slitherlink', icon: '🔢',
+      subs: {
+        Classic: { icon: '📚' },
+        Hybrids: {
+          icon: '🔀',
+          subs: {
+            Masyu: { icon: '🔢⚪', title: 'Slitherlink + Masyu', blurb: 'Masyu & Slitherlink' },
+          },
+        },
+      },
+    },
+    {
+      name: 'Myopia', icon: '↔️',
+      subs: {
+        Hybrids: {
+          icon: '🔀',
+          subs: {
+            Masyu: { icon: '↔️⚪', title: 'Myopia + Masyu', blurb: 'Masyu & Myopia' },
+          },
+        },
+      },
+    },
+  ];
+  const hBooks = [
+    { id: 'm1', name: 'Masyu Classic', group: 'Masyu', sub: 'Classic', count: 500 },
+    { id: 's1', name: 'Slither Classic', group: 'Slitherlink', sub: 'Classic', count: 500 },
+    { id: 'h-sm', name: 'Slitherlink + Masyu', label: 'Classic', group: 'Slitherlink', sub: 'Hybrids', sub2: 'Masyu', alsoIn: [['Masyu', 'Hybrids', 'Slitherlink']], count: 500 },
+    { id: 'h-sg', name: 'Slitherlink + Gray', label: 'Gray', group: 'Slitherlink', sub: 'Hybrids', sub2: 'Masyu', alsoIn: [['Masyu', 'Hybrids', 'Slitherlink']], count: 500 },
+    { id: 'h-mm', name: 'Myopia + Masyu', label: 'Classic', group: 'Myopia', sub: 'Hybrids', sub2: 'Masyu', alsoIn: [['Masyu', 'Hybrids', 'Myopia']], count: 500 },
+  ];
+  assert.deepEqual(bookPathsOf(hBooks[2]), [['Slitherlink', 'Hybrids', 'Masyu'], ['Masyu', 'Hybrids', 'Slitherlink']]);
+
+  // Both Masyu and Slitherlink highlight as current when h-sm is open
+  const hRoot = resolvePickerView(hGroups, hBooks, [], { 'h-sm': 7 }, 'h-sm');
+  assert.equal(hRoot.cards.find((c) => c.name === 'Masyu').current, true);
+  assert.equal(hRoot.cards.find((c) => c.name === 'Slitherlink').current, true);
+  assert.equal(hRoot.cards.find((c) => c.name === 'Myopia').current, false);
+
+  // Masyu -> Hybrids shows partner cards; single-book partner (Myopia) opens directly, 2-book partner (Slitherlink) drills in
+  const mHyb = resolvePickerView(hGroups, hBooks, ['Masyu', 'Hybrids'], { 'h-sm': 7 }, 'h-sm');
+  assert.equal(mHyb.kind, 'branch');
+  assert.deepEqual(mHyb.cards.map((c) => c.name), ['Slitherlink', 'Myopia']);
+  assert.equal(mHyb.cards[0].current, true);
+  assert.deepEqual(mHyb.cards[0].nextPath, ['Masyu', 'Hybrids', 'Slitherlink']);
+  assert.equal(mHyb.cards[1].onlyBook.id, 'h-mm');
+
+  // Drilling into Masyu -> Hybrids -> Slitherlink shows custom title "Masyu + Slitherlink" and both books
+  const mSl = resolvePickerView(hGroups, hBooks, ['Masyu', 'Hybrids', 'Slitherlink'], { 'h-sm': 7 }, 'h-sm');
+  assert.equal(mSl.kind, 'books');
+  assert.equal(mSl.title, 'Masyu + Slitherlink');
+  assert.deepEqual(mSl.direct.map((d) => d.book.id), ['h-sm', 'h-sg']);
+  assert.equal(mSl.direct[0].count.text, '7 / 500 solved');
+
+  // Drilling in from the Slitherlink side shows the same 2 books with title "Slitherlink + Masyu"
+  const sM = resolvePickerView(hGroups, hBooks, ['Slitherlink', 'Hybrids', 'Masyu'], { 'h-sm': 7 }, 'h-sm');
+  assert.equal(sM.title, 'Slitherlink + Masyu');
+  assert.deepEqual(sM.direct.map((d) => d.book.id), ['h-sm', 'h-sg']);
 
   // Browse section classifier: tier mode, oversized tail mode, size mode, flat mode
   const mk = (rows, cols, tier, rules = 'whiteStraight') => ({ rows, cols, tier, rules });

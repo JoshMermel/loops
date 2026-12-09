@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { compile, parseCsv, isSolved, puzzleHash, WHITE, BLACK } from '../js/logic.js';
 import { computeHint, checkMarksAgainstSolution } from '../js/hintstep.js';
 import { reconcileAutoGray } from '../js/marks.js';
+import { bookPathsOf } from '../js/bookpicker.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -41,14 +42,17 @@ test('manifest.json matches every shipped CSV file, count, and section hierarchy
       }
     }
     if (!b.hidden) {
-      const g = manifest.groups.find((x) => x.name === b.group);
-      assert.ok(g, `book ${b.id} references unknown group "${b.group}"`);
-      if (b.sub) {
-        const s = g.subs && g.subs[b.sub];
-        assert.ok(s, `book ${b.id} references unknown sub "${b.sub}" under "${b.group}"`);
-        if (b.sub2) {
-          const s2 = s.subs && s.subs[b.sub2];
-          assert.ok(s2, `book ${b.id} references unknown sub2 "${b.sub2}" under "${b.group}/${b.sub}"`);
+      for (const bp of bookPathsOf(b)) {
+        const [grp, sub, sub2] = bp;
+        const g = manifest.groups.find((x) => x.name === grp);
+        assert.ok(g, `book ${b.id} references unknown group "${grp}"`);
+        if (sub) {
+          const s = g.subs && g.subs[sub];
+          assert.ok(s, `book ${b.id} references unknown sub "${sub}" under "${grp}"`);
+          if (sub2) {
+            const s2 = s.subs && s.subs[sub2];
+            assert.ok(s2, `book ${b.id} references unknown sub2 "${sub2}" under "${grp}/${sub}"`);
+          }
         }
       }
     }
@@ -60,12 +64,18 @@ test('manifest.json matches every shipped CSV file, count, and section hierarchy
     assert.ok(files.has(`data/${f}`), `orphan CSV file data/${f} is not registered in manifest.json`);
   }
 
-  // Every visible group & subcategory in manifest.groups must have at least one visible book
+  // Every visible group, sub, and sub2 in manifest.groups must have at least one visible book
   const visible = manifest.books.filter((b) => !b.hidden);
+  const hasBookAt = (prefix) => visible.some((b) => bookPathsOf(b).some(
+    (bp) => bp.length >= prefix.length && prefix.every((seg, i) => bp[i] === seg),
+  ));
   for (const g of manifest.groups) {
-    assert.ok(visible.some((b) => b.group === g.name), `empty manifest group "${g.name}"`);
-    for (const subName of Object.keys(g.subs || {})) {
-      assert.ok(visible.some((b) => b.group === g.name && b.sub === subName), `empty manifest sub "${g.name}/${subName}"`);
+    assert.ok(hasBookAt([g.name]), `empty manifest group "${g.name}"`);
+    for (const [subName, subMeta] of Object.entries(g.subs || {})) {
+      assert.ok(hasBookAt([g.name, subName]), `empty manifest sub "${g.name}/${subName}"`);
+      for (const sub2Name of Object.keys(subMeta.subs || {})) {
+        assert.ok(hasBookAt([g.name, subName, sub2Name]), `empty manifest sub2 "${g.name}/${subName}/${sub2Name}"`);
+      }
     }
   }
 

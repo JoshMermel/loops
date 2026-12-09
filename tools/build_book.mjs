@@ -254,6 +254,7 @@ export function buildBook(opts, ctx = {}) {
   const group = opts.group ?? null;
   const sub = opts.sub ?? null;
   const sub2 = opts.sub2 ?? null;
+  const alsoIn = opts.alsoIn ?? null;
   const blurb = opts.blurb ?? null;
   const hidden = Boolean(opts.hidden);
   const preserveExisting = Boolean(opts.preserveExisting);
@@ -550,6 +551,7 @@ export function buildBook(opts, ctx = {}) {
   if (group !== null) entry.group = group;
   if (sub !== null) { if (sub) entry.sub = sub; else delete entry.sub; }
   if (sub2 !== null) { if (sub2) entry.sub2 = sub2; else delete entry.sub2; }
+  if (alsoIn !== null) { if (alsoIn.length) entry.alsoIn = alsoIn; else delete entry.alsoIn; }
   if (blurb !== null) entry.blurb = blurb;
   if (hidden) entry.hidden = true;
 

@@ -10,6 +10,22 @@ export function bookPathOf(b) {
   return p;
 }
 
+export function bookPathsOf(b) {
+  const out = [bookPathOf(b)];
+  if (Array.isArray(b.alsoIn)) {
+    for (const p of b.alsoIn) {
+      if (Array.isArray(p) && p.length) out.push(p);
+    }
+  }
+  return out;
+}
+
+const matchesPrefix = (bp, p) => {
+  if (bp.length < p.length) return false;
+  for (let i = 0; i < p.length; i++) if (bp[i] !== p[i]) return false;
+  return true;
+};
+
 export function countTextForBook(b, solvedCounts) {
   const total = b.count ?? (b.puzzles ? b.puzzles.length : null);
   const rawDone = (solvedCounts && solvedCounts[b.id]) || 0;
@@ -40,7 +56,7 @@ export function resolvePickerView(baseGroups, allBooks, path = [], solvedCounts 
   if (!path.length) {
     const cards = [];
     for (const g of groups) {
-      const books = listed.filter((b) => bookPathOf(b)[0] === g.name);
+      const books = listed.filter((b) => bookPathsOf(b).some((bp) => bp[0] === g.name));
       if (!books.length) continue;
       const only = books.length === 1 ? books[0] : null;
       cards.push({
@@ -63,21 +79,21 @@ export function resolvePickerView(baseGroups, allBooks, path = [], solvedCounts 
     const d = p.length;
     let m = rootGroup;
     for (let i = 1; i < d; i++) m = m?.subs?.[p[i]] || {};
-    const books = listed.filter((b) => {
-      const bp = bookPathOf(b);
-      if (bp.length < d) return false;
-      for (let i = 0; i < d; i++) if (bp[i] !== p[i]) return false;
-      return true;
-    });
+    const books = listed.filter((b) => bookPathsOf(b).some((bp) => matchesPrefix(bp, p)));
+    const childSet = new Set();
+    for (const b of books) {
+      for (const bp of bookPathsOf(b)) {
+        if (matchesPrefix(bp, p) && bp[d]) childSet.add(bp[d]);
+      }
+    }
     const children = [];
     for (const k of (m?.subs ? Object.keys(m.subs) : [])) {
-      if (books.some((b) => bookPathOf(b)[d] === k)) children.push(k);
+      if (childSet.has(k)) children.push(k);
     }
-    for (const b of books) {
-      const k = bookPathOf(b)[d];
-      if (k && !children.includes(k)) children.push(k);
+    for (const k of childSet) {
+      if (!children.includes(k)) children.push(k);
     }
-    const direct = books.filter((b) => bookPathOf(b).length === d);
+    const direct = books.filter((b) => bookPathsOf(b).some((bp) => bp.length === d && matchesPrefix(bp, p)));
     return { meta: m, books, children, direct };
   };
 
@@ -95,7 +111,8 @@ export function resolvePickerView(baseGroups, allBooks, path = [], solvedCounts 
     else break;
   }
 
-  const title = !backPath.length ? path[0] : `${backPath[backPath.length - 1]} · ${path[path.length - 1]}`;
+  const title = origNode.meta?.title
+    || (!backPath.length ? path[0] : `${backPath[backPath.length - 1]} · ${path[path.length - 1]}`);
   const backLabel = !backPath.length ? '← All books' : `← ${backPath[backPath.length - 1]}`;
 
   if (!node.children.length) {
@@ -116,7 +133,9 @@ export function resolvePickerView(baseGroups, allBooks, path = [], solvedCounts 
 
   const effDepth = effPath.length;
   const cards = node.children.map((name) => {
-    const subBooks = node.books.filter((b) => bookPathOf(b)[effDepth] === name);
+    const subBooks = node.books.filter((b) => bookPathsOf(b).some(
+      (bp) => bp.length > effDepth && matchesPrefix(bp, effPath) && bp[effDepth] === name,
+    ));
     const info = node.meta?.subs?.[name] || {};
     const only = subBooks.length === 1 ? subBooks[0] : null;
     return {
