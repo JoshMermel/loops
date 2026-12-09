@@ -549,7 +549,7 @@ test('Board.render mounts static SVG layers once per puzzle and patches only dir
   assert.equal(rootWrites, 2);
 });
 
-test('Board pointer gestures handle edge taps, face drags, gray taps, multi-touch cancel, and hover overlays', () => {
+test('Board pointer gestures handle edge taps, touch long-press, face drags, gray taps, multi-touch cancel, and hover overlays', async () => {
   const P = compile({
     name: 'ptr_test',
     rows: 4,
@@ -683,6 +683,29 @@ test('Board pointer gestures handle edge taps, face drags, gray taps, multi-touc
     listeners.get('pointerdown')(pt(2 * S, 2 * S, { pointerId: 11, pointerType: 'touch', isPrimary: false }));
     assert.deepEqual(events, [['start'], ['end', true]]);
     assert.equal(board.gesture, null);
+
+    // Touch long-press on an edge triggers onBeginDrag + onEdgeRight (toggle ✕ directly)
+    board.setOptions({ longPressMs: 15 });
+    events.length = 0;
+    listeners.get('pointerdown')(pt(1.5 * S, 0, { pointerId: 20, pointerType: 'touch' }));
+    assert.deepEqual(events.map((e) => e[0]), ['start', 'edgeTap']);
+    await new Promise((r) => setTimeout(r, 40));
+    listeners.get('pointerup')(pt(1.5 * S, 0, { pointerId: 20, pointerType: 'touch' }));
+    assert.deepEqual(events.map((e) => e[0]), ['start', 'edgeTap', 'beginDrag', 'edgeRight', 'end']);
+
+    // Quick touch tap on an edge cancels the long-press timer before it can fire
+    events.length = 0;
+    listeners.get('pointerdown')(pt(1.5 * S, 0, { pointerId: 21, pointerType: 'touch' }));
+    listeners.get('pointerup')(pt(1.5 * S, 0, { pointerId: 21, pointerType: 'touch' }));
+    await new Promise((r) => setTimeout(r, 40));
+    assert.deepEqual(events.map((e) => e[0]), ['start', 'edgeTap', 'end']);
+
+    // Touch long-press on a face triggers onBeginDrag + onFaceRight (Outside shade directly)
+    events.length = 0;
+    listeners.get('pointerdown')(pt(0.5 * S, 0.5 * S, { pointerId: 22, pointerType: 'touch' }));
+    await new Promise((r) => setTimeout(r, 40));
+    listeners.get('pointerup')(pt(0.5 * S, 0.5 * S, { pointerId: 22, pointerType: 'touch' }));
+    assert.deepEqual(events.map((e) => e[0]), ['start', 'faceTap', 'beginDrag', 'faceRight', 'end']);
   } finally {
     globalThis.document = prevDoc;
   }

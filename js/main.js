@@ -3,7 +3,7 @@ import {
   compile, parseCsv, isSolved, puzzleHash, WHITE, BLACK,
 } from './logic.js';
 import { TIER_INFO, beyondHints } from './rating.js';
-import { computeHint, advanceHint, checkMarksAgainstSolution } from './hintstep.js';
+import { computeHint, advanceHint, checkMarksAgainstSolution, formatCheckResult } from './hintstep.js';
 import { makeHintRunner } from './hintrunner.js';
 import {
   cycleEdgeMark, toggleEdgeCross, cycleFaceMark, cycleFaceMarkReverse, setFaceGroup,
@@ -490,10 +490,7 @@ function checkSoFar() {
   dismissToast();
   if (state.solved) { toast('Solved!'); return; }
   if (!state.P.solution) { toast('No stored solution to check against.'); return; }
-  const { total, autoTotal } = checkMarksAgainstSolution(state.P, state.marks);
-  if (total > 0) toast(`${total} mark${total === 1 ? ' is' : 's are'} incorrect.`);
-  else if (autoTotal > 0) toast('Some auto-placed marks are incorrect (check your shaded squares).');
-  else toast('So far so good!');
+  toast(formatCheckResult(checkMarksAgainstSolution(state.P, state.marks)));
 }
 
 const showHint = (meta, text, extraLine, usedRoles, faceLabels = null, clueLabel = null) => showHintToast({
@@ -635,14 +632,6 @@ async function fetchBook(entry) {
   return raw;
 }
 
-function updateUrl() {
-  if (!state.book) return;
-  const url = new URL(location.href);
-  url.searchParams.set('book', state.book.id);
-  url.searchParams.set('puzzle', String(state.idx + 1));
-  history.replaceState(null, '', url.pathname + url.search);
-}
-
 function showInfo() {
   const P = state.P;
   const full = P.fullBoard ? ' · Simple Loop' : '';
@@ -694,7 +683,6 @@ function openPuzzle(idx) {
   refresh();
   store.set('loops_last', JSON.stringify({ book: book.id, idx }));
   writeBookIdx(book.id, idx);
-  updateUrl();
   scheduleHintWarm(state.P);
 }
 
@@ -767,6 +755,13 @@ async function init() {
   const idx = !known ? 0
     : params.has('puzzle') ? +params.get('puzzle') - 1
     : (last && last.book === bookId ? last.idx : savedBookIdx(bookId));
+  // Strip one-shot deep-link query params so bookmarks and URL autocomplete always resume `loops_last`
+  if (params.has('book') || params.has('puzzle')) {
+    const url = new URL(location.href);
+    url.searchParams.delete('book');
+    url.searchParams.delete('puzzle');
+    history.replaceState(null, '', url.pathname + url.search + url.hash);
+  }
   await openBook(bookId, Number.isFinite(idx) ? idx : 0);
   offlineUI.queueBackgroundSync();
 }

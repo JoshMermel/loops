@@ -110,6 +110,25 @@ export function checkMarksAgainstSolution(P, marks, solutionStr = P.solution) {
   };
 }
 
+/** Format a human-readable toast message for "Correct so far?" from `checkMarksAgainstSolution()`. */
+export function formatCheckResult({ wrongEdges = [], wrongClues = [], wrongFaces = [], total = 0, autoTotal = 0 }) {
+  const edgeOrClue = wrongEdges.length + wrongClues.length;
+  const wf = wrongFaces.length;
+  if (edgeOrClue > 0 && wf > 0) {
+    return `${total} marks are incorrect (including ${wf} shaded square${wf === 1 ? '' : 's'}).`;
+  }
+  if (edgeOrClue > 0) {
+    return `${edgeOrClue} mark${edgeOrClue === 1 ? ' is' : 's are'} incorrect.`;
+  }
+  if (wf > 0) {
+    return `Lines & ✕ marks look good, but ${wf} shaded square${wf === 1 ? ' has' : 's have'} the wrong Inside/Outside color.`;
+  }
+  if (autoTotal > 0) {
+    return 'Some auto-placed marks are incorrect (check your shaded squares).';
+  }
+  return 'So far so good!';
+}
+
 /**
  * Compute the next Hint from player `marks`.
  * First reports any wrong marks (if a valid solution is known); otherwise checks for local/topological/parity

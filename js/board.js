@@ -29,6 +29,7 @@ export { advanceDrag, advanceFaceDrag } from './drag.js';
 const S = CELL_SIZE;
 const DRAG_SLOP_PX = 6; // ignore sub-6px pointer jitter before starting a drag
 const BAD_DELAY_MS = 300;
+const LONG_PRESS_MS = 350;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -57,7 +58,15 @@ export class Board {
     el.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
+  _clearLongPress() {
+    if (this._longTimer) {
+      clearTimeout(this._longTimer);
+      this._longTimer = 0;
+    }
+  }
+
   _resetViewState() {
+    this._clearLongPress();
     this.gesture = null;
     this.hoverCell = -1;
     this.hoverEdge = -1;
@@ -657,8 +666,9 @@ export class Board {
     if (!hit) return;
     e.preventDefault();
     try { this.el.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    this._clearLongPress();
     this.h.onStart();
-    this.gesture = {
+    const g = {
       id: e.pointerId,
       right: e.button === 2,
       startHit: hit,
@@ -673,8 +683,9 @@ export class Board {
       lastEdge: -1,
       trail: [],
     };
+    this.gesture = g;
     // Apply edge and square clicks immediately on pointerdown for instant feedback
-    // (if an edge press transitions into a drag, onBeginDrag restores pre-click state before stepping;
+    // (if an edge press transitions into a drag or touch long-press, onBeginDrag restores pre-click state;
     //  if a square press transitions into a drag, it keeps painting the color just applied on pointerdown)
     if (hit.kind === 'edge') {
       if (e.button === 2) this.h.onEdgeRight(hit.edge);
@@ -684,6 +695,20 @@ export class Board {
       else this.h.onFaceTap?.(hit.face);
     } else {
       this.renderHover();
+    }
+    // Touch long-press on a grid edge or square acts like right-click (direct ✕ or Outside shade, and
+    // transitions seamlessly into ✕-drag or Outside-paint if the user drags after the hold fires).
+    if (e.pointerType === 'touch' && !g.right && (hit.kind === 'edge' || hit.kind === 'face')) {
+      const delay = this.opts.longPressMs ?? LONG_PRESS_MS;
+      this._longTimer = setTimeout(() => {
+        this._longTimer = 0;
+        if (this.gesture !== g || g.dragged) return;
+        g.right = true;
+        this.h.onBeginDrag?.();
+        if (hit.kind === 'edge') this.h.onEdgeRight(hit.edge);
+        else this.h.onFaceRight?.(hit.face);
+        try { globalThis.navigator?.vibrate?.(12); } catch { /* ignore */ }
+      }, delay);
     }
   }
 
@@ -702,6 +727,7 @@ export class Board {
     if (!this.gesture.dragged && Math.hypot(e.clientX - this.gesture.startX, e.clientY - this.gesture.startY) < DRAG_SLOP_PX) {
       return;
     }
+    this._clearLongPress();
     if (this.gesture.startHit.kind === 'face') {
       advanceFaceDrag(this.P, this.gesture, c.gx, c.gy, (f) => this.h.onFaceDrag?.(f));
       return;
@@ -716,6 +742,7 @@ export class Board {
 
   up(e) {
     if (!this.gesture || e.pointerId !== this.gesture.id) return;
+    this._clearLongPress();
     const g = this.gesture;
     this.gesture = null;
     try { this.el.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
@@ -738,6 +765,7 @@ export class Board {
   }
 
   cancel() {
+    this._clearLongPress();
     if (!this.gesture) return;
     const id = this.gesture.id;
     this.gesture = null;

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { makeHintRunner } from '../js/hintrunner.js';
 import { runHintTask } from '../js/hintworker.js';
 import { compile, parseCsv } from '../js/logic.js';
-import { computeHint } from '../js/hintstep.js';
+import { computeHint, formatCheckResult } from '../js/hintstep.js';
 import { reconcileAutoX } from '../js/marks.js';
 
 test('makeHintRunner delivers results asynchronously and cancels stale workers cleanly', async () => {
@@ -131,4 +131,26 @@ test('computeHint with maxWeight cap never leaks expensive imagineChain past Har
   assert.equal(full.rule, 'faceSlither');
   assert.equal(full.tier, 'Hard');
   assert.equal(full.weight, 30);
+});
+
+test('formatCheckResult distinguishes lines/X errors from shaded-square-only Inside/Outside mismatches', () => {
+  assert.equal(formatCheckResult({ wrongEdges: [], wrongClues: [], wrongFaces: [], total: 0, autoTotal: 0 }), 'So far so good!');
+  assert.equal(formatCheckResult({ wrongEdges: [3], wrongClues: [], wrongFaces: [], total: 1, autoTotal: 0 }), '1 mark is incorrect.');
+  assert.equal(formatCheckResult({ wrongEdges: [3, 4], wrongClues: [], wrongFaces: [], total: 2, autoTotal: 0 }), '2 marks are incorrect.');
+  assert.equal(
+    formatCheckResult({ wrongEdges: [], wrongClues: [], wrongFaces: [1], total: 1, autoTotal: 0 }),
+    'Lines & ✕ marks look good, but 1 shaded square has the wrong Inside/Outside color.',
+  );
+  assert.equal(
+    formatCheckResult({ wrongEdges: [], wrongClues: [], wrongFaces: [1, 2], total: 2, autoTotal: 0 }),
+    'Lines & ✕ marks look good, but 2 shaded squares have the wrong Inside/Outside color.',
+  );
+  assert.equal(
+    formatCheckResult({ wrongEdges: [3], wrongClues: [], wrongFaces: [1, 2], total: 3, autoTotal: 0 }),
+    '3 marks are incorrect (including 2 shaded squares).',
+  );
+  assert.equal(
+    formatCheckResult({ wrongEdges: [], wrongClues: [], wrongFaces: [], total: 0, autoTotal: 2 }),
+    'Some auto-placed marks are incorrect (check your shaded squares).',
+  );
 });
