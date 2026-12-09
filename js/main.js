@@ -149,7 +149,14 @@ function commitAutoGrace({ force = false } = {}) {
 
 const flushAuto = (exceptKey = null) => autoGrace.flush(exceptKey);
 const faceGraceKey = (P, f) => (P.hasVoids && P.faceHoleId && P.faceHoleId[f] >= 0 ? `fh:${P.faceHoleId[f]}` : `f:${f}`);
-const isAutoX = (m, x) => m.edges[x] === 2 && !!m.autoE[x];
+const isAutoX = (m, x) => m.edges[x] === 2 && (
+  !!m.autoE[x]
+  || Boolean(settings.autoX && board.info && board.info.impliedX && board.info.impliedX[x])
+);
+const isAutoFace = (m, f) => m.faces[f] !== 0 && (
+  !!m.autoF[f]
+  || Boolean(settings.autoShade && board.info && board.info.impliedShade && board.info.impliedShade[f] === m.faces[f])
+);
 
 function cycleGray(cell, reverse = false) {
   const P = state.P, m = state.marks;
@@ -205,7 +212,7 @@ function cycleFace(f, reverse = false) {
   const P = state.P, m = state.marks;
   const key = faceGraceKey(P, f);
   flushAuto(key);
-  if (f < 0 || f >= m.faces.length || (P.hasVoids && P.faceExterior[f]) || (m.faces[f] && m.autoF[f])) {
+  if (f < 0 || f >= m.faces.length || (P.hasVoids && P.faceExterior[f]) || isAutoFace(m, f)) {
     state.facePaintVal = null;
     return;
   }
@@ -235,7 +242,7 @@ function paintFaceStep(f) {
     reconcileAuto(P, m);
     flushed = true;
   }
-  if ((m.faces[f] && m.autoF[f]) || m.faces[f] === val) {
+  if (isAutoFace(m, f) || m.faces[f] === val) {
     if (flushed) refresh();
     return;
   }

@@ -212,7 +212,7 @@ export class Board {
         if (hid >= 0) {
           if (doneHoles.has(hid)) continue;
           doneHoles.add(hid);
-          const cls = (v === 1 ? 'face-in' : 'face-out') + ((marks.autoF && marks.autoF[f]) || (info.impliedShade && info.impliedShade[f]) ? ' auto' : '');
+          const cls = (v === 1 ? 'face-in' : 'face-out') + ((marks.autoF && marks.autoF[f]) || (info.impliedShade && info.impliedShade[f] === v) ? ' auto' : '');
           facesHtml += `<path class="${cls}" fill-rule="evenodd" d="${shape.holePaths[hid]}"/>`;
           if (show.has(`f${f}`)) {
             facesHtml += `<path class="face-bad" fill-rule="evenodd" d="${shape.holeInsetPaths[hid]}"/>`;
@@ -220,7 +220,7 @@ export class Board {
           continue;
         }
         const r = (f / fc) | 0, c = f % fc;
-        const cls = (v === 1 ? 'face-in' : 'face-out') + ((marks.autoF && marks.autoF[f]) || (info.impliedShade && info.impliedShade[f]) ? ' auto' : '');
+        const cls = (v === 1 ? 'face-in' : 'face-out') + ((marks.autoF && marks.autoF[f]) || (info.impliedShade && info.impliedShade[f] === v) ? ' auto' : '');
         facesHtml += `<rect class="${cls}" x="${vx(c)}" y="${vy(r)}" width="${S}" height="${S}"/>`;
         if (show.has(`f${f}`)) {
           facesHtml += `<rect class="face-bad" x="${vx(c) + 2.5}" y="${vy(r) + 2.5}" width="${S - 5}" height="${S - 5}" rx="3"/>`;
@@ -580,7 +580,11 @@ export class Board {
     // Face hover layer (below void cutouts, grid lines, and hints)
     if (this._faceHoverG) {
       const fr = P.rows - 1, fc = P.cols - 1;
-      const hoverAutoFace = this.hoverFace >= 0 && marks.faces && marks.faces[this.hoverFace] && marks.autoF && marks.autoF[this.hoverFace];
+      const hoverFaceVal = this.hoverFace >= 0 && marks.faces ? marks.faces[this.hoverFace] : 0;
+      const hoverAutoFace = hoverFaceVal !== 0 && (
+        (marks.autoF && marks.autoF[this.hoverFace])
+        || (this.info && this.info.impliedShade && this.info.impliedShade[this.hoverFace] === hoverFaceVal)
+      );
       if (!this.gesture && this.hoverFace >= 0 && !hoverAutoFace && fr > 0 && fc > 0) {
         const faceHoleId = P.hasVoids ? P.faceHoleId : null;
         const hid = faceHoleId ? faceHoleId[this.hoverFace] : -1;
@@ -601,7 +605,10 @@ export class Board {
       const nodes = [];
       if (!this.gesture) {
         const givenE = P.hasGivens ? P.givenE : null;
-        const hoverAutoX = this.hoverEdge >= 0 && marks.edges[this.hoverEdge] === 2 && marks.autoE && marks.autoE[this.hoverEdge];
+        const hoverAutoX = this.hoverEdge >= 0 && marks.edges[this.hoverEdge] === 2 && (
+          (marks.autoE && marks.autoE[this.hoverEdge])
+          || (this.info && this.info.impliedX && this.info.impliedX[this.hoverEdge])
+        );
         const hoverGiven = this.hoverEdge >= 0 && givenE && givenE[this.hoverEdge] !== 0;
         if (this.hoverEdge >= 0 && !hoverAutoX && !hoverGiven) {
           const [a, b] = edgeCells(P, this.hoverEdge);

@@ -651,6 +651,22 @@ test('Board pointer gestures handle edge taps, touch long-press, face drags, gra
     assert.equal(mockLayers.get('top-hover').children.length, 1);
     listeners.get('pointermove')(pt(0.5 * S, 0.5 * S));
     assert.equal(mockLayers.get('face-hover').children.length, 1);
+    // Manual face matching impliedShade renders dimmed (.auto) and suppresses hover, while conflicting face stays bright & hoverable
+    marks.faces[0] = 1;
+    marks.faces[1] = 2;
+    const impliedShade = new Uint8Array(9);
+    impliedShade[0] = 1;
+    impliedShade[1] = 1;
+    board.render(marks, { clueState: [''], earlyLoops: new Set(), impliedShade }, null);
+    assert.ok(mockLayers.get('faces').innerHTML.includes('class="face-in auto"'));
+    assert.ok(mockLayers.get('faces').innerHTML.includes('class="face-out"'));
+    listeners.get('pointermove')(pt(0.5 * S, 0.5 * S));
+    assert.equal(mockLayers.get('face-hover').children.length, 0);
+    listeners.get('pointermove')(pt(1.5 * S, 0.5 * S));
+    assert.equal(mockLayers.get('face-hover').children.length, 1);
+    marks.faces[0] = 0;
+    marks.faces[1] = 0;
+    board.render(marks, { clueState: [''], earlyLoops: new Set() }, null);
     listeners.get('pointermove')(pt(1 * S, 1 * S));
     assert.ok(mockLayers.get('top-hover').children.some((n) => n.attrs.class === 'circle-hover'));
     listeners.get('pointermove')(pt(0, 0));
