@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { compile, parseCsv, isSolved, puzzleHash, WHITE, BLACK } from '../js/logic.js';
 import { computeHint, checkMarksAgainstSolution } from '../js/hintstep.js';
 import { reconcileAutoGray } from '../js/marks.js';
-import { bookPathsOf } from '../js/bookpicker.js';
+import { bookPathsOf, classifyBrowseSections } from '../js/bookpicker.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -79,6 +79,12 @@ test('manifest.json matches every shipped CSV file, count, and section hierarchy
     }
   }
 
+  // Multi-tier Bonus books with oversized finales must classify as oversizedTail (preserving Beginner/Medium/Hard/Expert jump chips)
+  for (const id of ['masyu-white', 'masyu-black', 'masyu-skyscraper', 'masyu-symmetry']) {
+    const ps = parseCsv(fs.readFileSync(path.join(root, 'data', `${id}.csv`), 'utf8'));
+    assert.equal(classifyBrowseSections(ps).mode, 'oversizedTail', `${id} should keep tier headers before oversized bonus tail`);
+  }
+
   // Regression check: former 32-bit DJB2 collision pair has distinct 64-bit hashes
   if (prevCollA && prevCollB) {
     assert.notEqual(puzzleHash(prevCollA), puzzleHash(prevCollB));
@@ -133,6 +139,7 @@ test('following hints from an empty board solves shipped Beginner and Medium puz
     'corral-12x12-beginner', 'corral-12x12-medium',
     'corral-10x16-beginner', 'corral-10x16-medium',
     'hybrid-corral-masyu', 'hybrid-corral-slither', 'hybrid-corral-midloop', 'hybrid-corral-castle', 'hybrid-corral-simple',
+    'hybrid-myopia-masyu', 'hybrid-myopia-gray',
     'masyu-gray', 'masyu-swiss-10x10', 'hybrid-masyu-simple',
   ];
   for (const id of bookIds) {

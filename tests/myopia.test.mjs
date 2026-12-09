@@ -223,11 +223,12 @@ test('Myopia hybrids match referenceCount and generate unique mutual-necessity p
     assert.equal(solve(compile(raw), { limit: 200 }).count, referenceCount(raw));
   }
 
-  // Generate 1 verified mutual-necessity puzzle for each of the 6 Myopia hybrid styles on 6x6
-  for (const style of ['myopia-masyu', 'myopia-slither', 'myopia-midloop', 'myopia-castle', 'myopia-corral', 'myopia-full']) {
+  // Generate 1 verified mutual-necessity puzzle for each of the 7 Myopia hybrid styles on 6x6
+  for (const style of ['myopia-masyu', 'myopia-gray', 'myopia-slither', 'myopia-midloop', 'myopia-castle', 'myopia-corral', 'myopia-full']) {
     const p = generatePuzzle({ rows: 6, cols: 6, seed: 101, style, maxAttempts: 120 });
     assert.ok(p, `expected generated ${style} puzzle`);
     assert.ok(p.myopia && p.myopia.length >= 4, `${style} should have >=4 myopia clues`);
+    if (style === 'myopia-gray') assert.ok(p.clues.length >= 3 && p.clues.every((c) => c.t === 'G'), 'myopia-gray clues must all be G');
     const P = compile(p);
     assert.equal(solve(P, { limit: 2 }).count, 1, `${style} must be unique`);
     // Verify mutual necessity: removing myopia leaves >= 2 solutions

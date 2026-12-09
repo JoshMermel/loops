@@ -2509,6 +2509,24 @@
       ]
     },
     {
+      "id": "hybrid-myopia-gray",
+      "name": "Myopia + Gray dots",
+      "label": "↔️🔘 Gray dots (8×8)",
+      "file": "data/hybrid-myopia-gray.csv",
+      "count": 500,
+      "group": "Myopia",
+      "sub": "Hybrids",
+      "sub2": "Masyu",
+      "alsoIn": [
+        [
+          "Masyu",
+          "Hybrids",
+          "Myopia"
+        ]
+      ],
+      "blurb": "Myopia closest-segment arrows paired with mystery gray circles — deduce white vs. black as you go."
+    },
+    {
       "id": "hybrid-myopia-slither",
       "name": "Myopia + Slitherlink",
       "label": "↔️🔢 Classic (8×8)",

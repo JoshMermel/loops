@@ -14,7 +14,7 @@ import { sampleCastleHybridTiles, hasInvalidCastleTile } from './castlewall.js';
 
 export const MYOPIA_STYLES = new Set([
   'myopia', 'myopia-1arrow', 'myopia-ties', 'myopia-swiss',
-  'myopia-masyu', 'myopia-slither', 'myopia-midloop', 'myopia-castle', 'myopia-corral', 'myopia-full',
+  'myopia-masyu', 'myopia-gray', 'myopia-slither', 'myopia-midloop', 'myopia-castle', 'myopia-corral', 'myopia-full',
 ]);
 
 const pop4 = (m) => ((m & 1) + ((m >> 1) & 1) + ((m >> 2) & 1) + ((m >> 3) & 1));
@@ -75,6 +75,7 @@ export function allowedMyopia(rows, cols, edges, empty = null) {
  * Generate one verified, human-rated Myopia puzzle — pure or hybrid:
  *   - 'myopia'          Pure Myopia
  *   - 'myopia-masyu'    Myopia + Masyu circles (verified mutual necessity)
+ *   - 'myopia-gray'     Myopia + All-gray Masyu circles (verified mutual necessity)
  *   - 'myopia-slither'  Myopia + Slitherlink numbers on disjoint squares (verified mutual necessity)
  *   - 'myopia-midloop'  Myopia + Mid-loop dots (verified mutual necessity)
  *   - 'myopia-castle'   Myopia + Castle Wall tiles & arrows (verified mutual necessity)
@@ -88,7 +89,8 @@ export function generateMyopiaPuzzle({
   const isOneArrow = style === 'myopia-1arrow';
   const isTies = style === 'myopia-ties';
   const isSwiss = style === 'myopia-swiss' || Boolean(voids && voids.length);
-  const isMasyu = style === 'myopia-masyu';
+  const isGray = style === 'myopia-gray';
+  const isMasyu = style === 'myopia-masyu' || isGray;
   const isSlither = style === 'myopia-slither';
   const isMidloop = style === 'myopia-midloop';
   const isCastle = style === 'myopia-castle';
@@ -185,9 +187,15 @@ export function generateMyopiaPuzzle({
     if (myInit.length < minMyopia) continue;
 
     let cluesInit = [], slitherInit = [], midInit = [], corralInit = [];
+    let whiteSet = null;
     if (isMasyu) {
       const { whites, blacks } = allowedClues(rows, cols, edges, empty);
-      cluesInit = whites.concat(blacks);
+      if (isGray) {
+        whiteSet = new Set(whites.map((c) => c.r * cols + c.c));
+        cluesInit = whites.concat(blacks).map(({ r, c }) => ({ r, c, t: 'G' }));
+      } else {
+        cluesInit = whites.concat(blacks);
+      }
       if (cluesInit.length < Math.max(4, minClues)) continue;
     } else if (isSlither) {
       const allSl = allowedSlither(rows, cols, edges, empty);
@@ -366,7 +374,9 @@ export function generateMyopiaPuzzle({
       if (nFar < 2 || nFar > fin.my.length - 2) continue;
     }
     if (isMasyu) {
-      const nW = fin.cl.filter((c) => c.t === 'W').length;
+      const nW = isGray
+        ? fin.cl.filter((c) => whiteSet.has(c.r * cols + c.c)).length
+        : fin.cl.filter((c) => c.t === 'W').length;
       if (fin.cl.length < minClues || nW < 1 || fin.cl.length - nW < 1) continue;
       const ratio = fin.my.length / fin.cl.length;
       if (ratio < 0.40 || ratio > 2.5) continue;

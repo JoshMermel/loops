@@ -603,8 +603,10 @@ addMultiTierBook({
   bands: [265, 10, 90, 34, 390, 96, 1300], expertPlus: 10,
   blurb: 'Every circle is white — straight lines and forced turns.',
   pools: [{ group: 'bonus', pool: 'white_8x8', cols: 8, rows: 8, style: 'white', needs: [52, 204, 204, 52], budgetSec: 240, perPuzzleMs: 15000 }],
-  bonusPools: [
+  expertPlusPools: [
     { group: 'bonus-finales', pool: 'white_8x8', cols: 8, rows: 8, style: 'white', tier: 'Expert+', totalTier: 12, budgetSec: 90, perPuzzleMs: 15000 },
+  ],
+  bonusPools: [
     { group: 'bonus-finales', pool: 'white_12x20', cols: 12, rows: 20, style: 'white', total: 12, budgetSec: 180, perPuzzleMs: 30000 },
   ],
 });
@@ -613,8 +615,10 @@ addMultiTierBook({
   bands: [345, 10, 110, 30, 280, 109, 2200], expertPlus: 10,
   blurb: 'Every circle is black — sharp corners and long legs.',
   pools: [{ group: 'bonus', pool: 'black_10x10', cols: 10, rows: 10, style: 'black', needs: [52, 204, 204, 52], budgetSec: 300, perPuzzleMs: 20000 }],
-  bonusPools: [
+  expertPlusPools: [
     { group: 'bonus-finales', pool: 'black_10x10', cols: 10, rows: 10, style: 'black', tier: 'Expert+', totalTier: 12, budgetSec: 120, perPuzzleMs: 20000 },
+  ],
+  bonusPools: [
     { group: 'bonus-finales', pool: 'black_12x20', cols: 12, rows: 20, style: 'black', total: 12, budgetSec: 120, perPuzzleMs: 25000 },
   ],
 });
@@ -630,8 +634,10 @@ addMultiTierBook({
   bands: [455, 10, 105, 34, 490, 154, 1400], expertPlus: 10,
   blurb: 'Tall, narrow towers where the loop snakes up and down.',
   pools: [{ group: 'bonus', pool: 'sky_6x20', cols: 6, rows: 20, needs: [52, 204, 204, 52], budgetSec: 300, perPuzzleMs: 20000 }],
-  bonusPools: [
+  expertPlusPools: [
     { group: 'bonus-finales', pool: 'sky_6x20', cols: 6, rows: 20, tier: 'Expert+', totalTier: 12, budgetSec: 120, perPuzzleMs: 20000 },
+  ],
+  bonusPools: [
     { group: 'bonus-finales', pool: 'tallsky_6x40', cols: 6, rows: 40, total: 12, budgetSec: 60, perPuzzleMs: 15000 },
   ],
 });
@@ -645,10 +651,12 @@ addMultiTierBook({
     { group: 'bonus', pool: 'sym_mirror_10x10', cols: 10, rows: 10, layout: 'mirror', needs: [18, 68, 68, 18], budgetSec: 240, perPuzzleMs: 20000 },
     { group: 'bonus', pool: 'sym_transpose_10x10', cols: 10, rows: 10, layout: 'transpose', needs: [18, 68, 68, 18], budgetSec: 240, perPuzzleMs: 20000 },
   ],
-  bonusPools: [
+  expertPlusPools: [
     { group: 'bonus-finales', pool: 'sym_rot180_10x10', cols: 10, rows: 10, layout: 'rot180', tier: 'Expert+', totalTier: 5, budgetSec: 60, perPuzzleMs: 15000 },
     { group: 'bonus-finales', pool: 'sym_mirror_10x10', cols: 10, rows: 10, layout: 'mirror', tier: 'Expert+', totalTier: 5, budgetSec: 60, perPuzzleMs: 15000 },
     { group: 'bonus-finales', pool: 'sym_transpose_10x10', cols: 10, rows: 10, layout: 'transpose', tier: 'Expert+', totalTier: 5, budgetSec: 60, perPuzzleMs: 15000 },
+  ],
+  bonusPools: [
     { group: 'bonus-finales', pool: 'sym_rot180_14x14', cols: 14, rows: 14, layout: 'rot180', total: 5, budgetSec: 60, perPuzzleMs: 20000 },
     { group: 'bonus-finales', pool: 'sym_mirror_14x14', cols: 14, rows: 14, layout: 'mirror', total: 5, budgetSec: 60, perPuzzleMs: 20000 },
     { group: 'bonus-finales', pool: 'sym_transpose_14x14', cols: 14, rows: 14, layout: 'transpose', total: 5, budgetSec: 90, perPuzzleMs: 20000 },
@@ -1037,6 +1045,9 @@ const HYBRIDS = [
   ['hybrid-myopia-masyu', 'Myopia + Masyu', '↔️⚪ Classic (8×8)', 'Myopia + Masyu',
     'Myopia closest-segment arrows paired with Masyu circles — every puzzle requires both.',
     { group: 'myopia-hybrids', pool: 'hybrid_myopia_masyu_8x8', cols: 8, rows: 8, style: 'myopia-masyu', mixPalette: PAL_MYOPIA, stratifyMix: true, budgetSec: 360, perPuzzleMs: 15000 }],
+  ['hybrid-myopia-gray', 'Myopia + Gray dots', '↔️🔘 Gray dots (8×8)', 'Myopia + Masyu',
+    'Myopia closest-segment arrows paired with mystery gray circles — deduce white vs. black as you go.',
+    { group: 'myopia-hybrids', pool: 'hybrid_myopia_gray_8x8', cols: 8, rows: 8, style: 'myopia-gray', mixPalette: PAL_MYOPIA, stratifyMix: true, budgetSec: 420, perPuzzleMs: 15000 }],
   ['hybrid-myopia-slither', 'Myopia + Slitherlink', '↔️🔢 Classic (8×8)', 'Myopia + Slitherlink',
     'Myopia arrows paired with Slitherlink numbers on disjoint squares — every puzzle requires both.',
     { group: 'myopia-hybrids', pool: 'hybrid_myopia_slither_8x8', cols: 8, rows: 8, style: 'myopia-slither', mixPalette: PAL_MYOPIA, stratifyMix: true, budgetSec: 360, perPuzzleMs: 15000 }],
