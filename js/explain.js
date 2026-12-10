@@ -589,7 +589,58 @@ export function explainStep(P, step, st = null) {
     case 'shadeConnectClue': {
       const isOut = info.side === 0;
       const trapped = info.trapped || [];
-      if (info.mode === 'relFace') {
+      if (info.mode === 'pocketIn' || info.mode === 'pocketOut') {
+        const pkt = info.pocketFaces || [info.face];
+        const isSingle = pkt.length === 1;
+        const pktDesc = isSingle ? `square ${faceName(P, pkt[0])}` : `the highlighted ${pkt.length}-square pocket`;
+        const pktDescCap = isSingle ? `Square ${faceName(P, pkt[0])}` : `The highlighted ${pkt.length}-square pocket`;
+        const isFaceMove = targets.faceIn.length > 0 || targets.faceOut.length > 0;
+        if (info.mode === 'pocketIn') {
+          faces = {
+            in: info.wallFaces || [],
+            out: [],
+            clue: [],
+            focus: pkt,
+            anchored: true,
+          };
+          nudge = `Look at ${pktDesc} — check whether it can reach the outside border without crossing the loop or Inside squares.`;
+          text = isFaceMove
+            ? `${pktDescCap} cannot reach the outside border without crossing the loop or Inside squares, so it cannot be Outside — ${describeMarks(P, targets)}.`
+            : `${pktDescCap} cannot reach the outside border without crossing the loop or Inside squares, so it must be Inside: ${describeMarks(P, targets)}.`;
+        } else {
+          faces = {
+            in: info.inFaces || [],
+            out: info.wallFaces || [],
+            clue: [],
+            focus: pkt,
+            anchored: true,
+          };
+          nudge = `Look at ${pktDesc} — check whether it can connect to the loop’s interior without crossing the loop or Outside squares.`;
+          text = isFaceMove
+            ? `${pktDescCap} is completely cut off from the loop’s interior by loop segments and Outside squares, so it cannot be Inside — ${describeMarks(P, targets)}.`
+            : `${pktDescCap} is completely cut off from the loop’s interior by loop segments and Outside squares, so it must be Outside: ${describeMarks(P, targets)}.`;
+        }
+      } else if (info.mode === 'anchorOutTrap' || info.mode === 'anchorInTrap') {
+        const trapList = trapped.length ? trapped : [info.trappedFace ?? info.face];
+        const trapPlural = trapList.length > 1 && trapList.length <= 3;
+        const trapDesc = trapList.length === 1
+          ? `square ${faceName(P, trapList[0])}`
+          : (trapList.length <= 3 ? `squares ${joinList(trapList.map((f) => faceName(P, f)))}` : `the highlighted ${trapList.length}-square region`);
+        faces = {
+          in: info.sameFaces || trapList,
+          out: info.oppFaces || [],
+          clue: [],
+          focus: trapList,
+          anchored: false,
+        };
+        if (info.mode === 'anchorOutTrap') {
+          nudge = `Look at ${trapDesc} — check whether that side of the highlighted relative shading group can reach the outside border.`;
+          text = `Advanced shading links the highlighted group into two opposite sides, and ${trapDesc} cannot reach the outside border without crossing the opposite side, Inside squares, or the loop. So that side cannot be Outside — ${describeMarks(P, targets)}.`;
+        } else {
+          nudge = `Look at ${trapDesc} — check whether that side of the highlighted relative shading group can connect to the loop’s interior.`;
+          text = `Advanced shading links the highlighted group into two opposite sides, and ${trapDesc} ${trapPlural ? 'are' : 'is'} cut off from the loop’s interior by the opposite side, Outside squares, and the loop. So that side cannot be Inside — ${describeMarks(P, targets)}.`;
+        }
+      } else if (info.mode === 'relFace') {
         faces = {
           in: info.sameFaces || trapped,
           out: info.oppFaces || [],

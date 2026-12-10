@@ -229,6 +229,99 @@ test('shadeConnect detects trapped-Outside and split-Inside face bottlenecks', (
   assert.ok(expRel.text.includes('same side') && expRel.faces && expRel.faces.anchored === false);
 });
 
+test('shadeConnect and shadeConnectClue detect enclosed pockets and anchor trapped relative groups', () => {
+  // 1. pocketIn: 4x4 board (3x3 faces), center square (1,1) surrounded on all 4 sides by known Inside squares
+  // -> (1,1) cannot reach EXT, so it must be shaded Inside.
+  const PpIn = compile({
+    name: 'sc_pocket_in',
+    rows: 4,
+    cols: 4,
+    clues: [],
+    inout: [
+      { r: 0, c: 1, side: 'I' }, { r: 1, c: 0, side: 'I' },
+      { r: 1, c: 2, side: 'I' }, { r: 2, c: 1, side: 'I' },
+    ],
+  });
+  const stIn = initialState(PpIn);
+  stIn.face = new Uint8Array(9);
+  const hPIn = findShadeConnect(PpIn, stIn);
+  const hitPIn = hPIn.find((h) => h.info.mode === 'pocketIn');
+  assert.ok(hitPIn, 'expected pocketIn for center square cut off from EXT');
+  assert.deepEqual(hitPIn.sets, [['f', 4, 1]]);
+  const expPIn = explainStep(PpIn, { rule: 'shadeConnect', sets: hitPIn.sets, info: hitPIn.info });
+  assert.ok(expPIn.text.includes('outside border') && expPIn.nudge.includes('outside border'));
+  assert.equal(expPIn.faces.anchored, true);
+
+  // 2. pocketOut: 4x5 board (3x4 faces), (1,0) is Inside, (0,1)+(1,1)+(2,1) are Outside -> right pocket (6 squares)
+  // cannot reach Inside, so it must be shaded Outside.
+  const PpOut = compile({
+    name: 'sc_pocket_out',
+    rows: 4,
+    cols: 5,
+    clues: [],
+    inout: [
+      { r: 1, c: 0, side: 'I' },
+      { r: 0, c: 1, side: 'O' }, { r: 1, c: 1, side: 'O' }, { r: 2, c: 1, side: 'O' },
+    ],
+  });
+  const stOut = initialState(PpOut);
+  stOut.face = new Uint8Array(12);
+  const hPOut = findShadeConnect(PpOut, stOut);
+  const hitPOut = hPOut.find((h) => h.info.mode === 'pocketOut');
+  assert.ok(hitPOut, 'expected pocketOut for 6-square pocket cut off from Inside');
+  assert.equal(hitPOut.sets.length, 6);
+  assert.ok(hitPOut.sets.every(([k, , v]) => k === 'f' && v === 2));
+  const expPOut = explainStep(PpOut, { rule: 'shadeConnect', sets: hitPOut.sets, info: hitPOut.info });
+  assert.ok(expPOut.text.includes('cut off from the loop') && expPOut.faces.anchored === true);
+
+  // 3. anchorOutTrap: 4x4 board (3x3 faces), no border anchors; (1,1) has E_ON on all 4 sides? No, E_ON on 3 sides
+  // + E_OFF linking its 3 opposite neighbors around the 4th side seals (1,1) away from EXT via its opposite side!
+  const PaOut = compile({ name: 'sc_anchor_out', rows: 4, cols: 4, clues: [] });
+  const stAOut = initialState(PaOut);
+  stAOut.face = new Uint8Array(9);
+  const fc3 = 3;
+  // (1,1) opposite to (0,1), (1,0), (2,1) via E_ON; (1,2) also opposite to (1,1) via E_OFF from (0,1)-(0,2)-(1,2)
+  stAOut.e[PaOut.faceEdges[4 * 4 + 0]] = E_ON;  // U of (1,1)
+  stAOut.e[PaOut.faceEdges[4 * 4 + 3]] = E_ON;  // L of (1,1)
+  stAOut.e[PaOut.faceEdges[4 * 4 + 2]] = E_ON;  // D of (1,1)
+  stAOut.e[PaOut.faceEdges[1 * 4 + 1]] = E_OFF; // (0,1)-(0,2)
+  stAOut.e[PaOut.faceEdges[2 * 4 + 2]] = E_OFF; // (0,2)-(1,2)
+  const hAOut = findShadeConnectClue(PaOut, stAOut);
+  const hitAOut = hAOut.find((h) => h.info.mode === 'anchorOutTrap');
+  assert.ok(hitAOut, 'expected anchorOutTrap when relative Side A (1,1) is surrounded by Side B');
+  assert.ok(hitAOut.sets.some(([k, f, v]) => k === 'f' && f === 4 && v === 1), 'trapped (1,1) must anchor Inside');
+  assert.ok(hitAOut.sets.some(([k, f, v]) => k === 'f' && f === 1 && v === 2), 'surrounding (0,1) must anchor Outside');
+  const expAOut = explainStep(PaOut, { rule: 'shadeConnectClue', sets: hitAOut.sets, info: hitAOut.info });
+  assert.ok(expAOut.text.includes('outside border') && expAOut.faces.anchored === false);
+
+  // 4. anchorInTrap: 4x5 board (3x4 faces), (1,0) is Inside, (0,1)+(1,1)+(2,1) are Outside,
+  // and (1,2) has E_ON to (1,3) -> neither (1,2) nor (1,3) can reach Inside, wait: put (1,2) on left side of wall
+  // and (1,3) on right side of Outside wall so only (1,3) is cut off from Inside!
+  const PaIn = compile({
+    name: 'sc_anchor_in',
+    rows: 4,
+    cols: 5,
+    clues: [],
+    inout: [
+      { r: 0, c: 0, side: 'I' },
+      { r: 0, c: 2, side: 'O' }, { r: 2, c: 2, side: 'O' },
+    ],
+  });
+  const stAIn = initialState(PaIn);
+  stAIn.face = new Uint8Array(12);
+  // Relative pair: (1,2) [on the wall column] opposite to (1,3) [to the right] via E_ON on their shared edge.
+  // If (1,3) were Inside, (1,2) would be Outside, completing the column-2 Outside wall and cutting (1,3) off from (0,0)!
+  // Therefore (1,3) MUST be Outside and (1,2) MUST be Inside.
+  stAIn.e[PaIn.faceEdges[(1 * 4 + 2) * 4 + 1]] = E_ON;
+  const hAIn = findShadeConnectClue(PaIn, stAIn);
+  const hitAIn = hAIn.find((h) => h.info.mode === 'anchorInTrap');
+  assert.ok(hitAIn, 'expected anchorInTrap when (1,3) would be cut off from Inside by its opposite partner (1,2)');
+  assert.ok(hitAIn.sets.some(([k, f, v]) => k === 'f' && f === 1 * 4 + 3 && v === 2), '(1,3) must anchor Outside');
+  assert.ok(hitAIn.sets.some(([k, f, v]) => k === 'f' && f === 1 * 4 + 2 && v === 1), '(1,2) must anchor Inside');
+  const expAIn = explainStep(PaIn, { rule: 'shadeConnectClue', sets: hitAIn.sets, info: hitAIn.info });
+  assert.ok(expAIn.text.includes('cut off from the loop') && expAIn.faces.anchored === false);
+});
+
 test('faceShade only uses border-anchored lines/X while faceClue adds white diagonals and black 3-to-1 corners', () => {
   // 5x5 board: border white at (0,2) forces faces (0,1) & (0,2) = IN; interior white at (1,1) flips (0,1)=IN -> (1,0)=OUT;
   // that puts OUT on both sides of left border edge (1,0)-(2,0) -> MUST be E_OFF!

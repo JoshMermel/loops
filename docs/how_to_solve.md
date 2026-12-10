@@ -149,11 +149,11 @@ Closing two active corners of a 2×2 square cannot seal off both escapes of an o
 
 Imagine a segment on or off at a clue or open end: one local step immediately breaks a rule.
 
-<a href="../index.html?book=armory&puzzle=67"><img src="images/imagineLocal.svg" width="480" alt="imagineLocal hint example"></a>
+<a href="../index.html?book=armory&puzzle=66"><img src="images/imagineLocal.svg" width="480" alt="imagineLocal hint example"></a>
 
-*ARMORY-67 (7×7, after 29 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-66 (8×8, after 11 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Imagine a segment at F3–F4: then the Mid-loop dot at F2–F3 must extend symmetrically vertically; and finally the Mid-loop dot at G4 has no valid symmetric straight segment. So cross out F3–F4."
+> Hint says: "Imagine a segment at F3–G3: then arrows at F3–G4 pin the closest segment at distance 1; and finally the Myopia arrows at E2–F3 can no longer match the nearest loop segment. So cross out F3–G3."
 
 ---
 
@@ -179,7 +179,7 @@ A forced multi-cell corridor joining the two ends of one path (or forming an iso
 
 *Hard, cost 34*
 
-An Inside/Outside shading bottleneck cannot trap an Outside pocket away from the border or split Inside regions apart.
+An Inside/Outside shading bottleneck or enclosed pocket cannot trap an Outside pocket away from the border or split Inside regions apart — any unshaded pocket cut off from the border must be Inside, and any pocket cut off from the loop’s interior must be Outside.
 
 <a href="../index.html?book=armory&puzzle=52"><img src="images/shadeConnect.svg" width="480" alt="shadeConnect hint example"></a>
 
@@ -207,7 +207,7 @@ Advanced inside/outside shading (white-circle or Mid-loop diagonals, black 3-to-
 
 *Hard, cost 40*
 
-Advanced or relative Inside/Outside shading reveals a bottleneck square or doorway that cannot split same-side regions apart.
+Advanced or relative Inside/Outside shading reveals a bottleneck square, doorway, or enclosed relative group — if one side of an unanchored group is cut off from the border or interior, the whole group anchors to Inside and Outside.
 
 <a href="../index.html?book=armory&puzzle=54"><img src="images/shadeConnectClue.svg" width="480" alt="shadeConnectClue hint example"></a>
 
@@ -225,9 +225,9 @@ A sealed area with just two open ends must connect them, so their far ends canno
 
 <a href="../index.html?book=armory&puzzle=62"><img src="images/twoEndsJoin.svg" width="480" alt="twoEndsJoin hint example"></a>
 
-*ARMORY-62 (7×7, after 20 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-62 (7×7, after 37 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "The highlighted area has only two open ends (A4 and B3), so they must connect inside it; that makes G5 and G4 ends of one path, so G4–G5 cannot close them early."
+> Hint says: "The highlighted area has only two open ends (D5 and E6), so they must connect inside it; that makes D3 and C3 ends of one path, so C3–D3 cannot close them early."
 
 ---
 
@@ -237,11 +237,11 @@ A sealed area with just two open ends must connect them, so their far ends canno
 
 Blocking this segment would cut off a small area or leave a single chokepoint cell.
 
-<a href="../index.html?book=armory&puzzle=63"><img src="images/chokepoint.svg" width="480" alt="chokepoint hint example"></a>
+<a href="../index.html?book=armory&puzzle=55"><img src="images/chokepoint.svg" width="480" alt="chokepoint hint example"></a>
 
-*ARMORY-63 (7×7, after 17 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-55 (7×7, after 13 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Without B5–B6, C6 would be the only cell connecting the highlighted area to the rest of the loop (a single loop cannot pass through it twice), so B5–B6 must be drawn."
+> Hint says: "Without E5–F5, E3 would be the only cell connecting the highlighted area to the rest of the loop (a single loop cannot pass through it twice), so E5–F5 must be drawn."
 
 ---
 
@@ -251,9 +251,9 @@ Blocking this segment would cut off a small area or leave a single chokepoint ce
 
 The other choice would seal off a small pocket with an odd number of open ends.
 
-<a href="../index.html?book=armory&puzzle=64"><img src="images/parityPocket.svg" width="480" alt="parityPocket hint example"></a>
+<a href="../index.html?book=armory&puzzle=63"><img src="images/parityPocket.svg" width="480" alt="parityPocket hint example"></a>
 
-*ARMORY-64 (7×7, after 20 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-63 (7×7, after 20 earlier hints). Click the picture to open this puzzle in the app.*
 
 > Hint says: "If you tried drawing C2–C3, the highlighted area would be sealed off with 3 open ends (odd, so they can't all pair up); therefore cross out C2–C3."
 
@@ -317,9 +317,9 @@ The other choice would seal off an area with an odd number of open ends.
 
 A puzzle with exact symmetry and a unique solution must have a symmetric loop.
 
-<a href="../index.html?book=armory&puzzle=65"><img src="images/symmetry.svg" width="480" alt="symmetry hint example"></a>
+<a href="../index.html?book=armory&puzzle=64"><img src="images/symmetry.svg" width="480" alt="symmetry hint example"></a>
 
-*ARMORY-65 (8×8, after 42 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-64 (8×8, after 42 earlier hints). Click the picture to open this puzzle in the app.*
 
 > Hint says: "Because this puzzle has top-bottom mirror symmetry and a unique solution, the single loop must cross the mirror axis exactly twice (2 crossings already known), so cross out C4–C5 and F4–F5."
 
@@ -335,9 +335,9 @@ A puzzle is rated **Expert** when its hardest required step is in this tier: lon
 
 Imagine a segment on or off and follow a long, multi-front, or area-parity chain until something breaks.
 
-<a href="../index.html?book=armory&puzzle=66"><img src="images/imagineChain.svg" width="480" alt="imagineChain hint example"></a>
+<a href="../index.html?book=armory&puzzle=65"><img src="images/imagineChain.svg" width="480" alt="imagineChain hint example"></a>
 
-*ARMORY-66 (6×6, after 4 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-65 (6×6, after 4 earlier hints). Click the picture to open this puzzle in the app.*
 
 > Hint says: "Imagine no segment at F3–F4: then F4 must use F4–F5 and E4–F4; then the 2 square E4–F5 already has 2 segments, so its other sides are off; then E5 must use E5–E6 and D5–E5; then D6 must use D5–D6 and C6–D6; then the 2 square C4–D5 needs all of its remaining open sides; then the 2 square D4–E5 needs all of its remaining open sides; then C5–C6 cannot close the loop early; then C5 must use B5–C5; then the 2 square B4–C5 already has 2 segments, so its other sides are off; then C6 must use B6–C6; then A5–B5 cannot close the loop early; and finally B5 is left with only one way out. So draw F3–F4."
 
@@ -349,9 +349,9 @@ Imagine a segment on or off and follow a long, multi-front, or area-parity chain
 
 Trying a segment one way leads to a contradiction.
 
-<a href="../index.html?book=armory&puzzle=66"><img src="images/tryEdge.svg" width="480" alt="tryEdge hint example"></a>
+<a href="../index.html?book=armory&puzzle=65"><img src="images/tryEdge.svg" width="480" alt="tryEdge hint example"></a>
 
-*ARMORY-66 (6×6, after 5 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-65 (6×6, after 5 earlier hints). Click the picture to open this puzzle in the app.*
 
 > Hint says: "Imagine no segment at C6–D6 and follow the forced deductions (starting with: C6 must use C5–C6 and B6–C6; then D6 must use D5–D6 and D6–E6; then the 2 square C5–D6 already has 2 segments, so its other sides are off; then B5 cannot connect C5 and A5 early, so it must use B4–B5; reaching a contradiction after 12 steps). So draw C6–D6."
 
@@ -781,9 +781,9 @@ Inside/outside shading around numbered Slitherlink squares (and circles on hybri
 
 <a href="../index.html?book=armory&puzzle=61"><img src="images/faceSlither.svg" width="480" alt="faceSlither hint example"></a>
 
-*ARMORY-61 (13×13, after 49 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-61 (8×8, after 36 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Inside/outside shading: the 1 square J1–K2 already has 2 sides crossed out (K1–K2 and J2–K2), so I1–J2 must be opposite the outside border (Inside) — shade I1–J2 Inside."
+> Hint says: "Inside/outside shading: the 3 square D7–E8 needs all remaining sides to cross the loop, making D7–E8 Inside — shade D7–E8 Inside."
 
 ---
 
@@ -869,9 +869,9 @@ An intersection Mid-loop dot with no valid symmetric length along one axis runs 
 
 <a href="../index.html?book=armory&puzzle=32"><img src="images/midVertexParity.svg" width="480" alt="midVertexParity hint example"></a>
 
-*ARMORY-32 (7×7, after 18 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-32 (7×7, after 13 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "The Mid-loop dot at C4 has no valid symmetric straight length vertically, so it must run horizontally: draw B4–C4 and C4–D4; cross out C3–C4 and C4–C5."
+> Hint says: "The Mid-loop dot at C2 has no valid symmetric straight length horizontally, so it must run vertically: draw C1–C2 and C2–C3; cross out C2–D2 and B2–C2."
 
 ---
 
@@ -957,9 +957,9 @@ A turn requirement along one arrow ray pins the segment count of a crossing perp
 
 <a href="../index.html?book=armory&puzzle=55"><img src="images/castleCrossRay.svg" width="480" alt="castleCrossRay hint example"></a>
 
-*ARMORY-55 (7×7, after 6 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-55 (7×7, after 4 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "The 3↓ clue at F2 allows at most 1 of the two perpendicular segments meeting at F4; combining that with the 3→ ray from A4 forces the rest of its count — draw B4–C4 and D4–E4."
+> Hint says: "The 1↓ clue at D2 forces exactly 1 of the two perpendicular segments meeting at D4; combining that with the 1→ ray from A4 forces the rest of its count — cross out B4–C4, E4–F4, and F4–G4."
 
 ---
 
@@ -1047,7 +1047,7 @@ Two Corral numbers in the same row or column bound each other’s reach along th
 
 *ARMORY-38 (8×8, the empty board). Click the picture to open this puzzle in the app.*
 
-> Hint says: "The 8 at D5–E6 cannot connect left to the 2 at B5–C6 without exceeding a clue count, capping its left reach and forcing it to extend up — cross out D5–E5."
+> Hint says: "The 8 at E4–F5 cannot connect left to the 2 at C4–D5 without exceeding a clue count, capping its left reach and forcing it to extend up — cross out E4–F4."
 
 ---
 
@@ -1059,9 +1059,9 @@ Outside squares block a Corral number’s sightline, forcing it to extend furthe
 
 <a href="../index.html?book=armory&puzzle=39"><img src="images/corralParityBound.svg" width="480" alt="corralParityBound hint example"></a>
 
-*ARMORY-39 (8×8, after 17 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-39 (8×8, after 15 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Inside/Outside shading proves B4–C5 is Outside, capping the 6 at B1–C2 and forcing it to extend right to reach 6 — cross out D1–D2."
+> Hint says: "Inside/Outside shading proves D2–E3 and E5–F6 are Outside, capping the 4 at D5–E6 and forcing it to extend up to reach 4 — cross out D4–E4."
 
 ---
 
@@ -1087,9 +1087,9 @@ A Corral number’s forced fence cap collides at a corner (or dead-end cascade) 
 
 <a href="../index.html?book=armory&puzzle=57"><img src="images/corralCapPinch.svg" width="480" alt="corralCapPinch hint example"></a>
 
-*ARMORY-57 (8×8, after 9 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-57 (8×8, after 10 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Crossing out B7–B8 forces the 2 at A7–B8 to cap its sightline, filling a corner whose cross opens the 6 at A6–B7 past 6 — draw B7–B8."
+> Hint says: "Crossing out A2–B2 forces the 2 at A2–B3 to cap its sightline, filling a corner whose cross opens the 2 at B3–C4 past 2 — draw A2–B2."
 
 ---
 
@@ -1137,9 +1137,9 @@ Candidate distance for a Myopia arrow clue immediately causes a dead end, 3-way 
 
 <a href="../index.html?book=armory&puzzle=40"><img src="images/myopiaLocalDist.svg" width="480" alt="myopiaLocalDist hint example"></a>
 
-*ARMORY-40 (8×8, after 30 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-40 (8×8, after 26 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "At E2–F3, putting its up/down arrows at distance 2 would break the Myopia arrows at E3–F4, leaving distance 1 as the only choice: draw E2–F2 and E3–F3."
+> Hint says: "At D2–E3, testing distances 4 and 6 on its down arrow fails locally (for example, distance 4 would break the Myopia arrows at D3–E4), leaving distance 1 as the only choice: draw D3–E3."
 
 ---
 
@@ -1171,7 +1171,7 @@ Checkerboard light/dark dot counts in a small full-board pocket force its exit s
 
 *ARMORY-53 (8×8, after 10 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Checkerboard parity on the highlighted full-board region: light dots need 4 more segment ends and dark dots need 5 (difference 1) — draw A6–A7; cross out B3–B4 and B6–C6."
+> Hint says: "Checkerboard parity (imagine coloring the dots in alternating light/dark — every segment joins opposite colors): inside the highlighted area, light dots need 4 more segment ends and dark dots need 5, so 1 more segment must leave from dark dots than light dots — draw A6–A7; cross out B3–B4 and B6–C6."
 
 ---
 
@@ -1185,7 +1185,7 @@ Checkerboard light/dark dot counts in a full-board region force its exit segment
 
 *ARMORY-59 (6×7, after 12 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Checkerboard parity on the highlighted full-board region: light dots need 8 more segment ends and dark dots need 7 (difference 1) — draw A4–A5; cross out B4–B5."
+> Hint says: "Checkerboard parity (imagine coloring the dots in alternating light/dark — every segment joins opposite colors): inside the highlighted area, light dots need 8 more segment ends and dark dots need 7, so 1 more segment must leave from light dots than dark dots — draw A4–A5; cross out B4–B5."
 
 ---
 

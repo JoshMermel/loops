@@ -36,7 +36,7 @@ let bfsQueue = new Int32Array(0);
 // Reusable scratch buffers for O(V + E) Tarjan findShadeConnect
 let scV = 0, scE = 0;
 let scCol, scHead, scSeenW, scIsTarget, scDisc, scLow, scTCnt;
-let scStackU, scStackE, scStackPE, scParentEdge, scIsArtic, scVis, scQ;
+let scStackU, scStackE, scStackPE, scParentEdge, scIsArtic, scVis, scVis2, scPktSeen, scQ;
 let scTo, scEdgeX, scNext, scBridgeEdge, scUnkX, scUnkU, scUnkV;
 
 function ensureScScratch(V, numEdges) {
@@ -55,6 +55,8 @@ function ensureScScratch(V, numEdges) {
     scParentEdge = new Int32Array(V);
     scIsArtic = new Uint8Array(V);
     scVis = new Uint8Array(V);
+    scVis2 = new Uint8Array(V);
+    scPktSeen = new Uint8Array(V);
     scQ = new Int32Array(V);
   }
   if (numEdges > scE) {
@@ -812,14 +814,18 @@ export function findFaceClue(P, st, opts = null) {
 }
 
 /**
- * Dual-face Inside/Outside connectivity bottleneck rule (Jordan Curve Theorem for a single closed loop):
+ * Dual-face Inside/Outside connectivity rule (Jordan Curve Theorem for a single closed loop):
  *   1. Outside escape: every shaded Outside square must stay 4-connected (via non-ON edges) to the
  *      board exterior `EXT`. Any uncolored bottleneck square whose removal traps an Outside pocket
- *      must be Outside (forcing its undecided edges against known neighbors); any single doorway edge
- *      whose closure traps an Outside pocket must be crossed out (`E_OFF`).
+ *      must be Outside; any single doorway edge whose closure traps an Outside pocket must be `E_OFF`.
  *   2. Inside connection: all shaded Inside squares must stay 4-connected to each other. Any uncolored
  *      bottleneck square whose removal splits Inside regions must be Inside; any single bridge edge
- *      whose closure splits Inside regions must be crossed out (`E_OFF`).
+ *      whose closure splits Inside regions must be `E_OFF`.
+ *   3. Enclosed pockets & relative anchoring: any uncolored pocket cut off from `EXT` by Inside squares
+ *      and loop lines must be Inside (`pocketIn`), and any pocket cut off from known Inside by Outside
+ *      squares and loop lines must be Outside (`pocketOut`). In advanced mode, if one side of an
+ *      unanchored relative parity group is cut off from `EXT` or from known Inside (`anchorOutTrap` /
+ *      `anchorInTrap`), the entire group immediately anchors to Inside/Outside.
  */
 function findShadeConnectCore(P, st, opts, advanced) {
   const fast = !!(opts && opts.fast);
@@ -840,7 +846,7 @@ function findShadeConnectCore(P, st, opts, advanced) {
   const col = scCol, head = scHead, seenW = scSeenW, isTarget = scIsTarget;
   const disc = scDisc, low = scLow, tCnt = scTCnt;
   const stackU = scStackU, stackE = scStackE, stackPE = scStackPE;
-  const parentEdge = scParentEdge, isArtic = scIsArtic, vis = scVis, q = scQ;
+  const parentEdge = scParentEdge, isArtic = scIsArtic, vis = scVis, vis2 = scVis2, pktSeen = scPktSeen, q = scQ;
   const to = scTo, edgeX = scEdgeX, next = scNext, bridgeEdge = scBridgeEdge;
   const unkX = scUnkX, unkU = scUnkU, unkV = scUnkV;
 
@@ -1096,14 +1102,234 @@ function findShadeConnectCore(P, st, opts, advanced) {
       }
     }
   }
+  // Multi-seed BFS over non-ON dual edges into `outVis`, avoiding `forbidColor` (and -2 void aliases).
+  const bfsSeeds = (seeds, forbidColor, outVis) => {
+    outVis.fill(0, 0, V);
+    let qh = 0, qt = 0;
+    for (let i = 0; i < seeds.length; i++) {
+      const s = seeds[i];
+      if (col[s] === forbidColor || col[s] === -2 || outVis[s]) continue;
+      outVis[s] = 1;
+      q[qt++] = s;
+    }
+    while (qh < qt) {
+      const u = q[qh++];
+      for (let he = head[u]; he !== -1; he = next[he]) {
+        const v = to[he];
+        if (outVis[v]) continue;
+        const c = col[v];
+        if (c === forbidColor || c === -2) continue;
+        outVis[v] = 1;
+        q[qt++] = v;
+      }
+    }
+  };
+
   if (outNodes.length) scanSide(0, EXT, outNodes, true, inNodes);
   if (inNodes.length >= 2 && !(fast && out.length)) scanSide(1, inNodes[0], inNodes, true, outNodes);
 
-  // Advanced mode: also check unanchored relative parity components (keeping EXT passable)
+  // Enclosed uncolored pockets (Jordan Curve reachability):
+  //   - Uncolored pocket cut off from EXT by known Inside + loop lines -> MUST be Inside (`pocketIn`).
+  //   - Uncolored pocket cut off from known Inside by known Outside + loop lines -> MUST be Outside (`pocketOut`).
+  if (inNodes.length > 0 && !(fast && out.length)) {
+    bfsSeeds([EXT], 1, vis);
+    bfsSeeds(inNodes, 0, vis2);
+    // Abort on contradictory state (an uncolored face unreachable from BOTH EXT and Inside)
+    let pocketConflict = false;
+    for (let f = 0; f < F; f++) {
+      if (col[f] === -1 && !vis[f] && !vis2[f]) { pocketConflict = true; break; }
+    }
+    if (!pocketConflict) {
+      const emitPockets = (wantSide, reachArr) => {
+        const wantFace = wantSide === 1 ? FACE_IN : FACE_OUT;
+        const mode = wantSide === 1 ? 'pocketIn' : 'pocketOut';
+        pktSeen.fill(0, 0, V);
+        for (let f = 0; f < F; f++) {
+          if (col[f] !== -1 || reachArr[f] || pktSeen[f]) continue;
+          // Group connected unreachable uncolored faces into one pocket
+          const nodes = [];
+          let qh = 0, qt = 0;
+          pktSeen[f] = 1;
+          q[qt++] = f;
+          while (qh < qt) {
+            const u = q[qh++];
+            nodes.push(u);
+            for (let he = head[u]; he !== -1; he = next[he]) {
+              const v = to[he];
+              if (v < F && col[v] === -1 && !reachArr[v] && !pktSeen[v]) {
+                pktSeen[v] = 1;
+                q[qt++] = v;
+              }
+            }
+          }
+          const pocketFaces = [];
+          for (let i = 0; i < nodes.length; i++) expandNode(nodes[i], pocketFaces);
+          let sets;
+          if (st.face) {
+            sets = [];
+            for (let i = 0; i < pocketFaces.length; i++) {
+              const pf = pocketFaces[i];
+              if (st.face[pf] === 0) sets.push(['f', pf, wantFace]);
+            }
+          } else {
+            sets = [];
+            const seenEdge = new Set();
+            for (let i = 0; i < nodes.length; i++) {
+              const u = nodes[i];
+              for (let he = head[u]; he !== -1; he = next[he]) {
+                const x = edgeX[he];
+                if (e[x] !== E_UNKNOWN || seenEdge.has(x)) continue;
+                const cTo = col[to[he]];
+                if (cTo !== 0 && cTo !== 1) continue;
+                seenEdge.add(x);
+                sets.push(['e', x, cTo === wantSide ? E_OFF : E_ON]);
+              }
+            }
+          }
+          if (!sets.length) continue;
+          if (fast) {
+            out.push({ sets, info: { mode, face: nodes[0], side: wantSide, anchored: true } });
+            return;
+          }
+          const wallFaces = [];
+          const wallSeen = new Set();
+          const wallCol = wantSide ^ 1;
+          for (let i = 0; i < nodes.length; i++) {
+            const u = nodes[i];
+            for (let he = head[u]; he !== -1; he = next[he]) {
+              const v = to[he];
+              if (v < F && col[v] === wallCol && !wallSeen.has(v)) {
+                wallSeen.add(v);
+                expandNode(v, wallFaces);
+              }
+            }
+          }
+          const inFaces = wantSide === 0 ? [] : wallFaces;
+          if (wantSide === 0) {
+            for (let i = 0; i < inNodes.length; i++) expandNode(inNodes[i], inFaces);
+          }
+          out.push({
+            sets,
+            info: {
+              mode,
+              face: nodes[0],
+              side: wantSide,
+              anchored: true,
+              pocketFaces,
+              wallFaces,
+              inFaces,
+            },
+          });
+        }
+      };
+      emitPockets(1, vis);
+      if (!(fast && out.length)) emitPockets(0, vis2);
+    }
+  }
+
+  // Advanced mode: unanchored relative parity components (Pass 1: enclosed anchoring using live `col`; Pass 2: bottlenecks)
   if (relGroups && !(fast && out.length)) {
+    const extSeed = [EXT];
+    const checkAnchor = (sideNodes, oppNodes) => {
+      // `col` currently holds EXT's known faces (0/1), -1 uncolored, -2 void aliases.
+      // Temporarily mark `oppNodes` as 1 (blocker for EXT), run BFS, then restore to -1.
+      for (let i = 0; i < oppNodes.length; i++) col[oppNodes[i]] = 1;
+      bfsSeeds(extSeed, 1, vis);
+      for (let i = 0; i < oppNodes.length; i++) col[oppNodes[i]] = -1;
+      let trapExt = -1;
+      for (let i = 0; i < sideNodes.length; i++) {
+        if (!vis[sideNodes[i]]) { trapExt = sideNodes[i]; break; }
+      }
+      if (trapExt >= 0) {
+        const trapped = [];
+        for (let i = 0; i < sideNodes.length; i++) if (!vis[sideNodes[i]]) expandNode(sideNodes[i], trapped);
+        return { kind: 'anchorOutTrap', sideMustBe: 1, trappedFace: trapExt, trapped };
+      }
+      if (inNodes.length > 0) {
+        for (let i = 0; i < oppNodes.length; i++) col[oppNodes[i]] = 0;
+        bfsSeeds(inNodes, 0, vis2);
+        for (let i = 0; i < oppNodes.length; i++) col[oppNodes[i]] = -1;
+        let trapIn = -1;
+        for (let i = 0; i < sideNodes.length; i++) {
+          if (!vis2[sideNodes[i]]) { trapIn = sideNodes[i]; break; }
+        }
+        if (trapIn >= 0) {
+          const trapped = [];
+          for (let i = 0; i < sideNodes.length; i++) if (!vis2[sideNodes[i]]) expandNode(sideNodes[i], trapped);
+          return { kind: 'anchorInTrap', sideMustBe: 0, trappedFace: trapIn, trapped };
+        }
+      }
+      return null;
+    };
+
+    const anchoredGroups = fast ? null : new Set();
     for (const g of relGroups.values()) {
-      if (g.c0.length < 2 && g.c1.length < 2) continue;
-      // Set col: valid canonical faces -> -1, aliases -> -2, EXT -> -1 (passable!), g.c0 -> 0, g.c1 -> 1
+      if (!g.c0.length || !g.c1.length) continue;
+      const a0 = checkAnchor(g.c0, g.c1);
+      const a1 = checkAnchor(g.c1, g.c0);
+      if (a0 && a1 && a0.sideMustBe === a1.sideMustBe) continue;
+      const anchorHit = a0 || a1;
+      if (!anchorHit) continue;
+      const hitNodes = a0 ? g.c0 : g.c1;
+      const otherNodes = a0 ? g.c1 : g.c0;
+      const hitSide = anchorHit.sideMustBe; // 1 = Inside, 0 = Outside
+      const otherSide = hitSide ^ 1;
+      const sets = [];
+      if (st.face) {
+        const hitFaces = [], otherFaces = [];
+        for (let i = 0; i < hitNodes.length; i++) expandNode(hitNodes[i], hitFaces);
+        for (let i = 0; i < otherNodes.length; i++) expandNode(otherNodes[i], otherFaces);
+        for (let i = 0; i < hitFaces.length; i++) {
+          if (st.face[hitFaces[i]] === 0) sets.push(['f', hitFaces[i], hitSide === 1 ? FACE_IN : FACE_OUT]);
+        }
+        for (let i = 0; i < otherFaces.length; i++) {
+          if (st.face[otherFaces[i]] === 0) sets.push(['f', otherFaces[i], otherSide === 1 ? FACE_IN : FACE_OUT]);
+        }
+      } else {
+        const seenEdge = new Set();
+        const addBorderEdges = (nodes, sideVal) => {
+          for (let i = 0; i < nodes.length; i++) {
+            const u = nodes[i];
+            for (let he = head[u]; he !== -1; he = next[he]) {
+              const x = edgeX[he];
+              if (e[x] !== E_UNKNOWN || seenEdge.has(x)) continue;
+              const v = to[he];
+              if (v !== EXT && compress(v) !== EXT) continue;
+              const cTo = v === EXT ? 0 : diff[v];
+              seenEdge.add(x);
+              sets.push(['e', x, cTo === sideVal ? E_OFF : E_ON]);
+            }
+          }
+        };
+        addBorderEdges(hitNodes, hitSide);
+        addBorderEdges(otherNodes, otherSide);
+      }
+      if (!sets.length) continue;
+      if (fast) {
+        out.push({ sets, info: { mode: anchorHit.kind, face: anchorHit.trappedFace, side: hitSide, anchored: true } });
+        break;
+      }
+      anchoredGroups.add(g);
+      const sameFaces = [], oppFaces = [];
+      for (let i = 0; i < hitNodes.length; i++) expandNode(hitNodes[i], sameFaces);
+      for (let i = 0; i < otherNodes.length; i++) expandNode(otherNodes[i], oppFaces);
+      out.push({
+        sets,
+        info: {
+          mode: anchorHit.kind,
+          face: anchorHit.trappedFace,
+          side: hitSide,
+          anchored: false,
+          trappedFace: anchorHit.trappedFace,
+          trapped: anchorHit.trapped,
+          sameFaces,
+          oppFaces,
+        },
+      });
+    }
+
+    // Pass 2: unanchored same-side bottlenecks (keeping EXT passable)
+    if (!(fast && out.length)) {
       col.fill(-2, 0, V);
       col[EXT] = -1;
       for (let f = 0; f < F; f++) {
@@ -1111,11 +1337,17 @@ function findShadeConnectCore(P, st, opts, advanced) {
         if (faceRep && faceRep[f] !== f) continue;
         col[f] = -1;
       }
-      for (let i = 0; i < g.c0.length; i++) col[g.c0[i]] = 0;
-      for (let i = 0; i < g.c1.length; i++) col[g.c1[i]] = 1;
-      if (g.c0.length >= 2) scanSide(0, g.c0[0], g.c0, false, g.c1);
-      if (g.c1.length >= 2 && !(fast && out.length)) scanSide(1, g.c1[0], g.c1, false, g.c0);
-      if (fast && out.length) break;
+      for (const g of relGroups.values()) {
+        if (anchoredGroups && anchoredGroups.has(g)) continue;
+        if (g.c0.length < 2 && g.c1.length < 2) continue;
+        for (let i = 0; i < g.c0.length; i++) col[g.c0[i]] = 0;
+        for (let i = 0; i < g.c1.length; i++) col[g.c1[i]] = 1;
+        if (g.c0.length >= 2) scanSide(0, g.c0[0], g.c0, false, g.c1);
+        if (g.c1.length >= 2 && !(fast && out.length)) scanSide(1, g.c1[0], g.c1, false, g.c0);
+        for (let i = 0; i < g.c0.length; i++) col[g.c0[i]] = -1;
+        for (let i = 0; i < g.c1.length; i++) col[g.c1[i]] = -1;
+        if (fast && out.length) break;
+      }
     }
   }
   return out;

@@ -11,7 +11,7 @@
 // Works standalone or composed with Masyu, Slitherlink, Mid-loop, Castle Wall, Hamilton cycle,
 // givens, and Swiss cheese voids.
 
-import { UNKNOWN, OFF, LOOP, E_UNKNOWN, E_ON, E_OFF, DR, DC, DIR_WORD } from '../constants.js';
+import { UNKNOWN, OFF, LOOP, E_UNKNOWN, E_ON, E_OFF, FACE_IN, FACE_OUT, DR, DC, DIR_WORD } from '../constants.js';
 import { canonFaceOf, getDualEdges, isClosedLoopMarks, solveLiveParity } from '../dual.js';
 
 // Reusable scratch buffers for zero-allocation BFS, parity union-find, ray stats, and live states
@@ -1858,19 +1858,30 @@ function findCorralCorridor(P, st) {
     if (!touched.length) continue;
 
     // 1. Test corridor = ALL E_OFF
+    const sideOf = (kr) => {
+      if (kr.side === 'I' || kr.side === 'O') return kr.side;
+      if (st.face) {
+        const fv = st.face[kr.f];
+        if (fv === FACE_IN) return 'I';
+        if (fv === FACE_OUT) return 'O';
+      }
+      return 'G';
+    };
     for (let i = 0; i < edges.length; i++) e[edges[i]] = E_OFF;
     let offHit = null;
     for (let ti = 0; ti < touched.length; ti++) {
       const ci = touched[ti];
       const kr = corral[ci];
-      const f4 = kr.f * 4;
-      for (let d = 0; d < 4; d++) {
-        const bx = fe[f4 + d];
-        if (bx < 0 || e[bx] !== E_OFF) continue;
-        const nr = kr.r + DR[d], nc = kr.c + DC[d];
-        if (nr < 0 || nr >= fr || nc < 0 || nc >= fc || (faceExt && faceExt[nr * fc + nc])) {
-          offHit = { corralIdx: ci, face: kr.f, n: kr.n, mode: 'border' };
-          break;
+      if (sideOf(kr) === 'I') {
+        const f4 = kr.f * 4;
+        for (let d = 0; d < 4; d++) {
+          const bx = fe[f4 + d];
+          if (bx < 0 || e[bx] !== E_OFF) continue;
+          const nr = kr.r + DR[d], nc = kr.c + DC[d];
+          if (nr < 0 || nr >= fr || nc < 0 || nc >= fc || (faceExt && faceExt[nr * fc + nc])) {
+            offHit = { corralIdx: ci, face: kr.f, n: kr.n, mode: 'border' };
+            break;
+          }
         }
       }
       if (offHit) break;
@@ -1901,14 +1912,20 @@ function findCorralCorridor(P, st) {
     for (let ti = 0; ti < touched.length; ti++) {
       const ci = touched[ti];
       const kr = corral[ci];
-      const f4 = kr.f * 4;
-      for (let d = 0; d < 4; d++) {
-        const bx = fe[f4 + d];
-        if (bx < 0 || e[bx] !== E_ON) continue;
-        const nr = kr.r + DR[d], nc = kr.c + DC[d];
-        if (nr >= 0 && nr < fr && nc >= 0 && nc < fc && corralAt[nr * fc + nc] >= 0) {
-          onHit = { corralIdx: ci, face: kr.f, n: kr.n, mode: 'split' };
-          break;
+      const s1 = sideOf(kr);
+      if (s1 !== 'G') {
+        const f4 = kr.f * 4;
+        for (let d = 0; d < 4; d++) {
+          const bx = fe[f4 + d];
+          if (bx < 0 || e[bx] !== E_ON) continue;
+          const nr = kr.r + DR[d], nc = kr.c + DC[d];
+          if (nr >= 0 && nr < fr && nc >= 0 && nc < fc) {
+            const ci2 = corralAt[nr * fc + nc];
+            if (ci2 >= 0 && sideOf(corral[ci2]) === s1) {
+              onHit = { corralIdx: ci, face: kr.f, n: kr.n, mode: 'split' };
+              break;
+            }
+          }
         }
       }
       if (onHit) break;
@@ -2004,6 +2021,16 @@ function findCorralCapPinch(P, st) {
     return null;
   };
 
+  const sideOf = (kr) => {
+    if (kr.side === 'I' || kr.side === 'O') return kr.side;
+    if (st.face) {
+      const fv = st.face[kr.f];
+      if (fv === FACE_IN) return 'I';
+      if (fv === FACE_OUT) return 'O';
+    }
+    return 'G';
+  };
+
   const checkCorralsTouchedBy = (edgesList) => {
     const checked = new Set();
     for (let i = 0; i < edgesList.length; i++) {
@@ -2013,13 +2040,15 @@ function findCorralCapPinch(P, st) {
         if (checked.has(ci)) continue;
         checked.add(ci);
         const kr = corral[ci];
-        const f4 = kr.f * 4;
-        for (let d = 0; d < 4; d++) {
-          const bx = fe[f4 + d];
-          if (bx < 0 || e[bx] !== E_OFF) continue;
-          const nr = kr.r + DR[d], nc = kr.c + DC[d];
-          if (nr < 0 || nr >= fr || nc < 0 || nc >= fc || (faceExt && faceExt[nr * fc + nc])) {
-            return { kind: 'border', ci, face: kr.f, n: kr.n };
+        if (sideOf(kr) === 'I') {
+          const f4 = kr.f * 4;
+          for (let d = 0; d < 4; d++) {
+            const bx = fe[f4 + d];
+            if (bx < 0 || e[bx] !== E_OFF) continue;
+            const nr = kr.r + DR[d], nc = kr.c + DC[d];
+            if (nr < 0 || nr >= fr || nc < 0 || nc >= fc || (faceExt && faceExt[nr * fc + nc])) {
+              return { kind: 'border', ci, face: kr.f, n: kr.n };
+            }
           }
         }
         const rs = rayStatsInto(kr, e, null, RS0);

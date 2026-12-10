@@ -514,6 +514,23 @@ test('Corral named Hard rules (generalized corralSeparate connCap, corralCorrido
   assert.ok(hitBot && hitBot.info.mode === 'doubleCap', 'corralCapPinch must catch doubleCap corner collision');
   const expCp = explainStep(Pcp, { rule: 'corralCapPinch', sets: hitBot.sets, info: hitBot.info });
   assert.ok(expCp.text.includes('cap its sightline') && expCp.faces.clue.length === 2);
+
+  // 4. Regression: corralCorridor & corralCapPinch must NOT fire border/split checks on Outside ('O') or Gray ('G') Corral clues
+  const PoutBorder = compile({
+    name: 'kcorr_out_border',
+    rows: 4,
+    cols: 4,
+    clues: [],
+    corral: [{ r: 0, c: 0, n: 5, side: 'O' }, { r: 0, c: 1, n: 5, side: 'G' }],
+  });
+  const stOB = initialState(PoutBorder);
+  // Corner (0,0) has 2-exit corridor along the top/left borders of Outside clue (0,0) -> must NOT trigger 'border'
+  const obHits = corrRule.find(PoutBorder, stOB);
+  assert.equal(obHits.filter((h) => h.info.mode === 'border' || h.info.mode === 'split').length, 0,
+    'corralCorridor must not treat Outside/Gray clues as Inside for border or split');
+  const cpOB = cpRule.find(PoutBorder, stOB);
+  assert.equal(cpOB.filter((h) => h.info.mode === 'doubleCap' && h.info.got === undefined).length, 0,
+    'corralCapPinch must not trigger Inside-only border check on Outside/Gray clues');
 });
 
 test('captureCorralParityBase incremental snapshot matches full propagate() bit-for-bit (pure, voids, and Castle hybrid)', () => {

@@ -1095,7 +1095,7 @@
       "name": "All black",
       "label": "⚫ All black (10×10)",
       "file": "data/masyu-black.csv",
-      "count": 520,
+      "count": 517,
       "group": "Masyu",
       "sub": "Bonus",
       "blurb": "Every circle is black — sharp corners and long legs."
@@ -1807,7 +1807,7 @@
       "name": "Castle Wall — All gray",
       "label": "🌫️ All gray (8×8)",
       "file": "data/castle-allgray-8x8.csv",
-      "count": 520,
+      "count": 518,
       "group": "Castle Wall",
       "sub": "Bonus",
       "blurb": "Every tile is mystery gray with an arrow — zero inside/outside wall hints, pure directional counts."
@@ -2670,7 +2670,7 @@
       "label": "Armory",
       "group": "Hidden",
       "file": "data/armory.csv",
-      "count": 67,
+      "count": 66,
       "hidden": true
     }
   ]
