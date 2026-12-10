@@ -664,6 +664,7 @@ function openPuzzle(idx) {
   state.rotP = baseP.rows !== baseP.cols ? rotatePuzzleCW(baseP) : null;
 
   $('turn-btn').hidden = baseP.rows === baseP.cols;
+  $('share-btn').hidden = book.id.startsWith('file:');
   $('puz-num').value = idx + 1;
   $('puz-num').max = book.puzzles.length;
   $('puz-total').textContent = book.puzzles.length;
@@ -785,6 +786,45 @@ $('reset-btn').addEventListener('click', reset);
 $('turn-btn').addEventListener('click', toggleTurn);
 $('check-btn').addEventListener('click', checkSoFar);
 $('hint-btn').addEventListener('click', () => hint());
+
+async function shareCurrentPuzzle() {
+  if (!state.book || state.book.id.startsWith('file:')) return;
+  const url = new URL(location.href);
+  url.search = '';
+  url.hash = '';
+  url.searchParams.set('book', state.book.id);
+  url.searchParams.set('puzzle', String(state.idx + 1));
+  const shareUrl = url.toString();
+  const title = `${state.book.name} #${state.idx + 1} · Loops`;
+  const isTouch = navigator.maxTouchPoints > 0 || !!window.matchMedia?.('(pointer: coarse)').matches;
+  if (isTouch && typeof navigator.share === 'function') {
+    try {
+      await navigator.share({ title, url: shareUrl });
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(shareUrl);
+      toast('Puzzle link copied!');
+      return;
+    }
+  } catch { /* fall through */ }
+  const ta = document.createElement('textarea');
+  ta.value = shareUrl;
+  ta.setAttribute('readonly', '');
+  ta.style.cssText = 'position:fixed;opacity:0;pointer-events:none';
+  document.body.appendChild(ta);
+  ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch { ok = false; }
+  ta.remove();
+  if (ok) toast('Puzzle link copied!');
+  else window.prompt('Copy puzzle link:', shareUrl);
+}
+$('share-btn').addEventListener('click', shareCurrentPuzzle);
 
 const modalManager = createModalManager($('game-container'), $);
 

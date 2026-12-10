@@ -837,17 +837,24 @@ export function explainStep(P, step, st = null) {
         const [a, b] = edgeCells(P, info.edge);
         roles.focus.push(a, b);
         nudgeRoles.focus.push(a, b);
-        nudge = `Look at ${edgeName(P, info.edge)} and the highlighted area — on a full board, count checkerboard light vs. dark dots inside it.`;
+        nudge = `Look at ${edgeName(P, info.edge)} and the highlighted area — imagine coloring the dots like a checkerboard (light/dark, since every segment joins opposite colors) and compare the open ends each color needs.`;
         const hypTxt = info.hyp === E_ON ? `drawing ${edgeName(P, info.edge)}` : `crossing out ${edgeName(P, info.edge)}`;
         const resTxt = info.hyp === E_ON ? `cross out ${edgeName(P, info.edge)}` : `draw ${edgeName(P, info.edge)}`;
-        text = `On a full board, ${hypTxt} would seal off the highlighted area with mismatched checkerboard counts (light dots need ${info.needLight} segment ends, dark dots need ${info.needDark}); therefore ${resTxt}.`;
+        text = `Every segment joins opposite colors on an imaginary checkerboard of dots, so a sealed Simple Loop area must need equal ends from both colors. Here ${hypTxt} would seal off the highlighted area with mismatched checkerboard counts (light dots need ${info.needLight} ends, dark dots need ${info.needDark}); therefore ${resTxt}.`;
       } else {
         for (const x of [...targets.segOn, ...targets.segOff]) {
           const [a, b] = edgeCells(P, x);
           roles.focus.push(a, b);
         }
-        nudge = `Look at the highlighted full-board region — count how many segment ends its checkerboard light vs. dark dots still need.`;
-        text = `Checkerboard parity on the highlighted full-board region: light dots need ${info.needLight} more segment ends and dark dots need ${info.needDark} (difference ${Math.abs(info.diff)}) — ${describeMarks(P, targets)}.`;
+        nudge = `Look at the highlighted area — imagine coloring its dots like a checkerboard (light/dark, since every segment joins opposite colors) and count how many extra ends one color must send out across the border.`;
+        if (info.diff === 0) {
+          text = `Checkerboard parity (imagine coloring the dots in alternating light/dark — every segment joins opposite colors): inside the highlighted area, light and dark dots both need ${info.needLight} more segment ends, so exits across the border must stay balanced — ${describeMarks(P, targets)}.`;
+        } else {
+          const maj = info.diff > 0 ? 'light' : 'dark';
+          const min = info.diff > 0 ? 'dark' : 'light';
+          const d = Math.abs(info.diff);
+          text = `Checkerboard parity (imagine coloring the dots in alternating light/dark — every segment joins opposite colors): inside the highlighted area, light dots need ${info.needLight} more segment ends and dark dots need ${info.needDark}, so ${d} more segment${d === 1 ? '' : 's'} must leave from ${maj} dots than ${min} dots — ${describeMarks(P, targets)}.`;
+        }
       }
       break;
     }

@@ -550,15 +550,27 @@ test('fullBoard & given edges/walls hints: end-to-end solving, checkerPocket exp
     info: { mode: 'rect', area: [0, 1, 2], needLight: 4, needDark: 2, diff: 2 },
   });
   assert.ok(expRect.text.includes('Checkerboard parity'));
-  assert.ok(expRect.nudge.length > 15 && !expRect.nudge.includes('cross out'));
+  assert.ok(expRect.text.includes('alternating light/dark'));
+  assert.ok(expRect.text.includes('2 more segments must leave from light dots than dark dots'));
+  assert.ok(expRect.nudge.includes('imagine coloring its dots like a checkerboard'));
+  assert.ok(!expRect.nudge.includes('cross out'));
   assert.ok(expRect.nudgeRoles.area.length === 3);
+
+  const expBal = explainStep(Pc, {
+    rule: 'checkerParity', tier: 'Hard', weight: 36,
+    sets: [['e', e1, E_OFF]],
+    info: { mode: 'rect', area: [0, 1, 2], needLight: 2, needDark: 2, diff: 0 },
+  });
+  assert.ok(expBal.text.includes('both need 2 more segment ends'));
 
   const expHyp = explainStep(Pc, {
     rule: 'checkerParity', tier: 'Hard', weight: 36,
     sets: [['e', e1, E_OFF]],
     info: { mode: 'hyp', edge: e1, hyp: E_ON, area: [0, 1, 2], needLight: 4, needDark: 2 },
   });
+  assert.ok(expHyp.text.includes('imaginary checkerboard of dots'));
   assert.ok(expHyp.text.includes('checkerboard counts'));
+  assert.ok(expHyp.nudge.includes('imagine coloring the dots like a checkerboard'));
   assert.ok(expHyp.nudgeRoles.focus.length === 2);
 
   // 2. Follow computeHint() from initial givens to solve unique full-board no-circle puzzles
