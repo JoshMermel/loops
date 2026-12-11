@@ -1371,3 +1371,86 @@ export function findFaceSlither(P, st, opts = null) {
   if (!P.hasSlither) return [];
   return findFaceParityCore(P, st, opts, { useClues: true, useSlither: true, anchoredOnly: false });
 }
+
+/**
+ * Named shading rule (`blackStraightShade`):
+ * A loop passing straight through any vertex must separate diagonally opposite squares onto opposite sides
+ * (Inside vs Outside). Therefore, if the step-1 neighbor `n1` of a black circle already has two diagonally
+ * opposite squares of the SAME known shading (anchored Auto-Shade / `st.face`), the loop cannot go straight
+ * through `n1` — so the black circle cannot extend in that direction and must extend two cells the opposite way.
+ */
+export function findBlackStraightShade(P, st, opts = null) {
+  const clue = st.clue || P.clue;
+  const blacks = st.hasGray ? P.clueCells.filter((i) => clue[i] === BLACK) : P.blacks;
+  if (!blacks.length) return [];
+  if (st.face) syncAutoFace(P, st);
+  const fp = buildFaceParity(P, st, { buildGraph: false, useClues: false, useSlither: false });
+  if (fp.conflict || fp.F === 0) return [];
+  const { EXT, compress, diff } = fp;
+  const { rows, cols, ed, ed2, nb } = P;
+  const fr = rows - 1, fc = cols - 1;
+  const faceExt = P.hasVoids ? P.faceExterior : null;
+  const faceRep = P.hasVoids ? P.faceRep : null;
+  const canonFace = (f) => {
+    if (f === EXT) return EXT;
+    if (faceExt && faceExt[f]) return EXT;
+    return faceRep ? faceRep[f] : f;
+  };
+  const faceAt = (r, c) => (r >= 0 && r < fr && c >= 0 && c < fc ? r * fc + c : EXT);
+
+  const out = [];
+  const fast = !!(opts && opts.fast);
+  for (let bi = 0; bi < blacks.length; bi++) {
+    const i = blacks[bi];
+    for (let d = 0; d < 4; d++) {
+      const x1 = ed[i * 4 + d], x2 = ed2[i * 4 + d], n1 = nb[i * 4 + d];
+      if (x1 < 0 || x2 < 0 || n1 < 0) continue;
+      if (st.e[x1] === E_OFF || st.e[x2] === E_OFF) continue;
+      const opp1 = ed[i * 4 + (d ^ 2)], opp2 = ed2[i * 4 + (d ^ 2)];
+      const needX1 = st.e[x1] === E_UNKNOWN;
+      const needOpp1 = opp1 >= 0 && st.e[opp1] === E_UNKNOWN;
+      const needOpp2 = opp2 >= 0 && st.e[opp2] === E_UNKNOWN;
+      if (!needX1 && !needOpp1 && !needOpp2) continue;
+
+      const nr = (n1 / cols) | 0, nc = n1 % cols;
+      const nwRaw = faceAt(nr - 1, nc - 1), neRaw = faceAt(nr - 1, nc);
+      const swRaw = faceAt(nr, nc - 1), seRaw = faceAt(nr, nc);
+      const pairs = [[nwRaw, seRaw], [neRaw, swRaw]];
+      let hit = null;
+      for (let pi = 0; pi < 2; pi++) {
+        const [rawA, rawB] = pairs[pi];
+        const ca = canonFace(rawA), cb = canonFace(rawB);
+        if (ca === EXT && cb === EXT) continue; // border corner already handled by blackWall
+        if (compress(ca) === EXT && compress(cb) === EXT && diff[ca] === diff[cb]) {
+          hit = { fA: rawA, fB: rawB, side: diff[ca] };
+          break;
+        }
+      }
+      if (!hit) continue;
+      const sets = [];
+      if (needX1) sets.push(['e', x1, E_OFF]);
+      if (needOpp1) sets.push(['e', opp1, E_ON]);
+      if (needOpp2) sets.push(['e', opp2, E_ON]);
+      if (!sets.length) continue;
+      const diagFaces = [];
+      if (hit.fA !== EXT && !(faceExt && faceExt[hit.fA])) diagFaces.push(hit.fA);
+      if (hit.fB !== EXT && !(faceExt && faceExt[hit.fB])) diagFaces.push(hit.fB);
+      out.push({
+        sets,
+        info: {
+          cell: i,
+          mid: n1,
+          blockedDir: d,
+          dir: d ^ 2,
+          fA: hit.fA,
+          fB: hit.fB,
+          EXT,
+          side: hit.side,
+          diagFaces,
+        },
+      });
+      if (fast) return out;
+    }
+  }
+  return out;
+}

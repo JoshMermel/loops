@@ -1,7 +1,7 @@
 // Turns a step of the human-style solver (js/rating.js) into something the Hint button can show:
 // a clear English sentence, the cells to look at (by role), and the ghost marks to draw on the board.
 import {
-  WHITE, BLACK, E_ON, E_OFF, FACE_IN, FACE_OUT,
+  WHITE, BLACK, GRAY, E_ON, E_OFF, FACE_IN, FACE_OUT,
   colName, edgeCells,
 } from './logic.js';
 import { ruleLabel, oddOpenEnds, checkerImbalance, chokepointCheck } from './rating.js';
@@ -213,7 +213,14 @@ function describeContradiction(P, broke, finalState) {
         area: [],
       };
     case 'whiteBroken':
-      return { text: `the white circle at ${cellName(P, broke.cell)} cannot be satisfied`, cells: [broke.cell], area: [] };
+      return {
+        text: broke.reason === 'bothStraight'
+          ? `the white circle at ${cellName(P, broke.cell)} would continue straight through both ends without turning`
+          : `the white circle at ${cellName(P, broke.cell)} cannot be satisfied`,
+        cells: [broke.cell],
+        area: [],
+        extraChain: broke.throughEdge !== undefined && broke.throughEdge >= 0 ? [broke.throughEdge] : [],
+      };
     case 'blackBroken':
       return { text: `the black circle at ${cellName(P, broke.cell)} has no room for two straight segments`, cells: [broke.cell], area: [] };
     case 'blackStraight':
@@ -223,11 +230,11 @@ function describeContradiction(P, broke, finalState) {
     case 'earlyClose': {
       const tgt = findCloseTarget(P, broke);
       if (tgt) {
-        const res = { text: `the loop closes early before ${tgt.label} is satisfied`, cells: tgt.cells || [], area: [] };
+        const res = { text: `the loop closes early before ${tgt.label} is satisfied`, cells: [], outsideCells: tgt.cells || [], area: [] };
         if (tgt.face !== undefined) res.face = tgt.face;
         return res;
       }
-      return { text: `the loop closes early while ${cellName(P, broke.cell)} is still outside it`, cells: [broke.cell], area: [] };
+      return { text: 'it closes into a separate mini-loop', cells: [], area: [] };
     }
     case 'twoLoops':
       return { text: 'two separate closed loops form', cells: [], area: [] };
@@ -235,11 +242,52 @@ function describeContradiction(P, broke, finalState) {
     case 'clueOff':
       return { text: `${cellName(P, broke.cell)} conflicts with an off-loop cell`, cells: [broke.cell], area: [] };
     case 'area': {
+      if (broke.subkind === 'oddEnds') {
+        const ends = broke.ends || [];
+        return {
+          text: `the highlighted area is sealed off with ${plural(ends.length, 'open end')} (${joinList(ends.slice(0, 4).map((i) => cellName(P, i)))}), which cannot all pair up`,
+          cells: ends,
+          area: broke.area || [],
+        };
+      }
+      if (broke.subkind === 'checker') {
+        return {
+          text: `the highlighted area is sealed off with mismatched full-board checkerboard counts (light needs ${broke.needLight} ends, dark needs ${broke.needDark})`,
+          cells: broke.ends || [],
+          area: broke.area || [],
+        };
+      }
+      if (broke.subkind === 'chokepoint') {
+        if (broke.ckKind === 'disconnected') {
+          return { text: 'the highlighted area is sealed off with no exits left to connect to the rest of the loop', cells: [], area: broke.area || [] };
+        }
+        if (broke.trapKind === 'samePathCut' && broke.trapEnds && broke.trapEnds.length === 1) {
+          return {
+            text: `open end ${cellName(P, broke.trapEnds[0])} is trapped behind ${cellName(P, broke.cut)} — the other end of its own path — forcing a mini-loop`,
+            cells: broke.cut >= 0 ? [broke.cut] : [],
+            pathCells: [broke.trapEnds[0]],
+            area: broke.area || [],
+          };
+        }
+        if (broke.trapKind === 'samePathTwoEnds' && broke.trapEnds && broke.trapEnds.length === 2) {
+          return {
+            text: `both ends of the same path (${cellName(P, broke.trapEnds[0])} and ${cellName(P, broke.trapEnds[1])}) are trapped behind ${cellName(P, broke.cut)}, forcing a mini-loop`,
+            cells: broke.cut >= 0 ? [broke.cut] : [],
+            pathCells: broke.trapEnds,
+            area: broke.area || [],
+          };
+        }
+        return {
+          text: `the highlighted area only touches the rest of the board at ${cellName(P, broke.cut)} — not enough exits for a single loop to enter and leave`,
+          cells: broke.cut >= 0 ? [broke.cut] : [],
+          area: broke.area || [],
+        };
+      }
       if (finalState) {
         const odd = oddOpenEnds(P, finalState);
         if (odd) {
           return {
-            text: `an area is sealed off with ${plural(odd.ends.length, 'open end')} (${joinList(odd.ends.slice(0, 4).map((i) => cellName(P, i)))}), which cannot be paired up`,
+            text: `the highlighted area is sealed off with ${plural(odd.ends.length, 'open end')} (${joinList(odd.ends.slice(0, 4).map((i) => cellName(P, i)))}), which cannot all pair up`,
             cells: odd.ends,
             area: odd.cells,
           };
@@ -247,7 +295,7 @@ function describeContradiction(P, broke, finalState) {
         const chk = checkerImbalance(P, finalState);
         if (chk) {
           return {
-            text: `an area is sealed off with mismatched full-board checkerboard counts (light needs ${chk.needLight} ends, dark needs ${chk.needDark})`,
+            text: `the highlighted area is sealed off with mismatched full-board checkerboard counts (light needs ${chk.needLight} ends, dark needs ${chk.needDark})`,
             cells: chk.ends,
             area: chk.cells,
           };
@@ -255,8 +303,8 @@ function describeContradiction(P, broke, finalState) {
         const ck = chokepointCheck(P, finalState);
         if (ck) {
           return ck.kind === 'disconnected'
-            ? { text: 'some loop cells become cut off from the rest of the loop', cells: [], area: ck.area }
-            : { text: `${cellName(P, ck.cut)} becomes a single chokepoint separating loop cells`, cells: [ck.cut], area: ck.area };
+            ? { text: 'the highlighted area is sealed off with no exits left to connect to the rest of the loop', cells: [], area: ck.area }
+            : { text: `the highlighted area only touches the rest of the board at ${cellName(P, ck.cut)} — not enough exits for a single loop to enter and leave`, cells: [ck.cut], area: ck.area };
         }
       }
       return { text: 'the loop topology becomes impossible (odd open ends or disconnected clues)', cells: [], area: [] };
@@ -480,6 +528,25 @@ export function explainStep(P, step, st = null) {
         ? `the white circle at ${cellName(P, info.target)} cannot continue straight through`
         : `the black circle at ${cellName(P, info.target)} already continues straight out the far side`;
       text = `The black circle at ${cellName(P, info.cell)} cannot extend toward ${cellName(P, info.target)} because ${why}; so it must go two cells ${DIR_WORD[info.dir]}.`;
+      break;
+    }
+    case 'midNoEarlyClose': {
+      const m = P.hasMidloop && info.dotIdx !== undefined ? P.midloop[info.dotIdx] : null;
+      const loc = m ? (m.dir === 'C' ? cellName(P, m.cell) : `${cellName(P, m.a)}–${cellName(P, m.b)}`) : '';
+      if (m) {
+        if (m.dir === 'C') { roles.clue.push(m.cell); nudgeRoles.clue.push(m.cell); }
+        else { roles.clue.push(m.a, m.b); nudgeRoles.clue.push(m.a, m.b); }
+      }
+      nudge = `Look at the Mid-loop dot at ${loc}.`;
+      const tgt = findCloseTarget(P, info);
+      const offStr = describeMarks(P, targets);
+      if (tgt) {
+        if (tgt.faces) faces = tgt.faces;
+        if (tgt.cells && tgt.cells.length) roles.clue.push(...tgt.cells);
+        text = `Extending the Mid-loop dot at ${loc} one step further on both sides would close the loop early before ${tgt.label} is satisfied, so ${offStr}.`;
+      } else {
+        text = `Extending the Mid-loop dot at ${loc} one step further on both sides would close into a separate mini-loop, so ${offStr}.`;
+      }
       break;
     }
     case 'blackNoEarlyClose': {
@@ -866,6 +933,49 @@ export function explainStep(P, step, st = null) {
       text = `The highlighted area has only two open ends (${cellName(P, info.u)} and ${cellName(P, info.v)}), so they must connect inside it; that makes ${cellName(P, info.uFar)} and ${cellName(P, info.vFar)} ends of one path, so ${edgeName(P, info.edge)} cannot close them early.`;
       break;
     }
+    case 'blackStraightShade': {
+      const c = info.cell;
+      const mid = info.mid;
+      roles.clue.push(c);
+      roles.problem.push(mid);
+      nudgeRoles.clue.push(c);
+      nudgeRoles.focus.push(mid);
+      const sideLabel = info.side === 1 ? 'Inside' : 'Outside';
+      const df = info.diagFaces || [];
+      // Outline the already-shaded diagonal squares without a yellow focus fill that obscures their color
+      faces = {
+        in: info.side === 1 ? df : [],
+        out: info.side === 0 ? df : [],
+        clue: [],
+        focus: [],
+        anchored: true,
+      };
+      const place = (f) => (f === info.EXT ? 'outside the board' : faceName(P, f));
+      const pairStr = `${place(info.fA)} and ${place(info.fB)}`;
+      nudge = `Look at the black circle at ${cellName(P, c)} and the shading around ${cellName(P, mid)}.`;
+      const tail = targets.segOn.length
+        ? `it must go two cells ${DIR_WORD[info.dir]}`
+        : `cross out ${joinList(targets.segOff.map((x) => edgeName(P, x)))}`;
+      text = `Diagonally opposite squares around ${cellName(P, mid)} (${pairStr}) are both ${sideLabel}, so the loop cannot pass straight through ${cellName(P, mid)} (a straight line separates opposite diagonals onto opposite sides). Therefore the black circle at ${cellName(P, c)} cannot go ${DIR_WORD[info.blockedDir]} — ${tail}.`;
+      break;
+    }
+    case 'blackBothTurnsFail': {
+      const c = info.cell;
+      roles.clue.push(c);
+      nudgeRoles.clue.push(c);
+      const b1 = describeContradiction(P, info.broke1, null);
+      const b2 = describeContradiction(P, info.broke2, null);
+      roles.problem.push(...(b1.cells || []), ...(b2.cells || []));
+      if (b1.outsideCells) roles.clue.push(...b1.outsideCells);
+      if (b2.outsideCells) roles.clue.push(...b2.outsideCells);
+      const dWord = DIR_WORD[info.blockedDir];
+      nudge = `Look at the black circle at ${cellName(P, c)}.`;
+      const tail = targets.segOn.length
+        ? `it must go two cells ${DIR_WORD[info.dir]}`
+        : `cross out ${joinList(targets.segOff.map((x) => edgeName(P, x)))}`;
+      text = `Imagine the black circle at ${cellName(P, c)} goes ${dWord}: then going ${DIR_WORD[info.pDir1]} fails (${b1.text}), and going ${DIR_WORD[info.pDir2]} fails (${b2.text}). So ${cellName(P, c)} cannot go ${dWord} — ${tail}.`;
+      break;
+    }
     case 'chokepoint':
     case 'chokepointArea': {
       const [a, b] = edgeCells(P, info.edge);
@@ -873,11 +983,35 @@ export function explainStep(P, step, st = null) {
       roles.area.push(...(info.area || []));
       nudgeRoles.focus.push(a, b);
       nudgeRoles.area.push(...(info.area || []));
-      nudge = `Look at ${edgeName(P, info.edge)} and the highlighted area — check how the loop stays connected in and out of it.`;
+      if (info.trapEnds && info.trapEnds.length) {
+        roles.path.push(...info.trapEnds);
+        nudgeRoles.path.push(...info.trapEnds);
+      }
       if (info.cut !== undefined && info.cut >= 0) roles.problem.push(info.cut);
-      text = info.kind === 'disconnected'
-        ? `Without ${edgeName(P, info.edge)}, loop cells in the highlighted area would be completely cut off from the rest of the loop, so ${edgeName(P, info.edge)} must be drawn.`
-        : `Without ${edgeName(P, info.edge)}, ${cellName(P, info.cut)} would be the only cell connecting the highlighted area to the rest of the loop (a single loop cannot pass through it twice), so ${edgeName(P, info.edge)} must be drawn.`;
+      const act = info.hyp === E_ON ? `Drawing ${edgeName(P, info.edge)}` : `Without ${edgeName(P, info.edge)},`;
+      const res = info.hyp === E_ON ? `cross out ${edgeName(P, info.edge)}` : `draw ${edgeName(P, info.edge)}`;
+      nudge = `Look at ${edgeName(P, info.edge)} and the highlighted area.`;
+      if (info.trapKind === 'samePathCut' && info.trapEnds && info.trapEnds.length === 1) {
+        const endNm = cellName(P, info.trapEnds[0]);
+        const cutNm = cellName(P, info.cut);
+        text = info.hyp === E_ON
+          ? `Drawing ${edgeName(P, info.edge)} traps open end ${endNm} behind ${cutNm} — the other end of its own path — forcing a mini-loop. So ${res}.`
+          : `Without ${edgeName(P, info.edge)}, open end ${endNm} would be trapped behind ${cutNm} — the other end of its own path — forcing a mini-loop. So ${res}.`;
+      } else if (info.trapKind === 'samePathTwoEnds' && info.trapEnds && info.trapEnds.length === 2) {
+        const e1 = cellName(P, info.trapEnds[0]), e2 = cellName(P, info.trapEnds[1]);
+        const cutNm = cellName(P, info.cut);
+        text = info.hyp === E_ON
+          ? `Drawing ${edgeName(P, info.edge)} traps both ends of the same path (${e1} and ${e2}) behind ${cutNm}, forcing a mini-loop. So ${res}.`
+          : `Without ${edgeName(P, info.edge)}, both ends of the same path (${e1} and ${e2}) would be trapped behind ${cutNm}, forcing a mini-loop. So ${res}.`;
+      } else if (info.kind === 'disconnected') {
+        text = info.hyp === E_ON
+          ? `Drawing ${edgeName(P, info.edge)} seals off the highlighted area with no exits left to connect to the rest of the loop, so ${res}.`
+          : `Without ${edgeName(P, info.edge)}, the highlighted area would be sealed off with no exits left to connect to the rest of the loop, so ${res}.`;
+      } else {
+        text = info.hyp === E_ON
+          ? `${act} leaves the highlighted area touching the rest of the board only at ${cellName(P, info.cut)} — not enough exits for a single loop to enter and leave, so its segments can't connect to the rest of the loop (${res}).`
+          : `${act} the highlighted area would only touch the rest of the board at ${cellName(P, info.cut)} — not enough exits for a single loop to enter and leave, so ${res}.`;
+      }
       break;
     }
     case 'checkerPocket':
@@ -1005,6 +1139,8 @@ export function explainStep(P, step, st = null) {
     case 'imagineTrace':
     case 'imagineChain': {
       const isGray = info.grayCell !== undefined && info.grayCell >= 0;
+      const rawSteps = info.steps || [];
+      let startStep = 0;
       let hypStr, verdict;
       if (isGray) {
         roles.clue.push(info.grayCell);
@@ -1014,11 +1150,105 @@ export function explainStep(P, step, st = null) {
         verdict = `label ${cellName(P, info.grayCell)} as a ${info.deduce === WHITE ? 'white' : 'black'} circle`;
       } else {
         const [a, b] = edgeCells(P, info.edge);
-        roles.focus.push(a, b);
-        nudgeRoles.focus.push(a, b);
-        nudge = `Look at ${edgeName(P, info.edge)} — try imagining a segment there (or crossing it out) and follow the forced moves.`;
-        hypStr = info.hyp === E_ON ? `a segment at ${edgeName(P, info.edge)}` : `no segment at ${edgeName(P, info.edge)}`;
-        verdict = info.deduce === E_ON ? `draw ${edgeName(P, info.edge)}` : `cross out ${edgeName(P, info.edge)}`;
+        const s0 = rawSteps[0];
+        let atomicFolded = false;
+        const clueOf = st ? (st.clue || P.clue) : P.clue;
+        const offListStr = targets.segOff.length
+          ? `cross out ${joinList(targets.segOff.map((x) => edgeName(P, x)))}`
+          : `cross out ${edgeName(P, info.edge)}`;
+        if (s0 && s0.rule === 'blackExtend' && info.hyp === E_ON && s0.info && P.ed[s0.info.cell * 4 + s0.info.dir] === info.edge) {
+          const bc = s0.info.cell;
+          const d = s0.info.dir;
+          const dw = DIR_WORD[d];
+          const isStillGray = clueOf[bc] === GRAY;
+          const oppE = P.ed[bc * 4 + (d ^ 2)];
+          const p1E = P.ed[bc * 4 + ((d + 1) & 3)];
+          const p2E = P.ed[bc * 4 + ((d + 3) & 3)];
+          const grayForcedBlackDir = isStillGray && st
+            && (oppE < 0 || st.e[oppE] === E_OFF)
+            && ((p1E >= 0 && st.e[p1E] === E_ON) || (p2E >= 0 && st.e[p2E] === E_ON));
+          atomicFolded = true;
+          roles.clue.push(bc);
+          nudgeRoles.clue.push(bc);
+          nudge = `Look at the ${isStillGray ? 'gray' : 'black'} circle at ${cellName(P, bc)}.`;
+          if (grayForcedBlackDir) {
+            hypStr = `the gray circle at ${cellName(P, bc)} is black (so it must go two cells ${dw})`;
+            verdict = `the gray circle at ${cellName(P, bc)} cannot be black (${offListStr})`;
+          } else if (isStillGray) {
+            hypStr = `the gray circle at ${cellName(P, bc)} turns ${dw} (making it black)`;
+            verdict = `the gray circle at ${cellName(P, bc)} cannot turn ${dw} (${offListStr})`;
+          } else {
+            hypStr = `the black circle at ${cellName(P, bc)} goes ${dw}`;
+            verdict = `the black circle at ${cellName(P, bc)} cannot go ${dw} (${offListStr})`;
+          }
+          startStep = 1;
+        } else if (s0 && s0.rule === 'blackWall' && info.hyp === E_OFF && s0.info && P.ed[s0.info.cell * 4 + s0.info.blockedDir] === info.edge) {
+          const bc = s0.info.cell;
+          const dw = DIR_WORD[s0.info.dir];
+          const bdw = DIR_WORD[s0.info.blockedDir];
+          const isStillGray = clueOf[bc] === GRAY;
+          atomicFolded = true;
+          roles.clue.push(bc);
+          nudgeRoles.clue.push(bc);
+          nudge = `Look at the ${isStillGray ? 'gray' : 'black'} circle at ${cellName(P, bc)}.`;
+          hypStr = isStillGray
+            ? `the gray circle at ${cellName(P, bc)} goes ${dw}`
+            : `the black circle at ${cellName(P, bc)} goes ${dw}`;
+          verdict = `the ${isStillGray ? 'gray' : 'black'} circle at ${cellName(P, bc)} must go ${bdw} instead (draw ${edgeName(P, info.edge)})`;
+          startStep = 1;
+        } else if (s0 && s0.rule === 'whiteStraight' && s0.info && (s0.info.cell === a || s0.info.cell === b)) {
+          const wc = s0.info.cell;
+          const axis = s0.info.axis === 'v' ? 'vertically' : 'horizontally';
+          const oppAxis = s0.info.axis === 'v' ? 'horizontally' : 'vertically';
+          const isStillGray = clueOf[wc] === GRAY;
+          atomicFolded = true;
+          roles.clue.push(wc);
+          nudgeRoles.clue.push(wc);
+          nudge = `Look at the ${isStillGray ? 'gray' : 'white'} circle at ${cellName(P, wc)}.`;
+          hypStr = isStillGray
+            ? `the gray circle at ${cellName(P, wc)} goes straight ${axis} (making it white)`
+            : `the white circle at ${cellName(P, wc)} goes ${axis}`;
+          verdict = isStillGray
+            ? `the gray circle at ${cellName(P, wc)} cannot go straight ${axis} (${info.deduce === E_ON ? `draw ${edgeName(P, info.edge)}` : offListStr})`
+            : `the white circle at ${cellName(P, wc)} must go ${oppAxis} (${info.deduce === E_ON ? `draw ${edgeName(P, info.edge)}` : offListStr})`;
+          startStep = 1;
+        } else if (s0 && s0.rule === 'midSymExtend' && info.hyp === E_ON && P.hasMidloop && s0.info && s0.info.midIdx !== undefined) {
+          const m = P.midloop[s0.info.midIdx];
+          const cols = P.cols;
+          const horiz = ((a / cols) | 0) === ((b / cols) | 0);
+          const sameLine = m && ((s0.info.axis === 1 && horiz && ((a / cols) | 0) === ((m.a / cols) | 0))
+            || (s0.info.axis === 0 && !horiz && (a % cols) === (m.a % cols)));
+          if (sameLine) {
+            atomicFolded = true;
+            const dotStr = m.dir === 'C' ? cellName(P, m.cell) : `${cellName(P, m.a)}–${cellName(P, m.b)}`;
+            if (m.dir === 'C') { roles.clue.push(m.cell); nudgeRoles.clue.push(m.cell); }
+            else { roles.clue.push(m.a, m.b); nudgeRoles.clue.push(m.a, m.b); }
+            nudge = `Look at the Mid-loop dot at ${dotStr}.`;
+            hypStr = `the Mid-loop dot at ${dotStr} extends one step further on both sides`;
+            verdict = `the Mid-loop dot at ${dotStr} cannot extend further (${offListStr})`;
+            startStep = 1;
+          }
+        } else if (s0 && s0.rule === 'slitherCount' && info.hyp === E_OFF && P.hasSlither && s0.info && s0.info.n === 3 && s0.info.mode === 'fill' && s0.info.face >= 0) {
+          const sf = s0.info.face;
+          const f4 = sf * 4;
+          let sideDir = -1;
+          for (let d = 0; d < 4; d++) if (P.faceEdges[f4 + d] === info.edge) { sideDir = d; break; }
+          if (sideDir >= 0) {
+            atomicFolded = true;
+            faces = { in: [], out: [], clue: [sf], focus: [], anchored: false };
+            nudge = `Look at the 3 square at ${faceName(P, sf)}.`;
+            hypStr = `the unused side of the 3 at ${faceName(P, sf)} is its ${EDGE_WORD[sideDir]} side (${edgeName(P, info.edge)})`;
+            verdict = `the 3 at ${faceName(P, sf)} must use its ${EDGE_WORD[sideDir]} side (draw ${edgeName(P, info.edge)})`;
+            startStep = 1;
+          }
+        }
+        if (!atomicFolded) {
+          roles.focus.push(a, b);
+          nudgeRoles.focus.push(a, b);
+          nudge = `Look at ${edgeName(P, info.edge)} — try imagining a segment there (or crossing it out) and follow the forced moves.`;
+          hypStr = info.hyp === E_ON ? `a segment at ${edgeName(P, info.edge)}` : `no segment at ${edgeName(P, info.edge)}`;
+          verdict = info.deduce === E_ON ? `draw ${edgeName(P, info.edge)}` : offListStr;
+        }
       }
       let finalState = null;
       if (st) {
@@ -1030,14 +1260,59 @@ export function explainStep(P, step, st = null) {
           if (rep.state.e[x] === E_ON && st.e[x] !== E_ON && x !== info.edge) chain.push(x);
         }
       }
-      const clauses = (info.steps || []).map((s) => describeChainStep(P, s));
+      const clauses = [];
+      const tailSteps = rawSteps.slice(startStep);
+      for (let i = 0; i < tailSteps.length; ) {
+        const s = tailSteps[i];
+        if (s.rule === 'forcedExits' && i + 1 < tailSteps.length && tailSteps[i + 1].rule === 'forcedExits') {
+          let j = i + 1;
+          while (j < tailSteps.length && tailSteps[j].rule === 'forcedExits') j++;
+          const run = tailSteps.slice(i, j);
+          // A connected channel requires each next forcedExits vertex to be an actual endpoint of the previous drawn edge
+          let connected = true;
+          for (let k = 1; k < run.length; k++) {
+            const prevSegs = run[k - 1].sets.filter(([kind, , v]) => kind === 'e' && v === E_ON).map(([, x]) => edgeCells(P, x)).flat();
+            const curCell = run[k].info.cell;
+            if (!prevSegs.includes(curCell)) { connected = false; break; }
+          }
+          if (connected) {
+            const firstCell = cellName(P, run[0].info.cell);
+            const lastSegs = run[run.length - 1].sets.filter(([kind, , v]) => kind === 'e' && v === E_ON).map(([, x]) => edgeCells(P, x));
+            const lastCell = run[run.length - 1].info.cell;
+            const farEnd = lastSegs.length === 1
+              ? cellName(P, lastSegs[0][0] === lastCell ? lastSegs[0][1] : lastSegs[0][0])
+              : cellName(P, lastCell);
+            clauses.push(`the forced channel from ${firstCell} runs to ${farEnd}`);
+          } else {
+            for (const stItem of run) clauses.push(describeChainStep(P, stItem));
+          }
+          i = j;
+        } else if (s.rule === 'deadEnd' && i + 1 < tailSteps.length && tailSteps[i + 1].rule === 'deadEnd') {
+          let j = i + 1;
+          while (j < tailSteps.length && tailSteps[j].rule === 'deadEnd') j++;
+          const cells = tailSteps.slice(i, j).map((stItem) => cellName(P, stItem.info.cell));
+          clauses.push(`${joinList(cells)} become dead ends`);
+          i = j;
+        } else {
+          clauses.push(describeChainStep(P, s));
+          i++;
+        }
+      }
       const end = describeContradiction(P, info.broke, finalState);
-      roles.problem.push(...end.cells);
-      roles.area.push(...end.area);
-      if (end.face !== undefined && end.face >= 0) faces = { in: [], out: [], clue: [], focus: [], problem: [end.face] };
+      if (end.extraChain && end.extraChain.length) {
+        for (const x of end.extraChain) if (!chain.includes(x)) chain.push(x);
+      }
+      roles.problem.push(...(end.cells || []));
+      if (end.outsideCells) roles.clue.push(...end.outsideCells);
+      if (end.pathCells) roles.path.push(...end.pathCells);
+      roles.area.push(...(end.area || []));
+      if (end.face !== undefined && end.face >= 0) {
+        if (faces) faces = { ...faces, problem: [...(faces.problem || []), end.face] };
+        else faces = { in: [], out: [], clue: [], focus: [], problem: [end.face] };
+      }
       const chainText = clauses.length
         ? `: then ${clauses.join('; then ')}; and finally ${end.text}.`
-        : `: immediately ${end.text}.`;
+        : `: ${end.text}.`;
       text = `Imagine ${hypStr}${chainText} So ${verdict}.`;
       break;
     }

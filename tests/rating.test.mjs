@@ -610,7 +610,7 @@ test('named Medium/Hard pattern rules fire cleanly and respect negative/boundary
   // 14. nextSteps(..., without) filtering one imagine tier still finds costlier allowed imagine tiers
   const exp12 = parseCsv(fs.readFileSync(path.join(root, 'data', 'masyu-12x12-expert.csv'), 'utf8'));
   const withoutLocal = RULES
-    .filter((r) => r.id !== 'imagineTrace' && r.id !== 'imagineChain' && r.weight >= 28 && r.weight <= 54)
+    .filter((r) => r.id !== 'imagineTrace' && r.id !== 'imagineChain' && r.weight >= 28 && r.weight <= 74)
     .map((r) => r.id)
     .concat(['tryEdge']);
   let sawFiltered = false;

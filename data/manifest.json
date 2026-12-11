@@ -626,7 +626,7 @@
       "name": "12×12 Expert",
       "label": "Expert",
       "file": "data/masyu-12x12-expert.csv",
-      "count": 510,
+      "count": 509,
       "group": "Masyu",
       "sub": "Classic",
       "sub2": "12×12",
@@ -670,7 +670,7 @@
       "name": "16×16 Expert",
       "label": "Expert",
       "file": "data/masyu-16x16-expert.csv",
-      "count": 510,
+      "count": 509,
       "group": "Masyu",
       "sub": "Classic",
       "sub2": "16×16",
@@ -769,7 +769,7 @@
       "name": "Gray circles",
       "label": "🔘 Gray circles (8×8)",
       "file": "data/masyu-gray.csv",
-      "count": 520,
+      "count": 519,
       "group": "Masyu",
       "sub": "Bonus",
       "blurb": "Gray circles mixed with white and black — deduce which color each gray circle is (tap to label)."
@@ -1075,7 +1075,7 @@
       "name": "Swiss cheese (10×10)",
       "label": "🧀 Swiss cheese (10×10)",
       "file": "data/masyu-swiss-10x10.csv",
-      "count": 510,
+      "count": 509,
       "group": "Masyu",
       "sub": "Bonus",
       "blurb": "Compact 10×10 boards with 3–5 interior cutout holes across all four difficulties, plus Expert+."
@@ -1095,7 +1095,7 @@
       "name": "All black",
       "label": "⚫ All black (10×10)",
       "file": "data/masyu-black.csv",
-      "count": 517,
+      "count": 514,
       "group": "Masyu",
       "sub": "Bonus",
       "blurb": "Every circle is black — sharp corners and long legs."
@@ -1135,7 +1135,7 @@
       "name": "Patterns",
       "label": "💠 Patterns (9×9 – 13×13)",
       "file": "data/masyu-patterns.csv",
-      "count": 318,
+      "count": 321,
       "group": "Masyu",
       "sub": "Bonus",
       "blurb": "Bold shapes & repeating wallpapers — lattice, pillars, hourglass, spiral, brickwork, herringbone, and more."
@@ -2670,7 +2670,7 @@
       "label": "Armory",
       "group": "Hidden",
       "file": "data/armory.csv",
-      "count": 66,
+      "count": 75,
       "hidden": true
     }
   ]

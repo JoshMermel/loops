@@ -8,12 +8,14 @@ import {
   WHITE, BLACK, GRAY, UNKNOWN, OFF, LOOP, E_UNKNOWN, E_ON, E_OFF,
   initialState, cloneState, isSolved,
 } from './logic.js';
-import { bestImagine, easyContradiction, MEDIUM_MAX, HARD_MAX } from './imagine.js';
+import { bestImagine, easyContradiction, isFoldedAtomicStep0, MEDIUM_MAX, HARD_MAX } from './imagine.js';
 import {
   onCount, availCount, applySets, onComponents, openEndGroups,
-  oddOpenEnds, checkerImbalance, chokepointCheck, markUnknownBridges, areaContradiction,
+  oddOpenEnds, checkerImbalance, chokepointCheck, classifyCutTrap, markUnknownBridges, areaContradiction,
 } from './topology.js';
-import { findFaceShade, findFaceClue, findFaceSlither, findShadeConnect, findShadeConnectClue } from './faceparity.js';
+import {
+  findFaceShade, findFaceClue, findFaceSlither, findShadeConnect, findShadeConnectClue, findBlackStraightShade,
+} from './faceparity.js';
 import { detectSymmetries, findSymmetry } from './symmetry.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 import { hybridRulesFor } from './variants/hybrids.js';
@@ -795,6 +797,74 @@ function findBlackMustVisitReach(P, st) {
  * A black circle at one end of an open path cannot extend two cells straight into the other end
  * of that same path while other loop cells lie outside (closing the loop early).
  */
+function findMidNoEarlyClose(P, st, opts) {
+  if (!P.hasMidloop) return [];
+  const { find, size, loopCount, cycleRoot } = onComponents(P, st, opts);
+  if (cycleRoot >= 0) return [];
+  const { ed, nb } = P;
+  const e = st.e;
+  const out = [];
+  for (let k = 0; k < P.midloop.length; k++) {
+    const m = P.midloop[k];
+    let axis = -1;
+    if (m.dir === 'H') {
+      if (e[m.edge] !== E_ON) continue;
+      axis = 1;
+    } else if (m.dir === 'V') {
+      if (e[m.edge] !== E_ON) continue;
+      axis = 0;
+    } else {
+      const i4 = m.cell * 4;
+      const vOn = (ed[i4] >= 0 && e[ed[i4]] === E_ON) && (ed[i4 + 2] >= 0 && e[ed[i4 + 2]] === E_ON);
+      const hOn = (ed[i4 + 1] >= 0 && e[ed[i4 + 1]] === E_ON) && (ed[i4 + 3] >= 0 && e[ed[i4 + 3]] === E_ON);
+      if (vOn) axis = 0;
+      else if (hOn) axis = 1;
+      else continue;
+    }
+    const dNeg = axis === 0 ? 0 : 3;
+    const dPos = axis === 0 ? 2 : 1;
+    let lenN = 0, endN = m.a;
+    while (true) {
+      const x = ed[endN * 4 + dNeg];
+      if (x < 0 || e[x] !== E_ON) break;
+      lenN++;
+      endN = nb[endN * 4 + dNeg];
+    }
+    let lenP = 0, endP = m.b;
+    while (true) {
+      const x = ed[endP * 4 + dPos];
+      if (x < 0 || e[x] !== E_ON) break;
+      lenP++;
+      endP = nb[endP * 4 + dPos];
+    }
+    if (lenN !== lenP) continue;
+    if (onCount(P, st, endN) !== 1 || onCount(P, st, endP) !== 1) continue;
+    const eNeg = ed[endN * 4 + dNeg], ePos = ed[endP * 4 + dPos];
+    if (eNeg < 0 || ePos < 0 || e[eNeg] !== E_UNKNOWN || e[ePos] !== E_UNKNOWN) continue;
+    const nNeg = nb[endN * 4 + dNeg], nPos = nb[endP * 4 + dPos];
+    if (st.cell[nNeg] === OFF || st.cell[nPos] === OFF) continue;
+    const onN = onCount(P, st, nNeg), onP = onCount(P, st, nPos);
+    if (onN > 1 || onP > 1) continue;
+    const rm = find(endN);
+    let covered = -1;
+    if (nNeg === nPos && onN === 0) {
+      covered = size[rm] + (st.cell[nNeg] === LOOP ? 1 : 0);
+    } else if (onN === 1 && onP === 1 && find(nNeg) === find(nPos) && find(nNeg) !== rm) {
+      covered = size[rm] + size[find(nNeg)];
+    } else {
+      continue;
+    }
+    const edges = [eNeg, ePos];
+    const unsat = covered < loopCount ? null : unsatisfiedOnCloseEdges(P, st, edges);
+    if (covered >= loopCount && !unsat) continue;
+    out.push({
+      sets: [['e', eNeg, E_OFF], ['e', ePos, E_OFF]],
+      info: { dotIdx: k, edges, ...(unsat || {}) },
+    });
+  }
+  return out;
+}
+
 function findBlackNoEarlyClose(P, st, opts) {
   const blacks = blacksOf(P, st);
   if (!blacks.length) return [];
@@ -1041,7 +1111,7 @@ function findTwoEndsJoin(P, st, opts) {
 }
 
 function computeAllChokepoints(P, st) {
-  const { N, numEdges, edgeA, edgeB } = P;
+  const { N, numEdges, ed, edgeA, edgeB } = P;
   const out = [];
   const onc = new Int8Array(N);
   const isLoop = new Uint8Array(N);
@@ -1050,26 +1120,67 @@ function computeAllChokepoints(P, st) {
   let firstLoop = -1, totalLoops = 0;
   for (let i = 0; i < N; i++) {
     const s = st.cell[i];
-    if (s === LOOP) { if (firstLoop < 0) firstLoop = i; totalLoops++; isLoop[i] = 1; }
+    if (s === LOOP || onc[i] > 0) { if (firstLoop < 0) firstLoop = i; totalLoops++; isLoop[i] = 1; }
     canOpen[i] = (s !== OFF && onc[i] < 2) ? 1 : 0;
   }
   if (totalLoops < 2) return out;
   const precomp = { isLoop, canOpen, firstLoop, totalLoops };
   if (chokepointCheck(P, st, true, precomp)) return out;
   const s2 = cloneState(st);
+  for (let i = 0; i < N; i++) if (onc[i] > 0 && s2.cell[i] !== OFF) s2.cell[i] = LOOP;
+  if (chokepointCheck(P, s2, true)) return out;
+  const savedEdges = [];
   for (let x = 0; x < numEdges; x++) {
     if (st.e[x] !== E_UNKNOWN) continue;
     const a = edgeA[x];
     if (a < 0) continue;
     const b = edgeB[x];
     if (!canOpen[a] || !canOpen[b]) continue;
+    // 1. Test E_OFF (removing this edge disconnects or creates a cut-vertex chokepoint)
     s2.e[x] = E_OFF;
-    const hit = chokepointCheck(P, s2, true, precomp);
-    if (hit) {
+    const hitOff = chokepointCheck(P, s2, true, precomp);
+    if (hitOff) {
       const ck = chokepointCheck(P, s2, false, precomp);
-      if (ck) out.push({ sets: [['e', x, E_ON]], info: { edge: x, kind: ck.kind, cut: ck.cut, area: ck.area } });
+      if (ck) {
+        const trap = classifyCutTrap(P, s2, ck);
+        out.push({ sets: [['e', x, E_ON]], info: { edge: x, hyp: E_OFF, kind: ck.kind, cut: ck.cut, area: ck.area, ...(trap || {}) } });
+      }
     }
     s2.e[x] = E_UNKNOWN;
+
+    // 2. Test E_ON (drawing this edge seals a degree-2 wall or marks a trapped pocket LOOP)
+    if (onc[a] === 1 || onc[b] === 1) {
+      const ca = s2.cell[a], cb = s2.cell[b];
+      s2.e[x] = E_ON;
+      s2.cell[a] = LOOP;
+      s2.cell[b] = LOOP;
+      savedEdges.length = 0;
+      if (onc[a] === 1) {
+        const a4 = a * 4;
+        for (let d = 0; d < 4; d++) {
+          const ex = ed[a4 + d];
+          if (ex >= 0 && s2.e[ex] === E_UNKNOWN) { s2.e[ex] = E_OFF; savedEdges.push(ex); }
+        }
+      }
+      if (onc[b] === 1) {
+        const b4 = b * 4;
+        for (let d = 0; d < 4; d++) {
+          const ex = ed[b4 + d];
+          if (ex >= 0 && s2.e[ex] === E_UNKNOWN) { s2.e[ex] = E_OFF; savedEdges.push(ex); }
+        }
+      }
+      if (!easyContradiction(P, s2) && chokepointCheck(P, s2, true)) {
+        const ck = chokepointCheck(P, s2, false);
+        if (ck) {
+          const trap = classifyCutTrap(P, s2, ck);
+          out.push({ sets: [['e', x, E_OFF]], info: { edge: x, hyp: E_ON, kind: ck.kind, cut: ck.cut, area: ck.area, ...(trap || {}) } });
+        }
+      }
+      for (let k = 0; k < savedEdges.length; k++) s2.e[savedEdges[k]] = E_UNKNOWN;
+      s2.e[x] = E_UNKNOWN;
+      s2.cell[a] = ca;
+      s2.cell[b] = cb;
+    }
   }
   out.sort((p, q) => p.info.area.length - q.info.area.length);
   return out;
@@ -1381,6 +1492,103 @@ function findCrossingParity(P, st) {
   return out;
 }
 
+/**
+ * Named Hard Masyu rule (`blackBothTurnsFail`):
+ * Centered purely on a single black circle `b`: if extending 2 cells in direction `d` leaves BOTH
+ * perpendicular 2-cell turn options (`(d+1)&3` and `(d+3)&3`) immediately breaking a local rule
+ * (e.g. stranding a neighbor cell, breaking a circle, or closing the loop early), then `b` cannot
+ * go in direction `d` and must extend 2 cells in the opposite direction `d^2`.
+ */
+function findBlackBothTurnsFail(P, st) {
+  const { ed, ed2, nb, step2 } = P;
+  const blacks = blacksOf(P, st);
+  if (!blacks.length) return [];
+  const out = [];
+
+  const applyBlackLeg = (s, b, dir) => {
+    const x1 = ed[b * 4 + dir], x2 = ed2[b * 4 + dir];
+    const n1 = nb[b * 4 + dir], n2 = step2[b * 4 + dir];
+    if (x1 < 0 || x2 < 0 || n1 < 0 || n2 < 0) return false;
+    if (s.e[x1] === E_OFF || s.e[x2] === E_OFF || s.cell[n1] === OFF || s.cell[n2] === OFF) return false;
+    s.e[x1] = E_ON; s.e[x2] = E_ON;
+    s.cell[b] = LOOP; s.cell[n1] = LOOP; s.cell[n2] = LOOP;
+    const opp = ed[b * 4 + (dir ^ 2)];
+    if (opp >= 0) {
+      if (s.e[opp] === E_ON) return false;
+      s.e[opp] = E_OFF;
+    }
+    const p1 = ed[n1 * 4 + ((dir + 1) & 3)], p2 = ed[n1 * 4 + ((dir + 3) & 3)];
+    if ((p1 >= 0 && s.e[p1] === E_ON) || (p2 >= 0 && s.e[p2] === E_ON)) return false;
+    if (p1 >= 0 && s.e[p1] === E_UNKNOWN) s.e[p1] = E_OFF;
+    if (p2 >= 0 && s.e[p2] === E_UNKNOWN) s.e[p2] = E_OFF;
+    // Also mark any newly degree-2 endpoints' remaining unknown edges OFF
+    for (const u of [b, n1, n2]) {
+      if (onCount(P, s, u) > 2) return false;
+      if (onCount(P, s, u) === 2) {
+        const u4 = u * 4;
+        for (let dd = 0; dd < 4; dd++) {
+          const ex = ed[u4 + dd];
+          if (ex >= 0 && s.e[ex] === E_UNKNOWN) s.e[ex] = E_OFF;
+        }
+      }
+    }
+    return true;
+  };
+
+  for (let bi = 0; bi < blacks.length; bi++) {
+    const b = blacks[bi];
+    for (let d = 0; d < 4; d++) {
+      const x1 = ed[b * 4 + d], x2 = ed2[b * 4 + d];
+      if (x1 < 0 || x2 < 0 || st.e[x1] !== E_UNKNOWN || st.e[x2] === E_OFF) continue;
+      const opp1 = ed[b * 4 + (d ^ 2)], opp2 = ed2[b * 4 + (d ^ 2)];
+      if (opp1 < 0 || opp2 < 0) continue;
+      const pDir1 = (d + 1) & 3, pDir2 = (d + 3) & 3;
+      // Both perpendicular directions must currently be open (neither already forced)
+      const pe1 = ed[b * 4 + pDir1], pe2 = ed[b * 4 + pDir2];
+      if (pe1 < 0 || pe2 < 0 || st.e[pe1] !== E_UNKNOWN || st.e[pe2] !== E_UNKNOWN) continue;
+
+      const sBase = cloneState(st);
+      if (!applyBlackLeg(sBase, b, d) || easyContradiction(P, sBase)) continue;
+
+      const testTurn = (pDir) => {
+        const sT = cloneState(sBase);
+        if (!applyBlackLeg(sT, b, pDir)) return { kind: 'blocked' };
+        return easyContradiction(P, sT);
+      };
+      const c1 = testTurn(pDir1);
+      if (!c1) continue;
+      const c2 = testTurn(pDir2);
+      if (!c2) continue;
+
+      // Ensure at least one turn was NOT already broken without direction `d` (genuine interaction with `d`)
+      const testSolo = (pDir) => {
+        const sS = cloneState(st);
+        if (!applyBlackLeg(sS, b, pDir)) return { kind: 'blocked' };
+        return easyContradiction(P, sS);
+      };
+      if (testSolo(pDir1) || testSolo(pDir2)) continue;
+
+      const sets = [['e', x1, E_OFF]];
+      if (st.e[opp1] === E_UNKNOWN) sets.push(['e', opp1, E_ON]);
+      if (st.e[opp2] === E_UNKNOWN) sets.push(['e', opp2, E_ON]);
+      out.push({
+        sets,
+        info: {
+          cell: b,
+          blockedDir: d,
+          dir: d ^ 2,
+          legEdges: [x1, x2],
+          pDir1,
+          pDir2,
+          broke1: c1,
+          broke2: c2,
+        },
+      });
+    }
+  }
+  return out;
+}
+
 function findTryEdge(P, st, { upto }) {
   // Prefer edges touching LOOP cells or nonzero Slitherlink faces first, then fall back to remaining edges
   const primary = [];
@@ -1441,13 +1649,32 @@ const extraTrial = (P, st, f) => (f.info.steps || 0) * 2;
 
 function imagineFind(P, st) {
   const f = bestImagine(P, st);
-  return f ? [imagineFiring(f)] : [];
+  return f ? [imagineFiring(f, P, st)] : [];
 }
 
-function imagineFiring(f) {
+function imagineFiring(f, P = null, st = null) {
   const isGray = f.grayCell !== undefined && f.grayCell >= 0;
+  const sets = isGray ? [['g', f.grayCell, f.deduce]] : [['e', f.edge, f.deduce]];
+  // When refuting an atomic symmetric hypothesis (whiteStraight or midSymExtend), also emit the symmetric partner X
+  // so both sides of the white circle / Mid-loop dot receive clean symmetric ghost X's.
+  if (!isGray && P && st && f.hyp === E_ON && f.deduce === E_OFF && f.steps && f.steps.length) {
+    const s0 = f.steps[0];
+    if (isFoldedAtomicStep0(P, f.edge, s0, -1)) {
+      if (s0.rule === 'whiteStraight' && s0.info) {
+        const wc = s0.info.cell;
+        const dirs = s0.info.axis === 'v' ? [0, 2] : [1, 3];
+        for (const d of dirs) {
+          const ex = P.ed[wc * 4 + d];
+          if (ex >= 0 && ex !== f.edge && st.e[ex] === E_UNKNOWN) sets.push(['e', ex, E_OFF]);
+        }
+      } else if (s0.rule === 'midSymExtend' && s0.sets && s0.sets.length === 1 && s0.sets[0][0] === 'e' && s0.sets[0][2] === E_ON) {
+        const partner = s0.sets[0][1];
+        if (partner >= 0 && partner !== f.edge && st.e[partner] === E_UNKNOWN) sets.push(['e', partner, E_OFF]);
+      }
+    }
+  }
   return {
-    sets: isGray ? [['g', f.grayCell, f.deduce]] : [['e', f.edge, f.deduce]],
+    sets,
     info: {
       edge: f.edge,
       ...(isGray ? { grayCell: f.grayCell } : {}),
@@ -1464,8 +1691,8 @@ function imagineFiring(f) {
   };
 }
 
-function imagineStep(f) {
-  return { rule: f.rule, tier: f.tier, weight: f.cost, firings: [imagineFiring(f)] };
+function imagineStep(f, P = null, st = null) {
+  return { rule: f.rule, tier: f.tier, weight: f.cost, firings: [imagineFiring(f, P, st)] };
 }
 
 function defRule(r) {
@@ -1517,6 +1744,7 @@ export const RULES = [
   defRule({ id: 'grayCommonEdge', tier: 'Medium', weight: 13, grayOnly: true, find: findGrayCommonEdge, label: 'an edge around a gray circle that is forced whether the circle turns out white or black is forced immediately' }),
   defRule({ id: 'whiteNoTurnAxis', tier: 'Medium', weight: 14, circleOnly: true, find: findWhiteNoTurnAxis, label: 'a white circle cannot use an axis whose two neighbors are both unable to turn' }),
   defRule({ id: 'blackNoEarlyClose', tier: 'Medium', weight: 14, circleOnly: true, find: findBlackNoEarlyClose, label: 'a black circle cannot extend two cells into the other end of its own path and close the loop early' }),
+  defRule({ id: 'midNoEarlyClose', tier: 'Medium', weight: 14, active: (P) => P.hasMidloop, find: findMidNoEarlyClose, label: 'a Mid-loop dot cannot extend symmetrically one step further on both sides if that would close a mini-loop' }),
   defRule({ id: 'blackBlockedTarget', tier: 'Medium', weight: 15, circleOnly: true, find: findBlackBlockedTarget, label: 'a black circle cannot extend toward a circle two cells away that cannot accept a straight segment' }),
   defRule({ id: 'blackTwoDiagWhites', tier: 'Medium', weight: 15, circleOnly: true, find: findBlackTwoDiagWhites, label: 'a black circle flanked by two diagonally adjacent white circles cannot extend between them' }),
   defRule({ id: 'blackWhiteNoTurn', tier: 'Medium', weight: 16, circleOnly: true, find: findBlackWhiteNoTurn, label: 'a black circle cannot extend into a white circle two cells away whose far side cannot turn' }),
@@ -1531,9 +1759,11 @@ export const RULES = [
   defRule({ id: 'corridorNoEarlyClose', tier: 'Hard', weight: 30, find: findCorridorNoEarlyClose, label: 'a forced multi-cell corridor joining the two ends of one path (or forming an isolated closed ring) would close the loop early' }),
   ...variantRulesFor('Hard'),
   defRule({ id: 'shadeConnect', tier: 'Hard', weight: 34, find: findShadeConnect, label: 'an Inside/Outside shading bottleneck or enclosed pocket cannot trap an Outside pocket away from the border or split Inside regions apart — any unshaded pocket cut off from the border must be Inside, and any pocket cut off from the loop’s interior must be Outside' }),
+  defRule({ id: 'blackStraightShade', tier: 'Hard', weight: 36, circleOnly: true, find: findBlackStraightShade, label: 'a loop cannot pass straight through a vertex flanked by two same-side diagonal squares, blocking a black circle from extending through it' }),
   defRule({ id: 'checkerParity', tier: 'Hard', weight: 36, fullBoardOnly: true, find: findChecker(false), label: 'checkerboard light/dark dot counts in a full-board region force its exit segments' }),
   defRule({ id: 'faceClue', tier: 'Hard', weight: 38, find: (P, st, o) => (!P.clueCells.length && P.hasSlither ? [] : findFaceClue(P, st, o)), extra: extraFaceClue, label: 'advanced inside/outside shading (white-circle or Mid-loop diagonals, black 3-to-1 corners, or relative coloring) shades a square Inside or Outside, or forces an edge' }),
   defRule({ id: 'shadeConnectClue', tier: 'Hard', weight: 40, find: findShadeConnectClue, label: 'advanced or relative Inside/Outside shading reveals a bottleneck square, doorway, or enclosed relative group — if one side of an unanchored group is cut off from the border or interior, the whole group anchors to Inside and Outside' }),
+  defRule({ id: 'blackBothTurnsFail', tier: 'Hard', weight: 42, circleOnly: true, find: findBlackBothTurnsFail, label: 'imagining a black circle extending one way leaves both perpendicular turns immediately breaking a rule, forcing it the opposite way' }),
   defRule({ id: 'faceSlither', tier: 'Hard', weight: 30, slitherOnly: true, find: findFaceSlither, extra: extraFaceClue, label: 'inside/outside shading around numbered Slitherlink squares (and circles on hybrids) — a 2 always has two Inside and two Outside neighbors, a 1 has three matching its own color and one opposite, and a 3 has three opposite and one matching — shades a square Inside or Outside, or forces an edge' }),
   defRule({ id: 'twoEndsJoin', tier: 'Hard', weight: 44, find: findTwoEndsJoin, label: 'a sealed area with just two open ends must connect them, so their far ends cannot join early' }),
   defRule({ id: 'chokepoint', tier: 'Hard', weight: 48, costly: true, find: findChokepoint(true), label: 'blocking this segment would cut off a small area or leave a single chokepoint cell' }),
@@ -1548,7 +1778,7 @@ export const RULES = [
 
   // Unified imagine rules (priced dynamically by cognitive load and slotted into HUMAN_ORDER by cost)
   defRule({ id: 'imagineLocal', tier: 'Medium', weight: MEDIUM_MAX, virtual: true, costly: true, find: imagineFind, label: 'imagine a segment on or off at a clue or open end: one local step immediately breaks a rule' }),
-  defRule({ id: 'imagineTrace', tier: 'Hard', weight: 54, virtual: true, costly: true, find: imagineFind, label: 'imagine a segment on or off and trace one single thread 2–3 steps ahead until something breaks' }),
+  defRule({ id: 'imagineTrace', tier: 'Hard', weight: 74, virtual: true, costly: true, find: imagineFind, label: 'imagine a segment on or off and trace one single thread 2–3 steps ahead until something breaks' }),
   defRule({ id: 'imagineChain', tier: 'Expert', weight: 90, virtual: true, costly: true, find: imagineFind, label: 'imagine a segment on or off and follow a long, multi-front, or area-parity chain until something breaks' }),
 ];
 
@@ -1767,23 +1997,23 @@ export function nextSteps(P, st, bookkeeping = null, without = null, maxWeight =
     if (rule.costly || rule.lookahead) {
       const cap = Math.min(rule.weight <= HARD_MAX ? HARD_MAX + 1 : Infinity, maxWeight + 1);
       const f = imagined(cap);
-      if (f && f.cost < rule.weight) return imagineStep(f);
+      if (f && f.cost < rule.weight) return imagineStep(f, P, st);
     } else if (imagineAllowed(found) && found.cost < rule.weight) {
-      return imagineStep(found);
+      return imagineStep(found, P, st);
     }
     const firings = rule.find(P, st, { upto: FIRST_LOOKAHEAD, stepCache });
     if (firings.length) {
       if (rule.weight > IMAGINE_AFTER) {
         const ruleCost = rule.weight + (rule.extra ? rule.extra(P, st, firings[0]) : 0);
         const f = imagined(Math.min(ruleCost, maxWeight + 1));
-        if (f && f.cost < ruleCost) return imagineStep(f);
+        if (f && f.cost < ruleCost) return imagineStep(f, P, st);
       }
       return { rule: rule.id, tier: rule.tier, weight: rule.weight, firings };
     }
   }
   if (maxWeight <= IMAGINE_AFTER) return null;
   const f = imagined(maxWeight < Infinity ? maxWeight + 1 : Infinity);
-  return f ? imagineStep(f) : null;
+  return f ? imagineStep(f, P, st) : null;
 }
 
 export function nextStep(P, st, bookkeeping = null, without = null) {

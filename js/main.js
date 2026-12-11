@@ -500,7 +500,7 @@ function checkSoFar() {
   toast(formatCheckResult(checkMarksAgainstSolution(state.P, state.marks)));
 }
 
-const showHint = (meta, text, extraLine, usedRoles, faceLabels = null, clueLabel = null) => showHintToast({
+const showHint = (meta, text, extraLine, usedRoles, faceLabels = null, clueLabel = null, hasChain = false) => showHintToast({
   el: $('toast'),
   clearTimer: () => clearTimeout(toastTimer),
   meta,
@@ -510,6 +510,7 @@ const showHint = (meta, text, extraLine, usedRoles, faceLabels = null, clueLabel
   P: state.P,
   faceLabels,
   clueLabel,
+  hasChain,
 });
 
 const hintRunner = makeHintRunner({

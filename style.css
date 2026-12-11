@@ -46,7 +46,7 @@
   --hint-focus: rgba(244, 236, 156, 0.8);
   --hint-undecided: rgba(244, 236, 156, 0.4);
   --hint-clue: rgba(25, 118, 210, 0.26);
-  --hint-range: rgba(25, 118, 210, 0.13);
+  --hint-range: rgba(124, 58, 237, 0.18);
   --hint-path: rgba(122, 81, 149, 0.28);
   --hint-problem: #d55e00;
   --hint-ink: #8a6d00;
@@ -99,7 +99,7 @@
   --hint-focus: rgba(255, 213, 79, 0.35);
   --hint-undecided: rgba(255, 213, 79, 0.2);
   --hint-clue: rgba(100, 181, 246, 0.32);
-  --hint-range: rgba(100, 181, 246, 0.16);
+  --hint-range: rgba(167, 139, 250, 0.24);
   --hint-path: rgba(179, 157, 219, 0.35);
   --hint-problem: #ff8a50;
   --hint-ink: #ffd54f;
@@ -379,7 +379,20 @@ svg [hidden] { display: none; }
 .toast.hint .hint-meta { font-size: 0.75rem; opacity: 0.78; margin-bottom: 3px; font-family: ui-monospace, Menlo, monospace; }
 .toast.hint .hint-more { margin-top: 5px; font-size: 0.8rem; opacity: 0.82; }
 .hint-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: 0.75rem; opacity: 0.9; }
-.hint-legend .chip { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; border: 1px solid color-mix(in srgb, currentColor 40%, transparent); }
+.hint-legend .chip {
+  display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 4px; vertical-align: -2px;
+  background-color: var(--cell-bg);
+  background-image: linear-gradient(var(--chip-bg, transparent), var(--chip-bg, transparent));
+  border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+}
+.hint-legend .chip--problem {
+  background-color: var(--cell-bg);
+  background-image: repeating-linear-gradient(-45deg, var(--hint-problem) 0 1.8px, transparent 1.8px 4.5px);
+}
+.hint-legend .chip--chain {
+  width: 16px; height: 0; border: 0; border-top: 3px dashed var(--hint-problem);
+  background: none; vertical-align: 3px; border-radius: 0;
+}
 
 /* ---- Modals ---- */
 .modal-overlay {

@@ -130,23 +130,70 @@ test('following hints from an empty board solves every Beginner and Medium puzzl
 test('imagine explanation describes the chain of consequences, not just the verdict', () => {
   // Use real puzzles from data/armory.csv that genuinely fire imagine rules
   const armory = parseCsv(fs.readFileSync(path.join(root, 'data', 'armory.csv'), 'utf8'));
-  const examples = JSON.parse(fs.readFileSync(path.join(root, 'docs', 'examples', 'examples.json'), 'utf8'));
-  const imagineNames = new Set(examples.filter((e) => e.rule.startsWith('imagine')).map((e) => e.name));
+  const seenKinds = new Set();
   let checkedImagine = 0;
   for (const raw of armory) {
-    if (!raw.rules.startsWith('imagine') && !imagineNames.has(raw.name)) continue;
     const P = compile({ ...raw });
     const r = rate(P);
-    const imgStep = r.steps.find((s) => s.rule === 'imagineLocal' || s.rule === 'imagineTrace' || s.rule === 'imagineChain');
-    assert.ok(imgStep, `expected an imagine step on ${raw.name} (${raw.rules})`);
-    const exp = explainStep(P, imgStep);
-    assert.ok(exp.text.startsWith('Imagine '), `unexpected imagine text on ${raw.name}: ${exp.text}`);
-    assert.ok(exp.text.includes('So '), `missing verdict on ${raw.name}: ${exp.text}`);
-    assert.ok(exp.text.length > 40);
-    assert.ok(!/\b(faceShade|faceClue|whiteStraight|blackWall|forcedExits)\b/.test(exp.text), `leaked rule id: ${exp.text}`);
+    const imgSteps = r.steps.filter((s) => s.rule === 'imagineLocal' || s.rule === 'imagineTrace' || s.rule === 'imagineChain');
+    if (raw.rules.startsWith('imagine')) {
+      assert.ok(imgSteps.length > 0, `expected an imagine step on ${raw.name} (${raw.rules})`);
+    }
+    if (!imgSteps.length) continue;
+    for (const imgStep of imgSteps) {
+      seenKinds.add(imgStep.rule);
+      const exp = explainStep(P, imgStep);
+      assert.ok(exp.text.startsWith('Imagine '), `unexpected imagine text on ${raw.name}: ${exp.text}`);
+      assert.ok(exp.text.includes('So '), `missing verdict on ${raw.name}: ${exp.text}`);
+      assert.ok(exp.text.length > 40);
+      assert.ok(!/\b(faceShade|faceClue|whiteStraight|blackWall|forcedExits)\b/.test(exp.text), `leaked rule id: ${exp.text}`);
+    }
     checkedImagine++;
   }
   assert.ok(checkedImagine >= 3, `expected >= 3 imagine puzzles in armory, checked ${checkedImagine}`);
+  assert.ok(seenKinds.has('imagineLocal') && seenKinds.has('imagineChain'),
+    `expected imagineLocal and imagineChain in armory, got ${[...seenKinds]}`);
+
+  // Named blackBothTurnsFail, blackStraightShade, and atomic Mid-loop/white imagine reframing (self-contained fixtures)
+  const parseFixture = (row) => compile(parseCsv(`name,rows,cols,clues,solution,rules,tier,score\n${row}\n`)[0]);
+  const pBlack = parseFixture('MASYU-BLACK-253,10,10,1:0:B;1:4:B;1:6:B;1:8:B;2:3:B;4:0:B;4:5:B;4:7:B;6:5:B;7:2:B;7:6:B;9:0:B;9:4:B;9:5:B;9:9:B,#####6aaac6aaac56ac556ac555#5553c5395#393a93ac56ac##6c#555#5##53a953c56a9#6c3a955###55###53aaa93aaa9,imagineTrace,Hard,69');
+  const rBlack = rate(pBlack);
+  const sBlack = rBlack.steps.find((s) => s.rule === 'blackBothTurnsFail');
+  assert.ok(sBlack, 'expected blackBothTurnsFail step on MASYU-BLACK-253');
+  const expBlack = explainStep(pBlack, sBlack);
+  assert.match(expBlack.text, /^Imagine the black circle at F5 goes (up|right|down|left): then going .* fails .* and going .* fails .*/);
+  assert.match(expBlack.nudge, /black circle at F5/);
+  assert.ok(expBlack.roles.clue.includes(4 * pBlack.cols + 5));
+  assert.ok(expBlack.nudgeRoles.clue.includes(4 * pBlack.cols + 5));
+  assert.equal(expBlack.chain.length, 0, 'blackBothTurnsFail should stay glanceable without dashed orange over the red X');
+
+  const pMid = parseFixture('MIDLOOP-10X10-HARD-016,10,10,0:3:MH;0:4:MV;0:9:MV;1:5:MC;2:0:MH;2:4:MH;2:7:MC;2:8:MC;3:1:MH;3:3:MV;3:4:MH;4:2:MV;4:5:MH;5:6:MC;5:8:MC;6:1:MV;6:3:MC;7:3:MH;7:3:MV;7:5:MH;7:5:MV;8:0:MV;8:6:MC;8:7:MV;8:8:MC;9:1:MC,###6c##6ac##693ac5696c56aa955#53956c#53c3ac553c3c5#6939#5#55#56ac#3a95#55696c##56953a956a93a9###39##,imagineTrace,Hard,70');
+  const rMid = rate(pMid);
+  const sMid = rMid.steps.find((s) => s.rule === 'imagineTrace' && s.info.area);
+  assert.ok(sMid, 'expected Mid-loop atomic imagineTrace step on MIDLOOP-10X10-HARD-016');
+  const expMid = explainStep(pMid, sMid);
+  assert.match(expMid.text, /^Imagine the Mid-loop dot at [A-Z]\d+–[A-Z]\d+ extends one step further on both sides: /);
+  assert.ok(!expMid.text.includes('immediately'), 'should not include filler word immediately');
+  assert.match(expMid.text, /3 open ends/);
+  assert.equal(expMid.targets.segOff.length, 2, 'Mid-loop atomic refutation should emit symmetric X marks on both sides');
+  assert.equal(expMid.roles.focus.length, 0, 'atomic clue hypothesis should not add lopsided focus circles on one edge');
+
+  const pBss = parseFixture('MASYU-12X12-EXPERT-005,12,12,0:0:B;0:3:W;0:6:B;0:9:B;1:11:W;2:2:W;2:4:B;2:6:W;3:8:W;3:11:B;4:3:W;4:4:W;5:1:W;6:3:W;6:5:B;6:8:B;6:10:W;6:11:W;8:3:B;8:7:B;8:9:B;9:2:W;10:1:W;10:2:W;10:5:W;10:7:B;10:11:B;11:3:B;11:8:W,6aaac#6aac6c5###5#5##55556aa9#56c39553c###3956a93c3aac##53ac#56c#5##56c56955#3aa95555695#####53953c3aaac#3ac3c56c##5###5#5553aa9#6a9#393aaaaa9##,imagineChain,Expert,328');
+  const rBss = rate(pBss);
+  const sBss = rBss.steps.find((s) => s.rule === 'blackStraightShade');
+  assert.ok(sBss, 'expected named blackStraightShade step on MASYU-12X12-EXPERT-005');
+  const expBss = explainStep(pBss, sBss);
+  assert.match(expBss.text, /^Diagonally opposite squares around I9 .* are both Inside/);
+  assert.ok(expBss.faces && expBss.faces.in.length === 2 && expBss.faces.focus.length === 0);
+
+  const pWhite = parseFixture('HYBRID-CASTLE-MASYU-306,8,8,3:0:W;3:4:B;4:4:W;4:7:W;7:3:W;0:1:CBR2;1:6:CW;4:2:CWU2;5:0:CBU2;5:2:CGR2;6:4:CWU3;6:6:CW,#####6ac#6c#69#5695#3c695#3ac53c3c##53c5#5##3a95#3c####5##3aaaa9,imagineTrace,Hard,95');
+  const rWhite = rate(pWhite);
+  const sWhite = rWhite.steps.find((s) => s.rule === 'imagineLocal' && s.info.steps[0]?.rule === 'whiteStraight');
+  assert.ok(sWhite, 'expected white-circle imagineLocal step on HYBRID-CASTLE-MASYU-306');
+  const expWhite = explainStep(pWhite, sWhite);
+  assert.match(expWhite.text, /^Imagine the white circle at [A-Z]\d+ goes (horizontally|vertically):/);
+  assert.match(expWhite.text, /So the white circle at [A-Z]\d+ must go (horizontally|vertically) \(/);
+  assert.ok(expWhite.roles.clue.includes(sWhite.info.steps[0].info.cell));
 
   // Also test targetsOf deduplication and describeMarks formatting
   const P0 = compile({ name: 'fmt', rows: 4, cols: 4, clues: [{ r: 1, c: 1, t: 'G' }, { r: 2, c: 2, t: 'G' }] });

@@ -14,7 +14,7 @@ const ROLE_COLORS = {
 };
 
 export function showHintToast({
-  el, clearTimer, meta, text, extraLine, usedRoles, P, faceLabels = null, clueLabel = null,
+  el, clearTimer, meta, text, extraLine, usedRoles, P, faceLabels = null, clueLabel = null, hasChain = false,
 }) {
   clearTimer();
   el.className = 'toast hint below';
@@ -37,19 +37,20 @@ export function showHintToast({
   }
 
   const roleLabel = (r) => (r === 'clue' && clueLabel ? clueLabel : (r === 'clue' && P && P.clues.length ? 'the circle' : (ROLES[r] || r)));
-  const legendItems = (usedRoles || []).map((r) => [ROLE_COLORS[r] || 'var(--hint-focus)', roleLabel(r)]);
+  const legendItems = (usedRoles || []).map((r) => [ROLE_COLORS[r] || 'var(--hint-focus)', roleLabel(r), r]);
+  if (hasChain) legendItems.push(['var(--hint-problem)', 'imagined path', 'chain']);
   if (faceLabels) {
-    if (faceLabels.hasIn) legendItems.push([ROLE_COLORS.faceIn, faceLabels.inLabel]);
-    if (faceLabels.hasOut) legendItems.push([ROLE_COLORS.faceOut, faceLabels.outLabel]);
+    if (faceLabels.hasIn) legendItems.push([ROLE_COLORS.faceIn, faceLabels.inLabel, 'faceIn']);
+    if (faceLabels.hasOut) legendItems.push([ROLE_COLORS.faceOut, faceLabels.outLabel, 'faceOut']);
   }
   if (legendItems.length) {
     const leg = document.createElement('div');
     leg.className = 'hint-legend';
-    for (const [bg, lbl] of legendItems) {
+    for (const [bg, lbl, roleKey] of legendItems) {
       const item = document.createElement('span');
       const chip = document.createElement('span');
-      chip.className = 'chip';
-      chip.style.background = bg;
+      chip.className = roleKey === 'problem' ? 'chip chip--problem' : (roleKey === 'chain' ? 'chip chip--chain' : 'chip');
+      if (roleKey !== 'problem' && roleKey !== 'chain') chip.style.setProperty('--chip-bg', bg);
       item.append(chip, lbl);
       leg.append(item);
     }
@@ -92,7 +93,7 @@ export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast 
   const count = h.hints.length > 1 ? ` · ${h.index + 1}/${h.hints.length}` : '';
   if (!full) {
     const meta = `${h.tier} · ${h.rule}${count} · where to look`;
-    showToast(meta, item.nudge, 'Press Hint again for the full deduction.', usedRoles, null, clueLabel);
+    showToast(meta, item.nudge, 'Press Hint again for the full deduction.', usedRoles, null, clueLabel, false);
     return;
   }
   const meta = `${h.tier} · ${h.rule} (cost ${h.weight})${count}`;
@@ -100,5 +101,5 @@ export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast 
   const more = h.hints.length > 1
     ? `Move: ${move}. Press Hint again for another firing of ${h.rule}.`
     : `Move: ${move}.`;
-  showToast(meta, item.text, more, usedRoles, faceLabels, clueLabel);
+  showToast(meta, item.text, more, usedRoles, faceLabels, clueLabel, Boolean(item.chain && item.chain.length));
 }

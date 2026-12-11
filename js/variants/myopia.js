@@ -820,11 +820,17 @@ export function explainMyopiaStep(P, step, helpers) {
 
 export function describeMyopiaChainStep(P, step, helpers) {
   if (step.rule !== 'myopiaRay') return null;
-  const { faceName } = helpers;
+  const { faceName, edgeName, joinList } = helpers;
   const info = step.info || {};
+  const sets = step.sets || [];
+  const onSegs = sets.filter(([k, , v]) => k === 'e' && v === E_ON).map(([, x]) => edgeName(P, x));
+  const offSegs = sets.filter(([k, , v]) => k === 'e' && v === E_OFF).map(([, x]) => edgeName(P, x));
+  const detail = onSegs.length && onSegs.length <= 3
+    ? ` (drawing ${joinList(onSegs)})`
+    : (offSegs.length && offSegs.length <= 3 ? ` (crossing out ${joinList(offSegs)})` : '');
   return info.mode === 'pin'
-    ? `arrows at ${faceName(P, info.face)} pin the closest segment at distance ${info.dist}`
-    : `arrows at ${faceName(P, info.face)} forbid closer segments (minimum distance ${info.dist})`;
+    ? `arrows at ${faceName(P, info.face)} pin the closest segment at distance ${info.dist}${detail}`
+    : `arrows at ${faceName(P, info.face)} push the nearest segment to distance ${info.dist}${detail}`;
 }
 
 /** Build crisp SVG arrow paths radiating from (cx, cy) with unit cell size `S`. */
@@ -903,6 +909,7 @@ export const myopiaVariant = {
         text: `the Myopia arrows at ${faceName(P, broke.face)} can no longer match the nearest loop segment`,
         cells: [],
         area: [],
+        face: broke.face,
       };
     }
     return null;

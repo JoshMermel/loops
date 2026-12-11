@@ -117,7 +117,7 @@ for (const ex of examples) {
   // Role tints
   const roles = ex.roles || {};
   const roleFill = {
-    area: 'rgba(25,118,210,0.13)',
+    area: 'rgba(124,58,237,0.18)',
     clue: 'rgba(25,118,210,0.26)',
     path: 'rgba(122,81,149,0.28)',
     problem: 'url(#hatch)',

@@ -7,6 +7,7 @@ import {
   compile, parseCsv, initialState, decodeSolution, E_ON, E_OFF, E_UNKNOWN, LOOP,
 } from '../js/logic.js';
 import { rate } from '../js/rating.js';
+import { explainStep } from '../js/explain.js';
 import {
   classifyImagine, minImagineCost, bestImagine, replayImagine, isFrontierEdge,
 } from '../js/imagine.js';
@@ -19,7 +20,7 @@ test('classifyImagine tiers and minImagineCost lower-bound invariant hold on syn
   const st = initialState(P);
   const frontEdge = P.ed[(1 * 6 + 1) * 4 + 1]; // incident to LOOP clue (1,1)
   const farEdge = P.ed[(4 * 6 + 4) * 4 + 1];   // non-frontier
-  const stepAt = (r, c) => ({ rule: 'forcedExits', sets: [['e', P.ed[(r * 6 + c) * 4 + 1], E_ON]], info: { cell: r * 6 + c } });
+  const stepAt = (r, c, rule = 'forcedExits', dir = 1) => ({ rule, sets: [['e', P.ed[(r * 6 + c) * 4 + dir], E_ON]], info: { cell: r * 6 + c } });
 
   // 1-step frontier local -> imagineLocal
   const cLocal = classifyImagine(P, st, frontEdge, [stepAt(1, 2)], { kind: 'stranded', cell: 1 * 6 + 2 }, false);
@@ -31,8 +32,27 @@ test('classifyImagine tiers and minImagineCost lower-bound invariant hold on syn
   assert.equal(cTrace.rule, 'imagineTrace');
   assert.ok(minImagineCost(2, false, true) <= cTrace.cost);
 
-  // 4-step frontier or non-frontier or area -> imagineChain
-  const cLong = classifyImagine(P, st, frontEdge, [stepAt(1, 2), stepAt(1, 3), stepAt(1, 4), stepAt(2, 4)], { kind: 'stranded', cell: 2 * 6 + 4 }, false);
+  // 4 consecutive CONNECTED forcedExits along a compact channel collapse into 1 mental step -> imagineTrace (Hard)
+  const cChannel = classifyImagine(P, st, frontEdge, [
+    stepAt(1, 2, 'forcedExits', 1),
+    stepAt(1, 3, 'forcedExits', 1),
+    stepAt(1, 4, 'forcedExits', 2),
+    stepAt(2, 4, 'forcedExits', 2),
+  ], { kind: 'stranded', cell: 3 * 6 + 4 }, false);
+  assert.equal(cChannel.rule, 'imagineTrace');
+  assert.ok(minImagineCost(4, false, true) <= cChannel.cost);
+
+  // Disconnected forcedExits shift (adjacent cells without shared vertex) -> imagineChain (Expert)
+  const cDisconn = classifyImagine(P, st, frontEdge, [
+    stepAt(1, 2, 'forcedExits', 2), // draws (1,2)-(2,2)
+    stepAt(1, 3, 'forcedExits', 2), // shifts focus to disconnected (1,3)-(2,3)
+  ], { kind: 'stranded', cell: 2 * 6 + 3 }, false);
+  assert.equal(cDisconn.rule, 'imagineChain');
+
+  // 4 distinct non-channel mental steps -> imagineChain (Expert)
+  const cLong = classifyImagine(P, st, frontEdge, [
+    stepAt(1, 2, 'slitherCount'), stepAt(1, 3, 'whiteStraight'), stepAt(1, 4, 'blackWall'), stepAt(2, 4, 'slitherCount'),
+  ], { kind: 'stranded', cell: 2 * 6 + 4 }, false);
   assert.equal(cLong.rule, 'imagineChain');
   assert.ok(minImagineCost(4, false, true) <= cLong.cost);
 
@@ -40,9 +60,14 @@ test('classifyImagine tiers and minImagineCost lower-bound invariant hold on syn
   assert.equal(cNonFront.rule, 'imagineChain');
   assert.ok(minImagineCost(1, false, false) <= cNonFront.cost);
 
-  const cArea = classifyImagine(P, st, frontEdge, [stepAt(1, 2)], { kind: 'chokepoint', area: [] }, true);
-  assert.equal(cArea.rule, 'imagineChain');
-  assert.ok(minImagineCost(1, true, true) <= cArea.cost);
+  // Tiny 1-step + compact simple area contradiction -> imagineTrace (Hard); large/complex area contradiction -> imagineChain (Expert)
+  const cAreaSimple = classifyImagine(P, st, frontEdge, [stepAt(1, 2)], { kind: 'area', subkind: 'oddEnds', ends: [1, 2, 3], area: [1, 2, 3, 4, 5] }, true);
+  assert.equal(cAreaSimple.rule, 'imagineTrace');
+  assert.ok(minImagineCost(1, true, true) <= cAreaSimple.cost);
+
+  const cAreaComplex = classifyImagine(P, st, frontEdge, [stepAt(1, 2)], { kind: 'area', subkind: 'chokepoint', ckKind: 'cutVertex', cut: 7, area: new Array(20).fill(0) }, true);
+  assert.equal(cAreaComplex.rule, 'imagineChain');
+  assert.ok(minImagineCost(1, true, true) <= cAreaComplex.cost);
 });
 
 test('bestImagine and replayImagine produce sound deductions consistent with costCap and minImagineCost on armory puzzles', () => {
@@ -126,5 +151,160 @@ test('pruneChain accepts strict length reductions and evalCandidates scans past 
   const P = compile(raw);
   const r = rate(P);
   assert.equal(r.solved, true);
-  assert.equal(r.tier, 'Hard', `expected Hard via 2-step imagineTrace, got ${r.tier}/${r.rules}`);
+  const chain = r.steps.find((s) => s.rule === 'imagineTrace' || s.rule === 'imagineChain');
+  assert.ok(chain && chain.info.steps.length <= 3, `expected pruned <=3-step imagine on HYBRID-MIDLOOP-SLITHER-406, got ${r.tier}/${r.rules}`);
+});
+
+const parseFixture = (row) => compile(parseCsv(`name,rows,cols,clues,solution,rules,tier,score\n${row}\n`)[0]);
+
+const FIX_BLACK_253 = 'MASYU-BLACK-253,10,10,1:0:B;1:4:B;1:6:B;1:8:B;2:3:B;4:0:B;4:5:B;4:7:B;6:5:B;7:2:B;7:6:B;9:0:B;9:4:B;9:5:B;9:9:B,#####6aaac6aaac56ac556ac555#5553c5395#393a93ac56ac##6c#555#5##53a953c56a9#6c3a955###55###53aaa93aaa9,imagineTrace,Hard,69';
+const FIX_EXP12_005 = 'MASYU-12X12-EXPERT-005,12,12,0:0:B;0:3:W;0:6:B;0:9:B;1:11:W;2:2:W;2:4:B;2:6:W;3:8:W;3:11:B;4:3:W;4:4:W;5:1:W;6:3:W;6:5:B;6:8:B;6:10:W;6:11:W;8:3:B;8:7:B;8:9:B;9:2:W;10:1:W;10:2:W;10:5:W;10:7:B;10:11:B;11:3:B;11:8:W,6aaac#6aac6c5###5#5##55556aa9#56c39553c###3956a93c3aac##53ac#56c#5##56c56955#3aa95555695#####53953c3aaac#3ac3c56c##5###5#5553aa9#6a9#393aaaaa9##,imagineChain,Expert,328';
+const FIX_MID_SL_253 = 'HYBRID-MIDLOOP-SLITHER-253,8,8,0:3:S3;1:6:S1;2:6:S1;3:4:S3;4:0:S0;4:1:S3;4:3:S0;4:5:S0;6:2:S1;1:1:MC;1:2:MV;2:5:MC;3:2:MH;4:7:MV;5:4:MV;6:7:MV,#6c6c6c##555555#6955555#3c39555##3c#393c#69#6c69#3aa953c#####3a9,imagineTrace,Hard,46';
+const FIX_ALLGRAY_251 = 'MASYU-ALLGRAY-251,8,8,0:0:G;0:3:G;0:5:G;0:7:G;1:0:G;1:1:G;1:3:G;1:4:G;1:5:G;1:7:G;2:0:G;2:1:G;2:3:G;2:4:G;2:5:G;3:3:G;4:0:G;4:1:G;4:3:G;4:4:G;4:5:G;4:6:G;4:7:G;5:0:G;5:6:G;6:0:G;6:5:G;6:6:G;6:7:G;7:1:G;7:4:G;7:6:G;7:7:G,6aaac6ac56ac55#555#5556939#5393c6ac3aac55#3ac#555#6c3a953a93aaa9,imagineTrace,Hard,44';
+const FIX_COR_SL_253 = 'HYBRID-CORRAL-SLITHER-253,8,8,0:3:S0;0:5:S0;2:2:S1;2:4:S3;4:3:S3;4:6:S1;5:6:S2;6:2:S1;0:0:K2;0:1:K3;1:6:K3;3:0:K8;4:1:K5;6:1:K4;6:5:K3,6ac#####3c3c##6c#3c3c6956a9#39#55#6ac6a93c5693c##553ac3c#39##3a9,imagineTrace,Hard,109';
+const FIX_MYO_MAS_374 = 'HYBRID-MYOPIA-MASYU-374,8,8,2:3:W;3:1:W;4:3:W;4:5:B;5:1:W;6:3:W;7:1:W;0:0:AR;0:3:AUR;1:1:ARD;1:6:AUL;3:4:ARL;5:3:ARD;5:6:ARDL,##6ac6ac##3c3969###5#69#6ac3c5##3c3a93ac#5##6ac5696a9#393a9#####,imagineTrace,Hard,150';
+
+test('bestImagine breaks equal-cost ties in favor of positive (E_ON) and clue-adjacent hypotheses', () => {
+  // On MASYU-BLACK-253 (with blackBothTurnsFail disabled), F5-G5=ON and E5-F5=OFF tie on cost;
+  // bestImagine must prefer the positive black-circle move (E_ON) over E_OFF.
+  const P = parseFixture(FIX_BLACK_253);
+  const r = rate(P, { without: ['blackBothTurnsFail'] });
+  const img = r.steps.find((s) => s.rule === 'imagineTrace' || s.rule === 'imagineChain');
+  assert.ok(img, 'expected imagine step on MASYU-BLACK-253 without blackBothTurnsFail');
+  assert.equal(img.info.hyp, E_ON, 'tie-breaker should prefer positive E_ON hypothesis over E_OFF');
+  assert.equal(img.info.deduce, E_OFF);
+  assert.equal(img.info.steps[0]?.rule, 'blackExtend', 'winning hypothesis should anchor directly on black circle F5');
+});
+
+test('classifyImagine enforces 1-clue cap for Hard imagineTrace (2+ distinct clues -> Expert imagineChain)', () => {
+  const P = compile({
+    name: 'two_clues',
+    rows: 6,
+    cols: 6,
+    clues: [{ r: 1, c: 1, t: 'W' }, { r: 2, c: 2, t: 'B' }],
+  });
+  const st = initialState(P);
+  const edge = P.ed[(1 * 6 + 1) * 4 + 2]; // (1,1)-(2,1)
+  const whiteStep = { rule: 'whiteStraight', sets: [['e', P.ed[(1 * 6 + 1) * 4 + 0], E_ON]], info: { cell: 1 * 6 + 1, axis: 'v' } };
+  const blackStep = { rule: 'blackWall', sets: [['e', P.ed[(2 * 6 + 2) * 4 + 3], E_ON]], info: { cell: 2 * 6 + 2, dir: 3, blockedDir: 1 } };
+
+  // Single clue + local contradiction -> Hard (or Medium)
+  const oneClue = classifyImagine(P, st, edge, [whiteStep], { kind: 'stranded', cell: 2 * 6 + 1 }, false);
+  assert.notEqual(oneClue.rule, 'imagineChain');
+
+  // Two distinct clues (white (1,1) + black (2,2)) -> Expert imagineChain
+  const twoClues = classifyImagine(P, st, edge, [whiteStep, blackStep], { kind: 'stranded', cell: 2 * 6 + 1 }, false);
+  assert.equal(twoClues.rule, 'imagineChain');
+  assert.equal(twoClues.tier, 'Expert');
+});
+
+test('named rules blackBothTurnsFail, blackStraightShade, and midNoEarlyClose fire soundly with clean explanations', () => {
+  // 1. blackBothTurnsFail on MASYU-BLACK-253 (Hard, no dashed chain underneath X's)
+  {
+    const P = parseFixture(FIX_BLACK_253);
+    const sol = decodeSolution(P, P.solution);
+    const r = rate(P);
+    assert.equal(r.solved, true);
+    const stp = r.steps.find((s) => s.rule === 'blackBothTurnsFail');
+    assert.ok(stp, 'expected blackBothTurnsFail on MASYU-BLACK-253');
+    for (const [k, idx, v] of stp.sets) if (k === 'e') assert.equal(sol.e[idx], v);
+    const exp = explainStep(P, stp);
+    assert.equal(exp.chain.length, 0, 'blackBothTurnsFail should not draw colliding dashed orange chain');
+    assert.match(exp.text, /going .* fails .*, and going .* fails/i);
+  }
+
+  // 2. blackStraightShade on MASYU-12X12-EXPERT-005 (Hard, dashed shading outlines without obscuring focus fill)
+  {
+    const P = parseFixture(FIX_EXP12_005);
+    const sol = decodeSolution(P, P.solution);
+    const r = rate(P);
+    assert.equal(r.solved, true);
+    const stp = r.steps.find((s) => s.rule === 'blackStraightShade');
+    assert.ok(stp, 'expected blackStraightShade on MASYU-12X12-EXPERT-005');
+    for (const [k, idx, v] of stp.sets) if (k === 'e') assert.equal(sol.e[idx], v);
+    const exp = explainStep(P, stp);
+    assert.ok(exp.faces && (exp.faces.in.length > 0 || exp.faces.out.length > 0), 'should highlight matching shaded squares');
+    assert.equal(exp.faces.focus.length, 0, 'should not obscure shading with yellow focus fill');
+  }
+
+  // 3. midNoEarlyClose on HYBRID-MIDLOOP-SLITHER-253 (Medium, symmetric X's, clean mini-loop wording)
+  {
+    const P = parseFixture(FIX_MID_SL_253);
+    const sol = decodeSolution(P, P.solution);
+    const r = rate(P);
+    assert.equal(r.solved, true);
+    const stp = r.steps.find((s) => s.rule === 'midNoEarlyClose');
+    assert.ok(stp, 'expected midNoEarlyClose on HYBRID-MIDLOOP-SLITHER-253');
+    for (const [k, idx, v] of stp.sets) if (k === 'e') assert.equal(sol.e[idx], v);
+    assert.equal(stp.sets.filter(([k, , v]) => k === 'e' && v === E_OFF).length, 2, 'should cross out both symmetric sides');
+    const exp = explainStep(P, stp);
+    assert.match(exp.text, /Mid-loop dot/i);
+    assert.match(exp.text, /separate mini-loop/i);
+  }
+});
+
+test('atomic imagine explanations: forced-black gray framing, Slitherlink 3 lead-in, Myopia problem square, and explicit subjects', () => {
+  const replayFixture = (row, pred) => {
+    const P = parseFixture(row);
+    const r = rate(P);
+    assert.equal(r.solved, true);
+    const idx = r.steps.findIndex(pred);
+    assert.ok(idx >= 0, `expected matching step on ${P.name}`);
+    const st = initialState(P);
+    for (let i = 0; i < idx; i++) {
+      for (const [k, x, v] of r.steps[i].sets) {
+        if (k === 'e') st.e[x] = v;
+        else if (k === 'c') st.cell[x] = v;
+        else if (k === 'g') st.clue[x] = v;
+      }
+    }
+    return { P, step: r.steps[idx], exp: explainStep(P, r.steps[idx], st) };
+  };
+
+  // Gray circle with forced black direction frames as "is black (so it must go two cells ...)"
+  {
+    const { exp } = replayFixture(FIX_ALLGRAY_251, (s) => s.rule === 'imagineTrace');
+    assert.match(exp.text, /gray circle at E5 is black \(so it must go two cells down\)/);
+    assert.match(exp.text, /So the gray circle at E5 cannot be black/);
+  }
+
+  // Slitherlink 3 atomic lead-in names unused side and repeats subject in conclusion
+  {
+    const { exp } = replayFixture(FIX_COR_SL_253, (s) => s.rule === 'imagineTrace');
+    assert.match(exp.text, /Imagine the unused side of the 3 at D5–E6 is its top side/);
+    assert.match(exp.text, /So the 3 at D5–E6 must use its top side/);
+  }
+
+  // Myopia contradiction in Expert 2-clue chain highlights problem square and repeats subject in conclusion
+  {
+    const { step, exp } = replayFixture(FIX_MYO_MAS_374, (s) => s.rule === 'imagineChain');
+    assert.equal(step.tier, 'Expert');
+    assert.ok(exp.faces && exp.faces.problem && exp.faces.problem.length > 0, 'should hatch broken Myopia square');
+    assert.match(exp.text, /Myopia arrows at B2–C3/);
+    assert.match(exp.text, /So the white circle at D3 must go vertically/);
+  }
+
+  // Symmetric E_ON chokepoint with same-path trapped mini-loop wording (no "chokepoint" jargon)
+  {
+    const raw = parseCsv(
+      'name,rows,cols,clues,solution,rules,tier,score\n'
+      + 'CHOK_EON,7,7,0:1:MC;1:6:MV;2:2:MH;3:0:MC;3:1:MC;3:5:MH;4:3:MV;4:4:MV;5:4:MH;6:3:MC,6ac6aac5#396c556aa95555###3953c6c6c5#393953aaaaa9,parityPocket,Hard,294\n',
+    )[0];
+    const P = compile(raw);
+    const r = rate(P);
+    const idx = r.steps.findIndex((s) => s.rule === 'chokepoint' && s.info.hyp === E_ON);
+    assert.ok(idx >= 0, 'expected symmetric E_ON chokepoint step');
+    const st = initialState(P);
+    for (let i = 0; i < idx; i++) {
+      for (const [k, x, v] of r.steps[i].sets) {
+        if (k === 'e') st.e[x] = v;
+        else if (k === 'c') st.cell[x] = v;
+        else if (k === 'g') st.clue[x] = v;
+      }
+    }
+    const exp = explainStep(P, r.steps[idx], st);
+    assert.equal(r.steps[idx].tier, 'Hard');
+    assert.match(exp.text, /traps .* behind .* forcing a mini-loop/i);
+    assert.doesNotMatch(exp.text, /chokepoint/i);
+  }
 });

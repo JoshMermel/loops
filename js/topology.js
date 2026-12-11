@@ -455,7 +455,71 @@ export function markUnknownBridges(P, st, onc) {
   return bridge;
 }
 
+/**
+ * Check whether a `cutVertex` chokepoint actually traps a single open path inside `ck.area`
+ * so its open end(s) are forced to close the loop early:
+ *   - `samePathCut`: `cut` itself is one end (`on===1`) and `ck.area` holds the other end (`on===1`) of the SAME path.
+ *   - `samePathTwoEnds`: `cut` has `on===0` and `ck.area` holds BOTH ends (`on===1`) of the SAME path.
+ */
+export function classifyCutTrap(P, st, ck) {
+  if (!ck || ck.kind !== 'cutVertex' || ck.cut === undefined || ck.cut < 0 || !ck.area || !ck.area.length) {
+    return null;
+  }
+  const cut = ck.cut;
+  const cutOn = onCount(P, st, cut);
+  if (cutOn > 1) return null;
+  const endsInArea = [];
+  for (let i = 0; i < ck.area.length; i++) {
+    const c = ck.area[i];
+    if (onCount(P, st, c) === 1) endsInArea.push(c);
+  }
+  if (cutOn === 1 && endsInArea.length === 1) {
+    const { find } = onComponents(P, st);
+    if (find(endsInArea[0]) === find(cut)) {
+      return { trapKind: 'samePathCut', trapEnds: [endsInArea[0]] };
+    }
+  } else if (cutOn === 0 && endsInArea.length === 2) {
+    const { find } = onComponents(P, st);
+    if (find(endsInArea[0]) === find(endsInArea[1])) {
+      return { trapKind: 'samePathTwoEnds', trapEnds: endsInArea };
+    }
+  }
+  return null;
+}
+
 /** Pure topological / parity contradiction check (no easy local checks). */
 export function areaContradiction(P, st) {
   return Boolean(oddOpenEnds(P, st) || (P.fullBoard && checkerImbalance(P, st)) || chokepointCheck(P, st, true));
+}
+
+/** Detailed topological / parity contradiction descriptor for classification and explanation. */
+export function areaContradictionDetail(P, st) {
+  const odd = oddOpenEnds(P, st);
+  if (odd) return { kind: 'area', subkind: 'oddEnds', ends: odd.ends, area: odd.cells };
+  if (P.fullBoard) {
+    const chk = checkerImbalance(P, st);
+    if (chk) {
+      return {
+        kind: 'area',
+        subkind: 'checker',
+        ends: chk.ends,
+        area: chk.cells,
+        needLight: chk.needLight,
+        needDark: chk.needDark,
+      };
+    }
+  }
+  const ck = chokepointCheck(P, st, false);
+  if (ck) {
+    const trap = classifyCutTrap(P, st, ck);
+    return {
+      kind: 'area',
+      subkind: 'chokepoint',
+      ckKind: ck.kind,
+      cut: ck.cut ?? -1,
+      area: ck.area,
+      ...(trap || {}),
+    };
+  }
+  return null;
 }

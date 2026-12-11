@@ -8,7 +8,7 @@ import {
   NONE, WHITE, BLACK, GRAY, UNKNOWN, OFF, LOOP, E_UNKNOWN, E_ON, E_OFF,
   cloneState, propagate, lastPropChanges,
 } from './logic.js';
-import { onCount, availCount, applySets, areaContradiction } from './topology.js';
+import { onCount, availCount, applySets, areaContradiction, areaContradictionDetail } from './topology.js';
 import {
   isSlitherSatisfied, isSlitherEdge, firstUnsatisfiedSlitherOnClose,
   findEasySlitherStep, slitherContradiction,
@@ -47,23 +47,98 @@ export const isFrontierEdge = (P, st, x) => (
 );
 
 export const MEDIUM_MAX = 28; // imagineLocal (22..26) sits in Medium above faceShade (18)
-export const HARD_MAX = 75;   // imagineTrace (36..60) sits in Hard; imagineChain (>= 80) sits in Expert
-export const AREA_MIN_COST = 98; // minimum possible cost for an area contradiction (1+ step: 80 + 4 + 14)
+export const HARD_MAX = 79;   // imagineTrace (70..79) sits in Hard behind named structural/shading rules; imagineChain (>= 80) sits in Expert
+export const AREA_MIN_COST = 74; // minimum possible cost for a simple area/shading contradiction (Hard: 74..78)
 
-/** Sound lower bound on classifyImagine() cost given kept step count, area flag, and frontier flag. */
+/** True when an area/topological contradiction is compact & easy for a human to spot (Hard with an atomic/channel hypothetical). */
+function isSimpleAreaBroke(broke) {
+  if (!broke || broke.kind !== 'area') return false;
+  if (broke.subkind === 'oddEnds') {
+    return (broke.ends ? broke.ends.length : 99) <= 3 && (broke.area ? broke.area.length : 99) <= 12;
+  }
+  if (broke.subkind === 'chokepoint' || broke.subkind === 'checker') {
+    return (broke.area ? broke.area.length : 99) <= 12;
+  }
+  return false;
+}
+
+/** True when step 0 is an atomic clue reaction folded directly into the hypothesis phrasing. */
+export function isFoldedAtomicStep0(P, edge, step0, grayCell = -1) {
+  if (grayCell >= 0 || !step0 || !step0.info) return false;
+  if (step0.rule === 'blackExtend' && P.ed[step0.info.cell * 4 + step0.info.dir] === edge) return true;
+  if (step0.rule === 'blackWall' && P.ed[step0.info.cell * 4 + step0.info.blockedDir] === edge) return true;
+  if (step0.rule === 'whiteStraight' && (step0.info.cell === P.edgeA[edge] || step0.info.cell === P.edgeB[edge])) return true;
+  if (step0.rule === 'midSymExtend' && P.hasMidloop && step0.info.midIdx !== undefined) {
+    const m = P.midloop[step0.info.midIdx];
+    const cols = P.cols;
+    const a = P.edgeA[edge], b = P.edgeB[edge];
+    if (m && a >= 0 && b >= 0) {
+      const horiz = ((a / cols) | 0) === ((b / cols) | 0);
+      if (step0.info.axis === 1 && horiz && ((a / cols) | 0) === ((m.a / cols) | 0)) return true;
+      if (step0.info.axis === 0 && !horiz && (a % cols) === (m.a % cols)) return true;
+    }
+  }
+  if (step0.rule === 'slitherCount' && P.hasSlither && step0.info.n === 3 && step0.info.mode === 'fill' && step0.info.face >= 0) {
+    const f4 = step0.info.face * 4;
+    for (let d = 0; d < 4; d++) if (P.faceEdges[f4 + d] === edge) return true;
+  }
+  return false;
+}
+
+/**
+ * Count human mental steps in a chain:
+ *   - Consecutive CONNECTED `forcedExits` hops (a forced channel) count as 1 step;
+ *     disconnected parallel `forcedExits` (like two sides of a black dot) count separately.
+ *   - Consecutive `deadEnd` hops (a dead-end corridor collapse) count as 1 step.
+ *   - A folded atomic step-0 reaction (`blackExtend`/`blackWall`/`whiteStraight`/`midSymExtend`)
+ *     does not add an extra step (0 extra steps when it is the only step before a contradiction).
+ */
+export function countMentalSteps(P, edge, steps, grayCell = -1) {
+  if (!steps.length) return 0;
+  const start = isFoldedAtomicStep0(P, edge, steps[0], grayCell) ? 1 : 0;
+  if (start >= steps.length) return 0;
+  let n = 0;
+  let prevRule = null;
+  let prevOnEnds = null;
+  for (let i = start; i < steps.length; i++) {
+    const s = steps[i];
+    const r = s.rule;
+    const curCell = s.info && s.info.cell !== undefined ? s.info.cell : -1;
+    // Two consecutive forcedExits form a connected channel ONLY when the next step's vertex
+    // is literally an endpoint of the previous step's newly drawn E_ON edge (shared vertex, not adjacent cell!).
+    const collapseForced = r === 'forcedExits' && prevRule === 'forcedExits'
+      && prevOnEnds && curCell >= 0 && prevOnEnds.includes(curCell);
+    const collapseDead = r === 'deadEnd' && prevRule === 'deadEnd';
+    if (!collapseForced && !collapseDead) n++;
+    prevRule = r;
+    if (r === 'forcedExits') {
+      prevOnEnds = [];
+      for (let k = 0; k < s.sets.length; k++) {
+        const [kind, idx, v] = s.sets[k];
+        if (kind === 'e' && v === E_ON) prevOnEnds.push(P.edgeA[idx], P.edgeB[idx]);
+      }
+    } else {
+      prevOnEnds = null;
+    }
+  }
+  return n;
+}
+
+/** Sound lower bound on classifyImagine() cost given raw kept step count, area flag, and frontier flag. */
 export function minImagineCost(nSteps, area, isFrontier) {
-  if (area) return 94 + 4 * nSteps;
-  if (!isFrontier) return 84 + 4 * nSteps;
-  if (nSteps >= 4) return 80 + 4 * nSteps;
-  if (nSteps >= 2) return 36 + 6 * nSteps;
+  if (!isFrontier) return 84;
+  if (area) return AREA_MIN_COST;
+  if (nSteps >= 2) return 72;
   return 22 + 2 * nSteps;
 }
 
 /**
- * Classify a pruned imagined chain by human cognitive load into:
+ * Classify a pruned imagined chain by 2D human cognitive load (hypothetical complexity × contradiction complexity):
  *   - imagineLocal (Medium, 22..26): 1-step tight local breakage from a circle/open end
- *   - imagineTrace (Hard, 36..60): single connected thread, <= 2 steps (dist <= 4) or 3 steps (dist <= 3), no area
- *   - imagineChain (Expert, >= 80): long (4+ steps), multi-front/branching, non-frontier, or area contradiction
+ *   - imagineTrace (Hard, 70..79):
+ *       (a) atomic hypothetical (or 1 pure forced channel, 0 clue hops) -> immediate simple topological contradiction, OR
+ *       (b) compact connected thread or parallel depth-1 pinch (<= 2 mental steps, maxDist <= 4) -> local or earlyClose breakage
+ *   - imagineChain (Expert, >= 80): 2-stage clue->topology lookahead, 3+ mental steps / multi-channel, large area, or non-frontier
  */
 export function classifyImagine(P, baseState, edge, steps, broke, area, grayCell = -1) {
   const a = grayCell >= 0 ? grayCell : P.edgeA[edge];
@@ -74,20 +149,78 @@ export function classifyImagine(P, baseState, edge, steps, broke, area, grayCell
 
   const isFrontier = grayCell >= 0 || isFrontierEdge(P, baseState, edge);
   const nSteps = steps.length;
+  const mentalSteps = countMentalSteps(P, edge, steps, grayCell);
   const earlyClose = !!(broke && (broke.kind === 'earlyClose' || broke.kind === 'twoLoops'));
+  const folded0 = isFoldedAtomicStep0(P, edge, steps[0], grayCell);
+
+  // Check whether every non-folded step is purely a channel/dead-end (0 extra clue hops)
+  let allChannelOrFolded = true;
+  for (let i = folded0 ? 1 : 0; i < nSteps; i++) {
+    const rn = steps[i].rule;
+    if (rn !== 'forcedExits' && rn !== 'deadEnd') { allChannelOrFolded = false; break; }
+  }
 
   let usesEarlyCloseRule = false;
   let maxDist = 0;
   let disjointJumps = 0;
   let tipSwitches = 0;
+  const seedCells = new Set([a, b]);
   const cluster = new Set([a, b]);
   let prevCells = new Set([a, b]);
+  let allTouchSeed = true;
+  const clueIds = new Set();
+  if (grayCell >= 0) clueIds.add(`c:${grayCell}`);
+  const recordStepClue = (s) => {
+    const rn = s.rule;
+    const inf = s.info || {};
+    if (rn === 'forcedExits' || rn === 'deadEnd' || rn === 'noEarlyClose') return;
+    if (inf.midIdx !== undefined && inf.midIdx >= 0) { clueIds.add(`m:${inf.midIdx}`); return; }
+    if (inf.castleIdx !== undefined && inf.castleIdx >= 0) { clueIds.add(`cw:${inf.castleIdx}`); return; }
+    if (inf.corralIdx !== undefined && inf.corralIdx >= 0) { clueIds.add(`kr:${inf.corralIdx}`); return; }
+    if (inf.myIdx !== undefined && inf.myIdx >= 0) { clueIds.add(`my:${inf.myIdx}`); return; }
+    if (inf.face !== undefined && inf.face >= 0) { clueIds.add(`f:${inf.face}`); return; }
+    if (inf.cell !== undefined && inf.cell >= 0) clueIds.add(`c:${inf.cell}`);
+  };
+  const recordBrokeClue = (br) => {
+    if (!br) return;
+    const k = br.kind;
+    if (k === 'stranded' || k === 'threeLines' || k === 'earlyClose' || k === 'twoLoops' || k === 'offLine' || k === 'area' || k === 'conflict') return;
+    if (br.midIdx !== undefined && br.midIdx >= 0) { clueIds.add(`m:${br.midIdx}`); return; }
+    if (br.castleIdx !== undefined && br.castleIdx >= 0) { clueIds.add(`cw:${br.castleIdx}`); return; }
+    if (br.corralIdx !== undefined && br.corralIdx >= 0) { clueIds.add(`kr:${br.corralIdx}`); return; }
+    if (br.myIdx !== undefined && br.myIdx >= 0) { clueIds.add(`my:${br.myIdx}`); return; }
+    if (br.face !== undefined && br.face >= 0) { clueIds.add(`f:${br.face}`); return; }
+    if (br.cell !== undefined && br.cell >= 0) clueIds.add(`c:${br.cell}`);
+  };
+  recordBrokeClue(broke);
 
+  let prevRule = null;
+  let prevOnEnds = null;
   for (let i = 0; i < nSteps; i++) {
     const s = steps[i];
+    recordStepClue(s);
     if (s.rule === 'noEarlyClose') usesEarlyCloseRule = true;
     const curCells = new Set();
     if (s.info && s.info.cell !== undefined && s.info.cell >= 0) curCells.add(s.info.cell);
+    // For face-based long-range clues (e.g. Corral/Myopia), include the clue's face distance in maxDist
+    // so an 8-clue five rows away isn't scored as a tight local step.
+    if (s.info && s.info.face !== undefined && s.info.face >= 0 && cols > 1) {
+      const fc = cols - 1;
+      const fr = (s.info.face / fc) | 0;
+      const fcol = s.info.face % fc;
+      const fd = Math.min(
+        distToEdge(fr * cols + fcol),
+        distToEdge(fr * cols + fcol + 1),
+        distToEdge((fr + 1) * cols + fcol),
+        distToEdge((fr + 1) * cols + fcol + 1),
+      );
+      if (fd > maxDist) maxDist = fd;
+      // Jumping through a non-adjacent clue (fd >= 2) to draw a disconnected segment (no shared vertex with prevCells)
+      // requires shifting focus across disconnected segments -> Expert.
+      if (fd >= 2 && s.sets.some(([k, idx, v]) => k === 'e' && v === E_ON && !prevCells.has(P.edgeA[idx]) && !prevCells.has(P.edgeB[idx]))) {
+        tipSwitches++;
+      }
+    }
     for (let k = 0; k < s.sets.length; k++) {
       const [kind, idx] = s.sets[k];
       if (kind === 'c' || kind === 'g') curCells.add(idx);
@@ -95,22 +228,46 @@ export function classifyImagine(P, baseState, edge, steps, broke, area, grayCell
     }
     let touchesCluster = false;
     let touchesPrev = false;
+    let touchesSeed = false;
     for (const c of curCells) {
       const d = distToEdge(c);
       if (d > maxDist) maxDist = d;
       if (!touchesCluster) for (const p of cluster) if (dist(c, p) <= 1) { touchesCluster = true; break; }
       if (!touchesPrev) for (const p of prevCells) if (dist(c, p) <= 1) { touchesPrev = true; break; }
+      if (!touchesSeed) for (const p of seedCells) if (dist(c, p) <= 1) { touchesSeed = true; break; }
     }
     if (curCells.size > 0) {
       if (!touchesCluster) disjointJumps++;
-      if (!touchesPrev) tipSwitches++;
+      // Shifting focus between two disconnected forcedExits segments (no shared vertex),
+      // OR jumping from an E_ON hypothesis edge (a,b) to a forcedExits on a disconnected vertex (neither a nor b),
+      // is a focus shift between separate segments!
+      const disconnectedForcedShift = s.rule === 'forcedExits' && (
+        (prevRule === 'forcedExits' && prevOnEnds && !(s.info && s.info.cell >= 0 && prevOnEnds.includes(s.info.cell)))
+        || (i === 0 && grayCell < 0 && s.info && s.info.cell >= 0 && s.info.cell !== a && s.info.cell !== b)
+      );
+      if (!touchesPrev || disconnectedForcedShift) tipSwitches++;
+      if (i === 0 && folded0) {
+        for (const c of curCells) seedCells.add(c);
+      } else if (!touchesSeed) {
+        allTouchSeed = false;
+      }
       for (const c of curCells) cluster.add(c);
       prevCells = curCells;
+    }
+    prevRule = s.rule;
+    if (s.rule === 'forcedExits') {
+      prevOnEnds = [];
+      for (let k = 0; k < s.sets.length; k++) {
+        const [kind, idx, v] = s.sets[k];
+        if (kind === 'e' && v === E_ON) prevOnEnds.push(P.edgeA[idx], P.edgeB[idx]);
+      }
+    } else {
+      prevOnEnds = null;
     }
   }
 
   // Only measure breakage cell for local breakages (earlyClose.cell is an unrelated loop cell outside the cycle)
-  if (broke && !earlyClose && broke.cell !== undefined && broke.cell >= 0) {
+  if (broke && !earlyClose && !area && broke.cell !== undefined && broke.cell >= 0) {
     const d = distToEdge(broke.cell);
     if (d > maxDist) maxDist = d;
     let touchesCluster = false;
@@ -120,17 +277,25 @@ export function classifyImagine(P, baseState, edge, steps, broke, area, grayCell
 
   const contiguous = disjointJumps === 0 && !usesEarlyCloseRule;
   const pureThread = contiguous && tipSwitches === 0;
+  const parallelLocal = false; // Disconnected multi-segment pinches belong to dedicated named rules (e.g. blackBothTurnsFail) or Expert!
 
   if (!area && !earlyClose && isFrontier && contiguous && nSteps <= 1 && maxDist <= 2) {
     const cost = 22 + 2 * nSteps + maxDist;
-    return { rule: 'imagineLocal', tier: 'Medium', cost, maxDist, pureThread, isFrontier };
+    return { rule: 'imagineLocal', tier: 'Medium', cost, maxDist, pureThread, isFrontier, mentalSteps };
   }
-  if (!area && isFrontier && pureThread && ((nSteps <= 2 && maxDist <= 4) || (nSteps === 3 && maxDist <= 3))) {
-    const cost = 36 + 6 * nSteps + 2 * maxDist;
-    return { rule: 'imagineTrace', tier: 'Hard', cost, maxDist, pureThread, isFrontier };
+  const areaSimple = area && isSimpleAreaBroke(broke);
+  if (area && areaSimple && isFrontier && contiguous && allChannelOrFolded && clueIds.size <= 1 && mentalSteps <= 1) {
+    const areaLen = broke && broke.area ? broke.area.length : 0;
+    const cost = Math.min(HARD_MAX, 74 + 2 * mentalSteps + (areaLen > 6 ? 2 : 0));
+    return { rule: 'imagineTrace', tier: 'Hard', cost, maxDist, pureThread, isFrontier, mentalSteps, areaSimple };
   }
-  const cost = 80 + 4 * nSteps + (area ? 14 : 0) + (pureThread ? 0 : 6) + (isFrontier ? 0 : 4);
-  return { rule: 'imagineChain', tier: 'Expert', cost, maxDist, pureThread, isFrontier };
+  if (!area && isFrontier && (pureThread || parallelLocal) && clueIds.size <= 1 && mentalSteps <= 2 && maxDist <= 4) {
+    const cost = Math.min(HARD_MAX, 70 + 2 * Math.max(1, mentalSteps) + Math.min(3, maxDist));
+    return { rule: 'imagineTrace', tier: 'Hard', cost, maxDist, pureThread: pureThread || parallelLocal, isFrontier, mentalSteps };
+  }
+  const areaPenalty = area ? (areaSimple ? 6 : 14) : 0;
+  const cost = 80 + 4 * Math.max(1, mentalSteps) + areaPenalty + ((pureThread || parallelLocal) ? 0 : 6) + (isFrontier ? 0 : 4);
+  return { rule: 'imagineChain', tier: 'Expert', cost, maxDist, pureThread, isFrontier, mentalSteps, areaSimple };
 }
 
 const MAX_CAND = 10;
@@ -241,9 +406,21 @@ export function easyContradiction(P, st, scope = null) {
     let hOk = r >= 0 && l >= 0 && e[r] !== E_OFF && e[l] !== E_OFF;
     if ((r >= 0 && e[r] === E_ON) || (l >= 0 && e[l] === E_ON)) vOk = false;
     if ((u >= 0 && e[u] === E_ON) || (dn >= 0 && e[dn] === E_ON)) hOk = false;
-    if (vOk && u2 >= 0 && e[u2] === E_ON && d2 >= 0 && e[d2] === E_ON) vOk = false;
-    if (hOk && r2 >= 0 && e[r2] === E_ON && l2 >= 0 && e[l2] === E_ON) hOk = false;
-    if (!vOk && !hOk) return { kind: 'whiteBroken', cell: i };
+    const vBothStraight = vOk && u2 >= 0 && e[u2] === E_ON && d2 >= 0 && e[d2] === E_ON;
+    const hBothStraight = hOk && r2 >= 0 && e[r2] === E_ON && l2 >= 0 && e[l2] === E_ON;
+    if (vBothStraight) vOk = false;
+    if (hBothStraight) hOk = false;
+    if (!vOk && !hOk) {
+      if (vBothStraight) {
+        const throughEdge = (u >= 0 && e[u] === E_UNKNOWN) ? u : ((dn >= 0 && e[dn] === E_UNKNOWN) ? dn : -1);
+        return { kind: 'whiteBroken', cell: i, reason: 'bothStraight', throughEdge };
+      }
+      if (hBothStraight) {
+        const throughEdge = (r >= 0 && e[r] === E_UNKNOWN) ? r : ((l >= 0 && e[l] === E_UNKNOWN) ? l : -1);
+        return { kind: 'whiteBroken', cell: i, reason: 'bothStraight', throughEdge };
+      }
+      return { kind: 'whiteBroken', cell: i };
+    }
   }
 
   // 3. Black circles
@@ -649,7 +826,65 @@ function findEasyStep(P, st, forbid, scope = null) {
     }
   }
 
-  // 3. blackWall / blackAdjacent / blackPerp
+  // 3. deadEnd (unknown cell with < 2 exits -> OFF) — settle simple degree constraints ahead of clue bounces
+  if (scope) {
+    const sc = scope.cells;
+    for (let k = 0; k < sc.length; k++) {
+      const i = sc[k];
+      if (cell[i] !== UNKNOWN) continue;
+      if (availCount(P, st, i) < 2) {
+        const step = tryEmit('deadEnd', [['c', i, OFF]], { cell: i });
+        if (step) return step;
+      }
+    }
+  } else {
+    for (let i = 0; i < N; i++) {
+      if (cell[i] !== UNKNOWN) continue;
+      if (availCount(P, st, i) < 2) {
+        const step = tryEmit('deadEnd', [['c', i, OFF]], { cell: i });
+        if (step) return step;
+      }
+    }
+  }
+
+  // 4. forcedExits (LOOP cell with on + unk === 2 -> remaining edges ON)
+  if (scope) {
+    const sc = scope.cells;
+    for (let k = 0; k < sc.length; k++) {
+      const i = sc[k];
+      if (cell[i] !== LOOP) continue;
+      let on = 0;
+      const open = [];
+      for (let d = 0; d < 4; d++) {
+        const x = ed[i * 4 + d];
+        if (x < 0) continue;
+        if (e[x] === E_ON) on++;
+        else if (e[x] === E_UNKNOWN && cell[nb[i * 4 + d]] !== OFF) open.push(x);
+      }
+      if (open.length > 0 && on + open.length === 2) {
+        const step = tryEmit('forcedExits', open.map((x) => ['e', x, E_ON]), { cell: i });
+        if (step) return step;
+      }
+    }
+  } else {
+    for (let i = 0; i < N; i++) {
+      if (cell[i] !== LOOP) continue;
+      let on = 0;
+      const open = [];
+      for (let d = 0; d < 4; d++) {
+        const x = ed[i * 4 + d];
+        if (x < 0) continue;
+        if (e[x] === E_ON) on++;
+        else if (e[x] === E_UNKNOWN && cell[nb[i * 4 + d]] !== OFF) open.push(x);
+      }
+      if (open.length > 0 && on + open.length === 2) {
+        const step = tryEmit('forcedExits', open.map((x) => ['e', x, E_ON]), { cell: i });
+        if (step) return step;
+      }
+    }
+  }
+
+  // 5. blackWall / blackAdjacent / blackPerp
   for (let bi = 0; bi < blacks.length; bi++) {
     const i = blacks[bi];
     for (let d = 0; d < 4; d++) {
@@ -672,7 +907,7 @@ function findEasyStep(P, st, forbid, scope = null) {
     }
   }
 
-  // 4. whiteMustTurn
+  // 6. whiteMustTurn
   for (let wi = 0; wi < whites.length; wi++) {
     const i = whites[wi];
     for (const [d1, d2] of [[0, 2], [1, 3]]) {
@@ -685,64 +920,6 @@ function findEasyStep(P, st, forbid, scope = null) {
       }
       if (ext2 >= 0 && e[ext2] === E_ON && ext1 >= 0 && e[ext1] === E_UNKNOWN) {
         const step = tryEmit('whiteMustTurn', [['e', ext1, E_OFF]], { cell: i, straightDir: d2, turnDir: d1 });
-        if (step) return step;
-      }
-    }
-  }
-
-  // 5. deadEnd (unknown cell with < 2 exits -> OFF)
-  if (scope) {
-    const sc = scope.cells;
-    for (let k = 0; k < sc.length; k++) {
-      const i = sc[k];
-      if (cell[i] !== UNKNOWN) continue;
-      if (availCount(P, st, i) < 2) {
-        const step = tryEmit('deadEnd', [['c', i, OFF]], { cell: i });
-        if (step) return step;
-      }
-    }
-  } else {
-    for (let i = 0; i < N; i++) {
-      if (cell[i] !== UNKNOWN) continue;
-      if (availCount(P, st, i) < 2) {
-        const step = tryEmit('deadEnd', [['c', i, OFF]], { cell: i });
-        if (step) return step;
-      }
-    }
-  }
-
-  // 6. forcedExits (LOOP cell with on + unk === 2 -> remaining edges ON)
-  if (scope) {
-    const sc = scope.cells;
-    for (let k = 0; k < sc.length; k++) {
-      const i = sc[k];
-      if (cell[i] !== LOOP) continue;
-      let on = 0;
-      const open = [];
-      for (let d = 0; d < 4; d++) {
-        const x = ed[i * 4 + d];
-        if (x < 0) continue;
-        if (e[x] === E_ON) on++;
-        else if (e[x] === E_UNKNOWN && cell[nb[i * 4 + d]] !== OFF) open.push(x);
-      }
-      if (open.length > 0 && on + open.length === 2) {
-        const step = tryEmit('forcedExits', open.map((x) => ['e', x, E_ON]), { cell: i });
-        if (step) return step;
-      }
-    }
-  } else {
-    for (let i = 0; i < N; i++) {
-      if (cell[i] !== LOOP) continue;
-      let on = 0;
-      const open = [];
-      for (let d = 0; d < 4; d++) {
-        const x = ed[i * 4 + d];
-        if (x < 0) continue;
-        if (e[x] === E_ON) on++;
-        else if (e[x] === E_UNKNOWN && cell[nb[i * 4 + d]] !== OFF) open.push(x);
-      }
-      if (open.length > 0 && on + open.length === 2) {
-        const step = tryEmit('forcedExits', open.map((x) => ['e', x, E_ON]), { cell: i });
         if (step) return step;
       }
     }
@@ -1051,7 +1228,7 @@ function runHypothesis(P, baseState, edge, val, {
       const c = easyContradiction(P, st, scope);
       if (c) return { broke: c, area: false, steps, state: st };
       if (checkArea && steps.length <= AREA_STEPS && areaContradiction(P, st)) {
-        return { broke: { kind: 'area' }, area: true, steps, state: st };
+        return { broke: areaContradictionDetail(P, st) || { kind: 'area' }, area: true, steps, state: st };
       }
     }
     return { broke: null, area: false, steps, state: st };
@@ -1388,22 +1565,36 @@ export function bestImagine(P, st, { costCap = Infinity, without = null, stepCac
     }
   }
 
-  const easyHits = frontierOnly ? ic.easyHits.filter((c) => c.isFront) : ic.easyHits;
-  // Prune easy hits FIRST (frontier candidates first, then shortest raw chain):
+  const clueOf = st.clue || P.clue;
+  const hypScore = (edge, hyp, grayCell) => {
+    let s = (grayCell >= 0 || hyp === E_ON) ? 4 : 0; // prefer positive ("draw ...") over double-negative ("no segment ...")
+    if (edge >= 0) {
+      const a = P.edgeA[edge], b = P.edgeB[edge];
+      if (clueOf[a] !== NONE || clueOf[b] !== NONE) s += 2; // prefer clue-anchored exit directly
+    }
+    return s;
+  };
+
+  const easyHits = (frontierOnly ? ic.easyHits.filter((c) => c.isFront) : ic.easyHits)
+    .map((c) => ({ ...c, hScore: hypScore(c.edge, c.hyp, c.grayCell ?? -1) }));
+  // Prune easy hits FIRST (frontier candidates first, then shortest raw chain, then cleaner phrasing):
   // if an easy hit already achieves cost <= AREA_MIN_COST, we skip the O(edges) Tarjan/parity area scan!
-  easyHits.sort((a, b) => (b.isFront ? 1 : 0) - (a.isFront ? 1 : 0) || a.rawSteps.length - b.rawSteps.length);
+  easyHits.sort((a, b) => (b.isFront ? 1 : 0) - (a.isFront ? 1 : 0) || a.rawSteps.length - b.rawSteps.length || b.hScore - a.hScore);
   let best = null;
+  let bestHScore = -1;
   const evalCandidates = (list, limit) => {
     let accepted = 0;
     for (const c of list) {
       if (accepted >= limit) break;
-      const cap = best ? best.cost : costCap;
+      const hScore = c.hScore ?? hypScore(c.edge, c.hyp, c.grayCell ?? -1);
+      const cap = best ? (hScore > bestHScore ? best.cost + 1 : best.cost) : costCap;
       const gc = c.grayCell ?? -1;
       const pr = pruneChain(P, st, c.edge, c.hyp, c.rawSteps, c.area, cap, gc, c.rawBroke);
       if (!pr || pr.cost >= costCap) continue;
       if (without && without.includes(pr.rule)) continue;
       accepted++;
-      if (!best || pr.cost < best.cost) {
+      if (!best || pr.cost < best.cost || (pr.cost === best.cost && hScore > bestHScore)) {
+        bestHScore = hScore;
         best = {
           edge: c.edge,
           grayCell: gc,
@@ -1425,7 +1616,7 @@ export function bestImagine(P, st, { costCap = Infinity, without = null, stepCac
   };
   const easyChecked = evalCandidates(easyHits, MAX_CAND);
 
-  // Area contradictions require >= 1 easy step (min cost AREA_MIN_COST = 98); skip whenever effectiveCap <= AREA_MIN_COST
+  // Area contradictions start at AREA_MIN_COST (74); skip whenever effectiveCap <= AREA_MIN_COST
   const effectiveCap = best ? Math.min(costCap, best.cost) : costCap;
   if (easyChecked < MAX_CAND && effectiveCap > AREA_MIN_COST) {
     const areaHits = [];
@@ -1462,7 +1653,11 @@ export function bestImagine(P, st, { costCap = Infinity, without = null, stepCac
         if (mayHit) {
           const r = runHypothesis(P, st, x, val, { maxSteps: AREA_STEPS, checkArea: true });
           if (r.broke) {
-            areaHits.push({ edge: x, grayCell: -1, hyp: val, rawSteps: r.steps, rawBroke: r.broke, area: r.area });
+            areaHits.push({
+              edge: x, grayCell: -1, hyp: val, rawSteps: r.steps, rawBroke: r.broke, area: r.area,
+              isFront: isFrontierEdge(P, st, x),
+              hScore: hypScore(x, val, -1),
+            });
           } else {
             ic.noAreaSet.add(key);
           }
@@ -1480,12 +1675,19 @@ export function bestImagine(P, st, { costCap = Infinity, without = null, stepCac
         if (!propagate(P, stProp) || areaContradiction(P, stProp)) {
           const r = runHypothesis(P, st, -1, hypColor, { maxSteps: AREA_STEPS, checkArea: true, grayCell: gc });
           if (r.broke && r.area) {
-            areaHits.push({ edge: -1, grayCell: gc, hyp: hypColor, rawSteps: r.steps, rawBroke: r.broke, area: true });
+            areaHits.push({
+              edge: -1, grayCell: gc, hyp: hypColor, rawSteps: r.steps, rawBroke: r.broke, area: true,
+              isFront: true,
+              hScore: hypScore(-1, hypColor, gc),
+            });
           }
         }
       }
     }
-    areaHits.sort((a, b) => a.rawSteps.length - b.rawSteps.length);
+    areaHits.sort((a, b) => (b.isFront ? 1 : 0) - (a.isFront ? 1 : 0)
+      || (isSimpleAreaBroke(b.rawBroke) ? 1 : 0) - (isSimpleAreaBroke(a.rawBroke) ? 1 : 0)
+      || a.rawSteps.length - b.rawSteps.length
+      || (b.hScore || 0) - (a.hScore || 0));
     const areaBudget = Math.max(0, MAX_CAND - easyChecked);
     evalCandidates(without ? areaHits : areaHits.slice(0, areaBudget), areaBudget);
   }

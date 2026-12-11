@@ -316,6 +316,10 @@ if (!isMainThread) {
 
   async function runJob(job, jobIdx) {
     if (job.buckets) return runBucketedJob(job, jobIdx);
+    if (skipExpertPlus && job.tier === 'Expert+') {
+      console.log(`[skip] ${job.pool} (Expert+): skipped by --skip-expert-plus`);
+      return;
+    }
     const outPath = path.join(libDir, `${job.pool}.csv`);
     const seen = new Set();
     const tierHave = { Beginner: 0, Medium: 0, Hard: 0, Expert: 0, 'Expert+': 0 };
