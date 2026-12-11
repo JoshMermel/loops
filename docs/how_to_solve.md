@@ -227,7 +227,7 @@ Advanced or relative Inside/Outside shading reveals a bottleneck square, doorway
 
 *ARMORY-65 (7×7, after 22 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Advanced shading puts the highlighted teal squares on the same side of the loop. If B6–C7 were the opposite side, B5–C6 would be cut off from the rest of its side. So B6–C7 must match the teal side: cross out B6–C6."
+> Hint says: "Loop lines, ✕ marks, and clues put the highlighted teal squares on the same side of the loop. If B6–C7 were on the opposite side, B5–C6 would be cut off from the rest of its side — impossible for a single loop. So B6–C7 must match the teal side: cross out B6–C6."
 
 ---
 

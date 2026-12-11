@@ -72,8 +72,9 @@ export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast 
   const item = h.hints[h.index];
   const full = h.stage >= 2;
   const roles = full ? item.roles : item.nudgeRoles;
-  const nudgeFaces = item.faces && ((item.faces.clue && item.faces.clue.length) || (item.faces.focus && item.faces.focus.length))
-    ? { in: [], out: [], clue: item.faces.clue || [], focus: item.faces.focus || [] }
+  const nudgeFaceFocus = item.faces ? (item.faces.nudgeFocus || item.faces.focus || []) : [];
+  const nudgeFaces = item.faces && ((item.faces.clue && item.faces.clue.length) || nudgeFaceFocus.length)
+    ? { in: [], out: [], clue: item.faces.clue || [], focus: nudgeFaceFocus }
     : null;
   const activeFaces = full ? item.faces : nudgeFaces;
   board.render(marks, analyse(), full

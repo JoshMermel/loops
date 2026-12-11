@@ -692,20 +692,34 @@ export function explainStep(P, step, st = null) {
         const trapPlural = trapList.length > 1 && trapList.length <= 3;
         const trapDesc = trapList.length === 1
           ? `square ${faceName(P, trapList[0])}`
-          : (trapList.length <= 3 ? `squares ${joinList(trapList.map((f) => faceName(P, f)))}` : `the highlighted ${trapList.length}-square region`);
+          : (trapList.length <= 3 ? `squares ${joinList(trapList.map((f) => faceName(P, f)))}` : `the hatched ${trapList.length}-square region`);
+        const trapNudgeDesc = trapList.length <= 3 ? trapDesc : `the highlighted ${trapList.length}-square region`;
+        const trapPronoun = trapPlural ? 'they' : 'it';
+        const wallOpp = info.wallOppFaces || [];
+        const wallClause = wallOpp.length === 0
+          ? ''
+          : (wallOpp.length <= 4
+            ? ` (blocking at ${joinList(wallOpp.map((f) => faceName(P, f)))})`
+            : ` (blocking at ${joinList(wallOpp.slice(0, 3).map((f) => faceName(P, f)))} and ${wallOpp.length - 3} more)`);
+        const isFaceMove = targets.faceIn.length > 0 || targets.faceOut.length > 0;
+        const isInTrap = info.mode === 'anchorInTrap';
+        // Avoid painting inverted or duplicate tints underneath targets.faceIn / targets.faceOut;
+        // use diagonal orange hatch (`problem`) on the trapped squares and reserve `nudgeFocus` for stage-1.
         faces = {
-          in: info.sameFaces || trapList,
-          out: info.oppFaces || [],
+          in: isFaceMove ? [] : (isInTrap ? (info.oppFaces || []) : (info.sameFaces || trapList)),
+          out: isFaceMove ? [] : (isInTrap ? (info.sameFaces || trapList) : (info.oppFaces || [])),
           clue: [],
-          focus: trapList,
-          anchored: false,
+          focus: [],
+          nudgeFocus: trapList,
+          problem: trapList,
+          anchored: true,
         };
         if (info.mode === 'anchorOutTrap') {
-          nudge = `Look at ${trapDesc} — check whether that side of the highlighted relative shading group can reach the outside border.`;
-          text = `Advanced shading links the highlighted group into two opposite sides, and ${trapDesc} cannot reach the outside border without crossing the opposite side, Inside squares, or the loop. So that side cannot be Outside — ${describeMarks(P, targets)}.`;
+          nudge = `Look at ${trapNudgeDesc} — check whether that side of the linked shading group can reach the outside border.`;
+          text = `Loop lines, ✕ marks, and clues link the highlighted squares into two opposite sides (one Inside, one Outside). If ${trapDesc} were Outside, ${trapPronoun} would be sealed off from the board border by the loop, existing Inside squares, and the opposite side${wallClause} — impossible for a single loop. So that side must be Inside — ${describeMarks(P, targets)}.`;
         } else {
-          nudge = `Look at ${trapDesc} — check whether that side of the highlighted relative shading group can connect to the loop’s interior.`;
-          text = `Advanced shading links the highlighted group into two opposite sides, and ${trapDesc} ${trapPlural ? 'are' : 'is'} cut off from the loop’s interior by the opposite side, Outside squares, and the loop. So that side cannot be Inside — ${describeMarks(P, targets)}.`;
+          nudge = `Look at ${trapNudgeDesc} — check whether that side of the linked shading group can connect to the existing Inside squares.`;
+          text = `Loop lines, ✕ marks, and clues link the highlighted squares into two opposite sides (one Inside, one Outside). If ${trapDesc} were Inside, ${trapPronoun} would be cut off from the existing Inside squares by the loop, the board border, and the opposite side${wallClause} — impossible for a single loop. So that side must be Outside — ${describeMarks(P, targets)}.`;
         }
       } else if (info.mode === 'relFace') {
         faces = {
@@ -716,7 +730,7 @@ export function explainStep(P, step, st = null) {
           anchored: false,
         };
         nudge = `Look at ${faceName(P, info.face)} and the highlighted same-side squares — check how they can stay connected.`;
-        text = `Advanced shading puts the highlighted teal squares on the same side of the loop. If ${faceName(P, info.face)} were the opposite side, ${faceName(P, info.trappedFace)} would be cut off from the rest of its side. So ${faceName(P, info.face)} must match the teal side: ${describeMarks(P, targets)}.`;
+        text = `Loop lines, ✕ marks, and clues put the highlighted teal squares on the same side of the loop. If ${faceName(P, info.face)} were on the opposite side, ${faceName(P, info.trappedFace)} would be cut off from the rest of its side — impossible for a single loop. So ${faceName(P, info.face)} must match the teal side: ${describeMarks(P, targets)}.`;
       } else if (info.mode === 'relEdge') {
         const [a, b] = edgeCells(P, info.edge);
         roles.focus.push(a, b);

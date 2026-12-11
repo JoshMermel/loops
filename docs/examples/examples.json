@@ -2822,7 +2822,7 @@
     "cols": 7,
     "hints": 22,
     "edges": "00001000000000000100010000000200112200000011201021000001211001000020010100021000000010000000000000",
-    "text": "Advanced shading puts the highlighted teal squares on the same side of the loop. If B6–C7 were the opposite side, B5–C6 would be cut off from the rest of its side. So B6–C7 must match the teal side: cross out B6–C6.",
+    "text": "Loop lines, ✕ marks, and clues put the highlighted teal squares on the same side of the loop. If B6–C7 were on the opposite side, B5–C6 would be cut off from the rest of its side — impossible for a single loop. So B6–C7 must match the teal side: cross out B6–C6.",
     "roles": {
       "clue": [],
       "area": [],

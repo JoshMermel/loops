@@ -1230,6 +1230,31 @@ function findShadeConnectCore(P, st, opts, advanced) {
   // Advanced mode: unanchored relative parity components (Pass 1: enclosed anchoring using live `col`; Pass 2: bottlenecks)
   if (relGroups && !(fast && out.length)) {
     const extSeed = [EXT];
+    const collectTrapWall = (trappedNodes, oppNodes, blockCol) => {
+      const oppSet = new Set(oppNodes);
+      const seen = new Uint8Array(V);
+      const wallNodes = new Set();
+      let qh = 0, qt = 0;
+      for (let i = 0; i < trappedNodes.length; i++) {
+        const u = trappedNodes[i];
+        if (!seen[u]) { seen[u] = 1; q[qt++] = u; }
+      }
+      while (qh < qt) {
+        const u = q[qh++];
+        for (let he = head[u]; he !== -1; he = next[he]) {
+          const v = to[he];
+          if (v === EXT) continue;
+          if (oppSet.has(v)) { wallNodes.add(v); continue; }
+          if (seen[v] || col[v] === blockCol || col[v] === -2) continue;
+          seen[v] = 1;
+          q[qt++] = v;
+        }
+      }
+      const wallOppFaces = [];
+      for (const w of wallNodes) expandNode(w, wallOppFaces);
+      return wallOppFaces;
+    };
+
     const checkAnchor = (sideNodes, oppNodes) => {
       // `col` currently holds EXT's known faces (0/1), -1 uncolored, -2 void aliases.
       // Temporarily mark `oppNodes` as 1 (blocker for EXT), run BFS, then restore to -1.
@@ -1241,9 +1266,13 @@ function findShadeConnectCore(P, st, opts, advanced) {
         if (!vis[sideNodes[i]]) { trapExt = sideNodes[i]; break; }
       }
       if (trapExt >= 0) {
+        const trappedNodes = [];
         const trapped = [];
-        for (let i = 0; i < sideNodes.length; i++) if (!vis[sideNodes[i]]) expandNode(sideNodes[i], trapped);
-        return { kind: 'anchorOutTrap', sideMustBe: 1, trappedFace: trapExt, trapped };
+        for (let i = 0; i < sideNodes.length; i++) {
+          if (!vis[sideNodes[i]]) { trappedNodes.push(sideNodes[i]); expandNode(sideNodes[i], trapped); }
+        }
+        const wallOppFaces = fast ? [] : collectTrapWall(trappedNodes, oppNodes, 1);
+        return { kind: 'anchorOutTrap', sideMustBe: 1, trappedFace: trapExt, trapped, wallOppFaces };
       }
       if (inNodes.length > 0) {
         for (let i = 0; i < oppNodes.length; i++) col[oppNodes[i]] = 0;
@@ -1254,9 +1283,13 @@ function findShadeConnectCore(P, st, opts, advanced) {
           if (!vis2[sideNodes[i]]) { trapIn = sideNodes[i]; break; }
         }
         if (trapIn >= 0) {
+          const trappedNodes = [];
           const trapped = [];
-          for (let i = 0; i < sideNodes.length; i++) if (!vis2[sideNodes[i]]) expandNode(sideNodes[i], trapped);
-          return { kind: 'anchorInTrap', sideMustBe: 0, trappedFace: trapIn, trapped };
+          for (let i = 0; i < sideNodes.length; i++) {
+            if (!vis2[sideNodes[i]]) { trappedNodes.push(sideNodes[i]); expandNode(sideNodes[i], trapped); }
+          }
+          const wallOppFaces = fast ? [] : collectTrapWall(trappedNodes, oppNodes, 0);
+          return { kind: 'anchorInTrap', sideMustBe: 0, trappedFace: trapIn, trapped, wallOppFaces };
         }
       }
       return null;
@@ -1322,6 +1355,7 @@ function findShadeConnectCore(P, st, opts, advanced) {
           anchored: false,
           trappedFace: anchorHit.trappedFace,
           trapped: anchorHit.trapped,
+          wallOppFaces: anchorHit.wallOppFaces || [],
           sameFaces,
           oppFaces,
         },

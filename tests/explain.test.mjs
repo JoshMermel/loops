@@ -454,7 +454,7 @@ test('every armory rule produces a non-spoiling nudge and at least one nudgeRole
       assert.ok(exp.nudge && exp.nudge.length > 15, `missing nudge for ${s.rule}`);
       assert.notEqual(exp.nudge, exp.text, `nudge should not duplicate full text for ${s.rule}`);
       const cellCount = Object.values(exp.nudgeRoles).reduce((acc, arr) => acc + arr.length, 0);
-      const faceCount = exp.faces ? ((exp.faces.focus?.length || 0) + (exp.faces.clue?.length || 0)) : 0;
+      const faceCount = exp.faces ? ((exp.faces.nudgeFocus?.length || exp.faces.focus?.length || 0) + (exp.faces.clue?.length || 0)) : 0;
       assert.ok(cellCount + faceCount > 0, `nudge must highlight at least one cell or face for ${s.rule}`);
       assert.equal(exp.nudgeRoles.problem.length, 0, `nudgeRoles.problem should be empty for ${s.rule}`);
       assert.equal(exp.nudgeRoles.exit.length, 0, `nudgeRoles.exit should be empty for ${s.rule}`);
@@ -812,4 +812,21 @@ test('hint text audit regressions: corralEdge Outside/opposite, blackWall top ed
   });
   assert.ok(expTrace.text.includes('gray circle at B2'), `unexpected grayCommonEdge trace: ${expTrace.text}`);
   assert.ok(expTrace.text.includes('Corral 3 at A1–B2'), `unexpected corralThroughSlither3 trace: ${expTrace.text}`);
+});
+
+test('shadeConnectClue anchorInTrap/anchorOutTrap avoids inverted face tints and names blocking wall squares', () => {
+  const p030 = parseCsv(fs.readFileSync(path.join(root, 'data', 'masyu-8x8-hard.csv'), 'utf8'))
+    .find((p) => p.name === 'MASYU-8X8-HARD-030');
+  assert.ok(p030, 'expected MASYU-8X8-HARD-030 in data/masyu-8x8-hard.csv');
+  const P = compile(p030);
+  const r = rate(P);
+  const stp = r.steps.find((s) => s.rule === 'shadeConnectClue' && s.info.mode === 'anchorInTrap');
+  assert.ok(stp, 'expected anchorInTrap shadeConnectClue on MASYU-8X8-HARD-030');
+  const exp = explainStep(P, stp);
+  assert.ok(!exp.text.includes('Advanced shading'), 'should explain in plain language without "Advanced shading"');
+  assert.match(exp.text, /blocking at /);
+  assert.equal(exp.faces.in.length, 0, 'should not paint inverted/duplicate tint under targets.faceIn/faceOut');
+  assert.equal(exp.faces.out.length, 0, 'should not paint inverted/duplicate tint under targets.faceIn/faceOut');
+  assert.equal(exp.faces.focus.length, 0, 'should not obscure target shading with yellow focus fill');
+  assert.ok(exp.faces.problem.length > 0 && exp.faces.nudgeFocus.length > 0);
 });

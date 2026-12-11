@@ -292,7 +292,7 @@ test('shadeConnect and shadeConnectClue detect enclosed pockets and anchor trapp
   assert.ok(hitAOut.sets.some(([k, f, v]) => k === 'f' && f === 4 && v === 1), 'trapped (1,1) must anchor Inside');
   assert.ok(hitAOut.sets.some(([k, f, v]) => k === 'f' && f === 1 && v === 2), 'surrounding (0,1) must anchor Outside');
   const expAOut = explainStep(PaOut, { rule: 'shadeConnectClue', sets: hitAOut.sets, info: hitAOut.info });
-  assert.ok(expAOut.text.includes('outside border') && expAOut.faces.anchored === false);
+  assert.ok(expAOut.text.includes('board border') && expAOut.faces.anchored === true);
 
   // 4. anchorInTrap: 4x5 board (3x4 faces), (1,0) is Inside, (0,1)+(1,1)+(2,1) are Outside,
   // and (1,2) has E_ON to (1,3) -> neither (1,2) nor (1,3) can reach Inside, wait: put (1,2) on left side of wall
@@ -319,7 +319,7 @@ test('shadeConnect and shadeConnectClue detect enclosed pockets and anchor trapp
   assert.ok(hitAIn.sets.some(([k, f, v]) => k === 'f' && f === 1 * 4 + 3 && v === 2), '(1,3) must anchor Outside');
   assert.ok(hitAIn.sets.some(([k, f, v]) => k === 'f' && f === 1 * 4 + 2 && v === 1), '(1,2) must anchor Inside');
   const expAIn = explainStep(PaIn, { rule: 'shadeConnectClue', sets: hitAIn.sets, info: hitAIn.info });
-  assert.ok(expAIn.text.includes('cut off from the loop') && expAIn.faces.anchored === false);
+  assert.ok(expAIn.text.includes('cut off from the existing Inside squares') && expAIn.faces.anchored === true);
 });
 
 test('faceShade only uses border-anchored lines/X while faceClue adds white diagonals and black 3-to-1 corners', () => {
