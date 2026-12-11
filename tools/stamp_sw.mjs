@@ -34,7 +34,7 @@ export function extractDocImages(html) {
 export function computeShellVersion(root = ROOT, swSrc = null) {
   const src = swSrc ?? fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const assetSet = new Set(
-    parseAppShell(src).filter((p) => p !== './' && p !== 'data/manifest.json'),
+    parseAppShell(src).filter((p) => p !== './' && p !== 'data/manifest.json' && p !== 'changelog.md'),
   );
   if (assetSet.has('docs/how_to_solve.html')) {
     const docPath = path.join(root, 'docs/how_to_solve.html');

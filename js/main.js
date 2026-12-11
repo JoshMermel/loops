@@ -11,6 +11,7 @@ import {
   reconcileAutoX, reconcileAutoShade, applyAutoShade,
 } from './marks.js';
 import { buildHelpModel } from './helptext.js';
+import { wireChangelogModal } from './changelog.js';
 import { showHintToast, renderActiveHint } from './hint_ui.js';
 import { wirePaletteUI } from './palette_ui.js';
 import { makeAutoGrace } from './grace.js';
@@ -1048,11 +1049,14 @@ function renderHelpModal() {
   if (link) link.setAttribute('href', model.guideHref);
 }
 const helpModal = modalManager.setupModal('help-modal', 'help-btn', renderHelpModal);
-// Don't auto-open help if deep-linking directly to a puzzle (e.g. from docs/how_to_solve.md or armory)
-if (!store.get('loops_seenHelp') && !new URLSearchParams(location.search).has('book')) {
+// Don't auto-open help or changelog if deep-linking directly to a puzzle (e.g. from docs/how_to_solve.md or shared links)
+const isFirstVisit = !store.get('loops_seenHelp');
+const isDeepLink = new URLSearchParams(location.search).has('book');
+if (isFirstVisit && !isDeepLink) {
   store.set('loops_seenHelp', '1');
   helpModal.open();
 }
+wireChangelogModal({ modalManager, helpModal, store, isFirstVisit, isDeepLink });
 
 const osDarkMedia = window.matchMedia?.('(prefers-color-scheme: dark)') || null;
 

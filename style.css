@@ -570,7 +570,22 @@ svg [hidden] { display: none; }
 .hr-wall { fill: none; stroke: var(--clue-ink); stroke-width: 2.2; stroke-linecap: round; }
 .help-controls { margin: 4px 0 12px; padding-left: 20px; }
 .help-controls li { margin: 4px 0; font-size: 0.9rem; }
+.help-changelog-row { margin: 0 0 8px; font-size: 0.9rem; }
 .help-foot { margin: 0; font-size: 0.83rem; color: var(--text-secondary); }
+.changelog-entry + .changelog-entry {
+  margin-top: 18px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-subtle);
+}
+.changelog-entry h3 { margin: 8px 0 6px; font-size: 1rem; }
+.changelog-entry p { margin: 8px 0; font-size: 0.9rem; line-height: 1.45; }
+.changelog-entry ul { margin: 6px 0 8px; padding-left: 20px; }
+.changelog-entry li { margin: 5px 0; font-size: 0.9rem; line-height: 1.45; }
+.changelog-entry code {
+  font-family: ui-monospace, Menlo, monospace; font-size: 0.84em;
+  background: var(--bg-light); border: 1px solid var(--border-subtle);
+  padding: 1px 4px; border-radius: 4px;
+}
 @media (max-width: 520px) { .help-rules { grid-template-columns: 1fr; } }
 
 /* ---- Print dialog & booklet ---- */

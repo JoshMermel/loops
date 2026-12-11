@@ -1,0 +1,24 @@
+# Changelog
+
+<!--
+  Shown to players as a "What's new" popup. Add a new `## ` section at the TOP
+  whenever you ship something worth announcing (new books, new features).
+
+  - Each `## ` heading must be unique — the browser remembers which headings
+    it has already shown, so a heading is the ID of an entry. A date works
+    ("## 2026-12-11"), or add a title ("## 2026-12-11 — New books") if you
+    post twice in a day.
+  - Editing the body of an entry that's already shipped does NOT re-show it;
+    only a new heading does.
+  - Supported markdown: bullets (- ), paragraphs, **bold**, *italic*, `code`,
+    and [links](https://example.com). Anything above the first `## ` (this
+    comment, the title) is ignored.
+-->
+
+## 2026-12-11 — Clearer hints, 16×24 Slitherlink, and What's New
+
+- **What's New popup**: You can now see recent updates right here (and reopen them anytime from the **?** Help menu).
+- **Clearer hints & difficulty calibration**: Overhauled lookahead (`imagine`) hints with cleaner single-clue Hard vs. multi-clue Expert tiering, new named rules (`blackBothTurnsFail`, `blackStraightShade`, `midNoEarlyClose`), non-spoiling stage-1 nudges, and distinct line styles (dotted orange for imagined paths vs. bold green dashes for moves to draw). All affected books were rescored and backfilled.
+- **Multi-label axis hover**: Hovering an edge highlights both endpoint row/column labels, and hovering a square highlights all four surrounding labels.
+- **New books**: Added full-page **16×24 Slitherlink** (2,000 puzzles across Beginner–Expert) and **Myopia + Gray circles** (500 puzzles), and nested **Hybrids** under each puzzle family in the book picker.
+- **Sharing & controls polish**: Added a **Share** button for puzzle links, long-press for **✕** on touch screens, trackpad drag reliability fixes, and fine dotted grid lines for printed booklets.

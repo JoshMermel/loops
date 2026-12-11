@@ -1,7 +1,7 @@
 // Opt-in service worker for offline Loops play.
 // Registered only when the user enables "Offline play" in Settings.
 const CACHE_PREFIX = 'loops-';
-const SHELL_VERSION = '4e4ac989b1';
+const SHELL_VERSION = 'b9597414a6';
 const APP_CACHE = `loops-app-${SHELL_VERSION}`;
 const BOOK_CACHE = 'loops-books-v1';
 const NETWORK_TIMEOUT_MS = 4000;
@@ -13,11 +13,13 @@ const APP_SHELL = [
   'favicon.svg',
   'apple-touch-icon.png',
   'manifest.webmanifest',
+  'changelog.md',
   'data/manifest.json',
   'docs/how_to_solve.html',
   'js/board.js',
   'js/board_geom.js',
   'js/bookpicker.js',
+  'js/changelog.js',
   'js/clues.js',
   'js/colormath.js',
   'js/constants.js',
@@ -65,14 +67,14 @@ const scopeUrl = () => new URL('./', self.registration.scope);
 const resolveAsset = (path) => new URL(path, self.registration.scope).href;
 const isCacheable = (res) => Boolean(res && res.status === 200 && res.type !== 'opaque');
 
-// Versioned app-shell URLs (everything in APP_SHELL except standalone data/manifest.json and docs/).
+// Versioned app-shell URLs (everything in APP_SHELL except standalone data/manifest.json, changelog.md, and docs/).
 // These are only written atomically by precacheAppShell() so an interrupted load never mixes module versions.
 let versionedShellUrls = null;
 function isVersionedShellUrl(href) {
   if (!versionedShellUrls) {
     versionedShellUrls = new Set(
       APP_SHELL
-        .filter((p) => p !== 'data/manifest.json' && !p.startsWith('docs/'))
+        .filter((p) => p !== 'data/manifest.json' && p !== 'changelog.md' && !p.startsWith('docs/'))
         .map((p) => resolveAsset(p)),
     );
   }

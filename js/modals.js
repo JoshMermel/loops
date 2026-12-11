@@ -16,7 +16,7 @@ export function createModalManager(containerEl, getById = (id) => document.getEl
 
   function setupModal(modalId, openBtnId, onOpen, returnFocusId = openBtnId) {
     const modal = getById(modalId);
-    const openBtn = getById(openBtnId);
+    const openBtn = openBtnId ? getById(openBtnId) : null;
     modal.inert = true;
     modal.setAttribute('aria-hidden', 'true');
     const close = () => {
@@ -24,7 +24,7 @@ export function createModalManager(containerEl, getById = (id) => document.getEl
       modal.inert = true;
       modal.setAttribute('aria-hidden', 'true');
       syncInert();
-      getById(returnFocusId)?.focus();
+      if (returnFocusId) getById(returnFocusId)?.focus();
     };
     const open = () => {
       onOpen?.();
@@ -34,7 +34,7 @@ export function createModalManager(containerEl, getById = (id) => document.getEl
       syncInert();
       modal.querySelector('[data-close]')?.focus();
     };
-    openBtn.addEventListener('click', open);
+    openBtn?.addEventListener('click', open);
     modal.querySelector('[data-close]')?.addEventListener('click', close);
     modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
     modals.push({ modal, close });
