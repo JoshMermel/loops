@@ -792,7 +792,7 @@ export function explainMyopiaStep(P, step, helpers) {
       : info.why === 'deadEnd' ? `would trap a dead end at ${cellName(P, info.cell)}`
       : info.why === 'peer' ? `would break the Myopia arrows at ${faceName(P, info.peerFace)}`
       : 'is locally blocked';
-    const nudge = `Test distance ${info.elimDist} on the Myopia ${noun} (${dirs}) at ${faceName(P, info.face)} — check whether it fits locally.`;
+    const nudge = `Look at the Myopia ${noun} (${dirs}) at ${faceName(P, info.face)} — check which nearest-segment distances can fit locally.`;
     const verdict = info.pinned
       ? `leaving distance ${info.newMin} as the only choice`
       : `raising its minimum distance to ${info.newMin}`;
@@ -809,7 +809,7 @@ export function explainMyopiaStep(P, step, helpers) {
       clueFaces.push(info.eliminated.peerFace);
     }
     const faces = { in: [], out: [], clue: clueFaces, focus: [], anchored: false };
-    const nudge = `Check each remaining possible distance for the Myopia ${noun} (${dirs}) at ${faceName(P, info.face)} — they all force the same move.`;
+    const nudge = `Look at the Myopia ${noun} (${dirs}) at ${faceName(P, info.face)} — compare its remaining possible distances.`;
     const text = info.dists.length === 1
       ? `At ${faceName(P, info.face)} (${dirs}), checking immediate exits eliminates every distance except ${info.dists[0]}, so we must ${describeMarks(P, targets)}.`
       : `Whether the ${dirs} ${noun} at ${faceName(P, info.face)} ${noun === 'arrow' ? 'hits' : 'hit'} at distance ${info.dists.join(' or ')}, immediate local exits force the same move: ${describeMarks(P, targets)}.`;

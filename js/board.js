@@ -87,8 +87,8 @@ export class Board {
     this._colLabels = null;
     this._rowLabels = null;
     this._lines = null;
-    this._hc = -1;
-    this._hr = -1;
+    this._hc = [];
+    this._hr = [];
   }
 
   setPuzzle(P) {
@@ -334,14 +334,17 @@ export class Board {
       const targets = hint.targets || {};
       for (const x of hint.chain || []) {
         const [x1, y1, x2, y2] = segCoords(x);
-        segsHtml += `<line class="chain-seg" stroke-width="${S * 0.11}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+        segsHtml += `<line class="chain-seg" stroke-width="${S * 0.10}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
       }
       for (const x of targets.segOn || []) {
         const [x1, y1, x2, y2] = segCoords(x);
         const len = Math.hypot(x2 - x1, y2 - y1);
         const inset = (P.hasMidloop && P.midloopAtEdge[x] >= 0) ? S * 0.12 : S * 0.24;
         const k = inset / len;
-        segsHtml += `<line class="ghost-seg" stroke-width="${S * 0.14}" x1="${x1 + (x2 - x1) * k}" y1="${y1 + (y2 - y1) * k}" x2="${x2 - (x2 - x1) * k}" y2="${y2 - (y2 - y1) * k}"/>`;
+        const gx1 = x1 + (x2 - x1) * k, gy1 = y1 + (y2 - y1) * k;
+        const gx2 = x2 - (x2 - x1) * k, gy2 = y2 - (y2 - y1) * k;
+        segsHtml += `<line class="ghost-seg-halo" stroke-width="${S * 0.22}" x1="${gx1}" y1="${gy1}" x2="${gx2}" y2="${gy2}"/>`;
+        segsHtml += `<line class="ghost-seg" stroke-width="${S * 0.145}" x1="${gx1}" y1="${gy1}" x2="${gx2}" y2="${gy2}"/>`;
       }
     }
 
@@ -545,8 +548,8 @@ export class Board {
       this._colLabels = null;
       this._rowLabels = null;
     }
-    this._hc = -1;
-    this._hr = -1;
+    this._hc = [];
+    this._hr = [];
     this.renderHover();
   }
 
@@ -554,23 +557,43 @@ export class Board {
     if (!this._svg || !this.P || !this.marks || typeof document === 'undefined') return;
     const P = this.P, marks = this.marks;
 
-    // Update axis highlight classes in O(1)
-    const hc = !this.gesture && this.hoverCell >= 0 ? this.hoverCell % P.cols : -1;
-    const hr = !this.gesture && this.hoverCell >= 0 ? (this.hoverCell / P.cols) | 0 : -1;
-    if (this._colLabels) {
-      if (this._hc !== hc) {
-        if (this._hc >= 0 && this._colLabels[this._hc]) this._colLabels[this._hc].classList.remove('here');
-        if (hc >= 0 && this._colLabels[hc]) this._colLabels[hc].classList.add('here');
-        this._hc = hc;
+    // Update axis highlight classes in O(1):
+    //   - edge C5-D5 highlights both endpoint cols/rows (C, D + 5)
+    //   - dual square C5-D6 highlights all four bounding labels (C, D + 5, 6)
+    //   - intersection C5 highlights C + 5
+    let hc = [];
+    let hr = [];
+    if (!this.gesture) {
+      if (this.hoverEdge >= 0) {
+        const [a, b] = edgeCells(P, this.hoverEdge);
+        const ca = a % P.cols, ra = (a / P.cols) | 0;
+        const cb = b % P.cols, rb = (b / P.cols) | 0;
+        hc = ca === cb ? [ca] : [ca, cb];
+        hr = ra === rb ? [ra] : [ra, rb];
+      } else if (this.hoverFace >= 0 && P.rows > 1 && P.cols > 1) {
+        const fc = P.cols - 1;
+        const r = (this.hoverFace / fc) | 0, c = this.hoverFace % fc;
+        hc = [c, c + 1];
+        hr = [r, r + 1];
+      } else if (this.hoverCell >= 0) {
+        hc = [this.hoverCell % P.cols];
+        hr = [(this.hoverCell / P.cols) | 0];
       }
     }
-    if (this._rowLabels) {
-      if (this._hr !== hr) {
-        if (this._hr >= 0 && this._rowLabels[this._hr]) this._rowLabels[this._hr].classList.remove('here');
-        if (hr >= 0 && this._rowLabels[hr]) this._rowLabels[hr].classList.add('here');
-        this._hr = hr;
+    const syncAxis = (labels, prev, next) => {
+      if (!labels) return next;
+      for (let i = 0; i < prev.length; i++) {
+        const idx = prev[i];
+        if (!next.includes(idx) && labels[idx]) labels[idx].classList.remove('here');
       }
-    }
+      for (let i = 0; i < next.length; i++) {
+        const idx = next[i];
+        if (!prev.includes(idx) && labels[idx]) labels[idx].classList.add('here');
+      }
+      return next;
+    };
+    this._hc = syncAxis(this._colLabels, this._hc, hc);
+    this._hr = syncAxis(this._rowLabels, this._hr, hr);
 
     const vx = (c) => PAD + c * S;
     const vy = (r) => PAD + r * S;

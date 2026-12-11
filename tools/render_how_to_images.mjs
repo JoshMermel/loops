@@ -170,14 +170,17 @@ for (const ex of examples) {
   // Hint chain & ghost segments (drawn below circles and Mid-loop dots so clues stay crisp)
   for (const x of ex.chain || []) {
     const [x1, y1, x2, y2] = segCoords(x);
-    g += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#d55e00" stroke-width="${S * 0.11}" stroke-linecap="round" stroke-dasharray="6 5" opacity="0.92"/>`;
+    g += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#d55e00" stroke-width="${S * 0.10}" stroke-linecap="round" stroke-dasharray="1.5 5.5" opacity="0.9"/>`;
   }
   for (const x of targets.segOn || []) {
     const [x1, y1, x2, y2] = segCoords(x);
     const len = Math.hypot(x2 - x1, y2 - y1);
     const inset = (P.hasMidloop && P.midloopAtEdge[x] >= 0) ? S * 0.12 : S * 0.24;
     const k = inset / len;
-    g += `<line x1="${x1 + (x2 - x1) * k}" y1="${y1 + (y2 - y1) * k}" x2="${x2 - (x2 - x1) * k}" y2="${y2 - (y2 - y1) * k}" stroke="#8a6d00" stroke-width="${S * 0.14}" stroke-linecap="round" stroke-dasharray="5 4"/>`;
+    const gx1 = x1 + (x2 - x1) * k, gy1 = y1 + (y2 - y1) * k;
+    const gx2 = x2 - (x2 - x1) * k, gy2 = y2 - (y2 - y1) * k;
+    g += `<line x1="${gx1}" y1="${gy1}" x2="${gx2}" y2="${gy2}" stroke="#ffffff" stroke-width="${S * 0.22}" stroke-linecap="round" stroke-dasharray="8 4"/>`;
+    g += `<line x1="${gx1}" y1="${gy1}" x2="${gx2}" y2="${gy2}" stroke="#2e7d32" stroke-width="${S * 0.145}" stroke-linecap="round" stroke-dasharray="8 4"/>`;
   }
 
   // Circles (white, black, unlabeled gray, and 0° 2×2 checkerboard labeled gray) on top of segments

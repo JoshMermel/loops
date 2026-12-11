@@ -14,7 +14,7 @@ const ROLE_COLORS = {
 };
 
 export function showHintToast({
-  el, clearTimer, meta, text, extraLine, usedRoles, P, faceLabels = null, clueLabel = null, hasChain = false,
+  el, clearTimer, meta, text, extraLine, usedRoles, P, faceLabels = null, clueLabel = null, hasChain = false, lineLegend = null,
 }) {
   clearTimer();
   el.className = 'toast hint below';
@@ -38,7 +38,12 @@ export function showHintToast({
 
   const roleLabel = (r) => (r === 'clue' && clueLabel ? clueLabel : (r === 'clue' && P && P.clues.length ? 'the circle' : (ROLES[r] || r)));
   const legendItems = (usedRoles || []).map((r) => [ROLE_COLORS[r] || 'var(--hint-focus)', roleLabel(r), r]);
-  if (hasChain) legendItems.push(['var(--hint-problem)', 'imagined path', 'chain']);
+  const showChain = Boolean(hasChain || (lineLegend && lineLegend.chain));
+  if (showChain) {
+    legendItems.push(['var(--hint-problem)', 'imagined path', 'chain']);
+    if (lineLegend && lineLegend.segOn) legendItems.push(['var(--color-solved)', 'draw', 'draw']);
+    if (lineLegend && lineLegend.segOff) legendItems.push(['var(--color-error)', 'cross out', 'cross']);
+  }
   if (faceLabels) {
     if (faceLabels.hasIn) legendItems.push([ROLE_COLORS.faceIn, faceLabels.inLabel, 'faceIn']);
     if (faceLabels.hasOut) legendItems.push([ROLE_COLORS.faceOut, faceLabels.outLabel, 'faceOut']);
@@ -49,8 +54,11 @@ export function showHintToast({
     for (const [bg, lbl, roleKey] of legendItems) {
       const item = document.createElement('span');
       const chip = document.createElement('span');
-      chip.className = roleKey === 'problem' ? 'chip chip--problem' : (roleKey === 'chain' ? 'chip chip--chain' : 'chip');
-      if (roleKey !== 'problem' && roleKey !== 'chain') chip.style.setProperty('--chip-bg', bg);
+      if (roleKey === 'problem') chip.className = 'chip chip--problem';
+      else if (roleKey === 'chain') chip.className = 'chip chip--chain';
+      else if (roleKey === 'draw') chip.className = 'chip chip--draw';
+      else if (roleKey === 'cross') { chip.className = 'chip chip--cross'; chip.textContent = '✕'; }
+      else { chip.className = 'chip'; chip.style.setProperty('--chip-bg', bg); }
       item.append(chip, lbl);
       leg.append(item);
     }
@@ -101,5 +109,13 @@ export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast 
   const more = h.hints.length > 1
     ? `Move: ${move}. Press Hint again for another firing of ${h.rule}.`
     : `Move: ${move}.`;
-  showToast(meta, item.text, more, usedRoles, faceLabels, clueLabel, Boolean(item.chain && item.chain.length));
+  const hasChain = Boolean(item.chain && item.chain.length);
+  const lineLegend = hasChain
+    ? {
+        chain: true,
+        segOn: Boolean(item.targets && item.targets.segOn && item.targets.segOn.length),
+        segOff: Boolean(item.targets && item.targets.segOff && item.targets.segOff.length),
+      }
+    : null;
+  showToast(meta, item.text, more, usedRoles, faceLabels, clueLabel, lineLegend);
 }

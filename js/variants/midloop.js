@@ -1037,11 +1037,11 @@ export function explainMidloopStep(P, { rule, info, targets }, helpers) {
     case 'midSymCap':
       return info.cap === 0
         ? {
-          nudge: `Look at the Mid-loop dot on ${loc} — one end must turn immediately, so check the opposite end.`,
+          nudge: `Look at the Mid-loop dot on ${loc} — check the farthest straight run possible on each side.`,
           text: `One end of the Mid-loop segment ${loc} must turn immediately, so the opposite end must also turn immediately: ${describeMarks(P, targets)}.`,
         }
         : {
-          nudge: `Look at the Mid-loop dot at ${loc} — one side must turn at distance ${info.cap}, so check the matching distance on the opposite side.`,
+          nudge: `Look at the Mid-loop dot at ${loc} — check the farthest straight run possible on each side.`,
           text: `One side of the Mid-loop dot at ${loc} cannot go further than ${info.cap} step${info.cap === 1 ? '' : 's'}, so the opposite side must also turn there: ${describeMarks(P, targets)}.`,
         };
     case 'midLengthForce':

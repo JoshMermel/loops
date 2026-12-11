@@ -646,11 +646,21 @@ test('Board pointer gestures handle edge taps, touch long-press, face drags, gra
       ...extra,
     });
 
-    // Hover over edge, face, gray cell, and open line-end vertex
+    const hereIdx = (layer) => mockLayers.get(layer).children
+      .map((el, i) => (el.classList.has('here') ? i : -1)).filter((i) => i >= 0);
+
+    // Hover over horizontal edge (0,1)-(0,2), vertical edge (0,0)-(1,0), face (0,0)-(1,1), gray cell, and open line-end vertex
     listeners.get('pointermove')(pt(1.5 * S, 0));
     assert.equal(mockLayers.get('top-hover').children.length, 1);
+    assert.deepEqual(hereIdx('col-labels'), [1, 2]);
+    assert.deepEqual(hereIdx('row-labels'), [0]);
+    listeners.get('pointermove')(pt(0, 0.5 * S));
+    assert.deepEqual(hereIdx('col-labels'), [0]);
+    assert.deepEqual(hereIdx('row-labels'), [0, 1]);
     listeners.get('pointermove')(pt(0.5 * S, 0.5 * S));
     assert.equal(mockLayers.get('face-hover').children.length, 1);
+    assert.deepEqual(hereIdx('col-labels'), [0, 1]);
+    assert.deepEqual(hereIdx('row-labels'), [0, 1]);
     // Manual face matching impliedShade renders dimmed (.auto) and suppresses hover, while conflicting face stays bright & hoverable
     marks.faces[0] = 1;
     marks.faces[1] = 2;
@@ -669,10 +679,14 @@ test('Board pointer gestures handle edge taps, touch long-press, face drags, gra
     board.render(marks, { clueState: [''], earlyLoops: new Set() }, null);
     listeners.get('pointermove')(pt(1 * S, 1 * S));
     assert.ok(mockLayers.get('top-hover').children.some((n) => n.attrs.class === 'circle-hover'));
+    assert.deepEqual(hereIdx('col-labels'), [1]);
+    assert.deepEqual(hereIdx('row-labels'), [1]);
     listeners.get('pointermove')(pt(0, 0));
     assert.ok(mockLayers.get('top-hover').children.some((n) => n.attrs.class === 'line-end'));
     listeners.get('pointerleave')();
     assert.equal(board.hoverCell, -1);
+    assert.deepEqual(hereIdx('col-labels'), []);
+    assert.deepEqual(hereIdx('row-labels'), []);
 
     // Left tap on edge (0,1)-(0,2)
     listeners.get('pointerdown')(pt(1.5 * S, 0));

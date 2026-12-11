@@ -587,7 +587,7 @@ export function explainStep(P, step, st = null) {
       nudgeRoles.focus.push(info.j);
       const hv = info.kind ? VARIANTS_CANONICAL.find((v) => v.id === info.kind) : null;
       const subj = hv && hv.hintClueLabel ? `${hv.hintClueLabel} at ${cellName(P, info.j)}` : cellName(P, info.j);
-      nudge = `Look at the black circle at ${cellName(P, info.b)} and ${hv && hv.hintClueLabel ? `${hv.hintClueLabel} at ${cellName(P, info.j)}` : `its must-visit neighbor ${cellName(P, info.j)}`} — check what happens if ${edgeName(P, info.edge)} is crossed out.`;
+      nudge = `Look at the black circle at ${cellName(P, info.b)} and ${hv && hv.hintClueLabel ? `${hv.hintClueLabel} at ${cellName(P, info.j)}` : `its must-visit neighbor ${cellName(P, info.j)}`} — check how the loop can reach both.`;
       text = `Because ${subj} must be visited and is already blocked on one perpendicular side, crossing out ${edgeName(P, info.edge)} would also block the black circle at ${cellName(P, info.b)} from entering through ${edgeName(P, info.eTo)} — stranding ${cellName(P, info.j)}. So draw ${edgeName(P, info.edge)}.`;
       break;
     }
@@ -715,7 +715,7 @@ export function explainStep(P, step, st = null) {
           focus: info.focusFaces || [info.face],
           anchored: false,
         };
-        nudge = `Look at ${faceName(P, info.face)} — the highlighted teal squares share the same side of the loop, and the opposite shading blocks every other path between them.`;
+        nudge = `Look at ${faceName(P, info.face)} and the highlighted same-side squares — check how they can stay connected.`;
         text = `Advanced shading puts the highlighted teal squares on the same side of the loop. If ${faceName(P, info.face)} were the opposite side, ${faceName(P, info.trappedFace)} would be cut off from the rest of its side. So ${faceName(P, info.face)} must match the teal side: ${describeMarks(P, targets)}.`;
       } else if (info.mode === 'relEdge') {
         const [a, b] = edgeCells(P, info.edge);
@@ -728,7 +728,7 @@ export function explainStep(P, step, st = null) {
           focus: [],
           anchored: false,
         };
-        nudge = `Look at ${edgeName(P, info.edge)} — it is the last passage keeping the highlighted same-side squares connected.`;
+        nudge = `Look at ${edgeName(P, info.edge)} and the highlighted same-side squares — check how they can stay connected.`;
         text = `Drawing ${edgeName(P, info.edge)} would split the highlighted same-side squares (trapping ${faceName(P, info.trappedFace)}), so cross out ${edgeName(P, info.edge)}.`;
       } else if (info.mode === 'outFace' || info.mode === 'inFace') {
         faces = {
@@ -743,7 +743,7 @@ export function explainStep(P, step, st = null) {
         const reason = isOut
           ? `the Outside pocket at ${faceName(P, info.trappedFace)} would be trapped with no way out to the border`
           : `the Inside region at ${faceName(P, info.trappedFace)} would be cut off from the rest of the loop’s interior`;
-        nudge = `Look at ${faceName(P, info.face)} — check what happens to the highlighted ${keep} pocket if ${faceName(P, info.face)} were ${opp}.`;
+        nudge = `Look at ${faceName(P, info.face)} and the highlighted ${keep} pocket — check how the pocket can connect.`;
         const isFaceMove = targets.faceIn.length > 0 || targets.faceOut.length > 0;
         text = isFaceMove
           ? `If ${faceName(P, info.face)} were ${opp}, ${reason} — ${describeMarks(P, targets)}.`
@@ -762,7 +762,7 @@ export function explainStep(P, step, st = null) {
         const reason = isOut
           ? `the Outside pocket at ${faceName(P, info.trappedFace)} would be sealed off from the border`
           : `the Inside region at ${faceName(P, info.trappedFace)} would be disconnected from the rest of the interior`;
-        nudge = `Look at ${edgeName(P, info.edge)} — it is the only remaining passage for the highlighted ${isOut ? 'Outside' : 'Inside'} pocket.`;
+        nudge = `Look at ${edgeName(P, info.edge)} and the highlighted ${isOut ? 'Outside' : 'Inside'} pocket — check how the pocket can connect.`;
         text = `Drawing ${edgeName(P, info.edge)} would close the last passage so ${reason}, so cross out ${edgeName(P, info.edge)}.`;
       }
       break;
@@ -929,7 +929,7 @@ export function explainStep(P, step, st = null) {
       roles.path.push(info.u, info.v, info.uFar, info.vFar);
       nudgeRoles.area.push(...(info.area || []));
       nudgeRoles.path.push(info.u, info.v, info.uFar, info.vFar);
-      nudge = `Look at the highlighted area — only two open ends enter it, so check how they must pair up.`;
+      nudge = `Look at the highlighted area and count the open ends entering it.`;
       text = `The highlighted area has only two open ends (${cellName(P, info.u)} and ${cellName(P, info.v)}), so they must connect inside it; that makes ${cellName(P, info.uFar)} and ${cellName(P, info.vFar)} ends of one path, so ${edgeName(P, info.edge)} cannot close them early.`;
       break;
     }
@@ -1051,7 +1051,7 @@ export function explainStep(P, step, st = null) {
       roles.path.push(...(info.ends || []));
       nudgeRoles.focus.push(a, b);
       nudgeRoles.area.push(...(info.area || []));
-      nudge = `Look at ${edgeName(P, info.edge)} and the highlighted area — count how many open ends would be trapped inside.`;
+      nudge = `Look at ${edgeName(P, info.edge)} and the highlighted area — check the open-end parity inside.`;
       const hypTxt = info.hyp === E_ON ? `drawing ${edgeName(P, info.edge)}` : `crossing out ${edgeName(P, info.edge)}`;
       const resTxt = info.hyp === E_ON ? `cross out ${edgeName(P, info.edge)}` : `draw ${edgeName(P, info.edge)}`;
       text = `If you tried ${hypTxt}, the highlighted area would be sealed off with ${plural(info.ends.length, 'open end')} (odd, so they can't all pair up); therefore ${resTxt}.`;
@@ -1063,7 +1063,7 @@ export function explainStep(P, step, st = null) {
       roles.area.push(...(info.area || []));
       nudgeRoles.focus.push(a, b);
       nudgeRoles.area.push(...(info.area || []));
-      nudge = `Look at the highlighted rectangle and ${edgeName(P, info.edge)} — count how many times the loop crosses its border (it must be even).`;
+      nudge = `Look at the highlighted rectangle and ${edgeName(P, info.edge)} — count how many times the loop crosses its border.`;
       const act = info.val === E_ON ? `must be drawn` : `cannot be drawn`;
       text = `The loop must cross the border of the highlighted rectangle an even number of times (${info.on} crossings so far, 1 undecided), so ${edgeName(P, info.edge)} ${act}.`;
       break;
@@ -1097,24 +1097,24 @@ export function explainStep(P, step, st = null) {
       } else if (info.kind === 'center') {
         roles.focus.push(...(info.cells || []));
         nudgeRoles.focus.push(...(info.cells || []));
-        nudge = `This puzzle has 180° rotational symmetry — a single symmetric closed loop can never pass through the exact center.`;
+        nudge = `This puzzle has 180° rotational symmetry — look at the center intersection.`;
         text = `Because this puzzle has 180° rotational symmetry and a unique solution, the loop must wrap around the center without passing through it, so ${describeMarks(P, targets)}.`;
       } else if (info.kind === 'axisEdge') {
         roles.focus.push(...(info.cells || []));
         nudgeRoles.focus.push(...(info.cells || []));
-        nudge = `This puzzle has ${symName} — look along the center mirror line (the loop can cross it, but never travel along it).`;
+        nudge = `This puzzle has ${symName} — look along the center mirror line.`;
         text = `Because this puzzle has ${symName} and a unique solution, the loop cannot run along the mirror line without branching, so ${describeMarks(P, targets)}.`;
       } else if (info.kind === 'diagPair') {
         roles.focus.push(info.cell);
         nudgeRoles.focus.push(info.cell);
-        nudge = `This puzzle has ${symName} — look at ${cellName(P, info.cell)} on the diagonal axis (its exits must be mirror images).`;
+        nudge = `This puzzle has ${symName} — look at ${cellName(P, info.cell)} on the diagonal axis.`;
         text = `Because this puzzle has ${symName} and a unique solution, any loop turn at diagonal intersection ${cellName(P, info.cell)} must use a mirror-image pair of exits, so ${describeMarks(P, targets)}.`;
       } else if (info.kind === 'twoCrossings') {
         roles.clue.push(...(info.onCells || []));
         roles.focus.push(...(info.cells || []));
         nudgeRoles.clue.push(...(info.onCells || []));
         nudgeRoles.focus.push(...(info.cells || []));
-        nudge = `This puzzle has ${symName} — count how many times the loop crosses the mirror axis (a single symmetric loop must cross it exactly twice).`;
+        nudge = `This puzzle has ${symName} — count how many times the loop crosses the mirror axis.`;
         text = `Because this puzzle has ${symName} and a unique solution, the single loop must cross the mirror axis exactly twice (${info.onCount} crossings already known), so ${describeMarks(P, targets)}.`;
       } else if (info.kind === 'orbitClose') {
         const [a, b] = edgeCells(P, info.edge);
@@ -1126,10 +1126,10 @@ export function explainStep(P, step, st = null) {
         nudgeRoles.focus.push(a, b);
         if (info.reason === 'branch') {
           roles.problem.push(info.branchCell);
-          nudge = `This puzzle has ${symName} — imagine drawing ${edgeName(P, info.edge)} together with its symmetric twin.`;
+          nudge = `This puzzle has ${symName} — look at ${edgeName(P, info.edge)} and its symmetric twin.`;
           text = `Because this puzzle has ${symName} and a unique solution, drawing ${edgeName(P, info.edge)} would also force its symmetric twin, creating a 3-way branch at ${cellName(P, info.branchCell)}; therefore ${describeMarks(P, targets)}.`;
         } else {
-          nudge = `This puzzle has ${symName} — imagine drawing ${edgeName(P, info.edge)} together with its symmetric twin${(info.orbit || []).length > 2 ? 's' : ''}.`;
+          nudge = `This puzzle has ${symName} — look at ${edgeName(P, info.edge)} and its symmetric twin${(info.orbit || []).length > 2 ? 's' : ''}.`;
           text = `Because this puzzle has ${symName} and a unique solution, drawing ${edgeName(P, info.edge)} together with its symmetric twin${(info.orbit || []).length > 2 ? 's' : ''} would close a loop early without visiting the rest of the board; therefore ${describeMarks(P, targets)}.`;
         }
       }
@@ -1145,7 +1145,7 @@ export function explainStep(P, step, st = null) {
       if (isGray) {
         roles.clue.push(info.grayCell);
         nudgeRoles.clue.push(info.grayCell);
-        nudge = `Look at the gray circle at ${cellName(P, info.grayCell)} — try imagining whether it is white or black and follow the forced moves.`;
+        nudge = `Look at the gray circle at ${cellName(P, info.grayCell)} and follow the forced moves.`;
         hypStr = `the gray circle at ${cellName(P, info.grayCell)} is ${info.hyp === WHITE ? 'white' : 'black'}`;
         verdict = `label ${cellName(P, info.grayCell)} as a ${info.deduce === WHITE ? 'white' : 'black'} circle`;
       } else {
@@ -1245,7 +1245,7 @@ export function explainStep(P, step, st = null) {
         if (!atomicFolded) {
           roles.focus.push(a, b);
           nudgeRoles.focus.push(a, b);
-          nudge = `Look at ${edgeName(P, info.edge)} — try imagining a segment there (or crossing it out) and follow the forced moves.`;
+          nudge = `Look at ${edgeName(P, info.edge)} and follow the forced moves.`;
           hypStr = info.hyp === E_ON ? `a segment at ${edgeName(P, info.edge)}` : `no segment at ${edgeName(P, info.edge)}`;
           verdict = info.deduce === E_ON ? `draw ${edgeName(P, info.edge)}` : offListStr;
         }
@@ -1322,14 +1322,14 @@ export function explainStep(P, step, st = null) {
       if (isGray) {
         roles.clue.push(info.grayCell);
         nudgeRoles.clue.push(info.grayCell);
-        nudge = `Look at the gray circle at ${cellName(P, info.grayCell)} — try imagining whether it is white or black and follow the forced moves.`;
+        nudge = `Look at the gray circle at ${cellName(P, info.grayCell)} and follow the forced moves.`;
         hypStr = `the gray circle at ${cellName(P, info.grayCell)} is ${info.hyp === WHITE ? 'white' : 'black'}`;
         verdict = `label ${cellName(P, info.grayCell)} as a ${info.hyp === WHITE ? 'black' : 'white'} circle`;
       } else {
         const [a, b] = edgeCells(P, info.edge);
         roles.focus.push(a, b);
         nudgeRoles.focus.push(a, b);
-        nudge = `Look at ${edgeName(P, info.edge)} — try imagining a segment there (or crossing it out) and follow the forced moves.`;
+        nudge = `Look at ${edgeName(P, info.edge)} and follow the forced moves.`;
         hypStr = info.hyp === E_ON ? `a segment at ${edgeName(P, info.edge)}` : `no segment at ${edgeName(P, info.edge)}`;
         verdict = info.hyp === E_ON ? `cross out ${edgeName(P, info.edge)}` : `draw ${edgeName(P, info.edge)}`;
       }

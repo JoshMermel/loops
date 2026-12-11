@@ -458,7 +458,10 @@ test('every armory rule produces a non-spoiling nudge and at least one nudgeRole
       assert.ok(cellCount + faceCount > 0, `nudge must highlight at least one cell or face for ${s.rule}`);
       assert.equal(exp.nudgeRoles.problem.length, 0, `nudgeRoles.problem should be empty for ${s.rule}`);
       assert.equal(exp.nudgeRoles.exit.length, 0, `nudgeRoles.exit should be empty for ${s.rule}`);
-      assert.ok(!/\b(So draw|So cross out|must go two cells|must use)\b/.test(exp.nudge), `nudge leaked answer for ${s.rule}: ${exp.nudge}`);
+      assert.ok(
+        !/\b(So draw|So cross out|must go two cells|must use|is crossed out|if it is drawn|if none of it is drawn|imagine drawing|last passage|only remaining passage|Test distance|must turn at distance|if the loop uses)\b/.test(exp.nudge),
+        `nudge leaked answer for ${s.rule}: ${exp.nudge}`,
+      );
     }
     if (raw.rules.startsWith('imagine')) {
       for (let step = 0; step < 200 && !isSolved(P, marks.edges); step++) {

@@ -2499,7 +2499,7 @@ export function explainCorralStep(P, step, helpers) {
         };
       }
       return {
-        nudge: `Check what happens if the ${info.n} at ${fn} extends ${dirWord}.`,
+        nudge: `Look at the ${info.n} at ${fn} and check how far it can reach in each direction.`,
         text: `Extending the ${info.n} at ${fn} ${dirWord} would open ${info.jump} more square${info.jump === 1 ? '' : 's'} (total ${info.totalMin + info.jump} > ${info.n}), so a fence must block it here — ${marks}.`,
         faces,
       };
@@ -2520,7 +2520,7 @@ export function explainCorralStep(P, step, helpers) {
         ? `leaving the Corral square ${fn} open to the outside`
         : `making the ${info.n} at ${fn} see at least ${info.got} squares (> ${info.n})`;
       return {
-        nudge: `Check what happens to the ${info.n} at ${fn} if a fence segment finishes degree 2 at ${vText}.`,
+        nudge: `Look at the ${info.n} at ${fn} near ${vText}.`,
         text: `Drawing ${en} would complete degree 2 at ${vText} (crossing out ${offText}), ${consequence} — ${marks}.`,
         faces,
       };
@@ -2605,7 +2605,7 @@ export function explainCorralStep(P, step, helpers) {
             ? `open the Corral square ${fn} to the board border`
             : `let the ${info.n} at ${fn} see at least ${info.got} squares (> ${info.n})`;
         return {
-          nudge: `Trace the forced two-exit corridor (${cText}) next to the ${info.n} at ${fn} — check what happens if none of it is drawn.`,
+          nudge: `Look at the ${info.n} at ${fn} and the highlighted two-exit corridor (${cText}).`,
           text: `The two-exit corridor (${cText}) must be either all fence or all open; leaving it open would ${why}, so the whole corridor must be drawn — ${marks}.`,
           faces,
         };
@@ -2614,7 +2614,7 @@ export function explainCorralStep(P, step, helpers) {
         ? `separate adjacent Corral clues at ${fn}`
         : `cut the ${info.n} at ${fn} down to at most ${info.max} squares (< ${info.n})`;
       return {
-        nudge: `Trace the forced two-exit corridor (${cText}) next to the ${info.n} at ${fn} — check what happens if it is drawn.`,
+        nudge: `Look at the ${info.n} at ${fn} and the highlighted two-exit corridor (${cText}).`,
         text: `The two-exit corridor (${cText}) must be either all fence or all open; drawing it would ${why}, so the whole corridor is off — ${marks}.`,
         faces,
       };
@@ -2629,7 +2629,7 @@ export function explainCorralStep(P, step, helpers) {
       }
       if (info.mode === 'deadEndPinch') {
         return {
-          nudge: `Check the dead-end cascade from ${en} toward the ${info.n} at ${fn}.`,
+          nudge: `Look at ${en} and the ${info.n} at ${fn}.`,
           text: `Drawing ${en} completes degree 2 and forces a dead-end cross that opens the ${info.n} at ${fn} past ${info.n} — ${marks}.`,
           faces,
         };
@@ -2637,21 +2637,21 @@ export function explainCorralStep(P, step, helpers) {
       const f2 = info.face2 !== undefined && info.face2 >= 0 ? faceName(P, info.face2) : '';
       if (info.mode === 'doubleCap') {
         return {
-          nudge: `Check what happens to the ${info.n2} at ${f2} if ${en} is crossed out and the ${info.n} at ${fn} must cap its other directions.`,
+          nudge: `Look at ${en} between the ${info.n} at ${fn} and the ${info.n2} at ${f2}.`,
           text: `Crossing out ${en} forces the ${info.n} at ${fn} to cap its sightline, filling a corner whose cross opens the ${info.n2} at ${f2} past ${info.n2} — ${marks}.`,
           faces,
         };
       }
       if (info.mode === 'capCollision') {
         return {
-          nudge: `Check what happens when drawing ${en} forces the ${info.n} at ${fn} to cap into a corner beside the ${info.n2} at ${f2}.`,
+          nudge: `Look at ${en} beside the ${info.n} at ${fn} and the ${info.n2} at ${f2}.`,
           text: `Drawing ${en} forces the ${info.n} at ${fn} to cap its sightline into a degree-2 corner, whose cross opens the ${info.n2} at ${f2} past ${info.n2} — ${marks}.`,
           faces,
         };
       }
       const vn = info.vert !== undefined && info.vert >= 0 && cellName ? cellName(P, info.vert) : 'a corner';
       return {
-        nudge: `Check what happens at ${vn} when the ${info.n} at ${fn} is forced to cap its sightline.`,
+        nudge: `Look at ${vn} near the ${info.n} at ${fn}.`,
         text: `The opposite choice on ${en} forces the ${info.n} at ${fn} to cap its sightline and ${info.mode === 'branch' ? 'branch' : 'strand the loop'} at ${vn} — ${marks}.`,
         faces,
       };

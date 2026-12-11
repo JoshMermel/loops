@@ -359,8 +359,9 @@ svg [hidden] { display: none; }
 #board .hatch-line { stroke: var(--hint-problem); opacity: 0.6; }
 #board .hint-exit { fill: none; stroke: var(--color-solved); stroke-width: 2.2; stroke-dasharray: 4 3; pointer-events: none; }
 #board .hint-focus-ring { fill: none; stroke: var(--hint-ink); stroke-width: 3; pointer-events: none; }
-#board .chain-seg { stroke: var(--hint-problem); stroke-linecap: round; stroke-dasharray: 6 5; opacity: 0.92; pointer-events: none; }
-#board .ghost-seg { stroke: var(--hint-ink); stroke-linecap: round; stroke-dasharray: 5 4; pointer-events: none; }
+#board .chain-seg { stroke: var(--hint-problem); stroke-linecap: round; stroke-dasharray: 1.5 5.5; opacity: 0.9; pointer-events: none; }
+#board .ghost-seg-halo { stroke: var(--cell-bg); stroke-linecap: round; stroke-dasharray: 8 4; pointer-events: none; }
+#board .ghost-seg { stroke: var(--color-solved); stroke-linecap: round; stroke-dasharray: 8 4; pointer-events: none; }
 #board .ghost-x { stroke: var(--color-error); stroke-width: 2.8; stroke-linecap: round; fill: none; pointer-events: none; }
 #board .ghost-x-halo { stroke: var(--cell-bg); stroke-width: 5.5; stroke-linecap: round; fill: none; pointer-events: none; }
 #board .ghost-gray-white { fill: #fff; stroke: var(--hint-ink); stroke-width: 2.2; stroke-dasharray: 4 2.5; pointer-events: none; }
@@ -390,8 +391,16 @@ svg [hidden] { display: none; }
   background-image: repeating-linear-gradient(-45deg, var(--hint-problem) 0 1.8px, transparent 1.8px 4.5px);
 }
 .hint-legend .chip--chain {
-  width: 16px; height: 0; border: 0; border-top: 3px dashed var(--hint-problem);
+  width: 16px; height: 0; border: 0; border-top: 3px dotted var(--hint-problem);
   background: none; vertical-align: 3px; border-radius: 0;
+}
+.hint-legend .chip--draw {
+  width: 16px; height: 0; border: 0; border-top: 3px dashed var(--color-solved);
+  background: none; vertical-align: 3px; border-radius: 0;
+}
+.hint-legend .chip--cross {
+  width: auto; height: auto; border: 0; background: none; vertical-align: 0;
+  color: var(--color-error); font-weight: 800; line-height: 1;
 }
 
 /* ---- Modals ---- */

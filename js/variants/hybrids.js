@@ -159,7 +159,7 @@ export const HYBRID_RULES = [
       return {
         clueCells: [info.cell],
         clueFaces: [info.face],
-        nudge: `Look at the black circle at ${cn} on the corner of Slitherlink 2 (${fn}) — what happens if the loop uses ${en}?`,
+        nudge: `Look at the black circle at ${cn} on the corner of Slitherlink 2 (${fn}).`,
         text: `If the black circle at ${cn} used ${en}, it would have to go straight past the next corner of ${fn}, which is impossible because ${fen} is already drawn — so cross out ${en}.`,
       };
     },
