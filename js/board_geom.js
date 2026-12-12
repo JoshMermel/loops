@@ -6,8 +6,9 @@ export const PAD = 24;   // breathing room around outer intersections for circle
 export const LABEL = 16;
 
 const S = CELL_SIZE;
-const EDGE_TOL = 0.26;   // perpendicular hit tolerance around a grid track for taps/hover (fraction of S)
-const END_DEAD = 0.13;   // neutral vertex pivot for taps/hover (leaves 74% of each segment clickable)
+const EDGE_TOL = 0.26;       // perpendicular hit tolerance around a grid track for mouse taps/hover (fraction of S)
+const TOUCH_EDGE_TOL = 0.34; // wider perpendicular hit tolerance on touch screens to reduce accidental square taps
+const END_DEAD = 0.13;       // neutral vertex pivot for taps/hover (leaves 74% of each segment clickable)
 
 /**
  * Trace the exact orthogonal outline of a union of grid tiles as one SVG path (`fill-rule="evenodd"`).
@@ -177,7 +178,7 @@ export function getShapePaths(P) {
  *   - { kind: 'cell', cell, edge: -1 } when near an active intersection vertex (or outer margin)
  *   - null outside the board or inside an exterior cutout.
  */
-export function hitTestCoords(P, gx, gy) {
+export function hitTestCoords(P, gx, gy, { touch = false } = {}) {
   if (!P) return null;
   const maxX = (P.cols - 1) * S, maxY = (P.rows - 1) * S;
   const bound = S * 0.52;
@@ -187,8 +188,9 @@ export function hitTestCoords(P, gx, gy) {
   const nr = Math.max(0, Math.min(P.rows - 1, Math.round(gy / S)));
   const cell = nr * P.cols + nc;
   const cellIsVoid = P.hasVoids && P.isVoid[cell];
+  const edgeTol = touch ? TOUCH_EDGE_TOL : EDGE_TOL;
 
-  let bestEdge = -1, bestDist = EDGE_TOL * S;
+  let bestEdge = -1, bestDist = edgeTol * S;
 
   // Check nearest active horizontal track: row nr, between col fc and fc+1
   const fc = Math.floor(gx / S);
@@ -228,12 +230,12 @@ export function hitTestCoords(P, gx, gy) {
       const isHole = P.hasVoids && P.faceHoleId[rawF] >= 0;
       if (isHole) {
         // Keep a small active-vertex pivot around rim intersections so drags & gray-circle taps still work on the rim
-        if (cellIsVoid || Math.hypot(gx - nc * S, gy - nr * S) >= EDGE_TOL * S) {
+        if (cellIsVoid || Math.hypot(gx - nc * S, gy - nr * S) >= edgeTol * S) {
           return { kind: 'face', face: P.faceRep[rawF], cell: -1, edge: -1 };
         }
       } else {
         const fx = gx / S - fc, fy = gy / S - fr;
-        if (fx >= EDGE_TOL && fx <= 1 - EDGE_TOL && fy >= EDGE_TOL && fy <= 1 - EDGE_TOL) {
+        if (fx >= edgeTol && fx <= 1 - edgeTol && fy >= edgeTol && fy <= 1 - edgeTol) {
           return { kind: 'face', face: rawF, cell, edge: -1 };
         }
       }

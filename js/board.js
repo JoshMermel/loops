@@ -717,7 +717,7 @@ export class Board {
     }
     if ((e.pointerType === 'touch' && e.isPrimary === false) || (e.button !== 0 && e.button !== 2)) return;
     const c = this.coordsFromEvent(e);
-    const hit = c ? hitTestCoords(this.P, c.gx, c.gy) : null;
+    const hit = c ? hitTestCoords(this.P, c.gx, c.gy, { touch: e.pointerType === 'touch' }) : null;
     if (!hit) return;
     e.preventDefault();
     try { this.el.setPointerCapture(e.pointerId); } catch { /* ignore */ }

@@ -49,7 +49,9 @@ export function buildHelpModel(P) {
   }
 
   const hasIntersectionClues = hasClues || active.some((v) => Boolean(v.requiredCells));
-  const optionalTail = (!isFull && hasIntersectionClues) ? ' Empty intersections are optional.' : '';
+  const optionalTail = (!isFull && hasIntersectionClues)
+    ? ' Empty dots have no rules — the loop may skip them, go straight, or turn freely.'
+    : '';
   const introHtml = `Draw <b>one single closed loop</b> along the grid lines ${joinClauses(clauses)}, with no crossings or branches.${optionalTail}`;
 
   // Card visibility map (DOM element id -> visible boolean)

@@ -50,6 +50,13 @@ test('hitTestCoords distinguishes lattice tracks from intersection centers and h
   assert.equal(hitTestCoords(P, 0.5 * S, 0.5 * S).face, 0);
   assert.equal(hitTestCoords(P, 2.5 * S, 2.5 * S).face, 8);
 
+  // Touch mode widens edge hit targets (0.34 vs 0.26) while keeping the square center tappable
+  assert.equal(hitTestCoords(P, 1.5 * S, 1.30 * S).kind, 'face');
+  const hTouchEdge = hitTestCoords(P, 1.5 * S, 1.30 * S, { touch: true });
+  assert.equal(hTouchEdge.kind, 'edge');
+  assert.equal(hTouchEdge.edge, 10);
+  assert.equal(hitTestCoords(P, 1.5 * S, 1.5 * S, { touch: true }).kind, 'face');
+
   // Outside board -> null
   assert.equal(hitTestCoords(P, -0.6 * S, 0), null);
   assert.equal(hitTestCoords(P, 3.6 * S, 0), null);

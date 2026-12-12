@@ -83,7 +83,7 @@ test('VARIANTS registry has complete, unique descriptors in priority and canonic
 test('buildHelpModel locks cards, controls, guideHref priority, and intro clauses across all 32 shipped clue combinations (plus null)', () => {
   // Null (pre-load default Masyu help)
   const mNull = buildHelpModel(null);
-  assert.equal(mNull.introHtml, 'Draw <b>one single closed loop</b> along the grid lines visiting every circle, with no crossings or branches. Empty intersections are optional.');
+  assert.equal(mNull.introHtml, 'Draw <b>one single closed loop</b> along the grid lines visiting every circle, with no crossings or branches. Empty dots have no rules — the loop may skip them, go straight, or turn freely.');
   assert.equal(mNull.guideHref, 'docs/how_to_solve.html');
   const expectedNullCards = {
     'help-card-white': true,

@@ -78,8 +78,8 @@ const settings = {
   colorLines: store.get('loops_colorLines') === '1',
   palette: validId(store.get('loops_pathPalette'), savedCustom),
   custom: savedCustom,
-  autoX: store.get('loops_autoX') !== '0',
-  autoShade: store.get('loops_autoShade') !== '0',
+  autoX: store.get('loops_autoX') === '1',
+  autoShade: store.get('loops_autoShade') === '1',
   incrementalHints: store.get('loops_incrementalHints') !== '0',
 };
 

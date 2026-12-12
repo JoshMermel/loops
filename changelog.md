@@ -15,9 +15,11 @@
     comment, the title) is ignored.
 -->
 
-## 2026-12-12 — Labs section & Geradeweg
+## 2026-12-12 — Labs section (6 new puzzle types) & friendlier mobile defaults
 
-- **New Labs section & Geradeweg**: Added a **🧪 Labs** section for experimental & novelty loop genres, kicking off with **Geradeweg** ("Straight Path"): every circled number gives the exact length of its straight loop segment (or both arms when turning 90°). Includes a 100-puzzle Beginner **Intro (6×6–7×7)** and a 24-puzzle **Tasting book (8×8)** across Beginner–Expert, with full hints, Auto-X, and printable booklets.
+- **New 🧪 Labs section with 6 puzzle types**: Added a **Labs** section featuring **Geradeweg** (exact straight-segment lengths), **Shingoki** (white straight / black turn arm-sum circles), **Balance Loop** (equal vs. unequal straight arms), and three room-border Simple Loop genres — **Entry-Exit** (enter each room once), **Double Back** (enter each room twice), and **Detour** (match each room's 90° turn count). Each comes with a Beginner intro and a full 8×8 book with bonus finales, hints, and printable booklets.
+- **Auto-X & Auto-shade now off by default**: New boards start clean without automatically placing locked **✕** marks or tints. If you love **Auto-X** or **Auto-shade**, you can flip them right back on in **Settings (⚙)**.
+- **Easier tapping on mobile & clearer rules**: Widened touch targets along grid segments to cut down accidental square shading on phones, clarified **How to Play** rules (including that empty dots have no restrictions), improved error highlights over colored lines, and switched printed help diagrams to crisp black and white.
 
 ## 2026-12-11 — Richer Myopia arrow variety & Far-sighted tasting book
 
