@@ -21,6 +21,7 @@ import { CORRAL_STYLES, generateCorralPuzzle } from './gen/corral.js';
 import { MYOPIA_STYLES, generateMyopiaPuzzle } from './gen/myopia.js';
 import { GERADEWEG_STYLES, generateGeradewegPuzzle } from './gen/geradeweg.js';
 import { SHINGOKI_STYLES, generateShingokiPuzzle } from './gen/shingoki.js';
+import { BALANCE_STYLES, generateBalancePuzzle } from './gen/balance.js';
 
 export {
   makeRng, quadrantStats, randomLoop, allowedClues, allowedSlither, allowedMidloop,
@@ -31,6 +32,7 @@ export { allowedCorral } from './gen/corral.js';
 export { allowedMyopia } from './gen/myopia.js';
 export { allowedGeradeweg } from './gen/geradeweg.js';
 export { allowedShingoki } from './gen/shingoki.js';
+export { allowedBalance } from './gen/balance.js';
 
 const STYLE_DISPATCH = [
   { styles: FULL_STYLES, run: generateFullBoardPuzzle },
@@ -41,6 +43,7 @@ const STYLE_DISPATCH = [
   { styles: MYOPIA_STYLES, run: generateMyopiaPuzzle },
   { styles: GERADEWEG_STYLES, run: generateGeradewegPuzzle },
   { styles: SHINGOKI_STYLES, run: generateShingokiPuzzle },
+  { styles: BALANCE_STYLES, run: generateBalancePuzzle },
 ];
 
 export const ALL_STYLES = new Set([

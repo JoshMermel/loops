@@ -37,6 +37,9 @@ import {
 import {
   compileShingoki, propagateShingokiClue,
 } from './variants/shingoki.js';
+import {
+  compileBalance, propagateBalanceClue, firstUnsatisfiedBalanceOnClose,
+} from './variants/balance.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 
 import {
@@ -284,6 +287,7 @@ export function compile(p) {
   compileMyopia(compiled, p);
   compileGeradeweg(compiled, p);
   compileShingoki(compiled, p);
+  compileBalance(compiled, p);
   if (compiled.hasMyopia) {
     let e1 = null;
     for (let k = 0; k < compiled.myopia.length; k++) {
@@ -360,6 +364,9 @@ export function initialState(P) {
     if (P.hasShingoki) {
       for (let k = 0; k < P.shingoki.length; k++) cell[P.shingoki[k].cell] = LOOP;
     }
+    if (P.hasBalance) {
+      for (let k = 0; k < P.balance.length; k++) cell[P.balance[k].cell] = LOOP;
+    }
   }
   const e = new Int8Array(P.numEdges);
   if (P.hasGivens) {
@@ -424,6 +431,9 @@ let scratchGwCap = 0;
 let scratchShQ = new Int16Array(0);
 let scratchInShQ = new Uint8Array(0);
 let scratchShCap = 0;
+let scratchBlQ = new Int16Array(0);
+let scratchInBlQ = new Uint8Array(0);
+let scratchBlCap = 0;
 let scratchQCap = 0;
 
 /** Number of edge assignments or cell=OFF deductions made by the most recent propagate() call. */
@@ -492,6 +502,16 @@ function ensureShScratch(K) {
     while (cap <= K) cap <<= 1;
     scratchShCap = cap;
     scratchShQ = new Int16Array(cap);
+  }
+}
+
+function ensureBlScratch(K) {
+  if (scratchInBlQ.length < K) scratchInBlQ = new Uint8Array(K);
+  if (scratchBlCap <= K) {
+    let cap = 32;
+    while (cap <= K) cap <<= 1;
+    scratchBlCap = cap;
+    scratchBlQ = new Int16Array(cap);
   }
 }
 
@@ -634,6 +654,21 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       shTail = (shTail + 1) & shMask;
     }
   };
+  const hasBalance = Boolean(P.hasBalance);
+  if (hasBalance && P.balanceImpossible) return false;
+  const eblOff = P._eblOff, eblData = P._eblData;
+  const blLen = hasBalance ? P.balance.length : 0;
+  if (hasBalance) ensureBlScratch(blLen);
+  const qBl = scratchBlQ, inBlQ = scratchInBlQ;
+  const blMask = scratchBlCap - 1;
+  let blHead = 0, blTail = 0;
+  const pushBl = (k) => {
+    if (!inBlQ[k]) {
+      inBlQ[k] = 1;
+      qBl[blTail] = k;
+      blTail = (blTail + 1) & blMask;
+    }
+  };
   const ekOff = P._ekOff, ekData = P._ekData;
   const krLen = hasCorral ? P.corral.length : 0;
   if (hasCorral) ensureKrScratch(krLen);
@@ -762,6 +797,10 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       const shEnd = eshOff[x + 1];
       for (let k = eshOff[x]; k < shEnd; k++) pushSh(eshData[k]);
     }
+    if (hasBalance) {
+      const blEnd = eblOff[x + 1];
+      for (let k = eblOff[x]; k < blEnd; k++) pushBl(eblData[k]);
+    }
   };
 
   const setCell = (i, v) => {
@@ -822,6 +861,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
     if (hasMyopia) for (let mi = 0; mi < myoLen; mi++) pushMyo(mi);
     if (hasGeradeweg) for (let gi = 0; gi < gwLen; gi++) pushGw(gi);
     if (hasShingoki) for (let si = 0; si < shLen; si++) pushSh(si);
+    if (hasBalance) for (let bi = 0; bi < blLen; bi++) pushBl(bi);
   }
 
   let lastSlChanges = -1, lastMlChanges = -1, lastKrChanges = -1, lastIoChanges = -1, lastCwParityChanges = -1;
@@ -1053,6 +1093,13 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
         inShQ[si] = 0;
         if (!propagateShingokiClue(P, st, si, setEdgeOk)) ok = false;
       }
+
+      while (ok && blHead !== blTail) {
+        const bi = qBl[blHead];
+        blHead = (blHead + 1) & blMask;
+        inBlQ[bi] = 0;
+        if (!propagateBalanceClue(P, st, bi, setEdgeOk)) ok = false;
+      }
     }
     if (!ok) break;
     const parityAllowed = !st.cycle && (seedEdge >= 0 || seedCell < 0 || changes > 0);
@@ -1159,6 +1206,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
                 if (!forbid && hasCorral) forbid = firstUnsatisfiedCorralOnClose(P, st, ex) >= 0;
                 if (!forbid && hasInout) forbid = firstUnsatisfiedInoutOnClose(P, st, ex) >= 0;
                 if (!forbid && hasMyopia) forbid = firstUnsatisfiedMyopiaOnClose(P, st, ex) >= 0;
+                if (!forbid && hasBalance) forbid = firstUnsatisfiedBalanceOnClose(P, st, ex) >= 0;
                 if (forbid) setEdge(ex, E_OFF);
               }
               break;
@@ -1202,7 +1250,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       for (let i = 0; i < N; i++) {
         if (cell[i] === UNKNOWN) setCell(i, OFF);
       }
-      if (hasSlither || hasMidloop || hasCastle || hasCorral || hasInout || hasMyopia || hasGeradeweg || hasShingoki) {
+      if (hasSlither || hasMidloop || hasCastle || hasCorral || hasInout || hasMyopia || hasGeradeweg || hasShingoki || hasBalance) {
         for (let x = 0; x < P.numEdges; x++) {
           if (edgeA[x] >= 0 && e[x] === E_UNKNOWN) setEdge(x, E_OFF);
         }
@@ -1229,6 +1277,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
   while (myoHead !== myoTail) { inMyoQ[qMyo[myoHead]] = 0; myoHead = (myoHead + 1) & myoMask; }
   while (gwHead !== gwTail) { inGwQ[qGw[gwHead]] = 0; gwHead = (gwHead + 1) & gwMask; }
   while (shHead !== shTail) { inShQ[qSh[shHead]] = 0; shHead = (shHead + 1) & shMask; }
+  while (blHead !== blTail) { inBlQ[qBl[blHead]] = 0; blHead = (blHead + 1) & blMask; }
   for (let i = 0; i < cwDirtyLen; i++) cwDirty[cwDirtyList[i]] = 0;
   lastPropChanges = changes;
   return ok;
@@ -1270,6 +1319,7 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
     const hasMid = P.hasMidloop, midAtCell = P.midloopAtCell;
     const hasGw = P.hasGeradeweg, gwAtCell = P.geradeAtCell;
     const hasSh = P.hasShingoki, shAtCell = P.shingokiAtCell;
+    const hasBl = P.hasBalance, blAtCell = P.balanceAtCell;
     for (let i = 0; i < N; i++) {
       if (cell[i] !== LOOP) continue;
       const i4 = i * 4;
@@ -1281,7 +1331,7 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
       if (x3 >= 0) { const v = e[x3]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
       if (unk === 0) continue;
       const isClue = (isSlV && isSlV[i] === 2) ? 2
-        : (clue[i] !== NONE || (isSlV && isSlV[i]) || (hasMid && midAtCell[i] >= 0) || (hasGw && gwAtCell[i] >= 0) || (hasSh && shAtCell[i] >= 0)) ? 1 : 0;
+        : (clue[i] !== NONE || (isSlV && isSlV[i]) || (hasMid && midAtCell[i] >= 0) || (hasGw && gwAtCell[i] >= 0) || (hasSh && shAtCell[i] >= 0) || (hasBl && blAtCell[i] >= 0)) ? 1 : 0;
       const key = on * 100 + isClue * 10 + (4 - unk);
       if (ties) {
         if (key > bestKey) { bestKey = key; ties.length = 0; }

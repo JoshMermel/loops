@@ -1317,6 +1317,60 @@ Every remaining valid length-n layout for a Shingoki circle agrees on a forced e
 
 ---
 
+## Balance Loop
+
+Every circle sits on an intersection that the single closed loop must visit (going straight through **or** turning 90°). At **white circles**, the two straight loop arms leaving the circle up to their first turns must have **equal length**; at **black circles**, those two arms must have **unequal length**. A number inside a circle gives the **sum of both arm lengths** (blank circles allow any valid lengths).
+
+### balanceWhiteHalf
+
+*Beginner, cost 3*
+
+A numbered white Balance Loop circle n needs two arms of exact length n/2, blocking shorter exits and extending drawn arms.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### balanceNoRoom
+
+*Beginner, cost 5*
+
+A numbered black Balance Loop circle blocks any exit without enough straight-line room to sum to n with unequal arms.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### balanceWhiteMatch
+
+*Beginner, cost 5*
+
+An unnumbered white Balance Loop circle forces its two arms to match in length.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### balanceBlackSpan
+
+*Beginner, cost 5*
+
+A black Balance Loop circle extends or caps its drawn arms so they stay unequal (and sum to n when numbered).
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### balancePlacements
+
+*Medium, cost 13*
+
+Every remaining valid arm layout for a Balance Loop circle agrees on a forced edge.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
 ## Simple Loop
 
 The loop must visit **every** active intersection dot on the grid (none may be left empty). Dark pre-filled segments and bold **✕** walls are permanent givens.

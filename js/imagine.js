@@ -43,6 +43,10 @@ import {
   firstUnsatisfiedShingoki, firstUnsatisfiedShingokiOnClose, isShingokiEdge,
   findEasyShingokiStep, findMediumShingokiStep, shingokiContradiction,
 } from './variants/shingoki.js';
+import {
+  firstUnsatisfiedBalance, firstUnsatisfiedBalanceOnClose, isBalanceEdge,
+  findEasyBalanceStep, findMediumBalanceStep, balanceContradiction,
+} from './variants/balance.js';
 
 // Explicit per-variant fast path (mirrors js/logic.js propagate()) to avoid virtual dispatch in lookahead.
 export const isFrontierEdge = (P, st, x) => (
@@ -54,6 +58,7 @@ export const isFrontierEdge = (P, st, x) => (
   || isMyopiaEdge(P, x)
   || isGeradeEdge(P, x)
   || isShingokiEdge(P, x)
+  || isBalanceEdge(P, x)
 );
 
 export const MEDIUM_MAX = 28; // imagineLocal (22..26) sits in Medium above faceShade (18)
@@ -93,7 +98,8 @@ export function isFoldedAtomicStep0(P, edge, step0, grayCell = -1) {
     for (let d = 0; d < 4; d++) if (P.faceEdges[f4 + d] === edge) return true;
   }
   if ((step0.rule === 'geradeOneWall' || step0.rule === 'geradeTurnExtend'
-    || step0.rule === 'shingokiWhiteAxis' || step0.rule === 'shingokiBlackWall')
+    || step0.rule === 'shingokiWhiteAxis' || step0.rule === 'shingokiBlackWall'
+    || step0.rule === 'balanceWhiteHalf')
     && (step0.info.cell === P.edgeA[edge] || step0.info.cell === P.edgeB[edge])) return true;
   return false;
 }
@@ -536,6 +542,12 @@ export function easyContradiction(P, st, scope = null) {
     if (shc) return shc;
   }
 
+  // 3k. Balance Loop arm-length contradiction
+  if (P.hasBalance) {
+    const blc = balanceContradiction(P, st);
+    if (blc) return blc;
+  }
+
   // 4. Early closed loop (or 2 cycles) — skip when no E_ON edge was added in the hypothesis
   if (scope) {
     if (!scope.checkCycle) return null;
@@ -647,6 +659,13 @@ export function easyContradiction(P, st, scope = null) {
       if (badSh >= 0) {
         const shc = shingokiContradiction(P, st);
         return shc || { kind: 'earlyClose', shIdx: badSh };
+      }
+    }
+    if (P.hasBalance) {
+      const badBl = firstUnsatisfiedBalance(P, e);
+      if (badBl >= 0) {
+        const blc = balanceContradiction(P, st);
+        return blc || { kind: 'earlyClose', blIdx: badBl };
       }
     }
   }
@@ -795,6 +814,12 @@ function findEasyStep(P, st, forbid, scope = null) {
   // 0a7. Shingoki easy rules
   if (P.hasShingoki) {
     const emitted = findEasyShingokiStep(P, st, tryEmit);
+    if (emitted) return emitted;
+  }
+
+  // 0a8. Balance Loop easy rules
+  if (P.hasBalance) {
+    const emitted = findEasyBalanceStep(P, st, tryEmit);
     if (emitted) return emitted;
   }
 
@@ -1020,6 +1045,10 @@ function findEasyStep(P, st, forbid, scope = null) {
     const emitted = findMediumShingokiStep(P, st, tryEmit);
     if (emitted) return emitted;
   }
+  if (P.hasBalance) {
+    const emitted = findMediumBalanceStep(P, st, tryEmit);
+    if (emitted) return emitted;
+  }
 
   // 8. noEarlyClose (skip when no E_ON / LOOP cell has been added in this hypothesis)
   if (scope && !scope.hasOn) return null;
@@ -1070,7 +1099,8 @@ function findEasyStep(P, st, forbid, scope = null) {
     const myopiaIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0) ? -1 : firstUnsatisfiedMyopiaOnClose(P, st, x);
     const gwIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0) ? -1 : firstUnsatisfiedGeradeOnClose(P, st, x);
     const shIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0) ? -1 : firstUnsatisfiedShingokiOnClose(P, st, x);
-    if (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0) {
+    const blIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0) ? -1 : firstUnsatisfiedBalanceOnClose(P, st, x);
+    if (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0) {
       const info = slFace >= 0 ? { edge: x, a, b, slitherFace: slFace }
         : midIdx >= 0 ? { edge: x, a, b, midIdx }
         : castleIdx >= 0 ? { edge: x, a, b, castleIdx }
@@ -1079,6 +1109,7 @@ function findEasyStep(P, st, forbid, scope = null) {
         : myopiaIdx >= 0 ? { edge: x, a, b, myopiaIdx }
         : gwIdx >= 0 ? { edge: x, a, b, gwIdx }
         : shIdx >= 0 ? { edge: x, a, b, shIdx }
+        : blIdx >= 0 ? { edge: x, a, b, blIdx }
         : { edge: x, a, b };
       const step = tryEmit('noEarlyClose', [['e', x, E_OFF]], info);
       if (step) return step;
@@ -1484,6 +1515,15 @@ function candidateEdges(P, st, frontierOnly = false) {
   if (P.hasShingoki) {
     for (let k = 0; k < P.shingoki.length; k++) {
       const we = P.shingoki[k].watchEdges;
+      for (let s = 0; s < we.length; s++) {
+        const x = we[s];
+        if (x >= 0 && edgeA[x] >= 0) { near[edgeA[x]] = 1; near[edgeB[x]] = 1; }
+      }
+    }
+  }
+  if (P.hasBalance) {
+    for (let k = 0; k < P.balance.length; k++) {
+      const we = P.balance[k].watchEdges;
       for (let s = 0; s < we.length; s++) {
         const x = we[s];
         if (x >= 0 && edgeA[x] >= 0) { near[edgeA[x]] = 1; near[edgeB[x]] = 1; }

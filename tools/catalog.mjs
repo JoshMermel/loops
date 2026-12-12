@@ -209,6 +209,10 @@ export const MANIFEST_META = {
           icon: '🚦',
           blurb: 'Go straight through white numbered circles and turn 90° at black numbered circles — each number is the sum of its two straight arms.',
         },
+        'Balance Loop': {
+          icon: '⚖️',
+          blurb: 'Match equal straight arms at white circles and unequal arms at black circles (going straight or turning 90°); numbers give the sum of both arms.',
+        },
       },
     },
   ],
@@ -1160,6 +1164,34 @@ addMultiTierBook({
   tiers: '4,8,8,4',
   blurb: '24-puzzle Shingoki tasting book across all four difficulties (Beginner through Expert).',
   pools: [{ group: 'labs-shingoki', pool: 'shingoki_8x8', cols: 8, rows: 8, style: 'shingoki', needs: [5, 9, 9, 5], budgetSec: 180, perPuzzleMs: 12000 }],
+});
+
+BOOK_RECIPES.push({
+  id: 'balance-intro',
+  name: 'Balance Loop intro',
+  label: '🌱 Intro (6×6–7×7)',
+  group: 'Labs',
+  sub: 'Balance Loop',
+  glob: 'intro_balance_6x6,intro_balance_7x7',
+  limit: 100,
+  onlyTier: 'Beginner',
+  balanceGroups: true,
+  blurb: 'Small 6×6 and 7×7 Beginner Balance Loop warm-ups, easiest first.',
+});
+POOL_JOBS.push(
+  makePoolJob({ group: 'labs-balance', pool: 'intro_balance_6x6', cols: 6, rows: 6, style: 'balance', tier: 'Beginner', total: 55, budgetSec: 60, perPuzzleMs: 8000 }),
+  makePoolJob({ group: 'labs-balance', pool: 'intro_balance_7x7', cols: 7, rows: 7, style: 'balance', tier: 'Beginner', total: 55, budgetSec: 60, perPuzzleMs: 10000 }),
+);
+
+addMultiTierBook({
+  id: 'balance-8x8',
+  name: 'Balance Loop (8×8)',
+  label: '⚖️ Tasting book (8×8)',
+  group: 'Labs',
+  sub: 'Balance Loop',
+  tiers: '4,8,8,4',
+  blurb: '24-puzzle Balance Loop tasting book across all four difficulties (Beginner through Expert).',
+  pools: [{ group: 'labs-balance', pool: 'balance_8x8', cols: 8, rows: 8, style: 'balance', needs: [5, 9, 9, 5], budgetSec: 180, perPuzzleMs: 12000 }],
 });
 
 

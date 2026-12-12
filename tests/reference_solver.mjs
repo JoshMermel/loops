@@ -17,7 +17,7 @@ function isTurn(a, b, c, cols) {
  * Enumerates every undirected simple cycle on the grid and checks all active clue rules directly on the cycle's vertices.
  */
 export function referenceCount(p) {
-  const { rows, cols, clues = [], slither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], fullBoard = false, givens = [], voids = [] } = p;
+  const { rows, cols, clues = [], slither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], balance = [], fullBoard = false, givens = [], voids = [] } = p;
   const N = rows * cols;
   const voidSet = new Set([...voids.map((v) => v.r * cols + v.c), ...castle.map((cw) => cw.r * cols + cw.c)]);
   const activeCount = N - voidSet.size;
@@ -50,6 +50,9 @@ export function referenceCount(p) {
   const shingokiMap = new Map();
   for (const sh of shingoki) shingokiMap.set(sh.r * cols + sh.c, sh);
 
+  const balanceMap = new Map();
+  for (const bl of balance) balanceMap.set(bl.r * cols + bl.c, bl);
+
   // Build plain adjacency list per vertex (skipping voids and banned given walls)
   const adj = Array.from({ length: N }, (_, i) => {
     if (voidSet.has(i)) return [];
@@ -74,6 +77,7 @@ export function referenceCount(p) {
     for (const i of clueType.keys()) if (i < maxStart) maxStart = i;
     for (const i of geradeMap.keys()) if (i < maxStart) maxStart = i;
     for (const i of shingokiMap.keys()) if (i < maxStart) maxStart = i;
+    for (const i of balanceMap.keys()) if (i < maxStart) maxStart = i;
   }
 
   const visited = new Uint8Array(N);
@@ -89,6 +93,7 @@ export function referenceCount(p) {
     for (const mi of midVerts) if (!visited[mi]) return false;
     for (const gi of geradeMap.keys()) if (!visited[gi]) return false;
     for (const si of shingokiMap.keys()) if (!visited[si]) return false;
+    for (const bi of balanceMap.keys()) if (!visited[bi]) return false;
     // Must include every required given edge (and Mid-loop edge dot)
     let cycEdges = null;
     if (reqEdges.size > 0 || slither.length > 0 || castle.length > 0 || corral.length > 0 || inout.length > 0 || myopia.length > 0) {
@@ -165,6 +170,38 @@ export function referenceCount(p) {
           if (shInt) {
             if (shInt.t !== 'W' || runLen !== shInt.n) return false;
           }
+        }
+      }
+    }
+    // Check Balance Loop clues independently along the cycle's straight runs between consecutive turns:
+    // At a turn vertex: arm lengths are (prevLen, runLen).
+    // At an interior vertex at offset `step` along a run of length `runLen`: arm lengths are (step, runLen - step).
+    // White: l1 === l2; Black: l1 !== l2; if n > 0: l1 + l2 === n.
+    if (balanceMap.size > 0) {
+      const turnIdx = [];
+      for (let k = 0; k < L; k++) {
+        if (isTurn(path[(k - 1 + L) % L], path[k], path[(k + 1) % L], cols)) turnIdx.push(k);
+      }
+      const nT = turnIdx.length;
+      const runLens = new Array(nT);
+      for (let ti = 0; ti < nT; ti++) {
+        runLens[ti] = (turnIdx[(ti + 1) % nT] - turnIdx[ti] + L) % L;
+      }
+      const checkArms = (bl, a, b) => {
+        if (bl.t === 'W' && a !== b) return false;
+        if (bl.t === 'B' && a === b) return false;
+        if (bl.n > 0 && a + b !== bl.n) return false;
+        return true;
+      };
+      for (let ti = 0; ti < nT; ti++) {
+        const s = turnIdx[ti];
+        const runLen = runLens[ti];
+        const prevLen = runLens[(ti - 1 + nT) % nT];
+        const blTurn = balanceMap.get(path[s]);
+        if (blTurn && !checkArms(blTurn, prevLen, runLen)) return false;
+        for (let step = 1; step < runLen; step++) {
+          const blInt = balanceMap.get(path[(s + step) % L]);
+          if (blInt && !checkArms(blInt, step, runLen - step)) return false;
         }
       }
     }

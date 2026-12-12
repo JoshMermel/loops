@@ -491,6 +491,10 @@
         "Shingoki": {
           "icon": "🚦",
           "blurb": "Go straight through white numbered circles and turn 90° at black numbered circles — each number is the sum of its two straight arms."
+        },
+        "Balance Loop": {
+          "icon": "⚖️",
+          "blurb": "Match equal straight arms at white circles and unequal arms at black circles (going straight or turning 90°); numbers give the sum of both arms."
         }
       }
     }
@@ -2728,6 +2732,26 @@
       "group": "Labs",
       "sub": "Shingoki",
       "blurb": "24-puzzle Shingoki tasting book across all four difficulties (Beginner through Expert)."
+    },
+    {
+      "id": "balance-intro",
+      "name": "Balance Loop intro",
+      "label": "🌱 Intro (6×6–7×7)",
+      "file": "data/balance-intro.csv",
+      "count": 100,
+      "group": "Labs",
+      "sub": "Balance Loop",
+      "blurb": "Small 6×6 and 7×7 Beginner Balance Loop warm-ups, easiest first."
+    },
+    {
+      "id": "balance-8x8",
+      "name": "Balance Loop (8×8)",
+      "label": "⚖️ Tasting book (8×8)",
+      "file": "data/balance-8x8.csv",
+      "count": 24,
+      "group": "Labs",
+      "sub": "Balance Loop",
+      "blurb": "24-puzzle Balance Loop tasting book across all four difficulties (Beginner through Expert)."
     },
     {
       "id": "armory",

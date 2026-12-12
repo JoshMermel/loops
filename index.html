@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Loops</title>
-  <meta name="description" content="Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Myopia, Simple Loop, and hybrid loop logic puzzles in your browser: 89,200+ verified unique puzzles graded by human solving rules, hints that explain the logic, and printable booklets.">
+  <meta name="description" content="Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Myopia, Simple Loop, and hybrid loop logic puzzles in your browser: 89,400+ verified unique puzzles graded by human solving rules, hints that explain the logic, and printable booklets.">
   <meta name="theme-color" content="#1976d2">
   <meta property="og:title" content="Loops — Single-Loop Logic Puzzles">
-  <meta property="og:description" content="89,200+ verified unique loop logic puzzles in your browser — Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Myopia, Simple Loop, and Hybrids — with hints that explain the logic, Auto-Shade, dark mode, and printable booklets.">
+  <meta property="og:description" content="89,400+ verified unique loop logic puzzles in your browser — Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Myopia, Simple Loop, and Hybrids — with hints that explain the logic, Auto-Shade, dark mode, and printable booklets.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://joshmermelstein.com/loops/">
   <meta property="og:image" content="https://joshmermelstein.com/loops/og-image.png">
@@ -543,6 +543,35 @@
                   <text class="shingoki-text-b bad" x="23" y="66" font-size="11">5</text>
                 </svg>
                 <figcaption class="bad-text">✕ White turned; black arms sum to 4</figcaption>
+              </figure>
+            </div>
+          </div>
+          <div class="help-rule-card help-rule-card--wide" id="help-card-balance" hidden>
+            <div class="help-rule-title">Balance Loop circles (white &amp; black)</div>
+            <p class="help-rule-desc">The loop must pass through every circle (going <b>straight or turning 90°</b>). At <b>white</b> circles, the two straight loop arms leaving the circle up to their first turns have <b>equal length</b>; at <b>black</b> circles, those two arms have <b>unequal length</b>. A number gives the <b>sum of both arm lengths</b> (blank circles allow any valid lengths).</p>
+            <div class="help-diagrams">
+              <figure class="help-fig">
+                <svg viewBox="0 0 112 88" aria-label="Valid Balance Loop white equal 2 and black unequal 5">
+                  <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
+                  <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
+                  <path class="hr-line" d="M23 22H89V66H23Z"/>
+                  <circle class="balance-w" cx="23" cy="44" r="8"/>
+                  <text class="balance-text-w" x="23" y="44" font-size="11">2</text>
+                  <circle class="balance-b" cx="89" cy="66" r="8"/>
+                  <text class="balance-text-b" x="89" y="66" font-size="11">5</text>
+                </svg>
+                <figcaption class="ok-text">✓ White 2 (1+1 equal); black 5 (2+3 unequal)</figcaption>
+              </figure>
+              <figure class="help-fig">
+                <svg viewBox="0 0 112 88" aria-label="Invalid Balance Loop equal arms at black circle">
+                  <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
+                  <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
+                  <path class="hr-line-bad" d="M23 22H67V66H23Z"/>
+                  <circle class="balance-w bad" cx="45" cy="22" r="8"/>
+                  <text class="balance-text-w bad" x="45" y="22" font-size="11">4</text>
+                  <circle class="balance-b bad" cx="67" cy="66" r="8"/>
+                </svg>
+                <figcaption class="bad-text">✕ White 4 has 1+1=2; black has equal 2 &amp; 2</figcaption>
               </figure>
             </div>
           </div>

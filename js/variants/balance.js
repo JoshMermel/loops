@@ -1,0 +1,1069 @@
+// Balance Loop constraint module (pure logic, no DOM).
+//
+// Rules: each clue is a white (`t: 'W'`, CSV `r:c:BW` or `r:c:BW<n>`) or black (`t: 'B'`,
+// CSV `r:c:BB` or `r:c:BB<n>`) circle on a grid intersection `(r, c)`.
+// The single closed loop must visit every circle (it may go straight through OR turn 90°).
+// Measuring the two straight loop arms leaving the circle up to their first 90° turns (`l1, l2 >= 1`):
+//   * White circle: equal arm lengths (`l1 === l2`). If numbered `n` (even, >= 2), `l1 = l2 = n / 2`.
+//   * Black circle: unequal arm lengths (`l1 !== l2`). If numbered `n` (>= 3), `l1 + l2 === n`.
+
+import {
+  DIR_WORD, PERP_DIRS,
+  buildVertexRays, drawnArmLen, buildTwoArmPlacement, twoArmPlacementFeasible,
+  collectPlacementWatchEdges, buildEdgeWakeCSR, propagateTwoArmClue, intersectTwoArmClue,
+  isArmCapped, formatChainEdgeSets,
+} from './_segment_rays.js';
+
+const E_UNKNOWN = 0, E_ON = 1, E_OFF = 2;
+const CELL_OFF = 1; // matches js/logic.js (0 unknown, 1 off, 2 loop)
+
+const DIR_PAIRS = [[0, 2], [1, 3], [0, 1], [1, 2], [2, 3], [3, 0]];
+
+/** True if edge `x` is in any Balance Loop clue's local watch neighborhood (used for lookahead frontier). */
+export function isBalanceEdge(P, x) {
+  return Boolean(P.hasBalance && P._eblOff && P._eblOff[x] < P._eblOff[x + 1]);
+}
+
+function balanceArmStaticOk(P, bl, d, len, otherLen, isStraight) {
+  const { ed, balance, balanceAtCell } = P;
+  const re = bl.rayE[d], rv = bl.rayV[d];
+  if (len < 1 || len > re.length) return false;
+  const segLen = isStraight ? len + otherLen : len;
+
+  for (let s = 1; s < len; s++) {
+    const u = rv[s];
+    const k2 = balanceAtCell[u];
+    if (k2 >= 0) {
+      const other = balance[k2];
+      const a = isStraight ? (len - s) : s;
+      const b = segLen - a;
+      if (other.n > 0 && other.n !== segLen) return false;
+      if (other.t === 'W' && a !== b) return false;
+      if (other.t === 'B' && a === b) return false;
+    }
+  }
+
+  // Endpoint u = rv[len] must be able to turn 90° (at least one perpendicular exit on board)
+  const end = rv[len];
+  const [p0, p1] = PERP_DIRS[d];
+  if (ed[end * 4 + p0] < 0 && ed[end * 4 + p1] < 0) return false;
+  const ke = balanceAtCell[end];
+  if (ke >= 0) {
+    const other = balance[ke];
+    if (other.t === 'W' && other.n > 0 && other.n !== 2 * segLen) return false;
+    if (other.t === 'B' && other.n > 0 && (other.n <= segLen || other.n === 2 * segLen)) return false;
+  }
+  return true;
+}
+
+function buildBalancePlacements(P, bl) {
+  const placements = [];
+  for (let pi = 0; pi < DIR_PAIRS.length; pi++) {
+    const [d1, d2] = DIR_PAIRS[pi];
+    const isStraight = (d1 ^ 2) === d2;
+    const kind = isStraight ? (d1 === 0 ? 'V' : 'H') : 'C';
+    const max1 = bl.rayE[d1].length;
+    const max2 = bl.rayE[d2].length;
+    if (max1 < 1 || max2 < 1) continue;
+
+    const tryPush = (l1, l2) => {
+      if (!balanceArmStaticOk(P, bl, d1, l1, l2, isStraight)) return;
+      if (!balanceArmStaticOk(P, bl, d2, l2, l1, isStraight)) return;
+      const pl = buildTwoArmPlacement(P, bl.rayE, bl.rayV, kind, d1, l1, d2, l2);
+      if (pl) placements.push(pl);
+    };
+
+    if (bl.t === 'W') {
+      if (bl.n > 0) {
+        if ((bl.n & 1) !== 0) continue;
+        const h = bl.n >> 1;
+        if (h < 1 || h > max1 || h > max2) continue;
+        tryPush(h, h);
+      } else {
+        const hi = Math.min(max1, max2);
+        for (let len = 1; len <= hi; len++) tryPush(len, len);
+      }
+    } else if (bl.n > 0) {
+      const lim1 = Math.min(max1, bl.n - 1);
+      for (let l1 = 1; l1 <= lim1; l1++) {
+        const l2 = bl.n - l1;
+        if (l2 < 1 || l2 > max2 || l1 === l2) continue;
+        tryPush(l1, l2);
+      }
+    } else {
+      for (let l1 = 1; l1 <= max1; l1++) {
+        for (let l2 = 1; l2 <= max2; l2++) {
+          if (l1 === l2) continue;
+          tryPush(l1, l2);
+        }
+      }
+    }
+  }
+  return placements;
+}
+
+/** Attach compiled Balance Loop structures to `compiled` (called from `compile()` in `js/logic.js`). */
+export function compileBalance(compiled, raw) {
+  const { N, cols, numEdges, isVoid } = compiled;
+  const rawList = raw.balance || [];
+  const balance = [];
+  const balanceAtCell = new Int32Array(N).fill(-1);
+
+  const maxSteps = Math.max(compiled.rows, compiled.cols);
+  for (let i = 0; i < rawList.length; i++) {
+    const b = rawList[i];
+    const cell = b.r * cols + b.c;
+    if (isVoid[cell]) continue;
+    const { rayE, rayV } = buildVertexRays(compiled, cell, maxSteps);
+    const idx = balance.length;
+    balanceAtCell[cell] = idx;
+    balance.push({
+      r: b.r,
+      c: b.c,
+      t: b.t,
+      n: b.n || 0,
+      cell,
+      rayE,
+      rayV,
+      placements: [],
+      watchEdges: [],
+    });
+  }
+
+  compiled.balance = balance;
+  compiled.hasBalance = balance.length > 0;
+  compiled.balanceAtCell = balanceAtCell;
+  let impossible = false;
+
+  for (let k = 0; k < balance.length; k++) {
+    const bl = balance[k];
+    bl.placements = buildBalancePlacements(compiled, bl);
+    if (bl.placements.length === 0) impossible = true;
+    bl.watchEdges = collectPlacementWatchEdges(bl.rayE, bl.placements);
+  }
+  compiled.balanceImpossible = impossible;
+
+  if (balance.length > 0) {
+    const { off, data } = buildEdgeWakeCSR(numEdges, compiled.edgeA, balance);
+    compiled._eblOff = off;
+    compiled._eblData = data;
+  } else {
+    compiled._eblOff = null;
+    compiled._eblData = null;
+  }
+}
+
+export function serializeBalance(p, parts) {
+  for (const b of p.balance || []) parts.push(`${b.r}:${b.c}:B${b.t}${b.n > 0 ? b.n : ''}`);
+}
+
+export function parseBalanceToken(r, c, tag, acc) {
+  if (!/^B[WB](\d+)?$/.test(tag)) return false;
+  const t = tag[1];
+  const n = tag.length > 2 ? parseInt(tag.slice(2), 10) : 0;
+  if (tag.length > 2 && (!Number.isInteger(n) || n < 2)) return false;
+  acc.balance.push({ r, c, t, n });
+  return true;
+}
+
+export function symmetryBalance(p, swap, flipR, flipC) {
+  const list = p.balance || [];
+  if (!list.length) return '';
+  const R = swap ? p.cols : p.rows;
+  const C = swap ? p.rows : p.cols;
+  return '|BL:' + list.map((b) => {
+    let r = b.r, c = b.c;
+    if (swap) [r, c] = [c, r];
+    if (flipR) r = R - 1 - r;
+    if (flipC) c = C - 1 - c;
+    return [r * C + c, `${r}:${c}:${b.t}${b.n || ''}`];
+  }).sort((a, b) => a[0] - b[0]).map((x) => x[1]).join(';');
+}
+
+export function rotateBalanceCW(P) {
+  const R = P.rows;
+  return (P.balance || []).map((b) => ({ r: b.c, c: R - 1 - b.r, t: b.t, n: b.n || 0 }));
+}
+
+function armsSatisfyBalance(bl, l1, l2) {
+  if (l1 < 1 || l2 < 1) return false;
+  if (bl.t === 'W' && l1 !== l2) return false;
+  if (bl.t === 'B' && l1 === l2) return false;
+  if (bl.n > 0 && l1 + l2 !== bl.n) return false;
+  return true;
+}
+
+function isSingleBalanceSatisfied(P, e, bl) {
+  const { ed, nb } = P;
+  const c4 = bl.cell * 4;
+  let d1 = -1, d2 = -1, cnt = 0;
+  for (let d = 0; d < 4; d++) {
+    const x = ed[c4 + d];
+    if (x >= 0 && e[x] === E_ON) {
+      if (cnt === 0) d1 = d;
+      else if (cnt === 1) d2 = d;
+      cnt++;
+    }
+  }
+  if (cnt !== 2) return false;
+  const l1 = drawnArmLen(ed, nb, e, bl.cell, d1);
+  const l2 = drawnArmLen(ed, nb, e, bl.cell, d2);
+  return armsSatisfyBalance(bl, l1, l2);
+}
+
+/** Return index of first Balance Loop clue NOT satisfied by E_ON edges in `e`, or -1 if all satisfied. */
+export function firstUnsatisfiedBalance(P, e) {
+  if (!P.hasBalance) return -1;
+  for (let k = 0; k < P.balance.length; k++) {
+    if (!isSingleBalanceSatisfied(P, e, P.balance[k])) return k;
+  }
+  return -1;
+}
+
+/** Verify all Balance Loop clues are satisfied on a closed loop `edgeArr` (`1` / `E_ON` = on). */
+export function isBalanceSatisfied(P, edgeArr) {
+  return firstUnsatisfiedBalance(P, edgeArr) < 0;
+}
+
+/** Return first Balance Loop clue index left unsatisfied if `closingEdge` closes the loop now, or -1. */
+export function firstUnsatisfiedBalanceOnClose(P, st, closingEdge) {
+  if (!P.hasBalance) return -1;
+  const prev = st.e[closingEdge];
+  st.e[closingEdge] = E_ON;
+  const bad = firstUnsatisfiedBalance(P, st.e);
+  st.e[closingEdge] = prev;
+  return bad;
+}
+
+/** Exact placement-intersection propagator for Balance Loop clue `k`. */
+export function propagateBalanceClue(P, st, k, setEdge) {
+  return propagateTwoArmClue(P, st, P.balance[k], setEdge);
+}
+
+/** Fast contradiction check for Balance Loop clues (used by `js/imagine.js`). */
+export function balanceContradiction(P, st) {
+  if (!P.hasBalance) return null;
+  const { balance } = P;
+  for (let k = 0; k < balance.length; k++) {
+    const bl = balance[k];
+    let any = false;
+    for (let pi = 0; pi < bl.placements.length; pi++) {
+      if (twoArmPlacementFeasible(st, bl.placements[pi])) { any = true; break; }
+    }
+    if (!any) return { kind: 'balance', blIdx: k, cell: bl.cell, t: bl.t, n: bl.n };
+  }
+  return null;
+}
+
+/**
+ * Live Balance Loop clue states from player marks alone (zero false positives):
+ *   - `'bad'` when no valid Balance Loop placement remains consistent with the player's marks.
+ *   - `'done'` when 2 drawn arms are both capped and satisfy the clue's equal/unequal & sum rule.
+ */
+export function balanceStates(P, marks) {
+  if (!P.hasBalance) return [];
+  const { ed, nb, balance } = P;
+  const e = marks.edges;
+  const autoX = marks.autoE;
+  const fakeSt = { e };
+
+  return balance.map((bl) => {
+    const c4 = bl.cell * 4;
+    let onCnt = 0, openCnt = 0, d1 = -1, d2 = -1;
+    for (let d = 0; d < 4; d++) {
+      const x = ed[c4 + d];
+      if (x < 0) continue;
+      if (e[x] === E_ON) {
+        if (onCnt === 0) d1 = d;
+        else if (onCnt === 1) d2 = d;
+        onCnt++;
+        openCnt++;
+      } else if (e[x] === 0) {
+        openCnt++;
+      }
+    }
+    if (onCnt > 2 || openCnt < 2) return 'bad';
+    let any = false;
+    for (let pi = 0; pi < bl.placements.length; pi++) {
+      if (twoArmPlacementFeasible(fakeSt, bl.placements[pi])) { any = true; break; }
+    }
+    if (!any) return 'bad';
+    if (onCnt !== 2) return '';
+    const l1 = drawnArmLen(ed, nb, e, bl.cell, d1);
+    const l2 = drawnArmLen(ed, nb, e, bl.cell, d2);
+    if (armsSatisfyBalance(bl, l1, l2)
+      && isArmCapped(P, e, autoX, bl.rayE, bl.rayV, d1, l1)
+      && isArmCapped(P, e, autoX, bl.rayE, bl.rayV, d2, l2)) {
+      return 'done';
+    }
+    return '';
+  });
+}
+
+/**
+ * Immediate local Auto-X bookkeeping for Balance Loop (zero spoilers):
+ *   1. White numbered `n` (`h = n / 2`): any drawn arm reaching length `h` caps immediately at `rayE[d][h]`.
+ *   2. White unnumbered with 2 drawn arms: if one arm is already capped at `l` and the other reaches `l`, cap it too.
+ *   3. Black numbered `n`: if 1 arm reaches `n - 1`, cap it; if 2 drawn arms sum to `n` (`l1 !== l2`), cap both ends.
+ */
+export function autoXBalance(P, w, add) {
+  if (!P.hasBalance) return;
+  const { ed, nb, balance } = P;
+  for (let k = 0; k < balance.length; k++) {
+    const bl = balance[k];
+    const c4 = bl.cell * 4;
+    const onDirs = [];
+    for (let d = 0; d < 4; d++) {
+      const x = ed[c4 + d];
+      if (x >= 0 && w[x] === 1) onDirs.push(d);
+    }
+    if (!onDirs.length) continue;
+
+    if (bl.t === 'W') {
+      if (bl.n > 0) {
+        const h = bl.n >> 1;
+        for (let i = 0; i < onDirs.length; i++) {
+          const d = onDirs[i];
+          if (drawnArmLen(ed, nb, w, bl.cell, d) === h && h < bl.rayE[d].length) add(bl.rayE[d][h]);
+        }
+      } else if (onDirs.length === 2) {
+        const [d1, d2] = onDirs;
+        const l1 = drawnArmLen(ed, nb, w, bl.cell, d1);
+        const l2 = drawnArmLen(ed, nb, w, bl.cell, d2);
+        if (l1 === l2) {
+          const c1 = isArmCapped(P, w, null, bl.rayE, bl.rayV, d1, l1);
+          const c2 = isArmCapped(P, w, null, bl.rayE, bl.rayV, d2, l2);
+          if (c1 && !c2 && l2 < bl.rayE[d2].length) add(bl.rayE[d2][l2]);
+          if (c2 && !c1 && l1 < bl.rayE[d1].length) add(bl.rayE[d1][l1]);
+        }
+      }
+    } else if (bl.n > 0) {
+      for (let i = 0; i < onDirs.length; i++) {
+        const d = onDirs[i];
+        if (drawnArmLen(ed, nb, w, bl.cell, d) === bl.n - 1 && bl.n - 1 < bl.rayE[d].length) {
+          add(bl.rayE[d][bl.n - 1]);
+        }
+      }
+      if (onDirs.length === 2) {
+        const [d1, d2] = onDirs;
+        const l1 = drawnArmLen(ed, nb, w, bl.cell, d1);
+        const l2 = drawnArmLen(ed, nb, w, bl.cell, d2);
+        if (l1 + l2 === bl.n && l1 !== l2) {
+          if (l1 < bl.rayE[d1].length) add(bl.rayE[d1][l1]);
+          if (l2 < bl.rayE[d2].length) add(bl.rayE[d2][l2]);
+        }
+      }
+    }
+  }
+}
+
+// ------------------------------------------------------------ Human-style Balance Loop rules
+
+/**
+ * Direct straight-line maximum reach along ray `d` from Balance Loop clue `bl`,
+ * stopping only at immediately visible obstacles: board edges, X marks, OFF cells,
+ * or vertices that already have a perpendicular segment ON.
+ */
+function directArmReach(P, st, bl, d) {
+  const { ed } = P;
+  const e = st.e;
+  const re = bl.rayE[d], rv = bl.rayV[d];
+  const [p0, p1] = PERP_DIRS[d];
+  const cap = bl.n > 0
+    ? Math.min(re.length, bl.t === 'W' ? (bl.n >> 1) : (bl.n - 1))
+    : re.length;
+  let reach = 0;
+  for (let s = 0; s < cap; s++) {
+    const x = re[s];
+    const u = rv[s + 1];
+    if (e[x] === E_OFF || st.cell[u] === CELL_OFF) break;
+    if (s >= 1) {
+      const prev = rv[s];
+      const p4 = prev * 4;
+      if ((ed[p4 + p0] >= 0 && e[ed[p4 + p0]] === E_ON) || (ed[p4 + p1] >= 0 && e[ed[p4 + p1]] === E_ON)) break;
+    }
+    reach = s + 1;
+  }
+  return reach;
+}
+
+/**
+ * Beginner (weight 3): Numbered white Balance Loop `n` (`h = n / 2`):
+ *   - Any exit whose direct straight-line reach < `h` is crossed out (`E_OFF`).
+ *   - Any already-drawn exit extends to exact length `h` (`E_ON`) and caps at `h` (`E_OFF`).
+ */
+export function findBalanceWhiteHalf(P, st) {
+  if (!P.hasBalance) return [];
+  const { ed, balance } = P;
+  const e = st.e;
+  const out = [];
+  for (let k = 0; k < balance.length; k++) {
+    const bl = balance[k];
+    if (bl.t !== 'W' || bl.n <= 0 || (bl.n & 1) !== 0) continue;
+    const h = bl.n >> 1;
+    const c4 = bl.cell * 4;
+    const sets = [];
+    const blockedDirs = [];
+    const extDirs = [];
+    const pushUnique = (x, val) => {
+      if (x < 0 || e[x] !== E_UNKNOWN) return;
+      for (let i = 0; i < sets.length; i++) if (sets[i][1] === x) return;
+      sets.push(['e', x, val]);
+    };
+
+    for (let d = 0; d < 4; d++) {
+      const x0 = ed[c4 + d];
+      if (x0 < 0 || e[x0] === E_OFF) continue;
+      if (e[x0] === E_ON) {
+        const before = sets.length;
+        for (let s = 1; s < h; s++) pushUnique(bl.rayE[d][s], E_ON);
+        if (h < bl.rayE[d].length) pushUnique(bl.rayE[d][h], E_OFF);
+        if (sets.length > before) extDirs.push(d);
+      } else {
+        const r = directArmReach(P, st, bl, d);
+        if (r < h) {
+          pushUnique(x0, E_OFF);
+          blockedDirs.push(d);
+        }
+      }
+    }
+    if (sets.length) {
+      out.push({ sets, info: { blIdx: k, cell: bl.cell, n: bl.n, h, blockedDirs, extDirs } });
+    }
+  }
+  return out;
+}
+
+/**
+ * Beginner (weight 5, after deadEnd/forcedExits): Black Balance Loop circle (numbered `n` or blank):
+ *   - Blocks any exit `d` that cannot form a valid unequal pair with any other open exit (using direct reach).
+ *   - Draws any exit `d` that is required by every valid direct-reach pair of open exits
+ *     (e.g. a border black 6 whose two border arms can't sum to 6 must go inward).
+ */
+export function findBalanceNoRoom(P, st) {
+  if (!P.hasBalance) return [];
+  const { ed, balance } = P;
+  const e = st.e;
+  const out = [];
+  for (let k = 0; k < balance.length; k++) {
+    const bl = balance[k];
+    if (bl.t !== 'B') continue;
+    const c4 = bl.cell * 4;
+    const open = [];
+    const reach = [0, 0, 0, 0];
+    let onMask = 0;
+    for (let d = 0; d < 4; d++) {
+      const x = ed[c4 + d];
+      if (x >= 0 && e[x] !== E_OFF) {
+        open.push(d);
+        reach[d] = directArmReach(P, st, bl, d);
+        if (e[x] === E_ON) onMask |= (1 << d);
+      }
+    }
+    if (open.length < 3) continue;
+
+    const pairOk = (a, b) => {
+      const rA = reach[a], rB = reach[b];
+      if (rA < 1 || rB < 1) return false;
+      if (bl.n === 0) return !(rA === 1 && rB === 1);
+      if (rA + rB < bl.n) return false;
+      const lo = Math.max(1, bl.n - rB);
+      const hi = Math.min(rA, bl.n - 1);
+      return lo < hi || (lo === hi && 2 * lo !== bl.n);
+    };
+
+    let anyValid = false;
+    let usedMask = 0;
+    let commonMask = 15;
+    for (let i = 0; i < open.length; i++) {
+      for (let j = i + 1; j < open.length; j++) {
+        const a = open[i], b = open[j];
+        const pm = (1 << a) | (1 << b);
+        if ((onMask & ~pm) !== 0) continue;
+        if (!pairOk(a, b)) continue;
+        anyValid = true;
+        usedMask |= pm;
+        commonMask &= pm;
+      }
+    }
+    if (!anyValid) continue;
+
+    const sets = [];
+    const blockedDirs = [];
+    const forcedDirs = [];
+    for (let i = 0; i < open.length; i++) {
+      const d = open[i];
+      const x = ed[c4 + d];
+      if (e[x] !== E_UNKNOWN) continue;
+      if ((usedMask & (1 << d)) === 0) {
+        sets.push(['e', x, E_OFF]);
+        blockedDirs.push(d);
+      } else if ((commonMask & (1 << d)) !== 0) {
+        sets.push(['e', x, E_ON]);
+        forcedDirs.push(d);
+      }
+    }
+    if (sets.length) {
+      out.push({ sets, info: { blIdx: k, cell: bl.cell, n: bl.n, blockedDirs, forcedDirs } });
+    }
+  }
+  return out;
+}
+
+/**
+ * Beginner (weight 5): Unnumbered white Balance Loop circle:
+ *   - With 2 drawn arms: the shorter arm must extend to match the longer drawn arm; if one arm
+ *     is already capped at `l` and the other reaches `l`, cap the other arm at `l` too.
+ *   - With 1 drawn arm of length `l1`: any unknown exit whose direct reach < `l1` cannot match `l1` (cross it out).
+ */
+export function findBalanceWhiteMatch(P, st) {
+  if (!P.hasBalance) return [];
+  const { ed, nb, balance } = P;
+  const e = st.e;
+  const out = [];
+  for (let k = 0; k < balance.length; k++) {
+    const bl = balance[k];
+    if (bl.t !== 'W' || bl.n > 0) continue;
+    const c4 = bl.cell * 4;
+    let d1 = -1, d2 = -1, cntOn = 0;
+    for (let d = 0; d < 4; d++) {
+      const x = ed[c4 + d];
+      if (x >= 0 && e[x] === E_ON) {
+        if (cntOn === 0) d1 = d;
+        else if (cntOn === 1) d2 = d;
+        cntOn++;
+      }
+    }
+    if (cntOn !== 1 && cntOn !== 2) continue;
+
+    const sets = [];
+    const pushUnique = (x, val) => {
+      if (x < 0 || e[x] !== E_UNKNOWN) return;
+      for (let i = 0; i < sets.length; i++) if (sets[i][1] === x) return;
+      sets.push(['e', x, val]);
+    };
+
+    if (cntOn === 1) {
+      const l1 = drawnArmLen(ed, nb, e, bl.cell, d1);
+      const blockedDirs = [];
+      for (let d = 0; d < 4; d++) {
+        if (d === d1) continue;
+        const x = ed[c4 + d];
+        if (x < 0 || e[x] !== E_UNKNOWN) continue;
+        if (directArmReach(P, st, bl, d) < l1) {
+          pushUnique(x, E_OFF);
+          blockedDirs.push(d);
+        }
+      }
+      if (sets.length) {
+        out.push({ sets, info: { blIdx: k, cell: bl.cell, mode: 'block', d1, len: l1, blockedDirs } });
+      }
+    } else {
+      const l1 = drawnArmLen(ed, nb, e, bl.cell, d1);
+      const l2 = drawnArmLen(ed, nb, e, bl.cell, d2);
+      const r1 = directArmReach(P, st, bl, d1);
+      const r2 = directArmReach(P, st, bl, d2);
+      if (l1 > l2 && r2 >= l1) {
+        for (let s = l2; s < l1; s++) pushUnique(bl.rayE[d2][s], E_ON);
+        if (r1 === l1 && l1 < bl.rayE[d2].length) pushUnique(bl.rayE[d2][l1], E_OFF);
+        if (sets.length) {
+          out.push({ sets, info: { blIdx: k, cell: bl.cell, mode: 'extend', fromDir: d1, toDir: d2, len: l1 } });
+          continue;
+        }
+      }
+      if (l2 > l1 && r1 >= l2) {
+        for (let s = l1; s < l2; s++) pushUnique(bl.rayE[d1][s], E_ON);
+        if (r2 === l2 && l2 < bl.rayE[d1].length) pushUnique(bl.rayE[d1][l2], E_OFF);
+        if (sets.length) {
+          out.push({ sets, info: { blIdx: k, cell: bl.cell, mode: 'extend', fromDir: d2, toDir: d1, len: l2 } });
+          continue;
+        }
+      }
+      if (l1 === l2) {
+        if (r1 === l1 && l2 < bl.rayE[d2].length) pushUnique(bl.rayE[d2][l2], E_OFF);
+        if (r2 === l2 && l1 < bl.rayE[d1].length) pushUnique(bl.rayE[d1][l1], E_OFF);
+        if (sets.length) {
+          out.push({ sets, info: { blIdx: k, cell: bl.cell, mode: 'cap', d1, d2, len: l1 } });
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Beginner (weight 5): Black Balance Loop circle with 1 or 2 drawn arms:
+ *   - Unnumbered black with 2 drawn arms: if one arm is capped at `l` (`r === l`) and the other
+ *     arm currently has length `l`, the other arm must extend past `l` so the arms stay unequal.
+ *   - Numbered black `n`: direct-reach minimum extensions (accounting for `l1 !== l2` when `n` is even)
+ *     and exact-length caps (`l1 + l2 === n` or `l1 === n - 1`).
+ */
+export function findBalanceBlackSpan(P, st) {
+  if (!P.hasBalance) return [];
+  const { ed, nb, balance } = P;
+  const e = st.e;
+  const out = [];
+  for (let k = 0; k < balance.length; k++) {
+    const bl = balance[k];
+    if (bl.t !== 'B') continue;
+    const c4 = bl.cell * 4;
+    let d1 = -1, d2 = -1, cntOn = 0;
+    for (let d = 0; d < 4; d++) {
+      const x = ed[c4 + d];
+      if (x >= 0 && e[x] === E_ON) {
+        if (cntOn === 0) d1 = d;
+        else if (cntOn === 1) d2 = d;
+        cntOn++;
+      }
+    }
+    if (cntOn !== 1 && cntOn !== 2) continue;
+
+    const sets = [];
+    const pushUnique = (x, val) => {
+      if (x < 0 || e[x] !== E_UNKNOWN) return;
+      for (let i = 0; i < sets.length; i++) if (sets[i][1] === x) return;
+      sets.push(['e', x, val]);
+    };
+
+    if (bl.n === 0) {
+      if (cntOn !== 2) continue;
+      const l1 = drawnArmLen(ed, nb, e, bl.cell, d1);
+      const l2 = drawnArmLen(ed, nb, e, bl.cell, d2);
+      const r1 = directArmReach(P, st, bl, d1);
+      const r2 = directArmReach(P, st, bl, d2);
+      if (l1 === l2) {
+        if (r1 === l1 && l2 < bl.rayE[d2].length && r2 > l2) {
+          pushUnique(bl.rayE[d2][l2], E_ON);
+          if (sets.length) {
+            out.push({ sets, info: { blIdx: k, cell: bl.cell, n: 0, mode: 'unequal', cappedDir: d1, extDir: d2, len: l1 } });
+            continue;
+          }
+        }
+        if (r2 === l2 && l1 < bl.rayE[d1].length && r1 > l1) {
+          pushUnique(bl.rayE[d1][l1], E_ON);
+          if (sets.length) {
+            out.push({ sets, info: { blIdx: k, cell: bl.cell, n: 0, mode: 'unequal', cappedDir: d2, extDir: d1, len: l2 } });
+            continue;
+          }
+        }
+      }
+      continue;
+    }
+
+    // Numbered black `n`
+    const r1 = directArmReach(P, st, bl, d1);
+    let r2 = 0;
+    if (cntOn === 2) {
+      r2 = directArmReach(P, st, bl, d2);
+    } else {
+      for (let d = 0; d < 4; d++) {
+        if (d === d1) continue;
+        const x = ed[c4 + d];
+        if (x >= 0 && e[x] !== E_OFF) r2 = Math.max(r2, directArmReach(P, st, bl, d));
+      }
+    }
+    if (r1 + r2 < bl.n) continue;
+
+    // Effective max for arm B when n is even and rB === n/2: arm B cannot stop at n/2 (would force lA === lB)
+    const effMax = (r) => ((bl.n & 1) === 0 && r === (bl.n >> 1) ? r - 1 : r);
+    const effR2 = effMax(r2);
+    const effR1 = effMax(r1);
+    if (effR2 < 1 || (cntOn === 2 && effR1 < 1)) continue;
+
+    const l1 = drawnArmLen(ed, nb, e, bl.cell, d1);
+    const l2 = cntOn === 2 ? drawnArmLen(ed, nb, e, bl.cell, d2) : 0;
+    const minL1 = Math.max(1, bl.n - effR2);
+    const minL2 = cntOn === 2 ? Math.max(1, bl.n - effR1) : 0;
+
+    let mode = 'cap';
+    let boundDir = -1, boundMax = 0, extDir = -1, extMin = 0;
+    for (let s = 0; s < minL1; s++) {
+      const before = sets.length;
+      pushUnique(bl.rayE[d1][s], E_ON);
+      if (sets.length > before) { mode = 'reach'; boundDir = d2; boundMax = effR2; extDir = d1; extMin = minL1; }
+    }
+    if (cntOn === 2) {
+      for (let s = 0; s < minL2; s++) {
+        const before = sets.length;
+        pushUnique(bl.rayE[d2][s], E_ON);
+        if (sets.length > before && mode !== 'reach') { mode = 'reach'; boundDir = d1; boundMax = effR1; extDir = d2; extMin = minL2; }
+      }
+      if (l1 >= 1 && l2 >= 1 && l1 + l2 === bl.n && l1 !== l2) {
+        if (l1 < bl.rayE[d1].length) pushUnique(bl.rayE[d1][l1], E_OFF);
+        if (l2 < bl.rayE[d2].length) pushUnique(bl.rayE[d2][l2], E_OFF);
+      } else {
+        if ((l1 === bl.n - 1 || l1 === effR1) && l1 < bl.rayE[d1].length) pushUnique(bl.rayE[d1][l1], E_OFF);
+        if ((l2 === bl.n - 1 || l2 === effR2) && l2 < bl.rayE[d2].length) pushUnique(bl.rayE[d2][l2], E_OFF);
+      }
+    } else if ((l1 === bl.n - 1 || l1 === effR1) && l1 < bl.rayE[d1].length) {
+      pushUnique(bl.rayE[d1][l1], E_OFF);
+    }
+
+    if (sets.length) {
+      out.push({ sets, info: { blIdx: k, cell: bl.cell, n: bl.n, d1, d2, mode, boundDir, boundMax, extDir, extMin } });
+    }
+  }
+  return out;
+}
+
+/**
+ * Medium (weight 13): all remaining valid layouts of one Balance Loop circle agree on a forced edge.
+ * Emits ray cap(s) first when a deduction both caps one ray and extends another.
+ */
+export function findBalancePlacements(P, st) {
+  if (!P.hasBalance) return [];
+  const out = [];
+  for (let k = 0; k < P.balance.length; k++) {
+    const bl = P.balance[k];
+    const { count, sets } = intersectTwoArmClue(P, st, bl);
+    if (count > 0 && sets.length > 0) {
+      let hasOn = false;
+      const rayCaps = [];
+      for (let i = 0; i < sets.length; i++) {
+        if (sets[i][2] === E_ON) { hasOn = true; continue; }
+        const x = sets[i][1];
+        for (let d = 0; d < 4; d++) {
+          if (bl.rayE[d].includes(x)) { rayCaps.push(sets[i]); break; }
+        }
+      }
+      const emit = (hasOn && rayCaps.length > 0) ? rayCaps : sets;
+      out.push({ sets: emit, info: { blIdx: k, cell: bl.cell, t: bl.t, n: bl.n, count } });
+    }
+  }
+  return out;
+}
+
+/** Easy Balance Loop step helper for `js/imagine.js` lookahead chains. */
+export function findEasyBalanceStep(P, st, tryEmit) {
+  for (const h of findBalanceWhiteHalf(P, st)) {
+    const step = tryEmit('balanceWhiteHalf', h.sets, h.info);
+    if (step) return step;
+  }
+  for (const h of findBalanceNoRoom(P, st)) {
+    const step = tryEmit('balanceNoRoom', h.sets, h.info);
+    if (step) return step;
+  }
+  for (const h of findBalanceWhiteMatch(P, st)) {
+    const step = tryEmit('balanceWhiteMatch', h.sets, h.info);
+    if (step) return step;
+  }
+  for (const h of findBalanceBlackSpan(P, st)) {
+    const step = tryEmit('balanceBlackSpan', h.sets, h.info);
+    if (step) return step;
+  }
+  return null;
+}
+
+/** Medium Balance Loop step helper for `js/imagine.js` lookahead chains. */
+export function findMediumBalanceStep(P, st, tryEmit) {
+  for (const h of findBalancePlacements(P, st)) {
+    const step = tryEmit('balancePlacements', h.sets, h.info);
+    if (step) return step;
+  }
+  return null;
+}
+
+export const BALANCE_RULES = [
+  {
+    id: 'balanceWhiteHalf',
+    tier: 'Beginner',
+    weight: 3,
+    find: findBalanceWhiteHalf,
+    label: 'a numbered white Balance Loop circle n needs two arms of exact length n/2, blocking shorter exits and extending drawn arms',
+  },
+  {
+    id: 'balanceNoRoom',
+    tier: 'Beginner',
+    weight: 5,
+    find: findBalanceNoRoom,
+    label: 'a numbered black Balance Loop circle blocks any exit without enough straight-line room to sum to n with unequal arms',
+  },
+  {
+    id: 'balanceWhiteMatch',
+    tier: 'Beginner',
+    weight: 5,
+    find: findBalanceWhiteMatch,
+    label: 'an unnumbered white Balance Loop circle forces its two arms to match in length',
+  },
+  {
+    id: 'balanceBlackSpan',
+    tier: 'Beginner',
+    weight: 5,
+    find: findBalanceBlackSpan,
+    label: 'a black Balance Loop circle extends or caps its drawn arms so they stay unequal (and sum to n when numbered)',
+  },
+  {
+    id: 'balancePlacements',
+    tier: 'Medium',
+    weight: 13,
+    find: findBalancePlacements,
+    label: 'every remaining valid arm layout for a Balance Loop circle agrees on a forced edge',
+  },
+];
+
+// ------------------------------------------------------------ Explanations & chain prose
+
+const balanceLabel = (t, n) => `${t === 'W' ? 'white' : 'black'} Balance Loop ${n > 0 ? n : 'circle'}`;
+
+export function describeBalanceChainStep(P, s, { cellName, edgeName, joinList }) {
+  const { rule, info, sets } = s;
+  if (!rule.startsWith('balance')) return null;
+  const loc = cellName(P, info.cell);
+  const act = formatChainEdgeSets(P, sets, edgeName, joinList);
+  switch (rule) {
+    case 'balanceWhiteHalf':
+      return `white Balance Loop ${info.n} at ${loc} needs length-${info.h} arms (${act})`;
+    case 'balanceNoRoom': {
+      const lbl = balanceLabel('B', info.n);
+      if (info.forcedDirs && info.forcedDirs.length) {
+        return `${lbl} at ${loc} must go ${info.forcedDirs.map((d) => DIR_WORD[d]).join(' and ')} (${act})`;
+      }
+      return `${lbl} at ${loc} has no room going ${info.blockedDirs.map((d) => DIR_WORD[d]).join(' or ')} (${act})`;
+    }
+    case 'balanceWhiteMatch':
+      return `white Balance Loop circle at ${loc} must have equal arms (${act})`;
+    case 'balanceBlackSpan':
+      return `${balanceLabel('B', info.n)} at ${loc} ${act}`;
+    case 'balancePlacements':
+      return info.count === 1
+        ? `the only remaining valid layout for ${balanceLabel(info.t, info.n)} at ${loc} ${act}`
+        : `every remaining valid layout for ${balanceLabel(info.t, info.n)} at ${loc} ${act}`;
+    default:
+      return null;
+  }
+}
+
+export function explainBalanceStep(P, { rule, info, targets }, { cellName, describeMarks }) {
+  if (!rule.startsWith('balance')) return null;
+  const loc = cellName(P, info.cell);
+  switch (rule) {
+    case 'balanceWhiteHalf': {
+      if (info.extDirs && info.extDirs.length) {
+        const ds = info.extDirs.map((d) => DIR_WORD[d]).join(' and ');
+        return {
+          nudge: `Look at the white ${info.n} at ${loc} — each of its two arms must have exact length ${info.h}.`,
+          text: `The white Balance Loop ${info.n} at ${loc} requires two equal arms of length ${info.h}; extending ${ds} forces: ${describeMarks(P, targets)}.`,
+        };
+      }
+      const badStr = info.blockedDirs.map((d) => DIR_WORD[d]).join(' or ');
+      return {
+        nudge: `Look at the white ${info.n} at ${loc} — check which exits have room for length ${info.h}.`,
+        text: `The white Balance Loop ${info.n} at ${loc} requires two arms of length ${info.h}, and there isn’t room going ${badStr}: ${describeMarks(P, targets)}.`,
+      };
+    }
+    case 'balanceNoRoom': {
+      const lbl = balanceLabel('B', info.n);
+      if (info.forcedDirs && info.forcedDirs.length && (!info.blockedDirs || !info.blockedDirs.length)) {
+        const goStr = info.forcedDirs.map((d) => DIR_WORD[d]).join(' and ');
+        const why = info.n > 0
+          ? `its other two exits do not have enough room to form unequal arms summing to ${info.n}`
+          : 'its other two exits can each reach only length 1 (which would be equal)';
+        return {
+          nudge: `Look at the ${lbl} at ${loc} — check which pairs of exits can still make unequal arms.`,
+          text: `The ${lbl} at ${loc} must go ${goStr} because ${why}: ${describeMarks(P, targets)}.`,
+        };
+      }
+      const badStr = info.blockedDirs.map((d) => DIR_WORD[d]).join(' or ');
+      return {
+        nudge: `Look at the ${lbl} at ${loc} — check which directions still have enough room for unequal arms${info.n > 0 ? ` summing to ${info.n}` : ''}.`,
+        text: `The ${lbl} at ${loc} cannot form unequal arms${info.n > 0 ? ` summing to ${info.n}` : ''} going ${badStr}: ${describeMarks(P, targets)}.`,
+      };
+    }
+    case 'balanceWhiteMatch': {
+      if (info.mode === 'block') {
+        const badStr = info.blockedDirs.map((d) => DIR_WORD[d]).join(' or ');
+        return {
+          nudge: `Look at the white circle at ${loc} — its other arm must match the length-${info.len} arm going ${DIR_WORD[info.d1]}.`,
+          text: `The white Balance Loop circle at ${loc} already reaches length ${info.len} going ${DIR_WORD[info.d1]}, and cannot reach ${info.len} going ${badStr}: ${describeMarks(P, targets)}.`,
+        };
+      }
+      if (info.mode === 'extend') {
+        return {
+          nudge: `Look at the white circle at ${loc} — both arms leaving it must have equal length.`,
+          text: `The white Balance Loop circle at ${loc} already reaches length ${info.len} going ${DIR_WORD[info.fromDir]}, so going ${DIR_WORD[info.toDir]} must match it: ${describeMarks(P, targets)}.`,
+        };
+      }
+      return {
+        nudge: `Look at the white circle at ${loc} — one arm is already capped at length ${info.len}.`,
+        text: `The white Balance Loop circle at ${loc} is capped at length ${info.len} on one arm, so its other arm must also stop at ${info.len}: ${describeMarks(P, targets)}.`,
+      };
+    }
+    case 'balanceBlackSpan': {
+      if (info.mode === 'unequal') {
+        return {
+          nudge: `Look at the black circle at ${loc} — its two arms cannot have the same length.`,
+          text: `The black Balance Loop circle at ${loc} is capped at length ${info.len} going ${DIR_WORD[info.cappedDir]}, so going ${DIR_WORD[info.extDir]} must extend past ${info.len}: ${describeMarks(P, targets)}.`,
+        };
+      }
+      if (info.mode === 'reach' && info.extDir >= 0) {
+        const boundPhrase = info.boundDir >= 0 ? `going ${DIR_WORD[info.boundDir]}` : 'on its other arm';
+        return {
+          nudge: `Look at the black ${info.n} at ${loc} — check how far its other arm can reach for unequal arms summing to ${info.n}.`,
+          text: `The black Balance Loop ${info.n} at ${loc} can reach at most ${info.boundMax} ${boundPhrase}, so going ${DIR_WORD[info.extDir]} must reach at least ${info.extMin}: ${describeMarks(P, targets)}.`,
+        };
+      }
+      return {
+        nudge: `Look at the black ${info.n} at ${loc} — check whether its arms already hit total length ${info.n}.`,
+        text: `The black Balance Loop ${info.n} at ${loc} cannot extend further without exceeding total length ${info.n}: ${describeMarks(P, targets)}.`,
+      };
+    }
+    case 'balancePlacements': {
+      const lbl = balanceLabel(info.t, info.n);
+      const lead = info.count === 1
+        ? `Only one valid layout remains for the ${lbl} at ${loc}, which forces`
+        : `All ${info.count} remaining valid layouts for the ${lbl} at ${loc} agree on this move`;
+      return {
+        nudge: `Look at the ${lbl} at ${loc} — compare all remaining valid arm layouts.`,
+        text: `${lead}: ${describeMarks(P, targets)}.`,
+      };
+    }
+    default:
+      return null;
+  }
+}
+
+export const balanceVariant = {
+  id: 'balance',
+  name: 'Balance Loop',
+  field: 'balance',
+  ruleFlag: 'balanceOnly',
+  closeInfoKey: 'blIdx',
+  active: (P) => Boolean(P && P.hasBalance),
+  stateKey: 'balanceState',
+  helpCardId: 'help-card-balance',
+  helpClause: 'matching equal straight arms at white Balance Loop circles and unequal arms at black circles (with arm sums matching any given numbers)',
+  guideAnchor: '#variant-balance',
+  hintClueLabel: 'the Balance Loop circle',
+  hasVertexClueAt: (P, i) => Boolean(P.hasBalance && P.balanceAtCell[i] >= 0),
+  hasHintClue: (P, rule, roles) => Boolean(
+    P && P.hasBalance
+    && (rule.startsWith('balance') || (roles && roles.clue && roles.clue.some((i) => P.balanceAtCell[i] >= 0))),
+  ),
+  docSection: {
+    id: 'variant-balance',
+    title: 'Balance Loop',
+    icon: '⚖️',
+    summaryMd: 'Every circle sits on an intersection that the single closed loop must visit (going straight through **or** turning 90°). At **white circles**, the two straight loop arms leaving the circle up to their first turns must have **equal length**; at **black circles**, those two arms must have **unequal length**. A number inside a circle gives the **sum of both arm lengths** (blank circles allow any valid lengths).',
+    summaryHtml: 'Every circle sits on an intersection that the single closed loop must visit (going straight through <b>or</b> turning 90°). At <b>white circles</b>, the two straight loop arms leaving the circle up to their first turns must have <b>equal length</b>; at <b>black circles</b>, those two arms must have <b>unequal length</b>. A number inside a circle gives the <b>sum of both arm lengths</b> (blank circles allow any valid lengths).',
+  },
+  compile: compileBalance,
+  serialize: serializeBalance,
+  parseToken: parseBalanceToken,
+  symmetry: symmetryBalance,
+  rotateCW: rotateBalanceCW,
+  isSatisfied: isBalanceSatisfied,
+  firstUnsatisfiedOnClose: firstUnsatisfiedBalanceOnClose,
+  propagateClue: propagateBalanceClue,
+  clueStates: balanceStates,
+  autoX: autoXBalance,
+  autoXIterative: false,
+  requiredCells: (P) => P.balance.map((b) => b.cell),
+  rules: BALANCE_RULES,
+  explain: explainBalanceStep,
+  describeChainStep: describeBalanceChainStep,
+  printLegend(puzzles, icon) {
+    if (!puzzles.some((p) => p && p.balance?.length)) return null;
+    return {
+      id: 'balance',
+      cardId: 'help-card-balance',
+      icon: icon('<circle cx="5" cy="8" r="4" fill="#fff" stroke="#111" stroke-width="1.2"/><text x="5" y="8.3" font-size="6.2" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="central">4</text><circle cx="11.5" cy="8" r="4" fill="#111"/><text x="11.5" y="8.3" font-size="6.2" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central">3</text>'),
+      text: 'White = equal arms, black = unequal arms (number = sum of both)',
+    };
+  },
+  describeCloseTarget(P, info, { cellName }) {
+    const bl = info.blIdx !== undefined && info.blIdx >= 0 && P.balance ? P.balance[info.blIdx] : null;
+    if (!bl) return null;
+    return { label: `the ${balanceLabel(bl.t, bl.n)} at ${cellName(P, bl.cell)}`, cells: [bl.cell] };
+  },
+  describeBroke(P, broke, { cellName }) {
+    if (broke.kind !== 'balance') return null;
+    const bl = P.balance && P.balance[broke.blIdx];
+    const cell = bl ? bl.cell : broke.cell;
+    const t = bl ? bl.t : broke.t;
+    const n = bl ? bl.n : broke.n;
+    return {
+      text: `the ${balanceLabel(t, n)} at ${cellName(P, cell)} has no valid arm layout`,
+      cells: [cell],
+      area: [],
+    };
+  },
+  preservesSymmetry(P, def, cellMap) {
+    for (let i = 0; i < P.N; i++) {
+      const k1 = P.balanceAtCell[i];
+      const k2 = P.balanceAtCell[cellMap[i]];
+      if ((k1 >= 0) !== (k2 >= 0)) return false;
+      if (k1 >= 0 && (P.balance[k1].t !== P.balance[k2].t || P.balance[k1].n !== P.balance[k2].n)) return false;
+    }
+    return true;
+  },
+  auditLabel: 'Balance Loop circles',
+  auditSeed: 89123,
+  auditRaw(raw, { allVoids, seenCircles }) {
+    const seen = new Set();
+    const maxSum = (raw.rows - 1) + (raw.cols - 1);
+    for (const bl of raw.balance || []) {
+      if (bl.t !== 'W' && bl.t !== 'B') return `bad balance type "${bl.t}"`;
+      if (!Number.isInteger(bl.r) || !Number.isInteger(bl.c) || bl.r < 0 || bl.r >= raw.rows || bl.c < 0 || bl.c >= raw.cols) {
+        return 'balance clue outside the board';
+      }
+      const n = bl.n || 0;
+      if (!Number.isInteger(n) || n < 0 || n > maxSum) return `bad balance number ${bl.t}${n}`;
+      if (n > 0) {
+        if (bl.t === 'W' && (n < 2 || (n & 1) !== 0)) return `white balance number must be even >= 2, got ${n}`;
+        if (bl.t === 'B' && n < 3) return `black balance number must be >= 3, got ${n}`;
+      }
+      const idx = bl.r * raw.cols + bl.c;
+      if (seen.has(idx)) return 'duplicate balance clue';
+      seen.add(idx);
+      if (allVoids.has(idx)) return 'balance clue on void/castle cell';
+      if (seenCircles.has(idx)) return 'balance clue collides with circle clue';
+    }
+    return null;
+  },
+  badKeyPrefix: 'bl',
+  renderLayer: 'overlay',
+  renderBoard(P, { S, vx, vy, states, show }) {
+    let g = '';
+    const r = S * 0.285;
+    for (let k = 0; k < P.balance.length; k++) {
+      const cl = P.balance[k];
+      const cx = vx(cl.c), cy = vy(cl.r);
+      const kind = cl.t === 'W' ? 'w' : 'b';
+      const st = states[k] === 'bad' && show.has(`bl${k}`) ? ' bad' : (states[k] === 'done' ? ' done' : '');
+      g += `<circle class="balance-${kind}${st}" cx="${cx}" cy="${cy}" r="${r}"/>`;
+      if (cl.n > 0) {
+        const fs = (S * (cl.n >= 10 ? 0.30 : 0.36)).toFixed(1);
+        g += `<text class="balance-text-${kind}${st}" x="${cx}" y="${cy}" font-size="${fs}">${cl.n}</text>`;
+      }
+    }
+    return g;
+  },
+  renderPrint(P, { INK }) {
+    let g = '';
+    for (const cl of P.balance) {
+      const fill = cl.t === 'W' ? '#fff' : INK;
+      const textFill = cl.t === 'W' ? INK : '#fff';
+      g += `<circle class="balance-circle" cx="${cl.c}" cy="${cl.r}" r="0.295" fill="${fill}" stroke="${INK}" stroke-width="0.065"/>`;
+      if (cl.n > 0) {
+        const fs = cl.n >= 10 ? 0.34 : 0.40;
+        g += `<text class="balance-text" x="${cl.c}" y="${cl.r}" font-size="${fs}" font-weight="700" fill="${textFill}" text-anchor="middle" dominant-baseline="central">${cl.n}</text>`;
+      }
+    }
+    return g;
+  },
+  renderDoc(P, { S, vx, vy }) {
+    let g = '';
+    const r = S * 0.285;
+    for (const cl of P.balance) {
+      const cx = vx(cl.c), cy = vy(cl.r);
+      const fill = cl.t === 'W' ? '#ffffff' : '#111827';
+      const textFill = cl.t === 'W' ? '#0f172a' : '#ffffff';
+      g += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" stroke="#1e293b" stroke-width="2"/>`;
+      if (cl.n > 0) {
+        const fs = (S * (cl.n >= 10 ? 0.30 : 0.36)).toFixed(1);
+        g += `<text x="${cx}" y="${cy}" font-size="${fs}" font-weight="700" fill="${textFill}" text-anchor="middle" dominant-baseline="central" font-family="system-ui,sans-serif">${cl.n}</text>`;
+      }
+    }
+    return g;
+  },
+};
