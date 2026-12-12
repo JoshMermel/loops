@@ -28,8 +28,8 @@ const cellDist = (P, a, b) => (
  *   3. Drag-to-backtrack: pulling back along the most recently drawn segment undoes it cleanly.
  *   4. Edge-to-edge swipes: pressing on A4-A5 and dragging to A5-A6 (or around a corner) applies both segments.
  */
-export function advanceDrag(P, g, gx, gy, step, undoStep = null, beginDrag = null) {
-  if (!P || !g) return;
+export function advanceDrag(P, g, gx, gy, step, undoStep = null, beginDrag = null, canExtendTip = null) {
+  if (!P || !g || g.blocked) return;
   if (!g.trail) g.trail = [];
   if (g.startHit && g.startHit.kind === 'face') return;
 
@@ -43,13 +43,18 @@ export function advanceDrag(P, g, gx, gy, step, undoStep = null, beginDrag = nul
   };
 
   const fireEdge = (a, b, edgeIdx = edgeBetween(a, b)) => {
-    if (edgeIdx < 0) return;
+    if (edgeIdx < 0) return false;
+    const prevDragged = g.dragged;
     g.dragged = true;
-    step(a, b, g.firstStep);
+    if (step(a, b, g.firstStep) === false) {
+      g.dragged = prevDragged;
+      return false;
+    }
     g.firstStep = false;
     g.lastEdge = edgeIdx;
     g.curCell = b;
     g.trail.push({ a, b, edge: edgeIdx });
+    return true;
   };
 
   const lastDir = () => {
@@ -87,32 +92,35 @@ export function advanceDrag(P, g, gx, gy, step, undoStep = null, beginDrag = nul
     return best;
   };
 
+  const nextWalkStep = (cur, to) => {
+    const cr = (cur / P.cols) | 0, cc = cur % P.cols;
+    const tr = (to / P.cols) | 0, tc = to % P.cols;
+    const dr = tr - cr, dc = tc - cc;
+    const dir = lastDir();
+    const cands = [];
+    if (dir && ((dir.dr && Math.sign(dr) === dir.dr) || (dir.dc && Math.sign(dc) === dir.dc))) {
+      cands.push((cr + dir.dr) * P.cols + (cc + dir.dc));
+    }
+    if (Math.abs(dr) >= Math.abs(dc)) {
+      if (dr !== 0) cands.push((cr + Math.sign(dr)) * P.cols + cc);
+      if (dc !== 0) cands.push(cr * P.cols + (cc + Math.sign(dc)));
+    } else {
+      if (dc !== 0) cands.push(cr * P.cols + (cc + Math.sign(dc)));
+      if (dr !== 0) cands.push((cr + Math.sign(dr)) * P.cols + cc);
+    }
+    for (const c of cands) {
+      const e = edgeBetween(cur, c);
+      if (e >= 0) return { nxt: c, ex: e };
+    }
+    return null;
+  };
+
   const walkCells = (from, to) => {
     let cur = from, safety = 0;
     while (cur !== to && safety++ < 20) {
-      const cr = (cur / P.cols) | 0, cc = cur % P.cols;
-      const tr = (to / P.cols) | 0, tc = to % P.cols;
-      const dr = tr - cr, dc = tc - cc;
-      const dir = lastDir();
-      const cands = [];
-      if (dir && ((dir.dr && Math.sign(dr) === dir.dr) || (dir.dc && Math.sign(dc) === dir.dc))) {
-        cands.push((cr + dir.dr) * P.cols + (cc + dir.dc));
-      }
-      if (Math.abs(dr) >= Math.abs(dc)) {
-        if (dr !== 0) cands.push((cr + Math.sign(dr)) * P.cols + cc);
-        if (dc !== 0) cands.push(cr * P.cols + (cc + Math.sign(dc)));
-      } else {
-        if (dc !== 0) cands.push(cr * P.cols + (cc + Math.sign(dc)));
-        if (dr !== 0) cands.push((cr + Math.sign(dr)) * P.cols + cc);
-      }
-      let nxt = -1, ex = -1;
-      for (const c of cands) {
-        const e = edgeBetween(cur, c);
-        if (e >= 0) { nxt = c; ex = e; break; }
-      }
-      if (nxt < 0) break;
-      fireEdge(cur, nxt, ex);
-      cur = nxt;
+      const s = nextWalkStep(cur, to);
+      if (!s || !fireEdge(cur, s.nxt, s.ex)) break;
+      cur = s.nxt;
     }
   };
 
@@ -145,12 +153,28 @@ export function advanceDrag(P, g, gx, gy, step, undoStep = null, beginDrag = nul
     const hitA = pickNeighborFrom(sa, dirBA, sb);
     if (hitB) {
       beginDrag?.();
-      fireEdge(sa, sb, g.startHit.edge);
-      fireEdge(sb, hitB.nxt, hitB.edge);
+      g.dragged = true;
+      if (canExtendTip?.(g.startHit.edge, sb, hitB.edge)) {
+        g.curCell = sb;
+        fireEdge(sb, hitB.nxt, hitB.edge);
+      } else if (fireEdge(sa, sb, g.startHit.edge)) {
+        fireEdge(sb, hitB.nxt, hitB.edge);
+      } else {
+        g.blocked = true;
+        return;
+      }
     } else if (hitA) {
       beginDrag?.();
-      fireEdge(sb, sa, g.startHit.edge);
-      fireEdge(sa, hitA.nxt, hitA.edge);
+      g.dragged = true;
+      if (canExtendTip?.(g.startHit.edge, sa, hitA.edge)) {
+        g.curCell = sa;
+        fireEdge(sa, hitA.nxt, hitA.edge);
+      } else if (fireEdge(sb, sa, g.startHit.edge)) {
+        fireEdge(sa, hitA.nxt, hitA.edge);
+      } else {
+        g.blocked = true;
+        return;
+      }
     } else {
       // Check fast swipe straight to a vertex beyond sa or sb
       const nc = Math.max(0, Math.min(P.cols - 1, Math.round(px)));
@@ -158,12 +182,17 @@ export function advanceDrag(P, g, gx, gy, step, undoStep = null, beginDrag = nul
       const v = nr * P.cols + nc;
       if ((!P.hasVoids || !P.isVoid[v]) && v !== sa && v !== sb && Math.hypot(px - nc, py - nr) <= DRAG_VERTEX_RAD + EPS) {
         beginDrag?.();
-        if (cellDist(P, sa, v) < cellDist(P, sb, v)) {
-          fireEdge(sb, sa, g.startHit.edge);
-          walkCells(sa, v);
+        g.dragged = true;
+        const from = cellDist(P, sa, v) < cellDist(P, sb, v) ? sa : sb;
+        const other = from === sa ? sb : sa;
+        const firstStep = nextWalkStep(from, v);
+        if (firstStep && canExtendTip?.(g.startHit.edge, from, firstStep.ex)) {
+          g.curCell = from;
+          walkCells(from, v);
+        } else if (fireEdge(other, from, g.startHit.edge)) {
+          walkCells(from, v);
         } else {
-          fireEdge(sa, sb, g.startHit.edge);
-          walkCells(sb, v);
+          g.blocked = true;
         }
       }
       return;
@@ -174,8 +203,7 @@ export function advanceDrag(P, g, gx, gy, step, undoStep = null, beginDrag = nul
   let safety = 0;
   while (safety++ < 20) {
     const pick = pickNeighborFrom(g.curCell, lastDir());
-    if (!pick) break;
-    fireEdge(g.curCell, pick.nxt, pick.edge);
+    if (!pick || !fireEdge(g.curCell, pick.nxt, pick.edge)) break;
   }
 
   // 4. Fast-swipe fallback: only snap if pointer landed squarely on a distant vertex or tight non-adjacent track
@@ -215,7 +243,7 @@ export function advanceDrag(P, g, gx, gy, step, undoStep = null, beginDrag = nul
       const near = cellDist(P, g.curCell, a) <= cellDist(P, g.curCell, b) ? a : b;
       const far = near === a ? b : a;
       walkCells(g.curCell, near);
-      fireEdge(near, far, farEdge);
+      if (g.curCell === near) fireEdge(near, far, farEdge);
     }
   }
 }

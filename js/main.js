@@ -89,10 +89,12 @@ const board = new Board($('board'), {
     const hadPending = autoGrace.isPending();
     autoGrace.cancel();
     if (state.pending) {
+      const prevShown = state.marks;
       const before = hadPending ? cloneMarks(state.pending) : null;
       reconcileAuto(state.P, state.pending);
       state.marks = cloneMarks(state.pending);
       if (before && !sameMarks(before, state.marks)) save();
+      if (!prevShown || !sameMarks(prevShown, state.marks)) refresh();
     }
     state.dragStack = [];
   },
@@ -105,6 +107,7 @@ const board = new Board($('board'), {
   onFaceDrag: (face) => paintFaceStep(face),
   onStep: (a, b, first) => dragStep(a, b, first),
   onCrossStep: (a, b, first) => crossStep(a, b, first),
+  onCanExtendTip: (startEdge, tipCell, nextEdge) => canExtendTip(startEdge, tipCell, nextEdge),
   onUndoStep: () => undoDragStep(),
   onEnd: (cancelled) => endGesture(cancelled),
 });
@@ -253,29 +256,47 @@ function paintFaceStep(f) {
   refresh();
 }
 
+function canExtendTip(startEdge, tipCell, nextEdge) {
+  const P = state.P, m = state.marks;
+  if (!P || !m || startEdge < 0 || nextEdge < 0 || tipCell < 0) return false;
+  if (m.edges[startEdge] !== 1 || m.edges[nextEdge] === 1) return false;
+  let deg = 0;
+  for (let d = 0; d < 4; d++) {
+    const e = P.ed[tipCell * 4 + d];
+    if (e >= 0 && m.edges[e] === 1) deg++;
+  }
+  return deg === 1;
+}
+
 function dragStep(a, b, first) {
   const P = state.P, m = state.marks;
   if (first) flushAuto();
-  state.dragStack.push(snapshot());
   const x = edgeBetween(P, a, b);
-  if (x < 0 || isGivenEdge(P, x)) {
-    if (first && isGivenEdge(P, x)) state.drawMode = m.edges[x] === 1 ? 1 : 0;
-    return;
+  if (x < 0) return false;
+  if (isGivenEdge(P, x)) {
+    if (first) state.drawMode = m.edges[x] === 1 ? 1 : 0;
+    if (m.edges[x] === 2) return false;
+    state.dragStack.push(snapshot());
+    return true;
   }
   if (first) state.drawMode = m.edges[x] === 1 ? 0 : 1;
   if (state.drawMode === 1) {
-    // Don't draw across crossed-out edges
-    if (m.edges[x] === 2) return;
+    // Don't draw across crossed-out edges — stop the drag cursor at the barrier
+    if (m.edges[x] === 2) return false;
+    state.dragStack.push(snapshot());
     m.edges[x] = 1;
     m.autoE[x] = 0;
   } else if (m.edges[x] === 1) {
+    state.dragStack.push(snapshot());
     m.edges[x] = 0;
     m.autoE[x] = 0;
   } else {
-    return;
+    state.dragStack.push(snapshot());
+    return true;
   }
   reconcileAuto(P, m);
   refresh();
+  return true;
 }
 
 function crossStep(a, b, first) {

@@ -257,6 +257,114 @@ test('advanceDrag includes the starting segment when dragging from A4-A5 to A5-A
   assert.equal(r7.steps.length, 0);
 });
 
+test('advanceDrag stops at blocked edges (X/walls) without jumping across, and extends cleanly from a drawn line tip', () => {
+  const P = compile({ name: 'drag_barriers', rows: 6, cols: 6, clues: [] });
+  const cell = (r, c) => r * 6 + c;
+  const edgeBetween = (a, b) => {
+    for (let d = 0; d < 4; d++) if (P.nb[a * 4 + d] === b) return P.ed[a * 4 + d];
+    return -1;
+  };
+  const runSim = (initEdges, coords) => {
+    const edges = new Uint8Array(P.numEdges);
+    for (const [e, v] of initEdges) edges[e] = v;
+    const snap = edges.slice();
+    const stack = [];
+    let drawMode = 1;
+    const startHit = hitTestCoords(P, coords[0][0] * S, coords[0][1] * S);
+    const g = { startHit, curCell: startHit.cell, dragged: false, firstStep: true, lastEdge: -1, trail: [] };
+    const canExtendTip = (startEdge, tipCell, nextEdge) => {
+      if (edges[startEdge] !== 1 || edges[nextEdge] === 1) return false;
+      let deg = 0;
+      for (let d = 0; d < 4; d++) {
+        const e = P.ed[tipCell * 4 + d];
+        if (e >= 0 && edges[e] === 1) deg++;
+      }
+      return deg === 1;
+    };
+    const step = (a, b, first) => {
+      const x = edgeBetween(a, b);
+      if (x < 0) return false;
+      if (first) drawMode = edges[x] === 1 ? 0 : 1;
+      if (drawMode === 1) {
+        if (edges[x] === 2) return false;
+        stack.push(edges.slice());
+        edges[x] = 1;
+      } else if (edges[x] === 1) {
+        stack.push(edges.slice());
+        edges[x] = 0;
+      } else {
+        stack.push(edges.slice());
+      }
+      return true;
+    };
+    const undo = () => {
+      const prev = stack.pop();
+      if (prev) edges.set(prev);
+    };
+    const begin = () => {
+      edges.set(snap);
+      stack.length = 0;
+    };
+    for (let i = 1; i < coords.length; i++) {
+      advanceDrag(P, g, coords[i][0] * S, coords[i][1] * S, step, undo, begin, canExtendTip);
+    }
+    return { g, edges };
+  };
+
+  const e00_01 = edgeBetween(cell(0, 0), cell(0, 1));
+  const e01_02 = edgeBetween(cell(0, 1), cell(0, 2));
+  const e02_03 = edgeBetween(cell(0, 2), cell(0, 3));
+  const e01_11 = edgeBetween(cell(0, 1), cell(1, 1));
+
+  // 1a. Dragging right across an X at (0,1)-(0,2) draws (0,0)-(0,1) and stops at (0,1), never jumping to (0,2)-(0,3)
+  const b1 = runSim([[e01_02, 2]], [[0, 0], [0.6, 0], [1.6, 0], [2.5, 0], [3.0, 0]]);
+  assert.equal(b1.edges[e00_01], 1);
+  assert.equal(b1.edges[e01_02], 2);
+  assert.equal(b1.edges[e02_03], 0);
+  assert.equal(b1.g.curCell, cell(0, 1));
+
+  // 1b. Fast swipe straight across an X at (0,1)-(0,2) to vertex (0,3) also stops at (0,1)
+  const b2 = runSim([[e01_02, 2]], [[0, 0], [3.0, 0]]);
+  assert.equal(b2.edges[e00_01], 1);
+  assert.equal(b2.edges[e01_02], 2);
+  assert.equal(b2.edges[e02_03], 0);
+  assert.equal(b2.g.curCell, cell(0, 1));
+
+  // 1c. After bouncing off the X at (0,1)-(0,2), turning 90° down to (1,1) works cleanly
+  const b3 = runSim([[e01_02, 2]], [[0, 0], [1.5, 0], [1.0, 0.7]]);
+  assert.equal(b3.edges[e00_01], 1);
+  assert.equal(b3.edges[e01_02], 2);
+  assert.equal(b3.edges[e01_11], 1);
+  assert.equal(b3.g.curCell, cell(1, 1));
+
+  // 1d. Starting a drag directly on a crossed-out edge (0,1)-(0,2) stays blocked and never draws (0,2)-(0,3)
+  const b4 = runSim([[e01_02, 2]], [[1.6, 0], [2.5, 0], [3.0, 0]]);
+  assert.equal(b4.edges[e01_02], 2);
+  assert.equal(b4.edges[e02_03], 0);
+
+  // 2a. Grabbing slightly behind tip (0,1) on drawn (0,0)-(0,1) and dragging into empty (0,1)-(0,2) extends instead of erasing
+  const t1 = runSim([[e00_01, 1]], [[0.7, 0], [1.0, 0], [1.5, 0], [2.5, 0]]);
+  assert.equal(t1.edges[e00_01], 1);
+  assert.equal(t1.edges[e01_02], 1);
+  assert.equal(t1.edges[e02_03], 1);
+
+  // 2b. Fast swipe from drawn (0,0)-(0,1) past tip (0,1) to (0,3) also extends cleanly
+  const t2 = runSim([[e00_01, 1]], [[0.7, 0], [3.0, 0]]);
+  assert.equal(t2.edges[e00_01], 1);
+  assert.equal(t2.edges[e01_02], 1);
+  assert.equal(t2.edges[e02_03], 1);
+
+  // 2c. Backtracking after a tip-extend undoes only the newly drawn edge, leaving the original tip intact
+  const t3 = runSim([[e00_01, 1]], [[0.7, 0], [1.5, 0], [1.1, 0]]);
+  assert.equal(t3.edges[e00_01], 1);
+  assert.equal(t3.edges[e01_02], 0);
+
+  // 2d. Dragging across two already-drawn edges still erases both as before
+  const t4 = runSim([[e00_01, 1], [e01_02, 1]], [[0.6, 0], [1.6, 0]]);
+  assert.equal(t4.edges[e00_01], 0);
+  assert.equal(t4.edges[e01_02], 0);
+});
+
 test('advanceDrag avoids accidental 90° turns on wobbly straight drags, ignores face drift, and supports backtrack', () => {
   const P = compile({ name: 'wobble', rows: 6, cols: 6, clues: [] });
   const cell = (r, c) => r * 6 + c;

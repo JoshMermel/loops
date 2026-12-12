@@ -796,7 +796,10 @@ export class Board {
       : (a, b, first) => this.h.onStep(a, b, first);
     const undoStep = this.h.onUndoStep ? () => this.h.onUndoStep() : null;
     const beginDrag = this.h.onBeginDrag ? () => this.h.onBeginDrag() : null;
-    advanceDrag(this.P, this.gesture, c.gx, c.gy, step, undoStep, beginDrag);
+    const canExtendTip = !this.gesture.right && this.h.onCanExtendTip
+      ? (startEdge, tipCell, nextEdge) => this.h.onCanExtendTip(startEdge, tipCell, nextEdge)
+      : null;
+    advanceDrag(this.P, this.gesture, c.gx, c.gy, step, undoStep, beginDrag, canExtendTip);
   }
 
   up(e) {
