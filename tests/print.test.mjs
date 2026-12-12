@@ -191,3 +191,30 @@ test('printRulesModel and planPrint render concise Page-1 rules & symbols banner
   assert.ok(plan.page1Layout.perPage <= plan.puzzleLayout.perPage);
   assert.ok(plan.puzzlePages >= 2);
 });
+
+test('every SVG class used in help rule cards has a B&W override under #print-root', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
+  const m = html.match(/<div class="help-rules">[\s\S]*?<h3>Controls<\/h3>/);
+  assert.ok(m, 'could not locate help-rules block in index.html');
+  const printBlock = css.slice(css.indexOf('#print-root {'));
+  assert.ok(printBlock.includes('--color-error: #555') && printBlock.includes('--clue-bad: #555'));
+
+  const svgClasses = new Set();
+  for (const sm of m[0].matchAll(/<svg\b[\s\S]*?<\/svg>/g)) {
+    for (const cm of sm[0].matchAll(/class="([^"]+)"/g)) {
+      const tokens = cm[1].trim().split(/\s+/);
+      svgClasses.add(tokens[0]);
+      if (tokens.includes('bad')) svgClasses.add(`${tokens[0]}.bad`);
+    }
+  }
+  assert.ok(svgClasses.size >= 30);
+  for (const cls of svgClasses) {
+    const base = cls.endsWith('.bad') ? cls.slice(0, -4) : cls;
+    const escaped = base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = cls.endsWith('.bad')
+      ? new RegExp(`(?::is\\([^)]*\\.${escaped}[^)]*\\)|\\.${escaped})\\.bad\\b`)
+      : new RegExp(`\\.${escaped}(?![a-zA-Z0-9_-])`);
+    assert.ok(re.test(printBlock), `missing #print-root B&W override for help-fig SVG class ".${cls}"`);
+  }
+});

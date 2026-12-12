@@ -314,7 +314,7 @@ export class Board {
     for (let x = 0; x < P.numEdges; x++) {
       if (marks.edges[x] !== 1 || !show.has(`l${x}`)) continue;
       const [x1, y1, x2, y2] = segCoords(x);
-      segsHtml += `<line class="seg-bad-halo" stroke-width="${S * 0.30}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+      segsHtml += `<line class="seg-bad-halo" stroke-width="${S * 0.34}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
     }
     for (let x = 0; x < P.numEdges; x++) {
       if (marks.edges[x] !== 1) continue;
@@ -329,6 +329,9 @@ export class Board {
           ? ` style="stroke:${pc[colorOf.get(find(a)) % pc.length]}"`
           : '';
         segsHtml += `<line class="seg${isBadLoop ? ' bad' : ''}"${style} stroke-width="${S * 0.14}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+      }
+      if (isBadLoop) {
+        segsHtml += `<line class="seg-bad-stripe" stroke-width="${S * 0.065}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
       }
     }
     if (hint) {
@@ -437,7 +440,17 @@ export class Board {
       }
       for (const x of hint.wrongEdges || []) {
         const [x1, y1, x2, y2] = segCoords(x);
-        marksTopHtml += `<line class="wrong-seg" stroke-width="${S * 0.2}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+        const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+        const r = S * 0.145, d = S * 0.068;
+        if (marks.edges[x] === 1) {
+          marksTopHtml += `<line class="wrong-seg-halo" stroke-width="${S * 0.34}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+          marksTopHtml += `<line class="wrong-seg" stroke-width="${S * 0.155}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+          marksTopHtml += `<line class="wrong-seg-stripe" stroke-width="${S * 0.065}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+        } else {
+          marksTopHtml += `<circle class="wrong-badge-halo" cx="${mx}" cy="${my}" r="${S * 0.24}"/>`;
+        }
+        marksTopHtml += `<circle class="wrong-badge" cx="${mx}" cy="${my}" r="${r}"/>`;
+        marksTopHtml += `<path class="wrong-badge-x" d="M${mx - d} ${my - d}L${mx + d} ${my + d}M${mx - d} ${my + d}L${mx + d} ${my - d}"/>`;
       }
       for (const i of hint.wrongClues || []) {
         marksTopHtml += `<circle class="wrong-clue" cx="${ix(i)}" cy="${iy(i)}" r="${S * 0.30}"/>`;
