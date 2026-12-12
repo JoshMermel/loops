@@ -149,10 +149,10 @@ export function generateMyopiaPuzzle({
       activeVoids = useVoids;
       empty = compile({ name: 'emysw', rows, cols, clues: [], voids: useVoids });
       const res = randomShapedLoop(empty, rand, {
-        targetFill: 0.42 + 0.16 * rand(),
+        targetFill: 0.34 + 0.16 * rand(),
         steps: Math.max(180, fr * fc * 26),
       });
-      if (!res.valid || res.loopCells < Math.max(12, Math.floor(empty.activeCount * 0.42))) continue;
+      if (!res.valid || res.loopCells < Math.max(12, Math.floor(empty.activeCount * 0.34))) continue;
       edges = res.edges;
     } else if (isCastle) {
       const sampled = sampleCastleHybridTiles(rows, cols, rand, {
@@ -176,9 +176,11 @@ export function generateMyopiaPuzzle({
     } else {
       const targetFill = isFarSighted
         ? (0.24 + 0.14 * rand())
-        : isHybrid
-          ? (0.36 + 0.16 * rand())
-          : (0.30 + 0.18 * rand());
+        : (isOneArrow && N >= 144)
+          ? (0.42 + 0.14 * rand())
+          : isHybrid
+            ? (0.36 + 0.16 * rand())
+            : (0.30 + 0.18 * rand());
       const minFrac = isFarSighted ? 0.24 : (isHybrid ? 0.34 : 0.30);
       const loop = randomLoop(rows, cols, rand, {
         targetFill,
@@ -193,7 +195,7 @@ export function generateMyopiaPuzzle({
     else if (isTies) myInit = myInit.filter((my) => pop4(my.mask) >= 2);
     if (myInit.length < minMyopia) continue;
     // Fast pre-check so we skip loops that cannot possibly meet our distance-variety goals
-    if (rows >= 8 && cols >= 8) {
+    if (N >= 64) {
       let initFar = 0, initD3 = 0, initMultiD2 = 0;
       for (let i = 0; i < myInit.length; i++) {
         const m = myInit[i];
@@ -203,9 +205,14 @@ export function generateMyopiaPuzzle({
           if (pop4(m.mask) >= 2) initMultiD2++;
         }
       }
+      if (isFull && initFar < 1) continue;
       if (isFarSighted && (initFar < 4 || initD3 < 1 || initMultiD2 < 1)) continue;
       if (!isHybrid && !isFull && !isOneArrow && !isTies && !symLayout && !isFarSighted && (initFar < 3 || initD3 < 1 || initMultiD2 < 1)) continue;
-      if (isHybrid && initFar < 2) continue;
+      if ((isHybrid || isOneArrow || isTies || symLayout) && initFar < 2) continue;
+    } else if (N >= 36 && !isHybrid && !isFull) {
+      let initFar = 0;
+      for (let i = 0; i < myInit.length; i++) if (myInit[i].dist >= 2) initFar++;
+      if (initFar < 2) continue;
     }
 
     let cluesInit = [], slitherInit = [], midInit = [], corralInit = [];
@@ -396,7 +403,7 @@ export function generateMyopiaPuzzle({
     const fin = extractFrom(activeFinal);
     if (fin.my.length < minMyopia) continue;
     // Ensure genuine distance variety (mix of d=1 and d>=2/d>=3, plus multi-direction far arrows)
-    if (rows >= 8 && cols >= 8 && !isFull) {
+    if (N >= 64) {
       let nFar = 0, nD3 = 0, nMultiD2 = 0;
       for (let i = 0; i < fin.my.length; i++) {
         const m = fin.my[i];
@@ -407,15 +414,23 @@ export function generateMyopiaPuzzle({
         }
       }
       const nD1 = fin.my.length - nFar;
-      if (isFarSighted) {
+      if (isFull) {
+        if (nFar < 1 || nD1 < 2) continue;
+      } else if (isFarSighted) {
         if (nFar / fin.my.length < 0.45 || nD1 < 2 || nD3 < 1 || nMultiD2 < 1) continue;
       } else if (!isHybrid && !isOneArrow && !isTies && !symLayout) {
         if (nFar < Math.max(3, Math.ceil(fin.my.length * 0.30)) || nD1 < 2 || nD3 < 1 || nMultiD2 < 1) continue;
       } else if (isHybrid) {
         if (nFar < Math.max(2, Math.ceil(fin.my.length * 0.30)) || nD1 < 1) continue;
+      } else if (isOneArrow && N >= 144) {
+        if (nFar < Math.max(3, Math.ceil(fin.my.length * 0.15)) || nD1 < 2) continue;
       } else {
         if (nFar < Math.max(2, Math.ceil(fin.my.length * 0.25)) || nD1 < 2) continue;
       }
+    } else if (N >= 36 && !isHybrid && !isFull) {
+      let nFar = 0;
+      for (let i = 0; i < fin.my.length; i++) if (fin.my[i].dist >= 2) nFar++;
+      if (nFar < 2 || fin.my.length - nFar < 2) continue;
     }
     if (isMasyu) {
       const nW = isGray

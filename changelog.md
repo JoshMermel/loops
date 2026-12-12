@@ -15,6 +15,12 @@
     comment, the title) is ignored.
 -->
 
+## 2026-12-11 — Richer Myopia arrow variety & Far-sighted tasting book
+
+- **Refreshed Myopia & Myopia-hybrid books**: Regenerated all 29 classic, bonus, intro, and hybrid Myopia books (14,160 puzzles) so arrows span a much wider, unpredictable mix of distances (`d=1`, `d=2`, and `d≥3`, including multi-direction far ties) instead of resolving mostly to length 1.
+- **New tasting book — Far-sighted Myopia (8×8)**: Added a 24-puzzle playtest book under **Myopia → Bonus** where at least 45% of arrows are length ≥ 2, with length ≥ 3 sightlines and multi-direction far ties in every puzzle.
+- **Clearer shading-connectivity hints**: Replaced "Advanced shading" hint jargon with plain explanations of which wall squares trap a relative group, and fixed inverted Inside/Outside preview tints on `shadeConnectClue`.
+
 ## 2026-12-11 — Clearer hints, 16×24 Slitherlink, and What's New
 
 - **What's New popup**: You can now see recent updates right here (and reopen them anytime from the **?** Help menu).
