@@ -2778,12 +2778,12 @@
     {
       "id": "entryexit-8x8",
       "name": "Entry-Exit (8×8)",
-      "label": "🚪 Tasting book (8×8)",
+      "label": "🚪 Entry-Exit (8×8)",
       "file": "data/entryexit-8x8.csv",
-      "count": 24,
+      "count": 510,
       "group": "Labs",
       "sub": "Entry-Exit",
-      "blurb": "24-puzzle Entry-Exit tasting book across all four difficulties (Beginner through Expert)."
+      "blurb": "500 Entry-Exit puzzles across all four difficulties (Beginner through Expert), plus oversized 10×12 bonus finales."
     },
     {
       "id": "doubleback-intro",
@@ -2798,12 +2798,12 @@
     {
       "id": "doubleback-8x8",
       "name": "Double Back (8×8)",
-      "label": "🔁 Tasting book (8×8)",
+      "label": "🔁 Double Back (8×8)",
       "file": "data/doubleback-8x8.csv",
-      "count": 24,
+      "count": 520,
       "group": "Labs",
       "sub": "Double Back",
-      "blurb": "24-puzzle Double Back tasting book across all four difficulties (Beginner through Expert)."
+      "blurb": "500 Double Back puzzles across all four difficulties (Beginner through Expert), plus Expert+ and oversized 10×12 bonus finales."
     },
     {
       "id": "detour-intro",
@@ -2818,12 +2818,12 @@
     {
       "id": "detour-8x8",
       "name": "Detour (8×8)",
-      "label": "↪️ Tasting book (8×8)",
+      "label": "↪️ Detour (8×8)",
       "file": "data/detour-8x8.csv",
-      "count": 24,
+      "count": 520,
       "group": "Labs",
       "sub": "Detour",
-      "blurb": "24-puzzle Detour tasting book across all four difficulties (Beginner through Expert)."
+      "blurb": "500 Detour puzzles across all four difficulties (Beginner through Expert), plus Expert+ and oversized 12×12 bonus finales."
     },
     {
       "id": "armory",

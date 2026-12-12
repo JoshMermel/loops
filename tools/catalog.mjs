@@ -1235,12 +1235,13 @@ POOL_JOBS.push(
 addMultiTierBook({
   id: 'entryexit-8x8',
   name: 'Entry-Exit (8×8)',
-  label: '🚪 Tasting book (8×8)',
+  label: '🚪 Entry-Exit (8×8)',
   group: 'Labs',
   sub: 'Entry-Exit',
-  tiers: '4,8,8,4',
-  blurb: '24-puzzle Entry-Exit tasting book across all four difficulties (Beginner through Expert).',
-  pools: [{ group: 'labs-entryexit', pool: 'entryexit_8x8', cols: 8, rows: 8, style: 'entry-exit', needs: [5, 9, 9, 5], budgetSec: 240, perPuzzleMs: 12000 }],
+  tiers: '50,200,200,50',
+  blurb: '500 Entry-Exit puzzles across all four difficulties (Beginner through Expert), plus oversized 10×12 bonus finales.',
+  pools: [{ group: 'labs-entryexit', pool: 'entryexit_8x8', cols: 8, rows: 8, style: 'entry-exit', needs: [52, 204, 204, 52], budgetSec: 420, perPuzzleMs: 12000 }],
+  bonusPools: [{ group: 'labs-entryexit', pool: 'entryexit_10x12', cols: 10, rows: 12, style: 'entry-exit', total: 12, budgetSec: 120, perPuzzleMs: 20000 }],
 });
 
 BOOK_RECIPES.push({
@@ -1263,12 +1264,15 @@ POOL_JOBS.push(
 addMultiTierBook({
   id: 'doubleback-8x8',
   name: 'Double Back (8×8)',
-  label: '🔁 Tasting book (8×8)',
+  label: '🔁 Double Back (8×8)',
   group: 'Labs',
   sub: 'Double Back',
-  tiers: '4,8,8,4',
-  blurb: '24-puzzle Double Back tasting book across all four difficulties (Beginner through Expert).',
-  pools: [{ group: 'labs-doubleback', pool: 'doubleback_8x8', cols: 8, rows: 8, style: 'double-back', needs: [5, 9, 9, 5], budgetSec: 240, perPuzzleMs: 12000 }],
+  tiers: '50,200,200,50',
+  expertPlus: 10,
+  blurb: '500 Double Back puzzles across all four difficulties (Beginner through Expert), plus Expert+ and oversized 10×12 bonus finales.',
+  pools: [{ group: 'labs-doubleback', pool: 'doubleback_8x8', cols: 8, rows: 8, style: 'double-back', needs: [52, 204, 204, 52], budgetSec: 480, perPuzzleMs: 12000 }],
+  expertPlusPools: [{ group: 'labs-doubleback', pool: 'doubleback_8x8', cols: 8, rows: 8, style: 'double-back', tier: 'Expert+', totalTier: 12, budgetSec: 180, perPuzzleMs: 15000 }],
+  bonusPools: [{ group: 'labs-doubleback', pool: 'doubleback_10x12', cols: 10, rows: 12, style: 'double-back', total: 12, budgetSec: 180, perPuzzleMs: 25000 }],
 });
 
 BOOK_RECIPES.push({
@@ -1291,12 +1295,15 @@ POOL_JOBS.push(
 addMultiTierBook({
   id: 'detour-8x8',
   name: 'Detour (8×8)',
-  label: '↪️ Tasting book (8×8)',
+  label: '↪️ Detour (8×8)',
   group: 'Labs',
   sub: 'Detour',
-  tiers: '4,8,8,4',
-  blurb: '24-puzzle Detour tasting book across all four difficulties (Beginner through Expert).',
-  pools: [{ group: 'labs-detour', pool: 'detour_8x8', cols: 8, rows: 8, style: 'detour', needs: [5, 9, 9, 5], budgetSec: 180, perPuzzleMs: 12000 }],
+  tiers: '50,200,200,50',
+  expertPlus: 10,
+  blurb: '500 Detour puzzles across all four difficulties (Beginner through Expert), plus Expert+ and oversized 12×12 bonus finales.',
+  pools: [{ group: 'labs-detour', pool: 'detour_8x8', cols: 8, rows: 8, style: 'detour', needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 12000 }],
+  expertPlusPools: [{ group: 'labs-detour', pool: 'detour_8x8', cols: 8, rows: 8, style: 'detour', tier: 'Expert+', totalTier: 12, budgetSec: 120, perPuzzleMs: 15000 }],
+  bonusPools: [{ group: 'labs-detour', pool: 'detour_12x12', cols: 12, rows: 12, style: 'detour', total: 12, budgetSec: 180, perPuzzleMs: 25000 }],
 });
 
 

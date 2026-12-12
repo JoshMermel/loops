@@ -36,8 +36,8 @@ function generateEntryExit({
   const deepStrip = stripMode === 'deep' || wantUnsolved || targetTier === 'Hard' || targetTier === 'Expert';
   const emptyFull = compile({ name: 'ef_ee', rows, cols, clues: [], fullBoard: true });
 
-  const minRegions = Math.max(4, Math.floor(N / 9));
-  const maxRoomSize = N >= 64 ? 10 : 8;
+  const minRegions = Math.max(4, Math.floor(N / (wantUnsolved ? 12 : 9)));
+  const maxRoomSize = wantUnsolved ? (N >= 64 ? 14 : 10) : (N >= 64 ? 10 : 8);
 
   const compileArcs = (arcs) => {
     const regions = regionsFromArcs(N, arcs);
@@ -99,7 +99,7 @@ function generateEntryExit({
     if (!unique) continue;
 
     // If beginner/medium requested and initial is already too hard, skip early
-    if (beginnerOnly && !solvedByRules(P, fastUpto)) continue;
+    if (beginnerOnly && !solvedByRules(P, fastUpto).solved) continue;
 
     // Merge-to-harden: remove redundant walls between consecutive cycle arcs
     // Pass 1: fast rule-preserving merges
@@ -116,7 +116,7 @@ function generateEntryExit({
           ? [mergedArc, ...arcs.slice(1, i)]
           : [...arcs.slice(0, i), mergedArc, ...arcs.slice(j + 1)];
         const candP = compileArcs(nextArcs);
-        if (solvedByRules(candP, fastUpto)) {
+        if (solvedByRules(candP, fastUpto).solved) {
           arcs = nextArcs;
           P = candP;
           changed = true;
@@ -147,7 +147,7 @@ function generateEntryExit({
           const candP = compileArcs(nextArcs);
           const check = solve(candP, { limit: 2, maxNodes: pruneNodeCap });
           if (check.exceeded || check.count !== 1) continue;
-          if (mediumOnly && !solvedByRules(candP, MEDIUM_UPTO)) continue;
+          if (mediumOnly && !solvedByRules(candP, MEDIUM_UPTO).solved) continue;
           const r = rate(candP);
           if (!isWithin(r)) continue;
           arcs = nextArcs;
@@ -255,8 +255,8 @@ function generateDoubleBack({
     if (check.exceeded || check.count !== 1) continue;
 
     // Fast tier filter before full rate()
-    if (beginnerOnly && !solvedByRules(P, fastUpto)) continue;
-    if (mediumOnly && !solvedByRules(P, MEDIUM_UPTO)) continue;
+    if (beginnerOnly && !solvedByRules(P, fastUpto).solved) continue;
+    if (mediumOnly && !solvedByRules(P, MEDIUM_UPTO).solved) continue;
 
     const rated = rate(P);
     if (!rateMatchesTarget(rated, { wantUnsolved, allowUnsolved, maxTierIdx, targetTier })) continue;
