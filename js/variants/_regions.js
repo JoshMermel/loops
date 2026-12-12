@@ -306,3 +306,55 @@ export function regionOutlinePath(P, regId, ox, oy, cw, ch, radius = 0) {
   const { rows, cols, regionOf } = P;
   return tilesOutlinePath(rows, cols, (r, c) => regionOf[r * cols + c] === regId, ox, oy, cw, ch, radius);
 }
+
+/** True if edge `x` touches any region where `idxByReg[regId] >= 0` (shared frontier helper). */
+export function isRegionClueEdge(P, x, idxByReg) {
+  if (!idxByReg || !P._erOff) return false;
+  const end = P._erOff[x + 1];
+  for (let p = P._erOff[x]; p < end; p++) {
+    if (idxByReg[P._erData[p]] >= 0) return true;
+  }
+  return false;
+}
+
+/**
+ * Canonical dihedral symmetry serialization for per-region clues `{ r, c, ... }`.
+ * Maps each region to its minimum transformed cell index under `(swap, flipR, flipC)` so rotations/flips match.
+ */
+export function symmetryRegionClues(p, list, prefix, valFn, swap, flipR, flipC) {
+  if (!list || !list.length || !p.regions || !p.regions.length) return '';
+  const { rows, cols, regions } = p;
+  const R = swap ? cols : rows;
+  const C = swap ? rows : cols;
+  const minCellByReg = new Map();
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const rid = regions[r * cols + c];
+      if (rid < 0) continue;
+      let nr = r, nc = c;
+      if (swap) [nr, nc] = [nc, nr];
+      if (flipR) nr = R - 1 - nr;
+      if (flipC) nc = C - 1 - nc;
+      const nidx = nr * C + nc;
+      const prev = minCellByReg.get(rid);
+      if (prev === undefined || nidx < prev) minCellByReg.set(rid, nidx);
+    }
+  }
+  return prefix + list.map((item) => {
+    const rid = regions[item.r * cols + item.c];
+    const minIdx = minCellByReg.get(rid);
+    const nr = (minIdx / C) | 0, nc = minIdx % C;
+    return [minIdx, `${nr}:${nc}:${valFn(item)}`];
+  }).sort((a, b) => a[0] - b[0]).map((x) => x[1]).join(';');
+}
+
+/** Check whether vertex permutation `cellMap` preserves per-region clue values `valOf(regId)`. */
+export function preservesRegionClueSymmetry(P, cellMap, valOf) {
+  const { N, regionOf } = P;
+  for (let i = 0; i < N; i++) {
+    const r1 = regionOf[i], r2 = regionOf[cellMap[i]];
+    if (r1 < 0 || r2 < 0) continue;
+    if (valOf(r1) !== valOf(r2)) return false;
+  }
+  return true;
+}

@@ -188,99 +188,36 @@ export function randomEntryExitPartition(rows, cols, cycle, rand, { numRegions, 
   };
 }
 
-/**
- * Build a valid Double Back (`k = 2`) partition from a Hamiltonian cycle:
- *   1. Slice `cycle` into `2 * numRegions` contiguous arcs (each length >= 1).
- *   2. Build the arc-touching graph (edges between non-consecutive arcs sharing an orthogonal grid border).
- *   3. Find a randomized perfect matching on the `2 * numRegions` arcs -> each matched pair is a connected
- *      room entered & exited by `cycle` EXACTLY twice!
- */
-export function randomDoubleBackPartition(rows, cols, cycle, rand, { numRegions, minArcLen = 1, maxArcLen = 6 } = {}) {
-  const N = rows * cols;
-  const M = Math.max(2, Math.min(numRegions || Math.round(N / 6), Math.floor(N / (2 * minArcLen))));
-  const A = 2 * M;
-  const sliced = sliceCycleIntoArcs(cycle, A, minArcLen, Math.max(maxArcLen, Math.ceil(N / A) + 2), rand);
-  if (!sliced) return null;
-
-  const arcOf = new Int16Array(N);
-  for (let i = 0; i < A; i++) {
-    const arc = sliced.arcs[i];
-    for (let j = 0; j < arc.length; j++) arcOf[arc[j]] = i;
+/** Check whether region `rid` in `reg` has >= `minSize` cells and stays orthogonally connected. */
+export function isRegionConnected(rows, cols, reg, rid, minSize = 2) {
+  let start = -1, count = 0;
+  for (let i = 0; i < reg.length; i++) {
+    if (reg[i] === rid) { if (start < 0) start = i; count++; }
   }
-
-  // Adjacency bitmasks/lists between non-consecutive orthogonally touching arcs
-  const adjSet = Array.from({ length: A }, () => new Set());
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const u = r * cols + c;
-      const au = arcOf[u];
-      if (c + 1 < cols) {
-        const av = arcOf[u + 1];
-        if (au !== av && (au + 1) % A !== av && (av + 1) % A !== au) {
-          adjSet[au].add(av);
-          adjSet[av].add(au);
-        }
-      }
-      if (r + 1 < rows) {
-        const av = arcOf[u + cols];
-        if (au !== av && (au + 1) % A !== av && (av + 1) % A !== au) {
-          adjSet[au].add(av);
-          adjSet[av].add(au);
-        }
-      }
-    }
+  if (count < minSize) return false;
+  const vis = new Uint8Array(reg.length);
+  const q = [start];
+  vis[start] = 1;
+  let seen = 1;
+  for (let qi = 0; qi < q.length; qi++) {
+    const u = q[qi], r = (u / cols) | 0, c = u % cols;
+    if (r > 0 && !vis[u - cols] && reg[u - cols] === rid) { vis[u - cols] = 1; seen++; q.push(u - cols); }
+    if (r + 1 < rows && !vis[u + cols] && reg[u + cols] === rid) { vis[u + cols] = 1; seen++; q.push(u + cols); }
+    if (c > 0 && !vis[u - 1] && reg[u - 1] === rid) { vis[u - 1] = 1; seen++; q.push(u - 1); }
+    if (c + 1 < cols && !vis[u + 1] && reg[u + 1] === rid) { vis[u + 1] = 1; seen++; q.push(u + 1); }
   }
-  const adj = adjSet.map((s) => shuffle(Array.from(s), rand));
-  for (let i = 0; i < A; i++) if (adj[i].length === 0) return null;
+  return seen === count;
+}
 
-  // Randomized min-degree backtracking perfect matching (A <= 28 -> microseconds)
-  const partner = new Int16Array(A).fill(-1);
-  let steps = 0;
-  const match = (matchedCount) => {
-    if (matchedCount === M) return true;
-    if (++steps > 600) return false;
-    // Pick unmatched arc with fewest available unmatched neighbors (MRV)
-    let bestU = -1, bestDeg = Infinity;
-    for (let i = 0; i < A; i++) {
-      if (partner[i] >= 0) continue;
-      let deg = 0;
-      const nb = adj[i];
-      for (let k = 0; k < nb.length; k++) if (partner[nb[k]] < 0) deg++;
-      if (deg === 0) return false;
-      if (deg < bestDeg) { bestDeg = deg; bestU = i; if (deg === 1) break; }
-    }
-    const nb = adj[bestU];
-    for (let k = 0; k < nb.length; k++) {
-      const v = nb[k];
-      if (partner[v] >= 0) continue;
-      partner[bestU] = v;
-      partner[v] = bestU;
-      if (match(matchedCount + 1)) return true;
-      partner[bestU] = -1;
-      partner[v] = -1;
-    }
-    return false;
-  };
-  if (!match(0)) return null;
-
-  const reg = new Int16Array(N);
-  const pairs = [];
-  let nextRid = 0;
-  const doneArc = new Uint8Array(A);
-  for (let i = 0; i < A; i++) {
-    if (doneArc[i]) continue;
-    const j = partner[i];
-    doneArc[i] = doneArc[j] = 1;
-    const rid = nextRid++;
-    const ai = sliced.arcs[i], aj = sliced.arcs[j];
-    for (let q = 0; q < ai.length; q++) reg[ai[q]] = rid;
-    for (let q = 0; q < aj.length; q++) reg[aj[q]] = rid;
-    pairs.push([Array.from(ai), Array.from(aj)]);
+/** Count loop border crossings of region `rid` under full-board solution `e`. */
+export function countBorderCrossings(P, e, reg, rid) {
+  let cross = 0;
+  for (let x = 0; x < P.numEdges; x++) {
+    if (e[x] !== E_ON) continue;
+    const a = P.edgeA[x], b = P.edgeB[x];
+    if (a >= 0 && (reg[a] === rid) !== (reg[b] === rid)) cross++;
   }
-  return {
-    regions: canonicalizeRegions(Array.from(reg)),
-    pairs,
-  };
+  return cross;
 }
 
 /** Build `regionVisits` array `{ r, c, k }` for every region in a canonical `regions` array. */

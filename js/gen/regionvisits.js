@@ -9,6 +9,7 @@ import {
 } from './core.js';
 import {
   extractCycleOrder, randomEntryExitPartition, randomOrganicRegions, buildRegionVisitsClues,
+  isRegionConnected, countBorderCrossings,
 } from './regions.js';
 
 export const REGION_VISITS_STYLES = new Set(['entry-exit', 'double-back']);
@@ -177,38 +178,6 @@ function generateEntryExit({
   return null;
 }
 
-/** Check whether region `rid` in `reg` has >= 2 cells and stays orthogonally connected. */
-function isRegionConnectedGe2(rows, cols, reg, rid) {
-  let start = -1, count = 0;
-  for (let i = 0; i < reg.length; i++) {
-    if (reg[i] === rid) { if (start < 0) start = i; count++; }
-  }
-  if (count < 2) return false;
-  const vis = new Uint8Array(reg.length);
-  const q = [start];
-  vis[start] = 1;
-  let seen = 1;
-  for (let qi = 0; qi < q.length; qi++) {
-    const u = q[qi], r = (u / cols) | 0, c = u % cols;
-    if (r > 0 && !vis[u - cols] && reg[u - cols] === rid) { vis[u - cols] = 1; seen++; q.push(u - cols); }
-    if (r + 1 < rows && !vis[u + cols] && reg[u + cols] === rid) { vis[u + cols] = 1; seen++; q.push(u + cols); }
-    if (c > 0 && !vis[u - 1] && reg[u - 1] === rid) { vis[u - 1] = 1; seen++; q.push(u - 1); }
-    if (c + 1 < cols && !vis[u + 1] && reg[u + 1] === rid) { vis[u + 1] = 1; seen++; q.push(u + 1); }
-  }
-  return seen === count;
-}
-
-/** Count loop border crossings of region `rid` under full-board solution `e`. */
-function countBorderCrossings(P, e, reg, rid) {
-  let cross = 0;
-  for (let x = 0; x < P.numEdges; x++) {
-    if (e[x] !== E_ON) continue;
-    const a = P.edgeA[x], b = P.edgeB[x];
-    if (a >= 0 && (reg[a] === rid) !== (reg[b] === rid)) cross++;
-  }
-  return cross;
-}
-
 /**
  * Generate one verified, human-rated Double Back (`k = 2`) puzzle via organic polyomino partitions
  * plus solution-preserving boundary-cell hill-climbing (keeps `sol1` valid while killing `sol2`).
@@ -263,7 +232,7 @@ function generateDoubleBack({
           regions[u] = r2;
           if (countBorderCrossings(emptyFull, sol1, regions, r1) === 4
             && countBorderCrossings(emptyFull, sol1, regions, r2) === 4
-            && isRegionConnectedGe2(rows, cols, regions, r1)) {
+            && isRegionConnected(rows, cols, regions, r1, 2)) {
             if (countBorderCrossings(emptyFull, sol2, regions, r1) !== 4
               || countBorderCrossings(emptyFull, sol2, regions, r2) !== 4) {
               moves.push([u, r2]);

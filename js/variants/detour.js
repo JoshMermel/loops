@@ -7,15 +7,15 @@
 //   * Static `n === 0` (all dots straight) and `n === |R|` (all dots turn) regions expose `vertexParity`
 //     hooks so Inside/Outside face-parity shading works seamlessly.
 
-import { regionOutlinePath } from './_regions.js';
+import {
+  regionOutlinePath, isRegionClueEdge, symmetryRegionClues, preservesRegionClueSymmetry,
+} from './_regions.js';
 
 const E_UNKNOWN = 0, E_ON = 1, E_OFF = 2;
 
 // Six unordered direction pairs for a degree-2 vertex:
 //   Straight pairs: 0 = (U,D)={0,2}, 1 = (R,L)={1,3}
 //   Turn pairs:     2 = (U,R)={0,1}, 3 = (R,D)={1,2}, 4 = (D,L)={2,3}, 5 = (L,U)={3,0}
-const PAIR_A = [0, 1, 0, 1, 2, 3];
-const PAIR_B = [2, 3, 1, 2, 3, 0];
 const PAIR_MASK = [
   (1 << 0) | (1 << 2),
   (1 << 1) | (1 << 3),
@@ -98,12 +98,7 @@ function analyzeDetourRegion(P, e, dt) {
 
 /** True if edge `x` touches any numbered Detour region (used for lookahead frontier). */
 export function isDetourEdge(P, x) {
-  if (!P.hasDetour || !P._erOff) return false;
-  const end = P._erOff[x + 1];
-  for (let p = P._erOff[x]; p < end; p++) {
-    if (P.detourIdxByReg[P._erData[p]] >= 0) return true;
-  }
-  return false;
+  return Boolean(P.hasDetour && isRegionClueEdge(P, x, P.detourIdxByReg));
 }
 
 /** Attach compiled Detour structures to `compiled` (called from `compile()` in `js/logic.js`). */
@@ -162,34 +157,7 @@ export function parseDetourToken(r, c, tag, acc) {
 }
 
 export function symmetryDetour(p, swap, flipR, flipC) {
-  const list = p.detour || [];
-  if (!list.length || !p.regions || !p.regions.length) return '';
-  const { rows, cols, regions } = p;
-  const R = swap ? cols : rows;
-  const C = swap ? rows : cols;
-  const xform = (r, c) => {
-    if (swap) [r, c] = [c, r];
-    if (flipR) r = R - 1 - r;
-    if (flipC) c = C - 1 - c;
-    return [r, c];
-  };
-  const minCellByReg = new Map();
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const rid = regions[r * cols + c];
-      if (rid < 0) continue;
-      const [nr, nc] = xform(r, c);
-      const nidx = nr * C + nc;
-      const prev = minCellByReg.get(rid);
-      if (prev === undefined || nidx < prev) minCellByReg.set(rid, nidx);
-    }
-  }
-  return '|DT:' + list.map((dt) => {
-    const rid = regions[dt.r * cols + dt.c];
-    const minIdx = minCellByReg.get(rid);
-    const nr = (minIdx / C) | 0, nc = minIdx % C;
-    return [minIdx, `${nr}:${nc}:${dt.n}`];
-  }).sort((a, b) => a[0] - b[0]).map((x) => x[1]).join(';');
+  return symmetryRegionClues(p, p.detour, '|DT:', (dt) => dt.n, swap, flipR, flipC);
 }
 
 export function rotateDetourCW(P) {
@@ -198,6 +166,25 @@ export function rotateDetourCW(P) {
 }
 
 // ------------------------------------------------------------ Exact propagation
+
+/** Apply forced ON/OFF edges for non-empty subset `subMask` (pairs `pLo..pHi-1`) at `cell`. */
+function propagateMaskAtCell(ed, e, cell, subMask, pLo, pHi, setEdge) {
+  let allAnd = 0xF, anyOr = 0;
+  for (let p = pLo; p < pHi; p++) {
+    if ((subMask & (1 << p)) === 0) continue;
+    allAnd &= PAIR_MASK[p];
+    anyOr |= PAIR_MASK[p];
+  }
+  const c4 = cell * 4;
+  for (let d = 0; d < 4; d++) {
+    const x = ed[c4 + d];
+    if (x < 0 || e[x] !== E_UNKNOWN) continue;
+    const bit = 1 << d;
+    if ((allAnd & bit) !== 0) { if (!setEdge(x, E_ON)) return false; }
+    else if ((anyOr & bit) === 0) { if (!setEdge(x, E_OFF)) return false; }
+  }
+  return true;
+}
 
 /** Exact propagator for Detour region `kIdx` (called from `js/logic.js` `propagate()`). */
 export function propagateDetourClue(P, st, kIdx, setEdge) {
@@ -225,23 +212,10 @@ export function propagateDetourClue(P, st, kIdx, setEdge) {
       const sm = pm & 0x03;
       if (sm === 0) {
         if ((pm & 0x3C) === 0) return false;
-        continue; // already counted in forcedTurns
+        continue;
       }
-      if ((pm & 0x3C) === 0) continue; // already forced straight
-      let allAnd = 0xF, anyOr = 0;
-      for (let p = 0; p < 2; p++) {
-        if ((sm & (1 << p)) === 0) continue;
-        allAnd &= PAIR_MASK[p];
-        anyOr |= PAIR_MASK[p];
-      }
-      const c4 = cell * 4;
-      for (let d = 0; d < 4; d++) {
-        const x = ed[c4 + d];
-        if (x < 0 || e[x] !== E_UNKNOWN) continue;
-        const bit = 1 << d;
-        if ((allAnd & bit) !== 0) { if (!setEdge(x, E_ON)) return false; }
-        else if ((anyOr & bit) === 0) { if (!setEdge(x, E_OFF)) return false; }
-      }
+      if ((pm & 0x3C) === 0) continue;
+      if (!propagateMaskAtCell(ed, e, cell, sm, 0, 2, setEdge)) return false;
     }
     return true;
   }
@@ -252,21 +226,8 @@ export function propagateDetourClue(P, st, kIdx, setEdge) {
       const cell = cells[idx];
       const pm = cellPairMask(P, e, cell);
       const tm = pm & 0x3C;
-      if ((pm & 0x03) === 0 || tm === 0) continue; // already decided
-      let allAnd = 0xF, anyOr = 0;
-      for (let p = 2; p < 6; p++) {
-        if ((tm & (1 << p)) === 0) continue;
-        allAnd &= PAIR_MASK[p];
-        anyOr |= PAIR_MASK[p];
-      }
-      const c4 = cell * 4;
-      for (let d = 0; d < 4; d++) {
-        const x = ed[c4 + d];
-        if (x < 0 || e[x] !== E_UNKNOWN) continue;
-        const bit = 1 << d;
-        if ((allAnd & bit) !== 0) { if (!setEdge(x, E_ON)) return false; }
-        else if ((anyOr & bit) === 0) { if (!setEdge(x, E_OFF)) return false; }
-      }
+      if ((pm & 0x03) === 0 || tm === 0) continue;
+      if (!propagateMaskAtCell(ed, e, cell, tm, 2, 6, setEdge)) return false;
     }
     return true;
   }
@@ -801,15 +762,7 @@ export const detourVariant = {
   },
   preservesSymmetry(P, def, cellMap) {
     if (!P.hasDetour) return true;
-    for (let i = 0; i < P.N; i++) {
-      const r1 = P.regionOf[i], r2 = P.regionOf[cellMap[i]];
-      if (r1 < 0 || r2 < 0) continue;
-      const i1 = P.detourIdxByReg[r1], i2 = P.detourIdxByReg[r2];
-      const n1 = i1 >= 0 ? P.detour[i1].n : -1;
-      const n2 = i2 >= 0 ? P.detour[i2].n : -1;
-      if (n1 !== n2) return false;
-    }
-    return true;
+    return preservesRegionClueSymmetry(P, cellMap, (r) => (P.detourIdxByReg[r] >= 0 ? P.detour[P.detourIdxByReg[r]].n : -1));
   },
   auditLabel: 'Detour regions',
   auditSeed: 92345,

@@ -244,13 +244,21 @@ test('Region Visits live errors (zero false positives), Auto-X, human rules, and
   const expMin = explainStep(P2, { rule: 'regionMinCells', ...minSteps[0] });
   assert.ok(expMin.text.includes('must be visited twice'), `unexpected text: ${expMin.text}`);
 
-  // Auto-X crosses out internal edge of 2-cell Double Back room & remaining border edges once 2k ON
-  const ax = autoXForced(P2, emptyMarks(P2));
+  // Auto-X does NOT spoil the 2-cell Double Back room deduction on an empty board,
+  // and DOES cross out remaining border edges once all 2k border crossings are drawn
+  const axEmpty = autoXForced(P2, emptyMarks(P2));
   const innerE = P2.regionVisits[0].innerEdges[0];
-  assert.equal(ax[innerE], 1, 'Auto-X should cross out internal edge of 2-cell Double Back room');
+  assert.equal(axEmpty[innerE], 0, 'Auto-X should not pre-cross internal edge of 2-cell Double Back room');
+  const mFullB = emptyMarks(P);
+  const rv0 = P.regionVisits[0];
+  mFullB.edges[rv0.borderEdges[0]] = 1;
+  mFullB.edges[rv0.borderEdges[1]] = 1;
+  const axFullB = autoXForced(P, mFullB);
+  if (rv0.borderEdges.length > 2) {
+    assert.equal(axFullB[rv0.borderEdges[2]], 1, 'Auto-X should cross remaining border edges once 2k crossings are drawn');
+  }
 
   // Test regionCrossCount when 2 border crossings of an Entry-Exit region are drawn
-  const rv0 = P.regionVisits[0];
   const stCC = initialState(P);
   stCC.e[rv0.borderEdges[0]] = E_ON;
   stCC.e[rv0.borderEdges[1]] = E_ON;

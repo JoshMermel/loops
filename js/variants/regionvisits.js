@@ -6,18 +6,15 @@
 //   * Entry-Exit: every region has `k = 1` (enter & exit once).
 //   * Double Back: every region has `k = 2` (enter & exit twice).
 
-import { regionOutlinePath } from './_regions.js';
+import {
+  regionOutlinePath, isRegionClueEdge, symmetryRegionClues, preservesRegionClueSymmetry,
+} from './_regions.js';
 
 const E_UNKNOWN = 0, E_ON = 1, E_OFF = 2;
 
 /** True if edge `x` touches any constrained region-visit region (used for lookahead frontier). */
 export function isRegionVisitEdge(P, x) {
-  if (!P.hasRegionVisits || !P._erOff) return false;
-  const end = P._erOff[x + 1];
-  for (let p = P._erOff[x]; p < end; p++) {
-    if (P.regionVisitIdxByReg[P._erData[p]] >= 0) return true;
-  }
-  return false;
+  return Boolean(P.hasRegionVisits && isRegionClueEdge(P, x, P.regionVisitIdxByReg));
 }
 
 /** Attach compiled Region Visits structures to `compiled` (called from `compile()` in `js/logic.js`). */
@@ -85,36 +82,7 @@ export function parseRegionVisitsToken(r, c, tag, acc) {
 }
 
 export function symmetryRegionVisits(p, swap, flipR, flipC) {
-  const list = p.regionVisits || [];
-  if (!list.length || !p.regions || !p.regions.length) return '';
-  // Canonicalize each region's top-left cell under the dihedral transform so equivalent rotations match!
-  const { rows, cols, regions } = p;
-  const R = swap ? cols : rows;
-  const C = swap ? rows : cols;
-  const xform = (r, c) => {
-    if (swap) [r, c] = [c, r];
-    if (flipR) r = R - 1 - r;
-    if (flipC) c = C - 1 - c;
-    return [r, c];
-  };
-  // Compute minimum transformed cell index per original region ID
-  const minCellByReg = new Map();
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const rid = regions[r * cols + c];
-      if (rid < 0) continue;
-      const [nr, nc] = xform(r, c);
-      const nidx = nr * C + nc;
-      const prev = minCellByReg.get(rid);
-      if (prev === undefined || nidx < prev) minCellByReg.set(rid, nidx);
-    }
-  }
-  return '|RV:' + list.map((rv) => {
-    const rid = regions[rv.r * cols + rv.c];
-    const minIdx = minCellByReg.get(rid);
-    const nr = (minIdx / C) | 0, nc = minIdx % C;
-    return [minIdx, `${nr}:${nc}:${rv.k}`];
-  }).sort((a, b) => a[0] - b[0]).map((x) => x[1]).join(';');
+  return symmetryRegionClues(p, p.regionVisits, '|RV:', (rv) => rv.k, swap, flipR, flipC);
 }
 
 export function rotateRegionVisitsCW(P) {
@@ -122,17 +90,37 @@ export function rotateRegionVisitsCW(P) {
   return (P.regionVisits || []).map((rv) => ({ r: rv.c, c: R - 1 - rv.r, k: rv.k }));
 }
 
-// ------------------------------------------------------------ Region strand analysis (pure, allocation-light)
+// ------------------------------------------------------------ Region strand analysis (zero-allocation typed scratch)
+
+let rvStamp = new Int32Array(0);
+let rvCid = new Int16Array(0);
+let rvQueue = new Int16Array(0);
+let rvCompSize = new Int16Array(0);
+let rvCompBEnds = new Uint8Array(0);
+let rvStampSeq = 0;
+
+function ensureStrandScratch(N) {
+  if (rvStamp.length >= N) return;
+  rvStamp = new Int32Array(N);
+  rvCid = new Int16Array(N);
+  rvQueue = new Int16Array(N);
+  rvCompSize = new Int16Array(N);
+  rvCompBEnds = new Uint8Array(N);
+}
 
 /**
- * Analyze internal E_ON strands inside region `rv`:
+ * Analyze internal E_ON strands inside region `rv` using reusable typed scratch arrays (never called nested):
  *   - `onB`, `unkB`: E_ON and E_UNKNOWN counts across `rv.borderEdges`
- *   - `compStrands`, `compCells`: number of completed strands (both ends cross border ON) & cells inside them
- *   - `compId`: Map<cell, { cid, size, borderEnds }> for open internal E_ON components
+ *   - `compStrands`, `compCells`: completed strands (borderEnds >= 2) & cells inside them
+ *   - `cid[u]`, `size[cid]`, `borderEnds[cid]`: per-cell component lookup for `u` in `rv.cells`
  */
 function analyzeRegionStrands(P, e, rv) {
-  const { ed, nb, regionOf } = P;
+  const { N, ed, nb, regionOf } = P;
   const { regId, cells, borderEdges } = rv;
+  ensureStrandScratch(N);
+  if (++rvStampSeq >= 0x7ffffff0) { rvStamp.fill(0); rvStampSeq = 1; }
+  const seq = rvStampSeq;
+
   let onB = 0, unkB = 0;
   for (let i = 0; i < borderEdges.length; i++) {
     const v = e[borderEdges[i]];
@@ -140,22 +128,19 @@ function analyzeRegionStrands(P, e, rv) {
     else if (v === E_UNKNOWN) unkB++;
   }
 
-  // Trace internal E_ON paths among `cells`
-  const vis = new Set();
-  const cellComp = new Map();
   let compStrands = 0, compCells = 0, nextCid = 0;
   let hasInternalCycle = false;
 
   for (let i = 0; i < cells.length; i++) {
     const start = cells[i];
-    if (vis.has(start)) continue;
-    // BFS over internal E_ON edges within regId
-    const comp = [start];
-    vis.add(start);
+    if (rvStamp[start] === seq) continue;
+    let qh = 0, qt = 0;
+    rvStamp[start] = seq;
+    rvQueue[qt++] = start;
     let bEnds = 0;
     let internalEdgeCount = 0;
-    for (let q = 0; q < comp.length; q++) {
-      const u = comp[q];
+    while (qh < qt) {
+      const u = rvQueue[qh++];
       const u4 = u * 4;
       for (let d = 0; d < 4; d++) {
         const x = ed[u4 + d];
@@ -165,25 +150,50 @@ function analyzeRegionStrands(P, e, rv) {
           bEnds++;
         } else {
           internalEdgeCount++;
-          if (!vis.has(w)) {
-            vis.add(w);
-            comp.push(w);
+          if (rvStamp[w] !== seq) {
+            rvStamp[w] = seq;
+            rvQueue[qt++] = w;
           }
         }
       }
     }
     internalEdgeCount >>= 1;
-    if (internalEdgeCount >= comp.length) hasInternalCycle = true;
+    if (internalEdgeCount >= qt) hasInternalCycle = true;
     const cid = nextCid++;
-    const info = { cid, size: comp.length, borderEnds: bEnds };
+    rvCompSize[cid] = qt;
+    rvCompBEnds[cid] = bEnds;
     if (bEnds >= 2) {
       compStrands++;
-      compCells += comp.length;
+      compCells += qt;
     }
-    for (let q = 0; q < comp.length; q++) cellComp.set(comp[q], info);
+    for (let q = 0; q < qt; q++) rvCid[rvQueue[q]] = cid;
   }
 
-  return { onB, unkB, compStrands, compCells, hasInternalCycle, cellComp };
+  return { onB, unkB, compStrands, compCells, hasInternalCycle, cid: rvCid, size: rvCompSize, borderEnds: rvCompBEnds };
+}
+
+/** Compute degree-capped remaining border crossing capacity for region `rv` (`sum min(2 - degOn(u), unkB(u))`). */
+function computeRegionBorderCap(P, e, rv) {
+  const { ed, nb, regionOf } = P;
+  const { regId, cells, borderEdges } = rv;
+  let onB = 0;
+  for (let i = 0; i < borderEdges.length; i++) if (e[borderEdges[i]] === E_ON) onB++;
+  let totalCap = 0;
+  let overCap = false;
+  for (let i = 0; i < cells.length; i++) {
+    const u = cells[i], u4 = u * 4;
+    let degOn = 0, unkB = 0;
+    for (let d = 0; d < 4; d++) {
+      const x = ed[u4 + d];
+      if (x < 0) continue;
+      if (e[x] === E_ON) degOn++;
+      else if (e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] !== regId) unkB++;
+    }
+    const remDeg = 2 - degOn;
+    if (remDeg < 0) { overCap = true; continue; }
+    totalCap += remDeg < unkB ? remDeg : unkB;
+  }
+  return { onB, totalCap, overCap };
 }
 
 /** Exact propagator for region-visit entry `kIdx` (called from `js/logic.js` `propagate()`). */
@@ -221,7 +231,7 @@ export function propagateRegionVisitClue(P, st, kIdx, setEdge) {
     }
   }
 
-  // Strand-count check & early-exit internal edge bans (sound on fullBoard)
+  // Strand-count check & early-exit bans (sound on fullBoard)
   if (P.fullBoard) {
     const a = analyzeRegionStrands(P, e, rv);
     if (a.hasInternalCycle) return false;
@@ -232,15 +242,16 @@ export function propagateRegionVisitClue(P, st, kIdx, setEdge) {
     if (remStrands > remCells) return false;
 
     const { edgeA, edgeB, ed, nb, regionOf } = P;
+    const { cid, size, borderEnds } = a;
     // 1. Border-edge early-exit ban: a border-anchored component cannot take a 2nd border exit early
     for (let i = 0; i < borderEdges.length; i++) {
       const x = borderEdges[i];
       if (e[x] !== E_UNKNOWN) continue;
       const u = regionOf[edgeA[x]] === rv.regId ? edgeA[x] : edgeB[x];
-      const cu = a.cellComp.get(u);
-      if (!cu || cu.borderEnds !== 1) continue;
+      const cu = cid[u];
+      if (borderEnds[cu] !== 1) continue;
       const newRemStrands = remStrands - 1;
-      const newRemCells = remCells - cu.size;
+      const newRemCells = remCells - size[cu];
       if ((newRemStrands === 0 && newRemCells > 0) || newRemStrands > newRemCells) {
         if (!setEdge(x, E_OFF)) return false;
       }
@@ -249,12 +260,11 @@ export function propagateRegionVisitClue(P, st, kIdx, setEdge) {
     for (let i = 0; i < innerEdges.length; i++) {
       const x = innerEdges[i];
       if (e[x] !== E_UNKNOWN) continue;
-      const ca = a.cellComp.get(edgeA[x]);
-      const cb = a.cellComp.get(edgeB[x]);
-      if (!ca || !cb || ca.cid === cb.cid) continue;
-      if (ca.borderEnds === 1 && cb.borderEnds === 1) {
+      const ca = cid[edgeA[x]], cb = cid[edgeB[x]];
+      if (ca === cb) continue;
+      if (borderEnds[ca] === 1 && borderEnds[cb] === 1) {
         const newRemStrands = remStrands - 1;
-        const newRemCells = remCells - (ca.size + cb.size);
+        const newRemCells = remCells - (size[ca] + size[cb]);
         if ((newRemStrands === 0 && newRemCells > 0) || newRemStrands > newRemCells) {
           if (!setEdge(x, E_OFF)) return false;
         }
@@ -265,8 +275,8 @@ export function propagateRegionVisitClue(P, st, kIdx, setEdge) {
     if (remStrands === 1 && remCells >= 2) {
       for (let i = 0; i < cells.length; i++) {
         const u = cells[i];
-        const cu = a.cellComp.get(u);
-        if (!cu || cu.borderEnds >= 2 || cu.size > 1) continue;
+        const cu = cid[u];
+        if (borderEnds[cu] >= 2 || size[cu] > 1) continue;
         const u4 = u * 4;
         let openIn = 0, lastIn = -1, hasOnIn = false;
         for (let d = 0; d < 4; d++) {
@@ -288,20 +298,19 @@ export function propagateRegionVisitClue(P, st, kIdx, setEdge) {
       for (let i = 0; i < innerEdges.length; i++) {
         const x = innerEdges[i];
         if (e[x] !== E_UNKNOWN) continue;
-        const ca = a.cellComp.get(edgeA[x]);
-        const cb = a.cellComp.get(edgeB[x]);
-        if (!ca || !cb || ca.cid === cb.cid) continue;
-        if (ca.size + cb.size > maxStrand) {
+        const ca = cid[edgeA[x]], cb = cid[edgeB[x]];
+        if (ca === cb) continue;
+        if (size[ca] + size[cb] > maxStrand) {
           if (!setEdge(x, E_OFF)) return false;
         }
       }
       // 3-exit cell with 2 open internal edges whose union exceeds maxStrand (or forms cycle) must use its 3rd edge
       for (let i = 0; i < cells.length; i++) {
         const u = cells[i];
-        const cu = a.cellComp.get(u);
-        if (!cu || cu.borderEnds >= 2 || cu.size > 1) continue;
+        const cu = cid[u];
+        if (borderEnds[cu] >= 2 || size[cu] > 1) continue;
         const u4 = u * 4;
-        let degOn = 0, unkIn1 = -1, unkIn2 = -1, nIn = 0, unkB = -1, nB = 0;
+        let degOn = 0, unkIn1 = -1, unkIn2 = -1, nIn = 0, unkBEdge = -1, nB = 0;
         for (let d = 0; d < 4; d++) {
           const x = ed[u4 + d];
           if (x < 0) continue;
@@ -314,20 +323,17 @@ export function propagateRegionVisitClue(P, st, kIdx, setEdge) {
               else if (nIn === 1) unkIn2 = w;
               nIn++;
             } else {
-              unkB = x;
+              unkBEdge = x;
               nB++;
             }
           }
         }
         if (degOn === 0 && nIn === 2 && nB === 1) {
-          const c1 = a.cellComp.get(unkIn1);
-          const c2 = a.cellComp.get(unkIn2);
-          if (c1 && c2) {
-            const mergedSz = 1 + c1.size + c2.size;
-            const bad = (c1.cid === c2.cid) || mergedSz > maxStrand
-              || (c1.borderEnds + c2.borderEnds >= 2 && (remStrands - 1 > remCells - mergedSz));
-            if (bad && !setEdge(unkB, E_ON)) return false;
-          }
+          const c1 = cid[unkIn1], c2 = cid[unkIn2];
+          const mergedSz = 1 + size[c1] + size[c2];
+          const bad = (c1 === c2) || mergedSz > maxStrand
+            || (borderEnds[c1] + borderEnds[c2] >= 2 && (remStrands - 1 > remCells - mergedSz));
+          if (bad && !setEdge(unkBEdge, E_ON)) return false;
         }
       }
     }
@@ -336,36 +342,22 @@ export function propagateRegionVisitClue(P, st, kIdx, setEdge) {
   // 5. Per-cell degree-capped border capacity: each cell u can add at most min(2 - degOn(u), unkB(u)) border crossings
   {
     const { ed, nb, regionOf } = P;
-    let curOnB = 0, totalCap = 0;
-    for (let i = 0; i < borderEdges.length; i++) if (e[borderEdges[i]] === E_ON) curOnB++;
-    for (let i = 0; i < cells.length; i++) {
-      const u = cells[i], u4 = u * 4;
-      let degOn = 0, unkB = 0;
-      for (let d = 0; d < 4; d++) {
-        const x = ed[u4 + d];
-        if (x < 0) continue;
-        if (e[x] === E_ON) degOn++;
-        else if (e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] !== rv.regId) unkB++;
-      }
-      const remDeg = 2 - degOn;
-      if (remDeg < 0) return false;
-      totalCap += remDeg < unkB ? remDeg : unkB;
-    }
-    if (curOnB + totalCap < need) return false;
-    if (curOnB + totalCap === need && totalCap > 0) {
+    const capInfo = computeRegionBorderCap(P, e, rv);
+    if (capInfo.overCap || capInfo.onB + capInfo.totalCap < need) return false;
+    if (capInfo.onB + capInfo.totalCap === need && capInfo.totalCap > 0) {
       for (let i = 0; i < cells.length; i++) {
         const u = cells[i], u4 = u * 4;
-        let degOn = 0, unkB = 0;
+        let degOn = 0, unkBCnt = 0;
         for (let d = 0; d < 4; d++) {
           const x = ed[u4 + d];
           if (x < 0) continue;
           if (e[x] === E_ON) degOn++;
-          else if (e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] !== rv.regId) unkB++;
+          else if (e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] !== rv.regId) unkBCnt++;
         }
         const remDeg = 2 - degOn;
-        const cap = remDeg < unkB ? remDeg : unkB;
+        const cap = remDeg < unkBCnt ? remDeg : unkBCnt;
         if (cap === 0) continue;
-        if (cap === unkB) {
+        if (cap === unkBCnt) {
           for (let d = 0; d < 4; d++) {
             const x = ed[u4 + d];
             if (x >= 0 && e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] !== rv.regId) {
@@ -437,21 +429,8 @@ export function regionVisitContradiction(P, st) {
       }
     }
     // Check degree-capped border capacity
-    let totalCap = 0;
-    const { ed, nb, regionOf } = P;
-    for (let i = 0; i < rv.cells.length; i++) {
-      const u = rv.cells[i], u4 = u * 4;
-      let degOn = 0, unkB = 0;
-      for (let d = 0; d < 4; d++) {
-        const x = ed[u4 + d];
-        if (x < 0) continue;
-        if (e[x] === E_ON) degOn++;
-        else if (e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] !== rv.regId) unkB++;
-      }
-      const remDeg = Math.max(0, 2 - degOn);
-      totalCap += remDeg < unkB ? remDeg : unkB;
-    }
-    if (a.onB + totalCap < need) {
+    const capInfo = computeRegionBorderCap(P, e, rv);
+    if (capInfo.onB + capInfo.totalCap < need) {
       return { kind: 'regionVisit', rvIdx: k, regId: rv.regId, k: rv.k, cells: Array.from(rv.cells) };
     }
   }
@@ -471,6 +450,8 @@ export function regionVisitStates(P, marks) {
       const remCells = rv.cells.length - a.compCells;
       if (a.hasInternalCycle || remStrands < 0 || (remStrands === 0 && remCells > 0) || remStrands > remCells) return 'bad';
     }
+    const capInfo = computeRegionBorderCap(P, e, rv);
+    if (capInfo.onB + capInfo.totalCap < need) return 'bad';
     return '';
   });
 }
@@ -486,9 +467,6 @@ export function autoXRegionVisits(P, w, add) {
     for (let i = 0; i < be.length; i++) if (w[be[i]] === 1) onB++;
     if (onB === need) {
       for (let i = 0; i < be.length; i++) if (w[be[i]] !== 1) add(be[i]);
-    }
-    if (rv.cells.length === rv.k) {
-      for (let i = 0; i < rv.innerEdges.length; i++) if (w[rv.innerEdges[i]] !== 1) add(rv.innerEdges[i]);
     }
   }
 }
@@ -556,10 +534,11 @@ export function findRegionMustConnect(P, st) {
     const remStrands = rv.k - a.compStrands;
     const remCells = rv.cells.length - a.compCells;
     if (remStrands !== 1 || remCells < 2) continue;
+    const { cid, size, borderEnds } = a;
     for (let i = 0; i < rv.cells.length; i++) {
       const u = rv.cells[i];
-      const cu = a.cellComp.get(u);
-      if (!cu || cu.borderEnds >= 2 || cu.size > 1) continue;
+      const cu = cid[u];
+      if (borderEnds[cu] >= 2 || size[cu] > 1) continue;
       const u4 = u * 4;
       let openIn = 0, lastIn = -1;
       for (let d = 0; d < 4; d++) {
@@ -594,16 +573,17 @@ export function findRegionNoEarlyExit(P, st) {
     const remStrands = rv.k - a.compStrands;
     const remCells = rv.cells.length - a.compCells;
     if (remStrands <= 0) continue;
+    const { cid, size, borderEnds } = a;
 
     // Border edge finishing a border-anchored component early
     for (let i = 0; i < rv.borderEdges.length; i++) {
       const x = rv.borderEdges[i];
       if (e[x] !== E_UNKNOWN) continue;
       const u = regionOf[edgeA[x]] === rv.regId ? edgeA[x] : edgeB[x];
-      const cu = a.cellComp.get(u);
-      if (!cu || cu.borderEnds !== 1) continue;
+      const cu = cid[u];
+      if (borderEnds[cu] !== 1) continue;
       const newRemStrands = remStrands - 1;
-      const newRemCells = remCells - cu.size;
+      const newRemCells = remCells - size[cu];
       if ((newRemStrands === 0 && newRemCells > 0) || newRemStrands > newRemCells) {
         out.push({
           sets: [['e', x, E_OFF]],
@@ -625,12 +605,11 @@ export function findRegionNoEarlyExit(P, st) {
     for (let i = 0; i < rv.innerEdges.length; i++) {
       const x = rv.innerEdges[i];
       if (e[x] !== E_UNKNOWN) continue;
-      const ca = a.cellComp.get(edgeA[x]);
-      const cb = a.cellComp.get(edgeB[x]);
-      if (!ca || !cb || ca.cid === cb.cid) continue;
-      if (ca.borderEnds === 1 && cb.borderEnds === 1) {
+      const ca = cid[edgeA[x]], cb = cid[edgeB[x]];
+      if (ca === cb) continue;
+      if (borderEnds[ca] === 1 && borderEnds[cb] === 1) {
         const newRemStrands = remStrands - 1;
-        const newRemCells = remCells - (ca.size + cb.size);
+        const newRemCells = remCells - (size[ca] + size[cb]);
         if ((newRemStrands === 0 && newRemCells > 0) || newRemStrands > newRemCells) {
           out.push({
             sets: [['e', x, E_OFF]],
@@ -661,23 +640,8 @@ export function findRegionBorderCap(P, st) {
   for (let k = 0; k < P.regionVisits.length; k++) {
     const rv = P.regionVisits[k];
     const need = 2 * rv.k;
-    let onB = 0, totalCap = 0;
-    for (let i = 0; i < rv.borderEdges.length; i++) if (e[rv.borderEdges[i]] === E_ON) onB++;
-    let overCap = false;
-    for (let i = 0; i < rv.cells.length; i++) {
-      const u = rv.cells[i], u4 = u * 4;
-      let degOn = 0, unkB = 0;
-      for (let d = 0; d < 4; d++) {
-        const x = ed[u4 + d];
-        if (x < 0) continue;
-        if (e[x] === E_ON) degOn++;
-        else if (e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] !== rv.regId) unkB++;
-      }
-      const remDeg = 2 - degOn;
-      if (remDeg < 0) { overCap = true; break; }
-      totalCap += remDeg < unkB ? remDeg : unkB;
-    }
-    if (overCap || onB + totalCap !== need || totalCap === 0) continue;
+    const capInfo = computeRegionBorderCap(P, e, rv);
+    if (capInfo.overCap || capInfo.onB + capInfo.totalCap !== need || capInfo.totalCap === 0) continue;
     const sets = [];
     const seen = new Set();
     for (let i = 0; i < rv.cells.length; i++) {
@@ -734,15 +698,15 @@ export function findRegionMaxSpan(P, st) {
     const remCells = rv.cells.length - a.compCells;
     if (remStrands < 2) continue;
     const maxStrand = remCells - remStrands + 1;
+    const { cid, size, borderEnds } = a;
 
     // 1. Internal edge whose merge exceeds maxStrand -> OFF
     for (let i = 0; i < rv.innerEdges.length; i++) {
       const x = rv.innerEdges[i];
       if (e[x] !== E_UNKNOWN) continue;
-      const ca = a.cellComp.get(edgeA[x]);
-      const cb = a.cellComp.get(edgeB[x]);
-      if (!ca || !cb || ca.cid === cb.cid) continue;
-      if (ca.size + cb.size > maxStrand) {
+      const ca = cid[edgeA[x]], cb = cid[edgeB[x]];
+      if (ca === cb) continue;
+      if (size[ca] + size[cb] > maxStrand) {
         out.push({
           sets: [['e', x, E_OFF]],
           info: { rvIdx: k, regId: rv.regId, k: rv.k, cell: rv.cells[0], edge: x, mode: 'innerOff', maxStrand, area: Array.from(rv.cells) },
@@ -752,8 +716,8 @@ export function findRegionMaxSpan(P, st) {
     // 2. 3-exit dot with 2 open internal edges that cannot both be used -> its border edge must be ON
     for (let i = 0; i < rv.cells.length; i++) {
       const u = rv.cells[i];
-      const cu = a.cellComp.get(u);
-      if (!cu || cu.borderEnds >= 2 || cu.size > 1) continue;
+      const cu = cid[u];
+      if (borderEnds[cu] >= 2 || size[cu] > 1) continue;
       const u4 = u * 4;
       let degOn = 0, unkIn1 = -1, unkIn2 = -1, nIn = 0, unkB = -1, nB = 0;
       for (let d = 0; d < 4; d++) {
@@ -774,18 +738,15 @@ export function findRegionMaxSpan(P, st) {
         }
       }
       if (degOn === 0 && nIn === 2 && nB === 1) {
-        const c1 = a.cellComp.get(unkIn1);
-        const c2 = a.cellComp.get(unkIn2);
-        if (c1 && c2) {
-          const mergedSz = 1 + c1.size + c2.size;
-          const bad = (c1.cid === c2.cid) || mergedSz > maxStrand
-            || (c1.borderEnds + c2.borderEnds >= 2 && (remStrands - 1 > remCells - mergedSz));
-          if (bad) {
-            out.push({
-              sets: [['e', unkB, E_ON]],
-              info: { rvIdx: k, regId: rv.regId, k: rv.k, cell: u, edge: unkB, mode: 'borderOn', maxStrand, area: Array.from(rv.cells) },
-            });
-          }
+        const c1 = cid[unkIn1], c2 = cid[unkIn2];
+        const mergedSz = 1 + size[c1] + size[c2];
+        const bad = (c1 === c2) || mergedSz > maxStrand
+          || (borderEnds[c1] + borderEnds[c2] >= 2 && (remStrands - 1 > remCells - mergedSz));
+        if (bad) {
+          out.push({
+            sets: [['e', unkB, E_ON]],
+            info: { rvIdx: k, regId: rv.regId, k: rv.k, cell: u, edge: unkB, mode: 'borderOn', maxStrand, area: Array.from(rv.cells) },
+          });
         }
       }
     }
@@ -1063,14 +1024,7 @@ export const regionVisitsVariant = {
   },
   preservesSymmetry(P, def, cellMap) {
     if (!P.hasRegionVisits) return true;
-    for (let i = 0; i < P.N; i++) {
-      const r1 = P.regionOf[i], r2 = P.regionOf[cellMap[i]];
-      if (r1 < 0 || r2 < 0) continue;
-      const k1 = P.regionVisitIdxByReg[r1] >= 0 ? P.regionVisits[P.regionVisitIdxByReg[r1]].k : 0;
-      const k2 = P.regionVisitIdxByReg[r2] >= 0 ? P.regionVisits[P.regionVisitIdxByReg[r2]].k : 0;
-      if (k1 !== k2) return false;
-    }
-    return true;
+    return preservesRegionClueSymmetry(P, cellMap, (r) => (P.regionVisitIdxByReg[r] >= 0 ? P.regionVisits[P.regionVisitIdxByReg[r]].k : 0));
   },
   auditLabel: 'Region Visits',
   auditSeed: 91234,
