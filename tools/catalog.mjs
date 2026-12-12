@@ -1142,12 +1142,15 @@ POOL_JOBS.push(
 addMultiTierBook({
   id: 'geradeweg-8x8',
   name: 'Geradeweg (8×8)',
-  label: '📏 Tasting book (8×8)',
+  label: '📏 Geradeweg (8×8)',
   group: 'Labs',
   sub: 'Geradeweg',
-  tiers: '4,8,8,4',
-  blurb: '24-puzzle Geradeweg tasting book across all four difficulties (Beginner through Expert).',
-  pools: [{ group: 'labs-geradeweg', pool: 'geradeweg_8x8', cols: 8, rows: 8, style: 'geradeweg', needs: [5, 9, 9, 5], budgetSec: 180, perPuzzleMs: 12000 }],
+  tiers: '50,200,200,50',
+  expertPlus: 10,
+  blurb: '500 Geradeweg puzzles across all four difficulties (Beginner through Expert), plus Expert+ and oversized 12×16 bonus finales.',
+  pools: [{ group: 'labs-geradeweg', pool: 'geradeweg_8x8', cols: 8, rows: 8, style: 'geradeweg', needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 12000 }],
+  expertPlusPools: [{ group: 'labs-geradeweg', pool: 'geradeweg_8x8', cols: 8, rows: 8, style: 'geradeweg', tier: 'Expert+', totalTier: 12, budgetSec: 180, perPuzzleMs: 15000 }],
+  bonusPools: [{ group: 'labs-geradeweg', pool: 'geradeweg_12x16', cols: 12, rows: 16, style: 'geradeweg', total: 12, budgetSec: 120, perPuzzleMs: 20000 }],
 });
 
 BOOK_RECIPES.push({
@@ -1170,12 +1173,15 @@ POOL_JOBS.push(
 addMultiTierBook({
   id: 'shingoki-8x8',
   name: 'Shingoki (8×8)',
-  label: '🚦 Tasting book (8×8)',
+  label: '🚦 Shingoki (8×8)',
   group: 'Labs',
   sub: 'Shingoki',
-  tiers: '4,8,8,4',
-  blurb: '24-puzzle Shingoki tasting book across all four difficulties (Beginner through Expert).',
-  pools: [{ group: 'labs-shingoki', pool: 'shingoki_8x8', cols: 8, rows: 8, style: 'shingoki', needs: [5, 9, 9, 5], budgetSec: 180, perPuzzleMs: 12000 }],
+  tiers: '50,200,200,50',
+  expertPlus: 10,
+  blurb: '500 Shingoki puzzles across all four difficulties (Beginner through Expert), plus Expert+ and oversized 12×16 bonus finales.',
+  pools: [{ group: 'labs-shingoki', pool: 'shingoki_8x8', cols: 8, rows: 8, style: 'shingoki', needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 12000 }],
+  expertPlusPools: [{ group: 'labs-shingoki', pool: 'shingoki_8x8', cols: 8, rows: 8, style: 'shingoki', tier: 'Expert+', totalTier: 12, budgetSec: 180, perPuzzleMs: 15000 }],
+  bonusPools: [{ group: 'labs-shingoki', pool: 'shingoki_12x16', cols: 12, rows: 16, style: 'shingoki', total: 12, budgetSec: 120, perPuzzleMs: 20000 }],
 });
 
 BOOK_RECIPES.push({
@@ -1198,12 +1204,15 @@ POOL_JOBS.push(
 addMultiTierBook({
   id: 'balance-8x8',
   name: 'Balance Loop (8×8)',
-  label: '⚖️ Tasting book (8×8)',
+  label: '⚖️ Balance Loop (8×8)',
   group: 'Labs',
   sub: 'Balance Loop',
-  tiers: '4,8,8,4',
-  blurb: '24-puzzle Balance Loop tasting book across all four difficulties (Beginner through Expert).',
-  pools: [{ group: 'labs-balance', pool: 'balance_8x8', cols: 8, rows: 8, style: 'balance', needs: [5, 9, 9, 5], budgetSec: 180, perPuzzleMs: 12000 }],
+  tiers: '50,200,200,50',
+  expertPlus: 10,
+  blurb: '500 Balance Loop puzzles across all four difficulties (Beginner through Expert), plus Expert+ and oversized 12×12 bonus finales.',
+  pools: [{ group: 'labs-balance', pool: 'balance_8x8', cols: 8, rows: 8, style: 'balance', needs: [52, 204, 204, 52], budgetSec: 420, perPuzzleMs: 12000 }],
+  expertPlusPools: [{ group: 'labs-balance', pool: 'balance_8x8', cols: 8, rows: 8, style: 'balance', tier: 'Expert+', totalTier: 12, budgetSec: 180, perPuzzleMs: 15000 }],
+  bonusPools: [{ group: 'labs-balance', pool: 'balance_12x12', cols: 12, rows: 12, style: 'balance', total: 12, budgetSec: 180, perPuzzleMs: 25000 }],
 });
 
 BOOK_RECIPES.push({

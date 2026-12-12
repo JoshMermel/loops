@@ -2718,12 +2718,12 @@
     {
       "id": "geradeweg-8x8",
       "name": "Geradeweg (8×8)",
-      "label": "📏 Tasting book (8×8)",
+      "label": "📏 Geradeweg (8×8)",
       "file": "data/geradeweg-8x8.csv",
-      "count": 24,
+      "count": 520,
       "group": "Labs",
       "sub": "Geradeweg",
-      "blurb": "24-puzzle Geradeweg tasting book across all four difficulties (Beginner through Expert)."
+      "blurb": "500 Geradeweg puzzles across all four difficulties (Beginner through Expert), plus Expert+ and oversized 12×16 bonus finales."
     },
     {
       "id": "shingoki-intro",
@@ -2738,12 +2738,12 @@
     {
       "id": "shingoki-8x8",
       "name": "Shingoki (8×8)",
-      "label": "🚦 Tasting book (8×8)",
+      "label": "🚦 Shingoki (8×8)",
       "file": "data/shingoki-8x8.csv",
-      "count": 24,
+      "count": 520,
       "group": "Labs",
       "sub": "Shingoki",
-      "blurb": "24-puzzle Shingoki tasting book across all four difficulties (Beginner through Expert)."
+      "blurb": "500 Shingoki puzzles across all four difficulties (Beginner through Expert), plus Expert+ and oversized 12×16 bonus finales."
     },
     {
       "id": "balance-intro",
@@ -2758,12 +2758,12 @@
     {
       "id": "balance-8x8",
       "name": "Balance Loop (8×8)",
-      "label": "⚖️ Tasting book (8×8)",
+      "label": "⚖️ Balance Loop (8×8)",
       "file": "data/balance-8x8.csv",
-      "count": 24,
+      "count": 520,
       "group": "Labs",
       "sub": "Balance Loop",
-      "blurb": "24-puzzle Balance Loop tasting book across all four difficulties (Beginner through Expert)."
+      "blurb": "500 Balance Loop puzzles across all four difficulties (Beginner through Expert), plus Expert+ and oversized 12×12 bonus finales."
     },
     {
       "id": "entryexit-intro",
