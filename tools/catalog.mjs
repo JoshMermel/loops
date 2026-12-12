@@ -213,6 +213,18 @@ export const MANIFEST_META = {
           icon: '⚖️',
           blurb: 'Match equal straight arms at white circles and unequal arms at black circles (going straight or turning 90°); numbers give the sum of both arms.',
         },
+        'Entry-Exit': {
+          icon: '🚪',
+          blurb: 'Visit every dot in one single loop, entering and exiting every region exactly once (2 border crossings per room).',
+        },
+        'Double Back': {
+          icon: '🔁',
+          blurb: 'Visit every dot in one single loop, entering and exiting every region exactly twice (4 border crossings per room).',
+        },
+        Detour: {
+          icon: '↪️',
+          blurb: 'Visit every dot in one single loop; each corner number counts the exact number of 90° turns the loop makes inside that region.',
+        },
       },
     },
   ],
@@ -1192,6 +1204,90 @@ addMultiTierBook({
   tiers: '4,8,8,4',
   blurb: '24-puzzle Balance Loop tasting book across all four difficulties (Beginner through Expert).',
   pools: [{ group: 'labs-balance', pool: 'balance_8x8', cols: 8, rows: 8, style: 'balance', needs: [5, 9, 9, 5], budgetSec: 180, perPuzzleMs: 12000 }],
+});
+
+BOOK_RECIPES.push({
+  id: 'entryexit-intro',
+  name: 'Entry-Exit intro',
+  label: '🌱 Intro (6×6–6×7)',
+  group: 'Labs',
+  sub: 'Entry-Exit',
+  glob: 'intro_entryexit_6x6,intro_entryexit_6x7',
+  limit: 100,
+  onlyTier: 'Beginner',
+  balanceGroups: true,
+  blurb: 'Small 6×6 and 6×7 Beginner Entry-Exit warm-ups, easiest first.',
+});
+POOL_JOBS.push(
+  makePoolJob({ group: 'labs-entryexit', pool: 'intro_entryexit_6x6', cols: 6, rows: 6, style: 'entry-exit', tier: 'Beginner', total: 55, budgetSec: 90, perPuzzleMs: 6000 }),
+  makePoolJob({ group: 'labs-entryexit', pool: 'intro_entryexit_6x7', cols: 7, rows: 6, style: 'entry-exit', tier: 'Beginner', total: 55, budgetSec: 90, perPuzzleMs: 8000 }),
+);
+
+addMultiTierBook({
+  id: 'entryexit-8x8',
+  name: 'Entry-Exit (8×8)',
+  label: '🚪 Tasting book (8×8)',
+  group: 'Labs',
+  sub: 'Entry-Exit',
+  tiers: '4,8,8,4',
+  blurb: '24-puzzle Entry-Exit tasting book across all four difficulties (Beginner through Expert).',
+  pools: [{ group: 'labs-entryexit', pool: 'entryexit_8x8', cols: 8, rows: 8, style: 'entry-exit', needs: [5, 9, 9, 5], budgetSec: 240, perPuzzleMs: 12000 }],
+});
+
+BOOK_RECIPES.push({
+  id: 'doubleback-intro',
+  name: 'Double Back intro',
+  label: '🌱 Intro (6×6–6×7)',
+  group: 'Labs',
+  sub: 'Double Back',
+  glob: 'intro_doubleback_6x6,intro_doubleback_6x7',
+  limit: 100,
+  onlyTier: 'Beginner',
+  balanceGroups: true,
+  blurb: 'Small 6×6 and 6×7 Beginner Double Back warm-ups, easiest first.',
+});
+POOL_JOBS.push(
+  makePoolJob({ group: 'labs-doubleback', pool: 'intro_doubleback_6x6', cols: 6, rows: 6, style: 'double-back', tier: 'Beginner', total: 55, budgetSec: 120, perPuzzleMs: 8000 }),
+  makePoolJob({ group: 'labs-doubleback', pool: 'intro_doubleback_6x7', cols: 7, rows: 6, style: 'double-back', tier: 'Beginner', total: 55, budgetSec: 120, perPuzzleMs: 10000 }),
+);
+
+addMultiTierBook({
+  id: 'doubleback-8x8',
+  name: 'Double Back (8×8)',
+  label: '🔁 Tasting book (8×8)',
+  group: 'Labs',
+  sub: 'Double Back',
+  tiers: '4,8,8,4',
+  blurb: '24-puzzle Double Back tasting book across all four difficulties (Beginner through Expert).',
+  pools: [{ group: 'labs-doubleback', pool: 'doubleback_8x8', cols: 8, rows: 8, style: 'double-back', needs: [5, 9, 9, 5], budgetSec: 240, perPuzzleMs: 12000 }],
+});
+
+BOOK_RECIPES.push({
+  id: 'detour-intro',
+  name: 'Detour intro',
+  label: '🌱 Intro (6×6–6×7)',
+  group: 'Labs',
+  sub: 'Detour',
+  glob: 'intro_detour_6x6,intro_detour_6x7',
+  limit: 100,
+  onlyTier: 'Beginner',
+  balanceGroups: true,
+  blurb: 'Small 6×6 and 6×7 Beginner Detour warm-ups, easiest first.',
+});
+POOL_JOBS.push(
+  makePoolJob({ group: 'labs-detour', pool: 'intro_detour_6x6', cols: 6, rows: 6, style: 'detour', tier: 'Beginner', total: 55, budgetSec: 60, perPuzzleMs: 6000 }),
+  makePoolJob({ group: 'labs-detour', pool: 'intro_detour_6x7', cols: 7, rows: 6, style: 'detour', tier: 'Beginner', total: 55, budgetSec: 60, perPuzzleMs: 8000 }),
+);
+
+addMultiTierBook({
+  id: 'detour-8x8',
+  name: 'Detour (8×8)',
+  label: '↪️ Tasting book (8×8)',
+  group: 'Labs',
+  sub: 'Detour',
+  tiers: '4,8,8,4',
+  blurb: '24-puzzle Detour tasting book across all four difficulties (Beginner through Expert).',
+  pools: [{ group: 'labs-detour', pool: 'detour_8x8', cols: 8, rows: 8, style: 'detour', needs: [5, 9, 9, 5], budgetSec: 180, perPuzzleMs: 12000 }],
 });
 
 

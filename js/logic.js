@@ -38,8 +38,17 @@ import {
   compileShingoki, propagateShingokiClue,
 } from './variants/shingoki.js';
 import {
+  compileRegions, encodeRegions, decodeRegions, symmetryRegions,
+} from './variants/_regions.js';
+import {
   compileBalance, propagateBalanceClue, firstUnsatisfiedBalanceOnClose,
 } from './variants/balance.js';
+import {
+  compileRegionVisits, propagateRegionVisitClue, firstUnsatisfiedRegionVisitOnClose,
+} from './variants/regionvisits.js';
+import {
+  compileDetour, propagateDetourClue, firstUnsatisfiedDetourOnClose,
+} from './variants/detour.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 
 import {
@@ -279,6 +288,7 @@ export function compile(p) {
     nb, ed, step2, ed2, edgeA, edgeB,
     _ecOff: null, _ecData: null, _syms: null, _dualEdges: null,
   });
+  compileRegions(compiled, p);
   compileSlither(compiled, p);
   compileMidloop(compiled, p);
   compileCastle(compiled, p);
@@ -288,6 +298,8 @@ export function compile(p) {
   compileGeradeweg(compiled, p);
   compileShingoki(compiled, p);
   compileBalance(compiled, p);
+  compileRegionVisits(compiled, p);
+  compileDetour(compiled, p);
   if (compiled.hasMyopia) {
     let e1 = null;
     for (let k = 0; k < compiled.myopia.length; k++) {
@@ -434,6 +446,12 @@ let scratchShCap = 0;
 let scratchBlQ = new Int16Array(0);
 let scratchInBlQ = new Uint8Array(0);
 let scratchBlCap = 0;
+let scratchRvQ = new Int16Array(0);
+let scratchInRvQ = new Uint8Array(0);
+let scratchRvCap = 0;
+let scratchDtQ = new Int16Array(0);
+let scratchInDtQ = new Uint8Array(0);
+let scratchDtCap = 0;
 let scratchQCap = 0;
 
 /** Number of edge assignments or cell=OFF deductions made by the most recent propagate() call. */
@@ -512,6 +530,26 @@ function ensureBlScratch(K) {
     while (cap <= K) cap <<= 1;
     scratchBlCap = cap;
     scratchBlQ = new Int16Array(cap);
+  }
+}
+
+function ensureRvScratch(K) {
+  if (scratchInRvQ.length < K) scratchInRvQ = new Uint8Array(K);
+  if (scratchRvCap <= K) {
+    let cap = 32;
+    while (cap <= K) cap <<= 1;
+    scratchRvCap = cap;
+    scratchRvQ = new Int16Array(cap);
+  }
+}
+
+function ensureDtScratch(K) {
+  if (scratchInDtQ.length < K) scratchInDtQ = new Uint8Array(K);
+  if (scratchDtCap <= K) {
+    let cap = 32;
+    while (cap <= K) cap <<= 1;
+    scratchDtCap = cap;
+    scratchDtQ = new Int16Array(cap);
   }
 }
 
@@ -669,6 +707,36 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       blTail = (blTail + 1) & blMask;
     }
   };
+  const hasRegionVisits = Boolean(P.hasRegionVisits);
+  if (hasRegionVisits && P.regionVisitsImpossible) return false;
+  const erOff = P._erOff, erData = P._erData, rvByReg = P.regionVisitIdxByReg;
+  const rvLen = hasRegionVisits ? P.regionVisits.length : 0;
+  if (hasRegionVisits) ensureRvScratch(rvLen);
+  const qRv = scratchRvQ, inRvQ = scratchInRvQ;
+  const rvMask = scratchRvCap - 1;
+  let rvHead = 0, rvTail = 0;
+  const pushRv = (k) => {
+    if (!inRvQ[k]) {
+      inRvQ[k] = 1;
+      qRv[rvTail] = k;
+      rvTail = (rvTail + 1) & rvMask;
+    }
+  };
+  const hasDetour = Boolean(P.hasDetour);
+  if (hasDetour && P.detourImpossible) return false;
+  const dtByReg = P.detourIdxByReg;
+  const dtLen = hasDetour ? P.detour.length : 0;
+  if (hasDetour) ensureDtScratch(dtLen);
+  const qDt = scratchDtQ, inDtQ = scratchInDtQ;
+  const dtMask = scratchDtCap - 1;
+  let dtHead = 0, dtTail = 0;
+  const pushDt = (k) => {
+    if (!inDtQ[k]) {
+      inDtQ[k] = 1;
+      qDt[dtTail] = k;
+      dtTail = (dtTail + 1) & dtMask;
+    }
+  };
   const ekOff = P._ekOff, ekData = P._ekData;
   const krLen = hasCorral ? P.corral.length : 0;
   if (hasCorral) ensureKrScratch(krLen);
@@ -801,6 +869,20 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       const blEnd = eblOff[x + 1];
       for (let k = eblOff[x]; k < blEnd; k++) pushBl(eblData[k]);
     }
+    if (hasRegionVisits) {
+      const erEnd = erOff[x + 1];
+      for (let k = erOff[x]; k < erEnd; k++) {
+        const rvi = rvByReg[erData[k]];
+        if (rvi >= 0) pushRv(rvi);
+      }
+    }
+    if (hasDetour) {
+      const erEnd = erOff[x + 1];
+      for (let k = erOff[x]; k < erEnd; k++) {
+        const dti = dtByReg[erData[k]];
+        if (dti >= 0) pushDt(dti);
+      }
+    }
   };
 
   const setCell = (i, v) => {
@@ -862,12 +944,14 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
     if (hasGeradeweg) for (let gi = 0; gi < gwLen; gi++) pushGw(gi);
     if (hasShingoki) for (let si = 0; si < shLen; si++) pushSh(si);
     if (hasBalance) for (let bi = 0; bi < blLen; bi++) pushBl(bi);
+    if (hasRegionVisits) for (let ri = 0; ri < rvLen; ri++) pushRv(ri);
+    if (hasDetour) for (let di = 0; di < dtLen; di++) pushDt(di);
   }
 
   let lastSlChanges = -1, lastMlChanges = -1, lastKrChanges = -1, lastIoChanges = -1, lastCwParityChanges = -1;
   while (ok) {
     // Inner local fixed-point worklist (Steps 1-4): only revisits cells/clues/faces/midloop/castle/corral/myopia/geradeweg/shingoki clues whose neighborhood changed.
-    while (ok && (cHead !== cTail || kHead !== kTail || fHead !== fTail || mHead !== mTail || cwHead !== cwTail || krHead !== krTail || myoHead !== myoTail || gwHead !== gwTail || shHead !== shTail)) {
+    while (ok && (cHead !== cTail || kHead !== kTail || fHead !== fTail || mHead !== mTail || cwHead !== cwTail || krHead !== krTail || myoHead !== myoTail || gwHead !== gwTail || shHead !== shTail || blHead !== blTail || rvHead !== rvTail || dtHead !== dtTail)) {
       while (ok && cHead !== cTail) {
         const i = qCell[cHead];
         cHead = (cHead + 1) & qMask;
@@ -1100,6 +1184,20 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
         inBlQ[bi] = 0;
         if (!propagateBalanceClue(P, st, bi, setEdgeOk)) ok = false;
       }
+
+      while (ok && rvHead !== rvTail) {
+        const ri = qRv[rvHead];
+        rvHead = (rvHead + 1) & rvMask;
+        inRvQ[ri] = 0;
+        if (!propagateRegionVisitClue(P, st, ri, setEdgeOk)) ok = false;
+      }
+
+      while (ok && dtHead !== dtTail) {
+        const di = qDt[dtHead];
+        dtHead = (dtHead + 1) & dtMask;
+        inDtQ[di] = 0;
+        if (!propagateDetourClue(P, st, di, setEdgeOk)) ok = false;
+      }
     }
     if (!ok) break;
     const parityAllowed = !st.cycle && (seedEdge >= 0 || seedCell < 0 || changes > 0);
@@ -1207,6 +1305,8 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
                 if (!forbid && hasInout) forbid = firstUnsatisfiedInoutOnClose(P, st, ex) >= 0;
                 if (!forbid && hasMyopia) forbid = firstUnsatisfiedMyopiaOnClose(P, st, ex) >= 0;
                 if (!forbid && hasBalance) forbid = firstUnsatisfiedBalanceOnClose(P, st, ex) >= 0;
+                if (!forbid && hasRegionVisits) forbid = firstUnsatisfiedRegionVisitOnClose(P, st, ex) >= 0;
+                if (!forbid && hasDetour) forbid = firstUnsatisfiedDetourOnClose(P, st, ex) >= 0;
                 if (forbid) setEdge(ex, E_OFF);
               }
               break;
@@ -1250,7 +1350,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       for (let i = 0; i < N; i++) {
         if (cell[i] === UNKNOWN) setCell(i, OFF);
       }
-      if (hasSlither || hasMidloop || hasCastle || hasCorral || hasInout || hasMyopia || hasGeradeweg || hasShingoki || hasBalance) {
+      if (hasSlither || hasMidloop || hasCastle || hasCorral || hasInout || hasMyopia || hasGeradeweg || hasShingoki || hasBalance || hasRegionVisits || hasDetour) {
         for (let x = 0; x < P.numEdges; x++) {
           if (edgeA[x] >= 0 && e[x] === E_UNKNOWN) setEdge(x, E_OFF);
         }
@@ -1264,7 +1364,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
     } else {
       st.cycle = false;
     }
-    if (cHead === cTail && kHead === kTail && fHead === fTail && mHead === mTail && cwHead === cwTail && krHead === krTail && myoHead === myoTail && gwHead === gwTail && shHead === shTail) break;
+    if (cHead === cTail && kHead === kTail && fHead === fTail && mHead === mTail && cwHead === cwTail && krHead === krTail && myoHead === myoTail && gwHead === gwTail && shHead === shTail && blHead === blTail && rvHead === rvTail && dtHead === dtTail) break;
   }
 
   // O(touched) cleanup of queued flags on early contradiction exit
@@ -1278,6 +1378,8 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
   while (gwHead !== gwTail) { inGwQ[qGw[gwHead]] = 0; gwHead = (gwHead + 1) & gwMask; }
   while (shHead !== shTail) { inShQ[qSh[shHead]] = 0; shHead = (shHead + 1) & shMask; }
   while (blHead !== blTail) { inBlQ[qBl[blHead]] = 0; blHead = (blHead + 1) & blMask; }
+  while (rvHead !== rvTail) { inRvQ[qRv[rvHead]] = 0; rvHead = (rvHead + 1) & rvMask; }
+  while (dtHead !== dtTail) { inDtQ[qDt[dtHead]] = 0; dtHead = (dtHead + 1) & dtMask; }
   for (let i = 0; i < cwDirtyLen; i++) cwDirty[cwDirtyList[i]] = 0;
   lastPropChanges = changes;
   return ok;
@@ -1738,6 +1840,7 @@ export function cluesToString(clues) {
 export function puzzleCluesToString(p) {
   const parts = [];
   if (p.fullBoard) parts.push('simple');
+  if (p.regions && p.regions.length) parts.push(`RG:${encodeRegions(p.regions)}`);
   for (const v of p.voids || []) parts.push(`${v.r}:${v.c}:X`);
   for (const c of p.clues || []) parts.push(`${c.r}:${c.c}:${c.t}`);
   for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
@@ -1749,12 +1852,13 @@ export function puzzleCluesToString(p) {
 
 /** Parse the CSV clues field into `{ clues, <variant fields>, fullBoard, givens, voids }`. */
 export function parseCluesField(s) {
-  const acc = { clues: [], givens: [], voids: [], fullBoard: false };
+  const acc = { clues: [], givens: [], voids: [], fullBoard: false, regions: null };
   for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) acc[VARIANTS_CANONICAL[vi].field] = [];
   if (!s) return acc;
   for (const tok of s.split(';')) {
     if (!tok) continue;
     if (tok === 'simple' || tok === 'full') { acc.fullBoard = true; continue; }
+    if (tok.startsWith('RG:')) { acc.regions = decodeRegions(tok.slice(3)); continue; }
     const parts = tok.split(':');
     if (parts.length !== 3 || !/^\d+$/.test(parts[0]) || !/^\d+$/.test(parts[1])) {
       throw new Error(`bad clue "${tok}"`);
@@ -1801,7 +1905,7 @@ export function parseCsv(text) {
     if (parts.length < 4) throw new Error(`malformed CSV row: "${t.slice(0, 60)}"`);
     const [name, rows, cols, cluesStr, solution, rules, tier, score] = parts;
     const parsed = parseCluesField(cluesStr);
-    const { clues, fullBoard, givens, voids } = parsed;
+    const { clues, fullBoard, givens, voids, regions } = parsed;
     const rec = {
       name,
       rows: +rows,
@@ -1817,6 +1921,7 @@ export function parseCsv(text) {
       if (parsed[f].length) rec[f] = parsed[f];
     }
     if (fullBoard) rec.fullBoard = true;
+    if (regions && regions.length) rec.regions = regions;
     if (givens.length) rec.givens = givens;
     if (voids.length) rec.voids = voids;
     out.push(rec);
@@ -1864,7 +1969,7 @@ export function symmetryKey(p) {
         return [(r * C + c) * 2 + (dir === 'V' ? 1 : 0), `${r}:${c}:${dir}${gv.v}`];
       }).sort((a, b) => a[0] - b[0]).map((x) => x[1]).join(';');
     }
-    let varParts = '';
+    let varParts = symmetryRegions(p, swap, flipR, flipC);
     for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
       varParts += VARIANTS_CANONICAL[vi].symmetry(p, swap, flipR, flipC);
     }
@@ -1883,8 +1988,15 @@ function puzzleHashInput(p) {
   const sortedG = p.givens && p.givens.length
     ? [...p.givens].sort((a, b) => ((a.r * p.cols + a.c) * 2 + (a.dir === 'V' ? 1 : 0)) - ((b.r * p.cols + b.c) * 2 + (b.dir === 'V' ? 1 : 0)))
     : null;
-  let hasVariant = false;
-  const payload = { fullBoard: p.fullBoard, voids: sortedV || [], clues: sorted, givens: sortedG || [] };
+  const hasReg = Boolean(p.regions && p.regions.length);
+  let hasVariant = hasReg;
+  const payload = {
+    fullBoard: p.fullBoard,
+    ...(hasReg ? { regions: p.regions } : {}),
+    voids: sortedV || [],
+    clues: sorted,
+    givens: sortedG || [],
+  };
   for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
     const v = VARIANTS_CANONICAL[vi];
     const list = p[v.field];

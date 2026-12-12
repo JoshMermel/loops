@@ -47,6 +47,14 @@ import {
   firstUnsatisfiedBalance, firstUnsatisfiedBalanceOnClose, isBalanceEdge,
   findEasyBalanceStep, findMediumBalanceStep, balanceContradiction,
 } from './variants/balance.js';
+import {
+  firstUnsatisfiedRegionVisit, firstUnsatisfiedRegionVisitOnClose, isRegionVisitEdge,
+  findEasyRegionVisitStep, findMediumRegionVisitStep, regionVisitContradiction,
+} from './variants/regionvisits.js';
+import {
+  firstUnsatisfiedDetour, firstUnsatisfiedDetourOnClose, isDetourEdge,
+  findEasyDetourStep, findMediumDetourStep, detourContradiction,
+} from './variants/detour.js';
 
 // Explicit per-variant fast path (mirrors js/logic.js propagate()) to avoid virtual dispatch in lookahead.
 export const isFrontierEdge = (P, st, x) => (
@@ -59,6 +67,8 @@ export const isFrontierEdge = (P, st, x) => (
   || isGeradeEdge(P, x)
   || isShingokiEdge(P, x)
   || isBalanceEdge(P, x)
+  || isRegionVisitEdge(P, x)
+  || isDetourEdge(P, x)
 );
 
 export const MEDIUM_MAX = 28; // imagineLocal (22..26) sits in Medium above faceShade (18)
@@ -548,6 +558,18 @@ export function easyContradiction(P, st, scope = null) {
     if (blc) return blc;
   }
 
+  // 3l. Region Visits (Entry-Exit / Double Back) contradiction
+  if (P.hasRegionVisits) {
+    const rvc = regionVisitContradiction(P, st);
+    if (rvc) return rvc;
+  }
+
+  // 3m. Detour turn-count contradiction
+  if (P.hasDetour) {
+    const dtc = detourContradiction(P, st);
+    if (dtc) return dtc;
+  }
+
   // 4. Early closed loop (or 2 cycles) — skip when no E_ON edge was added in the hypothesis
   if (scope) {
     if (!scope.checkCycle) return null;
@@ -666,6 +688,20 @@ export function easyContradiction(P, st, scope = null) {
       if (badBl >= 0) {
         const blc = balanceContradiction(P, st);
         return blc || { kind: 'earlyClose', blIdx: badBl };
+      }
+    }
+    if (P.hasRegionVisits) {
+      const badRv = firstUnsatisfiedRegionVisit(P, e);
+      if (badRv >= 0) {
+        const rvc = regionVisitContradiction(P, st);
+        return rvc || { kind: 'earlyClose', rvIdx: badRv };
+      }
+    }
+    if (P.hasDetour) {
+      const badDt = firstUnsatisfiedDetour(P, e);
+      if (badDt >= 0) {
+        const dtc = detourContradiction(P, st);
+        return dtc || { kind: 'earlyClose', dtIdx: badDt };
       }
     }
   }
@@ -820,6 +856,16 @@ function findEasyStep(P, st, forbid, scope = null) {
   // 0a8. Balance Loop easy rules
   if (P.hasBalance) {
     const emitted = findEasyBalanceStep(P, st, tryEmit);
+    if (emitted) return emitted;
+  }
+
+  // 0a9. Region Visits easy rules
+  if (P.hasRegionVisits) {
+    const emitted = findEasyRegionVisitStep(P, st, tryEmit);
+    if (emitted) return emitted;
+  }
+  if (P.hasDetour) {
+    const emitted = findEasyDetourStep(P, st, tryEmit);
     if (emitted) return emitted;
   }
 
@@ -1049,6 +1095,14 @@ function findEasyStep(P, st, forbid, scope = null) {
     const emitted = findMediumBalanceStep(P, st, tryEmit);
     if (emitted) return emitted;
   }
+  if (P.hasRegionVisits) {
+    const emitted = findMediumRegionVisitStep(P, st, tryEmit);
+    if (emitted) return emitted;
+  }
+  if (P.hasDetour) {
+    const emitted = findMediumDetourStep(P, st, tryEmit);
+    if (emitted) return emitted;
+  }
 
   // 8. noEarlyClose (skip when no E_ON / LOOP cell has been added in this hypothesis)
   if (scope && !scope.hasOn) return null;
@@ -1100,7 +1154,9 @@ function findEasyStep(P, st, forbid, scope = null) {
     const gwIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0) ? -1 : firstUnsatisfiedGeradeOnClose(P, st, x);
     const shIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0) ? -1 : firstUnsatisfiedShingokiOnClose(P, st, x);
     const blIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0) ? -1 : firstUnsatisfiedBalanceOnClose(P, st, x);
-    if (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0) {
+    const rvIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0) ? -1 : firstUnsatisfiedRegionVisitOnClose(P, st, x);
+    const dtIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0) ? -1 : firstUnsatisfiedDetourOnClose(P, st, x);
+    if (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0) {
       const info = slFace >= 0 ? { edge: x, a, b, slitherFace: slFace }
         : midIdx >= 0 ? { edge: x, a, b, midIdx }
         : castleIdx >= 0 ? { edge: x, a, b, castleIdx }
@@ -1110,6 +1166,8 @@ function findEasyStep(P, st, forbid, scope = null) {
         : gwIdx >= 0 ? { edge: x, a, b, gwIdx }
         : shIdx >= 0 ? { edge: x, a, b, shIdx }
         : blIdx >= 0 ? { edge: x, a, b, blIdx }
+        : rvIdx >= 0 ? { edge: x, a, b, rvIdx }
+        : dtIdx >= 0 ? { edge: x, a, b, dtIdx }
         : { edge: x, a, b };
       const step = tryEmit('noEarlyClose', [['e', x, E_OFF]], info);
       if (step) return step;
@@ -1528,6 +1586,18 @@ function candidateEdges(P, st, frontierOnly = false) {
         const x = we[s];
         if (x >= 0 && edgeA[x] >= 0) { near[edgeA[x]] = 1; near[edgeB[x]] = 1; }
       }
+    }
+  }
+  if (P.hasRegionVisits) {
+    for (let k = 0; k < P.regionVisits.length; k++) {
+      const cells = P.regionVisits[k].cells;
+      for (let s = 0; s < cells.length; s++) near[cells[s]] = 1;
+    }
+  }
+  if (P.hasDetour) {
+    for (let k = 0; k < P.detour.length; k++) {
+      const cells = P.detour[k].cells;
+      for (let s = 0; s < cells.length; s++) near[cells[s]] = 1;
     }
   }
   const secondary = [];

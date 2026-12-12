@@ -34,7 +34,8 @@ export function buildHelpModel(P) {
     clauses.push(hasVariant ? 'visiting every Masyu circle' : 'visiting every circle');
   }
   for (let i = 0; i < active.length; i++) {
-    clauses.push(active[i].helpClause);
+    const v = active[i];
+    clauses.push(v.helpClauseFor ? v.helpClauseFor(P) : v.helpClause);
   }
   if (hasGivens) {
     const hasGivenLines = P.givens.some((g) => g.v === 1);
@@ -61,9 +62,13 @@ export function buildHelpModel(P) {
   };
   for (let i = 0; i < VARIANTS.length; i++) {
     const v = VARIANTS[i];
-    const on = v.active(P);
-    const ids = v.helpCardIds || [v.helpCardId];
-    for (let j = 0; j < ids.length; j++) cards[ids[j]] = on;
+    if (v.helpCardsFor) {
+      Object.assign(cards, v.helpCardsFor(P));
+    } else {
+      const on = v.active(P);
+      const ids = v.helpCardIds || [v.helpCardId];
+      for (let j = 0; j < ids.length; j++) cards[ids[j]] = on;
+    }
   }
 
   let fullCard = null;

@@ -17,6 +17,7 @@
 // handlers.onStart() / handlers.onEnd(cancelled) bracket every gesture (1 undo step per gesture).
 import { colName, edgeCells, WHITE, BLACK, GRAY, E_ON, E_OFF } from './logic.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
+import { regionBordersPath } from './variants/_regions.js';
 import { makeColorKeeper, assignPathColors } from './pathcolors.js';
 import { makeGrace } from './grace.js';
 import { otherEnd } from './lineends.js';
@@ -493,6 +494,10 @@ export class Board {
       for (let c = 0; c < P.cols; c++) {
         gridStaticHtml += `<line class="grid-line" x1="${vx(c)}" y1="${vy(0)}" x2="${vx(c)}" y2="${vy(P.rows - 1)}"/>`;
       }
+    }
+    if (P.hasRegions) {
+      const rb = regionBordersPath(P, vx(0) - S / 2, vy(0) - S / 2, S, S);
+      if (rb) gridStaticHtml += `<path class="region-borders" d="${rb}"/>`;
     }
 
     let colLabels = '<g data-layer="col-labels">';

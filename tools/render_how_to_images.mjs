@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { compile, parseCsv, colName, edgeCells } from '../js/logic.js';
 import { VARIANTS_CANONICAL } from '../js/variants/index.js';
+import { regionBordersPath } from '../js/variants/_regions.js';
 import { isPlainVoidCell, hasPlainVoids as hasPlainVoidsOf } from '../js/constants.js';
 import { tilesOutlinePath } from '../js/board_geom.js';
 import { describeMarks } from '../js/explain.js';
@@ -144,6 +145,10 @@ for (const ex of examples) {
   } else {
     for (let r = 0; r < P.rows; r++) g += `<line x1="${vx(0)}" y1="${vy(r)}" x2="${vx(P.cols - 1)}" y2="${vy(r)}" stroke="#cccccc" stroke-width="1.2"/>`;
     for (let c = 0; c < P.cols; c++) g += `<line x1="${vx(c)}" y1="${vy(0)}" x2="${vx(c)}" y2="${vy(P.rows - 1)}" stroke="#cccccc" stroke-width="1.2"/>`;
+  }
+  if (P.hasRegions) {
+    const rb = regionBordersPath(P, vx(0) - S / 2, vy(0) - S / 2, S, S);
+    if (rb) g += `<path d="${rb}" fill="none" stroke="#2b3440" stroke-width="3" stroke-linecap="square" stroke-linejoin="miter"/>`;
   }
   if (P.fullBoard) {
     for (let i = 0; i < P.N; i++) {

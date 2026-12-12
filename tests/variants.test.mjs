@@ -132,8 +132,10 @@ test('buildHelpModel locks cards, controls, guideHref priority, and intro clause
     assert.equal(m.cards['help-card-white'], hasClues, `${key} white card`);
     assert.equal(m.cards['help-card-black'], hasClues, `${key} black card`);
     for (const v of VARIANTS) {
+      const cardMap = v.helpCardsFor ? v.helpCardsFor(P) : null;
       for (const cid of (v.helpCardIds || [v.helpCardId])) {
-        assert.equal(m.cards[cid], v.active(P), `${key} ${v.id} card ${cid}`);
+        const expected = cardMap ? Boolean(cardMap[cid]) : v.active(P);
+        assert.equal(m.cards[cid], expected, `${key} ${v.id} card ${cid}`);
       }
     }
     assert.equal(m.cards['help-card-gray'], hasGray, `${key} gray card`);
@@ -160,7 +162,8 @@ test('buildHelpModel locks cards, controls, guideHref priority, and intro clause
       if (v.id === 'corral' && (P.hasOutCorral || P.hasGrayCorral)) {
         assert.ok(m.introHtml.includes('Corral number'), `${key} intro missing Corral clause`);
       } else {
-        assert.ok(m.introHtml.includes(v.helpClause), `${key} intro missing clause for ${v.id}`);
+        const clause = v.helpClauseFor ? v.helpClauseFor(P) : v.helpClause;
+        assert.ok(m.introHtml.includes(clause), `${key} intro missing clause for ${v.id}`);
       }
     }
     if (isFull) {

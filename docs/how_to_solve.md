@@ -1371,6 +1371,104 @@ Every remaining valid arm layout for a Balance Loop circle agrees on a forced ed
 
 ---
 
+## Entry-Exit & Double Back
+
+The grid is partitioned into rooms by thick region borders, and the single closed loop must visit **every dot** (Simple Loop). In **Entry-Exit**, the loop enters and exits each room **exactly once** (2 border crossings). In **Double Back**, the loop enters and exits each room **exactly twice** (4 border crossings).
+
+### regionCrossCount
+
+*Beginner, cost 3*
+
+A region entered k times uses exactly 2k border crossings (crossing out extra borders once full, or drawing all remaining borders when only 2k are left).
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### regionMinCells
+
+*Beginner, cost 4*
+
+A region whose cell count equals its required visit count must use each cell as a separate visit, blocking internal edges.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### regionMustConnect
+
+*Beginner, cost 5*
+
+When a region has one visit left and at least two remaining dots, a dot with only one available internal neighbor must connect to it rather than entering and exiting by itself.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### regionBorderCap
+
+*Beginner, cost 6*
+
+Counting each dot’s remaining degree (at most 2) caps how many border crossings a region can still make — when capacity matches the required 2k crossings, those border crossings are forced and conflicting internal edges are blocked.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### regionMaxSpan
+
+*Medium, cost 9*
+
+In a multi-visit region (like Double Back), no single pass can use up all dots and leave too few for the remaining visits.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### regionNoEarlyExit
+
+*Medium, cost 10*
+
+Exiting a region early or joining two border-anchored paths inside it cannot finish a visit if it strands unvisited dots or leaves too few dots for remaining visits.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+## Detour
+
+The grid is partitioned into rooms by thick region borders, and the single closed loop must visit **every dot** (Simple Loop). A corner number in a region tells the exact number of **90° turns** the loop makes at dots inside that region (unnumbered regions can have any number of turns).
+
+### detourStraight
+
+*Beginner, cost 3*
+
+Once a Detour region already has all n of its turns (including any 0-turn region), every remaining dot in that region must go straight.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### detourAllTurn
+
+*Beginner, cost 3*
+
+When the number of remaining undecided dots in a Detour region equals the turns still needed, every remaining dot must make a 90° turn.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### detourEdgeCount
+
+*Medium, cost 9*
+
+An internal segment inside a Detour region cannot be drawn (or crossed out) if doing so forces both endpoints to turn (exceeding n) or both to go straight (leaving too few turns).
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
 ## Simple Loop
 
 The loop must visit **every** active intersection dot on the grid (none may be left empty). Dark pre-filled segments and bold **✕** walls are permanent givens.

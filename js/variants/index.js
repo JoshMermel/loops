@@ -68,6 +68,8 @@ import { myopiaVariant } from './myopia.js';
 import { geradewegVariant } from './geradeweg.js';
 import { shingokiVariant } from './shingoki.js';
 import { balanceVariant } from './balance.js';
+import { regionVisitsVariant } from './regionvisits.js';
+import { detourVariant } from './detour.js';
 
 export const VARIANTS = Object.freeze([
   corralVariant,
@@ -79,6 +81,8 @@ export const VARIANTS = Object.freeze([
   geradewegVariant,
   shingokiVariant,
   balanceVariant,
+  regionVisitsVariant,
+  detourVariant,
 ]);
 
 /** Canonical CSV / symmetryKey / RULES registration order (preserves exact hashes & rule tie-breaks). */
@@ -92,6 +96,8 @@ export const VARIANTS_CANONICAL = Object.freeze([
   geradewegVariant,
   shingokiVariant,
   balanceVariant,
+  regionVisitsVariant,
+  detourVariant,
 ]);
 
 /** Return the ordered list of variant descriptors active on puzzle `P`. */

@@ -1,6 +1,7 @@
 // Uniqueness-based dihedral symmetry detection & deduction rules (pure logic, no DOM).
 import { WHITE, BLACK, GRAY, UNKNOWN, OFF, LOOP, E_UNKNOWN, E_ON, E_OFF } from './constants.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
+import { preservesRegionSymmetry } from './variants/_regions.js';
 
 const SYM_DEFS = [
   { id: 'flipH', refl: true, square: false, map: (r, c, R, C) => [r, C - 1 - c] },
@@ -34,6 +35,7 @@ export function detectSymmetries(P) {
       }
     }
     if (!ok) continue;
+    if (P.hasRegions && !preservesRegionSymmetry(P, cellMap)) continue;
 
     const edgeMap = new Int16Array(numEdges).fill(-1);
     for (let x = 0; x < numEdges && ok; x++) {
@@ -50,12 +52,14 @@ export function detectSymmetries(P) {
       edgeMap[x] = tx;
     }
     if (!ok) continue;
+    if (P.hasRegions && !preservesRegionSymmetry(P, cellMap)) continue;
 
     for (let vi = 0; vi < VARIANTS_CANONICAL.length && ok; vi++) {
       const v = VARIANTS_CANONICAL[vi];
       if (v.active(P) && v.preservesSymmetry && !v.preservesSymmetry(P, def, cellMap, edgeMap)) ok = false;
     }
     if (!ok) continue;
+    if (P.hasRegions && !preservesRegionSymmetry(P, cellMap)) continue;
     out.push({ id: def.id, refl: def.refl, cellMap, edgeMap });
   }
 

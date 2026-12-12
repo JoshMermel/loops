@@ -40,6 +40,7 @@ export function verifyPuzzle(p, { maxNodes = 500000 } = {}) {
     cols: p.cols,
     clues: p.clues,
     ...(p.fullBoard ? { fullBoard: true } : {}),
+    ...(p.regions && p.regions.length ? { regions: p.regions } : {}),
     ...(p.voids && p.voids.length ? { voids: p.voids } : {}),
     ...(p.givens && p.givens.length ? { givens: p.givens } : {}),
     ...variantFields,

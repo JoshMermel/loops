@@ -17,7 +17,7 @@ function isTurn(a, b, c, cols) {
  * Enumerates every undirected simple cycle on the grid and checks all active clue rules directly on the cycle's vertices.
  */
 export function referenceCount(p) {
-  const { rows, cols, clues = [], slither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], balance = [], fullBoard = false, givens = [], voids = [] } = p;
+  const { rows, cols, clues = [], slither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], balance = [], regions = null, regionVisits = [], detour = [], fullBoard = false, givens = [], voids = [] } = p;
   const N = rows * cols;
   const voidSet = new Set([...voids.map((v) => v.r * cols + v.c), ...castle.map((cw) => cw.r * cols + cw.c)]);
   const activeCount = N - voidSet.size;
@@ -203,6 +203,32 @@ export function referenceCount(p) {
           const blInt = balanceMap.get(path[(s + step) % L]);
           if (blInt && !checkArms(blInt, step, runLen - step)) return false;
         }
+      }
+    }
+    // Check Region Visits (Entry-Exit / Double Back) independently by counting cycle entries into each region
+    if (regionVisits.length > 0 && regions && regions.length === N) {
+      for (const rv of regionVisits) {
+        const targetReg = regions[rv.r * cols + rv.c];
+        let entries = 0;
+        for (let k = 0; k < L; k++) {
+          const rCur = regions[path[k]];
+          const rPrev = regions[path[(k - 1 + L) % L]];
+          if (rCur === targetReg && rPrev !== targetReg) entries++;
+        }
+        if (entries !== rv.k) return false;
+      }
+    }
+    // Check Detour independently by counting 90° cycle turns at dots inside each numbered region
+    if (detour.length > 0 && regions && regions.length === N) {
+      for (const dt of detour) {
+        const targetReg = regions[dt.r * cols + dt.c];
+        let turns = 0;
+        for (let k = 0; k < L; k++) {
+          if (regions[path[k]] === targetReg && isTurn(path[(k - 1 + L) % L], path[k], path[(k + 1) % L], cols)) {
+            turns++;
+          }
+        }
+        if (turns !== dt.n) return false;
       }
     }
     // Check Castle Wall arrow counts & point-in-polygon W/B parity completely independently (ray-casting!)

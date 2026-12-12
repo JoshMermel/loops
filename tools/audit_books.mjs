@@ -135,7 +135,8 @@ if (process.argv.includes('--worker')) {
     };
 
     // Verify full-board necessity: dropping `fullBoard` must leave >= 2 valid solutions
-    if (P.fullBoard && !entry.hidden) {
+    // (skip for inherently full-board region genres like Entry-Exit, Double Back, and Detour)
+    if (P.fullBoard && !P.hasRegionVisits && !P.hasDetour && !entry.hidden) {
       const noFull = compile({
         name: raw.name,
         rows: raw.rows,
@@ -184,6 +185,7 @@ if (process.argv.includes('--worker')) {
           clues: raw.clues,
           ...variantFieldsOf(raw),
           ...(P.fullBoard ? { fullBoard: true } : {}),
+          ...(raw.regions && raw.regions.length ? { regions: raw.regions } : {}),
           ...(raw.voids && raw.voids.length ? { voids: raw.voids } : {}),
           ...(raw.givens && raw.givens.length ? { givens: raw.givens } : {}),
         };

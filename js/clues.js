@@ -11,6 +11,8 @@ export { myopiaStates } from './variants/myopia.js';
 export { geradeStates } from './variants/geradeweg.js';
 export { shingokiStates } from './variants/shingoki.js';
 export { balanceStates } from './variants/balance.js';
+export { regionVisitStates } from './variants/regionvisits.js';
+export { detourStates } from './variants/detour.js';
 
 export function clueStates(P, marks) {
   const { ed, ed2, nb } = P;

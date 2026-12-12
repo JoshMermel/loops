@@ -3,6 +3,7 @@
 import { E_ON } from './logic.js';
 import { isPlainVoidCell, hasPlainVoids as hasPlainVoidsOf } from './constants.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
+import { regionBordersPath } from './variants/_regions.js';
 import { tilesOutlinePath, interiorPlainVoids } from './board_geom.js';
 
 const INK = '#111', GRID = '#9a9a9a';
@@ -242,7 +243,7 @@ function buildPrintRulesEl(puzzles) {
 /** Fixed black-and-white single-loop board SVG (intersection-grid, 1 unit per step). Optional `sol` draws the loop. */
 export function boardSvg(P, sol = null) {
   const { rows, cols } = P;
-  const pad = SVG_PAD;
+  const pad = P.hasRegions ? Math.max(SVG_PAD, 0.58) : SVG_PAD;
   const w = cols - 1, h = rows - 1;
   let g = `<rect x="${-pad}" y="${-pad}" width="${w + 2 * pad}" height="${h + 2 * pad}" fill="#fff"/>`;
   const hasPlainVoids = hasPlainVoidsOf(P);
@@ -262,6 +263,10 @@ export function boardSvg(P, sol = null) {
   } else {
     for (let c = 0; c < cols; c++) g += `<line x1="${c}" y1="0" x2="${c}" y2="${h}" ${GRID_ATTRS}/>`;
     for (let r = 0; r < rows; r++) g += `<line x1="0" y1="${r}" x2="${w}" y2="${r}" ${GRID_ATTRS}/>`;
+  }
+  if (P.hasRegions) {
+    const rb = regionBordersPath(P, -0.5, -0.5, 1, 1);
+    if (rb) g += `<path class="region-borders-print" d="${rb}" fill="none" stroke="${INK}" stroke-width="0.085" stroke-linecap="square" stroke-linejoin="miter"/>`;
   }
 
   if (P.fullBoard) {

@@ -22,6 +22,8 @@ import { MYOPIA_STYLES, generateMyopiaPuzzle } from './gen/myopia.js';
 import { GERADEWEG_STYLES, generateGeradewegPuzzle } from './gen/geradeweg.js';
 import { SHINGOKI_STYLES, generateShingokiPuzzle } from './gen/shingoki.js';
 import { BALANCE_STYLES, generateBalancePuzzle } from './gen/balance.js';
+import { REGION_VISITS_STYLES, generateRegionVisitsPuzzle } from './gen/regionvisits.js';
+import { DETOUR_STYLES, generateDetourPuzzle } from './gen/detour.js';
 
 export {
   makeRng, quadrantStats, randomLoop, allowedClues, allowedSlither, allowedMidloop,
@@ -44,6 +46,8 @@ const STYLE_DISPATCH = [
   { styles: GERADEWEG_STYLES, run: generateGeradewegPuzzle },
   { styles: SHINGOKI_STYLES, run: generateShingokiPuzzle },
   { styles: BALANCE_STYLES, run: generateBalancePuzzle },
+  { styles: REGION_VISITS_STYLES, run: generateRegionVisitsPuzzle },
+  { styles: DETOUR_STYLES, run: generateDetourPuzzle },
 ];
 
 export const ALL_STYLES = new Set([

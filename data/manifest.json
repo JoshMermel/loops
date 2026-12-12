@@ -495,6 +495,18 @@
         "Balance Loop": {
           "icon": "⚖️",
           "blurb": "Match equal straight arms at white circles and unequal arms at black circles (going straight or turning 90°); numbers give the sum of both arms."
+        },
+        "Entry-Exit": {
+          "icon": "🚪",
+          "blurb": "Visit every dot in one single loop, entering and exiting every region exactly once (2 border crossings per room)."
+        },
+        "Double Back": {
+          "icon": "🔁",
+          "blurb": "Visit every dot in one single loop, entering and exiting every region exactly twice (4 border crossings per room)."
+        },
+        "Detour": {
+          "icon": "↪️",
+          "blurb": "Visit every dot in one single loop; each corner number counts the exact number of 90° turns the loop makes inside that region."
         }
       }
     }
@@ -2752,6 +2764,66 @@
       "group": "Labs",
       "sub": "Balance Loop",
       "blurb": "24-puzzle Balance Loop tasting book across all four difficulties (Beginner through Expert)."
+    },
+    {
+      "id": "entryexit-intro",
+      "name": "Entry-Exit intro",
+      "label": "🌱 Intro (6×6–6×7)",
+      "file": "data/entryexit-intro.csv",
+      "count": 100,
+      "group": "Labs",
+      "sub": "Entry-Exit",
+      "blurb": "Small 6×6 and 6×7 Beginner Entry-Exit warm-ups, easiest first."
+    },
+    {
+      "id": "entryexit-8x8",
+      "name": "Entry-Exit (8×8)",
+      "label": "🚪 Tasting book (8×8)",
+      "file": "data/entryexit-8x8.csv",
+      "count": 24,
+      "group": "Labs",
+      "sub": "Entry-Exit",
+      "blurb": "24-puzzle Entry-Exit tasting book across all four difficulties (Beginner through Expert)."
+    },
+    {
+      "id": "doubleback-intro",
+      "name": "Double Back intro",
+      "label": "🌱 Intro (6×6–6×7)",
+      "file": "data/doubleback-intro.csv",
+      "count": 100,
+      "group": "Labs",
+      "sub": "Double Back",
+      "blurb": "Small 6×6 and 6×7 Beginner Double Back warm-ups, easiest first."
+    },
+    {
+      "id": "doubleback-8x8",
+      "name": "Double Back (8×8)",
+      "label": "🔁 Tasting book (8×8)",
+      "file": "data/doubleback-8x8.csv",
+      "count": 24,
+      "group": "Labs",
+      "sub": "Double Back",
+      "blurb": "24-puzzle Double Back tasting book across all four difficulties (Beginner through Expert)."
+    },
+    {
+      "id": "detour-intro",
+      "name": "Detour intro",
+      "label": "🌱 Intro (6×6–6×7)",
+      "file": "data/detour-intro.csv",
+      "count": 100,
+      "group": "Labs",
+      "sub": "Detour",
+      "blurb": "Small 6×6 and 6×7 Beginner Detour warm-ups, easiest first."
+    },
+    {
+      "id": "detour-8x8",
+      "name": "Detour (8×8)",
+      "label": "↪️ Tasting book (8×8)",
+      "file": "data/detour-8x8.csv",
+      "count": 24,
+      "group": "Labs",
+      "sub": "Detour",
+      "blurb": "24-puzzle Detour tasting book across all four difficulties (Beginner through Expert)."
     },
     {
       "id": "armory",

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>How to Solve — Loop Puzzles</title>
-  <meta name="description" content="Every solving technique the Hint button knows across Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Uchisoto (Inside / Outside), Myopia, Geradeweg, Shingoki, Balance Loop, Simple Loop, and Hybrids, with interactive examples.">
+  <meta name="description" content="Every solving technique the Hint button knows across Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Uchisoto (Inside / Outside), Myopia, Geradeweg, Shingoki, Balance Loop, Entry-Exit &amp; Double Back, Detour, Simple Loop, and Hybrids, with interactive examples.">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <script>
     (function () {
@@ -107,7 +107,7 @@
   <main>
     <a class="back" href="../index.html">← Back to Puzzles</a>
     <h1>How to Solve — Loop Puzzles</h1>
-    <p class="lead">Every solving technique the Hint button knows across <b>Masyu</b>, <b>Slitherlink</b>, <b>Mid-loop</b>, <b>Castle Wall</b>, <b>Corral</b>, <b>Uchisoto (Inside / Outside)</b>, <b>Myopia</b>, <b>Geradeweg</b>, <b>Shingoki</b>, <b>Balance Loop</b>, <b>Simple Loop</b>, and <b>Hybrids</b>. Pick a tab below or click any diagram to open that puzzle in the app.</p>
+    <p class="lead">Every solving technique the Hint button knows across <b>Masyu</b>, <b>Slitherlink</b>, <b>Mid-loop</b>, <b>Castle Wall</b>, <b>Corral</b>, <b>Uchisoto (Inside / Outside)</b>, <b>Myopia</b>, <b>Geradeweg</b>, <b>Shingoki</b>, <b>Balance Loop</b>, <b>Entry-Exit &amp; Double Back</b>, <b>Detour</b>, <b>Simple Loop</b>, and <b>Hybrids</b>. Pick a tab below or click any diagram to open that puzzle in the app.</p>
     <nav class="tabs-bar" role="tablist" aria-label="Solving guide sections">
       <a role="tab" href="#rules" data-tab="rules">Overview</a>
       <a role="tab" href="#loop-fundamentals" data-tab="loop-fundamentals">🧭 Loop fundamentals</a>
@@ -121,6 +121,8 @@
       <a role="tab" href="#variant-geradeweg" data-tab="variant-geradeweg">📏 Geradeweg</a>
       <a role="tab" href="#variant-shingoki" data-tab="variant-shingoki">🚦 Shingoki</a>
       <a role="tab" href="#variant-balance" data-tab="variant-balance">⚖️ Balance Loop</a>
+      <a role="tab" href="#variant-regionvisits" data-tab="variant-regionvisits">🚪 Entry-Exit &amp; Double Back</a>
+      <a role="tab" href="#variant-detour" data-tab="variant-detour">↪️ Detour</a>
       <a role="tab" href="#variant-full" data-tab="variant-full">🔁 Simple Loop</a>
       <a role="tab" href="#variant-rules" data-tab="variant-rules">🧀 Modifiers &amp; Hybrids</a>
       <a role="tab" class="tab-all" href="#all" data-tab="all">Show all</a>
@@ -141,6 +143,8 @@
         <a class="family-card" href="#variant-geradeweg"><div class="family-card-head"><b>📏 Geradeweg</b><span class="card-count">6 rules</span></div><span class="card-desc">Every circled number sits on an intersection that the single closed loop must visit. If the loop goes straight through a circled n, that straight segment must have total length n.</span></a>
         <a class="family-card" href="#variant-shingoki"><div class="family-card-head"><b>🚦 Shingoki</b><span class="card-count">5 rules</span></div><span class="card-desc">Every numbered circle sits on an intersection that the single closed loop must visit. White circles must go straight through; black circles must turn 90°. In both cases, the number gives the sum of the two straight segment lengths leaving the circle.</span></a>
         <a class="family-card" href="#variant-balance"><div class="family-card-head"><b>⚖️ Balance Loop</b><span class="card-count">5 rules</span></div><span class="card-desc">Every circle sits on an intersection that the single closed loop must visit (going straight through or turning 90°). At white circles, the two straight loop arms leaving the circle up to their first turns must have equal length; at black circles, those two arms must have unequal length.</span></a>
+        <a class="family-card" href="#variant-regionvisits"><div class="family-card-head"><b>🚪 Entry-Exit &amp; Double Back</b><span class="card-count">6 rules</span></div><span class="card-desc">The grid is partitioned into rooms by thick region borders, and the single closed loop must visit every dot (Simple Loop). In Entry-Exit, the loop enters and exits each room exactly once (2 border crossings).</span></a>
+        <a class="family-card" href="#variant-detour"><div class="family-card-head"><b>↪️ Detour</b><span class="card-count">3 rules</span></div><span class="card-desc">The grid is partitioned into rooms by thick region borders, and the single closed loop must visit every dot (Simple Loop). A corner number in a region tells the exact number of 90° turns the loop makes at dots inside that region (unnumbered regions can have any number of turns).</span></a>
         <a class="family-card" href="#variant-full"><div class="family-card-head"><b>🔁 Simple Loop</b><span class="card-count">2 rules</span></div><span class="card-desc">The loop must visit every active intersection dot on the grid (none may be left empty). Dark pre-filled segments and bold ✕ walls are permanent givens.</span></a>
         <a class="family-card" href="#variant-gray"><div class="family-card-head"><b>🔘 Gray circles</b></div><span class="card-desc">Masyu circles whose color (white or black) is hidden — deduce which each one is as you solve.</span></a>
         <a class="family-card" href="#variant-swiss"><div class="family-card-head"><b>🧀 Swiss cheese &amp; Hybrids</b><span class="card-count">5 rules</span></div><span class="card-desc">Cutout holes (each entirely Inside or Outside) and two-ruleset hybrids that genuinely require both.</span></a>
@@ -1072,6 +1076,81 @@
       <h3><code>balancePlacements</code></h3>
       <div class="rule-meta">Medium, cost 13</div>
       <p>Every remaining valid arm layout for a Balance Loop circle agrees on a forced edge.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    </section>
+
+    <section class="tab-panel" data-panel="variant-regionvisits">
+      <h2 id="variant-regionvisits">🚪 Entry-Exit &amp; Double Back</h2>
+      <p>The grid is partitioned into rooms by thick region borders, and the single closed loop must visit <b>every dot</b> (Simple Loop). In <b>Entry-Exit</b>, the loop enters and exits each room <b>exactly once</b> (2 border crossings). In <b>Double Back</b>, the loop enters and exits each room <b>exactly twice</b> (4 border crossings).</p>
+
+    <section class="rule-card" id="regionCrossCount">
+      <h3><code>regionCrossCount</code></h3>
+      <div class="rule-meta">Beginner, cost 3</div>
+      <p>A region entered k times uses exactly 2k border crossings (crossing out extra borders once full, or drawing all remaining borders when only 2k are left).</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="regionMinCells">
+      <h3><code>regionMinCells</code></h3>
+      <div class="rule-meta">Beginner, cost 4</div>
+      <p>A region whose cell count equals its required visit count must use each cell as a separate visit, blocking internal edges.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="regionMustConnect">
+      <h3><code>regionMustConnect</code></h3>
+      <div class="rule-meta">Beginner, cost 5</div>
+      <p>When a region has one visit left and at least two remaining dots, a dot with only one available internal neighbor must connect to it rather than entering and exiting by itself.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="regionBorderCap">
+      <h3><code>regionBorderCap</code></h3>
+      <div class="rule-meta">Beginner, cost 6</div>
+      <p>Counting each dot’s remaining degree (at most 2) caps how many border crossings a region can still make — when capacity matches the required 2k crossings, those border crossings are forced and conflicting internal edges are blocked.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="regionMaxSpan">
+      <h3><code>regionMaxSpan</code></h3>
+      <div class="rule-meta">Medium, cost 9</div>
+      <p>In a multi-visit region (like Double Back), no single pass can use up all dots and leave too few for the remaining visits.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="regionNoEarlyExit">
+      <h3><code>regionNoEarlyExit</code></h3>
+      <div class="rule-meta">Medium, cost 10</div>
+      <p>Exiting a region early or joining two border-anchored paths inside it cannot finish a visit if it strands unvisited dots or leaves too few dots for remaining visits.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    </section>
+
+    <section class="tab-panel" data-panel="variant-detour">
+      <h2 id="variant-detour">↪️ Detour</h2>
+      <p>The grid is partitioned into rooms by thick region borders, and the single closed loop must visit <b>every dot</b> (Simple Loop). A corner number in a region tells the exact number of <b>90° turns</b> the loop makes at dots inside that region (unnumbered regions can have any number of turns).</p>
+
+    <section class="rule-card" id="detourStraight">
+      <h3><code>detourStraight</code></h3>
+      <div class="rule-meta">Beginner, cost 3</div>
+      <p>Once a Detour region already has all n of its turns (including any 0-turn region), every remaining dot in that region must go straight.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="detourAllTurn">
+      <h3><code>detourAllTurn</code></h3>
+      <div class="rule-meta">Beginner, cost 3</div>
+      <p>When the number of remaining undecided dots in a Detour region equals the turns still needed, every remaining dot must make a 90° turn.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="detourEdgeCount">
+      <h3><code>detourEdgeCount</code></h3>
+      <div class="rule-meta">Medium, cost 9</div>
+      <p>An internal segment inside a Detour region cannot be drawn (or crossed out) if doing so forces both endpoints to turn (exceeding n) or both to go straight (leaving too few turns).</p>
       <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
     </section>
 
