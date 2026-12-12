@@ -281,3 +281,32 @@ test('myopiaLocalDist and myopiaCommon fire accurately and are 100% sound', () =
   const topCornerEdge = 2 * (0 * 5 + 3); // (0,3)-(0,4), forced in 1 hop by both k=1 (from (0,3)) and k=2 (from corner (0,4))
   assert.ok(h2[0].sets.some(([k, idx, val]) => k === 'e' && idx === topCornerEdge && val === E_ON), 'common edge (0,3)-(0,4) must be ON');
 });
+
+test('generatePuzzle myopia-farsighted produces unique puzzles with balanced d=1 / d>=2 / d>=3 / multi-dir arrows', () => {
+  const gen = generatePuzzle({ rows: 8, cols: 8, seed: 42, style: 'myopia-farsighted', maxAttempts: 80 });
+  assert.ok(gen, 'expected generated 8x8 myopia-farsighted puzzle');
+  const P = compile(gen);
+  assert.equal(solve(P, { limit: 2 }).count, 1, 'myopia-farsighted must be unique');
+  const sol = decodeSolution(P, gen.solution).e;
+  let nD1 = 0, nFar = 0, nD3 = 0, nMultiD2 = 0;
+  for (const m of P.myopia) {
+    let best = Infinity, dirs = 0;
+    for (let d = 0; d < 4; d++) {
+      if (!(m.mask & (1 << d))) continue;
+      dirs++;
+      for (let k = 0; k < m.rays[d].length; k++) {
+        if (sol[m.rays[d][k]] === E_ON) { best = Math.min(best, k + 1); break; }
+      }
+    }
+    if (best === 1) nD1++;
+    else {
+      nFar++;
+      if (best >= 3) nD3++;
+      if (dirs >= 2) nMultiD2++;
+    }
+  }
+  assert.ok(nD1 >= 2, `expected >=2 d=1 clues, got ${nD1}`);
+  assert.ok(nFar >= Math.ceil(0.45 * P.myopia.length), `expected >=45% d>=2 clues, got ${nFar}/${P.myopia.length}`);
+  assert.ok(nD3 >= 1, `expected >=1 d>=3 clue, got ${nD3}`);
+  assert.ok(nMultiD2 >= 1, `expected >=1 multi-direction d>=2 clue, got ${nMultiD2}`);
+});

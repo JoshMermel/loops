@@ -587,6 +587,9 @@ for (const [id, name, label, blurb, pools, extra = {}] of [
   ['myopia-swiss-10x10', 'Swiss cheese (10×10)', '🧀 Swiss cheese (10×10)', '10×10 Myopia boards punched with interior cutout holes.',
     [{ group: 'myopia-bonus', pool: 'myopia_swiss_10x10', cols: 10, rows: 10, style: 'myopia-swiss', needs: [52, 204, 204, 52], budgetSec: 420, perPuzzleMs: 15000 }],
     { bonusPools: [{ group: 'bonus-finales', pool: 'myopia_swiss_12x16', cols: 12, rows: 16, style: 'myopia-swiss', total: 12, budgetSec: 120, perPuzzleMs: 15000 }] }],
+  ['myopia-farsighted-8x8', 'Far-sighted (8×8)', '🔭 Far-sighted (8×8)', 'Distance-rich Myopia tasting book — at least 45% length ≥ 2 arrows, length ≥ 3 sightlines, and multi-direction far ties (never all length 1).',
+    [{ group: 'myopia-bonus', pool: 'myopia_farsighted_8x8', cols: 8, rows: 8, style: 'myopia-farsighted', needs: [5, 9, 9, 5], budgetSec: 180, perPuzzleMs: 12000 }],
+    { tiers: '4,8,8,4' }],
 ]) {
   addMultiTierBook({ id, name, label, group: 'Myopia', sub: 'Bonus', tiers: '50,200,200,50', blurb, pools, ...extra });
 }

@@ -13,7 +13,7 @@ import { allowedCorral } from './corral.js';
 import { sampleCastleHybridTiles, hasInvalidCastleTile } from './castlewall.js';
 
 export const MYOPIA_STYLES = new Set([
-  'myopia', 'myopia-1arrow', 'myopia-ties', 'myopia-swiss',
+  'myopia', 'myopia-1arrow', 'myopia-ties', 'myopia-farsighted', 'myopia-swiss',
   'myopia-masyu', 'myopia-gray', 'myopia-slither', 'myopia-midloop', 'myopia-castle', 'myopia-corral', 'myopia-full',
 ]);
 
@@ -88,6 +88,7 @@ export function generateMyopiaPuzzle({
 }) {
   const isOneArrow = style === 'myopia-1arrow';
   const isTies = style === 'myopia-ties';
+  const isFarSighted = style === 'myopia-farsighted';
   const isSwiss = style === 'myopia-swiss' || Boolean(voids && voids.length);
   const isGray = style === 'myopia-gray';
   const isMasyu = style === 'myopia-masyu' || isGray;
@@ -167,17 +168,23 @@ export function generateMyopiaPuzzle({
       edges = sample.solutions[0].e;
     } else if (symLayout) {
       const res = randomSymmetricLoop(rows, cols, rand, symLayout, {
-        targetFill: 0.38 + 0.16 * rand(),
+        targetFill: 0.32 + 0.16 * rand(),
         steps: Math.max(180, fr * fc * 26),
       });
-      if (!res || res.loopCells < Math.max(12, Math.floor(N * 0.36))) continue;
+      if (!res || res.loopCells < Math.max(12, Math.floor(N * 0.30))) continue;
       edges = res.edges;
     } else {
+      const targetFill = isFarSighted
+        ? (0.24 + 0.14 * rand())
+        : isHybrid
+          ? (0.36 + 0.16 * rand())
+          : (0.30 + 0.18 * rand());
+      const minFrac = isFarSighted ? 0.24 : (isHybrid ? 0.34 : 0.30);
       const loop = randomLoop(rows, cols, rand, {
-        targetFill: isHybrid ? (0.42 + 0.16 * rand()) : (0.36 + 0.18 * rand()),
+        targetFill,
         steps: Math.max(180, fr * fc * 26),
       });
-      if (!loop || loop.loopCells < Math.max(12, Math.floor(N * 0.36)) || loop.emptyBorders > 0) continue;
+      if (!loop || loop.loopCells < Math.max(12, Math.floor(N * minFrac)) || loop.emptyBorders > 0) continue;
       edges = loop.edges;
     }
 
@@ -185,6 +192,21 @@ export function generateMyopiaPuzzle({
     if (isOneArrow) myInit = myInit.filter((my) => pop4(my.mask) === 1);
     else if (isTies) myInit = myInit.filter((my) => pop4(my.mask) >= 2);
     if (myInit.length < minMyopia) continue;
+    // Fast pre-check so we skip loops that cannot possibly meet our distance-variety goals
+    if (rows >= 8 && cols >= 8) {
+      let initFar = 0, initD3 = 0, initMultiD2 = 0;
+      for (let i = 0; i < myInit.length; i++) {
+        const m = myInit[i];
+        if (m.dist >= 2) {
+          initFar++;
+          if (m.dist >= 3) initD3++;
+          if (pop4(m.mask) >= 2) initMultiD2++;
+        }
+      }
+      if (isFarSighted && (initFar < 4 || initD3 < 1 || initMultiD2 < 1)) continue;
+      if (!isHybrid && !isFull && !isOneArrow && !isTies && !symLayout && !isFarSighted && (initFar < 3 || initD3 < 1 || initMultiD2 < 1)) continue;
+      if (isHybrid && initFar < 2) continue;
+    }
 
     let cluesInit = [], slitherInit = [], midInit = [], corralInit = [];
     let whiteSet = null;
@@ -282,14 +304,20 @@ export function generateMyopiaPuzzle({
     for (let i = 0; i < items.length; i++) kindCounts[items[i].kind] += itemWeight(items[i]);
     const canDropItem = (it) => (kindCounts[it.kind] - itemWeight(it)) >= (minByKind[it.kind] || 0);
 
-    // Gentle distance-variety ordering: strip d*=1 clues slightly earlier than d*>=2 / 4-way clues
-    // (loops iterate from end -> start, so smaller keys near index 0 are tried LAST and survive more often).
+    // Strong distance-variety bias: strip d=1 clues first and protect d>=2, d>=3, and multi-direction far clues
+    // (higher bias = stripped earlier; lower/negative bias = kept longer).
+    const pruneBiasOf = (entry) => {
+      if (entry.kind !== 'my') return 0;
+      const m = entry.item;
+      const multi = pop4(m.mask) >= 2;
+      if (m.dist >= 3) return multi ? -0.95 : -0.70;
+      if (m.dist >= 2) return multi ? -0.60 : -0.35;
+      return m.mask === 15 ? -0.10 : 0.25;
+    };
     const orderForPrune = (list) => list
       .map((entry) => ({
         entry,
-        key: rand()
-          + (entry.kind === 'my' && entry.item.dist >= 2 ? -0.60 : 0)
-          + (entry.kind === 'my' && entry.item.mask === 15 ? -0.35 : 0),
+        key: rand() * 0.35 + pruneBiasOf(entry),
       }))
       .sort((a, b) => a.key - b.key)
       .map((x) => x.entry);
@@ -326,7 +354,7 @@ export function generateMyopiaPuzzle({
           const it = orderedItems[idx];
           if (isHybrid) return it.kind === 'my' ? 'My' : 'Sec';
           return pop4(it.item.mask) === 1 ? 'One' : 'Tie';
-        }, targetMix, rand);
+        }, targetMix, rand, (idx) => pruneBiasOf(orderedItems[idx]));
       }
       if (!reOrder) { rem.reverse(); return rem; }
       const ordered = orderForPrune(rem.map((idx) => ({ ...orderedItems[idx], _idx: idx })));
@@ -367,11 +395,27 @@ export function generateMyopiaPuzzle({
     for (let i = 0; i < orderedItems.length; i++) if (active[i]) activeFinal.push(orderedItems[i]);
     const fin = extractFrom(activeFinal);
     if (fin.my.length < minMyopia) continue;
-    // Ensure genuine distance variety on pure 8x8+ Myopia (mix of both d*=1 and d*>=2, never all d*=1 or all d*>=2)
-    if (!isHybrid && !isFull && !isOneArrow && !isTies && !symLayout && rows >= 8 && cols >= 8) {
-      let nFar = 0;
-      for (let i = 0; i < fin.my.length; i++) if (fin.my[i].dist >= 2) nFar++;
-      if (nFar < 2 || nFar > fin.my.length - 2) continue;
+    // Ensure genuine distance variety (mix of d=1 and d>=2/d>=3, plus multi-direction far arrows)
+    if (rows >= 8 && cols >= 8 && !isFull) {
+      let nFar = 0, nD3 = 0, nMultiD2 = 0;
+      for (let i = 0; i < fin.my.length; i++) {
+        const m = fin.my[i];
+        if (m.dist >= 2) {
+          nFar++;
+          if (m.dist >= 3) nD3++;
+          if (pop4(m.mask) >= 2) nMultiD2++;
+        }
+      }
+      const nD1 = fin.my.length - nFar;
+      if (isFarSighted) {
+        if (nFar / fin.my.length < 0.45 || nD1 < 2 || nD3 < 1 || nMultiD2 < 1) continue;
+      } else if (!isHybrid && !isOneArrow && !isTies && !symLayout) {
+        if (nFar < Math.max(3, Math.ceil(fin.my.length * 0.30)) || nD1 < 2 || nD3 < 1 || nMultiD2 < 1) continue;
+      } else if (isHybrid) {
+        if (nFar < Math.max(2, Math.ceil(fin.my.length * 0.30)) || nD1 < 1) continue;
+      } else {
+        if (nFar < Math.max(2, Math.ceil(fin.my.length * 0.25)) || nD1 < 2) continue;
+      }
     }
     if (isMasyu) {
       const nW = isGray

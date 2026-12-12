@@ -1298,7 +1298,7 @@ export function pruneExactWithRollback({
  * Order pruning units by relative surplus above `targetWeights` (`{ [bucket]: weight }`, summing to ~1).
  * Over-represented buckets are tried first; under-represented buckets are protected until last.
  */
-export function orderUnitsByMix(units, bucketOf, targetWeights, rand) {
+export function orderUnitsByMix(units, bucketOf, targetWeights, rand, biasOf = null) {
   const total = units.length;
   if (!total || !targetWeights) return shuffle(units.slice(), rand);
   const counts = Object.create(null);
@@ -1312,7 +1312,8 @@ export function orderUnitsByMix(units, bucketOf, targetWeights, rand) {
   for (const b in counts) surplus[b] = (counts[b] / total) - (targetWeights[b] ?? 0);
   const keyed = new Array(total);
   for (let i = 0; i < total; i++) {
-    keyed[i] = { u: units[i], k: surplus[buckets[i]] + (rand() - 0.5) * 0.12 };
+    const bias = biasOf ? biasOf(units[i]) : 0;
+    keyed[i] = { u: units[i], k: surplus[buckets[i]] + bias + (rand() - 0.5) * 0.12 };
   }
   keyed.sort((a, b) => b.k - a.k);
   for (let i = 0; i < total; i++) keyed[i] = keyed[i].u;

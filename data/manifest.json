@@ -1071,6 +1071,16 @@
       "blurb": "10×10 Myopia boards punched with interior cutout holes."
     },
     {
+      "id": "myopia-farsighted-8x8",
+      "name": "Far-sighted (8×8)",
+      "label": "🔭 Far-sighted (8×8)",
+      "file": "data/myopia-farsighted-8x8.csv",
+      "count": 24,
+      "group": "Myopia",
+      "sub": "Bonus",
+      "blurb": "Distance-rich Myopia tasting book — at least 45% length ≥ 2 arrows, length ≥ 3 sightlines, and multi-direction far ties (never all length 1)."
+    },
+    {
       "id": "masyu-swiss-10x10",
       "name": "Swiss cheese (10×10)",
       "label": "🧀 Swiss cheese (10×10)",
