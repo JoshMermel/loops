@@ -15,6 +15,7 @@ import {
 } from './_segment_rays.js';
 
 const E_UNKNOWN = 0, E_ON = 1, E_OFF = 2;
+const CELL_OFF = 1; // matches js/logic.js (0 unknown, 1 off, 2 loop)
 
 /** True if edge `x` is in any Shingoki clue's local watch neighborhood (used for lookahead frontier). */
 export function isShingokiEdge(P, x) {
@@ -331,6 +332,39 @@ export function autoXShingoki(P, w, add) {
 
 // ------------------------------------------------------------ Human-style Shingoki rules
 
+/**
+ * Direct straight-line maximum reach along ray `d` from Shingoki clue `sh` (<= sh.n - 1),
+ * stopping only at immediately visible obstacles: board edges, X marks, OFF cells,
+ * vertices that already have a perpendicular segment ON, or incompatible Shingoki clues.
+ * Intentionally does NOT look ahead at whether far endpoint vertices can turn 90°
+ * (those deeper layout deductions belong to Medium `shingokiPlacements`).
+ */
+function directArmReach(P, st, sh, d) {
+  const { ed, shingoki, shingokiAtCell } = P;
+  const e = st.e;
+  const re = sh.rayE[d], rv = sh.rayV[d];
+  const [p0, p1] = PERP_DIRS[d];
+  const cap = Math.min(re.length, sh.n - 1);
+  let reach = 0;
+  for (let s = 0; s < cap; s++) {
+    const x = re[s];
+    const u = rv[s + 1];
+    if (e[x] === E_OFF || st.cell[u] === CELL_OFF) break;
+    if (s >= 1) {
+      const prev = rv[s];
+      const p4 = prev * 4;
+      if ((ed[p4 + p0] >= 0 && e[ed[p4 + p0]] === E_ON) || (ed[p4 + p1] >= 0 && e[ed[p4 + p1]] === E_ON)) break;
+      const k2 = shingokiAtCell[prev];
+      if (k2 >= 0) {
+        const other = shingoki[k2];
+        if (other.t === 'B' || (sh.t === 'W' && other.n !== sh.n)) break;
+      }
+    }
+    reach = s + 1;
+  }
+  return reach;
+}
+
 /** Beginner: White circle `n` that can only go straight along one axis draws both edges and blocks the other axis. */
 export function findShingokiWhiteAxis(P, st) {
   if (!P.hasShingoki) return [];
@@ -341,13 +375,15 @@ export function findShingokiWhiteAxis(P, st) {
     const sh = shingoki[k];
     if (sh.t !== 'W') continue;
     const c4 = sh.cell * 4;
-    let canV = false, canH = false;
-    for (let pi = 0; pi < sh.placements.length; pi++) {
-      const pl = sh.placements[pi];
-      if (pl.kind === 'V' && !canV && twoArmPlacementFeasible(st, pl)) canV = true;
-      else if (pl.kind === 'H' && !canH && twoArmPlacementFeasible(st, pl)) canH = true;
-      if (canV && canH) break;
-    }
+    const u = ed[c4], r = ed[c4 + 1], dn = ed[c4 + 2], l = ed[c4 + 3];
+    const hOn = (r >= 0 && e[r] === E_ON) || (l >= 0 && e[l] === E_ON);
+    const vOn = (u >= 0 && e[u] === E_ON) || (dn >= 0 && e[dn] === E_ON);
+    const rU = u >= 0 ? directArmReach(P, st, sh, 0) : 0;
+    const rD = dn >= 0 ? directArmReach(P, st, sh, 2) : 0;
+    const rR = r >= 0 ? directArmReach(P, st, sh, 1) : 0;
+    const rL = l >= 0 ? directArmReach(P, st, sh, 3) : 0;
+    const canV = !hOn && rU >= 1 && rD >= 1 && rU + rD >= sh.n;
+    const canH = !vOn && rR >= 1 && rL >= 1 && rR + rL >= sh.n;
     if (canV === canH) continue;
     const [d1, d2, p0, p1] = canV ? [0, 2, 1, 3] : [1, 3, 0, 2];
     const sets = [];
@@ -364,7 +400,7 @@ export function findShingokiWhiteAxis(P, st) {
 
 /**
  * Beginner: Black circle `n` must turn 90° (1 vertical + 1 horizontal arm).
- *   - If one direction on an axis is blocked (border/X) or cannot fit in any remaining length-n layout,
+ *   - If one direction on an axis is blocked (border/X) or cannot reach `n` even paired with the longest perpendicular reach,
  *     cross it out and draw the opposite direction.
  *   - If one direction on an axis is already ON, the opposite direction must be OFF.
  *   - For Black `2` (always 1+1), any forced/drawn arm also caps immediately after 1 segment.
@@ -405,31 +441,28 @@ export function findShingokiBlackWall(P, st) {
       }
     }
 
-    // Also check if one side of an axis has zero feasible length-n layouts (no room to reach n)
+    // Direct straight-line reach check: if one side of an axis cannot reach `n` even paired with the best perpendicular reach
     if (!sets.length) {
-      let mask = 0;
-      for (let pi = 0; pi < sh.placements.length; pi++) {
-        const pl = sh.placements[pi];
-        if (twoArmPlacementFeasible(st, pl)) {
-          mask |= (1 << pl.d1) | (1 << pl.d2);
-          if (mask === 15) break;
-        }
-      }
-      if (mask > 0 && mask < 15) {
-        for (const [dA, dB] of [[0, 2], [1, 3]]) {
-          const okA = (mask & (1 << dA)) !== 0;
-          const okB = (mask & (1 << dB)) !== 0;
-          if (okA === okB) continue;
-          const good = okA ? dA : dB;
-          const bad = okA ? dB : dA;
-          const before = sets.length;
-          if (ed[c4 + good] >= 0) pushUnique(ed[c4 + good], E_ON);
-          if (ed[c4 + bad] >= 0) pushUnique(ed[c4 + bad], E_OFF);
-          if (sh.n === 2 && sh.rayE[good].length > 1 && e[sh.rayE[good][1]] !== E_ON) pushUnique(sh.rayE[good][1], E_OFF);
-          if (sets.length > before) {
-            dirs.push(good);
-            blockedNoRoom.push(bad);
-          }
+      const reach = [0, 1, 2, 3].map((d) => (ed[c4 + d] >= 0 ? directArmReach(P, st, sh, d) : 0));
+      const maxH = Math.max(reach[1], reach[3]);
+      const maxV = Math.max(reach[0], reach[2]);
+      const canDir = [
+        reach[0] >= 1 && maxH >= 1 && reach[0] + maxH >= sh.n,
+        reach[1] >= 1 && maxV >= 1 && reach[1] + maxV >= sh.n,
+        reach[2] >= 1 && maxH >= 1 && reach[2] + maxH >= sh.n,
+        reach[3] >= 1 && maxV >= 1 && reach[3] + maxV >= sh.n,
+      ];
+      for (const [dA, dB] of [[0, 2], [1, 3]]) {
+        if (canDir[dA] === canDir[dB]) continue;
+        const good = canDir[dA] ? dA : dB;
+        const bad = canDir[dA] ? dB : dA;
+        const before = sets.length;
+        if (ed[c4 + good] >= 0) pushUnique(ed[c4 + good], E_ON);
+        if (ed[c4 + bad] >= 0) pushUnique(ed[c4 + bad], E_OFF);
+        if (sh.n === 2 && sh.rayE[good].length > 1 && e[sh.rayE[good][1]] !== E_ON) pushUnique(sh.rayE[good][1], E_OFF);
+        if (sets.length > before) {
+          dirs.push(good);
+          blockedNoRoom.push(bad);
         }
       }
     }
@@ -441,7 +474,7 @@ export function findShingokiBlackWall(P, st) {
   return out;
 }
 
-/** Beginner: White circle `n` on a known straight axis pins its forced overlap (`ON`) and exact-length cap (`OFF`). */
+/** Beginner: White circle `n` on a known straight axis pins direct-reach overlap (`ON`) and exact-length caps (`OFF`). */
 export function findShingokiWhiteSpan(P, st) {
   if (!P.hasShingoki) return [];
   const { ed, nb, shingoki } = P;
@@ -455,20 +488,15 @@ export function findShingokiWhiteSpan(P, st) {
     const vOn = u >= 0 && dn >= 0 && e[u] === E_ON && e[dn] === E_ON;
     const hOn = r >= 0 && l >= 0 && e[r] === E_ON && e[l] === E_ON;
     if (!vOn && !hOn) continue;
-    const axisKind = vOn ? 'V' : 'H';
     const d1 = vOn ? 0 : 1, d2 = vOn ? 2 : 3;
 
-    let minL1 = 999, maxL1 = 0, minL2 = 999, maxL2 = 0, cnt = 0;
-    for (let pi = 0; pi < sh.placements.length; pi++) {
-      const pl = sh.placements[pi];
-      if (pl.kind !== axisKind || !twoArmPlacementFeasible(st, pl)) continue;
-      cnt++;
-      if (pl.len1 < minL1) minL1 = pl.len1;
-      if (pl.len1 > maxL1) maxL1 = pl.len1;
-      if (pl.len2 < minL2) minL2 = pl.len2;
-      if (pl.len2 > maxL2) maxL2 = pl.len2;
-    }
-    if (cnt === 0) continue;
+    const r1 = directArmReach(P, st, sh, d1);
+    const r2 = directArmReach(P, st, sh, d2);
+    if (r1 + r2 < sh.n) continue;
+    const l1 = drawnArmLen(ed, nb, e, sh.cell, d1);
+    const l2 = drawnArmLen(ed, nb, e, sh.cell, d2);
+    const minL1 = Math.max(1, sh.n - r2);
+    const minL2 = Math.max(1, sh.n - r1);
 
     const sets = [];
     const pushUnique = (x, val) => {
@@ -476,26 +504,35 @@ export function findShingokiWhiteSpan(P, st) {
       for (let i = 0; i < sets.length; i++) if (sets[i][1] === x) return;
       sets.push(['e', x, val]);
     };
-    const l1 = drawnArmLen(ed, nb, e, sh.cell, d1);
-    const l2 = drawnArmLen(ed, nb, e, sh.cell, d2);
-    for (let s = 0; s < minL1; s++) pushUnique(sh.rayE[d1][s], E_ON);
-    if ((minL1 === maxL1 || l1 === maxL1) && maxL1 < sh.rayE[d1].length) pushUnique(sh.rayE[d1][maxL1], E_OFF);
-    for (let s = 0; s < minL2; s++) pushUnique(sh.rayE[d2][s], E_ON);
-    if ((minL2 === maxL2 || l2 === maxL2) && maxL2 < sh.rayE[d2].length) pushUnique(sh.rayE[d2][maxL2], E_OFF);
+    let reason = 'cap';
+    let boundDir = -1, boundMax = 0, extDir = -1, extMin = 0;
+    for (let s = 0; s < minL1; s++) {
+      const before = sets.length;
+      pushUnique(sh.rayE[d1][s], E_ON);
+      if (sets.length > before) { reason = 'reach'; boundDir = d2; boundMax = r2; extDir = d1; extMin = minL1; }
+    }
+    for (let s = 0; s < minL2; s++) {
+      const before = sets.length;
+      pushUnique(sh.rayE[d2][s], E_ON);
+      if (sets.length > before && reason !== 'reach') { reason = 'reach'; boundDir = d1; boundMax = r1; extDir = d2; extMin = minL2; }
+    }
     if (l1 >= 1 && l2 >= 1 && l1 + l2 === sh.n) {
       if (l1 < sh.rayE[d1].length) pushUnique(sh.rayE[d1][l1], E_OFF);
       if (l2 < sh.rayE[d2].length) pushUnique(sh.rayE[d2][l2], E_OFF);
+    } else {
+      if (l1 === sh.n - 1 && l1 < sh.rayE[d1].length) pushUnique(sh.rayE[d1][l1], E_OFF);
+      if (l2 === sh.n - 1 && l2 < sh.rayE[d2].length) pushUnique(sh.rayE[d2][l2], E_OFF);
     }
     if (sets.length) {
-      out.push({ sets, info: { shIdx: k, cell: sh.cell, n: sh.n, axis: vOn ? 'v' : 'h' } });
+      out.push({ sets, info: { shIdx: k, cell: sh.cell, n: sh.n, axis: vOn ? 'v' : 'h', reason, boundDir, boundMax, extDir, extMin } });
     }
   }
   return out;
 }
 
 /**
- * Beginner: Black circle `n` with 1 or 2 known arm directions pins minimum arm extensions
- * (when the perpendicular axis cannot reach far enough) and exact-length caps along drawn arms.
+ * Beginner: Black circle `n` with 1 or 2 known arm directions pins direct-reach minimum extensions
+ * (when the other arm's straight-line reach < n - 1) and exact-length caps along drawn arms.
  */
 export function findShingokiBlackSpan(P, st) {
   if (!P.hasShingoki) return [];
@@ -517,31 +554,23 @@ export function findShingokiBlackSpan(P, st) {
     }
     if (cntOn !== 1 && (cntOn !== 2 || (d1 ^ 2) === d2)) continue;
 
-    let minL1 = 999, maxL1 = 0, minL2 = 999, maxL2 = 0, cnt = 0;
-    for (let pi = 0; pi < sh.placements.length; pi++) {
-      const pl = sh.placements[pi];
-      if (!twoArmPlacementFeasible(st, pl)) continue;
-      if (cntOn === 1) {
-        let a1 = 0;
-        if (pl.d1 === d1) a1 = pl.len1;
-        else if (pl.d2 === d1) a1 = pl.len2;
-        else continue;
-        cnt++;
-        if (a1 < minL1) minL1 = a1;
-        if (a1 > maxL1) maxL1 = a1;
-      } else {
-        let a1 = 0, a2 = 0;
-        if (pl.d1 === d1 && pl.d2 === d2) { a1 = pl.len1; a2 = pl.len2; }
-        else if (pl.d1 === d2 && pl.d2 === d1) { a1 = pl.len2; a2 = pl.len1; }
-        else continue;
-        cnt++;
-        if (a1 < minL1) minL1 = a1;
-        if (a1 > maxL1) maxL1 = a1;
-        if (a2 < minL2) minL2 = a2;
-        if (a2 > maxL2) maxL2 = a2;
-      }
+    const r1 = directArmReach(P, st, sh, d1);
+    let r2 = 0;
+    if (cntOn === 2) {
+      r2 = directArmReach(P, st, sh, d2);
+    } else {
+      const [p0, p1] = PERP_DIRS[d1];
+      r2 = Math.max(
+        ed[c4 + p0] >= 0 ? directArmReach(P, st, sh, p0) : 0,
+        ed[c4 + p1] >= 0 ? directArmReach(P, st, sh, p1) : 0,
+      );
     }
-    if (cnt === 0) continue;
+    if (r1 + r2 < sh.n) continue;
+
+    const l1 = drawnArmLen(ed, nb, e, sh.cell, d1);
+    const l2 = cntOn === 2 ? drawnArmLen(ed, nb, e, sh.cell, d2) : 0;
+    const minL1 = Math.max(1, sh.n - r2);
+    const minL2 = cntOn === 2 ? Math.max(1, sh.n - r1) : 0;
 
     const sets = [];
     const pushUnique = (x, val) => {
@@ -549,26 +578,42 @@ export function findShingokiBlackSpan(P, st) {
       for (let i = 0; i < sets.length; i++) if (sets[i][1] === x) return;
       sets.push(['e', x, val]);
     };
-    const l1 = drawnArmLen(ed, nb, e, sh.cell, d1);
-    for (let s = 0; s < minL1; s++) pushUnique(sh.rayE[d1][s], E_ON);
-    if ((minL1 === maxL1 || l1 === maxL1) && maxL1 < sh.rayE[d1].length) pushUnique(sh.rayE[d1][maxL1], E_OFF);
+    let reason = 'cap';
+    let boundDir = -1, boundMax = 0, extDir = -1, extMin = 0;
+    for (let s = 0; s < minL1; s++) {
+      const before = sets.length;
+      pushUnique(sh.rayE[d1][s], E_ON);
+      if (sets.length > before) { reason = 'reach'; boundDir = d2; boundMax = r2; extDir = d1; extMin = minL1; }
+    }
     if (cntOn === 2) {
-      const l2 = drawnArmLen(ed, nb, e, sh.cell, d2);
-      for (let s = 0; s < minL2; s++) pushUnique(sh.rayE[d2][s], E_ON);
-      if ((minL2 === maxL2 || l2 === maxL2) && maxL2 < sh.rayE[d2].length) pushUnique(sh.rayE[d2][maxL2], E_OFF);
+      for (let s = 0; s < minL2; s++) {
+        const before = sets.length;
+        pushUnique(sh.rayE[d2][s], E_ON);
+        if (sets.length > before && reason !== 'reach') { reason = 'reach'; boundDir = d1; boundMax = r1; extDir = d2; extMin = minL2; }
+      }
       if (l1 >= 1 && l2 >= 1 && l1 + l2 === sh.n) {
         if (l1 < sh.rayE[d1].length) pushUnique(sh.rayE[d1][l1], E_OFF);
         if (l2 < sh.rayE[d2].length) pushUnique(sh.rayE[d2][l2], E_OFF);
+      } else {
+        if (l1 === sh.n - 1 && l1 < sh.rayE[d1].length) pushUnique(sh.rayE[d1][l1], E_OFF);
+        if (l2 === sh.n - 1 && l2 < sh.rayE[d2].length) pushUnique(sh.rayE[d2][l2], E_OFF);
       }
+    } else if (l1 === sh.n - 1 && l1 < sh.rayE[d1].length) {
+      pushUnique(sh.rayE[d1][l1], E_OFF);
     }
+
     if (sets.length) {
-      out.push({ sets, info: { shIdx: k, cell: sh.cell, n: sh.n, d1, d2 } });
+      out.push({ sets, info: { shIdx: k, cell: sh.cell, n: sh.n, d1, d2, reason, boundDir, boundMax, extDir, extMin } });
     }
   }
   return out;
 }
 
-/** Medium: all remaining valid layouts of one Shingoki circle agree on a forced edge (ON or OFF). */
+/**
+ * Medium: all remaining valid layouts of one Shingoki circle agree on a forced edge (ON or OFF).
+ * When a layout intersection simultaneously caps one ray (E_OFF on a ray edge) and extends another (E_ON),
+ * emit the ray cap(s) first so the follow-up arm extension appears as a crisp next Beginner step.
+ */
 export function findShingokiPlacements(P, st) {
   if (!P.hasShingoki) return [];
   const out = [];
@@ -576,7 +621,17 @@ export function findShingokiPlacements(P, st) {
     const sh = P.shingoki[k];
     const { count, sets } = intersectTwoArmClue(P, st, sh);
     if (count > 0 && sets.length > 0) {
-      out.push({ sets, info: { shIdx: k, cell: sh.cell, t: sh.t, n: sh.n, count } });
+      let hasOn = false;
+      const rayCaps = [];
+      for (let i = 0; i < sets.length; i++) {
+        if (sets[i][2] === E_ON) { hasOn = true; continue; }
+        const x = sets[i][1];
+        for (let d = 0; d < 4; d++) {
+          if (sh.rayE[d].includes(x)) { rayCaps.push(sets[i]); break; }
+        }
+      }
+      const emit = (hasOn && rayCaps.length > 0) ? rayCaps : sets;
+      out.push({ sets: emit, info: { shIdx: k, cell: sh.cell, t: sh.t, n: sh.n, count } });
     }
   }
   return out;
@@ -630,14 +685,14 @@ export const SHINGOKI_RULES = [
   {
     id: 'shingokiWhiteSpan',
     tier: 'Beginner',
-    weight: 4,
+    weight: 5,
     find: findShingokiWhiteSpan,
     label: 'a white Shingoki circle on a known straight axis pins the forced overlap or cap of its length-n run',
   },
   {
     id: 'shingokiBlackSpan',
     tier: 'Beginner',
-    weight: 4,
+    weight: 5,
     find: findShingokiBlackSpan,
     label: 'a black Shingoki circle turning along known arms pins the forced extensions or caps for arm sum n',
   },
@@ -712,18 +767,33 @@ export function explainShingokiStep(P, { rule, info, targets }, { cellName, desc
     }
     case 'shingokiWhiteSpan': {
       const ax = info.axis === 'v' ? 'vertically' : 'horizontally';
+      if (info.reason === 'reach' && info.boundDir >= 0 && info.extDir >= 0) {
+        return {
+          nudge: `Look at the white ${info.n} at ${loc} — check how far it can reach going ${DIR_WORD[info.boundDir]}.`,
+          text: `The white Shingoki ${info.n} at ${loc} can reach at most ${info.boundMax} going ${DIR_WORD[info.boundDir]}, so going ${DIR_WORD[info.extDir]} must reach at least ${info.extMin}: ${describeMarks(P, targets)}.`,
+        };
+      }
       return {
-        nudge: `Look at the white ${info.n} at ${loc} — check how far its length-${info.n} straight run can reach on each side.`,
-        text: `The white Shingoki ${info.n} at ${loc} runs straight ${ax} with total length ${info.n}, pinning these segments: ${describeMarks(P, targets)}.`,
+        nudge: `Look at the white ${info.n} at ${loc} — check whether its length-${info.n} straight run is already full.`,
+        text: `The white Shingoki ${info.n} at ${loc} already reaches its full length ${info.n} ${ax}, so cap its ends: ${describeMarks(P, targets)}.`,
       };
     }
     case 'shingokiBlackSpan': {
+      if (info.reason === 'reach' && info.extDir >= 0) {
+        const boundPhrase = info.boundDir >= 0
+          ? `going ${DIR_WORD[info.boundDir]}`
+          : ((info.extDir & 1) === 0 ? 'horizontally' : 'vertically');
+        return {
+          nudge: `Look at the black ${info.n} at ${loc} — check how far its other arm can reach ${boundPhrase}.`,
+          text: `The black Shingoki ${info.n} at ${loc} can reach at most ${info.boundMax} ${boundPhrase}, so going ${DIR_WORD[info.extDir]} must reach at least ${info.extMin}: ${describeMarks(P, targets)}.`,
+        };
+      }
       const dirPhrase = info.d2 >= 0
-        ? `turns ${DIR_WORD[info.d1]} and ${DIR_WORD[info.d2]}`
-        : `goes ${DIR_WORD[info.d1]}`;
+        ? `turning ${DIR_WORD[info.d1]} and ${DIR_WORD[info.d2]}`
+        : `going ${DIR_WORD[info.d1]}`;
       return {
-        nudge: `Look at the black ${info.n} at ${loc} — its two arms must add up to ${info.n}.`,
-        text: `The black Shingoki ${info.n} at ${loc} ${dirPhrase} with arm lengths summing to ${info.n}, which forces: ${describeMarks(P, targets)}.`,
+        nudge: `Look at the black ${info.n} at ${loc} — check whether its arms already hit the length limit for ${info.n}.`,
+        text: `The black Shingoki ${info.n} at ${loc} (${dirPhrase}) cannot extend further without exceeding total length ${info.n}: ${describeMarks(P, targets)}.`,
       };
     }
     case 'shingokiPlacements': {

@@ -1289,7 +1289,7 @@ A black Shingoki circle must turn 90°, so blocking one side forces the opposite
 
 ### shingokiWhiteSpan
 
-*Beginner, cost 4*
+*Beginner, cost 5*
 
 A white Shingoki circle on a known straight axis pins the forced overlap or cap of its length-n run.
 
@@ -1299,7 +1299,7 @@ A white Shingoki circle on a known straight axis pins the forced overlap or cap 
 
 ### shingokiBlackSpan
 
-*Beginner, cost 4*
+*Beginner, cost 5*
 
 A black Shingoki circle turning along known arms pins the forced extensions or caps for arm sum n.
 
