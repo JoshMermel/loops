@@ -62,9 +62,11 @@ test('VARIANTS registry has complete, unique descriptors in priority and canonic
     assert.equal(seenState.has(v.stateKey), false, `duplicate stateKey ${v.stateKey}`);
     seenState.add(v.stateKey);
 
-    assert.equal(typeof v.helpCardId, 'string');
-    assert.equal(seenCard.has(v.helpCardId), false, `duplicate helpCardId ${v.helpCardId}`);
-    seenCard.add(v.helpCardId);
+    for (const cid of (v.helpCardIds || [v.helpCardId])) {
+      assert.equal(typeof cid, 'string');
+      assert.equal(seenCard.has(cid), false, `duplicate helpCardId ${cid}`);
+      seenCard.add(cid);
+    }
 
     assert.equal(typeof v.helpClause, 'string');
     assert.ok(v.helpClause.length > 10);
@@ -90,7 +92,9 @@ test('buildHelpModel locks cards, controls, guideHref priority, and intro clause
     'help-card-full': false,
     'help-card-voids': false,
   };
-  for (const v of VARIANTS) expectedNullCards[v.helpCardId] = false;
+  for (const v of VARIANTS) {
+    for (const cid of (v.helpCardIds || [v.helpCardId])) expectedNullCards[cid] = false;
+  }
   assert.deepEqual(mNull.cards, expectedNullCards);
   assert.equal(mNull.fullCard, null);
   assert.deepEqual(mNull.controls, { 'help-ctrl-gray': false, 'help-ctrl-voids': false });
@@ -128,7 +132,9 @@ test('buildHelpModel locks cards, controls, guideHref priority, and intro clause
     assert.equal(m.cards['help-card-white'], hasClues, `${key} white card`);
     assert.equal(m.cards['help-card-black'], hasClues, `${key} black card`);
     for (const v of VARIANTS) {
-      assert.equal(m.cards[v.helpCardId], v.active(P), `${key} ${v.id} card`);
+      for (const cid of (v.helpCardIds || [v.helpCardId])) {
+        assert.equal(m.cards[cid], v.active(P), `${key} ${v.id} card ${cid}`);
+      }
     }
     assert.equal(m.cards['help-card-gray'], hasGray, `${key} gray card`);
     assert.equal(m.cards['help-card-full'], isFull, `${key} full card`);

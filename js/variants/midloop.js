@@ -1068,7 +1068,7 @@ export const midloopVariant = {
   active: (P) => Boolean(P && P.hasMidloop),
   stateKey: 'midloopState',
   helpCardId: 'help-card-midloop',
-  helpClause: 'passing straight through the midpoint of every teal Mid-loop dot',
+  helpClause: 'passing through every teal Mid-loop dot',
   guideAnchor: '#variant-midloop',
   hintClueLabel: 'the Mid-loop dot',
   hasVertexClueAt: (P, i) => Boolean(P.hasMidloop && P.midloopAtCell[i] >= 0),

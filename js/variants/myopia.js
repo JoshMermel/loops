@@ -868,7 +868,7 @@ export const myopiaVariant = {
   active: (P) => Boolean(P && P.hasMyopia),
   stateKey: 'myopiaState',
   helpCardId: 'help-card-myopia',
-  helpClause: 'matching every Myopia arrow square to the <b>closest</b> orthogonal loop segment(s)',
+  helpClause: 'matching every Myopia arrow square',
   guideAnchor: '#variant-myopia',
   hintClueLabel: null,
   hasHintClue: null,

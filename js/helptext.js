@@ -34,18 +34,7 @@ export function buildHelpModel(P) {
     clauses.push(hasVariant ? 'visiting every Masyu circle' : 'visiting every circle');
   }
   for (let i = 0; i < active.length; i++) {
-    const v = active[i];
-    if (v.id === 'corral' && P && P.hasCorral) {
-      const hasIn = P.corral.some((k) => k.side !== 'O' && k.side !== 'G');
-      const hasOut = Boolean(P.hasOutCorral);
-      const hasG = Boolean(P.hasGrayCorral);
-      if (!hasOut && !hasG) clauses.push(v.helpClause);
-      else if (!hasIn && hasOut && !hasG) clauses.push('keeping every dark Corral number strictly <b>outside</b> (matching its visible outside square count)');
-      else if (!hasIn && !hasOut && hasG) clauses.push('matching every gray Corral number to its visible same-side square count (inside or outside)');
-      else clauses.push('matching every Corral number to its visible same-side square count (green = inside, dark = outside, gray = either)');
-    } else {
-      clauses.push(v.helpClause);
-    }
+    clauses.push(active[i].helpClause);
   }
   if (hasGivens) {
     const hasGivenLines = P.givens.some((g) => g.v === 1);
@@ -58,7 +47,8 @@ export function buildHelpModel(P) {
     clauses.push('avoiding the cutout holes');
   }
 
-  const optionalTail = (!isFull && !hasVariant) ? ' Empty intersections are optional.' : '';
+  const hasIntersectionClues = hasClues || active.some((v) => Boolean(v.requiredCells));
+  const optionalTail = (!isFull && hasIntersectionClues) ? ' Empty intersections are optional.' : '';
   const introHtml = `Draw <b>one single closed loop</b> along the grid lines ${joinClauses(clauses)}, with no crossings or branches.${optionalTail}`;
 
   // Card visibility map (DOM element id -> visible boolean)
@@ -71,7 +61,9 @@ export function buildHelpModel(P) {
   };
   for (let i = 0; i < VARIANTS.length; i++) {
     const v = VARIANTS[i];
-    cards[v.helpCardId] = v.active(P);
+    const on = v.active(P);
+    const ids = v.helpCardIds || [v.helpCardId];
+    for (let j = 0; j < ids.length; j++) cards[ids[j]] = on;
   }
 
   let fullCard = null;
@@ -100,7 +92,7 @@ export function buildHelpModel(P) {
     const hasOut = Boolean(P.hasOutCorral);
     const hasG = Boolean(P.hasGrayCorral);
     const parts = [];
-    if (hasIn) parts.push('<b>Green</b> clues must lie strictly <b>inside</b> the loop and count visible <b>inside</b> squares.');
+    if (hasIn) parts.push('<b>White</b> clues must lie strictly <b>inside</b> the loop and count visible <b>inside</b> squares.');
     if (hasOut) parts.push('<b>Dark</b> clues must lie strictly <b>outside</b> the loop and count visible <b>outside</b> squares.');
     if (hasG) parts.push('<b>Gray</b> clues may lie on <b>either side</b> (inside or outside) and count visible <b>same-side</b> squares — tap the square to shade it Inside/Outside while solving.');
     const sightNote = 'Each number counts visible same-side squares orthogonally in all four directions (up, down, left, right), <b>including its own square</b>, stopping at the loop fence or board edge.';

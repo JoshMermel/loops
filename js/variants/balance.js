@@ -930,8 +930,9 @@ export const balanceVariant = {
   closeInfoKey: 'blIdx',
   active: (P) => Boolean(P && P.hasBalance),
   stateKey: 'balanceState',
-  helpCardId: 'help-card-balance',
-  helpClause: 'matching equal straight arms at white Balance Loop circles and unequal arms at black circles (with arm sums matching any given numbers)',
+  helpCardId: 'help-card-balance-white',
+  helpCardIds: ['help-card-balance-white', 'help-card-balance-black'],
+  helpClause: 'visiting every Balance Loop circle',
   guideAnchor: '#variant-balance',
   hintClueLabel: 'the Balance Loop circle',
   hasVertexClueAt: (P, i) => Boolean(P.hasBalance && P.balanceAtCell[i] >= 0),
@@ -963,12 +964,20 @@ export const balanceVariant = {
   describeChainStep: describeBalanceChainStep,
   printLegend(puzzles, icon) {
     if (!puzzles.some((p) => p && p.balance?.length)) return null;
-    return {
-      id: 'balance',
-      cardId: 'help-card-balance',
-      icon: icon('<circle cx="5" cy="8" r="4" fill="#fff" stroke="#111" stroke-width="1.2"/><text x="5" y="8.3" font-size="6.2" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="central">4</text><circle cx="11.5" cy="8" r="4" fill="#111"/><text x="11.5" y="8.3" font-size="6.2" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central">3</text>'),
-      text: 'White = equal arms, black = unequal arms (number = sum of both)',
-    };
+    return [
+      {
+        id: 'balance-white',
+        cardId: 'help-card-balance-white',
+        icon: icon('<circle cx="8" cy="8" r="5.5" fill="#fff" stroke="#111" stroke-width="1.5"/><text x="8" y="8.4" font-size="7.5" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="central">4</text>'),
+        text: 'Equal arms (straight or turn; number = sum)',
+      },
+      {
+        id: 'balance-black',
+        cardId: 'help-card-balance-black',
+        icon: icon('<circle cx="8" cy="8" r="5.5" fill="#111"/><text x="8" y="8.4" font-size="7.5" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central">5</text>'),
+        text: 'Unequal arms (straight or turn; number = sum)',
+      },
+    ];
   },
   describeCloseTarget(P, info, { cellName }) {
     const bl = info.blIdx !== undefined && info.blIdx >= 0 && P.balance ? P.balance[info.blIdx] : null;

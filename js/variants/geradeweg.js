@@ -721,7 +721,7 @@ export const geradewegVariant = {
   active: (P) => Boolean(P && P.hasGeradeweg),
   stateKey: 'geradeState',
   helpCardId: 'help-card-geradeweg',
-  helpClause: 'matching the straight segment length of every numbered Geradeweg circle (both arms if turning)',
+  helpClause: 'visiting every Geradeweg circle',
   guideAnchor: '#variant-geradeweg',
   hintClueLabel: 'the Geradeweg circle',
   hasVertexClueAt: (P, i) => Boolean(P.hasGeradeweg && P.geradeAtCell[i] >= 0),

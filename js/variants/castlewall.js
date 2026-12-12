@@ -1873,7 +1873,7 @@ export const castlewallVariant = {
   active: (P) => Boolean(P && P.hasCastle),
   stateKey: 'castleState',
   helpCardId: 'help-card-castle',
-  helpClause: 'going around every Castle Wall tile (white <b>inside</b>, black <b>outside</b>, matching every arrow)',
+  helpClause: 'going around every Castle Wall tile',
   guideAnchor: '#variant-castlewall',
   hintClueLabel: 'the Castle Wall clue',
   hasHintClue: (P, rule, roles) => Boolean(

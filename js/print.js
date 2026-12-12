@@ -175,7 +175,8 @@ export function printRulesModel(puzzles) {
   for (const v of VARIANTS_CANONICAL) {
     if (!v.printLegend) continue;
     const item = v.printLegend(puzzles, icon);
-    if (item) items.push(item);
+    if (Array.isArray(item)) items.push(...item);
+    else if (item) items.push(item);
   }
   if (hasFull) items.push({ id: 'full', cardId: 'help-card-full', showGiven: hasGivensOn, showWall: hasGivensOff, icon: icon('<circle cx="8" cy="8" r="2.2" fill="#555"/>'), text: 'Loop must visit every dot' });
   if (hasGivensOn && !hasFull) items.push({ id: 'givenOn', icon: icon('<line x1="2" y1="8" x2="14" y2="8" stroke="#111" stroke-width="2.4" stroke-linecap="round"/>'), text: 'Pre-drawn loop edge' });

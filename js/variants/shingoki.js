@@ -819,8 +819,9 @@ export const shingokiVariant = {
   closeInfoKey: 'shIdx',
   active: (P) => Boolean(P && P.hasShingoki),
   stateKey: 'shingokiState',
-  helpCardId: 'help-card-shingoki',
-  helpClause: 'going straight through white Shingoki circles and turning 90° at black Shingoki circles with arm lengths summing to each number',
+  helpCardId: 'help-card-shingoki-white',
+  helpCardIds: ['help-card-shingoki-white', 'help-card-shingoki-black'],
+  helpClause: 'visiting every Shingoki circle',
   guideAnchor: '#variant-shingoki',
   hintClueLabel: 'the Shingoki circle',
   hasVertexClueAt: (P, i) => Boolean(P.hasShingoki && P.shingokiAtCell[i] >= 0),
@@ -885,12 +886,20 @@ export const shingokiVariant = {
   },
   printLegend(puzzles, icon) {
     if (!puzzles.some((p) => p && p.shingoki?.length)) return null;
-    return {
-      id: 'shingoki',
-      cardId: 'help-card-shingoki',
-      icon: icon('<circle cx="5" cy="8" r="4" fill="#fff" stroke="#111" stroke-width="1.2"/><text x="5" y="8.3" font-size="6.2" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="central">3</text><circle cx="11.5" cy="8" r="4" fill="#111"/><text x="11.5" y="8.3" font-size="6.2" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central">3</text>'),
-      text: 'White = straight, black = turn; number = sum of both arms',
-    };
+    return [
+      {
+        id: 'shingoki-white',
+        cardId: 'help-card-shingoki-white',
+        icon: icon('<circle cx="8" cy="8" r="5.5" fill="#fff" stroke="#111" stroke-width="1.5"/><text x="8" y="8.4" font-size="7.5" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="central">3</text>'),
+        text: 'Go straight; number = straight segment length',
+      },
+      {
+        id: 'shingoki-black',
+        cardId: 'help-card-shingoki-black',
+        icon: icon('<circle cx="8" cy="8" r="5.5" fill="#111"/><text x="8" y="8.4" font-size="7.5" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central">5</text>'),
+        text: 'Turn 90°; number = sum of both arms',
+      },
+    ];
   },
   describeCloseTarget(P, info, { cellName }) {
     const sh = info.shIdx !== undefined && info.shIdx >= 0 && P.shingoki ? P.shingoki[info.shIdx] : null;

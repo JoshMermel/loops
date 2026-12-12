@@ -2670,7 +2670,7 @@ export const corralVariant = {
   active: (P) => Boolean(P && P.hasCorral),
   stateKey: 'corralState',
   helpCardId: 'help-card-corral',
-  helpClause: 'keeping every circled Corral number strictly <b>inside</b> (matching its visible inside square count)',
+  helpClause: 'satisfying every circled Corral number',
   guideAnchor: '#variant-corral',
   hintClueLabel: null,
   hasHintClue: null,
