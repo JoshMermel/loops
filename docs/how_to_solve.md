@@ -1263,6 +1263,60 @@ Every remaining valid straight or corner length-n layout for a Geradeweg clue ag
 
 ---
 
+## Shingoki
+
+Every numbered circle sits on an intersection that the single closed loop must visit. **White circles** must go **straight through**; **black circles** must **turn 90°**. In both cases, the number gives the **sum of the two straight segment lengths** leaving the circle. White circles also carry diagonal opposite Inside/Outside parity and black circles carry 3-to-1 corner parity (`faceClue`).
+
+### shingokiWhiteAxis
+
+*Beginner, cost 2*
+
+A white Shingoki circle blocked on one axis must go straight along the other.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### shingokiBlackWall
+
+*Beginner, cost 3*
+
+A black Shingoki circle must turn 90°, so blocking one side forces the opposite exit (and caps a black 2 at length 1).
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### shingokiWhiteSpan
+
+*Beginner, cost 4*
+
+A white Shingoki circle on a known straight axis pins the forced overlap or cap of its length-n run.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### shingokiBlackSpan
+
+*Beginner, cost 4*
+
+A black Shingoki circle turning along known arms pins the forced extensions or caps for arm sum n.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### shingokiPlacements
+
+*Medium, cost 13*
+
+Every remaining valid length-n layout for a Shingoki circle agrees on a forced edge.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
 ## Simple Loop
 
 The loop must visit **every** active intersection dot on the grid (none may be left empty). Dark pre-filled segments and bold **✕** walls are permanent givens.

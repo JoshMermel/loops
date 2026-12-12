@@ -283,6 +283,36 @@ button.ghost { background: transparent; }
 #board.solved .gerade-circle { stroke-opacity: 0.38; }
 #board .gerade-text.done,
 #board.solved .gerade-text { opacity: 0.42; }
+:is(#board, .help-fig) .shingoki-w {
+  fill: #ffffff; stroke: #222222; stroke-width: 2; pointer-events: none;
+}
+:is(#board, .help-fig) .shingoki-b {
+  fill: #1f2429; stroke: #1f2429; stroke-width: 2; pointer-events: none;
+}
+:is(#board, .help-fig) .shingoki-text-w {
+  fill: #111111; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
+}
+:is(#board, .help-fig) .shingoki-text-b {
+  fill: #ffffff; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
+}
+:is(#board, .help-fig) .shingoki-w.bad { fill: #fde8e8; stroke: var(--clue-bad); stroke-width: 2.6; }
+:is(#board, .help-fig) .shingoki-b.bad { fill: #4a151b; stroke: var(--clue-bad); stroke-width: 2.6; }
+:is(#board, .help-fig) .shingoki-text-w.bad { fill: #b71c1c; }
+:is(#board, .help-fig) .shingoki-text-b.bad { fill: #ff9494; }
+:root[data-theme="dark"] :is(#board, .help-fig) .shingoki-w { fill: #f0f3f7; stroke: #c6cdd6; }
+:root[data-theme="dark"] :is(#board, .help-fig) .shingoki-b { fill: #0d1117; stroke: #8d96a0; }
+:root[data-theme="dark"] :is(#board, .help-fig) .shingoki-text-w { fill: #111111; }
+:root[data-theme="dark"] :is(#board, .help-fig) .shingoki-text-b { fill: #ffffff; }
+:root[data-theme="dark"] :is(#board, .help-fig) :is(.shingoki-w, .shingoki-b).bad { fill: #4a151b; stroke: var(--clue-bad); }
+:root[data-theme="dark"] :is(#board, .help-fig) :is(.shingoki-text-w, .shingoki-text-b).bad { fill: #ff9494; }
+#board .shingoki-w.done,
+#board.solved .shingoki-w { stroke-opacity: 0.35; }
+#board .shingoki-b.done,
+#board.solved .shingoki-b { fill: #586069; stroke: #6e7781; }
+:root[data-theme="dark"] #board .shingoki-b.done,
+:root[data-theme="dark"] #board.solved .shingoki-b { fill: #2c333d; stroke: #555e6b; }
+#board :is(.shingoki-text-w, .shingoki-text-b).done,
+#board.solved :is(.shingoki-text-w, .shingoki-text-b) { opacity: 0.45; }
 svg [hidden] { display: none; }
 .help-fig .hr-num {
   fill: var(--clue-ink); font-size: 13px; font-weight: 700;

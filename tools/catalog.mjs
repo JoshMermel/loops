@@ -205,6 +205,10 @@ export const MANIFEST_META = {
           icon: '📏',
           blurb: 'Every circled number gives the exact length of its straight loop segment — and if the loop turns there, both arms must have that length.',
         },
+        Shingoki: {
+          icon: '🚦',
+          blurb: 'Go straight through white numbered circles and turn 90° at black numbered circles — each number is the sum of its two straight arms.',
+        },
       },
     },
   ],
@@ -1128,6 +1132,34 @@ addMultiTierBook({
   tiers: '4,8,8,4',
   blurb: '24-puzzle Geradeweg tasting book across all four difficulties (Beginner through Expert).',
   pools: [{ group: 'labs-geradeweg', pool: 'geradeweg_8x8', cols: 8, rows: 8, style: 'geradeweg', needs: [5, 9, 9, 5], budgetSec: 180, perPuzzleMs: 12000 }],
+});
+
+BOOK_RECIPES.push({
+  id: 'shingoki-intro',
+  name: 'Shingoki intro',
+  label: '🌱 Intro (6×6–7×7)',
+  group: 'Labs',
+  sub: 'Shingoki',
+  glob: 'intro_shingoki_6x6,intro_shingoki_7x7',
+  limit: 100,
+  onlyTier: 'Beginner',
+  balanceGroups: true,
+  blurb: 'Small 6×6 and 7×7 Beginner Shingoki warm-ups, easiest first.',
+});
+POOL_JOBS.push(
+  makePoolJob({ group: 'labs-shingoki', pool: 'intro_shingoki_6x6', cols: 6, rows: 6, style: 'shingoki', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 6000 }),
+  makePoolJob({ group: 'labs-shingoki', pool: 'intro_shingoki_7x7', cols: 7, rows: 7, style: 'shingoki', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 8000 }),
+);
+
+addMultiTierBook({
+  id: 'shingoki-8x8',
+  name: 'Shingoki (8×8)',
+  label: '🚦 Tasting book (8×8)',
+  group: 'Labs',
+  sub: 'Shingoki',
+  tiers: '4,8,8,4',
+  blurb: '24-puzzle Shingoki tasting book across all four difficulties (Beginner through Expert).',
+  pools: [{ group: 'labs-shingoki', pool: 'shingoki_8x8', cols: 8, rows: 8, style: 'shingoki', needs: [5, 9, 9, 5], budgetSec: 180, perPuzzleMs: 12000 }],
 });
 
 

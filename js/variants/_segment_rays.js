@@ -49,7 +49,7 @@ export function legStaticFits(P, rayE, rayV, d, len, cellOk = null) {
   const re = rayE[d], rv = rayV[d];
   if (re.length < len) return false;
   if (cellOk) {
-    for (let s = 1; s <= len; s++) if (!cellOk(rv[s], s)) return false;
+    for (let s = 1; s <= len; s++) if (!cellOk(rv[s], s, len)) return false;
   }
   const end = rv[len];
   const [p0, p1] = PERP_DIRS[d];

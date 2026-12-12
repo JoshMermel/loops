@@ -9,6 +9,7 @@ export { corralStates } from './variants/corral.js';
 export { inoutStates } from './variants/inout.js';
 export { myopiaStates } from './variants/myopia.js';
 export { geradeStates } from './variants/geradeweg.js';
+export { shingokiStates } from './variants/shingoki.js';
 
 export function clueStates(P, marks) {
   const { ed, ed2, nb } = P;

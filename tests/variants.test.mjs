@@ -138,12 +138,13 @@ test('buildHelpModel locks cards, controls, guideHref priority, and intro clause
     assert.equal(m.controls['help-ctrl-gray'], hasGray, `${key} gray control`);
     assert.equal(m.controls['help-ctrl-voids'], hasPlainVoids, `${key} voids control`);
 
-    // Exact guide link priority follows VARIANTS order, then Gray -> Full -> Swiss -> ''
+    // Exact guide link priority follows VARIANTS order, then Gray -> Full -> Swiss -> Masyu -> ''
     const firstVar = VARIANTS.find((v) => v.active(P));
     const expectedHash = firstVar ? (firstVar.id === 'inout' ? '#variant-full' : firstVar.guideAnchor)
       : hasGray ? '#variant-gray'
       : isFull ? '#variant-full'
       : hasPlainVoids ? '#variant-swiss'
+      : hasClues ? '#puzzle-masyu'
       : '';
     assert.equal(m.guideHref, `docs/how_to_solve.html${expectedHash}`, `${key} guideHref`);
 

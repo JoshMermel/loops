@@ -487,6 +487,10 @@
         "Geradeweg": {
           "icon": "📏",
           "blurb": "Every circled number gives the exact length of its straight loop segment — and if the loop turns there, both arms must have that length."
+        },
+        "Shingoki": {
+          "icon": "🚦",
+          "blurb": "Go straight through white numbered circles and turn 90° at black numbered circles — each number is the sum of its two straight arms."
         }
       }
     }
@@ -2704,6 +2708,26 @@
       "group": "Labs",
       "sub": "Geradeweg",
       "blurb": "24-puzzle Geradeweg tasting book across all four difficulties (Beginner through Expert)."
+    },
+    {
+      "id": "shingoki-intro",
+      "name": "Shingoki intro",
+      "label": "🌱 Intro (6×6–7×7)",
+      "file": "data/shingoki-intro.csv",
+      "count": 100,
+      "group": "Labs",
+      "sub": "Shingoki",
+      "blurb": "Small 6×6 and 7×7 Beginner Shingoki warm-ups, easiest first."
+    },
+    {
+      "id": "shingoki-8x8",
+      "name": "Shingoki (8×8)",
+      "label": "🚦 Tasting book (8×8)",
+      "file": "data/shingoki-8x8.csv",
+      "count": 24,
+      "group": "Labs",
+      "sub": "Shingoki",
+      "blurb": "24-puzzle Shingoki tasting book across all four difficulties (Beginner through Expert)."
     },
     {
       "id": "armory",

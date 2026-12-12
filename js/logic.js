@@ -34,6 +34,9 @@ import {
 import {
   compileGeradeweg, propagateGeradeClue,
 } from './variants/geradeweg.js';
+import {
+  compileShingoki, propagateShingokiClue,
+} from './variants/shingoki.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 
 import {
@@ -280,6 +283,7 @@ export function compile(p) {
   compileInout(compiled, p);
   compileMyopia(compiled, p);
   compileGeradeweg(compiled, p);
+  compileShingoki(compiled, p);
   if (compiled.hasMyopia) {
     let e1 = null;
     for (let k = 0; k < compiled.myopia.length; k++) {
@@ -353,6 +357,9 @@ export function initialState(P) {
     if (P.hasGeradeweg) {
       for (let k = 0; k < P.geradeweg.length; k++) cell[P.geradeweg[k].cell] = LOOP;
     }
+    if (P.hasShingoki) {
+      for (let k = 0; k < P.shingoki.length; k++) cell[P.shingoki[k].cell] = LOOP;
+    }
   }
   const e = new Int8Array(P.numEdges);
   if (P.hasGivens) {
@@ -414,6 +421,9 @@ let scratchMyoCap = 0;
 let scratchGwQ = new Int16Array(0);
 let scratchInGwQ = new Uint8Array(0);
 let scratchGwCap = 0;
+let scratchShQ = new Int16Array(0);
+let scratchInShQ = new Uint8Array(0);
+let scratchShCap = 0;
 let scratchQCap = 0;
 
 /** Number of edge assignments or cell=OFF deductions made by the most recent propagate() call. */
@@ -472,6 +482,16 @@ function ensureGwScratch(K) {
     while (cap <= K) cap <<= 1;
     scratchGwCap = cap;
     scratchGwQ = new Int16Array(cap);
+  }
+}
+
+function ensureShScratch(K) {
+  if (scratchInShQ.length < K) scratchInShQ = new Uint8Array(K);
+  if (scratchShCap <= K) {
+    let cap = 32;
+    while (cap <= K) cap <<= 1;
+    scratchShCap = cap;
+    scratchShQ = new Int16Array(cap);
   }
 }
 
@@ -599,6 +619,21 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       gwTail = (gwTail + 1) & gwMask;
     }
   };
+  const hasShingoki = Boolean(P.hasShingoki);
+  if (hasShingoki && P.shingokiImpossible) return false;
+  const eshOff = P._eshOff, eshData = P._eshData;
+  const shLen = hasShingoki ? P.shingoki.length : 0;
+  if (hasShingoki) ensureShScratch(shLen);
+  const qSh = scratchShQ, inShQ = scratchInShQ;
+  const shMask = scratchShCap - 1;
+  let shHead = 0, shTail = 0;
+  const pushSh = (k) => {
+    if (!inShQ[k]) {
+      inShQ[k] = 1;
+      qSh[shTail] = k;
+      shTail = (shTail + 1) & shMask;
+    }
+  };
   const ekOff = P._ekOff, ekData = P._ekData;
   const krLen = hasCorral ? P.corral.length : 0;
   if (hasCorral) ensureKrScratch(krLen);
@@ -723,6 +758,10 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       const gwEnd = egwOff[x + 1];
       for (let k = egwOff[x]; k < gwEnd; k++) pushGw(egwData[k]);
     }
+    if (hasShingoki) {
+      const shEnd = eshOff[x + 1];
+      for (let k = eshOff[x]; k < shEnd; k++) pushSh(eshData[k]);
+    }
   };
 
   const setCell = (i, v) => {
@@ -782,12 +821,13 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
     if (hasCorral) for (let ki = 0; ki < krLen; ki++) pushKr(ki);
     if (hasMyopia) for (let mi = 0; mi < myoLen; mi++) pushMyo(mi);
     if (hasGeradeweg) for (let gi = 0; gi < gwLen; gi++) pushGw(gi);
+    if (hasShingoki) for (let si = 0; si < shLen; si++) pushSh(si);
   }
 
   let lastSlChanges = -1, lastMlChanges = -1, lastKrChanges = -1, lastIoChanges = -1, lastCwParityChanges = -1;
   while (ok) {
-    // Inner local fixed-point worklist (Steps 1-4): only revisits cells/clues/faces/midloop/castle/corral/myopia/geradeweg clues whose neighborhood changed.
-    while (ok && (cHead !== cTail || kHead !== kTail || fHead !== fTail || mHead !== mTail || cwHead !== cwTail || krHead !== krTail || myoHead !== myoTail || gwHead !== gwTail)) {
+    // Inner local fixed-point worklist (Steps 1-4): only revisits cells/clues/faces/midloop/castle/corral/myopia/geradeweg/shingoki clues whose neighborhood changed.
+    while (ok && (cHead !== cTail || kHead !== kTail || fHead !== fTail || mHead !== mTail || cwHead !== cwTail || krHead !== krTail || myoHead !== myoTail || gwHead !== gwTail || shHead !== shTail)) {
       while (ok && cHead !== cTail) {
         const i = qCell[cHead];
         cHead = (cHead + 1) & qMask;
@@ -1006,6 +1046,13 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
         inGwQ[gi] = 0;
         if (!propagateGeradeClue(P, st, gi, setEdgeOk)) ok = false;
       }
+
+      while (ok && shHead !== shTail) {
+        const si = qSh[shHead];
+        shHead = (shHead + 1) & shMask;
+        inShQ[si] = 0;
+        if (!propagateShingokiClue(P, st, si, setEdgeOk)) ok = false;
+      }
     }
     if (!ok) break;
     const parityAllowed = !st.cycle && (seedEdge >= 0 || seedCell < 0 || changes > 0);
@@ -1155,7 +1202,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       for (let i = 0; i < N; i++) {
         if (cell[i] === UNKNOWN) setCell(i, OFF);
       }
-      if (hasSlither || hasMidloop || hasCastle || hasCorral || hasInout || hasMyopia || hasGeradeweg) {
+      if (hasSlither || hasMidloop || hasCastle || hasCorral || hasInout || hasMyopia || hasGeradeweg || hasShingoki) {
         for (let x = 0; x < P.numEdges; x++) {
           if (edgeA[x] >= 0 && e[x] === E_UNKNOWN) setEdge(x, E_OFF);
         }
@@ -1169,7 +1216,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
     } else {
       st.cycle = false;
     }
-    if (cHead === cTail && kHead === kTail && fHead === fTail && mHead === mTail && cwHead === cwTail && krHead === krTail && myoHead === myoTail && gwHead === gwTail) break;
+    if (cHead === cTail && kHead === kTail && fHead === fTail && mHead === mTail && cwHead === cwTail && krHead === krTail && myoHead === myoTail && gwHead === gwTail && shHead === shTail) break;
   }
 
   // O(touched) cleanup of queued flags on early contradiction exit
@@ -1181,6 +1228,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
   while (krHead !== krTail) { inKrQ[qKr[krHead]] = 0; krHead = (krHead + 1) & krMask; }
   while (myoHead !== myoTail) { inMyoQ[qMyo[myoHead]] = 0; myoHead = (myoHead + 1) & myoMask; }
   while (gwHead !== gwTail) { inGwQ[qGw[gwHead]] = 0; gwHead = (gwHead + 1) & gwMask; }
+  while (shHead !== shTail) { inShQ[qSh[shHead]] = 0; shHead = (shHead + 1) & shMask; }
   for (let i = 0; i < cwDirtyLen; i++) cwDirty[cwDirtyList[i]] = 0;
   lastPropChanges = changes;
   return ok;
@@ -1221,6 +1269,7 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
     const isSlV = P.hasSlither ? P.isSlitherVertex : null;
     const hasMid = P.hasMidloop, midAtCell = P.midloopAtCell;
     const hasGw = P.hasGeradeweg, gwAtCell = P.geradeAtCell;
+    const hasSh = P.hasShingoki, shAtCell = P.shingokiAtCell;
     for (let i = 0; i < N; i++) {
       if (cell[i] !== LOOP) continue;
       const i4 = i * 4;
@@ -1232,7 +1281,7 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
       if (x3 >= 0) { const v = e[x3]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
       if (unk === 0) continue;
       const isClue = (isSlV && isSlV[i] === 2) ? 2
-        : (clue[i] !== NONE || (isSlV && isSlV[i]) || (hasMid && midAtCell[i] >= 0) || (hasGw && gwAtCell[i] >= 0)) ? 1 : 0;
+        : (clue[i] !== NONE || (isSlV && isSlV[i]) || (hasMid && midAtCell[i] >= 0) || (hasGw && gwAtCell[i] >= 0) || (hasSh && shAtCell[i] >= 0)) ? 1 : 0;
       const key = on * 100 + isClue * 10 + (4 - unk);
       if (ties) {
         if (key > bestKey) { bestKey = key; ties.length = 0; }

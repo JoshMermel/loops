@@ -109,7 +109,7 @@ test('manifest.json matches every shipped CSV file, count, and section hierarchy
 
 test('following hints from an empty board solves shipped Beginner and Medium puzzles across sizes and variants', () => {
   const bookIds = [
-    'intro-masyu', 'intro-slither', 'intro-midloop', 'intro-castle', 'intro-corral', 'intro-myopia', 'intro-simple', 'geradeweg-intro',
+    'intro-masyu', 'intro-slither', 'intro-midloop', 'intro-castle', 'intro-corral', 'intro-myopia', 'intro-simple', 'geradeweg-intro', 'shingoki-intro',
     'masyu-8x8-beginner', 'masyu-8x8-medium', 'masyu-12x12-beginner', 'masyu-12x12-medium',
     'masyu-16x16-beginner', 'masyu-16x16-medium', 'masyu-12x20-beginner', 'masyu-12x20-medium',
     'masyu-16x24-beginner', 'masyu-16x24-medium',

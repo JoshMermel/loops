@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>How to Solve — Loop Puzzles</title>
-  <meta name="description" content="Every solving technique the Hint button knows across Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Myopia, Simple Loop, and Hybrids, with interactive examples.">
+  <meta name="description" content="Every solving technique the Hint button knows across Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Uchisoto (Inside / Outside), Myopia, Geradeweg, Shingoki, Simple Loop, and Hybrids, with interactive examples.">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <script>
     (function () {
@@ -16,46 +16,73 @@
   <style>
     :root {
       --bg: #f6f8fa; --card: #ffffff; --text: #1c2128; --muted: #57606a;
-      --border: #d8dee4; --accent: #1976d2; --code-bg: #eef2f6; --quote-bg: #f0f6fc;
+      --border: #d8dee4; --accent: #1976d2; --accent-ink: #ffffff; --code-bg: #eef2f6; --quote-bg: #f0f6fc;
     }
     :root[data-theme="dark"] {
       --bg: #0f1318; --card: #161b22; --text: #e6edf3; --muted: #9aa4b2;
-      --border: #2c3440; --accent: #6cb4ff; --code-bg: #1f2630; --quote-bg: #1a2433;
+      --border: #2c3440; --accent: #6cb4ff; --accent-ink: #0b1623; --code-bg: #1f2630; --quote-bg: #1a2433;
     }
     * { box-sizing: border-box; }
     body {
-      margin: 0; padding: 24px 16px 64px; background: var(--bg); color: var(--text);
+      margin: 0; padding: 20px 16px 64px; background: var(--bg); color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; line-height: 1.55;
     }
-    main { max-width: 760px; margin: 0 auto; }
-    .back { display: inline-block; margin-bottom: 12px; color: var(--accent); text-decoration: none; font-weight: 600; }
+    main { max-width: 780px; margin: 0 auto; }
+    .back { display: inline-block; margin-bottom: 10px; color: var(--accent); text-decoration: none; font-weight: 600; }
     .back:hover { text-decoration: underline; }
-    h1 { margin: 0 0 8px; font-size: 1.9rem; }
-    h2 { margin: 36px 0 10px; padding-bottom: 6px; border-bottom: 2px solid var(--border); font-size: 1.38rem; }
+    h1 { margin: 0 0 8px; font-size: 1.85rem; }
+    h2 { margin: 24px 0 10px; padding-bottom: 6px; border-bottom: 2px solid var(--border); font-size: 1.38rem; }
     h3 { margin: 0 0 4px; font-size: 1.1rem; }
     .sub-heading { margin: 26px 0 8px; font-size: 1.18rem; }
+    h2, .sub-heading, .rule-card { scroll-margin-top: 96px; }
     p { margin: 0 0 12px; }
     ul { margin: 0 0 14px; padding-left: 22px; }
     li { margin: 4px 0; }
     code { background: var(--code-bg); padding: 1px 6px; border-radius: 4px; font-size: 0.9em; }
-    .lead { color: var(--muted); font-size: 1.02rem; }
-    .toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 22px; }
+    .lead { color: var(--muted); font-size: 0.98rem; }
+    .tabs-bar {
+      position: sticky; top: 0; z-index: 20;
+      display: flex; flex-wrap: wrap; gap: 6px;
+      margin: 14px -16px 18px; padding: 10px 16px;
+      background: var(--bg); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+    }
+    .tabs-bar a {
+      padding: 5px 11px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--card); color: var(--text); text-decoration: none;
+      font-size: 0.84rem; font-weight: 600; line-height: 1.25; white-space: nowrap;
+      transition: border-color 0.12s, background 0.12s, color 0.12s;
+    }
+    .tabs-bar a:hover { border-color: var(--accent); color: var(--accent); }
+    .tabs-bar a.active {
+      background: var(--accent); border-color: var(--accent); color: var(--accent-ink);
+    }
+    .tabs-bar a.tab-all {
+      margin-left: auto; border-style: dashed; color: var(--muted);
+    }
+    .tabs-bar a.tab-all:hover { color: var(--accent); border-color: var(--accent); }
+    .tabs-bar a.tab-all.active {
+      border-style: solid; background: var(--accent); border-color: var(--accent); color: var(--accent-ink);
+    }
+    .tab-panel[hidden] { display: none; }
+    .toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 20px; }
     .toc a {
-      padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border);
-      background: var(--card); color: var(--accent); text-decoration: none; font-size: 0.88rem; font-weight: 600;
+      padding: 4px 11px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--card); color: var(--accent); text-decoration: none; font-size: 0.85rem; font-weight: 600;
     }
     .toc a:hover { border-color: var(--accent); }
     .family-grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
       gap: 10px; margin: 12px 0 18px;
     }
     .family-card {
       background: var(--card); border: 1px solid var(--border); border-radius: 10px;
-      padding: 12px 14px; text-decoration: none; color: inherit; display: block;
+      padding: 12px 14px; text-decoration: none; color: inherit; display: flex; flex-direction: column; gap: 4px;
     }
     .family-card:hover { border-color: var(--accent); }
-    .family-card b { display: block; margin-bottom: 4px; color: var(--accent); }
-    .family-card span { font-size: 0.88rem; color: var(--muted); }
+    .family-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .family-card b { color: var(--accent); }
+    .family-card .card-count { font-size: 0.76rem; color: var(--muted); white-space: nowrap; }
+    .family-card span.card-desc { font-size: 0.86rem; color: var(--muted); line-height: 1.4; }
     .rule-card {
       background: var(--card); border: 1px solid var(--border); border-radius: 10px;
       padding: 16px 18px; margin: 14px 0;
@@ -69,65 +96,78 @@
       background: var(--quote-bg); border-radius: 0 6px 6px 0; font-size: 0.95rem;
     }
     .none { color: var(--muted); font-style: italic; margin: 8px 0 0; }
+    @media (max-width: 600px) {
+      .tabs-bar { gap: 5px; padding: 8px 12px; }
+      .tabs-bar a { padding: 4px 9px; font-size: 0.8rem; }
+      h2, .sub-heading, .rule-card { scroll-margin-top: 120px; }
+    }
   </style>
 </head>
 <body>
   <main>
     <a class="back" href="../index.html">← Back to Puzzles</a>
     <h1>How to Solve — Loop Puzzles</h1>
-    <p class="lead">Every solving technique the Hint button knows across <b>Masyu</b>, <b>Slitherlink</b>, <b>Mid-loop</b>, <b>Castle Wall</b>, <b>Corral</b>, <b>Myopia</b>, <b>Simple Loop</b>, and <b>Hybrids</b>. Click any diagram to open that exact puzzle in the app.</p>
-    <nav class="toc" aria-label="Jump to section">
-      <a href="#rules">Rules at a glance</a>
-      <a href="#loop-fundamentals">Loop fundamentals</a>
-      <a href="#puzzle-masyu">⚪ Masyu</a>
-      <a href="#variant-slitherlink">🔢 Slitherlink</a>
-      <a href="#variant-midloop">🎯 Mid-loop</a>
-      <a href="#variant-castlewall">🏰 Castle Wall</a>
-      <a href="#variant-corral">🐄 Corral</a>
-      <a href="#variant-inout">◐ Uchisoto (Inside / Outside)</a>
-      <a href="#variant-myopia">↔️ Myopia</a>
-      <a href="#variant-geradeweg">📏 Geradeweg</a>
-      <a href="#variant-full">🔁 Simple Loop</a>
-      <a href="#variant-swiss">🧀 Modifiers &amp; Hybrids</a>
+    <p class="lead">Every solving technique the Hint button knows across <b>Masyu</b>, <b>Slitherlink</b>, <b>Mid-loop</b>, <b>Castle Wall</b>, <b>Corral</b>, <b>Uchisoto (Inside / Outside)</b>, <b>Myopia</b>, <b>Geradeweg</b>, <b>Shingoki</b>, <b>Simple Loop</b>, and <b>Hybrids</b>. Pick a tab below or click any diagram to open that puzzle in the app.</p>
+    <nav class="tabs-bar" role="tablist" aria-label="Solving guide sections">
+      <a role="tab" href="#rules" data-tab="rules">Overview</a>
+      <a role="tab" href="#loop-fundamentals" data-tab="loop-fundamentals">🧭 Loop fundamentals</a>
+      <a role="tab" href="#puzzle-masyu" data-tab="puzzle-masyu">⚪ Masyu</a>
+      <a role="tab" href="#variant-slitherlink" data-tab="variant-slitherlink">🔢 Slitherlink</a>
+      <a role="tab" href="#variant-midloop" data-tab="variant-midloop">🎯 Mid-loop</a>
+      <a role="tab" href="#variant-castlewall" data-tab="variant-castlewall">🏰 Castle Wall</a>
+      <a role="tab" href="#variant-corral" data-tab="variant-corral">🐄 Corral</a>
+      <a role="tab" href="#variant-inout" data-tab="variant-inout">◐ Uchisoto (Inside / Outside)</a>
+      <a role="tab" href="#variant-myopia" data-tab="variant-myopia">↔️ Myopia</a>
+      <a role="tab" href="#variant-geradeweg" data-tab="variant-geradeweg">📏 Geradeweg</a>
+      <a role="tab" href="#variant-shingoki" data-tab="variant-shingoki">🚦 Shingoki</a>
+      <a role="tab" href="#variant-full" data-tab="variant-full">🔁 Simple Loop</a>
+      <a role="tab" href="#variant-rules" data-tab="variant-rules">🧀 Modifiers &amp; Hybrids</a>
+      <a role="tab" class="tab-all" href="#all" data-tab="all">Show all</a>
     </nav>
 
-    <h2 id="rules">Rules at a glance</h2>
-    <p>Every puzzle shares one core goal: draw <b>one single closed loop</b> along the grid lines with no crossings or branches. Jump directly to any puzzle family:</p>
-    <div class="family-grid">
-      <a class="family-card" href="#puzzle-masyu"><b>⚪ Masyu</b><span>Go straight through white circles (turning beside them); turn 90° at black circles (going straight two steps out).</span></a>
-      <a class="family-card" href="#variant-slitherlink"><b>🔢 Slitherlink</b><span>Each number 0–3 inside a square tells how many of its four sides belong to the single closed loop.</span></a>
-      <a class="family-card" href="#variant-midloop"><b>🎯 Mid-loop</b><span>Pass straight through every teal dot at the exact midpoint of its straight segment (equal length on both sides).</span></a>
-      <a class="family-card" href="#variant-castlewall"><b>🏰 Castle Wall</b><span>White walls stay inside, black walls stay outside, and arrows count parallel loop segments to the board edge.</span></a>
-      <a class="family-card" href="#variant-corral"><b>🐄 Corral</b><span>Also known as Bag / Cave: circled numbers stay inside the loop and count visible inside squares in all 4 directions.</span></a>
-      <a class="family-card" href="#variant-myopia"><b>↔️ Myopia</b><span>Arrows inside squares point in all orthogonal directions that tie for the nearest loop segment.</span></a>
-      <a class="family-card" href="#variant-geradeweg"><b>📏 Geradeweg</b><span>Circled numbers give the exact straight segment length through them — and if turning 90°, both arms have that length.</span></a>
-      <a class="family-card" href="#variant-full"><b>🔁 Simple Loop</b><span>Visit every active intersection dot on the grid, guided by given lines, ✕ walls, or Uchisoto IN/OUT rooms.</span></a>
-      <a class="family-card" href="#variant-gray"><b>🔘 Gray circles</b><span>Masyu circles whose color (white or black) is hidden — deduce which each one is as you solve.</span></a>
-      <a class="family-card" href="#variant-swiss"><b>🧀 Swiss cheese &amp; Hybrids</b><span>Cutout holes (each entirely Inside or Outside) and two-ruleset hybrids that genuinely require both.</span></a>
-    </div>
+    <section class="tab-panel" data-panel="rules">
+      <h2 id="rules">Rules at a glance</h2>
+      <p>Every puzzle shares one core goal: draw <b>one single closed loop</b> along the grid lines with no crossings or branches. Jump straight to a puzzle family or the shared loop techniques:</p>
+      <div class="family-grid">
+        <a class="family-card" href="#loop-fundamentals"><div class="family-card-head"><b>🧭 Loop fundamentals</b><span class="card-count">28 rules</span></div><span class="card-desc">Shared techniques that work on every puzzle family: dead ends, no early close, Inside/Outside shading, chokepoints, symmetry, and lookahead.</span></a>
+        <a class="family-card" href="#puzzle-masyu"><div class="family-card-head"><b>⚪ Masyu</b><span class="card-count">23 rules</span></div><span class="card-desc">White circles (○): pass straight through and turn 90° at least once at an adjacent intersection. Black circles (●): turn 90° at the circle and go straight for at least two segments in both exit directions.</span></a>
+        <a class="family-card" href="#variant-slitherlink"><div class="family-card-head"><b>🔢 Slitherlink</b><span class="card-count">10 rules</span></div><span class="card-desc">Each number 0–3 sits inside a grid square and tells how many of that square’s four sides belong to the single closed loop (blank squares can have any number of sides).</span></a>
+        <a class="family-card" href="#variant-midloop"><div class="family-card-head"><b>🎯 Mid-loop</b><span class="card-count">6 rules</span></div><span class="card-desc">Every teal dot sits either on an intersection (even straight run: 2, 4, …) or on a segment midpoint (odd straight run: 1, 3, …). The single closed loop must pass straight through every teal dot with equal straight lengths on both sides up to the 90° turns at each end.</span></a>
+        <a class="family-card" href="#variant-castlewall"><div class="family-card-head"><b>🏰 Castle Wall</b><span class="card-count">6 rules</span></div><span class="card-desc">Blocked wall tiles cannot be entered by the loop. White walls must lie Inside the loop, black walls must lie Outside the loop, and gray walls may lie on either side.</span></a>
+        <a class="family-card" href="#variant-corral"><div class="family-card-head"><b>🐄 Corral</b><span class="card-count">9 rules</span></div><span class="card-desc">Also known as Bag or Cave. Every circled number sits strictly Inside the single closed loop and counts the total number of Inside squares orthogonally visible from that square in all four directions (up, down, left, right), including itself, stopping in each direction at the loop fence or board edge.</span></a>
+        <a class="family-card" href="#variant-inout"><div class="family-card-head"><b>◐ Uchisoto (Inside / Outside)</b><span class="card-count">1 rule</span></div><span class="card-desc">Squares marked IN must lie strictly Inside the single closed loop, and squares marked OUT must lie strictly Outside.</span></a>
+        <a class="family-card" href="#variant-myopia"><div class="family-card-head"><b>↔️ Myopia</b><span class="card-count">3 rules</span></div><span class="card-desc">Arrows inside a square point in all orthogonal directions that tie for the nearest loop segment from that square. Every non-arrow direction must either hit the loop strictly farther away or not hit it at all. Arrow squares may lie inside or outside the loop.</span></a>
+        <a class="family-card" href="#variant-geradeweg"><div class="family-card-head"><b>📏 Geradeweg</b><span class="card-count">6 rules</span></div><span class="card-desc">Every circled number sits on an intersection that the single closed loop must visit. If the loop goes straight through a circled n, that straight segment must have total length n.</span></a>
+        <a class="family-card" href="#variant-shingoki"><div class="family-card-head"><b>🚦 Shingoki</b><span class="card-count">5 rules</span></div><span class="card-desc">Every numbered circle sits on an intersection that the single closed loop must visit. White circles must go straight through; black circles must turn 90°. In both cases, the number gives the sum of the two straight segment lengths leaving the circle.</span></a>
+        <a class="family-card" href="#variant-full"><div class="family-card-head"><b>🔁 Simple Loop</b><span class="card-count">2 rules</span></div><span class="card-desc">The loop must visit every active intersection dot on the grid (none may be left empty). Dark pre-filled segments and bold ✕ walls are permanent givens.</span></a>
+        <a class="family-card" href="#variant-gray"><div class="family-card-head"><b>🔘 Gray circles</b></div><span class="card-desc">Masyu circles whose color (white or black) is hidden — deduce which each one is as you solve.</span></a>
+        <a class="family-card" href="#variant-swiss"><div class="family-card-head"><b>🧀 Swiss cheese &amp; Hybrids</b><span class="card-count">5 rules</span></div><span class="card-desc">Cutout holes (each entirely Inside or Outside) and two-ruleset hybrids that genuinely require both.</span></a>
+      </div>
+    </section>
 
-    <h2 id="loop-fundamentals">Loop fundamentals</h2>
-    <p>These universal techniques work identically on <b>every</b> puzzle family. A puzzle’s difficulty tier (Beginner, Medium, Hard, or Expert) comes from the hardest required rule across both loop fundamentals and puzzle-specific techniques.</p>
-    <nav class="toc" aria-label="Jump to fundamental tier">
-      <a href="#bookkeeping">Bookkeeping</a>
-      <a href="#beginner">Beginner</a>
-      <a href="#medium">Medium</a>
-      <a href="#hard">Hard</a>
-      <a href="#expert">Expert</a>
-    </nav>
+    <section class="tab-panel" data-panel="loop-fundamentals">
+      <h2 id="loop-fundamentals">🧭 Loop fundamentals</h2>
+      <p>These universal techniques work identically on <b>every</b> puzzle family. A puzzle’s difficulty tier (Beginner, Medium, Hard, or Expert) comes from the hardest required rule across both loop fundamentals and puzzle-specific techniques.</p>
+      <nav class="toc" aria-label="Jump to fundamental tier">
+        <a href="#bookkeeping">Bookkeeping</a>
+        <a href="#beginner">Beginner</a>
+        <a href="#medium">Medium</a>
+        <a href="#hard">Hard</a>
+        <a href="#expert">Expert</a>
+      </nav>
 
-    <h3 class="sub-heading" id="bookkeeping">Bookkeeping</h3>
-    <p>5 core bookkeeping rules cost 1 each and run automatically before each hint step so the board stays tidy:</p>
-    <ul>
-      <li><code>edgesOffCellOff</code> (cost 1): A segment touching an off-loop cell is off.</li>
-      <li><code>edgeEnds</code> (cost 1): A segment puts both of its cells on the loop.</li>
-      <li><code>fullCell</code> (cost 1): A cell with two segments takes no more.</li>
-      <li><code>isolatedCellOff</code> (cost 1): A cell with all its edges off is not on the loop.</li>
-      <li><code>closedLoopRestOff</code> (cost 1): Once the single loop is closed, all remaining cells are off the loop.</li>
-    </ul>
+      <h3 class="sub-heading" id="bookkeeping">Bookkeeping</h3>
+      <p>5 core bookkeeping rules cost 1 each and run automatically before each hint step so the board stays tidy:</p>
+      <ul>
+        <li><code>edgesOffCellOff</code> (cost 1): A segment touching an off-loop cell is off.</li>
+        <li><code>edgeEnds</code> (cost 1): A segment puts both of its cells on the loop.</li>
+        <li><code>fullCell</code> (cost 1): A cell with two segments takes no more.</li>
+        <li><code>isolatedCellOff</code> (cost 1): A cell with all its edges off is not on the loop.</li>
+        <li><code>closedLoopRestOff</code> (cost 1): Once the single loop is closed, all remaining cells are off the loop.</li>
+      </ul>
 
-    <h3 class="sub-heading" id="beginner">Beginner</h3>
-    <p>A puzzle is rated <b>Beginner</b> when its hardest required step is in this tier: direct local deductions — basic clue rules, dead ends, forced exits, and not closing the loop early.</p>
+      <h3 class="sub-heading" id="beginner">Beginner</h3>
+      <p>A puzzle is rated <b>Beginner</b> when its hardest required step is in this tier: direct local deductions — basic clue rules, dead ends, forced exits, and not closing the loop early.</p>
 
     <section class="rule-card" id="deadEnd">
       <h3><code>deadEnd</code></h3>
@@ -156,8 +196,8 @@
       <blockquote>Hint says: "D5 and D6 are the two ends of the same open path while other loop cells lie outside it, so D5–D6 cannot connect them."</blockquote>
     </section>
 
-    <h3 class="sub-heading" id="medium">Medium</h3>
-    <p>A puzzle is rated <b>Medium</b> when its hardest required step is in this tier: multi-step local patterns, basic border-anchored Inside/Outside shading, and 1-step local lookahead.</p>
+      <h3 class="sub-heading" id="medium">Medium</h3>
+      <p>A puzzle is rated <b>Medium</b> when its hardest required step is in this tier: multi-step local patterns, basic border-anchored Inside/Outside shading, and 1-step local lookahead.</p>
 
     <section class="rule-card" id="closingCell">
       <h3><code>closingCell</code></h3>
@@ -213,8 +253,8 @@
       <blockquote>Hint says: "Imagine a segment at C3–D3: then C2 must use C2–D2; and finally the Mid-loop dot at E3 has no valid symmetric straight segment. So cross out C3–D3."</blockquote>
     </section>
 
-    <h3 class="sub-heading" id="hard">Hard</h3>
-    <p>A puzzle is rated <b>Hard</b> when its hardest required step is in this tier: clue-powered Inside/Outside shading, global loop topology (corridors, chokepoints, parity), symmetry, and short single-thread lookahead.</p>
+      <h3 class="sub-heading" id="hard">Hard</h3>
+      <p>A puzzle is rated <b>Hard</b> when its hardest required step is in this tier: clue-powered Inside/Outside shading, global loop topology (corridors, chokepoints, parity), symmetry, and short single-thread lookahead.</p>
 
     <section class="rule-card" id="corridorNoEarlyClose">
       <h3><code>corridorNoEarlyClose</code></h3>
@@ -322,8 +362,8 @@
       <blockquote>Hint says: "Imagine a segment at A5–B5: then the 2↓ clue at B1 needs all of its remaining open segments; then the forced channel from B6 runs to B7; and finally it closes into a separate mini-loop. So cross out A5–B5."</blockquote>
     </section>
 
-    <h3 class="sub-heading" id="expert">Expert</h3>
-    <p>A puzzle is rated <b>Expert</b> when its hardest required step is in this tier: longer multi-front or area-parity lookahead chains and trial-and-contradiction deductions.</p>
+      <h3 class="sub-heading" id="expert">Expert</h3>
+      <p>A puzzle is rated <b>Expert</b> when its hardest required step is in this tier: longer multi-front or area-parity lookahead chains and trial-and-contradiction deductions.</p>
 
     <section class="rule-card" id="imagineChain">
       <h3><code>imagineChain</code></h3>
@@ -343,8 +383,11 @@
       <blockquote>Hint says: "Imagine no segment at C6–D6 and follow the forced deductions (starting with: C6 must use C5–C6 and B6–C6; then D6 must use D5–D6 and D6–E6; then the 2 square C5–D6 already has 2 segments, so its other sides are off; then B5 cannot connect C5 and A5 early, so it must use B4–B5; reaching a contradiction after 12 steps). So draw C6–D6."</blockquote>
     </section>
 
-    <h2 id="puzzle-masyu">⚪ Masyu</h2>
-    <p><b>White circles (○):</b> pass straight through and turn 90° at least once at an adjacent intersection. <b>Black circles (●):</b> turn 90° at the circle and go straight for at least two segments in both exit directions.</p>
+    </section>
+
+    <section class="tab-panel" data-panel="puzzle-masyu">
+      <h2 id="puzzle-masyu">⚪ Masyu</h2>
+      <p><b>White circles (○):</b> pass straight through and turn 90° at least once at an adjacent intersection. <b>Black circles (●):</b> turn 90° at the circle and go straight for at least two segments in both exit directions.</p>
 
     <section class="rule-card" id="whiteStraight">
       <h3><code>whiteStraight</code></h3>
@@ -506,12 +549,12 @@
       <blockquote>Hint says: "Imagine the black circle at E3 goes up: then going right fails (it closes into a separate mini-loop), and going left fails (D2 is left with only one way out). So E3 cannot go up — it must go two cells down."</blockquote>
     </section>
 
-    <h3 class="sub-heading" id="variant-gray">Gray circles</h3>
-    <p>Each gray circle is secretly either a <b>white</b> or a <b>black</b> circle — figuring out which is part of the puzzle. Tap a gray circle in the app to label it as an optional note.</p>
+      <h3 class="sub-heading" id="variant-gray">Gray circles</h3>
+      <p>Each gray circle is secretly either a <b>white</b> or a <b>black</b> circle — figuring out which is part of the puzzle. Tap a gray circle in the app to label it as an optional note.</p>
 
-    <ul>
-      <li><b>Bookkeeping:</b> <code>grayFromShape</code> (cost 1): A gray circle with two drawn segments resolves to white (straight) or black (turn).</li>
-    </ul>
+      <ul>
+        <li><b>Bookkeeping:</b> <code>grayFromShape</code> (cost 1): A gray circle with two drawn segments resolves to white (straight) or black (turn).</li>
+      </ul>
 
     <section class="rule-card" id="grayMustBeBlack">
       <h3><code>grayMustBeBlack</code></h3>
@@ -549,8 +592,11 @@
       <blockquote>Hint says: "Whether the gray circle at G1 is white or black, it must draw F1–G1."</blockquote>
     </section>
 
-    <h2 id="variant-slitherlink">🔢 Slitherlink</h2>
-    <p>Each number <b>0–3</b> sits inside a grid square and tells how many of that square’s four sides belong to the single closed loop (blank squares can have any number of sides).</p>
+    </section>
+
+    <section class="tab-panel" data-panel="variant-slitherlink">
+      <h2 id="variant-slitherlink">🔢 Slitherlink</h2>
+      <p>Each number <b>0–3</b> sits inside a grid square and tells how many of that square’s four sides belong to the single closed loop (blank squares can have any number of sides).</p>
 
     <section class="rule-card" id="slitherZero">
       <h3><code>slitherZero</code></h3>
@@ -642,8 +688,11 @@
       <blockquote>Hint says: "Inside/outside shading: the 3 square D7–E8 needs all remaining sides to cross the loop, making D7–E8 Inside — shade D7–E8 Inside."</blockquote>
     </section>
 
-    <h2 id="variant-midloop">🎯 Mid-loop</h2>
-    <p>Every teal dot sits either on an intersection (even straight run: 2, 4, …) or on a segment midpoint (odd straight run: 1, 3, …). The single closed loop must pass <b>straight through</b> every teal dot with <b>equal straight lengths</b> on both sides up to the 90° turns at each end. Because intersection dots always go straight through, diagonal Inside/Outside shading (<a href="#faceClue"><code>faceClue</code></a>) also applies to them.</p>
+    </section>
+
+    <section class="tab-panel" data-panel="variant-midloop">
+      <h2 id="variant-midloop">🎯 Mid-loop</h2>
+      <p>Every teal dot sits either on an intersection (even straight run: 2, 4, …) or on a segment midpoint (odd straight run: 1, 3, …). The single closed loop must pass <b>straight through</b> every teal dot with <b>equal straight lengths</b> on both sides up to the 90° turns at each end. Because intersection dots always go straight through, diagonal Inside/Outside shading (<a href="#faceClue"><code>faceClue</code></a>) also applies to them.</p>
 
     <section class="rule-card" id="midEdgeDot">
       <h3><code>midEdgeDot</code></h3>
@@ -699,8 +748,11 @@
       <blockquote>Hint says: "The Mid-loop dot at F6 has no valid symmetric straight length vertically, so it must run horizontally: draw E6–F6 and F6–G6; cross out F5–F6 and F6–F7."</blockquote>
     </section>
 
-    <h2 id="variant-castlewall">🏰 Castle Wall</h2>
-    <p>Blocked wall tiles cannot be entered by the loop. <b>White walls</b> must lie <b>Inside</b> the loop, <b>black walls</b> must lie <b>Outside</b> the loop, and <b>gray walls</b> may lie on either side. Each numbered arrow counts the total number of loop segments running <b>parallel</b> to the arrow from that tile all the way to the board edge (looking past any other wall tiles). White and black walls automatically anchor Inside/Outside shading (<a href="#faceShade"><code>faceShade</code></a>).</p>
+    </section>
+
+    <section class="tab-panel" data-panel="variant-castlewall">
+      <h2 id="variant-castlewall">🏰 Castle Wall</h2>
+      <p>Blocked wall tiles cannot be entered by the loop. <b>White walls</b> must lie <b>Inside</b> the loop, <b>black walls</b> must lie <b>Outside</b> the loop, and <b>gray walls</b> may lie on either side. Each numbered arrow counts the total number of loop segments running <b>parallel</b> to the arrow from that tile all the way to the board edge (looking past any other wall tiles). White and black walls automatically anchor Inside/Outside shading (<a href="#faceShade"><code>faceShade</code></a>).</p>
 
     <section class="rule-card" id="castleZero">
       <h3><code>castleZero</code></h3>
@@ -756,8 +808,11 @@
       <blockquote>Hint says: "The 3↓ clue at F2 allows at most 1 of the two perpendicular segments meeting at F4; combining that with the 3→ ray from A4 forces the rest of its count — draw B4–C4 and D4–E4."</blockquote>
     </section>
 
-    <h2 id="variant-corral">🐄 Corral</h2>
-    <p>Also known as <b>Bag</b> or <b>Cave</b>. Every circled number sits strictly <b>Inside</b> the single closed loop and counts the total number of <b>Inside</b> squares orthogonally visible from that square in all four directions (up, down, left, right), <b>including itself</b>, stopping in each direction at the loop fence or board edge. Every Corral square automatically anchors Inside/Outside shading (<a href="#faceShade"><code>faceShade</code></a>).</p>
+    </section>
+
+    <section class="tab-panel" data-panel="variant-corral">
+      <h2 id="variant-corral">🐄 Corral</h2>
+      <p>Also known as <b>Bag</b> or <b>Cave</b>. Every circled number sits strictly <b>Inside</b> the single closed loop and counts the total number of <b>Inside</b> squares orthogonally visible from that square in all four directions (up, down, left, right), <b>including itself</b>, stopping in each direction at the loop fence or board edge. Every Corral square automatically anchors Inside/Outside shading (<a href="#faceShade"><code>faceShade</code></a>).</p>
 
     <section class="rule-card" id="corralEdge">
       <h3><code>corralEdge</code></h3>
@@ -840,8 +895,11 @@
       <blockquote>Hint says: "Crossing out A2–B2 forces the 2 at A2–B3 to cap its sightline, filling a corner whose cross opens the 2 at B3–C4 past 2 — draw A2–B2."</blockquote>
     </section>
 
-    <h2 id="variant-inout">◐ Uchisoto (Inside / Outside)</h2>
-    <p>Squares marked <b>IN</b> must lie strictly <b>Inside</b> the single closed loop, and squares marked <b>OUT</b> must lie strictly <b>Outside</b>. Every labeled square automatically anchors Inside/Outside shading (<a href="#faceShade"><code>faceShade</code></a>).</p>
+    </section>
+
+    <section class="tab-panel" data-panel="variant-inout">
+      <h2 id="variant-inout">◐ Uchisoto (Inside / Outside)</h2>
+      <p>Squares marked <b>IN</b> must lie strictly <b>Inside</b> the single closed loop, and squares marked <b>OUT</b> must lie strictly <b>Outside</b>. Every labeled square automatically anchors Inside/Outside shading (<a href="#faceShade"><code>faceShade</code></a>).</p>
 
     <section class="rule-card" id="inoutEdge">
       <h3><code>inoutEdge</code></h3>
@@ -852,8 +910,11 @@
       <blockquote>Hint says: "Square A1–B2 is marked IN and sits on the board border (outside), so the loop must separate them — draw A1–B1."</blockquote>
     </section>
 
-    <h2 id="variant-myopia">↔️ Myopia</h2>
-    <p>Arrows inside a square point in <b>all</b> orthogonal directions that tie for the <b>nearest</b> loop segment from that square. Every non-arrow direction must either hit the loop strictly farther away or not hit it at all. Arrow squares may lie inside or outside the loop.</p>
+    </section>
+
+    <section class="tab-panel" data-panel="variant-myopia">
+      <h2 id="variant-myopia">↔️ Myopia</h2>
+      <p>Arrows inside a square point in <b>all</b> orthogonal directions that tie for the <b>nearest</b> loop segment from that square. Every non-arrow direction must either hit the loop strictly farther away or not hit it at all. Arrow squares may lie inside or outside the loop.</p>
 
     <section class="rule-card" id="myopiaRay">
       <h3><code>myopiaRay</code></h3>
@@ -882,8 +943,11 @@
       <blockquote>Hint says: "At B2–C3 (right/down/left), checking immediate exits eliminates every distance except 1, so we must draw 4 segments; cross out 4 edges."</blockquote>
     </section>
 
-    <h2 id="variant-geradeweg">📏 Geradeweg</h2>
-    <p>Every circled number sits on an intersection that the single closed loop must visit. If the loop goes <b>straight through</b> a circled <code>n</code>, that straight segment must have total length <code>n</code>. If the loop <b>turns 90°</b> at a circled <code>n</code>, <b>both</b> orthogonal arms meeting at that corner must each have length <code>n</code> (so a <code>1</code> must always turn with two length-1 arms, giving it the same 3-to-1 Inside/Outside corner shading rule as a black circle).</p>
+    </section>
+
+    <section class="tab-panel" data-panel="variant-geradeweg">
+      <h2 id="variant-geradeweg">📏 Geradeweg</h2>
+      <p>Every circled number sits on an intersection that the single closed loop must visit. If the loop goes <b>straight through</b> a circled <code>n</code>, that straight segment must have total length <code>n</code>. If the loop <b>turns 90°</b> at a circled <code>n</code>, <b>both</b> orthogonal arms meeting at that corner must each have length <code>n</code> (so a <code>1</code> must always turn with two length-1 arms, giving it the same 3-to-1 Inside/Outside corner shading rule as a black circle).</p>
 
     <section class="rule-card" id="geradeOneWall">
       <h3><code>geradeOneWall</code></h3>
@@ -927,8 +991,52 @@
       <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
     </section>
 
-    <h2 id="variant-full">🔁 Simple Loop</h2>
-    <p>The loop must visit <b>every</b> active intersection dot on the grid (none may be left empty). Dark pre-filled segments and bold <b>✕</b> walls are permanent givens.</p>
+    </section>
+
+    <section class="tab-panel" data-panel="variant-shingoki">
+      <h2 id="variant-shingoki">🚦 Shingoki</h2>
+      <p>Every numbered circle sits on an intersection that the single closed loop must visit. <b>White circles</b> must go <b>straight through</b>; <b>black circles</b> must <b>turn 90°</b>. In both cases, the number gives the <b>sum of the two straight segment lengths</b> leaving the circle. White circles also carry diagonal opposite Inside/Outside parity and black circles carry 3-to-1 corner parity (<a href="#faceClue"><code>faceClue</code></a>).</p>
+
+    <section class="rule-card" id="shingokiWhiteAxis">
+      <h3><code>shingokiWhiteAxis</code></h3>
+      <div class="rule-meta">Beginner, cost 2</div>
+      <p>A white Shingoki circle blocked on one axis must go straight along the other.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="shingokiBlackWall">
+      <h3><code>shingokiBlackWall</code></h3>
+      <div class="rule-meta">Beginner, cost 3</div>
+      <p>A black Shingoki circle must turn 90°, so blocking one side forces the opposite exit (and caps a black 2 at length 1).</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="shingokiWhiteSpan">
+      <h3><code>shingokiWhiteSpan</code></h3>
+      <div class="rule-meta">Beginner, cost 4</div>
+      <p>A white Shingoki circle on a known straight axis pins the forced overlap or cap of its length-n run.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="shingokiBlackSpan">
+      <h3><code>shingokiBlackSpan</code></h3>
+      <div class="rule-meta">Beginner, cost 4</div>
+      <p>A black Shingoki circle turning along known arms pins the forced extensions or caps for arm sum n.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="shingokiPlacements">
+      <h3><code>shingokiPlacements</code></h3>
+      <div class="rule-meta">Medium, cost 13</div>
+      <p>Every remaining valid length-n layout for a Shingoki circle agrees on a forced edge.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    </section>
+
+    <section class="tab-panel" data-panel="variant-full">
+      <h2 id="variant-full">🔁 Simple Loop</h2>
+      <p>The loop must visit <b>every</b> active intersection dot on the grid (none may be left empty). Dark pre-filled segments and bold <b>✕</b> walls are permanent givens.</p>
 
     <section class="rule-card" id="checkerPocket">
       <h3><code>checkerPocket</code></h3>
@@ -948,12 +1056,15 @@
       <blockquote>Hint says: "Checkerboard parity (imagine coloring the dots in alternating light/dark — every segment joins opposite colors): inside the highlighted area, light dots need 8 more segment ends and dark dots need 7, so 1 more segment must leave from light dots than dark dots — draw A4–A5; cross out B4–B5."</blockquote>
     </section>
 
-    <h2 id="variant-rules">Board modifiers &amp; Hybrids</h2>
-    <h3 class="sub-heading" id="variant-swiss">🧀 Swiss cheese</h3>
-    <p>Cutout holes cannot be entered. Every enclosed hole lies entirely <b>Inside</b> or entirely <b>Outside</b> the loop (tap anywhere in a hole to shade it). All loop techniques — especially border rules, <a href="#chokepoint"><code>chokepoint</code></a>, <a href="#faceShade"><code>faceShade</code></a>, <a href="#faceClue"><code>faceClue</code></a>, and <a href="#faceSlither"><code>faceSlither</code></a> — work naturally around and across interior holes.</p>
-    <h3 class="sub-heading" id="hybrids">🔀 Hybrids</h3>
-    <p>In <b>Hybrids</b> books, two clue families (Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Myopia, and Hamilton cycle in pairs) share one single closed loop, and every puzzle is verified to genuinely require both rule sets. Inside/Outside shading, Castle Wall rays, Corral sightlines, Myopia arrows, and Mid-loop constraints automatically combine across clue families, and the Hint button also knows these dedicated cross-family deductions (with <code>corralThroughSlither3</code> and <code>slitherBlackCorner</code> inspired by <a href="https://krazydad.com/area51/" target="_blank" rel="noopener">KrazyDad’s Area 51</a>, originally designed by David Millar):</p>
-    
+    </section>
+
+    <section class="tab-panel" data-panel="variant-rules">
+      <h2 id="variant-rules">🧀 Board modifiers &amp; Hybrids</h2>
+      <h3 class="sub-heading" id="variant-swiss">🧀 Swiss cheese</h3>
+      <p>Cutout holes cannot be entered. Every enclosed hole lies entirely <b>Inside</b> or entirely <b>Outside</b> the loop (tap anywhere in a hole to shade it). All loop techniques — especially border rules, <a href="#chokepoint"><code>chokepoint</code></a>, <a href="#faceShade"><code>faceShade</code></a>, <a href="#faceClue"><code>faceClue</code></a>, and <a href="#faceSlither"><code>faceSlither</code></a> — work naturally around and across interior holes.</p>
+      <h3 class="sub-heading" id="hybrids">🔀 Hybrids</h3>
+      <p>In <b>Hybrids</b> books, two clue families (Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Myopia, and Simple Loop in pairs) share one single closed loop, and every puzzle is verified to genuinely require both rule sets. Inside/Outside shading, Castle Wall rays, Corral sightlines, Myopia arrows, and Mid-loop constraints automatically combine across clue families, and the Hint button also knows these dedicated cross-family deductions (with <code>corralThroughSlither3</code> and <code>slitherBlackCorner</code> inspired by <a href="https://krazydad.com/area51/" target="_blank" rel="noopener">KrazyDad’s Area 51</a>, originally designed by David Millar):</p>
+      
     <section class="rule-card" id="slitherStraightCorner">
       <h3><code>slitherStraightCorner</code></h3>
       <div class="rule-meta">Medium, cost 11</div>
@@ -994,6 +1105,70 @@
       <p class="caption">ARMORY-42 (8×8, after 12 earlier hints). Click the picture to open this puzzle in the app.</p>
       <blockquote>Hint says: "Because B5 must be visited and is already blocked on one perpendicular side, crossing out A5–B5 would also block the black circle at C5 from entering through B5–C5 — stranding B5. So draw A5–B5."</blockquote>
     </section>
+    </section>
   </main>
+  <script>
+    (function () {
+      var tabs = Array.prototype.slice.call(document.querySelectorAll('.tabs-bar a[data-tab]'));
+      var panels = Array.prototype.slice.call(document.querySelectorAll('.tab-panel[data-panel]'));
+      var panelIds = new Set(panels.map(function (p) { return p.dataset.panel; }));
+
+      function setActiveTab(tabId) {
+        var showAll = tabId === 'all';
+        if (!showAll && !panelIds.has(tabId)) tabId = 'rules';
+        for (var i = 0; i < panels.length; i++) {
+          panels[i].hidden = !showAll && panels[i].dataset.panel !== tabId;
+        }
+        for (var j = 0; j < tabs.length; j++) {
+          var isOn = tabs[j].dataset.tab === tabId;
+          tabs[j].classList.toggle('active', isOn);
+          tabs[j].setAttribute('aria-selected', isOn ? 'true' : 'false');
+        }
+      }
+
+      function syncFromHash(shouldScroll) {
+        var raw = (location.hash || '').replace(/^#/, '');
+        if (!raw || raw === 'rules') {
+          setActiveTab('rules');
+          if (shouldScroll) window.scrollTo({ top: 0 });
+          return;
+        }
+        if (raw === 'all') {
+          setActiveTab('all');
+          if (shouldScroll) window.scrollTo({ top: 0 });
+          return;
+        }
+        var target = document.getElementById(raw);
+        var panel = target && target.closest ? target.closest('.tab-panel[data-panel]') : null;
+        if (panel) {
+          setActiveTab(panel.dataset.panel);
+          if (shouldScroll && target) {
+            var bar = document.querySelector('.tabs-bar');
+            var barH = bar ? bar.getBoundingClientRect().height : 0;
+            var y = Math.max(0, target.getBoundingClientRect().top + window.scrollY - barH - 14);
+            window.scrollTo({ top: y });
+          }
+          return;
+        }
+        setActiveTab(panelIds.has(raw) ? raw : 'rules');
+      }
+
+      document.addEventListener('click', function (ev) {
+        var a = ev.target && ev.target.closest ? ev.target.closest('a[href^="#"]') : null;
+        if (!a) return;
+        var href = a.getAttribute('href');
+        if (!href || href.length < 2) return;
+        ev.preventDefault();
+        if (location.hash !== href) {
+          history.pushState(null, '', href);
+        }
+        syncFromHash(true);
+      });
+
+      window.addEventListener('hashchange', function () { syncFromHash(true); });
+      window.addEventListener('popstate', function () { syncFromHash(true); });
+      syncFromHash(Boolean(location.hash && location.hash !== '#rules'));
+    })();
+  </script>
 </body>
 </html>

@@ -233,6 +233,25 @@ const renderRuleCardHtml = (r) => {
     </section>`;
 };
 
+const stripHtml = (s) => String(s).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+const cardBlurbOf = (sec) => {
+  const plain = stripHtml(sec.cardBlurb || sec.summaryHtml || '');
+  const parts = (plain.match(/[^.!?]+[.!?]+/g) || [plain])
+    .map((s) => s.trim())
+    .filter((s) => !/\((faceShade|faceClue)\)\.?$/.test(s));
+  let acc = '';
+  for (const s of parts) {
+    const next = acc ? `${acc} ${s}` : s;
+    if (acc && acc.length >= 130 && next.length > 260) break;
+    acc = next;
+  }
+  return acc || plain;
+};
+const sectionRuleCount = (sec) => sec.rules.length + sec.subgroups.reduce((n, sg) => n + sg.rules.length + sg.freeRules.length, 0);
+const familyTitles = PUZZLE_SECTIONS.map((s) => s.title);
+const familyLeadHtml = `${familyTitles.map((t) => `<b>${esc(t)}</b>`).join(', ')}, and <b>Hybrids</b>`;
+const familyMetaDesc = `${familyTitles.join(', ')}, and Hybrids`;
+
 const htmlParts = [];
 htmlParts.push(`<!DOCTYPE html>
 <html lang="en">
@@ -240,7 +259,7 @@ htmlParts.push(`<!DOCTYPE html>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>How to Solve — Loop Puzzles</title>
-  <meta name="description" content="Every solving technique the Hint button knows across Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Myopia, Simple Loop, and Hybrids, with interactive examples.">
+  <meta name="description" content="Every solving technique the Hint button knows across ${esc(familyMetaDesc)}, with interactive examples.">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <script>
     (function () {
@@ -252,46 +271,73 @@ htmlParts.push(`<!DOCTYPE html>
   <style>
     :root {
       --bg: #f6f8fa; --card: #ffffff; --text: #1c2128; --muted: #57606a;
-      --border: #d8dee4; --accent: #1976d2; --code-bg: #eef2f6; --quote-bg: #f0f6fc;
+      --border: #d8dee4; --accent: #1976d2; --accent-ink: #ffffff; --code-bg: #eef2f6; --quote-bg: #f0f6fc;
     }
     :root[data-theme="dark"] {
       --bg: #0f1318; --card: #161b22; --text: #e6edf3; --muted: #9aa4b2;
-      --border: #2c3440; --accent: #6cb4ff; --code-bg: #1f2630; --quote-bg: #1a2433;
+      --border: #2c3440; --accent: #6cb4ff; --accent-ink: #0b1623; --code-bg: #1f2630; --quote-bg: #1a2433;
     }
     * { box-sizing: border-box; }
     body {
-      margin: 0; padding: 24px 16px 64px; background: var(--bg); color: var(--text);
+      margin: 0; padding: 20px 16px 64px; background: var(--bg); color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; line-height: 1.55;
     }
-    main { max-width: 760px; margin: 0 auto; }
-    .back { display: inline-block; margin-bottom: 12px; color: var(--accent); text-decoration: none; font-weight: 600; }
+    main { max-width: 780px; margin: 0 auto; }
+    .back { display: inline-block; margin-bottom: 10px; color: var(--accent); text-decoration: none; font-weight: 600; }
     .back:hover { text-decoration: underline; }
-    h1 { margin: 0 0 8px; font-size: 1.9rem; }
-    h2 { margin: 36px 0 10px; padding-bottom: 6px; border-bottom: 2px solid var(--border); font-size: 1.38rem; }
+    h1 { margin: 0 0 8px; font-size: 1.85rem; }
+    h2 { margin: 24px 0 10px; padding-bottom: 6px; border-bottom: 2px solid var(--border); font-size: 1.38rem; }
     h3 { margin: 0 0 4px; font-size: 1.1rem; }
     .sub-heading { margin: 26px 0 8px; font-size: 1.18rem; }
+    h2, .sub-heading, .rule-card { scroll-margin-top: 96px; }
     p { margin: 0 0 12px; }
     ul { margin: 0 0 14px; padding-left: 22px; }
     li { margin: 4px 0; }
     code { background: var(--code-bg); padding: 1px 6px; border-radius: 4px; font-size: 0.9em; }
-    .lead { color: var(--muted); font-size: 1.02rem; }
-    .toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 22px; }
+    .lead { color: var(--muted); font-size: 0.98rem; }
+    .tabs-bar {
+      position: sticky; top: 0; z-index: 20;
+      display: flex; flex-wrap: wrap; gap: 6px;
+      margin: 14px -16px 18px; padding: 10px 16px;
+      background: var(--bg); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+    }
+    .tabs-bar a {
+      padding: 5px 11px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--card); color: var(--text); text-decoration: none;
+      font-size: 0.84rem; font-weight: 600; line-height: 1.25; white-space: nowrap;
+      transition: border-color 0.12s, background 0.12s, color 0.12s;
+    }
+    .tabs-bar a:hover { border-color: var(--accent); color: var(--accent); }
+    .tabs-bar a.active {
+      background: var(--accent); border-color: var(--accent); color: var(--accent-ink);
+    }
+    .tabs-bar a.tab-all {
+      margin-left: auto; border-style: dashed; color: var(--muted);
+    }
+    .tabs-bar a.tab-all:hover { color: var(--accent); border-color: var(--accent); }
+    .tabs-bar a.tab-all.active {
+      border-style: solid; background: var(--accent); border-color: var(--accent); color: var(--accent-ink);
+    }
+    .tab-panel[hidden] { display: none; }
+    .toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 20px; }
     .toc a {
-      padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border);
-      background: var(--card); color: var(--accent); text-decoration: none; font-size: 0.88rem; font-weight: 600;
+      padding: 4px 11px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--card); color: var(--accent); text-decoration: none; font-size: 0.85rem; font-weight: 600;
     }
     .toc a:hover { border-color: var(--accent); }
     .family-grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
       gap: 10px; margin: 12px 0 18px;
     }
     .family-card {
       background: var(--card); border: 1px solid var(--border); border-radius: 10px;
-      padding: 12px 14px; text-decoration: none; color: inherit; display: block;
+      padding: 12px 14px; text-decoration: none; color: inherit; display: flex; flex-direction: column; gap: 4px;
     }
     .family-card:hover { border-color: var(--accent); }
-    .family-card b { display: block; margin-bottom: 4px; color: var(--accent); }
-    .family-card span { font-size: 0.88rem; color: var(--muted); }
+    .family-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .family-card b { color: var(--accent); }
+    .family-card .card-count { font-size: 0.76rem; color: var(--muted); white-space: nowrap; }
+    .family-card span.card-desc { font-size: 0.86rem; color: var(--muted); line-height: 1.4; }
     .rule-card {
       background: var(--card); border: 1px solid var(--border); border-radius: 10px;
       padding: 16px 18px; margin: 14px 0;
@@ -305,83 +351,160 @@ htmlParts.push(`<!DOCTYPE html>
       background: var(--quote-bg); border-radius: 0 6px 6px 0; font-size: 0.95rem;
     }
     .none { color: var(--muted); font-style: italic; margin: 8px 0 0; }
+    @media (max-width: 600px) {
+      .tabs-bar { gap: 5px; padding: 8px 12px; }
+      .tabs-bar a { padding: 4px 9px; font-size: 0.8rem; }
+      h2, .sub-heading, .rule-card { scroll-margin-top: 120px; }
+    }
   </style>
 </head>
 <body>
   <main>
     <a class="back" href="../index.html">← Back to Puzzles</a>
     <h1>How to Solve — Loop Puzzles</h1>
-    <p class="lead">Every solving technique the Hint button knows across <b>Masyu</b>, <b>Slitherlink</b>, <b>Mid-loop</b>, <b>Castle Wall</b>, <b>Corral</b>, <b>Myopia</b>, <b>Simple Loop</b>, and <b>Hybrids</b>. Click any diagram to open that exact puzzle in the app.</p>
-    <nav class="toc" aria-label="Jump to section">
-      <a href="#rules">Rules at a glance</a>
-      <a href="#loop-fundamentals">Loop fundamentals</a>
-      ${PUZZLE_SECTIONS.map((s) => `<a href="#${esc(s.id)}">${esc(s.icon)} ${esc(s.title)}</a>`).join('\n      ')}
-      <a href="#variant-swiss">🧀 Modifiers &amp; Hybrids</a>
+    <p class="lead">Every solving technique the Hint button knows across ${familyLeadHtml}. Pick a tab below or click any diagram to open that puzzle in the app.</p>
+    <nav class="tabs-bar" role="tablist" aria-label="Solving guide sections">
+      <a role="tab" href="#rules" data-tab="rules">Overview</a>
+      <a role="tab" href="#loop-fundamentals" data-tab="loop-fundamentals">🧭 Loop fundamentals</a>
+      ${PUZZLE_SECTIONS.map((s) => `<a role="tab" href="#${esc(s.id)}" data-tab="${esc(s.id)}">${esc(s.icon)} ${esc(s.title)}</a>`).join('\n      ')}
+      <a role="tab" href="#variant-rules" data-tab="variant-rules">🧀 Modifiers &amp; Hybrids</a>
+      <a role="tab" class="tab-all" href="#all" data-tab="all">Show all</a>
     </nav>
 
-    <h2 id="rules">Rules at a glance</h2>
-    <p>Every puzzle shares one core goal: draw <b>one single closed loop</b> along the grid lines with no crossings or branches. Jump directly to any puzzle family:</p>
-    <div class="family-grid">
-      <a class="family-card" href="#puzzle-masyu"><b>⚪ Masyu</b><span>Go straight through white circles (turning beside them); turn 90° at black circles (going straight two steps out).</span></a>
-      <a class="family-card" href="#variant-slitherlink"><b>🔢 Slitherlink</b><span>Each number 0–3 inside a square tells how many of its four sides belong to the single closed loop.</span></a>
-      <a class="family-card" href="#variant-midloop"><b>🎯 Mid-loop</b><span>Pass straight through every teal dot at the exact midpoint of its straight segment (equal length on both sides).</span></a>
-      <a class="family-card" href="#variant-castlewall"><b>🏰 Castle Wall</b><span>White walls stay inside, black walls stay outside, and arrows count parallel loop segments to the board edge.</span></a>
-      <a class="family-card" href="#variant-corral"><b>🐄 Corral</b><span>Also known as Bag / Cave: circled numbers stay inside the loop and count visible inside squares in all 4 directions.</span></a>
-      <a class="family-card" href="#variant-myopia"><b>↔️ Myopia</b><span>Arrows inside squares point in all orthogonal directions that tie for the nearest loop segment.</span></a>
-      <a class="family-card" href="#variant-geradeweg"><b>📏 Geradeweg</b><span>Circled numbers give the exact straight segment length through them — and if turning 90°, both arms have that length.</span></a>
-      <a class="family-card" href="#variant-full"><b>🔁 Simple Loop</b><span>Visit every active intersection dot on the grid, guided by given lines, ✕ walls, or Uchisoto IN/OUT rooms.</span></a>
-      <a class="family-card" href="#variant-gray"><b>🔘 Gray circles</b><span>Masyu circles whose color (white or black) is hidden — deduce which each one is as you solve.</span></a>
-      <a class="family-card" href="#variant-swiss"><b>🧀 Swiss cheese &amp; Hybrids</b><span>Cutout holes (each entirely Inside or Outside) and two-ruleset hybrids that genuinely require both.</span></a>
-    </div>
+    <section class="tab-panel" data-panel="rules">
+      <h2 id="rules">Rules at a glance</h2>
+      <p>Every puzzle shares one core goal: draw <b>one single closed loop</b> along the grid lines with no crossings or branches. Jump straight to a puzzle family or the shared loop techniques:</p>
+      <div class="family-grid">
+        <a class="family-card" href="#loop-fundamentals"><div class="family-card-head"><b>🧭 Loop fundamentals</b><span class="card-count">${universalFreeRules.length + TIERS.reduce((n, t) => n + universalForTier(t).length, 0)} rules</span></div><span class="card-desc">Shared techniques that work on every puzzle family: dead ends, no early close, Inside/Outside shading, chokepoints, symmetry, and lookahead.</span></a>
+        ${PUZZLE_SECTIONS.map((sec) => {
+          const n = sectionRuleCount(sec);
+          const badge = n === 1 ? '1 rule' : `${n} rules`;
+          return `<a class="family-card" href="#${esc(sec.id)}"><div class="family-card-head"><b>${esc(sec.icon)} ${esc(sec.title)}</b>${n > 0 ? `<span class="card-count">${badge}</span>` : ''}</div><span class="card-desc">${esc(cardBlurbOf(sec))}</span></a>`;
+        }).join('\n        ')}
+        <a class="family-card" href="#variant-gray"><div class="family-card-head"><b>🔘 Gray circles</b></div><span class="card-desc">Masyu circles whose color (white or black) is hidden — deduce which each one is as you solve.</span></a>
+        <a class="family-card" href="#variant-swiss"><div class="family-card-head"><b>🧀 Swiss cheese &amp; Hybrids</b><span class="card-count">${hybridRules.length} rules</span></div><span class="card-desc">Cutout holes (each entirely Inside or Outside) and two-ruleset hybrids that genuinely require both.</span></a>
+      </div>
+    </section>
 
-    <h2 id="loop-fundamentals">Loop fundamentals</h2>
-    <p>These universal techniques work identically on <b>every</b> puzzle family. A puzzle’s difficulty tier (Beginner, Medium, Hard, or Expert) comes from the hardest required rule across both loop fundamentals and puzzle-specific techniques.</p>
-    <nav class="toc" aria-label="Jump to fundamental tier">
-      <a href="#bookkeeping">Bookkeeping</a>
-      ${activeUniversalTiers.map((t) => `<a href="#${t.toLowerCase()}">${esc(t)}</a>`).join('\n      ')}
-    </nav>
+    <section class="tab-panel" data-panel="loop-fundamentals">
+      <h2 id="loop-fundamentals">🧭 Loop fundamentals</h2>
+      <p>These universal techniques work identically on <b>every</b> puzzle family. A puzzle’s difficulty tier (Beginner, Medium, Hard, or Expert) comes from the hardest required rule across both loop fundamentals and puzzle-specific techniques.</p>
+      <nav class="toc" aria-label="Jump to fundamental tier">
+        <a href="#bookkeeping">Bookkeeping</a>
+        ${activeUniversalTiers.map((t) => `<a href="#${t.toLowerCase()}">${esc(t)}</a>`).join('\n        ')}
+      </nav>
 
-    <h3 class="sub-heading" id="bookkeeping">Bookkeeping</h3>
-    <p>${universalFreeRules.length} core bookkeeping rules cost 1 each and run automatically before each hint step so the board stays tidy:</p>
-    <ul>
-      ${universalFreeRules.map((r) => `<li><code>${esc(r.id)}</code> (cost ${r.cost}): ${esc(cap(r.label))}.</li>`).join('\n      ')}
-    </ul>`);
+      <h3 class="sub-heading" id="bookkeeping">Bookkeeping</h3>
+      <p>${universalFreeRules.length} core bookkeeping rules cost 1 each and run automatically before each hint step so the board stays tidy:</p>
+      <ul>
+        ${universalFreeRules.map((r) => `<li><code>${esc(r.id)}</code> (cost ${r.cost}): ${esc(cap(r.label))}.</li>`).join('\n        ')}
+      </ul>`);
 
 for (const tier of activeUniversalTiers) {
   const blurb = UNIVERSAL_TIER_BLURBS[tier] || TIER_INFO[tier]?.blurb;
   htmlParts.push(`
-    <h3 class="sub-heading" id="${tier.toLowerCase()}">${esc(tier)}</h3>
-    ${blurb ? `<p>A puzzle is rated <b>${esc(tier)}</b> when its hardest required step is in this tier: ${esc(blurb)}.</p>` : ''}`);
+      <h3 class="sub-heading" id="${tier.toLowerCase()}">${esc(tier)}</h3>
+      ${blurb ? `<p>A puzzle is rated <b>${esc(tier)}</b> when its hardest required step is in this tier: ${esc(blurb)}.</p>` : ''}`);
   for (const r of universalForTier(tier)) htmlParts.push(renderRuleCardHtml(r));
 }
+htmlParts.push(`
+    </section>`);
 
 for (const sec of PUZZLE_SECTIONS) {
   htmlParts.push(`
-    <h2 id="${esc(sec.id)}">${esc(sec.icon)} ${esc(sec.title)}</h2>
-    <p>${sec.summaryHtml}</p>`);
+    <section class="tab-panel" data-panel="${esc(sec.id)}">
+      <h2 id="${esc(sec.id)}">${esc(sec.icon)} ${esc(sec.title)}</h2>
+      <p>${sec.summaryHtml}</p>`);
   for (const r of sec.rules) htmlParts.push(renderRuleCardHtml(r));
   for (const sg of sec.subgroups) {
     htmlParts.push(`
-    <h3 class="sub-heading" id="${esc(sg.id)}">${esc(sg.title)}</h3>
-    <p>${sg.introHtml}</p>`);
+      <h3 class="sub-heading" id="${esc(sg.id)}">${esc(sg.title)}</h3>
+      <p>${sg.introHtml}</p>`);
     if (sg.freeRules.length) {
       htmlParts.push(`
-    <ul>
-      ${sg.freeRules.map((r) => `<li><b>Bookkeeping:</b> <code>${esc(r.id)}</code> (cost ${r.cost}): ${esc(cap(r.label))}.</li>`).join('\n      ')}
-    </ul>`);
+      <ul>
+        ${sg.freeRules.map((r) => `<li><b>Bookkeeping:</b> <code>${esc(r.id)}</code> (cost ${r.cost}): ${esc(cap(r.label))}.</li>`).join('\n        ')}
+      </ul>`);
     }
     for (const r of sg.rules) htmlParts.push(renderRuleCardHtml(r));
   }
+  htmlParts.push(`
+    </section>`);
 }
 
 htmlParts.push(`
-    <h2 id="variant-rules">Board modifiers &amp; Hybrids</h2>
-    <h3 class="sub-heading" id="variant-swiss">🧀 Swiss cheese</h3>
-    <p>Cutout holes cannot be entered. Every enclosed hole lies entirely <b>Inside</b> or entirely <b>Outside</b> the loop (tap anywhere in a hole to shade it). All loop techniques — especially border rules, <a href="#chokepoint"><code>chokepoint</code></a>, <a href="#faceShade"><code>faceShade</code></a>, <a href="#faceClue"><code>faceClue</code></a>, and <a href="#faceSlither"><code>faceSlither</code></a> — work naturally around and across interior holes.</p>
-    <h3 class="sub-heading" id="hybrids">🔀 Hybrids</h3>
-    <p>In <b>Hybrids</b> books, two clue families (Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Myopia, and Hamilton cycle in pairs) share one single closed loop, and every puzzle is verified to genuinely require both rule sets. Inside/Outside shading, Castle Wall rays, Corral sightlines, Myopia arrows, and Mid-loop constraints automatically combine across clue families, and the Hint button also knows these dedicated cross-family deductions (with <code>corralThroughSlither3</code> and <code>slitherBlackCorner</code> inspired by <a href="https://krazydad.com/area51/" target="_blank" rel="noopener">KrazyDad’s Area 51</a>, originally designed by David Millar):</p>
-    ${hybridRules.map((r) => renderRuleCardHtml(r)).join('\n')}
+    <section class="tab-panel" data-panel="variant-rules">
+      <h2 id="variant-rules">🧀 Board modifiers &amp; Hybrids</h2>
+      <h3 class="sub-heading" id="variant-swiss">🧀 Swiss cheese</h3>
+      <p>Cutout holes cannot be entered. Every enclosed hole lies entirely <b>Inside</b> or entirely <b>Outside</b> the loop (tap anywhere in a hole to shade it). All loop techniques — especially border rules, <a href="#chokepoint"><code>chokepoint</code></a>, <a href="#faceShade"><code>faceShade</code></a>, <a href="#faceClue"><code>faceClue</code></a>, and <a href="#faceSlither"><code>faceSlither</code></a> — work naturally around and across interior holes.</p>
+      <h3 class="sub-heading" id="hybrids">🔀 Hybrids</h3>
+      <p>In <b>Hybrids</b> books, two clue families (Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Myopia, and Simple Loop in pairs) share one single closed loop, and every puzzle is verified to genuinely require both rule sets. Inside/Outside shading, Castle Wall rays, Corral sightlines, Myopia arrows, and Mid-loop constraints automatically combine across clue families, and the Hint button also knows these dedicated cross-family deductions (with <code>corralThroughSlither3</code> and <code>slitherBlackCorner</code> inspired by <a href="https://krazydad.com/area51/" target="_blank" rel="noopener">KrazyDad’s Area 51</a>, originally designed by David Millar):</p>
+      ${hybridRules.map((r) => renderRuleCardHtml(r)).join('\n')}
+    </section>
   </main>
+  <script>
+    (function () {
+      var tabs = Array.prototype.slice.call(document.querySelectorAll('.tabs-bar a[data-tab]'));
+      var panels = Array.prototype.slice.call(document.querySelectorAll('.tab-panel[data-panel]'));
+      var panelIds = new Set(panels.map(function (p) { return p.dataset.panel; }));
+
+      function setActiveTab(tabId) {
+        var showAll = tabId === 'all';
+        if (!showAll && !panelIds.has(tabId)) tabId = 'rules';
+        for (var i = 0; i < panels.length; i++) {
+          panels[i].hidden = !showAll && panels[i].dataset.panel !== tabId;
+        }
+        for (var j = 0; j < tabs.length; j++) {
+          var isOn = tabs[j].dataset.tab === tabId;
+          tabs[j].classList.toggle('active', isOn);
+          tabs[j].setAttribute('aria-selected', isOn ? 'true' : 'false');
+        }
+      }
+
+      function syncFromHash(shouldScroll) {
+        var raw = (location.hash || '').replace(/^#/, '');
+        if (!raw || raw === 'rules') {
+          setActiveTab('rules');
+          if (shouldScroll) window.scrollTo({ top: 0 });
+          return;
+        }
+        if (raw === 'all') {
+          setActiveTab('all');
+          if (shouldScroll) window.scrollTo({ top: 0 });
+          return;
+        }
+        var target = document.getElementById(raw);
+        var panel = target && target.closest ? target.closest('.tab-panel[data-panel]') : null;
+        if (panel) {
+          setActiveTab(panel.dataset.panel);
+          if (shouldScroll && target) {
+            var bar = document.querySelector('.tabs-bar');
+            var barH = bar ? bar.getBoundingClientRect().height : 0;
+            var y = Math.max(0, target.getBoundingClientRect().top + window.scrollY - barH - 14);
+            window.scrollTo({ top: y });
+          }
+          return;
+        }
+        setActiveTab(panelIds.has(raw) ? raw : 'rules');
+      }
+
+      document.addEventListener('click', function (ev) {
+        var a = ev.target && ev.target.closest ? ev.target.closest('a[href^="#"]') : null;
+        if (!a) return;
+        var href = a.getAttribute('href');
+        if (!href || href.length < 2) return;
+        ev.preventDefault();
+        if (location.hash !== href) {
+          history.pushState(null, '', href);
+        }
+        syncFromHash(true);
+      });
+
+      window.addEventListener('hashchange', function () { syncFromHash(true); });
+      window.addEventListener('popstate', function () { syncFromHash(true); });
+      syncFromHash(Boolean(location.hash && location.hash !== '#rules'));
+    })();
+  </script>
 </body>
 </html>
 `);

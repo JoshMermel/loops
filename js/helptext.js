@@ -121,14 +121,18 @@ export function buildHelpModel(P) {
     'help-ctrl-voids': hasPlainVoids,
   };
 
-  // Guide link priority: VARIANTS order (Corral -> Castle Wall -> Mid-loop -> Slitherlink),
-  // then Gray circles -> Simple Loop -> Swiss cheese -> top of guide
+  // Guide link priority: VARIANTS order (Corral -> Castle Wall -> Mid-loop -> Slitherlink -> ...),
+  // then Gray circles -> Simple Loop -> Swiss cheese -> Masyu -> top of guide
   let hash = '';
   for (let i = 0; i < active.length; i++) {
     if (active[i].guideAnchor) { hash = active[i].guideAnchor; break; }
   }
   if (!hash) {
-    hash = hasGray ? '#variant-gray' : isFull ? '#variant-full' : hasPlainVoids ? '#variant-swiss' : '';
+    hash = hasGray ? '#variant-gray'
+      : isFull ? '#variant-full'
+      : hasPlainVoids ? '#variant-swiss'
+      : (P && hasClues) ? '#puzzle-masyu'
+      : '';
   }
 
   return { introHtml, cards, fullCard, corralCard, controls, guideHref: `docs/how_to_solve.html${hash}` };

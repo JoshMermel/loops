@@ -1,0 +1,278 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  compile, solve, isSolved, parseCsv, toCsv, symmetryKey, puzzleHash,
+  initialState, propagate, decodeSolution, E_ON, E_OFF,
+} from '../js/logic.js';
+import { rate, nextStep } from '../js/rating.js';
+import { findFaceClue } from '../js/faceparity.js';
+import { explainStep } from '../js/explain.js';
+import {
+  shingokiStates,
+  findShingokiWhiteAxis, findShingokiBlackWall,
+  findShingokiWhiteSpan, findShingokiBlackSpan, findShingokiPlacements,
+} from '../js/variants/shingoki.js';
+import { autoXForced } from '../js/marks.js';
+import { rotatePuzzleCW } from '../js/rotate.js';
+import { boardSvg } from '../js/print.js';
+import { generatePuzzle, makeRng } from '../js/generator.js';
+import { referenceCount } from './reference_solver.mjs';
+
+const emptyMarks = (P) => ({
+  edges: new Array(P.numEdges).fill(0),
+  faces: new Array((P.rows - 1) * (P.cols - 1)).fill(0),
+  autoX: new Array(P.numEdges).fill(0),
+  autoFace: new Array((P.rows - 1) * (P.cols - 1)).fill(0),
+  grays: {},
+});
+
+test('Shingoki exact solver matches brute-force referenceCount on 80 random 4x4 and 5x5 boards', () => {
+  const rand = makeRng(20261213);
+  // 60 random 4x4 boards (white n in 2..3, black n in 2..5)
+  for (let t = 0; t < 60; t++) {
+    const shingoki = [];
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        if (rand() < 0.28) {
+          const isB = rand() < 0.55;
+          const n = isB ? 2 + Math.floor(rand() * 4) : 2 + Math.floor(rand() * 2);
+          shingoki.push({ r, c, t: isB ? 'B' : 'W', n });
+        }
+      }
+    }
+    if (!shingoki.length) shingoki.push({ r: 0, c: 1, t: 'W', n: 2 });
+    const raw = { name: `sh4_${t}`, rows: 4, cols: 4, clues: [], shingoki };
+    const P = compile(raw);
+    const fast = solve(P, { limit: 300 });
+    const ref = referenceCount(raw);
+    assert.equal(fast.count, ref, `mismatch on 4x4 shingoki #${t}: fast=${fast.count} ref=${ref}`);
+    for (const s of fast.solutions) assert.equal(isSolved(P, s.e), true);
+  }
+
+  // 20 random 5x5 boards (white n in 2..4, black n in 2..6)
+  for (let t = 0; t < 20; t++) {
+    const shingoki = [];
+    for (let r = 0; r < 5; r++) {
+      for (let c = 0; c < 5; c++) {
+        if (rand() < 0.28) {
+          const isB = rand() < 0.55;
+          const n = isB ? 2 + Math.floor(rand() * 5) : 2 + Math.floor(rand() * 3);
+          shingoki.push({ r, c, t: isB ? 'B' : 'W', n });
+        }
+      }
+    }
+    if (shingoki.length < 2) shingoki.push({ r: 0, c: 0, t: 'B', n: 4 }, { r: 2, c: 1, t: 'W', n: 2 });
+    const raw = { name: `sh5_${t}`, rows: 5, cols: 5, clues: [], shingoki };
+    const P = compile(raw);
+    const fast = solve(P, { limit: 500 });
+    const ref = referenceCount(raw);
+    assert.equal(fast.count, ref, `mismatch on 5x5 shingoki #${t}: fast=${fast.count} ref=${ref}`);
+    for (const s of fast.solutions) assert.equal(isSolved(P, s.e), true);
+  }
+});
+
+test('Shingoki CSV round-trip, symmetryKey invariance, 90° CW rotation, and print SVG', () => {
+  const raw = {
+    name: 'SH-TEST',
+    rows: 5,
+    cols: 6,
+    clues: [],
+    shingoki: [
+      { r: 0, c: 0, t: 'B', n: 5 },
+      { r: 2, c: 3, t: 'W', n: 3 },
+      { r: 4, c: 5, t: 'B', n: 4 },
+    ],
+    solution: '',
+    rules: '',
+    tier: 'Beginner',
+    score: 10,
+  };
+  const csv = toCsv([raw]);
+  assert.ok(csv.includes('0:0:SB5'));
+  assert.ok(csv.includes('2:3:SW3'));
+  assert.ok(csv.includes('4:5:SB4'));
+  const [parsed] = parseCsv(csv);
+  assert.deepEqual(parsed.shingoki, raw.shingoki);
+
+  const k0 = symmetryKey(raw);
+  const h0 = puzzleHash(raw);
+  const rot1 = rotatePuzzleCW(raw);
+  assert.equal(symmetryKey(rot1), k0);
+  assert.equal(puzzleHash(rot1), h0);
+  assert.deepEqual(rot1.shingoki.map(({ r, c, t, n }) => ({ r, c, t, n })), [
+    { r: 0, c: 4, t: 'B', n: 5 },
+    { r: 3, c: 2, t: 'W', n: 3 },
+    { r: 5, c: 0, t: 'B', n: 4 },
+  ]);
+  const rot4 = rotatePuzzleCW(rotatePuzzleCW(rotatePuzzleCW(rot1)));
+  assert.deepEqual(rot4.shingoki.map(({ r, c, t, n }) => ({ r, c, t, n })), raw.shingoki);
+
+  const P = compile(raw);
+  const svg = boardSvg(P);
+  assert.equal((svg.match(/shingoki-circle/g) || []).length, 3);
+});
+
+test('Shingoki live error highlights (zero false positives), Auto-X, faceClue, and human rules', () => {
+  // Unique 4x4 board: 2x3 rectangle (0,0)-(0,3)-(2,3)-(2,0)
+  // (0,1) W3 (straight horizontal length 3), (0,3) B5 (turn 3+2), (2,0) B5 (turn 3+2)
+  const raw = {
+    name: 'sh-rect',
+    rows: 4,
+    cols: 4,
+    clues: [],
+    shingoki: [
+      { r: 0, c: 1, t: 'W', n: 3 },
+      { r: 0, c: 3, t: 'B', n: 5 },
+      { r: 2, c: 0, t: 'B', n: 5 },
+    ],
+  };
+  const P = compile(raw);
+  const res = solve(P, { limit: 5 });
+  assert.equal(res.count, 1, `expected unique 4x4 Shingoki puzzle, got ${res.count}`);
+  const sol = res.solutions[0].e;
+
+  // Zero false positives across 50 random partial subsets of the true solution
+  const rand = makeRng(314159);
+  for (let trial = 0; trial < 50; trial++) {
+    const marks = emptyMarks(P);
+    for (let x = 0; x < P.numEdges; x++) {
+      if (P.edgeA[x] < 0) continue;
+      if (rand() < 0.65) marks.edges[x] = sol[x] === E_ON ? 1 : 2;
+    }
+    const st = shingokiStates(P, marks);
+    assert.ok(st.every((s) => s !== 'bad'), `false positive on partial solution trial ${trial}`);
+  }
+
+  // On complete solved board, every Shingoki circle reports 'done'
+  const mFull = emptyMarks(P);
+  for (let x = 0; x < P.numEdges; x++) {
+    if (P.edgeA[x] >= 0) mFull.edges[x] = sol[x] === E_ON ? 1 : 2;
+  }
+  assert.ok(shingokiStates(P, mFull).every((s) => s === 'done'), 'every satisfied Shingoki circle should be done');
+
+  // Violation check: turning at white (0,1) turns it bad!
+  const mBad = emptyMarks(P);
+  mBad.edges[2 * (0 * 4 + 0)] = 1; // (0,0)-(0,1)
+  mBad.edges[2 * (0 * 4 + 1) + 1] = 1; // (0,1)-(1,1) -> turn at white!
+  assert.equal(shingokiStates(P, mBad)[0], 'bad');
+
+  // Violation check: going straight through black (2,0) turns it bad!
+  const mBadB = emptyMarks(P);
+  mBadB.edges[2 * (1 * 4 + 0) + 1] = 1; // (1,0)-(2,0)
+  mBadB.edges[2 * (2 * 4 + 0) + 1] = 1; // (2,0)-(3,0) -> straight at black!
+  assert.equal(shingokiStates(P, mBadB)[2], 'bad');
+
+  // Auto-X check:
+  // - White (0,1) with RIGHT ON -> auto-crosses perpendicular DOWN edge (0,1)-(1,1)
+  // - Black (2,0) with UP ON -> auto-crosses opposite DOWN edge (2,0)-(3,0)
+  const mAx = emptyMarks(P);
+  mAx.edges[2 * (0 * 4 + 1)] = 1; // RIGHT from (0,1)
+  mAx.edges[2 * (1 * 4 + 0) + 1] = 1; // UP into (2,0)
+  const ax = autoXForced(P, mAx);
+  assert.equal(ax[2 * (0 * 4 + 1) + 1], 1, 'white circle with 1 drawn edge must auto-cross perpendicular edge');
+  assert.equal(ax[2 * (2 * 4 + 0) + 1], 1, 'black circle with UP ON must auto-cross opposite DOWN edge');
+
+  // Adjacent white circles with different numbers auto-cross the edge between them
+  const PAdj = compile({
+    name: 'sh-adj',
+    rows: 4,
+    cols: 4,
+    clues: [],
+    shingoki: [{ r: 1, c: 1, t: 'W', n: 2 }, { r: 1, c: 2, t: 'W', n: 3 }],
+  });
+  const axAdj = autoXForced(PAdj, emptyMarks(PAdj));
+  assert.equal(axAdj[2 * (1 * 4 + 1)], 1, 'adjacent mismatched white circles must auto-cross edge between them');
+
+  // Human solver solves `sh-rect` end-to-end with sound steps and valid explanations
+  const rated = rate(P);
+  assert.equal(rated.solved, true);
+  const st = initialState(P);
+  let steps = 0;
+  while (steps < 100) {
+    const step = nextStep(P, st);
+    if (!step) break;
+    const exp = explainStep(P, step);
+    assert.ok(exp && exp.text && exp.text.length > 10, `missing explanation for ${step.rule}`);
+    for (const [k, idx, val] of step.sets) {
+      if (k === 'e') {
+        assert.equal(sol[idx], val, `unsound step ${step.rule} on edge ${idx}`);
+        st.e[idx] = val;
+      } else if (k === 'c') {
+        st.cell[idx] = val;
+      }
+    }
+    steps++;
+  }
+  assert.equal(isSolved(P, st.e), true);
+  assert.equal(propagate(P, initialState(P)), true);
+  assert.ok(findShingokiWhiteAxis(P, initialState(P)).length >= 1);
+  assert.ok(findShingokiBlackWall(P, initialState(P)).length >= 1);
+  assert.ok(findShingokiWhiteSpan(P, initialState(P)).length >= 0);
+  assert.ok(findShingokiBlackSpan(P, initialState(P)).length >= 0);
+  assert.ok(findShingokiPlacements(P, initialState(P)).length >= 0);
+
+  // faceClue vertexParity checks:
+  // 1) White straight diagonal opposite (shingokiStraightDiag)
+  // Anchor NW=(1,1) Outside and (2,3) Outside -> SE=(2,2) becomes Inside across (2,2), forcing edge (2,3)-(3,3) ON!
+  const PWDiag = compile({ name: 'sh-wdiag', rows: 5, cols: 5, clues: [], shingoki: [{ r: 2, c: 2, t: 'W', n: 2 }] });
+  const stW = initialState(PWDiag);
+  stW.e[2 * (0 * 5 + 1)] = E_OFF;
+  stW.e[2 * (1 * 5 + 1)] = E_OFF; // anchors face (1,1) Outside
+  stW.e[2 * (2 * 5 + 4) + 1] = E_OFF; // anchors face (2,3) Outside (right border)
+  const fcW = findFaceClue(PWDiag, stW);
+  const hitW = fcW.find((h) => h.info?.chains?.some((ch) => ch.some((s) => s.reason?.kind === 'shingokiStraightDiag')));
+  assert.ok(hitW, 'expected faceClue to deduce via shingokiStraightDiag');
+  const expW = explainStep(PWDiag, { rule: 'faceClue', sets: hitW.sets, info: hitW.info });
+  assert.ok(expW && expW.text.includes('white Shingoki'), `unexpected explanation: ${expW?.text}`);
+
+  // 2) Black turn 3-to-1 corner shading (shingokiBlackDiag)
+  const PBDiag = compile({ name: 'sh-bdiag', rows: 5, cols: 5, clues: [], shingoki: [{ r: 2, c: 2, t: 'B', n: 3 }] });
+  const stB = initialState(PBDiag);
+  stB.e[2 * (0 * 5 + 1)] = E_OFF;
+  stB.e[2 * (1 * 5 + 1)] = E_OFF;
+  stB.e[2 * (2 * 5 + 3) + 1] = E_OFF;
+  stB.e[2 * (2 * 5 + 4) + 1] = E_OFF;
+  stB.e[2 * (2 * 5 + 0) + 1] = E_OFF;
+  stB.e[2 * (2 * 5 + 1) + 1] = E_OFF;
+  stB.e[2 * (2 * 5 + 1)] = E_OFF;
+  const fcB = findFaceClue(PBDiag, stB);
+  const hitB = fcB.find((h) => h.info?.chains?.some((ch) => ch.some((s) => s.reason?.kind === 'shingokiBlackDiag')));
+  assert.ok(hitB, 'expected faceClue to deduce via shingokiBlackDiag');
+  const expB = explainStep(PBDiag, { rule: 'faceClue', sets: hitB.sets, info: hitB.info });
+  assert.ok(expB && expB.text.includes('black Shingoki'), `unexpected explanation: ${expB?.text}`);
+});
+
+test('generatePuzzle shingoki produces unique, sound, hint-solvable puzzles with explanations', () => {
+  const gen = generatePuzzle({ rows: 8, cols: 8, seed: 7, style: 'shingoki', maxAttempts: 80 });
+  assert.ok(gen, 'expected generated 8x8 shingoki puzzle');
+  assert.ok(gen.shingoki && gen.shingoki.length >= 5);
+  assert.ok(gen.shingoki.some((s) => s.t === 'W') && gen.shingoki.some((s) => s.t === 'B'), 'expected both W and B clues');
+  assert.ok(new Set(gen.shingoki.map((s) => s.n)).size >= 3, 'expected >=3 distinct numbers on 8x8');
+
+  const P = compile(gen);
+  assert.equal(solve(P, { limit: 2 }).count, 1, 'generated shingoki puzzle must be unique');
+  const sol = decodeSolution(P, gen.solution).e;
+  const rated = rate(P);
+  assert.equal(rated.solved, true);
+  assert.equal(rated.tier, gen.tier);
+  assert.equal(rated.score, gen.score);
+
+  const st = initialState(P);
+  let steps = 0;
+  while (steps < 300) {
+    const step = nextStep(P, st);
+    if (!step) break;
+    const exp = explainStep(P, step);
+    assert.ok(exp && exp.text && exp.text.length > 10, `missing explanation for ${step.rule}`);
+    for (const [k, idx, val] of step.sets) {
+      if (k === 'e') {
+        assert.equal(sol[idx], val, `unsound step ${step.rule} on edge ${idx}`);
+        st.e[idx] = val;
+      } else if (k === 'c') {
+        st.cell[idx] = val;
+      }
+    }
+    steps++;
+  }
+  assert.equal(isSolved(P, st.e), true);
+});

@@ -17,7 +17,7 @@ function isTurn(a, b, c, cols) {
  * Enumerates every undirected simple cycle on the grid and checks all active clue rules directly on the cycle's vertices.
  */
 export function referenceCount(p) {
-  const { rows, cols, clues = [], slither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], fullBoard = false, givens = [], voids = [] } = p;
+  const { rows, cols, clues = [], slither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], fullBoard = false, givens = [], voids = [] } = p;
   const N = rows * cols;
   const voidSet = new Set([...voids.map((v) => v.r * cols + v.c), ...castle.map((cw) => cw.r * cols + cw.c)]);
   const activeCount = N - voidSet.size;
@@ -47,6 +47,9 @@ export function referenceCount(p) {
   const geradeMap = new Map();
   for (const gw of geradeweg) geradeMap.set(gw.r * cols + gw.c, gw.n);
 
+  const shingokiMap = new Map();
+  for (const sh of shingoki) shingokiMap.set(sh.r * cols + sh.c, sh);
+
   // Build plain adjacency list per vertex (skipping voids and banned given walls)
   const adj = Array.from({ length: N }, (_, i) => {
     if (voidSet.has(i)) return [];
@@ -70,6 +73,7 @@ export function referenceCount(p) {
   if (!fullBoard) {
     for (const i of clueType.keys()) if (i < maxStart) maxStart = i;
     for (const i of geradeMap.keys()) if (i < maxStart) maxStart = i;
+    for (const i of shingokiMap.keys()) if (i < maxStart) maxStart = i;
   }
 
   const visited = new Uint8Array(N);
@@ -80,10 +84,11 @@ export function referenceCount(p) {
     const L = path.length;
     if (L < 4) return false;
     if (fullBoard && L !== activeCount) return false;
-    // Must visit every clue cell, Mid-loop vertex dot, and Geradeweg circle
+    // Must visit every clue cell, Mid-loop vertex dot, Geradeweg circle, and Shingoki circle
     for (const ci of clueType.keys()) if (!visited[ci]) return false;
     for (const mi of midVerts) if (!visited[mi]) return false;
     for (const gi of geradeMap.keys()) if (!visited[gi]) return false;
+    for (const si of shingokiMap.keys()) if (!visited[si]) return false;
     // Must include every required given edge (and Mid-loop edge dot)
     let cycEdges = null;
     if (reqEdges.size > 0 || slither.length > 0 || castle.length > 0 || corral.length > 0 || inout.length > 0 || myopia.length > 0) {
@@ -129,6 +134,37 @@ export function referenceCount(p) {
           const u = path[(s + step) % L];
           const want = geradeMap.get(u);
           if (want !== undefined && want !== runLen) return false;
+        }
+      }
+    }
+    // Check Shingoki clues independently along the cycle's straight runs between consecutive turns:
+    // White: must be strictly interior to a straight run (not a turn) with runLen === n.
+    // Black: must be a turn vertex whose incoming + outgoing straight run lengths sum to n.
+    if (shingokiMap.size > 0) {
+      const turnIdx = [];
+      for (let k = 0; k < L; k++) {
+        if (isTurn(path[(k - 1 + L) % L], path[k], path[(k + 1) % L], cols)) turnIdx.push(k);
+      }
+      const nT = turnIdx.length;
+      const runLens = new Array(nT);
+      for (let ti = 0; ti < nT; ti++) {
+        runLens[ti] = (turnIdx[(ti + 1) % nT] - turnIdx[ti] + L) % L;
+      }
+      for (let ti = 0; ti < nT; ti++) {
+        const s = turnIdx[ti];
+        const runLen = runLens[ti];
+        const prevLen = runLens[(ti - 1 + nT) % nT];
+        // Turn vertex at `s`
+        const shTurn = shingokiMap.get(path[s]);
+        if (shTurn) {
+          if (shTurn.t !== 'B' || prevLen + runLen !== shTurn.n) return false;
+        }
+        // Strictly interior vertices of this straight run
+        for (let step = 1; step < runLen; step++) {
+          const shInt = shingokiMap.get(path[(s + step) % L]);
+          if (shInt) {
+            if (shInt.t !== 'W' || runLen !== shInt.n) return false;
+          }
         }
       }
     }
