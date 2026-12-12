@@ -223,6 +223,8 @@ test('Detour live errors (zero false positives), .done dimming, Auto-X, human ru
   assert.ok(strSteps.length >= 1, 'Detour 0 on top border must trigger detourStraight');
   const expStr = explainStep(P2, { rule: 'detourStraight', ...strSteps[0] });
   assert.ok(expStr.text.includes('Detour 0'));
+  assert.ok(expStr.roles.area.length > 0 && expStr.nudgeRoles.area.length > 0, 'detourStraight must highlight region area');
+  assert.deepEqual(expStr.nudgeRoles.focus, [], 'detourStraight nudge must not spoil target edge endpoints');
 
   // On all-turn region 3, drawing UP into (1,1) forces DOWN OFF via detourAllTurn AND Auto-X
   const stTurn = initialState(P2);

@@ -1381,10 +1381,15 @@ export function explainStep(P, step, st = null) {
         if (!exp) continue;
         nudge = exp.nudge;
         text = exp.text;
+        const areaCells = exp.area || info.area;
+        if (areaCells && areaCells.length) {
+          roles.area.push(...areaCells);
+          nudgeRoles.area.push(...areaCells);
+        }
         if (exp.faces) faces = exp.faces;
         else if (vFaces.focus.length || vFaces.clue.length) faces = vFaces;
         const hasExpFaces = Boolean(exp.faces && ((exp.faces.focus && exp.faces.focus.length) || (exp.faces.clue && exp.faces.clue.length)));
-        const needFocus = !nudgeRoles.focus.length && !nudgeRoles.clue.length && !vFaces.focus.length && !vFaces.clue.length && !hasExpFaces;
+        const needFocus = !nudgeRoles.focus.length && !nudgeRoles.clue.length && !nudgeRoles.area.length && !vFaces.focus.length && !vFaces.clue.length && !hasExpFaces;
         if (needFocus) {
           for (const x of [...targets.segOn, ...targets.segOff]) {
             const [a, b] = edgeCells(P, x);

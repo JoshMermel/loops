@@ -644,7 +644,7 @@ export function explainDetourStep(P, { rule, info, targets }, { cellName, edgeNa
       : `The Detour ${info.n} region already has all ${info.n} ${info.n === 1 ? 'turn' : 'turns'}`;
     return {
       text: `${intro}, so the loop must go straight through ${loc}: ${act}.`,
-      nudge: `Count the turns already forced in the highlighted Detour ${info.n} region — look at ${loc}.`,
+      nudge: `Look at the highlighted Detour ${info.n} region.`,
     };
   }
   if (rule === 'detourAllTurn') {
@@ -655,7 +655,7 @@ export function explainDetourStep(P, { rule, info, targets }, { cellName, edgeNa
       : `Every remaining undecided dot in the Detour ${info.n} region must turn 90°`;
     return {
       text: `${intro}, so the loop must turn at ${loc}: ${act}.`,
-      nudge: `Check how many dots in the highlighted Detour ${info.n} region can still turn — look at ${loc}.`,
+      nudge: `Look at the highlighted Detour ${info.n} region.`,
     };
   }
   if (rule === 'detourEdgeCount') {
@@ -667,7 +667,7 @@ export function explainDetourStep(P, { rule, info, targets }, { cellName, edgeNa
       : `both ${aName} and ${bName} would go straight, leaving too few turns for the region's Detour ${info.n}`;
     return {
       text: `${hypo}, ${why}: ${act}.`,
-      nudge: `Check how ${en} affects the turn count at both ${aName} and ${bName} inside the highlighted Detour ${info.n} region.`,
+      nudge: `Look inside the highlighted Detour ${info.n} region around ${aName} and ${bName}.`,
     };
   }
   return null;

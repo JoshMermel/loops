@@ -909,38 +909,38 @@ export function explainRegionVisitStep(P, { rule, info, targets }, { cellName, e
     case 'regionCrossCount':
       if (info.mode === 'full') {
         return {
-          nudge: `Count the border crossings of the highlighted region (top-left ${loc}) — it can only be visited ${visitWord(info.k)}.`,
+          nudge: 'Look at the borders of the highlighted region.',
           text: `The highlighted region (top-left ${loc}) must be entered and exited ${visitWord(info.k)} (${cross} border crossings) and already has all ${cross}, so cross out its remaining borders: ${describeMarks(P, targets)}.`,
         };
       }
       return {
-        nudge: `Count the remaining open border edges of the highlighted region (top-left ${loc}).`,
+        nudge: 'Look at the borders of the highlighted region.',
         text: `The highlighted region (top-left ${loc}) needs ${cross} border crossings (entered ${visitWord(info.k)}) and has only ${cross} open border edges left: ${describeMarks(P, targets)}.`,
       };
     case 'regionMinCells':
       return {
-        nudge: `Look at the highlighted ${info.k}-dot region (top-left ${loc}) — it must be visited ${visitWord(info.k)}.`,
+        nudge: 'Look closely at the highlighted region.',
         text: `The highlighted region (top-left ${loc}) has only ${info.k} dots and must be visited ${visitWord(info.k)}, so each dot is a separate visit: ${describeMarks(P, targets)}.`,
       };
     case 'regionMustConnect':
       return {
-        nudge: `Look at ${loc} inside the highlighted region — it cannot enter and immediately exit by itself.`,
+        nudge: `Look at ${loc} inside the highlighted region.`,
         text: `The highlighted region has only one visit left for multiple dots, so ${loc} cannot enter and immediately exit on its own — it must connect to its only remaining internal neighbor: ${describeMarks(P, targets)}.`,
       };
     case 'regionBorderCap':
       return {
-        nudge: `Count how many border crossings each dot in the highlighted region (top-left ${loc}) can still contribute (at most 2 segments per dot).`,
+        nudge: 'Look at the borders of the highlighted region.',
         text: `Counting at most 2 loop segments per dot, the highlighted region (top-left ${loc}) has just enough border-crossing capacity left to reach ${cross} crossings: ${describeMarks(P, targets)}.`,
       };
     case 'regionMaxSpan':
       if (info.mode === 'borderOn') {
         return {
-          nudge: `Look at ${loc} in the highlighted region — what happens if it connects to both of its internal neighbors instead of crossing the border?`,
+          nudge: `Look inside the highlighted region around ${loc}.`,
           text: `If ${loc} connected to both of its internal neighbors inside the highlighted region, one pass would consume too many dots and leave no room for ${info.k === 2 ? 'the second visit' : 'remaining visits'}: ${describeMarks(P, targets)}.`,
         };
       }
       return {
-        nudge: `Check how many dots one pass inside the highlighted region (top-left ${loc}) can take while still leaving room for ${info.k === 2 ? 'a second visit' : 'all visits'}.`,
+        nudge: 'Look inside the highlighted region.',
         text: `Connecting along ${describeMarks(P, { segOn: targets.segOff })} inside the highlighted region (top-left ${loc}) would create a pass too long to leave enough dots for ${info.k === 2 ? 'a second visit' : 'all visits'}: ${describeMarks(P, targets)}.`,
       };
     case 'regionNoEarlyExit':
@@ -948,26 +948,26 @@ export function explainRegionVisitStep(P, { rule, info, targets }, { cellName, e
         const en = edgeName(P, info.edge);
         if (info.reason === 'noSecondVisit') {
           return {
-            nudge: `Check what happens if the loop exits the highlighted region across ${en}.`,
+            nudge: 'Look at the highlighted region and how the loop enters and exits it.',
             text: `Exiting the highlighted region across ${en} would use up every remaining dot in this pass, leaving no dots for another visit: ${describeMarks(P, targets)}.`,
           };
         }
         const visitsPhrase = info.k === 1 ? 'its only visit' : `all ${info.k} visits`;
         return {
-          nudge: `Check what happens if the loop exits the highlighted region across ${en}.`,
+          nudge: 'Look at the highlighted region and how the loop enters and exits it.',
           text: `Exiting the highlighted region across ${en} would finish ${visitsPhrase} while stranding unvisited dots inside: ${describeMarks(P, targets)}.`,
         };
       }
       if (info.reason === 'noSecondVisit') {
         return {
-          nudge: `Look inside the highlighted region (top-left ${loc}) — remember the loop must visit it ${visitWord(info.k)}.`,
+          nudge: 'Look at the highlighted region and how the loop enters and exits it.',
           text: `Connecting along ${describeMarks(P, { segOn: targets.segOff })} inside the highlighted region (top-left ${loc}) would use up every dot in one pass, leaving no dots for another visit: ${describeMarks(P, targets)}.`,
         };
       }
       {
         const visitsPhrase = info.k === 1 ? 'its only visit' : `all ${info.k} visits`;
         return {
-          nudge: `Look inside the highlighted region (top-left ${loc}) — check whether joining those paths strands unvisited dots.`,
+          nudge: 'Look at the highlighted region and how the loop enters and exits it.',
           text: `Joining those border-connected paths inside the highlighted region (top-left ${loc}) would finish ${visitsPhrase} while leaving unvisited dots behind: ${describeMarks(P, targets)}.`,
         };
       }

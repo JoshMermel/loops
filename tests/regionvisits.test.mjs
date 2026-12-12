@@ -259,6 +259,9 @@ test('Region Visits live errors (zero false positives), Auto-X, human rules, and
     assert.ok(ccSteps.some((s) => s.info.rvIdx === 0 && s.info.mode === 'full'));
     const expCC = explainStep(P, { rule: 'regionCrossCount', ...ccSteps[0] });
     assert.ok(expCC.text.includes('region'), `unexpected crossCount text: ${expCC.text}`);
+    assert.deepEqual(expCC.roles.area, Array.from(rv0.cells), 'regionCrossCount must highlight region cells in roles.area');
+    assert.deepEqual(expCC.nudgeRoles.area, Array.from(rv0.cells), 'regionCrossCount nudge must highlight region cells in nudgeRoles.area');
+    assert.deepEqual(expCC.nudgeRoles.focus, [], 'regionCrossCount nudge must not spoil target edge endpoints in nudgeRoles.focus');
   }
 
   // Test regionNoEarlyExit on a 3-cell Entry-Exit L-region:
