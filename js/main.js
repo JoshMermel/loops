@@ -544,6 +544,7 @@ function serializePuzzleForWorker(P) {
     corral: P.corral,
     inout: P.inout,
     myopia: P.myopia,
+    geradeweg: P.geradeweg,
     fullBoard: P.fullBoard,
     givens: P.givens,
     voids: P.voids,

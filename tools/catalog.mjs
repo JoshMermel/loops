@@ -196,6 +196,17 @@ export const MANIFEST_META = {
         Hybrids: hybridsSubFor('Myopia'),
       },
     },
+    {
+      name: 'Labs',
+      icon: '🧪',
+      blurb: 'Experimental & novelty loop genres — compact intro and tasting books to try out.',
+      subs: {
+        Geradeweg: {
+          icon: '📏',
+          blurb: 'Every circled number gives the exact length of its straight loop segment — and if the loop turns there, both arms must have that length.',
+        },
+      },
+    },
   ],
 };
 
@@ -1088,5 +1099,35 @@ for (const [id, name, label, pair, blurb, cfg] of HYBRIDS) {
     pools: [{ ...pool, needs }],
   });
 }
+
+// ============================================================ Labs (Novelties & Playtest Genres)
+
+BOOK_RECIPES.push({
+  id: 'geradeweg-intro',
+  name: 'Geradeweg intro',
+  label: '🌱 Intro (6×6–7×7)',
+  group: 'Labs',
+  sub: 'Geradeweg',
+  glob: 'intro_geradeweg_6x6,intro_geradeweg_7x7',
+  limit: 100,
+  onlyTier: 'Beginner',
+  balanceGroups: true,
+  blurb: 'Small 6×6 and 7×7 Beginner Geradeweg warm-ups, easiest first.',
+});
+POOL_JOBS.push(
+  makePoolJob({ group: 'labs-geradeweg', pool: 'intro_geradeweg_6x6', cols: 6, rows: 6, style: 'geradeweg', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 6000 }),
+  makePoolJob({ group: 'labs-geradeweg', pool: 'intro_geradeweg_7x7', cols: 7, rows: 7, style: 'geradeweg', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 8000 }),
+);
+
+addMultiTierBook({
+  id: 'geradeweg-8x8',
+  name: 'Geradeweg (8×8)',
+  label: '📏 Tasting book (8×8)',
+  group: 'Labs',
+  sub: 'Geradeweg',
+  tiers: '4,8,8,4',
+  blurb: '24-puzzle Geradeweg tasting book across all four difficulties (Beginner through Expert).',
+  pools: [{ group: 'labs-geradeweg', pool: 'geradeweg_8x8', cols: 8, rows: 8, style: 'geradeweg', needs: [5, 9, 9, 5], budgetSec: 180, perPuzzleMs: 12000 }],
+});
 
 

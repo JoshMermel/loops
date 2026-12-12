@@ -17,7 +17,7 @@ function isTurn(a, b, c, cols) {
  * Enumerates every undirected simple cycle on the grid and checks all active clue rules directly on the cycle's vertices.
  */
 export function referenceCount(p) {
-  const { rows, cols, clues = [], slither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], fullBoard = false, givens = [], voids = [] } = p;
+  const { rows, cols, clues = [], slither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], fullBoard = false, givens = [], voids = [] } = p;
   const N = rows * cols;
   const voidSet = new Set([...voids.map((v) => v.r * cols + v.c), ...castle.map((cw) => cw.r * cols + cw.c)]);
   const activeCount = N - voidSet.size;
@@ -44,6 +44,9 @@ export function referenceCount(p) {
     }
   }
 
+  const geradeMap = new Map();
+  for (const gw of geradeweg) geradeMap.set(gw.r * cols + gw.c, gw.n);
+
   // Build plain adjacency list per vertex (skipping voids and banned given walls)
   const adj = Array.from({ length: N }, (_, i) => {
     if (voidSet.has(i)) return [];
@@ -64,7 +67,10 @@ export function referenceCount(p) {
   while (firstActive < N && voidSet.has(firstActive)) firstActive++;
   if (firstActive >= N) return 0;
   let maxStart = fullBoard ? firstActive : N - 1;
-  if (!fullBoard) for (const i of clueType.keys()) if (i < maxStart) maxStart = i;
+  if (!fullBoard) {
+    for (const i of clueType.keys()) if (i < maxStart) maxStart = i;
+    for (const i of geradeMap.keys()) if (i < maxStart) maxStart = i;
+  }
 
   const visited = new Uint8Array(N);
   const path = [];
@@ -74,9 +80,10 @@ export function referenceCount(p) {
     const L = path.length;
     if (L < 4) return false;
     if (fullBoard && L !== activeCount) return false;
-    // Must visit every clue cell and Mid-loop vertex dot
+    // Must visit every clue cell, Mid-loop vertex dot, and Geradeweg circle
     for (const ci of clueType.keys()) if (!visited[ci]) return false;
     for (const mi of midVerts) if (!visited[mi]) return false;
+    for (const gi of geradeMap.keys()) if (!visited[gi]) return false;
     // Must include every required given edge (and Mid-loop edge dot)
     let cycEdges = null;
     if (reqEdges.size > 0 || slither.length > 0 || castle.length > 0 || corral.length > 0 || inout.length > 0 || myopia.length > 0) {
@@ -107,6 +114,23 @@ export function referenceCount(p) {
       }
       for (const mv of midVerts) if (!exactVertMids.has(mv)) return false;
       for (const me of midEdges) if (!exactEdgeMids.has(me)) return false;
+    }
+    // Check Geradeweg clues independently by verifying every straight run touching each clue has length === n
+    if (geradeMap.size > 0) {
+      const turnIdx = [];
+      for (let k = 0; k < L; k++) {
+        if (isTurn(path[(k - 1 + L) % L], path[k], path[(k + 1) % L], cols)) turnIdx.push(k);
+      }
+      for (let ti = 0; ti < turnIdx.length; ti++) {
+        const s = turnIdx[ti];
+        const eIdx = turnIdx[(ti + 1) % turnIdx.length];
+        const runLen = (eIdx - s + L) % L;
+        for (let step = 0; step <= runLen; step++) {
+          const u = path[(s + step) % L];
+          const want = geradeMap.get(u);
+          if (want !== undefined && want !== runLen) return false;
+        }
+      }
     }
     // Check Castle Wall arrow counts & point-in-polygon W/B parity completely independently (ray-casting!)
     if (castle.length > 0) {

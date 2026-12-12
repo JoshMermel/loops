@@ -478,6 +478,17 @@
           }
         }
       }
+    },
+    {
+      "name": "Labs",
+      "icon": "🧪",
+      "blurb": "Experimental & novelty loop genres — compact intro and tasting books to try out.",
+      "subs": {
+        "Geradeweg": {
+          "icon": "📏",
+          "blurb": "Every circled number gives the exact length of its straight loop segment — and if the loop turns there, both arms must have that length."
+        }
+      }
     }
   ],
   "books": [
@@ -2673,6 +2684,26 @@
           "Myopia"
         ]
       ]
+    },
+    {
+      "id": "geradeweg-intro",
+      "name": "Geradeweg intro",
+      "label": "🌱 Intro (6×6–7×7)",
+      "file": "data/geradeweg-intro.csv",
+      "count": 100,
+      "group": "Labs",
+      "sub": "Geradeweg",
+      "blurb": "Small 6×6 and 7×7 Beginner Geradeweg warm-ups, easiest first."
+    },
+    {
+      "id": "geradeweg-8x8",
+      "name": "Geradeweg (8×8)",
+      "label": "📏 Tasting book (8×8)",
+      "file": "data/geradeweg-8x8.csv",
+      "count": 24,
+      "group": "Labs",
+      "sub": "Geradeweg",
+      "blurb": "24-puzzle Geradeweg tasting book across all four difficulties (Beginner through Expert)."
     },
     {
       "id": "armory",

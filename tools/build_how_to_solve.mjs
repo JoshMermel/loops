@@ -328,6 +328,7 @@ htmlParts.push(`<!DOCTYPE html>
       <a class="family-card" href="#variant-castlewall"><b>🏰 Castle Wall</b><span>White walls stay inside, black walls stay outside, and arrows count parallel loop segments to the board edge.</span></a>
       <a class="family-card" href="#variant-corral"><b>🐄 Corral</b><span>Also known as Bag / Cave: circled numbers stay inside the loop and count visible inside squares in all 4 directions.</span></a>
       <a class="family-card" href="#variant-myopia"><b>↔️ Myopia</b><span>Arrows inside squares point in all orthogonal directions that tie for the nearest loop segment.</span></a>
+      <a class="family-card" href="#variant-geradeweg"><b>📏 Geradeweg</b><span>Circled numbers give the exact straight segment length through them — and if turning 90°, both arms have that length.</span></a>
       <a class="family-card" href="#variant-full"><b>🔁 Simple Loop</b><span>Visit every active intersection dot on the grid, guided by given lines, ✕ walls, or Uchisoto IN/OUT rooms.</span></a>
       <a class="family-card" href="#variant-gray"><b>🔘 Gray circles</b><span>Masyu circles whose color (white or black) is hidden — deduce which each one is as you solve.</span></a>
       <a class="family-card" href="#variant-swiss"><b>🧀 Swiss cheese &amp; Hybrids</b><span>Cutout holes (each entirely Inside or Outside) and two-ruleset hybrids that genuinely require both.</span></a>

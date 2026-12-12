@@ -19,6 +19,7 @@ import { MIDLOOP_STYLES, generateMidloopPuzzle } from './gen/midloop.js';
 import { CASTLE_STYLES, generateCastlePuzzle } from './gen/castlewall.js';
 import { CORRAL_STYLES, generateCorralPuzzle } from './gen/corral.js';
 import { MYOPIA_STYLES, generateMyopiaPuzzle } from './gen/myopia.js';
+import { GERADEWEG_STYLES, generateGeradewegPuzzle } from './gen/geradeweg.js';
 
 export {
   makeRng, quadrantStats, randomLoop, allowedClues, allowedSlither, allowedMidloop,
@@ -27,6 +28,7 @@ export {
 export { maskPoints } from './gen/masyu.js';
 export { allowedCorral } from './gen/corral.js';
 export { allowedMyopia } from './gen/myopia.js';
+export { allowedGeradeweg } from './gen/geradeweg.js';
 
 const STYLE_DISPATCH = [
   { styles: FULL_STYLES, run: generateFullBoardPuzzle },
@@ -35,6 +37,7 @@ const STYLE_DISPATCH = [
   { styles: CASTLE_STYLES, run: generateCastlePuzzle },
   { styles: CORRAL_STYLES, run: generateCorralPuzzle },
   { styles: MYOPIA_STYLES, run: generateMyopiaPuzzle },
+  { styles: GERADEWEG_STYLES, run: generateGeradewegPuzzle },
 ];
 
 export const ALL_STYLES = new Set([

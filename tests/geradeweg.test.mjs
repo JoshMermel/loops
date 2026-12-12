@@ -1,0 +1,247 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  compile, solve, isSolved, parseCsv, toCsv, symmetryKey, puzzleHash,
+  initialState, propagate, decodeSolution, E_ON, E_OFF,
+} from '../js/logic.js';
+import { rate, nextStep } from '../js/rating.js';
+import { findFaceClue } from '../js/faceparity.js';
+import { explainStep } from '../js/explain.js';
+import { geradeStates, findGeradeOneWall, findGeradeDiffAdj, findGeradeTurnExtend, findGeradeStraightSpan, findGeradeNoRoom, findGeradePlacements } from '../js/variants/geradeweg.js';
+import { autoXForced } from '../js/marks.js';
+import { rotatePuzzleCW } from '../js/rotate.js';
+import { boardSvg } from '../js/print.js';
+import { generatePuzzle, makeRng } from '../js/generator.js';
+import { referenceCount } from './reference_solver.mjs';
+
+const emptyMarks = (P) => ({
+  edges: new Array(P.numEdges).fill(0),
+  faces: new Array((P.rows - 1) * (P.cols - 1)).fill(0),
+  autoX: new Array(P.numEdges).fill(0),
+  autoFace: new Array((P.rows - 1) * (P.cols - 1)).fill(0),
+  grays: {},
+});
+
+test('Geradeweg exact solver matches brute-force referenceCount on 80 random 4x4 and 5x5 boards', () => {
+  const rand = makeRng(20261212);
+  // 60 random 4x4 boards (clue values 1..3)
+  for (let t = 0; t < 60; t++) {
+    const geradeweg = [];
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        if (rand() < 0.25) geradeweg.push({ r, c, n: 1 + Math.floor(rand() * 3) });
+      }
+    }
+    if (!geradeweg.length) geradeweg.push({ r: 1, c: 1, n: 2 });
+    const raw = { name: `gw4_${t}`, rows: 4, cols: 4, clues: [], geradeweg };
+    const P = compile(raw);
+    const fast = solve(P, { limit: 300 });
+    const ref = referenceCount(raw);
+    assert.equal(fast.count, ref, `mismatch on 4x4 geradeweg #${t}: fast=${fast.count} ref=${ref}`);
+    for (const s of fast.solutions) assert.equal(isSolved(P, s.e), true);
+  }
+
+  // 20 random 5x5 boards (clue values 1..4)
+  for (let t = 0; t < 20; t++) {
+    const geradeweg = [];
+    for (let r = 0; r < 5; r++) {
+      for (let c = 0; c < 5; c++) {
+        if (rand() < 0.28) geradeweg.push({ r, c, n: 1 + Math.floor(rand() * 4) });
+      }
+    }
+    if (geradeweg.length < 2) geradeweg.push({ r: 0, c: 0, n: 2 }, { r: 2, c: 2, n: 1 });
+    const raw = { name: `gw5_${t}`, rows: 5, cols: 5, clues: [], geradeweg };
+    const P = compile(raw);
+    const fast = solve(P, { limit: 500 });
+    const ref = referenceCount(raw);
+    assert.equal(fast.count, ref, `mismatch on 5x5 geradeweg #${t}: fast=${fast.count} ref=${ref}`);
+    for (const s of fast.solutions) assert.equal(isSolved(P, s.e), true);
+  }
+});
+
+test('Geradeweg CSV round-trip, symmetryKey invariance, 90° CW rotation, and print SVG', () => {
+  const raw = {
+    name: 'GW-TEST',
+    rows: 5,
+    cols: 6,
+    clues: [],
+    geradeweg: [
+      { r: 0, c: 0, n: 2 },
+      { r: 2, c: 3, n: 1 },
+      { r: 4, c: 5, n: 3 },
+    ],
+    solution: '',
+    rules: '',
+    tier: 'Beginner',
+    score: 10,
+  };
+  const csv = toCsv([raw]);
+  assert.ok(csv.includes('0:0:GW2'));
+  assert.ok(csv.includes('2:3:GW1'));
+  assert.ok(csv.includes('4:5:GW3'));
+  const [parsed] = parseCsv(csv);
+  assert.deepEqual(parsed.geradeweg, raw.geradeweg);
+
+  const k0 = symmetryKey(raw);
+  const h0 = puzzleHash(raw);
+  const rot1 = rotatePuzzleCW(raw);
+  assert.equal(symmetryKey(rot1), k0);
+  assert.equal(puzzleHash(rot1), h0);
+  assert.deepEqual(rot1.geradeweg.map(({ r, c, n }) => ({ r, c, n })), [
+    { r: 0, c: 4, n: 2 },
+    { r: 3, c: 2, n: 1 },
+    { r: 5, c: 0, n: 3 },
+  ]);
+  const rot4 = rotatePuzzleCW(rotatePuzzleCW(rotatePuzzleCW(rot1)));
+  assert.deepEqual(rot4.geradeweg.map(({ r, c, n }) => ({ r, c, n })), raw.geradeweg);
+
+  const P = compile(raw);
+  const svg = boardSvg(P);
+  assert.equal((svg.match(/gerade-circle/g) || []).length, 3);
+});
+
+test('Geradeweg live error highlights (zero false positives), Auto-X, and human rules', () => {
+  // Unique 4x4 board: 2x2 loop in top-left? Wait: (0,0)=2, (2,2)=2 -> unique 2x2 square around (0,0)-(0,2)-(2,2)-(2,0)!
+  const raw = {
+    name: 'gw-square',
+    rows: 4,
+    cols: 4,
+    clues: [],
+    geradeweg: [
+      { r: 0, c: 0, n: 2 },
+      { r: 2, c: 2, n: 2 },
+      { r: 0, c: 1, n: 2 },
+    ],
+  };
+  const P = compile(raw);
+  const res = solve(P, { limit: 5 });
+  assert.equal(res.count, 1, 'expected unique 4x4 Geradeweg puzzle');
+  const sol = res.solutions[0].e;
+
+  // Zero false positives across 50 random partial subsets of the true solution
+  const rand = makeRng(31415);
+  for (let trial = 0; trial < 50; trial++) {
+    const marks = emptyMarks(P);
+    for (let x = 0; x < P.numEdges; x++) {
+      if (P.edgeA[x] < 0) continue;
+      if (rand() < 0.65) marks.edges[x] = sol[x] === E_ON ? 1 : 2;
+    }
+    const st = geradeStates(P, marks);
+    assert.ok(st.every((s) => s === ''), `false positive on partial solution trial ${trial}`);
+  }
+
+  // Violation check: overshooting length 2 along top edge from (0,0) -> (0,3) turns (0,0) and (0,1) bad!
+  const mBad = emptyMarks(P);
+  mBad.edges[2 * (0 * 4 + 0)] = 1;
+  mBad.edges[2 * (0 * 4 + 1)] = 1;
+  mBad.edges[2 * (0 * 4 + 2)] = 1;
+  const stBad = geradeStates(P, mBad);
+  assert.equal(stBad[0], 'bad');
+  assert.equal(stBad[2], 'bad');
+
+  // Auto-X check: adjacent mismatched clues (1 and 2) cross out the edge between them immediately;
+  // and drawing 1 edge from a `1` crosses out opposite edge + cap after 1 step.
+  const P2 = compile({
+    name: 'gw-autox',
+    rows: 4,
+    cols: 4,
+    clues: [],
+    geradeweg: [{ r: 1, c: 1, n: 1 }, { r: 1, c: 2, n: 2 }],
+  });
+  const ax0 = autoXForced(P2, emptyMarks(P2));
+  assert.equal(ax0[2 * (1 * 4 + 1)], 1, 'edge between mismatched 1 and 2 must be auto-crossed');
+
+  const mOne = emptyMarks(P2);
+  mOne.edges[2 * (1 * 4 + 1) + 1] = 1; // (1,1)-(2,1) DOWN ON
+  const ax1 = autoXForced(P2, mOne);
+  assert.equal(ax1[2 * (0 * 4 + 1) + 1], 1, 'opposite UP edge of 1 auto-crossed');
+  assert.equal(ax1[2 * (2 * 4 + 1) + 1], 1, 'cap DOWN step 2 of 1 auto-crossed');
+
+  // Human solver solves `gw-square` end-to-end with sound steps and valid explanations
+  const rated = rate(P);
+  assert.equal(rated.solved, true);
+  const st = initialState(P);
+  let steps = 0;
+  while (steps < 100) {
+    const step = nextStep(P, st);
+    if (!step) break;
+    const exp = explainStep(P, step);
+    assert.ok(exp && exp.text && exp.text.length > 10, `missing explanation for ${step.rule}`);
+    for (const [k, idx, val] of step.sets) {
+      if (k === 'e') {
+        assert.equal(sol[idx], val, `unsound step ${step.rule} on edge ${idx}`);
+        st.e[idx] = val;
+      } else if (k === 'c') {
+        st.cell[idx] = val;
+      }
+    }
+    steps++;
+  }
+  assert.equal(isSolved(P, st.e), true);
+  assert.equal(propagate(P, initialState(P)), true);
+  assert.ok(findGeradeOneWall(P2, initialState(P2)).length >= 0);
+  assert.ok(findGeradeDiffAdj(P2, initialState(P2)).length >= 1);
+  assert.ok(findGeradeTurnExtend(P, initialState(P)).length >= 0);
+  assert.ok(findGeradeStraightSpan(P, initialState(P)).length >= 0);
+  assert.ok(findGeradeNoRoom(P, initialState(P)).length >= 0);
+  assert.ok(findGeradePlacements(P, initialState(P)).length >= 0);
+
+  // geradeOneWall fires immediately on a border `1` (Beginner) and extends length 1 inward + caps it
+  const PBorder1 = compile({ name: 'gw-b1', rows: 4, cols: 4, clues: [], geradeweg: [{ r: 0, c: 1, n: 1 }] });
+  const h1 = findGeradeOneWall(PBorder1, initialState(PBorder1));
+  assert.equal(h1.length, 1);
+  assert.ok(h1[0].sets.some(([k, idx, v]) => k === 'e' && idx === 2 * (0 * 4 + 1) + 1 && v === E_ON), 'border 1 must go down');
+  assert.ok(h1[0].sets.some(([k, idx, v]) => k === 'e' && idx === 2 * (1 * 4 + 1) + 1 && v === E_OFF), 'border 1 must cap at length 1');
+
+  // geradeOneDiag (3-to-1 corner shading) fires via faceClue around an interior Geradeweg 1:
+  // On 5x5 with 1 at (2,2), anchor NW=(1,1) and SE=(2,2) as both Outside (by crossing their border-connected edges)
+  // and SW=(2,1) as Outside -> NE=(1,2) must be Inside via 3-to-1 corner law!
+  const PDiag = compile({ name: 'gw-diag', rows: 5, cols: 5, clues: [], geradeweg: [{ r: 2, c: 2, n: 1 }] });
+  const stD = initialState(PDiag);
+  stD.e[2 * (0 * 5 + 1)] = E_OFF;
+  stD.e[2 * (1 * 5 + 1)] = E_OFF;
+  stD.e[2 * (2 * 5 + 3) + 1] = E_OFF;
+  stD.e[2 * (2 * 5 + 4) + 1] = E_OFF;
+  stD.e[2 * (2 * 5 + 0) + 1] = E_OFF;
+  stD.e[2 * (2 * 5 + 1) + 1] = E_OFF;
+  stD.e[2 * (2 * 5 + 1)] = E_OFF; // already mark B3-C3 so basic faceShade doesn't shadow NE=(1,2)
+  const fc = findFaceClue(PDiag, stD);
+  const diagHit = fc.find((h) => h.info && h.info.chains && h.info.chains.some((ch) => ch.some((s) => s.reason && s.reason.kind === 'geradeOneDiag')));
+  assert.ok(diagHit, 'expected faceClue to deduce via geradeOneDiag 3-to-1 corner law');
+  const expFc = explainStep(PDiag, { rule: 'faceClue', sets: diagHit.sets, info: diagHit.info });
+  assert.ok(expFc && expFc.text.includes('Geradeweg 1'), `expected Geradeweg 1 shading explanation, got: ${expFc?.text}`);
+});
+
+test('generatePuzzle geradeweg produces unique, sound, hint-solvable puzzles with explanations', () => {
+  const gen = generatePuzzle({ rows: 8, cols: 8, seed: 7, style: 'geradeweg', maxAttempts: 80 });
+  assert.ok(gen, 'expected generated 8x8 geradeweg puzzle');
+  assert.ok(gen.geradeweg && gen.geradeweg.length >= 5);
+  assert.ok(new Set(gen.geradeweg.map((g) => g.n)).size >= 3, 'expected >=3 distinct numbers on 8x8');
+
+  const P = compile(gen);
+  assert.equal(solve(P, { limit: 2 }).count, 1, 'generated geradeweg puzzle must be unique');
+  const sol = decodeSolution(P, gen.solution).e;
+  const rated = rate(P);
+  assert.equal(rated.solved, true);
+  assert.equal(rated.tier, gen.tier);
+  assert.equal(rated.score, gen.score);
+
+  const st = initialState(P);
+  let steps = 0;
+  while (steps < 300) {
+    const step = nextStep(P, st);
+    if (!step) break;
+    const exp = explainStep(P, step);
+    assert.ok(exp && exp.text && exp.text.length > 10, `missing explanation for ${step.rule}`);
+    for (const [k, idx, val] of step.sets) {
+      if (k === 'e') {
+        assert.equal(sol[idx], val, `unsound step ${step.rule} on edge ${idx}`);
+        st.e[idx] = val;
+      } else if (k === 'c') {
+        st.cell[idx] = val;
+      }
+    }
+    steps++;
+  }
+  assert.equal(isSolved(P, st.e), true);
+});

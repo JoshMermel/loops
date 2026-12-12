@@ -35,6 +35,10 @@ import {
   firstUnsatisfiedMyopia, firstUnsatisfiedMyopiaOnClose, isMyopiaEdge,
   findEasyMyopiaStep, myopiaContradiction,
 } from './variants/myopia.js';
+import {
+  firstUnsatisfiedGerade, firstUnsatisfiedGeradeOnClose, isGeradeEdge,
+  findEasyGeradeStep, findMediumGeradeStep, geradeContradiction,
+} from './variants/geradeweg.js';
 
 // Explicit per-variant fast path (mirrors js/logic.js propagate()) to avoid virtual dispatch in lookahead.
 export const isFrontierEdge = (P, st, x) => (
@@ -44,6 +48,7 @@ export const isFrontierEdge = (P, st, x) => (
   || isCorralFrontierEdge(P, st, x)
   || isInoutEdge(P, x)
   || isMyopiaEdge(P, x)
+  || isGeradeEdge(P, x)
 );
 
 export const MEDIUM_MAX = 28; // imagineLocal (22..26) sits in Medium above faceShade (18)
@@ -82,6 +87,8 @@ export function isFoldedAtomicStep0(P, edge, step0, grayCell = -1) {
     const f4 = step0.info.face * 4;
     for (let d = 0; d < 4; d++) if (P.faceEdges[f4 + d] === edge) return true;
   }
+  if ((step0.rule === 'geradeOneWall' || step0.rule === 'geradeTurnExtend')
+    && (step0.info.cell === P.edgeA[edge] || step0.info.cell === P.edgeB[edge])) return true;
   return false;
 }
 
@@ -511,6 +518,12 @@ export function easyContradiction(P, st, scope = null) {
     if (myc) return myc;
   }
 
+  // 3i. Geradeweg segment-length contradiction
+  if (P.hasGeradeweg) {
+    const gwc = geradeContradiction(P, st);
+    if (gwc) return gwc;
+  }
+
   // 4. Early closed loop (or 2 cycles) — skip when no E_ON edge was added in the hypothesis
   if (scope) {
     if (!scope.checkCycle) return null;
@@ -608,6 +621,13 @@ export function easyContradiction(P, st, scope = null) {
       if (badMy >= 0) {
         const myc = myopiaContradiction(P, st);
         return myc || { kind: 'earlyClose', myopiaIdx: badMy };
+      }
+    }
+    if (P.hasGeradeweg) {
+      const badGw = firstUnsatisfiedGerade(P, e);
+      if (badGw >= 0) {
+        const gwc = geradeContradiction(P, st);
+        return gwc || { kind: 'earlyClose', gwIdx: badGw };
       }
     }
   }
@@ -744,6 +764,12 @@ function findEasyStep(P, st, forbid, scope = null) {
   // 0a5. Myopia easy rules
   if (P.hasMyopia) {
     const emitted = findEasyMyopiaStep(P, st, tryEmit);
+    if (emitted) return emitted;
+  }
+
+  // 0a6. Geradeweg easy rules
+  if (P.hasGeradeweg) {
+    const emitted = findEasyGeradeStep(P, st, tryEmit);
     if (emitted) return emitted;
   }
 
@@ -961,6 +987,10 @@ function findEasyStep(P, st, forbid, scope = null) {
     const emitted = findMediumCorralStep(P, st, tryEmit, scope ? scope.corrals : null);
     if (emitted) return emitted;
   }
+  if (P.hasGeradeweg) {
+    const emitted = findMediumGeradeStep(P, st, tryEmit);
+    if (emitted) return emitted;
+  }
 
   // 8. noEarlyClose (skip when no E_ON / LOOP cell has been added in this hypothesis)
   if (scope && !scope.hasOn) return null;
@@ -1009,13 +1039,15 @@ function findEasyStep(P, st, forbid, scope = null) {
     const corralIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0) ? -1 : firstUnsatisfiedCorralOnClose(P, st, x);
     const inoutIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0) ? -1 : firstUnsatisfiedInoutOnClose(P, st, x);
     const myopiaIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0) ? -1 : firstUnsatisfiedMyopiaOnClose(P, st, x);
-    if (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0) {
+    const gwIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0) ? -1 : firstUnsatisfiedGeradeOnClose(P, st, x);
+    if (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0) {
       const info = slFace >= 0 ? { edge: x, a, b, slitherFace: slFace }
         : midIdx >= 0 ? { edge: x, a, b, midIdx }
         : castleIdx >= 0 ? { edge: x, a, b, castleIdx }
         : corralIdx >= 0 ? { edge: x, a, b, corralIdx }
         : inoutIdx >= 0 ? { edge: x, a, b, inoutIdx }
         : myopiaIdx >= 0 ? { edge: x, a, b, myopiaIdx }
+        : gwIdx >= 0 ? { edge: x, a, b, gwIdx }
         : { edge: x, a, b };
       const step = tryEmit('noEarlyClose', [['e', x, E_OFF]], info);
       if (step) return step;
@@ -1406,6 +1438,15 @@ function candidateEdges(P, st, frontierOnly = false) {
           const x = ray[s];
           if (x >= 0 && edgeA[x] >= 0) { near[edgeA[x]] = 1; near[edgeB[x]] = 1; }
         }
+      }
+    }
+  }
+  if (P.hasGeradeweg) {
+    for (let k = 0; k < P.geradeweg.length; k++) {
+      const we = P.geradeweg[k].watchEdges;
+      for (let s = 0; s < we.length; s++) {
+        const x = we[s];
+        if (x >= 0 && edgeA[x] >= 0) { near[edgeA[x]] = 1; near[edgeB[x]] = 1; }
       }
     }
   }

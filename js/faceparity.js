@@ -253,6 +253,7 @@ export function buildFaceParity(P, st, { buildGraph = true, useClues = true, use
   const whites = useClues ? (st.hasGray ? P.clueCells.filter((i) => clue[i] === WHITE) : P.whites) : [];
   const blacks = useClues ? (st.hasGray ? P.clueCells.filter((i) => clue[i] === BLACK) : P.blacks) : [];
   const runSlither = Boolean(useSlither && P.hasSlither);
+  const geradeOnes = (useClues && P.hasGeradeweg) ? P.geradeweg.filter((g) => g.n === 1) : [];
 
   if (whites.length > 0) {
     // 2. White circles: both diagonal corner pairs have opposite parity
@@ -285,7 +286,7 @@ export function buildFaceParity(P, st, { buildGraph = true, useClues = true, use
     }
   }
 
-  if (blacks.length > 0 || runSlither) {
+  if (blacks.length > 0 || runSlither || geradeOnes.length > 0) {
     // 3. Black circles + Slitherlink face parity: iterate to fixed point so clues cross-pollinate on hybrids
     const forceBlackLeg = (bi, d) => {
       let changed = false;
@@ -317,7 +318,26 @@ export function buildFaceParity(P, st, { buildGraph = true, useClues = true, use
     while (progress && !conflict) {
       progress = false;
       if (runSlither && applySlitherParity(P, st, slitherCtx)) progress = true;
-      if (conflict || !blacks.length) break;
+      if (conflict) break;
+      for (let k = 0; k < geradeOnes.length; k++) {
+        const g = geradeOnes[k];
+        const gr = g.r, gc = g.c;
+        const nw = canonFace(gr > 0 && gc > 0 ? (gr - 1) * fc + (gc - 1) : EXT);
+        const ne = canonFace(gr > 0 && gc < fc ? (gr - 1) * fc + gc : EXT);
+        const sw = canonFace(gr < fr && gc > 0 ? gr * fc + (gc - 1) : EXT);
+        const se = canonFace(gr < fr && gc < fc ? gr * fc + gc : EXT);
+        const d1 = relate(nw, se);
+        const d2 = relate(ne, sw);
+        if (d1 !== -1 && d2 === -1) {
+          if (link(ne, sw, d1 ^ 1, buildGraph ? { kind: 'geradeOneDiag', cell: g.cell, sameKnown: d1 === 0, from: [nw, se] } : null)) progress = true;
+        } else if (d2 !== -1 && d1 === -1) {
+          if (link(nw, se, d2 ^ 1, buildGraph ? { kind: 'geradeOneDiag', cell: g.cell, sameKnown: d2 === 0, from: [ne, sw] } : null)) progress = true;
+        } else if (d1 !== -1 && d2 !== -1 && (d1 ^ d2) !== 1) {
+          conflict = true;
+          break;
+        }
+      }
+      if (conflict || !blacks.length) { if (conflict || !progress) break; continue; }
       for (let k = 0; k < blacks.length; k++) {
         const bi = blacks[k];
         const br = (bi / cols) | 0, bc = bi % cols;
@@ -652,7 +672,7 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
     };
     const isClueReason = (k) => (
       k === 'slitherMod2' || k === 'slitherPair' || k === 'slitherCount' || k === 'slither33' || k === 'slitherDiag33'
-      || k === 'slither0' || k === 'whiteDiag' || k === 'midDiag' || k === 'blackDiag' || k === 'blackLeg'
+      || k === 'slither0' || k === 'whiteDiag' || k === 'midDiag' || k === 'blackDiag' || k === 'blackLeg' || k === 'geradeOneDiag'
     );
     const faceRep = P.hasVoids ? P.faceRep : null;
     const canonOf = (f) => (f < 0 || f >= fp.F ? EXT : (faceRep ? faceRep[f] : f));

@@ -15,6 +15,10 @@
     comment, the title) is ignored.
 -->
 
+## 2026-12-12 — Labs section & Geradeweg
+
+- **New Labs section & Geradeweg**: Added a **🧪 Labs** section for experimental & novelty loop genres, kicking off with **Geradeweg** ("Straight Path"): every circled number gives the exact length of its straight loop segment (or both arms when turning 90°). Includes a 100-puzzle Beginner **Intro (6×6–7×7)** and a 24-puzzle **Tasting book (8×8)** across Beginner–Expert, with full hints, Auto-X, and printable booklets.
+
 ## 2026-12-11 — Richer Myopia arrow variety & Far-sighted tasting book
 
 - **Refreshed Myopia & Myopia-hybrid books**: Regenerated all 29 classic, bonus, intro, and hybrid Myopia books (14,160 puzzles) so arrows span a much wider, unpredictable mix of distances (`d=1`, `d=2`, and `d≥3`, including multi-direction far ties) instead of resolving mostly to length 1.

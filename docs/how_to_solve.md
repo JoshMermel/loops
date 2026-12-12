@@ -1199,6 +1199,70 @@ Every remaining feasible distance of a Myopia clue forces the same local loop ed
 
 ---
 
+## Geradeweg
+
+Every circled number sits on an intersection that the single closed loop must visit. If the loop goes **straight through** a circled `n`, that straight segment must have total length `n`. If the loop **turns 90°** at a circled `n`, **both** orthogonal arms meeting at that corner must each have length `n` (so a `1` must always turn with two length-1 arms, giving it the same 3-to-1 Inside/Outside corner shading rule as a black circle).
+
+### geradeOneWall
+
+*Beginner, cost 3*
+
+A Geradeweg 1 must always turn 90°, so blocking one side forces a length-1 arm the opposite way and caps it.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### geradeDiffAdj
+
+*Beginner, cost 4*
+
+Two orthogonally adjacent Geradeweg clues with different numbers cannot connect directly.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### geradeTurnExtend
+
+*Beginner, cost 4*
+
+A Geradeweg clue turning 90° extends each active arm to exact length n and turns at step n.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### geradeStraightSpan
+
+*Beginner, cost 5*
+
+A Geradeweg clue going straight along an axis pins the forced overlap or cap of its length-n run.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### geradeNoRoom
+
+*Beginner, cost 5*
+
+A Geradeweg clue that cannot go straight along an axis blocks any exit on that axis without room for length n.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### geradePlacements
+
+*Medium, cost 14*
+
+Every remaining valid straight or corner length-n layout for a Geradeweg clue agrees on a forced edge.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
 ## Simple Loop
 
 The loop must visit **every** active intersection dot on the grid (none may be left empty). Dark pre-filled segments and bold **✕** walls are permanent givens.

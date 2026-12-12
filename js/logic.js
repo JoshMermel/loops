@@ -31,6 +31,9 @@ import {
 import {
   compileMyopia, propagateMyopiaClue, firstUnsatisfiedMyopiaOnClose, myopiaRangePacked,
 } from './variants/myopia.js';
+import {
+  compileGeradeweg, propagateGeradeClue,
+} from './variants/geradeweg.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 
 import {
@@ -276,6 +279,7 @@ export function compile(p) {
   compileCorral(compiled, p);
   compileInout(compiled, p);
   compileMyopia(compiled, p);
+  compileGeradeweg(compiled, p);
   if (compiled.hasMyopia) {
     let e1 = null;
     for (let k = 0; k < compiled.myopia.length; k++) {
@@ -346,6 +350,9 @@ export function initialState(P) {
         cell[m.b] = LOOP;
       }
     }
+    if (P.hasGeradeweg) {
+      for (let k = 0; k < P.geradeweg.length; k++) cell[P.geradeweg[k].cell] = LOOP;
+    }
   }
   const e = new Int8Array(P.numEdges);
   if (P.hasGivens) {
@@ -404,6 +411,9 @@ let scratchKrCap = 0;
 let scratchMyoQ = new Int16Array(0);
 let scratchInMyoQ = new Uint8Array(0);
 let scratchMyoCap = 0;
+let scratchGwQ = new Int16Array(0);
+let scratchInGwQ = new Uint8Array(0);
+let scratchGwCap = 0;
 let scratchQCap = 0;
 
 /** Number of edge assignments or cell=OFF deductions made by the most recent propagate() call. */
@@ -452,6 +462,16 @@ function ensureMyoScratch(K) {
     while (cap <= K) cap <<= 1;
     scratchMyoCap = cap;
     scratchMyoQ = new Int16Array(cap);
+  }
+}
+
+function ensureGwScratch(K) {
+  if (scratchInGwQ.length < K) scratchInGwQ = new Uint8Array(K);
+  if (scratchGwCap <= K) {
+    let cap = 32;
+    while (cap <= K) cap <<= 1;
+    scratchGwCap = cap;
+    scratchGwQ = new Int16Array(cap);
   }
 }
 
@@ -562,6 +582,21 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       inMyoQ[k] = 1;
       qMyo[myoTail] = k;
       myoTail = (myoTail + 1) & myoMask;
+    }
+  };
+  const hasGeradeweg = Boolean(P.hasGeradeweg);
+  if (hasGeradeweg && P.geradeImpossible) return false;
+  const egwOff = P._egwOff, egwData = P._egwData;
+  const gwLen = hasGeradeweg ? P.geradeweg.length : 0;
+  if (hasGeradeweg) ensureGwScratch(gwLen);
+  const qGw = scratchGwQ, inGwQ = scratchInGwQ;
+  const gwMask = scratchGwCap - 1;
+  let gwHead = 0, gwTail = 0;
+  const pushGw = (k) => {
+    if (!inGwQ[k]) {
+      inGwQ[k] = 1;
+      qGw[gwTail] = k;
+      gwTail = (gwTail + 1) & gwMask;
     }
   };
   const ekOff = P._ekOff, ekData = P._ekData;
@@ -684,6 +719,10 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       const myEnd = emyOff[x + 1];
       for (let k = emyOff[x]; k < myEnd; k++) pushMyo(emyData[k]);
     }
+    if (hasGeradeweg) {
+      const gwEnd = egwOff[x + 1];
+      for (let k = egwOff[x]; k < gwEnd; k++) pushGw(egwData[k]);
+    }
   };
 
   const setCell = (i, v) => {
@@ -742,12 +781,13 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
     if (hasCastle) for (let ci = 0; ci < cwLen; ci++) if (P.castle[ci].dir) { pushCw(ci); markCwDirty(ci); }
     if (hasCorral) for (let ki = 0; ki < krLen; ki++) pushKr(ki);
     if (hasMyopia) for (let mi = 0; mi < myoLen; mi++) pushMyo(mi);
+    if (hasGeradeweg) for (let gi = 0; gi < gwLen; gi++) pushGw(gi);
   }
 
   let lastSlChanges = -1, lastMlChanges = -1, lastKrChanges = -1, lastIoChanges = -1, lastCwParityChanges = -1;
   while (ok) {
-    // Inner local fixed-point worklist (Steps 1-4): only revisits cells/clues/faces/midloop/castle/corral/myopia clues whose neighborhood changed.
-    while (ok && (cHead !== cTail || kHead !== kTail || fHead !== fTail || mHead !== mTail || cwHead !== cwTail || krHead !== krTail || myoHead !== myoTail)) {
+    // Inner local fixed-point worklist (Steps 1-4): only revisits cells/clues/faces/midloop/castle/corral/myopia/geradeweg clues whose neighborhood changed.
+    while (ok && (cHead !== cTail || kHead !== kTail || fHead !== fTail || mHead !== mTail || cwHead !== cwTail || krHead !== krTail || myoHead !== myoTail || gwHead !== gwTail)) {
       while (ok && cHead !== cTail) {
         const i = qCell[cHead];
         cHead = (cHead + 1) & qMask;
@@ -959,6 +999,13 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
         inMyoQ[mi] = 0;
         if (!propagateMyopiaClue(P, st, mi, setEdgeOk)) ok = false;
       }
+
+      while (ok && gwHead !== gwTail) {
+        const gi = qGw[gwHead];
+        gwHead = (gwHead + 1) & gwMask;
+        inGwQ[gi] = 0;
+        if (!propagateGeradeClue(P, st, gi, setEdgeOk)) ok = false;
+      }
     }
     if (!ok) break;
     const parityAllowed = !st.cycle && (seedEdge >= 0 || seedCell < 0 || changes > 0);
@@ -1108,7 +1155,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       for (let i = 0; i < N; i++) {
         if (cell[i] === UNKNOWN) setCell(i, OFF);
       }
-      if (hasSlither || hasMidloop || hasCastle || hasCorral || hasInout || hasMyopia) {
+      if (hasSlither || hasMidloop || hasCastle || hasCorral || hasInout || hasMyopia || hasGeradeweg) {
         for (let x = 0; x < P.numEdges; x++) {
           if (edgeA[x] >= 0 && e[x] === E_UNKNOWN) setEdge(x, E_OFF);
         }
@@ -1122,7 +1169,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
     } else {
       st.cycle = false;
     }
-    if (cHead === cTail && kHead === kTail && fHead === fTail && mHead === mTail && cwHead === cwTail && krHead === krTail && myoHead === myoTail) break;
+    if (cHead === cTail && kHead === kTail && fHead === fTail && mHead === mTail && cwHead === cwTail && krHead === krTail && myoHead === myoTail && gwHead === gwTail) break;
   }
 
   // O(touched) cleanup of queued flags on early contradiction exit
@@ -1133,6 +1180,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
   while (cwHead !== cwTail) { inCwQ[qCw[cwHead]] = 0; cwHead = (cwHead + 1) & cwMask; }
   while (krHead !== krTail) { inKrQ[qKr[krHead]] = 0; krHead = (krHead + 1) & krMask; }
   while (myoHead !== myoTail) { inMyoQ[qMyo[myoHead]] = 0; myoHead = (myoHead + 1) & myoMask; }
+  while (gwHead !== gwTail) { inGwQ[qGw[gwHead]] = 0; gwHead = (gwHead + 1) & gwMask; }
   for (let i = 0; i < cwDirtyLen; i++) cwDirty[cwDirtyList[i]] = 0;
   lastPropChanges = changes;
   return ok;
@@ -1172,6 +1220,7 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
     const ties = rng ? [] : null;
     const isSlV = P.hasSlither ? P.isSlitherVertex : null;
     const hasMid = P.hasMidloop, midAtCell = P.midloopAtCell;
+    const hasGw = P.hasGeradeweg, gwAtCell = P.geradeAtCell;
     for (let i = 0; i < N; i++) {
       if (cell[i] !== LOOP) continue;
       const i4 = i * 4;
@@ -1183,7 +1232,7 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
       if (x3 >= 0) { const v = e[x3]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
       if (unk === 0) continue;
       const isClue = (isSlV && isSlV[i] === 2) ? 2
-        : (clue[i] !== NONE || (isSlV && isSlV[i]) || (hasMid && midAtCell[i] >= 0)) ? 1 : 0;
+        : (clue[i] !== NONE || (isSlV && isSlV[i]) || (hasMid && midAtCell[i] >= 0) || (hasGw && gwAtCell[i] >= 0)) ? 1 : 0;
       const key = on * 100 + isClue * 10 + (4 - unk);
       if (ties) {
         if (key > bestKey) { bestKey = key; ties.length = 0; }
@@ -1652,7 +1701,8 @@ export function parseCsv(text) {
     const parts = t.split(',');
     if (parts.length < 4) throw new Error(`malformed CSV row: "${t.slice(0, 60)}"`);
     const [name, rows, cols, cluesStr, solution, rules, tier, score] = parts;
-    const { clues, slither, midloop, castle, corral, inout, myopia, fullBoard, givens, voids } = parseCluesField(cluesStr);
+    const parsed = parseCluesField(cluesStr);
+    const { clues, fullBoard, givens, voids } = parsed;
     const rec = {
       name,
       rows: +rows,
@@ -1663,12 +1713,10 @@ export function parseCsv(text) {
       tier: tier || '',
       score: score === undefined || score === '' ? null : +score,
     };
-    if (slither.length) rec.slither = slither;
-    if (midloop.length) rec.midloop = midloop;
-    if (castle.length) rec.castle = castle;
-    if (corral.length) rec.corral = corral;
-    if (inout.length) rec.inout = inout;
-    if (myopia.length) rec.myopia = myopia;
+    for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
+      const f = VARIANTS_CANONICAL[vi].field;
+      if (parsed[f].length) rec[f] = parsed[f];
+    }
     if (fullBoard) rec.fullBoard = true;
     if (givens.length) rec.givens = givens;
     if (voids.length) rec.voids = voids;
@@ -1749,14 +1797,17 @@ function puzzleHashInput(p) {
   const sortedMy = p.myopia && p.myopia.length
     ? [...p.myopia].sort((a, b) => (a.r * (p.cols - 1) + a.c) - (b.r * (p.cols - 1) + b.c))
     : null;
+  const sortedGw = p.geradeweg && p.geradeweg.length
+    ? [...p.geradeweg].sort((a, b) => (a.r * p.cols + a.c) - (b.r * p.cols + b.c))
+    : null;
   const sortedV = p.voids && p.voids.length
     ? [...p.voids].sort((a, b) => (a.r * p.cols + a.c) - (b.r * p.cols + b.c))
     : null;
   const sortedG = p.givens && p.givens.length
     ? [...p.givens].sort((a, b) => ((a.r * p.cols + a.c) * 2 + (a.dir === 'V' ? 1 : 0)) - ((b.r * p.cols + b.c) * 2 + (b.dir === 'V' ? 1 : 0)))
     : null;
-  const body = (p.fullBoard || sortedS || sortedM || sortedC || sortedK || sortedIO || sortedMy || sortedV || sortedG)
-    ? puzzleCluesToString({ fullBoard: p.fullBoard, voids: sortedV || [], clues: sorted, slither: sortedS || [], midloop: sortedM || [], castle: sortedC || [], corral: sortedK || [], inout: sortedIO || [], myopia: sortedMy || [], givens: sortedG || [] })
+  const body = (p.fullBoard || sortedS || sortedM || sortedC || sortedK || sortedIO || sortedMy || sortedGw || sortedV || sortedG)
+    ? puzzleCluesToString({ fullBoard: p.fullBoard, voids: sortedV || [], clues: sorted, slither: sortedS || [], midloop: sortedM || [], castle: sortedC || [], corral: sortedK || [], inout: sortedIO || [], myopia: sortedMy || [], geradeweg: sortedGw || [], givens: sortedG || [] })
     : cluesToString(sorted);
   return `${p.rows}x${p.cols}|${body}`;
 }

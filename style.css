@@ -270,6 +270,15 @@ button.ghost { background: transparent; }
 :root[data-theme="dark"] :is(#board, .help-fig) .myopia-arrow { stroke: #cbb6ff; }
 :root[data-theme="dark"] :is(#board, .help-fig) .myopia-hub.bad { fill: var(--clue-bad); }
 :root[data-theme="dark"] :is(#board, .help-fig) .myopia-arrow.bad { stroke: var(--clue-bad); }
+:is(#board, .help-fig) .gerade-circle {
+  fill: var(--circle-white-fill); stroke: var(--clue-ink); stroke-width: 2; pointer-events: none;
+}
+:is(#board, .help-fig) .gerade-text {
+  fill: var(--clue-ink); font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
+}
+:is(#board, .help-fig) .gerade-circle.bad { fill: #fde8e8; stroke: var(--clue-bad); stroke-width: 2.6; }
+:is(#board, .help-fig) .gerade-text.bad { fill: var(--clue-bad); }
+:root[data-theme="dark"] :is(#board, .help-fig) .gerade-circle.bad { fill: #4a151b; stroke: var(--clue-bad); }
 svg [hidden] { display: none; }
 .help-fig .hr-num {
   fill: var(--clue-ink); font-size: 13px; font-weight: 700;
@@ -680,6 +689,10 @@ svg [hidden] { display: none; }
 #print-root .help-fig .myopia-hub { fill: #111; }
 #print-root .help-fig .myopia-arrow { stroke: #111; stroke-width: 2.2; fill: none; }
 #print-root .help-fig .myopia-arrow.bad { stroke: #555; }
+#print-root .help-fig .gerade-circle { fill: #fff; stroke: #111; stroke-width: 1.8; }
+#print-root .help-fig .gerade-text { fill: #111; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+#print-root .help-fig .gerade-circle.bad { stroke: #555; }
+#print-root .help-fig .gerade-text.bad { fill: #555; }
 #print-root .help-fig .hr-num { fill: #111; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
 #print-root .help-fig .hr-num.bad { fill: #555; }
 #print-root .print-rules-legend { display: flex; flex-wrap: wrap; gap: 1.2mm 4mm; align-items: center; margin-top: 1.4mm; }
