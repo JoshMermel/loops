@@ -18,6 +18,7 @@
 import { WHITE, BLACK, E_UNKNOWN, E_ON, E_OFF, FACE_IN, FACE_OUT } from './logic.js';
 import { getDualEdges } from './dual.js';
 import { applySlitherParity } from './variants/slitherlink.js';
+import { VARIANTS_CANONICAL } from './variants/index.js';
 
 /** Convert dual face index (0..F-1) to { r, c } or null for EXT. */
 export function faceCoords(P, f) {
@@ -144,7 +145,7 @@ export function buildFaceParity(P, st, { buildGraph = true, useClues = true, use
     const pv = diff[v];
     if (ru === rv) {
       if ((pu ^ pv) !== xor) { conflict = true; return false; }
-      if (buildGraph && (reason.kind === 'edgeOn' || reason.kind === 'edgeOff' || reason.kind === 'whiteDiag' || reason.kind === 'midDiag')) {
+      if (buildGraph && (reason.kind === 'edgeOn' || reason.kind === 'edgeOff' || reason.kind === 'whiteDiag' || reason.kind === 'midDiag' || reason.kind.endsWith('StraightDiag'))) {
         const key = u < v ? u * V + v : v * V + u;
         if (!edgeSeen.has(key)) {
           edgeSeen.add(key);
@@ -253,7 +254,18 @@ export function buildFaceParity(P, st, { buildGraph = true, useClues = true, use
   const whites = useClues ? (st.hasGray ? P.clueCells.filter((i) => clue[i] === WHITE) : P.whites) : [];
   const blacks = useClues ? (st.hasGray ? P.clueCells.filter((i) => clue[i] === BLACK) : P.blacks) : [];
   const runSlither = Boolean(useSlither && P.hasSlither);
-  const geradeOnes = (useClues && P.hasGeradeweg) ? P.geradeweg.filter((g) => g.n === 1) : [];
+  const variantStraight = [];
+  const variantTurn = [];
+  if (useClues) {
+    for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
+      const v = VARIANTS_CANONICAL[vi];
+      if (!v.vertexParity || !v.active(P)) continue;
+      const vp = v.vertexParity(P, st);
+      if (!vp) continue;
+      if (vp.straight) for (let i = 0; i < vp.straight.length; i++) variantStraight.push(vp.straight[i]);
+      if (vp.turn) for (let i = 0; i < vp.turn.length; i++) variantTurn.push(vp.turn[i]);
+    }
+  }
 
   if (whites.length > 0) {
     // 2. White circles: both diagonal corner pairs have opposite parity
@@ -270,23 +282,22 @@ export function buildFaceParity(P, st, { buildGraph = true, useClues = true, use
     }
   }
 
-  if (useClues && P.hasMidloop) {
-    // 2b. Vertex Mid-loop dots ('C') always go straight through, so both diagonal corner pairs have opposite parity
-    for (let k = 0; k < P.midloop.length; k++) {
-      const md = P.midloop[k];
-      if (md.dir !== 'C') continue;
-      const cell = md.cell, mr = md.r, mc = md.c;
+  if (variantStraight.length > 0) {
+    // 2b. Variant vertices guaranteed to go straight (Mid-loop 'C', Shingoki white, etc.) -> diagonal opposite parity
+    for (let k = 0; k < variantStraight.length; k++) {
+      const vs = variantStraight[k];
+      const mr = vs.r, mc = vs.c;
       const nw = canonFace(mr > 0 && mc > 0 ? (mr - 1) * fc + (mc - 1) : EXT);
       const ne = canonFace(mr > 0 && mc < fc ? (mr - 1) * fc + mc : EXT);
       const sw = canonFace(mr < fr && mc > 0 ? mr * fc + (mc - 1) : EXT);
       const se = canonFace(mr < fr && mc < fc ? mr * fc + mc : EXT);
-      const reason = buildGraph ? { kind: 'midDiag', cell, midIdx: k } : null;
+      const reason = buildGraph ? vs.reason : null;
       link(nw, se, 1, reason);
       link(ne, sw, 1, reason);
     }
   }
 
-  if (blacks.length > 0 || runSlither || geradeOnes.length > 0) {
+  if (blacks.length > 0 || runSlither || variantTurn.length > 0) {
     // 3. Black circles + Slitherlink face parity: iterate to fixed point so clues cross-pollinate on hybrids
     const forceBlackLeg = (bi, d) => {
       let changed = false;
@@ -319,9 +330,9 @@ export function buildFaceParity(P, st, { buildGraph = true, useClues = true, use
       progress = false;
       if (runSlither && applySlitherParity(P, st, slitherCtx)) progress = true;
       if (conflict) break;
-      for (let k = 0; k < geradeOnes.length; k++) {
-        const g = geradeOnes[k];
-        const gr = g.r, gc = g.c;
+      for (let k = 0; k < variantTurn.length; k++) {
+        const vt = variantTurn[k];
+        const gr = vt.r, gc = vt.c;
         const nw = canonFace(gr > 0 && gc > 0 ? (gr - 1) * fc + (gc - 1) : EXT);
         const ne = canonFace(gr > 0 && gc < fc ? (gr - 1) * fc + gc : EXT);
         const sw = canonFace(gr < fr && gc > 0 ? gr * fc + (gc - 1) : EXT);
@@ -329,9 +340,9 @@ export function buildFaceParity(P, st, { buildGraph = true, useClues = true, use
         const d1 = relate(nw, se);
         const d2 = relate(ne, sw);
         if (d1 !== -1 && d2 === -1) {
-          if (link(ne, sw, d1 ^ 1, buildGraph ? { kind: 'geradeOneDiag', cell: g.cell, sameKnown: d1 === 0, from: [nw, se] } : null)) progress = true;
+          if (link(ne, sw, d1 ^ 1, buildGraph ? { kind: vt.kind, cell: vt.cell, sameKnown: d1 === 0, from: [nw, se] } : null)) progress = true;
         } else if (d2 !== -1 && d1 === -1) {
-          if (link(nw, se, d2 ^ 1, buildGraph ? { kind: 'geradeOneDiag', cell: g.cell, sameKnown: d2 === 0, from: [ne, sw] } : null)) progress = true;
+          if (link(nw, se, d2 ^ 1, buildGraph ? { kind: vt.kind, cell: vt.cell, sameKnown: d2 === 0, from: [ne, sw] } : null)) progress = true;
         } else if (d1 !== -1 && d2 !== -1 && (d1 ^ d2) !== 1) {
           conflict = true;
           break;
@@ -672,7 +683,7 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
     };
     const isClueReason = (k) => (
       k === 'slitherMod2' || k === 'slitherPair' || k === 'slitherCount' || k === 'slither33' || k === 'slitherDiag33'
-      || k === 'slither0' || k === 'whiteDiag' || k === 'midDiag' || k === 'blackDiag' || k === 'blackLeg' || k === 'geradeOneDiag'
+      || k === 'slither0' || k === 'blackLeg' || k.endsWith('Diag')
     );
     const faceRep = P.hasVoids ? P.faceRep : null;
     const canonOf = (f) => (f < 0 || f >= fp.F ? EXT : (faceRep ? faceRep[f] : f));

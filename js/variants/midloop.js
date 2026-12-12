@@ -1104,6 +1104,16 @@ export const midloopVariant = {
   rules: MIDLOOP_RULES,
   explain: explainMidloopStep,
   describeChainStep: describeMidloopChainStep,
+  hashOrd: (a, p) => (a.r * p.cols + a.c) * 3 + (a.dir === 'C' ? 0 : a.dir === 'H' ? 1 : 2),
+  vertexParity(P) {
+    if (!P.hasMidloop) return null;
+    const straight = [];
+    for (let k = 0; k < P.midloop.length; k++) {
+      const md = P.midloop[k];
+      if (md.dir === 'C') straight.push({ cell: md.cell, r: md.r, c: md.c, reason: { kind: 'midDiag', cell: md.cell, midIdx: k } });
+    }
+    return straight.length ? { straight } : null;
+  },
   describeParityLink(P, reason, dst, col, { cellName }) {
     return reason.kind === 'midDiag'
       ? `flipping diagonally across Mid-loop dot ${cellName(P, reason.cell)} makes ${dst} ${col}`

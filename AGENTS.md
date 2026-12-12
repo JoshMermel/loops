@@ -4,6 +4,7 @@
 
 - **Git:** Never run `git push` without explicit user approval.
 - **Local planning:** Keep `TODO.md` untracked and gitignored (local planning only). Check `TODO.md` for current priorities and playtest books.
+- **Changelog discipline:** Reserve `changelog.md` ("What's New") for major shipped milestones — do **not** add entries while iterating on early Labs experiments.
 - **Tasting books before full books:** For any new gimmick or variant, build a **24-puzzle tasting book** (`4 / 8 / 8 / 4` across Beginner / Medium / Hard / Expert) first for playtesting and track it in `TODO.md` before growing to 500. Standard 500-puzzle books use `50 / 200 / 200 / 50` (Beginner / Medium / Hard / Expert), plus a few harder-than-Expert (`Expert+`) bonus puzzles where applicable.
 - **Mandatory verification:** Always verify changes with:
   - `node --test tests/*.test.mjs`
@@ -12,11 +13,12 @@
 ## Architecture & Hard-Won Lessons
 
 - **Zero-build static app:** Plain HTML/CSS/ES modules with no bundler (`js/logic.js`, `js/variants/*`, `js/rating.js`, `js/faceparity.js`, `js/imagine.js`, `js/generator.js`, `js/board.js`, `js/main.js`, `js/print.js`, `sw.js`).
-- **Quality bar for any new variant or rule:**
-  - Exact solver brute-force cross-checked in `tests/reference_solver.mjs` (both pure and hybrid boards).
-  - 100% sound human rules in `js/rating.js` / `js/variants/*`.
-  - Zero-false-positive live error highlights (`js/clues.js` / variant state helpers).
-  - Mutual-necessity checks for hybrids in `js/generator.js`.
+- **Quality bar & Labs build loop for new variants:**
+  - Exact solver first, brute-force cross-checked in `tests/reference_solver.mjs` on ≥80 random boards before writing a generator or UI.
+  - Reuse shared variant primitives (`js/variants/_segment_rays.js`, `VARIANTS_CANONICAL` hooks `hashOrd` / `vertexParity` / `printLegend`, and future shared `regions` layer for region-partition puzzles).
+  - Run a 100+ puzzle human-rule soundness fuzz + `imagineLocal` scan *before* filling pools to catch missing rules, tiering leaks, and hint prose flaws early.
+  - Zero-false-positive live error highlights + `.done` satisfied dimming (`js/clues.js` / variant state helpers), dark-mode contrast check, and mutual-necessity checks for hybrids in `js/generator.js`.
+  - Ship experimental genres under **Labs** (`intro` + 24-puzzle `8×8` tasting book) without pairwise hybrids; skip `changelog.md` until polished.
 - **Book hierarchy:** All six main Classic families (Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Myopia) follow the 3-level `Family → Classic → Size → Difficulty` hierarchy; single-child subcategories auto-unwrap in the book picker.
 - **Resumable pools:** `tools/library/` stores gitignored puzzle pools; `tools/fill_pools.mjs` is resumable and idempotent.
 - **Castle Wall specifics:**

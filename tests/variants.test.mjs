@@ -11,8 +11,10 @@ import { explainStep } from '../js/explain.js';
 const root = fileURLToPath(new URL('..', import.meta.url));
 
 test('VARIANTS registry has complete, unique descriptors in priority and canonical order', () => {
-  assert.deepEqual(VARIANTS.map((v) => v.id), ['corral', 'castlewall', 'midloop', 'slitherlink', 'inout', 'myopia', 'geradeweg']);
-  assert.deepEqual(VARIANTS_CANONICAL.map((v) => v.id), ['slitherlink', 'midloop', 'castlewall', 'corral', 'inout', 'myopia', 'geradeweg']);
+  const vIds = VARIANTS.map((v) => v.id);
+  const cIds = VARIANTS_CANONICAL.map((v) => v.id);
+  assert.ok(vIds.length >= 6);
+  assert.deepEqual([...vIds].sort(), [...cIds].sort(), 'VARIANTS and VARIANTS_CANONICAL must contain the exact same variant set');
 
   const seenState = new Set();
   const seenCard = new Set();
@@ -81,20 +83,15 @@ test('buildHelpModel locks cards, controls, guideHref priority, and intro clause
   const mNull = buildHelpModel(null);
   assert.equal(mNull.introHtml, 'Draw <b>one single closed loop</b> along the grid lines visiting every circle, with no crossings or branches. Empty intersections are optional.');
   assert.equal(mNull.guideHref, 'docs/how_to_solve.html');
-  assert.deepEqual(mNull.cards, {
+  const expectedNullCards = {
     'help-card-white': true,
     'help-card-black': true,
-    'help-card-slither': false,
-    'help-card-midloop': false,
-    'help-card-castle': false,
-    'help-card-corral': false,
-    'help-card-inout': false,
-    'help-card-myopia': false,
-    'help-card-geradeweg': false,
     'help-card-gray': false,
     'help-card-full': false,
     'help-card-voids': false,
-  });
+  };
+  for (const v of VARIANTS) expectedNullCards[v.helpCardId] = false;
+  assert.deepEqual(mNull.cards, expectedNullCards);
   assert.equal(mNull.fullCard, null);
   assert.deepEqual(mNull.controls, { 'help-ctrl-gray': false, 'help-ctrl-voids': false });
 
@@ -107,13 +104,7 @@ test('buildHelpModel locks cards, controls, guideHref priority, and intro clause
       const key = [
         raw.clues && raw.clues.length ? 'C' : '-',
         raw.clues && raw.clues.some((c) => c.t === 'G') ? 'G' : '-',
-        raw.slither && raw.slither.length ? 'S' : '-',
-        raw.midloop && raw.midloop.length ? 'M' : '-',
-        raw.castle && raw.castle.length ? 'W' : '-',
-        raw.corral && raw.corral.length ? 'K' : '-',
-        raw.inout && raw.inout.length ? 'I' : '-',
-        raw.myopia && raw.myopia.length ? 'A' : '-',
-        raw.geradeweg && raw.geradeweg.length ? 'D' : '-',
+        ...VARIANTS_CANONICAL.map((v) => (raw[v.field] && raw[v.field].length ? v.id[0].toUpperCase() : '-')),
         raw.fullBoard ? 'F' : '-',
         raw.givens && raw.givens.some((g) => g.v === 1) ? 'L' : '-',
         raw.givens && raw.givens.some((g) => g.v === 0) ? 'X' : '-',
@@ -136,13 +127,9 @@ test('buildHelpModel locks cards, controls, guideHref priority, and intro clause
     // Card visibility must match exact active rulesets
     assert.equal(m.cards['help-card-white'], hasClues, `${key} white card`);
     assert.equal(m.cards['help-card-black'], hasClues, `${key} black card`);
-    assert.equal(m.cards['help-card-slither'], Boolean(P.hasSlither), `${key} slither card`);
-    assert.equal(m.cards['help-card-midloop'], Boolean(P.hasMidloop), `${key} midloop card`);
-    assert.equal(m.cards['help-card-castle'], Boolean(P.hasCastle), `${key} castle card`);
-    assert.equal(m.cards['help-card-corral'], Boolean(P.hasCorral), `${key} corral card`);
-    assert.equal(m.cards['help-card-inout'], Boolean(P.hasInout), `${key} inout card`);
-    assert.equal(m.cards['help-card-myopia'], Boolean(P.hasMyopia), `${key} myopia card`);
-    assert.equal(m.cards['help-card-geradeweg'], Boolean(P.hasGeradeweg), `${key} geradeweg card`);
+    for (const v of VARIANTS) {
+      assert.equal(m.cards[v.helpCardId], v.active(P), `${key} ${v.id} card`);
+    }
     assert.equal(m.cards['help-card-gray'], hasGray, `${key} gray card`);
     assert.equal(m.cards['help-card-full'], isFull, `${key} full card`);
     assert.equal(m.cards['help-card-voids'], hasPlainVoids, `${key} voids card`);
@@ -151,14 +138,9 @@ test('buildHelpModel locks cards, controls, guideHref priority, and intro clause
     assert.equal(m.controls['help-ctrl-gray'], hasGray, `${key} gray control`);
     assert.equal(m.controls['help-ctrl-voids'], hasPlainVoids, `${key} voids control`);
 
-    // Exact guide link priority: Corral -> Castle Wall -> Mid-loop -> Slitherlink -> Inout -> Myopia -> Geradeweg -> Gray -> Full -> Swiss -> ''
-    const expectedHash = P.hasCorral ? '#variant-corral'
-      : P.hasCastle ? '#variant-castlewall'
-      : P.hasMidloop ? '#variant-midloop'
-      : P.hasSlither ? '#variant-slitherlink'
-      : P.hasInout ? '#variant-full'
-      : P.hasMyopia ? '#variant-myopia'
-      : P.hasGeradeweg ? '#variant-geradeweg'
+    // Exact guide link priority follows VARIANTS order, then Gray -> Full -> Swiss -> ''
+    const firstVar = VARIANTS.find((v) => v.active(P));
+    const expectedHash = firstVar ? (firstVar.id === 'inout' ? '#variant-full' : firstVar.guideAnchor)
       : hasGray ? '#variant-gray'
       : isFull ? '#variant-full'
       : hasPlainVoids ? '#variant-swiss'

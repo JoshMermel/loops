@@ -7,12 +7,14 @@
 //     (so `n = 1` can never go straight through — a straight run always has length >= 2).
 //   * Turning 90° at the circle: BOTH orthogonal straight arms meeting at that corner have length `n`.
 
-const E_UNKNOWN = 0, E_ON = 1, E_OFF = 2;
-const OFF = 1;
+import {
+  DIR_WORD, PERP_DIRS, CORNERS,
+  buildVertexRays, drawnArmLen, buildTwoArmPlacement, twoArmPlacementFeasible,
+  collectPlacementWatchEdges, buildEdgeWakeCSR, propagateTwoArmClue, intersectTwoArmClue,
+  legFailureReason, isArmCapped, formatChainEdgeSets,
+} from './_segment_rays.js';
 
-const DIR_WORD = ['up', 'right', 'down', 'left'];
-const PERP_DIRS = [[1, 3], [0, 2], [1, 3], [0, 2]];
-const CORNERS = [[0, 1], [1, 2], [2, 3], [3, 0]];
+const E_UNKNOWN = 0, E_ON = 1, E_OFF = 2;
 
 /** True if edge `x` is in any Geradeweg clue's local watch neighborhood (used for lookahead frontier). */
 export function isGeradeEdge(P, x) {
@@ -25,7 +27,7 @@ export function isGeradeEdge(P, x) {
  * `_egwOff`, `_egwData`, `_gwEdgeMask`.
  */
 export function compileGeradeweg(P, raw) {
-  const { rows, cols, N, numEdges, ed, nb, isVoid, clueAt, midloopAtCell, edgeA } = P;
+  const { rows, cols, N, numEdges, isVoid, clueAt, midloopAtCell, edgeA } = P;
   const rawGw = Array.isArray(raw.geradeweg) ? raw.geradeweg : [];
   const geradeweg = [];
   let geradeAtCell = null;
@@ -37,8 +39,7 @@ export function compileGeradeweg(P, raw) {
   if (rawGw.length > 0) {
     geradeAtCell = new Int16Array(N).fill(-1);
     for (let k = 0; k < rawGw.length; k++) {
-      const g = rawGw[k];
-      const { r, c, n } = g;
+      const { r, c, n } = rawGw[k];
       if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || r >= rows || c < 0 || c >= cols) {
         throw new Error(`geradeweg clue out of bounds at ${r},${c}`);
       }
@@ -51,163 +52,47 @@ export function compileGeradeweg(P, raw) {
       if (midloopAtCell && midloopAtCell[cell] >= 0) throw new Error(`geradeweg clue collides with midloop dot at ${r},${c}`);
       if (geradeAtCell[cell] >= 0) throw new Error(`duplicate geradeweg clue at ${r},${c}`);
       geradeAtCell[cell] = k;
-      geradeweg.push({
-        r, c, n, cell,
-        rayE: [[], [], [], []],
-        rayV: [[cell], [cell], [cell], [cell]],
-        placements: [],
-        watchEdges: [],
-      });
+      geradeweg.push({ r, c, n, cell, rayE: null, rayV: null, placements: [], watchEdges: null });
     }
-
-    // Build rays, prefiltered static placements, and CSR edge-to-clue wakeup adjacency
-    const edgeLists = Array.from({ length: numEdges }, () => []);
-    _gwEdgeMask = new Uint8Array(numEdges);
 
     for (let k = 0; k < geradeweg.length; k++) {
       const g = geradeweg[k];
       const { cell, n } = g;
+      const { rayE, rayV } = buildVertexRays(P, cell, n + 1);
+      g.rayE = rayE;
+      g.rayV = rayV;
 
-      for (let d = 0; d < 4; d++) {
-        const re = [];
-        const rv = [cell];
-        let cur = cell;
-        for (let step = 0; step <= n; step++) {
-          const x = ed[cur * 4 + d];
-          if (x < 0) break;
-          const nxt = nb[cur * 4 + d];
-          if (nxt < 0 || isVoid[nxt]) break;
-          re.push(x);
-          rv.push(nxt);
-          cur = nxt;
-        }
-        g.rayE[d] = re;
-        g.rayV[d] = rv;
-      }
-
-      // Check whether a leg of exact length `len` along `d` is statically possible
-      // (fits on board/voids, no mismatched Geradeweg clue along 1..len, endpoint has >=1 perpendicular edge)
-      const legStaticOk = (d, len) => {
-        const re = g.rayE[d], rv = g.rayV[d];
-        if (re.length < len) return false;
-        for (let s = 1; s <= len; s++) {
-          const u = rv[s];
-          const ok2 = geradeAtCell[u];
-          if (ok2 >= 0 && geradeweg[ok2].n !== n) return false;
-        }
-        const end = rv[len];
-        const [p0, p1] = PERP_DIRS[d];
-        if (ed[end * 4 + p0] < 0 && ed[end * 4 + p1] < 0) return false;
-        return true;
-      };
-
-      const buildPlacement = (kind, d1, len1, d2, len2) => {
-        if (!legStaticOk(d1, len1) || !legStaticOk(d2, len2)) return null;
-        const onEdges = [];
-        const offSet = new Set();
-        const midCells = [];
-
-        const addLeg = (d, len) => {
-          const re = g.rayE[d], rv = g.rayV[d];
-          const [p0, p1] = PERP_DIRS[d];
-          for (let s = 0; s < len; s++) onEdges.push(re[s]);
-          if (len < re.length) offSet.add(re[len]);
-          // Strictly interior vertices along a straight run must have both perpendicular edges OFF
-          for (let s = 1; s < len; s++) {
-            const u = rv[s];
-            midCells.push(u);
-            const x0 = ed[u * 4 + p0];
-            const x1 = ed[u * 4 + p1];
-            if (x0 >= 0) offSet.add(x0);
-            if (x1 >= 0) offSet.add(x1);
-          }
-        };
-        addLeg(d1, len1);
-        addLeg(d2, len2);
-
-        for (let d = 0; d < 4; d++) {
-          if (d === d1 || d === d2) continue;
-          if (g.rayE[d].length > 0) offSet.add(g.rayE[d][0]);
-        }
-
-        const end1 = g.rayV[d1][len1];
-        const end2 = g.rayV[d2][len2];
-        const [e1p0, e1p1] = PERP_DIRS[d1];
-        const [e2p0, e2p1] = PERP_DIRS[d2];
-        return {
-          kind,
-          d1, len1, d2, len2,
-          onEdges: Int32Array.from(onEdges),
-          offEdges: Int32Array.from(offSet),
-          midCells: Int32Array.from(midCells),
-          end1,
-          end1p0: ed[end1 * 4 + e1p0],
-          end1p1: ed[end1 * 4 + e1p1],
-          end2,
-          end2p0: ed[end2 * 4 + e2p0],
-          end2p1: ed[end2 * 4 + e2p1],
-        };
+      const cellOk = (u) => {
+        const k2 = geradeAtCell[u];
+        return k2 < 0 || geradeweg[k2].n === n;
       };
 
       const placements = [];
-      // Straight Vertical (U+D) & Horizontal (R+L), only possible when n >= 2
       if (n >= 2) {
         for (let a = 1; a < n; a++) {
-          const plV = buildPlacement('V', 0, a, 2, n - a);
+          const plV = buildTwoArmPlacement(P, rayE, rayV, 'V', 0, a, 2, n - a, cellOk);
           if (plV) placements.push(plV);
         }
         for (let a = 1; a < n; a++) {
-          const plH = buildPlacement('H', 1, a, 3, n - a);
+          const plH = buildTwoArmPlacement(P, rayE, rayV, 'H', 1, a, 3, n - a, cellOk);
           if (plH) placements.push(plH);
         }
       }
-      // 4 Corner turns (both orthogonal arms have exact length n)
       for (let ci = 0; ci < 4; ci++) {
         const [d1, d2] = CORNERS[ci];
-        const plC = buildPlacement('C', d1, n, d2, n);
+        const plC = buildTwoArmPlacement(P, rayE, rayV, 'C', d1, n, d2, n, cellOk);
         if (plC) placements.push(plC);
       }
 
       g.placements = placements;
       if (placements.length === 0) geradeImpossible = true;
-
-      // Collect watch edges (all edges that can be forced ON/OFF by placement intersection,
-      // including intermediate perpendicular edges and endpoint turn edges) and CSR wakeup edges.
-      const watchSet = new Set();
-      for (let pi = 0; pi < placements.length; pi++) {
-        const pl = placements[pi];
-        for (let j = 0; j < pl.onEdges.length; j++) watchSet.add(pl.onEdges[j]);
-        for (let j = 0; j < pl.offEdges.length; j++) watchSet.add(pl.offEdges[j]);
-        if (pl.end1p0 >= 0) watchSet.add(pl.end1p0);
-        if (pl.end1p1 >= 0) watchSet.add(pl.end1p1);
-        if (pl.end2p0 >= 0) watchSet.add(pl.end2p0);
-        if (pl.end2p1 >= 0) watchSet.add(pl.end2p1);
-      }
-      for (let d = 0; d < 4; d++) {
-        if (g.rayE[d].length > 0) watchSet.add(g.rayE[d][0]);
-      }
-      g.watchEdges = Int32Array.from(watchSet);
-      for (const x of watchSet) {
-        if (x >= 0 && edgeA[x] >= 0) {
-          _gwEdgeMask[x] = 1;
-          edgeLists[x].push(k);
-        }
-      }
+      g.watchEdges = collectPlacementWatchEdges(rayE, placements);
     }
 
-    _egwOff = new Int32Array(numEdges + 1);
-    let total = 0;
-    for (let x = 0; x < numEdges; x++) {
-      _egwOff[x] = total;
-      total += edgeLists[x].length;
-    }
-    _egwOff[numEdges] = total;
-    _egwData = new Int16Array(total);
-    let pos = 0;
-    for (let x = 0; x < numEdges; x++) {
-      const lst = edgeLists[x];
-      for (let j = 0; j < lst.length; j++) _egwData[pos++] = lst[j];
-    }
+    const csr = buildEdgeWakeCSR(numEdges, edgeA, geradeweg);
+    _egwOff = csr.off;
+    _egwData = csr.data;
+    _gwEdgeMask = csr.edgeMask;
   }
 
   P.geradeweg = geradeweg;
@@ -256,142 +141,24 @@ export function rotateGeradewegCW(P) {
 
 // ------------------------------------------------------------ Placement feasibility & exact propagator
 
-/** True if static placement `pl` is consistent with current edge/cell state `st`. */
-export function placementFeasible(st, pl) {
-  const e = st.e;
-  const cell = st.cell;
-
-  const on = pl.onEdges;
-  for (let i = 0; i < on.length; i++) if (e[on[i]] === E_OFF) return false;
-
-  // offEdges already includes inactive clue exits, leg caps, and intermediate perpendicular edges
-  const off = pl.offEdges;
-  for (let i = 0; i < off.length; i++) if (e[off[i]] === E_ON) return false;
-
-  if (cell) {
-    const mc = pl.midCells;
-    for (let i = 0; i < mc.length; i++) if (cell[mc[i]] === OFF) return false;
-    if (cell[pl.end1] === OFF || cell[pl.end2] === OFF) return false;
-  }
-
-  // Endpoint 1 must be able to turn 90° (neither dead-end nor already deg-2 perpendicular)
-  const e1v0 = pl.end1p0 >= 0 ? e[pl.end1p0] : E_OFF;
-  const e1v1 = pl.end1p1 >= 0 ? e[pl.end1p1] : E_OFF;
-  if (e1v0 === E_OFF && e1v1 === E_OFF) return false;
-  if (e1v0 === E_ON && e1v1 === E_ON) return false;
-
-  // Endpoint 2 must be able to turn 90°
-  const e2v0 = pl.end2p0 >= 0 ? e[pl.end2p0] : E_OFF;
-  const e2v1 = pl.end2p1 >= 0 ? e[pl.end2p1] : E_OFF;
-  if (e2v0 === E_OFF && e2v1 === E_OFF) return false;
-  if (e2v0 === E_ON && e2v1 === E_ON) return false;
-
-  return true;
-}
+export const placementFeasible = twoArmPlacementFeasible;
 
 /** True if Geradeweg clue `g` has at least one feasible placement in `st`. */
 export function hasValidGeradePlacement(st, g) {
   const pls = g.placements;
   for (let i = 0; i < pls.length; i++) {
-    if (placementFeasible(st, pls[i])) return true;
+    if (twoArmPlacementFeasible(st, pls[i])) return true;
   }
   return false;
 }
 
-// Reusable scratch buffers for zero-allocation intersection in propagateGeradeClue / findGeradePlacements
-let gwStamp = new Int32Array(0);
-let gwOnCnt = new Int32Array(0);
-let gwOffCnt = new Int32Array(0);
-let gwStampSeq = 0;
-
-function ensureGwScratch(numEdges) {
-  if (gwStamp.length >= numEdges) return;
-  gwStamp = new Int32Array(numEdges);
-  gwOnCnt = new Int32Array(numEdges);
-  gwOffCnt = new Int32Array(numEdges);
-}
-
-/**
- * Tally per-edge ON/OFF counts across every feasible placement of Geradeweg clue `g` into
- * shared scratch buffers (`gwStamp`, `gwOnCnt`, `gwOffCnt`) for `curSeq = gwStampSeq`.
- * Also records conditional endpoint 90° turn forcings (e.g. if one perpendicular at `end1`
- * is OFF/missing, the other must be ON; if one is ON, the other must be OFF).
- */
-function tallyGeradePlacements(P, st, g) {
-  const pls = g.placements;
-  const e = st.e;
-  ensureGwScratch(P.numEdges);
-  if (++gwStampSeq >= 0x7ffffff0) { gwStamp.fill(0); gwStampSeq = 1; }
-  const curSeq = gwStampSeq;
-
-  const bumpOn = (x) => {
-    if (gwStamp[x] !== curSeq) { gwStamp[x] = curSeq; gwOnCnt[x] = 1; gwOffCnt[x] = 0; }
-    else gwOnCnt[x]++;
-  };
-  const bumpOff = (x) => {
-    if (gwStamp[x] !== curSeq) { gwStamp[x] = curSeq; gwOnCnt[x] = 0; gwOffCnt[x] = 1; }
-    else gwOffCnt[x]++;
-  };
-  const tallyEndTurn = (p0, p1) => {
-    const v0 = p0 >= 0 ? e[p0] : E_OFF;
-    const v1 = p1 >= 0 ? e[p1] : E_OFF;
-    if (v0 === E_OFF && p1 >= 0 && v1 === E_UNKNOWN) bumpOn(p1);
-    else if (v1 === E_OFF && p0 >= 0 && v0 === E_UNKNOWN) bumpOn(p0);
-    else if (v0 === E_ON && p1 >= 0 && v1 === E_UNKNOWN) bumpOff(p1);
-    else if (v1 === E_ON && p0 >= 0 && v0 === E_UNKNOWN) bumpOff(p0);
-  };
-
-  let count = 0;
-  for (let pi = 0; pi < pls.length; pi++) {
-    const pl = pls[pi];
-    if (!placementFeasible(st, pl)) continue;
-    count++;
-    const on = pl.onEdges;
-    for (let j = 0; j < on.length; j++) bumpOn(on[j]);
-    const off = pl.offEdges;
-    for (let j = 0; j < off.length; j++) bumpOff(off[j]);
-    tallyEndTurn(pl.end1p0, pl.end1p1);
-    tallyEndTurn(pl.end2p0, pl.end2p1);
-  }
-  return count;
-}
-
 /** Exact solver propagator for Geradeweg clue index `k` (called from `js/logic.js` `propagate()`). */
 export function propagateGeradeClue(P, st, k, setEdge) {
-  const g = P.geradeweg[k];
-  const count = tallyGeradePlacements(P, st, g);
-  if (count === 0) return false;
-
-  const curSeq = gwStampSeq;
-  const e = st.e;
-  const we = g.watchEdges;
-  for (let i = 0; i < we.length; i++) {
-    const x = we[i];
-    if (e[x] !== E_UNKNOWN || gwStamp[x] !== curSeq) continue;
-    if (gwOnCnt[x] === count) {
-      if (!setEdge(x, E_ON)) return false;
-    } else if (gwOffCnt[x] === count) {
-      if (!setEdge(x, E_OFF)) return false;
-    }
-  }
-  return true;
+  return propagateTwoArmClue(P, st, P.geradeweg[k], setEdge);
 }
 
 // ------------------------------------------------------------ Direct loop satisfaction checks
 
-/** Measure contiguous E_ON edges from vertex `start` along direction `dir`. */
-function drawnLen(ed, nb, e, start, dir) {
-  let len = 0, cur = start;
-  while (true) {
-    const x = ed[cur * 4 + dir];
-    if (x < 0 || e[x] !== E_ON) break;
-    len++;
-    cur = nb[cur * 4 + dir];
-  }
-  return len;
-}
-
-/** True if Geradeweg clue `g` is exactly satisfied by the E_ON edges in `e`. */
 function isSingleGeradeSatisfied(P, e, g) {
   const { ed, nb } = P;
   const c4 = g.cell * 4;
@@ -405,8 +172,8 @@ function isSingleGeradeSatisfied(P, e, g) {
     }
   }
   if (cnt !== 2) return false;
-  const l1 = drawnLen(ed, nb, e, g.cell, d1);
-  const l2 = drawnLen(ed, nb, e, g.cell, d2);
+  const l1 = drawnArmLen(ed, nb, e, g.cell, d1);
+  const l2 = drawnArmLen(ed, nb, e, g.cell, d2);
   if ((d1 ^ 2) === d2) return (l1 + l2) === g.n;
   return l1 === g.n && l2 === g.n;
 }
@@ -454,16 +221,6 @@ export function geradeStates(P, marks) {
   const autoX = marks.autoX;
   const fakeSt = { e, cell: null };
   const { ed, nb } = P;
-  const armCapped = (g, d, len) => {
-    const re = g.rayE[d];
-    if (len >= re.length) return true;
-    const cap = re[len];
-    if (e[cap] === E_OFF || (autoX && autoX[cap])) return true;
-    const end = g.rayV[d][len];
-    const [p0, p1] = PERP_DIRS[d];
-    const ep0 = ed[end * 4 + p0], ep1 = ed[end * 4 + p1];
-    return (ep0 >= 0 && e[ep0] === E_ON) || (ep1 >= 0 && e[ep1] === E_ON);
-  };
   return P.geradeweg.map((g) => {
     if (!hasValidGeradePlacement(fakeSt, g)) return 'bad';
     const c4 = g.cell * 4;
@@ -477,10 +234,12 @@ export function geradeStates(P, marks) {
       }
     }
     if (cnt !== 2) return '';
-    const l1 = drawnLen(ed, nb, e, g.cell, d1);
-    const l2 = drawnLen(ed, nb, e, g.cell, d2);
+    const l1 = drawnArmLen(ed, nb, e, g.cell, d1);
+    const l2 = drawnArmLen(ed, nb, e, g.cell, d2);
     const okLen = (d1 ^ 2) === d2 ? (l1 + l2 === g.n) : (l1 === g.n && l2 === g.n);
-    if (okLen && armCapped(g, d1, l1) && armCapped(g, d2, l2)) return 'done';
+    if (okLen && isArmCapped(P, e, autoX, g.rayE, g.rayV, d1, l1) && isArmCapped(P, e, autoX, g.rayE, g.rayV, d2, l2)) {
+      return 'done';
+    }
     return '';
   });
 }
@@ -516,8 +275,8 @@ export function autoXGerade(P, w, add) {
       if (g.rayE[d].length > 1) add(g.rayE[d][1]);
     } else if (onDirs.length === 2) {
       const [d1, d2] = onDirs;
-      const l1 = drawnLen(ed, nb, w, g.cell, d1);
-      const l2 = drawnLen(ed, nb, w, g.cell, d2);
+      const l1 = drawnArmLen(ed, nb, w, g.cell, d1);
+      const l2 = drawnArmLen(ed, nb, w, g.cell, d2);
       if ((d1 ^ 2) === d2) {
         if (l1 + l2 === g.n) {
           if (l1 < g.rayE[d1].length) add(g.rayE[d1][l1]);
@@ -533,40 +292,13 @@ export function autoXGerade(P, w, add) {
 
 // ------------------------------------------------------------ Human-style Geradeweg rules
 
-/**
- * Return `null` if a standalone leg of exact length `len` along `d` from Geradeweg clue `g` fits locally,
- * or a structured reason object `{ why, ... }` explaining the specific blocker for clear hint prose.
- */
-function legFailureReason(P, st, g, d, len) {
-  const re = g.rayE[d], rv = g.rayV[d];
-  if (re.length < len) return { why: 'wall' };
-  const e = st.e, cell = st.cell, ed = P.ed;
-  const [p0, p1] = PERP_DIRS[d];
-  for (let s = 0; s < len; s++) if (e[re[s]] === E_OFF) return { why: 'wall' };
-  for (let s = 1; s < len; s++) {
-    const u = rv[s];
-    if (cell && cell[u] === OFF) return { why: 'wall' };
+function gwLegFail(P, st, g, d, len) {
+  return legFailureReason(P, st, g.rayE, g.rayV, d, len, (u) => {
     const k2 = P.geradeAtCell[u];
-    if (k2 >= 0 && P.geradeweg[k2].n !== g.n) return { why: 'diffClue', hit: u, otherN: P.geradeweg[k2].n };
-    const ep0 = ed[u * 4 + p0], ep1 = ed[u * 4 + p1];
-    if ((ep0 >= 0 && e[ep0] === E_ON) || (ep1 >= 0 && e[ep1] === E_ON)) return { why: 'perpLine', hit: u };
-  }
-  const end = rv[len];
-  if (cell && cell[end] === OFF) return { why: 'endDead', end };
-  const kEnd = P.geradeAtCell[end];
-  if (kEnd >= 0 && P.geradeweg[kEnd].n !== g.n) return { why: 'diffClue', hit: end, otherN: P.geradeweg[kEnd].n };
-  if (len < re.length && e[re[len]] === E_ON) return { why: 'overshoot', end };
-  const ep0 = ed[end * 4 + p0], ep1 = ed[end * 4 + p1];
-  const v0 = ep0 >= 0 ? e[ep0] : E_OFF;
-  const v1 = ep1 >= 0 ? e[ep1] : E_OFF;
-  if (v0 === E_OFF && v1 === E_OFF) return { why: 'endDead', end };
-  if (v0 === E_ON && v1 === E_ON) return { why: 'endFull', end };
-  return null;
-}
-
-/** True if a standalone leg of exact length `len` along `d` from Geradeweg clue `g` fits locally. */
-function legFitsSingleAxis(P, st, g, d, len) {
-  return legFailureReason(P, st, g, d, len) === null;
+    return (k2 >= 0 && P.geradeweg[k2].n !== g.n)
+      ? { why: 'diffClue', hit: u, otherN: P.geradeweg[k2].n }
+      : null;
+  });
 }
 
 /**
@@ -603,7 +335,7 @@ export function findGeradeOneWall(P, st) {
         }
       } else if ((x < 0 || e[x] === E_OFF) && opp >= 0 && e[opp] !== E_OFF) {
         const oppDir = d ^ 2;
-        if (legFitsSingleAxis(P, st, g, oppDir, 1)) {
+        if (gwLegFail(P, st, g, oppDir, 1) === null) {
           const before = sets.length;
           pushUnique(opp, E_ON);
           if (g.rayE[oppDir].length > 1) pushUnique(g.rayE[oppDir][1], E_OFF);
@@ -666,7 +398,7 @@ export function findGeradeTurnExtend(P, st) {
       const hasPerpOn = (p0 >= 0 && e[p0] === E_ON) || (p1 >= 0 && e[p1] === E_ON);
       if (oppBlocked || hasPerpOn) {
         if (opp >= 0 && e[opp] === E_ON) continue;
-        if (!legFitsSingleAxis(P, st, g, d, g.n)) continue;
+        if (gwLegFail(P, st, g, d, g.n) !== null) continue;
         const re = g.rayE[d];
         const before = sets.length;
         if (opp >= 0) pushUnique(opp, E_OFF);
@@ -684,7 +416,7 @@ export function findGeradeTurnExtend(P, st) {
 
 /**
  * Beginner: clue `n >= 2` known to go straight along an axis spans remaining required segments
- * when one side's max reach is `< n`, or caps the opposite side once the drawn run reaches `n`.
+ * when one side's max reach is `< n`, or caps an end once its exact length is pinned.
  */
 export function findGeradeStraightSpan(P, st) {
   if (!P.hasGeradeweg) return [];
@@ -708,7 +440,7 @@ export function findGeradeStraightSpan(P, st) {
       let minL1 = 999, maxL1 = 0, minL2 = 999, maxL2 = 0, cnt = 0;
       for (let pi = 0; pi < g.placements.length; pi++) {
         const pl = g.placements[pi];
-        if (pl.kind !== axisKind || !placementFeasible(st, pl)) continue;
+        if (pl.kind !== axisKind || !twoArmPlacementFeasible(st, pl)) continue;
         cnt++;
         if (pl.len1 < minL1) minL1 = pl.len1;
         if (pl.len1 > maxL1) maxL1 = pl.len1;
@@ -723,8 +455,8 @@ export function findGeradeStraightSpan(P, st) {
         for (let i = 0; i < sets.length; i++) if (sets[i][1] === x) return;
         sets.push(['e', x, val]);
       };
-      const l1 = drawnLen(ed, nb, e, g.cell, d1);
-      const l2 = drawnLen(ed, nb, e, g.cell, d2);
+      const l1 = drawnArmLen(ed, nb, e, g.cell, d1);
+      const l2 = drawnArmLen(ed, nb, e, g.cell, d2);
       pushUnique(ed[c4 + d1], E_ON);
       pushUnique(ed[c4 + d2], E_ON);
       for (let s = 0; s < minL1; s++) pushUnique(g.rayE[d1][s], E_ON);
@@ -746,7 +478,6 @@ export function findGeradeStraightSpan(P, st) {
 /**
  * Beginner (single-axis only): direction `d` from clue `n` has no room for a length-`n` arm
  * AND the clue cannot go straight along `d`'s axis -> cross out `rayE[d][0]`.
- * (Cross-axis corner-partner failures are handled honestly at Medium by `geradePlacements`.)
  */
 export function findGeradeNoRoom(P, st) {
   if (!P.hasGeradeweg) return [];
@@ -760,8 +491,8 @@ export function findGeradeNoRoom(P, st) {
     if (g.n >= 2) {
       for (let pi = 0; pi < g.placements.length; pi++) {
         const pl = g.placements[pi];
-        if (pl.kind === 'V' && !canStraightV && placementFeasible(st, pl)) canStraightV = true;
-        else if (pl.kind === 'H' && !canStraightH && placementFeasible(st, pl)) canStraightH = true;
+        if (pl.kind === 'V' && !canStraightV && twoArmPlacementFeasible(st, pl)) canStraightV = true;
+        else if (pl.kind === 'H' && !canStraightH && twoArmPlacementFeasible(st, pl)) canStraightH = true;
         if (canStraightV && canStraightH) break;
       }
     }
@@ -773,7 +504,7 @@ export function findGeradeNoRoom(P, st) {
       if (x < 0 || e[x] !== E_UNKNOWN) continue;
       const canStraight = (d & 1) === 0 ? canStraightV : canStraightH;
       if (canStraight) continue;
-      const fail = legFailureReason(P, st, g, d, g.n);
+      const fail = gwLegFail(P, st, g, d, g.n);
       if (fail) {
         sets.push(['e', x, E_OFF]);
         blockedDirs.push(d);
@@ -790,22 +521,11 @@ export function findGeradeNoRoom(P, st) {
 /** Medium: all remaining valid layouts (straight & corner) of clue `g` agree on a forced segment or X. */
 export function findGeradePlacements(P, st) {
   if (!P.hasGeradeweg) return [];
-  const e = st.e;
   const out = [];
   for (let k = 0; k < P.geradeweg.length; k++) {
     const g = P.geradeweg[k];
-    const count = tallyGeradePlacements(P, st, g);
-    if (count === 0) continue;
-    const curSeq = gwStampSeq;
-    const sets = [];
-    const we = g.watchEdges;
-    for (let i = 0; i < we.length; i++) {
-      const x = we[i];
-      if (e[x] !== E_UNKNOWN || gwStamp[x] !== curSeq) continue;
-      if (gwOnCnt[x] === count) sets.push(['e', x, E_ON]);
-      else if (gwOffCnt[x] === count) sets.push(['e', x, E_OFF]);
-    }
-    if (sets.length > 0) {
+    const { count, sets } = intersectTwoArmClue(P, st, g);
+    if (count > 0 && sets.length > 0) {
       out.push({ sets, info: { gwIdx: k, cell: g.cell, n: g.n, count } });
     }
   }
@@ -893,25 +613,11 @@ export const GERADEWEG_RULES = [
 
 // ------------------------------------------------------------ Explanations & chain prose
 
-function formatChainSets(P, sets, edgeName, joinList) {
-  const on = [], off = [];
-  for (let i = 0; i < sets.length; i++) {
-    const [k, idx, val] = sets[i];
-    if (k !== 'e') continue;
-    if (val === E_ON) on.push(edgeName(P, idx));
-    else if (val === E_OFF) off.push(edgeName(P, idx));
-  }
-  const parts = [];
-  if (on.length) parts.push(`draws ${joinList(on)}`);
-  if (off.length) parts.push(`blocks ${joinList(off)}`);
-  return parts.join(' and ');
-}
-
 export function describeGeradeChainStep(P, s, { cellName, edgeName, joinList }) {
   const { rule, info, sets } = s;
   if (!rule.startsWith('gerade')) return null;
   const loc = cellName(P, info.cell);
-  const act = formatChainSets(P, sets, edgeName, joinList);
+  const act = formatChainEdgeSets(P, sets, edgeName, joinList);
   switch (rule) {
     case 'geradeOneWall':
       return `Geradeweg 1 at ${loc} must turn, so it ${act}`;
@@ -1045,6 +751,15 @@ export const geradewegVariant = {
   rules: GERADEWEG_RULES,
   explain: explainGeradeStep,
   describeChainStep: describeGeradeChainStep,
+  vertexParity(P) {
+    if (!P.hasGeradeweg) return null;
+    const turn = [];
+    for (let k = 0; k < P.geradeweg.length; k++) {
+      const g = P.geradeweg[k];
+      if (g.n === 1) turn.push({ cell: g.cell, r: g.r, c: g.c, kind: 'geradeOneDiag' });
+    }
+    return turn.length ? { turn } : null;
+  },
   describeParityLink(P, reason, dst, col, { cellName, faceName, EXT }) {
     if (reason.kind !== 'geradeOneDiag') return null;
     const cn = cellName(P, reason.cell);
@@ -1061,6 +776,15 @@ export const geradewegVariant = {
     return {
       heading: 'Geradeweg shading',
       nudge: `Look at ${edgeStr} and the highlighted Geradeweg 1 — use the 3-to-1 corner Inside/Outside rule around it.`,
+    };
+  },
+  printLegend(puzzles, icon) {
+    if (!puzzles.some((p) => p && p.geradeweg?.length)) return null;
+    return {
+      id: 'geradeweg',
+      cardId: 'help-card-geradeweg',
+      icon: icon('<circle cx="8" cy="8" r="5.5" fill="#fff" stroke="#111" stroke-width="1.5"/><text x="8" y="8.4" font-size="8.5" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="central">2</text>'),
+      text: 'Straight segment length (both arms if turning)',
     };
   },
   describeCloseTarget(P, info, { cellName }) {

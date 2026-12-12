@@ -2,6 +2,7 @@
 import {
   compile, parseCsv, isSolved, puzzleHash, WHITE, BLACK,
 } from './logic.js';
+import { VARIANTS_CANONICAL } from './variants/index.js';
 import { TIER_INFO, beyondHints } from './rating.js';
 import { computeHint, advanceHint, checkMarksAgainstSolution, formatCheckResult } from './hintstep.js';
 import { makeHintRunner } from './hintrunner.js';
@@ -534,22 +535,20 @@ function scheduleHintWarm(targetP) {
 }
 
 function serializePuzzleForWorker(P) {
-  return {
+  const out = {
     rows: P.rows,
     cols: P.cols,
     clues: P.clues,
-    slither: P.slither,
-    midloop: P.midloop,
-    castle: P.castle,
-    corral: P.corral,
-    inout: P.inout,
-    myopia: P.myopia,
-    geradeweg: P.geradeweg,
     fullBoard: P.fullBoard,
     givens: P.givens,
     voids: P.voids,
     solution: P.solution,
   };
+  for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
+    const f = VARIANTS_CANONICAL[vi].field;
+    if (P[f]?.length) out[f] = P[f];
+  }
+  return out;
 }
 
 function cloneMarksForWorker(m) {

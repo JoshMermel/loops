@@ -96,7 +96,7 @@ export function printRulesModel(puzzles) {
   let hasSlither = false, hasMidloop = false, hasCastle = false, hasCastleArrow = false;
   let hasCastleW = false, hasCastleB = false, hasCastleG = false;
   let hasCorral = false, hasCorralIn = false, hasCorralOut = false, hasCorralGray = false;
-  let hasInoutI = false, hasInoutO = false, hasMyopia = false, hasGeradeweg = false;
+  let hasInoutI = false, hasInoutO = false, hasMyopia = false;
   let hasFull = false, hasGivensOn = false, hasGivensOff = false, hasPlainVoids = false;
 
   for (const p of puzzles) {
@@ -134,7 +134,6 @@ export function printRulesModel(puzzles) {
       }
     }
     if (p.myopia?.length) hasMyopia = true;
-    if (p.geradeweg?.length) hasGeradeweg = true;
     if (p.fullBoard) hasFull = true;
     if (p.givens?.length) {
       for (const g of p.givens) {
@@ -173,7 +172,11 @@ export function printRulesModel(puzzles) {
     items.push({ id: 'inout', cardId: 'help-card-inout', icon: icon('<rect x="2" y="2" width="12" height="12" fill="#e5e5e5" stroke="#8c8c8c" stroke-width="1"/><text x="8" y="8.4" font-size="5.5" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="central">IN</text>'), text: ioTxt });
   }
   if (hasMyopia) items.push({ id: 'myopia', cardId: 'help-card-myopia', icon: icon('<circle cx="8" cy="8" r="1.4" fill="#111"/><path d="M8 7V2.5M6.3 4.3L8 2.5L9.7 4.3M9 8H13.5M11.7 6.3L13.5 8L11.7 9.7" fill="none" stroke="#111" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'), text: 'Points in all nearest loop direction(s)' });
-  if (hasGeradeweg) items.push({ id: 'geradeweg', cardId: 'help-card-geradeweg', icon: icon('<circle cx="8" cy="8" r="5.5" fill="#fff" stroke="#111" stroke-width="1.5"/><text x="8" y="8.4" font-size="8.5" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="central">2</text>'), text: 'Straight segment length (both arms if turning)' });
+  for (const v of VARIANTS_CANONICAL) {
+    if (!v.printLegend) continue;
+    const item = v.printLegend(puzzles, icon);
+    if (item) items.push(item);
+  }
   if (hasFull) items.push({ id: 'full', cardId: 'help-card-full', showGiven: hasGivensOn, showWall: hasGivensOff, icon: icon('<circle cx="8" cy="8" r="2.2" fill="#555"/>'), text: 'Loop must visit every dot' });
   if (hasGivensOn && !hasFull) items.push({ id: 'givenOn', icon: icon('<line x1="2" y1="8" x2="14" y2="8" stroke="#111" stroke-width="2.4" stroke-linecap="round"/>'), text: 'Pre-drawn loop edge' });
   if (hasGivensOff && !hasFull) items.push({ id: 'givenOff', icon: icon('<line x1="5" y1="5" x2="11" y2="11" stroke="#555" stroke-width="1.6"/><line x1="11" y1="5" x2="5" y2="11" stroke="#555" stroke-width="1.6"/>'), text: 'Forbidden edge' });

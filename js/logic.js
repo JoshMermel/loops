@@ -1778,36 +1778,31 @@ export function symmetryKey(p) {
 /** Canonical orientation-specific key string of size + clues (+ variants / fullBoard / voids / givens). */
 function puzzleHashInput(p) {
   const sorted = [...p.clues].sort((a, b) => (a.r * p.cols + a.c) - (b.r * p.cols + b.c));
-  const sortedS = p.slither && p.slither.length
-    ? [...p.slither].sort((a, b) => (a.r * (p.cols - 1) + a.c) - (b.r * (p.cols - 1) + b.c))
-    : null;
-  const dirOrd = (d) => (d === 'C' ? 0 : d === 'H' ? 1 : 2);
-  const sortedM = p.midloop && p.midloop.length
-    ? [...p.midloop].sort((a, b) => ((a.r * p.cols + a.c) * 3 + dirOrd(a.dir)) - ((b.r * p.cols + b.c) * 3 + dirOrd(b.dir)))
-    : null;
-  const sortedC = p.castle && p.castle.length
-    ? [...p.castle].sort((a, b) => (a.r * p.cols + a.c) - (b.r * p.cols + b.c))
-    : null;
-  const sortedK = p.corral && p.corral.length
-    ? [...p.corral].sort((a, b) => (a.r * (p.cols - 1) + a.c) - (b.r * (p.cols - 1) + b.c))
-    : null;
-  const sortedIO = p.inout && p.inout.length
-    ? [...p.inout].sort((a, b) => (a.r * (p.cols - 1) + a.c) - (b.r * (p.cols - 1) + b.c))
-    : null;
-  const sortedMy = p.myopia && p.myopia.length
-    ? [...p.myopia].sort((a, b) => (a.r * (p.cols - 1) + a.c) - (b.r * (p.cols - 1) + b.c))
-    : null;
-  const sortedGw = p.geradeweg && p.geradeweg.length
-    ? [...p.geradeweg].sort((a, b) => (a.r * p.cols + a.c) - (b.r * p.cols + b.c))
-    : null;
   const sortedV = p.voids && p.voids.length
     ? [...p.voids].sort((a, b) => (a.r * p.cols + a.c) - (b.r * p.cols + b.c))
     : null;
   const sortedG = p.givens && p.givens.length
     ? [...p.givens].sort((a, b) => ((a.r * p.cols + a.c) * 2 + (a.dir === 'V' ? 1 : 0)) - ((b.r * p.cols + b.c) * 2 + (b.dir === 'V' ? 1 : 0)))
     : null;
-  const body = (p.fullBoard || sortedS || sortedM || sortedC || sortedK || sortedIO || sortedMy || sortedGw || sortedV || sortedG)
-    ? puzzleCluesToString({ fullBoard: p.fullBoard, voids: sortedV || [], clues: sorted, slither: sortedS || [], midloop: sortedM || [], castle: sortedC || [], corral: sortedK || [], inout: sortedIO || [], myopia: sortedMy || [], geradeweg: sortedGw || [], givens: sortedG || [] })
+  let hasVariant = false;
+  const payload = { fullBoard: p.fullBoard, voids: sortedV || [], clues: sorted, givens: sortedG || [] };
+  for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
+    const v = VARIANTS_CANONICAL[vi];
+    const list = p[v.field];
+    if (list && list.length) {
+      hasVariant = true;
+      const ord = v.hashOrd
+        ? (a) => v.hashOrd(a, p)
+        : v.renderLayer === 'face'
+          ? (a) => a.r * (p.cols - 1) + a.c
+          : (a) => a.r * p.cols + a.c;
+      payload[v.field] = [...list].sort((a, b) => ord(a) - ord(b));
+    } else {
+      payload[v.field] = [];
+    }
+  }
+  const body = (p.fullBoard || hasVariant || sortedV || sortedG)
+    ? puzzleCluesToString(payload)
     : cluesToString(sorted);
   return `${p.rows}x${p.cols}|${body}`;
 }
