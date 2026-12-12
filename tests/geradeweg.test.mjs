@@ -127,8 +127,15 @@ test('Geradeweg live error highlights (zero false positives), Auto-X, and human 
       if (rand() < 0.65) marks.edges[x] = sol[x] === E_ON ? 1 : 2;
     }
     const st = geradeStates(P, marks);
-    assert.ok(st.every((s) => s === ''), `false positive on partial solution trial ${trial}`);
+    assert.ok(st.every((s) => s !== 'bad'), `false positive on partial solution trial ${trial}`);
   }
+
+  // On the complete solved board, every Geradeweg circle reports 'done'
+  const mFull = emptyMarks(P);
+  for (let x = 0; x < P.numEdges; x++) {
+    if (P.edgeA[x] >= 0) mFull.edges[x] = sol[x] === E_ON ? 1 : 2;
+  }
+  assert.ok(geradeStates(P, mFull).every((s) => s === 'done'), 'every satisfied Geradeweg circle should be done');
 
   // Violation check: overshooting length 2 along top edge from (0,0) -> (0,3) turns (0,0) and (0,1) bad!
   const mBad = emptyMarks(P);

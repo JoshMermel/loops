@@ -279,6 +279,10 @@ button.ghost { background: transparent; }
 :is(#board, .help-fig) .gerade-circle.bad { fill: #fde8e8; stroke: var(--clue-bad); stroke-width: 2.6; }
 :is(#board, .help-fig) .gerade-text.bad { fill: var(--clue-bad); }
 :root[data-theme="dark"] :is(#board, .help-fig) .gerade-circle.bad { fill: #4a151b; stroke: var(--clue-bad); }
+#board .gerade-circle.done,
+#board.solved .gerade-circle { stroke-opacity: 0.38; }
+#board .gerade-text.done,
+#board.solved .gerade-text { opacity: 0.42; }
 svg [hidden] { display: none; }
 .help-fig .hr-num {
   fill: var(--clue-ink); font-size: 13px; font-weight: 700;

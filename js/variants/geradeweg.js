@@ -447,11 +447,42 @@ export function geradeContradiction(P, st) {
 
 // ------------------------------------------------------------ Live error states & Auto-X
 
-/** Zero-false-positive live error states for Geradeweg circles (red only when 0 valid placements remain). */
+/** Zero-false-positive live error & satisfied ('done') states for Geradeweg circles. */
 export function geradeStates(P, marks) {
   if (!P.hasGeradeweg) return [];
-  const fakeSt = { e: marks.edges, cell: null };
-  return P.geradeweg.map((g) => (hasValidGeradePlacement(fakeSt, g) ? '' : 'bad'));
+  const e = marks.edges;
+  const autoX = marks.autoX;
+  const fakeSt = { e, cell: null };
+  const { ed, nb } = P;
+  const armCapped = (g, d, len) => {
+    const re = g.rayE[d];
+    if (len >= re.length) return true;
+    const cap = re[len];
+    if (e[cap] === E_OFF || (autoX && autoX[cap])) return true;
+    const end = g.rayV[d][len];
+    const [p0, p1] = PERP_DIRS[d];
+    const ep0 = ed[end * 4 + p0], ep1 = ed[end * 4 + p1];
+    return (ep0 >= 0 && e[ep0] === E_ON) || (ep1 >= 0 && e[ep1] === E_ON);
+  };
+  return P.geradeweg.map((g) => {
+    if (!hasValidGeradePlacement(fakeSt, g)) return 'bad';
+    const c4 = g.cell * 4;
+    let d1 = -1, d2 = -1, cnt = 0;
+    for (let d = 0; d < 4; d++) {
+      const x = ed[c4 + d];
+      if (x >= 0 && e[x] === E_ON) {
+        if (cnt === 0) d1 = d;
+        else if (cnt === 1) d2 = d;
+        cnt++;
+      }
+    }
+    if (cnt !== 2) return '';
+    const l1 = drawnLen(ed, nb, e, g.cell, d1);
+    const l2 = drawnLen(ed, nb, e, g.cell, d2);
+    const okLen = (d1 ^ 2) === d2 ? (l1 + l2 === g.n) : (l1 === g.n && l2 === g.n);
+    if (okLen && armCapped(g, d1, l1) && armCapped(g, d2, l2)) return 'done';
+    return '';
+  });
 }
 
 /**
@@ -502,32 +533,40 @@ export function autoXGerade(P, w, add) {
 
 // ------------------------------------------------------------ Human-style Geradeweg rules
 
-/** True if a standalone leg of exact length `len` along `d` from Geradeweg clue `g` fits locally. */
-function legFitsSingleAxis(P, st, g, d, len) {
+/**
+ * Return `null` if a standalone leg of exact length `len` along `d` from Geradeweg clue `g` fits locally,
+ * or a structured reason object `{ why, ... }` explaining the specific blocker for clear hint prose.
+ */
+function legFailureReason(P, st, g, d, len) {
   const re = g.rayE[d], rv = g.rayV[d];
-  if (re.length < len) return false;
+  if (re.length < len) return { why: 'wall' };
   const e = st.e, cell = st.cell, ed = P.ed;
   const [p0, p1] = PERP_DIRS[d];
-  for (let s = 0; s < len; s++) if (e[re[s]] === E_OFF) return false;
-  if (len < re.length && e[re[len]] === E_ON) return false;
+  for (let s = 0; s < len; s++) if (e[re[s]] === E_OFF) return { why: 'wall' };
   for (let s = 1; s < len; s++) {
     const u = rv[s];
-    if (cell && cell[u] === OFF) return false;
+    if (cell && cell[u] === OFF) return { why: 'wall' };
     const k2 = P.geradeAtCell[u];
-    if (k2 >= 0 && P.geradeweg[k2].n !== g.n) return false;
+    if (k2 >= 0 && P.geradeweg[k2].n !== g.n) return { why: 'diffClue', hit: u, otherN: P.geradeweg[k2].n };
     const ep0 = ed[u * 4 + p0], ep1 = ed[u * 4 + p1];
-    if ((ep0 >= 0 && e[ep0] === E_ON) || (ep1 >= 0 && e[ep1] === E_ON)) return false;
+    if ((ep0 >= 0 && e[ep0] === E_ON) || (ep1 >= 0 && e[ep1] === E_ON)) return { why: 'perpLine', hit: u };
   }
   const end = rv[len];
-  if (cell && cell[end] === OFF) return false;
+  if (cell && cell[end] === OFF) return { why: 'endDead', end };
   const kEnd = P.geradeAtCell[end];
-  if (kEnd >= 0 && P.geradeweg[kEnd].n !== g.n) return false;
+  if (kEnd >= 0 && P.geradeweg[kEnd].n !== g.n) return { why: 'diffClue', hit: end, otherN: P.geradeweg[kEnd].n };
+  if (len < re.length && e[re[len]] === E_ON) return { why: 'overshoot', end };
   const ep0 = ed[end * 4 + p0], ep1 = ed[end * 4 + p1];
   const v0 = ep0 >= 0 ? e[ep0] : E_OFF;
   const v1 = ep1 >= 0 ? e[ep1] : E_OFF;
-  if (v0 === E_OFF && v1 === E_OFF) return false;
-  if (v0 === E_ON && v1 === E_ON) return false;
-  return true;
+  if (v0 === E_OFF && v1 === E_OFF) return { why: 'endDead', end };
+  if (v0 === E_ON && v1 === E_ON) return { why: 'endFull', end };
+  return null;
+}
+
+/** True if a standalone leg of exact length `len` along `d` from Geradeweg clue `g` fits locally. */
+function legFitsSingleAxis(P, st, g, d, len) {
+  return legFailureReason(P, st, g, d, len) === null;
 }
 
 /**
@@ -728,18 +767,21 @@ export function findGeradeNoRoom(P, st) {
     }
     const sets = [];
     const blockedDirs = [];
+    const reasons = [];
     for (let d = 0; d < 4; d++) {
       const x = ed[c4 + d];
       if (x < 0 || e[x] !== E_UNKNOWN) continue;
       const canStraight = (d & 1) === 0 ? canStraightV : canStraightH;
       if (canStraight) continue;
-      if (!legFitsSingleAxis(P, st, g, d, g.n)) {
+      const fail = legFailureReason(P, st, g, d, g.n);
+      if (fail) {
         sets.push(['e', x, E_OFF]);
         blockedDirs.push(d);
+        reasons.push({ dir: d, ...fail });
       }
     }
     if (sets.length) {
-      out.push({ sets, info: { gwIdx: k, cell: g.cell, n: g.n, blockedDirs } });
+      out.push({ sets, info: { gwIdx: k, cell: g.cell, n: g.n, blockedDirs, reasons } });
     }
   }
   return out;
@@ -919,10 +961,39 @@ export function explainGeradeStep(P, { rule, info, targets }, { cellName, descri
       };
     }
     case 'geradeNoRoom': {
-      const dirs = info.blockedDirs.map((d) => DIR_WORD[d]).join(' or ');
+      const fmtFail = (r) => {
+        const dir = DIR_WORD[r.dir];
+        switch (r.why) {
+          case 'endDead':
+            return `going ${dir} lands at ${cellName(P, r.end)} with no way to turn 90°`;
+          case 'endFull':
+            return `going ${dir} runs into an existing corner at ${cellName(P, r.end)}`;
+          case 'overshoot':
+            return `going ${dir} would continue past ${cellName(P, r.end)} (longer than ${info.n})`;
+          case 'perpLine':
+            return `going ${dir} hits an existing line at ${cellName(P, r.hit)} before length ${info.n}`;
+          case 'diffClue':
+            return `going ${dir} runs into the Geradeweg ${r.otherN} at ${cellName(P, r.hit)}`;
+          default:
+            return `there aren't ${info.n} open segments going ${dir}`;
+        }
+      };
+      const reasons = info.reasons && info.reasons.length
+        ? info.reasons
+        : info.blockedDirs.map((d) => ({ dir: d, why: 'wall' }));
+      const detail = reasons.map(fmtFail).join(', and ');
+      if (info.n === 1) {
+        return {
+          nudge: `Look at the Geradeweg 1 at ${loc} — check which neighbor lets it turn 90° after 1 segment.`,
+          text: `A Geradeweg 1 at ${loc} must turn after 1 segment, and ${detail}: ${describeMarks(P, targets)}.`,
+        };
+      }
+      const axes = new Set(reasons.map((r) => (r.dir & 1)));
+      const axisText = axes.size === 2 ? 'straight horizontally or vertically'
+        : axes.has(1) ? 'straight horizontally' : 'straight vertically';
       return {
-        nudge: `Look at the Geradeweg ${info.n} at ${loc} — check which directions have enough room for length ${info.n}.`,
-        text: `The Geradeweg ${info.n} at ${loc} cannot go straight on that axis and cannot fit a length-${info.n} arm going ${dirs}: ${describeMarks(P, targets)}.`,
+        nudge: `Look at the Geradeweg ${info.n} at ${loc} — check which directions can fit a length-${info.n} segment.`,
+        text: `The Geradeweg ${info.n} at ${loc} cannot go ${axisText}, and ${detail}: ${describeMarks(P, targets)}.`,
       };
     }
     case 'geradePlacements':
@@ -1044,7 +1115,7 @@ export const geradewegVariant = {
       const cl = P.geradeweg[k];
       const cx = vx(cl.c), cy = vy(cl.r);
       const fs = (S * (cl.n >= 10 ? 0.30 : 0.36)).toFixed(1);
-      const st = states[k] === 'bad' && show.has(`gw${k}`) ? ' bad' : '';
+      const st = states[k] === 'bad' && show.has(`gw${k}`) ? ' bad' : (states[k] === 'done' ? ' done' : '');
       g += `<circle class="gerade-circle${st}" cx="${cx}" cy="${cy}" r="${r}"/>`;
       g += `<text class="gerade-text${st}" x="${cx}" y="${cy}" font-size="${fs}">${cl.n}</text>`;
     }
