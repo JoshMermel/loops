@@ -1189,9 +1189,10 @@ addMultiTierBook({
   label: '⚪ All white (8×8)',
   group: 'Labs',
   sub: 'Shingoki',
-  tiers: '4,8,8,4',
-  blurb: '24 all-white Shingoki puzzles across Beginner through Expert — every circle goes straight through with exact segment length.',
-  pools: [{ group: 'labs-shingoki-twists', pool: 'shingoki_white_8x8', cols: 8, rows: 8, style: 'shingoki-white', needs: [6, 10, 10, 6], budgetSec: 180, perPuzzleMs: 15000 }],
+  tiers: '50,200,200,50',
+  blurb: '500 all-white Shingoki puzzles across Beginner through Expert (every circle goes straight through with exact segment length), plus oversized 12×12 bonus finales.',
+  pools: [{ group: 'labs-shingoki-twists', pool: 'shingoki_white_8x8', cols: 8, rows: 8, style: 'shingoki-white', needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 15000 }],
+  bonusPools: [{ group: 'labs-shingoki-twists', pool: 'shingoki_white_12x12', cols: 12, rows: 12, style: 'shingoki-white', total: 12, budgetSec: 180, perPuzzleMs: 25000 }],
 });
 
 addMultiTierBook({
@@ -1200,9 +1201,10 @@ addMultiTierBook({
   label: '⚫ All black (8×8)',
   group: 'Labs',
   sub: 'Shingoki',
-  tiers: '4,8,8,4',
-  blurb: '24 all-black Shingoki puzzles across Beginner through Expert — every circle is a 90° corner giving the sum of its two straight arms.',
-  pools: [{ group: 'labs-shingoki-twists', pool: 'shingoki_black_8x8', cols: 8, rows: 8, style: 'shingoki-black', needs: [6, 10, 10, 6], budgetSec: 180, perPuzzleMs: 12000 }],
+  tiers: '50,200,200,50',
+  blurb: '500 all-black Shingoki puzzles across Beginner through Expert (every circle turns 90° with arm-length sum), plus oversized 12×12 bonus finales.',
+  pools: [{ group: 'labs-shingoki-twists', pool: 'shingoki_black_8x8', cols: 8, rows: 8, style: 'shingoki-black', needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 12000 }],
+  bonusPools: [{ group: 'labs-shingoki-twists', pool: 'shingoki_black_12x12', cols: 12, rows: 12, style: 'shingoki-black', total: 12, budgetSec: 180, perPuzzleMs: 25000 }],
 });
 
 BOOK_RECIPES.push({

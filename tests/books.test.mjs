@@ -80,7 +80,7 @@ test('manifest.json matches every shipped CSV file, count, and section hierarchy
   }
 
   // Multi-tier Bonus books with oversized finales must classify as oversizedTail (preserving Beginner/Medium/Hard/Expert jump chips)
-  for (const id of ['masyu-white', 'masyu-black', 'masyu-skyscraper', 'masyu-symmetry', 'geradeweg-8x8', 'shingoki-8x8', 'balance-8x8', 'entryexit-8x8', 'doubleback-8x8', 'detour-8x8']) {
+  for (const id of ['masyu-white', 'masyu-black', 'masyu-skyscraper', 'masyu-symmetry', 'geradeweg-8x8', 'shingoki-8x8', 'shingoki-white-8x8', 'shingoki-black-8x8', 'balance-8x8', 'entryexit-8x8', 'doubleback-8x8', 'detour-8x8']) {
     const ps = parseCsv(fs.readFileSync(path.join(root, 'data', `${id}.csv`), 'utf8'));
     assert.equal(classifyBrowseSections(ps).mode, 'oversizedTail', `${id} should keep tier headers before oversized bonus tail`);
   }

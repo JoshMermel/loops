@@ -2744,20 +2744,20 @@
       "name": "All-white Shingoki (8×8)",
       "label": "⚪ All white (8×8)",
       "file": "data/shingoki-white-8x8.csv",
-      "count": 24,
+      "count": 510,
       "group": "Labs",
       "sub": "Shingoki",
-      "blurb": "24 all-white Shingoki puzzles across Beginner through Expert — every circle goes straight through with exact segment length."
+      "blurb": "500 all-white Shingoki puzzles across Beginner through Expert (every circle goes straight through with exact segment length), plus oversized 12×12 bonus finales."
     },
     {
       "id": "shingoki-black-8x8",
       "name": "All-black Shingoki (8×8)",
       "label": "⚫ All black (8×8)",
       "file": "data/shingoki-black-8x8.csv",
-      "count": 24,
+      "count": 510,
       "group": "Labs",
       "sub": "Shingoki",
-      "blurb": "24 all-black Shingoki puzzles across Beginner through Expert — every circle is a 90° corner giving the sum of its two straight arms."
+      "blurb": "500 all-black Shingoki puzzles across Beginner through Expert (every circle turns 90° with arm-length sum), plus oversized 12×12 bonus finales."
     },
     {
       "id": "balance-intro",
