@@ -1207,10 +1207,46 @@ addMultiTierBook({
   sub: 'Balance Loop',
   tiers: '50,200,200,50',
   expertPlus: 10,
+  stratifyMix: true,
   blurb: '500 Balance Loop puzzles across all four difficulties (Beginner through Expert), plus Expert+ and oversized 12×12 bonus finales.',
-  pools: [{ group: 'labs-balance', pool: 'balance_8x8', cols: 8, rows: 8, style: 'balance', needs: [52, 204, 204, 52], budgetSec: 420, perPuzzleMs: 12000 }],
-  expertPlusPools: [{ group: 'labs-balance', pool: 'balance_8x8', cols: 8, rows: 8, style: 'balance', tier: 'Expert+', totalTier: 12, budgetSec: 180, perPuzzleMs: 15000 }],
-  bonusPools: [{ group: 'labs-balance', pool: 'balance_12x12', cols: 12, rows: 12, style: 'balance', total: 12, budgetSec: 180, perPuzzleMs: 25000 }],
+  pools: [{ group: 'labs-balance', pool: 'balance_8x8', cols: 8, rows: 8, style: 'balance', mixPalette: PAL_MASYU_WB, needs: [52, 204, 204, 52], budgetSec: 420, perPuzzleMs: 12000 }],
+  expertPlusPools: [{ group: 'labs-balance', pool: 'balance_8x8', cols: 8, rows: 8, style: 'balance', mixPalette: PAL_MASYU_WB, tier: 'Expert+', totalTier: 12, budgetSec: 180, perPuzzleMs: 15000 }],
+  bonusPools: [{ group: 'labs-balance', pool: 'balance_12x12', cols: 12, rows: 12, style: 'balance', mixPalette: PAL_MASYU_WB, total: 12, budgetSec: 180, perPuzzleMs: 25000 }],
+});
+
+addMultiTierBook({
+  id: 'balance-unnumbered-8x8',
+  name: 'Unnumbered Balance Loop (8×8)',
+  label: '🔘 Unnumbered (8×8)',
+  group: 'Labs',
+  sub: 'Balance Loop',
+  tiers: '0,0,8,12',
+  expertPlus: 4,
+  stratifyMix: true,
+  blurb: '24 unnumbered Balance Loop puzzles (Hard through Expert+) — pure equal vs. unequal arm circles with no numbers at all.',
+  pools: [{ group: 'labs-balance-twists', pool: 'balance_unnum_8x8', cols: 8, rows: 8, style: 'balance-unnumbered', mixPalette: PAL_MASYU_WB, needs: [0, 0, 10, 14], inlineExpertPlus: 6, budgetSec: 180, perPuzzleMs: 12000 }],
+});
+
+addMultiTierBook({
+  id: 'balance-white-8x8',
+  name: 'All-white Balance Loop (8×8)',
+  label: '⚪ All white (8×8)',
+  group: 'Labs',
+  sub: 'Balance Loop',
+  tiers: '4,8,8,4',
+  blurb: '24 all-white Balance Loop puzzles across Beginner through Expert — every circle has equal straight arms.',
+  pools: [{ group: 'labs-balance-twists', pool: 'balance_white_8x8', cols: 8, rows: 8, style: 'balance-white', needs: [6, 10, 10, 6], budgetSec: 180, perPuzzleMs: 15000 }],
+});
+
+addMultiTierBook({
+  id: 'balance-black-8x8',
+  name: 'All-black Balance Loop (8×8)',
+  label: '⚫ All black (8×8)',
+  group: 'Labs',
+  sub: 'Balance Loop',
+  tiers: '4,8,8,4',
+  blurb: '24 all-black Balance Loop puzzles across Beginner through Expert — every circle has unequal straight arms.',
+  pools: [{ group: 'labs-balance-twists', pool: 'balance_black_8x8', cols: 8, rows: 8, style: 'balance-black', needs: [6, 10, 10, 6], budgetSec: 180, perPuzzleMs: 12000 }],
 });
 
 BOOK_RECIPES.push({

@@ -72,6 +72,14 @@ export function mixRatioOf(p) {
     const one = p.myopia.filter((m) => (m.mask & (m.mask - 1)) === 0).length;
     return one / nMy;
   }
+  if (p.balance && p.balance.length) {
+    const w = p.balance.filter((b) => b.t === 'W').length;
+    return w / p.balance.length;
+  }
+  if (p.shingoki && p.shingoki.length) {
+    const w = p.shingoki.filter((s) => s.t === 'W').length;
+    return w / p.shingoki.length;
+  }
   if (p.givens && p.givens.length) {
     const on = p.givens.filter((g) => g.v).length;
     return on / p.givens.length;
