@@ -1253,6 +1253,36 @@ A Geradeweg clue that cannot go straight along an axis blocks any exit on that a
 
 ---
 
+### geradeMustStraight
+
+*Medium, cost 9*
+
+Turning 90° at a Geradeweg circle cannot fit length n on both arms, forcing it to go straight.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### geradeMustTurn
+
+*Medium, cost 10*
+
+Neither straight axis can fit exact length n through a Geradeweg circle, forcing a 90° turn.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### geradeSharedExit
+
+*Medium, cost 12*
+
+Every surviving straight and 90°-turn layout for a Geradeweg circle shares a forced exit.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
 ### geradePlacements
 
 *Medium, cost 14*
@@ -1307,9 +1337,49 @@ A black Shingoki circle turning along known arms pins the forced extensions or c
 
 ---
 
+### shingokiWhiteAxisFit
+
+*Medium, cost 8*
+
+A white Shingoki circle cannot fit a valid length-n run on one axis, forcing the perpendicular axis.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### shingokiBlackExitBlock
+
+*Medium, cost 10*
+
+A black Shingoki circle blocks any exit that cannot pair with a perpendicular arm to sum to n.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### shingokiOvershootCap
+
+*Medium, cost 11*
+
+Extending a Shingoki arm further would overshoot length n or leave no valid turn at its end.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### shingokiBlackReach
+
+*Medium, cost 12*
+
+Bounded perpendicular reach on a black Shingoki circle forces extending the active arm toward sum n.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
 ### shingokiPlacements
 
-*Medium, cost 13*
+*Medium, cost 14*
 
 Every remaining valid length-n layout for a Shingoki circle agrees on a forced edge.
 
@@ -1361,9 +1431,59 @@ A black Balance Loop circle extends or caps its drawn arms so they stay unequal 
 
 ---
 
-### balancePlacements
+### balanceNoPartner
+
+*Medium, cost 9*
+
+An exit from a Balance Loop circle has no valid partner arm satisfying equal/unequal length (and sum n).
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### balanceMustTurn
+
+*Medium, cost 10*
+
+Neither straight axis through a Balance Loop circle can satisfy its equal/unequal arm rule, forcing a 90° turn.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### balanceArmCap
+
+*Medium, cost 11*
+
+Extending a Balance Loop arm further exceeds every valid partner arm or sum n.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### balanceSharedExit
+
+*Medium, cost 12*
+
+Every surviving equal/unequal layout for a Balance Loop circle shares a forced exit.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### balanceMinSpan
 
 *Medium, cost 13*
+
+Partner arm bounds on a Balance Loop circle force a minimum extension along the active arm.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### balancePlacements
+
+*Medium, cost 14*
 
 Every remaining valid arm layout for a Balance Loop circle agrees on a forced edge.
 

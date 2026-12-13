@@ -9,7 +9,8 @@ import { explainStep } from '../js/explain.js';
 import {
   balanceStates,
   findBalanceWhiteHalf, findBalanceNoRoom, findBalanceWhiteMatch,
-  findBalanceBlackSpan, findBalancePlacements,
+  findBalanceBlackSpan, findBalanceNoPartner, findBalanceMustTurn,
+  findBalanceArmCap, findBalanceSharedExit, findBalanceMinSpan, findBalancePlacements,
 } from '../js/variants/balance.js';
 import { autoXForced } from '../js/marks.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
@@ -204,6 +205,24 @@ test('Balance Loop live error highlights (zero false positives), Auto-X, and hum
   assert.ok(findBalanceWhiteMatch(P, initialState(P)).length >= 0);
   assert.ok(findBalanceBlackSpan(P, initialState(P)).length >= 0);
   assert.ok(findBalancePlacements(P, initialState(P)).length >= 0);
+
+  // Granular Medium rules: balanceNoPartner (black 5 at (1,1) on 5x5: U=1 and L=1 cannot pair with R/D<=3 -> U/L blocked? wait: 1+3=4<5!)
+  const PNp = compile({ name: 'bl-np', rows: 5, cols: 5, clues: [], balance: [{ r: 1, c: 1, t: 'B', n: 5 }] });
+  const hNp = findBalanceNoPartner(PNp, initialState(PNp));
+  assert.ok(hNp.length >= 1, 'Black 5 at (1,1) on 5x5 cannot use up or left (max 1+3=4<5)');
+  const expNp = explainStep(PNp, { rule: 'balanceNoPartner', sets: hNp[0].sets, info: hNp[0].info });
+  assert.ok(expNp && expNp.nudge && expNp.text.includes('no valid partner'));
+
+  // balanceMustTurn: black circle at (0,1) on 4x3 (L=1, R=1, D=3) -> straight H would be 1=1 (equal!), so must turn 90°!
+  const PMt = compile({ name: 'bl-mt', rows: 4, cols: 3, clues: [], balance: [{ r: 0, c: 1, t: 'B', n: 0 }] });
+  const hMt = findBalanceMustTurn(PMt, initialState(PMt));
+  assert.ok(hMt.length >= 1, 'Unnumbered black at (0,1) on 4x3 cannot go straight (1=1) -> must turn 90°');
+  const expMt = explainStep(PMt, { rule: 'balanceMustTurn', sets: hMt[0].sets, info: hMt[0].info });
+  assert.ok(expMt && expMt.nudge && expMt.text.includes('turn 90°'));
+
+  assert.ok(findBalanceArmCap(P, initialState(P)).length >= 0);
+  assert.ok(findBalanceSharedExit(P, initialState(P)).length >= 0);
+  assert.ok(findBalanceMinSpan(P, initialState(P)).length >= 0);
 });
 
 test('generatePuzzle balance produces unique, sound, hint-solvable puzzles with explanations', () => {

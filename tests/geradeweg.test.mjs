@@ -7,7 +7,11 @@ import {
 import { rate, nextStep } from '../js/rating.js';
 import { findFaceClue } from '../js/faceparity.js';
 import { explainStep } from '../js/explain.js';
-import { geradeStates, findGeradeOneWall, findGeradeDiffAdj, findGeradeTurnExtend, findGeradeStraightSpan, findGeradeNoRoom, findGeradePlacements } from '../js/variants/geradeweg.js';
+import {
+  geradeStates, findGeradeOneWall, findGeradeDiffAdj, findGeradeTurnExtend,
+  findGeradeStraightSpan, findGeradeNoRoom, findGeradeMustStraight,
+  findGeradeMustTurn, findGeradeSharedExit, findGeradePlacements,
+} from '../js/variants/geradeweg.js';
 import { autoXForced } from '../js/marks.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
 import { boardSvg } from '../js/print.js';
@@ -217,6 +221,27 @@ test('Geradeweg live error highlights (zero false positives), Auto-X, and human 
   assert.ok(diagHit, 'expected faceClue to deduce via geradeOneDiag 3-to-1 corner law');
   const expFc = explainStep(PDiag, { rule: 'faceClue', sets: diagHit.sets, info: diagHit.info });
   assert.ok(expFc && expFc.text.includes('Geradeweg 1'), `expected Geradeweg 1 shading explanation, got: ${expFc?.text}`);
+
+  // Granular Medium rules: geradeMustStraight (no corner fits 3 on 3x5, and V span is only 2 -> must go straight H)
+  const PMs = compile({ name: 'gw-ms', rows: 3, cols: 5, clues: [], geradeweg: [{ r: 1, c: 2, n: 3 }] });
+  const hMs = findGeradeMustStraight(PMs, initialState(PMs));
+  assert.ok(hMs.length >= 1, 'Geradeweg 3 at (1,2) on 3x5 cannot fit two length-3 turn arms -> must go straight');
+  const expMs = explainStep(PMs, { rule: 'geradeMustStraight', sets: hMs[0].sets, info: hMs[0].info });
+  assert.ok(expMs && expMs.nudge && expMs.text.includes('cannot turn'));
+
+  // geradeMustTurn: 3 at (0,0) corner on 4x4 cannot go straight on either axis -> must turn 90°
+  const PMt = compile({ name: 'gw-mt', rows: 4, cols: 4, clues: [], geradeweg: [{ r: 0, c: 0, n: 3 }] });
+  const hMt = findGeradeMustTurn(PMt, initialState(PMt));
+  assert.ok(hMt.length >= 1, 'Geradeweg 3 at corner (0,0) on 4x4 must turn');
+  const expMt = explainStep(PMt, { rule: 'geradeMustTurn', sets: hMt[0].sets, info: hMt[0].info });
+  assert.ok(expMt && expMt.nudge && expMt.text.includes('turn 90°'));
+
+  // geradeSharedExit: 2 at (0,1) on 4x4 -> straight H uses L+R, turn uses R+D (L+D impossible since L=1<2) -> both share R
+  const PSe = compile({ name: 'gw-se', rows: 4, cols: 4, clues: [], geradeweg: [{ r: 0, c: 1, n: 2 }] });
+  const hSe = findGeradeSharedExit(PSe, initialState(PSe));
+  assert.ok(hSe.length >= 1, 'Geradeweg 2 at (0,1) on 4x4 shares right exit across straight & turn layouts');
+  const expSe = explainStep(PSe, { rule: 'geradeSharedExit', sets: hSe[0].sets, info: hSe[0].info });
+  assert.ok(expSe && expSe.nudge && expSe.text.includes('right'));
 });
 
 test('generatePuzzle geradeweg produces unique, sound, hint-solvable puzzles with explanations', () => {

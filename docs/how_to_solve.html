@@ -140,9 +140,9 @@
         <a class="family-card" href="#variant-corral"><div class="family-card-head"><b>🐄 Corral</b><span class="card-count">9 rules</span></div><span class="card-desc">Also known as Bag or Cave. Every circled number sits strictly Inside the single closed loop and counts the total number of Inside squares orthogonally visible from that square in all four directions (up, down, left, right), including itself, stopping in each direction at the loop fence or board edge.</span></a>
         <a class="family-card" href="#variant-inout"><div class="family-card-head"><b>◐ Uchisoto (Inside / Outside)</b><span class="card-count">1 rule</span></div><span class="card-desc">Squares marked IN must lie strictly Inside the single closed loop, and squares marked OUT must lie strictly Outside.</span></a>
         <a class="family-card" href="#variant-myopia"><div class="family-card-head"><b>↔️ Myopia</b><span class="card-count">3 rules</span></div><span class="card-desc">Arrows inside a square point in all orthogonal directions that tie for the nearest loop segment from that square. Every non-arrow direction must either hit the loop strictly farther away or not hit it at all. Arrow squares may lie inside or outside the loop.</span></a>
-        <a class="family-card" href="#variant-geradeweg"><div class="family-card-head"><b>📏 Geradeweg</b><span class="card-count">6 rules</span></div><span class="card-desc">Every circled number sits on an intersection that the single closed loop must visit. If the loop goes straight through a circled n, that straight segment must have total length n.</span></a>
-        <a class="family-card" href="#variant-shingoki"><div class="family-card-head"><b>🚦 Shingoki</b><span class="card-count">5 rules</span></div><span class="card-desc">Every numbered circle sits on an intersection that the single closed loop must visit. White circles must go straight through; black circles must turn 90°. In both cases, the number gives the sum of the two straight segment lengths leaving the circle.</span></a>
-        <a class="family-card" href="#variant-balance"><div class="family-card-head"><b>⚖️ Balance Loop</b><span class="card-count">5 rules</span></div><span class="card-desc">Every circle sits on an intersection that the single closed loop must visit (going straight through or turning 90°). At white circles, the two straight loop arms leaving the circle up to their first turns must have equal length; at black circles, those two arms must have unequal length.</span></a>
+        <a class="family-card" href="#variant-geradeweg"><div class="family-card-head"><b>📏 Geradeweg</b><span class="card-count">9 rules</span></div><span class="card-desc">Every circled number sits on an intersection that the single closed loop must visit. If the loop goes straight through a circled n, that straight segment must have total length n.</span></a>
+        <a class="family-card" href="#variant-shingoki"><div class="family-card-head"><b>🚦 Shingoki</b><span class="card-count">9 rules</span></div><span class="card-desc">Every numbered circle sits on an intersection that the single closed loop must visit. White circles must go straight through; black circles must turn 90°. In both cases, the number gives the sum of the two straight segment lengths leaving the circle.</span></a>
+        <a class="family-card" href="#variant-balance"><div class="family-card-head"><b>⚖️ Balance Loop</b><span class="card-count">10 rules</span></div><span class="card-desc">Every circle sits on an intersection that the single closed loop must visit (going straight through or turning 90°). At white circles, the two straight loop arms leaving the circle up to their first turns must have equal length; at black circles, those two arms must have unequal length.</span></a>
         <a class="family-card" href="#variant-regionvisits"><div class="family-card-head"><b>🚪 Entry-Exit &amp; Double Back</b><span class="card-count">6 rules</span></div><span class="card-desc">The grid is partitioned into rooms by thick region borders, and the single closed loop must visit every dot (Simple Loop). In Entry-Exit, the loop enters and exits each room exactly once (2 border crossings).</span></a>
         <a class="family-card" href="#variant-detour"><div class="family-card-head"><b>↪️ Detour</b><span class="card-count">3 rules</span></div><span class="card-desc">The grid is partitioned into rooms by thick region borders, and the single closed loop must visit every dot (Simple Loop). A corner number in a region tells the exact number of 90° turns the loop makes at dots inside that region (unnumbered regions can have any number of turns).</span></a>
         <a class="family-card" href="#variant-full"><div class="family-card-head"><b>🔁 Simple Loop</b><span class="card-count">2 rules</span></div><span class="card-desc">The loop must visit every active intersection dot on the grid (none may be left empty). Dark pre-filled segments and bold ✕ walls are permanent givens.</span></a>
@@ -990,6 +990,27 @@
       <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
     </section>
 
+    <section class="rule-card" id="geradeMustStraight">
+      <h3><code>geradeMustStraight</code></h3>
+      <div class="rule-meta">Medium, cost 9</div>
+      <p>Turning 90° at a Geradeweg circle cannot fit length n on both arms, forcing it to go straight.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="geradeMustTurn">
+      <h3><code>geradeMustTurn</code></h3>
+      <div class="rule-meta">Medium, cost 10</div>
+      <p>Neither straight axis can fit exact length n through a Geradeweg circle, forcing a 90° turn.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="geradeSharedExit">
+      <h3><code>geradeSharedExit</code></h3>
+      <div class="rule-meta">Medium, cost 12</div>
+      <p>Every surviving straight and 90°-turn layout for a Geradeweg circle shares a forced exit.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
     <section class="rule-card" id="geradePlacements">
       <h3><code>geradePlacements</code></h3>
       <div class="rule-meta">Medium, cost 14</div>
@@ -1031,9 +1052,37 @@
       <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
     </section>
 
+    <section class="rule-card" id="shingokiWhiteAxisFit">
+      <h3><code>shingokiWhiteAxisFit</code></h3>
+      <div class="rule-meta">Medium, cost 8</div>
+      <p>A white Shingoki circle cannot fit a valid length-n run on one axis, forcing the perpendicular axis.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="shingokiBlackExitBlock">
+      <h3><code>shingokiBlackExitBlock</code></h3>
+      <div class="rule-meta">Medium, cost 10</div>
+      <p>A black Shingoki circle blocks any exit that cannot pair with a perpendicular arm to sum to n.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="shingokiOvershootCap">
+      <h3><code>shingokiOvershootCap</code></h3>
+      <div class="rule-meta">Medium, cost 11</div>
+      <p>Extending a Shingoki arm further would overshoot length n or leave no valid turn at its end.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="shingokiBlackReach">
+      <h3><code>shingokiBlackReach</code></h3>
+      <div class="rule-meta">Medium, cost 12</div>
+      <p>Bounded perpendicular reach on a black Shingoki circle forces extending the active arm toward sum n.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
     <section class="rule-card" id="shingokiPlacements">
       <h3><code>shingokiPlacements</code></h3>
-      <div class="rule-meta">Medium, cost 13</div>
+      <div class="rule-meta">Medium, cost 14</div>
       <p>Every remaining valid length-n layout for a Shingoki circle agrees on a forced edge.</p>
       <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
     </section>
@@ -1072,9 +1121,44 @@
       <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
     </section>
 
+    <section class="rule-card" id="balanceNoPartner">
+      <h3><code>balanceNoPartner</code></h3>
+      <div class="rule-meta">Medium, cost 9</div>
+      <p>An exit from a Balance Loop circle has no valid partner arm satisfying equal/unequal length (and sum n).</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="balanceMustTurn">
+      <h3><code>balanceMustTurn</code></h3>
+      <div class="rule-meta">Medium, cost 10</div>
+      <p>Neither straight axis through a Balance Loop circle can satisfy its equal/unequal arm rule, forcing a 90° turn.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="balanceArmCap">
+      <h3><code>balanceArmCap</code></h3>
+      <div class="rule-meta">Medium, cost 11</div>
+      <p>Extending a Balance Loop arm further exceeds every valid partner arm or sum n.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="balanceSharedExit">
+      <h3><code>balanceSharedExit</code></h3>
+      <div class="rule-meta">Medium, cost 12</div>
+      <p>Every surviving equal/unequal layout for a Balance Loop circle shares a forced exit.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="balanceMinSpan">
+      <h3><code>balanceMinSpan</code></h3>
+      <div class="rule-meta">Medium, cost 13</div>
+      <p>Partner arm bounds on a Balance Loop circle force a minimum extension along the active arm.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
     <section class="rule-card" id="balancePlacements">
       <h3><code>balancePlacements</code></h3>
-      <div class="rule-meta">Medium, cost 13</div>
+      <div class="rule-meta">Medium, cost 14</div>
       <p>Every remaining valid arm layout for a Balance Loop circle agrees on a forced edge.</p>
       <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
     </section>

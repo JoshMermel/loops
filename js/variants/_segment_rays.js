@@ -231,10 +231,14 @@ export function tallyTwoArmPlacements(P, st, placements) {
   };
 
   let count = 0;
+  let hasH = false, hasV = false, hasC = false;
   for (let pi = 0; pi < placements.length; pi++) {
     const pl = placements[pi];
     if (!twoArmPlacementFeasible(st, pl)) continue;
     count++;
+    if (pl.kind === 'H') hasH = true;
+    else if (pl.kind === 'V') hasV = true;
+    else hasC = true;
     const on = pl.onEdges;
     for (let j = 0; j < on.length; j++) bumpOn(on[j]);
     const off = pl.offEdges;
@@ -242,7 +246,7 @@ export function tallyTwoArmPlacements(P, st, placements) {
     tallyEndTurn(pl.end1p0, pl.end1p1);
     tallyEndTurn(pl.end2p0, pl.end2p1);
   }
-  return { count, seq: curSeq, stamp: segStamp, onCnt: segOnCnt, offCnt: segOffCnt };
+  return { count, hasH, hasV, hasC, seq: curSeq, stamp: segStamp, onCnt: segOnCnt, offCnt: segOffCnt };
 }
 
 /** Propagate exact placement intersection for one vertex clue (`watchEdges` + `placements`). */
@@ -263,10 +267,10 @@ export function propagateTwoArmClue(P, st, clue, setEdge) {
   return true;
 }
 
-/** Return forced `['e', x, E_ON|E_OFF]` moves from exact placement intersection, or `{ count, sets }`. */
+/** Return forced `['e', x, E_ON|E_OFF]` moves and surviving layout kinds from exact placement intersection. */
 export function intersectTwoArmClue(P, st, clue) {
-  const { count, seq, stamp, onCnt, offCnt } = tallyTwoArmPlacements(P, st, clue.placements);
-  if (count === 0) return { count: 0, sets: [] };
+  const { count, hasH, hasV, hasC, seq, stamp, onCnt, offCnt } = tallyTwoArmPlacements(P, st, clue.placements);
+  if (count === 0) return { count: 0, hasH: false, hasV: false, hasC: false, sets: [] };
   const e = st.e;
   const we = clue.watchEdges;
   const sets = [];
@@ -276,7 +280,66 @@ export function intersectTwoArmClue(P, st, clue) {
     if (onCnt[x] === count) sets.push(['e', x, E_ON]);
     else if (offCnt[x] === count) sets.push(['e', x, E_OFF]);
   }
-  return { count, sets };
+  return { count, hasH, hasV, hasC, sets };
+}
+
+/**
+ * Classify a clue's forced two-arm moves `sets` by location relative to `cl` (`cell`, `rayE`):
+ * incident exit ON/OFF directions, non-incident ray ON/OFF directions, and perpendicular straight/turn forcings.
+ */
+export function classifyTwoArmMoves(P, st, cl, sets) {
+  const c4 = cl.cell * 4;
+  const ed = P.ed;
+  const e = st.e;
+  let cntOn = 0;
+  for (let d = 0; d < 4; d++) {
+    const ex = ed[c4 + d];
+    if (ex >= 0 && e[ex] === E_ON) cntOn++;
+  }
+  const incOnDirs = [], incOffDirs = [], rayOnDirs = [], rayOffDirs = [];
+  let hasMidStraight = false, hasEndTurn = false;
+  const pushDir = (arr, d) => { if (!arr.includes(d)) arr.push(d); };
+  for (let i = 0; i < sets.length; i++) {
+    const x = sets[i][1], v = sets[i][2];
+    let matched = false;
+    for (let d = 0; d < 4; d++) {
+      if (ed[c4 + d] === x) {
+        pushDir(v === E_ON ? incOnDirs : incOffDirs, d);
+        matched = true;
+        break;
+      }
+    }
+    if (matched) continue;
+    for (let d = 0; d < 4; d++) {
+      if (cl.rayE[d].includes(x)) {
+        pushDir(v === E_ON ? rayOnDirs : rayOffDirs, d);
+        matched = true;
+        break;
+      }
+    }
+    if (!matched) {
+      if (v === E_ON) hasEndTurn = true;
+      else hasMidStraight = true;
+    }
+  }
+  return { cntOn, incOnDirs, incOffDirs, rayOnDirs, rayOffDirs, hasMidStraight, hasEndTurn };
+}
+
+/**
+ * When a layout intersection both caps a ray (`E_OFF` on a ray edge) and extends an edge (`E_ON`),
+ * emit the ray cap(s) first so the follow-up extension appears as a crisp next Beginner step.
+ */
+export function preferRayCaps(cl, sets) {
+  let hasOn = false;
+  const rayCaps = [];
+  for (let i = 0; i < sets.length; i++) {
+    if (sets[i][2] === E_ON) { hasOn = true; continue; }
+    const x = sets[i][1];
+    for (let d = 0; d < 4; d++) {
+      if (cl.rayE[d].includes(x)) { rayCaps.push(sets[i]); break; }
+    }
+  }
+  return (hasOn && rayCaps.length > 0) ? rayCaps : sets;
 }
 
 /**

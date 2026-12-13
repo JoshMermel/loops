@@ -11,7 +11,7 @@ import {
   DIR_WORD, PERP_DIRS, CORNERS,
   buildVertexRays, drawnArmLen, buildTwoArmPlacement, twoArmPlacementFeasible,
   collectPlacementWatchEdges, buildEdgeWakeCSR, propagateTwoArmClue, intersectTwoArmClue,
-  legFailureReason, isArmCapped, formatChainEdgeSets,
+  classifyTwoArmMoves, legFailureReason, isArmCapped, formatChainEdgeSets,
 } from './_segment_rays.js';
 
 const E_UNKNOWN = 0, E_ON = 1, E_OFF = 2;
@@ -518,19 +518,44 @@ export function findGeradeNoRoom(P, st) {
   return out;
 }
 
-/** Medium: all remaining valid layouts (straight & corner) of clue `g` agree on a forced segment or X. */
-export function findGeradePlacements(P, st) {
+function findGeradeByKind(P, st, kind) {
   if (!P.hasGeradeweg) return [];
   const out = [];
   for (let k = 0; k < P.geradeweg.length; k++) {
     const g = P.geradeweg[k];
-    const { count, sets } = intersectTwoArmClue(P, st, g);
-    if (count > 0 && sets.length > 0) {
+    const { count, hasH, hasV, hasC, sets } = intersectTwoArmClue(P, st, g);
+    if (count === 0 || !sets.length) continue;
+    const mv = classifyTwoArmMoves(P, st, g, sets);
+    if (kind === 'mustStraight') {
+      if (!hasC && (hasH || hasV)) {
+        out.push({ sets, info: { gwIdx: k, cell: g.cell, n: g.n, axis: hasV ? 'v' : 'h', fromOneArm: mv.cntOn === 1, count } });
+      }
+    } else if (kind === 'mustTurn') {
+      if (hasC && !hasH && !hasV) {
+        out.push({ sets, info: { gwIdx: k, cell: g.cell, n: g.n, fromOneArm: mv.cntOn === 1, count } });
+      }
+    } else if (kind === 'sharedExit') {
+      if (hasC && (hasH || hasV) && mv.incOnDirs.length > 0) {
+        out.push({ sets, info: { gwIdx: k, cell: g.cell, n: g.n, dirs: mv.incOnDirs, count } });
+      }
+    } else {
       out.push({ sets, info: { gwIdx: k, cell: g.cell, n: g.n, count } });
     }
   }
   return out;
 }
+
+/** Medium (weight 9): turning 90° cannot fit length n on both arms, so the loop must go straight. */
+export function findGeradeMustStraight(P, st) { return findGeradeByKind(P, st, 'mustStraight'); }
+
+/** Medium (weight 10): neither straight axis can fit exact length n, so the loop must turn 90°. */
+export function findGeradeMustTurn(P, st) { return findGeradeByKind(P, st, 'mustTurn'); }
+
+/** Medium (weight 12): both surviving straight and corner layouts require the same exit. */
+export function findGeradeSharedExit(P, st) { return findGeradeByKind(P, st, 'sharedExit'); }
+
+/** Medium (weight 14): fallback when all remaining valid layouts of clue `g` agree on a forced segment or X. */
+export function findGeradePlacements(P, st) { return findGeradeByKind(P, st, 'fallback'); }
 
 /** Easy Geradeweg step helper for `js/imagine.js` lookahead chains. */
 export function findEasyGeradeStep(P, st, tryEmit) {
@@ -559,9 +584,16 @@ export function findEasyGeradeStep(P, st, tryEmit) {
 
 /** Medium Geradeweg step helper for `js/imagine.js` lookahead chains. */
 export function findMediumGeradeStep(P, st, tryEmit) {
-  for (const h of findGeradePlacements(P, st)) {
-    const step = tryEmit('geradePlacements', h.sets, h.info);
-    if (step) return step;
+  for (const [id, fn] of [
+    ['geradeMustStraight', findGeradeMustStraight],
+    ['geradeMustTurn', findGeradeMustTurn],
+    ['geradeSharedExit', findGeradeSharedExit],
+    ['geradePlacements', findGeradePlacements],
+  ]) {
+    for (const h of fn(P, st)) {
+      const step = tryEmit(id, h.sets, h.info);
+      if (step) return step;
+    }
   }
   return null;
 }
@@ -603,6 +635,27 @@ export const GERADEWEG_RULES = [
     label: 'a Geradeweg clue that cannot go straight along an axis blocks any exit on that axis without room for length n',
   },
   {
+    id: 'geradeMustStraight',
+    tier: 'Medium',
+    weight: 9,
+    find: findGeradeMustStraight,
+    label: 'turning 90° at a Geradeweg circle cannot fit length n on both arms, forcing it to go straight',
+  },
+  {
+    id: 'geradeMustTurn',
+    tier: 'Medium',
+    weight: 10,
+    find: findGeradeMustTurn,
+    label: 'neither straight axis can fit exact length n through a Geradeweg circle, forcing a 90° turn',
+  },
+  {
+    id: 'geradeSharedExit',
+    tier: 'Medium',
+    weight: 12,
+    find: findGeradeSharedExit,
+    label: 'every surviving straight and 90°-turn layout for a Geradeweg circle shares a forced exit',
+  },
+  {
     id: 'geradePlacements',
     tier: 'Medium',
     weight: 14,
@@ -631,6 +684,12 @@ export function describeGeradeChainStep(P, s, { cellName, edgeName, joinList }) 
       return `Geradeweg ${info.n} going straight ${info.axis === 'v' ? 'vertically' : 'horizontally'} at ${loc} ${act}`;
     case 'geradeNoRoom':
       return `Geradeweg ${info.n} at ${loc} has no room for length ${info.n} ${info.blockedDirs.map((d) => DIR_WORD[d]).join(' or ')} (${act})`;
+    case 'geradeMustStraight':
+      return `Geradeweg ${info.n} at ${loc} cannot turn with two length-${info.n} arms, so it goes straight (${act})`;
+    case 'geradeMustTurn':
+      return `Geradeweg ${info.n} at ${loc} cannot fit a straight length-${info.n} run, so it must turn (${act})`;
+    case 'geradeSharedExit':
+      return `both straight and corner layouts for Geradeweg ${info.n} at ${loc} require leaving ${(info.dirs || []).map((d) => DIR_WORD[d]).join(' and ')} (${act})`;
     case 'geradePlacements':
       return `every remaining length-${info.n} layout for Geradeweg ${info.n} at ${loc} ${act}`;
     default:
@@ -700,6 +759,27 @@ export function explainGeradeStep(P, { rule, info, targets }, { cellName, descri
       return {
         nudge: `Look at the Geradeweg ${info.n} at ${loc} — check which directions can fit a length-${info.n} segment.`,
         text: `The Geradeweg ${info.n} at ${loc} cannot go ${axisText}, and ${detail}: ${describeMarks(P, targets)}.`,
+      };
+    }
+    case 'geradeMustStraight': {
+      const ax = info.axis === 'v' ? 'vertically' : 'horizontally';
+      return {
+        nudge: `Look at the Geradeweg ${info.n} at ${loc} — check whether a 90° turn can fit two length-${info.n} arms.`,
+        text: info.fromOneArm
+          ? `Turning 90° at the Geradeweg ${info.n} at ${loc} cannot fit a perpendicular length-${info.n} arm, so the loop must continue straight ${ax}: ${describeMarks(P, targets)}.`
+          : `The Geradeweg ${info.n} at ${loc} cannot turn 90° (no corner can fit two length-${info.n} arms), so it must run straight ${ax}: ${describeMarks(P, targets)}.`,
+      };
+    }
+    case 'geradeMustTurn':
+      return {
+        nudge: `Look at the Geradeweg ${info.n} at ${loc} — check whether a straight length-${info.n} run can still fit through it.`,
+        text: `The Geradeweg ${info.n} at ${loc} cannot form a valid straight length-${info.n} segment on either axis, so it must turn 90° here: ${describeMarks(P, targets)}.`,
+      };
+    case 'geradeSharedExit': {
+      const ds = (info.dirs || []).map((d) => DIR_WORD[d]).join(' and ');
+      return {
+        nudge: `Look at the Geradeweg ${info.n} at ${loc} — compare the exits used if it goes straight vs. turns 90°.`,
+        text: `Whether the Geradeweg ${info.n} at ${loc} goes straight or turns 90°, every valid length-${info.n} layout must leave ${ds}: ${describeMarks(P, targets)}.`,
       };
     }
     case 'geradePlacements':

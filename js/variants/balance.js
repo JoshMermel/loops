@@ -11,7 +11,7 @@ import {
   DIR_WORD, PERP_DIRS,
   buildVertexRays, drawnArmLen, buildTwoArmPlacement, twoArmPlacementFeasible,
   collectPlacementWatchEdges, buildEdgeWakeCSR, propagateTwoArmClue, intersectTwoArmClue,
-  isArmCapped, formatChainEdgeSets,
+  classifyTwoArmMoves, preferRayCaps, isArmCapped, formatChainEdgeSets,
 } from './_segment_rays.js';
 
 const E_UNKNOWN = 0, E_ON = 1, E_OFF = 2;
@@ -706,32 +706,59 @@ export function findBalanceBlackSpan(P, st) {
   return out;
 }
 
-/**
- * Medium (weight 13): all remaining valid layouts of one Balance Loop circle agree on a forced edge.
- * Emits ray cap(s) first when a deduction both caps one ray and extends another.
- */
-export function findBalancePlacements(P, st) {
+function findBalanceByKind(P, st, kind) {
   if (!P.hasBalance) return [];
   const out = [];
   for (let k = 0; k < P.balance.length; k++) {
     const bl = P.balance[k];
-    const { count, sets } = intersectTwoArmClue(P, st, bl);
-    if (count > 0 && sets.length > 0) {
-      let hasOn = false;
-      const rayCaps = [];
-      for (let i = 0; i < sets.length; i++) {
-        if (sets[i][2] === E_ON) { hasOn = true; continue; }
-        const x = sets[i][1];
-        for (let d = 0; d < 4; d++) {
-          if (bl.rayE[d].includes(x)) { rayCaps.push(sets[i]); break; }
-        }
+    const { count, hasH, hasV, hasC, sets } = intersectTwoArmClue(P, st, bl);
+    if (count === 0 || !sets.length) continue;
+    const emit = preferRayCaps(bl, sets);
+    const mv = classifyTwoArmMoves(P, st, bl, emit);
+    if (kind === 'noPartner') {
+      if (mv.incOffDirs.length > 0 && mv.incOnDirs.length === 0) {
+        out.push({ sets: emit, info: { blIdx: k, cell: bl.cell, t: bl.t, n: bl.n, blockedDirs: mv.incOffDirs, count } });
       }
-      const emit = (hasOn && rayCaps.length > 0) ? rayCaps : sets;
+    } else if (kind === 'mustTurn') {
+      if (hasC && !hasH && !hasV && mv.incOnDirs.length > 0) {
+        out.push({ sets: emit, info: { blIdx: k, cell: bl.cell, t: bl.t, n: bl.n, dirs: mv.incOnDirs, count } });
+      }
+    } else if (kind === 'armCap') {
+      if (mv.incOnDirs.length === 0 && mv.incOffDirs.length === 0 && mv.rayOffDirs.length > 0 && mv.rayOnDirs.length === 0) {
+        out.push({ sets: emit, info: { blIdx: k, cell: bl.cell, t: bl.t, n: bl.n, dirs: mv.rayOffDirs, count } });
+      }
+    } else if (kind === 'sharedExit') {
+      if (mv.incOnDirs.length > 0 && !(hasC && !hasH && !hasV)) {
+        out.push({ sets: emit, info: { blIdx: k, cell: bl.cell, t: bl.t, n: bl.n, dirs: mv.incOnDirs, mustStraight: !hasC && (hasH || hasV), axis: hasV ? 'v' : 'h', count } });
+      }
+    } else if (kind === 'minSpan') {
+      if (mv.incOnDirs.length === 0 && mv.incOffDirs.length === 0 && (mv.rayOnDirs.length > 0 || mv.hasMidStraight)) {
+        out.push({ sets: emit, info: { blIdx: k, cell: bl.cell, t: bl.t, n: bl.n, dirs: mv.rayOnDirs, count } });
+      }
+    } else {
       out.push({ sets: emit, info: { blIdx: k, cell: bl.cell, t: bl.t, n: bl.n, count } });
     }
   }
   return out;
 }
+
+/** Medium (weight 9): leaving a Balance Loop circle in a direction has no valid matching partner arm. */
+export function findBalanceNoPartner(P, st) { return findBalanceByKind(P, st, 'noPartner'); }
+
+/** Medium (weight 10): neither straight axis satisfies equal/unequal arms, forcing a 90° turn. */
+export function findBalanceMustTurn(P, st) { return findBalanceByKind(P, st, 'mustTurn'); }
+
+/** Medium (weight 11): extending an arm further exceeds every valid partner arm or sum n. */
+export function findBalanceArmCap(P, st) { return findBalanceByKind(P, st, 'armCap'); }
+
+/** Medium (weight 12): every surviving arm layout (straight or corner) requires the same exit. */
+export function findBalanceSharedExit(P, st) { return findBalanceByKind(P, st, 'sharedExit'); }
+
+/** Medium (weight 13): partner arm bounds force a minimum extension along the active arm. */
+export function findBalanceMinSpan(P, st) { return findBalanceByKind(P, st, 'minSpan'); }
+
+/** Medium (weight 14): fallback when all remaining valid layouts of one Balance Loop circle agree on a forced edge. */
+export function findBalancePlacements(P, st) { return findBalanceByKind(P, st, 'fallback'); }
 
 /** Easy Balance Loop step helper for `js/imagine.js` lookahead chains. */
 export function findEasyBalanceStep(P, st, tryEmit) {
@@ -756,9 +783,18 @@ export function findEasyBalanceStep(P, st, tryEmit) {
 
 /** Medium Balance Loop step helper for `js/imagine.js` lookahead chains. */
 export function findMediumBalanceStep(P, st, tryEmit) {
-  for (const h of findBalancePlacements(P, st)) {
-    const step = tryEmit('balancePlacements', h.sets, h.info);
-    if (step) return step;
+  for (const [id, fn] of [
+    ['balanceNoPartner', findBalanceNoPartner],
+    ['balanceMustTurn', findBalanceMustTurn],
+    ['balanceArmCap', findBalanceArmCap],
+    ['balanceSharedExit', findBalanceSharedExit],
+    ['balanceMinSpan', findBalanceMinSpan],
+    ['balancePlacements', findBalancePlacements],
+  ]) {
+    for (const h of fn(P, st)) {
+      const step = tryEmit(id, h.sets, h.info);
+      if (step) return step;
+    }
   }
   return null;
 }
@@ -793,9 +829,44 @@ export const BALANCE_RULES = [
     label: 'a black Balance Loop circle extends or caps its drawn arms so they stay unequal (and sum to n when numbered)',
   },
   {
-    id: 'balancePlacements',
+    id: 'balanceNoPartner',
+    tier: 'Medium',
+    weight: 9,
+    find: findBalanceNoPartner,
+    label: 'an exit from a Balance Loop circle has no valid partner arm satisfying equal/unequal length (and sum n)',
+  },
+  {
+    id: 'balanceMustTurn',
+    tier: 'Medium',
+    weight: 10,
+    find: findBalanceMustTurn,
+    label: 'neither straight axis through a Balance Loop circle can satisfy its equal/unequal arm rule, forcing a 90° turn',
+  },
+  {
+    id: 'balanceArmCap',
+    tier: 'Medium',
+    weight: 11,
+    find: findBalanceArmCap,
+    label: 'extending a Balance Loop arm further exceeds every valid partner arm or sum n',
+  },
+  {
+    id: 'balanceSharedExit',
+    tier: 'Medium',
+    weight: 12,
+    find: findBalanceSharedExit,
+    label: 'every surviving equal/unequal layout for a Balance Loop circle shares a forced exit',
+  },
+  {
+    id: 'balanceMinSpan',
     tier: 'Medium',
     weight: 13,
+    find: findBalanceMinSpan,
+    label: 'partner arm bounds on a Balance Loop circle force a minimum extension along the active arm',
+  },
+  {
+    id: 'balancePlacements',
+    tier: 'Medium',
+    weight: 14,
     find: findBalancePlacements,
     label: 'every remaining valid arm layout for a Balance Loop circle agrees on a forced edge',
   },
@@ -804,6 +875,10 @@ export const BALANCE_RULES = [
 // ------------------------------------------------------------ Explanations & chain prose
 
 const balanceLabel = (t, n) => `${t === 'W' ? 'white' : 'black'} Balance Loop ${n > 0 ? n : 'circle'}`;
+const balanceRulePhrase = (t, n) => {
+  const base = t === 'W' ? 'equal-arm' : 'unequal-arm';
+  return n > 0 ? `${base} (sum ${n})` : base;
+};
 
 export function describeBalanceChainStep(P, s, { cellName, edgeName, joinList }) {
   const { rule, info, sets } = s;
@@ -824,6 +899,18 @@ export function describeBalanceChainStep(P, s, { cellName, edgeName, joinList })
       return `white Balance Loop circle at ${loc} must have equal arms (${act})`;
     case 'balanceBlackSpan':
       return `${balanceLabel('B', info.n)} at ${loc} ${act}`;
+    case 'balanceNoPartner':
+      return `${balanceLabel(info.t, info.n)} at ${loc} has no valid partner going ${(info.blockedDirs || []).map((d) => DIR_WORD[d]).join(' or ')} (${act})`;
+    case 'balanceMustTurn':
+      return `${balanceLabel(info.t, info.n)} at ${loc} cannot go straight with ${balanceRulePhrase(info.t, info.n)} arms, so it must turn (${act})`;
+    case 'balanceArmCap':
+      return `${balanceLabel(info.t, info.n)} at ${loc} cannot extend further ${(info.dirs || []).map((d) => DIR_WORD[d]).join(' or ')} (${act})`;
+    case 'balanceSharedExit':
+      return info.mustStraight
+        ? `${balanceLabel(info.t, info.n)} at ${loc} cannot turn, so it goes straight (${act})`
+        : `every valid layout for ${balanceLabel(info.t, info.n)} at ${loc} leaves ${(info.dirs || []).map((d) => DIR_WORD[d]).join(' and ')} (${act})`;
+    case 'balanceMinSpan':
+      return `${balanceLabel(info.t, info.n)} at ${loc} must extend ${(info.dirs || []).map((d) => DIR_WORD[d]).join(' and ') || 'further'} (${act})`;
     case 'balancePlacements':
       return info.count === 1
         ? `the only remaining valid layout for ${balanceLabel(info.t, info.n)} at ${loc} ${act}`
@@ -905,6 +992,58 @@ export function explainBalanceStep(P, { rule, info, targets }, { cellName, descr
       return {
         nudge: `Look at the black ${info.n} at ${loc} — check whether its arms already hit total length ${info.n}.`,
         text: `The black Balance Loop ${info.n} at ${loc} cannot extend further without exceeding total length ${info.n}: ${describeMarks(P, targets)}.`,
+      };
+    }
+    case 'balanceNoPartner': {
+      const lbl = balanceLabel(info.t, info.n);
+      const rp = balanceRulePhrase(info.t, info.n);
+      const badStr = (info.blockedDirs || []).map((d) => DIR_WORD[d]).join(' or ');
+      return {
+        nudge: `Look at the ${lbl} at ${loc} — check which exits can still pair with a valid ${rp} partner.`,
+        text: `Leaving the ${lbl} at ${loc} going ${badStr} has no valid partner arm satisfying the ${rp} rule: ${describeMarks(P, targets)}.`,
+      };
+    }
+    case 'balanceMustTurn': {
+      const lbl = balanceLabel(info.t, info.n);
+      const rp = balanceRulePhrase(info.t, info.n);
+      return {
+        nudge: `Look at the ${lbl} at ${loc} — check whether the loop can still go straight through it.`,
+        text: `The ${lbl} at ${loc} cannot go straight on either axis without breaking its ${rp} rule, so it must turn 90° here: ${describeMarks(P, targets)}.`,
+      };
+    }
+    case 'balanceArmCap': {
+      const lbl = balanceLabel(info.t, info.n);
+      const rp = balanceRulePhrase(info.t, info.n);
+      const ds = (info.dirs || []).map((d) => DIR_WORD[d]).join(' or ');
+      return {
+        nudge: `Look at the ${lbl} at ${loc} — check how far its arm going ${ds} can extend and still match its ${rp} rule.`,
+        text: `Extending the ${lbl} at ${loc} further ${ds} would exceed every valid ${rp} layout: ${describeMarks(P, targets)}.`,
+      };
+    }
+    case 'balanceSharedExit': {
+      const lbl = balanceLabel(info.t, info.n);
+      const rp = balanceRulePhrase(info.t, info.n);
+      const ds = (info.dirs || []).map((d) => DIR_WORD[d]).join(' and ');
+      if (info.mustStraight) {
+        const ax = info.axis === 'v' ? 'vertically' : 'horizontally';
+        return {
+          nudge: `Look at the ${lbl} at ${loc} — check whether a 90° turn can satisfy its ${rp} rule.`,
+          text: `The ${lbl} at ${loc} cannot turn 90° with ${rp} arms, so it must go straight ${ax}: ${describeMarks(P, targets)}.`,
+        };
+      }
+      return {
+        nudge: `Look at the ${lbl} at ${loc} — compare the exits used across its remaining ${rp} layouts.`,
+        text: `Whether the ${lbl} at ${loc} goes straight or turns 90°, every valid ${rp} layout must leave ${ds}: ${describeMarks(P, targets)}.`,
+      };
+    }
+    case 'balanceMinSpan': {
+      const lbl = balanceLabel(info.t, info.n);
+      const rp = balanceRulePhrase(info.t, info.n);
+      const ds = (info.dirs || []).map((d) => DIR_WORD[d]).join(' and ');
+      const dirPhrase = ds ? `going ${ds}` : 'along its active arm';
+      return {
+        nudge: `Look at the ${lbl} at ${loc} — check how short its arms can be under the ${rp} rule.`,
+        text: `Every remaining ${rp} layout for the ${lbl} at ${loc} requires extending ${dirPhrase}: ${describeMarks(P, targets)}.`,
       };
     }
     case 'balancePlacements': {

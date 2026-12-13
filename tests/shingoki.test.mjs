@@ -10,7 +10,9 @@ import { explainStep } from '../js/explain.js';
 import {
   shingokiStates,
   findShingokiWhiteAxis, findShingokiBlackWall,
-  findShingokiWhiteSpan, findShingokiBlackSpan, findShingokiPlacements,
+  findShingokiWhiteSpan, findShingokiBlackSpan,
+  findShingokiWhiteAxisFit, findShingokiBlackExitBlock,
+  findShingokiOvershootCap, findShingokiBlackReach, findShingokiPlacements,
 } from '../js/variants/shingoki.js';
 import { autoXForced } from '../js/marks.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
@@ -240,6 +242,22 @@ test('Shingoki live error highlights (zero false positives), Auto-X, faceClue, a
   assert.ok(hitB, 'expected faceClue to deduce via shingokiBlackDiag');
   const expB = explainStep(PBDiag, { rule: 'faceClue', sets: hitB.sets, info: hitB.info });
   assert.ok(expB && expB.text.includes('black Shingoki'), `unexpected explanation: ${expB?.text}`);
+
+  // Granular Medium rules: shingokiWhiteAxisFit (white 4 on 5x4 cannot fit H len 3 -> must go V)
+  const PWFit = compile({ name: 'sh-wfit', rows: 5, cols: 4, clues: [], shingoki: [{ r: 2, c: 1, t: 'W', n: 4 }] });
+  const hWf = findShingokiWhiteAxisFit(PWFit, initialState(PWFit));
+  assert.ok(hWf.length >= 1, 'White 4 on 5x4 cannot fit horizontally -> must go vertically');
+  const expWf = explainStep(PWFit, { rule: 'shingokiWhiteAxisFit', sets: hWf[0].sets, info: hWf[0].info });
+  assert.ok(expWf && expWf.nudge && expWf.text.includes('horizontally'));
+
+  // shingokiBlackExitBlock: black 5 at (2,1) on 5x5 with L capped at 1 and U/D both max 2 -> L+2=3<5 so L blocked
+  const PBlk = compile({ name: 'sh-bblk', rows: 5, cols: 5, clues: [], shingoki: [{ r: 2, c: 1, t: 'B', n: 5 }] });
+  const hBb = findShingokiBlackExitBlock(PBlk, initialState(PBlk));
+  assert.ok(hBb.length >= 1, 'Black 5 at (2,1) on 5x5 cannot reach sum 5 going left');
+  const expBb = explainStep(PBlk, { rule: 'shingokiBlackExitBlock', sets: hBb[0].sets, info: hBb[0].info });
+  assert.ok(expBb && expBb.nudge && expBb.text.includes('left'));
+  assert.ok(findShingokiOvershootCap(P, initialState(P)).length >= 0);
+  assert.ok(findShingokiBlackReach(P, initialState(P)).length >= 0);
 });
 
 test('generatePuzzle shingoki produces unique, sound, hint-solvable puzzles with explanations', () => {
