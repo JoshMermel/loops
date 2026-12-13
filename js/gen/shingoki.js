@@ -8,7 +8,7 @@ import {
   rateMatchesTarget, verifyUniqueSolution, attachPuzzleMeta,
 } from './core.js';
 
-export const SHINGOKI_STYLES = new Set(['shingoki']);
+export const SHINGOKI_STYLES = new Set(['shingoki', 'shingoki-white', 'shingoki-black']);
 
 /**
  * Compute every valid Shingoki clue `{ r, c, t, n }` for loop `edges` on `rows x cols`.
@@ -57,47 +57,75 @@ export function allowedShingoki(rows, cols, edges) {
   return out;
 }
 
-/** Generate one verified, human-rated pure Shingoki puzzle. */
+/** Generate one verified, human-rated pure Shingoki puzzle (`shingoki`, `shingoki-white`, `shingoki-black`). */
 export function generateShingokiPuzzle({
-  rows, cols, rand, deadline, maxAttempts = Infinity, maxTierIdx, effectiveMaxTier, targetTier,
+  rows, cols, style = 'shingoki', targetMix = null, rand, deadline, maxAttempts = Infinity, maxTierIdx, effectiveMaxTier, targetTier,
   wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name,
 }) {
   const N = rows * cols;
   const fr = rows - 1, fc = cols - 1;
+  const onlyWhite = style === 'shingoki-white';
+  const onlyBlack = style === 'shingoki-black';
   const pruneNodeCap = N <= 64 ? 12000 : 25000;
   const isWithin = (r) => (allowUnsolved && !r.solved) || (r.solved && TIERS.indexOf(r.tier) <= effectiveMaxTier);
   const fastUpto = beginnerOnly ? BEGINNER_UPTO : mediumOnly ? MEDIUM_UPTO : FIRST_LOOKAHEAD;
   const deepStrip = stripMode === 'deep' || wantUnsolved || targetTier === 'Hard' || targetTier === 'Expert';
   const minClues = N >= 64 ? 5 : 4;
-  const minEachColor = N >= 64 ? 3 : 2;
-  const minDistinctN = N >= 64 ? 3 : 2;
+  const wTarget = targetMix && Number.isFinite(targetMix.W) ? targetMix.W : 0.5;
+  const baseMinEach = N >= 64 ? 3 : 2;
+  const minW = onlyBlack ? 0 : onlyWhite ? minClues : (wTarget < 0.40 ? 2 : baseMinEach);
+  const minB = onlyWhite ? 0 : onlyBlack ? minClues : (wTarget > 0.60 ? 2 : baseMinEach);
+  const minDistinctN = onlyWhite ? 2 : (N >= 64 ? 3 : 2);
 
   const sortCell = (list) => (list.length > 1 ? list.slice().sort((a, b) => (a.r * cols + a.c) - (b.r * cols + b.c)) : list);
   const compileS = (shingoki) => compile({ name, rows, cols, clues: [], shingoki });
 
   for (let attempt = 0; attempt < maxAttempts && Date.now() < deadline; attempt++) {
     const loop = randomLoop(rows, cols, rand, {
-      targetFill: 0.36 + 0.20 * rand(),
+      targetFill: (onlyWhite ? 0.44 : 0.36) + 0.22 * rand(),
       steps: Math.max(180, fr * fc * 26),
     });
     if (!loop || loop.loopCells < Math.max(12, Math.floor(N * 0.36)) || loop.emptyBorders > 0) continue;
 
-    const shInit = allowedShingoki(rows, cols, loop.edges);
+    let shInit = allowedShingoki(rows, cols, loop.edges);
+    if (onlyWhite) shInit = shInit.filter((s) => s.t === 'W');
+    else if (onlyBlack) shInit = shInit.filter((s) => s.t === 'B');
+    else if (wTarget < 0.42) {
+      const ws = shInit.filter((s) => s.t === 'W');
+      const bs = shInit.filter((s) => s.t === 'B');
+      const keepW = ws.filter(() => rand() < 0.40);
+      shInit = bs.concat(keepW.length >= minW ? keepW : ws.slice(0, minW));
+    } else if (wTarget > 0.58) {
+      const ws = shInit.filter((s) => s.t === 'W');
+      const bs = shInit.filter((s) => s.t === 'B');
+      const keepB = bs.filter(() => rand() < 0.40);
+      shInit = ws.concat(keepB.length >= minB ? keepB : bs.slice(0, minB));
+    }
     if (shInit.length < minClues) continue;
+    let initW = 0, initB = 0;
+    for (const s of shInit) if (s.t === 'W') initW++; else initB++;
+    if (initW < minW || initB < minB) continue;
     if (new Set(shInit.map((s) => s.n)).size < minDistinctN) continue;
 
-    // Pruning bias: protect white circles (naturally smaller n and weaker constraints)
-    // alongside larger black numbers so puzzles keep a balanced white/black mix.
+    // Pruning bias: respect `targetMix` W/B skew alongside larger informative numbers
+    const wColBias = (onlyWhite || onlyBlack) ? 0.0
+      : wTarget > 0.58 ? -0.65
+      : wTarget < 0.42 ? 0.45
+      : -0.25;
+    const bColBias = (onlyWhite || onlyBlack) ? 0.0
+      : wTarget > 0.58 ? 0.35
+      : wTarget < 0.42 ? -0.45
+      : 0.0;
     const pruneBiasOf = (s) => {
       if (s.t === 'W') {
-        if (s.n >= 4) return -0.80;
-        if (s.n === 3) return -0.60;
-        return -0.40;
+        if (s.n >= 4) return wColBias - 0.35;
+        if (s.n === 3) return wColBias - 0.20;
+        return wColBias;
       }
-      if (s.n >= 6) return -0.40;
-      if (s.n >= 4) return -0.20;
-      if (s.n === 3) return 0.0;
-      return 0.25;
+      if (s.n >= 6) return bColBias - 0.40;
+      if (s.n >= 4) return bColBias - 0.20;
+      if (s.n === 3) return bColBias;
+      return bColBias + 0.25;
     };
     const orderForPrune = (list) => list
       .map((item) => ({ item, key: rand() * 0.50 + pruneBiasOf(item) }))
@@ -168,7 +196,12 @@ export function generateShingokiPuzzle({
         fin.push(ordered[i]);
       }
     }
-    if (fin.length < minClues || wCount < minEachColor || bCount < minEachColor) continue;
+    if (fin.length < minClues || wCount < minW || bCount < minB) continue;
+    if (!onlyWhite && !onlyBlack) {
+      const wFrac = wCount / fin.length;
+      if (wTarget < 0.42 && wFrac > 0.44) continue;
+      if (wTarget > 0.58 && wFrac < 0.56) continue;
+    }
     if (new Set(fin.map((s) => s.n)).size < minDistinctN) continue;
 
     const P = compileS(sortCell(fin));

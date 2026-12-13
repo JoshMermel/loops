@@ -1176,10 +1176,33 @@ addMultiTierBook({
   sub: 'Shingoki',
   tiers: '50,200,200,50',
   expertPlus: 10,
+  stratifyMix: true,
   blurb: '500 Shingoki puzzles across all four difficulties (Beginner through Expert), plus Expert+ and oversized 12×16 bonus finales.',
-  pools: [{ group: 'labs-shingoki', pool: 'shingoki_8x8', cols: 8, rows: 8, style: 'shingoki', needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 12000 }],
-  expertPlusPools: [{ group: 'labs-shingoki', pool: 'shingoki_8x8', cols: 8, rows: 8, style: 'shingoki', tier: 'Expert+', totalTier: 12, budgetSec: 180, perPuzzleMs: 15000 }],
-  bonusPools: [{ group: 'labs-shingoki', pool: 'shingoki_12x16', cols: 12, rows: 16, style: 'shingoki', total: 12, budgetSec: 120, perPuzzleMs: 20000 }],
+  pools: [{ group: 'labs-shingoki', pool: 'shingoki_8x8', cols: 8, rows: 8, style: 'shingoki', mixPalette: PAL_MASYU_WB, needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 12000 }],
+  expertPlusPools: [{ group: 'labs-shingoki', pool: 'shingoki_8x8', cols: 8, rows: 8, style: 'shingoki', mixPalette: PAL_MASYU_WB, tier: 'Expert+', totalTier: 12, budgetSec: 180, perPuzzleMs: 15000 }],
+  bonusPools: [{ group: 'labs-shingoki', pool: 'shingoki_12x16', cols: 12, rows: 16, style: 'shingoki', mixPalette: PAL_MASYU_WB, total: 12, budgetSec: 120, perPuzzleMs: 20000 }],
+});
+
+addMultiTierBook({
+  id: 'shingoki-white-8x8',
+  name: 'All-white Shingoki (8×8)',
+  label: '⚪ All white (8×8)',
+  group: 'Labs',
+  sub: 'Shingoki',
+  tiers: '4,8,8,4',
+  blurb: '24 all-white Shingoki puzzles across Beginner through Expert — every circle goes straight through with exact segment length.',
+  pools: [{ group: 'labs-shingoki-twists', pool: 'shingoki_white_8x8', cols: 8, rows: 8, style: 'shingoki-white', needs: [6, 10, 10, 6], budgetSec: 180, perPuzzleMs: 15000 }],
+});
+
+addMultiTierBook({
+  id: 'shingoki-black-8x8',
+  name: 'All-black Shingoki (8×8)',
+  label: '⚫ All black (8×8)',
+  group: 'Labs',
+  sub: 'Shingoki',
+  tiers: '4,8,8,4',
+  blurb: '24 all-black Shingoki puzzles across Beginner through Expert — every circle is a 90° corner giving the sum of its two straight arms.',
+  pools: [{ group: 'labs-shingoki-twists', pool: 'shingoki_black_8x8', cols: 8, rows: 8, style: 'shingoki-black', needs: [6, 10, 10, 6], budgetSec: 180, perPuzzleMs: 12000 }],
 });
 
 BOOK_RECIPES.push({

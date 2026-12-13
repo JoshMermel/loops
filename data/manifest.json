@@ -2740,6 +2740,26 @@
       "blurb": "500 Shingoki puzzles across all four difficulties (Beginner through Expert), plus Expert+ and oversized 12×16 bonus finales."
     },
     {
+      "id": "shingoki-white-8x8",
+      "name": "All-white Shingoki (8×8)",
+      "label": "⚪ All white (8×8)",
+      "file": "data/shingoki-white-8x8.csv",
+      "count": 24,
+      "group": "Labs",
+      "sub": "Shingoki",
+      "blurb": "24 all-white Shingoki puzzles across Beginner through Expert — every circle goes straight through with exact segment length."
+    },
+    {
+      "id": "shingoki-black-8x8",
+      "name": "All-black Shingoki (8×8)",
+      "label": "⚫ All black (8×8)",
+      "file": "data/shingoki-black-8x8.csv",
+      "count": 24,
+      "group": "Labs",
+      "sub": "Shingoki",
+      "blurb": "24 all-black Shingoki puzzles across Beginner through Expert — every circle is a 90° corner giving the sum of its two straight arms."
+    },
+    {
       "id": "balance-intro",
       "name": "Balance Loop intro",
       "label": "🌱 Intro (6×6–7×7)",
