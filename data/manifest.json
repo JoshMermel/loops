@@ -370,7 +370,7 @@
         },
         "Bonus": {
           "icon": "🎁",
-          "blurb": "Themed Simple Loop variations: Swiss cheese, Symmetry, and Uchisoto IN/OUT rooms."
+          "blurb": "Themed Simple Loop variations: Swiss cheese and Symmetry."
         },
         "Hybrids": {
           "icon": "🔀",
@@ -482,7 +482,7 @@
     {
       "name": "Labs",
       "icon": "🧪",
-      "blurb": "Experimental & novelty loop genres — compact intro and tasting books to try out.",
+      "blurb": "Curated spotlight loop genres — each with a Beginner intro and a full 8×8 book.",
       "subs": {
         "Geradeweg": {
           "icon": "📏",
@@ -501,12 +501,16 @@
           "blurb": "Visit every dot in one single loop, entering and exiting every region exactly once (2 border crossings per room)."
         },
         "Double Back": {
-          "icon": "🔁",
+          "icon": "➿",
           "blurb": "Visit every dot in one single loop, entering and exiting every region exactly twice (4 border crossings per room)."
         },
         "Detour": {
           "icon": "↪️",
           "blurb": "Visit every dot in one single loop; each corner number counts the exact number of 90° turns the loop makes inside that region."
+        },
+        "Uchisoto": {
+          "icon": "◐",
+          "blurb": "Created by Naoki Inaba — visit every dot in one single loop while keeping every IN room inside the loop and every OUT room outside."
         }
       }
     }
@@ -863,16 +867,6 @@
       "count": 500,
       "group": "Simple Loop",
       "blurb": "Mirror and 180° symmetric given lines and walls on a Simple Loop.",
-      "sub": "Bonus"
-    },
-    {
-      "id": "simple-uchisoto-8x8",
-      "name": "Uchisoto (8×8)",
-      "label": "◐ Uchisoto (8×8)",
-      "file": "data/simple-uchisoto-8x8.csv",
-      "count": 500,
-      "group": "Simple Loop",
-      "blurb": "Visit every dot while keeping every IN room inside the loop and every OUT room outside.",
       "sub": "Bonus"
     },
     {
@@ -2798,7 +2792,7 @@
     {
       "id": "doubleback-8x8",
       "name": "Double Back (8×8)",
-      "label": "🔁 Double Back (8×8)",
+      "label": "➿ Double Back (8×8)",
       "file": "data/doubleback-8x8.csv",
       "count": 520,
       "group": "Labs",
@@ -2824,6 +2818,26 @@
       "group": "Labs",
       "sub": "Detour",
       "blurb": "500 Detour puzzles across all four difficulties (Beginner through Expert), plus Expert+ and oversized 12×12 bonus finales."
+    },
+    {
+      "id": "uchisoto-intro",
+      "name": "Uchisoto intro",
+      "label": "🌱 Intro (6×6–6×7)",
+      "file": "data/uchisoto-intro.csv",
+      "count": 100,
+      "group": "Labs",
+      "sub": "Uchisoto",
+      "blurb": "Small 6×6 and 6×7 Beginner Uchisoto warm-ups (created by Naoki Inaba), easiest first."
+    },
+    {
+      "id": "simple-uchisoto-8x8",
+      "name": "Uchisoto (8×8)",
+      "label": "◐ Uchisoto (8×8)",
+      "file": "data/simple-uchisoto-8x8.csv",
+      "count": 500,
+      "group": "Labs",
+      "blurb": "500 Uchisoto puzzles (created by Naoki Inaba) across Beginner through Expert — visit every dot while keeping every IN room inside and every OUT room outside.",
+      "sub": "Uchisoto"
     },
     {
       "id": "armory",

@@ -169,7 +169,7 @@ export const MANIFEST_META = {
         },
         Bonus: {
           icon: '🎁',
-          blurb: 'Themed Simple Loop variations: Swiss cheese, Symmetry, and Uchisoto IN/OUT rooms.',
+          blurb: 'Themed Simple Loop variations: Swiss cheese and Symmetry.',
         },
         Hybrids: hybridsSubFor('Simple Loop'),
       },
@@ -199,7 +199,7 @@ export const MANIFEST_META = {
     {
       name: 'Labs',
       icon: '🧪',
-      blurb: 'Experimental & novelty loop genres — compact intro and tasting books to try out.',
+      blurb: 'Curated spotlight loop genres — each with a Beginner intro and a full 8×8 book.',
       subs: {
         Geradeweg: {
           icon: '📏',
@@ -218,12 +218,16 @@ export const MANIFEST_META = {
           blurb: 'Visit every dot in one single loop, entering and exiting every region exactly once (2 border crossings per room).',
         },
         'Double Back': {
-          icon: '🔁',
+          icon: '➿',
           blurb: 'Visit every dot in one single loop, entering and exiting every region exactly twice (4 border crossings per room).',
         },
         Detour: {
           icon: '↪️',
           blurb: 'Visit every dot in one single loop; each corner number counts the exact number of 90° turns the loop makes inside that region.',
+        },
+        Uchisoto: {
+          icon: '◐',
+          blurb: 'Created by Naoki Inaba — visit every dot in one single loop while keeping every IN room inside the loop and every OUT room outside.',
         },
       },
     },
@@ -558,12 +562,6 @@ addMultiTierBook({
     { group: 'variants-token', pool: 'full_sym_rot180_8x8', cols: 8, rows: 8, style: 'full-mixed', layout: 'rot180', needs: [26, 102, 102, 26], budgetSec: 180, perPuzzleMs: 10000 },
     { group: 'variants-token', pool: 'full_sym_mirror_8x8', cols: 8, rows: 8, style: 'full-mixed', layout: 'mirror', needs: [26, 102, 102, 26], budgetSec: 180, perPuzzleMs: 10000 },
   ],
-});
-addMultiTierBook({
-  id: 'simple-uchisoto-8x8', name: 'Uchisoto (8×8)', label: '◐ Uchisoto (8×8)', group: 'Simple Loop', sub: 'Bonus',
-  stratifyMix: true,
-  blurb: 'Visit every dot while keeping every IN room inside the loop and every OUT room outside.',
-  pools: [{ group: 'uchisoto', pool: 'full_uchisoto_8x8', cols: 8, rows: 8, style: 'full-uchisoto', mixPalette: PAL_SIMPLE_LX, needs: [52, 204, 204, 52], budgetSec: 180, perPuzzleMs: 12000 }],
 });
 
 // ============================================================ Myopia Classic & Bonus
@@ -1264,7 +1262,7 @@ POOL_JOBS.push(
 addMultiTierBook({
   id: 'doubleback-8x8',
   name: 'Double Back (8×8)',
-  label: '🔁 Double Back (8×8)',
+  label: '➿ Double Back (8×8)',
   group: 'Labs',
   sub: 'Double Back',
   tiers: '50,200,200,50',
@@ -1304,6 +1302,34 @@ addMultiTierBook({
   pools: [{ group: 'labs-detour', pool: 'detour_8x8', cols: 8, rows: 8, style: 'detour', needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 12000 }],
   expertPlusPools: [{ group: 'labs-detour', pool: 'detour_8x8', cols: 8, rows: 8, style: 'detour', tier: 'Expert+', totalTier: 12, budgetSec: 120, perPuzzleMs: 15000 }],
   bonusPools: [{ group: 'labs-detour', pool: 'detour_12x12', cols: 12, rows: 12, style: 'detour', total: 12, budgetSec: 180, perPuzzleMs: 25000 }],
+});
+
+BOOK_RECIPES.push({
+  id: 'uchisoto-intro',
+  name: 'Uchisoto intro',
+  label: '🌱 Intro (6×6–6×7)',
+  group: 'Labs',
+  sub: 'Uchisoto',
+  glob: 'intro_uchisoto_6x6,intro_uchisoto_6x7',
+  limit: 100,
+  onlyTier: 'Beginner',
+  balanceGroups: true,
+  blurb: 'Small 6×6 and 6×7 Beginner Uchisoto warm-ups (created by Naoki Inaba), easiest first.',
+});
+POOL_JOBS.push(
+  makePoolJob({ group: 'labs-uchisoto', pool: 'intro_uchisoto_6x6', cols: 6, rows: 6, style: 'full-uchisoto', tier: 'Beginner', total: 55, budgetSec: 90, perPuzzleMs: 6000 }),
+  makePoolJob({ group: 'labs-uchisoto', pool: 'intro_uchisoto_6x7', cols: 7, rows: 6, style: 'full-uchisoto', tier: 'Beginner', total: 55, budgetSec: 90, perPuzzleMs: 8000 }),
+);
+
+addMultiTierBook({
+  id: 'simple-uchisoto-8x8',
+  name: 'Uchisoto (8×8)',
+  label: '◐ Uchisoto (8×8)',
+  group: 'Labs',
+  sub: 'Uchisoto',
+  stratifyMix: true,
+  blurb: '500 Uchisoto puzzles (created by Naoki Inaba) across Beginner through Expert — visit every dot while keeping every IN room inside and every OUT room outside.',
+  pools: [{ group: 'uchisoto', pool: 'full_uchisoto_8x8', cols: 8, rows: 8, style: 'full-uchisoto', mixPalette: PAL_SIMPLE_LX, needs: [52, 204, 204, 52], budgetSec: 180, perPuzzleMs: 12000 }],
 });
 
 
