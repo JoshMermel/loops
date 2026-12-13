@@ -120,6 +120,10 @@ export function generateMyopiaPuzzle({
   const isBorderCell = (r, c) => r === 0 || r === rows - 1 || c === 0 || c === cols - 1;
   const baseEmpty = isFull ? compile({ name: 'emyf', rows, cols, clues: [], fullBoard: true }) : null;
   let activeVoids = [];
+  // Gently boost interior 4-arrow (mask === 15) clues on ~38% of pure Myopia puzzles for middle-of-board texture
+  const startMs = Date.now();
+  const want4Arrow = !isHybrid && !isFull && !isOneArrow && !symLayout && N >= 64 && rand() < 0.38;
+  const want4Deadline = Number.isFinite(deadline) ? startMs + (deadline - startMs) * 0.55 : Infinity;
 
   const compileM = (myopia, clues = [], slither = [], midloop = [], castle = [], corral = [], extra = {}) => compile({
     name, rows, cols, clues, myopia,
@@ -194,6 +198,7 @@ export function generateMyopiaPuzzle({
     if (isOneArrow) myInit = myInit.filter((my) => pop4(my.mask) === 1);
     else if (isTies) myInit = myInit.filter((my) => pop4(my.mask) >= 2);
     if (myInit.length < minMyopia) continue;
+    if (want4Arrow && Date.now() < want4Deadline && !myInit.some((m) => m.mask === 15)) continue;
     // Fast pre-check so we skip loops that cannot possibly meet our distance-variety goals
     if (N >= 64) {
       let initFar = 0, initD3 = 0, initMultiD2 = 0;
@@ -311,15 +316,16 @@ export function generateMyopiaPuzzle({
     for (let i = 0; i < items.length; i++) kindCounts[items[i].kind] += itemWeight(items[i]);
     const canDropItem = (it) => (kindCounts[it.kind] - itemWeight(it)) >= (minByKind[it.kind] || 0);
 
-    // Strong distance-variety bias: strip d=1 clues first and protect d>=2, d>=3, and multi-direction far clues
+    // Strong distance-variety bias: strip d=1 clues first and protect 4-arrow interior clues, d>=2, d>=3, and multi-direction far clues
     // (higher bias = stripped earlier; lower/negative bias = kept longer).
     const pruneBiasOf = (entry) => {
       if (entry.kind !== 'my') return 0;
       const m = entry.item;
+      if (m.mask === 15) return -1.25;
       const multi = pop4(m.mask) >= 2;
       if (m.dist >= 3) return multi ? -0.95 : -0.70;
       if (m.dist >= 2) return multi ? -0.60 : -0.35;
-      return m.mask === 15 ? -0.10 : 0.25;
+      return 0.25;
     };
     const orderForPrune = (list) => list
       .map((entry) => ({

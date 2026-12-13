@@ -8,7 +8,6 @@ const FAMILY_ICONS = {
   'Castle Wall': '🏰',
   Corral: '🐄',
   'Simple Loop': '🔁',
-  Myopia: '↔️',
 };
 const FAMILY_ORDER = Object.keys(FAMILY_ICONS);
 const HYBRID_PAIR_BLURBS = {
@@ -27,12 +26,6 @@ const HYBRID_PAIR_BLURBS = {
   'Corral + Mid-loop': 'Corral sightline numbers paired with teal Mid-loop midpoint dots.',
   'Corral + Castle Wall': 'Corral sightline numbers paired with Castle Wall blocks and arrows.',
   'Corral + Simple Loop': 'Corral sightline numbers on a Simple Loop visiting every dot.',
-  'Myopia + Masyu': 'Myopia closest-segment arrows paired with Masyu circles.',
-  'Myopia + Slitherlink': 'Myopia arrows paired with Slitherlink edge-count numbers on disjoint squares.',
-  'Myopia + Mid-loop': 'Myopia arrows paired with teal Mid-loop midpoint dots.',
-  'Myopia + Castle Wall': 'Myopia arrows paired with Castle Wall blocks and arrows.',
-  'Myopia + Corral': 'Myopia closest-segment arrows paired with circled Corral sightline numbers.',
-  'Myopia + Simple Loop': 'Myopia arrows on a Simple Loop visiting every dot.',
 };
 
 function hybridsSubFor(family) {
@@ -59,7 +52,7 @@ export const MANIFEST_META = {
     {
       name: 'Start here',
       icon: '🌱',
-      blurb: 'Small Beginner warm-ups to learn Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Myopia, and Simple Loop.',
+      blurb: 'Small Beginner warm-ups to learn Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, and Simple Loop.',
     },
     {
       name: 'Masyu',
@@ -175,28 +168,6 @@ export const MANIFEST_META = {
       },
     },
     {
-      name: 'Myopia',
-      icon: '↔️',
-      blurb: 'Arrows inside squares point toward the closest orthogonal loop segment(s).',
-      subs: {
-        Classic: {
-          icon: '📚',
-          blurb: 'Standard Myopia boards across four sizes (8×8, 10×10, 12×12, 10×16) and four difficulties.',
-          subs: {
-            '8×8': { icon: '8️⃣', blurb: 'Compact 8×8 Myopia boards across all four difficulties.' },
-            '10×10': { icon: '🔟', blurb: 'Classic 10×10 Myopia boards with room for longer sightlines and 4-way ties.' },
-            '12×12': { icon: '🔷', blurb: 'Medium-large 12×12 Myopia boards across all four difficulties.' },
-            '10×16': { icon: '📏', blurb: 'Tall magazine-page 10×16 Myopia boards across all four difficulties.' },
-          },
-        },
-        Bonus: {
-          icon: '✨',
-          blurb: 'Special Myopia themes: Single arrows, Ties only, Symmetry, Skyscraper, and Swiss cheese.',
-        },
-        Hybrids: hybridsSubFor('Myopia'),
-      },
-    },
-    {
       name: 'Labs',
       icon: '🧪',
       blurb: 'Curated spotlight loop genres — each with a Beginner intro and a full 8×8 book.',
@@ -228,6 +199,10 @@ export const MANIFEST_META = {
         Uchisoto: {
           icon: '◐',
           blurb: 'Created by Naoki Inaba — visit every dot in one single loop while keeping every IN room inside the loop and every OUT room outside.',
+        },
+        Myopia: {
+          icon: '↔️',
+          blurb: 'Arrows inside squares point toward the closest orthogonal loop segment(s).',
         },
       },
     },
@@ -471,14 +446,6 @@ addIntroBook({
   ],
 });
 addIntroBook({
-  id: 'intro-myopia', name: 'Myopia intro', label: '↔️ Myopia',
-  blurb: 'Small 6×6 and 7×7 Beginner Myopia warm-ups, easiest first.',
-  pools: [
-    { group: 'myopia-intro', pool: 'intro_myopia_6x6', cols: 6, rows: 6, style: 'myopia', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 6000 },
-    { group: 'myopia-intro', pool: 'intro_myopia_7x7', cols: 7, rows: 7, style: 'myopia', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 8000 },
-  ],
-});
-addIntroBook({
   id: 'intro-simple', name: 'Simple Loop intro', label: '🔁 Simple Loop', limit: 100,
   blurb: 'Small Beginner Simple Loop warm-ups with given lines & walls, easiest first.',
   pools: [
@@ -563,65 +530,6 @@ addMultiTierBook({
     { group: 'variants-token', pool: 'full_sym_mirror_8x8', cols: 8, rows: 8, style: 'full-mixed', layout: 'mirror', needs: [26, 102, 102, 26], budgetSec: 180, perPuzzleMs: 10000 },
   ],
 });
-
-// ============================================================ Myopia Classic & Bonus
-
-addClassicFamily({
-  prefix: 'myopia',
-  titlePrefix: 'Myopia',
-  group: 'Myopia',
-  style: 'myopia',
-  tierBlurbs: [
-    'Warm-up Myopia boards using direct ray bounds, 4-way rules, and forced exits.',
-    'Local distance eliminations, basic shading, and 1-step lookahead.',
-    'Common-exit distance intersections, shading connectivity, and short lookahead.',
-    'Deep lookahead chains on pure Myopia arrow grids.',
-  ],
-  sizes: [
-    { slug: '8x8', dimLabel: '8×8', pool: 'myopia_8x8', cols: 8, rows: 8, fillGroup: 'myopia-classic', budgetSec: 360, perPuzzleMs: 12000 },
-    { slug: '10x10', dimLabel: '10×10', pool: 'myopia_10x10', cols: 10, rows: 10, fillGroup: 'myopia-classic', budgetSec: 480, perPuzzleMs: 15000 },
-    { slug: '12x12', dimLabel: '12×12', pool: 'myopia_12x12', cols: 12, rows: 12, fillGroup: 'myopia-classic', budgetSec: 600, perPuzzleMs: 20000 },
-    { slug: '10x16', dimLabel: '10×16', pool: 'myopia_10x16', cols: 10, rows: 16, fillGroup: 'myopia-classic', budgetSec: 900, perPuzzleMs: 25000 },
-  ],
-  mixPalette: PAL_MYOPIA_1T,
-  stratifyMix: true,
-});
-
-for (const [id, name, label, blurb, pools, extra = {}] of [
-  ['myopia-1arrow-8x8', 'Single arrows (8×8)', '➡️ Single arrows (8×8)', 'Every Myopia square has exactly one arrow — no ties allowed.',
-    [{ group: 'myopia-bonus', pool: 'myopia_1arrow_8x8', cols: 8, rows: 8, style: 'myopia-1arrow', needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 12000 }],
-    { bonusPools: [{ group: 'bonus-finales', pool: 'myopia_1arrow_12x12', cols: 12, rows: 12, style: 'myopia-1arrow', total: 12, budgetSec: 300, perPuzzleMs: 25000 }] }],
-  ['myopia-ties-8x8', 'Ties only (8×8)', '✛ Ties only (8×8)', 'Every Myopia square has 2, 3, or 4 tied arrows — no single arrows.',
-    [{ group: 'myopia-bonus', pool: 'myopia_ties_8x8', cols: 8, rows: 8, style: 'myopia-ties', needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 12000 }],
-    { bonusPools: [{ group: 'bonus-finales', pool: 'myopia_ties_12x12', cols: 12, rows: 12, style: 'myopia-ties', total: 12, budgetSec: 120, perPuzzleMs: 15000 }] }],
-  ['myopia-sym-8x8', 'Symmetry (8×8)', '🪞 Symmetry (8×8)', 'Mirror and 180° rotationally symmetric Myopia boards.',
-    [
-      { group: 'myopia-bonus', pool: 'myopia_sym_8x8', cols: 8, rows: 8, style: 'myopia', layout: 'rot180', needs: [26, 102, 102, 26], budgetSec: 240, perPuzzleMs: 12000 },
-      { group: 'myopia-bonus', pool: 'myopia_sym_mirror_8x8', cols: 8, rows: 8, style: 'myopia', layout: 'mirror', needs: [26, 102, 102, 26], budgetSec: 240, perPuzzleMs: 12000 },
-    ],
-    {
-      balanceGroups: true, interleaveGroups: true, maxRun: 2, expertPlus: 10,
-      expertPlusPools: [
-        { group: 'bonus-finales', pool: 'myopia_sym_8x8', cols: 8, rows: 8, style: 'myopia', layout: 'rot180', tier: 'Expert+', totalTier: 6, budgetSec: 180, perPuzzleMs: 18000 },
-        { group: 'bonus-finales', pool: 'myopia_sym_mirror_8x8', cols: 8, rows: 8, style: 'myopia', layout: 'mirror', tier: 'Expert+', totalTier: 6, budgetSec: 180, perPuzzleMs: 18000 },
-      ],
-      bonusPools: [
-        { group: 'bonus-finales', pool: 'myopia_sym_12x12', cols: 12, rows: 12, style: 'myopia', layout: 'rot180', total: 6, budgetSec: 120, perPuzzleMs: 15000 },
-        { group: 'bonus-finales', pool: 'myopia_sym_mirror_12x12', cols: 12, rows: 12, style: 'myopia', layout: 'mirror', total: 6, budgetSec: 120, perPuzzleMs: 15000 },
-      ],
-    }],
-  ['myopia-sky-6x18', 'Skyscraper (6×18)', '🏙️ Skyscraper (6×18)', 'Narrow 6×18 corridor pairing short-axis bounds with long-axis sightlines.',
-    [{ group: 'myopia-bonus', pool: 'myopia_sky_6x18', cols: 6, rows: 18, style: 'myopia', needs: [52, 204, 204, 52], budgetSec: 420, perPuzzleMs: 18000 }],
-    { bonusPools: [{ group: 'bonus-finales', pool: 'myopia_sky_6x36', cols: 6, rows: 36, style: 'myopia', total: 12, budgetSec: 120, perPuzzleMs: 15000 }] }],
-  ['myopia-swiss-10x10', 'Swiss cheese (10×10)', '🧀 Swiss cheese (10×10)', '10×10 Myopia boards punched with interior cutout holes.',
-    [{ group: 'myopia-bonus', pool: 'myopia_swiss_10x10', cols: 10, rows: 10, style: 'myopia-swiss', needs: [52, 204, 204, 52], budgetSec: 420, perPuzzleMs: 15000 }],
-    { bonusPools: [{ group: 'bonus-finales', pool: 'myopia_swiss_12x16', cols: 12, rows: 16, style: 'myopia-swiss', total: 12, budgetSec: 120, perPuzzleMs: 15000 }] }],
-  ['myopia-farsighted-8x8', 'Far-sighted (8×8)', '🔭 Far-sighted (8×8)', 'Distance-rich Myopia tasting book — at least 45% length ≥ 2 arrows, length ≥ 3 sightlines, and multi-direction far ties (never all length 1).',
-    [{ group: 'myopia-bonus', pool: 'myopia_farsighted_8x8', cols: 8, rows: 8, style: 'myopia-farsighted', needs: [5, 9, 9, 5], budgetSec: 180, perPuzzleMs: 12000 }],
-    { tiers: '4,8,8,4' }],
-]) {
-  addMultiTierBook({ id, name, label, group: 'Myopia', sub: 'Bonus', tiers: '50,200,200,50', blurb, pools, ...extra });
-}
 
 // ---- Masyu Swiss cheese & Bonus
 addMultiTierBook({
@@ -1076,27 +984,6 @@ const HYBRIDS = [
   ['hybrid-corral-gray-simple', 'Gray Corral + Simple Loop', '🐄🔁 All-gray (8×8)', 'Corral + Simple Loop',
     'All-gray Corral sightline numbers on a Simple Loop visiting every dot — deduce every clue’s side.',
     { group: 'corral-hybrids', pool: 'hybrid_corral_gray_full_8x8', cols: 8, rows: 8, style: 'corral-gray-full', budgetSec: 480, perPuzzleMs: 15000 }],
-  ['hybrid-myopia-masyu', 'Myopia + Masyu', '↔️⚪ Classic (8×8)', 'Myopia + Masyu',
-    'Myopia closest-segment arrows paired with Masyu circles — every puzzle requires both.',
-    { group: 'myopia-hybrids', pool: 'hybrid_myopia_masyu_8x8', cols: 8, rows: 8, style: 'myopia-masyu', mixPalette: PAL_MYOPIA, stratifyMix: true, budgetSec: 360, perPuzzleMs: 15000 }],
-  ['hybrid-myopia-gray', 'Myopia + Gray dots', '↔️🔘 Gray dots (8×8)', 'Myopia + Masyu',
-    'Myopia closest-segment arrows paired with mystery gray circles — deduce white vs. black as you go.',
-    { group: 'myopia-hybrids', pool: 'hybrid_myopia_gray_8x8', cols: 8, rows: 8, style: 'myopia-gray', mixPalette: PAL_MYOPIA, stratifyMix: true, budgetSec: 420, perPuzzleMs: 15000 }],
-  ['hybrid-myopia-slither', 'Myopia + Slitherlink', '↔️🔢 Classic (8×8)', 'Myopia + Slitherlink',
-    'Myopia arrows paired with Slitherlink numbers on disjoint squares — every puzzle requires both.',
-    { group: 'myopia-hybrids', pool: 'hybrid_myopia_slither_8x8', cols: 8, rows: 8, style: 'myopia-slither', mixPalette: PAL_MYOPIA, stratifyMix: true, budgetSec: 360, perPuzzleMs: 15000 }],
-  ['hybrid-myopia-midloop', 'Myopia + Mid-loop', '↔️🎯 Classic (8×8)', 'Myopia + Mid-loop',
-    'Myopia arrows paired with teal Mid-loop midpoint dots — every puzzle requires both.',
-    { group: 'myopia-hybrids', pool: 'hybrid_myopia_midloop_8x8', cols: 8, rows: 8, style: 'myopia-midloop', mixPalette: PAL_MYOPIA, stratifyMix: true, budgetSec: 360, perPuzzleMs: 15000 }],
-  ['hybrid-myopia-castle', 'Myopia + Castle Wall', '↔️🏰 Classic (8×8)', 'Myopia + Castle Wall',
-    'Myopia arrows paired with Castle Wall blocks and arrows — every puzzle requires both.',
-    { group: 'myopia-hybrids', pool: 'hybrid_myopia_castle_8x8', cols: 8, rows: 8, style: 'myopia-castle', mixPalette: PAL_MYOPIA, stratifyMix: true, budgetSec: 420, perPuzzleMs: 18000 }],
-  ['hybrid-myopia-corral', 'Myopia + Corral', '↔️🐄 Classic (8×8)', 'Myopia + Corral',
-    'Myopia closest-segment arrows paired with circled Corral sightline numbers — every puzzle requires both.',
-    { group: 'myopia-hybrids', pool: 'hybrid_myopia_corral_8x8', cols: 8, rows: 8, style: 'myopia-corral', mixPalette: PAL_MYOPIA, stratifyMix: true, budgetSec: 360, perPuzzleMs: 15000 }],
-  ['hybrid-myopia-simple', 'Myopia + Simple Loop', '↔️🔁 Classic (8×8)', 'Myopia + Simple Loop',
-    'Myopia arrows on a Simple Loop visiting every dot — every puzzle requires both.',
-    { group: 'myopia-hybrids', pool: 'hybrid_myopia_full_8x8', cols: 8, rows: 8, style: 'myopia-full', budgetSec: 360, perPuzzleMs: 15000 }],
 ];
 
 for (const [id, name, label, pair, blurb, cfg] of HYBRIDS) {
@@ -1391,6 +1278,48 @@ addMultiTierBook({
   stratifyMix: true,
   blurb: '500 Uchisoto puzzles (created by Naoki Inaba) across Beginner through Expert — visit every dot while keeping every IN room inside and every OUT room outside.',
   pools: [{ group: 'uchisoto', pool: 'full_uchisoto_8x8', cols: 8, rows: 8, style: 'full-uchisoto', mixPalette: PAL_SIMPLE_LX, needs: [52, 204, 204, 52], budgetSec: 180, perPuzzleMs: 12000 }],
+});
+
+BOOK_RECIPES.push({
+  id: 'intro-myopia',
+  name: 'Myopia intro',
+  label: '🌱 Intro (6×6–7×7)',
+  group: 'Labs',
+  sub: 'Myopia',
+  glob: 'intro_myopia_6x6,intro_myopia_7x7',
+  limit: 100,
+  onlyTier: 'Beginner',
+  balanceGroups: true,
+  blurb: 'Small 6×6 and 7×7 Beginner Myopia warm-ups, easiest first.',
+});
+POOL_JOBS.push(
+  makePoolJob({ group: 'labs-myopia', pool: 'intro_myopia_6x6', cols: 6, rows: 6, style: 'myopia', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 6000 }),
+  makePoolJob({ group: 'labs-myopia', pool: 'intro_myopia_7x7', cols: 7, rows: 7, style: 'myopia', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 8000 }),
+);
+
+addMultiTierBook({
+  id: 'myopia-8x8',
+  name: 'Myopia (8×8)',
+  label: '↔️ Myopia (8×8)',
+  group: 'Labs',
+  sub: 'Myopia',
+  tiers: '50,200,200,50',
+  stratifyMix: true,
+  blurb: '500 Myopia arrow puzzles across Beginner through Expert, plus oversized 12×12 bonus finales.',
+  pools: [{ group: 'labs-myopia', pool: 'myopia_8x8', cols: 8, rows: 8, style: 'myopia', mixPalette: PAL_MYOPIA_1T, needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 12000 }],
+  bonusPools: [{ group: 'labs-myopia', pool: 'myopia_12x12', cols: 12, rows: 12, style: 'myopia', total: 12, budgetSec: 180, perPuzzleMs: 20000 }],
+});
+
+addMultiTierBook({
+  id: 'myopia-ties-8x8',
+  name: 'Ties only (8×8)',
+  label: '✛ Ties only (8×8)',
+  group: 'Labs',
+  sub: 'Myopia',
+  tiers: '50,200,200,50',
+  blurb: '500 Ties-only Myopia puzzles across Beginner through Expert (every square has 2, 3, or 4 tied arrows), plus oversized 12×12 bonus finales.',
+  pools: [{ group: 'labs-myopia', pool: 'myopia_ties_8x8', cols: 8, rows: 8, style: 'myopia-ties', needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 12000 }],
+  bonusPools: [{ group: 'labs-myopia', pool: 'myopia_ties_12x12', cols: 12, rows: 12, style: 'myopia-ties', total: 12, budgetSec: 120, perPuzzleMs: 15000 }],
 });
 
 
