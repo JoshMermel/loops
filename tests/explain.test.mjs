@@ -9,6 +9,7 @@ import {
 import { rate, nextSteps } from '../js/rating.js';
 import { explainStep, describeMarks, targetsOf } from '../js/explain.js';
 import { computeHint, advanceHint, checkMarksAgainstSolution } from '../js/hintstep.js';
+import { renderActiveHint } from '../js/hint_ui.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -828,4 +829,48 @@ test('shadeConnectClue anchorInTrap/anchorOutTrap avoids inverted face tints and
   assert.equal(exp.faces.out.length, 0, 'should not paint inverted/duplicate tint under targets.faceIn/faceOut');
   assert.equal(exp.faces.focus.length, 0, 'should not obscure target shading with yellow focus fill');
   assert.ok(exp.faces.problem.length > 0 && exp.faces.nudgeFocus.length > 0);
+});
+
+test('renderActiveHint defaults imagine* hints to clean Move view and toggles to pure Contradiction view', () => {
+  const P = compile({ name: 'im_ui', rows: 4, cols: 4, clues: [{ r: 1, c: 1, t: 'W' }] });
+  const e0 = P.ed[0], e1 = P.ed[1];
+  const item = {
+    text: 'Imagine a segment at A1–B1: breaks at B2. So cross out A1–B1.',
+    nudge: 'Look at A1–B1.',
+    roles: { clue: [5], focus: [0, 1], problem: [5], area: [], path: [], exit: [] },
+    nudgeRoles: { clue: [5], focus: [0, 1], problem: [], area: [], path: [], exit: [] },
+    targets: { segOn: [], segOff: [e0], faceIn: [], faceOut: [], grayWhite: [], grayBlack: [] },
+    chain: [e0, e1],
+    faces: null,
+    hyp: { edge: e0, val: E_ON, grayCell: -1 },
+  };
+  const h = { kind: 'step', rule: 'imagineLocal', tier: 'Hard', weight: 62, index: 0, stage: 2, visible: true, hints: [item] };
+  let lastBoard = null;
+  let lastToggle = null;
+  const board = { render: (_m, _a, bh) => { lastBoard = bh; } };
+  const showToast = (_meta, _txt, _more, _roles, _fl, _cl, _ll, toggleButton) => { lastToggle = toggleButton; };
+
+  // Default: Move only (targets shown, counterfactual chain/problem hidden)
+  renderActiveHint({ P, marks: emptyMarks(P), hint: h, analyse: () => ({}), board, showToast });
+  assert.deepEqual(lastBoard.targets.segOff, [e0]);
+  assert.deepEqual(lastBoard.chain, []);
+  assert.deepEqual(lastBoard.roles.problem, []);
+  assert.equal(lastToggle.label, 'Show contradiction');
+
+  // Toggle to Contradiction view (counterfactual chain + hypEdge shown, deduced targets hidden)
+  lastToggle.onClick();
+  assert.equal(h.showContradiction, true);
+  assert.deepEqual(lastBoard.targets, {});
+  assert.deepEqual(lastBoard.chain, [e0, e1]);
+  assert.equal(lastBoard.hypEdge, e0);
+  assert.equal(lastBoard.hypVal, E_ON);
+  assert.deepEqual(lastBoard.roles.problem, [5]);
+  assert.equal(lastToggle.label, 'Show move');
+
+  // Toggle back to Move view
+  lastToggle.onClick();
+  assert.equal(h.showContradiction, false);
+  assert.deepEqual(lastBoard.targets.segOff, [e0]);
+  assert.deepEqual(lastBoard.chain, []);
+  assert.equal(lastToggle.label, 'Show contradiction');
 });

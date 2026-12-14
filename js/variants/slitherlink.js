@@ -850,6 +850,21 @@ export function findSlitherCorner2(P, st) {
         }
       }
       if (sets.length) out.push({ sets, info: { face: sc.f, n: 2, cell: v } });
+      // Opposite corner u also receives 0 or 2 sides from the 2, so its two outside exits are coupled (both ON or both OFF).
+      const [udr, udc, , , , , uodA, uodB] = CORNER_SPEC[ci ^ 2];
+      const u = (sc.r + udr) * cols + (sc.c + udc);
+      const uxA = ed[u * 4 + uodA], uxB = ed[u * 4 + uodB];
+      const uBlkA = isBlockedDir(P, st, u, uodA), uBlkB = isBlockedDir(P, st, u, uodB);
+      const oppSets = [];
+      if (uxA >= 0 && e[uxA] === E_UNKNOWN && !uBlkA) {
+        if (uBlkB) oppSets.push(['e', uxA, E_OFF]);
+        else if (uxB >= 0 && e[uxB] === E_ON) oppSets.push(['e', uxA, E_ON]);
+      }
+      if (uxB >= 0 && e[uxB] === E_UNKNOWN && !uBlkB) {
+        if (uBlkA) oppSets.push(['e', uxB, E_OFF]);
+        else if (uxA >= 0 && e[uxA] === E_ON) oppSets.push(['e', uxB, E_ON]);
+      }
+      if (oppSets.length) out.push({ sets: oppSets, info: { face: sc.f, n: 2, cell: v, oppCell: u } });
     }
   }
   return out;
@@ -970,6 +985,85 @@ export function findSlither1LineIn(P, st) {
       if (eoA >= 0 && e[eoA] === E_UNKNOWN) sets.push(['e', eoA, E_OFF]);
       if (eoB >= 0 && e[eoB] === E_UNKNOWN) sets.push(['e', eoB, E_OFF]);
       if (sets.length) out.push({ sets, info: { face: sc.f, cell: v } });
+    }
+  }
+  return out;
+}
+
+/** Converse of `slither1LineIn`: a 1 whose two opposite sides are crossed out must send 1 outside segment from its remaining corner. */
+export function findSlither1Exit(P, st) {
+  if (!P.hasSlither) return [];
+  const { cols, slither, faceEdges, ed } = P;
+  const e = st.e;
+  const out = [];
+  for (let k = 0; k < slither.length; k++) {
+    const sc = slither[k];
+    if (sc.n !== 1) continue;
+    const f4 = sc.f * 4;
+    for (let ci = 0; ci < 4; ci++) {
+      const [dr, dc, fea, feb, oppA, oppB, odA, odB] = CORNER_SPEC[ci];
+      const ea = faceEdges[f4 + fea], eb = faceEdges[f4 + feb];
+      const eoA = faceEdges[f4 + oppA], eoB = faceEdges[f4 + oppB];
+      if (ea < 0 || eb < 0 || e[ea] !== E_UNKNOWN || e[eb] !== E_UNKNOWN) continue;
+      if ((eoA >= 0 && e[eoA] !== E_OFF) || (eoB >= 0 && e[eoB] !== E_OFF)) continue;
+      const v = (sc.r + dr) * cols + (sc.c + dc);
+      const xA = ed[v * 4 + odA], xB = ed[v * 4 + odB];
+      const blkA = isBlockedDir(P, st, v, odA), blkB = isBlockedDir(P, st, v, odB);
+      const sets = [];
+      let mode = null;
+      if (xA >= 0 && e[xA] === E_UNKNOWN && !blkA) {
+        if (blkB) { sets.push(['e', xA, E_ON]); mode = 'on'; }
+        else if (xB >= 0 && e[xB] === E_ON) { sets.push(['e', xA, E_OFF]); mode = 'off'; }
+      }
+      if (xB >= 0 && e[xB] === E_UNKNOWN && !blkB) {
+        if (blkA) { sets.push(['e', xB, E_ON]); mode = 'on'; }
+        else if (xA >= 0 && e[xA] === E_ON) { sets.push(['e', xB, E_OFF]); mode = 'off'; }
+      }
+      if (sets.length) out.push({ sets, info: { face: sc.f, cell: v, mode } });
+    }
+  }
+  return out;
+}
+
+/** Diagonal-2 transfer: a line forced into corner v of a 2 forces exactly 1 outside segment at its opposite corner u. */
+export function findSlither2DiagExit(P, st) {
+  if (!P.hasSlither) return [];
+  const { cols, slither, faceEdges, ed } = P;
+  const e = st.e;
+  const out = [];
+  for (let k = 0; k < slither.length; k++) {
+    const sc = slither[k];
+    if (sc.n !== 2) continue;
+    const f4 = sc.f * 4;
+    // Only apply while the 2 has all 4 sides undecided (other cases belong to slitherCount / slitherLineIn)
+    let allUnk = true;
+    for (let d = 0; d < 4; d++) {
+      const fx = faceEdges[f4 + d];
+      if (fx < 0 || e[fx] !== E_UNKNOWN) { allUnk = false; break; }
+    }
+    if (!allUnk) continue;
+    for (let ci = 0; ci < 4; ci++) {
+      const [dr, dc, , , , , odA, odB] = CORNER_SPEC[ci];
+      const v = (sc.r + dr) * cols + (sc.c + dc);
+      const xA = ed[v * 4 + odA], xB = ed[v * 4 + odB];
+      const forcedIn = (xA >= 0 && e[xA] === E_ON && isBlockedDir(P, st, v, odB))
+        || (xB >= 0 && e[xB] === E_ON && isBlockedDir(P, st, v, odA));
+      if (!forcedIn) continue;
+      const [udr, udc, , , , , uodA, uodB] = CORNER_SPEC[ci ^ 2];
+      const u = (sc.r + udr) * cols + (sc.c + udc);
+      const uxA = ed[u * 4 + uodA], uxB = ed[u * 4 + uodB];
+      const uBlkA = isBlockedDir(P, st, u, uodA), uBlkB = isBlockedDir(P, st, u, uodB);
+      const sets = [];
+      let mode = null;
+      if (uxA >= 0 && e[uxA] === E_UNKNOWN && !uBlkA) {
+        if (uBlkB) { sets.push(['e', uxA, E_ON]); mode = 'on'; }
+        else if (uxB >= 0 && e[uxB] === E_ON) { sets.push(['e', uxA, E_OFF]); mode = 'off'; }
+      }
+      if (uxB >= 0 && e[uxB] === E_UNKNOWN && !uBlkB) {
+        if (uBlkA) { sets.push(['e', uxB, E_ON]); mode = 'on'; }
+        else if (uxA >= 0 && e[uxA] === E_ON) { sets.push(['e', uxB, E_OFF]); mode = 'off'; }
+      }
+      if (sets.length) out.push({ sets, info: { face: sc.f, cell: v, oppCell: u, mode } });
     }
   }
   return out;
@@ -1106,7 +1200,9 @@ export const SLITHER_RULES = [
   { id: 'slitherAdjacent3', tier: 'Beginner', weight: 5, find: findSlitherAdjacent3, label: 'two orthogonally adjacent 3s force three parallel segments and cross out the shared-vertex extensions' },
   { id: 'slitherDiag3', tier: 'Beginner', weight: 6, find: findSlitherDiag3, label: 'two diagonally adjacent 3s force both outer corners on' },
   { id: 'slitherLineIn', tier: 'Beginner', weight: 6, find: findSlitherLineIn, label: 'a segment entering a corner of a square with one spare side (e.g. a 3, or a 2 with one X) forces its other open sides on and blocks the other exit' },
-  { id: 'slitherCorner2', tier: 'Medium', weight: 10, find: findSlitherCorner2, label: 'a 2 at a blocked corner couples its two corner sides (both on or both off), forcing exits at its adjacent corners' },
+  { id: 'slitherCorner2', tier: 'Medium', weight: 10, find: findSlitherCorner2, label: 'a 2 at a blocked corner couples its two corner sides (both on or both off), forcing exits at its adjacent and opposite corners' },
+  { id: 'slither1Exit', tier: 'Medium', weight: 10, find: findSlither1Exit, label: 'a 1 whose only two open sides meet at one corner must send exactly one outside segment from that corner' },
+  { id: 'slither2DiagExit', tier: 'Medium', weight: 11, find: findSlither2DiagExit, label: 'a segment forced into one corner of a 2 forces exactly one outside segment at the diagonally opposite corner' },
   { id: 'slitherStraightCorner', tier: 'Medium', weight: 11, hybridOnly: true, find: findSlitherStraightCorner, label: 'a white circle or Mid-loop dot on a corner of a Slitherlink square contributes exactly one of its two corner sides, forcing the opposite sides' },
   { id: 'slither1LineIn', tier: 'Medium', weight: 12, find: findSlither1LineIn, label: 'a segment forced into a corner of a 1 crosses out its two opposite sides' },
   { id: 'slitherMustVisitCorner', tier: 'Medium', weight: 12, hybridOnly: true, find: findSlitherMustVisitCorner, label: 'a must-visit corner of a Slitherlink square needing one more segment with only one outside exit forces that exit on and crosses out the square’s opposite sides' },
@@ -1136,6 +1232,10 @@ export function describeSlitherChainStep(P, s, { faceName }) {
       return `the segment entering the ${info.n ?? 3} square ${fn} forces its remaining sides`;
     case 'slither1LineIn':
       return `the segment entering the 1 square ${fn} crosses out its opposite sides`;
+    case 'slither1Exit':
+      return `the 1 square ${fn} must send one outside segment from its remaining corner`;
+    case 'slither2DiagExit':
+      return `the segment entering the 2 square ${fn} transfers diagonally to its opposite corner`;
     case 'slitherStraightCorner':
       return `the ${info.clueKind === 'white' ? 'white circle' : 'Mid-loop dot'} on the ${info.n} square ${fn} forces its opposite sides`;
     case 'slitherMustVisitCorner':
@@ -1182,13 +1282,23 @@ export function explainSlitherStep(P, step, helpers) {
           ? `Because corner ${cellName(P, info.cell)} of the 3 square at ${fn} has no exits outside the square, skipping that corner would leave at most two sides — so ${marks}.`
           : `Because corner ${cellName(P, info.cell)} of the 1 square at ${fn} has no exits outside the square, using either corner side would force both (two sides on a 1) — so ${marks}.`,
       };
-    case 'slitherCorner2':
+    case 'slitherCorner2': {
       addFace(faces.focus, info.face);
       if (info.cell !== undefined) { roles.focus.push(info.cell); nudgeRoles.focus.push(info.cell); }
+      if (info.oppCell !== undefined) {
+        roles.focus.push(info.oppCell);
+        nudgeRoles.focus.push(info.oppCell);
+        const on = cellName(P, info.oppCell);
+        return {
+          nudge: `Look at the 2 square at ${fn} near the blocked corner ${cellName(P, info.cell)} and check its opposite corner ${on}.`,
+          text: `Because corner ${cellName(P, info.cell)} of the 2 at ${fn} has no outside exits, opposite corner ${on} also takes 0 or 2 sides of the 2 — so its two outside exits must match (both on or both off): ${marks}.`,
+        };
+      }
       return {
         nudge: `Look at the 2 square at ${fn} near the blocked corner ${cellName(P, info.cell)} and check its two adjacent corners.`,
         text: `Because corner ${cellName(P, info.cell)} of the 2 square at ${fn} has no outside exits, the two sides at that corner are either both on or both off — so its adjacent corners must each send one segment outside the 2: ${marks}.`,
       };
+    }
     case 'slitherAdjacent3':
       addFace(faces.focus, info.face);
       addFace(faces.focus, info.face2);
@@ -1228,6 +1338,31 @@ export function explainSlitherStep(P, step, helpers) {
         nudge: `Look at the segment entering corner ${cellName(P, info.cell)} of the 1 square at ${fn}.`,
         text: `The segment at ${cellName(P, info.cell)} must continue along one of the 1 square's two adjacent sides at ${fn}, using up its single segment — so its two opposite sides are off: ${marks}.`,
       };
+    case 'slither1Exit': {
+      const cn = cellName(P, info.cell);
+      addFace(faces.focus, info.face);
+      roles.focus.push(info.cell);
+      nudgeRoles.focus.push(info.cell);
+      return {
+        nudge: `Look at the 1 square at ${fn} — its only two open sides meet at corner ${cn}.`,
+        text: info.mode === 'on'
+          ? `The 1 at ${fn} must use one of its two open sides at ${cn}, so the loop must leave ${cn} outside the 1 — since the other exit is blocked, ${marks}.`
+          : `The 1 at ${fn} must use one of its two open sides at ${cn}, and a segment already enters ${cn} from outside — so the other outside exit is blocked: ${marks}.`,
+      };
+    }
+    case 'slither2DiagExit': {
+      const cn = cellName(P, info.cell);
+      const on = cellName(P, info.oppCell);
+      addFace(faces.focus, info.face);
+      roles.focus.push(info.cell, info.oppCell);
+      nudgeRoles.focus.push(info.cell, info.oppCell);
+      return {
+        nudge: `Follow the line entering corner ${cn} of the 2 square at ${fn} across to its opposite corner ${on}.`,
+        text: info.mode === 'on'
+          ? `A line enters ${cn} of the 2 at ${fn}, so it uses 1 side at ${cn} and must also use 1 side at opposite corner ${on} — with one outside exit at ${on} blocked, ${marks}.`
+          : `A line enters ${cn} of the 2 at ${fn}, so opposite corner ${on} must also take 1 side of the 2; since one outside exit at ${on} is already drawn, ${marks}.`,
+      };
+    }
     case 'slitherStraightCorner': {
       const cn = cellName(P, info.cell);
       const who = info.clueKind === 'white' ? 'white circle' : 'Mid-loop dot';

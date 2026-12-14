@@ -336,9 +336,17 @@ export class Board {
     }
     if (hint) {
       const targets = hint.targets || {};
+      const hypEdge = hint.hypEdge !== undefined ? hint.hypEdge : -1;
+      const hypVal = hint.hypVal || 0;
       for (const x of hint.chain || []) {
+        if (x === hypEdge && hypVal === E_ON) continue;
         const [x1, y1, x2, y2] = segCoords(x);
         segsHtml += `<line class="chain-seg" stroke-width="${S * 0.10}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+      }
+      if (hypEdge >= 0 && hypVal === E_ON) {
+        const [x1, y1, x2, y2] = segCoords(hypEdge);
+        segsHtml += `<line class="hyp-seg-halo" stroke-width="${S * 0.22}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+        segsHtml += `<line class="hyp-seg" stroke-width="${S * 0.145}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
       }
       for (const x of targets.segOn || []) {
         const [x1, y1, x2, y2] = segCoords(x);
@@ -425,6 +433,12 @@ export class Board {
       for (const i of roles.focus || []) {
         if (VARIANTS_CANONICAL.some((v) => v.active(P) && v.suppressFocusRing && v.suppressFocusRing(P, i))) continue;
         marksTopHtml += `<circle class="hint-focus-ring" cx="${ix(i)}" cy="${iy(i)}" r="${S * 0.32}"/>`;
+      }
+      if (hint.hypEdge >= 0 && hint.hypVal === E_OFF) {
+        const [x1, y1, x2, y2] = segCoords(hint.hypEdge);
+        const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, d = S * 0.125;
+        const path = `M${mx - d} ${my - d}L${mx + d} ${my + d}M${mx - d} ${my + d}L${mx + d} ${my - d}`;
+        marksTopHtml += `<path class="hyp-x-halo" d="${path}"/><path class="hyp-x" d="${path}"/>`;
       }
       for (const x of targets.segOff || []) {
         const [x1, y1, x2, y2] = segCoords(x);

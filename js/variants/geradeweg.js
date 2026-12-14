@@ -687,7 +687,9 @@ export function describeGeradeChainStep(P, s, { cellName, edgeName, joinList }) 
     case 'geradeMustStraight':
       return `Geradeweg ${info.n} at ${loc} cannot turn with two length-${info.n} arms, so it goes straight (${act})`;
     case 'geradeMustTurn':
-      return `Geradeweg ${info.n} at ${loc} cannot fit a straight length-${info.n} run, so it must turn (${act})`;
+      return info.n === 1
+        ? `Geradeweg 1 at ${loc} must turn (${act})`
+        : `Geradeweg ${info.n} at ${loc} cannot fit a straight length-${info.n} segment, so it must turn (${act})`;
     case 'geradeSharedExit':
       return `both straight and corner layouts for Geradeweg ${info.n} at ${loc} require leaving ${(info.dirs || []).map((d) => DIR_WORD[d]).join(' and ')} (${act})`;
     case 'geradePlacements':

@@ -433,7 +433,7 @@ test('difficulty tier assignments match the calibrated rule ladder', () => {
   assert.equal(tier('whiteDeadEndPinch'), 'Medium');
   assert.equal(tier('faceShade'), 'Medium');
   assert.equal(tier('boxStrand'), 'Medium');
-  assert.equal(tier('imagineLocal'), 'Medium');
+  assert.equal(tier('imagineLocal'), 'Hard');
   assert.equal(tier('corridorNoEarlyClose'), 'Hard');
   assert.equal(tier('faceClue'), 'Hard');
   assert.equal(tier('twoEndsJoin'), 'Hard');
@@ -1296,4 +1296,62 @@ test('grayCommonEdge fires when both White and Black force an edge on a gray cir
     'grayCommonEdge must force Right edge ON when both White (horiz) and Black (Right+Down) require it');
   const expG = explainStep(Pg, { rule: 'grayCommonEdge', info: fg[0].info, sets: fg[0].sets });
   assert.ok(expG.text.includes('white or black'));
+});
+
+test('Slitherlink converse rules (slither1Exit, slither2DiagExit, slitherCorner2 opposite) fire soundly and explain cleanly', () => {
+  // 1. slither1Exit: 1 square at (1,1) with Bottom & Left OFF -> remaining open sides meet at NE corner (1,2).
+  //    With Up from (1,2) blocked -> Right from (1,2) forced ON; with Up ON -> Right forced OFF.
+  const P1 = compile({ name: 'sl1x', rows: 4, cols: 4, clues: [], slither: [{ r: 1, c: 1, n: 1 }] });
+  const r1X = RULES.find((r) => r.id === 'slither1Exit');
+  const f4 = (1 * 3 + 1) * 4;
+  const st1a = initialState(P1);
+  st1a.e[P1.faceEdges[f4 + 2]] = E_OFF;
+  st1a.e[P1.faceEdges[f4 + 3]] = E_OFF;
+  const vNE = 1 * 4 + 2;
+  st1a.e[P1.ed[vNE * 4 + 0]] = E_OFF;
+  const h1a = r1X.find(P1, st1a);
+  const eRight = P1.ed[vNE * 4 + 1];
+  assert.ok(h1a.some((h) => h.sets.some(([k, x, v]) => k === 'e' && x === eRight && v === E_ON)), 'slither1Exit draws unblocked exit');
+  assert.ok(explainStep(P1, { rule: 'slither1Exit', info: h1a[0].info, sets: h1a[0].sets }).text.includes('other exit is blocked'));
+
+  const st1b = initialState(P1);
+  st1b.e[P1.faceEdges[f4 + 2]] = E_OFF;
+  st1b.e[P1.faceEdges[f4 + 3]] = E_OFF;
+  st1b.e[P1.ed[vNE * 4 + 0]] = E_ON;
+  const h1b = r1X.find(P1, st1b);
+  assert.ok(h1b.some((h) => h.sets.some(([k, x, v]) => k === 'e' && x === eRight && v === E_OFF)), 'slither1Exit blocks second exit');
+  assert.ok(explainStep(P1, { rule: 'slither1Exit', info: h1b[0].info, sets: h1b[0].sets }).text.includes('already enters'));
+
+  // 2. slither2DiagExit: 2 square at (1,1) with line forced into NW (1,1) (Up ON, Left OFF).
+  //    At opposite corner SE (2,2), Down OFF -> Right forced ON; Down ON -> Right forced OFF.
+  const P2 = compile({ name: 'sl2d', rows: 4, cols: 4, clues: [], slither: [{ r: 1, c: 1, n: 2 }] });
+  const r2D = RULES.find((r) => r.id === 'slither2DiagExit');
+  const vNW = 1 * 4 + 1, vSE = 2 * 4 + 2;
+  const st2a = initialState(P2);
+  st2a.e[P2.ed[vNW * 4 + 0]] = E_ON;
+  st2a.e[P2.ed[vNW * 4 + 3]] = E_OFF;
+  st2a.e[P2.ed[vSE * 4 + 2]] = E_OFF;
+  const h2a = r2D.find(P2, st2a);
+  const seRight = P2.ed[vSE * 4 + 1];
+  assert.ok(h2a.some((h) => h.sets.some(([k, x, v]) => k === 'e' && x === seRight && v === E_ON)), 'slither2DiagExit draws opposite exit');
+  assert.ok(explainStep(P2, { rule: 'slither2DiagExit', info: h2a[0].info, sets: h2a[0].sets }).text.includes('opposite corner'));
+
+  const st2b = initialState(P2);
+  st2b.e[P2.ed[vNW * 4 + 0]] = E_ON;
+  st2b.e[P2.ed[vNW * 4 + 3]] = E_OFF;
+  st2b.e[P2.ed[vSE * 4 + 2]] = E_ON;
+  const h2b = r2D.find(P2, st2b);
+  assert.ok(h2b.some((h) => h.sets.some(([k, x, v]) => k === 'e' && x === seRight && v === E_OFF)), 'slither2DiagExit blocks opposite exit');
+
+  // 3. slitherCorner2 opposite-corner coupling: 2 square at (0,0) (NW blocked by board corner).
+  //    At opposite corner SE (1,1), Down OFF -> Right OFF; Down ON -> Right ON.
+  const P2c = compile({ name: 'sl2c', rows: 4, cols: 4, clues: [], slither: [{ r: 0, c: 0, n: 2 }] });
+  const rC2 = RULES.find((r) => r.id === 'slitherCorner2');
+  const oppV = 1 * 4 + 1;
+  const st2c = initialState(P2c);
+  st2c.e[P2c.ed[oppV * 4 + 2]] = E_OFF;
+  const h2c = rC2.find(P2c, st2c);
+  const oppHit = h2c.find((h) => h.info.oppCell === oppV);
+  assert.ok(oppHit && oppHit.sets.some(([k, x, v]) => k === 'e' && x === P2c.ed[oppV * 4 + 1] && v === E_OFF));
+  assert.ok(explainStep(P2c, { rule: 'slitherCorner2', info: oppHit.info, sets: oppHit.sets }).text.includes('opposite corner'));
 });

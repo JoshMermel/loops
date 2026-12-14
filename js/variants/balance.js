@@ -890,6 +890,10 @@ const balanceRulePhrase = (t, n) => {
   const base = t === 'W' ? 'equal-arm' : 'unequal-arm';
   return n > 0 ? `${base} (sum ${n})` : base;
 };
+const balanceStraightPhrase = (t, n) => {
+  const base = t === 'W' ? 'equal arms' : 'unequal arms';
+  return n > 0 ? `${base} summing to ${n}` : base;
+};
 
 export function describeBalanceChainStep(P, s, { cellName, edgeName, joinList }) {
   const { rule, info, sets } = s;
@@ -911,9 +915,9 @@ export function describeBalanceChainStep(P, s, { cellName, edgeName, joinList })
     case 'balanceBlackSpan':
       return `${balanceLabel('B', info.n)} at ${loc} ${act}`;
     case 'balanceNoPartner':
-      return `${balanceLabel(info.t, info.n)} at ${loc} has no valid partner going ${(info.blockedDirs || []).map((d) => DIR_WORD[d]).join(' or ')} (${act})`;
+      return `${balanceLabel(info.t, info.n)} at ${loc} cannot pair an arm going ${(info.blockedDirs || []).map((d) => DIR_WORD[d]).join(' or ')} with any valid second arm (${act})`;
     case 'balanceMustTurn':
-      return `${balanceLabel(info.t, info.n)} at ${loc} cannot go straight with ${balanceRulePhrase(info.t, info.n)} arms, so it must turn (${act})`;
+      return `${balanceLabel(info.t, info.n)} at ${loc} cannot go straight with ${balanceStraightPhrase(info.t, info.n)}, so it must turn (${act})`;
     case 'balanceArmCap':
       return `${balanceLabel(info.t, info.n)} at ${loc} cannot extend further ${(info.dirs || []).map((d) => DIR_WORD[d]).join(' or ')} (${act})`;
     case 'balanceSharedExit':

@@ -8,7 +8,7 @@ import {
   WHITE, BLACK, GRAY, UNKNOWN, OFF, LOOP, E_UNKNOWN, E_ON, E_OFF,
   initialState, cloneState, isSolved,
 } from './logic.js';
-import { bestImagine, easyContradiction, isFoldedAtomicStep0, MEDIUM_MAX, HARD_MAX } from './imagine.js';
+import { bestImagine, easyContradiction, isFoldedAtomicStep0, LOCAL_MAX, HARD_MAX } from './imagine.js';
 import {
   onCount, availCount, applySets, onComponents, openEndGroups,
   oddOpenEnds, checkerImbalance, chokepointCheck, classifyCutTrap, markUnknownBridges, areaContradiction,
@@ -1667,6 +1667,15 @@ function imagineFiring(f, P = null, st = null) {
           const ex = P.ed[wc * 4 + d];
           if (ex >= 0 && ex !== f.edge && st.e[ex] === E_UNKNOWN) sets.push(['e', ex, E_OFF]);
         }
+      } else if (s0.rule === 'midVertexAxis' && s0.info) {
+        const mc = s0.info.cell;
+        const dirs = s0.info.axis === 0 ? [0, 2] : [1, 3];
+        if (P.ed[mc * 4 + dirs[0]] === f.edge || P.ed[mc * 4 + dirs[1]] === f.edge) {
+          for (const d of dirs) {
+            const ex = P.ed[mc * 4 + d];
+            if (ex >= 0 && ex !== f.edge && st.e[ex] === E_UNKNOWN) sets.push(['e', ex, E_OFF]);
+          }
+        }
       } else if (s0.rule === 'midSymExtend' && s0.sets && s0.sets.length === 1 && s0.sets[0][0] === 'e' && s0.sets[0][2] === E_ON) {
         const partner = s0.sets[0][1];
         if (partner >= 0 && partner !== f.edge && st.e[partner] === E_UNKNOWN) sets.push(['e', partner, E_OFF]);
@@ -1687,6 +1696,7 @@ function imagineFiring(f, P = null, st = null) {
       steps: f.steps,
       broke: f.broke,
       forbid: f.forbid,
+      ...(f.allowMedium ? { allowMedium: true } : {}),
     },
   };
 }
@@ -1777,7 +1787,7 @@ export const RULES = [
   defRule({ id: 'tryEdge', tier: 'Expert', weight: 120, lookahead: true, find: findTryEdge, extra: extraTrial, label: 'trying a segment one way leads to a contradiction' }),
 
   // Unified imagine rules (priced dynamically by cognitive load and slotted into HUMAN_ORDER by cost)
-  defRule({ id: 'imagineLocal', tier: 'Medium', weight: MEDIUM_MAX, virtual: true, costly: true, find: imagineFind, label: 'imagine a segment on or off at a clue or open end: one local step immediately breaks a rule' }),
+  defRule({ id: 'imagineLocal', tier: 'Hard', weight: LOCAL_MAX, virtual: true, costly: true, find: imagineFind, label: 'imagine a segment on or off at a clue or open end: one local step immediately breaks a rule' }),
   defRule({ id: 'imagineTrace', tier: 'Hard', weight: 74, virtual: true, costly: true, find: imagineFind, label: 'imagine a segment on or off and trace one single thread 2–3 steps ahead until something breaks' }),
   defRule({ id: 'imagineChain', tier: 'Expert', weight: 90, virtual: true, costly: true, find: imagineFind, label: 'imagine a segment on or off and follow a long, multi-front, or area-parity chain until something breaks' }),
 ];
@@ -1796,7 +1806,7 @@ export const ruleLabel = (id) => (id === 'unsolved' ? 'none of the current rules
 
 // ------------------------------------------------------------ closure / stepping / rating
 
-const IMAGINE_AFTER = 20; // Beginner + local Medium + faceShade + boxStrand (<= 20) always run before searching imagined chains (min cost 22)
+const IMAGINE_AFTER = 58; // All Beginner, Medium, and direct named Hard rules (<= 58) run before searching imagined chains (min cost 60)
 
 const isHybridBoard = (P) => {
   if (P._isHybrid !== undefined) return P._isHybrid;
@@ -1992,9 +2002,9 @@ export function nextSteps(P, st, bookkeeping = null, without = null, maxWeight =
     if (rule.weight > maxWeight) break;
     if (without && without.includes(rule.id)) continue;
     if (!ruleApplies(rule, P, st)) continue;
-    // Before costly or lookahead rules, search imagine up to the current tier ceiling so cheaper imagine
+    // Before costly or lookahead rules beyond IMAGINE_AFTER, search imagine up to the current tier ceiling so cheaper imagine
     // skips expensive Tarjan/parity scans (while Hard ceiling HARD_MAX+1 skips non-frontier & area scans).
-    if (rule.costly || rule.lookahead) {
+    if ((rule.costly || rule.lookahead) && rule.weight > IMAGINE_AFTER) {
       const cap = Math.min(rule.weight <= HARD_MAX ? HARD_MAX + 1 : Infinity, maxWeight + 1);
       const f = imagined(cap);
       if (f && f.cost < rule.weight) return imagineStep(f, P, st);

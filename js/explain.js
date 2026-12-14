@@ -324,6 +324,7 @@ export function explainStep(P, step, st = null) {
   const roles = { clue: [], area: [], focus: [], problem: [], exit: [], path: [] };
   const nudgeRoles = { clue: [], area: [], focus: [], problem: [], exit: [], path: [] };
   const chain = [];
+  let hyp = null;
   let faces = null;
   let text = '';
   let nudge = '';
@@ -1153,6 +1154,9 @@ export function explainStep(P, step, st = null) {
     case 'imagineTrace':
     case 'imagineChain': {
       const isGray = info.grayCell !== undefined && info.grayCell >= 0;
+      hyp = isGray
+        ? { edge: -1, val: info.hyp, grayCell: info.grayCell }
+        : { edge: info.edge, val: info.hyp, grayCell: -1 };
       const rawSteps = info.steps || [];
       let startStep = 0;
       let hypStr, verdict;
@@ -1226,6 +1230,17 @@ export function explainStep(P, step, st = null) {
             ? `the gray circle at ${cellName(P, wc)} cannot go straight ${axis} (${info.deduce === E_ON ? `draw ${edgeName(P, info.edge)}` : offListStr})`
             : `the white circle at ${cellName(P, wc)} must go ${oppAxis} (${info.deduce === E_ON ? `draw ${edgeName(P, info.edge)}` : offListStr})`;
           startStep = 1;
+        } else if (s0 && s0.rule === 'midVertexAxis' && s0.info && (s0.info.cell === a || s0.info.cell === b)) {
+          const mc = s0.info.cell;
+          const axis = s0.info.axis === 0 ? 'vertically' : 'horizontally';
+          const oppAxis = s0.info.axis === 0 ? 'horizontally' : 'vertically';
+          atomicFolded = true;
+          roles.clue.push(mc);
+          nudgeRoles.clue.push(mc);
+          nudge = `Look at the Mid-loop dot at ${cellName(P, mc)}.`;
+          hypStr = `the Mid-loop dot at ${cellName(P, mc)} runs ${axis}`;
+          verdict = `the Mid-loop dot at ${cellName(P, mc)} must run ${oppAxis} (${info.deduce === E_ON ? `draw ${edgeName(P, info.edge)}` : offListStr})`;
+          startStep = 1;
         } else if (s0 && s0.rule === 'midSymExtend' && info.hyp === E_ON && P.hasMidloop && s0.info && s0.info.midIdx !== undefined) {
           const m = P.midloop[s0.info.midIdx];
           const cols = P.cols;
@@ -1296,7 +1311,7 @@ export function explainStep(P, step, st = null) {
             const farEnd = lastSegs.length === 1
               ? cellName(P, lastSegs[0][0] === lastCell ? lastSegs[0][1] : lastSegs[0][0])
               : cellName(P, lastCell);
-            clauses.push(`the forced channel from ${firstCell} runs to ${farEnd}`);
+            clauses.push(`the forced path from ${firstCell} reaches ${farEnd}`);
           } else {
             for (const stItem of run) clauses.push(describeChainStep(P, stItem));
           }
@@ -1415,5 +1430,5 @@ export function explainStep(P, step, st = null) {
     roles[k] = uniq(roles[k]);
     nudgeRoles[k] = uniq(nudgeRoles[k]);
   }
-  return { rule, tier, weight, text, nudge, roles, nudgeRoles, targets, chain: uniq(chain), faces };
+  return { rule, tier, weight, text, nudge, roles, nudgeRoles, targets, chain: uniq(chain), faces, ...(hyp ? { hyp } : {}) };
 }

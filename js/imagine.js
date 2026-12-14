@@ -71,9 +71,23 @@ export const isFrontierEdge = (P, st, x) => (
   || isDetourEdge(P, x)
 );
 
-export const MEDIUM_MAX = 28; // imagineLocal (22..26) sits in Medium above faceShade (18)
+export const MEDIUM_MAX = 28; // Medium ends at 28 (zero lookahead in Beginner/Medium)
+export const LOCAL_MAX = 63;  // imagineLocal (60..63) sits in Hard after direct named Hard rules (<= 58)
 export const HARD_MAX = 79;   // imagineTrace (70..79) sits in Hard behind named structural/shading rules; imagineChain (>= 80) sits in Expert
 export const AREA_MIN_COST = 74; // minimum possible cost for a simple area/shading contradiction (Hard: 74..78)
+
+// Medium-tier inner rules allowed inside Expert `imagineChain` (never inside Medium `imagineLocal` or Hard `imagineTrace`).
+export const MEDIUM_INNER_RULES = new Set([
+  'whiteBothStraight',
+  'midLengthForce', 'midVertexParity',
+  'castleRayDiff', 'castleTurnPair', 'castleRunBound', 'castleTurnExit',
+  'corralGraySide', 'corralWallCap', 'corralSameLine', 'corralSeparate',
+  'geradeMustStraight', 'geradeMustTurn', 'geradeSharedExit', 'geradePlacements',
+  'shingokiWhiteAxisFit', 'shingokiBlackExitBlock', 'shingokiOvershootCap', 'shingokiBlackReach', 'shingokiPlacements',
+  'balanceNoPartner', 'balanceMustTurn', 'balanceArmCap', 'balanceSharedExit', 'balanceMinSpan', 'balancePlacements',
+  'regionBorderFloor', 'regionMaxSpan', 'regionNoEarlyExit', 'regionBorderCouple',
+  'detourEdgeCount', 'detourTurnParity',
+]);
 
 /** True when an area/topological contradiction is compact & easy for a human to spot (Hard with an atomic/channel hypothetical). */
 function isSimpleAreaBroke(broke) {
@@ -93,6 +107,7 @@ export function isFoldedAtomicStep0(P, edge, step0, grayCell = -1) {
   if (step0.rule === 'blackExtend' && P.ed[step0.info.cell * 4 + step0.info.dir] === edge) return true;
   if (step0.rule === 'blackWall' && P.ed[step0.info.cell * 4 + step0.info.blockedDir] === edge) return true;
   if (step0.rule === 'whiteStraight' && (step0.info.cell === P.edgeA[edge] || step0.info.cell === P.edgeB[edge])) return true;
+  if (step0.rule === 'midVertexAxis' && (step0.info.cell === P.edgeA[edge] || step0.info.cell === P.edgeB[edge])) return true;
   if (step0.rule === 'midSymExtend' && P.hasMidloop && step0.info.midIdx !== undefined) {
     const m = P.midloop[step0.info.midIdx];
     const cols = P.cols;
@@ -158,7 +173,7 @@ export function minImagineCost(nSteps, area, isFrontier) {
   if (!isFrontier) return 84;
   if (area) return AREA_MIN_COST;
   if (nSteps >= 2) return 72;
-  return 22 + 2 * nSteps;
+  return 60 + nSteps;
 }
 
 /**
@@ -307,18 +322,22 @@ export function classifyImagine(P, baseState, edge, steps, broke, area, grayCell
   const contiguous = disjointJumps === 0 && !usesEarlyCloseRule;
   const pureThread = contiguous && tipSwitches === 0;
   const parallelLocal = false; // Disconnected multi-segment pinches belong to dedicated named rules (e.g. blackBothTurnsFail) or Expert!
+  let hasMediumInner = false;
+  for (let i = 0; i < nSteps; i++) {
+    if (MEDIUM_INNER_RULES.has(steps[i].rule)) { hasMediumInner = true; break; }
+  }
 
-  if (!area && !earlyClose && isFrontier && contiguous && nSteps <= 1 && maxDist <= 2) {
-    const cost = 22 + 2 * nSteps + maxDist;
-    return { rule: 'imagineLocal', tier: 'Medium', cost, maxDist, pureThread, isFrontier, mentalSteps };
+  if (!hasMediumInner && !area && !earlyClose && isFrontier && contiguous && nSteps <= 1 && maxDist <= 2) {
+    const cost = 60 + nSteps + maxDist;
+    return { rule: 'imagineLocal', tier: 'Hard', cost, maxDist, pureThread, isFrontier, mentalSteps };
   }
   const areaSimple = area && isSimpleAreaBroke(broke);
-  if (area && areaSimple && isFrontier && contiguous && allChannelOrFolded && clueIds.size <= 1 && mentalSteps <= 1) {
+  if (!hasMediumInner && area && areaSimple && isFrontier && contiguous && allChannelOrFolded && clueIds.size <= 1 && mentalSteps <= 1) {
     const areaLen = broke && broke.area ? broke.area.length : 0;
     const cost = Math.min(HARD_MAX, 74 + 2 * mentalSteps + (areaLen > 6 ? 2 : 0));
     return { rule: 'imagineTrace', tier: 'Hard', cost, maxDist, pureThread, isFrontier, mentalSteps, areaSimple };
   }
-  if (!area && isFrontier && (pureThread || parallelLocal) && clueIds.size <= 1 && mentalSteps <= 2 && maxDist <= 4) {
+  if (!hasMediumInner && !area && isFrontier && (pureThread || parallelLocal) && clueIds.size <= 1 && mentalSteps <= 2 && maxDist <= 4) {
     const cost = Math.min(HARD_MAX, 70 + 2 * Math.max(1, mentalSteps) + Math.min(3, maxDist));
     return { rule: 'imagineTrace', tier: 'Hard', cost, maxDist, pureThread: pureThread || parallelLocal, isFrontier, mentalSteps };
   }
@@ -796,7 +815,7 @@ function runBookkeeping(P, st, seedCells = null, onTouch = null) {
  * When `scope` is provided (dirty cone from hypothesis), only checks cells/circles touched by the
  * hypothesis (sorted in exact board order for bit-for-bit identical rule selection).
  */
-function findEasyStep(P, st, forbid, scope = null) {
+function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
   const { N, numEdges, ed, ed2, nb, step2, edgeA, edgeB } = P;
   const clue = st.clue || P.clue;
   const { cell, e } = st;
@@ -1047,61 +1066,63 @@ function findEasyStep(P, st, forbid, scope = null) {
     }
   }
 
-  // 7. whiteBothStraight
-  for (let wi = 0; wi < whites.length; wi++) {
-    const i = whites[wi];
-    const u = ed[i * 4 + 0], r = ed[i * 4 + 1], dn = ed[i * 4 + 2], l = ed[i * 4 + 3];
-    if ((u < 0 || e[u] !== E_UNKNOWN) && (r < 0 || e[r] !== E_UNKNOWN)
-      && (dn < 0 || e[dn] !== E_UNKNOWN) && (l < 0 || e[l] !== E_UNKNOWN)) continue;
-    const u2 = ed2[i * 4 + 0], r2 = ed2[i * 4 + 1], d2 = ed2[i * 4 + 2], l2 = ed2[i * 4 + 3];
-    if (u2 >= 0 && e[u2] === E_ON && d2 >= 0 && e[d2] === E_ON && r >= 0 && l >= 0) {
-      const sets = [['e', r, E_ON], ['e', l, E_ON]];
-      if (u >= 0) sets.push(['e', u, E_OFF]);
-      if (dn >= 0) sets.push(['e', dn, E_OFF]);
-      const step = tryEmit('whiteBothStraight', sets, { cell: i, axis: 'h' });
-      if (step) return step;
+  if (allowMedium) {
+    // 7. whiteBothStraight
+    for (let wi = 0; wi < whites.length; wi++) {
+      const i = whites[wi];
+      const u = ed[i * 4 + 0], r = ed[i * 4 + 1], dn = ed[i * 4 + 2], l = ed[i * 4 + 3];
+      if ((u < 0 || e[u] !== E_UNKNOWN) && (r < 0 || e[r] !== E_UNKNOWN)
+        && (dn < 0 || e[dn] !== E_UNKNOWN) && (l < 0 || e[l] !== E_UNKNOWN)) continue;
+      const u2 = ed2[i * 4 + 0], r2 = ed2[i * 4 + 1], d2 = ed2[i * 4 + 2], l2 = ed2[i * 4 + 3];
+      if (u2 >= 0 && e[u2] === E_ON && d2 >= 0 && e[d2] === E_ON && r >= 0 && l >= 0) {
+        const sets = [['e', r, E_ON], ['e', l, E_ON]];
+        if (u >= 0) sets.push(['e', u, E_OFF]);
+        if (dn >= 0) sets.push(['e', dn, E_OFF]);
+        const step = tryEmit('whiteBothStraight', sets, { cell: i, axis: 'h' });
+        if (step) return step;
+      }
+      if (r2 >= 0 && e[r2] === E_ON && l2 >= 0 && e[l2] === E_ON && u >= 0 && dn >= 0) {
+        const sets = [['e', u, E_ON], ['e', dn, E_ON]];
+        if (r >= 0) sets.push(['e', r, E_OFF]);
+        if (l >= 0) sets.push(['e', l, E_OFF]);
+        const step = tryEmit('whiteBothStraight', sets, { cell: i, axis: 'v' });
+        if (step) return step;
+      }
     }
-    if (r2 >= 0 && e[r2] === E_ON && l2 >= 0 && e[l2] === E_ON && u >= 0 && dn >= 0) {
-      const sets = [['e', u, E_ON], ['e', dn, E_ON]];
-      if (r >= 0) sets.push(['e', r, E_OFF]);
-      if (l >= 0) sets.push(['e', l, E_OFF]);
-      const step = tryEmit('whiteBothStraight', sets, { cell: i, axis: 'v' });
-      if (step) return step;
-    }
-  }
 
-  // 7b. Mid-loop & Castle Wall medium rules
-  if (P.hasMidloop) {
-    const emitted = findMediumMidloopStep(P, st, tryEmit, scope ? scope.mids : null);
-    if (emitted) return emitted;
-  }
-  if (P.hasCastle) {
-    const emitted = findMediumCastleStep(P, st, tryEmit, scope ? scope.castles : null);
-    if (emitted) return emitted;
-  }
-  if (P.hasCorral) {
-    const emitted = findMediumCorralStep(P, st, tryEmit, scope ? scope.corrals : null);
-    if (emitted) return emitted;
-  }
-  if (P.hasGeradeweg) {
-    const emitted = findMediumGeradeStep(P, st, tryEmit);
-    if (emitted) return emitted;
-  }
-  if (P.hasShingoki) {
-    const emitted = findMediumShingokiStep(P, st, tryEmit);
-    if (emitted) return emitted;
-  }
-  if (P.hasBalance) {
-    const emitted = findMediumBalanceStep(P, st, tryEmit);
-    if (emitted) return emitted;
-  }
-  if (P.hasRegionVisits) {
-    const emitted = findMediumRegionVisitStep(P, st, tryEmit);
-    if (emitted) return emitted;
-  }
-  if (P.hasDetour) {
-    const emitted = findMediumDetourStep(P, st, tryEmit);
-    if (emitted) return emitted;
+    // 7b. Variant Medium rules (enabled only for Expert `imagineChain`)
+    if (P.hasMidloop) {
+      const emitted = findMediumMidloopStep(P, st, tryEmit, scope ? scope.mids : null);
+      if (emitted) return emitted;
+    }
+    if (P.hasCastle) {
+      const emitted = findMediumCastleStep(P, st, tryEmit, scope ? scope.castles : null);
+      if (emitted) return emitted;
+    }
+    if (P.hasCorral) {
+      const emitted = findMediumCorralStep(P, st, tryEmit, scope ? scope.corrals : null);
+      if (emitted) return emitted;
+    }
+    if (P.hasGeradeweg) {
+      const emitted = findMediumGeradeStep(P, st, tryEmit);
+      if (emitted) return emitted;
+    }
+    if (P.hasShingoki) {
+      const emitted = findMediumShingokiStep(P, st, tryEmit);
+      if (emitted) return emitted;
+    }
+    if (P.hasBalance) {
+      const emitted = findMediumBalanceStep(P, st, tryEmit);
+      if (emitted) return emitted;
+    }
+    if (P.hasRegionVisits) {
+      const emitted = findMediumRegionVisitStep(P, st, tryEmit);
+      if (emitted) return emitted;
+    }
+    if (P.hasDetour) {
+      const emitted = findMediumDetourStep(P, st, tryEmit);
+      if (emitted) return emitted;
+    }
   }
 
   // 8. noEarlyClose (skip when no E_ON / LOOP cell has been added in this hypothesis)
@@ -1183,7 +1204,7 @@ function findEasyStep(P, st, forbid, scope = null) {
  * `findEasyStep` and `easyContradiction` stay O(local cone) instead of O(N) per step.
  */
 function runHypothesis(P, baseState, edge, val, {
-  maxSteps = MAX_STEPS, checkArea = false, forbid = null, scoped = true, grayCell = -1,
+  maxSteps = MAX_STEPS, checkArea = false, forbid = null, scoped = true, grayCell = -1, allowMedium = false,
 } = {}) {
   const st = cloneState(baseState);
   if (grayCell >= 0) st.clue[grayCell] = val;
@@ -1349,7 +1370,7 @@ function runHypothesis(P, baseState, edge, val, {
     const touched = [];
     for (let n = 0; n < maxSteps; n++) {
       if (scoped) sortScope();
-      const step = findEasyStep(P, st, forbid, scope);
+      const step = findEasyStep(P, st, forbid, scope, allowMedium);
       if (!step) break;
       if (!applySets(st, step.sets)) return { broke: { kind: 'conflict', step }, area: false, steps, state: st };
       steps.push(step);
@@ -1393,11 +1414,11 @@ function runHypothesis(P, baseState, edge, val, {
  * Prune a successful hypothesis chain by ablation: forbid derived steps from back to front;
  * if the contradiction still occurs without a step, drop it.
  */
-function pruneChain(P, baseState, edge, val, rawSteps, area, costCap, grayCell = -1, rawBroke = null) {
+function pruneChain(P, baseState, edge, val, rawSteps, area, costCap, grayCell = -1, rawBroke = null, allowMedium = false) {
   const isFrontier = grayCell >= 0 || isFrontierEdge(P, baseState, edge);
   if (minImagineCost(0, area, isFrontier) >= costCap) return null;
-  // Early reject: earlyClose/twoLoops contradictions cannot qualify as imagineLocal (cost <= MEDIUM_MAX)
-  if (costCap <= MEDIUM_MAX && rawBroke && (rawBroke.kind === 'earlyClose' || rawBroke.kind === 'twoLoops')) return null;
+  // Early reject: earlyClose/twoLoops contradictions cannot qualify as imagineLocal (cost <= LOCAL_MAX)
+  if (costCap <= LOCAL_MAX + 1 && rawBroke && (rawBroke.kind === 'earlyClose' || rawBroke.kind === 'twoLoops')) return null;
   const forbid = new Set();
   const kept = [];
   let bestLen = rawSteps.length;
@@ -1412,6 +1433,7 @@ function pruneChain(P, baseState, edge, val, rawSteps, area, costCap, grayCell =
       checkArea: area,
       forbid,
       grayCell,
+      allowMedium,
     });
     const rCost = r.broke
       ? classifyImagine(P, baseState, edge, r.steps, r.broke, r.area, grayCell).cost
@@ -1432,6 +1454,7 @@ function pruneChain(P, baseState, edge, val, rawSteps, area, costCap, grayCell =
     checkArea: area,
     forbid,
     grayCell,
+    allowMedium,
   });
   if (!clean.broke) return null;
   const cls = classifyImagine(P, baseState, edge, clean.steps, clean.broke, clean.area, grayCell);
@@ -1620,7 +1643,9 @@ function candidateEdges(P, st, frontierOnly = false) {
  * Optional `costCap`: skip candidates that cannot beat `costCap` (strictly `< costCap`).
  * Optional `stepCache`: reuses frontier pass across `costCap` escalations within the same `nextSteps` call.
  */
-export function bestImagine(P, st, { costCap = Infinity, without = null, stepCache = null } = {}) {
+function bestImagineCore(P, st, {
+  costCap = Infinity, without = null, stepCache = null, allowMedium = false, cacheKey = 'imagineBeg',
+} = {}) {
   const frontierOnly = costCap <= 84;
   const unresolvedGrays = st.hasGray ? P.grays.filter((i) => st.clue[i] === GRAY) : [];
   if (propCellBuf.length < P.N) propCellBuf = new Int8Array(P.N);
@@ -1634,9 +1659,9 @@ export function bestImagine(P, st, { costCap = Infinity, without = null, stepCac
     cycle: false,
   };
 
-  let ic = stepCache && stepCache.imagine ? stepCache.imagine : null;
-  if (!ic) {
-    // Compute exact propagate() fixed point `stBase` once per step:
+  let base = stepCache && stepCache.imagineBase ? stepCache.imagineBase : null;
+  if (!base) {
+    // Compute exact propagate() fixed point `stBase` once per step (shared across Beginner & Medium passes):
     // because propagate() is monotone & idempotent, any trial `st + [x=val]` has the exact same
     // propagated closure as `stBase + [x=val]`, letting us skip already-decided edges in O(1)
     // and ALWAYS use O(local) `seedEdge = x` on undecided edges!
@@ -1651,7 +1676,7 @@ export function bestImagine(P, st, { costCap = Infinity, without = null, stepCac
         if (stProp.cell[i] !== st.cell[i]) { baseFixed = false; break; }
       }
     }
-    ic = {
+    base = {
       baseOk,
       baseFixed,
       baseCell: baseOk ? new Int8Array(stProp.cell) : null,
@@ -1660,6 +1685,13 @@ export function bestImagine(P, st, { costCap = Infinity, without = null, stepCac
       baseHasArea: null,
       corralSnap: baseOk && P.hasCorral ? captureCorralParityBase(P, stProp) : null,
       castleSnap: baseOk && P.hasCastleWalls && !P.hasCorral ? captureCastleParityBase(P, stProp) : null,
+    };
+    if (stepCache) stepCache.imagineBase = base;
+  }
+
+  let ic = stepCache && stepCache[cacheKey] ? stepCache[cacheKey] : null;
+  if (!ic) {
+    ic = {
       edges: [],
       edgeSeen: new Set(),
       changed: [],
@@ -1669,16 +1701,16 @@ export function bestImagine(P, st, { costCap = Infinity, without = null, stepCac
       graysDone: false,
       allDone: false,
     };
-    if (stepCache) stepCache.imagine = ic;
+    if (stepCache) stepCache[cacheKey] = ic;
   }
 
-  const baseOk = ic.baseOk;
-  const baseFixed = ic.baseFixed;
-  const baseCell = ic.baseCell;
-  const baseE = ic.baseE;
-  const baseCycle = ic.baseCycle;
-  const corralSnap = ic.corralSnap;
-  const castleSnap = ic.castleSnap;
+  const baseOk = base.baseOk;
+  const baseFixed = base.baseFixed;
+  const baseCell = base.baseCell;
+  const baseE = base.baseE;
+  const baseCycle = base.baseCycle;
+  const corralSnap = base.corralSnap;
+  const castleSnap = base.castleSnap;
   const propTrial = (x) => {
     if (corralSnap) setCorralParityBase(corralSnap);
     if (castleSnap) setCastleParityBase(castleSnap);
@@ -1717,7 +1749,7 @@ export function bestImagine(P, st, { costCap = Infinity, without = null, stepCac
           ic.changed[slot * 2 + vi] = (!propOk || lastPropChanges > 0) ? 1 : 0;
         }
         if (!propOk) {
-          const r = runHypothesis(P, st, x, val, { maxSteps: MAX_STEPS, checkArea: false });
+          const r = runHypothesis(P, st, x, val, { maxSteps: MAX_STEPS, checkArea: false, allowMedium });
           if (r.broke) {
             ic.easyHits.push({ edge: x, grayCell: -1, hyp: val, rawSteps: r.steps, rawBroke: r.broke, area: false, isFront });
             ic.easyHitSet.add((x << 2) | val);
@@ -1747,7 +1779,7 @@ export function bestImagine(P, st, { costCap = Infinity, without = null, stepCac
         stProp.cycle = st.cycle;
         stProp.clue[gc] = hypColor;
         if (!propagate(P, stProp)) {
-          const r = runHypothesis(P, st, -1, hypColor, { maxSteps: MAX_STEPS, checkArea: false, grayCell: gc });
+          const r = runHypothesis(P, st, -1, hypColor, { maxSteps: MAX_STEPS, checkArea: false, grayCell: gc, allowMedium });
           if (r.broke) {
             ic.easyHits.push({ edge: -1, grayCell: gc, hyp: hypColor, rawSteps: r.steps, rawBroke: r.broke, area: false, isFront: true });
           }
@@ -1780,7 +1812,7 @@ export function bestImagine(P, st, { costCap = Infinity, without = null, stepCac
       const hScore = c.hScore ?? hypScore(c.edge, c.hyp, c.grayCell ?? -1);
       const cap = best ? (hScore > bestHScore ? best.cost + 1 : best.cost) : costCap;
       const gc = c.grayCell ?? -1;
-      const pr = pruneChain(P, st, c.edge, c.hyp, c.rawSteps, c.area, cap, gc, c.rawBroke);
+      const pr = pruneChain(P, st, c.edge, c.hyp, c.rawSteps, c.area, cap, gc, c.rawBroke, allowMedium);
       if (!pr || pr.cost >= costCap) continue;
       if (without && without.includes(pr.rule)) continue;
       accepted++;
@@ -1800,6 +1832,7 @@ export function bestImagine(P, st, { costCap = Infinity, without = null, stepCac
           steps: pr.steps,
           broke: pr.broke,
           forbid: pr.forbid,
+          allowMedium,
         };
       }
     }
@@ -1812,11 +1845,11 @@ export function bestImagine(P, st, { costCap = Infinity, without = null, stepCac
   if (easyChecked < MAX_CAND && effectiveCap > AREA_MIN_COST) {
     const areaHits = [];
     const edges = ic.edges;
-    if (baseOk && ic.baseHasArea === null) {
+    if (baseOk && base.baseHasArea === null) {
       stProp.cell.set(baseCell);
       stProp.e.set(baseE);
       stProp.cycle = baseCycle;
-      ic.baseHasArea = areaContradiction(P, stProp);
+      base.baseHasArea = areaContradiction(P, stProp);
     }
     for (let ei = 0; ei < edges.length; ei++) {
       const x = edges[ei];
@@ -1830,7 +1863,7 @@ export function bestImagine(P, st, { costCap = Infinity, without = null, stepCac
         if (baseFixed && !P.hasCorral && !P.hasSlither && !ic.changed[ei * 2 + vi]) continue;
         let mayHit;
         if (baseOk && bVal !== E_UNKNOWN) {
-          mayHit = bVal !== val || ic.baseHasArea;
+          mayHit = bVal !== val || base.baseHasArea;
         } else {
           stProp.cell.set(baseOk ? baseCell : st.cell);
           stProp.e.set(baseOk ? baseE : st.e);
@@ -1842,7 +1875,7 @@ export function bestImagine(P, st, { costCap = Infinity, without = null, stepCac
           mayHit = !propTrial(x) || areaContradiction(P, stProp);
         }
         if (mayHit) {
-          const r = runHypothesis(P, st, x, val, { maxSteps: AREA_STEPS, checkArea: true });
+          const r = runHypothesis(P, st, x, val, { maxSteps: AREA_STEPS, checkArea: true, allowMedium });
           if (r.broke) {
             areaHits.push({
               edge: x, grayCell: -1, hyp: val, rawSteps: r.steps, rawBroke: r.broke, area: r.area,
@@ -1864,7 +1897,7 @@ export function bestImagine(P, st, { costCap = Infinity, without = null, stepCac
         stProp.cycle = st.cycle;
         stProp.clue[gc] = hypColor;
         if (!propagate(P, stProp) || areaContradiction(P, stProp)) {
-          const r = runHypothesis(P, st, -1, hypColor, { maxSteps: AREA_STEPS, checkArea: true, grayCell: gc });
+          const r = runHypothesis(P, st, -1, hypColor, { maxSteps: AREA_STEPS, checkArea: true, grayCell: gc, allowMedium });
           if (r.broke && r.area) {
             areaHits.push({
               edge: -1, grayCell: gc, hyp: hypColor, rawSteps: r.steps, rawBroke: r.broke, area: true,
@@ -1885,14 +1918,35 @@ export function bestImagine(P, st, { costCap = Infinity, without = null, stepCac
   return best;
 }
 
+/**
+ * Two-phase lookahead search:
+ *   1. Beginner-only pass (`allowMedium: false`) for Medium `imagineLocal` and Hard `imagineTrace`,
+ *      preventing opaque Medium layout rules from hijacking shorter/cleaner Beginner proofs.
+ *   2. Medium-enabled pass (`allowMedium: true`) only when escalating to Expert `imagineChain`
+ *      (`costCap > HARD_MAX + 1`), keeping Expert chains explainable without falling through to `tryEdge`.
+ */
+export function bestImagine(P, st, { costCap = Infinity, without = null, stepCache = null } = {}) {
+  const bestBeg = bestImagineCore(P, st, { costCap, without, stepCache, allowMedium: false, cacheKey: 'imagineBeg' });
+  if (costCap <= HARD_MAX + 1) return bestBeg;
+  const cap2 = bestBeg ? Math.min(costCap, bestBeg.cost) : costCap;
+  if (cap2 <= HARD_MAX + 1) return bestBeg;
+  const bestMed = bestImagineCore(P, st, { costCap: cap2, without, stepCache, allowMedium: true, cacheKey: 'imagineMed' });
+  if (bestMed && (!bestBeg || bestMed.cost < bestBeg.cost)) return bestMed;
+  return bestBeg;
+}
+
 /** Replay a pruned imagine step from `baseState` to produce the exact final state and forced edges (for Hint). */
 export function replayImagine(P, baseState, info) {
   const forbid = new Set(info.forbid || []);
   const grayCell = info.grayCell !== undefined && info.grayCell >= 0 ? info.grayCell : -1;
+  const allowMedium = info.allowMedium !== undefined
+    ? !!info.allowMedium
+    : !!(info.steps && info.steps.some((s) => MEDIUM_INNER_RULES.has(s.rule)));
   return runHypothesis(P, baseState, info.edge ?? -1, info.hyp, {
     maxSteps: (info.steps ? info.steps.length : MAX_STEPS) + 2,
     checkArea: !!info.area,
     forbid,
     grayCell,
+    allowMedium,
   });
 }

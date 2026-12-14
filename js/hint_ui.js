@@ -14,7 +14,7 @@ const ROLE_COLORS = {
 };
 
 export function showHintToast({
-  el, clearTimer, meta, text, extraLine, usedRoles, P, faceLabels = null, clueLabel = null, hasChain = false, lineLegend = null,
+  el, clearTimer, meta, text, extraLine, usedRoles, P, faceLabels = null, clueLabel = null, hasChain = false, lineLegend = null, toggleButton = null,
 }) {
   clearTimer();
   el.className = 'toast hint below';
@@ -29,11 +29,27 @@ export function showHintToast({
   body.textContent = text;
   el.append(body);
 
-  if (extraLine) {
-    const more = document.createElement('div');
-    more.className = 'hint-more';
-    more.textContent = extraLine;
-    el.append(more);
+  if (extraLine || toggleButton) {
+    const row = document.createElement('div');
+    row.className = 'hint-more-row';
+    if (extraLine) {
+      const more = document.createElement('span');
+      more.className = 'hint-more';
+      more.textContent = extraLine;
+      row.append(more);
+    }
+    if (toggleButton) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'hint-toggle';
+      btn.textContent = toggleButton.label;
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleButton.onClick();
+      });
+      row.append(btn);
+    }
+    el.append(row);
   }
 
   const roleLabel = (r) => (r === 'clue' && clueLabel ? clueLabel : (r === 'clue' && P && P.clues.length ? 'the circle' : (ROLES[r] || r)));
@@ -71,15 +87,56 @@ export function showHintToast({
 export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast }) {
   const item = h.hints[h.index];
   const full = h.stage >= 2;
-  const roles = full ? item.roles : item.nudgeRoles;
+  const hasCounterfactual = Boolean(full && item.hyp && (
+    (item.chain && item.chain.length)
+    || (item.roles.problem && item.roles.problem.length)
+    || (item.roles.area && item.roles.area.length)
+    || (item.faces && item.faces.problem && item.faces.problem.length)
+  ));
+  const showHyp = hasCounterfactual && Boolean(h.showContradiction);
+
+  let roles;
+  if (!full) {
+    roles = item.nudgeRoles;
+  } else if (hasCounterfactual && !showHyp) {
+    // Move-only view: keep clean clue/focus/exit highlights, hide counterfactual problem/area/path clutter
+    roles = { ...item.roles, problem: [], area: [], path: [] };
+  } else {
+    roles = item.roles;
+  }
+
   const nudgeFaceFocus = item.faces ? (item.faces.nudgeFocus || item.faces.focus || []) : [];
   const nudgeFaces = item.faces && ((item.faces.clue && item.faces.clue.length) || nudgeFaceFocus.length)
     ? { in: [], out: [], clue: item.faces.clue || [], focus: nudgeFaceFocus }
     : null;
-  const activeFaces = full ? item.faces : nudgeFaces;
-  board.render(marks, analyse(), full
-    ? { roles, targets: item.targets, chain: item.chain, faces: activeFaces }
-    : { roles, faces: activeFaces });
+  let activeFaces;
+  if (!full) {
+    activeFaces = nudgeFaces;
+  } else if (hasCounterfactual && !showHyp && item.faces) {
+    activeFaces = { ...item.faces, problem: [] };
+  } else {
+    activeFaces = item.faces;
+  }
+
+  const boardHint = !full
+    ? { roles, faces: activeFaces }
+    : showHyp
+      ? {
+          roles,
+          targets: {},
+          chain: item.chain,
+          hypEdge: item.hyp.edge,
+          hypVal: item.hyp.val,
+          faces: activeFaces,
+        }
+      : {
+          roles,
+          targets: item.targets,
+          chain: hasCounterfactual ? [] : item.chain,
+          faces: activeFaces,
+        };
+  board.render(marks, analyse(), boardHint);
+
   const usedRoles = Object.keys(roles).filter((k) => roles[k].length > 0);
   if (activeFaces) {
     if (activeFaces.focus && activeFaces.focus.length && !usedRoles.includes('focus')) usedRoles.push('focus');
@@ -87,16 +144,16 @@ export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast 
     if (activeFaces.problem && activeFaces.problem.length && !usedRoles.includes('problem')) usedRoles.push('problem');
   }
   const clueLabel = hintClueLabel(P, h.rule, roles, activeFaces);
-  const hasTargetIn = Boolean(item.targets && item.targets.faceIn && item.targets.faceIn.length);
-  const hasTargetOut = Boolean(item.targets && item.targets.faceOut && item.targets.faceOut.length);
-  const hasFaceIn = Boolean((item.faces && item.faces.in && item.faces.in.length) || hasTargetIn);
-  const hasFaceOut = Boolean((item.faces && item.faces.out && item.faces.out.length) || hasTargetOut);
+  const hasTargetIn = Boolean(!showHyp && item.targets && item.targets.faceIn && item.targets.faceIn.length);
+  const hasTargetOut = Boolean(!showHyp && item.targets && item.targets.faceOut && item.targets.faceOut.length);
+  const hasFaceIn = Boolean((activeFaces && activeFaces.in && activeFaces.in.length) || hasTargetIn);
+  const hasFaceOut = Boolean((activeFaces && activeFaces.out && activeFaces.out.length) || hasTargetOut);
   const faceLabels = full && (hasFaceIn || hasFaceOut)
     ? {
         hasIn: hasFaceIn,
         hasOut: hasFaceOut,
-        inLabel: (item.faces && !item.faces.anchored && !hasTargetIn && !hasTargetOut) ? 'Side A' : 'Inside',
-        outLabel: (item.faces && !item.faces.anchored && !hasTargetIn && !hasTargetOut) ? 'Side B' : 'Outside',
+        inLabel: (activeFaces && !activeFaces.anchored && !hasTargetIn && !hasTargetOut) ? 'Side A' : 'Inside',
+        outLabel: (activeFaces && !activeFaces.anchored && !hasTargetIn && !hasTargetOut) ? 'Side B' : 'Outside',
       }
     : null;
   const count = h.hints.length > 1 ? ` · ${h.index + 1}/${h.hints.length}` : '';
@@ -110,13 +167,22 @@ export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast 
   const more = h.hints.length > 1
     ? `Move: ${move}. Press Hint again for another firing of ${h.rule}.`
     : `Move: ${move}.`;
-  const hasChain = Boolean(item.chain && item.chain.length);
-  const lineLegend = hasChain
+  const showingChain = Boolean(boardHint.chain && boardHint.chain.length);
+  const lineLegend = showingChain
     ? {
         chain: true,
-        segOn: Boolean(item.targets && item.targets.segOn && item.targets.segOn.length),
-        segOff: Boolean(item.targets && item.targets.segOff && item.targets.segOff.length),
+        segOn: Boolean(!showHyp && item.targets && item.targets.segOn && item.targets.segOn.length),
+        segOff: Boolean(!showHyp && item.targets && item.targets.segOff && item.targets.segOff.length),
       }
     : null;
-  showToast(meta, item.text, more, usedRoles, faceLabels, clueLabel, lineLegend);
+  const toggleButton = hasCounterfactual
+    ? {
+        label: showHyp ? 'Show move' : 'Show contradiction',
+        onClick: () => {
+          h.showContradiction = !h.showContradiction;
+          renderActiveHint({ P, marks, hint: h, analyse, board, showToast });
+        },
+      }
+    : null;
+  showToast(meta, item.text, more, usedRoles, faceLabels, clueLabel, lineLegend, toggleButton);
 }

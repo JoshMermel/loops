@@ -221,6 +221,7 @@ export function advanceHint(current, computeFn, { full = false } = {}) {
       ...current,
       index: (current.index + 1) % current.hints.length,
       stage: full ? 2 : 1,
+      showContradiction: false,
       visible: true,
     };
   }
