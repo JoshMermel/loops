@@ -1,0 +1,165 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { compile, solve, parseCsv, isSolved, decodeSolution } from '../js/logic.js';
+import { rate } from '../js/rating.js';
+import {
+  BUILDER_DEFAULTS,
+  MAX_BUILDER_DIM,
+  sizeCapsFor,
+  normalizeRecipe,
+  validateRecipe,
+  activeElementsOf,
+  describeRecipe,
+  generateCustomPuzzle,
+} from '../js/gen/custom.js';
+import { runGenTask } from '../js/genworker.js';
+import { makeGenRunner } from '../js/genrunner.js';
+
+test('normalizeRecipe enforces mutual exclusions, large-board caps, and bounds', () => {
+  const r1 = normalizeRecipe({ rows: 10, cols: 2, regions: 'detour', symmetry: 'rot180', swiss: true, castle: 'mixed', fullBoard: false });
+  assert.equal(r1.rows, 10);
+  assert.equal(r1.cols, 5);
+  assert.equal(r1.fullBoard, true, 'Regions lock fullBoard ON');
+  assert.equal(r1.symmetry, 'none', 'Regions disable symmetry');
+  assert.equal(r1.swiss, false, 'Regions disable swiss');
+  assert.equal(r1.castle, 'none', 'Regions disable castle');
+
+  const rBig = normalizeRecipe({ rows: 99, cols: 16, regions: 'detour', fullBoard: true, targetTier: 'Expert' });
+  assert.equal(rBig.rows, MAX_BUILDER_DIM);
+  assert.equal(rBig.cols, 16);
+  assert.equal(rBig.regions, 'none', 'Large boards disable regions');
+  assert.equal(rBig.fullBoard, false, 'Large boards disable fullBoard');
+  assert.equal(rBig.targetTier, 'Medium', 'Boards > 16x16 cap difficulty to Medium');
+
+  const rLarge = normalizeRecipe({ rows: 14, cols: 14, targetTier: 'Expert', fullBoard: true });
+  assert.equal(rLarge.targetTier, 'Hard', 'Boards 13..16 cap difficulty to Hard');
+  assert.equal(rLarge.fullBoard, false);
+  assert.deepEqual(sizeCapsFor(12, 12), { isLarge: false, isHuge: false, maxTier: 'Expert' });
+  assert.deepEqual(sizeCapsFor(16, 16), { isLarge: true, isHuge: false, maxTier: 'Hard' });
+  assert.deepEqual(sizeCapsFor(20, 20), { isLarge: true, isHuge: true, maxTier: 'Medium' });
+
+  const r2 = normalizeRecipe({ rows: 6, cols: 8, symmetry: 'transpose' });
+  assert.equal(r2.symmetry, 'rot180', 'Diagonal symmetry falls back to rot180 on non-square board');
+
+  const r3 = normalizeRecipe({ castle: 'white', swiss: true });
+  assert.equal(r3.swiss, false, 'Castle Wall disables swiss');
+
+  const r4 = normalizeRecipe({ circle: 'masyu', circleSub: 'unnumbered', circleMix: 0.99 });
+  assert.equal(r4.circleSub, 'wb', 'Invalid circleSub falls back to first valid sub');
+  assert.equal(r4.circleMix, 0.85, 'circleMix clamped to 0.85');
+});
+
+test('validateRecipe rejects empty recipes and odd full-board grids', () => {
+  const emptyErr = validateRecipe({ circle: 'none', midloop: false, slither: false });
+  assert.ok(emptyErr && emptyErr.length > 0);
+
+  const oddFullErr = validateRecipe({ rows: 7, cols: 7, circle: 'masyu', fullBoard: true });
+  assert.ok(oddFullErr && oddFullErr.includes('even'));
+
+  assert.equal(validateRecipe(BUILDER_DEFAULTS), null);
+});
+
+test('activeElementsOf and describeRecipe summarize recipes cleanly', () => {
+  const rec = { rows: 7, cols: 7, circle: 'shingoki', slither: true, symmetry: 'any' };
+  assert.deepEqual(activeElementsOf(normalizeRecipe(rec)), ['shingoki', 'slither']);
+  const desc = describeRecipe(rec);
+  assert.match(desc, /7×7/);
+  assert.match(desc, /Shingoki/);
+  assert.match(desc, /Slitherlink/);
+  assert.match(desc, /Symmetric/);
+});
+
+test('generateCustomPuzzle produces unique rated puzzles for novel multi-element combos', () => {
+  const combos = [
+    { rows: 7, cols: 7, circle: 'shingoki', slither: true, targetTier: 'Medium', budgetMs: 5000 },
+    { rows: 7, cols: 7, circle: 'geradeweg', corral: 'in', targetTier: 'Any', budgetMs: 5000 },
+    { rows: 6, cols: 6, circle: 'masyu', regions: 'detour', targetTier: 'Any', budgetMs: 5000 },
+    { rows: 7, cols: 7, circle: 'none', slither: true, myopia: 'ties', targetTier: 'Any', budgetMs: 5000 },
+    { rows: 6, cols: 6, circle: 'none', fullBoard: true, givens: 'both', symmetry: 'any', targetTier: 'Any', budgetMs: 5000 },
+    { rows: 6, cols: 6, circle: 'geradeweg', swiss: true, symmetry: 'rot180', targetTier: 'Any', budgetMs: 5000 },
+    { rows: 7, cols: 7, circle: 'geradeweg', castle: 'mixed', symmetry: 'transpose', targetTier: 'Any', budgetMs: 5000 },
+  ];
+  for (let i = 0; i < combos.length; i++) {
+    const res = generateCustomPuzzle(combos[i], { seed: 2026 + i * 19 });
+    assert.equal(res.error, null);
+    assert.ok(res.puzzle, `combo #${i} should generate a puzzle`);
+    const ex = solve(res.puzzle, { limit: 2, maxNodes: 200000 });
+    assert.equal(ex.exceeded, false);
+    assert.equal(ex.count, 1, `combo #${i} must have a unique solution`);
+    const rt = rate(res.puzzle);
+    assert.equal(rt.tier, res.puzzle.tier, `combo #${i} stored tier matches live rate()`);
+  }
+});
+
+test('runGenTask round-trips generated puzzles cleanly through CSV', () => {
+  const res = runGenTask({
+    recipe: { rows: 7, cols: 7, circle: 'masyu', midloop: true, targetTier: 'Any', budgetMs: 4000 },
+    seed: 777,
+  });
+  assert.equal(res.error, null);
+  assert.ok(res.csv);
+  const parsed = parseCsv(res.csv);
+  assert.equal(parsed.length, 1);
+  const P = compile(parsed[0]);
+  assert.equal(P.tier, res.tier);
+  assert.ok(P.clues.length > 0 && P.midloop.length > 0);
+  const sol = decodeSolution(P, P.solution);
+  assert.equal(isSolved(P, sol.e), true);
+  assert.equal(solve(P, { limit: 2, maxNodes: 100000 }).count, 1);
+});
+
+test('makeGenRunner streams progress, supports cancellation, and falls back when worker fails', async () => {
+  // 1. Worker progress + completion
+  const listeners = [];
+  let terminated = 0;
+  const fakeWorker = {
+    postMessage(msg) {
+      queueMicrotask(() => {
+        this.onmessage?.({ data: { id: msg.id, type: 'progress', progress: { attempt: 2, bestTier: 'Hard', elapsedMs: 120 } } });
+        this.onmessage?.({ data: { id: msg.id, type: 'done', result: { csv: 'ok', exact: true, tier: 'Hard' } } });
+      });
+    },
+    terminate() { terminated++; },
+  };
+  const runner = makeGenRunner({ createWorker: () => fakeWorker, runHere: () => { throw new Error('unused'); } });
+  const gotProgress = [];
+  const res = await new Promise((resolve, reject) => {
+    runner.run({ recipe: BUILDER_DEFAULTS }, {
+      onProgress: (p) => gotProgress.push(p),
+      done: (err, r) => (err ? reject(err) : resolve(r)),
+    });
+  });
+  assert.equal(gotProgress.length, 1);
+  assert.equal(gotProgress[0].bestTier, 'Hard');
+  assert.equal(res.tier, 'Hard');
+
+  // 2. Cancel terminates worker and suppresses callback
+  let callbackCalled = false;
+  const slowWorker = {
+    postMessage() {},
+    terminate() { terminated++; },
+  };
+  const cancelRunner = makeGenRunner({ createWorker: () => slowWorker, runHere: () => ({}) });
+  cancelRunner.run({ recipe: BUILDER_DEFAULTS }, { done: () => { callbackCalled = true; } });
+  assert.equal(cancelRunner.busy, true);
+  cancelRunner.cancel();
+  assert.equal(cancelRunner.busy, false);
+  assert.equal(terminated, 1);
+  assert.equal(callbackCalled, false);
+
+  // 3. Fallback to runHere when createWorker throws
+  const fbRunner = makeGenRunner({
+    createWorker: () => { throw new Error('no worker'); },
+    runHere: (_task, onP) => { onP?.({ attempt: 1, bestTier: null, elapsedMs: 5 }); return { exact: true, tier: 'Medium' }; },
+  });
+  const fbProgress = [];
+  const fbRes = await new Promise((resolve, reject) => {
+    fbRunner.run({ recipe: BUILDER_DEFAULTS }, {
+      onProgress: (p) => fbProgress.push(p),
+      done: (err, r) => (err ? reject(err) : resolve(r)),
+    });
+  });
+  assert.equal(fbProgress.length, 1);
+  assert.equal(fbRes.tier, 'Medium');
+  assert.equal(listeners.length, 0);
+});

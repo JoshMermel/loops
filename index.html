@@ -61,6 +61,11 @@
 
     <div class="infobar">
       <div id="puz-info" class="puz-info"></div>
+      <div id="custom-actions" class="custom-actions" hidden>
+        <button id="custom-another-btn" type="button" class="custom-act-btn">+ Another</button>
+        <button id="custom-recipe-btn" type="button" class="custom-act-btn">Recipe</button>
+        <button id="custom-delete-btn" type="button" class="custom-act-btn custom-act-btn--del" title="Delete this custom puzzle">Delete</button>
+      </div>
       <div id="status" class="status" role="status" aria-live="polite"></div>
     </div>
 
@@ -80,6 +85,7 @@
     <div class="board-wrap">
       <div id="board" role="region" aria-label="Puzzle board"></div>
     </div>
+    <div id="hint-box" class="toast hint below" role="status" hidden></div>
     <div id="toast" class="toast" role="status" hidden></div>
   </div>
 
@@ -113,6 +119,17 @@
         <div id="browse-jumps" class="browse-jumps" hidden></div>
         <div id="browse-grid" class="browse-grid"></div>
       </div>
+    </div>
+  </div>
+
+  <div id="builder-modal" class="modal-overlay modal-hidden" role="dialog" aria-modal="true" aria-hidden="true" inert aria-labelledby="builder-modal-title">
+    <div class="modal-box modal-box--wide bld-box">
+      <div class="modal-header">
+        <h2 id="builder-modal-title">Puzzle Builder</h2>
+        <button data-close aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body bld-body" id="builder-body"></div>
+      <div class="bld-footer" id="builder-footer"></div>
     </div>
   </div>
 

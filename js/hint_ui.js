@@ -11,6 +11,8 @@ const ROLE_COLORS = {
   path: 'var(--hint-path)',
   faceIn: 'var(--face-in)',
   faceOut: 'var(--face-out)',
+  sideA: 'var(--hint-side-a)',
+  sideB: 'var(--hint-side-b)',
 };
 
 export function showHintToast({
@@ -69,8 +71,10 @@ export function showHintToast({
     if (lineLegend && lineLegend.segOff) legendItems.push(['var(--color-error)', 'cross out', 'cross']);
   }
   if (faceLabels) {
-    if (faceLabels.hasIn) legendItems.push([ROLE_COLORS.faceIn, faceLabels.inLabel, 'faceIn']);
-    if (faceLabels.hasOut) legendItems.push([ROLE_COLORS.faceOut, faceLabels.outLabel, 'faceOut']);
+    const inColor = faceLabels.relative ? ROLE_COLORS.sideA : ROLE_COLORS.faceIn;
+    const outColor = faceLabels.relative ? ROLE_COLORS.sideB : ROLE_COLORS.faceOut;
+    if (faceLabels.hasIn) legendItems.push([inColor, faceLabels.inLabel, faceLabels.relative ? 'sideA' : 'faceIn']);
+    if (faceLabels.hasOut) legendItems.push([outColor, faceLabels.outLabel, faceLabels.relative ? 'sideB' : 'faceOut']);
   }
   if (legendItems.length) {
     const leg = document.createElement('div');
@@ -84,6 +88,8 @@ export function showHintToast({
       else if (roleKey === 'cross') { chip.className = 'chip chip--cross'; chip.textContent = '✕'; }
       else if (roleKey === 'checkerLight') chip.className = 'chip chip--checker-light';
       else if (roleKey === 'checkerDark') chip.className = 'chip chip--checker-dark';
+      else if (roleKey === 'sideA') chip.className = 'chip chip--side-a';
+      else if (roleKey === 'sideB') chip.className = 'chip chip--side-b';
       else { chip.className = 'chip'; chip.style.setProperty('--chip-bg', bg); }
       item.append(chip, lbl);
       leg.append(item);
@@ -161,12 +167,14 @@ export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast 
   const hasTargetOut = Boolean(!showHyp && item.targets && item.targets.faceOut && item.targets.faceOut.length);
   const hasFaceIn = Boolean((activeFaces && activeFaces.in && activeFaces.in.length) || hasTargetIn);
   const hasFaceOut = Boolean((activeFaces && activeFaces.out && activeFaces.out.length) || hasTargetOut);
+  const relativeSides = Boolean(activeFaces && !activeFaces.anchored && !hasTargetIn && !hasTargetOut);
   const faceLabels = full && (hasFaceIn || hasFaceOut)
     ? {
         hasIn: hasFaceIn,
         hasOut: hasFaceOut,
-        inLabel: (activeFaces && !activeFaces.anchored && !hasTargetIn && !hasTargetOut) ? 'Side A' : 'Inside',
-        outLabel: (activeFaces && !activeFaces.anchored && !hasTargetIn && !hasTargetOut) ? 'Side B' : 'Outside',
+        relative: relativeSides,
+        inLabel: relativeSides ? 'Side A' : 'Inside',
+        outLabel: relativeSides ? 'Side B' : 'Outside',
       }
     : null;
   const count = h.hints.length > 1 ? ` · ${h.index + 1}/${h.hints.length}` : '';

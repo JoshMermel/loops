@@ -248,8 +248,21 @@ export class Board {
             }
           }
         };
-        emitHintFaces(hint.faces.in, 'hint-face-in');
-        emitHintFaces(hint.faces.out, 'hint-face-out');
+        const hasFaceTargets = Boolean(hint.targets && ((hint.targets.faceIn && hint.targets.faceIn.length) || (hint.targets.faceOut && hint.targets.faceOut.length)));
+        const relativeSides = !hint.faces.anchored && !hasFaceTargets;
+        emitHintFaces(hint.faces.in, relativeSides ? 'hint-face-a' : 'hint-face-in');
+        emitHintFaces(hint.faces.out, relativeSides ? 'hint-face-b' : 'hint-face-out');
+        if (relativeSides) {
+          const emitSideTags = (list, tag, cls) => {
+            for (const f of list || []) {
+              if ((faceExt && faceExt[f]) || (faceHoleId && faceHoleId[f] >= 0)) continue;
+              const r = (f / fc) | 0, c = f % fc;
+              hintUnderHtml += `<text class="hint-side-tag ${cls}" x="${vx(c) + 6}" y="${vy(r) + 13}">${tag}</text>`;
+            }
+          };
+          emitSideTags(hint.faces.in, 'A', 'hint-side-tag-a');
+          emitSideTags(hint.faces.out, 'B', 'hint-side-tag-b');
+        }
         emitHintFaces(hint.faces.clue, 'hint-clue');
         emitHintFaces(hint.faces.focus, 'hint-focus');
         emitHintFaces(hint.faces.problem, 'hint-problem');

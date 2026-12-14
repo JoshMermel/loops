@@ -1,0 +1,1052 @@
+// Composable custom puzzle generator for the interactive Puzzle Builder GUI.
+// Pure ES module (browser Web Worker & Node compatible, zero Node imports).
+import {
+  compile, solve, initialState, encodeSolution, isSolved,
+  E_ON, E_OFF,
+} from '../logic.js';
+import { TIERS, rate } from '../rating.js';
+import {
+  makeRng, shuffle, randomLoop, randomSymmetricLoop, randomShapedLoop,
+  sampleSymmetricFullLoop, tightLoop, swissCheeseVoids,
+  BEGINNER_UPTO, MEDIUM_UPTO,
+  allowedClues, allowedSlither, allowedMidloop,
+  clueOrbitKeys, faceOrbitKeys, symEdgeMapFor,
+  checkHybridNecessity, checkFullPoolSolvable,
+  pruneRulePass, pruneExactWithRollback, verifyUniqueSolution,
+  attachPuzzleMeta, orderUnitsByMix,
+} from './core.js';
+import { extractCastleTilesFromLoop, sampleCastleHybridTiles, hasInvalidCastleTile } from './castlewall.js';
+import { allowedCorral } from './corral.js';
+import { allowedMyopia } from './myopia.js';
+import { allowedGeradeweg } from './geradeweg.js';
+import { allowedShingoki } from './shingoki.js';
+import { allowedBalance } from './balance.js';
+import {
+  extractCycleOrder, randomOrganicRegions, randomEntryExitPartition,
+  buildRegionVisitsClues, buildDetourClues,
+} from './regions.js';
+import { generatePuzzle } from '../generator.js';
+
+export const BUILDER_DEFAULTS = {
+  rows: 8,
+  cols: 8,
+  targetTier: 'Medium', // 'Any' | 'Beginner' | 'Medium' | 'Hard' | 'Expert'
+  circle: 'masyu',      // 'none' | 'masyu' | 'geradeweg' | 'shingoki' | 'balance'
+  circleSub: 'wb',      // masyu: wb|gray|allgray|white|black; shingoki: wb|white|black; balance: wb|unnumbered|white|black
+  circleMix: 0.5,       // Black fraction (0.15..0.85) when circleSub === 'wb'
+  midloop: false,
+  slither: false,
+  corral: 'none',       // 'none' | 'in' | 'out' | 'inout' | 'gray'
+  castle: 'none',       // 'none' | 'mixed' | 'gray' | 'white' | 'black'
+  uchisoto: false,
+  myopia: 'none',       // 'none' | 'standard' | 'ties'
+  regions: 'none',      // 'none' | 'entry-exit' | 'double-back' | 'detour'
+  fullBoard: false,
+  givens: 'none',       // 'none' | 'both' | 'segments' | 'crosses'
+  symmetry: 'none',     // 'none' | 'any' | 'rot180' | 'mirror' | 'transpose'
+  swiss: false,
+  weights: {},          // { [elemKey]: 1..5 }
+  budgetMs: 10000,
+};
+
+export const ELEMENT_LABELS = {
+  masyu: 'Masyu',
+  geradeweg: 'Geradeweg',
+  shingoki: 'Shingoki',
+  balance: 'Balance Loop',
+  midloop: 'Mid-loop',
+  slither: 'Slitherlink',
+  corral: 'Corral',
+  castle: 'Castle Wall',
+  uchisoto: 'Uchisoto',
+  myopia: 'Myopia',
+  'entry-exit': 'Entry-Exit',
+  'double-back': 'Double Back',
+  detour: 'Detour',
+  givens: 'Pre-filled marks',
+};
+
+const VALID_CIRCLE_SUBS = {
+  masyu: ['wb', 'gray', 'allgray', 'white', 'black'],
+  geradeweg: ['default'],
+  shingoki: ['wb', 'white', 'black'],
+  balance: ['wb', 'unnumbered', 'white', 'black'],
+};
+
+export const MAX_BUILDER_DIM = 20;
+
+/** Size-tier complexity limits: `{ isLarge, isHuge, maxTier }`. */
+export function sizeCapsFor(rows, cols) {
+  const isHuge = rows > 16 || cols > 16 || rows * cols > 256;
+  const isLarge = isHuge || rows > 12 || cols > 12 || rows * cols > 144;
+  return {
+    isLarge,
+    isHuge,
+    maxTier: isHuge ? 'Medium' : isLarge ? 'Hard' : 'Expert',
+  };
+}
+
+/** Normalize & enforce structural compatibility on a builder recipe. */
+export function normalizeRecipe(raw = {}) {
+  const r = { ...BUILDER_DEFAULTS, ...raw };
+  r.rows = Math.max(5, Math.min(MAX_BUILDER_DIM, Math.trunc(Number(r.rows) || 8)));
+  r.cols = Math.max(5, Math.min(MAX_BUILDER_DIM, Math.trunc(Number(r.cols) || 8)));
+  if (!['Any', 'Beginner', 'Medium', 'Hard', 'Expert'].includes(r.targetTier)) r.targetTier = 'Medium';
+  if (!['none', 'masyu', 'geradeweg', 'shingoki', 'balance'].includes(r.circle)) r.circle = 'none';
+  if (r.circle !== 'none') {
+    const allowed = VALID_CIRCLE_SUBS[r.circle];
+    if (!allowed.includes(r.circleSub)) r.circleSub = allowed[0];
+  } else {
+    r.circleSub = 'wb';
+  }
+  r.circleMix = Math.max(0.15, Math.min(0.85, Number(r.circleMix ?? 0.5)));
+  r.midloop = Boolean(r.midloop);
+  r.slither = Boolean(r.slither);
+  if (!['none', 'in', 'out', 'inout', 'gray'].includes(r.corral)) r.corral = 'none';
+  if (!['none', 'mixed', 'gray', 'white', 'black'].includes(r.castle)) r.castle = 'none';
+  r.uchisoto = Boolean(r.uchisoto);
+  if (!['none', 'standard', 'ties'].includes(r.myopia)) r.myopia = 'none';
+  if (!['none', 'entry-exit', 'double-back', 'detour'].includes(r.regions)) r.regions = 'none';
+  if (!['none', 'both', 'segments', 'crosses'].includes(r.givens)) r.givens = 'none';
+  if (!['none', 'any', 'rot180', 'mirror', 'transpose'].includes(r.symmetry)) r.symmetry = 'none';
+  r.fullBoard = Boolean(r.fullBoard);
+  r.swiss = Boolean(r.swiss);
+  r.budgetMs = Math.max(2000, Math.min(30000, Math.trunc(Number(r.budgetMs) || 10000)));
+  r.weights = (raw.weights && typeof raw.weights === 'object') ? { ...raw.weights } : {};
+
+  // Structural compatibility constraints
+  const caps = sizeCapsFor(r.rows, r.cols);
+  if (caps.isLarge) {
+    r.regions = 'none';
+    r.fullBoard = false;
+    if (r.targetTier !== 'Any' && TIERS.indexOf(r.targetTier) > TIERS.indexOf(caps.maxTier)) {
+      r.targetTier = caps.maxTier;
+    }
+  }
+  if (r.regions !== 'none') {
+    r.fullBoard = true;
+    r.symmetry = 'none';
+    r.swiss = false;
+    r.castle = 'none';
+  }
+  if (r.castle !== 'none') {
+    r.swiss = false;
+  }
+  if (r.symmetry === 'transpose' && r.rows !== r.cols) {
+    r.symmetry = 'rot180';
+  }
+  return r;
+}
+
+/** Ordered list of active element keys in a normalized recipe. */
+export function activeElementsOf(recipe) {
+  const out = [];
+  if (recipe.circle !== 'none') out.push(recipe.circle);
+  if (recipe.midloop) out.push('midloop');
+  if (recipe.slither) out.push('slither');
+  if (recipe.corral !== 'none') out.push('corral');
+  if (recipe.castle !== 'none') out.push('castle');
+  if (recipe.uchisoto) out.push('uchisoto');
+  if (recipe.myopia !== 'none') out.push('myopia');
+  if (recipe.regions !== 'none') out.push(recipe.regions);
+  if (recipe.givens !== 'none') out.push('givens');
+  return out;
+}
+
+/** Validate a recipe before running; returns null if valid, or a short user-facing error string. */
+export function validateRecipe(rawRecipe) {
+  const recipe = normalizeRecipe(rawRecipe);
+  const active = activeElementsOf(recipe);
+  if (!active.length) return 'Pick at least one puzzle element (or Pre-filled marks).';
+  if (recipe.fullBoard && (recipe.rows * recipe.cols) % 2 === 1 && !recipe.swiss && recipe.castle === 'none') {
+    return 'Visit-every-dot (full board) loops require an even number of dots — change rows or cols so rows × cols is even.';
+  }
+  return null;
+}
+
+/** Human-readable summary of a recipe for puzzle titles / headers. */
+export function describeRecipe(rawRecipe) {
+  const recipe = normalizeRecipe(rawRecipe);
+  const parts = [];
+  if (recipe.circle !== 'none') {
+    const subMap = {
+      wb: '', gray: ' (w/ Gray)', allgray: ' (All Gray)', white: ' (All White)',
+      black: ' (All Black)', unnumbered: ' (Unnumbered)', default: '',
+    };
+    parts.push(`${ELEMENT_LABELS[recipe.circle]}${subMap[recipe.circleSub] || ''}`);
+  }
+  if (recipe.midloop) parts.push('Mid-loop');
+  if (recipe.slither) parts.push('Slitherlink');
+  if (recipe.corral !== 'none') {
+    const cs = { in: '', out: ' (Outside)', inout: ' (In & Out)', gray: ' (Gray)' }[recipe.corral] || '';
+    parts.push(`Corral${cs}`);
+  }
+  if (recipe.castle !== 'none') {
+    const cs = { mixed: '', gray: ' (All Gray)', white: ' (All White)', black: ' (All Black)' }[recipe.castle] || '';
+    parts.push(`Castle Wall${cs}`);
+  }
+  if (recipe.uchisoto) parts.push('Uchisoto');
+  if (recipe.myopia !== 'none') parts.push(recipe.myopia === 'ties' ? 'Myopia (Ties)' : 'Myopia');
+  if (recipe.regions !== 'none') parts.push(ELEMENT_LABELS[recipe.regions]);
+  if (recipe.givens !== 'none') {
+    const gs = { both: 'Segments & ×', segments: 'Segments', crosses: '× marks' }[recipe.givens];
+    parts.push(gs);
+  }
+  const mods = [];
+  if (recipe.fullBoard && recipe.regions === 'none') mods.push('Full board');
+  if (recipe.symmetry !== 'none') {
+    const symLbl = { any: 'Symmetric', rot180: '180° sym', mirror: 'Mirror sym', transpose: 'Diagonal sym' }[recipe.symmetry] || recipe.symmetry;
+    mods.push(symLbl);
+  }
+  if (recipe.swiss) mods.push('Swiss');
+  return `${recipe.cols}×${recipe.rows} · ${parts.join(' + ')}${mods.length ? ` · ${mods.join(', ')}` : ''}`;
+}
+
+/** Pick an explicit concrete symmetry layout for one attempt when `symmetry === 'any'`. */
+function pickSymLayout(recipe, rand) {
+  if (recipe.symmetry === 'none') return 'none';
+  if (recipe.symmetry !== 'any') return recipe.symmetry;
+  const opts = recipe.rows === recipe.cols ? ['rot180', 'mirror', 'transpose'] : ['rot180', 'mirror'];
+  return opts[(rand() * opts.length) | 0];
+}
+
+/**
+ * If a recipe maps 1-to-1 to a specialized built-in generator style, return `{ style, targetMix, layout }`.
+ * Specialized generators have extra genre tuning (ray balance, turn distributions, etc.).
+ */
+function matchBuiltinStyle(recipe, symLayout) {
+  const active = activeElementsOf(recipe);
+  const wantMix = recipe.circleSub === 'wb' && Math.abs(recipe.circleMix - 0.5) > 0.02
+    ? { B: recipe.circleMix, W: 1 - recipe.circleMix }
+    : null;
+
+  // Single-element recipes
+  if (active.length === 1) {
+    const el = active[0];
+    if (el === 'masyu') {
+      if (recipe.fullBoard) {
+        if (recipe.swiss || symLayout !== 'none' || wantMix) return null;
+        if (recipe.circleSub === 'wb') return { style: 'full-masyu', layout: 'none', targetMix: null };
+        if (recipe.circleSub === 'allgray') return { style: 'full-gray', layout: 'none', targetMix: null };
+        return null;
+      }
+      if (recipe.swiss && recipe.circleSub === 'wb' && symLayout === 'none' && !wantMix) {
+        return { style: 'swiss-cheese', layout: 'none', targetMix: null };
+      }
+      if (recipe.swiss) return null;
+      const map = { wb: 'balanced', gray: 'gray-mixed', allgray: 'gray-all', white: 'white', black: 'black' };
+      return { style: map[recipe.circleSub], layout: symLayout, targetMix: wantMix };
+    }
+    if (el === 'geradeweg' && !recipe.fullBoard && !recipe.swiss && symLayout === 'none') {
+      return { style: 'geradeweg', layout: 'none', targetMix: null };
+    }
+    if (el === 'shingoki' && !recipe.fullBoard && !recipe.swiss && symLayout === 'none') {
+      const map = { wb: 'shingoki', white: 'shingoki-white', black: 'shingoki-black' };
+      return { style: map[recipe.circleSub], layout: 'none', targetMix: wantMix };
+    }
+    if (el === 'balance' && !recipe.fullBoard && !recipe.swiss && symLayout === 'none') {
+      const map = { wb: 'balance', unnumbered: 'balance-unnumbered', white: 'balance-white', black: 'balance-black' };
+      return { style: map[recipe.circleSub], layout: 'none', targetMix: wantMix };
+    }
+    if (el === 'midloop') {
+      if (recipe.fullBoard && !recipe.swiss && symLayout === 'none') return { style: 'midloop-full', layout: 'none', targetMix: null };
+      if (recipe.swiss && !recipe.fullBoard && symLayout === 'none') return { style: 'midloop-swiss', layout: 'none', targetMix: null };
+      if (!recipe.fullBoard && !recipe.swiss) return { style: 'midloop', layout: symLayout, targetMix: null };
+      return null;
+    }
+    if (el === 'slither') {
+      if (recipe.fullBoard && !recipe.swiss && symLayout === 'none') return { style: 'slither-full', layout: 'none', targetMix: null };
+      if (recipe.swiss && !recipe.fullBoard && symLayout === 'none') return { style: 'slither-swiss', layout: 'none', targetMix: null };
+      if (!recipe.fullBoard && !recipe.swiss) return { style: 'slither', layout: symLayout, targetMix: null };
+      return null;
+    }
+    if (el === 'corral') {
+      if (recipe.fullBoard && !recipe.swiss && symLayout === 'none' && recipe.corral === 'in') return { style: 'corral-full', layout: 'none', targetMix: null };
+      if (recipe.fullBoard || recipe.swiss) return null;
+      const map = { in: 'corral', out: 'corral-out', inout: 'corral-inout', gray: 'corral-gray' };
+      return { style: map[recipe.corral], layout: symLayout, targetMix: null };
+    }
+    if (el === 'castle') {
+      if (recipe.fullBoard && symLayout === 'none' && recipe.castle === 'mixed') return { style: 'castle-full', layout: 'none', targetMix: null };
+      if (recipe.fullBoard) return null;
+      const map = { mixed: 'castle', gray: 'castle-allgray', white: 'castle-allwhite', black: 'castle-allblack' };
+      return { style: map[recipe.castle], layout: symLayout, targetMix: null };
+    }
+    if (el === 'uchisoto' && recipe.fullBoard && !recipe.swiss && symLayout === 'none') {
+      return { style: 'full-uchisoto', layout: 'none', targetMix: null };
+    }
+    if (el === 'myopia' && !recipe.fullBoard && !recipe.swiss) {
+      return { style: recipe.myopia === 'ties' ? 'myopia-ties' : 'myopia', layout: symLayout, targetMix: null };
+    }
+    if (el === 'entry-exit') return { style: 'entry-exit', layout: 'none', targetMix: null };
+    if (el === 'double-back') return { style: 'double-back', layout: 'none', targetMix: null };
+    if (el === 'detour') return { style: 'detour', layout: 'none', targetMix: null };
+    if (el === 'givens' && recipe.fullBoard) {
+      if (recipe.swiss && symLayout === 'none' && recipe.givens === 'both') return { style: 'full-swiss', layout: 'none', targetMix: null };
+      if (recipe.swiss) return null;
+      const map = { both: 'full-mixed', segments: 'full-lines', crosses: 'full-walls' };
+      return { style: map[recipe.givens], layout: symLayout, targetMix: null };
+    }
+  }
+  return null;
+}
+
+/** Compute inside/outside face classification (1 = Inside, 2 = Outside) for a valid closed loop on `empty`. */
+function classifyFaces(empty, edges) {
+  const { rows, cols, edgeA } = empty;
+  const fr = rows - 1, fc = cols - 1, F = fr * fc;
+  const side = new Uint8Array(F);
+  const faceAt = (r, c) => (r >= 0 && c >= 0 && r < fr && c < fc ? r * fc + c : -1);
+  // Dual flood-fill from exterior across border edges
+  const q = [];
+  for (let r = 0; r < fr; r++) {
+    for (let c = 0; c < fc; c++) {
+      const f = r * fc + c;
+      if (r === 0) {
+        const eTop = 2 * (0 * cols + c);
+        if (edgeA[eTop] >= 0) { side[f] = edges[eTop] === E_ON ? 1 : 2; q.push(f); continue; }
+      }
+      if (r === fr - 1) {
+        const eBot = 2 * ((rows - 1) * cols + c);
+        if (edgeA[eBot] >= 0) { side[f] = edges[eBot] === E_ON ? 1 : 2; q.push(f); continue; }
+      }
+      if (c === 0) {
+        const eL = 2 * (r * cols + 0) + 1;
+        if (edgeA[eL] >= 0) { side[f] = edges[eL] === E_ON ? 1 : 2; q.push(f); continue; }
+      }
+      if (c === fc - 1) {
+        const eR = 2 * (r * cols + (cols - 1)) + 1;
+        if (edgeA[eR] >= 0) { side[f] = edges[eR] === E_ON ? 1 : 2; q.push(f); }
+      }
+    }
+  }
+  for (let h = 0; h < q.length; h++) {
+    const f = q[h];
+    const r = (f / fc) | 0, c = f % fc;
+    const s = side[f];
+    const dirs = [
+      [r - 1, c, 2 * (r * cols + c)],
+      [r + 1, c, 2 * ((r + 1) * cols + c)],
+      [r, c - 1, 2 * (r * cols + c) + 1],
+      [r, c + 1, 2 * (r * cols + c + 1) + 1],
+    ];
+    for (const [nr, nc, ex] of dirs) {
+      const nf = faceAt(nr, nc);
+      if (nf < 0 || side[nf]) continue;
+      if (edgeA[ex] < 0) continue;
+      side[nf] = edges[ex] === E_ON ? (3 - s) : s;
+      q.push(nf);
+    }
+  }
+  return side;
+}
+
+/** Assemble a `compile()`-ready raw puzzle object from a subset of composable units. */
+function assembleFromUnits(recipe, name, units, { baseVoids = [], regions = null, regionVisits = null, detour = null } = {}) {
+  const clues = [];
+  const geradeweg = [];
+  const shingoki = [];
+  const balance = [];
+  const midloop = [];
+  const slither = [];
+  const corral = [];
+  const castle = [];
+  const inout = [];
+  const myopia = [];
+  const givens = [];
+  const detourUnits = [];
+
+  for (let u = 0; u < units.length; u++) {
+    const items = units[u].items;
+    for (let j = 0; j < items.length; j++) {
+      const it = items[j];
+      switch (it.kind) {
+        case 'clue': clues.push(it.data); break;
+        case 'geradeweg': geradeweg.push(it.data); break;
+        case 'shingoki': shingoki.push(it.data); break;
+        case 'balance': balance.push(it.data); break;
+        case 'midloop': midloop.push(it.data); break;
+        case 'slither': slither.push(it.data); break;
+        case 'corral': corral.push(it.data); break;
+        case 'castle': castle.push(it.data); break;
+        case 'inout': inout.push(it.data); break;
+        case 'myopia': myopia.push(it.data); break;
+        case 'given': givens.push(it.data); break;
+        case 'detour': detourUnits.push(it.data); break;
+      }
+    }
+  }
+
+  const voids = [...baseVoids];
+  const finalDetour = detourUnits.length ? detourUnits : detour;
+
+  return {
+    name,
+    rows: recipe.rows,
+    cols: recipe.cols,
+    clues,
+    ...(geradeweg.length ? { geradeweg } : {}),
+    ...(shingoki.length ? { shingoki } : {}),
+    ...(balance.length ? { balance } : {}),
+    ...(midloop.length ? { midloop } : {}),
+    ...(slither.length ? { slither } : {}),
+    ...(corral.length ? { corral } : {}),
+    ...(castle.length ? { castle } : {}),
+    ...(inout.length ? { inout } : {}),
+    ...(myopia.length ? { myopia } : {}),
+    ...(givens.length ? { givens } : {}),
+    ...(voids.length ? { voids } : {}),
+    ...(recipe.fullBoard ? { fullBoard: true } : {}),
+    ...(regions ? { regions } : {}),
+    ...(regionVisits ? { regionVisits } : {}),
+    ...(finalDetour && finalDetour.length ? { detour: finalDetour } : {}),
+  };
+}
+
+/** Pick symmetric orbits strictly from vertices NOT visited by `edges`. */
+function pickSymOffLoopOrbits(rows, cols, edges, symLayout, rand, { minPts = 2, maxPts = 8, skipCorners = false } = {}) {
+  const N = rows * cols;
+  const offLoop = new Uint8Array(N);
+  for (let i = 0; i < N; i++) {
+    const r = (i / cols) | 0, c = i % cols;
+    const hL = c > 0 && edges[2 * (i - 1)] === E_ON;
+    const hR = c + 1 < cols && edges[2 * i] === E_ON;
+    const vU = r > 0 && edges[2 * (i - cols) + 1] === E_ON;
+    const vD = r + 1 < rows && edges[2 * i + 1] === E_ON;
+    if (!hL && !hR && !vU && !vD) offLoop[i] = 1;
+  }
+  const seen = new Set();
+  const orbits = [];
+  for (let i = 0; i < N; i++) {
+    if (!offLoop[i] || seen.has(i)) continue;
+    const r = (i / cols) | 0, c = i % cols;
+    const orb = symLayout !== 'none' ? clueOrbitKeys(symLayout, rows, cols, r, c) : [i];
+    for (const k of orb) seen.add(k);
+    if (!orb.every((k) => offLoop[k])) continue;
+    const pts = orb.map((k) => ({ r: (k / cols) | 0, c: k % cols }));
+    if (skipCorners && pts.some((p) => (p.r === 0 || p.r === rows - 1) && (p.c === 0 || p.c === cols - 1))) continue;
+    orbits.push(pts);
+  }
+  shuffle(orbits, rand);
+  const chosen = [];
+  for (const pts of orbits) {
+    if (chosen.length + pts.length > maxPts) continue;
+    chosen.push(...pts);
+    if (chosen.length >= maxPts) break;
+  }
+  return chosen.length >= minPts ? chosen : null;
+}
+
+/** Sample one valid loop + voids matching `(rows, cols, fullBoard, symLayout, swiss, castle)`. */
+function sampleLoopForRecipe(recipe, symLayout, rand) {
+  const { rows, cols, fullBoard, swiss, castle } = recipe;
+  const N = rows * cols;
+  const fr = rows - 1, fc = cols - 1;
+  const minLoopCells = fullBoard ? N : Math.max(8, Math.floor(N * 0.50));
+
+  // Case 0: Double Back regions (sample regions first so the loop satisfies 2 visits per region!)
+  if (recipe.regions === 'double-back') {
+    const numRegions = Math.max(4, Math.round(N / 5));
+    const regions = randomOrganicRegions(rows, cols, rand, { numRegions, minSize: 2 });
+    if (!regions) return null;
+    const regionVisits = buildRegionVisitsClues(rows, cols, regions, 2);
+    const dbEmpty = compile({ name: 'c_db', rows, cols, clues: [], fullBoard: true, regions, regionVisits });
+    const solRes = solve(dbEmpty, { limit: 1, maxNodes: 8000, rng: rand });
+    if (!solRes.count) return null;
+    const empty = compile({ name: 'c_rect', rows, cols, clues: [], fullBoard: true });
+    return { empty, edges: solRes.solutions[0].e, baseVoids: [], castleInit: null, preRegions: regions, preRegionVisits: regionVisits };
+  }
+
+  // Case 1: Castle Wall active (uses voided tile vertices)
+  if (castle !== 'none') {
+    if (symLayout !== 'none' && !fullBoard) {
+      // Sample symmetric loop first, then pick symmetric off-loop Castle Wall tiles
+      const res = randomSymmetricLoop(rows, cols, rand, symLayout, { targetFill: 0.46 + 0.14 * rand() });
+      if (!res || !res.edges || res.loopCells < Math.floor(N * 0.42)) return null;
+      const targetK = Math.max(3, Math.min(Math.floor(N * 0.16), Math.round(N * (0.10 + 0.04 * rand()))));
+      const tilePts = pickSymOffLoopOrbits(rows, cols, res.edges, symLayout, rand, { minPts: 2, maxPts: targetK, skipCorners: true });
+      if (!tilePts) return null;
+      const empty = compile({ name: 'c_cw', rows, cols, clues: [], voids: tilePts });
+      if (!isSolved(empty, res.edges)) return null;
+      const ext = extractCastleTilesFromLoop(empty, res.edges, tilePts, rand);
+      if (!ext || ext.castleInit.length < 2) return null;
+      return { empty, edges: res.edges, baseVoids: [], castleInit: ext.castleInit };
+    }
+    if (fullBoard) {
+      // Sample full-board loop with voided castle tiles
+      const tilePts = [];
+      const seen = new Set();
+      const targetK = Math.max(4, Math.min(Math.floor(N * 0.16), Math.round(N * (0.10 + 0.04 * rand()))));
+      const cands = [];
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) cands.push([r, c]);
+      shuffle(cands, rand);
+      for (const [r, c] of cands) {
+        if (tilePts.length >= targetK) break;
+        if ((r === 0 || r === rows - 1) && (c === 0 || c === cols - 1)) continue;
+        const orb = symLayout !== 'none' ? clueOrbitKeys(symLayout, rows, cols, r, c) : [r * cols + c];
+        if (orb.some((k) => seen.has(k))) continue;
+        const pts = orb.map((k) => ({ r: (k / cols) | 0, c: k % cols }));
+        if (pts.some((p) => (p.r === 0 || p.r === rows - 1) && (p.c === 0 || p.c === cols - 1))) continue;
+        for (const k of orb) seen.add(k);
+        tilePts.push(...pts);
+      }
+      if (tilePts.length < 3) return null;
+      if ((N - tilePts.length) % 2 !== 0) tilePts.pop();
+      const empty = compile({ name: 'c_cw', rows, cols, clues: [], voids: tilePts, fullBoard: true });
+      const s = symLayout !== 'none'
+        ? sampleSymmetricFullLoop(empty, symLayout, rand, 6000)
+        : solve(empty, { limit: 1, maxNodes: 6000, rng: rand });
+      const edges = s && s.edges ? s.edges : (s && s.count ? s.solutions[0].e : null);
+      if (!edges || !isSolved(empty, edges)) return null;
+      const ext = extractCastleTilesFromLoop(empty, edges, tilePts, rand);
+      if (!ext || ext.castleInit.length < 2) return null;
+      return { empty, edges, baseVoids: [], castleInit: ext.castleInit };
+    }
+    const sampled = sampleCastleHybridTiles(rows, cols, rand, { minCastle: 3 });
+    if (!sampled) return null;
+    return { empty: sampled.empty, edges: sampled.edges, baseVoids: [], castleInit: sampled.castleInit };
+  }
+
+  // Case 2: Swiss cheese holes
+  if (swiss) {
+    if (symLayout !== 'none' && !fullBoard) {
+      // Sample symmetric loop first, then carve symmetric off-loop Swiss holes
+      const res = randomSymmetricLoop(rows, cols, rand, symLayout, { targetFill: 0.46 + 0.14 * rand() });
+      if (!res || !res.edges || res.loopCells < Math.floor(N * 0.42)) return null;
+      const maxHoles = Math.max(2, Math.min(Math.floor(N * 0.20), Math.round(N * (0.08 + 0.06 * rand()))));
+      const baseVoids = pickSymOffLoopOrbits(rows, cols, res.edges, symLayout, rand, { minPts: 2, maxPts: maxHoles });
+      if (!baseVoids) return null;
+      const empty = compile({ name: 'c_sw', rows, cols, clues: [], voids: baseVoids });
+      if (!isSolved(empty, res.edges)) return null;
+      return { empty, edges: res.edges, baseVoids, castleInit: null };
+    }
+    let baseVoids = swissCheeseVoids(rows, cols, rand);
+    if (symLayout !== 'none') {
+      const symSet = new Set();
+      for (const v of baseVoids) {
+        for (const k of clueOrbitKeys(symLayout, rows, cols, v.r, v.c)) symSet.add(k);
+      }
+      baseVoids = [...symSet].map((k) => ({ r: (k / cols) | 0, c: k % cols }));
+      if (baseVoids.length > Math.floor(N * 0.25)) return null;
+    }
+    if (fullBoard && (N - baseVoids.length) % 2 !== 0) return null;
+    const empty = compile({ name: 'c_sw', rows, cols, clues: [], voids: baseVoids, ...(fullBoard ? { fullBoard: true } : {}) });
+    if (fullBoard) {
+      const solRes = symLayout !== 'none'
+        ? sampleSymmetricFullLoop(empty, symLayout, rand, 6000)
+        : solve(empty, { limit: 1, maxNodes: 6000, rng: rand });
+      const edges = solRes && solRes.edges ? solRes.edges : (solRes && solRes.count ? solRes.solutions[0].e : null);
+      if (!edges || !isSolved(empty, edges)) return null;
+      return { empty, edges, baseVoids, castleInit: null };
+    }
+    const res = randomShapedLoop(empty, rand, { targetFill: 0.55 });
+    if (!res || !res.edges || res.loopCells < Math.floor(empty.activeCount * 0.45) || !isSolved(empty, res.edges)) return null;
+    return { empty, edges: res.edges, baseVoids, castleInit: null };
+  }
+
+  // Case 3: Standard rectangular board
+  const empty = compile({ name: 'c_rect', rows, cols, clues: [], ...(fullBoard ? { fullBoard: true } : {}) });
+  if (fullBoard) {
+    if (symLayout !== 'none') {
+      const s = sampleSymmetricFullLoop(empty, symLayout, rand, 6000);
+      if (!s || !s.edges) return null;
+      return { empty, edges: s.edges, baseVoids: [], castleInit: null };
+    }
+    const solRes = solve(empty, { limit: 1, maxNodes: 8000, rng: rand });
+    if (!solRes.count) return null;
+    return { empty, edges: solRes.solutions[0].e, baseVoids: [], castleInit: null };
+  }
+  if (symLayout !== 'none') {
+    const res = randomSymmetricLoop(rows, cols, rand, symLayout, { targetFill: 0.48 + 0.16 * rand(), empty });
+    if (!res || !res.edges || res.loopCells < minLoopCells) return null;
+    return { empty, edges: res.edges, baseVoids: [], castleInit: null };
+  }
+  const res = randomLoop(rows, cols, rand, { targetFill: 0.46 + 0.20 * rand(), steps: Math.max(120, fr * fc * 20) });
+  if (!res || res.loopCells < minLoopCells) return null;
+  return { empty, edges: res.edges, baseVoids: [], castleInit: null };
+}
+
+/** Build symmetry-grouped composable clue units for all active elements in `recipe`. */
+function extractComposableUnits(recipe, empty, edges, symLayout, castleInit, rand, sampled = null) {
+  const { rows, cols } = recipe;
+  const fr = rows - 1, fc = cols - 1;
+  const units = [];
+  const usedVertex = new Set();
+  const usedFace = new Set();
+  const vKey = (r, c) => r * cols + c;
+  const fKey = (r, c) => r * fc + c;
+  if (empty.hasVoids) {
+    for (let i = 0; i < empty.N; i++) if (empty.isVoid[i]) usedVertex.add(i);
+  }
+
+  const groupByVertexOrbit = (family, items, subKeyOf = null) => {
+    const byKey = new Map(items.map((it) => [vKey(it.data.r, it.data.c), it]));
+    const visited = new Set();
+    for (const [k, it] of byKey) {
+      if (visited.has(k)) continue;
+      const orb = symLayout !== 'none' ? clueOrbitKeys(symLayout, rows, cols, it.data.r, it.data.c) : [k];
+      if (!orb.every((ok) => byKey.has(ok) && !visited.has(ok))) continue;
+      const members = orb.map((ok) => byKey.get(ok));
+      for (const ok of orb) visited.add(ok);
+      units.push({ family, subKey: subKeyOf ? subKeyOf(members[0]) : family, items: members });
+    }
+  };
+
+  const groupByFaceOrbit = (family, items) => {
+    const byKey = new Map(items.map((it) => [fKey(it.data.r, it.data.c), it]));
+    const visited = new Set();
+    for (const [k, it] of byKey) {
+      if (visited.has(k)) continue;
+      const orb = symLayout !== 'none' ? faceOrbitKeys(symLayout, fr, fc, it.data.r, it.data.c) : [k];
+      if (!orb.every((ok) => byKey.has(ok) && !visited.has(ok))) continue;
+      const members = orb.map((ok) => byKey.get(ok));
+      for (const ok of orb) visited.add(ok);
+      units.push({ family, subKey: family, items: members });
+    }
+  };
+
+  // 1. Castle Wall tiles (already off-loop voided vertices)
+  if (recipe.castle !== 'none' && castleInit && castleInit.length) {
+    const filtered = castleInit.filter((cw) => {
+      if (recipe.castle === 'gray') return cw.wall === 'G' || (cw.dir && cw.n >= 0);
+      if (recipe.castle === 'white') return cw.wall === 'W';
+      if (recipe.castle === 'black') return cw.wall === 'B';
+      return true;
+    }).map((cw) => {
+      if (recipe.castle === 'gray') return { ...cw, wall: 'G' };
+      return cw;
+    });
+    for (const cw of filtered) usedVertex.add(vKey(cw.r, cw.c));
+    groupByVertexOrbit('castle', filtered.map((data) => ({ kind: 'castle', data })));
+  }
+
+  // 2. Vertex circles (Masyu / Geradeweg / Shingoki / Balance Loop)
+  if (recipe.circle === 'masyu') {
+    const { whites, blacks } = allowedClues(rows, cols, edges, empty);
+    let raw = [...whites, ...blacks].filter((cl) => !usedVertex.has(vKey(cl.r, cl.c)));
+    if (recipe.circleSub === 'white') raw = raw.filter((cl) => cl.t === 'W');
+    else if (recipe.circleSub === 'black') raw = raw.filter((cl) => cl.t === 'B');
+    else if (recipe.circleSub === 'allgray') raw = raw.map((cl) => ({ ...cl, t: 'G' }));
+    else if (recipe.circleSub === 'gray') raw = raw.map((cl) => (rand() < 0.35 ? { ...cl, t: 'G' } : cl));
+    for (const cl of raw) usedVertex.add(vKey(cl.r, cl.c));
+    groupByVertexOrbit('masyu', raw.map((data) => ({ kind: 'clue', data })), (it) => `masyu:${it.data.t}`);
+  } else if (recipe.circle === 'geradeweg') {
+    const raw = allowedGeradeweg(rows, cols, edges).filter((cl) => !usedVertex.has(vKey(cl.r, cl.c)));
+    for (const cl of raw) usedVertex.add(vKey(cl.r, cl.c));
+    groupByVertexOrbit('geradeweg', raw.map((data) => ({ kind: 'geradeweg', data })));
+  } else if (recipe.circle === 'shingoki') {
+    let raw = allowedShingoki(rows, cols, edges).filter((cl) => !usedVertex.has(vKey(cl.r, cl.c)));
+    if (recipe.circleSub === 'white') raw = raw.filter((cl) => cl.t === 'W');
+    else if (recipe.circleSub === 'black') raw = raw.filter((cl) => cl.t === 'B');
+    for (const cl of raw) usedVertex.add(vKey(cl.r, cl.c));
+    groupByVertexOrbit('shingoki', raw.map((data) => ({ kind: 'shingoki', data })), (it) => `shingoki:${it.data.t}`);
+  } else if (recipe.circle === 'balance') {
+    let raw = allowedBalance(rows, cols, edges).filter((cl) => !usedVertex.has(vKey(cl.r, cl.c)));
+    if (recipe.circleSub === 'white') raw = raw.filter((cl) => cl.t === 'W');
+    else if (recipe.circleSub === 'black') raw = raw.filter((cl) => cl.t === 'B');
+    else if (recipe.circleSub === 'unnumbered') raw = raw.map((cl) => ({ r: cl.r, c: cl.c, t: cl.t, n: 0 }));
+    for (const cl of raw) usedVertex.add(vKey(cl.r, cl.c));
+    groupByVertexOrbit('balance', raw.map((data) => ({ kind: 'balance', data })), (it) => `balance:${it.data.t}`);
+  }
+
+  // 3. Mid-loop (skip vertex dots that collide with active vertex circles or voids)
+  if (recipe.midloop) {
+    const raw = allowedMidloop(rows, cols, edges, empty).filter((m) => (
+      m.dir !== 'C' || !usedVertex.has(vKey(m.r, m.c))
+    ));
+    if (symLayout === 'none') {
+      for (const m of raw) units.push({ family: 'midloop', subKey: 'midloop', items: [{ kind: 'midloop', data: m }] });
+    } else {
+      const symEdge = symEdgeMapFor(empty, symLayout);
+      const byEdge = new Map();
+      const verts = [];
+      for (const m of raw) {
+        if (m.dir === 'C') verts.push({ kind: 'midloop', data: m });
+        else {
+          const ex = 2 * (m.r * cols + m.c) + (m.dir === 'V' ? 1 : 0);
+          byEdge.set(ex, { kind: 'midloop', data: m });
+        }
+      }
+      groupByVertexOrbit('midloop', verts);
+      const seenE = new Set();
+      for (const [ex, it] of byEdge) {
+        if (seenE.has(ex)) continue;
+        const partner = symEdge ? symEdge[ex] : ex;
+        if (!byEdge.has(partner)) continue;
+        seenE.add(ex); seenE.add(partner);
+        const members = partner === ex ? [it] : [it, byEdge.get(partner)];
+        units.push({ family: 'midloop', subKey: 'midloop', items: members });
+      }
+    }
+  }
+
+  // 4. Face clues (Slitherlink, Corral, Uchisoto, Myopia) — assign disjoint faces weighted by recipe.weights
+  const faceFamilies = [];
+  if (recipe.slither) faceFamilies.push('slither');
+  if (recipe.corral !== 'none') faceFamilies.push('corral');
+  if (recipe.uchisoto) faceFamilies.push('uchisoto');
+  if (recipe.myopia !== 'none') faceFamilies.push('myopia');
+
+  if (faceFamilies.length) {
+    const poolsByFam = new Map();
+    if (recipe.slither) {
+      poolsByFam.set('slither', new Map(allowedSlither(rows, cols, edges, empty).map((s) => [fKey(s.r, s.c), { kind: 'slither', data: s }])));
+    }
+    if (recipe.corral !== 'none') {
+      const corOpts = recipe.corral === 'out' ? { includeInside: false, includeOutside: true, clueSide: 'auto' }
+        : recipe.corral === 'inout' ? { includeInside: true, includeOutside: true, clueSide: 'auto' }
+        : recipe.corral === 'gray' ? { includeInside: true, includeOutside: true, clueSide: 'G' }
+        : { includeInside: true, includeOutside: false, clueSide: 'auto' };
+      poolsByFam.set('corral', new Map(allowedCorral(rows, cols, edges, empty, corOpts).map((k) => [fKey(k.r, k.c), { kind: 'corral', data: k }])));
+    }
+    if (recipe.uchisoto) {
+      const sideOf = classifyFaces(empty, edges);
+      const m = new Map();
+      for (let f = 0; f < sideOf.length; f++) {
+        if (!sideOf[f]) continue;
+        const r = (f / fc) | 0, c = f % fc;
+        m.set(fKey(r, c), { kind: 'inout', data: { r, c, side: sideOf[f] === 1 ? 'I' : 'O' } });
+      }
+      poolsByFam.set('uchisoto', m);
+    }
+    if (recipe.myopia !== 'none') {
+      let rawMy = allowedMyopia(rows, cols, edges, empty);
+      if (recipe.myopia === 'ties') rawMy = rawMy.filter((m) => ((m.mask & 1) + ((m.mask >> 1) & 1) + ((m.mask >> 2) & 1) + ((m.mask >> 3) & 1)) >= 2);
+      poolsByFam.set('myopia', new Map(rawMy.map((m) => [fKey(m.r, m.c), { kind: 'myopia', data: m }])));
+    }
+
+    // Partition face orbits across active face families so no two face clues ever collide
+    const famItems = new Map(faceFamilies.map((f) => [f, []]));
+    const visitedF = new Set();
+    const allFaceCoords = [];
+    for (let r = 0; r < fr; r++) for (let c = 0; c < fc; c++) allFaceCoords.push([r, c]);
+    shuffle(allFaceCoords, rand);
+    for (const [r, c] of allFaceCoords) {
+      const fk = fKey(r, c);
+      if (visitedF.has(fk) || usedFace.has(fk)) continue;
+      const orb = symLayout !== 'none' ? faceOrbitKeys(symLayout, fr, fc, r, c) : [fk];
+      if (orb.some((k) => visitedF.has(k) || usedFace.has(k))) continue;
+      for (const k of orb) visitedF.add(k);
+      // Eligible families that have a valid clue for every member of the orbit
+      const elig = faceFamilies.filter((fam) => orb.every((k) => poolsByFam.get(fam).has(k)));
+      if (!elig.length) continue;
+      let totalW = 0;
+      for (const fam of elig) totalW += Math.max(0.1, Number(recipe.weights[fam] ?? 3));
+      let pick = rand() * totalW;
+      let chosen = elig[0];
+      for (const fam of elig) {
+        pick -= Math.max(0.1, Number(recipe.weights[fam] ?? 3));
+        if (pick <= 0) { chosen = fam; break; }
+      }
+      for (const k of orb) {
+        usedFace.add(k);
+        famItems.get(chosen).push(poolsByFam.get(chosen).get(k));
+      }
+    }
+    for (const fam of faceFamilies) {
+      groupByFaceOrbit(fam, famItems.get(fam));
+    }
+  }
+
+  // 5. Pre-filled marks (given segments and/or × marks)
+  if (recipe.givens !== 'none') {
+    const wantOn = recipe.givens === 'both' || recipe.givens === 'segments';
+    const wantOff = recipe.givens === 'both' || recipe.givens === 'crosses';
+    const symEdge = symLayout !== 'none' ? symEdgeMapFor(empty, symLayout) : null;
+    const seenE = new Set();
+    for (let x = 0; x < empty.numEdges; x++) {
+      if (empty.edgeA[x] < 0 || seenE.has(x)) continue;
+      const isOn = edges[x] === E_ON;
+      if (isOn && !wantOn) continue;
+      if (!isOn && !wantOff) continue;
+      const partner = symEdge ? symEdge[x] : x;
+      if (partner < 0 || empty.edgeA[partner] < 0 || (edges[partner] === E_ON) !== isOn) continue;
+      seenE.add(x); seenE.add(partner);
+      const toGiven = (eIdx) => {
+        const i = eIdx >> 1;
+        return { kind: 'given', data: { r: (i / cols) | 0, c: i % cols, dir: (eIdx & 1) ? 'V' : 'H', v: isOn ? 1 : 0 } };
+      };
+      const members = partner === x ? [toGiven(x)] : [toGiven(x), toGiven(partner)];
+      units.push({ family: 'givens', subKey: 'givens', items: members });
+    }
+  }
+
+  // 6. Regions (Entry-Exit / Double Back / Detour)
+  let regions = null, regionVisits = null, detour = null;
+  if (recipe.regions !== 'none') {
+    const N = rows * cols;
+    const numRegions = Math.max(4, Math.round(N / (recipe.regions === 'entry-exit' ? 5.5 : 5)));
+    if (recipe.regions === 'entry-exit') {
+      const cyc = extractCycleOrder(empty, edges);
+      if (!cyc) return null;
+      regions = randomEntryExitPartition(rows, cols, cyc, rand, { numRegions, minSize: 2, maxSize: 8 });
+      if (!regions) return null;
+      regionVisits = buildRegionVisitsClues(rows, cols, regions, 1);
+    } else if (recipe.regions === 'double-back') {
+      regions = sampled && sampled.preRegions ? sampled.preRegions : randomOrganicRegions(rows, cols, rand, { numRegions, minSize: 2 });
+      if (!regions) return null;
+      regionVisits = sampled && sampled.preRegionVisits ? sampled.preRegionVisits : buildRegionVisitsClues(rows, cols, regions, 2);
+      const testP = compile({ name: 'rv_chk', rows, cols, clues: [], fullBoard: true, regions, regionVisits });
+      if (!isSolved(testP, edges)) return null;
+    } else if (recipe.regions === 'detour') {
+      regions = randomOrganicRegions(rows, cols, rand, { numRegions, minSize: 2 });
+      if (!regions) return null;
+      const rawDet = buildDetourClues(empty, regions, edges);
+      for (const d of rawDet) units.push({ family: 'detour', subKey: 'detour', items: [{ kind: 'detour', data: d }] });
+    }
+  }
+
+  return { units, regions, regionVisits, detour };
+}
+
+/**
+ * Generate one custom puzzle matching `rawRecipe`, with live progress callbacks and graceful fallback.
+ * Returns `{ puzzle, exact, attempts, elapsedMs, error }`.
+ */
+export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed = null } = {}) {
+  const recipe = normalizeRecipe(rawRecipe);
+  const err = validateRecipe(recipe);
+  if (err) return { puzzle: null, exact: false, attempts: 0, elapsedMs: 0, error: err };
+
+  const baseSeed = seed ?? ((Date.now() ^ (Math.random() * 0xffffffff)) >>> 0);
+  const rand = makeRng(baseSeed);
+  const tStart = Date.now();
+  const deadline = tStart + recipe.budgetMs;
+  const wantTier = recipe.targetTier === 'Any' ? null : recipe.targetTier;
+  const wantIdx = wantTier ? TIERS.indexOf(wantTier) : -1;
+  const active = activeElementsOf(recipe);
+  const needsHybridCheck = active.length >= 2 || (recipe.fullBoard && active.length === 1 && recipe.regions === 'none');
+  const namePrefix = `CUSTOM-${recipe.cols}X${recipe.rows}`;
+
+  let bestFallback = null;
+  let bestDist = Infinity;
+  let bestPriority = -1; // 2 = necessity-verified, 1 = unique but not necessity-verified
+  let attempts = 0;
+
+  const considerFallback = (puz, priority = 2) => {
+    if (!puz) return;
+    const idx = TIERS.indexOf(puz.tier);
+    const dist = wantIdx >= 0 ? Math.abs(idx - wantIdx) : 0;
+    if (!bestFallback || priority > bestPriority || (priority === bestPriority && dist < bestDist)) {
+      bestFallback = puz;
+      bestDist = dist;
+      bestPriority = priority;
+    }
+  };
+
+  // Fast-path: pure single-genre built-in generator (uses specialized genre tuning!)
+  const builtinSingle = recipe.symmetry !== 'any' ? matchBuiltinStyle(recipe, recipe.symmetry) : null;
+  const isAnySymBuiltin = recipe.symmetry === 'any' && matchBuiltinStyle(recipe, 'rot180') !== null;
+
+  const { maxTier: sizeMaxTier } = sizeCapsFor(recipe.rows, recipe.cols);
+  const effectiveCeiling = wantTier || sizeMaxTier;
+  if (builtinSingle || isAnySymBuiltin) {
+    // Run short bursts so we can emit live progress & honor cancellation/timeout cleanly
+    const burstMs = Math.min(1800, Math.max(800, Math.floor(recipe.budgetMs / 4)));
+    while (Date.now() < deadline) {
+      attempts++;
+      const sym = pickSymLayout(recipe, rand);
+      const spec = matchBuiltinStyle(recipe, sym);
+      const rem = deadline - Date.now();
+      if (rem < 120) break;
+      const puz = generatePuzzle({
+        rows: recipe.rows,
+        cols: recipe.cols,
+        rng: rand,
+        style: spec.style,
+        layout: spec.layout,
+        targetMix: spec.targetMix,
+        targetTier: wantTier,
+        maxTier: effectiveCeiling,
+        budgetMs: Math.min(burstMs, rem),
+        name: `${namePrefix}-${baseSeed % 10000}`,
+      });
+      if (puz) {
+        return { puzzle: puz, exact: true, attempts, elapsedMs: Date.now() - tStart, error: null };
+      }
+      if (onProgress) {
+        onProgress({ attempt: attempts, bestTier: bestFallback ? bestFallback.tier : null, elapsedMs: Date.now() - tStart });
+      }
+      // Halfway through budget, grab one quick unconstrained fallback so timeout always has a playable puzzle
+      if (!bestFallback && wantTier && Date.now() - tStart > recipe.budgetMs * 0.45) {
+        const fb = generatePuzzle({
+          rows: recipe.rows,
+          cols: recipe.cols,
+          rng: rand,
+          style: spec.style,
+          layout: spec.layout,
+          targetMix: spec.targetMix,
+          targetTier: null,
+          maxTier: sizeMaxTier,
+          budgetMs: Math.min(1200, Math.max(300, deadline - Date.now())),
+          name: `${namePrefix}-${baseSeed % 10000}`,
+        });
+        if (fb) considerFallback(fb, 2);
+      }
+    }
+    return { puzzle: bestFallback, exact: false, attempts, elapsedMs: Date.now() - tStart, error: null };
+  }
+
+  // Universal composable path (arbitrary multi-element hybrids, modifiers, and ratios!)
+  const sizeMaxIdx = TIERS.indexOf(sizeMaxTier);
+  const maxTierIdx = wantIdx >= 0 ? Math.min(wantIdx, sizeMaxIdx) : sizeMaxIdx;
+  const beginnerOnly = wantTier === 'Beginner';
+  const mediumOnly = wantTier === 'Medium' || (!wantTier && sizeMaxTier === 'Medium');
+  const fastUpto = beginnerOnly ? BEGINNER_UPTO : MEDIUM_UPTO;
+  const area = recipe.rows * recipe.cols;
+  const pruneNodeCap = area >= 169 ? 40000 : area >= 100 ? 60000 : 80000;
+  const effectiveMaxTier = maxTierIdx;
+  const isWithin = (r) => r.solved && TIERS.indexOf(r.tier) <= effectiveMaxTier;
+
+  // Normalized target weights map (sums to 1.0) for orderUnitsByMix
+  const rawWeights = {};
+  let totalW = 0;
+  for (const el of active) {
+    const w = Math.max(0.2, Number(recipe.weights[el] ?? 3));
+    if ((el === 'masyu' || el === 'shingoki' || el === 'balance') && recipe.circleSub === 'wb') {
+      rawWeights[`${el}:B`] = w * recipe.circleMix;
+      rawWeights[`${el}:W`] = w * (1 - recipe.circleMix);
+    } else {
+      rawWeights[el] = w;
+    }
+    totalW += w;
+  }
+  const targetWeights = {};
+  for (const k in rawWeights) targetWeights[k] = rawWeights[k] / (totalW || 1);
+
+  while (Date.now() < deadline) {
+    attempts++;
+    if (onProgress && (attempts === 1 || attempts % 2 === 0)) {
+      onProgress({ attempt: attempts, bestTier: bestFallback ? bestFallback.tier : null, elapsedMs: Date.now() - tStart });
+    }
+    const symLayout = pickSymLayout(recipe, rand);
+    const sampled = sampleLoopForRecipe(recipe, symLayout, rand);
+    if (!sampled) continue;
+
+    const extracted = extractComposableUnits(recipe, sampled.empty, sampled.edges, symLayout, sampled.castleInit, rand, sampled);
+    if (!extracted) continue;
+    const { units, regions, regionVisits, detour } = extracted;
+    if (!units.length && !regions) continue;
+
+    const ordered = orderUnitsByMix(units, (u) => u.subKey, targetWeights, rand);
+    const makeRaw = (subUnits) => assembleFromUnits(recipe, `${namePrefix}-${baseSeed % 10000}`, subUnits, {
+      baseVoids: sampled.baseVoids,
+      regions,
+      regionVisits,
+      detour,
+    });
+
+    const P0 = compile(makeRaw(ordered));
+    if (P0.hasCastle && hasInvalidCastleTile(P0)) continue;
+
+    // Check full pool solvability (fast reject if even all clues aren't unique)
+    const p0 = checkFullPoolSolvable(P0, {
+      beginnerOnly,
+      mediumOnly,
+      fastUpto,
+      pruneNodeCap,
+    });
+    if (!p0.ok) continue;
+
+    // Prune clues: Pass 0 (propagate) + Pass 1 (rules) + Pass 2 (exact with rollback)
+    const activeFlags = new Uint8Array(ordered.length);
+    activeFlags.fill(1);
+    const famCounts = Object.create(null);
+    for (let i = 0; i < ordered.length; i++) {
+      const f = ordered[i].family;
+      famCounts[f] = (famCounts[f] || 0) + 1;
+    }
+    const compileCurrent = () => {
+      const sub = [];
+      for (let i = 0; i < ordered.length; i++) if (activeFlags[i]) sub.push(ordered[i]);
+      return compile(makeRaw(sub));
+    };
+    // Keep at least 1 unit of every active clue family so multi-element combos don't drop a family
+    const canAct = (idx) => {
+      if (!activeFlags[idx]) return false;
+      const f = ordered[idx].family;
+      if (famCounts[f] <= 1) return false;
+      return true;
+    };
+    const applyAct = (idx) => {
+      activeFlags[idx] = 0;
+      const f = ordered[idx].family;
+      famCounts[f]--;
+      return () => {
+        activeFlags[idx] = 1;
+        famCounts[f]++;
+      };
+    };
+    const activeIdxs = () => {
+      const rem = [];
+      for (let i = 0; i < ordered.length; i++) if (activeFlags[i]) rem.push(i);
+      return rem;
+    };
+
+    let provedSol = p0.provedSol;
+    if (p0.baseTight) {
+      const r0 = pruneRulePass(activeIdxs(), {
+        deadline, canAct, applyAct, compileCurrent, mode: 'propagate', initProvedSol: provedSol,
+      });
+      provedSol = r0.provedSol;
+    }
+    const r1 = pruneRulePass(activeIdxs(), {
+      deadline, canAct, applyAct, compileCurrent, mode: 'rules', fastUpto, initProvedSol: provedSol,
+    });
+    provedSol = r1.provedSol;
+
+    const deepStrip = !beginnerOnly && !mediumOnly;
+    const pass2 = pruneExactWithRollback({
+      buildPass2Actions: () => {
+        // Re-order remaining indices by current surplus so Pass 2 preserves target mix
+        const rem = activeIdxs();
+        const remUnits = rem.map((idx) => ({ idx, subKey: ordered[idx].subKey }));
+        return orderUnitsByMix(remUnits, (u) => u.subKey, targetWeights, rand).map((u) => u.idx);
+      },
+      deadline,
+      canAct,
+      applyAct,
+      compileCurrent,
+      pruneNodeCap,
+      maxStrips: (rem) => (deepStrip ? rem.length : Math.max(2, Math.min(8, Math.ceil(rem.length * 0.45)))),
+      wantUnsolved: false,
+      isWithin,
+      beginnerOnly,
+      mediumOnly,
+      effectiveMaxTier,
+      mediumPolicy: 'skipGe1',
+      initProvedSol: provedSol,
+    });
+    if (pass2.failed || Date.now() >= deadline) continue;
+    provedSol = pass2.provedSol;
+
+    const finalUnits = [];
+    for (let i = 0; i < ordered.length; i++) if (activeFlags[i]) finalUnits.push(ordered[i]);
+    const finalRaw = makeRaw(finalUnits);
+    const P = compile(finalRaw);
+    if (P.hasCastle && hasInvalidCastleTile(P)) continue;
+    if (!isSolved(P, sampled.edges)) continue;
+
+    // Verify all selected elements are actually present in final puzzle
+    const present = new Set(finalUnits.map((u) => u.family));
+    if (regions) present.add(recipe.regions);
+    const allPresent = active.every((el) => present.has(el));
+    if (!allPresent) continue;
+
+    const sol = verifyUniqueSolution(P, 200000, provedSol);
+    if (!sol) continue;
+
+    const rated = pass2.cachedRated || rate(P);
+    if (!rated.solved) continue;
+
+    const necessityOk = !needsHybridCheck || checkHybridNecessity(P, rand, { maxNodes: 25000 });
+    const puz = attachPuzzleMeta(P, sol, rated);
+
+    if (necessityOk && (!wantTier || rated.tier === wantTier)) {
+      return { puzzle: puz, exact: true, attempts, elapsedMs: Date.now() - tStart, error: null };
+    }
+    considerFallback(puz, necessityOk ? 2 : 1);
+  }
+
+  return { puzzle: bestFallback, exact: false, attempts, elapsedMs: Date.now() - tStart, error: null };
+}

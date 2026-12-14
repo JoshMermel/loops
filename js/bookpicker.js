@@ -157,7 +157,10 @@ export function resolvePickerView(baseGroups, allBooks, path = [], solvedCounts 
   return { kind: 'branch', title, blurb: origNode.meta?.blurb || '', backLabel, backPath, cards, direct };
 }
 
-export function renderBookPickerDom({ body, groups, books, path, solvedCounts, currentBookId, onPick, onNavigate }) {
+export function renderBookPickerDom({
+  body, groups, books, path, solvedCounts, currentBookId, onPick, onNavigate,
+  onOpenBuilder = null, onRemoveBook = null,
+}) {
   body.textContent = '';
   const el = (tag, cls, text) => {
     const e = document.createElement(tag);
@@ -165,7 +168,15 @@ export function renderBookPickerDom({ body, groups, books, path, solvedCounts, c
     if (text !== undefined) e.textContent = text;
     return e;
   };
-  const view = resolvePickerView(groups, books, path, solvedCounts, currentBookId);
+  const effGroups = [...groups];
+  if (onOpenBuilder && !effGroups.some((g) => g.name === 'Puzzle Builder')) {
+    effGroups.push({
+      name: 'Puzzle Builder',
+      icon: '🛠',
+      blurb: 'Mix & match genres, sizes, and modifiers on demand.',
+    });
+  }
+  const view = resolvePickerView(effGroups, books, path, solvedCounts, currentBookId);
 
   if (view.backPath) {
     const back = el('button', 'bp-back', view.backLabel);
@@ -176,16 +187,44 @@ export function renderBookPickerDom({ body, groups, books, path, solvedCounts, c
   if (view.title) body.append(el('h3', 'bp-title', view.title));
   if (view.blurb) body.append(el('p', 'bp-blurb', view.blurb));
 
-  if (view.cards.length) {
+  if (onOpenBuilder && path.length === 1 && path[0] === 'Puzzle Builder') {
+    const buildBtn = el('button', 'bp-action-btn', '+ Build a puzzle');
+    buildBtn.type = 'button';
+    buildBtn.addEventListener('click', () => onOpenBuilder());
+    body.append(buildBtn);
+  }
+
+  const cards = view.cards.slice();
+  if (onOpenBuilder && !path.length && !cards.some((c) => c.name === 'Puzzle Builder')) {
+    cards.push({
+      icon: '🛠',
+      name: 'Puzzle Builder',
+      blurb: 'Mix & match genres, sizes, and modifiers on demand.',
+      meta: 'Generate custom',
+      current: false,
+      openBuilder: true,
+    });
+  }
+
+  if (cards.length) {
     const grid = el('div', 'bp-cards');
-    for (const c of view.cards) {
+    for (const c of cards) {
       const node = el('button', 'bp-card' + (c.current ? ' bp-current' : ''));
       node.type = 'button';
       if (c.current) node.setAttribute('aria-current', 'true');
       node.append(el('span', 'bp-card-icon', c.icon), el('span', 'bp-card-name', c.name));
       if (c.blurb) node.append(el('span', 'bp-card-blurb', c.blurb));
       if (c.meta) node.append(el('span', 'bp-card-meta', c.meta));
-      node.addEventListener('click', () => (c.onlyBook ? onPick(c.onlyBook) : onNavigate(c.nextPath)));
+      node.addEventListener('click', () => {
+        if (c.openBuilder) { onOpenBuilder(); return; }
+        // Keep Puzzle Builder and Your files navigable so Clear / Remove / Build actions are always reachable
+        if ((c.name === 'Puzzle Builder' && onOpenBuilder) || (c.name === 'Your files' && onRemoveBook)) {
+          onNavigate([c.name]);
+          return;
+        }
+        if (c.onlyBook) onPick(c.onlyBook);
+        else onNavigate(c.nextPath);
+      });
       grid.append(node);
     }
     body.append(grid);
@@ -205,7 +244,33 @@ export function renderBookPickerDom({ body, groups, books, path, solvedCounts, c
       count.classList.toggle('bp-count-done', item.count.done);
       node.append(text, count);
       node.addEventListener('click', () => onPick(b));
-      list.append(node);
+      if (onRemoveBook && b.id && b.id.startsWith('file:')) {
+        const row = el('div', 'bp-book-row');
+        const label = b.group === 'Puzzle Builder' ? 'Clear' : 'Remove';
+        const rm = el('button', 'bp-remove-btn', label);
+        rm.type = 'button';
+        let armed = false;
+        let disarmTimer = 0;
+        rm.addEventListener('click', () => {
+          if (!armed) {
+            armed = true;
+            rm.textContent = 'Confirm?';
+            rm.classList.add('confirm');
+            disarmTimer = setTimeout(() => {
+              armed = false;
+              rm.textContent = label;
+              rm.classList.remove('confirm');
+            }, 3500);
+            return;
+          }
+          clearTimeout(disarmTimer);
+          onRemoveBook(b);
+        });
+        row.append(node, rm);
+        list.append(row);
+      } else {
+        list.append(node);
+      }
     }
     body.append(list);
   }

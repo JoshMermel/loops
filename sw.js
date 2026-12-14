@@ -1,7 +1,7 @@
 // Opt-in service worker for offline Loops play.
 // Registered only when the user enables "Offline play" in Settings.
 const CACHE_PREFIX = 'loops-';
-const SHELL_VERSION = '2ef176b539';
+const SHELL_VERSION = 'e880767813';
 const APP_CACHE = `loops-app-${SHELL_VERSION}`;
 const BOOK_CACHE = 'loops-books-v1';
 const NETWORK_TIMEOUT_MS = 4000;
@@ -19,6 +19,7 @@ const APP_SHELL = [
   'js/board.js',
   'js/board_geom.js',
   'js/bookpicker.js',
+  'js/builder_ui.js',
   'js/changelog.js',
   'js/clues.js',
   'js/colormath.js',
@@ -27,6 +28,23 @@ const APP_SHELL = [
   'js/dual.js',
   'js/explain.js',
   'js/faceparity.js',
+  'js/gen/balance.js',
+  'js/gen/castlewall.js',
+  'js/gen/core.js',
+  'js/gen/corral.js',
+  'js/gen/custom.js',
+  'js/gen/detour.js',
+  'js/gen/geradeweg.js',
+  'js/gen/masyu.js',
+  'js/gen/midloop.js',
+  'js/gen/myopia.js',
+  'js/gen/regions.js',
+  'js/gen/regionvisits.js',
+  'js/gen/shingoki.js',
+  'js/gen/slitherlink.js',
+  'js/generator.js',
+  'js/genrunner.js',
+  'js/genworker.js',
   'js/grace.js',
   'js/helptext.js',
   'js/hint_ui.js',

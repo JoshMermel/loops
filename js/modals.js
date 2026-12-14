@@ -14,12 +14,13 @@ export function createModalManager(containerEl, getById = (id) => document.getEl
     }
   };
 
-  function setupModal(modalId, openBtnId, onOpen, returnFocusId = openBtnId) {
+  function setupModal(modalId, openBtnId, onOpen, returnFocusId = openBtnId, onClose = null) {
     const modal = getById(modalId);
     const openBtn = openBtnId ? getById(openBtnId) : null;
     modal.inert = true;
     modal.setAttribute('aria-hidden', 'true');
     const close = () => {
+      onClose?.();
       modal.classList.add('modal-hidden');
       modal.inert = true;
       modal.setAttribute('aria-hidden', 'true');

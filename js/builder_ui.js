@@ -1,0 +1,662 @@
+// Interactive Puzzle Builder modal UI controller.
+// Renders and synchronizes the composable recipe form, contextual sliders,
+// live Web Worker search progress, Cancel, and graceful timeout fallback.
+import {
+  BUILDER_DEFAULTS,
+  ELEMENT_LABELS,
+  MAX_BUILDER_DIM,
+  sizeCapsFor,
+  normalizeRecipe,
+  validateRecipe,
+  activeElementsOf,
+  describeRecipe,
+} from './gen/custom.js';
+
+const STORAGE_KEY = 'loops_builder_recipe';
+
+const SIZE_PRESETS = [
+  { label: '6×6', rows: 6, cols: 6 },
+  { label: '8×8', rows: 8, cols: 8 },
+  { label: '10×10', rows: 10, cols: 10 },
+  { label: '12×12', rows: 12, cols: 12 },
+  { label: '16×16', rows: 16, cols: 16 },
+  { label: '20×20', rows: 20, cols: 20 },
+  { label: '6×12', rows: 6, cols: 12 },
+];
+
+const TIER_OPTS = ['Any', 'Beginner', 'Medium', 'Hard', 'Expert'];
+
+const CIRCLE_OPTS = [
+  { id: 'none', label: 'None' },
+  { id: 'masyu', label: 'Masyu' },
+  { id: 'geradeweg', label: 'Geradeweg' },
+  { id: 'shingoki', label: 'Shingoki' },
+  { id: 'balance', label: 'Balance Loop' },
+];
+
+const CIRCLE_SUBS = {
+  masyu: [
+    { id: 'wb', label: 'White & Black' },
+    { id: 'gray', label: 'Include Gray' },
+    { id: 'allgray', label: 'All Gray' },
+    { id: 'white', label: 'All White' },
+    { id: 'black', label: 'All Black' },
+  ],
+  shingoki: [
+    { id: 'wb', label: 'White & Black' },
+    { id: 'white', label: 'All White' },
+    { id: 'black', label: 'All Black' },
+  ],
+  balance: [
+    { id: 'wb', label: 'White & Black' },
+    { id: 'unnumbered', label: 'Unnumbered' },
+    { id: 'white', label: 'All White' },
+    { id: 'black', label: 'All Black' },
+  ],
+};
+
+const CORRAL_SUBS = [
+  { id: 'in', label: 'Inside' },
+  { id: 'out', label: 'Outside' },
+  { id: 'inout', label: 'Inside & Outside' },
+  { id: 'gray', label: 'Gray' },
+];
+
+const CASTLE_SUBS = [
+  { id: 'mixed', label: 'Mixed' },
+  { id: 'gray', label: 'All Gray' },
+  { id: 'white', label: 'All White' },
+  { id: 'black', label: 'All Black' },
+];
+
+const MYOPIA_SUBS = [
+  { id: 'standard', label: 'Standard' },
+  { id: 'ties', label: 'Ties only' },
+];
+
+const REGION_OPTS = [
+  { id: 'none', label: 'None' },
+  { id: 'entry-exit', label: 'Entry-Exit' },
+  { id: 'double-back', label: 'Double Back' },
+  { id: 'detour', label: 'Detour' },
+];
+
+const GIVENS_OPTS = [
+  { id: 'none', label: 'None' },
+  { id: 'both', label: 'Segments & ×' },
+  { id: 'segments', label: 'Segments only' },
+  { id: 'crosses', label: '× only' },
+];
+
+const SYM_OPTS = [
+  { id: 'none', label: 'None' },
+  { id: 'any', label: 'Any' },
+  { id: 'rot180', label: '180°' },
+  { id: 'mirror', label: 'Mirror' },
+  { id: 'transpose', label: 'Diagonal' },
+];
+
+const BUDGET_OPTS = [
+  { ms: 5000, label: '5s' },
+  { ms: 10000, label: '10s' },
+  { ms: 20000, label: '20s' },
+];
+
+function loadSavedRecipe(store) {
+  try {
+    const raw = store.get(STORAGE_KEY);
+    if (raw) return normalizeRecipe(JSON.parse(raw));
+  } catch { /* ignore */ }
+  return normalizeRecipe(BUILDER_DEFAULTS);
+}
+
+function saveRecipe(store, recipe) {
+  try { store.set(STORAGE_KEY, JSON.stringify(recipe)); } catch { /* ignore */ }
+}
+
+function el(tag, cls = '', text = null) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== null) node.textContent = text;
+  return node;
+}
+
+function makePill({ label, active, disabled = false, title = '', onClick }) {
+  const b = el('button', `bld-pill${active ? ' active' : ''}`, label);
+  b.type = 'button';
+  b.setAttribute('aria-pressed', active ? 'true' : 'false');
+  if (disabled) b.disabled = true;
+  if (title) b.title = title;
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+/**
+ * Wire the Puzzle Builder modal and expose `{ open, cancel, generateQuick, getRecipe }`.
+ */
+export function wireBuilderUI({
+  bodyEl,
+  footerEl,
+  modal,
+  store,
+  runner,
+  onPuzzleReady,
+  onQuickStateChange = null,
+}) {
+  let recipe = loadSavedRecipe(store);
+  let searching = false;
+  let quickMode = false;
+  let progressInfo = null; // { attempt, bestTier, elapsedMs }
+  let fallbackResult = null; // last non-exact result from timeout
+  let lastError = null;
+  let elapsedTimer = null;
+  let searchStartedAt = 0;
+
+  const stopTimer = () => {
+    if (elapsedTimer) { clearInterval(elapsedTimer); elapsedTimer = null; }
+  };
+
+  const setRecipe = (patch) => {
+    recipe = normalizeRecipe({ ...recipe, ...patch });
+    fallbackResult = null;
+    lastError = null;
+    saveRecipe(store, recipe);
+    render();
+  };
+
+  const updateProgressText = () => {
+    const statusEl = footerEl.querySelector('.bld-progress-text');
+    if (!statusEl || !searching) return;
+    const sec = ((Date.now() - searchStartedAt) / 1000).toFixed(1);
+    const att = progressInfo ? ` · attempt #${progressInfo.attempt}` : '';
+    const best = progressInfo && progressInfo.bestTier ? ` · closest: ${progressInfo.bestTier}` : '';
+    statusEl.textContent = `Searching… ${sec}s${att}${best}`;
+  };
+
+  const finishSearch = () => {
+    searching = false;
+    quickMode = false;
+    stopTimer();
+    onQuickStateChange?.(false);
+  };
+
+  function startSearch({ budgetOverride = null, quick = false } = {}) {
+    const err = validateRecipe(recipe);
+    if (err) {
+      lastError = err;
+      render();
+      return;
+    }
+    fallbackResult = null;
+    lastError = null;
+    searching = true;
+    quickMode = quick;
+    progressInfo = { attempt: 1, bestTier: null, elapsedMs: 0 };
+    searchStartedAt = Date.now();
+    onQuickStateChange?.(quick);
+    stopTimer();
+    elapsedTimer = setInterval(updateProgressText, 200);
+    render();
+
+    const runRecipe = budgetOverride ? { ...recipe, budgetMs: budgetOverride } : recipe;
+    runner.run({ recipe: runRecipe }, {
+      onProgress: (p) => {
+        progressInfo = p;
+        updateProgressText();
+      },
+      done: (runErr, res) => {
+        const wasQuick = quickMode;
+        finishSearch();
+        if (runErr) {
+          lastError = runErr.message || 'Generation failed.';
+          if (wasQuick) modal.open();
+          render();
+          return;
+        }
+        if (res.error) {
+          lastError = res.error;
+          if (wasQuick) modal.open();
+          render();
+          return;
+        }
+        if (res.csv && res.exact) {
+          modal.close();
+          onPuzzleReady(res, recipe);
+          render();
+          return;
+        }
+        // Timed out without exact target tier
+        fallbackResult = res;
+        if (wasQuick) modal.open();
+        render();
+      },
+    });
+  }
+
+  function cancelSearch() {
+    if (!searching) return;
+    runner.cancel();
+    finishSearch();
+    render();
+  }
+
+  function render() {
+    const norm = normalizeRecipe(recipe);
+    const caps = sizeCapsFor(norm.rows, norm.cols);
+    const active = activeElementsOf(norm);
+    const validErr = validateRecipe(norm);
+    const hasRegions = norm.regions !== 'none';
+    const hasCastle = norm.castle !== 'none';
+    const hasSwiss = norm.swiss;
+    const isSquare = norm.rows === norm.cols;
+    const showCircleMix = (norm.circle === 'masyu' || norm.circle === 'shingoki' || norm.circle === 'balance')
+      && norm.circleSub === 'wb';
+
+    bodyEl.textContent = '';
+
+    // ---- 1. Size & Difficulty ----
+    const secSize = el('section', 'bld-section');
+    secSize.append(el('div', 'bld-section-title', 'Board & Difficulty'));
+
+    const sizeRow = el('div', 'bld-row');
+    sizeRow.append(el('span', 'bld-label', 'Size'));
+    const sizeControls = el('div', 'bld-controls');
+    const presetWrap = el('div', 'bld-pills');
+    for (const p of SIZE_PRESETS) {
+      presetWrap.append(makePill({
+        label: p.label,
+        active: norm.rows === p.rows && norm.cols === p.cols,
+        disabled: searching,
+        onClick: () => setRecipe({ rows: p.rows, cols: p.cols }),
+      }));
+    }
+    const dimWrap = el('div', 'bld-dims');
+    const colsIn = document.createElement('input');
+    colsIn.type = 'number'; colsIn.min = '5'; colsIn.max = String(MAX_BUILDER_DIM);
+    colsIn.value = String(norm.cols); colsIn.disabled = searching;
+    colsIn.setAttribute('aria-label', 'Columns');
+    colsIn.addEventListener('change', () => setRecipe({ cols: +colsIn.value || 8 }));
+    const rowsIn = document.createElement('input');
+    rowsIn.type = 'number'; rowsIn.min = '5'; rowsIn.max = String(MAX_BUILDER_DIM);
+    rowsIn.value = String(norm.rows); rowsIn.disabled = searching;
+    rowsIn.setAttribute('aria-label', 'Rows');
+    rowsIn.addEventListener('change', () => setRecipe({ rows: +rowsIn.value || 8 }));
+    dimWrap.append(colsIn, el('span', 'bld-dim-x', '×'), rowsIn);
+    sizeControls.append(presetWrap, dimWrap);
+    sizeRow.append(sizeControls);
+    secSize.append(sizeRow);
+
+    const tierRow = el('div', 'bld-row');
+    tierRow.append(el('span', 'bld-label', 'Difficulty'));
+    const tierCol = el('div', 'bld-controls');
+    const tierPills = el('div', 'bld-pills');
+    const maxTierOrder = { Beginner: 0, Medium: 1, Hard: 2, Expert: 3 };
+    const capOrder = maxTierOrder[caps.maxTier];
+    for (const t of TIER_OPTS) {
+      const overCap = t !== 'Any' && maxTierOrder[t] > capOrder;
+      tierPills.append(makePill({
+        label: t,
+        active: norm.targetTier === t,
+        disabled: searching || overCap,
+        title: overCap ? `Capped to ${caps.maxTier} on boards larger than ${caps.isHuge ? '16×16' : '12×12'}` : '',
+        onClick: () => setRecipe({ targetTier: t }),
+      }));
+    }
+    tierCol.append(tierPills);
+    if (caps.isLarge) {
+      tierCol.append(el(
+        'div',
+        'bld-group-hint',
+        caps.isHuge
+          ? 'Boards > 16×16 cap difficulty to Medium and disable Regions & Full board.'
+          : 'Boards > 12×12 cap difficulty to Hard and disable Regions & Full board.',
+      ));
+    }
+    tierRow.append(tierCol);
+    secSize.append(tierRow);
+    bodyEl.append(secSize);
+
+    // ---- 2. Puzzle Elements ----
+    const secElem = el('section', 'bld-section');
+    secElem.append(el('div', 'bld-section-title', 'Puzzle Elements'));
+
+    // 2a. Vertex Circles (radio)
+    const circleGrp = el('div', 'bld-group');
+    const circleHead = el('div', 'bld-group-head');
+    circleHead.append(el('span', 'bld-group-name', 'Vertex Circles'), el('span', 'bld-group-hint', 'pick at most one'));
+    const circlePills = el('div', 'bld-pills');
+    for (const opt of CIRCLE_OPTS) {
+      circlePills.append(makePill({
+        label: opt.label,
+        active: norm.circle === opt.id,
+        disabled: searching,
+        onClick: () => setRecipe({ circle: opt.id, circleSub: CIRCLE_SUBS[opt.id]?.[0]?.id || 'default' }),
+      }));
+    }
+    circleGrp.append(circleHead, circlePills);
+    if (CIRCLE_SUBS[norm.circle]) {
+      const subRow = el('div', 'bld-subrow');
+      subRow.append(el('span', 'bld-sublabel', `${ELEMENT_LABELS[norm.circle]}:`));
+      const subPills = el('div', 'bld-pills bld-pills--sm');
+      for (const s of CIRCLE_SUBS[norm.circle]) {
+        subPills.append(makePill({
+          label: s.label,
+          active: norm.circleSub === s.id,
+          disabled: searching,
+          onClick: () => setRecipe({ circleSub: s.id }),
+        }));
+      }
+      subRow.append(subPills);
+      circleGrp.append(subRow);
+    }
+    secElem.append(circleGrp);
+
+    // 2b. Mid-loop (independent toggle)
+    const midGrp = el('div', 'bld-group');
+    const midHead = el('div', 'bld-group-head');
+    midHead.append(el('span', 'bld-group-name', 'Mid-loop'), el('span', 'bld-group-hint', 'combines with any genre'));
+    const midPills = el('div', 'bld-pills');
+    midPills.append(makePill({
+      label: 'Include Mid-loop dots',
+      active: norm.midloop,
+      disabled: searching,
+      onClick: () => setRecipe({ midloop: !norm.midloop }),
+    }));
+    midGrp.append(midHead, midPills);
+    secElem.append(midGrp);
+
+    // 2c. Square & Wall Clues (combinable checkboxes)
+    const faceGrp = el('div', 'bld-group');
+    const faceHead = el('div', 'bld-group-head');
+    faceHead.append(el('span', 'bld-group-name', 'Square & Wall Clues'), el('span', 'bld-group-hint', 'combine freely'));
+    const facePills = el('div', 'bld-pills');
+    facePills.append(
+      makePill({
+        label: 'Slitherlink',
+        active: norm.slither,
+        disabled: searching,
+        onClick: () => setRecipe({ slither: !norm.slither }),
+      }),
+      makePill({
+        label: 'Corral',
+        active: norm.corral !== 'none',
+        disabled: searching,
+        onClick: () => setRecipe({ corral: norm.corral === 'none' ? 'in' : 'none' }),
+      }),
+      makePill({
+        label: 'Castle Wall',
+        active: hasCastle,
+        disabled: searching || hasRegions || hasSwiss,
+        title: hasRegions ? 'Not available with Regions' : hasSwiss ? 'Not available with Swiss cheese holes' : '',
+        onClick: () => setRecipe({ castle: hasCastle ? 'none' : 'mixed' }),
+      }),
+      makePill({
+        label: 'Uchisoto',
+        active: norm.uchisoto,
+        disabled: searching,
+        onClick: () => setRecipe({ uchisoto: !norm.uchisoto }),
+      }),
+      makePill({
+        label: 'Myopia',
+        active: norm.myopia !== 'none',
+        disabled: searching,
+        onClick: () => setRecipe({ myopia: norm.myopia === 'none' ? 'standard' : 'none' }),
+      }),
+    );
+    faceGrp.append(faceHead, facePills);
+
+    if (norm.corral !== 'none') {
+      const subRow = el('div', 'bld-subrow');
+      subRow.append(el('span', 'bld-sublabel', 'Corral:'));
+      const sp = el('div', 'bld-pills bld-pills--sm');
+      for (const s of CORRAL_SUBS) {
+        sp.append(makePill({ label: s.label, active: norm.corral === s.id, disabled: searching, onClick: () => setRecipe({ corral: s.id }) }));
+      }
+      subRow.append(sp);
+      faceGrp.append(subRow);
+    }
+    if (hasCastle) {
+      const subRow = el('div', 'bld-subrow');
+      subRow.append(el('span', 'bld-sublabel', 'Castle Wall:'));
+      const sp = el('div', 'bld-pills bld-pills--sm');
+      for (const s of CASTLE_SUBS) {
+        sp.append(makePill({ label: s.label, active: norm.castle === s.id, disabled: searching, onClick: () => setRecipe({ castle: s.id }) }));
+      }
+      subRow.append(sp);
+      faceGrp.append(subRow);
+    }
+    if (norm.myopia !== 'none') {
+      const subRow = el('div', 'bld-subrow');
+      subRow.append(el('span', 'bld-sublabel', 'Myopia:'));
+      const sp = el('div', 'bld-pills bld-pills--sm');
+      for (const s of MYOPIA_SUBS) {
+        sp.append(makePill({ label: s.label, active: norm.myopia === s.id, disabled: searching, onClick: () => setRecipe({ myopia: s.id }) }));
+      }
+      subRow.append(sp);
+      faceGrp.append(subRow);
+    }
+    secElem.append(faceGrp);
+
+    // 2d. Regions (radio)
+    const regGrp = el('div', 'bld-group');
+    const regHead = el('div', 'bld-group-head');
+    regHead.append(
+      el('span', 'bld-group-name', 'Regions'),
+      el('span', 'bld-group-hint', caps.isLarge ? 'available up to 12×12' : 'pick at most one · requires full board'),
+    );
+    const regPills = el('div', 'bld-pills');
+    for (const opt of REGION_OPTS) {
+      const dis = caps.isLarge && opt.id !== 'none';
+      regPills.append(makePill({
+        label: opt.label,
+        active: norm.regions === opt.id,
+        disabled: searching || dis,
+        title: dis ? 'Regions are available on boards up to 12×12' : '',
+        onClick: () => setRecipe({ regions: opt.id }),
+      }));
+    }
+    regGrp.append(regHead, regPills);
+    secElem.append(regGrp);
+    bodyEl.append(secElem);
+
+    // ---- 3. Board Modifiers ----
+    const secMod = el('section', 'bld-section');
+    secMod.append(el('div', 'bld-section-title', 'Board Modifiers'));
+
+    const fullRow = el('div', 'bld-row');
+    fullRow.append(el('span', 'bld-label', 'Full board'));
+    const fullPills = el('div', 'bld-pills');
+    fullPills.append(makePill({
+      label: hasRegions ? 'Visit every dot (required by Regions)' : 'Visit every dot',
+      active: norm.fullBoard,
+      disabled: searching || hasRegions || caps.isLarge,
+      title: caps.isLarge ? 'Full-board loops are available on boards up to 12×12' : '',
+      onClick: () => setRecipe({ fullBoard: !norm.fullBoard }),
+    }));
+    fullRow.append(fullPills);
+    secMod.append(fullRow);
+
+    const givRow = el('div', 'bld-row');
+    givRow.append(el('span', 'bld-label', 'Pre-filled marks'));
+    const givPills = el('div', 'bld-pills');
+    for (const opt of GIVENS_OPTS) {
+      givPills.append(makePill({
+        label: opt.label,
+        active: norm.givens === opt.id,
+        disabled: searching,
+        onClick: () => setRecipe({ givens: opt.id }),
+      }));
+    }
+    givRow.append(givPills);
+    secMod.append(givRow);
+
+    const symRow = el('div', 'bld-row');
+    symRow.append(el('span', 'bld-label', 'Symmetry'));
+    const symPills = el('div', 'bld-pills');
+    for (const opt of SYM_OPTS) {
+      const diagDis = opt.id === 'transpose' && !isSquare;
+      symPills.append(makePill({
+        label: opt.label,
+        active: norm.symmetry === opt.id,
+        disabled: searching || hasRegions || diagDis,
+        title: hasRegions ? 'Not available with Regions' : diagDis ? 'Requires a square board' : '',
+        onClick: () => setRecipe({ symmetry: opt.id }),
+      }));
+    }
+    symRow.append(symPills);
+    secMod.append(symRow);
+
+    const swRow = el('div', 'bld-row');
+    swRow.append(el('span', 'bld-label', 'Holes'));
+    const swPills = el('div', 'bld-pills');
+    swPills.append(makePill({
+      label: 'Swiss cheese holes',
+      active: norm.swiss,
+      disabled: searching || hasRegions || hasCastle,
+      title: hasRegions ? 'Not available with Regions' : hasCastle ? 'Not available with Castle Wall' : '',
+      onClick: () => setRecipe({ swiss: !norm.swiss }),
+    }));
+    swRow.append(swPills);
+    secMod.append(swRow);
+    bodyEl.append(secMod);
+
+    // ---- 4. Mix & Search (contextual sliders + timeout) ----
+    const secTune = el('section', 'bld-section');
+    secTune.append(el('div', 'bld-section-title', 'Mix & Search'));
+
+    if (showCircleMix) {
+      const mixRow = el('div', 'bld-slider-row');
+      const bPct = Math.round(norm.circleMix * 100);
+      const wPct = 100 - bPct;
+      const lbl = el('div', 'bld-slider-head');
+      const valSpan = el('span', 'bld-slider-val', `${wPct}% White · ${bPct}% Black`);
+      lbl.append(el('span', 'bld-label', 'White ↔ Black'), valSpan);
+      const range = document.createElement('input');
+      range.type = 'range'; range.min = '15'; range.max = '85'; range.step = '5';
+      range.value = String(bPct); range.disabled = searching;
+      range.addEventListener('input', () => {
+        const bp = +range.value;
+        valSpan.textContent = `${100 - bp}% White · ${bp}% Black`;
+      });
+      range.addEventListener('change', () => setRecipe({ circleMix: (+range.value) / 100 }));
+      mixRow.append(lbl, range);
+      secTune.append(mixRow);
+    }
+
+    if (active.length >= 2) {
+      const wWrap = el('div', 'bld-weights');
+      wWrap.append(el('div', 'bld-group-hint', 'Element emphasis (higher keeps more of that clue type)'));
+      for (const key of active) {
+        const wVal = Math.max(1, Math.min(5, Math.round(Number(norm.weights[key] ?? 3))));
+        const row = el('div', 'bld-weight-row');
+        const nameEl = el('span', 'bld-weight-name', ELEMENT_LABELS[key] || key);
+        const valEl = el('span', 'bld-weight-num', String(wVal));
+        const slider = document.createElement('input');
+        slider.type = 'range'; slider.min = '1'; slider.max = '5'; slider.step = '1';
+        slider.value = String(wVal); slider.disabled = searching;
+        slider.addEventListener('input', () => { valEl.textContent = slider.value; });
+        slider.addEventListener('change', () => {
+          setRecipe({ weights: { ...norm.weights, [key]: +slider.value } });
+        });
+        row.append(nameEl, slider, valEl);
+        wWrap.append(row);
+      }
+      secTune.append(wWrap);
+    }
+
+    const budRow = el('div', 'bld-row');
+    budRow.append(el('span', 'bld-label', 'Time limit'));
+    const budPills = el('div', 'bld-pills');
+    for (const b of BUDGET_OPTS) {
+      budPills.append(makePill({
+        label: b.label,
+        active: norm.budgetMs === b.ms,
+        disabled: searching,
+        onClick: () => setRecipe({ budgetMs: b.ms }),
+      }));
+    }
+    budRow.append(budPills);
+    secTune.append(budRow);
+    bodyEl.append(secTune);
+
+    // ---- Sticky Footer: Summary / Validation / Progress / Fallback / Actions ----
+    footerEl.textContent = '';
+
+    if (lastError) {
+      footerEl.append(el('div', 'bld-banner bld-banner--err', lastError));
+    } else if (validErr) {
+      footerEl.append(el('div', 'bld-banner bld-banner--warn', validErr));
+    } else if (fallbackResult) {
+      const fb = el('div', 'bld-banner bld-banner--fb');
+      const sec = (fallbackResult.elapsedMs / 1000).toFixed(1);
+      const msg = fallbackResult.csv
+        ? `Didn't hit ${norm.targetTier} in ${sec}s (${fallbackResult.attempts} attempts). Found a unique ${fallbackResult.tier} puzzle.`
+        : `No unique puzzle found in ${sec}s (${fallbackResult.attempts} attempts). Try a longer limit or simpler combination.`;
+      fb.append(el('div', 'bld-fb-msg', msg));
+      const fbBtns = el('div', 'bld-fb-btns');
+      if (fallbackResult.csv) {
+        const playBtn = el('button', 'bld-btn-primary', `Play ${fallbackResult.tier} instead`);
+        playBtn.type = 'button';
+        playBtn.addEventListener('click', () => {
+          const chosen = fallbackResult;
+          fallbackResult = null;
+          modal.close();
+          onPuzzleReady(chosen, norm);
+          render();
+        });
+        fbBtns.append(playBtn);
+      }
+      const moreBtn = el('button', '', 'Keep searching (+15s)');
+      moreBtn.type = 'button';
+      moreBtn.addEventListener('click', () => startSearch({ budgetOverride: 15000 }));
+      fbBtns.append(moreBtn);
+      fb.append(fbBtns);
+      footerEl.append(fb);
+    } else {
+      const sum = el('div', 'bld-summary', `${describeRecipe(norm)} · ${norm.targetTier}`);
+      footerEl.append(sum);
+    }
+
+    const actions = el('div', 'bld-actions');
+    if (searching) {
+      const prog = el('div', 'bld-progress');
+      prog.append(el('span', 'bld-spinner'), el('span', 'bld-progress-text', 'Searching…'));
+      const cancelBtn = el('button', 'bld-btn-cancel', 'Cancel');
+      cancelBtn.type = 'button';
+      cancelBtn.addEventListener('click', cancelSearch);
+      actions.append(prog, cancelBtn);
+    } else {
+      const resetBtn = el('button', 'ghost bld-btn-reset', 'Reset');
+      resetBtn.type = 'button';
+      resetBtn.addEventListener('click', () => {
+        recipe = normalizeRecipe(BUILDER_DEFAULTS);
+        fallbackResult = null;
+        lastError = null;
+        saveRecipe(store, recipe);
+        render();
+      });
+      const goBtn = el('button', 'bld-btn-primary', 'Generate puzzle');
+      goBtn.type = 'button';
+      goBtn.disabled = Boolean(validErr);
+      goBtn.addEventListener('click', () => startSearch());
+      actions.append(resetBtn, goBtn);
+    }
+    footerEl.append(actions);
+    if (searching) updateProgressText();
+  }
+
+  render();
+
+  return {
+    render,
+    cancel: cancelSearch,
+    getRecipe: () => normalizeRecipe(recipe),
+    generateQuick: () => startSearch({ quick: true }),
+    open: () => {
+      fallbackResult = null;
+      lastError = null;
+      render();
+      modal.open();
+    },
+  };
+}

@@ -1,11 +1,14 @@
 // App controller: coordinates board gestures, hints, deep links, and extracted session/bookpicker/offline/modal modules.
 import {
-  compile, parseCsv, isSolved, puzzleHash, WHITE, BLACK,
+  compile, parseCsv, toCsv, isSolved, puzzleHash, WHITE, BLACK,
 } from './logic.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 import { TIER_INFO, beyondHints } from './rating.js';
 import { computeHint, advanceHint, checkMarksAgainstSolution, formatCheckResult } from './hintstep.js';
 import { makeHintRunner } from './hintrunner.js';
+import { makeGenRunner } from './genrunner.js';
+import { runGenTask } from './genworker.js';
+import { wireBuilderUI } from './builder_ui.js';
 import {
   cycleEdgeMark, toggleEdgeCross, cycleFaceMark, cycleFaceMarkReverse, setFaceGroup,
   cycleGrayLabel, cycleGrayLabelReverse, reconcileAutoGray,
@@ -24,6 +27,7 @@ import {
 import {
   createStore, persistProgress as persistProgressTo,
   rememberFileBook as rememberFileBookIn, restoreFileBook as restoreFileBookFrom,
+  clearFileBook as clearFileBookIn,
 } from './storage.js';
 import {
   isGivenEdge, emptyMarks, cloneMarks, sameMarks, isPristine as isPristineMarks,
@@ -470,29 +474,39 @@ function updateButtons() {
 // ------------------------------------------------------------ toasts, check, hint
 
 let toastTimer = 0;
-function retireToast(el) {
-  // Keep space reserved for an in-page hint toast so dismissing it doesn't shift the board under the pointer
-  if (el.classList.contains('below') && !el.hidden) el.classList.add('ghost');
-  else el.hidden = true;
+let hintMinH = 0;
+function retireHintBox() {
+  // Keep space reserved for the in-page hint box so dismissing or swapping hints never jump-scrolls the page
+  const box = $('hint-box');
+  if (!box.hidden) box.classList.add('ghost');
 }
 function hideToast() {
   clearTimeout(toastTimer);
   const el = $('toast');
-  if (el.classList.contains('hint')) retireToast(el);
-  else { el.hidden = true; el.classList.remove('ghost'); }
+  el.hidden = true;
+  retireHintBox();
 }
 function dropToast() {
   clearTimeout(toastTimer);
   const el = $('toast');
   el.hidden = true;
-  el.className = 'toast';
-  el.innerHTML = '';
+  el.textContent = '';
+  const box = $('hint-box');
+  box.hidden = true;
+  box.className = 'toast hint below';
+  box.innerHTML = '';
+  box.style.minHeight = '';
+  hintMinH = 0;
 }
 function dismissToast() {
   const el = $('toast');
-  if (el.hidden || el.classList.contains('ghost')) return;
+  const box = $('hint-box');
+  const toastOpen = !el.hidden;
+  const hintOpen = !box.hidden && !box.classList.contains('ghost');
+  if (!toastOpen && !hintOpen && !(state.hint && state.hint.visible)) return;
   clearTimeout(toastTimer);
-  retireToast(el);
+  el.hidden = true;
+  retireHintBox();
   if (state.hint && state.hint.visible) {
     state.hint.visible = false;
     board.render(state.marks, analyse());
@@ -505,14 +519,17 @@ function toast(msg, ms = 3200) {
   el.className = 'toast';
   el.textContent = msg;
   el.hidden = false;
-  toastTimer = setTimeout(dismissToast, ms);
+  toastTimer = setTimeout(() => { el.hidden = true; }, ms);
 }
 
-// Clicking anywhere on the page dismisses an open toast (Hint button is exempt so clicking Hint again advances/cycles)
+// Clicking anywhere on the page dismisses an open toast/hint (Hint button and inline hint toggle buttons are exempt)
 document.addEventListener('pointerdown', (e) => {
-  if (!e.target.closest('#hint-btn')) dismissToast();
+  if (!e.target.closest('#hint-btn, .hint-toggle')) dismissToast();
 }, true);
 $('toast').addEventListener('click', dismissToast);
+$('hint-box').addEventListener('click', (e) => {
+  if (!e.target.closest('.hint-toggle')) dismissToast();
+});
 
 function checkSoFar() {
   if (!state.P) return;
@@ -523,21 +540,32 @@ function checkSoFar() {
   toast(formatCheckResult(checkMarksAgainstSolution(state.P, state.marks)));
 }
 
-const showHint = (meta, text, extraLine, usedRoles, faceLabels = null, clueLabel = null, lineLegend = null, toggleButton = null, checker = false) => showHintToast({
-  el: $('toast'),
-  clearTimer: () => clearTimeout(toastTimer),
-  meta,
-  text,
-  extraLine,
-  usedRoles,
-  P: state.P,
-  faceLabels,
-  clueLabel,
-  hasChain: Boolean(lineLegend && (lineLegend === true || lineLegend.chain)),
-  lineLegend: typeof lineLegend === 'object' ? lineLegend : null,
-  toggleButton,
-  checker,
-});
+const showHint = (meta, text, extraLine, usedRoles, faceLabels = null, clueLabel = null, lineLegend = null, toggleButton = null, checker = false) => {
+  clearTimeout(toastTimer);
+  $('toast').hidden = true;
+  const box = $('hint-box');
+  if (hintMinH) box.style.minHeight = `${hintMinH}px`;
+  showHintToast({
+    el: box,
+    clearTimer: () => clearTimeout(toastTimer),
+    meta,
+    text,
+    extraLine,
+    usedRoles,
+    P: state.P,
+    faceLabels,
+    clueLabel,
+    hasChain: Boolean(lineLegend && (lineLegend === true || lineLegend.chain)),
+    lineLegend: typeof lineLegend === 'object' ? lineLegend : null,
+    toggleButton,
+    checker,
+  });
+  const h = box.offsetHeight;
+  if (h > hintMinH) {
+    hintMinH = h;
+    box.style.minHeight = `${hintMinH}px`;
+  }
+};
 
 const hintRunner = makeHintRunner({
   createWorker: () => new Worker(new URL('./hintworker.js', import.meta.url), { type: 'module' }),
@@ -691,6 +719,7 @@ function openPuzzle(idx) {
 
   $('turn-btn').hidden = baseP.rows === baseP.cols;
   $('share-btn').hidden = book.id.startsWith('file:');
+  $('custom-actions').hidden = book.id !== CUSTOM_BOOK_ID;
   $('puz-num').value = idx + 1;
   $('puz-num').max = book.puzzles.length;
   $('puz-total').textContent = book.puzzles.length;
@@ -755,11 +784,27 @@ async function openBook(bookId, idx = 0) {
     return;
   }
   if (seq !== openBookSeq) return;
+  if (!entry.id.startsWith('file:')) prevRegularBookId = entry.id;
   state.book = { id: entry.id, name: entry.name, puzzles: raw };
   state.rotOverride = null;
   progress.recordBookSolved(state.book);
   syncBookButton();
   openPuzzle(idx);
+}
+
+const CUSTOM_BOOK_ID = 'file:custom-builder';
+const CUSTOM_BOOK_NAME = 'Custom Builder';
+const CUSTOM_BOOK_GROUP = 'Puzzle Builder';
+const CUSTOM_BOOK_KEY = 'loops_custom_book';
+const MAX_CUSTOM_PUZZLES = 80;
+let defaultBookId = null;
+let prevRegularBookId = null;
+
+function fallbackBookId() {
+  if (prevRegularBookId && state.books.some((b) => b.id === prevRegularBookId)) return prevRegularBookId;
+  if (defaultBookId && state.books.some((b) => b.id === defaultBookId)) return defaultBookId;
+  const reg = state.books.find((b) => !b.id.startsWith('file:'));
+  return reg ? reg.id : (state.books[0]?.id || null);
 }
 
 async function restoreFileBook() {
@@ -768,6 +813,70 @@ async function restoreFileBook() {
     const puzzles = f && parseCsv(f.text);
     if (puzzles && puzzles.length) state.books.push({ id: `file:${f.name}`, name: f.name, puzzles, count: puzzles.length });
   } catch { /* ignore */ }
+  try {
+    const raw = store.get(CUSTOM_BOOK_KEY);
+    const puzzles = raw && parseCsv(raw);
+    if (puzzles && puzzles.length) {
+      state.books.push({ id: CUSTOM_BOOK_ID, name: CUSTOM_BOOK_NAME, group: CUSTOM_BOOK_GROUP, puzzles, count: puzzles.length });
+    }
+  } catch { /* ignore */ }
+}
+
+function appendCustomPuzzle(res) {
+  const parsed = parseCsv(res.csv);
+  if (!parsed.length) return Promise.resolve();
+  const compiled = compile(parsed[0]);
+  let entry = state.books.find((b) => b.id === CUSTOM_BOOK_ID);
+  if (!entry) {
+    entry = { id: CUSTOM_BOOK_ID, name: CUSTOM_BOOK_NAME, group: CUSTOM_BOOK_GROUP, puzzles: [], count: 0 };
+    state.books.push(entry);
+  }
+  const list = entry.puzzles.slice();
+  list.push(compiled);
+  while (list.length > MAX_CUSTOM_PUZZLES) list.shift();
+  entry.puzzles = list;
+  entry.count = list.length;
+  try { store.set(CUSTOM_BOOK_KEY, toCsv(list)); } catch { /* ignore if storage full */ }
+  return openBook(CUSTOM_BOOK_ID, list.length - 1);
+}
+
+async function deleteCurrentCustomPuzzle() {
+  if (!state.book || state.book.id !== CUSTOM_BOOK_ID) return;
+  const entry = state.books.find((b) => b.id === CUSTOM_BOOK_ID);
+  if (!entry || !entry.puzzles.length) return;
+  const list = entry.puzzles.slice();
+  const delIdx = state.idx;
+  list.splice(delIdx, 1);
+  if (!list.length) {
+    store.del(CUSTOM_BOOK_KEY);
+    state.books = state.books.filter((b) => b.id !== CUSTOM_BOOK_ID);
+    const nextId = fallbackBookId();
+    if (nextId) await openBook(nextId, savedBookIdx(nextId));
+    toast('Deleted last custom puzzle.');
+    return;
+  }
+  entry.puzzles = list;
+  entry.count = list.length;
+  try { store.set(CUSTOM_BOOK_KEY, toCsv(list)); } catch { /* ignore */ }
+  await openBook(CUSTOM_BOOK_ID, Math.min(delIdx, list.length - 1));
+  toast('Deleted puzzle.');
+}
+
+async function removeFileBook(b) {
+  if (!b || !b.id.startsWith('file:')) return;
+  const wasCurrent = Boolean(state.book && state.book.id === b.id);
+  if (b.id === CUSTOM_BOOK_ID) {
+    store.del(CUSTOM_BOOK_KEY);
+  } else {
+    await clearFileBookIn(store);
+  }
+  state.books = state.books.filter((x) => x.id !== b.id);
+  if (wasCurrent) {
+    const nextId = fallbackBookId();
+    if (nextId) await openBook(nextId, savedBookIdx(nextId));
+  }
+  renderBookPicker([]);
+  toast(b.id === CUSTOM_BOOK_ID ? 'Cleared Custom Builder.' : `Removed "${b.name}".`);
 }
 
 async function init() {
@@ -775,6 +884,7 @@ async function init() {
   try { manifest = await (await fetch('data/manifest.json')).json(); } catch { /* ignore */ }
   state.books = manifest.books || [];
   state.groups = manifest.groups || [];
+  defaultBookId = manifest.default || state.books[0]?.id || null;
   await restoreFileBook();
   syncBookButton();
   offlineUI.syncUI();
@@ -870,6 +980,43 @@ function renderBrowse() {
 }
 
 const browseModal = modalManager.setupModal('browse-modal', 'browse-btn', renderBrowse);
+
+// ---- Puzzle Builder
+const genRunner = makeGenRunner({
+  createWorker: () => new Worker(new URL('./genworker.js', import.meta.url), { type: 'module' }),
+  runHere: (task, onProgress) => runGenTask(task, onProgress),
+});
+let builderUI = null;
+const builderModal = modalManager.setupModal(
+  'builder-modal',
+  null,
+  () => builderUI?.render(),
+  'book-btn',
+  () => builderUI?.cancel(),
+);
+builderUI = wireBuilderUI({
+  bodyEl: $('builder-body'),
+  footerEl: $('builder-footer'),
+  modal: builderModal,
+  store,
+  runner: genRunner,
+  onPuzzleReady: (res) => {
+    appendCustomPuzzle(res).then(() => {
+      toast(`Built ${res.tier || 'custom'} puzzle in ${(res.elapsedMs / 1000).toFixed(1)}s`, 2400);
+    });
+  },
+  onQuickStateChange: (busy) => {
+    const btn = $('custom-another-btn');
+    btn.textContent = busy ? 'Cancel…' : '+ Another';
+    btn.classList.toggle('busy', busy);
+  },
+});
+$('custom-recipe-btn').addEventListener('click', () => builderUI.open());
+$('custom-another-btn').addEventListener('click', () => {
+  if (genRunner.busy) builderUI.cancel();
+  else builderUI.generateQuick();
+});
+$('custom-delete-btn').addEventListener('click', () => { deleteCurrentCustomPuzzle(); });
 $('browse-jump-btn').addEventListener('click', () => {
   const solved = progress.solvedSet();
   const next = state.book && state.book.puzzles.findIndex((P) => !isPuzzleSolved(P, solved));
@@ -908,6 +1055,11 @@ function renderBookPicker(path = []) {
       if (box) box.scrollTop = 0;
       body.querySelector('.bp-back, .bp-card, .bp-book')?.focus();
     },
+    onOpenBuilder: () => {
+      bookModal.close();
+      builderUI.open();
+    },
+    onRemoveBook: (b) => { removeFileBook(b); },
   });
 }
 const bookModal = modalManager.setupModal('book-modal', 'book-btn', () => renderBookPicker([]));
@@ -1239,7 +1391,8 @@ document.addEventListener('keydown', (e) => {
     if (board.gesture) { board.cancel(); return; }
     if (modalManager.closeTop()) return;
     const toastEl = $('toast');
-    if ((state.hint && state.hint.visible) || (!toastEl.hidden && !toastEl.classList.contains('ghost'))) {
+    const hintBox = $('hint-box');
+    if ((state.hint && state.hint.visible) || !toastEl.hidden || (!hintBox.hidden && !hintBox.classList.contains('ghost'))) {
       dismissToast();
     }
     return;
