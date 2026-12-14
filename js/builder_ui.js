@@ -520,9 +520,9 @@ export function wireBuilderUI({
     secMod.append(swRow);
     bodyEl.append(secMod);
 
-    // ---- 4. Mix & Search (contextual sliders + timeout) ----
+    // ---- 4. Options (contextual sliders + time limit) ----
     const secTune = el('section', 'bld-section');
-    secTune.append(el('div', 'bld-section-title', 'Mix & Search'));
+    secTune.append(el('div', 'bld-section-title', 'Options'));
 
     if (showCircleMix) {
       const mixRow = el('div', 'bld-slider-row');
@@ -543,10 +543,11 @@ export function wireBuilderUI({
       secTune.append(mixRow);
     }
 
-    if (active.length >= 2) {
+    const weightedActive = active.filter((k) => k !== 'entry-exit' && k !== 'double-back');
+    if (weightedActive.length >= 2) {
       const wWrap = el('div', 'bld-weights');
       wWrap.append(el('div', 'bld-group-hint', 'Element emphasis (higher keeps more of that clue type)'));
-      for (const key of active) {
+      for (const key of weightedActive) {
         const wVal = Math.max(1, Math.min(5, Math.round(Number(norm.weights[key] ?? 3))));
         const row = el('div', 'bld-weight-row');
         const nameEl = el('span', 'bld-weight-name', ELEMENT_LABELS[key] || key);

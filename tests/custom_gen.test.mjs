@@ -74,6 +74,7 @@ test('generateCustomPuzzle produces unique rated puzzles for novel multi-element
     { rows: 7, cols: 7, circle: 'shingoki', slither: true, targetTier: 'Medium', budgetMs: 5000 },
     { rows: 7, cols: 7, circle: 'geradeweg', corral: 'in', targetTier: 'Any', budgetMs: 5000 },
     { rows: 6, cols: 6, circle: 'masyu', regions: 'detour', targetTier: 'Any', budgetMs: 5000 },
+    { rows: 6, cols: 6, circle: 'geradeweg', regions: 'entry-exit', targetTier: 'Any', budgetMs: 5000 },
     { rows: 7, cols: 7, circle: 'none', slither: true, myopia: 'ties', targetTier: 'Any', budgetMs: 5000 },
     { rows: 6, cols: 6, circle: 'none', fullBoard: true, givens: 'both', symmetry: 'any', targetTier: 'Any', budgetMs: 5000 },
     { rows: 6, cols: 6, circle: 'geradeweg', swiss: true, symmetry: 'rot180', targetTier: 'Any', budgetMs: 5000 },
@@ -89,6 +90,14 @@ test('generateCustomPuzzle produces unique rated puzzles for novel multi-element
     assert.equal(ex.count, 1, `combo #${i} must have a unique solution`);
     const rt = rate(res.puzzle);
     assert.equal(rt.tier, res.puzzle.tier, `combo #${i} stored tier matches live rate()`);
+    if (combos[i].regions === 'entry-exit') {
+      assert.equal(res.puzzle.hasRegions, true, `combo #${i} must keep regions`);
+      assert.equal(res.puzzle.hasRegionVisits, true, `combo #${i} must keep Entry-Exit regionVisits`);
+    }
+    if (combos[i].regions === 'detour') {
+      assert.equal(res.puzzle.hasRegions, true, `combo #${i} must keep regions`);
+      assert.equal(res.puzzle.hasDetour, true, `combo #${i} must keep Detour clues`);
+    }
     if (combos[i].swiss) {
       assert.ok(res.puzzle.voids && res.puzzle.voids.length >= 2, `combo #${i} swiss has voids`);
       for (const v of res.puzzle.voids) {

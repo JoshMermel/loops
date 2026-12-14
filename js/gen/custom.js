@@ -834,8 +834,9 @@ function extractComposableUnits(recipe, empty, edges, symLayout, castleInit, ran
     if (recipe.regions === 'entry-exit') {
       const cyc = extractCycleOrder(empty, edges);
       if (!cyc) return null;
-      regions = randomEntryExitPartition(rows, cols, cyc, rand, { numRegions, minSize: 2, maxSize: 8 });
-      if (!regions) return null;
+      const part = randomEntryExitPartition(rows, cols, cyc, rand, { numRegions, minSize: 2, maxSize: 8 });
+      if (!part || !part.regions) return null;
+      regions = part.regions;
       regionVisits = buildRegionVisitsClues(rows, cols, regions, 1);
     } else if (recipe.regions === 'double-back') {
       regions = sampled && sampled.preRegions ? sampled.preRegions : randomOrganicRegions(rows, cols, rand, { numRegions, minSize: 2 });
@@ -953,10 +954,11 @@ export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed =
   const effectiveMaxTier = maxTierIdx;
   const isWithin = (r) => r.solved && TIERS.indexOf(r.tier) <= effectiveMaxTier;
 
-  // Normalized target weights map (sums to 1.0) for orderUnitsByMix
+  // Normalized target weights map (sums to 1.0) for orderUnitsByMix (exclude non-prunable region partitions)
   const rawWeights = {};
   let totalW = 0;
   for (const el of active) {
+    if (el === 'entry-exit' || el === 'double-back') continue;
     const w = Math.max(0.2, Number(recipe.weights[el] ?? 3));
     if ((el === 'masyu' || el === 'shingoki' || el === 'balance') && recipe.circleSub === 'wb') {
       rawWeights[`${el}:B`] = w * recipe.circleMix;
