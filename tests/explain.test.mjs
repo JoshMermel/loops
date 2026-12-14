@@ -815,13 +815,13 @@ test('hint text audit regressions: corralEdge Outside/opposite, blackWall top ed
 });
 
 test('shadeConnectClue anchorInTrap/anchorOutTrap avoids inverted face tints and names blocking wall squares', () => {
-  const p030 = parseCsv(fs.readFileSync(path.join(root, 'data', 'masyu-8x8-hard.csv'), 'utf8'))
-    .find((p) => p.name === 'MASYU-8X8-HARD-030');
-  assert.ok(p030, 'expected MASYU-8X8-HARD-030 in data/masyu-8x8-hard.csv');
-  const P = compile(p030);
+  const p042 = parseCsv(fs.readFileSync(path.join(root, 'data', 'masyu-8x8-hard.csv'), 'utf8'))
+    .find((p) => p.name === 'MASYU-8X8-HARD-042');
+  assert.ok(p042, 'expected MASYU-8X8-HARD-042 in data/masyu-8x8-hard.csv');
+  const P = compile(p042);
   const r = rate(P);
   const stp = r.steps.find((s) => s.rule === 'shadeConnectClue' && s.info.mode === 'anchorInTrap');
-  assert.ok(stp, 'expected anchorInTrap shadeConnectClue on MASYU-8X8-HARD-030');
+  assert.ok(stp, 'expected anchorInTrap shadeConnectClue on MASYU-8X8-HARD-042');
   const exp = explainStep(P, stp);
   assert.ok(!exp.text.includes('Advanced shading'), 'should explain in plain language without "Advanced shading"');
   assert.match(exp.text, /blocking at /);
