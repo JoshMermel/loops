@@ -911,6 +911,144 @@ export function findRegionBorderFloor(P, st) {
   return out;
 }
 
+/**
+ * Medium (weight 11): A single edge touching a region (border or internal) cannot be drawn or crossed out
+ * if doing so — including immediate degree-2 completion on its endpoint(s) inside the region — immediately
+ * pushes the region's minimum border crossings above 2k (`tooMany`) or drops its border capacity below 2k (`tooFew`).
+ */
+export function findRegionBorderCouple(P, st) {
+  if (!P.hasRegionVisits || !P.fullBoard) return [];
+  const { ed, nb, edgeA, edgeB, regionOf } = P;
+  const e = st.e;
+  const out = [];
+
+  const testEdgeVal = (rv, need, baseMinB, x, val) => {
+    const saved = [];
+    e[x] = val;
+    if (val === E_ON) {
+      const u = edgeA[x], v = edgeB[x];
+      for (let t = 0; t < 2; t++) {
+        const w = t === 0 ? u : v;
+        if (regionOf[w] !== rv.regId) continue;
+        const w4 = w * 4;
+        let on = 0;
+        for (let d = 0; d < 4; d++) {
+          const ex = ed[w4 + d];
+          if (ex >= 0 && e[ex] === E_ON) on++;
+        }
+        if (on === 2) {
+          for (let d = 0; d < 4; d++) {
+            const ex = ed[w4 + d];
+            if (ex >= 0 && e[ex] === E_UNKNOWN) {
+              e[ex] = E_OFF;
+              saved.push(ex);
+            }
+          }
+        }
+      }
+    }
+    let onB = 0;
+    for (let i = 0; i < rv.borderEdges.length; i++) if (e[rv.borderEdges[i]] === E_ON) onB++;
+    let totalFloor = 0, totalCap = 0, dead = false;
+    const starved = [];
+    for (let i = 0; i < rv.cells.length; i++) {
+      const u = rv.cells[i], u4 = u * 4;
+      let degOn = 0, unkIn = 0, unkOut = 0;
+      for (let d = 0; d < 4; d++) {
+        const ex = ed[u4 + d];
+        if (ex < 0) continue;
+        const ev = e[ex];
+        if (ev === E_ON) degOn++;
+        else if (ev === E_UNKNOWN) {
+          if (regionOf[nb[u4 + d]] === rv.regId) unkIn++;
+          else unkOut++;
+        }
+      }
+      const rem = 2 - degOn;
+      if (rem < 0 || rem > unkIn + unkOut) { dead = true; break; }
+      const minB = rem > unkIn ? rem - unkIn : 0;
+      totalFloor += minB;
+      if (minB > baseMinB[i]) starved.push(u);
+      totalCap += rem < unkOut ? rem : unkOut;
+    }
+    for (let j = 0; j < saved.length; j++) e[saved[j]] = E_UNKNOWN;
+    e[x] = E_UNKNOWN;
+    if (dead) return null;
+    if (onB + totalFloor > need) return { reason: 'tooMany', got: onB + totalFloor, starved };
+    if (onB + totalCap < need) return { reason: 'tooFew', got: onB + totalCap, starved: [] };
+    return null;
+  };
+
+  for (let k = 0; k < P.regionVisits.length; k++) {
+    const rv = P.regionVisits[k];
+    const need = 2 * rv.k;
+    let onB = 0;
+    for (let i = 0; i < rv.borderEdges.length; i++) if (e[rv.borderEdges[i]] === E_ON) onB++;
+    let totalFloor = 0, totalCap = 0, bad = false;
+    const baseMinB = new Uint8Array(rv.cells.length);
+    for (let i = 0; i < rv.cells.length; i++) {
+      const u = rv.cells[i], u4 = u * 4;
+      let degOn = 0, unkIn = 0, unkOut = 0;
+      for (let d = 0; d < 4; d++) {
+        const ex = ed[u4 + d];
+        if (ex < 0) continue;
+        const ev = e[ex];
+        if (ev === E_ON) degOn++;
+        else if (ev === E_UNKNOWN) {
+          if (regionOf[nb[u4 + d]] === rv.regId) unkIn++;
+          else unkOut++;
+        }
+      }
+      const rem = 2 - degOn;
+      if (rem < 0 || rem > unkIn + unkOut) { bad = true; break; }
+      const minB = rem > unkIn ? rem - unkIn : 0;
+      baseMinB[i] = minB;
+      totalFloor += minB;
+      totalCap += rem < unkOut ? rem : unkOut;
+    }
+    if (bad) continue;
+    const floorSlack = need - (onB + totalFloor);
+    const capSlack = (onB + totalCap) - need;
+    if (floorSlack <= 0 || capSlack <= 0) continue;
+    if (floorSlack > 3 && capSlack > 2) continue;
+
+    for (let pass = 0; pass < 2; pass++) {
+      const list = pass === 0 ? rv.borderEdges : rv.innerEdges;
+      const edgeKind = pass === 0 ? 'border' : 'inner';
+      for (let i = 0; i < list.length; i++) {
+        const x = list[i];
+        if (e[x] !== E_UNKNOWN) continue;
+        const badOn = testEdgeVal(rv, need, baseMinB, x, E_ON);
+        const badOff = testEdgeVal(rv, need, baseMinB, x, E_OFF);
+        if (badOn && !badOff) {
+          const u = regionOf[edgeA[x]] === rv.regId ? edgeA[x] : edgeB[x];
+          out.push({
+            sets: [['e', x, E_OFF]],
+            info: {
+              rvIdx: k, regId: rv.regId, k: rv.k, edge: x, edgeKind,
+              a: edgeA[x], b: edgeB[x], cell: u, anchor: rv.cells[0],
+              reason: badOn.reason, got: badOn.got, starved: badOn.starved,
+              forcedVal: E_OFF, area: Array.from(rv.cells),
+            },
+          });
+        } else if (badOff && !badOn) {
+          const u = regionOf[edgeA[x]] === rv.regId ? edgeA[x] : edgeB[x];
+          out.push({
+            sets: [['e', x, E_ON]],
+            info: {
+              rvIdx: k, regId: rv.regId, k: rv.k, edge: x, edgeKind,
+              a: edgeA[x], b: edgeB[x], cell: u, anchor: rv.cells[0],
+              reason: badOff.reason, got: badOff.got, starved: badOff.starved,
+              forcedVal: E_ON, area: Array.from(rv.cells),
+            },
+          });
+        }
+      }
+    }
+  }
+  return out;
+}
+
 export function findEasyRegionVisitStep(P, st, tryEmit) {
   for (const h of findRegionCrossCount(P, st)) {
     const step = tryEmit('regionCrossCount', h.sets, h.info);
@@ -942,6 +1080,10 @@ export function findMediumRegionVisitStep(P, st, tryEmit) {
   }
   for (const h of findRegionNoEarlyExit(P, st)) {
     const step = tryEmit('regionNoEarlyExit', h.sets, h.info);
+    if (step) return step;
+  }
+  for (const h of findRegionBorderCouple(P, st)) {
+    const step = tryEmit('regionBorderCouple', h.sets, h.info);
     if (step) return step;
   }
   return null;
@@ -997,6 +1139,13 @@ export const REGION_VISITS_RULES = [
     find: findRegionNoEarlyExit,
     label: 'exiting a region early or joining two border-anchored paths inside it cannot finish a visit if it strands unvisited dots or leaves too few dots for remaining visits',
   },
+  {
+    id: 'regionBorderCouple',
+    tier: 'Medium',
+    weight: 11,
+    find: findRegionBorderCouple,
+    label: 'an edge touching a region cannot be drawn or crossed out if doing so immediately pushes the region’s required border crossings above 2k or drops its border capacity below 2k',
+  },
 ];
 
 // ------------------------------------------------------------ Explanations & chain prose
@@ -1027,6 +1176,10 @@ export function describeRegionVisitChainStep(P, s, { cellName, edgeName, joinLis
       return info.kind === 'border'
         ? `exiting the region early at ${loc} would strand dots (${act})`
         : `joining inside the region at ${loc} would finish a visit early (${act})`;
+    case 'regionBorderCouple':
+      return info.reason === 'tooMany'
+        ? `the ${2 * info.k}-crossing limit of the region at ${loc} ${act}`
+        : `the ${2 * info.k}-crossing capacity of the region at ${loc} ${act}`;
     default:
       return null;
   }
@@ -1111,6 +1264,27 @@ export function explainRegionVisitStep(P, { rule, info, targets }, { cellName, e
           text: `Joining those border-connected paths inside the highlighted region (top-left ${loc}) would finish ${visitsPhrase} while leaving unvisited dots behind: ${describeMarks(P, targets)}.`,
         };
       }
+    case 'regionBorderCouple': {
+      const en = edgeName(P, info.edge);
+      const hypo = info.forcedVal === E_OFF ? `Drawing ${en}` : `Crossing out ${en}`;
+      if (info.reason === 'tooMany') {
+        const starvedNames = (info.starved || []).map((u) => cellName(P, u));
+        const detail = info.edgeKind === 'border' && starvedNames.length
+          ? `would complete ${loc} and force ${joinList(starvedNames)} to cross the border too, pushing the highlighted region past its ${cross}-crossing limit (at least ${info.got} crossings)`
+          : starvedNames.length >= 2
+            ? `would force ${starvedNames.length === 2 ? `both ${starvedNames[0]} and ${starvedNames[1]}` : joinList(starvedNames)} to cross the border, pushing the highlighted region past its ${cross}-crossing limit (at least ${info.got} crossings)`
+            : `would force at least ${info.got} border crossings in the highlighted region, exceeding its ${cross}-crossing limit`;
+        return {
+          nudge: `Check how ${en} affects the border-crossing quota inside the highlighted region around ${loc}.`,
+          text: `${hypo} ${detail}: ${describeMarks(P, targets)}.`,
+        };
+      }
+      const aName = cellName(P, info.a), bName = cellName(P, info.b);
+      return {
+        nudge: `Check the remaining border-crossing capacity of the highlighted region around ${aName} and ${bName}.`,
+        text: `${hypo} would use up exits on ${aName} and ${bName}, leaving the highlighted region able to reach at most ${info.got} of its ${cross} required border crossings: ${describeMarks(P, targets)}.`,
+      };
+    }
     default:
       return null;
   }

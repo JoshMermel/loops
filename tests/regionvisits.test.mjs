@@ -8,7 +8,7 @@ import { explainStep } from '../js/explain.js';
 import {
   regionVisitStates,
   findRegionCrossCount, findRegionMinCells, findRegionMustConnect,
-  findRegionBorderCap, findRegionBorderFloor, findRegionMaxSpan, findRegionNoEarlyExit,
+  findRegionBorderCap, findRegionBorderFloor, findRegionBorderCouple, findRegionMaxSpan, findRegionNoEarlyExit,
 } from '../js/variants/regionvisits.js';
 import { rate, nextStep } from '../js/rating.js';
 import { canonicalizeRegions, encodeRegions, decodeRegions } from '../js/variants/_regions.js';
@@ -363,6 +363,35 @@ test('Region Visits live errors (zero false positives), Auto-X, human rules, and
   const mFlBad = emptyMarks(PFl);
   mFlBad.edges[midBorder] = 1;
   assert.equal(regionVisitStates(PFl, mFlBad)[0], 'bad');
+
+  // Dedicated regionBorderCouple test: interior 2x2 k=1 region {(1,1),(1,2),(2,1),(2,2)} on 5x5 (need 2 crossings):
+  // Draw (1,2)-(1,3) = ON (onB=1, floor=0, slack=1).
+  // Crossing out internal edge (1,1)-(2,1) leaves BOTH (1,1) and (2,1) with unkIn=1 and unkOut=2 (both alive!),
+  // so floor jumps 0 -> 2 and onB(1) + floor(2) = 3 > 2! Therefore (1,1)-(2,1) MUST be E_ON via regionBorderCouple!
+  const regCp = canonicalizeRegions([
+    1, 1, 1, 1, 1,
+    1, 0, 0, 1, 1,
+    1, 0, 0, 1, 1,
+    1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1,
+  ]);
+  const PCp = compile({
+    name: 'rv-couple',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    fullBoard: true,
+    regions: regCp,
+    regionVisits: [{ r: 1, c: 1, k: 1 }, { r: 0, c: 0, k: 1 }],
+  });
+  const stCp = initialState(PCp);
+  stCp.e[PCp.ed[(1 * 5 + 2) * 4 + 1]] = E_ON; // (1,2)-(1,3) border ON -> onB=1, slack=1
+  const eInner = PCp.ed[(1 * 5 + 1) * 4 + 2]; // (1,1)-(2,1)
+  const cpSteps = findRegionBorderCouple(PCp, stCp);
+  const cpHit = cpSteps.find((s) => s.sets.some(([t, x, v]) => t === 'e' && x === eInner && v === E_ON));
+  assert.ok(cpHit, 'crossing out (1,1)-(2,1) must push onB+floor above 2, forcing E_ON via regionBorderCouple');
+  const expCp = explainStep(PCp, { rule: 'regionBorderCouple', ...cpHit });
+  assert.ok(expCp.text.includes('crossing limit'), `unexpected couple text: ${expCp.text}`);
 });
 
 test('generatePuzzle entry-exit and double-back produce unique, sound, hint-solvable puzzles', () => {

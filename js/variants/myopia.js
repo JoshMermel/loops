@@ -617,6 +617,27 @@ function testMyopiaDistanceInto(P, e2, my, k, maxHops, touched) {
 }
 
 /** Medium rule: eliminate candidate distance(s) `k` of a Myopia clue that immediately cause a dead end, 3-way branch, or peer Myopia conflict. */
+/** Emit unknown ray edges forced when a Myopia clue's surviving distances span `[newMin..newMax]`. */
+function collectMyopiaRaySets(my, e, newMin, newMax) {
+  const sets = [];
+  const mask = my.mask, rays = my.rays;
+  for (let d = 0; d < 4; d++) {
+    const ray = rays[d];
+    const isA = (mask & (1 << d)) !== 0;
+    const offLim = isA ? Math.min(ray.length, newMin - 1) : Math.min(ray.length, newMin);
+    for (let s = 0; s < offLim; s++) {
+      const x = ray[s];
+      if (x >= 0 && e[x] === E_UNKNOWN) sets.push(['e', x, E_OFF]);
+    }
+    if (isA && newMin === newMax) {
+      const x = ray[newMin - 1];
+      if (x >= 0 && e[x] === E_UNKNOWN) sets.push(['e', x, E_ON]);
+    }
+  }
+  return sets;
+}
+
+/** Medium rule: eliminate candidate distance(s) `k` of a Myopia clue that immediately cause a dead end, 3-way branch, or peer Myopia conflict. */
 export function findMyopiaLocalDist(P, st) {
   if (!P.hasMyopia) return [];
   const e = st.e;
@@ -641,27 +662,13 @@ export function findMyopiaLocalDist(P, st) {
     }
     if (!surv.length || surv.length === cands.length) continue;
     const newMin = surv[0], newMax = surv[surv.length - 1];
-    const sets = [];
-    const mask = my.mask, rays = my.rays;
-    for (let d = 0; d < 4; d++) {
-      const ray = rays[d];
-      const isA = (mask & (1 << d)) !== 0;
-      const offLim = isA ? Math.min(ray.length, newMin - 1) : Math.min(ray.length, newMin);
-      for (let s = 0; s < offLim; s++) {
-        const x = ray[s];
-        if (x >= 0 && e[x] === E_UNKNOWN) sets.push(['e', x, E_OFF]);
-      }
-      if (isA && newMin === newMax) {
-        const x = ray[newMin - 1];
-        if (x >= 0 && e[x] === E_UNKNOWN) sets.push(['e', x, E_ON]);
-      }
-    }
+    const sets = collectMyopiaRaySets(my, e, newMin, newMax);
     if (!sets.length) continue;
     const sample = elim[0];
     out.push({
       sets,
       info: {
-        myIdx: mi, face: my.f, mask,
+        myIdx: mi, face: my.f, mask: my.mask,
         origMin, newMin, pinned: newMin === newMax,
         elimDist: sample.k, elimDists: elim.map((x) => x.k),
         why: sample.why, cell: sample.cell, peerFace: sample.peerFace,
@@ -671,7 +678,48 @@ export function findMyopiaLocalDist(P, st) {
   return out;
 }
 
-/** Hard rule: when a Myopia clue has 2-3 feasible distances, any edge forced identically across all surviving distances (with 1-hop local exits) must hold. */
+/** Hard rule (weight 29): 1-hop local forced-exit check eliminates impossible candidate distance(s), pinning a single distance or raising the minimum distance. */
+export function findMyopiaDistElim(P, st) {
+  if (!P.hasMyopia) return [];
+  const e = st.e;
+  ensureMyoLocalScratch(P.N, P.numEdges, P.myopia.length);
+  const e2 = scrBranchE[0];
+  e2.set(e);
+  const touched = [];
+  const out = [];
+  for (let mi = 0; mi < P.myopia.length; mi++) {
+    const my = P.myopia[mi];
+    const cands = feasibleDistances(my, e);
+    if (cands.length < 2 || cands.length > 3) continue;
+    const origMin = cands[0];
+    const surv = [];
+    const elim = [];
+    for (let i = 0; i < cands.length; i++) {
+      const k = cands[i];
+      const res = testMyopiaDistanceInto(P, e2, my, k, 1, touched);
+      for (let t = 0; t < touched.length; t++) e2[touched[t]] = E_UNKNOWN;
+      if (res.ok) surv.push(k);
+      else elim.push({ k, why: res.why, cell: res.cell, peerFace: res.peerFace });
+    }
+    if (!surv.length || !elim.length) continue;
+    const newMin = surv[0], newMax = surv[surv.length - 1];
+    const sets = collectMyopiaRaySets(my, e, newMin, newMax);
+    if (!sets.length) continue;
+    const sample = elim[0];
+    out.push({
+      sets,
+      info: {
+        myIdx: mi, face: my.f, mask: my.mask,
+        origMin, newMin, pinned: newMin === newMax,
+        elimDist: sample.k, elimDists: elim.map((x) => x.k),
+        why: sample.why, cell: sample.cell, peerFace: sample.peerFace,
+      },
+    });
+  }
+  return out;
+}
+
+/** Hard rule (weight 31): when 2-3 feasible distances survive 1-hop checks, any edge forced identically across all surviving distances must hold. */
 export function findMyopiaCommon(P, st) {
   if (!P.hasMyopia) return [];
   const e = st.e;
@@ -694,7 +742,7 @@ export function findMyopiaCommon(P, st) {
       if (res.ok) surv.push({ k, e2, touched });
       else elim.push({ k, why: res.why, cell: res.cell, peerFace: res.peerFace });
     }
-    if (!surv.length) continue;
+    if (surv.length < 2) continue;
 
     // Intersect all surviving branches over edges touched in branch 0
     if (++scrEStampId >= 0x7ffffff0) { scrEStamp.fill(0); scrEStampId = 1; }
@@ -743,11 +791,18 @@ export const MYOPIA_RULES = [
     label: 'candidate distance for a Myopia arrow clue immediately causes a dead end, 3-way branch, or peer arrow conflict',
   },
   {
+    id: 'myopiaDistElim',
+    tier: 'Hard',
+    weight: 29,
+    find: findMyopiaDistElim,
+    label: 'following immediate forced exits one step ahead eliminates impossible candidate distance(s) for a Myopia arrow clue, pinning its distance or raising its minimum',
+  },
+  {
     id: 'myopiaCommon',
     tier: 'Hard',
-    weight: 30,
+    weight: 31,
     find: findMyopiaCommon,
-    label: 'every remaining feasible distance of a Myopia clue forces the same local loop edge or cross',
+    label: 'when two or more feasible distances survive for a Myopia clue, every surviving distance forces the same local loop edge or cross',
   },
 ];
 
@@ -778,7 +833,7 @@ export function explainMyopiaStep(P, step, helpers) {
         : `At ${faceName(P, info.face)}, its ${dirs} ${noun} cannot hit a loop segment closer than distance ${info.dist}, so closer or tied non-arrow positions must stay empty: ${describeMarks(P, targets)}.`;
     return { nudge, text, faces };
   }
-  if (rule === 'myopiaLocalDist') {
+  if (rule === 'myopiaLocalDist' || rule === 'myopiaDistElim') {
     const dirs = dirListWords(info.mask);
     const noun = arrowNoun(info.mask);
     const clueFaces = [info.face];
@@ -792,13 +847,16 @@ export function explainMyopiaStep(P, step, helpers) {
       : info.why === 'deadEnd' ? `would trap a dead end at ${cellName(P, info.cell)}`
       : info.why === 'peer' ? `would break the Myopia arrows at ${faceName(P, info.peerFace)}`
       : 'is locally blocked';
-    const nudge = `Look at the Myopia ${noun} (${dirs}) at ${faceName(P, info.face)} — check which nearest-segment distances can fit locally.`;
+    const hopPhrase = rule === 'myopiaDistElim' ? 'after one step of forced exits, ' : '';
+    const nudge = rule === 'myopiaDistElim'
+      ? `Look at the Myopia ${noun} (${dirs}) at ${faceName(P, info.face)} — trace its immediate forced exits to rule out impossible distances.`
+      : `Look at the Myopia ${noun} (${dirs}) at ${faceName(P, info.face)} — check which nearest-segment distances can fit locally.`;
     const verdict = info.pinned
       ? `leaving distance ${info.newMin} as the only choice`
       : `raising its minimum distance to ${info.newMin}`;
     const text = info.elimDists && info.elimDists.length > 1
-      ? `At ${faceName(P, info.face)}, testing distances ${info.elimDists.join(' and ')} on its ${dirs} ${noun} fails locally (for example, distance ${info.elimDist} ${reason}), ${verdict}: ${describeMarks(P, targets)}.`
-      : `At ${faceName(P, info.face)}, putting its ${dirs} ${noun} at distance ${info.elimDist} ${reason}, ${verdict}: ${describeMarks(P, targets)}.`;
+      ? `At ${faceName(P, info.face)}, ${hopPhrase}testing distances ${info.elimDists.join(' and ')} on its ${dirs} ${noun} fails (for example, distance ${info.elimDist} ${reason}), ${verdict}: ${describeMarks(P, targets)}.`
+      : `At ${faceName(P, info.face)}, ${hopPhrase}putting its ${dirs} ${noun} at distance ${info.elimDist} ${reason}, ${verdict}: ${describeMarks(P, targets)}.`;
     return { nudge, text, faces };
   }
   if (rule === 'myopiaCommon') {
@@ -809,10 +867,8 @@ export function explainMyopiaStep(P, step, helpers) {
       clueFaces.push(info.eliminated.peerFace);
     }
     const faces = { in: [], out: [], clue: clueFaces, focus: [], anchored: false };
-    const nudge = `Look at the Myopia ${noun} (${dirs}) at ${faceName(P, info.face)} — compare its remaining possible distances.`;
-    const text = info.dists.length === 1
-      ? `At ${faceName(P, info.face)} (${dirs}), checking immediate exits eliminates every distance except ${info.dists[0]}, so we must ${describeMarks(P, targets)}.`
-      : `Whether the ${dirs} ${noun} at ${faceName(P, info.face)} ${noun === 'arrow' ? 'hits' : 'hit'} at distance ${info.dists.join(' or ')}, immediate local exits force the same move: ${describeMarks(P, targets)}.`;
+    const nudge = `Look at the Myopia ${noun} (${dirs}) at ${faceName(P, info.face)} — compare its remaining possible distances (${info.dists.join(' or ')}).`;
+    const text = `Whether the ${dirs} ${noun} at ${faceName(P, info.face)} ${noun === 'arrow' ? 'hits' : 'hit'} at distance ${info.dists.join(' or ')}, immediate local exits force the same move: ${describeMarks(P, targets)}.`;
     return { nudge, text, faces };
   }
   return null;

@@ -6,7 +6,7 @@ import {
 } from '../js/logic.js';
 import { rate, nextStep } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
-import { myopiaStates, findMyopiaRay, findMyopiaLocalDist, findMyopiaCommon } from '../js/variants/myopia.js';
+import { myopiaStates, findMyopiaRay, findMyopiaLocalDist, findMyopiaDistElim, findMyopiaCommon } from '../js/variants/myopia.js';
 import { autoXForced } from '../js/marks.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
 import { boardSvg } from '../js/print.js';
@@ -263,11 +263,10 @@ test('myopiaLocalDist and myopiaCommon fire accurately and are 100% sound', () =
   assert.equal(h1[0].info.why, 'deg3');
   assert.equal(h1[0].info.newMin, 2);
 
-  // 2. myopiaCommon: top-border RD clue at (0,2) on 4x5 board with U1=X, L1=X, k in {1,2}:
-  //    k=1 draws R1=(0,3)-(1,3), which enters top-border vertex (0,3) (L blocked) and forces (0,3)-(0,4)=ON -> (0,4)-(1,4)=ON!
-  //    k=2 draws R2=(0,4)-(1,4)=ON directly! Either way (0,4)-(1,4) MUST be ON!
+  // 2. myopiaDistElim: top-border RD clue at (0,2) on 4x5 board with U1=X, L1=X, k in {1,2}:
+  //    k=2 blocks U1,R1 so (0,3) becomes a 1-exit dead end blocking (0,3)-(0,4), which traps R2=(0,4)-(1,4) at corner (0,4) -> pins k=1!
   const P2 = compile({
-    name: 'my-common',
+    name: 'my-dist-elim-corner',
     rows: 4,
     cols: 5,
     clues: [],
@@ -276,10 +275,39 @@ test('myopiaLocalDist and myopiaCommon fire accurately and are 100% sound', () =
   const st2 = initialState(P2);
   st2.e[P2.myopia[0].rays[0][0]] = E_OFF; // U1 = X
   st2.e[P2.myopia[0].rays[3][0]] = E_OFF; // L1 = X
-  const h2 = findMyopiaCommon(P2, st2);
-  assert.ok(h2.length >= 1, 'myopiaCommon should find common forced edge across k=1 and k=2');
-  const topCornerEdge = 2 * (0 * 5 + 3); // (0,3)-(0,4), forced in 1 hop by both k=1 (from (0,3)) and k=2 (from corner (0,4))
-  assert.ok(h2[0].sets.some(([k, idx, val]) => k === 'e' && idx === topCornerEdge && val === E_ON), 'common edge (0,3)-(0,4) must be ON');
+  assert.equal(findMyopiaLocalDist(P2, st2).length, 0, '0-hop myopiaLocalDist should not see 1-hop deadEnd at (0,4)');
+  const hDE0 = findMyopiaDistElim(P2, st2);
+  assert.ok(hDE0.length >= 1, 'myopiaDistElim should eliminate k=2 via 1-hop deadEnd at (0,4) and pin k=1');
+  assert.equal(hDE0[0].info.pinned, true);
+  assert.equal(hDE0[0].info.newMin, 1);
+  const expDE = explainStep(P2, { rule: 'myopiaDistElim', ...hDE0[0] });
+  assert.ok(expDE.text.includes('forced exits'), `unexpected distElim text: ${expDE.text}`);
+
+  // 3. myopiaCommon (genuine multi-distance agreement): 5x5 RD clue at (1,1) with R3/D3=X (cands={1,2})
+  //    and (2,2)-(3,2)=X:
+  //    - k=1 draws R1=(1,2)-(2,2) and D1=(2,1)-(2,2), filling (2,2) to deg 2 -> hop 0 forces (2,2)-(2,3)=OFF.
+  //    - k=2 crosses out R1 and D1; with (2,2)-(3,2)=X, (2,2) has only 1 exit left -> hop 0 forces (2,2)-(2,3)=OFF.
+  //    Both k=1 and k=2 survive 1 hop and agree that (2,2)-(2,3) MUST be OFF!
+  const P2c = compile({
+    name: 'my-common-genuine',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    myopia: [{ r: 1, c: 1, mask: 6 }], // RD: R1=(1,2)-(2,2), D1=(2,1)-(2,2)
+  });
+  const stC = initialState(P2c);
+  stC.e[P2c.myopia[0].rays[0][0]] = E_OFF; // U1=(1,1)-(1,2) X
+  stC.e[P2c.myopia[0].rays[3][0]] = E_OFF; // L1=(1,1)-(2,1) X
+  stC.e[P2c.myopia[0].rays[1][2]] = E_OFF; // R3 X -> cands={1,2}
+  stC.e[P2c.myopia[0].rays[2][2]] = E_OFF; // D3 X
+  stC.e[P2c.ed[(2 * 5 + 2) * 4 + 2]] = E_OFF; // (2,2)-(3,2) X
+  const h2 = findMyopiaCommon(P2c, stC);
+  assert.ok(h2.length >= 1, 'myopiaCommon should find common forced edge across surviving k=1 and k=2');
+  assert.deepEqual(h2[0].info.dists, [1, 2]);
+  const sharedOff = P2c.ed[(2 * 5 + 2) * 4 + 1]; // (2,2)-(2,3)
+  assert.ok(h2[0].sets.some(([k, idx, val]) => k === 'e' && idx === sharedOff && val === E_OFF), 'common edge (2,2)-(2,3) must be OFF');
+  const expC = explainStep(P2c, { rule: 'myopiaCommon', ...h2[0] });
+  assert.ok(expC.text.includes('Whether'));
 });
 
 test('generatePuzzle myopia-farsighted produces unique puzzles with balanced d=1 / d>=2 / d>=3 / multi-dir arrows', () => {
