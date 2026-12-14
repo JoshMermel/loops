@@ -1315,9 +1315,10 @@ function partitionCastleRay(P, st, cw, allowExtreme, crossByVert = null, usedCro
 
 /**
  * Emit forced deductions from the last `partitionCastleRay` result via `emit(edgeIdx, val)`.
+ * `mode`: `'all'` | `'turnPair'` | `'runBound'`
  * Returns `'abort'` if `emit` returns false, otherwise the deduction reason string or `null`.
  */
-function emitCastleRayBound(e, s, firstReasonOnly, allowMax1Parity, emit) {
+function emitCastleRayBound(e, s, firstReasonOnly, allowMax1Parity, emit, mode = 'all') {
   const { rem, ng, minTotal, maxTotal, oddIdx, oddCount } = s;
   const emitGroup = (g, val) => {
     const start = rbStart[g], end = start + rbLen[g];
@@ -1326,12 +1327,14 @@ function emitCastleRayBound(e, s, firstReasonOnly, allowMax1Parity, emit) {
   };
   let reason = null;
   if (rem === minTotal) {
+    if (mode === 'runBound') return null;
     for (let g = 0; g < ng; g++) {
       if (rbMin[g] === 0 && rbMax[g] > 0 && !emitGroup(g, E_OFF)) return 'abort';
     }
     return 'turnCap';
   }
   if (rem === maxTotal) {
+    if (mode === 'runBound') return null;
     for (let g = 0; g < ng; g++) {
       const kd = rbKind[g];
       if (kd === GRP_RUN || kd === GRP_SINGLE || kd === GRP_CROSS_MIN1) {
@@ -1343,6 +1346,7 @@ function emitCastleRayBound(e, s, firstReasonOnly, allowMax1Parity, emit) {
     }
     return 'turnNeed';
   }
+  if (mode === 'turnPair') return null;
   let emitted = false;
   for (let g = 0; g < ng; g++) {
     if (rbKind[g] !== GRP_RUN) continue;
@@ -1386,14 +1390,21 @@ function emitCastleRayBound(e, s, firstReasonOnly, allowMax1Parity, emit) {
   return reason;
 }
 
+function castleRayBoundRuleFor(reason) {
+  if (reason === 'turnCap' || reason === 'turnNeed') return 'castleTurnPair';
+  if (reason === 'turnExit' || reason === 'noTurnExit') return 'castleTurnExit';
+  return 'castleRunBound';
+}
+
 /**
  * Evaluate ray-bound partition for one Castle Wall clue `k`.
+ * `mode`: `'all'` | `'turnPair'` | `'runBound'` | `'turnExit'`
  * Returns:
  *   - `{ contradiction: true }` if `rem < minTotal || rem > maxTotal`
  *   - `{ sets, info }` if a deduction is found
  *   - `null` otherwise
  */
-function evalCastleRayBoundOne(P, st, k) {
+function evalCastleRayBoundOne(P, st, k, mode = 'all') {
   const cw = P.castle[k];
   if (!cw.dir) return null;
   const s = partitionCastleRay(P, st, cw, false);
@@ -1404,56 +1415,85 @@ function evalCastleRayBoundOne(P, st, k) {
   }
 
   const sets = [];
-  let reason = emitCastleRayBound(st.e, s, true, true, (x, val) => { sets.push(['e', x, val]); return true; });
-
-  if (!sets.length) {
-    // Copy rbUnks before calling propagateCastleRayBoundOne inside the probe loop (shares rbUnks).
-    const probeUnks = rbUnks.slice(0, nUnk);
-    const { ed, nb, edgeA, edgeB } = P;
-    const e = st.e, cell = st.cell;
-    const p0 = (cw.d + 1) & 3, p1 = (cw.d + 3) & 3;
-    for (let j = 0; j + 1 < probeUnks.length; j++) {
-      const sv = cwSharedVert(edgeA, edgeB, probeUnks[j], probeUnks[j + 1]);
-      if (sv < 0) continue;
-      if (cwIsOn(ed, e, sv, p0) || cwIsOn(ed, e, sv, p1)) continue;
-      const blk0 = cwIsBlk(ed, nb, e, cell, sv, p0);
-      const blk1 = cwIsBlk(ed, nb, e, cell, sv, p1);
-      if (blk0 === blk1) continue;
-      const pDir = blk0 ? p1 : p0;
-      const px = ed[sv * 4 + pDir];
-      if (px < 0 || e[px] !== E_UNKNOWN) continue;
-      e[px] = E_OFF;
-      const offBad = propagateCastleRayBoundOne(P, st, k, null) < 0;
-      e[px] = E_ON;
-      const onBad = propagateCastleRayBoundOne(P, st, k, null) < 0;
-      e[px] = E_UNKNOWN;
-      if (offBad && onBad) return { contradiction: true };
-      if (offBad) {
-        sets.push(['e', px, E_ON]);
-        return { sets, info: { castleIdx: k, cell: cw.cell, dir: cw.dir, n: cw.n, rem, reason: 'turnExit', vert: sv } };
-      }
-      if (onBad) {
-        sets.push(['e', px, E_OFF]);
-        return { sets, info: { castleIdx: k, cell: cw.cell, dir: cw.dir, n: cw.n, rem, reason: 'noTurnExit', vert: sv } };
-      }
+  if (mode !== 'turnExit') {
+    const reason = emitCastleRayBound(st.e, s, true, true, (x, val) => { sets.push(['e', x, val]); return true; }, mode);
+    if (sets.length) {
+      return {
+        sets,
+        info: { castleIdx: k, cell: cw.cell, dir: cw.dir, n: cw.n, rem, reason },
+      };
     }
-    return null;
+    if (mode !== 'all') return null;
   }
 
-  return {
-    sets,
-    info: { castleIdx: k, cell: cw.cell, dir: cw.dir, n: cw.n, rem, reason },
-  };
+  // Probe unknown perpendicular exits along adjacent unknown ray edges (turnExit / noTurnExit)
+  // Copy rbUnks before calling propagateCastleRayBoundOne inside the probe loop (shares rbUnks).
+  const probeUnks = rbUnks.slice(0, nUnk);
+  const { ed, nb, edgeA, edgeB } = P;
+  const e = st.e, cell = st.cell;
+  const p0 = (cw.d + 1) & 3, p1 = (cw.d + 3) & 3;
+  for (let j = 0; j + 1 < probeUnks.length; j++) {
+    const sv = cwSharedVert(edgeA, edgeB, probeUnks[j], probeUnks[j + 1]);
+    if (sv < 0) continue;
+    if (cwIsOn(ed, e, sv, p0) || cwIsOn(ed, e, sv, p1)) continue;
+    const blk0 = cwIsBlk(ed, nb, e, cell, sv, p0);
+    const blk1 = cwIsBlk(ed, nb, e, cell, sv, p1);
+    if (blk0 === blk1) continue;
+    const pDir = blk0 ? p1 : p0;
+    const px = ed[sv * 4 + pDir];
+    if (px < 0 || e[px] !== E_UNKNOWN) continue;
+    e[px] = E_OFF;
+    const offBad = propagateCastleRayBoundOne(P, st, k, null) < 0;
+    e[px] = E_ON;
+    const onBad = propagateCastleRayBoundOne(P, st, k, null) < 0;
+    e[px] = E_UNKNOWN;
+    if (offBad && onBad) return { contradiction: true };
+    if (offBad) {
+      sets.push(['e', px, E_ON]);
+      return { sets, info: { castleIdx: k, cell: cw.cell, dir: cw.dir, n: cw.n, rem, reason: 'turnExit', vert: sv } };
+    }
+    if (onBad) {
+      sets.push(['e', px, E_OFF]);
+      return { sets, info: { castleIdx: k, cell: cw.cell, dir: cw.dir, n: cw.n, rem, reason: 'noTurnExit', vert: sv } };
+    }
+  }
+  return null;
 }
 
 /**
- * Medium Rule 5: coupled straight runs & forced/at-most-1 turn pairs along a Castle Wall ray.
+ * Medium Rule 5a: forced turns & at-most-1 turn pairs along a Castle Wall ray pin its min/max capacity to rem.
  */
-export function findCastleRayBound(P, st) {
+export function findCastleTurnPair(P, st) {
   if (!P.hasCastle) return [];
   const out = [];
   for (let k = 0; k < P.castle.length; k++) {
-    const res = evalCastleRayBoundOne(P, st, k);
+    const res = evalCastleRayBoundOne(P, st, k, 'turnPair');
+    if (res && !res.contradiction) out.push(res);
+  }
+  return out;
+}
+
+/**
+ * Medium Rule 5b: coupled straight corridors along a Castle Wall ray that are too long, required, or sole odd-length for parity.
+ */
+export function findCastleRunBound(P, st) {
+  if (!P.hasCastle) return [];
+  const out = [];
+  for (let k = 0; k < P.castle.length; k++) {
+    const res = evalCastleRayBoundOne(P, st, k, 'runBound');
+    if (res && !res.contradiction) out.push(res);
+  }
+  return out;
+}
+
+/**
+ * Medium Rule 5c: perpendicular turn exit along a Castle Wall ray forced ON/OFF to avoid an impossible coupled run.
+ */
+export function findCastleTurnExit(P, st) {
+  if (!P.hasCastle) return [];
+  const out = [];
+  for (let k = 0; k < P.castle.length; k++) {
+    const res = evalCastleRayBoundOne(P, st, k, 'turnExit');
     if (res && !res.contradiction) out.push(res);
   }
   return out;
@@ -1639,7 +1679,9 @@ export const CASTLE_RULES = [
   { id: 'castleCount', tier: 'Beginner', weight: 2, find: findCastleCount, label: 'a numbered arrow whose open segments match its count fills or crosses out the rest of its ray' },
   { id: 'castleWallEdge', tier: 'Beginner', weight: 3, find: findCastleWallEdge, label: 'an edge directly separating a white (inside) wall from the border or a black (outside) wall must be drawn, while same-color gaps are crossed out' },
   { id: 'castleRayDiff', tier: 'Medium', weight: 10, find: findCastleRayDiff, label: 'two same-direction arrows in the same row or column pin the exact segment count in the gap between them' },
-  { id: 'castleRayBound', tier: 'Medium', weight: 12, find: findCastleRayBound, label: 'coupled straight corridors and forced turns along an arrow ray bound which segments can fit its count' },
+  { id: 'castleTurnPair', tier: 'Medium', weight: 11, find: findCastleTurnPair, label: 'forced turns and at-most-1 turn pairs along an arrow ray pin its minimum or maximum segment capacity to the arrow count' },
+  { id: 'castleRunBound', tier: 'Medium', weight: 12, find: findCastleRunBound, label: 'a coupled straight corridor along an arrow ray that is too long to fit, too big to omit, or the sole odd-length piece for parity is forced on or off' },
+  { id: 'castleTurnExit', tier: 'Medium', weight: 13, find: findCastleTurnExit, label: 'a perpendicular exit along an arrow ray is forced on or off when the opposite choice would couple a straight run that cannot match the arrow count' },
   { id: 'castleCrossRay', tier: 'Hard', weight: 32, find: findCastleCrossRay, label: 'a turn requirement along one arrow ray pins the segment count of a crossing perpendicular arrow ray' },
 ];
 
@@ -1692,9 +1734,9 @@ export function findMediumCastleStep(P, st, tryEmit, scopeCastles = null) {
   }
   for (let k = 0; k < P.castle.length; k++) {
     if (scopeCastles && !scopeCastles[k]) continue;
-    const res = evalCastleRayBoundOne(P, st, k);
+    const res = evalCastleRayBoundOne(P, st, k, 'all');
     if (res && !res.contradiction) {
-      const em = tryEmit('castleRayBound', res.sets, res.info);
+      const em = tryEmit(castleRayBoundRuleFor(res.info.reason), res.sets, res.info);
       if (em) return em;
     }
   }
@@ -1720,8 +1762,12 @@ export function describeCastleChainStep(P, s, { cellName }) {
         : `same-side walls around ${cn} cross out the separating edge`;
     case 'castleRayDiff':
       return `comparing the collinear arrows at ${cn} and ${cellName(P, info.cell2)} forces the gap between them`;
-    case 'castleRayBound':
-      return `corridor and turn bounds along the ${arrow} ray from ${cn} force its remaining segments`;
+    case 'castleTurnPair':
+      return `turn-pair bounds along the ${arrow} ray from ${cn} force its remaining segments`;
+    case 'castleRunBound':
+      return `a coupled straight corridor along the ${arrow} ray from ${cn} forces its segments`;
+    case 'castleTurnExit':
+      return `the ${arrow} ray from ${cn} forces the turn exit at ${cellName(P, info.vert)}`;
     case 'castleCrossRay':
       return `the crossing arrows at ${cn} and ${cellName(P, info.cell2)} pin the segments along ${arrow}`;
     default:
@@ -1797,7 +1843,29 @@ export function explainCastleStep(P, step, helpers) {
           : `Comparing ${a1} at ${cn} with ${a2} at ${cellName(P, cw2.cell)} leaves exactly ${info.diff} segment${info.diff === 1 ? '' : 's'} in the gap between them — ${marks}.`,
       };
     }
-    case 'castleRayBound': {
+    case 'castleTurnPair': {
+      if (cw) { roles.clue.push(cw.cell); nudgeRoles.clue.push(cw.cell); }
+      const why = info.reason === 'turnCap'
+        ? `forced turns along the ray already account for ${info.rem === 1 ? 'the 1 remaining segment' : `all ${info.rem} remaining segments`}`
+        : `turn limits along the ray leave zero spare capacity to reach ${info.rem} remaining segment${info.rem === 1 ? '' : 's'}`;
+      return {
+        nudge: `Count the forced turns and turn limits ${dirWord} from the ${arrow} clue at ${cn}.`,
+        text: `Along the ${arrow} ray from ${cn}, ${why} — ${marks}.`,
+      };
+    }
+    case 'castleRunBound': {
+      if (cw) { roles.clue.push(cw.cell); nudgeRoles.clue.push(cw.cell); }
+      const why = info.reason === 'runTooLong'
+        ? `a forced straight corridor along the ray is longer than the ${info.rem} remaining segment${info.rem === 1 ? '' : 's'} allowed`
+        : info.reason === 'runRequired'
+          ? `the remaining edges outside a forced straight corridor cannot reach the ${info.rem} needed segment${info.rem === 1 ? '' : 's'}`
+          : `every other forced straight run along the ray has an even length, so the only odd-length segment is pinned to match the ${info.rem} remaining segment${info.rem === 1 ? '' : 's'}`;
+      return {
+        nudge: `Look at the coupled straight corridors ${dirWord} from the ${arrow} clue at ${cn}.`,
+        text: `Along the ${arrow} ray from ${cn}, ${why} — ${marks}.`,
+      };
+    }
+    case 'castleTurnExit': {
       if (cw) { roles.clue.push(cw.cell); nudgeRoles.clue.push(cw.cell); }
       if (info.vert !== undefined && info.vert >= 0) {
         roles.focus.push(info.vert);
@@ -1806,21 +1874,9 @@ export function explainCastleStep(P, step, helpers) {
       const vn = info.vert !== undefined && info.vert >= 0 ? cellName(P, info.vert) : '';
       const why = info.reason === 'turnExit'
         ? `the loop must turn out at ${vn} (blocking that exit would couple a straight run that cannot make ${info.rem} remaining segment${info.rem === 1 ? '' : 's'})`
-        : info.reason === 'noTurnExit'
-          ? `turning out at ${vn} would lock an impossible segment count for the ${info.rem} remaining segment${info.rem === 1 ? '' : 's'}`
-          : info.reason === 'runTooLong'
-            ? `a forced straight corridor along the ray is longer than the ${info.rem} remaining segment${info.rem === 1 ? '' : 's'} allowed`
-            : info.reason === 'runRequired'
-              ? `the remaining edges outside a forced straight corridor cannot reach the ${info.rem} needed segment${info.rem === 1 ? '' : 's'}`
-              : info.reason === 'turnCap'
-                ? `forced turns along the ray already account for ${info.rem === 1 ? 'the 1 remaining segment' : `all ${info.rem} remaining segments`}`
-                : info.reason === 'turnNeed'
-                  ? `turn limits along the ray leave zero spare capacity to reach ${info.rem} remaining segment${info.rem === 1 ? '' : 's'}`
-                  : `every other forced straight run along the ray has an even length, so the only odd-length segment is pinned to match the ${info.rem} remaining segment${info.rem === 1 ? '' : 's'}`;
+        : `turning out at ${vn} would lock an impossible segment count for the ${info.rem} remaining segment${info.rem === 1 ? '' : 's'}`;
       return {
-        nudge: vn
-          ? `Look at whether the loop can go straight or must turn at ${vn} along the ${arrow} ray from ${cn}.`
-          : `Look at the straight corridors and turns ${dirWord} from the ${arrow} clue at ${cn}.`,
+        nudge: `Look at whether the loop can go straight or must turn at ${vn} along the ${arrow} ray from ${cn}.`,
         text: `Along the ${arrow} ray from ${cn}, ${why} — ${marks}.`,
       };
     }

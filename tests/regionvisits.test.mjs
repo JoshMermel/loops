@@ -8,7 +8,7 @@ import { explainStep } from '../js/explain.js';
 import {
   regionVisitStates,
   findRegionCrossCount, findRegionMinCells, findRegionMustConnect,
-  findRegionBorderCap, findRegionMaxSpan, findRegionNoEarlyExit,
+  findRegionBorderCap, findRegionBorderFloor, findRegionMaxSpan, findRegionNoEarlyExit,
 } from '../js/variants/regionvisits.js';
 import { rate, nextStep } from '../js/rating.js';
 import { canonicalizeRegions, encodeRegions, decodeRegions } from '../js/variants/_regions.js';
@@ -317,10 +317,52 @@ test('Region Visits live errors (zero false positives), Auto-X, human rules, and
   mBad.edges[inner] = 1;
   assert.equal(regionVisitStates(P4, mBad)[0], 'bad');
 
-  // Verify findRegionMustConnect, findRegionBorderCap, findRegionMaxSpan run cleanly
+  // Verify findRegionMustConnect, findRegionBorderCap, findRegionBorderFloor, findRegionMaxSpan run cleanly
   assert.ok(Array.isArray(findRegionMustConnect(P, initialState(P))));
   assert.ok(Array.isArray(findRegionBorderCap(P2, initialState(P2))));
+  assert.ok(Array.isArray(findRegionBorderFloor(P2, initialState(P2))));
   assert.ok(Array.isArray(findRegionMaxSpan(P2, initialState(P2))));
+
+  // Dedicated regionBorderFloor test: 4-cell L-ish/2x2 region {(0,0),(0,1),(1,0),(1,1)} on 4x4 with k = 1 (need 2 crossings):
+  // If (0,0)-(0,1) and (0,0)-(1,0) are crossed out? Better: 1x3 region {(0,0),(0,1),(0,2)} with k = 1 (need 2 crossings):
+  // (0,0) has unkIn=1 -> minB=1; (0,2) has unkIn=1 -> minB=1 -> onB(0)+floor(2)===2!
+  // So (0,1)'s border edge (0,1)-(1,1) MUST be E_OFF and both internal edges (0,0)-(0,1) & (0,1)-(0,2) MUST be E_ON!
+  const regFl = canonicalizeRegions([
+    0, 0, 0, 1,
+    1, 1, 1, 1,
+    1, 1, 1, 1,
+    1, 1, 1, 1,
+  ]);
+  const PFl = compile({
+    name: 'rv-floor',
+    rows: 4,
+    cols: 4,
+    clues: [],
+    fullBoard: true,
+    regions: regFl,
+    regionVisits: [{ r: 0, c: 0, k: 1 }, { r: 1, c: 0, k: 1 }],
+  });
+  const stFl = initialState(PFl);
+  const flSteps = findRegionBorderFloor(PFl, stFl);
+  const midBorder = PFl.ed[(0 * 4 + 1) * 4 + 2]; // (0,1)-(1,1)
+  const in1 = PFl.ed[(0 * 4 + 0) * 4 + 1];       // (0,0)-(0,1)
+  const in2 = PFl.ed[(0 * 4 + 1) * 4 + 1];       // (0,1)-(0,2)
+  assert.ok(flSteps.length >= 1, '1x3 k=1 region must trigger regionBorderFloor');
+  const fl0 = flSteps.find((s) => s.info.regId === 0);
+  assert.ok(fl0, 'region 0 must fire regionBorderFloor');
+  assert.ok(fl0.sets.some(([t, x, v]) => t === 'e' && x === midBorder && v === E_OFF), 'middle border must be crossed out');
+  assert.ok(fl0.sets.some(([t, x, v]) => t === 'e' && x === in1 && v === E_ON), 'left internal edge must be drawn');
+  assert.ok(fl0.sets.some(([t, x, v]) => t === 'e' && x === in2 && v === E_ON), 'right internal edge must be drawn');
+  const expFl = explainStep(PFl, { rule: 'regionBorderFloor', ...fl0 });
+  assert.ok(expFl.text.includes('border crossing'), `unexpected floor text: ${expFl.text}`);
+  assert.equal(propagate(PFl, stFl), true);
+  assert.equal(stFl.e[midBorder], E_OFF);
+  assert.equal(stFl.e[in1], E_ON);
+  assert.equal(stFl.e[in2], E_ON);
+  // Live error: drawing midBorder on top of floor=2 exceeds 2 crossings -> 'bad'
+  const mFlBad = emptyMarks(PFl);
+  mFlBad.edges[midBorder] = 1;
+  assert.equal(regionVisitStates(PFl, mFlBad)[0], 'bad');
 });
 
 test('generatePuzzle entry-exit and double-back produce unique, sound, hint-solvable puzzles', () => {

@@ -8,7 +8,7 @@ import { rate, nextStep } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
 import {
   detourStates,
-  findDetourStraight, findDetourAllTurn, findDetourEdgeCount,
+  findDetourStraight, findDetourAllTurn, findDetourEdgeCount, findDetourTurnParity,
 } from '../js/variants/detour.js';
 import { canonicalizeRegions } from '../js/variants/_regions.js';
 import { buildHelpModel } from '../js/helptext.js';
@@ -274,6 +274,49 @@ test('Detour live errors (zero false positives), .done dimming, Auto-X, human ru
   mBad.edges[P3.ed[(0 * 6 + 2) * 4 + 2]] = 1;
   mBad.edges[P3.ed[(0 * 6 + 3) * 4 + 2]] = 1;
   assert.equal(detourStates(P3, mBad)[0], 'bad');
+
+  // Test detourTurnParity (Medium): singleEdge mode & sameCell mode & live parity violation
+  // On P3, region 1 = {(0,2),(0,3)} has n = 1 (odd), borderH = {(0,1)-(0,2), (0,3)-(0,4)}, borderV = {(0,2)-(1,2), (0,3)-(1,3)}.
+  const stPar = initialState(P3);
+  const hLeft = P3.ed[(0 * 6 + 2) * 4 + 3];  // (0,1)-(0,2)
+  const hRight = P3.ed[(0 * 6 + 3) * 4 + 1]; // (0,3)-(0,4)
+  stPar.e[hLeft] = E_OFF; // 0 ON H-border crossings, 1 unknown (hRight) -> odd n=1 forces hRight ON!
+  const parSteps = findDetourTurnParity(P3, stPar);
+  assert.ok(parSteps.some((s) => s.info.mode === 'singleEdge' && s.info.axis === 'horizontal'
+    && s.sets.some(([t, x, v]) => t === 'e' && x === hRight && v === E_ON)),
+    'detourTurnParity must force sole remaining H-border edge ON for odd n');
+  const expPar = explainStep(P3, { rule: 'detourTurnParity', ...parSteps[0] });
+  assert.ok(expPar.text.includes('horizontal border crossings'));
+  // Zero-unknown parity violation in live marks: both H-border edges crossed out (0 even != 1 odd) -> 'bad'
+  const mParBad = emptyMarks(P3);
+  mParBad.edges[hLeft] = 2;
+  mParBad.edges[hRight] = 2;
+  assert.equal(detourStates(P3, mParBad)[0], 'bad');
+
+  // sameCell mode: 1x1 region {(1,1)} on 4x4 grid with n = 1 -> both H-border edges on (1,1) are unknown,
+  // and if (0,1)-(1,1) is ON, parity forces (1,1) to turn -> vertical opposite (1,1)-(2,1) OFF!
+  const regSame = canonicalizeRegions([
+    0, 0, 0, 0,
+    0, 1, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+  ]);
+  const P4 = compile({
+    name: 'dt-parity-samecell',
+    rows: 4,
+    cols: 4,
+    clues: [],
+    fullBoard: true,
+    regions: regSame,
+    detour: [{ r: 1, c: 1, n: 1 }],
+  });
+  const stSame = initialState(P4);
+  stSame.e[P4.ed[(1 * 4 + 1) * 4 + 0]] = E_ON; // (0,1)-(1,1)
+  const sameSteps = findDetourTurnParity(P4, stSame);
+  const dnE = P4.ed[(1 * 4 + 1) * 4 + 2]; // (1,1)-(2,1)
+  assert.ok(sameSteps.some((s) => s.info.mode === 'sameCell'
+    && s.sets.some(([t, x, v]) => t === 'e' && x === dnE && v === E_OFF)),
+    'detourTurnParity sameCell mode must force turn and block straight opposite');
 });
 
 test('generatePuzzle detour produces unique, sound, hint-solvable puzzles with explanations', () => {

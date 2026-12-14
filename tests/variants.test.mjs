@@ -203,7 +203,7 @@ test('hintClueLabel preserves exact precedence across face clues, Castle Wall, M
 
   // Castle Wall alone vs combined with circle or Mid-loop
   assert.equal(hintClueLabel(P, 'castleCount', { clue: [cwCell] }, null), 'the Castle Wall clue');
-  assert.equal(hintClueLabel(P, 'castleRayBound', { clue: [] }, null), 'the Castle Wall clue');
+  assert.equal(hintClueLabel(P, 'castleTurnPair', { clue: [] }, null), 'the Castle Wall clue');
   assert.equal(hintClueLabel(P, 'imagineLocal', { clue: [cwCell, wCell] }, null), 'the clues');
   assert.equal(hintClueLabel(P, 'imagineLocal', { clue: [cwCell, mCell] }, null), 'the clues');
 

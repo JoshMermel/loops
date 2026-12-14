@@ -15,11 +15,13 @@
 - **Zero-build static app:** Plain HTML/CSS/ES modules with no bundler (`js/logic.js`, `js/variants/*`, `js/rating.js`, `js/faceparity.js`, `js/imagine.js`, `js/generator.js`, `js/board.js`, `js/main.js`, `js/print.js`, `sw.js`).
 - **Quality bar & Labs build loop for new variants:**
   - Exact solver first, brute-force cross-checked in `tests/reference_solver.mjs` on ≥80 random boards before writing a generator or UI.
-  - Reuse shared variant primitives (`js/variants/_segment_rays.js`, `VARIANTS_CANONICAL` hooks `hashOrd` / `vertexParity` / `printLegend`, and future shared `regions` layer for region-partition puzzles).
-  - Run a 100+ puzzle human-rule soundness fuzz + `imagineLocal` scan *before* filling pools to catch missing rules, tiering leaks, and hint prose flaws early.
+  - Reuse shared variant primitives (`js/variants/_segment_rays.js`, `js/variants/_regions.js`, and `VARIANTS_CANONICAL` hooks `hashOrd` / `vertexParity` / `printLegend`).
+  - Split umbrella layout-intersection rules (`*Placements` or similar) into named human rules *during the 24-puzzle tasting phase* so hints read naturally from day one without rescoring full 500-puzzle books later.
+  - Run a 100+ puzzle human-rule soundness fuzz + `imagineLocal` scan *and* a rule-richness / Med+ solve-composition check on the tasting book *before* scaling to 500 — checking distinct own rules firing per Hard/Expert puzzle and % of Med+ steps driven by genre mechanics vs. generic loop/shading/imagine.
+  - For 2-flavor clue genres (e.g. white/black circles, moons/suns), wire `mixRatioOf` (`tools/build_book.mjs`) + `targetMix` (`PAL_*`) *before* filling 500-puzzle pools so the first fill has balanced ratio variety.
   - Zero-false-positive live error highlights + `.done` satisfied dimming (`js/clues.js` / variant state helpers), dark-mode contrast check, and mutual-necessity checks for hybrids in `js/generator.js`.
   - Ship experimental genres under **Labs** (`intro` + 24-puzzle `8×8` tasting book) without pairwise hybrids; skip `changelog.md` until polished.
-- **Book hierarchy:** All six main Classic families (Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Myopia) follow the 3-level `Family → Classic → Size → Difficulty` hierarchy; single-child subcategories auto-unwrap in the book picker.
+- **Book hierarchy:** All five multi-size Classic families (Masyu, Slitherlink, Mid-loop, Castle Wall, Corral) follow the 3-level `Family → Classic → Size → Difficulty` hierarchy; single-child subcategories auto-unwrap in the book picker.
 - **Resumable pools:** `tools/library/` stores gitignored puzzle pools; `tools/fill_pools.mjs` is resumable and idempotent.
 - **Castle Wall specifics:**
   - `tools/audit_books.mjs` forbids exterior White/Gray tiles, unnumbered exterior Black tiles, and zero-length arrow rays.

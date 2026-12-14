@@ -196,6 +196,34 @@ function computeRegionBorderCap(P, e, rv) {
   return { onB, totalCap, overCap };
 }
 
+/**
+ * Compute per-cell minimum required additional border crossings on `fullBoard` for region `rv`:
+ * every dot `u` needs `2 - degOn(u)` more segments, so with `unkIn(u)` open internal exits
+ * it must add at least `max(0, (2 - degOn(u)) - unkIn(u))` border crossings.
+ */
+function computeRegionBorderFloor(P, e, rv) {
+  const { ed, nb, regionOf } = P;
+  const { regId, cells, borderEdges } = rv;
+  let onB = 0;
+  for (let i = 0; i < borderEdges.length; i++) if (e[borderEdges[i]] === E_ON) onB++;
+  let totalFloor = 0;
+  let overCap = false;
+  for (let i = 0; i < cells.length; i++) {
+    const u = cells[i], u4 = u * 4;
+    let degOn = 0, unkIn = 0;
+    for (let d = 0; d < 4; d++) {
+      const x = ed[u4 + d];
+      if (x < 0) continue;
+      if (e[x] === E_ON) degOn++;
+      else if (e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] === regId) unkIn++;
+    }
+    const remDeg = 2 - degOn;
+    if (remDeg < 0) { overCap = true; continue; }
+    if (remDeg > unkIn) totalFloor += remDeg - unkIn;
+  }
+  return { onB, totalFloor, overCap };
+}
+
 /** Exact propagator for region-visit entry `kIdx` (called from `js/logic.js` `propagate()`). */
 export function propagateRegionVisitClue(P, st, kIdx, setEdge) {
   const rv = P.regionVisits[kIdx];
@@ -376,6 +404,56 @@ export function propagateRegionVisitClue(P, st, kIdx, setEdge) {
       }
     }
   }
+  // 6. Per-cell border-crossing floor on fullBoard: each dot needs max(0, (2 - degOn) - unkIn) more border crossings
+  if (P.fullBoard) {
+    const { ed, nb, regionOf } = P;
+    const fl = computeRegionBorderFloor(P, e, rv);
+    if (fl.overCap || fl.onB + fl.totalFloor > need) return false;
+    if (fl.onB + fl.totalFloor === need && fl.totalFloor > 0) {
+      for (let i = 0; i < cells.length; i++) {
+        const u = cells[i], u4 = u * 4;
+        let degOn = 0, unkIn = 0, unkOut = 0;
+        for (let d = 0; d < 4; d++) {
+          const x = ed[u4 + d];
+          if (x < 0) continue;
+          if (e[x] === E_ON) degOn++;
+          else if (e[x] === E_UNKNOWN) {
+            if (regionOf[nb[u4 + d]] === rv.regId) unkIn++;
+            else unkOut++;
+          }
+        }
+        const remDeg = 2 - degOn;
+        const minB = remDeg > unkIn ? remDeg - unkIn : 0;
+        if (minB === 0) {
+          if (unkOut > 0) {
+            for (let d = 0; d < 4; d++) {
+              const x = ed[u4 + d];
+              if (x >= 0 && e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] !== rv.regId) {
+                if (!setEdge(x, E_OFF)) return false;
+              }
+            }
+          }
+        } else {
+          if (unkIn > 0) {
+            for (let d = 0; d < 4; d++) {
+              const x = ed[u4 + d];
+              if (x >= 0 && e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] === rv.regId) {
+                if (!setEdge(x, E_ON)) return false;
+              }
+            }
+          }
+          if (minB === unkOut && unkOut > 0) {
+            for (let d = 0; d < 4; d++) {
+              const x = ed[u4 + d];
+              if (x >= 0 && e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] !== rv.regId) {
+                if (!setEdge(x, E_ON)) return false;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
   return true;
 }
 
@@ -428,10 +506,16 @@ export function regionVisitContradiction(P, st) {
         return { kind: 'regionVisit', rvIdx: k, regId: rv.regId, k: rv.k, cells: Array.from(rv.cells) };
       }
     }
-    // Check degree-capped border capacity
+    // Check degree-capped border capacity & minimum border floor
     const capInfo = computeRegionBorderCap(P, e, rv);
     if (capInfo.onB + capInfo.totalCap < need) {
       return { kind: 'regionVisit', rvIdx: k, regId: rv.regId, k: rv.k, cells: Array.from(rv.cells) };
+    }
+    if (P.fullBoard) {
+      const fl = computeRegionBorderFloor(P, e, rv);
+      if (fl.overCap || fl.onB + fl.totalFloor > need) {
+        return { kind: 'regionVisit', rvIdx: k, regId: rv.regId, k: rv.k, cells: Array.from(rv.cells) };
+      }
     }
   }
   return null;
@@ -452,6 +536,10 @@ export function regionVisitStates(P, marks) {
     }
     const capInfo = computeRegionBorderCap(P, e, rv);
     if (capInfo.onB + capInfo.totalCap < need) return 'bad';
+    if (P.fullBoard) {
+      const fl = computeRegionBorderFloor(P, e, rv);
+      if (!fl.overCap && fl.onB + fl.totalFloor > need) return 'bad';
+    }
     return '';
   });
 }
@@ -754,6 +842,75 @@ export function findRegionMaxSpan(P, st) {
   return out;
 }
 
+/** Medium (weight 8): Per-cell minimum required border crossings use up all remaining 2k crossings -> cross out other borders and draw required internal edges. */
+export function findRegionBorderFloor(P, st) {
+  if (!P.hasRegionVisits || !P.fullBoard) return [];
+  const { ed, nb, regionOf } = P;
+  const e = st.e;
+  const out = [];
+  for (let k = 0; k < P.regionVisits.length; k++) {
+    const rv = P.regionVisits[k];
+    const need = 2 * rv.k;
+    const fl = computeRegionBorderFloor(P, e, rv);
+    if (fl.overCap || fl.onB + fl.totalFloor !== need || fl.totalFloor === 0) continue;
+    const sets = [];
+    const seen = new Set();
+    const needCells = [];
+    for (let i = 0; i < rv.cells.length; i++) {
+      const u = rv.cells[i], u4 = u * 4;
+      let degOn = 0, unkIn = 0, unkOut = 0;
+      for (let d = 0; d < 4; d++) {
+        const x = ed[u4 + d];
+        if (x < 0) continue;
+        if (e[x] === E_ON) degOn++;
+        else if (e[x] === E_UNKNOWN) {
+          if (regionOf[nb[u4 + d]] === rv.regId) unkIn++;
+          else unkOut++;
+        }
+      }
+      const remDeg = 2 - degOn;
+      const minB = remDeg > unkIn ? remDeg - unkIn : 0;
+      if (minB === 0) {
+        for (let d = 0; d < 4; d++) {
+          const x = ed[u4 + d];
+          if (x >= 0 && e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] !== rv.regId && !seen.has(x)) {
+            seen.add(x);
+            sets.push(['e', x, E_OFF]);
+          }
+        }
+      } else {
+        needCells.push(u);
+        for (let d = 0; d < 4; d++) {
+          const x = ed[u4 + d];
+          if (x >= 0 && e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] === rv.regId && !seen.has(x)) {
+            seen.add(x);
+            sets.push(['e', x, E_ON]);
+          }
+        }
+        if (minB === unkOut) {
+          for (let d = 0; d < 4; d++) {
+            const x = ed[u4 + d];
+            if (x >= 0 && e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] !== rv.regId && !seen.has(x)) {
+              seen.add(x);
+              sets.push(['e', x, E_ON]);
+            }
+          }
+        }
+      }
+    }
+    if (sets.length) {
+      out.push({
+        sets,
+        info: {
+          rvIdx: k, regId: rv.regId, k: rv.k, cell: rv.cells[0],
+          needCells, floor: fl.totalFloor, area: Array.from(rv.cells),
+        },
+      });
+    }
+  }
+  return out;
+}
+
 export function findEasyRegionVisitStep(P, st, tryEmit) {
   for (const h of findRegionCrossCount(P, st)) {
     const step = tryEmit('regionCrossCount', h.sets, h.info);
@@ -775,6 +932,10 @@ export function findEasyRegionVisitStep(P, st, tryEmit) {
 }
 
 export function findMediumRegionVisitStep(P, st, tryEmit) {
+  for (const h of findRegionBorderFloor(P, st)) {
+    const step = tryEmit('regionBorderFloor', h.sets, h.info);
+    if (step) return step;
+  }
   for (const h of findRegionMaxSpan(P, st)) {
     const step = tryEmit('regionMaxSpan', h.sets, h.info);
     if (step) return step;
@@ -816,6 +977,13 @@ export const REGION_VISITS_RULES = [
     label: 'counting each dot’s remaining degree (at most 2) caps how many border crossings a region can still make — when capacity matches the required 2k crossings, those border crossings are forced and conflicting internal edges are blocked',
   },
   {
+    id: 'regionBorderFloor',
+    tier: 'Medium',
+    weight: 8,
+    find: findRegionBorderFloor,
+    label: 'each dot with fewer open internal exits than segments it still needs must cross the region border — when those forced crossings use up all remaining 2k crossings, no other dot may cross the border and the constrained dots must take all their remaining internal exits',
+  },
+  {
     id: 'regionMaxSpan',
     tier: 'Medium',
     weight: 9,
@@ -851,6 +1019,8 @@ export function describeRegionVisitChainStep(P, s, { cellName, edgeName, joinLis
       return `${loc} cannot enter and exit the region by itself (${act})`;
     case 'regionBorderCap':
       return `the border-crossing capacity of the region at ${loc} ${act}`;
+    case 'regionBorderFloor':
+      return `forced border crossings in the region at ${loc} use up its remaining ${2 * info.k}-crossing quota (${act})`;
     case 'regionMaxSpan':
       return `leaving room for another visit in the region at ${loc} ${act}`;
     case 'regionNoEarlyExit':
@@ -862,7 +1032,7 @@ export function describeRegionVisitChainStep(P, s, { cellName, edgeName, joinLis
   }
 }
 
-export function explainRegionVisitStep(P, { rule, info, targets }, { cellName, edgeName, describeMarks }) {
+export function explainRegionVisitStep(P, { rule, info, targets }, { cellName, edgeName, describeMarks, joinList }) {
   if (!rule.startsWith('region')) return null;
   const loc = cellName(P, info.cell);
   const cross = 2 * info.k;
@@ -893,6 +1063,15 @@ export function explainRegionVisitStep(P, { rule, info, targets }, { cellName, e
         nudge: 'Look at the borders of the highlighted region.',
         text: `Counting at most 2 loop segments per dot, the highlighted region (top-left ${loc}) has just enough border-crossing capacity left to reach ${cross} crossings: ${describeMarks(P, targets)}.`,
       };
+    case 'regionBorderFloor': {
+      const nc = (info.needCells || []).map((u) => cellName(P, u));
+      const who = nc.length === 1 ? `dot ${nc[0]}` : `dots ${joinList(nc)}`;
+      const times = info.floor === 1 ? '1 more border crossing' : `${info.floor} more border crossings`;
+      return {
+        nudge: `Count the minimum border crossings forced by ${who} inside the highlighted region.`,
+        text: `Inside the highlighted region (top-left ${loc}), ${who} ${nc.length === 1 ? 'lacks' : 'lack'} enough open internal neighbors and must force at least ${times}, using up all remaining crossings of its ${cross}-crossing limit: ${describeMarks(P, targets)}.`,
+      };
+    }
     case 'regionMaxSpan':
       if (info.mode === 'borderOn') {
         return {

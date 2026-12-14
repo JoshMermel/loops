@@ -14,7 +14,7 @@ import {
 } from '../js/marks.js';
 import { castleStates, earlyLoopEdges } from '../js/clues.js';
 import {
-  findCastleRayBound, findCastleCrossRay, castleContradiction,
+  findCastleTurnPair, findCastleRunBound, findCastleTurnExit, findCastleCrossRay, castleContradiction,
   captureCastleParityBase, setCastleParityBase,
 } from '../js/variants/castlewall.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
@@ -415,8 +415,8 @@ test('Castle Wall regression coverage: Auto-X closed corridor, castleRayBound mo
     if (p3.edgeA[x] >= 0) assert.equal(fx3[x], 0, 'Auto-X must not cross out valid closed-corridor solution edge');
   }
 
-  // 2. castleRayBound targeted modes:
-  //    (a) max1 with rem === maxTotal -> turnNeed sets perpendicular otherPerp OFF
+  // 2. castleTurnPair / castleRunBound targeted modes:
+  //    (a) max1 with rem === maxTotal -> castleTurnPair (turnNeed) sets perpendicular otherPerp OFF
   const pTurnNeed = compile({
     name: 'cw_turn_need',
     rows: 4,
@@ -429,13 +429,15 @@ test('Castle Wall regression coverage: Auto-X closed corridor, castleRayBound mo
   // Put perpendicular ON at (1,2) going UP ((0,2)-(1,2)), leaving (1,2)-(2,2) UNKNOWN -> {(1,1)-(1,2), (1,2)-(1,3)} is max1 (cap 1),
   // plus single edge (1,3)-(1,4) (cap 1) -> maxTotal = 2 === rem! So (1,3)-(1,4) is ON and (1,2)-(2,2) is OFF!
   stTN.e[pTurnNeed.ed[(1 * 5 + 2) * 4 + 0]] = E_ON;
-  const rbTN = findCastleRayBound(pTurnNeed, stTN);
+  const rbTN = findCastleTurnPair(pTurnNeed, stTN);
   assert.equal(rbTN.length, 1);
   assert.equal(rbTN[0].info.reason, 'turnNeed');
   const perpDown = pTurnNeed.ed[(1 * 5 + 2) * 4 + 2];
   assert.ok(rbTN[0].sets.some(([k, idx, v]) => k === 'e' && idx === perpDown && v === E_OFF), 'turnNeed must cross out straight perpendicular of max1 pair');
+  const expTN = explainStep(pTurnNeed, { rule: 'castleTurnPair', sets: rbTN[0].sets, info: rbTN[0].info });
+  assert.ok(expTN.text.includes('turn limits'));
 
-  //    (b) runRequired on 2-run + max1 with rem = 2 (maxTotal = 3, 3 - 2 < 2 -> 2-run must be ON)
+  //    (b) castleRunBound (runRequired) on 2-run + max1 with rem = 2 (maxTotal = 3, 3 - 2 < 2 -> 2-run must be ON)
   const pRunReq = compile({
     name: 'cw_run_req',
     rows: 4,
@@ -448,13 +450,15 @@ test('Castle Wall regression coverage: Auto-X closed corridor, castleRayBound mo
   stRR.e[pRunReq.ed[(1 * 7 + 5) * 4 + 0]] = E_OFF;
   stRR.e[pRunReq.ed[(1 * 7 + 5) * 4 + 2]] = E_OFF;
   stRR.e[pRunReq.ed[(1 * 7 + 2) * 4 + 0]] = E_ON;
-  const rbRR = findCastleRayBound(pRunReq, stRR);
+  const rbRR = findCastleRunBound(pRunReq, stRR);
   assert.equal(rbRR.length, 1);
   assert.equal(rbRR[0].info.reason, 'runRequired');
   assert.equal(rbRR[0].sets.length, 2);
   assert.ok(rbRR[0].sets.every(([, , v]) => v === E_ON), 'runRequired draws the 2-run ON');
+  const expRR = explainStep(pRunReq, { rule: 'castleRunBound', sets: rbRR[0].sets, info: rbRR[0].info });
+  assert.ok(expRR.text.includes('forced straight corridor'));
 
-  //    (c) rayParity on TWO 2-runs (0|2 each) + ONE max1 (0|1) with rem = 2:
+  //    (c) castleRunBound (rayParity) on TWO 2-runs (0|2 each) + ONE max1 (0|1) with rem = 2:
   //        maxTotal = 5, neither 2-run is individually too long or required -> only rayParity forces max1 to 0!
   const pPar2 = compile({
     name: 'cw_ray_parity_even',
@@ -474,7 +478,7 @@ test('Castle Wall regression coverage: Auto-X closed corridor, castleRayBound mo
   stPar2.e[pPar2.ed[(1 * 10 + 8) * 4 + 0]] = E_OFF;
   stPar2.e[pPar2.ed[(1 * 10 + 8) * 4 + 2]] = E_OFF;
   stPar2.e[pPar2.ed[(1 * 10 + 2) * 4 + 0]] = E_ON;
-  const rbPar2 = findCastleRayBound(pPar2, stPar2);
+  const rbPar2 = findCastleRunBound(pPar2, stPar2);
   assert.equal(rbPar2.length, 1);
   assert.equal(rbPar2[0].info.reason, 'rayParity');
   assert.equal(rbPar2[0].sets.length, 2);
@@ -944,8 +948,8 @@ test('generatePuzzle supports Castle Wall Bonus gimmicks (allgray, allwhite, all
   }
 });
 
-test('Castle Wall named turn-exit (castleRayBound), crossing-ray (castleCrossRay), and isolated closed-ring corridorNoEarlyClose', () => {
-  // 1. castleRayBound turnExit: ray (0,0) B R1 on 3x4 grid -> edges (0,1)-(0,2) and (0,2)-(0,3),
+test('Castle Wall named turn-exit (castleTurnExit), crossing-ray (castleCrossRay), and isolated closed-ring corridorNoEarlyClose', () => {
+  // 1. castleTurnExit: ray (0,0) B R1 on 3x4 grid -> edges (0,1)-(0,2) and (0,2)-(0,3),
   //    shared vertex (0,2) has top border blocked and down exit (0,2)-(1,2) UNKNOWN.
   //    Crossing out (0,2)-(1,2) merges the 2 edges into a coupled 2-run (0 or 2 != 1), so (0,2)-(1,2) MUST be ON!
   const pTE = compile({
@@ -956,12 +960,12 @@ test('Castle Wall named turn-exit (castleRayBound), crossing-ray (castleCrossRay
     castle: [{ r: 0, c: 0, wall: 'B', dir: 'R', n: 1 }],
   });
   const stTE = initialState(pTE);
-  const rbTE = findCastleRayBound(pTE, stTE);
+  const rbTE = findCastleTurnExit(pTE, stTE);
   assert.equal(rbTE.length, 1);
   assert.equal(rbTE[0].info.reason, 'turnExit');
   const pxTE = pTE.ed[(0 * 4 + 2) * 4 + 2]; // (0,2)-(1,2)
   assert.deepEqual(rbTE[0].sets, [['e', pxTE, E_ON]]);
-  const expTE = explainStep(pTE, { rule: 'castleRayBound', sets: rbTE[0].sets, info: rbTE[0].info });
+  const expTE = explainStep(pTE, { rule: 'castleTurnExit', sets: rbTE[0].sets, info: rbTE[0].info });
   assert.ok(expTE.text.includes('must turn out') && expTE.nudgeRoles.focus.includes(2));
 
   // 2. castleCrossRay (exact1): vertical clue A at (0,2) B D1 has 2 unknown ray edges (1,2)-(2,2) and (2,2)-(3,2)
