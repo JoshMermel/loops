@@ -162,6 +162,9 @@ test('following hints from an empty board solves shipped Beginner and Medium puz
       if (P.hasGivens) {
         for (const gv of P.givens) marks.edges[gv.edge] = gv.v ? 1 : 2;
       }
+      if (P.hasMidloop) {
+        for (const ml of P.midloop) if (ml.dir !== 'C') marks.edges[ml.edge] = 1;
+      }
       let steps = 0;
       while (!isSolved(P, marks.edges) && steps < 800) {
         const h = computeHint(P, marks);

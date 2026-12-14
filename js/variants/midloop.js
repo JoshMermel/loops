@@ -591,16 +591,6 @@ function localAxisOk(P, st, i, axis) {
   return true;
 }
 
-/** Single-dot evaluator for Rule 1 (`midEdgeDot`). Returns `{ sets, info }` or null. */
-function checkMidEdgeDot(P, st, k) {
-  const m = P.midloop[k];
-  if (m.dir === 'C' || st.e[m.edge] !== E_UNKNOWN) return null;
-  const sets = [['e', m.edge, E_ON]];
-  if (st.cell[m.a] !== LOOP) sets.push(['c', m.a, LOOP]);
-  if (st.cell[m.b] !== LOOP) sets.push(['c', m.b, LOOP]);
-  return { sets, info: { midIdx: k, cell: m.a, cell2: m.b, edge: m.edge } };
-}
-
 /** Single-dot evaluator for Rule 2 (`midVertexAxis`). Returns `{ sets, info }` or null. */
 function checkMidVertexAxis(P, st, k) {
   const m = P.midloop[k];
@@ -704,17 +694,6 @@ function checkMidSymCap(P, st, k) {
   if (capN >= 0 && e[capN] === E_UNKNOWN) sets.push(['e', capN, E_OFF]);
   if (capP >= 0 && e[capP] === E_UNKNOWN) sets.push(['e', capP, E_OFF]);
   return sets.length ? { sets, info: { midIdx: k, cell: m.a, cell2: m.b, axis, cap: maxSym, endN: curN, endP: curP } } : null;
-}
-
-/** Rule 1 (Beginner, weight 1): an edge Mid-loop dot immediately forces its edge ON. */
-function findMidEdgeDot(P, st) {
-  if (!P.hasMidloop) return [];
-  const out = [];
-  for (let k = 0; k < P.midloop.length; k++) {
-    const h = checkMidEdgeDot(P, st, k);
-    if (h) out.push(h);
-  }
-  return out;
 }
 
 /** Rule 2 (Beginner, weight 3): a vertex Mid-loop dot blocked on one axis goes straight along the other. */
@@ -872,18 +851,13 @@ export function findMediumMidloopStep(P, st, tryEmit, scopeMids = null) {
 }
 
 /**
- * Lookahead easy-step helper for `js/imagine.js`: iterates across all hits of all 4 Beginner Mid-loop
+ * Lookahead easy-step helper for `js/imagine.js`: iterates across all hits of all 3 Beginner Mid-loop
  * rules (optionally restricted to dirty `scopeMids`) and passes each through `tryEmit` so `forbid`
  * ablation never skips later hits or later rules.
  */
 export function findEasyMidloopStep(P, st, tryEmit, scopeMids = null) {
   if (!P.hasMidloop) return null;
   const len = scopeMids ? scopeMids.length : P.midloop.length;
-  for (let i = 0; i < len; i++) {
-    const k = scopeMids ? scopeMids[i] : i;
-    const h = checkMidEdgeDot(P, st, k);
-    if (h) { const em = tryEmit('midEdgeDot', h.sets, h.info); if (em) return em; }
-  }
   for (let i = 0; i < len; i++) {
     const k = scopeMids ? scopeMids[i] : i;
     const h = checkMidVertexAxis(P, st, k);
@@ -925,13 +899,6 @@ export function midloopContradiction(P, st, scopeMids = null) {
 
 /** Human Mid-loop rules for splicing into `RULES` in `js/rating.js`. */
 export const MIDLOOP_RULES = [
-  {
-    id: 'midEdgeDot',
-    tier: 'Beginner',
-    weight: 1,
-    label: 'a Mid-loop dot on a grid segment puts that segment on the loop',
-    find: findMidEdgeDot,
-  },
   {
     id: 'midVertexAxis',
     tier: 'Beginner',
@@ -984,8 +951,6 @@ export function describeMidloopChainStep(P, s, helpers) {
   const loc = midDotLoc(P, m, helpers);
   const axisWord = s.info.axis === 0 ? 'vertically' : 'horizontally';
   switch (s.rule) {
-    case 'midEdgeDot':
-      return `the Mid-loop dot on ${loc} puts that segment on the loop`;
     case 'midVertexAxis':
     case 'midVertexParity':
       return `the Mid-loop dot at ${loc} must go straight ${axisWord}`;
@@ -1019,11 +984,6 @@ export function explainMidloopStep(P, { rule, info, targets }, helpers) {
   }
 
   switch (rule) {
-    case 'midEdgeDot':
-      return {
-        nudge: `Look at the Mid-loop dot on ${loc} — every Mid-loop dot must lie on the loop.`,
-        text: `The Mid-loop dot sits directly on ${loc}, so draw ${loc}.`,
-      };
     case 'midVertexAxis':
       return {
         nudge: `Look at the Mid-loop dot at ${loc} — check which straight direction through it is still open.`,

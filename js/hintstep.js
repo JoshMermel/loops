@@ -54,7 +54,7 @@ function diffMarksAgainstSolution(P, marks, sol) {
   const wrongAutoClues = [];
   for (let x = 0; x < P.numEdges; x++) {
     if (P.edgeA[x] < 0) continue;
-    if (P.hasGivens && P.givenE[x] !== 0) continue;
+    if ((P.hasGivens && P.givenE[x] !== 0) || (P.hasMidloop && P.midloopAtEdge[x] >= 0)) continue;
     if (marks.edges[x] === 1 && sol.e[x] !== E_ON) wrongEdges.push(x);
     else if (marks.edges[x] === 2 && sol.e[x] === E_ON) {
       if (marks.autoE && marks.autoE[x]) wrongAutoEdges.push(x);

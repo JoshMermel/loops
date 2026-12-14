@@ -7,7 +7,9 @@ import { clueStates, earlyLoopEdges, trappedFullCells } from './clues.js';
 import { VARIANTS } from './variants/index.js';
 import { rotateMarksCW, unrotateMarksCW } from './rotate.js';
 
-export const isGivenEdge = (P, x) => Boolean(P && P.hasGivens && P.givenE[x] !== 0);
+export const isGivenEdge = (P, x) => Boolean(
+  P && ((P.hasGivens && P.givenE[x] !== 0) || (P.hasMidloop && P.midloopAtEdge[x] >= 0)),
+);
 
 /**
  * Player UI mark state for a compiled puzzle `P`.
@@ -26,6 +28,9 @@ export function emptyMarks(P) {
   const edges = new Uint8Array(P.numEdges);
   if (P.hasGivens) {
     for (const gv of P.givens) edges[gv.edge] = gv.v ? 1 : 2;
+  }
+  if (P.hasMidloop) {
+    for (const ml of P.midloop) if (ml.dir !== 'C') edges[ml.edge] = 1;
   }
   return {
     edges,
@@ -153,6 +158,9 @@ export function deserializeMarks(P, s, { autoX = true, autoShade = true } = {}) 
   }
   if (P.hasGivens) {
     for (const gv of P.givens) { m.edges[gv.edge] = gv.v ? 1 : 2; m.autoE[gv.edge] = 0; }
+  }
+  if (P.hasMidloop) {
+    for (const ml of P.midloop) if (ml.dir !== 'C') { m.edges[ml.edge] = 1; m.autoE[ml.edge] = 0; }
   }
   reconcileAutoGray(P, m);
   applyAutoX(P, m, autoX, { useShade: autoShade });

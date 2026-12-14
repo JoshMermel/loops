@@ -9,6 +9,7 @@ import { explainStep } from '../js/explain.js';
 import { computeHint, checkMarksAgainstSolution } from '../js/hintstep.js';
 import { autoXForced } from '../js/marks.js';
 import { midloopStates, earlyLoopEdges } from '../js/clues.js';
+import { emptyMarks, isGivenEdge, isPristine, deserializeMarks } from '../js/session.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
 import { boardSvg } from '../js/print.js';
 import { makeRng, randomLoop, generatePuzzle } from '../js/generator.js';
@@ -186,8 +187,8 @@ test('Mid-loop human rules are 100% sound on unique boards and hints solve end-t
 
     const r = rate(P);
     if (r.solved && (r.tier === 'Beginner' || r.tier === 'Medium') && tested < 6) {
-      // End-to-end hint replay from empty board
-      const marks = { edges: new Uint8Array(P.numEdges), grays: new Uint8Array(0), autoG: new Uint8Array(0) };
+      // End-to-end hint replay from fresh board (edge dots pre-drawn as locked givens)
+      const marks = emptyMarks(P);
       let hSteps = 0;
       while (!isSolved(P, marks.edges) && hSteps++ < 400) {
         const h = computeHint(P, marks);
@@ -206,7 +207,6 @@ test('Mid-loop human rules are 100% sound on unique boards and hints solve end-t
   }
   assert.ok(tested >= 15, `expected >=15 unique 6x6 Mid-loop boards, got ${tested}`);
   assert.ok(replayed >= 1, `expected >=1 end-to-end Mid-loop hint replay, got ${replayed}`);
-  assert.ok(firedRules.has('midEdgeDot'), 'midEdgeDot should fire');
   assert.ok(firedRules.has('midSymCap') || firedRules.has('midSymExtend'), 'Mid-loop symmetry rules should fire');
 });
 
@@ -227,6 +227,21 @@ test('Mid-loop live error states, early loop detection, Auto-X, and symmetry det
   // Exact 180° + mirror + transpose symmetry detected
   const syms = detectSymmetries(P);
   assert.ok(syms.length >= 2, `expected symmetries on symmetric Mid-loop board, got ${syms.length}`);
+
+  // Edge dots start pre-drawn and locked in initialState, emptyMarks, and deserializeMarks (and count as pristine)
+  const stInit = initialState(P);
+  const mInit = emptyMarks(P);
+  for (const ml of P.midloop) {
+    assert.equal(stInit.e[ml.edge], E_ON, 'edge Mid-loop dot must start E_ON in initialState');
+    assert.equal(mInit.edges[ml.edge], 1, 'edge Mid-loop dot must start drawn in emptyMarks');
+    assert.equal(isGivenEdge(P, ml.edge), true, 'edge Mid-loop dot must be locked via isGivenEdge');
+  }
+  assert.equal(isPristine(mInit, P), true, 'pre-drawn Mid-loop edge dots must still count as pristine');
+  const legacySaved = { e: '0'.repeat(P.numEdges), ae: '0'.repeat(P.numEdges), f: '', af: '' };
+  const mUpgraded = deserializeMarks(P, legacySaved, { autoX: false, autoShade: false });
+  assert.equal(mUpgraded.edges[P.midloop[0].edge], 1, 'deserializeMarks must restore locked Mid-loop edge dots');
+  // Print SVG keeps Mid-loop edge dots bare (no pre-drawn loop segment on paper)
+  assert.equal(boardSvg(P, false).includes('seg-given'), false, 'print SVG should keep Mid-loop edge dots bare');
 
   // Crossing out an edge dot immediately flags it bad
   const mBad = { edges: new Uint8Array(P.numEdges) };

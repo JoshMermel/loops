@@ -154,6 +154,9 @@ for (const raw of prioritized) {
   if (P.hasGivens) {
     for (const gv of P.givens) marks.edges[gv.edge] = gv.v ? 1 : 2;
   }
+  if (P.hasMidloop) {
+    for (const ml of P.midloop) if (ml.dir !== 'C') marks.edges[ml.edge] = 1;
+  }
   for (let step = 0; step < 300; step++) {
     if (isSolved(P, marks.edges)) break;
     const h = computeHint(P, marks);

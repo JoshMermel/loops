@@ -168,7 +168,7 @@ for (const ex of examples) {
   for (let x = 0; x < P.numEdges; x++) {
     if (edges[x] !== 1) continue;
     const [x1, y1, x2, y2] = segCoords(x);
-    const isGiven = givenE && givenE[x] === 1;
+    const isGiven = (givenE && givenE[x] === 1) || (P.hasMidloop && P.midloopAtEdge[x] >= 0);
     g += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${isGiven ? '#111111' : '#1976d2'}" stroke-width="${S * (isGiven ? 0.16 : 0.14)}" stroke-linecap="round"/>`;
   }
 

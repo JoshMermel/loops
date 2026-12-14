@@ -390,6 +390,16 @@ export function initialState(P) {
       }
     }
   }
+  if (P.hasMidloop) {
+    for (let k = 0; k < P.midloop.length; k++) {
+      const ml = P.midloop[k];
+      if (ml.dir !== 'C') {
+        e[ml.edge] = E_ON;
+        cell[ml.a] = LOOP;
+        cell[ml.b] = LOOP;
+      }
+    }
+  }
   const hasGray = P.grays && P.grays.length > 0;
   // Share immutable P.clue when there are no gray circles (zero allocation overhead on standard puzzles).
   const clue = hasGray ? P.clue.slice() : P.clue;

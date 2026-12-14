@@ -91,7 +91,7 @@ export function autoXForced(P, m, { useShade = false, outShade = null } = {}) {
 
   const forced = new Uint8Array(numEdges);
   const add = (x) => {
-    if (x < 0 || w[x] === 1) return false;
+    if (x < 0 || w[x] === 1 || (P.hasMidloop && P.midloopAtEdge[x] >= 0)) return false;
     forced[x] = 1;
     if (w[x] === 0) { w[x] = 2; return true; }
     return false;

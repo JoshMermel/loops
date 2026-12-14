@@ -320,7 +320,7 @@ export class Board {
       if (marks.edges[x] !== 1) continue;
       const [x1, y1, x2, y2] = segCoords(x);
       const isBadLoop = show.has(`l${x}`);
-      const isGiven = givenE && givenE[x] === E_ON;
+      const isGiven = (givenE && givenE[x] === E_ON) || (P.hasMidloop && P.midloopAtEdge[x] >= 0);
       if (isGiven) {
         segsHtml += `<line class="seg-given${isBadLoop ? ' bad' : ''}" stroke-width="${S * 0.165}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
       } else {
@@ -650,7 +650,10 @@ export class Board {
           (marks.autoE && marks.autoE[this.hoverEdge])
           || (this.info && this.info.impliedX && this.info.impliedX[this.hoverEdge])
         );
-        const hoverGiven = this.hoverEdge >= 0 && givenE && givenE[this.hoverEdge] !== 0;
+        const hoverGiven = this.hoverEdge >= 0 && (
+          (givenE && givenE[this.hoverEdge] !== 0)
+          || (P.hasMidloop && P.midloopAtEdge[this.hoverEdge] >= 0)
+        );
         if (this.hoverEdge >= 0 && !hoverAutoX && !hoverGiven) {
           const [a, b] = edgeCells(P, this.hoverEdge);
           const mx = (ix(a) + ix(b)) / 2, my = (iy(a) + iy(b)) / 2;
