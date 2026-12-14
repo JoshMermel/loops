@@ -47,6 +47,11 @@
   --hint-undecided: rgba(244, 236, 156, 0.4);
   --hint-clue: rgba(25, 118, 210, 0.26);
   --hint-range: rgba(124, 58, 237, 0.18);
+  --hint-checker-light: rgba(167, 139, 250, 0.12);
+  --hint-checker-dark: rgba(109, 40, 217, 0.30);
+  --hint-checker-dot-light: #ffffff;
+  --hint-checker-dot-dark: #4c1d95;
+  --hint-checker-dot-stroke: #5b21b6;
   --hint-path: rgba(122, 81, 149, 0.28);
   --hint-problem: #d55e00;
   --hint-ink: #8a6d00;
@@ -100,6 +105,11 @@
   --hint-undecided: rgba(255, 213, 79, 0.2);
   --hint-clue: rgba(100, 181, 246, 0.32);
   --hint-range: rgba(167, 139, 250, 0.24);
+  --hint-checker-light: rgba(221, 214, 254, 0.24);
+  --hint-checker-dark: rgba(88, 28, 135, 0.52);
+  --hint-checker-dot-light: #f5f3ff;
+  --hint-checker-dot-dark: #2e1065;
+  --hint-checker-dot-stroke: #c4b5fd;
   --hint-path: rgba(179, 157, 219, 0.35);
   --hint-problem: #ff8a50;
   --hint-ink: #ffd54f;
@@ -411,6 +421,10 @@ svg [hidden] { display: none; }
 #board .ghost-face-out { fill: var(--face-out); stroke: var(--face-out-stroke); stroke-width: 2.6; stroke-dasharray: 5 3; pointer-events: none; }
 #board .hint-undecided { fill: var(--hint-undecided); pointer-events: none; }
 #board .hint-area { fill: var(--hint-range); pointer-events: none; }
+#board .hint-checker-light { fill: var(--hint-checker-light); pointer-events: none; }
+#board .hint-checker-dark { fill: var(--hint-checker-dark); pointer-events: none; }
+#board .hint-checker-dot-light { fill: var(--hint-checker-dot-light); stroke: var(--hint-checker-dot-stroke); stroke-width: 1.8; pointer-events: none; }
+#board .hint-checker-dot-dark { fill: var(--hint-checker-dot-dark); stroke: var(--hint-checker-dot-stroke); stroke-width: 1.5; pointer-events: none; }
 #board .hint-clue { fill: var(--hint-clue); pointer-events: none; }
 #board .hint-path { fill: var(--hint-path); pointer-events: none; }
 #board .hint-focus { fill: var(--hint-focus); pointer-events: none; }
@@ -478,6 +492,14 @@ svg [hidden] { display: none; }
 .hint-legend .chip--cross {
   width: auto; height: auto; border: 0; background: none; vertical-align: 0;
   color: var(--color-error); font-weight: 800; line-height: 1;
+}
+.hint-legend .chip--checker-light {
+  border-radius: 50%; background: var(--hint-checker-dot-light);
+  border: 2px solid var(--hint-checker-dot-stroke);
+}
+.hint-legend .chip--checker-dark {
+  border-radius: 50%; background: var(--hint-checker-dot-dark);
+  border: 2px solid var(--hint-checker-dot-stroke);
 }
 
 /* ---- Modals ---- */

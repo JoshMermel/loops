@@ -178,6 +178,7 @@ for (const raw of prioritized) {
         targets: item.targets,
         chain: item.chain,
         faces: item.faces || null,
+        ...(item.checker ? { checker: true } : {}),
       };
       if (prefer(best.get(h.rule), cand)) best.set(h.rule, cand);
     }
@@ -240,6 +241,7 @@ for (const r of RULES) {
     targets: ex.targets,
     chain: ex.chain,
     faces: ex.faces || null,
+    ...(ex.checker ? { checker: true } : {}),
   });
 }
 

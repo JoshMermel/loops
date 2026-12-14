@@ -279,7 +279,16 @@ export class Board {
       const tile = (i, cls, pad = 0) => `<rect class="${cls}" x="${ix(i) - S / 2 + pad}" y="${iy(i) - S / 2 + pad}" width="${S - 2 * pad}" height="${S - 2 * pad}" rx="${pad ? 8 : 0}"/>`;
       for (const i of hint.undecided || []) if (!P.hasVoids || !P.isVoid[i]) hintUnderHtml += tile(i, 'hint-undecided', 2);
       const roles = hint.roles || {};
-      for (const i of roles.area || []) if (!P.hasVoids || !P.isVoid[i]) hintUnderHtml += tile(i, 'hint-area', 0);
+      const isChecker = Boolean(hint.checker);
+      for (const i of roles.area || []) {
+        if (P.hasVoids && P.isVoid[i]) continue;
+        if (isChecker) {
+          const r = (i / P.cols) | 0, c = i % P.cols;
+          hintUnderHtml += tile(i, ((r + c) & 1) === 0 ? 'hint-checker-light' : 'hint-checker-dark', 0);
+        } else {
+          hintUnderHtml += tile(i, 'hint-area', 0);
+        }
+      }
       for (const role of ['clue', 'path', 'problem', 'focus']) {
         for (const i of roles[role] || []) if (!P.hasVoids || !P.isVoid[i]) hintUnderHtml += tile(i, `hint-${role}`, 3);
       }
@@ -427,6 +436,16 @@ export class Board {
       for (const v of VARIANTS_CANONICAL) {
         if (v.active(P) && v.renderBoardHint) {
           marksTopHtml += v.renderBoardHint(P, { S, ix, iy, roles });
+        }
+      }
+      if (hint.checker && roles.area && roles.area.length) {
+        const rDot = S * 0.125;
+        for (const i of roles.area) {
+          if ((P.hasVoids && P.isVoid[i]) || P.clue[i]) continue;
+          if (P.hasMidloop && P.midloopAtCell[i] >= 0) continue;
+          const r = (i / P.cols) | 0, c = i % P.cols;
+          const cls = ((r + c) & 1) === 0 ? 'hint-checker-dot-light' : 'hint-checker-dot-dark';
+          marksTopHtml += `<circle class="${cls}" cx="${ix(i)}" cy="${iy(i)}" r="${rDot}"/>`;
         }
       }
       for (const i of roles.exit || []) marksTopHtml += `<circle class="hint-exit" cx="${ix(i)}" cy="${iy(i)}" r="${S * 0.30}"/>`;

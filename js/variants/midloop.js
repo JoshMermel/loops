@@ -1040,13 +1040,13 @@ export function describeMidloopChainStep(P, s, helpers) {
   switch (s.rule) {
     case 'midVertexAxis':
     case 'midVertexParity':
-      return `the Mid-loop dot at ${loc} must go straight ${axisWord}`;
+      return `the Mid-loop dot at ${loc} must run ${axisWord}`;
     case 'midSymExtend':
       return `the Mid-loop dot at ${loc} must extend symmetrically ${axisWord}`;
     case 'midSymCap':
-      return `the Mid-loop dot at ${loc} must turn symmetrically on both ends`;
+      return `the Mid-loop dot at ${loc} must end symmetrically at both ends`;
     case 'midLengthForce':
-      return `the Mid-loop dot at ${loc} is forced to ${s.info.exact ? 'turn symmetrically' : 'extend symmetrically'}`;
+      return `the Mid-loop dot at ${loc} must ${s.info.exact ? 'end symmetrically' : 'extend symmetrically'}`;
     default:
       return null;
   }
@@ -1061,6 +1061,7 @@ export function explainMidloopStep(P, { rule, info, targets }, helpers) {
   const loc = midDotLoc(P, m, helpers);
   const axisWord = info.axis === 0 ? 'vertically' : 'horizontally';
   const otherAxis = info.axis === 0 ? 'horizontally' : 'vertically';
+  const segsWord = (n) => `${n} segment${n === 1 ? '' : 's'}`;
 
   if (m.dir === 'C') {
     roles.clue.push(m.cell);
@@ -1074,43 +1075,42 @@ export function explainMidloopStep(P, { rule, info, targets }, helpers) {
     case 'midVertexAxis':
       return {
         nudge: `Look at the Mid-loop dot at ${loc} — check which straight direction through it is still open.`,
-        text: `The Mid-loop dot at ${loc} cannot go straight ${otherAxis}, so the loop must go straight ${axisWord} through ${loc}.`,
+        text: `The Mid-loop dot at ${loc} cannot run ${otherAxis}, so the loop must run ${axisWord} through ${loc}.`,
       };
     case 'midSymExtend':
       return {
         nudge: `Look at the Mid-loop dot at ${loc} — compare how far the straight segment extends on each side.`,
-        text: `Because ${loc} must sit at the midpoint of its straight segment, extending the matching side requires us to ${describeMarks(P, targets)}.`,
+        text: `Because ${loc} must sit at the midpoint of its straight run, extending the matching side forces: ${describeMarks(P, targets)}.`,
       };
     case 'midSymCap':
       return info.cap === 0
         ? {
           nudge: `Look at the Mid-loop dot on ${loc} — check the farthest straight run possible on each side.`,
-          text: `One end of the Mid-loop segment ${loc} must turn immediately, so the opposite end must also turn immediately: ${describeMarks(P, targets)}.`,
+          text: `One end of the Mid-loop segment ${loc} must end immediately, so the opposite end must also end immediately: ${describeMarks(P, targets)}.`,
         }
         : {
           nudge: `Look at the Mid-loop dot at ${loc} — check the farthest straight run possible on each side.`,
-          text: `One side of the Mid-loop dot at ${loc} cannot go further than ${info.cap} step${info.cap === 1 ? '' : 's'}, so the opposite side must also turn there: ${describeMarks(P, targets)}.`,
+          text: `One side of the Mid-loop dot at ${loc} can extend at most ${segsWord(info.cap)}, so the opposite side must also end after ${segsWord(info.cap)}: ${describeMarks(P, targets)}.`,
         };
     case 'midLengthForce': {
-      const stepsWord = (n) => `${n} step${n === 1 ? '' : 's'}`;
       const dirNeg = info.axis === 0 ? 'up' : 'left';
       const dirPos = info.axis === 0 ? 'down' : 'right';
       const limitSide = info.maxN <= info.maxP ? dirNeg : dirPos;
       const limitStop = info.maxN <= info.maxP ? info.stopN : info.stopP;
       const acts = describeMarks(P, targets);
-      const nudge = `Look at the Mid-loop dot at ${loc} — check which symmetric lengths can actually turn on both sides.`;
+      const nudge = `Look at the Mid-loop dot at ${loc} — check which symmetric lengths have a valid 90° exit at both ends.`;
       // Case 1: forced to extend past `drawn` because shorter stop fails
       if (info.shortFail) {
         const fc = info.shortFail.cell;
         roles.focus.push(fc); nudgeRoles.focus.push(fc);
         const why = info.shortFail.why === 'noTurn'
-          ? `cannot turn at ${cellName(P, fc)}`
+          ? `cannot end at ${cellName(P, fc)} (no 90° exit)`
           : info.shortFail.why === 'black'
-            ? `cannot turn immediately at black circle ${cellName(P, fc)}`
+            ? `cannot end at black circle ${cellName(P, fc)}`
             : `must continue straight past ${cellName(P, fc)}`;
         const verdict = info.exact
-          ? `so it must extend to exact half-length ${info.minK}`
-          : `so both sides must extend to at least ${stepsWord(info.minK)}`;
+          ? `so both sides must extend to exact length ${info.minK}`
+          : `so both sides must extend by at least ${segsWord(info.minK)}`;
         return { nudge, text: `The Mid-loop dot at ${loc} ${why}, ${verdict}: ${acts}.` };
       }
       // Case 2: capped at `minK` because extending to `minK + 1` fails
@@ -1119,32 +1119,31 @@ export function explainMidloopStep(P, { rule, info, targets }, helpers) {
         roles.focus.push(fc); nudgeRoles.focus.push(fc);
         const failDir = info.longFail.side === 'neg' ? dirNeg : dirPos;
         const why = info.longFail.why === 'noTurn'
-          ? `cannot turn ${stepsWord(info.minK + 1)} ${failDir} at ${cellName(P, fc)}`
-          : `would merge past ${cellName(P, fc)} (${stepsWord(info.minK + 1)} ${failDir})`;
+          ? `extending ${segsWord(info.minK + 1)} ${failDir} to ${cellName(P, fc)} has no 90° exit to end there`
+          : `extending ${segsWord(info.minK + 1)} ${failDir} to ${cellName(P, fc)} would continue straight past ${cellName(P, fc)}`;
         const capClause = info.maxSym === info.minK + 1
-          ? `can go at most ${stepsWord(info.maxSym)} ${limitSide} (blocked at ${cellName(P, limitStop)}), and ${why}`
-          : `can reach at most ${stepsWord(info.maxSym)} symmetrically, and ${why}`;
-        const verdict = info.minK === 0 ? `so it cannot extend` : `so it must stop at ${stepsWord(info.minK)}`;
+          ? `can extend at most ${segsWord(info.maxSym)} ${limitSide} (blocked at ${cellName(P, limitStop)}), and ${why}`
+          : `can extend at most ${segsWord(info.maxSym)} symmetrically, and ${why}`;
+        const verdict = info.minK === 0 ? `so it cannot extend` : `so both sides must end after ${segsWord(info.minK)}`;
         return { nudge, text: `The Mid-loop dot at ${loc} ${capClause} — ${verdict}: ${acts}.` };
       }
       const verdict = info.exact
-        ? (info.minK === 0 ? `cannot extend symmetrically` : `only fits symmetric half-length ${info.minK}`)
-        : `must extend at least ${stepsWord(info.minK)} on both sides`;
+        ? (info.minK === 0 ? `cannot extend symmetrically` : `only fits symmetric extension of ${segsWord(info.minK)}`)
+        : `must extend by at least ${segsWord(info.minK)} on both sides`;
       return { nudge, text: `The Mid-loop dot at ${loc} ${verdict} — ${acts}.` };
     }
     case 'midVertexParity': {
       const nudge = `Look at the Mid-loop dot at ${loc} — check whether any symmetric straight run fits ${otherAxis}.`;
       const acts = describeMarks(P, targets);
-      const stepsWord = (n) => `${n} step${n === 1 ? '' : 's'}`;
       if (info.badFail) {
         const fc = info.badFail.cell;
         roles.focus.push(fc); nudgeRoles.focus.push(fc);
         const why = info.badFail.why === 'noTurn'
-          ? `cannot turn at ${cellName(P, fc)}`
-          : `must continue past ${cellName(P, fc)} beyond its ${stepsWord(info.badMaxSym)} limit`;
+          ? `cannot end at ${cellName(P, fc)} (no 90° exit)`
+          : `must continue straight past ${cellName(P, fc)} beyond its ${segsWord(info.badMaxSym)} limit`;
         return {
           nudge,
-          text: `Going ${otherAxis} through ${loc} reaches at most ${stepsWord(info.badMaxSym)} and ${why}, so it must run ${axisWord}: ${acts}.`,
+          text: `Running ${otherAxis} through ${loc} can extend at most ${segsWord(info.badMaxSym)} per side and ${why}, so it must run ${axisWord}: ${acts}.`,
         };
       }
       return {

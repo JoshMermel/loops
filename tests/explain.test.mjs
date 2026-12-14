@@ -602,6 +602,7 @@ test('fullBoard & given edges/walls hints: end-to-end solving, checkerPocket exp
   });
   assert.ok(expRect.text.includes('Checkerboard parity'));
   assert.ok(expRect.text.includes('2 more segments must leave from light dots than dark'));
+  assert.equal(expRect.checker, true);
   assert.ok(expRect.nudge.includes('checkerboard parity'));
   assert.ok(!expRect.nudge.includes('cross out'));
   assert.ok(expRect.nudgeRoles.area.length === 3);

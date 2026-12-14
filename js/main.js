@@ -523,7 +523,7 @@ function checkSoFar() {
   toast(formatCheckResult(checkMarksAgainstSolution(state.P, state.marks)));
 }
 
-const showHint = (meta, text, extraLine, usedRoles, faceLabels = null, clueLabel = null, lineLegend = null, toggleButton = null) => showHintToast({
+const showHint = (meta, text, extraLine, usedRoles, faceLabels = null, clueLabel = null, lineLegend = null, toggleButton = null, checker = false) => showHintToast({
   el: $('toast'),
   clearTimer: () => clearTimeout(toastTimer),
   meta,
@@ -536,6 +536,7 @@ const showHint = (meta, text, extraLine, usedRoles, faceLabels = null, clueLabel
   hasChain: Boolean(lineLegend && (lineLegend === true || lineLegend.chain)),
   lineLegend: typeof lineLegend === 'object' ? lineLegend : null,
   toggleButton,
+  checker,
 });
 
 const hintRunner = makeHintRunner({

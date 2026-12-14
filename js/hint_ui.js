@@ -14,7 +14,7 @@ const ROLE_COLORS = {
 };
 
 export function showHintToast({
-  el, clearTimer, meta, text, extraLine, usedRoles, P, faceLabels = null, clueLabel = null, hasChain = false, lineLegend = null, toggleButton = null,
+  el, clearTimer, meta, text, extraLine, usedRoles, P, faceLabels = null, clueLabel = null, hasChain = false, lineLegend = null, toggleButton = null, checker = false,
 }) {
   clearTimer();
   el.className = 'toast hint below';
@@ -53,7 +53,15 @@ export function showHintToast({
   }
 
   const roleLabel = (r) => (r === 'clue' && clueLabel ? clueLabel : (r === 'clue' && P && P.clues.length ? 'the circle' : (ROLES[r] || r)));
-  const legendItems = (usedRoles || []).map((r) => [ROLE_COLORS[r] || 'var(--hint-focus)', roleLabel(r), r]);
+  const legendItems = [];
+  for (const r of usedRoles || []) {
+    if (r === 'area' && checker) {
+      legendItems.push(['var(--hint-checker-light)', 'light dot', 'checkerLight']);
+      legendItems.push(['var(--hint-checker-dark)', 'dark dot', 'checkerDark']);
+    } else {
+      legendItems.push([ROLE_COLORS[r] || 'var(--hint-focus)', roleLabel(r), r]);
+    }
+  }
   const showChain = Boolean(hasChain || (lineLegend && lineLegend.chain));
   if (showChain) {
     legendItems.push(['var(--hint-problem)', 'imagined path', 'chain']);
@@ -74,6 +82,8 @@ export function showHintToast({
       else if (roleKey === 'chain') chip.className = 'chip chip--chain';
       else if (roleKey === 'draw') chip.className = 'chip chip--draw';
       else if (roleKey === 'cross') { chip.className = 'chip chip--cross'; chip.textContent = '✕'; }
+      else if (roleKey === 'checkerLight') chip.className = 'chip chip--checker-light';
+      else if (roleKey === 'checkerDark') chip.className = 'chip chip--checker-dark';
       else { chip.className = 'chip'; chip.style.setProperty('--chip-bg', bg); }
       item.append(chip, lbl);
       leg.append(item);
@@ -118,8 +128,9 @@ export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast 
     activeFaces = item.faces;
   }
 
+  const isChecker = Boolean(item.checker && roles.area && roles.area.length);
   const boardHint = !full
-    ? { roles, faces: activeFaces }
+    ? { roles, faces: activeFaces, ...(isChecker ? { checker: true } : {}) }
     : showHyp
       ? {
           roles,
@@ -128,12 +139,14 @@ export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast 
           hypEdge: item.hyp.edge,
           hypVal: item.hyp.val,
           faces: activeFaces,
+          ...(isChecker ? { checker: true } : {}),
         }
       : {
           roles,
           targets: item.targets,
           chain: hasCounterfactual ? [] : item.chain,
           faces: activeFaces,
+          ...(isChecker ? { checker: true } : {}),
         };
   board.render(marks, analyse(), boardHint);
 
@@ -159,7 +172,7 @@ export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast 
   const count = h.hints.length > 1 ? ` · ${h.index + 1}/${h.hints.length}` : '';
   if (!full) {
     const meta = `${h.tier} · ${h.rule}${count} · where to look`;
-    showToast(meta, item.nudge, 'Press Hint again for the full deduction.', usedRoles, null, clueLabel, false);
+    showToast(meta, item.nudge, 'Press Hint again for the full deduction.', usedRoles, null, clueLabel, false, null, isChecker);
     return;
   }
   const meta = `${h.tier} · ${h.rule} (cost ${h.weight})${count}`;
@@ -184,5 +197,5 @@ export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast 
         },
       }
     : null;
-  showToast(meta, item.text, more, usedRoles, faceLabels, clueLabel, lineLegend, toggleButton);
+  showToast(meta, item.text, more, usedRoles, faceLabels, clueLabel, lineLegend, toggleButton, isChecker);
 }

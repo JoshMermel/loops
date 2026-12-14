@@ -325,6 +325,7 @@ export function explainStep(P, step, st = null) {
   const nudgeRoles = { clue: [], area: [], focus: [], problem: [], exit: [], path: [] };
   const chain = [];
   let hyp = null;
+  let checker = false;
   let faces = null;
   let text = '';
   let nudge = '';
@@ -1031,6 +1032,7 @@ export function explainStep(P, step, st = null) {
     }
     case 'checkerPocket':
     case 'checkerParity': {
+      checker = true;
       roles.area.push(...(info.area || []));
       nudgeRoles.area.push(...(info.area || []));
       if (info.mode === 'hyp') {
@@ -1154,6 +1156,7 @@ export function explainStep(P, step, st = null) {
     case 'imagineTrace':
     case 'imagineChain': {
       const isGray = info.grayCell !== undefined && info.grayCell >= 0;
+      if (info.broke && info.broke.subkind === 'checker') checker = true;
       hyp = isGray
         ? { edge: -1, val: info.hyp, grayCell: info.grayCell }
         : { edge: info.edge, val: info.hyp, grayCell: -1 };
@@ -1430,5 +1433,5 @@ export function explainStep(P, step, st = null) {
     roles[k] = uniq(roles[k]);
     nudgeRoles[k] = uniq(nudgeRoles[k]);
   }
-  return { rule, tier, weight, text, nudge, roles, nudgeRoles, targets, chain: uniq(chain), faces, ...(hyp ? { hyp } : {}) };
+  return { rule, tier, weight, text, nudge, roles, nudgeRoles, targets, chain: uniq(chain), faces, ...(hyp ? { hyp } : {}), ...(checker ? { checker: true } : {}) };
 }

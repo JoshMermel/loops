@@ -126,7 +126,10 @@ for (const ex of examples) {
   };
   for (const i of roles.area || []) {
     if (P.hasVoids && P.isVoid[i]) continue;
-    g += `<rect x="${ix(i) - S / 2}" y="${iy(i) - S / 2}" width="${S}" height="${S}" fill="${roleFill.area}"/>`;
+    const fill = ex.checker
+      ? ((((i / P.cols) | 0) + (i % P.cols)) & 1) === 0 ? 'rgba(167,139,250,0.12)' : 'rgba(109,40,217,0.30)'
+      : roleFill.area;
+    g += `<rect x="${ix(i) - S / 2}" y="${iy(i) - S / 2}" width="${S}" height="${S}" fill="${fill}"/>`;
   }
   for (const role of ['clue', 'path', 'problem', 'focus']) {
     for (const i of roles[role] || []) {
@@ -233,7 +236,16 @@ for (const ex of examples) {
     g += `<path d="${p}" stroke="#ffffff" stroke-width="${isGivenWall ? 5.0 : 3.6}" stroke-linecap="round"/><path d="${p}" stroke="${isGivenWall ? '#111111' : '#757575'}" stroke-width="${isGivenWall ? 2.6 : 1.8}" stroke-linecap="round"/>`;
   }
 
-  // Hint overlays (rings, ghost X, gray label ghosts)
+  // Hint overlays (checkerboard parity dots, rings, ghost X, gray label ghosts)
+  if (ex.checker && roles.area && roles.area.length) {
+    const rDot = S * 0.125;
+    for (const i of roles.area) {
+      if ((P.hasVoids && P.isVoid[i]) || P.clue[i]) continue;
+      if (P.hasMidloop && P.midloopAtCell[i] >= 0) continue;
+      const isLight = ((((i / P.cols) | 0) + (i % P.cols)) & 1) === 0;
+      g += `<circle cx="${ix(i)}" cy="${iy(i)}" r="${rDot}" fill="${isLight ? '#ffffff' : '#4c1d95'}" stroke="#5b21b6" stroke-width="${isLight ? 1.8 : 1.5}"/>`;
+    }
+  }
   for (const i of roles.exit || []) g += `<circle cx="${ix(i)}" cy="${iy(i)}" r="${S * 0.36}" fill="none" stroke="#2e7d32" stroke-width="2.2" stroke-dasharray="4 3"/>`;
   for (const i of roles.focus || []) {
     if (VARIANTS_CANONICAL.some((v) => v.active(P) && v.suppressFocusRing && v.suppressFocusRing(P, i))) continue;
