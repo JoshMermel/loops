@@ -77,6 +77,7 @@ test('generateCustomPuzzle produces unique rated puzzles for novel multi-element
     { rows: 7, cols: 7, circle: 'none', slither: true, myopia: 'ties', targetTier: 'Any', budgetMs: 5000 },
     { rows: 6, cols: 6, circle: 'none', fullBoard: true, givens: 'both', symmetry: 'any', targetTier: 'Any', budgetMs: 5000 },
     { rows: 6, cols: 6, circle: 'geradeweg', swiss: true, symmetry: 'rot180', targetTier: 'Any', budgetMs: 5000 },
+    { rows: 8, cols: 8, circle: 'geradeweg', swiss: true, symmetry: 'transpose', targetTier: 'Any', budgetMs: 5000 },
     { rows: 7, cols: 7, circle: 'geradeweg', castle: 'mixed', symmetry: 'transpose', targetTier: 'Any', budgetMs: 5000 },
   ];
   for (let i = 0; i < combos.length; i++) {
@@ -88,6 +89,13 @@ test('generateCustomPuzzle produces unique rated puzzles for novel multi-element
     assert.equal(ex.count, 1, `combo #${i} must have a unique solution`);
     const rt = rate(res.puzzle);
     assert.equal(rt.tier, res.puzzle.tier, `combo #${i} stored tier matches live rate()`);
+    if (combos[i].swiss) {
+      assert.ok(res.puzzle.voids && res.puzzle.voids.length >= 2, `combo #${i} swiss has voids`);
+      for (const v of res.puzzle.voids) {
+        assert.ok(v.r > 0 && v.r < res.puzzle.rows - 1 && v.c > 0 && v.c < res.puzzle.cols - 1,
+          `combo #${i} swiss void (${v.r},${v.c}) must be strictly interior`);
+      }
+    }
   }
 });
 

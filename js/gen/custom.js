@@ -403,8 +403,44 @@ function assembleFromUnits(recipe, name, units, { baseVoids = [], regions = null
   };
 }
 
+/** Return true iff `voids` contains a diagonal-only corner pinch ([[1,0],[0,1]] or [[0,1],[1,0]]) or disconnects active vertices. */
+function hasBadSwissGeometry(rows, cols, voids) {
+  const N = rows * cols;
+  const g = new Uint8Array(N);
+  for (const v of voids) {
+    if (v.r <= 0 || v.r >= rows - 1 || v.c <= 0 || v.c >= cols - 1) return true;
+    g[v.r * cols + v.c] = 1;
+  }
+  for (let r = 0; r < rows - 1; r++) {
+    for (let c = 0; c < cols - 1; c++) {
+      const a = g[r * cols + c], b = g[r * cols + c + 1];
+      const d = g[(r + 1) * cols + c], e = g[(r + 1) * cols + c + 1];
+      if ((a && e && !b && !d) || (b && d && !a && !e)) return true;
+    }
+  }
+  // Verify all non-void vertices form a single connected component
+  let start = -1, activeTot = 0;
+  for (let i = 0; i < N; i++) if (!g[i]) { activeTot++; if (start < 0) start = i; }
+  if (start < 0) return true;
+  const seen = new Uint8Array(N);
+  const q = [start];
+  seen[start] = 1;
+  let head = 0;
+  while (head < q.length) {
+    const u = q[head++];
+    const r = (u / cols) | 0, c = u % cols;
+    if (r > 0 && !g[u - cols] && !seen[u - cols]) { seen[u - cols] = 1; q.push(u - cols); }
+    if (r + 1 < rows && !g[u + cols] && !seen[u + cols]) { seen[u + cols] = 1; q.push(u + cols); }
+    if (c > 0 && !g[u - 1] && !seen[u - 1]) { seen[u - 1] = 1; q.push(u - 1); }
+    if (c + 1 < cols && !g[u + 1] && !seen[u + 1]) { seen[u + 1] = 1; q.push(u + 1); }
+  }
+  return q.length !== activeTot;
+}
+
 /** Pick symmetric orbits strictly from vertices NOT visited by `edges`. */
-function pickSymOffLoopOrbits(rows, cols, edges, symLayout, rand, { minPts = 2, maxPts = 8, skipCorners = false } = {}) {
+function pickSymOffLoopOrbits(rows, cols, edges, symLayout, rand, {
+  minPts = 2, maxPts = 8, skipCorners = false, interiorOnly = false, separateHoles = false,
+} = {}) {
   const N = rows * cols;
   const offLoop = new Uint8Array(N);
   for (let i = 0; i < N; i++) {
@@ -424,13 +460,30 @@ function pickSymOffLoopOrbits(rows, cols, edges, symLayout, rand, { minPts = 2, 
     for (const k of orb) seen.add(k);
     if (!orb.every((k) => offLoop[k])) continue;
     const pts = orb.map((k) => ({ r: (k / cols) | 0, c: k % cols }));
+    if (interiorOnly && pts.some((p) => p.r <= 0 || p.r >= rows - 1 || p.c <= 0 || p.c >= cols - 1)) continue;
     if (skipCorners && pts.some((p) => (p.r === 0 || p.r === rows - 1) && (p.c === 0 || p.c === cols - 1))) continue;
+    if (separateHoles && pts.length === 2
+      && Math.abs(pts[0].r - pts[1].r) === 1 && Math.abs(pts[0].c - pts[1].c) === 1) continue;
     orbits.push(pts);
   }
   shuffle(orbits, rand);
   const chosen = [];
+  const used = new Uint8Array(N);
   for (const pts of orbits) {
     if (chosen.length + pts.length > maxPts) continue;
+    if (separateHoles) {
+      let clash = false;
+      for (const p of pts) {
+        for (let nr = Math.max(0, p.r - 1); nr <= Math.min(rows - 1, p.r + 1) && !clash; nr++) {
+          for (let nc = Math.max(0, p.c - 1); nc <= Math.min(cols - 1, p.c + 1); nc++) {
+            if (used[nr * cols + nc]) { clash = true; break; }
+          }
+        }
+        if (clash) break;
+      }
+      if (clash) continue;
+    }
+    for (const p of pts) used[p.r * cols + p.c] = 1;
     chosen.push(...pts);
     if (chosen.length >= maxPts) break;
   }
@@ -510,12 +563,14 @@ function sampleLoopForRecipe(recipe, symLayout, rand) {
   // Case 2: Swiss cheese holes
   if (swiss) {
     if (symLayout !== 'none' && !fullBoard) {
-      // Sample symmetric loop first, then carve symmetric off-loop Swiss holes
-      const res = randomSymmetricLoop(rows, cols, rand, symLayout, { targetFill: 0.46 + 0.14 * rand() });
+      // Sample symmetric loop first, then carve crisp interior symmetric off-loop Swiss holes
+      const res = randomSymmetricLoop(rows, cols, rand, symLayout, { targetFill: 0.44 + 0.14 * rand() });
       if (!res || !res.edges || res.loopCells < Math.floor(N * 0.42)) return null;
-      const maxHoles = Math.max(2, Math.min(Math.floor(N * 0.20), Math.round(N * (0.08 + 0.06 * rand()))));
-      const baseVoids = pickSymOffLoopOrbits(rows, cols, res.edges, symLayout, rand, { minPts: 2, maxPts: maxHoles });
-      if (!baseVoids) return null;
+      const maxHoles = Math.max(2, Math.min(Math.floor(N * 0.18), Math.round(N * (0.07 + 0.05 * rand()))));
+      const baseVoids = pickSymOffLoopOrbits(rows, cols, res.edges, symLayout, rand, {
+        minPts: 2, maxPts: maxHoles, interiorOnly: true, separateHoles: true,
+      });
+      if (!baseVoids || hasBadSwissGeometry(rows, cols, baseVoids)) return null;
       const empty = compile({ name: 'c_sw', rows, cols, clues: [], voids: baseVoids });
       if (!isSolved(empty, res.edges)) return null;
       return { empty, edges: res.edges, baseVoids, castleInit: null };
@@ -527,7 +582,7 @@ function sampleLoopForRecipe(recipe, symLayout, rand) {
         for (const k of clueOrbitKeys(symLayout, rows, cols, v.r, v.c)) symSet.add(k);
       }
       baseVoids = [...symSet].map((k) => ({ r: (k / cols) | 0, c: k % cols }));
-      if (baseVoids.length > Math.floor(N * 0.25)) return null;
+      if (baseVoids.length > Math.floor(N * 0.25) || hasBadSwissGeometry(rows, cols, baseVoids)) return null;
     }
     if (fullBoard && (N - baseVoids.length) % 2 !== 0) return null;
     const empty = compile({ name: 'c_sw', rows, cols, clues: [], voids: baseVoids, ...(fullBoard ? { fullBoard: true } : {}) });
