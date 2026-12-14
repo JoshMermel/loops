@@ -729,6 +729,69 @@ function findMidSymCap(P, st) {
   return out;
 }
 
+/**
+ * Diagnose why candidate symmetric stop lengths along `axis` around Mid-loop dot `m` fail,
+ * so `midLengthForce` and `midVertexParity` can explain the exact wall/turn blocker concisely.
+ * Only called when a rule actually fires (zero hot-path cost).
+ */
+function diagnoseMidAxis(P, st, m, axis) {
+  const { ed, nb, midloopAtCell, midloopAtEdge } = P;
+  const e = st.e, cell = st.cell;
+  const clue = P.clueCells && P.clueCells.length ? (st.clue || P.clue) : null;
+  const dNeg = AXIS_NEG[axis], dPos = AXIS_POS[axis];
+  const p0 = AXIS_PERP0[axis], p1 = AXIS_PERP1[axis];
+  const isC = m.dir === 'C';
+  const kMin = isC ? 1 : 0;
+
+  const sideMax = (start, dir, checkStartPerp) => {
+    let cur = start;
+    for (let d = 0; ; d++) {
+      if ((d > 0 || checkStartPerp) && (hasPerpOnAt(ed, e, cur, p0, p1) || (clue && clue[cur] === BLACK))) return { max: d, stopCell: cur };
+      const x = ed[cur * 4 + dir];
+      if (x < 0 || e[x] === E_OFF) return { max: d, stopCell: cur };
+      if (midloopAtEdge && midloopAtEdge[x] >= 0) return { max: d > 0 ? d - 1 : 0, stopCell: cur };
+      const nxt = nb[cur * 4 + dir];
+      if ((cell && cell[nxt] === OFF) || (midloopAtCell && midloopAtCell[nxt] >= 0)) return { max: d, stopCell: cur };
+      cur = nxt;
+    }
+  };
+  const sN = sideMax(m.a, dNeg, !isC);
+  const sP = sideMax(m.b, dPos, !isC);
+  const maxSym = Math.min(sN.max, sP.max);
+
+  // Walk step-by-step up to maxSym and classify each failing step j
+  const failAt = new Map(); // j -> { why: 'noTurn' | 'forcedCont' | 'black', cell, side: 'neg' | 'pos' }
+  let curN = m.a, curP = m.b;
+  const checkStep = (j) => {
+    if (j === 0 && clue && (clue[curN] === BLACK || clue[curP] === BLACK)) {
+      const bc = clue[curN] === BLACK ? curN : curP;
+      failAt.set(0, { why: 'black', cell: bc, side: bc === curN ? 'neg' : 'pos' });
+      return;
+    }
+    const nextN = ed[curN * 4 + dNeg], nextP = ed[curP * 4 + dPos];
+    const forcedN = nextN >= 0 && (e[nextN] === E_ON || (midloopAtEdge && midloopAtEdge[nextN] >= 0));
+    const forcedP = nextP >= 0 && (e[nextP] === E_ON || (midloopAtEdge && midloopAtEdge[nextP] >= 0));
+    if (forcedN || forcedP) {
+      failAt.set(j, { why: 'forcedCont', cell: forcedN ? curN : curP, side: forcedN ? 'neg' : 'pos' });
+      return;
+    }
+    if (!canTurnAt(ed, nb, e, cell, clue, curN, p0, p1)) {
+      failAt.set(j, { why: 'noTurn', cell: curN, side: 'neg' });
+    } else if (!canTurnAt(ed, nb, e, cell, clue, curP, p0, p1)) {
+      failAt.set(j, { why: 'noTurn', cell: curP, side: 'pos' });
+    }
+  };
+  if (kMin === 0) checkStep(0);
+  for (let j = 1; j <= maxSym; j++) {
+    const ne = ed[curN * 4 + dNeg], pe = ed[curP * 4 + dPos];
+    if (ne < 0 || pe < 0) break;
+    curN = nb[curN * 4 + dNeg];
+    curP = nb[curP * 4 + dPos];
+    checkStep(j);
+  }
+  return { maxN: sN.max, maxP: sP.max, maxSym, stopN: sN.stopCell, stopP: sP.stopCell, failAt };
+}
+
 /** Single-dot evaluator for Rule 5 (`midLengthForce`). Returns `{ sets, info }` or null. */
 function checkMidLengthForce(P, st, k) {
   const m = P.midloop[k];
@@ -772,7 +835,22 @@ function checkMidLengthForce(P, st, k) {
     if (capN >= 0 && e[capN] === E_UNKNOWN) sets.push(['e', capN, E_OFF]);
     if (capP >= 0 && e[capP] === E_UNKNOWN) sets.push(['e', capP, E_OFF]);
   }
-  return sets.length ? { sets, info: { midIdx: k, cell: m.a, cell2: m.b, axis, minK, exact: validCount === 1 } } : null;
+  if (!sets.length) return null;
+  const diag = diagnoseMidAxis(P, st, m, axis);
+  const kMin = m.dir === 'C' ? 1 : 0;
+  const drawn = Math.max(lenN, lenP, kMin);
+  // Find concrete blocker: if forcing extension (minK > drawn), why couldn't `drawn` stop?
+  // If capping at minK (exact), why couldn't `minK + 1` work?
+  const shortFail = minK > drawn ? (diag.failAt.get(drawn) || diag.failAt.get(minK - 1) || null) : null;
+  const longFail = validCount === 1 ? (diag.failAt.get(minK + 1) || null) : null;
+  return {
+    sets,
+    info: {
+      midIdx: k, cell: m.a, cell2: m.b, axis, minK, exact: validCount === 1,
+      maxN: diag.maxN, maxP: diag.maxP, maxSym: diag.maxSym,
+      stopN: diag.stopN, stopP: diag.stopP, drawn, shortFail, longFail,
+    },
+  };
 }
 
 /**
@@ -813,7 +891,16 @@ function checkMidVertexParity(P, st, k) {
     if (e[negE[j]] === E_UNKNOWN) sets.push(['e', negE[j], E_ON]);
     if (e[posE[j]] === E_UNKNOWN) sets.push(['e', posE[j], E_ON]);
   }
-  return sets.length ? { sets, info: { midIdx: k, cell: i, axis } } : null;
+  if (!sets.length) return null;
+  const diag = diagnoseMidAxis(P, st, m, 1 - axis);
+  const firstFail = diag.failAt.get(1) || (diag.failAt.size ? diag.failAt.values().next().value : null);
+  return {
+    sets,
+    info: {
+      midIdx: k, cell: i, axis,
+      badMaxSym: diag.maxSym, badFail: firstFail,
+    },
+  };
 }
 
 /**
@@ -1004,16 +1091,67 @@ export function explainMidloopStep(P, { rule, info, targets }, helpers) {
           nudge: `Look at the Mid-loop dot at ${loc} — check the farthest straight run possible on each side.`,
           text: `One side of the Mid-loop dot at ${loc} cannot go further than ${info.cap} step${info.cap === 1 ? '' : 's'}, so the opposite side must also turn there: ${describeMarks(P, targets)}.`,
         };
-    case 'midLengthForce':
+    case 'midLengthForce': {
+      const stepsWord = (n) => `${n} step${n === 1 ? '' : 's'}`;
+      const dirNeg = info.axis === 0 ? 'up' : 'left';
+      const dirPos = info.axis === 0 ? 'down' : 'right';
+      const limitSide = info.maxN <= info.maxP ? dirNeg : dirPos;
+      const limitStop = info.maxN <= info.maxP ? info.stopN : info.stopP;
+      const acts = describeMarks(P, targets);
+      const nudge = `Look at the Mid-loop dot at ${loc} — check which symmetric lengths can actually turn on both sides.`;
+      // Case 1: forced to extend past `drawn` because shorter stop fails
+      if (info.shortFail) {
+        const fc = info.shortFail.cell;
+        roles.focus.push(fc); nudgeRoles.focus.push(fc);
+        const why = info.shortFail.why === 'noTurn'
+          ? `cannot turn at ${cellName(P, fc)}`
+          : info.shortFail.why === 'black'
+            ? `cannot turn immediately at black circle ${cellName(P, fc)}`
+            : `must continue straight past ${cellName(P, fc)}`;
+        const verdict = info.exact
+          ? `so it must extend to exact half-length ${info.minK}`
+          : `so both sides must extend to at least ${stepsWord(info.minK)}`;
+        return { nudge, text: `The Mid-loop dot at ${loc} ${why}, ${verdict}: ${acts}.` };
+      }
+      // Case 2: capped at `minK` because extending to `minK + 1` fails
+      if (info.exact && info.longFail) {
+        const fc = info.longFail.cell;
+        roles.focus.push(fc); nudgeRoles.focus.push(fc);
+        const failDir = info.longFail.side === 'neg' ? dirNeg : dirPos;
+        const why = info.longFail.why === 'noTurn'
+          ? `cannot turn ${stepsWord(info.minK + 1)} ${failDir} at ${cellName(P, fc)}`
+          : `would merge past ${cellName(P, fc)} (${stepsWord(info.minK + 1)} ${failDir})`;
+        const capClause = info.maxSym === info.minK + 1
+          ? `can go at most ${stepsWord(info.maxSym)} ${limitSide} (blocked at ${cellName(P, limitStop)}), and ${why}`
+          : `can reach at most ${stepsWord(info.maxSym)} symmetrically, and ${why}`;
+        const verdict = info.minK === 0 ? `so it cannot extend` : `so it must stop at ${stepsWord(info.minK)}`;
+        return { nudge, text: `The Mid-loop dot at ${loc} ${capClause} — ${verdict}: ${acts}.` };
+      }
+      const verdict = info.exact
+        ? (info.minK === 0 ? `cannot extend symmetrically` : `only fits symmetric half-length ${info.minK}`)
+        : `must extend at least ${stepsWord(info.minK)} on both sides`;
+      return { nudge, text: `The Mid-loop dot at ${loc} ${verdict} — ${acts}.` };
+    }
+    case 'midVertexParity': {
+      const nudge = `Look at the Mid-loop dot at ${loc} — check whether any symmetric straight run fits ${otherAxis}.`;
+      const acts = describeMarks(P, targets);
+      const stepsWord = (n) => `${n} step${n === 1 ? '' : 's'}`;
+      if (info.badFail) {
+        const fc = info.badFail.cell;
+        roles.focus.push(fc); nudgeRoles.focus.push(fc);
+        const why = info.badFail.why === 'noTurn'
+          ? `cannot turn at ${cellName(P, fc)}`
+          : `must continue past ${cellName(P, fc)} beyond its ${stepsWord(info.badMaxSym)} limit`;
+        return {
+          nudge,
+          text: `Going ${otherAxis} through ${loc} reaches at most ${stepsWord(info.badMaxSym)} and ${why}, so it must run ${axisWord}: ${acts}.`,
+        };
+      }
       return {
-        nudge: `Look at the Mid-loop dot at ${loc} — check which symmetric straight lengths are still possible on both sides.`,
-        text: `Every remaining valid symmetric length around the Mid-loop dot at ${loc} agrees on this move — ${describeMarks(P, targets)}.`,
+        nudge,
+        text: `The Mid-loop dot at ${loc} cannot fit any symmetric straight run ${otherAxis}, so it must run ${axisWord}: ${acts}.`,
       };
-    case 'midVertexParity':
-      return {
-        nudge: `Look at the Mid-loop dot at ${loc} — check whether any symmetric straight length works along each axis.`,
-        text: `The Mid-loop dot at ${loc} has no valid symmetric straight length ${otherAxis}, so it must run ${axisWord}: ${describeMarks(P, targets)}.`,
-      };
+    }
     default:
       return null;
   }

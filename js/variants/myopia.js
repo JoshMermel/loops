@@ -834,6 +834,7 @@ export function explainMyopiaStep(P, step, helpers) {
     return { nudge, text, faces };
   }
   if (rule === 'myopiaLocalDist' || rule === 'myopiaDistElim') {
+    const { joinList } = helpers;
     const dirs = dirListWords(info.mask);
     const noun = arrowNoun(info.mask);
     const clueFaces = [info.face];
@@ -843,20 +844,27 @@ export function explainMyopiaStep(P, step, helpers) {
       nudgeRoles.focus.push(info.cell);
     }
     const faces = { in: [], out: [], clue: clueFaces, focus: [], anchored: false };
-    const reason = info.why === 'deg3' ? `would force 3 lines at ${cellName(P, info.cell)}`
-      : info.why === 'deadEnd' ? `would trap a dead end at ${cellName(P, info.cell)}`
-      : info.why === 'peer' ? `would break the Myopia arrows at ${faceName(P, info.peerFace)}`
+    const reason = info.why === 'deg3' ? `forces 3 lines at ${cellName(P, info.cell)}`
+      : info.why === 'deadEnd' ? `traps a dead end at ${cellName(P, info.cell)}`
+      : info.why === 'peer' ? `breaks the Myopia arrows at ${faceName(P, info.peerFace)}`
       : 'is locally blocked';
-    const hopPhrase = rule === 'myopiaDistElim' ? 'after one step of forced exits, ' : '';
+    const hopNote = rule === 'myopiaDistElim' ? ' via forced exits' : '';
     const nudge = rule === 'myopiaDistElim'
       ? `Look at the Myopia ${noun} (${dirs}) at ${faceName(P, info.face)} — trace its immediate forced exits to rule out impossible distances.`
       : `Look at the Myopia ${noun} (${dirs}) at ${faceName(P, info.face)} — check which nearest-segment distances can fit locally.`;
     const verdict = info.pinned
-      ? `leaving distance ${info.newMin} as the only choice`
+      ? `pinning distance ${info.newMin}`
       : `raising its minimum distance to ${info.newMin}`;
-    const text = info.elimDists && info.elimDists.length > 1
-      ? `At ${faceName(P, info.face)}, ${hopPhrase}testing distances ${info.elimDists.join(' and ')} on its ${dirs} ${noun} fails (for example, distance ${info.elimDist} ${reason}), ${verdict}: ${describeMarks(P, targets)}.`
-      : `At ${faceName(P, info.face)}, ${hopPhrase}putting its ${dirs} ${noun} at distance ${info.elimDist} ${reason}, ${verdict}: ${describeMarks(P, targets)}.`;
+    const elims = info.elimDists || [info.elimDist];
+    let distsStr = `${info.elimDist}`;
+    if (elims.length >= 3 && elims[elims.length - 1] - elims[0] === elims.length - 1) {
+      distsStr = `${elims[0]}–${elims[elims.length - 1]}`;
+    } else if (elims.length > 1) {
+      distsStr = joinList(elims.map(String));
+    }
+    const text = elims.length > 1
+      ? `At ${faceName(P, info.face)}, distances ${distsStr} fail${hopNote} (distance ${info.elimDist} ${reason}), ${verdict}: ${describeMarks(P, targets)}.`
+      : `At ${faceName(P, info.face)}, distance ${info.elimDist} ${reason}${hopNote}, ${verdict}: ${describeMarks(P, targets)}.`;
     return { nudge, text, faces };
   }
   if (rule === 'myopiaCommon') {

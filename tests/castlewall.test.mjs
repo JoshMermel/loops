@@ -435,7 +435,7 @@ test('Castle Wall regression coverage: Auto-X closed corridor, castleRayBound mo
   const perpDown = pTurnNeed.ed[(1 * 5 + 2) * 4 + 2];
   assert.ok(rbTN[0].sets.some(([k, idx, v]) => k === 'e' && idx === perpDown && v === E_OFF), 'turnNeed must cross out straight perpendicular of max1 pair');
   const expTN = explainStep(pTurnNeed, { rule: 'castleTurnPair', sets: rbTN[0].sets, info: rbTN[0].info });
-  assert.ok(expTN.text.includes('turn limits'));
+  assert.ok(expTN.text.includes('turn limit'));
 
   //    (b) castleRunBound (runRequired) on 2-run + max1 with rem = 2 (maxTotal = 3, 3 - 2 < 2 -> 2-run must be ON)
   const pRunReq = compile({
@@ -456,7 +456,7 @@ test('Castle Wall regression coverage: Auto-X closed corridor, castleRayBound mo
   assert.equal(rbRR[0].sets.length, 2);
   assert.ok(rbRR[0].sets.every(([, , v]) => v === E_ON), 'runRequired draws the 2-run ON');
   const expRR = explainStep(pRunReq, { rule: 'castleRunBound', sets: rbRR[0].sets, info: rbRR[0].info });
-  assert.ok(expRR.text.includes('forced straight corridor'));
+  assert.ok(expRR.text.includes('straight run'));
 
   //    (c) castleRunBound (rayParity) on TWO 2-runs (0|2 each) + ONE max1 (0|1) with rem = 2:
   //        maxTotal = 5, neither 2-run is individually too long or required -> only rayParity forces max1 to 0!

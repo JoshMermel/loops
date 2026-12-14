@@ -11,7 +11,7 @@ import {
   DIR_WORD, PERP_DIRS, CORNERS,
   buildVertexRays, drawnArmLen, buildTwoArmPlacement, twoArmPlacementFeasible,
   collectPlacementWatchEdges, buildEdgeWakeCSR, propagateTwoArmClue, intersectTwoArmClue,
-  classifyTwoArmMoves, preferRayCaps, isArmCapped, formatChainEdgeSets,
+  classifyTwoArmMoves, preferRayCaps, isArmCapped, summarizeTwoArmBounds, formatChainEdgeSets,
 } from './_segment_rays.js';
 
 const E_UNKNOWN = 0, E_ON = 1, E_OFF = 2;
@@ -620,19 +620,31 @@ function findShingokiByKind(P, st, kind) {
     const mv = classifyTwoArmMoves(P, st, sh, emit);
     if (kind === 'whiteAxisFit') {
       if (sh.t === 'W' && mv.cntOn === 0 && ((hasH && !hasV) || (!hasH && hasV))) {
-        out.push({ sets: emit, info: { shIdx: k, cell: sh.cell, t: sh.t, n: sh.n, axis: hasV ? 'v' : 'h', count } });
+        const b = summarizeTwoArmBounds(P, st, sh);
+        const badReach = hasV ? (b.dirReach[1] + b.dirReach[3]) : (b.dirReach[0] + b.dirReach[2]);
+        out.push({ sets: emit, info: { shIdx: k, cell: sh.cell, t: sh.t, n: sh.n, axis: hasV ? 'v' : 'h', badReach, count } });
       }
     } else if (kind === 'blackExitBlock') {
       if (sh.t === 'B' && mv.incOffDirs.length > 0) {
-        out.push({ sets: emit, info: { shIdx: k, cell: sh.cell, t: sh.t, n: sh.n, blockedDirs: mv.incOffDirs, count } });
+        const b = summarizeTwoArmBounds(P, st, sh);
+        const d0 = mv.incOffDirs[0];
+        const [p0, p1] = PERP_DIRS[d0];
+        const perpMax = Math.max(b.dirReach[p0], b.dirReach[p1]);
+        out.push({ sets: emit, info: { shIdx: k, cell: sh.cell, t: sh.t, n: sh.n, blockedDirs: mv.incOffDirs, dirMax: b.dirReach[d0], perpMax, count } });
       }
     } else if (kind === 'overshootCap') {
       if (mv.incOnDirs.length === 0 && mv.incOffDirs.length === 0 && mv.rayOffDirs.length > 0 && mv.rayOnDirs.length === 0) {
-        out.push({ sets: emit, info: { shIdx: k, cell: sh.cell, t: sh.t, n: sh.n, dirs: mv.rayOffDirs, count } });
+        const b = summarizeTwoArmBounds(P, st, sh);
+        const d0 = mv.rayOffDirs[0];
+        out.push({ sets: emit, info: { shIdx: k, cell: sh.cell, t: sh.t, n: sh.n, dirs: mv.rayOffDirs, armMax: b.maxLen[d0], count } });
       }
     } else if (kind === 'blackReach') {
       if (sh.t === 'B' && mv.incOffDirs.length === 0 && (mv.rayOnDirs.length > 0 || mv.hasMidStraight)) {
-        out.push({ sets: emit, info: { shIdx: k, cell: sh.cell, t: sh.t, n: sh.n, dirs: mv.rayOnDirs, count } });
+        const b = summarizeTwoArmBounds(P, st, sh);
+        const d0 = mv.rayOnDirs.length ? mv.rayOnDirs[0] : -1;
+        const armMin = d0 >= 0 ? b.minLen[d0] : 0;
+        const otherMax = d0 >= 0 ? Math.max(b.maxLen[PERP_DIRS[d0][0]], b.maxLen[PERP_DIRS[d0][1]]) : 0;
+        out.push({ sets: emit, info: { shIdx: k, cell: sh.cell, t: sh.t, n: sh.n, dirs: mv.rayOnDirs, armMin, otherMax, count } });
       }
     } else {
       out.push({ sets: emit, info: { shIdx: k, cell: sh.cell, t: sh.t, n: sh.n, count } });
@@ -862,32 +874,46 @@ export function explainShingokiStep(P, { rule, info, targets }, { cellName, desc
     case 'shingokiWhiteAxisFit': {
       const goodAx = info.axis === 'v' ? 'vertically' : 'horizontally';
       const badAx = info.axis === 'v' ? 'horizontally' : 'vertically';
+      const why = info.badReach !== undefined && info.badReach < info.n
+        ? `only has ${info.badReach} open segments ${badAx}`
+        : `cannot fit a length-${info.n} straight run that turns at both ends ${badAx}`;
       return {
-        nudge: `Look at the white ${info.n} at ${loc} — check whether a valid length-${info.n} straight run fits horizontally or vertically.`,
-        text: `The white Shingoki ${info.n} at ${loc} cannot fit a valid length-${info.n} straight segment ${badAx} (blocked, forced to overshoot, or unable to turn at its ends), so it must run ${goodAx}: ${describeMarks(P, targets)}.`,
+        nudge: `Look at the white ${info.n} at ${loc} — check whether a valid length-${info.n} run fits ${badAx}.`,
+        text: `The white Shingoki ${info.n} at ${loc} ${why}, so it must run ${goodAx}: ${describeMarks(P, targets)}.`,
       };
     }
     case 'shingokiBlackExitBlock': {
       const badStr = (info.blockedDirs || []).map((d) => DIR_WORD[d]).join(' or ');
+      const reachNote = info.blockedDirs?.length === 1 && info.dirMax !== undefined
+        ? (info.dirMax + info.perpMax < info.n
+          ? `reaches at most ${info.dirMax} ${badStr} and ${info.perpMax} perpendicularly (< ${info.n})`
+          : `going ${badStr} (at most ${info.dirMax}) has no valid perpendicular partner summing to ${info.n}`)
+        : `going ${badStr} cannot pair with any valid perpendicular arm to sum to ${info.n}`;
       return {
-        nudge: `Look at the black ${info.n} at ${loc} — check which exits can still pair with a perpendicular arm to sum to ${info.n}.`,
-        text: `Leaving the black Shingoki ${info.n} at ${loc} going ${badStr} cannot pair with any valid perpendicular arm to sum to ${info.n}: ${describeMarks(P, targets)}.`,
+        nudge: `Look at the black ${info.n} at ${loc} — check which exits can still pair perpendicularly to sum to ${info.n}.`,
+        text: `Black Shingoki ${info.n} at ${loc} ${reachNote}: ${describeMarks(P, targets)}.`,
       };
     }
     case 'shingokiOvershootCap': {
-      const col = info.t === 'W' ? 'white' : 'black';
+      const col = info.t === 'W' ? 'White' : 'Black';
       const ds = (info.dirs || []).map((d) => DIR_WORD[d]).join(' or ');
+      const detail = info.dirs?.length === 1 && info.armMax > 0
+        ? `can extend at most ${info.armMax} ${ds} (to keep sum ${info.n} with a valid end turn)`
+        : `cannot extend further ${ds} without exceeding length ${info.n} or losing its end turn`;
       return {
-        nudge: `Look at the ${col} ${info.n} at ${loc} — check how far its arm can extend without overshooting ${info.n} or losing an endpoint turn.`,
-        text: `Extending the ${col} Shingoki ${info.n} at ${loc} further ${ds} would overshoot total length ${info.n} or leave no valid turn at its end: ${describeMarks(P, targets)}.`,
+        nudge: `Look at the ${col.toLowerCase()} ${info.n} at ${loc} — check the maximum valid length going ${ds}.`,
+        text: `${col} Shingoki ${info.n} at ${loc} ${detail}: ${describeMarks(P, targets)}.`,
       };
     }
     case 'shingokiBlackReach': {
       const ds = (info.dirs || []).map((d) => DIR_WORD[d]).join(' and ');
       const dirPhrase = ds ? `going ${ds}` : 'along its active arm';
+      const detail = info.otherMax > 0 && info.armMin > 0
+        ? `its perpendicular arm can reach at most ${info.otherMax}, so ${dirPhrase} must reach at least ${info.armMin}`
+        : `its perpendicular reach is bounded, so ${dirPhrase} must extend further to reach sum ${info.n}`;
       return {
         nudge: `Look at the black ${info.n} at ${loc} — check the longest valid perpendicular arm to see how far it must extend.`,
-        text: `Because the perpendicular arm of the black Shingoki ${info.n} at ${loc} is bounded, ${dirPhrase} must extend further to reach sum ${info.n}: ${describeMarks(P, targets)}.`,
+        text: `At black Shingoki ${info.n} (${loc}), ${detail}: ${describeMarks(P, targets)}.`,
       };
     }
     case 'shingokiPlacements': {

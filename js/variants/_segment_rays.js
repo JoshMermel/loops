@@ -390,6 +390,38 @@ export function isArmCapped(P, e, autoX, rayE, rayV, d, len) {
   return (ep0 >= 0 && e[ep0] === E_ON) || (ep1 >= 0 && e[ep1] === E_ON);
 }
 
+/**
+ * Summarize per-direction arm length bounds across all currently feasible placements of `cl`,
+ * plus simple open straight-line reach per direction (`dirReach`).
+ * Only called when a hint rule fires (zero hot-path cost).
+ */
+export function summarizeTwoArmBounds(P, st, cl) {
+  const e = st.e, cell = st.cell;
+  const minLen = [99, 99, 99, 99];
+  const maxLen = [0, 0, 0, 0];
+  const dirReach = [0, 0, 0, 0];
+  for (let d = 0; d < 4; d++) {
+    const re = cl.rayE[d], rv = cl.rayV[d];
+    let r = 0;
+    for (let s = 0; s < re.length; s++) {
+      if (e[re[s]] === E_OFF || (cell && cell[rv[s + 1]] === OFF)) break;
+      r++;
+    }
+    dirReach[d] = r;
+  }
+  const pls = cl.placements;
+  for (let i = 0; i < pls.length; i++) {
+    const pl = pls[i];
+    if (!twoArmPlacementFeasible(st, pl)) continue;
+    if (pl.len1 < minLen[pl.d1]) minLen[pl.d1] = pl.len1;
+    if (pl.len1 > maxLen[pl.d1]) maxLen[pl.d1] = pl.len1;
+    if (pl.len2 < minLen[pl.d2]) minLen[pl.d2] = pl.len2;
+    if (pl.len2 > maxLen[pl.d2]) maxLen[pl.d2] = pl.len2;
+  }
+  for (let d = 0; d < 4; d++) if (minLen[d] === 99) minLen[d] = 0;
+  return { minLen, maxLen, dirReach };
+}
+
 /** Format forced edge sets as `"draws A1–A2 and blocks B1–B2"` for `describeChainStep`. */
 export function formatChainEdgeSets(P, sets, edgeName, joinList) {
   const on = [], off = [];

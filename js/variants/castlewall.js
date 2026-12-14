@@ -1418,9 +1418,35 @@ function evalCastleRayBoundOne(P, st, k, mode = 'all') {
   if (mode !== 'turnExit') {
     const reason = emitCastleRayBound(st.e, s, true, true, (x, val) => { sets.push(['e', x, val]); return true; }, mode);
     if (sets.length) {
+      const { edgeA, edgeB } = P;
+      const pivots = [];
+      let runLen = 0;
+      if (reason === 'turnCap' || reason === 'turnNeed') {
+        for (let g = 0; g < s.ng; g++) {
+          const kd = rbKind[g];
+          if ((reason === 'turnCap' && kd === GRP_EXACT1) || (reason === 'turnNeed' && (kd === GRP_MAX1 || kd === GRP_EXACT1))) {
+            const sv = cwSharedVert(edgeA, edgeB, rbUnks[rbStart[g]], rbUnks[rbStart[g] + 1]);
+            if (sv >= 0) pivots.push(sv);
+          }
+        }
+      } else if (reason === 'runTooLong' || reason === 'runRequired') {
+        for (let g = 0; g < s.ng; g++) {
+          if (rbKind[g] !== GRP_RUN) continue;
+          const len = rbMax[g];
+          const hit = reason === 'runTooLong' ? (minTotal + len > rem) : (maxTotal - len < rem);
+          if (!hit) continue;
+          runLen = len;
+          const stIdx = rbStart[g];
+          for (let j = 0; j + 1 < len; j++) {
+            const sv = cwSharedVert(edgeA, edgeB, rbUnks[stIdx + j], rbUnks[stIdx + j + 1]);
+            if (sv >= 0) pivots.push(sv);
+          }
+          break;
+        }
+      }
       return {
         sets,
-        info: { castleIdx: k, cell: cw.cell, dir: cw.dir, n: cw.n, rem, reason },
+        info: { castleIdx: k, cell: cw.cell, dir: cw.dir, n: cw.n, rem, reason, pivots, runLen },
       };
     }
     if (mode !== 'all') return null;
@@ -1844,25 +1870,46 @@ export function explainCastleStep(P, step, helpers) {
       };
     }
     case 'castleTurnPair': {
+      const { joinList } = helpers;
       if (cw) { roles.clue.push(cw.cell); nudgeRoles.clue.push(cw.cell); }
+      const pivs = info.pivots || [];
+      for (const pv of pivs) { roles.focus.push(pv); nudgeRoles.focus.push(pv); }
+      const pList = pivs.length ? joinList(pivs.map((v) => cellName(P, v))) : '';
       const why = info.reason === 'turnCap'
-        ? `forced turns along the ray already account for ${info.rem === 1 ? 'the 1 remaining segment' : `all ${info.rem} remaining segments`}`
-        : `turn limits along the ray leave zero spare capacity to reach ${info.rem} remaining segment${info.rem === 1 ? '' : 's'}`;
+        ? (pList
+          ? `the forced turn${pivs.length > 1 ? 's' : ''} at ${pList} already account${pivs.length > 1 ? '' : 's'} for ${info.rem === 1 ? 'the 1 remaining segment' : `all ${info.rem} remaining segments`}`
+          : `forced turns along the ray already account for ${info.rem === 1 ? 'the 1 remaining segment' : `all ${info.rem} remaining segments`}`)
+        : (pList
+          ? `${pivs.length > 1 ? `turn limits at ${pList} (at most 1 of each pair) leave` : `the turn limit at ${pList} (at most 1 of its pair) leaves`} zero spare capacity for ${info.rem} remaining segment${info.rem === 1 ? '' : 's'}`
+          : `turn limits along the ray leave zero spare capacity to reach ${info.rem} remaining segment${info.rem === 1 ? '' : 's'}`);
       return {
-        nudge: `Count the forced turns and turn limits ${dirWord} from the ${arrow} clue at ${cn}.`,
-        text: `Along the ${arrow} ray from ${cn}, ${why} — ${marks}.`,
+        nudge: pList
+          ? `Look at the turn limit${pivs.length > 1 ? 's' : ''} at ${pList} along the ${arrow} ray from ${cn}.`
+          : `Count the forced turns and turn limits ${dirWord} from the ${arrow} clue at ${cn}.`,
+        text: `Along ${arrow} from ${cn}, ${why} — ${marks}.`,
       };
     }
     case 'castleRunBound': {
+      const { joinList } = helpers;
       if (cw) { roles.clue.push(cw.cell); nudgeRoles.clue.push(cw.cell); }
+      const pivs = info.pivots || [];
+      for (const pv of pivs) { roles.focus.push(pv); nudgeRoles.focus.push(pv); }
+      const pList = pivs.length ? joinList(pivs.map((v) => cellName(P, v))) : '';
+      const lenStr = info.runLen >= 2 ? `length-${info.runLen} ` : '';
       const why = info.reason === 'runTooLong'
-        ? `a forced straight corridor along the ray is longer than the ${info.rem} remaining segment${info.rem === 1 ? '' : 's'} allowed`
+        ? (pList
+          ? `the loop cannot turn at ${pList}, coupling a ${lenStr}straight run (> ${info.rem} remaining allowed)`
+          : `a forced straight corridor along the ray is longer than the ${info.rem} remaining segment${info.rem === 1 ? '' : 's'} allowed`)
         : info.reason === 'runRequired'
-          ? `the remaining edges outside a forced straight corridor cannot reach the ${info.rem} needed segment${info.rem === 1 ? '' : 's'}`
-          : `every other forced straight run along the ray has an even length, so the only odd-length segment is pinned to match the ${info.rem} remaining segment${info.rem === 1 ? '' : 's'}`;
+          ? (pList
+            ? `the loop cannot turn at ${pList}, and skipping that ${lenStr}straight run leaves too few segments to reach ${info.rem}`
+            : `the remaining edges outside a forced straight corridor cannot reach the ${info.rem} needed segment${info.rem === 1 ? '' : 's'}`)
+          : `every other coupled straight run along the ray has even length, so parity pins the lone odd piece to match ${info.rem}`;
       return {
-        nudge: `Look at the coupled straight corridors ${dirWord} from the ${arrow} clue at ${cn}.`,
-        text: `Along the ${arrow} ray from ${cn}, ${why} — ${marks}.`,
+        nudge: pList
+          ? `Look at the straight corridor through ${pList} along the ${arrow} ray from ${cn}.`
+          : `Look at the coupled straight corridors ${dirWord} from the ${arrow} clue at ${cn}.`,
+        text: `Along ${arrow} from ${cn}, ${why} — ${marks}.`,
       };
     }
     case 'castleTurnExit': {

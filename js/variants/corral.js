@@ -2528,19 +2528,27 @@ export function explainCorralStep(P, step, helpers) {
     case 'corralSameLine': {
       const f2 = faceName(P, info.face2);
       const faces = { in: [info.face, info.face2], out: [], clue: [info.face, info.face2], focus: [], anchored: true };
+      const diff = info.n - info.n2;
+      const perpAxis = info.axis === 'row' ? 'vertically' : 'horizontally';
+      const why = diff > 0
+        ? `sees ${diff} more than the ${info.n2} at ${f2} while sharing the same ${info.axis}, so it must see at least ${diff} more ${perpAxis}`
+        : diff < 0
+          ? `sees ${-diff} fewer than the ${info.n2} at ${f2} while sharing the same ${info.axis}, capping its ${dirWord} sightline`
+          : `matches the ${info.n2} at ${f2} along their shared ${info.axis}, pinning its ${dirWord} sightline`;
       return {
         nudge: `Compare the aligned Corral clues ${info.n} at ${fn} and ${info.n2} at ${f2} along their shared ${info.axis}.`,
-        text: `The ${info.n} at ${fn} and ${info.n2} at ${f2} see each other and share the same ${info.axis} span, which tightens the ${dirWord} sightline — ${marks}.`,
+        text: `The ${info.n} at ${fn} ${why} — ${marks}.`,
         faces,
       };
     }
     case 'corralSeparate': {
       const f2 = faceName(P, info.face2);
       const faces = { in: [info.face, info.face2], out: [], clue: [info.face, info.face2], focus: [], anchored: true };
+      const smaller = Math.min(info.n, info.n2);
       if (info.mode === 'cap') {
         return {
           nudge: `Check whether the ${info.n} at ${fn} and the ${info.n2} at ${f2} can see each other along their ${info.axis}.`,
-          text: `If the ${info.n} at ${fn} connected to the ${info.n2} at ${f2}, their shared ${info.axis} span would exceed one of their counts, so a fence must separate them — ${marks}.`,
+          text: `Connecting the ${info.n} at ${fn} to the ${info.n2} at ${f2} would push the ${smaller} past ${smaller} squares, so a fence must separate them — ${marks}.`,
           faces,
         };
       }
@@ -2548,13 +2556,13 @@ export function explainCorralStep(P, step, helpers) {
       if (info.connCap) {
         return {
           nudge: `Check how far ${bWord} the ${info.n} at ${fn} can reach past the ${info.n2} at ${f2}.`,
-          text: `Even if the ${info.n} at ${fn} connects ${bWord} to the ${info.n2} at ${f2}, the ${info.n2} limits that shared ${info.axis} span, capping ${fn}'s ${bWord} reach and forcing it to extend ${dirWord} — ${marks}.`,
+          text: `Even if ${fn} connects ${bWord} to ${f2}, the ${info.n2} caps their shared ${info.axis} span — forcing ${fn} to extend ${dirWord}: ${marks}.`,
           faces,
         };
       }
       return {
         nudge: `Check whether the ${info.n} at ${fn} can reach ${bWord} to the ${info.n2} at ${f2}.`,
-        text: `The ${info.n} at ${fn} cannot connect ${bWord} to the ${info.n2} at ${f2} without exceeding a clue count, capping its ${bWord} reach and forcing it to extend ${dirWord} — ${marks}.`,
+        text: `Connecting ${fn} ${bWord} to ${f2} would push the ${smaller} past ${smaller} squares, capping its ${bWord} reach and forcing it ${dirWord} — ${marks}.`,
         faces,
       };
     }

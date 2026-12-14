@@ -1194,17 +1194,17 @@ export function explainRegionVisitStep(P, { rule, info, targets }, { cellName, e
       if (info.mode === 'full') {
         return {
           nudge: 'Look at the borders of the highlighted region.',
-          text: `The highlighted region (top-left ${loc}) must be entered and exited ${visitWord(info.k)} (${cross} border crossings) and already has all ${cross}, so cross out its remaining borders: ${describeMarks(P, targets)}.`,
+          text: `The highlighted region must be entered ${visitWord(info.k)} (${cross} border crossings) and already has all ${cross}, so cross out its remaining borders: ${describeMarks(P, targets)}.`,
         };
       }
       return {
         nudge: 'Look at the borders of the highlighted region.',
-        text: `The highlighted region (top-left ${loc}) needs ${cross} border crossings (entered ${visitWord(info.k)}) and has only ${cross} open border edges left: ${describeMarks(P, targets)}.`,
+        text: `The highlighted region needs ${cross} border crossings (entered ${visitWord(info.k)}) and has only ${cross} open border edges left: ${describeMarks(P, targets)}.`,
       };
     case 'regionMinCells':
       return {
         nudge: 'Look closely at the highlighted region.',
-        text: `The highlighted region (top-left ${loc}) has only ${info.k} dots and must be visited ${visitWord(info.k)}, so each dot is a separate visit: ${describeMarks(P, targets)}.`,
+        text: `The highlighted region has only ${info.k} dots and must be visited ${visitWord(info.k)}, so each dot is a separate visit: ${describeMarks(P, targets)}.`,
       };
     case 'regionMustConnect':
       return {
@@ -1214,7 +1214,7 @@ export function explainRegionVisitStep(P, { rule, info, targets }, { cellName, e
     case 'regionBorderCap':
       return {
         nudge: 'Look at the borders of the highlighted region.',
-        text: `Counting at most 2 loop segments per dot, the highlighted region (top-left ${loc}) has just enough border-crossing capacity left to reach ${cross} crossings: ${describeMarks(P, targets)}.`,
+        text: `Counting at most 2 loop segments per dot, the highlighted region has just enough border-crossing capacity left to reach ${cross} crossings: ${describeMarks(P, targets)}.`,
       };
     case 'regionBorderFloor': {
       const nc = (info.needCells || []).map((u) => cellName(P, u));
@@ -1222,7 +1222,7 @@ export function explainRegionVisitStep(P, { rule, info, targets }, { cellName, e
       const times = info.floor === 1 ? '1 more border crossing' : `${info.floor} more border crossings`;
       return {
         nudge: `Count the minimum border crossings forced by ${who} inside the highlighted region.`,
-        text: `Inside the highlighted region (top-left ${loc}), ${who} ${nc.length === 1 ? 'lacks' : 'lack'} enough open internal neighbors and must force at least ${times}, using up all remaining crossings of its ${cross}-crossing limit: ${describeMarks(P, targets)}.`,
+        text: `Inside the highlighted region, ${who} ${nc.length === 1 ? 'lacks' : 'lack'} enough open internal neighbors and must force at least ${times}, using up all remaining crossings of its ${cross}-crossing limit: ${describeMarks(P, targets)}.`,
       };
     }
     case 'regionMaxSpan':
@@ -1234,7 +1234,7 @@ export function explainRegionVisitStep(P, { rule, info, targets }, { cellName, e
       }
       return {
         nudge: 'Look inside the highlighted region.',
-        text: `Connecting along ${describeMarks(P, { segOn: targets.segOff })} inside the highlighted region (top-left ${loc}) would create a pass too long to leave enough dots for ${info.k === 2 ? 'a second visit' : 'all visits'}: ${describeMarks(P, targets)}.`,
+        text: `Connecting along ${describeMarks(P, { segOn: targets.segOff })} inside the highlighted region would create a pass too long to leave enough dots for ${info.k === 2 ? 'a second visit' : 'all visits'}: ${describeMarks(P, targets)}.`,
       };
     case 'regionNoEarlyExit':
       if (info.kind === 'border') {
@@ -1254,14 +1254,14 @@ export function explainRegionVisitStep(P, { rule, info, targets }, { cellName, e
       if (info.reason === 'noSecondVisit') {
         return {
           nudge: 'Look at the highlighted region and how the loop enters and exits it.',
-          text: `Connecting along ${describeMarks(P, { segOn: targets.segOff })} inside the highlighted region (top-left ${loc}) would use up every dot in one pass, leaving no dots for another visit: ${describeMarks(P, targets)}.`,
+          text: `Connecting along ${describeMarks(P, { segOn: targets.segOff })} inside the highlighted region would use up every dot in one pass, leaving no dots for another visit: ${describeMarks(P, targets)}.`,
         };
       }
       {
         const visitsPhrase = info.k === 1 ? 'its only visit' : `all ${info.k} visits`;
         return {
           nudge: 'Look at the highlighted region and how the loop enters and exits it.',
-          text: `Joining those border-connected paths inside the highlighted region (top-left ${loc}) would finish ${visitsPhrase} while leaving unvisited dots behind: ${describeMarks(P, targets)}.`,
+          text: `Joining those border-connected paths inside the highlighted region would finish ${visitsPhrase} while leaving unvisited dots behind: ${describeMarks(P, targets)}.`,
         };
       }
     case 'regionBorderCouple': {

@@ -1211,10 +1211,10 @@ export function explainSlitherStep(P, step, helpers) {
       roles.focus.push(info.cell);
       nudgeRoles.focus.push(info.cell);
       const text = (n === 3 && (info.unk ?? 4) === 4)
-        ? `A segment enters corner ${cn} of the 3 square at ${fn}, so at most one of the 3's two edges at ${cn} can be used — forcing its two opposite sides on and blocking the other exit: ${marks}.`
+        ? `A line enters corner ${cn} of the 3 at ${fn}, so only 1 of its sides at ${cn} can be used — forcing both opposite sides on: ${marks}.`
         : info.rem === 1
-          ? `A segment enters corner ${cn} of the ${n} square at ${fn}, and the ${n} square needs one of its two open sides at ${cn} — so the line must turn into the square rather than using the other exit at ${cn}: ${marks}.`
-          : `A segment enters corner ${cn} of the ${n} square at ${fn}, so at most one of its two open sides at ${cn} can be used — since the ${n} square still needs ${info.rem} of its ${info.unk} remaining open sides, its other open side must be drawn and the other exit at ${cn} is blocked: ${marks}.`;
+          ? `A line enters corner ${cn} of the ${n} at ${fn}, which needs 1 of its sides at ${cn} — so the line must turn into the square: ${marks}.`
+          : `A line enters corner ${cn} of the ${n} at ${fn}, leaving at most 1 side at ${cn}; to get ${info.rem} of its ${info.unk} open sides, its other side must be drawn: ${marks}.`;
       return {
         nudge: `Look at the segment entering corner ${cn} of the ${n} square at ${fn}.`,
         text,
@@ -1254,8 +1254,8 @@ export function explainSlitherStep(P, step, helpers) {
       return {
         nudge: `Look at the must-visit ${who} at corner ${cn} of the ${info.n} square at ${fn} and check its outside exits.`,
         text: hasOff
-          ? `Corner ${cn} must be visited and has only one open exit outside the ${info.n} square at ${fn}, while the square can take at most one more segment — so ${cn} must use its outside exit and one side of the square, leaving no segments for the square's other open sides: ${marks}.`
-          : `Corner ${cn} must be visited and has only one open exit outside the ${info.n} square at ${fn}, while the square can take at most one more segment — so ${cn} cannot take both of the square's sides and must use its outside exit: ${marks}.`,
+          ? `Must-visit corner ${cn} has only 1 exit outside the ${info.n} at ${fn}, which needs at most 1 more side — so ${cn} uses its outside exit and the square's last segment: ${marks}.`
+          : `Must-visit corner ${cn} has only 1 exit outside the ${info.n} at ${fn}, which can take at most 1 more side — so ${cn} must use its outside exit: ${marks}.`,
       };
     }
     case 'slitherDiag32':

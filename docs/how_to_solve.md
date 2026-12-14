@@ -353,7 +353,7 @@ Imagine a segment on or off and follow a long, multi-front, or area-parity chain
 
 *ARMORY-105 (6×6, after 4 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Imagine no segment at F3–F4: then F4 must use F4–F5 and E4–F4; then the 2 square E4–F5 already has 2 segments, so its other sides are off; then E5 must use E5–E6 and D5–E5; then D6 must use D5–D6 and C6–D6; then the 2 square C4–D5 needs all of its remaining open sides; then the 2 square D4–E5 needs all of its remaining open sides; then C5–C6 cannot close the loop early; then C5 must use B5–C5; then the 2 square B4–C5 already has 2 segments, so its other sides are off; then C6 must use B6–C6; then A5–B5 cannot close the loop early; and finally B5 is left with only one way out. So draw F3–F4."
+> Hint says: "Imagine no segment at F3–F4: then F4 must use F4–F5 and E4–F4; then the 2 square E4–F5 already has 2 segments, so its other sides are off; then E5 must use E5–E6 and D5–E5 (7 more forced steps); then A5–B5 cannot close the loop early; and finally B5 is left with only one way out. So draw F3–F4."
 
 ---
 
@@ -769,7 +769,7 @@ A segment entering a corner of a square with one spare side (e.g. a 3, or a 2 wi
 
 *ARMORY-05 (5×5, after 2 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "A segment enters corner E2 of the 2 square at D1–E2, so at most one of its two open sides at E2 can be used — since the 2 square still needs 2 of its 3 remaining open sides, its other open side must be drawn and the other exit at E2 is blocked: draw D1–E1."
+> Hint says: "A line enters corner E2 of the 2 at D1–E2, leaving at most 1 side at E2; to get 2 of its 3 open sides, its other side must be drawn: draw D1–E1."
 
 ---
 
@@ -885,7 +885,7 @@ Eliminating impossible stop lengths along a Mid-loop dot forces its straight run
 
 *ARMORY-43 (7×7, after 4 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Every remaining valid symmetric length around the Mid-loop dot at E7 agrees on this move — cross out C7–D7 and F7–G7."
+> Hint says: "The Mid-loop dot at E7 can go at most 2 steps right (blocked at G7), and cannot turn 2 steps left at C7 — so it must stop at 1 step: cross out C7–D7 and F7–G7."
 
 ---
 
@@ -899,7 +899,7 @@ An intersection Mid-loop dot with no valid symmetric length along one axis runs 
 
 *ARMORY-44 (7×7, after 14 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "The Mid-loop dot at F6 has no valid symmetric straight length vertically, so it must run horizontally: draw E6–F6 and F6–G6; cross out F5–F6 and F6–F7."
+> Hint says: "Going vertically through F6 reaches at most 1 step and cannot turn at F5, so it must run horizontally: draw E6–F6 and F6–G6; cross out F5–F6 and F6–F7."
 
 ---
 
@@ -973,7 +973,7 @@ Forced turns and at-most-1 turn pairs along an arrow ray pin its minimum or maxi
 
 *ARMORY-46 (7×7, after 5 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Along the 4↓ ray from C1, turn limits along the ray leave zero spare capacity to reach 4 remaining segments — draw C2–C3, C3–C4, and C6–C7."
+> Hint says: "Along 4↓ from C1, the turn limit at C5 (at most 1 of its pair) leaves zero spare capacity for 4 remaining segments — draw C2–C3, C3–C4, and C6–C7."
 
 ---
 
@@ -987,7 +987,7 @@ A coupled straight corridor along an arrow ray that is too long to fit, too big 
 
 *ARMORY-47 (7×7, after 8 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Along the 1← ray from G4, a forced straight corridor along the ray is longer than the 1 remaining segment allowed — cross out B4–C4 and A4–B4."
+> Hint says: "Along 1← from G4, the loop cannot turn at B4, coupling a length-2 straight run (> 1 remaining allowed) — cross out B4–C4 and A4–B4."
 
 ---
 
@@ -1089,7 +1089,7 @@ Two Corral numbers seeing each other along a row or column share that sightline 
 
 *ARMORY-51 (8×8, after 11 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "The 10 at C3–D4 and 6 at A3–B4 see each other and share the same row span, which tightens the up sightline — cross out C3–D3."
+> Hint says: "The 10 at C3–D4 sees 4 more than the 6 at A3–B4 while sharing the same row, so it must see at least 4 more vertically — cross out C3–D3."
 
 ---
 
@@ -1103,7 +1103,7 @@ Two Corral numbers in the same row or column bound each other’s reach along th
 
 *ARMORY-52 (8×8, the empty board). Click the picture to open this puzzle in the app.*
 
-> Hint says: "The 8 at E4–F5 cannot connect left to the 2 at C4–D5 without exceeding a clue count, capping its left reach and forcing it to extend up — cross out E4–F4."
+> Hint says: "Connecting E4–F5 left to C4–D5 would push the 2 past 2 squares, capping its left reach and forcing it up — cross out E4–F4."
 
 ---
 
@@ -1195,7 +1195,7 @@ Candidate distance for a Myopia arrow clue immediately causes a dead end, 3-way 
 
 *ARMORY-54 (8×8, after 24 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "At E7–F8, testing distances 5 and 6 and 7 on its up arrow fails (for example, distance 5 would break the Myopia arrows at F7–G8), leaving distance 2 as the only choice: draw E6–F6."
+> Hint says: "At E7–F8, distances 5–7 fail (distance 5 breaks the Myopia arrows at F7–G8), pinning distance 2: draw E6–F6."
 
 ---
 
@@ -1209,7 +1209,7 @@ Following immediate forced exits one step ahead eliminates impossible candidate 
 
 *ARMORY-91 (8×8, after 11 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "At A3–B4, after one step of forced exits, testing distances 2 and 4 on its right/down arrows fails (for example, distance 2 would break the Myopia arrows at B4–C5), leaving distance 1 as the only choice: draw B3–B4 and A4–B4."
+> Hint says: "At A3–B4, distances 2 and 4 fail via forced exits (distance 2 breaks the Myopia arrows at B4–C5), pinning distance 1: draw B3–B4 and A4–B4."
 
 ---
 
@@ -1423,7 +1423,7 @@ A white Shingoki circle cannot fit a valid length-n run on one axis, forcing the
 
 *ARMORY-58 (8×8, after 11 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "The white Shingoki 3 at E4 cannot fit a valid length-3 straight segment vertically (blocked, forced to overshoot, or unable to turn at its ends), so it must run horizontally: cross out E3–E4 and E4–E5."
+> Hint says: "The white Shingoki 3 at E4 cannot fit a length-3 straight run that turns at both ends vertically, so it must run horizontally: cross out E3–E4 and E4–E5."
 
 ---
 
@@ -1437,7 +1437,7 @@ A black Shingoki circle blocks any exit that cannot pair with a perpendicular ar
 
 *ARMORY-59 (8×8, after 10 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Leaving the black Shingoki 4 at E3 going up cannot pair with any valid perpendicular arm to sum to 4: cross out E2–E3 and E4–E5."
+> Hint says: "Black Shingoki 4 at E3 going up (at most 2) has no valid perpendicular partner summing to 4: cross out E2–E3 and E4–E5."
 
 ---
 
@@ -1451,7 +1451,7 @@ Extending a Shingoki arm further would overshoot length n or leave no valid turn
 
 *ARMORY-60 (8×8, after 16 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Extending the black Shingoki 4 at A1 further down or right would overshoot total length 4 or leave no valid turn at its end: cross out A2–A3 and D1–E1."
+> Hint says: "Black Shingoki 4 at A1 cannot extend further down or right without exceeding length 4 or losing its end turn: cross out A2–A3 and D1–E1."
 
 ---
 
@@ -1465,7 +1465,7 @@ Bounded perpendicular reach on a black Shingoki circle forces extending the acti
 
 *ARMORY-59 (8×8, after 8 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Because the perpendicular arm of the black Shingoki 5 at A1 is bounded, going down must extend further to reach sum 5: draw A3–A4; cross out A3–B3."
+> Hint says: "At black Shingoki 5 (A1), its perpendicular arm can reach at most 2, so going down must reach at least 3: draw A3–A4; cross out A3–B3."
 
 ---
 
@@ -1549,7 +1549,7 @@ An exit from a Balance Loop circle has no valid partner arm satisfying equal/une
 
 *ARMORY-61 (8×8, the empty board). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Leaving the white Balance Loop 4 at C5 going down has no valid partner arm satisfying the equal-arm (sum 4) rule: cross out C5–C6."
+> Hint says: "White Balance Loop 4 at C5 needs two length-2 arms and cannot form a valid length-2 arm going down: cross out C5–C6."
 
 ---
 
@@ -1563,7 +1563,7 @@ Neither straight axis through a Balance Loop circle can satisfy its equal/unequa
 
 *ARMORY-62 (8×8, the empty board). Click the picture to open this puzzle in the app.*
 
-> Hint says: "The black Balance Loop 5 at C8 cannot go straight on either axis without breaking its unequal-arm (sum 5) rule, so it must turn 90° here: draw C7–C8, C6–C7, and C5–C6; cross out 4 edges."
+> Hint says: "Black Balance Loop 5 at C8 cannot form a valid unequal-arm (sum 5) straight split on either axis, so it must turn 90°: draw C7–C8, C6–C7, and C5–C6; cross out 4 edges."
 
 ---
 
@@ -1577,7 +1577,7 @@ Extending a Balance Loop arm further exceeds every valid partner arm or sum n.
 
 *ARMORY-63 (8×8, the empty board). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Extending the white Balance Loop 4 at E8 further left would exceed every valid equal-arm (sum 4) layout: cross out B8–C8."
+> Hint says: "White Balance Loop 4 at E8 needs two length-2 arms, so the left arm must stop at 2: cross out B8–C8."
 
 ---
 
@@ -1605,7 +1605,7 @@ Partner arm bounds on a Balance Loop circle force a minimum extension along the 
 
 *ARMORY-65 (8×8, after 22 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Every remaining unequal-arm layout for the black Balance Loop circle at G4 requires extending going down: draw G5–G6; cross out G5–H5 and F5–G5."
+> Hint says: "Black Balance Loop circle at G4 going down must reach at least length 2 to satisfy its unequal-arm rule: draw G5–G6; cross out G5–H5 and F5–G5."
 
 ---
 
@@ -1633,7 +1633,7 @@ A region entered k times uses exactly 2k border crossings (crossing out extra bo
 
 *ARMORY-23 (6×6, the empty board). Click the picture to open this puzzle in the app.*
 
-> Hint says: "The highlighted region (top-left A1) needs 4 border crossings (entered twice) and has only 4 open border edges left: draw 4 segments."
+> Hint says: "The highlighted region needs 4 border crossings (entered twice) and has only 4 open border edges left: draw 4 segments."
 
 ---
 
@@ -1647,7 +1647,7 @@ A region whose cell count equals its required visit count must use each cell as 
 
 *ARMORY-24 (6×6, after 2 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "The highlighted region (top-left B4) has only 2 dots and must be visited twice, so each dot is a separate visit: cross out B4–C4."
+> Hint says: "The highlighted region has only 2 dots and must be visited twice, so each dot is a separate visit: cross out B4–C4."
 
 ---
 
@@ -1675,7 +1675,7 @@ Counting each dot’s remaining degree (at most 2) caps how many border crossing
 
 *ARMORY-26 (6×6, after 8 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Counting at most 2 loop segments per dot, the highlighted region (top-left D1) has just enough border-crossing capacity left to reach 4 crossings: draw D1–D2 and E1–E2; cross out D1–E1."
+> Hint says: "Counting at most 2 loop segments per dot, the highlighted region has just enough border-crossing capacity left to reach 4 crossings: draw D1–D2 and E1–E2; cross out D1–E1."
 
 ---
 
@@ -1689,7 +1689,7 @@ Each dot with fewer open internal exits than segments it still needs must cross 
 
 *ARMORY-66 (8×8, after 13 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Inside the highlighted region (top-left A1), dots B1 and B7 lack enough open internal neighbors and must force at least 2 more border crossings, using up all remaining crossings of its 2-crossing limit: cross out 5 edges."
+> Hint says: "Inside the highlighted region, dots B1 and B7 lack enough open internal neighbors and must force at least 2 more border crossings, using up all remaining crossings of its 2-crossing limit: cross out 5 edges."
 
 ---
 
@@ -1809,7 +1809,7 @@ Checkerboard light/dark dot counts in a small full-board pocket force its exit s
 
 *ARMORY-85 (8×8, after 10 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Checkerboard parity (imagine coloring the dots in alternating light/dark — every segment joins opposite colors): inside the highlighted area, light dots need 4 more segment ends and dark dots need 5, so 1 more segment must leave from dark dots than light dots — draw A6–A7; cross out B3–B4 and B6–C6."
+> Hint says: "Checkerboard parity in the highlighted area: light dots need 4 more ends vs. 5 for dark, so 1 more segment must leave from dark dots than light — draw A6–A7; cross out B3–B4 and B6–C6."
 
 ---
 
@@ -1823,7 +1823,7 @@ Checkerboard light/dark dot counts in a full-board region force its exit segment
 
 *ARMORY-95 (6×7, after 12 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Checkerboard parity (imagine coloring the dots in alternating light/dark — every segment joins opposite colors): inside the highlighted area, light dots need 8 more segment ends and dark dots need 7, so 1 more segment must leave from light dots than dark dots — draw A4–A5; cross out B4–B5."
+> Hint says: "Checkerboard parity in the highlighted area: light dots need 8 more ends vs. 7 for dark, so 1 more segment must leave from light dots than dark — draw A4–A5; cross out B4–B5."
 
 ---
 
@@ -1861,7 +1861,7 @@ A must-visit corner of a Slitherlink square needing one more segment with only o
 
 *ARMORY-41 (6×6, after 27 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Corner C3 must be visited and has only one open exit outside the 2 square at C3–D4, while the square can take at most one more segment — so C3 must use its outside exit and one side of the square, leaving no segments for the square's other open sides: cross out C4–D4."
+> Hint says: "Must-visit corner C3 has only 1 exit outside the 2 at C3–D4, which needs at most 1 more side — so C3 uses its outside exit and the square's last segment: cross out C4–D4."
 
 ---
 

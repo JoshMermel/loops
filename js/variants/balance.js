@@ -11,7 +11,7 @@ import {
   DIR_WORD, PERP_DIRS,
   buildVertexRays, drawnArmLen, buildTwoArmPlacement, twoArmPlacementFeasible,
   collectPlacementWatchEdges, buildEdgeWakeCSR, propagateTwoArmClue, intersectTwoArmClue,
-  classifyTwoArmMoves, preferRayCaps, isArmCapped, formatChainEdgeSets,
+  classifyTwoArmMoves, preferRayCaps, isArmCapped, summarizeTwoArmBounds, formatChainEdgeSets,
 } from './_segment_rays.js';
 
 const E_UNKNOWN = 0, E_ON = 1, E_OFF = 2;
@@ -717,7 +717,9 @@ function findBalanceByKind(P, st, kind) {
     const mv = classifyTwoArmMoves(P, st, bl, emit);
     if (kind === 'noPartner') {
       if (mv.incOffDirs.length > 0 && mv.incOnDirs.length === 0) {
-        out.push({ sets: emit, info: { blIdx: k, cell: bl.cell, t: bl.t, n: bl.n, blockedDirs: mv.incOffDirs, count } });
+        const b = summarizeTwoArmBounds(P, st, bl);
+        const d0 = mv.incOffDirs[0];
+        out.push({ sets: emit, info: { blIdx: k, cell: bl.cell, t: bl.t, n: bl.n, blockedDirs: mv.incOffDirs, dirMax: b.dirReach[d0], count } });
       }
     } else if (kind === 'mustTurn') {
       if (hasC && !hasH && !hasV && mv.incOnDirs.length > 0) {
@@ -725,7 +727,9 @@ function findBalanceByKind(P, st, kind) {
       }
     } else if (kind === 'armCap') {
       if (mv.incOnDirs.length === 0 && mv.incOffDirs.length === 0 && mv.rayOffDirs.length > 0 && mv.rayOnDirs.length === 0) {
-        out.push({ sets: emit, info: { blIdx: k, cell: bl.cell, t: bl.t, n: bl.n, dirs: mv.rayOffDirs, count } });
+        const b = summarizeTwoArmBounds(P, st, bl);
+        const d0 = mv.rayOffDirs[0];
+        out.push({ sets: emit, info: { blIdx: k, cell: bl.cell, t: bl.t, n: bl.n, dirs: mv.rayOffDirs, armMax: b.maxLen[d0], count } });
       }
     } else if (kind === 'sharedExit') {
       if (mv.incOnDirs.length > 0 && !(hasC && !hasH && !hasV)) {
@@ -733,7 +737,14 @@ function findBalanceByKind(P, st, kind) {
       }
     } else if (kind === 'minSpan') {
       if (mv.incOnDirs.length === 0 && mv.incOffDirs.length === 0 && (mv.rayOnDirs.length > 0 || mv.hasMidStraight)) {
-        out.push({ sets: emit, info: { blIdx: k, cell: bl.cell, t: bl.t, n: bl.n, dirs: mv.rayOnDirs, count } });
+        const b = summarizeTwoArmBounds(P, st, bl);
+        const d0 = mv.rayOnDirs.length ? mv.rayOnDirs[0] : -1;
+        const armMin = d0 >= 0 ? b.minLen[d0] : 0;
+        let otherMax = 0;
+        if (d0 >= 0) {
+          for (let d = 0; d < 4; d++) if (d !== d0 && b.maxLen[d] > otherMax) otherMax = b.maxLen[d];
+        }
+        out.push({ sets: emit, info: { blIdx: k, cell: bl.cell, t: bl.t, n: bl.n, dirs: mv.rayOnDirs, armMin, otherMax, count } });
       }
     } else {
       out.push({ sets: emit, info: { blIdx: k, cell: bl.cell, t: bl.t, n: bl.n, count } });
@@ -998,26 +1009,41 @@ export function explainBalanceStep(P, { rule, info, targets }, { cellName, descr
       const lbl = balanceLabel(info.t, info.n);
       const rp = balanceRulePhrase(info.t, info.n);
       const badStr = (info.blockedDirs || []).map((d) => DIR_WORD[d]).join(' or ');
+      const capLbl = lbl.charAt(0).toUpperCase() + lbl.slice(1);
+      const why = info.t === 'W' && info.n > 0
+        ? `needs two length-${info.n >> 1} arms and cannot form a valid length-${info.n >> 1} arm going ${badStr}`
+        : info.blockedDirs?.length === 1 && info.dirMax > 0
+          ? `going ${badStr} (at most ${info.dirMax}) has no valid ${rp} partner arm`
+          : `going ${badStr} has no valid ${rp} partner arm`;
       return {
-        nudge: `Look at the ${lbl} at ${loc} — check which exits can still pair with a valid ${rp} partner.`,
-        text: `Leaving the ${lbl} at ${loc} going ${badStr} has no valid partner arm satisfying the ${rp} rule: ${describeMarks(P, targets)}.`,
+        nudge: `Look at the ${lbl} at ${loc} — check whether going ${badStr} can pair with a valid ${rp} arm.`,
+        text: `${capLbl} at ${loc} ${why}: ${describeMarks(P, targets)}.`,
       };
     }
     case 'balanceMustTurn': {
       const lbl = balanceLabel(info.t, info.n);
       const rp = balanceRulePhrase(info.t, info.n);
+      const capLbl = lbl.charAt(0).toUpperCase() + lbl.slice(1);
       return {
-        nudge: `Look at the ${lbl} at ${loc} — check whether the loop can still go straight through it.`,
-        text: `The ${lbl} at ${loc} cannot go straight on either axis without breaking its ${rp} rule, so it must turn 90° here: ${describeMarks(P, targets)}.`,
+        nudge: `Look at the ${lbl} at ${loc} — check whether either straight axis can still fit ${rp} arms.`,
+        text: `${capLbl} at ${loc} cannot form a valid ${rp} straight split on either axis, so it must turn 90°: ${describeMarks(P, targets)}.`,
       };
     }
     case 'balanceArmCap': {
       const lbl = balanceLabel(info.t, info.n);
       const rp = balanceRulePhrase(info.t, info.n);
       const ds = (info.dirs || []).map((d) => DIR_WORD[d]).join(' or ');
+      const capLbl = lbl.charAt(0).toUpperCase() + lbl.slice(1);
+      const why = info.t === 'W' && info.n > 0
+        ? `needs two length-${info.n >> 1} arms, so the ${ds} arm must stop at ${info.armMax || (info.n >> 1)}`
+        : info.dirs?.length === 1 && info.armMax > 0
+          ? (info.t === 'W'
+            ? `cannot match any partner longer than ${info.armMax}, so the ${ds} arm must stop at ${info.armMax}`
+            : `can extend at most ${info.armMax} ${ds} while keeping valid ${rp} arms`)
+          : `cannot extend further ${ds} under its ${rp} rule`;
       return {
-        nudge: `Look at the ${lbl} at ${loc} — check how far its arm going ${ds} can extend and still match its ${rp} rule.`,
-        text: `Extending the ${lbl} at ${loc} further ${ds} would exceed every valid ${rp} layout: ${describeMarks(P, targets)}.`,
+        nudge: `Look at the ${lbl} at ${loc} — check the maximum valid length going ${ds}.`,
+        text: `${capLbl} at ${loc} ${why}: ${describeMarks(P, targets)}.`,
       };
     }
     case 'balanceSharedExit': {
@@ -1041,9 +1067,15 @@ export function explainBalanceStep(P, { rule, info, targets }, { cellName, descr
       const rp = balanceRulePhrase(info.t, info.n);
       const ds = (info.dirs || []).map((d) => DIR_WORD[d]).join(' and ');
       const dirPhrase = ds ? `going ${ds}` : 'along its active arm';
+      const capLbl = lbl.charAt(0).toUpperCase() + lbl.slice(1);
+      const why = info.dirs?.length === 1 && info.armMin > 0
+        ? (info.t === 'B' && info.n > 0 && info.otherMax > 0
+          ? `its partner arm reaches at most ${info.otherMax}, so ${dirPhrase} must reach at least ${info.armMin}`
+          : `${dirPhrase} must reach at least length ${info.armMin} to satisfy its ${rp} rule`)
+        : `must extend further ${dirPhrase} under its ${rp} rule`;
       return {
-        nudge: `Look at the ${lbl} at ${loc} — check how short its arms can be under the ${rp} rule.`,
-        text: `Every remaining ${rp} layout for the ${lbl} at ${loc} requires extending ${dirPhrase}: ${describeMarks(P, targets)}.`,
+        nudge: `Look at the ${lbl} at ${loc} — check the shortest valid arm length ${dirPhrase}.`,
+        text: `${capLbl} at ${loc} ${why}: ${describeMarks(P, targets)}.`,
       };
     }
     case 'balancePlacements': {
