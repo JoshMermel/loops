@@ -1816,7 +1816,7 @@ const isHybridBoard = (P) => {
   return (P._isHybrid = n >= 2);
 };
 
-const ruleApplies = (rule, P, st) => (
+export const ruleApplies = (rule, P, st) => (
   (!rule.variant || rule.variant.active(P))
   && (!rule.active || rule.active(P, st))
   && (!rule.slitherOnly || P.hasSlither)

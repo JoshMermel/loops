@@ -8,7 +8,7 @@
 - **Tasting books before full books:** For any new gimmick or variant, build a **24-puzzle tasting book** (`4 / 8 / 8 / 4` across Beginner / Medium / Hard / Expert) first for playtesting and track it in `TODO.md` before growing to 500. Standard 500-puzzle books use `50 / 200 / 200 / 50` (Beginner / Medium / Hard / Expert), plus a few harder-than-Expert (`Expert+`) bonus puzzles where applicable.
 - **Mandatory verification:** Always verify changes with:
   - `node --test tests/*.test.mjs`
-  - `node tools/audit_books.mjs --book <changed> --rate` (always include `--rate` so stored `rules` / `tier` / `score` match live `rate()` with zero drift).
+  - `node tools/audit_books.mjs --book <changed> --rate` (for newly generated/rebuilt books so stored `rules` / `tier` / `score` match live `rate()` with zero drift), OR `node tools/rescore.mjs --verify [--for-rule <id>] [--min-tier <tier>] data/*.csv` when rescoring after a solver/rule change (verifies invariants, uniqueness via sound `rate()` solutions, cross-book duplicates, and manifest counts in a single pass without running `rate()` twice).
 
 ## Architecture & Hard-Won Lessons
 

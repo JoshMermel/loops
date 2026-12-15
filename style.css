@@ -129,6 +129,13 @@ body {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 #game-container { max-width: 640px; margin: 0 auto; padding: 8px 12px 40px; }
+/* Keep header, nav, status, and action buttons at a steady width even when wide landscape boards expand #game-container,
+   so toggling ↻ Turn never shifts controls (like Reset) under the cursor. */
+#game-container > :is(.topbar, .nav, .infobar, .controls) {
+  max-width: 616px;
+  margin-left: auto;
+  margin-right: auto;
+}
 
 .topbar { display: flex; align-items: center; justify-content: space-between; }
 .topbar h1 { font-size: 1.3rem; margin: 6px 0; }
