@@ -1257,7 +1257,7 @@ When two or more feasible distances survive for a Myopia clue, every surviving d
 
 ## Geradeweg
 
-Every circled number sits on an intersection that the single closed loop must visit. If the loop goes **straight through** a circled `n`, that straight segment must have total length `n`. If the loop **turns 90°** at a circled `n`, **both** orthogonal arms meeting at that corner must each have length `n` (so a `1` must always turn with two length-1 arms, giving it the same 3-to-1 Inside/Outside corner shading rule as a black circle).
+Every numbered square sits on an intersection that the single closed loop must visit. If the loop goes **straight through** a numbered `n`, that straight segment must have total length `n`. If the loop **turns 90°** at a numbered `n`, **both** orthogonal arms meeting at that corner must each have length `n` (so a `1` must always turn with two length-1 arms, giving it the same 3-to-1 Inside/Outside corner shading rule as a black circle).
 
 ### geradeOneWall
 
@@ -1383,7 +1383,7 @@ Every remaining valid straight or corner length-n layout for a Geradeweg clue ag
 
 ## Shingoki
 
-Every numbered circle sits on an intersection that the single closed loop must visit. **White circles** must go **straight through**; **black circles** must **turn 90°**. In both cases, the number gives the **sum of the two straight segment lengths** leaving the circle. White circles also carry diagonal opposite Inside/Outside parity and black circles carry 3-to-1 corner parity (`faceClue`).
+Every numbered diamond sits on an intersection that the single closed loop must visit. **White diamonds** must go **straight through**; **dark diamonds** must **turn 90°**. In both cases, the number gives the **sum of the two straight segment lengths** leaving the diamond. White diamonds also carry diagonal opposite Inside/Outside parity and dark diamonds carry 3-to-1 corner parity (`faceClue`).
 
 ### shingokiWhiteAxis
 
@@ -1509,7 +1509,7 @@ Every remaining valid length-n layout for a Shingoki circle agrees on a forced e
 
 ## Balance Loop
 
-Every circle sits on an intersection that the single closed loop must visit (going straight through **or** turning 90°). At **white circles**, the two straight loop arms leaving the circle up to their first turns must have **equal length**; at **black circles**, those two arms must have **unequal length**. A number inside a circle gives the **sum of both arm lengths** (blank circles allow any valid lengths).
+Every hexagon sits on an intersection that the single closed loop must visit (going straight through **or** turning 90°). At **white hexagons**, the two straight loop arms leaving the hexagon up to their first turns must have **equal length**; at **dark hexagons**, those two arms must have **unequal length**. A number inside a hexagon gives the **sum of both arm lengths** (blank hexagons allow any valid lengths).
 
 ### balanceWhiteHalf
 

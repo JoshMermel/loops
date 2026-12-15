@@ -711,7 +711,7 @@ export function explainGeradeStep(P, { rule, info, targets }, { cellName, descri
     case 'geradeDiffAdj': {
       const other = cellName(P, info.otherCell);
       return {
-        nudge: `Look at the neighboring Geradeweg circles at ${loc} and ${other}.`,
+        nudge: `Look at the neighboring Geradeweg squares at ${loc} and ${other}.`,
         text: `The Geradeweg ${info.n} at ${loc} and ${info.otherN} at ${other} require different straight-segment lengths, so they cannot share a segment: ${describeMarks(P, targets)}.`,
       };
     }
@@ -803,9 +803,9 @@ export const geradewegVariant = {
   active: (P) => Boolean(P && P.hasGeradeweg),
   stateKey: 'geradeState',
   helpCardId: 'help-card-geradeweg',
-  helpClause: 'visiting every Geradeweg circle',
+  helpClause: 'visiting every Geradeweg square',
   guideAnchor: '#variant-geradeweg',
-  hintClueLabel: 'the Geradeweg circle',
+  hintClueLabel: 'the Geradeweg square',
   hasVertexClueAt: (P, i) => Boolean(P.hasGeradeweg && P.geradeAtCell[i] >= 0),
   hasHintClue: (P, rule, roles) => Boolean(
     P && P.hasGeradeweg
@@ -815,8 +815,8 @@ export const geradewegVariant = {
     id: 'variant-geradeweg',
     title: 'Geradeweg',
     icon: '📏',
-    summaryMd: 'Every circled number sits on an intersection that the single closed loop must visit. If the loop goes **straight through** a circled `n`, that straight segment must have total length `n`. If the loop **turns 90°** at a circled `n`, **both** orthogonal arms meeting at that corner must each have length `n` (so a `1` must always turn with two length-1 arms, giving it the same 3-to-1 Inside/Outside corner shading rule as a black circle).',
-    summaryHtml: 'Every circled number sits on an intersection that the single closed loop must visit. If the loop goes <b>straight through</b> a circled <code>n</code>, that straight segment must have total length <code>n</code>. If the loop <b>turns 90°</b> at a circled <code>n</code>, <b>both</b> orthogonal arms meeting at that corner must each have length <code>n</code> (so a <code>1</code> must always turn with two length-1 arms, giving it the same 3-to-1 Inside/Outside corner shading rule as a black circle).',
+    summaryMd: 'Every numbered square sits on an intersection that the single closed loop must visit. If the loop goes **straight through** a numbered `n`, that straight segment must have total length `n`. If the loop **turns 90°** at a numbered `n`, **both** orthogonal arms meeting at that corner must each have length `n` (so a `1` must always turn with two length-1 arms, giving it the same 3-to-1 Inside/Outside corner shading rule as a black circle).',
+    summaryHtml: 'Every numbered square sits on an intersection that the single closed loop must visit. If the loop goes <b>straight through</b> a numbered <code>n</code>, that straight segment must have total length <code>n</code>. If the loop <b>turns 90°</b> at a numbered <code>n</code>, <b>both</b> orthogonal arms meeting at that corner must each have length <code>n</code> (so a <code>1</code> must always turn with two length-1 arms, giving it the same 3-to-1 Inside/Outside corner shading rule as a black circle).',
   },
   compile: compileGeradeweg,
   serialize: serializeGeradeweg,
@@ -865,7 +865,7 @@ export const geradewegVariant = {
     return {
       id: 'geradeweg',
       cardId: 'help-card-geradeweg',
-      icon: icon('<circle cx="8" cy="8" r="5.5" fill="#fff" stroke="#111" stroke-width="1.5"/><text x="8" y="8.4" font-size="8.5" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="central">2</text>'),
+      icon: icon('<rect x="2.5" y="2.5" width="11" height="11" rx="2.4" fill="#fff" stroke="#111" stroke-width="1.5"/><text x="8" y="8.4" font-size="8.5" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="central">2</text>'),
       text: 'Straight segment length (both arms if turning)',
     };
   },
@@ -916,34 +916,37 @@ export const geradewegVariant = {
   renderLayer: 'overlay',
   renderBoard(P, { S, vx, vy, states, show }) {
     let g = '';
-    const r = S * 0.285;
+    const h = S * 0.275;
+    const rx = (S * 0.085).toFixed(2);
     for (let k = 0; k < P.geradeweg.length; k++) {
       const cl = P.geradeweg[k];
       const cx = vx(cl.c), cy = vy(cl.r);
       const fs = (S * (cl.n >= 10 ? 0.30 : 0.36)).toFixed(1);
       const st = states[k] === 'bad' && show.has(`gw${k}`) ? ' bad' : (states[k] === 'done' ? ' done' : '');
-      g += `<circle class="gerade-circle${st}" cx="${cx}" cy="${cy}" r="${r}"/>`;
+      g += `<rect class="gerade-circle${st}" x="${cx - h}" y="${cy - h}" width="${2 * h}" height="${2 * h}" rx="${rx}"/>`;
       g += `<text class="gerade-text${st}" x="${cx}" y="${cy}" font-size="${fs}">${cl.n}</text>`;
     }
     return g;
   },
   renderPrint(P, { INK }) {
     let g = '';
+    const h = 0.28;
     for (const cl of P.geradeweg) {
       const fs = cl.n >= 10 ? 0.34 : 0.40;
-      g += `<circle class="gerade-circle" cx="${cl.c}" cy="${cl.r}" r="0.295" fill="#fff" stroke="${INK}" stroke-width="0.065"/>`;
+      g += `<rect class="gerade-circle" x="${(cl.c - h).toFixed(3)}" y="${(cl.r - h).toFixed(3)}" width="${(2 * h).toFixed(3)}" height="${(2 * h).toFixed(3)}" rx="0.085" fill="#fff" stroke="${INK}" stroke-width="0.065"/>`;
       g += `<text class="gerade-text" x="${cl.c}" y="${cl.r}" font-size="${fs}" font-weight="700" fill="${INK}" text-anchor="middle" dominant-baseline="central">${cl.n}</text>`;
     }
     return g;
   },
   renderDoc(P, { S, vx, vy }) {
     let g = '';
-    const r = S * 0.285;
+    const h = S * 0.275;
+    const rx = (S * 0.085).toFixed(2);
     for (const cl of P.geradeweg) {
       const cx = vx(cl.c), cy = vy(cl.r);
       const fs = (S * (cl.n >= 10 ? 0.30 : 0.36)).toFixed(1);
-      g += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#ffffff" stroke="#1e293b" stroke-width="2"/>`;
-      g += `<text x="${cx}" y="${cy}" font-size="${fs}" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central" font-family="system-ui,sans-serif">${cl.n}</text>`;
+      g += `<rect x="${cx - h}" y="${cy - h}" width="${2 * h}" height="${2 * h}" rx="${rx}" fill="#fffbeb" stroke="#b45309" stroke-width="2"/>`;
+      g += `<text x="${cx}" y="${cy}" font-size="${fs}" font-weight="700" fill="#78350f" text-anchor="middle" dominant-baseline="central" font-family="system-ui,sans-serif">${cl.n}</text>`;
     }
     return g;
   },

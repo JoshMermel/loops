@@ -885,7 +885,7 @@ export const BALANCE_RULES = [
 
 // ------------------------------------------------------------ Explanations & chain prose
 
-const balanceLabel = (t, n) => `${t === 'W' ? 'white' : 'black'} Balance Loop ${n > 0 ? n : 'circle'}`;
+const balanceLabel = (t, n) => `${t === 'W' ? 'white' : 'dark'} Balance Loop ${n > 0 ? n : 'hexagon'}`;
 const balanceRulePhrase = (t, n) => {
   const base = t === 'W' ? 'equal-arm' : 'unequal-arm';
   return n > 0 ? `${base} (sum ${n})` : base;
@@ -911,7 +911,7 @@ export function describeBalanceChainStep(P, s, { cellName, edgeName, joinList })
       return `${lbl} at ${loc} has no room going ${info.blockedDirs.map((d) => DIR_WORD[d]).join(' or ')} (${act})`;
     }
     case 'balanceWhiteMatch':
-      return `white Balance Loop circle at ${loc} must have equal arms (${act})`;
+      return `white Balance Loop hexagon at ${loc} must have equal arms (${act})`;
     case 'balanceBlackSpan':
       return `${balanceLabel('B', info.n)} at ${loc} ${act}`;
     case 'balanceNoPartner':
@@ -975,26 +975,26 @@ export function explainBalanceStep(P, { rule, info, targets }, { cellName, descr
       if (info.mode === 'block') {
         const badStr = info.blockedDirs.map((d) => DIR_WORD[d]).join(' or ');
         return {
-          nudge: `Look at the white circle at ${loc} — its other arm must match the length-${info.len} arm going ${DIR_WORD[info.d1]}.`,
-          text: `The white Balance Loop circle at ${loc} already reaches length ${info.len} going ${DIR_WORD[info.d1]}, and cannot reach ${info.len} going ${badStr}: ${describeMarks(P, targets)}.`,
+          nudge: `Look at the white hexagon at ${loc} — its other arm must match the length-${info.len} arm going ${DIR_WORD[info.d1]}.`,
+          text: `The white Balance Loop hexagon at ${loc} already reaches length ${info.len} going ${DIR_WORD[info.d1]}, and cannot reach ${info.len} going ${badStr}: ${describeMarks(P, targets)}.`,
         };
       }
       if (info.mode === 'extend') {
         return {
-          nudge: `Look at the white circle at ${loc} — both arms leaving it must have equal length.`,
-          text: `The white Balance Loop circle at ${loc} already reaches length ${info.len} going ${DIR_WORD[info.fromDir]}, so going ${DIR_WORD[info.toDir]} must match it: ${describeMarks(P, targets)}.`,
+          nudge: `Look at the white hexagon at ${loc} — both arms leaving it must have equal length.`,
+          text: `The white Balance Loop hexagon at ${loc} already reaches length ${info.len} going ${DIR_WORD[info.fromDir]}, so going ${DIR_WORD[info.toDir]} must match it: ${describeMarks(P, targets)}.`,
         };
       }
       return {
-        nudge: `Look at the white circle at ${loc} — one arm is already capped at length ${info.len}.`,
-        text: `The white Balance Loop circle at ${loc} is capped at length ${info.len} on one arm, so its other arm must also stop at ${info.len}: ${describeMarks(P, targets)}.`,
+        nudge: `Look at the white hexagon at ${loc} — one arm is already capped at length ${info.len}.`,
+        text: `The white Balance Loop hexagon at ${loc} is capped at length ${info.len} on one arm, so its other arm must also stop at ${info.len}: ${describeMarks(P, targets)}.`,
       };
     }
     case 'balanceBlackSpan': {
       if (info.mode === 'unequal') {
         return {
-          nudge: `Look at the black circle at ${loc} — its two arms cannot have the same length.`,
-          text: `The black Balance Loop circle at ${loc} is capped at length ${info.len} going ${DIR_WORD[info.cappedDir]}, so going ${DIR_WORD[info.extDir]} must extend past ${info.len}: ${describeMarks(P, targets)}.`,
+          nudge: `Look at the dark hexagon at ${loc} — its two arms cannot have the same length.`,
+          text: `The dark Balance Loop hexagon at ${loc} is capped at length ${info.len} going ${DIR_WORD[info.cappedDir]}, so going ${DIR_WORD[info.extDir]} must extend past ${info.len}: ${describeMarks(P, targets)}.`,
         };
       }
       if (info.mode === 'reach' && info.extDir >= 0) {
@@ -1107,9 +1107,9 @@ export const balanceVariant = {
   stateKey: 'balanceState',
   helpCardId: 'help-card-balance-white',
   helpCardIds: ['help-card-balance-white', 'help-card-balance-black'],
-  helpClause: 'visiting every Balance Loop circle',
+  helpClause: 'visiting every Balance Loop hexagon',
   guideAnchor: '#variant-balance',
-  hintClueLabel: 'the Balance Loop circle',
+  hintClueLabel: 'the Balance Loop hexagon',
   hasVertexClueAt: (P, i) => Boolean(P.hasBalance && P.balanceAtCell[i] >= 0),
   hasHintClue: (P, rule, roles) => Boolean(
     P && P.hasBalance
@@ -1119,8 +1119,8 @@ export const balanceVariant = {
     id: 'variant-balance',
     title: 'Balance Loop',
     icon: '⚖️',
-    summaryMd: 'Every circle sits on an intersection that the single closed loop must visit (going straight through **or** turning 90°). At **white circles**, the two straight loop arms leaving the circle up to their first turns must have **equal length**; at **black circles**, those two arms must have **unequal length**. A number inside a circle gives the **sum of both arm lengths** (blank circles allow any valid lengths).',
-    summaryHtml: 'Every circle sits on an intersection that the single closed loop must visit (going straight through <b>or</b> turning 90°). At <b>white circles</b>, the two straight loop arms leaving the circle up to their first turns must have <b>equal length</b>; at <b>black circles</b>, those two arms must have <b>unequal length</b>. A number inside a circle gives the <b>sum of both arm lengths</b> (blank circles allow any valid lengths).',
+    summaryMd: 'Every hexagon sits on an intersection that the single closed loop must visit (going straight through **or** turning 90°). At **white hexagons**, the two straight loop arms leaving the hexagon up to their first turns must have **equal length**; at **dark hexagons**, those two arms must have **unequal length**. A number inside a hexagon gives the **sum of both arm lengths** (blank hexagons allow any valid lengths).',
+    summaryHtml: 'Every hexagon sits on an intersection that the single closed loop must visit (going straight through <b>or</b> turning 90°). At <b>white hexagons</b>, the two straight loop arms leaving the hexagon up to their first turns must have <b>equal length</b>; at <b>dark hexagons</b>, those two arms must have <b>unequal length</b>. A number inside a hexagon gives the <b>sum of both arm lengths</b> (blank hexagons allow any valid lengths).',
   },
   compile: compileBalance,
   serialize: serializeBalance,
@@ -1143,13 +1143,13 @@ export const balanceVariant = {
       {
         id: 'balance-white',
         cardId: 'help-card-balance-white',
-        icon: icon('<circle cx="8" cy="8" r="5.5" fill="#fff" stroke="#111" stroke-width="1.5"/><text x="8" y="8.4" font-size="7.5" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="central">4</text>'),
+        icon: icon('<polygon points="1.8,8 4.9,2.6 11.1,2.6 14.2,8 11.1,13.4 4.9,13.4" fill="#fff" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/><text x="8" y="8.4" font-size="7.2" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="central">4</text>'),
         text: 'Equal arms (straight or turn; number = sum)',
       },
       {
         id: 'balance-black',
         cardId: 'help-card-balance-black',
-        icon: icon('<circle cx="8" cy="8" r="5.5" fill="#111"/><text x="8" y="8.4" font-size="7.5" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central">5</text>'),
+        icon: icon('<polygon points="1.8,8 4.9,2.6 11.1,2.6 14.2,8 11.1,13.4 4.9,13.4" fill="#111" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/><text x="8" y="8.4" font-size="7.2" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central">5</text>'),
         text: 'Unequal arms (straight or turn; number = sum)',
       },
     ];
@@ -1208,13 +1208,16 @@ export const balanceVariant = {
   renderLayer: 'overlay',
   renderBoard(P, { S, vx, vy, states, show }) {
     let g = '';
-    const r = S * 0.285;
+    const rx = S * 0.325;
+    const hx = rx * 0.5;
+    const ry = rx * 0.866;
     for (let k = 0; k < P.balance.length; k++) {
       const cl = P.balance[k];
       const cx = vx(cl.c), cy = vy(cl.r);
       const kind = cl.t === 'W' ? 'w' : 'b';
       const st = states[k] === 'bad' && show.has(`bl${k}`) ? ' bad' : (states[k] === 'done' ? ' done' : '');
-      g += `<circle class="balance-${kind}${st}" cx="${cx}" cy="${cy}" r="${r}"/>`;
+      const pts = `${(cx - rx).toFixed(1)},${cy.toFixed(1)} ${(cx - hx).toFixed(1)},${(cy - ry).toFixed(1)} ${(cx + hx).toFixed(1)},${(cy - ry).toFixed(1)} ${(cx + rx).toFixed(1)},${cy.toFixed(1)} ${(cx + hx).toFixed(1)},${(cy + ry).toFixed(1)} ${(cx - hx).toFixed(1)},${(cy + ry).toFixed(1)}`;
+      g += `<polygon class="balance-${kind}${st}" points="${pts}"/>`;
       if (cl.n > 0) {
         const fs = (S * (cl.n >= 10 ? 0.30 : 0.36)).toFixed(1);
         g += `<text class="balance-text-${kind}${st}" x="${cx}" y="${cy}" font-size="${fs}">${cl.n}</text>`;
@@ -1224,12 +1227,14 @@ export const balanceVariant = {
   },
   renderPrint(P, { INK }) {
     let g = '';
+    const rx = 0.33, hx = 0.165, ry = 0.286;
     for (const cl of P.balance) {
       const fill = cl.t === 'W' ? '#fff' : INK;
       const textFill = cl.t === 'W' ? INK : '#fff';
-      g += `<circle class="balance-circle" cx="${cl.c}" cy="${cl.r}" r="0.295" fill="${fill}" stroke="${INK}" stroke-width="0.065"/>`;
+      const pts = `${(cl.c - rx).toFixed(3)},${cl.r} ${(cl.c - hx).toFixed(3)},${(cl.r - ry).toFixed(3)} ${(cl.c + hx).toFixed(3)},${(cl.r - ry).toFixed(3)} ${(cl.c + rx).toFixed(3)},${cl.r} ${(cl.c + hx).toFixed(3)},${(cl.r + ry).toFixed(3)} ${(cl.c - hx).toFixed(3)},${(cl.r + ry).toFixed(3)}`;
+      g += `<polygon class="balance-circle" points="${pts}" fill="${fill}" stroke="${INK}" stroke-width="0.065" stroke-linejoin="round"/>`;
       if (cl.n > 0) {
-        const fs = cl.n >= 10 ? 0.34 : 0.40;
+        const fs = cl.n >= 10 ? 0.33 : 0.39;
         g += `<text class="balance-text" x="${cl.c}" y="${cl.r}" font-size="${fs}" font-weight="700" fill="${textFill}" text-anchor="middle" dominant-baseline="central">${cl.n}</text>`;
       }
     }
@@ -1237,12 +1242,16 @@ export const balanceVariant = {
   },
   renderDoc(P, { S, vx, vy }) {
     let g = '';
-    const r = S * 0.285;
+    const rx = S * 0.325;
+    const hx = rx * 0.5;
+    const ry = rx * 0.866;
     for (const cl of P.balance) {
       const cx = vx(cl.c), cy = vy(cl.r);
-      const fill = cl.t === 'W' ? '#ffffff' : '#111827';
-      const textFill = cl.t === 'W' ? '#0f172a' : '#ffffff';
-      g += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" stroke="#1e293b" stroke-width="2"/>`;
+      const fill = cl.t === 'W' ? '#eef2ff' : '#172554';
+      const stroke = cl.t === 'W' ? '#1e3a8a' : '#172554';
+      const textFill = cl.t === 'W' ? '#1e3a8a' : '#ffffff';
+      const pts = `${(cx - rx).toFixed(1)},${cy.toFixed(1)} ${(cx - hx).toFixed(1)},${(cy - ry).toFixed(1)} ${(cx + hx).toFixed(1)},${(cy - ry).toFixed(1)} ${(cx + rx).toFixed(1)},${cy.toFixed(1)} ${(cx + hx).toFixed(1)},${(cy + ry).toFixed(1)} ${(cx - hx).toFixed(1)},${(cy + ry).toFixed(1)}`;
+      g += `<polygon points="${pts}" fill="${fill}" stroke="${stroke}" stroke-width="2" stroke-linejoin="round"/>`;
       if (cl.n > 0) {
         const fs = (S * (cl.n >= 10 ? 0.30 : 0.36)).toFixed(1);
         g += `<text x="${cx}" y="${cy}" font-size="${fs}" font-weight="700" fill="${textFill}" text-anchor="middle" dominant-baseline="central" font-family="system-ui,sans-serif">${cl.n}</text>`;

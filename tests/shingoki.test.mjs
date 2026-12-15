@@ -241,7 +241,7 @@ test('Shingoki live error highlights (zero false positives), Auto-X, faceClue, a
   const hitB = fcB.find((h) => h.info?.chains?.some((ch) => ch.some((s) => s.reason?.kind === 'shingokiBlackDiag')));
   assert.ok(hitB, 'expected faceClue to deduce via shingokiBlackDiag');
   const expB = explainStep(PBDiag, { rule: 'faceClue', sets: hitB.sets, info: hitB.info });
-  assert.ok(expB && expB.text.includes('black Shingoki'), `unexpected explanation: ${expB?.text}`);
+  assert.ok(expB && expB.text.includes('dark Shingoki'), `unexpected explanation: ${expB?.text}`);
 
   // Granular Medium rules: shingokiWhiteAxisFit (white 4 on 5x4 cannot fit H len 3 -> must go V)
   const PWFit = compile({ name: 'sh-wfit', rows: 5, cols: 4, clues: [], shingoki: [{ r: 2, c: 1, t: 'W', n: 4 }] });

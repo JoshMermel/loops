@@ -317,46 +317,72 @@ button.ghost { background: transparent; }
 :root[data-theme="dark"] :is(#board, .help-fig) .myopia-hub.bad { fill: var(--clue-bad); }
 :root[data-theme="dark"] :is(#board, .help-fig) .myopia-arrow.bad { stroke: var(--clue-bad); }
 :is(#board, .help-fig) .gerade-circle {
-  fill: var(--circle-white-fill); stroke: var(--clue-ink); stroke-width: 2; pointer-events: none;
+  fill: #fffbeb; stroke: #b45309; stroke-width: 2; pointer-events: none;
 }
 :is(#board, .help-fig) .gerade-text {
-  fill: var(--clue-ink); font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
+  fill: #78350f; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
 }
+:root[data-theme="dark"] :is(#board, .help-fig) .gerade-circle { fill: #2b2112; stroke: #f59e0b; }
+:root[data-theme="dark"] :is(#board, .help-fig) .gerade-text { fill: #fde68a; }
 :is(#board, .help-fig) .gerade-circle.bad { fill: #fde8e8; stroke: var(--clue-bad); stroke-width: 2.6; }
 :is(#board, .help-fig) .gerade-text.bad { fill: var(--clue-bad); }
 :root[data-theme="dark"] :is(#board, .help-fig) .gerade-circle.bad { fill: #4a151b; stroke: var(--clue-bad); }
+:root[data-theme="dark"] :is(#board, .help-fig) .gerade-text.bad { fill: #ff9494; }
 #board .gerade-circle.done,
-#board.solved .gerade-circle { stroke-opacity: 0.38; }
+#board.solved .gerade-circle { stroke-opacity: 0.35; }
 #board .gerade-text.done,
 #board.solved .gerade-text { opacity: 0.42; }
-:is(#board, .help-fig) :is(.shingoki-w, .balance-w) {
-  fill: #ffffff; stroke: #222222; stroke-width: 2; pointer-events: none;
+
+:is(#board, .help-fig) .shingoki-w {
+  fill: #fdf4ff; stroke: #6b21a8; stroke-width: 2; stroke-linejoin: round; pointer-events: none;
 }
-:is(#board, .help-fig) :is(.shingoki-b, .balance-b) {
-  fill: #1f2429; stroke: #1f2429; stroke-width: 2; pointer-events: none;
+:is(#board, .help-fig) .shingoki-b {
+  fill: #4a145c; stroke: #4a145c; stroke-width: 2; stroke-linejoin: round; pointer-events: none;
 }
-:is(#board, .help-fig) :is(.shingoki-text-w, .balance-text-w) {
-  fill: #111111; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
+:is(#board, .help-fig) .shingoki-text-w {
+  fill: #581c87; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
 }
-:is(#board, .help-fig) :is(.shingoki-text-b, .balance-text-b) {
+:is(#board, .help-fig) .shingoki-text-b {
   fill: #ffffff; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
 }
+:root[data-theme="dark"] :is(#board, .help-fig) .shingoki-w { fill: #f5edff; stroke: #c084fc; }
+:root[data-theme="dark"] :is(#board, .help-fig) .shingoki-b { fill: #2a1038; stroke: #c084fc; }
+:root[data-theme="dark"] :is(#board, .help-fig) .shingoki-text-w { fill: #3b0764; }
+:root[data-theme="dark"] :is(#board, .help-fig) .shingoki-text-b { fill: #f5edff; }
+
+:is(#board, .help-fig) .balance-w {
+  fill: #eef2ff; stroke: #1e3a8a; stroke-width: 2; stroke-linejoin: round; pointer-events: none;
+}
+:is(#board, .help-fig) .balance-b {
+  fill: #172554; stroke: #172554; stroke-width: 2; stroke-linejoin: round; pointer-events: none;
+}
+:is(#board, .help-fig) .balance-text-w {
+  fill: #1e3a8a; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
+}
+:is(#board, .help-fig) .balance-text-b {
+  fill: #ffffff; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
+}
+:root[data-theme="dark"] :is(#board, .help-fig) .balance-w { fill: #e8eeff; stroke: #818cf8; }
+:root[data-theme="dark"] :is(#board, .help-fig) .balance-b { fill: #141b38; stroke: #818cf8; }
+:root[data-theme="dark"] :is(#board, .help-fig) .balance-text-w { fill: #172554; }
+:root[data-theme="dark"] :is(#board, .help-fig) .balance-text-b { fill: #e8eeff; }
+
 :is(#board, .help-fig) :is(.shingoki-w, .balance-w).bad { fill: #fde8e8; stroke: var(--clue-bad); stroke-width: 2.6; }
 :is(#board, .help-fig) :is(.shingoki-b, .balance-b).bad { fill: #4a151b; stroke: var(--clue-bad); stroke-width: 2.6; }
 :is(#board, .help-fig) :is(.shingoki-text-w, .balance-text-w).bad { fill: #b71c1c; }
 :is(#board, .help-fig) :is(.shingoki-text-b, .balance-text-b).bad { fill: #ff9494; }
-:root[data-theme="dark"] :is(#board, .help-fig) :is(.shingoki-w, .balance-w) { fill: #f0f3f7; stroke: #c6cdd6; }
-:root[data-theme="dark"] :is(#board, .help-fig) :is(.shingoki-b, .balance-b) { fill: #0d1117; stroke: #8d96a0; }
-:root[data-theme="dark"] :is(#board, .help-fig) :is(.shingoki-text-w, .balance-text-w) { fill: #111111; }
-:root[data-theme="dark"] :is(#board, .help-fig) :is(.shingoki-text-b, .balance-text-b) { fill: #ffffff; }
 :root[data-theme="dark"] :is(#board, .help-fig) :is(.shingoki-w, .shingoki-b, .balance-w, .balance-b).bad { fill: #4a151b; stroke: var(--clue-bad); }
 :root[data-theme="dark"] :is(#board, .help-fig) :is(.shingoki-text-w, .shingoki-text-b, .balance-text-w, .balance-text-b).bad { fill: #ff9494; }
 #board :is(.shingoki-w, .balance-w).done,
 #board.solved :is(.shingoki-w, .balance-w) { stroke-opacity: 0.35; }
-#board :is(.shingoki-b, .balance-b).done,
-#board.solved :is(.shingoki-b, .balance-b) { fill: #586069; stroke: #6e7781; }
-:root[data-theme="dark"] #board :is(.shingoki-b, .balance-b).done,
-:root[data-theme="dark"] #board.solved :is(.shingoki-b, .balance-b) { fill: #2c333d; stroke: #555e6b; }
+#board .shingoki-b.done,
+#board.solved .shingoki-b { fill: #7c5c8a; stroke: #8e709c; }
+#board .balance-b.done,
+#board.solved .balance-b { fill: #4d5c88; stroke: #63729e; }
+:root[data-theme="dark"] #board .shingoki-b.done,
+:root[data-theme="dark"] #board.solved .shingoki-b { fill: #3c274a; stroke: #6e4f82; }
+:root[data-theme="dark"] #board .balance-b.done,
+:root[data-theme="dark"] #board.solved .balance-b { fill: #273152; stroke: #4e5d8c; }
 #board :is(.shingoki-text-w, .shingoki-text-b, .balance-text-w, .balance-text-b).done,
 #board.solved :is(.shingoki-text-w, .shingoki-text-b, .balance-text-w, .balance-text-b) { opacity: 0.45; }
 svg [hidden] { display: none; }

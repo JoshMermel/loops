@@ -31,9 +31,11 @@ export const BUILDER_DEFAULTS = {
   rows: 8,
   cols: 8,
   targetTier: 'Medium', // 'Any' | 'Beginner' | 'Medium' | 'Hard' | 'Expert'
-  circle: 'masyu',      // 'none' | 'masyu' | 'geradeweg' | 'shingoki' | 'balance'
-  circleSub: 'wb',      // masyu: wb|gray|allgray|white|black; shingoki: wb|white|black; balance: wb|unnumbered|white|black
-  circleMix: 0.5,       // Black fraction (0.15..0.85) when circleSub === 'wb'
+  masyu: 'wb',          // 'none' | 'wb' | 'gray' | 'allgray' | 'white' | 'black'
+  geradeweg: false,
+  shingoki: 'none',     // 'none' | 'wb' | 'white' | 'black'
+  balance: 'none',      // 'none' | 'wb' | 'unnumbered' | 'white' | 'black'
+  circleMix: 0.5,       // Black/Dark fraction (0.15..0.85) when any W/B vertex genre is in 'wb' mode
   midloop: false,
   slither: false,
   corral: 'none',       // 'none' | 'in' | 'out' | 'inout' | 'gray'
@@ -66,12 +68,9 @@ export const ELEMENT_LABELS = {
   givens: 'Pre-filled marks',
 };
 
-const VALID_CIRCLE_SUBS = {
-  masyu: ['wb', 'gray', 'allgray', 'white', 'black'],
-  geradeweg: ['default'],
-  shingoki: ['wb', 'white', 'black'],
-  balance: ['wb', 'unnumbered', 'white', 'black'],
-};
+const VALID_MASYU_SUBS = ['none', 'wb', 'gray', 'allgray', 'white', 'black'];
+const VALID_SHINGOKI_SUBS = ['none', 'wb', 'white', 'black'];
+const VALID_BALANCE_SUBS = ['none', 'wb', 'unnumbered', 'white', 'black'];
 
 export const MAX_BUILDER_DIM = 20;
 
@@ -89,16 +88,26 @@ export function sizeCapsFor(rows, cols) {
 /** Normalize & enforce structural compatibility on a builder recipe. */
 export function normalizeRecipe(raw = {}) {
   const r = { ...BUILDER_DEFAULTS, ...raw };
+  // Backward compatibility with legacy `{ circle, circleSub }` recipes
+  if (raw.circle !== undefined && raw.masyu === undefined && raw.geradeweg === undefined && raw.shingoki === undefined && raw.balance === undefined) {
+    r.masyu = 'none';
+    r.geradeweg = false;
+    r.shingoki = 'none';
+    r.balance = 'none';
+    if (raw.circle === 'masyu') r.masyu = VALID_MASYU_SUBS.includes(raw.circleSub) && raw.circleSub !== 'none' ? raw.circleSub : 'wb';
+    else if (raw.circle === 'geradeweg') r.geradeweg = true;
+    else if (raw.circle === 'shingoki') r.shingoki = VALID_SHINGOKI_SUBS.includes(raw.circleSub) && raw.circleSub !== 'none' ? raw.circleSub : 'wb';
+    else if (raw.circle === 'balance') r.balance = VALID_BALANCE_SUBS.includes(raw.circleSub) && raw.circleSub !== 'none' ? raw.circleSub : 'wb';
+  }
+  delete r.circle;
+  delete r.circleSub;
   r.rows = Math.max(5, Math.min(MAX_BUILDER_DIM, Math.trunc(Number(r.rows) || 8)));
   r.cols = Math.max(5, Math.min(MAX_BUILDER_DIM, Math.trunc(Number(r.cols) || 8)));
   if (!['Any', 'Beginner', 'Medium', 'Hard', 'Expert'].includes(r.targetTier)) r.targetTier = 'Medium';
-  if (!['none', 'masyu', 'geradeweg', 'shingoki', 'balance'].includes(r.circle)) r.circle = 'none';
-  if (r.circle !== 'none') {
-    const allowed = VALID_CIRCLE_SUBS[r.circle];
-    if (!allowed.includes(r.circleSub)) r.circleSub = allowed[0];
-  } else {
-    r.circleSub = 'wb';
-  }
+  if (!VALID_MASYU_SUBS.includes(r.masyu)) r.masyu = 'none';
+  r.geradeweg = Boolean(r.geradeweg);
+  if (!VALID_SHINGOKI_SUBS.includes(r.shingoki)) r.shingoki = 'none';
+  if (!VALID_BALANCE_SUBS.includes(r.balance)) r.balance = 'none';
   r.circleMix = Math.max(0.15, Math.min(0.85, Number(r.circleMix ?? 0.5)));
   r.midloop = Boolean(r.midloop);
   r.slither = Boolean(r.slither);
@@ -141,7 +150,10 @@ export function normalizeRecipe(raw = {}) {
 /** Ordered list of active element keys in a normalized recipe. */
 export function activeElementsOf(recipe) {
   const out = [];
-  if (recipe.circle !== 'none') out.push(recipe.circle);
+  if (recipe.masyu !== 'none') out.push('masyu');
+  if (recipe.geradeweg) out.push('geradeweg');
+  if (recipe.shingoki !== 'none') out.push('shingoki');
+  if (recipe.balance !== 'none') out.push('balance');
   if (recipe.midloop) out.push('midloop');
   if (recipe.slither) out.push('slither');
   if (recipe.corral !== 'none') out.push('corral');
@@ -168,13 +180,17 @@ export function validateRecipe(rawRecipe) {
 export function describeRecipe(rawRecipe) {
   const recipe = normalizeRecipe(rawRecipe);
   const parts = [];
-  if (recipe.circle !== 'none') {
-    const subMap = {
-      wb: '', gray: ' (w/ Gray)', allgray: ' (All Gray)', white: ' (All White)',
-      black: ' (All Black)', unnumbered: ' (Unnumbered)', default: '',
-    };
-    parts.push(`${ELEMENT_LABELS[recipe.circle]}${subMap[recipe.circleSub] || ''}`);
+  const subMap = {
+    wb: '', gray: ' (w/ Gray)', allgray: ' (All Gray)', white: ' (All White)',
+    black: ' (All Dark)', unnumbered: ' (Unnumbered)',
+  };
+  if (recipe.masyu !== 'none') {
+    const mSub = recipe.masyu === 'black' ? ' (All Black)' : (subMap[recipe.masyu] || '');
+    parts.push(`Masyu${mSub}`);
   }
+  if (recipe.geradeweg) parts.push('Geradeweg');
+  if (recipe.shingoki !== 'none') parts.push(`Shingoki${subMap[recipe.shingoki] || ''}`);
+  if (recipe.balance !== 'none') parts.push(`Balance Loop${subMap[recipe.balance] || ''}`);
   if (recipe.midloop) parts.push('Mid-loop');
   if (recipe.slither) parts.push('Slitherlink');
   if (recipe.corral !== 'none') {
@@ -216,7 +232,8 @@ function pickSymLayout(recipe, rand) {
  */
 function matchBuiltinStyle(recipe, symLayout) {
   const active = activeElementsOf(recipe);
-  const wantMix = recipe.circleSub === 'wb' && Math.abs(recipe.circleMix - 0.5) > 0.02
+  const hasMix = recipe.masyu === 'wb' || recipe.shingoki === 'wb' || recipe.balance === 'wb';
+  const wantMix = hasMix && Math.abs(recipe.circleMix - 0.5) > 0.02
     ? { B: recipe.circleMix, W: 1 - recipe.circleMix }
     : null;
 
@@ -226,27 +243,27 @@ function matchBuiltinStyle(recipe, symLayout) {
     if (el === 'masyu') {
       if (recipe.fullBoard) {
         if (recipe.swiss || symLayout !== 'none' || wantMix) return null;
-        if (recipe.circleSub === 'wb') return { style: 'full-masyu', layout: 'none', targetMix: null };
-        if (recipe.circleSub === 'allgray') return { style: 'full-gray', layout: 'none', targetMix: null };
+        if (recipe.masyu === 'wb') return { style: 'full-masyu', layout: 'none', targetMix: null };
+        if (recipe.masyu === 'allgray') return { style: 'full-gray', layout: 'none', targetMix: null };
         return null;
       }
-      if (recipe.swiss && recipe.circleSub === 'wb' && symLayout === 'none' && !wantMix) {
+      if (recipe.swiss && recipe.masyu === 'wb' && symLayout === 'none' && !wantMix) {
         return { style: 'swiss-cheese', layout: 'none', targetMix: null };
       }
       if (recipe.swiss) return null;
       const map = { wb: 'balanced', gray: 'gray-mixed', allgray: 'gray-all', white: 'white', black: 'black' };
-      return { style: map[recipe.circleSub], layout: symLayout, targetMix: wantMix };
+      return { style: map[recipe.masyu], layout: symLayout, targetMix: wantMix };
     }
     if (el === 'geradeweg' && !recipe.fullBoard && !recipe.swiss && symLayout === 'none') {
       return { style: 'geradeweg', layout: 'none', targetMix: null };
     }
     if (el === 'shingoki' && !recipe.fullBoard && !recipe.swiss && symLayout === 'none') {
       const map = { wb: 'shingoki', white: 'shingoki-white', black: 'shingoki-black' };
-      return { style: map[recipe.circleSub], layout: 'none', targetMix: wantMix };
+      return { style: map[recipe.shingoki], layout: 'none', targetMix: wantMix };
     }
     if (el === 'balance' && !recipe.fullBoard && !recipe.swiss && symLayout === 'none') {
       const map = { wb: 'balance', unnumbered: 'balance-unnumbered', white: 'balance-white', black: 'balance-black' };
-      return { style: map[recipe.circleSub], layout: 'none', targetMix: wantMix };
+      return { style: map[recipe.balance], layout: 'none', targetMix: wantMix };
     }
     if (el === 'midloop') {
       if (recipe.fullBoard && !recipe.swiss && symLayout === 'none') return { style: 'midloop-full', layout: 'none', targetMix: null };
@@ -675,33 +692,82 @@ function extractComposableUnits(recipe, empty, edges, symLayout, castleInit, ran
     groupByVertexOrbit('castle', filtered.map((data) => ({ kind: 'castle', data })));
   }
 
-  // 2. Vertex circles (Masyu / Geradeweg / Shingoki / Balance Loop)
-  if (recipe.circle === 'masyu') {
+  // 2. Vertex clues (Masyu circles, Geradeweg squares, Shingoki diamonds, Balance Loop hexagons — all combinable!)
+  const vertexFamilies = [];
+  const vPoolsByFam = new Map();
+  const vSubKeyOf = new Map();
+
+  if (recipe.masyu !== 'none') {
     const { whites, blacks } = allowedClues(rows, cols, edges, empty);
     let raw = [...whites, ...blacks].filter((cl) => !usedVertex.has(vKey(cl.r, cl.c)));
-    if (recipe.circleSub === 'white') raw = raw.filter((cl) => cl.t === 'W');
-    else if (recipe.circleSub === 'black') raw = raw.filter((cl) => cl.t === 'B');
-    else if (recipe.circleSub === 'allgray') raw = raw.map((cl) => ({ ...cl, t: 'G' }));
-    else if (recipe.circleSub === 'gray') raw = raw.map((cl) => (rand() < 0.35 ? { ...cl, t: 'G' } : cl));
-    for (const cl of raw) usedVertex.add(vKey(cl.r, cl.c));
-    groupByVertexOrbit('masyu', raw.map((data) => ({ kind: 'clue', data })), (it) => `masyu:${it.data.t}`);
-  } else if (recipe.circle === 'geradeweg') {
+    if (recipe.masyu === 'white') raw = raw.filter((cl) => cl.t === 'W');
+    else if (recipe.masyu === 'black') raw = raw.filter((cl) => cl.t === 'B');
+    else if (recipe.masyu === 'allgray') raw = raw.map((cl) => ({ ...cl, t: 'G' }));
+    else if (recipe.masyu === 'gray') raw = raw.map((cl) => (rand() < 0.35 ? { ...cl, t: 'G' } : cl));
+    vertexFamilies.push('masyu');
+    vPoolsByFam.set('masyu', new Map(raw.map((data) => [vKey(data.r, data.c), { kind: 'clue', data }])));
+    vSubKeyOf.set('masyu', (it) => `masyu:${it.data.t}`);
+  }
+  if (recipe.geradeweg) {
     const raw = allowedGeradeweg(rows, cols, edges).filter((cl) => !usedVertex.has(vKey(cl.r, cl.c)));
-    for (const cl of raw) usedVertex.add(vKey(cl.r, cl.c));
-    groupByVertexOrbit('geradeweg', raw.map((data) => ({ kind: 'geradeweg', data })));
-  } else if (recipe.circle === 'shingoki') {
+    vertexFamilies.push('geradeweg');
+    vPoolsByFam.set('geradeweg', new Map(raw.map((data) => [vKey(data.r, data.c), { kind: 'geradeweg', data }])));
+    vSubKeyOf.set('geradeweg', null);
+  }
+  if (recipe.shingoki !== 'none') {
     let raw = allowedShingoki(rows, cols, edges).filter((cl) => !usedVertex.has(vKey(cl.r, cl.c)));
-    if (recipe.circleSub === 'white') raw = raw.filter((cl) => cl.t === 'W');
-    else if (recipe.circleSub === 'black') raw = raw.filter((cl) => cl.t === 'B');
-    for (const cl of raw) usedVertex.add(vKey(cl.r, cl.c));
-    groupByVertexOrbit('shingoki', raw.map((data) => ({ kind: 'shingoki', data })), (it) => `shingoki:${it.data.t}`);
-  } else if (recipe.circle === 'balance') {
+    if (recipe.shingoki === 'white') raw = raw.filter((cl) => cl.t === 'W');
+    else if (recipe.shingoki === 'black') raw = raw.filter((cl) => cl.t === 'B');
+    vertexFamilies.push('shingoki');
+    vPoolsByFam.set('shingoki', new Map(raw.map((data) => [vKey(data.r, data.c), { kind: 'shingoki', data }])));
+    vSubKeyOf.set('shingoki', (it) => `shingoki:${it.data.t}`);
+  }
+  if (recipe.balance !== 'none') {
     let raw = allowedBalance(rows, cols, edges).filter((cl) => !usedVertex.has(vKey(cl.r, cl.c)));
-    if (recipe.circleSub === 'white') raw = raw.filter((cl) => cl.t === 'W');
-    else if (recipe.circleSub === 'black') raw = raw.filter((cl) => cl.t === 'B');
-    else if (recipe.circleSub === 'unnumbered') raw = raw.map((cl) => ({ r: cl.r, c: cl.c, t: cl.t, n: 0 }));
-    for (const cl of raw) usedVertex.add(vKey(cl.r, cl.c));
-    groupByVertexOrbit('balance', raw.map((data) => ({ kind: 'balance', data })), (it) => `balance:${it.data.t}`);
+    if (recipe.balance === 'white') raw = raw.filter((cl) => cl.t === 'W');
+    else if (recipe.balance === 'black') raw = raw.filter((cl) => cl.t === 'B');
+    else if (recipe.balance === 'unnumbered') raw = raw.map((cl) => ({ r: cl.r, c: cl.c, t: cl.t, n: 0 }));
+    vertexFamilies.push('balance');
+    vPoolsByFam.set('balance', new Map(raw.map((data) => [vKey(data.r, data.c), { kind: 'balance', data }])));
+    vSubKeyOf.set('balance', (it) => `balance:${it.data.t}`);
+  }
+
+  if (vertexFamilies.length === 1) {
+    const fam = vertexFamilies[0];
+    const items = [...vPoolsByFam.get(fam).values()];
+    for (const it of items) usedVertex.add(vKey(it.data.r, it.data.c));
+    groupByVertexOrbit(fam, items, vSubKeyOf.get(fam));
+  } else if (vertexFamilies.length >= 2) {
+    // Partition vertex orbits cleanly across all active vertex-clue families weighted by recipe.weights
+    const famItems = new Map(vertexFamilies.map((f) => [f, []]));
+    const visitedV = new Set();
+    const allVerts = [];
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) allVerts.push([r, c]);
+    shuffle(allVerts, rand);
+    for (const [r, c] of allVerts) {
+      const vk = vKey(r, c);
+      if (visitedV.has(vk) || usedVertex.has(vk)) continue;
+      const orb = symLayout !== 'none' ? clueOrbitKeys(symLayout, rows, cols, r, c) : [vk];
+      if (orb.some((k) => visitedV.has(k) || usedVertex.has(k))) continue;
+      for (const k of orb) visitedV.add(k);
+      const elig = vertexFamilies.filter((fam) => orb.every((k) => vPoolsByFam.get(fam).has(k)));
+      if (!elig.length) continue;
+      let totalW = 0;
+      for (const fam of elig) totalW += Math.max(0.1, Number(recipe.weights[fam] ?? 3));
+      let pick = rand() * totalW;
+      let chosen = elig[0];
+      for (const fam of elig) {
+        pick -= Math.max(0.1, Number(recipe.weights[fam] ?? 3));
+        if (pick <= 0) { chosen = fam; break; }
+      }
+      for (const k of orb) {
+        usedVertex.add(k);
+        famItems.get(chosen).push(vPoolsByFam.get(chosen).get(k));
+      }
+    }
+    for (const fam of vertexFamilies) {
+      groupByVertexOrbit(fam, famItems.get(fam), vSubKeyOf.get(fam));
+    }
   }
 
   // 3. Mid-loop (skip vertex dots that collide with active vertex circles or voids)
@@ -960,7 +1026,9 @@ export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed =
   for (const el of active) {
     if (el === 'entry-exit' || el === 'double-back') continue;
     const w = Math.max(0.2, Number(recipe.weights[el] ?? 3));
-    if ((el === 'masyu' || el === 'shingoki' || el === 'balance') && recipe.circleSub === 'wb') {
+    if ((el === 'masyu' && recipe.masyu === 'wb')
+      || (el === 'shingoki' && recipe.shingoki === 'wb')
+      || (el === 'balance' && recipe.balance === 'wb')) {
       rawWeights[`${el}:B`] = w * recipe.circleMix;
       rawWeights[`${el}:W`] = w * (1 - recipe.circleMix);
     } else {

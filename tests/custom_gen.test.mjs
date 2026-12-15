@@ -45,8 +45,17 @@ test('normalizeRecipe enforces mutual exclusions, large-board caps, and bounds',
   assert.equal(r3.swiss, false, 'Castle Wall disables swiss');
 
   const r4 = normalizeRecipe({ circle: 'masyu', circleSub: 'unnumbered', circleMix: 0.99 });
-  assert.equal(r4.circleSub, 'wb', 'Invalid circleSub falls back to first valid sub');
+  assert.equal(r4.masyu, 'wb', 'Legacy circle:masyu migrates to masyu field with valid default');
+  assert.equal(r4.geradeweg, false);
+  assert.equal(r4.shingoki, 'none');
+  assert.equal(r4.balance, 'none');
   assert.equal(r4.circleMix, 0.85, 'circleMix clamped to 0.85');
+
+  const r5 = normalizeRecipe({ masyu: 'wb', balance: 'unnumbered', shingoki: 'black', geradeweg: true });
+  assert.equal(r5.masyu, 'wb');
+  assert.equal(r5.geradeweg, true);
+  assert.equal(r5.shingoki, 'black');
+  assert.equal(r5.balance, 'unnumbered', 'All 4 vertex clue shapes combine freely, including unnumbered balance + masyu');
 });
 
 test('validateRecipe rejects empty recipes and odd full-board grids', () => {
@@ -80,6 +89,10 @@ test('generateCustomPuzzle produces unique rated puzzles for novel multi-element
     { rows: 6, cols: 6, circle: 'geradeweg', swiss: true, symmetry: 'rot180', targetTier: 'Any', budgetMs: 5000 },
     { rows: 8, cols: 8, circle: 'geradeweg', swiss: true, symmetry: 'transpose', targetTier: 'Any', budgetMs: 5000 },
     { rows: 7, cols: 7, circle: 'geradeweg', castle: 'mixed', symmetry: 'transpose', targetTier: 'Any', budgetMs: 5000 },
+    { rows: 7, cols: 7, masyu: 'wb', geradeweg: true, targetTier: 'Any', budgetMs: 5000 },
+    { rows: 7, cols: 7, masyu: 'wb', shingoki: 'wb', targetTier: 'Any', budgetMs: 5000 },
+    { rows: 7, cols: 7, masyu: 'wb', balance: 'unnumbered', targetTier: 'Any', budgetMs: 5000 },
+    { rows: 7, cols: 7, shingoki: 'wb', balance: 'wb', targetTier: 'Any', budgetMs: 5000 },
   ];
   for (let i = 0; i < combos.length; i++) {
     const res = generateCustomPuzzle(combos[i], { seed: 2026 + i * 19 });
@@ -90,6 +103,10 @@ test('generateCustomPuzzle produces unique rated puzzles for novel multi-element
     assert.equal(ex.count, 1, `combo #${i} must have a unique solution`);
     const rt = rate(res.puzzle);
     assert.equal(rt.tier, res.puzzle.tier, `combo #${i} stored tier matches live rate()`);
+    if (combos[i].masyu && combos[i].masyu !== 'none') assert.ok(res.puzzle.clues.length > 0, `combo #${i} keeps Masyu`);
+    if (combos[i].geradeweg) assert.ok(res.puzzle.geradeweg.length > 0, `combo #${i} keeps Geradeweg`);
+    if (combos[i].shingoki && combos[i].shingoki !== 'none') assert.ok(res.puzzle.shingoki.length > 0, `combo #${i} keeps Shingoki`);
+    if (combos[i].balance && combos[i].balance !== 'none') assert.ok(res.puzzle.balance.length > 0, `combo #${i} keeps Balance Loop`);
     if (combos[i].regions === 'entry-exit') {
       assert.equal(res.puzzle.hasRegions, true, `combo #${i} must keep regions`);
       assert.equal(res.puzzle.hasRegionVisits, true, `combo #${i} must keep Entry-Exit regionVisits`);

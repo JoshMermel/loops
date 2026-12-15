@@ -26,34 +26,26 @@ const SIZE_PRESETS = [
 
 const TIER_OPTS = ['Any', 'Beginner', 'Medium', 'Hard', 'Expert'];
 
-const CIRCLE_OPTS = [
-  { id: 'none', label: 'None' },
-  { id: 'masyu', label: 'Masyu' },
-  { id: 'geradeweg', label: 'Geradeweg' },
-  { id: 'shingoki', label: 'Shingoki' },
-  { id: 'balance', label: 'Balance Loop' },
+const MASYU_SUBS = [
+  { id: 'wb', label: 'White & Black' },
+  { id: 'gray', label: 'Include Gray' },
+  { id: 'allgray', label: 'All Gray' },
+  { id: 'white', label: 'All White' },
+  { id: 'black', label: 'All Black' },
 ];
 
-const CIRCLE_SUBS = {
-  masyu: [
-    { id: 'wb', label: 'White & Black' },
-    { id: 'gray', label: 'Include Gray' },
-    { id: 'allgray', label: 'All Gray' },
-    { id: 'white', label: 'All White' },
-    { id: 'black', label: 'All Black' },
-  ],
-  shingoki: [
-    { id: 'wb', label: 'White & Black' },
-    { id: 'white', label: 'All White' },
-    { id: 'black', label: 'All Black' },
-  ],
-  balance: [
-    { id: 'wb', label: 'White & Black' },
-    { id: 'unnumbered', label: 'Unnumbered' },
-    { id: 'white', label: 'All White' },
-    { id: 'black', label: 'All Black' },
-  ],
-};
+const SHINGOKI_SUBS = [
+  { id: 'wb', label: 'White & Dark' },
+  { id: 'white', label: 'All White' },
+  { id: 'black', label: 'All Dark' },
+];
+
+const BALANCE_SUBS = [
+  { id: 'wb', label: 'White & Dark' },
+  { id: 'unnumbered', label: 'Unnumbered' },
+  { id: 'white', label: 'All White' },
+  { id: 'black', label: 'All Dark' },
+];
 
 const CORRAL_SUBS = [
   { id: 'in', label: 'Inside' },
@@ -249,8 +241,7 @@ export function wireBuilderUI({
     const hasCastle = norm.castle !== 'none';
     const hasSwiss = norm.swiss;
     const isSquare = norm.rows === norm.cols;
-    const showCircleMix = (norm.circle === 'masyu' || norm.circle === 'shingoki' || norm.circle === 'balance')
-      && norm.circleSub === 'wb';
+    const showCircleMix = norm.masyu === 'wb' || norm.shingoki === 'wb' || norm.balance === 'wb';
 
     bodyEl.textContent = '';
 
@@ -320,36 +311,69 @@ export function wireBuilderUI({
     const secElem = el('section', 'bld-section');
     secElem.append(el('div', 'bld-section-title', 'Puzzle Elements'));
 
-    // 2a. Vertex Circles (radio)
-    const circleGrp = el('div', 'bld-group');
-    const circleHead = el('div', 'bld-group-head');
-    circleHead.append(el('span', 'bld-group-name', 'Vertex Circles'), el('span', 'bld-group-hint', 'pick at most one'));
-    const circlePills = el('div', 'bld-pills');
-    for (const opt of CIRCLE_OPTS) {
-      circlePills.append(makePill({
-        label: opt.label,
-        active: norm.circle === opt.id,
+    // 2a. Vertex Clues (all 4 have distinct shapes — combine freely!)
+    const vertGrp = el('div', 'bld-group');
+    const vertHead = el('div', 'bld-group-head');
+    vertHead.append(el('span', 'bld-group-name', 'Vertex Clues'), el('span', 'bld-group-hint', 'combine freely'));
+    const vertPills = el('div', 'bld-pills');
+    vertPills.append(
+      makePill({
+        label: 'Masyu ○',
+        active: norm.masyu !== 'none',
         disabled: searching,
-        onClick: () => setRecipe({ circle: opt.id, circleSub: CIRCLE_SUBS[opt.id]?.[0]?.id || 'default' }),
-      }));
-    }
-    circleGrp.append(circleHead, circlePills);
-    if (CIRCLE_SUBS[norm.circle]) {
+        onClick: () => setRecipe({ masyu: norm.masyu === 'none' ? 'wb' : 'none' }),
+      }),
+      makePill({
+        label: 'Geradeweg ▢',
+        active: norm.geradeweg,
+        disabled: searching,
+        onClick: () => setRecipe({ geradeweg: !norm.geradeweg }),
+      }),
+      makePill({
+        label: 'Shingoki ◇',
+        active: norm.shingoki !== 'none',
+        disabled: searching,
+        onClick: () => setRecipe({ shingoki: norm.shingoki === 'none' ? 'wb' : 'none' }),
+      }),
+      makePill({
+        label: 'Balance Loop ⬡',
+        active: norm.balance !== 'none',
+        disabled: searching,
+        onClick: () => setRecipe({ balance: norm.balance === 'none' ? 'wb' : 'none' }),
+      }),
+    );
+    vertGrp.append(vertHead, vertPills);
+    if (norm.masyu !== 'none') {
       const subRow = el('div', 'bld-subrow');
-      subRow.append(el('span', 'bld-sublabel', `${ELEMENT_LABELS[norm.circle]}:`));
-      const subPills = el('div', 'bld-pills bld-pills--sm');
-      for (const s of CIRCLE_SUBS[norm.circle]) {
-        subPills.append(makePill({
-          label: s.label,
-          active: norm.circleSub === s.id,
-          disabled: searching,
-          onClick: () => setRecipe({ circleSub: s.id }),
-        }));
+      subRow.append(el('span', 'bld-sublabel', 'Masyu:'));
+      const sp = el('div', 'bld-pills bld-pills--sm');
+      for (const s of MASYU_SUBS) {
+        sp.append(makePill({ label: s.label, active: norm.masyu === s.id, disabled: searching, onClick: () => setRecipe({ masyu: s.id }) }));
       }
-      subRow.append(subPills);
-      circleGrp.append(subRow);
+      subRow.append(sp);
+      vertGrp.append(subRow);
     }
-    secElem.append(circleGrp);
+    if (norm.shingoki !== 'none') {
+      const subRow = el('div', 'bld-subrow');
+      subRow.append(el('span', 'bld-sublabel', 'Shingoki:'));
+      const sp = el('div', 'bld-pills bld-pills--sm');
+      for (const s of SHINGOKI_SUBS) {
+        sp.append(makePill({ label: s.label, active: norm.shingoki === s.id, disabled: searching, onClick: () => setRecipe({ shingoki: s.id }) }));
+      }
+      subRow.append(sp);
+      vertGrp.append(subRow);
+    }
+    if (norm.balance !== 'none') {
+      const subRow = el('div', 'bld-subrow');
+      subRow.append(el('span', 'bld-sublabel', 'Balance Loop:'));
+      const sp = el('div', 'bld-pills bld-pills--sm');
+      for (const s of BALANCE_SUBS) {
+        sp.append(makePill({ label: s.label, active: norm.balance === s.id, disabled: searching, onClick: () => setRecipe({ balance: s.id }) }));
+      }
+      subRow.append(sp);
+      vertGrp.append(subRow);
+    }
+    secElem.append(vertGrp);
 
     // 2b. Mid-loop (independent toggle)
     const midGrp = el('div', 'bld-group');

@@ -836,7 +836,7 @@ export function explainShingokiStep(P, { rule, info, targets }, { cellName, desc
         };
       }
       return {
-        nudge: `Look at the black ${info.n} at ${loc} — a black circle must turn 90°.`,
+        nudge: `Look at the black ${info.n} at ${loc} — a dark Shingoki diamond must turn 90°.`,
         text: `The black Shingoki ${info.n} at ${loc} must turn 90° (one vertical arm and one horizontal arm), which forces: ${describeMarks(P, targets)}.`,
       };
     }
@@ -941,9 +941,9 @@ export const shingokiVariant = {
   stateKey: 'shingokiState',
   helpCardId: 'help-card-shingoki-white',
   helpCardIds: ['help-card-shingoki-white', 'help-card-shingoki-black'],
-  helpClause: 'visiting every Shingoki circle',
+  helpClause: 'visiting every Shingoki diamond',
   guideAnchor: '#variant-shingoki',
-  hintClueLabel: 'the Shingoki circle',
+  hintClueLabel: 'the Shingoki diamond',
   hasVertexClueAt: (P, i) => Boolean(P.hasShingoki && P.shingokiAtCell[i] >= 0),
   hasHintClue: (P, rule, roles) => Boolean(
     P && P.hasShingoki
@@ -953,8 +953,8 @@ export const shingokiVariant = {
     id: 'variant-shingoki',
     title: 'Shingoki',
     icon: '🚦',
-    summaryMd: 'Every numbered circle sits on an intersection that the single closed loop must visit. **White circles** must go **straight through**; **black circles** must **turn 90°**. In both cases, the number gives the **sum of the two straight segment lengths** leaving the circle. White circles also carry diagonal opposite Inside/Outside parity and black circles carry 3-to-1 corner parity (`faceClue`).',
-    summaryHtml: 'Every numbered circle sits on an intersection that the single closed loop must visit. <b>White circles</b> must go <b>straight through</b>; <b>black circles</b> must <b>turn 90°</b>. In both cases, the number gives the <b>sum of the two straight segment lengths</b> leaving the circle. White circles also carry diagonal opposite Inside/Outside parity and black circles carry 3-to-1 corner parity (<a href="#faceClue"><code>faceClue</code></a>).',
+    summaryMd: 'Every numbered diamond sits on an intersection that the single closed loop must visit. **White diamonds** must go **straight through**; **dark diamonds** must **turn 90°**. In both cases, the number gives the **sum of the two straight segment lengths** leaving the diamond. White diamonds also carry diagonal opposite Inside/Outside parity and dark diamonds carry 3-to-1 corner parity (`faceClue`).',
+    summaryHtml: 'Every numbered diamond sits on an intersection that the single closed loop must visit. <b>White diamonds</b> must go <b>straight through</b>; <b>dark diamonds</b> must <b>turn 90°</b>. In both cases, the number gives the <b>sum of the two straight segment lengths</b> leaving the diamond. White diamonds also carry diagonal opposite Inside/Outside parity and dark diamonds carry 3-to-1 corner parity (<a href="#faceClue"><code>faceClue</code></a>).',
   },
   compile: compileShingoki,
   serialize: serializeShingoki,
@@ -983,7 +983,7 @@ export const shingokiVariant = {
   },
   describeParityLink(P, reason, dst, col, { cellName, faceName, EXT }) {
     if (reason.kind === 'shingokiStraightDiag') {
-      return `flipping diagonally across white Shingoki circle ${cellName(P, reason.cell)} makes ${dst} ${col}`;
+      return `flipping diagonally across white Shingoki diamond ${cellName(P, reason.cell)} makes ${dst} ${col}`;
     }
     if (reason.kind === 'shingokiBlackDiag') {
       const cn = cellName(P, reason.cell);
@@ -991,9 +991,9 @@ export const shingokiVariant = {
         const place = (f) => (f === EXT ? 'the outside border' : faceName(P, f));
         const [u, v] = reason.from;
         const rel = reason.sameKnown ? 'the same side' : 'opposite sides';
-        return `around black Shingoki circle ${cn}, ${place(u)} and ${place(v)} are on ${rel}, so the opposite diagonal makes ${dst} ${col}`;
+        return `around dark Shingoki diamond ${cn}, ${place(u)} and ${place(v)} are on ${rel}, so the opposite diagonal makes ${dst} ${col}`;
       }
-      return `by the 3-to-1 corner rule at black Shingoki circle ${cn}, ${dst} is ${col}`;
+      return `by the 3-to-1 corner rule at dark Shingoki diamond ${cn}, ${dst} is ${col}`;
     }
     return null;
   },
@@ -1001,7 +1001,7 @@ export const shingokiVariant = {
     if (!P.hasShingoki || !clueCells.some((c) => P.shingokiAtCell[c] >= 0)) return null;
     return {
       heading: 'Shingoki shading',
-      nudge: `Look at ${edgeStr} and the highlighted Shingoki circle — use diagonal opposite (white) or 3-to-1 corner (black) Inside/Outside shading.`,
+      nudge: `Look at ${edgeStr} and the highlighted Shingoki diamond — use diagonal opposite (white) or 3-to-1 corner (dark) Inside/Outside shading.`,
     };
   },
   printLegend(puzzles, icon) {
@@ -1010,13 +1010,13 @@ export const shingokiVariant = {
       {
         id: 'shingoki-white',
         cardId: 'help-card-shingoki-white',
-        icon: icon('<circle cx="8" cy="8" r="5.5" fill="#fff" stroke="#111" stroke-width="1.5"/><text x="8" y="8.4" font-size="7.5" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="central">3</text>'),
+        icon: icon('<polygon points="8,1.2 14.8,8 8,14.8 1.2,8" fill="#fff" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/><text x="8" y="8.4" font-size="7" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="central">3</text>'),
         text: 'Go straight; number = straight segment length',
       },
       {
         id: 'shingoki-black',
         cardId: 'help-card-shingoki-black',
-        icon: icon('<circle cx="8" cy="8" r="5.5" fill="#111"/><text x="8" y="8.4" font-size="7.5" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central">5</text>'),
+        icon: icon('<polygon points="8,1.2 14.8,8 8,14.8 1.2,8" fill="#111" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/><text x="8" y="8.4" font-size="7" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central">5</text>'),
         text: 'Turn 90°; number = sum of both arms',
       },
     ];
@@ -1072,38 +1072,43 @@ export const shingokiVariant = {
   renderLayer: 'overlay',
   renderBoard(P, { S, vx, vy, states, show }) {
     let g = '';
-    const r = S * 0.285;
+    const r = S * 0.365;
     for (let k = 0; k < P.shingoki.length; k++) {
       const cl = P.shingoki[k];
       const cx = vx(cl.c), cy = vy(cl.r);
-      const fs = (S * (cl.n >= 10 ? 0.30 : 0.36)).toFixed(1);
+      const fs = (S * (cl.n >= 10 ? 0.27 : 0.33)).toFixed(1);
       const kind = cl.t === 'W' ? 'w' : 'b';
       const st = states[k] === 'bad' && show.has(`sh${k}`) ? ' bad' : (states[k] === 'done' ? ' done' : '');
-      g += `<circle class="shingoki-${kind}${st}" cx="${cx}" cy="${cy}" r="${r}"/>`;
+      const pts = `${cx},${cy - r} ${cx + r},${cy} ${cx},${cy + r} ${cx - r},${cy}`;
+      g += `<polygon class="shingoki-${kind}${st}" points="${pts}"/>`;
       g += `<text class="shingoki-text-${kind}${st}" x="${cx}" y="${cy}" font-size="${fs}">${cl.n}</text>`;
     }
     return g;
   },
   renderPrint(P, { INK }) {
     let g = '';
+    const r = 0.37;
     for (const cl of P.shingoki) {
-      const fs = cl.n >= 10 ? 0.34 : 0.40;
+      const fs = cl.n >= 10 ? 0.30 : 0.36;
       const fill = cl.t === 'W' ? '#fff' : INK;
       const textFill = cl.t === 'W' ? INK : '#fff';
-      g += `<circle class="shingoki-circle" cx="${cl.c}" cy="${cl.r}" r="0.295" fill="${fill}" stroke="${INK}" stroke-width="0.065"/>`;
+      const pts = `${cl.c},${(cl.r - r).toFixed(3)} ${(cl.c + r).toFixed(3)},${cl.r} ${cl.c},${(cl.r + r).toFixed(3)} ${(cl.c - r).toFixed(3)},${cl.r}`;
+      g += `<polygon class="shingoki-circle" points="${pts}" fill="${fill}" stroke="${INK}" stroke-width="0.065" stroke-linejoin="round"/>`;
       g += `<text class="shingoki-text" x="${cl.c}" y="${cl.r}" font-size="${fs}" font-weight="700" fill="${textFill}" text-anchor="middle" dominant-baseline="central">${cl.n}</text>`;
     }
     return g;
   },
   renderDoc(P, { S, vx, vy }) {
     let g = '';
-    const r = S * 0.285;
+    const r = S * 0.365;
     for (const cl of P.shingoki) {
       const cx = vx(cl.c), cy = vy(cl.r);
-      const fs = (S * (cl.n >= 10 ? 0.30 : 0.36)).toFixed(1);
-      const fill = cl.t === 'W' ? '#ffffff' : '#111827';
-      const textFill = cl.t === 'W' ? '#0f172a' : '#ffffff';
-      g += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" stroke="#1e293b" stroke-width="2"/>`;
+      const fs = (S * (cl.n >= 10 ? 0.27 : 0.33)).toFixed(1);
+      const fill = cl.t === 'W' ? '#fdf4ff' : '#4a145c';
+      const stroke = cl.t === 'W' ? '#6b21a8' : '#4a145c';
+      const textFill = cl.t === 'W' ? '#581c87' : '#ffffff';
+      const pts = `${cx},${cy - r} ${cx + r},${cy} ${cx},${cy + r} ${cx - r},${cy}`;
+      g += `<polygon points="${pts}" fill="${fill}" stroke="${stroke}" stroke-width="2" stroke-linejoin="round"/>`;
       g += `<text x="${cx}" y="${cy}" font-size="${fs}" font-weight="700" fill="${textFill}" text-anchor="middle" dominant-baseline="central" font-family="system-ui,sans-serif">${cl.n}</text>`;
     }
     return g;
