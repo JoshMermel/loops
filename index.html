@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Loops</title>
-  <meta name="description" content="Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Geradeweg, Shingoki, Balance Loop, Simple Loop, Labs, and hybrid loop logic puzzles in your browser: 108,800+ verified unique puzzles graded by human solving rules, hints that explain the logic, and printable booklets.">
+  <meta name="description" content="Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Geradeweg, Shingoki, Balance Loop, Simple Loop, Labs, and hybrid loop logic puzzles in your browser: 108,900+ verified unique puzzles graded by human solving rules, hints that explain the logic, and printable booklets.">
   <meta name="theme-color" content="#1976d2">
   <meta property="og:title" content="Loops — Single-Loop Logic Puzzles">
-  <meta property="og:description" content="108,800+ verified unique loop logic puzzles in your browser — Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Geradeweg, Shingoki, Balance Loop, Simple Loop, Hybrids, and Labs — with hints that explain the logic, Auto-Shade, dark mode, and printable booklets.">
+  <meta property="og:description" content="108,900+ verified unique loop logic puzzles in your browser — Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Geradeweg, Shingoki, Balance Loop, Simple Loop, Hybrids, and Labs — with hints that explain the logic, Auto-Shade, dark mode, and printable booklets.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://joshmermelstein.com/loops/">
   <meta property="og:image" content="https://joshmermelstein.com/loops/og-image.png">
@@ -740,6 +740,38 @@
                   <path class="hr-line-bad" d="M23 22H45V44H67V22H89V66H23Z"/>
                 </svg>
                 <figcaption class="bad-text">✕ 3 turns in room (needs 2)</figcaption>
+              </figure>
+            </div>
+          </div>
+          <div class="help-rule-card help-rule-card--wide" id="help-card-moonsun" hidden>
+            <div class="help-rule-title">Moon or Sun rooms</div>
+            <p class="help-rule-desc">Thick borders divide the grid into rooms. Enter and exit <b>every room exactly once</b>. Inside each room, visit <b>all Moons (and no Suns)</b> or <b>all Suns (and no Moons)</b>, strictly <b>alternating</b> Moon rooms and Sun rooms along the loop.</p>
+            <div class="help-diagrams">
+              <figure class="help-fig">
+                <svg viewBox="0 0 112 88" aria-label="Valid Moon or Sun loop alternating Moon and Sun rooms">
+                  <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
+                  <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
+                  <path class="region-borders" d="M12 11H100V77H12ZM56 11V77"/>
+                  <path class="hr-line" d="M23 22H89V66H23Z"/>
+                  <path class="moonsun-moon" d="M24.6 16.4A5.8 5.8 0 1 0 24.6 27.6A4.5 4.5 0 1 1 24.6 16.4Z"/>
+                  <circle class="moonsun-sun" cx="45" cy="44" r="5.6"/>
+                  <circle class="moonsun-sun" cx="89" cy="22" r="5.6"/>
+                  <path class="moonsun-moon" d="M68.6 38.4A5.8 5.8 0 1 0 68.6 49.6A4.5 4.5 0 1 1 68.6 38.4Z"/>
+                </svg>
+                <figcaption class="ok-text">✓ Moon room ↔ Sun room</figcaption>
+              </figure>
+              <figure class="help-fig">
+                <svg viewBox="0 0 112 88" aria-label="Invalid Moon or Sun loop visiting both Moon and Sun in one room">
+                  <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
+                  <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
+                  <path class="region-borders" d="M12 11H100V77H12ZM56 11V77"/>
+                  <path class="region-bad" d="M15 14H53V74H15Z"/>
+                  <path class="hr-line-bad" d="M23 22H45V44H89V66H23Z"/>
+                  <path class="moonsun-moon bad" d="M24.6 16.4A5.8 5.8 0 1 0 24.6 27.6A4.5 4.5 0 1 1 24.6 16.4Z"/>
+                  <circle class="moonsun-sun bad" cx="45" cy="44" r="5.6"/>
+                  <circle class="moonsun-sun" cx="89" cy="66" r="5.6"/>
+                </svg>
+                <figcaption class="bad-text">✕ Visits both Moon &amp; Sun</figcaption>
               </figure>
             </div>
           </div>

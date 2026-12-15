@@ -49,6 +49,9 @@ import {
 import {
   compileDetour, propagateDetourClue, firstUnsatisfiedDetourOnClose,
 } from './variants/detour.js';
+import {
+  compileMoonSun, propagateMoonSun, firstUnsatisfiedMoonSunOnClose, MS_MOON, MS_SUN,
+} from './variants/moonsun.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 
 import {
@@ -300,6 +303,7 @@ export function compile(p) {
   compileBalance(compiled, p);
   compileRegionVisits(compiled, p);
   compileDetour(compiled, p);
+  compileMoonSun(compiled, p);
   if (compiled.hasMyopia) {
     let e1 = null;
     for (let k = 0; k < compiled.myopia.length; k++) {
@@ -378,6 +382,16 @@ export function initialState(P) {
     }
     if (P.hasBalance) {
       for (let k = 0; k < P.balance.length; k++) cell[P.balance[k].cell] = LOOP;
+    }
+    if (P.hasMoonSun && !P.moonsunImpossible) {
+      for (let rid = 0; rid < P.moonsunRooms.length; rid++) {
+        const rm = P.moonsunRooms[rid];
+        if (rm.fixedMode === MS_MOON) {
+          for (let i = 0; i < rm.moons.length; i++) cell[rm.moons[i]] = LOOP;
+        } else if (rm.fixedMode === MS_SUN) {
+          for (let i = 0; i < rm.suns.length; i++) cell[rm.suns[i]] = LOOP;
+        }
+      }
     }
   }
   const e = new Int8Array(P.numEdges);
@@ -745,6 +759,8 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
   };
   const hasDetour = Boolean(P.hasDetour);
   if (hasDetour && P.detourImpossible) return false;
+  const hasMoonSun = Boolean(P.hasMoonSun);
+  if (hasMoonSun && P.moonsunImpossible) return false;
   const dtByReg = P.detourIdxByReg;
   const dtLen = hasDetour ? P.detour.length : 0;
   if (hasDetour) ensureDtScratch(dtLen);
@@ -969,7 +985,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
     if (hasDetour) for (let di = 0; di < dtLen; di++) pushDt(di);
   }
 
-  let lastSlChanges = -1, lastMlChanges = -1, lastKrChanges = -1, lastIoChanges = -1, lastCwParityChanges = -1;
+  let lastSlChanges = -1, lastMlChanges = -1, lastKrChanges = -1, lastIoChanges = -1, lastCwParityChanges = -1, lastMsChanges = -1;
   while (ok) {
     // Inner local fixed-point worklist (Steps 1-4): only revisits cells/clues/faces/midloop/castle/corral/myopia/geradeweg/shingoki clues whose neighborhood changed.
     while (ok && (cHead !== cTail || kHead !== kTail || fHead !== fTail || mHead !== mTail || cwHead !== cwTail || krHead !== krTail || myoHead !== myoTail || gwHead !== gwTail || shHead !== shTail || blHead !== blTail || rvHead !== rvTail || dtHead !== dtTail)) {
@@ -1270,6 +1286,12 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       }
       if (changes > before) continue;
     }
+    if (hasMoonSun && !st.cycle && changes !== lastMsChanges) {
+      lastMsChanges = changes;
+      const beforeMs = changes;
+      if (!propagateMoonSun(P, st, setEdgeOk, setCellOk)) { ok = false; break; }
+      if (changes > beforeMs) continue;
+    }
     if (!needLoopCheck) break;
     needLoopCheck = false;
 
@@ -1328,6 +1350,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
                 if (!forbid && hasBalance) forbid = firstUnsatisfiedBalanceOnClose(P, st, ex) >= 0;
                 if (!forbid && hasRegionVisits) forbid = firstUnsatisfiedRegionVisitOnClose(P, st, ex) >= 0;
                 if (!forbid && hasDetour) forbid = firstUnsatisfiedDetourOnClose(P, st, ex) >= 0;
+                if (!forbid && hasMoonSun) forbid = firstUnsatisfiedMoonSunOnClose(P, st, ex) >= 0;
                 if (forbid) setEdge(ex, E_OFF);
               }
               break;
@@ -1371,7 +1394,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       for (let i = 0; i < N; i++) {
         if (cell[i] === UNKNOWN) setCell(i, OFF);
       }
-      if (hasSlither || hasMidloop || hasCastle || hasCorral || hasInout || hasMyopia || hasGeradeweg || hasShingoki || hasBalance || hasRegionVisits || hasDetour) {
+      if (hasSlither || hasMidloop || hasCastle || hasCorral || hasInout || hasMyopia || hasGeradeweg || hasShingoki || hasBalance || hasRegionVisits || hasDetour || hasMoonSun) {
         for (let x = 0; x < P.numEdges; x++) {
           if (edgeA[x] >= 0 && e[x] === E_UNKNOWN) setEdge(x, E_OFF);
         }
@@ -1654,6 +1677,42 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
         } else if (pri > bestPri) { bestPri = pri; bestEdge = candEdge; }
       }
       if (myTies && myTies.length) bestEdge = myTies[(rng() * myTies.length) | 0];
+      if (bestEdge >= 0) { branchEdge(st, bestEdge); return; }
+    }
+
+    // If there are no undecided LOOP vertices yet on a Moon or Sun board, branch on an undecided mixed-room
+    // symbol cell (locks the entire room's Moon vs. Sun mode), or the tightest unsatisfied room border edge.
+    if (P.hasMoonSun && !P.moonsunImpossible) {
+      let bestCell = -1, bestRoomPri = -1;
+      for (let rid = 0; rid < P.moonsunRooms.length; rid++) {
+        const rm = P.moonsunRooms[rid];
+        if (rm.fixedMode !== 0) continue;
+        const m0 = rm.moons[0];
+        if (cell[m0] !== UNKNOWN) continue;
+        const pri = rm.moons.length + rm.suns.length + (10 - Math.min(9, rm.neighbors.length));
+        if (pri > bestRoomPri) { bestRoomPri = pri; bestCell = m0; }
+      }
+      if (bestCell >= 0) {
+        const loopFirst = rng ? rng() < 0.5 : true;
+        const a = cloneState(st);
+        a.cell[bestCell] = loopFirst ? LOOP : OFF;
+        dfs(a, -1, bestCell);
+        if (solutions.length >= limit || exceeded) return;
+        st.cell[bestCell] = loopFirst ? OFF : LOOP;
+        dfs(st, -1, bestCell);
+        return;
+      }
+      let bestEdge = -1, bestUnk = 1e9;
+      for (let rid = 0; rid < P.moonsunRooms.length; rid++) {
+        const rm = P.moonsunRooms[rid];
+        let onB = 0, unkB = 0, firstUnk = -1;
+        for (let i = 0; i < rm.borderEdges.length; i++) {
+          const x = rm.borderEdges[i];
+          if (e[x] === E_ON) onB++;
+          else if (e[x] === E_UNKNOWN) { unkB++; if (firstUnk < 0) firstUnk = x; }
+        }
+        if (onB < 2 && unkB > 0 && unkB < bestUnk) { bestUnk = unkB; bestEdge = firstUnk; }
+      }
       if (bestEdge >= 0) { branchEdge(st, bestEdge); return; }
     }
 

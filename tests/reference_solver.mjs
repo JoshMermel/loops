@@ -17,7 +17,7 @@ function isTurn(a, b, c, cols) {
  * Enumerates every undirected simple cycle on the grid and checks all active clue rules directly on the cycle's vertices.
  */
 export function referenceCount(p) {
-  const { rows, cols, clues = [], slither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], balance = [], regions = null, regionVisits = [], detour = [], fullBoard = false, givens = [], voids = [] } = p;
+  const { rows, cols, clues = [], slither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], balance = [], regions = null, regionVisits = [], detour = [], moonsun = [], fullBoard = false, givens = [], voids = [] } = p;
   const N = rows * cols;
   const voidSet = new Set([...voids.map((v) => v.r * cols + v.c), ...castle.map((cw) => cw.r * cols + cw.c)]);
   const activeCount = N - voidSet.size;
@@ -229,6 +229,55 @@ export function referenceCount(p) {
           }
         }
         if (turns !== dt.n) return false;
+      }
+    }
+    // Check Moon or Sun independently directly on the enumerated cycle:
+    //   1. Every room must be entered and exited exactly once (so room sequence along cycle has R distinct rooms).
+    //   2. Every room must visit ALL of its moons & NO suns (M) OR ALL of its suns & NO moons (S) — never neither.
+    //   3. Consecutive rooms along the cycle strictly alternate M <-> S.
+    if (moonsun.length > 0) {
+      if (!regions || regions.length !== N) return false;
+      const roomIds = new Set();
+      for (let i = 0; i < N; i++) if (!voidSet.has(i) && regions[i] >= 0) roomIds.add(regions[i]);
+      const R = roomIds.size;
+      if (R < 2 || (R & 1) === 1) return false;
+
+      // Collect ordered rooms visited along the cycle (each contiguous run of same region = 1 entry)
+      let startIdx = -1;
+      for (let k = 0; k < L; k++) {
+        if (regions[path[k]] !== regions[path[(k - 1 + L) % L]]) { startIdx = k; break; }
+      }
+      if (startIdx < 0) return false; // cycle stays inside a single room
+      const visitSeq = [];
+      for (let step = 0; step < L; step++) {
+        const rCur = regions[path[(startIdx + step) % L]];
+        if (!visitSeq.length || visitSeq[visitSeq.length - 1] !== rCur) visitSeq.push(rCur);
+      }
+      if (visitSeq.length !== R) return false;
+      if (new Set(visitSeq).size !== R) return false;
+
+      const byRoom = new Map();
+      for (const rid of roomIds) byRoom.set(rid, { moons: [], suns: [] });
+      for (const ms of moonsun) {
+        const u = ms.r * cols + ms.c;
+        const rid = regions[u];
+        const bucket = byRoom.get(rid);
+        if (!bucket) return false;
+        if (ms.t === 'M') bucket.moons.push(u);
+        else bucket.suns.push(u);
+      }
+      const modeOf = new Map();
+      for (const [rid, b] of byRoom) {
+        const mVis = b.moons.filter((u) => visited[u]).length;
+        const sVis = b.suns.filter((u) => visited[u]).length;
+        const isM = b.moons.length > 0 && mVis === b.moons.length && sVis === 0;
+        const isS = b.suns.length > 0 && sVis === b.suns.length && mVis === 0;
+        if (isM) modeOf.set(rid, 'M');
+        else if (isS) modeOf.set(rid, 'S');
+        else return false;
+      }
+      for (let i = 0; i < visitSeq.length; i++) {
+        if (modeOf.get(visitSeq[i]) === modeOf.get(visitSeq[(i + 1) % visitSeq.length])) return false;
       }
     }
     // Check Castle Wall arrow counts & point-in-polygon W/B parity completely independently (ray-casting!)

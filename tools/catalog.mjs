@@ -264,6 +264,10 @@ export const MANIFEST_META = {
           icon: '↪️',
           blurb: 'Visit every dot in one single loop; each corner number counts the exact number of 90° turns the loop makes inside that region.',
         },
+        'Moon or Sun': {
+          icon: '🌗',
+          blurb: 'Enter and exit every room once, visiting all Moons (no Suns) or all Suns (no Moons) per room and alternating Moon and Sun rooms along the loop.',
+        },
         Uchisoto: {
           icon: '◐',
           blurb: 'Created by Naoki Inaba — visit every dot in one single loop while keeping every IN room inside the loop and every OUT room outside.',
@@ -1369,6 +1373,35 @@ addMultiTierBook({
   pools: [{ group: 'labs-detour', pool: 'detour_8x8', cols: 8, rows: 8, style: 'detour', needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 12000 }],
   expertPlusPools: [{ group: 'labs-detour', pool: 'detour_8x8', cols: 8, rows: 8, style: 'detour', tier: 'Expert+', totalTier: 12, budgetSec: 120, perPuzzleMs: 15000 }],
   bonusPools: [{ group: 'labs-detour', pool: 'detour_12x12', cols: 12, rows: 12, style: 'detour', total: 12, budgetSec: 180, perPuzzleMs: 25000 }],
+});
+
+BOOK_RECIPES.push({
+  id: 'moonsun-intro',
+  name: 'Moon or Sun intro',
+  label: '🌱 Intro (6×6–6×7)',
+  group: 'Labs',
+  sub: 'Moon or Sun',
+  glob: 'intro_moonsun_6x6,intro_moonsun_6x7',
+  limit: 100,
+  onlyTier: 'Beginner',
+  balanceGroups: true,
+  blurb: 'Small 6×6 and 6×7 Beginner Moon or Sun warm-ups, easiest first.',
+});
+POOL_JOBS.push(
+  makePoolJob({ group: 'labs-moonsun', pool: 'intro_moonsun_6x6', cols: 6, rows: 6, style: 'moonsun', tier: 'Beginner', total: 55, budgetSec: 60, perPuzzleMs: 6000 }),
+  makePoolJob({ group: 'labs-moonsun', pool: 'intro_moonsun_6x7', cols: 7, rows: 6, style: 'moonsun', tier: 'Beginner', total: 55, budgetSec: 60, perPuzzleMs: 8000 }),
+);
+
+addMultiTierBook({
+  id: 'moonsun-8x8',
+  name: 'Moon or Sun (8×8)',
+  label: '🌗 Moon or Sun (8×8)',
+  group: 'Labs',
+  sub: 'Moon or Sun',
+  tiers: '4,8,8,4',
+  stratifyMix: true,
+  blurb: '24 Moon or Sun puzzles across Beginner through Expert — enter every room once, alternating all Moons and all Suns.',
+  pools: [{ group: 'labs-moonsun', pool: 'moonsun_8x8', cols: 8, rows: 8, style: 'moonsun', needs: [6, 12, 12, 6], budgetSec: 180, perPuzzleMs: 12000 }],
 });
 
 BOOK_RECIPES.push({

@@ -422,6 +422,16 @@ svg [hidden] { display: none; }
 :is(#board, .help-fig) .circle-black.bad { fill: var(--clue-bad); stroke: var(--clue-bad); }
 :is(#board, .help-fig) .midloop-dot { fill: var(--midloop-fill); stroke: var(--midloop-stroke); stroke-width: 2; pointer-events: none; }
 :is(#board, .help-fig) .midloop-dot.bad { fill: var(--clue-bad); stroke: var(--midloop-stroke); }
+:is(#board, .help-fig) .moonsun-sun { fill: #fef3c7; stroke: #b45309; stroke-width: 2.2; pointer-events: none; }
+:is(#board, .help-fig) .moonsun-moon { fill: #1e293b; stroke: #0f172a; stroke-width: 1.2; stroke-linejoin: round; pointer-events: none; }
+:is(#board, .help-fig) .moonsun-sun.bad { fill: #fde8e8; stroke: var(--clue-bad); stroke-width: 2.6; }
+:is(#board, .help-fig) .moonsun-moon.bad { fill: var(--clue-bad); stroke: var(--clue-bad); }
+:root[data-theme="dark"] :is(#board, .help-fig) .moonsun-sun { fill: #fef08a; stroke: #f59e0b; }
+:root[data-theme="dark"] :is(#board, .help-fig) .moonsun-moon { fill: #93c5fd; stroke: #60a5fa; }
+:root[data-theme="dark"] :is(#board, .help-fig) .moonsun-sun.bad { fill: #4a151b; stroke: var(--clue-bad); }
+:root[data-theme="dark"] :is(#board, .help-fig) .moonsun-moon.bad { fill: var(--clue-bad); stroke: var(--clue-bad); }
+#board :is(.moonsun-sun, .moonsun-moon).done,
+#board.solved :is(.moonsun-sun, .moonsun-moon) { opacity: 0.45; }
 :is(#board, .help-fig) .castle-tile-W { fill: #ffffff; stroke: #222222; stroke-width: 2.2; pointer-events: none; }
 :is(#board, .help-fig) .castle-tile-B { fill: #1f2429; stroke: #1f2429; stroke-width: 2.2; pointer-events: none; }
 :is(#board, .help-fig) .castle-tile-G { fill: #c4cbd3; stroke: #4b5563; stroke-width: 2; pointer-events: none; }
@@ -1001,6 +1011,10 @@ svg [hidden] { display: none; }
 :root #print-root .print-rule-card .help-fig .region-bad { fill: rgba(0, 0, 0, 0.08); stroke: #555; stroke-width: 2.4; stroke-dasharray: 4 3; stroke-linejoin: round; }
 :root #print-root .print-rule-card .help-fig .detour-num { fill: #111; stroke: #fff; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
 :root #print-root .print-rule-card .help-fig .detour-num.bad { fill: #555; stroke: #fff; }
+:root #print-root .print-rule-card .help-fig .moonsun-sun { fill: #fff; stroke: #111; stroke-width: 1.8; }
+:root #print-root .print-rule-card .help-fig .moonsun-moon { fill: #111; stroke: #111; stroke-width: 1; }
+:root #print-root .print-rule-card .help-fig .moonsun-sun.bad { fill: #fff; stroke: #555; stroke-dasharray: 3 2; }
+:root #print-root .print-rule-card .help-fig .moonsun-moon.bad { fill: #555; stroke: #555; }
 :root #print-root .print-rule-card .help-fig .hr-num { fill: #111; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
 :root #print-root .print-rule-card .help-fig .hr-num.bad { fill: #555; }
 #print-root .print-rules-legend { display: flex; flex-wrap: wrap; gap: 1.2mm 4mm; align-items: center; margin-top: 1.4mm; }

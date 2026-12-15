@@ -55,6 +55,10 @@ import {
   firstUnsatisfiedDetour, firstUnsatisfiedDetourOnClose, isDetourEdge,
   findEasyDetourStep, findMediumDetourStep, detourContradiction,
 } from './variants/detour.js';
+import {
+  firstUnsatisfiedMoonSun, firstUnsatisfiedMoonSunOnClose, isMoonSunEdge,
+  findEasyMoonSunStep, findMediumMoonSunStep, moonsunContradiction, syncMoonSunBookkeeping,
+} from './variants/moonsun.js';
 
 // Explicit per-variant fast path (mirrors js/logic.js propagate()) to avoid virtual dispatch in lookahead.
 export const isFrontierEdge = (P, st, x) => (
@@ -69,6 +73,7 @@ export const isFrontierEdge = (P, st, x) => (
   || isBalanceEdge(P, x)
   || isRegionVisitEdge(P, x)
   || isDetourEdge(P, x)
+  || isMoonSunEdge(P, x)
 );
 
 export const MEDIUM_MAX = 28; // Medium ends at 28 (zero lookahead in Beginner/Medium)
@@ -87,6 +92,7 @@ export const MEDIUM_INNER_RULES = new Set([
   'balanceNoPartner', 'balanceMustTurn', 'balanceArmCap', 'balanceSharedExit', 'balanceMinSpan', 'balancePlacements',
   'regionBorderFloor', 'regionMaxSpan', 'regionNoEarlyExit', 'regionBorderCouple',
   'detourEdgeCount', 'detourTurnParity',
+  'moonsunNeighborMode', 'moonsunBorderFloor', 'moonsunForcedNeighbor', 'moonsunSharedBorderPivot', 'moonsunSymbolUnreachable', 'moonsunRoomSubCycle', 'moonsunInnerAvoidClose',
 ]);
 
 /** True when an area/topological contradiction is compact & easy for a human to spot (Hard with an atomic/channel hypothetical). */
@@ -590,6 +596,12 @@ export function easyContradiction(P, st, scope = null) {
     if (dtc) return dtc;
   }
 
+  // 3n. Moon or Sun contradiction
+  if (P.hasMoonSun) {
+    const msc = moonsunContradiction(P, st);
+    if (msc) return msc;
+  }
+
   // 4. Early closed loop (or 2 cycles) — skip when no E_ON edge was added in the hypothesis
   if (scope) {
     if (!scope.checkCycle) return null;
@@ -724,6 +736,13 @@ export function easyContradiction(P, st, scope = null) {
         return dtc || { kind: 'earlyClose', dtIdx: badDt };
       }
     }
+    if (P.hasMoonSun) {
+      const badMs = firstUnsatisfiedMoonSun(P, e);
+      if (badMs >= 0) {
+        const msc = moonsunContradiction(P, st);
+        return msc || { kind: 'earlyClose', msRegId: badMs };
+      }
+    }
   }
   return null;
 }
@@ -814,6 +833,7 @@ function runBookkeeping(P, st, seedCells = null, onTouch = null) {
   }
   // Ensure bkInQ is clean if we broke early
   while (head < tail) bkInQ[bkQueue[head++]] = 0;
+  if (ok && P.hasMoonSun) syncMoonSunBookkeeping(P, st);
   return ok;
 }
 
@@ -896,6 +916,10 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
   }
   if (P.hasDetour) {
     const emitted = findEasyDetourStep(P, st, tryEmit);
+    if (emitted) return emitted;
+  }
+  if (P.hasMoonSun) {
+    const emitted = findEasyMoonSunStep(P, st, tryEmit);
     if (emitted) return emitted;
   }
 
@@ -1134,6 +1158,10 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
       const emitted = findMediumDetourStep(P, st, tryEmit);
       if (emitted) return emitted;
     }
+    if (P.hasMoonSun) {
+      const emitted = findMediumMoonSunStep(P, st, tryEmit);
+      if (emitted) return emitted;
+    }
   }
 
   // 8. noEarlyClose (skip when no E_ON / LOOP cell has been added in this hypothesis)
@@ -1188,7 +1216,8 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
     const blIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0) ? -1 : firstUnsatisfiedBalanceOnClose(P, st, x);
     const rvIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0) ? -1 : firstUnsatisfiedRegionVisitOnClose(P, st, x);
     const dtIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0) ? -1 : firstUnsatisfiedDetourOnClose(P, st, x);
-    if (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0) {
+    const msRegId = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0) ? -1 : firstUnsatisfiedMoonSunOnClose(P, st, x);
+    if (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || msRegId >= 0) {
       const info = slFace >= 0 ? { edge: x, a, b, slitherFace: slFace }
         : midIdx >= 0 ? { edge: x, a, b, midIdx }
         : castleIdx >= 0 ? { edge: x, a, b, castleIdx }
@@ -1200,6 +1229,7 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
         : blIdx >= 0 ? { edge: x, a, b, blIdx }
         : rvIdx >= 0 ? { edge: x, a, b, rvIdx }
         : dtIdx >= 0 ? { edge: x, a, b, dtIdx }
+        : msRegId >= 0 ? { edge: x, a, b, msRegId }
         : { edge: x, a, b };
       const step = tryEmit('noEarlyClose', [['e', x, E_OFF]], info);
       if (step) return step;
@@ -1637,6 +1667,9 @@ function candidateEdges(P, st, frontierOnly = false) {
       const cells = P.detour[k].cells;
       for (let s = 0; s < cells.length; s++) near[cells[s]] = 1;
     }
+  }
+  if (P.hasMoonSun) {
+    for (let k = 0; k < P.moonsun.length; k++) near[P.moonsun[k].cell] = 1;
   }
   const secondary = [];
   for (let x = 0; x < numEdges; x++) {

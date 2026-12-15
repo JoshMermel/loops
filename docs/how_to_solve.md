@@ -1893,6 +1893,170 @@ Every 90° turn inside a Detour region swaps horizontal and vertical directions,
 
 ---
 
+## Moon or Sun
+
+Thick borders divide the grid into rooms containing **Moons** and **Suns**. The single closed loop must enter and exit **every room exactly once**, visiting **all Moons (and no Suns)** or **all Suns (and no Moons)** inside each room, and strictly **alternating** Moon rooms and Sun rooms along the loop.
+
+### moonsunOppositeTouch
+
+*Beginner, cost 2*
+
+A Moon and Sun touching inside the same room (or two matching symbols touching across a room border) cannot connect.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### moonsunRoomLock
+
+*Beginner, cost 2*
+
+Visiting one symbol (or blocking the other) inside a Moon or Sun room locks the room to that symbol type.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### moonsunSameTypeBorder
+
+*Beginner, cost 3*
+
+Two adjacent rooms of the same symbol type (both Moon or both Sun) cannot share a border crossing.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### moonsunCrossSameSymbol
+
+*Beginner, cost 3*
+
+Crossing out of a Moon room cannot land directly on a Moon in the neighboring room (and likewise for Suns).
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### moonsunBorderCount
+
+*Beginner, cost 3*
+
+Every Moon or Sun room is entered and exited exactly once (2 border crossings).
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### moonsunTwoCrossBlock
+
+*Beginner, cost 4*
+
+Two rooms already connected by a border crossing cannot connect a second time (would close a 2-room loop).
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### moonsunAlternateCross
+
+*Beginner, cost 4*
+
+Crossing from a Moon room forces the next room to be a Sun room (and vice versa).
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### moonsunRoomStrandDone
+
+*Beginner, cost 5*
+
+Once a room’s two border crossings connect in one continuous strand, no other dots in the room can be visited.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### moonsunNeighborMode
+
+*Medium, cost 9*
+
+A room with fewer than two reachable opposite-type neighbor rooms for one mode is forced to the other mode.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### moonsunBorderFloor
+
+*Medium, cost 10*
+
+A required dot inside a room must use its internal exit so it does not force extra border crossings.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### moonsunForcedNeighbor
+
+*Medium, cost 10*
+
+A room with only two valid neighbor rooms left must connect to both (forcing single-edge crossings and alternating types).
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### moonsunSharedBorderPivot
+
+*Medium, cost 11*
+
+When a required dot needs the single crossing between two rooms, all other shared border edges between those rooms are blocked.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### moonsunSymbolUnreachable
+
+*Medium, cost 11*
+
+A Moon or Sun cut off from its room’s open border exits cannot be visited, forcing the room to the opposite type.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### moonsunRoomSubCycle
+
+*Medium, cost 12*
+
+Drawn room crossings forbid closing a premature room sub-loop or connecting two rooms of equal chain parity.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### moonsunInnerAvoidClose
+
+*Medium, cost 13*
+
+A room’s two border strands cannot join early while skipping a required Moon or Sun inside the room.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### moonsunGlobalBalance
+
+*Hard, cost 30*
+
+Half of all rooms must be Moon rooms and half Sun rooms, so reaching half of one type forces all remaining rooms to the other.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
 ## Simple Loop
 
 The loop must visit **every** active intersection dot on the grid (none may be left empty). Dark pre-filled segments and bold **✕** walls are permanent givens.

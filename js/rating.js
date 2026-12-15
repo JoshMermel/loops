@@ -20,6 +20,7 @@ import { detectSymmetries, findSymmetry } from './symmetry.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 import { hybridRulesFor } from './variants/hybrids.js';
 import { isSlitherEdge } from './variants/slitherlink.js';
+import { syncMoonSunBookkeeping } from './variants/moonsun.js';
 export { detectSymmetries, findSymmetry } from './symmetry.js';
 export { onCount, availCount, applySets, oddOpenEnds, checkerImbalance, chokepointCheck } from './topology.js';
 
@@ -1999,6 +2000,8 @@ function runFreeBookkeeping(P, st, bookkeeping = null, limit = 6) {
       inQ[i] = 0;
       processCell(i, false);
     }
+
+    if (P.hasMoonSun) syncMoonSunBookkeeping(P, st);
 
     if (maybeSolved && totalOnTwice >= 8 && isSolved(P, e)) {
       let ch = false;

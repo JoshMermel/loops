@@ -720,6 +720,10 @@
           "icon": "↪️",
           "blurb": "Visit every dot in one single loop; each corner number counts the exact number of 90° turns the loop makes inside that region."
         },
+        "Moon or Sun": {
+          "icon": "🌗",
+          "blurb": "Enter and exit every room once, visiting all Moons (no Suns) or all Suns (no Moons) per room and alternating Moon and Sun rooms along the loop."
+        },
         "Uchisoto": {
           "icon": "◐",
           "blurb": "Created by Naoki Inaba — visit every dot in one single loop while keeping every IN room inside the loop and every OUT room outside."
@@ -4348,6 +4352,26 @@
         "Hard": 200,
         "Expert": 70
       }
+    },
+    {
+      "id": "moonsun-intro",
+      "name": "Moon or Sun intro",
+      "label": "🌱 Intro (6×6–6×7)",
+      "file": "data/moonsun-intro.csv",
+      "count": 100,
+      "group": "Labs",
+      "sub": "Moon or Sun",
+      "blurb": "Small 6×6 and 6×7 Beginner Moon or Sun warm-ups, easiest first."
+    },
+    {
+      "id": "moonsun-8x8",
+      "name": "Moon or Sun (8×8)",
+      "label": "🌗 Moon or Sun (8×8)",
+      "file": "data/moonsun-8x8.csv",
+      "count": 24,
+      "group": "Labs",
+      "sub": "Moon or Sun",
+      "blurb": "24 Moon or Sun puzzles across Beginner through Expert — enter every room once, alternating all Moons and all Suns."
     },
     {
       "id": "uchisoto-intro",
