@@ -1107,8 +1107,8 @@ export function findSlitherDiag32(P, st) {
  * forcing the square's two opposite sides (both ON for 3, both OFF for 1, sum=1 for 2).
  */
 export function findSlitherStraightCorner(P, st) {
-  if (!P.hasSlither || (!P.clueCells.length && !P.hasMidloop)) return [];
-  const { cols, slither, faceEdges, midloopAtCell } = P;
+  if (!P.hasSlither || (!P.clueCells.length && !P.hasMidloop && !P.hasShingoki && !P.hasDetour)) return [];
+  const { cols, slither, faceEdges, midloopAtCell, shingokiAtCell, shingoki, hasDetour, regionOf, detourIdxByReg, detour } = P;
   const clue = st.clue || P.clue;
   const e = st.e;
   const out = [];
@@ -1119,9 +1119,15 @@ export function findSlitherStraightCorner(P, st) {
     for (let ci = 0; ci < 4; ci++) {
       const [dr, dc, fea, feb, oppA, oppB] = CORNER_SPEC[ci];
       const v = (sc.r + dr) * cols + (sc.c + dc);
-      const isW = clue[v] === WHITE;
-      const isMid = !isW && midloopAtCell && midloopAtCell[v] >= 0;
-      if (!isW && !isMid) continue;
+      let clueKind = null;
+      if (clue[v] === WHITE) clueKind = 'white';
+      else if (midloopAtCell && midloopAtCell[v] >= 0) clueKind = 'midloop';
+      else if (shingokiAtCell && shingokiAtCell[v] >= 0 && shingoki[shingokiAtCell[v]].t === 'W') clueKind = 'shingokiWhite';
+      else if (hasDetour && regionOf && regionOf[v] >= 0) {
+        const di = detourIdxByReg[regionOf[v]];
+        if (di >= 0 && detour[di].n === 0) clueKind = 'detourStraight';
+      }
+      if (!clueKind) continue;
       const ea = faceEdges[f4 + fea], eb = faceEdges[f4 + feb];
       const eoA = faceEdges[f4 + oppA], eoB = faceEdges[f4 + oppB];
       if (ea < 0 || eb < 0 || eoA < 0 || eoB < 0) continue;
@@ -1139,21 +1145,22 @@ export function findSlitherStraightCorner(P, st) {
         else if (e[eoA] === E_OFF && e[eoB] === E_UNKNOWN) sets.push(['e', eoB, E_ON]);
         else if (e[eoB] === E_OFF && e[eoA] === E_UNKNOWN) sets.push(['e', eoA, E_ON]);
       }
-      if (sets.length) out.push({ sets, info: { face: sc.f, n: sc.n, cell: v, clueKind: isW ? 'white' : 'midloop' } });
+      if (sets.length) out.push({ sets, info: { face: sc.f, n: sc.n, cell: v, clueKind } });
     }
   }
   return out;
 }
 
 /**
- * Hybrid rule: a must-visit corner (Hamilton cycle dot, Masyu circle, or Mid-loop vertex dot) of a
- * Slitherlink square needing 1 more segment (rem === 1), with both corner sides unknown and only 1
- * available outside exit, must use that outside exit (ON if unknown) and 1 of its two corner sides —
- * crossing out the square's two opposite sides.
+ * Hybrid rule: a must-visit corner (Simple Loop dot, Masyu circle, Mid-loop vertex dot,
+ * Geradeweg, Shingoki, or Balance Loop clue) of a Slitherlink square needing 1 more segment
+ * (rem === 1), with both corner sides unknown and only 1 available outside exit, must use
+ * that outside exit (ON if unknown) and 1 of its two corner sides — crossing out the
+ * square's two opposite sides.
  */
 export function findSlitherMustVisitCorner(P, st) {
-  if (!P.hasSlither || (!P.fullBoard && !P.clueCells.length && !P.hasMidloop)) return [];
-  const { cols, slither, faceEdges, ed, fullBoard, midloopAtCell } = P;
+  if (!P.hasSlither || (!P.fullBoard && !P.clueCells.length && !P.hasMidloop && !P.hasGeradeweg && !P.hasShingoki && !P.hasBalance)) return [];
+  const { cols, slither, faceEdges, ed, fullBoard, midloopAtCell, geradeAtCell, shingokiAtCell, balanceAtCell } = P;
   const clue = st.clue || P.clue;
   const e = st.e;
   const out = [];
@@ -1170,9 +1177,14 @@ export function findSlitherMustVisitCorner(P, st) {
     for (let ci = 0; ci < 4; ci++) {
       const [dr, dc, fea, feb, oppA, oppB, odA, odB] = CORNER_SPEC[ci];
       const v = (sc.r + dr) * cols + (sc.c + dc);
-      const isClue = clue[v] !== NONE;
-      const isMid = midloopAtCell && midloopAtCell[v] >= 0;
-      if (!fullBoard && !isClue && !isMid) continue;
+      let kind = null;
+      if (clue[v] !== NONE) kind = 'circle';
+      else if (midloopAtCell && midloopAtCell[v] >= 0) kind = 'midloop';
+      else if (geradeAtCell && geradeAtCell[v] >= 0) kind = 'geradeweg';
+      else if (shingokiAtCell && shingokiAtCell[v] >= 0) kind = 'shingoki';
+      else if (balanceAtCell && balanceAtCell[v] >= 0) kind = 'balance';
+      else if (fullBoard) kind = 'full';
+      if (!kind) continue;
       const ea = faceEdges[f4 + fea], eb = faceEdges[f4 + feb];
       if (ea < 0 || eb < 0 || e[ea] !== E_UNKNOWN || e[eb] !== E_UNKNOWN) continue;
       const blkA = isBlockedDir(P, st, v, odA);
@@ -1185,7 +1197,6 @@ export function findSlitherMustVisitCorner(P, st) {
       if (eoB >= 0 && e[eoB] === E_UNKNOWN) sets.push(['e', eoB, E_OFF]);
       if (openOut >= 0 && e[openOut] === E_UNKNOWN) sets.push(['e', openOut, E_ON]);
       if (sets.length) {
-        const kind = isClue ? 'circle' : isMid ? 'midloop' : 'full';
         out.push({ sets, info: { face: sc.f, n: sc.n, cell: v, kind } });
       }
     }
@@ -1203,7 +1214,7 @@ export const SLITHER_RULES = [
   { id: 'slitherCorner2', tier: 'Medium', weight: 10, find: findSlitherCorner2, label: 'a 2 at a blocked corner couples its two corner sides (both on or both off), forcing exits at its adjacent and opposite corners' },
   { id: 'slither1Exit', tier: 'Medium', weight: 10, find: findSlither1Exit, label: 'a 1 whose only two open sides meet at one corner must send exactly one outside segment from that corner' },
   { id: 'slither2DiagExit', tier: 'Medium', weight: 11, find: findSlither2DiagExit, label: 'a segment forced into one corner of a 2 forces exactly one outside segment at the diagonally opposite corner' },
-  { id: 'slitherStraightCorner', tier: 'Medium', weight: 11, hybridOnly: true, find: findSlitherStraightCorner, label: 'a white circle or Mid-loop dot on a corner of a Slitherlink square contributes exactly one of its two corner sides, forcing the opposite sides' },
+  { id: 'slitherStraightCorner', tier: 'Medium', weight: 11, hybridOnly: true, find: findSlitherStraightCorner, label: 'a forced-straight clue (white circle, Mid-loop dot, white Shingoki diamond, or straight Detour dot) on a corner of a Slitherlink square contributes exactly one of its two corner sides, forcing the opposite sides' },
   { id: 'slither1LineIn', tier: 'Medium', weight: 12, find: findSlither1LineIn, label: 'a segment forced into a corner of a 1 crosses out its two opposite sides' },
   { id: 'slitherMustVisitCorner', tier: 'Medium', weight: 12, hybridOnly: true, find: findSlitherMustVisitCorner, label: 'a must-visit corner of a Slitherlink square needing one more segment with only one outside exit forces that exit on and crosses out the square’s opposite sides' },
   { id: 'slitherDiag32', tier: 'Medium', weight: 14, find: findSlitherDiag32, label: 'a diagonal chain of 2s between two 3s forces both outer corners on' },
@@ -1236,8 +1247,13 @@ export function describeSlitherChainStep(P, s, { faceName }) {
       return `the 1 square ${fn} must send one outside segment from its remaining corner`;
     case 'slither2DiagExit':
       return `the segment entering the 2 square ${fn} transfers diagonally to its opposite corner`;
-    case 'slitherStraightCorner':
-      return `the ${info.clueKind === 'white' ? 'white circle' : 'Mid-loop dot'} on the ${info.n} square ${fn} forces its opposite sides`;
+    case 'slitherStraightCorner': {
+      const who = info.clueKind === 'white' ? 'white circle'
+        : info.clueKind === 'shingokiWhite' ? 'white Shingoki diamond'
+        : info.clueKind === 'detourStraight' ? 'straight Detour dot'
+        : 'Mid-loop dot';
+      return `the ${who} on the ${info.n} square ${fn} forces its opposite sides`;
+    }
     case 'slitherMustVisitCorner':
       return `the must-visit corner on the ${info.n} square ${fn} forces its outside exit and opposite sides`;
     case 'slitherDiag32':
@@ -1365,7 +1381,10 @@ export function explainSlitherStep(P, step, helpers) {
     }
     case 'slitherStraightCorner': {
       const cn = cellName(P, info.cell);
-      const who = info.clueKind === 'white' ? 'white circle' : 'Mid-loop dot';
+      const who = info.clueKind === 'white' ? 'white circle'
+        : info.clueKind === 'shingokiWhite' ? 'white Shingoki diamond'
+        : info.clueKind === 'detourStraight' ? 'straight Detour dot'
+        : 'Mid-loop dot';
       addFace(faces.focus, info.face);
       roles.clue.push(info.cell);
       nudgeRoles.clue.push(info.cell);
@@ -1381,7 +1400,12 @@ export function explainSlitherStep(P, step, helpers) {
     }
     case 'slitherMustVisitCorner': {
       const cn = cellName(P, info.cell);
-      const who = info.kind === 'circle' ? 'circle' : info.kind === 'midloop' ? 'Mid-loop dot' : 'dot';
+      const who = info.kind === 'circle' ? 'circle'
+        : info.kind === 'midloop' ? 'Mid-loop dot'
+        : info.kind === 'geradeweg' ? 'Geradeweg clue'
+        : info.kind === 'shingoki' ? 'Shingoki diamond'
+        : info.kind === 'balance' ? 'Balance Loop hexagon'
+        : 'dot';
       addFace(faces.focus, info.face);
       roles.focus.push(info.cell);
       nudgeRoles.focus.push(info.cell);

@@ -1298,6 +1298,96 @@ test('Area 51 hybrid rules (corralThroughSlither3, slitherBlackCorner) fire soun
   assert.deepEqual(expSG.faces.clue, [2 * 5 + 2]);
 });
 
+test('cross-family hybrid rules (slither3Gerade2, blackTurnBlock, cap1StraightBlock, straightLenMismatch, cap1MustVisitTurn) fire soundly and explain cleanly', () => {
+  // 1. slither3Gerade2: Geradeweg 2 on any corner of Slitherlink 3 cannot turn -> forces opposite 2 sides ON
+  // Exhaustive soundness check: every valid 5x5 loop with Slitherlink 3 at (1,1) & Geradeweg 2 at (1,1) uses right & bot sides.
+  const Psg2 = compile({
+    name: 'sg2', rows: 5, cols: 5, clues: [],
+    slither: [{ r: 1, c: 1, n: 3 }],
+    geradeweg: [{ r: 1, c: 1, n: 2 }],
+  });
+  const rSG2 = RULES.find((r) => r.id === 'slither3Gerade2');
+  const fsg2 = rSG2.find(Psg2, initialState(Psg2));
+  assert.ok(fsg2.length > 0, 'slither3Gerade2 should fire');
+  const f4 = (1 * 4 + 1) * 4;
+  const rightE = Psg2.faceEdges[f4 + 1], botE = Psg2.faceEdges[f4 + 2];
+  assert.ok(fsg2[0].sets.some(([k, x, v]) => k === 'e' && x === rightE && v === E_ON));
+  assert.ok(fsg2[0].sets.some(([k, x, v]) => k === 'e' && x === botE && v === E_ON));
+  const solsSG2 = solve(Psg2, { limit: 20 }).solutions;
+  assert.ok(solsSG2.length > 0);
+  for (const s of solsSG2) {
+    assert.equal(s.e[rightE], E_ON, 'every valid loop must draw right side of 3');
+    assert.equal(s.e[botE], E_ON, 'every valid loop must draw bottom side of 3');
+  }
+  const expSG2 = explainStep(Psg2, { rule: 'slither3Gerade2', info: fsg2[0].info, sets: fsg2[0].sets });
+  assert.ok(expSG2.text.includes('Geradeweg 2') && expSG2.text.includes('Slitherlink 3'));
+
+  // 2. blackTurnBlock: Black Masyu at (2,2) next to Dark Shingoki 3 at (2,3) cannot go right -> goes left 2 cells
+  const Pbt = compile({
+    name: 'bt1', rows: 5, cols: 5,
+    clues: [{ r: 2, c: 2, t: 'B' }],
+    shingoki: [{ r: 2, c: 3, t: 'B', n: 3 }],
+  });
+  const rBT = RULES.find((r) => r.id === 'blackTurnBlock');
+  const fbt = rBT.find(Pbt, initialState(Pbt));
+  assert.ok(fbt.length > 0, 'blackTurnBlock should fire');
+  const eRight = Pbt.ed[(2 * 5 + 2) * 4 + 1];
+  const eLeft1 = Pbt.ed[(2 * 5 + 2) * 4 + 3], eLeft2 = Pbt.ed2[(2 * 5 + 2) * 4 + 3];
+  assert.ok(fbt[0].sets.some(([k, x, v]) => k === 'e' && x === eRight && v === E_OFF));
+  assert.ok(fbt[0].sets.some(([k, x, v]) => k === 'e' && x === eLeft1 && v === E_ON));
+  assert.ok(fbt[0].sets.some(([k, x, v]) => k === 'e' && x === eLeft2 && v === E_ON));
+  const expBT = explainStep(Pbt, { rule: 'blackTurnBlock', info: fbt[0].info, sets: fbt[0].sets });
+  assert.ok(expBT.text.includes('dark Shingoki 3'));
+
+  // 3. cap1StraightBlock: White Balance Loop 2 at (2,2) next to White Masyu at (2,3) -> edge between them OFF
+  const Pcs = compile({
+    name: 'csb1', rows: 5, cols: 5,
+    clues: [{ r: 2, c: 3, t: 'W' }],
+    balance: [{ r: 2, c: 2, t: 'W', n: 2 }],
+  });
+  const rCSB = RULES.find((r) => r.id === 'cap1StraightBlock');
+  const fcsb = rCSB.find(Pcs, initialState(Pcs));
+  assert.ok(fcsb.some((f) => f.sets.some(([k, x, v]) => k === 'e' && x === Pcs.ed[(2 * 5 + 2) * 4 + 1] && v === E_OFF)));
+  const expCSB = explainStep(Pcs, { rule: 'cap1StraightBlock', info: fcsb[0].info, sets: fcsb[0].sets });
+  assert.ok(expCSB.text.includes('white Balance Loop 2') && expCSB.text.includes('white circle'));
+
+  // 4. straightLenMismatch: Geradeweg 3 at (2,2) next to White Shingoki 2 at (2,3) -> edge OFF
+  const Pslm = compile({
+    name: 'slm1', rows: 5, cols: 5, clues: [],
+    geradeweg: [{ r: 2, c: 2, n: 3 }],
+    shingoki: [{ r: 2, c: 3, t: 'W', n: 2 }],
+  });
+  const rSLM = RULES.find((r) => r.id === 'straightLenMismatch');
+  const fslm = rSLM.find(Pslm, initialState(Pslm));
+  assert.ok(fslm.some((f) => f.sets.some(([k, x, v]) => k === 'e' && x === Pslm.ed[(2 * 5 + 2) * 4 + 1] && v === E_OFF)));
+  const expSLM = explainStep(Pslm, { rule: 'straightLenMismatch', info: fslm[0].info, sets: fslm[0].sets });
+  assert.ok(expSLM.text.includes('Geradeweg 3') && expSLM.text.includes('white Shingoki 2'));
+
+  // 5. cap1MustVisitTurn: Simple Loop border dot (0,2) next to Geradeweg 1 at (0,3) -> vertical edge (0,2)-(1,2) ON
+  const Pcmv = compile({
+    name: 'cmv1', rows: 4, cols: 5, clues: [], fullBoard: true,
+    geradeweg: [{ r: 0, c: 3, n: 1 }],
+  });
+  const rCMV = RULES.find((r) => r.id === 'cap1MustVisitTurn');
+  const fcmv = rCMV.find(Pcmv, initialState(Pcmv));
+  const eDown = Pcmv.ed[(0 * 5 + 2) * 4 + 2];
+  assert.ok(fcmv.some((f) => f.sets.some(([k, x, v]) => k === 'e' && x === eDown && v === E_ON)));
+  const expCMV = explainStep(Pcmv, { rule: 'cap1MustVisitTurn', info: fcmv[0].info, sets: fcmv[0].sets });
+  assert.ok(expCMV.text.includes('Geradeweg 1'));
+
+  // 6. Generalized slitherStraightCorner with White Shingoki diamond on corner of Slitherlink 3
+  const Psws = compile({
+    name: 'sws1', rows: 5, cols: 5, clues: [],
+    slither: [{ r: 1, c: 1, n: 3 }],
+    shingoki: [{ r: 1, c: 1, t: 'W', n: 2 }],
+  });
+  const rSSC = RULES.find((r) => r.id === 'slitherStraightCorner');
+  const fsws = rSSC.find(Psws, initialState(Psws));
+  assert.ok(fsws.length > 0, 'slitherStraightCorner must fire for white Shingoki diamond');
+  const expSWS = explainStep(Psws, { rule: 'slitherStraightCorner', info: fsws[0].info, sets: fsws[0].sets });
+  assert.ok(expSWS.text.includes('white Shingoki diamond'));
+});
+
 test('grayCommonEdge fires when both White and Black force an edge on a gray circle', () => {
   // Gray circle on top-border (0, 2) of 5x5 grid with (0, 1)-(0, 2) crossed out?
   // No: if (0, 1)-(0, 2) is OFF, White is impossible horizontally (can only go... wait: White on top border MUST go horizontally!

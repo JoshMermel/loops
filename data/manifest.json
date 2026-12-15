@@ -3777,8 +3777,8 @@
       "blurb": "Geradeweg straight-length squares paired with Masyu circles — every puzzle requires both.",
       "tiers": {
         "Beginner": 50,
-        "Medium": 200,
-        "Hard": 200,
+        "Medium": 223,
+        "Hard": 177,
         "Expert": 50
       }
     },
@@ -3801,8 +3801,8 @@
       "blurb": "Geradeweg straight-length squares paired with numbered Slitherlink cells — every puzzle requires both.",
       "tiers": {
         "Beginner": 50,
-        "Medium": 200,
-        "Hard": 200,
+        "Medium": 209,
+        "Hard": 191,
         "Expert": 50
       }
     },
@@ -3897,8 +3897,8 @@
       "blurb": "Geradeweg straight-length squares on a Simple Loop that visits every single dot.",
       "tiers": {
         "Beginner": 50,
-        "Medium": 200,
-        "Hard": 200,
+        "Medium": 216,
+        "Hard": 184,
         "Expert": 50
       }
     },
@@ -3921,8 +3921,8 @@
       "blurb": "Shingoki straight/turn diamonds paired with Masyu circles — every puzzle requires both.",
       "tiers": {
         "Beginner": 50,
-        "Medium": 200,
-        "Hard": 200,
+        "Medium": 227,
+        "Hard": 173,
         "Expert": 50
       }
     },
@@ -3945,8 +3945,8 @@
       "blurb": "Shingoki straight/turn diamonds paired with numbered Slitherlink cells — every puzzle requires both.",
       "tiers": {
         "Beginner": 50,
-        "Medium": 200,
-        "Hard": 200,
+        "Medium": 213,
+        "Hard": 187,
         "Expert": 50
       }
     },
@@ -4041,8 +4041,8 @@
       "blurb": "Shingoki straight/turn diamonds on a Simple Loop that visits every single dot.",
       "tiers": {
         "Beginner": 50,
-        "Medium": 200,
-        "Hard": 200,
+        "Medium": 218,
+        "Hard": 182,
         "Expert": 50
       }
     },
@@ -4065,8 +4065,8 @@
       "blurb": "Geradeweg straight-length squares paired with Shingoki arm-sum diamonds — every puzzle requires both.",
       "tiers": {
         "Beginner": 50,
-        "Medium": 200,
-        "Hard": 200,
+        "Medium": 212,
+        "Hard": 188,
         "Expert": 50
       }
     },
@@ -4089,8 +4089,8 @@
       "blurb": "Balance Loop equal/unequal-arm hexagons paired with Masyu circles — every puzzle requires both.",
       "tiers": {
         "Beginner": 50,
-        "Medium": 200,
-        "Hard": 200,
+        "Medium": 218,
+        "Hard": 182,
         "Expert": 50
       }
     },
@@ -4113,8 +4113,8 @@
       "blurb": "Balance Loop hexagons paired with numbered Slitherlink cells — every puzzle requires both.",
       "tiers": {
         "Beginner": 50,
-        "Medium": 200,
-        "Hard": 200,
+        "Medium": 208,
+        "Hard": 192,
         "Expert": 50
       }
     },
@@ -4209,8 +4209,8 @@
       "blurb": "Balance Loop hexagons on a Simple Loop that visits every single dot.",
       "tiers": {
         "Beginner": 50,
-        "Medium": 200,
-        "Hard": 200,
+        "Medium": 234,
+        "Hard": 166,
         "Expert": 50
       }
     },
@@ -4233,8 +4233,8 @@
       "blurb": "Geradeweg straight-length squares paired with Balance Loop hexagons — every puzzle requires both.",
       "tiers": {
         "Beginner": 50,
-        "Medium": 200,
-        "Hard": 200,
+        "Medium": 203,
+        "Hard": 197,
         "Expert": 50
       }
     },
@@ -4257,8 +4257,8 @@
       "blurb": "Shingoki straight/turn diamonds paired with Balance Loop hexagons — every puzzle requires both.",
       "tiers": {
         "Beginner": 50,
-        "Medium": 200,
-        "Hard": 200,
+        "Medium": 205,
+        "Hard": 195,
         "Expert": 50
       }
     },

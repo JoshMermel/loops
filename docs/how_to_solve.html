@@ -147,7 +147,7 @@
         <a class="family-card" href="#variant-detour"><div class="family-card-head"><b>↪️ Detour</b><span class="card-count">4 rules</span></div><span class="card-desc">The grid is partitioned into rooms by thick region borders, and the single closed loop must visit every dot (Simple Loop). A corner number in a region tells the exact number of 90° turns the loop makes at dots inside that region (unnumbered regions can have any number of turns).</span></a>
         <a class="family-card" href="#variant-full"><div class="family-card-head"><b>🔁 Simple Loop</b><span class="card-count">2 rules</span></div><span class="card-desc">The loop must visit every active intersection dot on the grid (none may be left empty). Dark pre-filled segments and bold ✕ walls are permanent givens.</span></a>
         <a class="family-card" href="#variant-gray"><div class="family-card-head"><b>🔘 Gray circles</b></div><span class="card-desc">Masyu circles whose color (white or black) is hidden — deduce which each one is as you solve.</span></a>
-        <a class="family-card" href="#variant-swiss"><div class="family-card-head"><b>🧀 Swiss cheese &amp; Hybrids</b><span class="card-count">6 rules</span></div><span class="card-desc">Cutout holes (each entirely Inside or Outside) and two-ruleset hybrids that genuinely require both.</span></a>
+        <a class="family-card" href="#variant-swiss"><div class="family-card-head"><b>🧀 Swiss cheese &amp; Hybrids</b><span class="card-count">11 rules</span></div><span class="card-desc">Cutout holes (each entirely Inside or Outside) and two-ruleset hybrids that genuinely require both.</span></a>
       </div>
     </section>
 
@@ -1451,10 +1451,31 @@
       <h3 class="sub-heading" id="hybrids">🔀 Hybrids</h3>
       <p>In <b>Hybrids</b> books, two clue families (Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Myopia, and Simple Loop in pairs) share one single closed loop, and every puzzle is verified to genuinely require both rule sets. Inside/Outside shading, Castle Wall rays, Corral sightlines, Myopia arrows, and Mid-loop constraints automatically combine across clue families, and the Hint button also knows these dedicated cross-family deductions (with <code>corralThroughSlither3</code> and <code>slitherBlackCorner</code> inspired by <a href="https://krazydad.com/area51/" target="_blank" rel="noopener">KrazyDad’s Area 51</a>, originally designed by David Millar):</p>
       
+    <section class="rule-card" id="blackTurnBlock">
+      <h3><code>blackTurnBlock</code></h3>
+      <div class="rule-meta">Medium, cost 9</div>
+      <p>A black Masyu circle cannot extend into an orthogonally adjacent forced-turn clue (dark Shingoki, Geradeweg 1, or turning Detour), so it extends two cells the opposite way.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="cap1StraightBlock">
+      <h3><code>cap1StraightBlock</code></h3>
+      <div class="rule-meta">Medium, cost 10</div>
+      <p>A length-1-arm clue (Geradeweg 1, Shingoki 2, or white Balance Loop 2) cannot connect to an adjacent forced-straight clue (white circle, white Shingoki, Mid-loop dot, or straight Detour).</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="straightLenMismatch">
+      <h3><code>straightLenMismatch</code></h3>
+      <div class="rule-meta">Medium, cost 10</div>
+      <p>Two adjacent clues requiring conflicting straight-segment lengths or parities (e.g. white Shingoki n ≠ Geradeweg k, dark Shingoki 2 next to Geradeweg ≥ 2, or Mid-loop dot next to an odd straight clue) cannot connect.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
     <section class="rule-card" id="slitherStraightCorner">
       <h3><code>slitherStraightCorner</code></h3>
       <div class="rule-meta">Medium, cost 11</div>
-      <p>A white circle or Mid-loop dot on a corner of a Slitherlink square contributes exactly one of its two corner sides, forcing the opposite sides.</p>
+      <p>A forced-straight clue (white circle, Mid-loop dot, white Shingoki diamond, or straight Detour dot) on a corner of a Slitherlink square contributes exactly one of its two corner sides, forcing the opposite sides.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=41"><img src="images/slitherStraightCorner.svg" alt="slitherStraightCorner hint example" loading="lazy"></a>
       <p class="caption">ARMORY-41 (8×8, after 10 earlier hints). Click the picture to open this puzzle in the app.</p>
       <blockquote>Hint says: "Because the loop passes straight through the white circle at B2, it uses exactly one of the 1 square's two sides at B2 — using up the 1 square's single segment so both opposite sides are off: cross out B1–C1 and C1–C2."</blockquote>
@@ -1464,6 +1485,13 @@
       <h3><code>slither3GrayWhite</code></h3>
       <div class="rule-meta">Medium, cost 11</div>
       <p>A gray Masyu circle on a corner of a Slitherlink 3 can never be black, so it must be white.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="slither3Gerade2">
+      <h3><code>slither3Gerade2</code></h3>
+      <div class="rule-meta">Medium, cost 11</div>
+      <p>A Geradeweg clue (n ≥ 2) on a corner of a Slitherlink 3 cannot turn 90°, so it must go straight and force the 3’s two opposite sides drawn.</p>
       <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
     </section>
 
@@ -1487,6 +1515,13 @@
       <h3><code>slitherBlackCorner</code></h3>
       <div class="rule-meta">Medium, cost 12</div>
       <p>A black Masyu circle on a corner of a Slitherlink 2 cannot use a side whose far perpendicular edge of the 2 is already drawn.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="cap1MustVisitTurn">
+      <h3><code>cap1MustVisitTurn</code></h3>
+      <div class="rule-meta">Medium, cost 12</div>
+      <p>A must-visit dot next to a length-1-arm clue (Geradeweg 1, Shingoki 2, or white Balance Loop 2) with one blocked perpendicular side must draw the other perpendicular segment, or it would go straight into the length-1 clue.</p>
       <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
     </section>
 

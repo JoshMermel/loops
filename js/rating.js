@@ -767,8 +767,9 @@ function findBlackWhiteNoTurn(P, st) {
  * the dot either, stranding it with at most one exit.
  */
 function findBlackMustVisitReach(P, st) {
-  if (!P.fullBoard && !P.hasMidloop) return [];
-  const { ed, nb, fullBoard, midloopAtCell } = P;
+  if (!P.fullBoard && !P.hasMidloop && !P.hasGeradeweg && !P.hasShingoki && !P.hasBalance) return [];
+  const { ed, nb, fullBoard, midloopAtCell, geradeAtCell, shingokiAtCell, balanceAtCell } = P;
+  const clue = st.clue || P.clue;
   const e = st.e;
   const out = [];
   for (const b of blacksOf(P, st)) {
@@ -777,8 +778,14 @@ function findBlackMustVisitReach(P, st) {
       if (eTo < 0 || e[eTo] !== E_UNKNOWN) continue;
       const j = nb[b * 4 + d];
       if (st.cell[j] === OFF) continue;
-      const isMid = midloopAtCell && midloopAtCell[j] >= 0;
-      if (!fullBoard && !isMid) continue;
+      let kind = null;
+      if (midloopAtCell && midloopAtCell[j] >= 0) kind = 'midloop';
+      else if (geradeAtCell && geradeAtCell[j] >= 0) kind = 'geradeweg';
+      else if (shingokiAtCell && shingokiAtCell[j] >= 0) kind = 'shingoki';
+      else if (balanceAtCell && balanceAtCell[j] >= 0) kind = 'balance';
+      else if (clue[j] === WHITE || clue[j] === GRAY) kind = 'circle';
+      else if (fullBoard) kind = 'full';
+      if (!kind) continue;
       const eOpp = ed[j * 4 + d];
       if (eOpp < 0 || e[eOpp] !== E_UNKNOWN) continue;
       const p0 = ed[j * 4 + ((d + 1) & 3)], p1 = ed[j * 4 + ((d + 3) & 3)];
@@ -786,7 +793,7 @@ function findBlackMustVisitReach(P, st) {
       const p0Off = p0 < 0 || e[p0] === E_OFF || (n0 >= 0 && st.cell[n0] === OFF);
       const p1Off = p1 < 0 || e[p1] === E_OFF || (n1 >= 0 && st.cell[n1] === OFF);
       if (p0Off !== p1Off) {
-        out.push({ sets: [['e', eOpp, E_ON]], info: { b, j, eTo, edge: eOpp, kind: isMid ? 'midloop' : 'full' } });
+        out.push({ sets: [['e', eOpp, E_ON]], info: { b, j, eTo, edge: eOpp, kind } });
       }
     }
   }

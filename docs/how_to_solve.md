@@ -1935,11 +1935,41 @@ Cutout holes cannot be entered. Every enclosed hole lies entirely **Inside** or 
 
 In **Hybrids** books, two clue families (Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Myopia, and Simple Loop in pairs) share one single closed loop, and every puzzle is verified to genuinely require both rule sets. Inside/Outside shading, Castle Wall rays, Corral sightlines, Myopia arrows, and Mid-loop constraints automatically combine across clue families, and the Hint button also knows these dedicated cross-family deductions (with `corralThroughSlither3` and `slitherBlackCorner` inspired by [KrazyDad’s Area 51](https://krazydad.com/area51/), originally designed by David Millar):
 
+#### blackTurnBlock
+
+*Medium, cost 9*
+
+A black Masyu circle cannot extend into an orthogonally adjacent forced-turn clue (dark Shingoki, Geradeweg 1, or turning Detour), so it extends two cells the opposite way.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+#### cap1StraightBlock
+
+*Medium, cost 10*
+
+A length-1-arm clue (Geradeweg 1, Shingoki 2, or white Balance Loop 2) cannot connect to an adjacent forced-straight clue (white circle, white Shingoki, Mid-loop dot, or straight Detour).
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+#### straightLenMismatch
+
+*Medium, cost 10*
+
+Two adjacent clues requiring conflicting straight-segment lengths or parities (e.g. white Shingoki n ≠ Geradeweg k, dark Shingoki 2 next to Geradeweg ≥ 2, or Mid-loop dot next to an odd straight clue) cannot connect.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
 #### slitherStraightCorner
 
 *Medium, cost 11*
 
-A white circle or Mid-loop dot on a corner of a Slitherlink square contributes exactly one of its two corner sides, forcing the opposite sides.
+A forced-straight clue (white circle, Mid-loop dot, white Shingoki diamond, or straight Detour dot) on a corner of a Slitherlink square contributes exactly one of its two corner sides, forcing the opposite sides.
 
 <a href="../index.html?book=armory&puzzle=41"><img src="images/slitherStraightCorner.svg" width="480" alt="slitherStraightCorner hint example"></a>
 
@@ -1954,6 +1984,16 @@ A white circle or Mid-loop dot on a corner of a Slitherlink square contributes e
 *Medium, cost 11*
 
 A gray Masyu circle on a corner of a Slitherlink 3 can never be black, so it must be white.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+#### slither3Gerade2
+
+*Medium, cost 11*
+
+A Geradeweg clue (n ≥ 2) on a corner of a Slitherlink 3 cannot turn 90°, so it must go straight and force the 3’s two opposite sides drawn.
 
 *No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
 
@@ -1988,6 +2028,16 @@ A Corral ray cannot pass straight through a Slitherlink 3, capping its reach and
 *Medium, cost 12*
 
 A black Masyu circle on a corner of a Slitherlink 2 cannot use a side whose far perpendicular edge of the 2 is already drawn.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+#### cap1MustVisitTurn
+
+*Medium, cost 12*
+
+A must-visit dot next to a length-1-arm clue (Geradeweg 1, Shingoki 2, or white Balance Loop 2) with one blocked perpendicular side must draw the other perpendicular segment, or it would go straight into the length-1 clue.
 
 *No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
 

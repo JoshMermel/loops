@@ -640,8 +640,11 @@ export function explainStep(P, step, st = null) {
       nudgeRoles.clue.push(info.b);
       nudgeRoles.focus.push(info.j);
       const hv = info.kind ? VARIANTS_CANONICAL.find((v) => v.id === info.kind) : null;
-      const subj = hv && hv.hintClueLabel ? `${hv.hintClueLabel} at ${cellName(P, info.j)}` : cellName(P, info.j);
-      nudge = `Look at the black circle at ${cellName(P, info.b)} and ${hv && hv.hintClueLabel ? `${hv.hintClueLabel} at ${cellName(P, info.j)}` : `its must-visit neighbor ${cellName(P, info.j)}`} — check how the loop can reach both.`;
+      const kindLbl = hv && hv.hintClueLabel
+        ? hv.hintClueLabel
+        : info.kind === 'circle' ? 'the circle' : null;
+      const subj = kindLbl ? `${kindLbl} at ${cellName(P, info.j)}` : cellName(P, info.j);
+      nudge = `Look at the black circle at ${cellName(P, info.b)} and ${kindLbl ? `${kindLbl} at ${cellName(P, info.j)}` : `its must-visit neighbor ${cellName(P, info.j)}`} — check how the loop can reach both.`;
       text = `Because ${subj} must be visited and is already blocked on one perpendicular side, crossing out ${edgeName(P, info.edge)} would also block the black circle at ${cellName(P, info.b)} from entering through ${edgeName(P, info.eTo)} — stranding ${cellName(P, info.j)}. So draw ${edgeName(P, info.edge)}.`;
       break;
     }
