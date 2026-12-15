@@ -1,11 +1,13 @@
 // Shingoki constraint module (pure logic, no DOM).
 //
-// Rules: each clue is a white (`t: 'W'`, CSV `r:c:SW<n>`) or black (`t: 'B'`, CSV `r:c:SB<n>`)
-// circle containing a positive integer `n >= 2` on a grid intersection `(r, c)`.
-// The single closed loop must visit every circle:
-//   * White circle `n`: must pass STRAIGHT through the circle; that straight segment has total length `n`.
-//   * Black circle `n`: must TURN 90° at the circle; the SUM of the two orthogonal straight arms
+// Rules: each clue is a white (`t: 'W'`, CSV `r:c:SW<n>`), dark (`t: 'B'`, CSV `r:c:SB<n>`),
+// or mystery gray (`t: 'G'`, CSV `r:c:SG<n>`) diamond containing a positive integer `n >= 2` on a grid intersection `(r, c)`.
+// The single closed loop must visit every diamond:
+//   * White diamond `n`: must pass STRAIGHT through the diamond; that straight segment has total length `n`.
+//   * Dark diamond `n`: must TURN 90° at the diamond; the SUM of the two orthogonal straight arms
 //     leaving that corner equals `n` (each arm has length >= 1).
+//   * Gray diamond `n`: secretly either white (straight) or dark (90° turn); in either case the sum of
+//     its two straight arms equals `n`.
 
 import {
   DIR_WORD, PERP_DIRS, CORNERS,
@@ -45,7 +47,7 @@ export function compileShingoki(P, raw) {
 
     for (let k = 0; k < rawSh.length; k++) {
       const { r, c, t, n } = rawSh[k];
-      if (t !== 'W' && t !== 'B') throw new Error(`bad shingoki type "${t}" at ${r},${c}`);
+      if (t !== 'W' && t !== 'B' && t !== 'G') throw new Error(`bad shingoki type "${t}" at ${r},${c}`);
       if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || r >= rows || c < 0 || c >= cols) {
         throw new Error(`shingoki clue out of bounds at ${r},${c}`);
       }
@@ -73,35 +75,38 @@ export function compileShingoki(P, raw) {
 
       // Static clue-compatibility along a leg of length `len`:
       //   - Interior vertices (`s < len`) are passed straight through by a segment of total length `segLen`
-      //     (cannot be Black; if White, its number must equal `segLen`).
+      //     (cannot be Black; if White or Gray, its number must equal `segLen`).
       //   - Endpoint vertex (`s === len`) turns 90° with incoming arm length `segLen`
-      //     (cannot be White; if Black, its sum must satisfy `other.n > segLen`).
-      const cellOk = (u, s, len) => {
+      //     (cannot be White; if Black or Gray, its sum must satisfy `other.n > segLen`).
+      const makeCellOk = (isStraightPl) => (u, s, len) => {
         const k2 = shingokiAtCell[u];
         if (k2 < 0) return true;
         const other = shingoki[k2];
-        const segLen = t === 'W' ? n : len;
-        if (s < len) return other.t === 'W' && other.n === segLen;
-        return other.t === 'B' && other.n > segLen;
+        const segLen = isStraightPl ? n : len;
+        if (s < len) return other.t !== 'B' && other.n === segLen;
+        return other.t !== 'W' && other.n > segLen;
       };
+      const cellOkStraight = makeCellOk(true);
+      const cellOkTurn = makeCellOk(false);
 
       const placements = [];
-      if (t === 'W') {
+      if (t === 'W' || t === 'G') {
         for (let a = 1; a < n; a++) {
-          const plV = buildTwoArmPlacement(P, rayE, rayV, 'V', 0, a, 2, n - a, cellOk);
+          const plV = buildTwoArmPlacement(P, rayE, rayV, 'V', 0, a, 2, n - a, cellOkStraight);
           if (plV) placements.push(plV);
         }
         for (let a = 1; a < n; a++) {
-          const plH = buildTwoArmPlacement(P, rayE, rayV, 'H', 1, a, 3, n - a, cellOk);
+          const plH = buildTwoArmPlacement(P, rayE, rayV, 'H', 1, a, 3, n - a, cellOkStraight);
           if (plH) placements.push(plH);
         }
-      } else {
+      }
+      if (t === 'B' || t === 'G') {
         for (let ci = 0; ci < 4; ci++) {
           const [d1, d2] = CORNERS[ci];
           const max1 = Math.min(n - 1, rayE[d1].length);
           const min1 = Math.max(1, n - rayE[d2].length);
           for (let a = min1; a <= max1; a++) {
-            const plC = buildTwoArmPlacement(P, rayE, rayV, 'C', d1, a, d2, n - a, cellOk);
+            const plC = buildTwoArmPlacement(P, rayE, rayV, 'C', d1, a, d2, n - a, cellOkTurn);
             if (plC) placements.push(plC);
           }
         }
@@ -134,7 +139,7 @@ export function serializeShingoki(p, parts) {
 
 /** Parse a Shingoki CSV token `(r, c, tag, acc)`. Returns true if matched. */
 export function parseShingokiToken(r, c, tag, acc) {
-  if (tag.length < 3 || tag[0] !== 'S' || (tag[1] !== 'W' && tag[1] !== 'B')) return false;
+  if (tag.length < 3 || tag[0] !== 'S' || (tag[1] !== 'W' && tag[1] !== 'B' && tag[1] !== 'G')) return false;
   const n = Number(tag.slice(2));
   if (!Number.isInteger(n) || n < 2) return false;
   acc.shingoki.push({ r, c, t: tag[1], n });
@@ -194,7 +199,8 @@ function isSingleShingokiSatisfied(P, e, sh) {
   }
   if (cnt !== 2) return false;
   const isStraight = (d1 ^ 2) === d2;
-  if (sh.t === 'W' ? !isStraight : isStraight) return false;
+  if (sh.t === 'W' && !isStraight) return false;
+  if (sh.t === 'B' && isStraight) return false;
   const l1 = drawnArmLen(ed, nb, e, sh.cell, d1);
   const l2 = drawnArmLen(ed, nb, e, sh.cell, d2);
   return (l1 + l2) === sh.n;
@@ -257,7 +263,8 @@ export function shingokiStates(P, marks) {
     }
     if (cnt !== 2) return '';
     const isStraight = (d1 ^ 2) === d2;
-    if (sh.t === 'W' ? !isStraight : isStraight) return '';
+    if (sh.t === 'W' && !isStraight) return '';
+    if (sh.t === 'B' && isStraight) return '';
     const l1 = drawnArmLen(ed, nb, e, sh.cell, d1);
     const l2 = drawnArmLen(ed, nb, e, sh.cell, d2);
     if (l1 + l2 === sh.n
@@ -311,7 +318,7 @@ export function autoXShingoki(P, w, add) {
           if (l2 < sh.rayE[d2].length) add(sh.rayE[d2][l2]);
         }
       }
-    } else {
+    } else if (sh.t === 'B') {
       for (let i = 0; i < onDirs.length; i++) {
         const d = onDirs[i];
         const opp = ed[c4 + (d ^ 2)];
@@ -319,6 +326,22 @@ export function autoXShingoki(P, w, add) {
         if (sh.n === 2 && sh.rayE[d].length > 1) add(sh.rayE[d][1]);
       }
       if (onDirs.length === 2 && (onDirs[0] ^ 2) !== onDirs[1]) {
+        const [d1, d2] = onDirs;
+        const l1 = drawnArmLen(ed, nb, w, sh.cell, d1);
+        const l2 = drawnArmLen(ed, nb, w, sh.cell, d2);
+        if (l1 + l2 === sh.n) {
+          if (l1 < sh.rayE[d1].length) add(sh.rayE[d1][l1]);
+          if (l2 < sh.rayE[d2].length) add(sh.rayE[d2][l2]);
+        }
+      }
+    } else {
+      if (sh.n === 2) {
+        for (let i = 0; i < onDirs.length; i++) {
+          const d = onDirs[i];
+          if (sh.rayE[d].length > 1) add(sh.rayE[d][1]);
+        }
+      }
+      if (onDirs.length === 2) {
         const [d1, d2] = onDirs;
         const l1 = drawnArmLen(ed, nb, w, sh.cell, d1);
         const l2 = drawnArmLen(ed, nb, w, sh.cell, d2);
@@ -358,7 +381,7 @@ function directArmReach(P, st, sh, d) {
       const k2 = shingokiAtCell[prev];
       if (k2 >= 0) {
         const other = shingoki[k2];
-        if (other.t === 'B' || (sh.t === 'W' && other.n !== sh.n)) break;
+        if (other.t === 'B' || (sh.t === 'W' && other.n !== sh.n) || (sh.t === 'G' && other.n > sh.n)) break;
       }
     }
     reach = s + 1;
@@ -610,12 +633,104 @@ export function findShingokiBlackSpan(P, st) {
   return out;
 }
 
+/**
+ * Beginner: Gray Shingoki diamond `n` (either straight or 90° turn, arm sum `n`):
+ *   - For Gray `2` (always 1+1), any drawn exit immediately caps after 1 segment.
+ *   - With 1 or 2 drawn exits, pins direct-reach minimum extensions (when the best remaining second arm
+ *     reaches < n - 1) and caps drawn arms once they hit `n` (or `n - 1` on a single arm).
+ */
+export function findShingokiGraySpan(P, st) {
+  if (!P.hasShingoki) return [];
+  const { ed, nb, shingoki } = P;
+  const e = st.e;
+  const out = [];
+  for (let k = 0; k < shingoki.length; k++) {
+    const sh = shingoki[k];
+    if (sh.t !== 'G') continue;
+    const c4 = sh.cell * 4;
+    let d1 = -1, d2 = -1, cntOn = 0;
+    for (let d = 0; d < 4; d++) {
+      const x = ed[c4 + d];
+      if (x >= 0 && e[x] === E_ON) {
+        if (cntOn === 0) d1 = d;
+        else if (cntOn === 1) d2 = d;
+        cntOn++;
+      }
+    }
+    if (cntOn !== 1 && cntOn !== 2) continue;
+
+    const sets = [];
+    const pushUnique = (x, val) => {
+      if (x < 0 || e[x] !== E_UNKNOWN) return;
+      for (let i = 0; i < sets.length; i++) if (sets[i][1] === x) return;
+      sets.push(['e', x, val]);
+    };
+
+    let reason = 'cap';
+    let boundDir = -1, boundMax = 0, extDir = -1, extMin = 0;
+
+    if (sh.n === 2) {
+      if (sh.rayE[d1].length > 1 && e[sh.rayE[d1][1]] !== E_ON) pushUnique(sh.rayE[d1][1], E_OFF);
+      if (cntOn === 2 && sh.rayE[d2].length > 1 && e[sh.rayE[d2][1]] !== E_ON) pushUnique(sh.rayE[d2][1], E_OFF);
+      if (sets.length) {
+        out.push({ sets, info: { shIdx: k, cell: sh.cell, n: sh.n, d1, d2, reason: 'twoCap', boundDir, boundMax, extDir, extMin } });
+      }
+      continue;
+    }
+
+    const r1 = directArmReach(P, st, sh, d1);
+    let r2 = 0;
+    if (cntOn === 2) {
+      r2 = directArmReach(P, st, sh, d2);
+    } else {
+      for (let d = 0; d < 4; d++) {
+        if (d === d1 || ed[c4 + d] < 0) continue;
+        const rd = directArmReach(P, st, sh, d);
+        if (rd > r2) r2 = rd;
+      }
+    }
+    if (r1 + r2 < sh.n) continue;
+
+    const l1 = drawnArmLen(ed, nb, e, sh.cell, d1);
+    const l2 = cntOn === 2 ? drawnArmLen(ed, nb, e, sh.cell, d2) : 0;
+    const minL1 = Math.max(1, sh.n - r2);
+    const minL2 = cntOn === 2 ? Math.max(1, sh.n - r1) : 0;
+
+    for (let s = 0; s < minL1; s++) {
+      const before = sets.length;
+      pushUnique(sh.rayE[d1][s], E_ON);
+      if (sets.length > before) { reason = 'reach'; boundDir = d2; boundMax = r2; extDir = d1; extMin = minL1; }
+    }
+    if (cntOn === 2) {
+      for (let s = 0; s < minL2; s++) {
+        const before = sets.length;
+        pushUnique(sh.rayE[d2][s], E_ON);
+        if (sets.length > before && reason !== 'reach') { reason = 'reach'; boundDir = d1; boundMax = r1; extDir = d2; extMin = minL2; }
+      }
+      if (l1 >= 1 && l2 >= 1 && l1 + l2 === sh.n) {
+        if (l1 < sh.rayE[d1].length) pushUnique(sh.rayE[d1][l1], E_OFF);
+        if (l2 < sh.rayE[d2].length) pushUnique(sh.rayE[d2][l2], E_OFF);
+      } else {
+        if (l1 === sh.n - 1 && l1 < sh.rayE[d1].length) pushUnique(sh.rayE[d1][l1], E_OFF);
+        if (l2 === sh.n - 1 && l2 < sh.rayE[d2].length) pushUnique(sh.rayE[d2][l2], E_OFF);
+      }
+    } else if (l1 === sh.n - 1 && l1 < sh.rayE[d1].length) {
+      pushUnique(sh.rayE[d1][l1], E_OFF);
+    }
+
+    if (sets.length) {
+      out.push({ sets, info: { shIdx: k, cell: sh.cell, n: sh.n, d1, d2, reason, boundDir, boundMax, extDir, extMin } });
+    }
+  }
+  return out;
+}
+
 function findShingokiByKind(P, st, kind) {
   if (!P.hasShingoki) return [];
   const out = [];
   for (let k = 0; k < P.shingoki.length; k++) {
     const sh = P.shingoki[k];
-    const { count, hasH, hasV, sets } = intersectTwoArmClue(P, st, sh);
+    const { count, hasH, hasV, hasC, sets } = intersectTwoArmClue(P, st, sh);
     if (count === 0 || !sets.length) continue;
     const emit = preferRayCaps(sh, sets);
     const mv = classifyTwoArmMoves(P, st, sh, emit);
@@ -625,6 +740,22 @@ function findShingokiByKind(P, st, kind) {
         const badReach = hasV ? (b.dirReach[1] + b.dirReach[3]) : (b.dirReach[0] + b.dirReach[2]);
         out.push({ sets: emit, info: { shIdx: k, cell: sh.cell, t: sh.t, n: sh.n, axis: hasV ? 'v' : 'h', badReach, count } });
       }
+    } else if (kind === 'grayMustTurn') {
+      if (sh.t === 'G' && !hasH && !hasV && hasC && mv.cntOn < 2 && (mv.incOnDirs.length > 0 || mv.incOffDirs.length > 0)) {
+        const b = summarizeTwoArmBounds(P, st, sh);
+        const maxH = (b.dirReach[1] >= 1 && b.dirReach[3] >= 1) ? (b.dirReach[1] + b.dirReach[3]) : 0;
+        const maxV = (b.dirReach[0] >= 1 && b.dirReach[2] >= 1) ? (b.dirReach[0] + b.dirReach[2]) : 0;
+        out.push({ sets: emit, info: { shIdx: k, cell: sh.cell, t: sh.t, n: sh.n, maxH, maxV, count } });
+      }
+    } else if (kind === 'grayMustStraight') {
+      if (sh.t === 'G' && !hasC && (hasH || hasV) && mv.cntOn < 2 && (mv.incOnDirs.length > 0 || mv.incOffDirs.length > 0)) {
+        const b = summarizeTwoArmBounds(P, st, sh);
+        const maxV1 = Math.max(b.dirReach[0], b.dirReach[2]);
+        const maxH1 = Math.max(b.dirReach[1], b.dirReach[3]);
+        const bestTurn = (maxV1 >= 1 && maxH1 >= 1) ? (maxV1 + maxH1) : 0;
+        const axis = hasV && !hasH ? 'v' : hasH && !hasV ? 'h' : 'either';
+        out.push({ sets: emit, info: { shIdx: k, cell: sh.cell, t: sh.t, n: sh.n, axis, bestTurn, maxV1, maxH1, count } });
+      }
     } else if (kind === 'blackExitBlock') {
       if (sh.t === 'B' && mv.incOffDirs.length > 0) {
         const b = summarizeTwoArmBounds(P, st, sh);
@@ -632,6 +763,14 @@ function findShingokiByKind(P, st, kind) {
         const [p0, p1] = PERP_DIRS[d0];
         const perpMax = Math.max(b.dirReach[p0], b.dirReach[p1]);
         out.push({ sets: emit, info: { shIdx: k, cell: sh.cell, t: sh.t, n: sh.n, blockedDirs: mv.incOffDirs, dirMax: b.dirReach[d0], perpMax, count } });
+      }
+    } else if (kind === 'grayExitBlock') {
+      if (sh.t === 'G' && mv.incOffDirs.length > 0) {
+        const b = summarizeTwoArmBounds(P, st, sh);
+        const d0 = mv.incOffDirs[0];
+        let otherMax = 0;
+        for (let d = 0; d < 4; d++) if (d !== d0 && b.dirReach[d] > otherMax) otherMax = b.dirReach[d];
+        out.push({ sets: emit, info: { shIdx: k, cell: sh.cell, t: sh.t, n: sh.n, blockedDirs: mv.incOffDirs, dirMax: b.dirReach[d0], otherMax, count } });
       }
     } else if (kind === 'overshootCap') {
       if (mv.incOnDirs.length === 0 && mv.incOffDirs.length === 0 && mv.rayOffDirs.length > 0 && mv.rayOnDirs.length === 0) {
@@ -647,6 +786,28 @@ function findShingokiByKind(P, st, kind) {
         const otherMax = d0 >= 0 ? Math.max(b.maxLen[PERP_DIRS[d0][0]], b.maxLen[PERP_DIRS[d0][1]]) : 0;
         out.push({ sets: emit, info: { shIdx: k, cell: sh.cell, t: sh.t, n: sh.n, dirs: mv.rayOnDirs, armMin, otherMax, count } });
       }
+    } else if (kind === 'grayReach') {
+      if (sh.t === 'G' && mv.incOffDirs.length === 0 && (mv.rayOnDirs.length > 0 || mv.incOnDirs.length > 0 || mv.hasMidStraight)) {
+        const b = summarizeTwoArmBounds(P, st, sh);
+        const d0 = mv.rayOnDirs.length ? mv.rayOnDirs[0] : (mv.incOnDirs.length ? mv.incOnDirs[0] : -1);
+        const armMin = d0 >= 0 ? b.minLen[d0] : 0;
+        let otherMax = 0;
+        for (let d = 0; d < 4; d++) if (d !== d0 && b.maxLen[d] > otherMax) otherMax = b.maxLen[d];
+        let withoutDirMax = 0;
+        if (d0 >= 0 && mv.incOnDirs.length > 0) {
+          const rem = [];
+          for (let d = 0; d < 4; d++) if (d !== d0) rem.push(b.dirReach[d]);
+          rem.sort((a, c) => c - a);
+          withoutDirMax = (rem[0] >= 1 && rem[1] >= 1) ? (rem[0] + rem[1]) : 0;
+        }
+        out.push({
+          sets: emit,
+          info: {
+            shIdx: k, cell: sh.cell, t: sh.t, n: sh.n,
+            dirs: mv.rayOnDirs, incDirs: mv.incOnDirs, armMin, otherMax, withoutDirMax, count,
+          },
+        });
+      }
     } else {
       out.push({ sets: emit, info: { shIdx: k, cell: sh.cell, t: sh.t, n: sh.n, count } });
     }
@@ -657,14 +818,26 @@ function findShingokiByKind(P, st, kind) {
 /** Medium (weight 8): a white Shingoki circle cannot fit length n on one axis, forcing the other straight axis. */
 export function findShingokiWhiteAxisFit(P, st) { return findShingokiByKind(P, st, 'whiteAxisFit'); }
 
+/** Medium (weight 9): a gray Shingoki diamond cannot fit length n straight on either axis, forcing a 90° turn. */
+export function findShingokiGrayMustTurn(P, st) { return findShingokiByKind(P, st, 'grayMustTurn'); }
+
+/** Medium (weight 9): a gray Shingoki diamond cannot reach sum n by turning 90°, forcing a straight run. */
+export function findShingokiGrayMustStraight(P, st) { return findShingokiByKind(P, st, 'grayMustStraight'); }
+
 /** Medium (weight 10): leaving a black Shingoki circle in a direction cannot pair with any perpendicular arm to sum to n. */
 export function findShingokiBlackExitBlock(P, st) { return findShingokiByKind(P, st, 'blackExitBlock'); }
+
+/** Medium (weight 10): leaving a gray Shingoki diamond in a direction cannot pair with any other arm to sum to n. */
+export function findShingokiGrayExitBlock(P, st) { return findShingokiByKind(P, st, 'grayExitBlock'); }
 
 /** Medium (weight 11): extending an arm would overshoot n or leave no valid 90° turn at its end. */
 export function findShingokiOvershootCap(P, st) { return findShingokiByKind(P, st, 'overshootCap'); }
 
 /** Medium (weight 12): bounded perpendicular reach on a black Shingoki circle forces extending the active arm. */
 export function findShingokiBlackReach(P, st) { return findShingokiByKind(P, st, 'blackReach'); }
+
+/** Medium (weight 12): bounded reach on a gray Shingoki diamond forces a required exit or arm extension. */
+export function findShingokiGrayReach(P, st) { return findShingokiByKind(P, st, 'grayReach'); }
 
 /** Medium (weight 14): fallback when all remaining valid layouts of one Shingoki circle agree on a forced edge. */
 export function findShingokiPlacements(P, st) { return findShingokiByKind(P, st, 'fallback'); }
@@ -687,6 +860,10 @@ export function findEasyShingokiStep(P, st, tryEmit) {
     const step = tryEmit('shingokiBlackSpan', h.sets, h.info);
     if (step) return step;
   }
+  for (const h of findShingokiGraySpan(P, st)) {
+    const step = tryEmit('shingokiGraySpan', h.sets, h.info);
+    if (step) return step;
+  }
   return null;
 }
 
@@ -694,9 +871,13 @@ export function findEasyShingokiStep(P, st, tryEmit) {
 export function findMediumShingokiStep(P, st, tryEmit) {
   for (const [id, fn] of [
     ['shingokiWhiteAxisFit', findShingokiWhiteAxisFit],
+    ['shingokiGrayMustTurn', findShingokiGrayMustTurn],
+    ['shingokiGrayMustStraight', findShingokiGrayMustStraight],
     ['shingokiBlackExitBlock', findShingokiBlackExitBlock],
+    ['shingokiGrayExitBlock', findShingokiGrayExitBlock],
     ['shingokiOvershootCap', findShingokiOvershootCap],
     ['shingokiBlackReach', findShingokiBlackReach],
+    ['shingokiGrayReach', findShingokiGrayReach],
     ['shingokiPlacements', findShingokiPlacements],
   ]) {
     for (const h of fn(P, st)) {
@@ -737,6 +918,13 @@ export const SHINGOKI_RULES = [
     label: 'a black Shingoki circle turning along known arms pins the forced extensions or caps for arm sum n',
   },
   {
+    id: 'shingokiGraySpan',
+    tier: 'Beginner',
+    weight: 5,
+    find: findShingokiGraySpan,
+    label: 'a gray Shingoki diamond with known arm(s) pins forced extensions or length-n caps (and caps a gray 2 at length 1)',
+  },
+  {
     id: 'shingokiWhiteAxisFit',
     tier: 'Medium',
     weight: 8,
@@ -744,11 +932,32 @@ export const SHINGOKI_RULES = [
     label: 'a white Shingoki circle cannot fit a valid length-n run on one axis, forcing the perpendicular axis',
   },
   {
+    id: 'shingokiGrayMustTurn',
+    tier: 'Medium',
+    weight: 9,
+    find: findShingokiGrayMustTurn,
+    label: 'a gray Shingoki diamond cannot fit a valid straight length-n run on either axis, forcing a 90° turn',
+  },
+  {
+    id: 'shingokiGrayMustStraight',
+    tier: 'Medium',
+    weight: 9,
+    find: findShingokiGrayMustStraight,
+    label: 'a gray Shingoki diamond cannot reach sum n by turning 90°, forcing it to go straight through',
+  },
+  {
     id: 'shingokiBlackExitBlock',
     tier: 'Medium',
     weight: 10,
     find: findShingokiBlackExitBlock,
     label: 'a black Shingoki circle blocks any exit that cannot pair with a perpendicular arm to sum to n',
+  },
+  {
+    id: 'shingokiGrayExitBlock',
+    tier: 'Medium',
+    weight: 10,
+    find: findShingokiGrayExitBlock,
+    label: 'a gray Shingoki diamond blocks any exit that cannot pair with another arm to sum to n',
   },
   {
     id: 'shingokiOvershootCap',
@@ -763,6 +972,13 @@ export const SHINGOKI_RULES = [
     weight: 12,
     find: findShingokiBlackReach,
     label: 'bounded perpendicular reach on a black Shingoki circle forces extending the active arm toward sum n',
+  },
+  {
+    id: 'shingokiGrayReach',
+    tier: 'Medium',
+    weight: 12,
+    find: findShingokiGrayReach,
+    label: 'bounded reach on a gray Shingoki diamond forces a required exit or active arm extension toward sum n',
   },
   {
     id: 'shingokiPlacements',
@@ -797,16 +1013,32 @@ export function describeShingokiChainStep(P, s, { cellName, edgeName, joinList }
         : `going ${DIR_WORD[info.d1]}`;
       return `black Shingoki ${info.n} ${dirPhrase} at ${loc} ${act}`;
     }
+    case 'shingokiGraySpan': {
+      const dirPhrase = info.d2 >= 0
+        ? `going ${DIR_WORD[info.d1]} and ${DIR_WORD[info.d2]}`
+        : `going ${DIR_WORD[info.d1]}`;
+      return `gray Shingoki ${info.n} ${dirPhrase} at ${loc} ${act}`;
+    }
     case 'shingokiWhiteAxisFit':
       return `white Shingoki ${info.n} at ${loc} cannot fit length ${info.n} ${info.axis === 'v' ? 'horizontally' : 'vertically'}, so it ${act}`;
+    case 'shingokiGrayMustTurn':
+      return `gray Shingoki ${info.n} at ${loc} cannot fit length ${info.n} straight, so it must turn (${act})`;
+    case 'shingokiGrayMustStraight':
+      return `gray Shingoki ${info.n} at ${loc} cannot sum to ${info.n} by turning, so it must go straight (${act})`;
     case 'shingokiBlackExitBlock':
       return `black Shingoki ${info.n} at ${loc} cannot reach sum ${info.n} going ${(info.blockedDirs || []).map((d) => DIR_WORD[d]).join(' or ')} (${act})`;
-    case 'shingokiOvershootCap':
-      return `${info.t === 'W' ? 'white' : 'black'} Shingoki ${info.n} at ${loc} would overshoot ${info.n} going ${(info.dirs || []).map((d) => DIR_WORD[d]).join(' or ')} (${act})`;
+    case 'shingokiGrayExitBlock':
+      return `gray Shingoki ${info.n} at ${loc} cannot reach sum ${info.n} going ${(info.blockedDirs || []).map((d) => DIR_WORD[d]).join(' or ')} (${act})`;
+    case 'shingokiOvershootCap': {
+      const col = info.t === 'W' ? 'white' : info.t === 'B' ? 'dark' : 'gray';
+      return `${col} Shingoki ${info.n} at ${loc} would overshoot ${info.n} going ${(info.dirs || []).map((d) => DIR_WORD[d]).join(' or ')} (${act})`;
+    }
     case 'shingokiBlackReach':
       return `black Shingoki ${info.n} at ${loc} must extend ${(info.dirs || []).map((d) => DIR_WORD[d]).join(' and ') || 'further'} to sum to ${info.n} (${act})`;
+    case 'shingokiGrayReach':
+      return `gray Shingoki ${info.n} at ${loc} must use ${(info.dirs?.length ? info.dirs : info.incDirs || []).map((d) => DIR_WORD[d]).join(' and ') || 'further'} to sum to ${info.n} (${act})`;
     case 'shingokiPlacements': {
-      const col = info.t === 'W' ? 'white' : 'black';
+      const col = info.t === 'W' ? 'white' : info.t === 'B' ? 'dark' : 'gray';
       return info.count === 1
         ? `the only remaining valid layout for ${col} Shingoki ${info.n} at ${loc} ${act}`
         : `every remaining valid layout for ${col} Shingoki ${info.n} at ${loc} ${act}`;
@@ -961,8 +1193,97 @@ export function explainShingokiStep(P, { rule, info, targets }, { cellName, desc
         text,
       };
     }
+    case 'shingokiGraySpan': {
+      if (info.reason === 'twoCap') {
+        return {
+          nudge: `Look at the gray 2 at ${loc} — both of its arms must have length 1.`,
+          text: `The gray Shingoki 2 at ${loc} must have two length-1 arms (whether straight or turning), so cap its drawn arm after 1 step: ${describeMarks(P, targets)}.`,
+        };
+      }
+      if (info.reason === 'reach' && info.extDir >= 0) {
+        const boundPhrase = info.boundDir >= 0
+          ? `going ${DIR_WORD[info.boundDir]}`
+          : 'in any other direction';
+        return {
+          nudge: `Look at the gray ${info.n} at ${loc} — check how far its other arm can reach ${boundPhrase}.`,
+          text: `The gray Shingoki ${info.n} at ${loc} can reach at most ${info.boundMax} ${boundPhrase}, so going ${DIR_WORD[info.extDir]} must reach at least ${info.extMin}: ${describeMarks(P, targets)}.`,
+        };
+      }
+      return {
+        nudge: `Look at the gray ${info.n} at ${loc} — check whether its arms already hit the length limit for ${info.n}.`,
+        text: `The gray Shingoki ${info.n} at ${loc} cannot extend further without exceeding total length ${info.n}: ${describeMarks(P, targets)}.`,
+      };
+    }
+    case 'shingokiGrayMustTurn': {
+      const why = (info.maxH < info.n && info.maxV < info.n && (info.maxH > 0 || info.maxV > 0))
+        ? `can reach at most ${info.maxH} horizontally and ${info.maxV} vertically straight (less than ${info.n})`
+        : `cannot fit a valid straight length-${info.n} segment horizontally or vertically`;
+      return {
+        nudge: `Look at the gray ${info.n} at ${loc} — check whether it can still go straight with total length ${info.n}.`,
+        text: `The gray Shingoki ${info.n} at ${loc} ${why}, so it must turn 90° (like a dark diamond): ${describeMarks(P, targets)}.`,
+      };
+    }
+    case 'shingokiGrayMustStraight': {
+      const axPhrase = info.axis === 'v' ? 'vertically' : info.axis === 'h' ? 'horizontally' : 'straight';
+      const why = info.bestTurn > 0 && info.bestTurn < info.n
+        ? `can reach at most ${info.bestTurn} by turning 90° (${info.maxV1} vertically + ${info.maxH1} horizontally, less than ${info.n})`
+        : `cannot reach sum ${info.n} by turning 90°`;
+      return {
+        nudge: `Look at the gray ${info.n} at ${loc} — check whether turning 90° can still reach total length ${info.n}.`,
+        text: `The gray Shingoki ${info.n} at ${loc} ${why}, so it must go straight ${axPhrase} (like a white diamond): ${describeMarks(P, targets)}.`,
+      };
+    }
+    case 'shingokiGrayExitBlock': {
+      const dirs = info.blockedDirs || [];
+      const badStr = dirs.map((d) => DIR_WORD[d]).join(' or ');
+      let text = null;
+      if (dirs.length === 1 && st && info.shIdx !== undefined && P.shingoki?.[info.shIdx]) {
+        const sh = P.shingoki[info.shIdx];
+        const d = dirs[0];
+        const c4 = sh.cell * 4;
+        let drawnOther = 0;
+        for (let od = 0; od < 4; od++) {
+          if (od !== d && P.ed[c4 + od] >= 0 && st.e[P.ed[c4 + od]] === E_ON) {
+            drawnOther = drawnArmLen(P.ed, P.nb, st.e, sh.cell, od);
+            break;
+          }
+        }
+        const maxArm = sh.n - Math.max(1, drawnOther);
+        const hit = sh.rayV[d][1];
+        const cont = hit >= 0 ? drawnArmLen(P.ed, P.nb, st.e, hit, d) : 0;
+        const minRun = 1 + cont;
+        if (cont > 0 && minRun > maxArm) {
+          if (roles && hit >= 0) roles.focus.push(hit);
+          const totalMin = drawnOther > 0 ? minRun + drawnOther : minRun;
+          const overPhrase = drawnOther > 0 && minRun <= sh.n
+            ? `giving total length at least ${totalMin} (over ${sh.n})`
+            : `giving a segment of length at least ${minRun} (already over ${sh.n})`;
+          text = `If the gray Shingoki ${info.n} at ${loc} went ${badStr}, it would join the drawn line at ${cellName(P, hit)}, ${overPhrase}, so ${describeMarks(P, targets)}.`;
+        } else if (info.dirMax !== undefined && info.dirMax + info.otherMax < info.n) {
+          text = `If the gray Shingoki ${info.n} at ${loc} went ${badStr}, it could reach at most ${info.dirMax} ${badStr} and ${info.otherMax} in any other direction (less than ${info.n}), so ${describeMarks(P, targets)}.`;
+        } else if (maxArm === 1) {
+          const fail = legFailureReason(P, st, sh.rayE, sh.rayV, d, 1);
+          if (fail && fail.end >= 0 && roles) roles.focus.push(fail.end);
+          if (fail && fail.why === 'endDead') {
+            text = `If the gray Shingoki ${info.n} at ${loc} went ${badStr}, it could not turn at ${cellName(P, fail.end)} without exceeding length ${info.n}, so ${describeMarks(P, targets)}.`;
+          } else if (fail && fail.why === 'endFull') {
+            text = `If the gray Shingoki ${info.n} at ${loc} went ${badStr}, it would create a 3-way branch at ${cellName(P, fail.end)}, so ${describeMarks(P, targets)}.`;
+          }
+        }
+      }
+      if (!text) {
+        const reachNote = dirs.length === 1 && info.dirMax !== undefined && info.dirMax + info.otherMax < info.n
+          ? `could reach at most ${info.dirMax} ${badStr} and ${info.otherMax} in any other direction (less than ${info.n})`
+          : `could not pair with any valid second arm to sum to ${info.n}`;
+        text = `If the gray Shingoki ${info.n} at ${loc} went ${badStr}, it ${reachNote}, so ${describeMarks(P, targets)}.`;
+      }
+      return {
+        nudge: `Look at the gray ${info.n} at ${loc} — check what happens if it goes ${badStr}.`,
+        text,
+      };
+    }
     case 'shingokiOvershootCap': {
-      const col = info.t === 'W' ? 'White' : 'Black';
+      const col = info.t === 'W' ? 'White' : info.t === 'B' ? 'Dark' : 'Gray';
       const ds = (info.dirs || []).map((d) => DIR_WORD[d]).join(' or ');
       const detail = info.dirs?.length === 1 && info.armMax > 0
         ? `can extend at most ${info.armMax} ${ds} (to keep sum ${info.n} with a valid end turn)`
@@ -983,8 +1304,29 @@ export function explainShingokiStep(P, { rule, info, targets }, { cellName, desc
         text: `At black Shingoki ${info.n} (${loc}), ${detail}: ${describeMarks(P, targets)}.`,
       };
     }
+    case 'shingokiGrayReach': {
+      if (info.incDirs?.length && !info.dirs?.length) {
+        const ds = info.incDirs.map((d) => DIR_WORD[d]).join(' and ');
+        const why = info.incDirs.length === 1 && info.withoutDirMax > 0 && info.withoutDirMax < info.n
+          ? `without going ${ds}, the remaining directions can pair to at most ${info.withoutDirMax} (less than ${info.n})`
+          : `every remaining way to sum to ${info.n} must leave ${ds}`;
+        return {
+          nudge: `Look at the gray ${info.n} at ${loc} — check whether it can sum to ${info.n} without going ${ds}.`,
+          text: `At gray Shingoki ${info.n} (${loc}), ${why}: ${describeMarks(P, targets)}.`,
+        };
+      }
+      const ds = (info.dirs || []).map((d) => DIR_WORD[d]).join(' and ');
+      const dirPhrase = ds ? `going ${ds}` : 'along its active arm';
+      const detail = info.otherMax > 0 && info.armMin > 0
+        ? `its other arm can reach at most ${info.otherMax}, so ${dirPhrase} must reach at least ${info.armMin}`
+        : `its other arm reach is bounded, so ${dirPhrase} must extend further to reach sum ${info.n}`;
+      return {
+        nudge: `Look at the gray ${info.n} at ${loc} — check how far its other arm can reach to see how far it must extend.`,
+        text: `At gray Shingoki ${info.n} (${loc}), ${detail}: ${describeMarks(P, targets)}.`,
+      };
+    }
     case 'shingokiPlacements': {
-      const col = info.t === 'W' ? 'white' : 'black';
+      const col = info.t === 'W' ? 'white' : info.t === 'B' ? 'dark' : 'gray';
       const lead = info.count === 1
         ? `Only one valid layout remains for the ${col} Shingoki ${info.n} at ${loc}, which forces`
         : `All ${info.count} remaining valid layouts for the ${col} Shingoki ${info.n} at ${loc} agree on this move`;
@@ -1007,7 +1349,24 @@ export const shingokiVariant = {
   active: (P) => Boolean(P && P.hasShingoki),
   stateKey: 'shingokiState',
   helpCardId: 'help-card-shingoki-white',
-  helpCardIds: ['help-card-shingoki-white', 'help-card-shingoki-black'],
+  helpCardIds: ['help-card-shingoki-white', 'help-card-shingoki-black', 'help-card-shingoki-gray'],
+  helpCardsFor(P) {
+    if (!P || !P.hasShingoki) {
+      return { 'help-card-shingoki-white': false, 'help-card-shingoki-black': false, 'help-card-shingoki-gray': false };
+    }
+    let hasW = false, hasB = false, hasG = false;
+    for (let k = 0; k < P.shingoki.length; k++) {
+      const t = P.shingoki[k].t;
+      if (t === 'W') hasW = true;
+      else if (t === 'B') hasB = true;
+      else if (t === 'G') hasG = true;
+    }
+    return {
+      'help-card-shingoki-white': hasW,
+      'help-card-shingoki-black': hasB,
+      'help-card-shingoki-gray': hasG,
+    };
+  },
   helpClause: 'visiting every Shingoki diamond',
   guideAnchor: '#variant-shingoki',
   hintClueLabel: 'the Shingoki diamond',
@@ -1044,7 +1403,7 @@ export const shingokiVariant = {
     for (let k = 0; k < P.shingoki.length; k++) {
       const sh = P.shingoki[k];
       if (sh.t === 'W') straight.push({ cell: sh.cell, r: sh.r, c: sh.c, reason: { kind: 'shingokiStraightDiag', cell: sh.cell } });
-      else turn.push({ cell: sh.cell, r: sh.r, c: sh.c, kind: 'shingokiBlackDiag' });
+      else if (sh.t === 'B') turn.push({ cell: sh.cell, r: sh.r, c: sh.c, kind: 'shingokiBlackDiag' });
     }
     return { straight, turn };
   },
@@ -1072,26 +1431,42 @@ export const shingokiVariant = {
     };
   },
   printLegend(puzzles, icon) {
-    if (!puzzles.some((p) => p && p.shingoki?.length)) return null;
-    return [
-      {
+    const hasW = puzzles.some((p) => p && p.shingoki?.some((s) => s.t === 'W'));
+    const hasB = puzzles.some((p) => p && p.shingoki?.some((s) => s.t === 'B'));
+    const hasG = puzzles.some((p) => p && p.shingoki?.some((s) => s.t === 'G'));
+    if (!hasW && !hasB && !hasG) return null;
+    const out = [];
+    if (hasW) {
+      out.push({
         id: 'shingoki-white',
         cardId: 'help-card-shingoki-white',
         icon: icon('<polygon points="8,1.2 14.8,8 8,14.8 1.2,8" fill="#fff" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/><text x="8" y="8.4" font-size="7" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="central">3</text>'),
         text: 'Go straight; number = straight segment length',
-      },
-      {
+      });
+    }
+    if (hasB) {
+      out.push({
         id: 'shingoki-black',
         cardId: 'help-card-shingoki-black',
         icon: icon('<polygon points="8,1.2 14.8,8 8,14.8 1.2,8" fill="#111" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/><text x="8" y="8.4" font-size="7" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central">5</text>'),
         text: 'Turn 90°; number = sum of both arms',
-      },
-    ];
+      });
+    }
+    if (hasG) {
+      out.push({
+        id: 'shingoki-gray',
+        cardId: 'help-card-shingoki-gray',
+        icon: icon('<polygon points="8,1.2 14.8,8 8,14.8 1.2,8" fill="#d4d4d4" stroke="#111" stroke-width="1.5" stroke-dasharray="2.2 1.4" stroke-linejoin="round"/><text x="8" y="8.4" font-size="7" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="central">4</text>'),
+        text: 'Straight or turn 90°; number = sum of both arms',
+      });
+    }
+    return out;
   },
   describeCloseTarget(P, info, { cellName }) {
     const sh = info.shIdx !== undefined && info.shIdx >= 0 && P.shingoki ? P.shingoki[info.shIdx] : null;
     if (!sh) return null;
-    return { label: `the ${sh.t === 'W' ? 'white' : 'black'} Shingoki ${sh.n} at ${cellName(P, sh.cell)}`, cells: [sh.cell] };
+    const col = sh.t === 'W' ? 'white' : sh.t === 'B' ? 'dark' : 'gray';
+    return { label: `the ${col} Shingoki ${sh.n} at ${cellName(P, sh.cell)}`, cells: [sh.cell] };
   },
   describeBroke(P, broke, { cellName }) {
     if (broke.kind !== 'shingoki') return null;
@@ -1099,8 +1474,9 @@ export const shingokiVariant = {
     const cell = sh ? sh.cell : broke.cell;
     const t = sh ? sh.t : broke.t;
     const n = sh ? sh.n : broke.n;
+    const col = t === 'W' ? 'white' : t === 'B' ? 'dark' : 'gray';
     return {
-      text: `the ${t === 'W' ? 'white' : 'black'} Shingoki ${n} at ${cellName(P, cell)} has no valid length-${n} layout`,
+      text: `the ${col} Shingoki ${n} at ${cellName(P, cell)} has no valid length-${n} layout`,
       cells: [cell],
       area: [],
     };
@@ -1121,7 +1497,7 @@ export const shingokiVariant = {
     const maxW = Math.max(raw.rows, raw.cols) - 1;
     const maxB = (raw.rows - 1) + (raw.cols - 1);
     for (const sh of raw.shingoki || []) {
-      if (sh.t !== 'W' && sh.t !== 'B') return `bad shingoki type "${sh.t}"`;
+      if (sh.t !== 'W' && sh.t !== 'B' && sh.t !== 'G') return `bad shingoki type "${sh.t}"`;
       if (!Number.isInteger(sh.r) || !Number.isInteger(sh.c) || sh.r < 0 || sh.r >= raw.rows || sh.c < 0 || sh.c >= raw.cols) {
         return 'shingoki clue outside the board';
       }
@@ -1144,7 +1520,7 @@ export const shingokiVariant = {
       const cl = P.shingoki[k];
       const cx = vx(cl.c), cy = vy(cl.r);
       const fs = (S * (cl.n >= 10 ? 0.27 : 0.33)).toFixed(1);
-      const kind = cl.t === 'W' ? 'w' : 'b';
+      const kind = cl.t === 'W' ? 'w' : cl.t === 'B' ? 'b' : 'g';
       const st = states[k] === 'bad' && show.has(`sh${k}`) ? ' bad' : (states[k] === 'done' ? ' done' : '');
       const pts = `${cx},${cy - r} ${cx + r},${cy} ${cx},${cy + r} ${cx - r},${cy}`;
       g += `<polygon class="shingoki-${kind}${st}" points="${pts}"/>`;
@@ -1157,10 +1533,11 @@ export const shingokiVariant = {
     const r = 0.37;
     for (const cl of P.shingoki) {
       const fs = cl.n >= 10 ? 0.30 : 0.36;
-      const fill = cl.t === 'W' ? '#fff' : INK;
-      const textFill = cl.t === 'W' ? INK : '#fff';
+      const fill = cl.t === 'W' ? '#fff' : cl.t === 'B' ? INK : '#d4d4d4';
+      const textFill = cl.t === 'B' ? '#fff' : INK;
+      const dash = cl.t === 'G' ? ' stroke-dasharray="0.16 0.11"' : '';
       const pts = `${cl.c},${(cl.r - r).toFixed(3)} ${(cl.c + r).toFixed(3)},${cl.r} ${cl.c},${(cl.r + r).toFixed(3)} ${(cl.c - r).toFixed(3)},${cl.r}`;
-      g += `<polygon class="shingoki-circle" points="${pts}" fill="${fill}" stroke="${INK}" stroke-width="0.065" stroke-linejoin="round"/>`;
+      g += `<polygon class="shingoki-circle" points="${pts}" fill="${fill}" stroke="${INK}" stroke-width="0.065"${dash} stroke-linejoin="round"/>`;
       g += `<text class="shingoki-text" x="${cl.c}" y="${cl.r}" font-size="${fs}" font-weight="700" fill="${textFill}" text-anchor="middle" dominant-baseline="central">${cl.n}</text>`;
     }
     return g;
@@ -1171,11 +1548,12 @@ export const shingokiVariant = {
     for (const cl of P.shingoki) {
       const cx = vx(cl.c), cy = vy(cl.r);
       const fs = (S * (cl.n >= 10 ? 0.27 : 0.33)).toFixed(1);
-      const fill = cl.t === 'W' ? '#fdf4ff' : '#4a145c';
-      const stroke = cl.t === 'W' ? '#6b21a8' : '#4a145c';
-      const textFill = cl.t === 'W' ? '#581c87' : '#ffffff';
+      const fill = cl.t === 'W' ? '#fdf4ff' : cl.t === 'B' ? '#4a145c' : '#d4c7de';
+      const stroke = cl.t === 'B' ? '#4a145c' : '#6b21a8';
+      const dash = cl.t === 'G' ? ' stroke-dasharray="4 2.5"' : '';
+      const textFill = cl.t === 'B' ? '#ffffff' : cl.t === 'G' ? '#3b0764' : '#581c87';
       const pts = `${cx},${cy - r} ${cx + r},${cy} ${cx},${cy + r} ${cx - r},${cy}`;
-      g += `<polygon points="${pts}" fill="${fill}" stroke="${stroke}" stroke-width="2" stroke-linejoin="round"/>`;
+      g += `<polygon points="${pts}" fill="${fill}" stroke="${stroke}" stroke-width="2"${dash} stroke-linejoin="round"/>`;
       g += `<text x="${cx}" y="${cy}" font-size="${fs}" font-weight="700" fill="${textFill}" text-anchor="middle" dominant-baseline="central" font-family="system-ui,sans-serif">${cl.n}</text>`;
     }
     return g;

@@ -208,7 +208,7 @@ export const MANIFEST_META = {
             '10×16': { icon: '📏', blurb: 'Tall magazine-page 10×16 boards across all four difficulties.' },
           },
         },
-        Bonus: { icon: '🎁', blurb: 'Themed Shingoki variations: All white and All black.' },
+        Bonus: { icon: '🎁', blurb: 'Themed Shingoki variations: All white, All black, Gray mixed, and All gray.' },
         Hybrids: hybridsSubFor('Shingoki'),
       },
     },
@@ -1056,6 +1056,28 @@ addMultiTierBook({
   blurb: '500 all-black Shingoki puzzles across Beginner through Expert (every diamond turns 90° with arm-length sum), plus oversized 12×12 bonus finales.',
   pools: [{ group: 'labs-shingoki-twists', pool: 'shingoki_black_8x8', cols: 8, rows: 8, style: 'shingoki-black', needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 12000 }],
   bonusPools: [{ group: 'labs-shingoki-twists', pool: 'shingoki_black_12x12', cols: 12, rows: 12, style: 'shingoki-black', total: 12, budgetSec: 180, perPuzzleMs: 25000 }],
+});
+
+addMultiTierBook({
+  id: 'shingoki-gray-8x8',
+  name: 'Gray Shingoki (8×8)',
+  label: '🔘 Gray mixed (8×8)',
+  group: 'Shingoki',
+  sub: 'Bonus',
+  tiers: '4,8,8,4',
+  blurb: '24 Shingoki puzzles mixing white, dark, and mystery gray diamonds (Beginner through Expert) — gray diamonds may go straight or turn 90°.',
+  pools: [{ group: 'shingoki-gray-twists', pool: 'shingoki_gray_8x8', cols: 8, rows: 8, style: 'shingoki-gray', needs: [6, 10, 10, 6], budgetSec: 180, perPuzzleMs: 12000 }],
+});
+
+addMultiTierBook({
+  id: 'shingoki-allgray-8x8',
+  name: 'All-gray Shingoki (8×8)',
+  label: '🌫️ All gray (8×8)',
+  group: 'Shingoki',
+  sub: 'Bonus',
+  tiers: '4,8,8,4',
+  blurb: '24 all-gray Shingoki puzzles across Beginner through Expert — every diamond may go straight or turn 90°, with its number giving the sum of both arms.',
+  pools: [{ group: 'shingoki-gray-twists', pool: 'shingoki_allgray_8x8', cols: 8, rows: 8, style: 'shingoki-allgray', needs: [6, 10, 10, 6], budgetSec: 180, perPuzzleMs: 12000 }],
 });
 
 addClassicFamily({

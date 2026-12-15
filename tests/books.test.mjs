@@ -142,6 +142,7 @@ test('following hints from an empty board solves shipped Beginner and Medium puz
     'hybrid-corral-masyu', 'hybrid-corral-slither', 'hybrid-corral-midloop', 'hybrid-corral-castle', 'hybrid-corral-simple',
     'geradeweg-8x8-beginner', 'geradeweg-8x8-medium', 'geradeweg-10x10-beginner', 'geradeweg-12x12-medium', 'geradeweg-10x16-beginner',
     'shingoki-8x8-beginner', 'shingoki-8x8-medium', 'shingoki-10x10-beginner', 'shingoki-12x12-medium', 'shingoki-10x16-beginner',
+    'shingoki-gray-8x8', 'shingoki-allgray-8x8',
     'balance-8x8-beginner', 'balance-8x8-medium', 'balance-10x10-beginner', 'balance-12x12-medium', 'balance-10x16-beginner',
     'hybrid-geradeweg-masyu', 'hybrid-geradeweg-slither', 'hybrid-geradeweg-midloop', 'hybrid-geradeweg-castle', 'hybrid-geradeweg-corral', 'hybrid-geradeweg-simple',
     'hybrid-shingoki-masyu', 'hybrid-shingoki-slither', 'hybrid-shingoki-midloop', 'hybrid-shingoki-castle', 'hybrid-shingoki-corral', 'hybrid-shingoki-simple', 'hybrid-geradeweg-shingoki',

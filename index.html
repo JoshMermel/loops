@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Loops</title>
-  <meta name="description" content="Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Geradeweg, Shingoki, Balance Loop, Simple Loop, Labs, and hybrid loop logic puzzles in your browser: 113,700+ verified unique puzzles graded by human solving rules, hints that explain the logic, and printable booklets.">
+  <meta name="description" content="Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Geradeweg, Shingoki, Balance Loop, Simple Loop, Labs, and hybrid loop logic puzzles in your browser: 113,800+ verified unique puzzles graded by human solving rules, hints that explain the logic, and printable booklets.">
   <meta name="theme-color" content="#1976d2">
   <meta property="og:title" content="Loops — Single-Loop Logic Puzzles">
-  <meta property="og:description" content="113,700+ verified unique loop logic puzzles in your browser — Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Geradeweg, Shingoki, Balance Loop, Simple Loop, Hybrids, and Labs — with hints that explain the logic, Auto-Shade, dark mode, and printable booklets.">
+  <meta property="og:description" content="113,800+ verified unique loop logic puzzles in your browser — Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Geradeweg, Shingoki, Balance Loop, Simple Loop, Hybrids, and Labs — with hints that explain the logic, Auto-Shade, dark mode, and printable booklets.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://joshmermelstein.com/loops/">
   <meta property="og:image" content="https://joshmermelstein.com/loops/og-image.png">
@@ -580,6 +580,34 @@
                   <path class="hr-line-bad" d="M23 22H67V66H23Z"/>
                   <polygon class="shingoki-b bad" points="23,56.5 32.5,66 23,75.5 13.5,66"/>
                   <text class="shingoki-text-b bad" x="23" y="66" font-size="10">5</text>
+                </svg>
+                <figcaption class="bad-text">✕ Arms sum to 4, not 5</figcaption>
+              </figure>
+            </div>
+          </div>
+          <div class="help-rule-card" id="help-card-shingoki-gray" hidden>
+            <div class="help-rule-title">Gray diamond (straight or turn)</div>
+            <p class="help-rule-desc">May go <b>straight</b> or <b>turn 90°</b>. Either way, the number equals the <b>sum of both</b> straight arms leaving the diamond.</p>
+            <div class="help-diagrams">
+              <figure class="help-fig">
+                <svg viewBox="0 0 112 88" aria-label="Valid Shingoki gray 3 going straight and gray 5 turning">
+                  <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
+                  <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
+                  <path class="hr-line" d="M23 22H89V66H23Z"/>
+                  <polygon class="shingoki-g" points="45,12.5 54.5,22 45,31.5 35.5,22"/>
+                  <text class="shingoki-text-g" x="45" y="22" font-size="10">3</text>
+                  <polygon class="shingoki-g" points="89,56.5 98.5,66 89,75.5 79.5,66"/>
+                  <text class="shingoki-text-g" x="89" y="66" font-size="10">5</text>
+                </svg>
+                <figcaption class="ok-text">✓ Straight (3) or turn (2+3=5)</figcaption>
+              </figure>
+              <figure class="help-fig">
+                <svg viewBox="0 0 112 88" aria-label="Invalid Shingoki gray 5 with arms summing to 4">
+                  <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
+                  <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
+                  <path class="hr-line-bad" d="M23 22H67V66H23Z"/>
+                  <polygon class="shingoki-g bad" points="23,56.5 32.5,66 23,75.5 13.5,66"/>
+                  <text class="shingoki-text-g bad" x="23" y="66" font-size="10">5</text>
                 </svg>
                 <figcaption class="bad-text">✕ Arms sum to 4, not 5</figcaption>
               </figure>

@@ -513,7 +513,7 @@
         },
         "Bonus": {
           "icon": "🎁",
-          "blurb": "Themed Shingoki variations: All white and All black."
+          "blurb": "Themed Shingoki variations: All white, All black, Gray mixed, and All gray."
         },
         "Hybrids": {
           "icon": "🔀",
@@ -2492,6 +2492,26 @@
       "group": "Shingoki",
       "sub": "Bonus",
       "blurb": "500 all-black Shingoki puzzles across Beginner through Expert (every diamond turns 90° with arm-length sum), plus oversized 12×12 bonus finales."
+    },
+    {
+      "id": "shingoki-gray-8x8",
+      "name": "Gray Shingoki (8×8)",
+      "label": "🔘 Gray mixed (8×8)",
+      "file": "data/shingoki-gray-8x8.csv",
+      "count": 24,
+      "group": "Shingoki",
+      "sub": "Bonus",
+      "blurb": "24 Shingoki puzzles mixing white, dark, and mystery gray diamonds (Beginner through Expert) — gray diamonds may go straight or turn 90°."
+    },
+    {
+      "id": "shingoki-allgray-8x8",
+      "name": "All-gray Shingoki (8×8)",
+      "label": "🌫️ All gray (8×8)",
+      "file": "data/shingoki-allgray-8x8.csv",
+      "count": 24,
+      "group": "Shingoki",
+      "sub": "Bonus",
+      "blurb": "24 all-gray Shingoki puzzles across Beginner through Expert — every diamond may go straight or turn 90°, with its number giving the sum of both arms."
     },
     {
       "id": "balance-8x8-beginner",

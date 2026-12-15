@@ -339,16 +339,24 @@ button.ghost { background: transparent; }
 :is(#board, .help-fig) .shingoki-b {
   fill: #4a145c; stroke: #4a145c; stroke-width: 2; stroke-linejoin: round; pointer-events: none;
 }
+:is(#board, .help-fig) .shingoki-g {
+  fill: #d4c7de; stroke: #6b21a8; stroke-width: 2; stroke-dasharray: 4 2.5; stroke-linejoin: round; pointer-events: none;
+}
 :is(#board, .help-fig) .shingoki-text-w {
   fill: #581c87; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
 }
 :is(#board, .help-fig) .shingoki-text-b {
   fill: #ffffff; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
 }
+:is(#board, .help-fig) .shingoki-text-g {
+  fill: #3b0764; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
+}
 :root[data-theme="dark"] :is(#board, .help-fig) .shingoki-w { fill: #f5edff; stroke: #c084fc; }
 :root[data-theme="dark"] :is(#board, .help-fig) .shingoki-b { fill: #2a1038; stroke: #c084fc; }
+:root[data-theme="dark"] :is(#board, .help-fig) .shingoki-g { fill: #5b486e; stroke: #c084fc; }
 :root[data-theme="dark"] :is(#board, .help-fig) .shingoki-text-w { fill: #3b0764; }
 :root[data-theme="dark"] :is(#board, .help-fig) .shingoki-text-b { fill: #f5edff; }
+:root[data-theme="dark"] :is(#board, .help-fig) .shingoki-text-g { fill: #f5edff; }
 
 :is(#board, .help-fig) .balance-w {
   fill: #eef2ff; stroke: #1e3a8a; stroke-width: 2; stroke-linejoin: round; pointer-events: none;
@@ -367,24 +375,28 @@ button.ghost { background: transparent; }
 :root[data-theme="dark"] :is(#board, .help-fig) .balance-text-w { fill: #172554; }
 :root[data-theme="dark"] :is(#board, .help-fig) .balance-text-b { fill: #e8eeff; }
 
-:is(#board, .help-fig) :is(.shingoki-w, .balance-w).bad { fill: #fde8e8; stroke: var(--clue-bad); stroke-width: 2.6; }
+:is(#board, .help-fig) :is(.shingoki-w, .shingoki-g, .balance-w).bad { fill: #fde8e8; stroke: var(--clue-bad); stroke-width: 2.6; }
 :is(#board, .help-fig) :is(.shingoki-b, .balance-b).bad { fill: #4a151b; stroke: var(--clue-bad); stroke-width: 2.6; }
-:is(#board, .help-fig) :is(.shingoki-text-w, .balance-text-w).bad { fill: #b71c1c; }
+:is(#board, .help-fig) :is(.shingoki-text-w, .shingoki-text-g, .balance-text-w).bad { fill: #b71c1c; }
 :is(#board, .help-fig) :is(.shingoki-text-b, .balance-text-b).bad { fill: #ff9494; }
-:root[data-theme="dark"] :is(#board, .help-fig) :is(.shingoki-w, .shingoki-b, .balance-w, .balance-b).bad { fill: #4a151b; stroke: var(--clue-bad); }
-:root[data-theme="dark"] :is(#board, .help-fig) :is(.shingoki-text-w, .shingoki-text-b, .balance-text-w, .balance-text-b).bad { fill: #ff9494; }
+:root[data-theme="dark"] :is(#board, .help-fig) :is(.shingoki-w, .shingoki-b, .shingoki-g, .balance-w, .balance-b).bad { fill: #4a151b; stroke: var(--clue-bad); }
+:root[data-theme="dark"] :is(#board, .help-fig) :is(.shingoki-text-w, .shingoki-text-b, .shingoki-text-g, .balance-text-w, .balance-text-b).bad { fill: #ff9494; }
 #board :is(.shingoki-w, .balance-w).done,
 #board.solved :is(.shingoki-w, .balance-w) { stroke-opacity: 0.35; }
+#board .shingoki-g.done,
+#board.solved .shingoki-g { fill: #e6deec; stroke-opacity: 0.35; }
 #board .shingoki-b.done,
 #board.solved .shingoki-b { fill: #7c5c8a; stroke: #8e709c; }
 #board .balance-b.done,
 #board.solved .balance-b { fill: #4d5c88; stroke: #63729e; }
 :root[data-theme="dark"] #board .shingoki-b.done,
 :root[data-theme="dark"] #board.solved .shingoki-b { fill: #3c274a; stroke: #6e4f82; }
+:root[data-theme="dark"] #board .shingoki-g.done,
+:root[data-theme="dark"] #board.solved .shingoki-g { fill: #3f334c; stroke-opacity: 0.4; }
 :root[data-theme="dark"] #board .balance-b.done,
 :root[data-theme="dark"] #board.solved .balance-b { fill: #273152; stroke: #4e5d8c; }
-#board :is(.shingoki-text-w, .shingoki-text-b, .balance-text-w, .balance-text-b).done,
-#board.solved :is(.shingoki-text-w, .shingoki-text-b, .balance-text-w, .balance-text-b) { opacity: 0.45; }
+#board :is(.shingoki-text-w, .shingoki-text-b, .shingoki-text-g, .balance-text-w, .balance-text-b).done,
+#board.solved :is(.shingoki-text-w, .shingoki-text-b, .shingoki-text-g, .balance-text-w, .balance-text-b) { opacity: 0.45; }
 svg [hidden] { display: none; }
 .help-fig .hr-num {
   fill: var(--clue-ink); font-size: 13px; font-weight: 700;
@@ -957,11 +969,12 @@ svg [hidden] { display: none; }
 :root #print-root .print-rule-card .help-fig .gerade-text.bad { fill: #555; }
 :root #print-root .print-rule-card .help-fig :is(.shingoki-w, .balance-w) { fill: #fff; stroke: #111; stroke-width: 1.8; }
 :root #print-root .print-rule-card .help-fig :is(.shingoki-b, .balance-b) { fill: #111; stroke: #111; stroke-width: 1.8; }
-:root #print-root .print-rule-card .help-fig :is(.shingoki-w, .balance-w).bad { fill: #fff; stroke: #555; stroke-dasharray: 3 2; }
+:root #print-root .print-rule-card .help-fig .shingoki-g { fill: #d4d4d4; stroke: #111; stroke-width: 1.8; stroke-dasharray: 3 2; }
+:root #print-root .print-rule-card .help-fig :is(.shingoki-w, .shingoki-g, .balance-w).bad { fill: #fff; stroke: #555; stroke-dasharray: 3 2; }
 :root #print-root .print-rule-card .help-fig :is(.shingoki-b, .balance-b).bad { fill: #555; stroke: #555; }
-:root #print-root .print-rule-card .help-fig :is(.shingoki-text-w, .balance-text-w) { fill: #111; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+:root #print-root .print-rule-card .help-fig :is(.shingoki-text-w, .shingoki-text-g, .balance-text-w) { fill: #111; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
 :root #print-root .print-rule-card .help-fig :is(.shingoki-text-b, .balance-text-b) { fill: #fff; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
-:root #print-root .print-rule-card .help-fig :is(.shingoki-text-w, .balance-text-w).bad { fill: #555; }
+:root #print-root .print-rule-card .help-fig :is(.shingoki-text-w, .shingoki-text-g, .balance-text-w).bad { fill: #555; }
 :root #print-root .print-rule-card .help-fig :is(.shingoki-text-b, .balance-text-b).bad { fill: #fff; }
 :root #print-root .print-rule-card .help-fig .region-borders { fill: none; stroke: #111; stroke-width: 3; stroke-linecap: square; stroke-linejoin: miter; }
 :root #print-root .print-rule-card .help-fig .region-bad { fill: rgba(0, 0, 0, 0.08); stroke: #555; stroke-width: 2.4; stroke-dasharray: 4 3; stroke-linejoin: round; }

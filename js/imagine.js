@@ -83,7 +83,7 @@ export const MEDIUM_INNER_RULES = new Set([
   'castleRayDiff', 'castleTurnPair', 'castleRunBound', 'castleTurnExit',
   'corralGraySide', 'corralWallCap', 'corralSameLine', 'corralSeparate',
   'geradeMustStraight', 'geradeMustTurn', 'geradeSharedExit', 'geradePlacements',
-  'shingokiWhiteAxisFit', 'shingokiBlackExitBlock', 'shingokiOvershootCap', 'shingokiBlackReach', 'shingokiPlacements',
+  'shingokiWhiteAxisFit', 'shingokiGrayMustTurn', 'shingokiGrayMustStraight', 'shingokiBlackExitBlock', 'shingokiGrayExitBlock', 'shingokiOvershootCap', 'shingokiBlackReach', 'shingokiGrayReach', 'shingokiPlacements',
   'balanceNoPartner', 'balanceMustTurn', 'balanceArmCap', 'balanceSharedExit', 'balanceMinSpan', 'balancePlacements',
   'regionBorderFloor', 'regionMaxSpan', 'regionNoEarlyExit', 'regionBorderCouple',
   'detourEdgeCount', 'detourTurnParity',

@@ -8,7 +8,7 @@ import {
   rateMatchesTarget, verifyUniqueSolution, attachPuzzleMeta,
 } from './core.js';
 
-export const SHINGOKI_STYLES = new Set(['shingoki', 'shingoki-white', 'shingoki-black']);
+export const SHINGOKI_STYLES = new Set(['shingoki', 'shingoki-white', 'shingoki-black', 'shingoki-gray', 'shingoki-allgray']);
 
 /**
  * Compute every valid Shingoki clue `{ r, c, t, n }` for loop `edges` on `rows x cols`.
@@ -57,7 +57,7 @@ export function allowedShingoki(rows, cols, edges) {
   return out;
 }
 
-/** Generate one verified, human-rated pure Shingoki puzzle (`shingoki`, `shingoki-white`, `shingoki-black`). */
+/** Generate one verified, human-rated pure Shingoki puzzle (`shingoki`, `shingoki-white`, `shingoki-black`, `shingoki-gray`, `shingoki-allgray`). */
 export function generateShingokiPuzzle({
   rows, cols, style = 'shingoki', targetMix = null, rand, deadline, maxAttempts = Infinity, maxTierIdx, effectiveMaxTier, targetTier,
   wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name,
@@ -66,6 +66,9 @@ export function generateShingokiPuzzle({
   const fr = rows - 1, fc = cols - 1;
   const onlyWhite = style === 'shingoki-white';
   const onlyBlack = style === 'shingoki-black';
+  const isGrayMixed = style === 'shingoki-gray';
+  const isAllGray = style === 'shingoki-allgray';
+  const isGrayStyle = isGrayMixed || isAllGray;
   const pruneNodeCap = N <= 64 ? 12000 : 25000;
   const isWithin = (r) => (allowUnsolved && !r.solved) || (r.solved && TIERS.indexOf(r.tier) <= effectiveMaxTier);
   const fastUpto = beginnerOnly ? BEGINNER_UPTO : mediumOnly ? MEDIUM_UPTO : FIRST_LOOKAHEAD;
@@ -73,8 +76,9 @@ export function generateShingokiPuzzle({
   const minClues = N >= 64 ? 5 : 4;
   const wTarget = targetMix && Number.isFinite(targetMix.W) ? targetMix.W : 0.5;
   const baseMinEach = N >= 64 ? 3 : 2;
-  const minW = onlyBlack ? 0 : onlyWhite ? minClues : (wTarget < 0.40 ? 2 : baseMinEach);
-  const minB = onlyWhite ? 0 : onlyBlack ? minClues : (wTarget > 0.60 ? 2 : baseMinEach);
+  const minW = (onlyBlack || isAllGray) ? 0 : onlyWhite ? minClues : isGrayMixed ? 2 : (wTarget < 0.40 ? 2 : baseMinEach);
+  const minB = (onlyWhite || isAllGray) ? 0 : onlyBlack ? minClues : isGrayMixed ? 2 : (wTarget > 0.60 ? 2 : baseMinEach);
+  const minG = isAllGray ? minClues : isGrayMixed ? (N >= 64 ? 4 : 3) : 0;
   const minDistinctN = onlyWhite ? 2 : (N >= 64 ? 3 : 2);
 
   const sortCell = (list) => (list.length > 1 ? list.slice().sort((a, b) => (a.r * cols + a.c) - (b.r * cols + b.c)) : list);
@@ -90,7 +94,13 @@ export function generateShingokiPuzzle({
     let shInit = allowedShingoki(rows, cols, loop.edges);
     if (onlyWhite) shInit = shInit.filter((s) => s.t === 'W');
     else if (onlyBlack) shInit = shInit.filter((s) => s.t === 'B');
-    else if (wTarget < 0.42) {
+    else if (isAllGray) {
+      shInit = shInit.map((s) => ({ r: s.r, c: s.c, t: 'G', n: s.n, _origT: s.t }));
+    } else if (isGrayMixed) {
+      shInit = shInit.map((s) => ({
+        r: s.r, c: s.c, t: rand() < 0.48 ? 'G' : s.t, n: s.n, _origT: s.t,
+      }));
+    } else if (wTarget < 0.42) {
       const ws = shInit.filter((s) => s.t === 'W');
       const bs = shInit.filter((s) => s.t === 'B');
       const keepW = ws.filter(() => rand() < 0.40);
@@ -102,21 +112,31 @@ export function generateShingokiPuzzle({
       shInit = ws.concat(keepB.length >= minB ? keepB : bs.slice(0, minB));
     }
     if (shInit.length < minClues) continue;
-    let initW = 0, initB = 0;
-    for (const s of shInit) if (s.t === 'W') initW++; else initB++;
-    if (initW < minW || initB < minB) continue;
+    let initW = 0, initB = 0, initG = 0;
+    for (const s of shInit) {
+      if (s.t === 'W') initW++;
+      else if (s.t === 'B') initB++;
+      else initG++;
+    }
+    if (initW < minW || initB < minB || initG < minG) continue;
     if (new Set(shInit.map((s) => s.n)).size < minDistinctN) continue;
 
     // Pruning bias: respect `targetMix` W/B skew alongside larger informative numbers
-    const wColBias = (onlyWhite || onlyBlack) ? 0.0
+    const wColBias = (onlyWhite || onlyBlack || isGrayStyle) ? 0.0
       : wTarget > 0.58 ? -0.65
       : wTarget < 0.42 ? 0.45
       : -0.25;
-    const bColBias = (onlyWhite || onlyBlack) ? 0.0
+    const bColBias = (onlyWhite || onlyBlack || isGrayStyle) ? 0.0
       : wTarget > 0.58 ? 0.35
       : wTarget < 0.42 ? -0.45
       : 0.0;
     const pruneBiasOf = (s) => {
+      if (s.t === 'G') {
+        const gBase = isGrayMixed ? -0.35 : 0.0;
+        if (s.n >= 5) return gBase - 0.35;
+        if (s.n >= 3) return gBase - 0.15;
+        return gBase + 0.15;
+      }
       if (s.t === 'W') {
         if (s.n >= 4) return wColBias - 0.35;
         if (s.n === 3) return wColBias - 0.20;
@@ -127,13 +147,14 @@ export function generateShingokiPuzzle({
       if (s.n === 3) return bColBias;
       return bColBias + 0.25;
     };
+    const stripMeta = (list) => list.map(({ r, c, t, n }) => ({ r, c, t, n }));
     const orderForPrune = (list) => list
       .map((item) => ({ item, key: rand() * 0.50 + pruneBiasOf(item) }))
       .sort((a, b) => a.key - b.key)
       .map((x) => x.item);
 
     const ordered = orderForPrune(shInit);
-    const p0 = checkFullPoolSolvable(compileS(sortCell(ordered)), {
+    const p0 = checkFullPoolSolvable(compileS(sortCell(stripMeta(ordered))), {
       beginnerOnly, mediumOnly, fastUpto, pruneNodeCap, skipPropagateForBeginner: true,
     });
     if (!p0.ok) continue;
@@ -142,7 +163,7 @@ export function generateShingokiPuzzle({
     let activeCount = ordered.length;
     const compileCurrent = () => {
       const cur = [];
-      for (let i = 0; i < ordered.length; i++) if (active[i]) cur.push(ordered[i]);
+      for (let i = 0; i < ordered.length; i++) if (active[i]) cur.push({ r: ordered[i].r, c: ordered[i].c, t: ordered[i].t, n: ordered[i].n });
       return compileS(sortCell(cur));
     };
     const canDropIdx = () => activeCount > minClues;
@@ -188,16 +209,23 @@ export function generateShingokiPuzzle({
 
     if (Date.now() >= deadline) break;
     const fin = [];
-    let wCount = 0, bCount = 0;
+    let wCount = 0, bCount = 0, gCount = 0, gStraight = 0, gTurn = 0;
     for (let i = 0; i < ordered.length; i++) {
       if (active[i]) {
-        if (ordered[i].t === 'W') wCount++;
-        else bCount++;
-        fin.push(ordered[i]);
+        const it = ordered[i];
+        if (it.t === 'W') wCount++;
+        else if (it.t === 'B') bCount++;
+        else {
+          gCount++;
+          if (it._origT === 'W') gStraight++;
+          else if (it._origT === 'B') gTurn++;
+        }
+        fin.push({ r: it.r, c: it.c, t: it.t, n: it.n });
       }
     }
-    if (fin.length < minClues || wCount < minW || bCount < minB) continue;
-    if (!onlyWhite && !onlyBlack) {
+    if (fin.length < minClues || wCount < minW || bCount < minB || gCount < minG) continue;
+    if (isGrayStyle && (gStraight < 1 || gTurn < 1)) continue;
+    if (!onlyWhite && !onlyBlack && !isGrayStyle) {
       const wFrac = wCount / fin.length;
       if (wTarget < 0.42 && wFrac > 0.44) continue;
       if (wTarget > 0.58 && wFrac < 0.56) continue;

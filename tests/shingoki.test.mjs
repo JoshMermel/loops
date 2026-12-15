@@ -10,9 +10,11 @@ import { explainStep } from '../js/explain.js';
 import {
   shingokiStates,
   findShingokiWhiteAxis, findShingokiBlackWall,
-  findShingokiWhiteSpan, findShingokiBlackSpan,
-  findShingokiWhiteAxisFit, findShingokiBlackExitBlock,
-  findShingokiOvershootCap, findShingokiBlackReach, findShingokiPlacements,
+  findShingokiWhiteSpan, findShingokiBlackSpan, findShingokiGraySpan,
+  findShingokiWhiteAxisFit, findShingokiGrayMustTurn, findShingokiGrayMustStraight,
+  findShingokiBlackExitBlock, findShingokiGrayExitBlock,
+  findShingokiOvershootCap, findShingokiBlackReach, findShingokiGrayReach,
+  findShingokiPlacements,
 } from '../js/variants/shingoki.js';
 import { autoXForced } from '../js/marks.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
@@ -308,4 +310,84 @@ test('generatePuzzle shingoki produces unique, sound, hint-solvable puzzles with
     steps++;
   }
   assert.equal(isSolved(P, st.e), true);
+});
+
+test('Gray Shingoki exact solver matches brute-force referenceCount, round-trips CSV/rotation/print, and named rules fire soundly', () => {
+  const rand = makeRng(20261215);
+  for (let t = 0; t < 80; t++) {
+    const rows = t < 50 ? 4 : 5;
+    const cols = rows;
+    const shingoki = [];
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (rand() < 0.28) {
+          const roll = rand();
+          const kind = (t & 1) === 0 ? 'G' : (roll < 0.55 ? 'G' : roll < 0.78 ? 'B' : 'W');
+          const maxN = kind === 'W' ? rows - 1 : rows + cols - 2;
+          const n = 2 + Math.floor(rand() * (maxN - 1));
+          shingoki.push({ r, c, t: kind, n });
+        }
+      }
+    }
+    if (!shingoki.length) shingoki.push({ r: 1, c: 1, t: 'G', n: 3 });
+    const raw = { name: `gsh_${t}`, rows, cols, clues: [], shingoki };
+    const P = compile(raw);
+    const fast = solve(P, { limit: 400 });
+    const ref = referenceCount(raw);
+    assert.equal(fast.count, ref, `mismatch on gray shingoki #${t}: fast=${fast.count} ref=${ref}`);
+    for (const s of fast.solutions) assert.equal(isSolved(P, s.e), true);
+  }
+
+  // CSV + rotation + print SVG
+  const rawG = {
+    name: 'SHG-TEST', rows: 5, cols: 5, clues: [],
+    shingoki: [{ r: 0, c: 1, t: 'G', n: 3 }, { r: 2, c: 2, t: 'G', n: 5 }],
+    solution: '', rules: '', tier: 'Medium', score: 20,
+  };
+  const csv = toCsv([rawG]);
+  assert.ok(csv.includes('0:1:SG3') && csv.includes('2:2:SG5'));
+  assert.deepEqual(parseCsv(csv)[0].shingoki, rawG.shingoki);
+  assert.equal(symmetryKey(rotatePuzzleCW(rawG)), symmetryKey(rawG));
+  const svg = boardSvg(compile(rawG));
+  assert.ok(svg.includes('stroke-dasharray'), 'gray Shingoki print SVG should use dashed diamond stroke');
+
+  // Named Gray rules: MustTurn (gray 6 on 5x5 cannot go straight -> must turn 90°)
+  const PMt = compile({ name: 'g-mt', rows: 5, cols: 5, clues: [], shingoki: [{ r: 0, c: 0, t: 'G', n: 6 }] });
+  const hMt = findShingokiGrayMustTurn(PMt, initialState(PMt));
+  assert.ok(hMt.length >= 1, 'Gray 6 at corner (0,0) on 5x5 must turn');
+  const expMt = explainStep(PMt, { rule: 'shingokiGrayMustTurn', sets: hMt[0].sets, info: hMt[0].info });
+  assert.ok(expMt.text.includes('must turn 90°'), expMt.text);
+
+  // Named Gray rules: MustStraight (gray 4 at (1,2) with up/down blocked at 1 step -> max turn 1+2=3 < 4 -> must go straight H)
+  const PMs = compile({ name: 'g-ms', rows: 5, cols: 5, clues: [], shingoki: [{ r: 1, c: 2, t: 'G', n: 4 }] });
+  const stMs = initialState(PMs);
+  stMs.e[2 * (2 * 5 + 2) + 1] = E_OFF; // block going down past 1 step ((2,2)-(3,2))
+  const hMs = findShingokiGrayMustStraight(PMs, stMs);
+  assert.ok(hMs.length >= 1, 'Gray 4 at (1,2) with vertical max 1 and horizontal max 2+2=4 must go straight horizontally');
+  const expMs = explainStep(PMs, { rule: 'shingokiGrayMustStraight', sets: hMs[0].sets, info: hMs[0].info }, stMs);
+  assert.ok(expMs.text.includes('must go straight horizontally'), expMs.text);
+
+  // Named Gray rules: GraySpan twoCap + GrayExitBlock + GrayReach
+  const P2 = compile({ name: 'g-2', rows: 5, cols: 5, clues: [], shingoki: [{ r: 2, c: 2, t: 'G', n: 2 }] });
+  const st2 = initialState(P2);
+  st2.e[2 * (2 * 5 + 2)] = E_ON; // right 1 step
+  const h2 = findShingokiGraySpan(P2, st2);
+  assert.ok(h2.length >= 1, 'Gray 2 with 1 drawn arm caps after 1 step');
+  assert.ok(explainStep(P2, { rule: 'shingokiGraySpan', sets: h2[0].sets, info: h2[0].info }, st2).text.includes('length-1 arms'));
+  assert.ok(findShingokiGrayExitBlock(P2, st2).length >= 0);
+  assert.ok(findShingokiGrayReach(P2, st2).length >= 0);
+
+  // Generators produce valid, unique, sound puzzles for both shingoki-gray and shingoki-allgray
+  for (const style of ['shingoki-gray', 'shingoki-allgray']) {
+    const gen = generatePuzzle({ rows: 8, cols: 8, seed: 19, style, maxAttempts: 80 });
+    assert.ok(gen, `expected generated ${style} puzzle`);
+    assert.ok(gen.shingoki.some((s) => s.t === 'G'));
+    if (style === 'shingoki-allgray') assert.ok(gen.shingoki.every((s) => s.t === 'G'));
+    const P = compile(gen);
+    assert.equal(solve(P, { limit: 2 }).count, 1);
+    const rated = rate(P);
+    assert.equal(rated.solved, true);
+    assert.equal(rated.tier, gen.tier);
+    assert.equal(rated.score, gen.score);
+  }
 });

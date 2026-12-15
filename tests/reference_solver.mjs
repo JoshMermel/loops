@@ -162,13 +162,13 @@ export function referenceCount(p) {
         // Turn vertex at `s`
         const shTurn = shingokiMap.get(path[s]);
         if (shTurn) {
-          if (shTurn.t !== 'B' || prevLen + runLen !== shTurn.n) return false;
+          if (shTurn.t === 'W' || prevLen + runLen !== shTurn.n) return false;
         }
         // Strictly interior vertices of this straight run
         for (let step = 1; step < runLen; step++) {
           const shInt = shingokiMap.get(path[(s + step) % L]);
           if (shInt) {
-            if (shInt.t !== 'W' || runLen !== shInt.n) return false;
+            if (shInt.t === 'B' || runLen !== shInt.n) return false;
           }
         }
       }
