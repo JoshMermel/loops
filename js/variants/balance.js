@@ -935,8 +935,12 @@ export function describeBalanceChainStep(P, s, { cellName, edgeName, joinList })
   }
 }
 
-export function explainBalanceStep(P, { rule, info, targets }, { cellName, describeMarks }) {
+export function explainBalanceStep(P, { rule, info, targets }, { cellName, describeMarks, roles, nudgeRoles, st }) {
   if (!rule.startsWith('balance')) return null;
+  if (roles && info.cell !== undefined) {
+    roles.clue.push(info.cell);
+    nudgeRoles?.clue.push(info.cell);
+  }
   const loc = cellName(P, info.cell);
   switch (rule) {
     case 'balanceWhiteHalf': {
@@ -1012,16 +1016,31 @@ export function explainBalanceStep(P, { rule, info, targets }, { cellName, descr
     case 'balanceNoPartner': {
       const lbl = balanceLabel(info.t, info.n);
       const rp = balanceRulePhrase(info.t, info.n);
-      const badStr = (info.blockedDirs || []).map((d) => DIR_WORD[d]).join(' or ');
-      const capLbl = lbl.charAt(0).toUpperCase() + lbl.slice(1);
-      const why = info.t === 'W' && info.n > 0
-        ? `needs two length-${info.n >> 1} arms and cannot form a valid length-${info.n >> 1} arm going ${badStr}`
-        : info.blockedDirs?.length === 1 && info.dirMax > 0
-          ? `going ${badStr} (at most ${info.dirMax}) has no valid ${rp} partner arm`
-          : `going ${badStr} has no valid ${rp} partner arm`;
+      const dirs = info.blockedDirs || [];
+      const badStr = dirs.map((d) => DIR_WORD[d]).join(' or ');
+      let text = null;
+      if (dirs.length === 1 && st && info.blIdx !== undefined && P.balance?.[info.blIdx]) {
+        const bl = P.balance[info.blIdx];
+        const d = dirs[0];
+        const hit = bl.rayV[d][1];
+        const cont = hit >= 0 ? drawnArmLen(P.ed, P.nb, st.e, hit, d) : 0;
+        const minRun = 1 + cont;
+        const maxAllowed = bl.t === 'W' && bl.n > 0 ? (bl.n >> 1) : (bl.n > 0 ? bl.n - 1 : 0);
+        if (cont > 0 && maxAllowed > 0 && minRun > maxAllowed) {
+          if (roles && hit >= 0) roles.focus.push(hit);
+          const cap = bl.t === 'W' ? `exceeding half-length ${maxAllowed}` : `already over ${bl.n}`;
+          text = `If the ${lbl} at ${loc} went ${badStr}, it would join the drawn line at ${cellName(P, hit)} (length at least ${minRun}, ${cap}), so ${describeMarks(P, targets)}.`;
+        }
+      }
+      if (!text) {
+        const why = info.t === 'W' && info.n > 0
+          ? `could not form a valid length-${info.n >> 1} arm`
+          : `could not pair with any valid ${rp} second arm`;
+        text = `If the ${lbl} at ${loc} went ${badStr}, it ${why}, so ${describeMarks(P, targets)}.`;
+      }
       return {
-        nudge: `Look at the ${lbl} at ${loc} — check whether going ${badStr} can pair with a valid ${rp} arm.`,
-        text: `${capLbl} at ${loc} ${why}: ${describeMarks(P, targets)}.`,
+        nudge: `Look at the ${lbl} at ${loc} — check what happens if it goes ${badStr}.`,
+        text,
       };
     }
     case 'balanceMustTurn': {

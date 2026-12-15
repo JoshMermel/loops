@@ -211,7 +211,7 @@ test('Balance Loop live error highlights (zero false positives), Auto-X, and hum
   const hNp = findBalanceNoPartner(PNp, initialState(PNp));
   assert.ok(hNp.length >= 1, 'Black 5 at (1,1) on 5x5 cannot use up or left (max 1+3=4<5)');
   const expNp = explainStep(PNp, { rule: 'balanceNoPartner', sets: hNp[0].sets, info: hNp[0].info });
-  assert.ok(expNp && expNp.nudge && (expNp.text.includes('partner arm') || expNp.text.includes('cannot form a valid')));
+  assert.ok(expNp && expNp.nudge && (expNp.text.includes('second arm') || expNp.text.includes('could not form a valid') || expNp.text.includes('drawn line')));
 
   // balanceMustTurn: black circle at (0,1) on 4x3 (L=1, R=1, D=3) -> straight H would be 1=1 (equal!), so must turn 90°!
   const PMt = compile({ name: 'bl-mt', rows: 4, cols: 3, clues: [], balance: [{ r: 0, c: 1, t: 'B', n: 0 }] });

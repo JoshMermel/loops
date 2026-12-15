@@ -699,8 +699,16 @@ export function describeGeradeChainStep(P, s, { cellName, edgeName, joinList }) 
   }
 }
 
-export function explainGeradeStep(P, { rule, info, targets }, { cellName, describeMarks }) {
+export function explainGeradeStep(P, { rule, info, targets }, { cellName, describeMarks, roles, nudgeRoles }) {
   if (!rule.startsWith('gerade')) return null;
+  if (roles && info.cell !== undefined) {
+    roles.clue.push(info.cell);
+    nudgeRoles?.clue.push(info.cell);
+    if (info.otherCell !== undefined) {
+      roles.clue.push(info.otherCell);
+      nudgeRoles?.clue.push(info.otherCell);
+    }
+  }
   const loc = cellName(P, info.cell);
   switch (rule) {
     case 'geradeOneWall':

@@ -12,6 +12,7 @@ import {
   buildVertexRays, drawnArmLen, buildTwoArmPlacement, twoArmPlacementFeasible,
   collectPlacementWatchEdges, buildEdgeWakeCSR, propagateTwoArmClue, intersectTwoArmClue,
   classifyTwoArmMoves, preferRayCaps, isArmCapped, summarizeTwoArmBounds, formatChainEdgeSets,
+  legFailureReason,
 } from './_segment_rays.js';
 
 const E_UNKNOWN = 0, E_ON = 1, E_OFF = 2;
@@ -815,8 +816,12 @@ export function describeShingokiChainStep(P, s, { cellName, edgeName, joinList }
   }
 }
 
-export function explainShingokiStep(P, { rule, info, targets }, { cellName, describeMarks }) {
+export function explainShingokiStep(P, { rule, info, targets }, { cellName, describeMarks, roles, nudgeRoles, st }) {
   if (!rule.startsWith('shingoki')) return null;
+  if (roles && info.cell !== undefined) {
+    roles.clue.push(info.cell);
+    nudgeRoles?.clue.push(info.cell);
+  }
   const loc = cellName(P, info.cell);
   switch (rule) {
     case 'shingokiWhiteAxis': {
@@ -874,24 +879,86 @@ export function explainShingokiStep(P, { rule, info, targets }, { cellName, desc
     case 'shingokiWhiteAxisFit': {
       const goodAx = info.axis === 'v' ? 'vertically' : 'horizontally';
       const badAx = info.axis === 'v' ? 'horizontally' : 'vertically';
-      const why = info.badReach !== undefined && info.badReach < info.n
-        ? `only has ${info.badReach} open segments ${badAx}`
-        : `cannot fit a length-${info.n} straight run that turns at both ends ${badAx}`;
+      const badDirs = info.axis === 'v' ? [1, 3] : [0, 2];
+      let text = null;
+      if (st && info.shIdx !== undefined && P.shingoki?.[info.shIdx]) {
+        const sh = P.shingoki[info.shIdx];
+        if (info.n === 2) {
+          for (const d of badDirs) {
+            const hit = sh.rayV[d][1];
+            const cont = hit >= 0 ? drawnArmLen(P.ed, P.nb, st.e, hit, d) : 0;
+            if (cont > 0) {
+              if (roles) roles.focus.push(hit);
+              text = `If the white Shingoki 2 at ${loc} ran ${badAx}, it would join the drawn line at ${cellName(P, hit)} (length at least ${2 + cont}, already over 2), so it must run ${goodAx}: ${describeMarks(P, targets)}.`;
+              break;
+            }
+          }
+        }
+      }
+      if (!text) {
+        const why = info.badReach !== undefined && info.badReach < info.n
+          ? `only has ${info.badReach} open segments ${badAx}`
+          : `cannot fit a length-${info.n} straight run that turns at both ends ${badAx}`;
+        text = `The white Shingoki ${info.n} at ${loc} ${why}, so it must run ${goodAx}: ${describeMarks(P, targets)}.`;
+      }
       return {
         nudge: `Look at the white ${info.n} at ${loc} — check whether a valid length-${info.n} run fits ${badAx}.`,
-        text: `The white Shingoki ${info.n} at ${loc} ${why}, so it must run ${goodAx}: ${describeMarks(P, targets)}.`,
+        text,
       };
     }
     case 'shingokiBlackExitBlock': {
-      const badStr = (info.blockedDirs || []).map((d) => DIR_WORD[d]).join(' or ');
-      const reachNote = info.blockedDirs?.length === 1 && info.dirMax !== undefined
-        ? (info.dirMax + info.perpMax < info.n
-          ? `reaches at most ${info.dirMax} ${badStr} and ${info.perpMax} perpendicularly (< ${info.n})`
-          : `going ${badStr} (at most ${info.dirMax}) has no valid perpendicular partner summing to ${info.n}`)
-        : `going ${badStr} cannot pair with any valid perpendicular arm to sum to ${info.n}`;
+      const dirs = info.blockedDirs || [];
+      const badStr = dirs.map((d) => DIR_WORD[d]).join(' or ');
+      let text = null;
+      if (dirs.length === 1 && st && info.shIdx !== undefined && P.shingoki?.[info.shIdx]) {
+        const sh = P.shingoki[info.shIdx];
+        const d = dirs[0];
+        const [p0, p1] = PERP_DIRS[d];
+        const c4 = sh.cell * 4;
+        const pDrawn = (P.ed[c4 + p0] >= 0 && st.e[P.ed[c4 + p0]] === E_ON)
+          ? drawnArmLen(P.ed, P.nb, st.e, sh.cell, p0)
+          : (P.ed[c4 + p1] >= 0 && st.e[P.ed[c4 + p1]] === E_ON)
+            ? drawnArmLen(P.ed, P.nb, st.e, sh.cell, p1)
+            : 0;
+        const maxArm = sh.n - Math.max(1, pDrawn);
+        const hit = sh.rayV[d][1];
+        const cont = hit >= 0 ? drawnArmLen(P.ed, P.nb, st.e, hit, d) : 0;
+        const minRun = 1 + cont;
+        const opp = d ^ 2;
+        const oppOpen = P.ed[c4 + opp] >= 0 && st.e[P.ed[c4 + opp]] === E_UNKNOWN;
+        const hasOppCap = targets.segOff.some((x) => x !== P.ed[c4 + d] && sh.rayE[opp].includes(x));
+        const oppStepNote = hasOppCap && maxArm > 0 ? ` (at most ${maxArm} ${maxArm === 1 ? 'step' : 'steps'})` : '';
+        const tail = oppOpen
+          ? `, so it must go ${DIR_WORD[opp]}${oppStepNote} — ${describeMarks(P, targets)}`
+          : `, so ${describeMarks(P, targets)}`;
+        if (cont > 0 && minRun > maxArm) {
+          if (roles && hit >= 0) roles.focus.push(hit);
+          const totalMin = pDrawn > 0 ? minRun + pDrawn : minRun;
+          const overPhrase = pDrawn > 0 && minRun <= sh.n
+            ? `giving total length at least ${totalMin} (over ${sh.n})`
+            : `giving a segment of length at least ${minRun} (already over ${sh.n})`;
+          text = `If the dark Shingoki ${info.n} at ${loc} went ${badStr}, it would join the drawn line at ${cellName(P, hit)}, ${overPhrase}${tail}.`;
+        } else if (info.dirMax !== undefined && info.dirMax + info.perpMax < info.n) {
+          text = `If the dark Shingoki ${info.n} at ${loc} went ${badStr}, it could reach at most ${info.dirMax} ${badStr} and ${info.perpMax} perpendicularly (less than ${info.n})${tail}.`;
+        } else if (maxArm === 1) {
+          const fail = legFailureReason(P, st, sh.rayE, sh.rayV, d, 1);
+          if (fail && fail.end >= 0 && roles) roles.focus.push(fail.end);
+          if (fail && fail.why === 'endDead') {
+            text = `If the dark Shingoki ${info.n} at ${loc} went ${badStr}, it could not turn at ${cellName(P, fail.end)} without exceeding length ${info.n}${tail}.`;
+          } else if (fail && fail.why === 'endFull') {
+            text = `If the dark Shingoki ${info.n} at ${loc} went ${badStr}, it would create a 3-way branch at ${cellName(P, fail.end)}${tail}.`;
+          }
+        }
+      }
+      if (!text) {
+        const reachNote = dirs.length === 1 && info.dirMax !== undefined && info.dirMax + info.perpMax < info.n
+          ? `could reach at most ${info.dirMax} ${badStr} and ${info.perpMax} perpendicularly (less than ${info.n})`
+          : `could not pair with any valid perpendicular arm to sum to ${info.n}`;
+        text = `If the dark Shingoki ${info.n} at ${loc} went ${badStr}, it ${reachNote}, so ${describeMarks(P, targets)}.`;
+      }
       return {
-        nudge: `Look at the black ${info.n} at ${loc} — check which exits can still pair perpendicularly to sum to ${info.n}.`,
-        text: `Black Shingoki ${info.n} at ${loc} ${reachNote}: ${describeMarks(P, targets)}.`,
+        nudge: `Look at the dark ${info.n} at ${loc} — check what happens if it goes ${badStr}.`,
+        text,
       };
     }
     case 'shingokiOvershootCap': {

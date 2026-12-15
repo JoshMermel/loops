@@ -256,6 +256,21 @@ test('Shingoki live error highlights (zero false positives), Auto-X, faceClue, a
   assert.ok(hBb.length >= 1, 'Black 5 at (2,1) on 5x5 cannot reach sum 5 going left');
   const expBb = explainStep(PBlk, { rule: 'shingokiBlackExitBlock', sets: hBb[0].sets, info: hBb[0].info });
   assert.ok(expBb && expBb.nudge && expBb.text.includes('left'));
+  assert.ok(expBb.roles.clue.includes(2 * 5 + 1), 'shingokiBlackExitBlock highlights anchor clue');
+
+  // shingokiBlackExitBlock overshoot into already-drawn line: dark 2 at D2 with D1-D2 ON and E2-F2-G2 ON
+  const POver = compile({ name: 'sh-over', rows: 8, cols: 8, clues: [], shingoki: [{ r: 1, c: 3, t: 'B', n: 2 }] });
+  const stOver = initialState(POver);
+  stOver.e[2 * (0 * 8 + 3) + 1] = E_ON;
+  stOver.e[2 * (1 * 8 + 3) + 1] = E_OFF;
+  stOver.e[2 * (1 * 8 + 4)] = E_ON;
+  stOver.e[2 * (1 * 8 + 5)] = E_ON;
+  const hOver = findShingokiBlackExitBlock(POver, stOver);
+  assert.ok(hOver.length >= 1, 'expected shingokiBlackExitBlock when going right overshoots 2');
+  const expOver = explainStep(POver, { rule: 'shingokiBlackExitBlock', sets: hOver[0].sets, info: hOver[0].info }, stOver);
+  assert.match(expOver.text, /went right.*drawn line at E2.*over 2.*must go left/);
+  assert.ok(expOver.roles.clue.includes(1 * 8 + 3) && expOver.roles.focus.includes(1 * 8 + 4));
+
   assert.ok(findShingokiOvershootCap(P, initialState(P)).length >= 0);
   assert.ok(findShingokiBlackReach(P, initialState(P)).length >= 0);
 });

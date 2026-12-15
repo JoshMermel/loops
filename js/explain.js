@@ -1376,7 +1376,7 @@ export function explainStep(P, step, st = null) {
     }
     default: {
       const vFaces = { in: [], out: [], clue: [], focus: [] };
-      const vHelpers = { cellName, faceName, edgeName, joinList, describeMarks, roles, nudgeRoles, faces: vFaces };
+      const vHelpers = { cellName, faceName, edgeName, joinList, describeMarks, roles, nudgeRoles, faces: vFaces, st };
       let matched = false;
       const hExp = explainHybridStep(P, { rule, info, targets }, vHelpers);
       if (hExp) {
