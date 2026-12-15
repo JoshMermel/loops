@@ -205,6 +205,7 @@ button.ghost { background: transparent; }
 #board .seg { stroke: var(--loop); stroke-linecap: round; fill: none; pointer-events: none; }
 #board .seg.bad { stroke: var(--color-error); }
 #board .seg-given { stroke: var(--clue-ink); stroke-linecap: round; fill: none; pointer-events: none; }
+#board .seg-given-halo { stroke-linecap: round; fill: none; opacity: 0.36; pointer-events: none; }
 #board .seg-given.bad { stroke: var(--color-error); }
 #board .seg-bad-halo { stroke: var(--color-error); stroke-linecap: round; fill: none; opacity: 0.36; pointer-events: none; }
 #board .seg-bad-stripe { stroke: var(--cell-bg); stroke-linecap: round; stroke-dasharray: 4 5; fill: none; opacity: 0.92; pointer-events: none; }

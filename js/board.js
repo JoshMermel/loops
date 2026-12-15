@@ -338,24 +338,33 @@ export class Board {
       const [x1, y1, x2, y2] = segCoords(x);
       segsHtml += `<line class="seg-bad-halo" stroke-width="${S * 0.34}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
     }
+    let givenHaloHtml = '';
+    let userSegsHtml = '';
+    let givenSegsHtml = '';
+    let badStripeHtml = '';
     for (let x = 0; x < P.numEdges; x++) {
       if (marks.edges[x] !== 1) continue;
       const [x1, y1, x2, y2] = segCoords(x);
       const isBadLoop = show.has(`l${x}`);
       const isGiven = (givenE && givenE[x] === E_ON) || (P.hasMidloop && P.midloopAtEdge[x] >= 0);
+      const a = P.edgeA[x];
+      const compColor = !isBadLoop && this.opts.colorLines && pc
+        ? pc[colorOf.get(find(a)) % pc.length]
+        : null;
       if (isGiven) {
-        segsHtml += `<line class="seg-given${isBadLoop ? ' bad' : ''}" stroke-width="${S * 0.165}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+        if (compColor) {
+          givenHaloHtml += `<line class="seg-given-halo" style="stroke:${compColor}" stroke-width="${S * 0.23}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+        }
+        givenSegsHtml += `<line class="seg-given${isBadLoop ? ' bad' : ''}" stroke-width="${S * 0.145}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
       } else {
-        const a = P.edgeA[x];
-        const style = !isBadLoop && this.opts.colorLines && pc
-          ? ` style="stroke:${pc[colorOf.get(find(a)) % pc.length]}"`
-          : '';
-        segsHtml += `<line class="seg${isBadLoop ? ' bad' : ''}"${style} stroke-width="${S * 0.14}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+        const style = compColor ? ` style="stroke:${compColor}"` : '';
+        userSegsHtml += `<line class="seg${isBadLoop ? ' bad' : ''}"${style} stroke-width="${S * 0.14}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
       }
       if (isBadLoop) {
-        segsHtml += `<line class="seg-bad-stripe" stroke-width="${S * 0.065}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+        badStripeHtml += `<line class="seg-bad-stripe" stroke-width="${S * 0.065}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
       }
     }
+    segsHtml += givenHaloHtml + userSegsHtml + givenSegsHtml + badStripeHtml;
     if (hint) {
       const targets = hint.targets || {};
       const hypEdge = hint.hypEdge !== undefined ? hint.hypEdge : -1;
