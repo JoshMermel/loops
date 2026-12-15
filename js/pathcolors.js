@@ -5,6 +5,10 @@ export const makeColorKeeper = (numEdges) => ({
 
 const USE = 0.5;
 const REACH = 5;
+const MERGE_SWITCH_MARGIN = 0.08;
+const MERGE_CLASH_THRESHOLD = 0.25;
+const MERGE_THIRD_GAIN = 0.20;
+const MERGE_THIRD_RATIO = 0.45;
 const kingDistance = (r1, c1, r2, c2) => Math.max(Math.abs(r1 - r2), Math.abs(c1 - c2));
 
 export function assignPathColors(keeper, on, rootOf, palette, near) {
@@ -15,17 +19,41 @@ export function assignPathColors(keeper, on, rootOf, palette, near) {
     else { birth[x] = 0; pid[x] = 0; }
   }
   const oldest = new Map();
+  const pidsOf = near ? new Map() : null;
   for (let x = 0; x < n; x++) {
     if (!on[x]) continue;
     const r = rootOf(x);
     if (!oldest.has(r) || birth[x] < birth[oldest.get(r)]) oldest.set(r, x);
+    if (pidsOf) {
+      const p = pid[x];
+      if (p && colorOfPid.has(p)) {
+        let s = pidsOf.get(r);
+        if (!s) { s = new Set(); pidsOf.set(r, s); }
+        s.add(p);
+      }
+    }
   }
   const identity = new Map();
   const claimed = new Set();
   const fresh = [];
+  const merged = [];
   for (const [r, x] of [...oldest.entries()].sort((p, q) => birth[p[1]] - birth[q[1]])) {
     const p = pid[x];
-    if (p && colorOfPid.has(p) && !claimed.has(p)) { identity.set(r, p); claimed.add(p); } else fresh.push(r);
+    if (p && colorOfPid.has(p) && !claimed.has(p)) {
+      identity.set(r, p);
+      claimed.add(p);
+      if (pidsOf) {
+        const ps = pidsOf.get(r);
+        if (ps && ps.size >= 2) {
+          const candColors = [colorOfPid.get(p)];
+          for (const op of ps) {
+            const oc = colorOfPid.get(op);
+            if (!candColors.includes(oc)) candColors.push(oc);
+          }
+          merged.push({ r, p, candColors });
+        }
+      }
+    } else fresh.push(r);
   }
   for (const p of [...colorOfPid.keys()]) if (!claimed.has(p)) colorOfPid.delete(p);
   const uses = new Array(palette).fill(0);
@@ -33,6 +61,38 @@ export function assignPathColors(keeper, on, rootOf, palette, near) {
   const placed = new Map();
   if (near) for (const [r, p] of identity) placed.set(r, colorOfPid.get(p));
   const where = near && lineCells(on, rootOf, near);
+  if (near && merged.length) {
+    for (const { r, p, candColors } of merged) {
+      const pen = penalties(r, placed, where, palette, near);
+      const cA = candColors[0];
+      let chosen = cA;
+      // Tier 2: switch to another merging path's color if it clearly avoids a nearby clash
+      for (let i = 1; i < candColors.length; i++) {
+        const c = candColors[i];
+        if (pen[c] < pen[chosen] - (chosen === cA ? MERGE_SWITCH_MARGIN : 1e-9)) chosen = c;
+      }
+      // Tier 3: if all merging colors still clash badly, pick a cleaner 3rd color from the palette
+      const bestPen = pen[chosen];
+      if (bestPen >= MERGE_CLASH_THRESHOLD) {
+        uses[cA]--;
+        let c3 = chosen;
+        let bestScore = pen[c3] + 0.05 * uses[c3];
+        for (let k = 0; k < palette; k++) {
+          const score = pen[k] + 0.05 * uses[k];
+          if (score < bestScore - 1e-9) { bestScore = score; c3 = k; }
+        }
+        uses[cA]++;
+        if (pen[c3] <= bestPen - MERGE_THIRD_GAIN && pen[c3] <= bestPen * MERGE_THIRD_RATIO) {
+          chosen = c3;
+        }
+      }
+      if (chosen !== cA) {
+        uses[cA]--; uses[chosen]++;
+        colorOfPid.set(p, chosen);
+        placed.set(r, chosen);
+      }
+    }
+  }
   for (const r of fresh) {
     let c = 0;
     if (near) {

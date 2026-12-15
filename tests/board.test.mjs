@@ -527,6 +527,72 @@ test('pathcolors keeps colors stable when extending, joining, splitting, or avoi
   const cn2 = assignPathColors(kNear, onN, (x) => x, 3, near);
   assert.equal(cn2.get(0), cn1.get(0));
   assert.equal(alike[cn2.get(0)][cn2.get(2)], 0, 'adjacent path should avoid alike color');
+
+  // 3-tier merge color selection on a 6x6 grid (numEdges = 72, horizontal edge at (r,c) = 2*(r*6+c))
+  const hEdge = (r, c) => 2 * (r * 6 + c);
+  const idAlike = (k) => Array.from({ length: k }, (_, i) => Array.from({ length: k }, (__, j) => (i === j ? 1 : 0)));
+  const alike4 = idAlike(4);
+  const near6 = { cols: 6, alike: (i, j) => alike4[i][j] };
+  const rootsByMap = (groups) => {
+    const m = new Map();
+    groups.forEach((edges, gi) => edges.forEach((e) => m.set(e, gi)));
+    return (x) => m.get(x);
+  };
+
+  // Tier 2 (one-sided clash): A (color 0) at row 0 merges with B (color 1) at row 2;
+  // neighbor C (color 0) sits right next to B at row 3 -> merged A+B switches to B's color (1) instead of clashing with C.
+  const k1 = makeColorKeeper(72);
+  const on1 = new Uint8Array(72);
+  const eA = hEdge(0, 0), eB = hEdge(2, 0), eC = hEdge(3, 0), eBridge = hEdge(1, 0);
+  on1[eA] = 1;
+  let cm = assignPathColors(k1, on1, rootsByMap([[eA]]), 4, near6);
+  const cA = cm.get(0); // 0
+  on1[eB] = 1;
+  cm = assignPathColors(k1, on1, rootsByMap([[eA], [eB]]), 4, near6);
+  const cB = cm.get(1);
+  assert.notEqual(cA, cB);
+  // Place C adjacent to B with same color as A (force color cA directly on a separate pid)
+  on1[eC] = 1;
+  cm = assignPathColors(k1, on1, rootsByMap([[eA], [eB], [eC]]), 4, near6);
+  k1.colorOfPid.set(k1.pid[eC], cA);
+  // Merge A and B (keeping C separate)
+  on1[eBridge] = 1;
+  cm = assignPathColors(k1, on1, rootsByMap([[eA, eB, eBridge], [eC]]), 4, near6);
+  assert.equal(cm.get(0), cB, 'one-sided merge clash should adopt the non-clashing merged path color');
+
+  // Tier 1 (no clash): A (color 0) merges with B (color 1) with no clashing neighbors -> stays A's color
+  const k0 = makeColorKeeper(72);
+  const on0 = new Uint8Array(72);
+  const ea0 = hEdge(0, 0), eb0 = hEdge(2, 0), br0 = hEdge(1, 0);
+  on0[ea0] = 1;
+  let cm0 = assignPathColors(k0, on0, rootsByMap([[ea0]]), 4, near6);
+  const cA0 = cm0.get(0);
+  on0[eb0] = 1;
+  assignPathColors(k0, on0, rootsByMap([[ea0], [eb0]]), 4, near6);
+  on0[br0] = 1;
+  cm0 = assignPathColors(k0, on0, rootsByMap([[ea0, eb0, br0]]), 4, near6);
+  assert.equal(cm0.get(0), cA0, 'clash-free merge should keep the older path color');
+
+  // Tier 3 (two-sided clash): A (color 0) has neighbor D (color 1) at distance 1,
+  // AND B (color 1) has neighbor C (color 0) at distance 1 -> merged A+B picks a clean 3rd color!
+  const k2 = makeColorKeeper(72);
+  const on2 = new Uint8Array(72);
+  const ea2 = hEdge(0, 0), ed2 = hEdge(0, 2), eb2 = hEdge(3, 0), ec2 = hEdge(4, 0), br2 = hEdge(2, 0);
+  on2[ea2] = 1;
+  cm = assignPathColors(k2, on2, rootsByMap([[ea2]]), 4, near6);
+  const col0 = cm.get(0);
+  on2[eb2] = 1;
+  cm = assignPathColors(k2, on2, rootsByMap([[ea2], [eb2]]), 4, near6);
+  const col1 = cm.get(1);
+  on2[ec2] = 1; on2[ed2] = 1;
+  assignPathColors(k2, on2, rootsByMap([[ea2], [eb2], [ec2], [ed2]]), 4, near6);
+  k2.colorOfPid.set(k2.pid[ec2], col0); // next to B with A's color
+  k2.colorOfPid.set(k2.pid[ed2], col1); // next to A with B's color
+  on2[br2] = 1;
+  cm = assignPathColors(k2, on2, rootsByMap([[ea2, eb2, br2], [ec2], [ed2]]), 4, near6);
+  const mergedCol = cm.get(0);
+  assert.notEqual(mergedCol, col0, 'two-sided clash should leave A color');
+  assert.notEqual(mergedCol, col1, 'two-sided clash should leave B color');
 });
 
 test('shaped boards: unified interior-hole hit-testing, exterior cutout rejection, void-safe drag, and tilesOutlinePath', () => {
