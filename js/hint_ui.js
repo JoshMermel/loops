@@ -2,6 +2,36 @@
 import { ROLES, describeMarks } from './explain.js';
 import { hintClueLabel } from './helptext.js';
 
+const BADGE_RE = /([①-⑫])/g;
+const badgeNumOf = (ch) => ch.charCodeAt(0) - 0x245F;
+
+function renderAnnotatedText(container, text, annotations) {
+  if (!annotations || !annotations.length || !text) {
+    container.textContent = text || '';
+    return;
+  }
+  const toneByNum = new Map();
+  for (const a of annotations) toneByNum.set(a.n, a.tone || 'ref');
+  const parts = text.split(BADGE_RE);
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i];
+    if (!part) continue;
+    if ((i & 1) === 1 && part.length === 1) {
+      const n = badgeNumOf(part);
+      if (toneByNum.has(n)) {
+        const tag = document.createElement('span');
+        const tone = toneByNum.get(n);
+        tag.className = tone === 'step' ? 'hint-tag hint-tag--step' : 'hint-tag';
+        tag.textContent = String(n);
+        tag.setAttribute('aria-label', `marker ${n}`);
+        container.append(tag);
+        continue;
+      }
+    }
+    container.append(document.createTextNode(part));
+  }
+}
+
 const ROLE_COLORS = {
   clue: 'var(--hint-clue)',
   area: 'var(--hint-range)',
@@ -16,7 +46,7 @@ const ROLE_COLORS = {
 };
 
 export function showHintToast({
-  el, clearTimer, meta, text, extraLine, usedRoles, P, faceLabels = null, clueLabel = null, hasChain = false, lineLegend = null, toggleButton = null, checker = false,
+  el, clearTimer, meta, text, extraLine, usedRoles, P, faceLabels = null, clueLabel = null, hasChain = false, lineLegend = null, toggleButton = null, checker = false, annotations = null,
 }) {
   clearTimer();
   el.className = 'toast hint below';
@@ -28,7 +58,7 @@ export function showHintToast({
   el.append(m);
 
   const body = document.createElement('div');
-  body.textContent = text;
+  renderAnnotatedText(body, text, annotations);
   el.append(body);
 
   if (extraLine || toggleButton) {
@@ -135,8 +165,18 @@ export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast 
   }
 
   const isChecker = Boolean(item.checker && roles.area && roles.area.length);
+  const activeText = !full
+    ? item.nudge
+    : (showHyp && item.hypText ? item.hypText : item.text);
+  const poolAnnotations = !full
+    ? (item.annotations || [])
+    : (showHyp && item.hypAnnotations ? item.hypAnnotations : (item.annotations || []));
+  const activeAnnotations = poolAnnotations.length && activeText
+    ? poolAnnotations.filter((a) => activeText.includes(String.fromCharCode(0x245F + a.n)))
+    : [];
+  const annProp = activeAnnotations.length ? { annotations: activeAnnotations } : {};
   const boardHint = !full
-    ? { roles, faces: activeFaces, ...(isChecker ? { checker: true } : {}) }
+    ? { roles, faces: activeFaces, ...(isChecker ? { checker: true } : {}), ...annProp }
     : showHyp
       ? {
           roles,
@@ -146,6 +186,7 @@ export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast 
           hypVal: item.hyp.val,
           faces: activeFaces,
           ...(isChecker ? { checker: true } : {}),
+          ...annProp,
         }
       : {
           roles,
@@ -153,6 +194,7 @@ export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast 
           chain: hasCounterfactual ? [] : item.chain,
           faces: activeFaces,
           ...(isChecker ? { checker: true } : {}),
+          ...annProp,
         };
   board.render(marks, analyse(), boardHint);
 
@@ -180,7 +222,7 @@ export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast 
   const count = h.hints.length > 1 ? ` · ${h.index + 1}/${h.hints.length}` : '';
   if (!full) {
     const meta = `${h.tier} · ${h.rule}${count} · where to look`;
-    showToast(meta, item.nudge, 'Press Hint again for the full deduction.', usedRoles, null, clueLabel, false, null, isChecker);
+    showToast(meta, activeText, 'Press Hint again for the full deduction.', usedRoles, null, clueLabel, false, null, isChecker, activeAnnotations);
     return;
   }
   const meta = `${h.tier} · ${h.rule} (cost ${h.weight})${count}`;
@@ -205,5 +247,5 @@ export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast 
         },
       }
     : null;
-  showToast(meta, item.text, more, usedRoles, faceLabels, clueLabel, lineLegend, toggleButton, isChecker);
+  showToast(meta, activeText, more, usedRoles, faceLabels, clueLabel, lineLegend, toggleButton, isChecker, activeAnnotations);
 }

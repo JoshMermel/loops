@@ -10,6 +10,99 @@ import { faceCoords } from './faceparity.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 import { explainHybridStep, describeHybridChainStep } from './variants/hybrids.js';
 
+export const BADGE_CHARS = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩', '⑪', '⑫'];
+export const badgeChar = (n) => (n >= 1 && n <= BADGE_CHARS.length ? BADGE_CHARS[n - 1] : `(${n})`);
+const BADGE_SCAN_RE = /[①-⑫]/g;
+
+/**
+ * Compact and renumber badge tokens so `text` (and `nudge`) always number left-to-right starting at ①,
+ * with zero skipped numbers and zero unreferenced board annotations.
+ */
+function normalizeBadges(text, nudge, rawAnns) {
+  if (!rawAnns || !rawAnns.length) return { text, nudge, annotations: null };
+  const byOld = new Map();
+  for (const a of rawAnns) byOld.set(a.n, a);
+  const remap = new Map();
+  const ordered = [];
+  const register = (str) => {
+    if (!str) return;
+    for (const m of str.matchAll(BADGE_SCAN_RE)) {
+      const oldN = m[0].charCodeAt(0) - 0x245F;
+      if (!byOld.has(oldN) || remap.has(oldN)) continue;
+      const newN = ordered.length + 1;
+      remap.set(oldN, newN);
+      ordered.push({ ...byOld.get(oldN), n: newN });
+    }
+  };
+  register(text);
+  register(nudge);
+  if (!ordered.length) return { text, nudge, annotations: null };
+  const rewrite = (str) => (str ? str.replace(BADGE_SCAN_RE, (ch) => {
+    const newN = remap.get(ch.charCodeAt(0) - 0x245F);
+    return newN ? badgeChar(newN) : ch;
+  }) : str);
+  return { text: rewrite(text), nudge: rewrite(nudge), annotations: ordered };
+}
+
+function makeAnnotator(P) {
+  const items = [];
+  const byKey = new Map();
+  const canonFace = (f) => (P.hasVoids && P.faceRep && f >= 0 && f < P.faceRep.length ? P.faceRep[f] : f);
+  const alloc = (kind, id, tone = 'ref') => {
+    const key = `${kind}:${id}:${tone}`;
+    let n = byKey.get(key);
+    if (n === undefined) {
+      if (items.length >= BADGE_CHARS.length) return null;
+      n = items.length + 1;
+      byKey.set(key, n);
+      items.push({ kind, id, n, tone });
+    }
+    return badgeChar(n);
+  };
+  return {
+    face(f, tone = 'ref') {
+      const F = Math.max(0, (P.rows - 1) * (P.cols - 1));
+      if (f < 0 || f >= F || (P.hasVoids && P.faceExterior && P.faceExterior[f])) return 'the outside border';
+      const cf = canonFace(f);
+      return alloc('face', cf, tone) || faceName(P, f);
+    },
+    cell(i, tone = 'ref') {
+      if (i < 0 || i >= P.N) return '';
+      return alloc('cell', i, tone) || cellName(P, i);
+    },
+    edge(x, tone = 'step') {
+      if (x < 0 || x >= P.numEdges) return '';
+      return alloc('edge', x, tone) || edgeName(P, x);
+    },
+    room(cells, tone = 'ref') {
+      if (!cells || !cells.length) return '';
+      let sumR = 0, sumC = 0;
+      for (let k = 0; k < cells.length; k++) {
+        sumR += (cells[k] / P.cols) | 0;
+        sumC += cells[k] % P.cols;
+      }
+      const mr = sumR / cells.length, mc = sumC / cells.length;
+      const hasClue = (u) => Boolean(
+        P.clue[u] !== 0
+        || (P.hasMoonSun && P.moonsunAtCell[u] >= 0)
+        || (P.hasMidloop && P.midloopAtCell[u] >= 0)
+        || (P.hasGeradeweg && P.geradeAtCell[u] >= 0)
+        || (P.hasShingoki && P.shingokiAtCell[u] >= 0)
+        || (P.hasBalance && P.balanceAtCell[u] >= 0),
+      );
+      let best = cells[0], bestScore = Infinity;
+      for (let k = 0; k < cells.length; k++) {
+        const u = cells[k];
+        const r = (u / P.cols) | 0, c = u % P.cols;
+        const d = Math.hypot(r - mr, c - mc) + (hasClue(u) ? 50 : 0);
+        if (d < bestScore) { bestScore = d; best = u; }
+      }
+      return alloc('room', best, tone) || cellName(P, best);
+    },
+    list() { return items.length ? items : null; },
+  };
+}
+
 export const cellName = (P, i) => `${colName(i % P.cols)}${((i / P.cols) | 0) + 1}`;
 export const edgeName = (P, x) => {
   const [a, b] = edgeCells(P, x);
@@ -377,7 +470,10 @@ export function explainStep(P, step, st = null) {
   const roles = { clue: [], area: [], focus: [], problem: [], exit: [], path: [] };
   const nudgeRoles = { clue: [], area: [], focus: [], problem: [], exit: [], path: [] };
   const chain = [];
+  const ann = makeAnnotator(P);
   let hyp = null;
+  let hypText = null;
+  let hypAnnotations = null;
   let checker = false;
   let faces = null;
   let text = '';
@@ -702,23 +798,40 @@ export function explainStep(P, step, st = null) {
         roles.clue.push(...info.clues);
         nudgeRoles.clue.push(...info.clues);
       }
-      nudge = `Look at ${edgeName(P, info.edge)} — use Inside/Outside shading to compare the two squares on either side of it.`;
+      nudge = 'Look at the highlighted edge — use Inside/Outside shading to compare the two squares on either side.';
       faces = { in: info.facesIn || [], out: info.facesOut || [], anchored: true };
       const sideName = (par) => (par === 1 ? 'Inside' : 'Outside');
       text = info.val === E_ON
-        ? `Inside/outside shading puts opposite sides (${sideName(info.parA)} and ${sideName(info.parB)}) across ${edgeName(P, info.edge)}, so the loop must cross between them (draw ${edgeName(P, info.edge)}).`
-        : `Inside/outside shading puts ${sideName(info.parA)} on both sides of ${edgeName(P, info.edge)}, so the loop cannot pass between them (cross out ${edgeName(P, info.edge)}).`;
+        ? `Inside/outside shading puts opposite sides (${sideName(info.parA)} and ${sideName(info.parB)}) across the marked edge, so the loop must cross between them.`
+        : `Inside/outside shading puts ${sideName(info.parA)} on both sides of the marked edge, so the loop cannot pass between them.`;
       break;
     }
     case 'shadeConnect':
     case 'shadeConnectClue': {
       const isOut = info.side === 0;
       const trapped = info.trapped || [];
+      const shortMove = (faceTag = null) => {
+        if (targets.faceIn.length && targets.faceOut.length) return 'shade each side accordingly';
+        if (targets.faceIn.length) {
+          return faceTag && targets.faceIn.length === 1
+            ? `shade ${faceTag} Inside`
+            : `shade the highlighted ${targets.faceIn.length === 1 ? 'square' : 'squares'} Inside`;
+        }
+        if (targets.faceOut.length) {
+          return faceTag && targets.faceOut.length === 1
+            ? `shade ${faceTag} Outside`
+            : `shade the highlighted ${targets.faceOut.length === 1 ? 'square' : 'squares'} Outside`;
+        }
+        if (targets.segOn.length + targets.segOff.length === 1) {
+          return targets.segOn.length ? 'draw the marked edge' : 'cross out the marked edge';
+        }
+        return describeMarks(P, targets);
+      };
       if (info.mode === 'pocketIn' || info.mode === 'pocketOut') {
         const pkt = info.pocketFaces || [info.face];
         const isSingle = pkt.length === 1;
-        const pktDesc = isSingle ? `square ${faceName(P, pkt[0])}` : `the highlighted ${pkt.length}-square pocket`;
-        const pktDescCap = isSingle ? `Square ${faceName(P, pkt[0])}` : `The highlighted ${pkt.length}-square pocket`;
+        const pktDesc = isSingle ? 'the highlighted square' : `the highlighted ${pkt.length}-square pocket`;
+        const pktDescCap = isSingle ? 'The highlighted square' : `The highlighted ${pkt.length}-square pocket`;
         const isFaceMove = targets.faceIn.length > 0 || targets.faceOut.length > 0;
         if (info.mode === 'pocketIn') {
           faces = {
@@ -730,8 +843,8 @@ export function explainStep(P, step, st = null) {
           };
           nudge = `Look at ${pktDesc} — check whether it can reach the outside border without crossing the loop or Inside squares.`;
           text = isFaceMove
-            ? `${pktDescCap} cannot reach the outside border without crossing the loop or Inside squares, so it cannot be Outside — ${describeMarks(P, targets)}.`
-            : `${pktDescCap} cannot reach the outside border without crossing the loop or Inside squares, so it must be Inside: ${describeMarks(P, targets)}.`;
+            ? `${pktDescCap} cannot reach the outside border without crossing the loop or Inside squares, so it cannot be Outside — ${shortMove()}.`
+            : `${pktDescCap} cannot reach the outside border without crossing the loop or Inside squares, so it must be Inside — ${shortMove()}.`;
         } else {
           faces = {
             in: info.inFaces || [],
@@ -742,23 +855,23 @@ export function explainStep(P, step, st = null) {
           };
           nudge = `Look at ${pktDesc} — check whether it can connect to the loop’s interior without crossing the loop or Outside squares.`;
           text = isFaceMove
-            ? `${pktDescCap} is completely cut off from the loop’s interior by loop segments and Outside squares, so it cannot be Inside — ${describeMarks(P, targets)}.`
-            : `${pktDescCap} is completely cut off from the loop’s interior by loop segments and Outside squares, so it must be Outside: ${describeMarks(P, targets)}.`;
+            ? `${pktDescCap} is completely cut off from the loop’s interior by loop segments and Outside squares, so it cannot be Inside — ${shortMove()}.`
+            : `${pktDescCap} is completely cut off from the loop’s interior by loop segments and Outside squares, so it must be Outside — ${shortMove()}.`;
         }
       } else if (info.mode === 'anchorOutTrap' || info.mode === 'anchorInTrap') {
         const trapList = trapped.length ? trapped : [info.trappedFace ?? info.face];
-        const trapPlural = trapList.length > 1 && trapList.length <= 3;
+        const trapPlural = trapList.length > 1 && trapList.length <= 2;
         const trapDesc = trapList.length === 1
-          ? `square ${faceName(P, trapList[0])}`
-          : (trapList.length <= 3 ? `squares ${joinList(trapList.map((f) => faceName(P, f)))}` : `the hatched ${trapList.length}-square region`);
-        const trapNudgeDesc = trapList.length <= 3 ? trapDesc : `the highlighted ${trapList.length}-square region`;
+          ? `square ${ann.face(trapList[0])}`
+          : (trapList.length === 2 ? `squares ${ann.face(trapList[0])} and ${ann.face(trapList[1])}` : `the hatched ${trapList.length}-square region`);
+        const trapNudgeDesc = trapList.length === 1 ? 'the highlighted square' : `the highlighted ${trapList.length}-square region`;
         const trapPronoun = trapPlural ? 'they' : 'it';
         const wallOpp = info.wallOppFaces || [];
         const wallClause = wallOpp.length === 0
           ? ''
-          : (wallOpp.length <= 4
-            ? ` (blocking at ${joinList(wallOpp.map((f) => faceName(P, f)))})`
-            : ` (blocking at ${joinList(wallOpp.slice(0, 3).map((f) => faceName(P, f)))} and ${wallOpp.length - 3} more)`);
+          : (wallOpp.length <= 3
+            ? ` (blocking at ${joinList(wallOpp.map((f) => ann.face(f)))})`
+            : ` (blocking at ${joinList(wallOpp.slice(0, 2).map((f) => ann.face(f)))} and ${wallOpp.length - 2} more)`);
         const isFaceMove = targets.faceIn.length > 0 || targets.faceOut.length > 0;
         const isInTrap = info.mode === 'anchorInTrap';
         // Avoid painting inverted or duplicate tints underneath targets.faceIn / targets.faceOut;
@@ -774,10 +887,10 @@ export function explainStep(P, step, st = null) {
         };
         if (info.mode === 'anchorOutTrap') {
           nudge = `Look at ${trapNudgeDesc} — check whether that side of the linked shading group can reach the outside border.`;
-          text = `Loop lines, ✕ marks, and clues link the highlighted squares into two opposite sides (one Inside, one Outside). If ${trapDesc} were Outside, ${trapPronoun} would be sealed off from the board border by the loop, existing Inside squares, and the opposite side${wallClause} — impossible for a single loop. So that side must be Inside — ${describeMarks(P, targets)}.`;
+          text = `Loop lines, ✕ marks, and clues link the highlighted squares into two opposite sides (one Inside, one Outside). If ${trapDesc} were Outside, ${trapPronoun} would be sealed off from the board border by the loop, existing Inside squares, and the opposite side${wallClause} — impossible for a single loop. So that side must be Inside.`;
         } else {
           nudge = `Look at ${trapNudgeDesc} — check whether that side of the linked shading group can connect to the existing Inside squares.`;
-          text = `Loop lines, ✕ marks, and clues link the highlighted squares into two opposite sides (one Inside, one Outside). If ${trapDesc} were Inside, ${trapPronoun} would be cut off from the existing Inside squares by the loop, the board border, and the opposite side${wallClause} — impossible for a single loop. So that side must be Outside — ${describeMarks(P, targets)}.`;
+          text = `Loop lines, ✕ marks, and clues link the highlighted squares into two opposite sides (one Inside, one Outside). If ${trapDesc} were Inside, ${trapPronoun} would be cut off from the existing Inside squares by the loop, the board border, and the opposite side${wallClause} — impossible for a single loop. So that side must be Outside.`;
         }
       } else if (info.mode === 'relFace') {
         faces = {
@@ -787,8 +900,10 @@ export function explainStep(P, step, st = null) {
           focus: info.focusFaces || [info.face],
           anchored: false,
         };
-        nudge = `Look at ${faceName(P, info.face)} and the highlighted same-side squares — check how they can stay connected.`;
-        text = `Loop lines, ✕ marks, and clues put the highlighted teal squares on the same side of the loop. If ${faceName(P, info.face)} were on the opposite side, ${faceName(P, info.trappedFace)} would be cut off from the rest of its side — impossible for a single loop. So ${faceName(P, info.face)} must match the teal side: ${describeMarks(P, targets)}.`;
+        const fTag = ann.face(info.face);
+        const tTag = ann.face(info.trappedFace);
+        nudge = 'Look at the highlighted square and the Side A squares — check how they can stay connected.';
+        text = `Loop lines, ✕ marks, and clues put the Side A squares on the same side of the loop. If ${fTag} were on the opposite side, ${tTag} would be cut off from the rest of its side — impossible for a single loop. So ${fTag} must match Side A — ${shortMove(fTag)}.`;
       } else if (info.mode === 'relEdge') {
         const [a, b] = edgeCells(P, info.edge);
         roles.focus.push(a, b);
@@ -800,8 +915,9 @@ export function explainStep(P, step, st = null) {
           focus: [],
           anchored: false,
         };
-        nudge = `Look at ${edgeName(P, info.edge)} and the highlighted same-side squares — check how they can stay connected.`;
-        text = `Drawing ${edgeName(P, info.edge)} would split the highlighted same-side squares (trapping ${faceName(P, info.trappedFace)}), so cross out ${edgeName(P, info.edge)}.`;
+        const tTag = ann.face(info.trappedFace);
+        nudge = 'Look at the highlighted edge and the Side A squares — check how they can stay connected.';
+        text = `Drawing the marked edge would split the Side A squares (trapping ${tTag}), so cross it out.`;
       } else if (info.mode === 'outFace' || info.mode === 'inFace') {
         faces = {
           in: isOut ? [] : trapped,
@@ -812,14 +928,16 @@ export function explainStep(P, step, st = null) {
         };
         const opp = isOut ? 'Inside' : 'Outside';
         const keep = isOut ? 'Outside' : 'Inside';
+        const fTag = ann.face(info.face);
+        const tTag = ann.face(info.trappedFace);
         const reason = isOut
-          ? `the Outside pocket at ${faceName(P, info.trappedFace)} would be trapped with no way out to the border`
-          : `the Inside region at ${faceName(P, info.trappedFace)} would be cut off from the rest of the loop’s interior`;
-        nudge = `Look at ${faceName(P, info.face)} and the highlighted ${keep} pocket — check how the pocket can connect.`;
+          ? `${tTag} would be trapped with no way out to the border`
+          : `${tTag} would be cut off from the rest of the loop’s interior`;
+        nudge = `Look at the highlighted square and the ${keep} pocket — check how the pocket can connect.`;
         const isFaceMove = targets.faceIn.length > 0 || targets.faceOut.length > 0;
         text = isFaceMove
-          ? `If ${faceName(P, info.face)} were ${opp}, ${reason} — ${describeMarks(P, targets)}.`
-          : `If ${faceName(P, info.face)} were ${opp}, ${reason}. So ${faceName(P, info.face)} must be ${keep}: ${describeMarks(P, targets)}.`;
+          ? `If ${fTag} were ${opp}, ${reason} — so ${shortMove(fTag)}.`
+          : `If ${fTag} were ${opp}, ${reason}. So ${fTag} must be ${keep} — ${shortMove(fTag)}.`;
       } else {
         const [a, b] = edgeCells(P, info.edge);
         roles.focus.push(a, b);
@@ -831,11 +949,12 @@ export function explainStep(P, step, st = null) {
           focus: [],
           anchored: true,
         };
+        const tTag = ann.face(info.trappedFace);
         const reason = isOut
-          ? `the Outside pocket at ${faceName(P, info.trappedFace)} would be sealed off from the border`
-          : `the Inside region at ${faceName(P, info.trappedFace)} would be disconnected from the rest of the interior`;
-        nudge = `Look at ${edgeName(P, info.edge)} and the highlighted ${isOut ? 'Outside' : 'Inside'} pocket — check how the pocket can connect.`;
-        text = `Drawing ${edgeName(P, info.edge)} would close the last passage so ${reason}, so cross out ${edgeName(P, info.edge)}.`;
+          ? `${tTag} would be sealed off from the border`
+          : `${tTag} would be disconnected from the rest of the interior`;
+        nudge = `Look at the highlighted edge and the ${isOut ? 'Outside' : 'Inside'} pocket — check how the pocket can connect.`;
+        text = `Drawing the marked edge would close the last passage so ${reason}, so cross it out.`;
       }
       break;
     }
@@ -853,10 +972,18 @@ export function explainStep(P, step, st = null) {
       nudgeRoles.clue.push(...(info.clues || []));
       const isSl = rule === 'faceSlither' || (rule === 'clueShade' && (info.slitherFaces?.length > 0));
       const clueCells = info.clues || [];
-      const edgeStr = isFaceMove ? '' : edgeName(P, info.edge);
+      const slFaces = info.slitherFaces || [];
+      const slCount = slFaces.length;
+      const slitherCounts = new Map();
+      if (P.hasSlither) {
+        for (const sf of slFaces) {
+          const n = P.slitherNum[sf];
+          if (n >= 0) slitherCounts.set(n, (slitherCounts.get(n) || 0) + 1);
+        }
+      }
       const targetStr = isFaceMove
-        ? (targetFaceList.length <= 2 ? joinList(targetFaceList.map((f) => faceName(P, f))) : 'the highlighted squares')
-        : edgeStr;
+        ? `the highlighted ${targetFaceList.length === 1 ? 'square' : 'squares'}`
+        : 'the highlighted edge';
       const hasCircleClues = clueCells.some((c) => P.clue[c] !== 0);
       const activeVariants = VARIANTS_CANONICAL.filter((v) => v.active(P));
       const variantCopies = [];
@@ -866,7 +993,6 @@ export function explainStep(P, step, st = null) {
           if (cp) variantCopies.push(cp);
         }
       }
-      const slCount = (info.slitherFaces || []).length;
       nudge = isFaceMove
         ? (isSl && slCount > 0
           ? `Look at ${targetStr} and the highlighted numbered ${slCount === 1 ? 'square' : 'squares'} — use Inside/Outside shading to deduce ${targetFaceList.length === 1 ? 'its color' : 'their colors'}.`
@@ -874,51 +1000,58 @@ export function explainStep(P, step, st = null) {
             ? `Look at ${targetStr} and the highlighted ${clueCells.length === 1 ? 'clue' : 'clues'} — use Inside/Outside shading to deduce ${targetFaceList.length === 1 ? 'its color' : 'their colors'}.`
             : `Look at ${targetStr} — use Inside/Outside shading to deduce ${targetFaceList.length === 1 ? 'its color' : 'their colors'}.`)
         : isSl
-          ? `Look at ${edgeStr} — use Inside/Outside shading around the numbered squares to compare the two sides.`
+          ? 'Look at the highlighted edge — use Inside/Outside shading around the numbered squares to compare the two sides.'
           : clueCells.length
             ? (variantCopies.length === 1 && !hasCircleClues
               ? variantCopies[0].nudge
               : variantCopies.length > 0
-                ? `Look at ${edgeStr} and the highlighted clues — use Inside/Outside shading to compare the squares on either side.`
-                : `Look at ${edgeStr} and the highlighted circles — use circle Inside/Outside shading to compare the squares on either side.`)
-            : `Look at ${edgeStr} — use relative Inside/Outside shading to compare the squares on either side.`;
+                ? 'Look at the highlighted edge and clues — use Inside/Outside shading to compare the squares on either side.'
+                : 'Look at the highlighted edge and circles — use circle Inside/Outside shading to compare the squares on either side.')
+            : 'Look at the highlighted edge — use relative Inside/Outside shading to compare the squares on either side.';
       const targetSet = isFaceMove ? new Set(targetFaceList) : null;
       faces = {
         in: isFaceMove ? (info.facesIn || []).filter((f) => !targetSet.has(f)) : (info.facesIn || []),
         out: isFaceMove ? (info.facesOut || []).filter((f) => !targetSet.has(f)) : (info.facesOut || []),
-        clue: info.slitherFaces || [],
+        clue: slFaces,
         focus: isFaceMove ? targetFaceList : [],
         anchored: !!info.anchored,
       };
       const label = (par) => (info.anchored ? (par === 1 ? 'Inside' : 'Outside') : (par === 1 ? 'Side A' : 'Side B'));
-      const linkHelpers = { cellName, faceName, edgeName, EXT: info.EXT };
+      const fTag = (_, f) => ann.face(f);
+      const singleClue = clueCells.length === 1;
+      const linkHelpers = { cellName, faceName: fTag, edgeName, EXT: info.EXT, slitherCounts, singleClue };
       const describeLink = (s, destPar) => {
         const sameColorGroup = isFaceMove && info.targetFaces && info.targetFaces.length > 1
           && info.targetFaces.some((tf) => tf.f === s.to)
           && info.targetFaces.every((tf) => tf.par === destPar);
         const dst = sameColorGroup
-          ? joinList(info.targetFaces.map((tf) => faceName(P, tf.f)))
-          : faceName(P, s.to);
+          ? joinList(info.targetFaces.map((tf) => ann.face(tf.f)))
+          : ann.face(s.to);
         const col = label(destPar);
+        const src = s.from === info.EXT ? 'the outside border' : ann.face(s.from);
         switch (s.reason.kind) {
           case 'edgeOn':
-            return `crossing line ${edgeName(P, s.reason.edge)} makes ${dst} ${col}`;
+            return `crossing the line from ${src} makes ${dst} ${col}`;
           case 'edgeOff':
-            return `crossing ✕ at ${edgeName(P, s.reason.edge)} keeps ${dst} ${col}`;
-          case 'whiteDiag':
-            return `flipping diagonally across white circle ${cellName(P, s.reason.cell)} makes ${dst} ${col}`;
+            return `crossing the ✕ from ${src} keeps ${dst} ${col}`;
+          case 'whiteDiag': {
+            const wc = singleClue ? 'the white circle' : `white circle ${cellName(P, s.reason.cell)}`;
+            return `flipping diagonally from ${src} across ${wc} makes ${dst} ${col}`;
+          }
           case 'blackDiag': {
-            const cn = cellName(P, s.reason.cell);
+            const bc = singleClue ? 'the black circle' : `black circle ${cellName(P, s.reason.cell)}`;
             if (s.reason.from && s.reason.from.length === 2) {
-              const place = (f) => (f === info.EXT ? 'the outside border' : faceName(P, f));
+              const place = (f) => (f === info.EXT ? 'the outside border' : ann.face(f));
               const [u, v] = s.reason.from;
               const rel = s.reason.sameKnown ? 'the same side' : 'opposite sides';
-              return `around black circle ${cn} (3-to-1 corner), ${place(u)} and ${place(v)} are on ${rel}, so the opposite diagonal makes ${dst} ${col}`;
+              return `around ${bc} (3-to-1 corner), ${place(u)} and ${place(v)} are on ${rel}, so the opposite diagonal makes ${dst} ${col}`;
             }
-            return `by the 3-to-1 corner rule at black circle ${cn}, ${dst} is ${col}`;
+            return `by the 3-to-1 corner rule at ${bc}, ${dst} is ${col}`;
           }
-          case 'blackLeg':
-            return `black circle ${cellName(P, s.reason.cell)}'s forced 2-step leg makes ${dst} ${col}`;
+          case 'blackLeg': {
+            const bc = singleClue ? 'the black circle' : `black circle ${cellName(P, s.reason.cell)}`;
+            return `${bc}’s forced 2-step leg makes ${dst} ${col}`;
+          }
           default:
             for (const v of activeVariants) {
               if (v.describeParityLink) {
@@ -967,7 +1100,7 @@ export function explainStep(P, step, st = null) {
       const clauses = picked.map((x) => {
         if (x.s.reason.kind === 'slitherPair') {
           const pk = `${x.s.reason.face}:${x.s.reason.fromXor}`;
-          if (seenSlitherPair.has(pk)) return `and likewise ${faceName(P, x.s.to)} must be ${label(x.curP)}`;
+          if (seenSlitherPair.has(pk)) return `and likewise ${ann.face(x.s.to)} must be ${label(x.curP)}`;
           seenSlitherPair.add(pk);
         }
         return describeLink(x.s, x.curP);
@@ -983,14 +1116,25 @@ export function explainStep(P, step, st = null) {
           ? variantCopies[0].heading
           : variantCopies.length > 0 ? 'Clue shading' : 'Circle shading');
       if (isFaceMove) {
-        const marksText = describeMarks(P, targets);
+        const faceParts = [];
+        if (targets.faceIn.length) {
+          faceParts.push(targets.faceIn.length <= 3
+            ? `shade ${joinList(targets.faceIn.map((f) => ann.face(f)))} Inside`
+            : `shade ${plural(targets.faceIn.length, 'square')} Inside`);
+        }
+        if (targets.faceOut.length) {
+          faceParts.push(targets.faceOut.length <= 3
+            ? `shade ${joinList(targets.faceOut.map((f) => ann.face(f)))} Outside`
+            : `shade ${plural(targets.faceOut.length, 'square')} Outside`);
+        }
+        const marksText = faceParts.join('; ');
         text = chainDesc
           ? `${heading}: ${chainDesc} — ${marksText}.`
           : `${heading}: ${marksText}.`;
       } else {
         const sideStr = info.val === E_ON
-          ? `puts opposite sides (${label(info.parA)} and ${label(info.parB)}) across ${edgeStr}, so draw ${edgeStr}`
-          : `puts ${label(info.parA)} on both sides of ${edgeStr}, so cross out ${edgeStr}`;
+          ? `puts opposite sides (${label(info.parA)} and ${label(info.parB)}) across the marked edge, so draw it`
+          : `puts ${label(info.parA)} on both sides of the marked edge, so cross it out`;
         text = chainDesc
           ? `${heading}: ${chainDesc}. That ${sideStr}.`
           : `${heading} ${sideStr}.`;
@@ -1002,8 +1146,10 @@ export function explainStep(P, step, st = null) {
       roles.path.push(info.u, info.v, info.uFar, info.vFar);
       nudgeRoles.area.push(...(info.area || []));
       nudgeRoles.path.push(info.u, info.v, info.uFar, info.vFar);
-      nudge = `Look at the highlighted area and count the open ends entering it.`;
-      text = `The highlighted area has only two open ends (${cellName(P, info.u)} and ${cellName(P, info.v)}), so they must connect inside it; that makes ${cellName(P, info.uFar)} and ${cellName(P, info.vFar)} ends of one path, so ${edgeName(P, info.edge)} cannot close them early.`;
+      const uTag = ann.cell(info.u);
+      const vTag = ann.cell(info.v);
+      nudge = 'Look at the highlighted area and count the open ends entering it.';
+      text = `The highlighted area has only two open ends (${uTag} and ${vTag}), so they must connect inside it; that joins their far ends into one path, so the marked edge cannot close them early.`;
       break;
     }
     case 'blackStraightShade': {
@@ -1023,13 +1169,13 @@ export function explainStep(P, step, st = null) {
         focus: [],
         anchored: true,
       };
-      const place = (f) => (f === info.EXT ? 'outside the board' : faceName(P, f));
+      const place = (f) => (f === info.EXT ? 'the outside border' : ann.face(f));
       const pairStr = `${place(info.fA)} and ${place(info.fB)}`;
       nudge = `Look at the black circle at ${cellName(P, c)} and the shading around ${cellName(P, mid)}.`;
       const tail = targets.segOn.length
         ? `it must go two cells ${DIR_WORD[info.dir]}`
-        : `cross out ${joinList(targets.segOff.map((x) => edgeName(P, x)))}`;
-      text = `Diagonally opposite squares around ${cellName(P, mid)} (${pairStr}) are both ${sideLabel}, so the loop cannot pass straight through ${cellName(P, mid)} (a straight line separates opposite diagonals onto opposite sides). Therefore the black circle at ${cellName(P, c)} cannot go ${DIR_WORD[info.blockedDir]} — ${tail}.`;
+        : 'cross out the marked edge';
+      text = `Diagonally opposite squares around ${cellName(P, mid)} (${pairStr}) are both ${sideLabel}, so the loop cannot pass straight through ${cellName(P, mid)}. Therefore the black circle cannot go ${DIR_WORD[info.blockedDir]} — ${tail}.`;
       break;
     }
     case 'blackBothTurnsFail': {
@@ -1331,9 +1477,9 @@ export function explainStep(P, step, st = null) {
           if (sideDir >= 0) {
             atomicFolded = true;
             faces = { in: [], out: [], clue: [sf], focus: [], anchored: false };
-            nudge = `Look at the 3 square at ${faceName(P, sf)}.`;
-            hypStr = `the unused side of the 3 at ${faceName(P, sf)} is its ${EDGE_WORD[sideDir]} side (${edgeName(P, info.edge)})`;
-            verdict = `the 3 at ${faceName(P, sf)} must use its ${EDGE_WORD[sideDir]} side (draw ${edgeName(P, info.edge)})`;
+            nudge = 'Look at the highlighted 3.';
+            hypStr = `the unused side of the highlighted 3 is its ${EDGE_WORD[sideDir]} side`;
+            verdict = `the highlighted 3 must use its ${EDGE_WORD[sideDir]} side (draw ${edgeName(P, info.edge)})`;
             startStep = 1;
           }
         }
@@ -1376,10 +1522,10 @@ export function explainStep(P, step, st = null) {
             const altPair = info.hyp === E_ON ? pairWithout : pairWith;
             atomicFolded = true;
             faces = { in: [], out: [], clue: [sc.f], focus: [], anchored: false };
-            nudge = `Look at the 2 square at ${faceName(P, sc.f)} — it has only two valid placements.`;
-            hypPrefix = `The 2 at ${faceName(P, sc.f)} must be either ${slitherPairLabel(hypPair)} or ${slitherPairLabel(altPair)}. `;
+            nudge = 'Look at the highlighted 2 — it has only two valid placements.';
+            hypPrefix = `The highlighted 2 must be either ${slitherPairLabel(hypPair)} or ${slitherPairLabel(altPair)}. `;
             hypStr = `it uses ${slitherPairLabel(hypPair)}`;
-            verdict = `the 2 at ${faceName(P, sc.f)} must use ${slitherPairLabel(altPair)} (${info.deduce === E_ON ? `draw ${edgeName(P, info.edge)}` : offListStr})`;
+            verdict = `the highlighted 2 must use ${slitherPairLabel(altPair)} (${info.deduce === E_ON ? `draw ${edgeName(P, info.edge)}` : offListStr})`;
             startStep = 0;
             while (startStep < rawSteps.length && stepOnlyOnFace(rawSteps[startStep])) startStep++;
             break;
@@ -1400,9 +1546,9 @@ export function explainStep(P, step, st = null) {
             if (fillDirs.length === 2) {
               atomicFolded = true;
               faces = { in: [], out: [], clue: [sf], focus: [], anchored: false };
-              nudge = `Look at the 2 square at ${faceName(P, sf)}.`;
-              hypStr = `the 2 at ${faceName(P, sf)} uses ${slitherPairLabel(fillDirs)} (leaving ${edgeName(P, info.edge)} blank)`;
-              verdict = `the 2 at ${faceName(P, sf)} must use its ${EDGE_WORD[sideDir]} side (draw ${edgeName(P, info.edge)})`;
+              nudge = 'Look at the highlighted 2.';
+              hypStr = `the highlighted 2 uses ${slitherPairLabel(fillDirs)} (leaving its ${EDGE_WORD[sideDir]} side blank)`;
+              verdict = `the highlighted 2 must use its ${EDGE_WORD[sideDir]} side (draw ${edgeName(P, info.edge)})`;
               startStep = 1;
             }
           }
@@ -1425,7 +1571,20 @@ export function explainStep(P, step, st = null) {
           if (rep.state.e[x] === E_ON && st.e[x] !== E_ON && x !== info.edge) chain.push(x);
         }
       }
-      const clauses = [];
+      const stepAnchor = (s) => {
+        if (s.sets && s.sets.length) {
+          const onSet = s.sets.find(([kind, x, v]) => kind === 'e' && v === E_ON && x >= 0);
+          if (onSet) return { kind: 'edge', id: onSet[1] };
+        }
+        if (s.info && s.info.cell !== undefined && s.info.cell >= 0) return { kind: 'cell', id: s.info.cell };
+        if (s.info && s.info.face !== undefined && s.info.face >= 0) return { kind: 'face', id: s.info.face };
+        if (s.sets && s.sets.length) {
+          const offSet = s.sets.find(([kind, x, v]) => kind === 'e' && v === E_OFF && x >= 0);
+          if (offSet) return { kind: 'edge', id: offSet[1] };
+        }
+        return null;
+      };
+      const clauseEntries = [];
       const tailSteps = rawSteps.slice(startStep);
       for (let i = 0; i < tailSteps.length; ) {
         const s = tailSteps[i];
@@ -1447,22 +1606,32 @@ export function explainStep(P, step, st = null) {
             const farEnd = lastSegs.length === 1
               ? cellName(P, lastSegs[0][0] === lastCell ? lastSegs[0][1] : lastSegs[0][0])
               : cellName(P, lastCell);
-            clauses.push(`the forced path from ${firstCell} reaches ${farEnd}`);
+            clauseEntries.push({
+              text: `the forced path from ${firstCell} reaches ${farEnd}`,
+              anchor: stepAnchor(run[0]),
+            });
           } else {
-            for (const stItem of run) clauses.push(describeChainStep(P, stItem));
+            for (const stItem of run) {
+              clauseEntries.push({ text: describeChainStep(P, stItem), anchor: stepAnchor(stItem) });
+            }
           }
           i = j;
         } else if (s.rule === 'deadEnd' && i + 1 < tailSteps.length && tailSteps[i + 1].rule === 'deadEnd') {
           let j = i + 1;
           while (j < tailSteps.length && tailSteps[j].rule === 'deadEnd') j++;
-          const cells = tailSteps.slice(i, j).map((stItem) => cellName(P, stItem.info.cell));
-          clauses.push(`${joinList(cells)} become dead ends`);
+          const run = tailSteps.slice(i, j);
+          const cells = run.map((stItem) => cellName(P, stItem.info.cell));
+          clauseEntries.push({
+            text: `${joinList(cells)} become dead ends`,
+            anchor: stepAnchor(run[0]),
+          });
           i = j;
         } else {
-          clauses.push(describeChainStep(P, s));
+          clauseEntries.push({ text: describeChainStep(P, s), anchor: stepAnchor(s) });
           i++;
         }
       }
+      const clauses = clauseEntries.map((ce) => ce.text);
       const end = describeContradiction(P, info.broke, finalState);
       if (end.extraChain && end.extraChain.length) {
         for (const x of end.extraChain) if (!chain.includes(x)) chain.push(x);
@@ -1475,12 +1644,31 @@ export function explainStep(P, step, st = null) {
         if (faces) faces = { ...faces, problem: [...(faces.problem || []), end.face] };
         else faces = { in: [], out: [], clue: [], focus: [], problem: [end.face] };
       }
-      const chainText = clauses.length > 5
-        ? `: then ${clauses.slice(0, 3).join('; then ')} (${clauses.length - 4} more forced steps); then ${clauses[clauses.length - 1]}; and finally ${end.text}.`
-        : clauses.length
-          ? `: then ${clauses.join('; then ')}; and finally ${end.text}.`
-          : `: ${end.text}.`;
-      text = `${hypPrefix}Imagine ${hypStr}${chainText} So ${verdict}.`;
+      const formatChain = (items, totalCount) => (totalCount > 5
+        ? `: then ${items.slice(0, 3).join('; then ')} (${totalCount - 4} more forced steps); then ${items[3]}; and finally ${end.text}.`
+        : items.length
+          ? `: then ${items.join('; then ')}; and finally ${end.text}.`
+          : `: ${end.text}.`);
+      const shownPlain = clauses.length > 5 ? [...clauses.slice(0, 3), clauses[clauses.length - 1]] : clauses;
+      text = `${hypPrefix}Imagine ${hypStr}${formatChain(shownPlain, clauses.length)} So ${verdict}.`;
+      if (clauseEntries.length >= 2) {
+        const shownEntries = clauseEntries.length > 5
+          ? [...clauseEntries.slice(0, 3), clauseEntries[clauseEntries.length - 1]]
+          : clauseEntries;
+        const stepAnns = [];
+        const shownTagged = shownEntries.map((ce) => {
+          if (ce.anchor && stepAnns.length < BADGE_CHARS.length) {
+            const n = stepAnns.length + 1;
+            stepAnns.push({ kind: ce.anchor.kind, id: ce.anchor.id, n, tone: 'step' });
+            return `${badgeChar(n)} ${ce.text}`;
+          }
+          return ce.text;
+        });
+        if (stepAnns.length >= 2) {
+          hypAnnotations = stepAnns;
+          hypText = `${hypPrefix}Imagine ${hypStr}${formatChain(shownTagged, clauses.length)} So ${verdict}.`;
+        }
+      }
       break;
     }
     case 'tryEdge': {
@@ -1514,7 +1702,7 @@ export function explainStep(P, step, st = null) {
     }
     default: {
       const vFaces = { in: [], out: [], clue: [], focus: [] };
-      const vHelpers = { cellName, faceName, edgeName, joinList, describeMarks, roles, nudgeRoles, faces: vFaces, st };
+      const vHelpers = { cellName, faceName, edgeName, joinList, describeMarks, roles, nudgeRoles, faces: vFaces, st, ann };
       let matched = false;
       const hExp = explainHybridStep(P, { rule, info, targets }, vHelpers);
       if (hExp) {
@@ -1571,5 +1759,25 @@ export function explainStep(P, step, st = null) {
     roles[k] = uniq(roles[k]);
     nudgeRoles[k] = uniq(nudgeRoles[k]);
   }
-  return { rule, tier, weight, text, nudge, roles, nudgeRoles, targets, chain: uniq(chain), faces, ...(hyp ? { hyp } : {}), ...(checker ? { checker: true } : {}) };
+  const norm = normalizeBadges(text, nudge, ann.list());
+  text = norm.text;
+  nudge = norm.nudge;
+  const annotations = norm.annotations;
+  return {
+    rule,
+    tier,
+    weight,
+    text,
+    nudge,
+    roles,
+    nudgeRoles,
+    targets,
+    chain: uniq(chain),
+    faces,
+    ...(hyp ? { hyp } : {}),
+    ...(checker ? { checker: true } : {}),
+    ...(annotations ? { annotations } : {}),
+    ...(hypText ? { hypText } : {}),
+    ...(hypAnnotations ? { hypAnnotations } : {}),
+  };
 }

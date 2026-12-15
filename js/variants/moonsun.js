@@ -1898,7 +1898,7 @@ export function describeMoonSunChainStep(P, s, { cellName, edgeName, joinList })
   }
 }
 
-export function explainMoonSunStep(P, { rule, info, targets }, { cellName, edgeName, describeMarks, roles, nudgeRoles }) {
+export function explainMoonSunStep(P, { rule, info, targets }, { cellName, edgeName, describeMarks, roles, nudgeRoles, ann }) {
   if (!rule.startsWith('moonsun')) return null;
   const pushArea = (rid) => {
     const rm = P.moonsunRooms && P.moonsunRooms[rid];
@@ -1908,6 +1908,7 @@ export function explainMoonSunStep(P, { rule, info, targets }, { cellName, edgeN
       nudgeRoles?.area.push(rm.cells[i]);
     }
   };
+  const roomTag = (rid) => (ann && rid >= 0 && P.moonsunRooms && P.moonsunRooms[rid] ? ann.room(P.moonsunRooms[rid].cells) : '');
   const markStr = describeMarks(P, targets);
   const tail = markStr ? `: ${markStr}.` : '.';
 
@@ -1985,9 +1986,13 @@ export function explainMoonSunStep(P, { rule, info, targets }, { cellName, edgeN
     case 'moonsunAlternateCross': {
       pushArea(info.regId);
       pushArea(info.fromReg);
+      const rFrom = roomTag(info.fromReg);
+      const rTo = roomTag(info.regId);
       return {
         nudge: 'Follow the drawn border crossing between the two highlighted rooms — adjacent rooms along the loop must alternate Moon and Sun.',
-        text: `The loop crosses from a ${modeName(info.fromMode)} room at ${edgeName(P, info.crossEdge)}, so the entered room must be a ${modeName(info.mode)} room${tail}`,
+        text: rFrom && rTo
+          ? `The loop crosses from ${modeName(info.fromMode)} room ${rFrom} into room ${rTo}, so room ${rTo} must be a ${modeName(info.mode)} room${tail}`
+          : `The loop crosses from a ${modeName(info.fromMode)} room at ${edgeName(P, info.crossEdge)}, so the entered room must be a ${modeName(info.mode)} room${tail}`,
       };
     }
     case 'moonsunRoomStrandDone': {
@@ -2038,9 +2043,13 @@ export function explainMoonSunStep(P, { rule, info, targets }, { cellName, edgeN
         };
       }
       pushArea(info.fromReg);
+      const rFrom = roomTag(info.fromReg);
+      const rTo = roomTag(info.regId);
       return {
-        nudge: 'Count how many neighbor rooms the highlighted room can still connect to — both must have the opposite symbol type.',
-        text: `That room only has two reachable neighbor rooms left, forcing a connection with the ${modeName(info.fromMode)} room — so this must be a ${modeName(info.mode)} room${tail}`,
+        nudge: 'Count how many neighbor rooms the highlighted rooms can still connect to — connected rooms must alternate Moon and Sun.',
+        text: rFrom && rTo
+          ? `Room ${rFrom} (${modeName(info.fromMode)}) and room ${rTo} are forced to connect (only two reachable neighbor rooms remain), so room ${rTo} must be a ${modeName(info.mode)} room${tail}`
+          : `That room only has two reachable neighbor rooms left, forcing a connection with the ${modeName(info.fromMode)} room — so this must be a ${modeName(info.mode)} room${tail}`,
       };
     }
     case 'moonsunSymbolUnreachable': {

@@ -557,7 +557,7 @@ function checkSoFar() {
   toast(formatCheckResult(checkMarksAgainstSolution(state.P, state.marks)));
 }
 
-const showHint = (meta, text, extraLine, usedRoles, faceLabels = null, clueLabel = null, lineLegend = null, toggleButton = null, checker = false) => {
+const showHint = (meta, text, extraLine, usedRoles, faceLabels = null, clueLabel = null, lineLegend = null, toggleButton = null, checker = false, annotations = null) => {
   clearTimeout(toastTimer);
   $('toast').hidden = true;
   const box = $('hint-box');
@@ -576,6 +576,7 @@ const showHint = (meta, text, extraLine, usedRoles, faceLabels = null, clueLabel
     lineLegend: typeof lineLegend === 'object' ? lineLegend : null,
     toggleButton,
     checker,
+    annotations,
   });
   const h = box.offsetHeight;
   if (h > hintMinH) {

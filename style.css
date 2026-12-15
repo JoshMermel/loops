@@ -59,6 +59,13 @@
   --hint-path: rgba(122, 81, 149, 0.28);
   --hint-problem: #d55e00;
   --hint-ink: #8a6d00;
+  --hint-tag-bg: #1d4ed8;
+  --hint-tag-fg: #ffffff;
+  --hint-tag-toast-bg: #3b82f6;
+  --hint-tag-toast-fg: #ffffff;
+  --hint-step-fg: #ffffff;
+  --hint-step-toast-bg: #d55e00;
+  --hint-step-toast-fg: #ffffff;
 }
 
 :root[data-theme="dark"] {
@@ -121,6 +128,13 @@
   --hint-path: rgba(179, 157, 219, 0.35);
   --hint-problem: #ff8a50;
   --hint-ink: #ffd54f;
+  --hint-tag-bg: #60a5fa;
+  --hint-tag-fg: #0b1826;
+  --hint-tag-toast-bg: #1d4ed8;
+  --hint-tag-toast-fg: #ffffff;
+  --hint-step-fg: #1c0c00;
+  --hint-step-toast-bg: #c2410c;
+  --hint-step-toast-fg: #ffffff;
 }
 
 * { box-sizing: border-box; }
@@ -536,6 +550,29 @@ svg [hidden] { display: none; }
 #board .wrong-badge { fill: var(--color-error); stroke: var(--cell-bg); stroke-width: 1.8; pointer-events: none; }
 #board .wrong-badge-x { stroke: var(--cell-bg); stroke-width: 2; stroke-linecap: round; fill: none; pointer-events: none; }
 #board .wrong-clue { fill: none; stroke: var(--color-error); stroke-width: 3.2; stroke-dasharray: 4.5 3; opacity: 0.92; pointer-events: none; }
+#board .hint-badge-bg {
+  fill: var(--hint-tag-bg); stroke: var(--cell-bg); stroke-width: 1.8; pointer-events: none;
+}
+#board .hint-badge-text {
+  fill: var(--hint-tag-fg); font-size: 10.5px; font-weight: 800;
+  text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
+}
+#board .hint-badge-bg--step {
+  fill: var(--hint-problem); stroke: var(--cell-bg); stroke-width: 1.8; pointer-events: none;
+}
+#board .hint-badge-text--step {
+  fill: var(--hint-step-fg); font-size: 10.5px; font-weight: 800;
+  text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
+}
+.toast.hint .hint-tag {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 1.25em; height: 1.25em; padding: 0 0.22em; margin: 0 1px;
+  border-radius: 4px; font-size: 0.78em; font-weight: 800; line-height: 1; vertical-align: 0.06em;
+  background: var(--hint-tag-toast-bg); color: var(--hint-tag-toast-fg);
+}
+.toast.hint .hint-tag--step {
+  background: var(--hint-step-toast-bg); color: var(--hint-step-toast-fg);
+}
 
 .toast {
   position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); max-width: 90vw;

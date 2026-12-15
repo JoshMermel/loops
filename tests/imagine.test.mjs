@@ -271,8 +271,8 @@ test('atomic imagine explanations: forced-black gray framing, Slitherlink 3 lead
   // Slitherlink 3 atomic lead-in names unused side and repeats subject in conclusion
   {
     const { exp } = replayFixture(FIX_COR_SL_253, (s) => s.rule === 'imagineTrace');
-    assert.match(exp.text, /Imagine the unused side of the 3 at D5–E6 is its top side/);
-    assert.match(exp.text, /So the 3 at D5–E6 must use its top side/);
+    assert.match(exp.text, /Imagine the unused side of the highlighted 3 is its top side/);
+    assert.match(exp.text, /So the highlighted 3 must use its top side/);
   }
 
   // Myopia contradiction in Expert 2-clue chain highlights problem square and repeats subject in conclusion

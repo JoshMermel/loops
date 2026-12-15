@@ -411,17 +411,17 @@ export function explainInoutStep(P, step, helpers) {
   let nudge, text;
   if (info.mode === 'border') {
     const tag = info.side === 'I' ? 'IN' : 'OUT';
-    nudge = `Look at the ${tag} square ${faceName(P, info.face)} on the outer edge of the board.`;
+    nudge = `Look at the highlighted ${tag} square on the outer edge of the board.`;
     text = info.side === 'I'
-      ? `Square ${faceName(P, info.face)} is marked IN and sits on the board border (outside), so the loop must separate them — draw ${edgeName(P, info.edge)}.`
-      : `Square ${faceName(P, info.face)} is marked OUT and sits on the board border (outside), so the loop cannot pass between them — cross out ${edgeName(P, info.edge)}.`;
+      ? `The highlighted IN square sits on the board border (outside), so the loop must separate them — draw ${edgeName(P, info.edge)}.`
+      : `The highlighted OUT square sits on the board border (outside), so the loop cannot pass between them — cross out ${edgeName(P, info.edge)}.`;
   } else {
     const t1 = info.side === 'I' ? 'IN' : 'OUT';
     const t2 = info.side2 === 'I' ? 'IN' : 'OUT';
-    nudge = `Look at the adjacent ${t1}/${t2} squares ${faceName(P, info.face)} and ${faceName(P, info.face2)}.`;
+    nudge = `Look at the two highlighted adjacent ${t1}/${t2} squares.`;
     text = info.val === E_ON
-      ? `Squares ${faceName(P, info.face)} (${t1}) and ${faceName(P, info.face2)} (${t2}) lie on opposite sides of the loop, so the loop must pass between them — draw ${edgeName(P, info.edge)}.`
-      : `Squares ${faceName(P, info.face)} and ${faceName(P, info.face2)} are both marked ${t1}, so the loop cannot separate them — cross out ${edgeName(P, info.edge)}.`;
+      ? `The two highlighted squares (${t1} and ${t2}) lie on opposite sides of the loop, so the loop must pass between them — draw ${edgeName(P, info.edge)}.`
+      : `Both highlighted squares are marked ${t1}, so the loop cannot separate them — cross out ${edgeName(P, info.edge)}.`;
   }
   return { nudge, text, faces };
 }

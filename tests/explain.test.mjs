@@ -10,7 +10,8 @@ import { rate, nextSteps, applySets } from '../js/rating.js';
 import { findClueShade, findFaceClue, findFaceSlither } from '../js/faceparity.js';
 import { explainStep, describeMarks, targetsOf } from '../js/explain.js';
 import { computeHint, advanceHint, checkMarksAgainstSolution } from '../js/hintstep.js';
-import { renderActiveHint } from '../js/hint_ui.js';
+import { renderActiveHint, showHintToast } from '../js/hint_ui.js';
+import { Board } from '../js/board.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -255,9 +256,11 @@ test('faceClue and faceShade explanations include shading text and Inside/Outsid
   assert.ok(fsIdx >= 0, 'expected faceSlither step on SLITHER-7X7-HARD-001');
   const fsStep = r3.steps[fsIdx];
   const exp3 = explainStep(P3, fsStep);
-  assert.ok(exp3.text.includes('B6–C7'), `expected prerequisite 3 square B6–C7 in text: ${exp3.text}`);
-  assert.ok(exp3.text.includes('A5–B6'), `expected 2 square A5–B6 in text: ${exp3.text}`);
-  assert.ok(exp3.text.includes('shade A4–B5 Inside'), `expected face-shading move in text: ${exp3.text}`);
+  assert.ok(exp3.text.includes('highlighted 3'), `expected prerequisite 3 in text: ${exp3.text}`);
+  assert.ok(exp3.text.includes('highlighted 2'), `expected 2 square in text: ${exp3.text}`);
+  assert.ok(exp3.text.includes('①') && exp3.text.includes('②') && exp3.text.includes('shade ③ Inside'), `expected left-to-right badges in text: ${exp3.text}`);
+  assert.deepEqual(exp3.annotations.map((a) => a.n), [1, 2, 3]);
+  assert.ok(!/[A-Z]\d+–[A-Z]\d+/.test(exp3.text), `faceSlither prose should avoid face coordinates: ${exp3.text}`);
   assert.deepEqual(exp3.targets.faceIn, [21]);
   assert.equal(exp3.targets.segOn.length, 0);
   assert.ok(!exp3.text.includes('even/odd parity'), `unexpected jargon in text: ${exp3.text}`);
@@ -281,14 +284,16 @@ test('faceClue and faceShade explanations include shading text and Inside/Outsid
   const f1 = findClueShade(P2w, st2w)[0];
   assert.deepEqual(f1.sets, [['f', 3 * 7 + 4, 1]], 'clueShade should shade E4-F5 Inside first');
   const e1 = explainStep(P2w, { rule: 'clueShade', sets: f1.sets, info: f1.info });
-  assert.ok(e1.text.includes('white circle F5') && e1.text.includes('shade E4–F5 Inside'), `step 1 text: ${e1.text}`);
+  assert.ok(e1.text.includes('the white circle') && e1.text.includes('shade ② Inside'), `step 1 text: ${e1.text}`);
+  assert.deepEqual(e1.annotations.map((a) => a.n), [1, 2]);
   assert.ok(!e1.nudge.includes('numbered squares'), `nudge should not mention numbered squares when only circle is highlighted: ${e1.nudge}`);
   applySets(st2w, f1.sets);
   const f2 = findFaceSlither(P2w, st2w)[0];
   assert.equal(f2.sets[0][0], 'e');
   const e2 = explainStep(P2w, { rule: 'faceSlither', sets: f2.sets, info: f2.info });
   assert.ok(e2.text.includes('must have 2 of each shade'), `step 2 text: ${e2.text}`);
-  assert.ok(e2.text.includes('E4–F5 is Inside') && e2.text.includes('D3–E4 is Outside'), `step 2 text: ${e2.text}`);
+  assert.ok(e2.text.includes('① is Inside') && e2.text.includes('② is Outside'), `step 2 text: ${e2.text}`);
+  assert.ok(!/[A-Z]\d+–[A-Z]\d+/.test(e2.text), `step 2 prose should avoid face coordinates: ${e2.text}`);
   assert.ok(!e2.text.includes('(even)'), `step 2 should not contain cryptic (even): ${e2.text}`);
 
   // clueShade + blackDiag (non-Slitherlink): Mid-loop vertex diagonal shades D4-E5 Inside first,
@@ -326,12 +331,12 @@ test('faceClue and faceShade explanations include shading text and Inside/Outsid
   const bm1 = findClueShade(Pbm, stBm)[0];
   assert.deepEqual(bm1.sets, [['f', 3 * 6 + 3, 1]], 'clueShade must shade D4-E5 Inside via Mid-loop dot E5 first');
   const eb1 = explainStep(Pbm, { rule: 'clueShade', sets: bm1.sets, info: bm1.info });
-  assert.ok(eb1.text.includes('Mid-loop dot E5') && eb1.text.includes('shade D4–E5 Inside'), `bm1 text: ${eb1.text}`);
+  assert.ok(eb1.text.includes('Mid-loop dot E5') && eb1.text.includes('shade ① Inside'), `bm1 text: ${eb1.text}`);
   applySets(stBm, bm1.sets);
   const bm2 = findFaceClue(Pbm, stBm)[0];
   assert.equal(bm2.sets[0][0], 'e');
   const eb2 = explainStep(Pbm, { rule: 'faceClue', sets: bm2.sets, info: bm2.info });
-  assert.ok(eb2.text.includes('3-to-1 corner') && eb2.text.includes('black circle D4'), `bm2 text: ${eb2.text}`);
+  assert.ok(eb2.text.includes('3-to-1 corner') && eb2.text.includes('the black circle'), `bm2 text: ${eb2.text}`);
 });
 
 test('advanceHint implements two-press progression, multi-firing cycling, dismiss recovery, and immediate wrong/stuck', () => {
@@ -973,9 +978,9 @@ test('explainStep frames Slitherlink 2-square imagine chains as binary placement
       broke: { kind: 'degree1', cell: 6 },
     },
   }, st1);
-  assert.ok(exp1.text.startsWith('The 2 at B2–C3 must be either top+left or bottom+right. Imagine it uses top+left:'), exp1.text);
-  assert.ok(exp1.text.includes('So the 2 at B2–C3 must use bottom+right (draw C2–C3).'), exp1.text);
-  assert.ok(exp1.nudge.includes('B2–C3') && exp1.nudge.includes('two valid placements'), exp1.nudge);
+  assert.ok(exp1.text.startsWith('The highlighted 2 must be either top+left or bottom+right. Imagine it uses top+left:'), exp1.text);
+  assert.ok(exp1.text.includes('So the highlighted 2 must use bottom+right (draw C2–C3).'), exp1.text);
+  assert.ok(exp1.nudge.includes('highlighted 2') && exp1.nudge.includes('two valid placements'), exp1.nudge);
   assert.deepEqual(exp1.faces.clue, [f]);
 
   // Case 2: Partially constrained 2-square (1 side already off, 3 open -> leaving right blank forces top+left)
@@ -992,7 +997,105 @@ test('explainStep frames Slitherlink 2-square imagine chains as binary placement
       broke: { kind: 'degree1', cell: 6 },
     },
   }, st2);
-  assert.ok(exp2.text.startsWith('Imagine the 2 at B2–C3 uses top+left (leaving C2–C3 blank):'), exp2.text);
-  assert.ok(exp2.text.includes('So the 2 at B2–C3 must use its right side (draw C2–C3).'), exp2.text);
+  assert.ok(exp2.text.startsWith('Imagine the highlighted 2 uses top+left (leaving its right side blank):'), exp2.text);
+  assert.ok(exp2.text.includes('So the highlighted 2 must use its right side (draw C2–C3).'), exp2.text);
   assert.deepEqual(exp2.faces.clue, [f]);
+});
+
+test('on-board hint annotations: Tier 2 step badges sync with Contradiction toggle, Board SVG, and inline toast chips', () => {
+  // Multi-step imagineTrace emits clean Move-only text and step-badged hypText/hypAnnotations
+  const P = compile({ name: 'ann_im', rows: 4, cols: 4, clues: [{ r: 1, c: 1, t: 'W' }, { r: 1, c: 2, t: 'B' }] });
+  const e0 = P.ed[0 * 4 + 1]; // A1-B1
+  const e1 = P.ed[1 * 4 + 1]; // B1-C1
+  const e2 = P.ed[5 * 4 + 1]; // B2-C2
+  const exp = explainStep(P, {
+    rule: 'imagineTrace', tier: 'Hard', weight: 74,
+    sets: [['e', e0, E_OFF]],
+    info: {
+      edge: e0, hyp: E_ON, deduce: E_OFF,
+      steps: [
+        { rule: 'forcedExits', sets: [['e', e1, E_ON]], info: { cell: 1 } },
+        { rule: 'whiteStraight', sets: [['e', e2, E_ON]], info: { cell: 5, axis: 'h' } },
+      ],
+      broke: { kind: 'stranded', cell: 6, ways: 1 },
+    },
+  });
+  assert.ok(!/[①-⑫]/.test(exp.text), `Move-only text should not show step badges: ${exp.text}`);
+  assert.ok(exp.hypText && exp.hypText.includes('①') && exp.hypText.includes('②'), `expected step badges in hypText: ${exp.hypText}`);
+  assert.equal(exp.hypAnnotations.length, 2);
+  assert.deepEqual(exp.hypAnnotations.map((a) => a.tone), ['step', 'step']);
+
+  // renderActiveHint switches cleanly between Move view (no step badges) and Contradiction view (matching step badges)
+  const h = { kind: 'step', rule: 'imagineTrace', tier: 'Hard', weight: 74, index: 0, stage: 2, visible: true, hints: [exp] };
+  let lastBoard = null, lastText = '', lastAnns = null, lastToggle = null;
+  const boardStub = { render: (_m, _a, bh) => { lastBoard = bh; } };
+  const showToast = (_meta, txt, _more, _roles, _fl, _cl, _ll, toggleButton, _chk, anns) => {
+    lastText = txt; lastToggle = toggleButton; lastAnns = anns;
+  };
+  renderActiveHint({ P, marks: emptyMarks(P), hint: h, analyse: () => ({}), board: boardStub, showToast });
+  assert.equal(lastBoard.annotations, undefined);
+  assert.equal(lastAnns.length, 0);
+  assert.ok(!/[①-⑫]/.test(lastText));
+
+  lastToggle.onClick();
+  assert.equal(lastBoard.annotations.length, 2);
+  assert.equal(lastAnns.length, 2);
+  assert.ok(lastText.includes('①') && lastText.includes('②'));
+
+  // Board.render emits rounded-square SVG badges for face, edge, cell, and room annotations
+  const fakeEl = { innerHTML: '', addEventListener() {} };
+  const brd = new Board(fakeEl, {});
+  brd.setPuzzle(P);
+  brd.render(emptyMarks(P), { clueState: [] }, {
+    annotations: [
+      { kind: 'face', id: 0, n: 1, tone: 'ref' },
+      { kind: 'edge', id: e1, n: 2, tone: 'step' },
+      { kind: 'cell', id: 5, n: 3, tone: 'ref' },
+      { kind: 'room', id: 10, n: 4, tone: 'ref' },
+    ],
+  });
+  assert.ok(fakeEl.innerHTML.includes('class="hint-badge-bg"'), 'expected ref badge rect in SVG');
+  assert.ok(fakeEl.innerHTML.includes('class="hint-badge-bg--step"'), 'expected step badge rect in SVG');
+  assert.ok(fakeEl.innerHTML.includes('>1</text>') && fakeEl.innerHTML.includes('>2</text>') && fakeEl.innerHTML.includes('>4</text>'));
+
+  // showHintToast turns circled badge markers into inline .hint-tag / .hint-tag--step spans
+  const makeNode = (tag) => {
+    const node = {
+      tag, className: '', textContent: '', children: [], attrs: {},
+      setAttribute(k, v) { this.attrs[k] = v; },
+      append(...kids) { this.children.push(...kids); },
+    };
+    return node;
+  };
+  const prevDoc = globalThis.document;
+  globalThis.document = {
+    createElement: (tag) => makeNode(tag),
+    createTextNode: (t) => ({ text: t }),
+  };
+  try {
+    const toastEl = makeNode('div');
+    toastEl.hidden = true;
+    showHintToast({
+      el: toastEl,
+      clearTimer: () => {},
+      meta: 'Hard · faceSlither',
+      text: 'Compare ① and ②.',
+      extraLine: 'Move: shade A1–B2 Inside.',
+      usedRoles: [],
+      P,
+      annotations: [
+        { kind: 'face', id: 0, n: 1, tone: 'ref' },
+        { kind: 'edge', id: e1, n: 2, tone: 'step' },
+      ],
+    });
+    const body = toastEl.children[1];
+    const tags = body.children.filter((c) => c.tag === 'span');
+    assert.equal(tags.length, 2);
+    assert.equal(tags[0].className, 'hint-tag');
+    assert.equal(tags[0].textContent, '1');
+    assert.equal(tags[1].className, 'hint-tag hint-tag--step');
+    assert.equal(tags[1].textContent, '2');
+  } finally {
+    globalThis.document = prevDoc;
+  }
 });

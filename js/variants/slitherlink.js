@@ -1271,9 +1271,7 @@ export function describeSlitherChainStep(P, s, { faceName }) {
 /** Explain a Slitherlink human rule step for Hint. Returns { text, nudge, faces } or null if not a Slitherlink rule. */
 export function explainSlitherStep(P, step, helpers) {
   const { rule, info = {}, targets } = step;
-  const { cellName, faceName, describeMarks, roles, nudgeRoles, faces } = helpers;
-  const fn = info.face !== undefined ? faceName(P, info.face) : '';
-  const fn2 = info.face2 !== undefined ? faceName(P, info.face2) : '';
+  const { cellName, describeMarks, roles, nudgeRoles, faces } = helpers;
   const marks = describeMarks(P, targets);
   const addFace = (arr, f) => { if (f !== undefined && f >= 0) arr.push(f); };
 
@@ -1281,25 +1279,25 @@ export function explainSlitherStep(P, step, helpers) {
     case 'slitherZero':
       addFace(faces.focus, info.face);
       return {
-        nudge: `Look at the 0 square at ${fn}.`,
-        text: `The 0 square at ${fn} cannot touch any loop segments — ${marks}.`,
+        nudge: 'Look at the highlighted 0.',
+        text: `The highlighted 0 cannot touch any loop segments — ${marks}.`,
       };
     case 'slitherCount':
       addFace(faces.focus, info.face);
       return {
-        nudge: `Count the sides around the ${info.n} square at ${fn}.`,
+        nudge: `Count the sides around the highlighted ${info.n}.`,
         text: info.mode === 'fill'
-          ? `The ${info.n} square at ${fn} needs every remaining open side to reach ${info.n} — ${marks}.`
-          : `The ${info.n} square at ${fn} already has ${info.n} segment${info.n === 1 ? '' : 's'}, so its remaining sides cannot be used — ${marks}.`,
+          ? `The highlighted ${info.n} needs every remaining open side to reach ${info.n} — ${marks}.`
+          : `The highlighted ${info.n} already has ${info.n} segment${info.n === 1 ? '' : 's'}, so its remaining sides cannot be used — ${marks}.`,
       };
     case 'slitherCorner':
       addFace(faces.focus, info.face);
       if (info.cell !== undefined) { roles.focus.push(info.cell); nudgeRoles.focus.push(info.cell); }
       return {
-        nudge: `Look at the ${info.n} square at ${fn} near the blocked corner ${cellName(P, info.cell)}.`,
+        nudge: `Look at the highlighted ${info.n} near blocked corner ${cellName(P, info.cell)}.`,
         text: info.n === 3
-          ? `Because corner ${cellName(P, info.cell)} of the 3 square at ${fn} has no exits outside the square, skipping that corner would leave at most two sides — so ${marks}.`
-          : `Because corner ${cellName(P, info.cell)} of the 1 square at ${fn} has no exits outside the square, using either corner side would force both (two sides on a 1) — so ${marks}.`,
+          ? `Because corner ${cellName(P, info.cell)} of the highlighted 3 has no exits outside the square, skipping that corner would leave at most two sides — so ${marks}.`
+          : `Because corner ${cellName(P, info.cell)} of the highlighted 1 has no exits outside the square, using either corner side would force both (two sides on a 1) — so ${marks}.`,
       };
     case 'slitherCorner2': {
       addFace(faces.focus, info.face);
@@ -1309,29 +1307,29 @@ export function explainSlitherStep(P, step, helpers) {
         nudgeRoles.focus.push(info.oppCell);
         const on = cellName(P, info.oppCell);
         return {
-          nudge: `Look at the 2 square at ${fn} near the blocked corner ${cellName(P, info.cell)} and check its opposite corner ${on}.`,
-          text: `Because corner ${cellName(P, info.cell)} of the 2 at ${fn} has no outside exits, opposite corner ${on} also takes 0 or 2 sides of the 2 — so its two outside exits must match (both on or both off): ${marks}.`,
+          nudge: `Look at the highlighted 2 near blocked corner ${cellName(P, info.cell)} and check its opposite corner ${on}.`,
+          text: `Because corner ${cellName(P, info.cell)} of the highlighted 2 has no outside exits, opposite corner ${on} also takes 0 or 2 sides of the 2 — so its two outside exits must match (both on or both off): ${marks}.`,
         };
       }
       return {
-        nudge: `Look at the 2 square at ${fn} near the blocked corner ${cellName(P, info.cell)} and check its two adjacent corners.`,
-        text: `Because corner ${cellName(P, info.cell)} of the 2 square at ${fn} has no outside exits, the two sides at that corner are either both on or both off — so its adjacent corners must each send one segment outside the 2: ${marks}.`,
+        nudge: `Look at the highlighted 2 near blocked corner ${cellName(P, info.cell)} and check its two adjacent corners.`,
+        text: `Because corner ${cellName(P, info.cell)} of the highlighted 2 has no outside exits, the two sides at that corner are either both on or both off — so its adjacent corners must each send one segment outside the 2: ${marks}.`,
       };
     }
     case 'slitherAdjacent3':
       addFace(faces.focus, info.face);
       addFace(faces.focus, info.face2);
       return {
-        nudge: `Look at the two adjacent 3 squares at ${fn} and ${fn2}.`,
-        text: `Two orthogonally adjacent 3 squares (${fn} and ${fn2}) must share their middle edge and use both opposite far sides without branching at their shared corners — ${marks}.`,
+        nudge: 'Look at the two highlighted adjacent 3s.',
+        text: `Two orthogonally adjacent 3s must share their middle edge and use both opposite far sides without branching at their shared corners — ${marks}.`,
       };
     case 'slitherDiag3':
       addFace(faces.focus, info.face);
       addFace(faces.focus, info.face2);
       if (info.cell !== undefined) roles.focus.push(info.cell);
       return {
-        nudge: `Look at the two diagonally touching 3 squares at ${fn} and ${fn2}.`,
-        text: `The diagonal 3 squares at ${fn} and ${fn2} cannot both turn sharply around their shared corner ${cellName(P, info.cell)}, so each must use both of its outer sides — ${marks}.`,
+        nudge: 'Look at the two highlighted diagonally touching 3s.',
+        text: `The two diagonal 3s cannot both turn sharply around their shared corner ${cellName(P, info.cell)}, so each must use both of its outer sides — ${marks}.`,
       };
     case 'slitherLineIn': {
       const n = info.n ?? 3;
@@ -1340,12 +1338,12 @@ export function explainSlitherStep(P, step, helpers) {
       roles.focus.push(info.cell);
       nudgeRoles.focus.push(info.cell);
       const text = (n === 3 && (info.unk ?? 4) === 4)
-        ? `A line enters corner ${cn} of the 3 at ${fn}, so only 1 of its sides at ${cn} can be used — forcing both opposite sides on: ${marks}.`
+        ? `A line enters corner ${cn} of the highlighted 3, so only 1 of its sides at ${cn} can be used — forcing both opposite sides on: ${marks}.`
         : info.rem === 1
-          ? `A line enters corner ${cn} of the ${n} at ${fn}, which needs 1 of its sides at ${cn} — so the line must turn into the square: ${marks}.`
-          : `A line enters corner ${cn} of the ${n} at ${fn}, leaving at most 1 side at ${cn}; to get ${info.rem} of its ${info.unk} open sides, its other side must be drawn: ${marks}.`;
+          ? `A line enters corner ${cn} of the highlighted ${n}, which needs 1 of its sides at ${cn} — so the line must turn into the square: ${marks}.`
+          : `A line enters corner ${cn} of the highlighted ${n}, leaving at most 1 side at ${cn}; to get ${info.rem} of its ${info.unk} open sides, its other side must be drawn: ${marks}.`;
       return {
-        nudge: `Look at the segment entering corner ${cn} of the ${n} square at ${fn}.`,
+        nudge: `Look at the segment entering corner ${cn} of the highlighted ${n}.`,
         text,
       };
     }
@@ -1354,8 +1352,8 @@ export function explainSlitherStep(P, step, helpers) {
       roles.focus.push(info.cell);
       nudgeRoles.focus.push(info.cell);
       return {
-        nudge: `Look at the segment entering corner ${cellName(P, info.cell)} of the 1 square at ${fn}.`,
-        text: `The segment at ${cellName(P, info.cell)} must continue along one of the 1 square's two adjacent sides at ${fn}, using up its single segment — so its two opposite sides are off: ${marks}.`,
+        nudge: `Look at the segment entering corner ${cellName(P, info.cell)} of the highlighted 1.`,
+        text: `The segment at ${cellName(P, info.cell)} must continue along one of the highlighted 1’s two adjacent sides, using up its single segment — so its two opposite sides are off: ${marks}.`,
       };
     case 'slither1Exit': {
       const cn = cellName(P, info.cell);
@@ -1363,10 +1361,10 @@ export function explainSlitherStep(P, step, helpers) {
       roles.focus.push(info.cell);
       nudgeRoles.focus.push(info.cell);
       return {
-        nudge: `Look at the 1 square at ${fn} — its only two open sides meet at corner ${cn}.`,
+        nudge: `Look at the highlighted 1 — its only two open sides meet at corner ${cn}.`,
         text: info.mode === 'on'
-          ? `The 1 at ${fn} must use one of its two open sides at ${cn}, so the loop must leave ${cn} outside the 1 — since the other exit is blocked, ${marks}.`
-          : `The 1 at ${fn} must use one of its two open sides at ${cn}, and a segment already enters ${cn} from outside — so the other outside exit is blocked: ${marks}.`,
+          ? `The highlighted 1 must use one of its two open sides at ${cn}, so the loop must leave ${cn} outside the 1 — since the other exit is blocked, ${marks}.`
+          : `The highlighted 1 must use one of its two open sides at ${cn}, and a segment already enters ${cn} from outside — so the other outside exit is blocked: ${marks}.`,
       };
     }
     case 'slither2DiagExit': {
@@ -1376,10 +1374,10 @@ export function explainSlitherStep(P, step, helpers) {
       roles.focus.push(info.cell, info.oppCell);
       nudgeRoles.focus.push(info.cell, info.oppCell);
       return {
-        nudge: `Follow the line entering corner ${cn} of the 2 square at ${fn} across to its opposite corner ${on}.`,
+        nudge: `Follow the line entering corner ${cn} of the highlighted 2 across to its opposite corner ${on}.`,
         text: info.mode === 'on'
-          ? `A line enters ${cn} of the 2 at ${fn}, so it uses 1 side at ${cn} and must also use 1 side at opposite corner ${on} — with one outside exit at ${on} blocked, ${marks}.`
-          : `A line enters ${cn} of the 2 at ${fn}, so opposite corner ${on} must also take 1 side of the 2; since one outside exit at ${on} is already drawn, ${marks}.`,
+          ? `A line enters ${cn} of the highlighted 2, so it uses 1 side at ${cn} and must also use 1 side at opposite corner ${on} — with one outside exit at ${on} blocked, ${marks}.`
+          : `A line enters ${cn} of the highlighted 2, so opposite corner ${on} must also take 1 side of the 2; since one outside exit at ${on} is already drawn, ${marks}.`,
       };
     }
     case 'slitherStraightCorner': {
@@ -1392,13 +1390,13 @@ export function explainSlitherStep(P, step, helpers) {
       roles.clue.push(info.cell);
       nudgeRoles.clue.push(info.cell);
       const detail = info.n === 3
-        ? `so both opposite sides of the 3 square must be drawn`
+        ? 'so both opposite sides of the 3 must be drawn'
         : info.n === 1
-          ? `using up the 1 square's single segment so both opposite sides are off`
-          : `so the 2 square's two opposite sides must also contribute exactly 1 segment`;
+          ? 'using up the 1’s single segment so both opposite sides are off'
+          : 'so the 2’s two opposite sides must also contribute exactly 1 segment';
       return {
-        nudge: `Look at the ${who} at corner ${cn} of the ${info.n} square at ${fn}.`,
-        text: `Because the loop passes straight through the ${who} at ${cn}, it uses exactly one of the ${info.n} square's two sides at ${cn} — ${detail}: ${marks}.`,
+        nudge: `Look at the ${who} at corner ${cn} of the highlighted ${info.n}.`,
+        text: `Because the loop passes straight through the ${who} at ${cn}, it uses exactly one of the highlighted ${info.n}’s two sides at ${cn} — ${detail}: ${marks}.`,
       };
     }
     case 'slitherMustVisitCorner': {
@@ -1414,10 +1412,10 @@ export function explainSlitherStep(P, step, helpers) {
       nudgeRoles.focus.push(info.cell);
       const hasOff = targets.segOff.length > 0;
       return {
-        nudge: `Look at the must-visit ${who} at corner ${cn} of the ${info.n} square at ${fn} and check its outside exits.`,
+        nudge: `Look at the must-visit ${who} at corner ${cn} of the highlighted ${info.n} and check its outside exits.`,
         text: hasOff
-          ? `Must-visit corner ${cn} has only 1 exit outside the ${info.n} at ${fn}, which needs at most 1 more side — so ${cn} uses its outside exit and the square's last segment: ${marks}.`
-          : `Must-visit corner ${cn} has only 1 exit outside the ${info.n} at ${fn}, which can take at most 1 more side — so ${cn} must use its outside exit: ${marks}.`,
+          ? `Must-visit corner ${cn} has only 1 exit outside the highlighted ${info.n}, which needs at most 1 more side — so ${cn} uses its outside exit and the square’s last segment: ${marks}.`
+          : `Must-visit corner ${cn} has only 1 exit outside the highlighted ${info.n}, which can take at most 1 more side — so ${cn} must use its outside exit: ${marks}.`,
       };
     }
     case 'slitherDiag32':
@@ -1425,8 +1423,8 @@ export function explainSlitherStep(P, step, helpers) {
       addFace(faces.focus, info.face2);
       for (const mf of info.mids || []) addFace(faces.clue, mf);
       return {
-        nudge: `Follow the diagonal chain of 2s connecting the 3 squares at ${fn} and ${fn2}.`,
-        text: `A diagonal chain of 2s between the 3 squares at ${fn} and ${fn2} prevents either 3 from using both sides facing the chain, forcing both outer corners — ${marks}.`,
+        nudge: 'Follow the highlighted diagonal chain of 2s connecting the two 3s.',
+        text: `A diagonal chain of 2s between the two highlighted 3s prevents either 3 from using both sides facing the chain, forcing both outer corners — ${marks}.`,
       };
     default:
       return null;
@@ -1512,11 +1510,17 @@ export const slitherlinkVariant = {
   rules: SLITHER_RULES,
   explain: explainSlitherStep,
   describeChainStep: describeSlitherChainStep,
-  describeParityLink(P, reason, dst, col, { cellName, faceName, edgeName, EXT, step }) {
+  describeParityLink(P, reason, dst, col, { cellName, faceName, EXT, step, slitherCounts, singleClue }) {
     const place = (f) => (f === EXT ? 'the outside border' : faceName(P, f));
+    const slDesc = (f, n) => (slitherCounts && slitherCounts.get(n) === 1
+      ? `the highlighted ${n}`
+      : `the ${n} square ${faceName(P, f)}`);
+    const sl33Desc = (f1, f2, adjKind) => (slitherCounts && slitherCounts.get(3) === 2
+      ? `the two ${adjKind} 3s`
+      : `the ${adjKind} 3 squares ${faceName(P, f1)} and ${faceName(P, f2)}`);
     const describeMod2 = (s, isPremise, dstLabel, colLabel) => {
       const r = s.reason;
-      const fn = faceName(P, r.face);
+      const sq = slDesc(r.face, r.n);
       const rulePhrase = r.n === 2
         ? 'must have 2 of each shade'
         : 'must have 3 neighbors of one shade and 1 of the other';
@@ -1537,24 +1541,20 @@ export const slitherlinkVariant = {
         outPhrase = `${dstLabel} (${colLabel}) must be ${s.xor ? 'opposite' : 'on the same side as'} ${place(s.from)}`;
       }
       const pr = s.premise;
-      if (!pr) return `the ${r.n} square ${fn} ${rulePhrase}, so ${outPhrase}`;
+      if (!pr) return `${sq} ${rulePhrase}, so ${outPhrase}`;
       if (pr.kind === 'ownSides') {
-        let sidesDesc;
-        if (pr.onEdges.length === 2) {
-          sidesDesc = `already has 2 sides drawn (${edgeName(P, pr.onEdges[0])} and ${edgeName(P, pr.onEdges[1])})`;
-        } else if (pr.offEdges.length === 2) {
-          sidesDesc = `already has 2 sides crossed out (${edgeName(P, pr.offEdges[0])} and ${edgeName(P, pr.offEdges[1])})`;
-        } else {
-          sidesDesc = `has 1 side drawn (${edgeName(P, pr.onEdges[0])}) and 1 crossed out (${edgeName(P, pr.offEdges[0])})`;
-        }
-        return `the ${r.n} square ${fn} ${sidesDesc}, so ${isPremise ? `its other two neighbors ${outPhrase}` : outPhrase}`;
+        const sidesDesc = pr.onEdges.length === 2
+          ? 'already has 2 sides drawn'
+          : (pr.offEdges.length === 2 ? 'already has 2 sides crossed out' : 'has 1 side drawn and 1 crossed out');
+        const hasExt = s.from === EXT || s.to === EXT;
+        return `${sq} ${sidesDesc}, so ${isPremise && !hasExt ? `its other two neighbors ${outPhrase}` : outPhrase}`;
       }
       if (pr.kind === 'sameNode') {
-        return `the ${r.n} square ${fn} ${rulePhrase}, and two of its sides touch ${place(pr.node)}, so ${outPhrase}`;
+        return `${sq} ${rulePhrase}, and two of its sides touch ${place(pr.node)}, so ${outPhrase}`;
       }
       if (pr.kind === 'chained' && pr.steps && pr.steps.length) {
         const preParts = pr.steps.map((ps) => describePremiseStep(ps));
-        return `${preParts.join('; ')}; since the ${r.n} square ${fn} ${rulePhrase}, ${outPhrase}`;
+        return `${preParts.join('; ')}; since ${sq} ${rulePhrase}, ${outPhrase}`;
       }
       if (pr.kind === 'shadedPair') {
         let pairDesc;
@@ -1567,52 +1567,47 @@ export const slitherlinkVariant = {
         } else {
           pairDesc = `${place(pr.u)} and ${place(pr.v)} are on ${pr.fromXor ? 'opposite sides' : 'the same side'}`;
         }
-        return `the ${r.n} square ${fn} ${rulePhrase} — since ${pairDesc}, ${outPhrase}`;
+        return `${sq} ${rulePhrase} — since ${pairDesc}, ${outPhrase}`;
       }
-      return `the ${r.n} square ${fn} ${rulePhrase}, so ${outPhrase}`;
+      return `${sq} ${rulePhrase}, so ${outPhrase}`;
     };
 
     const describePair = (s, isPremise, dstLabel, colLabel) => {
       const r = s.reason;
-      const fn = faceName(P, r.face);
+      const sq = slDesc(r.face, r.n);
       const pr = s.premise;
       let conclusion;
       if (r.n === 2) {
         if (isPremise) {
           if (s.from === EXT || s.to === EXT) {
             const other = s.from === EXT ? s.to : s.from;
-            conclusion = `since the 2 square ${fn} must have 2 Inside and 2 Outside neighbors, ${place(other)} must be Inside`;
+            conclusion = `since ${sq} must have 2 Inside and 2 Outside neighbors, ${place(other)} must be Inside`;
           } else {
-            conclusion = `since the 2 square ${fn} must have 2 Inside and 2 Outside neighbors, ${place(s.from)} and ${place(s.to)} must be on opposite sides`;
+            conclusion = `since ${sq} must have 2 Inside and 2 Outside neighbors, ${place(s.from)} and ${place(s.to)} must be on opposite sides`;
           }
         } else {
-          conclusion = `since the 2 square ${fn} must have 2 Inside and 2 Outside neighbors, ${dstLabel} must be ${colLabel}`;
+          conclusion = `since ${sq} must have 2 Inside and 2 Outside neighbors, ${dstLabel} must be ${colLabel}`;
         }
       } else if (r.fromXor === 0) {
         const verb = r.n === 3 ? 'cannot match both of them' : 'cannot differ from both of them';
         conclusion = isPremise
-          ? `the ${r.n} square ${fn} ${verb}, putting ${place(s.from)} and ${place(s.to)} on ${s.xor ? 'opposite sides' : 'the same side'}`
-          : `the ${r.n} square ${fn} ${verb}, making ${dstLabel} ${colLabel}`;
+          ? `${sq} ${verb}, putting ${place(s.from)} and ${place(s.to)} on ${s.xor ? 'opposite sides' : 'the same side'}`
+          : `${sq} ${verb}, making ${dstLabel} ${colLabel}`;
       } else {
         const used = r.n === 3 ? 'single non-loop side' : 'single loop edge';
         conclusion = isPremise
-          ? `that uses up the ${r.n} square ${fn}'s ${used}, putting ${place(s.from)} and ${place(s.to)} on ${s.xor ? 'opposite sides' : 'the same side'}`
-          : `that uses up the ${r.n} square ${fn}'s ${used}, making ${dstLabel} ${colLabel}`;
+          ? `that uses up ${sq}’s ${used}, putting ${place(s.from)} and ${place(s.to)} on ${s.xor ? 'opposite sides' : 'the same side'}`
+          : `that uses up ${sq}’s ${used}, making ${dstLabel} ${colLabel}`;
       }
       if (!pr) return conclusion;
       if (pr.kind === 'sameNode') {
-        return `two sides of the ${r.n} square ${fn} touch ${place(pr.node)}, so ${conclusion}`;
+        return `two sides of ${sq} touch ${place(pr.node)}, so ${conclusion}`;
       }
       if (pr.kind === 'ownSides') {
-        let sidesDesc;
-        if (pr.onEdges.length === 2) {
-          sidesDesc = `already has 2 sides drawn (${edgeName(P, pr.onEdges[0])} and ${edgeName(P, pr.onEdges[1])})`;
-        } else if (pr.offEdges.length === 2) {
-          sidesDesc = `already has 2 sides crossed out (${edgeName(P, pr.offEdges[0])} and ${edgeName(P, pr.offEdges[1])})`;
-        } else {
-          sidesDesc = `has 1 side drawn (${edgeName(P, pr.onEdges[0])}) and 1 crossed out (${edgeName(P, pr.offEdges[0])})`;
-        }
-        return `the ${r.n} square ${fn} ${sidesDesc}, so ${conclusion}`;
+        const sidesDesc = pr.onEdges.length === 2
+          ? 'already has 2 sides drawn'
+          : (pr.offEdges.length === 2 ? 'already has 2 sides crossed out' : 'has 1 side drawn and 1 crossed out');
+        return `${sq} ${sidesDesc}, so ${conclusion}`;
       }
       if (pr.kind === 'chained' && pr.steps && pr.steps.length) {
         const preParts = pr.steps.map((ps) => describePremiseStep(ps));
@@ -1637,25 +1632,29 @@ export const slitherlinkVariant = {
       if (ps.reason.kind === 'slitherPair') return describePair(ps, true, '', '');
       if (ps.reason.kind === 'slither33' || ps.reason.kind === 'slitherDiag33') {
         const adjKind = ps.reason.kind === 'slither33' ? 'adjacent' : 'diagonal';
-        return `the ${adjKind} 3 squares ${faceName(P, ps.reason.face)} and ${faceName(P, ps.reason.face2)} put ${place(ps.from)} and ${place(ps.to)} on ${ps.xor ? 'opposite sides' : 'the same side'}`;
+        return `${sl33Desc(ps.reason.face, ps.reason.face2, adjKind)} put ${place(ps.from)} and ${place(ps.to)} on ${ps.xor ? 'opposite sides' : 'the same side'}`;
       }
       if (ps.reason.kind === 'slither0') {
-        return `the 0 square ${faceName(P, ps.reason.face)} keeps ${place(ps.from)} and ${place(ps.to)} on the same side`;
+        return `${slDesc(ps.reason.face, 0)} keeps ${place(ps.from)} and ${place(ps.to)} on the same side`;
       }
       if (ps.reason.kind === 'slitherCount') {
-        return `the ${ps.reason.n} square ${faceName(P, ps.reason.face)} puts ${place(ps.from)} and ${place(ps.to)} on ${ps.xor ? 'opposite sides' : 'the same side'}`;
+        return `${slDesc(ps.reason.face, ps.reason.n)} puts ${place(ps.from)} and ${place(ps.to)} on ${ps.xor ? 'opposite sides' : 'the same side'}`;
       }
       if (ps.reason.kind === 'whiteDiag') {
-        return `white circle ${cellName(P, ps.reason.cell)} puts ${place(ps.from)} and ${place(ps.to)} on opposite sides`;
+        const wc = singleClue ? 'the white circle' : `white circle ${cellName(P, ps.reason.cell)}`;
+        return `${wc} puts ${place(ps.from)} and ${place(ps.to)} on opposite sides`;
       }
       if (ps.reason.kind === 'blackDiag') {
-        return `black circle ${cellName(P, ps.reason.cell)} puts ${place(ps.from)} and ${place(ps.to)} on ${ps.xor ? 'opposite sides' : 'the same side'}`;
+        const bc = singleClue ? 'the black circle' : `black circle ${cellName(P, ps.reason.cell)}`;
+        return `${bc} puts ${place(ps.from)} and ${place(ps.to)} on ${ps.xor ? 'opposite sides' : 'the same side'}`;
       }
       if (ps.reason.kind === 'blackLeg') {
-        return `black circle ${cellName(P, ps.reason.cell)}'s forced leg puts ${place(ps.from)} and ${place(ps.to)} on ${ps.xor ? 'opposite sides' : 'the same side'}`;
+        const bc = singleClue ? 'the black circle' : `black circle ${cellName(P, ps.reason.cell)}`;
+        return `${bc}’s forced leg puts ${place(ps.from)} and ${place(ps.to)} on ${ps.xor ? 'opposite sides' : 'the same side'}`;
       }
       if (ps.reason.kind === 'midDiag') {
-        return `Mid-loop dot ${cellName(P, ps.reason.cell)} puts ${place(ps.from)} and ${place(ps.to)} on opposite sides`;
+        const md = singleClue ? 'the Mid-loop dot' : `Mid-loop dot ${cellName(P, ps.reason.cell)}`;
+        return `${md} puts ${place(ps.from)} and ${place(ps.to)} on opposite sides`;
       }
       if (ps.reason.cell !== undefined) {
         return `the clue at ${cellName(P, ps.reason.cell)} puts ${place(ps.from)} and ${place(ps.to)} on ${ps.xor ? 'opposite sides' : 'the same side'}`;
@@ -1664,23 +1663,23 @@ export const slitherlinkVariant = {
     };
 
     switch (reason.kind) {
-      case 'slither0': return `the 0 square ${faceName(P, reason.face)} keeps ${dst} ${col}`;
-      case 'slither33': return `the adjacent 3 squares ${faceName(P, reason.face)} and ${faceName(P, reason.face2)} make ${dst} ${col}`;
-      case 'slitherDiag33': return `the diagonal 3 squares ${faceName(P, reason.face)} and ${faceName(P, reason.face2)} make ${dst} ${col}`;
+      case 'slither0': return `${slDesc(reason.face, 0)} keeps ${dst} ${col}`;
+      case 'slither33': return `${sl33Desc(reason.face, reason.face2, 'adjacent')} make ${dst} ${col}`;
+      case 'slitherDiag33': return `${sl33Desc(reason.face, reason.face2, 'diagonal')} make ${dst} ${col}`;
       case 'slitherCount':
         return reason.mode === 'done'
-          ? `the ${reason.n} square ${faceName(P, reason.face)} already has ${reason.n} opposite-side neighbors, so ${dst} must match it (${col})`
+          ? `${slDesc(reason.face, reason.n)} already has ${reason.n} opposite-side neighbors, so ${dst} must match it (${col})`
           : reason.mode === 'fill'
-            ? `the ${reason.n} square ${faceName(P, reason.face)} needs all remaining sides to cross the loop, making ${dst} ${col}`
-            : `the ${reason.n} square ${faceName(P, reason.face)} makes ${dst} ${col}`;
+            ? `${slDesc(reason.face, reason.n)} needs all remaining sides to cross the loop, making ${dst} ${col}`
+            : `${slDesc(reason.face, reason.n)} makes ${dst} ${col}`;
       case 'slitherMod2':
         return step
           ? describeMod2(step, false, dst, col)
-          : `around the ${reason.n} square ${faceName(P, reason.face)}, ${dst} is ${col}`;
+          : `around ${slDesc(reason.face, reason.n)}, ${dst} is ${col}`;
       case 'slitherPair':
         return step
           ? describePair(step, false, dst, col)
-          : `around the ${reason.n} square ${faceName(P, reason.face)}, ${dst} is ${col}`;
+          : `around ${slDesc(reason.face, reason.n)}, ${dst} is ${col}`;
       default: return null;
     }
   },

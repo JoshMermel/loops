@@ -520,6 +520,96 @@ export class Board {
       for (const i of hint.wrongClues || []) {
         marksTopHtml += `<circle class="wrong-clue" cx="${ix(i)}" cy="${iy(i)}" r="${S * 0.30}"/>`;
       }
+      if (hint.annotations && hint.annotations.length) {
+        const hasSideTags = Boolean(
+          hint.faces && !hint.faces.anchored
+          && !(hint.targets && ((hint.targets.faceIn && hint.targets.faceIn.length) || (hint.targets.faceOut && hint.targets.faceOut.length))),
+        );
+        const sideTagFaces = hasSideTags ? new Set([...(hint.faces.in || []), ...(hint.faces.out || [])]) : null;
+        const hasFaceClue = (f) => Boolean(
+          (P.hasSlither && P.slitherNum[f] >= 0)
+          || (P.hasCorral && P.corralAt[f] >= 0)
+          || (P.hasInout && P.inoutAt[f] >= 0)
+          || (P.hasMyopia && P.myopiaAt[f] >= 0),
+        );
+        const hasVertexClue = (v) => Boolean(
+          P.clue[v] !== 0
+          || (P.hasMidloop && P.midloopAtCell[v] >= 0)
+          || (P.hasGeradeweg && P.geradeAtCell[v] >= 0)
+          || (P.hasShingoki && P.shingokiAtCell[v] >= 0)
+          || (P.hasBalance && P.balanceAtCell[v] >= 0)
+          || (P.hasMoonSun && P.moonsunAtCell[v] >= 0)
+          || (P.hasCastleWalls && P.castleAtCell && P.castleAtCell[v] >= 0),
+        );
+        const placed = [];
+        const collides = (x, y) => placed.some(([px, py]) => Math.hypot(px - x, py - y) < 14);
+        const boardMinX = PAD - 4, boardMaxX = PAD + (P.cols - 1) * S + 4;
+        const boardMinY = PAD - 4, boardMaxY = PAD + (P.rows - 1) * S + 4;
+        for (const a of hint.annotations) {
+          let bx = 0, by = 0, sz = 16;
+          if (a.kind === 'face') {
+            if (fr <= 0 || fc <= 0 || a.id < 0 || a.id >= fr * fc) continue;
+            if (faceExt && faceExt[a.id]) continue;
+            const r = (a.id / fc) | 0, c = a.id % fc;
+            const x0 = vx(c), y0 = vy(r);
+            if (!hasFaceClue(a.id)) {
+              bx = x0 + S / 2;
+              by = y0 + S / 2;
+            } else {
+              sz = 14;
+              const off = 8.5;
+              const corners = [
+                { x: x0 + S - off, y: y0 + off, v: r * P.cols + (c + 1), skip: false },
+                { x: x0 + S - off, y: y0 + S - off, v: (r + 1) * P.cols + (c + 1), skip: false },
+                { x: x0 + off, y: y0 + S - off, v: (r + 1) * P.cols + c, skip: false },
+                { x: x0 + off, y: y0 + off, v: r * P.cols + c, skip: Boolean(sideTagFaces && sideTagFaces.has(a.id)) },
+              ];
+              const pick = corners.find((q) => !q.skip && !hasVertexClue(q.v) && !collides(q.x, q.y))
+                || corners.find((q) => !q.skip && !collides(q.x, q.y))
+                || corners[0];
+              bx = pick.x;
+              by = pick.y;
+            }
+          } else if (a.kind === 'edge') {
+            if (a.id < 0 || a.id >= P.numEdges || P.edgeA[a.id] < 0) continue;
+            const [x1, y1, x2, y2] = segCoords(a.id);
+            bx = (x1 + x2) / 2;
+            by = (y1 + y2) / 2;
+            sz = 15;
+          } else if (a.kind === 'cell' || a.kind === 'room') {
+            if (a.id < 0 || a.id >= P.N) continue;
+            const cx = ix(a.id), cy = iy(a.id);
+            if (a.kind === 'room' && !hasVertexClue(a.id) && deg[a.id] === 0 && !collides(cx, cy)) {
+              bx = cx;
+              by = cy;
+            } else {
+              sz = 15;
+              const dOff = 11.5;
+              const quads = [
+                [cx + dOff, cy - dOff],
+                [cx + dOff, cy + dOff],
+                [cx - dOff, cy - dOff],
+                [cx - dOff, cy + dOff],
+              ];
+              const pick = quads.find(([qx, qy]) => (
+                qx >= boardMinX && qx <= boardMaxX && qy >= boardMinY && qy <= boardMaxY && !collides(qx, qy)
+              )) || quads[0];
+              bx = pick[0];
+              by = pick[1];
+            }
+          } else {
+            continue;
+          }
+          placed.push([bx, by]);
+          const isStep = a.tone === 'step';
+          const bgCls = isStep ? 'hint-badge-bg--step' : 'hint-badge-bg';
+          const txCls = isStep ? 'hint-badge-text--step' : 'hint-badge-text';
+          const w = a.n >= 10 ? sz + 3 : sz;
+          const rx = sz <= 14 ? 3.5 : 4.5;
+          marksTopHtml += `<rect class="${bgCls}" x="${bx - w / 2}" y="${by - sz / 2}" width="${w}" height="${sz}" rx="${rx}"/>`;
+          marksTopHtml += `<text class="${txCls}" x="${bx}" y="${by}">${a.n}</text>`;
+        }
+      }
     }
 
     const dynHtml = {

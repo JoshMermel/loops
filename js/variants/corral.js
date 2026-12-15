@@ -2445,10 +2445,13 @@ export function describeCorralChainStep(P, s, { faceName, edgeName }) {
 /** Explain a Corral human rule step for Hint. Returns { text, nudge, faces } or null if not a Corral rule. */
 export function explainCorralStep(P, step, helpers) {
   const { rule, info = {}, targets } = step;
-  const { faceName, cellName, edgeName, joinList, describeMarks, roles, nudgeRoles } = helpers;
-  const fn = info.face !== undefined ? faceName(P, info.face) : '';
+  const { faceName, cellName, edgeName, joinList, describeMarks, roles, nudgeRoles, ann } = helpers;
   const marks = describeMarks(P, targets);
   const dirWord = info.dir !== undefined ? DIR_WORD[info.dir] : '';
+  const fRef = (f) => (ann ? ann.face(f) : faceName(P, f));
+  const twoClueLabels = (n1, f1, n2, f2) => (n1 !== n2
+    ? [`the highlighted ${n1}`, `the highlighted ${n2}`]
+    : [`the ${n1} at ${fRef(f1)}`, `the ${n2} at ${fRef(f2)}`]);
 
   switch (rule) {
     case 'corralEdge': {
@@ -2466,19 +2469,18 @@ export function explainCorralStep(P, step, helpers) {
       if (isBorder) {
         const multi = (info.val === E_ON ? targets.segOn.length : targets.segOff.length) > 1;
         return {
-          nudge: `Look along the outer border of the Corral square ${fn}.`,
+          nudge: `Look along the outer border of the highlighted ${kr.n}.`,
           text: kr.side === 'O'
-            ? `The outside Corral square ${fn} and the board border both lie outside the loop, so no loop fence can separate them — ${marks}.`
-            : `The Corral square ${fn} must lie strictly inside the loop, so its outer border edge${multi ? 's' : ''} must be on the loop — ${marks}.`,
+            ? `The highlighted outside ${kr.n} and the board border both lie outside the loop, so no loop fence can separate them — ${marks}.`
+            : `The highlighted ${kr.n} must lie strictly inside the loop, so its outer border edge${multi ? 's' : ''} must be on the loop — ${marks}.`,
           faces,
         };
       }
-      const f2 = faceName(P, info.face2);
       return {
-        nudge: `Look between the two adjacent Corral squares ${fn} and ${f2}.`,
+        nudge: 'Look between the two highlighted adjacent Corral clues.',
         text: info.val === E_ON
-          ? `Corral squares ${fn} and ${f2} lie on opposite sides of the loop, so a loop fence must separate them — ${marks}.`
-          : `Both Corral squares ${fn} and ${f2} lie ${kr.side === 'O' ? 'outside' : 'inside'} the loop, so no loop fence can separate them — ${marks}.`,
+          ? `The two highlighted Corral clues lie on opposite sides of the loop, so a loop fence must separate them — ${marks}.`
+          : `Both highlighted Corral clues lie ${kr.side === 'O' ? 'outside' : 'inside'} the loop, so no loop fence can separate them — ${marks}.`,
         faces,
       };
     }
@@ -2486,21 +2488,21 @@ export function explainCorralStep(P, step, helpers) {
       const faces = { in: [info.face], out: [], clue: [info.face], focus: [], anchored: true };
       if (info.mode === 'extend') {
         return {
-          nudge: `Count the maximum squares the ${info.n} at ${fn} can still see in the other directions.`,
-          text: `Even taking every open square in the other directions, the ${info.n} at ${fn} must see at least ${info.need} square${info.need === 1 ? '' : 's'} ${dirWord} to reach ${info.n} — ${marks}.`,
+          nudge: `Count the maximum squares the highlighted ${info.n} can still see in the other directions.`,
+          text: `Even taking every open square in the other directions, the highlighted ${info.n} must see at least ${info.need} square${info.need === 1 ? '' : 's'} ${dirWord} to reach ${info.n} — ${marks}.`,
           faces,
         };
       }
       if (info.mode === 'exactCap') {
         return {
-          nudge: `Count how many squares the ${info.n} at ${fn} already sees.`,
-          text: `The ${info.n} at ${fn} already sees all ${info.n} squares, so its sightline ${dirWord} must stop here — ${marks}.`,
+          nudge: `Count how many squares the highlighted ${info.n} already sees.`,
+          text: `The highlighted ${info.n} already sees all ${info.n} squares, so its sightline ${dirWord} must stop here — ${marks}.`,
           faces,
         };
       }
       return {
-        nudge: `Look at the ${info.n} at ${fn} and check how far it can reach in each direction.`,
-        text: `Extending the ${info.n} at ${fn} ${dirWord} would open ${info.jump} more square${info.jump === 1 ? '' : 's'} (total ${info.totalMin + info.jump} > ${info.n}), so a fence must block it here — ${marks}.`,
+        nudge: `Look at the highlighted ${info.n} and check how far it can reach in each direction.`,
+        text: `Extending the highlighted ${info.n} ${dirWord} would open ${info.jump} more square${info.jump === 1 ? '' : 's'} (total ${info.totalMin + info.jump} > ${info.n}), so a fence must block it here — ${marks}.`,
         faces,
       };
     }
@@ -2517,52 +2519,53 @@ export function explainCorralStep(P, step, helpers) {
         ? joinList(info.forcedOff.map((x) => edgeName(P, x)))
         : 'its perpendicular edge';
       const consequence = info.mode === 'border'
-        ? `leaving the Corral square ${fn} open to the outside`
-        : `making the ${info.n} at ${fn} see at least ${info.got} squares (> ${info.n})`;
+        ? `leaving the highlighted ${info.n} open to the outside`
+        : `making the highlighted ${info.n} see at least ${info.got} squares (> ${info.n})`;
       return {
-        nudge: `Look at the ${info.n} at ${fn} near ${vText}.`,
+        nudge: `Look at the highlighted ${info.n} near ${vText}.`,
         text: `Drawing ${en} would complete degree 2 at ${vText} (crossing out ${offText}), ${consequence} — ${marks}.`,
         faces,
       };
     }
     case 'corralSameLine': {
-      const f2 = faceName(P, info.face2);
+      const [c1, c2] = twoClueLabels(info.n, info.face, info.n2, info.face2);
       const faces = { in: [info.face, info.face2], out: [], clue: [info.face, info.face2], focus: [], anchored: true };
       const diff = info.n - info.n2;
+      const axisWord = info.axis === 'col' ? 'column' : info.axis;
       const perpAxis = info.axis === 'row' ? 'vertically' : 'horizontally';
       const why = diff > 0
-        ? `sees ${diff} more than the ${info.n2} at ${f2} while sharing the same ${info.axis}, so it must see at least ${diff} more ${perpAxis}`
+        ? `sees ${diff} more than ${c2} while sharing the same ${axisWord}, so it must see at least ${diff} more ${perpAxis}`
         : diff < 0
-          ? `sees ${-diff} fewer than the ${info.n2} at ${f2} while sharing the same ${info.axis}, capping its ${dirWord} sightline`
-          : `matches the ${info.n2} at ${f2} along their shared ${info.axis}, pinning its ${dirWord} sightline`;
+          ? `sees ${-diff} fewer than ${c2} while sharing the same ${axisWord}, capping its ${dirWord} sightline`
+          : `matches ${c2} along their shared ${axisWord}, pinning its ${dirWord} sightline`;
       return {
-        nudge: `Compare the aligned Corral clues ${info.n} at ${fn} and ${info.n2} at ${f2} along their shared ${info.axis}.`,
-        text: `The ${info.n} at ${fn} ${why} — ${marks}.`,
+        nudge: `Compare the two highlighted aligned Corral clues along their shared ${axisWord}.`,
+        text: `${c1[0].toUpperCase()}${c1.slice(1)} ${why} — ${marks}.`,
         faces,
       };
     }
     case 'corralSeparate': {
-      const f2 = faceName(P, info.face2);
+      const [c1, c2] = twoClueLabels(info.n, info.face, info.n2, info.face2);
       const faces = { in: [info.face, info.face2], out: [], clue: [info.face, info.face2], focus: [], anchored: true };
       const smaller = Math.min(info.n, info.n2);
       if (info.mode === 'cap') {
         return {
-          nudge: `Check whether the ${info.n} at ${fn} and the ${info.n2} at ${f2} can see each other along their ${info.axis}.`,
-          text: `Connecting the ${info.n} at ${fn} to the ${info.n2} at ${f2} would push the ${smaller} past ${smaller} squares, so a fence must separate them — ${marks}.`,
+          nudge: `Check whether the two highlighted Corral clues can see each other along their ${info.axis}.`,
+          text: `Connecting ${c1} to ${c2} would push the ${smaller} past ${smaller} squares, so a fence must separate them — ${marks}.`,
           faces,
         };
       }
       const bWord = DIR_WORD[info.blockDir];
       if (info.connCap) {
         return {
-          nudge: `Check how far ${bWord} the ${info.n} at ${fn} can reach past the ${info.n2} at ${f2}.`,
-          text: `Even if ${fn} connects ${bWord} to ${f2}, the ${info.n2} caps their shared ${info.axis} span — forcing ${fn} to extend ${dirWord}: ${marks}.`,
+          nudge: `Check how far ${bWord} ${c1} can reach past ${c2}.`,
+          text: `Even if ${c1} connects ${bWord} to ${c2}, ${c2} caps their shared ${info.axis} span — forcing ${c1} to extend ${dirWord}: ${marks}.`,
           faces,
         };
       }
       return {
-        nudge: `Check whether the ${info.n} at ${fn} can reach ${bWord} to the ${info.n2} at ${f2}.`,
-        text: `Connecting ${fn} ${bWord} to ${f2} would push the ${smaller} past ${smaller} squares, capping its ${bWord} reach and forcing it ${dirWord} — ${marks}.`,
+        nudge: `Check whether ${c1} can reach ${bWord} to ${c2}.`,
+        text: `Connecting ${c1} ${bWord} to ${c2} would push the ${smaller} past ${smaller} squares, capping its ${bWord} reach and forcing it ${dirWord} — ${marks}.`,
         faces,
       };
     }
@@ -2570,12 +2573,12 @@ export function explainCorralStep(P, step, helpers) {
       const outList = info.outFaces || [];
       const faces = { in: [info.face], out: outList, clue: [info.face], focus: [], anchored: true };
       const outNames = outList.length && joinList
-        ? joinList(outList.slice(0, 2).map((f) => faceName(P, f)))
+        ? joinList(outList.slice(0, 2).map((f) => fRef(f)))
         : 'a square along one ray';
       const verb = outList.length > 1 ? 'are Outside' : 'is Outside';
       return {
-        nudge: `Use Inside/Outside shading to see where the ${info.n} at ${fn} is blocked by an Outside square.`,
-        text: `Inside/Outside shading proves ${outNames} ${verb}, capping the ${info.n} at ${fn} and forcing it to extend ${dirWord} to reach ${info.n} — ${marks}.`,
+        nudge: `Use Inside/Outside shading to see where the highlighted ${info.n} is blocked by an Outside square.`,
+        text: `Inside/Outside shading proves ${outNames} ${verb}, capping the highlighted ${info.n} and forcing it to extend ${dirWord} to reach ${info.n} — ${marks}.`,
         faces,
       };
     }
@@ -2589,11 +2592,11 @@ export function explainCorralStep(P, step, helpers) {
         anchored: true,
       };
       const why = info.reason === 'reach'
-        ? `only the ${sideWord} side can reach ${info.n} squares from ${fn}`
-        : `Inside/Outside parity already places ${fn} ${sideWord}`;
+        ? `only the ${sideWord} side can reach ${info.n} squares from it`
+        : 'Inside/Outside parity already places it there';
       return {
-        nudge: `Check whether the gray ${info.n} at ${fn} can satisfy its count on the Inside vs. the Outside.`,
-        text: `The gray ${info.n} at ${fn} must lie ${sideWord} (${why}), so ${marks}.`,
+        nudge: `Check whether the highlighted gray ${info.n} can satisfy its count on the Inside vs. the Outside.`,
+        text: `The highlighted gray ${info.n} must lie ${sideWord} (${why}), so ${marks}.`,
         faces,
       };
     }
@@ -2603,27 +2606,24 @@ export function explainCorralStep(P, step, helpers) {
         roles.area.push(...info.cells);
         nudgeRoles.area.push(...info.cells);
       }
-      const cText = info.cells && cellName && joinList
-        ? joinList(info.cells.map((v) => cellName(P, v)))
-        : 'those corners';
       if (info.val === E_ON) {
         const why = info.mode === 'separate'
-          ? `make collinear Corral clues around ${fn} incompatible`
+          ? `make collinear Corral clues around the highlighted ${info.n} incompatible`
           : info.mode === 'border'
-            ? `open the Corral square ${fn} to the board border`
-            : `let the ${info.n} at ${fn} see at least ${info.got} squares (> ${info.n})`;
+            ? `open the highlighted ${info.n} to the board border`
+            : `let the highlighted ${info.n} see at least ${info.got} squares (> ${info.n})`;
         return {
-          nudge: `Look at the ${info.n} at ${fn} and the highlighted two-exit corridor (${cText}).`,
-          text: `The two-exit corridor (${cText}) must be either all fence or all open; leaving it open would ${why}, so the whole corridor must be drawn — ${marks}.`,
+          nudge: `Look at the highlighted ${info.n} and the highlighted two-exit corridor.`,
+          text: `The highlighted two-exit corridor must be either all fence or all open; leaving it open would ${why}, so the whole corridor must be drawn — ${marks}.`,
           faces,
         };
       }
       const why = info.mode === 'split'
-        ? `separate adjacent Corral clues at ${fn}`
-        : `cut the ${info.n} at ${fn} down to at most ${info.max} squares (< ${info.n})`;
+        ? 'separate adjacent Corral clues'
+        : `cut the highlighted ${info.n} down to at most ${info.max} squares (< ${info.n})`;
       return {
-        nudge: `Look at the ${info.n} at ${fn} and the highlighted two-exit corridor (${cText}).`,
-        text: `The two-exit corridor (${cText}) must be either all fence or all open; drawing it would ${why}, so the whole corridor is off — ${marks}.`,
+        nudge: `Look at the highlighted ${info.n} and the highlighted two-exit corridor.`,
+        text: `The highlighted two-exit corridor must be either all fence or all open; drawing it would ${why}, so the whole corridor is off — ${marks}.`,
         faces,
       };
     }
@@ -2637,30 +2637,30 @@ export function explainCorralStep(P, step, helpers) {
       }
       if (info.mode === 'deadEndPinch') {
         return {
-          nudge: `Look at ${en} and the ${info.n} at ${fn}.`,
-          text: `Drawing ${en} completes degree 2 and forces a dead-end cross that opens the ${info.n} at ${fn} past ${info.n} — ${marks}.`,
+          nudge: `Look at ${en} and the highlighted ${info.n}.`,
+          text: `Drawing ${en} completes degree 2 and forces a dead-end cross that opens the highlighted ${info.n} past ${info.n} — ${marks}.`,
           faces,
         };
       }
-      const f2 = info.face2 !== undefined && info.face2 >= 0 ? faceName(P, info.face2) : '';
-      if (info.mode === 'doubleCap') {
+      if (info.mode === 'doubleCap' || info.mode === 'capCollision') {
+        const [c1, c2] = twoClueLabels(info.n, info.face, info.n2, info.face2);
+        if (info.mode === 'doubleCap') {
+          return {
+            nudge: `Look at ${en} between ${c1} and ${c2}.`,
+            text: `Crossing out ${en} forces ${c1} to cap its sightline, filling a corner whose cross opens ${c2} past ${info.n2} — ${marks}.`,
+            faces,
+          };
+        }
         return {
-          nudge: `Look at ${en} between the ${info.n} at ${fn} and the ${info.n2} at ${f2}.`,
-          text: `Crossing out ${en} forces the ${info.n} at ${fn} to cap its sightline, filling a corner whose cross opens the ${info.n2} at ${f2} past ${info.n2} — ${marks}.`,
-          faces,
-        };
-      }
-      if (info.mode === 'capCollision') {
-        return {
-          nudge: `Look at ${en} beside the ${info.n} at ${fn} and the ${info.n2} at ${f2}.`,
-          text: `Drawing ${en} forces the ${info.n} at ${fn} to cap its sightline into a degree-2 corner, whose cross opens the ${info.n2} at ${f2} past ${info.n2} — ${marks}.`,
+          nudge: `Look at ${en} beside ${c1} and ${c2}.`,
+          text: `Drawing ${en} forces ${c1} to cap its sightline into a degree-2 corner, whose cross opens ${c2} past ${info.n2} — ${marks}.`,
           faces,
         };
       }
       const vn = info.vert !== undefined && info.vert >= 0 && cellName ? cellName(P, info.vert) : 'a corner';
       return {
-        nudge: `Look at ${vn} near the ${info.n} at ${fn}.`,
-        text: `The opposite choice on ${en} forces the ${info.n} at ${fn} to cap its sightline and ${info.mode === 'branch' ? 'branch' : 'strand the loop'} at ${vn} — ${marks}.`,
+        nudge: `Look at ${vn} near the highlighted ${info.n}.`,
+        text: `The opposite choice on ${en} forces the highlighted ${info.n} to cap its sightline and ${info.mode === 'branch' ? 'branch' : 'strand the loop'} at ${vn} — ${marks}.`,
         faces,
       };
     }
