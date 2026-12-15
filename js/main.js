@@ -11,7 +11,7 @@ import { runGenTask } from './genworker.js';
 import { wireBuilderUI } from './builder_ui.js';
 import {
   cycleEdgeMark, toggleEdgeCross, cycleFaceMark, cycleFaceMarkReverse, setFaceGroup,
-  cycleGrayLabel, cycleGrayLabelReverse, reconcileAutoGray,
+  cycleGrayLabel, cycleGrayLabelReverse, reconcileAutoGray, reconcileAutoMoonSun,
   reconcileAutoX, reconcileAutoShade, applyAutoShade,
 } from './marks.js';
 import { buildHelpModel } from './helptext.js';
@@ -140,6 +140,7 @@ const autoGrace = makeAutoGrace({ delayMs: AUTO_GRACE_MS });
 
 const reconcileAuto = (P, m) => {
   reconcileAutoGray(P, m);
+  reconcileAutoMoonSun(P, m);
   const preShade = reconcileAutoX(P, m, settings.autoX, { useShade: settings.autoShade });
   reconcileAutoShade(P, m, settings.autoShade, preShade);
 };
@@ -190,18 +191,36 @@ function cycleGray(cell, reverse = false) {
     return;
   }
   const sk = P.shGrayAt ? P.shGrayAt[cell] : -1;
-  if (sk < 0 || !m.shGrays || (m.shGrays[sk] && m.autoSG && m.autoSG[sk])) return;
-  const prev = m.shGrays[sk];
-  const next = reverse ? cycleGrayLabelReverse(prev) : cycleGrayLabel(prev);
-  m.shGrays[sk] = next;
-  if (m.autoSG) m.autoSG[sk] = 0;
-  const defer = !reverse && prev === 0 && next === WHITE && settings.autoX;
-  if (defer) {
-    autoGrace.schedule(key, commitAutoGrace);
-  } else {
-    autoGrace.cancel();
-    reconcileAuto(P, m);
+  if (sk >= 0 && m.shGrays) {
+    if (m.shGrays[sk] && m.autoSG && m.autoSG[sk]) return;
+    const prev = m.shGrays[sk];
+    const next = reverse ? cycleGrayLabelReverse(prev) : cycleGrayLabel(prev);
+    m.shGrays[sk] = next;
+    if (m.autoSG) m.autoSG[sk] = 0;
+    const defer = !reverse && prev === 0 && next === WHITE && settings.autoX;
+    if (defer) {
+      autoGrace.schedule(key, commitAutoGrace);
+    } else {
+      autoGrace.cancel();
+      reconcileAuto(P, m);
+    }
+    refresh();
+    return;
   }
+  const mk = P.hasMoonSun && P.moonsunAtCell ? P.moonsunAtCell[cell] : -1;
+  if (mk < 0 || !m.msMode) return;
+  const ms = P.moonsun[mk];
+  const rid = ms.regId;
+  const rm = P.moonsunRooms[rid];
+  if (!rm || rm.fixedMode !== 0) return;
+  if (m.msMode[rid] && m.autoMS && m.autoMS[rid]) return;
+  const symMode = ms.t === 'S' ? 2 : 1;
+  // Left-tap picks this symbol for the room; right-click crosses out this symbol (picks the opposite)
+  const want = reverse ? (3 - symMode) : symMode;
+  m.msMode[rid] = m.msMode[rid] === want ? 0 : want;
+  if (m.autoMS) m.autoMS[rid] = 0;
+  autoGrace.cancel();
+  reconcileAuto(P, m);
   refresh();
 }
 
@@ -636,6 +655,8 @@ function cloneMarksForWorker(m) {
     autoG: m.autoG ? new Uint8Array(m.autoG) : null,
     shGrays: m.shGrays ? new Uint8Array(m.shGrays) : null,
     autoSG: m.autoSG ? new Uint8Array(m.autoSG) : null,
+    msMode: m.msMode ? new Uint8Array(m.msMode) : null,
+    autoMS: m.autoMS ? new Uint8Array(m.autoMS) : null,
   };
 }
 

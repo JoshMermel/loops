@@ -459,6 +459,18 @@ svg [hidden] { display: none; }
 :root[data-theme="dark"] :is(#board, .help-fig) .moonsun-moon.bad { fill: var(--clue-bad); stroke: var(--clue-bad); }
 #board :is(.moonsun-sun, .moonsun-moon).done,
 #board.solved :is(.moonsun-sun, .moonsun-moon) { opacity: 0.45; }
+#board :is(.moonsun-sun, .moonsun-moon).skipped { opacity: 0.28; }
+#board .moonsun-skip-slash {
+  stroke: var(--edge-x); stroke-width: 2.3; stroke-linecap: round; opacity: 0.85; pointer-events: none;
+}
+:root[data-theme="dark"] #board .moonsun-skip-slash { stroke: #cbd5e1; opacity: 0.78; }
+#board .moonsun-picked-ring {
+  fill: none; stroke-width: 1.9; stroke-dasharray: 3.5 2.5; pointer-events: none;
+}
+#board .moonsun-picked-ring--sun { stroke: #d97706; }
+#board .moonsun-picked-ring--moon { stroke: #334155; }
+:root[data-theme="dark"] #board .moonsun-picked-ring--sun { stroke: #fbbf24; }
+:root[data-theme="dark"] #board .moonsun-picked-ring--moon { stroke: #93c5fd; }
 :is(#board, .help-fig) .castle-tile-W { fill: #ffffff; stroke: #222222; stroke-width: 2.2; pointer-events: none; }
 :is(#board, .help-fig) .castle-tile-B { fill: #1f2429; stroke: #1f2429; stroke-width: 2.2; pointer-events: none; }
 :is(#board, .help-fig) .castle-tile-G { fill: #c4cbd3; stroke: #4b5563; stroke-width: 2; pointer-events: none; }

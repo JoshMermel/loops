@@ -878,6 +878,13 @@ export class Board {
               const cx = ix(this.hoverCell), cy = iy(this.hoverCell), hr = S * 0.43;
               nodes.push(svgEl('polygon', { class: 'shingoki-hover', points: `${cx},${cy - hr} ${cx + hr},${cy} ${cx},${cy + hr} ${cx - hr},${cy}` }));
             }
+          } else if (P.hasMoonSun && P.moonsunAtCell[this.hoverCell] >= 0) {
+            const rid = P.regionOf[this.hoverCell];
+            const rm = rid >= 0 ? P.moonsunRooms[rid] : null;
+            const auto = !!(marks.autoMS && rid >= 0 && marks.autoMS[rid]);
+            if (rm && rm.fixedMode === 0 && !auto) {
+              nodes.push(svgEl('circle', { class: 'circle-hover', cx: ix(this.hoverCell), cy: iy(this.hoverCell), r: S * 0.345 }));
+            }
           }
           if (this._lines && this._lines.deg[this.hoverCell] === 1) {
             const far = otherEnd(P, marks.edges, this.hoverCell);
@@ -1024,11 +1031,14 @@ export class Board {
     const g = this.gesture;
     this.gesture = null;
     try { this.el.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
-    const isTappableGray = this.P && (
+    const isTappableCell = this.P && (
       this.P.clue[g.startHit.cell] === GRAY
       || (this.P.hasGrayShingoki && this.P.shGrayAt[g.startHit.cell] >= 0)
+      || (this.P.hasMoonSun && this.P.moonsunAtCell[g.startHit.cell] >= 0
+        && this.P.regionOf[g.startHit.cell] >= 0
+        && this.P.moonsunRooms[this.P.regionOf[g.startHit.cell]]?.fixedMode === 0)
     );
-    if (!g.dragged && g.startHit.kind === 'cell' && isTappableGray) {
+    if (!g.dragged && g.startHit.kind === 'cell' && isTappableCell) {
       if (g.right) this.h.onCellRight?.(g.startHit.cell);
       else this.h.onCellTap?.(g.startHit.cell);
     }

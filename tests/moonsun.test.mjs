@@ -8,9 +8,9 @@ import { rate, nextStep, applySets } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
 import { computeHint, checkMarksAgainstSolution } from '../js/hintstep.js';
 import { buildHelpModel } from '../js/helptext.js';
-import { autoXForced } from '../js/marks.js';
+import { autoXForced, reconcileAutoMoonSun, reconcileAutoX } from '../js/marks.js';
 import {
-  moonsunStates,
+  moonsunStates, moonsunVariant,
   findMoonSunOppositeTouch, findMoonSunRoomLock, findMoonSunSameTypeBorder,
   findMoonSunCrossSameSymbol, findMoonSunBorderCount, findMoonSunTwoCrossBlock,
   findMoonSunAlternateCross, findMoonSunRoomStrandDone, findMoonSunNeighborMode,
@@ -18,7 +18,8 @@ import {
   findMoonSunSymbolUnreachable, findMoonSunRoomSubCycle, findMoonSunInnerAvoidClose,
   findMoonSunGlobalBalance,
 } from '../js/variants/moonsun.js';
-import { rotatePuzzleCW } from '../js/rotate.js';
+import { rotatePuzzleCW, rotateMarksCW, unrotateMarksCW } from '../js/rotate.js';
+import { emptyMarks, serializeMarks, deserializeMarks, isPristine } from '../js/session.js';
 import { boardSvg } from '../js/print.js';
 import { generatePuzzle, makeRng } from '../js/generator.js';
 import { randomOrganicRegions } from '../js/gen/regions.js';
@@ -245,4 +246,130 @@ test('Moon or Sun live errors (zero false positives), Auto-X, named human rules,
   }
   assert.equal(isSolved(PG, uiMarks.edges), true);
   assert.equal(checkMarksAgainstSolution(PG, uiMarks).total, 0);
+});
+
+test('Moon or Sun room polarity marking, Auto-X border propagation, rotation, persistence, and validation', () => {
+  // 4-room 4x4 grid:
+  //   Room 0 (top-left 2x2): Moon-only (fixed Moon) at (0,0)
+  //   Room 1 (top-right 2x2): Mixed — Moon at (0,3), Sun at (1,3)
+  //   Room 2 (bottom-left 2x2): Mixed — Moon at (2,0), Sun at (3,0)
+  //   Room 3 (bottom-right 2x2): Mixed — Moon at (2,3), Sun at (3,3)
+  const regions = [
+    0, 0, 1, 1,
+    0, 0, 1, 1,
+    2, 2, 3, 3,
+    2, 2, 3, 3,
+  ];
+  const P = compile({
+    name: 'ms_pol',
+    rows: 4,
+    cols: 4,
+    clues: [],
+    regions,
+    moonsun: [
+      { r: 0, c: 0, t: 'M' },
+      { r: 0, c: 3, t: 'M' }, { r: 1, c: 3, t: 'S' },
+      { r: 2, c: 0, t: 'M' }, { r: 3, c: 0, t: 'S' },
+      { r: 2, c: 3, t: 'M' }, { r: 3, c: 3, t: 'S' },
+    ],
+  });
+  const m = emptyMarks(P);
+  assert.equal(isPristine(m, P), true);
+
+  // Empty board: Auto-X does not fire on mixed rooms (zero empty-board spoilers)
+  reconcileAutoMoonSun(P, m);
+  reconcileAutoX(P, m, true);
+  assert.deepEqual([...m.msMode], [0, 0, 0, 0]);
+  assert.equal(m.edges.some((v) => v === 2), false);
+
+  // Auto-X (1): crossing from fixed Moon room 0 into mixed room 1 auto-infers room 1 = Sun
+  // and crosses out all edges incident to room 1's Moon at (0,3); chaining into room 3 infers Moon!
+  const cross01 = P.ed[(0 * 4 + 1) * 4 + 1]; // (0,1)-(0,2)
+  const cross13 = P.ed[(1 * 4 + 2) * 4 + 2]; // (1,2)-(2,2)
+  m.edges[cross01] = 1;
+  m.edges[cross13] = 1;
+  reconcileAutoMoonSun(P, m);
+  reconcileAutoX(P, m, true);
+  assert.equal(m.msMode[1], 2, 'room 1 should auto-infer Sun');
+  assert.equal(m.autoMS[1], 1);
+  assert.equal(m.msMode[3], 1, 'room 3 should auto-infer Moon via chained crossing');
+  assert.equal(m.autoMS[3], 1);
+  const r1Moon = 0 * 4 + 3;
+  for (let d = 0; d < 4; d++) {
+    const x = P.ed[r1Moon * 4 + d];
+    if (x >= 0) assert.equal(m.edges[x], 2, 'room 1 Moon edges should be auto-crossed');
+  }
+  const r3Sun = 3 * 4 + 3;
+  for (let d = 0; d < 4; d++) {
+    const x = P.ed[r3Sun * 4 + d];
+    if (x >= 0) assert.equal(m.edges[x], 2, 'room 3 Sun edges should be auto-crossed');
+  }
+
+  // Erasing the crossings cleanly unwinds autoMS and autoE
+  m.edges[cross01] = 0;
+  m.edges[cross13] = 0;
+  reconcileAutoMoonSun(P, m);
+  reconcileAutoX(P, m, true);
+  assert.deepEqual([...m.msMode], [0, 0, 0, 0]);
+  assert.equal(m.edges.some((v) => v === 2), false);
+
+  // Manual room polarity mark on room 2 (Moon = 1) marks non-pristine, crosses out its Sun (3,0),
+  // renders picked ring + skip slash, round-trips through serialization & 90° CW rotation, and catches conflicts
+  m.msMode[2] = 1;
+  m.autoMS[2] = 0;
+  assert.equal(isPristine(m, P), false);
+  reconcileAutoMoonSun(P, m);
+  reconcileAutoX(P, m, true);
+  const r2Sun = 3 * 4 + 0;
+  for (let d = 0; d < 4; d++) {
+    const x = P.ed[r2Sun * 4 + d];
+    if (x >= 0) assert.equal(m.edges[x], 2, 'manual Moon mark should auto-cross room 2 Sun');
+  }
+
+  // Render check: picked ring on room 2 Moon, skipped + slash on room 2 Sun
+  const svg = moonsunVariant.renderBoard(P, {
+    S: 44, vx: (c) => 16 + c * 44, vy: (r) => 16 + r * 44,
+    states: moonsunStates(P, m), show: new Set(), marks: m,
+  });
+  assert.ok(svg.includes('moonsun-picked-ring--moon'), 'expected picked ring on manually chosen Moon');
+  assert.ok(svg.includes('moonsun-sun skipped') && svg.includes('moonsun-skip-slash'), 'expected dimmed/slashed skipped Sun');
+
+  // Serialization round-trip
+  const raw = JSON.parse(serializeMarks(m));
+  assert.equal(raw.ms, '0010');
+  const mBack = deserializeMarks(P, raw, { autoX: true, autoShade: false });
+  assert.equal(mBack.msMode[2], 1);
+  assert.equal(mBack.autoMS[2], 0);
+
+  // 90° CW rotation round-trip preserves manual room polarity on the rotated room
+  const rotP = rotatePuzzleCW(P);
+  const rotM = rotateMarksCW(P, rotP, m);
+  const rotRoomOfR2 = rotP.regionOf[0 * 4 + (4 - 1 - 2)]; // cell (2,0) -> (0,1)
+  assert.equal(rotM.msMode[rotRoomOfR2], 1);
+  const unrotM = unrotateMarksCW(P, rotP, rotM);
+  assert.equal(unrotM.msMode[2], 1);
+
+  // Conflict detection: drawing border crossing from fixed Moon room 0 into manually-Moon room 2 flags both 'bad'
+  const cross02 = P.ed[(1 * 4 + 0) * 4 + 2]; // (1,0)-(2,0)
+  m.edges[cross02] = 1;
+  const stConflict = moonsunStates(P, m);
+  assert.equal(stConflict[0], 'bad');
+  assert.equal(stConflict[2], 'bad');
+
+  // Solution validation catches an incorrect manual room polarity mark in Check & Hint
+  const gen = generatePuzzle({ rows: 8, cols: 8, seed: 7, style: 'moonsun', maxAttempts: 60 });
+  const PG = compile(gen);
+  const sol = decodeSolution(PG, gen.solution);
+  const mixedRid = PG.moonsunRooms.findIndex((rm) => rm.fixedMode === 0);
+  assert.ok(mixedRid >= 0, 'expected a mixed room in generated 8x8 Moon or Sun');
+  const rm = PG.moonsunRooms[mixedRid];
+  const trueMode = sol.cell[rm.moons[0]] === 2 ? 1 : 2;
+  const mWrong = emptyMarks(PG);
+  mWrong.msMode[mixedRid] = 3 - trueMode;
+  mWrong.autoMS[mixedRid] = 0;
+  const chk = checkMarksAgainstSolution(PG, mWrong);
+  assert.ok(chk.wrongClues.length > 0 && chk.total > 0, 'wrong manual room polarity should be flagged by Check');
+  const hWrong = computeHint(PG, mWrong);
+  assert.equal(hWrong.kind, 'wrong');
+  assert.ok(hWrong.wrongClues.length > 0, 'wrong manual room polarity should be flagged by Hint');
 });

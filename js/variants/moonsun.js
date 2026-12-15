@@ -731,13 +731,16 @@ export function moonsunStates(P, marks) {
       if (avail(u) < 2) sDead = true;
     }
 
-    const canMoon = rm.moons.length > 0 && sOn === 0 && !mDead;
-    const canSun = rm.suns.length > 0 && mOn === 0 && !sDead;
+    const manualMode = (marks.msMode && rid < marks.msMode.length && !(marks.autoMS && marks.autoMS[rid]))
+      ? marks.msMode[rid]
+      : MS_NONE;
+    const canMoon = rm.moons.length > 0 && sOn === 0 && !mDead && manualMode !== MS_SUN;
+    const canSun = rm.suns.length > 0 && mOn === 0 && !sDead && manualMode !== MS_MOON;
     if (!canMoon && !canSun) { out[rid] = 'bad'; continue; }
     if (onB > 2 || availB < 2) { out[rid] = 'bad'; continue; }
 
-    if (mOn > 0 || (rm.fixedMode === MS_MOON)) roomVisitedType[rid] = MS_MOON;
-    else if (sOn > 0 || (rm.fixedMode === MS_SUN)) roomVisitedType[rid] = MS_SUN;
+    if (mOn > 0 || rm.fixedMode === MS_MOON || manualMode === MS_MOON) roomVisitedType[rid] = MS_MOON;
+    else if (sOn > 0 || rm.fixedMode === MS_SUN || manualMode === MS_SUN) roomVisitedType[rid] = MS_SUN;
 
     // Check internal cycle & completed 2-border strand inside room
     if (++msStampSeq >= 0x7ffffff0) { msStamp.fill(0); msStampSeq = 1; }
@@ -807,19 +810,100 @@ export function moonsunStates(P, marks) {
   return out;
 }
 
-export function autoXMoonSun(P, w, add) {
+/**
+ * Resolve Moon/Sun room modes from fixed single-type rooms, manual `msMode` marks,
+ * drawn segments hitting a symbol, and drawn border crossings between adjacent rooms (BFS).
+ * Ignores `autoMS` entries as seeds so erasing a drawn segment cleanly unwinds cascades.
+ */
+function resolveRoomModesFromMarks(P, edges, msMode = null, autoMS = null) {
+  const { ed, moonsunRooms: rooms } = P;
+  const R = rooms.length;
+  const mode = new Uint8Array(R);
+  const conflict = new Uint8Array(R);
+  const hasOnEdge = (u) => {
+    const u4 = u * 4;
+    for (let d = 0; d < 4; d++) if (ed[u4 + d] >= 0 && edges[ed[u4 + d]] === 1) return true;
+    return false;
+  };
+  const q = [];
+  const seed = (rid, m) => {
+    if (m !== MS_MOON && m !== MS_SUN) return;
+    if (mode[rid] === 0) {
+      mode[rid] = m;
+      q.push(rid);
+    } else if (mode[rid] !== m) {
+      conflict[rid] = 1;
+    }
+  };
+  for (let rid = 0; rid < R; rid++) {
+    const rm = rooms[rid];
+    if (rm.fixedMode) seed(rid, rm.fixedMode);
+    if (msMode && rid < msMode.length && msMode[rid] && !(autoMS && autoMS[rid])) {
+      seed(rid, msMode[rid]);
+    }
+    if (rm.moons.length > 0 && rm.suns.length > 0) {
+      let mHit = false, sHit = false;
+      for (let i = 0; i < rm.moons.length; i++) if (hasOnEdge(rm.moons[i])) { mHit = true; break; }
+      for (let i = 0; i < rm.suns.length; i++) if (hasOnEdge(rm.suns[i])) { sHit = true; break; }
+      if (mHit) seed(rid, MS_MOON);
+      if (sHit) seed(rid, MS_SUN);
+    }
+  }
+  for (let qh = 0; qh < q.length; qh++) {
+    const rid = q[qh];
+    if (conflict[rid]) continue;
+    const rm = rooms[rid];
+    const opp = 3 - mode[rid];
+    for (let ni = 0; ni < rm.neighbors.length; ni++) {
+      const nbInfo = rm.neighbors[ni];
+      let hasOn = false;
+      for (let j = 0; j < nbInfo.edges.length; j++) if (edges[nbInfo.edges[j]] === 1) { hasOn = true; break; }
+      if (!hasOn) continue;
+      seed(nbInfo.rid, opp);
+    }
+  }
+  return { mode, conflict };
+}
+
+/**
+ * Reconcile auto-inferred Moon/Sun room modes (`cur.msMode` / `cur.autoMS`) from drawn segments
+ * and drawn border crossings. Never overwrites manual room marks; cleanly unwinds when erased.
+ */
+export function reconcileAutoMoonSun(P, cur) {
+  if (!P || !P.hasMoonSun || !cur) return;
+  const R = P.moonsunRooms.length;
+  if (!cur.msMode || cur.msMode.length !== R) cur.msMode = new Uint8Array(R);
+  if (!cur.autoMS || cur.autoMS.length !== R) cur.autoMS = new Uint8Array(R);
+  const { mode, conflict } = resolveRoomModesFromMarks(P, cur.edges, cur.msMode, cur.autoMS);
+  for (let rid = 0; rid < R; rid++) {
+    const rm = P.moonsunRooms[rid];
+    if (rm.fixedMode !== MS_NONE) {
+      cur.msMode[rid] = 0;
+      cur.autoMS[rid] = 0;
+      continue;
+    }
+    const isManual = cur.msMode[rid] !== 0 && !cur.autoMS[rid];
+    if (isManual) continue;
+    const inferred = !conflict[rid] ? mode[rid] : 0;
+    if (inferred) {
+      cur.msMode[rid] = inferred;
+      cur.autoMS[rid] = 1;
+    } else if (cur.autoMS[rid]) {
+      cur.msMode[rid] = 0;
+      cur.autoMS[rid] = 0;
+    }
+  }
+}
+
+export function autoXMoonSun(P, w, add, m = null) {
   if (!P.hasMoonSun) return;
   const { ed, moonsunRooms: rooms } = P;
   const R = rooms.length;
-  const hasOnEdge = (u) => {
-    const u4 = u * 4;
-    for (let d = 0; d < 4; d++) if (ed[u4 + d] >= 0 && w[ed[u4 + d]] === 1) return true;
-    return false;
-  };
   const crossCell = (u) => {
     const u4 = u * 4;
     for (let d = 0; d < 4; d++) if (ed[u4 + d] >= 0) add(ed[u4 + d]);
   };
+  const { mode, conflict } = resolveRoomModesFromMarks(P, w, m && m.msMode, m && m.autoMS);
 
   for (let rid = 0; rid < R; rid++) {
     const rm = rooms[rid];
@@ -839,13 +923,11 @@ export function autoXMoonSun(P, w, add) {
         }
       }
     }
-    // If the player drew onto a Moon in a mixed room, auto-cross its Suns (and vice versa)
-    if (rm.moons.length > 0 && rm.suns.length > 0) {
-      let mHit = false, sHit = false;
-      for (let i = 0; i < rm.moons.length; i++) if (hasOnEdge(rm.moons[i])) { mHit = true; break; }
-      for (let i = 0; i < rm.suns.length; i++) if (hasOnEdge(rm.suns[i])) { sHit = true; break; }
-      if (mHit && !sHit) for (let i = 0; i < rm.suns.length; i++) crossCell(rm.suns[i]);
-      else if (sHit && !mHit) for (let i = 0; i < rm.moons.length; i++) crossCell(rm.moons[i]);
+    // In mixed rooms whose polarity is known (manual tap, drawn symbol hit, or drawn border crossing),
+    // auto-cross all edges into the opposite symbol.
+    if (rm.moons.length > 0 && rm.suns.length > 0 && !conflict[rid]) {
+      if (mode[rid] === MS_MOON) for (let i = 0; i < rm.suns.length; i++) crossCell(rm.suns[i]);
+      else if (mode[rid] === MS_SUN) for (let i = 0; i < rm.moons.length; i++) crossCell(rm.moons[i]);
     }
   }
 }
@@ -2222,7 +2304,7 @@ export const moonsunVariant = {
   },
   badKeyPrefix: 'ms',
   renderLayer: 'overlay',
-  renderBoard(P, { S, vx, vy, states, show }) {
+  renderBoard(P, { S, vx, vy, states, show, marks }) {
     let g = '';
     // Room error shading (only when bad)
     for (let rid = 0; rid < P.moonsunRooms.length; rid++) {
@@ -2232,16 +2314,34 @@ export const moonsunVariant = {
       }
     }
     const r = S * 0.255;
+    const rRing = S * 0.345;
+    const dSlash = S * 0.23;
+    const msMode = marks && marks.msMode ? marks.msMode : null;
+    const autoMS = marks && marks.autoMS ? marks.autoMS : null;
     for (let k = 0; k < P.moonsun.length; k++) {
       const ms = P.moonsun[k];
       const cx = vx(ms.c), cy = vy(ms.r);
-      const st = states[ms.regId] === 'bad' && show.has(`ms${ms.regId}`) ? ' bad' : (states[ms.regId] === 'done' ? ' done' : '');
+      const isBad = states[ms.regId] === 'bad' && show.has(`ms${ms.regId}`);
+      const isDone = !isBad && states[ms.regId] === 'done';
+      const rm = P.moonsunRooms[ms.regId];
+      const roomMode = rm && rm.fixedMode === MS_NONE && msMode && ms.regId < msMode.length ? msMode[ms.regId] : 0;
+      const symMode = ms.t === 'S' ? MS_SUN : MS_MOON;
+      const isSkipped = !isBad && roomMode !== 0 && roomMode !== symMode;
+      const isPickedManual = !isBad && !isDone && roomMode === symMode && !(autoMS && autoMS[ms.regId]);
+      const st = isBad ? ' bad' : (isSkipped ? ' skipped' : (isDone ? ' done' : ''));
+      if (isPickedManual) {
+        const cls = ms.t === 'S' ? 'moonsun-picked-ring moonsun-picked-ring--sun' : 'moonsun-picked-ring moonsun-picked-ring--moon';
+        g += `<circle class="${cls}" cx="${cx}" cy="${cy}" r="${rRing.toFixed(2)}"/>`;
+      }
       if (ms.t === 'S') {
         g += `<circle class="moonsun-sun${st}" cx="${cx}" cy="${cy}" r="${r.toFixed(2)}"/>`;
       } else {
         // Crisp crescent moon centered at (cx, cy)
         const d = moonPath(cx, cy, r);
         g += `<path class="moonsun-moon${st}" d="${d}"/>`;
+      }
+      if (isSkipped) {
+        g += `<line class="moonsun-skip-slash" x1="${(cx - dSlash).toFixed(2)}" y1="${(cy + dSlash).toFixed(2)}" x2="${(cx + dSlash).toFixed(2)}" y2="${(cy - dSlash).toFixed(2)}"/>`;
       }
     }
     return g;

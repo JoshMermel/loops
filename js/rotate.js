@@ -99,6 +99,7 @@ export function mapFaceCW(baseP, f) {
 export function rotateMarksCW(baseP, rotP, m) {
   const gLen = rotP.grays ? rotP.grays.length : 0;
   const sgLen = rotP.shGrays ? rotP.shGrays.length : 0;
+  const msLen = rotP.hasMoonSun ? rotP.moonsunRooms.length : 0;
   const out = {
     edges: new Uint8Array(rotP.numEdges),
     autoE: new Uint8Array(rotP.numEdges),
@@ -108,6 +109,8 @@ export function rotateMarksCW(baseP, rotP, m) {
     autoG: m.autoG ? m.autoG.slice() : new Uint8Array(gLen),
     shGrays: m.shGrays ? m.shGrays.slice() : new Uint8Array(sgLen),
     autoSG: m.autoSG ? m.autoSG.slice() : new Uint8Array(sgLen),
+    msMode: new Uint8Array(msLen),
+    autoMS: new Uint8Array(msLen),
   };
   for (let x = 0; x < baseP.numEdges; x++) {
     const x2 = mapEdgeCW(baseP, x);
@@ -124,6 +127,18 @@ export function rotateMarksCW(baseP, rotP, m) {
       out.autoF[f2] = m.autoF[f];
     }
   }
+  if (baseP.hasMoonSun && rotP.hasMoonSun && m.msMode && m.msMode.length) {
+    const R = baseP.rows, C = baseP.cols;
+    for (let rid = 0; rid < baseP.moonsunRooms.length; rid++) {
+      const c0 = baseP.moonsunRooms[rid].cells[0];
+      const r0 = (c0 / C) | 0, col0 = c0 % C;
+      const rid2 = rotP.regionOf[col0 * R + (R - 1 - r0)];
+      if (rid2 >= 0 && rid2 < msLen) {
+        out.msMode[rid2] = m.msMode[rid];
+        out.autoMS[rid2] = m.autoMS ? m.autoMS[rid] : 0;
+      }
+    }
+  }
   return out;
 }
 
@@ -131,6 +146,7 @@ export function rotateMarksCW(baseP, rotP, m) {
 export function unrotateMarksCW(baseP, rotP, m) {
   const gLen = baseP.grays ? baseP.grays.length : 0;
   const sgLen = baseP.shGrays ? baseP.shGrays.length : 0;
+  const msLen = baseP.hasMoonSun ? baseP.moonsunRooms.length : 0;
   const out = {
     edges: new Uint8Array(baseP.numEdges),
     autoE: new Uint8Array(baseP.numEdges),
@@ -140,6 +156,8 @@ export function unrotateMarksCW(baseP, rotP, m) {
     autoG: m.autoG ? m.autoG.slice() : new Uint8Array(gLen),
     shGrays: m.shGrays ? m.shGrays.slice() : new Uint8Array(sgLen),
     autoSG: m.autoSG ? m.autoSG.slice() : new Uint8Array(sgLen),
+    msMode: new Uint8Array(msLen),
+    autoMS: new Uint8Array(msLen),
   };
   for (let x = 0; x < baseP.numEdges; x++) {
     const x2 = mapEdgeCW(baseP, x);
@@ -154,6 +172,18 @@ export function unrotateMarksCW(baseP, rotP, m) {
     if (f2 >= 0) {
       out.faces[f] = m.faces[f2];
       out.autoF[f] = m.autoF[f2];
+    }
+  }
+  if (baseP.hasMoonSun && rotP.hasMoonSun && m.msMode && m.msMode.length) {
+    const R = baseP.rows, C = baseP.cols;
+    for (let rid = 0; rid < baseP.moonsunRooms.length; rid++) {
+      const c0 = baseP.moonsunRooms[rid].cells[0];
+      const r0 = (c0 / C) | 0, col0 = c0 % C;
+      const rid2 = rotP.regionOf[col0 * R + (R - 1 - r0)];
+      if (rid2 >= 0 && rid2 < m.msMode.length) {
+        out.msMode[rid] = m.msMode[rid2];
+        out.autoMS[rid] = m.autoMS ? m.autoMS[rid2] : 0;
+      }
     }
   }
   return out;

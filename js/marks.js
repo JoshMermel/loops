@@ -7,6 +7,9 @@
 // Gray labels:  m.grays[k] = 0 unlabeled, 1 White, 2 Black (indexed by P.grays[k]); m.autoG[k] = 1 if auto-labeled.
 import { NONE, WHITE, BLACK, E_OFF } from './logic.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
+import { reconcileAutoMoonSun } from './variants/moonsun.js';
+
+export { reconcileAutoMoonSun };
 
 export const FACE_BLANK = 0, FACE_IN = 1, FACE_OUT = 2;
 
@@ -543,6 +546,7 @@ export function impliedAutoMarks(P, cur, { autoX = true, autoShade = true } = {}
   const F = numFacesOf(P);
   const G = P.grays ? P.grays.length : 0;
   const SG = P.shGrays ? P.shGrays.length : 0;
+  const MS = P.hasMoonSun ? P.moonsunRooms.length : 0;
   const base = {
     edges,
     autoE: new Uint8Array(P.numEdges),
@@ -552,6 +556,8 @@ export function impliedAutoMarks(P, cur, { autoX = true, autoShade = true } = {}
     autoG: cur.autoG || new Uint8Array(G),
     shGrays: cur.shGrays || new Uint8Array(SG),
     autoSG: cur.autoSG || new Uint8Array(SG),
+    msMode: cur.msMode || new Uint8Array(MS),
+    autoMS: cur.autoMS || new Uint8Array(MS),
   };
   let impliedX = null;
   let impliedShade = null;

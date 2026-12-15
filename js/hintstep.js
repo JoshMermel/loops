@@ -4,7 +4,7 @@
 //   marks.edges: Uint8Array(numEdges) — 0 blank, 1 loop segment (ON), 2 crossed out (X / OFF)
 //   marks.autoE: optional Uint8Array(numEdges) — 1 where an X was placed automatically by Auto-X
 import {
-  WHITE, BLACK, E_UNKNOWN, E_ON, E_OFF, FACE_IN, FACE_OUT,
+  WHITE, BLACK, OFF, LOOP, E_UNKNOWN, E_ON, E_OFF, FACE_IN, FACE_OUT,
   initialState, cloneState, propagate, decodeSolution, isSolved,
 } from './logic.js';
 import { nextSteps, contradiction } from './rating.js';
@@ -30,6 +30,28 @@ export function stateFromMarks(P, marks) {
     for (let k = 0; k < P.shGrays.length; k++) {
       const lbl = marks.shGrays[k];
       if (lbl === WHITE || lbl === BLACK) st.shColor[P.shGrays[k]] = lbl;
+    }
+  }
+  if (P.hasMoonSun && marks.msMode) {
+    const rooms = P.moonsunRooms;
+    const lim = Math.min(rooms.length, marks.msMode.length);
+    for (let rid = 0; rid < lim; rid++) {
+      const mode = marks.msMode[rid];
+      if (mode !== 1 && mode !== 2) continue;
+      const rm = rooms[rid];
+      if (rm.fixedMode !== 0) continue;
+      const keep = mode === 1 ? rm.moons : rm.suns;
+      const skip = mode === 1 ? rm.suns : rm.moons;
+      for (let i = 0; i < keep.length; i++) if (st.cell[keep[i]] === 0) st.cell[keep[i]] = LOOP;
+      for (let i = 0; i < skip.length; i++) {
+        const u = skip[i];
+        if (st.cell[u] === 0) st.cell[u] = OFF;
+        const u4 = u * 4;
+        for (let d = 0; d < 4; d++) {
+          const x = P.ed[u4 + d];
+          if (x >= 0 && st.e[x] === E_UNKNOWN) st.e[x] = E_OFF;
+        }
+      }
     }
   }
   const F = Math.max(0, (P.rows - 1) * (P.cols - 1));
@@ -88,6 +110,24 @@ function diffMarksAgainstSolution(P, marks, sol) {
           if (marks.autoSG && marks.autoSG[k]) wrongAutoClues.push(i);
           else wrongClues.push(i);
         }
+      }
+    }
+  }
+  if (P.hasMoonSun && marks.msMode) {
+    const rooms = P.moonsunRooms;
+    const lim = Math.min(rooms.length, marks.msMode.length);
+    for (let rid = 0; rid < lim; rid++) {
+      const mode = marks.msMode[rid];
+      if (mode !== 1 && mode !== 2) continue;
+      const rm = rooms[rid];
+      if (rm.fixedMode !== 0) continue;
+      const solIsMoon = rm.moons.length > 0 && sol.cell[rm.moons[0]] === LOOP;
+      const trueMode = solIsMoon ? 1 : 2;
+      if (mode !== trueMode) {
+        const isAuto = Boolean(marks.autoMS && marks.autoMS[rid]);
+        const targetArr = isAuto ? wrongAutoClues : wrongClues;
+        const picked = mode === 1 ? rm.moons : rm.suns;
+        for (let i = 0; i < picked.length; i++) targetArr.push(picked[i]);
       }
     }
   }
