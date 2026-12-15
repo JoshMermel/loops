@@ -218,6 +218,7 @@ function describeChainStep(P, s) {
         ? `the isolated ring of forced corners (${joinList(info.cells.map((k) => cellName(P, k)))}) would close into a separate mini-loop`
         : `the forced corridor between ${cellName(P, info.a)} and ${cellName(P, info.b)} would close the loop early`;
     case 'faceShade':
+    case 'clueShade':
     case 'faceClue':
       return `inside/outside shading requires us to ${describeMarks(P, targetsOf(sets))}`;
     case 'twoEndsJoin':
@@ -834,6 +835,7 @@ export function explainStep(P, step, st = null) {
       }
       break;
     }
+    case 'clueShade':
     case 'faceClue':
     case 'faceSlither': {
       const isFaceMove = Boolean(info.faceOnly || targets.faceIn.length || targets.faceOut.length);
@@ -845,7 +847,7 @@ export function explainStep(P, step, st = null) {
       }
       roles.clue.push(...(info.clues || []));
       nudgeRoles.clue.push(...(info.clues || []));
-      const isSl = rule === 'faceSlither';
+      const isSl = rule === 'faceSlither' || (rule === 'clueShade' && (info.slitherFaces?.length > 0));
       const clueCells = info.clues || [];
       const edgeStr = isFaceMove ? '' : edgeName(P, info.edge);
       const targetStr = isFaceMove
@@ -862,7 +864,7 @@ export function explainStep(P, step, st = null) {
       }
       const slCount = (info.slitherFaces || []).length;
       nudge = isFaceMove
-        ? (isSl
+        ? (isSl && slCount > 0
           ? `Look at ${targetStr} and the highlighted numbered ${slCount === 1 ? 'square' : 'squares'} — use Inside/Outside shading to deduce ${targetFaceList.length === 1 ? 'its color' : 'their colors'}.`
           : clueCells.length
             ? `Look at ${targetStr} and the highlighted ${clueCells.length === 1 ? 'clue' : 'clues'} — use Inside/Outside shading to deduce ${targetFaceList.length === 1 ? 'its color' : 'their colors'}.`
@@ -907,7 +909,7 @@ export function explainStep(P, step, st = null) {
               const place = (f) => (f === info.EXT ? 'the outside border' : faceName(P, f));
               const [u, v] = s.reason.from;
               const rel = s.reason.sameKnown ? 'the same side' : 'opposite sides';
-              return `around black circle ${cn}, ${place(u)} and ${place(v)} are on ${rel}, so the opposite diagonal makes ${dst} ${col}`;
+              return `around black circle ${cn} (3-to-1 corner), ${place(u)} and ${place(v)} are on ${rel}, so the opposite diagonal makes ${dst} ${col}`;
             }
             return `by the 3-to-1 corner rule at black circle ${cn}, ${dst} is ${col}`;
           }

@@ -132,8 +132,8 @@
       <h2 id="rules">Rules at a glance</h2>
       <p>Every puzzle shares one core goal: draw <b>one single closed loop</b> along the grid lines with no crossings or branches. Jump straight to a puzzle family or the shared loop techniques:</p>
       <div class="family-grid">
-        <a class="family-card" href="#loop-fundamentals"><div class="family-card-head"><b>🧭 Loop fundamentals</b><span class="card-count">28 rules</span></div><span class="card-desc">Shared techniques that work on every puzzle family: dead ends, no early close, Inside/Outside shading, chokepoints, symmetry, and lookahead.</span></a>
-        <a class="family-card" href="#puzzle-masyu"><div class="family-card-head"><b>⚪ Masyu</b><span class="card-count">23 rules</span></div><span class="card-desc">White circles (○): pass straight through and turn 90° at least once at an adjacent intersection. Black circles (●): turn 90° at the circle and go straight for at least two segments in both exit directions.</span></a>
+        <a class="family-card" href="#loop-fundamentals"><div class="family-card-head"><b>🧭 Loop fundamentals</b><span class="card-count">29 rules</span></div><span class="card-desc">Shared techniques that work on every puzzle family: dead ends, no early close, Inside/Outside shading, chokepoints, symmetry, and lookahead.</span></a>
+        <a class="family-card" href="#puzzle-masyu"><div class="family-card-head"><b>⚪ Masyu</b><span class="card-count">24 rules</span></div><span class="card-desc">White circles (○): pass straight through and turn 90° at least once at an adjacent intersection. Black circles (●): turn 90° at the circle and go straight for at least two segments in both exit directions.</span></a>
         <a class="family-card" href="#variant-slitherlink"><div class="family-card-head"><b>🔢 Slitherlink</b><span class="card-count">12 rules</span></div><span class="card-desc">Each number 0–3 sits inside a grid square and tells how many of that square’s four sides belong to the single closed loop (blank squares can have any number of sides).</span></a>
         <a class="family-card" href="#variant-midloop"><div class="family-card-head"><b>🎯 Mid-loop</b><span class="card-count">5 rules</span></div><span class="card-desc">Every teal dot sits either on an intersection (even straight run: 2, 4, …) or on a segment midpoint (odd straight run: 1, 3, …). The single closed loop must pass straight through every teal dot with equal straight lengths on both sides up to the 90° turns at each end.</span></a>
         <a class="family-card" href="#variant-castlewall"><div class="family-card-head"><b>🏰 Castle Wall</b><span class="card-count">8 rules</span></div><span class="card-desc">Blocked wall tiles cannot be entered by the loop. White walls must lie Inside the loop, black walls must lie Outside the loop, and gray walls may lie on either side.</span></a>
@@ -141,13 +141,13 @@
         <a class="family-card" href="#variant-inout"><div class="family-card-head"><b>◐ Uchisoto (Inside / Outside)</b><span class="card-count">1 rule</span></div><span class="card-desc">Squares marked IN must lie strictly Inside the single closed loop, and squares marked OUT must lie strictly Outside.</span></a>
         <a class="family-card" href="#variant-myopia"><div class="family-card-head"><b>↔️ Myopia</b><span class="card-count">4 rules</span></div><span class="card-desc">Arrows inside a square point in all orthogonal directions that tie for the nearest loop segment from that square. Every non-arrow direction must either hit the loop strictly farther away or not hit it at all. Arrow squares may lie inside or outside the loop.</span></a>
         <a class="family-card" href="#variant-geradeweg"><div class="family-card-head"><b>📏 Geradeweg</b><span class="card-count">9 rules</span></div><span class="card-desc">Every numbered square sits on an intersection that the single closed loop must visit. If the loop goes straight through a numbered n, that straight segment must have total length n.</span></a>
-        <a class="family-card" href="#variant-shingoki"><div class="family-card-head"><b>🚦 Shingoki</b><span class="card-count">9 rules</span></div><span class="card-desc">Every numbered diamond sits on an intersection that the single closed loop must visit. White diamonds must go straight through; dark diamonds must turn 90°. In both cases, the number gives the sum of the two straight segment lengths leaving the diamond.</span></a>
+        <a class="family-card" href="#variant-shingoki"><div class="family-card-head"><b>🚦 Shingoki</b><span class="card-count">14 rules</span></div><span class="card-desc">Every numbered diamond sits on an intersection that the single closed loop must visit. White diamonds must go straight through; dark diamonds must turn 90°. In both cases, the number gives the sum of the two straight segment lengths leaving the diamond.</span></a>
         <a class="family-card" href="#variant-balance"><div class="family-card-head"><b>⚖️ Balance Loop</b><span class="card-count">10 rules</span></div><span class="card-desc">Every hexagon sits on an intersection that the single closed loop must visit (going straight through or turning 90°). At white hexagons, the two straight loop arms leaving the hexagon up to their first turns must have equal length; at dark hexagons, those two arms must have unequal length.</span></a>
         <a class="family-card" href="#variant-regionvisits"><div class="family-card-head"><b>🚪 Entry-Exit &amp; Double Back</b><span class="card-count">8 rules</span></div><span class="card-desc">The grid is partitioned into rooms by thick region borders, and the single closed loop must visit every dot (Simple Loop). In Entry-Exit, the loop enters and exits each room exactly once (2 border crossings).</span></a>
         <a class="family-card" href="#variant-detour"><div class="family-card-head"><b>↪️ Detour</b><span class="card-count">4 rules</span></div><span class="card-desc">The grid is partitioned into rooms by thick region borders, and the single closed loop must visit every dot (Simple Loop). A corner number in a region tells the exact number of 90° turns the loop makes at dots inside that region (unnumbered regions can have any number of turns).</span></a>
         <a class="family-card" href="#variant-full"><div class="family-card-head"><b>🔁 Simple Loop</b><span class="card-count">2 rules</span></div><span class="card-desc">The loop must visit every active intersection dot on the grid (none may be left empty). Dark pre-filled segments and bold ✕ walls are permanent givens.</span></a>
         <a class="family-card" href="#variant-gray"><div class="family-card-head"><b>🔘 Gray circles</b></div><span class="card-desc">Masyu circles whose color (white or black) is hidden — deduce which each one is as you solve.</span></a>
-        <a class="family-card" href="#variant-swiss"><div class="family-card-head"><b>🧀 Swiss cheese &amp; Hybrids</b><span class="card-count">5 rules</span></div><span class="card-desc">Cutout holes (each entirely Inside or Outside) and two-ruleset hybrids that genuinely require both.</span></a>
+        <a class="family-card" href="#variant-swiss"><div class="family-card-head"><b>🧀 Swiss cheese &amp; Hybrids</b><span class="card-count">6 rules</span></div><span class="card-desc">Cutout holes (each entirely Inside or Outside) and two-ruleset hybrids that genuinely require both.</span></a>
       </div>
     </section>
 
@@ -252,6 +252,13 @@
 
       <h3 class="sub-heading" id="hard">Hard</h3>
       <p>A puzzle is rated <b>Hard</b> when its hardest required step is in this tier: clue-powered Inside/Outside shading, global loop topology (corridors, chokepoints, parity), symmetry, and short single-thread lookahead.</p>
+
+    <section class="rule-card" id="clueShade">
+      <h3><code>clueShade</code></h3>
+      <div class="rule-meta">Hard, cost 28</div>
+      <p>Direct 1-hop inside/outside shading from a straight-through diagonal (white circle, Mid-loop dot, white Shingoki, straight Detour), a 3-to-1 turning corner with 3 known squares, or a Slitherlink count/2-of-4 square.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
 
     <section class="rule-card" id="corridorNoEarlyClose">
       <h3><code>corridorNoEarlyClose</code></h3>
@@ -578,6 +585,13 @@
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=32"><img src="images/grayMustBeWhite.svg" alt="grayMustBeWhite hint example" loading="lazy"></a>
       <p class="caption">ARMORY-32 (8×8, after 4 earlier hints). Click the picture to open this puzzle in the app.</p>
       <blockquote>Hint says: "The gray circle at G2 cannot be black because it lacks room for two straight segments vertically — it must be a white circle."</blockquote>
+    </section>
+
+    <section class="rule-card" id="slither3GrayWhite">
+      <h3><code>slither3GrayWhite</code></h3>
+      <div class="rule-meta">Medium, cost 11</div>
+      <p>A gray Masyu circle on a corner of a Slitherlink 3 can never be black, so it must be white.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
     </section>
 
     <section class="rule-card" id="grayWhiteNoTurn">
@@ -1112,6 +1126,13 @@
       <blockquote>Hint says: "The black Shingoki 6 at C4 can reach at most 3 going right, so going up must reach at least 3: draw 4 segments."</blockquote>
     </section>
 
+    <section class="rule-card" id="shingokiGraySpan">
+      <h3><code>shingokiGraySpan</code></h3>
+      <div class="rule-meta">Beginner, cost 5</div>
+      <p>A gray Shingoki diamond with known arm(s) pins forced extensions or length-n caps (and caps a gray 2 at length 1).</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
     <section class="rule-card" id="shingokiWhiteAxisFit">
       <h3><code>shingokiWhiteAxisFit</code></h3>
       <div class="rule-meta">Medium, cost 8</div>
@@ -1121,6 +1142,20 @@
       <blockquote>Hint says: "The white Shingoki 3 at E4 cannot fit a length-3 straight run that turns at both ends vertically, so it must run horizontally: cross out E3–E4 and E4–E5."</blockquote>
     </section>
 
+    <section class="rule-card" id="shingokiGrayMustTurn">
+      <h3><code>shingokiGrayMustTurn</code></h3>
+      <div class="rule-meta">Medium, cost 9</div>
+      <p>A gray Shingoki diamond cannot fit a valid straight length-n run on either axis, forcing a 90° turn.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="shingokiGrayMustStraight">
+      <h3><code>shingokiGrayMustStraight</code></h3>
+      <div class="rule-meta">Medium, cost 9</div>
+      <p>A gray Shingoki diamond cannot reach sum n by turning 90°, forcing it to go straight through.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
     <section class="rule-card" id="shingokiBlackExitBlock">
       <h3><code>shingokiBlackExitBlock</code></h3>
       <div class="rule-meta">Medium, cost 10</div>
@@ -1128,6 +1163,13 @@
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=60"><img src="images/shingokiBlackExitBlock.svg" alt="shingokiBlackExitBlock hint example" loading="lazy"></a>
       <p class="caption">ARMORY-60 (8×8, after 10 earlier hints). Click the picture to open this puzzle in the app.</p>
       <blockquote>Hint says: "Black Shingoki 4 at E3 going up (at most 2) has no valid perpendicular partner summing to 4: cross out E2–E3 and E4–E5."</blockquote>
+    </section>
+
+    <section class="rule-card" id="shingokiGrayExitBlock">
+      <h3><code>shingokiGrayExitBlock</code></h3>
+      <div class="rule-meta">Medium, cost 10</div>
+      <p>A gray Shingoki diamond blocks any exit that cannot pair with another arm to sum to n.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
     </section>
 
     <section class="rule-card" id="shingokiOvershootCap">
@@ -1146,6 +1188,13 @@
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=60"><img src="images/shingokiBlackReach.svg" alt="shingokiBlackReach hint example" loading="lazy"></a>
       <p class="caption">ARMORY-60 (8×8, after 8 earlier hints). Click the picture to open this puzzle in the app.</p>
       <blockquote>Hint says: "At black Shingoki 5 (A1), its perpendicular arm can reach at most 2, so going down must reach at least 3: draw A3–A4; cross out A3–B3."</blockquote>
+    </section>
+
+    <section class="rule-card" id="shingokiGrayReach">
+      <h3><code>shingokiGrayReach</code></h3>
+      <div class="rule-meta">Medium, cost 12</div>
+      <p>Bounded reach on a gray Shingoki diamond forces a required exit or active arm extension toward sum n.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
     </section>
 
     <section class="rule-card" id="shingokiPlacements">
@@ -1409,6 +1458,13 @@
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=41"><img src="images/slitherStraightCorner.svg" alt="slitherStraightCorner hint example" loading="lazy"></a>
       <p class="caption">ARMORY-41 (8×8, after 10 earlier hints). Click the picture to open this puzzle in the app.</p>
       <blockquote>Hint says: "Because the loop passes straight through the white circle at B2, it uses exactly one of the 1 square's two sides at B2 — using up the 1 square's single segment so both opposite sides are off: cross out B1–C1 and C1–C2."</blockquote>
+    </section>
+
+    <section class="rule-card" id="slither3GrayWhite">
+      <h3><code>slither3GrayWhite</code></h3>
+      <div class="rule-meta">Medium, cost 11</div>
+      <p>A gray Masyu circle on a corner of a Slitherlink 3 can never be black, so it must be white.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
     </section>
 
     <section class="rule-card" id="slitherMustVisitCorner">

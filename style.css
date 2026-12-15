@@ -889,14 +889,21 @@ svg [hidden] { display: none; }
   background: #fafafa; font-size: 2.8mm; line-height: 1.3;
   page-break-inside: avoid; break-inside: avoid;
 }
+#print-root .print-rules.print-rules--fullpage {
+  margin-bottom: 0; page-break-inside: auto; break-inside: auto;
+}
 #print-root .print-rules-goal { font-weight: 600; margin-bottom: 1.8mm; }
 #print-root .print-rules-cards {
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.8mm;
+}
+#print-root .print-rules--dense .print-rules-cards {
+  grid-template-columns: repeat(4, 1fr); gap: 1.4mm;
 }
 #print-root .print-rule-card {
   background: #fff; border: 0.25mm solid #bbb; border-radius: 1.2mm; padding: 1.4mm 1.8mm;
   page-break-inside: avoid; break-inside: avoid;
 }
+#print-root .print-rules--dense .print-rule-card { padding: 1.1mm 1.4mm; }
 #print-root .print-rule-card-title {
   font-weight: 700; font-size: 2.65mm; margin-bottom: 1.2mm; color: #111;
 }
@@ -912,6 +919,7 @@ svg [hidden] { display: none; }
   --grid-dot: #555;
 }
 #print-root .help-fig { flex: 1 1 20mm; max-width: 25mm; margin: 0; text-align: center; }
+#print-root .print-rules--dense .help-fig { flex: 1 1 15mm; max-width: 19mm; }
 #print-root .help-fig svg { width: 100%; height: auto; display: block; }
 #print-root .help-fig figcaption { font-size: 2.15mm; margin-top: 0.6mm; line-height: 1.15; }
 #print-root .ok-text { color: #111; }

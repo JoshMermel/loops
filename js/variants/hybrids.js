@@ -1,7 +1,7 @@
 // Cross-family hybrid deduction rules (e.g. Corral + Slitherlink, Masyu + Slitherlink).
 // Each rule carries its own `active(P)`, `find(P, st, o)`, `explain(...)`, and `describeChainStep(...)`
 // so adding new cross-family rules stays isolated to this module.
-import { E_ON, E_OFF, E_UNKNOWN, BLACK } from '../logic.js';
+import { E_ON, E_OFF, E_UNKNOWN, WHITE, BLACK, GRAY } from '../logic.js';
 
 const { push } = Array.prototype;
 
@@ -114,6 +114,41 @@ function findSlitherBlackCorner(P, st, { fast } = {}) {
   return out;
 }
 
+/**
+ * `slither3GrayWhite`: A black Masyu circle can never sit on any corner of a Slitherlink `3`
+ * (using 0 or 2 sides of the `3` leaves at most 2 edges on the square, and using 1 side forces
+ * the loop to turn immediately at the adjacent corner of the `3`). Therefore any gray Masyu
+ * circle touching a Slitherlink `3` must be white.
+ */
+function findSlither3GrayWhite(P, st, { fast } = {}) {
+  if (!P.hasSlither || !st.hasGray) return [];
+  const { cols } = P;
+  const { clue } = st;
+  const out = [];
+
+  for (let si = 0; si < P.slither.length; si++) {
+    const sl = P.slither[si];
+    if (sl.n !== 3) continue;
+    const { r, c, f } = sl;
+    const corners = [
+      r * cols + c,
+      r * cols + c + 1,
+      (r + 1) * cols + c + 1,
+      (r + 1) * cols + c,
+    ];
+    for (let k = 0; k < 4; k++) {
+      const v = corners[k];
+      if (clue[v] !== GRAY) continue;
+      out.push({
+        sets: [['g', v, WHITE]],
+        info: { face: f, cell: v },
+      });
+      if (fast) return out;
+    }
+  }
+  return out;
+}
+
 const DIR_WORD = ['up', 'right', 'down', 'left'];
 
 export const HYBRID_RULES = [
@@ -165,6 +200,29 @@ export const HYBRID_RULES = [
     },
     describeChainStep(P, s, { cellName, edgeName }) {
       return `black circle at ${cellName(P, s.info.cell)} cannot use ${edgeName(P, s.info.edge)} because the far side of the 2 is drawn`;
+    },
+  },
+  {
+    id: 'slither3GrayWhite',
+    tier: 'Medium',
+    weight: 11,
+    hybridOnly: true,
+    grayOnly: true,
+    active: (P) => P.hasSlither && P.grays.length > 0,
+    find: findSlither3GrayWhite,
+    label: 'a gray Masyu circle on a corner of a Slitherlink 3 can never be black, so it must be white',
+    explain(P, { info }, { faceName, cellName }) {
+      const cn = cellName(P, info.cell);
+      const fn = faceName(P, info.face);
+      return {
+        clueCells: [info.cell],
+        clueFaces: [info.face],
+        nudge: `Look at the gray circle at ${cn} on the corner of Slitherlink 3 (${fn}) — check whether a black circle can ever fit there.`,
+        text: `A black circle can never sit on a corner of Slitherlink 3 (${fn}): avoiding the 3 or using both touching sides leaves at most 2 edges on the 3, and using one side forces an immediate turn at the next corner — so the gray circle at ${cn} must be white.`,
+      };
+    },
+    describeChainStep(P, s, { faceName, cellName }) {
+      return `gray circle at ${cellName(P, s.info.cell)} touches Slitherlink 3 (${faceName(P, s.info.face)}), so it must be white`;
     },
   },
 ];

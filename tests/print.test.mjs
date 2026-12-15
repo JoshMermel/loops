@@ -188,8 +188,96 @@ test('printRulesModel and planPrint render concise Page-1 rules & symbols banner
 
   const many = Array.from({ length: 12 }, (_, i) => ({ rows: 8, cols: 8, tier: 'Medium', name: `P${i + 1}` }));
   const plan = planPrint({ puzzles: many, ids: Array.from({ length: 12 }, (_, i) => i + 1), size: 'comfortable', includeRules: true });
+  assert.equal(plan.rulesPage, false);
+  assert.equal(plan.rulesPages, 0);
   assert.ok(plan.page1Layout.perPage <= plan.puzzleLayout.perPage);
   assert.ok(plan.puzzlePages >= 2);
+});
+
+test('multi-genre kitchen-sink puzzle moves rules onto a dedicated Page 1 so puzzles keep their header and full size', () => {
+  const kitchenSink = compile({
+    name: 'ks1',
+    rows: 12,
+    cols: 12,
+    tier: 'Expert',
+    clues: [{ r: 0, c: 0, t: 'W' }, { r: 0, c: 2, t: 'B' }, { r: 0, c: 4, t: 'G' }],
+    slither: [{ r: 1, c: 1, n: 2 }],
+    midloop: [{ r: 2, c: 2, dir: 'C' }],
+    castle: [{ r: 3, c: 3, wall: 'B', dir: 'R', n: 1 }],
+    corral: [{ r: 4, c: 4, n: 3, side: 'I' }, { r: 4, c: 6, n: 2, side: 'O' }, { r: 4, c: 8, n: 2, side: 'G' }],
+    myopia: [{ r: 5, c: 5, dirs: 1 }],
+    geradeweg: [{ r: 6, c: 6, n: 2 }],
+    shingoki: [{ r: 7, c: 7, t: 'W', n: 2 }, { r: 7, c: 9, t: 'B', n: 3 }, { r: 9, c: 7, t: 'G', n: 2 }],
+    balance: [{ r: 8, c: 2, t: 'W', n: 2 }, { r: 8, c: 4, t: 'B', n: 3 }],
+    fullBoard: true,
+    voids: [{ r: 10, c: 10 }],
+  });
+
+  const plan = planPrint({ puzzles: [kitchenSink], ids: [1], size: 'comfortable', includeRules: true });
+  assert.equal(plan.rulesPage, true, 'expected kitchen-sink 12x12 rules to move onto a dedicated Page 1');
+  assert.equal(plan.rulesPages, 1);
+  assert.equal(plan.puzzlePages, 1);
+  assert.equal(plan.page1Layout.cellMm, plan.puzzleLayout.cellMm, 'puzzle should keep full size on Page 2');
+
+  // Verify DOM output has Page 1 = Rules (with header) and Page 2 = Puzzle (with header)
+  const makeNode = (tag) => {
+    const props = {};
+    const children = [];
+    const node = {
+      tagName: tag.toUpperCase(),
+      id: '',
+      className: '',
+      href: '',
+      textContent: '',
+      children,
+      get childElementCount() { return children.length; },
+      style: {
+        setProperty(k, v) { props[k] = String(v); },
+        get props() { return props; },
+      },
+      append(...ns) { children.push(...ns); },
+      appendChild(n) { children.push(n); return n; },
+      insertAdjacentHTML(_pos, html) {
+        const svgNode = makeNode('svg');
+        svgNode.html = html;
+        children.push(svgNode);
+      },
+      get lastElementChild() { return children[children.length - 1] || null; },
+    };
+    return node;
+  };
+
+  const body = makeNode('body');
+  const prevDoc = globalThis.document;
+  globalThis.document = {
+    body,
+    getElementById(id) { return body.children.find((c) => c.id === id) || null; },
+    createElement: makeNode,
+  };
+
+  try {
+    const rootEl = buildPrintRoot({
+      book: { title: 'Custom Builder' },
+      puzzles: [kitchenSink],
+      ids: [1],
+      size: 'comfortable',
+      includeKey: false,
+      includeRules: true,
+      solutionOf: () => null,
+    });
+    assert.equal(rootEl.children.length, 2, 'expected 1 Rules page + 1 Puzzle page');
+    const rulesPg = rootEl.children[0];
+    const puzzlePg = rootEl.children[1];
+    assert.ok(rulesPg.className.includes('print-page-rules'));
+    assert.ok(rulesPg.children[0].children[2].textContent.includes('Rules'));
+    assert.ok(rulesPg.children[1].className.includes('print-rules--fullpage'));
+    assert.ok(rulesPg.children[1].className.includes('print-rules--dense'));
+    assert.equal(puzzlePg.className, 'print-page');
+    assert.equal(puzzlePg.children[0].className, 'print-head', 'puzzle page must have its own header');
+    assert.equal(puzzlePg.children[1].className, 'print-grid');
+  } finally {
+    globalThis.document = prevDoc;
+  }
 });
 
 test('every SVG class used in help rule cards has a B&W override under #print-root', () => {

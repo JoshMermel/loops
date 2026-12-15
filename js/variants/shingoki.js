@@ -1417,7 +1417,7 @@ export const shingokiVariant = {
         const place = (f) => (f === EXT ? 'the outside border' : faceName(P, f));
         const [u, v] = reason.from;
         const rel = reason.sameKnown ? 'the same side' : 'opposite sides';
-        return `around dark Shingoki diamond ${cn}, ${place(u)} and ${place(v)} are on ${rel}, so the opposite diagonal makes ${dst} ${col}`;
+        return `around dark Shingoki diamond ${cn} (3-to-1 corner), ${place(u)} and ${place(v)} are on ${rel}, so the opposite diagonal makes ${dst} ${col}`;
       }
       return `by the 3-to-1 corner rule at dark Shingoki diamond ${cn}, ${dst} is ${col}`;
     }

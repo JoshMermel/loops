@@ -4,9 +4,10 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  compile, parseCsv, solve, encodeSolution, isSolved, E_ON, E_OFF,
+  compile, parseCsv, solve, initialState, encodeSolution, isSolved, E_ON, E_OFF,
 } from '../js/logic.js';
-import { rate, nextSteps } from '../js/rating.js';
+import { rate, nextSteps, applySets } from '../js/rating.js';
+import { findClueShade, findFaceClue, findFaceSlither } from '../js/faceparity.js';
 import { explainStep, describeMarks, targetsOf } from '../js/explain.js';
 import { computeHint, advanceHint, checkMarksAgainstSolution } from '../js/hintstep.js';
 import { renderActiveHint } from '../js/hint_ui.js';
@@ -264,6 +265,73 @@ test('faceClue and faceShade explanations include shading text and Inside/Outsid
   // Following step should be faceShade using the newly shaded face A4–B5 to draw A4–A5
   const nextNonBk = r3.steps.slice(fsIdx + 1).find((s) => !s.info?.bookkeeping);
   assert.equal(nextNonBk.rule, 'faceShade');
+
+  // clueShade + faceSlither: unshaded anchored premise face (white circle -> E4-F5) is shaded in 1 hop
+  // by clueShade first, then faceSlither explains the 2 square with "must have 2 of each shade"
+  const P2w = compile({
+    name: 'sl2w', rows: 8, cols: 8,
+    clues: [{ r: 4, c: 5, t: 'W' }],
+    slither: [{ r: 2, c: 4, n: 2 }],
+  });
+  const st2w = initialState(P2w);
+  st2w.face = new Uint8Array(49);
+  st2w.face[2 * 7 + 3] = 2; // D3-E4 = Outside
+  st2w.face[4 * 7 + 5] = 2; // F5-G6 = Outside
+  st2w.e[P2w.ed[(2 * 8 + 5) * 4 + 1]] = E_ON; // F3-G3 drawn
+  const f1 = findClueShade(P2w, st2w)[0];
+  assert.deepEqual(f1.sets, [['f', 3 * 7 + 4, 1]], 'clueShade should shade E4-F5 Inside first');
+  const e1 = explainStep(P2w, { rule: 'clueShade', sets: f1.sets, info: f1.info });
+  assert.ok(e1.text.includes('white circle F5') && e1.text.includes('shade E4–F5 Inside'), `step 1 text: ${e1.text}`);
+  assert.ok(!e1.nudge.includes('numbered squares'), `nudge should not mention numbered squares when only circle is highlighted: ${e1.nudge}`);
+  applySets(st2w, f1.sets);
+  const f2 = findFaceSlither(P2w, st2w)[0];
+  assert.equal(f2.sets[0][0], 'e');
+  const e2 = explainStep(P2w, { rule: 'faceSlither', sets: f2.sets, info: f2.info });
+  assert.ok(e2.text.includes('must have 2 of each shade'), `step 2 text: ${e2.text}`);
+  assert.ok(e2.text.includes('E4–F5 is Inside') && e2.text.includes('D3–E4 is Outside'), `step 2 text: ${e2.text}`);
+  assert.ok(!e2.text.includes('(even)'), `step 2 should not contain cryptic (even): ${e2.text}`);
+
+  // clueShade + blackDiag (non-Slitherlink): Mid-loop vertex diagonal shades D4-E5 Inside first,
+  // then blackDiag uses the (3-to-1 corner) rule cleanly.
+  const Pbm = compile({
+    name: 'black_mid_prem', rows: 7, cols: 7,
+    clues: [{ r: 3, c: 3, t: 'B' }],
+    midloop: [{ r: 4, c: 4, dir: 'C' }],
+  });
+  const stBm = initialState(Pbm);
+  stBm.face = new Uint8Array(36);
+  stBm.face[2 * 6 + 2] = 2; // C3-D4 (NW of black D4) = Outside
+  stBm.face[4 * 6 + 4] = 2; // E5-F6 (SE of mid-loop E5) = Outside -> D4-E5 (face 3,3 = 21) anchored Inside!
+  const offBetween = (r1, c1, r2, c2) => {
+    if (r1 === r2) {
+      const c = Math.max(c1, c2);
+      stBm.e[Pbm.ed[(r1 * 7 + c) * 4 + 2]] = E_OFF;
+    } else {
+      const r = Math.max(r1, r2);
+      stBm.e[Pbm.ed[(r * 7 + c1) * 4 + 1]] = E_OFF;
+    }
+  };
+  // Path from NE (2,3) -> (2,4) -> (1,4) -> (0,4) -> (0,3) -> (0,2) -> (0,1) -> (0,0) -> (1,0) -> (2,0) -> (3,0) -> (3,1)
+  offBetween(2, 3, 2, 4);
+  offBetween(2, 4, 1, 4);
+  offBetween(1, 4, 0, 4);
+  offBetween(0, 4, 0, 3);
+  offBetween(0, 3, 0, 2);
+  offBetween(0, 2, 0, 1);
+  offBetween(0, 1, 0, 0);
+  offBetween(0, 0, 1, 0);
+  offBetween(1, 0, 2, 0);
+  offBetween(2, 0, 3, 0);
+  offBetween(3, 0, 3, 1);
+  const bm1 = findClueShade(Pbm, stBm)[0];
+  assert.deepEqual(bm1.sets, [['f', 3 * 6 + 3, 1]], 'clueShade must shade D4-E5 Inside via Mid-loop dot E5 first');
+  const eb1 = explainStep(Pbm, { rule: 'clueShade', sets: bm1.sets, info: bm1.info });
+  assert.ok(eb1.text.includes('Mid-loop dot E5') && eb1.text.includes('shade D4–E5 Inside'), `bm1 text: ${eb1.text}`);
+  applySets(stBm, bm1.sets);
+  const bm2 = findFaceClue(Pbm, stBm)[0];
+  assert.equal(bm2.sets[0][0], 'e');
+  const eb2 = explainStep(Pbm, { rule: 'faceClue', sets: bm2.sets, info: bm2.info });
+  assert.ok(eb2.text.includes('3-to-1 corner') && eb2.text.includes('black circle D4'), `bm2 text: ${eb2.text}`);
 });
 
 test('advanceHint implements two-press progression, multi-firing cycling, dismiss recovery, and immediate wrong/stuck', () => {

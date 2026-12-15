@@ -161,6 +161,16 @@ Closing two active corners of a 2×2 square cannot seal off both escapes of an o
 
 A puzzle is rated **Hard** when its hardest required step is in this tier: clue-powered Inside/Outside shading, global loop topology (corridors, chokepoints, parity), symmetry, and short single-thread lookahead.
 
+#### clueShade
+
+*Hard, cost 28*
+
+Direct 1-hop inside/outside shading from a straight-through diagonal (white circle, Mid-loop dot, white Shingoki, straight Detour), a 3-to-1 turning corner with 3 known squares, or a Slitherlink count/2-of-4 square.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
 #### corridorNoEarlyClose
 
 *Hard, cost 30*
@@ -654,6 +664,16 @@ A gray circle that cannot extend two straight segments along both axes must be w
 *ARMORY-32 (8×8, after 4 earlier hints). Click the picture to open this puzzle in the app.*
 
 > Hint says: "The gray circle at G2 cannot be black because it lacks room for two straight segments vertically — it must be a white circle."
+
+---
+
+#### slither3GrayWhite
+
+*Medium, cost 11*
+
+A gray Masyu circle on a corner of a Slitherlink 3 can never be black, so it must be white.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
 
 ---
 
@@ -1441,6 +1461,16 @@ A black Shingoki circle turning along known arms pins the forced extensions or c
 
 ---
 
+### shingokiGraySpan
+
+*Beginner, cost 5*
+
+A gray Shingoki diamond with known arm(s) pins forced extensions or length-n caps (and caps a gray 2 at length 1).
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
 ### shingokiWhiteAxisFit
 
 *Medium, cost 8*
@@ -1455,6 +1485,26 @@ A white Shingoki circle cannot fit a valid length-n run on one axis, forcing the
 
 ---
 
+### shingokiGrayMustTurn
+
+*Medium, cost 9*
+
+A gray Shingoki diamond cannot fit a valid straight length-n run on either axis, forcing a 90° turn.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### shingokiGrayMustStraight
+
+*Medium, cost 9*
+
+A gray Shingoki diamond cannot reach sum n by turning 90°, forcing it to go straight through.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
 ### shingokiBlackExitBlock
 
 *Medium, cost 10*
@@ -1466,6 +1516,16 @@ A black Shingoki circle blocks any exit that cannot pair with a perpendicular ar
 *ARMORY-60 (8×8, after 10 earlier hints). Click the picture to open this puzzle in the app.*
 
 > Hint says: "Black Shingoki 4 at E3 going up (at most 2) has no valid perpendicular partner summing to 4: cross out E2–E3 and E4–E5."
+
+---
+
+### shingokiGrayExitBlock
+
+*Medium, cost 10*
+
+A gray Shingoki diamond blocks any exit that cannot pair with another arm to sum to n.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
 
 ---
 
@@ -1494,6 +1554,16 @@ Bounded perpendicular reach on a black Shingoki circle forces extending the acti
 *ARMORY-60 (8×8, after 8 earlier hints). Click the picture to open this puzzle in the app.*
 
 > Hint says: "At black Shingoki 5 (A1), its perpendicular arm can reach at most 2, so going down must reach at least 3: draw A3–A4; cross out A3–B3."
+
+---
+
+### shingokiGrayReach
+
+*Medium, cost 12*
+
+Bounded reach on a gray Shingoki diamond forces a required exit or active arm extension toward sum n.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
 
 ---
 
@@ -1876,6 +1946,16 @@ A white circle or Mid-loop dot on a corner of a Slitherlink square contributes e
 *ARMORY-41 (8×8, after 10 earlier hints). Click the picture to open this puzzle in the app.*
 
 > Hint says: "Because the loop passes straight through the white circle at B2, it uses exactly one of the 1 square's two sides at B2 — using up the 1 square's single segment so both opposite sides are off: cross out B1–C1 and C1–C2."
+
+---
+
+#### slither3GrayWhite
+
+*Medium, cost 11*
+
+A gray Masyu circle on a corner of a Slitherlink 3 can never be black, so it must be white.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
 
 ---
 

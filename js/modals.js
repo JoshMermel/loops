@@ -110,7 +110,9 @@ export function wirePrintModal({
     const keyIds = keyBox.checked ? ids.filter((id) => puzzles[id - 1].solution) : [];
     const plan = planPrint({ puzzles, ids, keyIds, size, includeRules });
     const pages = (n) => `${n} page${n === 1 ? '' : 's'}`;
-    summary.textContent = `${ids.length} puzzle${ids.length === 1 ? '' : 's'}, ${plan.perPage} per page: ${pages(plan.puzzlePages)}`
+    summary.textContent = `${ids.length} puzzle${ids.length === 1 ? '' : 's'}, ${plan.perPage} per page: `
+      + (plan.rulesPages ? `${pages(plan.rulesPages)} of rules + ` : '')
+      + pages(plan.puzzlePages)
       + (plan.keyPages ? ` + ${pages(plan.keyPages)} of answers (${plan.keyPerPage} per page).` : '.');
     return { ids, puzzles, size, includeRules };
   };

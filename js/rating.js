@@ -14,7 +14,7 @@ import {
   oddOpenEnds, checkerImbalance, chokepointCheck, classifyCutTrap, markUnknownBridges, areaContradiction,
 } from './topology.js';
 import {
-  findFaceShade, findFaceClue, findFaceSlither, findShadeConnect, findShadeConnectClue, findBlackStraightShade,
+  findFaceShade, findClueShade, findFaceClue, findFaceSlither, findShadeConnect, findShadeConnectClue, findBlackStraightShade,
 } from './faceparity.js';
 import { detectSymmetries, findSymmetry } from './symmetry.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
@@ -1766,6 +1766,7 @@ export const RULES = [
   defRule({ id: 'boxStrand', tier: 'Medium', weight: 20, find: findBoxStrand, label: 'closing two active corners of a 2×2 square cannot seal off both escapes of an open end on the opposite side' }),
 
   // Hard (advanced clue-parity shading, global topology, and short single-thread lookahead)
+  defRule({ id: 'clueShade', tier: 'Hard', weight: 28, active: (P) => P.clueCells.length > 0 || P.hasSlither || VARIANTS_CANONICAL.some((v) => v.vertexParity && v.active(P)), find: findClueShade, label: 'direct 1-hop inside/outside shading from a straight-through diagonal (white circle, Mid-loop dot, white Shingoki, straight Detour), a 3-to-1 turning corner with 3 known squares, or a Slitherlink count/2-of-4 square' }),
   defRule({ id: 'corridorNoEarlyClose', tier: 'Hard', weight: 30, find: findCorridorNoEarlyClose, label: 'a forced multi-cell corridor joining the two ends of one path (or forming an isolated closed ring) would close the loop early' }),
   ...variantRulesFor('Hard'),
   defRule({ id: 'shadeConnect', tier: 'Hard', weight: 34, find: findShadeConnect, label: 'an Inside/Outside shading bottleneck or enclosed pocket cannot trap an Outside pocket away from the border or split Inside regions apart — any unshaded pocket cut off from the border must be Inside, and any pocket cut off from the loop’s interior must be Outside' }),

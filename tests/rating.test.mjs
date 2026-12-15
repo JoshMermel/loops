@@ -7,7 +7,7 @@ import {
   compile, parseCsv, solve, initialState, isSolved, decodeSolution, encodeSolution,
   E_ON, E_OFF, OFF, LOOP, WHITE, BLACK,
 } from '../js/logic.js';
-import { RULES, rate, solvedByRules, nextSteps, applySets, TIERS, detectSymmetries, findSymmetry } from '../js/rating.js';
+import { RULES, rate, solvedByRules, nextStep, nextSteps, applySets, TIERS, detectSymmetries, findSymmetry } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
 import { findFaceShade, findFaceClue, findFaceSlither, findShadeConnect, findShadeConnectClue, buildFaceParity } from '../js/faceparity.js';
 import { facesFromSolvedLoop } from '../js/marks.js';
@@ -1274,6 +1274,28 @@ test('Area 51 hybrid rules (corralThroughSlither3, slitherBlackCorner) fire soun
     'slitherBlackCorner must cross out Top edge when Right edge of 2 is drawn');
   const expSB = explainStep(Psb, { rule: 'slitherBlackCorner', info: fsb[0].info, sets: fsb[0].sets });
   assert.ok(expSB.text.includes('black circle') && expSB.nudge.includes('Slitherlink 2'));
+
+  // 3. slither3GrayWhite: a gray circle on any corner of a Slitherlink 3 must be white
+  // Exhaustive soundness check: a Black circle on any corner of an interior 3 has 0 valid loops on 5x5.
+  for (const [r, c] of [[1, 1], [1, 2], [2, 2], [2, 1]]) {
+    const Pimp = compile({ name: `imp_${r}_${c}`, rows: 5, cols: 5, clues: [{ r, c, t: 'B' }], slither: [{ r: 1, c: 1, n: 3 }] });
+    assert.equal(solve(Pimp, { limit: 1 }).solutions.length, 0, `black circle at (${r},${c}) on Slitherlink 3 must be impossible`);
+  }
+  const Psg = compile({
+    name: 'hsg3', rows: 6, cols: 6,
+    clues: [{ r: 2, c: 2, t: 'G' }],
+    slither: [{ r: 2, c: 2, n: 3 }],
+  });
+  const rSG = RULES.find((r) => r.id === 'slither3GrayWhite');
+  const fsg = rSG.find(Psg, initialState(Psg));
+  assert.ok(fsg.some((f) => f.sets.some(([k, i, v]) => k === 'g' && i === 2 * 6 + 2 && v === 1)),
+    'slither3GrayWhite must resolve gray circle on corner of Slitherlink 3 to WHITE');
+  const stepSG = nextStep(Psg, initialState(Psg));
+  assert.equal(stepSG.rule, 'slither3GrayWhite');
+  const expSG = explainStep(Psg, stepSG);
+  assert.ok(expSG.text.includes('must be white') && expSG.nudge.includes('Slitherlink 3'));
+  assert.deepEqual(expSG.roles.clue, [2 * 6 + 2]);
+  assert.deepEqual(expSG.faces.clue, [2 * 5 + 2]);
 });
 
 test('grayCommonEdge fires when both White and Black force an edge on a gray circle', () => {

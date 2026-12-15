@@ -739,7 +739,10 @@
       "file": "data/intro-masyu.csv",
       "count": 100,
       "group": "Start here",
-      "blurb": "Small 5×5 and 6×6 Beginner Masyu warm-ups, easiest first."
+      "blurb": "Small 5×5 and 6×6 Beginner Masyu warm-ups, easiest first.",
+      "tiers": {
+        "Beginner": 100
+      }
     },
     {
       "id": "intro-slither",
@@ -748,7 +751,10 @@
       "file": "data/intro-slither.csv",
       "count": 100,
       "group": "Start here",
-      "blurb": "Small Beginner Slitherlink warm-ups, easiest first."
+      "blurb": "Small Beginner Slitherlink warm-ups, easiest first.",
+      "tiers": {
+        "Beginner": 100
+      }
     },
     {
       "id": "intro-midloop",
@@ -757,7 +763,10 @@
       "file": "data/intro-midloop.csv",
       "count": 100,
       "group": "Start here",
-      "blurb": "Small Beginner Mid-loop warm-ups, easiest first."
+      "blurb": "Small Beginner Mid-loop warm-ups, easiest first.",
+      "tiers": {
+        "Beginner": 100
+      }
     },
     {
       "id": "intro-castle",
@@ -766,7 +775,10 @@
       "file": "data/intro-castle.csv",
       "count": 100,
       "group": "Start here",
-      "blurb": "Small 6×6 and 7×7 Beginner Castle Wall warm-ups, easiest first."
+      "blurb": "Small 6×6 and 7×7 Beginner Castle Wall warm-ups, easiest first.",
+      "tiers": {
+        "Beginner": 100
+      }
     },
     {
       "id": "intro-corral",
@@ -775,7 +787,10 @@
       "file": "data/intro-corral.csv",
       "count": 100,
       "group": "Start here",
-      "blurb": "Small 4×4 and 5×5-square Beginner Corral (Bag / Cave) warm-ups, easiest first."
+      "blurb": "Small 4×4 and 5×5-square Beginner Corral (Bag / Cave) warm-ups, easiest first.",
+      "tiers": {
+        "Beginner": 100
+      }
     },
     {
       "id": "geradeweg-intro",
@@ -784,7 +799,10 @@
       "file": "data/geradeweg-intro.csv",
       "count": 100,
       "group": "Start here",
-      "blurb": "Small 6×6 and 7×7 Beginner Geradeweg warm-ups, easiest first."
+      "blurb": "Small 6×6 and 7×7 Beginner Geradeweg warm-ups, easiest first.",
+      "tiers": {
+        "Beginner": 100
+      }
     },
     {
       "id": "shingoki-intro",
@@ -793,7 +811,10 @@
       "file": "data/shingoki-intro.csv",
       "count": 100,
       "group": "Start here",
-      "blurb": "Small 6×6 and 7×7 Beginner Shingoki warm-ups, easiest first."
+      "blurb": "Small 6×6 and 7×7 Beginner Shingoki warm-ups, easiest first.",
+      "tiers": {
+        "Beginner": 100
+      }
     },
     {
       "id": "balance-intro",
@@ -802,7 +823,10 @@
       "file": "data/balance-intro.csv",
       "count": 100,
       "group": "Start here",
-      "blurb": "Small 6×6 and 7×7 Beginner Balance Loop warm-ups, easiest first."
+      "blurb": "Small 6×6 and 7×7 Beginner Balance Loop warm-ups, easiest first.",
+      "tiers": {
+        "Beginner": 100
+      }
     },
     {
       "id": "intro-simple",
@@ -811,7 +835,10 @@
       "file": "data/intro-simple.csv",
       "count": 100,
       "group": "Start here",
-      "blurb": "Small Beginner Simple Loop warm-ups with given lines & walls, easiest first."
+      "blurb": "Small Beginner Simple Loop warm-ups with given lines & walls, easiest first.",
+      "tiers": {
+        "Beginner": 100
+      }
     },
     {
       "id": "masyu-8x8-beginner",
@@ -822,7 +849,10 @@
       "group": "Masyu",
       "sub": "Classic",
       "sub2": "8×8",
-      "blurb": "Warm-up puzzles using the core circle rules."
+      "blurb": "Warm-up puzzles using the core circle rules.",
+      "tiers": {
+        "Beginner": 500
+      }
     },
     {
       "id": "masyu-8x8-medium",
@@ -833,7 +863,10 @@
       "group": "Masyu",
       "sub": "Classic",
       "sub2": "8×8",
-      "blurb": "Local patterns, basic shading, and 1-step lookahead."
+      "blurb": "Local patterns, basic shading, and 1-step lookahead.",
+      "tiers": {
+        "Medium": 500
+      }
     },
     {
       "id": "masyu-8x8-hard",
@@ -844,7 +877,10 @@
       "group": "Masyu",
       "sub": "Classic",
       "sub2": "8×8",
-      "blurb": "Circle shading, topology, and short single-thread lookahead."
+      "blurb": "Circle shading, topology, and short single-thread lookahead.",
+      "tiers": {
+        "Hard": 500
+      }
     },
     {
       "id": "masyu-8x8-expert",
@@ -855,7 +891,10 @@
       "group": "Masyu",
       "sub": "Classic",
       "sub2": "8×8",
-      "blurb": "Complex lookahead chains, plus 10 Expert+ puzzles beyond hints."
+      "blurb": "Complex lookahead chains, plus 10 Expert+ puzzles beyond hints.",
+      "tiers": {
+        "Expert": 510
+      }
     },
     {
       "id": "masyu-12x12-beginner",
@@ -866,7 +905,10 @@
       "group": "Masyu",
       "sub": "Classic",
       "sub2": "12×12",
-      "blurb": "Warm-up puzzles using the core circle rules."
+      "blurb": "Warm-up puzzles using the core circle rules.",
+      "tiers": {
+        "Beginner": 500
+      }
     },
     {
       "id": "masyu-12x12-medium",
@@ -877,7 +919,10 @@
       "group": "Masyu",
       "sub": "Classic",
       "sub2": "12×12",
-      "blurb": "Local patterns, basic shading, and 1-step lookahead."
+      "blurb": "Local patterns, basic shading, and 1-step lookahead.",
+      "tiers": {
+        "Medium": 500
+      }
     },
     {
       "id": "masyu-12x12-hard",
@@ -888,7 +933,10 @@
       "group": "Masyu",
       "sub": "Classic",
       "sub2": "12×12",
-      "blurb": "Circle shading, topology, and short single-thread lookahead."
+      "blurb": "Circle shading, topology, and short single-thread lookahead.",
+      "tiers": {
+        "Hard": 500
+      }
     },
     {
       "id": "masyu-12x12-expert",
@@ -899,7 +947,10 @@
       "group": "Masyu",
       "sub": "Classic",
       "sub2": "12×12",
-      "blurb": "Complex lookahead chains, plus 10 Expert+ puzzles beyond hints."
+      "blurb": "Complex lookahead chains, plus 10 Expert+ puzzles beyond hints.",
+      "tiers": {
+        "Expert": 509
+      }
     },
     {
       "id": "masyu-16x16-beginner",
@@ -910,7 +961,10 @@
       "group": "Masyu",
       "sub": "Classic",
       "sub2": "16×16",
-      "blurb": "Warm-up puzzles using the core circle rules."
+      "blurb": "Warm-up puzzles using the core circle rules.",
+      "tiers": {
+        "Beginner": 500
+      }
     },
     {
       "id": "masyu-16x16-medium",
@@ -921,7 +975,10 @@
       "group": "Masyu",
       "sub": "Classic",
       "sub2": "16×16",
-      "blurb": "Local patterns, basic shading, and 1-step lookahead."
+      "blurb": "Local patterns, basic shading, and 1-step lookahead.",
+      "tiers": {
+        "Medium": 500
+      }
     },
     {
       "id": "masyu-16x16-hard",
@@ -932,7 +989,10 @@
       "group": "Masyu",
       "sub": "Classic",
       "sub2": "16×16",
-      "blurb": "Circle shading, topology, and short single-thread lookahead."
+      "blurb": "Circle shading, topology, and short single-thread lookahead.",
+      "tiers": {
+        "Hard": 500
+      }
     },
     {
       "id": "masyu-16x16-expert",
@@ -943,7 +1003,10 @@
       "group": "Masyu",
       "sub": "Classic",
       "sub2": "16×16",
-      "blurb": "Complex lookahead chains, plus 10 Expert+ puzzles beyond hints."
+      "blurb": "Complex lookahead chains, plus 10 Expert+ puzzles beyond hints.",
+      "tiers": {
+        "Expert": 509
+      }
     },
     {
       "id": "masyu-12x20-beginner",
@@ -954,7 +1017,10 @@
       "group": "Masyu",
       "sub": "Classic",
       "sub2": "12×20",
-      "blurb": "Warm-up puzzles using the core circle rules."
+      "blurb": "Warm-up puzzles using the core circle rules.",
+      "tiers": {
+        "Beginner": 500
+      }
     },
     {
       "id": "masyu-12x20-medium",
@@ -965,7 +1031,10 @@
       "group": "Masyu",
       "sub": "Classic",
       "sub2": "12×20",
-      "blurb": "Local patterns, basic shading, and 1-step lookahead."
+      "blurb": "Local patterns, basic shading, and 1-step lookahead.",
+      "tiers": {
+        "Medium": 500
+      }
     },
     {
       "id": "masyu-12x20-hard",
@@ -976,7 +1045,10 @@
       "group": "Masyu",
       "sub": "Classic",
       "sub2": "12×20",
-      "blurb": "Circle shading, topology, and short single-thread lookahead."
+      "blurb": "Circle shading, topology, and short single-thread lookahead.",
+      "tiers": {
+        "Hard": 500
+      }
     },
     {
       "id": "masyu-12x20-expert",
@@ -987,7 +1059,10 @@
       "group": "Masyu",
       "sub": "Classic",
       "sub2": "12×20",
-      "blurb": "Complex lookahead chains, plus 10 Expert+ puzzles beyond hints."
+      "blurb": "Complex lookahead chains, plus 10 Expert+ puzzles beyond hints.",
+      "tiers": {
+        "Expert": 510
+      }
     },
     {
       "id": "masyu-16x24-beginner",
@@ -998,7 +1073,10 @@
       "group": "Masyu",
       "sub": "Classic",
       "sub2": "16×24",
-      "blurb": "Warm-up puzzles using the core circle rules."
+      "blurb": "Warm-up puzzles using the core circle rules.",
+      "tiers": {
+        "Beginner": 500
+      }
     },
     {
       "id": "masyu-16x24-medium",
@@ -1009,7 +1087,10 @@
       "group": "Masyu",
       "sub": "Classic",
       "sub2": "16×24",
-      "blurb": "Local patterns, basic shading, and 1-step lookahead."
+      "blurb": "Local patterns, basic shading, and 1-step lookahead.",
+      "tiers": {
+        "Medium": 500
+      }
     },
     {
       "id": "masyu-16x24-hard",
@@ -1020,7 +1101,10 @@
       "group": "Masyu",
       "sub": "Classic",
       "sub2": "16×24",
-      "blurb": "Circle shading, topology, and short single-thread lookahead."
+      "blurb": "Circle shading, topology, and short single-thread lookahead.",
+      "tiers": {
+        "Hard": 500
+      }
     },
     {
       "id": "masyu-16x24-expert",
@@ -1031,7 +1115,10 @@
       "group": "Masyu",
       "sub": "Classic",
       "sub2": "16×24",
-      "blurb": "Complex lookahead chains, plus 10 Expert+ puzzles beyond hints."
+      "blurb": "Complex lookahead chains, plus 10 Expert+ puzzles beyond hints.",
+      "tiers": {
+        "Expert": 510
+      }
     },
     {
       "id": "masyu-gray",
@@ -1041,7 +1128,13 @@
       "count": 520,
       "group": "Masyu",
       "sub": "Bonus",
-      "blurb": "Gray circles mixed with white and black — deduce which color each gray circle is (tap to label)."
+      "blurb": "Gray circles mixed with white and black — deduce which color each gray circle is (tap to label).",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 201,
+        "Expert": 69
+      }
     },
     {
       "id": "masyu-allgray",
@@ -1051,7 +1144,13 @@
       "count": 520,
       "group": "Masyu",
       "sub": "Bonus",
-      "blurb": "Every circle is gray — figure out white vs. black for every dot from scratch (tap to label)."
+      "blurb": "Every circle is gray — figure out white vs. black for every dot from scratch (tap to label).",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 201,
+        "Hard": 201,
+        "Expert": 68
+      }
     },
     {
       "id": "simple-lines-8x8",
@@ -1061,7 +1160,13 @@
       "count": 500,
       "group": "Simple Loop",
       "blurb": "Visit every dot using only permanent pre-filled loop segments.",
-      "sub": "Classic"
+      "sub": "Classic",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "simple-walls-8x8",
@@ -1071,7 +1176,13 @@
       "count": 500,
       "group": "Simple Loop",
       "blurb": "Visit every dot using only permanent blocked walls (✕).",
-      "sub": "Classic"
+      "sub": "Classic",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "simple-mixed-8x8",
@@ -1081,7 +1192,13 @@
       "count": 500,
       "group": "Simple Loop",
       "blurb": "Visit every dot guided by a mix of permanent segments and walls.",
-      "sub": "Classic"
+      "sub": "Classic",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "simple-swiss-10x10",
@@ -1091,7 +1208,13 @@
       "count": 500,
       "group": "Simple Loop",
       "blurb": "Visit every remaining dot on a 10×10 grid punched with balanced interior holes.",
-      "sub": "Bonus"
+      "sub": "Bonus",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "simple-sym-8x8",
@@ -1101,7 +1224,13 @@
       "count": 500,
       "group": "Simple Loop",
       "blurb": "Mirror and 180° symmetric given lines and walls on a Simple Loop.",
-      "sub": "Bonus"
+      "sub": "Bonus",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "masyu-swiss-10x10",
@@ -1111,7 +1240,13 @@
       "count": 509,
       "group": "Masyu",
       "sub": "Bonus",
-      "blurb": "Compact 10×10 boards with 3–5 interior cutout holes across all four difficulties, plus Expert+."
+      "blurb": "Compact 10×10 boards with 3–5 interior cutout holes across all four difficulties, plus Expert+.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 201,
+        "Expert": 58
+      }
     },
     {
       "id": "masyu-white",
@@ -1121,7 +1256,13 @@
       "count": 520,
       "group": "Masyu",
       "sub": "Bonus",
-      "blurb": "Every circle is white — straight lines and forced turns."
+      "blurb": "Every circle is white — straight lines and forced turns.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 201,
+        "Hard": 202,
+        "Expert": 67
+      }
     },
     {
       "id": "masyu-black",
@@ -1131,7 +1272,13 @@
       "count": 514,
       "group": "Masyu",
       "sub": "Bonus",
-      "blurb": "Every circle is black — sharp corners and long legs."
+      "blurb": "Every circle is black — sharp corners and long legs.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 202,
+        "Hard": 204,
+        "Expert": 58
+      }
     },
     {
       "id": "masyu-cookie",
@@ -1141,7 +1288,13 @@
       "count": 520,
       "group": "Masyu",
       "sub": "Bonus",
-      "blurb": "The board is split in half with black dots on one side and white dots on the other."
+      "blurb": "The board is split in half with black dots on one side and white dots on the other.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 203,
+        "Expert": 67
+      }
     },
     {
       "id": "masyu-skyscraper",
@@ -1151,7 +1304,13 @@
       "count": 520,
       "group": "Masyu",
       "sub": "Bonus",
-      "blurb": "Tall, narrow towers where the loop snakes up and down."
+      "blurb": "Tall, narrow towers where the loop snakes up and down.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 206,
+        "Expert": 64
+      }
     },
     {
       "id": "masyu-symmetry",
@@ -1161,7 +1320,13 @@
       "count": 520,
       "group": "Masyu",
       "sub": "Bonus",
-      "blurb": "Mirror, diagonal, and 180° symmetric clues and loops."
+      "blurb": "Mirror, diagonal, and 180° symmetric clues and loops.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 201,
+        "Hard": 207,
+        "Expert": 62
+      }
     },
     {
       "id": "masyu-patterns",
@@ -1171,7 +1336,13 @@
       "count": 321,
       "group": "Masyu",
       "sub": "Bonus",
-      "blurb": "Bold shapes & repeating wallpapers — lattice, pillars, hourglass, spiral, brickwork, herringbone, and more."
+      "blurb": "Bold shapes & repeating wallpapers — lattice, pillars, hourglass, spiral, brickwork, herringbone, and more.",
+      "tiers": {
+        "Beginner": 24,
+        "Medium": 33,
+        "Hard": 132,
+        "Expert": 132
+      }
     },
     {
       "id": "slither-7x7-beginner",
@@ -1182,7 +1353,10 @@
       "group": "Slitherlink",
       "sub": "Classic",
       "sub2": "7×7",
-      "blurb": "Warm-up Slitherlink boards using core number and corner rules."
+      "blurb": "Warm-up Slitherlink boards using core number and corner rules.",
+      "tiers": {
+        "Beginner": 500
+      }
     },
     {
       "id": "slither-7x7-medium",
@@ -1193,7 +1367,10 @@
       "group": "Slitherlink",
       "sub": "Classic",
       "sub2": "7×7",
-      "blurb": "Corner-2 couplings, 1-line-in patterns, basic shading, and 1-step lookahead."
+      "blurb": "Corner-2 couplings, 1-line-in patterns, basic shading, and 1-step lookahead.",
+      "tiers": {
+        "Medium": 500
+      }
     },
     {
       "id": "slither-7x7-hard",
@@ -1204,7 +1381,10 @@
       "group": "Slitherlink",
       "sub": "Classic",
       "sub2": "7×7",
-      "blurb": "Slitherlink shading, loop topology, and short single-thread lookahead."
+      "blurb": "Slitherlink shading, loop topology, and short single-thread lookahead.",
+      "tiers": {
+        "Hard": 500
+      }
     },
     {
       "id": "slither-7x7-expert",
@@ -1215,7 +1395,10 @@
       "group": "Slitherlink",
       "sub": "Classic",
       "sub2": "7×7",
-      "blurb": "Deep lookahead chains on pure Slitherlink grids."
+      "blurb": "Deep lookahead chains on pure Slitherlink grids.",
+      "tiers": {
+        "Expert": 500
+      }
     },
     {
       "id": "slither-10x10-beginner",
@@ -1226,7 +1409,10 @@
       "group": "Slitherlink",
       "sub": "Classic",
       "sub2": "10×10",
-      "blurb": "Warm-up Slitherlink boards using core number and corner rules."
+      "blurb": "Warm-up Slitherlink boards using core number and corner rules.",
+      "tiers": {
+        "Beginner": 500
+      }
     },
     {
       "id": "slither-10x10-medium",
@@ -1237,7 +1423,10 @@
       "group": "Slitherlink",
       "sub": "Classic",
       "sub2": "10×10",
-      "blurb": "Corner-2 couplings, 1-line-in patterns, basic shading, and 1-step lookahead."
+      "blurb": "Corner-2 couplings, 1-line-in patterns, basic shading, and 1-step lookahead.",
+      "tiers": {
+        "Medium": 500
+      }
     },
     {
       "id": "slither-10x10-hard",
@@ -1248,7 +1437,10 @@
       "group": "Slitherlink",
       "sub": "Classic",
       "sub2": "10×10",
-      "blurb": "Slitherlink shading, loop topology, and short single-thread lookahead."
+      "blurb": "Slitherlink shading, loop topology, and short single-thread lookahead.",
+      "tiers": {
+        "Hard": 500
+      }
     },
     {
       "id": "slither-10x10-expert",
@@ -1259,7 +1451,10 @@
       "group": "Slitherlink",
       "sub": "Classic",
       "sub2": "10×10",
-      "blurb": "Deep lookahead chains on pure Slitherlink grids."
+      "blurb": "Deep lookahead chains on pure Slitherlink grids.",
+      "tiers": {
+        "Expert": 500
+      }
     },
     {
       "id": "slither-12x12-beginner",
@@ -1270,7 +1465,10 @@
       "group": "Slitherlink",
       "sub": "Classic",
       "sub2": "12×12",
-      "blurb": "Warm-up Slitherlink boards using core number and corner rules."
+      "blurb": "Warm-up Slitherlink boards using core number and corner rules.",
+      "tiers": {
+        "Beginner": 500
+      }
     },
     {
       "id": "slither-12x12-medium",
@@ -1281,7 +1479,10 @@
       "group": "Slitherlink",
       "sub": "Classic",
       "sub2": "12×12",
-      "blurb": "Corner-2 couplings, 1-line-in patterns, basic shading, and 1-step lookahead."
+      "blurb": "Corner-2 couplings, 1-line-in patterns, basic shading, and 1-step lookahead.",
+      "tiers": {
+        "Medium": 500
+      }
     },
     {
       "id": "slither-12x12-hard",
@@ -1292,7 +1493,10 @@
       "group": "Slitherlink",
       "sub": "Classic",
       "sub2": "12×12",
-      "blurb": "Slitherlink shading, loop topology, and short single-thread lookahead."
+      "blurb": "Slitherlink shading, loop topology, and short single-thread lookahead.",
+      "tiers": {
+        "Hard": 500
+      }
     },
     {
       "id": "slither-12x12-expert",
@@ -1303,7 +1507,10 @@
       "group": "Slitherlink",
       "sub": "Classic",
       "sub2": "12×12",
-      "blurb": "Deep lookahead chains on pure Slitherlink grids."
+      "blurb": "Deep lookahead chains on pure Slitherlink grids.",
+      "tiers": {
+        "Expert": 500
+      }
     },
     {
       "id": "slither-10x16-beginner",
@@ -1314,7 +1521,10 @@
       "group": "Slitherlink",
       "sub": "Classic",
       "sub2": "10×16",
-      "blurb": "Warm-up Slitherlink boards using core number and corner rules."
+      "blurb": "Warm-up Slitherlink boards using core number and corner rules.",
+      "tiers": {
+        "Beginner": 500
+      }
     },
     {
       "id": "slither-10x16-medium",
@@ -1325,7 +1535,10 @@
       "group": "Slitherlink",
       "sub": "Classic",
       "sub2": "10×16",
-      "blurb": "Corner-2 couplings, 1-line-in patterns, basic shading, and 1-step lookahead."
+      "blurb": "Corner-2 couplings, 1-line-in patterns, basic shading, and 1-step lookahead.",
+      "tiers": {
+        "Medium": 500
+      }
     },
     {
       "id": "slither-10x16-hard",
@@ -1336,7 +1549,10 @@
       "group": "Slitherlink",
       "sub": "Classic",
       "sub2": "10×16",
-      "blurb": "Slitherlink shading, loop topology, and short single-thread lookahead."
+      "blurb": "Slitherlink shading, loop topology, and short single-thread lookahead.",
+      "tiers": {
+        "Hard": 500
+      }
     },
     {
       "id": "slither-10x16-expert",
@@ -1347,7 +1563,10 @@
       "group": "Slitherlink",
       "sub": "Classic",
       "sub2": "10×16",
-      "blurb": "Deep lookahead chains on pure Slitherlink grids."
+      "blurb": "Deep lookahead chains on pure Slitherlink grids.",
+      "tiers": {
+        "Expert": 500
+      }
     },
     {
       "id": "slither-16x24-beginner",
@@ -1358,7 +1577,10 @@
       "group": "Slitherlink",
       "sub": "Classic",
       "sub2": "16×24",
-      "blurb": "Warm-up Slitherlink boards using core number and corner rules."
+      "blurb": "Warm-up Slitherlink boards using core number and corner rules.",
+      "tiers": {
+        "Beginner": 500
+      }
     },
     {
       "id": "slither-16x24-medium",
@@ -1369,7 +1591,10 @@
       "group": "Slitherlink",
       "sub": "Classic",
       "sub2": "16×24",
-      "blurb": "Corner-2 couplings, 1-line-in patterns, basic shading, and 1-step lookahead."
+      "blurb": "Corner-2 couplings, 1-line-in patterns, basic shading, and 1-step lookahead.",
+      "tiers": {
+        "Medium": 500
+      }
     },
     {
       "id": "slither-16x24-hard",
@@ -1380,7 +1605,10 @@
       "group": "Slitherlink",
       "sub": "Classic",
       "sub2": "16×24",
-      "blurb": "Slitherlink shading, loop topology, and short single-thread lookahead."
+      "blurb": "Slitherlink shading, loop topology, and short single-thread lookahead.",
+      "tiers": {
+        "Hard": 500
+      }
     },
     {
       "id": "slither-16x24-expert",
@@ -1391,7 +1619,10 @@
       "group": "Slitherlink",
       "sub": "Classic",
       "sub2": "16×24",
-      "blurb": "Deep lookahead chains on pure Slitherlink grids."
+      "blurb": "Deep lookahead chains on pure Slitherlink grids.",
+      "tiers": {
+        "Expert": 500
+      }
     },
     {
       "id": "slither-swiss-10x10",
@@ -1401,7 +1632,13 @@
       "count": 517,
       "group": "Slitherlink",
       "blurb": "Slitherlink on boards punched with random interior holes — each hole is entirely Inside or Outside.",
-      "sub": "Bonus"
+      "sub": "Bonus",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 202,
+        "Expert": 65
+      }
     },
     {
       "id": "slither-sky-6x18",
@@ -1411,7 +1648,13 @@
       "count": 518,
       "group": "Slitherlink",
       "blurb": "Tall, narrow Slitherlink towers where the loop weaves up and down.",
-      "sub": "Bonus"
+      "sub": "Bonus",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 68
+      }
     },
     {
       "id": "slither-sym-9x9",
@@ -1421,7 +1664,13 @@
       "count": 520,
       "group": "Slitherlink",
       "blurb": "Mirror, diagonal, and 180° symmetric Slitherlink clues and loops.",
-      "sub": "Bonus"
+      "sub": "Bonus",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 201,
+        "Hard": 203,
+        "Expert": 66
+      }
     },
     {
       "id": "slither-all3-8x8",
@@ -1431,7 +1680,13 @@
       "count": 510,
       "group": "Slitherlink",
       "blurb": "Pure Slitherlink where every single numbered square is a 3.",
-      "sub": "Bonus"
+      "sub": "Bonus",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 204,
+        "Expert": 56
+      }
     },
     {
       "id": "midloop-7x7-beginner",
@@ -1442,7 +1697,10 @@
       "group": "Mid-loop",
       "sub": "Classic",
       "sub2": "7×7",
-      "blurb": "Warm-up Mid-loop boards using core midpoint and border rules."
+      "blurb": "Warm-up Mid-loop boards using core midpoint and border rules.",
+      "tiers": {
+        "Beginner": 500
+      }
     },
     {
       "id": "midloop-7x7-medium",
@@ -1453,7 +1711,10 @@
       "group": "Mid-loop",
       "sub": "Classic",
       "sub2": "7×7",
-      "blurb": "Symmetric reach, cap bounds, basic shading, and 1-step lookahead."
+      "blurb": "Symmetric reach, cap bounds, basic shading, and 1-step lookahead.",
+      "tiers": {
+        "Medium": 500
+      }
     },
     {
       "id": "midloop-7x7-hard",
@@ -1464,7 +1725,10 @@
       "group": "Mid-loop",
       "sub": "Classic",
       "sub2": "7×7",
-      "blurb": "Midpoint shading, loop topology, and short single-thread lookahead."
+      "blurb": "Midpoint shading, loop topology, and short single-thread lookahead.",
+      "tiers": {
+        "Hard": 500
+      }
     },
     {
       "id": "midloop-7x7-expert",
@@ -1475,7 +1739,10 @@
       "group": "Mid-loop",
       "sub": "Classic",
       "sub2": "7×7",
-      "blurb": "Deep lookahead chains on pure Mid-loop grids."
+      "blurb": "Deep lookahead chains on pure Mid-loop grids.",
+      "tiers": {
+        "Expert": 500
+      }
     },
     {
       "id": "midloop-10x10-beginner",
@@ -1486,7 +1753,10 @@
       "group": "Mid-loop",
       "sub": "Classic",
       "sub2": "10×10",
-      "blurb": "Warm-up Mid-loop boards using core midpoint and border rules."
+      "blurb": "Warm-up Mid-loop boards using core midpoint and border rules.",
+      "tiers": {
+        "Beginner": 500
+      }
     },
     {
       "id": "midloop-10x10-medium",
@@ -1497,7 +1767,10 @@
       "group": "Mid-loop",
       "sub": "Classic",
       "sub2": "10×10",
-      "blurb": "Symmetric reach, cap bounds, basic shading, and 1-step lookahead."
+      "blurb": "Symmetric reach, cap bounds, basic shading, and 1-step lookahead.",
+      "tiers": {
+        "Medium": 500
+      }
     },
     {
       "id": "midloop-10x10-hard",
@@ -1508,7 +1781,10 @@
       "group": "Mid-loop",
       "sub": "Classic",
       "sub2": "10×10",
-      "blurb": "Midpoint shading, loop topology, and short single-thread lookahead."
+      "blurb": "Midpoint shading, loop topology, and short single-thread lookahead.",
+      "tiers": {
+        "Hard": 500
+      }
     },
     {
       "id": "midloop-10x10-expert",
@@ -1519,7 +1795,10 @@
       "group": "Mid-loop",
       "sub": "Classic",
       "sub2": "10×10",
-      "blurb": "Deep lookahead chains on pure Mid-loop grids."
+      "blurb": "Deep lookahead chains on pure Mid-loop grids.",
+      "tiers": {
+        "Expert": 500
+      }
     },
     {
       "id": "midloop-12x12-beginner",
@@ -1530,7 +1809,10 @@
       "group": "Mid-loop",
       "sub": "Classic",
       "sub2": "12×12",
-      "blurb": "Warm-up Mid-loop boards using core midpoint and border rules."
+      "blurb": "Warm-up Mid-loop boards using core midpoint and border rules.",
+      "tiers": {
+        "Beginner": 500
+      }
     },
     {
       "id": "midloop-12x12-medium",
@@ -1541,7 +1823,10 @@
       "group": "Mid-loop",
       "sub": "Classic",
       "sub2": "12×12",
-      "blurb": "Symmetric reach, cap bounds, basic shading, and 1-step lookahead."
+      "blurb": "Symmetric reach, cap bounds, basic shading, and 1-step lookahead.",
+      "tiers": {
+        "Medium": 500
+      }
     },
     {
       "id": "midloop-12x12-hard",
@@ -1552,7 +1837,10 @@
       "group": "Mid-loop",
       "sub": "Classic",
       "sub2": "12×12",
-      "blurb": "Midpoint shading, loop topology, and short single-thread lookahead."
+      "blurb": "Midpoint shading, loop topology, and short single-thread lookahead.",
+      "tiers": {
+        "Hard": 500
+      }
     },
     {
       "id": "midloop-12x12-expert",
@@ -1563,7 +1851,10 @@
       "group": "Mid-loop",
       "sub": "Classic",
       "sub2": "12×12",
-      "blurb": "Deep lookahead chains on pure Mid-loop grids."
+      "blurb": "Deep lookahead chains on pure Mid-loop grids.",
+      "tiers": {
+        "Expert": 500
+      }
     },
     {
       "id": "midloop-10x16-beginner",
@@ -1574,7 +1865,10 @@
       "group": "Mid-loop",
       "sub": "Classic",
       "sub2": "10×16",
-      "blurb": "Warm-up Mid-loop boards using core midpoint and border rules."
+      "blurb": "Warm-up Mid-loop boards using core midpoint and border rules.",
+      "tiers": {
+        "Beginner": 500
+      }
     },
     {
       "id": "midloop-10x16-medium",
@@ -1585,7 +1879,10 @@
       "group": "Mid-loop",
       "sub": "Classic",
       "sub2": "10×16",
-      "blurb": "Symmetric reach, cap bounds, basic shading, and 1-step lookahead."
+      "blurb": "Symmetric reach, cap bounds, basic shading, and 1-step lookahead.",
+      "tiers": {
+        "Medium": 500
+      }
     },
     {
       "id": "midloop-10x16-hard",
@@ -1596,7 +1893,10 @@
       "group": "Mid-loop",
       "sub": "Classic",
       "sub2": "10×16",
-      "blurb": "Midpoint shading, loop topology, and short single-thread lookahead."
+      "blurb": "Midpoint shading, loop topology, and short single-thread lookahead.",
+      "tiers": {
+        "Hard": 500
+      }
     },
     {
       "id": "midloop-10x16-expert",
@@ -1607,7 +1907,10 @@
       "group": "Mid-loop",
       "sub": "Classic",
       "sub2": "10×16",
-      "blurb": "Deep lookahead chains on pure Mid-loop grids."
+      "blurb": "Deep lookahead chains on pure Mid-loop grids.",
+      "tiers": {
+        "Expert": 500
+      }
     },
     {
       "id": "midloop-even-7x7",
@@ -1617,7 +1920,13 @@
       "count": 510,
       "group": "Mid-loop",
       "sub": "Bonus",
-      "blurb": "Every dot sits on a grid intersection — every clued straight run has even length (2, 4, 6…)."
+      "blurb": "Every dot sits on a grid intersection — every clued straight run has even length (2, 4, 6…).",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 60
+      }
     },
     {
       "id": "midloop-odd-9x9",
@@ -1627,7 +1936,13 @@
       "count": 520,
       "group": "Mid-loop",
       "sub": "Bonus",
-      "blurb": "Every dot sits on a segment midpoint — every clued straight run has odd length (1, 3, 5…)."
+      "blurb": "Every dot sits on a segment midpoint — every clued straight run has odd length (1, 3, 5…).",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 201,
+        "Hard": 206,
+        "Expert": 63
+      }
     },
     {
       "id": "midloop-swiss-10x10",
@@ -1637,7 +1952,13 @@
       "count": 520,
       "group": "Mid-loop",
       "sub": "Bonus",
-      "blurb": "Mid-loop on boards punched with random interior holes that slice straight corridors."
+      "blurb": "Mid-loop on boards punched with random interior holes that slice straight corridors.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 207,
+        "Expert": 63
+      }
     },
     {
       "id": "midloop-sky-6x18",
@@ -1647,7 +1968,13 @@
       "count": 520,
       "group": "Mid-loop",
       "sub": "Bonus",
-      "blurb": "Tall, narrow Mid-loop towers with short horizontal caps and sweeping vertical runs."
+      "blurb": "Tall, narrow Mid-loop towers with short horizontal caps and sweeping vertical runs.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 201,
+        "Hard": 201,
+        "Expert": 68
+      }
     },
     {
       "id": "midloop-sym-9x9",
@@ -1657,7 +1984,13 @@
       "count": 520,
       "group": "Mid-loop",
       "sub": "Bonus",
-      "blurb": "Mirror, diagonal, and 180° symmetric Mid-loop dots and loops."
+      "blurb": "Mirror, diagonal, and 180° symmetric Mid-loop dots and loops.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 201,
+        "Hard": 203,
+        "Expert": 66
+      }
     },
     {
       "id": "castle-7x7-beginner",
@@ -1668,7 +2001,10 @@
       "group": "Castle Wall",
       "sub": "Classic",
       "sub2": "7×7",
-      "blurb": "Warm-up Castle Wall boards using core arrow counts and wall edges."
+      "blurb": "Warm-up Castle Wall boards using core arrow counts and wall edges.",
+      "tiers": {
+        "Beginner": 500
+      }
     },
     {
       "id": "castle-7x7-medium",
@@ -1679,7 +2015,10 @@
       "group": "Castle Wall",
       "sub": "Classic",
       "sub2": "7×7",
-      "blurb": "Ray differences, corridor bounds, basic shading, and 1-step lookahead."
+      "blurb": "Ray differences, corridor bounds, basic shading, and 1-step lookahead.",
+      "tiers": {
+        "Medium": 500
+      }
     },
     {
       "id": "castle-7x7-hard",
@@ -1690,7 +2029,10 @@
       "group": "Castle Wall",
       "sub": "Classic",
       "sub2": "7×7",
-      "blurb": "Wall parity, loop topology, and short single-thread lookahead."
+      "blurb": "Wall parity, loop topology, and short single-thread lookahead.",
+      "tiers": {
+        "Hard": 500
+      }
     },
     {
       "id": "castle-7x7-expert",
@@ -1701,7 +2043,10 @@
       "group": "Castle Wall",
       "sub": "Classic",
       "sub2": "7×7",
-      "blurb": "Deep lookahead chains on pure Castle Wall grids."
+      "blurb": "Deep lookahead chains on pure Castle Wall grids.",
+      "tiers": {
+        "Expert": 500
+      }
     },
     {
       "id": "castle-10x10-beginner",
@@ -1712,7 +2057,10 @@
       "group": "Castle Wall",
       "sub": "Classic",
       "sub2": "10×10",
-      "blurb": "Warm-up Castle Wall boards using core arrow counts and wall edges."
+      "blurb": "Warm-up Castle Wall boards using core arrow counts and wall edges.",
+      "tiers": {
+        "Beginner": 500
+      }
     },
     {
       "id": "castle-10x10-medium",
@@ -1723,7 +2071,10 @@
       "group": "Castle Wall",
       "sub": "Classic",
       "sub2": "10×10",
-      "blurb": "Ray differences, corridor bounds, basic shading, and 1-step lookahead."
+      "blurb": "Ray differences, corridor bounds, basic shading, and 1-step lookahead.",
+      "tiers": {
+        "Medium": 500
+      }
     },
     {
       "id": "castle-10x10-hard",
@@ -1734,7 +2085,10 @@
       "group": "Castle Wall",
       "sub": "Classic",
       "sub2": "10×10",
-      "blurb": "Wall parity, loop topology, and short single-thread lookahead."
+      "blurb": "Wall parity, loop topology, and short single-thread lookahead.",
+      "tiers": {
+        "Hard": 500
+      }
     },
     {
       "id": "castle-10x10-expert",
@@ -1745,7 +2099,10 @@
       "group": "Castle Wall",
       "sub": "Classic",
       "sub2": "10×10",
-      "blurb": "Deep lookahead chains on pure Castle Wall grids."
+      "blurb": "Deep lookahead chains on pure Castle Wall grids.",
+      "tiers": {
+        "Expert": 500
+      }
     },
     {
       "id": "castle-12x12-beginner",
@@ -1756,7 +2113,10 @@
       "group": "Castle Wall",
       "sub": "Classic",
       "sub2": "12×12",
-      "blurb": "Warm-up Castle Wall boards using core arrow counts and wall edges."
+      "blurb": "Warm-up Castle Wall boards using core arrow counts and wall edges.",
+      "tiers": {
+        "Beginner": 500
+      }
     },
     {
       "id": "castle-12x12-medium",
@@ -1767,7 +2127,10 @@
       "group": "Castle Wall",
       "sub": "Classic",
       "sub2": "12×12",
-      "blurb": "Ray differences, corridor bounds, basic shading, and 1-step lookahead."
+      "blurb": "Ray differences, corridor bounds, basic shading, and 1-step lookahead.",
+      "tiers": {
+        "Medium": 500
+      }
     },
     {
       "id": "castle-12x12-hard",
@@ -1778,7 +2141,10 @@
       "group": "Castle Wall",
       "sub": "Classic",
       "sub2": "12×12",
-      "blurb": "Wall parity, loop topology, and short single-thread lookahead."
+      "blurb": "Wall parity, loop topology, and short single-thread lookahead.",
+      "tiers": {
+        "Hard": 500
+      }
     },
     {
       "id": "castle-12x12-expert",
@@ -1789,7 +2155,10 @@
       "group": "Castle Wall",
       "sub": "Classic",
       "sub2": "12×12",
-      "blurb": "Deep lookahead chains on pure Castle Wall grids."
+      "blurb": "Deep lookahead chains on pure Castle Wall grids.",
+      "tiers": {
+        "Expert": 500
+      }
     },
     {
       "id": "castle-10x16-beginner",
@@ -1800,7 +2169,10 @@
       "group": "Castle Wall",
       "sub": "Classic",
       "sub2": "10×16",
-      "blurb": "Warm-up Castle Wall boards using core arrow counts and wall edges."
+      "blurb": "Warm-up Castle Wall boards using core arrow counts and wall edges.",
+      "tiers": {
+        "Beginner": 500
+      }
     },
     {
       "id": "castle-10x16-medium",
@@ -1811,7 +2183,10 @@
       "group": "Castle Wall",
       "sub": "Classic",
       "sub2": "10×16",
-      "blurb": "Ray differences, corridor bounds, basic shading, and 1-step lookahead."
+      "blurb": "Ray differences, corridor bounds, basic shading, and 1-step lookahead.",
+      "tiers": {
+        "Medium": 500
+      }
     },
     {
       "id": "castle-10x16-hard",
@@ -1822,7 +2197,10 @@
       "group": "Castle Wall",
       "sub": "Classic",
       "sub2": "10×16",
-      "blurb": "Wall parity, loop topology, and short single-thread lookahead."
+      "blurb": "Wall parity, loop topology, and short single-thread lookahead.",
+      "tiers": {
+        "Hard": 500
+      }
     },
     {
       "id": "castle-10x16-expert",
@@ -1833,7 +2211,10 @@
       "group": "Castle Wall",
       "sub": "Classic",
       "sub2": "10×16",
-      "blurb": "Deep lookahead chains on pure Castle Wall grids."
+      "blurb": "Deep lookahead chains on pure Castle Wall grids.",
+      "tiers": {
+        "Expert": 500
+      }
     },
     {
       "id": "castle-allgray-8x8",
@@ -1843,7 +2224,13 @@
       "count": 518,
       "group": "Castle Wall",
       "sub": "Bonus",
-      "blurb": "Every tile is mystery gray with an arrow — zero inside/outside wall hints, pure directional counts."
+      "blurb": "Every tile is mystery gray with an arrow — zero inside/outside wall hints, pure directional counts.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 201,
+        "Expert": 67
+      }
     },
     {
       "id": "castle-allwhite-8x8",
@@ -1853,7 +2240,13 @@
       "count": 500,
       "group": "Castle Wall",
       "sub": "Bonus",
-      "blurb": "Every Castle Wall tile is white — the single loop must enclose every tile while matching every arrow."
+      "blurb": "Every Castle Wall tile is white — the single loop must enclose every tile while matching every arrow.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "castle-allblack-8x8",
@@ -1863,7 +2256,13 @@
       "count": 520,
       "group": "Castle Wall",
       "sub": "Bonus",
-      "blurb": "Every Castle Wall tile is black — weave the loop strictly outside every obstacle while matching every arrow."
+      "blurb": "Every Castle Wall tile is black — weave the loop strictly outside every obstacle while matching every arrow.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 70
+      }
     },
     {
       "id": "castle-sky-6x18",
@@ -1873,7 +2272,13 @@
       "count": 520,
       "group": "Castle Wall",
       "sub": "Bonus",
-      "blurb": "Tall, narrow Castle Wall towers with sweeping vertical arrow sightlines."
+      "blurb": "Tall, narrow Castle Wall towers with sweeping vertical arrow sightlines.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 201,
+        "Expert": 69
+      }
     },
     {
       "id": "castle-sym-9x9",
@@ -1883,7 +2288,13 @@
       "count": 520,
       "group": "Castle Wall",
       "sub": "Bonus",
-      "blurb": "Mirror, diagonal, and 180° symmetric Castle Wall tiles, arrows, and loops."
+      "blurb": "Mirror, diagonal, and 180° symmetric Castle Wall tiles, arrows, and loops.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 201,
+        "Hard": 201,
+        "Expert": 68
+      }
     },
     {
       "id": "corral-7x7-beginner",
@@ -1894,7 +2305,10 @@
       "group": "Corral",
       "sub": "Classic",
       "sub2": "7×7",
-      "blurb": "Border anchors, adjacent-clue crosses, and direct sightline reach & overshoot bounds."
+      "blurb": "Border anchors, adjacent-clue crosses, and direct sightline reach & overshoot bounds.",
+      "tiers": {
+        "Beginner": 500
+      }
     },
     {
       "id": "corral-7x7-medium",
@@ -1905,7 +2319,10 @@
       "group": "Corral",
       "sub": "Classic",
       "sub2": "7×7",
-      "blurb": "Degree-2 wall caps, aligned sightlines, collinear separation, and Inside/Outside shading."
+      "blurb": "Degree-2 wall caps, aligned sightlines, collinear separation, and Inside/Outside shading.",
+      "tiers": {
+        "Medium": 500
+      }
     },
     {
       "id": "corral-7x7-hard",
@@ -1916,7 +2333,10 @@
       "group": "Corral",
       "sub": "Classic",
       "sub2": "7×7",
-      "blurb": "Loop topology, crossing parity, and short single-thread lookahead."
+      "blurb": "Loop topology, crossing parity, and short single-thread lookahead.",
+      "tiers": {
+        "Hard": 500
+      }
     },
     {
       "id": "corral-7x7-expert",
@@ -1927,7 +2347,10 @@
       "group": "Corral",
       "sub": "Classic",
       "sub2": "7×7",
-      "blurb": "Deep lookahead chains on pure Corral grids."
+      "blurb": "Deep lookahead chains on pure Corral grids.",
+      "tiers": {
+        "Expert": 500
+      }
     },
     {
       "id": "corral-10x10-beginner",
@@ -1938,7 +2361,10 @@
       "group": "Corral",
       "sub": "Classic",
       "sub2": "10×10",
-      "blurb": "Border anchors, adjacent-clue crosses, and direct sightline reach & overshoot bounds."
+      "blurb": "Border anchors, adjacent-clue crosses, and direct sightline reach & overshoot bounds.",
+      "tiers": {
+        "Beginner": 500
+      }
     },
     {
       "id": "corral-10x10-medium",
@@ -1949,7 +2375,10 @@
       "group": "Corral",
       "sub": "Classic",
       "sub2": "10×10",
-      "blurb": "Degree-2 wall caps, aligned sightlines, collinear separation, and Inside/Outside shading."
+      "blurb": "Degree-2 wall caps, aligned sightlines, collinear separation, and Inside/Outside shading.",
+      "tiers": {
+        "Medium": 500
+      }
     },
     {
       "id": "corral-10x10-hard",
@@ -1960,7 +2389,10 @@
       "group": "Corral",
       "sub": "Classic",
       "sub2": "10×10",
-      "blurb": "Loop topology, crossing parity, and short single-thread lookahead."
+      "blurb": "Loop topology, crossing parity, and short single-thread lookahead.",
+      "tiers": {
+        "Hard": 500
+      }
     },
     {
       "id": "corral-10x10-expert",
@@ -1971,7 +2403,10 @@
       "group": "Corral",
       "sub": "Classic",
       "sub2": "10×10",
-      "blurb": "Deep lookahead chains on pure Corral grids."
+      "blurb": "Deep lookahead chains on pure Corral grids.",
+      "tiers": {
+        "Expert": 500
+      }
     },
     {
       "id": "corral-12x12-beginner",
@@ -1982,7 +2417,10 @@
       "group": "Corral",
       "sub": "Classic",
       "sub2": "12×12",
-      "blurb": "Border anchors, adjacent-clue crosses, and direct sightline reach & overshoot bounds."
+      "blurb": "Border anchors, adjacent-clue crosses, and direct sightline reach & overshoot bounds.",
+      "tiers": {
+        "Beginner": 500
+      }
     },
     {
       "id": "corral-12x12-medium",
@@ -1993,7 +2431,10 @@
       "group": "Corral",
       "sub": "Classic",
       "sub2": "12×12",
-      "blurb": "Degree-2 wall caps, aligned sightlines, collinear separation, and Inside/Outside shading."
+      "blurb": "Degree-2 wall caps, aligned sightlines, collinear separation, and Inside/Outside shading.",
+      "tiers": {
+        "Medium": 500
+      }
     },
     {
       "id": "corral-12x12-hard",
@@ -2004,7 +2445,10 @@
       "group": "Corral",
       "sub": "Classic",
       "sub2": "12×12",
-      "blurb": "Loop topology, crossing parity, and short single-thread lookahead."
+      "blurb": "Loop topology, crossing parity, and short single-thread lookahead.",
+      "tiers": {
+        "Hard": 500
+      }
     },
     {
       "id": "corral-12x12-expert",
@@ -2015,7 +2459,10 @@
       "group": "Corral",
       "sub": "Classic",
       "sub2": "12×12",
-      "blurb": "Deep lookahead chains on pure Corral grids."
+      "blurb": "Deep lookahead chains on pure Corral grids.",
+      "tiers": {
+        "Expert": 500
+      }
     },
     {
       "id": "corral-10x16-beginner",
@@ -2026,7 +2473,10 @@
       "group": "Corral",
       "sub": "Classic",
       "sub2": "10×16",
-      "blurb": "Border anchors, adjacent-clue crosses, and direct sightline reach & overshoot bounds."
+      "blurb": "Border anchors, adjacent-clue crosses, and direct sightline reach & overshoot bounds.",
+      "tiers": {
+        "Beginner": 500
+      }
     },
     {
       "id": "corral-10x16-medium",
@@ -2037,7 +2487,10 @@
       "group": "Corral",
       "sub": "Classic",
       "sub2": "10×16",
-      "blurb": "Degree-2 wall caps, aligned sightlines, collinear separation, and Inside/Outside shading."
+      "blurb": "Degree-2 wall caps, aligned sightlines, collinear separation, and Inside/Outside shading.",
+      "tiers": {
+        "Medium": 500
+      }
     },
     {
       "id": "corral-10x16-hard",
@@ -2048,7 +2501,10 @@
       "group": "Corral",
       "sub": "Classic",
       "sub2": "10×16",
-      "blurb": "Loop topology, crossing parity, and short single-thread lookahead."
+      "blurb": "Loop topology, crossing parity, and short single-thread lookahead.",
+      "tiers": {
+        "Hard": 500
+      }
     },
     {
       "id": "corral-10x16-expert",
@@ -2059,7 +2515,10 @@
       "group": "Corral",
       "sub": "Classic",
       "sub2": "10×16",
-      "blurb": "Deep lookahead chains on pure Corral grids."
+      "blurb": "Deep lookahead chains on pure Corral grids.",
+      "tiers": {
+        "Expert": 500
+      }
     },
     {
       "id": "corral-out-7x7",
@@ -2069,7 +2528,13 @@
       "count": 500,
       "group": "Corral",
       "sub": "Bonus",
-      "blurb": "Every Corral clue sits strictly outside the loop, counting visible Outside squares to the loop or board edge."
+      "blurb": "Every Corral clue sits strictly outside the loop, counting visible Outside squares to the loop or board edge.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "corral-inout-7x7",
@@ -2079,7 +2544,13 @@
       "count": 500,
       "group": "Corral",
       "sub": "Bonus",
-      "blurb": "White clues lie inside the loop and dark clues lie outside — each counts same-side squares."
+      "blurb": "White clues lie inside the loop and dark clues lie outside — each counts same-side squares.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "corral-inout-gray-7x7",
@@ -2089,7 +2560,13 @@
       "count": 500,
       "group": "Corral",
       "sub": "Bonus",
-      "blurb": "Inside, Outside, and mystery Gray Corral clues mixed on one board."
+      "blurb": "Inside, Outside, and mystery Gray Corral clues mixed on one board.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "corral-gray-7x7",
@@ -2099,7 +2576,13 @@
       "count": 500,
       "group": "Corral",
       "sub": "Bonus",
-      "blurb": "Every Corral clue is mystery Gray — deduce which numbers lie inside vs. outside the loop."
+      "blurb": "Every Corral clue is mystery Gray — deduce which numbers lie inside vs. outside the loop.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "corral-sky-6x18",
@@ -2109,7 +2592,13 @@
       "count": 500,
       "group": "Corral",
       "sub": "Bonus",
-      "blurb": "Tall, narrow Corral towers with sweeping vertical sightlines."
+      "blurb": "Tall, narrow Corral towers with sweeping vertical sightlines.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "corral-sym-9x9",
@@ -2119,7 +2608,13 @@
       "count": 500,
       "group": "Corral",
       "sub": "Bonus",
-      "blurb": "Mirror, diagonal, and 180° symmetric Corral clues and loops."
+      "blurb": "Mirror, diagonal, and 180° symmetric Corral clues and loops.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "geradeweg-8x8-beginner",
@@ -2130,7 +2625,10 @@
       "group": "Geradeweg",
       "sub": "Classic",
       "sub2": "8×8",
-      "blurb": "Warm-up Geradeweg boards using core straight-length caps, turn-arm equality, and wall bounces."
+      "blurb": "Warm-up Geradeweg boards using core straight-length caps, turn-arm equality, and wall bounces.",
+      "tiers": {
+        "Beginner": 500
+      }
     },
     {
       "id": "geradeweg-8x8-medium",
@@ -2141,7 +2639,10 @@
       "group": "Geradeweg",
       "sub": "Classic",
       "sub2": "8×8",
-      "blurb": "Run-fit bounds, arm-parity exclusions, and basic Inside/Outside shading."
+      "blurb": "Run-fit bounds, arm-parity exclusions, and basic Inside/Outside shading.",
+      "tiers": {
+        "Medium": 500
+      }
     },
     {
       "id": "geradeweg-8x8-hard",
@@ -2152,7 +2653,10 @@
       "group": "Geradeweg",
       "sub": "Classic",
       "sub2": "8×8",
-      "blurb": "Loop topology, crossing parity, and short single-thread lookahead."
+      "blurb": "Loop topology, crossing parity, and short single-thread lookahead.",
+      "tiers": {
+        "Hard": 500
+      }
     },
     {
       "id": "geradeweg-8x8-expert",
@@ -2163,7 +2667,10 @@
       "group": "Geradeweg",
       "sub": "Classic",
       "sub2": "8×8",
-      "blurb": "Deep lookahead chains on pure Geradeweg grids."
+      "blurb": "Deep lookahead chains on pure Geradeweg grids.",
+      "tiers": {
+        "Expert": 500
+      }
     },
     {
       "id": "geradeweg-10x10-beginner",
@@ -2174,7 +2681,10 @@
       "group": "Geradeweg",
       "sub": "Classic",
       "sub2": "10×10",
-      "blurb": "Warm-up Geradeweg boards using core straight-length caps, turn-arm equality, and wall bounces."
+      "blurb": "Warm-up Geradeweg boards using core straight-length caps, turn-arm equality, and wall bounces.",
+      "tiers": {
+        "Beginner": 500
+      }
     },
     {
       "id": "geradeweg-10x10-medium",
@@ -2185,7 +2695,10 @@
       "group": "Geradeweg",
       "sub": "Classic",
       "sub2": "10×10",
-      "blurb": "Run-fit bounds, arm-parity exclusions, and basic Inside/Outside shading."
+      "blurb": "Run-fit bounds, arm-parity exclusions, and basic Inside/Outside shading.",
+      "tiers": {
+        "Medium": 500
+      }
     },
     {
       "id": "geradeweg-10x10-hard",
@@ -2196,7 +2709,10 @@
       "group": "Geradeweg",
       "sub": "Classic",
       "sub2": "10×10",
-      "blurb": "Loop topology, crossing parity, and short single-thread lookahead."
+      "blurb": "Loop topology, crossing parity, and short single-thread lookahead.",
+      "tiers": {
+        "Hard": 500
+      }
     },
     {
       "id": "geradeweg-10x10-expert",
@@ -2207,7 +2723,10 @@
       "group": "Geradeweg",
       "sub": "Classic",
       "sub2": "10×10",
-      "blurb": "Deep lookahead chains on pure Geradeweg grids."
+      "blurb": "Deep lookahead chains on pure Geradeweg grids.",
+      "tiers": {
+        "Expert": 500
+      }
     },
     {
       "id": "geradeweg-12x12-beginner",
@@ -2218,7 +2737,10 @@
       "group": "Geradeweg",
       "sub": "Classic",
       "sub2": "12×12",
-      "blurb": "Warm-up Geradeweg boards using core straight-length caps, turn-arm equality, and wall bounces."
+      "blurb": "Warm-up Geradeweg boards using core straight-length caps, turn-arm equality, and wall bounces.",
+      "tiers": {
+        "Beginner": 500
+      }
     },
     {
       "id": "geradeweg-12x12-medium",
@@ -2229,7 +2751,10 @@
       "group": "Geradeweg",
       "sub": "Classic",
       "sub2": "12×12",
-      "blurb": "Run-fit bounds, arm-parity exclusions, and basic Inside/Outside shading."
+      "blurb": "Run-fit bounds, arm-parity exclusions, and basic Inside/Outside shading.",
+      "tiers": {
+        "Medium": 500
+      }
     },
     {
       "id": "geradeweg-12x12-hard",
@@ -2240,7 +2765,10 @@
       "group": "Geradeweg",
       "sub": "Classic",
       "sub2": "12×12",
-      "blurb": "Loop topology, crossing parity, and short single-thread lookahead."
+      "blurb": "Loop topology, crossing parity, and short single-thread lookahead.",
+      "tiers": {
+        "Hard": 500
+      }
     },
     {
       "id": "geradeweg-12x12-expert",
@@ -2251,7 +2779,10 @@
       "group": "Geradeweg",
       "sub": "Classic",
       "sub2": "12×12",
-      "blurb": "Deep lookahead chains on pure Geradeweg grids."
+      "blurb": "Deep lookahead chains on pure Geradeweg grids.",
+      "tiers": {
+        "Expert": 500
+      }
     },
     {
       "id": "geradeweg-10x16-beginner",
@@ -2262,7 +2793,10 @@
       "group": "Geradeweg",
       "sub": "Classic",
       "sub2": "10×16",
-      "blurb": "Warm-up Geradeweg boards using core straight-length caps, turn-arm equality, and wall bounces."
+      "blurb": "Warm-up Geradeweg boards using core straight-length caps, turn-arm equality, and wall bounces.",
+      "tiers": {
+        "Beginner": 500
+      }
     },
     {
       "id": "geradeweg-10x16-medium",
@@ -2273,7 +2807,10 @@
       "group": "Geradeweg",
       "sub": "Classic",
       "sub2": "10×16",
-      "blurb": "Run-fit bounds, arm-parity exclusions, and basic Inside/Outside shading."
+      "blurb": "Run-fit bounds, arm-parity exclusions, and basic Inside/Outside shading.",
+      "tiers": {
+        "Medium": 500
+      }
     },
     {
       "id": "geradeweg-10x16-hard",
@@ -2284,7 +2821,10 @@
       "group": "Geradeweg",
       "sub": "Classic",
       "sub2": "10×16",
-      "blurb": "Loop topology, crossing parity, and short single-thread lookahead."
+      "blurb": "Loop topology, crossing parity, and short single-thread lookahead.",
+      "tiers": {
+        "Hard": 500
+      }
     },
     {
       "id": "geradeweg-10x16-expert",
@@ -2295,7 +2835,10 @@
       "group": "Geradeweg",
       "sub": "Classic",
       "sub2": "10×16",
-      "blurb": "Deep lookahead chains on pure Geradeweg grids."
+      "blurb": "Deep lookahead chains on pure Geradeweg grids.",
+      "tiers": {
+        "Expert": 500
+      }
     },
     {
       "id": "shingoki-8x8-beginner",
@@ -2306,7 +2849,10 @@
       "group": "Shingoki",
       "sub": "Classic",
       "sub2": "8×8",
-      "blurb": "Warm-up Shingoki boards using straight/turn axis forces and direct arm-sum caps."
+      "blurb": "Warm-up Shingoki boards using straight/turn axis forces and direct arm-sum caps.",
+      "tiers": {
+        "Beginner": 500
+      }
     },
     {
       "id": "shingoki-8x8-medium",
@@ -2317,7 +2863,10 @@
       "group": "Shingoki",
       "sub": "Classic",
       "sub2": "8×8",
-      "blurb": "Arm-fit bounds, turn-reach exclusions, and basic Inside/Outside shading."
+      "blurb": "Arm-fit bounds, turn-reach exclusions, and basic Inside/Outside shading.",
+      "tiers": {
+        "Medium": 500
+      }
     },
     {
       "id": "shingoki-8x8-hard",
@@ -2328,7 +2877,10 @@
       "group": "Shingoki",
       "sub": "Classic",
       "sub2": "8×8",
-      "blurb": "Diamond shading, loop topology, and short single-thread lookahead."
+      "blurb": "Diamond shading, loop topology, and short single-thread lookahead.",
+      "tiers": {
+        "Hard": 500
+      }
     },
     {
       "id": "shingoki-8x8-expert",
@@ -2339,7 +2891,10 @@
       "group": "Shingoki",
       "sub": "Classic",
       "sub2": "8×8",
-      "blurb": "Deep lookahead chains on pure Shingoki grids."
+      "blurb": "Deep lookahead chains on pure Shingoki grids.",
+      "tiers": {
+        "Expert": 500
+      }
     },
     {
       "id": "shingoki-10x10-beginner",
@@ -2350,7 +2905,10 @@
       "group": "Shingoki",
       "sub": "Classic",
       "sub2": "10×10",
-      "blurb": "Warm-up Shingoki boards using straight/turn axis forces and direct arm-sum caps."
+      "blurb": "Warm-up Shingoki boards using straight/turn axis forces and direct arm-sum caps.",
+      "tiers": {
+        "Beginner": 500
+      }
     },
     {
       "id": "shingoki-10x10-medium",
@@ -2361,7 +2919,10 @@
       "group": "Shingoki",
       "sub": "Classic",
       "sub2": "10×10",
-      "blurb": "Arm-fit bounds, turn-reach exclusions, and basic Inside/Outside shading."
+      "blurb": "Arm-fit bounds, turn-reach exclusions, and basic Inside/Outside shading.",
+      "tiers": {
+        "Medium": 500
+      }
     },
     {
       "id": "shingoki-10x10-hard",
@@ -2372,7 +2933,10 @@
       "group": "Shingoki",
       "sub": "Classic",
       "sub2": "10×10",
-      "blurb": "Diamond shading, loop topology, and short single-thread lookahead."
+      "blurb": "Diamond shading, loop topology, and short single-thread lookahead.",
+      "tiers": {
+        "Hard": 500
+      }
     },
     {
       "id": "shingoki-10x10-expert",
@@ -2383,7 +2947,10 @@
       "group": "Shingoki",
       "sub": "Classic",
       "sub2": "10×10",
-      "blurb": "Deep lookahead chains on pure Shingoki grids."
+      "blurb": "Deep lookahead chains on pure Shingoki grids.",
+      "tiers": {
+        "Expert": 500
+      }
     },
     {
       "id": "shingoki-12x12-beginner",
@@ -2394,7 +2961,10 @@
       "group": "Shingoki",
       "sub": "Classic",
       "sub2": "12×12",
-      "blurb": "Warm-up Shingoki boards using straight/turn axis forces and direct arm-sum caps."
+      "blurb": "Warm-up Shingoki boards using straight/turn axis forces and direct arm-sum caps.",
+      "tiers": {
+        "Beginner": 500
+      }
     },
     {
       "id": "shingoki-12x12-medium",
@@ -2405,7 +2975,10 @@
       "group": "Shingoki",
       "sub": "Classic",
       "sub2": "12×12",
-      "blurb": "Arm-fit bounds, turn-reach exclusions, and basic Inside/Outside shading."
+      "blurb": "Arm-fit bounds, turn-reach exclusions, and basic Inside/Outside shading.",
+      "tiers": {
+        "Medium": 500
+      }
     },
     {
       "id": "shingoki-12x12-hard",
@@ -2416,7 +2989,10 @@
       "group": "Shingoki",
       "sub": "Classic",
       "sub2": "12×12",
-      "blurb": "Diamond shading, loop topology, and short single-thread lookahead."
+      "blurb": "Diamond shading, loop topology, and short single-thread lookahead.",
+      "tiers": {
+        "Hard": 500
+      }
     },
     {
       "id": "shingoki-12x12-expert",
@@ -2427,7 +3003,10 @@
       "group": "Shingoki",
       "sub": "Classic",
       "sub2": "12×12",
-      "blurb": "Deep lookahead chains on pure Shingoki grids."
+      "blurb": "Deep lookahead chains on pure Shingoki grids.",
+      "tiers": {
+        "Expert": 500
+      }
     },
     {
       "id": "shingoki-10x16-beginner",
@@ -2438,7 +3017,10 @@
       "group": "Shingoki",
       "sub": "Classic",
       "sub2": "10×16",
-      "blurb": "Warm-up Shingoki boards using straight/turn axis forces and direct arm-sum caps."
+      "blurb": "Warm-up Shingoki boards using straight/turn axis forces and direct arm-sum caps.",
+      "tiers": {
+        "Beginner": 500
+      }
     },
     {
       "id": "shingoki-10x16-medium",
@@ -2449,7 +3031,10 @@
       "group": "Shingoki",
       "sub": "Classic",
       "sub2": "10×16",
-      "blurb": "Arm-fit bounds, turn-reach exclusions, and basic Inside/Outside shading."
+      "blurb": "Arm-fit bounds, turn-reach exclusions, and basic Inside/Outside shading.",
+      "tiers": {
+        "Medium": 500
+      }
     },
     {
       "id": "shingoki-10x16-hard",
@@ -2460,7 +3045,10 @@
       "group": "Shingoki",
       "sub": "Classic",
       "sub2": "10×16",
-      "blurb": "Diamond shading, loop topology, and short single-thread lookahead."
+      "blurb": "Diamond shading, loop topology, and short single-thread lookahead.",
+      "tiers": {
+        "Hard": 500
+      }
     },
     {
       "id": "shingoki-10x16-expert",
@@ -2471,7 +3059,10 @@
       "group": "Shingoki",
       "sub": "Classic",
       "sub2": "10×16",
-      "blurb": "Deep lookahead chains on pure Shingoki grids."
+      "blurb": "Deep lookahead chains on pure Shingoki grids.",
+      "tiers": {
+        "Expert": 500
+      }
     },
     {
       "id": "shingoki-white-8x8",
@@ -2481,7 +3072,13 @@
       "count": 510,
       "group": "Shingoki",
       "sub": "Bonus",
-      "blurb": "500 all-white Shingoki puzzles across Beginner through Expert (every diamond goes straight through with exact segment length), plus oversized 12×12 bonus finales."
+      "blurb": "500 all-white Shingoki puzzles across Beginner through Expert (every diamond goes straight through with exact segment length), plus oversized 12×12 bonus finales.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 202,
+        "Hard": 202,
+        "Expert": 56
+      }
     },
     {
       "id": "shingoki-black-8x8",
@@ -2491,7 +3088,13 @@
       "count": 510,
       "group": "Shingoki",
       "sub": "Bonus",
-      "blurb": "500 all-black Shingoki puzzles across Beginner through Expert (every diamond turns 90° with arm-length sum), plus oversized 12×12 bonus finales."
+      "blurb": "500 all-black Shingoki puzzles across Beginner through Expert (every diamond turns 90° with arm-length sum), plus oversized 12×12 bonus finales.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 201,
+        "Expert": 59
+      }
     },
     {
       "id": "shingoki-gray-8x8",
@@ -2501,7 +3104,13 @@
       "count": 24,
       "group": "Shingoki",
       "sub": "Bonus",
-      "blurb": "24 Shingoki puzzles mixing white, dark, and mystery gray diamonds (Beginner through Expert) — gray diamonds may go straight or turn 90°."
+      "blurb": "24 Shingoki puzzles mixing white, dark, and mystery gray diamonds (Beginner through Expert) — gray diamonds may go straight or turn 90°.",
+      "tiers": {
+        "Beginner": 4,
+        "Medium": 8,
+        "Hard": 8,
+        "Expert": 4
+      }
     },
     {
       "id": "shingoki-allgray-8x8",
@@ -2511,7 +3120,13 @@
       "count": 24,
       "group": "Shingoki",
       "sub": "Bonus",
-      "blurb": "24 all-gray Shingoki puzzles across Beginner through Expert — every diamond may go straight or turn 90°, with its number giving the sum of both arms."
+      "blurb": "24 all-gray Shingoki puzzles across Beginner through Expert — every diamond may go straight or turn 90°, with its number giving the sum of both arms.",
+      "tiers": {
+        "Beginner": 4,
+        "Medium": 8,
+        "Hard": 8,
+        "Expert": 4
+      }
     },
     {
       "id": "balance-8x8-beginner",
@@ -2522,7 +3137,10 @@
       "group": "Balance Loop",
       "sub": "Classic",
       "sub2": "8×8",
-      "blurb": "Warm-up Balance Loop boards using equal-arm halves and direct unequal-arm caps."
+      "blurb": "Warm-up Balance Loop boards using equal-arm halves and direct unequal-arm caps.",
+      "tiers": {
+        "Beginner": 500
+      }
     },
     {
       "id": "balance-8x8-medium",
@@ -2533,7 +3151,10 @@
       "group": "Balance Loop",
       "sub": "Classic",
       "sub2": "8×8",
-      "blurb": "Arm-partner bounds, unnumbered reach inequalities, and basic Inside/Outside shading."
+      "blurb": "Arm-partner bounds, unnumbered reach inequalities, and basic Inside/Outside shading.",
+      "tiers": {
+        "Medium": 500
+      }
     },
     {
       "id": "balance-8x8-hard",
@@ -2544,7 +3165,10 @@
       "group": "Balance Loop",
       "sub": "Classic",
       "sub2": "8×8",
-      "blurb": "Loop topology, crossing parity, and short single-thread lookahead."
+      "blurb": "Loop topology, crossing parity, and short single-thread lookahead.",
+      "tiers": {
+        "Hard": 500
+      }
     },
     {
       "id": "balance-8x8-expert",
@@ -2555,7 +3179,10 @@
       "group": "Balance Loop",
       "sub": "Classic",
       "sub2": "8×8",
-      "blurb": "Deep lookahead chains on pure Balance Loop grids."
+      "blurb": "Deep lookahead chains on pure Balance Loop grids.",
+      "tiers": {
+        "Expert": 500
+      }
     },
     {
       "id": "balance-10x10-beginner",
@@ -2566,7 +3193,10 @@
       "group": "Balance Loop",
       "sub": "Classic",
       "sub2": "10×10",
-      "blurb": "Warm-up Balance Loop boards using equal-arm halves and direct unequal-arm caps."
+      "blurb": "Warm-up Balance Loop boards using equal-arm halves and direct unequal-arm caps.",
+      "tiers": {
+        "Beginner": 500
+      }
     },
     {
       "id": "balance-10x10-medium",
@@ -2577,7 +3207,10 @@
       "group": "Balance Loop",
       "sub": "Classic",
       "sub2": "10×10",
-      "blurb": "Arm-partner bounds, unnumbered reach inequalities, and basic Inside/Outside shading."
+      "blurb": "Arm-partner bounds, unnumbered reach inequalities, and basic Inside/Outside shading.",
+      "tiers": {
+        "Medium": 500
+      }
     },
     {
       "id": "balance-10x10-hard",
@@ -2588,7 +3221,10 @@
       "group": "Balance Loop",
       "sub": "Classic",
       "sub2": "10×10",
-      "blurb": "Loop topology, crossing parity, and short single-thread lookahead."
+      "blurb": "Loop topology, crossing parity, and short single-thread lookahead.",
+      "tiers": {
+        "Hard": 500
+      }
     },
     {
       "id": "balance-10x10-expert",
@@ -2599,7 +3235,10 @@
       "group": "Balance Loop",
       "sub": "Classic",
       "sub2": "10×10",
-      "blurb": "Deep lookahead chains on pure Balance Loop grids."
+      "blurb": "Deep lookahead chains on pure Balance Loop grids.",
+      "tiers": {
+        "Expert": 500
+      }
     },
     {
       "id": "balance-12x12-beginner",
@@ -2610,7 +3249,10 @@
       "group": "Balance Loop",
       "sub": "Classic",
       "sub2": "12×12",
-      "blurb": "Warm-up Balance Loop boards using equal-arm halves and direct unequal-arm caps."
+      "blurb": "Warm-up Balance Loop boards using equal-arm halves and direct unequal-arm caps.",
+      "tiers": {
+        "Beginner": 500
+      }
     },
     {
       "id": "balance-12x12-medium",
@@ -2621,7 +3263,10 @@
       "group": "Balance Loop",
       "sub": "Classic",
       "sub2": "12×12",
-      "blurb": "Arm-partner bounds, unnumbered reach inequalities, and basic Inside/Outside shading."
+      "blurb": "Arm-partner bounds, unnumbered reach inequalities, and basic Inside/Outside shading.",
+      "tiers": {
+        "Medium": 500
+      }
     },
     {
       "id": "balance-12x12-hard",
@@ -2632,7 +3277,10 @@
       "group": "Balance Loop",
       "sub": "Classic",
       "sub2": "12×12",
-      "blurb": "Loop topology, crossing parity, and short single-thread lookahead."
+      "blurb": "Loop topology, crossing parity, and short single-thread lookahead.",
+      "tiers": {
+        "Hard": 500
+      }
     },
     {
       "id": "balance-12x12-expert",
@@ -2643,7 +3291,10 @@
       "group": "Balance Loop",
       "sub": "Classic",
       "sub2": "12×12",
-      "blurb": "Deep lookahead chains on pure Balance Loop grids."
+      "blurb": "Deep lookahead chains on pure Balance Loop grids.",
+      "tiers": {
+        "Expert": 500
+      }
     },
     {
       "id": "balance-10x16-beginner",
@@ -2654,7 +3305,10 @@
       "group": "Balance Loop",
       "sub": "Classic",
       "sub2": "10×16",
-      "blurb": "Warm-up Balance Loop boards using equal-arm halves and direct unequal-arm caps."
+      "blurb": "Warm-up Balance Loop boards using equal-arm halves and direct unequal-arm caps.",
+      "tiers": {
+        "Beginner": 500
+      }
     },
     {
       "id": "balance-10x16-medium",
@@ -2665,7 +3319,10 @@
       "group": "Balance Loop",
       "sub": "Classic",
       "sub2": "10×16",
-      "blurb": "Arm-partner bounds, unnumbered reach inequalities, and basic Inside/Outside shading."
+      "blurb": "Arm-partner bounds, unnumbered reach inequalities, and basic Inside/Outside shading.",
+      "tiers": {
+        "Medium": 500
+      }
     },
     {
       "id": "balance-10x16-hard",
@@ -2676,7 +3333,10 @@
       "group": "Balance Loop",
       "sub": "Classic",
       "sub2": "10×16",
-      "blurb": "Loop topology, crossing parity, and short single-thread lookahead."
+      "blurb": "Loop topology, crossing parity, and short single-thread lookahead.",
+      "tiers": {
+        "Hard": 500
+      }
     },
     {
       "id": "balance-10x16-expert",
@@ -2687,7 +3347,10 @@
       "group": "Balance Loop",
       "sub": "Classic",
       "sub2": "10×16",
-      "blurb": "Deep lookahead chains on pure Balance Loop grids."
+      "blurb": "Deep lookahead chains on pure Balance Loop grids.",
+      "tiers": {
+        "Expert": 500
+      }
     },
     {
       "id": "balance-unnumbered-8x8",
@@ -2697,7 +3360,11 @@
       "count": 24,
       "group": "Balance Loop",
       "sub": "Bonus",
-      "blurb": "24 unnumbered Balance Loop puzzles (Hard through Expert+) — pure equal vs. unequal arm hexagons with no numbers at all."
+      "blurb": "24 unnumbered Balance Loop puzzles (Hard through Expert+) — pure equal vs. unequal arm hexagons with no numbers at all.",
+      "tiers": {
+        "Hard": 8,
+        "Expert": 16
+      }
     },
     {
       "id": "balance-white-8x8",
@@ -2707,7 +3374,13 @@
       "count": 24,
       "group": "Balance Loop",
       "sub": "Bonus",
-      "blurb": "24 all-white Balance Loop puzzles across Beginner through Expert — every hexagon has equal straight arms."
+      "blurb": "24 all-white Balance Loop puzzles across Beginner through Expert — every hexagon has equal straight arms.",
+      "tiers": {
+        "Beginner": 4,
+        "Medium": 8,
+        "Hard": 8,
+        "Expert": 4
+      }
     },
     {
       "id": "balance-black-8x8",
@@ -2717,7 +3390,13 @@
       "count": 24,
       "group": "Balance Loop",
       "sub": "Bonus",
-      "blurb": "24 all-black Balance Loop puzzles across Beginner through Expert — every hexagon has unequal straight arms."
+      "blurb": "24 all-black Balance Loop puzzles across Beginner through Expert — every hexagon has unequal straight arms.",
+      "tiers": {
+        "Beginner": 4,
+        "Medium": 8,
+        "Hard": 8,
+        "Expert": 4
+      }
     },
     {
       "id": "hybrid-masyu-simple",
@@ -2735,25 +3414,13 @@
           "Hybrids",
           "Masyu"
         ]
-      ]
-    },
-    {
-      "id": "hybrid-gray-simple",
-      "name": "Gray dots + Simple Loop",
-      "label": "🔘🔁 Gray dots (8×8)",
-      "file": "data/hybrid-gray-simple.csv",
-      "count": 500,
-      "group": "Masyu",
-      "sub": "Hybrids",
-      "blurb": "Mystery gray circles on a Simple Loop visiting every dot — deduce white vs. black as you go.",
-      "sub2": "Simple Loop",
-      "alsoIn": [
-        [
-          "Simple Loop",
-          "Hybrids",
-          "Masyu"
-        ]
-      ]
+      ],
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "hybrid-slither-masyu",
@@ -2771,25 +3438,13 @@
           "Hybrids",
           "Slitherlink"
         ]
-      ]
-    },
-    {
-      "id": "hybrid-slither-gray",
-      "name": "Slitherlink + Gray dots",
-      "label": "🔢🔘 Gray dots (8×8)",
-      "file": "data/hybrid-slither-gray.csv",
-      "count": 500,
-      "group": "Slitherlink",
-      "sub": "Hybrids",
-      "blurb": "Slitherlink numbers paired with mystery gray circles — deduce white vs. black as you go.",
-      "sub2": "Masyu",
-      "alsoIn": [
-        [
-          "Masyu",
-          "Hybrids",
-          "Slitherlink"
-        ]
-      ]
+      ],
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "hybrid-slither-simple",
@@ -2807,43 +3462,13 @@
           "Hybrids",
           "Slitherlink"
         ]
-      ]
-    },
-    {
-      "id": "hybrid-slither2-simple",
-      "name": "All 2s + Simple Loop",
-      "label": "2️⃣🔁 All 2s (6×7)",
-      "file": "data/hybrid-slither2-simple.csv",
-      "count": 500,
-      "group": "Slitherlink",
-      "sub": "Hybrids",
-      "blurb": "Every clue is a 2 on a Simple Loop that visits every single dot.",
-      "sub2": "Simple Loop",
-      "alsoIn": [
-        [
-          "Simple Loop",
-          "Hybrids",
-          "Slitherlink"
-        ]
-      ]
-    },
-    {
-      "id": "hybrid-slither3-simple",
-      "name": "All 3s + Simple Loop",
-      "label": "3️⃣🔁 All 3s (8×8)",
-      "file": "data/hybrid-slither3-simple.csv",
-      "count": 500,
-      "group": "Slitherlink",
-      "sub": "Hybrids",
-      "blurb": "Every numbered square is a 3 on a Simple Loop — verified to require visiting every dot.",
-      "sub2": "Simple Loop",
-      "alsoIn": [
-        [
-          "Simple Loop",
-          "Hybrids",
-          "Slitherlink"
-        ]
-      ]
+      ],
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "hybrid-midloop-masyu",
@@ -2861,25 +3486,13 @@
           "Hybrids",
           "Mid-loop"
         ]
-      ]
-    },
-    {
-      "id": "hybrid-midloop-gray",
-      "name": "Mid-loop + Gray dots",
-      "label": "🎯🔘 Gray dots (8×8)",
-      "file": "data/hybrid-midloop-gray.csv",
-      "count": 500,
-      "group": "Mid-loop",
-      "sub": "Hybrids",
-      "blurb": "Teal midpoint dots paired with mystery gray circles — deduce white vs. black as you go.",
-      "sub2": "Masyu",
-      "alsoIn": [
-        [
-          "Masyu",
-          "Hybrids",
-          "Mid-loop"
-        ]
-      ]
+      ],
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 201,
+        "Expert": 49
+      }
     },
     {
       "id": "hybrid-midloop-slither",
@@ -2897,25 +3510,13 @@
           "Hybrids",
           "Mid-loop"
         ]
-      ]
-    },
-    {
-      "id": "hybrid-midloop-slither2",
-      "name": "Mid-loop + All 2s",
-      "label": "🎯2️⃣ All 2s (8×8)",
-      "file": "data/hybrid-midloop-slither2.csv",
-      "count": 500,
-      "group": "Mid-loop",
-      "sub": "Hybrids",
-      "blurb": "Teal midpoint dots paired with all-2s Slitherlink squares — every puzzle requires both.",
-      "sub2": "Slitherlink",
-      "alsoIn": [
-        [
-          "Slitherlink",
-          "Hybrids",
-          "Mid-loop"
-        ]
-      ]
+      ],
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "hybrid-midloop-simple",
@@ -2933,7 +3534,13 @@
           "Hybrids",
           "Mid-loop"
         ]
-      ]
+      ],
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "hybrid-castle-masyu",
@@ -2951,25 +3558,13 @@
           "Hybrids",
           "Castle Wall"
         ]
-      ]
-    },
-    {
-      "id": "hybrid-castle-gray",
-      "name": "Castle Wall + Gray dots",
-      "label": "🏰🔘 All-gray (8×8)",
-      "file": "data/hybrid-castle-gray.csv",
-      "count": 500,
-      "group": "Castle Wall",
-      "sub": "Hybrids",
-      "blurb": "All-gray Castle Wall arrows paired with all-gray mystery Masyu circles — every wall and circle keeps its color secret.",
-      "sub2": "Masyu",
-      "alsoIn": [
-        [
-          "Masyu",
-          "Hybrids",
-          "Castle Wall"
-        ]
-      ]
+      ],
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "hybrid-castle-slither",
@@ -2987,7 +3582,13 @@
           "Hybrids",
           "Castle Wall"
         ]
-      ]
+      ],
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "hybrid-castle-midloop",
@@ -3005,7 +3606,13 @@
           "Hybrids",
           "Castle Wall"
         ]
-      ]
+      ],
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "hybrid-castle-simple",
@@ -3023,7 +3630,13 @@
           "Hybrids",
           "Castle Wall"
         ]
-      ]
+      ],
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "hybrid-corral-masyu",
@@ -3041,25 +3654,13 @@
           "Hybrids",
           "Corral"
         ]
-      ]
-    },
-    {
-      "id": "hybrid-corral-gray",
-      "name": "Corral + Gray dots",
-      "label": "🐄🔘 All-gray (8×8)",
-      "file": "data/hybrid-corral-gray.csv",
-      "count": 500,
-      "group": "Corral",
-      "sub": "Hybrids",
-      "blurb": "All-gray Corral sightline numbers paired with all-gray Masyu circles — deduce every side and color.",
-      "sub2": "Masyu",
-      "alsoIn": [
-        [
-          "Masyu",
-          "Hybrids",
-          "Corral"
-        ]
-      ]
+      ],
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "hybrid-corral-slither",
@@ -3077,7 +3678,13 @@
           "Hybrids",
           "Corral"
         ]
-      ]
+      ],
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "hybrid-corral-midloop",
@@ -3095,7 +3702,13 @@
           "Hybrids",
           "Corral"
         ]
-      ]
+      ],
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "hybrid-corral-castle",
@@ -3113,25 +3726,13 @@
           "Hybrids",
           "Corral"
         ]
-      ]
-    },
-    {
-      "id": "hybrid-castle-gray-corral",
-      "name": "Gray Castle + Gray Corral",
-      "label": "🏰🐄 All-gray (8×8)",
-      "file": "data/hybrid-castle-gray-corral.csv",
-      "count": 500,
-      "group": "Corral",
-      "sub": "Hybrids",
-      "blurb": "All-gray Castle Wall arrows paired with all-gray Corral numbers — every tile and clue keeps its side secret.",
-      "sub2": "Castle Wall",
-      "alsoIn": [
-        [
-          "Castle Wall",
-          "Hybrids",
-          "Corral"
-        ]
-      ]
+      ],
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "hybrid-corral-simple",
@@ -3149,25 +3750,13 @@
           "Hybrids",
           "Corral"
         ]
-      ]
-    },
-    {
-      "id": "hybrid-corral-gray-simple",
-      "name": "Gray Corral + Simple Loop",
-      "label": "🐄🔁 All-gray (8×8)",
-      "file": "data/hybrid-corral-gray-simple.csv",
-      "count": 500,
-      "group": "Corral",
-      "sub": "Hybrids",
-      "blurb": "All-gray Corral sightline numbers on a Simple Loop visiting every dot — deduce every clue’s side.",
-      "sub2": "Simple Loop",
-      "alsoIn": [
-        [
-          "Simple Loop",
-          "Hybrids",
-          "Corral"
-        ]
-      ]
+      ],
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "hybrid-geradeweg-masyu",
@@ -3185,7 +3774,13 @@
           "Geradeweg"
         ]
       ],
-      "blurb": "Geradeweg straight-length squares paired with Masyu circles — every puzzle requires both."
+      "blurb": "Geradeweg straight-length squares paired with Masyu circles — every puzzle requires both.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "hybrid-geradeweg-slither",
@@ -3203,7 +3798,13 @@
           "Geradeweg"
         ]
       ],
-      "blurb": "Geradeweg straight-length squares paired with numbered Slitherlink cells — every puzzle requires both."
+      "blurb": "Geradeweg straight-length squares paired with numbered Slitherlink cells — every puzzle requires both.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "hybrid-geradeweg-midloop",
@@ -3221,7 +3822,13 @@
           "Geradeweg"
         ]
       ],
-      "blurb": "Geradeweg straight-length squares paired with teal Mid-loop midpoint dots — every puzzle requires both."
+      "blurb": "Geradeweg straight-length squares paired with teal Mid-loop midpoint dots — every puzzle requires both.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "hybrid-geradeweg-castle",
@@ -3239,7 +3846,13 @@
           "Geradeweg"
         ]
       ],
-      "blurb": "Geradeweg straight-length squares paired with Castle Wall blocks and arrows — every puzzle requires both."
+      "blurb": "Geradeweg straight-length squares paired with Castle Wall blocks and arrows — every puzzle requires both.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "hybrid-geradeweg-corral",
@@ -3257,7 +3870,13 @@
           "Geradeweg"
         ]
       ],
-      "blurb": "Geradeweg straight-length squares paired with Corral sightline numbers — every puzzle requires both."
+      "blurb": "Geradeweg straight-length squares paired with Corral sightline numbers — every puzzle requires both.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "hybrid-geradeweg-simple",
@@ -3275,7 +3894,13 @@
           "Geradeweg"
         ]
       ],
-      "blurb": "Geradeweg straight-length squares on a Simple Loop that visits every single dot."
+      "blurb": "Geradeweg straight-length squares on a Simple Loop that visits every single dot.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "hybrid-shingoki-masyu",
@@ -3293,7 +3918,13 @@
           "Shingoki"
         ]
       ],
-      "blurb": "Shingoki straight/turn diamonds paired with Masyu circles — every puzzle requires both."
+      "blurb": "Shingoki straight/turn diamonds paired with Masyu circles — every puzzle requires both.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "hybrid-shingoki-slither",
@@ -3311,7 +3942,13 @@
           "Shingoki"
         ]
       ],
-      "blurb": "Shingoki straight/turn diamonds paired with numbered Slitherlink cells — every puzzle requires both."
+      "blurb": "Shingoki straight/turn diamonds paired with numbered Slitherlink cells — every puzzle requires both.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "hybrid-shingoki-midloop",
@@ -3329,7 +3966,13 @@
           "Shingoki"
         ]
       ],
-      "blurb": "Shingoki straight/turn diamonds paired with teal Mid-loop midpoint dots — every puzzle requires both."
+      "blurb": "Shingoki straight/turn diamonds paired with teal Mid-loop midpoint dots — every puzzle requires both.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "hybrid-shingoki-castle",
@@ -3347,7 +3990,13 @@
           "Shingoki"
         ]
       ],
-      "blurb": "Shingoki straight/turn diamonds paired with Castle Wall blocks and arrows — every puzzle requires both."
+      "blurb": "Shingoki straight/turn diamonds paired with Castle Wall blocks and arrows — every puzzle requires both.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "hybrid-shingoki-corral",
@@ -3365,7 +4014,13 @@
           "Shingoki"
         ]
       ],
-      "blurb": "Shingoki straight/turn diamonds paired with Corral sightline numbers — every puzzle requires both."
+      "blurb": "Shingoki straight/turn diamonds paired with Corral sightline numbers — every puzzle requires both.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "hybrid-shingoki-simple",
@@ -3383,7 +4038,13 @@
           "Shingoki"
         ]
       ],
-      "blurb": "Shingoki straight/turn diamonds on a Simple Loop that visits every single dot."
+      "blurb": "Shingoki straight/turn diamonds on a Simple Loop that visits every single dot.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "hybrid-geradeweg-shingoki",
@@ -3401,7 +4062,13 @@
           "Geradeweg"
         ]
       ],
-      "blurb": "Geradeweg straight-length squares paired with Shingoki arm-sum diamonds — every puzzle requires both."
+      "blurb": "Geradeweg straight-length squares paired with Shingoki arm-sum diamonds — every puzzle requires both.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "hybrid-balance-masyu",
@@ -3419,7 +4086,13 @@
           "Balance Loop"
         ]
       ],
-      "blurb": "Balance Loop equal/unequal-arm hexagons paired with Masyu circles — every puzzle requires both."
+      "blurb": "Balance Loop equal/unequal-arm hexagons paired with Masyu circles — every puzzle requires both.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "hybrid-balance-slither",
@@ -3437,7 +4110,13 @@
           "Balance Loop"
         ]
       ],
-      "blurb": "Balance Loop hexagons paired with numbered Slitherlink cells — every puzzle requires both."
+      "blurb": "Balance Loop hexagons paired with numbered Slitherlink cells — every puzzle requires both.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "hybrid-balance-midloop",
@@ -3455,7 +4134,13 @@
           "Balance Loop"
         ]
       ],
-      "blurb": "Balance Loop hexagons paired with teal Mid-loop midpoint dots — every puzzle requires both."
+      "blurb": "Balance Loop hexagons paired with teal Mid-loop midpoint dots — every puzzle requires both.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "hybrid-balance-castle",
@@ -3473,7 +4158,13 @@
           "Balance Loop"
         ]
       ],
-      "blurb": "Balance Loop hexagons paired with Castle Wall blocks and arrows — every puzzle requires both."
+      "blurb": "Balance Loop hexagons paired with Castle Wall blocks and arrows — every puzzle requires both.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "hybrid-balance-corral",
@@ -3491,7 +4182,13 @@
           "Balance Loop"
         ]
       ],
-      "blurb": "Balance Loop hexagons paired with Corral sightline numbers — every puzzle requires both."
+      "blurb": "Balance Loop hexagons paired with Corral sightline numbers — every puzzle requires both.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "hybrid-balance-simple",
@@ -3509,7 +4206,13 @@
           "Balance Loop"
         ]
       ],
-      "blurb": "Balance Loop hexagons on a Simple Loop that visits every single dot."
+      "blurb": "Balance Loop hexagons on a Simple Loop that visits every single dot.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "hybrid-geradeweg-balance",
@@ -3527,7 +4230,13 @@
           "Geradeweg"
         ]
       ],
-      "blurb": "Geradeweg straight-length squares paired with Balance Loop hexagons — every puzzle requires both."
+      "blurb": "Geradeweg straight-length squares paired with Balance Loop hexagons — every puzzle requires both.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "hybrid-shingoki-balance",
@@ -3545,7 +4254,13 @@
           "Shingoki"
         ]
       ],
-      "blurb": "Shingoki straight/turn diamonds paired with Balance Loop hexagons — every puzzle requires both."
+      "blurb": "Shingoki straight/turn diamonds paired with Balance Loop hexagons — every puzzle requires both.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "entryexit-intro",
@@ -3555,7 +4270,10 @@
       "count": 100,
       "group": "Labs",
       "sub": "Entry-Exit",
-      "blurb": "Small 6×6 and 6×7 Beginner Entry-Exit warm-ups, easiest first."
+      "blurb": "Small 6×6 and 6×7 Beginner Entry-Exit warm-ups, easiest first.",
+      "tiers": {
+        "Beginner": 100
+      }
     },
     {
       "id": "entryexit-8x8",
@@ -3565,7 +4283,13 @@
       "count": 510,
       "group": "Labs",
       "sub": "Entry-Exit",
-      "blurb": "500 Entry-Exit puzzles across all four difficulties (Beginner through Expert), plus oversized 10×12 bonus finales."
+      "blurb": "500 Entry-Exit puzzles across all four difficulties (Beginner through Expert), plus oversized 10×12 bonus finales.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 209,
+        "Hard": 201,
+        "Expert": 50
+      }
     },
     {
       "id": "doubleback-intro",
@@ -3575,7 +4299,10 @@
       "count": 100,
       "group": "Labs",
       "sub": "Double Back",
-      "blurb": "Small 6×6 and 6×7 Beginner Double Back warm-ups, easiest first."
+      "blurb": "Small 6×6 and 6×7 Beginner Double Back warm-ups, easiest first.",
+      "tiers": {
+        "Beginner": 100
+      }
     },
     {
       "id": "doubleback-8x8",
@@ -3585,7 +4312,13 @@
       "count": 511,
       "group": "Labs",
       "sub": "Double Back",
-      "blurb": "500 Double Back puzzles across all four difficulties (Beginner through Expert), plus Expert+ and oversized 10×12 bonus finales."
+      "blurb": "500 Double Back puzzles across all four difficulties (Beginner through Expert), plus Expert+ and oversized 10×12 bonus finales.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 202,
+        "Expert": 59
+      }
     },
     {
       "id": "detour-intro",
@@ -3595,7 +4328,10 @@
       "count": 100,
       "group": "Labs",
       "sub": "Detour",
-      "blurb": "Small 6×6 and 6×7 Beginner Detour warm-ups, easiest first."
+      "blurb": "Small 6×6 and 6×7 Beginner Detour warm-ups, easiest first.",
+      "tiers": {
+        "Beginner": 100
+      }
     },
     {
       "id": "detour-8x8",
@@ -3605,7 +4341,13 @@
       "count": 520,
       "group": "Labs",
       "sub": "Detour",
-      "blurb": "500 Detour puzzles across all four difficulties (Beginner through Expert), plus Expert+ and oversized 12×12 bonus finales."
+      "blurb": "500 Detour puzzles across all four difficulties (Beginner through Expert), plus Expert+ and oversized 12×12 bonus finales.",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 70
+      }
     },
     {
       "id": "uchisoto-intro",
@@ -3615,7 +4357,10 @@
       "count": 100,
       "group": "Labs",
       "sub": "Uchisoto",
-      "blurb": "Small 6×6 and 6×7 Beginner Uchisoto warm-ups (created by Naoki Inaba), easiest first."
+      "blurb": "Small 6×6 and 6×7 Beginner Uchisoto warm-ups (created by Naoki Inaba), easiest first.",
+      "tiers": {
+        "Beginner": 100
+      }
     },
     {
       "id": "simple-uchisoto-8x8",
@@ -3625,7 +4370,13 @@
       "count": 500,
       "group": "Labs",
       "blurb": "500 Uchisoto puzzles (created by Naoki Inaba) across Beginner through Expert — visit every dot while keeping every IN room inside and every OUT room outside.",
-      "sub": "Uchisoto"
+      "sub": "Uchisoto",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      }
     },
     {
       "id": "intro-myopia",
@@ -3635,7 +4386,10 @@
       "count": 100,
       "group": "Labs",
       "blurb": "Small 6×6 and 7×7 Beginner Myopia warm-ups, easiest first.",
-      "sub": "Myopia"
+      "sub": "Myopia",
+      "tiers": {
+        "Beginner": 100
+      }
     },
     {
       "id": "myopia-8x8",
@@ -3645,7 +4399,13 @@
       "count": 510,
       "group": "Labs",
       "sub": "Myopia",
-      "blurb": "500 Myopia arrow puzzles across Beginner through Expert, plus oversized 12×12 bonus finales."
+      "blurb": "500 Myopia arrow puzzles across Beginner through Expert, plus oversized 12×12 bonus finales.",
+      "tiers": {
+        "Beginner": 52,
+        "Medium": 202,
+        "Hard": 203,
+        "Expert": 53
+      }
     },
     {
       "id": "myopia-ties-8x8",
@@ -3655,7 +4415,13 @@
       "count": 510,
       "group": "Labs",
       "sub": "Myopia",
-      "blurb": "500 Ties-only Myopia puzzles across Beginner through Expert (every square has 2, 3, or 4 tied arrows), plus oversized 12×12 bonus finales."
+      "blurb": "500 Ties-only Myopia puzzles across Beginner through Expert (every square has 2, 3, or 4 tied arrows), plus oversized 12×12 bonus finales.",
+      "tiers": {
+        "Beginner": 51,
+        "Medium": 201,
+        "Hard": 208,
+        "Expert": 50
+      }
     },
     {
       "id": "armory",
@@ -3664,7 +4430,13 @@
       "group": "Hidden",
       "file": "data/armory.csv",
       "count": 108,
-      "hidden": true
+      "hidden": true,
+      "tiers": {
+        "Beginner": 33,
+        "Medium": 46,
+        "Hard": 27,
+        "Expert": 2
+      }
     }
   ]
 }

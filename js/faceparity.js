@@ -839,6 +839,409 @@ export function findFaceShade(P, st, opts = null) {
   return findFaceParityCore(P, st, opts, { useClues: false, anchoredOnly: true });
 }
 
+/**
+ * Direct 1-hop anchored clue shading (`clueShade`):
+ * Deduces and shades individual unshaded squares directly from already-known `st.face` / board border via:
+ *   1. Straight-through diagonals (white Masyu circle, Mid-loop vertex dot, white Shingoki diamond, straight Detour dot)
+ *   2. 3-to-1 turning corners with 3 known corners (black Masyu circle, dark Shingoki diamond, Geradeweg 1, turning Detour dot)
+ *   3. Direct Slitherlink shading (`slither0`, `slitherCount`, anchored `slitherPair`)
+ * Prioritizes squares that immediately force an undecided edge, then squares touching an undecided edge and/or another clue.
+ */
+export function findClueShade(P, st, opts = null) {
+  if (!st.face) return [];
+  const { rows, cols, ed } = P;
+  const fr = rows - 1, fc = cols - 1;
+  if (fr <= 0 || fc <= 0) return [];
+  const fast = !!(opts && opts.fast);
+  syncAutoFace(P, st);
+
+  const F = fr * fc;
+  const EXT = F;
+  const faceExt = P.hasVoids ? P.faceExterior : null;
+  const faceRep = P.hasVoids ? P.faceRep : null;
+  const faceHoleId = P.hasVoids ? P.faceHoleId : null;
+  const holeList = P.hasVoids ? P.holeList : null;
+
+  const canonFace = (f) => {
+    if (f < 0 || f >= F) return EXT;
+    if (faceExt) return faceExt[f] ? EXT : faceRep[f];
+    return f;
+  };
+  const faceAt = (r, c) => (r >= 0 && r < fr && c >= 0 && c < fc ? canonFace(r * fc + c) : EXT);
+  const knownPar = (cf) => (cf === EXT ? 0 : (st.face[cf] === FACE_IN ? 1 : (st.face[cf] === FACE_OUT ? 0 : -1)));
+
+  const expandFaceSets = (targetPairs) => {
+    const sets = [];
+    const seen = new Set();
+    for (let i = 0; i < targetPairs.length; i++) {
+      const { f, par } = targetPairs[i];
+      const val = par === 1 ? FACE_IN : FACE_OUT;
+      const hid = faceHoleId ? faceHoleId[f] : -1;
+      if (hid >= 0) {
+        const grp = holeList[hid];
+        for (let j = 0; j < grp.length; j++) {
+          if (!seen.has(grp[j])) { seen.add(grp[j]); sets.push(['f', grp[j], val]); }
+        }
+      } else if (!seen.has(f)) {
+        seen.add(f);
+        sets.push(['f', f, val]);
+      }
+    }
+    return sets;
+  };
+
+  const vertexVariants = !fast ? VARIANTS_CANONICAL.filter((v) => v.hasVertexClueAt && v.active(P)) : null;
+  const hasOtherVertexClue = (v, srcCell) => {
+    if (v === srcCell) return false;
+    if (P.clue[v] !== 0) return true;
+    for (let i = 0; i < vertexVariants.length; i++) {
+      if (vertexVariants[i].hasVertexClueAt(P, v)) return true;
+    }
+    return false;
+  };
+  const hasFaceClue = (hf, srcFace) => (
+    hf !== srcFace && (
+      (P.hasSlither && P.slitherAt[hf] >= 0)
+      || (P.hasCorral && P.corralAt[hf] >= 0)
+    )
+  );
+  const scorePriority = (targetPairs, srcCell, srcFace) => {
+    let best = 3;
+    const { e } = st;
+    for (let ti = 0; ti < targetPairs.length; ti++) {
+      const cf = targetPairs[ti].f;
+      const hid = faceHoleId ? faceHoleId[cf] : -1;
+      const group = hid >= 0 ? holeList[hid] : [cf];
+      let immediate = false;
+      let unkEdge = false;
+      let otherClue = false;
+      for (let gi = 0; gi < group.length; gi++) {
+        const hf = group[gi];
+        const r = (hf / fc) | 0, c = hf % fc;
+        if (hasFaceClue(hf, srcFace)) otherClue = true;
+        const corners = [r * cols + c, r * cols + c + 1, (r + 1) * cols + c + 1, (r + 1) * cols + c];
+        for (let k = 0; k < 4 && !otherClue; k++) {
+          if (hasOtherVertexClue(corners[k], srcCell)) otherClue = true;
+        }
+        const bEdges = [
+          ed[(r * cols + c) * 4 + 1],
+          ed[(r * cols + c + 1) * 4 + 2],
+          ed[((r + 1) * cols + c) * 4 + 1],
+          ed[(r * cols + c) * 4 + 2],
+        ];
+        const bNbs = [faceAt(r - 1, c), faceAt(r, c + 1), faceAt(r + 1, c), faceAt(r, c - 1)];
+        for (let d = 0; d < 4; d++) {
+          const bx = bEdges[d];
+          const nb = bNbs[d];
+          if (nb !== EXT && nb !== srcFace && P.hasSlither && P.slitherAt[nb] >= 0) otherClue = true;
+          if (bx >= 0 && e[bx] === E_UNKNOWN) {
+            unkEdge = true;
+            if (knownPar(nb) !== -1) immediate = true;
+          }
+        }
+      }
+      const p = immediate ? 0 : (unkEdge && otherClue ? 1 : ((unkEdge || otherClue) ? 2 : 3));
+      if (p < best) best = p;
+      if (best === 0) break;
+    }
+    return best;
+  };
+
+  const byKey = fast ? null : new Map();
+  const fastOut = fast ? [] : null;
+
+  const emitCand = ({ targetPairs, steps, startPar, clues = [], slitherFaces = [], premiseFaces = [], srcCell = -1, srcFace = -1 }) => {
+    targetPairs.sort((a, b) => a.f - b.f);
+    const sets = expandFaceSets(targetPairs);
+    if (!sets.length) return false;
+    if (fast) {
+      fastOut.push({ sets, info: { faceOnly: true, anchored: true } });
+      return true;
+    }
+    const prio = scorePriority(targetPairs, srcCell, srcFace);
+    const key = sets.map(([, fi, fv]) => `${fi}:${fv}`).join(',');
+    const prev = byKey.get(key);
+    if (prev && prev._prio <= prio) return false;
+
+    const facesIn = [], facesOut = [], seenF = new Set();
+    const recordFace = (f, par) => {
+      if (f === EXT || seenF.has(f)) return;
+      seenF.add(f);
+      const hid = faceHoleId ? faceHoleId[f] : -1;
+      if (hid >= 0) {
+        const grp = holeList[hid];
+        for (let i = 0; i < grp.length; i++) {
+          seenF.add(grp[i]);
+          if (par === 1) facesIn.push(grp[i]); else facesOut.push(grp[i]);
+        }
+        return;
+      }
+      if (par === 1) facesIn.push(f); else facesOut.push(f);
+    };
+    for (let i = 0; i < premiseFaces.length; i++) {
+      const pf = premiseFaces[i];
+      const par = knownPar(pf);
+      if (par >= 0) recordFace(pf, par);
+    }
+
+    byKey.set(key, {
+      _prio: prio,
+      sets,
+      info: {
+        faceOnly: true,
+        targetFaces: targetPairs,
+        startPar,
+        edge: -1,
+        val: E_OFF,
+        fA: targetPairs[0].f,
+        fB: EXT,
+        EXT,
+        anchored: true,
+        parA: targetPairs[0].par,
+        parB: 0,
+        chains: [steps],
+        hops: 1,
+        clues,
+        slitherFaces,
+        facesIn,
+        facesOut,
+        shadeOnly: false,
+      },
+    });
+    return true;
+  };
+
+  // 1. Straight-through diagonals (white Masyu circle, Mid-loop vertex dot, white Shingoki, straight Detour)
+  const clue = st.clue || P.clue;
+  const whites = st.hasGray ? P.clueCells.filter((i) => clue[i] === WHITE) : P.whites;
+  const blacks = st.hasGray ? P.clueCells.filter((i) => clue[i] === BLACK) : P.blacks;
+  const variantStraight = [];
+  const variantTurn = [];
+  for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
+    const v = VARIANTS_CANONICAL[vi];
+    if (!v.vertexParity || !v.active(P)) continue;
+    const vp = v.vertexParity(P, st);
+    if (!vp) continue;
+    if (vp.straight) for (let i = 0; i < vp.straight.length; i++) variantStraight.push(vp.straight[i]);
+    if (vp.turn) for (let i = 0; i < vp.turn.length; i++) variantTurn.push(vp.turn[i]);
+  }
+
+  const checkStraight = (r, c, cell, reason) => {
+    const nw = faceAt(r - 1, c - 1), ne = faceAt(r - 1, c), sw = faceAt(r, c - 1), se = faceAt(r, c);
+    const pairs = [[nw, se], [ne, sw]];
+    for (let pi = 0; pi < 2; pi++) {
+      const a = pairs[pi][0], b = pairs[pi][1];
+      const pa = knownPar(a), pb = knownPar(b);
+      if (pa >= 0 && pb === -1 && b !== EXT) {
+        if (emitCand({
+          targetPairs: [{ f: b, par: pa ^ 1 }],
+          steps: [{ from: a, to: b, xor: 1, reason }],
+          startPar: pa,
+          clues: [cell],
+          premiseFaces: [a],
+          srcCell: cell,
+        }) && fast) return true;
+      } else if (pb >= 0 && pa === -1 && a !== EXT) {
+        if (emitCand({
+          targetPairs: [{ f: a, par: pb ^ 1 }],
+          steps: [{ from: b, to: a, xor: 1, reason }],
+          startPar: pb,
+          clues: [cell],
+          premiseFaces: [b],
+          srcCell: cell,
+        }) && fast) return true;
+      }
+    }
+    return false;
+  };
+
+  for (let i = 0; i < whites.length; i++) {
+    const cell = whites[i];
+    if (checkStraight((cell / cols) | 0, cell % cols, cell, { kind: 'whiteDiag', cell })) return fastOut;
+  }
+  for (let i = 0; i < variantStraight.length; i++) {
+    const vs = variantStraight[i];
+    if (checkStraight(vs.r, vs.c, vs.cell, vs.reason)) return fastOut;
+  }
+
+  // 2. 3-to-1 turning corners with 3 known corners (black Masyu, dark Shingoki, Geradeweg 1, turning Detour)
+  const checkTurn = (r, c, cell, kind) => {
+    const corners = [faceAt(r - 1, c - 1), faceAt(r - 1, c), faceAt(r, c), faceAt(r, c - 1)];
+    let unkIdx = -1, unkCnt = 0;
+    const pars = [0, 0, 0, 0];
+    for (let k = 0; k < 4; k++) {
+      const pk = knownPar(corners[k]);
+      pars[k] = pk;
+      if (pk === -1) { unkIdx = k; unkCnt++; }
+    }
+    if (unkCnt !== 1) return false;
+    const dst = corners[unkIdx];
+    if (dst === EXT) return false;
+    const oppIdx = (unkIdx + 2) & 3;
+    const uIdx = (unkIdx + 1) & 3;
+    const vIdx = (unkIdx + 3) & 3;
+    const opp = corners[oppIdx], u = corners[uIdx], v = corners[vIdx];
+    const parOpp = pars[oppIdx], parU = pars[uIdx], parV = pars[vIdx];
+    const dstPar = parOpp ^ parU ^ parV ^ 1;
+    const reason = { kind, cell, sameKnown: parU === parV, from: [u, v] };
+    return emitCand({
+      targetPairs: [{ f: dst, par: dstPar }],
+      steps: [{ from: opp, to: dst, xor: dstPar ^ parOpp, reason }],
+      startPar: parOpp,
+      clues: [cell],
+      premiseFaces: [opp, u, v],
+      srcCell: cell,
+    }) && fast;
+  };
+
+  for (let i = 0; i < blacks.length; i++) {
+    const cell = blacks[i];
+    if (checkTurn((cell / cols) | 0, cell % cols, cell, 'blackDiag')) return fastOut;
+  }
+  for (let i = 0; i < variantTurn.length; i++) {
+    const vt = variantTurn[i];
+    if (checkTurn(vt.r, vt.c, vt.cell, vt.kind)) return fastOut;
+  }
+
+  // 3. Direct Slitherlink shading: slither0, slitherCount, and anchored slitherPair
+  if (P.hasSlither) {
+    for (let k = 0; k < P.slither.length; k++) {
+      const sc = P.slither[k];
+      const { r, c, n } = sc;
+      const f = canonFace(sc.f);
+      const nbs = [faceAt(r - 1, c), faceAt(r, c + 1), faceAt(r + 1, c), faceAt(r, c - 1)];
+      const parF = knownPar(f);
+      const parN = [knownPar(nbs[0]), knownPar(nbs[1]), knownPar(nbs[2]), knownPar(nbs[3])];
+
+      if (n === 0) {
+        let src = parF >= 0 ? f : -1;
+        let srcPar = parF;
+        if (src < 0) {
+          for (let d = 0; d < 4; d++) {
+            if (parN[d] >= 0) { src = nbs[d]; srcPar = parN[d]; break; }
+          }
+        }
+        if (src < 0) continue;
+        const targets = [];
+        const seenT = new Set();
+        const tryAdd = (cf) => {
+          if (cf !== EXT && knownPar(cf) === -1 && !seenT.has(cf)) {
+            seenT.add(cf);
+            targets.push({ f: cf, par: srcPar });
+          }
+        };
+        tryAdd(f);
+        for (let d = 0; d < 4; d++) tryAdd(nbs[d]);
+        if (!targets.length) continue;
+        const reason = { kind: 'slither0', face: sc.f };
+        if (emitCand({
+          targetPairs: targets,
+          steps: [{ from: src, to: targets[0].f, xor: 0, reason }],
+          startPar: srcPar,
+          slitherFaces: [sc.f],
+          premiseFaces: [src],
+          srcFace: sc.f,
+        }) && fast) return fastOut;
+        continue;
+      }
+
+      const inNbs = [], outNbs = [], unkNbs = [];
+      const seenUnk = new Set();
+      for (let d = 0; d < 4; d++) {
+        if (parN[d] === 1) inNbs.push(nbs[d]);
+        else if (parN[d] === 0) outNbs.push(nbs[d]);
+        else if (nbs[d] !== EXT && !seenUnk.has(nbs[d])) { seenUnk.add(nbs[d]); unkNbs.push(nbs[d]); }
+      }
+
+      // 3a. slitherCount when the numbered square itself is already shaded
+      if (parF >= 0 && unkNbs.length > 0) {
+        const same = parF === 1 ? inNbs.length : outNbs.length;
+        const opp = parF === 1 ? outNbs.length : inNbs.length;
+        if (opp <= n && same <= 4 - n) {
+          if (opp === n) {
+            const targets = unkNbs.map((u) => ({ f: u, par: parF }));
+            const reason = { kind: 'slitherCount', face: sc.f, n, mode: 'done' };
+            if (emitCand({
+              targetPairs: targets,
+              steps: [{ from: f, to: targets[0].f, xor: 0, reason }],
+              startPar: parF,
+              slitherFaces: [sc.f],
+              premiseFaces: [f, ...(parF === 1 ? outNbs : inNbs)],
+              srcFace: sc.f,
+            }) && fast) return fastOut;
+          } else if (same === 4 - n) {
+            const dstPar = parF ^ 1;
+            const targets = unkNbs.map((u) => ({ f: u, par: dstPar }));
+            const reason = { kind: 'slitherCount', face: sc.f, n, mode: 'fill' };
+            if (emitCand({
+              targetPairs: targets,
+              steps: [{ from: f, to: targets[0].f, xor: 1, reason }],
+              startPar: parF,
+              slitherFaces: [sc.f],
+              premiseFaces: [f, ...(parF === 1 ? inNbs : outNbs)],
+              srcFace: sc.f,
+            }) && fast) return fastOut;
+          }
+        }
+      }
+
+      // 3b. Anchored slitherPair: 2 same-shade neighbors around a 2 force the remaining neighbor(s) opposite
+      if (n === 2 && unkNbs.length > 0 && (inNbs.length === 2 || outNbs.length === 2) && inNbs.length <= 2 && outNbs.length <= 2) {
+        const pair = inNbs.length === 2 ? inNbs : outNbs;
+        const pPar = inNbs.length === 2 ? 1 : 0;
+        const dstPar = pPar ^ 1;
+        const u = pair[0], v = pair[1];
+        const anchor = v === EXT ? v : u;
+        const targets = unkNbs.map((w) => ({ f: w, par: dstPar }));
+        const reason = { kind: 'slitherPair', face: sc.f, n: 2, from: [u, v], fromXor: 0 };
+        const premise = u === v
+          ? { kind: 'sameNode', node: u }
+          : { kind: 'shadedPair', u, v, fromXor: 0, anchored: true, parU: pPar, parV: pPar };
+        if (emitCand({
+          targetPairs: targets,
+          steps: [{ from: anchor, to: targets[0].f, xor: 1, reason, premise }],
+          startPar: pPar,
+          slitherFaces: [sc.f],
+          premiseFaces: [u, v],
+          srcFace: sc.f,
+        }) && fast) return fastOut;
+      }
+
+      // 3c. Anchored slitherPair: 2+ same-shade neighbors around a 1 or 3 pin the numbered square itself
+      if ((n === 1 || n === 3) && parF === -1 && f !== EXT && (inNbs.length >= 2 || outNbs.length >= 2)) {
+        const pair = inNbs.length >= 2 ? inNbs : outNbs;
+        const pPar = inNbs.length >= 2 ? 1 : 0;
+        const wantXor = n === 3 ? 1 : 0;
+        const dstPar = pPar ^ wantXor;
+        const u = pair[0], v = pair[1];
+        const anchor = v === EXT ? v : u;
+        const reason = { kind: 'slitherPair', face: sc.f, n, from: [u, v], fromXor: 0 };
+        const premise = u === v
+          ? { kind: 'sameNode', node: u }
+          : { kind: 'shadedPair', u, v, fromXor: 0, anchored: true, parU: pPar, parV: pPar };
+        if (emitCand({
+          targetPairs: [{ f, par: dstPar }],
+          steps: [{ from: anchor, to: f, xor: wantXor, reason, premise }],
+          startPar: pPar,
+          slitherFaces: [sc.f],
+          premiseFaces: [u, v],
+          srcFace: sc.f,
+        }) && fast) return fastOut;
+      }
+    }
+  }
+
+  if (fast) return fastOut;
+  if (!byKey.size) return [];
+  const res = [...byKey.values()];
+  res.sort((a, b) => (
+    a._prio - b._prio
+    || b.sets.length - a.sets.length
+    || a.sets[0][1] - b.sets[0][1]
+  ));
+  return res.map(({ sets, info }) => ({ sets, info }));
+}
+
 /** Advanced circle/relative Inside/Outside parity: includes white diagonals, black 3-to-1 corners, and unanchored chains. */
 export function findFaceClue(P, st, opts = null) {
   return findFaceParityCore(P, st, opts, { useClues: true, useSlither: false, anchoredOnly: false });

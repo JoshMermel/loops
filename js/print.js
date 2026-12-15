@@ -36,12 +36,20 @@ export const SIZES = {
 export const PAGE = { w: 186, h: 252, head: 14, caption: 8.5, colGap: 5, rowGap: 6 };
 export const RULES_BANNER_MM = 22;
 
+const isTallRuleCard = (it) => (
+  it.id === 'castle' || (it.id === 'corral' && (it.figIds ? it.figIds.length > 2 : true))
+);
+
 export function rulesBannerMm(puzzles) {
   const { items } = printRulesModel(puzzles);
-  const cards = items.filter((it) => it.cardId).length;
-  if (!cards) return RULES_BANNER_MM;
-  const rows = Math.ceil(cards / 3);
-  return 10 + rows * 28;
+  const cardItems = items.filter((it) => it.cardId);
+  if (!cardItems.length) return RULES_BANNER_MM;
+  let total = 14 + (items.length > cardItems.length ? 6 : 0);
+  for (let i = 0; i < cardItems.length; i += 3) {
+    const row = cardItems.slice(i, i + 3);
+    total += row.some(isTallRuleCard) ? 68 : 40;
+  }
+  return total;
 }
 const SVG_PAD = 0.55;
 const CAPTION_CHAR_MM = 2.0;
@@ -75,15 +83,35 @@ export function planPrint({ puzzles, ids, keyIds = [], size = 'comfortable', inc
   const { puzzle: puzzleMm, answer: answerMm } = SIZES[size] ?? SIZES.comfortable;
   const selected = ids.map((id) => puzzles[id - 1]);
   const puzzleLayout = layoutFor(selected, puzzleMm);
-  const page1Layout = includeRules ? layoutFor(selected, puzzleMm, false, rulesBannerMm(selected)) : puzzleLayout;
+  let rulesPage = false;
+  let page1Layout = puzzleLayout;
+  if (includeRules && selected.length) {
+    const bannerH = rulesBannerMm(selected);
+    let maxH = 0;
+    for (const p of selected) maxH = Math.max(maxH, boardUnits(p)[1]);
+    const oneRowH = maxH * puzzleLayout.cellMm + PAGE.caption;
+    const availAfterRules = PAGE.h - PAGE.head - bannerH;
+    if (availAfterRules < oneRowH) {
+      rulesPage = true;
+    } else {
+      page1Layout = layoutFor(selected, puzzleMm, false, bannerH);
+    }
+  }
   const keyLayout = keyIds.length ? layoutFor(keyIds.map((id) => puzzles[id - 1]), answerMm, true) : null;
-  const puzzlePages = ids.length <= page1Layout.perPage
-    ? (ids.length ? 1 : 0)
-    : 1 + Math.ceil((ids.length - page1Layout.perPage) / puzzleLayout.perPage);
+  const rulesPages = rulesPage ? 1 : 0;
+  const puzzlePages = !ids.length
+    ? 0
+    : rulesPage
+      ? Math.ceil(ids.length / puzzleLayout.perPage)
+      : ids.length <= page1Layout.perPage
+        ? 1
+        : 1 + Math.ceil((ids.length - page1Layout.perPage) / puzzleLayout.perPage);
   return {
     page1Layout,
     puzzleLayout,
     keyLayout,
+    rulesPage,
+    rulesPages,
     perPage: puzzleLayout.perPage,
     keyPerPage: keyLayout?.perPage ?? 0,
     puzzlePages,
@@ -199,9 +227,13 @@ export function printRulesHtml(puzzles) {
   return `<div class="print-rules"><div class="print-rules-goal">${goal}</div>${legend ? `<div class="print-rules-legend">${legend}</div>` : ''}</div>`;
 }
 
-function buildPrintRulesEl(puzzles) {
+function buildPrintRulesEl(puzzles, { fullPage = false } = {}) {
   const { goal, items } = printRulesModel(puzzles);
-  const wrap = div('print-rules');
+  const cardCount = items.filter((it) => it.cardId).length;
+  const cls = fullPage
+    ? (cardCount > 9 ? 'print-rules print-rules--fullpage print-rules--dense' : 'print-rules print-rules--fullpage')
+    : 'print-rules';
+  const wrap = div(cls);
   div('print-rules-goal', wrap, goal);
   const cardsEl = div('print-rules-cards');
   const chipsEl = div('print-rules-legend');
@@ -340,18 +372,21 @@ export function buildPrintRoot({ book, puzzles, ids, size = 'comfortable', inclu
 
   const link = (text, cls) => { const a = document.createElement('a'); a.href = SITE_URL; a.textContent = text; a.className = cls; return a; };
   const selectedPuzzles = ids.map((id) => puzzles[id - 1]);
-  const rulesBannerEl = includeRules ? buildPrintRulesEl(selectedPuzzles) : null;
-  const addPages = (list, layout, withSolution, heading, firstLayout = layout) => {
+  const makePage = (heading, extraCls = '') => {
+    const page = div(extraCls ? `print-page ${extraCls}` : 'print-page', root);
+    const head = div('print-head', page);
+    div('print-brand', head).append(link('Loops', 'print-name'));
+    head.append(link(SITE_TEXT, 'print-url'));
+    div('print-book', head, `${book.title}${heading ? ` · ${heading}` : ''}`);
+    return page;
+  };
+  const addPages = (list, layout, withSolution, heading, firstLayout = layout, inlineRulesEl = null) => {
     for (let i = 0, pageIdx = 0; i < list.length; pageIdx++) {
       const curLayout = pageIdx === 0 ? firstLayout : layout;
       const k = curLayout.perPage;
-      const page = div('print-page', root);
-      const head = div('print-head', page);
-      div('print-brand', head).append(link('Loops', 'print-name'));
-      head.append(link(SITE_TEXT, 'print-url'));
-      div('print-book', head, `${book.title}${heading ? ` · ${heading}` : ''}`);
-      if (!withSolution && pageIdx === 0 && rulesBannerEl) {
-        page.appendChild(rulesBannerEl);
+      const page = makePage(heading);
+      if (!withSolution && pageIdx === 0 && inlineRulesEl) {
+        page.appendChild(inlineRulesEl);
       }
       const slice = list.slice(i, i + k);
       i += k;
@@ -379,7 +414,12 @@ export function buildPrintRoot({ book, puzzles, ids, size = 'comfortable', inclu
     }
   }
   const plan = planPrint({ puzzles, ids, keyIds, size, includeRules });
-  addPages(ids, plan.puzzleLayout, false, null, plan.page1Layout);
+  const rulesBannerEl = includeRules ? buildPrintRulesEl(selectedPuzzles, { fullPage: plan.rulesPage }) : null;
+  if (plan.rulesPage && rulesBannerEl) {
+    const rulesPg = makePage('Rules', 'print-page-rules');
+    rulesPg.appendChild(rulesBannerEl);
+  }
+  addPages(ids, plan.puzzleLayout, false, null, plan.page1Layout, plan.rulesPage ? null : rulesBannerEl);
   if (keyIds.length) addPages(keyIds, plan.keyLayout, true, 'Answers');
   return root;
 }

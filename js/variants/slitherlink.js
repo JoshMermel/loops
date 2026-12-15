@@ -1485,12 +1485,14 @@ export const slitherlinkVariant = {
   rules: SLITHER_RULES,
   explain: explainSlitherStep,
   describeChainStep: describeSlitherChainStep,
-  describeParityLink(P, reason, dst, col, { faceName, edgeName, EXT, step }) {
+  describeParityLink(P, reason, dst, col, { cellName, faceName, edgeName, EXT, step }) {
     const place = (f) => (f === EXT ? 'the outside border' : faceName(P, f));
     const describeMod2 = (s, isPremise, dstLabel, colLabel) => {
       const r = s.reason;
       const fn = faceName(P, r.face);
-      const eo = (r.n & 1) ? 'odd' : 'even';
+      const rulePhrase = r.n === 2
+        ? 'must have 2 of each shade'
+        : 'must have 3 neighbors of one shade and 1 of the other';
       const relOut = s.xor ? 'opposite sides' : 'the same side';
       let outPhrase;
       if (isPremise) {
@@ -1505,10 +1507,10 @@ export const slitherlinkVariant = {
       } else if (s.to === EXT) {
         outPhrase = `${place(s.from)} must be ${s.xor ? 'opposite' : 'on the same side as'} the outside border`;
       } else {
-        outPhrase = `${dstLabel} must be ${s.xor ? 'opposite' : 'on the same side as'} ${place(s.from)} (${colLabel})`;
+        outPhrase = `${dstLabel} (${colLabel}) must be ${s.xor ? 'opposite' : 'on the same side as'} ${place(s.from)}`;
       }
       const pr = s.premise;
-      if (!pr) return `around the ${r.n} square ${fn} (${eo}), ${outPhrase}`;
+      if (!pr) return `the ${r.n} square ${fn} ${rulePhrase}, so ${outPhrase}`;
       if (pr.kind === 'ownSides') {
         let sidesDesc;
         if (pr.onEdges.length === 2) {
@@ -1521,11 +1523,11 @@ export const slitherlinkVariant = {
         return `the ${r.n} square ${fn} ${sidesDesc}, so ${isPremise ? `its other two neighbors ${outPhrase}` : outPhrase}`;
       }
       if (pr.kind === 'sameNode') {
-        return `two sides of the ${r.n} square ${fn} touch ${place(pr.node)}, so around the ${eo} ${r.n} square, ${outPhrase}`;
+        return `the ${r.n} square ${fn} ${rulePhrase}, and two of its sides touch ${place(pr.node)}, so ${outPhrase}`;
       }
       if (pr.kind === 'chained' && pr.steps && pr.steps.length) {
         const preParts = pr.steps.map((ps) => describePremiseStep(ps));
-        return `${preParts.join('; ')}; then around the ${r.n} square ${fn} (${eo}), ${outPhrase}`;
+        return `${preParts.join('; ')}; since the ${r.n} square ${fn} ${rulePhrase}, ${outPhrase}`;
       }
       if (pr.kind === 'shadedPair') {
         let pairDesc;
@@ -1538,9 +1540,9 @@ export const slitherlinkVariant = {
         } else {
           pairDesc = `${place(pr.u)} and ${place(pr.v)} are on ${pr.fromXor ? 'opposite sides' : 'the same side'}`;
         }
-        return `${pairDesc}, so around the ${r.n} square ${fn} (${eo}), ${outPhrase}`;
+        return `the ${r.n} square ${fn} ${rulePhrase} — since ${pairDesc}, ${outPhrase}`;
       }
-      return `around the ${r.n} square ${fn} (${eo}), ${outPhrase}`;
+      return `the ${r.n} square ${fn} ${rulePhrase}, so ${outPhrase}`;
     };
 
     const describePair = (s, isPremise, dstLabel, colLabel) => {
@@ -1615,6 +1617,21 @@ export const slitherlinkVariant = {
       }
       if (ps.reason.kind === 'slitherCount') {
         return `the ${ps.reason.n} square ${faceName(P, ps.reason.face)} puts ${place(ps.from)} and ${place(ps.to)} on ${ps.xor ? 'opposite sides' : 'the same side'}`;
+      }
+      if (ps.reason.kind === 'whiteDiag') {
+        return `white circle ${cellName(P, ps.reason.cell)} puts ${place(ps.from)} and ${place(ps.to)} on opposite sides`;
+      }
+      if (ps.reason.kind === 'blackDiag') {
+        return `black circle ${cellName(P, ps.reason.cell)} puts ${place(ps.from)} and ${place(ps.to)} on ${ps.xor ? 'opposite sides' : 'the same side'}`;
+      }
+      if (ps.reason.kind === 'blackLeg') {
+        return `black circle ${cellName(P, ps.reason.cell)}'s forced leg puts ${place(ps.from)} and ${place(ps.to)} on ${ps.xor ? 'opposite sides' : 'the same side'}`;
+      }
+      if (ps.reason.kind === 'midDiag') {
+        return `Mid-loop dot ${cellName(P, ps.reason.cell)} puts ${place(ps.from)} and ${place(ps.to)} on opposite sides`;
+      }
+      if (ps.reason.cell !== undefined) {
+        return `the clue at ${cellName(P, ps.reason.cell)} puts ${place(ps.from)} and ${place(ps.to)} on ${ps.xor ? 'opposite sides' : 'the same side'}`;
       }
       return `${place(ps.from)} and ${place(ps.to)} are on ${ps.xor ? 'opposite sides' : 'the same side'}`;
     };
