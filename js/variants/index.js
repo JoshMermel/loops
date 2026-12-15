@@ -71,6 +71,7 @@ import { balanceVariant } from './balance.js';
 import { regionVisitsVariant } from './regionvisits.js';
 import { detourVariant } from './detour.js';
 import { moonsunVariant } from './moonsun.js';
+import { nagareruVariant } from './nagareru.js';
 
 export const VARIANTS = Object.freeze([
   corralVariant,
@@ -85,6 +86,7 @@ export const VARIANTS = Object.freeze([
   regionVisitsVariant,
   detourVariant,
   moonsunVariant,
+  nagareruVariant,
 ]);
 
 /** Canonical CSV / symmetryKey / RULES registration order (preserves exact hashes & rule tie-breaks). */
@@ -101,6 +103,7 @@ export const VARIANTS_CANONICAL = Object.freeze([
   regionVisitsVariant,
   detourVariant,
   moonsunVariant,
+  nagareruVariant,
 ]);
 
 /** Return the ordered list of variant descriptors active on puzzle `P`. */

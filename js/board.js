@@ -585,6 +585,7 @@ export class Board {
           || (P.hasShingoki && P.shingokiAtCell[v] >= 0)
           || (P.hasBalance && P.balanceAtCell[v] >= 0)
           || (P.hasMoonSun && P.moonsunAtCell[v] >= 0)
+          || (P.hasNagareru && P.nagareruAtCell[v] >= 0)
           || (P.hasCastleWalls && P.castleAtCell && P.castleAtCell[v] >= 0),
         );
         const placed = [];

@@ -59,6 +59,10 @@ import {
   firstUnsatisfiedMoonSun, firstUnsatisfiedMoonSunOnClose, isMoonSunEdge,
   findEasyMoonSunStep, findMediumMoonSunStep, moonsunContradiction, syncMoonSunBookkeeping,
 } from './variants/moonsun.js';
+import {
+  firstUnsatisfiedNagareru, firstUnsatisfiedNagareruOnClose, isNagareruEdge,
+  findEasyNagareruStep, findMediumNagareruStep, nagareruContradiction,
+} from './variants/nagareru.js';
 
 // Explicit per-variant fast path (mirrors js/logic.js propagate()) to avoid virtual dispatch in lookahead.
 export const isFrontierEdge = (P, st, x) => (
@@ -74,6 +78,7 @@ export const isFrontierEdge = (P, st, x) => (
   || isRegionVisitEdge(P, x)
   || isDetourEdge(P, x)
   || isMoonSunEdge(P, x)
+  || isNagareruEdge(P, x)
 );
 
 export const MEDIUM_MAX = 28; // Medium ends at 28 (zero lookahead in Beginner/Medium)
@@ -93,6 +98,7 @@ export const MEDIUM_INNER_RULES = new Set([
   'regionBorderFloor', 'regionMaxSpan', 'regionNoEarlyExit', 'regionBorderCouple',
   'detourEdgeCount', 'detourTurnParity',
   'moonsunNeighborMode', 'moonsunBorderFloor', 'moonsunForcedNeighbor', 'moonsunSharedBorderPivot', 'moonsunSymbolUnreachable', 'moonsunRoomSubCycle', 'moonsunInnerAvoidClose',
+  'nagareruFlowStep', 'nagareruWindFlow',
 ]);
 
 /** True when an area/topological contradiction is compact & easy for a human to spot (Hard with an atomic/channel hypothetical). */
@@ -602,6 +608,12 @@ export function easyContradiction(P, st, scope = null) {
     if (msc) return msc;
   }
 
+  // 3o. Nagareru wind/flow contradiction
+  if (P.hasNagareru) {
+    const ngc = nagareruContradiction(P, st);
+    if (ngc) return ngc;
+  }
+
   // 4. Early closed loop (or 2 cycles) — skip when no E_ON edge was added in the hypothesis
   if (scope) {
     if (!scope.checkCycle) return null;
@@ -741,6 +753,13 @@ export function easyContradiction(P, st, scope = null) {
       if (badMs >= 0) {
         const msc = moonsunContradiction(P, st);
         return msc || { kind: 'earlyClose', msRegId: badMs };
+      }
+    }
+    if (P.hasNagareru) {
+      const badNg = firstUnsatisfiedNagareru(P, e);
+      if (badNg >= 0) {
+        const ngc = nagareruContradiction(P, st);
+        return ngc || { kind: 'earlyClose', nagareruIdx: badNg };
       }
     }
   }
@@ -920,6 +939,10 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
   }
   if (P.hasMoonSun) {
     const emitted = findEasyMoonSunStep(P, st, tryEmit);
+    if (emitted) return emitted;
+  }
+  if (P.hasNagareru) {
+    const emitted = findEasyNagareruStep(P, st, tryEmit);
     if (emitted) return emitted;
   }
 
@@ -1162,6 +1185,10 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
       const emitted = findMediumMoonSunStep(P, st, tryEmit);
       if (emitted) return emitted;
     }
+    if (P.hasNagareru) {
+      const emitted = findMediumNagareruStep(P, st, tryEmit);
+      if (emitted) return emitted;
+    }
   }
 
   // 8. noEarlyClose (skip when no E_ON / LOOP cell has been added in this hypothesis)
@@ -1217,7 +1244,8 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
     const rvIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0) ? -1 : firstUnsatisfiedRegionVisitOnClose(P, st, x);
     const dtIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0) ? -1 : firstUnsatisfiedDetourOnClose(P, st, x);
     const msRegId = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0) ? -1 : firstUnsatisfiedMoonSunOnClose(P, st, x);
-    if (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || msRegId >= 0) {
+    const nagareruIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || msRegId >= 0) ? -1 : firstUnsatisfiedNagareruOnClose(P, st, x);
+    if (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || msRegId >= 0 || nagareruIdx >= 0) {
       const info = slFace >= 0 ? { edge: x, a, b, slitherFace: slFace }
         : midIdx >= 0 ? { edge: x, a, b, midIdx }
         : castleIdx >= 0 ? { edge: x, a, b, castleIdx }
@@ -1230,6 +1258,7 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
         : rvIdx >= 0 ? { edge: x, a, b, rvIdx }
         : dtIdx >= 0 ? { edge: x, a, b, dtIdx }
         : msRegId >= 0 ? { edge: x, a, b, msRegId }
+        : nagareruIdx >= 0 ? { edge: x, a, b, nagareruIdx }
         : { edge: x, a, b };
       const step = tryEmit('noEarlyClose', [['e', x, E_OFF]], info);
       if (step) return step;
@@ -1670,6 +1699,9 @@ function candidateEdges(P, st, frontierOnly = false) {
   }
   if (P.hasMoonSun) {
     for (let k = 0; k < P.moonsun.length; k++) near[P.moonsun[k].cell] = 1;
+  }
+  if (P.hasNagareru) {
+    for (let k = 0; k < P.nagareruActiveCells.length; k++) near[P.nagareruActiveCells[k]] = 1;
   }
   const secondary = [];
   for (let x = 0; x < numEdges; x++) {

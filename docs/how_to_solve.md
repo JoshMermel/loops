@@ -2057,6 +2057,60 @@ Half of all rooms must be Moon rooms and half Sun rooms, so reaching half of one
 
 ---
 
+## Nagareru
+
+The single closed loop travels in one consistent direction around the board. **Route arrows** sit on open intersections and must be passed straight through in their exact direction. **Black wind blocks** are impassable cells that blow wind orthogonally in their arrow's direction until hitting another blocked cell or the board edge: the loop may **never** travel against the wind, and whenever it enters a cell perpendicular to the wind it must **immediately turn** in the direction of the wind.
+
+### nagareruArrowStraight
+
+*Beginner, cost 2*
+
+Every route arrow must be passed straight through in its direction (drawing both straight edges and crossing out the perpendicular ones).
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### nagareruDeadWindCell
+
+*Beginner, cost 3*
+
+An intersection hit by opposing winds (or wind plus blocked walls leaving no valid transition) cannot be entered by the loop.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### nagareruWindLocal
+
+*Beginner, cost 5*
+
+Wind on an intersection forbids going straight across the wind, forces a crosswind entry to turn downwind, and restricts turns at 2-wind corners.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### nagareruFlowStep
+
+*Medium, cost 10*
+
+Tracing a drawn strand whose direction is fixed by a route arrow or wind rules out exits that go against wind, hit an arrow backwards, or collide head-on with another oriented strand.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### nagareruWindFlow
+
+*Medium, cost 15*
+
+Multi-step wind and flow propagation across open intersections rules out an edge when neither travel direction has a valid wind-safe continuation.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
 ## Simple Loop
 
 The loop must visit **every** active intersection dot on the grid (none may be left empty). Dark pre-filled segments and bold **✕** walls are permanent givens.

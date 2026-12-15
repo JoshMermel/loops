@@ -52,6 +52,9 @@ import {
 import {
   compileMoonSun, propagateMoonSun, firstUnsatisfiedMoonSunOnClose, MS_MOON, MS_SUN,
 } from './variants/moonsun.js';
+import {
+  compileNagareru, propagateNagareru, firstUnsatisfiedNagareruOnClose,
+} from './variants/nagareru.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 
 import {
@@ -105,6 +108,7 @@ export function compile(p) {
   // Optional cutout voids (intersections removed from the board) + Castle Wall blocked tiles
   const rawVoids = Array.isArray(p.voids) ? p.voids : [];
   const rawCastle = Array.isArray(p.castle) ? p.castle : [];
+  const rawNagareru = Array.isArray(p.nagareru) ? p.nagareru : [];
   const isVoid = new Uint8Array(N);
   const voids = [];
   for (const v of rawVoids) {
@@ -126,8 +130,19 @@ export function compile(p) {
     isVoid[i] = 1;
     castleVoidCount++;
   }
-  const hasVoids = voids.length > 0 || castleVoidCount > 0;
-  const activeCount = N - voids.length - castleVoidCount;
+  let nagareruVoidCount = 0;
+  for (const ng of rawNagareru) {
+    if (ng.t !== 'B') continue;
+    if (!Number.isInteger(ng.r) || !Number.isInteger(ng.c) || ng.r < 0 || ng.c < 0 || ng.r >= rows || ng.c >= cols) {
+      throw new Error(`Nagareru wind block out of bounds at ${ng.r},${ng.c}`);
+    }
+    const i = ng.r * cols + ng.c;
+    if (isVoid[i]) throw new Error(`Nagareru wind block overlaps void or duplicate tile at ${ng.r},${ng.c}`);
+    isVoid[i] = 1;
+    nagareruVoidCount++;
+  }
+  const hasVoids = voids.length > 0 || castleVoidCount > 0 || nagareruVoidCount > 0;
+  const activeCount = N - voids.length - castleVoidCount - nagareruVoidCount;
   let activeLight = 0, activeDark = 0;
   for (let i = 0; i < N; i++) {
     if (isVoid[i]) continue;
@@ -304,6 +319,7 @@ export function compile(p) {
   compileRegionVisits(compiled, p);
   compileDetour(compiled, p);
   compileMoonSun(compiled, p);
+  compileNagareru(compiled, p);
   if (compiled.hasMyopia) {
     let e1 = null;
     for (let k = 0; k < compiled.myopia.length; k++) {
@@ -392,6 +408,9 @@ export function initialState(P) {
           for (let i = 0; i < rm.suns.length; i++) cell[rm.suns[i]] = LOOP;
         }
       }
+    }
+    if (P.hasNagareru) {
+      for (let k = 0; k < P.nagareruArrows.length; k++) cell[P.nagareruArrows[k].cell] = LOOP;
     }
   }
   const e = new Int8Array(P.numEdges);
@@ -761,6 +780,8 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
   if (hasDetour && P.detourImpossible) return false;
   const hasMoonSun = Boolean(P.hasMoonSun);
   if (hasMoonSun && P.moonsunImpossible) return false;
+  const hasNagareru = Boolean(P.hasNagareru);
+  if (hasNagareru && P.nagareruImpossible) return false;
   const dtByReg = P.detourIdxByReg;
   const dtLen = hasDetour ? P.detour.length : 0;
   if (hasDetour) ensureDtScratch(dtLen);
@@ -985,7 +1006,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
     if (hasDetour) for (let di = 0; di < dtLen; di++) pushDt(di);
   }
 
-  let lastSlChanges = -1, lastMlChanges = -1, lastKrChanges = -1, lastIoChanges = -1, lastCwParityChanges = -1, lastMsChanges = -1;
+  let lastSlChanges = -1, lastMlChanges = -1, lastKrChanges = -1, lastIoChanges = -1, lastCwParityChanges = -1, lastMsChanges = -1, lastNgChanges = -1;
   while (ok) {
     // Inner local fixed-point worklist (Steps 1-4): only revisits cells/clues/faces/midloop/castle/corral/myopia/geradeweg/shingoki clues whose neighborhood changed.
     while (ok && (cHead !== cTail || kHead !== kTail || fHead !== fTail || mHead !== mTail || cwHead !== cwTail || krHead !== krTail || myoHead !== myoTail || gwHead !== gwTail || shHead !== shTail || blHead !== blTail || rvHead !== rvTail || dtHead !== dtTail)) {
@@ -1292,6 +1313,12 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       if (!propagateMoonSun(P, st, setEdgeOk, setCellOk)) { ok = false; break; }
       if (changes > beforeMs) continue;
     }
+    if (hasNagareru && !st.cycle && changes !== lastNgChanges) {
+      lastNgChanges = changes;
+      const beforeNg = changes;
+      if (!propagateNagareru(P, st, setEdgeOk, setCellOk)) { ok = false; break; }
+      if (changes > beforeNg) continue;
+    }
     if (!needLoopCheck) break;
     needLoopCheck = false;
 
@@ -1351,6 +1378,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
                 if (!forbid && hasRegionVisits) forbid = firstUnsatisfiedRegionVisitOnClose(P, st, ex) >= 0;
                 if (!forbid && hasDetour) forbid = firstUnsatisfiedDetourOnClose(P, st, ex) >= 0;
                 if (!forbid && hasMoonSun) forbid = firstUnsatisfiedMoonSunOnClose(P, st, ex) >= 0;
+                if (!forbid && hasNagareru) forbid = firstUnsatisfiedNagareruOnClose(P, st, ex) >= 0;
                 if (forbid) setEdge(ex, E_OFF);
               }
               break;
@@ -1394,7 +1422,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       for (let i = 0; i < N; i++) {
         if (cell[i] === UNKNOWN) setCell(i, OFF);
       }
-      if (hasSlither || hasMidloop || hasCastle || hasCorral || hasInout || hasMyopia || hasGeradeweg || hasShingoki || hasBalance || hasRegionVisits || hasDetour || hasMoonSun) {
+      if (hasSlither || hasMidloop || hasCastle || hasCorral || hasInout || hasMyopia || hasGeradeweg || hasShingoki || hasBalance || hasRegionVisits || hasDetour || hasMoonSun || hasNagareru) {
         for (let x = 0; x < P.numEdges; x++) {
           if (edgeA[x] >= 0 && e[x] === E_UNKNOWN) setEdge(x, E_OFF);
         }
@@ -1466,6 +1494,7 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
     const hasGw = P.hasGeradeweg, gwAtCell = P.geradeAtCell;
     const hasSh = P.hasShingoki, shAtCell = P.shingokiAtCell;
     const hasBl = P.hasBalance, blAtCell = P.balanceAtCell;
+    const hasNg = P.hasNagareru, ngAtCell = P.nagareruAtCell;
     for (let i = 0; i < N; i++) {
       if (cell[i] !== LOOP) continue;
       const i4 = i * 4;
@@ -1477,7 +1506,7 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
       if (x3 >= 0) { const v = e[x3]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
       if (unk === 0) continue;
       const isClue = (isSlV && isSlV[i] === 2) ? 2
-        : (clue[i] !== NONE || (isSlV && isSlV[i]) || (hasMid && midAtCell[i] >= 0) || (hasGw && gwAtCell[i] >= 0) || (hasSh && shAtCell[i] >= 0) || (hasBl && blAtCell[i] >= 0)) ? 1 : 0;
+        : (clue[i] !== NONE || (isSlV && isSlV[i]) || (hasMid && midAtCell[i] >= 0) || (hasGw && gwAtCell[i] >= 0) || (hasSh && shAtCell[i] >= 0) || (hasBl && blAtCell[i] >= 0) || (hasNg && ngAtCell[i] >= 0)) ? 1 : 0;
       const key = on * 100 + isClue * 10 + (4 - unk);
       if (ties) {
         if (key > bestKey) { bestKey = key; ties.length = 0; }

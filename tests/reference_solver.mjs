@@ -17,9 +17,13 @@ function isTurn(a, b, c, cols) {
  * Enumerates every undirected simple cycle on the grid and checks all active clue rules directly on the cycle's vertices.
  */
 export function referenceCount(p) {
-  const { rows, cols, clues = [], slither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], balance = [], regions = null, regionVisits = [], detour = [], moonsun = [], fullBoard = false, givens = [], voids = [] } = p;
+  const { rows, cols, clues = [], slither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], balance = [], regions = null, regionVisits = [], detour = [], moonsun = [], nagareru = [], fullBoard = false, givens = [], voids = [] } = p;
   const N = rows * cols;
-  const voidSet = new Set([...voids.map((v) => v.r * cols + v.c), ...castle.map((cw) => cw.r * cols + cw.c)]);
+  const voidSet = new Set([
+    ...voids.map((v) => v.r * cols + v.c),
+    ...castle.map((cw) => cw.r * cols + cw.c),
+    ...nagareru.filter((ng) => ng.t === 'B').map((ng) => ng.r * cols + ng.c),
+  ]);
   const activeCount = N - voidSet.size;
   const clueType = new Map();
   for (const cl of clues) clueType.set(cl.r * cols + cl.c, cl.t);
@@ -53,6 +57,25 @@ export function referenceCount(p) {
   const balanceMap = new Map();
   for (const bl of balance) balanceMap.set(bl.r * cols + bl.c, bl);
 
+  const ngDirIdx = { U: 0, R: 1, D: 2, L: 3 };
+  const nagareruArrowMap = new Map();
+  const nagareruWindsAt = Array.from({ length: N }, () => []);
+  for (const ng of nagareru) {
+    const d = ngDirIdx[ng.dir];
+    if (ng.t === 'A') {
+      nagareruArrowMap.set(ng.r * cols + ng.c, d);
+    } else if (ng.t === 'B') {
+      const [dr, dc] = DIRS[d];
+      let rr = ng.r + dr, cc = ng.c + dc;
+      while (rr >= 0 && rr < rows && cc >= 0 && cc < cols) {
+        const u = rr * cols + cc;
+        if (voidSet.has(u)) break;
+        nagareruWindsAt[u].push(d);
+        rr += dr; cc += dc;
+      }
+    }
+  }
+
   // Build plain adjacency list per vertex (skipping voids and banned given walls)
   const adj = Array.from({ length: N }, (_, i) => {
     if (voidSet.has(i)) return [];
@@ -78,6 +101,7 @@ export function referenceCount(p) {
     for (const i of geradeMap.keys()) if (i < maxStart) maxStart = i;
     for (const i of shingokiMap.keys()) if (i < maxStart) maxStart = i;
     for (const i of balanceMap.keys()) if (i < maxStart) maxStart = i;
+    for (const i of nagareruArrowMap.keys()) if (i < maxStart) maxStart = i;
   }
 
   const visited = new Uint8Array(N);
@@ -94,6 +118,7 @@ export function referenceCount(p) {
     for (const gi of geradeMap.keys()) if (!visited[gi]) return false;
     for (const si of shingokiMap.keys()) if (!visited[si]) return false;
     for (const bi of balanceMap.keys()) if (!visited[bi]) return false;
+    for (const ni of nagareruArrowMap.keys()) if (!visited[ni]) return false;
     // Must include every required given edge (and Mid-loop edge dot)
     let cycEdges = null;
     if (reqEdges.size > 0 || slither.length > 0 || castle.length > 0 || corral.length > 0 || inout.length > 0 || myopia.length > 0) {
@@ -279,6 +304,33 @@ export function referenceCount(p) {
       for (let i = 0; i < visitSeq.length; i++) {
         if (modeOf.get(visitSeq[i]) === modeOf.get(visitSeq[(i + 1) % visitSeq.length])) return false;
       }
+    }
+    // Check Nagareru independently: cycle must admit at least one orientation satisfying all route arrows and wind rays
+    if (nagareru.length > 0) {
+      const dirOf = (a, b) => {
+        const dr = ((b / cols) | 0) - ((a / cols) | 0);
+        const dc = (b % cols) - (a % cols);
+        return dr === -1 ? 0 : dc === 1 ? 1 : dr === 1 ? 2 : 3;
+      };
+      const checkDir = (rev) => {
+        for (let k = 0; k < L; k++) {
+          const prev = path[rev ? (k + 1) % L : (k - 1 + L) % L];
+          const cur = path[k];
+          const nxt = path[rev ? (k - 1 + L) % L : (k + 1) % L];
+          const inD = dirOf(prev, cur);
+          const outD = dirOf(cur, nxt);
+          const arr = nagareruArrowMap.get(cur);
+          if (arr !== undefined && (inD !== arr || outD !== arr)) return false;
+          const ws = nagareruWindsAt[cur];
+          for (let wi = 0; wi < ws.length; wi++) {
+            const w = ws[wi];
+            if (inD === (w ^ 2) || outD === (w ^ 2)) return false;
+            if (inD !== w && outD !== w) return false;
+          }
+        }
+        return true;
+      };
+      if (!checkDir(false) && !checkDir(true)) return false;
     }
     // Check Castle Wall arrow counts & point-in-polygon W/B parity completely independently (ray-casting!)
     if (castle.length > 0) {

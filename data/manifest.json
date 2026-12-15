@@ -724,6 +724,10 @@
           "icon": "🌗",
           "blurb": "Enter and exit every room once, visiting all Moons (no Suns) or all Suns (no Moons) per room and alternating Moon and Sun rooms along the loop."
         },
+        "Nagareru": {
+          "icon": "💨",
+          "blurb": "Follow every route arrow straight in its direction while black blocks blow wind that forbids going upwind and bends crosswind paths downwind."
+        },
         "Uchisoto": {
           "icon": "◐",
           "blurb": "Created by Naoki Inaba — visit every dot in one single loop while keeping every IN room inside the loop and every OUT room outside."
@@ -4372,6 +4376,26 @@
       "group": "Labs",
       "sub": "Moon or Sun",
       "blurb": "24 Moon or Sun puzzles across Beginner through Expert — enter every room once, alternating all Moons and all Suns."
+    },
+    {
+      "id": "nagareru-intro",
+      "name": "Nagareru intro",
+      "label": "🌱 Intro (6×6–6×7)",
+      "file": "data/nagareru-intro.csv",
+      "count": 100,
+      "group": "Labs",
+      "sub": "Nagareru",
+      "blurb": "Small 6×6 and 6×7 Beginner Nagareru warm-ups, easiest first."
+    },
+    {
+      "id": "nagareru-8x8",
+      "name": "Nagareru (8×8)",
+      "label": "💨 Nagareru (8×8)",
+      "file": "data/nagareru-8x8.csv",
+      "count": 24,
+      "group": "Labs",
+      "sub": "Nagareru",
+      "blurb": "24 Nagareru puzzles across Beginner through Expert — follow route arrows straight and bend downwind past every black wind block."
     },
     {
       "id": "uchisoto-intro",

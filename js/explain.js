@@ -85,6 +85,7 @@ function makeAnnotator(P) {
       const hasClue = (u) => Boolean(
         P.clue[u] !== 0
         || (P.hasMoonSun && P.moonsunAtCell[u] >= 0)
+        || (P.hasNagareru && P.nagareruAtCell[u] >= 0)
         || (P.hasMidloop && P.midloopAtCell[u] >= 0)
         || (P.hasGeradeweg && P.geradeAtCell[u] >= 0)
         || (P.hasShingoki && P.shingokiAtCell[u] >= 0)

@@ -268,6 +268,10 @@ export const MANIFEST_META = {
           icon: '🌗',
           blurb: 'Enter and exit every room once, visiting all Moons (no Suns) or all Suns (no Moons) per room and alternating Moon and Sun rooms along the loop.',
         },
+        Nagareru: {
+          icon: '💨',
+          blurb: 'Follow every route arrow straight in its direction while black blocks blow wind that forbids going upwind and bends crosswind paths downwind.',
+        },
         Uchisoto: {
           icon: '◐',
           blurb: 'Created by Naoki Inaba — visit every dot in one single loop while keeping every IN room inside the loop and every OUT room outside.',
@@ -1402,6 +1406,34 @@ addMultiTierBook({
   stratifyMix: true,
   blurb: '24 Moon or Sun puzzles across Beginner through Expert — enter every room once, alternating all Moons and all Suns.',
   pools: [{ group: 'labs-moonsun', pool: 'moonsun_8x8', cols: 8, rows: 8, style: 'moonsun', needs: [6, 12, 12, 6], budgetSec: 180, perPuzzleMs: 12000 }],
+});
+
+BOOK_RECIPES.push({
+  id: 'nagareru-intro',
+  name: 'Nagareru intro',
+  label: '🌱 Intro (6×6–6×7)',
+  group: 'Labs',
+  sub: 'Nagareru',
+  glob: 'intro_nagareru_6x6,intro_nagareru_6x7',
+  limit: 100,
+  onlyTier: 'Beginner',
+  balanceGroups: true,
+  blurb: 'Small 6×6 and 6×7 Beginner Nagareru warm-ups, easiest first.',
+});
+POOL_JOBS.push(
+  makePoolJob({ group: 'labs-nagareru', pool: 'intro_nagareru_6x6', cols: 6, rows: 6, style: 'nagareru', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 6000 }),
+  makePoolJob({ group: 'labs-nagareru', pool: 'intro_nagareru_6x7', cols: 7, rows: 6, style: 'nagareru', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 8000 }),
+);
+
+addMultiTierBook({
+  id: 'nagareru-8x8',
+  name: 'Nagareru (8×8)',
+  label: '💨 Nagareru (8×8)',
+  group: 'Labs',
+  sub: 'Nagareru',
+  tiers: '4,8,8,4',
+  blurb: '24 Nagareru puzzles across Beginner through Expert — follow route arrows straight and bend downwind past every black wind block.',
+  pools: [{ group: 'labs-nagareru', pool: 'nagareru_8x8', cols: 8, rows: 8, style: 'nagareru', needs: [6, 12, 12, 6], budgetSec: 120, perPuzzleMs: 10000 }],
 });
 
 BOOK_RECIPES.push({
