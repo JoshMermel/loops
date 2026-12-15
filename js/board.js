@@ -880,9 +880,8 @@ export class Board {
             }
           } else if (P.hasMoonSun && P.moonsunAtCell[this.hoverCell] >= 0) {
             const rid = P.regionOf[this.hoverCell];
-            const rm = rid >= 0 ? P.moonsunRooms[rid] : null;
             const auto = !!(marks.autoMS && rid >= 0 && marks.autoMS[rid]);
-            if (rm && rm.fixedMode === 0 && !auto) {
+            if (rid >= 0 && !auto) {
               nodes.push(svgEl('circle', { class: 'circle-hover', cx: ix(this.hoverCell), cy: iy(this.hoverCell), r: S * 0.345 }));
             }
           }
@@ -1034,9 +1033,7 @@ export class Board {
     const isTappableCell = this.P && (
       this.P.clue[g.startHit.cell] === GRAY
       || (this.P.hasGrayShingoki && this.P.shGrayAt[g.startHit.cell] >= 0)
-      || (this.P.hasMoonSun && this.P.moonsunAtCell[g.startHit.cell] >= 0
-        && this.P.regionOf[g.startHit.cell] >= 0
-        && this.P.moonsunRooms[this.P.regionOf[g.startHit.cell]]?.fixedMode === 0)
+      || (this.P.hasMoonSun && this.P.moonsunAtCell[g.startHit.cell] >= 0 && this.P.regionOf[g.startHit.cell] >= 0)
     );
     if (!g.dragged && g.startHit.kind === 'cell' && isTappableCell) {
       if (g.right) this.h.onCellRight?.(g.startHit.cell);

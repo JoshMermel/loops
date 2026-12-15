@@ -326,6 +326,18 @@ test('Moon or Sun room polarity marking, Auto-X border propagation, rotation, pe
     if (x >= 0) assert.equal(m.edges[x], 2, 'manual Moon mark should auto-cross room 2 Sun');
   }
 
+  // Single-type room (room 0 = Moon-only) can also be manually circled via msMode without reconcile wiping it
+  m.msMode[0] = 1;
+  m.autoMS[0] = 0;
+  reconcileAutoMoonSun(P, m);
+  assert.equal(m.msMode[0], 1, 'manual circle mark on single-type room should persist');
+  const svgFixed = moonsunVariant.renderBoard(P, {
+    S: 44, vx: (c) => 16 + c * 44, vy: (r) => 16 + r * 44,
+    states: moonsunStates(P, m), show: new Set(), marks: m,
+  });
+  assert.equal((svgFixed.match(/moonsun-picked-ring--moon/g) || []).length, 2, 'expected picked rings on both room 0 and room 2 Moons');
+  m.msMode[0] = 0;
+
   // Render check: picked ring on room 2 Moon, skipped + slash on room 2 Sun
   const svg = moonsunVariant.renderBoard(P, {
     S: 44, vx: (c) => 16 + c * 44, vy: (r) => 16 + r * 44,

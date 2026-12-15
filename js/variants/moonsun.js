@@ -878,8 +878,12 @@ export function reconcileAutoMoonSun(P, cur) {
   for (let rid = 0; rid < R; rid++) {
     const rm = P.moonsunRooms[rid];
     if (rm.fixedMode !== MS_NONE) {
-      cur.msMode[rid] = 0;
-      cur.autoMS[rid] = 0;
+      if (cur.autoMS[rid]) {
+        cur.msMode[rid] = 0;
+        cur.autoMS[rid] = 0;
+      } else if (cur.msMode[rid] !== 0 && cur.msMode[rid] !== rm.fixedMode) {
+        cur.msMode[rid] = 0;
+      }
       continue;
     }
     const isManual = cur.msMode[rid] !== 0 && !cur.autoMS[rid];
@@ -2323,8 +2327,7 @@ export const moonsunVariant = {
       const cx = vx(ms.c), cy = vy(ms.r);
       const isBad = states[ms.regId] === 'bad' && show.has(`ms${ms.regId}`);
       const isDone = !isBad && states[ms.regId] === 'done';
-      const rm = P.moonsunRooms[ms.regId];
-      const roomMode = rm && rm.fixedMode === MS_NONE && msMode && ms.regId < msMode.length ? msMode[ms.regId] : 0;
+      const roomMode = msMode && ms.regId < msMode.length ? msMode[ms.regId] : 0;
       const symMode = ms.t === 'S' ? MS_SUN : MS_MOON;
       const isSkipped = !isBad && roomMode !== 0 && roomMode !== symMode;
       const isPickedManual = !isBad && !isDone && roomMode === symMode && !(autoMS && autoMS[ms.regId]);

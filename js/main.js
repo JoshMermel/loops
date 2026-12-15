@@ -212,9 +212,19 @@ function cycleGray(cell, reverse = false) {
   const ms = P.moonsun[mk];
   const rid = ms.regId;
   const rm = P.moonsunRooms[rid];
-  if (!rm || rm.fixedMode !== 0) return;
+  if (!rm) return;
   if (m.msMode[rid] && m.autoMS && m.autoMS[rid]) return;
   const symMode = ms.t === 'S' ? 2 : 1;
+  if (rm.fixedMode !== 0) {
+    // In a single-type room, left-tap toggles the circle note on its symbol(s); right-click is a no-op
+    if (reverse) return;
+    m.msMode[rid] = m.msMode[rid] === symMode ? 0 : symMode;
+    if (m.autoMS) m.autoMS[rid] = 0;
+    autoGrace.cancel();
+    reconcileAuto(P, m);
+    refresh();
+    return;
+  }
   // Left-tap picks this symbol for the room; right-click crosses out this symbol (picks the opposite)
   const want = reverse ? (3 - symMode) : symMode;
   m.msMode[rid] = m.msMode[rid] === want ? 0 : want;
