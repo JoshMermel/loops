@@ -7,7 +7,7 @@ import {
   BEGINNER_UPTO, MEDIUM_UPTO,
   checkFullPoolSolvable, pruneRulePass, pruneExactWithRollback,
   checkHybridNecessity, rateMatchesTarget, verifyUniqueSolution,
-  attachPuzzleMeta, orderUnitsByMix,
+  attachPuzzleMeta,
 } from './core.js';
 import { sampleCastleHybridTiles, hasInvalidCastleTile } from './castlewall.js';
 import { allowedCorral } from './corral.js';
@@ -96,26 +96,12 @@ export function generateVertexHybridPuzzle({
     : (famB === 'slither' || famB === 'corral') ? (F >= 49 ? 4 : 3)
     : (N >= 64 ? 3 : 2);
 
-  // Target mix map for orderUnitsByMix (sub-splits W/B within W/B families so colors stay balanced)
-  const buildTargetWeights = () => {
-    if (isFull) {
-      if (WB_FAMS.has(famA) && targetMix && Number.isFinite(targetMix.W)) {
-        const w = Math.max(0.15, Math.min(0.85, targetMix.W));
-        return { 'A:W': w, 'A:B': 1 - w };
-      }
-      return WB_FAMS.has(famA) ? { 'A:W': 0.5, 'A:B': 0.5 } : null;
-    }
-    const shareA = targetMix && Number.isFinite(targetMix.A) ? Math.max(0.2, Math.min(0.8, targetMix.A)) : 0.5;
-    const shareB = 1 - shareA;
-    const w = {};
-    if (WB_FAMS.has(famA)) { w['A:W'] = shareA * 0.5; w['A:B'] = shareA * 0.5; }
-    else w.A = shareA;
-    if (WB_FAMS.has(famB)) { w['B:W'] = shareB * 0.5; w['B:B'] = shareB * 0.5; }
-    else w.B = shareB;
-    return w;
-  };
-  const targetWeights = buildTargetWeights();
-  const aSharePref = (!isFull && targetMix && Number.isFinite(targetMix.A)) ? targetMix.A : 0.5;
+  const aSharePref = (!isFull && targetMix && Number.isFinite(targetMix.A)) ? Math.max(0.20, Math.min(0.80, targetMix.A)) : 0.5;
+  const wSharePref = (isFull && WB_FAMS.has(famA) && targetMix && Number.isFinite(targetMix.W))
+    ? Math.max(0.20, Math.min(0.80, targetMix.W))
+    : 0.5;
+  const useTwoBucketTrack = !isFull || WB_FAMS.has(famA);
+  const trackTarget = isFull ? wSharePref : aSharePref;
 
   const baseEmpty = !isCastle ? compile({ name: 'evh', rows, cols, clues: [], ...(isFull ? { fullBoard: true } : {}) }) : null;
   const vKey = (r, c) => r * cols + c;
@@ -180,15 +166,15 @@ export function generateVertexHybridPuzzle({
       itemsA = extractVertexPool(famA, rows, cols, edges, empty, rand, beginnerOnly)
         .filter((it) => !usedV.has(vKey(it.r, it.c)));
       if (isFull && WB_FAMS.has(famA) && targetMix && Number.isFinite(targetMix.W)) {
-        if (targetMix.W < 0.42) {
+        if (wSharePref < 0.42) {
           const ws = itemsA.filter((x) => x.t === 'W');
           const bs = itemsA.filter((x) => x.t === 'B');
-          const keepW = ws.filter(() => rand() < 0.45);
+          const keepW = ws.filter(() => rand() < 0.35);
           itemsA = bs.concat(keepW.length >= 2 ? keepW : ws.slice(0, 2));
-        } else if (targetMix.W > 0.58) {
+        } else if (wSharePref > 0.58) {
           const ws = itemsA.filter((x) => x.t === 'W');
           const bs = itemsA.filter((x) => x.t === 'B');
-          const keepB = bs.filter(() => rand() < 0.45);
+          const keepB = bs.filter(() => rand() < 0.35);
           itemsA = ws.concat(keepB.length >= 2 ? keepB : bs.slice(0, 2));
         }
       }
@@ -205,14 +191,20 @@ export function generateVertexHybridPuzzle({
       }
     }
 
-    // Pre-thin the over-represented side slightly on skewed mixes so Beginner/Medium also hit extreme ratio buckets
+    // Pre-thin skewed mixes slightly so Beginner/Medium (which stop early) also land in extreme buckets
     if (!isFull && !isTwoVertex) {
-      if (aSharePref > 0.60 && itemsB.length > minB + 3) {
-        const kept = itemsB.filter(() => rand() < 0.55);
-        if (kept.length >= minB) itemsB = kept;
-      } else if (aSharePref < 0.40 && itemsA.length > minA + 3) {
-        const kept = itemsA.filter(() => rand() < 0.55);
-        if (kept.length >= minA) itemsA = kept;
+      if (aSharePref > 0.58 && itemsB.length > minB + 1) {
+        const capB = Math.max(minB + 1, Math.round(itemsA.length * ((1 - aSharePref) / aSharePref)));
+        if (itemsB.length > capB) {
+          shuffle(itemsB, rand);
+          itemsB = itemsB.slice(0, capB);
+        }
+      } else if (aSharePref < 0.42 && itemsA.length > minA + 1) {
+        const capA = Math.max(minA + 1, Math.round(itemsB.length * (aSharePref / (1 - aSharePref))));
+        if (itemsA.length > capA) {
+          shuffle(itemsA, rand);
+          itemsA = itemsA.slice(0, capA);
+        }
       }
     }
 
@@ -223,6 +215,7 @@ export function generateVertexHybridPuzzle({
       units.push({
         side: 'A',
         fam: famA,
+        track: isFull ? (data.t === 'W' ? 0 : 1) : 0,
         subKey: WB_FAMS.has(famA) ? `A:${data.t}` : 'A',
         data,
       });
@@ -231,6 +224,7 @@ export function generateVertexHybridPuzzle({
       units.push({
         side: 'B',
         fam: famB,
+        track: 1,
         subKey: WB_FAMS.has(famB) ? `B:${data.t}` : 'B',
         data,
       });
@@ -272,7 +266,7 @@ export function generateVertexHybridPuzzle({
       });
     };
 
-    const ordered = targetWeights ? orderUnitsByMix(units, (u) => u.subKey, targetWeights, rand) : shuffle(units.slice(), rand);
+    const ordered = shuffle(units.slice(), rand);
     const P0 = compileUnits(ordered);
     if (isCastle && hasInvalidCastleTile(P0)) continue;
     const p0 = checkFullPoolSolvable(P0, {
@@ -283,6 +277,12 @@ export function generateVertexHybridPuzzle({
     const active = new Uint8Array(ordered.length).fill(1);
     let nA = itemsA.length;
     let nB = itemsB.length;
+    let nT0 = 0;
+    let nT1 = 0;
+    for (let i = 0; i < ordered.length; i++) {
+      if (ordered[i].track === 0) nT0++;
+      else nT1++;
+    }
     const compileCurrent = () => {
       const sub = [];
       for (let i = 0; i < ordered.length; i++) if (active[i]) sub.push(ordered[i]);
@@ -296,34 +296,90 @@ export function generateVertexHybridPuzzle({
       active[idx] = 0;
       if (ordered[idx].side === 'A') nA--;
       else nB--;
+      if (ordered[idx].track === 0) nT0--;
+      else nT1--;
       return () => {
         active[idx] = 1;
         if (ordered[idx].side === 'A') nA++;
         else nB++;
+        if (ordered[idx].track === 0) nT0++;
+        else nT1++;
       };
     };
-    const buildIdxs = () => {
-      const rem = [];
-      for (let i = 0; i < ordered.length; i++) if (active[i]) rem.push(i);
-      if (!targetWeights) { shuffle(rem, rand); return rem; }
-      return orderUnitsByMix(rem.map((idx) => ({ idx, subKey: ordered[idx].subKey })), (u) => u.subKey, targetWeights, rand)
-        .map((u) => u.idx);
+
+    // Live ratio-tracking rule pass: at every drop step, pick from whichever side (track 0 vs 1)
+    // is currently above `trackTarget`, walking straight down the target-ratio diagonal!
+    const runDynamicRulePass = (mode, initProvedSol) => {
+      if (!useTwoBucketTrack) {
+        const rem = [];
+        for (let i = 0; i < ordered.length; i++) if (active[i]) rem.push(i);
+        shuffle(rem, rand);
+        return pruneRulePass(rem, {
+          deadline, canAct, applyAct, compileCurrent, mode, fastUpto, initProvedSol,
+        }).provedSol;
+      }
+      const q0 = [], q1 = [];
+      for (let i = 0; i < ordered.length; i++) {
+        if (!active[i]) continue;
+        if (ordered[i].track === 0) q0.push(i);
+        else q1.push(i);
+      }
+      shuffle(q0, rand);
+      shuffle(q1, rand);
+      let i0 = 0, i1 = 0;
+      let provedSol = initProvedSol;
+      while ((i0 < q0.length || i1 < q1.length) && Date.now() < deadline) {
+        const tot = nT0 + nT1;
+        const curShare = tot > 0 ? nT0 / tot : 0.5;
+        let pick0;
+        if (i0 >= q0.length) pick0 = false;
+        else if (i1 >= q1.length) pick0 = true;
+        else pick0 = curShare >= trackTarget;
+        const idx = pick0 ? q0[i0++] : q1[i1++];
+        if (!canAct(idx)) continue;
+        // Guard: don't strip an already under-represented side during fast pass once the other side is exhausted
+        if (pick0 && i1 >= q1.length && curShare < trackTarget - 0.10) continue;
+        if (!pick0 && i0 >= q0.length && curShare > trackTarget + 0.10) continue;
+        const res = pruneRulePass([idx], {
+          deadline, canAct, applyAct, compileCurrent, mode, fastUpto, initProvedSol: provedSol,
+        });
+        provedSol = res.provedSol;
+      }
+      return provedSol;
+    };
+
+    // Bresenham-interleaved Pass 2 order walking down the exact `trackTarget` diagonal
+    const buildPass2Idxs = () => {
+      const q0 = [], q1 = [];
+      for (let i = 0; i < ordered.length; i++) {
+        if (!active[i]) continue;
+        if (ordered[i].track === 0) q0.push(i);
+        else q1.push(i);
+      }
+      shuffle(q0, rand);
+      shuffle(q1, rand);
+      if (!useTwoBucketTrack) return shuffle(q0.concat(q1), rand);
+      const out = [];
+      let i0 = 0, i1 = 0, s0 = q0.length, s1 = q1.length;
+      while (i0 < q0.length || i1 < q1.length) {
+        const cur = (s0 + s1) > 0 ? s0 / (s0 + s1) : 0.5;
+        if (i0 < q0.length && (i1 >= q1.length || cur >= trackTarget)) {
+          out.push(q0[i0++]); s0--;
+        } else {
+          out.push(q1[i1++]); s1--;
+        }
+      }
+      return out;
     };
 
     let provedSol = p0.provedSol;
     if (p0.baseTight) {
-      const r0 = pruneRulePass(buildIdxs(), {
-        deadline, canAct, applyAct, compileCurrent, mode: 'propagate', initProvedSol: provedSol,
-      });
-      provedSol = r0.provedSol;
+      provedSol = runDynamicRulePass('propagate', provedSol);
     }
-    const r1 = pruneRulePass(buildIdxs(), {
-      deadline, canAct, applyAct, compileCurrent, mode: 'rules', fastUpto, initProvedSol: provedSol,
-    });
-    provedSol = r1.provedSol;
+    provedSol = runDynamicRulePass('rules', provedSol);
 
     const pass2 = pruneExactWithRollback({
-      buildPass2Actions: buildIdxs,
+      buildPass2Actions: buildPass2Idxs,
       deadline,
       canAct,
       applyAct,
