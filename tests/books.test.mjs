@@ -80,7 +80,7 @@ test('manifest.json matches every shipped CSV file, count, and section hierarchy
   }
 
   // Multi-tier Bonus books with oversized finales must classify as oversizedTail (preserving Beginner/Medium/Hard/Expert jump chips)
-  for (const id of ['masyu-white', 'masyu-black', 'masyu-skyscraper', 'masyu-symmetry', 'geradeweg-8x8', 'shingoki-8x8', 'shingoki-white-8x8', 'shingoki-black-8x8', 'balance-8x8', 'entryexit-8x8', 'doubleback-8x8', 'detour-8x8', 'myopia-8x8', 'myopia-ties-8x8']) {
+  for (const id of ['masyu-white', 'masyu-black', 'masyu-skyscraper', 'masyu-symmetry', 'shingoki-white-8x8', 'shingoki-black-8x8', 'entryexit-8x8', 'doubleback-8x8', 'detour-8x8', 'myopia-8x8', 'myopia-ties-8x8']) {
     const ps = parseCsv(fs.readFileSync(path.join(root, 'data', `${id}.csv`), 'utf8'));
     assert.equal(classifyBrowseSections(ps).mode, 'oversizedTail', `${id} should keep tier headers before oversized bonus tail`);
   }
@@ -96,7 +96,7 @@ test('manifest.json matches every shipped CSV file, count, and section hierarchy
   const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const webManifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
-  const families = ['Masyu', 'Slitherlink', 'Mid-loop', 'Castle Wall', 'Corral', 'Simple Loop'];
+  const families = ['Masyu', 'Slitherlink', 'Mid-loop', 'Castle Wall', 'Corral', 'Geradeweg', 'Shingoki', 'Balance Loop', 'Simple Loop'];
   for (const label of families) {
     assert.ok(indexHtml.includes(label), `index.html meta copy missing family "${label}"`);
     assert.ok(webManifest.description.includes(label), `manifest.webmanifest missing family "${label}"`);
@@ -140,6 +140,12 @@ test('following hints from an empty board solves shipped Beginner and Medium puz
     'corral-12x12-beginner', 'corral-12x12-medium',
     'corral-10x16-beginner', 'corral-10x16-medium',
     'hybrid-corral-masyu', 'hybrid-corral-slither', 'hybrid-corral-midloop', 'hybrid-corral-castle', 'hybrid-corral-simple',
+    'geradeweg-8x8-beginner', 'geradeweg-8x8-medium', 'geradeweg-10x10-beginner', 'geradeweg-12x12-medium', 'geradeweg-10x16-beginner',
+    'shingoki-8x8-beginner', 'shingoki-8x8-medium', 'shingoki-10x10-beginner', 'shingoki-12x12-medium', 'shingoki-10x16-beginner',
+    'balance-8x8-beginner', 'balance-8x8-medium', 'balance-10x10-beginner', 'balance-12x12-medium', 'balance-10x16-beginner',
+    'hybrid-geradeweg-masyu', 'hybrid-geradeweg-slither', 'hybrid-geradeweg-midloop', 'hybrid-geradeweg-castle', 'hybrid-geradeweg-corral', 'hybrid-geradeweg-simple',
+    'hybrid-shingoki-masyu', 'hybrid-shingoki-slither', 'hybrid-shingoki-midloop', 'hybrid-shingoki-castle', 'hybrid-shingoki-corral', 'hybrid-shingoki-simple', 'hybrid-geradeweg-shingoki',
+    'hybrid-balance-masyu', 'hybrid-balance-slither', 'hybrid-balance-midloop', 'hybrid-balance-castle', 'hybrid-balance-corral', 'hybrid-balance-simple', 'hybrid-geradeweg-balance', 'hybrid-shingoki-balance',
     'myopia-8x8', 'myopia-ties-8x8',
     'masyu-gray', 'masyu-swiss-10x10', 'hybrid-masyu-simple',
   ];
@@ -272,6 +278,10 @@ test('orderUnitsByMix, mixRatioOf, pickStratifiedMix, and targetMix across gener
     { rows: 7, cols: 7, style: 'myopia-masyu', targetMix: { My: 0.70, Sec: 0.30 }, seed: 104 },
     { rows: 7, cols: 7, style: 'slither', targetMix: { A: 0.70, B: 0.30 }, seed: 105 },
     { rows: 8, cols: 8, style: 'full-mixed', targetMix: { L: 0.70, X: 0.30 }, seed: 106 },
+    { rows: 8, cols: 8, style: 'geradeweg-masyu', targetMix: { A: 0.70, B: 0.30 }, seed: 107 },
+    { rows: 8, cols: 8, style: 'shingoki-slither', targetMix: { A: 0.30, B: 0.70 }, seed: 108 },
+    { rows: 8, cols: 8, style: 'balance-castle', targetMix: { A: 0.50, B: 0.50 }, seed: 109 },
+    { rows: 8, cols: 8, style: 'shingoki-balance', targetMix: { A: 0.70, B: 0.30 }, seed: 110 },
   ];
   for (const cfg of cases) {
     const p = generatePuzzle({ ...cfg, budgetMs: 8000 });

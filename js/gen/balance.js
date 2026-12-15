@@ -148,7 +148,7 @@ export function generateBalancePuzzle({
 
     const ordered = orderForPrune(seeded);
     const p0 = checkFullPoolSolvable(compileB(sortCell(ordered)), {
-      beginnerOnly, mediumOnly, fastUpto, pruneNodeCap,
+      beginnerOnly, mediumOnly, fastUpto, pruneNodeCap, skipPropagateForBeginner: true,
     });
     if (!p0.ok) continue;
 

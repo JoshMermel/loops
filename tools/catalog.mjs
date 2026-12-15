@@ -7,6 +7,9 @@ const FAMILY_ICONS = {
   'Mid-loop': '🎯',
   'Castle Wall': '🏰',
   Corral: '🐄',
+  Geradeweg: '📏',
+  Shingoki: '🚦',
+  'Balance Loop': '⚖️',
   'Simple Loop': '🔁',
 };
 const FAMILY_ORDER = Object.keys(FAMILY_ICONS);
@@ -26,6 +29,27 @@ const HYBRID_PAIR_BLURBS = {
   'Corral + Mid-loop': 'Corral sightline numbers paired with teal Mid-loop midpoint dots.',
   'Corral + Castle Wall': 'Corral sightline numbers paired with Castle Wall blocks and arrows.',
   'Corral + Simple Loop': 'Corral sightline numbers on a Simple Loop visiting every dot.',
+  'Geradeweg + Masyu': 'Geradeweg straight-length squares paired with Masyu circles.',
+  'Geradeweg + Slitherlink': 'Geradeweg straight-length squares paired with numbered Slitherlink cells.',
+  'Geradeweg + Mid-loop': 'Geradeweg straight-length squares paired with teal Mid-loop midpoint dots.',
+  'Geradeweg + Castle Wall': 'Geradeweg straight-length squares paired with Castle Wall blocks and arrows.',
+  'Geradeweg + Corral': 'Geradeweg straight-length squares paired with Corral sightline numbers.',
+  'Geradeweg + Simple Loop': 'Geradeweg straight-length squares on a Simple Loop visiting every dot.',
+  'Shingoki + Masyu': 'Shingoki straight/turn diamonds paired with Masyu circles.',
+  'Shingoki + Slitherlink': 'Shingoki straight/turn diamonds paired with numbered Slitherlink cells.',
+  'Shingoki + Mid-loop': 'Shingoki straight/turn diamonds paired with teal Mid-loop midpoint dots.',
+  'Shingoki + Castle Wall': 'Shingoki straight/turn diamonds paired with Castle Wall blocks and arrows.',
+  'Shingoki + Corral': 'Shingoki straight/turn diamonds paired with Corral sightline numbers.',
+  'Shingoki + Simple Loop': 'Shingoki straight/turn diamonds on a Simple Loop visiting every dot.',
+  'Geradeweg + Shingoki': 'Geradeweg straight-length squares paired with Shingoki arm-sum diamonds.',
+  'Balance Loop + Masyu': 'Balance Loop equal/unequal-arm hexagons paired with Masyu circles.',
+  'Balance Loop + Slitherlink': 'Balance Loop hexagons paired with numbered Slitherlink cells.',
+  'Balance Loop + Mid-loop': 'Balance Loop hexagons paired with teal Mid-loop midpoint dots.',
+  'Balance Loop + Castle Wall': 'Balance Loop hexagons paired with Castle Wall blocks and arrows.',
+  'Balance Loop + Corral': 'Balance Loop hexagons paired with Corral sightline numbers.',
+  'Balance Loop + Simple Loop': 'Balance Loop hexagons on a Simple Loop visiting every dot.',
+  'Geradeweg + Balance Loop': 'Geradeweg straight-length squares paired with Balance Loop hexagons.',
+  'Shingoki + Balance Loop': 'Shingoki straight/turn diamonds paired with Balance Loop hexagons.',
 };
 
 function hybridsSubFor(family) {
@@ -52,7 +76,7 @@ export const MANIFEST_META = {
     {
       name: 'Start here',
       icon: '🌱',
-      blurb: 'Small Beginner warm-ups to learn Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, and Simple Loop.',
+      blurb: 'Small Beginner warm-ups to learn Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Geradeweg, Shingoki, Balance Loop, and Simple Loop.',
     },
     {
       name: 'Masyu',
@@ -152,6 +176,62 @@ export const MANIFEST_META = {
       },
     },
     {
+      name: 'Geradeweg',
+      icon: '📏',
+      blurb: 'Every rounded square gives the exact length of its straight loop segment — if the loop turns there, both arms must have that length.',
+      subs: {
+        Classic: {
+          icon: '📚',
+          blurb: 'Standard Geradeweg boards by size, from 8×8 up to tall 10×16.',
+          subs: {
+            '8×8': { icon: '8️⃣', blurb: 'Compact 8×8 boards across all four difficulties.' },
+            '10×10': { icon: '🔟', blurb: 'Classic 10×10 boards across all four difficulties.' },
+            '12×12': { icon: '🔷', blurb: 'Big 12×12 boards across all four difficulties.' },
+            '10×16': { icon: '📏', blurb: 'Tall magazine-page 10×16 boards across all four difficulties.' },
+          },
+        },
+        Hybrids: hybridsSubFor('Geradeweg'),
+      },
+    },
+    {
+      name: 'Shingoki',
+      icon: '🚦',
+      blurb: 'Go straight through white diamonds and turn 90° at dark diamonds — each number is the sum of its two straight arms.',
+      subs: {
+        Classic: {
+          icon: '📚',
+          blurb: 'Standard Shingoki boards by size, from 8×8 up to tall 10×16.',
+          subs: {
+            '8×8': { icon: '8️⃣', blurb: 'Compact 8×8 boards across all four difficulties.' },
+            '10×10': { icon: '🔟', blurb: 'Classic 10×10 boards across all four difficulties.' },
+            '12×12': { icon: '🔷', blurb: 'Big 12×12 boards across all four difficulties.' },
+            '10×16': { icon: '📏', blurb: 'Tall magazine-page 10×16 boards across all four difficulties.' },
+          },
+        },
+        Bonus: { icon: '🎁', blurb: 'Themed Shingoki variations: All white and All black.' },
+        Hybrids: hybridsSubFor('Shingoki'),
+      },
+    },
+    {
+      name: 'Balance Loop',
+      icon: '⚖️',
+      blurb: 'Match equal straight arms at white hexagons and unequal arms at dark hexagons (going straight or turning 90°); numbers give the sum of both arms.',
+      subs: {
+        Classic: {
+          icon: '📚',
+          blurb: 'Standard Balance Loop boards by size, from 8×8 up to tall 10×16.',
+          subs: {
+            '8×8': { icon: '8️⃣', blurb: 'Compact 8×8 boards across all four difficulties.' },
+            '10×10': { icon: '🔟', blurb: 'Classic 10×10 boards across all four difficulties.' },
+            '12×12': { icon: '🔷', blurb: 'Big 12×12 boards across all four difficulties.' },
+            '10×16': { icon: '📏', blurb: 'Tall magazine-page 10×16 boards across all four difficulties.' },
+          },
+        },
+        Bonus: { icon: '🎁', blurb: 'Unnumbered, All white, and All black Balance Loop variations (24-puzzle tasting books).' },
+        Hybrids: hybridsSubFor('Balance Loop'),
+      },
+    },
+    {
       name: 'Simple Loop',
       icon: '🔁',
       blurb: 'Visit every single dot on the grid — Classic givens, Bonus themes, and Hybrids.',
@@ -172,18 +252,6 @@ export const MANIFEST_META = {
       icon: '🧪',
       blurb: 'Curated spotlight loop genres — each with a Beginner intro and a full 8×8 book.',
       subs: {
-        Geradeweg: {
-          icon: '📏',
-          blurb: 'Every circled number gives the exact length of its straight loop segment — and if the loop turns there, both arms must have that length.',
-        },
-        Shingoki: {
-          icon: '🚦',
-          blurb: 'Go straight through white numbered circles and turn 90° at black numbered circles — each number is the sum of its two straight arms.',
-        },
-        'Balance Loop': {
-          icon: '⚖️',
-          blurb: 'Match equal straight arms at white circles and unequal arms at black circles (going straight or turning 90°); numbers give the sum of both arms.',
-        },
         'Entry-Exit': {
           icon: '🚪',
           blurb: 'Visit every dot in one single loop, entering and exiting every region exactly once (2 border crossings per room).',
@@ -443,6 +511,30 @@ addIntroBook({
   pools: [
     { group: 'corral-intro', pool: 'intro_corral_5x5', cols: 5, rows: 5, style: 'corral', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 6000 },
     { group: 'corral-intro', pool: 'intro_corral_6x6', cols: 6, rows: 6, style: 'corral', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 8000 },
+  ],
+});
+addIntroBook({
+  id: 'geradeweg-intro', name: 'Geradeweg intro', label: '📏 Geradeweg',
+  blurb: 'Small 6×6 and 7×7 Beginner Geradeweg warm-ups, easiest first.',
+  pools: [
+    { group: 'labs-geradeweg', pool: 'intro_geradeweg_6x6', cols: 6, rows: 6, style: 'geradeweg', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 6000 },
+    { group: 'labs-geradeweg', pool: 'intro_geradeweg_7x7', cols: 7, rows: 7, style: 'geradeweg', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 8000 },
+  ],
+});
+addIntroBook({
+  id: 'shingoki-intro', name: 'Shingoki intro', label: '🚦 Shingoki',
+  blurb: 'Small 6×6 and 7×7 Beginner Shingoki warm-ups, easiest first.',
+  pools: [
+    { group: 'labs-shingoki', pool: 'intro_shingoki_6x6', cols: 6, rows: 6, style: 'shingoki', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 6000 },
+    { group: 'labs-shingoki', pool: 'intro_shingoki_7x7', cols: 7, rows: 7, style: 'shingoki', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 8000 },
+  ],
+});
+addIntroBook({
+  id: 'balance-intro', name: 'Balance Loop intro', label: '⚖️ Balance Loop',
+  blurb: 'Small 6×6 and 7×7 Beginner Balance Loop warm-ups, easiest first.',
+  pools: [
+    { group: 'labs-balance', pool: 'intro_balance_6x6', cols: 6, rows: 6, style: 'balance', tier: 'Beginner', total: 55, budgetSec: 60, perPuzzleMs: 8000 },
+    { group: 'labs-balance', pool: 'intro_balance_7x7', cols: 7, rows: 7, style: 'balance', tier: 'Beginner', total: 55, budgetSec: 60, perPuzzleMs: 10000 },
   ],
 });
 addIntroBook({
@@ -900,13 +992,136 @@ addMultiTierBook({
   ],
 });
 
-// ============================================================ Hybrids (27 books)
+// ============================================================ Geradeweg, Shingoki & Balance Loop Classic & Bonus
+
+addClassicFamily({
+  prefix: 'geradeweg',
+  titlePrefix: 'Geradeweg',
+  group: 'Geradeweg',
+  style: 'geradeweg',
+  tierBlurbs: [
+    'Warm-up Geradeweg boards using core straight-length caps, turn-arm equality, and wall bounces.',
+    'Run-fit bounds, arm-parity exclusions, and basic Inside/Outside shading.',
+    'Loop topology, crossing parity, and short single-thread lookahead.',
+    'Deep lookahead chains on pure Geradeweg grids.',
+  ],
+  sizes: [
+    { slug: '8x8', dimLabel: '8×8', pool: 'geradeweg_8x8', cols: 8, rows: 8, fillGroup: 'geradeweg-classic', budgetSec: 480, perPuzzleMs: 12000 },
+    { slug: '10x10', dimLabel: '10×10', pool: 'geradeweg_10x10', cols: 10, rows: 10, fillGroup: 'geradeweg-classic', budgetSec: 720, perPuzzleMs: 18000 },
+    { slug: '12x12', dimLabel: '12×12', pool: 'geradeweg_12x12', cols: 12, rows: 12, fillGroup: 'geradeweg-classic', budgetSec: 1200, perPuzzleMs: 25000 },
+    { slug: '10x16', dimLabel: '10×16', pool: 'geradeweg_10x16', cols: 10, rows: 16, fillGroup: 'geradeweg-classic', budgetSec: 1500, perPuzzleMs: 30000 },
+  ],
+});
+
+addClassicFamily({
+  prefix: 'shingoki',
+  titlePrefix: 'Shingoki',
+  group: 'Shingoki',
+  style: 'shingoki',
+  tierBlurbs: [
+    'Warm-up Shingoki boards using straight/turn axis forces and direct arm-sum caps.',
+    'Arm-fit bounds, turn-reach exclusions, and basic Inside/Outside shading.',
+    'Diamond shading, loop topology, and short single-thread lookahead.',
+    'Deep lookahead chains on pure Shingoki grids.',
+  ],
+  sizes: [
+    { slug: '8x8', dimLabel: '8×8', pool: 'shingoki_8x8', cols: 8, rows: 8, fillGroup: 'shingoki-classic', budgetSec: 480, perPuzzleMs: 12000 },
+    { slug: '10x10', dimLabel: '10×10', pool: 'shingoki_10x10', cols: 10, rows: 10, fillGroup: 'shingoki-classic', budgetSec: 720, perPuzzleMs: 18000 },
+    { slug: '12x12', dimLabel: '12×12', pool: 'shingoki_12x12', cols: 12, rows: 12, fillGroup: 'shingoki-classic', budgetSec: 1200, perPuzzleMs: 25000 },
+    { slug: '10x16', dimLabel: '10×16', pool: 'shingoki_10x16', cols: 10, rows: 16, fillGroup: 'shingoki-classic', budgetSec: 1800, perPuzzleMs: 30000 },
+  ],
+  mixPalette: PAL_MASYU_WB,
+  stratifyMix: true,
+});
+
+addMultiTierBook({
+  id: 'shingoki-white-8x8',
+  name: 'All-white Shingoki (8×8)',
+  label: '⚪ All white (8×8)',
+  group: 'Shingoki',
+  sub: 'Bonus',
+  tiers: '50,200,200,50',
+  blurb: '500 all-white Shingoki puzzles across Beginner through Expert (every diamond goes straight through with exact segment length), plus oversized 12×12 bonus finales.',
+  pools: [{ group: 'labs-shingoki-twists', pool: 'shingoki_white_8x8', cols: 8, rows: 8, style: 'shingoki-white', needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 15000 }],
+  bonusPools: [{ group: 'labs-shingoki-twists', pool: 'shingoki_white_12x12', cols: 12, rows: 12, style: 'shingoki-white', total: 12, budgetSec: 180, perPuzzleMs: 25000 }],
+});
+
+addMultiTierBook({
+  id: 'shingoki-black-8x8',
+  name: 'All-black Shingoki (8×8)',
+  label: '⚫ All black (8×8)',
+  group: 'Shingoki',
+  sub: 'Bonus',
+  tiers: '50,200,200,50',
+  blurb: '500 all-black Shingoki puzzles across Beginner through Expert (every diamond turns 90° with arm-length sum), plus oversized 12×12 bonus finales.',
+  pools: [{ group: 'labs-shingoki-twists', pool: 'shingoki_black_8x8', cols: 8, rows: 8, style: 'shingoki-black', needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 12000 }],
+  bonusPools: [{ group: 'labs-shingoki-twists', pool: 'shingoki_black_12x12', cols: 12, rows: 12, style: 'shingoki-black', total: 12, budgetSec: 180, perPuzzleMs: 25000 }],
+});
+
+addClassicFamily({
+  prefix: 'balance',
+  titlePrefix: 'Balance Loop',
+  group: 'Balance Loop',
+  style: 'balance',
+  tierBlurbs: [
+    'Warm-up Balance Loop boards using equal-arm halves and direct unequal-arm caps.',
+    'Arm-partner bounds, unnumbered reach inequalities, and basic Inside/Outside shading.',
+    'Loop topology, crossing parity, and short single-thread lookahead.',
+    'Deep lookahead chains on pure Balance Loop grids.',
+  ],
+  sizes: [
+    { slug: '8x8', dimLabel: '8×8', pool: 'balance_8x8', cols: 8, rows: 8, fillGroup: 'balance-classic', budgetSec: 600, perPuzzleMs: 15000 },
+    { slug: '10x10', dimLabel: '10×10', pool: 'balance_10x10', cols: 10, rows: 10, fillGroup: 'balance-classic', budgetSec: 1200, perPuzzleMs: 20000 },
+    { slug: '12x12', dimLabel: '12×12', pool: 'balance_12x12', cols: 12, rows: 12, fillGroup: 'balance-classic', budgetSec: 2400, perPuzzleMs: 30000 },
+    { slug: '10x16', dimLabel: '10×16', pool: 'balance_10x16', cols: 10, rows: 16, fillGroup: 'balance-classic', budgetSec: 2400, perPuzzleMs: 30000 },
+  ],
+  mixPalette: PAL_MASYU_WB,
+  stratifyMix: true,
+});
+
+addMultiTierBook({
+  id: 'balance-unnumbered-8x8',
+  name: 'Unnumbered Balance Loop (8×8)',
+  label: '🔘 Unnumbered (8×8)',
+  group: 'Balance Loop',
+  sub: 'Bonus',
+  tiers: '0,0,8,12',
+  expertPlus: 4,
+  stratifyMix: true,
+  blurb: '24 unnumbered Balance Loop puzzles (Hard through Expert+) — pure equal vs. unequal arm hexagons with no numbers at all.',
+  pools: [{ group: 'labs-balance-twists', pool: 'balance_unnum_8x8', cols: 8, rows: 8, style: 'balance-unnumbered', mixPalette: PAL_MASYU_WB, needs: [0, 0, 10, 14], inlineExpertPlus: 6, budgetSec: 180, perPuzzleMs: 12000 }],
+});
+
+addMultiTierBook({
+  id: 'balance-white-8x8',
+  name: 'All-white Balance Loop (8×8)',
+  label: '⚪ All white (8×8)',
+  group: 'Balance Loop',
+  sub: 'Bonus',
+  tiers: '4,8,8,4',
+  blurb: '24 all-white Balance Loop puzzles across Beginner through Expert — every hexagon has equal straight arms.',
+  pools: [{ group: 'labs-balance-twists', pool: 'balance_white_8x8', cols: 8, rows: 8, style: 'balance-white', needs: [6, 10, 10, 6], budgetSec: 180, perPuzzleMs: 15000 }],
+});
+
+addMultiTierBook({
+  id: 'balance-black-8x8',
+  name: 'All-black Balance Loop (8×8)',
+  label: '⚫ All black (8×8)',
+  group: 'Balance Loop',
+  sub: 'Bonus',
+  tiers: '4,8,8,4',
+  blurb: '24 all-black Balance Loop puzzles across Beginner through Expert — every hexagon has unequal straight arms.',
+  pools: [{ group: 'labs-balance-twists', pool: 'balance_black_8x8', cols: 8, rows: 8, style: 'balance-black', needs: [6, 10, 10, 6], budgetSec: 180, perPuzzleMs: 12000 }],
+});
+
+// ============================================================ Hybrids (48 books)
 
 const PAL_SLITHER = hybridPalette('S', 'C', 0.72);
 const PAL_MIDLOOP = hybridPalette('D', 'Sec', 0.72);
 const PAL_CASTLE = hybridPalette('Cw', 'Sec', 0.70);
 const PAL_CORRAL = hybridPalette('Kr', 'Sec', 0.70);
 const PAL_MYOPIA = hybridPalette('My', 'Sec', 0.72);
+const PAL_PAIR_AB = hybridPalette('A', 'B', 0.70);
 
 const HYBRIDS = [
   ['hybrid-masyu-simple', 'Masyu + Simple Loop', '⚪🔁 Classic (8×8)', 'Masyu + Simple Loop',
@@ -984,6 +1199,72 @@ const HYBRIDS = [
   ['hybrid-corral-gray-simple', 'Gray Corral + Simple Loop', '🐄🔁 All-gray (8×8)', 'Corral + Simple Loop',
     'All-gray Corral sightline numbers on a Simple Loop visiting every dot — deduce every clue’s side.',
     { group: 'corral-hybrids', pool: 'hybrid_corral_gray_full_8x8', cols: 8, rows: 8, style: 'corral-gray-full', budgetSec: 480, perPuzzleMs: 15000 }],
+  // Geradeweg pairwise hybrids (6)
+  ['hybrid-geradeweg-masyu', 'Geradeweg + Masyu', '📏⚪ Classic (8×8)', 'Geradeweg + Masyu',
+    'Geradeweg straight-length squares paired with Masyu circles — every puzzle requires both.',
+    { group: 'geradeweg-hybrids', pool: 'hybrid_geradeweg_masyu_8x8', cols: 8, rows: 8, style: 'geradeweg-masyu', mixPalette: PAL_PAIR_AB, stratifyMix: true, budgetSec: 420, perPuzzleMs: 15000 }],
+  ['hybrid-geradeweg-slither', 'Geradeweg + Slitherlink', '📏🔢 Classic (8×8)', 'Geradeweg + Slitherlink',
+    'Geradeweg straight-length squares paired with numbered Slitherlink cells — every puzzle requires both.',
+    { group: 'geradeweg-hybrids', pool: 'hybrid_geradeweg_slither_8x8', cols: 8, rows: 8, style: 'geradeweg-slither', mixPalette: PAL_PAIR_AB, stratifyMix: true, budgetSec: 420, perPuzzleMs: 15000 }],
+  ['hybrid-geradeweg-midloop', 'Geradeweg + Mid-loop', '📏🎯 Classic (8×8)', 'Geradeweg + Mid-loop',
+    'Geradeweg straight-length squares paired with teal Mid-loop midpoint dots — every puzzle requires both.',
+    { group: 'geradeweg-hybrids', pool: 'hybrid_geradeweg_midloop_8x8', cols: 8, rows: 8, style: 'geradeweg-midloop', mixPalette: PAL_PAIR_AB, stratifyMix: true, budgetSec: 420, perPuzzleMs: 15000 }],
+  ['hybrid-geradeweg-castle', 'Geradeweg + Castle Wall', '📏🏰 Classic (8×8)', 'Geradeweg + Castle Wall',
+    'Geradeweg straight-length squares paired with Castle Wall blocks and arrows — every puzzle requires both.',
+    { group: 'geradeweg-hybrids', pool: 'hybrid_geradeweg_castle_8x8', cols: 8, rows: 8, style: 'geradeweg-castle', mixPalette: PAL_PAIR_AB, stratifyMix: true, budgetSec: 420, perPuzzleMs: 15000 }],
+  ['hybrid-geradeweg-corral', 'Geradeweg + Corral', '📏🐄 Classic (8×8)', 'Geradeweg + Corral',
+    'Geradeweg straight-length squares paired with Corral sightline numbers — every puzzle requires both.',
+    { group: 'geradeweg-hybrids', pool: 'hybrid_geradeweg_corral_8x8', cols: 8, rows: 8, style: 'geradeweg-corral', mixPalette: PAL_PAIR_AB, stratifyMix: true, budgetSec: 420, perPuzzleMs: 15000 }],
+  ['hybrid-geradeweg-simple', 'Geradeweg + Simple Loop', '📏🔁 Classic (8×8)', 'Geradeweg + Simple Loop',
+    'Geradeweg straight-length squares on a Simple Loop that visits every single dot.',
+    { group: 'geradeweg-hybrids', pool: 'hybrid_geradeweg_full_8x8', cols: 8, rows: 8, style: 'geradeweg-full', budgetSec: 420, perPuzzleMs: 15000 }],
+  // Shingoki pairwise hybrids (7)
+  ['hybrid-shingoki-masyu', 'Shingoki + Masyu', '🚦⚪ Classic (8×8)', 'Shingoki + Masyu',
+    'Shingoki straight/turn diamonds paired with Masyu circles — every puzzle requires both.',
+    { group: 'shingoki-hybrids', pool: 'hybrid_shingoki_masyu_8x8', cols: 8, rows: 8, style: 'shingoki-masyu', mixPalette: PAL_PAIR_AB, stratifyMix: true, budgetSec: 420, perPuzzleMs: 15000 }],
+  ['hybrid-shingoki-slither', 'Shingoki + Slitherlink', '🚦🔢 Classic (8×8)', 'Shingoki + Slitherlink',
+    'Shingoki straight/turn diamonds paired with numbered Slitherlink cells — every puzzle requires both.',
+    { group: 'shingoki-hybrids', pool: 'hybrid_shingoki_slither_8x8', cols: 8, rows: 8, style: 'shingoki-slither', mixPalette: PAL_PAIR_AB, stratifyMix: true, budgetSec: 420, perPuzzleMs: 15000 }],
+  ['hybrid-shingoki-midloop', 'Shingoki + Mid-loop', '🚦🎯 Classic (8×8)', 'Shingoki + Mid-loop',
+    'Shingoki straight/turn diamonds paired with teal Mid-loop midpoint dots — every puzzle requires both.',
+    { group: 'shingoki-hybrids', pool: 'hybrid_shingoki_midloop_8x8', cols: 8, rows: 8, style: 'shingoki-midloop', mixPalette: PAL_PAIR_AB, stratifyMix: true, budgetSec: 420, perPuzzleMs: 15000 }],
+  ['hybrid-shingoki-castle', 'Shingoki + Castle Wall', '🚦🏰 Classic (8×8)', 'Shingoki + Castle Wall',
+    'Shingoki straight/turn diamonds paired with Castle Wall blocks and arrows — every puzzle requires both.',
+    { group: 'shingoki-hybrids', pool: 'hybrid_shingoki_castle_8x8', cols: 8, rows: 8, style: 'shingoki-castle', mixPalette: PAL_PAIR_AB, stratifyMix: true, budgetSec: 420, perPuzzleMs: 15000 }],
+  ['hybrid-shingoki-corral', 'Shingoki + Corral', '🚦🐄 Classic (8×8)', 'Shingoki + Corral',
+    'Shingoki straight/turn diamonds paired with Corral sightline numbers — every puzzle requires both.',
+    { group: 'shingoki-hybrids', pool: 'hybrid_shingoki_corral_8x8', cols: 8, rows: 8, style: 'shingoki-corral', mixPalette: PAL_PAIR_AB, stratifyMix: true, budgetSec: 420, perPuzzleMs: 15000 }],
+  ['hybrid-shingoki-simple', 'Shingoki + Simple Loop', '🚦🔁 Classic (8×8)', 'Shingoki + Simple Loop',
+    'Shingoki straight/turn diamonds on a Simple Loop that visits every single dot.',
+    { group: 'shingoki-hybrids', pool: 'hybrid_shingoki_full_8x8', cols: 8, rows: 8, style: 'shingoki-full', mixPalette: PAL_MASYU_WB, stratifyMix: true, budgetSec: 420, perPuzzleMs: 15000 }],
+  ['hybrid-geradeweg-shingoki', 'Geradeweg + Shingoki', '📏🚦 Classic (8×8)', 'Geradeweg + Shingoki',
+    'Geradeweg straight-length squares paired with Shingoki arm-sum diamonds — every puzzle requires both.',
+    { group: 'shingoki-hybrids', pool: 'hybrid_geradeweg_shingoki_8x8', cols: 8, rows: 8, style: 'geradeweg-shingoki', mixPalette: PAL_PAIR_AB, stratifyMix: true, budgetSec: 420, perPuzzleMs: 15000 }],
+  // Balance Loop pairwise hybrids (8)
+  ['hybrid-balance-masyu', 'Balance Loop + Masyu', '⚖️⚪ Classic (8×8)', 'Balance Loop + Masyu',
+    'Balance Loop equal/unequal-arm hexagons paired with Masyu circles — every puzzle requires both.',
+    { group: 'balance-hybrids', pool: 'hybrid_balance_masyu_8x8', cols: 8, rows: 8, style: 'balance-masyu', mixPalette: PAL_PAIR_AB, stratifyMix: true, budgetSec: 420, perPuzzleMs: 15000 }],
+  ['hybrid-balance-slither', 'Balance Loop + Slitherlink', '⚖️🔢 Classic (8×8)', 'Balance Loop + Slitherlink',
+    'Balance Loop hexagons paired with numbered Slitherlink cells — every puzzle requires both.',
+    { group: 'balance-hybrids', pool: 'hybrid_balance_slither_8x8', cols: 8, rows: 8, style: 'balance-slither', mixPalette: PAL_PAIR_AB, stratifyMix: true, budgetSec: 420, perPuzzleMs: 15000 }],
+  ['hybrid-balance-midloop', 'Balance Loop + Mid-loop', '⚖️🎯 Classic (8×8)', 'Balance Loop + Mid-loop',
+    'Balance Loop hexagons paired with teal Mid-loop midpoint dots — every puzzle requires both.',
+    { group: 'balance-hybrids', pool: 'hybrid_balance_midloop_8x8', cols: 8, rows: 8, style: 'balance-midloop', mixPalette: PAL_PAIR_AB, stratifyMix: true, budgetSec: 420, perPuzzleMs: 15000 }],
+  ['hybrid-balance-castle', 'Balance Loop + Castle Wall', '⚖️🏰 Classic (8×8)', 'Balance Loop + Castle Wall',
+    'Balance Loop hexagons paired with Castle Wall blocks and arrows — every puzzle requires both.',
+    { group: 'balance-hybrids', pool: 'hybrid_balance_castle_8x8', cols: 8, rows: 8, style: 'balance-castle', mixPalette: PAL_PAIR_AB, stratifyMix: true, budgetSec: 420, perPuzzleMs: 15000 }],
+  ['hybrid-balance-corral', 'Balance Loop + Corral', '⚖️🐄 Classic (8×8)', 'Balance Loop + Corral',
+    'Balance Loop hexagons paired with Corral sightline numbers — every puzzle requires both.',
+    { group: 'balance-hybrids', pool: 'hybrid_balance_corral_8x8', cols: 8, rows: 8, style: 'balance-corral', mixPalette: PAL_PAIR_AB, stratifyMix: true, budgetSec: 420, perPuzzleMs: 15000 }],
+  ['hybrid-balance-simple', 'Balance Loop + Simple Loop', '⚖️🔁 Classic (8×8)', 'Balance Loop + Simple Loop',
+    'Balance Loop hexagons on a Simple Loop that visits every single dot.',
+    { group: 'balance-hybrids', pool: 'hybrid_balance_full_8x8', cols: 8, rows: 8, style: 'balance-full', mixPalette: PAL_MASYU_WB, stratifyMix: true, budgetSec: 420, perPuzzleMs: 15000 }],
+  ['hybrid-geradeweg-balance', 'Geradeweg + Balance Loop', '📏⚖️ Classic (8×8)', 'Geradeweg + Balance Loop',
+    'Geradeweg straight-length squares paired with Balance Loop hexagons — every puzzle requires both.',
+    { group: 'balance-hybrids', pool: 'hybrid_geradeweg_balance_8x8', cols: 8, rows: 8, style: 'geradeweg-balance', mixPalette: PAL_PAIR_AB, stratifyMix: true, budgetSec: 420, perPuzzleMs: 15000 }],
+  ['hybrid-shingoki-balance', 'Shingoki + Balance Loop', '🚦⚖️ Classic (8×8)', 'Shingoki + Balance Loop',
+    'Shingoki straight/turn diamonds paired with Balance Loop hexagons — every puzzle requires both.',
+    { group: 'balance-hybrids', pool: 'hybrid_shingoki_balance_8x8', cols: 8, rows: 8, style: 'shingoki-balance', mixPalette: PAL_PAIR_AB, stratifyMix: true, budgetSec: 420, perPuzzleMs: 15000 }],
 ];
 
 for (const [id, name, label, pair, blurb, cfg] of HYBRIDS) {
@@ -1006,160 +1287,6 @@ for (const [id, name, label, pair, blurb, cfg] of HYBRIDS) {
 }
 
 // ============================================================ Labs (Novelties & Playtest Genres)
-
-BOOK_RECIPES.push({
-  id: 'geradeweg-intro',
-  name: 'Geradeweg intro',
-  label: '🌱 Intro (6×6–7×7)',
-  group: 'Labs',
-  sub: 'Geradeweg',
-  glob: 'intro_geradeweg_6x6,intro_geradeweg_7x7',
-  limit: 100,
-  onlyTier: 'Beginner',
-  balanceGroups: true,
-  blurb: 'Small 6×6 and 7×7 Beginner Geradeweg warm-ups, easiest first.',
-});
-POOL_JOBS.push(
-  makePoolJob({ group: 'labs-geradeweg', pool: 'intro_geradeweg_6x6', cols: 6, rows: 6, style: 'geradeweg', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 6000 }),
-  makePoolJob({ group: 'labs-geradeweg', pool: 'intro_geradeweg_7x7', cols: 7, rows: 7, style: 'geradeweg', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 8000 }),
-);
-
-addMultiTierBook({
-  id: 'geradeweg-8x8',
-  name: 'Geradeweg (8×8)',
-  label: '📏 Geradeweg (8×8)',
-  group: 'Labs',
-  sub: 'Geradeweg',
-  tiers: '50,200,200,50',
-  expertPlus: 10,
-  blurb: '500 Geradeweg puzzles across all four difficulties (Beginner through Expert), plus Expert+ and oversized 12×16 bonus finales.',
-  pools: [{ group: 'labs-geradeweg', pool: 'geradeweg_8x8', cols: 8, rows: 8, style: 'geradeweg', needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 12000 }],
-  expertPlusPools: [{ group: 'labs-geradeweg', pool: 'geradeweg_8x8', cols: 8, rows: 8, style: 'geradeweg', tier: 'Expert+', totalTier: 12, budgetSec: 180, perPuzzleMs: 15000 }],
-  bonusPools: [{ group: 'labs-geradeweg', pool: 'geradeweg_12x16', cols: 12, rows: 16, style: 'geradeweg', total: 12, budgetSec: 120, perPuzzleMs: 20000 }],
-});
-
-BOOK_RECIPES.push({
-  id: 'shingoki-intro',
-  name: 'Shingoki intro',
-  label: '🌱 Intro (6×6–7×7)',
-  group: 'Labs',
-  sub: 'Shingoki',
-  glob: 'intro_shingoki_6x6,intro_shingoki_7x7',
-  limit: 100,
-  onlyTier: 'Beginner',
-  balanceGroups: true,
-  blurb: 'Small 6×6 and 7×7 Beginner Shingoki warm-ups, easiest first.',
-});
-POOL_JOBS.push(
-  makePoolJob({ group: 'labs-shingoki', pool: 'intro_shingoki_6x6', cols: 6, rows: 6, style: 'shingoki', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 6000 }),
-  makePoolJob({ group: 'labs-shingoki', pool: 'intro_shingoki_7x7', cols: 7, rows: 7, style: 'shingoki', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 8000 }),
-);
-
-addMultiTierBook({
-  id: 'shingoki-8x8',
-  name: 'Shingoki (8×8)',
-  label: '🚦 Shingoki (8×8)',
-  group: 'Labs',
-  sub: 'Shingoki',
-  tiers: '50,200,200,50',
-  expertPlus: 10,
-  stratifyMix: true,
-  blurb: '500 Shingoki puzzles across all four difficulties (Beginner through Expert), plus Expert+ and oversized 12×16 bonus finales.',
-  pools: [{ group: 'labs-shingoki', pool: 'shingoki_8x8', cols: 8, rows: 8, style: 'shingoki', mixPalette: PAL_MASYU_WB, needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 12000 }],
-  expertPlusPools: [{ group: 'labs-shingoki', pool: 'shingoki_8x8', cols: 8, rows: 8, style: 'shingoki', mixPalette: PAL_MASYU_WB, tier: 'Expert+', totalTier: 12, budgetSec: 180, perPuzzleMs: 15000 }],
-  bonusPools: [{ group: 'labs-shingoki', pool: 'shingoki_12x16', cols: 12, rows: 16, style: 'shingoki', mixPalette: PAL_MASYU_WB, total: 12, budgetSec: 120, perPuzzleMs: 20000 }],
-});
-
-addMultiTierBook({
-  id: 'shingoki-white-8x8',
-  name: 'All-white Shingoki (8×8)',
-  label: '⚪ All white (8×8)',
-  group: 'Labs',
-  sub: 'Shingoki',
-  tiers: '50,200,200,50',
-  blurb: '500 all-white Shingoki puzzles across Beginner through Expert (every circle goes straight through with exact segment length), plus oversized 12×12 bonus finales.',
-  pools: [{ group: 'labs-shingoki-twists', pool: 'shingoki_white_8x8', cols: 8, rows: 8, style: 'shingoki-white', needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 15000 }],
-  bonusPools: [{ group: 'labs-shingoki-twists', pool: 'shingoki_white_12x12', cols: 12, rows: 12, style: 'shingoki-white', total: 12, budgetSec: 180, perPuzzleMs: 25000 }],
-});
-
-addMultiTierBook({
-  id: 'shingoki-black-8x8',
-  name: 'All-black Shingoki (8×8)',
-  label: '⚫ All black (8×8)',
-  group: 'Labs',
-  sub: 'Shingoki',
-  tiers: '50,200,200,50',
-  blurb: '500 all-black Shingoki puzzles across Beginner through Expert (every circle turns 90° with arm-length sum), plus oversized 12×12 bonus finales.',
-  pools: [{ group: 'labs-shingoki-twists', pool: 'shingoki_black_8x8', cols: 8, rows: 8, style: 'shingoki-black', needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 12000 }],
-  bonusPools: [{ group: 'labs-shingoki-twists', pool: 'shingoki_black_12x12', cols: 12, rows: 12, style: 'shingoki-black', total: 12, budgetSec: 180, perPuzzleMs: 25000 }],
-});
-
-BOOK_RECIPES.push({
-  id: 'balance-intro',
-  name: 'Balance Loop intro',
-  label: '🌱 Intro (6×6–7×7)',
-  group: 'Labs',
-  sub: 'Balance Loop',
-  glob: 'intro_balance_6x6,intro_balance_7x7',
-  limit: 100,
-  onlyTier: 'Beginner',
-  balanceGroups: true,
-  blurb: 'Small 6×6 and 7×7 Beginner Balance Loop warm-ups, easiest first.',
-});
-POOL_JOBS.push(
-  makePoolJob({ group: 'labs-balance', pool: 'intro_balance_6x6', cols: 6, rows: 6, style: 'balance', tier: 'Beginner', total: 55, budgetSec: 60, perPuzzleMs: 8000 }),
-  makePoolJob({ group: 'labs-balance', pool: 'intro_balance_7x7', cols: 7, rows: 7, style: 'balance', tier: 'Beginner', total: 55, budgetSec: 60, perPuzzleMs: 10000 }),
-);
-
-addMultiTierBook({
-  id: 'balance-8x8',
-  name: 'Balance Loop (8×8)',
-  label: '⚖️ Balance Loop (8×8)',
-  group: 'Labs',
-  sub: 'Balance Loop',
-  tiers: '50,200,200,50',
-  expertPlus: 10,
-  stratifyMix: true,
-  blurb: '500 Balance Loop puzzles across all four difficulties (Beginner through Expert), plus Expert+ and oversized 12×12 bonus finales.',
-  pools: [{ group: 'labs-balance', pool: 'balance_8x8', cols: 8, rows: 8, style: 'balance', mixPalette: PAL_MASYU_WB, needs: [52, 204, 204, 52], budgetSec: 420, perPuzzleMs: 12000 }],
-  expertPlusPools: [{ group: 'labs-balance', pool: 'balance_8x8', cols: 8, rows: 8, style: 'balance', mixPalette: PAL_MASYU_WB, tier: 'Expert+', totalTier: 12, budgetSec: 180, perPuzzleMs: 15000 }],
-  bonusPools: [{ group: 'labs-balance', pool: 'balance_12x12', cols: 12, rows: 12, style: 'balance', mixPalette: PAL_MASYU_WB, total: 12, budgetSec: 180, perPuzzleMs: 25000 }],
-});
-
-addMultiTierBook({
-  id: 'balance-unnumbered-8x8',
-  name: 'Unnumbered Balance Loop (8×8)',
-  label: '🔘 Unnumbered (8×8)',
-  group: 'Labs',
-  sub: 'Balance Loop',
-  tiers: '0,0,8,12',
-  expertPlus: 4,
-  stratifyMix: true,
-  blurb: '24 unnumbered Balance Loop puzzles (Hard through Expert+) — pure equal vs. unequal arm circles with no numbers at all.',
-  pools: [{ group: 'labs-balance-twists', pool: 'balance_unnum_8x8', cols: 8, rows: 8, style: 'balance-unnumbered', mixPalette: PAL_MASYU_WB, needs: [0, 0, 10, 14], inlineExpertPlus: 6, budgetSec: 180, perPuzzleMs: 12000 }],
-});
-
-addMultiTierBook({
-  id: 'balance-white-8x8',
-  name: 'All-white Balance Loop (8×8)',
-  label: '⚪ All white (8×8)',
-  group: 'Labs',
-  sub: 'Balance Loop',
-  tiers: '4,8,8,4',
-  blurb: '24 all-white Balance Loop puzzles across Beginner through Expert — every circle has equal straight arms.',
-  pools: [{ group: 'labs-balance-twists', pool: 'balance_white_8x8', cols: 8, rows: 8, style: 'balance-white', needs: [6, 10, 10, 6], budgetSec: 180, perPuzzleMs: 15000 }],
-});
-
-addMultiTierBook({
-  id: 'balance-black-8x8',
-  name: 'All-black Balance Loop (8×8)',
-  label: '⚫ All black (8×8)',
-  group: 'Labs',
-  sub: 'Balance Loop',
-  tiers: '4,8,8,4',
-  blurb: '24 all-black Balance Loop puzzles across Beginner through Expert — every circle has unequal straight arms.',
-  pools: [{ group: 'labs-balance-twists', pool: 'balance_black_8x8', cols: 8, rows: 8, style: 'balance-black', needs: [6, 10, 10, 6], budgetSec: 180, perPuzzleMs: 12000 }],
-});
 
 BOOK_RECIPES.push({
   id: 'entryexit-intro',

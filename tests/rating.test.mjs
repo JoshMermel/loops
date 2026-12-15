@@ -608,7 +608,7 @@ test('named Medium/Hard pattern rules fire cleanly and respect negative/boundary
   assert.equal(RULES.find((r) => r.id === 'chokepoint').find(Pbad, stBad, {}).length, 0);
 
   // 14. nextSteps(..., without) filtering one imagine tier still finds costlier allowed imagine tiers
-  const expLocal = parseCsv(fs.readFileSync(path.join(root, 'data', 'balance-8x8.csv'), 'utf8'))
+  const expLocal = parseCsv(fs.readFileSync(path.join(root, 'data', 'balance-8x8-hard.csv'), 'utf8'))
     .filter((r) => r.rules && r.rules.includes('imagineLocal'))
     .slice(0, 10);
   const withoutLocal = RULES

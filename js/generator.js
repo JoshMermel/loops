@@ -24,6 +24,7 @@ import { SHINGOKI_STYLES, generateShingokiPuzzle } from './gen/shingoki.js';
 import { BALANCE_STYLES, generateBalancePuzzle } from './gen/balance.js';
 import { REGION_VISITS_STYLES, generateRegionVisitsPuzzle } from './gen/regionvisits.js';
 import { DETOUR_STYLES, generateDetourPuzzle } from './gen/detour.js';
+import { VERTEX_HYBRID_STYLES, generateVertexHybridPuzzle } from './gen/vertex_hybrids.js';
 
 export {
   makeRng, quadrantStats, randomLoop, allowedClues, allowedSlither, allowedMidloop,
@@ -48,6 +49,7 @@ const STYLE_DISPATCH = [
   { styles: BALANCE_STYLES, run: generateBalancePuzzle },
   { styles: REGION_VISITS_STYLES, run: generateRegionVisitsPuzzle },
   { styles: DETOUR_STYLES, run: generateDetourPuzzle },
+  { styles: VERTEX_HYBRID_STYLES, run: generateVertexHybridPuzzle },
 ];
 
 export const ALL_STYLES = new Set([

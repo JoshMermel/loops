@@ -15,6 +15,12 @@
     comment, the title) is ignored.
 -->
 
+## 2026-12-15 — Geradeweg, Shingoki & Balance Loop graduate from Labs + 21 new Hybrids
+
+- **Geradeweg, Shingoki, and Balance Loop are now top-level puzzle families**: Each now has full **Classic** shelves across **4 sizes** (`8×8`, `10×10`, `12×12`, and `10×16`) and all **4 difficulties** (500 puzzles per book — 24,000 new Classic puzzles), their Beginner warm-ups in **Start here**, and their themed books (`All white`, `All black`, and Balance Loop tasting twists) under **Bonus**.
+- **21 new pairwise Hybrid books (10,500 puzzles)**: Every pair across all 9 top-level puzzle families now has its own 500-puzzle hybrid book (cross-listed under both families' **Hybrids** shelves), with every puzzle verified to genuinely require both rule sets.
+- **Distinct clue shapes & Puzzle Builder**: Vertex clue genres now each have their own unmistakable shape — **Masyu** circles, **Geradeweg** rounded squares, **Shingoki** diamonds, and **Balance Loop** hexagons — and you can combine any of them freely in the **🛠 Puzzle Builder** card inside the Book Picker.
+
 ## 2026-12-12 — Labs section (6 new puzzle types) & friendlier mobile defaults
 
 - **New 🧪 Labs section with 6 puzzle types**: Added a **Labs** section featuring **Geradeweg** (exact straight-segment lengths), **Shingoki** (white straight / black turn arm-sum circles), **Balance Loop** (equal vs. unequal straight arms), and three room-border Simple Loop genres — **Entry-Exit** (enter each room once), **Double Back** (enter each room twice), and **Detour** (match each room's 90° turn count). Each comes with a Beginner intro and a full 8×8 book with bonus finales, hints, and printable booklets.

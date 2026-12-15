@@ -4,7 +4,7 @@
     {
       "name": "Start here",
       "icon": "🌱",
-      "blurb": "Small Beginner warm-ups to learn Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, and Simple Loop."
+      "blurb": "Small Beginner warm-ups to learn Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Geradeweg, Shingoki, Balance Loop, and Simple Loop."
     },
     {
       "name": "Masyu",
@@ -64,6 +64,21 @@
               "icon": "⚪🐄",
               "title": "Masyu + Corral",
               "blurb": "Corral sightline numbers paired with Masyu circles."
+            },
+            "Geradeweg": {
+              "icon": "⚪📏",
+              "title": "Masyu + Geradeweg",
+              "blurb": "Geradeweg straight-length squares paired with Masyu circles."
+            },
+            "Shingoki": {
+              "icon": "⚪🚦",
+              "title": "Masyu + Shingoki",
+              "blurb": "Shingoki straight/turn diamonds paired with Masyu circles."
+            },
+            "Balance Loop": {
+              "icon": "⚪⚖️",
+              "title": "Masyu + Balance Loop",
+              "blurb": "Balance Loop equal/unequal-arm hexagons paired with Masyu circles."
             },
             "Simple Loop": {
               "icon": "⚪🔁",
@@ -133,6 +148,21 @@
               "title": "Slitherlink + Corral",
               "blurb": "Circled Corral sightline numbers paired with plain Slitherlink edge counts."
             },
+            "Geradeweg": {
+              "icon": "🔢📏",
+              "title": "Slitherlink + Geradeweg",
+              "blurb": "Geradeweg straight-length squares paired with numbered Slitherlink cells."
+            },
+            "Shingoki": {
+              "icon": "🔢🚦",
+              "title": "Slitherlink + Shingoki",
+              "blurb": "Shingoki straight/turn diamonds paired with numbered Slitherlink cells."
+            },
+            "Balance Loop": {
+              "icon": "🔢⚖️",
+              "title": "Slitherlink + Balance Loop",
+              "blurb": "Balance Loop hexagons paired with numbered Slitherlink cells."
+            },
             "Simple Loop": {
               "icon": "🔢🔁",
               "title": "Slitherlink + Simple Loop",
@@ -196,6 +226,21 @@
               "icon": "🎯🐄",
               "title": "Mid-loop + Corral",
               "blurb": "Corral sightline numbers paired with teal Mid-loop midpoint dots."
+            },
+            "Geradeweg": {
+              "icon": "🎯📏",
+              "title": "Mid-loop + Geradeweg",
+              "blurb": "Geradeweg straight-length squares paired with teal Mid-loop midpoint dots."
+            },
+            "Shingoki": {
+              "icon": "🎯🚦",
+              "title": "Mid-loop + Shingoki",
+              "blurb": "Shingoki straight/turn diamonds paired with teal Mid-loop midpoint dots."
+            },
+            "Balance Loop": {
+              "icon": "🎯⚖️",
+              "title": "Mid-loop + Balance Loop",
+              "blurb": "Balance Loop hexagons paired with teal Mid-loop midpoint dots."
             },
             "Simple Loop": {
               "icon": "🎯🔁",
@@ -261,6 +306,21 @@
               "title": "Castle Wall + Corral",
               "blurb": "Corral sightline numbers paired with Castle Wall blocks and arrows."
             },
+            "Geradeweg": {
+              "icon": "🏰📏",
+              "title": "Castle Wall + Geradeweg",
+              "blurb": "Geradeweg straight-length squares paired with Castle Wall blocks and arrows."
+            },
+            "Shingoki": {
+              "icon": "🏰🚦",
+              "title": "Castle Wall + Shingoki",
+              "blurb": "Shingoki straight/turn diamonds paired with Castle Wall blocks and arrows."
+            },
+            "Balance Loop": {
+              "icon": "🏰⚖️",
+              "title": "Castle Wall + Balance Loop",
+              "blurb": "Balance Loop hexagons paired with Castle Wall blocks and arrows."
+            },
             "Simple Loop": {
               "icon": "🏰🔁",
               "title": "Castle Wall + Simple Loop",
@@ -325,10 +385,258 @@
               "title": "Corral + Castle Wall",
               "blurb": "Corral sightline numbers paired with Castle Wall blocks and arrows."
             },
+            "Geradeweg": {
+              "icon": "🐄📏",
+              "title": "Corral + Geradeweg",
+              "blurb": "Geradeweg straight-length squares paired with Corral sightline numbers."
+            },
+            "Shingoki": {
+              "icon": "🐄🚦",
+              "title": "Corral + Shingoki",
+              "blurb": "Shingoki straight/turn diamonds paired with Corral sightline numbers."
+            },
+            "Balance Loop": {
+              "icon": "🐄⚖️",
+              "title": "Corral + Balance Loop",
+              "blurb": "Balance Loop hexagons paired with Corral sightline numbers."
+            },
             "Simple Loop": {
               "icon": "🐄🔁",
               "title": "Corral + Simple Loop",
               "blurb": "Corral sightline numbers on a Simple Loop visiting every dot."
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Geradeweg",
+      "icon": "📏",
+      "blurb": "Every rounded square gives the exact length of its straight loop segment — if the loop turns there, both arms must have that length.",
+      "subs": {
+        "Classic": {
+          "icon": "📚",
+          "blurb": "Standard Geradeweg boards by size, from 8×8 up to tall 10×16.",
+          "subs": {
+            "8×8": {
+              "icon": "8️⃣",
+              "blurb": "Compact 8×8 boards across all four difficulties."
+            },
+            "10×10": {
+              "icon": "🔟",
+              "blurb": "Classic 10×10 boards across all four difficulties."
+            },
+            "12×12": {
+              "icon": "🔷",
+              "blurb": "Big 12×12 boards across all four difficulties."
+            },
+            "10×16": {
+              "icon": "📏",
+              "blurb": "Tall magazine-page 10×16 boards across all four difficulties."
+            }
+          }
+        },
+        "Hybrids": {
+          "icon": "🔀",
+          "blurb": "Geradeweg combined with another loop puzzle family — every puzzle genuinely needs both.",
+          "subs": {
+            "Masyu": {
+              "icon": "📏⚪",
+              "title": "Geradeweg + Masyu",
+              "blurb": "Geradeweg straight-length squares paired with Masyu circles."
+            },
+            "Slitherlink": {
+              "icon": "📏🔢",
+              "title": "Geradeweg + Slitherlink",
+              "blurb": "Geradeweg straight-length squares paired with numbered Slitherlink cells."
+            },
+            "Mid-loop": {
+              "icon": "📏🎯",
+              "title": "Geradeweg + Mid-loop",
+              "blurb": "Geradeweg straight-length squares paired with teal Mid-loop midpoint dots."
+            },
+            "Castle Wall": {
+              "icon": "📏🏰",
+              "title": "Geradeweg + Castle Wall",
+              "blurb": "Geradeweg straight-length squares paired with Castle Wall blocks and arrows."
+            },
+            "Corral": {
+              "icon": "📏🐄",
+              "title": "Geradeweg + Corral",
+              "blurb": "Geradeweg straight-length squares paired with Corral sightline numbers."
+            },
+            "Shingoki": {
+              "icon": "📏🚦",
+              "title": "Geradeweg + Shingoki",
+              "blurb": "Geradeweg straight-length squares paired with Shingoki arm-sum diamonds."
+            },
+            "Balance Loop": {
+              "icon": "📏⚖️",
+              "title": "Geradeweg + Balance Loop",
+              "blurb": "Geradeweg straight-length squares paired with Balance Loop hexagons."
+            },
+            "Simple Loop": {
+              "icon": "📏🔁",
+              "title": "Geradeweg + Simple Loop",
+              "blurb": "Geradeweg straight-length squares on a Simple Loop visiting every dot."
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Shingoki",
+      "icon": "🚦",
+      "blurb": "Go straight through white diamonds and turn 90° at dark diamonds — each number is the sum of its two straight arms.",
+      "subs": {
+        "Classic": {
+          "icon": "📚",
+          "blurb": "Standard Shingoki boards by size, from 8×8 up to tall 10×16.",
+          "subs": {
+            "8×8": {
+              "icon": "8️⃣",
+              "blurb": "Compact 8×8 boards across all four difficulties."
+            },
+            "10×10": {
+              "icon": "🔟",
+              "blurb": "Classic 10×10 boards across all four difficulties."
+            },
+            "12×12": {
+              "icon": "🔷",
+              "blurb": "Big 12×12 boards across all four difficulties."
+            },
+            "10×16": {
+              "icon": "📏",
+              "blurb": "Tall magazine-page 10×16 boards across all four difficulties."
+            }
+          }
+        },
+        "Bonus": {
+          "icon": "🎁",
+          "blurb": "Themed Shingoki variations: All white and All black."
+        },
+        "Hybrids": {
+          "icon": "🔀",
+          "blurb": "Shingoki combined with another loop puzzle family — every puzzle genuinely needs both.",
+          "subs": {
+            "Masyu": {
+              "icon": "🚦⚪",
+              "title": "Shingoki + Masyu",
+              "blurb": "Shingoki straight/turn diamonds paired with Masyu circles."
+            },
+            "Slitherlink": {
+              "icon": "🚦🔢",
+              "title": "Shingoki + Slitherlink",
+              "blurb": "Shingoki straight/turn diamonds paired with numbered Slitherlink cells."
+            },
+            "Mid-loop": {
+              "icon": "🚦🎯",
+              "title": "Shingoki + Mid-loop",
+              "blurb": "Shingoki straight/turn diamonds paired with teal Mid-loop midpoint dots."
+            },
+            "Castle Wall": {
+              "icon": "🚦🏰",
+              "title": "Shingoki + Castle Wall",
+              "blurb": "Shingoki straight/turn diamonds paired with Castle Wall blocks and arrows."
+            },
+            "Corral": {
+              "icon": "🚦🐄",
+              "title": "Shingoki + Corral",
+              "blurb": "Shingoki straight/turn diamonds paired with Corral sightline numbers."
+            },
+            "Geradeweg": {
+              "icon": "🚦📏",
+              "title": "Shingoki + Geradeweg",
+              "blurb": "Geradeweg straight-length squares paired with Shingoki arm-sum diamonds."
+            },
+            "Balance Loop": {
+              "icon": "🚦⚖️",
+              "title": "Shingoki + Balance Loop",
+              "blurb": "Shingoki straight/turn diamonds paired with Balance Loop hexagons."
+            },
+            "Simple Loop": {
+              "icon": "🚦🔁",
+              "title": "Shingoki + Simple Loop",
+              "blurb": "Shingoki straight/turn diamonds on a Simple Loop visiting every dot."
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Balance Loop",
+      "icon": "⚖️",
+      "blurb": "Match equal straight arms at white hexagons and unequal arms at dark hexagons (going straight or turning 90°); numbers give the sum of both arms.",
+      "subs": {
+        "Classic": {
+          "icon": "📚",
+          "blurb": "Standard Balance Loop boards by size, from 8×8 up to tall 10×16.",
+          "subs": {
+            "8×8": {
+              "icon": "8️⃣",
+              "blurb": "Compact 8×8 boards across all four difficulties."
+            },
+            "10×10": {
+              "icon": "🔟",
+              "blurb": "Classic 10×10 boards across all four difficulties."
+            },
+            "12×12": {
+              "icon": "🔷",
+              "blurb": "Big 12×12 boards across all four difficulties."
+            },
+            "10×16": {
+              "icon": "📏",
+              "blurb": "Tall magazine-page 10×16 boards across all four difficulties."
+            }
+          }
+        },
+        "Bonus": {
+          "icon": "🎁",
+          "blurb": "Unnumbered, All white, and All black Balance Loop variations (24-puzzle tasting books)."
+        },
+        "Hybrids": {
+          "icon": "🔀",
+          "blurb": "Balance Loop combined with another loop puzzle family — every puzzle genuinely needs both.",
+          "subs": {
+            "Masyu": {
+              "icon": "⚖️⚪",
+              "title": "Balance Loop + Masyu",
+              "blurb": "Balance Loop equal/unequal-arm hexagons paired with Masyu circles."
+            },
+            "Slitherlink": {
+              "icon": "⚖️🔢",
+              "title": "Balance Loop + Slitherlink",
+              "blurb": "Balance Loop hexagons paired with numbered Slitherlink cells."
+            },
+            "Mid-loop": {
+              "icon": "⚖️🎯",
+              "title": "Balance Loop + Mid-loop",
+              "blurb": "Balance Loop hexagons paired with teal Mid-loop midpoint dots."
+            },
+            "Castle Wall": {
+              "icon": "⚖️🏰",
+              "title": "Balance Loop + Castle Wall",
+              "blurb": "Balance Loop hexagons paired with Castle Wall blocks and arrows."
+            },
+            "Corral": {
+              "icon": "⚖️🐄",
+              "title": "Balance Loop + Corral",
+              "blurb": "Balance Loop hexagons paired with Corral sightline numbers."
+            },
+            "Geradeweg": {
+              "icon": "⚖️📏",
+              "title": "Balance Loop + Geradeweg",
+              "blurb": "Geradeweg straight-length squares paired with Balance Loop hexagons."
+            },
+            "Shingoki": {
+              "icon": "⚖️🚦",
+              "title": "Balance Loop + Shingoki",
+              "blurb": "Shingoki straight/turn diamonds paired with Balance Loop hexagons."
+            },
+            "Simple Loop": {
+              "icon": "⚖️🔁",
+              "title": "Balance Loop + Simple Loop",
+              "blurb": "Balance Loop hexagons on a Simple Loop visiting every dot."
             }
           }
         }
@@ -375,6 +683,21 @@
               "icon": "🔁🐄",
               "title": "Simple Loop + Corral",
               "blurb": "Corral sightline numbers on a Simple Loop visiting every dot."
+            },
+            "Geradeweg": {
+              "icon": "🔁📏",
+              "title": "Simple Loop + Geradeweg",
+              "blurb": "Geradeweg straight-length squares on a Simple Loop visiting every dot."
+            },
+            "Shingoki": {
+              "icon": "🔁🚦",
+              "title": "Simple Loop + Shingoki",
+              "blurb": "Shingoki straight/turn diamonds on a Simple Loop visiting every dot."
+            },
+            "Balance Loop": {
+              "icon": "🔁⚖️",
+              "title": "Simple Loop + Balance Loop",
+              "blurb": "Balance Loop hexagons on a Simple Loop visiting every dot."
             }
           }
         }
@@ -385,18 +708,6 @@
       "icon": "🧪",
       "blurb": "Curated spotlight loop genres — each with a Beginner intro and a full 8×8 book.",
       "subs": {
-        "Geradeweg": {
-          "icon": "📏",
-          "blurb": "Every circled number gives the exact length of its straight loop segment — and if the loop turns there, both arms must have that length."
-        },
-        "Shingoki": {
-          "icon": "🚦",
-          "blurb": "Go straight through white numbered circles and turn 90° at black numbered circles — each number is the sum of its two straight arms."
-        },
-        "Balance Loop": {
-          "icon": "⚖️",
-          "blurb": "Match equal straight arms at white circles and unequal arms at black circles (going straight or turning 90°); numbers give the sum of both arms."
-        },
         "Entry-Exit": {
           "icon": "🚪",
           "blurb": "Visit every dot in one single loop, entering and exiting every region exactly once (2 border crossings per room)."
@@ -465,6 +776,33 @@
       "count": 100,
       "group": "Start here",
       "blurb": "Small 4×4 and 5×5-square Beginner Corral (Bag / Cave) warm-ups, easiest first."
+    },
+    {
+      "id": "geradeweg-intro",
+      "name": "Geradeweg intro",
+      "label": "📏 Geradeweg",
+      "file": "data/geradeweg-intro.csv",
+      "count": 100,
+      "group": "Start here",
+      "blurb": "Small 6×6 and 7×7 Beginner Geradeweg warm-ups, easiest first."
+    },
+    {
+      "id": "shingoki-intro",
+      "name": "Shingoki intro",
+      "label": "🚦 Shingoki",
+      "file": "data/shingoki-intro.csv",
+      "count": 100,
+      "group": "Start here",
+      "blurb": "Small 6×6 and 7×7 Beginner Shingoki warm-ups, easiest first."
+    },
+    {
+      "id": "balance-intro",
+      "name": "Balance Loop intro",
+      "label": "⚖️ Balance Loop",
+      "file": "data/balance-intro.csv",
+      "count": 100,
+      "group": "Start here",
+      "blurb": "Small 6×6 and 7×7 Beginner Balance Loop warm-ups, easiest first."
     },
     {
       "id": "intro-simple",
@@ -1784,6 +2122,584 @@
       "blurb": "Mirror, diagonal, and 180° symmetric Corral clues and loops."
     },
     {
+      "id": "geradeweg-8x8-beginner",
+      "name": "Geradeweg 8×8 Beginner",
+      "label": "Beginner",
+      "file": "data/geradeweg-8x8-beginner.csv",
+      "count": 500,
+      "group": "Geradeweg",
+      "sub": "Classic",
+      "sub2": "8×8",
+      "blurb": "Warm-up Geradeweg boards using core straight-length caps, turn-arm equality, and wall bounces."
+    },
+    {
+      "id": "geradeweg-8x8-medium",
+      "name": "Geradeweg 8×8 Medium",
+      "label": "Medium",
+      "file": "data/geradeweg-8x8-medium.csv",
+      "count": 500,
+      "group": "Geradeweg",
+      "sub": "Classic",
+      "sub2": "8×8",
+      "blurb": "Run-fit bounds, arm-parity exclusions, and basic Inside/Outside shading."
+    },
+    {
+      "id": "geradeweg-8x8-hard",
+      "name": "Geradeweg 8×8 Hard",
+      "label": "Hard",
+      "file": "data/geradeweg-8x8-hard.csv",
+      "count": 500,
+      "group": "Geradeweg",
+      "sub": "Classic",
+      "sub2": "8×8",
+      "blurb": "Loop topology, crossing parity, and short single-thread lookahead."
+    },
+    {
+      "id": "geradeweg-8x8-expert",
+      "name": "Geradeweg 8×8 Expert",
+      "label": "Expert",
+      "file": "data/geradeweg-8x8-expert.csv",
+      "count": 500,
+      "group": "Geradeweg",
+      "sub": "Classic",
+      "sub2": "8×8",
+      "blurb": "Deep lookahead chains on pure Geradeweg grids."
+    },
+    {
+      "id": "geradeweg-10x10-beginner",
+      "name": "Geradeweg 10×10 Beginner",
+      "label": "Beginner",
+      "file": "data/geradeweg-10x10-beginner.csv",
+      "count": 500,
+      "group": "Geradeweg",
+      "sub": "Classic",
+      "sub2": "10×10",
+      "blurb": "Warm-up Geradeweg boards using core straight-length caps, turn-arm equality, and wall bounces."
+    },
+    {
+      "id": "geradeweg-10x10-medium",
+      "name": "Geradeweg 10×10 Medium",
+      "label": "Medium",
+      "file": "data/geradeweg-10x10-medium.csv",
+      "count": 500,
+      "group": "Geradeweg",
+      "sub": "Classic",
+      "sub2": "10×10",
+      "blurb": "Run-fit bounds, arm-parity exclusions, and basic Inside/Outside shading."
+    },
+    {
+      "id": "geradeweg-10x10-hard",
+      "name": "Geradeweg 10×10 Hard",
+      "label": "Hard",
+      "file": "data/geradeweg-10x10-hard.csv",
+      "count": 500,
+      "group": "Geradeweg",
+      "sub": "Classic",
+      "sub2": "10×10",
+      "blurb": "Loop topology, crossing parity, and short single-thread lookahead."
+    },
+    {
+      "id": "geradeweg-10x10-expert",
+      "name": "Geradeweg 10×10 Expert",
+      "label": "Expert",
+      "file": "data/geradeweg-10x10-expert.csv",
+      "count": 500,
+      "group": "Geradeweg",
+      "sub": "Classic",
+      "sub2": "10×10",
+      "blurb": "Deep lookahead chains on pure Geradeweg grids."
+    },
+    {
+      "id": "geradeweg-12x12-beginner",
+      "name": "Geradeweg 12×12 Beginner",
+      "label": "Beginner",
+      "file": "data/geradeweg-12x12-beginner.csv",
+      "count": 500,
+      "group": "Geradeweg",
+      "sub": "Classic",
+      "sub2": "12×12",
+      "blurb": "Warm-up Geradeweg boards using core straight-length caps, turn-arm equality, and wall bounces."
+    },
+    {
+      "id": "geradeweg-12x12-medium",
+      "name": "Geradeweg 12×12 Medium",
+      "label": "Medium",
+      "file": "data/geradeweg-12x12-medium.csv",
+      "count": 500,
+      "group": "Geradeweg",
+      "sub": "Classic",
+      "sub2": "12×12",
+      "blurb": "Run-fit bounds, arm-parity exclusions, and basic Inside/Outside shading."
+    },
+    {
+      "id": "geradeweg-12x12-hard",
+      "name": "Geradeweg 12×12 Hard",
+      "label": "Hard",
+      "file": "data/geradeweg-12x12-hard.csv",
+      "count": 500,
+      "group": "Geradeweg",
+      "sub": "Classic",
+      "sub2": "12×12",
+      "blurb": "Loop topology, crossing parity, and short single-thread lookahead."
+    },
+    {
+      "id": "geradeweg-12x12-expert",
+      "name": "Geradeweg 12×12 Expert",
+      "label": "Expert",
+      "file": "data/geradeweg-12x12-expert.csv",
+      "count": 500,
+      "group": "Geradeweg",
+      "sub": "Classic",
+      "sub2": "12×12",
+      "blurb": "Deep lookahead chains on pure Geradeweg grids."
+    },
+    {
+      "id": "geradeweg-10x16-beginner",
+      "name": "Geradeweg 10×16 Beginner",
+      "label": "Beginner",
+      "file": "data/geradeweg-10x16-beginner.csv",
+      "count": 500,
+      "group": "Geradeweg",
+      "sub": "Classic",
+      "sub2": "10×16",
+      "blurb": "Warm-up Geradeweg boards using core straight-length caps, turn-arm equality, and wall bounces."
+    },
+    {
+      "id": "geradeweg-10x16-medium",
+      "name": "Geradeweg 10×16 Medium",
+      "label": "Medium",
+      "file": "data/geradeweg-10x16-medium.csv",
+      "count": 500,
+      "group": "Geradeweg",
+      "sub": "Classic",
+      "sub2": "10×16",
+      "blurb": "Run-fit bounds, arm-parity exclusions, and basic Inside/Outside shading."
+    },
+    {
+      "id": "geradeweg-10x16-hard",
+      "name": "Geradeweg 10×16 Hard",
+      "label": "Hard",
+      "file": "data/geradeweg-10x16-hard.csv",
+      "count": 500,
+      "group": "Geradeweg",
+      "sub": "Classic",
+      "sub2": "10×16",
+      "blurb": "Loop topology, crossing parity, and short single-thread lookahead."
+    },
+    {
+      "id": "geradeweg-10x16-expert",
+      "name": "Geradeweg 10×16 Expert",
+      "label": "Expert",
+      "file": "data/geradeweg-10x16-expert.csv",
+      "count": 500,
+      "group": "Geradeweg",
+      "sub": "Classic",
+      "sub2": "10×16",
+      "blurb": "Deep lookahead chains on pure Geradeweg grids."
+    },
+    {
+      "id": "shingoki-8x8-beginner",
+      "name": "Shingoki 8×8 Beginner",
+      "label": "Beginner",
+      "file": "data/shingoki-8x8-beginner.csv",
+      "count": 500,
+      "group": "Shingoki",
+      "sub": "Classic",
+      "sub2": "8×8",
+      "blurb": "Warm-up Shingoki boards using straight/turn axis forces and direct arm-sum caps."
+    },
+    {
+      "id": "shingoki-8x8-medium",
+      "name": "Shingoki 8×8 Medium",
+      "label": "Medium",
+      "file": "data/shingoki-8x8-medium.csv",
+      "count": 500,
+      "group": "Shingoki",
+      "sub": "Classic",
+      "sub2": "8×8",
+      "blurb": "Arm-fit bounds, turn-reach exclusions, and basic Inside/Outside shading."
+    },
+    {
+      "id": "shingoki-8x8-hard",
+      "name": "Shingoki 8×8 Hard",
+      "label": "Hard",
+      "file": "data/shingoki-8x8-hard.csv",
+      "count": 500,
+      "group": "Shingoki",
+      "sub": "Classic",
+      "sub2": "8×8",
+      "blurb": "Diamond shading, loop topology, and short single-thread lookahead."
+    },
+    {
+      "id": "shingoki-8x8-expert",
+      "name": "Shingoki 8×8 Expert",
+      "label": "Expert",
+      "file": "data/shingoki-8x8-expert.csv",
+      "count": 500,
+      "group": "Shingoki",
+      "sub": "Classic",
+      "sub2": "8×8",
+      "blurb": "Deep lookahead chains on pure Shingoki grids."
+    },
+    {
+      "id": "shingoki-10x10-beginner",
+      "name": "Shingoki 10×10 Beginner",
+      "label": "Beginner",
+      "file": "data/shingoki-10x10-beginner.csv",
+      "count": 500,
+      "group": "Shingoki",
+      "sub": "Classic",
+      "sub2": "10×10",
+      "blurb": "Warm-up Shingoki boards using straight/turn axis forces and direct arm-sum caps."
+    },
+    {
+      "id": "shingoki-10x10-medium",
+      "name": "Shingoki 10×10 Medium",
+      "label": "Medium",
+      "file": "data/shingoki-10x10-medium.csv",
+      "count": 500,
+      "group": "Shingoki",
+      "sub": "Classic",
+      "sub2": "10×10",
+      "blurb": "Arm-fit bounds, turn-reach exclusions, and basic Inside/Outside shading."
+    },
+    {
+      "id": "shingoki-10x10-hard",
+      "name": "Shingoki 10×10 Hard",
+      "label": "Hard",
+      "file": "data/shingoki-10x10-hard.csv",
+      "count": 500,
+      "group": "Shingoki",
+      "sub": "Classic",
+      "sub2": "10×10",
+      "blurb": "Diamond shading, loop topology, and short single-thread lookahead."
+    },
+    {
+      "id": "shingoki-10x10-expert",
+      "name": "Shingoki 10×10 Expert",
+      "label": "Expert",
+      "file": "data/shingoki-10x10-expert.csv",
+      "count": 500,
+      "group": "Shingoki",
+      "sub": "Classic",
+      "sub2": "10×10",
+      "blurb": "Deep lookahead chains on pure Shingoki grids."
+    },
+    {
+      "id": "shingoki-12x12-beginner",
+      "name": "Shingoki 12×12 Beginner",
+      "label": "Beginner",
+      "file": "data/shingoki-12x12-beginner.csv",
+      "count": 500,
+      "group": "Shingoki",
+      "sub": "Classic",
+      "sub2": "12×12",
+      "blurb": "Warm-up Shingoki boards using straight/turn axis forces and direct arm-sum caps."
+    },
+    {
+      "id": "shingoki-12x12-medium",
+      "name": "Shingoki 12×12 Medium",
+      "label": "Medium",
+      "file": "data/shingoki-12x12-medium.csv",
+      "count": 500,
+      "group": "Shingoki",
+      "sub": "Classic",
+      "sub2": "12×12",
+      "blurb": "Arm-fit bounds, turn-reach exclusions, and basic Inside/Outside shading."
+    },
+    {
+      "id": "shingoki-12x12-hard",
+      "name": "Shingoki 12×12 Hard",
+      "label": "Hard",
+      "file": "data/shingoki-12x12-hard.csv",
+      "count": 500,
+      "group": "Shingoki",
+      "sub": "Classic",
+      "sub2": "12×12",
+      "blurb": "Diamond shading, loop topology, and short single-thread lookahead."
+    },
+    {
+      "id": "shingoki-12x12-expert",
+      "name": "Shingoki 12×12 Expert",
+      "label": "Expert",
+      "file": "data/shingoki-12x12-expert.csv",
+      "count": 500,
+      "group": "Shingoki",
+      "sub": "Classic",
+      "sub2": "12×12",
+      "blurb": "Deep lookahead chains on pure Shingoki grids."
+    },
+    {
+      "id": "shingoki-10x16-beginner",
+      "name": "Shingoki 10×16 Beginner",
+      "label": "Beginner",
+      "file": "data/shingoki-10x16-beginner.csv",
+      "count": 500,
+      "group": "Shingoki",
+      "sub": "Classic",
+      "sub2": "10×16",
+      "blurb": "Warm-up Shingoki boards using straight/turn axis forces and direct arm-sum caps."
+    },
+    {
+      "id": "shingoki-10x16-medium",
+      "name": "Shingoki 10×16 Medium",
+      "label": "Medium",
+      "file": "data/shingoki-10x16-medium.csv",
+      "count": 500,
+      "group": "Shingoki",
+      "sub": "Classic",
+      "sub2": "10×16",
+      "blurb": "Arm-fit bounds, turn-reach exclusions, and basic Inside/Outside shading."
+    },
+    {
+      "id": "shingoki-10x16-hard",
+      "name": "Shingoki 10×16 Hard",
+      "label": "Hard",
+      "file": "data/shingoki-10x16-hard.csv",
+      "count": 500,
+      "group": "Shingoki",
+      "sub": "Classic",
+      "sub2": "10×16",
+      "blurb": "Diamond shading, loop topology, and short single-thread lookahead."
+    },
+    {
+      "id": "shingoki-10x16-expert",
+      "name": "Shingoki 10×16 Expert",
+      "label": "Expert",
+      "file": "data/shingoki-10x16-expert.csv",
+      "count": 500,
+      "group": "Shingoki",
+      "sub": "Classic",
+      "sub2": "10×16",
+      "blurb": "Deep lookahead chains on pure Shingoki grids."
+    },
+    {
+      "id": "shingoki-white-8x8",
+      "name": "All-white Shingoki (8×8)",
+      "label": "⚪ All white (8×8)",
+      "file": "data/shingoki-white-8x8.csv",
+      "count": 510,
+      "group": "Shingoki",
+      "sub": "Bonus",
+      "blurb": "500 all-white Shingoki puzzles across Beginner through Expert (every diamond goes straight through with exact segment length), plus oversized 12×12 bonus finales."
+    },
+    {
+      "id": "shingoki-black-8x8",
+      "name": "All-black Shingoki (8×8)",
+      "label": "⚫ All black (8×8)",
+      "file": "data/shingoki-black-8x8.csv",
+      "count": 510,
+      "group": "Shingoki",
+      "sub": "Bonus",
+      "blurb": "500 all-black Shingoki puzzles across Beginner through Expert (every diamond turns 90° with arm-length sum), plus oversized 12×12 bonus finales."
+    },
+    {
+      "id": "balance-8x8-beginner",
+      "name": "Balance Loop 8×8 Beginner",
+      "label": "Beginner",
+      "file": "data/balance-8x8-beginner.csv",
+      "count": 500,
+      "group": "Balance Loop",
+      "sub": "Classic",
+      "sub2": "8×8",
+      "blurb": "Warm-up Balance Loop boards using equal-arm halves and direct unequal-arm caps."
+    },
+    {
+      "id": "balance-8x8-medium",
+      "name": "Balance Loop 8×8 Medium",
+      "label": "Medium",
+      "file": "data/balance-8x8-medium.csv",
+      "count": 500,
+      "group": "Balance Loop",
+      "sub": "Classic",
+      "sub2": "8×8",
+      "blurb": "Arm-partner bounds, unnumbered reach inequalities, and basic Inside/Outside shading."
+    },
+    {
+      "id": "balance-8x8-hard",
+      "name": "Balance Loop 8×8 Hard",
+      "label": "Hard",
+      "file": "data/balance-8x8-hard.csv",
+      "count": 500,
+      "group": "Balance Loop",
+      "sub": "Classic",
+      "sub2": "8×8",
+      "blurb": "Loop topology, crossing parity, and short single-thread lookahead."
+    },
+    {
+      "id": "balance-8x8-expert",
+      "name": "Balance Loop 8×8 Expert",
+      "label": "Expert",
+      "file": "data/balance-8x8-expert.csv",
+      "count": 500,
+      "group": "Balance Loop",
+      "sub": "Classic",
+      "sub2": "8×8",
+      "blurb": "Deep lookahead chains on pure Balance Loop grids."
+    },
+    {
+      "id": "balance-10x10-beginner",
+      "name": "Balance Loop 10×10 Beginner",
+      "label": "Beginner",
+      "file": "data/balance-10x10-beginner.csv",
+      "count": 500,
+      "group": "Balance Loop",
+      "sub": "Classic",
+      "sub2": "10×10",
+      "blurb": "Warm-up Balance Loop boards using equal-arm halves and direct unequal-arm caps."
+    },
+    {
+      "id": "balance-10x10-medium",
+      "name": "Balance Loop 10×10 Medium",
+      "label": "Medium",
+      "file": "data/balance-10x10-medium.csv",
+      "count": 500,
+      "group": "Balance Loop",
+      "sub": "Classic",
+      "sub2": "10×10",
+      "blurb": "Arm-partner bounds, unnumbered reach inequalities, and basic Inside/Outside shading."
+    },
+    {
+      "id": "balance-10x10-hard",
+      "name": "Balance Loop 10×10 Hard",
+      "label": "Hard",
+      "file": "data/balance-10x10-hard.csv",
+      "count": 500,
+      "group": "Balance Loop",
+      "sub": "Classic",
+      "sub2": "10×10",
+      "blurb": "Loop topology, crossing parity, and short single-thread lookahead."
+    },
+    {
+      "id": "balance-10x10-expert",
+      "name": "Balance Loop 10×10 Expert",
+      "label": "Expert",
+      "file": "data/balance-10x10-expert.csv",
+      "count": 500,
+      "group": "Balance Loop",
+      "sub": "Classic",
+      "sub2": "10×10",
+      "blurb": "Deep lookahead chains on pure Balance Loop grids."
+    },
+    {
+      "id": "balance-12x12-beginner",
+      "name": "Balance Loop 12×12 Beginner",
+      "label": "Beginner",
+      "file": "data/balance-12x12-beginner.csv",
+      "count": 500,
+      "group": "Balance Loop",
+      "sub": "Classic",
+      "sub2": "12×12",
+      "blurb": "Warm-up Balance Loop boards using equal-arm halves and direct unequal-arm caps."
+    },
+    {
+      "id": "balance-12x12-medium",
+      "name": "Balance Loop 12×12 Medium",
+      "label": "Medium",
+      "file": "data/balance-12x12-medium.csv",
+      "count": 500,
+      "group": "Balance Loop",
+      "sub": "Classic",
+      "sub2": "12×12",
+      "blurb": "Arm-partner bounds, unnumbered reach inequalities, and basic Inside/Outside shading."
+    },
+    {
+      "id": "balance-12x12-hard",
+      "name": "Balance Loop 12×12 Hard",
+      "label": "Hard",
+      "file": "data/balance-12x12-hard.csv",
+      "count": 500,
+      "group": "Balance Loop",
+      "sub": "Classic",
+      "sub2": "12×12",
+      "blurb": "Loop topology, crossing parity, and short single-thread lookahead."
+    },
+    {
+      "id": "balance-12x12-expert",
+      "name": "Balance Loop 12×12 Expert",
+      "label": "Expert",
+      "file": "data/balance-12x12-expert.csv",
+      "count": 500,
+      "group": "Balance Loop",
+      "sub": "Classic",
+      "sub2": "12×12",
+      "blurb": "Deep lookahead chains on pure Balance Loop grids."
+    },
+    {
+      "id": "balance-10x16-beginner",
+      "name": "Balance Loop 10×16 Beginner",
+      "label": "Beginner",
+      "file": "data/balance-10x16-beginner.csv",
+      "count": 500,
+      "group": "Balance Loop",
+      "sub": "Classic",
+      "sub2": "10×16",
+      "blurb": "Warm-up Balance Loop boards using equal-arm halves and direct unequal-arm caps."
+    },
+    {
+      "id": "balance-10x16-medium",
+      "name": "Balance Loop 10×16 Medium",
+      "label": "Medium",
+      "file": "data/balance-10x16-medium.csv",
+      "count": 500,
+      "group": "Balance Loop",
+      "sub": "Classic",
+      "sub2": "10×16",
+      "blurb": "Arm-partner bounds, unnumbered reach inequalities, and basic Inside/Outside shading."
+    },
+    {
+      "id": "balance-10x16-hard",
+      "name": "Balance Loop 10×16 Hard",
+      "label": "Hard",
+      "file": "data/balance-10x16-hard.csv",
+      "count": 500,
+      "group": "Balance Loop",
+      "sub": "Classic",
+      "sub2": "10×16",
+      "blurb": "Loop topology, crossing parity, and short single-thread lookahead."
+    },
+    {
+      "id": "balance-10x16-expert",
+      "name": "Balance Loop 10×16 Expert",
+      "label": "Expert",
+      "file": "data/balance-10x16-expert.csv",
+      "count": 500,
+      "group": "Balance Loop",
+      "sub": "Classic",
+      "sub2": "10×16",
+      "blurb": "Deep lookahead chains on pure Balance Loop grids."
+    },
+    {
+      "id": "balance-unnumbered-8x8",
+      "name": "Unnumbered Balance Loop (8×8)",
+      "label": "🔘 Unnumbered (8×8)",
+      "file": "data/balance-unnumbered-8x8.csv",
+      "count": 24,
+      "group": "Balance Loop",
+      "sub": "Bonus",
+      "blurb": "24 unnumbered Balance Loop puzzles (Hard through Expert+) — pure equal vs. unequal arm hexagons with no numbers at all."
+    },
+    {
+      "id": "balance-white-8x8",
+      "name": "All-white Balance Loop (8×8)",
+      "label": "⚪ All white (8×8)",
+      "file": "data/balance-white-8x8.csv",
+      "count": 24,
+      "group": "Balance Loop",
+      "sub": "Bonus",
+      "blurb": "24 all-white Balance Loop puzzles across Beginner through Expert — every hexagon has equal straight arms."
+    },
+    {
+      "id": "balance-black-8x8",
+      "name": "All-black Balance Loop (8×8)",
+      "label": "⚫ All black (8×8)",
+      "file": "data/balance-black-8x8.csv",
+      "count": 24,
+      "group": "Balance Loop",
+      "sub": "Bonus",
+      "blurb": "24 all-black Balance Loop puzzles across Beginner through Expert — every hexagon has unequal straight arms."
+    },
+    {
       "id": "hybrid-masyu-simple",
       "name": "Masyu + Simple Loop",
       "label": "⚪🔁 Classic (8×8)",
@@ -2234,114 +3150,382 @@
       ]
     },
     {
-      "id": "geradeweg-intro",
-      "name": "Geradeweg intro",
-      "label": "🌱 Intro (6×6–7×7)",
-      "file": "data/geradeweg-intro.csv",
-      "count": 100,
-      "group": "Labs",
-      "sub": "Geradeweg",
-      "blurb": "Small 6×6 and 7×7 Beginner Geradeweg warm-ups, easiest first."
+      "id": "hybrid-geradeweg-masyu",
+      "name": "Geradeweg + Masyu",
+      "label": "📏⚪ Classic (8×8)",
+      "file": "data/hybrid-geradeweg-masyu.csv",
+      "count": 500,
+      "group": "Geradeweg",
+      "sub": "Hybrids",
+      "sub2": "Masyu",
+      "alsoIn": [
+        [
+          "Masyu",
+          "Hybrids",
+          "Geradeweg"
+        ]
+      ],
+      "blurb": "Geradeweg straight-length squares paired with Masyu circles — every puzzle requires both."
     },
     {
-      "id": "geradeweg-8x8",
-      "name": "Geradeweg (8×8)",
-      "label": "📏 Geradeweg (8×8)",
-      "file": "data/geradeweg-8x8.csv",
-      "count": 520,
-      "group": "Labs",
-      "sub": "Geradeweg",
-      "blurb": "500 Geradeweg puzzles across all four difficulties (Beginner through Expert), plus Expert+ and oversized 12×16 bonus finales."
+      "id": "hybrid-geradeweg-slither",
+      "name": "Geradeweg + Slitherlink",
+      "label": "📏🔢 Classic (8×8)",
+      "file": "data/hybrid-geradeweg-slither.csv",
+      "count": 500,
+      "group": "Geradeweg",
+      "sub": "Hybrids",
+      "sub2": "Slitherlink",
+      "alsoIn": [
+        [
+          "Slitherlink",
+          "Hybrids",
+          "Geradeweg"
+        ]
+      ],
+      "blurb": "Geradeweg straight-length squares paired with numbered Slitherlink cells — every puzzle requires both."
     },
     {
-      "id": "shingoki-intro",
-      "name": "Shingoki intro",
-      "label": "🌱 Intro (6×6–7×7)",
-      "file": "data/shingoki-intro.csv",
-      "count": 100,
-      "group": "Labs",
-      "sub": "Shingoki",
-      "blurb": "Small 6×6 and 7×7 Beginner Shingoki warm-ups, easiest first."
+      "id": "hybrid-geradeweg-midloop",
+      "name": "Geradeweg + Mid-loop",
+      "label": "📏🎯 Classic (8×8)",
+      "file": "data/hybrid-geradeweg-midloop.csv",
+      "count": 500,
+      "group": "Geradeweg",
+      "sub": "Hybrids",
+      "sub2": "Mid-loop",
+      "alsoIn": [
+        [
+          "Mid-loop",
+          "Hybrids",
+          "Geradeweg"
+        ]
+      ],
+      "blurb": "Geradeweg straight-length squares paired with teal Mid-loop midpoint dots — every puzzle requires both."
     },
     {
-      "id": "shingoki-8x8",
-      "name": "Shingoki (8×8)",
-      "label": "🚦 Shingoki (8×8)",
-      "file": "data/shingoki-8x8.csv",
-      "count": 520,
-      "group": "Labs",
-      "sub": "Shingoki",
-      "blurb": "500 Shingoki puzzles across all four difficulties (Beginner through Expert), plus Expert+ and oversized 12×16 bonus finales."
+      "id": "hybrid-geradeweg-castle",
+      "name": "Geradeweg + Castle Wall",
+      "label": "📏🏰 Classic (8×8)",
+      "file": "data/hybrid-geradeweg-castle.csv",
+      "count": 500,
+      "group": "Geradeweg",
+      "sub": "Hybrids",
+      "sub2": "Castle Wall",
+      "alsoIn": [
+        [
+          "Castle Wall",
+          "Hybrids",
+          "Geradeweg"
+        ]
+      ],
+      "blurb": "Geradeweg straight-length squares paired with Castle Wall blocks and arrows — every puzzle requires both."
     },
     {
-      "id": "shingoki-white-8x8",
-      "name": "All-white Shingoki (8×8)",
-      "label": "⚪ All white (8×8)",
-      "file": "data/shingoki-white-8x8.csv",
-      "count": 510,
-      "group": "Labs",
-      "sub": "Shingoki",
-      "blurb": "500 all-white Shingoki puzzles across Beginner through Expert (every circle goes straight through with exact segment length), plus oversized 12×12 bonus finales."
+      "id": "hybrid-geradeweg-corral",
+      "name": "Geradeweg + Corral",
+      "label": "📏🐄 Classic (8×8)",
+      "file": "data/hybrid-geradeweg-corral.csv",
+      "count": 500,
+      "group": "Geradeweg",
+      "sub": "Hybrids",
+      "sub2": "Corral",
+      "alsoIn": [
+        [
+          "Corral",
+          "Hybrids",
+          "Geradeweg"
+        ]
+      ],
+      "blurb": "Geradeweg straight-length squares paired with Corral sightline numbers — every puzzle requires both."
     },
     {
-      "id": "shingoki-black-8x8",
-      "name": "All-black Shingoki (8×8)",
-      "label": "⚫ All black (8×8)",
-      "file": "data/shingoki-black-8x8.csv",
-      "count": 510,
-      "group": "Labs",
-      "sub": "Shingoki",
-      "blurb": "500 all-black Shingoki puzzles across Beginner through Expert (every circle turns 90° with arm-length sum), plus oversized 12×12 bonus finales."
+      "id": "hybrid-geradeweg-simple",
+      "name": "Geradeweg + Simple Loop",
+      "label": "📏🔁 Classic (8×8)",
+      "file": "data/hybrid-geradeweg-simple.csv",
+      "count": 500,
+      "group": "Geradeweg",
+      "sub": "Hybrids",
+      "sub2": "Simple Loop",
+      "alsoIn": [
+        [
+          "Simple Loop",
+          "Hybrids",
+          "Geradeweg"
+        ]
+      ],
+      "blurb": "Geradeweg straight-length squares on a Simple Loop that visits every single dot."
     },
     {
-      "id": "balance-intro",
-      "name": "Balance Loop intro",
-      "label": "🌱 Intro (6×6–7×7)",
-      "file": "data/balance-intro.csv",
-      "count": 100,
-      "group": "Labs",
-      "sub": "Balance Loop",
-      "blurb": "Small 6×6 and 7×7 Beginner Balance Loop warm-ups, easiest first."
+      "id": "hybrid-shingoki-masyu",
+      "name": "Shingoki + Masyu",
+      "label": "🚦⚪ Classic (8×8)",
+      "file": "data/hybrid-shingoki-masyu.csv",
+      "count": 500,
+      "group": "Shingoki",
+      "sub": "Hybrids",
+      "sub2": "Masyu",
+      "alsoIn": [
+        [
+          "Masyu",
+          "Hybrids",
+          "Shingoki"
+        ]
+      ],
+      "blurb": "Shingoki straight/turn diamonds paired with Masyu circles — every puzzle requires both."
     },
     {
-      "id": "balance-8x8",
-      "name": "Balance Loop (8×8)",
-      "label": "⚖️ Balance Loop (8×8)",
-      "file": "data/balance-8x8.csv",
-      "count": 520,
-      "group": "Labs",
-      "sub": "Balance Loop",
-      "blurb": "500 Balance Loop puzzles across all four difficulties (Beginner through Expert), plus Expert+ and oversized 12×12 bonus finales."
+      "id": "hybrid-shingoki-slither",
+      "name": "Shingoki + Slitherlink",
+      "label": "🚦🔢 Classic (8×8)",
+      "file": "data/hybrid-shingoki-slither.csv",
+      "count": 500,
+      "group": "Shingoki",
+      "sub": "Hybrids",
+      "sub2": "Slitherlink",
+      "alsoIn": [
+        [
+          "Slitherlink",
+          "Hybrids",
+          "Shingoki"
+        ]
+      ],
+      "blurb": "Shingoki straight/turn diamonds paired with numbered Slitherlink cells — every puzzle requires both."
     },
     {
-      "id": "balance-unnumbered-8x8",
-      "name": "Unnumbered Balance Loop (8×8)",
-      "label": "🔘 Unnumbered (8×8)",
-      "file": "data/balance-unnumbered-8x8.csv",
-      "count": 24,
-      "group": "Labs",
-      "sub": "Balance Loop",
-      "blurb": "24 unnumbered Balance Loop puzzles (Hard through Expert+) — pure equal vs. unequal arm circles with no numbers at all."
+      "id": "hybrid-shingoki-midloop",
+      "name": "Shingoki + Mid-loop",
+      "label": "🚦🎯 Classic (8×8)",
+      "file": "data/hybrid-shingoki-midloop.csv",
+      "count": 500,
+      "group": "Shingoki",
+      "sub": "Hybrids",
+      "sub2": "Mid-loop",
+      "alsoIn": [
+        [
+          "Mid-loop",
+          "Hybrids",
+          "Shingoki"
+        ]
+      ],
+      "blurb": "Shingoki straight/turn diamonds paired with teal Mid-loop midpoint dots — every puzzle requires both."
     },
     {
-      "id": "balance-white-8x8",
-      "name": "All-white Balance Loop (8×8)",
-      "label": "⚪ All white (8×8)",
-      "file": "data/balance-white-8x8.csv",
-      "count": 24,
-      "group": "Labs",
-      "sub": "Balance Loop",
-      "blurb": "24 all-white Balance Loop puzzles across Beginner through Expert — every circle has equal straight arms."
+      "id": "hybrid-shingoki-castle",
+      "name": "Shingoki + Castle Wall",
+      "label": "🚦🏰 Classic (8×8)",
+      "file": "data/hybrid-shingoki-castle.csv",
+      "count": 500,
+      "group": "Shingoki",
+      "sub": "Hybrids",
+      "sub2": "Castle Wall",
+      "alsoIn": [
+        [
+          "Castle Wall",
+          "Hybrids",
+          "Shingoki"
+        ]
+      ],
+      "blurb": "Shingoki straight/turn diamonds paired with Castle Wall blocks and arrows — every puzzle requires both."
     },
     {
-      "id": "balance-black-8x8",
-      "name": "All-black Balance Loop (8×8)",
-      "label": "⚫ All black (8×8)",
-      "file": "data/balance-black-8x8.csv",
-      "count": 24,
-      "group": "Labs",
-      "sub": "Balance Loop",
-      "blurb": "24 all-black Balance Loop puzzles across Beginner through Expert — every circle has unequal straight arms."
+      "id": "hybrid-shingoki-corral",
+      "name": "Shingoki + Corral",
+      "label": "🚦🐄 Classic (8×8)",
+      "file": "data/hybrid-shingoki-corral.csv",
+      "count": 500,
+      "group": "Shingoki",
+      "sub": "Hybrids",
+      "sub2": "Corral",
+      "alsoIn": [
+        [
+          "Corral",
+          "Hybrids",
+          "Shingoki"
+        ]
+      ],
+      "blurb": "Shingoki straight/turn diamonds paired with Corral sightline numbers — every puzzle requires both."
+    },
+    {
+      "id": "hybrid-shingoki-simple",
+      "name": "Shingoki + Simple Loop",
+      "label": "🚦🔁 Classic (8×8)",
+      "file": "data/hybrid-shingoki-simple.csv",
+      "count": 500,
+      "group": "Shingoki",
+      "sub": "Hybrids",
+      "sub2": "Simple Loop",
+      "alsoIn": [
+        [
+          "Simple Loop",
+          "Hybrids",
+          "Shingoki"
+        ]
+      ],
+      "blurb": "Shingoki straight/turn diamonds on a Simple Loop that visits every single dot."
+    },
+    {
+      "id": "hybrid-geradeweg-shingoki",
+      "name": "Geradeweg + Shingoki",
+      "label": "📏🚦 Classic (8×8)",
+      "file": "data/hybrid-geradeweg-shingoki.csv",
+      "count": 500,
+      "group": "Geradeweg",
+      "sub": "Hybrids",
+      "sub2": "Shingoki",
+      "alsoIn": [
+        [
+          "Shingoki",
+          "Hybrids",
+          "Geradeweg"
+        ]
+      ],
+      "blurb": "Geradeweg straight-length squares paired with Shingoki arm-sum diamonds — every puzzle requires both."
+    },
+    {
+      "id": "hybrid-balance-masyu",
+      "name": "Balance Loop + Masyu",
+      "label": "⚖️⚪ Classic (8×8)",
+      "file": "data/hybrid-balance-masyu.csv",
+      "count": 500,
+      "group": "Balance Loop",
+      "sub": "Hybrids",
+      "sub2": "Masyu",
+      "alsoIn": [
+        [
+          "Masyu",
+          "Hybrids",
+          "Balance Loop"
+        ]
+      ],
+      "blurb": "Balance Loop equal/unequal-arm hexagons paired with Masyu circles — every puzzle requires both."
+    },
+    {
+      "id": "hybrid-balance-slither",
+      "name": "Balance Loop + Slitherlink",
+      "label": "⚖️🔢 Classic (8×8)",
+      "file": "data/hybrid-balance-slither.csv",
+      "count": 500,
+      "group": "Balance Loop",
+      "sub": "Hybrids",
+      "sub2": "Slitherlink",
+      "alsoIn": [
+        [
+          "Slitherlink",
+          "Hybrids",
+          "Balance Loop"
+        ]
+      ],
+      "blurb": "Balance Loop hexagons paired with numbered Slitherlink cells — every puzzle requires both."
+    },
+    {
+      "id": "hybrid-balance-midloop",
+      "name": "Balance Loop + Mid-loop",
+      "label": "⚖️🎯 Classic (8×8)",
+      "file": "data/hybrid-balance-midloop.csv",
+      "count": 500,
+      "group": "Balance Loop",
+      "sub": "Hybrids",
+      "sub2": "Mid-loop",
+      "alsoIn": [
+        [
+          "Mid-loop",
+          "Hybrids",
+          "Balance Loop"
+        ]
+      ],
+      "blurb": "Balance Loop hexagons paired with teal Mid-loop midpoint dots — every puzzle requires both."
+    },
+    {
+      "id": "hybrid-balance-castle",
+      "name": "Balance Loop + Castle Wall",
+      "label": "⚖️🏰 Classic (8×8)",
+      "file": "data/hybrid-balance-castle.csv",
+      "count": 500,
+      "group": "Balance Loop",
+      "sub": "Hybrids",
+      "sub2": "Castle Wall",
+      "alsoIn": [
+        [
+          "Castle Wall",
+          "Hybrids",
+          "Balance Loop"
+        ]
+      ],
+      "blurb": "Balance Loop hexagons paired with Castle Wall blocks and arrows — every puzzle requires both."
+    },
+    {
+      "id": "hybrid-balance-corral",
+      "name": "Balance Loop + Corral",
+      "label": "⚖️🐄 Classic (8×8)",
+      "file": "data/hybrid-balance-corral.csv",
+      "count": 500,
+      "group": "Balance Loop",
+      "sub": "Hybrids",
+      "sub2": "Corral",
+      "alsoIn": [
+        [
+          "Corral",
+          "Hybrids",
+          "Balance Loop"
+        ]
+      ],
+      "blurb": "Balance Loop hexagons paired with Corral sightline numbers — every puzzle requires both."
+    },
+    {
+      "id": "hybrid-balance-simple",
+      "name": "Balance Loop + Simple Loop",
+      "label": "⚖️🔁 Classic (8×8)",
+      "file": "data/hybrid-balance-simple.csv",
+      "count": 500,
+      "group": "Balance Loop",
+      "sub": "Hybrids",
+      "sub2": "Simple Loop",
+      "alsoIn": [
+        [
+          "Simple Loop",
+          "Hybrids",
+          "Balance Loop"
+        ]
+      ],
+      "blurb": "Balance Loop hexagons on a Simple Loop that visits every single dot."
+    },
+    {
+      "id": "hybrid-geradeweg-balance",
+      "name": "Geradeweg + Balance Loop",
+      "label": "📏⚖️ Classic (8×8)",
+      "file": "data/hybrid-geradeweg-balance.csv",
+      "count": 500,
+      "group": "Geradeweg",
+      "sub": "Hybrids",
+      "sub2": "Balance Loop",
+      "alsoIn": [
+        [
+          "Balance Loop",
+          "Hybrids",
+          "Geradeweg"
+        ]
+      ],
+      "blurb": "Geradeweg straight-length squares paired with Balance Loop hexagons — every puzzle requires both."
+    },
+    {
+      "id": "hybrid-shingoki-balance",
+      "name": "Shingoki + Balance Loop",
+      "label": "🚦⚖️ Classic (8×8)",
+      "file": "data/hybrid-shingoki-balance.csv",
+      "count": 500,
+      "group": "Shingoki",
+      "sub": "Hybrids",
+      "sub2": "Balance Loop",
+      "alsoIn": [
+        [
+          "Balance Loop",
+          "Hybrids",
+          "Shingoki"
+        ]
+      ],
+      "blurb": "Shingoki straight/turn diamonds paired with Balance Loop hexagons — every puzzle requires both."
     },
     {
       "id": "entryexit-intro",

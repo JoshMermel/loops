@@ -134,7 +134,7 @@ export function generateShingokiPuzzle({
 
     const ordered = orderForPrune(shInit);
     const p0 = checkFullPoolSolvable(compileS(sortCell(ordered)), {
-      beginnerOnly, mediumOnly, fastUpto, pruneNodeCap,
+      beginnerOnly, mediumOnly, fastUpto, pruneNodeCap, skipPropagateForBeginner: true,
     });
     if (!p0.ok) continue;
 

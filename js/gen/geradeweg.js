@@ -103,7 +103,7 @@ export function generateGeradewegPuzzle({
 
     const ordered = orderForPrune(gwInit);
     const p0 = checkFullPoolSolvable(compileG(sortCell(ordered.map(({ r, c, n }) => ({ r, c, n })))), {
-      beginnerOnly, mediumOnly, fastUpto, pruneNodeCap,
+      beginnerOnly, mediumOnly, fastUpto, pruneNodeCap, skipPropagateForBeginner: true,
     });
     if (!p0.ok) continue;
 

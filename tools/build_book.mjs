@@ -46,10 +46,13 @@ export function mixRatioOf(p) {
   const nCw = p.castle ? p.castle.length : 0;
   const nKr = p.corral ? p.corral.length : 0;
   const nMy = p.myopia ? p.myopia.length : 0;
-  const activeFamilies = [nCl > 0, nSl > 0, nMl > 0, nCw > 0, nKr > 0, nMy > 0].filter(Boolean).length;
+  const nGw = p.geradeweg ? p.geradeweg.length : 0;
+  const nSh = p.shingoki ? p.shingoki.length : 0;
+  const nBl = p.balance ? p.balance.length : 0;
+  const activeFamilies = [nCl > 0, nSl > 0, nMl > 0, nCw > 0, nKr > 0, nMy > 0, nGw > 0, nSh > 0, nBl > 0].filter(Boolean).length;
   if (activeFamilies >= 2) {
-    const tot = nCl + nSl + nMl + nCw + nKr + nMy;
-    const primary = nMy || nKr || nCw || nMl || nSl;
+    const tot = nCl + nSl + nMl + nCw + nKr + nMy + nGw + nSh + nBl;
+    const primary = nBl || nSh || nGw || nMy || nKr || nCw || nMl || nSl;
     return primary / tot;
   }
   if (nCl > 0) {
