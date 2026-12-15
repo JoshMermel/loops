@@ -196,6 +196,7 @@ button.ghost { background: transparent; }
 #board svg { width: 100%; height: auto; display: block; }
 #board .board-bg { fill: var(--cell-bg); stroke: var(--border-light); stroke-width: 1.5; }
 #board.solved .board-bg { stroke: var(--color-solved); stroke-width: 2.5; }
+#board.solved svg { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--color-solved) 45%, transparent)); }
 :is(#board, .help-fig) .void-cutout { fill: var(--void-cutout); pointer-events: none; }
 #board .void-cutout-frame { fill: url(#void-hatch); stroke: var(--void-cutout-stroke); stroke-width: 1.5; pointer-events: none; }
 #board .void-hatch-line { stroke: var(--void-hatch-stroke); opacity: var(--void-hatch-opacity); }
@@ -230,6 +231,18 @@ button.ghost { background: transparent; }
 #board .seg-given.bad { stroke: var(--color-error); }
 #board .seg-bad-halo { stroke: var(--color-error); stroke-linecap: round; fill: none; opacity: 0.36; pointer-events: none; }
 #board .seg-bad-stripe { stroke: var(--cell-bg); stroke-linecap: round; stroke-dasharray: 4 5; fill: none; opacity: 0.92; pointer-events: none; }
+#board .solve-wave {
+  fill: none; stroke: var(--color-solved); stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 0.22 1; pointer-events: none;
+  animation: solve-wave 800ms ease-in-out forwards;
+}
+@keyframes solve-wave {
+  0% { stroke-dashoffset: 0.22; opacity: 0; }
+  12% { opacity: 0.95; }
+  88% { opacity: 0.95; }
+  100% { stroke-dashoffset: -1; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { #board .solve-wave { display: none; } }
 #board .edge-x { stroke: var(--edge-x); stroke-width: 1.8; stroke-linecap: round; fill: none; pointer-events: none; }
 #board .edge-x.auto, #board.solved .edge-x { opacity: 0.45; }
 #board .edge-x-halo { stroke: var(--cell-bg); stroke-width: 3.8; stroke-linecap: round; fill: none; pointer-events: none; }

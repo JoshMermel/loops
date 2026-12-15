@@ -73,6 +73,7 @@ const state = {
   pending: null,
   dragStack: [],
   drawMode: 1,
+  lastCell: -1, // intersection most recently drawn into, so the solve wave starts where the loop closed
   solved: false,
   hint: null, // { sig, kind, index, hints, ... }
 };
@@ -213,6 +214,7 @@ function cycleEdge(x) {
   const next = cycleEdgeMark(prev);
   m.edges[x] = next;
   m.autoE[x] = 0;
+  if (next === 1) state.lastCell = P.edgeB[x];
   // Brief grace period on empty -> line so double-tapping to place an X doesn't flash Auto-X / Auto-Shade
   const defer = prev === 0 && next === 1 && (settings.autoX || settings.autoShade) && !isSolved(P, m.edges);
   if (defer) {
@@ -307,6 +309,7 @@ function dragStep(a, b, first) {
     state.dragStack.push(snapshot());
     m.edges[x] = 1;
     m.autoE[x] = 0;
+    state.lastCell = b;
   } else if (m.edges[x] === 1) {
     state.dragStack.push(snapshot());
     m.edges[x] = 0;
@@ -468,14 +471,17 @@ function refresh() {
   hintRunner.cancel();
   hideToast();
   const solved = isSolved(state.P, state.marks.edges);
+  const freshSolve = solved && !state.solved;
+  if (!solved) board.clearSolveWave();
   if (solved) {
     // Only auto-mark on win/reopen when the corresponding auto setting is ON (so manual choices are never touched)
     if (settings.autoX) xSolvedEdges(state.P, state.marks);
     if (settings.autoShade) paintSolvedFaces(state.P, state.marks);
-    if (!state.solved && !board.gesture) progress.markSolved(state.P, state.book);
+    if (freshSolve && !board.gesture) progress.markSolved(state.P, state.book);
   }
   state.solved = solved;
   board.render(state.marks, analyse());
+  if (freshSolve) board.playSolveWave(state.lastCell);
   $('board').classList.toggle('solved', solved);
   $('status').textContent = solved ? 'Solved!' : '';
   $('status').classList.toggle('solved', solved);
@@ -758,6 +764,7 @@ function openPuzzle(idx) {
   state.redo = restored.redo;
   state.hint = null;
   hintRunner.cancel();
+  state.lastCell = -1;
   state.solved = isSolved(state.P, state.marks.edges);
 
   board.setPuzzle(state.P);

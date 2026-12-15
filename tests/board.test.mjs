@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { compile } from '../js/logic.js';
 import { Board, hitTestCoords, advanceDrag, advanceFaceDrag, tilesOutlinePath, CELL_SIZE, LABEL } from '../js/board.js';
 import { clueStates, slitherStates, earlyLoopEdges, trappedFullCells } from '../js/clues.js';
-import { otherEnd } from '../js/lineends.js';
+import { otherEnd, loopOrder } from '../js/lineends.js';
 import { makeColorKeeper, assignPathColors } from '../js/pathcolors.js';
 
 const S = CELL_SIZE;
@@ -677,7 +677,7 @@ test('Board.render mounts static SVG layers once per puzzle and patches only dir
       rootHtml = v;
       rootWrites++;
       if (!v) { mockLayers = null; return; }
-      const names = ['faces', 'hint-under', 'dots', 'face-clues', 'segs', 'overlay-clues', 'marks-top', 'face-hover', 'top-hover', 'col-labels', 'row-labels'];
+      const names = ['faces', 'hint-under', 'dots', 'face-clues', 'segs', 'wave', 'overlay-clues', 'marks-top', 'face-hover', 'top-hover', 'col-labels', 'row-labels'];
       mockLayers = new Map(names.map((n) => [n, makeLayer(n)]));
     },
     get firstElementChild() {
@@ -758,7 +758,7 @@ test('Board pointer gestures handle edge taps, touch long-press, face drags, gra
     get innerHTML() { return ''; },
     set innerHTML(v) {
       if (!v) { mockLayers = null; return; }
-      const names = ['faces', 'hint-under', 'dots', 'face-clues', 'segs', 'overlay-clues', 'marks-top', 'face-hover', 'top-hover', 'col-labels', 'row-labels'];
+      const names = ['faces', 'hint-under', 'dots', 'face-clues', 'segs', 'wave', 'overlay-clues', 'marks-top', 'face-hover', 'top-hover', 'col-labels', 'row-labels'];
       mockLayers = new Map(names.map((n) => [n, makeLayer()]));
       const mkLabel = () => {
         const cls = new Set();
@@ -948,4 +948,80 @@ test('Board pointer gestures handle edge taps, touch long-press, face drags, gra
   } finally {
     globalThis.document = prevDoc;
   }
+});
+
+test('loopOrder traces a single closed loop from startCell while ignoring X marks, and rejects non-cycles', () => {
+  const P = compile({ name: 'lo', rows: 4, cols: 4, clues: [] });
+  const edgeOf = (r1, c1, r2, c2) => {
+    const a = r1 * 4 + c1, b = r2 * 4 + c2;
+    for (let d = 0; d < 4; d++) if (P.nb[a * 4 + d] === b) return P.ed[a * 4 + d];
+    return -1;
+  };
+  const edges = new Uint8Array(P.numEdges);
+  // 2x2 perimeter loop around cells (0,0)-(0,1)-(1,1)-(1,0), plus X marks (value 2) elsewhere
+  for (const [r1, c1, r2, c2] of [[0, 0, 0, 1], [0, 1, 1, 1], [1, 1, 1, 0], [1, 0, 0, 0]]) {
+    edges[edgeOf(r1, c1, r2, c2)] = 1;
+  }
+  edges[edgeOf(2, 2, 2, 3)] = 2; // crossed out — must be ignored
+  edges[edgeOf(1, 1, 1, 2)] = 2; // crossed out touching loop — must be ignored
+
+  const ord = loopOrder(P, edges, 5); // start at (1,1) = 5
+  assert.equal(ord.length, 4);
+  assert.equal(ord[0], 5);
+  assert.deepEqual([...ord].sort((a, b) => a - b), [0, 1, 4, 5]);
+
+  // Unknown/off-loop startCell falls back to first loop cell
+  const ordFallback = loopOrder(P, edges, 15);
+  assert.equal(ordFallback.length, 4);
+  assert.equal(ordFallback[0], 0);
+
+  // Two disjoint closed loops -> []
+  const twoLoops = new Uint8Array(edges);
+  for (const [r1, c1, r2, c2] of [[2, 2, 2, 3], [2, 3, 3, 3], [3, 3, 3, 2], [3, 2, 2, 2]]) {
+    twoLoops[edgeOf(r1, c1, r2, c2)] = 1;
+  }
+  assert.deepEqual(loopOrder(P, twoLoops), []);
+
+  // Open path -> []
+  const open = new Uint8Array(edges);
+  open[edgeOf(1, 0, 0, 0)] = 0;
+  assert.deepEqual(loopOrder(P, open), []);
+});
+
+test('Board.playSolveWave renders a solve-wave path that survives re-renders and clears on clearSolveWave/setPuzzle', () => {
+  const P = compile({ name: 'wave', rows: 4, cols: 4, clues: [] });
+  const edges = new Uint8Array(P.numEdges);
+  const edgeOf = (r1, c1, r2, c2) => {
+    const a = r1 * 4 + c1, b = r2 * 4 + c2;
+    for (let d = 0; d < 4; d++) if (P.nb[a * 4 + d] === b) return P.ed[a * 4 + d];
+    return -1;
+  };
+  for (const [r1, c1, r2, c2] of [[0, 0, 0, 1], [0, 1, 1, 1], [1, 1, 1, 0], [1, 0, 0, 0]]) {
+    edges[edgeOf(r1, c1, r2, c2)] = 1;
+  }
+  const marks = { edges, faces: new Uint8Array(9) };
+  const info = { clueState: [] };
+  const fakeEl = { innerHTML: '', addEventListener() {} };
+  const b = new Board(fakeEl, {});
+  b.setPuzzle(P);
+  b.render(marks, info);
+  assert.equal((fakeEl.innerHTML.match(/class="solve-wave"/g) || []).length, 0);
+
+  b.playSolveWave(5);
+  assert.equal((fakeEl.innerHTML.match(/class="solve-wave"/g) || []).length, 1);
+  // Re-rendering while wave is active preserves the wave path
+  b.render(marks, info);
+  assert.equal((fakeEl.innerHTML.match(/class="solve-wave"/g) || []).length, 1);
+
+  // clearSolveWave removes it on next render
+  b.clearSolveWave();
+  b.render(marks, info);
+  assert.equal((fakeEl.innerHTML.match(/class="solve-wave"/g) || []).length, 0);
+
+  // setPuzzle clears any active wave
+  b.playSolveWave(0);
+  assert.equal((fakeEl.innerHTML.match(/class="solve-wave"/g) || []).length, 1);
+  b.setPuzzle(P);
+  b.render(marks, info);
+  assert.equal((fakeEl.innerHTML.match(/class="solve-wave"/g) || []).length, 0);
 });

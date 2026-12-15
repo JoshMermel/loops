@@ -20,7 +20,7 @@ import { VARIANTS_CANONICAL } from './variants/index.js';
 import { regionBordersPath } from './variants/_regions.js';
 import { makeColorKeeper, assignPathColors } from './pathcolors.js';
 import { makeGrace } from './grace.js';
-import { otherEnd } from './lineends.js';
+import { otherEnd, loopOrder } from './lineends.js';
 import { CELL_SIZE, PAD, LABEL, getShapePaths, hitTestCoords } from './board_geom.js';
 import { advanceDrag, advanceFaceDrag } from './drag.js';
 
@@ -50,6 +50,9 @@ export class Board {
     this.grace = makeGrace();
     this._badTimer = 0;
     this._graceNow = true;
+    this._wave = null;
+    this._waveSeq = 0;
+    this._waveTimer = 0;
     el.addEventListener('pointerdown', (e) => this.down(e));
     el.addEventListener('pointermove', (e) => this.move(e));
     el.addEventListener('pointerup', (e) => this.up(e));
@@ -75,6 +78,7 @@ export class Board {
 
   _resetViewState() {
     this._clearLongPress();
+    this.clearSolveWave();
     this.gesture = null;
     this.hoverCell = -1;
     this.hoverEdge = -1;
@@ -99,6 +103,48 @@ export class Board {
     this.grace.reset();
     clearTimeout(this._badTimer);
     this._graceNow = true;
+  }
+
+  /** Trigger a one-shot highlight pulse that sweeps once around the completed loop. */
+  playSolveWave(startCell = -1) {
+    const P = this.P;
+    if (!P || !this.marks) return;
+    const order = loopOrder(P, this.marks.edges, startCell);
+    if (!order.length) { this.clearSolveWave(); return; }
+    const d = 'M' + order.map((i) => `${PAD + (i % P.cols) * S} ${PAD + ((i / P.cols) | 0) * S}`).join('L') + 'Z';
+    const dur = Math.min(1400, Math.max(550, order.length * 12));
+    clearTimeout(this._waveTimer);
+    const id = ++this._waveSeq;
+    this._wave = { d, start: performance.now(), dur, id };
+    if (this._layers && this._layers.wave) {
+      this._waveTimer = setTimeout(() => {
+        if (!this._wave || this._wave.id !== id) return;
+        this._wave = null;
+        this._waveTimer = 0;
+        if (this._layers && this._layers.wave) {
+          this._layers.wave.innerHTML = '';
+          this._layerHtml.wave = '';
+        }
+      }, dur + 60);
+    }
+    this.render(this.marks, this.info, this.hint);
+  }
+
+  clearSolveWave() {
+    clearTimeout(this._waveTimer);
+    this._waveTimer = 0;
+    this._wave = null;
+  }
+
+  _waveMarkup(incremental) {
+    if (!this._wave) return '';
+    const elapsed = performance.now() - this._wave.start;
+    if (elapsed >= this._wave.dur) {
+      this.clearSolveWave();
+      return '';
+    }
+    const delayStyle = incremental ? '' : `;animation-delay:${-Math.round(elapsed)}ms`;
+    return `<path class="solve-wave" data-wave="${this._wave.id}" pathLength="1" stroke-width="${S * 0.20}" style="animation-duration:${this._wave.dur}ms${delayStyle}" d="${this._wave.d}"/>`;
   }
 
   setOptions(opts) {
@@ -612,12 +658,14 @@ export class Board {
       }
     }
 
+    const waveHtml = this._waveMarkup(!needMount);
     const dynHtml = {
       faces: facesHtml,
       hintUnder: hintUnderHtml,
       dots: dotsHtml,
       faceClues: faceCluesHtml,
       segs: segsHtml,
+      wave: waveHtml,
       overlayClues: overlayCluesHtml,
       marksTop: marksTopHtml,
     };
@@ -688,6 +736,7 @@ export class Board {
       + `<g data-layer="dots">${dotsHtml}</g>`
       + `<g data-layer="face-clues">${faceCluesHtml}</g>`
       + `<g data-layer="segs">${segsHtml}</g>`
+      + `<g data-layer="wave">${waveHtml}</g>`
       + `<g data-layer="overlay-clues">${overlayCluesHtml}</g>`
       + `<g data-layer="marks-top">${marksTopHtml}</g>`
       + '<g data-layer="top-hover"></g>';
@@ -702,6 +751,7 @@ export class Board {
         dots: q('dots'),
         faceClues: q('face-clues'),
         segs: q('segs'),
+        wave: q('wave'),
         overlayClues: q('overlay-clues'),
         marksTop: q('marks-top'),
       };
