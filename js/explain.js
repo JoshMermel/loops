@@ -22,6 +22,57 @@ export const faceName = (P, f) => {
 };
 const DIR_WORD = ['up', 'right', 'down', 'left'];
 const EDGE_WORD = ['top', 'right', 'bottom', 'left'];
+/** Human-friendly label for a pair of sides on a Slitherlink square (e.g. `top+left`, `bottom+right`). */
+function slitherPairLabel([a, b]) {
+  if (a === 1 && b === 2) return 'bottom+right';
+  if (a === 2 && b === 3) return 'bottom+left';
+  if (a === 1 && b === 3) return 'left+right';
+  return `${EDGE_WORD[a]}+${EDGE_WORD[b]}`;
+}
+/**
+ * Return the locally valid 2-edge placements `[d1, d2]` (sorted, 0=top..3=left) of a Slitherlink `2`
+ * square `sc`, respecting known face edges and local corner vertex degree bounds.
+ */
+function validSlither2Pairs(P, st, sc) {
+  const f4 = sc.f * 4;
+  const fe = [P.faceEdges[f4], P.faceEdges[f4 + 1], P.faceEdges[f4 + 2], P.faceEdges[f4 + 3]];
+  if (fe[0] < 0 || fe[1] < 0 || fe[2] < 0 || fe[3] < 0) return [];
+  const cornerV = [
+    sc.r * P.cols + sc.c,
+    sc.r * P.cols + sc.c + 1,
+    (sc.r + 1) * P.cols + sc.c + 1,
+    (sc.r + 1) * P.cols + sc.c,
+  ];
+  const cornerSides = [[0, 3], [0, 1], [1, 2], [2, 3]];
+  const out = [];
+  for (let a = 0; a < 4; a++) {
+    for (let b = a + 1; b < 4; b++) {
+      let ok = true;
+      for (let d = 0; d < 4; d++) {
+        const want = d === a || d === b;
+        const ev = st.e[fe[d]];
+        if ((ev === E_ON && !want) || (ev === E_OFF && want)) { ok = false; break; }
+      }
+      if (!ok) continue;
+      for (let k = 0; k < 4; k++) {
+        const v = cornerV[k];
+        const [sA, sB] = cornerSides[k];
+        const addOn = (a === sA || b === sA ? 1 : 0) + (a === sB || b === sB ? 1 : 0);
+        let extOn = 0, extUnk = 0;
+        for (let dir = 0; dir < 4; dir++) {
+          const ex = P.ed[v * 4 + dir];
+          if (ex < 0 || ex === fe[sA] || ex === fe[sB]) continue;
+          if (st.e[ex] === E_ON) extOn++;
+          else if (st.e[ex] === 0) extUnk++;
+        }
+        const totOn = extOn + addOn;
+        if (totOn > 2 || (totOn === 1 && extUnk === 0)) { ok = false; break; }
+      }
+      if (ok) out.push([a, b]);
+    }
+  }
+  return out;
+}
 const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 const joinList = (items) => {
   if (items.length <= 1) return items[0] || '';
@@ -1162,6 +1213,7 @@ export function explainStep(P, step, st = null) {
         : { edge: info.edge, val: info.hyp, grayCell: -1 };
       const rawSteps = info.steps || [];
       let startStep = 0;
+      let hypPrefix = '';
       let hypStr, verdict;
       if (isGray) {
         roles.clue.push(info.grayCell);
@@ -1274,6 +1326,76 @@ export function explainStep(P, step, st = null) {
             startStep = 1;
           }
         }
+        // Binary Slitherlink 2-square framing: when a `2` square bordering `info.edge` has exactly
+        // two locally valid 2-edge placements separated by `info.edge` and `s0` acts on that square.
+        if (!atomicFolded && st && P.hasSlither && s0) {
+          for (const sc of P.slither) {
+            if (sc.n !== 2) continue;
+            const f4 = sc.f * 4;
+            let sideDir = -1;
+            for (let d = 0; d < 4; d++) if (P.faceEdges[f4 + d] === info.edge) { sideDir = d; break; }
+            if (sideDir < 0) continue;
+            const vp = validSlither2Pairs(P, st, sc);
+            if (vp.length !== 2) continue;
+            const has0 = vp[0].includes(sideDir), has1 = vp[1].includes(sideDir);
+            if (has0 === has1) continue;
+            const feSet = new Set([P.faceEdges[f4], P.faceEdges[f4 + 1], P.faceEdges[f4 + 2], P.faceEdges[f4 + 3]]);
+            const cornerSet = new Set([
+              sc.r * P.cols + sc.c,
+              sc.r * P.cols + sc.c + 1,
+              (sc.r + 1) * P.cols + sc.c + 1,
+              (sc.r + 1) * P.cols + sc.c,
+            ]);
+            const stepOnlyOnFace = (s) => {
+              if (!s || !s.sets || !s.sets.length) return false;
+              for (const [k, idx] of s.sets) {
+                if (k === 'e') { if (!feSet.has(idx)) return false; }
+                else if (k === 'c') { if (!cornerSet.has(idx)) return false; }
+                else return false;
+              }
+              return true;
+            };
+            const s1 = rawSteps[1];
+            const s0ActsOnFace = (s0.info && s0.info.face === sc.f)
+              || (stepOnlyOnFace(s0) && (s0.sets.some(([k]) => k === 'e') || (s1 && s1.info && s1.info.face === sc.f)));
+            if (!s0ActsOnFace) continue;
+            const pairWith = has0 ? vp[0] : vp[1];
+            const pairWithout = has0 ? vp[1] : vp[0];
+            const hypPair = info.hyp === E_ON ? pairWith : pairWithout;
+            const altPair = info.hyp === E_ON ? pairWithout : pairWith;
+            atomicFolded = true;
+            faces = { in: [], out: [], clue: [sc.f], focus: [], anchored: false };
+            nudge = `Look at the 2 square at ${faceName(P, sc.f)} — it has only two valid placements.`;
+            hypPrefix = `The 2 at ${faceName(P, sc.f)} must be either ${slitherPairLabel(hypPair)} or ${slitherPairLabel(altPair)}. `;
+            hypStr = `it uses ${slitherPairLabel(hypPair)}`;
+            verdict = `the 2 at ${faceName(P, sc.f)} must use ${slitherPairLabel(altPair)} (${info.deduce === E_ON ? `draw ${edgeName(P, info.edge)}` : offListStr})`;
+            startStep = 0;
+            while (startStep < rawSteps.length && stepOnlyOnFace(rawSteps[startStep])) startStep++;
+            break;
+          }
+        }
+        // Partially constrained Slitherlink 2-square fill (1 side already off, crossing out a second forces the other two).
+        if (!atomicFolded && s0 && s0.rule === 'slitherCount' && info.hyp === E_OFF && P.hasSlither && s0.info && s0.info.n === 2 && s0.info.mode === 'fill' && s0.info.face >= 0) {
+          const sf = s0.info.face;
+          const f4 = sf * 4;
+          let sideDir = -1;
+          for (let d = 0; d < 4; d++) if (P.faceEdges[f4 + d] === info.edge) { sideDir = d; break; }
+          if (sideDir >= 0) {
+            const fillDirs = [];
+            for (let d = 0; d < 4; d++) {
+              const ex = P.faceEdges[f4 + d];
+              if (ex !== info.edge && (!st || st.e[ex] !== E_OFF)) fillDirs.push(d);
+            }
+            if (fillDirs.length === 2) {
+              atomicFolded = true;
+              faces = { in: [], out: [], clue: [sf], focus: [], anchored: false };
+              nudge = `Look at the 2 square at ${faceName(P, sf)}.`;
+              hypStr = `the 2 at ${faceName(P, sf)} uses ${slitherPairLabel(fillDirs)} (leaving ${edgeName(P, info.edge)} blank)`;
+              verdict = `the 2 at ${faceName(P, sf)} must use its ${EDGE_WORD[sideDir]} side (draw ${edgeName(P, info.edge)})`;
+              startStep = 1;
+            }
+          }
+        }
         if (!atomicFolded) {
           roles.focus.push(a, b);
           nudgeRoles.focus.push(a, b);
@@ -1347,7 +1469,7 @@ export function explainStep(P, step, st = null) {
         : clauses.length
           ? `: then ${clauses.join('; then ')}; and finally ${end.text}.`
           : `: ${end.text}.`;
-      text = `Imagine ${hypStr}${chainText} So ${verdict}.`;
+      text = `${hypPrefix}Imagine ${hypStr}${chainText} So ${verdict}.`;
       break;
     }
     case 'tryEdge': {

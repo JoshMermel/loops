@@ -875,3 +875,56 @@ test('renderActiveHint defaults imagine* hints to clean Move view and toggles to
   assert.deepEqual(lastBoard.chain, []);
   assert.equal(lastToggle.label, 'Show contradiction');
 });
+
+test('explainStep frames Slitherlink 2-square imagine chains as binary placement or partial fill', () => {
+  // 4x4 vertices (3x3 faces), with a `2` in the middle face (r=1, c=1, face=4, B2-C3)
+  const P = compile({ name: 'sl2_bin', rows: 4, cols: 4, clues: [], slither: [{ r: 1, c: 1, n: 2 }] });
+  const f = 4;
+  const f4 = f * 4;
+  const topE = P.faceEdges[f4 + 0];
+  const rightE = P.faceEdges[f4 + 1];
+  const botE = P.faceEdges[f4 + 2];
+  const leftE = P.faceEdges[f4 + 3];
+
+  // Case 1: Binary 2-square — block external edges at top-left (B2=5) and bottom-right (C3=10)
+  // so only `top+left` and `bottom+right` are locally valid placements for the 2 at B2-C3.
+  const st1 = { cell: new Int8Array(P.N), e: new Int8Array(P.numEdges), cycle: false };
+  st1.e[P.ed[5 * 4 + 0]] = E_OFF; // B1-B2 off
+  st1.e[P.ed[5 * 4 + 3]] = E_OFF; // A2-B2 off
+  st1.e[P.ed[10 * 4 + 1]] = E_OFF; // C3-D3 off
+  st1.e[P.ed[10 * 4 + 2]] = E_OFF; // C3-C4 off
+  const exp1 = explainStep(P, {
+    rule: 'imagineChain', tier: 'Expert', weight: 82,
+    sets: [['e', rightE, E_ON]],
+    info: {
+      edge: rightE, hyp: E_OFF, deduce: E_ON,
+      steps: [
+        { rule: 'deadEnd', sets: [['c', 10, 1]], info: { cell: 10 } },
+        { rule: 'slitherCount', sets: [['e', topE, E_ON], ['e', leftE, E_ON]], info: { face: f, n: 2, mode: 'fill' } },
+      ],
+      broke: { kind: 'degree1', cell: 6 },
+    },
+  }, st1);
+  assert.ok(exp1.text.startsWith('The 2 at B2–C3 must be either top+left or bottom+right. Imagine it uses top+left:'), exp1.text);
+  assert.ok(exp1.text.includes('So the 2 at B2–C3 must use bottom+right (draw C2–C3).'), exp1.text);
+  assert.ok(exp1.nudge.includes('B2–C3') && exp1.nudge.includes('two valid placements'), exp1.nudge);
+  assert.deepEqual(exp1.faces.clue, [f]);
+
+  // Case 2: Partially constrained 2-square (1 side already off, 3 open -> leaving right blank forces top+left)
+  const st2 = { cell: new Int8Array(P.N), e: new Int8Array(P.numEdges), cycle: false };
+  st2.e[botE] = E_OFF;
+  const exp2 = explainStep(P, {
+    rule: 'imagineTrace', tier: 'Hard', weight: 72,
+    sets: [['e', rightE, E_ON]],
+    info: {
+      edge: rightE, hyp: E_OFF, deduce: E_ON,
+      steps: [
+        { rule: 'slitherCount', sets: [['e', topE, E_ON], ['e', leftE, E_ON]], info: { face: f, n: 2, mode: 'fill' } },
+      ],
+      broke: { kind: 'degree1', cell: 6 },
+    },
+  }, st2);
+  assert.ok(exp2.text.startsWith('Imagine the 2 at B2–C3 uses top+left (leaving C2–C3 blank):'), exp2.text);
+  assert.ok(exp2.text.includes('So the 2 at B2–C3 must use its right side (draw C2–C3).'), exp2.text);
+  assert.deepEqual(exp2.faces.clue, [f]);
+});
