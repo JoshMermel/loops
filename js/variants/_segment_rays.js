@@ -250,8 +250,8 @@ export function tallyTwoArmPlacements(P, st, placements) {
 }
 
 /** Propagate exact placement intersection for one vertex clue (`watchEdges` + `placements`). */
-export function propagateTwoArmClue(P, st, clue, setEdge) {
-  const { count, seq, stamp, onCnt, offCnt } = tallyTwoArmPlacements(P, st, clue.placements);
+export function propagateTwoArmClue(P, st, clue, setEdge, placements = clue.placements) {
+  const { count, seq, stamp, onCnt, offCnt } = tallyTwoArmPlacements(P, st, placements);
   if (count === 0) return false;
   const e = st.e;
   const we = clue.watchEdges;
@@ -268,8 +268,8 @@ export function propagateTwoArmClue(P, st, clue, setEdge) {
 }
 
 /** Return forced `['e', x, E_ON|E_OFF]` moves and surviving layout kinds from exact placement intersection. */
-export function intersectTwoArmClue(P, st, clue) {
-  const { count, hasH, hasV, hasC, seq, stamp, onCnt, offCnt } = tallyTwoArmPlacements(P, st, clue.placements);
+export function intersectTwoArmClue(P, st, clue, placements = clue.placements) {
+  const { count, hasH, hasV, hasC, seq, stamp, onCnt, offCnt } = tallyTwoArmPlacements(P, st, placements);
   if (count === 0) return { count: 0, hasH: false, hasV: false, hasC: false, sets: [] };
   const e = st.e;
   const we = clue.watchEdges;
@@ -395,7 +395,7 @@ export function isArmCapped(P, e, autoX, rayE, rayV, d, len) {
  * plus simple open straight-line reach per direction (`dirReach`).
  * Only called when a hint rule fires (zero hot-path cost).
  */
-export function summarizeTwoArmBounds(P, st, cl) {
+export function summarizeTwoArmBounds(P, st, cl, placements = cl.placements) {
   const e = st.e, cell = st.cell;
   const minLen = [99, 99, 99, 99];
   const maxLen = [0, 0, 0, 0];
@@ -409,7 +409,7 @@ export function summarizeTwoArmBounds(P, st, cl) {
     }
     dirReach[d] = r;
   }
-  const pls = cl.placements;
+  const pls = placements;
   for (let i = 0; i < pls.length; i++) {
     const pl = pls[i];
     if (!twoArmPlacementFeasible(st, pl)) continue;

@@ -167,9 +167,18 @@ const cap1Label = (P, v, kind) => {
   return `${col} Shingoki 2`;
 };
 
-const straightKindOf = (P, clue, v) => {
+const effShTypeAt = (P, st, v) => {
+  const si = P.hasShingoki && P.shingokiAtCell ? P.shingokiAtCell[v] : -1;
+  if (si < 0) return null;
+  const sh = P.shingoki[si];
+  if (sh.t !== 'G' || !st || !st.shColor) return sh.t;
+  const cv = st.shColor[v];
+  return cv === WHITE ? 'W' : cv === BLACK ? 'B' : 'G';
+};
+
+const straightKindOf = (P, st, clue, v) => {
   if (clue[v] === WHITE) return 'white';
-  if (P.hasShingoki && P.shingokiAtCell[v] >= 0 && P.shingoki[P.shingokiAtCell[v]].t === 'W') return 'shingokiWhite';
+  if (effShTypeAt(P, st, v) === 'W') return 'shingokiWhite';
   if (P.hasMidloop && P.midloopAtCell[v] >= 0) return 'midloop';
   if (P.hasDetour && P.regionOf && P.regionOf[v] >= 0) {
     const di = P.detourIdxByReg[P.regionOf[v]];
@@ -185,8 +194,8 @@ const straightLabel = (P, v, kind) => {
   return `white Shingoki ${P.shingoki[P.shingokiAtCell[v]].n}`;
 };
 
-const forcedTurnKindOf = (P, v) => {
-  if (P.hasShingoki && P.shingokiAtCell[v] >= 0 && P.shingoki[P.shingokiAtCell[v]].t === 'B') return 'shingokiBlack';
+const forcedTurnKindOf = (P, st, v) => {
+  if (effShTypeAt(P, st, v) === 'B') return 'shingokiBlack';
   if (P.hasGeradeweg && P.geradeAtCell[v] >= 0 && P.geradeweg[P.geradeAtCell[v]].n === 1) return 'gerade1';
   if (P.hasDetour && P.regionOf && P.regionOf[v] >= 0) {
     const di = P.detourIdxByReg[P.regionOf[v]];
@@ -269,7 +278,7 @@ function findBlackTurnBlock(P, st, { fast } = {}) {
       const e1 = ed[b * 4 + d];
       const u = nb[b * 4 + d];
       if (e1 < 0 || u < 0) continue;
-      const turnKind = forcedTurnKindOf(P, u);
+      const turnKind = forcedTurnKindOf(P, st, u);
       if (!turnKind) continue;
       const opp1 = ed[b * 4 + (d ^ 2)], opp2 = ed2[b * 4 + (d ^ 2)];
       const sets = [];
@@ -306,7 +315,7 @@ function findCap1StraightBlock(P, st, { fast } = {}) {
       if (x < 0 || e[x] !== E_UNKNOWN) continue;
       const u = nb[v * 4 + d];
       if (u < 0) continue;
-      const stKind = straightKindOf(P, clue, u);
+      const stKind = straightKindOf(P, st, clue, u);
       if (!stKind) continue;
       out.push({
         sets: [['e', x, E_OFF]],
@@ -340,10 +349,11 @@ function findStraightLenMismatch(P, st, { fast } = {}) {
     if (ga >= 0 && sb >= 0) {
       const gn = geradeweg[ga].n;
       const sh = shingoki[sb];
-      if (sh.t === 'W' && sh.n !== gn) {
+      const shT = effShTypeAt(P, st, b);
+      if (shT === 'W' && sh.n !== gn) {
         return { mode: 'wsGerade', cellA: a, cellB: b, gn, sn: sh.n, edge: x };
       }
-      if (sh.t === 'B' && sh.n === 2 && gn >= 2) {
+      if (shT === 'B' && sh.n === 2 && gn >= 2) {
         return { mode: 'bs2Gerade', cellA: a, cellB: b, gn, sn: 2, edge: x };
       }
     }
@@ -353,7 +363,7 @@ function findStraightLenMismatch(P, st, { fast } = {}) {
       if (gb >= 0 && (geradeweg[gb].n & 1) === 1) {
         return { mode: 'midOddGerade', cellA: a, cellB: b, gn: geradeweg[gb].n, edge: x };
       }
-      if (sb >= 0 && shingoki[sb].t === 'W' && (shingoki[sb].n & 1) === 1) {
+      if (sb >= 0 && effShTypeAt(P, st, b) === 'W' && (shingoki[sb].n & 1) === 1) {
         return { mode: 'midOddWS', cellA: a, cellB: b, sn: shingoki[sb].n, edge: x };
       }
     }

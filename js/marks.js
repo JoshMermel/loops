@@ -41,34 +41,41 @@ export function cycleGrayLabelReverse(cur) {
 }
 
 /**
- * Auto-label unlabeled gray circles that already have 2 drawn loop segments (straight -> White, turn -> Black).
- * Never overwrites a manual label (`autoG[k] === 0`); cleanly unwinds when one of the 2 segments is erased.
+ * Auto-label unlabeled gray circles and gray Shingoki diamonds that already have 2 drawn loop segments
+ * (straight -> White, turn -> Black/Dark).
+ * Never overwrites a manual label (`autoG[k] === 0` / `autoSG[k] === 0`); cleanly unwinds when a segment is erased.
  */
 export function reconcileAutoGray(P, cur) {
-  const n = P.grays ? P.grays.length : 0;
-  if (!n) return;
-  if (!cur.grays || cur.grays.length !== n) cur.grays = new Uint8Array(n);
-  if (!cur.autoG || cur.autoG.length !== n) cur.autoG = new Uint8Array(n);
   const { ed } = P;
-  for (let k = 0; k < n; k++) {
-    const i = P.grays[k];
-    let d0 = -1, d1 = -1, cnt = 0;
-    for (let d = 0; d < 4; d++) {
-      const x = ed[i * 4 + d];
-      if (x >= 0 && cur.edges[x] === 1) {
-        if (cnt === 0) d0 = d;
-        else if (cnt === 1) d1 = d;
-        cnt++;
+  const syncList = (cells, lblKey, autoKey) => {
+    const n = cells ? cells.length : 0;
+    if (!n) return;
+    if (!cur[lblKey] || cur[lblKey].length !== n) cur[lblKey] = new Uint8Array(n);
+    if (!cur[autoKey] || cur[autoKey].length !== n) cur[autoKey] = new Uint8Array(n);
+    const lbls = cur[lblKey];
+    const autos = cur[autoKey];
+    for (let k = 0; k < n; k++) {
+      const i = cells[k];
+      let d0 = -1, d1 = -1, cnt = 0;
+      for (let d = 0; d < 4; d++) {
+        const x = ed[i * 4 + d];
+        if (x >= 0 && cur.edges[x] === 1) {
+          if (cnt === 0) d0 = d;
+          else if (cnt === 1) d1 = d;
+          cnt++;
+        }
+      }
+      const forced = cnt === 2 ? (((d0 ^ d1) & 1) === 0 ? WHITE : BLACK) : 0;
+      if (lbls[k] !== 0 && autos[k]) {
+        if (!forced) { lbls[k] = 0; autos[k] = 0; }
+        else lbls[k] = forced;
+      } else if (lbls[k] === 0 && forced) {
+        lbls[k] = forced; autos[k] = 1;
       }
     }
-    const forced = cnt === 2 ? (((d0 ^ d1) & 1) === 0 ? WHITE : BLACK) : 0;
-    if (cur.grays[k] !== 0 && cur.autoG[k]) {
-      if (!forced) { cur.grays[k] = 0; cur.autoG[k] = 0; }
-      else cur.grays[k] = forced;
-    } else if (cur.grays[k] === 0 && forced) {
-      cur.grays[k] = forced; cur.autoG[k] = 1;
-    }
-  }
+  };
+  syncList(P.grays, 'grays', 'autoG');
+  syncList(P.shGrays, 'shGrays', 'autoSG');
 }
 
 // ------------------------------------------------------------ Auto-X mode
@@ -168,7 +175,7 @@ export function autoXForced(P, m, { useShade = false, outShade = null } = {}) {
   // Single-pass variant Auto-X bookkeeping (only needs one pass since `add` never turns an edge ON)
   for (let vi = 0; vi < activeVars.length; vi++) {
     const v = activeVars[vi];
-    if (!v.autoXIterative && v.autoX) v.autoX(P, w, add);
+    if (!v.autoXIterative && v.autoX) v.autoX(P, w, add, m);
   }
 
   const reqCell = new Uint8Array(N);
@@ -535,6 +542,7 @@ export function impliedAutoMarks(P, cur, { autoX = true, autoShade = true } = {}
   }
   const F = numFacesOf(P);
   const G = P.grays ? P.grays.length : 0;
+  const SG = P.shGrays ? P.shGrays.length : 0;
   const base = {
     edges,
     autoE: new Uint8Array(P.numEdges),
@@ -542,6 +550,8 @@ export function impliedAutoMarks(P, cur, { autoX = true, autoShade = true } = {}
     autoF: new Uint8Array(F),
     grays: cur.grays || new Uint8Array(G),
     autoG: cur.autoG || new Uint8Array(G),
+    shGrays: cur.shGrays || new Uint8Array(SG),
+    autoSG: cur.autoSG || new Uint8Array(SG),
   };
   let impliedX = null;
   let impliedShade = null;

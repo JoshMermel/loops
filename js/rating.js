@@ -151,14 +151,26 @@ function findClosedLoopRestOff(P, st) {
 }
 
 function findGrayFromShape(P, st) {
-  if (!st.hasGray) return [];
+  if (!st.hasGray && !st.hasGrayShingoki) return [];
   const sets = [];
-  for (const i of graysOf(P, st)) {
-    if (onCount(P, st, i) !== 2) continue;
-    const u = P.ed[i * 4], r = P.ed[i * 4 + 1], dn = P.ed[i * 4 + 2], l = P.ed[i * 4 + 3];
-    const straight = (u >= 0 && dn >= 0 && st.e[u] === E_ON && st.e[dn] === E_ON)
-      || (r >= 0 && l >= 0 && st.e[r] === E_ON && st.e[l] === E_ON);
-    sets.push(['g', i, straight ? WHITE : BLACK]);
+  if (st.hasGray) {
+    for (const i of graysOf(P, st)) {
+      if (onCount(P, st, i) !== 2) continue;
+      const u = P.ed[i * 4], r = P.ed[i * 4 + 1], dn = P.ed[i * 4 + 2], l = P.ed[i * 4 + 3];
+      const straight = (u >= 0 && dn >= 0 && st.e[u] === E_ON && st.e[dn] === E_ON)
+        || (r >= 0 && l >= 0 && st.e[r] === E_ON && st.e[l] === E_ON);
+      sets.push(['g', i, straight ? WHITE : BLACK]);
+    }
+  }
+  if (st.hasGrayShingoki) {
+    for (let k = 0; k < P.shGrays.length; k++) {
+      const i = P.shGrays[k];
+      if (st.shColor[i] !== GRAY || onCount(P, st, i) !== 2) continue;
+      const u = P.ed[i * 4], r = P.ed[i * 4 + 1], dn = P.ed[i * 4 + 2], l = P.ed[i * 4 + 3];
+      const straight = (u >= 0 && dn >= 0 && st.e[u] === E_ON && st.e[dn] === E_ON)
+        || (r >= 0 && l >= 0 && st.e[r] === E_ON && st.e[l] === E_ON);
+      sets.push(['sg', i, straight ? WHITE : BLACK]);
+    }
   }
   return sets.length ? [{ sets, info: {} }] : [];
 }
@@ -1645,6 +1657,25 @@ function findTryEdge(P, st, { upto }) {
       }
     }
   }
+  if (st.hasGrayShingoki) {
+    for (let k = 0; k < P.shGrays.length; k++) {
+      const i = P.shGrays[k];
+      if (st.shColor[i] !== GRAY) continue;
+      for (const val of [WHITE, BLACK]) {
+        const s2 = cloneState(st);
+        s2.shColor[i] = val;
+        const r = closure(P, s2, upto, best ? best.info.steps - 1 : Infinity);
+        if (r.contradiction) {
+          const cand = {
+            sets: [['sg', i, val === WHITE ? BLACK : WHITE]],
+            info: { grayCell: i, hyp: val, steps: r.steps, trace: r.trace },
+          };
+          if (!best || r.steps < best.info.steps) best = cand;
+          if (r.steps <= 2) return [best];
+        }
+      }
+    }
+  }
   return best ? [best] : [];
 }
 
@@ -1661,7 +1692,8 @@ function imagineFind(P, st) {
 
 function imagineFiring(f, P = null, st = null) {
   const isGray = f.grayCell !== undefined && f.grayCell >= 0;
-  const sets = isGray ? [['g', f.grayCell, f.deduce]] : [['e', f.edge, f.deduce]];
+  const isShGray = isGray && P && P.hasGrayShingoki && P.shGrayAt[f.grayCell] >= 0;
+  const sets = isGray ? [[isShGray ? 'sg' : 'g', f.grayCell, f.deduce]] : [['e', f.edge, f.deduce]];
   // When refuting an atomic symmetric hypothesis (whiteStraight or midSymExtend), also emit the symmetric partner X
   // so both sides of the white circle / Mid-loop dot receive clean symmetric ghost X's.
   if (!isGray && P && st && f.hyp === E_ON && f.deduce === E_OFF && f.steps && f.steps.length) {
@@ -1890,6 +1922,8 @@ function runFreeBookkeeping(P, st, bookkeeping = null, limit = 6) {
     const qMask = scratchBkMask;
     const clue = st.clue || P.clue;
     const hasGray = Boolean(st.hasGray);
+    const hasGraySh = Boolean(st.hasGrayShingoki && st.shColor);
+    const shColor = st.shColor;
     let qHead = 0, qTail = 0;
     let totalOnTwice = 0;
     let maybeSolved = true;
@@ -1948,6 +1982,11 @@ function runFreeBookkeeping(P, st, bookkeeping = null, limit = 6) {
         if (hasGray && clue[i] === GRAY) {
           const straight = (v0 === E_ON && v2 === E_ON) || (v1 === E_ON && v3 === E_ON);
           clue[i] = straight ? WHITE : BLACK;
+          if (bookkeeping) bookkeeping.grayFromShape = true;
+        }
+        if (hasGraySh && shColor[i] === GRAY) {
+          const straight = (v0 === E_ON && v2 === E_ON) || (v1 === E_ON && v3 === E_ON);
+          shColor[i] = straight ? WHITE : BLACK;
           if (bookkeeping) bookkeeping.grayFromShape = true;
         }
       }

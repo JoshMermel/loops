@@ -341,29 +341,32 @@ button.ghost { background: transparent; }
 #board.solved .gerade-text { opacity: 0.42; }
 
 :is(#board, .help-fig) .shingoki-w {
-  fill: #fdf4ff; stroke: #6b21a8; stroke-width: 2; stroke-linejoin: round; pointer-events: none;
+  fill: #ffffff; stroke: #7e22ce; stroke-width: 2.1; stroke-linejoin: round; pointer-events: none;
 }
 :is(#board, .help-fig) .shingoki-b {
-  fill: #4a145c; stroke: #4a145c; stroke-width: 2; stroke-linejoin: round; pointer-events: none;
+  fill: #180a24; stroke: #180a24; stroke-width: 2.1; stroke-linejoin: round; pointer-events: none;
 }
 :is(#board, .help-fig) .shingoki-g {
-  fill: #d4c7de; stroke: #6b21a8; stroke-width: 2; stroke-dasharray: 4 2.5; stroke-linejoin: round; pointer-events: none;
+  fill: #b4bcc8; stroke: #475569; stroke-width: 2; stroke-dasharray: 4 2.5; stroke-linejoin: round; pointer-events: none;
 }
+:is(#board, .help-fig) .shingoki-w.shingoki-labeled { stroke-dasharray: 4 2.5; }
+:is(#board, .help-fig) .shingoki-b.shingoki-labeled { stroke: #94a3b8; stroke-dasharray: 4 2.5; }
 :is(#board, .help-fig) .shingoki-text-w {
-  fill: #581c87; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
+  fill: #1a0b2e; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
 }
 :is(#board, .help-fig) .shingoki-text-b {
   fill: #ffffff; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
 }
 :is(#board, .help-fig) .shingoki-text-g {
-  fill: #3b0764; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
+  fill: #111827; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
 }
-:root[data-theme="dark"] :is(#board, .help-fig) .shingoki-w { fill: #f5edff; stroke: #c084fc; }
-:root[data-theme="dark"] :is(#board, .help-fig) .shingoki-b { fill: #2a1038; stroke: #c084fc; }
-:root[data-theme="dark"] :is(#board, .help-fig) .shingoki-g { fill: #5b486e; stroke: #c084fc; }
-:root[data-theme="dark"] :is(#board, .help-fig) .shingoki-text-w { fill: #3b0764; }
-:root[data-theme="dark"] :is(#board, .help-fig) .shingoki-text-b { fill: #f5edff; }
-:root[data-theme="dark"] :is(#board, .help-fig) .shingoki-text-g { fill: #f5edff; }
+:root[data-theme="dark"] :is(#board, .help-fig) .shingoki-w { fill: #ffffff; stroke: #c084fc; }
+:root[data-theme="dark"] :is(#board, .help-fig) .shingoki-b { fill: #0d0614; stroke: #7e22ce; }
+:root[data-theme="dark"] :is(#board, .help-fig) .shingoki-g { fill: #737d8c; stroke: #cbd5e1; }
+:root[data-theme="dark"] :is(#board, .help-fig) .shingoki-b.shingoki-labeled { stroke: #cbd5e1; }
+:root[data-theme="dark"] :is(#board, .help-fig) .shingoki-text-w { fill: #1a0b2e; }
+:root[data-theme="dark"] :is(#board, .help-fig) .shingoki-text-b { fill: #ffffff; }
+:root[data-theme="dark"] :is(#board, .help-fig) .shingoki-text-g { fill: #ffffff; }
 
 :is(#board, .help-fig) .balance-w {
   fill: #eef2ff; stroke: #1e3a8a; stroke-width: 2; stroke-linejoin: round; pointer-events: none;
@@ -391,15 +394,15 @@ button.ghost { background: transparent; }
 #board :is(.shingoki-w, .balance-w).done,
 #board.solved :is(.shingoki-w, .balance-w) { stroke-opacity: 0.35; }
 #board .shingoki-g.done,
-#board.solved .shingoki-g { fill: #e6deec; stroke-opacity: 0.35; }
+#board.solved .shingoki-g { fill: #d0d6df; stroke-opacity: 0.4; }
 #board .shingoki-b.done,
-#board.solved .shingoki-b { fill: #7c5c8a; stroke: #8e709c; }
+#board.solved .shingoki-b { fill: #4d4058; stroke: #5f526b; }
 #board .balance-b.done,
 #board.solved .balance-b { fill: #4d5c88; stroke: #63729e; }
 :root[data-theme="dark"] #board .shingoki-b.done,
-:root[data-theme="dark"] #board.solved .shingoki-b { fill: #3c274a; stroke: #6e4f82; }
+:root[data-theme="dark"] #board.solved .shingoki-b { fill: #261b30; stroke: #5a446e; }
 :root[data-theme="dark"] #board .shingoki-g.done,
-:root[data-theme="dark"] #board.solved .shingoki-g { fill: #3f334c; stroke-opacity: 0.4; }
+:root[data-theme="dark"] #board.solved .shingoki-g { fill: #4b525e; stroke-opacity: 0.45; }
 :root[data-theme="dark"] #board .balance-b.done,
 :root[data-theme="dark"] #board.solved .balance-b { fill: #273152; stroke: #4e5d8c; }
 #board :is(.shingoki-text-w, .shingoki-text-b, .shingoki-text-g, .balance-text-w, .balance-text-b).done,
@@ -471,6 +474,7 @@ svg [hidden] { display: none; }
 
 #board .edge-hover { fill: var(--edge-hover); pointer-events: none; }
 #board .circle-hover { fill: none; stroke: var(--primary-blue); stroke-width: 2; opacity: 0.55; pointer-events: none; }
+#board .shingoki-hover { fill: none; stroke: var(--primary-blue); stroke-width: 2.2; stroke-linejoin: round; opacity: 0.65; pointer-events: none; }
 #board .over { fill: none; stroke: var(--color-error); stroke-width: 3; pointer-events: none; }
 #board .axis-label { fill: var(--axis); font-size: 12px; font-weight: 500; text-anchor: middle; dominant-baseline: auto; pointer-events: none; }
 #board .axis-label.side { text-anchor: end; dominant-baseline: central; }
@@ -513,6 +517,8 @@ svg [hidden] { display: none; }
 #board .ghost-x-halo { stroke: var(--cell-bg); stroke-width: 5.5; stroke-linecap: round; fill: none; pointer-events: none; }
 #board .ghost-gray-white { fill: #fff; stroke: var(--hint-ink); stroke-width: 2.2; stroke-dasharray: 4 2.5; pointer-events: none; }
 #board .ghost-gray-black { fill: #111; stroke: var(--hint-ink); stroke-width: 2.2; stroke-dasharray: 4 2.5; pointer-events: none; }
+#board .ghost-shingoki-white { fill: #ffffff; stroke: var(--hint-ink); stroke-width: 2; stroke-linejoin: round; pointer-events: none; }
+#board .ghost-shingoki-black { fill: #180a24; stroke: var(--hint-ink); stroke-width: 2; stroke-linejoin: round; pointer-events: none; }
 #board .wrong-seg-halo { stroke: var(--color-error); stroke-linecap: round; fill: none; opacity: 0.36; pointer-events: none; }
 #board .wrong-seg { stroke: var(--color-error); stroke-linecap: round; fill: none; opacity: 0.92; pointer-events: none; }
 #board .wrong-seg-stripe { stroke: var(--cell-bg); stroke-linecap: round; stroke-dasharray: 3.5 4.5; fill: none; opacity: 0.95; pointer-events: none; }

@@ -26,6 +26,12 @@ export function stateFromMarks(P, marks) {
       if (lbl === WHITE || lbl === BLACK) st.clue[P.grays[k]] = lbl;
     }
   }
+  if (st.hasGrayShingoki && marks.shGrays) {
+    for (let k = 0; k < P.shGrays.length; k++) {
+      const lbl = marks.shGrays[k];
+      if (lbl === WHITE || lbl === BLACK) st.shColor[P.shGrays[k]] = lbl;
+    }
+  }
   const F = Math.max(0, (P.rows - 1) * (P.cols - 1));
   if (F > 0) {
     st.face = new Uint8Array(F);
@@ -68,6 +74,18 @@ function diffMarksAgainstSolution(P, marks, sol) {
         const i = P.grays[k];
         if (sol.clue[i] !== lbl) {
           if (marks.autoG && marks.autoG[k]) wrongAutoClues.push(i);
+          else wrongClues.push(i);
+        }
+      }
+    }
+  }
+  if (P.hasGrayShingoki && marks.shGrays && sol.shColor) {
+    for (let k = 0; k < P.shGrays.length; k++) {
+      const lbl = marks.shGrays[k];
+      if (lbl === WHITE || lbl === BLACK) {
+        const i = P.shGrays[k];
+        if (sol.shColor[i] !== lbl) {
+          if (marks.autoSG && marks.autoSG[k]) wrongAutoClues.push(i);
           else wrongClues.push(i);
         }
       }

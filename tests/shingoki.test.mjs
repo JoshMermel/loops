@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   compile, solve, isSolved, parseCsv, toCsv, symmetryKey, puzzleHash,
-  initialState, propagate, decodeSolution, E_ON, E_OFF,
+  initialState, propagate, decodeSolution, E_ON, E_OFF, WHITE, BLACK, GRAY,
 } from '../js/logic.js';
-import { rate, nextStep } from '../js/rating.js';
+import { rate, nextStep, applySets } from '../js/rating.js';
 import { findFaceClue } from '../js/faceparity.js';
 import { explainStep } from '../js/explain.js';
 import {
@@ -16,8 +16,11 @@ import {
   findShingokiOvershootCap, findShingokiBlackReach, findShingokiGrayReach,
   findShingokiPlacements,
 } from '../js/variants/shingoki.js';
-import { autoXForced } from '../js/marks.js';
-import { rotatePuzzleCW } from '../js/rotate.js';
+import { autoXForced, reconcileAutoGray } from '../js/marks.js';
+import { emptyMarks as sessionEmptyMarks, cloneMarks, sameMarks, isPristine, serializeMarks, deserializeMarks } from '../js/session.js';
+import { stateFromMarks, checkMarksAgainstSolution, computeHint } from '../js/hintstep.js';
+import { buildHelpModel } from '../js/helptext.js';
+import { rotatePuzzleCW, rotateMarksCW, unrotateMarksCW } from '../js/rotate.js';
 import { boardSvg } from '../js/print.js';
 import { generatePuzzle, makeRng } from '../js/generator.js';
 import { referenceCount } from './reference_solver.mjs';
@@ -390,4 +393,127 @@ test('Gray Shingoki exact solver matches brute-force referenceCount, round-trips
     assert.equal(rated.tier, gen.tier);
     assert.equal(rated.score, gen.score);
   }
+});
+
+test('Gray Shingoki tap-to-color, auto-infer, persistence, rotation, wrong-label validation, and inferred-color parity', () => {
+  // Unique 4x4 puzzle with a Gray diamond at (0,1) [must be straight W3] and (0,3) [must turn B5]
+  const raw = {
+    name: 'shg-tap',
+    rows: 4,
+    cols: 4,
+    clues: [],
+    shingoki: [
+      { r: 0, c: 1, t: 'G', n: 3 },
+      { r: 0, c: 3, t: 'G', n: 5 },
+      { r: 2, c: 0, t: 'B', n: 5 },
+    ],
+  };
+  const P0 = compile(raw);
+  const res = solve(P0, { limit: 5 });
+  assert.equal(res.count, 1);
+  // Encode solution string so checkMarksAgainstSolution / computeHint can validate against P.solution
+  const solE = res.solutions[0].e;
+  let solStr = '';
+  for (let i = 0; i < P0.N; i++) {
+    let mask = 0;
+    for (let d = 0; d < 4; d++) {
+      const x = P0.ed[i * 4 + d];
+      if (x >= 0 && solE[x] === E_ON) mask |= (1 << d);
+    }
+    solStr += mask.toString(16);
+  }
+  const P = compile({ ...raw, solution: solStr });
+  assert.equal(P.hasGrayShingoki, true);
+  assert.deepEqual(P.shGrays, [1, 3]);
+  assert.equal(P.shGrayAt[1], 0);
+  assert.equal(P.shGrayAt[3], 1);
+  assert.equal(buildHelpModel(P).controls['help-ctrl-gray'], true);
+
+  // 1. Auto-infer on 2 drawn segments + clean unwind, never overwriting manual label
+  const m = sessionEmptyMarks(P);
+  assert.equal(isPristine(m, P), true);
+  m.edges[2 * (0 * 4 + 0)] = 1; // (0,0)-(0,1)
+  m.edges[2 * (0 * 4 + 1)] = 1; // (0,1)-(0,2) -> straight through (0,1)
+  reconcileAutoGray(P, m);
+  assert.equal(m.shGrays[0], WHITE);
+  assert.equal(m.autoSG[0], 1);
+  m.edges[2 * (0 * 4 + 1)] = 0;
+  reconcileAutoGray(P, m);
+  assert.equal(m.shGrays[0], 0);
+  assert.equal(m.autoSG[0], 0);
+
+  // Manual label is preserved when segments change, and marks board non-pristine
+  m.edges[2 * (0 * 4 + 0)] = 0;
+  m.shGrays[0] = WHITE;
+  m.autoSG[0] = 0;
+  assert.equal(isPristine(m, P), false);
+  reconcileAutoGray(P, m);
+  assert.equal(m.shGrays[0], WHITE);
+  assert.equal(m.autoSG[0], 0);
+
+  // 2. shingokiStates + Auto-X respect manual shGrays labels
+  const mBad = sessionEmptyMarks(P);
+  mBad.shGrays[0] = WHITE;
+  mBad.edges[2 * (0 * 4 + 0)] = 1;
+  mBad.edges[2 * (0 * 4 + 1) + 1] = 1; // turn at manually-White gray diamond -> bad!
+  assert.equal(shingokiStates(P, mBad)[0], 'bad');
+
+  const mAx = sessionEmptyMarks(P);
+  mAx.shGrays[0] = WHITE;
+  mAx.edges[2 * (0 * 4 + 1)] = 1; // right edge from white-labeled (0,1) -> auto-crosses down edge (0,1)-(1,1)
+  const ax = autoXForced(P, mAx);
+  assert.equal(ax[2 * (0 * 4 + 1) + 1], 1);
+
+  // 3. Serialize / deserialize & 90° CW rotation round-trip
+  const mSer = sessionEmptyMarks(P);
+  mSer.shGrays[0] = WHITE;
+  mSer.shGrays[1] = BLACK;
+  const parsed = JSON.parse(serializeMarks(mSer));
+  assert.equal(parsed.sg, '12');
+  const restored = deserializeMarks(P, parsed, { autoX: false, autoShade: false });
+  assert.equal(sameMarks(mSer, restored), true);
+  assert.equal(sameMarks(mSer, cloneMarks(mSer)), true);
+
+  const rotP = compile(rotatePuzzleCW(P));
+  const rotM = rotateMarksCW(P, rotP, mSer);
+  assert.deepEqual(Array.from(rotM.shGrays), [WHITE, BLACK]);
+  const unrotM = unrotateMarksCW(P, rotP, rotM);
+  assert.equal(sameMarks(mSer, unrotM), true);
+
+  // 4. Wrong manual label detection in checkMarksAgainstSolution & computeHint
+  const mWrong = sessionEmptyMarks(P);
+  mWrong.shGrays[0] = BLACK; // (0,1) is actually straight (WHITE) in the solution!
+  const chk = checkMarksAgainstSolution(P, mWrong);
+  assert.equal(chk.total, 1);
+  assert.deepEqual(chk.wrongClues, [1]);
+  const hWrong = computeHint(P, mWrong);
+  assert.equal(hWrong.kind, 'wrong');
+  assert.deepEqual(hWrong.wrongClues, [1]);
+
+  // Valid manual label feeds stateFromMarks -> st.shColor
+  const mGood = sessionEmptyMarks(P);
+  mGood.shGrays[0] = WHITE;
+  const stGood = stateFromMarks(P, mGood);
+  assert.equal(stGood.shColor[1], WHITE);
+  assert.equal(stGood.shColor[3], GRAY);
+
+  // 5. Solver inferred color emits ['sg', cell, WHITE|BLACK] and unlocks faceClue parity
+  const PMt = compile({ name: 'g-mt2', rows: 5, cols: 5, clues: [], shingoki: [{ r: 0, c: 0, t: 'G', n: 6 }] });
+  const hMt = findShingokiGrayMustTurn(PMt, initialState(PMt));
+  assert.deepEqual(hMt[0].sets, [['sg', 0, BLACK]]);
+  const expMt = explainStep(PMt, { rule: 'shingokiGrayMustTurn', sets: hMt[0].sets, info: hMt[0].info });
+  assert.ok(expMt.text.includes('label A1 dark'), expMt.text);
+
+  const PWDiag = compile({ name: 'g-wdiag', rows: 5, cols: 5, clues: [], shingoki: [{ r: 2, c: 2, t: 'G', n: 2 }] });
+  const stW = initialState(PWDiag);
+  stW.e[2 * (0 * 5 + 1)] = E_OFF;
+  stW.e[2 * (1 * 5 + 1)] = E_OFF;
+  stW.e[2 * (2 * 5 + 4) + 1] = E_OFF;
+  assert.equal(findFaceClue(PWDiag, stW).length, 0, 'unresolved gray diamond should not trigger white diagonal parity');
+  applySets(stW, [['sg', 2 * 5 + 2, WHITE]]);
+  const fcW = findFaceClue(PWDiag, stW);
+  assert.ok(
+    fcW.some((h) => h.info?.chains?.some((ch) => ch.some((s) => s.reason?.kind === 'shingokiStraightDiag'))),
+    'resolved white gray Shingoki diamond should unlock shingokiStraightDiag in faceClue',
+  );
 });

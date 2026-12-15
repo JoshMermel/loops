@@ -367,6 +367,7 @@ let bkInQ = new Uint8Array(0);
 let propCellBuf = new Int8Array(0);
 let propEdgeBuf = new Int8Array(0);
 let propClueBuf = new Uint8Array(0);
+let propShColorBuf = new Uint8Array(0);
 let dirtyFlag = new Uint8Array(0);
 let dirtyFaceFlag = new Uint8Array(0);
 let dirtyMidFlag = new Uint8Array(0);
@@ -792,6 +793,12 @@ function runBookkeeping(P, st, seedCells = null, onTouch = null) {
           || (r >= 0 && l >= 0 && e[r] === E_ON && e[l] === E_ON);
         st.clue[i] = straight ? WHITE : BLACK;
       }
+      if (st.hasGrayShingoki && st.shColor && st.shColor[i] === GRAY) {
+        const u = ed[base], dn = ed[base + 2], r = ed[base + 1], l = ed[base + 3];
+        const straight = (u >= 0 && dn >= 0 && e[u] === E_ON && e[dn] === E_ON)
+          || (r >= 0 && l >= 0 && e[r] === E_ON && e[l] === E_ON);
+        st.shColor[i] = straight ? WHITE : BLACK;
+      }
       if (unk > 0) {
         for (let d = 0; d < 4; d++) {
           const x = ed[base + d];
@@ -823,7 +830,11 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
   const blacks = scope ? scope.blacks : (st.hasGray ? P.clueCells.filter((i) => clue[i] === BLACK) : P.blacks);
 
   const tryEmit = (rule, sets, info = {}) => {
-    const fresh = sets.filter(([k, idx, v]) => (k === 'g' ? clue[idx] === GRAY : (k === 'c' ? cell[idx] : e[idx]) === 0));
+    const fresh = sets.filter(([k, idx, v]) => (
+      k === 'g' ? clue[idx] === GRAY
+      : k === 'sg' ? Boolean(st.shColor && st.shColor[idx] === GRAY)
+      : (k === 'c' ? cell[idx] : e[idx]) === 0
+    ));
     if (!fresh.length) return null;
     const sig = `${rule}:${fresh.map(([k, idx, v]) => `${k}${idx}=${v}`).sort().join(',')}`;
     if (forbid && forbid.has(sig)) return null;
@@ -1207,10 +1218,14 @@ function runHypothesis(P, baseState, edge, val, {
   maxSteps = MAX_STEPS, checkArea = false, forbid = null, scoped = true, grayCell = -1, allowMedium = false,
 } = {}) {
   const st = cloneState(baseState);
-  if (grayCell >= 0) st.clue[grayCell] = val;
-  else st.e[edge] = val;
+  if (grayCell >= 0) {
+    if (P.hasGrayShingoki && P.shGrayAt[grayCell] >= 0) st.shColor[grayCell] = val;
+    else st.clue[grayCell] = val;
+  } else {
+    st.e[edge] = val;
+  }
   // On gray puzzles (small N), run unscoped so mid-chain gray->W/B promotions never miss dirty-cone wakeups
-  if (st.hasGray) scoped = false;
+  if (st.hasGray || st.hasGrayShingoki) scoped = false;
 
   let scope = null;
   let dirtyAdded = false;
@@ -1648,14 +1663,18 @@ function bestImagineCore(P, st, {
 } = {}) {
   const frontierOnly = costCap <= 84;
   const unresolvedGrays = st.hasGray ? P.grays.filter((i) => st.clue[i] === GRAY) : [];
+  const unresolvedShGrays = st.hasGrayShingoki && st.shColor ? P.shGrays.filter((i) => st.shColor[i] === GRAY) : [];
   if (propCellBuf.length < P.N) propCellBuf = new Int8Array(P.N);
   if (propEdgeBuf.length < P.numEdges) propEdgeBuf = new Int8Array(P.numEdges);
   if (st.hasGray && propClueBuf.length < P.N) propClueBuf = new Uint8Array(P.N);
+  if (st.hasGrayShingoki && propShColorBuf.length < P.N) propShColorBuf = new Uint8Array(P.N);
   const stProp = {
     cell: propCellBuf.subarray(0, P.N),
     e: propEdgeBuf.subarray(0, P.numEdges),
     clue: st.hasGray ? propClueBuf.subarray(0, P.N) : P.clue,
     hasGray: Boolean(st.hasGray),
+    shColor: st.hasGrayShingoki ? propShColorBuf.subarray(0, P.N) : null,
+    hasGrayShingoki: Boolean(st.hasGrayShingoki),
     cycle: false,
   };
 
@@ -1668,8 +1687,9 @@ function bestImagineCore(P, st, {
     stProp.cell.set(st.cell);
     stProp.e.set(st.e);
     if (st.hasGray) stProp.clue.set(st.clue);
+    if (st.hasGrayShingoki) stProp.shColor.set(st.shColor);
     stProp.cycle = st.cycle;
-    const baseOk = !st.hasGray && propagate(P, stProp);
+    const baseOk = !st.hasGray && !st.hasGrayShingoki && propagate(P, stProp);
     let baseFixed = baseOk && lastPropChanges === 0;
     if (baseFixed) {
       for (let i = 0; i < P.N; i++) {
@@ -1722,7 +1742,7 @@ function bestImagineCore(P, st, {
     }
   };
   const wantEdges = ic.allDone ? ic.edges : candidateEdges(P, st, frontierOnly);
-  if (!wantEdges.length && !unresolvedGrays.length) return null;
+  if (!wantEdges.length && !unresolvedGrays.length && !unresolvedShGrays.length) return null;
 
   const evalEdgeBatch = (list) => {
     for (let ei = 0; ei < list.length; ei++) {
@@ -1743,6 +1763,7 @@ function bestImagineCore(P, st, {
           stProp.cell.set(baseOk ? baseCell : st.cell);
           stProp.e.set(baseOk ? baseE : st.e);
           if (st.hasGray) stProp.clue.set(st.clue);
+          if (st.hasGrayShingoki) stProp.shColor.set(st.shColor);
           stProp.cycle = baseOk ? baseCycle : st.cycle;
           stProp.e[x] = val;
           propOk = propTrial(x);
@@ -1776,8 +1797,26 @@ function bestImagineCore(P, st, {
         stProp.cell.set(st.cell);
         stProp.e.set(st.e);
         stProp.clue.set(st.clue);
+        if (st.hasGrayShingoki) stProp.shColor.set(st.shColor);
         stProp.cycle = st.cycle;
         stProp.clue[gc] = hypColor;
+        if (!propagate(P, stProp)) {
+          const r = runHypothesis(P, st, -1, hypColor, { maxSteps: MAX_STEPS, checkArea: false, grayCell: gc, allowMedium });
+          if (r.broke) {
+            ic.easyHits.push({ edge: -1, grayCell: gc, hyp: hypColor, rawSteps: r.steps, rawBroke: r.broke, area: false, isFront: true });
+          }
+        }
+      }
+    }
+    for (let gi = 0; gi < unresolvedShGrays.length; gi++) {
+      const gc = unresolvedShGrays[gi];
+      for (const hypColor of [WHITE, BLACK]) {
+        stProp.cell.set(st.cell);
+        stProp.e.set(st.e);
+        if (st.hasGray) stProp.clue.set(st.clue);
+        stProp.shColor.set(st.shColor);
+        stProp.cycle = st.cycle;
+        stProp.shColor[gc] = hypColor;
         if (!propagate(P, stProp)) {
           const r = runHypothesis(P, st, -1, hypColor, { maxSteps: MAX_STEPS, checkArea: false, grayCell: gc, allowMedium });
           if (r.broke) {
@@ -1868,6 +1907,7 @@ function bestImagineCore(P, st, {
           stProp.cell.set(baseOk ? baseCell : st.cell);
           stProp.e.set(baseOk ? baseE : st.e);
           if (st.hasGray) stProp.clue.set(st.clue);
+          if (st.hasGrayShingoki) stProp.shColor.set(st.shColor);
           stProp.cycle = baseOk ? baseCycle : st.cycle;
           stProp.e[x] = val;
           // skipEasy=true when propagate succeeded (already guaranteed no easy contradiction);
@@ -1894,8 +1934,30 @@ function bestImagineCore(P, st, {
         stProp.cell.set(st.cell);
         stProp.e.set(st.e);
         stProp.clue.set(st.clue);
+        if (st.hasGrayShingoki) stProp.shColor.set(st.shColor);
         stProp.cycle = st.cycle;
         stProp.clue[gc] = hypColor;
+        if (!propagate(P, stProp) || areaContradiction(P, stProp)) {
+          const r = runHypothesis(P, st, -1, hypColor, { maxSteps: AREA_STEPS, checkArea: true, grayCell: gc, allowMedium });
+          if (r.broke && r.area) {
+            areaHits.push({
+              edge: -1, grayCell: gc, hyp: hypColor, rawSteps: r.steps, rawBroke: r.broke, area: true,
+              isFront: true,
+              hScore: hypScore(-1, hypColor, gc),
+            });
+          }
+        }
+      }
+    }
+    for (let gi = 0; gi < unresolvedShGrays.length; gi++) {
+      const gc = unresolvedShGrays[gi];
+      for (const hypColor of [WHITE, BLACK]) {
+        stProp.cell.set(st.cell);
+        stProp.e.set(st.e);
+        if (st.hasGray) stProp.clue.set(st.clue);
+        stProp.shColor.set(st.shColor);
+        stProp.cycle = st.cycle;
+        stProp.shColor[gc] = hypColor;
         if (!propagate(P, stProp) || areaContradiction(P, stProp)) {
           const r = runHypothesis(P, st, -1, hypColor, { maxSteps: AREA_STEPS, checkArea: true, grayCell: gc, allowMedium });
           if (r.broke && r.area) {

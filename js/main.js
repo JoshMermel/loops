@@ -172,11 +172,28 @@ function cycleGray(cell, reverse = false) {
   const key = `g:${cell}`;
   flushAuto(key);
   const k = P.grayAt ? P.grayAt[cell] : -1;
-  if (k < 0 || (m.grays[k] && m.autoG[k])) return;
-  const prev = m.grays[k];
+  if (k >= 0) {
+    if (m.grays[k] && m.autoG[k]) return;
+    const prev = m.grays[k];
+    const next = reverse ? cycleGrayLabelReverse(prev) : cycleGrayLabel(prev);
+    m.grays[k] = next;
+    m.autoG[k] = 0;
+    const defer = !reverse && prev === 0 && next === WHITE && settings.autoX;
+    if (defer) {
+      autoGrace.schedule(key, commitAutoGrace);
+    } else {
+      autoGrace.cancel();
+      reconcileAuto(P, m);
+    }
+    refresh();
+    return;
+  }
+  const sk = P.shGrayAt ? P.shGrayAt[cell] : -1;
+  if (sk < 0 || !m.shGrays || (m.shGrays[sk] && m.autoSG && m.autoSG[sk])) return;
+  const prev = m.shGrays[sk];
   const next = reverse ? cycleGrayLabelReverse(prev) : cycleGrayLabel(prev);
-  m.grays[k] = next;
-  m.autoG[k] = 0;
+  m.shGrays[sk] = next;
+  if (m.autoSG) m.autoSG[sk] = 0;
   const defer = !reverse && prev === 0 && next === WHITE && settings.autoX;
   if (defer) {
     autoGrace.schedule(key, commitAutoGrace);
@@ -610,6 +627,8 @@ function cloneMarksForWorker(m) {
     autoF: m.autoF ? new Uint8Array(m.autoF) : null,
     grays: m.grays ? new Uint8Array(m.grays) : null,
     autoG: m.autoG ? new Uint8Array(m.autoG) : null,
+    shGrays: m.shGrays ? new Uint8Array(m.shGrays) : null,
+    autoSG: m.autoSG ? new Uint8Array(m.autoSG) : null,
   };
 }
 
@@ -1418,10 +1437,20 @@ if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
       for (const cell of item.targets.grayWhite || []) {
         const k = state.P.grayAt[cell];
         if (k >= 0) { state.marks.grays[k] = WHITE; state.marks.autoG[k] = 0; }
+        else if (state.P.shGrayAt && state.P.shGrayAt[cell] >= 0) {
+          const sk = state.P.shGrayAt[cell];
+          state.marks.shGrays[sk] = WHITE;
+          state.marks.autoSG[sk] = 0;
+        }
       }
       for (const cell of item.targets.grayBlack || []) {
         const k = state.P.grayAt[cell];
         if (k >= 0) { state.marks.grays[k] = BLACK; state.marks.autoG[k] = 0; }
+        else if (state.P.shGrayAt && state.P.shGrayAt[cell] >= 0) {
+          const sk = state.P.shGrayAt[cell];
+          state.marks.shGrays[sk] = BLACK;
+          state.marks.autoSG[sk] = 0;
+        }
       }
       reconcileAuto(state.P, state.marks);
       refresh();

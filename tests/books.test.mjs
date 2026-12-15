@@ -163,6 +163,8 @@ test('following hints from an empty board solves shipped Beginner and Medium puz
         edges: new Uint8Array(P.numEdges),
         grays: new Uint8Array(P.grays.length),
         autoG: new Uint8Array(P.grays.length),
+        shGrays: new Uint8Array(P.shGrays ? P.shGrays.length : 0),
+        autoSG: new Uint8Array(P.shGrays ? P.shGrays.length : 0),
         faces: new Uint8Array(Math.max(0, (P.rows - 1) * (P.cols - 1))),
         autoF: new Uint8Array(Math.max(0, (P.rows - 1) * (P.cols - 1))),
       };
@@ -185,10 +187,14 @@ test('following hints from an empty board solves shipped Beginner and Medium puz
         for (const cell of t.grayWhite || []) {
           const k = P.grayAt[cell];
           if (k >= 0 && marks.grays[k] !== WHITE) { marks.grays[k] = WHITE; marks.autoG[k] = 0; changed = true; }
+          const sk = P.shGrayAt ? P.shGrayAt[cell] : -1;
+          if (sk >= 0 && marks.shGrays[sk] !== WHITE) { marks.shGrays[sk] = WHITE; marks.autoSG[sk] = 0; changed = true; }
         }
         for (const cell of t.grayBlack || []) {
           const k = P.grayAt[cell];
           if (k >= 0 && marks.grays[k] !== BLACK) { marks.grays[k] = BLACK; marks.autoG[k] = 0; changed = true; }
+          const sk = P.shGrayAt ? P.shGrayAt[cell] : -1;
+          if (sk >= 0 && marks.shGrays[sk] !== BLACK) { marks.shGrays[sk] = BLACK; marks.autoSG[sk] = 0; changed = true; }
         }
         reconcileAutoGray(P, marks);
         assert.equal(changed, true);

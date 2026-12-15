@@ -115,6 +115,19 @@ export function findSymmetry(P, st, opts) {
         }
       }
     }
+    if (st.hasGrayShingoki && st.shColor) {
+      for (const i of P.shGrays) {
+        const cv = st.shColor[i];
+        if (cv !== WHITE && cv !== BLACK) continue;
+        const ti = cellMap[i];
+        if (ti !== i && st.shColor[ti] === GRAY) {
+          out.push({
+            sets: [['sg', ti, cv]],
+            info: { kind: 'copy', sym: sym.id, srcCell: i, dstCell: ti, grayVal: cv },
+          });
+        }
+      }
+    }
   }
   if (out.length) return out;
 

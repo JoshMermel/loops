@@ -488,10 +488,20 @@ export class Board {
         marksTopHtml += `<path class="ghost-x-halo" d="${path}"/><path class="ghost-x" d="${path}"/>`;
       }
       for (const i of targets.grayWhite || []) {
-        marksTopHtml += `<circle class="ghost-gray-white" cx="${ix(i)}" cy="${iy(i)}" r="${S * 0.165}"/>`;
+        if (P.hasGrayShingoki && P.shGrayAt[i] >= 0) {
+          const bx = ix(i) + S * 0.27, by = iy(i) - S * 0.27, br = S * 0.145;
+          marksTopHtml += `<polygon class="ghost-shingoki-white" points="${bx},${by - br} ${bx + br},${by} ${bx},${by + br} ${bx - br},${by}"/>`;
+        } else {
+          marksTopHtml += `<circle class="ghost-gray-white" cx="${ix(i)}" cy="${iy(i)}" r="${S * 0.165}"/>`;
+        }
       }
       for (const i of targets.grayBlack || []) {
-        marksTopHtml += `<circle class="ghost-gray-black" cx="${ix(i)}" cy="${iy(i)}" r="${S * 0.165}"/>`;
+        if (P.hasGrayShingoki && P.shGrayAt[i] >= 0) {
+          const bx = ix(i) + S * 0.27, by = iy(i) - S * 0.27, br = S * 0.145;
+          marksTopHtml += `<polygon class="ghost-shingoki-black" points="${bx},${by - br} ${bx + br},${by} ${bx},${by + br} ${bx - br},${by}"/>`;
+        } else {
+          marksTopHtml += `<circle class="ghost-gray-black" cx="${ix(i)}" cy="${iy(i)}" r="${S * 0.165}"/>`;
+        }
       }
       for (const x of hint.wrongEdges || []) {
         const [x1, y1, x2, y2] = segCoords(x);
@@ -720,6 +730,14 @@ export class Board {
             const lbl = k >= 0 && marks.grays ? marks.grays[k] : 0;
             const auto = !!(lbl && marks.autoG && marks.autoG[k]);
             if (!auto) nodes.push(svgEl('circle', { class: 'circle-hover', cx: ix(this.hoverCell), cy: iy(this.hoverCell), r: S * 0.29 }));
+          } else if (P.hasGrayShingoki && P.shGrayAt[this.hoverCell] >= 0) {
+            const sk = P.shGrayAt[this.hoverCell];
+            const lbl = marks.shGrays ? marks.shGrays[sk] : 0;
+            const auto = !!(lbl && marks.autoSG && marks.autoSG[sk]);
+            if (!auto) {
+              const cx = ix(this.hoverCell), cy = iy(this.hoverCell), hr = S * 0.43;
+              nodes.push(svgEl('polygon', { class: 'shingoki-hover', points: `${cx},${cy - hr} ${cx + hr},${cy} ${cx},${cy + hr} ${cx - hr},${cy}` }));
+            }
           }
           if (this._lines && this._lines.deg[this.hoverCell] === 1) {
             const far = otherEnd(P, marks.edges, this.hoverCell);
@@ -866,7 +884,11 @@ export class Board {
     const g = this.gesture;
     this.gesture = null;
     try { this.el.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
-    if (!g.dragged && g.startHit.kind === 'cell' && this.P && this.P.clue[g.startHit.cell] === GRAY) {
+    const isTappableGray = this.P && (
+      this.P.clue[g.startHit.cell] === GRAY
+      || (this.P.hasGrayShingoki && this.P.shGrayAt[g.startHit.cell] >= 0)
+    );
+    if (!g.dragged && g.startHit.kind === 'cell' && isTappableGray) {
       if (g.right) this.h.onCellRight?.(g.startHit.cell);
       else this.h.onCellTap?.(g.startHit.cell);
     }

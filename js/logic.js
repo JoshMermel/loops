@@ -403,7 +403,16 @@ export function initialState(P) {
   const hasGray = P.grays && P.grays.length > 0;
   // Share immutable P.clue when there are no gray circles (zero allocation overhead on standard puzzles).
   const clue = hasGray ? P.clue.slice() : P.clue;
-  return { cell, e, clue, hasGray, face: null, cycle: false };
+  const hasGrayShingoki = Boolean(P.hasGrayShingoki);
+  let shColor = null;
+  if (hasGrayShingoki) {
+    shColor = new Uint8Array(P.N);
+    for (let k = 0; k < P.shingoki.length; k++) {
+      const sh = P.shingoki[k];
+      shColor[sh.cell] = sh.t === 'W' ? WHITE : sh.t === 'B' ? BLACK : GRAY;
+    }
+  }
+  return { cell, e, clue, hasGray, shColor, hasGrayShingoki, face: null, cycle: false };
 }
 
 export function cloneState(st) {
@@ -412,6 +421,8 @@ export function cloneState(st) {
     e: st.e.slice(),
     clue: st.hasGray && st.clue ? st.clue.slice() : st.clue,
     hasGray: Boolean(st.hasGray),
+    shColor: st.hasGrayShingoki && st.shColor ? st.shColor.slice() : null,
+    hasGrayShingoki: Boolean(st.hasGrayShingoki),
     face: st.face ? st.face.slice() : null,
     cycle: st.cycle,
   };
@@ -1716,6 +1727,14 @@ export function decodeSolution(P, str) {
       const straight = (u >= 0 && dn >= 0 && st.e[u] === E_ON && st.e[dn] === E_ON)
         || (r >= 0 && l >= 0 && st.e[r] === E_ON && st.e[l] === E_ON);
       st.clue[i] = straight ? WHITE : BLACK;
+    }
+  }
+  if (st.hasGrayShingoki) {
+    for (const i of P.shGrays) {
+      const u = P.ed[i * 4], dn = P.ed[i * 4 + 2], r = P.ed[i * 4 + 1], l = P.ed[i * 4 + 3];
+      const straight = (u >= 0 && dn >= 0 && st.e[u] === E_ON && st.e[dn] === E_ON)
+        || (r >= 0 && l >= 0 && st.e[r] === E_ON && st.e[l] === E_ON);
+      st.shColor[i] = straight ? WHITE : BLACK;
     }
   }
   st.cycle = true;

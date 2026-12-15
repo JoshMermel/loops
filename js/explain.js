@@ -99,7 +99,7 @@ export function targetsOf(sets) {
     if (kind === 'e') {
       if (v === E_ON && !seenOn.has(idx)) { seenOn.add(idx); segOn.push(idx); }
       else if (v === E_OFF && !seenOff.has(idx)) { seenOff.add(idx); segOff.push(idx); }
-    } else if (kind === 'g') {
+    } else if (kind === 'g' || kind === 'sg') {
       if (v === WHITE && !seenGW.has(idx)) { seenGW.add(idx); grayWhite.push(idx); }
       else if (v === BLACK && !seenGB.has(idx)) { seenGB.add(idx); grayBlack.push(idx); }
     } else if (kind === 'f') {
@@ -117,7 +117,8 @@ export function describeMarks(P, targets) {
     parts.push(`label ${joinList(targets.grayWhite.map((i) => cellName(P, i)))} white`);
   }
   if (targets.grayBlack && targets.grayBlack.length) {
-    parts.push(`label ${joinList(targets.grayBlack.map((i) => cellName(P, i)))} black`);
+    const allSh = P.hasGrayShingoki && P.shGrayAt && targets.grayBlack.every((i) => P.shGrayAt[i] >= 0);
+    parts.push(`label ${joinList(targets.grayBlack.map((i) => cellName(P, i)))} ${allSh ? 'dark' : 'black'}`);
   }
   if (targets.faceIn && targets.faceIn.length) {
     parts.push(targets.faceIn.length <= 3
@@ -1221,11 +1222,16 @@ export function explainStep(P, step, st = null) {
       let hypPrefix = '';
       let hypStr, verdict;
       if (isGray) {
+        const isSh = P.hasGrayShingoki && P.shGrayAt[info.grayCell] >= 0;
+        const shN = isSh ? P.shingoki[P.shingokiAtCell[info.grayCell]].n : 0;
+        const noun = isSh ? `gray Shingoki ${shN}` : 'gray circle';
+        const darkWord = isSh ? 'dark' : 'black';
+        const shapeWord = isSh ? 'diamond' : 'circle';
         roles.clue.push(info.grayCell);
         nudgeRoles.clue.push(info.grayCell);
-        nudge = `Look at the gray circle at ${cellName(P, info.grayCell)} and follow the forced moves.`;
-        hypStr = `the gray circle at ${cellName(P, info.grayCell)} is ${info.hyp === WHITE ? 'white' : 'black'}`;
-        verdict = `label ${cellName(P, info.grayCell)} as a ${info.deduce === WHITE ? 'white' : 'black'} circle`;
+        nudge = `Look at the ${noun} at ${cellName(P, info.grayCell)} and follow the forced moves.`;
+        hypStr = `the ${noun} at ${cellName(P, info.grayCell)} is ${info.hyp === WHITE ? 'white' : darkWord}`;
+        verdict = `label ${cellName(P, info.grayCell)} as a ${info.deduce === WHITE ? 'white' : darkWord} ${shapeWord}`;
       } else {
         const [a, b] = edgeCells(P, info.edge);
         const s0 = rawSteps[0];
@@ -1481,11 +1487,16 @@ export function explainStep(P, step, st = null) {
       const isGray = info.grayCell !== undefined && info.grayCell >= 0;
       let hypStr, verdict;
       if (isGray) {
+        const isSh = P.hasGrayShingoki && P.shGrayAt[info.grayCell] >= 0;
+        const shN = isSh ? P.shingoki[P.shingokiAtCell[info.grayCell]].n : 0;
+        const noun = isSh ? `gray Shingoki ${shN}` : 'gray circle';
+        const darkWord = isSh ? 'dark' : 'black';
+        const shapeWord = isSh ? 'diamond' : 'circle';
         roles.clue.push(info.grayCell);
         nudgeRoles.clue.push(info.grayCell);
-        nudge = `Look at the gray circle at ${cellName(P, info.grayCell)} and follow the forced moves.`;
-        hypStr = `the gray circle at ${cellName(P, info.grayCell)} is ${info.hyp === WHITE ? 'white' : 'black'}`;
-        verdict = `label ${cellName(P, info.grayCell)} as a ${info.hyp === WHITE ? 'black' : 'white'} circle`;
+        nudge = `Look at the ${noun} at ${cellName(P, info.grayCell)} and follow the forced moves.`;
+        hypStr = `the ${noun} at ${cellName(P, info.grayCell)} is ${info.hyp === WHITE ? 'white' : darkWord}`;
+        verdict = `label ${cellName(P, info.grayCell)} as a ${info.hyp === WHITE ? darkWord : 'white'} ${shapeWord}`;
       } else {
         const [a, b] = edgeCells(P, info.edge);
         roles.focus.push(a, b);

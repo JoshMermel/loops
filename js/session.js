@@ -39,6 +39,8 @@ export function emptyMarks(P) {
     autoF: new Uint8Array(numFacesOf(P)),
     grays: new Uint8Array(P.grays ? P.grays.length : 0),
     autoG: new Uint8Array(P.grays ? P.grays.length : 0),
+    shGrays: new Uint8Array(P.shGrays ? P.shGrays.length : 0),
+    autoSG: new Uint8Array(P.shGrays ? P.shGrays.length : 0),
   };
 }
 
@@ -49,6 +51,8 @@ export const cloneMarks = (m) => ({
   autoF: m.autoF.slice(),
   grays: m.grays.slice(),
   autoG: m.autoG.slice(),
+  shGrays: m.shGrays ? m.shGrays.slice() : new Uint8Array(0),
+  autoSG: m.autoSG ? m.autoSG.slice() : new Uint8Array(0),
 });
 
 export const sameMarks = (a, b) => (
@@ -58,12 +62,15 @@ export const sameMarks = (a, b) => (
   && a.autoF.every((v, i) => v === b.autoF[i])
   && a.grays.every((v, i) => v === b.grays[i])
   && a.autoG.every((v, i) => v === b.autoG[i])
+  && (a.shGrays ? a.shGrays.every((v, i) => v === (b.shGrays ? b.shGrays[i] : 0)) : !(b.shGrays && b.shGrays.some(Boolean)))
+  && (a.autoSG ? a.autoSG.every((v, i) => v === (b.autoSG ? b.autoSG[i] : 0)) : !(b.autoSG && b.autoSG.some(Boolean)))
 );
 
 export const isPristine = (m, P) => (
   m.edges.every((v, x) => isGivenEdge(P, x) || v === 0 || (v === 2 && m.autoE[x]))
   && m.faces.every((v, f) => v === 0 || m.autoF[f])
   && m.grays.every((v, k) => v === 0 || m.autoG[k])
+  && (!m.shGrays || m.shGrays.every((v, k) => v === 0 || (m.autoSG && m.autoSG[k])))
 );
 
 export function edgeBetween(P, a, b) {
@@ -133,6 +140,10 @@ export function serializeMarks(canon) {
     payload.g = Array.from(canon.grays).join('');
     payload.ag = Array.from(canon.autoG).join('');
   }
+  if (canon.shGrays && canon.shGrays.length) {
+    payload.sg = Array.from(canon.shGrays).join('');
+    payload.asg = Array.from(canon.autoSG).join('');
+  }
   return JSON.stringify(payload);
 }
 
@@ -155,6 +166,13 @@ export function deserializeMarks(P, s, { autoX = true, autoShade = true } = {}) 
   }
   if (G && s.ag && s.ag.length === G) {
     for (let k = 0; k < G; k++) m.autoG[k] = +s.ag[k];
+  }
+  const SG = m.shGrays.length;
+  if (SG && s.sg && s.sg.length === SG) {
+    for (let k = 0; k < SG; k++) m.shGrays[k] = +s.sg[k];
+  }
+  if (SG && s.asg && s.asg.length === SG) {
+    for (let k = 0; k < SG; k++) m.autoSG[k] = +s.asg[k];
   }
   if (P.hasGivens) {
     for (const gv of P.givens) { m.edges[gv.edge] = gv.v ? 1 : 2; m.autoE[gv.edge] = 0; }

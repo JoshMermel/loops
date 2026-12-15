@@ -116,7 +116,7 @@ export function buildHelpModel(P) {
   }
 
   const controls = {
-    'help-ctrl-gray': hasGray,
+    'help-ctrl-gray': hasGray || Boolean(P && P.hasGrayShingoki),
     'help-ctrl-voids': hasPlainVoids,
   };
 

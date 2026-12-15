@@ -1122,8 +1122,11 @@ export function findSlitherStraightCorner(P, st) {
       let clueKind = null;
       if (clue[v] === WHITE) clueKind = 'white';
       else if (midloopAtCell && midloopAtCell[v] >= 0) clueKind = 'midloop';
-      else if (shingokiAtCell && shingokiAtCell[v] >= 0 && shingoki[shingokiAtCell[v]].t === 'W') clueKind = 'shingokiWhite';
-      else if (hasDetour && regionOf && regionOf[v] >= 0) {
+      else if (shingokiAtCell && shingokiAtCell[v] >= 0) {
+        const sh = shingoki[shingokiAtCell[v]];
+        const isW = sh.t === 'W' || (sh.t === 'G' && st.shColor && st.shColor[v] === WHITE);
+        if (isW) clueKind = 'shingokiWhite';
+      } else if (hasDetour && regionOf && regionOf[v] >= 0) {
         const di = detourIdxByReg[regionOf[v]];
         if (di >= 0 && detour[di].n === 0) clueKind = 'detourStraight';
       }
