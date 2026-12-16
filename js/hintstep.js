@@ -7,6 +7,7 @@ import {
   WHITE, BLACK, OFF, LOOP, E_UNKNOWN, E_ON, E_OFF, FACE_IN, FACE_OUT,
   initialState, cloneState, propagate, decodeSolution, isSolved,
 } from './logic.js';
+import { VARIANTS_CANONICAL } from './variants/index.js';
 import { nextSteps, contradiction } from './rating.js';
 import { buildFaceParity } from './faceparity.js';
 import { explainStep } from './explain.js';
@@ -307,4 +308,40 @@ export function advanceHint(current, computeFn, { full = false } = {}) {
     };
   }
   return { ...current, stage: 2, visible: true };
+}
+
+/** Extract a structured-cloneable raw puzzle payload for `js/hintworker.js` preserving every `compile()` input. */
+export function serializePuzzleForWorker(P) {
+  const out = {
+    rows: P.rows,
+    cols: P.cols,
+    clues: P.clues,
+    fullBoard: P.fullBoard,
+    givens: P.givens,
+    voids: P.voids,
+    solution: P.solution,
+  };
+  if (P.regions && P.regions.length) out.regions = P.regions;
+  for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
+    const f = VARIANTS_CANONICAL[vi].field;
+    if (P[f]?.length) out[f] = P[f];
+  }
+  return out;
+}
+
+/** Clone all player mark arrays (including open-dot cell notes and variant notes) for `js/hintworker.js`. */
+export function cloneMarksForWorker(m) {
+  return {
+    edges: new Uint8Array(m.edges),
+    autoE: m.autoE ? new Uint8Array(m.autoE) : null,
+    faces: m.faces ? new Uint8Array(m.faces) : null,
+    autoF: m.autoF ? new Uint8Array(m.autoF) : null,
+    grays: m.grays ? new Uint8Array(m.grays) : null,
+    autoG: m.autoG ? new Uint8Array(m.autoG) : null,
+    shGrays: m.shGrays ? new Uint8Array(m.shGrays) : null,
+    autoSG: m.autoSG ? new Uint8Array(m.autoSG) : null,
+    msMode: m.msMode ? new Uint8Array(m.msMode) : null,
+    autoMS: m.autoMS ? new Uint8Array(m.autoMS) : null,
+    cells: m.cells ? new Uint8Array(m.cells) : null,
+  };
 }

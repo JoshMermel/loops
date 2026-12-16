@@ -4,7 +4,10 @@ import {
 } from './logic.js';
 import { VARIANTS_CANONICAL, isOpenNoteCell } from './variants/index.js';
 import { TIER_INFO, beyondHints } from './rating.js';
-import { computeHint, advanceHint, checkMarksAgainstSolution, formatCheckResult } from './hintstep.js';
+import {
+  computeHint, advanceHint, checkMarksAgainstSolution, formatCheckResult,
+  serializePuzzleForWorker, cloneMarksForWorker,
+} from './hintstep.js';
 import { makeHintRunner } from './hintrunner.js';
 import { makeGenRunner } from './genrunner.js';
 import { runGenTask } from './genworker.js';
@@ -638,49 +641,19 @@ const hintRunner = makeHintRunner({
   runHere: (task) => computeHint(state.P, task.marks),
 });
 
+const workerPuzzleKey = (P) => `${P.hashKey || P.name}:${P.rows}x${P.cols}`;
+
 function scheduleHintWarm(targetP) {
   if (!targetP || state.solved) return;
   const go = () => {
     if (state.P !== targetP || state.solved || hintRunner.busy) return;
     hintRunner.warm({
-      key: targetP.hashKey || targetP.name,
+      key: workerPuzzleKey(targetP),
       puzzle: serializePuzzleForWorker(targetP),
     });
   };
   if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 600 });
   else setTimeout(go, 150);
-}
-
-function serializePuzzleForWorker(P) {
-  const out = {
-    rows: P.rows,
-    cols: P.cols,
-    clues: P.clues,
-    fullBoard: P.fullBoard,
-    givens: P.givens,
-    voids: P.voids,
-    solution: P.solution,
-  };
-  for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
-    const f = VARIANTS_CANONICAL[vi].field;
-    if (P[f]?.length) out[f] = P[f];
-  }
-  return out;
-}
-
-function cloneMarksForWorker(m) {
-  return {
-    edges: new Uint8Array(m.edges),
-    autoE: m.autoE ? new Uint8Array(m.autoE) : null,
-    faces: m.faces ? new Uint8Array(m.faces) : null,
-    autoF: m.autoF ? new Uint8Array(m.autoF) : null,
-    grays: m.grays ? new Uint8Array(m.grays) : null,
-    autoG: m.autoG ? new Uint8Array(m.autoG) : null,
-    shGrays: m.shGrays ? new Uint8Array(m.shGrays) : null,
-    autoSG: m.autoSG ? new Uint8Array(m.autoSG) : null,
-    msMode: m.msMode ? new Uint8Array(m.msMode) : null,
-    autoMS: m.autoMS ? new Uint8Array(m.autoMS) : null,
-  };
 }
 
 function applyHintResult(h) {
@@ -733,7 +706,7 @@ function hint(opts = {}) {
   }
 
   const task = {
-    key: targetP.hashKey || targetP.name,
+    key: workerPuzzleKey(targetP),
     puzzle: serializePuzzleForWorker(targetP),
     marks: cloneMarksForWorker(state.marks),
   };

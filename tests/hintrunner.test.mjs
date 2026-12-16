@@ -3,8 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeHintRunner } from '../js/hintrunner.js';
 import { runHintTask } from '../js/hintworker.js';
-import { compile, parseCsv } from '../js/logic.js';
-import { computeHint, formatCheckResult } from '../js/hintstep.js';
+import { compile, parseCsv, puzzleHash, symmetryKey, LOOP } from '../js/logic.js';
+import { computeHint, formatCheckResult, serializePuzzleForWorker, cloneMarksForWorker } from '../js/hintstep.js';
+import { detectSymmetries } from '../js/symmetry.js';
+import { emptyMarks } from '../js/session.js';
 import { reconcileAutoX } from '../js/marks.js';
 
 test('makeHintRunner delivers results asynchronously and cancels stale workers cleanly', async () => {
@@ -153,4 +155,45 @@ test('formatCheckResult distinguishes lines/X errors from shaded-square-only Ins
     formatCheckResult({ wrongEdges: [], wrongClues: [], wrongFaces: [], total: 0, autoTotal: 2 }),
     'Some auto-placed marks are incorrect (check your shaded squares).',
   );
+});
+
+test('serializePuzzleForWorker and cloneMarksForWorker preserve regions, symmetries, and open-dot cell notes', () => {
+  // Regression for ENTRYEXIT-8X8-453: dropping `regions` made the worker see a symmetric blank Simple Loop
+  const eeRows = parseCsv(fs.readFileSync('data/entryexit-8x8.csv', 'utf8'));
+  const ee453 = compile(eeRows.find((r) => r.name === 'ENTRYEXIT-8X8-453'));
+  const eeWorkerP = compile(serializePuzzleForWorker(ee453));
+  assert.equal(eeWorkerP.hasRegions, true);
+  assert.equal(puzzleHash(eeWorkerP), puzzleHash(ee453));
+  assert.equal(symmetryKey(eeWorkerP), symmetryKey(ee453));
+  assert.deepEqual(detectSymmetries(eeWorkerP), []);
+
+  // Round-trip every distinct variant family through serializePuzzleForWorker
+  for (const file of [
+    'data/doubleback-8x8.csv',
+    'data/detour-8x8.csv',
+    'data/moonsun-8x8.csv',
+    'data/nagareru-8x8.csv',
+    'data/slalom-8x8.csv',
+    'data/linesweeper-8x8.csv',
+    'data/tapaloop-8x8.csv',
+  ]) {
+    const P = compile(parseCsv(fs.readFileSync(file, 'utf8'))[0]);
+    const W = compile(serializePuzzleForWorker(P));
+    assert.equal(puzzleHash(W), puzzleHash(P), `${file} puzzleHash mismatch after worker serialization`);
+    assert.equal(symmetryKey(W), symmetryKey(P), `${file} symmetryKey mismatch after worker serialization`);
+    assert.deepEqual(
+      detectSymmetries(W).map((s) => s.id),
+      detectSymmetries(P).map((s) => s.id),
+      `${file} symmetry mismatch after worker serialization`,
+    );
+  }
+
+  // cloneMarksForWorker preserves open-dot `cells` notes for Linesweeper / Tapa-Like Loop
+  const lsP = compile(parseCsv(fs.readFileSync('data/linesweeper-8x8.csv', 'utf8'))[0]);
+  const m = emptyMarks(lsP);
+  const openDot = lsP.isVoid.findIndex((v) => !v);
+  m.cells[openDot] = LOOP;
+  const cm = cloneMarksForWorker(m);
+  assert.ok(cm.cells && cm.cells.length === lsP.N);
+  assert.equal(cm.cells[openDot], LOOP);
 });
