@@ -49,7 +49,32 @@ export function loopOrder(P, edges, startCell = -1) {
       if (x >= 0 && edges[x] === 1 && j !== prev) { next = j; break; }
     }
     if (next < 0) return [];
-    if (next === start) return order.length === total ? order : [];
+    if (next === start) {
+      if (order.length !== total) return [];
+      if (P.hasNagareru && P.nagareruTrans) {
+        const L = order.length;
+        const stepDir = (a, b) => {
+          const diff = b - a;
+          if (diff === -P.cols) return 0;
+          if (diff === 1) return 1;
+          if (diff === P.cols) return 2;
+          return 3;
+        };
+        let fwdOk = true;
+        for (let k = 0; k < L; k++) {
+          const prevC = order[(k - 1 + L) % L], curC = order[k], nxtC = order[(k + 1) % L];
+          const inD = stepDir(prevC, curC), outD = stepDir(curC, nxtC);
+          if ((P.nagareruTrans[curC] & (1 << (inD * 4 + outD))) === 0) { fwdOk = false; break; }
+        }
+        if (!fwdOk) {
+          // Preserve start cell order[0], reverse cycle traversal to match Nagareru flow
+          for (let i = 1, j = L - 1; i < j; i++, j--) {
+            const tmp = order[i]; order[i] = order[j]; order[j] = tmp;
+          }
+        }
+      }
+      return order;
+    }
     order.push(next);
     prev = cur; cur = next;
   }

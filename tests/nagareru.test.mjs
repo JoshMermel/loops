@@ -8,6 +8,7 @@ import { rotatePuzzleCW } from '../js/rotate.js';
 import { rate, nextStep } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
 import { nagareruStates, autoXNagareru } from '../js/variants/nagareru.js';
+import { loopOrder } from '../js/lineends.js';
 import { referenceCount } from './reference_solver.mjs';
 
 function makeRng(seed) {
@@ -217,4 +218,28 @@ test('nagareruStates highlights only the actually violated wind block at 2-wind 
   const st2 = nagareruStates(P2, { edges: e2 });
   assert.equal(st2[0], 'bad');
   assert.equal(st2[1], 'bad');
+});
+
+test('loopOrder orients Nagareru win wave along the wind and route-arrow flow direction', () => {
+  // 4x4 perimeter loop: route arrow at (0,1) pointing L forces CCW: (0,1) -> (0,0) -> (1,0) ...
+  // whereas route arrow at (0,1) pointing R forces CW: (0,1) -> (0,2) -> (0,3) ...
+  for (const dir of ['L', 'R']) {
+    const P = compile({
+      name: `NG-WAVE-${dir}`,
+      rows: 4,
+      cols: 4,
+      clues: [],
+      nagareru: [{ r: 0, c: 1, t: 'A', dir }],
+    });
+    const edges = new Uint8Array(P.numEdges);
+    const ring = [0, 1, 2, 3, 7, 11, 15, 14, 13, 12, 8, 4];
+    for (let k = 0; k < ring.length; k++) {
+      const a = ring[k], b = ring[(k + 1) % ring.length];
+      for (let d = 0; d < 4; d++) if (P.nb[a * 4 + d] === b) edges[P.ed[a * 4 + d]] = 1;
+    }
+    const ord = loopOrder(P, edges, 1); // start at (0,1)
+    assert.equal(ord.length, ring.length);
+    assert.equal(ord[0], 1);
+    assert.equal(ord[1], dir === 'R' ? 2 : 0, `expected wave to move ${dir} from (0,1)`);
+  }
 });
