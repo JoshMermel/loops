@@ -280,3 +280,31 @@ test('nagareruDrawnDirs orients route-arrow strands and 1-way drawn wind bends w
   assert.equal(dirs[e910], 1);
   assert.equal(dirs[eUnk], 0, 'unconstrained strand far from arrows/wind must stay unoriented');
 });
+
+test('nagareruStates propagates route-arrow flow first so the actually violated downstream wind block turns red', () => {
+  // Mirrors NAGARERU-8X8-23: F3 (2,5) blows UP onto F1, G4 (3,6) blows UP onto G2/G1, G7 (6,6) points R.
+  // Strand F7->G7->H7->...->H2->G2->G1->F1 obeys G4 at G2 & G1, and violates F3 at F1!
+  const P = compile({
+    name: 'NG-ORDER-BAD',
+    rows: 8,
+    cols: 8,
+    clues: [],
+    nagareru: [
+      { r: 2, c: 5, t: 'B', dir: 'U' }, // idx 0: F3
+      { r: 3, c: 6, t: 'B', dir: 'U' }, // idx 1: G4
+      { r: 6, c: 6, t: 'A', dir: 'R' }, // idx 2: G7
+    ],
+  });
+  const edges = new Uint8Array(P.numEdges);
+  const add = (r1, c1, r2, c2) => {
+    const a = r1 * 8 + c1, b = r2 * 8 + c2;
+    for (let d = 0; d < 4; d++) if (P.nb[a * 4 + d] === b) edges[P.ed[a * 4 + d]] = 1;
+  };
+  add(6, 5, 6, 6); add(6, 6, 6, 7); add(6, 7, 5, 7); add(5, 7, 4, 7);
+  add(4, 7, 3, 7); add(3, 7, 2, 7); add(2, 7, 1, 7); add(1, 7, 1, 6);
+  add(1, 6, 0, 6); add(0, 6, 0, 5);
+  const st = nagareruStates(P, { edges });
+  assert.equal(st[0], 'bad', 'F3 (violated at F1) should be flagged bad');
+  assert.equal(st[1], '', 'G4 (obeyed at G2 and G1) should NOT be flagged bad');
+  assert.equal(st[2], 'done', 'G7 route arrow should be done');
+});

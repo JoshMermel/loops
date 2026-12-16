@@ -763,6 +763,58 @@ export function nagareruStates(P, marks) {
       }
     };
 
+    // Pass 1: Seed and propagate exact orientation from blue route arrows 'A' along connected drawn
+    // strands BEFORE wind cells narrow `onMaskE`. That way, when a route-arrow-oriented strand runs
+    // into a wind violation (e.g. entering a border wind cell sideways), the violated wind block
+    // itself turns red instead of an upstream wind block along the valid part of the strand!
+    const arrowQ = [];
+    for (let i = 0; i < P.nagareruArrows.length; i++) {
+      const a = P.nagareruArrows[i];
+      const u = a.cell, u4 = u * 4, d = a.d;
+      const xIn = ed[u4 + (d ^ 2)], xOut = ed[u4 + d];
+      if (xIn >= 0 && w[xIn] === 1 && (onMaskE[xIn] & DIR_BIT[d]) !== onMaskE[xIn]) {
+        onMaskE[xIn] &= DIR_BIT[d];
+        if (onMaskE[xIn] === 0) states[a.idx] = 'bad';
+        else arrowQ.push(xIn);
+      }
+      if (xOut >= 0 && w[xOut] === 1 && (onMaskE[xOut] & DIR_BIT[d]) !== onMaskE[xOut]) {
+        onMaskE[xOut] &= DIR_BIT[d];
+        if (onMaskE[xOut] === 0) states[a.idx] = 'bad';
+        else arrowQ.push(xOut);
+      }
+    }
+    for (let head = 0; head < arrowQ.length; head++) {
+      const x = arrowQ[head];
+      const bit = onMaskE[x];
+      if (bit !== 1 && bit !== 2) continue;
+      const ends = [P.edgeA[x], P.edgeB[x]];
+      for (let ei = 0; ei < 2; ei++) {
+        const u = ends[ei], u4 = u * 4;
+        let dSelf = -1, dOther = -1, xOther = -1, onCnt = 0;
+        for (let d = 0; d < 4; d++) {
+          const y = ed[u4 + d];
+          if (y >= 0 && w[y] === 1) {
+            onCnt++;
+            if (y === x) dSelf = d;
+            else { dOther = d; xOther = y; }
+          }
+        }
+        if (onCnt !== 2 || dSelf < 0 || xOther < 0) continue;
+        const flowsIntoU = bit === DIR_BIT[dSelf ^ 2];
+        const wantBit = flowsIntoU ? DIR_BIT[dOther] : DIR_BIT[dOther ^ 2];
+        if ((onMaskE[xOther] & wantBit) !== onMaskE[xOther]) {
+          onMaskE[xOther] &= wantBit;
+          if (onMaskE[xOther] === 0) {
+            const onDirsU = (1 << dSelf) | (1 << dOther);
+            markCellCluesBad(u, onDirsU);
+          } else {
+            arrowQ.push(xOther);
+          }
+        }
+      }
+    }
+
+    // Pass 2: Check all drawn cells against local wind / arrow transitions until fixed point.
     let changed = true;
     while (changed) {
       changed = false;
