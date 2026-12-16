@@ -643,13 +643,52 @@ export function nagareruStates(P, marks) {
   }
 
   if (hasDrawn) {
-    // Seed local constraints on each cell touched by at least one drawn E_ON edge.
-    const markCellCluesBad = (u) => {
-      if (P.nagareruAtCell[u] >= 0) states[P.nagareruAtCell[u]] = 'bad';
+    // Flag ONLY the specific wind block(s) or route arrow actually violated at cell `u`.
+    // Falls back to flagging all clues at `u` only when the contradiction is joint (e.g. opposing winds).
+    const markCellCluesBad = (u, onDirs) => {
       const u4 = u * 4;
-      for (let d = 0; d < 4; d++) {
-        const src = nagareruWindSrc[u4 + d];
-        if (src >= 0) states[src] = 'bad';
+      const geomPairs = [];
+      for (let inDir = 0; inDir < 4; inDir++) {
+        const dIn = inDir ^ 2;
+        const xIn = ed[u4 + dIn];
+        if (xIn < 0) continue;
+        if (w[xIn] === 1 && (onMaskE[xIn] & DIR_BIT[inDir]) === 0) continue;
+        for (let outDir = 0; outDir < 4; outDir++) {
+          if (outDir === dIn) continue;
+          const xOut = ed[u4 + outDir];
+          if (xOut < 0) continue;
+          if (w[xOut] === 1 && (onMaskE[xOut] & DIR_BIT[outDir]) === 0) continue;
+          const used = (1 << dIn) | (1 << outDir);
+          if ((used & onDirs) !== onDirs) continue;
+          geomPairs.push([inDir, outDir]);
+        }
+      }
+
+      let flaggedAny = false;
+      const arrDir = nagareruArrowDir[u];
+      if (arrDir >= 0) {
+        const arrOk = geomPairs.some(([inD, outD]) => inD === arrDir && outD === arrDir);
+        if (!arrOk) {
+          states[P.nagareruAtCell[u]] = 'bad';
+          flaggedAny = true;
+        }
+      }
+      for (let wd = 0; wd < 4; wd++) {
+        const src = nagareruWindSrc[u4 + wd];
+        if (src < 0) continue;
+        const opp = wd ^ 2;
+        const windOk = geomPairs.some(([inD, outD]) => inD !== opp && outD !== opp && (inD === wd || outD === wd));
+        if (!windOk) {
+          states[src] = 'bad';
+          flaggedAny = true;
+        }
+      }
+      if (!flaggedAny) {
+        if (P.nagareruAtCell[u] >= 0) states[P.nagareruAtCell[u]] = 'bad';
+        for (let d = 0; d < 4; d++) {
+          const src = nagareruWindSrc[u4 + d];
+          if (src >= 0) states[src] = 'bad';
+        }
       }
     };
 
@@ -687,7 +726,7 @@ export function nagareruStates(P, marks) {
           }
         }
         if (surv === 0) {
-          markCellCluesBad(u);
+          markCellCluesBad(u, onDirs);
           continue;
         }
         for (let d = 0; d < 4; d++) {
@@ -697,7 +736,7 @@ export function nagareruStates(P, marks) {
           const nm = onMaskE[x] & sup;
           if (nm !== onMaskE[x]) {
             onMaskE[x] = nm;
-            if (nm === 0) markCellCluesBad(u);
+            if (nm === 0) markCellCluesBad(u, onDirs);
             else changed = true;
           }
         }
@@ -1632,8 +1671,8 @@ export const nagareruVariant = {
     id: 'variant-nagareru',
     title: 'Nagareru',
     icon: '💨',
-    summaryMd: 'The single closed loop travels in one consistent direction around the board. **Route arrows** sit on open intersections and must be passed straight through in their exact direction. **Black wind blocks** are impassable cells that blow wind orthogonally in their arrow\'s direction until hitting another blocked cell or the board edge: the loop may **never** travel against the wind, and whenever it enters a cell perpendicular to the wind it must **immediately turn** in the direction of the wind.',
-    summaryHtml: 'The single closed loop travels in one consistent direction around the board. <b>Route arrows</b> sit on open intersections and must be passed straight through in their exact direction. <b>Black wind blocks</b> are impassable cells that blow wind orthogonally in their arrow\'s direction until hitting another blocked cell or the board edge: the loop may <b>never</b> travel against the wind, and whenever it enters a cell perpendicular to the wind it must <b>immediately turn</b> in the direction of the wind.',
+    summaryMd: 'The single closed loop flows in **one direction** around the board. **Blue route arrows** sit on open intersections and must be passed **straight through** in their direction (never turn on a blue arrow). **Black wind blocks** are impassable walls that blow wind straight out until hitting another block or the board edge (wind rays may be skipped entirely). On any dot hit by wind: **entering sideways** forces an immediate **turn downwind**; **entering with the wind** lets you go straight or turn 90° out; **never go against the wind**.',
+    summaryHtml: 'The single closed loop flows in <b>one direction</b> around the board. <b>Blue route arrows</b> sit on open intersections and must be passed <b>straight through</b> in their direction (never turn on a blue arrow). <b>Black wind blocks</b> are impassable walls that blow wind straight out until hitting another block or the board edge (wind rays may be skipped entirely). On any dot hit by wind: <b>entering sideways</b> forces an immediate <b>turn downwind</b>; <b>entering with the wind</b> lets you go straight or turn 90° out; <b>never go against the wind</b>.',
   },
   compile: compileNagareru,
   serialize: serializeNagareru,

@@ -179,3 +179,42 @@ test('Nagareru human rules & explanations are sound on unique 5x5 boards', () =>
   }
   assert.ok(solvedUnique >= 10, `expected >= 10 unique 5x5 boards, got ${solvedUnique}`);
 });
+
+test('nagareruStates highlights only the actually violated wind block at 2-wind intersections', () => {
+  // 5x4 board: wind block 0 at (4,0) blows UP onto (3,0),(2,0),(1,0),(0,0);
+  // wind block 1 at (2,2) blows LEFT onto (2,1),(2,0).
+  const P = compile({
+    name: 'NG-2WIND',
+    rows: 5,
+    cols: 4,
+    clues: [],
+    nagareru: [
+      { r: 4, c: 0, t: 'B', dir: 'U' },
+      { r: 2, c: 2, t: 'B', dir: 'L' },
+    ],
+  });
+  // Going straight vertically through (2,0) via (3,0)-(2,0)-(1,0) obeys (4,0) UP wind, violates ONLY (2,2) LEFT wind!
+  const edges = new Uint8Array(P.numEdges);
+  edges[P.ed[(2 * 4 + 0) * 4 + 0]] = 1; // (1,0)-(2,0)
+  edges[P.ed[(2 * 4 + 0) * 4 + 2]] = 1; // (2,0)-(3,0)
+  const st = nagareruStates(P, { edges });
+  assert.equal(st[0], '', 'upward wind block (4,0) should NOT be flagged bad');
+  assert.equal(st[1], 'bad', 'leftward wind block (2,2) SHOULD be flagged bad');
+
+  // Opposing winds meeting at (2,1): entering from (1,1)-(2,1) violates them jointly -> both flagged bad
+  const P2 = compile({
+    name: 'NG-OPP',
+    rows: 4,
+    cols: 4,
+    clues: [],
+    nagareru: [
+      { r: 2, c: 0, t: 'B', dir: 'R' },
+      { r: 2, c: 2, t: 'B', dir: 'L' },
+    ],
+  });
+  const e2 = new Uint8Array(P2.numEdges);
+  e2[P2.ed[(2 * 4 + 1) * 4 + 0]] = 1; // (1,1)-(2,1)
+  const st2 = nagareruStates(P2, { edges: e2 });
+  assert.equal(st2[0], 'bad');
+  assert.equal(st2[1], 'bad');
+});

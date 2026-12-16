@@ -2059,7 +2059,7 @@ Half of all rooms must be Moon rooms and half Sun rooms, so reaching half of one
 
 ## Nagareru
 
-The single closed loop travels in one consistent direction around the board. **Route arrows** sit on open intersections and must be passed straight through in their exact direction. **Black wind blocks** are impassable cells that blow wind orthogonally in their arrow's direction until hitting another blocked cell or the board edge: the loop may **never** travel against the wind, and whenever it enters a cell perpendicular to the wind it must **immediately turn** in the direction of the wind.
+The single closed loop flows in **one direction** around the board. **Blue route arrows** sit on open intersections and must be passed **straight through** in their direction (never turn on a blue arrow). **Black wind blocks** are impassable walls that blow wind straight out until hitting another block or the board edge (wind rays may be skipped entirely). On any dot hit by wind: **entering sideways** forces an immediate **turn downwind**; **entering with the wind** lets you go straight or turn 90° out; **never go against the wind**.
 
 ### nagareruArrowStraight
 
