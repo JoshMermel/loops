@@ -447,6 +447,46 @@ button.ghost { background: transparent; }
 #board.solved .nagareru-arrow-glyph { opacity: 0.42; }
 #board .nagareru-wind-arrow.done,
 #board.solved .nagareru-wind-arrow { opacity: 0.48; }
+
+:is(#board, .help-fig) .slalom-gate {
+  stroke: #d97706; stroke-width: 4; stroke-dasharray: 6 4; stroke-linecap: butt; pointer-events: none;
+}
+:is(#board, .help-fig) .slalom-gate.bad { stroke: var(--clue-bad); stroke-width: 4.6; }
+:is(#board, .help-fig) .slalom-block {
+  fill: #1f2429; stroke: #1f2429; stroke-width: 1.5; pointer-events: none;
+}
+:is(#board, .help-fig) .slalom-block.bad { fill: #4a151b; stroke: var(--clue-bad); stroke-width: 2.2; }
+:is(#board, .help-fig) .slalom-block-text {
+  fill: #ffffff; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
+}
+:is(#board, .help-fig) .slalom-block-text.bad { fill: #ff9494; }
+:is(#board, .help-fig) .slalom-bad-halo {
+  fill: none; stroke: var(--clue-bad); stroke-width: 2.8; pointer-events: none;
+}
+:is(#board, .help-fig) .slalom-origin {
+  fill: #fff7ed; stroke: #c2410c; stroke-width: 2.6; pointer-events: none;
+}
+:is(#board, .help-fig) .slalom-origin-text {
+  fill: #9a3412; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
+}
+:is(#board, .help-fig) .slalom-origin.bad { fill: #fde8e8; stroke: var(--clue-bad); }
+:is(#board, .help-fig) .slalom-origin-text.bad { fill: var(--clue-bad); }
+:root[data-theme="dark"] :is(#board, .help-fig) .slalom-gate { stroke: #f59e0b; }
+:root[data-theme="dark"] :is(#board, .help-fig) .slalom-gate.bad { stroke: var(--clue-bad); }
+:root[data-theme="dark"] :is(#board, .help-fig) .slalom-block { fill: #0f141b; stroke: #64748b; stroke-width: 1.6; }
+:root[data-theme="dark"] :is(#board, .help-fig) .slalom-block.bad { fill: #4a151b; stroke: var(--clue-bad); }
+:root[data-theme="dark"] :is(#board, .help-fig) .slalom-origin { fill: #2c1810; stroke: #fb923c; }
+:root[data-theme="dark"] :is(#board, .help-fig) .slalom-origin-text { fill: #fed7aa; }
+:root[data-theme="dark"] :is(#board, .help-fig) .slalom-origin.bad { fill: #4a151b; stroke: var(--clue-bad); }
+:root[data-theme="dark"] :is(#board, .help-fig) .slalom-origin-text.bad { fill: #ff9494; }
+#board .slalom-gate.done,
+#board.solved .slalom-gate { opacity: 0.42; }
+#board .slalom-block-text.done,
+#board.solved .slalom-block-text { opacity: 0.48; }
+#board .slalom-origin.done,
+#board.solved .slalom-origin { stroke-opacity: 0.40; }
+#board .slalom-origin-text.done,
+#board.solved .slalom-origin-text { opacity: 0.45; }
 #board :is(.shingoki-w, .balance-w).done,
 #board.solved :is(.shingoki-w, .balance-w) { stroke-opacity: 0.35; }
 #board .shingoki-g.done,
@@ -1114,6 +1154,16 @@ svg [hidden] { display: none; }
 :root #print-root .print-rule-card .help-fig .nagareru-arrow-glyph { fill: #111; }
 :root #print-root .print-rule-card .help-fig .nagareru-arrow-bg.bad { fill: #fff; stroke: #555; stroke-dasharray: 3 2; }
 :root #print-root .print-rule-card .help-fig .nagareru-arrow-glyph.bad { fill: #555; }
+:root #print-root .print-rule-card .help-fig .slalom-gate { stroke: #111; stroke-width: 3.2; stroke-dasharray: 5 3.5; }
+:root #print-root .print-rule-card .help-fig .slalom-gate.bad { stroke: #555; stroke-width: 3.4; stroke-dasharray: 5 3.5; }
+:root #print-root .print-rule-card .help-fig .slalom-block { fill: #111; stroke: #111; stroke-width: 1.2; }
+:root #print-root .print-rule-card .help-fig .slalom-block.bad { fill: #555; stroke: #555; }
+:root #print-root .print-rule-card .help-fig .slalom-block-text { fill: #fff; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+:root #print-root .print-rule-card .help-fig .slalom-block-text.bad { fill: #fff; }
+:root #print-root .print-rule-card .help-fig .slalom-origin { fill: #fff; stroke: #111; stroke-width: 2.2; }
+:root #print-root .print-rule-card .help-fig .slalom-origin-text { fill: #111; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+:root #print-root .print-rule-card .help-fig .slalom-origin.bad { fill: #fff; stroke: #555; stroke-dasharray: 3 2; }
+:root #print-root .print-rule-card .help-fig .slalom-origin-text.bad { fill: #555; }
 :root #print-root .print-rule-card .help-fig .hr-num { fill: #111; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
 :root #print-root .print-rule-card .help-fig .hr-num.bad { fill: #555; }
 #print-root .print-rules-legend { display: flex; flex-wrap: wrap; gap: 1.2mm 4mm; align-items: center; margin-top: 1.4mm; }

@@ -586,6 +586,7 @@ export class Board {
           || (P.hasBalance && P.balanceAtCell[v] >= 0)
           || (P.hasMoonSun && P.moonsunAtCell[v] >= 0)
           || (P.hasNagareru && P.nagareruAtCell[v] >= 0)
+          || (P.hasSlalom && (v === P.slalomOriginCell || P.slalomBlockAt[v] >= 0))
           || (P.hasCastleWalls && P.castleAtCell && P.castleAtCell[v] >= 0),
         );
         const placed = [];

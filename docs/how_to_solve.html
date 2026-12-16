@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>How to Solve — Loop Puzzles</title>
-  <meta name="description" content="Every solving technique the Hint button knows across Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Uchisoto (Inside / Outside), Myopia, Geradeweg, Shingoki, Balance Loop, Entry-Exit &amp; Double Back, Detour, Moon or Sun, Nagareru, Simple Loop, and Hybrids, with interactive examples.">
+  <meta name="description" content="Every solving technique the Hint button knows across Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Uchisoto (Inside / Outside), Myopia, Geradeweg, Shingoki, Balance Loop, Entry-Exit &amp; Double Back, Detour, Moon or Sun, Nagareru, Slalom, Simple Loop, and Hybrids, with interactive examples.">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <script>
     (function () {
@@ -107,7 +107,7 @@
   <main>
     <a class="back" href="../index.html">← Back to Puzzles</a>
     <h1>How to Solve — Loop Puzzles</h1>
-    <p class="lead">Every solving technique the Hint button knows across <b>Masyu</b>, <b>Slitherlink</b>, <b>Mid-loop</b>, <b>Castle Wall</b>, <b>Corral</b>, <b>Uchisoto (Inside / Outside)</b>, <b>Myopia</b>, <b>Geradeweg</b>, <b>Shingoki</b>, <b>Balance Loop</b>, <b>Entry-Exit &amp; Double Back</b>, <b>Detour</b>, <b>Moon or Sun</b>, <b>Nagareru</b>, <b>Simple Loop</b>, and <b>Hybrids</b>. Pick a tab below or click any diagram to open that puzzle in the app.</p>
+    <p class="lead">Every solving technique the Hint button knows across <b>Masyu</b>, <b>Slitherlink</b>, <b>Mid-loop</b>, <b>Castle Wall</b>, <b>Corral</b>, <b>Uchisoto (Inside / Outside)</b>, <b>Myopia</b>, <b>Geradeweg</b>, <b>Shingoki</b>, <b>Balance Loop</b>, <b>Entry-Exit &amp; Double Back</b>, <b>Detour</b>, <b>Moon or Sun</b>, <b>Nagareru</b>, <b>Slalom</b>, <b>Simple Loop</b>, and <b>Hybrids</b>. Pick a tab below or click any diagram to open that puzzle in the app.</p>
     <nav class="tabs-bar" role="tablist" aria-label="Solving guide sections">
       <a role="tab" href="#rules" data-tab="rules">Overview</a>
       <a role="tab" href="#loop-fundamentals" data-tab="loop-fundamentals">🧭 Loop fundamentals</a>
@@ -125,6 +125,7 @@
       <a role="tab" href="#variant-detour" data-tab="variant-detour">↪️ Detour</a>
       <a role="tab" href="#variant-moonsun" data-tab="variant-moonsun">🌗 Moon or Sun</a>
       <a role="tab" href="#variant-nagareru" data-tab="variant-nagareru">💨 Nagareru</a>
+      <a role="tab" href="#variant-slalom" data-tab="variant-slalom">⛷️ Slalom</a>
       <a role="tab" href="#variant-full" data-tab="variant-full">🔁 Simple Loop</a>
       <a role="tab" href="#variant-rules" data-tab="variant-rules">🧀 Modifiers &amp; Hybrids</a>
       <a role="tab" class="tab-all" href="#all" data-tab="all">Show all</a>
@@ -149,6 +150,7 @@
         <a class="family-card" href="#variant-detour"><div class="family-card-head"><b>↪️ Detour</b><span class="card-count">4 rules</span></div><span class="card-desc">The grid is partitioned into rooms by thick region borders, and the single closed loop must visit every dot (Simple Loop). A corner number in a region tells the exact number of 90° turns the loop makes at dots inside that region (unnumbered regions can have any number of turns).</span></a>
         <a class="family-card" href="#variant-moonsun"><div class="family-card-head"><b>🌗 Moon or Sun</b><span class="card-count">16 rules</span></div><span class="card-desc">Thick borders divide the grid into rooms containing Moons and Suns. The single closed loop must enter and exit every room exactly once, visiting all Moons (and no Suns) or all Suns (and no Moons) inside each room, and strictly alternating Moon rooms and Sun rooms along the loop.</span></a>
         <a class="family-card" href="#variant-nagareru"><div class="family-card-head"><b>💨 Nagareru</b><span class="card-count">5 rules</span></div><span class="card-desc">The single closed loop travels in one consistent direction around the board. Route arrows sit on open intersections and must be passed straight through in their exact direction.</span></a>
+        <a class="family-card" href="#variant-slalom"><div class="family-card-head"><b>⛷️ Slalom</b><span class="card-count">5 rules</span></div><span class="card-desc">Draw one single closed loop starting and ending at the circled origin (whose number gives the total gate count G), avoiding all black blocks.</span></a>
         <a class="family-card" href="#variant-full"><div class="family-card-head"><b>🔁 Simple Loop</b><span class="card-count">2 rules</span></div><span class="card-desc">The loop must visit every active intersection dot on the grid (none may be left empty). Dark pre-filled segments and bold ✕ walls are permanent givens.</span></a>
         <a class="family-card" href="#variant-gray"><div class="family-card-head"><b>🔘 Gray circles</b></div><span class="card-desc">Masyu circles whose color (white or black) is hidden — deduce which each one is as you solve.</span></a>
         <a class="family-card" href="#variant-swiss"><div class="family-card-head"><b>🧀 Swiss cheese &amp; Hybrids</b><span class="card-count">11 rules</span></div><span class="card-desc">Cutout holes (each entirely Inside or Outside) and two-ruleset hybrids that genuinely require both.</span></a>
@@ -1578,6 +1580,47 @@
       <h3><code>nagareruWindFlow</code></h3>
       <div class="rule-meta">Medium, cost 15</div>
       <p>Multi-step wind and flow propagation across open intersections rules out an edge when neither travel direction has a valid wind-safe continuation.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    </section>
+
+    <section class="tab-panel" data-panel="variant-slalom">
+      <h2 id="variant-slalom">⛷️ Slalom</h2>
+      <p>Draw one single closed loop starting and ending at the <b>circled origin</b> (whose number gives the total gate count <code>G</code>), avoiding all <b>black blocks</b>. The loop must cross every <b>dashed gate</b> <b>straight at a right angle</b> exactly once (never turning inside a gate or running along it). Numbered arrows inside black blocks fix the <b>exact order</b> (<code>1 → 2 → … → G</code>, in either direction around the loop) in which those gates are visited from the origin.</p>
+
+    <section class="rule-card" id="slalomGateCrossed">
+      <h3><code>slalomGateCrossed</code></h3>
+      <div class="rule-meta">Beginner, cost 2</div>
+      <p>Once the loop crosses a Slalom gate at one cell, it must go straight through that cell and cannot cross any other cell of the same gate.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="slalomGateForced">
+      <h3><code>slalomGateForced</code></h3>
+      <div class="rule-meta">Beginner, cost 2</div>
+      <p>When only one open crossing cell remains on a Slalom gate (including any 1-cell gate), the loop must cross straight through it.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="slalomGateStraight">
+      <h3><code>slalomGateStraight</code></h3>
+      <div class="rule-meta">Beginner, cost 3</div>
+      <p>The loop must cross each Slalom gate perpendicularly (never running parallel along a gate or turning inside a gate cell).</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="slalomOrderJoin">
+      <h3><code>slalomOrderJoin</code></h3>
+      <div class="rule-meta">Medium, cost 10</div>
+      <p>Two open strands cannot join directly if doing so links the origin or numbered gates out of sequential order (1..G).</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="slalomOrderReach">
+      <h3><code>slalomOrderReach</code></h3>
+      <div class="rule-meta">Medium, cost 14</div>
+      <p>An open strand tip cannot take an exit that is sealed off from every gate (or origin) it is allowed to visit next in sequence.</p>
       <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
     </section>
 

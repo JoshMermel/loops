@@ -63,6 +63,10 @@ import {
   firstUnsatisfiedNagareru, firstUnsatisfiedNagareruOnClose, isNagareruEdge,
   findEasyNagareruStep, findMediumNagareruStep, nagareruContradiction,
 } from './variants/nagareru.js';
+import {
+  firstUnsatisfiedSlalom, firstUnsatisfiedSlalomOnClose, isSlalomEdge,
+  findEasySlalomStep, findMediumSlalomStep, slalomContradiction,
+} from './variants/slalom.js';
 
 // Explicit per-variant fast path (mirrors js/logic.js propagate()) to avoid virtual dispatch in lookahead.
 export const isFrontierEdge = (P, st, x) => (
@@ -79,6 +83,7 @@ export const isFrontierEdge = (P, st, x) => (
   || isDetourEdge(P, x)
   || isMoonSunEdge(P, x)
   || isNagareruEdge(P, x)
+  || isSlalomEdge(P, x)
 );
 
 export const MEDIUM_MAX = 28; // Medium ends at 28 (zero lookahead in Beginner/Medium)
@@ -99,6 +104,7 @@ export const MEDIUM_INNER_RULES = new Set([
   'detourEdgeCount', 'detourTurnParity',
   'moonsunNeighborMode', 'moonsunBorderFloor', 'moonsunForcedNeighbor', 'moonsunSharedBorderPivot', 'moonsunSymbolUnreachable', 'moonsunRoomSubCycle', 'moonsunInnerAvoidClose',
   'nagareruFlowStep', 'nagareruWindFlow',
+  'slalomOrderJoin', 'slalomOrderReach',
 ]);
 
 /** True when an area/topological contradiction is compact & easy for a human to spot (Hard with an atomic/channel hypothetical). */
@@ -614,6 +620,12 @@ export function easyContradiction(P, st, scope = null) {
     if (ngc) return ngc;
   }
 
+  // 3p. Slalom gate/order contradiction
+  if (P.hasSlalom) {
+    const slc = slalomContradiction(P, st);
+    if (slc) return slc;
+  }
+
   // 4. Early closed loop (or 2 cycles) — skip when no E_ON edge was added in the hypothesis
   if (scope) {
     if (!scope.checkCycle) return null;
@@ -760,6 +772,13 @@ export function easyContradiction(P, st, scope = null) {
       if (badNg >= 0) {
         const ngc = nagareruContradiction(P, st);
         return ngc || { kind: 'earlyClose', nagareruIdx: badNg };
+      }
+    }
+    if (P.hasSlalom) {
+      const badSl = firstUnsatisfiedSlalom(P, e);
+      if (badSl >= 0) {
+        const slc = slalomContradiction(P, st);
+        return slc || { kind: 'earlyClose', slalomGateIdx: badSl };
       }
     }
   }
@@ -943,6 +962,10 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
   }
   if (P.hasNagareru) {
     const emitted = findEasyNagareruStep(P, st, tryEmit);
+    if (emitted) return emitted;
+  }
+  if (P.hasSlalom) {
+    const emitted = findEasySlalomStep(P, st, tryEmit);
     if (emitted) return emitted;
   }
 
@@ -1189,6 +1212,10 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
       const emitted = findMediumNagareruStep(P, st, tryEmit);
       if (emitted) return emitted;
     }
+    if (P.hasSlalom) {
+      const emitted = findMediumSlalomStep(P, st, tryEmit);
+      if (emitted) return emitted;
+    }
   }
 
   // 8. noEarlyClose (skip when no E_ON / LOOP cell has been added in this hypothesis)
@@ -1245,7 +1272,8 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
     const dtIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0) ? -1 : firstUnsatisfiedDetourOnClose(P, st, x);
     const msRegId = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0) ? -1 : firstUnsatisfiedMoonSunOnClose(P, st, x);
     const nagareruIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || msRegId >= 0) ? -1 : firstUnsatisfiedNagareruOnClose(P, st, x);
-    if (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || msRegId >= 0 || nagareruIdx >= 0) {
+    const slalomGateIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || msRegId >= 0 || nagareruIdx >= 0) ? -1 : firstUnsatisfiedSlalomOnClose(P, st, x);
+    if (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || msRegId >= 0 || nagareruIdx >= 0 || slalomGateIdx >= 0) {
       const info = slFace >= 0 ? { edge: x, a, b, slitherFace: slFace }
         : midIdx >= 0 ? { edge: x, a, b, midIdx }
         : castleIdx >= 0 ? { edge: x, a, b, castleIdx }
@@ -1259,6 +1287,7 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
         : dtIdx >= 0 ? { edge: x, a, b, dtIdx }
         : msRegId >= 0 ? { edge: x, a, b, msRegId }
         : nagareruIdx >= 0 ? { edge: x, a, b, nagareruIdx }
+        : slalomGateIdx >= 0 ? { edge: x, a, b, slalomGateIdx }
         : { edge: x, a, b };
       const step = tryEmit('noEarlyClose', [['e', x, E_OFF]], info);
       if (step) return step;
@@ -1702,6 +1731,13 @@ function candidateEdges(P, st, frontierOnly = false) {
   }
   if (P.hasNagareru) {
     for (let k = 0; k < P.nagareruActiveCells.length; k++) near[P.nagareruActiveCells[k]] = 1;
+  }
+  if (P.hasSlalom) {
+    if (P.slalomOriginCell >= 0) near[P.slalomOriginCell] = 1;
+    for (let gi = 0; gi < P.slalomGates.length; gi++) {
+      const cells = P.slalomGates[gi].cells;
+      for (let i = 0; i < cells.length; i++) near[cells[i]] = 1;
+    }
   }
   const secondary = [];
   for (let x = 0; x < numEdges; x++) {

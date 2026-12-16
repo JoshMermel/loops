@@ -17,12 +17,13 @@ function isTurn(a, b, c, cols) {
  * Enumerates every undirected simple cycle on the grid and checks all active clue rules directly on the cycle's vertices.
  */
 export function referenceCount(p) {
-  const { rows, cols, clues = [], slither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], balance = [], regions = null, regionVisits = [], detour = [], moonsun = [], nagareru = [], fullBoard = false, givens = [], voids = [] } = p;
+  const { rows, cols, clues = [], slither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], balance = [], regions = null, regionVisits = [], detour = [], moonsun = [], nagareru = [], slalom = [], fullBoard = false, givens = [], voids = [] } = p;
   const N = rows * cols;
   const voidSet = new Set([
     ...voids.map((v) => v.r * cols + v.c),
     ...castle.map((cw) => cw.r * cols + cw.c),
     ...nagareru.filter((ng) => ng.t === 'B').map((ng) => ng.r * cols + ng.c),
+    ...slalom.filter((sl) => sl.t === 'B').map((sl) => sl.r * cols + sl.c),
   ]);
   const activeCount = N - voidSet.size;
   const clueType = new Map();
@@ -76,6 +77,32 @@ export function referenceCount(p) {
     }
   }
 
+  let slalomOrigin = -1;
+  const slalomGates = [];
+  const slalomGateAt = new Map();
+  if (slalom.length > 0) {
+    for (const s of slalom) {
+      if (s.t === 'O') slalomOrigin = s.r * cols + s.c;
+      else if (s.t === 'H' || s.t === 'V') {
+        const gIdx = slalomGates.length;
+        const cells = [];
+        for (let k = 0; k < s.len; k++) {
+          const u = (s.r + (s.t === 'V' ? k : 0)) * cols + (s.c + (s.t === 'H' ? k : 0));
+          cells.push(u);
+          slalomGateAt.set(u, gIdx);
+        }
+        slalomGates.push({ orient: s.t, cells, order: 0 });
+      }
+    }
+    for (const s of slalom) {
+      if (s.t === 'B' && s.dir) {
+        const [dr, dc] = DIRS[ngDirIdx[s.dir]];
+        const gIdx = slalomGateAt.get((s.r + dr) * cols + (s.c + dc));
+        if (gIdx !== undefined) slalomGates[gIdx].order = s.n;
+      }
+    }
+  }
+
   // Build plain adjacency list per vertex (skipping voids and banned given walls)
   const adj = Array.from({ length: N }, (_, i) => {
     if (voidSet.has(i)) return [];
@@ -102,6 +129,7 @@ export function referenceCount(p) {
     for (const i of shingokiMap.keys()) if (i < maxStart) maxStart = i;
     for (const i of balanceMap.keys()) if (i < maxStart) maxStart = i;
     for (const i of nagareruArrowMap.keys()) if (i < maxStart) maxStart = i;
+    if (slalomOrigin >= 0 && slalomOrigin < maxStart) maxStart = slalomOrigin;
   }
 
   const visited = new Uint8Array(N);
@@ -119,6 +147,7 @@ export function referenceCount(p) {
     for (const si of shingokiMap.keys()) if (!visited[si]) return false;
     for (const bi of balanceMap.keys()) if (!visited[bi]) return false;
     for (const ni of nagareruArrowMap.keys()) if (!visited[ni]) return false;
+    if (slalomOrigin >= 0 && !visited[slalomOrigin]) return false;
     // Must include every required given edge (and Mid-loop edge dot)
     let cycEdges = null;
     if (reqEdges.size > 0 || slither.length > 0 || castle.length > 0 || corral.length > 0 || inout.length > 0 || myopia.length > 0) {
@@ -331,6 +360,44 @@ export function referenceCount(p) {
         return true;
       };
       if (!checkDir(false) && !checkDir(true)) return false;
+    }
+    // Check Slalom independently:
+    //   1. Visit origin O.
+    //   2. Cross every gate straight perpendicularly at exactly 1 cell (no turns or parallel runs in any gate cell).
+    //   3. Visiting order of gates from O matches numbered gates 1..G in forward OR reverse direction.
+    if (slalom.length > 0) {
+      if (slalomOrigin < 0 || slalomGates.length === 0) return false;
+      const G = slalomGates.length;
+      const oPos = path.indexOf(slalomOrigin);
+      if (oPos < 0) return false;
+      const gateHits = new Array(G).fill(0);
+      const seq = [];
+      for (let step = 1; step < L; step++) {
+        const idx = (oPos + step) % L;
+        const cur = path[idx];
+        const gIdx = slalomGateAt.get(cur);
+        if (gIdx === undefined) continue;
+        const prev = path[(idx - 1 + L) % L];
+        const nxt = path[(idx + 1) % L];
+        if (isTurn(prev, cur, nxt, cols)) return false;
+        const pr = (prev / cols) | 0, cr = (cur / cols) | 0;
+        const horizMove = pr === cr;
+        // Horizontal gate must be crossed vertically (horizMove === false); vertical gate horizontally (horizMove === true)
+        if ((slalomGates[gIdx].orient === 'H') === horizMove) return false;
+        gateHits[gIdx]++;
+        seq.push(gIdx);
+      }
+      if (seq.length !== G) return false;
+      for (let g = 0; g < G; g++) if (gateHits[g] !== 1) return false;
+      let fwdOk = true, revOk = true;
+      for (let i = 0; i < G; i++) {
+        const ord = slalomGates[seq[i]].order;
+        if (ord > 0) {
+          if (ord !== i + 1) fwdOk = false;
+          if (ord !== G - i) revOk = false;
+        }
+      }
+      if (!fwdOk && !revOk) return false;
     }
     // Check Castle Wall arrow counts & point-in-polygon W/B parity completely independently (ray-casting!)
     if (castle.length > 0) {

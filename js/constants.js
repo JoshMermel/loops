@@ -10,12 +10,13 @@ export const UNKNOWN = 0, OFF = 1, LOOP = 2;
 export const E_UNKNOWN = 0, E_ON = 1, E_OFF = 2;
 export const FACE_UNKNOWN = 0, FACE_IN = 1, FACE_OUT = 2;
 
-/** True if cell `u` is a plain Swiss-cheese void (not a Castle Wall block, Nagareru wind block, or void-backed IN/OUT room). */
+/** True if cell `u` is a plain Swiss-cheese void (not a Castle Wall, Nagareru, Slalom block, or void-backed IN/OUT room). */
 export function isPlainVoidCell(P, u) {
   return Boolean(
     P.isVoid && P.isVoid[u]
     && !(P.hasCastle && P.castleAtCell[u] >= 0)
     && !(P.hasNagareru && P.nagareruWindAt[u] >= 0)
+    && !(P.hasSlalom && P.slalomBlockAt[u] >= 0)
     && !(P.hasInout && P.inoutVoidMask[u]),
   );
 }

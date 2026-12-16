@@ -2111,6 +2111,60 @@ Multi-step wind and flow propagation across open intersections rules out an edge
 
 ---
 
+## Slalom
+
+Draw one single closed loop starting and ending at the **circled origin** (whose number gives the total gate count `G`), avoiding all **black blocks**. The loop must cross every **dashed gate** **straight at a right angle** exactly once (never turning inside a gate or running along it). Numbered arrows inside black blocks fix the **exact order** (`1 → 2 → … → G`, in either direction around the loop) in which those gates are visited from the origin.
+
+### slalomGateCrossed
+
+*Beginner, cost 2*
+
+Once the loop crosses a Slalom gate at one cell, it must go straight through that cell and cannot cross any other cell of the same gate.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### slalomGateForced
+
+*Beginner, cost 2*
+
+When only one open crossing cell remains on a Slalom gate (including any 1-cell gate), the loop must cross straight through it.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### slalomGateStraight
+
+*Beginner, cost 3*
+
+The loop must cross each Slalom gate perpendicularly (never running parallel along a gate or turning inside a gate cell).
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### slalomOrderJoin
+
+*Medium, cost 10*
+
+Two open strands cannot join directly if doing so links the origin or numbered gates out of sequential order (1..G).
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### slalomOrderReach
+
+*Medium, cost 14*
+
+An open strand tip cannot take an exit that is sealed off from every gate (or origin) it is allowed to visit next in sequence.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
 ## Simple Loop
 
 The loop must visit **every** active intersection dot on the grid (none may be left empty). Dark pre-filled segments and bold **✕** walls are permanent givens.

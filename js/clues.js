@@ -15,6 +15,7 @@ export { regionVisitStates } from './variants/regionvisits.js';
 export { detourStates } from './variants/detour.js';
 export { moonsunStates } from './variants/moonsun.js';
 export { nagareruStates } from './variants/nagareru.js';
+export { slalomStates } from './variants/slalom.js';
 
 export function clueStates(P, marks) {
   const { ed, ed2, nb } = P;

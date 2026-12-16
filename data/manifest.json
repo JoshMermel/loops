@@ -728,6 +728,10 @@
           "icon": "💨",
           "blurb": "Follow every route arrow straight in its direction while black blocks blow wind that forbids going upwind and bends crosswind paths downwind."
         },
+        "Slalom": {
+          "icon": "⛷️",
+          "blurb": "Start and end at the circled origin, crossing every dashed gate straight at a right angle in numbered order (1 → 2 → …)."
+        },
         "Uchisoto": {
           "icon": "◐",
           "blurb": "Created by Naoki Inaba — visit every dot in one single loop while keeping every IN room inside the loop and every OUT room outside."
@@ -4396,6 +4400,26 @@
       "group": "Labs",
       "sub": "Nagareru",
       "blurb": "24 Nagareru puzzles across Beginner through Expert — follow route arrows straight and bend downwind past every black wind block."
+    },
+    {
+      "id": "slalom-intro",
+      "name": "Slalom intro",
+      "label": "🌱 Intro (6×6–6×7)",
+      "file": "data/slalom-intro.csv",
+      "count": 100,
+      "group": "Labs",
+      "sub": "Slalom",
+      "blurb": "Small 6×6 and 6×7 Beginner Slalom warm-ups, easiest first."
+    },
+    {
+      "id": "slalom-8x8",
+      "name": "Slalom (8×8)",
+      "label": "⛷️ Slalom (8×8)",
+      "file": "data/slalom-8x8.csv",
+      "count": 24,
+      "group": "Labs",
+      "sub": "Slalom",
+      "blurb": "24 Slalom puzzles across Beginner through Expert — start at the circled origin and cross every dashed gate straight in numbered order."
     },
     {
       "id": "uchisoto-intro",

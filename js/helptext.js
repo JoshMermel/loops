@@ -21,7 +21,7 @@ export function buildHelpModel(P) {
   const isFull = Boolean(P && P.fullBoard);
   const hasGivens = Boolean(P && P.hasGivens);
   const hasPlainVoids = hasPlainVoidsOf(P);
-  const hasBlocked = Boolean((P && (P.hasCastle || P.hasNagareru)) || hasPlainVoids);
+  const hasBlocked = Boolean((P && (P.hasCastle || P.hasNagareru || P.hasSlalom)) || hasPlainVoids);
 
   // Compose one intro sentence from the active non-family modifiers and variant clauses
   const clauses = [];

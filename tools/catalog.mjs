@@ -272,6 +272,10 @@ export const MANIFEST_META = {
           icon: '💨',
           blurb: 'Follow every route arrow straight in its direction while black blocks blow wind that forbids going upwind and bends crosswind paths downwind.',
         },
+        Slalom: {
+          icon: '⛷️',
+          blurb: 'Start and end at the circled origin, crossing every dashed gate straight at a right angle in numbered order (1 → 2 → …).',
+        },
         Uchisoto: {
           icon: '◐',
           blurb: 'Created by Naoki Inaba — visit every dot in one single loop while keeping every IN room inside the loop and every OUT room outside.',
@@ -1434,6 +1438,34 @@ addMultiTierBook({
   tiers: '4,8,8,4',
   blurb: '24 Nagareru puzzles across Beginner through Expert — follow route arrows straight and bend downwind past every black wind block.',
   pools: [{ group: 'labs-nagareru', pool: 'nagareru_8x8', cols: 8, rows: 8, style: 'nagareru', needs: [6, 12, 12, 6], budgetSec: 120, perPuzzleMs: 10000 }],
+});
+
+BOOK_RECIPES.push({
+  id: 'slalom-intro',
+  name: 'Slalom intro',
+  label: '🌱 Intro (6×6–6×7)',
+  group: 'Labs',
+  sub: 'Slalom',
+  glob: 'intro_slalom_6x6,intro_slalom_6x7',
+  limit: 100,
+  onlyTier: 'Beginner',
+  balanceGroups: true,
+  blurb: 'Small 6×6 and 6×7 Beginner Slalom warm-ups, easiest first.',
+});
+POOL_JOBS.push(
+  makePoolJob({ group: 'labs-slalom', pool: 'intro_slalom_6x6', cols: 6, rows: 6, style: 'slalom', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 6000 }),
+  makePoolJob({ group: 'labs-slalom', pool: 'intro_slalom_6x7', cols: 7, rows: 6, style: 'slalom', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 8000 }),
+);
+
+addMultiTierBook({
+  id: 'slalom-8x8',
+  name: 'Slalom (8×8)',
+  label: '⛷️ Slalom (8×8)',
+  group: 'Labs',
+  sub: 'Slalom',
+  tiers: '4,8,8,4',
+  blurb: '24 Slalom puzzles across Beginner through Expert — start at the circled origin and cross every dashed gate straight in numbered order.',
+  pools: [{ group: 'labs-slalom', pool: 'slalom_8x8', cols: 8, rows: 8, style: 'slalom', needs: [6, 12, 12, 6], budgetSec: 120, perPuzzleMs: 10000 }],
 });
 
 BOOK_RECIPES.push({
