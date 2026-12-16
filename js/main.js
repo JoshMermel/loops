@@ -20,7 +20,7 @@ import {
 } from './marks.js';
 import { buildHelpModel } from './helptext.js';
 import { wireChangelogModal } from './changelog.js';
-import { showHintToast, renderActiveHint } from './hint_ui.js';
+import { showHintToast, renderActiveHint, bindDismissOnTap } from './hint_ui.js';
 import { wirePaletteUI } from './palette_ui.js';
 import { makeAutoGrace } from './grace.js';
 import { Board, CELL_SIZE } from './board.js';
@@ -590,13 +590,11 @@ function toast(msg, ms = 3200) {
   toastTimer = setTimeout(() => { el.hidden = true; }, ms);
 }
 
-// Clicking anywhere on the page dismisses an open toast/hint (Hint button and inline hint toggle buttons are exempt)
-document.addEventListener('pointerdown', (e) => {
-  if (!e.target.closest('#hint-btn, .hint-toggle')) dismissToast();
-}, true);
-$('toast').addEventListener('click', dismissToast);
-$('hint-box').addEventListener('click', (e) => {
-  if (!e.target.closest('.hint-toggle')) dismissToast();
+// Tapping/clicking anywhere outside Hint / inline toggle buttons dismisses an open toast/hint,
+// while mobile touch-scrolling, pinch-zooming, and drag-selections keep it open
+bindDismissOnTap(document, window, {
+  exemptSelector: '#hint-btn, .hint-toggle',
+  onDismiss: dismissToast,
 });
 
 function checkSoFar() {

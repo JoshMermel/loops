@@ -10,7 +10,7 @@ import { rate, nextSteps, applySets } from '../js/rating.js';
 import { findClueShade, findFaceClue, findFaceSlither } from '../js/faceparity.js';
 import { explainStep, describeMarks, targetsOf } from '../js/explain.js';
 import { computeHint, advanceHint, checkMarksAgainstSolution } from '../js/hintstep.js';
-import { renderActiveHint, showHintToast } from '../js/hint_ui.js';
+import { renderActiveHint, showHintToast, bindDismissOnTap } from '../js/hint_ui.js';
 import { Board } from '../js/board.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -1160,4 +1160,71 @@ test('on-board hint annotations: Tier 2 step badges sync with Contradiction togg
   } finally {
     globalThis.document = prevDoc;
   }
+});
+
+test('bindDismissOnTap dismisses on intentional taps but keeps hints open during mobile scroll, pinch-zoom, and drag', () => {
+  const makeTarget = () => {
+    const map = new Map();
+    return {
+      addEventListener(type, fn) { if (!map.has(type)) map.set(type, new Set()); map.get(type).add(fn); },
+      removeEventListener(type, fn) { map.get(type)?.delete(fn); },
+      emit(type, ev = {}) { for (const fn of [...(map.get(type) || [])]) fn(ev); },
+    };
+  };
+  const doc = makeTarget();
+  const win = makeTarget();
+  let dismissed = 0;
+  const unbind = bindDismissOnTap(doc, win, {
+    exemptSelector: '#hint-btn, .hint-toggle',
+    onDismiss: () => { dismissed++; },
+  });
+  const el = (match = false) => ({ closest: (sel) => (match ? { sel } : null) });
+  const body = el(false);
+  const hintBtn = el(true);
+
+  // 1. Touch drag/scroll (>10px move) must NOT dismiss
+  doc.emit('pointerdown', { pointerId: 1, isPrimary: true, button: 0, clientX: 100, clientY: 400, target: body });
+  doc.emit('pointermove', { pointerId: 1, isPrimary: true, clientX: 100, clientY: 360, target: body });
+  doc.emit('pointerup', { pointerId: 1, isPrimary: true, clientX: 100, clientY: 360, target: body });
+  assert.equal(dismissed, 0);
+
+  // 2. Browser-driven scroll event (even with tiny pointermove) must NOT dismiss
+  doc.emit('pointerdown', { pointerId: 2, isPrimary: true, button: 0, clientX: 100, clientY: 400, target: body });
+  win.emit('scroll', {});
+  doc.emit('pointerup', { pointerId: 2, isPrimary: true, clientX: 100, clientY: 398, target: body });
+  assert.equal(dismissed, 0);
+
+  // 3. Touch scroll taken over by browser (pointercancel) must NOT dismiss
+  doc.emit('pointerdown', { pointerId: 3, isPrimary: true, button: 0, clientX: 100, clientY: 400, target: body });
+  doc.emit('pointercancel', { pointerId: 3 });
+  assert.equal(dismissed, 0);
+
+  // 4. Multi-touch pinch-zoom must NOT dismiss (even if both fingers lift near start)
+  doc.emit('pointerdown', { pointerId: 4, isPrimary: true, button: 0, clientX: 100, clientY: 400, target: body });
+  doc.emit('pointerdown', { pointerId: 5, isPrimary: false, button: 0, clientX: 200, clientY: 400, target: body });
+  doc.emit('pointerup', { pointerId: 4, isPrimary: true, clientX: 100, clientY: 400, target: body });
+  doc.emit('pointerup', { pointerId: 5, isPrimary: false, clientX: 200, clientY: 400, target: body });
+  assert.equal(dismissed, 0);
+
+  // 5. Exempt tap on #hint-btn / .hint-toggle must NOT dismiss
+  doc.emit('pointerdown', { pointerId: 6, isPrimary: true, button: 0, clientX: 280, clientY: 120, target: hintBtn });
+  doc.emit('pointerup', { pointerId: 6, isPrimary: true, clientX: 280, clientY: 120, target: hintBtn });
+  assert.equal(dismissed, 0);
+
+  // 6. Intentional tap outside exempt buttons (within 10px, no scroll) DOES dismiss
+  doc.emit('pointerdown', { pointerId: 7, isPrimary: true, button: 0, clientX: 150, clientY: 500, target: body });
+  doc.emit('pointermove', { pointerId: 7, isPrimary: true, clientX: 153, clientY: 502, target: body });
+  doc.emit('pointerup', { pointerId: 7, isPrimary: true, clientX: 153, clientY: 502, target: body });
+  assert.equal(dismissed, 1);
+
+  // 7. Recovery after a dropped secondary pointercancel: next primary tap still works
+  doc.emit('pointerdown', { pointerId: 8, isPrimary: true, button: 0, clientX: 100, clientY: 400, target: body });
+  doc.emit('pointerdown', { pointerId: 9, isPrimary: false, button: 0, clientX: 200, clientY: 400, target: body });
+  doc.emit('pointerup', { pointerId: 8, isPrimary: true, clientX: 100, clientY: 400, target: body });
+  // (pointerId 9 never fired pointerup/pointercancel)
+  doc.emit('pointerdown', { pointerId: 10, isPrimary: true, button: 0, clientX: 150, clientY: 500, target: body });
+  doc.emit('pointerup', { pointerId: 10, isPrimary: true, clientX: 150, clientY: 500, target: body });
+  assert.equal(dismissed, 2);
+
+  unbind();
 });

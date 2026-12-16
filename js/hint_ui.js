@@ -249,3 +249,93 @@ export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast 
     : null;
   showToast(meta, activeText, more, usedRoles, faceLabels, clueLabel, lineLegend, toggleButton, isChecker, activeAnnotations);
 }
+
+/**
+ * Dismiss an open hint or toast only on an intentional tap/click outside `exemptSelector`,
+ * keeping it open across mobile touch-scrolling, pinch-zooming, pointer cancels, and drag-selections.
+ */
+export function bindDismissOnTap(doc, win, { exemptSelector, onDismiss, slopPx = 10 }) {
+  let down = null;
+  const activeIds = new Set();
+  let multiTouch = false;
+
+  const isExempt = (target) => Boolean(target && typeof target.closest === 'function' && target.closest(exemptSelector));
+  const reset = () => {
+    activeIds.clear();
+    multiTouch = false;
+    down = null;
+  };
+
+  const onPointerDown = (e) => {
+    if (e.isPrimary !== false) {
+      activeIds.clear();
+      multiTouch = false;
+    }
+    const id = e.pointerId ?? 0;
+    activeIds.add(id);
+    if (activeIds.size > 1 || e.isPrimary === false) {
+      multiTouch = true;
+      down = null;
+      return;
+    }
+    if (e.button !== undefined && e.button !== 0 && e.button !== 2) {
+      down = null;
+      return;
+    }
+    down = {
+      id,
+      x: e.clientX || 0,
+      y: e.clientY || 0,
+      moved: false,
+      scrolled: false,
+      exempt: isExempt(e.target),
+    };
+  };
+
+  const onPointerMove = (e) => {
+    if (!down || (e.pointerId ?? 0) !== down.id || down.moved) return;
+    if (Math.hypot((e.clientX || 0) - down.x, (e.clientY || 0) - down.y) > slopPx) down.moved = true;
+  };
+
+  const onScroll = () => {
+    if (down) down.scrolled = true;
+  };
+
+  const onPointerCancel = (e) => {
+    const id = e.pointerId ?? 0;
+    activeIds.delete(id);
+    if (down && down.id === id) down = null;
+    if (activeIds.size === 0) multiTouch = false;
+  };
+
+  const onPointerUp = (e) => {
+    const id = e.pointerId ?? 0;
+    activeIds.delete(id);
+    const cur = down;
+    if (cur && cur.id === id) down = null;
+    if (activeIds.size > 0) return;
+    if (multiTouch) {
+      multiTouch = false;
+      return;
+    }
+    if (!cur || cur.id !== id || cur.moved || cur.scrolled || cur.exempt) return;
+    if (isExempt(e.target)) return;
+    onDismiss(e);
+  };
+
+  doc.addEventListener('pointerdown', onPointerDown, true);
+  doc.addEventListener('pointermove', onPointerMove, true);
+  doc.addEventListener('pointerup', onPointerUp, true);
+  doc.addEventListener('pointercancel', onPointerCancel, true);
+  win.addEventListener('scroll', onScroll, { capture: true, passive: true });
+  win.addEventListener('blur', reset);
+
+  return () => {
+    doc.removeEventListener('pointerdown', onPointerDown, true);
+    doc.removeEventListener('pointermove', onPointerMove, true);
+    doc.removeEventListener('pointerup', onPointerUp, true);
+    doc.removeEventListener('pointercancel', onPointerCancel, true);
+    win.removeEventListener('scroll', onScroll, { capture: true });
+    win.removeEventListener('blur', reset);
+  };
+}
