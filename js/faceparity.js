@@ -566,6 +566,8 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
 
   // One single BFS from EXT serves ALL anchored edges
   const extTree = anyAnchored ? bfsTree(adj, EXT) : null;
+  const faceRep = P.hasVoids ? P.faceRep : null;
+  const canonOf = (f) => (f < 0 || f >= fp.F ? EXT : (faceRep ? faceRep[f] : f));
   const out = [];
   const faceOutByKey = emitFaces && anyAnchored ? new Map() : null;
 
@@ -685,8 +687,6 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
       k === 'slitherMod2' || k === 'slitherPair' || k === 'slitherCount' || k === 'slither33' || k === 'slitherDiag33'
       || k === 'slither0' || k === 'blackLeg' || k.endsWith('Diag')
     );
-    const faceRep = P.hasVoids ? P.faceRep : null;
-    const canonOf = (f) => (f < 0 || f >= fp.F ? EXT : (faceRep ? faceRep[f] : f));
     const annotateMod2 = (step, depth = 0) => {
       const r = step.reason;
       if (!r || (r.kind !== 'slitherMod2' && r.kind !== 'slitherPair') || !r.from) return;
@@ -746,7 +746,7 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
         return;
       }
       const anc = compress(u) === EXT;
-      if (anc) {
+      if (anc && anchored) {
         recordFace(u, diff[u]);
         recordFace(v, diff[v]);
       }
@@ -826,12 +826,51 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
     return faceOut;
   }
 
-  out.sort((a, b) => (
+  // Merge sibling 1-step slitherPair(1/3, fromXor=1) edge firings on the same clue square
+  // (e.g. a 1 with two opposite-colored neighbors crosses out both of its other edges in one step,
+  // and a 3 with two opposite-colored neighbors draws both of its other edges in one step).
+  const mergedOut = [];
+  const oppPairGroup = new Map();
+  for (let i = 0; i < out.length; i++) {
+    const item = out[i];
+    const info = item.info;
+    let gKey = null;
+    if (!info.faceOnly && info.hops === 1 && info.chains && info.chains.length === 1) {
+      const realSteps = info.chains[0].filter((s) => s.reason.kind !== 'knownFace');
+      if (realSteps.length === 1) {
+        const s0 = realSteps[0];
+        const r = s0.reason;
+        if (r && r.kind === 'slitherPair' && r.fromXor === 1 && (r.n === 1 || r.n === 3)) {
+          const cf = canonOf(r.face);
+          if (info.fA === cf || info.fB === cf) {
+            const pr = s0.premise;
+            const u = pr && pr.u !== undefined ? pr.u : r.from[0];
+            const v = pr && pr.v !== undefined ? pr.v : r.from[1];
+            const lo = u < v ? u : v, hi = u < v ? v : u;
+            gKey = `${r.face}:${r.n}:${info.val}:${lo}:${hi}`;
+          }
+        }
+      }
+    }
+    if (gKey && oppPairGroup.has(gKey)) {
+      const first = oppPairGroup.get(gKey);
+      first.sets.push(...item.sets);
+      if (!first.info.edges) first.info.edges = [first.info.edge];
+      first.info.edges.push(info.edge);
+      first.info.edges.sort((a, b) => a - b);
+      first.info.edge = first.info.edges[0];
+      continue;
+    }
+    if (gKey) oppPairGroup.set(gKey, item);
+    mergedOut.push(item);
+  }
+
+  mergedOut.sort((a, b) => (
     a.info.hops - b.info.hops
     || (b.info.anchored ? 1 : 0) - (a.info.anchored ? 1 : 0)
     || a.info.edge - b.info.edge
   ));
-  return out;
+  return mergedOut;
 }
 
 /** Basic Auto-Shade parity: edges flanked by two border-anchored squares already shaded via lines & X's. */

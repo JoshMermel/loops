@@ -982,9 +982,12 @@ export function explainStep(P, step, st = null) {
       const isFaceMove = Boolean(info.faceOnly || targets.faceIn.length || targets.faceOut.length);
       const targetFaceList = [...targets.faceIn, ...targets.faceOut];
       if (!isFaceMove) {
-        const [a, b] = edgeCells(P, info.edge);
-        roles.focus.push(a, b);
-        nudgeRoles.focus.push(a, b);
+        const edgeList = info.edges || [info.edge];
+        for (const ex of edgeList) {
+          const [a, b] = edgeCells(P, ex);
+          roles.focus.push(a, b);
+          nudgeRoles.focus.push(a, b);
+        }
       }
       roles.clue.push(...(info.clues || []));
       nudgeRoles.clue.push(...(info.clues || []));
@@ -1026,6 +1029,109 @@ export function explainStep(P, step, st = null) {
                 ? 'Look at the highlighted edge and clues — use Inside/Outside shading to compare the squares on either side.'
                 : 'Look at the highlighted edge and circles — use circle Inside/Outside shading to compare the squares on either side.')
             : 'Look at the highlighted edge — use relative Inside/Outside shading to compare the squares on either side.';
+      const flatReal = (info.chains || []).flat().filter((s) => s.reason.kind !== 'knownFace');
+      const fClueOf = (f) => (P.hasVoids && P.faceRep ? P.faceRep[f] : f);
+      const directOppStep = !isFaceMove && flatReal.length === 1
+        && flatReal[0].reason.kind === 'slitherPair'
+        && flatReal[0].reason.fromXor === 1
+        && (flatReal[0].reason.n === 1 || flatReal[0].reason.n === 3)
+        && (info.fA === fClueOf(flatReal[0].reason.face) || info.fB === fClueOf(flatReal[0].reason.face))
+        ? flatReal[0] : null;
+      const directCountStep = !isFaceMove && !info.anchored && flatReal.length === 1
+        && flatReal[0].reason.kind === 'slitherCount'
+        && (flatReal[0].reason.mode === 'done' || flatReal[0].reason.mode === 'fill')
+        ? flatReal[0] : null;
+
+      if (directOppStep) {
+        const r = directOppStep.reason;
+        const pr = directOppStep.premise;
+        const edgeList = info.edges || [info.edge];
+        const multi = edgeList.length >= 2;
+        const sq = slitherCounts.get(r.n) === 1
+          ? `the highlighted ${r.n}`
+          : `the ${r.n} square ${ann.face(r.face)}`;
+        const sqCap = `${sq[0].toUpperCase()}${sq.slice(1)}`;
+        const budget = r.n === 1 ? 'loop edge' : 'single non-loop side';
+        const nudgeBudget = r.n === 1 ? 'single loop edge' : 'single non-loop side';
+        const action = r.n === 1
+          ? (multi ? 'cross out its other two edges' : 'cross out the marked edge')
+          : (multi ? 'draw its other two edges' : 'draw the marked edge');
+        if (pr && pr.kind === 'shadedPair' && pr.anchored) {
+          const inF = pr.parU === 1 ? pr.u : pr.v;
+          const outF = pr.parU === 0 ? pr.u : pr.v;
+          faces = {
+            in: inF !== info.EXT ? [inF] : [],
+            out: outF !== info.EXT ? [outF] : [],
+            clue: [r.face],
+            focus: [],
+            anchored: true,
+          };
+          nudge = `Look at ${sq} and its two opposite-colored neighbors — where must its ${nudgeBudget} go?`;
+          text = outF === info.EXT
+            ? `${sqCap} touches both Inside (${ann.face(inF)}) and the outside border (Outside), so its ${budget} must lie on one of those two sides — ${action}.`
+            : `${sqCap} has two opposite-colored neighbors (${ann.face(inF)} Inside and ${ann.face(outF)} Outside), so its ${budget} must lie between it and one of them — ${action}.`;
+          break;
+        }
+        if (pr && pr.kind === 'shadedPair') {
+          faces = {
+            in: pr.u !== info.EXT ? [pr.u] : [],
+            out: pr.v !== info.EXT ? [pr.v] : [],
+            clue: [r.face],
+            focus: [],
+            anchored: false,
+          };
+          const uLbl = pr.u === info.EXT ? 'the outside border' : ann.face(pr.u);
+          const vLbl = pr.v === info.EXT ? 'the outside border' : ann.face(pr.v);
+          nudge = `Look at ${sq} and its two opposite-side neighbors — where must its ${nudgeBudget} go?`;
+          text = `${sqCap} has two neighbors on opposite sides (${uLbl} and ${vLbl}), so its ${budget} must lie between it and one of them — ${action}.`;
+          break;
+        }
+        if (pr && pr.kind === 'chained' && pr.steps && pr.steps.length) {
+          faces = {
+            in: [],
+            out: [],
+            clue: slFaces,
+            focus: [],
+            anchored: false,
+          };
+          const fTag = (_, f) => ann.face(f);
+          const singleClue = clueCells.length === 1;
+          const linkHelpers = { cellName, faceName: fTag, edgeName, EXT: info.EXT, slitherCounts, singleClue, premiseOnly: true };
+          let preText = '';
+          for (const v of activeVariants) {
+            if (v.describeParityLink) {
+              const msg = v.describeParityLink(P, r, '', '', { ...linkHelpers, step: directOppStep });
+              if (msg) { preText = msg; break; }
+            }
+          }
+          nudge = `Look at ${sq} and the highlighted clues — use Inside/Outside shading to find two opposite-side neighbors of ${sq}.`;
+          text = preText
+            ? `Inside/outside shading: ${preText}; that gives ${sq} two neighbors on opposite sides, so its ${budget} must lie on one of those two sides — ${action}.`
+            : `${sqCap} has two neighbors on opposite sides, so its ${budget} must lie on one of those two sides — ${action}.`;
+          break;
+        }
+      }
+
+      if (directCountStep) {
+        const r = directCountStep.reason;
+        const sq = slitherCounts.get(r.n) === 1
+          ? `the highlighted ${r.n}`
+          : `the ${r.n} square ${ann.face(r.face)}`;
+        const sqCap = `${sq[0].toUpperCase()}${sq.slice(1)}`;
+        faces = {
+          in: info.facesIn || [],
+          out: info.facesOut || [],
+          clue: slFaces,
+          focus: [],
+          anchored: false,
+        };
+        nudge = `Look at ${sq} and the highlighted edge — check how many of its sides already cross the loop.`;
+        text = r.mode === 'done'
+          ? `${sqCap} already has ${r.n === 1 ? '1 opposite-side neighbor' : `${r.n} opposite-side neighbors`}, so its remaining sides cannot cross the loop — cross out the marked edge.`
+          : `${sqCap} needs all remaining sides to cross the loop — draw the marked edge.`;
+        break;
+      }
+
       const targetSet = isFaceMove ? new Set(targetFaceList) : null;
       faces = {
         in: isFaceMove ? (info.facesIn || []).filter((f) => !targetSet.has(f)) : (info.facesIn || []),

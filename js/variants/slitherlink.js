@@ -1510,7 +1510,7 @@ export const slitherlinkVariant = {
   rules: SLITHER_RULES,
   explain: explainSlitherStep,
   describeChainStep: describeSlitherChainStep,
-  describeParityLink(P, reason, dst, col, { cellName, faceName, EXT, step, slitherCounts, singleClue }) {
+  describeParityLink(P, reason, dst, col, { cellName, faceName, EXT, step, slitherCounts, singleClue, premiseOnly }) {
     const place = (f) => (f === EXT ? 'the outside border' : faceName(P, f));
     const slDesc = (f, n) => (slitherCounts && slitherCounts.get(n) === 1
       ? `the highlighted ${n}`
@@ -1518,6 +1518,18 @@ export const slitherlinkVariant = {
     const sl33Desc = (f1, f2, adjKind) => (slitherCounts && slitherCounts.get(3) === 2
       ? `the two ${adjKind} 3s`
       : `the ${adjKind} 3 squares ${faceName(P, f1)} and ${faceName(P, f2)}`);
+    const seenPremise = new Set();
+    const collectChained = (steps) => {
+      const parts = [];
+      for (const ps of steps) {
+        const txt = describePremiseStep(ps);
+        if (txt && !seenPremise.has(txt)) {
+          seenPremise.add(txt);
+          parts.push(txt);
+        }
+      }
+      return parts;
+    };
     const describeMod2 = (s, isPremise, dstLabel, colLabel) => {
       const r = s.reason;
       const sq = slDesc(r.face, r.n);
@@ -1553,8 +1565,11 @@ export const slitherlinkVariant = {
         return `${sq} ${rulePhrase}, and two of its sides touch ${place(pr.node)}, so ${outPhrase}`;
       }
       if (pr.kind === 'chained' && pr.steps && pr.steps.length) {
-        const preParts = pr.steps.map((ps) => describePremiseStep(ps));
-        return `${preParts.join('; ')}; since ${sq} ${rulePhrase}, ${outPhrase}`;
+        const preParts = collectChained(pr.steps);
+        if (premiseOnly) return preParts.join('; ');
+        return preParts.length
+          ? `${preParts.join('; ')}; since ${sq} ${rulePhrase}, ${outPhrase}`
+          : `since ${sq} ${rulePhrase}, ${outPhrase}`;
       }
       if (pr.kind === 'shadedPair') {
         let pairDesc;
@@ -1610,8 +1625,11 @@ export const slitherlinkVariant = {
         return `${sq} ${sidesDesc}, so ${conclusion}`;
       }
       if (pr.kind === 'chained' && pr.steps && pr.steps.length) {
-        const preParts = pr.steps.map((ps) => describePremiseStep(ps));
-        return `${preParts.join('; ')}; then ${conclusion}`;
+        const preParts = collectChained(pr.steps);
+        if (premiseOnly) return preParts.join('; ');
+        return preParts.length
+          ? `${preParts.join('; ')}; then ${conclusion}`
+          : conclusion;
       }
       if (pr.kind === 'shadedPair') {
         let pairDesc;
@@ -1668,7 +1686,7 @@ export const slitherlinkVariant = {
       case 'slitherDiag33': return `${sl33Desc(reason.face, reason.face2, 'diagonal')} make ${dst} ${col}`;
       case 'slitherCount':
         return reason.mode === 'done'
-          ? `${slDesc(reason.face, reason.n)} already has ${reason.n} opposite-side neighbors, so ${dst} must match it (${col})`
+          ? `${slDesc(reason.face, reason.n)} already has ${reason.n === 1 ? '1 opposite-side neighbor' : `${reason.n} opposite-side neighbors`}, so ${dst} must match it (${col})`
           : reason.mode === 'fill'
             ? `${slDesc(reason.face, reason.n)} needs all remaining sides to cross the loop, making ${dst} ${col}`
             : `${slDesc(reason.face, reason.n)} makes ${dst} ${col}`;

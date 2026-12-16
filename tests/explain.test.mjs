@@ -296,6 +296,9 @@ test('faceClue and faceShade explanations include shading text and Inside/Outsid
   assert.ok(e2.text.includes('① is Inside') && e2.text.includes('② is Outside'), `step 2 text: ${e2.text}`);
   assert.ok(!/[A-Z]\d+–[A-Z]\d+/.test(e2.text), `step 2 prose should avoid face coordinates: ${e2.text}`);
   assert.ok(!e2.text.includes('(even)'), `step 2 should not contain cryptic (even): ${e2.text}`);
+  // Anchored premise faces (D3-E4, E4-F5) must not leak into unanchored Side A/Side B highlights
+  assert.equal(e2.faces.anchored, false);
+  assert.ok(!e2.faces.in.includes(3 * 7 + 4) && !e2.faces.out.includes(2 * 7 + 3), `mixed highlight leak: ${JSON.stringify(e2.faces)}`);
 
   // clueShade + blackDiag (non-Slitherlink): Mid-loop vertex diagonal shades D4-E5 Inside first,
   // then blackDiag uses the (3-to-1 corner) rule cleanly.
@@ -338,6 +341,64 @@ test('faceClue and faceShade explanations include shading text and Inside/Outsid
   assert.equal(bm2.sets[0][0], 'e');
   const eb2 = explainStep(Pbm, { rule: 'faceClue', sets: bm2.sets, info: bm2.info });
   assert.ok(eb2.text.includes('3-to-1 corner') && eb2.text.includes('the black circle'), `bm2 text: ${eb2.text}`);
+
+  // Direct slitherPair(1, fromXor=1): border 1 touching Inside + outside border merges BOTH other edges into one step
+  // with direct framing (no Side A) and clean anchored highlights containing only the Inside neighbor.
+  const P1opp = compile({
+    name: 'sl1opp', rows: 5, cols: 5, clues: [],
+    slither: [{ r: 1, c: 3, n: 1 }],
+  });
+  const st1opp = initialState(P1opp);
+  st1opp.face = new Uint8Array(16);
+  st1opp.face[1 * 4 + 2] = 1; // left neighbor of the border 1 is Inside; right neighbor is EXT (Outside)
+  const fs1 = findFaceSlither(P1opp, st1opp);
+  assert.equal(fs1.length, 1, 'should merge both forced X edges of the 1 square into one firing');
+  assert.equal(fs1[0].sets.length, 2);
+  assert.ok(fs1[0].sets.every((s) => s[0] === 'e' && s[2] === E_OFF));
+  const ex1 = explainStep(P1opp, { rule: 'faceSlither', sets: fs1[0].sets, info: fs1[0].info });
+  assert.ok(ex1.text.includes('touches both Inside (①) and the outside border (Outside)'), `sl1opp text: ${ex1.text}`);
+  assert.ok(ex1.text.includes('cross out its other two edges'), `sl1opp text: ${ex1.text}`);
+  assert.ok(!ex1.text.includes('Side A'), `sl1opp should not mention Side A: ${ex1.text}`);
+  assert.deepEqual(ex1.faces, { in: [1 * 4 + 2], out: [], clue: [1 * 4 + 3], focus: [], anchored: true });
+  // When one of the two other edges is already crossed out, copy drops to singular "the marked edge"
+  st1opp.e[fs1[0].sets[0][1]] = E_OFF;
+  const fs1Single = findFaceSlither(P1opp, st1opp);
+  assert.equal(fs1Single[0].sets.length, 1);
+  const ex1Single = explainStep(P1opp, { rule: 'faceSlither', sets: fs1Single[0].sets, info: fs1Single[0].info });
+  assert.ok(ex1Single.text.includes('cross out the marked edge'), `sl1opp single text: ${ex1Single.text}`);
+
+  // Direct slitherPair(3, fromXor=1): interior 3 with Inside + Outside neighbors merges BOTH other ON edges
+  const P3opp = compile({
+    name: 'sl3opp', rows: 6, cols: 6, clues: [],
+    slither: [{ r: 2, c: 2, n: 3 }],
+  });
+  const st3opp = initialState(P3opp);
+  st3opp.face = new Uint8Array(25);
+  st3opp.face[2 * 5 + 1] = 1; // left neighbor = Inside
+  st3opp.face[2 * 5 + 3] = 2; // right neighbor = Outside
+  const fs3 = findFaceSlither(P3opp, st3opp);
+  assert.equal(fs3.length, 1, 'should merge both forced ON edges of the 3 square into one firing');
+  assert.equal(fs3[0].sets.length, 2);
+  assert.ok(fs3[0].sets.every((s) => s[0] === 'e' && s[2] === E_ON));
+  const ex3 = explainStep(P3opp, { rule: 'faceSlither', sets: fs3[0].sets, info: fs3[0].info });
+  assert.ok(ex3.text.includes('two opposite-colored neighbors (① Inside and ② Outside)'), `sl3opp text: ${ex3.text}`);
+  assert.ok(ex3.text.includes('draw its other two edges'), `sl3opp text: ${ex3.text}`);
+  assert.ok(!ex3.text.includes('Side A'), `sl3opp should not mention Side A: ${ex3.text}`);
+  assert.deepEqual(ex3.faces, { in: [2 * 5 + 1], out: [2 * 5 + 3], clue: [2 * 5 + 2], focus: [], anchored: true });
+
+  // slitherCount(1) singular grammar ("1 opposite-side neighbor", not "1 opposite-side neighbors")
+  const P1cnt = compile({
+    name: 'sl1cnt', rows: 5, cols: 5, clues: [],
+    slither: [{ r: 1, c: 1, n: 1 }],
+  });
+  const st1cnt = initialState(P1cnt);
+  st1cnt.face = new Uint8Array(16);
+  st1cnt.face[1 * 4 + 1] = 1; // 1 square itself is Inside
+  st1cnt.face[1 * 4 + 0] = 2; // left neighbor is Outside (already 1 opposite-side neighbor)
+  const fc1 = findClueShade(P1cnt, st1cnt)[0];
+  const ex1cnt = explainStep(P1cnt, { rule: 'clueShade', sets: fc1.sets, info: fc1.info });
+  assert.ok(ex1cnt.text.includes('1 opposite-side neighbor,'), `sl1cnt grammar: ${ex1cnt.text}`);
+  assert.ok(!ex1cnt.text.includes('1 opposite-side neighbors'), `sl1cnt plural bug: ${ex1cnt.text}`);
 });
 
 test('advanceHint implements two-press progression, multi-firing cycling, dismiss recovery, and immediate wrong/stuck', () => {
