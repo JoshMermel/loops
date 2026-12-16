@@ -1541,7 +1541,7 @@ export const slitherlinkVariant = {
       if (isPremise) {
         if (s.from === EXT || s.to === EXT) {
           const other = s.from === EXT ? s.to : s.from;
-          outPhrase = `${place(other)} must be ${s.xor ? 'Inside' : 'Outside'}`;
+          outPhrase = `${place(other)} must be ${s.xor ? 'opposite' : 'on the same side as'} the outside border (${s.xor ? 'Inside' : 'Outside'})`;
         } else {
           outPhrase = `${place(s.from)} and ${place(s.to)} must be on ${relOut}`;
         }

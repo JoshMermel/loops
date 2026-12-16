@@ -663,7 +663,6 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
       for (const s of chains[0]) { curP ^= s.xor; recordFace(s.to, curP); }
     }
 
-    const hops = chains.reduce((acc, c) => acc + c.filter((s) => s.reason.kind !== 'knownFace').length, 0);
     const clues = [];
     const seenClue = new Set();
     const slitherFaces = [];
@@ -758,6 +757,15 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
         if (s.reason.kind === 'slitherMod2' || s.reason.kind === 'slitherPair') annotateMod2(s, 0);
       }
     }
+    const countStepHops = (s) => {
+      if (s.reason.kind === 'knownFace') return 0;
+      let n = 1;
+      if (s.premise && s.premise.kind === 'chained' && s.premise.steps) {
+        for (const ps of s.premise.steps) n += countStepHops(ps);
+      }
+      return n;
+    };
+    const hops = chains.reduce((acc, c) => acc + c.reduce((a, s) => a + countStepHops(s), 0), 0);
 
     if (faceTarget) {
       const sets = expandFaceSets(faceTarget.targetPairs);
@@ -1443,6 +1451,68 @@ function findShadeConnectCore(P, st, opts, advanced) {
     // Baseline reachability check: skip if already disconnected (invalid state)
     if (tCnt[startNode] < targets.length) return;
 
+    const fc = P.cols - 1;
+    const faceDist = (a, b) => (a < 0 || a >= F || b < 0 || b >= F
+      ? 9999
+      : Math.abs(((a / fc) | 0) - ((b / fc) | 0)) + Math.abs((a % fc) - (b % fc)));
+
+    // Pick the smaller/local trapped pocket after cutting `banNode` or `banEdge`.
+    // For `EXT` (Outside), trapped is always the side unreachable from EXT; for symmetric Inside/relative splits,
+    // choose the side cut off from EXT (if relative) or with smaller reachable dual-face area, and pick the
+    // trapped target closest to `refFace`.
+    const collectTrappedSide = (banNode, banEdge, refFace) => {
+      bfsCollect(startNode, forbidColor, banNode, banEdge);
+      const unvisTargets = [];
+      const visTargets = [];
+      for (let t = 0; t < targets.length; t++) {
+        if (vis[targets[t]]) visTargets.push(targets[t]);
+        else unvisTargets.push(targets[t]);
+      }
+      let chosen = unvisTargets;
+      if (startNode !== EXT && unvisTargets.length && visTargets.length) {
+        let visArea = 0;
+        for (let f = 0; f < F; f++) if (vis[f]) visArea++;
+        vis2.fill(0, 0, V);
+        let qh = 0, qt = 0;
+        const seed = unvisTargets[0];
+        if (seed !== banNode && col[seed] !== forbidColor && col[seed] !== -2) {
+          vis2[seed] = 1;
+          q[qt++] = seed;
+        }
+        while (qh < qt) {
+          const u2 = q[qh++];
+          for (let he = head[u2]; he !== -1; he = next[he]) {
+            if (edgeX[he] === banEdge) continue;
+            const v2 = to[he];
+            if (v2 === banNode || vis2[v2]) continue;
+            const c2 = col[v2];
+            if (c2 === forbidColor || c2 === -2) continue;
+            vis2[v2] = 1;
+            q[qt++] = v2;
+          }
+        }
+        let otherArea = 0;
+        for (let f = 0; f < F; f++) if (vis2[f]) otherArea++;
+        if (!anchored && vis[EXT] !== vis2[EXT]) {
+          chosen = vis[EXT] ? unvisTargets : visTargets;
+        } else if (visArea !== otherArea) {
+          chosen = visArea < otherArea ? visTargets : unvisTargets;
+        } else if (visTargets.length < unvisTargets.length) {
+          chosen = visTargets;
+        }
+      }
+      let bestFace = -1;
+      let bestD = Infinity;
+      const trapped = [];
+      for (let t = 0; t < chosen.length; t++) {
+        const tf = chosen[t];
+        const d = faceDist(tf, refFace);
+        if (d < bestD) { bestD = d; bestFace = tf; }
+        expandNode(tf, trapped);
+      }
+      return { firstTrapped: bestFace, trapped };
+    };
+
     // 1. Face bottlenecks: uncolored articulation node `w` adjacent to >= 1 known-colored node via an E_UNKNOWN edge
     seenW.fill(0, 0, V);
     for (let i = 0; i < unkCount; i++) {
@@ -1478,15 +1548,7 @@ function findShadeConnectCore(P, st, opts, advanced) {
         out.push({ sets, info: { mode: faceMode, face: w, side, anchored } });
         return; // in fast mode, one hit suffices for rate()
       }
-      bfsCollect(startNode, forbidColor, w, -1);
-      let firstTrapped = -1;
-      const trapped = [];
-      for (let i = 0; i < targets.length; i++) {
-        if (!vis[targets[i]]) {
-          if (firstTrapped < 0) firstTrapped = targets[i];
-          expandNode(targets[i], trapped);
-        }
-      }
+      const { firstTrapped, trapped } = collectTrappedSide(w, -1, w);
       const info = {
         mode: faceMode,
         face: w,
@@ -1521,15 +1583,8 @@ function findShadeConnectCore(P, st, opts, advanced) {
         out.push({ sets: [['e', x, E_OFF]], info: { mode: edgeMode, edge: x, side, anchored } });
         return;
       }
-      bfsCollect(startNode, forbidColor, -1, x);
-      let firstTrapped = -1;
-      const trapped = [];
-      for (let t = 0; t < targets.length; t++) {
-        if (!vis[targets[t]]) {
-          if (firstTrapped < 0) firstTrapped = targets[t];
-          expandNode(targets[t], trapped);
-        }
-      }
+      const refFace = u !== EXT ? u : v;
+      const { firstTrapped, trapped } = collectTrappedSide(-1, x, refFace);
       const info = {
         mode: edgeMode,
         edge: x,
@@ -1703,6 +1758,14 @@ function findShadeConnectCore(P, st, opts, advanced) {
   // Advanced mode: unanchored relative parity components (Pass 1: enclosed anchoring using live `col`; Pass 2: bottlenecks)
   if (relGroups && !(fast && out.length)) {
     const extSeed = [EXT];
+    let inConnected = false;
+    if (inNodes.length >= 2) {
+      bfsSeeds([inNodes[0]], 0, vis2);
+      inConnected = true;
+      for (let i = 1; i < inNodes.length; i++) {
+        if (!vis2[inNodes[i]]) { inConnected = false; break; }
+      }
+    }
     const collectTrapWall = (trappedNodes, oppNodes, blockCol) => {
       const oppSet = new Set(oppNodes);
       const seen = new Uint8Array(V);
@@ -1750,12 +1813,12 @@ function findShadeConnectCore(P, st, opts, advanced) {
       if (inNodes.length > 0) {
         for (let i = 0; i < oppNodes.length; i++) col[oppNodes[i]] = 0;
         bfsSeeds(inNodes, 0, vis2);
-        for (let i = 0; i < oppNodes.length; i++) col[oppNodes[i]] = -1;
         let trapIn = -1;
         for (let i = 0; i < sideNodes.length; i++) {
           if (!vis2[sideNodes[i]]) { trapIn = sideNodes[i]; break; }
         }
         if (trapIn >= 0) {
+          for (let i = 0; i < oppNodes.length; i++) col[oppNodes[i]] = -1;
           const trappedNodes = [];
           const trapped = [];
           for (let i = 0; i < sideNodes.length; i++) {
@@ -1764,6 +1827,35 @@ function findShadeConnectCore(P, st, opts, advanced) {
           const wallOppFaces = fast ? [] : collectTrapWall(trappedNodes, oppNodes, 0);
           return { kind: 'anchorInTrap', sideMustBe: 0, trappedFace: trapIn, trapped, wallOppFaces };
         }
+        // Check if setting oppNodes = Outside splits existing known Inside squares into disconnected islands
+        if (inConnected) {
+          bfsSeeds([inNodes[0]], 0, vis2);
+          let splitIn = false;
+          for (let i = 1; i < inNodes.length; i++) {
+            if (!vis2[inNodes[i]]) { splitIn = true; break; }
+          }
+          if (splitIn) {
+            const visIn = [], unvisIn = [];
+            for (let i = 0; i < inNodes.length; i++) {
+              if (vis2[inNodes[i]]) visIn.push(inNodes[i]);
+              else unvisIn.push(inNodes[i]);
+            }
+            let areaA = 0;
+            for (let f = 0; f < F; f++) if (vis2[f]) areaA++;
+            bfsSeeds([unvisIn[0]], 0, vis);
+            let areaB = 0;
+            for (let f = 0; f < F; f++) if (vis[f]) areaB++;
+            for (let i = 0; i < oppNodes.length; i++) col[oppNodes[i]] = -1;
+            const trappedNodes = (areaB < areaA || (areaB === areaA && unvisIn.length <= visIn.length))
+              ? unvisIn
+              : visIn;
+            const trapped = [];
+            for (let i = 0; i < trappedNodes.length; i++) expandNode(trappedNodes[i], trapped);
+            const wallOppFaces = fast ? [] : collectTrapWall(trappedNodes, oppNodes, 0);
+            return { kind: 'anchorInSplit', sideMustBe: 0, trappedFace: trappedNodes[0], trapped, wallOppFaces };
+          }
+        }
+        for (let i = 0; i < oppNodes.length; i++) col[oppNodes[i]] = -1;
       }
       return null;
     };

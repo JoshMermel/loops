@@ -30,7 +30,7 @@ MASYU-8X8-HARD-028,8,8,0:3:W;0:5:B;1:0:B;1:7:W;2:2:B;3:5:W;3:7:B;4:5:W;5:0:B;6:1
 MASYU-8X8-HARD-029,8,8,0:7:B;1:2:B;1:4:W;2:4:W;2:6:B;4:0:W;4:2:B;4:6:B;4:7:W;5:0:W;7:2:W;7:4:B;7:5:B,#####6ac6ac6a9#53c53aac5695###555#3aaa955###6c693c##553c#3aa93a9,shadeConnect,Hard,52
 MASYU-8X8-HARD-030,8,8,0:2:W;1:6:B;2:0:W;3:1:W;3:6:B;4:0:W;4:3:B;4:5:W;6:2:B;6:7:B;7:1:W;7:4:W,#6ac6aac69693ac55696c#5555#53a9553c3aac53c5#6a95693a96a93aaaa9##,shadeConnect,Hard,52
 MASYU-8X8-HARD-031,8,8,0:4:W;0:5:W;1:0:B;1:2:W;2:7:W;3:4:B;4:5:W;4:6:W;5:1:W;6:1:W;6:2:W;6:5:B;7:3:B,###6aac#6aa9##3c5######55#6ac6c53c5#5555#5569539#555#3ac#393aaa9,shadeConnect,Hard,52
-MASYU-8X8-HARD-032,8,8,0:0:B;0:4:W;0:6:B;2:0:W;2:3:B;2:6:B;3:3:W;3:6:W;4:2:B;5:5:W;5:6:W;7:1:B;7:4:B;7:5:B,6ac6aac#5#39##5#56ac6a9#39#53aac6ac56c693c55555##539553c#3aa93a9,blackBothTurnsFail,Hard,81
+MASYU-8X8-HARD-032,8,8,0:0:B;0:4:W;0:6:B;2:0:W;2:3:B;2:6:B;3:3:W;3:6:W;4:2:B;5:5:W;5:6:W;7:1:B;7:4:B;7:5:B,6ac6aac#5#39##5#56ac6a9#39#53aac6ac56c693c55555##539553c#3aa93a9,shadeConnectClue,Hard,97
 MASYU-8X8-HARD-033,8,8,0:2:B;0:6:B;2:4:B;2:6:W;3:0:W;3:3:W;4:3:B;4:7:W;5:5:W;7:1:B;7:6:B,6ac#6ac#3c5#5#5#693a9#5#56aac#3c53ac3c#53c#5#569#5#5695##3a93a9#,blackStraightShade,Hard,54
 MASYU-8X8-HARD-034,8,8,0:4:B;1:3:B;1:7:B;3:4:B;3:6:B;4:1:W;4:3:W;4:7:W;6:2:B;6:6:W;7:1:B,6aaac###56ac56ac53c539#53c556ac5#5555#55#5539#39#53aaaac#3aaaaa9,clueShade,Hard,46
 MASYU-8X8-HARD-035,8,8,0:4:B;0:5:B;1:1:W;1:3:B;3:5:W;3:7:W;4:0:W;4:1:W;4:3:B;4:7:W;5:0:W;7:4:B;7:5:B,6aaac6ac3aac5569###5393c6c#3aac555#6aa9553c56c693c39553c#3aa93a9,clueShade,Hard,46
@@ -59,7 +59,7 @@ MASYU-8X8-HARD-057,8,8,0:2:B;1:3:W;1:5:W;1:7:B;3:0:B;3:2:B;3:5:W;3:7:B;5:0:W;5:2
 MASYU-8X8-HARD-058,8,8,0:4:W;1:3:W;1:7:B;2:0:B;3:3:W;3:5:W;3:7:B;4:0:B;4:3:W;5:6:B;7:2:W;7:4:B,6aaaac##5#6ac3ac3a969##5###56aa96ac53aac5#396ac53c##5#55#3aa9#39,shadeConnect,Hard,63
 MASYU-8X8-HARD-059,8,8,0:6:W;1:0:W;1:2:W;2:2:B;2:5:W;2:7:B;3:7:W;4:5:W;5:0:W;5:4:W;5:6:B;6:0:W;6:1:W;7:3:W;7:5:W,6c#6aaac53a96aa93ac#3aac##56c##56a953aa956c3aac#555###5#393aaa9#,clueShade,Hard,68
 MASYU-8X8-HARD-060,8,8,0:5:B;1:0:B;2:3:B;2:7:W;3:0:W;3:5:B;4:4:W;5:4:W;5:7:W;7:0:B;7:2:B;7:5:W;7:7:B,##6c#6ac6a95#5#556a9#5#553aaa9693c6aac3c6956a9#55#53c##53a9#3aa9,shadeConnect,Hard,64
-MASYU-8X8-HARD-061,8,8,0:0:B;0:2:W;0:6:B;2:3:B;3:0:W;3:4:W;3:5:W;4:2:W;4:3:W;4:7:W;6:6:B;7:1:B,6aac6ac#5##39#5#56ac6c5#53c5553c3c5553c5#5539#55#53c6a95#3a93aa9,shadeConnectClue,Hard,64
+MASYU-8X8-HARD-061,8,8,0:0:B;0:2:W;0:6:B;2:3:B;3:0:W;3:4:W;3:5:W;4:2:W;4:3:W;4:7:W;6:6:B;7:1:B,6aac6ac#5##39#5#56ac6c5#53c5553c3c5553c5#5539#55#53c6a95#3a93aa9,shadeConnectClue,Hard,82
 MASYU-8X8-HARD-062,8,8,1:2:B;1:6:W;2:0:W;2:1:W;2:6:W;3:5:B;4:0:B;4:4:B;5:5:W;5:7:W;6:2:W;7:0:B;7:5:B,#####6c#6c6ac55#5556955#5393a93c3aaac6c56c##555553aa95393aaaa9##,corridorNoEarlyClose,Hard,94
 MASYU-8X8-HARD-063,8,8,0:2:W;0:6:B;1:5:B;2:0:B;3:5:B;4:3:W;5:1:W;5:4:B;7:2:B;7:3:B;7:6:B,#6aaaac##3c6ac5#6a93c53c5#6c53a93c555####5553ac#6955##5#3a93aa9#,clueShade,Hard,57
 MASYU-8X8-HARD-064,8,8,0:0:B;0:2:W;0:6:W;1:6:W;2:0:B;3:1:B;3:4:W;3:5:B;6:3:B;6:5:W;6:7:B;7:2:W,6aac6aac5##396a93aac69###6a956ac#56c55#5#39539#5#6a96aa9#3aa9###,clueShade,Hard,57
@@ -174,10 +174,10 @@ MASYU-8X8-HARD-172,8,8,0:2:W;0:4:B;2:5:W;2:7:W;3:0:B;3:3:B;3:7:W;4:0:B;4:4:W;4:5
 MASYU-8X8-HARD-173,8,8,0:4:W;0:7:B;1:0:W;1:2:W;2:2:W;2:4:B;2:7:B;4:2:W;5:3:B;5:4:B;5:7:W;6:0:B;7:4:B,6c#6aaac53a9###556aac6a953ac53ac56a93ac553ac6a953ac55#69##393a9#,shadeConnect,Hard,192
 MASYU-8X8-HARD-174,8,8,2:0:W;2:1:W;2:3:B;2:6:W;2:7:W;4:0:B;4:5:B;4:7:W;5:1:W;5:3:W;7:2:W;7:3:W;7:5:B,##6c####6c55##6c5553ac55539##3953ac6ac#56a95#5693c#3c53c#3aa93a9,shadeConnect,Hard,146
 MASYU-8X8-HARD-175,8,8,0:3:W;1:7:B;2:0:B;2:2:W;3:0:B;4:4:B;4:7:B;5:6:W;6:3:W;6:5:W;6:6:W;7:0:B;7:2:B,6c6aac##5396c3ac3aa95##56ac#5##55#3a96a95#6c#3ac5#556aa93a939###,shadeConnect,Hard,101
-MASYU-8X8-HARD-176,8,8,0:3:W;0:5:B;1:0:W;2:0:W;2:2:B;2:7:W;3:6:B;4:5:B;5:0:W;5:2:B;5:4:B;5:7:W;7:0:B,6c6aac##539##56c5#6ac3953c5#3ac5693aac555#6ac5555#5#55393a9#39##,shadeConnectClue,Hard,103
+MASYU-8X8-HARD-176,8,8,0:3:W;0:5:B;1:0:W;2:0:W;2:2:B;2:7:W;3:6:B;4:5:B;5:0:W;5:2:B;5:4:B;5:7:W;7:0:B,6c6aac##539##56c5#6ac3953c5#3ac5693aac555#6ac5555#5#55393a9#39##,shadeConnectClue,Hard,69
 MASYU-8X8-HARD-177,8,8,0:0:B;0:3:B;0:5:B;0:7:B;3:0:W;3:3:B;3:5:W;3:7:B;4:7:B;5:0:B;5:4:B;5:6:B;6:2:W,6aac#6ac5##5#5#55##3a9#556ac6aa939#53aac6aa96ac556ac5#5539#39#39,clueShade,Hard,64
 MASYU-8X8-HARD-178,8,8,0:1:W;1:1:W;1:4:W;1:7:B;2:4:B;3:0:B;3:2:W;3:7:W;5:2:W;5:3:W;6:5:B;7:0:B;7:2:B;7:5:W,6aac####3ac3aaac##3c6ac56aa95#555#6c3c395#55#5##5#53c3ac3a9#3aa9,shadeConnect,Hard,104
-MASYU-8X8-HARD-179,8,8,0:3:W;1:0:W;1:4:B;1:6:W;2:3:B;2:7:B;5:3:W;6:1:B;6:5:B;6:7:B;7:2:W,6c6aaaac539#6aa956ac56ac55#539#555696c#5553a95#553ac#3a93aa9####,chokepointArea,Hard,104
+MASYU-8X8-HARD-179,8,8,0:3:W;1:0:W;1:4:B;1:6:W;2:3:B;2:7:B;5:3:W;6:1:B;6:5:B;6:7:B;7:2:W,6c6aaaac539#6aa956ac56ac55#539#555696c#5553a95#553ac#3a93aa9####,shadeConnectClue,Hard,76
 MASYU-8X8-HARD-180,8,8,1:2:W;1:3:W;1:4:B;2:0:B;2:3:B;2:5:B;4:2:W;4:4:W;4:7:W;5:0:B;5:2:W;7:2:W;7:6:B,6c######53aac###3aac56ac6c#555#553a955#53aac3969#6a9##5##3aaaa9#,shadeConnect,Hard,104
 MASYU-8X8-HARD-181,8,8,0:0:B;0:4:B;2:2:B;2:4:B;2:5:W;2:6:W;3:6:W;4:0:W;4:5:B;6:5:W;7:0:B;7:2:B;7:3:B;7:6:W,6aaac###5###56c#3c6a955#695##55#5#3aa93c5#6c6aa95#553aac3a93aaa9,shadeConnect,Hard,104
 MASYU-8X8-HARD-182,8,8,0:2:W;0:4:B;0:7:B;2:0:W;2:1:B;2:3:B;3:6:W;4:3:W;5:5:B;5:6:W;6:1:B;6:6:W;7:6:W,#6aac6ac69##55#556ac396955#56c5#55#5553c55#393a953aaaaac3aaaaaa9,shadeConnect,Hard,150
@@ -189,7 +189,7 @@ MASYU-8X8-HARD-187,8,8,0:2:W;0:7:B;1:2:W;2:5:B;3:0:W;3:2:B;3:7:B;4:6:W;5:6:W;6:6
 MASYU-8X8-HARD-188,8,8,0:1:B;0:4:B;0:5:B;2:1:W;3:7:B;4:1:W;5:3:B;5:5:W;5:7:W;6:4:B;7:2:W,#6aac6ac#5##55#5#5##39#5#3c6c6a96a95556c3aa95555#6aa9395#3aaaaa9,shadeConnect,Hard,106
 MASYU-8X8-HARD-189,8,8,1:4:W;1:7:B;2:1:B;2:4:B;3:0:W;3:4:W;4:0:B;4:2:W;4:4:W;4:7:B;5:7:W;7:2:B;7:5:W,6c######55#6aaac53a96ac55###5#393aac56ac##6939#5##5###69##3aaa9#,shadeConnect,Hard,106
 MASYU-8X8-HARD-190,8,8,1:2:B;1:4:W;1:6:B;3:2:W;3:5:B;4:0:W;5:3:B;5:7:W;7:3:W;7:5:B,6aac####3ac3aac###5###5#6c56ac5#5395#53c56a9#5#553aac5#53aaa93a9,shadeConnect,Hard,106
-MASYU-8X8-HARD-191,8,8,0:4:B;0:6:B;1:2:W;2:2:W;3:3:B;3:6:W;5:0:W;5:4:W;5:5:W;6:0:W;6:1:W;6:5:W;7:4:W;7:7:B,##6c6ac###555#5###553c5##693a95#696c##3c5693aac555#6aa9539#3aaa9,chokepointArea,Hard,106
+MASYU-8X8-HARD-191,8,8,0:4:B;0:6:B;1:2:W;2:2:W;3:3:B;3:6:W;5:0:W;5:4:W;5:5:W;6:0:W;6:1:W;6:5:W;7:4:W;7:7:B,##6c6ac###555#5###553c5##693a95#696c##3c5693aac555#6aa9539#3aaa9,blackBothTurnsFail,Hard,118
 MASYU-8X8-HARD-192,8,8,0:2:B;0:4:B;1:6:W;1:7:W;2:0:B;3:2:W;3:4:B;4:6:B;5:0:W;6:2:W;7:3:B;7:6:B,##6ac#6c##5#5#556a9#5#5556aa9#5553aaaa955#6c##693c55##5##393aa9#,chokepoint,Hard,107
 MASYU-8X8-HARD-193,8,8,1:4:W;2:0:W;2:2:B;3:1:B;3:5:B;4:0:B;4:2:B;5:4:W;5:7:B;7:0:B;7:3:W;7:7:B,##6c####6c53ac##553ac5##53aa93ac3ac6aaa96c53aaac539#6c#53aaa93a9,shadeConnect,Hard,98
 MASYU-8X8-HARD-194,8,8,0:0:B;0:3:B;0:6:W;2:1:W;2:7:B;3:2:B;3:7:W;4:1:W;4:2:B;4:5:B;4:7:B;6:2:W;7:4:B;7:7:B,6aac6aac56c556a9555393ac553ac##5556a96a93956c56c##555395##393aa9,shadeConnect,Hard,98
@@ -250,11 +250,11 @@ MASYU-8X8-HARD-248,8,8,0:1:B;0:5:W;0:7:B;2:1:W;2:7:B;3:3:B;4:2:W;4:4:B;5:1:W;5:7
 MASYU-8X8-HARD-249,8,8,0:4:W;0:5:W;1:1:W;1:2:W;2:4:W;2:5:W;3:0:B;4:4:W;4:5:W;4:7:W;5:2:B;5:3:B;6:1:W;6:7:W;7:5:B,###6aac#6aa9##5#5##6aa9#3ac5##6c##53aa956a96ac#53ac5#5#5##39#3a9,clueShade,Hard,103
 MASYU-8X8-HARD-250,8,8,0:2:B;0:4:B;0:5:B;2:4:W;2:7:W;3:2:B;5:1:B;5:3:W;6:7:W;7:1:B;7:5:B,##6ac6ac##5#55#5##5#55#56a9#39693aaac#3c#6aa96c5#5###555#3aaa939,shadeConnect,Hard,124
 MASYU-8X8-HARD-251,8,8,0:3:W;1:6:W;2:1:B;2:5:B;3:0:B;3:2:W;4:5:B;5:2:W;6:3:B;6:6:W;6:7:W;7:0:B,#6aac####5##3aac#3ac#6a96aa9#5##5#6c#3ac5#55#6c55#53a9553a9###39,shadeConnect,Hard,124
-MASYU-8X8-HARD-252,8,8,0:2:W;0:6:W;2:0:B;2:4:W;2:6:B;3:3:B;4:4:W;5:3:B;5:5:B;7:0:B;7:2:W,#6aaaaac#3c6aaa96a93aac#56ac6c5#39#5553c6aa953a95##69###3aa9####,chokepoint,Hard,124
+MASYU-8X8-HARD-252,8,8,0:2:W;0:6:W;2:0:B;2:4:W;2:6:B;3:3:B;4:4:W;5:3:B;5:5:B;7:0:B;7:2:W,#6aaaaac#3c6aaa96a93aac#56ac6c5#39#5553c6aa953a95##69###3aa9####,shadeConnectClue,Hard,94
 MASYU-8X8-HARD-253,8,8,0:1:B;0:5:B;1:6:W;2:2:B;3:0:W;3:4:W;3:6:W;5:1:B;5:6:B;7:3:W;7:4:W,#6aaac6c#5###555696aa9555#56ac555#39#39556ac6ac555693c55393aa939,shadeConnect,Hard,160
 MASYU-8X8-HARD-254,8,8,0:3:W;1:0:B;1:5:W;1:7:B;2:3:W;3:6:B;4:1:W;5:1:W;5:2:W;7:2:B;7:5:B,##6ac###6a9#3aac5#6ac##53c3c3ac5#569##55#55##695695##5#53a9##3a9,shadeConnect,Hard,124
 MASYU-8X8-HARD-255,8,8,0:2:W;0:4:W;1:7:W;2:2:W;2:3:W;2:5:B;3:1:W;4:6:W;5:1:W;5:3:B;6:2:W;6:3:W;6:7:B;7:3:W,#6aaac6c69###39556aac6a955#695##55#5#3ac55#3ac#553aac3a93aaa9###,clueShade,Hard,136
-MASYU-8X8-HARD-256,8,8,0:6:B;1:1:B;3:4:B;4:0:B;4:3:B;4:5:B;4:7:W;6:1:W;6:2:W;7:1:W;7:5:B,6aaaaac#56aac#5#556c5#3c53953ac53ac3ac55##3c#5396aa9#5##3aaaa9##,imagineTrace,Hard,125
+MASYU-8X8-HARD-256,8,8,0:6:B;1:1:B;3:4:B;4:0:B;4:3:B;4:5:B;4:7:W;6:1:W;6:2:W;7:1:W;7:5:B,6aaaaac#56aac#5#556c5#3c53953ac53ac3ac55##3c#5396aa9#5##3aaaa9##,imagineTrace,Hard,133
 MASYU-8X8-HARD-257,8,8,0:2:B;0:3:B;1:7:B;3:0:B;3:3:B;4:0:B;5:4:W;5:7:W;6:4:W;6:5:W;6:7:W;7:2:B,6ac6ac##5#55#3ac5#39###53ac6ac696a95693c5#6956c55#5#55553a9#3939,shadeConnect,Hard,126
 MASYU-8X8-HARD-258,8,8,0:3:W;0:4:W;1:7:W;2:0:B;2:3:B;2:5:B;3:1:W;4:2:B;4:3:W;4:5:W;4:7:W;6:6:W;7:0:B;7:4:B,6c6aac6c539##3953ac6ac696a95#53c3ac5#5#56c53c3c5539#5#553aaa9#39,shadeConnect,Hard,116
 MASYU-8X8-HARD-259,8,8,0:3:W;1:0:B;1:5:W;2:1:B;2:3:B;2:7:B;3:5:W;5:3:B;5:6:B;6:5:W;6:7:W;7:0:B;7:3:W,##6ac#6c6a9#3a9556ac#6a955#5#56c39#569556aa93a955###6ac53aaa9#39,shadeConnect,Hard,116
@@ -306,7 +306,7 @@ MASYU-8X8-HARD-304,8,8,0:3:B;2:0:W;2:1:B;2:5:B;4:1:W;4:2:W;4:3:W;4:5:W;4:6:W;6:2
 MASYU-8X8-HARD-305,8,8,0:0:B;0:2:B;0:5:W;2:5:B;3:0:W;3:4:B;4:3:W;5:5:W;5:7:B;6:1:B;7:6:W,6ac6aac#5#556a9#5#3956ac5#6a95#53c3aa9#5#5##6aa9#3ac3aac###3aaa9,shadeConnect,Hard,140
 MASYU-8X8-HARD-306,8,8,0:0:B;0:3:W;1:7:W;2:0:W;2:3:B;3:2:W;4:6:B;4:7:W;5:2:B;7:2:W;7:4:B;7:5:B,6aaac#6c5###3c5556c6a9553955##55##53aa956a9#6c693c##553c#3aa93a9,blackStraightShade,Hard,140
 MASYU-8X8-HARD-307,8,8,0:1:B;0:5:B;2:2:B;2:6:W;3:0:W;3:5:W;4:0:W;5:3:B;5:7:W;6:4:W;7:2:B,#6aaac###5###56c696ac5555#5695555#55#3953c53ac#56956a9693a93aa9#,shadeConnect,Hard,140
-MASYU-8X8-HARD-308,8,8,0:3:W;1:1:W;1:4:B;1:6:W;2:3:B;3:6:W;5:1:B;5:4:W;5:7:W;6:2:W;6:7:W;7:1:W;7:4:W,##6aaaac6a9#6aa93aac56c##6c5395##5396c3c#3ac53c56aa93c553aaaa939,chokepointArea,Hard,130
+MASYU-8X8-HARD-308,8,8,0:3:W;1:1:W;1:4:B;1:6:W;2:3:B;3:6:W;5:1:B;5:4:W;5:7:W;6:2:W;6:7:W;7:1:W;7:4:W,##6aaaac6a9#6aa93aac56c##6c5395##5396c3c#3ac53c56aa93c553aaaa939,shadeConnectClue,Hard,124
 MASYU-8X8-HARD-309,8,8,0:6:W;1:0:W;1:1:W;1:3:W;1:5:B;2:4:B;3:7:B;4:1:B;5:1:B;5:7:W;6:4:W;7:4:W,6c##6aac556a96a9553ac5##55##53ac53aa9##556aaac#555#6a96939#3aa9#,shadeConnect,Hard,142
 MASYU-8X8-HARD-310,8,8,0:5:W;0:6:W;1:0:W;1:1:W;1:6:W;2:6:W;3:0:W;3:3:B;4:7:B;6:1:B;6:3:B;7:5:B,6c##6aac55#696a955#5#3ac53a9#6a93c#6c3ac#5#53c#5#3a9#5#5#####3a9,shadeConnect,Hard,142
 MASYU-8X8-HARD-311,8,8,0:1:B;0:3:B;2:1:W;2:7:W;3:3:B;3:6:B;4:2:W;5:4:W;5:7:W;6:4:W;7:0:B;7:2:B;7:4:W,#6ac#####5#5##6c#5#5##5569#3aa9556ac###553c3ac#55#56a9693a93aa9#,blackBothTurnsFail,Hard,143
@@ -325,7 +325,7 @@ MASYU-8X8-HARD-323,8,8,0:0:B;0:2:W;0:6:W;1:4:W;2:7:B;3:0:W;3:2:B;4:1:W;4:7:B;5:0
 MASYU-8X8-HARD-324,8,8,0:1:B;1:7:B;2:3:W;3:0:W;3:5:W;3:7:B;4:3:B;4:5:B;5:1:W;5:3:W;7:2:B;7:4:W;7:5:W,#6aaac###5#6c3ac69#55##55##53aa93c#3ac###56ac5##695693c#3a93aa9#,shadeConnect,Hard,169
 MASYU-8X8-HARD-325,8,8,0:5:B;1:3:W;2:2:B;2:7:W;3:5:B;4:0:B;4:3:B;5:4:B;5:6:B;6:3:W;6:7:W,##6c#6ac##55#5#56a95#5#55##3a9693aac##3c###56ac5###55#55###39#39,imagineTrace,Hard,152
 MASYU-8X8-HARD-326,8,8,0:4:W;1:1:B;1:7:B;3:7:B;4:4:W;5:0:W;5:2:W;5:4:W;5:6:B;7:2:B;7:6:B,###6ac###6a9#3ac#5#####569###6a956c6a9##5553aac#395###5###3aaa9#,shadeConnect,Hard,152
-MASYU-8X8-HARD-327,8,8,0:2:B;0:4:B;1:6:W;2:0:W;2:2:W;3:4:W;3:6:B;4:2:W;5:1:B;6:6:B;7:3:W,##6ac#6c6c5#5#5555569#555393aa953aac##69#6a9##5##5##6a9##3aa9###,chokepoint,Hard,152
+MASYU-8X8-HARD-327,8,8,0:2:B;0:4:B;1:6:W;2:0:W;2:2:W;3:4:W;3:6:B;4:2:W;5:1:B;6:6:B;7:3:W,##6ac#6c6c5#5#5555569#555393aa953aac##69#6a9##5##5##6a9##3aa9###,shadeConnectClue,Hard,110
 MASYU-8X8-HARD-328,8,8,0:2:B;0:7:B;1:1:W;3:1:W;3:4:B;3:5:B;5:0:B;5:4:B;5:6:W;5:7:W;7:4:B,6c6aaaac5556c##555395##5556a96a9539##56c3aaac555####5395####3aa9,shadeConnect,Hard,182
 MASYU-8X8-HARD-329,8,8,0:1:B;1:4:W;1:5:W;2:3:W;2:7:B;3:3:W;4:3:B;4:6:B;5:2:B;6:6:W;7:0:B;7:3:W,#6ac##6c#5#3aa95#3aac6a9##6a93ac##56aac56a95##555##3c#553aaa9#39,faceClue,Hard,200
 MASYU-8X8-HARD-330,8,8,0:2:B;0:5:B;2:0:B;2:7:B;4:0:B;4:4:W;4:5:B;5:1:W;5:4:W;6:1:W;6:3:W,##6aac####5##5##6a9##3ac5##6c##53ac556a96a9555##3ac539####39####,shadeConnect,Hard,200
@@ -333,11 +333,11 @@ MASYU-8X8-HARD-331,8,8,0:2:B;0:4:B;0:6:B;2:1:W;3:3:W;3:4:W;4:2:W;4:6:W;4:7:W;6:4
 MASYU-8X8-HARD-332,8,8,0:0:B;0:5:W;0:7:B;1:3:W;2:2:B;2:5:B;2:7:W;3:3:W;4:0:W;5:0:W;5:4:W;5:7:W;7:2:B;7:5:B,6ac#6aac5#3a9##53ac6ac#56c55#5695393c53c56c#55#5395#55#5##3a93a9,shadeConnect,Hard,145
 MASYU-8X8-HARD-333,8,8,0:0:B;0:2:W;2:2:B;2:3:B;2:5:B;2:7:W;3:6:B;4:2:B;5:5:B;5:6:W;7:0:B;7:3:B;7:6:W,6aac6c##5##3956c3ac6a955##556a956a939#695##6ac5#5##5#53c3aa9#3a9,clueShade,Hard,46
 MASYU-8X8-HARD-334,8,8,0:0:B;0:2:B;0:4:B;0:7:B;2:7:W;3:2:B;3:4:W;4:0:B;5:7:B;6:1:W;6:3:B;7:4:B,6ac#6aac5#5#5##55#5#3c#55#3aa9693ac6c69#6a9553ac3aa95##5####3aa9,shadeConnect,Hard,156
-MASYU-8X8-HARD-335,8,8,0:5:B;1:1:W;1:3:W;3:1:W;3:2:W;3:3:W;3:7:B;4:1:W;4:5:W;4:7:B;6:3:B;7:0:B;7:7:B,#####6ac6aaac5#53c6c39#5#5556aa9#5553aac6955###55#53ac#53a9##3a9,chokepointArea,Hard,156
+MASYU-8X8-HARD-335,8,8,0:5:B;1:1:W;1:3:W;3:1:W;3:2:W;3:3:W;3:7:B;4:1:W;4:5:W;4:7:B;6:3:B;7:0:B;7:7:B,#####6ac6aaac5#53c6c39#5#5556aa9#5553aac6955###55#53ac#53a9##3a9,shadeConnectClue,Hard,150
 MASYU-8X8-HARD-336,8,8,0:2:B;0:5:W;1:4:W;2:1:W;2:3:B;3:1:W;3:7:B;4:5:W;4:6:W;6:0:B;7:3:B;7:6:B,6ac6aac#3c53ac3c#556a9#5#5556aa969393aac5#6c##693a95##5####3aa9#,shadeConnect,Hard,192
 MASYU-8X8-HARD-337,8,8,0:2:B;0:4:B;0:5:B;2:5:W;2:6:W;3:1:W;4:3:W;4:6:W;5:1:B;5:4:B;6:0:W;7:6:B,##6ac6ac##5#5569#696955##569693c693a96a956aac3c#55##5#5#39##3a9#,blackBothTurnsFail,Hard,116
 MASYU-8X8-HARD-338,8,8,0:2:W;0:5:B;1:2:W;1:7:W;3:0:B;3:4:B;3:7:B;5:1:W;5:2:W;5:4:W;6:0:W;7:2:B;7:4:B,#6aaac6c#3aac555####53956aaa96a956c#69##555#5###555#5###393a9###,shadeConnect,Hard,156
-MASYU-8X8-HARD-339,8,8,0:5:W;1:1:W;1:6:W;2:1:W;2:2:B;2:4:B;3:6:W;4:0:W;4:5:W;5:3:B;5:6:W;6:5:B;7:2:W,#6c#6aac#55#56a9#53a93c#69#6ac5#5##5#55#3aa9#55##6aaa93c#3aaaaa9,chokepoint,Hard,192
+MASYU-8X8-HARD-339,8,8,0:5:W;1:1:W;1:6:W;2:1:W;2:2:B;2:4:B;3:6:W;4:0:W;4:5:W;5:3:B;5:6:W;6:5:B;7:2:W,#6c#6aac#55#56a9#53a93c#69#6ac5#5##5#55#3aa9#55##6aaa93c#3aaaaa9,shadeConnectClue,Hard,174
 MASYU-8X8-HARD-340,8,8,0:6:W;1:0:B;1:3:W;1:6:W;3:2:B;3:4:B;3:6:B;6:3:B;7:1:B;7:6:B,####6aac6aaa96a95##6a9##3ac56ac###555#5##6953c5##5#3a95##3aaaa9#,shadeConnect,Hard,147
 MASYU-8X8-HARD-341,8,8,0:3:B;0:4:B;1:1:W;2:0:B;2:7:W;3:1:B;3:4:B;5:0:W;6:2:W;6:3:W;6:4:W;6:5:B,6aac6ac#3ac55#3c6a939##556ac6ac555#5569553c555#53c5553a9#3939###,shadeConnectClue,Hard,157
 MASYU-8X8-HARD-342,8,8,0:2:W;1:2:B;1:7:B;2:0:W;3:2:W;3:4:B;4:1:W;5:3:W;5:6:W;7:0:B;7:3:B;7:4:B;7:6:B,#6aaac##696ac3ac5#5#3ac53c5#6a95#53c5#6969#55#5#5##55#5#3aa93a9#,blackStraightShade,Hard,186
@@ -364,7 +364,7 @@ MASYU-8X8-HARD-362,8,8,0:2:B;0:3:W;1:6:B;3:4:B;4:0:W;4:7:W;5:6:W;5:7:W;6:2:B;7:3
 MASYU-8X8-HARD-363,8,8,0:3:W;0:4:W;1:1:W;1:6:W;2:5:W;3:1:B;3:3:B;3:7:B;4:3:B;4:6:B;5:0:B;6:6:W;7:2:W;7:3:W,6c6aac##553c#3ac55#56aa953a93aac5##6aac53ac5##55#693c#55#3aa9#39,shadeConnect,Hard,144
 MASYU-8X8-HARD-364,8,8,1:0:B;1:7:B;2:3:W;3:0:W;3:1:W;3:7:B;4:4:W;4:7:B;5:0:B;5:2:W;6:4:W;6:7:B;7:2:W,##6aac##6a96c3ac56c53c#55553c3a9393c56ac6aa939#55##6aaa93aa9####,shadeConnect,Hard,372
 MASYU-8X8-HARD-365,8,8,0:2:B;1:1:W;1:4:W;2:6:W;2:7:W;3:4:W;4:1:B;5:6:B;6:1:B;6:4:W;7:7:B,6c6aac##5556a96c5393c#553aac5#55#6a95#55#5##3a95#3aaac#5#####3a9,shadeConnect,Hard,144
-MASYU-8X8-HARD-366,8,8,0:0:B;0:3:B;1:4:B;1:7:B;2:0:B;3:5:W;3:6:W;4:2:W;4:4:B;4:6:W;5:2:W;6:1:W;7:3:W;7:5:W,6aac####5##56aac3ac556c5#6939555#3aac5556aac55393ac393c###3aaa9#,shadeConnectClue,Hard,144
+MASYU-8X8-HARD-366,8,8,0:0:B;0:3:B;1:4:B;1:7:B;2:0:B;3:5:W;3:6:W;4:2:W;4:4:B;4:6:W;5:2:W;6:1:W;7:3:W;7:5:W,6aac####5##56aac3ac556c5#6939555#3aac5556aac55393ac393c###3aaa9#,shadeConnectClue,Hard,162
 MASYU-8X8-HARD-367,8,8,0:3:W;0:7:B;1:1:W;1:2:W;2:5:B;3:2:B;4:0:W;4:1:W;4:7:B;6:0:W;6:3:B;7:4:B;7:7:B,6aaac6ac3aac39#5###3c6a96c6a95##5556c3ac53955##556a95##539##3aa9,shadeConnect,Hard,144
 MASYU-8X8-HARD-368,8,8,0:3:W;0:5:B;1:0:B;1:6:W;3:5:B;4:2:B;4:6:W;5:0:B;5:5:W;5:6:W;6:2:W;7:2:W;7:4:B,##6aac6c6a9##5555#6c#3955#53ac695#3ac55#3aac555##6a9539##3aa9###,shadeConnect,Hard,144
 MASYU-8X8-HARD-369,8,8,1:5:W;1:7:B;2:3:B;3:1:W;4:1:W;4:5:B;5:7:B;6:1:W;6:3:B;6:5:W;6:6:W,###6c######53aac#6a96c#5#56a95#5#556a9#5#3956aa96aa93aac3aaaaaa9,shadeConnect,Hard,144
@@ -381,7 +381,7 @@ MASYU-8X8-HARD-379,8,8,0:4:B;0:7:B;1:2:B;3:1:W;3:4:B;4:3:W;4:6:B;5:1:W;5:6:B;6:4
 MASYU-8X8-HARD-380,8,8,0:1:B;0:3:B;2:4:B;2:7:W;3:0:B;3:3:W;3:7:W;4:5:W;6:5:W;7:0:B;7:2:B;7:5:W,#6ac#####5#5##6c#3c56a956a9556c55##395395#6c69##5#553ac#3a93aa9#,shadeConnect,Hard,168
 MASYU-8X8-HARD-381,8,8,0:4:W;1:1:W;1:6:W;2:2:B;2:6:W;3:1:W;3:2:B;3:7:B;5:2:W;5:4:B;7:1:B;7:4:B;7:7:B,#6c6ac###553c3ac#53a96a9#56ac3ac695#3ac53c5#6a95#53c5##5#3a93aa9,corridorNoEarlyClose,Hard,106
 MASYU-8X8-HARD-382,8,8,0:0:B;0:2:B;0:3:B;0:7:B;2:3:B;3:4:W;4:1:W;4:2:B;4:4:W;4:7:W;5:7:W;6:1:W;6:2:W;7:4:B,6ac6aaac5#55###55#53ac693c3aa93c#56aac#5#55#69#5#55#5#69#39#3a9#,shadeConnect,Hard,158
-MASYU-8X8-HARD-383,8,8,0:0:B;0:3:B;0:4:B;0:6:B;3:3:W;3:4:W;3:6:W;4:0:B;5:7:B;6:2:B;6:4:B,6aac6ac#5##55#5#5#693c5#5#3aa95#3ac6c69###5553ac6a953ac53aa9##39,imagineTrace,Hard,169
+MASYU-8X8-HARD-383,8,8,0:0:B;0:3:B;0:4:B;0:6:B;3:3:W;3:4:W;3:6:W;4:0:B;5:7:B;6:2:B;6:4:B,6aac6ac#5##55#5#5#693c5#5#3aa95#3ac6c69###5553ac6a953ac53aa9##39,imagineTrace,Hard,163
 MASYU-8X8-HARD-384,8,8,0:1:W;1:3:W;2:0:B;2:5:B;2:7:W;3:4:W;4:1:B;5:3:W;5:5:W;5:6:W;5:7:W;6:1:W;7:3:B,6ac#6c##5#3a956c3ac6a9556a93aa9556ac#6c555#5#55555#5#53939#3a9##,shadeConnect,Hard,174
 MASYU-8X8-HARD-385,8,8,1:2:B;1:3:W;1:4:W;1:6:W;2:5:B;2:6:W;3:0:B;5:0:W;5:1:W;5:4:W;6:5:B;6:7:B;7:2:B,#####6c###6aa95###56ac5#6a95#53c56c3c5#5555#55#5395#53a9##3a9###,clueShade,Hard,154
 MASYU-8X8-HARD-386,8,8,0:0:B;0:3:B;1:7:B;2:3:B;3:0:B;3:3:W;4:1:W;4:4:B;4:6:W;5:2:W;7:2:W;7:6:B,6ac6ac##5695#3ac53a96c#53aaa95696aaac55#3aac555##6a9395##3aaaa9#,shadeConnect,Hard,155
@@ -419,7 +419,7 @@ MASYU-8X8-HARD-417,8,8,0:3:B;0:5:B;1:1:W;2:7:B;3:0:W;4:0:W;4:5:W;5:2:B;5:6:B;7:1
 MASYU-8X8-HARD-418,8,8,0:3:B;0:6:B;1:1:W;2:1:W;2:6:B;3:6:B;4:1:W;4:5:B;5:1:W;5:6:W;6:1:W;7:3:B;7:5:W,#6c6aac##555##5##5396a9##3c#3ac#6a96ac5#3ac5#55#6a95693c3aa93aa9,shadeConnect,Hard,166
 MASYU-8X8-HARD-419,8,8,0:7:B;1:1:W;1:2:W;2:5:B;2:7:W;3:0:B;4:3:B;4:5:W;5:2:W;5:5:W;6:1:W;7:2:B;7:7:B,#####6ac6aac#5#53ac3a9#56a9###6956c6aa9#55556aac55539##5393aaaa9,shadeConnect,Hard,166
 MASYU-8X8-HARD-420,8,8,0:7:B;1:1:B;1:5:B;3:1:W;3:3:W;3:7:B;5:6:W;6:3:B;6:5:W;7:5:W,6aaaaaac56aaac#555#6c5#555#553a953c53aac56956aa953a93ac#3aaaaa9#,chokepointArea,Hard,176
-MASYU-8X8-HARD-421,8,8,0:6:B;1:3:W;2:1:B;3:0:W;3:5:B;4:2:W;4:7:W;5:4:W;5:5:W;6:2:B;7:2:W;7:5:B;7:7:B,6c6aaac#553aac5#53ac#55#56c3a93c395#6c#5##5#55#56a9695#53aa9#3a9,imagineTrace,Hard,176
+MASYU-8X8-HARD-421,8,8,0:6:B;1:3:W;2:1:B;3:0:W;3:5:B;4:2:W;4:7:W;5:4:W;5:5:W;6:2:B;7:2:W;7:5:B;7:7:B,6c6aaac#553aac5#53ac#55#56c3a93c395#6c#5##5#55#56a9695#53aa9#3a9,shadeConnectClue,Hard,157
 MASYU-8X8-HARD-422,8,8,0:3:W;0:4:W;1:0:B;1:6:W;2:1:B;2:5:W;3:7:B;5:0:B;5:2:B;5:4:W;6:5:B;6:7:B;7:2:W,##6aac##6a9##3ac56ac6aa955693aac395#6c#56a9#55#55##693a93aa9####,shadeConnect,Hard,166
 MASYU-8X8-HARD-423,8,8,0:4:B;0:7:B;1:0:B;1:3:W;3:0:W;3:2:B;3:7:B;4:5:W;5:3:W;6:0:W;6:7:B;7:3:W;7:4:W,##6c6aac6a955##55##39##55#6aaaa93c5#6aac693a9##556c##6a9393aa9##,shadeConnect,Hard,174
 MASYU-8X8-HARD-424,8,8,0:2:W;0:6:B;1:3:W;2:0:B;2:3:B;3:1:W;3:5:W;4:1:W;4:3:W;4:6:W;5:1:W;5:5:W;6:6:W;7:1:W;7:4:W;7:5:W,6aac6ac#5##53c5#3ac3a95#6a96aa9#3ac5#6ac6a93c5695#6c395#3a93aa9#,clueShade,Hard,156
@@ -436,7 +436,7 @@ MASYU-8X8-HARD-434,8,8,0:2:W;0:7:B;2:0:W;2:4:B;2:5:B;4:0:W;4:4:B;5:7:B;6:1:W;7:4
 MASYU-8X8-HARD-435,8,8,0:3:B;0:5:B;1:0:B;1:7:W;4:0:B;4:2:W;4:4:W;4:6:W;5:4:W;5:6:W;7:0:B;7:2:B;7:5:B,###6ac6c6ac5#5555#39#3953aac6c696aa9555#5#6c555#5#53953c3a9##3a9,shadeConnect,Hard,177
 MASYU-8X8-HARD-436,8,8,0:3:B;0:7:B;1:0:W;2:0:W;2:2:W;2:3:B;4:1:W;4:3:W;4:5:B;4:7:W;6:5:W;6:7:B;7:0:B;7:3:B,6c#6aaac53c5###55#53ac693c5##53c#53aa9#569#6c##55##53aa93aa9####,shadeConnect,Hard,128
 MASYU-8X8-HARD-437,8,8,0:5:W;1:1:W;2:1:W;2:2:B;2:5:W;3:5:W;4:2:W;4:6:B;6:2:B;6:6:B;7:3:B,#6c#6aac#55#3ac5#53aaa95#3c#6aa9##5#3ac###56c#5#6a953a9#3aa9####,shadeConnectClue,Hard,194
-MASYU-8X8-HARD-438,8,8,0:2:W;1:0:W;1:4:W;1:7:B;2:2:W;3:1:B;3:5:W;3:6:W;5:7:W;6:0:W;6:3:W;7:2:W;7:5:B,6aac####5##3aaac3aac###5#6a96aa9#5##3aac69#6ac#55##5#5#53aa9#3a9,chokepoint,Hard,185
+MASYU-8X8-HARD-438,8,8,0:2:W;1:0:W;1:4:W;1:7:B;2:2:W;3:1:B;3:5:W;3:6:W;5:7:W;6:0:W;6:3:W;7:2:W;7:5:B,6aac####5##3aaac3aac###5#6a96aa9#5##3aac69#6ac#55##5#5#53aa9#3a9,shadeConnectClue,Hard,195
 MASYU-8X8-HARD-439,8,8,0:3:B;1:1:W;1:7:B;2:1:W;3:2:B;3:5:W;5:1:W;5:2:B;5:7:W;6:6:W;6:7:W;7:1:B;7:4:B,#6c6ac###555#3ac#5396c#5696a95693c5##53c#53ac3c5#5##5#55#3aa9#39,shadeConnect,Hard,176
 MASYU-8X8-HARD-440,8,8,1:1:W;1:2:W;1:3:W;1:5:B;1:7:B;3:1:W;3:3:W;3:4:W;5:0:W;5:7:W;7:2:W;7:4:B;7:5:B,#6c6c####55556ac#55555#5#55555696939393c5###6c#53c##55#5#3aa93a9,shadeConnect,Hard,206
 MASYU-8X8-HARD-441,8,8,0:4:W;1:7:W;2:2:B;2:5:B;3:7:W;4:0:W;4:2:W;4:4:B;6:0:B;7:3:B;7:7:B,##6aac6c##5##395##3aac#56c###5#553aac5695#6c553c3a9539#5###3aaa9,imagineTrace,Hard,198

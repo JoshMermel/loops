@@ -876,7 +876,7 @@ export function explainStep(P, step, st = null) {
             ? `${pktDescCap} is completely cut off from the loop’s interior by loop segments and Outside squares, so it cannot be Inside — ${shortMove()}.`
             : `${pktDescCap} is completely cut off from the loop’s interior by loop segments and Outside squares, so it must be Outside — ${shortMove()}.`;
         }
-      } else if (info.mode === 'anchorOutTrap' || info.mode === 'anchorInTrap') {
+      } else if (info.mode === 'anchorOutTrap' || info.mode === 'anchorInTrap' || info.mode === 'anchorInSplit') {
         const trapList = trapped.length ? trapped : [info.trappedFace ?? info.face];
         const trapPlural = trapList.length > 1 && trapList.length <= 2;
         const trapDesc = trapList.length === 1
@@ -891,7 +891,7 @@ export function explainStep(P, step, st = null) {
             ? ` (blocking at ${joinList(wallOpp.map((f) => ann.face(f)))})`
             : ` (blocking at ${joinList(wallOpp.slice(0, 2).map((f) => ann.face(f)))} and ${wallOpp.length - 2} more)`);
         const isFaceMove = targets.faceIn.length > 0 || targets.faceOut.length > 0;
-        const isInTrap = info.mode === 'anchorInTrap';
+        const isInTrap = info.mode === 'anchorInTrap' || info.mode === 'anchorInSplit';
         // Avoid painting inverted or duplicate tints underneath targets.faceIn / targets.faceOut;
         // use diagonal orange hatch (`problem`) on the trapped squares and reserve `nudgeFocus` for stage-1.
         faces = {
@@ -906,6 +906,19 @@ export function explainStep(P, step, st = null) {
         if (info.mode === 'anchorOutTrap') {
           nudge = `Look at ${trapNudgeDesc} — check whether that side of the linked shading group can reach the outside border.`;
           text = `Loop lines, ✕ marks, and clues link the highlighted squares into two opposite sides (one Inside, one Outside). If ${trapDesc} were Outside, ${trapPronoun} would be sealed off from the board border by the loop, existing Inside squares, and the opposite side${wallClause} — impossible for a single loop. So that side must be Inside.`;
+        } else if (info.mode === 'anchorInSplit') {
+          const inGroup = trapList.length === 1
+            ? `Inside ${trapDesc}`
+            : (trapList.length === 2 ? `Inside ${trapDesc}` : `the hatched ${trapList.length}-square Inside group`);
+          const wallText = wallOpp.length === 0
+            ? 'the linked shading wall'
+            : (wallOpp.length === 1
+              ? `linked square ${ann.face(wallOpp[0])}`
+              : (wallOpp.length <= 3
+                ? `the linked wall at ${joinList(wallOpp.map((f) => ann.face(f)))}`
+                : `the linked wall at ${joinList(wallOpp.slice(0, 2).map((f) => ann.face(f)))} and ${wallOpp.length - 2} more`));
+          nudge = `Look at the highlighted Inside ${trapList.length === 1 ? 'square' : 'group'} — check whether it can stay connected to the rest of the loop’s interior.`;
+          text = `${inGroup[0].toUpperCase()}${inGroup.slice(1)} would be cut off from the rest of the loop’s interior if ${wallText} were Outside — impossible for a single loop. So that side must be Inside (and its opposite side Outside).`;
         } else {
           nudge = `Look at ${trapNudgeDesc} — check whether that side of the linked shading group can connect to the existing Inside squares.`;
           text = `Loop lines, ✕ marks, and clues link the highlighted squares into two opposite sides (one Inside, one Outside). If ${trapDesc} were Inside, ${trapPronoun} would be cut off from the existing Inside squares by the loop, the board border, and the opposite side${wallClause} — impossible for a single loop. So that side must be Outside.`;
@@ -933,9 +946,11 @@ export function explainStep(P, step, st = null) {
           focus: [],
           anchored: false,
         };
-        const tTag = ann.face(info.trappedFace);
+        const trapDesc = trapped.length === 2
+          ? `${ann.face(trapped[0])} and ${ann.face(trapped[1])}`
+          : ann.face(info.trappedFace);
         nudge = 'Look at the highlighted edge and the Side A squares — check how they can stay connected.';
-        text = `Drawing the marked edge would split the Side A squares (trapping ${tTag}), so cross it out.`;
+        text = `Drawing the marked edge would split the Side A squares (trapping ${trapDesc}), so cross it out.`;
       } else if (info.mode === 'outFace' || info.mode === 'inFace') {
         faces = {
           in: isOut ? [] : trapped,

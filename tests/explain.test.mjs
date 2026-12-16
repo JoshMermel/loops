@@ -7,7 +7,7 @@ import {
   compile, parseCsv, solve, initialState, encodeSolution, isSolved, E_ON, E_OFF,
 } from '../js/logic.js';
 import { rate, nextSteps, applySets } from '../js/rating.js';
-import { findClueShade, findFaceClue, findFaceSlither } from '../js/faceparity.js';
+import { findClueShade, findFaceClue, findFaceSlither, findShadeConnectClue } from '../js/faceparity.js';
 import { explainStep, describeMarks, targetsOf } from '../js/explain.js';
 import { computeHint, advanceHint, checkMarksAgainstSolution } from '../js/hintstep.js';
 import { renderActiveHint, showHintToast, bindDismissOnTap } from '../js/hint_ui.js';
@@ -399,6 +399,19 @@ test('faceClue and faceShade explanations include shading text and Inside/Outsid
   const ex1cnt = explainStep(P1cnt, { rule: 'clueShade', sets: fc1.sets, info: fc1.info });
   assert.ok(ex1cnt.text.includes('1 opposite-side neighbor,'), `sl1cnt grammar: ${ex1cnt.text}`);
   assert.ok(!ex1cnt.text.includes('1 opposite-side neighbors'), `sl1cnt plural bug: ${ex1cnt.text}`);
+
+  // SLITHER-7X7-HARD-007: chained premise hops must count toward `hops` so direct 1-hop slitherMod2
+  // shades B5-C6 (face 29) Inside first with "opposite the outside border (Inside)" before the 2 shades A4-B5/C4-D5.
+  const sl7 = parseCsv(fs.readFileSync(path.join(root, 'data/slither-7x7-hard.csv'), 'utf8'))
+    .find((p) => p.name === 'SLITHER-7X7-HARD-007');
+  assert.ok(sl7, 'expected SLITHER-7X7-HARD-007');
+  const Psl7 = compile(sl7);
+  const rsl7 = rate(Psl7);
+  const fs7 = rsl7.steps.find((s) => s.rule === 'faceSlither');
+  assert.ok(fs7, 'expected faceSlither step on SLITHER-7X7-HARD-007');
+  assert.deepEqual(fs7.sets, [['f', 29, 1]], 'faceSlither should shade B5-C6 Inside first instead of jumping ahead');
+  const ex7 = explainStep(Psl7, fs7);
+  assert.ok(ex7.text.includes('opposite the outside border (Inside)'), `sl7 text: ${ex7.text}`);
 });
 
 test('advanceHint implements two-press progression, multi-firing cycling, dismiss recovery, and immediate wrong/stuck', () => {
@@ -965,6 +978,35 @@ test('shadeConnectClue anchorInTrap/anchorOutTrap avoids inverted face tints and
   assert.equal(exp.faces.out.length, 0, 'should not paint inverted/duplicate tint under targets.faceIn/faceOut');
   assert.equal(exp.faces.focus.length, 0, 'should not obscure target shading with yellow focus fill');
   assert.ok(exp.faces.problem.length > 0 && exp.faces.nudgeFocus.length > 0);
+
+  // SLITHER-7X7-HARD-003: linked wall separating top-right Inside group {G1-H2, G3-H4} from main Inside
+  // anchors via anchorInSplit (pointing directly at the stranded top-right Inside group, not far-away C5-D6)
+  const sl3 = parseCsv(fs.readFileSync(path.join(root, 'data/slither-7x7-hard.csv'), 'utf8'))
+    .find((p) => p.name === 'SLITHER-7X7-HARD-003');
+  assert.ok(sl3, 'expected SLITHER-7X7-HARD-003');
+  const Psl3 = compile(sl3);
+  const rsl3 = rate(Psl3);
+  const splitStep = rsl3.steps.find((s) => s.rule === 'shadeConnectClue' && s.info.mode === 'anchorInSplit');
+  assert.ok(splitStep, 'expected anchorInSplit on SLITHER-7X7-HARD-003');
+  assert.deepEqual(splitStep.info.trapped, [6, 20], 'should flag top-right Inside group {G1-H2, G3-H4}');
+  assert.deepEqual(splitStep.info.wallOppFaces, [5, 19], 'should flag local blocking wall {F1-G2, F3-G4}');
+  const expSplit = explainStep(Psl3, splitStep);
+  assert.ok(expSplit.text.includes('Inside squares ① and ②') && expSplit.text.includes('linked wall at ③ and ④'), `split text: ${expSplit.text}`);
+  assert.ok(expSplit.nudge.includes('Inside group'), `split nudge: ${expSplit.nudge}`);
+
+  // inEdge smaller-pocket selection: even when the raster-first Inside square (startNode) lies inside the small
+  // trapped pocket, collectTrappedSide must report the small local pocket as `trapped` rather than the open rest of the board
+  const PinPkt = compile({ name: 'in_pocket', rows: 6, cols: 6, clues: [] });
+  const stInPkt = initialState(PinPkt);
+  stInPkt.face = new Uint8Array(25);
+  stInPkt.face[1] = 1;  // (0,1) Inside — raster-first, boxed in on top/left/right so only bottom edge (1,1)-(1,2) escapes
+  stInPkt.face[24] = 1; // (4,4) Inside — open rest of the board
+  stInPkt.e[PinPkt.ed[(0 * 6 + 1) * 4 + 1]] = E_ON; // top of face 1
+  stInPkt.e[PinPkt.ed[(0 * 6 + 1) * 4 + 2]] = E_ON; // left of face 1
+  stInPkt.e[PinPkt.ed[(0 * 6 + 2) * 4 + 2]] = E_ON; // right of face 1
+  const inHits = findShadeConnectClue(PinPkt, stInPkt).filter((h) => h.info.mode === 'inEdge');
+  assert.ok(inHits.length > 0, 'expected inEdge firing on boxed-in Inside pocket');
+  assert.equal(inHits[0].info.trappedFace, 1, 'must pick the 1-square trapped pocket (face 1), not open-side face 24');
 });
 
 test('renderActiveHint defaults imagine* hints to clean Move view and toggles to pure Contradiction view', () => {

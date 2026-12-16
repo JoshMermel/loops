@@ -913,7 +913,8 @@
       "sub2": "8×8",
       "blurb": "Complex lookahead chains, plus 10 Expert+ puzzles beyond hints.",
       "tiers": {
-        "Expert": 510
+        "Hard": 27,
+        "Expert": 483
       }
     },
     {
@@ -969,7 +970,8 @@
       "sub2": "12×12",
       "blurb": "Complex lookahead chains, plus 10 Expert+ puzzles beyond hints.",
       "tiers": {
-        "Expert": 509
+        "Hard": 14,
+        "Expert": 495
       }
     },
     {
@@ -1025,7 +1027,8 @@
       "sub2": "16×16",
       "blurb": "Complex lookahead chains, plus 10 Expert+ puzzles beyond hints.",
       "tiers": {
-        "Expert": 509
+        "Hard": 8,
+        "Expert": 501
       }
     },
     {
@@ -1081,7 +1084,8 @@
       "sub2": "12×20",
       "blurb": "Complex lookahead chains, plus 10 Expert+ puzzles beyond hints.",
       "tiers": {
-        "Expert": 510
+        "Hard": 17,
+        "Expert": 493
       }
     },
     {
@@ -1137,7 +1141,8 @@
       "sub2": "16×24",
       "blurb": "Complex lookahead chains, plus 10 Expert+ puzzles beyond hints.",
       "tiers": {
-        "Expert": 510
+        "Hard": 3,
+        "Expert": 507
       }
     },
     {
@@ -1184,8 +1189,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
-        "Hard": 200,
-        "Expert": 50
+        "Hard": 218,
+        "Expert": 32
       }
     },
     {
@@ -1200,8 +1205,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
-        "Hard": 200,
-        "Expert": 50
+        "Hard": 203,
+        "Expert": 47
       }
     },
     {
@@ -1216,8 +1221,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
-        "Hard": 200,
-        "Expert": 50
+        "Hard": 210,
+        "Expert": 40
       }
     },
     {
@@ -1232,8 +1237,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
-        "Hard": 200,
-        "Expert": 50
+        "Hard": 204,
+        "Expert": 46
       }
     },
     {
@@ -1248,8 +1253,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
-        "Hard": 200,
-        "Expert": 50
+        "Hard": 206,
+        "Expert": 44
       }
     },
     {
@@ -1264,8 +1269,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
-        "Hard": 201,
-        "Expert": 58
+        "Hard": 204,
+        "Expert": 55
       }
     },
     {
@@ -1280,8 +1285,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 201,
-        "Hard": 202,
-        "Expert": 67
+        "Hard": 208,
+        "Expert": 61
       }
     },
     {
@@ -1312,8 +1317,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
-        "Hard": 203,
-        "Expert": 67
+        "Hard": 208,
+        "Expert": 62
       }
     },
     {
@@ -1328,8 +1333,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
-        "Hard": 206,
-        "Expert": 64
+        "Hard": 207,
+        "Expert": 63
       }
     },
     {
@@ -1344,8 +1349,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 201,
-        "Hard": 207,
-        "Expert": 62
+        "Hard": 209,
+        "Expert": 60
       }
     },
     {
@@ -1360,8 +1365,8 @@
       "tiers": {
         "Beginner": 24,
         "Medium": 33,
-        "Hard": 132,
-        "Expert": 132
+        "Hard": 135,
+        "Expert": 129
       }
     },
     {
@@ -1417,7 +1422,8 @@
       "sub2": "7×7",
       "blurb": "Deep lookahead chains on pure Slitherlink grids.",
       "tiers": {
-        "Expert": 500
+        "Hard": 33,
+        "Expert": 467
       }
     },
     {
@@ -1473,7 +1479,8 @@
       "sub2": "10×10",
       "blurb": "Deep lookahead chains on pure Slitherlink grids.",
       "tiers": {
-        "Expert": 500
+        "Hard": 25,
+        "Expert": 475
       }
     },
     {
@@ -1529,7 +1536,8 @@
       "sub2": "12×12",
       "blurb": "Deep lookahead chains on pure Slitherlink grids.",
       "tiers": {
-        "Expert": 500
+        "Hard": 17,
+        "Expert": 483
       }
     },
     {
@@ -1585,7 +1593,8 @@
       "sub2": "10×16",
       "blurb": "Deep lookahead chains on pure Slitherlink grids.",
       "tiers": {
-        "Expert": 500
+        "Hard": 19,
+        "Expert": 481
       }
     },
     {
@@ -1641,7 +1650,8 @@
       "sub2": "16×24",
       "blurb": "Deep lookahead chains on pure Slitherlink grids.",
       "tiers": {
-        "Expert": 500
+        "Hard": 12,
+        "Expert": 488
       }
     },
     {
@@ -1656,8 +1666,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
-        "Hard": 202,
-        "Expert": 65
+        "Hard": 203,
+        "Expert": 64
       }
     },
     {
@@ -1672,8 +1682,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
-        "Hard": 200,
-        "Expert": 68
+        "Hard": 201,
+        "Expert": 67
       }
     },
     {
@@ -1704,8 +1714,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
-        "Hard": 204,
-        "Expert": 56
+        "Hard": 222,
+        "Expert": 38
       }
     },
     {
@@ -1761,7 +1771,8 @@
       "sub2": "7×7",
       "blurb": "Deep lookahead chains on pure Mid-loop grids.",
       "tiers": {
-        "Expert": 500
+        "Hard": 8,
+        "Expert": 492
       }
     },
     {
@@ -1817,7 +1828,8 @@
       "sub2": "10×10",
       "blurb": "Deep lookahead chains on pure Mid-loop grids.",
       "tiers": {
-        "Expert": 500
+        "Hard": 3,
+        "Expert": 497
       }
     },
     {
@@ -1873,7 +1885,8 @@
       "sub2": "12×12",
       "blurb": "Deep lookahead chains on pure Mid-loop grids.",
       "tiers": {
-        "Expert": 500
+        "Hard": 7,
+        "Expert": 493
       }
     },
     {
@@ -1929,7 +1942,8 @@
       "sub2": "10×16",
       "blurb": "Deep lookahead chains on pure Mid-loop grids.",
       "tiers": {
-        "Expert": 500
+        "Hard": 4,
+        "Expert": 496
       }
     },
     {
@@ -2008,8 +2022,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 201,
-        "Hard": 203,
-        "Expert": 66
+        "Hard": 204,
+        "Expert": 65
       }
     },
     {
@@ -2745,7 +2759,8 @@
       "sub2": "10×10",
       "blurb": "Deep lookahead chains on pure Geradeweg grids.",
       "tiers": {
-        "Expert": 500
+        "Hard": 1,
+        "Expert": 499
       }
     },
     {
@@ -2913,7 +2928,8 @@
       "sub2": "8×8",
       "blurb": "Deep lookahead chains on pure Shingoki grids.",
       "tiers": {
-        "Expert": 500
+        "Hard": 2,
+        "Expert": 498
       }
     },
     {
@@ -2969,7 +2985,8 @@
       "sub2": "10×10",
       "blurb": "Deep lookahead chains on pure Shingoki grids.",
       "tiers": {
-        "Expert": 500
+        "Hard": 4,
+        "Expert": 496
       }
     },
     {
@@ -3025,7 +3042,8 @@
       "sub2": "12×12",
       "blurb": "Deep lookahead chains on pure Shingoki grids.",
       "tiers": {
-        "Expert": 500
+        "Hard": 3,
+        "Expert": 497
       }
     },
     {
@@ -3081,7 +3099,8 @@
       "sub2": "10×16",
       "blurb": "Deep lookahead chains on pure Shingoki grids.",
       "tiers": {
-        "Expert": 500
+        "Hard": 1,
+        "Expert": 499
       }
     },
     {
@@ -3096,8 +3115,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 202,
-        "Hard": 202,
-        "Expert": 56
+        "Hard": 203,
+        "Expert": 55
       }
     },
     {
@@ -3201,7 +3220,8 @@
       "sub2": "8×8",
       "blurb": "Deep lookahead chains on pure Balance Loop grids.",
       "tiers": {
-        "Expert": 500
+        "Hard": 1,
+        "Expert": 499
       }
     },
     {
@@ -3438,8 +3458,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
-        "Hard": 200,
-        "Expert": 50
+        "Hard": 204,
+        "Expert": 46
       }
     },
     {
@@ -3462,8 +3482,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
-        "Hard": 200,
-        "Expert": 50
+        "Hard": 203,
+        "Expert": 47
       }
     },
     {
@@ -3510,8 +3530,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
-        "Hard": 201,
-        "Expert": 49
+        "Hard": 202,
+        "Expert": 48
       }
     },
     {
@@ -3558,8 +3578,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
-        "Hard": 200,
-        "Expert": 50
+        "Hard": 202,
+        "Expert": 48
       }
     },
     {
@@ -3582,8 +3602,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
-        "Hard": 200,
-        "Expert": 50
+        "Hard": 201,
+        "Expert": 49
       }
     },
     {
@@ -3798,8 +3818,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 223,
-        "Hard": 177,
-        "Expert": 50
+        "Hard": 178,
+        "Expert": 49
       }
     },
     {
@@ -3990,8 +4010,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
-        "Hard": 200,
-        "Expert": 50
+        "Hard": 202,
+        "Expert": 48
       }
     },
     {
@@ -4062,8 +4082,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 218,
-        "Hard": 182,
-        "Expert": 50
+        "Hard": 184,
+        "Expert": 48
       }
     },
     {
@@ -4086,8 +4106,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 212,
-        "Hard": 188,
-        "Expert": 50
+        "Hard": 189,
+        "Expert": 49
       }
     },
     {
@@ -4307,8 +4327,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 209,
-        "Hard": 201,
-        "Expert": 50
+        "Hard": 203,
+        "Expert": 48
       }
     },
     {
@@ -4377,7 +4397,10 @@
       "count": 100,
       "group": "Labs",
       "sub": "Moon or Sun",
-      "blurb": "Small 6×6 and 6×7 Beginner Moon or Sun warm-ups, easiest first."
+      "blurb": "Small 6×6 and 6×7 Beginner Moon or Sun warm-ups, easiest first.",
+      "tiers": {
+        "Beginner": 100
+      }
     },
     {
       "id": "moonsun-8x8",
@@ -4387,7 +4410,13 @@
       "count": 24,
       "group": "Labs",
       "sub": "Moon or Sun",
-      "blurb": "24 Moon or Sun puzzles across Beginner through Expert — enter every room once, alternating all Moons and all Suns."
+      "blurb": "24 Moon or Sun puzzles across Beginner through Expert — enter every room once, alternating all Moons and all Suns.",
+      "tiers": {
+        "Beginner": 4,
+        "Medium": 8,
+        "Hard": 8,
+        "Expert": 4
+      }
     },
     {
       "id": "nagareru-intro",
@@ -4397,7 +4426,10 @@
       "count": 100,
       "group": "Labs",
       "sub": "Nagareru",
-      "blurb": "Small 6×6 and 6×7 Beginner Nagareru warm-ups, easiest first."
+      "blurb": "Small 6×6 and 6×7 Beginner Nagareru warm-ups, easiest first.",
+      "tiers": {
+        "Beginner": 100
+      }
     },
     {
       "id": "nagareru-8x8",
@@ -4407,7 +4439,13 @@
       "count": 24,
       "group": "Labs",
       "sub": "Nagareru",
-      "blurb": "24 Nagareru puzzles across Beginner through Expert — follow route arrows straight and bend downwind past every black wind block."
+      "blurb": "24 Nagareru puzzles across Beginner through Expert — follow route arrows straight and bend downwind past every black wind block.",
+      "tiers": {
+        "Beginner": 4,
+        "Medium": 8,
+        "Hard": 8,
+        "Expert": 4
+      }
     },
     {
       "id": "slalom-intro",
@@ -4417,7 +4455,10 @@
       "count": 100,
       "group": "Labs",
       "sub": "Slalom",
-      "blurb": "Small 6×6 and 6×7 Beginner Slalom warm-ups, easiest first."
+      "blurb": "Small 6×6 and 6×7 Beginner Slalom warm-ups, easiest first.",
+      "tiers": {
+        "Beginner": 100
+      }
     },
     {
       "id": "slalom-8x8",
@@ -4427,7 +4468,13 @@
       "count": 24,
       "group": "Labs",
       "sub": "Slalom",
-      "blurb": "24 Slalom puzzles across Beginner through Expert — start at the circled origin and cross every dashed gate straight in numbered order."
+      "blurb": "24 Slalom puzzles across Beginner through Expert — start at the circled origin and cross every dashed gate straight in numbered order.",
+      "tiers": {
+        "Beginner": 4,
+        "Medium": 8,
+        "Hard": 8,
+        "Expert": 4
+      }
     },
     {
       "id": "linesweeper-intro",
@@ -4437,7 +4484,10 @@
       "count": 100,
       "group": "Labs",
       "sub": "Linesweeper",
-      "blurb": "Small 6×6 and 6×7 Beginner Linesweeper warm-ups, easiest first."
+      "blurb": "Small 6×6 and 6×7 Beginner Linesweeper warm-ups, easiest first.",
+      "tiers": {
+        "Beginner": 100
+      }
     },
     {
       "id": "linesweeper-8x8",
@@ -4447,7 +4497,13 @@
       "count": 24,
       "group": "Labs",
       "sub": "Linesweeper",
-      "blurb": "24 Linesweeper puzzles across Beginner through Expert — each number counts how many of its 8 surrounding dots are visited by the loop."
+      "blurb": "24 Linesweeper puzzles across Beginner through Expert — each number counts how many of its 8 surrounding dots are visited by the loop.",
+      "tiers": {
+        "Beginner": 4,
+        "Medium": 8,
+        "Hard": 8,
+        "Expert": 4
+      }
     },
     {
       "id": "tapaloop-intro",
@@ -4457,7 +4513,10 @@
       "count": 100,
       "group": "Labs",
       "sub": "Tapa-Like Loop",
-      "blurb": "Small 6×6 and 6×7 Beginner Tapa-Like Loop warm-ups, easiest first."
+      "blurb": "Small 6×6 and 6×7 Beginner Tapa-Like Loop warm-ups, easiest first.",
+      "tiers": {
+        "Beginner": 100
+      }
     },
     {
       "id": "tapaloop-8x8",
@@ -4467,7 +4526,13 @@
       "count": 24,
       "group": "Labs",
       "sub": "Tapa-Like Loop",
-      "blurb": "24 Tapa-Like Loop puzzles across Beginner through Expert — match the cyclic runs of loop-visited dots around every clue tile."
+      "blurb": "24 Tapa-Like Loop puzzles across Beginner through Expert — match the cyclic runs of loop-visited dots around every clue tile.",
+      "tiers": {
+        "Beginner": 4,
+        "Medium": 8,
+        "Hard": 8,
+        "Expert": 4
+      }
     },
     {
       "id": "uchisoto-intro",
