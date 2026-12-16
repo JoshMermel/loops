@@ -7,7 +7,7 @@ import {
 import { rotatePuzzleCW } from '../js/rotate.js';
 import { rate, nextStep } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
-import { nagareruStates, autoXNagareru } from '../js/variants/nagareru.js';
+import { nagareruStates, autoXNagareru, nagareruDrawnDirs } from '../js/variants/nagareru.js';
 import { loopOrder } from '../js/lineends.js';
 import { referenceCount } from './reference_solver.mjs';
 
@@ -242,4 +242,41 @@ test('loopOrder orients Nagareru win wave along the wind and route-arrow flow di
     assert.equal(ord[0], 1);
     assert.equal(ord[1], dir === 'R' ? 2 : 0, `expected wave to move ${dir} from (0,1)`);
   }
+});
+
+test('nagareruDrawnDirs orients route-arrow strands and 1-way drawn wind bends without peeking at X marks', () => {
+  // 4x4 board: route arrow (0,1) -> R, black wind block (2,0) -> R (blows onto (2,1),(2,2),(2,3))
+  const P = compile({
+    name: 'NG-FLOW-UI',
+    rows: 4,
+    cols: 4,
+    clues: [],
+    nagareru: [
+      { r: 0, c: 1, t: 'A', dir: 'R' },
+      { r: 2, c: 0, t: 'B', dir: 'R' },
+    ],
+  });
+  const edges = new Uint8Array(P.numEdges);
+  // 1. Strand connected to route arrow (0,1)->R: (0,0)-(0,1)-(0,2)-(1,2)
+  const e01 = P.ed[0 * 4 + 1]; // (0,0)-(0,1) horizontal, A=0 -> B=1 (bit 1 = R)
+  const e12 = P.ed[1 * 4 + 1]; // (0,1)-(0,2) horizontal, A=1 -> B=2 (bit 1 = R)
+  const e26 = P.ed[2 * 4 + 2]; // (0,2)-(1,2) vertical, A=2 -> B=6 (bit 1 = D)
+  edges[e01] = 1; edges[e12] = 1; edges[e26] = 1;
+  // 2. Disconnected 2-edge bend into wind R at (2,1): (1,1)-(2,1)-(2,2) -> MUST flow D then R!
+  const e59 = P.ed[5 * 4 + 2];  // (1,1)-(2,1) vertical, bit 1 = D
+  const e910 = P.ed[9 * 4 + 1]; // (2,1)-(2,2) horizontal, bit 1 = R
+  edges[e59] = 1; edges[e910] = 1;
+  // 3. Disconnected un-oriented segment far from arrows/wind: (3,0)-(3,1)
+  const eUnk = P.ed[12 * 4 + 1];
+  edges[eUnk] = 1;
+  // Add an X mark that should be completely ignored by nagareruDrawnDirs
+  edges[P.ed[12 * 4 + 0]] = 2;
+
+  const dirs = nagareruDrawnDirs(P, edges);
+  assert.equal(dirs[e01], 1);
+  assert.equal(dirs[e12], 1);
+  assert.equal(dirs[e26], 1);
+  assert.equal(dirs[e59], 1);
+  assert.equal(dirs[e910], 1);
+  assert.equal(dirs[eUnk], 0, 'unconstrained strand far from arrows/wind must stay unoriented');
 });

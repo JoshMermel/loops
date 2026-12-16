@@ -231,6 +231,7 @@ button.ghost { background: transparent; }
 #board .seg-given.bad { stroke: var(--color-error); }
 #board .seg-bad-halo { stroke: var(--color-error); stroke-linecap: round; fill: none; opacity: 0.36; pointer-events: none; }
 #board .seg-bad-stripe { stroke: var(--cell-bg); stroke-linecap: round; stroke-dasharray: 4 5; fill: none; opacity: 0.92; pointer-events: none; }
+#board .seg-flow-chevron { stroke: var(--cell-bg); stroke-linecap: round; stroke-linejoin: round; fill: none; opacity: 0.9; pointer-events: none; }
 #board .solve-wave {
   fill: none; stroke: var(--color-solved); stroke-linecap: round; stroke-linejoin: round;
   stroke-dasharray: 0.22 1; pointer-events: none;

@@ -21,6 +21,7 @@ import { regionBordersPath } from './variants/_regions.js';
 import { makeColorKeeper, assignPathColors } from './pathcolors.js';
 import { makeGrace } from './grace.js';
 import { otherEnd, loopOrder } from './lineends.js';
+import { nagareruDrawnDirs } from './variants/nagareru.js';
 import { CELL_SIZE, PAD, LABEL, getShapePaths, hitTestCoords } from './board_geom.js';
 import { advanceDrag, advanceFaceDrag } from './drag.js';
 
@@ -411,6 +412,24 @@ export class Board {
       }
     }
     segsHtml += givenHaloHtml + userSegsHtml + givenSegsHtml + badStripeHtml;
+    if (P.hasNagareru) {
+      const ngDirs = nagareruDrawnDirs(P, marks.edges);
+      const dx = (S * 0.046).toFixed(2);
+      const dy = (S * 0.048).toFixed(2);
+      const sw = (S * 0.032).toFixed(2);
+      const chevD = `M${-dx} ${-dy}L${dx} 0L${-dx} ${dy}`;
+      for (let x = 0; x < P.numEdges; x++) {
+        const dirBit = ngDirs[x];
+        if (!dirBit || show.has(`l${x}`)) continue;
+        const [x1, y1, x2, y2] = segCoords(x);
+        const mx = ((x1 + x2) * 0.5).toFixed(2);
+        const my = ((y1 + y2) * 0.5).toFixed(2);
+        const isVert = (x & 1) === 1;
+        const deg = isVert ? (dirBit === 1 ? 90 : 270) : (dirBit === 1 ? 0 : 180);
+        const xform = deg ? `translate(${mx} ${my}) rotate(${deg})` : `translate(${mx} ${my})`;
+        segsHtml += `<path class="seg-flow-chevron" d="${chevD}" stroke-width="${sw}" transform="${xform}"/>`;
+      }
+    }
     if (hint) {
       const targets = hint.targets || {};
       const hypEdge = hint.hypEdge !== undefined ? hint.hypEdge : -1;

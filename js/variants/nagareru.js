@@ -608,6 +608,77 @@ export function nagareruContradiction(P, st) {
   return null;
 }
 
+// ------------------------------------------------------------ Drawn-strand flow directions (for UI chevrons)
+
+/**
+ * Compute uniquely forced travel direction on each player-drawn segment (`edges[x] === 1`)
+ * from drawn segments ONLY (ignoring `X` marks and never peeking at the solution):
+ *   - 0: direction ambiguous or conflicting
+ *   - 1: oriented edgeA[x] -> edgeB[x] (right or down)
+ *   - 2: oriented edgeB[x] -> edgeA[x] (left or up)
+ */
+export function nagareruDrawnDirs(P, edges) {
+  const out = new Uint8Array(P.numEdges);
+  if (!P.hasNagareru) return out;
+  const { N, numEdges, ed, edgeA, isVoid, nagareruTrans } = P;
+
+  let hasDrawn = false;
+  for (let x = 0; x < numEdges; x++) {
+    if (edgeA[x] >= 0 && edges[x] === 1) { out[x] = 3; hasDrawn = true; }
+  }
+  if (!hasDrawn) return out;
+
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (let u = 0; u < N; u++) {
+      if (isVoid[u]) continue;
+      const u4 = u * 4;
+      let onDirs = 0, onCnt = 0;
+      for (let d = 0; d < 4; d++) {
+        const x = ed[u4 + d];
+        if (x >= 0 && edges[x] === 1) { onDirs |= (1 << d); onCnt++; }
+      }
+      if (onCnt === 0 || onCnt > 2) continue;
+
+      const trans = nagareruTrans[u];
+      let s0 = 0, s1 = 0, s2 = 0, s3 = 0;
+      for (let inDir = 0; inDir < 4; inDir++) {
+        const dIn = inDir ^ 2;
+        const xIn = ed[u4 + dIn];
+        if (xIn < 0) continue;
+        if (edges[xIn] === 1 && (out[xIn] & DIR_BIT[inDir]) === 0) continue;
+        for (let outDir = 0; outDir < 4; outDir++) {
+          if ((trans & (1 << (inDir * 4 + outDir))) === 0) continue;
+          const xOut = ed[u4 + outDir];
+          if (xOut < 0) continue;
+          if (edges[xOut] === 1 && (out[xOut] & DIR_BIT[outDir]) === 0) continue;
+          const used = (1 << dIn) | (1 << outDir);
+          if ((used & onDirs) !== onDirs) continue;
+          const bIn = DIR_BIT[inDir], bOut = DIR_BIT[outDir];
+          if (dIn === 0) s0 |= bIn; else if (dIn === 1) s1 |= bIn; else if (dIn === 2) s2 |= bIn; else s3 |= bIn;
+          if (outDir === 0) s0 |= bOut; else if (outDir === 1) s1 |= bOut; else if (outDir === 2) s2 |= bOut; else s3 |= bOut;
+        }
+      }
+      for (let d = 0; d < 4; d++) {
+        const x = ed[u4 + d];
+        if (x < 0 || edges[x] !== 1) continue;
+        const sup = d === 0 ? s0 : d === 1 ? s1 : d === 2 ? s2 : s3;
+        const nm = out[x] & sup;
+        if (nm !== out[x]) {
+          out[x] = nm;
+          changed = true;
+        }
+      }
+    }
+  }
+
+  for (let x = 0; x < numEdges; x++) {
+    if (out[x] !== 1 && out[x] !== 2) out[x] = 0;
+  }
+  return out;
+}
+
 // ------------------------------------------------------------ Live error highlights & Auto-X
 
 /**
