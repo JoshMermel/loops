@@ -488,6 +488,38 @@ button.ghost { background: transparent; }
 #board.solved .slalom-origin { stroke-opacity: 0.40; }
 #board .slalom-origin-text.done,
 #board.solved .slalom-origin-text { opacity: 0.45; }
+:is(#board, .help-fig) .linesweeper-tile {
+  fill: #eef2f7; stroke: #475569; stroke-width: 2; pointer-events: none;
+}
+#help-modal .help-fig .linesweeper-tile { stroke-width: 1.4; }
+:is(#board, .help-fig) .linesweeper-tile.bad { fill: #fde8e8; stroke: var(--clue-bad); stroke-width: 2.8; }
+#board .linesweeper-bad-halo { fill: none; stroke: var(--color-error); stroke-width: 6; opacity: 0.34; pointer-events: none; }
+:is(#board, .help-fig) .linesweeper-text {
+  fill: #1e293b; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
+}
+:is(#board, .help-fig) .linesweeper-text.bad { fill: #b71c1c; }
+#board .linesweeper-text.done,
+#board.solved .linesweeper-text { opacity: 0.36; font-weight: 500; }
+:root[data-theme="dark"] :is(#board, .help-fig) .linesweeper-tile { fill: #263142; stroke: #94a3b8; }
+:root[data-theme="dark"] :is(#board, .help-fig) .linesweeper-tile.bad { fill: #4a151b; stroke: var(--clue-bad); }
+:root[data-theme="dark"] :is(#board, .help-fig) .linesweeper-text { fill: #f1f5f9; }
+:root[data-theme="dark"] :is(#board, .help-fig) .linesweeper-text.bad { fill: #ff9494; }
+:is(#board, .help-fig) .tapaloop-tile {
+  fill: #fdf6e7; stroke: #b45309; stroke-width: 2; pointer-events: none;
+}
+#help-modal .help-fig .tapaloop-tile { stroke-width: 1.4; }
+:is(#board, .help-fig) .tapaloop-tile.bad { fill: #fde8e8; stroke: var(--clue-bad); stroke-width: 2.8; }
+#board .tapaloop-bad-halo { fill: none; stroke: var(--color-error); stroke-width: 6; opacity: 0.34; pointer-events: none; }
+:is(#board, .help-fig) .tapaloop-text {
+  fill: #451a03; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
+}
+:is(#board, .help-fig) .tapaloop-text.bad { fill: #b71c1c; }
+#board .tapaloop-text.done,
+#board.solved .tapaloop-text { opacity: 0.36; font-weight: 500; }
+:root[data-theme="dark"] :is(#board, .help-fig) .tapaloop-tile { fill: #332518; stroke: #d97706; }
+:root[data-theme="dark"] :is(#board, .help-fig) .tapaloop-tile.bad { fill: #4a151b; stroke: var(--clue-bad); }
+:root[data-theme="dark"] :is(#board, .help-fig) .tapaloop-text { fill: #fef3c7; }
+:root[data-theme="dark"] :is(#board, .help-fig) .tapaloop-text.bad { fill: #ff9494; }
 #board :is(.shingoki-w, .balance-w).done,
 #board.solved :is(.shingoki-w, .balance-w) { stroke-opacity: 0.35; }
 #board .shingoki-g.done,
@@ -593,6 +625,13 @@ svg [hidden] { display: none; }
 
 #board .edge-hover { fill: var(--edge-hover); pointer-events: none; }
 #board .circle-hover { fill: none; stroke: var(--primary-blue); stroke-width: 2; opacity: 0.55; pointer-events: none; }
+#board .cell-note-hover { fill: var(--edge-hover); pointer-events: none; }
+#board .cell-note-on-halo { fill: var(--cell-bg); pointer-events: none; }
+#board .cell-note-on { fill: var(--cell-bg); stroke: #0d9488; stroke-width: 2.5; pointer-events: none; }
+:root[data-theme="dark"] #board .cell-note-on { stroke: #2dd4bf; }
+#board .cell-note-off-halo { stroke: var(--cell-bg); stroke-width: 4.2; stroke-linecap: round; fill: none; pointer-events: none; }
+#board .cell-note-off { stroke: var(--edge-x); stroke-width: 2.1; stroke-linecap: round; fill: none; pointer-events: none; }
+#board.solved :is(.cell-note-on, .cell-note-off) { opacity: 0.35; }
 #board .shingoki-hover { fill: none; stroke: var(--primary-blue); stroke-width: 2.2; stroke-linejoin: round; opacity: 0.65; pointer-events: none; }
 #board .over { fill: none; stroke: var(--color-error); stroke-width: 3; pointer-events: none; }
 #board .axis-label { fill: var(--axis); font-size: 12px; font-weight: 500; text-anchor: middle; dominant-baseline: auto; pointer-events: none; }
@@ -638,6 +677,10 @@ svg [hidden] { display: none; }
 #board .ghost-gray-black { fill: #111; stroke: var(--hint-ink); stroke-width: 2.2; stroke-dasharray: 4 2.5; pointer-events: none; }
 #board .ghost-shingoki-white { fill: #ffffff; stroke: var(--hint-ink); stroke-width: 2; stroke-linejoin: round; pointer-events: none; }
 #board .ghost-shingoki-black { fill: #180a24; stroke: var(--hint-ink); stroke-width: 2; stroke-linejoin: round; pointer-events: none; }
+#board .ghost-cell-on-halo { fill: var(--cell-bg); opacity: 0.9; pointer-events: none; }
+#board .ghost-cell-on { fill: var(--cell-bg); stroke: var(--color-solved); stroke-width: 2.6; stroke-dasharray: 4 2; pointer-events: none; }
+#board .ghost-cell-off-halo { stroke: var(--cell-bg); stroke-width: 5.5; stroke-linecap: round; fill: none; pointer-events: none; }
+#board .ghost-cell-off { stroke: var(--color-error); stroke-width: 2.8; stroke-linecap: round; fill: none; pointer-events: none; }
 #board .wrong-seg-halo { stroke: var(--color-error); stroke-linecap: round; fill: none; opacity: 0.36; pointer-events: none; }
 #board .wrong-seg { stroke: var(--color-error); stroke-linecap: round; fill: none; opacity: 0.92; pointer-events: none; }
 #board .wrong-seg-stripe { stroke: var(--cell-bg); stroke-linecap: round; stroke-dasharray: 3.5 4.5; fill: none; opacity: 0.95; pointer-events: none; }
@@ -1165,6 +1208,14 @@ svg [hidden] { display: none; }
 :root #print-root .print-rule-card .help-fig .slalom-origin-text { fill: #111; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
 :root #print-root .print-rule-card .help-fig .slalom-origin.bad { fill: #fff; stroke: #555; stroke-dasharray: 3 2; }
 :root #print-root .print-rule-card .help-fig .slalom-origin-text.bad { fill: #555; }
+:root #print-root .print-rule-card .help-fig .linesweeper-tile { fill: #fff; stroke: #111; stroke-width: 1.6; }
+:root #print-root .print-rule-card .help-fig .linesweeper-tile.bad { fill: #fff; stroke: #555; stroke-dasharray: 3 2; }
+:root #print-root .print-rule-card .help-fig .linesweeper-text { fill: #111; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+:root #print-root .print-rule-card .help-fig .linesweeper-text.bad { fill: #555; }
+:root #print-root .print-rule-card .help-fig .tapaloop-tile { fill: #fff; stroke: #111; stroke-width: 1.6; }
+:root #print-root .print-rule-card .help-fig .tapaloop-tile.bad { fill: #fff; stroke: #555; stroke-dasharray: 3 2; }
+:root #print-root .print-rule-card .help-fig .tapaloop-text { fill: #111; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+:root #print-root .print-rule-card .help-fig .tapaloop-text.bad { fill: #555; }
 :root #print-root .print-rule-card .help-fig .hr-num { fill: #111; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
 :root #print-root .print-rule-card .help-fig .hr-num.bad { fill: #555; }
 #print-root .print-rules-legend { display: flex; flex-wrap: wrap; gap: 1.2mm 4mm; align-items: center; margin-top: 1.4mm; }

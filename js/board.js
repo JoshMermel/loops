@@ -15,8 +15,8 @@
 //   * right-click a gray circle       -> handlers.onCellRight(cellIdx)                 (cycle gray -> black -> white -> gray)
 //   * tap any other intersection      -> no-op (prevents accidental marks)
 // handlers.onStart() / handlers.onEnd(cancelled) bracket every gesture (1 undo step per gesture).
-import { colName, edgeCells, WHITE, BLACK, GRAY, E_ON, E_OFF } from './logic.js';
-import { VARIANTS_CANONICAL } from './variants/index.js';
+import { colName, edgeCells, WHITE, BLACK, GRAY, OFF, LOOP, E_ON, E_OFF } from './logic.js';
+import { VARIANTS_CANONICAL, supportsCellNotes, isOpenNoteCell } from './variants/index.js';
 import { regionBordersPath } from './variants/_regions.js';
 import { makeColorKeeper, assignPathColors } from './pathcolors.js';
 import { makeGrace } from './grace.js';
@@ -354,14 +354,28 @@ export class Board {
       }
     }
 
-    // 3. Dynamic anchor dots at empty active intersections
+    // 3. Dynamic anchor dots and player On-loop / Off-loop open-dot notes at empty active intersections
     let dotsHtml = '';
     const dotR = P.fullBoard ? 2.6 : 1.4;
     const dotCls = P.fullBoard ? 'grid-dot full-board' : 'grid-dot';
+    const cellNotes = marks.cells && marks.cells.length === P.N && supportsCellNotes(P) ? marks.cells : null;
+    const noteOnR = S * 0.135;
+    const noteOnHaloR = S * 0.17;
+    const noteOffD = S * 0.105;
     for (let i = 0; i < P.N; i++) {
       if ((P.hasVoids && P.isVoid[i]) || P.clue[i] || deg[i] > 0) continue;
       if (P.hasMidloop && P.midloopAtCell[i] >= 0) continue;
-      dotsHtml += `<circle class="${dotCls}" cx="${ix(i)}" cy="${iy(i)}" r="${dotR}"/>`;
+      const cn = cellNotes ? cellNotes[i] : 0;
+      if (cn === LOOP) {
+        dotsHtml += `<circle class="cell-note-on-halo" cx="${ix(i)}" cy="${iy(i)}" r="${noteOnHaloR}"/>`
+          + `<circle class="cell-note-on" cx="${ix(i)}" cy="${iy(i)}" r="${noteOnR}"/>`;
+      } else if (cn === OFF) {
+        const cx = ix(i), cy = iy(i);
+        const path = `M${cx - noteOffD} ${cy - noteOffD}L${cx + noteOffD} ${cy + noteOffD}M${cx - noteOffD} ${cy + noteOffD}L${cx + noteOffD} ${cy - noteOffD}`;
+        dotsHtml += `<path class="cell-note-off-halo" d="${path}"/><path class="cell-note-off" d="${path}"/>`;
+      } else {
+        dotsHtml += `<circle class="${dotCls}" cx="${ix(i)}" cy="${iy(i)}" r="${dotR}"/>`;
+      }
     }
 
     // 4. Face-layer variant clues (Slitherlink, Corral) above shading & grid lines
@@ -568,6 +582,17 @@ export class Board {
           marksTopHtml += `<circle class="ghost-gray-black" cx="${ix(i)}" cy="${iy(i)}" r="${S * 0.165}"/>`;
         }
       }
+      if (supportsCellNotes(P)) {
+        for (const i of targets.cellOn || []) {
+          marksTopHtml += `<circle class="ghost-cell-on-halo" cx="${ix(i)}" cy="${iy(i)}" r="${S * 0.185}"/>`
+            + `<circle class="ghost-cell-on" cx="${ix(i)}" cy="${iy(i)}" r="${S * 0.15}"/>`;
+        }
+        for (const i of targets.cellOff || []) {
+          const cx = ix(i), cy = iy(i), d = S * 0.12;
+          const path = `M${cx - d} ${cy - d}L${cx + d} ${cy + d}M${cx - d} ${cy + d}L${cx + d} ${cy - d}`;
+          marksTopHtml += `<path class="ghost-cell-off-halo" d="${path}"/><path class="ghost-cell-off" d="${path}"/>`;
+        }
+      }
       for (const x of hint.wrongEdges || []) {
         const [x1, y1, x2, y2] = segCoords(x);
         const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
@@ -606,6 +631,8 @@ export class Board {
           || (P.hasMoonSun && P.moonsunAtCell[v] >= 0)
           || (P.hasNagareru && P.nagareruAtCell[v] >= 0)
           || (P.hasSlalom && (v === P.slalomOriginCell || P.slalomBlockAt[v] >= 0))
+          || (P.hasLinesweeper && P.lsAtCell[v] >= 0)
+          || (P.hasTapaLoop && P.tlAtCell[v] >= 0)
           || (P.hasCastleWalls && P.castleAtCell && P.castleAtCell[v] >= 0),
         );
         const placed = [];
@@ -905,6 +932,8 @@ export class Board {
             if (rid >= 0 && !auto) {
               nodes.push(svgEl('circle', { class: 'circle-hover', cx: ix(this.hoverCell), cy: iy(this.hoverCell), r: S * 0.345 }));
             }
+          } else if (isOpenNoteCell(P, this.hoverCell) && (!this._lines || this._lines.deg[this.hoverCell] === 0)) {
+            nodes.push(svgEl('circle', { class: 'cell-note-hover', cx: ix(this.hoverCell), cy: iy(this.hoverCell), r: S * 0.22 }));
           }
           if (this._lines && this._lines.deg[this.hoverCell] === 1) {
             const far = otherEnd(P, marks.edges, this.hoverCell);
@@ -994,17 +1023,23 @@ export class Board {
     } else {
       this.renderHover();
     }
-    // Touch long-press on a grid edge or square acts like right-click (direct ✕ or Outside shade, and
-    // transitions seamlessly into ✕-drag or Outside-paint if the user drags after the hold fires).
-    if (e.pointerType === 'touch' && !g.right && (hit.kind === 'edge' || hit.kind === 'face')) {
+    // Touch long-press on a grid edge, square, or open note dot acts like right-click (direct ✕, Outside shade,
+    // or Off-loop note, and transitions seamlessly into drag for edges/squares).
+    const isTouchNoteCell = hit.kind === 'cell' && isOpenNoteCell(this.P, hit.cell) && (!this._lines || this._lines.deg[hit.cell] === 0);
+    if (e.pointerType === 'touch' && !g.right && (hit.kind === 'edge' || hit.kind === 'face' || isTouchNoteCell)) {
       const delay = this.opts.longPressMs ?? LONG_PRESS_MS;
       this._longTimer = setTimeout(() => {
         this._longTimer = 0;
         if (this.gesture !== g || g.dragged) return;
         g.right = true;
-        this.h.onBeginDrag?.();
-        if (hit.kind === 'edge') this.h.onEdgeRight(hit.edge);
-        else this.h.onFaceRight?.(hit.face);
+        if (hit.kind === 'cell') {
+          g.longFired = true;
+          this.h.onCellRight?.(hit.cell);
+        } else {
+          this.h.onBeginDrag?.();
+          if (hit.kind === 'edge') this.h.onEdgeRight(hit.edge);
+          else this.h.onFaceRight?.(hit.face);
+        }
         try { globalThis.navigator?.vibrate?.(12); } catch { /* ignore */ }
       }, delay);
     }
@@ -1055,8 +1090,9 @@ export class Board {
       this.P.clue[g.startHit.cell] === GRAY
       || (this.P.hasGrayShingoki && this.P.shGrayAt[g.startHit.cell] >= 0)
       || (this.P.hasMoonSun && this.P.moonsunAtCell[g.startHit.cell] >= 0 && this.P.regionOf[g.startHit.cell] >= 0)
+      || (isOpenNoteCell(this.P, g.startHit.cell) && (!this._lines || this._lines.deg[g.startHit.cell] === 0))
     );
-    if (!g.dragged && g.startHit.kind === 'cell' && isTappableCell) {
+    if (!g.dragged && !g.longFired && g.startHit.kind === 'cell' && isTappableCell) {
       if (g.right) this.h.onCellRight?.(g.startHit.cell);
       else this.h.onCellTap?.(g.startHit.cell);
     }

@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Loops</title>
-  <meta name="description" content="Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Geradeweg, Shingoki, Balance Loop, Simple Loop, Labs, and hybrid loop logic puzzles in your browser: 109,200+ verified unique puzzles graded by human solving rules, hints that explain the logic, and printable booklets.">
+  <meta name="description" content="Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Geradeweg, Shingoki, Balance Loop, Simple Loop, Labs, and hybrid loop logic puzzles in your browser: 109,400+ verified unique puzzles graded by human solving rules, hints that explain the logic, and printable booklets.">
   <meta name="theme-color" content="#1976d2">
   <meta property="og:title" content="Loops — Single-Loop Logic Puzzles">
-  <meta property="og:description" content="109,200+ verified unique loop logic puzzles in your browser — Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Geradeweg, Shingoki, Balance Loop, Simple Loop, Hybrids, and Labs — with hints that explain the logic, Auto-Shade, dark mode, and printable booklets.">
+  <meta property="og:description" content="109,400+ verified unique loop logic puzzles in your browser — Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Geradeweg, Shingoki, Balance Loop, Simple Loop, Hybrids, and Labs — with hints that explain the logic, Auto-Shade, dark mode, and printable booklets.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://joshmermelstein.com/loops/">
   <meta property="og:image" content="https://joshmermelstein.com/loops/og-image.png">
@@ -854,6 +854,60 @@
               </figure>
             </div>
           </div>
+          <div class="help-rule-card help-rule-card--wide" id="help-card-linesweeper" hidden>
+            <div class="help-rule-title">Linesweeper (8-neighbor counts)</div>
+            <p class="help-rule-desc">Numbered tiles are blocked intersections that the loop cannot enter. Each number (0–8) counts how many of its up to <b>8 surrounding dots</b> (orthogonal + diagonal) are visited by the loop. Tap empty dots to mark them <b>on-loop</b> or <b>off-loop</b> as notes.</p>
+            <div class="help-diagrams">
+              <figure class="help-fig">
+                <svg viewBox="0 0 112 88" aria-label="Valid Linesweeper tile with 6 surrounding dots visited by the loop">
+                  <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
+                  <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
+                  <path class="hr-line" d="M23 22H67V44H89V66H23Z"/>
+                  <rect class="linesweeper-tile" x="36.5" y="35.5" width="17" height="17" rx="3"/>
+                  <text class="linesweeper-text" x="45" y="44" font-size="10.5">7</text>
+                </svg>
+                <figcaption class="ok-text">✓ 7 of 8 neighbors visited</figcaption>
+              </figure>
+              <figure class="help-fig">
+                <svg viewBox="0 0 112 88" aria-label="Invalid Linesweeper 5 tile with 7 surrounding dots visited">
+                  <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
+                  <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
+                  <path class="hr-line-bad" d="M23 22H67V44H89V66H23Z"/>
+                  <rect class="linesweeper-tile bad" x="36.5" y="35.5" width="17" height="17" rx="3"/>
+                  <text class="linesweeper-text bad" x="45" y="44" font-size="10.5">5</text>
+                </svg>
+                <figcaption class="bad-text">✕ 7 visited around a 5</figcaption>
+              </figure>
+            </div>
+          </div>
+          <div class="help-rule-card help-rule-card--wide" id="help-card-tapaloop" hidden>
+            <div class="help-rule-title">Tapa-Like Loop (cyclic ring runs)</div>
+            <p class="help-rule-desc">Clue tiles are blocked intersections that the loop cannot enter. Numbers inside a tile give the lengths of the separate contiguous runs of <b>loop-visited dots</b> around its up to <b>8 surrounding neighbors</b> (in cyclic order; unvisited dots, blocked tiles, and board edges separate runs). No 2×2 rule applies. Tap empty dots to mark them <b>on-loop</b> or <b>off-loop</b>.</p>
+            <div class="help-diagrams">
+              <figure class="help-fig">
+                <svg viewBox="0 0 112 88" aria-label="Valid Tapa-Like Loop 1 3 tile surrounded by separate runs of 1 and 3 visited dots">
+                  <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
+                  <path class="hr-grid" d="M16 14H96M16 34H96M16 54H96M16 74H96M16 14V74M36 14V74M56 14V74M76 14V74M96 14V74"/>
+                  <path class="hr-line" d="M16 14H96V54H76V74H16Z"/>
+                  <rect class="tapaloop-tile" x="47.5" y="25.5" width="17" height="17" rx="3"/>
+                  <text class="tapaloop-text" x="53" y="31.5" font-size="7.5">1</text>
+                  <text class="tapaloop-text" x="59" y="36.8" font-size="7.5">3</text>
+                </svg>
+                <figcaption class="ok-text">✓ Runs of 3 and 1</figcaption>
+              </figure>
+              <figure class="help-fig">
+                <svg viewBox="0 0 112 88" aria-label="Invalid Tapa-Like Loop 1 2 tile with runs of 3 and 1">
+                  <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
+                  <path class="hr-grid" d="M16 14H96M16 34H96M16 54H96M16 74H96M16 14V74M36 14V74M56 14V74M76 14V74M96 14V74"/>
+                  <path class="hr-line-bad" d="M16 14H96V54H76V74H16Z"/>
+                  <rect class="tapaloop-tile bad" x="47.5" y="25.5" width="17" height="17" rx="3"/>
+                  <text class="tapaloop-text bad" x="53" y="31.5" font-size="7.5">1</text>
+                  <text class="tapaloop-text bad" x="59" y="36.8" font-size="7.5">2</text>
+                </svg>
+                <figcaption class="bad-text">✕ Runs of 3 &amp; 1 ≠ 1 2</figcaption>
+              </figure>
+            </div>
+          </div>
         </div>
         <h3>Controls</h3>
         <ul class="help-controls">
@@ -861,6 +915,7 @@
           <li><b>Place ✕ marks:</b> right-click or right-drag (desktop), or long-press / tap twice on a segment (touch).</li>
           <li><b>Shade squares (Inside / Outside):</b> tap or drag across squares to mark <b>Inside</b> (first tap) or <b>Outside</b> (second tap / right-click / long-press).</li>
           <li id="help-ctrl-gray" hidden><b>Label gray clues:</b> tap a gray circle or diamond to mark it white or dark/black (right-click cycles in reverse); labeling is optional.</li>
+          <li id="help-ctrl-cellnotes" hidden><b>Mark dots on/off the loop:</b> tap an empty dot to cycle <b>on-loop</b> (ring) → <b>off-loop</b> (×) → blank; right-click (or long-press on touch) marks <b>off-loop</b> directly.</li>
           <li id="help-ctrl-voids" hidden><b>Shade a hole:</b> tap anywhere inside a Swiss cheese hole to shade the whole hole Inside / Outside.</li>
           <li><b>Need a nudge?</b> Press <b>Hint</b> once to see where to look, or twice for the full deduction — and browse the <a id="help-guide-link" href="docs/how_to_solve.html">solving guide</a>.</li>
           <li><b>Optional assists:</b> turn on <b>Auto-X</b>, <b>Auto-shade</b>, or colored lines anytime in <b>Settings</b> (⚙).</li>

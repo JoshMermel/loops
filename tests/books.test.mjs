@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { compile, parseCsv, isSolved, puzzleHash, WHITE, BLACK } from '../js/logic.js';
+import { compile, parseCsv, isSolved, puzzleHash, WHITE, BLACK, OFF, LOOP } from '../js/logic.js';
+import { supportsCellNotes } from '../js/variants/index.js';
 import { computeHint, checkMarksAgainstSolution } from '../js/hintstep.js';
 import { reconcileAutoGray } from '../js/marks.js';
 import { bookPathsOf, classifyBrowseSections } from '../js/bookpicker.js';
@@ -148,7 +149,7 @@ test('following hints from an empty board solves shipped Beginner and Medium puz
     'hybrid-shingoki-masyu', 'hybrid-shingoki-slither', 'hybrid-shingoki-midloop', 'hybrid-shingoki-castle', 'hybrid-shingoki-corral', 'hybrid-shingoki-simple', 'hybrid-geradeweg-shingoki',
     'hybrid-balance-masyu', 'hybrid-balance-slither', 'hybrid-balance-midloop', 'hybrid-balance-castle', 'hybrid-balance-corral', 'hybrid-balance-simple', 'hybrid-geradeweg-balance', 'hybrid-shingoki-balance',
     'myopia-8x8', 'myopia-ties-8x8',
-    'moonsun-8x8', 'nagareru-8x8', 'slalom-8x8',
+    'moonsun-8x8', 'nagareru-8x8', 'slalom-8x8', 'linesweeper-8x8', 'tapaloop-8x8',
     'masyu-gray', 'masyu-swiss-10x10', 'hybrid-masyu-simple',
   ];
   for (const id of bookIds) {
@@ -168,6 +169,7 @@ test('following hints from an empty board solves shipped Beginner and Medium puz
         autoSG: new Uint8Array(P.shGrays ? P.shGrays.length : 0),
         faces: new Uint8Array(Math.max(0, (P.rows - 1) * (P.cols - 1))),
         autoF: new Uint8Array(Math.max(0, (P.rows - 1) * (P.cols - 1))),
+        cells: new Uint8Array(P.N),
       };
       if (P.hasGivens) {
         for (const gv of P.givens) marks.edges[gv.edge] = gv.v ? 1 : 2;
@@ -196,6 +198,10 @@ test('following hints from an empty board solves shipped Beginner and Medium puz
           if (k >= 0 && marks.grays[k] !== BLACK) { marks.grays[k] = BLACK; marks.autoG[k] = 0; changed = true; }
           const sk = P.shGrayAt ? P.shGrayAt[cell] : -1;
           if (sk >= 0 && marks.shGrays[sk] !== BLACK) { marks.shGrays[sk] = BLACK; marks.autoSG[sk] = 0; changed = true; }
+        }
+        if (supportsCellNotes(P)) {
+          for (const cell of t.cellOn || []) if (marks.cells[cell] !== LOOP) { marks.cells[cell] = LOOP; changed = true; }
+          for (const cell of t.cellOff || []) if (marks.cells[cell] !== OFF) { marks.cells[cell] = OFF; changed = true; }
         }
         reconcileAutoGray(P, marks);
         assert.equal(changed, true);

@@ -67,6 +67,14 @@ import {
   firstUnsatisfiedSlalom, firstUnsatisfiedSlalomOnClose, isSlalomEdge,
   findEasySlalomStep, findMediumSlalomStep, slalomContradiction,
 } from './variants/slalom.js';
+import {
+  firstUnsatisfiedLinesweeper, firstUnsatisfiedLinesweeperOnClose, isLinesweeperEdge,
+  findEasyLinesweeperStep, findMediumLinesweeperStep, linesweeperContradiction,
+} from './variants/linesweeper.js';
+import {
+  firstUnsatisfiedTapaLoop, firstUnsatisfiedTapaLoopOnClose, isTapaLoopEdge,
+  findEasyTapaLoopStep, findMediumTapaLoopStep, tapaLoopContradiction,
+} from './variants/tapaloop.js';
 
 // Explicit per-variant fast path (mirrors js/logic.js propagate()) to avoid virtual dispatch in lookahead.
 export const isFrontierEdge = (P, st, x) => (
@@ -84,6 +92,8 @@ export const isFrontierEdge = (P, st, x) => (
   || isMoonSunEdge(P, x)
   || isNagareruEdge(P, x)
   || isSlalomEdge(P, x)
+  || isLinesweeperEdge(P, x)
+  || isTapaLoopEdge(P, x)
 );
 
 export const MEDIUM_MAX = 28; // Medium ends at 28 (zero lookahead in Beginner/Medium)
@@ -105,6 +115,8 @@ export const MEDIUM_INNER_RULES = new Set([
   'moonsunNeighborMode', 'moonsunBorderFloor', 'moonsunForcedNeighbor', 'moonsunSharedBorderPivot', 'moonsunSymbolUnreachable', 'moonsunRoomSubCycle', 'moonsunInnerAvoidClose',
   'nagareruFlowStep', 'nagareruWindFlow',
   'slalomOrderJoin', 'slalomOrderReach',
+  'lsSkipCascade', 'lsSubsetDiff', 'lsEdgeOverfill', 'lsRingDegree', 'lsOverlapBound',
+  'tapaRingPack', 'tapaSkipCascade', 'tapaRingDegree', 'tapaClueDiff',
 ]);
 
 /** True when an area/topological contradiction is compact & easy for a human to spot (Hard with an atomic/channel hypothetical). */
@@ -626,6 +638,18 @@ export function easyContradiction(P, st, scope = null) {
     if (slc) return slc;
   }
 
+  // 3q. Linesweeper clue count contradiction
+  if (P.hasLinesweeper) {
+    const lsc = linesweeperContradiction(P, st);
+    if (lsc) return lsc;
+  }
+
+  // 3r. Tapa-Like Loop cyclic-run contradiction
+  if (P.hasTapaLoop) {
+    const tlc = tapaLoopContradiction(P, st);
+    if (tlc) return tlc;
+  }
+
   // 4. Early closed loop (or 2 cycles) — skip when no E_ON edge was added in the hypothesis
   if (scope) {
     if (!scope.checkCycle) return null;
@@ -779,6 +803,20 @@ export function easyContradiction(P, st, scope = null) {
       if (badSl >= 0) {
         const slc = slalomContradiction(P, st);
         return slc || { kind: 'earlyClose', slalomGateIdx: badSl };
+      }
+    }
+    if (P.hasLinesweeper) {
+      const badLs = firstUnsatisfiedLinesweeper(P, e);
+      if (badLs >= 0) {
+        const lsc = linesweeperContradiction(P, st);
+        return lsc || { kind: 'earlyClose', linesweeperIdx: badLs };
+      }
+    }
+    if (P.hasTapaLoop) {
+      const badTl = firstUnsatisfiedTapaLoop(P, e);
+      if (badTl >= 0) {
+        const tlc = tapaLoopContradiction(P, st);
+        return tlc || { kind: 'earlyClose', tapaloopIdx: badTl };
       }
     }
   }
@@ -966,6 +1004,14 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
   }
   if (P.hasSlalom) {
     const emitted = findEasySlalomStep(P, st, tryEmit);
+    if (emitted) return emitted;
+  }
+  if (P.hasLinesweeper) {
+    const emitted = findEasyLinesweeperStep(P, st, tryEmit);
+    if (emitted) return emitted;
+  }
+  if (P.hasTapaLoop) {
+    const emitted = findEasyTapaLoopStep(P, st, tryEmit);
     if (emitted) return emitted;
   }
 
@@ -1216,6 +1262,14 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
       const emitted = findMediumSlalomStep(P, st, tryEmit);
       if (emitted) return emitted;
     }
+    if (P.hasLinesweeper) {
+      const emitted = findMediumLinesweeperStep(P, st, tryEmit);
+      if (emitted) return emitted;
+    }
+    if (P.hasTapaLoop) {
+      const emitted = findMediumTapaLoopStep(P, st, tryEmit);
+      if (emitted) return emitted;
+    }
   }
 
   // 8. noEarlyClose (skip when no E_ON / LOOP cell has been added in this hypothesis)
@@ -1273,7 +1327,9 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
     const msRegId = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0) ? -1 : firstUnsatisfiedMoonSunOnClose(P, st, x);
     const nagareruIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || msRegId >= 0) ? -1 : firstUnsatisfiedNagareruOnClose(P, st, x);
     const slalomGateIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || msRegId >= 0 || nagareruIdx >= 0) ? -1 : firstUnsatisfiedSlalomOnClose(P, st, x);
-    if (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || msRegId >= 0 || nagareruIdx >= 0 || slalomGateIdx >= 0) {
+    const linesweeperIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || msRegId >= 0 || nagareruIdx >= 0 || slalomGateIdx >= 0) ? -1 : firstUnsatisfiedLinesweeperOnClose(P, st, x);
+    const tapaloopIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || msRegId >= 0 || nagareruIdx >= 0 || slalomGateIdx >= 0 || linesweeperIdx >= 0) ? -1 : firstUnsatisfiedTapaLoopOnClose(P, st, x);
+    if (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || msRegId >= 0 || nagareruIdx >= 0 || slalomGateIdx >= 0 || linesweeperIdx >= 0 || tapaloopIdx >= 0) {
       const info = slFace >= 0 ? { edge: x, a, b, slitherFace: slFace }
         : midIdx >= 0 ? { edge: x, a, b, midIdx }
         : castleIdx >= 0 ? { edge: x, a, b, castleIdx }
@@ -1288,6 +1344,8 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
         : msRegId >= 0 ? { edge: x, a, b, msRegId }
         : nagareruIdx >= 0 ? { edge: x, a, b, nagareruIdx }
         : slalomGateIdx >= 0 ? { edge: x, a, b, slalomGateIdx }
+        : linesweeperIdx >= 0 ? { edge: x, a, b, linesweeperIdx }
+        : tapaloopIdx >= 0 ? { edge: x, a, b, tapaloopIdx }
         : { edge: x, a, b };
       const step = tryEmit('noEarlyClose', [['e', x, E_OFF]], info);
       if (step) return step;
@@ -1737,6 +1795,18 @@ function candidateEdges(P, st, frontierOnly = false) {
     for (let gi = 0; gi < P.slalomGates.length; gi++) {
       const cells = P.slalomGates[gi].cells;
       for (let i = 0; i < cells.length; i++) near[cells[i]] = 1;
+    }
+  }
+  if (P.hasLinesweeper) {
+    for (let k = 0; k < P.linesweeper.length; k++) {
+      const nbrs = P.linesweeper[k].nbrs;
+      for (let i = 0; i < nbrs.length; i++) near[nbrs[i]] = 1;
+    }
+  }
+  if (P.hasTapaLoop) {
+    for (let k = 0; k < P.tapaloop.length; k++) {
+      const nbrs = P.tapaloop[k].nbrs;
+      for (let i = 0; i < nbrs.length; i++) near[nbrs[i]] = 1;
     }
   }
   const secondary = [];

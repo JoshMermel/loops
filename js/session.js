@@ -1,7 +1,7 @@
 // Pure puzzle session, marks serialization, save/solved tracking, LRU undo history, and live board analysis (no DOM).
 import { puzzleHash, isSolved, decodeSolution } from './logic.js';
 import {
-  numFacesOf, reconcileAutoGray, reconcileAutoMoonSun, applyAutoX, applyAutoShade, impliedAutoMarks, shadeConflicts, facesFromSolvedLoop,
+  numFacesOf, reconcileAutoGray, reconcileAutoMoonSun, reconcileCellNotes, applyAutoX, applyAutoShade, impliedAutoMarks, shadeConflicts, facesFromSolvedLoop,
 } from './marks.js';
 import { clueStates, earlyLoopEdges, trappedFullCells } from './clues.js';
 import { VARIANTS } from './variants/index.js';
@@ -43,6 +43,7 @@ export function emptyMarks(P) {
     autoSG: new Uint8Array(P.shGrays ? P.shGrays.length : 0),
     msMode: new Uint8Array(P.hasMoonSun ? P.moonsunRooms.length : 0),
     autoMS: new Uint8Array(P.hasMoonSun ? P.moonsunRooms.length : 0),
+    cells: new Uint8Array(P.N),
   };
 }
 
@@ -57,6 +58,7 @@ export const cloneMarks = (m) => ({
   autoSG: m.autoSG ? m.autoSG.slice() : new Uint8Array(0),
   msMode: m.msMode ? m.msMode.slice() : new Uint8Array(0),
   autoMS: m.autoMS ? m.autoMS.slice() : new Uint8Array(0),
+  cells: m.cells ? m.cells.slice() : new Uint8Array(0),
 });
 
 export const sameMarks = (a, b) => (
@@ -70,6 +72,7 @@ export const sameMarks = (a, b) => (
   && (a.autoSG ? a.autoSG.every((v, i) => v === (b.autoSG ? b.autoSG[i] : 0)) : !(b.autoSG && b.autoSG.some(Boolean)))
   && (a.msMode ? a.msMode.every((v, i) => v === (b.msMode ? b.msMode[i] : 0)) : !(b.msMode && b.msMode.some(Boolean)))
   && (a.autoMS ? a.autoMS.every((v, i) => v === (b.autoMS ? b.autoMS[i] : 0)) : !(b.autoMS && b.autoMS.some(Boolean)))
+  && (a.cells ? a.cells.every((v, i) => v === (b.cells ? b.cells[i] : 0)) : !(b.cells && b.cells.some(Boolean)))
 );
 
 export const isPristine = (m, P) => (
@@ -78,6 +81,7 @@ export const isPristine = (m, P) => (
   && m.grays.every((v, k) => v === 0 || m.autoG[k])
   && (!m.shGrays || m.shGrays.every((v, k) => v === 0 || (m.autoSG && m.autoSG[k])))
   && (!m.msMode || m.msMode.every((v, k) => v === 0 || (m.autoMS && m.autoMS[k])))
+  && (!m.cells || m.cells.every((v) => v === 0))
 );
 
 export function edgeBetween(P, a, b) {
@@ -155,6 +159,9 @@ export function serializeMarks(canon) {
     payload.ms = Array.from(canon.msMode).join('');
     payload.ams = Array.from(canon.autoMS).join('');
   }
+  if (canon.cells && canon.cells.length && canon.cells.some(Boolean)) {
+    payload.c = Array.from(canon.cells).join('');
+  }
   return JSON.stringify(payload);
 }
 
@@ -192,6 +199,9 @@ export function deserializeMarks(P, s, { autoX = true, autoShade = true } = {}) 
   if (MS && s.ams && s.ams.length === MS) {
     for (let k = 0; k < MS; k++) m.autoMS[k] = +s.ams[k];
   }
+  if (s.c && s.c.length === P.N) {
+    for (let i = 0; i < P.N; i++) m.cells[i] = (P.hasVoids && P.isVoid[i]) ? 0 : +s.c[i];
+  }
   if (P.hasGivens) {
     for (const gv of P.givens) { m.edges[gv.edge] = gv.v ? 1 : 2; m.autoE[gv.edge] = 0; }
   }
@@ -200,6 +210,7 @@ export function deserializeMarks(P, s, { autoX = true, autoShade = true } = {}) 
   }
   reconcileAutoGray(P, m);
   reconcileAutoMoonSun(P, m);
+  reconcileCellNotes(P, m);
   applyAutoX(P, m, autoX, { useShade: autoShade });
   applyAutoShade(P, m, autoShade);
   const solved = (autoX || autoShade) && isSolved(P, m.edges);

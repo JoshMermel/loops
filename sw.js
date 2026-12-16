@@ -1,7 +1,7 @@
 // Opt-in service worker for offline Loops play.
 // Registered only when the user enables "Offline play" in Settings.
 const CACHE_PREFIX = 'loops-';
-const SHELL_VERSION = '92b16dc7dd';
+const SHELL_VERSION = '47e34e69ad';
 const APP_CACHE = `loops-app-${SHELL_VERSION}`;
 const BOOK_CACHE = 'loops-books-v1';
 const NETWORK_TIMEOUT_MS = 4000;
@@ -35,6 +35,7 @@ const APP_SHELL = [
   'js/gen/custom.js',
   'js/gen/detour.js',
   'js/gen/geradeweg.js',
+  'js/gen/linesweeper.js',
   'js/gen/masyu.js',
   'js/gen/midloop.js',
   'js/gen/moonsun.js',
@@ -45,6 +46,7 @@ const APP_SHELL = [
   'js/gen/shingoki.js',
   'js/gen/slalom.js',
   'js/gen/slitherlink.js',
+  'js/gen/tapaloop.js',
   'js/gen/vertex_hybrids.js',
   'js/generator.js',
   'js/genrunner.js',
@@ -92,6 +94,8 @@ const APP_SHELL = [
   'js/variants/moonsun.js',
   'js/variants/nagareru.js',
   'js/variants/slalom.js',
+  'js/variants/linesweeper.js',
+  'js/variants/tapaloop.js',
   'js/variants/slitherlink.js',
 ];
 

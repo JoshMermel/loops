@@ -276,6 +276,14 @@ export const MANIFEST_META = {
           icon: '⛷️',
           blurb: 'Start and end at the circled origin, crossing every dashed gate straight at a right angle in numbered order (1 → 2 → …).',
         },
+        Linesweeper: {
+          icon: '🧭',
+          blurb: 'Avoid numbered tiles; each number counts how many of its up to 8 surrounding dots (orthogonal + diagonal) are visited by the loop.',
+        },
+        'Tapa-Like Loop': {
+          icon: '🧱',
+          blurb: 'Avoid clue tiles; numbers list the lengths of separate contiguous runs of loop-visited dots around each tile’s 8 surrounding neighbors.',
+        },
         Uchisoto: {
           icon: '◐',
           blurb: 'Created by Naoki Inaba — visit every dot in one single loop while keeping every IN room inside the loop and every OUT room outside.',
@@ -1466,6 +1474,62 @@ addMultiTierBook({
   tiers: '4,8,8,4',
   blurb: '24 Slalom puzzles across Beginner through Expert — start at the circled origin and cross every dashed gate straight in numbered order.',
   pools: [{ group: 'labs-slalom', pool: 'slalom_8x8', cols: 8, rows: 8, style: 'slalom', needs: [6, 12, 12, 6], budgetSec: 120, perPuzzleMs: 10000 }],
+});
+
+BOOK_RECIPES.push({
+  id: 'linesweeper-intro',
+  name: 'Linesweeper intro',
+  label: '🌱 Intro (6×6–6×7)',
+  group: 'Labs',
+  sub: 'Linesweeper',
+  glob: 'intro_linesweeper_6x6,intro_linesweeper_6x7',
+  limit: 100,
+  onlyTier: 'Beginner',
+  balanceGroups: true,
+  blurb: 'Small 6×6 and 6×7 Beginner Linesweeper warm-ups, easiest first.',
+});
+POOL_JOBS.push(
+  makePoolJob({ group: 'labs-linesweeper', pool: 'intro_linesweeper_6x6', cols: 6, rows: 6, style: 'linesweeper', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 6000 }),
+  makePoolJob({ group: 'labs-linesweeper', pool: 'intro_linesweeper_6x7', cols: 7, rows: 6, style: 'linesweeper', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 8000 }),
+);
+
+addMultiTierBook({
+  id: 'linesweeper-8x8',
+  name: 'Linesweeper (8×8)',
+  label: '🧭 Linesweeper (8×8)',
+  group: 'Labs',
+  sub: 'Linesweeper',
+  tiers: '4,8,8,4',
+  blurb: '24 Linesweeper puzzles across Beginner through Expert — each number counts how many of its 8 surrounding dots are visited by the loop.',
+  pools: [{ group: 'labs-linesweeper', pool: 'linesweeper_8x8', cols: 8, rows: 8, style: 'linesweeper', needs: [6, 12, 12, 6], budgetSec: 120, perPuzzleMs: 10000 }],
+});
+
+BOOK_RECIPES.push({
+  id: 'tapaloop-intro',
+  name: 'Tapa-Like Loop intro',
+  label: '🌱 Intro (6×6–6×7)',
+  group: 'Labs',
+  sub: 'Tapa-Like Loop',
+  glob: 'intro_tapaloop_6x6,intro_tapaloop_6x7',
+  limit: 100,
+  onlyTier: 'Beginner',
+  balanceGroups: true,
+  blurb: 'Small 6×6 and 6×7 Beginner Tapa-Like Loop warm-ups, easiest first.',
+});
+POOL_JOBS.push(
+  makePoolJob({ group: 'labs-tapaloop', pool: 'intro_tapaloop_6x6', cols: 6, rows: 6, style: 'tapaloop', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 6000 }),
+  makePoolJob({ group: 'labs-tapaloop', pool: 'intro_tapaloop_6x7', cols: 7, rows: 6, style: 'tapaloop', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 8000 }),
+);
+
+addMultiTierBook({
+  id: 'tapaloop-8x8',
+  name: 'Tapa-Like Loop (8×8)',
+  label: '🧱 Tapa-Like Loop (8×8)',
+  group: 'Labs',
+  sub: 'Tapa-Like Loop',
+  tiers: '4,8,8,4',
+  blurb: '24 Tapa-Like Loop puzzles across Beginner through Expert — match the cyclic runs of loop-visited dots around every clue tile.',
+  pools: [{ group: 'labs-tapaloop', pool: 'tapaloop_8x8', cols: 8, rows: 8, style: 'tapaloop', needs: [6, 12, 12, 6], budgetSec: 120, perPuzzleMs: 10000 }],
 });
 
 BOOK_RECIPES.push({

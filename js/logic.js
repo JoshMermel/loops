@@ -58,6 +58,12 @@ import {
 import {
   compileSlalom, propagateSlalom, firstUnsatisfiedSlalomOnClose,
 } from './variants/slalom.js';
+import {
+  compileLinesweeper, propagateLinesweeper, firstUnsatisfiedLinesweeperOnClose,
+} from './variants/linesweeper.js';
+import {
+  compileTapaLoop, propagateTapaLoop, firstUnsatisfiedTapaLoopOnClose,
+} from './variants/tapaloop.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 
 import {
@@ -113,6 +119,8 @@ export function compile(p) {
   const rawCastle = Array.isArray(p.castle) ? p.castle : [];
   const rawNagareru = Array.isArray(p.nagareru) ? p.nagareru : [];
   const rawSlalom = Array.isArray(p.slalom) ? p.slalom : [];
+  const rawLinesweeper = Array.isArray(p.linesweeper) ? p.linesweeper : [];
+  const rawTapaLoop = Array.isArray(p.tapaloop) ? p.tapaloop : [];
   const isVoid = new Uint8Array(N);
   const voids = [];
   for (const v of rawVoids) {
@@ -156,8 +164,28 @@ export function compile(p) {
     isVoid[i] = 1;
     slalomVoidCount++;
   }
-  const hasVoids = voids.length > 0 || castleVoidCount > 0 || nagareruVoidCount > 0 || slalomVoidCount > 0;
-  const activeCount = N - voids.length - castleVoidCount - nagareruVoidCount - slalomVoidCount;
+  let linesweeperVoidCount = 0;
+  for (const ls of rawLinesweeper) {
+    if (!Number.isInteger(ls.r) || !Number.isInteger(ls.c) || ls.r < 0 || ls.c < 0 || ls.r >= rows || ls.c >= cols) {
+      throw new Error(`Linesweeper clue out of bounds at ${ls.r},${ls.c}`);
+    }
+    const i = ls.r * cols + ls.c;
+    if (isVoid[i]) throw new Error(`Linesweeper clue overlaps void or duplicate tile at ${ls.r},${ls.c}`);
+    isVoid[i] = 1;
+    linesweeperVoidCount++;
+  }
+  let tapaloopVoidCount = 0;
+  for (const tl of rawTapaLoop) {
+    if (!Number.isInteger(tl.r) || !Number.isInteger(tl.c) || tl.r < 0 || tl.c < 0 || tl.r >= rows || tl.c >= cols) {
+      throw new Error(`Tapa-Like Loop clue out of bounds at ${tl.r},${tl.c}`);
+    }
+    const i = tl.r * cols + tl.c;
+    if (isVoid[i]) throw new Error(`Tapa-Like Loop clue overlaps void or duplicate tile at ${tl.r},${tl.c}`);
+    isVoid[i] = 1;
+    tapaloopVoidCount++;
+  }
+  const hasVoids = voids.length > 0 || castleVoidCount > 0 || nagareruVoidCount > 0 || slalomVoidCount > 0 || linesweeperVoidCount > 0 || tapaloopVoidCount > 0;
+  const activeCount = N - voids.length - castleVoidCount - nagareruVoidCount - slalomVoidCount - linesweeperVoidCount - tapaloopVoidCount;
   let activeLight = 0, activeDark = 0;
   for (let i = 0; i < N; i++) {
     if (isVoid[i]) continue;
@@ -336,6 +364,8 @@ export function compile(p) {
   compileMoonSun(compiled, p);
   compileNagareru(compiled, p);
   compileSlalom(compiled, p);
+  compileLinesweeper(compiled, p);
+  compileTapaLoop(compiled, p);
   if (compiled.hasMyopia) {
     let e1 = null;
     for (let k = 0; k < compiled.myopia.length; k++) {
@@ -803,6 +833,10 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
   if (hasNagareru && P.nagareruImpossible) return false;
   const hasSlalom = Boolean(P.hasSlalom);
   if (hasSlalom && P.slalomImpossible) return false;
+  const hasLinesweeper = Boolean(P.hasLinesweeper);
+  if (hasLinesweeper && P.lsImpossible) return false;
+  const hasTapaLoop = Boolean(P.hasTapaLoop);
+  if (hasTapaLoop && P.tlImpossible) return false;
   const dtByReg = P.detourIdxByReg;
   const dtLen = hasDetour ? P.detour.length : 0;
   if (hasDetour) ensureDtScratch(dtLen);
@@ -1027,7 +1061,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
     if (hasDetour) for (let di = 0; di < dtLen; di++) pushDt(di);
   }
 
-  let lastSlChanges = -1, lastMlChanges = -1, lastKrChanges = -1, lastIoChanges = -1, lastCwParityChanges = -1, lastMsChanges = -1, lastNgChanges = -1, lastSlmChanges = -1;
+  let lastSlChanges = -1, lastMlChanges = -1, lastKrChanges = -1, lastIoChanges = -1, lastCwParityChanges = -1, lastMsChanges = -1, lastNgChanges = -1, lastSlmChanges = -1, lastLsChanges = -1, lastTlChanges = -1;
   while (ok) {
     // Inner local fixed-point worklist (Steps 1-4): only revisits cells/clues/faces/midloop/castle/corral/myopia/geradeweg/shingoki clues whose neighborhood changed.
     while (ok && (cHead !== cTail || kHead !== kTail || fHead !== fTail || mHead !== mTail || cwHead !== cwTail || krHead !== krTail || myoHead !== myoTail || gwHead !== gwTail || shHead !== shTail || blHead !== blTail || rvHead !== rvTail || dtHead !== dtTail)) {
@@ -1346,6 +1380,18 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       if (!propagateSlalom(P, st, setEdgeOk, setCellOk)) { ok = false; break; }
       if (changes > beforeSlm) continue;
     }
+    if (hasLinesweeper && !st.cycle && changes !== lastLsChanges) {
+      lastLsChanges = changes;
+      const beforeLs = changes;
+      if (!propagateLinesweeper(P, st, setEdgeOk, setCellOk)) { ok = false; break; }
+      if (changes > beforeLs) continue;
+    }
+    if (hasTapaLoop && !st.cycle && changes !== lastTlChanges) {
+      lastTlChanges = changes;
+      const beforeTl = changes;
+      if (!propagateTapaLoop(P, st, setEdgeOk, setCellOk)) { ok = false; break; }
+      if (changes > beforeTl) continue;
+    }
     if (!needLoopCheck) break;
     needLoopCheck = false;
 
@@ -1407,6 +1453,8 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
                 if (!forbid && hasMoonSun) forbid = firstUnsatisfiedMoonSunOnClose(P, st, ex) >= 0;
                 if (!forbid && hasNagareru) forbid = firstUnsatisfiedNagareruOnClose(P, st, ex) >= 0;
                 if (!forbid && hasSlalom) forbid = firstUnsatisfiedSlalomOnClose(P, st, ex) >= 0;
+                if (!forbid && hasLinesweeper) forbid = firstUnsatisfiedLinesweeperOnClose(P, st, ex) >= 0;
+                if (!forbid && hasTapaLoop) forbid = firstUnsatisfiedTapaLoopOnClose(P, st, ex) >= 0;
                 if (forbid) setEdge(ex, E_OFF);
               }
               break;
@@ -1450,7 +1498,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       for (let i = 0; i < N; i++) {
         if (cell[i] === UNKNOWN) setCell(i, OFF);
       }
-      if (hasSlither || hasMidloop || hasCastle || hasCorral || hasInout || hasMyopia || hasGeradeweg || hasShingoki || hasBalance || hasRegionVisits || hasDetour || hasMoonSun || hasNagareru || hasSlalom) {
+      if (hasSlither || hasMidloop || hasCastle || hasCorral || hasInout || hasMyopia || hasGeradeweg || hasShingoki || hasBalance || hasRegionVisits || hasDetour || hasMoonSun || hasNagareru || hasSlalom || hasLinesweeper || hasTapaLoop) {
         for (let x = 0; x < P.numEdges; x++) {
           if (edgeA[x] >= 0 && e[x] === E_UNKNOWN) setEdge(x, E_OFF);
         }

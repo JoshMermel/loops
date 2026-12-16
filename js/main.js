@@ -2,7 +2,7 @@
 import {
   compile, parseCsv, toCsv, isSolved, puzzleHash, WHITE, BLACK,
 } from './logic.js';
-import { VARIANTS_CANONICAL } from './variants/index.js';
+import { VARIANTS_CANONICAL, isOpenNoteCell } from './variants/index.js';
 import { TIER_INFO, beyondHints } from './rating.js';
 import { computeHint, advanceHint, checkMarksAgainstSolution, formatCheckResult } from './hintstep.js';
 import { makeHintRunner } from './hintrunner.js';
@@ -11,7 +11,8 @@ import { runGenTask } from './genworker.js';
 import { wireBuilderUI } from './builder_ui.js';
 import {
   cycleEdgeMark, toggleEdgeCross, cycleFaceMark, cycleFaceMarkReverse, setFaceGroup,
-  cycleGrayLabel, cycleGrayLabelReverse, reconcileAutoGray, reconcileAutoMoonSun,
+  cycleGrayLabel, cycleGrayLabelReverse, cycleCellNote, toggleCellOff,
+  reconcileAutoGray, reconcileAutoMoonSun, reconcileCellNotes,
   reconcileAutoX, reconcileAutoShade, applyAutoShade,
 } from './marks.js';
 import { buildHelpModel } from './helptext.js';
@@ -141,6 +142,7 @@ const autoGrace = makeAutoGrace({ delayMs: AUTO_GRACE_MS });
 const reconcileAuto = (P, m) => {
   reconcileAutoGray(P, m);
   reconcileAutoMoonSun(P, m);
+  reconcileCellNotes(P, m);
   const preShade = reconcileAutoX(P, m, settings.autoX, { useShade: settings.autoShade });
   reconcileAutoShade(P, m, settings.autoShade, preShade);
 };
@@ -208,27 +210,38 @@ function cycleGray(cell, reverse = false) {
     return;
   }
   const mk = P.hasMoonSun && P.moonsunAtCell ? P.moonsunAtCell[cell] : -1;
-  if (mk < 0 || !m.msMode) return;
-  const ms = P.moonsun[mk];
-  const rid = ms.regId;
-  const rm = P.moonsunRooms[rid];
-  if (!rm) return;
-  if (m.msMode[rid] && m.autoMS && m.autoMS[rid]) return;
-  const symMode = ms.t === 'S' ? 2 : 1;
-  if (rm.fixedMode !== 0) {
-    // In a single-type room, left-tap toggles the circle note on its symbol(s); right-click is a no-op
-    if (reverse) return;
-    m.msMode[rid] = m.msMode[rid] === symMode ? 0 : symMode;
+  if (mk >= 0 && m.msMode) {
+    const ms = P.moonsun[mk];
+    const rid = ms.regId;
+    const rm = P.moonsunRooms[rid];
+    if (!rm) return;
+    if (m.msMode[rid] && m.autoMS && m.autoMS[rid]) return;
+    const symMode = ms.t === 'S' ? 2 : 1;
+    if (rm.fixedMode !== 0) {
+      // In a single-type room, left-tap toggles the circle note on its symbol(s); right-click is a no-op
+      if (reverse) return;
+      m.msMode[rid] = m.msMode[rid] === symMode ? 0 : symMode;
+      if (m.autoMS) m.autoMS[rid] = 0;
+      autoGrace.cancel();
+      reconcileAuto(P, m);
+      refresh();
+      return;
+    }
+    // Left-tap picks this symbol for the room; right-click crosses out this symbol (picks the opposite)
+    const want = reverse ? (3 - symMode) : symMode;
+    m.msMode[rid] = m.msMode[rid] === want ? 0 : want;
     if (m.autoMS) m.autoMS[rid] = 0;
     autoGrace.cancel();
     reconcileAuto(P, m);
     refresh();
     return;
   }
-  // Left-tap picks this symbol for the room; right-click crosses out this symbol (picks the opposite)
-  const want = reverse ? (3 - symMode) : symMode;
-  m.msMode[rid] = m.msMode[rid] === want ? 0 : want;
-  if (m.autoMS) m.autoMS[rid] = 0;
+  if (!isOpenNoteCell(P, cell) || !m.cells || m.cells.length !== P.N) return;
+  for (let d = 0; d < 4; d++) {
+    const x = P.ed[cell * 4 + d];
+    if (x >= 0 && m.edges[x] === 1) return;
+  }
+  m.cells[cell] = reverse ? toggleCellOff(m.cells[cell]) : cycleCellNote(m.cells[cell]);
   autoGrace.cancel();
   reconcileAuto(P, m);
   refresh();

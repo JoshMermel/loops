@@ -1,13 +1,13 @@
 // Turns a step of the human-style solver (js/rating.js) into something the Hint button can show:
 // a clear English sentence, the cells to look at (by role), and the ghost marks to draw on the board.
 import {
-  WHITE, BLACK, GRAY, E_ON, E_OFF, FACE_IN, FACE_OUT,
+  WHITE, BLACK, GRAY, OFF, LOOP, E_ON, E_OFF, FACE_IN, FACE_OUT,
   colName, edgeCells,
 } from './logic.js';
 import { ruleLabel, oddOpenEnds, checkerImbalance, chokepointCheck } from './rating.js';
 import { replayImagine } from './imagine.js';
 import { faceCoords } from './faceparity.js';
-import { VARIANTS_CANONICAL } from './variants/index.js';
+import { VARIANTS_CANONICAL, supportsCellNotes } from './variants/index.js';
 import { explainHybridStep, describeHybridChainStep } from './variants/hybrids.js';
 
 export const BADGE_CHARS = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩', '⑪', '⑫'];
@@ -87,6 +87,8 @@ function makeAnnotator(P) {
         || (P.hasMoonSun && P.moonsunAtCell[u] >= 0)
         || (P.hasNagareru && P.nagareruAtCell[u] >= 0)
         || (P.hasSlalom && (u === P.slalomOriginCell || P.slalomBlockAt[u] >= 0))
+        || (P.hasLinesweeper && P.lsAtCell[u] >= 0)
+        || (P.hasTapaLoop && P.tlAtCell[u] >= 0)
         || (P.hasMidloop && P.midloopAtCell[u] >= 0)
         || (P.hasGeradeweg && P.geradeAtCell[u] >= 0)
         || (P.hasShingoki && P.shingokiAtCell[u] >= 0)
@@ -185,11 +187,11 @@ export const ROLES = {
   path: 'the ends of a path',
 };
 
-/** Extract deduplicated ghost targets from a firing's `sets` (segments, crosses, gray-circle labels, and face shading). */
+/** Extract deduplicated ghost targets from a firing's `sets` (segments, crosses, gray-circle labels, face shading, and cell notes). */
 export function targetsOf(sets) {
-  const segOn = [], segOff = [], grayWhite = [], grayBlack = [], faceIn = [], faceOut = [];
+  const segOn = [], segOff = [], grayWhite = [], grayBlack = [], faceIn = [], faceOut = [], cellOn = [], cellOff = [];
   const seenOn = new Set(), seenOff = new Set(), seenGW = new Set(), seenGB = new Set();
-  const seenFI = new Set(), seenFO = new Set();
+  const seenFI = new Set(), seenFO = new Set(), seenCO = new Set(), seenCX = new Set();
   for (const [kind, idx, v] of sets) {
     if (kind === 'e') {
       if (v === E_ON && !seenOn.has(idx)) { seenOn.add(idx); segOn.push(idx); }
@@ -200,20 +202,34 @@ export function targetsOf(sets) {
     } else if (kind === 'f') {
       if (v === FACE_IN && !seenFI.has(idx)) { seenFI.add(idx); faceIn.push(idx); }
       else if (v === FACE_OUT && !seenFO.has(idx)) { seenFO.add(idx); faceOut.push(idx); }
+    } else if (kind === 'c') {
+      if (v === LOOP && !seenCO.has(idx)) { seenCO.add(idx); cellOn.push(idx); }
+      else if (v === OFF && !seenCX.has(idx)) { seenCX.add(idx); cellOff.push(idx); }
     }
   }
-  return { segOn, segOff, grayWhite, grayBlack, faceIn, faceOut };
+  return { segOn, segOff, grayWhite, grayBlack, faceIn, faceOut, cellOn, cellOff };
 }
 
 /** Short human description of the ghost marks to place. */
 export function describeMarks(P, targets) {
   const parts = [];
+  const cellNotes = supportsCellNotes(P);
   if (targets.grayWhite && targets.grayWhite.length) {
     parts.push(`label ${joinList(targets.grayWhite.map((i) => cellName(P, i)))} white`);
   }
   if (targets.grayBlack && targets.grayBlack.length) {
     const allSh = P.hasGrayShingoki && P.shGrayAt && targets.grayBlack.every((i) => P.shGrayAt[i] >= 0);
     parts.push(`label ${joinList(targets.grayBlack.map((i) => cellName(P, i)))} ${allSh ? 'dark' : 'black'}`);
+  }
+  if (cellNotes && targets.cellOn && targets.cellOn.length) {
+    parts.push(targets.cellOn.length <= 3
+      ? `mark ${joinList(targets.cellOn.map((i) => cellName(P, i)))} on-loop`
+      : `mark ${plural(targets.cellOn.length, 'dot')} on-loop`);
+  }
+  if (cellNotes && targets.cellOff && targets.cellOff.length) {
+    parts.push(targets.cellOff.length <= 3
+      ? `mark ${joinList(targets.cellOff.map((i) => cellName(P, i)))} off-loop`
+      : `mark ${plural(targets.cellOff.length, 'dot')} off-loop`);
   }
   if (targets.faceIn && targets.faceIn.length) {
     parts.push(targets.faceIn.length <= 3
@@ -230,7 +246,7 @@ export function describeMarks(P, targets) {
       ? `draw ${joinList(targets.segOn.map((x) => edgeName(P, x)))}`
       : `draw ${plural(targets.segOn.length, 'segment')}`);
   }
-  if (targets.segOff.length) {
+  if (targets.segOff.length && !(cellNotes && targets.cellOff && targets.cellOff.length && !targets.segOn.length)) {
     parts.push(targets.segOff.length <= 3
       ? `cross out ${joinList(targets.segOff.map((x) => edgeName(P, x)))}`
       : `cross out ${plural(targets.segOff.length, 'edge')}`);

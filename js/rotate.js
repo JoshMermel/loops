@@ -111,6 +111,7 @@ export function rotateMarksCW(baseP, rotP, m) {
     autoSG: m.autoSG ? m.autoSG.slice() : new Uint8Array(sgLen),
     msMode: new Uint8Array(msLen),
     autoMS: new Uint8Array(msLen),
+    cells: new Uint8Array(rotP.N),
   };
   for (let x = 0; x < baseP.numEdges; x++) {
     const x2 = mapEdgeCW(baseP, x);
@@ -139,6 +140,14 @@ export function rotateMarksCW(baseP, rotP, m) {
       }
     }
   }
+  if (m.cells && m.cells.length === baseP.N) {
+    const R = baseP.rows, C = baseP.cols;
+    for (let r = 0; r < R; r++) {
+      for (let c = 0; c < C; c++) {
+        out.cells[c * R + (R - 1 - r)] = m.cells[r * C + c];
+      }
+    }
+  }
   return out;
 }
 
@@ -158,6 +167,7 @@ export function unrotateMarksCW(baseP, rotP, m) {
     autoSG: m.autoSG ? m.autoSG.slice() : new Uint8Array(sgLen),
     msMode: new Uint8Array(msLen),
     autoMS: new Uint8Array(msLen),
+    cells: new Uint8Array(baseP.N),
   };
   for (let x = 0; x < baseP.numEdges; x++) {
     const x2 = mapEdgeCW(baseP, x);
@@ -183,6 +193,14 @@ export function unrotateMarksCW(baseP, rotP, m) {
       if (rid2 >= 0 && rid2 < m.msMode.length) {
         out.msMode[rid] = m.msMode[rid2];
         out.autoMS[rid] = m.autoMS ? m.autoMS[rid2] : 0;
+      }
+    }
+  }
+  if (m.cells && m.cells.length === rotP.N) {
+    const R = baseP.rows, C = baseP.cols;
+    for (let r = 0; r < R; r++) {
+      for (let c = 0; c < C; c++) {
+        out.cells[r * C + c] = m.cells[c * R + (R - 1 - r)];
       }
     }
   }

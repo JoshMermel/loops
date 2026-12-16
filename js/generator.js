@@ -27,6 +27,8 @@ import { DETOUR_STYLES, generateDetourPuzzle } from './gen/detour.js';
 import { MOONSUN_STYLES, generateMoonSunPuzzle } from './gen/moonsun.js';
 import { NAGARERU_STYLES, generateNagareruPuzzle } from './gen/nagareru.js';
 import { SLALOM_STYLES, generateSlalomPuzzle } from './gen/slalom.js';
+import { LINESWEEPER_STYLES, generateLinesweeperPuzzle } from './gen/linesweeper.js';
+import { TAPALOOP_STYLES, generateTapaLoopPuzzle } from './gen/tapaloop.js';
 import { VERTEX_HYBRID_STYLES, generateVertexHybridPuzzle } from './gen/vertex_hybrids.js';
 
 export {
@@ -55,6 +57,8 @@ const STYLE_DISPATCH = [
   { styles: MOONSUN_STYLES, run: generateMoonSunPuzzle },
   { styles: NAGARERU_STYLES, run: generateNagareruPuzzle },
   { styles: SLALOM_STYLES, run: generateSlalomPuzzle },
+  { styles: LINESWEEPER_STYLES, run: generateLinesweeperPuzzle },
+  { styles: TAPALOOP_STYLES, run: generateTapaLoopPuzzle },
   { styles: VERTEX_HYBRID_STYLES, run: generateVertexHybridPuzzle },
 ];
 

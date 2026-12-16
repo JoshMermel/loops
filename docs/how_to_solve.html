@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>How to Solve — Loop Puzzles</title>
-  <meta name="description" content="Every solving technique the Hint button knows across Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Uchisoto (Inside / Outside), Myopia, Geradeweg, Shingoki, Balance Loop, Entry-Exit &amp; Double Back, Detour, Moon or Sun, Nagareru, Slalom, Simple Loop, and Hybrids, with interactive examples.">
+  <meta name="description" content="Every solving technique the Hint button knows across Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Uchisoto (Inside / Outside), Myopia, Geradeweg, Shingoki, Balance Loop, Entry-Exit &amp; Double Back, Detour, Moon or Sun, Nagareru, Slalom, Linesweeper, Tapa-Like Loop, Simple Loop, and Hybrids, with interactive examples.">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <script>
     (function () {
@@ -107,7 +107,7 @@
   <main>
     <a class="back" href="../index.html">← Back to Puzzles</a>
     <h1>How to Solve — Loop Puzzles</h1>
-    <p class="lead">Every solving technique the Hint button knows across <b>Masyu</b>, <b>Slitherlink</b>, <b>Mid-loop</b>, <b>Castle Wall</b>, <b>Corral</b>, <b>Uchisoto (Inside / Outside)</b>, <b>Myopia</b>, <b>Geradeweg</b>, <b>Shingoki</b>, <b>Balance Loop</b>, <b>Entry-Exit &amp; Double Back</b>, <b>Detour</b>, <b>Moon or Sun</b>, <b>Nagareru</b>, <b>Slalom</b>, <b>Simple Loop</b>, and <b>Hybrids</b>. Pick a tab below or click any diagram to open that puzzle in the app.</p>
+    <p class="lead">Every solving technique the Hint button knows across <b>Masyu</b>, <b>Slitherlink</b>, <b>Mid-loop</b>, <b>Castle Wall</b>, <b>Corral</b>, <b>Uchisoto (Inside / Outside)</b>, <b>Myopia</b>, <b>Geradeweg</b>, <b>Shingoki</b>, <b>Balance Loop</b>, <b>Entry-Exit &amp; Double Back</b>, <b>Detour</b>, <b>Moon or Sun</b>, <b>Nagareru</b>, <b>Slalom</b>, <b>Linesweeper</b>, <b>Tapa-Like Loop</b>, <b>Simple Loop</b>, and <b>Hybrids</b>. Pick a tab below or click any diagram to open that puzzle in the app.</p>
     <nav class="tabs-bar" role="tablist" aria-label="Solving guide sections">
       <a role="tab" href="#rules" data-tab="rules">Overview</a>
       <a role="tab" href="#loop-fundamentals" data-tab="loop-fundamentals">🧭 Loop fundamentals</a>
@@ -126,6 +126,8 @@
       <a role="tab" href="#variant-moonsun" data-tab="variant-moonsun">🌗 Moon or Sun</a>
       <a role="tab" href="#variant-nagareru" data-tab="variant-nagareru">💨 Nagareru</a>
       <a role="tab" href="#variant-slalom" data-tab="variant-slalom">⛷️ Slalom</a>
+      <a role="tab" href="#variant-linesweeper" data-tab="variant-linesweeper">🧭 Linesweeper</a>
+      <a role="tab" href="#variant-tapaloop" data-tab="variant-tapaloop">🧱 Tapa-Like Loop</a>
       <a role="tab" href="#variant-full" data-tab="variant-full">🔁 Simple Loop</a>
       <a role="tab" href="#variant-rules" data-tab="variant-rules">🧀 Modifiers &amp; Hybrids</a>
       <a role="tab" class="tab-all" href="#all" data-tab="all">Show all</a>
@@ -151,6 +153,8 @@
         <a class="family-card" href="#variant-moonsun"><div class="family-card-head"><b>🌗 Moon or Sun</b><span class="card-count">16 rules</span></div><span class="card-desc">Thick borders divide the grid into rooms containing Moons and Suns. The single closed loop must enter and exit every room exactly once, visiting all Moons (and no Suns) or all Suns (and no Moons) inside each room, and strictly alternating Moon rooms and Sun rooms along the loop.</span></a>
         <a class="family-card" href="#variant-nagareru"><div class="family-card-head"><b>💨 Nagareru</b><span class="card-count">5 rules</span></div><span class="card-desc">The single closed loop flows in one direction around the board. Blue route arrows sit on open intersections and must be passed straight through in their direction (never turn on a blue arrow).</span></a>
         <a class="family-card" href="#variant-slalom"><div class="family-card-head"><b>⛷️ Slalom</b><span class="card-count">5 rules</span></div><span class="card-desc">Draw one single closed loop starting and ending at the circled origin (whose number gives the total gate count G), avoiding all black blocks.</span></a>
+        <a class="family-card" href="#variant-linesweeper"><div class="family-card-head"><b>🧭 Linesweeper</b><span class="card-count">9 rules</span></div><span class="card-desc">Draw one single closed loop avoiding all numbered tiles. Each number (0–8) tells how many of its up to 8 surrounding neighbors (orthogonally and diagonally adjacent open dots) are visited by the loop.</span></a>
+        <a class="family-card" href="#variant-tapaloop"><div class="family-card-head"><b>🧱 Tapa-Like Loop</b><span class="card-count">9 rules</span></div><span class="card-desc">Draw one single closed loop avoiding all clue tiles. Each tile lists the lengths of the separate contiguous runs of loop-visited dots around its up to 8 surrounding neighbors (in cyclic order; off-board and blocked tiles separate runs). No 2×2 rule applies.</span></a>
         <a class="family-card" href="#variant-full"><div class="family-card-head"><b>🔁 Simple Loop</b><span class="card-count">2 rules</span></div><span class="card-desc">The loop must visit every active intersection dot on the grid (none may be left empty). Dark pre-filled segments and bold ✕ walls are permanent givens.</span></a>
         <a class="family-card" href="#variant-gray"><div class="family-card-head"><b>🔘 Gray circles</b></div><span class="card-desc">Masyu circles whose color (white or black) is hidden — deduce which each one is as you solve.</span></a>
         <a class="family-card" href="#variant-swiss"><div class="family-card-head"><b>🧀 Swiss cheese &amp; Hybrids</b><span class="card-count">11 rules</span></div><span class="card-desc">Cutout holes (each entirely Inside or Outside) and two-ruleset hybrids that genuinely require both.</span></a>
@@ -1621,6 +1625,144 @@
       <h3><code>slalomOrderReach</code></h3>
       <div class="rule-meta">Medium, cost 14</div>
       <p>An open strand tip cannot take an exit that is sealed off from every gate (or origin) it is allowed to visit next in sequence.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    </section>
+
+    <section class="tab-panel" data-panel="variant-linesweeper">
+      <h2 id="variant-linesweeper">🧭 Linesweeper</h2>
+      <p>Draw one single closed loop avoiding all <b>numbered tiles</b>. Each number (<code>0–8</code>) tells how many of its up to <b>8 surrounding neighbors</b> (orthogonally and diagonally adjacent open dots) are visited by the loop. Tap empty dots to mark them <b>on-loop</b> (ring) or <b>off-loop</b> (<code>×</code>) while solving.</p>
+
+    <section class="rule-card" id="lsZero">
+      <h3><code>lsZero</code></h3>
+      <div class="rule-meta">Beginner, cost 1</div>
+      <p>0-clue clear.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="lsFull">
+      <h3><code>lsFull</code></h3>
+      <div class="rule-meta">Beginner, cost 2</div>
+      <p>Satisfied clue.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="lsNeedAll">
+      <h3><code>lsNeedAll</code></h3>
+      <div class="rule-meta">Beginner, cost 2</div>
+      <p>Forced neighbors.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="lsSharedEdge">
+      <h3><code>lsSharedEdge</code></h3>
+      <div class="rule-meta">Beginner, cost 4</div>
+      <p>No double neighbor.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="lsSkipCascade">
+      <h3><code>lsSkipCascade</code></h3>
+      <div class="rule-meta">Medium, cost 8</div>
+      <p>Ring trap limit.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="lsSubsetDiff">
+      <h3><code>lsSubsetDiff</code></h3>
+      <div class="rule-meta">Medium, cost 9</div>
+      <p>Clue difference.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="lsEdgeOverfill">
+      <h3><code>lsEdgeOverfill</code></h3>
+      <div class="rule-meta">Medium, cost 10</div>
+      <p>Forced overfill.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="lsRingDegree">
+      <h3><code>lsRingDegree</code></h3>
+      <div class="rule-meta">Medium, cost 11</div>
+      <p>Ring degree limit.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="lsOverlapBound">
+      <h3><code>lsOverlapBound</code></h3>
+      <div class="rule-meta">Medium, cost 12</div>
+      <p>Clue overlap.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    </section>
+
+    <section class="tab-panel" data-panel="variant-tapaloop">
+      <h2 id="variant-tapaloop">🧱 Tapa-Like Loop</h2>
+      <p>Draw one single closed loop avoiding all <b>clue tiles</b>. Each tile lists the lengths of the separate contiguous runs of <b>loop-visited dots</b> around its up to <b>8 surrounding neighbors</b> (in cyclic order; off-board and blocked tiles separate runs). No 2×2 rule applies. Tap empty dots to mark them <b>on-loop</b> (ring) or <b>off-loop</b> (<code>×</code>) while solving.</p>
+
+    <section class="rule-card" id="tapaZero">
+      <h3><code>tapaZero</code></h3>
+      <div class="rule-meta">Beginner, cost 1</div>
+      <p>0-clue clear.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="tapaFull">
+      <h3><code>tapaFull</code></h3>
+      <div class="rule-meta">Beginner, cost 2</div>
+      <p>Satisfied Tapa clue.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="tapaNeedAll">
+      <h3><code>tapaNeedAll</code></h3>
+      <div class="rule-meta">Beginner, cost 2</div>
+      <p>Forced Tapa neighbors.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="tapaRunSep">
+      <h3><code>tapaRunSep</code></h3>
+      <div class="rule-meta">Beginner, cost 3</div>
+      <p>Run cap separation.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="tapaNoPairEdge">
+      <h3><code>tapaNoPairEdge</code></h3>
+      <div class="rule-meta">Beginner, cost 4</div>
+      <p>Incompatible ring pair.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="tapaRingPack">
+      <h3><code>tapaRingPack</code></h3>
+      <div class="rule-meta">Medium, cost 7</div>
+      <p>Ring run packing.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="tapaSkipCascade">
+      <h3><code>tapaSkipCascade</code></h3>
+      <div class="rule-meta">Medium, cost 9</div>
+      <p>Ring trap limit.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="tapaRingDegree">
+      <h3><code>tapaRingDegree</code></h3>
+      <div class="rule-meta">Medium, cost 10</div>
+      <p>Ring degree break.</p>
+      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
+    </section>
+
+    <section class="rule-card" id="tapaClueDiff">
+      <h3><code>tapaClueDiff</code></h3>
+      <div class="rule-meta">Medium, cost 12</div>
+      <p>Tapa clue difference.</p>
       <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>
     </section>
 

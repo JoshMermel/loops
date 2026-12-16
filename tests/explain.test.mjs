@@ -204,8 +204,9 @@ test('imagine explanation describes the chain of consequences, not just the verd
     ['e', 0, E_ON], ['e', 0, E_ON], ['e', 1, E_OFF], ['e', 1, E_OFF],
     ['g', 5, 1], ['g', 5, 1], ['g', 10, 2],
     ['f', 2, 1], ['f', 3, 2],
+    ['c', 4, 2], ['c', 4, 2], ['c', 6, 1],
   ]), {
-    segOn: [0], segOff: [1], grayWhite: [5], grayBlack: [10], faceIn: [2], faceOut: [3],
+    segOn: [0], segOff: [1], grayWhite: [5], grayBlack: [10], faceIn: [2], faceOut: [3], cellOn: [4], cellOff: [6],
   });
   const txt = describeMarks(P0, { segOn: [0], segOff: [1], grayWhite: [5], grayBlack: [10], faceIn: [2], faceOut: [3] });
   assert.ok(txt.includes('draw '));

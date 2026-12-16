@@ -1,6 +1,6 @@
 // Pure UI text & visibility helpers for the Help modal and Hint legend (no DOM).
 // Driven by the central variant registry in `js/variants/index.js`.
-import { VARIANTS, activeVariants } from './variants/index.js';
+import { VARIANTS, activeVariants, supportsCellNotes } from './variants/index.js';
 import { hasPlainVoids as hasPlainVoidsOf } from './constants.js';
 
 function joinClauses(clauses) {
@@ -21,7 +21,7 @@ export function buildHelpModel(P) {
   const isFull = Boolean(P && P.fullBoard);
   const hasGivens = Boolean(P && P.hasGivens);
   const hasPlainVoids = hasPlainVoidsOf(P);
-  const hasBlocked = Boolean((P && (P.hasCastle || P.hasNagareru || P.hasSlalom)) || hasPlainVoids);
+  const hasBlocked = Boolean((P && (P.hasCastle || P.hasNagareru || P.hasSlalom || P.hasLinesweeper || P.hasTapaLoop)) || hasPlainVoids);
 
   // Compose one intro sentence from the active non-family modifiers and variant clauses
   const clauses = [];
@@ -117,6 +117,7 @@ export function buildHelpModel(P) {
 
   const controls = {
     'help-ctrl-gray': hasGray || Boolean(P && P.hasGrayShingoki),
+    'help-ctrl-cellnotes': supportsCellNotes(P),
     'help-ctrl-voids': hasPlainVoids,
   };
 

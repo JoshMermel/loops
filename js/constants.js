@@ -17,6 +17,8 @@ export function isPlainVoidCell(P, u) {
     && !(P.hasCastle && P.castleAtCell[u] >= 0)
     && !(P.hasNagareru && P.nagareruWindAt[u] >= 0)
     && !(P.hasSlalom && P.slalomBlockAt[u] >= 0)
+    && !(P.hasLinesweeper && P.lsAtCell[u] >= 0)
+    && !(P.hasTapaLoop && P.tlAtCell[u] >= 0)
     && !(P.hasInout && P.inoutVoidMask[u]),
   );
 }

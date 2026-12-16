@@ -2165,6 +2165,194 @@ An open strand tip cannot take an exit that is sealed off from every gate (or or
 
 ---
 
+## Linesweeper
+
+Draw one single closed loop avoiding all **numbered tiles**. Each number (`0–8`) tells how many of its up to **8 surrounding neighbors** (orthogonally and diagonally adjacent open dots) are visited by the loop. Tap empty dots to mark them **on-loop** (ring) or **off-loop** (`×`) while solving.
+
+### lsZero
+
+*Beginner, cost 1*
+
+0-clue clear.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### lsFull
+
+*Beginner, cost 2*
+
+Satisfied clue.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### lsNeedAll
+
+*Beginner, cost 2*
+
+Forced neighbors.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### lsSharedEdge
+
+*Beginner, cost 4*
+
+No double neighbor.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### lsSkipCascade
+
+*Medium, cost 8*
+
+Ring trap limit.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### lsSubsetDiff
+
+*Medium, cost 9*
+
+Clue difference.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### lsEdgeOverfill
+
+*Medium, cost 10*
+
+Forced overfill.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### lsRingDegree
+
+*Medium, cost 11*
+
+Ring degree limit.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### lsOverlapBound
+
+*Medium, cost 12*
+
+Clue overlap.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+## Tapa-Like Loop
+
+Draw one single closed loop avoiding all **clue tiles**. Each tile lists the lengths of the separate contiguous runs of **loop-visited dots** around its up to **8 surrounding neighbors** (in cyclic order; off-board and blocked tiles separate runs). No 2×2 rule applies. Tap empty dots to mark them **on-loop** (ring) or **off-loop** (`×`) while solving.
+
+### tapaZero
+
+*Beginner, cost 1*
+
+0-clue clear.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### tapaFull
+
+*Beginner, cost 2*
+
+Satisfied Tapa clue.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### tapaNeedAll
+
+*Beginner, cost 2*
+
+Forced Tapa neighbors.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### tapaRunSep
+
+*Beginner, cost 3*
+
+Run cap separation.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### tapaNoPairEdge
+
+*Beginner, cost 4*
+
+Incompatible ring pair.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### tapaRingPack
+
+*Medium, cost 7*
+
+Ring run packing.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### tapaSkipCascade
+
+*Medium, cost 9*
+
+Ring trap limit.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### tapaRingDegree
+
+*Medium, cost 10*
+
+Ring degree break.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
+### tapaClueDiff
+
+*Medium, cost 12*
+
+Tapa clue difference.
+
+*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*
+
+---
+
 ## Simple Loop
 
 The loop must visit **every** active intersection dot on the grid (none may be left empty). Dark pre-filled segments and bold **✕** walls are permanent givens.

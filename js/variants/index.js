@@ -58,6 +58,7 @@
  * @property {(P: CompiledPuzzle, i: number) => boolean} [suppressFocusRing] - Optional `clues.js` focus-ring suppression.
  * @property {(P: CompiledPuzzle, info: Object) => ?string} [hintClueLabel] - Optional `helptext.js` hint label override.
  * @property {(P: CompiledPuzzle, info: Object) => boolean} [hasHintClue] - Optional `helptext.js` hint-clue detector.
+ * @property {boolean} [supportsCellNotes] - True if open dots accept player On-loop / Off-loop pencil notes.
  */
 import { corralVariant } from './corral.js';
 import { castlewallVariant } from './castlewall.js';
@@ -73,6 +74,8 @@ import { detourVariant } from './detour.js';
 import { moonsunVariant } from './moonsun.js';
 import { nagareruVariant } from './nagareru.js';
 import { slalomVariant } from './slalom.js';
+import { linesweeperVariant } from './linesweeper.js';
+import { tapaLoopVariant } from './tapaloop.js';
 
 export const VARIANTS = Object.freeze([
   corralVariant,
@@ -89,6 +92,8 @@ export const VARIANTS = Object.freeze([
   moonsunVariant,
   nagareruVariant,
   slalomVariant,
+  linesweeperVariant,
+  tapaLoopVariant,
 ]);
 
 /** Canonical CSV / symmetryKey / RULES registration order (preserves exact hashes & rule tie-breaks). */
@@ -107,6 +112,8 @@ export const VARIANTS_CANONICAL = Object.freeze([
   moonsunVariant,
   nagareruVariant,
   slalomVariant,
+  linesweeperVariant,
+  tapaLoopVariant,
 ]);
 
 /** Return the ordered list of variant descriptors active on puzzle `P`. */
@@ -125,4 +132,25 @@ export function variantById(id) {
     if (VARIANTS[i].id === id) return VARIANTS[i];
   }
   return null;
+}
+
+/** True if any active variant on puzzle `P` enables On-loop / Off-loop open-dot pencil notes. */
+export function supportsCellNotes(P) {
+  if (!P) return false;
+  for (let i = 0; i < VARIANTS_CANONICAL.length; i++) {
+    const v = VARIANTS_CANONICAL[i];
+    if (v.supportsCellNotes && v.active(P)) return true;
+  }
+  return false;
+}
+
+/** True if intersection `i` is an open (non-void, non-clue) dot accepting player On-loop / Off-loop notes. */
+export function isOpenNoteCell(P, i) {
+  if (!P || i < 0 || i >= P.N || !supportsCellNotes(P)) return false;
+  if ((P.hasVoids && P.isVoid[i]) || P.clue[i] !== 0) return false;
+  for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
+    const v = VARIANTS_CANONICAL[vi];
+    if (v.hasVertexClueAt && v.active(P) && v.hasVertexClueAt(P, i)) return false;
+  }
+  return true;
 }

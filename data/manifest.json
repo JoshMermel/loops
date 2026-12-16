@@ -732,6 +732,14 @@
           "icon": "⛷️",
           "blurb": "Start and end at the circled origin, crossing every dashed gate straight at a right angle in numbered order (1 → 2 → …)."
         },
+        "Linesweeper": {
+          "icon": "🧭",
+          "blurb": "Avoid numbered tiles; each number counts how many of its up to 8 surrounding dots (orthogonal + diagonal) are visited by the loop."
+        },
+        "Tapa-Like Loop": {
+          "icon": "🧱",
+          "blurb": "Avoid clue tiles; numbers list the lengths of separate contiguous runs of loop-visited dots around each tile’s 8 surrounding neighbors."
+        },
         "Uchisoto": {
           "icon": "◐",
           "blurb": "Created by Naoki Inaba — visit every dot in one single loop while keeping every IN room inside the loop and every OUT room outside."
@@ -4420,6 +4428,46 @@
       "group": "Labs",
       "sub": "Slalom",
       "blurb": "24 Slalom puzzles across Beginner through Expert — start at the circled origin and cross every dashed gate straight in numbered order."
+    },
+    {
+      "id": "linesweeper-intro",
+      "name": "Linesweeper intro",
+      "label": "🌱 Intro (6×6–6×7)",
+      "file": "data/linesweeper-intro.csv",
+      "count": 100,
+      "group": "Labs",
+      "sub": "Linesweeper",
+      "blurb": "Small 6×6 and 6×7 Beginner Linesweeper warm-ups, easiest first."
+    },
+    {
+      "id": "linesweeper-8x8",
+      "name": "Linesweeper (8×8)",
+      "label": "🧭 Linesweeper (8×8)",
+      "file": "data/linesweeper-8x8.csv",
+      "count": 24,
+      "group": "Labs",
+      "sub": "Linesweeper",
+      "blurb": "24 Linesweeper puzzles across Beginner through Expert — each number counts how many of its 8 surrounding dots are visited by the loop."
+    },
+    {
+      "id": "tapaloop-intro",
+      "name": "Tapa-Like Loop intro",
+      "label": "🌱 Intro (6×6–6×7)",
+      "file": "data/tapaloop-intro.csv",
+      "count": 100,
+      "group": "Labs",
+      "sub": "Tapa-Like Loop",
+      "blurb": "Small 6×6 and 6×7 Beginner Tapa-Like Loop warm-ups, easiest first."
+    },
+    {
+      "id": "tapaloop-8x8",
+      "name": "Tapa-Like Loop (8×8)",
+      "label": "🧱 Tapa-Like Loop (8×8)",
+      "file": "data/tapaloop-8x8.csv",
+      "count": 24,
+      "group": "Labs",
+      "sub": "Tapa-Like Loop",
+      "blurb": "24 Tapa-Like Loop puzzles across Beginner through Expert — match the cyclic runs of loop-visited dots around every clue tile."
     },
     {
       "id": "uchisoto-intro",

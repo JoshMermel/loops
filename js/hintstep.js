@@ -54,6 +54,21 @@ export function stateFromMarks(P, marks) {
       }
     }
   }
+  if (marks.cells && marks.cells.length === P.N) {
+    for (let i = 0; i < P.N; i++) {
+      const cv = marks.cells[i];
+      if (cv === LOOP && st.cell[i] === 0) {
+        st.cell[i] = LOOP;
+      } else if (cv === OFF && st.cell[i] === 0) {
+        st.cell[i] = OFF;
+        const i4 = i * 4;
+        for (let d = 0; d < 4; d++) {
+          const x = P.ed[i4 + d];
+          if (x >= 0 && st.e[x] === E_UNKNOWN) st.e[x] = E_OFF;
+        }
+      }
+    }
+  }
   const F = Math.max(0, (P.rows - 1) * (P.cols - 1));
   if (F > 0) {
     st.face = new Uint8Array(F);
@@ -129,6 +144,14 @@ function diffMarksAgainstSolution(P, marks, sol) {
         const picked = mode === 1 ? rm.moons : rm.suns;
         for (let i = 0; i < picked.length; i++) targetArr.push(picked[i]);
       }
+    }
+  }
+  if (marks.cells && marks.cells.length === P.N) {
+    for (let i = 0; i < P.N; i++) {
+      if (P.hasVoids && P.isVoid[i]) continue;
+      const cv = marks.cells[i];
+      if (cv === LOOP && sol.cell[i] !== LOOP) wrongClues.push(i);
+      else if (cv === OFF && sol.cell[i] === LOOP) wrongClues.push(i);
     }
   }
   if (marks.faces && marks.faces.length) {

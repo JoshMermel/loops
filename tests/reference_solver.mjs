@@ -17,13 +17,15 @@ function isTurn(a, b, c, cols) {
  * Enumerates every undirected simple cycle on the grid and checks all active clue rules directly on the cycle's vertices.
  */
 export function referenceCount(p) {
-  const { rows, cols, clues = [], slither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], balance = [], regions = null, regionVisits = [], detour = [], moonsun = [], nagareru = [], slalom = [], fullBoard = false, givens = [], voids = [] } = p;
+  const { rows, cols, clues = [], slither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], balance = [], regions = null, regionVisits = [], detour = [], moonsun = [], nagareru = [], slalom = [], linesweeper = [], tapaloop = [], fullBoard = false, givens = [], voids = [] } = p;
   const N = rows * cols;
   const voidSet = new Set([
     ...voids.map((v) => v.r * cols + v.c),
     ...castle.map((cw) => cw.r * cols + cw.c),
     ...nagareru.filter((ng) => ng.t === 'B').map((ng) => ng.r * cols + ng.c),
     ...slalom.filter((sl) => sl.t === 'B').map((sl) => sl.r * cols + sl.c),
+    ...linesweeper.map((ls) => ls.r * cols + ls.c),
+    ...tapaloop.map((tl) => tl.r * cols + tl.c),
   ]);
   const activeCount = N - voidSet.size;
   const clueType = new Map();
@@ -518,6 +520,54 @@ export function referenceCount(p) {
         }
         record(8, dL);
         if (minD >= 1e9 || gotMask !== my.mask) return false;
+      }
+    }
+    // Check Linesweeper 8-neighbor loop-visited counts
+    if (linesweeper.length > 0) {
+      for (const ls of linesweeper) {
+        let cnt = 0;
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            if (dr === 0 && dc === 0) continue;
+            const nr = ls.r + dr, nc = ls.c + dc;
+            if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
+            if (visited[nr * cols + nc]) cnt++;
+          }
+        }
+        if (cnt !== ls.n) return false;
+      }
+    }
+    // Check Tapa-Like Loop cyclic 8-neighbor visited runs (independent computation)
+    if (tapaloop.length > 0) {
+      const dr8 = [-1, -1, -1, 0, 1, 1, 1, 0];
+      const dc8 = [-1, 0, 1, 1, 1, 0, -1, -1];
+      for (const tl of tapaloop) {
+        const ring = new Uint8Array(8);
+        let ones = 0;
+        for (let b = 0; b < 8; b++) {
+          const nr = tl.r + dr8[b], nc = tl.c + dc8[b];
+          if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && visited[nr * cols + nc]) {
+            ring[b] = 1;
+            ones++;
+          }
+        }
+        let got;
+        if (ones === 0) got = '0';
+        else if (ones === 8) got = '8';
+        else {
+          let z = 0;
+          while (ring[z] === 1) z++;
+          const runs = [];
+          let cur = 0;
+          for (let s = 1; s <= 8; s++) {
+            if (ring[(z + s) & 7]) cur++;
+            else if (cur > 0) { runs.push(cur); cur = 0; }
+          }
+          runs.sort((a, b) => a - b);
+          got = runs.join('-');
+        }
+        const want = tl.nums.slice().sort((a, b) => a - b).join('-');
+        if (got !== want) return false;
       }
     }
     // Check white and black rules along the cycle
