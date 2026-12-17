@@ -9,9 +9,8 @@
 import {
   regionOutlinePath, isRegionClueEdge, symmetryRegionClues, preservesRegionClueSymmetry,
 } from './_regions.js';
+import { E_UNKNOWN, E_ON, E_OFF } from '../constants.js';
 import { formatChainEdgeSets } from './_segment_rays.js';
-
-const E_UNKNOWN = 0, E_ON = 1, E_OFF = 2;
 
 /** True if edge `x` touches any constrained region-visit region (used for lookahead frontier). */
 export function isRegionVisitEdge(P, x) {
@@ -70,11 +69,11 @@ export function compileRegionVisits(compiled, raw) {
   compiled.regionVisitsImpossible = impossible;
 }
 
-export function serializeRegionVisits(p, parts) {
+function serializeRegionVisits(p, parts) {
   for (const rv of p.regionVisits || []) parts.push(`${rv.r}:${rv.c}:RV${rv.k}`);
 }
 
-export function parseRegionVisitsToken(r, c, tag, acc) {
+function parseRegionVisitsToken(r, c, tag, acc) {
   if (tag.length < 3 || tag[0] !== 'R' || tag[1] !== 'V') return false;
   const k = Number(tag.slice(2));
   if (!Number.isInteger(k) || k < 1) return false;
@@ -82,11 +81,11 @@ export function parseRegionVisitsToken(r, c, tag, acc) {
   return true;
 }
 
-export function symmetryRegionVisits(p, swap, flipR, flipC) {
+function symmetryRegionVisits(p, swap, flipR, flipC) {
   return symmetryRegionClues(p, p.regionVisits, '|RV:', (rv) => rv.k, swap, flipR, flipC);
 }
 
-export function rotateRegionVisitsCW(P) {
+function rotateRegionVisitsCW(P) {
   const R = P.rows;
   return (P.regionVisits || []).map((rv) => ({ r: rv.c, c: R - 1 - rv.r, k: rv.k }));
 }
@@ -476,7 +475,7 @@ export function firstUnsatisfiedRegionVisit(P, e) {
   return -1;
 }
 
-export function isRegionVisitsSatisfied(P, e) {
+function isRegionVisitsSatisfied(P, e) {
   return firstUnsatisfiedRegionVisit(P, e) < 0;
 }
 
@@ -546,7 +545,7 @@ export function regionVisitStates(P, marks) {
 }
 
 /** Immediate local Auto-X bookkeeping: once a region has all 2*k border crossings ON, cross out its remaining border edges. */
-export function autoXRegionVisits(P, w, add) {
+function autoXRegionVisits(P, w, add) {
   if (!P.hasRegionVisits) return;
   for (let k = 0; k < P.regionVisits.length; k++) {
     const rv = P.regionVisits[k];
@@ -1090,7 +1089,7 @@ export function findMediumRegionVisitStep(P, st, tryEmit) {
   return null;
 }
 
-export const REGION_VISITS_RULES = [
+const REGION_VISITS_RULES = [
   {
     id: 'regionCrossCount',
     tier: 'Beginner',
@@ -1153,7 +1152,7 @@ export const REGION_VISITS_RULES = [
 
 const visitWord = (k) => (k === 1 ? 'once' : k === 2 ? 'twice' : `${k} times`);
 
-export function describeRegionVisitChainStep(P, s, { cellName, edgeName, joinList }) {
+function describeRegionVisitChainStep(P, s, { cellName, edgeName, joinList }) {
   const { rule, info, sets } = s;
   if (!rule.startsWith('region')) return null;
   const loc = cellName(P, info.cell);
@@ -1184,7 +1183,7 @@ export function describeRegionVisitChainStep(P, s, { cellName, edgeName, joinLis
   }
 }
 
-export function explainRegionVisitStep(P, { rule, info, targets }, { cellName, edgeName, describeMarks, joinList }) {
+function explainRegionVisitStep(P, { rule, info, targets }, { cellName, edgeName, describeMarks, joinList }) {
   if (!rule.startsWith('region')) return null;
   const loc = cellName(P, info.cell);
   const cross = 2 * info.k;

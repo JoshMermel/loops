@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   compile, solve, isSolved, parseCsv, toCsv, symmetryKey, puzzleHash,
-  initialState, propagate, decodeSolution, E_ON, E_OFF,
+  initialState, propagate, decodeSolution, E_ON,
 } from '../js/logic.js';
 import { rate, nextStep } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';

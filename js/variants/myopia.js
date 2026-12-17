@@ -12,11 +12,8 @@
 // CSV tokens: `r:c:A<dirs>` where `<dirs>` is a non-empty canonical subset of `U`, `R`, `D`, `L`
 // (e.g. `2:3:AUR`, `0:1:AD`).
 
+import { E_UNKNOWN, E_ON, E_OFF, DIR_STR as DIR_CHAR, DIR_WORD } from '../constants.js';
 import { isClosedLoopMarks } from '../dual.js';
-
-const E_UNKNOWN = 0, E_ON = 1, E_OFF = 2;
-const DIR_CHAR = ['U', 'R', 'D', 'L'];
-const DIR_WORD = ['up', 'right', 'down', 'left'];
 
 // Reusable scratch buffers for zero-allocation local distance & common-edge checks
 let scrN = 0, scrE = 0, scrM = 0;
@@ -48,7 +45,7 @@ function ensureMyoLocalScratch(N, numEdges, M) {
 }
 
 /** Parse direction letters (subset of U/R/D/L) into 4-bit mask (U=1, R=2, D=4, L=8), or 0 if invalid. */
-export function parseMyopiaMask(str) {
+function parseMyopiaMask(str) {
   if (!str || str.length > 4) return 0;
   let mask = 0;
   for (let i = 0; i < str.length; i++) {
@@ -61,7 +58,7 @@ export function parseMyopiaMask(str) {
 }
 
 /** Canonical string for a 4-bit direction mask (order U, R, D, L). */
-export function formatMyopiaMask(mask) {
+function formatMyopiaMask(mask) {
   let s = '';
   for (let d = 0; d < 4; d++) if (mask & (1 << d)) s += DIR_CHAR[d];
   return s;
@@ -164,7 +161,7 @@ export function compileMyopia(P, raw) {
   P.myopiaImpossible = impossible;
 }
 
-export function serializeMyopia(p, parts) {
+function serializeMyopia(p, parts) {
   if (!p.myopia || !p.myopia.length) return;
   for (let k = 0; k < p.myopia.length; k++) {
     const my = p.myopia[k];
@@ -173,7 +170,7 @@ export function serializeMyopia(p, parts) {
   }
 }
 
-export function parseMyopiaToken(r, c, tag, out) {
+function parseMyopiaToken(r, c, tag, out) {
   if (tag.length >= 2 && tag.length <= 5 && tag[0] === 'A') {
     const mask = parseMyopiaMask(tag.slice(1));
     if (mask) {
@@ -197,7 +194,7 @@ function transformMask(mask, swap, flipR, flipC) {
   return out;
 }
 
-export function symmetryMyopia(p, swap, flipR, flipC) {
+function symmetryMyopia(p, swap, flipR, flipC) {
   if (!p.myopia || !p.myopia.length) return '';
   const fr = p.rows - 1, fc = p.cols - 1;
   const fR = swap ? fc : fr, fC = swap ? fr : fc;
@@ -212,7 +209,7 @@ export function symmetryMyopia(p, swap, flipR, flipC) {
   return '|MY:' + items;
 }
 
-export function rotateMyopiaCW(p) {
+function rotateMyopiaCW(p) {
   if (!p.myopia || !p.myopia.length) return [];
   const fr = p.rows - 1;
   return p.myopia.map((my) => {
@@ -306,7 +303,7 @@ export function firstUnsatisfiedMyopia(P, e, closingEdge = -1) {
   return -1;
 }
 
-export function isMyopiaSatisfied(P, e) {
+function isMyopiaSatisfied(P, e) {
   return !P.hasMyopia || firstUnsatisfiedMyopia(P, e, -1) < 0;
 }
 
@@ -382,7 +379,7 @@ export function myopiaStates(P, marks) {
 }
 
 /** Auto-X helper (iterative): cross out every distance < kMin on all rays and <= kMin on non-arrow rays. */
-export function autoXMyopia(P, w, add) {
+function autoXMyopia(P, w, add) {
   if (!P.hasMyopia) return false;
   let changed = false;
   const list = P.myopia;
@@ -520,7 +517,7 @@ function testMyopiaDistanceInto(P, e2, my, k, maxHops, touched) {
   let fCur = scrFrontA, fNxt = scrFrontB;
   let fLen = 0;
   if (++scrVStampId >= 0x7ffffff0) { scrVStamp.fill(0); scrVStampId = 1; }
-  let vSt = scrVStampId;
+  const vSt = scrVStampId;
   for (let i = 0; i < touched.length; i++) {
     const x = touched[i];
     const a = edgeA[x], b = edgeB[x];
@@ -776,7 +773,7 @@ export function findMyopiaCommon(P, st, opts) {
   return out;
 }
 
-export const MYOPIA_RULES = [
+const MYOPIA_RULES = [
   {
     id: 'myopiaRay',
     tier: 'Beginner',
@@ -819,7 +816,7 @@ function arrowNoun(mask) {
   return n === 1 ? 'arrow' : 'arrows';
 }
 
-export function explainMyopiaStep(P, step, helpers) {
+function explainMyopiaStep(P, step, helpers) {
   const { rule, info, targets } = step;
   const { cellName, faceName, describeMarks, roles, nudgeRoles, ann } = helpers;
   if (rule === 'myopiaRay') {
@@ -886,7 +883,7 @@ export function explainMyopiaStep(P, step, helpers) {
   return null;
 }
 
-export function describeMyopiaChainStep(P, step, helpers) {
+function describeMyopiaChainStep(P, step, helpers) {
   if (step.rule !== 'myopiaRay') return null;
   const { faceName, edgeName, joinList } = helpers;
   const info = step.info || {};

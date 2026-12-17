@@ -5,6 +5,9 @@ import fs from 'node:fs';
 import { compile, parseCsv } from '../js/logic.js';
 import { rate } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
+import { assertKnownFlags } from './_cli.mjs';
+
+assertKnownFlags(['steps']);
 
 const showSteps = process.argv.includes('--steps');
 const files = process.argv.slice(2).filter((a) => !a.startsWith('--'));

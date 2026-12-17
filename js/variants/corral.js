@@ -374,7 +374,7 @@ export function compileCorral(P, raw) {
 }
 
 /** Append CSV tokens `r:c:K[O|G]<n>` to `parts`. */
-export function serializeCorral(p, parts) {
+function serializeCorral(p, parts) {
   for (const kr of p.corral || []) {
     const pfx = kr.side === 'O' || kr.side === 'G' ? kr.side : '';
     parts.push(`${kr.r}:${kr.c}:K${pfx}${kr.n}`);
@@ -382,7 +382,7 @@ export function serializeCorral(p, parts) {
 }
 
 /** Parse a `K[O|G]<n>` CSV clue token. Returns true if consumed. */
-export function parseCorralToken(r, c, tag, acc) {
+function parseCorralToken(r, c, tag, acc) {
   const m = /^K([OG]?)(\d+)$/.exec(tag);
   if (m) {
     const side = m[1] || 'I';
@@ -393,7 +393,7 @@ export function parseCorralToken(r, c, tag, acc) {
 }
 
 /** Canonical dihedral-transformed Corral string for `symmetryKey`. */
-export function symmetryCorral(p, swap, flipR, flipC) {
+function symmetryCorral(p, swap, flipR, flipC) {
   const list = p.corral || [];
   if (!list.length) return '';
   const fR = (swap ? p.cols : p.rows) - 1;
@@ -409,7 +409,7 @@ export function symmetryCorral(p, swap, flipR, flipC) {
 }
 
 /** Rotate Corral face clues 90° CW for a board of size R x C -> C x R. */
-export function rotateCorralCW(P) {
+function rotateCorralCW(P) {
   const fR = P.rows - 1;
   return (P.corral || []).map((kr) => ({
     r: kr.c,
@@ -489,7 +489,7 @@ export function firstUnsatisfiedCorral(P, edges, extraOnEdge = -1) {
 }
 
 /** Exact solution check: every Corral square is strictly Inside and sees exactly `n` Inside squares. */
-export function isCorralSatisfied(P, edges) {
+function isCorralSatisfied(P, edges) {
   return firstUnsatisfiedCorral(P, edges) < 0;
 }
 
@@ -1247,7 +1247,7 @@ export function corralStates(P, marks) {
 }
 
 /** Auto-X helper for Corral: cross out border edges of Outside clues and shared edges between same-side adjacent clues. */
-export function autoXCorral(P, w, add) {
+function autoXCorral(P, w, add) {
   if (!P.hasCorral) return;
   const fr = P.rows - 1, fc = P.cols - 1;
   const fe = P.faceEdges;
@@ -2156,7 +2156,7 @@ function findCorralCapPinch(P, st) {
   return out;
 }
 
-export const CORRAL_RULES = [
+const CORRAL_RULES = [
   {
     id: 'corralEdge',
     tier: 'Beginner',
@@ -2347,7 +2347,7 @@ export function findMediumCorralStep(P, st, tryEmit, dirtyCorrals = null) {
 // ------------------------------------------------------------ Explanations
 
 /** Describe a Corral step inside an imagined chain. Returns null for non-Corral rules. */
-export function describeCorralChainStep(P, s, { faceName, edgeName }) {
+function describeCorralChainStep(P, s, { faceName, edgeName }) {
   const { rule, info = {} } = s;
   const fn = info.face !== undefined ? faceName(P, info.face) : '';
   switch (rule) {
@@ -2381,7 +2381,7 @@ export function describeCorralChainStep(P, s, { faceName, edgeName }) {
 }
 
 /** Explain a Corral human rule step for Hint. Returns { text, nudge, faces } or null if not a Corral rule. */
-export function explainCorralStep(P, step, helpers) {
+function explainCorralStep(P, step, helpers) {
   const { rule, info = {}, targets } = step;
   const { faceName, cellName, edgeName, joinList, describeMarks, roles, nudgeRoles, ann } = helpers;
   const marks = describeMarks(P, targets);

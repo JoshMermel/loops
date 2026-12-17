@@ -11,7 +11,7 @@ import { VARIANTS_CANONICAL } from '../js/variants/index.js';
 import { RULES, rate } from '../js/rating.js';
 import { computeHint } from '../js/hintstep.js';
 import { reconcileAutoGray } from '../js/marks.js';
-import { repoRoot } from './_cli.mjs';
+import { repoRoot, writeFileAtomic } from './_cli.mjs';
 
 const root = repoRoot(import.meta.url);
 const manifestPath = path.join(root, 'data', 'manifest.json');
@@ -23,9 +23,16 @@ const best = new Map(); // ruleId -> { puzzleObj, cellsStr, edgesStr, hintsCount
 // Collect candidate puzzles: smallest boards first so examples are easy to read!
 const candidates = [];
 const seen = new Set();
-const addFile = (f) => {
+const addFile = (f, optional = false) => {
   if (!fs.existsSync(f)) return;
-  for (const p of parseCsv(fs.readFileSync(f, 'utf8'))) {
+  let parsed;
+  try {
+    parsed = parseCsv(fs.readFileSync(f, 'utf8'));
+  } catch (err) {
+    if (optional) return; // skip retired/local pool files with unknown clue tokens
+    throw err;
+  }
+  for (const p of parsed) {
     if (p.rows * p.cols > 196) continue; // keep how-to-solve diagrams readable
     const sk = symmetryKey(p);
     if (seen.has(sk)) continue;
@@ -41,7 +48,7 @@ for (const b of manifest.books) {
 const libDir = path.join(root, 'tools', 'library');
 if (fs.existsSync(libDir)) {
   for (const f of fs.readdirSync(libDir).filter((x) => x.endsWith('.csv')).sort()) {
-    addFile(path.join(libDir, f));
+    addFile(path.join(libDir, f), true);
   }
 }
 
@@ -86,10 +93,11 @@ const isHybridCand = (p) => {
 };
 const familyQuota = {
   slither: 200, midloop: 150, castle: 180, castleHard: 120, corral: 180, corralHard: 120,
-  geradeweg: 150, shingoki: 150, balance: 150,
+  geradeweg: 150, shingoki: 150, shingokiGray: 60, balance: 150,
   inout: 60, myopia: 150, myopiaHard: 120,
   full: 120, voids: 80, gray: 120,
-  hybridSlitherMasyu: 60, hybridSlitherFull: 60, hybridFullMasyu: 60, hybridMidloop: 60, hybridCastle: 60, hybridCorral: 60, hybridMyopia: 60,
+  hybridSlitherMasyu: 60, hybridSlitherFull: 60, hybridFullMasyu: 60, hybridMidloop: 60,
+  hybridCastle: 60, hybridCorral: 60, hybridCorralSlither: 100, hybridMyopia: 60,
   hybridVertex: 90,
 };
 for (const p of candidates) {
@@ -100,6 +108,7 @@ for (const p of candidates) {
     const hasKR = p.corral && p.corral.length > 0;
     const hasMY = p.myopia && p.myopia.length > 0;
     const hasC = p.clues && p.clues.length > 0;
+    if (hasKR && hasS && familyQuota.hybridCorralSlither > 0 && addCand(p)) { familyQuota.hybridCorralSlither--; continue; }
     if (hasMY && familyQuota.hybridMyopia > 0 && addCand(p)) { familyQuota.hybridMyopia--; continue; }
     if (hasKR && familyQuota.hybridCorral > 0 && addCand(p)) { familyQuota.hybridCorral--; continue; }
     if (hasCW && familyQuota.hybridCastle > 0 && addCand(p)) { familyQuota.hybridCastle--; continue; }
@@ -109,7 +118,8 @@ for (const p of candidates) {
     if (hasC && p.fullBoard && familyQuota.hybridFullMasyu > 0 && addCand(p)) { familyQuota.hybridFullMasyu--; continue; }
     if ((p.geradeweg?.length || p.shingoki?.length || p.balance?.length) && familyQuota.hybridVertex > 0 && addCand(p)) { familyQuota.hybridVertex--; continue; }
   }
-  if (p.castle && p.castle.length && p.tier === 'Hard' && familyQuota.castleHard > 0 && addCand(p)) familyQuota.castleHard--;
+  if (p.shingoki && p.shingoki.some((c) => c.t === 'G') && familyQuota.shingokiGray > 0 && addCand(p)) familyQuota.shingokiGray--;
+  else if (p.castle && p.castle.length && p.tier === 'Hard' && familyQuota.castleHard > 0 && addCand(p)) familyQuota.castleHard--;
   else if (p.corral && p.corral.length && p.tier === 'Hard' && familyQuota.corralHard > 0 && addCand(p)) familyQuota.corralHard--;
   else if (p.myopia && p.myopia.length && p.tier === 'Hard' && familyQuota.myopiaHard > 0 && addCand(p)) familyQuota.myopiaHard--;
   else if (p.geradeweg && p.geradeweg.length && familyQuota.geradeweg > 0 && addCand(p)) familyQuota.geradeweg--;
@@ -176,6 +186,7 @@ for (const raw of prioritized) {
         puzzleObj: raw,
         edgesStr: Array.from(marks.edges).join(''),
         graysStr: P.grays.length ? Array.from(marks.grays).join('') : '',
+        shGraysStr: P.shGrays && P.shGrays.length ? Array.from(marks.shGrays).join('') : '',
         shadedStr: hasShaded ? Array.from(marks.faces).join('') : '',
         hintsCount: step,
         rule: h.rule,
@@ -247,6 +258,7 @@ for (const r of RULES) {
     hints: ex.hintsCount,
     edges: ex.edgesStr,
     ...(ex.graysStr ? { grays: ex.graysStr } : {}),
+    ...(ex.shGraysStr ? { shGrays: ex.shGraysStr } : {}),
     ...(ex.shadedStr ? { shaded: ex.shadedStr } : {}),
     text: ex.text,
     roles: ex.roles,
@@ -257,9 +269,9 @@ for (const r of RULES) {
   });
 }
 
-fs.writeFileSync(path.join(root, 'data', 'armory.csv'), toCsv(armoryPuzzles), 'utf8');
+writeFileAtomic(path.join(root, 'data', 'armory.csv'), toCsv(armoryPuzzles));
 fs.mkdirSync(path.join(root, 'docs', 'examples'), { recursive: true });
-fs.writeFileSync(path.join(root, 'docs', 'examples', 'examples.json'), JSON.stringify(examples, null, 2) + '\n', 'utf8');
+writeFileAtomic(path.join(root, 'docs', 'examples', 'examples.json'), JSON.stringify(examples, null, 2) + '\n');
 
 // Register hidden armory book in manifest.json
 const at = manifest.books.findIndex((b) => b.id === 'armory');
@@ -274,7 +286,7 @@ const entry = {
 };
 if (at >= 0) manifest.books[at] = entry;
 else manifest.books.push(entry);
-fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+writeFileAtomic(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
 
 const missing = [...targetRules].filter((id) => !best.has(id));
 console.log(`Found examples for ${examples.length}/${targetRules.size} rules (${armoryPuzzles.length} unique armory puzzles).`);

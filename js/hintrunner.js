@@ -21,9 +21,12 @@ export function makeHintRunner({ createWorker, runHere }) {
   function here(j) {
     setTimeout(() => {
       if (job !== j) return;
-      let result;
-      try { result = runHere(j.task); } catch (err) { finish(err); return; }
-      finish(null, result);
+      Promise.resolve()
+        .then(() => runHere(j.task))
+        .then(
+          (result) => { if (job === j) finish(null, result); },
+          (err) => { if (job === j) finish(err); },
+        );
     }, 20);
   }
 

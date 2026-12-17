@@ -1,6 +1,6 @@
 // Pairwise hybrid puzzle generator for Geradeweg, Shingoki, and Balance Loop
 // combined with all other top-level loop families (and with each other).
-import { compile, solve, E_ON } from '../logic.js';
+import { compile, solve } from '../logic.js';
 import { rate, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
 import {
   shuffle, randomLoop, allowedClues, allowedSlither, allowedMidloop,

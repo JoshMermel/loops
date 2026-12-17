@@ -264,26 +264,6 @@ export const MANIFEST_META = {
           icon: '↪️',
           blurb: 'Visit every dot in one single loop; each corner number counts the exact number of 90° turns the loop makes inside that region.',
         },
-        'Moon or Sun': {
-          icon: '🌗',
-          blurb: 'Enter and exit every room once, visiting all Moons (no Suns) or all Suns (no Moons) per room and alternating Moon and Sun rooms along the loop.',
-        },
-        Nagareru: {
-          icon: '💨',
-          blurb: 'Follow every route arrow straight in its direction while black blocks blow wind that forbids going upwind and bends crosswind paths downwind.',
-        },
-        Slalom: {
-          icon: '⛷️',
-          blurb: 'Start and end at the circled origin, crossing every dashed gate straight at a right angle in numbered order (1 → 2 → …).',
-        },
-        Linesweeper: {
-          icon: '🧭',
-          blurb: 'Avoid numbered tiles; each number counts how many of its up to 8 surrounding dots (orthogonal + diagonal) are visited by the loop.',
-        },
-        'Tapa-Like Loop': {
-          icon: '🧱',
-          blurb: 'Avoid clue tiles; numbers list the lengths of separate contiguous runs of loop-visited dots around each tile’s 8 surrounding neighbors.',
-        },
         Uchisoto: {
           icon: '◐',
           blurb: 'Created by Naoki Inaba — visit every dot in one single loop while keeping every IN room inside the loop and every OUT room outside.',
@@ -1162,7 +1142,6 @@ const PAL_SLITHER = hybridPalette('S', 'C', 0.72);
 const PAL_MIDLOOP = hybridPalette('D', 'Sec', 0.72);
 const PAL_CASTLE = hybridPalette('Cw', 'Sec', 0.70);
 const PAL_CORRAL = hybridPalette('Kr', 'Sec', 0.70);
-const PAL_MYOPIA = hybridPalette('My', 'Sec', 0.72);
 const PAL_PAIR_AB = hybridPalette('A', 'B', 0.70);
 
 const HYBRIDS = [
@@ -1389,147 +1368,6 @@ addMultiTierBook({
   pools: [{ group: 'labs-detour', pool: 'detour_8x8', cols: 8, rows: 8, style: 'detour', needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 12000 }],
   expertPlusPools: [{ group: 'labs-detour', pool: 'detour_8x8', cols: 8, rows: 8, style: 'detour', tier: 'Expert+', totalTier: 12, budgetSec: 120, perPuzzleMs: 15000 }],
   bonusPools: [{ group: 'labs-detour', pool: 'detour_12x12', cols: 12, rows: 12, style: 'detour', total: 12, budgetSec: 180, perPuzzleMs: 25000 }],
-});
-
-BOOK_RECIPES.push({
-  id: 'moonsun-intro',
-  name: 'Moon or Sun intro',
-  label: '🌱 Intro (6×6–6×7)',
-  group: 'Labs',
-  sub: 'Moon or Sun',
-  glob: 'intro_moonsun_6x6,intro_moonsun_6x7',
-  limit: 100,
-  onlyTier: 'Beginner',
-  balanceGroups: true,
-  blurb: 'Small 6×6 and 6×7 Beginner Moon or Sun warm-ups, easiest first.',
-});
-POOL_JOBS.push(
-  makePoolJob({ group: 'labs-moonsun', pool: 'intro_moonsun_6x6', cols: 6, rows: 6, style: 'moonsun', tier: 'Beginner', total: 55, budgetSec: 60, perPuzzleMs: 6000 }),
-  makePoolJob({ group: 'labs-moonsun', pool: 'intro_moonsun_6x7', cols: 7, rows: 6, style: 'moonsun', tier: 'Beginner', total: 55, budgetSec: 60, perPuzzleMs: 8000 }),
-);
-
-addMultiTierBook({
-  id: 'moonsun-8x8',
-  name: 'Moon or Sun (8×8)',
-  label: '🌗 Moon or Sun (8×8)',
-  group: 'Labs',
-  sub: 'Moon or Sun',
-  tiers: '4,8,8,4',
-  stratifyMix: true,
-  blurb: '24 Moon or Sun puzzles across Beginner through Expert — enter every room once, alternating all Moons and all Suns.',
-  pools: [{ group: 'labs-moonsun', pool: 'moonsun_8x8', cols: 8, rows: 8, style: 'moonsun', needs: [6, 12, 12, 6], budgetSec: 180, perPuzzleMs: 12000 }],
-});
-
-BOOK_RECIPES.push({
-  id: 'nagareru-intro',
-  name: 'Nagareru intro',
-  label: '🌱 Intro (6×6–6×7)',
-  group: 'Labs',
-  sub: 'Nagareru',
-  glob: 'intro_nagareru_6x6,intro_nagareru_6x7',
-  limit: 100,
-  onlyTier: 'Beginner',
-  balanceGroups: true,
-  blurb: 'Small 6×6 and 6×7 Beginner Nagareru warm-ups, easiest first.',
-});
-POOL_JOBS.push(
-  makePoolJob({ group: 'labs-nagareru', pool: 'intro_nagareru_6x6', cols: 6, rows: 6, style: 'nagareru', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 6000 }),
-  makePoolJob({ group: 'labs-nagareru', pool: 'intro_nagareru_6x7', cols: 7, rows: 6, style: 'nagareru', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 8000 }),
-);
-
-addMultiTierBook({
-  id: 'nagareru-8x8',
-  name: 'Nagareru (8×8)',
-  label: '💨 Nagareru (8×8)',
-  group: 'Labs',
-  sub: 'Nagareru',
-  tiers: '4,8,8,4',
-  blurb: '24 Nagareru puzzles across Beginner through Expert — follow route arrows straight and bend downwind past every black wind block.',
-  pools: [{ group: 'labs-nagareru', pool: 'nagareru_8x8', cols: 8, rows: 8, style: 'nagareru', needs: [6, 12, 12, 6], budgetSec: 120, perPuzzleMs: 10000 }],
-});
-
-BOOK_RECIPES.push({
-  id: 'slalom-intro',
-  name: 'Slalom intro',
-  label: '🌱 Intro (6×6–6×7)',
-  group: 'Labs',
-  sub: 'Slalom',
-  glob: 'intro_slalom_6x6,intro_slalom_6x7',
-  limit: 100,
-  onlyTier: 'Beginner',
-  balanceGroups: true,
-  blurb: 'Small 6×6 and 6×7 Beginner Slalom warm-ups, easiest first.',
-});
-POOL_JOBS.push(
-  makePoolJob({ group: 'labs-slalom', pool: 'intro_slalom_6x6', cols: 6, rows: 6, style: 'slalom', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 6000 }),
-  makePoolJob({ group: 'labs-slalom', pool: 'intro_slalom_6x7', cols: 7, rows: 6, style: 'slalom', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 8000 }),
-);
-
-addMultiTierBook({
-  id: 'slalom-8x8',
-  name: 'Slalom (8×8)',
-  label: '⛷️ Slalom (8×8)',
-  group: 'Labs',
-  sub: 'Slalom',
-  tiers: '4,8,8,4',
-  blurb: '24 Slalom puzzles across Beginner through Expert — start at the circled origin and cross every dashed gate straight in numbered order.',
-  pools: [{ group: 'labs-slalom', pool: 'slalom_8x8', cols: 8, rows: 8, style: 'slalom', needs: [6, 12, 12, 6], budgetSec: 120, perPuzzleMs: 10000 }],
-});
-
-BOOK_RECIPES.push({
-  id: 'linesweeper-intro',
-  name: 'Linesweeper intro',
-  label: '🌱 Intro (6×6–6×7)',
-  group: 'Labs',
-  sub: 'Linesweeper',
-  glob: 'intro_linesweeper_6x6,intro_linesweeper_6x7',
-  limit: 100,
-  onlyTier: 'Beginner',
-  balanceGroups: true,
-  blurb: 'Small 6×6 and 6×7 Beginner Linesweeper warm-ups, easiest first.',
-});
-POOL_JOBS.push(
-  makePoolJob({ group: 'labs-linesweeper', pool: 'intro_linesweeper_6x6', cols: 6, rows: 6, style: 'linesweeper', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 6000 }),
-  makePoolJob({ group: 'labs-linesweeper', pool: 'intro_linesweeper_6x7', cols: 7, rows: 6, style: 'linesweeper', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 8000 }),
-);
-
-addMultiTierBook({
-  id: 'linesweeper-8x8',
-  name: 'Linesweeper (8×8)',
-  label: '🧭 Linesweeper (8×8)',
-  group: 'Labs',
-  sub: 'Linesweeper',
-  tiers: '4,8,8,4',
-  blurb: '24 Linesweeper puzzles across Beginner through Expert — each number counts how many of its 8 surrounding dots are visited by the loop.',
-  pools: [{ group: 'labs-linesweeper', pool: 'linesweeper_8x8', cols: 8, rows: 8, style: 'linesweeper', needs: [6, 12, 12, 6], budgetSec: 120, perPuzzleMs: 10000 }],
-});
-
-BOOK_RECIPES.push({
-  id: 'tapaloop-intro',
-  name: 'Tapa-Like Loop intro',
-  label: '🌱 Intro (6×6–6×7)',
-  group: 'Labs',
-  sub: 'Tapa-Like Loop',
-  glob: 'intro_tapaloop_6x6,intro_tapaloop_6x7',
-  limit: 100,
-  onlyTier: 'Beginner',
-  balanceGroups: true,
-  blurb: 'Small 6×6 and 6×7 Beginner Tapa-Like Loop warm-ups, easiest first.',
-});
-POOL_JOBS.push(
-  makePoolJob({ group: 'labs-tapaloop', pool: 'intro_tapaloop_6x6', cols: 6, rows: 6, style: 'tapaloop', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 6000 }),
-  makePoolJob({ group: 'labs-tapaloop', pool: 'intro_tapaloop_6x7', cols: 7, rows: 6, style: 'tapaloop', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 8000 }),
-);
-
-addMultiTierBook({
-  id: 'tapaloop-8x8',
-  name: 'Tapa-Like Loop (8×8)',
-  label: '🧱 Tapa-Like Loop (8×8)',
-  group: 'Labs',
-  sub: 'Tapa-Like Loop',
-  tiers: '4,8,8,4',
-  blurb: '24 Tapa-Like Loop puzzles across Beginner through Expert — match the cyclic runs of loop-visited dots around every clue tile.',
-  pools: [{ group: 'labs-tapaloop', pool: 'tapaloop_8x8', cols: 8, rows: 8, style: 'tapaloop', needs: [6, 12, 12, 6], budgetSec: 120, perPuzzleMs: 10000 }],
 });
 
 BOOK_RECIPES.push({

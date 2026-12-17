@@ -22,7 +22,6 @@ function memoryBackend(initial = {}) {
 function makeFakeFirebase(initialDocs = {}) {
   const docs = new Map(Object.entries(initialDocs).map(([k, v]) => [k, structuredClone(v)]));
   let authCb = null;
-  let currentUser = null;
   const writes = [];
   const adapter = {
     db: {
@@ -61,13 +60,12 @@ function makeFakeFirebase(initialDocs = {}) {
     auth: {
       onAuthStateChanged: (cb) => { authCb = cb; },
       signInWithPopup: async () => {},
-      signOut: async () => { currentUser = null; authCb?.(null); },
+      signOut: async () => { authCb?.(null); },
     },
     createGoogleProvider: () => ({}),
     arrayUnion: (...items) => ({ __union: items }),
   };
   const triggerAuth = async (user) => {
-    currentUser = user;
     authCb?.(user);
     await new Promise((r) => setTimeout(r, 0));
   };
@@ -249,7 +247,7 @@ test('cloudSync remote clear preserves solves earned while signed out and merges
   const { adapter, docs, triggerAuth } = makeFakeFirebase({
     u1: { solved: ['other_device'], bookCounts: { 'slither-7x7-beginner': 3 }, clearedAt: 200 },
   });
-  const sync = createCloudSync({ store, firebaseAdapter: adapter, win: null });
+  createCloudSync({ store, firebaseAdapter: adapter, win: null });
   await triggerAuth({ uid: 'u1' });
 
   const localSolved = JSON.parse(store.get('loops_solved'));

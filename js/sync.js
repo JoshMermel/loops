@@ -1,12 +1,18 @@
 // Cross-machine solved-progress sync via Firebase Auth (Google) + Firestore (`loops_users/{uid}`).
 // Gracefully falls back to local-only mode whenever Firebase SDK is unavailable (e.g. offline / tests).
 
+import {
+  SAVE_PREFIX, KEY_SOLVED, KEY_BOOK_SOLVED, KEY_OWNER, KEY_CLEARED_AT,
+  KEY_LAST_SYNCED, KEY_DATA_EPOCH, KEY_ASIDE_PREFIX,
+  readJsonList, readJsonObject,
+} from './storage_keys.js';
+
 export const SYNC_COLLECTION = 'loops_users';
-export const OWNER_KEY = 'loops_owner';
-export const CLEARED_KEY = 'loops_cleared_at';
-export const LAST_SYNCED_KEY = 'loops_last_synced_solved';
-export const EPOCH_KEY = 'loops_data_epoch';
-export const PROGRESS_PREFIXES = ['loops_solved', 'loops_book_solved', 'loops_save_', 'loops_cleared_at', 'loops_last_synced_solved'];
+export const OWNER_KEY = KEY_OWNER;
+export const CLEARED_KEY = KEY_CLEARED_AT;
+export const LAST_SYNCED_KEY = KEY_LAST_SYNCED;
+export const EPOCH_KEY = KEY_DATA_EPOCH;
+export const PROGRESS_PREFIXES = [KEY_SOLVED, KEY_BOOK_SOLVED, SAVE_PREFIX, KEY_CLEARED_AT, KEY_LAST_SYNCED];
 
 export const FIREBASE_SDK_URLS = [
   'https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js',
@@ -41,17 +47,14 @@ export const FIREBASE_CONFIG = {
 };
 
 const isProgressKey = (key) => PROGRESS_PREFIXES.some((prefix) => key.startsWith(prefix));
-export const asidePrefix = (uid) => `loops_aside:${uid}:`;
+export const asidePrefix = (uid) => `${KEY_ASIDE_PREFIX}${uid}:`;
 
 /** True if the store has any solved puzzles or in-progress board saves. */
 export function hasProgress(store) {
   for (const key of store.keys()) {
-    if (key === 'loops_solved') {
-      try {
-        const arr = JSON.parse(store.get(key) || '[]');
-        if (Array.isArray(arr) && arr.length > 0) return true;
-      } catch { /* ignore */ }
-    } else if (key.startsWith('loops_save_')) {
+    if (key === KEY_SOLVED) {
+      if (readJsonList(store, key).length > 0) return true;
+    } else if (key.startsWith(SAVE_PREFIX)) {
       return true;
     }
   }
@@ -75,7 +78,7 @@ function moveKey(store, from, to, value = store.get(from)) {
 
 function combineSaved(name, current, other) {
   if (current === null) return other;
-  if (name === 'loops_solved') {
+  if (name === KEY_SOLVED) {
     try {
       const a = JSON.parse(current);
       const b = JSON.parse(other);
@@ -105,34 +108,19 @@ export function restoreProgress(store, uid) {
   for (const key of store.keys()) {
     if (!key.startsWith(prefix)) continue;
     const name = key.slice(prefix.length);
-    if (name === 'loops_book_solved') {
+    if (name === KEY_BOOK_SOLVED) {
       store.del(key);
       continue;
     }
     const value = combineSaved(name, store.get(name), store.get(key));
     if (moveKey(store, key, name, value)) restored = true;
   }
-  if (restored) store.del('loops_book_solved');
+  if (restored) store.del(KEY_BOOK_SOLVED);
   return restored;
 }
 
-function readSolvedList(store, key = 'loops_solved') {
-  try {
-    const parsed = JSON.parse(store.get(key) || '[]');
-    if (Array.isArray(parsed)) {
-      return [...new Set(parsed.filter((h) => typeof h === 'string' && h.length > 0))];
-    }
-  } catch { /* ignore */ }
-  return [];
-}
-
-function readBookCounts(store) {
-  try {
-    const parsed = JSON.parse(store.get('loops_book_solved') || '{}');
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
-  } catch { /* ignore */ }
-  return {};
-}
+const readSolvedList = (store, key = KEY_SOLVED) => readJsonList(store, key);
+const readBookCounts = (store) => readJsonObject(store, KEY_BOOK_SOLVED);
 
 function defaultFirebaseAdapter() {
   const fb = typeof globalThis !== 'undefined' ? globalThis.firebase : undefined;
@@ -243,7 +231,7 @@ export function createCloudSync({
           : [];
         dropProgress(store);
         if (survivingSolved.length > 0) {
-          persistProgress('loops_solved', JSON.stringify(survivingSolved));
+          persistProgress(KEY_SOLVED, JSON.stringify(survivingSolved));
         }
       }
       store.set(CLEARED_KEY, String(cloudClearedAt));
@@ -254,7 +242,7 @@ export function createCloudSync({
         : [];
       const merged = [...new Set([...localSolved, ...cloudSolved])];
       if (merged.length !== localSolved.length) {
-        persistProgress('loops_solved', JSON.stringify(merged));
+        persistProgress(KEY_SOLVED, JSON.stringify(merged));
       }
       store.set(LAST_SYNCED_KEY, JSON.stringify(merged));
 
@@ -269,7 +257,7 @@ export function createCloudSync({
         }
       }
       if (countsChanged) {
-        persistProgress('loops_book_solved', JSON.stringify(localCounts));
+        persistProgress(KEY_BOOK_SOLVED, JSON.stringify(localCounts));
       }
 
       if (cleared) {

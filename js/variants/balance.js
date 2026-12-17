@@ -7,15 +7,13 @@
 //   * White circle: equal arm lengths (`l1 === l2`). If numbered `n` (even, >= 2), `l1 = l2 = n / 2`.
 //   * Black circle: unequal arm lengths (`l1 !== l2`). If numbered `n` (>= 3), `l1 + l2 === n`.
 
+import { E_UNKNOWN, E_ON, E_OFF, OFF as CELL_OFF } from '../constants.js';
 import {
   DIR_WORD, PERP_DIRS,
   buildVertexRays, drawnArmLen, buildTwoArmPlacement, twoArmPlacementFeasible,
   collectPlacementWatchEdges, buildEdgeWakeCSR, propagateTwoArmClue, intersectTwoArmClue,
   classifyTwoArmMoves, preferRayCaps, isArmCapped, summarizeTwoArmBounds, formatChainEdgeSets,
 } from './_segment_rays.js';
-
-const E_UNKNOWN = 0, E_ON = 1, E_OFF = 2;
-const CELL_OFF = 1; // matches js/logic.js (0 unknown, 1 off, 2 loop)
 
 const DIR_PAIRS = [[0, 2], [1, 3], [0, 1], [1, 2], [2, 3], [3, 0]];
 
@@ -164,11 +162,11 @@ export function compileBalance(compiled, raw) {
   }
 }
 
-export function serializeBalance(p, parts) {
+function serializeBalance(p, parts) {
   for (const b of p.balance || []) parts.push(`${b.r}:${b.c}:B${b.t}${b.n > 0 ? b.n : ''}`);
 }
 
-export function parseBalanceToken(r, c, tag, acc) {
+function parseBalanceToken(r, c, tag, acc) {
   if (!/^B[WB](\d+)?$/.test(tag)) return false;
   const t = tag[1];
   const n = tag.length > 2 ? parseInt(tag.slice(2), 10) : 0;
@@ -177,7 +175,7 @@ export function parseBalanceToken(r, c, tag, acc) {
   return true;
 }
 
-export function symmetryBalance(p, swap, flipR, flipC) {
+function symmetryBalance(p, swap, flipR, flipC) {
   const list = p.balance || [];
   if (!list.length) return '';
   const R = swap ? p.cols : p.rows;
@@ -191,7 +189,7 @@ export function symmetryBalance(p, swap, flipR, flipC) {
   }).sort((a, b) => a[0] - b[0]).map((x) => x[1]).join(';');
 }
 
-export function rotateBalanceCW(P) {
+function rotateBalanceCW(P) {
   const R = P.rows;
   return (P.balance || []).map((b) => ({ r: b.c, c: R - 1 - b.r, t: b.t, n: b.n || 0 }));
 }
@@ -232,7 +230,7 @@ export function firstUnsatisfiedBalance(P, e) {
 }
 
 /** Verify all Balance Loop clues are satisfied on a closed loop `edgeArr` (`1` / `E_ON` = on). */
-export function isBalanceSatisfied(P, edgeArr) {
+function isBalanceSatisfied(P, edgeArr) {
   return firstUnsatisfiedBalance(P, edgeArr) < 0;
 }
 
@@ -317,7 +315,7 @@ export function balanceStates(P, marks) {
  *   2. White unnumbered with 2 drawn arms: if one arm is already capped at `l` and the other reaches `l`, cap it too.
  *   3. Black numbered `n`: if 1 arm reaches `n - 1`, cap it; if 2 drawn arms sum to `n` (`l1 !== l2`), cap both ends.
  */
-export function autoXBalance(P, w, add) {
+function autoXBalance(P, w, add) {
   if (!P.hasBalance) return;
   const { ed, nb, balance } = P;
   for (let k = 0; k < balance.length; k++) {
@@ -838,7 +836,7 @@ export function findMediumBalanceStep(P, st, tryEmit) {
   return null;
 }
 
-export const BALANCE_RULES = [
+const BALANCE_RULES = [
   {
     id: 'balanceWhiteHalf',
     tier: 'Beginner',
@@ -908,6 +906,7 @@ export const BALANCE_RULES = [
     weight: 14,
     find: findBalancePlacements,
     label: 'every remaining valid arm layout for a Balance Loop circle agrees on a forced edge',
+    noDoc: 'Residual fallback — named Balance Loop rules resolve all shipped corpus positions first.',
   },
 ];
 
@@ -923,7 +922,7 @@ const balanceStraightPhrase = (t, n) => {
   return n > 0 ? `${base} summing to ${n}` : base;
 };
 
-export function describeBalanceChainStep(P, s, { cellName, edgeName, joinList }) {
+function describeBalanceChainStep(P, s, { cellName, edgeName, joinList }) {
   const { rule, info, sets } = s;
   if (!rule.startsWith('balance')) return null;
   const loc = cellName(P, info.cell);
@@ -963,7 +962,7 @@ export function describeBalanceChainStep(P, s, { cellName, edgeName, joinList })
   }
 }
 
-export function explainBalanceStep(P, { rule, info, targets }, { cellName, describeMarks, roles, nudgeRoles, st }) {
+function explainBalanceStep(P, { rule, info, targets }, { cellName, describeMarks, roles, nudgeRoles, st }) {
   if (!rule.startsWith('balance')) return null;
   if (roles && info.cell !== undefined) {
     roles.clue.push(info.cell);

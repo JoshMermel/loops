@@ -1,6 +1,6 @@
 // Balance Loop puzzle generator (pure Node-side solution-first generator).
 // Produces authentic Balance Loop puzzles mixing white/black and numbered/unnumbered circles.
-import { compile, E_ON } from '../logic.js';
+import { compile } from '../logic.js';
 import { rate, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
 import {
   randomLoop, tightLoop, forEachLoopVertexArms,

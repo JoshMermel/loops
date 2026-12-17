@@ -1,5 +1,6 @@
 // Settings palette selector & custom swatch editor controller.
 import { PRESETS, CUSTOM, MIN_CUSTOM, MAX_CUSTOM, lightColors } from './palettes.js';
+import { KEY_PATH_CUSTOM, KEY_PATH_PALETTE } from './storage_keys.js';
 
 export function wirePaletteUI({ $, settings, store, pathColors, board, paletteOptions }) {
   function renderPaletteUI() {
@@ -45,7 +46,7 @@ export function wirePaletteUI({ $, settings, store, pathColors, board, paletteOp
   }
 
   function changeCustom(redraw) {
-    if (settings.custom) store.set('loops_pathCustom', JSON.stringify(settings.custom));
+    if (settings.custom) store.set(KEY_PATH_CUSTOM, JSON.stringify(settings.custom));
     board.setOptions(paletteOptions());
     if (redraw) renderPaletteUI();
   }
@@ -56,7 +57,7 @@ export function wirePaletteUI({ $, settings, store, pathColors, board, paletteOp
   $('setting-palette').addEventListener('change', (e) => {
     if (e.target.value === CUSTOM && !settings.custom) settings.custom = lightColors(settings.palette, null).slice(0, 8);
     settings.palette = e.target.value;
-    store.set('loops_pathPalette', settings.palette);
+    store.set(KEY_PATH_PALETTE, settings.palette);
     if (settings.palette === CUSTOM) changeCustom(true);
     else {
       board.setOptions(paletteOptions());

@@ -12,7 +12,12 @@ import { toCsvRow, parseCsv, CSV_HEADER, symmetryKey } from '../js/logic.js';
 import { VARIANTS_CANONICAL } from '../js/variants/index.js';
 import { generatePuzzle, makeRng, ALL_STYLES } from '../js/generator.js';
 import { TIERS } from '../js/rating.js';
-import { arg, repoRoot, verifyPuzzle } from './_cli.mjs';
+import { arg, repoRoot, verifyPuzzle, assertKnownFlags } from './_cli.mjs';
+
+assertKnownFlags([
+  'size', 'count', 'seed', 'budget', 'per-puzzle-ms', 'style', 'layout',
+  'min-fill', 'tier', 'max-tier', 'keep', 'prefix', 'out',
+]);
 
 const sizeStr = arg('size', '8x8');
 const sizeParts = sizeStr.toLowerCase().split('x');

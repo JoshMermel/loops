@@ -47,13 +47,16 @@ CSV / raw puzzle
 ## 3. Variant Registry & Where Variants Wire In
 
 [`js/variants/index.js`](../js/variants/index.js) exports two frozen arrays:
-- **`VARIANTS`** (priority order: `corral`, `castlewall`, `midloop`, `slitherlink`, `inout`, `myopia`): used for solving-guide links and hint clue-label precedence.
-- **`VARIANTS_CANONICAL`** (canonical order: `slitherlink`, `midloop`, `castlewall`, `corral`, `inout`, `myopia`): used for CSV serialization, `symmetryKey`, `RULES` registration tie-breaks, and `tools/audit_books.mjs`.
+- **`VARIANTS`** (priority order: `corral`, `castlewall`, `midloop`, `slitherlink`, `inout`, `myopia`, `geradeweg`, `shingoki`, `balance`, `regionvisits`, `detour`): used for solving-guide links and hint clue-label precedence.
+- **`VARIANTS_CANONICAL`** (canonical order: `slitherlink`, `midloop`, `castlewall`, `corral`, `inout`, `myopia`, `geradeweg`, `shingoki`, `balance`, `regionvisits`, `detour`): used for CSV serialization, `symmetryKey`, `RULES` registration tie-breaks, and `tools/audit_books.mjs`.
 
-Registering a descriptor in `js/variants/index.js` automatically wires CSV I/O, symmetry, rotation, `RULES` inclusion, hints, board/print/doc rendering, Help modal, and auditing. Three hot-path / dispatch locations still list variants explicitly for performance or generation routing:
-1. [`js/logic.js`](../js/logic.js) (`propagate()` CSR edge-wakeups and typed-array worklists)
-2. [`js/imagine.js`](../js/imagine.js) (`isFrontierEdge` and variant step/contradiction fast paths)
-3. [`js/generator.js`](../js/generator.js) (`STYLE_DISPATCH` to `js/gen/*.js`)
+### Variant Wiring Checklist
+Registering a descriptor in [`js/variants/index.js`](../js/variants/index.js) wires CSV I/O, symmetry, rotation, `RULES` inclusion, hints, board/print/doc rendering, Help modal, and auditing. Adding a new variant still requires wiring these explicit locations (enforced by `tests/variants.test.mjs`):
+1. [`js/variants/index.js`](../js/variants/index.js): register the descriptor in both `VARIANTS` and `VARIANTS_CANONICAL` (and implement `occupiesVoidCell(P, u)` if the variant uses void-backed cells).
+2. [`js/logic.js`](../js/logic.js): wire hot-path CSR edge-wakeups / typed-array worklists in `propagate()` and `solve()`.
+3. [`js/imagine.js`](../js/imagine.js): wire `isFrontierEdge` and any variant step/contradiction fast paths.
+4. [`js/generator.js`](../js/generator.js): add generator dispatch entries in `STYLE_DISPATCH` pointing to `js/gen/*.js`.
+5. [`sw.js`](../sw.js) & [`tools/catalog.mjs`](../tools/catalog.mjs): add new browser modules to `APP_SHELL` (then run `node tools/stamp_sw.mjs`) and register book/pool recipes.
 
 ---
 
@@ -68,11 +71,16 @@ Registering a descriptor in `js/variants/index.js` automatically wires CSV I/O, 
 
 ## 5. Generator & CLI `tools/` Pipeline
 
-- **Generation (`js/generator.js` → `js/gen/*.js`):** Node-only solution-first generators (`core.js` shared loop samplers + per-family generators).
+- **Generation (`js/generator.js` → `js/gen/*.js`):** Pure-JS solution-first generators (`core.js` shared loop samplers + per-family generators) with no DOM dependencies — shared between Node CLI tools (`tools/`) and the browser custom-puzzle builder worker (`js/genworker.js` / `js/builder_ui.js`, hence included in `sw.js` `APP_SHELL`).
 - **Primary book pipeline:**
   1. [`tools/catalog.mjs`](../tools/catalog.mjs): Single source of truth (`MANIFEST_META`, `BOOK_RECIPES`, `POOL_JOBS`).
   2. [`tools/fill_pools.mjs`](../tools/fill_pools.mjs): Resumable, parallel pool builder writing to gitignored `tools/library/*.csv`.
   3. [`tools/build_all_books.mjs`](../tools/build_all_books.mjs): Assembles `data/<id>.csv` and `data/manifest.json` with cross-book `symmetryKey` deduplication.
   4. [`tools/audit_books.mjs`](../tools/audit_books.mjs): Independent solver + uniqueness + `--rate` verification.
-  5. [`tools/stamp_sw.mjs`](../tools/stamp_sw.mjs): Updates `SHELL_VERSION` in `sw.js` after any browser asset edit (`--check` in tests).
-- **Maintenance & docs:** `tools/generate.mjs` (single-book CLI), `tools/overnight.mjs` (timed chunks), `tools/build_book.mjs` (single book), `tools/rescore.mjs` (refresh CSV scores after `rating.js` edits), `tools/rate_puzzles.mjs` (inspect rule steps), and the doc pipeline (`tools/how_to_examples.mjs` → `tools/render_how_to_images.mjs` → `tools/build_how_to_solve.mjs`).
+  5. [`tools/stamp_sw.mjs`](../tools/stamp_sw.mjs): Updates `SHELL_VERSION` in `sw.js` after any browser asset edit (`--check` in CI and tests).
+- **Pool persistence warning:** `tools/library/` is gitignored local state and generators are deadline-based (`Date.now() < deadline`), so the same `--seed` does not reproduce an identical pool. Back up `tools/library/` outside the repo periodically (e.g. `tar -czf ~/loops-pools-backup.tar.gz tools/library`).
+- **Maintenance & docs:** `tools/generate.mjs` (single-book CLI), `tools/overnight.mjs` (timed chunks), `tools/build_book.mjs` (single book), `tools/rescore.mjs` (refresh CSV scores after `rating.js` edits, `--verify` for single-pass audit), `tools/rate_puzzles.mjs` (inspect rule steps), and the doc pipeline (`tools/how_to_examples.mjs` → `tools/render_how_to_images.mjs` → `tools/build_how_to_solve.mjs`; `tools/capture_how_to_images.py` is an optional Playwright screenshot alternative).
+- **Rendering PNG artwork from SVG** (`og-image.png`, `apple-touch-icon.png`): use headless Chrome rather than ImageMagick (whose MSVG renderer drops strokes):
+  ```bash
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --disable-gpu --screenshot=og-image.png --window-size=1200,630 "file://$(pwd)/og-image.svg"
+  ```

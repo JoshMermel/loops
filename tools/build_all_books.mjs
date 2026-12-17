@@ -6,7 +6,9 @@ import path from 'node:path';
 import { parseCsv, symmetryKey } from '../js/logic.js';
 import { buildBook } from './build_book.mjs';
 import { MANIFEST_META, BOOK_RECIPES } from './catalog.mjs';
-import { repoRoot } from './_cli.mjs';
+import { repoRoot, writeFileAtomic, assertKnownFlags } from './_cli.mjs';
+
+assertKnownFlags(['only']);
 
 const root = repoRoot(import.meta.url);
 const manifestPath = path.join(root, 'data', 'manifest.json');
@@ -91,5 +93,5 @@ finalManifest.books = [
   ...recipes.map((r) => byId.get(r.id)).filter(Boolean),
   ...finalManifest.books.filter((b) => b.hidden),
 ];
-fs.writeFileSync(manifestPath, JSON.stringify(finalManifest, null, 2) + '\n', 'utf8');
+writeFileAtomic(manifestPath, JSON.stringify(finalManifest, null, 2) + '\n');
 console.log('\nUpdated data/manifest.json with', finalManifest.books.length, 'books.');

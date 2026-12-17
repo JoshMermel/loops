@@ -10,7 +10,7 @@
 import { NONE, WHITE, OFF, E_UNKNOWN, E_ON, E_OFF } from '../constants.js';
 import { canonFaceOf, getDualEdges, createParityDSU, linkKnownDualEdges } from '../dual.js';
 
-export const CORNER_SPEC = [
+const CORNER_SPEC = [
   // [dr, dc, fEdgeA, fEdgeB, oppA, oppB, outDirA, outDirB, adjA: [dr,dc,contDir,perpOutDir], adjB: [dr,dc,contDir,perpOutDir]]
   [0, 0, 0, 3, 1, 2, 0, 3, [0, 1, 1, 0], [1, 0, 2, 3]], // NW
   [0, 1, 0, 1, 2, 3, 0, 1, [0, 0, 3, 0], [1, 1, 2, 1]], // NE
@@ -169,12 +169,12 @@ export function compileSlither(P, raw) {
 }
 
 /** Append CSV tokens `r:c:S0`..`r:c:S3` to `parts`. */
-export function serializeSlither(p, parts) {
+function serializeSlither(p, parts) {
   for (const sc of p.slither || []) parts.push(`${sc.r}:${sc.c}:S${sc.n}`);
 }
 
 /** Parse a `S0`..`S3` CSV clue token. Returns true if consumed. */
-export function parseSlitherToken(r, c, tag, acc) {
+function parseSlitherToken(r, c, tag, acc) {
   if (tag === 'S0' || tag === 'S1' || tag === 'S2' || tag === 'S3') {
     acc.slither.push({ r, c, n: Number(tag[1]) });
     return true;
@@ -183,7 +183,7 @@ export function parseSlitherToken(r, c, tag, acc) {
 }
 
 /** Canonical dihedral-transformed Slitherlink string for `symmetryKey`. */
-export function symmetrySlither(p, swap, flipR, flipC) {
+function symmetrySlither(p, swap, flipR, flipC) {
   const list = p.slither || [];
   if (!list.length) return '';
   const fR = (swap ? p.cols : p.rows) - 1;
@@ -198,7 +198,7 @@ export function symmetrySlither(p, swap, flipR, flipC) {
 }
 
 /** Rotate Slitherlink face clues 90° CW for a board of size R x C -> C x R. */
-export function rotateSlitherCW(P) {
+function rotateSlitherCW(P) {
   const fR = P.rows - 1;
   return (P.slither || []).map((sc) => ({ r: sc.c, c: fR - 1 - sc.r, n: sc.n }));
 }
@@ -377,7 +377,7 @@ export function slitherStates(P, marks) {
  *   automatically X out the 2 collinear extensions off their shared vertices.
  * Pure bookkeeping (never draws lines or makes empty-board deductions) and cleanly unwinds when a segment is erased.
  */
-export function autoXSlither(P, w, add) {
+function autoXSlither(P, w, add) {
   if (!P.hasSlither) return false;
   const { rows, cols, faceEdges: fe, slither, slitherNum, ed } = P;
   const fr = rows - 1, fc = cols - 1;
@@ -688,7 +688,7 @@ export function propagateSlitherParity(P, st, setEdge) {
 
 // ------------------------------------------------------------ Human-style solving rules
 
-export const isBlockedDir = (P, st, v, d) => {
+const isBlockedDir = (P, st, v, d) => {
   const x = P.ed[v * 4 + d];
   if (x < 0 || st.e[x] === E_OFF) return true;
   const j = P.nb[v * 4 + d];
@@ -780,7 +780,7 @@ function scanSlitherLineInOne(sc, P, st, onHit, mode = 'any') {
 }
 
 /** 0 face -> cross out all 4 surrounding edges. */
-export function findSlitherZero(P, st) {
+function findSlitherZero(P, st) {
   if (!P.hasSlither) return [];
   const { slither, faceEdges } = P;
   const e = st.e;
@@ -795,7 +795,7 @@ export function findSlitherZero(P, st) {
 }
 
 /** Numbered face count completion (on === n -> X rest; on + unk === n -> draw rest). */
-export function findSlitherCount(P, st) {
+function findSlitherCount(P, st) {
   if (!P.hasSlither) return [];
   const { slither, faceEdges } = P;
   const e = st.e;
@@ -810,7 +810,7 @@ export function findSlitherCount(P, st) {
 }
 
 /** Corner patterns on a 3 or 1 at any corner vertex whose two outside exits are blocked (board corner, 0, or X). */
-export function findSlitherCorner(P, st) {
+function findSlitherCorner(P, st) {
   if (!P.hasSlither) return [];
   const out = [];
   const push = (sets, info) => { out.push({ sets, info }); return null; };
@@ -874,7 +874,7 @@ export function findSlitherCorner2(P, st) {
 }
 
 /** Two orthogonally adjacent 3s force 3 parallel segments ON and the 2 collinear extensions off their shared vertices OFF. */
-export function findSlitherAdjacent3(P, st) {
+function findSlitherAdjacent3(P, st) {
   if (!P.hasSlither) return [];
   const { rows, cols, slither, slitherNum, faceEdges, ed } = P;
   const fr = rows - 1, fc = cols - 1;
@@ -919,7 +919,7 @@ export function findSlitherAdjacent3(P, st) {
 }
 
 /** Two diagonally adjacent 3s force the 2 outer corner edges of each 3 ON. */
-export function findSlitherDiag3(P, st) {
+function findSlitherDiag3(P, st) {
   if (!P.hasSlither) return [];
   const { rows, cols, slither, slitherNum, faceEdges } = P;
   const fr = rows - 1, fc = cols - 1;
@@ -956,7 +956,7 @@ export function findSlitherDiag3(P, st) {
  * of an open 3 square (all 4 sides undecided), at most one of the two sides at `v` can be ON,
  * forcing both opposite sides ON and blocking the other outside exit at `v`.
  */
-export function findSlitherLineIn(P, st) {
+function findSlitherLineIn(P, st) {
   if (!P.hasSlither) return [];
   const out = [];
   const push = (sets, info) => { out.push({ sets, info }); return null; };
@@ -970,7 +970,7 @@ export function findSlitherLineIn(P, st) {
  * drawn side, or a 1 with two ✕s), a single segment entering corner `v` uses at most one side at
  * `v` — forcing the remaining open side(s) ON and blocking the other outside exit at `v`.
  */
-export function findSlitherReducedLineIn(P, st) {
+function findSlitherReducedLineIn(P, st) {
   if (!P.hasSlither) return [];
   const out = [];
   const push = (sets, info) => { out.push({ sets, info }); return null; };
@@ -979,7 +979,7 @@ export function findSlitherReducedLineIn(P, st) {
 }
 
 /** A line forced to enter a corner of a 1 (the other outside exit is blocked) crosses out the two opposite edges of the 1. */
-export function findSlither1LineIn(P, st) {
+function findSlither1LineIn(P, st) {
   if (!P.hasSlither) return [];
   const { cols, slither, faceEdges, ed } = P;
   const e = st.e;
@@ -1006,7 +1006,7 @@ export function findSlither1LineIn(P, st) {
 }
 
 /** Converse of `slither1LineIn`: a 1 whose two opposite sides are crossed out must send 1 outside segment from its remaining corner. */
-export function findSlither1Exit(P, st) {
+function findSlither1Exit(P, st) {
   if (!P.hasSlither) return [];
   const { cols, slither, faceEdges, ed } = P;
   const e = st.e;
@@ -1041,7 +1041,7 @@ export function findSlither1Exit(P, st) {
 }
 
 /** Diagonal-2 transfer: a line forced into corner v of a 2 forces exactly 1 outside segment at its opposite corner u. */
-export function findSlither2DiagExit(P, st) {
+function findSlither2DiagExit(P, st) {
   if (!P.hasSlither) return [];
   const { cols, slither, faceEdges, ed } = P;
   const e = st.e;
@@ -1085,7 +1085,7 @@ export function findSlither2DiagExit(P, st) {
 }
 
 /** Diagonal 3-2-...-2-3 chain (one or more 2s between two 3s along a diagonal) forces the outer corner edges of both 3s ON. */
-export function findSlitherDiag32(P, st) {
+function findSlitherDiag32(P, st) {
   if (!P.hasSlither) return [];
   const { rows, cols, slither, slitherNum, faceEdges } = P;
   const fr = rows - 1, fc = cols - 1;
@@ -1121,7 +1121,7 @@ export function findSlitherDiag32(P, st) {
  * a numbered Slitherlink square always uses exactly 1 of the square's two sides at that corner,
  * forcing the square's two opposite sides (both ON for 3, both OFF for 1, sum=1 for 2).
  */
-export function findSlitherStraightCorner(P, st) {
+function findSlitherStraightCorner(P, st) {
   if (!P.hasSlither || (!P.clueCells.length && !P.hasMidloop && !P.hasShingoki && !P.hasDetour)) return [];
   const { cols, slither, faceEdges, midloopAtCell, shingokiAtCell, shingoki, hasDetour, regionOf, detourIdxByReg, detour } = P;
   const clue = st.clue || P.clue;
@@ -1176,7 +1176,7 @@ export function findSlitherStraightCorner(P, st) {
  * that outside exit (ON if unknown) and 1 of its two corner sides — crossing out the
  * square's two opposite sides.
  */
-export function findSlitherMustVisitCorner(P, st) {
+function findSlitherMustVisitCorner(P, st) {
   if (!P.hasSlither || (!P.fullBoard && !P.clueCells.length && !P.hasMidloop && !P.hasGeradeweg && !P.hasShingoki && !P.hasBalance)) return [];
   const { cols, slither, faceEdges, ed, fullBoard, midloopAtCell, geradeAtCell, shingokiAtCell, balanceAtCell } = P;
   const clue = st.clue || P.clue;
@@ -1222,7 +1222,7 @@ export function findSlitherMustVisitCorner(P, st) {
   return out;
 }
 
-export const SLITHER_RULES = [
+const SLITHER_RULES = [
   { id: 'slitherZero', tier: 'Beginner', weight: 2, find: findSlitherZero, label: 'a 0 square has no loop segments around it' },
   { id: 'slitherCount', tier: 'Beginner', weight: 2, find: findSlitherCount, label: 'a numbered square whose remaining edges match its count must fill or cross them out' },
   { id: 'slitherCorner', tier: 'Beginner', weight: 3, find: findSlitherCorner, label: 'a 3 or 1 at a blocked corner forces both of its corner sides on (for 3) or off (for 1)' },
@@ -1240,7 +1240,7 @@ export const SLITHER_RULES = [
 ];
 
 /** Describe a Slitherlink step inside an imagined chain. Returns null for non-Slitherlink rules. */
-export function describeSlitherChainStep(P, s, { faceName }) {
+function describeSlitherChainStep(P, s, { faceName }) {
   const { rule, info } = s;
   const fn = info && info.face !== undefined ? faceName(P, info.face) : '';
   switch (rule) {
@@ -1286,7 +1286,7 @@ export function describeSlitherChainStep(P, s, { faceName }) {
 }
 
 /** Explain a Slitherlink human rule step for Hint. Returns { text, nudge, faces } or null if not a Slitherlink rule. */
-export function explainSlitherStep(P, step, helpers) {
+function explainSlitherStep(P, step, helpers) {
   const { rule, info = {}, targets } = step;
   const { cellName, describeMarks, roles, nudgeRoles, faces } = helpers;
   const marks = describeMarks(P, targets);

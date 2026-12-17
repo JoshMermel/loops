@@ -10,9 +10,8 @@
 import {
   regionOutlinePath, isRegionClueEdge, symmetryRegionClues, preservesRegionClueSymmetry,
 } from './_regions.js';
+import { E_UNKNOWN, E_ON, E_OFF } from '../constants.js';
 import { formatChainEdgeSets } from './_segment_rays.js';
-
-const E_UNKNOWN = 0, E_ON = 1, E_OFF = 2;
 
 // Six unordered direction pairs for a degree-2 vertex:
 //   Straight pairs: 0 = (U,D)={0,2}, 1 = (R,L)={1,3}
@@ -31,7 +30,7 @@ const PAIR_MASK = [
  * Bits 0..1 = straight pairs, bits 2..5 = turn pairs.
  * Returns 0 if no valid degree-2 configuration remains (dead cell).
  */
-export function cellPairMask(P, e, i) {
+function cellPairMask(P, e, i) {
   const ed = P.ed;
   const i4 = i * 4;
   let onMask = 0, availMask = 0;
@@ -188,11 +187,11 @@ export function compileDetour(compiled, raw) {
   compiled.detourImpossible = impossible;
 }
 
-export function serializeDetour(p, parts) {
+function serializeDetour(p, parts) {
   for (const dt of p.detour || []) parts.push(`${dt.r}:${dt.c}:DT${dt.n}`);
 }
 
-export function parseDetourToken(r, c, tag, acc) {
+function parseDetourToken(r, c, tag, acc) {
   if (tag.length < 3 || tag[0] !== 'D' || tag[1] !== 'T') return false;
   const n = Number(tag.slice(2));
   if (!Number.isInteger(n) || n < 0) return false;
@@ -200,11 +199,11 @@ export function parseDetourToken(r, c, tag, acc) {
   return true;
 }
 
-export function symmetryDetour(p, swap, flipR, flipC) {
+function symmetryDetour(p, swap, flipR, flipC) {
   return symmetryRegionClues(p, p.detour, '|DT:', (dt) => dt.n, swap, flipR, flipC);
 }
 
-export function rotateDetourCW(P) {
+function rotateDetourCW(P) {
   const { rows } = P;
   return (P.detour || []).map((dt) => ({ r: dt.c, c: rows - 1 - dt.r, n: dt.n }));
 }
@@ -384,7 +383,7 @@ export function firstUnsatisfiedDetour(P, e) {
   return -1;
 }
 
-export function isDetourSatisfied(P, e) {
+function isDetourSatisfied(P, e) {
   return firstUnsatisfiedDetour(P, e) < 0;
 }
 
@@ -478,7 +477,7 @@ export function detourStates(P, marks) {
  *     any remaining dot in the region with 1 drawn edge crosses out its perpendicular exits.
  *   - On `n === |R|` (every dot must turn): any dot with 1 drawn edge crosses out its straight-ahead exit.
  */
-export function autoXDetour(P, w, add) {
+function autoXDetour(P, w, add) {
   if (!P.hasDetour) return;
   const { ed } = P;
   for (let k = 0; k < P.detour.length; k++) {
@@ -809,7 +808,7 @@ export function findMediumDetourStep(P, st, tryEmit) {
   return null;
 }
 
-export const DETOUR_RULES = [
+const DETOUR_RULES = [
   {
     id: 'detourStraight',
     tier: 'Beginner',
@@ -842,7 +841,7 @@ export const DETOUR_RULES = [
 
 // ------------------------------------------------------------ Explanations
 
-export function explainDetourStep(P, { rule, info, targets }, { cellName, edgeName, describeMarks, joinList }) {
+function explainDetourStep(P, { rule, info, targets }, { cellName, edgeName, describeMarks, joinList }) {
   if (!rule.startsWith('detour')) return null;
   const act = describeMarks(P, targets);
 
@@ -900,7 +899,7 @@ export function explainDetourStep(P, { rule, info, targets }, { cellName, edgeNa
   return null;
 }
 
-export function describeDetourChainStep(P, s, { cellName, edgeName, joinList }) {
+function describeDetourChainStep(P, s, { cellName, edgeName, joinList }) {
   const { rule, info, sets } = s;
   if (!rule.startsWith('detour')) return null;
   const act = formatChainEdgeSets(P, sets, edgeName, joinList);

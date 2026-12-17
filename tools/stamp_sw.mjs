@@ -10,6 +10,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { writeFileAtomic, assertKnownFlags } from './_cli.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -58,6 +59,7 @@ export function computeShellVersion(root = ROOT, swSrc = null) {
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
+  assertKnownFlags(['check']);
   const checkOnly = process.argv.includes('--check');
   const swPath = path.join(ROOT, 'sw.js');
   const swSrc = fs.readFileSync(swPath, 'utf8');
@@ -76,6 +78,6 @@ if (isMain) {
     process.exit(1);
   }
   const updated = swSrc.replace(/const SHELL_VERSION = '[a-f0-9]+';/, `const SHELL_VERSION = '${nextVer}';`);
-  fs.writeFileSync(swPath, updated, 'utf8');
+  writeFileAtomic(swPath, updated);
   console.log(`Updated sw.js SHELL_VERSION: ${m[1]} -> ${nextVer}`);
 }

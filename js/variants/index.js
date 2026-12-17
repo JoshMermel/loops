@@ -1,6 +1,7 @@
 // Central registry of single-loop puzzle variant modules (no DOM, no import cycles).
+// Each variant module's descriptor object is its primary public surface; internal helpers stay module-private.
 // Fixed priority order determines solving-guide link priority and hint clue-label precedence:
-//   Corral -> Castle Wall -> Mid-loop -> Slitherlink -> Inside/Outside -> Myopia
+//   Corral -> Castle Wall -> Mid-loop -> Slitherlink -> Inside/Outside -> Myopia -> Geradeweg -> Shingoki -> Balance -> Region Visits -> Detour
 //
 // When adding a new variant:
 //   1. Export a descriptor satisfying VariantDescriptor below and register it in VARIANTS & VARIANTS_CANONICAL.
@@ -55,6 +56,7 @@
  * @property {Function} [auditPreVoid] - Optional pre-void check in `audit_books.mjs`.
  * @property {boolean} [autoXIterative] - True if Auto-X requires fixed-point iteration.
  * @property {(P: CompiledPuzzle, i: number) => boolean} [hasVertexClueAt] - Optional vertex-clue guard (`clues.js`/`print.js`).
+ * @property {(P: CompiledPuzzle, u: number) => boolean} [occupiesVoidCell] - Optional hook returning true when void vertex `u` belongs to this variant rather than a plain cutout.
  * @property {(P: CompiledPuzzle, i: number) => boolean} [suppressFocusRing] - Optional `clues.js` focus-ring suppression.
  * @property {(P: CompiledPuzzle, info: Object) => ?string} [hintClueLabel] - Optional `helptext.js` hint label override.
  * @property {(P: CompiledPuzzle, info: Object) => boolean} [hasHintClue] - Optional `helptext.js` hint-clue detector.
@@ -71,11 +73,6 @@ import { shingokiVariant } from './shingoki.js';
 import { balanceVariant } from './balance.js';
 import { regionVisitsVariant } from './regionvisits.js';
 import { detourVariant } from './detour.js';
-import { moonsunVariant } from './moonsun.js';
-import { nagareruVariant } from './nagareru.js';
-import { slalomVariant } from './slalom.js';
-import { linesweeperVariant } from './linesweeper.js';
-import { tapaLoopVariant } from './tapaloop.js';
 
 export const VARIANTS = Object.freeze([
   corralVariant,
@@ -89,11 +86,6 @@ export const VARIANTS = Object.freeze([
   balanceVariant,
   regionVisitsVariant,
   detourVariant,
-  moonsunVariant,
-  nagareruVariant,
-  slalomVariant,
-  linesweeperVariant,
-  tapaLoopVariant,
 ]);
 
 /** Canonical CSV / symmetryKey / RULES registration order (preserves exact hashes & rule tie-breaks). */
@@ -109,11 +101,6 @@ export const VARIANTS_CANONICAL = Object.freeze([
   balanceVariant,
   regionVisitsVariant,
   detourVariant,
-  moonsunVariant,
-  nagareruVariant,
-  slalomVariant,
-  linesweeperVariant,
-  tapaLoopVariant,
 ]);
 
 /** Return the ordered list of variant descriptors active on puzzle `P`. */

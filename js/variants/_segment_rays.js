@@ -1,10 +1,9 @@
 // Shared intersection-grid straight-segment & two-arm placement helpers (pure logic, no DOM).
 // Reused by vertex-length single-loop variants (Geradeweg, Shingoki, Balance Loop, etc.).
 
-const E_UNKNOWN = 0, E_ON = 1, E_OFF = 2;
-const OFF = 1;
+import { E_UNKNOWN, E_ON, E_OFF, OFF, DIR_WORD } from '../constants.js';
 
-export const DIR_WORD = ['up', 'right', 'down', 'left'];
+export { DIR_WORD };
 export const PERP_DIRS = [[1, 3], [0, 2], [1, 3], [0, 2]];
 export const CORNERS = [[0, 1], [1, 2], [2, 3], [3, 0]];
 

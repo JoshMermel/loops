@@ -12,7 +12,9 @@ import {
   describeRecipe,
 } from './gen/custom.js';
 
-const STORAGE_KEY = 'loops_builder_recipe';
+import { KEY_BUILDER_RECIPE } from './storage_keys.js';
+
+const STORAGE_KEY = KEY_BUILDER_RECIPE;
 
 const SIZE_PRESETS = [
   { label: '6×6', rows: 6, cols: 6 },

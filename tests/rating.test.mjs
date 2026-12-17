@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   compile, parseCsv, solve, initialState, isSolved, decodeSolution, encodeSolution,
-  E_ON, E_OFF, OFF, LOOP, WHITE, BLACK,
+  E_ON, E_OFF, OFF, WHITE, BLACK,
 } from '../js/logic.js';
 import { RULES, rate, solvedByRules, nextStep, nextSteps, applySets, TIERS, detectSymmetries, findSymmetry } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
@@ -279,7 +279,6 @@ test('shadeConnect and shadeConnectClue detect enclosed pockets and anchor trapp
   const PaOut = compile({ name: 'sc_anchor_out', rows: 4, cols: 4, clues: [] });
   const stAOut = initialState(PaOut);
   stAOut.face = new Uint8Array(9);
-  const fc3 = 3;
   // (1,1) opposite to (0,1), (1,0), (2,1) via E_ON; (1,2) also opposite to (1,1) via E_OFF from (0,1)-(0,2)-(1,2)
   stAOut.e[PaOut.faceEdges[4 * 4 + 0]] = E_ON;  // U of (1,1)
   stAOut.e[PaOut.faceEdges[4 * 4 + 3]] = E_ON;  // L of (1,1)

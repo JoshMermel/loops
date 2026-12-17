@@ -1,5 +1,5 @@
 // Pure Book Picker hierarchy & Browse Grid section models + thin DOM renderers.
-import { beyondHints } from './rating.js';
+import { beyondHints } from './constants.js';
 import { isPuzzleSolved } from './session.js';
 
 export function bookPathOf(b) {

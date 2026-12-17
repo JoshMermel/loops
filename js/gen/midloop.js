@@ -167,7 +167,7 @@ export function generateMidloopPuzzle({
         return rr < padR || rr > rows - 1 - padR || cc < padC || cc > cols - 1 - padC;
       });
     }
-    let cluesInit = [];
+    const cluesInit = [];
     let slitherInit = [];
     let whiteSet = null;
     if (isMasyu) {

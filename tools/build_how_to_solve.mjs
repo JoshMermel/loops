@@ -7,7 +7,7 @@ import path from 'node:path';
 import { RULES, TIERS, TIER_INFO, HUMAN_ORDER } from '../js/rating.js';
 import { VARIANTS_CANONICAL } from '../js/variants/index.js';
 import { MEDIUM_MAX, HARD_MAX } from '../js/imagine.js';
-import { repoRoot } from './_cli.mjs';
+import { repoRoot, writeFileAtomic } from './_cli.mjs';
 
 const imagineCostLabel = (r) => (
   r.id === 'imagineLocal' ? `cost 22–${MEDIUM_MAX} (dynamic)`
@@ -125,7 +125,7 @@ const emitRuleMd = (r, heading = '###') => {
       '',
     );
   } else {
-    say('*No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).*', '');
+    say(`*${r.noDoc || 'No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).'}*`, '');
   }
   say('---', '');
 };
@@ -204,7 +204,7 @@ say(
 );
 for (const r of hybridRules) emitRuleMd(r, '####');
 
-fs.writeFileSync(path.join(root, 'docs', 'how_to_solve.md'), out.join('\n').replace(/\n---\n$/, '\n'), 'utf8');
+writeFileAtomic(path.join(root, 'docs', 'how_to_solve.md'), out.join('\n').replace(/\n---\n$/, '\n'));
 
 // ------------------------------------------------------------ Standalone HTML generation
 
@@ -221,7 +221,7 @@ const renderRuleCardHtml = (r) => {
       <blockquote>Hint says: "${esc(e.text)}"</blockquote>`;
   } else {
     body = `
-      <p class="none">No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).</p>`;
+      <p class="none">${esc(r.noDoc || 'No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).')}</p>`;
   }
   return `
     <section class="rule-card" id="${esc(r.id)}">
@@ -507,5 +507,5 @@ htmlParts.push(`
 </html>
 `);
 
-fs.writeFileSync(path.join(root, 'docs', 'how_to_solve.html'), htmlParts.join('\n'), 'utf8');
+writeFileAtomic(path.join(root, 'docs', 'how_to_solve.html'), htmlParts.join('\n'));
 console.log(`Generated docs/how_to_solve.md and docs/how_to_solve.html (${examples.length} illustrated rules across ${RULES.length} total rules).`);

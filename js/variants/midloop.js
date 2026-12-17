@@ -10,11 +10,9 @@
 // Works standalone (pure Mid-loop) or composed with Masyu circles, Slitherlink numbers,
 // Full board (Hamiltonian cycle), givens, and Swiss cheese voids.
 
+import { E_UNKNOWN, E_ON, E_OFF, LOOP, OFF, WHITE, BLACK } from '../constants.js';
 import { createParityDSU, getDualEdges, canonFaceOf, linkKnownDualEdges } from '../dual.js';
-
-const E_UNKNOWN = 0, E_ON = 1, E_OFF = 2;
-const LOOP = 2, OFF = 1;
-const WHITE = 1, BLACK = 2;
+import { drawnArmLen } from './_segment_rays.js';
 
 /** Axis directions: axis 0 = vertical (dNeg=0 U, dPos=2 D), axis 1 = horizontal (dNeg=3 L, dPos=1 R). */
 const AXIS_NEG = [0, 3];
@@ -173,12 +171,12 @@ export function compileMidloop(P, raw) {
 }
 
 /** Append CSV tokens `r:c:MC` | `r:c:MH` | `r:c:MV` to `parts`. */
-export function serializeMidloop(p, parts) {
+function serializeMidloop(p, parts) {
   for (const md of p.midloop || []) parts.push(`${md.r}:${md.c}:M${md.dir}`);
 }
 
 /** Parse a `MC` | `MH` | `MV` CSV clue token. Returns true if consumed. */
-export function parseMidloopToken(r, c, tag, acc) {
+function parseMidloopToken(r, c, tag, acc) {
   if (tag === 'MC' || tag === 'MH' || tag === 'MV') {
     acc.midloop.push({ r, c, dir: tag[1] });
     return true;
@@ -187,7 +185,7 @@ export function parseMidloopToken(r, c, tag, acc) {
 }
 
 /** Canonical dihedral-transformed Mid-loop string for `symmetryKey`. */
-export function symmetryMidloop(p, swap, flipR, flipC) {
+function symmetryMidloop(p, swap, flipR, flipC) {
   const list = p.midloop || [];
   if (!list.length) return '';
   const R = swap ? p.cols : p.rows;
@@ -213,7 +211,7 @@ export function symmetryMidloop(p, swap, flipR, flipC) {
 }
 
 /** Rotate Mid-loop dots 90° CW for a board of size R x C -> C x R. */
-export function rotateMidloopCW(P) {
+function rotateMidloopCW(P) {
   const R = P.rows;
   return (P.midloop || []).map((md) => {
     if (md.dir === 'C') return { r: md.c, c: R - 1 - md.r, dir: 'C' };
@@ -328,7 +326,7 @@ function scanMidloopAxis(P, st, m, axis, negE, posE, negC, posC, stopAtFirst = f
 }
 
 /** Fast zero-allocation check: does dot `m` have at least one valid symmetric half-length along `axis`? */
-export function hasValidMidloopK(P, st, m, axis) {
+function hasValidMidloopK(P, st, m, axis) {
   return scanMidloopAxis(P, st, m, axis, null, null, null, null, true) !== 0;
 }
 
@@ -373,7 +371,7 @@ export function firstUnsatisfiedMidloop(P, edges) {
 }
 
 /** Exact solution check: every Mid-loop dot sits at the exact midpoint of its straight loop segment. */
-export function isMidloopSatisfied(P, edges) {
+function isMidloopSatisfied(P, edges) {
   return firstUnsatisfiedMidloop(P, edges) < 0;
 }
 
@@ -448,7 +446,7 @@ export function propagateMidloopDot(P, st, k, setEdge, setCell) {
  *     have equal contiguous drawn length `k`, if one tip is already stopped (border/void, X, or
  *     drawn 90° turn), auto-X the straight continuation past the opposite tip.
  */
-export function autoXMidloop(P, w, add) {
+function autoXMidloop(P, w, add) {
   if (!P.hasMidloop) return false;
   const { ed, nb, midloop } = P;
   let changed = false;
@@ -542,18 +540,6 @@ function knownAxisOf(P, st, m) {
   return -1;
 }
 
-/** Measure contiguous drawn ON length from `start` along `dir`. */
-function drawnSideLen(ed, nb, e, start, dir) {
-  let len = 0, cur = start;
-  while (true) {
-    const x = ed[cur * 4 + dir];
-    if (x < 0 || e[x] !== E_ON) break;
-    len++;
-    cur = nb[cur * 4 + dir];
-  }
-  return len;
-}
-
 /** Measure immediate straight stop distance (first OFF/border/perp-ON/Black/dot) from `start` along `dir`. */
 function sideBlockedDist(P, st, start, dir, axis, checkStartPerp) {
   const { ed, nb, midloopAtCell, midloopAtEdge } = P;
@@ -625,8 +611,8 @@ function checkMidSymExtend(P, st, k) {
   const { ed, nb } = P;
   const e = st.e;
   const dNeg = AXIS_NEG[axis], dPos = AXIS_POS[axis];
-  const lenN = drawnSideLen(ed, nb, e, m.a, dNeg);
-  const lenP = drawnSideLen(ed, nb, e, m.b, dPos);
+  const lenN = drawnArmLen(ed, nb, e, m.a, dNeg);
+  const lenP = drawnArmLen(ed, nb, e, m.b, dPos);
   const target = Math.max(lenN, lenP, m.dir === 'C' ? 1 : 0);
   if (lenN >= target && lenP >= target) return null;
   const sets = [];
@@ -996,7 +982,7 @@ export function midloopContradiction(P, st, scopeMids = null) {
 }
 
 /** Human Mid-loop rules for splicing into `RULES` in `js/rating.js`. */
-export const MIDLOOP_RULES = [
+const MIDLOOP_RULES = [
   {
     id: 'midVertexAxis',
     tier: 'Beginner',
@@ -1037,12 +1023,12 @@ export const MIDLOOP_RULES = [
 // ------------------------------------------------------------ Hint explanations
 
 /** Format a Mid-loop dot's human location (e.g., `B3` for a vertex dot, `B3–C3` for an edge dot). */
-export function midDotLoc(P, m, { cellName, edgeName }) {
+function midDotLoc(P, m, { cellName, edgeName }) {
   return m.dir === 'C' ? cellName(P, m.cell) : edgeName(P, m.edge);
 }
 
 /** Short chain clause for Mid-loop steps inside an imagined chain (`js/explain.js`). */
-export function describeMidloopChainStep(P, s, helpers) {
+function describeMidloopChainStep(P, s, helpers) {
   if (!P.hasMidloop || !s.info || s.info.midIdx === undefined) return null;
   const m = P.midloop[s.info.midIdx];
   if (!m) return null;
@@ -1064,11 +1050,11 @@ export function describeMidloopChainStep(P, s, helpers) {
 }
 
 /** Full explanation + non-spoiling nudge for Mid-loop rules (`js/explain.js`). */
-export function explainMidloopStep(P, { rule, info, targets }, helpers) {
+function explainMidloopStep(P, { rule, info, targets }, helpers) {
   if (!P.hasMidloop || !info || info.midIdx === undefined) return null;
   const m = P.midloop[info.midIdx];
   if (!m) return null;
-  const { cellName, edgeName, describeMarks, roles, nudgeRoles } = helpers;
+  const { cellName, describeMarks, roles, nudgeRoles } = helpers;
   const loc = midDotLoc(P, m, helpers);
   const axisWord = info.axis === 0 ? 'vertically' : 'horizontally';
   const otherAxis = info.axis === 0 ? 'horizontally' : 'vertically';

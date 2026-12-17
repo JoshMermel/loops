@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  compile, solve, propagate, cloneState, isSolved, encodeSolution, decodeSolution,
+  compile, solve, propagate, cloneState, isSolved, decodeSolution,
   toCsvRow, parseCsv, symmetryKey, puzzleHash, initialState, E_ON, E_OFF, E_UNKNOWN,
 } from '../js/logic.js';
 import { Board, interiorPlainVoids, CELL_SIZE, hitTestCoords } from '../js/board.js';

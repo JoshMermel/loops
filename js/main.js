@@ -2,18 +2,18 @@
 import {
   compile, parseCsv, toCsv, isSolved, puzzleHash, WHITE, BLACK,
 } from './logic.js';
-import { VARIANTS_CANONICAL, isOpenNoteCell } from './variants/index.js';
-import { TIER_INFO, beyondHints } from './rating.js';
+import { isOpenNoteCell } from './variants/index.js';
+import { TIER_INFO, beyondHints } from './constants.js';
 import {
-  computeHint, advanceHint, checkMarksAgainstSolution, formatCheckResult,
+  advanceHint, checkMarksAgainstSolution, formatCheckResult,
   serializePuzzleForWorker, cloneMarksForWorker,
-} from './hintstep.js';
+} from './hintcheck.js';
 import { makeHintRunner } from './hintrunner.js';
 import { makeGenRunner } from './genrunner.js';
 import {
   cycleEdgeMark, toggleEdgeCross, cycleFaceMark, cycleFaceMarkReverse, setFaceGroup,
   cycleGrayLabel, cycleGrayLabelReverse, cycleCellNote, toggleCellOff,
-  reconcileAutoGray, reconcileAutoMoonSun, reconcileCellNotes,
+  reconcileAutoGray, reconcileCellNotes,
   reconcileAutoX, reconcileAutoShade, applyAutoShade,
 } from './marks.js';
 import { buildHelpModel } from './helptext.js';
@@ -31,6 +31,11 @@ import {
   rememberFileBook as rememberFileBookIn, restoreFileBook as restoreFileBookFrom,
   clearFileBook as clearFileBookIn,
 } from './storage.js';
+import {
+  KEY_LAST, KEY_BOOK_IDX, KEY_CUSTOM_BOOK, KEY_SEEN_HELP, KEY_DARK,
+  KEY_COLOR_LINES, KEY_PATH_PALETTE, KEY_PATH_CUSTOM, KEY_AUTO_X, KEY_AUTO_SHADE,
+  KEY_INCREMENTAL_HINTS, readJsonObject,
+} from './storage_keys.js';
 import {
   isGivenEdge, emptyMarks, cloneMarks, sameMarks, isPristine as isPristineMarks,
   edgeBetween, xSolvedEdges, paintSolvedFaces, analyseBoard, isPuzzleSolved,
@@ -80,14 +85,14 @@ const state = {
   hint: null, // { sig, kind, index, hints, ... }
 };
 
-const savedCustom = (() => { try { return sanitizeCustom(JSON.parse(store.get('loops_pathCustom'))); } catch { return null; } })();
+const savedCustom = (() => { try { return sanitizeCustom(JSON.parse(store.get(KEY_PATH_CUSTOM))); } catch { return null; } })();
 const settings = {
-  colorLines: store.get('loops_colorLines') === '1',
-  palette: validId(store.get('loops_pathPalette'), savedCustom),
+  colorLines: store.get(KEY_COLOR_LINES) === '1',
+  palette: validId(store.get(KEY_PATH_PALETTE), savedCustom),
   custom: savedCustom,
-  autoX: store.get('loops_autoX') === '1',
-  autoShade: store.get('loops_autoShade') === '1',
-  incrementalHints: store.get('loops_incrementalHints') !== '0',
+  autoX: store.get(KEY_AUTO_X) === '1',
+  autoShade: store.get(KEY_AUTO_SHADE) === '1',
+  incrementalHints: store.get(KEY_INCREMENTAL_HINTS) !== '0',
 };
 
 const board = new Board($('board'), {
@@ -142,7 +147,6 @@ const autoGrace = makeAutoGrace({ delayMs: AUTO_GRACE_MS });
 
 const reconcileAuto = (P, m) => {
   reconcileAutoGray(P, m);
-  reconcileAutoMoonSun(P, m);
   reconcileCellNotes(P, m);
   const preShade = reconcileAutoX(P, m, settings.autoX, { useShade: settings.autoShade });
   reconcileAutoShade(P, m, settings.autoShade, preShade);
@@ -207,33 +211,6 @@ function cycleGray(cell, reverse = false) {
       autoGrace.cancel();
       reconcileAuto(P, m);
     }
-    refresh();
-    return;
-  }
-  const mk = P.hasMoonSun && P.moonsunAtCell ? P.moonsunAtCell[cell] : -1;
-  if (mk >= 0 && m.msMode) {
-    const ms = P.moonsun[mk];
-    const rid = ms.regId;
-    const rm = P.moonsunRooms[rid];
-    if (!rm) return;
-    if (m.msMode[rid] && m.autoMS && m.autoMS[rid]) return;
-    const symMode = ms.t === 'S' ? 2 : 1;
-    if (rm.fixedMode !== 0) {
-      // In a single-type room, left-tap toggles the circle note on its symbol(s); right-click is a no-op
-      if (reverse) return;
-      m.msMode[rid] = m.msMode[rid] === symMode ? 0 : symMode;
-      if (m.autoMS) m.autoMS[rid] = 0;
-      autoGrace.cancel();
-      reconcileAuto(P, m);
-      refresh();
-      return;
-    }
-    // Left-tap picks this symbol for the room; right-click crosses out this symbol (picks the opposite)
-    const want = reverse ? (3 - symMode) : symMode;
-    m.msMode[rid] = m.msMode[rid] === want ? 0 : want;
-    if (m.autoMS) m.autoMS[rid] = 0;
-    autoGrace.cancel();
-    reconcileAuto(P, m);
     refresh();
     return;
   }
@@ -634,7 +611,7 @@ const showHint = (meta, text, extraLine, usedRoles, faceLabels = null, clueLabel
 
 const hintRunner = makeHintRunner({
   createWorker: () => new Worker(new URL('./hintworker.js', import.meta.url), { type: 'module' }),
-  runHere: (task) => computeHint(state.P, task.marks),
+  runHere: async (task) => (await import('./hintstep.js')).computeHint(state.P, task.marks),
 });
 
 const workerPuzzleKey = (P) => `${P.hashKey || P.name}:${P.rows}x${P.cols}`;
@@ -694,20 +671,18 @@ function hint(opts = {}) {
   if (hintRunner.busy) return;
 
   const targetP = state.P;
-  const fast = computeHint(targetP, state.marks, { maxWeight: 20 });
-  if (fast) {
-    state.hint = advanceHint(null, () => fast, { full, ...opts });
-    applyHintResult(state.hint);
-    return;
-  }
-
   const task = {
     key: workerPuzzleKey(targetP),
     puzzle: serializePuzzleForWorker(targetP),
     marks: cloneMarksForWorker(state.marks),
   };
-  toast('Thinking…');
+  let settled = false;
+  const thinkTimer = setTimeout(() => {
+    if (!settled && state.P === targetP && !state.solved) toast('Thinking…');
+  }, 80);
   hintRunner.run(task, (err, res) => {
+    settled = true;
+    clearTimeout(thinkTimer);
     if (state.P !== targetP || state.solved) return;
     if (err || !res) {
       toast('Hint failed — try again.');
@@ -784,17 +759,12 @@ function openPuzzle(idx) {
   applyBoardSize(layout.px);
   showInfo();
   refresh();
-  store.set('loops_last', JSON.stringify({ book: book.id, idx }));
+  store.set(KEY_LAST, JSON.stringify({ book: book.id, idx }));
   writeBookIdx(book.id, idx);
   scheduleHintWarm(state.P);
 }
 
-function readBookIndices() {
-  try {
-    const parsed = JSON.parse(store.get('loops_book_idx') || 'null');
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-  } catch { return {}; }
-}
+const readBookIndices = () => readJsonObject(store, KEY_BOOK_IDX);
 
 function savedBookIdx(bookId) {
   const idx = readBookIndices()[bookId];
@@ -804,7 +774,7 @@ function savedBookIdx(bookId) {
 function writeBookIdx(bookId, idx) {
   const map = readBookIndices();
   map[bookId] = idx;
-  store.set('loops_book_idx', JSON.stringify(map));
+  store.set(KEY_BOOK_IDX, JSON.stringify(map));
 }
 
 let openBookSeq = 0;
@@ -835,7 +805,7 @@ async function openBook(bookId, idx = 0) {
 const CUSTOM_BOOK_ID = 'file:custom-builder';
 const CUSTOM_BOOK_NAME = 'Custom Builder';
 const CUSTOM_BOOK_GROUP = 'Puzzle Builder';
-const CUSTOM_BOOK_KEY = 'loops_custom_book';
+const CUSTOM_BOOK_KEY = KEY_CUSTOM_BOOK;
 const MAX_CUSTOM_PUZZLES = 80;
 let defaultBookId = null;
 let prevRegularBookId = null;
@@ -931,8 +901,8 @@ async function init() {
   if (!state.books.length) { $('puz-info').textContent = 'No puzzle books found.'; return; }
 
   const params = new URLSearchParams(location.search);
-  let last = null;
-  try { last = JSON.parse(store.get('loops_last') || 'null'); } catch { /* ignore */ }
+  const parsedLast = readJsonObject(store, KEY_LAST);
+  const last = typeof parsedLast.book === 'string' && Number.isInteger(parsedLast.idx) ? parsedLast : null;
   let bookId = params.get('book') || (last && last.book) || manifest.default || state.books[0].id;
   const known = state.books.some((b) => b.id === bookId);
   if (!known) bookId = manifest.default || state.books[0].id;
@@ -1280,10 +1250,10 @@ function renderHelpModal() {
 }
 const helpModal = modalManager.setupModal('help-modal', 'help-btn', renderHelpModal);
 // Don't auto-open help or changelog if deep-linking directly to a puzzle (e.g. from docs/how_to_solve.md or shared links)
-const isFirstVisit = !store.get('loops_seenHelp');
+const isFirstVisit = !store.get(KEY_SEEN_HELP);
 const isDeepLink = new URLSearchParams(location.search).has('book');
 if (isFirstVisit && !isDeepLink) {
-  store.set('loops_seenHelp', '1');
+  store.set(KEY_SEEN_HELP, '1');
   helpModal.open();
 }
 wireChangelogModal({ modalManager, helpModal, store, isFirstVisit, isDeepLink });
@@ -1291,7 +1261,7 @@ wireChangelogModal({ modalManager, helpModal, store, isFirstVisit, isDeepLink })
 const osDarkMedia = window.matchMedia?.('(prefers-color-scheme: dark)') || null;
 
 function currentThemeMode() {
-  const saved = store.get('loops_dark');
+  const saved = store.get(KEY_DARK);
   return saved === '1' ? 'dark' : saved === '0' ? 'light' : 'system';
 }
 
@@ -1315,22 +1285,22 @@ $('setting-theme').addEventListener('click', (e) => {
   if (!btn) return;
   const mode = btn.dataset.themeMode;
   if (mode === 'system') {
-    store.del('loops_dark');
+    store.del(KEY_DARK);
     applyTheme(Boolean(osDarkMedia?.matches));
   } else {
-    store.set('loops_dark', mode === 'dark' ? '1' : '0');
+    store.set(KEY_DARK, mode === 'dark' ? '1' : '0');
     applyTheme(mode === 'dark');
   }
 });
 
 osDarkMedia?.addEventListener('change', (e) => {
-  if (store.get('loops_dark') === null) applyTheme(e.matches);
+  if (store.get(KEY_DARK) === null) applyTheme(e.matches);
 });
 
 $('setting-color-lines').checked = settings.colorLines;
 $('setting-color-lines').addEventListener('change', (e) => {
   settings.colorLines = e.target.checked;
-  store.set('loops_colorLines', settings.colorLines ? '1' : '0');
+  store.set(KEY_COLOR_LINES, settings.colorLines ? '1' : '0');
   board.setOptions({ colorLines: settings.colorLines });
   renderPaletteUI();
 });
@@ -1339,7 +1309,6 @@ function resyncAutoMarks({ renderOnNoChange = false } = {}) {
   if (!state.P) return;
   const syncOne = (m) => {
     reconcileAutoGray(state.P, m);
-    reconcileAutoMoonSun(state.P, m);
     reconcileCellNotes(state.P, m);
     const preShade = reconcileAutoX(state.P, m, settings.autoX, { useShade: settings.autoShade });
     const solvedNow = isSolved(state.P, m.edges);
@@ -1362,7 +1331,7 @@ $('setting-auto-x').checked = settings.autoX;
 $('setting-auto-x').addEventListener('change', (e) => {
   autoGrace.cancel();
   settings.autoX = e.target.checked;
-  store.set('loops_autoX', settings.autoX ? '1' : '0');
+  store.set(KEY_AUTO_X, settings.autoX ? '1' : '0');
   resyncAutoMarks({ renderOnNoChange: true });
 });
 
@@ -1370,14 +1339,14 @@ $('setting-auto-shade').checked = settings.autoShade;
 $('setting-auto-shade').addEventListener('change', (e) => {
   autoGrace.cancel();
   settings.autoShade = e.target.checked;
-  store.set('loops_autoShade', settings.autoShade ? '1' : '0');
+  store.set(KEY_AUTO_SHADE, settings.autoShade ? '1' : '0');
   resyncAutoMarks({ renderOnNoChange: true });
 });
 
 $('setting-incremental-hints').checked = settings.incrementalHints;
 $('setting-incremental-hints').addEventListener('change', (e) => {
   settings.incrementalHints = e.target.checked;
-  store.set('loops_incrementalHints', settings.incrementalHints ? '1' : '0');
+  store.set(KEY_INCREMENTAL_HINTS, settings.incrementalHints ? '1' : '0');
 });
 
 const renderPaletteUI = wirePaletteUI({ $, settings, store, pathColors, board, paletteOptions });
@@ -1468,6 +1437,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 // Expose a small test/screenshot hook on localhost (used by tools/capture_how_to_images.py)
+// Localhost-only debug & capture hook (used by optional Playwright script tools/capture_how_to_images.py).
 if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
   window.__loops = {
     get state() { return state; },

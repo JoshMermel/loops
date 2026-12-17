@@ -1,13 +1,13 @@
 // Composable custom puzzle generator for the interactive Puzzle Builder GUI.
 // Pure ES module (browser Web Worker & Node compatible, zero Node imports).
 import {
-  compile, solve, initialState, encodeSolution, isSolved,
-  E_ON, E_OFF,
+  compile, solve, isSolved,
+  E_ON,
 } from '../logic.js';
 import { TIERS, rate } from '../rating.js';
 import {
   makeRng, shuffle, randomLoop, randomSymmetricLoop, randomShapedLoop,
-  sampleSymmetricFullLoop, tightLoop, swissCheeseVoids,
+  sampleSymmetricFullLoop, swissCheeseVoids,
   BEGINNER_UPTO, MEDIUM_UPTO,
   allowedClues, allowedSlither, allowedMidloop,
   clueOrbitKeys, faceOrbitKeys, symEdgeMapFor,
@@ -896,7 +896,8 @@ function extractComposableUnits(recipe, empty, edges, symLayout, castleInit, ran
   }
 
   // 6. Regions (Entry-Exit / Double Back / Detour)
-  let regions = null, regionVisits = null, detour = null;
+  let regions = null, regionVisits = null;
+  const detour = null;
   if (recipe.regions !== 'none') {
     const N = rows * cols;
     const numRegions = Math.max(4, Math.round(N / (recipe.regions === 'entry-exit' ? 5.5 : 5)));

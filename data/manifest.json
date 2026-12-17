@@ -720,26 +720,6 @@
           "icon": "↪️",
           "blurb": "Visit every dot in one single loop; each corner number counts the exact number of 90° turns the loop makes inside that region."
         },
-        "Moon or Sun": {
-          "icon": "🌗",
-          "blurb": "Enter and exit every room once, visiting all Moons (no Suns) or all Suns (no Moons) per room and alternating Moon and Sun rooms along the loop."
-        },
-        "Nagareru": {
-          "icon": "💨",
-          "blurb": "Follow every route arrow straight in its direction while black blocks blow wind that forbids going upwind and bends crosswind paths downwind."
-        },
-        "Slalom": {
-          "icon": "⛷️",
-          "blurb": "Start and end at the circled origin, crossing every dashed gate straight at a right angle in numbered order (1 → 2 → …)."
-        },
-        "Linesweeper": {
-          "icon": "🧭",
-          "blurb": "Avoid numbered tiles; each number counts how many of its up to 8 surrounding dots (orthogonal + diagonal) are visited by the loop."
-        },
-        "Tapa-Like Loop": {
-          "icon": "🧱",
-          "blurb": "Avoid clue tiles; numbers list the lengths of separate contiguous runs of loop-visited dots around each tile’s 8 surrounding neighbors."
-        },
         "Uchisoto": {
           "icon": "◐",
           "blurb": "Created by Naoki Inaba — visit every dot in one single loop while keeping every IN room inside the loop and every OUT room outside."
@@ -4372,151 +4352,6 @@
       }
     },
     {
-      "id": "moonsun-intro",
-      "name": "Moon or Sun intro",
-      "label": "🌱 Intro (6×6–6×7)",
-      "file": "data/moonsun-intro.csv",
-      "count": 100,
-      "group": "Labs",
-      "sub": "Moon or Sun",
-      "blurb": "Small 6×6 and 6×7 Beginner Moon or Sun warm-ups, easiest first.",
-      "tiers": {
-        "Beginner": 100
-      }
-    },
-    {
-      "id": "moonsun-8x8",
-      "name": "Moon or Sun (8×8)",
-      "label": "🌗 Moon or Sun (8×8)",
-      "file": "data/moonsun-8x8.csv",
-      "count": 24,
-      "group": "Labs",
-      "sub": "Moon or Sun",
-      "blurb": "24 Moon or Sun puzzles across Beginner through Expert — enter every room once, alternating all Moons and all Suns.",
-      "tiers": {
-        "Beginner": 4,
-        "Medium": 8,
-        "Hard": 8,
-        "Expert": 4
-      }
-    },
-    {
-      "id": "nagareru-intro",
-      "name": "Nagareru intro",
-      "label": "🌱 Intro (6×6–6×7)",
-      "file": "data/nagareru-intro.csv",
-      "count": 100,
-      "group": "Labs",
-      "sub": "Nagareru",
-      "blurb": "Small 6×6 and 6×7 Beginner Nagareru warm-ups, easiest first.",
-      "tiers": {
-        "Beginner": 100
-      }
-    },
-    {
-      "id": "nagareru-8x8",
-      "name": "Nagareru (8×8)",
-      "label": "💨 Nagareru (8×8)",
-      "file": "data/nagareru-8x8.csv",
-      "count": 24,
-      "group": "Labs",
-      "sub": "Nagareru",
-      "blurb": "24 Nagareru puzzles across Beginner through Expert — follow route arrows straight and bend downwind past every black wind block.",
-      "tiers": {
-        "Beginner": 4,
-        "Medium": 8,
-        "Hard": 8,
-        "Expert": 4
-      }
-    },
-    {
-      "id": "slalom-intro",
-      "name": "Slalom intro",
-      "label": "🌱 Intro (6×6–6×7)",
-      "file": "data/slalom-intro.csv",
-      "count": 100,
-      "group": "Labs",
-      "sub": "Slalom",
-      "blurb": "Small 6×6 and 6×7 Beginner Slalom warm-ups, easiest first.",
-      "tiers": {
-        "Beginner": 100
-      }
-    },
-    {
-      "id": "slalom-8x8",
-      "name": "Slalom (8×8)",
-      "label": "⛷️ Slalom (8×8)",
-      "file": "data/slalom-8x8.csv",
-      "count": 24,
-      "group": "Labs",
-      "sub": "Slalom",
-      "blurb": "24 Slalom puzzles across Beginner through Expert — start at the circled origin and cross every dashed gate straight in numbered order.",
-      "tiers": {
-        "Beginner": 4,
-        "Medium": 8,
-        "Hard": 8,
-        "Expert": 4
-      }
-    },
-    {
-      "id": "linesweeper-intro",
-      "name": "Linesweeper intro",
-      "label": "🌱 Intro (6×6–6×7)",
-      "file": "data/linesweeper-intro.csv",
-      "count": 100,
-      "group": "Labs",
-      "sub": "Linesweeper",
-      "blurb": "Small 6×6 and 6×7 Beginner Linesweeper warm-ups, easiest first.",
-      "tiers": {
-        "Beginner": 100
-      }
-    },
-    {
-      "id": "linesweeper-8x8",
-      "name": "Linesweeper (8×8)",
-      "label": "🧭 Linesweeper (8×8)",
-      "file": "data/linesweeper-8x8.csv",
-      "count": 24,
-      "group": "Labs",
-      "sub": "Linesweeper",
-      "blurb": "24 Linesweeper puzzles across Beginner through Expert — each number counts how many of its 8 surrounding dots are visited by the loop.",
-      "tiers": {
-        "Beginner": 4,
-        "Medium": 8,
-        "Hard": 8,
-        "Expert": 4
-      }
-    },
-    {
-      "id": "tapaloop-intro",
-      "name": "Tapa-Like Loop intro",
-      "label": "🌱 Intro (6×6–6×7)",
-      "file": "data/tapaloop-intro.csv",
-      "count": 100,
-      "group": "Labs",
-      "sub": "Tapa-Like Loop",
-      "blurb": "Small 6×6 and 6×7 Beginner Tapa-Like Loop warm-ups, easiest first.",
-      "tiers": {
-        "Beginner": 100
-      }
-    },
-    {
-      "id": "tapaloop-8x8",
-      "name": "Tapa-Like Loop (8×8)",
-      "label": "🧱 Tapa-Like Loop (8×8)",
-      "file": "data/tapaloop-8x8.csv",
-      "count": 24,
-      "group": "Labs",
-      "sub": "Tapa-Like Loop",
-      "blurb": "24 Tapa-Like Loop puzzles across Beginner through Expert — match the cyclic runs of loop-visited dots around every clue tile.",
-      "tiers": {
-        "Beginner": 4,
-        "Medium": 8,
-        "Hard": 8,
-        "Expert": 4
-      }
-    },
-    {
       "id": "uchisoto-intro",
       "name": "Uchisoto intro",
       "label": "🌱 Intro (6×6–6×7)",
@@ -4596,14 +4431,8 @@
       "label": "Armory",
       "group": "Hidden",
       "file": "data/armory.csv",
-      "count": 131,
-      "hidden": true,
-      "tiers": {
-        "Beginner": 35,
-        "Medium": 68,
-        "Hard": 25,
-        "Expert": 3
-      }
+      "count": 123,
+      "hidden": true
     }
   ]
 }

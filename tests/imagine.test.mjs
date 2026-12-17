@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  compile, parseCsv, initialState, decodeSolution, E_ON, E_OFF, E_UNKNOWN, LOOP,
+  compile, parseCsv, initialState, decodeSolution, E_ON, E_OFF, E_UNKNOWN,
 } from '../js/logic.js';
 import { rate } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';

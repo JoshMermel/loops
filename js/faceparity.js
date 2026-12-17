@@ -521,7 +521,8 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
     if (useSlither && opts && opts.stepCache) opts.stepCache.faceSlitherEmpty = true;
     return [];
   }
-  let { EXT, compress, diff, relate } = fp;
+  const { EXT, relate } = fp;
+  let { compress, diff } = fp;
   const emitFaces = Boolean(useClues && st.face);
   const dual = getDualEdges(P);
   const faceHoleId = P.hasVoids ? P.faceHoleId : null;
@@ -613,9 +614,9 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
     if (anchored) {
       const pA = extractPath(extTree, EXT, fA) || [];
       const pB = extractPath(extTree, EXT, fB) || [];
-      const [near, far, pNear, pFar, parNear] = pA.length <= pB.length
-        ? [fA, fB, pA, pB, parA]
-        : [fB, fA, pB, pA, parA ^ rel];
+      const [near, far, pNear, pFar] = pA.length <= pB.length
+        ? [fA, fB, pA, pB]
+        : [fB, fA, pB, pA];
       const direct = pFar.length > 1 ? shortestPath(adj, near, far, pFar.length - 1) : null;
       chains = direct ? [pNear, direct] : [pA, pB];
     } else {

@@ -7,14 +7,13 @@
 //     (so `n = 1` can never go straight through — a straight run always has length >= 2).
 //   * Turning 90° at the circle: BOTH orthogonal straight arms meeting at that corner have length `n`.
 
+import { E_UNKNOWN, E_ON, E_OFF } from '../constants.js';
 import {
   DIR_WORD, PERP_DIRS, CORNERS,
   buildVertexRays, drawnArmLen, buildTwoArmPlacement, twoArmPlacementFeasible,
   collectPlacementWatchEdges, buildEdgeWakeCSR, propagateTwoArmClue, intersectTwoArmClue,
   classifyTwoArmMoves, legFailureReason, legFitsFast, isArmCapped, formatChainEdgeSets,
 } from './_segment_rays.js';
-
-const E_UNKNOWN = 0, E_ON = 1, E_OFF = 2;
 
 /** True if edge `x` is in any Geradeweg clue's local watch neighborhood (used for lookahead frontier). */
 export function isGeradeEdge(P, x) {
@@ -105,12 +104,12 @@ export function compileGeradeweg(P, raw) {
 }
 
 /** Serialize Geradeweg clues into CSV tokens `r:c:GW<n>`. */
-export function serializeGeradeweg(p, parts) {
+function serializeGeradeweg(p, parts) {
   for (const g of p.geradeweg || []) parts.push(`${g.r}:${g.c}:GW${g.n}`);
 }
 
 /** Parse a Geradeweg CSV token `(r, c, tag, acc)`. Returns true if matched. */
-export function parseGeradewegToken(r, c, tag, acc) {
+function parseGeradewegToken(r, c, tag, acc) {
   if (!tag.startsWith('GW') || tag.length < 3) return false;
   const n = Number(tag.slice(2));
   if (!Number.isInteger(n) || n < 1) return false;
@@ -119,7 +118,7 @@ export function parseGeradewegToken(r, c, tag, acc) {
 }
 
 /** Symmetry serialization for Geradeweg clues under dihedral transform `(swap, flipR, flipC)`. */
-export function symmetryGeradeweg(p, swap, flipR, flipC) {
+function symmetryGeradeweg(p, swap, flipR, flipC) {
   const list = p.geradeweg || [];
   if (!list.length) return '';
   const R = swap ? p.cols : p.rows;
@@ -134,17 +133,15 @@ export function symmetryGeradeweg(p, swap, flipR, flipC) {
 }
 
 /** Rotate Geradeweg clues 90° clockwise: `(r, c) -> (c, rows - 1 - r)`. */
-export function rotateGeradewegCW(P) {
+function rotateGeradewegCW(P) {
   const R = P.rows;
   return (P.geradeweg || []).map((g) => ({ r: g.c, c: R - 1 - g.r, n: g.n }));
 }
 
 // ------------------------------------------------------------ Placement feasibility & exact propagator
 
-export const placementFeasible = twoArmPlacementFeasible;
-
 /** True if Geradeweg clue `g` has at least one feasible placement in `st`. */
-export function hasValidGeradePlacement(st, g) {
+function hasValidGeradePlacement(st, g) {
   const pls = g.placements;
   for (let i = 0; i < pls.length; i++) {
     if (twoArmPlacementFeasible(st, pls[i])) return true;
@@ -188,7 +185,7 @@ export function firstUnsatisfiedGerade(P, e) {
 }
 
 /** True if every Geradeweg clue on `P` is satisfied by the completed loop in `e`. */
-export function isGeradeSatisfied(P, e) {
+function isGeradeSatisfied(P, e) {
   return firstUnsatisfiedGerade(P, e) < 0;
 }
 
@@ -251,7 +248,7 @@ export function geradeStates(P, marks) {
  *   3. Known turn (2 perpendicular drawn edges) -> cap at step `n` when `n` edges are drawn along an arm.
  *   4. Known straight (2 opposite drawn edges) whose drawn straight length already equals `n` -> both caps X.
  */
-export function autoXGerade(P, w, add) {
+function autoXGerade(P, w, add) {
   if (!P.hasGeradeweg) return;
   const { ed, nb, geradeweg, geradeAtCell } = P;
 
@@ -633,7 +630,7 @@ export function findMediumGeradeStep(P, st, tryEmit) {
   return null;
 }
 
-export const GERADEWEG_RULES = [
+const GERADEWEG_RULES = [
   {
     id: 'geradeOneWall',
     tier: 'Beginner',
@@ -701,7 +698,7 @@ export const GERADEWEG_RULES = [
 
 // ------------------------------------------------------------ Explanations & chain prose
 
-export function describeGeradeChainStep(P, s, { cellName, edgeName, joinList }) {
+function describeGeradeChainStep(P, s, { cellName, edgeName, joinList }) {
   const { rule, info, sets } = s;
   if (!rule.startsWith('gerade')) return null;
   const loc = cellName(P, info.cell);
@@ -734,7 +731,7 @@ export function describeGeradeChainStep(P, s, { cellName, edgeName, joinList }) 
   }
 }
 
-export function explainGeradeStep(P, { rule, info, targets }, { cellName, describeMarks, roles, nudgeRoles }) {
+function explainGeradeStep(P, { rule, info, targets }, { cellName, describeMarks, roles, nudgeRoles }) {
   if (!rule.startsWith('gerade')) return null;
   if (roles && info.cell !== undefined) {
     roles.clue.push(info.cell);

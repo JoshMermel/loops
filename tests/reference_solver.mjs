@@ -17,15 +17,11 @@ function isTurn(a, b, c, cols) {
  * Enumerates every undirected simple cycle on the grid and checks all active clue rules directly on the cycle's vertices.
  */
 export function referenceCount(p) {
-  const { rows, cols, clues = [], slither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], balance = [], regions = null, regionVisits = [], detour = [], moonsun = [], nagareru = [], slalom = [], linesweeper = [], tapaloop = [], fullBoard = false, givens = [], voids = [] } = p;
+  const { rows, cols, clues = [], slither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], balance = [], regions = null, regionVisits = [], detour = [], fullBoard = false, givens = [], voids = [] } = p;
   const N = rows * cols;
   const voidSet = new Set([
     ...voids.map((v) => v.r * cols + v.c),
     ...castle.map((cw) => cw.r * cols + cw.c),
-    ...nagareru.filter((ng) => ng.t === 'B').map((ng) => ng.r * cols + ng.c),
-    ...slalom.filter((sl) => sl.t === 'B').map((sl) => sl.r * cols + sl.c),
-    ...linesweeper.map((ls) => ls.r * cols + ls.c),
-    ...tapaloop.map((tl) => tl.r * cols + tl.c),
   ]);
   const activeCount = N - voidSet.size;
   const clueType = new Map();
@@ -60,51 +56,6 @@ export function referenceCount(p) {
   const balanceMap = new Map();
   for (const bl of balance) balanceMap.set(bl.r * cols + bl.c, bl);
 
-  const ngDirIdx = { U: 0, R: 1, D: 2, L: 3 };
-  const nagareruArrowMap = new Map();
-  const nagareruWindsAt = Array.from({ length: N }, () => []);
-  for (const ng of nagareru) {
-    const d = ngDirIdx[ng.dir];
-    if (ng.t === 'A') {
-      nagareruArrowMap.set(ng.r * cols + ng.c, d);
-    } else if (ng.t === 'B') {
-      const [dr, dc] = DIRS[d];
-      let rr = ng.r + dr, cc = ng.c + dc;
-      while (rr >= 0 && rr < rows && cc >= 0 && cc < cols) {
-        const u = rr * cols + cc;
-        if (voidSet.has(u)) break;
-        nagareruWindsAt[u].push(d);
-        rr += dr; cc += dc;
-      }
-    }
-  }
-
-  let slalomOrigin = -1;
-  const slalomGates = [];
-  const slalomGateAt = new Map();
-  if (slalom.length > 0) {
-    for (const s of slalom) {
-      if (s.t === 'O') slalomOrigin = s.r * cols + s.c;
-      else if (s.t === 'H' || s.t === 'V') {
-        const gIdx = slalomGates.length;
-        const cells = [];
-        for (let k = 0; k < s.len; k++) {
-          const u = (s.r + (s.t === 'V' ? k : 0)) * cols + (s.c + (s.t === 'H' ? k : 0));
-          cells.push(u);
-          slalomGateAt.set(u, gIdx);
-        }
-        slalomGates.push({ orient: s.t, cells, order: 0 });
-      }
-    }
-    for (const s of slalom) {
-      if (s.t === 'B' && s.dir) {
-        const [dr, dc] = DIRS[ngDirIdx[s.dir]];
-        const gIdx = slalomGateAt.get((s.r + dr) * cols + (s.c + dc));
-        if (gIdx !== undefined) slalomGates[gIdx].order = s.n;
-      }
-    }
-  }
-
   // Build plain adjacency list per vertex (skipping voids and banned given walls)
   const adj = Array.from({ length: N }, (_, i) => {
     if (voidSet.has(i)) return [];
@@ -130,8 +81,6 @@ export function referenceCount(p) {
     for (const i of geradeMap.keys()) if (i < maxStart) maxStart = i;
     for (const i of shingokiMap.keys()) if (i < maxStart) maxStart = i;
     for (const i of balanceMap.keys()) if (i < maxStart) maxStart = i;
-    for (const i of nagareruArrowMap.keys()) if (i < maxStart) maxStart = i;
-    if (slalomOrigin >= 0 && slalomOrigin < maxStart) maxStart = slalomOrigin;
   }
 
   const visited = new Uint8Array(N);
@@ -148,8 +97,6 @@ export function referenceCount(p) {
     for (const gi of geradeMap.keys()) if (!visited[gi]) return false;
     for (const si of shingokiMap.keys()) if (!visited[si]) return false;
     for (const bi of balanceMap.keys()) if (!visited[bi]) return false;
-    for (const ni of nagareruArrowMap.keys()) if (!visited[ni]) return false;
-    if (slalomOrigin >= 0 && !visited[slalomOrigin]) return false;
     // Must include every required given edge (and Mid-loop edge dot)
     let cycEdges = null;
     if (reqEdges.size > 0 || slither.length > 0 || castle.length > 0 || corral.length > 0 || inout.length > 0 || myopia.length > 0) {
@@ -287,120 +234,6 @@ export function referenceCount(p) {
         if (turns !== dt.n) return false;
       }
     }
-    // Check Moon or Sun independently directly on the enumerated cycle:
-    //   1. Every room must be entered and exited exactly once (so room sequence along cycle has R distinct rooms).
-    //   2. Every room must visit ALL of its moons & NO suns (M) OR ALL of its suns & NO moons (S) — never neither.
-    //   3. Consecutive rooms along the cycle strictly alternate M <-> S.
-    if (moonsun.length > 0) {
-      if (!regions || regions.length !== N) return false;
-      const roomIds = new Set();
-      for (let i = 0; i < N; i++) if (!voidSet.has(i) && regions[i] >= 0) roomIds.add(regions[i]);
-      const R = roomIds.size;
-      if (R < 2 || (R & 1) === 1) return false;
-
-      // Collect ordered rooms visited along the cycle (each contiguous run of same region = 1 entry)
-      let startIdx = -1;
-      for (let k = 0; k < L; k++) {
-        if (regions[path[k]] !== regions[path[(k - 1 + L) % L]]) { startIdx = k; break; }
-      }
-      if (startIdx < 0) return false; // cycle stays inside a single room
-      const visitSeq = [];
-      for (let step = 0; step < L; step++) {
-        const rCur = regions[path[(startIdx + step) % L]];
-        if (!visitSeq.length || visitSeq[visitSeq.length - 1] !== rCur) visitSeq.push(rCur);
-      }
-      if (visitSeq.length !== R) return false;
-      if (new Set(visitSeq).size !== R) return false;
-
-      const byRoom = new Map();
-      for (const rid of roomIds) byRoom.set(rid, { moons: [], suns: [] });
-      for (const ms of moonsun) {
-        const u = ms.r * cols + ms.c;
-        const rid = regions[u];
-        const bucket = byRoom.get(rid);
-        if (!bucket) return false;
-        if (ms.t === 'M') bucket.moons.push(u);
-        else bucket.suns.push(u);
-      }
-      const modeOf = new Map();
-      for (const [rid, b] of byRoom) {
-        const mVis = b.moons.filter((u) => visited[u]).length;
-        const sVis = b.suns.filter((u) => visited[u]).length;
-        const isM = b.moons.length > 0 && mVis === b.moons.length && sVis === 0;
-        const isS = b.suns.length > 0 && sVis === b.suns.length && mVis === 0;
-        if (isM) modeOf.set(rid, 'M');
-        else if (isS) modeOf.set(rid, 'S');
-        else return false;
-      }
-      for (let i = 0; i < visitSeq.length; i++) {
-        if (modeOf.get(visitSeq[i]) === modeOf.get(visitSeq[(i + 1) % visitSeq.length])) return false;
-      }
-    }
-    // Check Nagareru independently: cycle must admit at least one orientation satisfying all route arrows and wind rays
-    if (nagareru.length > 0) {
-      const dirOf = (a, b) => {
-        const dr = ((b / cols) | 0) - ((a / cols) | 0);
-        const dc = (b % cols) - (a % cols);
-        return dr === -1 ? 0 : dc === 1 ? 1 : dr === 1 ? 2 : 3;
-      };
-      const checkDir = (rev) => {
-        for (let k = 0; k < L; k++) {
-          const prev = path[rev ? (k + 1) % L : (k - 1 + L) % L];
-          const cur = path[k];
-          const nxt = path[rev ? (k - 1 + L) % L : (k + 1) % L];
-          const inD = dirOf(prev, cur);
-          const outD = dirOf(cur, nxt);
-          const arr = nagareruArrowMap.get(cur);
-          if (arr !== undefined && (inD !== arr || outD !== arr)) return false;
-          const ws = nagareruWindsAt[cur];
-          for (let wi = 0; wi < ws.length; wi++) {
-            const w = ws[wi];
-            if (inD === (w ^ 2) || outD === (w ^ 2)) return false;
-            if (inD !== w && outD !== w) return false;
-          }
-        }
-        return true;
-      };
-      if (!checkDir(false) && !checkDir(true)) return false;
-    }
-    // Check Slalom independently:
-    //   1. Visit origin O.
-    //   2. Cross every gate straight perpendicularly at exactly 1 cell (no turns or parallel runs in any gate cell).
-    //   3. Visiting order of gates from O matches numbered gates 1..G in forward OR reverse direction.
-    if (slalom.length > 0) {
-      if (slalomOrigin < 0 || slalomGates.length === 0) return false;
-      const G = slalomGates.length;
-      const oPos = path.indexOf(slalomOrigin);
-      if (oPos < 0) return false;
-      const gateHits = new Array(G).fill(0);
-      const seq = [];
-      for (let step = 1; step < L; step++) {
-        const idx = (oPos + step) % L;
-        const cur = path[idx];
-        const gIdx = slalomGateAt.get(cur);
-        if (gIdx === undefined) continue;
-        const prev = path[(idx - 1 + L) % L];
-        const nxt = path[(idx + 1) % L];
-        if (isTurn(prev, cur, nxt, cols)) return false;
-        const pr = (prev / cols) | 0, cr = (cur / cols) | 0;
-        const horizMove = pr === cr;
-        // Horizontal gate must be crossed vertically (horizMove === false); vertical gate horizontally (horizMove === true)
-        if ((slalomGates[gIdx].orient === 'H') === horizMove) return false;
-        gateHits[gIdx]++;
-        seq.push(gIdx);
-      }
-      if (seq.length !== G) return false;
-      for (let g = 0; g < G; g++) if (gateHits[g] !== 1) return false;
-      let fwdOk = true, revOk = true;
-      for (let i = 0; i < G; i++) {
-        const ord = slalomGates[seq[i]].order;
-        if (ord > 0) {
-          if (ord !== i + 1) fwdOk = false;
-          if (ord !== G - i) revOk = false;
-        }
-      }
-      if (!fwdOk && !revOk) return false;
-    }
     // Check Castle Wall arrow counts & point-in-polygon W/B parity completely independently (ray-casting!)
     if (castle.length > 0) {
       for (const cw of castle) {
@@ -520,54 +353,6 @@ export function referenceCount(p) {
         }
         record(8, dL);
         if (minD >= 1e9 || gotMask !== my.mask) return false;
-      }
-    }
-    // Check Linesweeper 8-neighbor loop-visited counts
-    if (linesweeper.length > 0) {
-      for (const ls of linesweeper) {
-        let cnt = 0;
-        for (let dr = -1; dr <= 1; dr++) {
-          for (let dc = -1; dc <= 1; dc++) {
-            if (dr === 0 && dc === 0) continue;
-            const nr = ls.r + dr, nc = ls.c + dc;
-            if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
-            if (visited[nr * cols + nc]) cnt++;
-          }
-        }
-        if (cnt !== ls.n) return false;
-      }
-    }
-    // Check Tapa-Like Loop cyclic 8-neighbor visited runs (independent computation)
-    if (tapaloop.length > 0) {
-      const dr8 = [-1, -1, -1, 0, 1, 1, 1, 0];
-      const dc8 = [-1, 0, 1, 1, 1, 0, -1, -1];
-      for (const tl of tapaloop) {
-        const ring = new Uint8Array(8);
-        let ones = 0;
-        for (let b = 0; b < 8; b++) {
-          const nr = tl.r + dr8[b], nc = tl.c + dc8[b];
-          if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && visited[nr * cols + nc]) {
-            ring[b] = 1;
-            ones++;
-          }
-        }
-        let got;
-        if (ones === 0) got = '0';
-        else if (ones === 8) got = '8';
-        else {
-          let z = 0;
-          while (ring[z] === 1) z++;
-          const runs = [];
-          let cur = 0;
-          for (let s = 1; s <= 8; s++) {
-            if (ring[(z + s) & 7]) cur++;
-            else if (cur > 0) { runs.push(cur); cur = 0; }
-          }
-          runs.sort((a, b) => a - b);
-          got = runs.join('-');
-        }
-        const want = tl.nums.slice().sort((a, b) => a - b).join('-');
-        if (got !== want) return false;
       }
     }
     // Check white and black rules along the cycle

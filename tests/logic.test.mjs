@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   compile, solve, propagate, initialState, isSolved, encodeSolution, decodeSolution,
-  toCsv, parseCsv, cluesToString, cluesFromString, symmetryKey, puzzleHash, colName,
+  toCsv, parseCsv, cluesToString, symmetryKey, puzzleHash, colName,
   E_ON, E_OFF,
 } from '../js/logic.js';
 import { referenceCount } from './reference_solver.mjs';

@@ -13,11 +13,8 @@
 // CSV tokens: `r:c:CWU2`, `r:c:CBD0`, `r:c:CGL3`, `r:c:CWR1`, or unnumbered `r:c:CW` / `r:c:CB` / `r:c:CG`.
 // Works standalone or composed with Masyu, Slitherlink, Mid-loop, Hamilton cycle, givens, and Swiss cheese voids.
 
-import { OFF, E_UNKNOWN, E_ON, E_OFF, DR, DC, DIR_STR, DIR_WORD } from '../constants.js';
+import { OFF, E_UNKNOWN, E_ON, E_OFF, DR, DC, DIR_STR, DIR_WORD, DIR_IDX, DIR_ARROW } from '../constants.js';
 import { getDualEdges, computeClosedLoopParity } from '../dual.js';
-
-const DIR_IDX = { U: 0, R: 1, D: 2, L: 3 };
-const DIR_ARROW = { U: '↑', R: '→', D: '↓', L: '←', '': '' };
 
 /**
  * Compile Castle Wall tiles onto puzzle `P`.
@@ -293,7 +290,7 @@ export function compileCastle(P, raw) {
 }
 
 /** Serialize Castle Wall tiles into CSV token array `parts`. */
-export function serializeCastle(p, parts) {
+function serializeCastle(p, parts) {
   if (!p.castle || !p.castle.length) return;
   for (const cw of p.castle) {
     parts.push(cw.dir ? `${cw.r}:${cw.c}:C${cw.wall}${cw.dir}${cw.n}` : `${cw.r}:${cw.c}:C${cw.wall}`);
@@ -301,7 +298,7 @@ export function serializeCastle(p, parts) {
 }
 
 /** Parse one Castle Wall CSV token into `acc.castle`. Returns true if matched. */
-export function parseCastleToken(r, c, t, acc) {
+function parseCastleToken(r, c, t, acc) {
   const m = /^C([WBG])(?:([UDLR])(\d+))?$/.exec(t);
   if (!m) return false;
   const wall = m[1];
@@ -312,7 +309,7 @@ export function parseCastleToken(r, c, t, acc) {
 }
 
 /** Transform Castle Wall tiles under a dihedral symmetry `(swap, flipR, flipC)` for `symmetryKey`. */
-export function symmetryCastle(p, swap, flipR, flipC) {
+function symmetryCastle(p, swap, flipR, flipC) {
   const castle = p.castle || [];
   if (!castle.length) return '';
   const { rows, cols } = p;
@@ -337,7 +334,7 @@ export function symmetryCastle(p, swap, flipR, flipC) {
 }
 
 /** Rotate Castle Wall tiles 90° clockwise for `js/rotate.js`. */
-export function rotateCastleCW(P) {
+function rotateCastleCW(P) {
   if (!P.hasCastle) return [];
   const { rows } = P;
   return P.castle.map((cw) => ({
@@ -483,7 +480,7 @@ export function firstUnsatisfiedCastle(P, e) {
 /**
  * Check whether a complete closed loop `e` (E_ON=1 marks) satisfies all Castle Wall constraints.
  */
-export function isCastleSatisfied(P, e) {
+function isCastleSatisfied(P, e) {
   return firstUnsatisfiedCastle(P, e) < 0;
 }
 
@@ -737,7 +734,7 @@ export function castleContradiction(P, st, scopeCastles = null) {
 // ------------------------------------------------------------ UI Auto-X & live error states
 
 /** Auto-X bookkeeping for Castle Wall: 0 rays and satisfied rays cross out remaining parallel edges. */
-export function autoXCastle(P, w, add) {
+function autoXCastle(P, w, add) {
   if (!P.hasCastle) return false;
   const { castle } = P;
   let changed = false;
@@ -1129,7 +1126,7 @@ function evalCastleRayDiffPair(pr, e) {
 }
 
 /** Beginner Rule 1: a 0 arrow crosses out every parallel segment along its ray. */
-export function findCastleZero(P, st) {
+function findCastleZero(P, st) {
   if (!P.hasCastle) return [];
   const { castle } = P;
   const e = st.e;
@@ -1142,7 +1139,7 @@ export function findCastleZero(P, st) {
 }
 
 /** Beginner Rule 2: ray count completion (on === n -> X rest; on + unk === n -> draw rest). */
-export function findCastleCount(P, st) {
+function findCastleCount(P, st) {
   if (!P.hasCastle) return [];
   const { castle } = P;
   const e = st.e;
@@ -1157,7 +1154,7 @@ export function findCastleCount(P, st) {
 /**
  * Beginner Rule 3: direct 1-hop Inside/Outside wall edge (uses precomputed static boundary groups).
  */
-export function findCastleWallEdge(P, st) {
+function findCastleWallEdge(P, st) {
   const groups = P._castleWallGroups;
   if (!groups || !groups.length) return [];
   const e = st.e;
@@ -1172,7 +1169,7 @@ export function findCastleWallEdge(P, st) {
 /**
  * Medium Rule 4: collinear same-direction ray difference (uses precomputed collinear suffix pairs).
  */
-export function findCastleRayDiff(P, st) {
+function findCastleRayDiff(P, st) {
   const pairs = P._castleRayDiffPairs;
   if (!pairs || !pairs.length) return [];
   const e = st.e;
@@ -1700,7 +1697,7 @@ export function findCastleCrossRay(P, st) {
   return out;
 }
 
-export const CASTLE_RULES = [
+const CASTLE_RULES = [
   { id: 'castleZero', tier: 'Beginner', weight: 2, find: findCastleZero, label: 'a 0 arrow crosses out every parallel segment along its ray' },
   { id: 'castleCount', tier: 'Beginner', weight: 2, find: findCastleCount, label: 'a numbered arrow whose open segments match its count fills or crosses out the rest of its ray' },
   { id: 'castleWallEdge', tier: 'Beginner', weight: 3, find: findCastleWallEdge, label: 'an edge directly separating a white (inside) wall from the border or a black (outside) wall must be drawn, while same-color gaps are crossed out' },
@@ -1770,7 +1767,7 @@ export function findMediumCastleStep(P, st, tryEmit, scopeCastles = null) {
 }
 
 /** Describe a Castle Wall step inside an imagined chain. Returns null for non-Castle rules. */
-export function describeCastleChainStep(P, s, { cellName }) {
+function describeCastleChainStep(P, s, { cellName }) {
   const { rule, info = {} } = s;
   const cw = info.castleIdx !== undefined && P.castle ? P.castle[info.castleIdx] : null;
   const cn = cw ? cellName(P, cw.cell) : (info.cell !== undefined ? cellName(P, info.cell) : '');
@@ -1802,7 +1799,7 @@ export function describeCastleChainStep(P, s, { cellName }) {
 }
 
 /** Explain a Castle Wall human rule step for Hint. Returns { text, nudge } or null if not a Castle rule. */
-export function explainCastleStep(P, step, helpers) {
+function explainCastleStep(P, step, helpers) {
   const { rule, info = {}, targets } = step;
   const { cellName, describeMarks, roles, nudgeRoles } = helpers;
   const cw = info.castleIdx !== undefined && P.castle ? P.castle[info.castleIdx] : null;
@@ -2143,6 +2140,7 @@ export const castlewallVariant = {
     return g;
   },
   hasVertexClueAt: (P, i) => P.hasCastle && P.castleAtCell[i] >= 0,
+  occupiesVoidCell: (P, u) => Boolean(P.hasCastle && P.castleAtCell[u] >= 0),
   suppressFocusRing: (P, i) => P.castleAtCell[i] >= 0,
   renderPrint(P, { INK }) {
     let g = '';

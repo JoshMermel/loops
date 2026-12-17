@@ -1,8 +1,13 @@
 // Persistence helpers: localStorage wrapper, JSON progress export/import, and IndexedDB fallback for large CSV books.
 // Pure logic + injectable storage/IndexedDB backends so every path is unit-testable without a browser.
 
+import {
+  SAVE_PREFIX, KEY_SOLVED, KEY_BOOK_SOLVED, KEY_LAST, KEY_FILE_BOOK,
+  readJsonList, readJsonObject, warnOnce,
+} from './storage_keys.js';
+
 export const MAX_LOCAL_FILE_CHARS = 512 * 1024;
-export const SAVE_PREFIX = 'loops_save_';
+export { SAVE_PREFIX };
 export const BACKUP_VERSION = 1;
 const IDB_NAME = 'loops-files';
 const IDB_STORE = 'books';
@@ -43,8 +48,8 @@ export function createStore(backend = (typeof localStorage !== 'undefined' ? loc
 /** Write a progress key, evicting any cached localStorage CSV book if quota is tight. */
 export function persistProgress(store, k, v, onFull) {
   if (store.set(k, v)) return true;
-  if (store.get('loops_file_book') !== null) {
-    store.del('loops_file_book');
+  if (store.get(KEY_FILE_BOOK) !== null) {
+    store.del(KEY_FILE_BOOK);
     if (store.set(k, v)) return true;
   }
   onFull?.();
@@ -72,23 +77,12 @@ function sanitizeSavePayload(raw) {
 
 /** Read all solved hashes, in-progress puzzle saves, and last-opened location into a portable JSON object. */
 export function exportProgress(store, now = new Date()) {
-  let solved = [];
-  try {
-    const parsed = JSON.parse(store.get('loops_solved') || '[]');
-    if (Array.isArray(parsed)) {
-      solved = [...new Set(parsed.filter((h) => typeof h === 'string' && h.length > 0))];
-    }
-  } catch { /* ignore */ }
+  const solved = readJsonList(store, KEY_SOLVED);
 
-  let bookSolved = {};
-  try {
-    const parsed = JSON.parse(store.get('loops_book_solved') || '{}');
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      for (const [k, v] of Object.entries(parsed)) {
-        if (typeof k === 'string' && Number.isInteger(v) && v >= 0) bookSolved[k] = v;
-      }
-    }
-  } catch { /* ignore */ }
+  const bookSolved = {};
+  for (const [k, v] of Object.entries(readJsonObject(store, KEY_BOOK_SOLVED))) {
+    if (typeof k === 'string' && Number.isInteger(v) && v >= 0) bookSolved[k] = v;
+  }
 
   const saves = {};
   for (const k of store.keys().sort()) {
@@ -102,12 +96,10 @@ export function exportProgress(store, now = new Date()) {
   }
 
   let last = null;
-  try {
-    const parsed = JSON.parse(store.get('loops_last') || 'null');
-    if (parsed && typeof parsed === 'object' && typeof parsed.book === 'string' && Number.isInteger(parsed.idx) && parsed.idx >= 0) {
-      last = { book: parsed.book, idx: parsed.idx };
-    }
-  } catch { /* ignore */ }
+  const parsedLast = readJsonObject(store, KEY_LAST);
+  if (typeof parsedLast.book === 'string' && Number.isInteger(parsedLast.idx) && parsedLast.idx >= 0) {
+    last = { book: parsedLast.book, idx: parsedLast.idx };
+  }
 
   return {
     app: 'loops',
@@ -163,21 +155,13 @@ export function importProgress(store, input, { mode = 'merge', onFull } = {}) {
 
   if (mode === 'replace') {
     for (const k of store.keys()) {
-      if (k.startsWith(SAVE_PREFIX) || k === 'loops_solved' || k === 'loops_book_solved') {
+      if (k.startsWith(SAVE_PREFIX) || k === KEY_SOLVED || k === KEY_BOOK_SOLVED) {
         store.del(k);
       }
     }
   }
 
-  let existingSolved = new Set();
-  if (mode !== 'replace') {
-    try {
-      const parsed = JSON.parse(store.get('loops_solved') || '[]');
-      if (Array.isArray(parsed)) {
-        existingSolved = new Set(parsed.filter((h) => typeof h === 'string' && h.length > 0));
-      }
-    } catch { /* ignore */ }
-  }
+  const existingSolved = mode === 'replace' ? new Set() : new Set(readJsonList(store, KEY_SOLVED));
 
   const mergedSolved = new Set(existingSolved);
   let solvedAdded = 0;
@@ -189,7 +173,7 @@ export function importProgress(store, input, { mode = 'merge', onFull } = {}) {
   }
 
   let failed = 0;
-  if (!persistProgress(store, 'loops_solved', JSON.stringify([...mergedSolved]), onFull)) {
+  if (!persistProgress(store, KEY_SOLVED, JSON.stringify([...mergedSolved]), onFull)) {
     failed++;
   }
 
@@ -210,14 +194,9 @@ export function importProgress(store, input, { mode = 'merge', onFull } = {}) {
   // Merge bookSolved hints conservatively (recomputed on demand when books open)
   const mergedBookSolved = {};
   if (mode !== 'replace') {
-    try {
-      const prev = JSON.parse(store.get('loops_book_solved') || '{}');
-      if (prev && typeof prev === 'object' && !Array.isArray(prev)) {
-        for (const [k, v] of Object.entries(prev)) {
-          if (Number.isInteger(v) && v >= 0) mergedBookSolved[k] = v;
-        }
-      }
-    } catch { /* ignore */ }
+    for (const [k, v] of Object.entries(readJsonObject(store, KEY_BOOK_SOLVED))) {
+      if (Number.isInteger(v) && v >= 0) mergedBookSolved[k] = v;
+    }
   }
   if (data.bookSolved && typeof data.bookSolved === 'object' && !Array.isArray(data.bookSolved)) {
     for (const [k, v] of Object.entries(data.bookSolved)) {
@@ -226,11 +205,11 @@ export function importProgress(store, input, { mode = 'merge', onFull } = {}) {
       }
     }
   }
-  store.set('loops_book_solved', JSON.stringify(mergedBookSolved));
+  store.set(KEY_BOOK_SOLVED, JSON.stringify(mergedBookSolved));
 
   if (data.last && typeof data.last === 'object' && typeof data.last.book === 'string'
-    && Number.isInteger(data.last.idx) && data.last.idx >= 0 && !store.get('loops_last')) {
-    store.set('loops_last', JSON.stringify({ book: data.last.book, idx: data.last.idx }));
+    && Number.isInteger(data.last.idx) && data.last.idx >= 0 && !store.get(KEY_LAST)) {
+    store.set(KEY_LAST, JSON.stringify({ book: data.last.book, idx: data.last.idx }));
   }
 
   return {
@@ -269,7 +248,8 @@ async function idbPutFile(idb, record) {
       tx.onerror = () => resolve(false);
       tx.onabort = () => resolve(false);
     });
-  } catch {
+  } catch (err) {
+    warnOnce('idb-put', 'IndexedDB file-book write failed; keeping book in session only.', err);
     return false;
   } finally {
     try { db?.close?.(); } catch { /* ignore */ }
@@ -287,7 +267,8 @@ async function idbGetFile(idb) {
       req.onsuccess = () => resolve(req.result || null);
       req.onerror = () => resolve(null);
     });
-  } catch {
+  } catch (err) {
+    warnOnce('idb-get', 'IndexedDB file-book read failed.', err);
     return null;
   } finally {
     try { db?.close?.(); } catch { /* ignore */ }
@@ -306,7 +287,9 @@ async function idbDeleteFile(idb) {
       tx.onerror = () => resolve();
       tx.onabort = () => resolve();
     });
-  } catch { /* ignore */ } finally {
+  } catch (err) {
+    warnOnce('idb-del', 'IndexedDB file-book cleanup failed.', err);
+  } finally {
     try { db?.close?.(); } catch { /* ignore */ }
   }
 }
@@ -321,14 +304,14 @@ export async function rememberFileBook(store, name, text, {
   maxLocalChars = MAX_LOCAL_FILE_CHARS,
 } = {}) {
   if (text.length <= maxLocalChars) {
-    const ok = store.set('loops_file_book', JSON.stringify({ name, text }));
+    const ok = store.set(KEY_FILE_BOOK, JSON.stringify({ name, text }));
     if (ok) {
       await idbDeleteFile(idb);
       return { saved: true, backend: 'localStorage' };
     }
-    store.del('loops_file_book');
+    store.del(KEY_FILE_BOOK);
   } else {
-    store.del('loops_file_book');
+    store.del(KEY_FILE_BOOK);
   }
   const okIdb = await idbPutFile(idb, { name, text });
   return okIdb ? { saved: true, backend: 'indexedDB' } : { saved: false, backend: 'session' };
@@ -338,13 +321,8 @@ export async function rememberFileBook(store, name, text, {
 export async function restoreFileBook(store, {
   idb = (typeof indexedDB !== 'undefined' ? indexedDB : null),
 } = {}) {
-  try {
-    const raw = store.get('loops_file_book');
-    if (raw) {
-      const f = JSON.parse(raw);
-      if (f && typeof f.name === 'string' && typeof f.text === 'string') return f;
-    }
-  } catch { /* ignore */ }
+  const f = readJsonObject(store, KEY_FILE_BOOK);
+  if (typeof f.name === 'string' && typeof f.text === 'string') return f;
   const rec = await idbGetFile(idb);
   if (rec && typeof rec.name === 'string' && typeof rec.text === 'string') return rec;
   return null;
@@ -354,6 +332,6 @@ export async function restoreFileBook(store, {
 export async function clearFileBook(store, {
   idb = (typeof indexedDB !== 'undefined' ? indexedDB : null),
 } = {}) {
-  store.del('loops_file_book');
+  store.del(KEY_FILE_BOOK);
   await idbDeleteFile(idb);
 }

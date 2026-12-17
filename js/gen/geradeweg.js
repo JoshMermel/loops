@@ -1,5 +1,5 @@
 // Geradeweg ("Straight Path") puzzle generator (pure Node-side solution-first generator).
-import { compile, E_ON } from '../logic.js';
+import { compile } from '../logic.js';
 import { rate, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
 import {
   randomLoop, forEachLoopVertexArms,

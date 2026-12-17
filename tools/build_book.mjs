@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseCsv, toCsv, symmetryKey } from '../js/logic.js';
 import { makeRng } from '../js/gen/core.js';
-import { repoRoot, arg, byOrder } from './_cli.mjs';
+import { repoRoot, arg, byOrder, writeFileAtomic, assertKnownFlags } from './_cli.mjs';
 
 const defaultRoot = repoRoot(import.meta.url);
 
@@ -82,10 +82,6 @@ export function mixRatioOf(p) {
   if (p.shingoki && p.shingoki.length) {
     const w = p.shingoki.filter((s) => s.t === 'W').length;
     return w / p.shingoki.length;
-  }
-  if (p.moonsun && p.moonsun.length) {
-    const m = p.moonsun.filter((s) => s.t === 'M').length;
-    return m / p.moonsun.length;
   }
   if (p.givens && p.givens.length) {
     const on = p.givens.filter((g) => g.v).length;
@@ -541,8 +537,14 @@ export function buildBook(opts, ctx = {}) {
     });
   }
 
+  for (const p of puzzles) {
+    if (String(p.name || '').includes(',')) {
+      throw new Error(`Puzzle name must not contain a comma (parseCsv splits unquoted CSV): "${p.name}"`);
+    }
+  }
+
   fs.mkdirSync(path.join(root, 'data'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'data', `${id}.csv`), toCsv(puzzles), 'utf8');
+  writeFileAtomic(path.join(root, 'data', `${id}.csv`), toCsv(puzzles));
 
   if (ctx.excludedKeys) {
     for (const p of puzzles) ctx.excludedKeys.add(p._sk || symmetryKey(p));
@@ -586,7 +588,7 @@ export function buildBook(opts, ctx = {}) {
   else manifest.books.push(entry);
   if (!manifest.default && !hidden) manifest.default = id;
   if (ctx.writeManifest !== false) {
-    fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+    writeFileAtomic(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
   }
 
   const plusTag = tc.Plus ? ` E+=${tc.Plus}` : '';
@@ -598,6 +600,12 @@ export function buildBook(opts, ctx = {}) {
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
+  assertKnownFlags([
+    'id', 'name', 'label', 'glob', 'dir', 'limit', 'even-tiers', 'tiers', 'only-tier',
+    'min-score', 'max-score', 'expert-plus', 'bonus-glob', 'bonus-count', 'tier-bands',
+    'group', 'sub', 'sub2', 'blurb', 'hidden', 'preserve-existing', 'balance-groups',
+    'interleave-groups', 'sort-by-group', 'stratify-mix', 'max-run', 'exclude',
+  ]);
   const hasFlag = (flag) => process.argv.includes(`--${flag}`);
   const id = arg('id');
   if (!id) { console.error('Missing --id'); process.exit(1); }

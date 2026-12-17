@@ -2,7 +2,7 @@
 import { compile, solve, E_ON } from '../logic.js';
 import { rate, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
 import {
-  shuffle, randomLoop, randomSymmetricLoop, randomShapedLoop, swissCheeseVoids,
+  randomLoop, randomSymmetricLoop, randomShapedLoop, swissCheeseVoids,
   allowedClues, allowedSlither, allowedMidloop, faceOrbitKeys,
   BEGINNER_UPTO, MEDIUM_UPTO,
   checkFullPoolSolvable, pruneRulePass, pruneExactWithRollback,
@@ -84,7 +84,7 @@ export function allowedMyopia(rows, cols, edges, empty = null) {
  */
 export function generateMyopiaPuzzle({
   rows, cols, style = 'myopia', layout = 'none', voids = null, rand, deadline, maxAttempts = Infinity, maxTierIdx, effectiveMaxTier, targetTier,
-  wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name, minLoopCells, targetMix = null,
+  wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name, targetMix = null,
 }) {
   const isOneArrow = style === 'myopia-1arrow';
   const isTies = style === 'myopia-ties';

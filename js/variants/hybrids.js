@@ -1,6 +1,7 @@
 // Cross-family hybrid deduction rules (e.g. Corral + Slitherlink, Masyu + Slitherlink).
 // Each rule carries its own `active(P)`, `find(P, st, o)`, `explain(...)`, and `describeChainStep(...)`
 // so adding new cross-family rules stays isolated to this module.
+import { DIR_WORD } from '../constants.js';
 import { E_ON, E_OFF, E_UNKNOWN, WHITE, BLACK, GRAY, OFF, LOOP } from '../logic.js';
 
 /**
@@ -419,8 +420,6 @@ function findCap1MustVisitTurn(P, st, { fast } = {}) {
   return out;
 }
 
-const DIR_WORD = ['up', 'right', 'down', 'left'];
-
 export const HYBRID_RULES = [
   {
     id: 'corralThroughSlither3',
@@ -456,6 +455,7 @@ export const HYBRID_RULES = [
     active: (P) => P.hasSlither && P.clueCells.length > 0,
     find: findSlitherBlackCorner,
     label: 'a black Masyu circle on a corner of a Slitherlink 2 cannot use a side whose far perpendicular edge of the 2 is already drawn',
+    noDoc: 'Cheaper local Masyu/Slitherlink rules resolve all shipped corpus positions before this hybrid pattern fires.',
     explain(P, { info }, { faceName, cellName, edgeName }) {
       const cn = cellName(P, info.cell);
       const fn = faceName(P, info.face);

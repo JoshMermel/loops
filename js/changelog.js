@@ -6,7 +6,9 @@
 // is its identity: the browser remembers the headings it has shown
 // (`loops_changelog_seen` in localStorage), so only a NEW heading triggers the popup.
 
-export const CHANGELOG_SEEN_KEY = 'loops_changelog_seen';
+import { KEY_CHANGELOG_SEEN } from './storage_keys.js';
+
+export const CHANGELOG_SEEN_KEY = KEY_CHANGELOG_SEEN;
 export const CHANGELOG_MAX_AUTO = 5;
 export const CHANGELOG_MAX_MANUAL = 10;
 

@@ -13,7 +13,7 @@ import os from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { toCsvRow, parseCsv, CSV_HEADER, symmetryKey } from '../js/logic.js';
 import { generatePuzzle, makeRng } from '../js/generator.js';
-import { repoRoot, arg, verifyPuzzle } from './_cli.mjs';
+import { repoRoot, arg, verifyPuzzle, assertKnownFlags } from './_cli.mjs';
 import { POOL_JOBS } from './catalog.mjs';
 
 function bucketOf(p, buckets) {
@@ -169,6 +169,7 @@ if (!isMainThread) {
     process.exit(0);
   }
 } else {
+  assertKnownFlags(['workers', 'only', 'pool', 'max-budget', 'skip-expert-plus']);
   const rawWorkers = Number(arg('workers', Math.max(1, os.cpus().length - 1)));
   if (!Number.isFinite(rawWorkers) || rawWorkers < 1) {
     console.error(`Invalid --workers value: ${arg('workers')}`);

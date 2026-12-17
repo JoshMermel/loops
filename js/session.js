@@ -1,11 +1,14 @@
 // Pure puzzle session, marks serialization, save/solved tracking, LRU undo history, and live board analysis (no DOM).
 import { puzzleHash, isSolved, decodeSolution } from './logic.js';
 import {
-  numFacesOf, reconcileAutoGray, reconcileAutoMoonSun, reconcileCellNotes, applyAutoX, applyAutoShade, impliedAutoMarks, shadeConflicts, facesFromSolvedLoop,
+  numFacesOf, reconcileAutoGray, reconcileCellNotes, applyAutoX, applyAutoShade, impliedAutoMarks, shadeConflicts, facesFromSolvedLoop,
 } from './marks.js';
 import { clueStates, earlyLoopEdges, trappedFullCells } from './clues.js';
 import { VARIANTS } from './variants/index.js';
 import { rotateMarksCW, unrotateMarksCW } from './rotate.js';
+import {
+  SAVE_PREFIX, KEY_SOLVED, KEY_BOOK_SOLVED, readJsonList, readJsonObject,
+} from './storage_keys.js';
 
 export const isGivenEdge = (P, x) => Boolean(
   P && ((P.hasGivens && P.givenE[x] !== 0) || (P.hasMidloop && P.midloopAtEdge[x] >= 0)),
@@ -41,8 +44,6 @@ export function emptyMarks(P) {
     autoG: new Uint8Array(P.grays ? P.grays.length : 0),
     shGrays: new Uint8Array(P.shGrays ? P.shGrays.length : 0),
     autoSG: new Uint8Array(P.shGrays ? P.shGrays.length : 0),
-    msMode: new Uint8Array(P.hasMoonSun ? P.moonsunRooms.length : 0),
-    autoMS: new Uint8Array(P.hasMoonSun ? P.moonsunRooms.length : 0),
     cells: new Uint8Array(P.N),
   };
 }
@@ -56,8 +57,6 @@ export const cloneMarks = (m) => ({
   autoG: m.autoG.slice(),
   shGrays: m.shGrays ? m.shGrays.slice() : new Uint8Array(0),
   autoSG: m.autoSG ? m.autoSG.slice() : new Uint8Array(0),
-  msMode: m.msMode ? m.msMode.slice() : new Uint8Array(0),
-  autoMS: m.autoMS ? m.autoMS.slice() : new Uint8Array(0),
   cells: m.cells ? m.cells.slice() : new Uint8Array(0),
 });
 
@@ -70,8 +69,6 @@ export const sameMarks = (a, b) => (
   && a.autoG.every((v, i) => v === b.autoG[i])
   && (a.shGrays ? a.shGrays.every((v, i) => v === (b.shGrays ? b.shGrays[i] : 0)) : !(b.shGrays && b.shGrays.some(Boolean)))
   && (a.autoSG ? a.autoSG.every((v, i) => v === (b.autoSG ? b.autoSG[i] : 0)) : !(b.autoSG && b.autoSG.some(Boolean)))
-  && (a.msMode ? a.msMode.every((v, i) => v === (b.msMode ? b.msMode[i] : 0)) : !(b.msMode && b.msMode.some(Boolean)))
-  && (a.autoMS ? a.autoMS.every((v, i) => v === (b.autoMS ? b.autoMS[i] : 0)) : !(b.autoMS && b.autoMS.some(Boolean)))
   && (a.cells ? a.cells.every((v, i) => v === (b.cells ? b.cells[i] : 0)) : !(b.cells && b.cells.some(Boolean)))
 );
 
@@ -80,7 +77,6 @@ export const isPristine = (m, P) => (
   && m.faces.every((v, f) => v === 0 || m.autoF[f])
   && m.grays.every((v, k) => v === 0 || m.autoG[k])
   && (!m.shGrays || m.shGrays.every((v, k) => v === 0 || (m.autoSG && m.autoSG[k])))
-  && (!m.msMode || m.msMode.every((v, k) => v === 0 || (m.autoMS && m.autoMS[k])))
   && (!m.cells || m.cells.every((v) => v === 0))
 );
 
@@ -129,7 +125,7 @@ export function analyseBoard(P, marks, { solved = false, autoX = true, autoShade
   return info;
 }
 
-export const saveKey = (P) => `loops_save_${puzzleHash(P)}`;
+export const saveKey = (P) => `${SAVE_PREFIX}${puzzleHash(P)}`;
 
 export function parseSavedFor(P, raw) {
   if (!raw) return null;
@@ -154,10 +150,6 @@ export function serializeMarks(canon) {
   if (canon.shGrays && canon.shGrays.length) {
     payload.sg = Array.from(canon.shGrays).join('');
     payload.asg = Array.from(canon.autoSG).join('');
-  }
-  if (canon.msMode && canon.msMode.length) {
-    payload.ms = Array.from(canon.msMode).join('');
-    payload.ams = Array.from(canon.autoMS).join('');
   }
   if (canon.cells && canon.cells.length && canon.cells.some(Boolean)) {
     payload.c = Array.from(canon.cells).join('');
@@ -192,13 +184,6 @@ export function deserializeMarks(P, s, { autoX = true, autoShade = true } = {}) 
   if (SG && s.asg && s.asg.length === SG) {
     for (let k = 0; k < SG; k++) m.autoSG[k] = +s.asg[k];
   }
-  const MS = m.msMode.length;
-  if (MS && s.ms && s.ms.length === MS) {
-    for (let k = 0; k < MS; k++) m.msMode[k] = +s.ms[k];
-  }
-  if (MS && s.ams && s.ams.length === MS) {
-    for (let k = 0; k < MS; k++) m.autoMS[k] = +s.ams[k];
-  }
   if (s.c && s.c.length === P.N) {
     for (let i = 0; i < P.N; i++) m.cells[i] = (P.hasVoids && P.isVoid[i]) ? 0 : +s.c[i];
   }
@@ -209,7 +194,6 @@ export function deserializeMarks(P, s, { autoX = true, autoShade = true } = {}) 
     for (const ml of P.midloop) if (ml.dir !== 'C') { m.edges[ml.edge] = 1; m.autoE[ml.edge] = 0; }
   }
   reconcileAutoGray(P, m);
-  reconcileAutoMoonSun(P, m);
   reconcileCellNotes(P, m);
   applyAutoX(P, m, autoX, { useShade: autoShade });
   applyAutoShade(P, m, autoShade);
@@ -232,7 +216,6 @@ export function marksFromSolution(P, rawSolution, { autoX = true, autoShade = tr
     }
   }
   reconcileAutoGray(P, m);
-  reconcileAutoMoonSun(P, m);
   applyAutoX(P, m, autoX, { useShade: autoShade });
   applyAutoShade(P, m, autoShade);
   const solved = (autoX || autoShade) && isSolved(P, m.edges);
@@ -246,16 +229,9 @@ export const isPuzzleSolved = (P, solved) => solved.has(puzzleHash(P));
 export function createProgressTracker(store, persistProgress, { onSolved } = {}) {
   const hasSave = (P) => parseSavedFor(P, store.get(saveKey(P))) !== null;
 
-  const solvedSet = () => {
-    try { return new Set(JSON.parse(store.get('loops_solved') || '[]')); } catch { return new Set(); }
-  };
+  const solvedSet = () => new Set(readJsonList(store, KEY_SOLVED));
 
-  const bookSolvedMap = () => {
-    try {
-      const o = JSON.parse(store.get('loops_book_solved') || '{}');
-      return o && typeof o === 'object' && !Array.isArray(o) ? o : {};
-    } catch { return {}; }
-  };
+  const bookSolvedMap = () => readJsonObject(store, KEY_BOOK_SOLVED);
 
   const recordBookSolved = (book) => {
     if (!book || !book.puzzles) return;
@@ -263,7 +239,7 @@ export function createProgressTracker(store, persistProgress, { onSolved } = {})
     const n = book.puzzles.filter((p) => isPuzzleSolved(p, solved)).length;
     const map = bookSolvedMap();
     map[book.id] = n;
-    persistProgress('loops_book_solved', JSON.stringify(map));
+    persistProgress(KEY_BOOK_SOLVED, JSON.stringify(map));
   };
 
   const markSolved = (P, book) => {
@@ -271,7 +247,7 @@ export function createProgressTracker(store, persistProgress, { onSolved } = {})
     const set = solvedSet();
     if (set.has(h)) return false;
     set.add(h);
-    persistProgress('loops_solved', JSON.stringify([...set]));
+    persistProgress(KEY_SOLVED, JSON.stringify([...set]));
     recordBookSolved(book);
     onSolved?.(h);
     return true;
@@ -304,7 +280,7 @@ export function createProgressTracker(store, persistProgress, { onSolved } = {})
 
   const clearAllProgress = () => {
     for (const k of store.keys()) {
-      if (k.startsWith('loops_save_') || k === 'loops_solved' || k === 'loops_book_solved') {
+      if (k.startsWith(SAVE_PREFIX) || k === KEY_SOLVED || k === KEY_BOOK_SOLVED) {
         store.del(k);
       }
     }

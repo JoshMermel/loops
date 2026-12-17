@@ -1,3 +1,5 @@
+import { warnOnce } from './storage_keys.js';
+
 // Page-side controller for opt-in offline play (sw.js + Cache Storage).
 export const CACHE_PREFIX = 'loops-';
 export const BOOK_CACHE = 'loops-books-v1';
@@ -306,11 +308,11 @@ export async function disableOffline() {
   try {
     const reg = await getSwRegistration();
     if (reg) await reg.unregister();
-  } catch { /* ignore */ }
+  } catch (err) { warnOnce('sw-unreg', 'Could not unregister offline service worker.', err); }
   try {
     const names = await caches.keys();
     await Promise.all(names.filter((n) => n.startsWith(CACHE_PREFIX)).map((n) => caches.delete(n)));
-  } catch { /* ignore */ }
+  } catch (err) { warnOnce('sw-cache-clear', 'Could not clear offline cache storage.', err); }
 }
 
 export async function syncMissingBooks(books, { signal, revalidate = true } = {}) {
@@ -319,7 +321,8 @@ export async function syncMissingBooks(books, { signal, revalidate = true } = {}
   if (!reg || signal?.aborted) return null;
   try {
     return await cacheBooks(books, { force: false, revalidate, signal });
-  } catch {
+  } catch (err) {
+    warnOnce('sw-sync', 'Background offline book sync failed.', err);
     return null;
   }
 }

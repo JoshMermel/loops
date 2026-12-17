@@ -24,7 +24,9 @@ import {
 import { VARIANTS_CANONICAL } from '../js/variants/index.js';
 import { rate, solvedByRules, FIRST_LOOKAHEAD } from '../js/rating.js';
 import { makeRng } from '../js/generator.js';
-import { repoRoot, arg, verifyRawAndCompile } from './_cli.mjs';
+import { repoRoot, arg, verifyRawAndCompile, assertKnownFlags } from './_cli.mjs';
+
+assertKnownFlags(['book', 'all', 'chunk', 'jobs', 'rate', 'worker', 'range']);
 
 const root = repoRoot(import.meta.url);
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'data', 'manifest.json'), 'utf8'));

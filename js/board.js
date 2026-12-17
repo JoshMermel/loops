@@ -21,7 +21,6 @@ import { regionBordersPath } from './variants/_regions.js';
 import { makeColorKeeper, assignPathColors } from './pathcolors.js';
 import { makeGrace } from './grace.js';
 import { otherEnd, loopOrder } from './lineends.js';
-import { nagareruDrawnDirs } from './variants/nagareru.js';
 import { CELL_SIZE, PAD, LABEL, getShapePaths, hitTestCoords } from './board_geom.js';
 import { advanceDrag, advanceFaceDrag } from './drag.js';
 
@@ -411,24 +410,6 @@ export class Board {
       }
     }
     segsHtml += givenHaloHtml + userSegsHtml + givenSegsHtml + badStripeHtml;
-    if (P.hasNagareru) {
-      const ngDirs = nagareruDrawnDirs(P, marks.edges);
-      const dx = (S * 0.046).toFixed(2);
-      const dy = (S * 0.048).toFixed(2);
-      const sw = (S * 0.032).toFixed(2);
-      const chevD = `M${-dx} ${-dy}L${dx} 0L${-dx} ${dy}`;
-      for (let x = 0; x < P.numEdges; x++) {
-        const dirBit = ngDirs[x];
-        if (!dirBit || show.has(`l${x}`)) continue;
-        const [x1, y1, x2, y2] = segCoords(x);
-        const mx = ((x1 + x2) * 0.5).toFixed(2);
-        const my = ((y1 + y2) * 0.5).toFixed(2);
-        const isVert = (x & 1) === 1;
-        const deg = isVert ? (dirBit === 1 ? 90 : 270) : (dirBit === 1 ? 0 : 180);
-        const xform = deg ? `translate(${mx} ${my}) rotate(${deg})` : `translate(${mx} ${my})`;
-        segsHtml += `<path class="seg-flow-chevron" d="${chevD}" stroke-width="${sw}" transform="${xform}"/>`;
-      }
-    }
     if (hint) {
       const targets = hint.targets || {};
       const hypEdge = hint.hypEdge !== undefined ? hint.hypEdge : -1;
@@ -698,6 +679,7 @@ export class Board {
           this._layerHtml[key] = dynHtml[key];
         }
       }
+      this._svg.setAttribute?.('aria-label', `${P.name ? `${P.name}, ` : ''}${P.cols} by ${P.rows} loop puzzle${info.solved ? ', solved' : ''}`);
       this._lines = { deg, colorOf, find };
       this.renderHover();
       return;
@@ -760,7 +742,9 @@ export class Board {
       + `<g data-layer="overlay-clues">${overlayCluesHtml}</g>`
       + `<g data-layer="marks-top">${marksTopHtml}</g>`
       + '<g data-layer="top-hover"></g>';
-    this.el.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">${defs}${colLabels}${rowLabels}<g transform="translate(${LABEL} ${LABEL})">${g}</g></svg>`;
+    const boardLabel = `${P.name ? `${P.name}, ` : ''}${P.cols} by ${P.rows} loop puzzle${info.solved ? ', solved' : ''}`
+      .replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    this.el.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${boardLabel}" viewBox="0 0 ${W} ${H}">${defs}${colLabels}${rowLabels}<g transform="translate(${LABEL} ${LABEL})">${g}</g></svg>`;
     this._lines = { deg, colorOf, find };
     this._svg = this.el.firstElementChild || null;
     if (this._svg && typeof this._svg.querySelector === 'function') {
@@ -896,12 +880,6 @@ export class Board {
             if (!auto) {
               const cx = ix(this.hoverCell), cy = iy(this.hoverCell), hr = S * 0.43;
               nodes.push(svgEl('polygon', { class: 'shingoki-hover', points: `${cx},${cy - hr} ${cx + hr},${cy} ${cx},${cy + hr} ${cx - hr},${cy}` }));
-            }
-          } else if (P.hasMoonSun && P.moonsunAtCell[this.hoverCell] >= 0) {
-            const rid = P.regionOf[this.hoverCell];
-            const auto = !!(marks.autoMS && rid >= 0 && marks.autoMS[rid]);
-            if (rid >= 0 && !auto) {
-              nodes.push(svgEl('circle', { class: 'circle-hover', cx: ix(this.hoverCell), cy: iy(this.hoverCell), r: S * 0.345 }));
             }
           } else if (isOpenNoteCell(P, this.hoverCell) && (!this._lines || this._lines.deg[this.hoverCell] === 0)) {
             nodes.push(svgEl('circle', { class: 'cell-note-hover', cx: ix(this.hoverCell), cy: iy(this.hoverCell), r: S * 0.22 }));
@@ -1063,7 +1041,6 @@ export class Board {
     const isTappableCell = this.P && (
       this.P.clue[g.startHit.cell] === GRAY
       || (this.P.hasGrayShingoki && this.P.shGrayAt[g.startHit.cell] >= 0)
-      || (this.P.hasMoonSun && this.P.moonsunAtCell[g.startHit.cell] >= 0 && this.P.regionOf[g.startHit.cell] >= 0)
       || (isOpenNoteCell(this.P, g.startHit.cell) && (!this._lines || this._lines.deg[g.startHit.cell] === 0))
     );
     if (!g.dragged && !g.longFired && g.startHit.kind === 'cell' && isTappableCell) {

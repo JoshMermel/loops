@@ -1,4 +1,4 @@
-// Solution-first single-loop puzzle generator facade (pure JS, Node-only).
+// Solution-first single-loop puzzle generator facade (pure JS; Node + browser worker).
 //
 // Modular implementation lives under js/gen/:
 //   * js/gen/core.js        — PRNG, random/symmetric/shaped loop samplers, clue extractors, tightLoop
@@ -24,11 +24,6 @@ import { SHINGOKI_STYLES, generateShingokiPuzzle } from './gen/shingoki.js';
 import { BALANCE_STYLES, generateBalancePuzzle } from './gen/balance.js';
 import { REGION_VISITS_STYLES, generateRegionVisitsPuzzle } from './gen/regionvisits.js';
 import { DETOUR_STYLES, generateDetourPuzzle } from './gen/detour.js';
-import { MOONSUN_STYLES, generateMoonSunPuzzle } from './gen/moonsun.js';
-import { NAGARERU_STYLES, generateNagareruPuzzle } from './gen/nagareru.js';
-import { SLALOM_STYLES, generateSlalomPuzzle } from './gen/slalom.js';
-import { LINESWEEPER_STYLES, generateLinesweeperPuzzle } from './gen/linesweeper.js';
-import { TAPALOOP_STYLES, generateTapaLoopPuzzle } from './gen/tapaloop.js';
 import { VERTEX_HYBRID_STYLES, generateVertexHybridPuzzle } from './gen/vertex_hybrids.js';
 
 export {
@@ -54,11 +49,6 @@ const STYLE_DISPATCH = [
   { styles: BALANCE_STYLES, run: generateBalancePuzzle },
   { styles: REGION_VISITS_STYLES, run: generateRegionVisitsPuzzle },
   { styles: DETOUR_STYLES, run: generateDetourPuzzle },
-  { styles: MOONSUN_STYLES, run: generateMoonSunPuzzle },
-  { styles: NAGARERU_STYLES, run: generateNagareruPuzzle },
-  { styles: SLALOM_STYLES, run: generateSlalomPuzzle },
-  { styles: LINESWEEPER_STYLES, run: generateLinesweeperPuzzle },
-  { styles: TAPALOOP_STYLES, run: generateTapaLoopPuzzle },
   { styles: VERTEX_HYBRID_STYLES, run: generateVertexHybridPuzzle },
 ];
 

@@ -18,12 +18,6 @@ const blank = (P) => ({
   faces: new Uint8Array(numFacesOf(P)),
   autoF: new Uint8Array(numFacesOf(P)),
 });
-const snap = (m) => ({
-  edges: m.edges.slice(),
-  autoE: m.autoE.slice(),
-  faces: m.faces.slice(),
-  autoF: m.autoF.slice(),
-});
 
 test('cycleEdgeMark cycles empty -> line -> X -> empty', () => {
   assert.equal(cycleEdgeMark(0), 1);
@@ -91,7 +85,7 @@ test('makeAutoGrace defers auto-marks for double-tap, skips flush on same target
   assert.equal(ag.isPending(), false);
 
   // Timer firing while pointer is held (callback returns false) stays pending as missedKey until flushed
-  let busy = true;
+  const busy = true;
   ag.schedule('e:9', ({ force } = {}) => {
     if (!force && busy) return false;
     fired++;
@@ -608,7 +602,7 @@ test('gray circle cycling, auto-labeling (autoG), unwinding, and Auto-X integrat
     autoG: new Uint8Array(P.grays.length),
   };
   const mid = 2 * 5 + 2;
-  const eU = P.ed[mid * 4 + 0], eR = P.ed[mid * 4 + 1], eD = P.ed[mid * 4 + 2], eL = P.ed[mid * 4 + 3];
+  const eU = P.ed[mid * 4 + 0], eR = P.ed[mid * 4 + 1], eD = P.ed[mid * 4 + 2];
 
   // 1. Drawing 1 segment does NOT auto-label and does NOT trigger Black Rule 3 while unlabeled
   m.edges[eU] = 1;

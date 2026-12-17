@@ -9,6 +9,7 @@
 //   * Gray diamond `n`: secretly either white (straight) or dark (90° turn); in either case the sum of
 //     its two straight arms equals `n`.
 
+import { E_UNKNOWN, E_ON, E_OFF, OFF as CELL_OFF, WHITE, BLACK, GRAY } from '../constants.js';
 import {
   DIR_WORD, PERP_DIRS, CORNERS,
   buildVertexRays, drawnArmLen, buildTwoArmPlacement, twoArmPlacementFeasible,
@@ -17,12 +18,8 @@ import {
   legFailureReason,
 } from './_segment_rays.js';
 
-const E_UNKNOWN = 0, E_ON = 1, E_OFF = 2;
-const CELL_OFF = 1; // matches js/logic.js (0 unknown, 1 off, 2 loop)
-const WHITE = 1, BLACK = 2, GRAY = 3; // matches js/logic.js
-
 /** Effective Shingoki type ('W' | 'B' | 'G'), respecting dynamically resolved gray colors in `st.shColor`. */
-export function effShType(st, sh) {
+function effShType(st, sh) {
   if (sh.t !== 'G' || !st || !st.shColor) return sh.t;
   const v = st.shColor[sh.cell];
   return v === WHITE ? 'W' : v === BLACK ? 'B' : 'G';
@@ -163,12 +160,12 @@ export function compileShingoki(P, raw) {
 }
 
 /** Serialize Shingoki clues into CSV tokens `r:c:SW<n>` / `r:c:SB<n>`. */
-export function serializeShingoki(p, parts) {
+function serializeShingoki(p, parts) {
   for (const sh of p.shingoki || []) parts.push(`${sh.r}:${sh.c}:S${sh.t}${sh.n}`);
 }
 
 /** Parse a Shingoki CSV token `(r, c, tag, acc)`. Returns true if matched. */
-export function parseShingokiToken(r, c, tag, acc) {
+function parseShingokiToken(r, c, tag, acc) {
   if (tag.length < 3 || tag[0] !== 'S' || (tag[1] !== 'W' && tag[1] !== 'B' && tag[1] !== 'G')) return false;
   const n = Number(tag.slice(2));
   if (!Number.isInteger(n) || n < 2) return false;
@@ -177,7 +174,7 @@ export function parseShingokiToken(r, c, tag, acc) {
 }
 
 /** Symmetry serialization for Shingoki clues under dihedral transform `(swap, flipR, flipC)`. */
-export function symmetryShingoki(p, swap, flipR, flipC) {
+function symmetryShingoki(p, swap, flipR, flipC) {
   const list = p.shingoki || [];
   if (!list.length) return '';
   const R = swap ? p.cols : p.rows;
@@ -192,7 +189,7 @@ export function symmetryShingoki(p, swap, flipR, flipC) {
 }
 
 /** Rotate Shingoki clues 90° clockwise: `(r, c) -> (c, rows - 1 - r)`. */
-export function rotateShingokiCW(P) {
+function rotateShingokiCW(P) {
   const R = P.rows;
   return (P.shingoki || []).map((sh) => ({ r: sh.c, c: R - 1 - sh.r, t: sh.t, n: sh.n }));
 }
@@ -200,7 +197,7 @@ export function rotateShingokiCW(P) {
 // ------------------------------------------------------------ Placement feasibility & exact propagator
 
 /** True if Shingoki clue `sh` has at least one feasible placement in `st`. */
-export function hasValidShingokiPlacement(st, sh) {
+function hasValidShingokiPlacement(st, sh) {
   const pls = placementsFor(st, sh);
   for (let i = 0; i < pls.length; i++) {
     if (twoArmPlacementFeasible(st, pls[i])) return true;
@@ -247,7 +244,7 @@ export function firstUnsatisfiedShingoki(P, e) {
 }
 
 /** True if every Shingoki clue on `P` is satisfied by the completed loop in `e`. */
-export function isShingokiSatisfied(P, e) {
+function isShingokiSatisfied(P, e) {
   return firstUnsatisfiedShingoki(P, e) < 0;
 }
 
@@ -323,7 +320,7 @@ export function shingokiStates(P, marks) {
  *   3. Black circle with 1 drawn edge -> opposite exit X (and if n === 2, cap after 1 step X);
  *      if 2 perpendicular drawn edges sum to n -> both caps X.
  */
-export function autoXShingoki(P, w, add, marks = null) {
+function autoXShingoki(P, w, add, marks = null) {
   if (!P.hasShingoki) return;
   const { ed, nb, shingoki, shingokiAtCell, shGrayAt } = P;
   const shGrays = marks && marks.shGrays ? marks.shGrays : null;
@@ -987,7 +984,7 @@ export function findMediumShingokiStep(P, st, tryEmit) {
   return null;
 }
 
-export const SHINGOKI_RULES = [
+const SHINGOKI_RULES = [
   {
     id: 'shingokiWhiteAxis',
     tier: 'Beginner',
@@ -1090,7 +1087,7 @@ export const SHINGOKI_RULES = [
 
 // ------------------------------------------------------------ Explanations & chain prose
 
-export function describeShingokiChainStep(P, s, { cellName, edgeName, joinList }) {
+function describeShingokiChainStep(P, s, { cellName, edgeName, joinList }) {
   const { rule, info, sets } = s;
   if (!rule.startsWith('shingoki')) return null;
   const loc = cellName(P, info.cell);
@@ -1147,7 +1144,7 @@ export function describeShingokiChainStep(P, s, { cellName, edgeName, joinList }
   }
 }
 
-export function explainShingokiStep(P, { rule, info, targets }, { cellName, describeMarks, roles, nudgeRoles, st }) {
+function explainShingokiStep(P, { rule, info, targets }, { cellName, describeMarks, roles, nudgeRoles, st }) {
   if (!rule.startsWith('shingoki')) return null;
   if (roles && info.cell !== undefined) {
     roles.clue.push(info.cell);

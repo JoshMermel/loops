@@ -171,11 +171,11 @@ test('serializePuzzleForWorker and cloneMarksForWorker preserve regions, symmetr
   for (const file of [
     'data/doubleback-8x8.csv',
     'data/detour-8x8.csv',
-    'data/moonsun-8x8.csv',
-    'data/nagareru-8x8.csv',
-    'data/slalom-8x8.csv',
-    'data/linesweeper-8x8.csv',
-    'data/tapaloop-8x8.csv',
+    'data/castle-7x7-beginner.csv',
+    'data/corral-7x7-beginner.csv',
+    'data/geradeweg-8x8-beginner.csv',
+    'data/shingoki-8x8-beginner.csv',
+    'data/balance-8x8-beginner.csv',
   ]) {
     const P = compile(parseCsv(fs.readFileSync(file, 'utf8'))[0]);
     const W = compile(serializePuzzleForWorker(P));
@@ -188,12 +188,11 @@ test('serializePuzzleForWorker and cloneMarksForWorker preserve regions, symmetr
     );
   }
 
-  // cloneMarksForWorker preserves open-dot `cells` notes for Linesweeper / Tapa-Like Loop
-  const lsP = compile(parseCsv(fs.readFileSync('data/linesweeper-8x8.csv', 'utf8'))[0]);
-  const m = emptyMarks(lsP);
-  const openDot = lsP.isVoid.findIndex((v) => !v);
-  m.cells[openDot] = LOOP;
+  // cloneMarksForWorker preserves cell notes array
+  const detP = compile(parseCsv(fs.readFileSync('data/detour-8x8.csv', 'utf8'))[0]);
+  const m = emptyMarks(detP);
+  m.cells[0] = LOOP;
   const cm = cloneMarksForWorker(m);
-  assert.ok(cm.cells && cm.cells.length === lsP.N);
-  assert.equal(cm.cells[openDot], LOOP);
+  assert.ok(cm.cells && cm.cells.length === detP.N);
+  assert.equal(cm.cells[0], LOOP);
 });

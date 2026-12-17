@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Resumable long-run generator for filling pools in tools/library/overnight/.
+// Legacy standalone long-run generator for tools/library/overnight/.
+// Note: for standard shipped book pools defined in tools/catalog.mjs, prefer `tools/fill_pools.mjs`.
 // Runs in chunks with a stop time and prints a live summary after each chunk.
 //
 // Usage:
@@ -9,7 +10,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { parseCsv } from '../js/logic.js';
-import { arg } from './_cli.mjs';
+import { arg, assertKnownFlags } from './_cli.mjs';
+
+assertKnownFlags(['sizes', 'minutes', 'chunk', 'style', 'seed', 'dir']);
 
 const sizes = arg('sizes', '8x8,12x12,16x16').split(',');
 const minutes = +arg('minutes', 60);

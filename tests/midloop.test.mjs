@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  compile, solve, isSolved, encodeSolution, decodeSolution,
+  compile, solve, isSolved, encodeSolution,
   toCsvRow, parseCsv, symmetryKey, puzzleHash, initialState, E_ON, E_OFF,
 } from '../js/logic.js';
 import { rate, nextSteps, detectSymmetries } from '../js/rating.js';
@@ -17,7 +17,7 @@ import { referenceCount } from './reference_solver.mjs';
 
 /** Extract all exact geometric Mid-loop dots from a solved loop `edges`. */
 function dotsFromLoop(P, edges) {
-  const { rows, cols, ed, nb } = P;
+  const { rows, cols, ed } = P;
   const out = [];
   // Horizontal straight runs
   for (let r = 0; r < rows; r++) {

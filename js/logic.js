@@ -49,21 +49,6 @@ import {
 import {
   compileDetour, propagateDetourClue, firstUnsatisfiedDetourOnClose,
 } from './variants/detour.js';
-import {
-  compileMoonSun, propagateMoonSun, firstUnsatisfiedMoonSunOnClose, MS_MOON, MS_SUN,
-} from './variants/moonsun.js';
-import {
-  compileNagareru, propagateNagareru, firstUnsatisfiedNagareruOnClose,
-} from './variants/nagareru.js';
-import {
-  compileSlalom, propagateSlalom, firstUnsatisfiedSlalomOnClose,
-} from './variants/slalom.js';
-import {
-  compileLinesweeper, propagateLinesweeper, firstUnsatisfiedLinesweeperOnClose,
-} from './variants/linesweeper.js';
-import {
-  compileTapaLoop, propagateTapaLoop, firstUnsatisfiedTapaLoopOnClose,
-} from './variants/tapaloop.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 
 import {
@@ -117,10 +102,6 @@ export function compile(p) {
   // Optional cutout voids (intersections removed from the board) + Castle Wall blocked tiles
   const rawVoids = Array.isArray(p.voids) ? p.voids : [];
   const rawCastle = Array.isArray(p.castle) ? p.castle : [];
-  const rawNagareru = Array.isArray(p.nagareru) ? p.nagareru : [];
-  const rawSlalom = Array.isArray(p.slalom) ? p.slalom : [];
-  const rawLinesweeper = Array.isArray(p.linesweeper) ? p.linesweeper : [];
-  const rawTapaLoop = Array.isArray(p.tapaloop) ? p.tapaloop : [];
   const isVoid = new Uint8Array(N);
   const voids = [];
   for (const v of rawVoids) {
@@ -142,50 +123,8 @@ export function compile(p) {
     isVoid[i] = 1;
     castleVoidCount++;
   }
-  let nagareruVoidCount = 0;
-  for (const ng of rawNagareru) {
-    if (ng.t !== 'B') continue;
-    if (!Number.isInteger(ng.r) || !Number.isInteger(ng.c) || ng.r < 0 || ng.c < 0 || ng.r >= rows || ng.c >= cols) {
-      throw new Error(`Nagareru wind block out of bounds at ${ng.r},${ng.c}`);
-    }
-    const i = ng.r * cols + ng.c;
-    if (isVoid[i]) throw new Error(`Nagareru wind block overlaps void or duplicate tile at ${ng.r},${ng.c}`);
-    isVoid[i] = 1;
-    nagareruVoidCount++;
-  }
-  let slalomVoidCount = 0;
-  for (const sl of rawSlalom) {
-    if (sl.t !== 'B') continue;
-    if (!Number.isInteger(sl.r) || !Number.isInteger(sl.c) || sl.r < 0 || sl.c < 0 || sl.r >= rows || sl.c >= cols) {
-      throw new Error(`Slalom block out of bounds at ${sl.r},${sl.c}`);
-    }
-    const i = sl.r * cols + sl.c;
-    if (isVoid[i]) throw new Error(`Slalom block overlaps void or duplicate tile at ${sl.r},${sl.c}`);
-    isVoid[i] = 1;
-    slalomVoidCount++;
-  }
-  let linesweeperVoidCount = 0;
-  for (const ls of rawLinesweeper) {
-    if (!Number.isInteger(ls.r) || !Number.isInteger(ls.c) || ls.r < 0 || ls.c < 0 || ls.r >= rows || ls.c >= cols) {
-      throw new Error(`Linesweeper clue out of bounds at ${ls.r},${ls.c}`);
-    }
-    const i = ls.r * cols + ls.c;
-    if (isVoid[i]) throw new Error(`Linesweeper clue overlaps void or duplicate tile at ${ls.r},${ls.c}`);
-    isVoid[i] = 1;
-    linesweeperVoidCount++;
-  }
-  let tapaloopVoidCount = 0;
-  for (const tl of rawTapaLoop) {
-    if (!Number.isInteger(tl.r) || !Number.isInteger(tl.c) || tl.r < 0 || tl.c < 0 || tl.r >= rows || tl.c >= cols) {
-      throw new Error(`Tapa-Like Loop clue out of bounds at ${tl.r},${tl.c}`);
-    }
-    const i = tl.r * cols + tl.c;
-    if (isVoid[i]) throw new Error(`Tapa-Like Loop clue overlaps void or duplicate tile at ${tl.r},${tl.c}`);
-    isVoid[i] = 1;
-    tapaloopVoidCount++;
-  }
-  const hasVoids = voids.length > 0 || castleVoidCount > 0 || nagareruVoidCount > 0 || slalomVoidCount > 0 || linesweeperVoidCount > 0 || tapaloopVoidCount > 0;
-  const activeCount = N - voids.length - castleVoidCount - nagareruVoidCount - slalomVoidCount - linesweeperVoidCount - tapaloopVoidCount;
+  const hasVoids = voids.length > 0 || castleVoidCount > 0;
+  const activeCount = N - voids.length - castleVoidCount;
   let activeLight = 0, activeDark = 0;
   for (let i = 0; i < N; i++) {
     if (isVoid[i]) continue;
@@ -361,11 +300,28 @@ export function compile(p) {
   compileBalance(compiled, p);
   compileRegionVisits(compiled, p);
   compileDetour(compiled, p);
-  compileMoonSun(compiled, p);
-  compileNagareru(compiled, p);
-  compileSlalom(compiled, p);
-  compileLinesweeper(compiled, p);
-  compileTapaLoop(compiled, p);
+  let plainVoidMask = null;
+  let hasPlainVoids = false;
+  if (hasVoids) {
+    plainVoidMask = new Uint8Array(N);
+    for (let u = 0; u < N; u++) {
+      if (!isVoid[u]) continue;
+      let occupied = false;
+      for (let k = 0; k < VARIANTS_CANONICAL.length; k++) {
+        const v = VARIANTS_CANONICAL[k];
+        if (v.occupiesVoidCell && v.active(compiled) && v.occupiesVoidCell(compiled, u)) {
+          occupied = true;
+          break;
+        }
+      }
+      if (!occupied) {
+        plainVoidMask[u] = 1;
+        hasPlainVoids = true;
+      }
+    }
+  }
+  compiled.plainVoidMask = plainVoidMask;
+  compiled.hasPlainVoids = hasPlainVoids;
   if (compiled.hasMyopia) {
     let e1 = null;
     for (let k = 0; k < compiled.myopia.length; k++) {
@@ -444,22 +400,6 @@ export function initialState(P) {
     }
     if (P.hasBalance) {
       for (let k = 0; k < P.balance.length; k++) cell[P.balance[k].cell] = LOOP;
-    }
-    if (P.hasMoonSun && !P.moonsunImpossible) {
-      for (let rid = 0; rid < P.moonsunRooms.length; rid++) {
-        const rm = P.moonsunRooms[rid];
-        if (rm.fixedMode === MS_MOON) {
-          for (let i = 0; i < rm.moons.length; i++) cell[rm.moons[i]] = LOOP;
-        } else if (rm.fixedMode === MS_SUN) {
-          for (let i = 0; i < rm.suns.length; i++) cell[rm.suns[i]] = LOOP;
-        }
-      }
-    }
-    if (P.hasNagareru) {
-      for (let k = 0; k < P.nagareruArrows.length; k++) cell[P.nagareruArrows[k].cell] = LOOP;
-    }
-    if (P.hasSlalom && P.slalomOriginCell >= 0) {
-      cell[P.slalomOriginCell] = LOOP;
     }
   }
   const e = new Int8Array(P.numEdges);
@@ -827,16 +767,6 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
   };
   const hasDetour = Boolean(P.hasDetour);
   if (hasDetour && P.detourImpossible) return false;
-  const hasMoonSun = Boolean(P.hasMoonSun);
-  if (hasMoonSun && P.moonsunImpossible) return false;
-  const hasNagareru = Boolean(P.hasNagareru);
-  if (hasNagareru && P.nagareruImpossible) return false;
-  const hasSlalom = Boolean(P.hasSlalom);
-  if (hasSlalom && P.slalomImpossible) return false;
-  const hasLinesweeper = Boolean(P.hasLinesweeper);
-  if (hasLinesweeper && P.lsImpossible) return false;
-  const hasTapaLoop = Boolean(P.hasTapaLoop);
-  if (hasTapaLoop && P.tlImpossible) return false;
   const dtByReg = P.detourIdxByReg;
   const dtLen = hasDetour ? P.detour.length : 0;
   if (hasDetour) ensureDtScratch(dtLen);
@@ -1061,7 +991,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
     if (hasDetour) for (let di = 0; di < dtLen; di++) pushDt(di);
   }
 
-  let lastSlChanges = -1, lastMlChanges = -1, lastKrChanges = -1, lastIoChanges = -1, lastCwParityChanges = -1, lastMsChanges = -1, lastNgChanges = -1, lastSlmChanges = -1, lastLsChanges = -1, lastTlChanges = -1;
+  let lastSlChanges = -1, lastMlChanges = -1, lastKrChanges = -1, lastIoChanges = -1, lastCwParityChanges = -1;
   while (ok) {
     // Inner local fixed-point worklist (Steps 1-4): only revisits cells/clues/faces/midloop/castle/corral/myopia/geradeweg/shingoki clues whose neighborhood changed.
     while (ok && (cHead !== cTail || kHead !== kTail || fHead !== fTail || mHead !== mTail || cwHead !== cwTail || krHead !== krTail || myoHead !== myoTail || gwHead !== gwTail || shHead !== shTail || blHead !== blTail || rvHead !== rvTail || dtHead !== dtTail)) {
@@ -1362,36 +1292,6 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       }
       if (changes > before) continue;
     }
-    if (hasMoonSun && !st.cycle && changes !== lastMsChanges) {
-      lastMsChanges = changes;
-      const beforeMs = changes;
-      if (!propagateMoonSun(P, st, setEdgeOk, setCellOk)) { ok = false; break; }
-      if (changes > beforeMs) continue;
-    }
-    if (hasNagareru && !st.cycle && changes !== lastNgChanges) {
-      lastNgChanges = changes;
-      const beforeNg = changes;
-      if (!propagateNagareru(P, st, setEdgeOk, setCellOk)) { ok = false; break; }
-      if (changes > beforeNg) continue;
-    }
-    if (hasSlalom && !st.cycle && changes !== lastSlmChanges) {
-      lastSlmChanges = changes;
-      const beforeSlm = changes;
-      if (!propagateSlalom(P, st, setEdgeOk, setCellOk)) { ok = false; break; }
-      if (changes > beforeSlm) continue;
-    }
-    if (hasLinesweeper && !st.cycle && changes !== lastLsChanges) {
-      lastLsChanges = changes;
-      const beforeLs = changes;
-      if (!propagateLinesweeper(P, st, setEdgeOk, setCellOk)) { ok = false; break; }
-      if (changes > beforeLs) continue;
-    }
-    if (hasTapaLoop && !st.cycle && changes !== lastTlChanges) {
-      lastTlChanges = changes;
-      const beforeTl = changes;
-      if (!propagateTapaLoop(P, st, setEdgeOk, setCellOk)) { ok = false; break; }
-      if (changes > beforeTl) continue;
-    }
     if (!needLoopCheck) break;
     needLoopCheck = false;
 
@@ -1450,11 +1350,6 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
                 if (!forbid && hasBalance) forbid = firstUnsatisfiedBalanceOnClose(P, st, ex) >= 0;
                 if (!forbid && hasRegionVisits) forbid = firstUnsatisfiedRegionVisitOnClose(P, st, ex) >= 0;
                 if (!forbid && hasDetour) forbid = firstUnsatisfiedDetourOnClose(P, st, ex) >= 0;
-                if (!forbid && hasMoonSun) forbid = firstUnsatisfiedMoonSunOnClose(P, st, ex) >= 0;
-                if (!forbid && hasNagareru) forbid = firstUnsatisfiedNagareruOnClose(P, st, ex) >= 0;
-                if (!forbid && hasSlalom) forbid = firstUnsatisfiedSlalomOnClose(P, st, ex) >= 0;
-                if (!forbid && hasLinesweeper) forbid = firstUnsatisfiedLinesweeperOnClose(P, st, ex) >= 0;
-                if (!forbid && hasTapaLoop) forbid = firstUnsatisfiedTapaLoopOnClose(P, st, ex) >= 0;
                 if (forbid) setEdge(ex, E_OFF);
               }
               break;
@@ -1498,7 +1393,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       for (let i = 0; i < N; i++) {
         if (cell[i] === UNKNOWN) setCell(i, OFF);
       }
-      if (hasSlither || hasMidloop || hasCastle || hasCorral || hasInout || hasMyopia || hasGeradeweg || hasShingoki || hasBalance || hasRegionVisits || hasDetour || hasMoonSun || hasNagareru || hasSlalom || hasLinesweeper || hasTapaLoop) {
+      if (hasSlither || hasMidloop || hasCastle || hasCorral || hasInout || hasMyopia || hasGeradeweg || hasShingoki || hasBalance || hasRegionVisits || hasDetour) {
         for (let x = 0; x < P.numEdges; x++) {
           if (edgeA[x] >= 0 && e[x] === E_UNKNOWN) setEdge(x, E_OFF);
         }
@@ -1570,8 +1465,6 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
     const hasGw = P.hasGeradeweg, gwAtCell = P.geradeAtCell;
     const hasSh = P.hasShingoki, shAtCell = P.shingokiAtCell;
     const hasBl = P.hasBalance, blAtCell = P.balanceAtCell;
-    const hasNg = P.hasNagareru, ngAtCell = P.nagareruAtCell;
-    const hasSlm = P.hasSlalom, slmGateAt = P.slalomGateAt, slmOrig = P.slalomOriginCell;
     for (let i = 0; i < N; i++) {
       if (cell[i] !== LOOP) continue;
       const i4 = i * 4;
@@ -1583,7 +1476,7 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
       if (x3 >= 0) { const v = e[x3]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
       if (unk === 0) continue;
       const isClue = (isSlV && isSlV[i] === 2) ? 2
-        : (clue[i] !== NONE || (isSlV && isSlV[i]) || (hasMid && midAtCell[i] >= 0) || (hasGw && gwAtCell[i] >= 0) || (hasSh && shAtCell[i] >= 0) || (hasBl && blAtCell[i] >= 0) || (hasNg && ngAtCell[i] >= 0) || (hasSlm && (i === slmOrig || slmGateAt[i] >= 0))) ? 1 : 0;
+        : (clue[i] !== NONE || (isSlV && isSlV[i]) || (hasMid && midAtCell[i] >= 0) || (hasGw && gwAtCell[i] >= 0) || (hasSh && shAtCell[i] >= 0) || (hasBl && blAtCell[i] >= 0)) ? 1 : 0;
       const key = on * 100 + isClue * 10 + (4 - unk);
       if (ties) {
         if (key > bestKey) { bestKey = key; ties.length = 0; }
@@ -1775,42 +1668,6 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
         } else if (pri > bestPri) { bestPri = pri; bestEdge = candEdge; }
       }
       if (myTies && myTies.length) bestEdge = myTies[(rng() * myTies.length) | 0];
-      if (bestEdge >= 0) { branchEdge(st, bestEdge); return; }
-    }
-
-    // If there are no undecided LOOP vertices yet on a Moon or Sun board, branch on an undecided mixed-room
-    // symbol cell (locks the entire room's Moon vs. Sun mode), or the tightest unsatisfied room border edge.
-    if (P.hasMoonSun && !P.moonsunImpossible) {
-      let bestCell = -1, bestRoomPri = -1;
-      for (let rid = 0; rid < P.moonsunRooms.length; rid++) {
-        const rm = P.moonsunRooms[rid];
-        if (rm.fixedMode !== 0) continue;
-        const m0 = rm.moons[0];
-        if (cell[m0] !== UNKNOWN) continue;
-        const pri = rm.moons.length + rm.suns.length + (10 - Math.min(9, rm.neighbors.length));
-        if (pri > bestRoomPri) { bestRoomPri = pri; bestCell = m0; }
-      }
-      if (bestCell >= 0) {
-        const loopFirst = rng ? rng() < 0.5 : true;
-        const a = cloneState(st);
-        a.cell[bestCell] = loopFirst ? LOOP : OFF;
-        dfs(a, -1, bestCell);
-        if (solutions.length >= limit || exceeded) return;
-        st.cell[bestCell] = loopFirst ? OFF : LOOP;
-        dfs(st, -1, bestCell);
-        return;
-      }
-      let bestEdge = -1, bestUnk = 1e9;
-      for (let rid = 0; rid < P.moonsunRooms.length; rid++) {
-        const rm = P.moonsunRooms[rid];
-        let onB = 0, unkB = 0, firstUnk = -1;
-        for (let i = 0; i < rm.borderEdges.length; i++) {
-          const x = rm.borderEdges[i];
-          if (e[x] === E_ON) onB++;
-          else if (e[x] === E_UNKNOWN) { unkB++; if (firstUnk < 0) firstUnk = x; }
-        }
-        if (onB < 2 && unkB > 0 && unkB < bestUnk) { bestUnk = unkB; bestEdge = firstUnk; }
-      }
       if (bestEdge >= 0) { branchEdge(st, bestEdge); return; }
     }
 

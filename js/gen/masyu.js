@@ -2,7 +2,7 @@
 import {
   compile, propagate, initialState, solve, encodeSolution, E_ON, E_UNKNOWN,
 } from '../logic.js';
-import { rate, solvedByRules, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
+import { rate, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
 import {
   shuffle, quadrantStats, allowedClues, clueOrbitKeys, tightLoop,
   BEGINNER_UPTO, MEDIUM_UPTO, symEdgeMapFor, isImpossibleSymFull, sampleSymmetricFullLoop,
@@ -249,7 +249,7 @@ export function generateMaskPuzzle({
       }
     }
     let P = compile({ name, rows, cols, clues: pts.map(([r, c], i) => ({ r, c, t: types[i] })) });
-    let st = initialState(P);
+    const st = initialState(P);
     if (!propagate(P, st)) continue;
     let res = solve(P, { state: st, limit: 2, maxNodes: stepNodeCap });
     if (res.exceeded || res.count === 0) continue;
@@ -670,7 +670,7 @@ export function generateFullBoardPuzzle({
  * Generate one verified, rated Shaped / Cutout Masyu puzzle for explicit `voids` (or named shape / swiss-cheese).
  */
 export function generateShapedPuzzle({
-  rows, cols, voids, style, rand, deadline, maxAttempts = Infinity, maxTierIdx, effectiveMaxTier, targetTier,
+  rows, cols, voids, rand, deadline, maxAttempts = Infinity, maxTierIdx, effectiveMaxTier, targetTier,
   wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name, minFill,
 }) {
   const baseGrid = compile({ name: 'sh_empty', rows, cols, voids, clues: [] });

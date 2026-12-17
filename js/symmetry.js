@@ -5,7 +5,7 @@ import { preservesRegionSymmetry } from './variants/_regions.js';
 
 const SYM_DEFS = [
   { id: 'flipH', refl: true, square: false, map: (r, c, R, C) => [r, C - 1 - c] },
-  { id: 'flipV', refl: true, square: false, map: (r, c, R, C) => [R - 1 - r, c] },
+  { id: 'flipV', refl: true, square: false, map: (r, c, R) => [R - 1 - r, c] },
   { id: 'rot180', refl: false, square: false, map: (r, c, R, C) => [R - 1 - r, C - 1 - c] },
   { id: 'transpose', refl: true, square: true, map: (r, c) => [c, r] },
   { id: 'antiTranspose', refl: true, square: true, map: (r, c, R, C) => [C - 1 - c, R - 1 - r] },

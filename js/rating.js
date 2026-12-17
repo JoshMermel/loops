@@ -16,24 +16,15 @@ import {
 import {
   findFaceShade, findClueShade, findFaceClue, findFaceSlither, findShadeConnect, findShadeConnectClue, findBlackStraightShade,
 } from './faceparity.js';
-import { detectSymmetries, findSymmetry } from './symmetry.js';
+import { findSymmetry } from './symmetry.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 import { hybridRulesFor } from './variants/hybrids.js';
 import { isSlitherEdge } from './variants/slitherlink.js';
-import { syncMoonSunBookkeeping } from './variants/moonsun.js';
 export { detectSymmetries, findSymmetry } from './symmetry.js';
 export { onCount, availCount, applySets, oddOpenEnds, checkerImbalance, chokepointCheck } from './topology.js';
 
-export const TIERS = ['Beginner', 'Medium', 'Hard', 'Expert'];
-
-export const TIER_INFO = {
-  Beginner: { name: 'Beginner', blurb: 'direct clue deductions, dead ends, forced exits, and avoiding early loop closures' },
-  Medium: { name: 'Medium', blurb: 'local multi-segment inferences, basic inside/outside shading, and 1-step local lookahead' },
-  Hard: { name: 'Hard', blurb: 'advanced clue-parity shading, global topology (pockets, chokepoints, paired ends), and short single-thread lookahead' },
-  Expert: { name: 'Expert', blurb: 'long or multi-front lookahead chains, full multi-rule trial and error, or beyond what Hint can explain' },
-};
-
-export const beyondHints = (puzzle) => puzzle.rules === 'unsolved';
+import { TIERS, TIER_INFO, beyondHints } from './constants.js';
+export { TIERS, TIER_INFO, beyondHints };
 export const UNDETERMINED_WEIGHT = 100;
 
 // ------------------------------------------------------------ helpers
@@ -1872,7 +1863,7 @@ export const RULES = [
   defRule({ id: 'whiteNoTurnAxis', tier: 'Medium', weight: 14, circleOnly: true, find: findWhiteNoTurnAxis, label: 'a white circle cannot use an axis whose two neighbors are both unable to turn' }),
   defRule({ id: 'blackNoEarlyClose', tier: 'Medium', weight: 14, circleOnly: true, find: findBlackNoEarlyClose, label: 'a black circle cannot extend two cells into the other end of its own path and close the loop early' }),
   defRule({ id: 'midNoEarlyClose', tier: 'Medium', weight: 14, active: (P) => P.hasMidloop, find: findMidNoEarlyClose, label: 'a Mid-loop dot cannot extend symmetrically one step further on both sides if that would close a mini-loop' }),
-  defRule({ id: 'blackBlockedTarget', tier: 'Medium', weight: 15, circleOnly: true, find: findBlackBlockedTarget, label: 'a black circle cannot extend toward a circle two cells away that cannot accept a straight segment' }),
+  defRule({ id: 'blackBlockedTarget', tier: 'Medium', weight: 15, circleOnly: true, find: findBlackBlockedTarget, label: 'a black circle cannot extend toward a circle two cells away that cannot accept a straight segment', noDoc: 'Cheaper local Masyu rules resolve all shipped corpus positions before this pattern fires.' }),
   defRule({ id: 'blackTwoDiagWhites', tier: 'Medium', weight: 15, circleOnly: true, find: findBlackTwoDiagWhites, label: 'a black circle flanked by two diagonally adjacent white circles cannot extend between them' }),
   defRule({ id: 'blackWhiteNoTurn', tier: 'Medium', weight: 16, circleOnly: true, find: findBlackWhiteNoTurn, label: 'a black circle cannot extend into a white circle two cells away whose far side cannot turn' }),
   defRule({ id: 'blackMustVisitReach', tier: 'Medium', weight: 13, hybridOnly: true, circleOnly: true, find: findBlackMustVisitReach, label: 'a must-visit dot next to a black circle with a blocked side must draw the straight segment away from the black circle, or the dot would be stranded' }),
@@ -1896,7 +1887,7 @@ export const RULES = [
   defRule({ id: 'twoEndsJoin', tier: 'Hard', weight: 44, find: findTwoEndsJoin, label: 'a sealed area with just two open ends must connect them, so their far ends cannot join early' }),
   defRule({ id: 'chokepoint', tier: 'Hard', weight: 48, costly: true, find: findChokepoint(true), label: 'blocking this segment would cut off a small area or leave a single chokepoint cell' }),
   defRule({ id: 'parityPocket', tier: 'Hard', weight: 52, costly: true, find: findParity(true), label: 'the other choice would seal off a small pocket with an odd number of open ends' }),
-  defRule({ id: 'crossingParity', tier: 'Hard', weight: 58, find: findCrossingParity, label: 'the loop crosses the border of any rectangle or band an even number of times' }),
+  defRule({ id: 'crossingParity', tier: 'Hard', weight: 58, find: findCrossingParity, label: 'the loop crosses the border of any rectangle or band an even number of times', noDoc: 'Cheaper face-parity and pocket-parity rules resolve all shipped corpus positions before general rectangle crossing parity fires.' }),
   defRule({ id: 'chokepointArea', tier: 'Hard', weight: 64, costly: true, find: findChokepoint(false), label: 'blocking this segment would cut off a large area or leave a single chokepoint cell' }),
   defRule({ id: 'parityForces', tier: 'Hard', weight: 68, costly: true, find: findParity(false), extra: extraParity, label: 'the other choice would seal off an area with an odd number of open ends' }),
   defRule({ id: 'symmetry', tier: 'Hard', weight: 70, usesUniqueness: true, find: findSymmetry, label: 'a puzzle with exact symmetry and a unique solution must have a symmetric loop' }),
@@ -2002,7 +1993,7 @@ export function closure(P, st, upto = FIRST_LOOKAHEAD, maxSteps = Infinity, chec
 
 /** Drain all free bookkeeping rules in-place into `st`, returning false on conflict. */
 function runFreeBookkeeping(P, st, bookkeeping = null, limit = 6, seedCells = null) {
-  const { N, numEdges, ed, nb, edgeA, edgeB } = P;
+  const { N, numEdges, ed, nb, edgeA } = P;
   const { cell, e } = st;
   const maxFree = Math.min(limit, 6);
 
@@ -2099,8 +2090,6 @@ function runFreeBookkeeping(P, st, bookkeeping = null, limit = 6, seedCells = nu
       inQ[i] = 0;
       processCell(i, false);
     }
-
-    if (P.hasMoonSun) syncMoonSunBookkeeping(P, st);
 
     if (maybeSolved && totalOnTwice >= 8 && isSolved(P, e)) {
       let ch = false;

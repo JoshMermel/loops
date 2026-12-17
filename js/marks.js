@@ -8,9 +8,6 @@
 import { NONE, WHITE, BLACK, E_OFF } from './logic.js';
 import { getDualEdges } from './dual.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
-import { reconcileAutoMoonSun } from './variants/moonsun.js';
-
-export { reconcileAutoMoonSun };
 
 export const FACE_BLANK = 0, FACE_IN = 1, FACE_OUT = 2;
 export const CELL_BLANK = 0, CELL_OFF = 1, CELL_LOOP = 2;
@@ -555,7 +552,6 @@ export function impliedAutoMarks(P, cur, { autoX = true, autoShade = true } = {}
   const F = numFacesOf(P);
   const G = P.grays ? P.grays.length : 0;
   const SG = P.shGrays ? P.shGrays.length : 0;
-  const MS = P.hasMoonSun ? P.moonsunRooms.length : 0;
   const base = {
     edges,
     autoE: new Uint8Array(P.numEdges),
@@ -565,8 +561,6 @@ export function impliedAutoMarks(P, cur, { autoX = true, autoShade = true } = {}
     autoG: cur.autoG || new Uint8Array(G),
     shGrays: cur.shGrays || new Uint8Array(SG),
     autoSG: cur.autoSG || new Uint8Array(SG),
-    msMode: cur.msMode || new Uint8Array(MS),
-    autoMS: cur.autoMS || new Uint8Array(MS),
   };
   let impliedX = null;
   let impliedShade = null;
@@ -590,16 +584,6 @@ export function shadeConflicts(P, m, checkBorder = true) {
   const bad = new Set();
   const fr = P.rows - 1, fc = P.cols - 1, F = Math.max(0, fr * fc);
   if (!m.faces || F === 0) return bad;
-  const faceExt = P.hasVoids ? P.faceExterior : null;
-  const faceAt = (r, c) => {
-    if (r < 0 || c < 0 || r >= fr || c >= fc) return -1;
-    const f = r * fc + c;
-    return (faceExt && faceExt[f]) ? -1 : f;
-  };
-  const valAt = (r, c) => {
-    const f = faceAt(r, c);
-    return f >= 0 ? m.faces[f] : (checkBorder ? FACE_OUT : FACE_BLANK);
-  };
   const addBad = (f) => {
     if (f < 0) return;
     for (const g of faceGroupOf(P, f)) bad.add(g);

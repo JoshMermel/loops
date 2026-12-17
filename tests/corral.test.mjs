@@ -5,12 +5,12 @@ import {
   parseCsv, toCsv, symmetryKey, puzzleHash, decodeSolution,
 } from '../js/logic.js';
 import { captureCorralParityBase, setCorralParityBase } from '../js/variants/corral.js';
-import { rate, RULES, applySets } from '../js/rating.js';
+import { rate, RULES } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
 import { corralStates, earlyLoopEdges } from '../js/clues.js';
 import { computeHint } from '../js/hintstep.js';
-import { applyAutoShade, applyAutoX, reconcileAutoShade, shadeConflicts, FACE_IN, FACE_OUT } from '../js/marks.js';
-import { rotatePuzzleCW, rotateMarksCW } from '../js/rotate.js';
+import { applyAutoShade, applyAutoX, shadeConflicts, FACE_IN, FACE_OUT } from '../js/marks.js';
+import { rotatePuzzleCW } from '../js/rotate.js';
 import { makeRng, randomLoop, generatePuzzle } from '../js/generator.js';
 import { boardSvg } from '../js/print.js';
 import { referenceCount } from './reference_solver.mjs';

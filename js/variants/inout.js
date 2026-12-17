@@ -140,7 +140,7 @@ export function compileInout(P, raw) {
   P.inoutImpossible = impossible;
 }
 
-export function serializeInout(p, parts) {
+function serializeInout(p, parts) {
   if (!p.inout || !p.inout.length) return;
   for (let k = 0; k < p.inout.length; k++) {
     const io = p.inout[k];
@@ -148,7 +148,7 @@ export function serializeInout(p, parts) {
   }
 }
 
-export function parseInoutToken(r, c, tag, out) {
+function parseInoutToken(r, c, tag, out) {
   if (tag === 'FI' || tag === 'FO') {
     out.inout.push({ r, c, side: tag[1] });
     return true;
@@ -156,7 +156,7 @@ export function parseInoutToken(r, c, tag, out) {
   return false;
 }
 
-export function symmetryInout(p, swap, flipR, flipC) {
+function symmetryInout(p, swap, flipR, flipC) {
   if (!p.inout || !p.inout.length) return '';
   const fr = p.rows - 1, fc = p.cols - 1;
   const fR = swap ? fc : fr, fC = swap ? fr : fc;
@@ -170,7 +170,7 @@ export function symmetryInout(p, swap, flipR, flipC) {
   return '|IO:' + items;
 }
 
-export function rotateInoutCW(p) {
+function rotateInoutCW(p) {
   if (!p.inout || !p.inout.length) return [];
   const fr = p.rows - 1;
   return p.inout.map((io) => ({ r: io.c, c: fr - 1 - io.r, side: io.side }));
@@ -190,7 +190,7 @@ export function firstUnsatisfiedInout(P, e, closingEdge = -1) {
   return -1;
 }
 
-export function isInoutSatisfied(P, e) {
+function isInoutSatisfied(P, e) {
   return !P.hasInout || firstUnsatisfiedInout(P, e, -1) < 0;
 }
 
@@ -289,7 +289,7 @@ export function inoutStates(P, marks) {
 }
 
 /** Auto-X helper: cross out outer border edges of OUT squares and shared edges between adjacent same-side squares. */
-export function autoXInout(P, w, add) {
+function autoXInout(P, w, add) {
   if (!P.hasInout) return;
   const fr = P.rows - 1, fc = P.cols - 1;
   const fe = P.faceEdges;
@@ -382,7 +382,7 @@ export function inoutContradiction(P, st) {
   });
 }
 
-export const INOUT_RULES = [
+const INOUT_RULES = [
   {
     id: 'inoutEdge',
     tier: 'Beginner',
@@ -392,10 +392,10 @@ export const INOUT_RULES = [
   },
 ];
 
-export function explainInoutStep(P, step, helpers) {
+function explainInoutStep(P, step, helpers) {
   const { rule, info } = step;
   if (rule !== 'inoutEdge') return null;
-  const { edgeName, faceName, roles, nudgeRoles } = helpers;
+  const { edgeName, roles, nudgeRoles } = helpers;
   const a = P.edgeA[info.edge], b = P.edgeB[info.edge];
   roles.focus.push(a, b);
   nudgeRoles.focus.push(a, b);
@@ -426,7 +426,7 @@ export function explainInoutStep(P, step, helpers) {
   return { nudge, text, faces };
 }
 
-export function describeInoutChainStep(P, step, helpers) {
+function describeInoutChainStep(P, step, helpers) {
   if (step.rule !== 'inoutEdge') return null;
   const { edgeName, faceName } = helpers;
   const info = step.info || {};
@@ -557,6 +557,7 @@ export const inoutVariant = {
     }
     return g;
   },
+  occupiesVoidCell: (P, u) => Boolean(P.hasInout && P.inoutVoidMask[u]),
   renderPrint(P, { INK }) {
     let g = '';
     for (const grp of P.inoutGroups) {

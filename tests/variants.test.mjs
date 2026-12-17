@@ -272,3 +272,75 @@ test('describeCloseTarget skips inactive variants and non-Slitherlink faces, and
   assert.equal(stSeed.e[fRight], E_ON);
   assert.equal(stSeed.e[outLeft], E_OFF);
 });
+
+test('wiring conformance: every VARIANTS_CANONICAL entry maps to a generator style, reaches propagate(), and obeys occupiesVoidCell', async () => {
+  const { ALL_STYLES } = await import('../js/generator.js');
+  const { isPlainVoidCell, hasPlainVoids } = await import('../js/constants.js');
+
+  const STYLE_FOR_VARIANT = {
+    slitherlink: 'slither',
+    midloop: 'midloop',
+    castlewall: 'castle',
+    corral: 'corral',
+    inout: 'full-uchisoto',
+    myopia: 'myopia',
+    geradeweg: 'geradeweg',
+    shingoki: 'shingoki',
+    balance: 'balance',
+    regionVisits: 'entry-exit',
+    detour: 'detour',
+  };
+
+  // Minimal puzzle per variant where only that variant's propagator forces an edge from an empty state.
+  const FORCED_FIXTURE = {
+    slitherlink: { name: 'w_sl', rows: 4, cols: 4, clues: [], slither: [{ r: 1, c: 1, n: 0 }] },
+    midloop: { name: 'w_ml', rows: 4, cols: 4, clues: [], midloop: [{ r: 0, c: 1, dir: 'C' }] },
+    castlewall: { name: 'w_cw', rows: 4, cols: 4, clues: [], castle: [{ r: 1, c: 1, wall: 'W', dir: 'R', n: 0 }] },
+    corral: { name: 'w_kr', rows: 4, cols: 4, clues: [], corral: [{ r: 0, c: 0, n: 3 }] },
+    inout: { name: 'w_io', rows: 4, cols: 4, clues: [], inout: [{ r: 0, c: 0, side: 'I' }] },
+    myopia: { name: 'w_my', rows: 4, cols: 4, clues: [], myopia: [{ r: 0, c: 1, mask: 1 }] },
+    geradeweg: { name: 'w_gw', rows: 4, cols: 4, clues: [], geradeweg: [{ r: 0, c: 0, n: 3 }] },
+    shingoki: { name: 'w_sh', rows: 4, cols: 4, clues: [], shingoki: [{ r: 0, c: 1, t: 'W', n: 2 }] },
+    balance: { name: 'w_bl', rows: 4, cols: 4, clues: [], balance: [{ r: 0, c: 0, t: 'W', n: 2 }] },
+    regionVisits: {
+      name: 'w_rv', rows: 4, cols: 4, clues: [], fullBoard: true,
+      regions: [0, 0, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      regionVisits: [{ r: 0, c: 0, k: 2 }],
+    },
+    detour: {
+      name: 'w_dt', rows: 4, cols: 4, clues: [], fullBoard: true,
+      regions: [0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      detour: [{ r: 0, c: 0, n: 1 }],
+    },
+  };
+
+  for (const v of VARIANTS_CANONICAL) {
+    const style = STYLE_FOR_VARIANT[v.id];
+    assert.ok(style && ALL_STYLES.has(style), `variant "${v.id}" must map to a registered generator style in ALL_STYLES`);
+    const raw = FORCED_FIXTURE[v.id];
+    assert.ok(raw, `variant "${v.id}" must have a propagate() conformance fixture`);
+    const P = compile({ ...raw });
+    assert.equal(v.active(P), true, `fixture for "${v.id}" must activate it`);
+    const st = initialState(P);
+    assert.equal(propagate(P, st), true, `propagate() must succeed on "${v.id}" fixture`);
+    const decided = st.e.reduce((acc, ev) => acc + (ev !== E_UNKNOWN ? 1 : 0), 0);
+
+    // Baseline without this variant's clues must deduce strictly fewer edges
+    const baseRaw = { ...raw };
+    delete baseRaw[v.field];
+    const Pbase = compile(baseRaw);
+    const stBase = initialState(Pbase);
+    propagate(Pbase, stBase);
+    const baseDecided = stBase.e.reduce((acc, ev) => acc + (ev !== E_UNKNOWN ? 1 : 0), 0);
+    assert.ok(decided > baseDecided, `propagate() must reach "${v.id}" and deduce beyond baseline (${decided} vs ${baseDecided})`);
+  }
+
+  // occupiesVoidCell + precomputed plainVoidMask / hasPlainVoids
+  const Pcw = compile({ name: 'v_cw', rows: 4, cols: 4, clues: [], castle: [{ r: 1, c: 1, wall: 'W', dir: '', n: -1 }] });
+  assert.equal(hasPlainVoids(Pcw), false);
+  assert.equal(isPlainVoidCell(Pcw, 1 * 4 + 1), false);
+
+  const Psw = compile({ name: 'v_sw', rows: 4, cols: 4, clues: [], voids: [{ r: 1, c: 1 }] });
+  assert.equal(hasPlainVoids(Psw), true);
+  assert.equal(isPlainVoidCell(Psw, 1 * 4 + 1), true);
+});

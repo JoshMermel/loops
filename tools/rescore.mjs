@@ -23,7 +23,7 @@ import {
 } from '../js/logic.js';
 import { VARIANTS_CANONICAL } from '../js/variants/index.js';
 import { RULES, rate, ruleApplies } from '../js/rating.js';
-import { repoRoot, byOrder, verifyRawAndCompile } from './_cli.mjs';
+import { repoRoot, byOrder, verifyRawAndCompile, writeFileAtomic, assertKnownFlags } from './_cli.mjs';
 
 if (!isMainThread) {
   parentPort.on('message', ({ id, p, verify }) => {
@@ -75,6 +75,7 @@ if (!isMainThread) {
     parentPort.postMessage({ id, rules: r.rules, tier: r.tier, score: r.score, exhaustive });
   });
 } else {
+  assertKnownFlags(['dry', 'verify', 'jobs', 'min-tier', 'for-rule']);
   const t0 = Date.now();
   const root = repoRoot(import.meta.url);
   const args = process.argv.slice(2);
@@ -246,7 +247,7 @@ if (!isMainThread) {
     } else if (isShippedBook && wasSorted && !isSorted(ps)) {
       note = ' (order shifted; rebuild books to re-sort & renumber)';
     }
-    if (!dry) fs.writeFileSync(f, toCsv(ps), 'utf8');
+    if (!dry) writeFileAtomic(f, toCsv(ps));
     console.log(`${path.relative(root, f)}: ${ps.length} puzzles, ${changed} changed${note}`);
     if (!--booksRemaining) finishAll();
   };

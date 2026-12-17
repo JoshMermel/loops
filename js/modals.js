@@ -2,6 +2,7 @@
 import { compile, decodeSolution } from './logic.js';
 import { parseSelection, planPrint, buildPrintRoot } from './print.js';
 import { exportProgress, importProgress } from './storage.js';
+import { KEY_PRINT_SIZE, KEY_PRINT_KEY, KEY_PRINT_RULES } from './storage_keys.js';
 
 export function createModalManager(containerEl, getById = (id) => document.getElementById(id)) {
   const modals = [];
@@ -126,10 +127,10 @@ export function wirePrintModal({
   const summary = getById('print-summary');
   const go = getById('print-go-btn');
 
-  const savedSize = store.get('loops_printSize');
+  const savedSize = store.get(KEY_PRINT_SIZE);
   if ([...sizeSel.options].some((o) => o.value === savedSize)) sizeSel.value = savedSize;
-  keyBox.checked = store.get('loops_printKey') !== '0';
-  if (rulesBox) rulesBox.checked = store.get('loops_printRules') !== '0';
+  keyBox.checked = store.get(KEY_PRINT_KEY) !== '0';
+  if (rulesBox) rulesBox.checked = store.get(KEY_PRINT_RULES) !== '0';
 
   const update = () => {
     const book = getBook();
@@ -165,9 +166,9 @@ export function wirePrintModal({
   }, 'settings-btn');
 
   sel.addEventListener('input', update);
-  sizeSel.addEventListener('change', () => { store.set('loops_printSize', sizeSel.value); update(); });
-  keyBox.addEventListener('change', () => { store.set('loops_printKey', keyBox.checked ? '1' : '0'); update(); });
-  if (rulesBox) rulesBox.addEventListener('change', () => { store.set('loops_printRules', rulesBox.checked ? '1' : '0'); update(); });
+  sizeSel.addEventListener('change', () => { store.set(KEY_PRINT_SIZE, sizeSel.value); update(); });
+  keyBox.addEventListener('change', () => { store.set(KEY_PRINT_KEY, keyBox.checked ? '1' : '0'); update(); });
+  if (rulesBox) rulesBox.addEventListener('change', () => { store.set(KEY_PRINT_RULES, rulesBox.checked ? '1' : '0'); update(); });
   go.addEventListener('click', () => {
     const r = update();
     if (!r) return;

@@ -183,7 +183,7 @@ function generateEntryExit({
  * plus solution-preserving boundary-cell hill-climbing (keeps `sol1` valid while killing `sol2`).
  */
 function generateDoubleBack({
-  rows, cols, rand, deadline, maxAttempts, maxTierIdx, effectiveMaxTier, targetTier,
+  rows, cols, rand, deadline, maxAttempts, maxTierIdx, targetTier,
   wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, verifyMaxNodes, name,
 }) {
   const N = rows * cols;

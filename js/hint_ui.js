@@ -1,5 +1,5 @@
 // Hint toast DOM renderer and board-overlay coordinator for active hint state.
-import { ROLES, describeMarks } from './explain.js';
+import { ROLES, describeMarks } from './hintcheck.js';
 import { hintClueLabel } from './helptext.js';
 
 const BADGE_RE = /([①-⑫])/g;

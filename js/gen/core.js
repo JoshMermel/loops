@@ -1,5 +1,5 @@
 // Shared generator core: deterministic PRNG, random/symmetric/shaped loop samplers,
-// clue extractors, symmetry orbit helpers, and tightLoop annealer (Node-only).
+// clue extractors, symmetry orbit helpers, and tightLoop annealer (pure JS; Node + browser worker).
 import {
   compile, propagate, initialState, cloneState, solve, isSolved, encodeSolution, WHITE, BLACK, GRAY, E_ON, E_OFF, E_UNKNOWN,
 } from '../logic.js';
@@ -974,7 +974,7 @@ export function makeShapedDualGrid(P) {
 /** Generate a random simple closed loop on compiled empty shaped board `P`. */
 export function randomShapedLoop(P, rng, { targetFill = null, steps = null } = {}) {
   const g = makeShapedDualGrid(P);
-  const { fr, fc, F, inS, regFaces, holeList, at, canToggleReg, tryToggleHole, toEdges } = g;
+  const { fc, F, inS, regFaces, holeList, at, canToggleReg, tryToggleHole, toEdges } = g;
   const activeFaces = regFaces.length + holeList.reduce((acc, h) => acc + h.length, 0);
   if (activeFaces === 0) throw new Error('shaped board has no dual faces');
 
@@ -1109,7 +1109,7 @@ export function checkHybridNecessity(P, rand, { maxNodes = 30000 } = {}) {
       families.push({ key: v.field, v });
     }
   }
-  const regionFamKeys = new Set(['regionVisits', 'detour', 'moonsun']);
+  const regionFamKeys = new Set(['regionVisits', 'detour']);
   const regionFamCount = families.filter((f) => regionFamKeys.has(f.key)).length;
   const baseOpts = {
     name: P.name,

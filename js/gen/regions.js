@@ -235,7 +235,7 @@ export function buildRegionVisitsClues(rows, cols, regions, k) {
 
 /** Build `detour` array `{ r, c, n }` with exact 90° turn counts from a full-board loop `edges`. */
 export function buildDetourClues(P, regions, edges) {
-  const { rows, cols, ed } = P;
+  const { cols, ed } = P;
   const topLeft = new Map();
   const turns = new Map();
   for (let i = 0; i < regions.length; i++) {

@@ -1,4 +1,5 @@
 // Shared CLI helpers for Loops tooling scripts in tools/.
+import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { compile, solve, isSolved, decodeSolution, encodeSolution } from '../js/logic.js';
 import { VARIANTS_CANONICAL } from '../js/variants/index.js';
@@ -6,6 +7,30 @@ import { rate, TIERS } from '../js/rating.js';
 
 /** Absolute path to repository root from any script directly inside `tools/`. */
 export const repoRoot = (metaUrl) => fileURLToPath(new URL('..', metaUrl));
+
+/** Atomically write `content` to `filePath` via a sibling temp file + rename so interruptions never truncate data. */
+export function writeFileAtomic(filePath, content, encoding = 'utf8') {
+  const tmp = `${filePath}.tmp.${process.pid}.${Date.now()}`;
+  fs.writeFileSync(tmp, content, encoding);
+  fs.renameSync(tmp, filePath);
+}
+
+/** Reject unknown `--flag` arguments so CLI typos (e.g. `--ratee`) fail fast instead of silently doing nothing. */
+export function assertKnownFlags(allowed, argv = process.argv) {
+  const ok = new Set(allowed);
+  const bad = [];
+  for (let i = 2; i < argv.length; i++) {
+    const tok = argv[i];
+    if (!tok.startsWith('--') || tok === '--') continue;
+    const eq = tok.indexOf('=');
+    const name = eq >= 0 ? tok.slice(2, eq) : tok.slice(2);
+    if (!ok.has(name)) bad.push(`--${name}`);
+  }
+  if (bad.length) {
+    console.error(`Unknown flag(s): ${bad.join(', ')} (allowed: ${[...ok].map((f) => `--${f}`).join(', ')})`);
+    process.exit(1);
+  }
+}
 
 /** Read `--name value` from argv; returns `def` when absent or missing a value (next token is another `--flag`). */
 export function arg(name, def = null, argv = process.argv) {

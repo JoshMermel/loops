@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compile, solve, encodeSolution, decodeSolution, puzzleHash, WHITE, BLACK } from '../js/logic.js';
+import { compile, solve, encodeSolution, decodeSolution, puzzleHash, WHITE } from '../js/logic.js';
 import { createStore, persistProgress } from '../js/storage.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
 import {

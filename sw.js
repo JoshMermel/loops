@@ -1,7 +1,7 @@
 // Opt-in service worker for offline Loops play.
 // Registered only when the user enables "Offline play" in Settings.
 const CACHE_PREFIX = 'loops-';
-const SHELL_VERSION = 'b4907835d7';
+const SHELL_VERSION = '6be35c9093';
 const APP_CACHE = `loops-app-${SHELL_VERSION}`;
 const BOOK_CACHE = 'loops-books-v1';
 const NETWORK_TIMEOUT_MS = 4000;
@@ -35,18 +35,13 @@ const APP_SHELL = [
   'js/gen/custom.js',
   'js/gen/detour.js',
   'js/gen/geradeweg.js',
-  'js/gen/linesweeper.js',
   'js/gen/masyu.js',
   'js/gen/midloop.js',
-  'js/gen/moonsun.js',
   'js/gen/myopia.js',
-  'js/gen/nagareru.js',
   'js/gen/regions.js',
   'js/gen/regionvisits.js',
   'js/gen/shingoki.js',
-  'js/gen/slalom.js',
   'js/gen/slitherlink.js',
-  'js/gen/tapaloop.js',
   'js/gen/vertex_hybrids.js',
   'js/generator.js',
   'js/genrunner.js',
@@ -54,6 +49,7 @@ const APP_SHELL = [
   'js/grace.js',
   'js/helptext.js',
   'js/hint_ui.js',
+  'js/hintcheck.js',
   'js/hintstep.js',
   'js/hintrunner.js',
   'js/hintworker.js',
@@ -74,6 +70,7 @@ const APP_SHELL = [
   'js/rotate.js',
   'js/session.js',
   'js/storage.js',
+  'js/storage_keys.js',
   'js/symmetry.js',
   'js/sync.js',
   'js/topology.js',
@@ -91,11 +88,6 @@ const APP_SHELL = [
   'js/variants/balance.js',
   'js/variants/regionvisits.js',
   'js/variants/detour.js',
-  'js/variants/moonsun.js',
-  'js/variants/nagareru.js',
-  'js/variants/slalom.js',
-  'js/variants/linesweeper.js',
-  'js/variants/tapaloop.js',
   'js/variants/slitherlink.js',
 ];
 

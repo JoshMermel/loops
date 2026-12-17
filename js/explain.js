@@ -1,14 +1,15 @@
 // Turns a step of the human-style solver (js/rating.js) into something the Hint button can show:
 // a clear English sentence, the cells to look at (by role), and the ghost marks to draw on the board.
+import { DIR_WORD } from './constants.js';
 import {
-  WHITE, BLACK, GRAY, OFF, LOOP, E_ON, E_OFF, FACE_IN, FACE_OUT,
-  colName, edgeCells,
+  WHITE, BLACK, GRAY, OFF, LOOP, E_ON, E_OFF, FACE_IN, FACE_OUT, edgeCells,
 } from './logic.js';
 import { ruleLabel, oddOpenEnds, checkerImbalance, chokepointCheck } from './rating.js';
 import { replayImagine } from './imagine.js';
-import { faceCoords } from './faceparity.js';
-import { VARIANTS_CANONICAL, supportsCellNotes } from './variants/index.js';
+import { VARIANTS_CANONICAL } from './variants/index.js';
 import { explainHybridStep, describeHybridChainStep } from './variants/hybrids.js';
+import { ROLES, cellName, edgeName, faceName, describeMarks } from './hintcheck.js';
+export { ROLES, cellName, edgeName, faceName, describeMarks };
 
 export const BADGE_CHARS = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩', '⑪', '⑫'];
 export const badgeChar = (n) => (n >= 1 && n <= BADGE_CHARS.length ? BADGE_CHARS[n - 1] : `(${n})`);
@@ -84,11 +85,6 @@ function makeAnnotator(P) {
       const mr = sumR / cells.length, mc = sumC / cells.length;
       const hasClue = (u) => Boolean(
         P.clue[u] !== 0
-        || (P.hasMoonSun && P.moonsunAtCell[u] >= 0)
-        || (P.hasNagareru && P.nagareruAtCell[u] >= 0)
-        || (P.hasSlalom && (u === P.slalomOriginCell || P.slalomBlockAt[u] >= 0))
-        || (P.hasLinesweeper && P.lsAtCell[u] >= 0)
-        || (P.hasTapaLoop && P.tlAtCell[u] >= 0)
         || (P.hasMidloop && P.midloopAtCell[u] >= 0)
         || (P.hasGeradeweg && P.geradeAtCell[u] >= 0)
         || (P.hasShingoki && P.shingokiAtCell[u] >= 0)
@@ -107,17 +103,6 @@ function makeAnnotator(P) {
   };
 }
 
-export const cellName = (P, i) => `${colName(i % P.cols)}${((i / P.cols) | 0) + 1}`;
-export const edgeName = (P, x) => {
-  const [a, b] = edgeCells(P, x);
-  return `${cellName(P, a)}–${cellName(P, b)}`;
-};
-export const faceName = (P, f) => {
-  const fc = faceCoords(P, f);
-  if (!fc) return 'outside the board';
-  return `${colName(fc.c)}${fc.r + 1}–${colName(fc.c + 1)}${fc.r + 2}`;
-};
-const DIR_WORD = ['up', 'right', 'down', 'left'];
 const EDGE_WORD = ['top', 'right', 'bottom', 'left'];
 /** Human-friendly label for a pair of sides on a Slitherlink square (e.g. `top+left`, `bottom+right`). */
 function slitherPairLabel([a, b]) {
@@ -177,16 +162,6 @@ const joinList = (items) => {
   return `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`;
 };
 
-/** Roles a highlighted cell can have (the board gives each its own color/outline). */
-export const ROLES = {
-  clue: 'the clue',
-  area: 'the area involved',
-  focus: 'the cell being decided',
-  problem: 'where a contradiction occurs',
-  exit: 'the remaining ways out',
-  path: 'the ends of a path',
-};
-
 /** Extract deduplicated ghost targets from a firing's `sets` (segments, crosses, gray-circle labels, face shading, and cell notes). */
 export function targetsOf(sets) {
   const segOn = [], segOff = [], grayWhite = [], grayBlack = [], faceIn = [], faceOut = [], cellOn = [], cellOff = [];
@@ -208,50 +183,6 @@ export function targetsOf(sets) {
     }
   }
   return { segOn, segOff, grayWhite, grayBlack, faceIn, faceOut, cellOn, cellOff };
-}
-
-/** Short human description of the ghost marks to place. */
-export function describeMarks(P, targets) {
-  const parts = [];
-  const cellNotes = supportsCellNotes(P);
-  if (targets.grayWhite && targets.grayWhite.length) {
-    parts.push(`label ${joinList(targets.grayWhite.map((i) => cellName(P, i)))} white`);
-  }
-  if (targets.grayBlack && targets.grayBlack.length) {
-    const allSh = P.hasGrayShingoki && P.shGrayAt && targets.grayBlack.every((i) => P.shGrayAt[i] >= 0);
-    parts.push(`label ${joinList(targets.grayBlack.map((i) => cellName(P, i)))} ${allSh ? 'dark' : 'black'}`);
-  }
-  if (cellNotes && targets.cellOn && targets.cellOn.length) {
-    parts.push(targets.cellOn.length <= 3
-      ? `mark ${joinList(targets.cellOn.map((i) => cellName(P, i)))} on-loop`
-      : `mark ${plural(targets.cellOn.length, 'dot')} on-loop`);
-  }
-  if (cellNotes && targets.cellOff && targets.cellOff.length) {
-    parts.push(targets.cellOff.length <= 3
-      ? `mark ${joinList(targets.cellOff.map((i) => cellName(P, i)))} off-loop`
-      : `mark ${plural(targets.cellOff.length, 'dot')} off-loop`);
-  }
-  if (targets.faceIn && targets.faceIn.length) {
-    parts.push(targets.faceIn.length <= 3
-      ? `shade ${joinList(targets.faceIn.map((f) => faceName(P, f)))} Inside`
-      : `shade ${plural(targets.faceIn.length, 'square')} Inside`);
-  }
-  if (targets.faceOut && targets.faceOut.length) {
-    parts.push(targets.faceOut.length <= 3
-      ? `shade ${joinList(targets.faceOut.map((f) => faceName(P, f)))} Outside`
-      : `shade ${plural(targets.faceOut.length, 'square')} Outside`);
-  }
-  if (targets.segOn.length) {
-    parts.push(targets.segOn.length <= 3
-      ? `draw ${joinList(targets.segOn.map((x) => edgeName(P, x)))}`
-      : `draw ${plural(targets.segOn.length, 'segment')}`);
-  }
-  if (targets.segOff.length && !(cellNotes && targets.cellOff && targets.cellOff.length && !targets.segOn.length)) {
-    parts.push(targets.segOff.length <= 3
-      ? `cross out ${joinList(targets.segOff.map((x) => edgeName(P, x)))}`
-      : `cross out ${plural(targets.segOff.length, 'edge')}`);
-  }
-  return parts.join('; ');
 }
 
 /** One short clause describing a single derived step inside an imagined chain. */

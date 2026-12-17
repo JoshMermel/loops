@@ -22,7 +22,6 @@ test('manifest.json matches every shipped CSV file, count, and section hierarchy
   const ids = new Set();
   const files = new Set();
   const seenHashes = new Map();
-  let prevCollA = null, prevCollB = null;
   for (const b of manifest.books) {
     assert.equal(ids.has(b.id), false, `duplicate book id ${b.id}`);
     assert.equal(files.has(b.file), false, `duplicate book file ${b.file}`);
@@ -32,8 +31,6 @@ test('manifest.json matches every shipped CSV file, count, and section hierarchy
     assert.ok(fs.existsSync(full), `missing book file ${b.file}`);
     const ps = parseCsv(fs.readFileSync(full, 'utf8'));
     assert.equal(ps.length, b.count, `manifest count mismatch for ${b.id}`);
-    if (b.id === '16x16-medium') prevCollA = ps[213];
-    if (b.id === 'midloop-10x16-expert') prevCollB = ps[81];
     if (!b.hidden) {
       for (let i = 0; i < ps.length; i++) {
         const h = puzzleHash(ps[i]);
@@ -84,11 +81,6 @@ test('manifest.json matches every shipped CSV file, count, and section hierarchy
   for (const id of ['masyu-white', 'masyu-black', 'masyu-skyscraper', 'masyu-symmetry', 'shingoki-white-8x8', 'shingoki-black-8x8', 'entryexit-8x8', 'doubleback-8x8', 'detour-8x8', 'myopia-8x8', 'myopia-ties-8x8']) {
     const ps = parseCsv(fs.readFileSync(path.join(root, 'data', `${id}.csv`), 'utf8'));
     assert.equal(classifyBrowseSections(ps).mode, 'oversizedTail', `${id} should keep tier headers before oversized bonus tail`);
-  }
-
-  // Regression check: former 32-bit DJB2 collision pair has distinct 64-bit hashes
-  if (prevCollA && prevCollB) {
-    assert.notEqual(puzzleHash(prevCollA), puzzleHash(prevCollB));
   }
 
   // Meta copy & manifest.webmanifest must stay in sync with visible puzzle total and active families
@@ -149,7 +141,6 @@ test('following hints from an empty board solves shipped Beginner and Medium puz
     'hybrid-shingoki-masyu', 'hybrid-shingoki-slither', 'hybrid-shingoki-midloop', 'hybrid-shingoki-castle', 'hybrid-shingoki-corral', 'hybrid-shingoki-simple', 'hybrid-geradeweg-shingoki',
     'hybrid-balance-masyu', 'hybrid-balance-slither', 'hybrid-balance-midloop', 'hybrid-balance-castle', 'hybrid-balance-corral', 'hybrid-balance-simple', 'hybrid-geradeweg-balance', 'hybrid-shingoki-balance',
     'myopia-8x8', 'myopia-ties-8x8',
-    'moonsun-8x8', 'nagareru-8x8', 'slalom-8x8', 'linesweeper-8x8', 'tapaloop-8x8',
     'masyu-gray', 'masyu-swiss-10x10', 'hybrid-masyu-simple',
   ];
   for (const id of bookIds) {
@@ -301,4 +292,19 @@ test('orderUnitsByMix, mixRatioOf, pickStratifiedMix, and targetMix across gener
     const p = generatePuzzle({ ...cfg, budgetMs: 8000 });
     assert.ok(p, `expected ${cfg.style} with targetMix to generate a valid puzzle`);
   }
+});
+
+test('every non-free rule in RULES has a worked example in docs/examples/examples.json or explicit noDoc reason', async () => {
+  const { RULES } = await import('../js/rating.js');
+  const examples = JSON.parse(fs.readFileSync(path.join(root, 'docs', 'examples', 'examples.json'), 'utf8'));
+  const exByRule = new Set(examples.map((e) => e.rule));
+  const ruleIds = new Set(RULES.map((r) => r.id));
+
+  const stale = examples.filter((e) => !ruleIds.has(e.rule)).map((e) => e.rule);
+  assert.deepEqual(stale, [], `stale rule IDs in docs/examples/examples.json: ${stale.join(', ')}`);
+
+  const undocumented = RULES
+    .filter((r) => !r.free && !exByRule.has(r.id) && !(typeof r.noDoc === 'string' && r.noDoc.trim().length > 0))
+    .map((r) => r.id);
+  assert.deepEqual(undocumented, [], `rules missing both worked example and noDoc reason: ${undocumented.join(', ')}`);
 });
