@@ -214,12 +214,45 @@ export function minImagineCost(nSteps, area, isFrontier) {
  *       (b) compact connected thread or parallel depth-1 pinch (<= 2 mental steps, maxDist <= 4) -> local or earlyClose breakage
  *   - imagineChain (Expert, >= 80): 2-stage clue->topology lookahead, 3+ mental steps / multi-channel, large area, or non-frontier
  */
+// Reusable zero-allocation scratch buffers for `classifyImagine` (never called recursively)
+let clsStampN = 0;
+let clsClusterStamp = new Int32Array(0);
+let clsPrevStamp = new Int32Array(0);
+let clsCurStamp = new Int32Array(0);
+let clsStampSeq = 0;
+let clsClusterList = new Int32Array(0);
+let clsPrevList = new Int32Array(0);
+let clsCurList = new Int32Array(0);
+const clsClueIds = new Int32Array(64);
+const clsPrevOnEnds = [];
+
+function ensureClsScratch(N) {
+  if (clsStampN >= N) return;
+  clsStampN = N;
+  clsClusterStamp = new Int32Array(N);
+  clsPrevStamp = new Int32Array(N);
+  clsCurStamp = new Int32Array(N);
+  clsClusterList = new Int32Array(N);
+  clsPrevList = new Int32Array(N);
+  clsCurList = new Int32Array(N);
+}
+
 export function classifyImagine(P, baseState, edge, steps, broke, area, grayCell = -1) {
   const a = grayCell >= 0 ? grayCell : P.edgeA[edge];
   const b = grayCell >= 0 ? grayCell : P.edgeB[edge];
   const cols = P.cols;
-  const dist = (c1, c2) => Math.abs(((c1 / cols) | 0) - ((c2 / cols) | 0)) + Math.abs((c1 % cols) - (c2 % cols));
-  const distToEdge = (c) => Math.min(dist(c, a), dist(c, b));
+  const aR = (a / cols) | 0, aC = a - aR * cols;
+  const bR = (b / cols) | 0, bC = b - bR * cols;
+
+  ensureClsScratch(P.N);
+  if (clsStampSeq >= 0x7ffffff0 - steps.length - 4) {
+    clsClusterStamp.fill(0);
+    clsPrevStamp.fill(0);
+    clsCurStamp.fill(0);
+    clsStampSeq = 0;
+  }
+  const clusterStamp = ++clsStampSeq;
+  let prevStamp = ++clsStampSeq;
 
   const isFrontier = grayCell >= 0 || isFrontierEdge(P, baseState, edge);
   const nSteps = steps.length;
@@ -238,111 +271,175 @@ export function classifyImagine(P, baseState, edge, steps, broke, area, grayCell
   let maxDist = 0;
   let disjointJumps = 0;
   let tipSwitches = 0;
-  const cluster = new Set([a, b]);
-  let prevCells = new Set([a, b]);
-  const clueIds = new Set();
-  if (grayCell >= 0) clueIds.add(`c:${grayCell}`);
-  const recordStepClue = (s) => {
-    const rn = s.rule;
-    const inf = s.info || {};
-    if (rn === 'forcedExits' || rn === 'deadEnd' || rn === 'noEarlyClose') return;
-    if (inf.midIdx !== undefined && inf.midIdx >= 0) { clueIds.add(`m:${inf.midIdx}`); return; }
-    if (inf.castleIdx !== undefined && inf.castleIdx >= 0) { clueIds.add(`cw:${inf.castleIdx}`); return; }
-    if (inf.corralIdx !== undefined && inf.corralIdx >= 0) { clueIds.add(`kr:${inf.corralIdx}`); return; }
-    if (inf.myIdx !== undefined && inf.myIdx >= 0) { clueIds.add(`my:${inf.myIdx}`); return; }
-    if (inf.myopiaIdx !== undefined && inf.myopiaIdx >= 0) { clueIds.add(`my:${inf.myopiaIdx}`); return; }
-    if (inf.rvIdx !== undefined && inf.rvIdx >= 0) { clueIds.add(`rv:${inf.rvIdx}`); return; }
-    if (inf.dtIdx !== undefined && inf.dtIdx >= 0) { clueIds.add(`dt:${inf.dtIdx}`); return; }
-    if (inf.face !== undefined && inf.face >= 0) { clueIds.add(`f:${inf.face}`); return; }
-    if (inf.cell !== undefined && inf.cell >= 0) clueIds.add(`c:${inf.cell}`);
+
+  let clusterLen = 0;
+  clsClusterStamp[a] = clusterStamp; clsClusterList[clusterLen++] = a;
+  if (b !== a) { clsClusterStamp[b] = clusterStamp; clsClusterList[clusterLen++] = b; }
+
+  let prevLen = 0;
+  clsPrevStamp[a] = prevStamp; clsPrevList[prevLen++] = a;
+  if (b !== a) { clsPrevStamp[b] = prevStamp; clsPrevList[prevLen++] = b; }
+
+  let clueCount = 0;
+  const addClueId = (code) => {
+    for (let j = 0; j < clueCount; j++) if (clsClueIds[j] === code) return;
+    if (clueCount < clsClueIds.length) clsClueIds[clueCount++] = code;
   };
-  const recordBrokeClue = (br) => {
-    if (!br) return;
-    const k = br.kind;
-    if (k === 'stranded' || k === 'threeLines' || k === 'earlyClose' || k === 'twoLoops' || k === 'offLine' || k === 'area' || k === 'conflict') return;
-    if (br.midIdx !== undefined && br.midIdx >= 0) { clueIds.add(`m:${br.midIdx}`); return; }
-    if (br.castleIdx !== undefined && br.castleIdx >= 0) { clueIds.add(`cw:${br.castleIdx}`); return; }
-    if (br.corralIdx !== undefined && br.corralIdx >= 0) { clueIds.add(`kr:${br.corralIdx}`); return; }
-    if (br.myIdx !== undefined && br.myIdx >= 0) { clueIds.add(`my:${br.myIdx}`); return; }
-    if (br.myopiaIdx !== undefined && br.myopiaIdx >= 0) { clueIds.add(`my:${br.myopiaIdx}`); return; }
-    if (br.rvIdx !== undefined && br.rvIdx >= 0) { clueIds.add(`rv:${br.rvIdx}`); return; }
-    if (br.dtIdx !== undefined && br.dtIdx >= 0) { clueIds.add(`dt:${br.dtIdx}`); return; }
-    if (br.face !== undefined && br.face >= 0) { clueIds.add(`f:${br.face}`); return; }
-    if (br.cell !== undefined && br.cell >= 0) clueIds.add(`c:${br.cell}`);
+  if (grayCell >= 0) addClueId(grayCell);
+
+  const recordInfoClue = (inf) => {
+    if (inf.midIdx !== undefined && inf.midIdx >= 0) { addClueId((1 << 20) | inf.midIdx); return; }
+    if (inf.castleIdx !== undefined && inf.castleIdx >= 0) { addClueId((2 << 20) | inf.castleIdx); return; }
+    if (inf.corralIdx !== undefined && inf.corralIdx >= 0) { addClueId((3 << 20) | inf.corralIdx); return; }
+    if (inf.myIdx !== undefined && inf.myIdx >= 0) { addClueId((4 << 20) | inf.myIdx); return; }
+    if (inf.myopiaIdx !== undefined && inf.myopiaIdx >= 0) { addClueId((4 << 20) | inf.myopiaIdx); return; }
+    if (inf.rvIdx !== undefined && inf.rvIdx >= 0) { addClueId((5 << 20) | inf.rvIdx); return; }
+    if (inf.dtIdx !== undefined && inf.dtIdx >= 0) { addClueId((6 << 20) | inf.dtIdx); return; }
+    if (inf.face !== undefined && inf.face >= 0) { addClueId((7 << 20) | inf.face); return; }
+    if (inf.cell !== undefined && inf.cell >= 0) { addClueId(inf.cell); }
   };
-  recordBrokeClue(broke);
+  if (broke) {
+    const k = broke.kind;
+    if (k !== 'stranded' && k !== 'threeLines' && k !== 'earlyClose' && k !== 'twoLoops'
+      && k !== 'offLine' && k !== 'area' && k !== 'conflict') {
+      recordInfoClue(broke);
+    }
+  }
 
   let prevRule = null;
-  let prevOnEnds = null;
+  let hasPrevOnEnds = false;
+  const edgeA = P.edgeA, edgeB = P.edgeB;
   for (let i = 0; i < nSteps; i++) {
     const s = steps[i];
-    recordStepClue(s);
-    if (s.rule === 'noEarlyClose') usesEarlyCloseRule = true;
-    const curCells = new Set();
-    if (s.info && s.info.cell !== undefined && s.info.cell >= 0) curCells.add(s.info.cell);
+    const rn = s.rule;
+    const inf = s.info;
+    if (inf && rn !== 'forcedExits' && rn !== 'deadEnd' && rn !== 'noEarlyClose') {
+      recordInfoClue(inf);
+    }
+    if (rn === 'noEarlyClose') usesEarlyCloseRule = true;
+
+    const curStamp = ++clsStampSeq;
+    let curLen = 0;
+    if (inf && inf.cell !== undefined && inf.cell >= 0) {
+      clsCurStamp[inf.cell] = curStamp;
+      clsCurList[curLen++] = inf.cell;
+    }
     // For face-based long-range clues (e.g. Corral/Myopia), include the clue's face distance in maxDist
     // so an 8-clue five rows away isn't scored as a tight local step.
-    if (s.info && s.info.face !== undefined && s.info.face >= 0 && cols > 1) {
+    if (inf && inf.face !== undefined && inf.face >= 0 && cols > 1) {
       const fc = cols - 1;
-      const fr = (s.info.face / fc) | 0;
-      const fcol = s.info.face % fc;
-      const fd = Math.min(
-        distToEdge(fr * cols + fcol),
-        distToEdge(fr * cols + fcol + 1),
-        distToEdge((fr + 1) * cols + fcol),
-        distToEdge((fr + 1) * cols + fcol + 1),
-      );
+      const fr = (inf.face / fc) | 0;
+      const fcol = inf.face - fr * fc;
+      let fd = 9999;
+      for (let dr = 0; dr <= 1; dr++) {
+        const rr = fr + dr;
+        for (let dc = 0; dc <= 1; dc++) {
+          const cc = fcol + dc;
+          const da = (rr > aR ? rr - aR : aR - rr) + (cc > aC ? cc - aC : aC - cc);
+          const db = (rr > bR ? rr - bR : bR - rr) + (cc > bC ? cc - bC : bC - cc);
+          const dmin = da < db ? da : db;
+          if (dmin < fd) fd = dmin;
+        }
+      }
       if (fd > maxDist) maxDist = fd;
       // Jumping through a non-adjacent clue (fd >= 2) to draw a disconnected segment (no shared vertex with prevCells)
       // requires shifting focus across disconnected segments -> Expert.
-      if (fd >= 2 && s.sets.some(([k, idx, v]) => k === 'e' && v === E_ON && !prevCells.has(P.edgeA[idx]) && !prevCells.has(P.edgeB[idx]))) {
-        tipSwitches++;
+      if (fd >= 2) {
+        const sets = s.sets;
+        for (let k = 0; k < sets.length; k++) {
+          const stSet = sets[k];
+          if (stSet[0] === 'e' && stSet[2] === E_ON) {
+            const ex = stSet[1];
+            if (clsPrevStamp[edgeA[ex]] !== prevStamp && clsPrevStamp[edgeB[ex]] !== prevStamp) {
+              tipSwitches++;
+              break;
+            }
+          }
+        }
       }
     }
-    for (let k = 0; k < s.sets.length; k++) {
-      const [kind, idx] = s.sets[k];
-      if (kind === 'c' || kind === 'g' || kind === 'sg') curCells.add(idx);
-      else if (kind === 'e') { curCells.add(P.edgeA[idx]); curCells.add(P.edgeB[idx]); }
+    const sets = s.sets;
+    for (let k = 0; k < sets.length; k++) {
+      const stSet = sets[k];
+      const kind = stSet[0], idx = stSet[1];
+      if (kind === 'c' || kind === 'g' || kind === 'sg') {
+        if (clsCurStamp[idx] !== curStamp) { clsCurStamp[idx] = curStamp; clsCurList[curLen++] = idx; }
+      } else if (kind === 'e') {
+        const ea = edgeA[idx], eb = edgeB[idx];
+        if (clsCurStamp[ea] !== curStamp) { clsCurStamp[ea] = curStamp; clsCurList[curLen++] = ea; }
+        if (clsCurStamp[eb] !== curStamp) { clsCurStamp[eb] = curStamp; clsCurList[curLen++] = eb; }
+      }
     }
     let touchesCluster = false;
     let touchesPrev = false;
-    for (const c of curCells) {
-      const d = distToEdge(c);
+    for (let ci = 0; ci < curLen; ci++) {
+      const c = clsCurList[ci];
+      const cr = (c / cols) | 0, cc = c - cr * cols;
+      const da = (cr > aR ? cr - aR : aR - cr) + (cc > aC ? cc - aC : aC - cc);
+      const db = (cr > bR ? cr - bR : bR - cr) + (cc > bC ? cc - bC : bC - cc);
+      const d = da < db ? da : db;
       if (d > maxDist) maxDist = d;
-      if (!touchesCluster) for (const p of cluster) if (dist(c, p) <= 1) { touchesCluster = true; break; }
-      if (!touchesPrev) for (const p of prevCells) if (dist(c, p) <= 1) { touchesPrev = true; break; }
+      if (!touchesCluster) {
+        for (let pi = 0; pi < clusterLen; pi++) {
+          const p = clsClusterList[pi];
+          const pr = (p / cols) | 0, pc = p - pr * cols;
+          if ((cr > pr ? cr - pr : pr - cr) + (cc > pc ? cc - pc : pc - cc) <= 1) { touchesCluster = true; break; }
+        }
+      }
+      if (!touchesPrev) {
+        for (let pi = 0; pi < prevLen; pi++) {
+          const p = clsPrevList[pi];
+          const pr = (p / cols) | 0, pc = p - pr * cols;
+          if ((cr > pr ? cr - pr : pr - cr) + (cc > pc ? cc - pc : pc - cc) <= 1) { touchesPrev = true; break; }
+        }
+      }
     }
-    if (curCells.size > 0) {
+    if (curLen > 0) {
       if (!touchesCluster) disjointJumps++;
-      // Shifting focus between two disconnected forcedExits segments (no shared vertex),
-      // OR jumping from an E_ON hypothesis edge (a,b) to a forcedExits on a disconnected vertex (neither a nor b),
-      // is a focus shift between separate segments!
-      const disconnectedForcedShift = s.rule === 'forcedExits' && (
-        (prevRule === 'forcedExits' && prevOnEnds && !(s.info && s.info.cell >= 0 && prevOnEnds.includes(s.info.cell)))
-        || (i === 0 && grayCell < 0 && s.info && s.info.cell >= 0 && s.info.cell !== a && s.info.cell !== b)
+      const disconnectedForcedShift = rn === 'forcedExits' && (
+        (prevRule === 'forcedExits' && hasPrevOnEnds && !(inf && inf.cell >= 0 && clsPrevOnEnds.includes(inf.cell)))
+        || (i === 0 && grayCell < 0 && inf && inf.cell >= 0 && inf.cell !== a && inf.cell !== b)
       );
       if (!touchesPrev || disconnectedForcedShift) tipSwitches++;
-      for (const c of curCells) cluster.add(c);
-      prevCells = curCells;
-    }
-    prevRule = s.rule;
-    if (s.rule === 'forcedExits') {
-      prevOnEnds = [];
-      for (let k = 0; k < s.sets.length; k++) {
-        const [kind, idx, v] = s.sets[k];
-        if (kind === 'e' && v === E_ON) prevOnEnds.push(P.edgeA[idx], P.edgeB[idx]);
+      prevStamp = ++clsStampSeq;
+      prevLen = curLen;
+      for (let ci = 0; ci < curLen; ci++) {
+        const c = clsCurList[ci];
+        if (clsClusterStamp[c] !== clusterStamp) {
+          clsClusterStamp[c] = clusterStamp;
+          clsClusterList[clusterLen++] = c;
+        }
+        clsPrevStamp[c] = prevStamp;
+        clsPrevList[ci] = c;
       }
+    }
+    prevRule = rn;
+    if (rn === 'forcedExits') {
+      clsPrevOnEnds.length = 0;
+      for (let k = 0; k < sets.length; k++) {
+        const stSet = sets[k];
+        if (stSet[0] === 'e' && stSet[2] === E_ON) clsPrevOnEnds.push(edgeA[stSet[1]], edgeB[stSet[1]]);
+      }
+      hasPrevOnEnds = true;
     } else {
-      prevOnEnds = null;
+      hasPrevOnEnds = false;
     }
   }
 
   // Only measure breakage cell for local breakages (earlyClose.cell is an unrelated loop cell outside the cycle)
   if (broke && !earlyClose && !area && broke.cell !== undefined && broke.cell >= 0) {
-    const d = distToEdge(broke.cell);
+    const bc = broke.cell;
+    const br = (bc / cols) | 0, bcol = bc - br * cols;
+    const da = (br > aR ? br - aR : aR - br) + (bcol > aC ? bcol - aC : aC - bcol);
+    const db = (br > bR ? br - bR : bR - br) + (bcol > bC ? bcol - bC : bC - bcol);
+    const d = da < db ? da : db;
     if (d > maxDist) maxDist = d;
     let touchesCluster = false;
-    for (const p of cluster) if (dist(broke.cell, p) <= 1) { touchesCluster = true; break; }
+    for (let pi = 0; pi < clusterLen; pi++) {
+      const p = clsClusterList[pi];
+      const pr = (p / cols) | 0, pc = p - pr * cols;
+      if ((br > pr ? br - pr : pr - br) + (bcol > pc ? bcol - pc : pc - bcol) <= 1) { touchesCluster = true; break; }
+    }
     if (!touchesCluster) disjointJumps++;
   }
 
@@ -358,14 +455,14 @@ export function classifyImagine(P, baseState, edge, steps, broke, area, grayCell
     return { rule: 'imagineLocal', tier: 'Hard', cost, maxDist, pureThread, isFrontier, mentalSteps };
   }
   const areaSimple = area && isSimpleAreaBroke(broke);
-  if (!hasMediumInner && area && areaSimple && isFrontier && contiguous && allChannelOrFolded && clueIds.size <= 1 && mentalSteps <= 1) {
+  if (!hasMediumInner && area && areaSimple && isFrontier && contiguous && allChannelOrFolded && clueCount <= 1 && mentalSteps <= 1) {
     const areaLen = broke && broke.area ? broke.area.length : 0;
     const cost = Math.min(HARD_MAX, 74 + 2 * mentalSteps + (areaLen > 6 ? 2 : 0));
     return { rule: 'imagineTrace', tier: 'Hard', cost, maxDist, pureThread, isFrontier, mentalSteps, areaSimple };
   }
-  if (!hasMediumInner && !area && isFrontier && pureThread && clueIds.size <= 1 && mentalSteps <= 2 && maxDist <= 4) {
+  if (!hasMediumInner && !area && isFrontier && pureThread && clueCount <= 1 && mentalSteps <= 2 && maxDist <= 4) {
     const cost = Math.min(HARD_MAX, 70 + 2 * Math.max(1, mentalSteps) + Math.min(3, maxDist));
-    return { rule: 'imagineTrace', tier: 'Hard', cost, maxDist, pureThread: pureThread || parallelLocal, isFrontier, mentalSteps };
+    return { rule: 'imagineTrace', tier: 'Hard', cost, maxDist, pureThread, isFrontier, mentalSteps };
   }
   const areaPenalty = area ? (areaSimple ? 6 : 14) : 0;
   const cost = 80 + 4 * Math.max(1, mentalSteps) + areaPenalty + (pureThread ? 0 : 6) + (isFrontier ? 0 : 4);
@@ -1449,6 +1546,160 @@ function resetHypState(baseState) {
   return hypSt;
 }
 
+// Module-level hoisted scope context & helpers for `runHypothesis` (eliminates 11 per-call closures)
+let hsP = null;
+let hsCols = 0, hsFr = 0, hsFc = 0;
+let hsSlitherAt = null;
+let hsHasMid = false, hsMidByRow = null, hsMidByCol = null;
+let hsHasCastle = false, hsCastleByRow = null, hsCastleByCol = null;
+let hsHasCorral = false, hsCorralByRow = null, hsCorralByCol = null;
+let hsDirtyAdded = false, hsDirtyFaceAdded = false, hsDirtyMidAdded = false;
+const hypScopeObj = {
+  cells: hypScopeCells,
+  whites: hypScopeWhites,
+  blacks: hypScopeBlacks,
+  faces: null,
+  mids: null,
+  castles: null,
+  castleList: null,
+  corrals: null,
+  corralList: null,
+  newOn: hypScopeNewOn,
+  hasOn: false,
+  checkCycle: false,
+};
+
+function hsMarkCell(c) {
+  if (c < 0 || dirtyFlag[c]) return;
+  dirtyFlag[c] = 1;
+  hypScopeCells.push(c);
+  const cl = hsP.clue[c];
+  if (cl === WHITE) hypScopeWhites.push(c);
+  else if (cl === BLACK) hypScopeBlacks.push(c);
+  hsDirtyAdded = true;
+}
+
+function hsTouchCell(i, addedOn) {
+  if (addedOn) { hypScopeObj.hasOn = true; hypScopeObj.checkCycle = true; }
+  if (hsSlitherAt || hsHasMid || hsHasCastle || hsHasCorral) {
+    const r = (i / hsCols) | 0;
+    const col = i - r * hsCols;
+    if (hsSlitherAt) {
+      if (r > 0 && col > 0) {
+        const si = hsSlitherAt[(r - 1) * hsFc + (col - 1)];
+        if (si >= 0 && !dirtyFaceFlag[si]) { dirtyFaceFlag[si] = 1; hypScopeFaces.push(si); hsDirtyFaceAdded = true; }
+      }
+      if (r > 0 && col < hsFc) {
+        const si = hsSlitherAt[(r - 1) * hsFc + col];
+        if (si >= 0 && !dirtyFaceFlag[si]) { dirtyFaceFlag[si] = 1; hypScopeFaces.push(si); hsDirtyFaceAdded = true; }
+      }
+      if (r < hsFr && col > 0) {
+        const si = hsSlitherAt[r * hsFc + (col - 1)];
+        if (si >= 0 && !dirtyFaceFlag[si]) { dirtyFaceFlag[si] = 1; hypScopeFaces.push(si); hsDirtyFaceAdded = true; }
+      }
+      if (r < hsFr && col < hsFc) {
+        const si = hsSlitherAt[r * hsFc + col];
+        if (si >= 0 && !dirtyFaceFlag[si]) { dirtyFaceFlag[si] = 1; hypScopeFaces.push(si); hsDirtyFaceAdded = true; }
+      }
+    }
+    if (hsHasMid) {
+      const rl = hsMidByRow[r];
+      for (let j = 0; j < rl.length; j++) {
+        const mi = rl[j];
+        if (!dirtyMidFlag[mi]) { dirtyMidFlag[mi] = 1; hypScopeMids.push(mi); hsDirtyMidAdded = true; }
+      }
+      const cl = hsMidByCol[col];
+      for (let j = 0; j < cl.length; j++) {
+        const mi = cl[j];
+        if (!dirtyMidFlag[mi]) { dirtyMidFlag[mi] = 1; hypScopeMids.push(mi); hsDirtyMidAdded = true; }
+      }
+    }
+    if (hsHasCastle) {
+      const rl = hsCastleByRow[r];
+      for (let j = 0; j < rl.length; j++) {
+        const ci = rl[j];
+        if (ci >= 0 && !dirtyCastleFlag[ci]) { dirtyCastleFlag[ci] = 1; hypScopeCastles.push(ci); }
+      }
+      const cl = hsCastleByCol[col];
+      for (let j = 0; j < cl.length; j++) {
+        const ci = cl[j];
+        if (ci >= 0 && !dirtyCastleFlag[ci]) { dirtyCastleFlag[ci] = 1; hypScopeCastles.push(ci); }
+      }
+    }
+    if (hsHasCorral) {
+      if (r > 0) {
+        const rl = hsCorralByRow[r - 1];
+        for (let j = 0; j < rl.length; j++) {
+          const ki = rl[j];
+          if (ki >= 0 && !dirtyCorralFlag[ki]) { dirtyCorralFlag[ki] = 1; hypScopeCorrals.push(ki); }
+        }
+      }
+      if (r < hsFr) {
+        const rl = hsCorralByRow[r];
+        for (let j = 0; j < rl.length; j++) {
+          const ki = rl[j];
+          if (ki >= 0 && !dirtyCorralFlag[ki]) { dirtyCorralFlag[ki] = 1; hypScopeCorrals.push(ki); }
+        }
+      }
+      if (col > 0) {
+        const cl = hsCorralByCol[col - 1];
+        for (let j = 0; j < cl.length; j++) {
+          const ki = cl[j];
+          if (ki >= 0 && !dirtyCorralFlag[ki]) { dirtyCorralFlag[ki] = 1; hypScopeCorrals.push(ki); }
+        }
+      }
+      if (col < hsFc) {
+        const cl = hsCorralByCol[col];
+        for (let j = 0; j < cl.length; j++) {
+          const ki = cl[j];
+          if (ki >= 0 && !dirtyCorralFlag[ki]) { dirtyCorralFlag[ki] = 1; hypScopeCorrals.push(ki); }
+        }
+      }
+    }
+  }
+  hsMarkCell(i);
+  const b = i * 4;
+  const nb = hsP.nb, step2 = hsP.step2;
+  hsMarkCell(nb[b]); hsMarkCell(step2[b]);
+  hsMarkCell(nb[b + 1]); hsMarkCell(step2[b + 1]);
+  hsMarkCell(nb[b + 2]); hsMarkCell(step2[b + 2]);
+  hsMarkCell(nb[b + 3]); hsMarkCell(step2[b + 3]);
+}
+
+function hsSortScope() {
+  if (hsDirtyAdded) {
+    hsDirtyAdded = false;
+    insertSortNum(hypScopeCells);
+    insertSortNum(hypScopeWhites);
+    insertSortNum(hypScopeBlacks);
+  }
+  if (hsDirtyFaceAdded) {
+    hsDirtyFaceAdded = false;
+    insertSortNum(hypScopeFaces);
+  }
+  if (hsDirtyMidAdded) {
+    hsDirtyMidAdded = false;
+    insertSortNum(hypScopeMids);
+  }
+}
+
+function hsClearDirty(scope) {
+  if (!scope) return;
+  for (let k = 0; k < hypScopeCells.length; k++) dirtyFlag[hypScopeCells[k]] = 0;
+  if (scope.faces) {
+    for (let k = 0; k < hypScopeFaces.length; k++) dirtyFaceFlag[hypScopeFaces[k]] = 0;
+  }
+  if (scope.mids) {
+    for (let k = 0; k < hypScopeMids.length; k++) dirtyMidFlag[hypScopeMids[k]] = 0;
+  }
+  if (scope.castleList) {
+    for (let k = 0; k < hypScopeCastles.length; k++) dirtyCastleFlag[hypScopeCastles[k]] = 0;
+  }
+  if (scope.corralList) {
+    for (let k = 0; k < hypScopeCorrals.length; k++) dirtyCorralFlag[hypScopeCorrals[k]] = 0;
+  }
+}
+
 function runHypothesis(P, baseState, edge, val, {
   maxSteps = MAX_STEPS, checkArea = false, forbid = null, scoped = true, grayCell = -1, allowMedium = false, prefixSteps = null,
 } = {}) {
@@ -1463,158 +1714,51 @@ function runHypothesis(P, baseState, edge, val, {
   if (st.hasGray || st.hasGrayShingoki) scoped = false;
 
   let scope = null;
-  let dirtyAdded = false;
-  let dirtyFaceAdded = false;
-  let dirtyMidAdded = false;
-  const cols = P.cols, fr = P.rows - 1, fc = cols - 1;
-  const slitherAt = P.hasSlither ? P.slitherAt : null;
-  const hasMid = Boolean(P.hasMidloop);
-  const midByRow = P.midloopByRow, midByCol = P.midloopByCol;
-  const hasCastle = Boolean(P.hasCastle);
-  const castleByRow = P.castleByRow, castleByCol = P.castleByCol;
-  const hasCorral = Boolean(P.hasCorral);
-  const corralByRow = P._corralByRow, corralByCol = P._corralByCol;
-  const markCorralIdx = (ki) => {
-    if (ki < 0 || dirtyCorralFlag[ki]) return;
-    dirtyCorralFlag[ki] = 1;
-    scope.corralList.push(ki);
-  };
-  const markCellCorrals = (c) => {
-    const r = (c / cols) | 0, col = c - r * cols;
-    if (r > 0) { const rl = corralByRow[r - 1]; for (let j = 0; j < rl.length; j++) markCorralIdx(rl[j]); }
-    if (r < fr) { const rl = corralByRow[r]; for (let j = 0; j < rl.length; j++) markCorralIdx(rl[j]); }
-    if (col > 0) { const cl = corralByCol[col - 1]; for (let j = 0; j < cl.length; j++) markCorralIdx(cl[j]); }
-    if (col < fc) { const cl = corralByCol[col]; for (let j = 0; j < cl.length; j++) markCorralIdx(cl[j]); }
-  };
-  const markCastleIdx = (ci) => {
-    if (ci < 0 || dirtyCastleFlag[ci]) return;
-    dirtyCastleFlag[ci] = 1;
-    scope.castleList.push(ci);
-  };
-  const markCellCastles = (c) => {
-    const r = (c / cols) | 0, col = c - r * cols;
-    const rl = castleByRow[r];
-    for (let j = 0; j < rl.length; j++) markCastleIdx(rl[j]);
-    const cl = castleByCol[col];
-    for (let j = 0; j < cl.length; j++) markCastleIdx(cl[j]);
-  };
-  const markFace = (f) => {
-    const si = slitherAt[f];
-    if (si < 0 || dirtyFaceFlag[si]) return;
-    dirtyFaceFlag[si] = 1;
-    scope.faces.push(si);
-    dirtyFaceAdded = true;
-  };
-  const markCellFaces = (c) => {
-    const r = (c / cols) | 0, col = c - r * cols;
-    if (r > 0 && col > 0) markFace((r - 1) * fc + (col - 1));
-    if (r > 0 && col < fc) markFace((r - 1) * fc + col);
-    if (r < fr && col > 0) markFace(r * fc + (col - 1));
-    if (r < fr && col < fc) markFace(r * fc + col);
-  };
-  const markCellMids = (c) => {
-    const r = (c / cols) | 0, col = c - r * cols;
-    const rl = midByRow[r];
-    for (let j = 0; j < rl.length; j++) {
-      const mi = rl[j];
-      if (!dirtyMidFlag[mi]) { dirtyMidFlag[mi] = 1; scope.mids.push(mi); dirtyMidAdded = true; }
-    }
-    const cl = midByCol[col];
-    for (let j = 0; j < cl.length; j++) {
-      const mi = cl[j];
-      if (!dirtyMidFlag[mi]) { dirtyMidFlag[mi] = 1; scope.mids.push(mi); dirtyMidAdded = true; }
-    }
-  };
-  const markCell = (c) => {
-    if (c < 0 || dirtyFlag[c]) return;
-    dirtyFlag[c] = 1;
-    scope.cells.push(c);
-    if (P.clue[c] === WHITE) scope.whites.push(c);
-    else if (P.clue[c] === BLACK) scope.blacks.push(c);
-    dirtyAdded = true;
-  };
-  const touchCell = (i, addedOn) => {
-    if (addedOn) { scope.hasOn = true; scope.checkCycle = true; }
-    if (slitherAt) markCellFaces(i);
-    if (hasMid) markCellMids(i);
-    if (hasCastle) markCellCastles(i);
-    if (hasCorral) markCellCorrals(i);
-    markCell(i);
-    const b = i * 4;
-    for (let d = 0; d < 4; d++) {
-      markCell(P.nb[b + d]);
-      markCell(P.step2[b + d]);
-    }
-  };
-  const sortScope = () => {
-    if (dirtyAdded) {
-      dirtyAdded = false;
-      insertSortNum(scope.cells);
-      insertSortNum(scope.whites);
-      insertSortNum(scope.blacks);
-    }
-    if (dirtyFaceAdded) {
-      dirtyFaceAdded = false;
-      insertSortNum(scope.faces);
-    }
-    if (dirtyMidAdded) {
-      dirtyMidAdded = false;
-      insertSortNum(scope.mids);
-    }
-  };
-  const clearDirty = () => {
-    if (!scope) return;
-    for (let k = 0; k < scope.cells.length; k++) dirtyFlag[scope.cells[k]] = 0;
-    if (scope.faces) {
-      for (let k = 0; k < scope.faces.length; k++) dirtyFaceFlag[scope.faces[k]] = 0;
-    }
-    if (scope.mids) {
-      for (let k = 0; k < scope.mids.length; k++) dirtyMidFlag[scope.mids[k]] = 0;
-    }
-    if (scope.castleList) {
-      for (let k = 0; k < scope.castleList.length; k++) dirtyCastleFlag[scope.castleList[k]] = 0;
-    }
-    if (scope.corralList) {
-      for (let k = 0; k < scope.corralList.length; k++) dirtyCorralFlag[scope.corralList[k]] = 0;
-    }
-  };
-
   if (scoped) {
+    hsP = P;
+    hsCols = P.cols; hsFr = P.rows - 1; hsFc = hsCols - 1;
+    hsSlitherAt = P.hasSlither ? P.slitherAt : null;
+    hsHasMid = Boolean(P.hasMidloop);
+    hsMidByRow = P.midloopByRow; hsMidByCol = P.midloopByCol;
+    hsHasCastle = Boolean(P.hasCastle);
+    hsCastleByRow = P.castleByRow; hsCastleByCol = P.castleByCol;
+    hsHasCorral = Boolean(P.hasCorral);
+    hsCorralByRow = P._corralByRow; hsCorralByCol = P._corralByCol;
+    hsDirtyAdded = false; hsDirtyFaceAdded = false; hsDirtyMidAdded = false;
+
     if (dirtyFlag.length < P.N) dirtyFlag = new Uint8Array(P.N);
-    if (slitherAt && dirtyFaceFlag.length < P.slither.length) dirtyFaceFlag = new Uint8Array(P.slither.length);
-    if (hasMid && dirtyMidFlag.length < P.midloop.length) dirtyMidFlag = new Uint8Array(P.midloop.length);
-    if (hasCastle && dirtyCastleFlag.length < P.castle.length) dirtyCastleFlag = new Uint8Array(P.castle.length);
-    if (hasCorral && dirtyCorralFlag.length < P.corral.length) dirtyCorralFlag = new Uint8Array(P.corral.length);
+    if (hsSlitherAt && dirtyFaceFlag.length < P.slither.length) dirtyFaceFlag = new Uint8Array(P.slither.length);
+    if (hsHasMid && dirtyMidFlag.length < P.midloop.length) dirtyMidFlag = new Uint8Array(P.midloop.length);
+    if (hsHasCastle && dirtyCastleFlag.length < P.castle.length) dirtyCastleFlag = new Uint8Array(P.castle.length);
+    if (hsHasCorral && dirtyCorralFlag.length < P.corral.length) dirtyCorralFlag = new Uint8Array(P.corral.length);
+
     hypScopeCells.length = 0;
     hypScopeWhites.length = 0;
     hypScopeBlacks.length = 0;
-    if (slitherAt) hypScopeFaces.length = 0;
-    if (hasMid) hypScopeMids.length = 0;
-    if (hasCastle) hypScopeCastles.length = 0;
-    if (hasCorral) hypScopeCorrals.length = 0;
+    if (hsSlitherAt) hypScopeFaces.length = 0;
+    if (hsHasMid) hypScopeMids.length = 0;
+    if (hsHasCastle) hypScopeCastles.length = 0;
+    if (hsHasCorral) hypScopeCorrals.length = 0;
     hypScopeNewOn.length = 0;
     if (val === E_ON) hypScopeNewOn.push(edge);
-    scope = {
-      cells: hypScopeCells,
-      whites: hypScopeWhites,
-      blacks: hypScopeBlacks,
-      faces: slitherAt ? hypScopeFaces : null,
-      mids: hasMid ? hypScopeMids : null,
-      castles: hasCastle ? dirtyCastleFlag : null,
-      castleList: hasCastle ? hypScopeCastles : null,
-      corrals: hasCorral ? dirtyCorralFlag : null,
-      corralList: hasCorral ? hypScopeCorrals : null,
-      newOn: hypScopeNewOn,
-      hasOn: val === E_ON,
-      checkCycle: val === E_ON,
-    };
-    touchCell(P.edgeA[edge], val === E_ON);
-    touchCell(P.edgeB[edge], val === E_ON);
+
+    hypScopeObj.faces = hsSlitherAt ? hypScopeFaces : null;
+    hypScopeObj.mids = hsHasMid ? hypScopeMids : null;
+    hypScopeObj.castles = hsHasCastle ? dirtyCastleFlag : null;
+    hypScopeObj.castleList = hsHasCastle ? hypScopeCastles : null;
+    hypScopeObj.corrals = hsHasCorral ? dirtyCorralFlag : null;
+    hypScopeObj.corralList = hsHasCorral ? hypScopeCorrals : null;
+    hypScopeObj.hasOn = val === E_ON;
+    hypScopeObj.checkCycle = val === E_ON;
+    scope = hypScopeObj;
+
+    hsTouchCell(P.edgeA[edge], val === E_ON);
+    hsTouchCell(P.edgeB[edge], val === E_ON);
   }
 
   try {
     const seedCells = grayCell >= 0 ? [grayCell] : [P.edgeA[edge], P.edgeB[edge]];
-    if (!runBookkeeping(P, st, seedCells, scoped ? touchCell : null)) {
+    if (!runBookkeeping(P, st, seedCells, scoped ? hsTouchCell : null)) {
       const c = easyContradiction(P, st, null);
       return { broke: c || { kind: 'conflict' }, area: false, steps: [], state: st };
     }
@@ -1635,21 +1779,21 @@ function runHypothesis(P, baseState, edge, val, {
             touched.push(idx);
           } else if (kind === 'c') {
             touched.push(idx);
-            if (scoped) touchCell(idx, v === LOOP);
+            if (scoped) hsTouchCell(idx, v === LOOP);
           } else if (kind === 'e') {
             const a = P.edgeA[idx], b = P.edgeB[idx];
             touched.push(a, b);
             if (scoped) {
               if (v === E_ON) scope.newOn.push(idx);
-              touchCell(a, v === E_ON);
-              touchCell(b, v === E_ON);
+              hsTouchCell(a, v === E_ON);
+              hsTouchCell(b, v === E_ON);
             }
           }
         }
-        runBookkeeping(P, st, touched, scoped ? touchCell : null);
+        runBookkeeping(P, st, touched, scoped ? hsTouchCell : null);
       }
     } else {
-      if (scoped) sortScope();
+      if (scoped) hsSortScope();
       const c0 = easyContradiction(P, st, scope);
       if (c0) return { broke: c0, area: false, steps: [], state: st };
       // Direct 0-step area contradictions belong to dedicated rules (chokepoint / parityPocket / chokepointArea / parityForces),
@@ -1658,7 +1802,7 @@ function runHypothesis(P, baseState, edge, val, {
     }
 
     for (let n = steps.length; n < maxSteps; n++) {
-      if (scoped) sortScope();
+      if (scoped) hsSortScope();
       const step = findEasyStep(P, st, forbid, scope, allowMedium);
       if (!step) break;
       if (!applySets(st, step.sets)) return { broke: { kind: 'conflict', step }, area: false, steps, state: st };
@@ -1671,22 +1815,22 @@ function runHypothesis(P, baseState, edge, val, {
           touched.push(idx);
         } else if (kind === 'c') {
           touched.push(idx);
-          if (scoped) touchCell(idx, v === LOOP);
+          if (scoped) hsTouchCell(idx, v === LOOP);
         } else if (kind === 'e') {
           const a = P.edgeA[idx], b = P.edgeB[idx];
           touched.push(a, b);
           if (scoped) {
             if (v === E_ON) scope.newOn.push(idx);
-            touchCell(a, v === E_ON);
-            touchCell(b, v === E_ON);
+            hsTouchCell(a, v === E_ON);
+            hsTouchCell(b, v === E_ON);
           }
         }
       }
-      if (!runBookkeeping(P, st, touched, scoped ? touchCell : null)) {
+      if (!runBookkeeping(P, st, touched, scoped ? hsTouchCell : null)) {
         const c = easyContradiction(P, st, null);
         return { broke: c || { kind: 'conflict', step }, area: false, steps, state: st };
       }
-      if (scoped) sortScope();
+      if (scoped) hsSortScope();
       const c = easyContradiction(P, st, scope);
       if (c) return { broke: c, area: false, steps, state: st };
       if (checkArea && steps.length <= AREA_STEPS && areaContradiction(P, st)) {
@@ -1695,7 +1839,7 @@ function runHypothesis(P, baseState, edge, val, {
     }
     return { broke: null, area: false, steps, state: st };
   } finally {
-    clearDirty();
+    hsClearDirty(scope);
   }
 }
 

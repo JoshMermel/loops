@@ -315,14 +315,78 @@ export function chokepointCheck(P, st, boolOnly = false, precomp = null) {
   const tin = scratchTin;
   const low = scratchLow;
   const subLoop = scratchSubLoop;
-  const subSize = scratchSubSize;
   const dfsU = scratchDfsU;
   const dfsP = scratchDfsP;
   const dfsD = scratchDfsD;
   const dfsChildLoop = scratchDfsChildLoop;
-  const dfsSmallArea = scratchDfsSmallArea;
   tin.fill(-1, 0, N);
   let timer = 0;
+
+  if (boolOnly) {
+    const outReach = precomp && precomp.reach ? precomp.reach : null;
+    if (outReach) outReach.fill(0, 0, N);
+    let top = 0;
+    dfsU[0] = firstLoop;
+    dfsP[0] = -1;
+    dfsD[0] = 0;
+    dfsChildLoop[0] = 0;
+    tin[firstLoop] = low[firstLoop] = timer++;
+    if (outReach) outReach[firstLoop] = 1;
+    subLoop[firstLoop] = isLoop[firstLoop];
+
+    while (top >= 0) {
+      const u = dfsU[top];
+      const p = dfsP[top];
+      let d = dfsD[top];
+      const u4 = u * 4, uOpen = canOpen[u];
+      let descended = false;
+      while (d < 4) {
+        const x = ed[u4 + d];
+        d++;
+        if (x < 0) continue;
+        const ev = e[x];
+        if (ev === E_OFF) continue;
+        const v = nb[u4 + d - 1];
+        if (ev !== E_ON && (!uOpen || !canOpen[v])) continue;
+        if (v === p) continue;
+        const tv = tin[v];
+        if (tv >= 0) {
+          if (tv < low[u]) low[u] = tv;
+        } else {
+          dfsD[top] = d;
+          top++;
+          dfsU[top] = v;
+          dfsP[top] = u;
+          dfsD[top] = 0;
+          dfsChildLoop[top] = 0;
+          tin[v] = low[v] = timer++;
+          if (outReach) outReach[v] = 1;
+          subLoop[v] = isLoop[v];
+          descended = true;
+          break;
+        }
+      }
+      if (descended) continue;
+
+      if (p >= 0) {
+        const parIdx = top - 1;
+        const par = dfsU[parIdx];
+        const su = subLoop[u];
+        subLoop[par] += su;
+        if (low[u] < low[par]) low[par] = low[u];
+        if (dfsP[parIdx] < 0) {
+          if (su > 0 && ++dfsChildLoop[parIdx] >= 2) return BOOL_CUT_HIT;
+        } else if (su > 0 && low[u] >= tin[par] && totalLoops - su - isLoop[par] > 0) {
+          return BOOL_CUT_HIT;
+        }
+      }
+      top--;
+    }
+    return subLoop[firstLoop] < totalLoops ? BOOL_DISC_HIT : null;
+  }
+
+  const subSize = scratchSubSize;
+  const dfsSmallArea = scratchDfsSmallArea;
   let bestCut = null;
 
   let top = 0;
@@ -387,18 +451,10 @@ export function chokepointCheck(P, st, boolOnly = false, precomp = null) {
         if (subLoop[u] > 0) {
           dfsChildLoop[parIdx]++;
           if (subSize[u] < dfsSmallArea[parIdx]) dfsSmallArea[parIdx] = subSize[u];
-          if (boolOnly && dfsChildLoop[parIdx] >= 2) {
-            bestCut = { kind: 'cutVertex', cut: par, seed: -1, areaSize: 0 };
-            break;
-          }
         }
       } else if (low[u] >= tin[par] && subLoop[u] > 0) {
         const outsideLoops = totalLoops - subLoop[u] - isLoop[par];
         if (outsideLoops > 0) {
-          if (boolOnly) {
-            bestCut = { kind: 'cutVertex', cut: par, seed: u, areaSize: 0 };
-            break;
-          }
           const sideSize = Math.min(subSize[u], comp0Size - 1 - subSize[u]);
           if (!bestCut || sideSize < bestCut.areaSize) {
             bestCut = { kind: 'cutVertex', cut: par, seed: u, areaSize: sideSize };
@@ -407,11 +463,6 @@ export function chokepointCheck(P, st, boolOnly = false, precomp = null) {
       }
     }
     top--;
-  }
-  if (boolOnly) {
-    if (bestCut) return BOOL_CUT_HIT;
-    if (subLoop[firstLoop] < totalLoops) return BOOL_DISC_HIT;
-    return null;
   }
   if (!bestCut) return null;
 

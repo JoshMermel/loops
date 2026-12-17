@@ -1144,8 +1144,10 @@ function computeAllChokepoints(P, st) {
     canOpen[i] = (s !== OFF && onc[i] < 2) ? 1 : 0;
   }
   if (totalLoops < 2) return out;
-  const precomp = { isLoop, canOpen, firstLoop, totalLoops };
+  const reach = new Uint8Array(N);
+  const precomp = { isLoop, canOpen, firstLoop, totalLoops, reach };
   if (chokepointCheck(P, st, true, precomp)) return out;
+  precomp.reach = null;
   const s2 = cloneState(st);
   for (let i = 0; i < N; i++) if (onc[i] > 0 && s2.cell[i] !== OFF) s2.cell[i] = LOOP;
   const savedEdges = [];
@@ -1155,24 +1157,33 @@ function computeAllChokepoints(P, st) {
     if (a < 0) continue;
     const b = edgeB[x];
     if (!canOpen[a] || !canOpen[b]) continue;
-    // 1. Test E_OFF (removing this edge disconnects or creates a cut-vertex chokepoint)
-    s2.e[x] = E_OFF;
-    const hitOff = chokepointCheck(P, s2, true, precomp);
-    if (hitOff) {
-      const ck = chokepointCheck(P, s2, false, precomp);
-      if (ck) {
-        const trap = classifyCutTrap(P, s2, ck);
-        out.push({ sets: [['e', x, E_ON]], info: { edge: x, hyp: E_OFF, kind: ck.kind, cut: ck.cut, area: ck.area, ...(trap || {}) } });
+    // 1. Test E_OFF (removing an edge unreachable from firstLoop cannot change its component or cut vertices)
+    if (reach[a]) {
+      s2.e[x] = E_OFF;
+      const hitOff = chokepointCheck(P, s2, true, precomp);
+      if (hitOff) {
+        const ck = chokepointCheck(P, s2, false, precomp);
+        if (ck) {
+          const trap = classifyCutTrap(P, s2, ck);
+          out.push({ sets: [['e', x, E_ON]], info: { edge: x, hyp: E_OFF, kind: ck.kind, cut: ck.cut, area: ck.area, ...(trap || {}) } });
+        }
       }
+      s2.e[x] = E_UNKNOWN;
     }
-    s2.e[x] = E_UNKNOWN;
 
     // 2. Test E_ON (drawing this edge seals a degree-2 wall or marks a trapped pocket LOOP)
     if (onc[a] === 1 || onc[b] === 1) {
       const ca = s2.cell[a], cb = s2.cell[b];
+      const oldLA = isLoop[a], oldLB = isLoop[b];
+      const oldOA = canOpen[a], oldOB = canOpen[b];
+      const oldTotal = precomp.totalLoops;
       s2.e[x] = E_ON;
       s2.cell[a] = LOOP;
       s2.cell[b] = LOOP;
+      if (!oldLA) { isLoop[a] = 1; precomp.totalLoops++; }
+      if (!oldLB) { isLoop[b] = 1; precomp.totalLoops++; }
+      if (onc[a] === 1) canOpen[a] = 0;
+      if (onc[b] === 1) canOpen[b] = 0;
       savedEdges.length = 0;
       if (onc[a] === 1) {
         const a4 = a * 4;
@@ -1188,8 +1199,8 @@ function computeAllChokepoints(P, st) {
           if (ex >= 0 && s2.e[ex] === E_UNKNOWN) { s2.e[ex] = E_OFF; savedEdges.push(ex); }
         }
       }
-      if (chokepointCheck(P, s2, true) && !easyContradiction(P, s2)) {
-        const ck = chokepointCheck(P, s2, false);
+      if (chokepointCheck(P, s2, true, precomp) && !easyContradiction(P, s2)) {
+        const ck = chokepointCheck(P, s2, false, precomp);
         if (ck) {
           const trap = classifyCutTrap(P, s2, ck);
           out.push({ sets: [['e', x, E_OFF]], info: { edge: x, hyp: E_ON, kind: ck.kind, cut: ck.cut, area: ck.area, ...(trap || {}) } });
@@ -1199,6 +1210,11 @@ function computeAllChokepoints(P, st) {
       s2.e[x] = E_UNKNOWN;
       s2.cell[a] = ca;
       s2.cell[b] = cb;
+      isLoop[a] = oldLA;
+      isLoop[b] = oldLB;
+      canOpen[a] = oldOA;
+      canOpen[b] = oldOB;
+      precomp.totalLoops = oldTotal;
     }
   }
   out.sort((p, q) => p.info.area.length - q.info.area.length);

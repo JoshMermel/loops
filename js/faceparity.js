@@ -516,12 +516,12 @@ export function syncAutoFace(P, st, opts = null) {
 function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchoredOnly }) {
   const fast = !!(opts && opts.fast);
   if (st.face) syncAutoFace(P, st, opts);
-  const fp = buildFaceParity(P, st, { buildGraph: !fast, useClues, useSlither });
+  let fp = buildFaceParity(P, st, { buildGraph: false, useClues, useSlither });
   if (fp.conflict || fp.F === 0) {
     if (useSlither && opts && opts.stepCache) opts.stepCache.faceSlitherEmpty = true;
     return [];
   }
-  const { EXT, compress, diff, relate, adj } = fp;
+  let { EXT, compress, diff, relate } = fp;
   const emitFaces = Boolean(useClues && st.face);
   const dual = getDualEdges(P);
   const faceHoleId = P.hasVoids ? P.faceHoleId : null;
@@ -554,7 +554,7 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
     return out;
   }
 
-  // First collect forced edges so we skip BFS completely when nothing is forced
+  // First collect forced edges using zero-allocation DSU so we skip graph construction & BFS when nothing is forced
   const hits = [];
   let anyAnchored = false;
   for (let k = 0; k < dual.n; k++) {
@@ -574,6 +574,11 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
     if (useSlither && opts && opts.stepCache) opts.stepCache.faceSlitherEmpty = true;
     return [];
   }
+
+  // Build the proof graph lazily only when at least one forced edge exists
+  fp = buildFaceParity(P, st, { buildGraph: true, useClues, useSlither });
+  ({ compress, diff } = fp);
+  const adj = fp.adj;
 
   // One single BFS from EXT serves ALL anchored edges
   const extTree = anyAnchored ? bfsTree(adj, EXT) : null;

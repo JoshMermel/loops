@@ -209,44 +209,96 @@ function ensureSegScratch(numEdges) {
  */
 export function tallyTwoArmPlacements(P, st, placements) {
   const e = st.e;
+  const cell = st.cell;
   ensureSegScratch(P.numEdges);
   if (++segStampSeq >= 0x7ffffff0) { segStamp.fill(0); segStampSeq = 1; }
   const curSeq = segStampSeq;
-
-  const bumpOn = (x) => {
-    if (segStamp[x] !== curSeq) { segStamp[x] = curSeq; segOnCnt[x] = 1; segOffCnt[x] = 0; }
-    else segOnCnt[x]++;
-  };
-  const bumpOff = (x) => {
-    if (segStamp[x] !== curSeq) { segStamp[x] = curSeq; segOnCnt[x] = 0; segOffCnt[x] = 1; }
-    else segOffCnt[x]++;
-  };
-  const tallyEndTurn = (p0, p1) => {
-    const v0 = p0 >= 0 ? e[p0] : E_OFF;
-    const v1 = p1 >= 0 ? e[p1] : E_OFF;
-    if (v0 === E_OFF && p1 >= 0 && v1 === E_UNKNOWN) bumpOn(p1);
-    else if (v1 === E_OFF && p0 >= 0 && v0 === E_UNKNOWN) bumpOn(p0);
-    else if (v0 === E_ON && p1 >= 0 && v1 === E_UNKNOWN) bumpOff(p1);
-    else if (v1 === E_ON && p0 >= 0 && v0 === E_UNKNOWN) bumpOff(p0);
-  };
+  const stamp = segStamp;
+  const onCnt = segOnCnt;
+  const offCnt = segOffCnt;
 
   let count = 0;
   let hasH = false, hasV = false, hasC = false;
   for (let pi = 0; pi < placements.length; pi++) {
     const pl = placements[pi];
-    if (!twoArmPlacementFeasible(st, pl)) continue;
-    count++;
-    if (pl.kind === 'H') hasH = true;
-    else if (pl.kind === 'V') hasV = true;
-    else hasC = true;
     const on = pl.onEdges;
-    for (let j = 0; j < on.length; j++) bumpOn(on[j]);
+    let ok = true;
+    for (let j = 0; j < on.length; j++) {
+      if (e[on[j]] === E_OFF) { ok = false; break; }
+    }
+    if (!ok) continue;
+
+    const e1p0 = pl.end1p0, e1p1 = pl.end1p1;
+    const e1v0 = e1p0 >= 0 ? e[e1p0] : E_OFF;
+    const e1v1 = e1p1 >= 0 ? e[e1p1] : E_OFF;
+    if ((e1v0 === E_OFF && e1v1 === E_OFF) || (e1v0 === E_ON && e1v1 === E_ON)) continue;
+
+    const e2p0 = pl.end2p0, e2p1 = pl.end2p1;
+    const e2v0 = e2p0 >= 0 ? e[e2p0] : E_OFF;
+    const e2v1 = e2p1 >= 0 ? e[e2p1] : E_OFF;
+    if ((e2v0 === E_OFF && e2v1 === E_OFF) || (e2v0 === E_ON && e2v1 === E_ON)) continue;
+
     const off = pl.offEdges;
-    for (let j = 0; j < off.length; j++) bumpOff(off[j]);
-    tallyEndTurn(pl.end1p0, pl.end1p1);
-    tallyEndTurn(pl.end2p0, pl.end2p1);
+    for (let j = 0; j < off.length; j++) {
+      if (e[off[j]] === E_ON) { ok = false; break; }
+    }
+    if (!ok) continue;
+
+    if (cell) {
+      if (cell[pl.end1] === OFF || cell[pl.end2] === OFF) continue;
+      const mc = pl.midCells;
+      for (let j = 0; j < mc.length; j++) {
+        if (cell[mc[j]] === OFF) { ok = false; break; }
+      }
+      if (!ok) continue;
+    }
+
+    count++;
+    const pk = pl.kind;
+    if (pk === 'H') hasH = true;
+    else if (pk === 'V') hasV = true;
+    else hasC = true;
+
+    for (let j = 0; j < on.length; j++) {
+      const x = on[j];
+      if (e[x] !== E_UNKNOWN) continue;
+      if (stamp[x] !== curSeq) { stamp[x] = curSeq; onCnt[x] = 1; offCnt[x] = 0; }
+      else onCnt[x]++;
+    }
+    for (let j = 0; j < off.length; j++) {
+      const x = off[j];
+      if (e[x] !== E_UNKNOWN) continue;
+      if (stamp[x] !== curSeq) { stamp[x] = curSeq; onCnt[x] = 0; offCnt[x] = 1; }
+      else offCnt[x]++;
+    }
+    if (e1v0 === E_OFF && e1v1 === E_UNKNOWN) {
+      if (stamp[e1p1] !== curSeq) { stamp[e1p1] = curSeq; onCnt[e1p1] = 1; offCnt[e1p1] = 0; }
+      else onCnt[e1p1]++;
+    } else if (e1v1 === E_OFF && e1v0 === E_UNKNOWN) {
+      if (stamp[e1p0] !== curSeq) { stamp[e1p0] = curSeq; onCnt[e1p0] = 1; offCnt[e1p0] = 0; }
+      else onCnt[e1p0]++;
+    } else if (e1v0 === E_ON && e1v1 === E_UNKNOWN) {
+      if (stamp[e1p1] !== curSeq) { stamp[e1p1] = curSeq; onCnt[e1p1] = 0; offCnt[e1p1] = 1; }
+      else offCnt[e1p1]++;
+    } else if (e1v1 === E_ON && e1v0 === E_UNKNOWN) {
+      if (stamp[e1p0] !== curSeq) { stamp[e1p0] = curSeq; onCnt[e1p0] = 0; offCnt[e1p0] = 1; }
+      else offCnt[e1p0]++;
+    }
+    if (e2v0 === E_OFF && e2v1 === E_UNKNOWN) {
+      if (stamp[e2p1] !== curSeq) { stamp[e2p1] = curSeq; onCnt[e2p1] = 1; offCnt[e2p1] = 0; }
+      else onCnt[e2p1]++;
+    } else if (e2v1 === E_OFF && e2v0 === E_UNKNOWN) {
+      if (stamp[e2p0] !== curSeq) { stamp[e2p0] = curSeq; onCnt[e2p0] = 1; offCnt[e2p0] = 0; }
+      else onCnt[e2p0]++;
+    } else if (e2v0 === E_ON && e2v1 === E_UNKNOWN) {
+      if (stamp[e2p1] !== curSeq) { stamp[e2p1] = curSeq; onCnt[e2p1] = 0; offCnt[e2p1] = 1; }
+      else offCnt[e2p1]++;
+    } else if (e2v1 === E_ON && e2v0 === E_UNKNOWN) {
+      if (stamp[e2p0] !== curSeq) { stamp[e2p0] = curSeq; onCnt[e2p0] = 0; offCnt[e2p0] = 1; }
+      else offCnt[e2p0]++;
+    }
   }
-  return { count, hasH, hasV, hasC, seq: curSeq, stamp: segStamp, onCnt: segOnCnt, offCnt: segOffCnt };
+  return { count, hasH, hasV, hasC, seq: curSeq, stamp, onCnt, offCnt };
 }
 
 /** Propagate exact placement intersection for one vertex clue (`watchEdges` + `placements`). */
