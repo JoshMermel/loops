@@ -907,14 +907,13 @@
       "name": "8×8 Expert",
       "label": "Expert",
       "file": "data/masyu-8x8-expert.csv",
-      "count": 510,
+      "count": 506,
       "group": "Masyu",
       "sub": "Classic",
       "sub2": "8×8",
       "blurb": "Complex lookahead chains, plus 10 Expert+ puzzles beyond hints.",
       "tiers": {
-        "Hard": 27,
-        "Expert": 483
+        "Expert": 506
       }
     },
     {
@@ -964,14 +963,13 @@
       "name": "12×12 Expert",
       "label": "Expert",
       "file": "data/masyu-12x12-expert.csv",
-      "count": 509,
+      "count": 504,
       "group": "Masyu",
       "sub": "Classic",
       "sub2": "12×12",
       "blurb": "Complex lookahead chains, plus 10 Expert+ puzzles beyond hints.",
       "tiers": {
-        "Hard": 14,
-        "Expert": 495
+        "Expert": 504
       }
     },
     {
@@ -1078,14 +1076,13 @@
       "name": "12×20 Expert",
       "label": "Expert",
       "file": "data/masyu-12x20-expert.csv",
-      "count": 510,
+      "count": 504,
       "group": "Masyu",
       "sub": "Classic",
       "sub2": "12×20",
       "blurb": "Complex lookahead chains, plus 10 Expert+ puzzles beyond hints.",
       "tiers": {
-        "Hard": 17,
-        "Expert": 493
+        "Expert": 504
       }
     },
     {
@@ -1189,8 +1186,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
-        "Hard": 218,
-        "Expert": 32
+        "Hard": 200,
+        "Expert": 50
       }
     },
     {
@@ -1205,8 +1202,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
-        "Hard": 203,
-        "Expert": 47
+        "Hard": 200,
+        "Expert": 50
       }
     },
     {
@@ -1221,8 +1218,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
-        "Hard": 210,
-        "Expert": 40
+        "Hard": 200,
+        "Expert": 50
       }
     },
     {
@@ -1237,8 +1234,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
-        "Hard": 204,
-        "Expert": 46
+        "Hard": 200,
+        "Expert": 50
       }
     },
     {
@@ -1253,8 +1250,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
-        "Hard": 206,
-        "Expert": 44
+        "Hard": 200,
+        "Expert": 50
       }
     },
     {
@@ -1422,8 +1419,7 @@
       "sub2": "7×7",
       "blurb": "Deep lookahead chains on pure Slitherlink grids.",
       "tiers": {
-        "Hard": 33,
-        "Expert": 467
+        "Expert": 500
       }
     },
     {
@@ -1479,8 +1475,7 @@
       "sub2": "10×10",
       "blurb": "Deep lookahead chains on pure Slitherlink grids.",
       "tiers": {
-        "Hard": 26,
-        "Expert": 474
+        "Expert": 500
       }
     },
     {
@@ -1536,8 +1531,7 @@
       "sub2": "12×12",
       "blurb": "Deep lookahead chains on pure Slitherlink grids.",
       "tiers": {
-        "Hard": 17,
-        "Expert": 483
+        "Expert": 500
       }
     },
     {
@@ -1593,8 +1587,7 @@
       "sub2": "10×16",
       "blurb": "Deep lookahead chains on pure Slitherlink grids.",
       "tiers": {
-        "Hard": 19,
-        "Expert": 481
+        "Expert": 500
       }
     },
     {
@@ -1650,8 +1643,7 @@
       "sub2": "16×24",
       "blurb": "Deep lookahead chains on pure Slitherlink grids.",
       "tiers": {
-        "Hard": 13,
-        "Expert": 487
+        "Expert": 500
       }
     },
     {
@@ -1714,8 +1706,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
-        "Hard": 222,
-        "Expert": 38
+        "Hard": 205,
+        "Expert": 55
       }
     },
     {
@@ -1771,8 +1763,7 @@
       "sub2": "7×7",
       "blurb": "Deep lookahead chains on pure Mid-loop grids.",
       "tiers": {
-        "Hard": 8,
-        "Expert": 492
+        "Expert": 500
       }
     },
     {
@@ -1828,8 +1819,7 @@
       "sub2": "10×10",
       "blurb": "Deep lookahead chains on pure Mid-loop grids.",
       "tiers": {
-        "Hard": 3,
-        "Expert": 497
+        "Expert": 500
       }
     },
     {
@@ -1885,8 +1875,7 @@
       "sub2": "12×12",
       "blurb": "Deep lookahead chains on pure Mid-loop grids.",
       "tiers": {
-        "Hard": 7,
-        "Expert": 493
+        "Expert": 500
       }
     },
     {
@@ -1942,8 +1931,7 @@
       "sub2": "10×16",
       "blurb": "Deep lookahead chains on pure Mid-loop grids.",
       "tiers": {
-        "Hard": 4,
-        "Expert": 496
+        "Expert": 500
       }
     },
     {
@@ -2759,8 +2747,7 @@
       "sub2": "10×10",
       "blurb": "Deep lookahead chains on pure Geradeweg grids.",
       "tiers": {
-        "Hard": 1,
-        "Expert": 499
+        "Expert": 500
       }
     },
     {
@@ -2928,8 +2915,7 @@
       "sub2": "8×8",
       "blurb": "Deep lookahead chains on pure Shingoki grids.",
       "tiers": {
-        "Hard": 2,
-        "Expert": 498
+        "Expert": 500
       }
     },
     {
@@ -2985,8 +2971,7 @@
       "sub2": "10×10",
       "blurb": "Deep lookahead chains on pure Shingoki grids.",
       "tiers": {
-        "Hard": 4,
-        "Expert": 496
+        "Expert": 500
       }
     },
     {
@@ -3042,8 +3027,7 @@
       "sub2": "12×12",
       "blurb": "Deep lookahead chains on pure Shingoki grids.",
       "tiers": {
-        "Hard": 3,
-        "Expert": 497
+        "Expert": 500
       }
     },
     {
@@ -3099,8 +3083,7 @@
       "sub2": "10×16",
       "blurb": "Deep lookahead chains on pure Shingoki grids.",
       "tiers": {
-        "Hard": 1,
-        "Expert": 499
+        "Expert": 500
       }
     },
     {
@@ -3220,8 +3203,7 @@
       "sub2": "8×8",
       "blurb": "Deep lookahead chains on pure Balance Loop grids.",
       "tiers": {
-        "Hard": 1,
-        "Expert": 499
+        "Expert": 500
       }
     },
     {
@@ -3458,8 +3440,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
-        "Hard": 204,
-        "Expert": 46
+        "Hard": 200,
+        "Expert": 50
       }
     },
     {
@@ -3482,8 +3464,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
-        "Hard": 203,
-        "Expert": 47
+        "Hard": 200,
+        "Expert": 50
       }
     },
     {
@@ -3530,8 +3512,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
-        "Hard": 202,
-        "Expert": 48
+        "Hard": 200,
+        "Expert": 50
       }
     },
     {
@@ -3578,8 +3560,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
-        "Hard": 202,
-        "Expert": 48
+        "Hard": 200,
+        "Expert": 50
       }
     },
     {
@@ -3602,8 +3584,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
-        "Hard": 201,
-        "Expert": 49
+        "Hard": 200,
+        "Expert": 50
       }
     },
     {
@@ -3817,9 +3799,9 @@
       "blurb": "Geradeweg straight-length squares paired with Masyu circles — every puzzle requires both.",
       "tiers": {
         "Beginner": 50,
-        "Medium": 223,
-        "Hard": 178,
-        "Expert": 49
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
       }
     },
     {
@@ -3937,8 +3919,8 @@
       "blurb": "Geradeweg straight-length squares on a Simple Loop that visits every single dot.",
       "tiers": {
         "Beginner": 50,
-        "Medium": 216,
-        "Hard": 184,
+        "Medium": 200,
+        "Hard": 200,
         "Expert": 50
       }
     },
@@ -3961,8 +3943,8 @@
       "blurb": "Shingoki straight/turn diamonds paired with Masyu circles — every puzzle requires both.",
       "tiers": {
         "Beginner": 50,
-        "Medium": 227,
-        "Hard": 173,
+        "Medium": 200,
+        "Hard": 200,
         "Expert": 50
       }
     },
@@ -4010,8 +3992,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
-        "Hard": 202,
-        "Expert": 48
+        "Hard": 200,
+        "Expert": 50
       }
     },
     {
@@ -4081,9 +4063,9 @@
       "blurb": "Shingoki straight/turn diamonds on a Simple Loop that visits every single dot.",
       "tiers": {
         "Beginner": 50,
-        "Medium": 218,
-        "Hard": 184,
-        "Expert": 48
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
       }
     },
     {
@@ -4105,9 +4087,9 @@
       "blurb": "Geradeweg straight-length squares paired with Shingoki arm-sum diamonds — every puzzle requires both.",
       "tiers": {
         "Beginner": 50,
-        "Medium": 212,
-        "Hard": 189,
-        "Expert": 49
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
       }
     },
     {
@@ -4129,8 +4111,8 @@
       "blurb": "Balance Loop equal/unequal-arm hexagons paired with Masyu circles — every puzzle requires both.",
       "tiers": {
         "Beginner": 50,
-        "Medium": 218,
-        "Hard": 182,
+        "Medium": 200,
+        "Hard": 200,
         "Expert": 50
       }
     },
@@ -4249,8 +4231,8 @@
       "blurb": "Balance Loop hexagons on a Simple Loop that visits every single dot.",
       "tiers": {
         "Beginner": 50,
-        "Medium": 234,
-        "Hard": 166,
+        "Medium": 200,
+        "Hard": 200,
         "Expert": 50
       }
     },
@@ -4273,8 +4255,8 @@
       "blurb": "Geradeweg straight-length squares paired with Balance Loop hexagons — every puzzle requires both.",
       "tiers": {
         "Beginner": 50,
-        "Medium": 203,
-        "Hard": 197,
+        "Medium": 200,
+        "Hard": 200,
         "Expert": 50
       }
     },
@@ -4297,8 +4279,8 @@
       "blurb": "Shingoki straight/turn diamonds paired with Balance Loop hexagons — every puzzle requires both.",
       "tiers": {
         "Beginner": 50,
-        "Medium": 205,
-        "Hard": 195,
+        "Medium": 200,
+        "Hard": 200,
         "Expert": 50
       }
     },
@@ -4327,8 +4309,8 @@
       "tiers": {
         "Beginner": 50,
         "Medium": 209,
-        "Hard": 203,
-        "Expert": 48
+        "Hard": 201,
+        "Expert": 50
       }
     },
     {
