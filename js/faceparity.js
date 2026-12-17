@@ -16,9 +16,32 @@
 //   - same parity     -> E_OFF (cross)
 //   - opposite parity -> E_ON (loop segment)
 import { WHITE, BLACK, E_UNKNOWN, E_ON, E_OFF, FACE_IN, FACE_OUT } from './logic.js';
-import { getDualEdges } from './dual.js';
+import { getDualEdges, canonFaceOf } from './dual.js';
 import { applySlitherParity } from './variants/slitherlink.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
+
+/** Expand `{ f, par }` face targets into `['f', faceIdx, FACE_IN|FACE_OUT]` sets, expanding interior holes. */
+function expandFaceSetsFor(P, facePairs) {
+  const faceHoleId = P.hasVoids ? P.faceHoleId : null;
+  const holeList = P.hasVoids ? P.holeList : null;
+  const sets = [];
+  const seen = new Set();
+  for (let i = 0; i < facePairs.length; i++) {
+    const { f, par } = facePairs[i];
+    const val = par === 1 ? FACE_IN : FACE_OUT;
+    const hid = faceHoleId ? faceHoleId[f] : -1;
+    if (hid >= 0) {
+      const grp = holeList[hid];
+      for (let j = 0; j < grp.length; j++) {
+        if (!seen.has(grp[j])) { seen.add(grp[j]); sets.push(['f', grp[j], val]); }
+      }
+    } else if (!seen.has(f)) {
+      seen.add(f);
+      sets.push(['f', f, val]);
+    }
+  }
+  return sets;
+}
 
 /** Convert dual face index (0..F-1) to { r, c } or null for EXT. */
 export function faceCoords(P, f) {
@@ -176,16 +199,7 @@ export function buildFaceParity(P, st, { buildGraph = true, useClues = true, use
     return true;
   };
 
-  const faceExt = P.hasVoids ? P.faceExterior : null;
-  const faceRep = P.hasVoids ? P.faceRep : null;
-  const canonFace = (f) => {
-    if (f < 0 || f >= F) return EXT;
-    if (faceExt) {
-      if (faceExt[f]) return EXT;
-      return faceRep[f];
-    }
-    return f;
-  };
+  const canonFace = (f) => canonFaceOf(P, f);
 
   const edgeFaceA = (x) => {
     const cell = x >> 1;
@@ -233,7 +247,7 @@ export function buildFaceParity(P, st, { buildGraph = true, useClues = true, use
   // 0d. Known face colors in st.face (from prior shading deductions or validated player marks)
   if (st.face) {
     for (let f = 0; f < F; f++) {
-      if (faceExt && faceExt[f]) continue;
+      if (P.faceExterior?.[f]) continue;
       const fv = st.face[f];
       if (fv !== FACE_IN && fv !== FACE_OUT) continue;
       link(EXT, canonFace(f), fv === FACE_IN ? 1 : 0, buildGraph ? { kind: 'knownFace', face: f, side: fv } : null);
@@ -472,9 +486,12 @@ function shortestPath(adj, src, dst, maxDepth = Infinity, maxSeq = Infinity) {
  * existing `st.face` across known `E_ON` / `E_OFF` edges and interior void holes).
  * Matches `autoShadeCompute` in `js/marks.js` and is a no-op when `st.face` is null.
  */
-export function syncAutoFace(P, st) {
+export function syncAutoFace(P, st, opts = null) {
   if (!st.face) return;
+  const sc = opts && opts.stepCache;
+  if (sc && sc.autoFaceSynced) return;
   const fp = buildFaceParity(P, st, { buildGraph: false, useClues: false, useSlither: false });
+  if (sc) sc.autoFaceSynced = true;
   if (fp.conflict || fp.F === 0) return;
   const { F, EXT, compress, diff } = fp;
   const faceExt = P.hasVoids ? P.faceExterior : null;
@@ -498,37 +515,26 @@ export function syncAutoFace(P, st) {
  */
 function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchoredOnly }) {
   const fast = !!(opts && opts.fast);
-  if (st.face) syncAutoFace(P, st);
+  if (st.face) syncAutoFace(P, st, opts);
   const fp = buildFaceParity(P, st, { buildGraph: !fast, useClues, useSlither });
-  if (fp.conflict || fp.F === 0) return [];
-  const { EXT, compress, diff, relate, adj, edgeFaceA, edgeFaceB } = fp;
+  if (fp.conflict || fp.F === 0) {
+    if (useSlither && opts && opts.stepCache) opts.stepCache.faceSlitherEmpty = true;
+    return [];
+  }
+  const { EXT, compress, diff, relate, adj } = fp;
   const emitFaces = Boolean(useClues && st.face);
+  const dual = getDualEdges(P);
   const faceHoleId = P.hasVoids ? P.faceHoleId : null;
   const holeList = P.hasVoids ? P.holeList : null;
-  const expandFaceSets = (facePairs) => {
-    const sets = [];
-    const seen = new Set();
-    for (const { f, par } of facePairs) {
-      const val = par === 1 ? FACE_IN : FACE_OUT;
-      const hid = faceHoleId ? faceHoleId[f] : -1;
-      if (hid >= 0) {
-        for (const hf of holeList[hid]) {
-          if (!seen.has(hf)) { seen.add(hf); sets.push(['f', hf, val]); }
-        }
-      } else if (!seen.has(f)) {
-        seen.add(f);
-        sets.push(['f', f, val]);
-      }
-    }
-    return sets;
-  };
+  const expandFaceSets = (facePairs) => expandFaceSetsFor(P, facePairs);
 
   if (fast) {
     const out = [];
     const seenF = emitFaces ? new Set() : null;
-    for (let x = 0; x < P.numEdges; x++) {
-      if (P.edgeA[x] < 0 || st.e[x] !== E_UNKNOWN) continue;
-      const fA = edgeFaceA(x), fB = edgeFaceB(x);
+    for (let k = 0; k < dual.n; k++) {
+      const x = dual.ex[k];
+      if (st.e[x] !== E_UNKNOWN) continue;
+      const fA = dual.fa[k], fB = dual.fb[k];
       const rel = relate(fA, fB);
       if (rel === -1) continue;
       const anc = compress(fA) === EXT;
@@ -544,15 +550,17 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
       }
       out.push({ sets: [['e', x, rel === 1 ? E_ON : E_OFF]], info: { edge: x, val: rel === 1 ? E_ON : E_OFF } });
     }
+    if (useSlither && !out.length && opts && opts.stepCache) opts.stepCache.faceSlitherEmpty = true;
     return out;
   }
 
   // First collect forced edges so we skip BFS completely when nothing is forced
   const hits = [];
   let anyAnchored = false;
-  for (let x = 0; x < P.numEdges; x++) {
-    if (P.edgeA[x] < 0 || st.e[x] !== E_UNKNOWN) continue;
-    const fA = edgeFaceA(x), fB = edgeFaceB(x);
+  for (let k = 0; k < dual.n; k++) {
+    const x = dual.ex[k];
+    if (st.e[x] !== E_UNKNOWN) continue;
+    const fA = dual.fa[k], fB = dual.fb[k];
     const rel = relate(fA, fB);
     if (rel === -1) continue;
     const rootA = compress(fA);
@@ -562,12 +570,14 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
     if (anchored) anyAnchored = true;
     hits.push({ x, fA, fB, rel, anchored, parA });
   }
-  if (!hits.length) return [];
+  if (!hits.length) {
+    if (useSlither && opts && opts.stepCache) opts.stepCache.faceSlitherEmpty = true;
+    return [];
+  }
 
   // One single BFS from EXT serves ALL anchored edges
   const extTree = anyAnchored ? bfsTree(adj, EXT) : null;
-  const faceRep = P.hasVoids ? P.faceRep : null;
-  const canonOf = (f) => (f < 0 || f >= fp.F ? EXT : (faceRep ? faceRep[f] : f));
+  const canonOf = (f) => canonFaceOf(P, f);
   const out = [];
   const faceOutByKey = emitFaces && anyAnchored ? new Map() : null;
 
@@ -900,42 +910,17 @@ export function findClueShade(P, st, opts = null) {
   const fr = rows - 1, fc = cols - 1;
   if (fr <= 0 || fc <= 0) return [];
   const fast = !!(opts && opts.fast);
-  syncAutoFace(P, st);
+  syncAutoFace(P, st, opts);
 
   const F = fr * fc;
   const EXT = F;
-  const faceExt = P.hasVoids ? P.faceExterior : null;
-  const faceRep = P.hasVoids ? P.faceRep : null;
   const faceHoleId = P.hasVoids ? P.faceHoleId : null;
   const holeList = P.hasVoids ? P.holeList : null;
-
-  const canonFace = (f) => {
-    if (f < 0 || f >= F) return EXT;
-    if (faceExt) return faceExt[f] ? EXT : faceRep[f];
-    return f;
-  };
+  const canonFace = (f) => canonFaceOf(P, f);
   const faceAt = (r, c) => (r >= 0 && r < fr && c >= 0 && c < fc ? canonFace(r * fc + c) : EXT);
   const knownPar = (cf) => (cf === EXT ? 0 : (st.face[cf] === FACE_IN ? 1 : (st.face[cf] === FACE_OUT ? 0 : -1)));
 
-  const expandFaceSets = (targetPairs) => {
-    const sets = [];
-    const seen = new Set();
-    for (let i = 0; i < targetPairs.length; i++) {
-      const { f, par } = targetPairs[i];
-      const val = par === 1 ? FACE_IN : FACE_OUT;
-      const hid = faceHoleId ? faceHoleId[f] : -1;
-      if (hid >= 0) {
-        const grp = holeList[hid];
-        for (let j = 0; j < grp.length; j++) {
-          if (!seen.has(grp[j])) { seen.add(grp[j]); sets.push(['f', grp[j], val]); }
-        }
-      } else if (!seen.has(f)) {
-        seen.add(f);
-        sets.push(['f', f, val]);
-      }
-    }
-    return sets;
-  };
+  const expandFaceSets = (targetPairs) => expandFaceSetsFor(P, targetPairs);
 
   const vertexVariants = !fast ? VARIANTS_CANONICAL.filter((v) => v.hasVertexClueAt && v.active(P)) : null;
   const hasOtherVertexClue = (v, srcCell) => {
@@ -1310,7 +1295,7 @@ export function findFaceClue(P, st, opts = null) {
  */
 function findShadeConnectCore(P, st, opts, advanced) {
   const fast = !!(opts && opts.fast);
-  if (st.face) syncAutoFace(P, st);
+  if (st.face) syncAutoFace(P, st, opts);
   const fp = buildFaceParity(P, st, { buildGraph: false, useClues: advanced, useSlither: advanced });
   if (fp.conflict || fp.F === 0) return [];
 
@@ -1932,7 +1917,7 @@ function findShadeConnectCore(P, st, opts, advanced) {
       col.fill(-2, 0, V);
       col[EXT] = -1;
       for (let f = 0; f < F; f++) {
-        if (faceExt && faceExt[f]) continue;
+        if (P.faceExterior?.[f]) continue;
         if (faceRep && faceRep[f] !== f) continue;
         col[f] = -1;
       }
@@ -1982,19 +1967,13 @@ export function findBlackStraightShade(P, st, opts = null) {
   const clue = st.clue || P.clue;
   const blacks = st.hasGray ? P.clueCells.filter((i) => clue[i] === BLACK) : P.blacks;
   if (!blacks.length) return [];
-  if (st.face) syncAutoFace(P, st);
+  if (st.face) syncAutoFace(P, st, opts);
   const fp = buildFaceParity(P, st, { buildGraph: false, useClues: false, useSlither: false });
   if (fp.conflict || fp.F === 0) return [];
   const { EXT, compress, diff } = fp;
   const { rows, cols, ed, ed2, nb } = P;
   const fr = rows - 1, fc = cols - 1;
-  const faceExt = P.hasVoids ? P.faceExterior : null;
-  const faceRep = P.hasVoids ? P.faceRep : null;
-  const canonFace = (f) => {
-    if (f === EXT) return EXT;
-    if (faceExt && faceExt[f]) return EXT;
-    return faceRep ? faceRep[f] : f;
-  };
+  const canonFace = (f) => canonFaceOf(P, f);
   const faceAt = (r, c) => (r >= 0 && r < fr && c >= 0 && c < fc ? r * fc + c : EXT);
 
   const out = [];
@@ -2032,8 +2011,8 @@ export function findBlackStraightShade(P, st, opts = null) {
       if (needOpp2) sets.push(['e', opp2, E_ON]);
       if (!sets.length) continue;
       const diagFaces = [];
-      if (hit.fA !== EXT && !(faceExt && faceExt[hit.fA])) diagFaces.push(hit.fA);
-      if (hit.fB !== EXT && !(faceExt && faceExt[hit.fB])) diagFaces.push(hit.fB);
+      if (hit.fA !== EXT && !P.faceExterior?.[hit.fA]) diagFaces.push(hit.fA);
+      if (hit.fB !== EXT && !P.faceExterior?.[hit.fB]) diagFaces.push(hit.fB);
       out.push({
         sets,
         info: {

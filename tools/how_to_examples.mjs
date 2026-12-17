@@ -86,9 +86,11 @@ const isHybridCand = (p) => {
 };
 const familyQuota = {
   slither: 200, midloop: 150, castle: 180, castleHard: 120, corral: 180, corralHard: 120,
+  geradeweg: 150, shingoki: 150, balance: 150,
   inout: 60, myopia: 150, myopiaHard: 120,
   full: 120, voids: 80, gray: 120,
   hybridSlitherMasyu: 60, hybridSlitherFull: 60, hybridFullMasyu: 60, hybridMidloop: 60, hybridCastle: 60, hybridCorral: 60, hybridMyopia: 60,
+  hybridVertex: 90,
 };
 for (const p of candidates) {
   if (isHybridCand(p)) {
@@ -105,10 +107,14 @@ for (const p of candidates) {
     if (hasS && hasC && familyQuota.hybridSlitherMasyu > 0 && addCand(p)) { familyQuota.hybridSlitherMasyu--; continue; }
     if (hasS && p.fullBoard && familyQuota.hybridSlitherFull > 0 && addCand(p)) { familyQuota.hybridSlitherFull--; continue; }
     if (hasC && p.fullBoard && familyQuota.hybridFullMasyu > 0 && addCand(p)) { familyQuota.hybridFullMasyu--; continue; }
+    if ((p.geradeweg?.length || p.shingoki?.length || p.balance?.length) && familyQuota.hybridVertex > 0 && addCand(p)) { familyQuota.hybridVertex--; continue; }
   }
   if (p.castle && p.castle.length && p.tier === 'Hard' && familyQuota.castleHard > 0 && addCand(p)) familyQuota.castleHard--;
   else if (p.corral && p.corral.length && p.tier === 'Hard' && familyQuota.corralHard > 0 && addCand(p)) familyQuota.corralHard--;
   else if (p.myopia && p.myopia.length && p.tier === 'Hard' && familyQuota.myopiaHard > 0 && addCand(p)) familyQuota.myopiaHard--;
+  else if (p.geradeweg && p.geradeweg.length && familyQuota.geradeweg > 0 && addCand(p)) familyQuota.geradeweg--;
+  else if (p.shingoki && p.shingoki.length && familyQuota.shingoki > 0 && addCand(p)) familyQuota.shingoki--;
+  else if (p.balance && p.balance.length && familyQuota.balance > 0 && addCand(p)) familyQuota.balance--;
   else if (p.slither && p.slither.length && familyQuota.slither > 0 && addCand(p)) familyQuota.slither--;
   else if (p.midloop && p.midloop.length && familyQuota.midloop > 0 && addCand(p)) familyQuota.midloop--;
   else if (p.castle && p.castle.length && familyQuota.castle > 0 && addCand(p)) familyQuota.castle--;
@@ -148,6 +154,8 @@ for (const raw of prioritized) {
     edges: new Uint8Array(P.numEdges),
     grays: new Uint8Array(P.grays.length),
     autoG: new Uint8Array(P.grays.length),
+    shGrays: new Uint8Array(P.shGrays ? P.shGrays.length : 0),
+    autoSG: new Uint8Array(P.shGrays ? P.shGrays.length : 0),
     faces: new Uint8Array(numFaces),
     autoF: new Uint8Array(numFaces),
   };
@@ -190,10 +198,14 @@ for (const raw of prioritized) {
     for (const cell of item.targets.grayWhite || []) {
       const k = P.grayAt[cell];
       if (k >= 0 && marks.grays[k] !== WHITE) { marks.grays[k] = WHITE; marks.autoG[k] = 0; changed = true; }
+      const sk = P.shGrayAt ? P.shGrayAt[cell] : -1;
+      if (sk >= 0 && marks.shGrays[sk] !== WHITE) { marks.shGrays[sk] = WHITE; marks.autoSG[sk] = 0; changed = true; }
     }
     for (const cell of item.targets.grayBlack || []) {
       const k = P.grayAt[cell];
       if (k >= 0 && marks.grays[k] !== BLACK) { marks.grays[k] = BLACK; marks.autoG[k] = 0; changed = true; }
+      const sk = P.shGrayAt ? P.shGrayAt[cell] : -1;
+      if (sk >= 0 && marks.shGrays[sk] !== BLACK) { marks.shGrays[sk] = BLACK; marks.autoSG[sk] = 0; changed = true; }
     }
     reconcileAutoGray(P, marks);
     if (!changed) break;

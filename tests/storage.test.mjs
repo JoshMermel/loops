@@ -89,7 +89,7 @@ test('exportProgress and importProgress round-trip solved hashes, saves, and mer
   src.set('loops_solved', JSON.stringify(['h1', 'h2']));
   src.set('loops_book_solved', JSON.stringify({ intro: 2 }));
   src.set('loops_save_h1', JSON.stringify({ e: '1020', ae: '0010', f: '12', af: '01' }));
-  src.set('loops_save_h3', JSON.stringify({ e: '0100', g: '12', ag: '01' }));
+  src.set('loops_save_h3', JSON.stringify({ e: '0100', g: '12', ag: '01', c: '0120' }));
   src.set('loops_save_corrupt', '{bad json');
   src.set('loops_last', JSON.stringify({ book: 'intro', idx: 4 }));
   src.set('loops_dark', '1'); // setting — should NOT be exported in progress backup
@@ -126,6 +126,7 @@ test('exportProgress and importProgress round-trip solved hashes, saves, and mer
   assert.equal(rep.solvedTotal, 2);
   assert.equal(dst.get('loops_save_h4'), null);
   assert.equal(JSON.parse(dst.get('loops_save_h3')).e, '0100');
+  assert.equal(JSON.parse(dst.get('loops_save_h3')).c, '0120');
 });
 
 test('importProgress rejects invalid JSON, wrong app tag, unsupported version, and bad field types', () => {

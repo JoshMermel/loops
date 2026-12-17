@@ -225,7 +225,14 @@ export function marksFromSolution(P, rawSolution, { autoX = true, autoShade = tr
   for (let x = 0; x < P.numEdges; x++) {
     m.edges[x] = P.edgeA[x] >= 0 ? (sol.e[x] === 1 ? 1 : 0) : 0;
   }
+  if (P.hasGivens) {
+    for (const gv of P.givens) {
+      m.edges[gv.edge] = gv.v ? 1 : 2;
+      m.autoE[gv.edge] = 0;
+    }
+  }
   reconcileAutoGray(P, m);
+  reconcileAutoMoonSun(P, m);
   applyAutoX(P, m, autoX, { useShade: autoShade });
   applyAutoShade(P, m, autoShade);
   const solved = (autoX || autoShade) && isSolved(P, m.edges);

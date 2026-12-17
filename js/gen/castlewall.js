@@ -996,8 +996,8 @@ export function generateCastlePuzzle({
     }
 
     let P = compileC(fin.castle, fin.clues, fin.slither, fin.midloop);
-    // Guard against unnumbered exterior Black, exterior Gray, or unnumbered Gray tiles
-    if (P.castle.some((cw) => (cw.wall === 'G' && (!cw.dir || cw.isExterior)) || (cw.wall === 'B' && !cw.dir && cw.isExterior))) continue;
+    // Guard against invalid Castle Wall tiles (exterior W/G, unnumbered exterior B, unnumbered G)
+    if (hasInvalidCastleTile(P)) continue;
 
     let rated = cachedRated || rate(P);
     if (!rateMatchesTarget(rated, { wantUnsolved, allowUnsolved, maxTierIdx, targetTier })) continue;

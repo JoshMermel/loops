@@ -1555,9 +1555,8 @@ addMultiTierBook({
   label: '◐ Uchisoto (8×8)',
   group: 'Labs',
   sub: 'Uchisoto',
-  stratifyMix: true,
   blurb: '500 Uchisoto puzzles (created by Naoki Inaba) across Beginner through Expert — visit every dot while keeping every IN room inside and every OUT room outside.',
-  pools: [{ group: 'uchisoto', pool: 'full_uchisoto_8x8', cols: 8, rows: 8, style: 'full-uchisoto', mixPalette: PAL_SIMPLE_LX, needs: [52, 204, 204, 52], budgetSec: 180, perPuzzleMs: 12000 }],
+  pools: [{ group: 'uchisoto', pool: 'full_uchisoto_8x8', cols: 8, rows: 8, style: 'full-uchisoto', needs: [52, 204, 204, 52], budgetSec: 180, perPuzzleMs: 12000 }],
 });
 
 BOOK_RECIPES.push({

@@ -21,16 +21,16 @@ export function makeGenRunner({ createWorker, runHere }) {
   }
 
   function here(j) {
-    setTimeout(() => {
+    setTimeout(async () => {
       if (job !== j) return;
       let result;
       try {
-        result = runHere(j.task, (p) => { if (job === j) j.onProgress?.(p); });
+        result = await runHere(j.task, (p) => { if (job === j) j.onProgress?.(p); });
       } catch (err) {
-        finish(err);
+        if (job === j) finish(err);
         return;
       }
-      finish(null, result);
+      if (job === j) finish(null, result);
     }, 20);
   }
 

@@ -19,6 +19,14 @@ const recipes = BOOK_RECIPES;
 const onlyArg = process.argv.find((a, i) => process.argv[i - 1] === '--only')
   || (process.argv.find((a) => a.startsWith('--only=')) || '').slice(7);
 const onlySet = onlyArg ? new Set(onlyArg.split(',').map((s) => s.trim()).filter(Boolean)) : null;
+if (onlySet) {
+  const knownIds = new Set(recipes.map((r) => r.id));
+  const unknown = [...onlySet].filter((id) => !knownIds.has(id));
+  if (unknown.length) {
+    console.error(`Unknown --only book id(s): ${unknown.join(', ')}`);
+    process.exit(1);
+  }
+}
 
 const finalManifest = fs.existsSync(manifestPath)
   ? JSON.parse(fs.readFileSync(manifestPath, 'utf8'))

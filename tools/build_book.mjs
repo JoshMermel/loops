@@ -626,6 +626,7 @@ if (isMain) {
     balanceGroups: hasFlag('balance-groups'),
     interleaveGroups: hasFlag('interleave-groups'),
     sortByGroup: hasFlag('sort-by-group'),
+    stratifyMix: hasFlag('stratify-mix'),
     maxRun: +arg('max-run', 3),
     exclude: arg('exclude', ''),
   });

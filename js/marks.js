@@ -6,6 +6,7 @@
 // Auto-Shade:   m.autoF[f] = 1 when face f's tint was placed automatically by Auto-Shade mode (0 for manual).
 // Gray labels:  m.grays[k] = 0 unlabeled, 1 White, 2 Black (indexed by P.grays[k]); m.autoG[k] = 1 if auto-labeled.
 import { NONE, WHITE, BLACK, E_OFF } from './logic.js';
+import { getDualEdges } from './dual.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 import { reconcileAutoMoonSun } from './variants/moonsun.js';
 
@@ -317,35 +318,14 @@ export function autoXForced(P, m, { useShade = false, outShade = null } = {}) {
     // Rule 5 (when both Auto-X and Auto-Shade are ON): cross out edges separating two identically shaded squares,
     // including outer-border and exterior-cutout edges bordering an Outside-shaded square (exterior is always Outside).
     if (useShade && P.rows > 1 && P.cols > 1) {
-      const fr = P.rows - 1, fc = P.cols - 1;
       const sh = autoShadeCompute(P, { edges: w, faces: m.faces, autoF: m.autoF });
       lastShade = sh;
-      const faceExt = P.hasVoids ? P.faceExterior : null;
-      const colAt = (r, c) => {
-        if (r < 0 || c < 0 || r >= fr || c >= fc) return FACE_OUT;
-        const f = r * fc + c;
-        if (faceExt && faceExt[f]) return FACE_OUT;
-        return sh.color[f];
-      };
-      for (let r = 0; r < P.rows; r++) {
-        for (let c = 0; c < fc; c++) {
-          const x = 2 * (r * P.cols + c);
-          if (P.edgeA[x] < 0) continue;
-          const cA = colAt(r - 1, c), cB = colAt(r, c);
-          if (cA && cA === cB) {
-            if (add(x)) changed = true;
-          }
-        }
-      }
-      for (let r = 0; r < fr; r++) {
-        for (let c = 0; c < P.cols; c++) {
-          const x = 2 * (r * P.cols + c) + 1;
-          if (P.edgeA[x] < 0) continue;
-          const cA = colAt(r, c - 1), cB = colAt(r, c);
-          if (cA && cA === cB) {
-            if (add(x)) changed = true;
-          }
-        }
+      const dual = getDualEdges(P);
+      for (let k = 0; k < dual.n; k++) {
+        const fA = dual.fa[k], fB = dual.fb[k];
+        const cA = fA === dual.EXT ? FACE_OUT : sh.color[fA];
+        const cB = fB === dual.EXT ? FACE_OUT : sh.color[fB];
+        if (cA && cA === cB && add(dual.ex[k])) changed = true;
       }
     }
   }
@@ -477,22 +457,13 @@ export function autoShadeCompute(P, m) {
   }
 
   // Seed 2: any active edge bordering exterior (outer rectangle edge OR indented exterior cutout)
-  for (let x = 0; x < P.numEdges; x++) {
-    if (P.edgeA[x] < 0) continue;
-    const ev = m.edges[x];
+  const dual = getDualEdges(P);
+  for (let k = 0; k < dual.n; k++) {
+    const ev = m.edges[dual.ex[k]];
     if (ev !== 1 && ev !== 2) continue;
-    const cell = x >> 1;
-    const r = (cell / P.cols) | 0, c = cell % P.cols;
-    let fA, fB;
-    if ((x & 1) === 0) {
-      fA = faceAt(r - 1, c);
-      fB = faceAt(r, c);
-    } else {
-      fA = faceAt(r, c - 1);
-      fB = faceAt(r, c);
-    }
-    if (fA < 0 && fB >= 0) mark(fB, ev === 1 ? FACE_IN : FACE_OUT);
-    else if (fB < 0 && fA >= 0) mark(fA, ev === 1 ? FACE_IN : FACE_OUT);
+    const fA = dual.fa[k], fB = dual.fb[k];
+    if (fA === dual.EXT && fB !== dual.EXT) mark(fB, ev === 1 ? FACE_IN : FACE_OUT);
+    else if (fB === dual.EXT && fA !== dual.EXT) mark(fA, ev === 1 ? FACE_IN : FACE_OUT);
   }
 
   // Propagate both color bits independently via BFS across active interior lines (opposite) and X's (same)
@@ -634,24 +605,17 @@ export function shadeConflicts(P, m, checkBorder = true) {
     for (const g of faceGroupOf(P, f)) bad.add(g);
   };
 
-  for (let x = 0; x < P.numEdges; x++) {
-    if (P.edgeA[x] < 0) continue;
-    const ev = m.edges[x];
+  const dual = getDualEdges(P);
+  for (let k = 0; k < dual.n; k++) {
+    const ev = m.edges[dual.ex[k]];
     if (ev !== 1 && ev !== 2) continue;
-    const cell = x >> 1;
-    const r = (cell / P.cols) | 0, c = cell % P.cols;
-    let a, b, va, vb;
-    if ((x & 1) === 0) {
-      a = faceAt(r - 1, c); b = faceAt(r, c);
-      va = valAt(r - 1, c); vb = valAt(r, c);
-    } else {
-      a = faceAt(r, c - 1); b = faceAt(r, c);
-      va = valAt(r, c - 1); vb = valAt(r, c);
-    }
+    const fA = dual.fa[k], fB = dual.fb[k];
+    const va = fA === dual.EXT ? (checkBorder ? FACE_OUT : FACE_BLANK) : m.faces[fA];
+    const vb = fB === dual.EXT ? (checkBorder ? FACE_OUT : FACE_BLANK) : m.faces[fB];
     if (!va || !vb) continue;
     if ((ev === 1 && va === vb) || (ev === 2 && va !== vb)) {
-      addBad(a);
-      addBad(b);
+      if (fA !== dual.EXT) addBad(fA);
+      if (fB !== dual.EXT) addBad(fB);
     }
   }
   if (checkBorder) {
@@ -697,16 +661,12 @@ export function facesFromSolvedLoop(P, edges) {
       q.push(f);
     }
   };
-  for (let x = 0; x < P.numEdges; x++) {
-    if (P.edgeA[x] < 0) continue;
-    const cell = x >> 1;
-    const r = (cell / P.cols) | 0, c = cell % P.cols;
-    let fA, fB;
-    if ((x & 1) === 0) { fA = faceAt(r - 1, c); fB = faceAt(r, c); }
-    else { fA = faceAt(r, c - 1); fB = faceAt(r, c); }
-    const col = edges[x] === 1 ? FACE_IN : FACE_OUT;
-    if (fA < 0 && fB >= 0) seed(fB, col);
-    else if (fB < 0 && fA >= 0) seed(fA, col);
+  const dual = getDualEdges(P);
+  for (let k = 0; k < dual.n; k++) {
+    const fA = dual.fa[k], fB = dual.fb[k];
+    const col = edges[dual.ex[k]] === 1 ? FACE_IN : FACE_OUT;
+    if (fA === dual.EXT && fB !== dual.EXT) seed(fB, col);
+    else if (fB === dual.EXT && fA !== dual.EXT) seed(fA, col);
   }
   const stepNbr = (nr, nc, x, col) => {
     if (P.edgeA[x] < 0) return;

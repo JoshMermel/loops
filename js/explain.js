@@ -653,8 +653,21 @@ export function explainStep(P, step, st = null) {
       roles.path.push(info.a, info.b);
       nudgeRoles.focus.push(info.cell);
       nudgeRoles.path.push(info.a, info.b);
-      nudge = `Look at ${cellName(P, info.cell)} — check what happens if the loop passes through it between ${cellName(P, info.a)} and ${cellName(P, info.b)}.`;
-      text = `${cellName(P, info.cell)} has only two exits left, and both lead to the ends of one path (${cellName(P, info.a)} and ${cellName(P, info.b)}): using it would close the loop early, so cross out ${joinList(targets.segOff.map((x) => edgeName(P, x)))}.`;
+      const tgt = findCloseTarget(P, info);
+      if (tgt) {
+        if (tgt.cells) { roles.problem.push(...tgt.cells); nudgeRoles.clue.push(...tgt.cells); }
+        if (tgt.faces) {
+          faces = { anchored: true, in: [], out: [], clue: [], focus: [], problem: [] };
+          for (const f of tgt.faces.in || []) faces.in.push(f);
+          for (const f of tgt.faces.out || []) faces.out.push(f);
+          for (const f of tgt.faces.problem || []) faces.problem.push(f);
+        }
+        nudge = `Look at ${cellName(P, info.cell)} — check what happens to ${tgt.shortLabel || tgt.label} if the loop passes through it between ${cellName(P, info.a)} and ${cellName(P, info.b)}.`;
+        text = `${cellName(P, info.cell)} has only two exits left, and both lead to the ends of one path (${cellName(P, info.a)} and ${cellName(P, info.b)}): using it would close the loop early and leave ${tgt.label} unsatisfied, so cross out ${joinList(targets.segOff.map((x) => edgeName(P, x)))}.`;
+      } else {
+        nudge = `Look at ${cellName(P, info.cell)} — check what happens if the loop passes through it between ${cellName(P, info.a)} and ${cellName(P, info.b)}.`;
+        text = `${cellName(P, info.cell)} has only two exits left, and both lead to the ends of one path (${cellName(P, info.a)} and ${cellName(P, info.b)}): using it would close the loop early, so cross out ${joinList(targets.segOff.map((x) => edgeName(P, x)))}.`;
+      }
       break;
     }
     case 'threeWhites': {

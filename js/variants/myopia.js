@@ -12,6 +12,8 @@
 // CSV tokens: `r:c:A<dirs>` where `<dirs>` is a non-empty canonical subset of `U`, `R`, `D`, `L`
 // (e.g. `2:3:AUR`, `0:1:AD`).
 
+import { isClosedLoopMarks } from '../dual.js';
+
 const E_UNKNOWN = 0, E_ON = 1, E_OFF = 2;
 const DIR_CHAR = ['U', 'R', 'D', 'L'];
 const DIR_WORD = ['up', 'right', 'down', 'left'];
@@ -356,21 +358,7 @@ export function myopiaStates(P, marks) {
   }
 
   // Also check if player has drawn a closed loop (all active vertices have deg 0 or 2, >=1 loop edge)
-  let onEdges = 0;
-  let allDeg02 = true;
-  const { N, ed } = P;
-  for (let i = 0; i < N; i++) {
-    if (P.isVoid[i]) continue;
-    const base = i * 4;
-    let deg = 0;
-    for (let d = 0; d < 4; d++) {
-      const x = ed[base + d];
-      if (x >= 0 && me[x] === 1) deg++;
-    }
-    if (deg !== 0 && deg !== 2) { allDeg02 = false; break; }
-    onEdges += deg;
-  }
-  if (allDeg02 && onEdges > 0) {
+  if (isClosedLoopMarks(P, me)) {
     const INF = 10000;
     for (let k = 0; k < K; k++) {
       if (states[k] === 'bad') continue;
@@ -679,13 +667,15 @@ export function findMyopiaLocalDist(P, st) {
 }
 
 /** Hard rule (weight 29): 1-hop local forced-exit check eliminates impossible candidate distance(s), pinning a single distance or raising the minimum distance. */
-export function findMyopiaDistElim(P, st) {
+export function findMyopiaDistElim(P, st, opts) {
   if (!P.hasMyopia) return [];
   const e = st.e;
   ensureMyoLocalScratch(P.N, P.numEdges, P.myopia.length);
   const e2 = scrBranchE[0];
   e2.set(e);
   const touched = [];
+  const sc = opts && opts.stepCache;
+  const probeCache = sc ? (sc.myopiaProbe || (sc.myopiaProbe = new Map())) : null;
   const out = [];
   for (let mi = 0; mi < P.myopia.length; mi++) {
     const my = P.myopia[mi];
@@ -701,6 +691,7 @@ export function findMyopiaDistElim(P, st) {
       if (res.ok) surv.push(k);
       else elim.push({ k, why: res.why, cell: res.cell, peerFace: res.peerFace });
     }
+    if (probeCache) probeCache.set(mi, { surv, elim });
     if (!surv.length || !elim.length) continue;
     const newMin = surv[0], newMax = surv[surv.length - 1];
     const sets = collectMyopiaRaySets(my, e, newMin, newMax);
@@ -720,18 +711,28 @@ export function findMyopiaDistElim(P, st) {
 }
 
 /** Hard rule (weight 31): when 2-3 feasible distances survive 1-hop checks, any edge forced identically across all surviving distances must hold. */
-export function findMyopiaCommon(P, st) {
+export function findMyopiaCommon(P, st, opts) {
   if (!P.hasMyopia) return [];
   const e = st.e;
   ensureMyoLocalScratch(P.N, P.numEdges, P.myopia.length);
+  const probeCache = opts && opts.stepCache && opts.stepCache.myopiaProbe;
   const out = [];
 
   for (let mi = 0; mi < P.myopia.length; mi++) {
     const my = P.myopia[mi];
-    const cands = feasibleDistances(my, e);
-    if (cands.length < 2 || cands.length > 3) continue;
+    const cached = probeCache ? probeCache.get(mi) : null;
+    let cands;
+    let elim;
+    if (cached) {
+      if (cached.surv.length < 2) continue;
+      cands = cached.surv;
+      elim = cached.elim;
+    } else {
+      cands = feasibleDistances(my, e);
+      if (cands.length < 2 || cands.length > 3) continue;
+      elim = [];
+    }
     const surv = [];
-    const elim = [];
     for (let i = 0; i < cands.length; i++) {
       const k = cands[i];
       const slot = surv.length;
@@ -740,7 +741,7 @@ export function findMyopiaCommon(P, st) {
       const touched = [];
       const res = testMyopiaDistanceInto(P, e2, my, k, 1, touched);
       if (res.ok) surv.push({ k, e2, touched });
-      else elim.push({ k, why: res.why, cell: res.cell, peerFace: res.peerFace });
+      else if (!cached) elim.push({ k, why: res.why, cell: res.cell, peerFace: res.peerFace });
     }
     if (surv.length < 2) continue;
 

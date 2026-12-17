@@ -170,7 +170,7 @@ export function printRulesModel(puzzles) {
         else hasGivensOff = true;
       }
     }
-    if (p.voids?.length && !(p.inout?.length)) hasPlainVoids = true;
+    if (hasPlainVoidsOf(p)) hasPlainVoids = true;
   }
 
   const icon = (body) => `<svg class="print-rule-icon" viewBox="0 0 16 16" aria-hidden="true">${body}</svg>`;
@@ -194,7 +194,10 @@ export function printRulesModel(puzzles) {
     if (hasCorralIn) { sideParts.push('white = Inside'); figIds.push('help-corral-fig-in', 'help-corral-fig-bad'); }
     if (hasCorralOut) { sideParts.push('dark = Outside'); figIds.push('help-corral-fig-out'); }
     if (hasCorralGray) { sideParts.push('gray = either'); figIds.push('help-corral-fig-gray'); }
-    items.push({ id: 'corral', cardId: 'help-card-corral', figIds, icon: icon('<circle cx="8" cy="8" r="6" fill="#fff" stroke="#111" stroke-width="1.2"/><text x="8" y="8.4" font-size="8.5" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="central">5</text>'), text: `Corral (${sideParts.join(', ')}): visible same-side squares` });
+    const cardTitle = (hasCorralOut || hasCorralGray)
+      ? (hasCorralIn ? 'Corral (Inside & Outside)' : hasCorralOut && !hasCorralGray ? 'Outside Corral' : 'Corral (Gray)')
+      : 'Corral';
+    items.push({ id: 'corral', cardId: 'help-card-corral', cardTitle, figIds, icon: icon('<circle cx="8" cy="8" r="6" fill="#fff" stroke="#111" stroke-width="1.2"/><text x="8" y="8.4" font-size="8.5" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="central">5</text>'), text: `Corral (${sideParts.join(', ')}): visible same-side squares` });
   }
   if (hasInoutI || hasInoutO) {
     const ioTxt = hasInoutI && hasInoutO ? 'IN = Inside, OUT = Outside' : hasInoutI ? 'IN = Inside' : 'OUT = Outside';
@@ -207,7 +210,13 @@ export function printRulesModel(puzzles) {
     if (Array.isArray(item)) items.push(...item);
     else if (item) items.push(item);
   }
-  if (hasFull) items.push({ id: 'full', cardId: 'help-card-full', showGiven: hasGivensOn, showWall: hasGivensOff, icon: icon('<circle cx="8" cy="8" r="2.2" fill="#555"/>'), text: 'Loop must visit every dot' });
+  if (hasFull) {
+    const fullTitle = hasGivensOn && hasGivensOff ? 'Simple Loop (Given lines & walls)'
+      : hasGivensOn ? 'Simple Loop (Given lines)'
+        : hasGivensOff ? 'Simple Loop (Given walls)'
+          : 'Simple Loop';
+    items.push({ id: 'full', cardId: 'help-card-full', cardTitle: fullTitle, showGiven: hasGivensOn, showWall: hasGivensOff, icon: icon('<circle cx="8" cy="8" r="2.2" fill="#555"/>'), text: 'Loop must visit every dot' });
+  }
   if (hasGivensOn && !hasFull) items.push({ id: 'givenOn', icon: icon('<line x1="2" y1="8" x2="14" y2="8" stroke="#111" stroke-width="2.4" stroke-linecap="round"/>'), text: 'Pre-drawn loop edge' });
   if (hasGivensOff && !hasFull) items.push({ id: 'givenOff', icon: icon('<line x1="5" y1="5" x2="11" y2="11" stroke="#555" stroke-width="1.6"/><line x1="11" y1="5" x2="5" y2="11" stroke="#555" stroke-width="1.6"/>'), text: 'Forbidden edge' });
   if (hasPlainVoids) items.push({ id: 'void', cardId: 'help-card-voids', icon: icon('<rect x="2" y="2" width="12" height="12" fill="#e2e2e2" stroke="#777" stroke-width="1.2"/>'), text: 'Void (no edges)' });
@@ -248,7 +257,7 @@ function buildPrintRulesEl(puzzles, { fullPage = false } = {}) {
       continue;
     }
     const card = div('print-rule-card', cardsEl);
-    const title = srcCard.querySelector('.help-rule-title')?.textContent?.trim();
+    const title = it.cardTitle ?? srcCard.querySelector('.help-rule-title')?.textContent?.trim();
     if (title) div('print-rule-card-title', card, title);
     const diags = div('print-rule-card-diags', card);
     const srcFigs = it.figIds

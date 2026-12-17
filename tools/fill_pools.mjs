@@ -177,7 +177,12 @@ if (!isMainThread) {
   const numWorkers = Math.max(1, Math.min(os.cpus().length, Math.trunc(rawWorkers)));
   const onlyGroup = arg('only', 'all');
   const onlyPoolArg = arg('pool', '');
-  const maxBudgetSec = arg('max-budget', '') ? Number(arg('max-budget')) : null;
+  const rawMaxBudget = arg('max-budget', '');
+  const maxBudgetSec = rawMaxBudget ? Number(rawMaxBudget) : null;
+  if (maxBudgetSec !== null && (!Number.isFinite(maxBudgetSec) || maxBudgetSec <= 0)) {
+    console.error(`Invalid --max-budget value: ${rawMaxBudget}`);
+    process.exit(1);
+  }
   const skipExpertPlus = process.argv.includes('--skip-expert-plus');
   const libDir = path.resolve(repoRoot(import.meta.url), 'tools', 'library');
   fs.mkdirSync(libDir, { recursive: true });
@@ -195,7 +200,13 @@ if (!isMainThread) {
   }
   let selected = groups ? JOBS.filter((j) => groups.has(j.group)) : JOBS;
   if (onlyPoolArg) {
+    const knownPools = new Set(JOBS.map((j) => j.pool));
     const pools = new Set(onlyPoolArg.split(',').filter(Boolean));
+    const unknown = [...pools].filter((p) => !knownPools.has(p));
+    if (unknown.length) {
+      console.error(`Unknown --pool value(s): ${unknown.join(', ')}`);
+      process.exit(1);
+    }
     selected = selected.filter((j) => pools.has(j.pool));
   }
 
@@ -253,6 +264,7 @@ if (!isMainThread) {
 
     const effBudgetSec = maxBudgetSec != null ? Math.min(job.budgetSec || 300, maxBudgetSec) : (job.budgetSec || 300);
     const donePromises = [];
+    let doneAll = false;
     for (let i = 0; i < wCount; i++) {
       donePromises.push(new Promise((resolve, reject) => {
         const w = new Worker(new URL(import.meta.url), {
@@ -279,8 +291,10 @@ if (!isMainThread) {
 
           const bucketFilled = deficits[msg.bucket] === 0;
           if (totalNeed <= 0) {
+            doneAll = true;
             flush();
             broadcast({ stop: true });
+            for (const wk of workers) { try { wk.terminate(); } catch { /* ignore */ } }
           } else if (bucketFilled || added % 25 === 0) {
             broadcast({ deficits: { ...deficits } });
           }
@@ -291,7 +305,7 @@ if (!isMainThread) {
           }
         });
         w.on('error', reject);
-        w.on('exit', (code) => { if (code !== 0) reject(new Error(`worker exit ${code}`)); else resolve(); });
+        w.on('exit', (code) => { if (!doneAll && code !== 0) reject(new Error(`worker exit ${code}`)); else resolve(); });
       }));
     }
 
@@ -349,6 +363,7 @@ if (!isMainThread) {
     const baseSeed = 10000 + jobIdx * 1000 + totalHave * 7;
 
     const effBudgetSec = maxBudgetSec != null ? Math.min(job.budgetSec || 60, maxBudgetSec) : (job.budgetSec || 60);
+    const workers = [];
     const promises = [];
     for (let w = 0; w < wCount; w++) {
       promises.push(new Promise((resolve, reject) => {
@@ -360,6 +375,7 @@ if (!isMainThread) {
             budgetMs: effBudgetSec * 1000,
           },
         });
+        workers.push(worker);
         let settled = false;
         worker.on('message', (msg) => { settled = true; resolve(msg); });
         worker.on('error', (err) => { settled = true; reject(err); });
@@ -369,7 +385,13 @@ if (!isMainThread) {
       }));
     }
 
-    const chunks = await Promise.all(promises);
+    let chunks;
+    try {
+      chunks = await Promise.all(promises);
+    } catch (err) {
+      for (const wk of workers) { try { wk.terminate(); } catch { /* ignore */ } }
+      throw err;
+    }
     let added = 0;
     const rows = [];
     for (const list of chunks) {

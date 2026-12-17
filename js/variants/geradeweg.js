@@ -218,7 +218,7 @@ export function geradeContradiction(P, st) {
 export function geradeStates(P, marks) {
   if (!P.hasGeradeweg) return [];
   const e = marks.edges;
-  const autoX = marks.autoX;
+  const autoX = marks.autoE;
   const fakeSt = { e, cell: null };
   const { ed, nb } = P;
   return P.geradeweg.map((g) => {
@@ -518,14 +518,27 @@ export function findGeradeNoRoom(P, st) {
   return out;
 }
 
-function findGeradeByKind(P, st, kind) {
-  if (!P.hasGeradeweg) return [];
-  const out = [];
+function scanGeradeAll(P, st, opts) {
+  const sc = opts && opts.stepCache;
+  if (sc && sc.geradeScan) return sc.geradeScan;
+  const rows = [];
   for (let k = 0; k < P.geradeweg.length; k++) {
     const g = P.geradeweg[k];
-    const { count, hasH, hasV, hasC, sets } = intersectTwoArmClue(P, st, g);
-    if (count === 0 || !sets.length) continue;
-    const mv = classifyTwoArmMoves(P, st, g, sets);
+    const res = intersectTwoArmClue(P, st, g);
+    if (res.count === 0 || !res.sets.length) continue;
+    const mv = classifyTwoArmMoves(P, st, g, res.sets);
+    rows.push({ k, g, ...res, mv });
+  }
+  if (sc) sc.geradeScan = rows;
+  return rows;
+}
+
+function findGeradeByKind(P, st, kind, opts) {
+  if (!P.hasGeradeweg) return [];
+  const rows = scanGeradeAll(P, st, opts);
+  const out = [];
+  for (let i = 0; i < rows.length; i++) {
+    const { k, g, count, hasH, hasV, hasC, sets, mv } = rows[i];
     if (kind === 'mustStraight') {
       if (!hasC && (hasH || hasV)) {
         out.push({ sets, info: { gwIdx: k, cell: g.cell, n: g.n, axis: hasV ? 'v' : 'h', fromOneArm: mv.cntOn === 1, count } });
@@ -546,16 +559,16 @@ function findGeradeByKind(P, st, kind) {
 }
 
 /** Medium (weight 9): turning 90° cannot fit length n on both arms, so the loop must go straight. */
-export function findGeradeMustStraight(P, st) { return findGeradeByKind(P, st, 'mustStraight'); }
+export function findGeradeMustStraight(P, st, opts) { return findGeradeByKind(P, st, 'mustStraight', opts); }
 
 /** Medium (weight 10): neither straight axis can fit exact length n, so the loop must turn 90°. */
-export function findGeradeMustTurn(P, st) { return findGeradeByKind(P, st, 'mustTurn'); }
+export function findGeradeMustTurn(P, st, opts) { return findGeradeByKind(P, st, 'mustTurn', opts); }
 
 /** Medium (weight 12): both surviving straight and corner layouts require the same exit. */
-export function findGeradeSharedExit(P, st) { return findGeradeByKind(P, st, 'sharedExit'); }
+export function findGeradeSharedExit(P, st, opts) { return findGeradeByKind(P, st, 'sharedExit', opts); }
 
 /** Medium (weight 14): fallback when all remaining valid layouts of clue `g` agree on a forced segment or X. */
-export function findGeradePlacements(P, st) { return findGeradeByKind(P, st, 'fallback'); }
+export function findGeradePlacements(P, st, opts) { return findGeradeByKind(P, st, 'fallback', opts); }
 
 /** Easy Geradeweg step helper for `js/imagine.js` lookahead chains. */
 export function findEasyGeradeStep(P, st, tryEmit) {
@@ -584,13 +597,14 @@ export function findEasyGeradeStep(P, st, tryEmit) {
 
 /** Medium Geradeweg step helper for `js/imagine.js` lookahead chains. */
 export function findMediumGeradeStep(P, st, tryEmit) {
+  const opts = { fast: true, stepCache: Object.create(null) };
   for (const [id, fn] of [
     ['geradeMustStraight', findGeradeMustStraight],
     ['geradeMustTurn', findGeradeMustTurn],
     ['geradeSharedExit', findGeradeSharedExit],
     ['geradePlacements', findGeradePlacements],
   ]) {
-    for (const h of fn(P, st)) {
+    for (const h of fn(P, st, opts)) {
       const step = tryEmit(id, h.sets, h.info);
       if (step) return step;
     }
@@ -903,7 +917,7 @@ export const geradewegVariant = {
     return true;
   },
   auditLabel: 'Geradeweg circles',
-  auditSeed: 67891,
+  auditSeed: 67897,
   auditRaw(raw, { allVoids, seenCircles }) {
     const seenG = new Set();
     const maxLen = Math.max(raw.rows, raw.cols) - 1;

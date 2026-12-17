@@ -277,7 +277,7 @@ export function shingokiContradiction(P, st) {
 export function shingokiStates(P, marks) {
   if (!P.hasShingoki) return [];
   const e = marks.edges;
-  const autoX = marks.autoX;
+  const autoX = marks.autoE;
   let shColor = null;
   if (P.hasGrayShingoki && marks.shGrays) {
     shColor = new Uint8Array(P.N);
@@ -779,87 +779,124 @@ export function findShingokiGraySpan(P, st) {
   return out;
 }
 
-function findShingokiByKind(P, st, kind) {
-  if (!P.hasShingoki) return [];
-  const out = [];
+function scanShingokiAll(P, st, opts) {
+  const sc = opts && opts.stepCache;
+  if (sc && sc.shingokiScan) return sc.shingokiScan;
+  const rows = [];
   for (let k = 0; k < P.shingoki.length; k++) {
     const sh = P.shingoki[k];
     const t = effShType(st, sh);
     const pls = placementsFor(st, sh);
-    const { count, hasH, hasV, hasC, sets } = intersectTwoArmClue(P, st, sh, pls);
-    if (count === 0) continue;
+    const res = intersectTwoArmClue(P, st, sh, pls);
+    if (res.count === 0) continue;
+    let emit = null, mv = null;
+    if (res.sets.length) {
+      emit = preferRayCaps(sh, res.sets);
+      mv = classifyTwoArmMoves(P, st, sh, emit);
+    }
+    rows.push({ k, sh, t, pls, ...res, emit, mv });
+  }
+  if (sc) sc.shingokiScan = rows;
+  return rows;
+}
+
+function findShingokiByKind(P, st, kind, opts) {
+  if (!P.hasShingoki) return [];
+  const fast = Boolean(opts && opts.fast);
+  const rows = scanShingokiAll(P, st, opts);
+  const out = [];
+  for (let i = 0; i < rows.length; i++) {
+    const { k, sh, t, pls, count, hasH, hasV, hasC, emit, mv } = rows[i];
     if (kind === 'grayMustTurn') {
       if (t === 'G' && !hasH && !hasV && hasC) {
-        const b = summarizeTwoArmBounds(P, st, sh, pls);
-        const maxH = (b.dirReach[1] >= 1 && b.dirReach[3] >= 1) ? (b.dirReach[1] + b.dirReach[3]) : 0;
-        const maxV = (b.dirReach[0] >= 1 && b.dirReach[2] >= 1) ? (b.dirReach[0] + b.dirReach[2]) : 0;
+        let maxH = 0, maxV = 0;
+        if (!fast) {
+          const b = summarizeTwoArmBounds(P, st, sh, pls);
+          maxH = (b.dirReach[1] >= 1 && b.dirReach[3] >= 1) ? (b.dirReach[1] + b.dirReach[3]) : 0;
+          maxV = (b.dirReach[0] >= 1 && b.dirReach[2] >= 1) ? (b.dirReach[0] + b.dirReach[2]) : 0;
+        }
         out.push({ sets: [['sg', sh.cell, BLACK]], info: { shIdx: k, cell: sh.cell, t, n: sh.n, maxH, maxV, count } });
       }
       continue;
     }
     if (kind === 'grayMustStraight') {
       if (t === 'G' && !hasC && (hasH || hasV)) {
-        const b = summarizeTwoArmBounds(P, st, sh, pls);
-        const maxV1 = Math.max(b.dirReach[0], b.dirReach[2]);
-        const maxH1 = Math.max(b.dirReach[1], b.dirReach[3]);
-        const bestTurn = (maxV1 >= 1 && maxH1 >= 1) ? (maxV1 + maxH1) : 0;
+        let maxV1 = 0, maxH1 = 0, bestTurn = 0;
+        if (!fast) {
+          const b = summarizeTwoArmBounds(P, st, sh, pls);
+          maxV1 = Math.max(b.dirReach[0], b.dirReach[2]);
+          maxH1 = Math.max(b.dirReach[1], b.dirReach[3]);
+          bestTurn = (maxV1 >= 1 && maxH1 >= 1) ? (maxV1 + maxH1) : 0;
+        }
         const axis = hasV && !hasH ? 'v' : hasH && !hasV ? 'h' : 'either';
         out.push({ sets: [['sg', sh.cell, WHITE]], info: { shIdx: k, cell: sh.cell, t, n: sh.n, axis, bestTurn, maxV1, maxH1, count } });
       }
       continue;
     }
-    if (!sets.length) continue;
-    const emit = preferRayCaps(sh, sets);
-    const mv = classifyTwoArmMoves(P, st, sh, emit);
+    if (!emit) continue;
     if (kind === 'whiteAxisFit') {
       if (t === 'W' && mv.cntOn === 0 && ((hasH && !hasV) || (!hasH && hasV))) {
-        const b = summarizeTwoArmBounds(P, st, sh, pls);
-        const badReach = hasV ? (b.dirReach[1] + b.dirReach[3]) : (b.dirReach[0] + b.dirReach[2]);
+        let badReach = 0;
+        if (!fast) {
+          const b = summarizeTwoArmBounds(P, st, sh, pls);
+          badReach = hasV ? (b.dirReach[1] + b.dirReach[3]) : (b.dirReach[0] + b.dirReach[2]);
+        }
         out.push({ sets: emit, info: { shIdx: k, cell: sh.cell, t, n: sh.n, axis: hasV ? 'v' : 'h', badReach, count } });
       }
     } else if (kind === 'blackExitBlock') {
       if (t === 'B' && mv.incOffDirs.length > 0) {
-        const b = summarizeTwoArmBounds(P, st, sh, pls);
-        const d0 = mv.incOffDirs[0];
-        const [p0, p1] = PERP_DIRS[d0];
-        const perpMax = Math.max(b.dirReach[p0], b.dirReach[p1]);
-        out.push({ sets: emit, info: { shIdx: k, cell: sh.cell, t, n: sh.n, blockedDirs: mv.incOffDirs, dirMax: b.dirReach[d0], perpMax, count } });
+        let dirMax = 0, perpMax = 0;
+        if (!fast) {
+          const b = summarizeTwoArmBounds(P, st, sh, pls);
+          const d0 = mv.incOffDirs[0];
+          const [p0, p1] = PERP_DIRS[d0];
+          dirMax = b.dirReach[d0];
+          perpMax = Math.max(b.dirReach[p0], b.dirReach[p1]);
+        }
+        out.push({ sets: emit, info: { shIdx: k, cell: sh.cell, t, n: sh.n, blockedDirs: mv.incOffDirs, dirMax, perpMax, count } });
       }
     } else if (kind === 'grayExitBlock') {
       if (t === 'G' && mv.incOffDirs.length > 0) {
-        const b = summarizeTwoArmBounds(P, st, sh, pls);
-        const d0 = mv.incOffDirs[0];
-        let otherMax = 0;
-        for (let d = 0; d < 4; d++) if (d !== d0 && b.dirReach[d] > otherMax) otherMax = b.dirReach[d];
-        out.push({ sets: emit, info: { shIdx: k, cell: sh.cell, t, n: sh.n, blockedDirs: mv.incOffDirs, dirMax: b.dirReach[d0], otherMax, count } });
+        let dirMax = 0, otherMax = 0;
+        if (!fast) {
+          const b = summarizeTwoArmBounds(P, st, sh, pls);
+          const d0 = mv.incOffDirs[0];
+          dirMax = b.dirReach[d0];
+          for (let d = 0; d < 4; d++) if (d !== d0 && b.dirReach[d] > otherMax) otherMax = b.dirReach[d];
+        }
+        out.push({ sets: emit, info: { shIdx: k, cell: sh.cell, t, n: sh.n, blockedDirs: mv.incOffDirs, dirMax, otherMax, count } });
       }
     } else if (kind === 'overshootCap') {
       if (mv.incOnDirs.length === 0 && mv.incOffDirs.length === 0 && mv.rayOffDirs.length > 0 && mv.rayOnDirs.length === 0) {
-        const b = summarizeTwoArmBounds(P, st, sh, pls);
         const d0 = mv.rayOffDirs[0];
-        out.push({ sets: emit, info: { shIdx: k, cell: sh.cell, t, n: sh.n, dirs: mv.rayOffDirs, armMax: b.maxLen[d0], count } });
+        const armMax = fast ? 0 : summarizeTwoArmBounds(P, st, sh, pls).maxLen[d0];
+        out.push({ sets: emit, info: { shIdx: k, cell: sh.cell, t, n: sh.n, dirs: mv.rayOffDirs, armMax, count } });
       }
     } else if (kind === 'blackReach') {
       if (t === 'B' && mv.incOffDirs.length === 0 && (mv.rayOnDirs.length > 0 || mv.hasMidStraight)) {
-        const b = summarizeTwoArmBounds(P, st, sh, pls);
         const d0 = mv.rayOnDirs.length ? mv.rayOnDirs[0] : -1;
-        const armMin = d0 >= 0 ? b.minLen[d0] : 0;
-        const otherMax = d0 >= 0 ? Math.max(b.maxLen[PERP_DIRS[d0][0]], b.maxLen[PERP_DIRS[d0][1]]) : 0;
+        let armMin = 0, otherMax = 0;
+        if (!fast) {
+          const b = summarizeTwoArmBounds(P, st, sh, pls);
+          armMin = d0 >= 0 ? b.minLen[d0] : 0;
+          otherMax = d0 >= 0 ? Math.max(b.maxLen[PERP_DIRS[d0][0]], b.maxLen[PERP_DIRS[d0][1]]) : 0;
+        }
         out.push({ sets: emit, info: { shIdx: k, cell: sh.cell, t, n: sh.n, dirs: mv.rayOnDirs, armMin, otherMax, count } });
       }
     } else if (kind === 'grayReach') {
       if (t === 'G' && mv.incOffDirs.length === 0 && (mv.rayOnDirs.length > 0 || mv.incOnDirs.length > 0 || mv.hasMidStraight)) {
-        const b = summarizeTwoArmBounds(P, st, sh, pls);
         const d0 = mv.rayOnDirs.length ? mv.rayOnDirs[0] : (mv.incOnDirs.length ? mv.incOnDirs[0] : -1);
-        const armMin = d0 >= 0 ? b.minLen[d0] : 0;
-        let otherMax = 0;
-        for (let d = 0; d < 4; d++) if (d !== d0 && b.maxLen[d] > otherMax) otherMax = b.maxLen[d];
-        let withoutDirMax = 0;
-        if (d0 >= 0 && mv.incOnDirs.length > 0) {
-          const rem = [];
-          for (let d = 0; d < 4; d++) if (d !== d0) rem.push(b.dirReach[d]);
-          rem.sort((a, c) => c - a);
-          withoutDirMax = (rem[0] >= 1 && rem[1] >= 1) ? (rem[0] + rem[1]) : 0;
+        let armMin = 0, otherMax = 0, withoutDirMax = 0;
+        if (!fast) {
+          const b = summarizeTwoArmBounds(P, st, sh, pls);
+          armMin = d0 >= 0 ? b.minLen[d0] : 0;
+          for (let d = 0; d < 4; d++) if (d !== d0 && b.maxLen[d] > otherMax) otherMax = b.maxLen[d];
+          if (d0 >= 0 && mv.incOnDirs.length > 0) {
+            const rem = [];
+            for (let d = 0; d < 4; d++) if (d !== d0) rem.push(b.dirReach[d]);
+            rem.sort((a, c) => c - a);
+            withoutDirMax = (rem[0] >= 1 && rem[1] >= 1) ? (rem[0] + rem[1]) : 0;
+          }
         }
         out.push({
           sets: emit,
@@ -877,31 +914,31 @@ function findShingokiByKind(P, st, kind) {
 }
 
 /** Medium (weight 8): a white Shingoki circle cannot fit length n on one axis, forcing the other straight axis. */
-export function findShingokiWhiteAxisFit(P, st) { return findShingokiByKind(P, st, 'whiteAxisFit'); }
+export function findShingokiWhiteAxisFit(P, st, opts) { return findShingokiByKind(P, st, 'whiteAxisFit', opts); }
 
 /** Medium (weight 9): a gray Shingoki diamond cannot fit length n straight on either axis, forcing a 90° turn. */
-export function findShingokiGrayMustTurn(P, st) { return findShingokiByKind(P, st, 'grayMustTurn'); }
+export function findShingokiGrayMustTurn(P, st, opts) { return findShingokiByKind(P, st, 'grayMustTurn', opts); }
 
 /** Medium (weight 9): a gray Shingoki diamond cannot reach sum n by turning 90°, forcing a straight run. */
-export function findShingokiGrayMustStraight(P, st) { return findShingokiByKind(P, st, 'grayMustStraight'); }
+export function findShingokiGrayMustStraight(P, st, opts) { return findShingokiByKind(P, st, 'grayMustStraight', opts); }
 
 /** Medium (weight 10): leaving a black Shingoki circle in a direction cannot pair with any perpendicular arm to sum to n. */
-export function findShingokiBlackExitBlock(P, st) { return findShingokiByKind(P, st, 'blackExitBlock'); }
+export function findShingokiBlackExitBlock(P, st, opts) { return findShingokiByKind(P, st, 'blackExitBlock', opts); }
 
 /** Medium (weight 10): leaving a gray Shingoki diamond in a direction cannot pair with any other arm to sum to n. */
-export function findShingokiGrayExitBlock(P, st) { return findShingokiByKind(P, st, 'grayExitBlock'); }
+export function findShingokiGrayExitBlock(P, st, opts) { return findShingokiByKind(P, st, 'grayExitBlock', opts); }
 
 /** Medium (weight 11): extending an arm would overshoot n or leave no valid 90° turn at its end. */
-export function findShingokiOvershootCap(P, st) { return findShingokiByKind(P, st, 'overshootCap'); }
+export function findShingokiOvershootCap(P, st, opts) { return findShingokiByKind(P, st, 'overshootCap', opts); }
 
 /** Medium (weight 12): bounded perpendicular reach on a black Shingoki circle forces extending the active arm. */
-export function findShingokiBlackReach(P, st) { return findShingokiByKind(P, st, 'blackReach'); }
+export function findShingokiBlackReach(P, st, opts) { return findShingokiByKind(P, st, 'blackReach', opts); }
 
 /** Medium (weight 12): bounded reach on a gray Shingoki diamond forces a required exit or arm extension. */
-export function findShingokiGrayReach(P, st) { return findShingokiByKind(P, st, 'grayReach'); }
+export function findShingokiGrayReach(P, st, opts) { return findShingokiByKind(P, st, 'grayReach', opts); }
 
 /** Medium (weight 14): fallback when all remaining valid layouts of one Shingoki circle agree on a forced edge. */
-export function findShingokiPlacements(P, st) { return findShingokiByKind(P, st, 'fallback'); }
+export function findShingokiPlacements(P, st, opts) { return findShingokiByKind(P, st, 'fallback', opts); }
 
 /** Easy Shingoki step helper for `js/imagine.js` lookahead chains. */
 export function findEasyShingokiStep(P, st, tryEmit) {
@@ -930,6 +967,7 @@ export function findEasyShingokiStep(P, st, tryEmit) {
 
 /** Medium Shingoki step helper for `js/imagine.js` lookahead chains. */
 export function findMediumShingokiStep(P, st, tryEmit) {
+  const opts = { fast: true, stepCache: Object.create(null) };
   for (const [id, fn] of [
     ['shingokiWhiteAxisFit', findShingokiWhiteAxisFit],
     ['shingokiGrayMustTurn', findShingokiGrayMustTurn],
@@ -941,7 +979,7 @@ export function findMediumShingokiStep(P, st, tryEmit) {
     ['shingokiGrayReach', findShingokiGrayReach],
     ['shingokiPlacements', findShingokiPlacements],
   ]) {
-    for (const h of fn(P, st)) {
+    for (const h of fn(P, st, opts)) {
       const step = tryEmit(id, h.sets, h.info);
       if (step) return step;
     }

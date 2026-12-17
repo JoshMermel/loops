@@ -112,8 +112,19 @@ export function compileBalance(compiled, raw) {
   const maxSteps = Math.max(compiled.rows, compiled.cols);
   for (let i = 0; i < rawList.length; i++) {
     const b = rawList[i];
+    if (b.r < 0 || b.r >= compiled.rows || b.c < 0 || b.c >= cols) {
+      throw new Error(`Balance Loop clue out of bounds at (${b.r},${b.c})`);
+    }
+    if (b.t !== 'W' && b.t !== 'B') {
+      throw new Error(`Invalid Balance Loop type "${b.t}" at (${b.r},${b.c})`);
+    }
+    const nVal = b.n || 0;
+    if (!Number.isInteger(nVal) || nVal < 0 || nVal === 1) {
+      throw new Error(`Invalid Balance Loop number ${b.n} at (${b.r},${b.c})`);
+    }
     const cell = b.r * cols + b.c;
-    if (isVoid[cell]) continue;
+    if (isVoid[cell]) throw new Error(`Balance Loop clue on void cell (${b.r},${b.c})`);
+    if (balanceAtCell[cell] >= 0) throw new Error(`Duplicate Balance Loop clue at (${b.r},${b.c})`);
     const { rayE, rayV } = buildVertexRays(compiled, cell, maxSteps);
     const idx = balance.length;
     balanceAtCell[cell] = idx;
@@ -121,7 +132,7 @@ export function compileBalance(compiled, raw) {
       r: b.r,
       c: b.c,
       t: b.t,
-      n: b.n || 0,
+      n: nVal,
       cell,
       rayE,
       rayV,
@@ -706,20 +717,34 @@ export function findBalanceBlackSpan(P, st) {
   return out;
 }
 
-function findBalanceByKind(P, st, kind) {
-  if (!P.hasBalance) return [];
-  const out = [];
+function scanBalanceAll(P, st, opts) {
+  const sc = opts && opts.stepCache;
+  if (sc && sc.balanceScan) return sc.balanceScan;
+  const rows = [];
   for (let k = 0; k < P.balance.length; k++) {
     const bl = P.balance[k];
-    const { count, hasH, hasV, hasC, sets } = intersectTwoArmClue(P, st, bl);
-    if (count === 0 || !sets.length) continue;
-    const emit = preferRayCaps(bl, sets);
+    const res = intersectTwoArmClue(P, st, bl);
+    if (res.count === 0 || !res.sets.length) continue;
+    const emit = preferRayCaps(bl, res.sets);
     const mv = classifyTwoArmMoves(P, st, bl, emit);
+    rows.push({ k, bl, ...res, emit, mv });
+  }
+  if (sc) sc.balanceScan = rows;
+  return rows;
+}
+
+function findBalanceByKind(P, st, kind, opts) {
+  if (!P.hasBalance) return [];
+  const fast = Boolean(opts && opts.fast);
+  const rows = scanBalanceAll(P, st, opts);
+  const out = [];
+  for (let i = 0; i < rows.length; i++) {
+    const { k, bl, count, hasH, hasV, hasC, emit, mv } = rows[i];
     if (kind === 'noPartner') {
       if (mv.incOffDirs.length > 0 && mv.incOnDirs.length === 0) {
-        const b = summarizeTwoArmBounds(P, st, bl);
         const d0 = mv.incOffDirs[0];
-        out.push({ sets: emit, info: { blIdx: k, cell: bl.cell, t: bl.t, n: bl.n, blockedDirs: mv.incOffDirs, dirMax: b.dirReach[d0], count } });
+        const dirMax = fast ? 0 : summarizeTwoArmBounds(P, st, bl).dirReach[d0];
+        out.push({ sets: emit, info: { blIdx: k, cell: bl.cell, t: bl.t, n: bl.n, blockedDirs: mv.incOffDirs, dirMax, count } });
       }
     } else if (kind === 'mustTurn') {
       if (hasC && !hasH && !hasV && mv.incOnDirs.length > 0) {
@@ -727,9 +752,9 @@ function findBalanceByKind(P, st, kind) {
       }
     } else if (kind === 'armCap') {
       if (mv.incOnDirs.length === 0 && mv.incOffDirs.length === 0 && mv.rayOffDirs.length > 0 && mv.rayOnDirs.length === 0) {
-        const b = summarizeTwoArmBounds(P, st, bl);
         const d0 = mv.rayOffDirs[0];
-        out.push({ sets: emit, info: { blIdx: k, cell: bl.cell, t: bl.t, n: bl.n, dirs: mv.rayOffDirs, armMax: b.maxLen[d0], count } });
+        const armMax = fast ? 0 : summarizeTwoArmBounds(P, st, bl).maxLen[d0];
+        out.push({ sets: emit, info: { blIdx: k, cell: bl.cell, t: bl.t, n: bl.n, dirs: mv.rayOffDirs, armMax, count } });
       }
     } else if (kind === 'sharedExit') {
       if (mv.incOnDirs.length > 0 && !(hasC && !hasH && !hasV)) {
@@ -737,12 +762,14 @@ function findBalanceByKind(P, st, kind) {
       }
     } else if (kind === 'minSpan') {
       if (mv.incOnDirs.length === 0 && mv.incOffDirs.length === 0 && (mv.rayOnDirs.length > 0 || mv.hasMidStraight)) {
-        const b = summarizeTwoArmBounds(P, st, bl);
         const d0 = mv.rayOnDirs.length ? mv.rayOnDirs[0] : -1;
-        const armMin = d0 >= 0 ? b.minLen[d0] : 0;
-        let otherMax = 0;
-        if (d0 >= 0) {
-          for (let d = 0; d < 4; d++) if (d !== d0 && b.maxLen[d] > otherMax) otherMax = b.maxLen[d];
+        let armMin = 0, otherMax = 0;
+        if (!fast) {
+          const b = summarizeTwoArmBounds(P, st, bl);
+          armMin = d0 >= 0 ? b.minLen[d0] : 0;
+          if (d0 >= 0) {
+            for (let d = 0; d < 4; d++) if (d !== d0 && b.maxLen[d] > otherMax) otherMax = b.maxLen[d];
+          }
         }
         out.push({ sets: emit, info: { blIdx: k, cell: bl.cell, t: bl.t, n: bl.n, dirs: mv.rayOnDirs, armMin, otherMax, count } });
       }
@@ -754,22 +781,22 @@ function findBalanceByKind(P, st, kind) {
 }
 
 /** Medium (weight 9): leaving a Balance Loop circle in a direction has no valid matching partner arm. */
-export function findBalanceNoPartner(P, st) { return findBalanceByKind(P, st, 'noPartner'); }
+export function findBalanceNoPartner(P, st, opts) { return findBalanceByKind(P, st, 'noPartner', opts); }
 
 /** Medium (weight 10): neither straight axis satisfies equal/unequal arms, forcing a 90° turn. */
-export function findBalanceMustTurn(P, st) { return findBalanceByKind(P, st, 'mustTurn'); }
+export function findBalanceMustTurn(P, st, opts) { return findBalanceByKind(P, st, 'mustTurn', opts); }
 
 /** Medium (weight 11): extending an arm further exceeds every valid partner arm or sum n. */
-export function findBalanceArmCap(P, st) { return findBalanceByKind(P, st, 'armCap'); }
+export function findBalanceArmCap(P, st, opts) { return findBalanceByKind(P, st, 'armCap', opts); }
 
 /** Medium (weight 12): every surviving arm layout (straight or corner) requires the same exit. */
-export function findBalanceSharedExit(P, st) { return findBalanceByKind(P, st, 'sharedExit'); }
+export function findBalanceSharedExit(P, st, opts) { return findBalanceByKind(P, st, 'sharedExit', opts); }
 
 /** Medium (weight 13): partner arm bounds force a minimum extension along the active arm. */
-export function findBalanceMinSpan(P, st) { return findBalanceByKind(P, st, 'minSpan'); }
+export function findBalanceMinSpan(P, st, opts) { return findBalanceByKind(P, st, 'minSpan', opts); }
 
 /** Medium (weight 14): fallback when all remaining valid layouts of one Balance Loop circle agree on a forced edge. */
-export function findBalancePlacements(P, st) { return findBalanceByKind(P, st, 'fallback'); }
+export function findBalancePlacements(P, st, opts) { return findBalanceByKind(P, st, 'fallback', opts); }
 
 /** Easy Balance Loop step helper for `js/imagine.js` lookahead chains. */
 export function findEasyBalanceStep(P, st, tryEmit) {
@@ -794,6 +821,7 @@ export function findEasyBalanceStep(P, st, tryEmit) {
 
 /** Medium Balance Loop step helper for `js/imagine.js` lookahead chains. */
 export function findMediumBalanceStep(P, st, tryEmit) {
+  const opts = { fast: true, stepCache: Object.create(null) };
   for (const [id, fn] of [
     ['balanceNoPartner', findBalanceNoPartner],
     ['balanceMustTurn', findBalanceMustTurn],
@@ -802,7 +830,7 @@ export function findMediumBalanceStep(P, st, tryEmit) {
     ['balanceMinSpan', findBalanceMinSpan],
     ['balancePlacements', findBalancePlacements],
   ]) {
-    for (const h of fn(P, st)) {
+    for (const h of fn(P, st, opts)) {
       const step = tryEmit(id, h.sets, h.info);
       if (step) return step;
     }

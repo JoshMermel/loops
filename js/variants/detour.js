@@ -10,6 +10,7 @@
 import {
   regionOutlinePath, isRegionClueEdge, symmetryRegionClues, preservesRegionClueSymmetry,
 } from './_regions.js';
+import { formatChainEdgeSets } from './_segment_rays.js';
 
 const E_UNKNOWN = 0, E_ON = 1, E_OFF = 2;
 
@@ -902,9 +903,7 @@ export function explainDetourStep(P, { rule, info, targets }, { cellName, edgeNa
 export function describeDetourChainStep(P, s, { cellName, edgeName, joinList }) {
   const { rule, info, sets } = s;
   if (!rule.startsWith('detour')) return null;
-  const on = sets.filter((x) => x[2] === E_ON).map((x) => edgeName(P, x[1]));
-  const off = sets.filter((x) => x[2] === E_OFF).map((x) => edgeName(P, x[1]));
-  const act = [on.length ? `draws ${joinList(on)}` : '', off.length ? `blocks ${joinList(off)}` : ''].filter(Boolean).join(' and ');
+  const act = formatChainEdgeSets(P, sets, edgeName, joinList);
   if (rule === 'detourStraight') return `the Detour ${info.n} region forces ${cellName(P, info.cell)} straight (${act})`;
   if (rule === 'detourAllTurn') return `the Detour ${info.n} region forces ${cellName(P, info.cell)} to turn (${act})`;
   if (rule === 'detourEdgeCount') return `the Detour ${info.n} turn count ${act}`;

@@ -202,25 +202,25 @@ export function wireBuilderUI({
         if (runErr) {
           lastError = runErr.message || 'Generation failed.';
           if (wasQuick) modal.open();
-          render();
+          else render();
           return;
         }
         if (res.error) {
           lastError = res.error;
           if (wasQuick) modal.open();
-          render();
+          else render();
           return;
         }
         if (res.csv && res.exact) {
-          modal.close();
+          if (modal.isOpen?.()) modal.close();
           onPuzzleReady(res, recipe);
-          render();
+          if (modal.isOpen?.()) render();
           return;
         }
         // Timed out without exact target tier
         fallbackResult = res;
         if (wasQuick) modal.open();
-        render();
+        else render();
       },
     });
   }
@@ -233,6 +233,16 @@ export function wireBuilderUI({
   }
 
   function render() {
+    const prevScroll = bodyEl.scrollTop;
+    const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+    const focusSel = (activeEl && bodyEl.contains(activeEl)) ? {
+      tag: activeEl.tagName,
+      type: activeEl.type || '',
+      aria: activeEl.getAttribute('aria-label') || '',
+      text: activeEl.tagName === 'BUTTON' ? activeEl.textContent : '',
+      rowLabel: activeEl.closest?.('.bld-row')?.querySelector('.bld-label')?.textContent || '',
+    } : null;
+
     const norm = normalizeRecipe(recipe);
     const caps = sizeCapsFor(norm.rows, norm.cols);
     const active = activeElementsOf(norm);
@@ -668,6 +678,18 @@ export function wireBuilderUI({
     }
     footerEl.append(actions);
     if (searching) updateProgressText();
+    bodyEl.scrollTop = prevScroll;
+    if (focusSel) {
+      for (const cand of bodyEl.querySelectorAll(focusSel.tag.toLowerCase())) {
+        if ((cand.type || '') !== focusSel.type) continue;
+        if (focusSel.aria && cand.getAttribute('aria-label') !== focusSel.aria) continue;
+        if (focusSel.text && cand.textContent !== focusSel.text) continue;
+        const rl = cand.closest?.('.bld-row')?.querySelector('.bld-label')?.textContent || '';
+        if (focusSel.rowLabel && rl !== focusSel.rowLabel) continue;
+        if (!cand.disabled) cand.focus({ preventScroll: true });
+        break;
+      }
+    }
   }
 
   render();
@@ -680,7 +702,6 @@ export function wireBuilderUI({
     open: () => {
       fallbackResult = null;
       lastError = null;
-      render();
       modal.open();
     },
   };

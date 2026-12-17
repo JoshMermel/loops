@@ -1,6 +1,6 @@
 // Myopia (Arrows) & Myopia-hybrid puzzle generator (pure Node-side solution-first generator).
 import { compile, solve, E_ON } from '../logic.js';
-import { rate, solvedByRules, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
+import { rate, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
 import {
   shuffle, randomLoop, randomSymmetricLoop, randomShapedLoop, swissCheeseVoids,
   allowedClues, allowedSlither, allowedMidloop, faceOrbitKeys,
@@ -116,8 +116,6 @@ export function generateMyopiaPuzzle({
   const minCastle = isCastle ? (N >= 64 ? 4 : 3) : 0;
   const minCorral = isCorral ? (F >= 49 ? 4 : 3) : 0;
 
-  const kDR = [-1, 0, 1, 0], kDC = [0, 1, 0, -1], dirList = ['U', 'R', 'D', 'L'];
-  const isBorderCell = (r, c) => r === 0 || r === rows - 1 || c === 0 || c === cols - 1;
   const baseEmpty = isFull ? compile({ name: 'emyf', rows, cols, clues: [], fullBoard: true }) : null;
   let activeVoids = [];
   // Gently boost interior 4-arrow (mask === 15) clues on ~38% of pure Myopia puzzles for middle-of-board texture

@@ -24,7 +24,7 @@ import {
 import { VARIANTS_CANONICAL } from '../js/variants/index.js';
 import { rate, solvedByRules, FIRST_LOOKAHEAD } from '../js/rating.js';
 import { makeRng } from '../js/generator.js';
-import { repoRoot, arg } from './_cli.mjs';
+import { repoRoot, arg, verifyRawAndCompile } from './_cli.mjs';
 
 const root = repoRoot(import.meta.url);
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'data', 'manifest.json'), 'utf8'));
@@ -41,80 +41,40 @@ if (process.argv.includes('--worker')) {
     const fail = (why) => out.bad.push(`${entry.id} #${from + k + 1} ${name}: ${why}`);
     out.checked++;
 
-    const seenV = new Set();
-    for (const v of raw.voids || []) {
-      if (v.r < 0 || v.c < 0 || v.r >= raw.rows || v.c >= raw.cols) return fail('void outside the board');
-      const idx = v.r * raw.cols + v.c;
-      if (seenV.has(idx)) return fail('duplicate void');
-      seenV.add(idx);
-    }
-    const allVoids = new Set(seenV);
-    for (const v of VARIANTS_CANONICAL) {
-      if (!v.auditPreVoid) continue;
-      const res = v.auditPreVoid(raw, seenV);
-      if (res.err) return fail(res.err);
-      for (const idx of res.cells) allVoids.add(idx);
-    }
-    const seen = new Set();
-    for (const c of raw.clues) {
-      if (c.r < 0 || c.c < 0 || c.r >= raw.rows || c.c >= raw.cols) return fail('clue outside the board');
-      const idx = c.r * raw.cols + c.c;
-      if (allVoids.has(idx)) return fail('clue on void/castle cell');
-      if (seen.has(idx)) return fail('two clues on one cell');
-      seen.add(idx);
-      if (c.t !== 'W' && c.t !== 'B' && c.t !== 'G') return fail(`bad clue type "${c.t}"`);
-    }
-    const seenG = new Set();
-    const givenWalls = new Set();
-    for (const gv of raw.givens || []) {
-      if (gv.dir !== 'H' && gv.dir !== 'V') return fail(`bad given dir "${gv.dir}"`);
-      if (gv.v !== 0 && gv.v !== 1) return fail(`bad given value "${gv.v}"`);
-      if (gv.r < 0 || gv.c < 0 || (gv.dir === 'H' ? (gv.r >= raw.rows || gv.c >= raw.cols - 1) : (gv.r >= raw.rows - 1 || gv.c >= raw.cols))) {
-        return fail('given edge outside the board');
-      }
-      const a = gv.r * raw.cols + gv.c;
-      const b = gv.dir === 'H' ? a + 1 : a + raw.cols;
-      if (allVoids.has(a) || allVoids.has(b)) return fail('given edge touches a void/castle cell');
-      const ek = `${gv.r}:${gv.c}:${gv.dir}`;
-      if (seenG.has(ek)) return fail('duplicate given edge');
-      seenG.add(ek);
-      if (gv.v === 0) givenWalls.add(ek);
-    }
-    const rawAuditCtx = { allVoids, seenCircles: seen, givenWalls };
-    for (const v of VARIANTS_CANONICAL) {
-      if (!v.auditRaw) continue;
-      const err = v.auditRaw(raw, rawAuditCtx);
-      if (err) return fail(err);
-    }
-
-    let P;
-    try { P = compile(raw); } catch (e) { return fail(`does not compile: ${e.message}`); }
-    for (const v of VARIANTS_CANONICAL) {
-      if (!v.active(P) || !v.auditCompiled) continue;
-      const err = v.auditCompiled(P);
-      if (err) return fail(err);
-    }
+    const { P, err: rawErr } = verifyRawAndCompile(raw);
+    if (rawErr) return fail(rawErr);
     if (!raw.solution || raw.solution.length !== P.N) return fail('missing or wrong-length stored solution');
 
     const sol = decodeSolution(P, raw.solution);
     if (!isSolved(P, sol.e)) return fail('stored solution is not a valid single-loop solution');
 
-    // Prove uniqueness independently (sound non-lookahead rules first, else complete exhaustive search)
-    const byRules = solvedByRules(P, FIRST_LOOKAHEAD);
-    if (byRules.solved) {
-      if (encodeSolution(P, byRules.state) !== raw.solution) return fail('sound rules solved to a different solution');
-    } else {
-      out.exhaustive++;
-      const r = solve(P, { limit: 2, maxNodes: 2000000 });
-      if (r.exceeded) return fail('uniqueness not proved: exhaustive search hit node cap');
-      if (r.count !== 1) return fail(`found ${r.count} solutions`);
-      if (encodeSolution(P, r.solutions[0]) !== raw.solution) return fail('unique solution differs from stored solution');
-    }
-
+    // Prove uniqueness independently. When `--rate` is active, run `rate(P)` first: every rule in `rate()`
+    // except `symmetry` (`usesUniqueness: true`) is strictly sound, so a symmetry-free `rate()` solve proves
+    // uniqueness in a single pass without running `solvedByRules` + exhaustive `solve()` redundantly.
     if (withRating) {
       const q = rate(P);
       if (q.tier !== raw.tier || q.score !== raw.score || q.rules !== raw.rules) {
         return fail(`stored ${raw.tier}/${raw.rules}/${raw.score} but rates ${q.tier}/${q.rules}/${q.score}`);
+      }
+      if (q.solved && !q.counts.symmetry) {
+        if (encodeSolution(P, q.state) !== raw.solution) return fail('sound rules solved to a different solution');
+      } else {
+        out.exhaustive++;
+        const r = solve(P, { limit: 2, maxNodes: 2000000 });
+        if (r.exceeded) return fail('uniqueness not proved: exhaustive search hit node cap');
+        if (r.count !== 1) return fail(`found ${r.count} solutions`);
+        if (encodeSolution(P, r.solutions[0]) !== raw.solution) return fail('unique solution differs from stored solution');
+      }
+    } else {
+      const byRules = solvedByRules(P, FIRST_LOOKAHEAD);
+      if (byRules.solved) {
+        if (encodeSolution(P, byRules.state) !== raw.solution) return fail('sound rules solved to a different solution');
+      } else {
+        out.exhaustive++;
+        const r = solve(P, { limit: 2, maxNodes: 2000000 });
+        if (r.exceeded) return fail('uniqueness not proved: exhaustive search hit node cap');
+        if (r.count !== 1) return fail(`found ${r.count} solutions`);
+        if (encodeSolution(P, r.solutions[0]) !== raw.solution) return fail('unique solution differs from stored solution');
       }
     }
 
@@ -279,8 +239,18 @@ await new Promise((resolve) => {
       const args = [fileURLToPath(import.meta.url), '--worker', t.id, '--range', t.range, ...(withRating ? ['--rate'] : [])];
       const child = spawn(process.execPath, args, { stdio: ['ignore', 'pipe', 'inherit'] });
       let buf = '';
+      let done = false;
       child.stdout.on('data', (d) => { buf += d; });
+      child.on('error', (err) => {
+        if (done) return;
+        done = true;
+        running--;
+        problems.push(`worker spawn failed on ${t.id} ${t.range}: ${err.message}`);
+        next();
+      });
       child.on('close', (code) => {
+        if (done) return;
+        done = true;
         running--;
         if (code !== 0) {
           problems.push(`worker failed on ${t.id} ${t.range} (exit ${code})`);

@@ -1,6 +1,6 @@
 // Corral (Bag / Cave) & Corral-hybrid puzzle generator.
 import { compile, solve, E_ON } from '../logic.js';
-import { rate, solvedByRules, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
+import { rate, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
 import {
   shuffle, randomLoop, randomSymmetricLoop, allowedClues, allowedSlither, allowedMidloop, faceOrbitKeys,
   BEGINNER_UPTO, MEDIUM_UPTO, randomShapedLoop, swissCheeseVoids,
@@ -137,9 +137,6 @@ export function generateCorralPuzzle({
   const minMid = isMidloop ? (N >= 64 ? 4 : 3) : 0;
   const minCastle = isCastle ? (N >= 64 ? 4 : 3) : 0;
 
-  const kDR = [-1, 0, 1, 0], kDC = [0, 1, 0, -1], dirList = ['U', 'R', 'D', 'L'];
-  const isBorderCell = (r, c) => r === 0 || r === rows - 1 || c === 0 || c === cols - 1;
-
   for (let attempt = 0; attempt < maxAttempts && Date.now() < deadline; attempt++) {
     let empty = baseEmpty;
     let edges = null;
@@ -170,7 +167,7 @@ export function generateCorralPuzzle({
         targetFill: 0.44 + 0.16 * rand(),
         steps: Math.max(180, fr * fc * 26),
       });
-      if (!res || res.loopCells < Math.max(12, Math.floor((empty.activeCells || N) * 0.44))) continue;
+      if (!res || !res.valid || res.loopCells < Math.max(12, Math.floor((empty.activeCount || N) * 0.44))) continue;
       edges = res.edges;
     } else if (symLayout) {
       const res = randomSymmetricLoop(rows, cols, rand, symLayout, {
@@ -210,7 +207,7 @@ export function generateCorralPuzzle({
         if (kr.side === 'G') nG++;
       }
       if (nIn < 2 || nOut < 2) continue;
-      if (isInOutGray && (nG < 2 || nIn - nG < 0)) continue;
+      if (isInOutGray && (nG < 2 || corralInit.length - nG < 2)) continue;
     }
 
     let cluesInit = [], slitherInit = [], midInit = [];

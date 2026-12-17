@@ -5,7 +5,9 @@ import { exportProgress, importProgress } from './storage.js';
 
 export function createModalManager(containerEl, getById = (id) => document.getElementById(id)) {
   const modals = [];
-  const isOpen = () => modals.some(({ modal }) => !modal.classList.contains('modal-hidden'));
+  const openStack = [];
+  const isModalOpen = (modal) => !modal.classList.contains('modal-hidden');
+  const isOpen = () => modals.some(({ modal }) => isModalOpen(modal));
 
   const syncInert = () => {
     const open = isOpen();
@@ -14,42 +16,74 @@ export function createModalManager(containerEl, getById = (id) => document.getEl
     }
   };
 
+  const trackOpen = (entry) => {
+    const idx = openStack.indexOf(entry);
+    if (idx >= 0) openStack.splice(idx, 1);
+    openStack.push(entry);
+  };
+  const trackClose = (entry) => {
+    const idx = openStack.indexOf(entry);
+    if (idx >= 0) openStack.splice(idx, 1);
+  };
+
+  function registerModal(modal, close) {
+    const entry = { modal, close };
+    modals.push(entry);
+    return {
+      markOpen: () => { trackOpen(entry); syncInert(); },
+      markClosed: () => { trackClose(entry); syncInert(); },
+      isOpen: () => isModalOpen(modal),
+    };
+  }
+
   function setupModal(modalId, openBtnId, onOpen, returnFocusId = openBtnId, onClose = null) {
     const modal = getById(modalId);
     const openBtn = openBtnId ? getById(openBtnId) : null;
     modal.inert = true;
     modal.setAttribute('aria-hidden', 'true');
+    const entry = { modal, close: null };
     const close = () => {
+      const wasOpen = isModalOpen(modal);
       onClose?.();
       modal.classList.add('modal-hidden');
       modal.inert = true;
       modal.setAttribute('aria-hidden', 'true');
+      trackClose(entry);
       syncInert();
-      if (returnFocusId) getById(returnFocusId)?.focus();
+      if (wasOpen && returnFocusId) getById(returnFocusId)?.focus();
     };
     const open = () => {
       onOpen?.();
       modal.inert = false;
       modal.removeAttribute('aria-hidden');
       modal.classList.remove('modal-hidden');
+      trackOpen(entry);
       syncInert();
       modal.querySelector('[data-close]')?.focus();
     };
+    entry.close = close;
     openBtn?.addEventListener('click', open);
     modal.querySelector('[data-close]')?.addEventListener('click', close);
     modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
-    modals.push({ modal, close });
-    return { open, close };
+    modals.push(entry);
+    return { open, close, isOpen: () => isModalOpen(modal) };
   }
 
   function closeTop() {
-    const openModal = modals.find(({ modal }) => !modal.classList.contains('modal-hidden'));
+    for (let i = openStack.length - 1; i >= 0; i--) {
+      if (isModalOpen(openStack[i].modal)) {
+        openStack[i].close();
+        return true;
+      }
+      openStack.splice(i, 1);
+    }
+    const openModal = modals.find(({ modal }) => isModalOpen(modal));
     if (!openModal) return false;
     openModal.close();
     return true;
   }
 
-  return { setupModal, isOpen, closeTop, syncInert };
+  return { setupModal, registerModal, isOpen, closeTop, syncInert };
 }
 
 export function formatImportSummary(res) {

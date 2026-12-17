@@ -192,7 +192,8 @@ export function createCloudSync({
   win?.addEventListener?.('storage', onStorage);
 
   async function syncToCloud() {
-    if (!ownsLocalData()) return;
+    const activeUser = user;
+    if (!activeUser || !ownsLocalData()) return;
     const solved = readSolvedList(store);
     const bookCounts = readBookCounts(store);
     const hasCounts = Object.keys(bookCounts).length > 0;
@@ -201,7 +202,8 @@ export function createCloudSync({
     if (solved.length > 0) payload.solved = arrayUnion(...solved);
     if (hasCounts) payload.bookCounts = bookCounts;
     try {
-      await db.collection(SYNC_COLLECTION).doc(user.uid).set(payload, { merge: true });
+      await db.collection(SYNC_COLLECTION).doc(activeUser.uid).set(payload, { merge: true });
+      if (user !== activeUser || !ownsLocalData()) return;
       store.set(LAST_SYNCED_KEY, JSON.stringify(solved));
     } catch (err) {
       console.error('Error syncing solves to cloud', err);
@@ -221,13 +223,12 @@ export function createCloudSync({
       const lastSeen = store.get(CLEARED_KEY);
       const localClearedAt = Number(lastSeen) || 0;
       if (lastSeen !== null && localClearedAt > cloudClearedAt) {
-        // Local clear is newer than cloud (e.g. cleared while offline): push clear before merging.
+        // Local clear is newer than cloud (e.g. cleared while offline): replace the doc so old
+        // nested `bookCounts` map keys are genuinely removed (Firestore `{ merge: true }` deep-merges maps).
         const localSolved = readSolvedList(store);
         const localCounts = readBookCounts(store);
-        await docRef.set(
-          { solved: localSolved, bookCounts: localCounts, clearedAt: localClearedAt },
-          { merge: true },
-        );
+        await docRef.set({ solved: localSolved, bookCounts: localCounts, clearedAt: localClearedAt });
+        if (user !== activeUser || !ownsLocalData()) return;
         store.set(LAST_SYNCED_KEY, JSON.stringify(localSolved));
         onCloudDataLoaded?.();
         return;
@@ -348,11 +349,13 @@ export function createCloudSync({
   }
 
   function pushSolved(hash) {
-    if (!hash || !ownsLocalData()) return;
-    db.collection(SYNC_COLLECTION).doc(user.uid).set({
+    const activeUser = user;
+    if (!hash || !activeUser || !ownsLocalData()) return;
+    db.collection(SYNC_COLLECTION).doc(activeUser.uid).set({
       solved: arrayUnion(hash),
       bookCounts: readBookCounts(store),
     }, { merge: true }).then(() => {
+      if (user !== activeUser || !ownsLocalData()) return;
       const synced = readSolvedList(store, LAST_SYNCED_KEY);
       if (!synced.includes(hash)) {
         synced.push(hash);
@@ -377,9 +380,9 @@ export function createCloudSync({
       const clearedAt = Math.max(Date.now(), lastCleared + 1);
       store.set(CLEARED_KEY, String(clearedAt));
       if (syncing) {
+        // Replace the doc (no `{ merge: true }`) so nested `bookCounts` keys are actually cleared in Firestore.
         db.collection(SYNC_COLLECTION).doc(user.uid).set(
           { solved: [], bookCounts: {}, clearedAt },
-          { merge: true },
         ).catch((err) => console.error('Error clearing cloud data', err));
       }
     }

@@ -341,9 +341,9 @@ test('sw.js handles redirected responses, non-200/206 responses, QuotaExceededEr
   const cachedMain = await (await env.caches.open(env.exports.APP_CACHE)).match('https://example.com/loops/js/main.js');
   assert.equal(await cachedMain.text(), 'v1:https://example.com/loops/js/main.js');
 
-  // Redirected navigation response is cleaned before returning and caching
+  // Redirected navigation response is cleaned before returning and caching (e.g. reload or uncached doc)
   mode = 'redirect';
-  const redNav = await env.dispatchFetch({ url: 'https://example.com/loops/', method: 'GET', mode: 'navigate' });
+  const redNav = await env.dispatchFetch({ url: 'https://example.com/loops/', method: 'GET', mode: 'navigate', cache: 'reload' });
   assert.equal(redNav.response.redirected, false);
   assert.equal(await redNav.response.text(), 'redirected-body');
 
@@ -352,10 +352,14 @@ test('sw.js handles redirected responses, non-200/206 responses, QuotaExceededEr
   const csvUrl = 'https://example.com/loops/data/intro-masyu.csv';
   await env.dispatchFetch(new Request(csvUrl));
   mode = 'status-500';
-  const badAsset = await env.dispatchFetch(new Request('https://example.com/loops/js/main.js'));
+  const badAsset = await env.dispatchFetch(new Request('https://example.com/loops/data/manifest.json'));
   assert.equal(badAsset.response.status, 500);
-  const stillGoodMain = await (await env.caches.open(env.exports.APP_CACHE)).match('https://example.com/loops/js/main.js');
-  assert.equal(await stillGoodMain.text(), 'v1:https://example.com/loops/js/main.js');
+  const stillGoodManifest = await (await env.caches.open(env.exports.APP_CACHE)).match('https://example.com/loops/data/manifest.json');
+  assert.equal(await stillGoodManifest.text(), 'v1:https://example.com/loops/data/manifest.json');
+  // Versioned app-shell modules stay cache-first and resilient to server 500s
+  const cachedMainOn500 = await env.dispatchFetch(new Request('https://example.com/loops/js/main.js'));
+  assert.equal(cachedMainOn500.response.status, 200);
+  assert.equal(await cachedMainOn500.response.text(), 'v1:https://example.com/loops/js/main.js');
 
   mode = 'status-206';
   const partialRes = await env.dispatchFetch(new Request('https://example.com/loops/data/other.csv'));
@@ -618,10 +622,11 @@ test('sw.js enforces network timeout fallback, keeps app-shell atomic on interru
   assert.equal(await imgTimeout.response.text(), 'v1:https://example.com/loops/docs/images/whiteStraight.svg');
   hang = false;
 
-  // 3. Per-file handleAsset fetch at v2 returns v2 online but does NOT overwrite coherent v1 APP_CACHE
+  // 3. Versioned app-shell modules stay cache-first at coherent v1 until atomic upgrade;
+  //    manifest.json is network-first and updates independently.
   version = 2;
-  const liveMain = await env.dispatchFetch(new Request('https://example.com/loops/js/main.js'));
-  assert.equal(await liveMain.response.text(), 'v2:https://example.com/loops/js/main.js');
+  const cachedMain = await env.dispatchFetch(new Request('https://example.com/loops/js/main.js'));
+  assert.equal(await cachedMain.response.text(), 'v1:https://example.com/loops/js/main.js');
   // Manifest.json IS allowed to update independently
   await env.dispatchFetch(new Request('https://example.com/loops/data/manifest.json'));
   assert.equal(await (await appCache.match('https://example.com/loops/data/manifest.json')).text(), 'v2:https://example.com/loops/data/manifest.json');

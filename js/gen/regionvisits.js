@@ -3,7 +3,7 @@ import { compile, solve, E_ON } from '../logic.js';
 import { rate, solvedByRules, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
 import { canonicalizeRegions } from '../variants/_regions.js';
 import {
-  shuffle,
+  shuffle, edgesEqual,
   BEGINNER_UPTO, MEDIUM_UPTO,
   rateMatchesTarget, verifyUniqueSolution, attachPuzzleMeta,
 } from './core.js';
@@ -69,7 +69,7 @@ function generateEntryExit({
       const check = solve(P, { limit: 2, maxNodes: pruneNodeCap });
       if (check.exceeded || check.count === 0) break;
       if (check.count === 1) { unique = true; break; }
-      const alt = check.solutions[0].e === solEdges ? check.solutions[1].e : check.solutions[0].e;
+      const alt = edgesEqual(emptyFull, check.solutions[0].e, solEdges) ? check.solutions[1].e : check.solutions[0].e;
       // Find a splittable arc (length >= 4) containing a disagreement between solEdges and alt
       const candidates = [];
       for (let ai = 0; ai < arcs.length; ai++) {

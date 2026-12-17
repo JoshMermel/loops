@@ -23,63 +23,7 @@ import {
 } from '../js/logic.js';
 import { VARIANTS_CANONICAL } from '../js/variants/index.js';
 import { RULES, rate, ruleApplies } from '../js/rating.js';
-import { repoRoot, byOrder } from './_cli.mjs';
-
-function verifyRawAndCompile(raw) {
-  const seenV = new Set();
-  for (const v of raw.voids || []) {
-    if (v.r < 0 || v.c < 0 || v.r >= raw.rows || v.c >= raw.cols) return { err: 'void outside the board' };
-    const idx = v.r * raw.cols + v.c;
-    if (seenV.has(idx)) return { err: 'duplicate void' };
-    seenV.add(idx);
-  }
-  const allVoids = new Set(seenV);
-  for (const v of VARIANTS_CANONICAL) {
-    if (!v.auditPreVoid) continue;
-    const res = v.auditPreVoid(raw, seenV);
-    if (res.err) return { err: res.err };
-    for (const idx of res.cells) allVoids.add(idx);
-  }
-  const seen = new Set();
-  for (const c of raw.clues) {
-    if (c.r < 0 || c.c < 0 || c.r >= raw.rows || c.c >= raw.cols) return { err: 'clue outside the board' };
-    const idx = c.r * raw.cols + c.c;
-    if (allVoids.has(idx)) return { err: 'clue on void/castle cell' };
-    if (seen.has(idx)) return { err: 'two clues on one cell' };
-    seen.add(idx);
-    if (c.t !== 'W' && c.t !== 'B' && c.t !== 'G') return { err: `bad clue type "${c.t}"` };
-  }
-  const seenG = new Set();
-  const givenWalls = new Set();
-  for (const gv of raw.givens || []) {
-    if (gv.dir !== 'H' && gv.dir !== 'V') return { err: `bad given dir "${gv.dir}"` };
-    if (gv.v !== 0 && gv.v !== 1) return { err: `bad given value "${gv.v}"` };
-    if (gv.r < 0 || gv.c < 0 || (gv.dir === 'H' ? (gv.r >= raw.rows || gv.c >= raw.cols - 1) : (gv.r >= raw.rows - 1 || gv.c >= raw.cols))) {
-      return { err: 'given edge outside the board' };
-    }
-    const a = gv.r * raw.cols + gv.c;
-    const b = gv.dir === 'H' ? a + 1 : a + raw.cols;
-    if (allVoids.has(a) || allVoids.has(b)) return { err: 'given edge touches a void/castle cell' };
-    const ek = `${gv.r}:${gv.c}:${gv.dir}`;
-    if (seenG.has(ek)) return { err: 'duplicate given edge' };
-    seenG.add(ek);
-    if (gv.v === 0) givenWalls.add(ek);
-  }
-  const rawAuditCtx = { allVoids, seenCircles: seen, givenWalls };
-  for (const v of VARIANTS_CANONICAL) {
-    if (!v.auditRaw) continue;
-    const err = v.auditRaw(raw, rawAuditCtx);
-    if (err) return { err };
-  }
-  let P;
-  try { P = compile(raw); } catch (e) { return { err: `does not compile: ${e.message}` }; }
-  for (const v of VARIANTS_CANONICAL) {
-    if (!v.active(P) || !v.auditCompiled) continue;
-    const err = v.auditCompiled(P);
-    if (err) return { err };
-  }
-  return { P };
-}
+import { repoRoot, byOrder, verifyRawAndCompile } from './_cli.mjs';
 
 if (!isMainThread) {
   parentPort.on('message', ({ id, p, verify }) => {
@@ -190,17 +134,10 @@ if (!isMainThread) {
     const sig = [
       hasW, hasB, hasG,
       p.fullBoard ? 1 : 0,
-      p.slither?.length ? 1 : 0,
-      p.midloop?.length ? 1 : 0,
-      p.castle?.length ? 1 : 0,
-      p.corral?.length ? 1 : 0,
-      p.inout?.length ? 1 : 0,
-      p.myopia?.length ? 1 : 0,
-      p.geradeweg?.length ? 1 : 0,
-      p.shingoki?.length ? 1 : 0,
-      p.balance?.length ? 1 : 0,
-      p.detour?.length ? 1 : 0,
-      p.regionVisits?.mode || '',
+      p.voids?.length ? 1 : 0,
+      p.regions?.length ? 1 : 0,
+      p.regionVisits?.[0]?.k || 0,
+      ...VARIANTS_CANONICAL.map((v) => (p[v.field]?.length ? 1 : 0)),
     ].join(':');
     if (sigCache.has(sig)) return sigCache.get(sig);
     const P = compile(p);

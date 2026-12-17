@@ -10,8 +10,6 @@ import {
 } from './hintstep.js';
 import { makeHintRunner } from './hintrunner.js';
 import { makeGenRunner } from './genrunner.js';
-import { runGenTask } from './genworker.js';
-import { wireBuilderUI } from './builder_ui.js';
 import {
   cycleEdgeMark, toggleEdgeCross, cycleFaceMark, cycleFaceMarkReverse, setFaceGroup,
   cycleGrayLabel, cycleGrayLabelReverse, cycleCellNote, toggleCellOff,
@@ -1023,12 +1021,16 @@ function renderBrowse() {
 
 const browseModal = modalManager.setupModal('browse-modal', 'browse-btn', renderBrowse);
 
-// ---- Puzzle Builder
+// ---- Puzzle Builder (lazy-loaded on first use so startup skips the 22 generator modules)
 const genRunner = makeGenRunner({
   createWorker: () => new Worker(new URL('./genworker.js', import.meta.url), { type: 'module' }),
-  runHere: (task, onProgress) => runGenTask(task, onProgress),
+  runHere: async (task, onProgress) => {
+    const { runGenTask } = await import('./genworker.js');
+    return runGenTask(task, onProgress);
+  },
 });
 let builderUI = null;
+let builderUIPromise = null;
 const builderModal = modalManager.setupModal(
   'builder-modal',
   null,
@@ -1036,27 +1038,39 @@ const builderModal = modalManager.setupModal(
   'book-btn',
   () => builderUI?.cancel(),
 );
-builderUI = wireBuilderUI({
-  bodyEl: $('builder-body'),
-  footerEl: $('builder-footer'),
-  modal: builderModal,
-  store,
-  runner: genRunner,
-  onPuzzleReady: (res) => {
-    appendCustomPuzzle(res).then(() => {
-      toast(`Built ${res.tier || 'custom'} puzzle in ${(res.elapsedMs / 1000).toFixed(1)}s`, 2400);
+const ensureBuilderUI = () => {
+  if (builderUI) return Promise.resolve(builderUI);
+  if (!builderUIPromise) {
+    builderUIPromise = import('./builder_ui.js').then(({ wireBuilderUI }) => {
+      builderUI = wireBuilderUI({
+        bodyEl: $('builder-body'),
+        footerEl: $('builder-footer'),
+        modal: builderModal,
+        store,
+        runner: genRunner,
+        onPuzzleReady: (res) => {
+          appendCustomPuzzle(res).then(() => {
+            toast(`Built ${res.tier || 'custom'} puzzle in ${(res.elapsedMs / 1000).toFixed(1)}s`, 2400);
+          });
+        },
+        onQuickStateChange: (busy) => {
+          const btn = $('custom-another-btn');
+          btn.textContent = busy ? 'Cancel…' : '+ Another';
+          btn.classList.toggle('busy', busy);
+        },
+      });
+      return builderUI;
+    }).catch((err) => {
+      builderUIPromise = null;
+      throw err;
     });
-  },
-  onQuickStateChange: (busy) => {
-    const btn = $('custom-another-btn');
-    btn.textContent = busy ? 'Cancel…' : '+ Another';
-    btn.classList.toggle('busy', busy);
-  },
-});
-$('custom-recipe-btn').addEventListener('click', () => builderUI.open());
+  }
+  return builderUIPromise;
+};
+$('custom-recipe-btn').addEventListener('click', () => { ensureBuilderUI().then((ui) => ui.open()); });
 $('custom-another-btn').addEventListener('click', () => {
-  if (genRunner.busy) builderUI.cancel();
-  else builderUI.generateQuick();
+  if (genRunner.busy) builderUI?.cancel();
+  else ensureBuilderUI().then((ui) => ui.generateQuick());
 });
 $('custom-delete-btn').addEventListener('click', () => { deleteCurrentCustomPuzzle(); });
 $('browse-jump-btn').addEventListener('click', () => {
@@ -1099,7 +1113,7 @@ function renderBookPicker(path = []) {
     },
     onOpenBuilder: () => {
       bookModal.close();
-      builderUI.open();
+      ensureBuilderUI().then((ui) => ui.open());
     },
     onRemoveBook: (b) => { removeFileBook(b); },
   });
@@ -1137,17 +1151,15 @@ const answerAccount = (choice) => {
   accountModal.classList.add('modal-hidden');
   accountModal.setAttribute('aria-hidden', 'true');
   accountModal.setAttribute('inert', '');
-  modalManager.syncInert();
+  accountModalHandle.markClosed();
   resolve(choice);
 };
+const accountModalHandle = modalManager.registerModal(accountModal, () => answerAccount('cancel'));
 accountModal.querySelectorAll('[data-choice]').forEach((btn) => {
   btn.addEventListener('click', () => answerAccount(btn.dataset.choice));
 });
 accountModal.addEventListener('click', (e) => {
   if (e.target === accountModal) answerAccount('cancel');
-});
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && answerAccountPrompt) answerAccount('cancel');
 });
 
 const recomputeLoadedBookCounts = () => {
@@ -1205,7 +1217,8 @@ const recomputeLoadedBookCounts = () => {
     accountModal.classList.remove('modal-hidden');
     accountModal.setAttribute('aria-hidden', 'false');
     accountModal.removeAttribute('inert');
-    modalManager.syncInert();
+    accountModalHandle.markOpen();
+    accountModal.querySelector('[data-choice]')?.focus();
   }),
   onSwitchFailed: () => toast("Couldn't switch accounts: browser storage is full. You've been signed out."),
 });
@@ -1326,10 +1339,14 @@ function resyncAutoMarks({ renderOnNoChange = false } = {}) {
   if (!state.P) return;
   const syncOne = (m) => {
     reconcileAutoGray(state.P, m);
+    reconcileAutoMoonSun(state.P, m);
+    reconcileCellNotes(state.P, m);
     const preShade = reconcileAutoX(state.P, m, settings.autoX, { useShade: settings.autoShade });
+    const solvedNow = isSolved(state.P, m.edges);
+    if (settings.autoX && solvedNow) xSolvedEdges(state.P, m);
     if (settings.autoShade) {
       reconcileAutoShade(state.P, m, true, preShade);
-      if (isSolved(state.P, m.edges)) paintSolvedFaces(state.P, m);
+      if (solvedNow) paintSolvedFaces(state.P, m);
     } else {
       applyAutoShade(state.P, m, false);
     }
@@ -1390,6 +1407,8 @@ wireBackupButtons({
   onImported: () => {
     recomputeLoadedBookCounts();
     sessionHistory.clear();
+    state.undo = [];
+    state.redo = [];
     if (state.P) openPuzzle(state.idx);
     cloudSync.syncNow();
   },

@@ -12,15 +12,12 @@
 // givens, and Swiss cheese voids.
 
 import { UNKNOWN, OFF, LOOP, E_UNKNOWN, E_ON, E_OFF, FACE_IN, FACE_OUT, DR, DC, DIR_WORD } from '../constants.js';
-import { canonFaceOf, getDualEdges, isClosedLoopMarks, solveLiveParity } from '../dual.js';
+import { canonFaceOf, getDualEdges, isClosedLoopMarks, solveLiveParity, createParityDSU } from '../dual.js';
 
 // Reusable scratch buffers for zero-allocation BFS, parity union-find, ray stats, and live states
 let scratchOut = new Uint8Array(0);
 let scratchBfsQ = new Int32Array(0);
-let scratchPar = new Int32Array(0);
-let scratchDiff = new Uint8Array(0);
-let scratchRank = new Uint8Array(0);
-let scratchStack = new Int32Array(0);
+const krDsu = createParityDSU();
 let scratchUnk = new Int32Array(0);
 
 // Two zero-allocation rayStats banks (bank 0 for primary, bank 1 for parity comparison)
@@ -68,9 +65,7 @@ export function captureCorralParityBase(P, stBase) {
     V,
     F,
     K,
-    par: scratchPar.slice(0, V),
-    diff: scratchDiff.slice(0, V),
-    rank: scratchRank.slice(0, V),
+    dsu: krDsu.snapshot(),
     outMask: bp.outMask.slice(0, F),
     unk: scratchUnk.slice(0, bp.nUnk),
     propMin: propMin.slice(0, K * 4),
@@ -98,10 +93,6 @@ function ensureFaceScratch(F) {
 }
 
 function ensureParScratch(V, nEdges = 0) {
-  if (scratchPar.length < V) scratchPar = new Int32Array(V);
-  if (scratchDiff.length < V) scratchDiff = new Uint8Array(V);
-  if (scratchRank.length < V) scratchRank = new Uint8Array(V);
-  if (scratchStack.length < V) scratchStack = new Int32Array(V);
   if (scratchOutMask.length < V) scratchOutMask = new Uint8Array(V);
   if (nEdges > 0 && scratchUnk.length < nEdges) scratchUnk = new Int32Array(nEdges);
 }
@@ -637,43 +628,15 @@ function buildBasicParity(P, e, captureUnk = false, buildOutMask = false) {
   const ex = P._krEdgeX, fa = P._krEdgeFA, fb = P._krEdgeFB;
   const nEdges = ex.length;
   ensureParScratch(V, captureUnk ? nEdges : 0);
-  const par = scratchPar, diff = scratchDiff, rank = scratchRank, stk = scratchStack;
-  for (let i = 0; i < V; i++) { par[i] = i; diff[i] = 0; rank[i] = 0; }
-
-  const compress = (u) => {
-    let cur = u, sp = 0;
-    while (par[cur] !== cur) { stk[sp++] = cur; cur = par[cur]; }
-    const root = cur;
-    let p = 0;
-    for (let i = sp - 1; i >= 0; i--) {
-      const node = stk[i];
-      p ^= diff[node];
-      par[node] = root;
-      diff[node] = p;
-    }
-    return root;
-  };
+  krDsu.reset(V);
+  const compress = krDsu.find;
+  const diff = krDsu.diff;
   let conflict = false;
-  const link = (u, v, xor) => {
-    if (u === v) { if (xor) conflict = true; return; }
-    const ru = compress(u), pu = diff[u];
-    const rv = compress(v), pv = diff[v];
-    if (ru === rv) { if ((pu ^ pv) !== xor) conflict = true; return; }
-    if (rv === EXT || (ru !== EXT && rank[ru] < rank[rv])) {
-      par[ru] = rv;
-      diff[ru] = pu ^ pv ^ xor;
-    } else {
-      par[rv] = ru;
-      diff[rv] = pu ^ pv ^ xor;
-      if (ru !== EXT && rank[ru] === rank[rv]) rank[ru]++;
-    }
-  };
 
   // Static Inside/Outside anchors (Corral clues + Castle Wall W/B tiles)
   const af = P._krAnchorF, aw = P._krAnchorWant;
   for (let k = 0; k < af.length; k++) {
-    link(EXT, af[k], aw[k]);
-    if (conflict) break;
+    if (!krDsu.link(EXT, af[k], aw[k])) { conflict = true; break; }
   }
 
   // Known ON/OFF active edges
@@ -686,8 +649,7 @@ function buildBasicParity(P, e, captureUnk = false, buildOutMask = false) {
         if (captureUnk) unk[nUnk++] = i;
         continue;
       }
-      link(fa[i], fb[i], ev === E_ON ? 1 : 0);
-      if (conflict) break;
+      if (!krDsu.link(fa[i], fb[i], ev === E_ON ? 1 : 0)) { conflict = true; break; }
     }
   }
 
@@ -934,7 +896,7 @@ function scanSeparateCorral(P, e, outMask, dirtyCorrals, onAction, precomp = fal
         for (let j = i + 1; j < len; j++) {
           const ciB = line[j];
           const krB = corral[ciB];
-          if (krA.side === 'G' || krA.side !== krB.side) continue;
+          if ((krA.side === 'I' && krB.side === 'O') || (krA.side === 'O' && krB.side === 'I')) continue;
           const dist = isRow ? (krB.c - krA.c) : (krB.r - krA.r);
           if (dist > aMaxPos) break;
           const bB = (precomp ? ciB : j) * 4;
@@ -957,6 +919,7 @@ function scanSeparateCorral(P, e, outMask, dirtyCorrals, onAction, precomp = fal
         for (let j = i - 1; j >= 0; j--) {
           const ciB = line[j];
           const krB = corral[ciB];
+          if ((krA.side === 'I' && krB.side === 'O') || (krA.side === 'O' && krB.side === 'I')) continue;
           const dist = isRow ? (krA.c - krB.c) : (krA.r - krB.r);
           if (dist > aMaxNeg) break;
           const bB = (precomp ? ciB : j) * 4;
@@ -1035,40 +998,15 @@ export function propagateCorralParity(P, st, setEdge) {
     const { V, F, K } = snap;
     const EXT = F;
     ensureParScratch(V, snap.unk.length);
-    const par = scratchPar, diff = scratchDiff, rank = scratchRank, stk = scratchStack;
-    par.set(snap.par);
-    diff.set(snap.diff);
-    rank.set(snap.rank);
-
-    const compress = (u) => {
-      let cur = u, sp = 0;
-      while (par[cur] !== cur) { stk[sp++] = cur; cur = par[cur]; }
-      const root = cur;
-      let p = 0;
-      for (let i = sp - 1; i >= 0; i--) {
-        const node = stk[i];
-        p ^= diff[node];
-        par[node] = root;
-        diff[node] = p;
-      }
-      return root;
-    };
+    krDsu.restore(snap.dsu);
+    const compress = krDsu.find;
+    const diff = krDsu.diff;
     let conflict = false;
     let extChanged = false;
     const link = (u, v, xor) => {
-      if (u === v) { if (xor) conflict = true; return; }
-      const ru = compress(u), pu = diff[u];
-      const rv = compress(v), pv = diff[v];
-      if (ru === rv) { if ((pu ^ pv) !== xor) conflict = true; return; }
-      if (ru === EXT || rv === EXT) extChanged = true;
-      if (rv === EXT || (ru !== EXT && rank[ru] < rank[rv])) {
-        par[ru] = rv;
-        diff[ru] = pu ^ pv ^ xor;
-      } else {
-        par[rv] = ru;
-        diff[rv] = pu ^ pv ^ xor;
-        if (ru !== EXT && rank[ru] === rank[rv]) rank[ru]++;
-      }
+      const ru = compress(u), rv = compress(v);
+      if (ru !== rv && (ru === EXT || rv === EXT)) extChanged = true;
+      if (!krDsu.link(u, v, xor)) conflict = true;
     };
 
     if (propDirtyCorral.length < K) {
@@ -2452,6 +2390,16 @@ export function explainCorralStep(P, step, helpers) {
   const twoClueLabels = (n1, f1, n2, f2) => (n1 !== n2
     ? [`the highlighted ${n1}`, `the highlighted ${n2}`]
     : [`the ${n1} at ${fRef(f1)}`, `the ${n2} at ${fRef(f2)}`]);
+  const corralFaces = (fList, extraOut = []) => {
+    const fin = [], fout = [...extraOut];
+    for (const f of fList) {
+      const ci = P.corralAt && f >= 0 ? P.corralAt[f] : -1;
+      const side = ci >= 0 ? P.corral[ci].side : 'I';
+      if (side === 'I') fin.push(f);
+      else if (side === 'O' && !fout.includes(f)) fout.push(f);
+    }
+    return { in: fin, out: fout, clue: fList, focus: [], anchored: true };
+  };
 
   switch (rule) {
     case 'corralEdge': {
@@ -2459,13 +2407,7 @@ export function explainCorralStep(P, step, helpers) {
       const kr2 = info.corralIdx2 >= 0 ? P.corral[info.corralIdx2] : null;
       const isBorder = !kr2 || info.face2 === undefined || info.face2 < 0;
       const fList = isBorder ? [info.face] : [info.face, info.face2];
-      const facesIn = [];
-      const facesOut = [];
-      if (kr.side === 'O') facesOut.push(info.face); else facesIn.push(info.face);
-      if (!isBorder) {
-        if (kr2.side === 'O') facesOut.push(info.face2); else facesIn.push(info.face2);
-      }
-      const faces = { in: facesIn, out: facesOut, clue: fList, focus: [], anchored: true };
+      const faces = corralFaces(fList);
       if (isBorder) {
         const multi = (info.val === E_ON ? targets.segOn.length : targets.segOff.length) > 1;
         return {
@@ -2485,7 +2427,7 @@ export function explainCorralStep(P, step, helpers) {
       };
     }
     case 'corralBound': {
-      const faces = { in: [info.face], out: [], clue: [info.face], focus: [], anchored: true };
+      const faces = corralFaces([info.face]);
       if (info.mode === 'extend') {
         return {
           nudge: `Count the maximum squares the highlighted ${info.n} can still see in the other directions.`,
@@ -2507,7 +2449,7 @@ export function explainCorralStep(P, step, helpers) {
       };
     }
     case 'corralWallCap': {
-      const faces = { in: [info.face], out: [], clue: [info.face], focus: [], anchored: true };
+      const faces = corralFaces([info.face]);
       if (info.verts && roles) {
         for (const v of info.verts) { roles.focus.push(v); nudgeRoles.focus.push(v); }
       }
@@ -2529,7 +2471,7 @@ export function explainCorralStep(P, step, helpers) {
     }
     case 'corralSameLine': {
       const [c1, c2] = twoClueLabels(info.n, info.face, info.n2, info.face2);
-      const faces = { in: [info.face, info.face2], out: [], clue: [info.face, info.face2], focus: [], anchored: true };
+      const faces = corralFaces([info.face, info.face2]);
       const diff = info.n - info.n2;
       const axisWord = info.axis === 'col' ? 'column' : info.axis;
       const perpAxis = info.axis === 'row' ? 'vertically' : 'horizontally';
@@ -2546,7 +2488,7 @@ export function explainCorralStep(P, step, helpers) {
     }
     case 'corralSeparate': {
       const [c1, c2] = twoClueLabels(info.n, info.face, info.n2, info.face2);
-      const faces = { in: [info.face, info.face2], out: [], clue: [info.face, info.face2], focus: [], anchored: true };
+      const faces = corralFaces([info.face, info.face2]);
       const smaller = Math.min(info.n, info.n2);
       if (info.mode === 'cap') {
         return {
@@ -2571,7 +2513,7 @@ export function explainCorralStep(P, step, helpers) {
     }
     case 'corralParityBound': {
       const outList = info.outFaces || [];
-      const faces = { in: [info.face], out: outList, clue: [info.face], focus: [], anchored: true };
+      const faces = corralFaces([info.face], outList);
       const outNames = outList.length && joinList
         ? joinList(outList.slice(0, 2).map((f) => fRef(f)))
         : 'a square along one ray';
@@ -2601,7 +2543,7 @@ export function explainCorralStep(P, step, helpers) {
       };
     }
     case 'corralCorridor': {
-      const faces = { in: [info.face], out: [], clue: [info.face], focus: [], anchored: true };
+      const faces = corralFaces([info.face]);
       if (info.cells && roles) {
         roles.area.push(...info.cells);
         nudgeRoles.area.push(...info.cells);
@@ -2629,7 +2571,7 @@ export function explainCorralStep(P, step, helpers) {
     }
     case 'corralCapPinch': {
       const clueList = info.face2 !== undefined && info.face2 >= 0 ? [info.face, info.face2] : [info.face];
-      const faces = { in: clueList, out: [], clue: clueList, focus: [], anchored: true };
+      const faces = corralFaces(clueList);
       const en = edgeName ? edgeName(P, info.edge) : 'that segment';
       if (info.vert !== undefined && info.vert >= 0 && roles) {
         roles.focus.push(info.vert);
@@ -2729,7 +2671,13 @@ export const corralVariant = {
     return {
       label: `the Corral clue ${kr.n} at ${faceName(P, kr.f)}`,
       shortLabel: `the Corral clue at ${faceName(P, kr.f)}`,
-      faces: { in: [kr.f], out: [], clue: [kr.f], focus: [], anchored: true },
+      faces: {
+        in: kr.side === 'I' ? [kr.f] : [],
+        out: kr.side === 'O' ? [kr.f] : [],
+        clue: [kr.f],
+        focus: [],
+        anchored: true,
+      },
     };
   },
   describeBroke(P, broke, { faceName }) {

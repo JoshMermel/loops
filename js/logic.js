@@ -1625,15 +1625,7 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
       }
       if (slTies3 && slTies3.length) slEdge = slTies3[(rng() * slTies3.length) | 0];
       if (slEdge >= 0) {
-        const onFirst = rng ? rng() < 0.5 : true;
-        const v0 = onFirst ? E_ON : E_OFF;
-        const v1 = onFirst ? E_OFF : E_ON;
-        const a = cloneState(st);
-        a.e[slEdge] = v0;
-        dfs(a, slEdge, -1);
-        if (solutions.length >= limit || exceeded) return;
-        st.e[slEdge] = v1;
-        dfs(st, slEdge, -1);
+        branchEdge(st, slEdge);
         return;
       }
     }

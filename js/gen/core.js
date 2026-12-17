@@ -1048,6 +1048,57 @@ export function hasSecondSolution(altP, rand, maxNodes = 30000) {
  * Verifies that dropping `fullBoard` (when active) OR dropping any single clue family (when >= 2 families
  * are active, or when paired with `fullBoard`) leaves at least 2 valid solutions.
  */
+/** True if two edge arrays match on all active edges of compiled puzzle `P`. */
+export function edgesEqual(P, a, b) {
+  if (!a || !b) return false;
+  for (let x = 0; x < P.numEdges; x++) {
+    if (P.edgeA[x] >= 0 && a[x] !== b[x]) return false;
+  }
+  return true;
+}
+
+const ARM_DR = [-1, 0, 1, 0];
+const ARM_DC = [0, 1, 0, -1];
+
+/**
+ * Visit every degree-2 loop vertex `(r, c)` on a `rows × cols` grid with its two incident
+ * directions `(d1, d2)` and straight arm lengths `(l1, l2)` along loop `edges`.
+ */
+export function forEachLoopVertexArms(rows, cols, edges, fn) {
+  const edgeOf = (r, c, d) => {
+    if (d === 0) return r > 0 ? 2 * ((r - 1) * cols + c) + 1 : -1;
+    if (d === 1) return c < cols - 1 ? 2 * (r * cols + c) : -1;
+    if (d === 2) return r < rows - 1 ? 2 * (r * cols + c) + 1 : -1;
+    return c > 0 ? 2 * (r * cols + (c - 1)) : -1;
+  };
+  const armLen = (r, c, d) => {
+    let len = 0, rr = r, cc = c;
+    while (true) {
+      const x = edgeOf(rr, cc, d);
+      if (x < 0 || edges[x] !== E_ON) break;
+      len++;
+      rr += ARM_DR[d];
+      cc += ARM_DC[d];
+    }
+    return len;
+  };
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      let d1 = -1, d2 = -1, cnt = 0;
+      for (let d = 0; d < 4; d++) {
+        const x = edgeOf(r, c, d);
+        if (x >= 0 && edges[x] === E_ON) {
+          if (cnt === 0) d1 = d;
+          else if (cnt === 1) d2 = d;
+          cnt++;
+        }
+      }
+      if (cnt !== 2) continue;
+      fn(r, c, d1, d2, armLen(r, c, d1), armLen(r, c, d2));
+    }
+  }
+}
+
 export function checkHybridNecessity(P, rand, { maxNodes = 30000 } = {}) {
   const variantFields = {};
   const families = [];
@@ -1058,20 +1109,25 @@ export function checkHybridNecessity(P, rand, { maxNodes = 30000 } = {}) {
       families.push({ key: v.field, v });
     }
   }
+  const regionFamKeys = new Set(['regionVisits', 'detour', 'moonsun']);
+  const regionFamCount = families.filter((f) => regionFamKeys.has(f.key)).length;
   const baseOpts = {
     name: P.name,
     rows: P.rows,
     cols: P.cols,
     clues: P.clues || [],
     ...variantFields,
+    ...(P.regions && P.regions.length ? { regions: P.regions } : {}),
     ...(P.voids && P.voids.length ? { voids: P.voids } : {}),
     ...(P.givens && P.givens.length ? { givens: P.givens } : {}),
     ...(P.fullBoard ? { fullBoard: true } : {}),
   };
 
   if (P.fullBoard) {
-    if (!hasSecondSolution(compile({ ...baseOpts, name: `${P.name}_nf`, fullBoard: false }), rand, maxNodes)) {
-      return false;
+    if (!P.hasRegionVisits && !P.hasDetour) {
+      if (!hasSecondSolution(compile({ ...baseOpts, name: `${P.name}_nf`, fullBoard: false }), rand, maxNodes)) {
+        return false;
+      }
     }
     if (families.length === 1) {
       const f0 = families[0];
@@ -1079,6 +1135,7 @@ export function checkHybridNecessity(P, rand, { maxNodes = 30000 } = {}) {
       if (f0.key === 'clues') dropOpts.clues = [];
       else {
         delete dropOpts[f0.key];
+        if (regionFamKeys.has(f0.key) && regionFamCount === 1) delete dropOpts.regions;
         if (f0.v && f0.v.auditDropClues) f0.v.auditDropClues(P, dropOpts);
       }
       if (!hasSecondSolution(compile(dropOpts), rand, maxNodes)) return false;
@@ -1091,6 +1148,7 @@ export function checkHybridNecessity(P, rand, { maxNodes = 30000 } = {}) {
       if (fam.key === 'clues') dropOpts.clues = [];
       else {
         delete dropOpts[fam.key];
+        if (regionFamKeys.has(fam.key) && regionFamCount === 1) delete dropOpts.regions;
         if (fam.v && fam.v.auditDropClues) fam.v.auditDropClues(P, dropOpts);
       }
       if (!hasSecondSolution(compile(dropOpts), rand, maxNodes)) return false;
@@ -1265,7 +1323,7 @@ export function pruneExactWithRollback({
     return { cachedRated: rated, provedSol, failed: false };
   }
   if (pass2Log.length === 0 || Date.now() >= deadline) {
-    return { cachedRated: null, provedSol, failed: checkK0 };
+    return { cachedRated: pass2Log.length === 0 ? rated : null, provedSol, failed: checkK0 };
   }
 
   let cursor = pass2Log.length;

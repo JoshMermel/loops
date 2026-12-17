@@ -2142,6 +2142,7 @@ export const castlewallVariant = {
     emitCwFrame(roles.problem, 'hint-castle-problem');
     return g;
   },
+  hasVertexClueAt: (P, i) => P.hasCastle && P.castleAtCell[i] >= 0,
   suppressFocusRing: (P, i) => P.castleAtCell[i] >= 0,
   renderPrint(P, { INK }) {
     let g = '';

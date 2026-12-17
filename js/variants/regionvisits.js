@@ -9,6 +9,7 @@
 import {
   regionOutlinePath, isRegionClueEdge, symmetryRegionClues, preservesRegionClueSymmetry,
 } from './_regions.js';
+import { formatChainEdgeSets } from './_segment_rays.js';
 
 const E_UNKNOWN = 0, E_ON = 1, E_OFF = 2;
 
@@ -535,7 +536,7 @@ export function regionVisitStates(P, marks) {
       if (a.hasInternalCycle || remStrands < 0 || (remStrands === 0 && remCells > 0) || remStrands > remCells) return 'bad';
     }
     const capInfo = computeRegionBorderCap(P, e, rv);
-    if (capInfo.onB + capInfo.totalCap < need) return 'bad';
+    if (!capInfo.overCap && capInfo.onB + capInfo.totalCap < need) return 'bad';
     if (P.fullBoard) {
       const fl = computeRegionBorderFloor(P, e, rv);
       if (!fl.overCap && fl.onB + fl.totalFloor > need) return 'bad';
@@ -1156,9 +1157,7 @@ export function describeRegionVisitChainStep(P, s, { cellName, edgeName, joinLis
   const { rule, info, sets } = s;
   if (!rule.startsWith('region')) return null;
   const loc = cellName(P, info.cell);
-  const on = sets.filter((x) => x[2] === E_ON).map((x) => edgeName(P, x[1]));
-  const off = sets.filter((x) => x[2] === E_OFF).map((x) => edgeName(P, x[1]));
-  const act = [on.length ? `draws ${joinList(on)}` : '', off.length ? `blocks ${joinList(off)}` : ''].filter(Boolean).join(' and ');
+  const act = formatChainEdgeSets(P, sets, edgeName, joinList);
   switch (rule) {
     case 'regionCrossCount':
       return `the region at ${loc} (${2 * info.k} border crossings) ${act}`;

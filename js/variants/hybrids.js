@@ -3,8 +3,6 @@
 // so adding new cross-family rules stays isolated to this module.
 import { E_ON, E_OFF, E_UNKNOWN, WHITE, BLACK, GRAY, OFF, LOOP } from '../logic.js';
 
-const { push } = Array.prototype;
-
 /**
  * `corralThroughSlither3`: A Corral ray can never pass straight through a Slitherlink `3`
  * (entering and exiting opposite sides requires two opposite E_OFF edges, impossible on a `3`).
@@ -662,5 +660,3 @@ export function describeHybridChainStep(P, s, helpers) {
   const hr = HYBRID_BY_ID.get(s.rule);
   return hr?.describeChainStep ? hr.describeChainStep(P, s, helpers) : null;
 }
-
-void push;

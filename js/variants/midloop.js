@@ -793,7 +793,7 @@ function diagnoseMidAxis(P, st, m, axis) {
 }
 
 /** Single-dot evaluator for Rule 5 (`midLengthForce`). Returns `{ sets, info }` or null. */
-function checkMidLengthForce(P, st, k) {
+function checkMidLengthForce(P, st, k, fast = false) {
   const m = P.midloop[k];
   const axis = knownAxisOf(P, st, m);
   if (axis < 0) return null;
@@ -836,6 +836,12 @@ function checkMidLengthForce(P, st, k) {
     if (capP >= 0 && e[capP] === E_UNKNOWN) sets.push(['e', capP, E_OFF]);
   }
   if (!sets.length) return null;
+  if (fast) {
+    return {
+      sets,
+      info: { midIdx: k, cell: m.a, cell2: m.b, axis, minK, exact: validCount === 1 },
+    };
+  }
   const diag = diagnoseMidAxis(P, st, m, axis);
   const kMin = m.dir === 'C' ? 1 : 0;
   const drawn = Math.max(lenN, lenP, kMin);
@@ -857,18 +863,19 @@ function checkMidLengthForce(P, st, k) {
  * Rule 5 (Medium, weight 11): Mid-loop exact-length / gap deduction — along a known axis,
  * eliminating impossible stop lengths forces a larger minimum extension or a unique cap.
  */
-function findMidLengthForce(P, st) {
+function findMidLengthForce(P, st, opts) {
   if (!P.hasMidloop) return [];
+  const fast = Boolean(opts && opts.fast);
   const out = [];
   for (let k = 0; k < P.midloop.length; k++) {
-    const h = checkMidLengthForce(P, st, k);
+    const h = checkMidLengthForce(P, st, k, fast);
     if (h) out.push(h);
   }
   return out;
 }
 
 /** Single-dot evaluator for Rule 6 (`midVertexParity`). Returns `{ sets, info }` or null. */
-function checkMidVertexParity(P, st, k) {
+function checkMidVertexParity(P, st, k, fast = false) {
   const m = P.midloop[k];
   if (m.dir !== 'C' || knownAxisOf(P, st, m) >= 0) return null;
   ensureRayScratch(P.rows > P.cols ? P.rows : P.cols);
@@ -892,6 +899,9 @@ function checkMidVertexParity(P, st, k) {
     if (e[posE[j]] === E_UNKNOWN) sets.push(['e', posE[j], E_ON]);
   }
   if (!sets.length) return null;
+  if (fast) {
+    return { sets, info: { midIdx: k, cell: i, axis } };
+  }
   const diag = diagnoseMidAxis(P, st, m, 1 - axis);
   const firstFail = diag.failAt.get(1) || (diag.failAt.size ? diag.failAt.values().next().value : null);
   return {
@@ -907,11 +917,12 @@ function checkMidVertexParity(P, st, k) {
  * Rule 6 (Medium, weight 12): Mid-loop vertex axis elimination — an unoriented vertex dot whose
  * one axis has zero feasible symmetric half-lengths must run along the other axis.
  */
-function findMidVertexParity(P, st) {
+function findMidVertexParity(P, st, opts) {
   if (!P.hasMidloop) return [];
+  const fast = Boolean(opts && opts.fast);
   const out = [];
   for (let k = 0; k < P.midloop.length; k++) {
-    const h = checkMidVertexParity(P, st, k);
+    const h = checkMidVertexParity(P, st, k, fast);
     if (h) out.push(h);
   }
   return out;

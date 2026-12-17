@@ -4600,8 +4600,8 @@
       "hidden": true,
       "tiers": {
         "Beginner": 35,
-        "Medium": 66,
-        "Hard": 27,
+        "Medium": 68,
+        "Hard": 25,
         "Expert": 3
       }
     }

@@ -1,7 +1,7 @@
 // Opt-in service worker for offline Loops play.
 // Registered only when the user enables "Offline play" in Settings.
 const CACHE_PREFIX = 'loops-';
-const SHELL_VERSION = 'b87c2c701d';
+const SHELL_VERSION = '189a7f3b12';
 const APP_CACHE = `loops-app-${SHELL_VERSION}`;
 const BOOK_CACHE = 'loops-books-v1';
 const NETWORK_TIMEOUT_MS = 4000;
@@ -254,14 +254,13 @@ async function handleNavigation(request, url) {
   const cached = rootNav
     ? (await cache.match(indexUrl)) || (await cache.match(resolveAsset('./')))
     : (await cache.match(request)) || (canonicalDoc ? await cache.match(canonicalDoc) : undefined);
+  if (rootNav && cached && request.cache !== 'reload') return cached;
   try {
     const raw = cached ? await fetchWithTimeout(request) : await fetch(request);
     const res = raw.redirected && isCacheable(raw) ? await cleanResponse(raw) : raw;
     if (isCacheable(res)) {
-      // Never overwrite an already-precached root index.html individually (keeps app shell atomic);
-      // populate on miss or update non-shell docs pages.
       if (rootNav) {
-        if (!cached) await safePut(cache, indexUrl, res.clone());
+        await safePut(cache, indexUrl, res.clone());
       } else {
         await safePut(cache, canonicalDoc || request, res.clone());
       }
@@ -277,10 +276,12 @@ async function handleAsset(request, url) {
   const cache = await caches.open(APP_CACHE);
   const cached = await cache.match(request);
   const isShell = isVersionedShellUrl(url.href);
+  // Serve versioned app-shell modules cache-first for atomic upgrades (driven by SHELL_VERSION)
+  // and instant startup even on stalled/lie-fi networks.
+  if (isShell && cached && request.cache !== 'reload') return cached;
   try {
     const res = cached ? await fetchWithTimeout(request) : await fetch(request);
-    // Keep versioned app-shell modules atomic: only cache individually if not yet cached or non-shell
-    if (isCacheable(res) && (!isShell || !cached)) {
+    if (isCacheable(res)) {
       await safePut(cache, request, res.clone());
     }
     return res;

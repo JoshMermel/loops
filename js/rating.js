@@ -1148,7 +1148,6 @@ function computeAllChokepoints(P, st) {
   if (chokepointCheck(P, st, true, precomp)) return out;
   const s2 = cloneState(st);
   for (let i = 0; i < N; i++) if (onc[i] > 0 && s2.cell[i] !== OFF) s2.cell[i] = LOOP;
-  if (chokepointCheck(P, s2, true)) return out;
   const savedEdges = [];
   for (let x = 0; x < numEdges; x++) {
     if (st.e[x] !== E_UNKNOWN) continue;
@@ -1189,7 +1188,7 @@ function computeAllChokepoints(P, st) {
           if (ex >= 0 && s2.e[ex] === E_UNKNOWN) { s2.e[ex] = E_OFF; savedEdges.push(ex); }
         }
       }
-      if (!easyContradiction(P, s2) && chokepointCheck(P, s2, true)) {
+      if (chokepointCheck(P, s2, true) && !easyContradiction(P, s2)) {
         const ck = chokepointCheck(P, s2, false);
         if (ck) {
           const trap = classifyCutTrap(P, s2, ck);
@@ -1323,53 +1322,115 @@ function computeAllChecker(P, st) {
   }
 
   // 2. Multi-exit rectangle / band saturation (row cuts, col cuts, corner quadrants, small rects <= 4x4)
-  const checkRect = (r1, r2, c1, c2) => {
-    let needLight = 0, needDark = 0;
-    const lightExits = [], darkExits = [];
-    for (let r = r1; r <= r2; r++) {
-      for (let c = c1; c <= c2; c++) {
-        const u = r * cols + c;
-        if (st.cell[u] === OFF) continue;
+  // Precompute O(N) 2D prefix sums for needLight/needDark and 1D boundary exit prefix sums so checkRect is O(1) on misses.
+  const cw = cols + 1;
+  const prefNL = new Int16Array((rows + 1) * cw);
+  const prefND = new Int16Array((rows + 1) * cw);
+  // 1D prefix sums along each row (top/bot exits) and each col (left/right exits)
+  const topL = new Int16Array(rows * cw), topD = new Int16Array(rows * cw);
+  const botL = new Int16Array(rows * cw), botD = new Int16Array(rows * cw);
+  const rh = rows + 1;
+  const leftL = new Int16Array(cols * rh), leftD = new Int16Array(cols * rh);
+  const rightL = new Int16Array(cols * rh), rightD = new Int16Array(cols * rh);
+  for (let r = 0; r < rows; r++) {
+    let rNL = 0, rND = 0, rTL = 0, rTD = 0, rBL = 0, rBD = 0;
+    for (let c = 0; c < cols; c++) {
+      const u = r * cols + c;
+      const active = st.cell[u] !== OFF && onc[u] < 2;
+      const isLight = ((r + c) & 1) === 0;
+      if (active) {
         const need = 2 - onc[u];
-        if (need <= 0) continue;
-        const isLight = ((r + c) & 1) === 0;
-        if (isLight) needLight += need; else needDark += need;
+        if (isLight) rNL += need; else rND += need;
         const u4 = u * 4;
-        if (r === r1 && r > 0) {
+        if (r > 0) {
           const x = ed[u4 + 0];
-          if (x >= 0 && st.e[x] === E_UNKNOWN && onc[nb[u4 + 0]] < 2) (isLight ? lightExits : darkExits).push(x);
+          if (x >= 0 && st.e[x] === E_UNKNOWN && onc[nb[u4 + 0]] < 2) { if (isLight) rTL++; else rTD++; }
         }
-        if (r === r2 && r + 1 < rows) {
+        if (r + 1 < rows) {
           const x = ed[u4 + 2];
-          if (x >= 0 && st.e[x] === E_UNKNOWN && onc[nb[u4 + 2]] < 2) (isLight ? lightExits : darkExits).push(x);
+          if (x >= 0 && st.e[x] === E_UNKNOWN && onc[nb[u4 + 2]] < 2) { if (isLight) rBL++; else rBD++; }
         }
-        if (c === c1 && c > 0) {
+      }
+      prefNL[(r + 1) * cw + (c + 1)] = prefNL[r * cw + (c + 1)] + rNL;
+      prefND[(r + 1) * cw + (c + 1)] = prefND[r * cw + (c + 1)] + rND;
+      topL[r * cw + (c + 1)] = rTL; topD[r * cw + (c + 1)] = rTD;
+      botL[r * cw + (c + 1)] = rBL; botD[r * cw + (c + 1)] = rBD;
+    }
+  }
+  for (let c = 0; c < cols; c++) {
+    let cLL = 0, cLD = 0, cRL = 0, cRD = 0;
+    for (let r = 0; r < rows; r++) {
+      const u = r * cols + c;
+      if (st.cell[u] !== OFF && onc[u] < 2) {
+        const isLight = ((r + c) & 1) === 0;
+        const u4 = u * 4;
+        if (c > 0) {
           const x = ed[u4 + 3];
-          if (x >= 0 && st.e[x] === E_UNKNOWN && onc[nb[u4 + 3]] < 2) (isLight ? lightExits : darkExits).push(x);
+          if (x >= 0 && st.e[x] === E_UNKNOWN && onc[nb[u4 + 3]] < 2) { if (isLight) cLL++; else cLD++; }
         }
-        if (c === c2 && c + 1 < cols) {
+        if (c + 1 < cols) {
           const x = ed[u4 + 1];
-          if (x >= 0 && st.e[x] === E_UNKNOWN && onc[nb[u4 + 1]] < 2) (isLight ? lightExits : darkExits).push(x);
+          if (x >= 0 && st.e[x] === E_UNKNOWN && onc[nb[u4 + 1]] < 2) { if (isLight) cRL++; else cRD++; }
+        }
+      }
+      leftL[c * rh + (r + 1)] = cLL; leftD[c * rh + (r + 1)] = cLD;
+      rightL[c * rh + (r + 1)] = cRL; rightD[c * rh + (r + 1)] = cRD;
+    }
+  }
+
+  const checkRect = (r1, r2, c1, c2) => {
+    const needLight = prefNL[(r2 + 1) * cw + (c2 + 1)] - prefNL[r1 * cw + (c2 + 1)]
+      - prefNL[(r2 + 1) * cw + c1] + prefNL[r1 * cw + c1];
+    const needDark = prefND[(r2 + 1) * cw + (c2 + 1)] - prefND[r1 * cw + (c2 + 1)]
+      - prefND[(r2 + 1) * cw + c1] + prefND[r1 * cw + c1];
+    const kL = (topL[r1 * cw + c2 + 1] - topL[r1 * cw + c1])
+      + (botL[r2 * cw + c2 + 1] - botL[r2 * cw + c1])
+      + (leftL[c1 * rh + r2 + 1] - leftL[c1 * rh + r1])
+      + (rightL[c2 * rh + r2 + 1] - rightL[c2 * rh + r1]);
+    const kD = (topD[r1 * cw + c2 + 1] - topD[r1 * cw + c1])
+      + (botD[r2 * cw + c2 + 1] - botD[r2 * cw + c1])
+      + (leftD[c1 * rh + r2 + 1] - leftD[c1 * rh + r1])
+      + (rightD[c2 * rh + r2 + 1] - rightD[c2 * rh + r1]);
+    if (kL + kD === 0) return;
+    const diff = needLight - needDark;
+    if (diff !== kL && diff !== -kD) return;
+    const lightExits = [], darkExits = [];
+    for (let c = c1; c <= c2; c++) {
+      if (r1 > 0) {
+        const u = r1 * cols + c;
+        if (st.cell[u] !== OFF && onc[u] < 2) {
+          const x = ed[u * 4 + 0];
+          if (x >= 0 && st.e[x] === E_UNKNOWN && onc[nb[u * 4 + 0]] < 2) ((((r1 + c) & 1) === 0) ? lightExits : darkExits).push(x);
+        }
+      }
+      if (r2 + 1 < rows) {
+        const u = r2 * cols + c;
+        if (st.cell[u] !== OFF && onc[u] < 2) {
+          const x = ed[u * 4 + 2];
+          if (x >= 0 && st.e[x] === E_UNKNOWN && onc[nb[u * 4 + 2]] < 2) ((((r2 + c) & 1) === 0) ? lightExits : darkExits).push(x);
         }
       }
     }
-    const kL = lightExits.length, kD = darkExits.length;
-    if (kL + kD === 0) return;
-    const diff = needLight - needDark;
-    if (diff > kL || diff < -kD) return;
-    let sets = null;
-    if (diff === kL) {
-      sets = [
-        ...lightExits.map((x) => ['e', x, E_ON]),
-        ...darkExits.map((x) => ['e', x, E_OFF]),
-      ];
-    } else if (diff === -kD) {
-      sets = [
-        ...darkExits.map((x) => ['e', x, E_ON]),
-        ...lightExits.map((x) => ['e', x, E_OFF]),
-      ];
+    for (let r = r1; r <= r2; r++) {
+      if (c1 > 0) {
+        const u = r * cols + c1;
+        if (st.cell[u] !== OFF && onc[u] < 2) {
+          const x = ed[u * 4 + 3];
+          if (x >= 0 && st.e[x] === E_UNKNOWN && onc[nb[u * 4 + 3]] < 2) ((((r + c1) & 1) === 0) ? lightExits : darkExits).push(x);
+        }
+      }
+      if (c2 + 1 < cols) {
+        const u = r * cols + c2;
+        if (st.cell[u] !== OFF && onc[u] < 2) {
+          const x = ed[u * 4 + 1];
+          if (x >= 0 && st.e[x] === E_UNKNOWN && onc[nb[u * 4 + 1]] < 2) ((((r + c2) & 1) === 0) ? lightExits : darkExits).push(x);
+        }
+      }
     }
-    if (!sets || !sets.length) return;
+    const sets = diff === kL
+      ? [...lightExits.map((x) => ['e', x, E_ON]), ...darkExits.map((x) => ['e', x, E_OFF])]
+      : [...darkExits.map((x) => ['e', x, E_ON]), ...lightExits.map((x) => ['e', x, E_OFF])];
+    if (!sets.length) return;
     const area = [];
     for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) area.push(r * cols + c);
     pushUnique(sets, { mode: 'rect', rect: [r1, r2, c1, c2], area, needLight, needDark, diff });
@@ -1812,7 +1873,7 @@ export const RULES = [
   defRule({ id: 'shadeConnect', tier: 'Hard', weight: 34, find: findShadeConnect, label: 'an Inside/Outside shading bottleneck or enclosed pocket cannot trap an Outside pocket away from the border or split Inside regions apart — any unshaded pocket cut off from the border must be Inside, and any pocket cut off from the loop’s interior must be Outside' }),
   defRule({ id: 'blackStraightShade', tier: 'Hard', weight: 36, circleOnly: true, find: findBlackStraightShade, label: 'a loop cannot pass straight through a vertex flanked by two same-side diagonal squares, blocking a black circle from extending through it' }),
   defRule({ id: 'checkerParity', tier: 'Hard', weight: 36, fullBoardOnly: true, find: findChecker(false), label: 'checkerboard light/dark dot counts in a full-board region force its exit segments' }),
-  defRule({ id: 'faceClue', tier: 'Hard', weight: 38, find: (P, st, o) => (!P.clueCells.length && P.hasSlither ? [] : findFaceClue(P, st, o)), extra: extraFaceClue, label: 'advanced inside/outside shading (white-circle or Mid-loop diagonals, black 3-to-1 corners, or relative coloring) shades a square Inside or Outside, or forces an edge' }),
+  defRule({ id: 'faceClue', tier: 'Hard', weight: 38, find: (P, st, o) => (P.hasSlither && (!P.clueCells.length || (o && o.stepCache && o.stepCache.faceSlitherEmpty)) ? [] : findFaceClue(P, st, o)), extra: extraFaceClue, label: 'advanced inside/outside shading (white-circle or Mid-loop diagonals, black 3-to-1 corners, or relative coloring) shades a square Inside or Outside, or forces an edge' }),
   defRule({ id: 'shadeConnectClue', tier: 'Hard', weight: 40, find: findShadeConnectClue, label: 'advanced or relative Inside/Outside shading reveals a bottleneck square, doorway, or enclosed relative group — if one side of an unanchored group is cut off from the border or interior, the whole group anchors to Inside and Outside' }),
   defRule({ id: 'blackBothTurnsFail', tier: 'Hard', weight: 42, circleOnly: true, find: findBlackBothTurnsFail, label: 'imagining a black circle extending one way leaves both perpendicular turns immediately breaking a rule, forcing it the opposite way' }),
   defRule({ id: 'faceSlither', tier: 'Hard', weight: 30, slitherOnly: true, find: findFaceSlither, extra: extraFaceClue, label: 'inside/outside shading around numbered Slitherlink squares (and circles on hybrids) — a 2 always has two Inside and two Outside neighbors, a 1 has three matching its own color and one opposite, and a 3 has three opposite and one matching — shades a square Inside or Outside, or forces an edge' }),
@@ -1854,6 +1915,20 @@ const isHybridBoard = (P) => {
   let n = (P.clueCells.length > 0 ? 1 : 0) + (P.fullBoard ? 1 : 0);
   for (let i = 0; i < VARIANTS_CANONICAL.length; i++) if (VARIANTS_CANONICAL[i].active(P)) n++;
   return (P._isHybrid = n >= 2);
+};
+
+const ruleAppliesStatic = (rule, P) => (
+  (!rule.variant || rule.variant.active(P))
+  && (!rule.active || rule.active.length > 1 || rule.active(P))
+  && (!rule.slitherOnly || P.hasSlither)
+  && (!rule.circleOnly || P.clueCells.length > 0)
+  && (!rule.fullBoardOnly || P.fullBoard)
+  && (!rule.hybridOnly || isHybridBoard(P))
+);
+
+const humanOrderFor = (P) => {
+  if (P._humanOrder) return P._humanOrder;
+  return (P._humanOrder = HUMAN_ORDER.filter((r) => ruleAppliesStatic(r, P)));
 };
 
 export const ruleApplies = (rule, P, st) => (
@@ -2048,10 +2123,12 @@ export function nextSteps(P, st, bookkeeping = null, without = null, maxWeight =
     return imagineAllowed(found) ? found : null;
   };
 
-  for (const rule of HUMAN_ORDER) {
+  const activeOrder = humanOrderFor(P);
+  for (let ri = 0; ri < activeOrder.length; ri++) {
+    const rule = activeOrder[ri];
     if (rule.weight > maxWeight) break;
     if (without && without.includes(rule.id)) continue;
-    if (!ruleApplies(rule, P, st)) continue;
+    if ((rule.grayOnly && !st.hasGray) || (rule.active && rule.active.length > 1 && !rule.active(P, st))) continue;
     // Before costly or lookahead rules beyond IMAGINE_AFTER, search imagine up to the current tier ceiling so cheaper imagine
     // skips expensive Tarjan/parity scans (while Hard ceiling HARD_MAX+1 skips non-frontier & area scans).
     if ((rule.costly || rule.lookahead) && rule.weight > IMAGINE_AFTER) {

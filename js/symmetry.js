@@ -52,14 +52,12 @@ export function detectSymmetries(P) {
       edgeMap[x] = tx;
     }
     if (!ok) continue;
-    if (P.hasRegions && !preservesRegionSymmetry(P, cellMap)) continue;
 
     for (let vi = 0; vi < VARIANTS_CANONICAL.length && ok; vi++) {
       const v = VARIANTS_CANONICAL[vi];
       if (v.active(P) && v.preservesSymmetry && !v.preservesSymmetry(P, def, cellMap, edgeMap)) ok = false;
     }
     if (!ok) continue;
-    if (P.hasRegions && !preservesRegionSymmetry(P, cellMap)) continue;
     out.push({ id: def.id, refl: def.refl, cellMap, edgeMap });
   }
 
@@ -85,6 +83,8 @@ export function findSymmetry(P, st, opts) {
   const { rows, cols, N, numEdges, ed, edgeA, edgeB, isVoid } = P;
   const out = [];
   const seenEdge = new Set();
+  const seenGray = new Set();
+  const seenShGray = new Set();
 
   // 1. Direct mirror/rotation copy of known edges and resolved gray circles
   for (const sym of syms) {
@@ -107,7 +107,8 @@ export function findSymmetry(P, st, opts) {
         const cv = st.clue[i];
         if (cv !== WHITE && cv !== BLACK) continue;
         const ti = cellMap[i];
-        if (ti !== i && st.clue[ti] === GRAY) {
+        if (ti !== i && st.clue[ti] === GRAY && !seenGray.has(ti)) {
+          seenGray.add(ti);
           out.push({
             sets: [['g', ti, cv]],
             info: { kind: 'copy', sym: sym.id, srcCell: i, dstCell: ti, grayVal: cv },
@@ -120,7 +121,8 @@ export function findSymmetry(P, st, opts) {
         const cv = st.shColor[i];
         if (cv !== WHITE && cv !== BLACK) continue;
         const ti = cellMap[i];
-        if (ti !== i && st.shColor[ti] === GRAY) {
+        if (ti !== i && st.shColor[ti] === GRAY && !seenShGray.has(ti)) {
+          seenShGray.add(ti);
           out.push({
             sets: [['sg', ti, cv]],
             info: { kind: 'copy', sym: sym.id, srcCell: i, dstCell: ti, grayVal: cv },

@@ -2,7 +2,7 @@
 import { compile, E_ON } from '../logic.js';
 import { rate, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
 import {
-  randomLoop,
+  randomLoop, forEachLoopVertexArms,
   BEGINNER_UPTO, MEDIUM_UPTO,
   checkFullPoolSolvable, pruneRulePass, pruneExactWithRollback,
   rateMatchesTarget, verifyUniqueSolution, attachPuzzleMeta,
@@ -16,44 +16,10 @@ export const SHINGOKI_STYLES = new Set(['shingoki', 'shingoki-white', 'shingoki-
  *   - Turn vertex: `{ r, c, t: 'B', n: l1 + l2 }`.
  */
 export function allowedShingoki(rows, cols, edges) {
-  const edgeOf = (r, c, d) => {
-    if (d === 0) return r > 0 ? 2 * ((r - 1) * cols + c) + 1 : -1;
-    if (d === 1) return c < cols - 1 ? 2 * (r * cols + c) : -1;
-    if (d === 2) return r < rows - 1 ? 2 * (r * cols + c) + 1 : -1;
-    return c > 0 ? 2 * (r * cols + (c - 1)) : -1;
-  };
-  const DR = [-1, 0, 1, 0], DC = [0, 1, 0, -1];
-  const armLen = (r, c, d) => {
-    let len = 0, rr = r, cc = c;
-    while (true) {
-      const x = edgeOf(rr, cc, d);
-      if (x < 0 || edges[x] !== E_ON) break;
-      len++;
-      rr += DR[d];
-      cc += DC[d];
-    }
-    return len;
-  };
-
   const out = [];
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      let d1 = -1, d2 = -1, cnt = 0;
-      for (let d = 0; d < 4; d++) {
-        const x = edgeOf(r, c, d);
-        if (x >= 0 && edges[x] === E_ON) {
-          if (cnt === 0) d1 = d;
-          else if (cnt === 1) d2 = d;
-          cnt++;
-        }
-      }
-      if (cnt !== 2) continue;
-      const l1 = armLen(r, c, d1);
-      const l2 = armLen(r, c, d2);
-      const t = (d1 ^ 2) === d2 ? 'W' : 'B';
-      out.push({ r, c, t, n: l1 + l2 });
-    }
-  }
+  forEachLoopVertexArms(rows, cols, edges, (r, c, d1, d2, l1, l2) => {
+    out.push({ r, c, t: (d1 ^ 2) === d2 ? 'W' : 'B', n: l1 + l2 });
+  });
   return out;
 }
 

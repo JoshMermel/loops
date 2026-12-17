@@ -16,7 +16,7 @@
 //   * tap any other intersection      -> no-op (prevents accidental marks)
 // handlers.onStart() / handlers.onEnd(cancelled) bracket every gesture (1 undo step per gesture).
 import { colName, edgeCells, WHITE, BLACK, GRAY, OFF, LOOP, E_ON, E_OFF } from './logic.js';
-import { VARIANTS_CANONICAL, supportsCellNotes, isOpenNoteCell } from './variants/index.js';
+import { VARIANTS_CANONICAL, supportsCellNotes, isOpenNoteCell, hasAnyVertexClue } from './variants/index.js';
 import { regionBordersPath } from './variants/_regions.js';
 import { makeColorKeeper, assignPathColors } from './pathcolors.js';
 import { makeGrace } from './grace.js';
@@ -85,6 +85,7 @@ export class Board {
     this.hoverEdge = -1;
     this.hoverFace = -1;
     this._svg = null;
+    this._svgRect = null;
     this._mountedP = null;
     this._layers = null;
     this._layerHtml = null;
@@ -279,7 +280,7 @@ export class Board {
     // 2. Dynamic hint dual-tile tints (centered on intersections, under the lattice tracks)
     let hintUnderHtml = '';
     if (hint) {
-      if (hint.faces && fr > 0 && fc > 0) {
+      if (fr > 0 && fc > 0) {
         const emitHintFaces = (list, cls) => {
           const seenH = faceHoleId ? new Set() : null;
           for (const f of list || []) {
@@ -295,46 +296,30 @@ export class Board {
             }
           }
         };
-        const hasFaceTargets = Boolean(hint.targets && ((hint.targets.faceIn && hint.targets.faceIn.length) || (hint.targets.faceOut && hint.targets.faceOut.length)));
-        const relativeSides = !hint.faces.anchored && !hasFaceTargets;
-        emitHintFaces(hint.faces.in, relativeSides ? 'hint-face-a' : 'hint-face-in');
-        emitHintFaces(hint.faces.out, relativeSides ? 'hint-face-b' : 'hint-face-out');
-        if (relativeSides) {
-          const emitSideTags = (list, tag, cls) => {
-            for (const f of list || []) {
-              if ((faceExt && faceExt[f]) || (faceHoleId && faceHoleId[f] >= 0)) continue;
-              const r = (f / fc) | 0, c = f % fc;
-              hintUnderHtml += `<text class="hint-side-tag ${cls}" x="${vx(c) + 6}" y="${vy(r) + 13}">${tag}</text>`;
-            }
-          };
-          emitSideTags(hint.faces.in, 'A', 'hint-side-tag-a');
-          emitSideTags(hint.faces.out, 'B', 'hint-side-tag-b');
+        if (hint.faces) {
+          const hasFaceTargets = Boolean(hint.targets && ((hint.targets.faceIn && hint.targets.faceIn.length) || (hint.targets.faceOut && hint.targets.faceOut.length)));
+          const relativeSides = !hint.faces.anchored && !hasFaceTargets;
+          emitHintFaces(hint.faces.in, relativeSides ? 'hint-face-a' : 'hint-face-in');
+          emitHintFaces(hint.faces.out, relativeSides ? 'hint-face-b' : 'hint-face-out');
+          if (relativeSides) {
+            const emitSideTags = (list, tag, cls) => {
+              for (const f of list || []) {
+                if ((faceExt && faceExt[f]) || (faceHoleId && faceHoleId[f] >= 0)) continue;
+                const r = (f / fc) | 0, c = f % fc;
+                hintUnderHtml += `<text class="hint-side-tag ${cls}" x="${vx(c) + 6}" y="${vy(r) + 13}">${tag}</text>`;
+              }
+            };
+            emitSideTags(hint.faces.in, 'A', 'hint-side-tag-a');
+            emitSideTags(hint.faces.out, 'B', 'hint-side-tag-b');
+          }
+          emitHintFaces(hint.faces.clue, 'hint-clue');
+          emitHintFaces(hint.faces.focus, 'hint-focus');
+          emitHintFaces(hint.faces.problem, 'hint-problem');
         }
-        emitHintFaces(hint.faces.clue, 'hint-clue');
-        emitHintFaces(hint.faces.focus, 'hint-focus');
-        emitHintFaces(hint.faces.problem, 'hint-problem');
         if (hint.targets) {
           emitHintFaces(hint.targets.faceIn, 'ghost-face-in');
           emitHintFaces(hint.targets.faceOut, 'ghost-face-out');
         }
-      } else if (hint.targets && fr > 0 && fc > 0 && ((hint.targets.faceIn && hint.targets.faceIn.length) || (hint.targets.faceOut && hint.targets.faceOut.length))) {
-        const emitGhostFaces = (list, cls) => {
-          const seenH = faceHoleId ? new Set() : null;
-          for (const f of list || []) {
-            if (faceExt && faceExt[f]) continue;
-            const hid = faceHoleId ? faceHoleId[f] : -1;
-            if (hid >= 0) {
-              if (seenH.has(hid)) continue;
-              seenH.add(hid);
-              hintUnderHtml += `<path class="${cls}" fill-rule="evenodd" d="${shape.holeInsetPaths[hid]}"/>`;
-            } else {
-              const r = (f / fc) | 0, c = f % fc;
-              hintUnderHtml += `<rect class="${cls}" x="${vx(c) + 2}" y="${vy(r) + 2}" width="${S - 4}" height="${S - 4}" rx="4"/>`;
-            }
-          }
-        };
-        emitGhostFaces(hint.targets.faceIn, 'ghost-face-in');
-        emitGhostFaces(hint.targets.faceOut, 'ghost-face-out');
       }
       const tile = (i, cls, pad = 0) => `<rect class="${cls}" x="${ix(i) - S / 2 + pad}" y="${iy(i) - S / 2 + pad}" width="${S - 2 * pad}" height="${S - 2 * pad}" rx="${pad ? 8 : 0}"/>`;
       for (const i of hint.undecided || []) if (!P.hasVoids || !P.isVoid[i]) hintUnderHtml += tile(i, 'hint-undecided', 2);
@@ -542,8 +527,7 @@ export class Board {
       if (hint.checker && roles.area && roles.area.length) {
         const rDot = S * 0.125;
         for (const i of roles.area) {
-          if ((P.hasVoids && P.isVoid[i]) || P.clue[i]) continue;
-          if (P.hasMidloop && P.midloopAtCell[i] >= 0) continue;
+          if ((P.hasVoids && P.isVoid[i]) || hasAnyVertexClue(P, i)) continue;
           const r = (i / P.cols) | 0, c = i % P.cols;
           const cls = ((r + c) & 1) === 0 ? 'hint-checker-dot-light' : 'hint-checker-dot-dark';
           marksTopHtml += `<circle class="${cls}" cx="${ix(i)}" cy="${iy(i)}" r="${rDot}"/>`;
@@ -622,19 +606,7 @@ export class Board {
           || (P.hasInout && P.inoutAt[f] >= 0)
           || (P.hasMyopia && P.myopiaAt[f] >= 0),
         );
-        const hasVertexClue = (v) => Boolean(
-          P.clue[v] !== 0
-          || (P.hasMidloop && P.midloopAtCell[v] >= 0)
-          || (P.hasGeradeweg && P.geradeAtCell[v] >= 0)
-          || (P.hasShingoki && P.shingokiAtCell[v] >= 0)
-          || (P.hasBalance && P.balanceAtCell[v] >= 0)
-          || (P.hasMoonSun && P.moonsunAtCell[v] >= 0)
-          || (P.hasNagareru && P.nagareruAtCell[v] >= 0)
-          || (P.hasSlalom && (v === P.slalomOriginCell || P.slalomBlockAt[v] >= 0))
-          || (P.hasLinesweeper && P.lsAtCell[v] >= 0)
-          || (P.hasTapaLoop && P.tlAtCell[v] >= 0)
-          || (P.hasCastleWalls && P.castleAtCell && P.castleAtCell[v] >= 0),
-        );
+        const hasVertexClue = (v) => hasAnyVertexClue(P, v);
         const placed = [];
         const collides = (x, y) => placed.some(([px, py]) => Math.hypot(px - x, py - y) < 14);
         const boardMinX = PAD - 4, boardMaxX = PAD + (P.cols - 1) * S + 4;
@@ -910,8 +882,7 @@ export class Board {
         if (this.hoverEdge >= 0 && !hoverAutoX && !hoverGiven) {
           const [a, b] = edgeCells(P, this.hoverEdge);
           const mx = (ix(a) + ix(b)) / 2, my = (iy(a) + iy(b)) / 2;
-          const hr = (P.hasMidloop && P.midloopAtEdge[this.hoverEdge] >= 0) ? S * 0.24 : S * 0.16;
-          nodes.push(svgEl('circle', { class: 'edge-hover', cx: mx, cy: my, r: hr }));
+          nodes.push(svgEl('circle', { class: 'edge-hover', cx: mx, cy: my, r: S * 0.16 }));
         } else if (this.hoverCell >= 0) {
           if (P.clue[this.hoverCell] === GRAY) {
             const k = P.grayAt ? P.grayAt[this.hoverCell] : -1;
@@ -965,7 +936,7 @@ export class Board {
   coordsFromEvent(e) {
     const svg = this._svg || this.el.querySelector('svg');
     if (!svg || !this.P) return null;
-    const rect = svg.getBoundingClientRect();
+    const rect = (this.gesture && this._svgRect) || svg.getBoundingClientRect();
     if (!rect.width || !rect.height) return null;
     const { W, H } = this.size();
     const sx = ((e.clientX - rect.left) / rect.width) * W;
@@ -988,9 +959,11 @@ export class Board {
       return;
     }
     if ((e.pointerType === 'touch' && e.isPrimary === false) || (e.button !== 0 && e.button !== 2)) return;
+    const svg = this._svg || this.el.querySelector('svg');
+    this._svgRect = svg ? svg.getBoundingClientRect() : null;
     const c = this.coordsFromEvent(e);
     const hit = c ? hitTestCoords(this.P, c.gx, c.gy, { touch: e.pointerType === 'touch' }) : null;
-    if (!hit) return;
+    if (!hit) { this._svgRect = null; return; }
     e.preventDefault();
     try { this.el.setPointerCapture(e.pointerId); } catch { /* ignore */ }
     this._clearLongPress();
@@ -1085,6 +1058,7 @@ export class Board {
     this._clearLongPress();
     const g = this.gesture;
     this.gesture = null;
+    this._svgRect = null;
     try { this.el.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
     const isTappableCell = this.P && (
       this.P.clue[g.startHit.cell] === GRAY
@@ -1115,6 +1089,7 @@ export class Board {
     if (!this.gesture) return;
     const id = this.gesture.id;
     this.gesture = null;
+    this._svgRect = null;
     try { this.el.releasePointerCapture(id); } catch { /* ignore */ }
     const prevRender = this._renderSeq || 0;
     this.h.onEnd(false);
@@ -1126,6 +1101,7 @@ export class Board {
     if (!this.gesture) return;
     const id = this.gesture.id;
     this.gesture = null;
+    this._svgRect = null;
     try { this.el.releasePointerCapture(id); } catch { /* ignore */ }
     const prevRender = this._renderSeq || 0;
     this.h.onEnd(true);

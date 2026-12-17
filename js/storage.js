@@ -66,6 +66,7 @@ function sanitizeSavePayload(raw) {
   if (isDigitString(raw.asg) && out.sg && raw.asg.length === out.sg.length) out.asg = raw.asg;
   if (isDigitString(raw.ms)) out.ms = raw.ms;
   if (isDigitString(raw.ams) && out.ms && raw.ams.length === out.ms.length) out.ams = raw.ams;
+  if (isDigitString(raw.c)) out.c = raw.c;
   return out;
 }
 

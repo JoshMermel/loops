@@ -238,10 +238,8 @@ export function classifyImagine(P, baseState, edge, steps, broke, area, grayCell
   let maxDist = 0;
   let disjointJumps = 0;
   let tipSwitches = 0;
-  const seedCells = new Set([a, b]);
   const cluster = new Set([a, b]);
   let prevCells = new Set([a, b]);
-  let allTouchSeed = true;
   const clueIds = new Set();
   if (grayCell >= 0) clueIds.add(`c:${grayCell}`);
   const recordStepClue = (s) => {
@@ -252,6 +250,9 @@ export function classifyImagine(P, baseState, edge, steps, broke, area, grayCell
     if (inf.castleIdx !== undefined && inf.castleIdx >= 0) { clueIds.add(`cw:${inf.castleIdx}`); return; }
     if (inf.corralIdx !== undefined && inf.corralIdx >= 0) { clueIds.add(`kr:${inf.corralIdx}`); return; }
     if (inf.myIdx !== undefined && inf.myIdx >= 0) { clueIds.add(`my:${inf.myIdx}`); return; }
+    if (inf.myopiaIdx !== undefined && inf.myopiaIdx >= 0) { clueIds.add(`my:${inf.myopiaIdx}`); return; }
+    if (inf.rvIdx !== undefined && inf.rvIdx >= 0) { clueIds.add(`rv:${inf.rvIdx}`); return; }
+    if (inf.dtIdx !== undefined && inf.dtIdx >= 0) { clueIds.add(`dt:${inf.dtIdx}`); return; }
     if (inf.face !== undefined && inf.face >= 0) { clueIds.add(`f:${inf.face}`); return; }
     if (inf.cell !== undefined && inf.cell >= 0) clueIds.add(`c:${inf.cell}`);
   };
@@ -263,6 +264,9 @@ export function classifyImagine(P, baseState, edge, steps, broke, area, grayCell
     if (br.castleIdx !== undefined && br.castleIdx >= 0) { clueIds.add(`cw:${br.castleIdx}`); return; }
     if (br.corralIdx !== undefined && br.corralIdx >= 0) { clueIds.add(`kr:${br.corralIdx}`); return; }
     if (br.myIdx !== undefined && br.myIdx >= 0) { clueIds.add(`my:${br.myIdx}`); return; }
+    if (br.myopiaIdx !== undefined && br.myopiaIdx >= 0) { clueIds.add(`my:${br.myopiaIdx}`); return; }
+    if (br.rvIdx !== undefined && br.rvIdx >= 0) { clueIds.add(`rv:${br.rvIdx}`); return; }
+    if (br.dtIdx !== undefined && br.dtIdx >= 0) { clueIds.add(`dt:${br.dtIdx}`); return; }
     if (br.face !== undefined && br.face >= 0) { clueIds.add(`f:${br.face}`); return; }
     if (br.cell !== undefined && br.cell >= 0) clueIds.add(`c:${br.cell}`);
   };
@@ -297,18 +301,16 @@ export function classifyImagine(P, baseState, edge, steps, broke, area, grayCell
     }
     for (let k = 0; k < s.sets.length; k++) {
       const [kind, idx] = s.sets[k];
-      if (kind === 'c' || kind === 'g') curCells.add(idx);
-      else { curCells.add(P.edgeA[idx]); curCells.add(P.edgeB[idx]); }
+      if (kind === 'c' || kind === 'g' || kind === 'sg') curCells.add(idx);
+      else if (kind === 'e') { curCells.add(P.edgeA[idx]); curCells.add(P.edgeB[idx]); }
     }
     let touchesCluster = false;
     let touchesPrev = false;
-    let touchesSeed = false;
     for (const c of curCells) {
       const d = distToEdge(c);
       if (d > maxDist) maxDist = d;
       if (!touchesCluster) for (const p of cluster) if (dist(c, p) <= 1) { touchesCluster = true; break; }
       if (!touchesPrev) for (const p of prevCells) if (dist(c, p) <= 1) { touchesPrev = true; break; }
-      if (!touchesSeed) for (const p of seedCells) if (dist(c, p) <= 1) { touchesSeed = true; break; }
     }
     if (curCells.size > 0) {
       if (!touchesCluster) disjointJumps++;
@@ -320,11 +322,6 @@ export function classifyImagine(P, baseState, edge, steps, broke, area, grayCell
         || (i === 0 && grayCell < 0 && s.info && s.info.cell >= 0 && s.info.cell !== a && s.info.cell !== b)
       );
       if (!touchesPrev || disconnectedForcedShift) tipSwitches++;
-      if (i === 0 && folded0) {
-        for (const c of curCells) seedCells.add(c);
-      } else if (!touchesSeed) {
-        allTouchSeed = false;
-      }
       for (const c of curCells) cluster.add(c);
       prevCells = curCells;
     }
@@ -351,7 +348,6 @@ export function classifyImagine(P, baseState, edge, steps, broke, area, grayCell
 
   const contiguous = disjointJumps === 0 && !usesEarlyCloseRule;
   const pureThread = contiguous && tipSwitches === 0;
-  const parallelLocal = false; // Disconnected multi-segment pinches belong to dedicated named rules (e.g. blackBothTurnsFail) or Expert!
   let hasMediumInner = false;
   for (let i = 0; i < nSteps; i++) {
     if (MEDIUM_INNER_RULES.has(steps[i].rule)) { hasMediumInner = true; break; }
@@ -367,12 +363,12 @@ export function classifyImagine(P, baseState, edge, steps, broke, area, grayCell
     const cost = Math.min(HARD_MAX, 74 + 2 * mentalSteps + (areaLen > 6 ? 2 : 0));
     return { rule: 'imagineTrace', tier: 'Hard', cost, maxDist, pureThread, isFrontier, mentalSteps, areaSimple };
   }
-  if (!hasMediumInner && !area && isFrontier && (pureThread || parallelLocal) && clueIds.size <= 1 && mentalSteps <= 2 && maxDist <= 4) {
+  if (!hasMediumInner && !area && isFrontier && pureThread && clueIds.size <= 1 && mentalSteps <= 2 && maxDist <= 4) {
     const cost = Math.min(HARD_MAX, 70 + 2 * Math.max(1, mentalSteps) + Math.min(3, maxDist));
     return { rule: 'imagineTrace', tier: 'Hard', cost, maxDist, pureThread: pureThread || parallelLocal, isFrontier, mentalSteps };
   }
   const areaPenalty = area ? (areaSimple ? 6 : 14) : 0;
-  const cost = 80 + 4 * Math.max(1, mentalSteps) + areaPenalty + ((pureThread || parallelLocal) ? 0 : 6) + (isFrontier ? 0 : 4);
+  const cost = 80 + 4 * Math.max(1, mentalSteps) + areaPenalty + (pureThread ? 0 : 6) + (isFrontier ? 0 : 4);
   return { rule: 'imagineChain', tier: 'Expert', cost, maxDist, pureThread, isFrontier, mentalSteps, areaSimple };
 }
 
@@ -1539,12 +1535,12 @@ function runHypothesis(P, baseState, edge, val, {
       if (scope) { scope.checkCycle = false; scope.newOn.length = 0; }
       for (let k = 0; k < step.sets.length; k++) {
         const [kind, idx, v] = step.sets[k];
-        if (kind === 'g') {
+        if (kind === 'g' || kind === 'sg') {
           touched.push(idx);
         } else if (kind === 'c') {
           touched.push(idx);
           if (scoped) touchCell(idx, v === LOOP);
-        } else {
+        } else if (kind === 'e') {
           const a = P.edgeA[idx], b = P.edgeB[idx];
           touched.push(a, b);
           if (scoped) {
@@ -1874,6 +1870,7 @@ function bestImagineCore(P, st, {
       baseE: baseOk ? new Int8Array(stProp.e) : null,
       baseCycle: baseOk ? stProp.cycle : false,
       baseHasArea: null,
+      propCache: new Map(),
       corralSnap: baseOk && P.hasCorral ? captureCorralParityBase(P, stProp) : null,
       castleSnap: baseOk && P.hasCastleWalls && !P.hasCorral ? captureCastleParityBase(P, stProp) : null,
     };
@@ -1926,10 +1923,17 @@ function bestImagineCore(P, st, {
       const bVal = baseOk ? baseE[x] : E_UNKNOWN;
       for (let vi = 0; vi < 2; vi++) {
         const val = vi === 0 ? E_ON : E_OFF;
+        const pKey = (x << 2) | val;
         let propOk;
-        if (baseOk && bVal !== E_UNKNOWN) {
+        let chg;
+        const cached = base.propCache.get(pKey);
+        if (cached) {
+          propOk = cached.propOk;
+          chg = cached.changed;
+        } else if (baseOk && bVal !== E_UNKNOWN) {
           propOk = bVal === val;
-          ic.changed[slot * 2 + vi] = 1;
+          chg = 1;
+          base.propCache.set(pKey, { propOk, changed: chg, areaHit: null });
         } else {
           stProp.cell.set(baseOk ? baseCell : st.cell);
           stProp.e.set(baseOk ? baseE : st.e);
@@ -1938,8 +1942,10 @@ function bestImagineCore(P, st, {
           stProp.cycle = baseOk ? baseCycle : st.cycle;
           stProp.e[x] = val;
           propOk = propTrial(x);
-          ic.changed[slot * 2 + vi] = (!propOk || lastPropChanges > 0) ? 1 : 0;
+          chg = (!propOk || lastPropChanges > 0) ? 1 : 0;
+          base.propCache.set(pKey, { propOk, changed: chg, areaHit: propOk ? null : true });
         }
+        ic.changed[slot * 2 + vi] = chg;
         if (!propOk) {
           const r = runHypothesis(P, st, x, val, { maxSteps: MAX_STEPS, checkArea: false, allowMedium });
           if (r.broke) {
@@ -2072,8 +2078,12 @@ function bestImagineCore(P, st, {
         // (disabled on Corral/Slitherlink where findEasyStep has corralWallCap / 2-square slitherLineIn outside exact=false propagate)
         if (baseFixed && !P.hasCorral && !P.hasSlither && !ic.changed[ei * 2 + vi]) continue;
         let mayHit;
-        if (baseOk && bVal !== E_UNKNOWN) {
+        const cached = base.propCache.get(key);
+        if (cached && cached.areaHit !== null) {
+          mayHit = cached.areaHit;
+        } else if (baseOk && bVal !== E_UNKNOWN) {
           mayHit = bVal !== val || base.baseHasArea;
+          if (cached) cached.areaHit = mayHit;
         } else {
           stProp.cell.set(baseOk ? baseCell : st.cell);
           stProp.e.set(baseOk ? baseE : st.e);
@@ -2084,6 +2094,7 @@ function bestImagineCore(P, st, {
           // skipEasy=true when propagate succeeded (already guaranteed no easy contradiction);
           // if propagate contradicted beyond MAX_STEPS, still check for a shorter <=AREA_STEPS area hit
           mayHit = !propTrial(x) || areaContradiction(P, stProp);
+          if (cached) cached.areaHit = mayHit;
         }
         if (mayHit) {
           const r = runHypothesis(P, st, x, val, { maxSteps: AREA_STEPS, checkArea: true, allowMedium });

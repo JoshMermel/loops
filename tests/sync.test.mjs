@@ -36,15 +36,22 @@ function makeFakeFirebase(initialDocs = {}) {
             },
             async set(payload, opts) {
               writes.push({ uid, payload, opts });
-              const prev = docs.get(uid) || {};
-              const next = opts?.merge ? { ...prev } : {};
-              for (const [k, v] of Object.entries(payload)) {
-                if (v && v.__union) {
-                  next[k] = [...new Set([...(Array.isArray(prev[k]) ? prev[k] : []), ...v.__union])];
-                } else {
-                  next[k] = v;
+              const deepMerge = (base, patch) => {
+                const out = { ...base };
+                for (const [k, v] of Object.entries(patch)) {
+                  if (v && v.__union) {
+                    out[k] = [...new Set([...(Array.isArray(base[k]) ? base[k] : []), ...v.__union])];
+                  } else if (v && typeof v === 'object' && !Array.isArray(v)
+                    && base[k] && typeof base[k] === 'object' && !Array.isArray(base[k])) {
+                    out[k] = deepMerge(base[k], v);
+                  } else {
+                    out[k] = structuredClone(v);
+                  }
                 }
-              }
+                return out;
+              };
+              const prev = docs.get(uid) || {};
+              const next = opts?.merge ? deepMerge(prev, payload) : deepMerge({}, payload);
               docs.set(uid, next);
             },
           }),
@@ -154,7 +161,7 @@ test('cloudSync propagates clearedAt from another device and clearAllAndSync cle
     loops_save_s1: JSON.stringify({ e: '11' }),
   }));
   const { adapter, docs, triggerAuth } = makeFakeFirebase({
-    u1: { solved: [], clearedAt: 200 },
+    u1: { solved: [], bookCounts: { 'intro-masyu': 3 }, clearedAt: 200 },
   });
   let replaced = 0;
   const sync = createCloudSync({
@@ -174,6 +181,7 @@ test('cloudSync propagates clearedAt from another device and clearAllAndSync cle
   store.set('loops_solved', JSON.stringify(['s2']));
   await sync.clearAllAndSync();
   assert.deepEqual(docs.get('u1').solved, []);
+  assert.deepEqual(docs.get('u1').bookCounts, {});
   assert.ok(docs.get('u1').clearedAt > 200);
   assert.ok(store.get(EPOCH_KEY));
 });
@@ -225,6 +233,7 @@ test('cloudSync offline clearAllAndSync clears immediately and pushes clear on r
   await triggerAuth({ uid: 'u1' });
   assert.deepEqual(JSON.parse(store.get('loops_solved') || '[]'), []);
   assert.deepEqual(docs.get('u1').solved, []);
+  assert.deepEqual(docs.get('u1').bookCounts, {});
   assert.ok(docs.get('u1').clearedAt > 100);
 });
 

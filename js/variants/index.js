@@ -28,7 +28,7 @@
  * @property {Array<Object>} rules
  * @property {(rule: Object, P: CompiledPuzzle, sets: Array, info: Object, ctx: Object) => ?Object} explain
  * @property {(ruleId: string, info: Object, ctx: Object) => ?string} describeChainStep
- * @property {(P: CompiledPuzzle, info: Object, ctx: Object) => ?string} describeCloseTarget
+ * @property {(P: CompiledPuzzle, info: Object, ctx: Object) => ?{ label: string, shortLabel?: string, cells?: number[], faces?: Object }} describeCloseTarget
  * @property {(P: CompiledPuzzle, info: Object, ctx: Object) => ?string} describeBroke
  * @property {(P: CompiledPuzzle) => boolean} preservesSymmetry
  * @property {{ id: string, title: string }} docSection
@@ -144,13 +144,20 @@ export function supportsCellNotes(P) {
   return false;
 }
 
+/** True if intersection `i` carries a circle or any active variant's vertex/tile clue. */
+export function hasAnyVertexClue(P, i) {
+  if (!P || i < 0 || i >= P.N) return false;
+  if (P.clue[i] !== 0) return true;
+  for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
+    const v = VARIANTS_CANONICAL[vi];
+    if (v.hasVertexClueAt && v.active(P) && v.hasVertexClueAt(P, i)) return true;
+  }
+  return false;
+}
+
 /** True if intersection `i` is an open (non-void, non-clue) dot accepting player On-loop / Off-loop notes. */
 export function isOpenNoteCell(P, i) {
   if (!P || i < 0 || i >= P.N || !supportsCellNotes(P)) return false;
-  if ((P.hasVoids && P.isVoid[i]) || P.clue[i] !== 0) return false;
-  for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
-    const v = VARIANTS_CANONICAL[vi];
-    if (v.hasVertexClueAt && v.active(P) && v.hasVertexClueAt(P, i)) return false;
-  }
+  if ((P.hasVoids && P.isVoid[i]) || hasAnyVertexClue(P, i)) return false;
   return true;
 }

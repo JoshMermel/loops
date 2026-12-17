@@ -1,6 +1,6 @@
 // Slitherlink & Slitherlink-hybrid puzzle generator.
 import { compile, solve } from '../logic.js';
-import { rate, solvedByRules, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
+import { rate, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
 import {
   shuffle, randomLoop, randomSymmetricLoop, allowedClues, allowedSlither, clueOrbitKeys, faceOrbitKeys,
   BEGINNER_UPTO, MEDIUM_UPTO, isImpossibleSymFull, sampleSymmetricFullLoop,

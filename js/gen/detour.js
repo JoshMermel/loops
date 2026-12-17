@@ -47,9 +47,6 @@ export function generateDetourPuzzle({
     });
     if (!p0.ok) continue;
 
-    // Slight bias to keep 0-turn and all-turn regions and larger rooms while pruning mundane clues first
-    const regSizes = new Map();
-    for (const rid of regions) regSizes.set(rid, (regSizes.get(rid) || 0) + 1);
     const ordered = shuffle(allDetour.slice(), rand);
     const active = new Uint8Array(ordered.length).fill(1);
     let activeCount = ordered.length;

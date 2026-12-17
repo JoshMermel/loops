@@ -292,7 +292,7 @@ function matchBuiltinStyle(recipe, symLayout) {
     if (el === 'uchisoto' && recipe.fullBoard && !recipe.swiss && symLayout === 'none') {
       return { style: 'full-uchisoto', layout: 'none', targetMix: null };
     }
-    if (el === 'myopia' && !recipe.fullBoard && !recipe.swiss) {
+    if (el === 'myopia' && !recipe.fullBoard && !recipe.swiss && symLayout !== 'transpose') {
       return { style: recipe.myopia === 'ties' ? 'myopia-ties' : 'myopia', layout: symLayout, targetMix: null };
     }
     if (el === 'entry-exit') return { style: 'entry-exit', layout: 'none', targetMix: null };
@@ -300,7 +300,7 @@ function matchBuiltinStyle(recipe, symLayout) {
     if (el === 'detour') return { style: 'detour', layout: 'none', targetMix: null };
     if (el === 'givens' && recipe.fullBoard) {
       if (recipe.swiss && symLayout === 'none' && recipe.givens === 'both') return { style: 'full-swiss', layout: 'none', targetMix: null };
-      if (recipe.swiss) return null;
+      if (recipe.swiss || symLayout === 'transpose') return null;
       const map = { both: 'full-mixed', segments: 'full-lines', crosses: 'full-walls' };
       return { style: map[recipe.givens], layout: symLayout, targetMix: null };
     }
@@ -561,12 +561,15 @@ function sampleLoopForRecipe(recipe, symLayout, rand) {
         tilePts.push(...pts);
       }
       if (tilePts.length < 3) return null;
-      if ((N - tilePts.length) % 2 !== 0) tilePts.pop();
+      if ((N - tilePts.length) % 2 !== 0) {
+        if (symLayout !== 'none') return null;
+        tilePts.pop();
+      }
       const empty = compile({ name: 'c_cw', rows, cols, clues: [], voids: tilePts, fullBoard: true });
-      const s = symLayout !== 'none'
+      if (empty.activeLight !== empty.activeDark) return null;
+      const edges = symLayout !== 'none'
         ? sampleSymmetricFullLoop(empty, symLayout, rand, 6000)
-        : solve(empty, { limit: 1, maxNodes: 6000, rng: rand });
-      const edges = s && s.edges ? s.edges : (s && s.count ? s.solutions[0].e : null);
+        : (() => { const s = solve(empty, { limit: 1, maxNodes: 6000, rng: rand }); return s.count ? s.solutions[0].e : null; })();
       if (!edges || !isSolved(empty, edges)) return null;
       const ext = extractCastleTilesFromLoop(empty, edges, tilePts, rand);
       if (!ext || ext.castleInit.length < 2) return null;
@@ -604,10 +607,10 @@ function sampleLoopForRecipe(recipe, symLayout, rand) {
     if (fullBoard && (N - baseVoids.length) % 2 !== 0) return null;
     const empty = compile({ name: 'c_sw', rows, cols, clues: [], voids: baseVoids, ...(fullBoard ? { fullBoard: true } : {}) });
     if (fullBoard) {
-      const solRes = symLayout !== 'none'
+      if (empty.activeLight !== empty.activeDark) return null;
+      const edges = symLayout !== 'none'
         ? sampleSymmetricFullLoop(empty, symLayout, rand, 6000)
-        : solve(empty, { limit: 1, maxNodes: 6000, rng: rand });
-      const edges = solRes && solRes.edges ? solRes.edges : (solRes && solRes.count ? solRes.solutions[0].e : null);
+        : (() => { const s = solve(empty, { limit: 1, maxNodes: 6000, rng: rand }); return s.count ? s.solutions[0].e : null; })();
       if (!edges || !isSolved(empty, edges)) return null;
       return { empty, edges, baseVoids, castleInit: null };
     }
@@ -620,9 +623,9 @@ function sampleLoopForRecipe(recipe, symLayout, rand) {
   const empty = compile({ name: 'c_rect', rows, cols, clues: [], ...(fullBoard ? { fullBoard: true } : {}) });
   if (fullBoard) {
     if (symLayout !== 'none') {
-      const s = sampleSymmetricFullLoop(empty, symLayout, rand, 6000);
-      if (!s || !s.edges) return null;
-      return { empty, edges: s.edges, baseVoids: [], castleInit: null };
+      const edges = sampleSymmetricFullLoop(empty, symLayout, rand, 6000);
+      if (!edges || !isSolved(empty, edges)) return null;
+      return { empty, edges, baseVoids: [], castleInit: null };
     }
     const solRes = solve(empty, { limit: 1, maxNodes: 8000, rng: rand });
     if (!solRes.count) return null;
@@ -958,7 +961,10 @@ export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed =
 
   // Fast-path: pure single-genre built-in generator (uses specialized genre tuning!)
   const builtinSingle = recipe.symmetry !== 'any' ? matchBuiltinStyle(recipe, recipe.symmetry) : null;
-  const isAnySymBuiltin = recipe.symmetry === 'any' && matchBuiltinStyle(recipe, 'rot180') !== null;
+  const isAnySymBuiltin = recipe.symmetry === 'any'
+    && matchBuiltinStyle(recipe, 'rot180') !== null
+    && matchBuiltinStyle(recipe, 'mirror') !== null
+    && (recipe.rows !== recipe.cols || matchBuiltinStyle(recipe, 'transpose') !== null);
 
   const { maxTier: sizeMaxTier } = sizeCapsFor(recipe.rows, recipe.cols);
   const effectiveCeiling = wantTier || sizeMaxTier;
@@ -1065,11 +1071,14 @@ export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed =
     if (P0.hasCastle && hasInvalidCastleTile(P0)) continue;
 
     // Check full pool solvability (fast reject if even all clues aren't unique)
+    const hasNonMasyu = P0.hasSlither || P0.hasMidloop || P0.hasCastle || P0.hasCorral
+      || P0.hasGeradeweg || P0.hasShingoki || P0.hasBalance || P0.hasMyopia || P0.hasInout;
     const p0 = checkFullPoolSolvable(P0, {
       beginnerOnly,
       mediumOnly,
       fastUpto,
       pruneNodeCap,
+      skipPropagateForBeginner: hasNonMasyu,
     });
     if (!p0.ok) continue;
 
