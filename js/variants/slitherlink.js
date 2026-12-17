@@ -739,8 +739,9 @@ function scanSlitherCornerOne(sc, P, st, onHit) {
   return null;
 }
 
-function scanSlitherLineInOne(sc, P, st, onHit) {
+function scanSlitherLineInOne(sc, P, st, onHit, mode = 'any') {
   if (sc.n === 0) return null;
+  if (mode === 'full3' && sc.n !== 3) return null;
   const { cols, faceEdges, ed } = P;
   const e = st.e;
   const f4 = sc.f * 4;
@@ -753,6 +754,8 @@ function scanSlitherLineInOne(sc, P, st, onHit) {
   }
   const rem = sc.n - on;
   if (rem < 1 || unk !== rem + 1 || unk < 2) return null;
+  if (mode === 'full3' && !(sc.n === 3 && rem === 3 && unk === 4)) return null;
+  if (mode === 'reduced' && unk >= 4) return null;
   for (let ci = 0; ci < 4; ci++) {
     const [dr, dc, fea, feb, oppA, oppB, odA, odB] = CORNER_SPEC[ci];
     const ea = faceEdges[f4 + fea], eb = faceEdges[f4 + feb];
@@ -949,17 +952,29 @@ export function findSlitherDiag3(P, st) {
 }
 
 /**
- * Generalized line-into-corner rule (covers 3 with 0 X's, 2 with 1 X, 1 with 2 X's, etc.):
- * Whenever a square needs `rem >= 1` of its `unk = rem + 1` remaining unknown edges, and a single
- * outside segment enters a corner `v` whose two edges on the square are both unknown, at most one
- * of those two edges can be ON — forcing all other unknown sides of the square ON and blocking the
- * other outside exit at `v`.
+ * Classic line-into-a-3 rule (Beginner): when a single outside segment enters a corner `v`
+ * of an open 3 square (all 4 sides undecided), at most one of the two sides at `v` can be ON,
+ * forcing both opposite sides ON and blocking the other outside exit at `v`.
  */
 export function findSlitherLineIn(P, st) {
   if (!P.hasSlither) return [];
   const out = [];
   const push = (sets, info) => { out.push({ sets, info }); return null; };
-  for (let k = 0; k < P.slither.length; k++) scanSlitherLineInOne(P.slither[k], P, st, push);
+  for (let k = 0; k < P.slither.length; k++) scanSlitherLineInOne(P.slither[k], P, st, push, 'full3');
+  return out;
+}
+
+/**
+ * Reduced line-into-corner rule (Medium): when a square already has at least one decided side
+ * and needs `rem` of its `unk = rem + 1` remaining open sides (e.g. a 2 with one ✕, a 3 with one
+ * drawn side, or a 1 with two ✕s), a single segment entering corner `v` uses at most one side at
+ * `v` — forcing the remaining open side(s) ON and blocking the other outside exit at `v`.
+ */
+export function findSlitherReducedLineIn(P, st) {
+  if (!P.hasSlither) return [];
+  const out = [];
+  const push = (sets, info) => { out.push({ sets, info }); return null; };
+  for (let k = 0; k < P.slither.length; k++) scanSlitherLineInOne(P.slither[k], P, st, push, 'reduced');
   return out;
 }
 
@@ -1213,9 +1228,10 @@ export const SLITHER_RULES = [
   { id: 'slitherCorner', tier: 'Beginner', weight: 3, find: findSlitherCorner, label: 'a 3 or 1 at a blocked corner forces both of its corner sides on (for 3) or off (for 1)' },
   { id: 'slitherAdjacent3', tier: 'Beginner', weight: 5, find: findSlitherAdjacent3, label: 'two orthogonally adjacent 3s force three parallel segments and cross out the shared-vertex extensions' },
   { id: 'slitherDiag3', tier: 'Beginner', weight: 6, find: findSlitherDiag3, label: 'two diagonally adjacent 3s force both outer corners on' },
-  { id: 'slitherLineIn', tier: 'Beginner', weight: 6, find: findSlitherLineIn, label: 'a segment entering a corner of a square with one spare side (e.g. a 3, or a 2 with one X) forces its other open sides on and blocks the other exit' },
+  { id: 'slitherLineIn', tier: 'Beginner', weight: 6, find: findSlitherLineIn, label: 'a segment entering a corner of an open 3 square forces both opposite sides on and blocks the other outside exit' },
   { id: 'slitherCorner2', tier: 'Medium', weight: 10, find: findSlitherCorner2, label: 'a 2 at a blocked corner couples its two corner sides (both on or both off), forcing exits at its adjacent and opposite corners' },
   { id: 'slither1Exit', tier: 'Medium', weight: 10, find: findSlither1Exit, label: 'a 1 whose only two open sides meet at one corner must send exactly one outside segment from that corner' },
+  { id: 'slitherReducedLineIn', tier: 'Medium', weight: 10, find: findSlitherReducedLineIn, label: 'a segment entering a corner of a reduced square with one spare open side (e.g. a 2 with one X, or a 1 with two Xs) forces its far open side on and blocks the other outside exit' },
   { id: 'slither2DiagExit', tier: 'Medium', weight: 11, find: findSlither2DiagExit, label: 'a segment forced into one corner of a 2 forces exactly one outside segment at the diagonally opposite corner' },
   { id: 'slitherStraightCorner', tier: 'Medium', weight: 11, hybridOnly: true, find: findSlitherStraightCorner, label: 'a forced-straight clue (white circle, Mid-loop dot, white Shingoki diamond, or straight Detour dot) on a corner of a Slitherlink square contributes exactly one of its two corner sides, forcing the opposite sides' },
   { id: 'slither1LineIn', tier: 'Medium', weight: 12, find: findSlither1LineIn, label: 'a segment forced into a corner of a 1 crosses out its two opposite sides' },
@@ -1243,6 +1259,7 @@ export function describeSlitherChainStep(P, s, { faceName }) {
     case 'slitherDiag3':
       return `the diagonal 3 squares ${fn} and ${faceName(P, info.face2)} force their outer corners`;
     case 'slitherLineIn':
+    case 'slitherReducedLineIn':
       return `the segment entering the ${info.n ?? 3} square ${fn} forces its remaining sides`;
     case 'slither1LineIn':
       return `the segment entering the 1 square ${fn} crosses out its opposite sides`;
@@ -1331,17 +1348,31 @@ export function explainSlitherStep(P, step, helpers) {
         nudge: 'Look at the two highlighted diagonally touching 3s.',
         text: `The two diagonal 3s cannot both turn sharply around their shared corner ${cellName(P, info.cell)}, so each must use both of its outer sides — ${marks}.`,
       };
-    case 'slitherLineIn': {
+    case 'slitherLineIn':
+    case 'slitherReducedLineIn': {
       const n = info.n ?? 3;
       const cn = cellName(P, info.cell);
       addFace(faces.focus, info.face);
       roles.focus.push(info.cell);
       nudgeRoles.focus.push(info.cell);
-      const text = (n === 3 && (info.unk ?? 4) === 4)
-        ? `A line enters corner ${cn} of the highlighted 3, so only 1 of its sides at ${cn} can be used — forcing both opposite sides on: ${marks}.`
-        : info.rem === 1
-          ? `A line enters corner ${cn} of the highlighted ${n}, which needs 1 of its sides at ${cn} — so the line must turn into the square: ${marks}.`
-          : `A line enters corner ${cn} of the highlighted ${n}, leaving at most 1 side at ${cn}; to get ${info.rem} of its ${info.unk} open sides, its other side must be drawn: ${marks}.`;
+      const hasOn = targets.segOn.length > 0;
+      const hasOff = targets.segOff.length > 0;
+      let text;
+      if (n === 3 && (info.unk ?? 4) === 4) {
+        text = hasOn && hasOff
+          ? `A line enters corner ${cn} of the highlighted 3, so it can use at most 1 side at ${cn} — both opposite sides must be drawn and the line at ${cn} must turn into the 3: ${marks}.`
+          : hasOn
+            ? `A line enters corner ${cn} of the highlighted 3, so it can use at most 1 side at ${cn} — both opposite sides must be drawn: ${marks}.`
+            : `A line enters corner ${cn} of the highlighted 3, which still needs 1 of its two sides at ${cn} — so the line must turn into the 3: ${marks}.`;
+      } else if (info.rem === 1) {
+        text = `A line enters corner ${cn} of the highlighted ${n}, which still needs 1 of its two open sides at ${cn} — so the line must turn into the ${n}: ${marks}.`;
+      } else {
+        text = hasOn && hasOff
+          ? `A line enters corner ${cn} of the highlighted ${n}, leaving at most 1 side at ${cn}. To get ${info.rem} of its ${info.unk} open sides, its far side must be drawn and the line at ${cn} must turn into the ${n}: ${marks}.`
+          : hasOn
+            ? `A line enters corner ${cn} of the highlighted ${n}, leaving at most 1 side at ${cn} — to get ${info.rem} of its ${info.unk} open sides, its far side must be drawn: ${marks}.`
+            : `A line enters corner ${cn} of the highlighted ${n}, which still needs 1 of its two open sides at ${cn} — so the line must turn into the ${n}: ${marks}.`;
+      }
       return {
         nudge: `Look at the segment entering corner ${cn} of the highlighted ${n}.`,
         text,
@@ -1469,7 +1500,7 @@ export function findEasySlitherStep(P, st, tryEmit, scopedFaces = null) {
   }
   const emitLineIn = (sets, info) => tryEmit('slitherLineIn', sets, info);
   for (let k = 0; k < slLen; k++) {
-    const s = scanSlitherLineInOne(P.slither[scopedFaces ? scopedFaces[k] : k], P, st, emitLineIn);
+    const s = scanSlitherLineInOne(P.slither[scopedFaces ? scopedFaces[k] : k], P, st, emitLineIn, 'full3');
     if (s) return s;
   }
   return null;

@@ -400,11 +400,12 @@ test('faceClue and faceShade explanations include shading text and Inside/Outsid
   assert.ok(ex1cnt.text.includes('1 opposite-side neighbor,'), `sl1cnt grammar: ${ex1cnt.text}`);
   assert.ok(!ex1cnt.text.includes('1 opposite-side neighbors'), `sl1cnt plural bug: ${ex1cnt.text}`);
 
-  // SLITHER-7X7-HARD-007: chained premise hops must count toward `hops` so direct 1-hop slitherMod2
+  // SLITHER-7X7-HARD-007 (pinned fixture): chained premise hops must count toward `hops` so direct 1-hop slitherMod2
   // shades B5-C6 (face 29) Inside first with "opposite the outside border (Inside)" before the 2 shades A4-B5/C4-D5.
-  const sl7 = parseCsv(fs.readFileSync(path.join(root, 'data/slither-7x7-hard.csv'), 'utf8'))
-    .find((p) => p.name === 'SLITHER-7X7-HARD-007');
-  assert.ok(sl7, 'expected SLITHER-7X7-HARD-007');
+  const sl7 = parseCsv(
+    'name,rows,cols,clues,solution,rules,tier,score\n'
+    + 'SLITHER-7X7-HARD-007,8,8,0:1:S1;0:4:S1;0:6:S3;1:0:S0;1:1:S2;1:3:S3;2:5:S3;2:6:S3;3:1:S2;4:0:S3;4:3:S0;4:6:S2;5:0:S3;5:6:S1;6:2:S3;6:5:S2;6:6:S0,##6aaaac##56c6a9#695556c#5695395695#3c693c5#695#693c569#3aa939##,faceSlither,Hard,94\n',
+  )[0];
   const Psl7 = compile(sl7);
   const rsl7 = rate(Psl7);
   const fs7 = rsl7.steps.find((s) => s.rule === 'faceSlither');
@@ -412,6 +413,17 @@ test('faceClue and faceShade explanations include shading text and Inside/Outsid
   assert.deepEqual(fs7.sets, [['f', 29, 1]], 'faceSlither should shade B5-C6 Inside first instead of jumping ahead');
   const ex7 = explainStep(Psl7, fs7);
   assert.ok(ex7.text.includes('opposite the outside border (Inside)'), `sl7 text: ${ex7.text}`);
+
+  // slitherReducedLineIn (Medium): explains both drawing the far side and why the entering line must turn in
+  const P2li = compile({ name: 's2li_exp', rows: 5, cols: 5, clues: [], slither: [{ r: 1, c: 1, n: 2 }] });
+  const st2li = initialState(P2li);
+  st2li.e[P2li.faceEdges[(1 * 4 + 1) * 4 + 1]] = E_OFF;
+  st2li.e[P2li.ed[(1 * 5 + 1) * 4 + 0]] = E_ON;
+  const stp2li = nextSteps(P2li, st2li);
+  assert.equal(stp2li.rule, 'slitherReducedLineIn');
+  assert.equal(stp2li.tier, 'Medium');
+  const ex2li = explainStep(P2li, { rule: stp2li.rule, sets: stp2li.firings[0].sets, info: stp2li.firings[0].info });
+  assert.ok(ex2li.text.includes('its far side must be drawn and the line at B2 must turn into the 2'), `s2li text: ${ex2li.text}`);
 });
 
 test('advanceHint implements two-press progression, multi-firing cycling, dismiss recovery, and immediate wrong/stuck', () => {
@@ -979,11 +991,12 @@ test('shadeConnectClue anchorInTrap/anchorOutTrap avoids inverted face tints and
   assert.equal(exp.faces.focus.length, 0, 'should not obscure target shading with yellow focus fill');
   assert.ok(exp.faces.problem.length > 0 && exp.faces.nudgeFocus.length > 0);
 
-  // SLITHER-7X7-HARD-003: linked wall separating top-right Inside group {G1-H2, G3-H4} from main Inside
+  // SLITHER-7X7-HARD-003 (pinned fixture): linked wall separating top-right Inside group {G1-H2, G3-H4} from main Inside
   // anchors via anchorInSplit (pointing directly at the stranded top-right Inside group, not far-away C5-D6)
-  const sl3 = parseCsv(fs.readFileSync(path.join(root, 'data/slither-7x7-hard.csv'), 'utf8'))
-    .find((p) => p.name === 'SLITHER-7X7-HARD-003');
-  assert.ok(sl3, 'expected SLITHER-7X7-HARD-003');
+  const sl3 = parseCsv(
+    'name,rows,cols,clues,solution,rules,tier,score\n'
+    + 'SLITHER-7X7-HARD-003,8,8,0:0:S3;0:6:S3;1:2:S3;1:5:S3;2:0:S3;2:1:S3;2:6:S3;3:2:S1;3:4:S0;4:1:S3;5:2:S3;5:5:S1;5:6:S2;6:0:S1;6:4:S3;6:5:S3,6aaaaaac3aac#6a96c69#3ac539###6956aac#5#53ac5#3c3aa956c5####3939,shadeConnectClue,Hard,58\n',
+  )[0];
   const Psl3 = compile(sl3);
   const rsl3 = rate(Psl3);
   const splitStep = rsl3.steps.find((s) => s.rule === 'shadeConnectClue' && s.info.mode === 'anchorInSplit');

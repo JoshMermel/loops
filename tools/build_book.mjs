@@ -555,6 +555,17 @@ export function buildBook(opts, ctx = {}) {
   manifest.books = manifest.books || [];
   const at = manifest.books.findIndex((b) => b.id === id);
   const prev = at >= 0 ? manifest.books[at] : {};
+  const tc = { Beginner: 0, Medium: 0, Hard: 0, Expert: 0, Plus: 0 };
+  const tierCounts = {};
+  for (const p of puzzles) {
+    if (p.rules === 'unsolved') tc.Plus++;
+    else tc[p.tier] = (tc[p.tier] || 0) + 1;
+    if (p.tier) tierCounts[p.tier] = (tierCounts[p.tier] || 0) + 1;
+  }
+  const orderedTiers = {};
+  for (const t of ['Beginner', 'Medium', 'Hard', 'Expert']) {
+    if (tierCounts[t]) orderedTiers[t] = tierCounts[t];
+  }
   const entry = {
     ...prev,
     id,
@@ -562,6 +573,7 @@ export function buildBook(opts, ctx = {}) {
     label,
     file: `data/${id}.csv`,
     count: puzzles.length,
+    tiers: orderedTiers,
   };
   if (group !== null) entry.group = group;
   if (sub !== null) { if (sub) entry.sub = sub; else delete entry.sub; }
@@ -577,11 +589,6 @@ export function buildBook(opts, ctx = {}) {
     fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
   }
 
-  const tc = { Beginner: 0, Medium: 0, Hard: 0, Expert: 0, Plus: 0 };
-  for (const p of puzzles) {
-    if (p.rules === 'unsolved') tc.Plus++;
-    else tc[p.tier] = (tc[p.tier] || 0) + 1;
-  }
   const plusTag = tc.Plus ? ` E+=${tc.Plus}` : '';
   const bonusTag = bonusPickedCount ? ` +${bonusPickedCount} bonus` : '';
   console.log(`Built data/${id}.csv: ${puzzles.length} puzzles (B=${tc.Beginner} M=${tc.Medium} H=${tc.Hard} E=${tc.Expert}${plusTag}${bonusTag})`);

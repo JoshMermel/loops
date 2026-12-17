@@ -1013,33 +1013,36 @@ test('Slitherlink rules & faceSlither fire cleanly and are 100% sound on pure, +
   assert.equal(rAdj.length, 1);
   assert.equal(rAdj[0].sets.length, 5);
 
-  // Direct slitherLineIn (3 with 0 X, 2 with 1 X, 1 with 2 X), slither1LineIn, and faceSlither checks
+  // Direct slitherLineIn (Beginner: open 3 with 0 X), slitherReducedLineIn (Medium: 2 with 1 X, 1 with 2 X), slither1LineIn, and faceSlither checks
   const P3in = compile({ name: 's3in', rows: 5, cols: 5, clues: [], slither: [{ r: 1, c: 1, n: 3 }] });
   const st3in = initialState(P3in);
   st3in.e[P3in.ed[(1 * 5 + 1) * 4 + 0]] = E_ON; // line enters NW corner (1,1) from north
   const r3in = RULES.find((r) => r.id === 'slitherLineIn').find(P3in, st3in);
   assert.equal(r3in.length, 1);
   assert.equal(r3in[0].sets.length, 3);
+  assert.equal(RULES.find((r) => r.id === 'slitherReducedLineIn').find(P3in, st3in).length, 0);
 
-  // Generalized slitherLineIn on a 2 with 1 X: incoming line at NW corner forces the other open opposite side ON and blocks W exit
+  // Reduced slitherReducedLineIn (Medium) on a 2 with 1 X: incoming line at NW corner forces the other open opposite side ON and blocks W exit
   const P2in = compile({ name: 's2in', rows: 5, cols: 5, clues: [], slither: [{ r: 1, c: 1, n: 2 }] });
   const st2in = initialState(P2in);
   const f2in = 1 * 4 + 1;
   st2in.e[P2in.faceEdges[f2in * 4 + 1]] = E_OFF; // east side of 2 is X
   st2in.e[P2in.ed[(1 * 5 + 1) * 4 + 0]] = E_ON;  // line enters NW corner (1,1) from north
-  const r2in = RULES.find((r) => r.id === 'slitherLineIn').find(P2in, st2in);
+  assert.equal(RULES.find((r) => r.id === 'slitherLineIn').find(P2in, st2in).length, 0);
+  const r2in = RULES.find((r) => r.id === 'slitherReducedLineIn').find(P2in, st2in);
   assert.equal(r2in.length, 1);
   assert.equal(r2in[0].sets.length, 2); // south side ON + west outside exit OFF
   assert.ok(r2in[0].sets.some(([k, x, v]) => k === 'e' && x === P2in.faceEdges[f2in * 4 + 2] && v === E_ON));
   assert.ok(r2in[0].sets.some(([k, x, v]) => k === 'e' && x === P2in.ed[(1 * 5 + 1) * 4 + 3] && v === E_OFF));
 
-  // Generalized slitherLineIn on a 1 with 2 X's: incoming line at NW corner must enter the 1, blocking west outside exit
+  // Reduced slitherReducedLineIn (Medium) on a 1 with 2 X's: incoming line at NW corner must enter the 1, blocking west outside exit
   const P1x = compile({ name: 's1x', rows: 5, cols: 5, clues: [], slither: [{ r: 1, c: 1, n: 1 }] });
   const st1x = initialState(P1x);
   st1x.e[P1x.faceEdges[f2in * 4 + 1]] = E_OFF;
   st1x.e[P1x.faceEdges[f2in * 4 + 2]] = E_OFF;
   st1x.e[P1x.ed[(1 * 5 + 1) * 4 + 0]] = E_ON;
-  const r1x = RULES.find((r) => r.id === 'slitherLineIn').find(P1x, st1x);
+  assert.equal(RULES.find((r) => r.id === 'slitherLineIn').find(P1x, st1x).length, 0);
+  const r1x = RULES.find((r) => r.id === 'slitherReducedLineIn').find(P1x, st1x);
   assert.equal(r1x.length, 1);
   assert.deepEqual(r1x[0].sets, [['e', P1x.ed[(1 * 5 + 1) * 4 + 3], E_OFF]]);
 

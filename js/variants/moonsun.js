@@ -2115,7 +2115,7 @@ export function explainMoonSunStep(P, { rule, info, targets }, { cellName, edgeN
       roles?.focus.push(info.pivot);
       nudgeRoles?.focus.push(info.pivot);
       return {
-        nudge: `Look at ${cellName(P, info.pivot)} — check whether it must use the border between these two rooms.`,
+        nudge: `Look at ${cellName(P, info.pivot)} — check how the loop interacts with the border between these two rooms.`,
         text: `${cellName(P, info.pivot)} needs the single allowed crossing between these two rooms to avoid a dead end, so no other shared border edge can be used${tail}`,
       };
     }

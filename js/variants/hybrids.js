@@ -619,7 +619,7 @@ export const HYBRID_RULES = [
       return {
         clueCells: [info.cell],
         focusCells: [info.j],
-        nudge: `Look at must-visit dot ${jn} beside the ${vLbl} at ${vn} — check what happens if ${en} is crossed out.`,
+        nudge: `Look at must-visit dot ${jn} beside the ${vLbl} at ${vn} — check how it can avoid sending a straight run into ${vn}.`,
         text: `If ${en} were crossed out, the loop visiting ${jn} would have to go straight into the ${vLbl} at ${vn}, giving it an arm of length 2 or more — so draw ${en}.`,
       };
     },

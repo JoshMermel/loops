@@ -892,19 +892,26 @@ export function findSlalomGateCrossed(P, st) {
     }
     if (activeCell < 0) continue;
     const sets = [];
+    const seenE = new Set();
+    const pushE = (x, val) => {
+      if (x >= 0 && e[x] === E_UNKNOWN && !seenE.has(x)) {
+        seenE.add(x);
+        sets.push(['e', x, val]);
+      }
+    };
     for (let i = 0; i < g.cells.length; i++) {
       const u = g.cells[i], u4 = u * 4;
       const xc0 = ed[u4 + g.crossD0], xc1 = ed[u4 + g.crossD1];
       const xp0 = ed[u4 + g.parD0], xp1 = ed[u4 + g.parD1];
       if (u === activeCell) {
-        if (xc0 >= 0 && e[xc0] === E_UNKNOWN) sets.push(['e', xc0, E_ON]);
-        if (xc1 >= 0 && e[xc1] === E_UNKNOWN) sets.push(['e', xc1, E_ON]);
+        pushE(xc0, E_ON);
+        pushE(xc1, E_ON);
       } else {
-        if (xc0 >= 0 && e[xc0] === E_UNKNOWN) sets.push(['e', xc0, E_OFF]);
-        if (xc1 >= 0 && e[xc1] === E_UNKNOWN) sets.push(['e', xc1, E_OFF]);
+        pushE(xc0, E_OFF);
+        pushE(xc1, E_OFF);
       }
-      if (xp0 >= 0 && e[xp0] === E_UNKNOWN) sets.push(['e', xp0, E_OFF]);
-      if (xp1 >= 0 && e[xp1] === E_UNKNOWN) sets.push(['e', xp1, E_OFF]);
+      pushE(xp0, E_OFF);
+      pushE(xp1, E_OFF);
     }
     if (sets.length) {
       hits.push({ sets, info: { gateIdx: gi, cell: activeCell, order: g.order, orient: g.t } });

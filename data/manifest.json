@@ -1479,8 +1479,8 @@
       "sub2": "10×10",
       "blurb": "Deep lookahead chains on pure Slitherlink grids.",
       "tiers": {
-        "Hard": 25,
-        "Expert": 475
+        "Hard": 26,
+        "Expert": 474
       }
     },
     {
@@ -1650,8 +1650,8 @@
       "sub2": "16×24",
       "blurb": "Deep lookahead chains on pure Slitherlink grids.",
       "tiers": {
-        "Hard": 12,
-        "Expert": 488
+        "Hard": 13,
+        "Expert": 487
       }
     },
     {
@@ -1659,15 +1659,15 @@
       "name": "Slitherlink — Swiss cheese",
       "label": "🧀 Swiss cheese (10×10)",
       "file": "data/slither-swiss-10x10.csv",
-      "count": 517,
+      "count": 514,
       "group": "Slitherlink",
       "blurb": "Slitherlink on boards punched with random interior holes — each hole is entirely Inside or Outside.",
       "sub": "Bonus",
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
-        "Hard": 203,
-        "Expert": 64
+        "Hard": 202,
+        "Expert": 62
       }
     },
     {
@@ -1675,15 +1675,15 @@
       "name": "Slitherlink — Skyscraper",
       "label": "🏙️ Skyscraper (6×18)",
       "file": "data/slither-sky-6x18.csv",
-      "count": 518,
+      "count": 514,
       "group": "Slitherlink",
       "blurb": "Tall, narrow Slitherlink towers where the loop weaves up and down.",
       "sub": "Bonus",
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
-        "Hard": 201,
-        "Expert": 67
+        "Hard": 200,
+        "Expert": 64
       }
     },
     {
@@ -1691,7 +1691,7 @@
       "name": "Slitherlink — Symmetry",
       "label": "🪞 Symmetry (9×9)",
       "file": "data/slither-sym-9x9.csv",
-      "count": 520,
+      "count": 515,
       "group": "Slitherlink",
       "blurb": "Mirror, diagonal, and 180° symmetric Slitherlink clues and loops.",
       "sub": "Bonus",
@@ -1699,7 +1699,7 @@
         "Beginner": 50,
         "Medium": 201,
         "Hard": 203,
-        "Expert": 66
+        "Expert": 61
       }
     },
     {
@@ -3841,8 +3841,8 @@
       "blurb": "Geradeweg straight-length squares paired with numbered Slitherlink cells — every puzzle requires both.",
       "tiers": {
         "Beginner": 50,
-        "Medium": 209,
-        "Hard": 191,
+        "Medium": 200,
+        "Hard": 200,
         "Expert": 50
       }
     },
@@ -3985,8 +3985,8 @@
       "blurb": "Shingoki straight/turn diamonds paired with numbered Slitherlink cells — every puzzle requires both.",
       "tiers": {
         "Beginner": 50,
-        "Medium": 213,
-        "Hard": 187,
+        "Medium": 200,
+        "Hard": 200,
         "Expert": 50
       }
     },
@@ -4153,8 +4153,8 @@
       "blurb": "Balance Loop hexagons paired with numbered Slitherlink cells — every puzzle requires both.",
       "tiers": {
         "Beginner": 50,
-        "Medium": 208,
-        "Hard": 192,
+        "Medium": 200,
+        "Hard": 200,
         "Expert": 50
       }
     },
@@ -4614,13 +4614,13 @@
       "label": "Armory",
       "group": "Hidden",
       "file": "data/armory.csv",
-      "count": 108,
+      "count": 131,
       "hidden": true,
       "tiers": {
-        "Beginner": 33,
-        "Medium": 46,
+        "Beginner": 35,
+        "Medium": 66,
         "Hard": 27,
-        "Expert": 2
+        "Expert": 3
       }
     }
   ]
