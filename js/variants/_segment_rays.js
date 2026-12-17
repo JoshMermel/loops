@@ -269,10 +269,15 @@ export function propagateTwoArmClue(P, st, clue, setEdge, placements = clue.plac
 
 /** Return forced `['e', x, E_ON|E_OFF]` moves and surviving layout kinds from exact placement intersection. */
 export function intersectTwoArmClue(P, st, clue, placements = clue.placements) {
-  const { count, hasH, hasV, hasC, seq, stamp, onCnt, offCnt } = tallyTwoArmPlacements(P, st, placements);
-  if (count === 0) return { count: 0, hasH: false, hasV: false, hasC: false, sets: [] };
   const e = st.e;
   const we = clue.watchEdges;
+  let hasUnk = false;
+  for (let i = 0; i < we.length; i++) {
+    if (e[we[i]] === E_UNKNOWN) { hasUnk = true; break; }
+  }
+  if (!hasUnk) return { count: 1, hasH: false, hasV: false, hasC: false, sets: [] };
+  const { count, hasH, hasV, hasC, seq, stamp, onCnt, offCnt } = tallyTwoArmPlacements(P, st, placements);
+  if (count === 0) return { count: 0, hasH: false, hasV: false, hasC: false, sets: [] };
   const sets = [];
   for (let i = 0; i < we.length; i++) {
     const x = we[i];
@@ -340,6 +345,32 @@ export function preferRayCaps(cl, sets) {
     }
   }
   return (hasOn && rayCaps.length > 0) ? rayCaps : sets;
+}
+
+/** Zero-allocation boolean version of `legFailureReason` (true iff leg fits locally). */
+export function legFitsFast(P, st, rayE, rayV, d, len, badCellPred = null) {
+  const re = rayE[d], rv = rayV[d];
+  if (re.length < len) return false;
+  const e = st.e, cell = st.cell, ed = P.ed;
+  const [p0, p1] = PERP_DIRS[d];
+  for (let s = 0; s < len; s++) if (e[re[s]] === E_OFF) return false;
+  for (let s = 1; s < len; s++) {
+    const u = rv[s];
+    if (cell && cell[u] === OFF) return false;
+    if (badCellPred && badCellPred(u, s)) return false;
+    const ep0 = ed[u * 4 + p0], ep1 = ed[u * 4 + p1];
+    if ((ep0 >= 0 && e[ep0] === E_ON) || (ep1 >= 0 && e[ep1] === E_ON)) return false;
+  }
+  const end = rv[len];
+  if (cell && cell[end] === OFF) return false;
+  if (badCellPred && badCellPred(end, len)) return false;
+  if (len < re.length && e[re[len]] === E_ON) return false;
+  const ep0 = ed[end * 4 + p0], ep1 = ed[end * 4 + p1];
+  const v0 = ep0 >= 0 ? e[ep0] : E_OFF;
+  const v1 = ep1 >= 0 ? e[ep1] : E_OFF;
+  if (v0 === E_OFF && v1 === E_OFF) return false;
+  if (v0 === E_ON && v1 === E_ON) return false;
+  return true;
 }
 
 /**

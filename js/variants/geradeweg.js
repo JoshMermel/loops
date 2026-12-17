@@ -11,7 +11,7 @@ import {
   DIR_WORD, PERP_DIRS, CORNERS,
   buildVertexRays, drawnArmLen, buildTwoArmPlacement, twoArmPlacementFeasible,
   collectPlacementWatchEdges, buildEdgeWakeCSR, propagateTwoArmClue, intersectTwoArmClue,
-  classifyTwoArmMoves, legFailureReason, isArmCapped, formatChainEdgeSets,
+  classifyTwoArmMoves, legFailureReason, legFitsFast, isArmCapped, formatChainEdgeSets,
 } from './_segment_rays.js';
 
 const E_UNKNOWN = 0, E_ON = 1, E_OFF = 2;
@@ -292,6 +292,14 @@ export function autoXGerade(P, w, add) {
 
 // ------------------------------------------------------------ Human-style Geradeweg rules
 
+function gwLegFits(P, st, g, d, len) {
+  const atCell = P.geradeAtCell, gw = P.geradeweg, gn = g.n;
+  return legFitsFast(P, st, g.rayE, g.rayV, d, len, (u) => {
+    const k2 = atCell[u];
+    return k2 >= 0 && gw[k2].n !== gn;
+  });
+}
+
 function gwLegFail(P, st, g, d, len) {
   return legFailureReason(P, st, g.rayE, g.rayV, d, len, (u) => {
     const k2 = P.geradeAtCell[u];
@@ -335,7 +343,7 @@ export function findGeradeOneWall(P, st) {
         }
       } else if ((x < 0 || e[x] === E_OFF) && opp >= 0 && e[opp] !== E_OFF) {
         const oppDir = d ^ 2;
-        if (gwLegFail(P, st, g, oppDir, 1) === null) {
+        if (gwLegFits(P, st, g, oppDir, 1)) {
           const before = sets.length;
           pushUnique(opp, E_ON);
           if (g.rayE[oppDir].length > 1) pushUnique(g.rayE[oppDir][1], E_OFF);
@@ -398,7 +406,7 @@ export function findGeradeTurnExtend(P, st) {
       const hasPerpOn = (p0 >= 0 && e[p0] === E_ON) || (p1 >= 0 && e[p1] === E_ON);
       if (oppBlocked || hasPerpOn) {
         if (opp >= 0 && e[opp] === E_ON) continue;
-        if (gwLegFail(P, st, g, d, g.n) !== null) continue;
+        if (!gwLegFits(P, st, g, d, g.n)) continue;
         const re = g.rayE[d];
         const before = sets.length;
         if (opp >= 0) pushUnique(opp, E_OFF);
@@ -479,15 +487,20 @@ export function findGeradeStraightSpan(P, st) {
  * Beginner (single-axis only): direction `d` from clue `n` has no room for a length-`n` arm
  * AND the clue cannot go straight along `d`'s axis -> cross out `rayE[d][0]`.
  */
-export function findGeradeNoRoom(P, st) {
+export function findGeradeNoRoom(P, st, opts = null) {
   if (!P.hasGeradeweg) return [];
   const { ed, geradeweg } = P;
   const e = st.e;
+  const fast = Boolean(opts && opts.fast);
   const out = [];
   for (let k = 0; k < geradeweg.length; k++) {
     const g = geradeweg[k];
     const c4 = g.cell * 4;
-    let canStraightV = false, canStraightH = false;
+    const e0 = ed[c4], e1 = ed[c4 + 1], e2 = ed[c4 + 2], e3 = ed[c4 + 3];
+    const hasUnkV = (e0 >= 0 && e[e0] === E_UNKNOWN) || (e2 >= 0 && e[e2] === E_UNKNOWN);
+    const hasUnkH = (e1 >= 0 && e[e1] === E_UNKNOWN) || (e3 >= 0 && e[e3] === E_UNKNOWN);
+    if (!hasUnkV && !hasUnkH) continue;
+    let canStraightV = !hasUnkV, canStraightH = !hasUnkH;
     if (g.n >= 2) {
       for (let pi = 0; pi < g.placements.length; pi++) {
         const pl = g.placements[pi];
@@ -496,6 +509,7 @@ export function findGeradeNoRoom(P, st) {
         if (canStraightV && canStraightH) break;
       }
     }
+    if (canStraightV && canStraightH) continue;
     const sets = [];
     const blockedDirs = [];
     const reasons = [];
@@ -504,11 +518,18 @@ export function findGeradeNoRoom(P, st) {
       if (x < 0 || e[x] !== E_UNKNOWN) continue;
       const canStraight = (d & 1) === 0 ? canStraightV : canStraightH;
       if (canStraight) continue;
-      const fail = gwLegFail(P, st, g, d, g.n);
-      if (fail) {
-        sets.push(['e', x, E_OFF]);
-        blockedDirs.push(d);
-        reasons.push({ dir: d, ...fail });
+      if (fast) {
+        if (!gwLegFits(P, st, g, d, g.n)) {
+          sets.push(['e', x, E_OFF]);
+          blockedDirs.push(d);
+        }
+      } else {
+        const fail = gwLegFail(P, st, g, d, g.n);
+        if (fail) {
+          sets.push(['e', x, E_OFF]);
+          blockedDirs.push(d);
+          reasons.push({ dir: d, ...fail });
+        }
       }
     }
     if (sets.length) {
@@ -588,7 +609,7 @@ export function findEasyGeradeStep(P, st, tryEmit) {
     const step = tryEmit('geradeStraightSpan', h.sets, h.info);
     if (step) return step;
   }
-  for (const h of findGeradeNoRoom(P, st)) {
+  for (const h of findGeradeNoRoom(P, st, { fast: true })) {
     const step = tryEmit('geradeNoRoom', h.sets, h.info);
     if (step) return step;
   }

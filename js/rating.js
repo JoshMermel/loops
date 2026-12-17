@@ -10,7 +10,7 @@ import {
 } from './logic.js';
 import { bestImagine, easyContradiction, isFoldedAtomicStep0, LOCAL_MAX, HARD_MAX } from './imagine.js';
 import {
-  onCount, availCount, applySets, onComponents, openEndGroups,
+  onCount, availCount, availAtLeast2, applySets, onComponents, openEndGroups,
   oddOpenEnds, checkerImbalance, chokepointCheck, classifyCutTrap, markUnknownBridges, areaContradiction,
 } from './topology.js';
 import {
@@ -402,7 +402,7 @@ function findDeadEnd(P, st) {
   const out = [];
   for (let i = 0; i < P.N; i++) {
     if (st.cell[i] !== UNKNOWN) continue;
-    if (availCount(P, st, i) < 2) {
+    if (!availAtLeast2(P, st, i)) {
       const edgeSets = [];
       for (let d = 0; d < 4; d++) {
         const x = P.ed[i * 4 + d];
@@ -1985,7 +1985,7 @@ export function closure(P, st, upto = FIRST_LOOKAHEAD, maxSteps = Infinity, chec
 }
 
 /** Drain all free bookkeeping rules in-place into `st`, returning false on conflict. */
-function runFreeBookkeeping(P, st, bookkeeping = null, limit = 6) {
+function runFreeBookkeeping(P, st, bookkeeping = null, limit = 6, seedCells = null) {
   const { N, numEdges, ed, nb, edgeA, edgeB } = P;
   const { cell, e } = st;
   const maxFree = Math.min(limit, 6);
@@ -2068,7 +2068,15 @@ function runFreeBookkeeping(P, st, bookkeeping = null, limit = 6) {
       }
     };
 
-    for (let i = 0; i < N; i++) processCell(i, true);
+    if (seedCells !== null) {
+      for (let k = 0; k < seedCells.length; k++) {
+        const c = seedCells[k];
+        if (c >= 0) wake(c);
+      }
+      maybeSolved = false;
+    } else {
+      for (let i = 0; i < N; i++) processCell(i, true);
+    }
     while (qHead !== qTail) {
       const i = q[qHead];
       qHead = (qHead + 1) & qMask;
@@ -2106,8 +2114,8 @@ function runFreeBookkeeping(P, st, bookkeeping = null, limit = 6) {
  * Find the cheapest applicable rule in `st`, returning { rule, tier, weight, firings } or null.
  * Applies silent bookkeeping to `st` first (recording any active bookkeeping rules in `bookkeeping`).
  */
-export function nextSteps(P, st, bookkeeping = null, without = null, maxWeight = Infinity) {
-  runFreeBookkeeping(P, st, bookkeeping);
+export function nextSteps(P, st, bookkeeping = null, without = null, maxWeight = Infinity, seedCells = null) {
+  runFreeBookkeeping(P, st, bookkeeping, 6, seedCells);
   const noImagine = !!without
     && without.includes('imagineLocal') && without.includes('imagineTrace') && without.includes('imagineChain');
   const stepCache = {};
@@ -2153,8 +2161,8 @@ export function nextSteps(P, st, bookkeeping = null, without = null, maxWeight =
   return f ? imagineStep(f, P, st) : null;
 }
 
-export function nextStep(P, st, bookkeeping = null, without = null) {
-  const r = nextSteps(P, st, bookkeeping, without);
+export function nextStep(P, st, bookkeeping = null, without = null, seedCells = null) {
+  const r = nextSteps(P, st, bookkeeping, without, Infinity, seedCells);
   if (!r) return null;
   const rule = RULE_BY_ID.get(r.rule);
   const f = r.firings[0];
@@ -2172,13 +2180,15 @@ export function rate(P, { without = null } = {}) {
   const steps = [];
   const counts = {};
   let maybeSolved = true;
+  const dirtyBuf = [];
+  let dirtyCells = null;
 
   for (let guard = 0; guard < 3000; guard++) {
     if (maybeSolved && isSolved(P, st.e)) break;
     maybeSolved = false;
     if (guard === 0 && contradiction(P, st)) break;
     const bk = {};
-    const step = nextStep(P, st, bk, without);
+    const step = nextStep(P, st, bk, without, dirtyCells);
     for (const id of Object.keys(bk)) {
       const rule = RULE_BY_ID.get(id);
       steps.push({ rule: id, tier: rule.tier, weight: rule.weight, sets: [], info: { bookkeeping: true } });
@@ -2186,9 +2196,18 @@ export function rate(P, { without = null } = {}) {
     }
     if (!step) break;
     if (!applySets(st, step.sets)) break;
+    dirtyBuf.length = 0;
     for (let i = 0; i < step.sets.length; i++) {
-      if (step.sets[i][0] === 'e' && step.sets[i][2] === E_ON) { maybeSolved = true; break; }
+      const s = step.sets[i];
+      const kind = s[0], idx = s[1];
+      if (kind === 'e') {
+        dirtyBuf.push(P.edgeA[idx], P.edgeB[idx]);
+        if (s[2] === E_ON) maybeSolved = true;
+      } else if (kind === 'c' || kind === 'g' || kind === 'sg') {
+        dirtyBuf.push(idx);
+      }
     }
+    dirtyCells = dirtyBuf;
     steps.push(step);
     counts[step.rule] = (counts[step.rule] || 0) + 1;
   }

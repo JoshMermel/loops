@@ -36,6 +36,35 @@ export function availCount(P, st, i) {
   return n;
 }
 
+/** Fast boolean check for `availCount(P, st, i) >= 2` with early exit as soon as 2 exits are found. */
+export function availAtLeast2(P, st, i) {
+  const ed = P.ed, nb = P.nb, e = st.e, cell = st.cell, i4 = i * 4;
+  let n = 0;
+  for (let d = 0; d < 4; d++) {
+    const x = ed[i4 + d];
+    if (x < 0) continue;
+    const ev = e[x];
+    if (ev === E_OFF) continue;
+    const j = nb[i4 + d];
+    if (cell[j] === OFF) continue;
+    if (ev !== E_ON) {
+      const j4 = j * 4;
+      let jon = 0;
+      let y = ed[j4]; if (y >= 0 && e[y] === E_ON) jon++;
+      y = ed[j4 + 1]; if (y >= 0 && e[y] === E_ON) jon++;
+      if (jon < 2) {
+        y = ed[j4 + 2]; if (y >= 0 && e[y] === E_ON) jon++;
+        if (jon < 2) {
+          y = ed[j4 + 3]; if (y >= 0 && e[y] === E_ON) jon++;
+        }
+      }
+      if (jon >= 2) continue;
+    }
+    if (++n >= 2) return true;
+  }
+  return false;
+}
+
 /** Apply [['c'|'e'|'g'|'sg'|'f', idx, val], ...]. Returns false on conflict. */
 export function applySets(st, sets) {
   for (const [kind, idx, v] of sets) {
@@ -380,8 +409,8 @@ export function chokepointCheck(P, st, boolOnly = false, precomp = null) {
     top--;
   }
   if (boolOnly) {
-    if (bestCut) return { kind: 'cutVertex', cut: bestCut.cut, area: [] };
-    if (subLoop[firstLoop] < totalLoops) return { kind: 'disconnected', area: [] };
+    if (bestCut) return BOOL_CUT_HIT;
+    if (subLoop[firstLoop] < totalLoops) return BOOL_DISC_HIT;
     return null;
   }
   if (!bestCut) return null;
@@ -495,9 +524,64 @@ export function classifyCutTrap(P, st, ck) {
   return null;
 }
 
-/** Pure topological / parity contradiction check (no easy local checks). */
+const BOOL_CUT_HIT = Object.freeze({ kind: 'cutVertex', area: [] });
+const BOOL_DISC_HIT = Object.freeze({ kind: 'disconnected', area: [] });
+
+/** Pure topological / parity contradiction check (no easy local checks, zero allocations). */
 export function areaContradiction(P, st) {
-  return Boolean(oddOpenEnds(P, st) || (P.fullBoard && checkerImbalance(P, st)) || chokepointCheck(P, st, true));
+  const { N, cols, numEdges, ed, nb, edgeA, edgeB } = P;
+  const e = st.e, cell = st.cell;
+  ensureTopoScratch(N);
+  const onc = scratchOnc;
+  const seen = scratchSeen;
+  const isLoop = scratchIsLoop;
+  const canOpen = scratchCanOpen;
+  const stack = scratchStack;
+  onc.fill(0, 0, N);
+  seen.fill(0, 0, N);
+  isLoop.fill(0, 0, N);
+  for (let x = 0; x < numEdges; x++) {
+    if (e[x] === E_ON) { onc[edgeA[x]]++; onc[edgeB[x]]++; }
+  }
+  let firstLoop = -1, totalLoops = 0;
+  for (let i = 0; i < N; i++) {
+    const s = cell[i];
+    if (s === LOOP) { if (firstLoop < 0) firstLoop = i; totalLoops++; isLoop[i] = 1; }
+    canOpen[i] = (s !== OFF && onc[i] < 2) ? 1 : 0;
+  }
+
+  // Fused zero-allocation BFS for oddOpenEnds + fullBoard checkerImbalance
+  const fullBoard = P.fullBoard;
+  for (let i = 0; i < N; i++) {
+    if (seen[i] || !canOpen[i]) continue;
+    seen[i] = 1;
+    let sp = 0;
+    stack[sp++] = i;
+    let ends = 0;
+    let needLight = 0, needDark = 0;
+    while (sp > 0) {
+      const u = stack[--sp];
+      const ou = onc[u];
+      if (ou === 1) ends++;
+      if (fullBoard) {
+        const need = 2 - ou;
+        if (((((u / cols) | 0) + (u % cols)) & 1) === 0) needLight += need;
+        else needDark += need;
+      }
+      const u4 = u * 4;
+      for (let d = 0; d < 4; d++) {
+        const x = ed[u4 + d];
+        if (x < 0 || e[x] !== E_UNKNOWN) continue;
+        const v = nb[u4 + d];
+        if (seen[v] || !canOpen[v]) continue;
+        seen[v] = 1;
+        stack[sp++] = v;
+      }
+    }
+    if ((ends & 1) === 1 || (fullBoard && needLight !== needDark)) return true;
+  }
+  if (totalLoops < 2) return false;
+  return Boolean(chokepointCheck(P, st, true, { isLoop, canOpen, firstLoop, totalLoops }));
 }
 
 /** Detailed topological / parity contradiction descriptor for classification and explanation. */

@@ -8,7 +8,7 @@ import {
   NONE, WHITE, BLACK, GRAY, UNKNOWN, OFF, LOOP, E_UNKNOWN, E_ON, E_OFF,
   cloneState, propagate, lastPropChanges,
 } from './logic.js';
-import { onCount, availCount, applySets, areaContradiction, areaContradictionDetail } from './topology.js';
+import { onCount, availCount, availAtLeast2, applySets, areaContradiction, areaContradictionDetail } from './topology.js';
 import {
   isSlitherSatisfied, isSlitherEdge, firstUnsatisfiedSlitherOnClose,
   findEasySlitherStep, slitherContradiction,
@@ -431,8 +431,7 @@ export function easyContradiction(P, st, scope = null) {
       const on = onCount(P, st, i);
       if (on > 2) return { kind: 'threeLines', cell: i };
       if (s === LOOP || on > 0) {
-        const av = availCount(P, st, i);
-        if (av < 2) return { kind: 'stranded', cell: i, ways: av };
+        if (!availAtLeast2(P, st, i)) return { kind: 'stranded', cell: i, ways: availCount(P, st, i) };
       }
     }
   } else {
@@ -922,13 +921,45 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
   const blacks = scope ? scope.blacks : (st.hasGray ? P.clueCells.filter((i) => clue[i] === BLACK) : P.blacks);
 
   const tryEmit = (rule, sets, info = {}) => {
-    const fresh = sets.filter(([k, idx, v]) => (
-      k === 'g' ? clue[idx] === GRAY
-      : k === 'sg' ? Boolean(st.shColor && st.shColor[idx] === GRAY)
-      : (k === 'c' ? cell[idx] : e[idx]) === 0
-    ));
-    if (!fresh.length) return null;
-    const sig = `${rule}:${fresh.map(([k, idx, v]) => `${k}${idx}=${v}`).sort().join(',')}`;
+    const nSets = sets.length;
+    if (nSets === 0) return null;
+    if (nSets === 1) {
+      const s0 = sets[0];
+      const k = s0[0], idx = s0[1];
+      const ok = k === 'g' ? clue[idx] === GRAY
+        : k === 'sg' ? Boolean(st.shColor && st.shColor[idx] === GRAY)
+        : (k === 'c' ? cell[idx] : e[idx]) === 0;
+      if (!ok) return null;
+      const sig = `${rule}:${k}${idx}=${s0[2]}`;
+      if (forbid && forbid.has(sig)) return null;
+      return { rule, sets, sig, info };
+    }
+    let fresh = null;
+    for (let i = 0; i < nSets; i++) {
+      const s = sets[i];
+      const k = s[0], idx = s[1];
+      const ok = k === 'g' ? clue[idx] === GRAY
+        : k === 'sg' ? Boolean(st.shColor && st.shColor[idx] === GRAY)
+        : (k === 'c' ? cell[idx] : e[idx]) === 0;
+      if (ok) {
+        if (!fresh) fresh = [s];
+        else fresh.push(s);
+      }
+    }
+    if (!fresh) return null;
+    let sig;
+    if (fresh.length === 1) {
+      const s0 = fresh[0];
+      sig = `${rule}:${s0[0]}${s0[1]}=${s0[2]}`;
+    } else {
+      const parts = new Array(fresh.length);
+      for (let i = 0; i < fresh.length; i++) {
+        const s = fresh[i];
+        parts[i] = `${s[0]}${s[1]}=${s[2]}`;
+      }
+      parts.sort();
+      sig = `${rule}:${parts.join(',')}`;
+    }
     if (forbid && forbid.has(sig)) return null;
     return { rule, sets: fresh, sig, info };
   };
@@ -1096,7 +1127,7 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
     for (let k = 0; k < sc.length; k++) {
       const i = sc[k];
       if (cell[i] !== UNKNOWN) continue;
-      if (availCount(P, st, i) < 2) {
+      if (!availAtLeast2(P, st, i)) {
         const step = tryEmit('deadEnd', [['c', i, OFF]], { cell: i });
         if (step) return step;
       }
@@ -1104,7 +1135,7 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
   } else {
     for (let i = 0; i < N; i++) {
       if (cell[i] !== UNKNOWN) continue;
-      if (availCount(P, st, i) < 2) {
+      if (!availAtLeast2(P, st, i)) {
         const step = tryEmit('deadEnd', [['c', i, OFF]], { cell: i });
         if (step) return step;
       }
@@ -1356,10 +1387,72 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
  * Tracks the dirty causal cone of cells within orthogonal radius 2 of touched cells so
  * `findEasyStep` and `easyContradiction` stay O(local cone) instead of O(N) per step.
  */
+// Reusable scratch state & scope arrays for `runHypothesis` (never called recursively; `state` is never retained)
+let hypCellBuf = new Int8Array(0);
+let hypEBuf = new Int8Array(0);
+let hypClueBuf = new Int8Array(0);
+let hypShBuf = new Int8Array(0);
+let hypFaceBuf = new Int8Array(0);
+const hypSt = {
+  cell: hypCellBuf,
+  e: hypEBuf,
+  clue: null,
+  hasGray: false,
+  shColor: null,
+  hasGrayShingoki: false,
+  face: null,
+  cycle: false,
+};
+const hypScopeCells = [];
+const hypScopeWhites = [];
+const hypScopeBlacks = [];
+const hypScopeFaces = [];
+const hypScopeMids = [];
+const hypScopeCastles = [];
+const hypScopeCorrals = [];
+const hypScopeNewOn = [];
+const hypTouched = [];
+
+function resetHypState(baseState) {
+  const nCell = baseState.cell.length;
+  if (hypCellBuf.length !== nCell) hypCellBuf = new Int8Array(nCell);
+  hypCellBuf.set(baseState.cell);
+  hypSt.cell = hypCellBuf;
+  const nE = baseState.e.length;
+  if (hypEBuf.length !== nE) hypEBuf = new Int8Array(nE);
+  hypEBuf.set(baseState.e);
+  hypSt.e = hypEBuf;
+  hypSt.hasGray = Boolean(baseState.hasGray);
+  if (hypSt.hasGray && baseState.clue) {
+    if (hypClueBuf.length !== baseState.clue.length) hypClueBuf = new Int8Array(baseState.clue.length);
+    hypClueBuf.set(baseState.clue);
+    hypSt.clue = hypClueBuf;
+  } else {
+    hypSt.clue = baseState.clue;
+  }
+  hypSt.hasGrayShingoki = Boolean(baseState.hasGrayShingoki);
+  if (hypSt.hasGrayShingoki && baseState.shColor) {
+    if (hypShBuf.length !== baseState.shColor.length) hypShBuf = new Int8Array(baseState.shColor.length);
+    hypShBuf.set(baseState.shColor);
+    hypSt.shColor = hypShBuf;
+  } else {
+    hypSt.shColor = null;
+  }
+  if (baseState.face) {
+    if (hypFaceBuf.length !== baseState.face.length) hypFaceBuf = new Int8Array(baseState.face.length);
+    hypFaceBuf.set(baseState.face);
+    hypSt.face = hypFaceBuf;
+  } else {
+    hypSt.face = null;
+  }
+  hypSt.cycle = baseState.cycle;
+  return hypSt;
+}
+
 function runHypothesis(P, baseState, edge, val, {
-  maxSteps = MAX_STEPS, checkArea = false, forbid = null, scoped = true, grayCell = -1, allowMedium = false,
+  maxSteps = MAX_STEPS, checkArea = false, forbid = null, scoped = true, grayCell = -1, allowMedium = false, prefixSteps = null,
 } = {}) {
-  const st = cloneState(baseState);
+  const st = resetHypState(baseState);
   if (grayCell >= 0) {
     if (P.hasGrayShingoki && P.shGrayAt[grayCell] >= 0) st.shColor[grayCell] = val;
     else st.clue[grayCell] = val;
@@ -1492,17 +1585,26 @@ function runHypothesis(P, baseState, edge, val, {
     if (hasMid && dirtyMidFlag.length < P.midloop.length) dirtyMidFlag = new Uint8Array(P.midloop.length);
     if (hasCastle && dirtyCastleFlag.length < P.castle.length) dirtyCastleFlag = new Uint8Array(P.castle.length);
     if (hasCorral && dirtyCorralFlag.length < P.corral.length) dirtyCorralFlag = new Uint8Array(P.corral.length);
+    hypScopeCells.length = 0;
+    hypScopeWhites.length = 0;
+    hypScopeBlacks.length = 0;
+    if (slitherAt) hypScopeFaces.length = 0;
+    if (hasMid) hypScopeMids.length = 0;
+    if (hasCastle) hypScopeCastles.length = 0;
+    if (hasCorral) hypScopeCorrals.length = 0;
+    hypScopeNewOn.length = 0;
+    if (val === E_ON) hypScopeNewOn.push(edge);
     scope = {
-      cells: [],
-      whites: [],
-      blacks: [],
-      faces: slitherAt ? [] : null,
-      mids: hasMid ? [] : null,
+      cells: hypScopeCells,
+      whites: hypScopeWhites,
+      blacks: hypScopeBlacks,
+      faces: slitherAt ? hypScopeFaces : null,
+      mids: hasMid ? hypScopeMids : null,
       castles: hasCastle ? dirtyCastleFlag : null,
-      castleList: hasCastle ? [] : null,
+      castleList: hasCastle ? hypScopeCastles : null,
       corrals: hasCorral ? dirtyCorralFlag : null,
-      corralList: hasCorral ? [] : null,
-      newOn: val === E_ON ? [edge] : [],
+      corralList: hasCorral ? hypScopeCorrals : null,
+      newOn: hypScopeNewOn,
       hasOn: val === E_ON,
       checkCycle: val === E_ON,
     };
@@ -1516,16 +1618,46 @@ function runHypothesis(P, baseState, edge, val, {
       const c = easyContradiction(P, st, null);
       return { broke: c || { kind: 'conflict' }, area: false, steps: [], state: st };
     }
-    if (scoped) sortScope();
-    const c0 = easyContradiction(P, st, scope);
-    if (c0) return { broke: c0, area: false, steps: [], state: st };
-    // Direct 0-step area contradictions belong to dedicated rules (chokepoint / parityPocket / chokepointArea / parityForces),
-    // never hijacked by imagine or wrapped in spurious extra easy steps.
-    if (checkArea && areaContradiction(P, st)) return { broke: null, area: false, steps: [], state: st };
 
     const steps = [];
-    const touched = [];
-    for (let n = 0; n < maxSteps; n++) {
+    const touched = hypTouched;
+    if (prefixSteps && prefixSteps.length > 0) {
+      // Fast-forward a known unchanged prefix from the prior run (skipping redundant findEasyStep/contradiction checks)
+      for (let pi = 0; pi < prefixSteps.length; pi++) {
+        const step = prefixSteps[pi];
+        applySets(st, step.sets);
+        steps.push(step);
+        touched.length = 0;
+        if (scope) { scope.checkCycle = false; scope.newOn.length = 0; }
+        for (let k = 0; k < step.sets.length; k++) {
+          const [kind, idx, v] = step.sets[k];
+          if (kind === 'g' || kind === 'sg') {
+            touched.push(idx);
+          } else if (kind === 'c') {
+            touched.push(idx);
+            if (scoped) touchCell(idx, v === LOOP);
+          } else if (kind === 'e') {
+            const a = P.edgeA[idx], b = P.edgeB[idx];
+            touched.push(a, b);
+            if (scoped) {
+              if (v === E_ON) scope.newOn.push(idx);
+              touchCell(a, v === E_ON);
+              touchCell(b, v === E_ON);
+            }
+          }
+        }
+        runBookkeeping(P, st, touched, scoped ? touchCell : null);
+      }
+    } else {
+      if (scoped) sortScope();
+      const c0 = easyContradiction(P, st, scope);
+      if (c0) return { broke: c0, area: false, steps: [], state: st };
+      // Direct 0-step area contradictions belong to dedicated rules (chokepoint / parityPocket / chokepointArea / parityForces),
+      // never hijacked by imagine or wrapped in spurious extra easy steps.
+      if (checkArea && areaContradiction(P, st)) return { broke: null, area: false, steps: [], state: st };
+    }
+
+    for (let n = steps.length; n < maxSteps; n++) {
       if (scoped) sortScope();
       const step = findEasyStep(P, st, forbid, scope, allowMedium);
       if (!step) break;
@@ -1578,12 +1710,25 @@ function pruneChain(P, baseState, edge, val, rawSteps, area, costCap, grayCell =
   if (costCap <= LOCAL_MAX + 1 && rawBroke && (rawBroke.kind === 'earlyClose' || rawBroke.kind === 'twoLoops')) return null;
   const forbid = new Set();
   const kept = [];
+  let curSteps = rawSteps;
+  let curBroke = rawBroke;
+  let curArea = area;
+  let curSigIndex = new Map();
+  for (let i = 0; i < curSteps.length; i++) {
+    if (!curSigIndex.has(curSteps[i].sig)) curSigIndex.set(curSteps[i].sig, i);
+  }
   let bestLen = rawSteps.length;
   let bestCost = rawBroke
     ? classifyImagine(P, baseState, edge, rawSteps, rawBroke, area, grayCell).cost
     : Infinity;
   for (let k = rawSteps.length - 1; k >= 0; k--) {
     const sig = rawSteps[k].sig;
+    const firstIdx = curSigIndex.get(sig);
+    if (firstIdx === undefined) {
+      // `sig` never fired in the current best run -> forbidding it leaves the run bit-for-bit identical
+      forbid.add(sig);
+      continue;
+    }
     forbid.add(sig);
     const r = runHypothesis(P, baseState, edge, val, {
       maxSteps: bestLen,
@@ -1591,6 +1736,7 @@ function pruneChain(P, baseState, edge, val, rawSteps, area, costCap, grayCell =
       forbid,
       grayCell,
       allowMedium,
+      prefixSteps: firstIdx > 0 ? curSteps.slice(0, firstIdx) : null,
     });
     const rCost = r.broke
       ? classifyImagine(P, baseState, edge, r.steps, r.broke, r.area, grayCell).cost
@@ -1603,29 +1749,41 @@ function pruneChain(P, baseState, edge, val, rawSteps, area, costCap, grayCell =
     } else {
       bestLen = r.steps.length;
       bestCost = rCost;
+      curSteps = r.steps;
+      curBroke = r.broke;
+      curArea = r.area;
+      curSigIndex = new Map();
+      for (let i = 0; i < curSteps.length; i++) {
+        if (!curSigIndex.has(curSteps[i].sig)) curSigIndex.set(curSteps[i].sig, i);
+      }
     }
   }
-  // Replay once with final `forbid` to get the exact clean chronological trace and final contradiction
-  const clean = runHypothesis(P, baseState, edge, val, {
-    maxSteps: rawSteps.length + 2,
-    checkArea: area,
-    forbid,
-    grayCell,
-    allowMedium,
-  });
-  if (!clean.broke) return null;
-  const cls = classifyImagine(P, baseState, edge, clean.steps, clean.broke, clean.area, grayCell);
+  // `curSteps`/`curBroke`/`curArea` already match the exact replay under the final `forbid`
+  let cleanSteps = curSteps, cleanBroke = curBroke, cleanArea = curArea;
+  if (!cleanBroke) {
+    const clean = runHypothesis(P, baseState, edge, val, {
+      maxSteps: rawSteps.length + 2,
+      checkArea: area,
+      forbid,
+      grayCell,
+      allowMedium,
+    });
+    if (!clean.broke) return null;
+    cleanSteps = clean.steps;
+    cleanBroke = clean.broke;
+    cleanArea = clean.area;
+  }
+  const cls = classifyImagine(P, baseState, edge, cleanSteps, cleanBroke, cleanArea, grayCell);
   return {
-    steps: clean.steps,
-    broke: clean.broke,
-    area: clean.area,
+    steps: cleanSteps,
+    broke: cleanBroke,
+    area: cleanArea,
     rule: cls.rule,
     tier: cls.tier,
     cost: cls.cost,
     maxDist: cls.maxDist,
     pureThread: cls.pureThread,
     forbid: [...forbid],
-    state: clean.state,
   };
 }
 
