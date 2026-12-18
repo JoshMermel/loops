@@ -14,7 +14,7 @@ import {
   oddOpenEnds, checkerImbalance, chokepointCheck, classifyCutTrap, markUnknownBridges, areaContradiction,
 } from './topology.js';
 import {
-  findFaceShade, findClueShade, findFaceClue, findFaceSlither, findShadeConnect, findShadeConnectClue, findBlackStraightShade,
+  findFaceShade, findClueShade, findFaceClue, findFaceSlither, findFaceBlockSlither, findShadeConnect, findShadeConnectClue, findBlackStraightShade,
 } from './faceparity.js';
 import { findSymmetry } from './symmetry.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
@@ -1880,10 +1880,11 @@ export const RULES = [
   defRule({ id: 'shadeConnect', tier: 'Hard', weight: 34, find: findShadeConnect, label: 'an Inside/Outside shading bottleneck or enclosed pocket cannot trap an Outside pocket away from the border or split Inside regions apart — any unshaded pocket cut off from the border must be Inside, and any pocket cut off from the loop’s interior must be Outside' }),
   defRule({ id: 'blackStraightShade', tier: 'Hard', weight: 36, circleOnly: true, find: findBlackStraightShade, label: 'a loop cannot pass straight through a vertex flanked by two same-side diagonal squares, blocking a black circle from extending through it' }),
   defRule({ id: 'checkerParity', tier: 'Hard', weight: 36, fullBoardOnly: true, find: findChecker(false), label: 'checkerboard light/dark dot counts in a full-board region force its exit segments' }),
-  defRule({ id: 'faceClue', tier: 'Hard', weight: 38, find: (P, st, o) => (P.hasSlither && (!P.clueCells.length || (o && o.stepCache && o.stepCache.faceSlitherEmpty)) ? [] : findFaceClue(P, st, o)), extra: extraFaceClue, label: 'advanced inside/outside shading (white-circle or Mid-loop diagonals, black 3-to-1 corners, or relative coloring) shades a square Inside or Outside, or forces an edge' }),
+  defRule({ id: 'faceClue', tier: 'Hard', weight: 38, find: (P, st, o) => ((P.hasSlither || P.hasBlockSlither) && (!P.clueCells.length || (o && o.stepCache && o.stepCache.faceSlitherEmpty)) ? [] : findFaceClue(P, st, o)), extra: extraFaceClue, label: 'advanced inside/outside shading (white-circle or Mid-loop diagonals, black 3-to-1 corners, or relative coloring) shades a square Inside or Outside, or forces an edge' }),
   defRule({ id: 'shadeConnectClue', tier: 'Hard', weight: 40, find: findShadeConnectClue, label: 'advanced or relative Inside/Outside shading reveals a bottleneck square, doorway, or enclosed relative group — if one side of an unanchored group is cut off from the border or interior, the whole group anchors to Inside and Outside' }),
   defRule({ id: 'blackBothTurnsFail', tier: 'Hard', weight: 42, circleOnly: true, find: findBlackBothTurnsFail, label: 'imagining a black circle extending one way leaves both perpendicular turns immediately breaking a rule, forcing it the opposite way' }),
   defRule({ id: 'faceSlither', tier: 'Hard', weight: 30, slitherOnly: true, find: findFaceSlither, extra: extraFaceClue, label: 'inside/outside shading around numbered Slitherlink squares (and circles on hybrids) — a 2 always has two Inside and two Outside neighbors, a 1 has three matching its own color and one opposite, and a 3 has three opposite and one matching — shades a square Inside or Outside, or forces an edge' }),
+  defRule({ id: 'blockFaceParity', tier: 'Hard', weight: 32, active: (P) => P.hasBlockSlither, blockSlitherOnly: true, find: findFaceBlockSlither, extra: extraFaceClue, label: 'even-perimeter Inside/Outside parity around Block Slitherlink clues (every block has an even perimeter, so its Inside-border count always matches its number’s parity) — shades a square Inside or Outside, or forces an edge' }),
   defRule({ id: 'twoEndsJoin', tier: 'Hard', weight: 44, find: findTwoEndsJoin, label: 'a sealed area with just two open ends must connect them, so their far ends cannot join early' }),
   defRule({ id: 'chokepoint', tier: 'Hard', weight: 48, costly: true, find: findChokepoint(true), label: 'blocking this segment would cut off a small area or leave a single chokepoint cell' }),
   defRule({ id: 'parityPocket', tier: 'Hard', weight: 52, costly: true, find: findParity(true), label: 'the other choice would seal off a small pocket with an odd number of open ends' }),

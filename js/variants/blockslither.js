@@ -419,6 +419,7 @@ export function compileBlockSlither(P, raw) {
   P.blocks = canonicalRaw;
   P.bsBlocks = blocks;
   P.bsChains = chains;
+  P.bsChainOfEdge = chainOfEdge;
   P.bsBlockAt = blockAt;
   P.bsEdgeBlockA = edgeBlockA;
   P.bsEdgeBlockB = edgeBlockB;
@@ -534,6 +535,8 @@ let bsSimE = new Int8Array(0);
 let bsFaceSimE = new Int8Array(0);
 let bsVertMark = new Int32Array(0);
 let bsVertStamp = 0;
+let bsPar = new Int32Array(0);
+let bsDif = new Uint8Array(0);
 
 /**
  * Group undecided edges of a block into effective atomic groups (all-ON or all-OFF together).
@@ -1403,12 +1406,14 @@ function findBlockDiagTransfer(P, st, { fast } = {}) {
 }
 
 /**
- * Shared local evaluation for a tight block `blkA` whose atomic group `gA` exhausts `remOff` or `remOn`:
- * writes overrides into module-level scratch `bsSimE` (zero Map/Set allocations), then runs 2-pass
- * local vertex closure on `blkA`'s touched vertices. Returns `{ simE, touchedV, ovEdges, vertBad, vertWhy }`.
+ * Shared local simulation helper: writes an initial list of `(edge, val)` overrides into `bsSimE`,
+ * propagates static degree-2 chains (`P.bsChainOfEdge`), and runs 2-pass local vertex closure on
+ * touched vertices. Returns `{ simE, touchedV, ovEdges, vertBad, vertWhy }`.
  */
-function simulateTightBlockGroup(P, e, groupsA, gi, tryVal, otherVal) {
+function simulateEdgeOverrides(P, e, initOverrides) {
   const ed = P.ed;
+  const chainOfEdge = P.bsChainOfEdge;
+  const allChains = P.bsChains;
   if (bsSimE.length < e.length) bsSimE = new Int8Array(e.length);
   bsSimE.set(e);
   if (bsVertMark.length < P.N) bsVertMark = new Int32Array(P.N);
@@ -1416,17 +1421,34 @@ function simulateTightBlockGroup(P, e, groupsA, gi, tryVal, otherVal) {
 
   const touchedV = [];
   const ovEdges = [];
-  for (let k = 0; k < groupsA.length; k++) {
-    const val = (k === gi) ? tryVal : otherVal;
-    const gE = groupsA[k].edges;
-    for (let j = 0; j < gE.length; j++) {
-      const y = gE[j];
-      bsSimE[y] = val;
-      ovEdges.push(y);
-      const va = P.edgeA[y], vb = P.edgeB[y];
-      if (bsVertMark[va] !== stamp) { bsVertMark[va] = stamp; touchedV.push(va); }
-      if (bsVertMark[vb] !== stamp) { bsVertMark[vb] = stamp; touchedV.push(vb); }
+  const markEdge = (y, val) => {
+    if (bsSimE[y] !== E_UNKNOWN) return;
+    bsSimE[y] = val;
+    ovEdges.push(y);
+    const va = P.edgeA[y], vb = P.edgeB[y];
+    if (bsVertMark[va] !== stamp) { bsVertMark[va] = stamp; touchedV.push(va); }
+    if (bsVertMark[vb] !== stamp) { bsVertMark[vb] = stamp; touchedV.push(vb); }
+    // Propagate along any static degree-2 chain containing `y` so neighbor blocks never see partial chains
+    const cid = chainOfEdge ? chainOfEdge[y] : -1;
+    if (cid >= 0) {
+      const chE = allChains[cid].edges;
+      if (chE.length > 1) {
+        for (let i = 0; i < chE.length; i++) {
+          const cy = chE[i];
+          if (bsSimE[cy] === E_UNKNOWN) {
+            bsSimE[cy] = val;
+            ovEdges.push(cy);
+            const ca = P.edgeA[cy], cb = P.edgeB[cy];
+            if (bsVertMark[ca] !== stamp) { bsVertMark[ca] = stamp; touchedV.push(ca); }
+            if (bsVertMark[cb] !== stamp) { bsVertMark[cb] = stamp; touchedV.push(cb); }
+          }
+        }
+      }
     }
+  };
+
+  for (let i = 0; i < initOverrides.length; i++) {
+    markEdge(initOverrides[i][0], initOverrides[i][1]);
   }
 
   let vertBad = -1;
@@ -1450,16 +1472,63 @@ function simulateTightBlockGroup(P, e, groupsA, gi, tryVal, otherVal) {
       if (von === 2 && vunk > 0) {
         for (let d = 0; d < 4; d++) {
           const y = ed[v4 + d];
-          if (y >= 0 && bsSimE[y] === E_UNKNOWN) { bsSimE[y] = E_OFF; ovEdges.push(y); changed = true; }
+          if (y >= 0 && bsSimE[y] === E_UNKNOWN) { markEdge(y, E_OFF); changed = true; }
         }
       } else if (von === 1 && vunk === 1) {
-        bsSimE[lastU] = E_ON;
-        ovEdges.push(lastU);
+        markEdge(lastU, E_ON);
         changed = true;
       }
     }
   }
   return { simE: bsSimE, touchedV, ovEdges, vertBad, vertWhy };
+}
+
+/** Check if any neighbor block `b !== skipBlockIdx` touched by `sim` violates count or subset-sum. */
+function findBrokenNeighborBlock(P, sim, skipBlockIdx) {
+  const ed = P.ed;
+  const candB = new Set();
+  const ovEdges = sim.ovEdges;
+  for (let k = 0; k < ovEdges.length; k++) {
+    const y = ovEdges[k];
+    const b1 = P.bsEdgeBlockA[y], b2 = P.bsEdgeBlockB[y];
+    if (b1 >= 0 && b1 !== skipBlockIdx) candB.add(b1);
+    if (b2 >= 0 && b2 !== skipBlockIdx) candB.add(b2);
+  }
+  const touchedV = sim.touchedV;
+  for (let ti = 0; ti < touchedV.length; ti++) {
+    const v4 = touchedV[ti] * 4;
+    for (let d = 0; d < 4; d++) {
+      const y = ed[v4 + d];
+      if (y < 0) continue;
+      const b1 = P.bsEdgeBlockA[y], b2 = P.bsEdgeBlockB[y];
+      if (b1 >= 0 && b1 !== skipBlockIdx) candB.add(b1);
+      if (b2 >= 0 && b2 !== skipBlockIdx) candB.add(b2);
+    }
+  }
+  for (const b of candB) {
+    const blkB = P.bsBlocks[b];
+    const infoB = analyzeBlock(P, sim.simE, blkB, { mergeOpenCorners: true });
+    if (infoB.remOn < 0) return { b, whyB: 'tooManyOn' };
+    if (infoB.remOff < 0) return { b, whyB: 'tooManyOff' };
+    if (infoB.unk > 0 && !infoB.hasPartial && infoB.groups.length > 0 && infoB.groups.length <= 16) {
+      const lensB = infoB.groups.map((g) => g.len);
+      if (!subsetSumHas(lensB, infoB.remOn)) return { b, whyB: 'noSubsetSum' };
+    }
+  }
+  return null;
+}
+
+/**
+ * Shared local evaluation for a tight block `blkA` whose atomic group `gA` exhausts `remOff` or `remOn`.
+ */
+function simulateTightBlockGroup(P, e, groupsA, gi, tryVal, otherVal) {
+  const ov = [];
+  for (let k = 0; k < groupsA.length; k++) {
+    const val = (k === gi) ? tryVal : otherVal;
+    const gE = groupsA[k].edges;
+    for (let j = 0; j < gE.length; j++) ov.push([gE[j], val]);
+  }
+  return simulateEdgeOverrides(P, e, ov);
 }
 
 /**
@@ -1520,7 +1589,7 @@ function findBlockTightVertex(P, st, { fast } = {}) {
  */
 function findBlockPair(P, st, { fast } = {}) {
   if (!P.hasBlockSlither) return [];
-  const e = st.e, ed = P.ed;
+  const e = st.e;
   const out = [];
   const seenKey = new Set();
 
@@ -1548,57 +1617,410 @@ function findBlockPair(P, st, { fast } = {}) {
         const sim = simulateTightBlockGroup(P, e, groupsA, gi, tryVal, otherVal);
         if (sim.vertBad >= 0) continue; // handled by blockTightVertex
 
-        const candB = new Set();
-        const ovEdges = sim.ovEdges;
-        for (let k = 0; k < ovEdges.length; k++) {
-          const y = ovEdges[k];
-          const b1 = P.bsEdgeBlockA[y], b2 = P.bsEdgeBlockB[y];
-          if (b1 >= 0 && b1 !== a) candB.add(b1);
-          if (b2 >= 0 && b2 !== a) candB.add(b2);
-        }
-        const touchedV = sim.touchedV;
-        for (let ti = 0; ti < touchedV.length; ti++) {
-          const v4 = touchedV[ti] * 4;
-          for (let d = 0; d < 4; d++) {
-            const y = ed[v4 + d];
-            if (y < 0) continue;
-            const b1 = P.bsEdgeBlockA[y], b2 = P.bsEdgeBlockB[y];
-            if (b1 >= 0 && b1 !== a) candB.add(b1);
-            if (b2 >= 0 && b2 !== a) candB.add(b2);
-          }
-        }
-
-        for (const b of candB) {
-          const blkB = P.bsBlocks[b];
-          const infoB = analyzeBlock(P, sim.simE, blkB, { mergeOpenCorners: true });
-          let whyB = null;
-          if (infoB.remOn < 0) whyB = 'tooManyOn';
-          else if (infoB.remOff < 0) whyB = 'tooManyOff';
-          else if (infoB.unk > 0 && !infoB.hasPartial && infoB.groups.length > 0 && infoB.groups.length <= 16) {
-            const lensB = infoB.groups.map((g) => g.len);
-            if (!subsetSumHas(lensB, infoB.remOn)) whyB = 'noSubsetSum';
-          }
-          if (whyB) {
-            seenKey.add(key);
-            const forceVal = otherVal;
-            out.push({
-              sets: Array.from(gA.edges, (x) => ['e', x, forceVal]),
-              info: {
-                blockIdx: a, otherBlockIdx: b, face: blkA.anchorFace, otherFace: blkB.anchorFace,
-                edge: gA.edges[0], chainLen: gA.len, forceVal,
-                nA: blkA.n, areaA: blkA.area, perimA: blkA.perim,
-                nB: blkB.n, areaB: blkB.area, perimB: blkB.perim,
-                whyB,
-              },
-            });
-            if (fast) return out;
-            break;
-          }
+        const brk = findBrokenNeighborBlock(P, sim, a);
+        if (brk) {
+          seenKey.add(key);
+          const blkB = P.bsBlocks[brk.b];
+          const forceVal = otherVal;
+          out.push({
+            sets: Array.from(gA.edges, (x) => ['e', x, forceVal]),
+            info: {
+              blockIdx: a, otherBlockIdx: brk.b, face: blkA.anchorFace, otherFace: blkB.anchorFace,
+              edge: gA.edges[0], chainLen: gA.len, forceVal,
+              nA: blkA.n, areaA: blkA.area, perimA: blkA.perim,
+              nB: blkB.n, areaB: blkB.area, perimB: blkB.perim,
+              whyB: brk.whyB,
+            },
+          });
+          if (fast) return out;
         }
       }
     }
   }
   return out;
+}
+
+/**
+ * Rule 7b (Medium, w=17): corner split / bypass conflict with a neighbor (`blockCornerSplit`).
+ * At a corner `v` of block A where 1 open external branch `ext` meets 2 undecided borders `g1, g2`:
+ *   - `splitMerge` (`extOn === 0`): leaving `ext` blank merges `g1 + g2` past `remOn` or `remOff`,
+ *     immediately breaking a vertex or neighboring block B -> draw `ext`.
+ *   - `bypassConflict` / `turnInConflict` (`extOn === 1`): bypassing via `ext` (or refusing to
+ *     bypass) forces other borders of A that immediately break a vertex or neighbor B -> force `ext`.
+ */
+function findBlockCornerSplit(P, st, { fast } = {}) {
+  if (!P.hasBlockSlither) return [];
+  const e = st.e, ed = P.ed;
+  const out = [];
+  const seenKey = new Set();
+
+  for (let a = 0; a < P.bsBlocks.length; a++) {
+    const blkA = P.bsBlocks[a];
+    const infoA = analyzeBlock(P, e, blkA, { mergeOpenCorners: true });
+    if (infoA.unk === 0 || infoA.remOn <= 0 || infoA.remOff <= 0 || infoA.hasPartial) continue;
+    const groups = infoA.groups;
+    if (groups.length < 2 || groups.length > 16) continue;
+
+    const atV = new Map();
+    for (let i = 0; i < groups.length; i++) {
+      const g = groups[i];
+      if (g.isCycle || g.a < 0) continue;
+      if (!atV.has(g.a)) atV.set(g.a, []);
+      atV.get(g.a).push(i);
+      if (g.b !== g.a) {
+        if (!atV.has(g.b)) atV.set(g.b, []);
+        atV.get(g.b).push(i);
+      }
+    }
+
+    const bEdgeSet = blkA.edgeSet;
+    for (const [v, idxs] of atV.entries()) {
+      if (idxs.length !== 2) continue;
+      const v4 = v * 4;
+      let extOn = 0, extUnk = 0, extEdge = -1;
+      for (let d = 0; d < 4; d++) {
+        const y = ed[v4 + d];
+        if (y < 0 || bEdgeSet.has(y)) continue;
+        if (e[y] === E_ON) extOn++;
+        else if (e[y] === E_UNKNOWN) { extUnk++; extEdge = y; }
+      }
+      if (extUnk !== 1 || extEdge < 0) continue;
+
+      const i1 = idxs[0], i2 = idxs[1];
+      const g1 = groups[i1], g2 = groups[i2];
+
+      const tryEmitHit = (forceVal, mode, ovList, combLen = 0) => {
+        const key = extEdge * 2 + (forceVal === E_ON ? 1 : 0);
+        if (seenKey.has(key)) return false;
+        const sim = simulateEdgeOverrides(P, e, ovList);
+        const { vertBad, vertWhy } = sim;
+        let brk = null;
+        if (vertBad < 0) {
+          brk = findBrokenNeighborBlock(P, sim, a);
+          if (!brk) return false;
+        }
+        seenKey.add(key);
+        const blkB = brk ? P.bsBlocks[brk.b] : null;
+        out.push({
+          sets: [['e', extEdge, forceVal]],
+          info: {
+            blockIdx: a, face: blkA.anchorFace, pivot: v, edge: extEdge,
+            mode, forceVal, combLen,
+            nA: blkA.n, areaA: blkA.area, perimA: blkA.perim,
+            ...(brk ? {
+              otherBlockIdx: brk.b, otherFace: blkB.anchorFace,
+              nB: blkB.n, areaB: blkB.area, perimB: blkB.perim, whyB: brk.whyB,
+            } : {
+              conflictVert: vertBad, vertWhy,
+            }),
+          },
+        });
+        return true;
+      };
+
+      if (extOn === 0) {
+        const comb = g1.len + g2.len;
+        if (comb > infoA.remOn) {
+          const ov = [[extEdge, E_OFF]];
+          for (let k = 0; k < g1.edges.length; k++) ov.push([g1.edges[k], E_OFF]);
+          for (let k = 0; k < g2.edges.length; k++) ov.push([g2.edges[k], E_OFF]);
+          if (tryEmitHit(E_ON, 'splitMergeOff', ov, comb) && fast) return out;
+        } else if (comb > infoA.remOff) {
+          const ov = [[extEdge, E_OFF]];
+          for (let k = 0; k < g1.edges.length; k++) ov.push([g1.edges[k], E_ON]);
+          for (let k = 0; k < g2.edges.length; k++) ov.push([g2.edges[k], E_ON]);
+          if (tryEmitHit(E_ON, 'splitMergeOn', ov, comb) && fast) return out;
+        }
+      } else if (extOn === 1) {
+        // Case 2a: bypassing via extEdge = ON blocks g1 and g2; if that exhausts remOff, all other borders of A are ON!
+        if (g1.len + g2.len === infoA.remOff) {
+          const ov = [[extEdge, E_ON]];
+          for (let k = 0; k < g1.edges.length; k++) ov.push([g1.edges[k], E_OFF]);
+          for (let k = 0; k < g2.edges.length; k++) ov.push([g2.edges[k], E_OFF]);
+          for (let j = 0; j < groups.length; j++) {
+            if (j === i1 || j === i2) continue;
+            const gE = groups[j].edges;
+            for (let k = 0; k < gE.length; k++) ov.push([gE[k], E_ON]);
+          }
+          if (tryEmitHit(E_OFF, 'bypassConflict', ov) && fast) return out;
+        }
+        // Case 2b: refusing to bypass (extEdge = OFF) forces a line turn into A -> check forced groups of A
+        const otherMask = buildOtherMask(groups, infoA.remOn, i1, i2);
+        const ok1 = maskHas(otherMask, infoA.remOn - g1.len);
+        const ok2 = maskHas(otherMask, infoA.remOn - g2.len);
+        if (ok1 || ok2) {
+          const ov = [[extEdge, E_OFF]];
+          if (ok1 && !ok2) {
+            for (let k = 0; k < g1.edges.length; k++) ov.push([g1.edges[k], E_ON]);
+            for (let k = 0; k < g2.edges.length; k++) ov.push([g2.edges[k], E_OFF]);
+          } else if (ok2 && !ok1) {
+            for (let k = 0; k < g2.edges.length; k++) ov.push([g2.edges[k], E_ON]);
+            for (let k = 0; k < g1.edges.length; k++) ov.push([g1.edges[k], E_OFF]);
+          }
+          const n1 = ok1 ? infoA.remOn - g1.len : -1;
+          const n2 = ok2 ? infoA.remOn - g2.len : -1;
+          const maxN = Math.max(n1, n2);
+          for (let j = 0; j < groups.length; j++) {
+            if (j === i1 || j === i2) continue;
+            const gj = groups[j];
+            const mj = buildOtherMask(groups, maxN, i1, i2, j);
+            const canS = (ok1 && maskHas(mj, n1)) || (ok2 && maskHas(mj, n2));
+            const canT = (ok1 && maskHas(mj, n1 - gj.len)) || (ok2 && maskHas(mj, n2 - gj.len));
+            if (!canS && canT) for (let k = 0; k < gj.edges.length; k++) ov.push([gj.edges[k], E_ON]);
+            else if (!canT && canS) for (let k = 0; k < gj.edges.length; k++) ov.push([gj.edges[k], E_OFF]);
+          }
+          if (ov.length > 1 && tryEmitHit(E_ON, 'turnInConflict', ov) && fast) return out;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Rule 7c (Hard, w=28): opposite-colored neighbors on a Block Slitherlink clue (`blockFaceOpposite`).
+ * If a block touches `k0 > 0` color-0 borders and `k1 > 0` color-1 borders from the same parity
+ * component (e.g., Inside and Outside), those borders guarantee at least `min(k0, k1)` drawn and
+ * `min(k0, k1)` blank sides regardless of the block's own color — forcing remaining borders when
+ * the budget or subset-sum is exhausted under both colorings of the block.
+ */
+function findBlockFaceOpposite(P, st, { fast } = {}) {
+  if (!P.hasBlockSlither) return [];
+  const e = st.e;
+  const fr = P.rows - 1, fc = P.cols - 1, F = fr * fc, EXT = F, V = F + 1;
+  if (F <= 0) return [];
+  if (bsPar.length < V) { bsPar = new Int32Array(V); bsDif = new Uint8Array(V); }
+  for (let i = 0; i < V; i++) { bsPar[i] = i; bsDif[i] = 0; }
+  const findUF = (u) => {
+    let r = u, p = 0;
+    while (bsPar[r] !== r) { p ^= bsDif[r]; r = bsPar[r]; }
+    return [r, p];
+  };
+  const linkUF = (u, v, x) => {
+    const [ru, pu] = findUF(u), [rv, pv] = findUF(v);
+    if (ru === rv) return;
+    if (rv === EXT) { bsPar[ru] = rv; bsDif[ru] = pu ^ pv ^ x; }
+    else { bsPar[rv] = ru; bsDif[rv] = pu ^ pv ^ x; }
+  };
+  const fRep = P.faceRep;
+  const canon = (f) => (f < 0 ? EXT : (fRep ? fRep[f] : f));
+  for (let x = 0; x < P.numEdges; x++) {
+    if (P.edgeA[x] < 0 || e[x] === E_UNKNOWN) continue;
+    linkUF(canon(P.bsEdgeFaceA[x]), canon(P.bsEdgeFaceB[x]), e[x] === E_ON ? 1 : 0);
+  }
+
+  const out = [];
+  for (let b = 0; b < P.bsBlocks.length; b++) {
+    const blk = P.bsBlocks[b];
+    const info = analyzeBlock(P, e, blk, { mergeOpenCorners: true });
+    if (info.unk === 0 || info.remOn <= 0 || info.remOff <= 0 || info.hasPartial) continue;
+    const groups = info.groups;
+    if (groups.length < 2 || groups.length > 16) continue;
+
+    const byComp = new Map();
+    const bEdges = blk.edges;
+    for (let i = 0; i < bEdges.length; i++) {
+      const x = bEdges[i];
+      if (e[x] !== E_UNKNOWN) continue;
+      const fA = P.bsEdgeFaceA[x], fB = P.bsEdgeFaceB[x];
+      const oF = (fA >= 0 && blk.faceSet.has(fA)) ? fB : fA;
+      const cf = canon(oF);
+      const [r, p] = findUF(cf);
+      let rec = byComp.get(r);
+      if (!rec) { rec = { c0: [], c1: [], f0: [], f1: [] }; byComp.set(r, rec); }
+      if (p === 0) { rec.c0.push(x); rec.f0.push(cf); }
+      else { rec.c1.push(x); rec.f1.push(cf); }
+    }
+
+    for (const [r, { c0, c1, f0, f1 }] of byComp.entries()) {
+      const n0 = c0.length, n1 = c1.length;
+      if (n0 === 0 || n1 === 0) continue;
+      const inC = new Set(c0);
+      for (let i = 0; i < n1; i++) inC.add(c1[i]);
+      // Collect undecided border groups strictly outside `c0 U c1`
+      const restGroups = [];
+      let partialOverlap = false;
+      for (let i = 0; i < groups.length; i++) {
+        const g = groups[i];
+        let inCnt = 0;
+        for (let k = 0; k < g.edges.length; k++) if (inC.has(g.edges[k])) inCnt++;
+        if (inCnt === 0) restGroups.push(g);
+        else if (inCnt !== g.edges.length) { partialOverlap = true; break; }
+      }
+      if (partialOverlap || restGroups.length === 0) continue;
+
+      const remC0 = info.remOn - n1; // remaining drawn needed outside `c0 U c1` if block = color 0
+      const remC1 = info.remOn - n0; // remaining drawn needed outside `c0 U c1` if block = color 1
+      const restLens = restGroups.map((g) => g.len);
+      const ok0 = remC0 >= 0 && info.remOff >= n0 && subsetSumHas(restLens, remC0);
+      const ok1 = remC1 >= 0 && info.remOff >= n1 && subsetSumHas(restLens, remC1);
+      // If only one coloring of the block is valid, leave color-anchoring to blockFaceAnchor / blockFaceParity
+      if (!ok0 || !ok1) continue;
+
+      const sets = [];
+      for (let i = 0; i < restGroups.length; i++) {
+        const w = restLens[i];
+        const canSkip = subsetSumHas(restLens, remC0, i) || subsetSumHas(restLens, remC1, i);
+        const canTake = (remC0 >= w && subsetSumHas(restLens, remC0 - w, i))
+          || (remC1 >= w && subsetSumHas(restLens, remC1 - w, i));
+        if (!canSkip && canTake) {
+          for (let k = 0; k < restGroups[i].edges.length; k++) sets.push(['e', restGroups[i].edges[k], E_ON]);
+        } else if (!canTake && canSkip) {
+          for (let k = 0; k < restGroups[i].edges.length; k++) sets.push(['e', restGroups[i].edges[k], E_OFF]);
+        }
+      }
+      if (!sets.length) continue;
+
+      const mMin = Math.min(n0, n1);
+      const mode = mMin === info.remOn ? 'exhaustOn' : mMin === info.remOff ? 'exhaustOff' : 'subset';
+      const anchored = r === EXT;
+      const uniqFaces = (arr) => [...new Set(arr.filter((f) => f !== EXT))];
+      out.push({
+        sets,
+        info: {
+          blockIdx: b, face: blk.anchorFace, mode, anchored,
+          n0, n1, minSides: mMin, remOn: info.remOn, remOff: info.remOff,
+          n: blk.n, perim: blk.perim, area: blk.area,
+          facesOut: anchored ? uniqFaces(f0) : [],
+          facesIn: anchored ? uniqFaces(f1) : [],
+          sideAFaces: anchored ? [] : uniqFaces(f1),
+          sideBFaces: anchored ? [] : uniqFaces(f0),
+          EXT,
+        },
+      });
+      if (fast) return out;
+      break;
+    }
+  }
+  return out;
+}
+
+/**
+ * Iterative Polyomino Parity propagation for `js/faceparity.js` (`buildFaceParity(..., { useSlither: true })`).
+ * Applies three universal laws on every Block Slitherlink clue:
+ *   1. Exact count completion (`opp === needOn` -> rest same; `same === needOff` -> rest opp).
+ *   2. Per-component budget forcing + opposite-pair budget exhaustion (`min(n0, n1) === remOn / remOff`).
+ *   3. Universal Even-Perimeter Mod-2 Law: every orthogonal polyomino has even perimeter, so the XOR
+ *      sum of its neighbor colors always equals `n & 1` regardless of the block's own color!
+ */
+export function applyBlockSlitherParity(P, st, ctx) {
+  if (!P.hasBlockSlither) return false;
+  const { EXT, canonFace, find, link, buildGraph = true } = ctx;
+  let anyLinked = false;
+  let changed = true;
+  const addLink = (u, v, xor, reason) => {
+    if (link(u, v, xor, reason)) { anyLinked = true; return true; }
+    return false;
+  };
+
+  while (changed && !ctx.hasConflict()) {
+    changed = false;
+    for (let b = 0; b < P.bsBlocks.length && !ctx.hasConflict(); b++) {
+      const blk = P.bsBlocks[b];
+      const bf = canonFace(blk.repFace);
+      const [br, bp] = find(bf);
+      let same = 0, opp = 0;
+      const byComp = new Map();
+      const unlinked = [];
+      const bEdges = blk.edges;
+      for (let i = 0; i < bEdges.length; i++) {
+        const x = bEdges[i];
+        const fA = P.bsEdgeFaceA[x], fB = P.bsEdgeFaceB[x];
+        const oF = (fA >= 0 && blk.faceSet.has(fA)) ? fB : fA;
+        const cf = canonFace(oF < 0 ? EXT : oF);
+        const [r, p] = find(cf);
+        if (r === br) {
+          if ((p ^ bp) === 0) same++;
+          else opp++;
+        } else {
+          unlinked.push(cf);
+          let rec = byComp.get(r);
+          if (!rec) { rec = { c0: [], c1: [] }; byComp.set(r, rec); }
+          if (p === 0) rec.c0.push(cf);
+          else rec.c1.push(cf);
+        }
+      }
+      if (opp > blk.needOn || same > blk.needOff) { ctx.markConflict(); break; }
+      const remOn = blk.needOn - opp, remOff = blk.needOff - same;
+
+      // Law 1: count completion
+      if (remOn === 0 && unlinked.length > 0) {
+        const rc = buildGraph ? { kind: 'bsCount', blockIdx: b, face: blk.anchorFace, n: blk.n, area: blk.area, perim: blk.perim, mode: 'done' } : null;
+        for (let i = 0; i < unlinked.length; i++) if (addLink(bf, unlinked[i], 0, rc)) changed = true;
+        continue;
+      }
+      if (remOff === 0 && unlinked.length > 0) {
+        const rc = buildGraph ? { kind: 'bsCount', blockIdx: b, face: blk.anchorFace, n: blk.n, area: blk.area, perim: blk.perim, mode: 'fill' } : null;
+        for (let i = 0; i < unlinked.length; i++) if (addLink(bf, unlinked[i], 1, rc)) changed = true;
+        continue;
+      }
+
+      // Law 2: per-component budget forcing + opposite-pair exhaustion
+      for (const [rKey, { c0, c1 }] of byComp.entries()) {
+        if (ctx.hasConflict()) break;
+        const n0 = c0.length, n1 = c1.length;
+        const canBlk0 = (n1 <= remOn && n0 <= remOff);
+        const canBlk1 = (n0 <= remOn && n1 <= remOff);
+        if (!canBlk0 && !canBlk1) { ctx.markConflict(); break; }
+        if (canBlk0 && !canBlk1) {
+          const anchor = n0 > 0 ? c0[0] : c1[0];
+          const xor = n0 > 0 ? 0 : 1;
+          const rcf = buildGraph ? { kind: 'bsCompForce', blockIdx: b, face: blk.anchorFace, n: blk.n, area: blk.area, perim: blk.perim } : null;
+          if (addLink(rKey === EXT ? anchor : bf, rKey === EXT ? bf : anchor, xor, rcf)) changed = true;
+        } else if (canBlk1 && !canBlk0) {
+          const anchor = n1 > 0 ? c1[0] : c0[0];
+          const xor = n1 > 0 ? 0 : 1;
+          const rcf = buildGraph ? { kind: 'bsCompForce', blockIdx: b, face: blk.anchorFace, n: blk.n, area: blk.area, perim: blk.perim } : null;
+          if (addLink(rKey === EXT ? anchor : bf, rKey === EXT ? bf : anchor, xor, rcf)) changed = true;
+        } else if (n0 > 0 && n1 > 0) {
+          const m = Math.min(n0, n1);
+          const rest = unlinked.length - n0 - n1;
+          if (rest > 0 && (m === remOn || m === remOff)) {
+            const wantXor = m === remOn ? 0 : 1;
+            const rop = buildGraph ? { kind: 'bsOppPair', blockIdx: b, face: blk.anchorFace, n: blk.n, area: blk.area, perim: blk.perim, mode: m === remOn ? 'done' : 'fill' } : null;
+            for (const [r2, grp] of byComp.entries()) {
+              if (r2 === rKey) continue;
+              for (let i = 0; i < grp.c0.length; i++) if (addLink(bf, grp.c0[i], wantXor, rop)) changed = true;
+              for (let i = 0; i < grp.c1.length; i++) if (addLink(bf, grp.c1[i], wantXor, rop)) changed = true;
+            }
+          }
+        }
+      }
+      if (ctx.hasConflict() || (blk.perim & 1) !== 0) continue;
+
+      // Law 3: Universal Even-Perimeter Mod-2 Law
+      const modMap = new Map();
+      for (let i = 0; i < bEdges.length; i++) {
+        const x = bEdges[i];
+        const fA = P.bsEdgeFaceA[x], fB = P.bsEdgeFaceB[x];
+        const oF = (fA >= 0 && blk.faceSet.has(fA)) ? fB : fA;
+        const cf = canonFace(oF < 0 ? EXT : oF);
+        const [r, p] = find(cf);
+        let rec = modMap.get(r);
+        if (!rec) { rec = { root: r, cnt: 0, xor1: 0, repFace: cf, repPar: p }; modMap.set(r, rec); }
+        rec.cnt++;
+        rec.xor1 ^= p;
+        // Prefer EXT directly as repFace when component is EXT
+        if (cf === EXT) { rec.repFace = EXT; rec.repPar = 0; }
+      }
+      const oddComps = [];
+      let knownXor = 0;
+      for (const rec of modMap.values()) {
+        if ((rec.cnt & 1) === 1) oddComps.push(rec);
+        else knownXor ^= rec.xor1;
+      }
+      if (oddComps.length === 0) {
+        if (knownXor !== (blk.n & 1)) { ctx.markConflict(); break; }
+      } else if (oddComps.length === 2) {
+        let A = oddComps[0], B = oddComps[1];
+        if (B.root === EXT && A.root !== EXT) { const t = A; A = B; B = t; }
+        const faceXor = A.repPar ^ B.repPar ^ ((blk.n & 1) ^ knownXor ^ A.xor1 ^ B.xor1);
+        const rm2 = buildGraph ? { kind: 'bsMod2', blockIdx: b, face: blk.anchorFace, n: blk.n, area: blk.area, perim: blk.perim } : null;
+        if (addLink(A.repFace, B.repFace, faceXor, rm2)) changed = true;
+      }
+    }
+  }
+  return anyLinked;
 }
 
 /**
@@ -1739,6 +2161,10 @@ export function findMediumBlockSlitherStep(P, st, tryEmit) {
     const step = tryEmit('blockPair', hit.sets, hit.info);
     if (step) return step;
   }
+  for (const hit of findBlockCornerSplit(P, st)) {
+    const step = tryEmit('blockCornerSplit', hit.sets, hit.info);
+    if (step) return step;
+  }
   return null;
 }
 
@@ -1805,6 +2231,20 @@ const BLOCK_SLITHER_RULES = [
     weight: 16,
     find: findBlockPair,
     label: 'two adjacent Block Slitherlink clues interact: saturating one tight block’s remaining blank or drawn budget would immediately break its neighbor’s count',
+  },
+  {
+    id: 'blockCornerSplit',
+    tier: 'Medium',
+    weight: 17,
+    find: findBlockCornerSplit,
+    label: 'at a corner where an outside branch meets two undecided borders of a Block Slitherlink clue, merging or bypassing that corner would immediately break a vertex or neighboring block',
+  },
+  {
+    id: 'blockFaceOpposite',
+    tier: 'Hard',
+    weight: 28,
+    find: findBlockFaceOpposite,
+    label: 'a Block Slitherlink clue bordering both Inside and Outside (or opposite-colored) neighbors must spend part of its loop and blank budgets on those sides, forcing its remaining borders',
   },
   {
     id: 'blockFaceAnchor',
@@ -1983,6 +2423,65 @@ function explainBlockSlitherStep(P, { rule, info, targets }, { cellName, describ
         faces: { clue: blockFaces, problem: otherFaces },
       };
     }
+    case 'blockCornerSplit': {
+      const piv = cellName(P, info.pivot);
+      const lblA = info.areaA === 1 ? `the ${info.nA}` : `this ${info.areaA}-square ${info.nA}-block`;
+      const otherBlock = info.otherBlockIdx !== undefined ? P.bsBlocks[info.otherBlockIdx] : null;
+      const otherFaces = otherBlock ? otherBlock.faces : [];
+      const lblB = otherBlock
+        ? (info.areaB === 1 ? `the neighboring ${info.nB}` : `the neighboring ${info.areaB}-square ${info.nB}-block`)
+        : null;
+      const breakTxt = lblB
+        ? (info.whyB === 'tooManyOn'
+          ? `forcing more than ${plural(info.nB, 'loop side')} on ${lblB}`
+          : info.whyB === 'noSubsetSum'
+            ? `leaving ${lblB} unable to sum its remaining borders to ${info.nB}`
+            : `leaving ${lblB} too few open sides to reach ${info.nB}`)
+        : (info.vertWhy === 'threeLines'
+          ? `giving ${cellName(P, info.conflictVert)} three segments`
+          : `stranding ${cellName(P, info.conflictVert)} with only one way out`);
+      let text;
+      if (info.mode === 'splitMergeOff') {
+        text = `Leaving the branch at ${piv} blank merges ${lblA}’s two borders there into a length-${info.combLen} corridor that must be crossed out, ${breakTxt} — so the loop must enter ${piv}: ${m}.`;
+      } else if (info.mode === 'splitMergeOn') {
+        text = `Leaving the branch at ${piv} blank merges ${lblA}’s two borders there into a length-${info.combLen} corridor that must be drawn, ${breakTxt} — so the loop must enter ${piv}: ${m}.`;
+      } else if (info.mode === 'bypassConflict') {
+        text = `Bypassing ${lblA} at corner ${piv} forces all of its other borders onto the loop, ${breakTxt} — so the line cannot bypass at ${piv}: ${m}.`;
+      } else {
+        text = `Turning into ${lblA} at corner ${piv} forces borders that end up ${breakTxt} — so the line must bypass at ${piv}: ${m}.`;
+      }
+      addFocus([info.pivot]);
+      return {
+        text,
+        nudge: `Check whether the loop can pass through the branch at ${piv} without breaking ${lblB || `an adjacent corner`}.`,
+        faces: { clue: blockFaces, ...(otherFaces.length ? { problem: otherFaces } : {}) },
+      };
+    }
+    case 'blockFaceOpposite': {
+      const lbl = blockPhrase(info);
+      const sideDesc = info.anchored ? 'both Inside and Outside neighbors' : 'neighbors on opposite sides of the loop';
+      let text;
+      if (info.mode === 'exhaustOn') {
+        text = `Inside/Outside shading: ${lbl} borders ${sideDesc}, guaranteeing at least ${plural(info.minSides, 'loop side')} there — which spends all ${plural(info.remOn, 'remaining loop side')}, so cross out its other borders: ${m}.`;
+      } else if (info.mode === 'exhaustOff') {
+        text = `Inside/Outside shading: ${lbl} borders ${sideDesc}, guaranteeing at least ${plural(info.minSides, 'blank side')} there — which spends all ${plural(info.remOff, 'remaining blank side')}, so draw its other borders: ${m}.`;
+      } else {
+        text = `Inside/Outside shading: ${lbl} borders ${sideDesc}, so either coloring forces its remaining borders: ${m}.`;
+      }
+      const fHi = { clue: blockFaces, anchored: info.anchored };
+      if (info.anchored) {
+        if (info.facesIn?.length) fHi.in = info.facesIn;
+        if (info.facesOut?.length) fHi.out = info.facesOut;
+      } else {
+        if (info.sideAFaces?.length) fHi.in = info.sideAFaces;
+        if (info.sideBFaces?.length) fHi.out = info.sideBFaces;
+      }
+      return {
+        text,
+        nudge: `Notice that ${lbl} borders ${sideDesc} — count how many loop and blank sides those borders already use.`,
+        faces: fHi,
+      };
+    }
     case 'blockFaceAnchor': {
       const sideWord = info.side === FACE_IN ? 'Inside' : 'Outside';
       const oppWord = info.side === FACE_IN ? 'Outside' : 'Inside';
@@ -2014,7 +2513,8 @@ function explainBlockSlitherStep(P, { rule, info, targets }, { cellName, describ
 }
 
 function describeBlockSlitherChainStep(P, s, { edgeName, joinList }) {
-  if (!s.rule || !s.rule.startsWith('block')) return null;
+  if (!s.rule || !s.rule.startsWith('block') || s.rule === 'blockFaceParity') return null;
+  if (!s.info || s.info.blockIdx === undefined) return null;
   const block = P.bsBlocks[s.info.blockIdx];
   const n = block ? block.n : s.info.n;
   const segs = formatChainEdgeSets(P, s.sets, edgeName, joinList);
@@ -2133,6 +2633,25 @@ export const blockSlitherVariant = {
   autoX: autoXBlockSlither,
   rules: BLOCK_SLITHER_RULES,
   explain: explainBlockSlitherStep,
+  describeParityLink(P, reason, dst, col) {
+    if (!reason || !reason.kind || !reason.kind.startsWith('bs')) return null;
+    const lbl = reason.area === 1 ? `the ${reason.n}` : `this ${reason.area}-square ${reason.n}-block`;
+    if (reason.kind === 'bsMod2') {
+      const parWord = (reason.n & 1) ? 'odd' : 'even';
+      const sideLabel = (col === 'Inside' || col === 'Outside') ? 'Inside' : 'Side A';
+      return `around ${lbl} (${parWord}), the even-perimeter parity law keeps its ${sideLabel}-border count ${parWord}, so ${dst} must be ${col}`;
+    }
+    if (reason.kind === 'bsCompForce') {
+      return `on ${lbl}, the opposite color would violate its border count, so ${dst} must be ${col}`;
+    }
+    if (reason.kind === 'bsOppPair') {
+      return `${lbl} already spends its remaining ${reason.mode === 'done' ? 'loop' : 'blank'} budget on opposite-colored neighbors, so ${dst} must be ${col}`;
+    }
+    if (reason.kind === 'bsCount') {
+      return `${lbl} already has all ${reason.mode === 'done' ? `${reason.n} loop sides` : `${reason.perim - reason.n} blank sides`}, so ${dst} must be ${col}`;
+    }
+    return null;
+  },
   describeChainStep: describeBlockSlitherChainStep,
   describeCloseTarget(P, info) {
     const bIdx = info.blockIdx;

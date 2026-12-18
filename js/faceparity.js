@@ -18,6 +18,7 @@
 import { WHITE, BLACK, E_UNKNOWN, E_ON, E_OFF, FACE_IN, FACE_OUT } from './logic.js';
 import { getDualEdges, canonFaceOf } from './dual.js';
 import { applySlitherParity } from './variants/slitherlink.js';
+import { applyBlockSlitherParity } from './variants/blockslither.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 
 /** Expand `{ f, par }` face targets into `['f', faceIdx, FACE_IN|FACE_OUT]` sets, expanding interior holes. */
@@ -268,6 +269,7 @@ export function buildFaceParity(P, st, { buildGraph = true, useClues = true, use
   const whites = useClues ? (st.hasGray ? P.clueCells.filter((i) => clue[i] === WHITE) : P.whites) : [];
   const blacks = useClues ? (st.hasGray ? P.clueCells.filter((i) => clue[i] === BLACK) : P.blacks) : [];
   const runSlither = Boolean(useSlither && P.hasSlither);
+  const runBlockSlither = Boolean(useSlither && P.hasBlockSlither);
   const variantStraight = [];
   const variantTurn = [];
   if (useClues) {
@@ -311,7 +313,7 @@ export function buildFaceParity(P, st, { buildGraph = true, useClues = true, use
     }
   }
 
-  if (blacks.length > 0 || runSlither || variantTurn.length > 0) {
+  if (blacks.length > 0 || runSlither || runBlockSlither || variantTurn.length > 0) {
     // 3. Black circles + Slitherlink face parity: iterate to fixed point so clues cross-pollinate on hybrids
     const forceBlackLeg = (bi, d) => {
       let changed = false;
@@ -329,10 +331,11 @@ export function buildFaceParity(P, st, { buildGraph = true, useClues = true, use
       return changed;
     };
 
-    const slitherCtx = runSlither ? {
+    const slitherCtx = (runSlither || runBlockSlither) ? {
       EXT,
       canonFace,
       buildGraph,
+      find,
       relate,
       link: (u, v, xor, reason) => link(u, v, xor, buildGraph ? reason : null),
       hasConflict: () => conflict,
@@ -343,6 +346,7 @@ export function buildFaceParity(P, st, { buildGraph = true, useClues = true, use
     while (progress && !conflict) {
       progress = false;
       if (runSlither && applySlitherParity(P, st, slitherCtx)) progress = true;
+      if (!conflict && runBlockSlither && applyBlockSlitherParity(P, st, slitherCtx)) progress = true;
       if (conflict) break;
       for (let k = 0; k < variantTurn.length; k++) {
         const vt = variantTurn[k];
@@ -689,7 +693,15 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
         seenClue.add(reason.cell);
         clues.push(reason.cell);
       }
-      if (reason.face !== undefined && !seenSlFace.has(reason.face)) {
+      if (reason.blockIdx !== undefined && P.bsBlocks && P.bsBlocks[reason.blockIdx]) {
+        const bf = P.bsBlocks[reason.blockIdx].faces;
+        for (let i = 0; i < bf.length; i++) {
+          if (!seenSlFace.has(bf[i])) {
+            seenSlFace.add(bf[i]);
+            slitherFaces.push(bf[i]);
+          }
+        }
+      } else if (reason.face !== undefined && !seenSlFace.has(reason.face)) {
         seenSlFace.add(reason.face);
         slitherFaces.push(reason.face);
       }
@@ -700,7 +712,8 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
     };
     const isClueReason = (k) => (
       k === 'slitherMod2' || k === 'slitherPair' || k === 'slitherCount' || k === 'slither33' || k === 'slitherDiag33'
-      || k === 'slither0' || k === 'blackLeg' || k.endsWith('Diag')
+      || k === 'slither0' || k === 'bsMod2' || k === 'bsCompForce' || k === 'bsOppPair' || k === 'bsCount'
+      || k === 'blackLeg' || k.endsWith('Diag')
     );
     const annotateMod2 = (step, depth = 0) => {
       const r = step.reason;
@@ -1959,6 +1972,12 @@ export function findShadeConnectClue(P, st, opts = null) {
 /** Slitherlink (and hybrid Slitherlink+Masyu) Inside/Outside parity across numbered faces and circles. */
 export function findFaceSlither(P, st, opts = null) {
   if (!P.hasSlither) return [];
+  return findFaceParityCore(P, st, opts, { useClues: true, useSlither: true, anchoredOnly: false });
+}
+
+/** Block Slitherlink even-perimeter & multi-block Inside/Outside parity. */
+export function findFaceBlockSlither(P, st, opts = null) {
+  if (!P.hasBlockSlither) return [];
   return findFaceParityCore(P, st, opts, { useClues: true, useSlither: true, anchoredOnly: false });
 }
 

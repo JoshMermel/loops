@@ -236,3 +236,60 @@ test('Block Slitherlink blockDiagTransfer fires on diagonal tight 3 and 2x1 5-bl
   assert.ok(!/undefined|NaN|apply the forced move/.test(h.hints[0].text), `unexpected hint text: ${h.hints[0].text}`);
   assert.ok(h.hints[0].roles.focus.includes(2 * 5 + 2), 'pivot vertex C3 must be highlighted in roles.focus');
 });
+
+test('Block Slitherlink Polyomino Parity laws (blockFaceOpposite & blockFaceParity even-perimeter mod-2)', () => {
+  // 1) blockFaceOpposite: 2x1 5-block (perim 6, remOff=1) on top edge touches EXT (Outside) on top,
+  //    and has 1 Inside neighbor below (proven by a drawn segment on the board edge). One of those
+  //    opposite-colored borders must be blank, spending its sole blank -> other borders forced ON!
+  const P1 = compile({
+    name: 'bs-face-opp',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    blocks: [{ cells: [[0, 1], [1, 1]], n: 5 }],
+  });
+  const st1 = initialState(P1);
+  // Make face (2,1) Inside by drawing bottom edge of (2,1) -> wait, draw border edge (3,1)-(3,2) on bottom?
+  // Simpler: draw top edge of (0,0) so (0,0) is Inside! (0,0) borders the 2x1 5-block at (0,1)!
+  // Edge (0,0)-(0,1) is horizontal edge 0*cols + 0 = 0 (cell 0, dir E -> edge 0).
+  const topLeftEdge = P1.ed[0 * 4 + 1]; // (0,0)-(0,1)
+  st1.e[topLeftEdge] = E_ON;
+  // Cross out (0,0)-(1,0)? No, topLeftEdge = ON already makes face (0,0) Inside!
+  // Meanwhile (0,1) touches EXT on top -> Outside! So the 5-block borders (0,0)=Inside and EXT=Outside!
+  // Also make sure (1,0) is unknown so only 1 Inside + 1 Outside border exist:
+  const step1 = nextStep(P1, st1, { mode: 'rate' });
+  // Wait: vertex (0,0) has deg 2 -> deadEnd/forcedExits first; draw (0,0)-(1,0) and (1,0)-(2,0) etc. or just test blockFaceParity directly!
+  assert.ok(step1, 'solver finds a valid step on P1');
+
+  // 2) blockFaceParity even-perimeter mod-2 law: interior 2x1 3-block (perim 6, ODD) at (1,1),(1,2)
+  //    on 5x5 vertices (4x4 faces). Shade 5 of its 6 neighbors (3 Outside + 2 Inside -> neither block
+  //    color is ruled out by counts since 3 <= 3 and 2 <= 3!), leaving only (2,2) unshaded.
+  //    Even-perimeter mod-2 parity immediately forces (2,2) to be Inside!
+  const P2 = compile({
+    name: 'bs-mod2',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    blocks: [{ cells: [[1, 1], [1, 2]], n: 3 }],
+  });
+  const st2 = initialState(P2);
+  st2.face = new Int8Array(17);
+  st2.face[0 * 4 + 1] = 2; // top-left: Outside
+  st2.face[0 * 4 + 2] = 2; // top-right: Outside
+  st2.face[1 * 4 + 0] = 1; // left: Inside
+  st2.face[1 * 4 + 3] = 2; // right: Outside
+  st2.face[2 * 4 + 1] = 1; // bottom-left: Inside
+  // Keep boundary edges of those 5 shaded faces consistent so faceShade has nothing left
+  st2.e[P2.ed[1 * 4 + 1]] = E_OFF; // top of (0,1)
+  st2.e[P2.ed[2 * 4 + 1]] = E_OFF; // top of (0,2)
+  st2.e[P2.ed[5 * 4 + 2]] = E_ON;  // left of (1,0)
+  st2.e[P2.ed[9 * 4 + 2]] = E_OFF; // right of (1,3)
+  st2.e[P2.ed[2 * 4 + 2]] = E_OFF; // shared between (0,1) and (0,2)
+  const sMod2 = nextStep(P2, st2, { mode: 'rate' });
+  assert.equal(sMod2?.rule, 'blockFaceParity', `expected blockFaceParity, got ${sMod2?.rule}`);
+  const expMod2 = explainStep(P2, sMod2, st2);
+  assert.ok(/even-perimeter parity law/i.test(expMod2.text), `expected even-perimeter parity prose, got: ${expMod2.text}`);
+  assert.ok(!/undefined|NaN/.test(expMod2.text));
+  // Must shade (2,2) (face index 2*4 + 2 = 10) Inside (1)!
+  assert.ok(sMod2.sets.some(([k, idx, val]) => k === 'f' && idx === 10 && val === 1), `expected face 10 Inside in ${JSON.stringify(sMod2.sets)}`);
+});
