@@ -931,16 +931,49 @@ export function blockSlitherStates(P, marks) {
 
 function autoXBlockSlither(P, w, add) {
   if (!P.hasBlockSlither) return false;
+  const { rows, cols, faceEdges: fe, bsBlocks, bsBlockAt, ed } = P;
+  const fr = rows - 1, fc = cols - 1;
   let changed = false;
-  for (let b = 0; b < P.bsBlocks.length; b++) {
-    const block = P.bsBlocks[b];
+  for (let b = 0; b < bsBlocks.length; b++) {
+    const block = bsBlocks[b];
     let on = 0;
     const bEdges = block.edges;
     for (let i = 0; i < bEdges.length; i++) if (w[bEdges[i]] === 1) on++;
-    if (on !== block.needOn) continue;
-    for (let i = 0; i < bEdges.length; i++) {
-      const x = bEdges[i];
-      if (w[x] !== 1 && add(x)) changed = true;
+    if (on === block.needOn) {
+      for (let i = 0; i < bEdges.length; i++) {
+        const x = bEdges[i];
+        if (w[x] !== 1 && add(x)) changed = true;
+      }
+    }
+    if (block.area !== 1 || block.n !== 3 || !fe) continue;
+    const f = block.anchorFace;
+    const r = (f / fc) | 0, c = f % fc;
+    const f4 = f * 4;
+    // Horizontal 1x1 3-3 pair: once all 3 parallel vertical edges are drawn, X out the 2 shared-vertex extensions
+    if (c + 1 < fc) {
+      const bR = bsBlockAt[f + 1];
+      if (bR >= 0 && bsBlocks[bR].area === 1 && bsBlocks[bR].n === 3) {
+        const eMid = fe[f4 + 1], eLeft = fe[f4 + 3], eRight = fe[(f + 1) * 4 + 1];
+        if (eMid >= 0 && eLeft >= 0 && eRight >= 0 && w[eMid] === 1 && w[eLeft] === 1 && w[eRight] === 1) {
+          const extUp = ed[(r * cols + (c + 1)) * 4 + 0];
+          const extDn = ed[((r + 1) * cols + (c + 1)) * 4 + 2];
+          if (extUp >= 0 && w[extUp] !== 1 && add(extUp)) changed = true;
+          if (extDn >= 0 && w[extDn] !== 1 && add(extDn)) changed = true;
+        }
+      }
+    }
+    // Vertical 1x1 3-3 pair: once all 3 parallel horizontal edges are drawn, X out the 2 shared-vertex extensions
+    if (r + 1 < fr) {
+      const bD = bsBlockAt[f + fc];
+      if (bD >= 0 && bsBlocks[bD].area === 1 && bsBlocks[bD].n === 3) {
+        const eMid = fe[f4 + 2], eTop = fe[f4 + 0], eBot = fe[(f + fc) * 4 + 2];
+        if (eMid >= 0 && eTop >= 0 && eBot >= 0 && w[eMid] === 1 && w[eTop] === 1 && w[eBot] === 1) {
+          const extL = ed[((r + 1) * cols + c) * 4 + 3];
+          const extR = ed[((r + 1) * cols + (c + 1)) * 4 + 1];
+          if (extL >= 0 && w[extL] !== 1 && add(extL)) changed = true;
+          if (extR >= 0 && w[extR] !== 1 && add(extR)) changed = true;
+        }
+      }
     }
   }
   return changed;

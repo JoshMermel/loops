@@ -420,4 +420,27 @@ test('Block Slitherlink preservesSymmetry checks clue values, and Monolith 4x4 &
   mAuto.edges[botEdge] = 1;
   applyAutoShade(blankPent, mAuto, true);
   for (const f of xFaces) assert.equal(mAuto.faces[f], 1, 'Auto-Shade must shade every square of blank pentomino');
+
+  // Adjacent 1x1 3-3 pair on Block Slitherlink Auto-X crosses out both shared-vertex extensions once all 3 parallel lines are drawn
+  const adj33 = compile({
+    name: 'bs-adj33-autox',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    blocks: [
+      { cells: [[1, 1]], n: 3 },
+      { cells: [[1, 2]], n: 3 },
+      { cells: [[3, 0], [3, 1]], n: 3 },
+    ],
+  });
+  const m33 = { edges: new Uint8Array(adj33.numEdges), autoE: new Uint8Array(adj33.numEdges), faces: new Uint8Array(16), autoF: new Uint8Array(16) };
+  const fL = 1 * 4 + 1, fR = 1 * 4 + 2;
+  m33.edges[adj33.faceEdges[fL * 4 + 3]] = 1; // left vertical of left 3
+  m33.edges[adj33.faceEdges[fL * 4 + 1]] = 1; // shared middle vertical
+  m33.edges[adj33.faceEdges[fR * 4 + 1]] = 1; // right vertical of right 3
+  const ax33 = autoXForced(adj33, m33);
+  const extUp = adj33.ed[(1 * 5 + 2) * 4 + 0];
+  const extDn = adj33.ed[(2 * 5 + 2) * 4 + 2];
+  assert.equal(ax33[extUp], 1, 'Auto-X must cross out upper shared-vertex extension of 1x1 3-3');
+  assert.equal(ax33[extDn], 1, 'Auto-X must cross out lower shared-vertex extension of 1x1 3-3');
 });
