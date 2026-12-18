@@ -313,6 +313,10 @@ test('Jigsaw Block Slitherlink (unnumbered merged tiles & merged 0s) matches ref
     assert.equal(symmetryKey(P), symmetryKey(P2));
     const rot = compile(rotatePuzzleCW(p));
     assert.equal(symmetryKey(P), symmetryKey(rot));
+    // Jigsaw must strictly cover 100% of dual faces with multi-cell blocks (area >= 2, zero 1x1 cells!)
+    assert.ok(P.bsBlocks.every((b) => b.area >= 2), 'Jigsaw puzzle must not have 1x1 numbered blocks');
+    const totalCovered = P.bsBlocks.reduce((s, b) => s + b.area, 0) + P.bsBlanks.reduce((s, b) => s + b.area, 0);
+    assert.equal(totalCovered, (sz - 1) * (sz - 1), 'Jigsaw puzzle must cover 100% of dual faces with multi-cell blocks');
     // Blank merged tiles must be unified in P.faceRep and rendered in print SVG
     for (const blk of P.bsBlanks) {
       assert.ok(P.faceRep, 'P.faceRep must exist when blank merged tiles are present');

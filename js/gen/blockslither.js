@@ -220,7 +220,7 @@ function buildCandidateBlocks(fr, fc, inS, rng) {
 
 /**
  * Full-tiled ("Jigsaw") monochromatic partition of `fr x fc` into polyominoes (`2x1`, `2x2`, `L`, `1x3`, `T`, `L4`),
- * using a min-degree heuristic so ~92-100% of squares belong to merged tiles. Allows `n === 0` on merged tiles!
+ * strictly covering 100% of squares with multi-cell blocks (`area >= 2`, ZERO `1x1` cells!). Allows `n === 0` on merged tiles.
  */
 function buildJigsawBlocks(fr, fc, inS, rng) {
   const F = fr * fc;
@@ -258,103 +258,95 @@ function buildJigsawBlocks(fr, fc, inS, rng) {
     return { perim, loopCnt };
   };
 
-  const used = new Uint8Array(F);
-  const merged = [];
-  const singles = [];
+  // Upfront guard: if any face has 0 same-color neighbors (e.g. isolated 1x1 corner), 100% multi-cell tiling is impossible.
+  const empty = new Uint8Array(F);
+  for (let f = 0; f < F; f++) {
+    if (sameOpenDeg(f, empty) === 0) return null;
+  }
 
-  for (let remaining = F; remaining > 0;) {
-    // Pick an uncovered face with minimal same-color open degree (Warnsdorff heuristic avoids stranding 1x1s)
-    let minDeg = 99;
-    const bestSeeds = [];
-    for (let f = 0; f < F; f++) {
-      if (used[f]) continue;
-      const deg = sameOpenDeg(f, used);
-      if (deg < minDeg) { minDeg = deg; bestSeeds.length = 0; bestSeeds.push(f); }
-      else if (deg === minDeg) bestSeeds.push(f);
-    }
-    const seedF = bestSeeds[(rng() * bestSeeds.length) | 0];
-    const sr = (seedF / fc) | 0, sc = seedF % fc, col = inS[seedF];
+  for (let trial = 0; trial < 4; trial++) {
+    const used = new Uint8Array(F);
+    const merged = [];
+    let failed = false;
 
-    if (minDeg === 0) {
-      used[seedF] = 1;
-      remaining--;
-      let loopCnt = 0;
-      for (let d = 0; d < 4; d++) if (isLoopSide(seedF, d)) loopCnt++;
-      if (loopCnt < 4) singles.push({ cells: [[sr, sc]], n: loopCnt, area: 1 });
-      continue;
-    }
+    for (let remaining = F; remaining > 0;) {
+      // Pick an uncovered face with minimal same-color open degree (Warnsdorff heuristic avoids stranding 1x1s)
+      let minDeg = 99;
+      const bestSeeds = [];
+      for (let f = 0; f < F; f++) {
+        if (used[f]) continue;
+        const deg = sameOpenDeg(f, used);
+        if (deg < minDeg) { minDeg = deg; bestSeeds.length = 0; bestSeeds.push(f); }
+        else if (deg === minDeg) bestSeeds.push(f);
+      }
+      if (minDeg === 0) { failed = true; break; }
+      const seedF = bestSeeds[(rng() * bestSeeds.length) | 0];
+      const sr = (seedF / fc) | 0, sc = seedF % fc, col = inS[seedF];
 
-    // Collect valid polyomino placements covering `seedF`
-    const cands = [];
-    for (let ti = 0; ti < MERGE_TEMPLATES.length; ti++) {
-      const tpl = MERGE_TEMPLATES[ti];
-      for (let anchor = 0; anchor < tpl.cells.length; anchor++) {
-        const r0 = sr - tpl.cells[anchor][0];
-        const c0 = sc - tpl.cells[anchor][1];
-        const faces = [];
-        let ok = true;
-        for (let k = 0; k < tpl.cells.length; k++) {
-          const r = r0 + tpl.cells[k][0], c = c0 + tpl.cells[k][1];
-          if (r < 0 || c < 0 || r >= fr || c >= fc) { ok = false; break; }
-          const g = r * fc + c;
-          if (used[g] || inS[g] !== col) { ok = false; break; }
-          faces.push(g);
-        }
-        if (!ok) continue;
-        const { perim, loopCnt } = blockPerimeterAndLoop(faces);
-        if (loopCnt >= perim) continue; // never allow full self-closing loop (allow 0..perim-1 in Jigsaw!)
+      // Collect valid polyomino placements covering `seedF`
+      const cands = [];
+      for (let ti = 0; ti < MERGE_TEMPLATES.length; ti++) {
+        const tpl = MERGE_TEMPLATES[ti];
+        for (let anchor = 0; anchor < tpl.cells.length; anchor++) {
+          const r0 = sr - tpl.cells[anchor][0];
+          const c0 = sc - tpl.cells[anchor][1];
+          const faces = [];
+          let ok = true;
+          for (let k = 0; k < tpl.cells.length; k++) {
+            const r = r0 + tpl.cells[k][0], c = c0 + tpl.cells[k][1];
+            if (r < 0 || c < 0 || r >= fr || c >= fc) { ok = false; break; }
+            const g = r * fc + c;
+            if (used[g] || inS[g] !== col) { ok = false; break; }
+            faces.push(g);
+          }
+          if (!ok) continue;
+          const { perim, loopCnt } = blockPerimeterAndLoop(faces);
+          if (loopCnt >= perim) continue; // never allow full self-closing loop (allow 0..perim-1 in Jigsaw!)
 
-        // Count how many adjacent uncovered same-color cells would be stranded as degree-0 singles
-        for (let k = 0; k < faces.length; k++) used[faces[k]] = 1;
-        let stranded = 0;
-        const checkedN = new Set();
-        for (let k = 0; k < faces.length; k++) {
-          const f = faces[k], r = (f / fc) | 0, c = f % fc;
-          for (let d = 0; d < 4; d++) {
-            const nr = r + DR[d], nc = c + DC[d];
-            if (nr < 0 || nc < 0 || nr >= fr || nc >= fc) continue;
-            const g = nr * fc + nc;
-            if (!used[g] && inS[g] === col && !checkedN.has(g)) {
-              checkedN.add(g);
-              if (sameOpenDeg(g, used) === 0) stranded++;
+          // Count how many adjacent uncovered same-color cells would be stranded as degree-0 singles
+          for (let k = 0; k < faces.length; k++) used[faces[k]] = 1;
+          let stranded = 0;
+          const checkedN = new Set();
+          for (let k = 0; k < faces.length; k++) {
+            const f = faces[k], r = (f / fc) | 0, c = f % fc;
+            for (let d = 0; d < 4; d++) {
+              const nr = r + DR[d], nc = c + DC[d];
+              if (nr < 0 || nc < 0 || nr >= fr || nc >= fc) continue;
+              const g = nr * fc + nc;
+              if (!used[g] && inS[g] === col && !checkedN.has(g)) {
+                checkedN.add(g);
+                if (sameOpenDeg(g, used) === 0) stranded++;
+              }
             }
           }
+          for (let k = 0; k < faces.length; k++) used[faces[k]] = 0;
+          if (stranded > 0) continue; // strictly forbid stranding any 1x1 cell!
+          cands.push({ faces, loopCnt, w: tpl.w });
         }
-        for (let k = 0; k < faces.length; k++) used[faces[k]] = 0;
-        cands.push({ faces, loopCnt, w: tpl.w, stranded });
       }
-    }
 
-    if (!cands.length) {
-      used[seedF] = 1;
-      remaining--;
-      let loopCnt = 0;
-      for (let d = 0; d < 4; d++) if (isLoopSide(seedF, d)) loopCnt++;
-      if (loopCnt < 4) singles.push({ cells: [[sr, sc]], n: loopCnt, area: 1 });
-      continue;
-    }
+      if (!cands.length) { failed = true; break; }
 
-    let bestStrand = Infinity;
-    for (let i = 0; i < cands.length; i++) if (cands[i].stranded < bestStrand) bestStrand = cands[i].stranded;
-    const pool = cands.filter((c) => c.stranded === bestStrand);
-    let totW = 0;
-    for (let i = 0; i < pool.length; i++) totW += pool[i].w;
-    let pick = rng() * totW;
-    let chosen = pool[0];
-    for (let i = 0; i < pool.length; i++) {
-      pick -= pool[i].w;
-      if (pick <= 0) { chosen = pool[i]; break; }
+      let totW = 0;
+      for (let i = 0; i < cands.length; i++) totW += cands[i].w;
+      let pick = rng() * totW;
+      let chosen = cands[0];
+      for (let i = 0; i < cands.length; i++) {
+        pick -= cands[i].w;
+        if (pick <= 0) { chosen = cands[i]; break; }
+      }
+      const fs = chosen.faces.sort((a, b) => a - b);
+      for (let k = 0; k < fs.length; k++) used[fs[k]] = 1;
+      remaining -= fs.length;
+      merged.push({
+        cells: fs.map((f) => [(f / fc) | 0, f % fc]),
+        n: chosen.loopCnt,
+        area: fs.length,
+      });
     }
-    const fs = chosen.faces.sort((a, b) => a - b);
-    for (let k = 0; k < fs.length; k++) used[fs[k]] = 1;
-    remaining -= fs.length;
-    merged.push({
-      cells: fs.map((f) => [(f / fc) | 0, f % fc]),
-      n: chosen.loopCnt,
-      area: fs.length,
-    });
+    if (!failed) return { merged, singles: [] };
   }
-  return { merged, singles };
+  return null;
 }
 
 /** Generate one verified, rated Block Slitherlink puzzle (`blockslither` or `blockslither-jigsaw`). */
@@ -388,9 +380,11 @@ export function generateBlockSlitherPuzzle({
     const inS = sampleLoopMask(S, rand, fill);
     if (!inS) continue;
 
-    const { merged, singles } = isJigsaw
+    const built = isJigsaw
       ? buildJigsawBlocks(fr, fc, inS, rand)
       : buildCandidateBlocks(fr, fc, inS, rand);
+    if (!built) continue;
+    const { merged, singles } = built;
     if (merged.length < minMerged) continue;
 
     // Shuffle singles and merged blocks separately

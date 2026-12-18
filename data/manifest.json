@@ -4513,9 +4513,9 @@
       "count": 510,
       "tiers": {
         "Beginner": 50,
-        "Medium": 202,
-        "Hard": 201,
-        "Expert": 57
+        "Medium": 200,
+        "Hard": 204,
+        "Expert": 56
       },
       "group": "Labs",
       "sub": "Block Slitherlink",
