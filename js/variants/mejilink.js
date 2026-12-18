@@ -882,19 +882,21 @@ export function mejiStates(P, marks) {
 }
 
 /** Auto-X: when a Mejilink tile reaches its loop-edge target `needOn`, cross out its remaining blank borders. */
-function autoXMejilink(P, st, edgeMarks) {
-  if (!P.hasMejilink) return;
+function autoXMejilink(P, w, add) {
+  if (!P.hasMejilink) return false;
+  let changed = false;
   for (let t = 0; t < P.mejiTiles.length; t++) {
     const tile = P.mejiTiles[t];
     let on = 0;
     const tEdges = tile.edges;
-    for (let i = 0; i < tEdges.length; i++) if (edgeMarks[tEdges[i]] === 1) on++;
+    for (let i = 0; i < tEdges.length; i++) if (w[tEdges[i]] === 1) on++;
     if (on !== tile.needOn) continue;
     for (let i = 0; i < tEdges.length; i++) {
       const x = tEdges[i];
-      if (edgeMarks[x] === 0) edgeMarks[x] = 2;
+      if (w[x] !== 1 && add(x)) changed = true;
     }
   }
+  return changed;
 }
 
 // ------------------------------------------------------------ Named human rules
@@ -1695,7 +1697,6 @@ export const mejilinkVariant = {
   firstUnsatisfiedOnClose: firstUnsatisfiedMejiOnClose,
   clueStates: mejiStates,
   autoX: autoXMejilink,
-  autoXIterative: true,
   rules: MEJI_RULES,
   explain: explainMejiStep,
   describeChainStep: describeMejiChainStep,

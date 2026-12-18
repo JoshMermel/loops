@@ -188,7 +188,16 @@ test('Block Slitherlink live states (zero false positives), Auto-X, Auto-Shade, 
 
   const h = computeHint(P, empty);
   assert.equal(h.kind, 'step');
-  assert.equal(autoXForced(P, solvedMarks).length, P.numEdges);
+
+  // Auto-X crosses out remaining borders once a block reaches its drawn target `n`
+  const oneBlk = P.bsBlocks.find((b) => b.n === 1);
+  assert.ok(oneBlk, 'fixture has a 1-block');
+  const partial = { edges: new Uint8Array(P.numEdges), autoE: new Uint8Array(P.numEdges), faces: new Uint8Array(9), autoF: new Uint8Array(9) };
+  partial.edges[oneBlk.edges[0]] = 1;
+  const xForced = autoXForced(P, partial);
+  for (let i = 1; i < oneBlk.edges.length; i++) {
+    assert.equal(xForced[oneBlk.edges[i]], 1, `remaining side ${i} of satisfied 1-block must be auto-X'd`);
+  }
 });
 
 test('Block Slitherlink generator produces unique, rated puzzles with non-zero merged blocks', () => {

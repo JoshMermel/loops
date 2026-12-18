@@ -833,19 +833,21 @@ export function blockSlitherStates(P, marks) {
   return out;
 }
 
-function autoXBlockSlither(P, st, edgeMarks) {
-  if (!P.hasBlockSlither) return;
+function autoXBlockSlither(P, w, add) {
+  if (!P.hasBlockSlither) return false;
+  let changed = false;
   for (let b = 0; b < P.bsBlocks.length; b++) {
     const block = P.bsBlocks[b];
     let on = 0;
     const bEdges = block.edges;
-    for (let i = 0; i < bEdges.length; i++) if (edgeMarks[bEdges[i]] === 1) on++;
+    for (let i = 0; i < bEdges.length; i++) if (w[bEdges[i]] === 1) on++;
     if (on !== block.needOn) continue;
     for (let i = 0; i < bEdges.length; i++) {
       const x = bEdges[i];
-      if (edgeMarks[x] === 0) edgeMarks[x] = 2;
+      if (w[x] !== 1 && add(x)) changed = true;
     }
   }
+  return changed;
 }
 
 // ------------------------------------------------------------ Named human rules
@@ -1712,7 +1714,6 @@ export const blockSlitherVariant = {
   firstUnsatisfiedOnClose: firstUnsatisfiedBlockSlitherOnClose,
   clueStates: blockSlitherStates,
   autoX: autoXBlockSlither,
-  autoXIterative: true,
   rules: BLOCK_SLITHER_RULES,
   explain: explainBlockSlitherStep,
   describeChainStep: describeBlockSlitherChainStep,

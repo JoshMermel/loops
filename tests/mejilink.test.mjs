@@ -379,6 +379,13 @@ test('Mejilink live error states (zero false positives), Auto-X, Auto-Shade, and
   assert.equal(solvedMarks.faces[0], solvedMarks.faces[1]);
   const xMarks = autoXForced(P, solvedMarks);
   assert.equal(xMarks.length, P.numEdges);
+  // Partial board: drawing tile 0's 4 outer borders satisfies tile 0 (needOn=4) and auto-X's its 2 shared middle borders!
+  const partial = { edges: new Uint8Array(P.numEdges), autoE: new Uint8Array(P.numEdges), faces: new Uint8Array(4), autoF: new Uint8Array(4) };
+  for (const x of P.mejiTiles[0].edges) if (sol.e[x] === E_ON) partial.edges[x] = 1;
+  const xPart = autoXForced(P, partial);
+  for (const x of P.mejiTiles[0].edges) {
+    if (sol.e[x] === E_OFF) assert.equal(xPart[x], 1, 'remaining border of satisfied Mejilink tile must be auto-X\'d');
+  }
 });
 
 test('Mejilink with neutral (unclued) tiles matches brute-force referenceCount on 80 boards + CSV/symmetry round-trip', () => {
