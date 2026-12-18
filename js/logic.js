@@ -52,6 +52,9 @@ import {
 import {
   compileMejilink, isMejiInternalEdge, propagateMejiTile, firstUnsatisfiedMejiOnClose,
 } from './variants/mejilink.js';
+import {
+  compileBlockSlither, isBlockSlitherInternalEdge, propagateBlockSlither, firstUnsatisfiedBlockSlitherOnClose,
+} from './variants/blockslither.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 
 import {
@@ -171,6 +174,7 @@ export function compile(p) {
       if (isVoid[j]) continue;
       const x = d === 1 ? 2 * i : d === 2 ? 2 * i + 1 : d === 3 ? 2 * j : 2 * j + 1;
       if (isMejiInternalEdge(p, rows, cols, x)) continue;
+      if (isBlockSlitherInternalEdge(p, rows, cols, x)) continue;
       if (edgeA[x] < 0) { edgeA[x] = Math.min(i, j); edgeB[x] = Math.max(i, j); }
       nb[i * 4 + d] = j;
       ed[i * 4 + d] = x;
@@ -305,6 +309,7 @@ export function compile(p) {
   compileRegionVisits(compiled, p);
   compileDetour(compiled, p);
   compileMejilink(compiled, p);
+  compileBlockSlither(compiled, p);
   let plainVoidMask = null;
   let hasPlainVoids = false;
   if (hasVoids) {
@@ -503,6 +508,9 @@ let scratchDtCap = 0;
 let scratchMjQ = new Int16Array(0);
 let scratchInMjQ = new Uint8Array(0);
 let scratchMjCap = 0;
+let scratchBsQ = new Int16Array(0);
+let scratchInBsQ = new Uint8Array(0);
+let scratchBsCap = 0;
 let scratchQCap = 0;
 
 /** Number of edge assignments or cell=OFF deductions made by the most recent propagate() call. */
@@ -611,6 +619,16 @@ function ensureMjScratch(K) {
     while (cap <= K) cap <<= 1;
     scratchMjCap = cap;
     scratchMjQ = new Int16Array(cap);
+  }
+}
+
+function ensureBsScratch(K) {
+  if (scratchInBsQ.length < K) scratchInBsQ = new Uint8Array(K);
+  if (scratchBsCap <= K) {
+    let cap = 32;
+    while (cap <= K) cap <<= 1;
+    scratchBsCap = cap;
+    scratchBsQ = new Int16Array(cap);
   }
 }
 
@@ -813,6 +831,21 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       mjTail = (mjTail + 1) & mjMask;
     }
   };
+  const hasBlockSlither = Boolean(P.hasBlockSlither);
+  if (hasBlockSlither && P.bsImpossible) return false;
+  const ebsOff = P._ebsOff, ebsData = P._ebsData;
+  const bsLen = hasBlockSlither ? P.bsBlocks.length : 0;
+  if (hasBlockSlither) ensureBsScratch(bsLen);
+  const qBs = scratchBsQ, inBsQ = scratchInBsQ;
+  const bsMask = scratchBsCap - 1;
+  let bsHead = 0, bsTail = 0;
+  const pushBs = (k) => {
+    if (!inBsQ[k]) {
+      inBsQ[k] = 1;
+      qBs[bsTail] = k;
+      bsTail = (bsTail + 1) & bsMask;
+    }
+  };
   const ekOff = P._ekOff, ekData = P._ekData;
   const krLen = hasCorral ? P.corral.length : 0;
   if (hasCorral) ensureKrScratch(krLen);
@@ -963,6 +996,10 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       const emjEnd = emjOff[x + 1];
       for (let k = emjOff[x]; k < emjEnd; k++) pushMj(emjData[k]);
     }
+    if (hasBlockSlither) {
+      const ebsEnd = ebsOff[x + 1];
+      for (let k = ebsOff[x]; k < ebsEnd; k++) pushBs(ebsData[k]);
+    }
   };
 
   const setCell = (i, v) => {
@@ -1027,6 +1064,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
     if (hasRegionVisits) for (let ri = 0; ri < rvLen; ri++) pushRv(ri);
     if (hasDetour) for (let di = 0; di < dtLen; di++) pushDt(di);
     if (hasMejilink) for (let mi = 0; mi < mjLen; mi++) pushMj(mi);
+    if (hasBlockSlither) for (let bi = 0; bi < bsLen; bi++) pushBs(bi);
   }
 
   let lastSlChanges = -1, lastMlChanges = -1, lastKrChanges = -1, lastIoChanges = -1, lastCwParityChanges = -1;
@@ -1286,6 +1324,13 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
         inMjQ[mi] = 0;
         if (!propagateMejiTile(P, st, mi, setEdgeOk)) ok = false;
       }
+
+      while (ok && bsHead !== bsTail) {
+        const bi = qBs[bsHead];
+        bsHead = (bsHead + 1) & bsMask;
+        inBsQ[bi] = 0;
+        if (!propagateBlockSlither(P, st, bi, setEdgeOk)) ok = false;
+      }
     }
     if (!ok) break;
     const parityAllowed = !st.cycle && (seedEdge >= 0 || seedCell < 0 || changes > 0);
@@ -1396,6 +1441,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
                 if (!forbid && hasRegionVisits) forbid = firstUnsatisfiedRegionVisitOnClose(P, st, ex) >= 0;
                 if (!forbid && hasDetour) forbid = firstUnsatisfiedDetourOnClose(P, st, ex) >= 0;
                 if (!forbid && hasMejilink) forbid = firstUnsatisfiedMejiOnClose(P, st, ex) >= 0;
+                if (!forbid && hasBlockSlither) forbid = firstUnsatisfiedBlockSlitherOnClose(P, st, ex) >= 0;
                 if (forbid) setEdge(ex, E_OFF);
               }
               break;
@@ -1470,6 +1516,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
   while (rvHead !== rvTail) { inRvQ[qRv[rvHead]] = 0; rvHead = (rvHead + 1) & rvMask; }
   while (dtHead !== dtTail) { inDtQ[qDt[dtHead]] = 0; dtHead = (dtHead + 1) & dtMask; }
   while (mjHead !== mjTail) { inMjQ[qMj[mjHead]] = 0; mjHead = (mjHead + 1) & mjMask; }
+  while (bsHead !== bsTail) { inBsQ[qBs[bsHead]] = 0; bsHead = (bsHead + 1) & bsMask; }
   for (let i = 0; i < cwDirtyLen; i++) cwDirty[cwDirtyList[i]] = 0;
   lastPropChanges = changes;
   return ok;
@@ -1743,6 +1790,34 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
         } else if (pri > bestPri) { bestPri = pri; bestEdge = bestChainEdge; }
       }
       if (mjTies && mjTies.length) bestEdge = mjTies[(rng() * mjTies.length) | 0];
+      if (bestEdge >= 0) { branchEdge(st, bestEdge); return; }
+    }
+
+    // On a Block Slitherlink board, branch on the largest undecided chain of the tightest block.
+    if (P.hasBlockSlither) {
+      let bestEdge = -1, bestPri = -1e9;
+      const bsTies = rng ? [] : null;
+      for (let bi = 0; bi < P.bsBlocks.length; bi++) {
+        const block = P.bsBlocks[bi];
+        let openChains = 0, bestChainEdge = -1, bestChainLen = 0;
+        for (let ci = 0; ci < block.chains.length; ci++) {
+          const ch = block.chains[ci];
+          let unkE = -1;
+          for (let j = 0; j < ch.edges.length; j++) {
+            if (e[ch.edges[j]] === E_UNKNOWN) { unkE = ch.edges[j]; break; }
+          }
+          if (unkE < 0) continue;
+          openChains++;
+          if (ch.len > bestChainLen) { bestChainLen = ch.len; bestChainEdge = unkE; }
+        }
+        if (bestChainEdge < 0) continue;
+        const pri = bestChainLen * 10 - openChains * 16 + (block.needOn >= block.perim - 1 ? 30 : 0);
+        if (bsTies) {
+          if (pri > bestPri) { bestPri = pri; bsTies.length = 0; }
+          if (pri === bestPri) bsTies.push(bestChainEdge);
+        } else if (pri > bestPri) { bestPri = pri; bestEdge = bestChainEdge; }
+      }
+      if (bsTies && bsTies.length) bestEdge = bsTies[(rng() * bsTies.length) | 0];
       if (bestEdge >= 0) { branchEdge(st, bestEdge); return; }
     }
 

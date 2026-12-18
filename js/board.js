@@ -350,6 +350,7 @@ export class Board {
       if ((P.hasVoids && P.isVoid[i]) || P.clue[i] || deg[i] > 0) continue;
       if (P.hasMidloop && P.midloopAtCell[i] >= 0) continue;
       if (P.hasMejilink && P.mejiVertDeg[i] === 0) continue;
+      if (P.hasBlockSlither && P.bsVertDeg[i] === 0) continue;
       const cn = cellNotes ? cellNotes[i] : 0;
       if (cn === LOOP) {
         dotsHtml += `<circle class="cell-note-on-halo" cx="${ix(i)}" cy="${iy(i)}" r="${noteOnHaloR}"/>`
@@ -699,7 +700,7 @@ export class Board {
       gridStaticHtml += `<path class="void-cutout" d="${shape.voidHatchPath}"/>`;
       gridStaticHtml += `<path class="void-cutout-frame" d="${shape.voidHatchPath}"/>`;
     }
-    if (P.hasVoids) {
+    if (P.hasVoids || P.hasBlockSlither) {
       let dGrid = '';
       for (let x = 0; x < P.numEdges; x++) {
         if (P.edgeA[x] < 0 || (P.deadEdge && P.deadEdge[x])) continue;

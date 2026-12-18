@@ -25,6 +25,7 @@ import { BALANCE_STYLES, generateBalancePuzzle } from './gen/balance.js';
 import { REGION_VISITS_STYLES, generateRegionVisitsPuzzle } from './gen/regionvisits.js';
 import { DETOUR_STYLES, generateDetourPuzzle } from './gen/detour.js';
 import { MEJILINK_STYLES, generateMejilinkPuzzle } from './gen/mejilink.js';
+import { BLOCK_SLITHER_STYLES, generateBlockSlitherPuzzle } from './gen/blockslither.js';
 import { VERTEX_HYBRID_STYLES, generateVertexHybridPuzzle } from './gen/vertex_hybrids.js';
 
 export {
@@ -51,6 +52,7 @@ const STYLE_DISPATCH = [
   { styles: REGION_VISITS_STYLES, run: generateRegionVisitsPuzzle },
   { styles: DETOUR_STYLES, run: generateDetourPuzzle },
   { styles: MEJILINK_STYLES, run: generateMejilinkPuzzle },
+  { styles: BLOCK_SLITHER_STYLES, run: generateBlockSlitherPuzzle },
   { styles: VERTEX_HYBRID_STYLES, run: generateVertexHybridPuzzle },
 ];
 

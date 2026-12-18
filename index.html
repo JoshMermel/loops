@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Loops</title>
-  <meta name="description" content="Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Geradeweg, Shingoki, Balance Loop, Simple Loop, Labs, and hybrid loop logic puzzles in your browser: 108,900+ verified unique puzzles graded by human solving rules, hints that explain the logic, and printable booklets.">
+  <meta name="description" content="Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Geradeweg, Shingoki, Balance Loop, Simple Loop, Labs, and hybrid loop logic puzzles in your browser: 109,000+ verified unique puzzles graded by human solving rules, hints that explain the logic, and printable booklets.">
   <meta name="theme-color" content="#1976d2">
   <meta property="og:title" content="Loops — Single-Loop Logic Puzzles">
-  <meta property="og:description" content="108,900+ verified unique loop logic puzzles in your browser — Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Geradeweg, Shingoki, Balance Loop, Simple Loop, Hybrids, and Labs — with hints that explain the logic, Auto-Shade, dark mode, and printable booklets.">
+  <meta property="og:description" content="109,000+ verified unique loop logic puzzles in your browser — Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Geradeweg, Shingoki, Balance Loop, Simple Loop, Hybrids, and Labs — with hints that explain the logic, Auto-Shade, dark mode, and printable booklets.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://joshmermelstein.com/loops/">
   <meta property="og:image" content="https://joshmermelstein.com/loops/og-image.png">
@@ -765,6 +765,36 @@
                   <path class="hr-line-bad" d="M34 22H78V44H34Z"/>
                 </svg>
                 <figcaption class="bad-text">✕ Bottom tile has 4 unused (area 2)</figcaption>
+              </figure>
+            </div>
+          </div>
+          <div class="help-rule-card help-rule-card--wide" id="help-card-blockslither" hidden>
+            <div class="help-rule-title">Block Slitherlink</div>
+            <p class="help-rule-desc">Like Slitherlink, each number counts how many <b>unit border segments</b> around its square or merged polyomino block belong to the loop. The loop <b>cannot cut through</b> a merged block; blank squares have no edge-count rule.</p>
+            <div class="help-diagrams">
+              <figure class="help-fig">
+                <svg viewBox="0 0 112 88" aria-label="Valid Block Slitherlink 2x2 6-block and 1x2 4-block">
+                  <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
+                  <rect class="bs-block-fill" x="23" y="11" width="44" height="44"/>
+                  <rect class="bs-block-fill" x="23" y="55" width="44" height="22"/>
+                  <path class="hr-grid" d="M23 11H89M67 33H89M23 55H89M23 77H89M23 11V77M67 11V77M89 11V77"/>
+                  <path class="bs-block-border" d="M23 11H67V55H23ZM23 55H67V77H23Z"/>
+                  <path class="hr-line" d="M23 11H67V77H23Z"/>
+                  <text class="bs-num" x="45" y="33" font-size="13">6</text>
+                  <text class="bs-num" x="45" y="66" font-size="12">4</text>
+                </svg>
+                <figcaption class="ok-text">✓ 6 of 8 sides &amp; 4 of 6 sides</figcaption>
+              </figure>
+              <figure class="help-fig">
+                <svg viewBox="0 0 112 88" aria-label="Invalid Block Slitherlink 2x2 6-block with 7 drawn sides">
+                  <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
+                  <rect class="bs-block-fill bad" x="23" y="11" width="44" height="44"/>
+                  <path class="hr-grid" d="M23 11H89M67 33H89M23 55H89M23 77H89M23 11V77M67 11V77M89 11V77"/>
+                  <path class="bs-block-border bad" d="M23 11H67V55H23Z"/>
+                  <path class="hr-line-bad" d="M23 11H67V55H45V77H23Z"/>
+                  <text class="bs-num bad" x="45" y="33" font-size="13">6</text>
+                </svg>
+                <figcaption class="bad-text">✕ 7 drawn sides (needs 6)</figcaption>
               </figure>
             </div>
           </div>

@@ -246,6 +246,29 @@ button.ghost { background: transparent; }
 }
 :root[data-theme="dark"] #board .meji-tile-done { fill: rgba(148, 163, 184, 0.07); }
 #board.solved .meji-tile-done { fill: none; }
+:is(#board, .help-fig) .bs-block-fill {
+  fill: rgba(148, 163, 184, 0.11); pointer-events: none;
+}
+:root[data-theme="dark"] :is(#board, .help-fig) .bs-block-fill { fill: rgba(148, 163, 184, 0.10); }
+#board .bs-block-fill.done,
+#board.solved .bs-block-fill { fill: rgba(148, 163, 184, 0.05); }
+:is(#board, .help-fig) .bs-block-fill.bad { fill: rgba(198, 40, 40, 0.14); }
+:root[data-theme="dark"] :is(#board, .help-fig) .bs-block-fill.bad { fill: rgba(239, 83, 80, 0.20); }
+:is(#board, .help-fig) .bs-block-border {
+  fill: none; stroke: rgba(100, 116, 139, 0.52); stroke-width: 1.5; stroke-dasharray: 4 3; stroke-linecap: butt; pointer-events: none;
+}
+:root[data-theme="dark"] :is(#board, .help-fig) .bs-block-border { stroke: rgba(148, 163, 184, 0.56); }
+#board .bs-block-border.done,
+#board.solved .bs-block-border { opacity: 0.45; }
+:is(#board, .help-fig) .bs-block-border.bad { stroke: var(--clue-bad); }
+:root[data-theme="dark"] :is(#board, .help-fig) .bs-block-border.bad { stroke: #ff6b6b; }
+:is(#board, .help-fig) .bs-num {
+  fill: var(--clue-ink); font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
+}
+#board .bs-num.done,
+#board.solved .bs-num { opacity: 0.34; }
+:is(#board, .help-fig) .bs-num.bad { fill: var(--clue-bad); }
+:root[data-theme="dark"] :is(#board, .help-fig) .bs-num.bad { fill: #ff6b6b; }
 :is(#board, .help-fig) .grid-dot { fill: var(--grid-dot); pointer-events: none; }
 :is(#board, .help-fig) .grid-dot.full-board { fill: var(--text-secondary); }
 #board .seg { stroke: var(--loop); stroke-linecap: round; fill: none; pointer-events: none; }
@@ -1103,6 +1126,12 @@ svg [hidden] { display: none; }
 :root #print-root .print-rule-card .help-fig .meji-tile-neutral { fill: #efefef; }
 :root #print-root .print-rule-card .help-fig .meji-neutral-hatch { stroke: #bbb; }
 :root #print-root .print-rule-card .help-fig .meji-tile-bad { fill: rgba(0, 0, 0, 0.12); }
+:root #print-root .print-rule-card .help-fig .bs-block-fill { fill: #f3f4f6; }
+:root #print-root .print-rule-card .help-fig .bs-block-fill.bad { fill: rgba(0, 0, 0, 0.12); }
+:root #print-root .print-rule-card .help-fig .bs-block-border { fill: none; stroke: #555; stroke-width: 1.6; stroke-dasharray: 4 3; }
+:root #print-root .print-rule-card .help-fig .bs-block-border.bad { stroke: #333; stroke-dasharray: 3 2; }
+:root #print-root .print-rule-card .help-fig .bs-num { fill: #111; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+:root #print-root .print-rule-card .help-fig .bs-num.bad { fill: #555; }
 :root #print-root .print-rule-card .help-fig .hr-num { fill: #111; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
 :root #print-root .print-rule-card .help-fig .hr-num.bad { fill: #555; }
 #print-root .print-rules-legend { display: flex; flex-wrap: wrap; gap: 1.2mm 4mm; align-items: center; margin-top: 1.4mm; }

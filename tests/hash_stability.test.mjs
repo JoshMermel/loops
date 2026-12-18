@@ -198,6 +198,22 @@ const GOLDEN = [
     sym: '4x4|3bdN18',
   },
   {
+    label: 'blockslither',
+    raw: {
+      rows: 5,
+      cols: 5,
+      clues: [],
+      blocks: [
+        { cells: [[0, 0], [0, 1]], n: 5 },
+        { cells: [[0, 2], [0, 3], [1, 2], [1, 3]], n: 6 },
+        { cells: [[1, 0], [2, 0], [2, 1]], n: 5 },
+        { cells: [[3, 3]], n: 2 },
+      ],
+    },
+    hash: '0wpmqht0y3amil',
+    sym: '5x5|0:0:2;0:2:6_2x2_f;2:1:5_2x2_b;2:3:5_2x1_c',
+  },
+  {
     label: 'hybrid-multi',
     raw: {
       rows: 5,

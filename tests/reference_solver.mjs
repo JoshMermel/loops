@@ -17,7 +17,7 @@ function isTurn(a, b, c, cols) {
  * Enumerates every undirected simple cycle on the grid and checks all active clue rules directly on the cycle's vertices.
  */
 export function referenceCount(p) {
-  const { rows, cols, clues = [], slither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], balance = [], regions = null, regionVisits = [], detour = [], meji = [], fullBoard = false, givens = [], voids = [] } = p;
+  const { rows, cols, clues = [], slither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], balance = [], regions = null, regionVisits = [], detour = [], meji = [], blocks = [], fullBoard = false, givens = [], voids = [] } = p;
   const N = rows * cols;
   const voidSet = new Set([
     ...voids.map((v) => v.r * cols + v.c),
@@ -96,6 +96,31 @@ export function referenceCount(p) {
     }
   }
 
+  // Block Slitherlink: ban internal edges strictly inside any multi-square block, and collect perimeter edge keys
+  const bsBlocks = [];
+  if (blocks && blocks.length) {
+    const fr = rows - 1, fc = cols - 1;
+    for (const blk of blocks) {
+      const faces = Array.isArray(blk.cells)
+        ? blk.cells.map(([r, c]) => r * fc + c)
+        : (Array.isArray(blk.faces) ? blk.faces : [blk.r * fc + blk.c]);
+      const fset = new Set(faces);
+      const bEdges = [];
+      for (const f of faces) {
+        const r = (f / fc) | 0, c = f % fc;
+        if (r > 0 && fset.has((r - 1) * fc + c)) banEdges.add(edgeKey(r * cols + c, r * cols + c + 1));
+        else bEdges.push(edgeKey(r * cols + c, r * cols + c + 1));
+        if (r + 1 < fr && fset.has((r + 1) * fc + c)) banEdges.add(edgeKey((r + 1) * cols + c, (r + 1) * cols + c + 1));
+        else bEdges.push(edgeKey((r + 1) * cols + c, (r + 1) * cols + c + 1));
+        if (c > 0 && fset.has(r * fc + (c - 1))) banEdges.add(edgeKey(r * cols + c, (r + 1) * cols + c));
+        else bEdges.push(edgeKey(r * cols + c, (r + 1) * cols + c));
+        if (c + 1 < fc && fset.has(r * fc + (c + 1))) banEdges.add(edgeKey(r * cols + c + 1, (r + 1) * cols + c + 1));
+        else bEdges.push(edgeKey(r * cols + c + 1, (r + 1) * cols + c + 1));
+      }
+      bsBlocks.push({ n: blk.n, bEdges });
+    }
+  }
+
   // Build plain adjacency list per vertex (skipping voids and banned given walls)
   const adj = Array.from({ length: N }, (_, i) => {
     if (voidSet.has(i)) return [];
@@ -139,7 +164,7 @@ export function referenceCount(p) {
     for (const bi of balanceMap.keys()) if (!visited[bi]) return false;
     // Must include every required given edge (and Mid-loop edge dot)
     let cycEdges = null;
-    if (reqEdges.size > 0 || slither.length > 0 || castle.length > 0 || corral.length > 0 || inout.length > 0 || myopia.length > 0 || mejiTiles.length > 0) {
+    if (reqEdges.size > 0 || slither.length > 0 || castle.length > 0 || corral.length > 0 || inout.length > 0 || myopia.length > 0 || mejiTiles.length > 0 || bsBlocks.length > 0) {
       cycEdges = new Set();
       for (let k = 0; k < L; k++) cycEdges.add(edgeKey(path[k], path[(k + 1) % L]));
       if (reqEdges.size > 0) {
@@ -400,6 +425,13 @@ export function referenceCount(p) {
         let unused = 0;
         for (const ek of tile.bEdges) if (!cycEdges.has(ek)) unused++;
         if (unused !== tile.area) return false;
+      }
+    }
+    if (bsBlocks.length > 0) {
+      for (const blk of bsBlocks) {
+        let used = 0;
+        for (const ek of blk.bEdges) if (cycEdges.has(ek)) used++;
+        if (used !== blk.n) return false;
       }
     }
     // Check white and black rules along the cycle

@@ -276,6 +276,10 @@ export const MANIFEST_META = {
           icon: '🧱',
           blurb: 'Created by Nikoli — trace only the dotted tile borders so every plain tile has as many unused borders as its area in squares.',
         },
+        'Block Slitherlink': {
+          icon: '🧩',
+          blurb: 'Slitherlink with merged polyomino blocks (2×1, 2×2, L-shapes, 1×3, and more) — the loop cannot cut through a block, and each number counts its loop sides.',
+        },
       },
     },
   ],
@@ -1480,6 +1484,34 @@ addMultiTierBook({
   tiers: '4,8,8,4',
   blurb: '24 Mejilink puzzles across all four difficulties (Beginner through Expert) with hatched neutral tiles that have no border count.',
   pools: [{ group: 'labs-mejilink', pool: 'mejilink_8x8', cols: 8, rows: 8, style: 'mejilink', needs: [8, 14, 14, 8], budgetSec: 120, perPuzzleMs: 8000 }],
+});
+
+BOOK_RECIPES.push({
+  id: 'blockslither-intro',
+  name: 'Block Slitherlink intro',
+  label: '🌱 Intro (6×6–7×7)',
+  group: 'Labs',
+  sub: 'Block Slitherlink',
+  glob: 'intro_blockslither_6x6,intro_blockslither_7x7',
+  limit: 100,
+  onlyTier: 'Beginner',
+  balanceGroups: true,
+  blurb: 'Small 6×6 and 7×7 Beginner Block Slitherlink warm-ups with merged polyomino blocks, easiest first.',
+});
+POOL_JOBS.push(
+  makePoolJob({ group: 'labs-blockslither', pool: 'intro_blockslither_6x6', cols: 6, rows: 6, style: 'blockslither', tier: 'Beginner', total: 55, budgetSec: 60, perPuzzleMs: 4000 }),
+  makePoolJob({ group: 'labs-blockslither', pool: 'intro_blockslither_7x7', cols: 7, rows: 7, style: 'blockslither', tier: 'Beginner', total: 55, budgetSec: 60, perPuzzleMs: 5000 }),
+);
+
+addMultiTierBook({
+  id: 'blockslither-8x8',
+  name: 'Block Slitherlink (8×8)',
+  label: '🧩 Block Slitherlink (8×8)',
+  group: 'Labs',
+  sub: 'Block Slitherlink',
+  tiers: '4,8,8,4',
+  blurb: '24 Block Slitherlink puzzles across all four difficulties (Beginner through Expert) featuring merged 2×1, 2×2, L, 1×3, and T blocks.',
+  pools: [{ group: 'labs-blockslither', pool: 'blockslither_8x8', cols: 8, rows: 8, style: 'blockslither', needs: [8, 14, 14, 8], budgetSec: 180, perPuzzleMs: 8000 }],
 });
 
 
