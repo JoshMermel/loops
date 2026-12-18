@@ -1458,7 +1458,7 @@
     "cols": 6,
     "hints": 1,
     "edges": "000000010100000000100000000000000000000000000000000000000000000000000000",
-    "text": "this 1-square tile (needs 3 of 4 borders on the loop, 1 unused) already has all 3 loop borders drawn, so cross out its remaining borders: apply the forced move.",
+    "text": "this 1-square tile (needs 3 of 4 borders on the loop, 1 unused) already has all 3 loop borders drawn, so cross out its remaining borders: cross out D1–E1.",
     "roles": {
       "clue": [],
       "area": [],
@@ -1496,7 +1496,7 @@
     "cols": 6,
     "hints": 0,
     "edges": "000000000000000000000000000000000000000000000000000000000000000000000000",
-    "text": "Skipping the highlighted length-6 border on this 5-square tile (needs 7 of 12 borders on the loop, 5 unused) exceeds the 5 unused borders left — draw it: apply the forced move.",
+    "text": "Skipping the highlighted length-6 border on this 5-square tile (needs 7 of 12 borders on the loop, 5 unused) exceeds the 5 unused borders left — draw it: draw 6 segments.",
     "roles": {
       "clue": [],
       "area": [],
@@ -1543,7 +1543,7 @@
     "cols": 6,
     "hints": 0,
     "edges": "000000000000000000000000000000000000000000000000000000000000000000000000",
-    "text": "the highlighted 0 already has all 0 loop sides drawn, so cross out its remaining sides: apply the forced move.",
+    "text": "the highlighted 0 already has all 0 loop sides drawn, so cross out its remaining sides: cross out 4 edges.",
     "roles": {
       "clue": [],
       "area": [],
@@ -1584,7 +1584,7 @@
     "cols": 6,
     "hints": 0,
     "edges": "000000000000000000000000000000000000000000000000000000000000000000000000",
-    "text": "Skipping the highlighted length-3 border on this 2-square 5-block (5 of 6 sides) exceeds the 1 blank side left — draw it: apply the forced move.",
+    "text": "Skipping the highlighted length-3 border on this 2-square 5-block (5 of 6 sides) exceeds the 1 blank side left — draw it: draw B1–C1, A1–B1, and A1–A2.",
     "roles": {
       "clue": [],
       "area": [],
@@ -3900,11 +3900,13 @@
     "cols": 8,
     "hints": 2,
     "edges": "00000000000000000000000000000000000000000000000000000000000000000000000000000102000000000010000200000000000000020000000020202000",
-    "text": "With the side branch blocked through H5, the two borders merge into one length-3 corridor on this 2-square tile (needs 4 of 6 borders on the loop, 2 unused) — too long to leave unused (2 left): apply the forced move.",
+    "text": "With the side branch blocked through H5, the two borders merge into one length-3 corridor on this 2-square tile (needs 4 of 6 borders on the loop, 2 unused) — too long to leave unused (2 left): draw H3–H4, H4–H5, and G5–H5.",
     "roles": {
       "clue": [],
       "area": [],
-      "focus": [],
+      "focus": [
+        39
+      ],
       "problem": [],
       "exit": [],
       "path": []
@@ -3941,11 +3943,13 @@
     "cols": 8,
     "hints": 1,
     "edges": "00000000000000000000000000000000000000000000000000001100000000000000000000000000000000000000000000000000000000000000000000000000",
-    "text": "A line enters corner C5 of this 2-square tile (needs 4 of 6 borders on the loop, 2 unused), so it takes exactly one of the two borders meeting there (lengths 1 and 1); either choice forces the remaining borders to reach 4 loop edges: apply the forced move.",
+    "text": "A line enters corner C5 of this 2-square tile (needs 4 of 6 borders on the loop, 2 unused), so it takes exactly one of the two borders meeting there (lengths 1 and 1); either choice forces the remaining borders to reach 4 loop edges: draw B5–B6 and B6–C6.",
     "roles": {
       "clue": [],
       "area": [],
-      "focus": [],
+      "focus": [
+        34
+      ],
       "problem": [],
       "exit": [],
       "path": []
@@ -3981,7 +3985,7 @@
     "cols": 8,
     "hints": 0,
     "edges": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-    "text": "On this 3-square tile (needs 5 of 8 borders on the loop, 3 unused), the undecided borders have lengths [3, 3, 1, 1] and must contribute 5 loop edges; no subset without length 1 + 1 can sum to 5: apply the forced move.",
+    "text": "On this 3-square tile (needs 5 of 8 borders on the loop, 3 unused), the undecided borders have lengths [3, 3, 1, 1] and must contribute 5 loop edges; no subset without length 1 + 1 can sum to 5: draw A2–B2 and B2–B3.",
     "roles": {
       "clue": [],
       "area": [],
@@ -4022,11 +4026,13 @@
     "cols": 8,
     "hints": 0,
     "edges": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-    "text": "At corner E6 of this 3-square tile (needs 5 of 8 borders on the loop, 3 unused), taking both or neither of the two borders (lengths 3 and 1) cannot reach 5 loop edges — so the loop must enter through E6: apply the forced move.",
+    "text": "At corner E6 of this 3-square tile (needs 5 of 8 borders on the loop, 3 unused), taking both or neither of the two borders (lengths 3 and 1) cannot reach 5 loop edges — so the loop must enter through E6: draw E6–F6.",
     "roles": {
       "clue": [],
       "area": [],
-      "focus": [],
+      "focus": [
+        44
+      ],
       "problem": [],
       "exit": [],
       "path": []
@@ -4061,22 +4067,24 @@
     "rows": 8,
     "cols": 8,
     "hints": 2,
-    "edges": "22000000020000000200000002000000020000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-    "text": "With the side branch blocked through E3, the two borders merge into one length-2 corridor on this 2-square 1-block (1 of 6 sides) — too long for the 1 loop side left: apply the forced move.",
+    "edges": "22000000000020020000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "text": "With the side branch blocked through B1, the two borders merge into one length-2 corridor on the highlighted 3 — too long to leave blank (1 left): draw B1–C1 and B1–B2.",
     "roles": {
       "clue": [],
       "area": [],
-      "focus": [],
+      "focus": [
+        1
+      ],
       "problem": [],
       "exit": [],
       "path": []
     },
     "targets": {
-      "segOn": [],
-      "segOff": [
-        38,
-        40
+      "segOn": [
+        2,
+        3
       ],
+      "segOff": [],
       "grayWhite": [],
       "grayBlack": [],
       "faceIn": [],
@@ -4087,8 +4095,7 @@
     "chain": [],
     "faces": {
       "clue": [
-        17,
-        18
+        1
       ]
     }
   },
@@ -4100,13 +4107,15 @@
     "name": "ARMORY-88",
     "rows": 8,
     "cols": 8,
-    "hints": 3,
-    "edges": "00000000000000000000000000000000000000000000000000000001000000000000000000000000010000000000000001110000000000001000000000000000",
-    "text": "The line entering corner D4 of this 2-square 4-block (4 of 6 sides) cannot bypass the block — leaving both borders there blank leaves too few sides to reach 4: apply the forced move.",
+    "hints": 2,
+    "edges": "11000000000010010100000000000001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "text": "A line enters corner G1 of this 2-square 2-block (2 of 6 sides), so it takes exactly one of the two borders meeting there (lengths 2 and 1); either choice forces the remaining borders to reach 2 loop sides: cross out E2–F2 and F2–G2.",
     "roles": {
       "clue": [],
       "area": [],
-      "focus": [],
+      "focus": [
+        6
+      ],
       "problem": [],
       "exit": [],
       "path": []
@@ -4114,7 +4123,8 @@
     "targets": {
       "segOn": [],
       "segOff": [
-        52
+        24,
+        26
       ],
       "grayWhite": [],
       "grayBlack": [],
@@ -4126,8 +4136,8 @@
     "chain": [],
     "faces": {
       "clue": [
-        17,
-        18
+        4,
+        5
       ]
     }
   },
@@ -4135,13 +4145,13 @@
     "rule": "blockSubsetSum",
     "tier": "Medium",
     "weight": 14,
-    "puzzle": 88,
-    "name": "ARMORY-88",
+    "puzzle": 89,
+    "name": "ARMORY-89",
     "rows": 8,
     "cols": 8,
-    "hints": 7,
-    "edges": "00000000000000000000000000000000000000000000000000122101000000000000010000000000110000000000000001110000000000001000000000000000",
-    "text": "On this 3-square 6-block (6 of 8 sides), the undecided borders have lengths [2, 2, 2, 1] and must contribute 5 loop sides; no subset without length 1 can sum to 5: apply the forced move.",
+    "hints": 19,
+    "edges": "00001110101010010000010022111000000000111000220200000101001100000000011010000000010000000000000201000020200000021000001010002000",
+    "text": "On this 3-square 5-block (5 of 8 sides), the undecided borders have lengths [2, 2, 1] and must contribute 3 loop sides; no subset without length 1 can sum to 3: draw F6–G6.",
     "roles": {
       "clue": [],
       "area": [],
@@ -4152,7 +4162,7 @@
     },
     "targets": {
       "segOn": [
-        88
+        90
       ],
       "segOff": [],
       "grayWhite": [],
@@ -4165,9 +4175,9 @@
     "chain": [],
     "faces": {
       "clue": [
-        24,
-        25,
-        32
+        26,
+        33,
+        34
       ]
     }
   },
@@ -4175,26 +4185,28 @@
     "rule": "blockCornerBranch",
     "tier": "Medium",
     "weight": 15,
-    "puzzle": 89,
-    "name": "ARMORY-89",
+    "puzzle": 90,
+    "name": "ARMORY-90",
     "rows": 8,
     "cols": 8,
     "hints": 1,
-    "edges": "00000000000000000000000000000002000000000000000200000000000000000000000000000000000000000000000000000000000000000000000000000000",
-    "text": "At corner G3 of this 2-square 2-block (2 of 6 sides), a line entering from outside would take exactly one of the two borders (lengths 1 and 1), which cannot reach 2 loop sides — cross out the outside branch: apply the forced move.",
+    "edges": "00000000000000000000000000000000000000000200000000000000200000000000000000000000000000000000000000000000000000000000000000000000",
+    "text": "At corner D2 of this 4-square 5-block (5 of 8 sides), taking both or neither of the two borders (lengths 1 and 1) cannot reach 5 loop sides — so the loop must enter through D2: draw C2–D2.",
     "roles": {
       "clue": [],
       "area": [],
-      "focus": [],
+      "focus": [
+        11
+      ],
       "problem": [],
       "exit": [],
       "path": []
     },
     "targets": {
-      "segOn": [],
-      "segOff": [
-        29
+      "segOn": [
+        20
       ],
+      "segOff": [],
       "grayWhite": [],
       "grayBlack": [],
       "faceIn": [],
@@ -4205,8 +4217,101 @@
     "chain": [],
     "faces": {
       "clue": [
-        19,
-        26
+        3,
+        4,
+        10,
+        11
+      ]
+    }
+  },
+  {
+    "rule": "blockDiagTransfer",
+    "tier": "Medium",
+    "weight": 15,
+    "puzzle": 91,
+    "name": "ARMORY-91",
+    "rows": 8,
+    "cols": 8,
+    "hints": 8,
+    "edges": "00000000000010010000000000000001000000000000000000000100000000000110000000000000010100000000000010000000202000022020000020202000",
+    "text": "Because this 4-square 5-block must use at least 1 border at corner G5, the diagonal 2-square 4-block cannot take both of its borders there (since G5 fits at most 2 segments): draw H3–H4 and H4–H5.",
+    "roles": {
+      "clue": [],
+      "area": [],
+      "focus": [
+        38
+      ],
+      "problem": [],
+      "exit": [],
+      "path": []
+    },
+    "targets": {
+      "segOn": [
+        47,
+        63
+      ],
+      "segOff": [],
+      "grayWhite": [],
+      "grayBlack": [],
+      "faceIn": [],
+      "faceOut": [],
+      "cellOn": [],
+      "cellOff": []
+    },
+    "chain": [],
+    "faces": {
+      "clue": [
+        32,
+        33,
+        39,
+        40
+      ],
+      "problem": [
+        20,
+        27
+      ]
+    }
+  },
+  {
+    "rule": "blockTightVertex",
+    "tier": "Medium",
+    "weight": 15,
+    "puzzle": 92,
+    "name": "ARMORY-92",
+    "rows": 8,
+    "cols": 8,
+    "hints": 19,
+    "edges": "22202220111010010222222221111000110000000001000200000000001010010000000001000000000000010100000001001000000000001010000000000000",
+    "text": "Leaving the marked border blank forces all of this 3-square 6-block’s other borders onto the loop, giving C7 three segments: draw A6–B6 and B6–B7.",
+    "roles": {
+      "clue": [],
+      "area": [],
+      "focus": [
+        50
+      ],
+      "problem": [],
+      "exit": [],
+      "path": []
+    },
+    "targets": {
+      "segOn": [
+        80,
+        83
+      ],
+      "segOff": [],
+      "grayWhite": [],
+      "grayBlack": [],
+      "faceIn": [],
+      "faceOut": [],
+      "cellOn": [],
+      "cellOff": []
+    },
+    "chain": [],
+    "faces": {
+      "clue": [
+        28,
+        29,
+        36
       ]
     }
   },
@@ -4218,9 +4323,9 @@
     "name": "ARMORY-90",
     "rows": 8,
     "cols": 8,
-    "hints": 3,
-    "edges": "00000000000000000000000000000000000000000000000000000000000000010000000000200000000000000000000200000000000000020000000000202000",
-    "text": "Leaving the marked border blank forces all of this 2-square 5-block’s other borders onto the loop, forcing more than 1 loop side on the neighboring 2-square 1-block: apply the forced move.",
+    "hints": 2,
+    "edges": "00000000000000000000100000000000000000000200000000000000200000000000000000000000000000000000000000000000000000000000000000000000",
+    "text": "Leaving the marked border blank forces all of this 3-square 7-block’s other borders onto the loop, leaving the neighboring 2-square 5-block too few open sides to reach 5: draw A2–B2.",
     "roles": {
       "clue": [],
       "area": [],
@@ -4231,7 +4336,7 @@
     },
     "targets": {
       "segOn": [
-        52
+        16
       ],
       "segOff": [],
       "grayWhite": [],
@@ -4244,12 +4349,13 @@
     "chain": [],
     "faces": {
       "clue": [
-        22,
-        23
+        7,
+        8,
+        9
       ],
       "problem": [
-        17,
-        24
+        15,
+        22
       ]
     }
   },
@@ -4257,8 +4363,8 @@
     "rule": "corralThroughSlither3",
     "tier": "Medium",
     "weight": 12,
-    "puzzle": 91,
-    "name": "ARMORY-91",
+    "puzzle": 93,
+    "name": "ARMORY-93",
     "rows": 8,
     "cols": 8,
     "hints": 20,
@@ -4299,8 +4405,8 @@
     "rule": "slither3GrayWhite",
     "tier": "Medium",
     "weight": 11,
-    "puzzle": 92,
-    "name": "ARMORY-92",
+    "puzzle": 94,
+    "name": "ARMORY-94",
     "rows": 8,
     "cols": 8,
     "hints": 17,
@@ -4343,8 +4449,8 @@
     "rule": "slither3Gerade2",
     "tier": "Medium",
     "weight": 11,
-    "puzzle": 93,
-    "name": "ARMORY-93",
+    "puzzle": 95,
+    "name": "ARMORY-95",
     "rows": 8,
     "cols": 8,
     "hints": 5,
@@ -4387,8 +4493,8 @@
     "rule": "blackTurnBlock",
     "tier": "Medium",
     "weight": 9,
-    "puzzle": 94,
-    "name": "ARMORY-94",
+    "puzzle": 96,
+    "name": "ARMORY-96",
     "rows": 8,
     "cols": 8,
     "hints": 13,
@@ -4427,8 +4533,8 @@
     "rule": "cap1StraightBlock",
     "tier": "Medium",
     "weight": 10,
-    "puzzle": 95,
-    "name": "ARMORY-95",
+    "puzzle": 97,
+    "name": "ARMORY-97",
     "rows": 8,
     "cols": 8,
     "hints": 4,
@@ -4464,8 +4570,8 @@
     "rule": "straightLenMismatch",
     "tier": "Medium",
     "weight": 10,
-    "puzzle": 96,
-    "name": "ARMORY-96",
+    "puzzle": 98,
+    "name": "ARMORY-98",
     "rows": 8,
     "cols": 8,
     "hints": 2,
@@ -4501,8 +4607,8 @@
     "rule": "cap1MustVisitTurn",
     "tier": "Medium",
     "weight": 12,
-    "puzzle": 97,
-    "name": "ARMORY-97",
+    "puzzle": 99,
+    "name": "ARMORY-99",
     "rows": 8,
     "cols": 8,
     "hints": 19,
@@ -4539,8 +4645,8 @@
     "rule": "whiteBothStraight",
     "tier": "Medium",
     "weight": 10,
-    "puzzle": 98,
-    "name": "ARMORY-98",
+    "puzzle": 100,
+    "name": "ARMORY-100",
     "rows": 6,
     "cols": 6,
     "hints": 22,
@@ -4621,8 +4727,8 @@
     "rule": "samePathExits",
     "tier": "Medium",
     "weight": 11,
-    "puzzle": 99,
-    "name": "ARMORY-99",
+    "puzzle": 101,
+    "name": "ARMORY-101",
     "rows": 8,
     "cols": 8,
     "hints": 11,
@@ -4660,8 +4766,8 @@
     "rule": "twoWhitesStraight",
     "tier": "Medium",
     "weight": 12,
-    "puzzle": 100,
-    "name": "ARMORY-100",
+    "puzzle": 102,
+    "name": "ARMORY-102",
     "rows": 8,
     "cols": 8,
     "hints": 24,
@@ -4704,8 +4810,8 @@
     "rule": "grayWhiteNoTurn",
     "tier": "Medium",
     "weight": 12,
-    "puzzle": 101,
-    "name": "ARMORY-101",
+    "puzzle": 103,
+    "name": "ARMORY-103",
     "rows": 8,
     "cols": 8,
     "hints": 26,
@@ -4741,8 +4847,8 @@
     "rule": "grayCommonEdge",
     "tier": "Medium",
     "weight": 13,
-    "puzzle": 102,
-    "name": "ARMORY-102",
+    "puzzle": 104,
+    "name": "ARMORY-104",
     "rows": 8,
     "cols": 8,
     "hints": 15,
@@ -4778,8 +4884,8 @@
     "rule": "whiteNoTurnAxis",
     "tier": "Medium",
     "weight": 14,
-    "puzzle": 103,
-    "name": "ARMORY-103",
+    "puzzle": 105,
+    "name": "ARMORY-105",
     "rows": 8,
     "cols": 8,
     "hints": 20,
@@ -4821,8 +4927,8 @@
     "rule": "blackNoEarlyClose",
     "tier": "Medium",
     "weight": 14,
-    "puzzle": 104,
-    "name": "ARMORY-104",
+    "puzzle": 106,
+    "name": "ARMORY-106",
     "rows": 8,
     "cols": 8,
     "hints": 19,
@@ -4865,8 +4971,8 @@
     "rule": "midNoEarlyClose",
     "tier": "Medium",
     "weight": 14,
-    "puzzle": 105,
-    "name": "ARMORY-105",
+    "puzzle": 107,
+    "name": "ARMORY-107",
     "rows": 7,
     "cols": 7,
     "hints": 11,
@@ -4903,8 +5009,8 @@
     "rule": "blackTwoDiagWhites",
     "tier": "Medium",
     "weight": 15,
-    "puzzle": 106,
-    "name": "ARMORY-106",
+    "puzzle": 108,
+    "name": "ARMORY-108",
     "rows": 8,
     "cols": 8,
     "hints": 7,
@@ -4944,8 +5050,8 @@
     "rule": "blackWhiteNoTurn",
     "tier": "Medium",
     "weight": 16,
-    "puzzle": 107,
-    "name": "ARMORY-107",
+    "puzzle": 109,
+    "name": "ARMORY-109",
     "rows": 8,
     "cols": 8,
     "hints": 17,
@@ -4986,8 +5092,8 @@
     "rule": "blackMustVisitReach",
     "tier": "Medium",
     "weight": 13,
-    "puzzle": 99,
-    "name": "ARMORY-99",
+    "puzzle": 101,
+    "name": "ARMORY-101",
     "rows": 8,
     "cols": 8,
     "hints": 12,
@@ -5024,8 +5130,8 @@
     "rule": "whiteCornerPinch",
     "tier": "Medium",
     "weight": 17,
-    "puzzle": 108,
-    "name": "ARMORY-108",
+    "puzzle": 110,
+    "name": "ARMORY-110",
     "rows": 8,
     "cols": 8,
     "hints": 30,
@@ -5068,8 +5174,8 @@
     "rule": "whiteDeadEndPinch",
     "tier": "Medium",
     "weight": 17,
-    "puzzle": 109,
-    "name": "ARMORY-109",
+    "puzzle": 111,
+    "name": "ARMORY-111",
     "rows": 8,
     "cols": 8,
     "hints": 31,
@@ -5109,8 +5215,8 @@
     "rule": "faceShade",
     "tier": "Medium",
     "weight": 18,
-    "puzzle": 110,
-    "name": "ARMORY-110",
+    "puzzle": 112,
+    "name": "ARMORY-112",
     "rows": 8,
     "cols": 8,
     "hints": 25,
@@ -5154,8 +5260,8 @@
     "rule": "checkerPocket",
     "tier": "Medium",
     "weight": 18,
-    "puzzle": 111,
-    "name": "ARMORY-111",
+    "puzzle": 113,
+    "name": "ARMORY-113",
     "rows": 8,
     "cols": 8,
     "hints": 10,
@@ -5206,8 +5312,8 @@
     "rule": "boxStrand",
     "tier": "Medium",
     "weight": 20,
-    "puzzle": 112,
-    "name": "ARMORY-112",
+    "puzzle": 114,
+    "name": "ARMORY-114",
     "rows": 8,
     "cols": 8,
     "hints": 30,
@@ -5246,8 +5352,8 @@
     "rule": "clueShade",
     "tier": "Hard",
     "weight": 28,
-    "puzzle": 113,
-    "name": "ARMORY-113",
+    "puzzle": 115,
+    "name": "ARMORY-115",
     "rows": 7,
     "cols": 7,
     "hints": 8,
@@ -5292,8 +5398,8 @@
     "rule": "corridorNoEarlyClose",
     "tier": "Hard",
     "weight": 30,
-    "puzzle": 114,
-    "name": "ARMORY-114",
+    "puzzle": 116,
+    "name": "ARMORY-116",
     "rows": 7,
     "cols": 7,
     "hints": 9,
@@ -5339,8 +5445,8 @@
     "rule": "castleCrossRay",
     "tier": "Hard",
     "weight": 32,
-    "puzzle": 115,
-    "name": "ARMORY-115",
+    "puzzle": 117,
+    "name": "ARMORY-117",
     "rows": 7,
     "cols": 7,
     "hints": 6,
@@ -5379,8 +5485,8 @@
     "rule": "corralCorridor",
     "tier": "Hard",
     "weight": 32,
-    "puzzle": 116,
-    "name": "ARMORY-116",
+    "puzzle": 118,
+    "name": "ARMORY-118",
     "rows": 8,
     "cols": 8,
     "hints": 22,
@@ -5426,8 +5532,8 @@
     "rule": "corralCapPinch",
     "tier": "Hard",
     "weight": 34,
-    "puzzle": 117,
-    "name": "ARMORY-117",
+    "puzzle": 119,
+    "name": "ARMORY-119",
     "rows": 8,
     "cols": 8,
     "hints": 26,
@@ -5469,8 +5575,8 @@
     "rule": "myopiaDistElim",
     "tier": "Hard",
     "weight": 29,
-    "puzzle": 118,
-    "name": "ARMORY-118",
+    "puzzle": 120,
+    "name": "ARMORY-120",
     "rows": 8,
     "cols": 8,
     "hints": 15,
@@ -5514,8 +5620,8 @@
     "rule": "myopiaCommon",
     "tier": "Hard",
     "weight": 31,
-    "puzzle": 119,
-    "name": "ARMORY-119",
+    "puzzle": 121,
+    "name": "ARMORY-121",
     "rows": 8,
     "cols": 8,
     "hints": 31,
@@ -5558,13 +5664,13 @@
     "rule": "mejiFaceAnchor",
     "tier": "Hard",
     "weight": 30,
-    "puzzle": 120,
-    "name": "ARMORY-120",
+    "puzzle": 122,
+    "name": "ARMORY-122",
     "rows": 8,
     "cols": 8,
     "hints": 36,
     "edges": "22202220110000000211010001000001020101110000000102011000020200010210102100021102111010002200100100000100010000000000000000000000",
-    "text": "Inside/Outside shading: on this 2-square tile (needs 4 of 6 borders on the loop, 2 unused), being Inside would leave too many borders unused (> 2), so the tile cannot be Inside — it must be Outside: apply the forced move.",
+    "text": "Inside/Outside shading: on this 2-square tile (needs 4 of 6 borders on the loop, 2 unused), being Inside would leave too many borders unused (> 2), so the tile cannot be Inside — it must be Outside: shade F1–G2 Outside; draw F1–F2, F2–F3, and G2–G3; cross out F1–G1.",
     "roles": {
       "clue": [],
       "area": [],
@@ -5607,13 +5713,13 @@
     "rule": "blockFaceAnchor",
     "tier": "Hard",
     "weight": 30,
-    "puzzle": 121,
-    "name": "ARMORY-121",
+    "puzzle": 123,
+    "name": "ARMORY-123",
     "rows": 8,
     "cols": 8,
-    "hints": 3,
-    "edges": "00000000000000000000000000000000000000000000000100000000000000010000000000000000000002000000000020020200000000000000000000000000",
-    "text": "Inside/Outside shading: on this 3-square 1-block (1 of 8 sides), being Inside would force too many loop sides (> 1), so it cannot be Inside — it must be Outside: apply the forced move.",
+    "hints": 18,
+    "edges": "22200010121210010222000010121000000000000002220200000000002000020000111001000000000000110000000000200100010000000000101000000000",
+    "text": "Inside/Outside shading: on this 3-square 4-block (4 of 8 sides), being Outside would leave too many sides blank (> 4), so it cannot be Outside — it must be Inside: shade E4–F5 Inside; draw E4–F4, F4–F5, and E7–F7.",
     "roles": {
       "clue": [],
       "area": [],
@@ -5623,31 +5729,32 @@
       "path": []
     },
     "targets": {
-      "segOn": [],
-      "segOff": [
-        81,
-        114
+      "segOn": [
+        56,
+        59,
+        104
       ],
+      "segOff": [],
       "grayWhite": [],
       "grayBlack": [],
-      "faceIn": [],
-      "faceOut": [
-        35
+      "faceIn": [
+        25
       ],
+      "faceOut": [],
       "cellOn": [],
       "cellOff": []
     },
     "chain": [],
     "faces": {
       "clue": [
-        35,
-        36,
-        43
+        25,
+        32,
+        39
       ],
-      "out": [
-        35,
-        36,
-        43
+      "in": [
+        25,
+        32,
+        39
       ]
     }
   },
@@ -5655,8 +5762,8 @@
     "rule": "shadeConnect",
     "tier": "Hard",
     "weight": 34,
-    "puzzle": 122,
-    "name": "ARMORY-122",
+    "puzzle": 124,
+    "name": "ARMORY-124",
     "rows": 7,
     "cols": 7,
     "hints": 16,
@@ -5714,8 +5821,8 @@
     "rule": "blackStraightShade",
     "tier": "Hard",
     "weight": 36,
-    "puzzle": 123,
-    "name": "ARMORY-123",
+    "puzzle": 125,
+    "name": "ARMORY-125",
     "rows": 8,
     "cols": 8,
     "hints": 21,
@@ -5764,8 +5871,8 @@
     "rule": "checkerParity",
     "tier": "Hard",
     "weight": 36,
-    "puzzle": 124,
-    "name": "ARMORY-124",
+    "puzzle": 126,
+    "name": "ARMORY-126",
     "rows": 7,
     "cols": 6,
     "hints": 12,
@@ -5819,8 +5926,8 @@
     "rule": "faceClue",
     "tier": "Hard",
     "weight": 38,
-    "puzzle": 125,
-    "name": "ARMORY-125",
+    "puzzle": 127,
+    "name": "ARMORY-127",
     "rows": 8,
     "cols": 8,
     "hints": 20,
@@ -5874,8 +5981,8 @@
     "rule": "shadeConnectClue",
     "tier": "Hard",
     "weight": 40,
-    "puzzle": 126,
-    "name": "ARMORY-126",
+    "puzzle": 128,
+    "name": "ARMORY-128",
     "rows": 7,
     "cols": 7,
     "hints": 30,
@@ -5932,8 +6039,8 @@
     "rule": "blackBothTurnsFail",
     "tier": "Hard",
     "weight": 42,
-    "puzzle": 112,
-    "name": "ARMORY-112",
+    "puzzle": 114,
+    "name": "ARMORY-114",
     "rows": 8,
     "cols": 8,
     "hints": 31,
@@ -5974,8 +6081,8 @@
     "rule": "faceSlither",
     "tier": "Hard",
     "weight": 30,
-    "puzzle": 127,
-    "name": "ARMORY-127",
+    "puzzle": 129,
+    "name": "ARMORY-129",
     "rows": 8,
     "cols": 8,
     "hints": 36,
@@ -6018,8 +6125,8 @@
     "rule": "twoEndsJoin",
     "tier": "Hard",
     "weight": 44,
-    "puzzle": 128,
-    "name": "ARMORY-128",
+    "puzzle": 130,
+    "name": "ARMORY-130",
     "rows": 7,
     "cols": 7,
     "hints": 37,
@@ -6063,8 +6170,8 @@
     "rule": "chokepoint",
     "tier": "Hard",
     "weight": 48,
-    "puzzle": 129,
-    "name": "ARMORY-129",
+    "puzzle": 131,
+    "name": "ARMORY-131",
     "rows": 7,
     "cols": 7,
     "hints": 8,
@@ -6110,8 +6217,8 @@
     "rule": "parityPocket",
     "tier": "Hard",
     "weight": 52,
-    "puzzle": 130,
-    "name": "ARMORY-130",
+    "puzzle": 132,
+    "name": "ARMORY-132",
     "rows": 8,
     "cols": 8,
     "hints": 26,
@@ -6161,8 +6268,8 @@
     "rule": "chokepointArea",
     "tier": "Hard",
     "weight": 64,
-    "puzzle": 131,
-    "name": "ARMORY-131",
+    "puzzle": 133,
+    "name": "ARMORY-133",
     "rows": 7,
     "cols": 7,
     "hints": 13,
@@ -6218,8 +6325,8 @@
     "rule": "parityForces",
     "tier": "Hard",
     "weight": 68,
-    "puzzle": 132,
-    "name": "ARMORY-132",
+    "puzzle": 134,
+    "name": "ARMORY-134",
     "rows": 8,
     "cols": 8,
     "hints": 36,
@@ -6271,8 +6378,8 @@
     "rule": "symmetry",
     "tier": "Hard",
     "weight": 70,
-    "puzzle": 133,
-    "name": "ARMORY-133",
+    "puzzle": 135,
+    "name": "ARMORY-135",
     "rows": 8,
     "cols": 8,
     "hints": 44,
@@ -6322,8 +6429,8 @@
     "rule": "tryEdge",
     "tier": "Expert",
     "weight": 120,
-    "puzzle": 134,
-    "name": "ARMORY-134",
+    "puzzle": 136,
+    "name": "ARMORY-136",
     "rows": 8,
     "cols": 8,
     "hints": 36,
@@ -6360,8 +6467,8 @@
     "rule": "imagineLocal",
     "tier": "Hard",
     "weight": 63,
-    "puzzle": 135,
-    "name": "ARMORY-135",
+    "puzzle": 137,
+    "name": "ARMORY-137",
     "rows": 7,
     "cols": 7,
     "hints": 17,
@@ -6404,8 +6511,8 @@
     "rule": "imagineTrace",
     "tier": "Hard",
     "weight": 77,
-    "puzzle": 136,
-    "name": "ARMORY-136",
+    "puzzle": 138,
+    "name": "ARMORY-138",
     "rows": 7,
     "cols": 7,
     "hints": 7,
@@ -6448,8 +6555,8 @@
     "rule": "imagineChain",
     "tier": "Expert",
     "weight": 88,
-    "puzzle": 137,
-    "name": "ARMORY-137",
+    "puzzle": 139,
+    "name": "ARMORY-139",
     "rows": 8,
     "cols": 8,
     "hints": 14,

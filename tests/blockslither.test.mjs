@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  compile, solve, isSolved, encodeSolution, decodeSolution,
+  compile, solve, initialState, isSolved, encodeSolution, decodeSolution,
   toCsvRow, parseCsv, symmetryKey, puzzleHash, E_ON, E_OFF,
 } from '../js/logic.js';
-import { rate } from '../js/rating.js';
+import { rate, nextStep } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
 import { computeHint } from '../js/hintstep.js';
 import { blockSlitherStates } from '../js/variants/blockslither.js';
@@ -209,4 +209,30 @@ test('Block Slitherlink generator produces unique, rated puzzles with non-zero m
   assert.ok(merged.every((b) => b.n >= 1 && b.n < b.perim), 'merged blocks must never have n === 0 or n >= perim');
   assert.equal(solve(P, { limit: 2 }).count, 1);
   assert.equal(rate(P).solved, true);
+});
+
+test('Block Slitherlink blockDiagTransfer fires on diagonal tight 3 and 2x1 5-block', () => {
+  // 5x5 vertices (4x4 dual faces): 1x1 `3` at (1,1) diagonally touching 2x1 `5`-block at (2,2)-(2,3) at vertex (2,2)
+  const P = compile({
+    name: 'bs-diag-3-5',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    blocks: [
+      { cells: [[1, 1]], n: 3 },
+      { cells: [[2, 2], [2, 3]], n: 5 },
+    ],
+  });
+  const st = initialState(P);
+  const step = nextStep(P, st, { mode: 'rate' });
+  assert.equal(step.rule, 'blockDiagTransfer');
+  assert.equal(step.info.mode, 'bothNeedOne');
+  // Every outer border of the 3 (top & left) and the 5-block (bottom, right, and top-right) must be forced ON!
+  assert.ok(step.sets.length >= 5 && step.sets.every(([, , v]) => v === E_ON));
+  const h = computeHint(P, { edges: new Uint8Array(P.numEdges), faces: new Uint8Array(16) });
+  assert.equal(h.kind, 'step');
+  assert.equal(h.rule, 'blockDiagTransfer');
+  assert.ok(h.hints.length >= 1);
+  assert.ok(!/undefined|NaN|apply the forced move/.test(h.hints[0].text), `unexpected hint text: ${h.hints[0].text}`);
+  assert.ok(h.hints[0].roles.focus.includes(2 * 5 + 2), 'pivot vertex C3 must be highlighted in roles.focus');
 });

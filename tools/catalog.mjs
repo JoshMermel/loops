@@ -1509,9 +1509,10 @@ addMultiTierBook({
   label: '🧩 Block Slitherlink (8×8)',
   group: 'Labs',
   sub: 'Block Slitherlink',
-  tiers: '4,8,8,4',
-  blurb: '24 Block Slitherlink puzzles across all four difficulties (Beginner through Expert) featuring merged 2×1, 2×2, L, 1×3, and T blocks.',
-  pools: [{ group: 'labs-blockslither', pool: 'blockslither_8x8', cols: 8, rows: 8, style: 'blockslither', needs: [8, 14, 14, 8], budgetSec: 180, perPuzzleMs: 8000 }],
+  tiers: '50,200,200,50',
+  blurb: '500 Block Slitherlink puzzles across Beginner through Expert featuring merged 2×1, 2×2, L, 1×3, and T blocks, plus 10 oversized 10×10 bonus finales.',
+  pools: [{ group: 'labs-blockslither', pool: 'blockslither_8x8', cols: 8, rows: 8, style: 'blockslither', needs: [54, 208, 208, 54], budgetSec: 360, perPuzzleMs: 10000 }],
+  bonusPools: [{ group: 'labs-blockslither', pool: 'blockslither_10x10', cols: 10, rows: 10, style: 'blockslither', total: 12, budgetSec: 120, perPuzzleMs: 15000 }],
 });
 
 

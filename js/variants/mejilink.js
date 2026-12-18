@@ -1443,10 +1443,18 @@ const tilePhrase = (info) => (
   `this ${info.area}-square tile (needs ${info.needOn} of ${info.perim} borders on the loop, ${info.area} unused)`
 );
 
-function explainMejiStep(P, { rule, info }, { cellName, marksText }) {
+function explainMejiStep(P, { rule, info, targets }, { cellName, describeMarks, roles, nudgeRoles }) {
   const tile = P.mejiTiles[info.tileIdx];
   const tileFaces = tile ? tile.faces : [info.face];
-  const m = marksText || 'apply the forced move';
+  const m = describeMarks(P, targets);
+  const addFocus = (verts) => {
+    for (let i = 0; i < verts.length; i++) {
+      if (verts[i] >= 0) {
+        roles.focus.push(verts[i]);
+        nudgeRoles.focus.push(verts[i]);
+      }
+    }
+  };
   switch (rule) {
     case 'mejiCount': {
       const text = info.mode === 'close'
@@ -1473,10 +1481,10 @@ function explainMejiStep(P, { rule, info }, { cellName, marksText }) {
       const text = info.mode === 'tooLongToDraw'
         ? `With the side branch blocked${pivotTxt}, the two borders merge into one length-${info.chainLen} corridor on ${tilePhrase(info)} — too long for the ${plural(info.remOn, 'loop edge')} left: ${m}.`
         : `With the side branch blocked${pivotTxt}, the two borders merge into one length-${info.chainLen} corridor on ${tilePhrase(info)} — too long to leave unused (${info.remOff} left): ${m}.`;
+      if (info.pivots?.length) addFocus(info.pivots);
       return {
         text,
         nudge: `Follow the combined border through the highlighted corner of this ${info.area}-square tile.`,
-        focusCells: info.pivots || [],
         faces: { clue: tileFaces },
       };
     }
@@ -1485,10 +1493,10 @@ function explainMejiStep(P, { rule, info }, { cellName, marksText }) {
       const text = info.mode === 'pickOne'
         ? `A line enters corner ${piv} of ${tilePhrase(info)}, so it takes exactly one of the two borders meeting there (lengths ${info.len1} and ${info.len2}); only one choice lets the remaining borders sum to ${plural(info.remOn, 'loop edge')}: ${m}.`
         : `A line enters corner ${piv} of ${tilePhrase(info)}, so it takes exactly one of the two borders meeting there (lengths ${info.len1} and ${info.len2}); either choice forces the remaining borders to reach ${plural(info.remOn, 'loop edge')}: ${m}.`;
+      addFocus([info.pivot]);
       return {
         text,
         nudge: `Look at the line entering corner ${piv} of this ${info.area}-square tile.`,
-        focusCells: [info.pivot],
         faces: { clue: tileFaces },
       };
     }
@@ -1516,10 +1524,10 @@ function explainMejiStep(P, { rule, info }, { cellName, marksText }) {
       const text = info.mode === 'mustEnter'
         ? `At corner ${piv} of ${tilePhrase(info)}, taking both or neither of the two borders (lengths ${info.len1} and ${info.len2}) cannot reach ${plural(info.remOn, 'loop edge')} — so the loop must enter through ${piv}: ${m}.`
         : `At corner ${piv} of ${tilePhrase(info)}, a line entering from outside would take exactly one of the two borders (lengths ${info.len1} and ${info.len2}), which cannot reach ${plural(info.remOn, 'loop edge')} — cross out the outside branch: ${m}.`;
+      addFocus([info.pivot]);
       return {
         text,
         nudge: `Check whether a line can enter corner ${piv} of this ${info.area}-square tile.`,
-        focusCells: [info.pivot],
         faces: { clue: tileFaces },
       };
     }

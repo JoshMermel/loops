@@ -275,16 +275,16 @@ export function generateBlockSlitherPuzzle({
     for (let i = mCount; i < active.length; i++) pruneIndices.push(i); // singles first
     for (let i = 0; i < mCount; i++) pruneIndices.push(i);              // then merged blocks
 
-    // Target clue counts by tier (Beginner stops early for clean fast solves; Hard/Expert prunes further!)
+    // Target clue counts by tier (Beginner keeps merged blocks & more singles for clean fast solves; Hard/Expert prunes further!)
     const targetSingleKeep = targetTier === 'Beginner'
-      ? Math.max(3, Math.floor(singles.length * (0.45 + rand() * 0.25)))
+      ? Math.max(4, Math.floor(singles.length * (0.65 + rand() * 0.30)))
       : targetTier === 'Medium'
-        ? Math.max(1, Math.floor(singles.length * (0.18 + rand() * 0.22)))
+        ? Math.max(2, Math.floor(singles.length * (0.25 + rand() * 0.25)))
         : 0;
     const targetMergedKeep = targetTier === 'Beginner'
-      ? Math.max(minMerged, Math.floor(mCount * (0.85 + rand() * 0.15)))
+      ? mCount
       : targetTier === 'Medium'
-        ? Math.max(minMerged, Math.floor(mCount * (0.60 + rand() * 0.25)))
+        ? Math.max(minMerged, Math.floor(mCount * (0.65 + rand() * 0.25)))
         : targetTier === 'Hard'
           ? Math.max(minMerged, Math.floor(mCount * (0.45 + rand() * 0.25)))
           : minMerged;
@@ -292,6 +292,7 @@ export function generateBlockSlitherPuzzle({
     let curSingles = singles.length;
     let curMerged = mCount;
     let curP = fullP;
+    let curRes = fullRes;
 
     for (let pi = 0; pi < pruneIndices.length; pi++) {
       if (Date.now() >= deadline) break;
@@ -311,6 +312,7 @@ export function generateBlockSlitherPuzzle({
         kept[idx] = true;
       } else {
         curP = trialP;
+        curRes = check;
         if (isSingle) curSingles--;
         else curMerged--;
       }
@@ -318,9 +320,8 @@ export function generateBlockSlitherPuzzle({
 
     if (curMerged < minMerged) continue;
 
-    // Verify exact uniqueness with full verifyMaxNodes
-    const res = solve(curP, { limit: 2, maxNodes: verifyMaxNodes });
-    if (res.exceeded || res.count !== 1) continue;
+    // `curRes` already completed exhaustively (`!exceeded && count === 1`) on `curP`.
+    const res = curRes;
     if (!isSolved(curP, res.solutions[0].e)) continue;
 
     const rated = rate(curP);
