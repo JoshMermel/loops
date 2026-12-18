@@ -1528,14 +1528,14 @@ addMultiTierBook({
 });
 
 addMultiTierBook({
-  id: 'blockslither-center-9x9',
-  name: 'Monolith Slitherlink (4×4)',
-  label: '🏛️ Monolith 4×4 (9×9)',
+  id: 'blockslither-center-8x8',
+  name: 'Monolith Slitherlink (3×3)',
+  label: '🏛️ Monolith 3×3 (8×8)',
   group: 'Labs',
   sub: 'Block Slitherlink',
   tiers: '4,8,8,4',
-  blurb: '24 tasting puzzles on an 8×8 square grid (9×9 dots) anchored by a single giant numbered 4×4 monolith dead-center, across Beginner through Expert.',
-  pools: [{ group: 'labs-blockslither-center', pool: 'blockslither_center_9x9', cols: 9, rows: 9, style: 'blockslither-center', needs: [6, 12, 12, 6], budgetSec: 120, perPuzzleMs: 10000 }],
+  blurb: '24 tasting puzzles on a standard 7×7 square grid (8×8 dots) anchored by a single giant numbered 3×3 monolith dead-center, across Beginner through Expert.',
+  pools: [{ group: 'labs-blockslither-center', pool: 'blockslither_center_8x8', cols: 8, rows: 8, style: 'blockslither-center', needs: [6, 12, 12, 6], budgetSec: 120, perPuzzleMs: 10000 }],
 });
 
 addMultiTierBook({

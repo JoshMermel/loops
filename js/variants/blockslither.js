@@ -1438,8 +1438,10 @@ function findBlockDiagTransfer(P, st, { fast } = {}) {
 
 /**
  * Shared local simulation helper: writes an initial list of `(edge, val)` overrides into `bsSimE`,
- * propagates static degree-2 chains (`P.bsChainOfEdge`), and runs 2-pass local vertex closure on
- * touched vertices. Returns `{ simE, touchedV, ovEdges, vertBad, vertWhy }`.
+ * propagates static degree-2 chains (`P.bsChainOfEdge`), and runs a single bounded local vertex
+ * closure pass strictly on the initially touched perimeter vertices (never chaining off-perimeter
+ * across multiple hops — deeper chains belong in `imagineLocal` / `imagineChain`).
+ * Returns `{ simE, touchedV, initLen, ovEdges, vertBad, vertWhy }`.
  */
 function simulateEdgeOverrides(P, e, initOverrides) {
   const ed = P.ed;
@@ -1482,36 +1484,48 @@ function simulateEdgeOverrides(P, e, initOverrides) {
     markEdge(initOverrides[i][0], initOverrides[i][1]);
   }
 
+  const initLen = touchedV.length;
   let vertBad = -1;
   let vertWhy = null;
-  let changed = true;
-  for (let pass = 0; pass < 2 && changed && vertBad < 0; pass++) {
-    changed = false;
-    for (let ti = 0; ti < touchedV.length; ti++) {
+  for (let ti = 0; ti < initLen; ti++) {
+    const v = touchedV[ti];
+    const v4 = v * 4;
+    let von = 0, vunk = 0, lastU = -1;
+    for (let d = 0; d < 4; d++) {
+      const y = ed[v4 + d];
+      if (y < 0) continue;
+      const ev = bsSimE[y];
+      if (ev === E_ON) von++;
+      else if (ev === E_UNKNOWN) { vunk++; lastU = y; }
+    }
+    if (von > 2) { vertBad = v; vertWhy = 'threeLines'; break; }
+    if (von === 1 && vunk === 0) { vertBad = v; vertWhy = 'stranded'; break; }
+    if (von === 2 && vunk > 0) {
+      for (let d = 0; d < 4; d++) {
+        const y = ed[v4 + d];
+        if (y >= 0 && bsSimE[y] === E_UNKNOWN) markEdge(y, E_OFF);
+      }
+    } else if (von === 1 && vunk === 1) {
+      markEdge(lastU, E_ON);
+    }
+  }
+  if (vertBad < 0) {
+    for (let ti = 0; ti < initLen; ti++) {
       const v = touchedV[ti];
       const v4 = v * 4;
-      let von = 0, vunk = 0, lastU = -1;
+      let von = 0, vunk = 0;
       for (let d = 0; d < 4; d++) {
         const y = ed[v4 + d];
         if (y < 0) continue;
         const ev = bsSimE[y];
         if (ev === E_ON) von++;
-        else if (ev === E_UNKNOWN) { vunk++; lastU = y; }
+        else if (ev === E_UNKNOWN) vunk++;
       }
       if (von > 2) { vertBad = v; vertWhy = 'threeLines'; break; }
       if (von === 1 && vunk === 0) { vertBad = v; vertWhy = 'stranded'; break; }
-      if (von === 2 && vunk > 0) {
-        for (let d = 0; d < 4; d++) {
-          const y = ed[v4 + d];
-          if (y >= 0 && bsSimE[y] === E_UNKNOWN) { markEdge(y, E_OFF); changed = true; }
-        }
-      } else if (von === 1 && vunk === 1) {
-        markEdge(lastU, E_ON);
-        changed = true;
-      }
     }
   }
-  return { simE: bsSimE, touchedV, ovEdges, vertBad, vertWhy };
+  return { simE: bsSimE, touchedV, initLen, ovEdges, vertBad, vertWhy };
 }
 
 /** Check if any neighbor block `b !== skipBlockIdx` touched by `sim` violates count or subset-sum. */
@@ -1526,7 +1540,8 @@ function findBrokenNeighborBlock(P, sim, skipBlockIdx) {
     if (b2 >= 0 && b2 !== skipBlockIdx) candB.add(b2);
   }
   const touchedV = sim.touchedV;
-  for (let ti = 0; ti < touchedV.length; ti++) {
+  const initLen = sim.initLen;
+  for (let ti = 0; ti < initLen; ti++) {
     const v4 = touchedV[ti] * 4;
     for (let d = 0; d < 4; d++) {
       const y = ed[v4 + d];
@@ -2424,7 +2439,7 @@ function explainBlockSlitherStep(P, { rule, info, targets }, { cellName, describ
         : `leaves all of ${lbl}’s other borders blank`;
       const conflict = info.vertWhy === 'threeLines'
         ? `giving ${piv} three segments`
-        : `stranding ${piv} with only one way out`;
+        : `trapping a line at ${piv} with no way out`;
       const text = `${hyp[0].toUpperCase()}${hyp.slice(1)} ${cons}, ${conflict}: ${m}.`;
       addFocus([info.pivot]);
       return {
@@ -2470,7 +2485,7 @@ function explainBlockSlitherStep(P, { rule, info, targets }, { cellName, describ
             : `leaving ${lblB} too few open sides to reach ${info.nB}`)
         : (info.vertWhy === 'threeLines'
           ? `giving ${cellName(P, info.conflictVert)} three segments`
-          : `stranding ${cellName(P, info.conflictVert)} with only one way out`);
+          : `trapping a line at ${cellName(P, info.conflictVert)} with no way out`);
       let text;
       if (info.mode === 'splitMergeOff') {
         text = `Leaving the branch at ${piv} blank merges ${lblA}’s two borders there into a length-${info.combLen} corridor that must be crossed out, ${breakTxt} — so the loop must enter ${piv}: ${m}.`;

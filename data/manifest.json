@@ -4522,10 +4522,10 @@
       "blurb": "500 full-tiled Jigsaw Block Slitherlink puzzles across Beginner through Expert (tiled into polyominoes with clean unnumbered tiles and occasional merged 0s), plus 10 oversized 12×12 bonus finales."
     },
     {
-      "id": "blockslither-center-9x9",
-      "name": "Monolith Slitherlink (4×4)",
-      "label": "🏛️ Monolith 4×4 (9×9)",
-      "file": "data/blockslither-center-9x9.csv",
+      "id": "blockslither-center-8x8",
+      "name": "Monolith Slitherlink (3×3)",
+      "label": "🏛️ Monolith 3×3 (8×8)",
+      "file": "data/blockslither-center-8x8.csv",
       "count": 24,
       "tiers": {
         "Beginner": 4,
@@ -4535,7 +4535,7 @@
       },
       "group": "Labs",
       "sub": "Block Slitherlink",
-      "blurb": "24 tasting puzzles on an 8×8 square grid (9×9 dots) anchored by a single giant numbered 4×4 monolith dead-center, across Beginner through Expert."
+      "blurb": "24 tasting puzzles on a standard 7×7 square grid (8×8 dots) anchored by a single giant numbered 3×3 monolith dead-center, across Beginner through Expert."
     },
     {
       "id": "blockslither-pentomino",

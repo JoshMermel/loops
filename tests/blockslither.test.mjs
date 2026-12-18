@@ -353,12 +353,12 @@ test('Block Slitherlink preservesSymmetry checks clue values, and Monolith 4x4 &
   });
   assert.deepEqual(detectSymmetries(sym).map((s) => s.id), ['flipH']);
 
-  // Monolith 4x4 generator
-  const mono = generatePuzzle({ style: 'blockslither-center', rows: 9, cols: 9, seed: 4242, budgetMs: 4000 });
-  assert.ok(mono, 'expected a Monolith 4x4 puzzle');
+  // Monolith 3x3 generator (8x8 dots = 7x7 faces)
+  const mono = generatePuzzle({ style: 'blockslither-center', rows: 8, cols: 8, seed: 4242, budgetMs: 4000 });
+  assert.ok(mono, 'expected a Monolith 3x3 puzzle');
   const Pm = compile(mono);
-  const big = Pm.bsBlocks.find((b) => b.area === 16);
-  assert.ok(big && big.br === 2 && big.bc === 2, 'Monolith must have dead-center numbered 4x4 block');
+  const big = Pm.bsBlocks.find((b) => b.area === 9);
+  assert.ok(big && big.br === 2 && big.bc === 2, 'Monolith must have dead-center numbered 3x3 block');
   assert.equal(solve(Pm, { limit: 2 }).count, 1);
 
   // Pentomino generator (6x10 -> 7x11 vertices)
@@ -369,4 +369,21 @@ test('Block Slitherlink preservesSymmetry checks clue values, and Monolith 4x4 &
   assert.equal(allTiles.length, 12, 'Pentomino board must have exactly 12 tiles');
   assert.ok(allTiles.every((t) => t.area === 5), 'Every Pentomino tile must have area 5');
   assert.equal(solve(Pp, { limit: 2 }).count, 1);
+
+  // blockTightVertex must never fire on an off-perimeter vertex (multi-hop chains belong in imagine*)
+  const Ptight = compile({
+    name: 'tight-locality',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    blocks: [{ cells: [[2, 0]], n: 3 }],
+  });
+  const stT = initialState(Ptight);
+  // Set up A3-A4 ON, A1-A2 OFF, B1-B2 OFF, B2-C2 ON so A3-B3 blank would chain off-perimeter to A2
+  stT.e[Ptight.ed[(2 * 5 + 0) * 4 + 2]] = E_ON;  // A3-A4 ON
+  stT.e[Ptight.ed[(0 * 5 + 0) * 4 + 2]] = E_OFF; // A1-A2 OFF
+  stT.e[Ptight.ed[(0 * 5 + 1) * 4 + 2]] = E_OFF; // B1-B2 OFF
+  stT.e[Ptight.ed[(1 * 5 + 1) * 4 + 1]] = E_ON;  // B2-C2 ON
+  const stepT = nextStep(Ptight, stT, { mode: 'rate' });
+  assert.notEqual(stepT?.rule, 'blockTightVertex', 'off-perimeter multi-hop chain must not fire blockTightVertex');
 });
