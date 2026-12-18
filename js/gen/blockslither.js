@@ -9,7 +9,7 @@ import { compile, solve, isSolved, encodeSolution } from '../logic.js';
 import { TIERS, rate } from '../rating.js';
 import { DR, DC } from '../constants.js';
 
-export const BLOCK_SLITHER_STYLES = new Set(['blockslither']);
+export const BLOCK_SLITHER_STYLES = new Set(['blockslither', 'blockslither-jigsaw']);
 
 // Weighted merged polyomino templates (offsets `[dr, dc]` from anchor).
 // Emphasizes `2x1`, `1x2`, `2x2`, and `L`-triominoes, with occasional `1x3` / `3x1` / `T` / `L4` shapes.
@@ -218,10 +218,150 @@ function buildCandidateBlocks(fr, fc, inS, rng) {
   return { merged, singles };
 }
 
-/** Generate one verified, rated Block Slitherlink puzzle. */
+/**
+ * Full-tiled ("Jigsaw") monochromatic partition of `fr x fc` into polyominoes (`2x1`, `2x2`, `L`, `1x3`, `T`, `L4`),
+ * using a min-degree heuristic so ~92-100% of squares belong to merged tiles. Allows `n === 0` on merged tiles!
+ */
+function buildJigsawBlocks(fr, fc, inS, rng) {
+  const F = fr * fc;
+  const isLoopSide = (f, d) => {
+    const r = (f / fc) | 0, c = f % fc;
+    const nr = r + DR[d], nc = c + DC[d];
+    const other = (nr >= 0 && nc >= 0 && nr < fr && nc < fc) ? inS[nr * fc + nc] : 0;
+    return other !== inS[f];
+  };
+  const sameOpenDeg = (f, used) => {
+    const r = (f / fc) | 0, c = f % fc, col = inS[f];
+    let deg = 0;
+    for (let d = 0; d < 4; d++) {
+      const nr = r + DR[d], nc = c + DC[d];
+      if (nr >= 0 && nc >= 0 && nr < fr && nc < fc) {
+        const g = nr * fc + nc;
+        if (!used[g] && inS[g] === col) deg++;
+      }
+    }
+    return deg;
+  };
+  const blockPerimeterAndLoop = (faces) => {
+    const fset = new Set(faces);
+    let perim = 0, loopCnt = 0;
+    for (let k = 0; k < faces.length; k++) {
+      const f = faces[k], r = (f / fc) | 0, c = f % fc;
+      for (let d = 0; d < 4; d++) {
+        const nr = r + DR[d], nc = c + DC[d];
+        const g = (nr >= 0 && nc >= 0 && nr < fr && nc < fc) ? nr * fc + nc : -1;
+        if (g >= 0 && fset.has(g)) continue;
+        perim++;
+        if (isLoopSide(f, d)) loopCnt++;
+      }
+    }
+    return { perim, loopCnt };
+  };
+
+  const used = new Uint8Array(F);
+  const merged = [];
+  const singles = [];
+
+  for (let remaining = F; remaining > 0;) {
+    // Pick an uncovered face with minimal same-color open degree (Warnsdorff heuristic avoids stranding 1x1s)
+    let minDeg = 99;
+    const bestSeeds = [];
+    for (let f = 0; f < F; f++) {
+      if (used[f]) continue;
+      const deg = sameOpenDeg(f, used);
+      if (deg < minDeg) { minDeg = deg; bestSeeds.length = 0; bestSeeds.push(f); }
+      else if (deg === minDeg) bestSeeds.push(f);
+    }
+    const seedF = bestSeeds[(rng() * bestSeeds.length) | 0];
+    const sr = (seedF / fc) | 0, sc = seedF % fc, col = inS[seedF];
+
+    if (minDeg === 0) {
+      used[seedF] = 1;
+      remaining--;
+      let loopCnt = 0;
+      for (let d = 0; d < 4; d++) if (isLoopSide(seedF, d)) loopCnt++;
+      if (loopCnt < 4) singles.push({ cells: [[sr, sc]], n: loopCnt, area: 1 });
+      continue;
+    }
+
+    // Collect valid polyomino placements covering `seedF`
+    const cands = [];
+    for (let ti = 0; ti < MERGE_TEMPLATES.length; ti++) {
+      const tpl = MERGE_TEMPLATES[ti];
+      for (let anchor = 0; anchor < tpl.cells.length; anchor++) {
+        const r0 = sr - tpl.cells[anchor][0];
+        const c0 = sc - tpl.cells[anchor][1];
+        const faces = [];
+        let ok = true;
+        for (let k = 0; k < tpl.cells.length; k++) {
+          const r = r0 + tpl.cells[k][0], c = c0 + tpl.cells[k][1];
+          if (r < 0 || c < 0 || r >= fr || c >= fc) { ok = false; break; }
+          const g = r * fc + c;
+          if (used[g] || inS[g] !== col) { ok = false; break; }
+          faces.push(g);
+        }
+        if (!ok) continue;
+        const { perim, loopCnt } = blockPerimeterAndLoop(faces);
+        if (loopCnt >= perim) continue; // never allow full self-closing loop (allow 0..perim-1 in Jigsaw!)
+
+        // Count how many adjacent uncovered same-color cells would be stranded as degree-0 singles
+        for (let k = 0; k < faces.length; k++) used[faces[k]] = 1;
+        let stranded = 0;
+        const checkedN = new Set();
+        for (let k = 0; k < faces.length; k++) {
+          const f = faces[k], r = (f / fc) | 0, c = f % fc;
+          for (let d = 0; d < 4; d++) {
+            const nr = r + DR[d], nc = c + DC[d];
+            if (nr < 0 || nc < 0 || nr >= fr || nc >= fc) continue;
+            const g = nr * fc + nc;
+            if (!used[g] && inS[g] === col && !checkedN.has(g)) {
+              checkedN.add(g);
+              if (sameOpenDeg(g, used) === 0) stranded++;
+            }
+          }
+        }
+        for (let k = 0; k < faces.length; k++) used[faces[k]] = 0;
+        cands.push({ faces, loopCnt, w: tpl.w, stranded });
+      }
+    }
+
+    if (!cands.length) {
+      used[seedF] = 1;
+      remaining--;
+      let loopCnt = 0;
+      for (let d = 0; d < 4; d++) if (isLoopSide(seedF, d)) loopCnt++;
+      if (loopCnt < 4) singles.push({ cells: [[sr, sc]], n: loopCnt, area: 1 });
+      continue;
+    }
+
+    let bestStrand = Infinity;
+    for (let i = 0; i < cands.length; i++) if (cands[i].stranded < bestStrand) bestStrand = cands[i].stranded;
+    const pool = cands.filter((c) => c.stranded === bestStrand);
+    let totW = 0;
+    for (let i = 0; i < pool.length; i++) totW += pool[i].w;
+    let pick = rng() * totW;
+    let chosen = pool[0];
+    for (let i = 0; i < pool.length; i++) {
+      pick -= pool[i].w;
+      if (pick <= 0) { chosen = pool[i]; break; }
+    }
+    const fs = chosen.faces.sort((a, b) => a - b);
+    for (let k = 0; k < fs.length; k++) used[fs[k]] = 1;
+    remaining -= fs.length;
+    merged.push({
+      cells: fs.map((f) => [(f / fc) | 0, f % fc]),
+      n: chosen.loopCnt,
+      area: fs.length,
+    });
+  }
+  return { merged, singles };
+}
+
+/** Generate one verified, rated Block Slitherlink puzzle (`blockslither` or `blockslither-jigsaw`). */
 export function generateBlockSlitherPuzzle({
   rows,
   cols,
+  style = 'blockslither',
   rand,
   targetTier,
   wantUnsolved,
@@ -232,6 +372,7 @@ export function generateBlockSlitherPuzzle({
   verifyMaxNodes,
   name,
 }) {
+  const isJigsaw = style === 'blockslither-jigsaw';
   const fr = rows - 1, fc = cols - 1, F = fr * fc;
   if (fr < 3 || fc < 3) return null;
   const wantHarder = targetTier === 'Hard' || targetTier === 'Expert' || wantUnsolved;
@@ -247,10 +388,12 @@ export function generateBlockSlitherPuzzle({
     const inS = sampleLoopMask(S, rand, fill);
     if (!inS) continue;
 
-    const { merged, singles } = buildCandidateBlocks(fr, fc, inS, rand);
+    const { merged, singles } = isJigsaw
+      ? buildJigsawBlocks(fr, fc, inS, rand)
+      : buildCandidateBlocks(fr, fc, inS, rand);
     if (merged.length < minMerged) continue;
 
-    // Shuffle singles (putting 0s first to prune away early) and merged blocks separately
+    // Shuffle singles and merged blocks separately
     const shuf = (arr) => {
       for (let i = arr.length - 1; i > 0; i--) {
         const j = (rand() * (i + 1)) | 0;
@@ -261,33 +404,43 @@ export function generateBlockSlitherPuzzle({
     singles.sort((a, b) => (a.n === 0 ? 0 : 1) - (b.n === 0 ? 0 : 1));
     shuf(merged);
 
-    // Start with all blocks (merged + singles), verify full set is unique
+    // Start with all blocks numbered, verify full set is unique
     const active = [...merged, ...singles];
     const fullP = compile({ name, rows, cols, clues: [], blocks: active.map(({ cells, n }) => ({ cells, n })) });
     const fullRes = solve(fullP, { limit: 2, maxNodes: Math.min(verifyMaxNodes, 12000) });
     if (fullRes.exceeded || fullRes.count !== 1) continue;
 
-    // Prune order: prune `1x1` singles FIRST so merged polyomino blocks carry the puzzle,
-    // then prune excess merged blocks down to `minMerged` (or target density for Beginner/Medium).
+    // Prune order: prune `1x1` singles FIRST so merged polyomino blocks carry the puzzle, then merged blocks.
+    // In `blockslither-jigsaw`, pruning a merged block keeps its tile shape as a clean blank (`n: -1`),
+    // keeping the board full-tiled!
     const kept = new Array(active.length).fill(true);
     const mCount = merged.length;
     const pruneIndices = [];
-    for (let i = mCount; i < active.length; i++) pruneIndices.push(i); // singles first
-    for (let i = 0; i < mCount; i++) pruneIndices.push(i);              // then merged blocks
+    for (let i = mCount; i < active.length; i++) pruneIndices.push(i);
+    for (let i = 0; i < mCount; i++) pruneIndices.push(i);
 
-    // Target clue counts by tier (Beginner keeps merged blocks & more singles for clean fast solves; Hard/Expert prunes further!)
-    const targetSingleKeep = targetTier === 'Beginner'
-      ? Math.max(4, Math.floor(singles.length * (0.65 + rand() * 0.30)))
-      : targetTier === 'Medium'
-        ? Math.max(2, Math.floor(singles.length * (0.25 + rand() * 0.25)))
-        : 0;
-    const targetMergedKeep = targetTier === 'Beginner'
-      ? mCount
-      : targetTier === 'Medium'
-        ? Math.max(minMerged, Math.floor(mCount * (0.65 + rand() * 0.25)))
-        : targetTier === 'Hard'
-          ? Math.max(minMerged, Math.floor(mCount * (0.45 + rand() * 0.25)))
-          : minMerged;
+    const targetSingleKeep = isJigsaw
+      ? (targetTier === 'Beginner' ? Math.floor(singles.length * 0.5) : 0)
+      : targetTier === 'Beginner'
+        ? Math.max(4, Math.floor(singles.length * (0.65 + rand() * 0.30)))
+        : targetTier === 'Medium'
+          ? Math.max(2, Math.floor(singles.length * (0.25 + rand() * 0.25)))
+          : 0;
+    const targetMergedKeep = isJigsaw
+      ? (targetTier === 'Beginner'
+        ? Math.max(minMerged, Math.floor(mCount * (0.68 + rand() * 0.22)))
+        : targetTier === 'Medium'
+          ? Math.max(minMerged, Math.floor(mCount * (0.42 + rand() * 0.22)))
+          : targetTier === 'Hard'
+            ? Math.max(minMerged, Math.floor(mCount * (0.28 + rand() * 0.22)))
+            : minMerged)
+      : targetTier === 'Beginner'
+        ? mCount
+        : targetTier === 'Medium'
+          ? Math.max(minMerged, Math.floor(mCount * (0.65 + rand() * 0.25)))
+          : targetTier === 'Hard'
+            ? Math.max(minMerged, Math.floor(mCount * (0.45 + rand() * 0.25)))
+            : minMerged;
 
     let curSingles = singles.length;
     let curMerged = mCount;
@@ -304,7 +457,12 @@ export function generateBlockSlitherPuzzle({
       kept[idx] = false;
       const trialBlocks = [];
       for (let k = 0; k < active.length; k++) {
-        if (kept[k]) trialBlocks.push({ cells: active[k].cells, n: active[k].n });
+        if (kept[k]) {
+          trialBlocks.push({ cells: active[k].cells, n: active[k].n });
+        } else if (isJigsaw && k < mCount) {
+          // Keep full-tiled polyomino shape as a clean unnumbered tile!
+          trialBlocks.push({ cells: active[k].cells, n: -1 });
+        }
       }
       const trialP = compile({ name, rows, cols, clues: [], blocks: trialBlocks });
       const check = solve(trialP, { limit: 2, maxNodes: Math.min(verifyMaxNodes, 12000) });

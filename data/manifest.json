@@ -4506,6 +4506,22 @@
       "blurb": "500 Block Slitherlink puzzles across Beginner through Expert featuring merged 2×1, 2×2, L, 1×3, and T blocks, plus 10 oversized 10×10 bonus finales."
     },
     {
+      "id": "blockslither-jigsaw-8x8",
+      "name": "Jigsaw Block Slitherlink (8×8)",
+      "label": "🧱 Jigsaw (8×8)",
+      "file": "data/blockslither-jigsaw-8x8.csv",
+      "count": 510,
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 202,
+        "Hard": 201,
+        "Expert": 57
+      },
+      "group": "Labs",
+      "sub": "Block Slitherlink",
+      "blurb": "500 full-tiled Jigsaw Block Slitherlink puzzles across Beginner through Expert (tiled into polyominoes with clean unnumbered tiles and occasional merged 0s), plus 10 oversized 12×12 bonus finales."
+    },
+    {
       "id": "armory",
       "name": "Armory (How-to-solve examples)",
       "label": "Armory",

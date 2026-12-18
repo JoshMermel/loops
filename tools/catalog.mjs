@@ -1515,5 +1515,17 @@ addMultiTierBook({
   bonusPools: [{ group: 'labs-blockslither', pool: 'blockslither_10x10', cols: 10, rows: 10, style: 'blockslither', total: 12, budgetSec: 120, perPuzzleMs: 15000 }],
 });
 
+addMultiTierBook({
+  id: 'blockslither-jigsaw-8x8',
+  name: 'Jigsaw Block Slitherlink (8×8)',
+  label: '🧱 Jigsaw (8×8)',
+  group: 'Labs',
+  sub: 'Block Slitherlink',
+  tiers: '50,200,200,50',
+  blurb: '500 full-tiled Jigsaw Block Slitherlink puzzles across Beginner through Expert (tiled into polyominoes with clean unnumbered tiles and occasional merged 0s), plus 10 oversized 12×12 bonus finales.',
+  pools: [{ group: 'labs-blockslither-jigsaw', pool: 'blockslither_jigsaw_8x8', cols: 8, rows: 8, style: 'blockslither-jigsaw', needs: [54, 208, 208, 54], budgetSec: 240, perPuzzleMs: 10000 }],
+  bonusPools: [{ group: 'labs-blockslither-jigsaw', pool: 'blockslither_jigsaw_12x12', cols: 12, rows: 12, style: 'blockslither-jigsaw', total: 12, budgetSec: 120, perPuzzleMs: 15000 }],
+});
+
 
 

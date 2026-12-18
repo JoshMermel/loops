@@ -135,6 +135,7 @@ export function compileBlockSlither(P, raw) {
   if (!rawBlocks || !rawBlocks.length || F === 0) {
     P.hasBlockSlither = false;
     P.bsBlocks = [];
+    P.bsBlanks = [];
     P.bsBlockAt = null;
     P.bsVertDeg = null;
     P.bsImpossible = false;
@@ -143,26 +144,28 @@ export function compileBlockSlither(P, raw) {
     return;
   }
 
-  const blockAt = new Int16Array(F).fill(-1);
+  const tileAt = new Int16Array(F).fill(-1);
   let impossible = false;
-  const normList = [];
+  const allNorm = [];
 
   for (let i = 0; i < rawBlocks.length; i++) {
     const rb = rawBlocks[i];
     const faces = normalizeBlockFaces(rb, fr, fc);
-    if (!faces || !Number.isInteger(rb.n) || rb.n < 0) {
+    const isBlank = rb.n === null || rb.n === undefined || rb.n === -1;
+    if (!faces || (!isBlank && (!Number.isInteger(rb.n) || rb.n < 0))) {
       impossible = true;
       continue;
     }
-    // Check overlap & orthogonal connectivity
+    if (isBlank && faces.length < 2) continue; // unnumbered 1x1 square is a no-op
+    // Check overlap & orthogonal connectivity across all numbered and blank tiles
     let overlap = false;
     for (let k = 0; k < faces.length; k++) {
-      if (blockAt[faces[k]] >= 0) { overlap = true; break; }
+      if (tileAt[faces[k]] >= 0) { overlap = true; break; }
     }
     if (overlap) { impossible = true; continue; }
 
-    const bid = normList.length;
-    for (let k = 0; k < faces.length; k++) blockAt[faces[k]] = bid;
+    const tid = allNorm.length;
+    for (let k = 0; k < faces.length; k++) tileAt[faces[k]] = tid;
 
     // BFS connectivity check
     if (faces.length > 1) {
@@ -174,21 +177,40 @@ export function compileBlockSlither(P, raw) {
           const nr = r + DR[d], nc = c + DC[d];
           if (nr < 0 || nc < 0 || nr >= fr || nc >= fc) continue;
           const g = nr * fc + nc;
-          if (blockAt[g] === bid && !seen.has(g)) { seen.add(g); q.push(g); }
+          if (tileAt[g] === tid && !seen.has(g)) { seen.add(g); q.push(g); }
         }
       }
       if (seen.size !== faces.length) impossible = true;
     }
 
-    normList.push({ faces, n: rb.n, br: blockBBox(faces, fc).br, bc: blockBBox(faces, fc).bc });
+    const bb = blockBBox(faces, fc);
+    allNorm.push({ faces, n: isBlank ? -1 : rb.n, br: bb.br, bc: bb.bc });
   }
 
-  // Canonicalize block order to match serializeBlockSlither so CSV round-trip never shifts rule tie-breaks
-  normList.sort((a, b) => (a.br * fc + a.bc) - (b.br * fc + b.bc) || a.faces[0] - b.faces[0] || a.n - b.n);
-  blockAt.fill(-1);
-  for (let b = 0; b < normList.length; b++) {
-    const fs = normList[b].faces;
-    for (let k = 0; k < fs.length; k++) blockAt[fs[k]] = b;
+  // Canonicalize tile order to match serializeBlockSlither so CSV round-trip never shifts rule tie-breaks
+  allNorm.sort((a, b) => (a.br * fc + a.bc) - (b.br * fc + b.bc) || a.faces[0] - b.faces[0] || a.n - b.n);
+  const normList = [];
+  const blanks = [];
+  const canonicalRaw = new Array(allNorm.length);
+  const blockAt = new Int16Array(F).fill(-1);
+  for (let i = 0; i < allNorm.length; i++) {
+    const item = allNorm[i];
+    canonicalRaw[i] = {
+      cells: item.faces.map((f) => [(f / fc) | 0, f % fc]),
+      n: item.n,
+    };
+    if (item.n >= 0) {
+      const b = normList.length;
+      normList.push(item);
+      for (let k = 0; k < item.faces.length; k++) blockAt[item.faces[k]] = b;
+    } else {
+      blanks.push({
+        faces: item.faces,
+        faceSet: new Set(item.faces),
+        repFace: item.faces[0],
+        area: item.faces.length,
+      });
+    }
   }
 
   const numBlocks = normList.length;
@@ -292,7 +314,6 @@ export function compileBlockSlither(P, raw) {
 
   // Build per-block descriptors + label position (center of bbox if inside block, else anchor square center)
   const blocks = new Array(numBlocks);
-  const canonicalRaw = new Array(numBlocks);
   for (let b = 0; b < numBlocks; b++) {
     const { faces, n } = normList[b];
     const edges = Int32Array.from(blockEdgesList[b]);
@@ -379,21 +400,24 @@ export function compileBlockSlither(P, raw) {
       br: minR,
       bc: minC,
     };
-    canonicalRaw[b] = {
-      cells: faces.map((f) => [(f / fc) | 0, f % fc]),
-      n,
-    };
   }
 
-  // Unify each multi-square block into a single canonical dual face for dual.js / faceparity.js / Auto-Shade
+  // Unify each multi-square tile (numbered OR unnumbered) into a single canonical dual face for dual.js / faceparity.js / Auto-Shade
   if (!P.faceRep) {
-    let anyMulti = false;
-    for (let b = 0; b < numBlocks; b++) if (blocks[b].area > 1) { anyMulti = true; break; }
+    let anyMulti = blanks.length > 0;
+    for (let b = 0; b < numBlocks && !anyMulti; b++) if (blocks[b].area > 1) anyMulti = true;
     if (anyMulti) {
       const faceRep = new Int16Array(F);
-      for (let f = 0; f < F; f++) {
-        const bid = blockAt[f];
-        faceRep[f] = bid >= 0 ? blocks[bid].repFace : f;
+      for (let f = 0; f < F; f++) faceRep[f] = f;
+      for (let b = 0; b < numBlocks; b++) {
+        if (blocks[b].area > 1) {
+          const fs = blocks[b].faces, rep = blocks[b].repFace;
+          for (let k = 0; k < fs.length; k++) faceRep[fs[k]] = rep;
+        }
+      }
+      for (let i = 0; i < blanks.length; i++) {
+        const fs = blanks[i].faces, rep = blanks[i].repFace;
+        for (let k = 0; k < fs.length; k++) faceRep[fs[k]] = rep;
       }
       P.faceRep = faceRep;
     }
@@ -418,6 +442,7 @@ export function compileBlockSlither(P, raw) {
   P.hasBlockSlither = true;
   P.blocks = canonicalRaw;
   P.bsBlocks = blocks;
+  P.bsBlanks = blanks;
   P.bsChains = chains;
   P.bsChainOfEdge = chainOfEdge;
   P.bsBlockAt = blockAt;
@@ -441,9 +466,12 @@ function serializeBlockSlither(p, parts) {
   for (let i = 0; i < list.length; i++) {
     const faces = normalizeBlockFaces(list[i], fr, fc);
     if (!faces) continue;
+    const isBlank = list[i].n === null || list[i].n === undefined || list[i].n < 0;
+    if (isBlank && faces.length < 2) continue;
     const { br, bc, h, w, hex } = blockBBox(faces, fc);
-    const n = list[i].n;
-    const tok = (h === 1 && w === 1) ? `${br}:${bc}:BS${n}` : `${br}:${bc}:BS${n}_${h}x${w}_${hex}`;
+    const n = isBlank ? -1 : list[i].n;
+    const nTag = isBlank ? 'x' : String(n);
+    const tok = (h === 1 && w === 1) ? `${br}:${bc}:BS${nTag}` : `${br}:${bc}:BS${nTag}_${h}x${w}_${hex}`;
     items.push({ key: br * fc + bc, f0: faces[0], n, tok });
   }
   items.sort((a, b) => a.key - b.key || a.f0 - b.f0 || a.n - b.n);
@@ -462,9 +490,10 @@ function parseBlockSlitherToken(r, c, tag, acc) {
     acc.blocks.push({ cells: [[r, c]], n });
     return true;
   }
-  const m = /^(\d+)_(\d+)x(\d+)_([0-9a-f]+)$/i.exec(body);
+  const m = /^(x|\d+)_(\d+)x(\d+)_([0-9a-f]+)$/i.exec(body);
   if (!m) return false;
-  const n = +m[1], h = +m[2], w = +m[3], hex = m[4];
+  const isBlank = m[1] === 'x' || m[1] === 'X';
+  const n = isBlank ? -1 : +m[1], h = +m[2], w = +m[3], hex = m[4];
   if (h < 1 || w < 1 || r < 0 || c < 0) return false;
   const expectedLen = Math.ceil((h * w) / 4);
   if (hex.length !== expectedLen) return false;
@@ -479,7 +508,7 @@ function parseBlockSlitherToken(r, c, tag, acc) {
       }
     }
   }
-  if (!cells.length) return false;
+  if (!cells.length || (isBlank && cells.length < 2)) return false;
   if (!acc.blocks) acc.blocks = [];
   acc.blocks.push({ cells, n });
   return true;
@@ -495,6 +524,8 @@ function symmetryBlockSlither(p, swap, flipR, flipC) {
   for (let i = 0; i < list.length; i++) {
     const faces0 = normalizeBlockFaces(list[i], fr0, fc0);
     if (!faces0) continue;
+    const isBlank = list[i].n === null || list[i].n === undefined || list[i].n < 0;
+    if (isBlank && faces0.length < 2) continue;
     const tf = new Array(faces0.length);
     for (let k = 0; k < faces0.length; k++) {
       const r0 = (faces0[k] / fc0) | 0, c0 = faces0[k] % fc0;
@@ -506,8 +537,8 @@ function symmetryBlockSlither(p, swap, flipR, flipC) {
     }
     tf.sort((a, b) => a - b);
     const { br, bc, h, w, hex } = blockBBox(tf, fc);
-    const n = list[i].n;
-    toks.push((h === 1 && w === 1) ? `${br}:${bc}:${n}` : `${br}:${bc}:${n}_${h}x${w}_${hex}`);
+    const nTag = isBlank ? 'x' : String(list[i].n);
+    toks.push((h === 1 && w === 1) ? `${br}:${bc}:${nTag}` : `${br}:${bc}:${nTag}_${h}x${w}_${hex}`);
   }
   toks.sort();
   return toks.join(';');
@@ -2543,6 +2574,17 @@ function renderBlockSlitherBoard(P, { S, vx, vy, states, show }) {
   const fc = P.cols - 1;
   const ox = vx(0), oy = vy(0);
   let g = '';
+  const blanks = P.bsBlanks || [];
+  for (let i = 0; i < blanks.length; i++) {
+    const tile = blanks[i];
+    for (let k = 0; k < tile.faces.length; k++) {
+      const f = tile.faces[k];
+      const r = (f / fc) | 0, c = f % fc;
+      g += `<rect class="bs-block-fill" x="${ox + c * S}" y="${oy + r * S}" width="${S}" height="${S}"/>`;
+    }
+    const outD = blockOutlinePath(tile, fc, ox, oy, S);
+    g += `<path class="bs-block-border" d="${outD}"/>`;
+  }
   for (let b = 0; b < P.bsBlocks.length; b++) {
     const block = P.bsBlocks[b];
     const st = states[b];
@@ -2571,6 +2613,17 @@ function renderBlockSlitherBoard(P, { S, vx, vy, states, show }) {
 function renderBlockSlitherPrint(P) {
   const fc = P.cols - 1;
   let g = '';
+  const blanks = P.bsBlanks || [];
+  for (let i = 0; i < blanks.length; i++) {
+    const tile = blanks[i];
+    for (let k = 0; k < tile.faces.length; k++) {
+      const f = tile.faces[k];
+      const r = (f / fc) | 0, c = f % fc;
+      g += `<rect class="bs-print-fill" x="${c}" y="${r}" width="1" height="1" fill="#f3f4f6"/>`;
+    }
+    const outD = blockOutlinePath(tile, fc, 0, 0, 1);
+    g += `<path class="bs-print-border" d="${outD}" fill="none" stroke="#666" stroke-width="0.055" stroke-dasharray="0.14 0.10"/>`;
+  }
   for (let b = 0; b < P.bsBlocks.length; b++) {
     const block = P.bsBlocks[b];
     if (block.area > 1) {
@@ -2591,6 +2644,17 @@ function renderBlockSlitherDoc(P, { S, vx, vy }) {
   const fc = P.cols - 1;
   const ox = vx(0), oy = vy(0);
   let g = '';
+  const blanks = P.bsBlanks || [];
+  for (let i = 0; i < blanks.length; i++) {
+    const tile = blanks[i];
+    for (let k = 0; k < tile.faces.length; k++) {
+      const f = tile.faces[k];
+      const r = (f / fc) | 0, c = f % fc;
+      g += `<rect x="${ox + c * S}" y="${oy + r * S}" width="${S}" height="${S}" fill="#e2e8f0" fill-opacity="0.45"/>`;
+    }
+    const outD = blockOutlinePath(tile, fc, ox, oy, S);
+    g += `<path d="${outD}" fill="none" stroke="#64748b" stroke-width="1.6" stroke-dasharray="4 3"/>`;
+  }
   for (let b = 0; b < P.bsBlocks.length; b++) {
     const block = P.bsBlocks[b];
     if (block.area > 1) {
@@ -2617,7 +2681,7 @@ export const blockSlitherVariant = {
   hashOrd: (a, p) => {
     const fc = p.cols - 1;
     const f0 = a.cells?.length ? a.cells[0][0] * fc + a.cells[0][1] : (a.faces?.[0] ?? (a.r * fc + a.c));
-    return f0 * 100 + a.n;
+    return f0 * 100 + (Number.isInteger(a.n) && a.n >= 0 ? a.n : 99);
   },
   ruleFlag: 'blockSlitherOnly',
   closeInfoKey: 'blockIdx',

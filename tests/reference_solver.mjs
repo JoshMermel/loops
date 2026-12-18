@@ -117,7 +117,9 @@ export function referenceCount(p) {
         if (c + 1 < fc && fset.has(r * fc + (c + 1))) banEdges.add(edgeKey(r * cols + c + 1, (r + 1) * cols + c + 1));
         else bEdges.push(edgeKey(r * cols + c + 1, (r + 1) * cols + c + 1));
       }
-      bsBlocks.push({ n: blk.n, bEdges });
+      if (blk.n !== null && blk.n !== undefined && blk.n >= 0) {
+        bsBlocks.push({ n: blk.n, bEdges });
+      }
     }
   }
 

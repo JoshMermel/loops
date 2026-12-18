@@ -293,3 +293,35 @@ test('Block Slitherlink Polyomino Parity laws (blockFaceOpposite & blockFacePari
   // Must shade (2,2) (face index 2*4 + 2 = 10) Inside (1)!
   assert.ok(sMod2.sets.some(([k, idx, val]) => k === 'f' && idx === 10 && val === 1), `expected face 10 Inside in ${JSON.stringify(sMod2.sets)}`);
 });
+
+test('Jigsaw Block Slitherlink (unnumbered merged tiles & merged 0s) matches referenceCount, round-trips CSV/rotation, and unifies faceRep', () => {
+  // Brute-force cross-check 50 random 4x4 & 5x5 Jigsaw puzzles with blank merged tiles
+  let verified = 0;
+  let sawBlankTile = false;
+  for (let s = 1; s <= 50; s++) {
+    const sz = s <= 25 ? 4 : 5;
+    const p = generatePuzzle({ style: 'blockslither-jigsaw', rows: sz, cols: sz, seed: 9100 + s, budgetMs: 1500 });
+    if (!p) continue;
+    const P = compile(p);
+    assert.equal(solve(P, { limit: 5000 }).count, referenceCount(p));
+    if (P.bsBlanks.length > 0) sawBlankTile = true;
+    // CSV round-trip + rotation + hash invariance
+    const csv = `name,rows,cols,clues,solution,rules,tier,score\n${toCsvRow(p)}`;
+    const p2 = parseCsv(csv)[0];
+    const P2 = compile(p2);
+    assert.equal(puzzleHash(P), puzzleHash(P2));
+    assert.equal(symmetryKey(P), symmetryKey(P2));
+    const rot = compile(rotatePuzzleCW(p));
+    assert.equal(symmetryKey(P), symmetryKey(rot));
+    // Blank merged tiles must be unified in P.faceRep and rendered in print SVG
+    for (const blk of P.bsBlanks) {
+      assert.ok(P.faceRep, 'P.faceRep must exist when blank merged tiles are present');
+      for (const f of blk.faces) assert.equal(P.faceRep[f], blk.repFace);
+    }
+    const svg = boardSvg(P);
+    assert.ok(svg.includes('bs-print-border'));
+    verified++;
+  }
+  assert.ok(verified >= 40, `expected >= 40 verified Jigsaw boards, got ${verified}`);
+  assert.equal(sawBlankTile, true, 'expected at least one Jigsaw board with unnumbered merged tiles');
+});
