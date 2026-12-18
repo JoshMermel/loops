@@ -1527,5 +1527,32 @@ addMultiTierBook({
   bonusPools: [{ group: 'labs-blockslither-jigsaw', pool: 'blockslither_jigsaw_12x12', cols: 12, rows: 12, style: 'blockslither-jigsaw', total: 12, budgetSec: 120, perPuzzleMs: 15000 }],
 });
 
+addMultiTierBook({
+  id: 'blockslither-center-9x9',
+  name: 'Monolith Slitherlink (4×4)',
+  label: '🏛️ Monolith 4×4 (9×9)',
+  group: 'Labs',
+  sub: 'Block Slitherlink',
+  tiers: '4,8,8,4',
+  blurb: '24 tasting puzzles on an 8×8 square grid (9×9 dots) anchored by a single giant numbered 4×4 monolith dead-center, across Beginner through Expert.',
+  pools: [{ group: 'labs-blockslither-center', pool: 'blockslither_center_9x9', cols: 9, rows: 9, style: 'blockslither-center', needs: [6, 12, 12, 6], budgetSec: 120, perPuzzleMs: 10000 }],
+});
+
+addMultiTierBook({
+  id: 'blockslither-pentomino',
+  name: 'Pentomino Slitherlink (6×10 & 5×12)',
+  label: '🔷 Pentominoes (6×10 & 5×12)',
+  group: 'Labs',
+  sub: 'Block Slitherlink',
+  tiers: '4,8,8,4',
+  balanceGroups: true,
+  interleaveGroups: true,
+  blurb: '24 tasting puzzles tiled by all 12 free pentominoes (one of each) on 6×10 and 5×12 square rectangles, across Beginner through Expert.',
+  pools: [
+    { group: 'labs-blockslither-pentomino', pool: 'blockslither_pent_6x10', cols: 11, rows: 7, style: 'blockslither-pentomino', needs: [4, 7, 7, 4], budgetSec: 120, perPuzzleMs: 10000 },
+    { group: 'labs-blockslither-pentomino', pool: 'blockslither_pent_5x12', cols: 13, rows: 6, style: 'blockslither-pentomino', needs: [4, 7, 7, 4], budgetSec: 120, perPuzzleMs: 10000 },
+  ],
+});
+
 
 

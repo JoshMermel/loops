@@ -2,7 +2,6 @@
 import {
   compile, parseCsv, toCsv, isSolved, puzzleHash, WHITE, BLACK,
 } from './logic.js';
-import { isOpenNoteCell } from './variants/index.js';
 import { TIER_INFO, beyondHints } from './constants.js';
 import {
   advanceHint, checkMarksAgainstSolution, formatCheckResult,
@@ -12,8 +11,7 @@ import { makeHintRunner } from './hintrunner.js';
 import { makeGenRunner } from './genrunner.js';
 import {
   cycleEdgeMark, toggleEdgeCross, cycleFaceMark, cycleFaceMarkReverse, setFaceGroup,
-  cycleGrayLabel, cycleGrayLabelReverse, cycleCellNote, toggleCellOff,
-  reconcileAutoGray, reconcileCellNotes,
+  cycleGrayLabel, cycleGrayLabelReverse, reconcileAutoGray,
   reconcileAutoX, reconcileAutoShade, applyAutoShade,
 } from './marks.js';
 import { buildHelpModel } from './helptext.js';
@@ -147,7 +145,6 @@ const autoGrace = makeAutoGrace({ delayMs: AUTO_GRACE_MS });
 
 const reconcileAuto = (P, m) => {
   reconcileAutoGray(P, m);
-  reconcileCellNotes(P, m);
   const preShade = reconcileAutoX(P, m, settings.autoX, { useShade: settings.autoShade });
   reconcileAutoShade(P, m, settings.autoShade, preShade);
 };
@@ -212,17 +209,7 @@ function cycleGray(cell, reverse = false) {
       reconcileAuto(P, m);
     }
     refresh();
-    return;
   }
-  if (!isOpenNoteCell(P, cell) || !m.cells || m.cells.length !== P.N) return;
-  for (let d = 0; d < 4; d++) {
-    const x = P.ed[cell * 4 + d];
-    if (x >= 0 && m.edges[x] === 1) return;
-  }
-  m.cells[cell] = reverse ? toggleCellOff(m.cells[cell]) : cycleCellNote(m.cells[cell]);
-  autoGrace.cancel();
-  reconcileAuto(P, m);
-  refresh();
 }
 
 function cycleEdge(x) {
@@ -1309,7 +1296,6 @@ function resyncAutoMarks({ renderOnNoChange = false } = {}) {
   if (!state.P) return;
   const syncOne = (m) => {
     reconcileAutoGray(state.P, m);
-    reconcileCellNotes(state.P, m);
     const preShade = reconcileAutoX(state.P, m, settings.autoX, { useShade: settings.autoShade });
     const solvedNow = isSolved(state.P, m.edges);
     if (settings.autoX && solvedNow) xSolvedEdges(state.P, m);

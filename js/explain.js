@@ -2,7 +2,7 @@
 // a clear English sentence, the cells to look at (by role), and the ghost marks to draw on the board.
 import { DIR_WORD } from './constants.js';
 import {
-  WHITE, BLACK, GRAY, OFF, LOOP, E_ON, E_OFF, FACE_IN, FACE_OUT, edgeCells,
+  WHITE, BLACK, GRAY, E_ON, E_OFF, FACE_IN, FACE_OUT, edgeCells,
 } from './logic.js';
 import { ruleLabel, oddOpenEnds, checkerImbalance, chokepointCheck } from './rating.js';
 import { replayImagine } from './imagine.js';
@@ -162,11 +162,11 @@ const joinList = (items) => {
   return `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`;
 };
 
-/** Extract deduplicated ghost targets from a firing's `sets` (segments, crosses, gray-circle labels, face shading, and cell notes). */
+/** Extract deduplicated ghost targets from a firing's `sets` (segments, crosses, gray-circle labels, and face shading). */
 export function targetsOf(sets) {
-  const segOn = [], segOff = [], grayWhite = [], grayBlack = [], faceIn = [], faceOut = [], cellOn = [], cellOff = [];
+  const segOn = [], segOff = [], grayWhite = [], grayBlack = [], faceIn = [], faceOut = [];
   const seenOn = new Set(), seenOff = new Set(), seenGW = new Set(), seenGB = new Set();
-  const seenFI = new Set(), seenFO = new Set(), seenCO = new Set(), seenCX = new Set();
+  const seenFI = new Set(), seenFO = new Set();
   for (const [kind, idx, v] of sets) {
     if (kind === 'e') {
       if (v === E_ON && !seenOn.has(idx)) { seenOn.add(idx); segOn.push(idx); }
@@ -177,12 +177,9 @@ export function targetsOf(sets) {
     } else if (kind === 'f') {
       if (v === FACE_IN && !seenFI.has(idx)) { seenFI.add(idx); faceIn.push(idx); }
       else if (v === FACE_OUT && !seenFO.has(idx)) { seenFO.add(idx); faceOut.push(idx); }
-    } else if (kind === 'c') {
-      if (v === LOOP && !seenCO.has(idx)) { seenCO.add(idx); cellOn.push(idx); }
-      else if (v === OFF && !seenCX.has(idx)) { seenCX.add(idx); cellOff.push(idx); }
     }
   }
-  return { segOn, segOff, grayWhite, grayBlack, faceIn, faceOut, cellOn, cellOff };
+  return { segOn, segOff, grayWhite, grayBlack, faceIn, faceOut };
 }
 
 /** One short clause describing a single derived step inside an imagined chain. */

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeHintRunner } from '../js/hintrunner.js';
 import { runHintTask } from '../js/hintworker.js';
-import { compile, parseCsv, puzzleHash, symmetryKey, LOOP } from '../js/logic.js';
+import { compile, parseCsv, puzzleHash, symmetryKey } from '../js/logic.js';
 import { computeHint, formatCheckResult, serializePuzzleForWorker, cloneMarksForWorker } from '../js/hintstep.js';
 import { detectSymmetries } from '../js/symmetry.js';
 import { emptyMarks } from '../js/session.js';
@@ -188,11 +188,11 @@ test('serializePuzzleForWorker and cloneMarksForWorker preserve regions, symmetr
     );
   }
 
-  // cloneMarksForWorker preserves cell notes array
+  // cloneMarksForWorker preserves edge/face/gray mark arrays
   const detP = compile(parseCsv(fs.readFileSync('data/detour-8x8.csv', 'utf8'))[0]);
   const m = emptyMarks(detP);
-  m.cells[0] = LOOP;
+  m.edges[0] = 1;
   const cm = cloneMarksForWorker(m);
-  assert.ok(cm.cells && cm.cells.length === detP.N);
-  assert.equal(cm.cells[0], LOOP);
+  assert.ok(cm.edges && cm.edges.length === detP.numEdges);
+  assert.equal(cm.edges[0], 1);
 });

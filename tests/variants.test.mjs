@@ -97,7 +97,7 @@ test('buildHelpModel locks cards, controls, guideHref priority, and intro clause
   }
   assert.deepEqual(mNull.cards, expectedNullCards);
   assert.equal(mNull.fullCard, null);
-  assert.deepEqual(mNull.controls, { 'help-ctrl-gray': false, 'help-ctrl-cellnotes': false, 'help-ctrl-voids': false });
+  assert.deepEqual(mNull.controls, { 'help-ctrl-gray': false, 'help-ctrl-voids': false });
 
   // Scan every distinct clue-type combo in data/
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'data', 'manifest.json'), 'utf8'));
@@ -144,7 +144,6 @@ test('buildHelpModel locks cards, controls, guideHref priority, and intro clause
 
     // Controls visibility
     assert.equal(m.controls['help-ctrl-gray'], hasGray || Boolean(P.hasGrayShingoki), `${key} gray control`);
-    assert.equal(m.controls['help-ctrl-cellnotes'], Boolean(VARIANTS.some((v) => v.supportsCellNotes && v.active(P))), `${key} cellnotes control`);
     assert.equal(m.controls['help-ctrl-voids'], hasPlainVoids, `${key} voids control`);
 
     // Exact guide link priority follows VARIANTS order, then Gray -> Full -> Swiss -> Masyu -> ''

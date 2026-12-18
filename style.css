@@ -278,7 +278,6 @@ button.ghost { background: transparent; }
 #board .seg-given.bad { stroke: var(--color-error); }
 #board .seg-bad-halo { stroke: var(--color-error); stroke-linecap: round; fill: none; opacity: 0.36; pointer-events: none; }
 #board .seg-bad-stripe { stroke: var(--cell-bg); stroke-linecap: round; stroke-dasharray: 4 5; fill: none; opacity: 0.92; pointer-events: none; }
-#board .seg-flow-chevron { stroke: var(--cell-bg); stroke-linecap: round; stroke-linejoin: round; fill: none; opacity: 0.9; pointer-events: none; }
 #board .solve-wave {
   fill: none; stroke: var(--color-solved); stroke-linecap: round; stroke-linejoin: round;
   stroke-dasharray: 0.22 1; pointer-events: none;
@@ -558,13 +557,6 @@ svg [hidden] { display: none; }
 
 #board .edge-hover { fill: var(--edge-hover); pointer-events: none; }
 #board .circle-hover { fill: none; stroke: var(--primary-blue); stroke-width: 2; opacity: 0.55; pointer-events: none; }
-#board .cell-note-hover { fill: var(--edge-hover); pointer-events: none; }
-#board .cell-note-on-halo { fill: var(--cell-bg); pointer-events: none; }
-#board .cell-note-on { fill: var(--cell-bg); stroke: #0d9488; stroke-width: 2.5; pointer-events: none; }
-:root[data-theme="dark"] #board .cell-note-on { stroke: #2dd4bf; }
-#board .cell-note-off-halo { stroke: var(--cell-bg); stroke-width: 4.2; stroke-linecap: round; fill: none; pointer-events: none; }
-#board .cell-note-off { stroke: var(--edge-x); stroke-width: 2.1; stroke-linecap: round; fill: none; pointer-events: none; }
-#board.solved :is(.cell-note-on, .cell-note-off) { opacity: 0.35; }
 #board .shingoki-hover { fill: none; stroke: var(--primary-blue); stroke-width: 2.2; stroke-linejoin: round; opacity: 0.65; pointer-events: none; }
 #board .over { fill: none; stroke: var(--color-error); stroke-width: 3; pointer-events: none; }
 #board .axis-label { fill: var(--axis); font-size: 12px; font-weight: 500; text-anchor: middle; dominant-baseline: auto; pointer-events: none; }
@@ -610,10 +602,6 @@ svg [hidden] { display: none; }
 #board .ghost-gray-black { fill: #111; stroke: var(--hint-ink); stroke-width: 2.2; stroke-dasharray: 4 2.5; pointer-events: none; }
 #board .ghost-shingoki-white { fill: #ffffff; stroke: var(--hint-ink); stroke-width: 2; stroke-linejoin: round; pointer-events: none; }
 #board .ghost-shingoki-black { fill: #180a24; stroke: var(--hint-ink); stroke-width: 2; stroke-linejoin: round; pointer-events: none; }
-#board .ghost-cell-on-halo { fill: var(--cell-bg); opacity: 0.9; pointer-events: none; }
-#board .ghost-cell-on { fill: var(--cell-bg); stroke: var(--color-solved); stroke-width: 2.6; stroke-dasharray: 4 2; pointer-events: none; }
-#board .ghost-cell-off-halo { stroke: var(--cell-bg); stroke-width: 5.5; stroke-linecap: round; fill: none; pointer-events: none; }
-#board .ghost-cell-off { stroke: var(--color-error); stroke-width: 2.8; stroke-linecap: round; fill: none; pointer-events: none; }
 #board .wrong-seg-halo { stroke: var(--color-error); stroke-linecap: round; fill: none; opacity: 0.36; pointer-events: none; }
 #board .wrong-seg { stroke: var(--color-error); stroke-linecap: round; fill: none; opacity: 0.92; pointer-events: none; }
 #board .wrong-seg-stripe { stroke: var(--cell-bg); stroke-linecap: round; stroke-dasharray: 3.5 4.5; fill: none; opacity: 0.95; pointer-events: none; }

@@ -12,6 +12,7 @@ import { autoXForced, applyAutoShade, facesFromSolvedLoop } from '../js/marks.js
 import { rotatePuzzleCW } from '../js/rotate.js';
 import { boardSvg } from '../js/print.js';
 import { makeRng, generatePuzzle } from '../js/generator.js';
+import { detectSymmetries } from '../js/symmetry.js';
 import { referenceCount } from './reference_solver.mjs';
 
 const SHAPES = [
@@ -328,4 +329,44 @@ test('Jigsaw Block Slitherlink (unnumbered merged tiles & merged 0s) matches ref
   }
   assert.ok(verified >= 40, `expected >= 40 verified Jigsaw boards, got ${verified}`);
   assert.equal(sawBlankTile, true, 'expected at least one Jigsaw board with unnumbered merged tiles');
+});
+
+test('Block Slitherlink preservesSymmetry checks clue values, and Monolith 4x4 & Pentomino generators produce valid puzzles', () => {
+  // Asymmetric clue around a symmetric 4x4 center must NOT report any dihedral symmetry
+  const center4x4 = [];
+  for (let r = 2; r <= 5; r++) for (let c = 2; c <= 5; c++) center4x4.push([r, c]);
+  const asym = compile({
+    name: 'asym-center',
+    rows: 9,
+    cols: 9,
+    clues: [],
+    blocks: [{ cells: center4x4, n: 8 }, { cells: [[0, 0]], n: 2 }],
+  });
+  assert.deepEqual(detectSymmetries(asym).map((s) => s.id), ['transpose']);
+
+  const sym = compile({
+    name: 'sym-center',
+    rows: 9,
+    cols: 9,
+    clues: [],
+    blocks: [{ cells: center4x4, n: 8 }, { cells: [[0, 0]], n: 2 }, { cells: [[0, 7]], n: 2 }],
+  });
+  assert.deepEqual(detectSymmetries(sym).map((s) => s.id), ['flipH']);
+
+  // Monolith 4x4 generator
+  const mono = generatePuzzle({ style: 'blockslither-center', rows: 9, cols: 9, seed: 4242, budgetMs: 4000 });
+  assert.ok(mono, 'expected a Monolith 4x4 puzzle');
+  const Pm = compile(mono);
+  const big = Pm.bsBlocks.find((b) => b.area === 16);
+  assert.ok(big && big.br === 2 && big.bc === 2, 'Monolith must have dead-center numbered 4x4 block');
+  assert.equal(solve(Pm, { limit: 2 }).count, 1);
+
+  // Pentomino generator (6x10 -> 7x11 vertices)
+  const pent = generatePuzzle({ style: 'blockslither-pentomino', rows: 7, cols: 11, seed: 5151, budgetMs: 4000 });
+  assert.ok(pent, 'expected a 6x10 Pentomino puzzle');
+  const Pp = compile(pent);
+  const allTiles = [...Pp.bsBlocks, ...Pp.bsBlanks];
+  assert.equal(allTiles.length, 12, 'Pentomino board must have exactly 12 tiles');
+  assert.ok(allTiles.every((t) => t.area === 5), 'Every Pentomino tile must have area 5');
+  assert.equal(solve(Pp, { limit: 2 }).count, 1);
 });

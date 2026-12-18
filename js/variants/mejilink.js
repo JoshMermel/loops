@@ -1729,7 +1729,17 @@ export const mejilinkVariant = {
         : `this ${broke.area}-square tile can no longer reach ${plural(broke.needOn, 'loop edge')}`;
     return { text, cells: [], area: [], faces: tile ? { problem: tile.faces } : null };
   },
-  preservesSymmetry: () => true,
+  preservesSymmetry(P, def) {
+    const fr = P.rows - 1, fc = P.cols - 1;
+    const tileAt = P.mejiTileAt;
+    for (let r = 0; r < fr; r++) {
+      for (let c = 0; c < fc; c++) {
+        const [r2, c2] = def.map(r, c, fr, fc);
+        if ((tileAt[r * fc + c] >= 0) !== (tileAt[r2 * fc + c2] >= 0)) return false;
+      }
+    }
+    return true;
+  },
   docSection: {
     id: 'puzzle-mejilink',
     title: 'Mejilink',

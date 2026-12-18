@@ -44,7 +44,7 @@ export function drawnArmLen(ed, nb, e, start, dir) {
  * Static check: can a leg of exact length `len` along `d` exist on the board/voids with >=1 perpendicular
  * exit at its endpoint and passing optional `cellOk(u, s)` for each vertex `s = 1..len`?
  */
-export function legStaticFits(P, rayE, rayV, d, len, cellOk = null) {
+function legStaticFits(P, rayE, rayV, d, len, cellOk = null) {
   const re = rayE[d], rv = rayV[d];
   if (re.length < len) return false;
   if (cellOk) {
@@ -206,7 +206,7 @@ function ensureSegScratch(numEdges) {
  * Tally per-edge ON/OFF counts across every feasible two-arm placement (including conditional
  * endpoint 90° turn forcings). Returns `{ count, seq, stamp, onCnt, offCnt }`.
  */
-export function tallyTwoArmPlacements(P, st, placements) {
+function tallyTwoArmPlacements(P, st, placements) {
   const e = st.e;
   const cell = st.cell;
   ensureSegScratch(P.numEdges);

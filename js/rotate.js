@@ -108,7 +108,6 @@ export function rotateMarksCW(baseP, rotP, m) {
     autoG: m.autoG ? m.autoG.slice() : new Uint8Array(gLen),
     shGrays: m.shGrays ? m.shGrays.slice() : new Uint8Array(sgLen),
     autoSG: m.autoSG ? m.autoSG.slice() : new Uint8Array(sgLen),
-    cells: new Uint8Array(rotP.N),
   };
   for (let x = 0; x < baseP.numEdges; x++) {
     const x2 = mapEdgeCW(baseP, x);
@@ -123,14 +122,6 @@ export function rotateMarksCW(baseP, rotP, m) {
     if (f2 >= 0) {
       out.faces[f2] = m.faces[f];
       out.autoF[f2] = m.autoF[f];
-    }
-  }
-  if (m.cells && m.cells.length === baseP.N) {
-    const R = baseP.rows, C = baseP.cols;
-    for (let r = 0; r < R; r++) {
-      for (let c = 0; c < C; c++) {
-        out.cells[c * R + (R - 1 - r)] = m.cells[r * C + c];
-      }
     }
   }
   return out;
@@ -149,7 +140,6 @@ export function unrotateMarksCW(baseP, rotP, m) {
     autoG: m.autoG ? m.autoG.slice() : new Uint8Array(gLen),
     shGrays: m.shGrays ? m.shGrays.slice() : new Uint8Array(sgLen),
     autoSG: m.autoSG ? m.autoSG.slice() : new Uint8Array(sgLen),
-    cells: new Uint8Array(baseP.N),
   };
   for (let x = 0; x < baseP.numEdges; x++) {
     const x2 = mapEdgeCW(baseP, x);
@@ -164,14 +154,6 @@ export function unrotateMarksCW(baseP, rotP, m) {
     if (f2 >= 0) {
       out.faces[f] = m.faces[f2];
       out.autoF[f] = m.autoF[f2];
-    }
-  }
-  if (m.cells && m.cells.length === rotP.N) {
-    const R = baseP.rows, C = baseP.cols;
-    for (let r = 0; r < R; r++) {
-      for (let c = 0; c < C; c++) {
-        out.cells[r * C + c] = m.cells[c * R + (R - 1 - r)];
-      }
     }
   }
   return out;

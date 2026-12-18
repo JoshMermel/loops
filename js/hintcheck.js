@@ -1,7 +1,7 @@
 // Lightweight main-thread hint & "Correct so far?" helpers (no rating/explain/imagine/faceparity imports).
 // Keeps the initial browser module graph lean while hints run in js/hintworker.js (or lazy-imported js/hintstep.js).
-import { WHITE, BLACK, OFF, LOOP, E_ON, colName, edgeCells, decodeSolution, isSolved } from './logic.js';
-import { VARIANTS_CANONICAL, supportsCellNotes } from './variants/index.js';
+import { WHITE, BLACK, E_ON, colName, edgeCells, decodeSolution, isSolved } from './logic.js';
+import { VARIANTS_CANONICAL } from './variants/index.js';
 import { facesFromSolvedLoop } from './marks.js';
 
 /** Roles a highlighted cell can have (the board gives each its own color/outline). */
@@ -36,23 +36,12 @@ export const faceName = (P, f) => {
 /** Short human description of the ghost marks to place. */
 export function describeMarks(P, targets) {
   const parts = [];
-  const cellNotes = supportsCellNotes(P);
   if (targets.grayWhite && targets.grayWhite.length) {
     parts.push(`label ${joinList(targets.grayWhite.map((i) => cellName(P, i)))} white`);
   }
   if (targets.grayBlack && targets.grayBlack.length) {
     const allSh = P.hasGrayShingoki && P.shGrayAt && targets.grayBlack.every((i) => P.shGrayAt[i] >= 0);
     parts.push(`label ${joinList(targets.grayBlack.map((i) => cellName(P, i)))} ${allSh ? 'dark' : 'black'}`);
-  }
-  if (cellNotes && targets.cellOn && targets.cellOn.length) {
-    parts.push(targets.cellOn.length <= 3
-      ? `mark ${joinList(targets.cellOn.map((i) => cellName(P, i)))} on-loop`
-      : `mark ${plural(targets.cellOn.length, 'dot')} on-loop`);
-  }
-  if (cellNotes && targets.cellOff && targets.cellOff.length) {
-    parts.push(targets.cellOff.length <= 3
-      ? `mark ${joinList(targets.cellOff.map((i) => cellName(P, i)))} off-loop`
-      : `mark ${plural(targets.cellOff.length, 'dot')} off-loop`);
   }
   if (targets.faceIn && targets.faceIn.length) {
     parts.push(targets.faceIn.length <= 3
@@ -69,7 +58,7 @@ export function describeMarks(P, targets) {
       ? `draw ${joinList(targets.segOn.map((x) => edgeName(P, x)))}`
       : `draw ${plural(targets.segOn.length, 'segment')}`);
   }
-  if (targets.segOff.length && !(cellNotes && targets.cellOff && targets.cellOff.length && !targets.segOn.length)) {
+  if (targets.segOff.length) {
     parts.push(targets.segOff.length <= 3
       ? `cross out ${joinList(targets.segOff.map((x) => edgeName(P, x)))}`
       : `cross out ${plural(targets.segOff.length, 'edge')}`);
@@ -120,14 +109,6 @@ export function diffMarksAgainstSolution(P, marks, sol) {
           else wrongClues.push(i);
         }
       }
-    }
-  }
-  if (marks.cells && marks.cells.length === P.N) {
-    for (let i = 0; i < P.N; i++) {
-      if (P.hasVoids && P.isVoid[i]) continue;
-      const cv = marks.cells[i];
-      if (cv === LOOP && sol.cell[i] !== LOOP) wrongClues.push(i);
-      else if (cv === OFF && sol.cell[i] === LOOP) wrongClues.push(i);
     }
   }
   if (marks.faces && marks.faces.length) {
@@ -238,7 +219,7 @@ export function serializePuzzleForWorker(P) {
   return out;
 }
 
-/** Clone all player mark arrays (including open-dot cell notes and variant notes) for `js/hintworker.js`. */
+/** Clone all player mark arrays for `js/hintworker.js`. */
 export function cloneMarksForWorker(m) {
   return {
     edges: new Uint8Array(m.edges),
@@ -249,6 +230,5 @@ export function cloneMarksForWorker(m) {
     autoG: m.autoG ? new Uint8Array(m.autoG) : null,
     shGrays: m.shGrays ? new Uint8Array(m.shGrays) : null,
     autoSG: m.autoSG ? new Uint8Array(m.autoSG) : null,
-    cells: m.cells ? new Uint8Array(m.cells) : null,
   };
 }

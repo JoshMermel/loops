@@ -4,7 +4,7 @@
 //   marks.edges: Uint8Array(numEdges) — 0 blank, 1 loop segment (ON), 2 crossed out (X / OFF)
 //   marks.autoE: optional Uint8Array(numEdges) — 1 where an X was placed automatically by Auto-X
 import {
-  WHITE, BLACK, OFF, LOOP, E_UNKNOWN, E_ON, E_OFF, FACE_IN, FACE_OUT,
+  WHITE, BLACK, E_UNKNOWN, E_ON, E_OFF, FACE_IN, FACE_OUT,
   initialState, cloneState, propagate,
 } from './logic.js';
 import { nextSteps, contradiction } from './rating.js';
@@ -39,21 +39,6 @@ export function stateFromMarks(P, marks) {
     for (let k = 0; k < P.shGrays.length; k++) {
       const lbl = marks.shGrays[k];
       if (lbl === WHITE || lbl === BLACK) st.shColor[P.shGrays[k]] = lbl;
-    }
-  }
-  if (marks.cells && marks.cells.length === P.N) {
-    for (let i = 0; i < P.N; i++) {
-      const cv = marks.cells[i];
-      if (cv === LOOP && st.cell[i] === 0) {
-        st.cell[i] = LOOP;
-      } else if (cv === OFF && st.cell[i] === 0) {
-        st.cell[i] = OFF;
-        const i4 = i * 4;
-        for (let d = 0; d < 4; d++) {
-          const x = P.ed[i4 + d];
-          if (x >= 0 && st.e[x] === E_UNKNOWN) st.e[x] = E_OFF;
-        }
-      }
     }
   }
   const F = Math.max(0, (P.rows - 1) * (P.cols - 1));

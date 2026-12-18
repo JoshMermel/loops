@@ -2604,7 +2604,9 @@ function renderBlockSlitherBoard(P, { S, vx, vy, states, show }) {
     const tx = ox + block.lx * S;
     const ty = oy + block.ly * S;
     const numCls = isBad ? 'bs-num bad' : isDone ? 'bs-num done' : 'bs-num';
-    const fs = block.area > 1 ? S * 0.56 : S * 0.52;
+    const fs = (block.isRect && block.area >= 9) ? S * 0.86
+      : (!block.isRect && block.n >= 10) ? S * 0.45
+      : block.area > 1 ? S * 0.56 : S * 0.52;
     g += `<text class="${numCls}" x="${tx}" y="${ty}" font-size="${fs}">${block.n}</text>`;
   }
   return g;
@@ -2635,7 +2637,10 @@ function renderBlockSlitherPrint(P) {
       const outD = blockOutlinePath(block, fc, 0, 0, 1);
       g += `<path class="bs-print-border" d="${outD}" fill="none" stroke="#666" stroke-width="0.055" stroke-dasharray="0.14 0.10"/>`;
     }
-    g += `<text class="bs-print-num" x="${block.lx}" y="${block.ly}" font-size="${block.area > 1 ? 0.58 : 0.52}" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#111">${block.n}</text>`;
+    const pFs = (block.isRect && block.area >= 9) ? 0.88
+      : (!block.isRect && block.n >= 10) ? 0.46
+      : block.area > 1 ? 0.58 : 0.52;
+    g += `<text class="bs-print-num" x="${block.lx}" y="${block.ly}" font-size="${pFs}" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#111">${block.n}</text>`;
   }
   return g;
 }
@@ -2666,7 +2671,9 @@ function renderBlockSlitherDoc(P, { S, vx, vy }) {
       const outD = blockOutlinePath(block, fc, ox, oy, S);
       g += `<path d="${outD}" fill="none" stroke="#64748b" stroke-width="1.6" stroke-dasharray="4 3"/>`;
     }
-    const fs = block.area > 1 ? S * 0.56 : S * 0.52;
+    const fs = (block.isRect && block.area >= 9) ? S * 0.86
+      : (!block.isRect && block.n >= 10) ? S * 0.45
+      : block.area > 1 ? S * 0.56 : S * 0.52;
     g += `<text x="${ox + block.lx * S}" y="${oy + block.ly * S}" font-size="${fs}" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#111827">${block.n}</text>`;
   }
   return g;
@@ -2739,7 +2746,27 @@ export const blockSlitherVariant = {
         : `${lbl} can no longer reach ${plural(broke.n, 'loop side')}`;
     return { text, cells: [], area: [], faces: block ? { problem: block.faces } : null };
   },
-  preservesSymmetry: () => true,
+  preservesSymmetry(P, def) {
+    const fr = P.rows - 1, fc = P.cols - 1;
+    const blockAt = P.bsBlockAt;
+    const blocks = P.bsBlocks;
+    const mapped = new Int16Array(blocks.length).fill(-1);
+    for (let r = 0; r < fr; r++) {
+      for (let c = 0; c < fc; c++) {
+        const f = r * fc + c;
+        const [r2, c2] = def.map(r, c, fr, fc);
+        const f2 = r2 * fc + c2;
+        const b1 = blockAt[f], b2 = blockAt[f2];
+        if ((b1 >= 0) !== (b2 >= 0)) return false;
+        if (b1 >= 0) {
+          if (blocks[b1].n !== blocks[b2].n) return false;
+          if (mapped[b1] < 0) mapped[b1] = b2;
+          else if (mapped[b1] !== b2) return false;
+        }
+      }
+    }
+    return true;
+  },
   docSection: {
     id: 'puzzle-blockslither',
     title: 'Block Slitherlink',

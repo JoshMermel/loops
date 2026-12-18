@@ -4522,6 +4522,38 @@
       "blurb": "500 full-tiled Jigsaw Block Slitherlink puzzles across Beginner through Expert (tiled into polyominoes with clean unnumbered tiles and occasional merged 0s), plus 10 oversized 12×12 bonus finales."
     },
     {
+      "id": "blockslither-center-9x9",
+      "name": "Monolith Slitherlink (4×4)",
+      "label": "🏛️ Monolith 4×4 (9×9)",
+      "file": "data/blockslither-center-9x9.csv",
+      "count": 24,
+      "tiers": {
+        "Beginner": 4,
+        "Medium": 8,
+        "Hard": 8,
+        "Expert": 4
+      },
+      "group": "Labs",
+      "sub": "Block Slitherlink",
+      "blurb": "24 tasting puzzles on an 8×8 square grid (9×9 dots) anchored by a single giant numbered 4×4 monolith dead-center, across Beginner through Expert."
+    },
+    {
+      "id": "blockslither-pentomino",
+      "name": "Pentomino Slitherlink (6×10 & 5×12)",
+      "label": "🔷 Pentominoes (6×10 & 5×12)",
+      "file": "data/blockslither-pentomino.csv",
+      "count": 24,
+      "tiers": {
+        "Beginner": 4,
+        "Medium": 8,
+        "Hard": 8,
+        "Expert": 4
+      },
+      "group": "Labs",
+      "sub": "Block Slitherlink",
+      "blurb": "24 tasting puzzles tiled by all 12 free pentominoes (one of each) on 6×10 and 5×12 square rectangles, across Beginner through Expert."
+    },
+    {
       "id": "armory",
       "name": "Armory (How-to-solve examples)",
       "label": "Armory",

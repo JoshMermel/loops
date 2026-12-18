@@ -10,30 +10,6 @@ import { getDualEdges } from './dual.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 
 export const FACE_BLANK = 0, FACE_IN = 1, FACE_OUT = 2;
-export const CELL_BLANK = 0, CELL_OFF = 1, CELL_LOOP = 2;
-
-/** Left-tap on an open note dot cycles: blank (0) -> On-loop (2) -> Off-loop (1) -> blank (0). */
-export function cycleCellNote(cur) {
-  return cur === CELL_BLANK ? CELL_LOOP : cur === CELL_LOOP ? CELL_OFF : CELL_BLANK;
-}
-
-/** Right-click on an open note dot toggles Off-loop directly: blank/On-loop -> Off-loop (1), Off-loop -> blank (0). */
-export function toggleCellOff(cur) {
-  return cur === CELL_OFF ? CELL_BLANK : CELL_OFF;
-}
-
-/** Clear contradictory Off-loop cell notes on any dot that now has a drawn loop segment touching it. */
-export function reconcileCellNotes(P, cur) {
-  if (!cur.cells || cur.cells.length !== P.N) return;
-  const { N, ed } = P;
-  for (let i = 0; i < N; i++) {
-    if (cur.cells[i] !== CELL_OFF) continue;
-    for (let d = 0; d < 4; d++) {
-      const x = ed[i * 4 + d];
-      if (x >= 0 && cur.edges[x] === 1) { cur.cells[i] = CELL_BLANK; break; }
-    }
-  }
-}
 
 /** Left-tap on a grid segment cycles: empty (0) -> line (1) -> X (2) -> empty (0). */
 export function cycleEdgeMark(cur) {
@@ -143,17 +119,6 @@ export function autoXForced(P, m, { useShade = false, outShade = null } = {}) {
     }
   }
 
-  // Rule 1b: player-marked Off-loop cell note -> X out all incident edges (when no segment touches the dot)
-  if (m.cells && m.cells.length === N) {
-    for (let i = 0; i < N; i++) {
-      if (m.cells[i] !== CELL_OFF || deg[i] > 0) continue;
-      for (let d = 0; d < 4; d++) {
-        const x = ed[i * 4 + d];
-        if (x >= 0 && w[x] !== 1) add(x);
-      }
-    }
-  }
-
   // Effective white & black circles (includes labeled gray circles when present)
   let effWhites = whites, effBlacks = blacks;
   if (P.grays && P.grays.length && m.grays) {
@@ -216,9 +181,6 @@ export function autoXForced(P, m, { useShade = false, outShade = null } = {}) {
 
   const reqCell = new Uint8Array(N);
   for (let i = 0; i < N; i++) if (clue[i] !== NONE) reqCell[i] = 1;
-  if (m.cells && m.cells.length === N) {
-    for (let i = 0; i < N; i++) if (m.cells[i] === CELL_LOOP) reqCell[i] = 1;
-  }
   for (let vi = 0; vi < activeVars.length; vi++) {
     const v = activeVars[vi];
     if (v.requiredCells) for (const ci of v.requiredCells(P)) reqCell[ci] = 1;

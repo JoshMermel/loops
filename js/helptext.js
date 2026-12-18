@@ -1,6 +1,6 @@
 // Pure UI text & visibility helpers for the Help modal and Hint legend (no DOM).
 // Driven by the central variant registry in `js/variants/index.js`.
-import { VARIANTS, activeVariants, supportsCellNotes } from './variants/index.js';
+import { VARIANTS, activeVariants } from './variants/index.js';
 import { hasPlainVoids as hasPlainVoidsOf } from './constants.js';
 
 function joinClauses(clauses) {
@@ -117,7 +117,6 @@ export function buildHelpModel(P) {
 
   const controls = {
     'help-ctrl-gray': hasGray || Boolean(P && P.hasGrayShingoki),
-    'help-ctrl-cellnotes': supportsCellNotes(P),
     'help-ctrl-voids': hasPlainVoids,
   };
 

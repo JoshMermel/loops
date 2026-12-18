@@ -60,7 +60,6 @@
  * @property {(P: CompiledPuzzle, i: number) => boolean} [suppressFocusRing] - Optional `clues.js` focus-ring suppression.
  * @property {(P: CompiledPuzzle, info: Object) => ?string} [hintClueLabel] - Optional `helptext.js` hint label override.
  * @property {(P: CompiledPuzzle, info: Object) => boolean} [hasHintClue] - Optional `helptext.js` hint-clue detector.
- * @property {boolean} [supportsCellNotes] - True if open dots accept player On-loop / Off-loop pencil notes.
  */
 import { corralVariant } from './corral.js';
 import { castlewallVariant } from './castlewall.js';
@@ -127,16 +126,6 @@ export function variantById(id) {
   return null;
 }
 
-/** True if any active variant on puzzle `P` enables On-loop / Off-loop open-dot pencil notes. */
-export function supportsCellNotes(P) {
-  if (!P) return false;
-  for (let i = 0; i < VARIANTS_CANONICAL.length; i++) {
-    const v = VARIANTS_CANONICAL[i];
-    if (v.supportsCellNotes && v.active(P)) return true;
-  }
-  return false;
-}
-
 /** True if intersection `i` carries a circle or any active variant's vertex/tile clue. */
 export function hasAnyVertexClue(P, i) {
   if (!P || i < 0 || i >= P.N) return false;
@@ -146,11 +135,4 @@ export function hasAnyVertexClue(P, i) {
     if (v.hasVertexClueAt && v.active(P) && v.hasVertexClueAt(P, i)) return true;
   }
   return false;
-}
-
-/** True if intersection `i` is an open (non-void, non-clue) dot accepting player On-loop / Off-loop notes. */
-export function isOpenNoteCell(P, i) {
-  if (!P || i < 0 || i >= P.N || !supportsCellNotes(P)) return false;
-  if ((P.hasVoids && P.isVoid[i]) || hasAnyVertexClue(P, i)) return false;
-  return true;
 }
