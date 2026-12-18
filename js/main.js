@@ -163,7 +163,10 @@ function commitAutoGrace({ force = false } = {}) {
 }
 
 const flushAuto = (exceptKey = null) => autoGrace.flush(exceptKey);
-const faceGraceKey = (P, f) => (P.hasVoids && P.faceHoleId && P.faceHoleId[f] >= 0 ? `fh:${P.faceHoleId[f]}` : `f:${f}`);
+const faceGraceKey = (P, f) => (
+  P.hasVoids && P.faceHoleId && P.faceHoleId[f] >= 0 ? `fh:${P.faceHoleId[f]}`
+    : P.faceRep ? `f:${P.faceRep[f]}` : `f:${f}`
+);
 const isAutoX = (m, x) => m.edges[x] === 2 && (
   !!m.autoE[x]
   || Boolean(settings.autoX && board.info && board.info.impliedX && board.info.impliedX[x])

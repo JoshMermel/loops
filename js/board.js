@@ -21,7 +21,8 @@ import { regionBordersPath } from './variants/_regions.js';
 import { makeColorKeeper, assignPathColors } from './pathcolors.js';
 import { makeGrace } from './grace.js';
 import { otherEnd, loopOrder } from './lineends.js';
-import { CELL_SIZE, PAD, LABEL, getShapePaths, hitTestCoords } from './board_geom.js';
+import { CELL_SIZE, PAD, LABEL, getShapePaths, hitTestCoords, tilesOutlinePath } from './board_geom.js';
+import { faceGroupOf } from './marks.js';
 import { advanceDrag, advanceFaceDrag } from './drag.js';
 
 export { CELL_SIZE, LABEL, tilesOutlinePath, interiorPlainVoids, hitTestCoords } from './board_geom.js';
@@ -820,8 +821,15 @@ export class Board {
           const shape = getShapePaths(P);
           this._faceHoverG.replaceChildren(svgEl('path', { class: 'face-hover', 'fill-rule': 'evenodd', d: shape.holeInsetPaths[hid] }));
         } else {
-          const r = (this.hoverFace / fc) | 0, c = this.hoverFace % fc;
-          this._faceHoverG.replaceChildren(svgEl('rect', { class: 'face-hover', x: vx(c) + 3, y: vy(r) + 3, width: S - 6, height: S - 6, rx: 4 }));
+          const grp = faceGroupOf(P, this.hoverFace);
+          if (grp.length > 1) {
+            const grpSet = new Set(grp);
+            const d = tilesOutlinePath(fr, fc, (r, c) => grpSet.has(r * fc + c), PAD, PAD, S, S, 3);
+            this._faceHoverG.replaceChildren(svgEl('path', { class: 'face-hover', 'fill-rule': 'evenodd', d }));
+          } else {
+            const r = (this.hoverFace / fc) | 0, c = this.hoverFace % fc;
+            this._faceHoverG.replaceChildren(svgEl('rect', { class: 'face-hover', x: vx(c) + 3, y: vy(r) + 3, width: S - 6, height: S - 6, rx: 4 }));
+          }
         }
       } else {
         this._faceHoverG.replaceChildren();

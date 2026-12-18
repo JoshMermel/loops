@@ -223,15 +223,23 @@ export function hitTestCoords(P, gx, gy, { touch = false } = {}) {
   if (bestEdge >= 0) return { kind: 'edge', edge: bestEdge, cell: cellIsVoid ? P.edgeA[bestEdge] : cell };
 
   const fCols = P.cols - 1;
-  // Inside a dual square: either a normal square center or anywhere in an interior cutout hole (one big click target)
+  const cellIsDeadVert = Boolean(
+    (P.hasBlockSlither && P.bsVertDeg && P.bsVertDeg[cell] === 0)
+    || (P.hasMejilink && P.mejiVertDeg && P.mejiVertDeg[cell] === 0),
+  );
+  // Inside a dual square: either a normal square center or anywhere in an interior cutout hole / multi-cell merged tile
   if (fr >= 0 && fr + 1 < P.rows && fc >= 0 && fc + 1 < P.cols) {
     const rawF = fr * fCols + fc;
     if (!P.hasVoids || !P.faceExterior[rawF]) {
       const isHole = P.hasVoids && P.faceHoleId[rawF] >= 0;
-      if (isHole) {
+      const isMergedTile = Boolean(
+        (P.hasBlockSlither && P.bsTileAt && P.bsTileAt[rawF] >= 0 && P.bsAllTiles[P.bsTileAt[rawF]].area > 1)
+        || (P.hasMejilink && P.mejiAllTiles && P.mejiAllTiles[P.mejiTileAt[rawF]].area > 1),
+      );
+      if (isHole || isMergedTile) {
         // Keep a small active-vertex pivot around rim intersections so drags & gray-circle taps still work on the rim
-        if (cellIsVoid || Math.hypot(gx - nc * S, gy - nr * S) >= edgeTol * S) {
-          return { kind: 'face', face: P.faceRep[rawF], cell: -1, edge: -1 };
+        if (cellIsVoid || cellIsDeadVert || Math.hypot(gx - nc * S, gy - nr * S) >= edgeTol * S) {
+          return { kind: 'face', face: P.faceRep ? P.faceRep[rawF] : rawF, cell: -1, edge: -1 };
         }
       } else {
         const fx = gx / S - fc, fy = gy / S - fr;

@@ -330,7 +330,7 @@ export function applyAutoX(P, m, on, opts = undefined) {
 /** Number of dual faces for puzzle P: (rows - 1) * (cols - 1). */
 export const numFacesOf = (P) => Math.max(0, (P.rows - 1) * (P.cols - 1));
 
-/** All dual face indices belonging to the same interactive unit as `f` (whole interior hole, single face, or [] for exterior cutout). */
+/** All dual face indices belonging to the same interactive unit as `f` (whole interior hole, merged tile, single face, or [] for exterior cutout). */
 export function faceGroupOf(P, f) {
   const F = numFacesOf(P);
   if (f < 0 || f >= F) return [];
@@ -340,7 +340,7 @@ export function faceGroupOf(P, f) {
     if (hid >= 0) return P.holeList[hid];
   }
   if (P.hasMejilink) return P.mejiAllTiles[P.mejiTileAt[f]].faces;
-  if (P.hasBlockSlither && P.bsBlockAt[f] >= 0) return P.bsBlocks[P.bsBlockAt[f]].faces;
+  if (P.hasBlockSlither && P.bsTileAt && P.bsTileAt[f] >= 0) return P.bsAllTiles[P.bsTileAt[f]].faces;
   return [f];
 }
 
@@ -376,8 +376,6 @@ export function autoShadeCompute(P, m) {
   if (F === 0) return { color: new Uint8Array(0) };
 
   const faceExt = P.hasVoids ? P.faceExterior : null;
-  const faceHoleId = P.hasVoids ? P.faceHoleId : null;
-  const holeList = P.hasVoids ? P.holeList : null;
 
   const faceAt = (r, c) => {
     if (r < 0 || c < 0 || r >= fr || c >= fc) return -1;
@@ -393,19 +391,8 @@ export function autoShadeCompute(P, m) {
   };
   const mark = (f, col) => {
     if (f < 0 || (col !== FACE_IN && col !== FACE_OUT)) return;
-    if (faceExt && faceExt[f]) return;
-    if (faceHoleId && faceHoleId[f] >= 0) {
-      const grp = holeList[faceHoleId[f]];
-      for (let i = 0; i < grp.length; i++) markOne(grp[i], col);
-    } else if (P.hasMejilink) {
-      const grp = P.mejiAllTiles[P.mejiTileAt[f]].faces;
-      for (let i = 0; i < grp.length; i++) markOne(grp[i], col);
-    } else if (P.hasBlockSlither && P.bsBlockAt[f] >= 0) {
-      const grp = P.bsBlocks[P.bsBlockAt[f]].faces;
-      for (let i = 0; i < grp.length; i++) markOne(grp[i], col);
-    } else {
-      markOne(f, col);
-    }
+    const grp = faceGroupOf(P, f);
+    for (let i = 0; i < grp.length; i++) markOne(grp[i], col);
   };
 
   // Seed 1: manual face marks (never auto-placed ones)
@@ -594,8 +581,6 @@ export function facesFromSolvedLoop(P, edges) {
   const out = new Uint8Array(F);
   if (F === 0) return out;
   const faceExt = P.hasVoids ? P.faceExterior : null;
-  const faceHoleId = P.hasVoids ? P.faceHoleId : null;
-  const holeList = P.hasVoids ? P.holeList : null;
   const faceAt = (r, c) => {
     if (r < 0 || c < 0 || r >= fr || c >= fc) return -1;
     const f = r * fc + c;
@@ -604,27 +589,10 @@ export function facesFromSolvedLoop(P, edges) {
   const q = [];
   const seed = (f, col) => {
     if (f < 0 || out[f]) return;
-    if (faceHoleId && faceHoleId[f] >= 0) {
-      const grp = holeList[faceHoleId[f]];
-      for (let i = 0; i < grp.length; i++) {
-        const g = grp[i];
-        if (!out[g]) { out[g] = col; q.push(g); }
-      }
-    } else if (P.hasMejilink) {
-      const grp = P.mejiAllTiles[P.mejiTileAt[f]].faces;
-      for (let i = 0; i < grp.length; i++) {
-        const g = grp[i];
-        if (!out[g]) { out[g] = col; q.push(g); }
-      }
-    } else if (P.hasBlockSlither && P.bsBlockAt[f] >= 0) {
-      const grp = P.bsBlocks[P.bsBlockAt[f]].faces;
-      for (let i = 0; i < grp.length; i++) {
-        const g = grp[i];
-        if (!out[g]) { out[g] = col; q.push(g); }
-      }
-    } else {
-      out[f] = col;
-      q.push(f);
+    const grp = faceGroupOf(P, f);
+    for (let i = 0; i < grp.length; i++) {
+      const g = grp[i];
+      if (!out[g]) { out[g] = col; q.push(g); }
     }
   };
   const dual = getDualEdges(P);

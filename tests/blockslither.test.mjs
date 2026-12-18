@@ -8,7 +8,8 @@ import { rate, nextStep } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
 import { computeHint } from '../js/hintstep.js';
 import { blockSlitherStates } from '../js/variants/blockslither.js';
-import { autoXForced, applyAutoShade, facesFromSolvedLoop } from '../js/marks.js';
+import { autoXForced, applyAutoShade, facesFromSolvedLoop, faceGroupOf, setFaceGroup } from '../js/marks.js';
+import { hitTestCoords, CELL_SIZE } from '../js/board_geom.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
 import { boardSvg } from '../js/print.js';
 import { makeRng, generatePuzzle } from '../js/generator.js';
@@ -386,4 +387,37 @@ test('Block Slitherlink preservesSymmetry checks clue values, and Monolith 4x4 &
   stT.e[Ptight.ed[(1 * 5 + 1) * 4 + 1]] = E_ON;  // B2-C2 ON
   const stepT = nextStep(Ptight, stT, { mode: 'rate' });
   assert.notEqual(stepT?.rule, 'blockTightVertex', 'off-perimeter multi-hop chain must not fire blockTightVertex');
+
+  // Unnumbered merged blocks (e.g. blank pentominoes) must shade, hit-test, and Auto-Shade as whole units
+  const blankPent = compile({
+    name: 'blank-pent-shade',
+    rows: 6,
+    cols: 6,
+    clues: [],
+    blocks: [
+      { cells: [[2, 2], [3, 1], [3, 2], [3, 3], [4, 2]], n: -1 }, // unnumbered X pentomino touching bottom border
+      { cells: [[0, 0], [0, 1]], n: 3 },
+    ],
+  });
+  const xFaces = [2 * 5 + 2, 3 * 5 + 1, 3 * 5 + 2, 3 * 5 + 3, 4 * 5 + 2];
+  for (const f of xFaces) {
+    assert.deepEqual(faceGroupOf(blankPent, f), xFaces, `faceGroupOf(${f}) must return all 5 faces of blank X pentomino`);
+  }
+  // Clicking any square (or an internal removed seam) of the blank X pentomino hits its canonical repFace
+  const hitBottom = hitTestCoords(blankPent, 2.5 * CELL_SIZE, 4.5 * CELL_SIZE);
+  assert.equal(hitBottom.kind, 'face');
+  assert.equal(hitBottom.face, xFaces[0]);
+  const hitSeam = hitTestCoords(blankPent, 2.5 * CELL_SIZE, 4.0 * CELL_SIZE);
+  assert.equal(hitSeam.kind, 'face');
+  assert.equal(hitSeam.face, xFaces[0]);
+  // Manual setFaceGroup on any square shades all 5 squares
+  const mManual = { edges: new Uint8Array(blankPent.numEdges), faces: new Uint8Array(25), autoF: new Uint8Array(25) };
+  setFaceGroup(blankPent, mManual, xFaces[4], 1, 0);
+  for (const f of xFaces) assert.equal(mManual.faces[f], 1, 'setFaceGroup must shade every square of blank pentomino');
+  // Drawing bottom border edge of (4,2) + Auto-Shade must flood all 5 squares of the blank X pentomino Inside
+  const mAuto = { edges: new Uint8Array(blankPent.numEdges), faces: new Uint8Array(25), autoF: new Uint8Array(25) };
+  const botEdge = blankPent.ed[(5 * 6 + 2) * 4 + 1]; // bottom border edge of (4,2)
+  mAuto.edges[botEdge] = 1;
+  applyAutoShade(blankPent, mAuto, true);
+  for (const f of xFaces) assert.equal(mAuto.faces[f], 1, 'Auto-Shade must shade every square of blank pentomino');
 });

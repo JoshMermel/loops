@@ -136,7 +136,9 @@ export function compileBlockSlither(P, raw) {
     P.hasBlockSlither = false;
     P.bsBlocks = [];
     P.bsBlanks = [];
+    P.bsAllTiles = [];
     P.bsBlockAt = null;
+    P.bsTileAt = null;
     P.bsVertDeg = null;
     P.bsImpossible = false;
     P._ebsOff = null;
@@ -439,13 +441,22 @@ export function compileBlockSlither(P, raw) {
     }
   }
 
+  const bsAllTiles = [...blocks, ...blanks];
+  const bsTileAt = new Int16Array(F).fill(-1);
+  for (let i = 0; i < bsAllTiles.length; i++) {
+    const fs = bsAllTiles[i].faces;
+    for (let k = 0; k < fs.length; k++) bsTileAt[fs[k]] = i;
+  }
+
   P.hasBlockSlither = true;
   P.blocks = canonicalRaw;
   P.bsBlocks = blocks;
   P.bsBlanks = blanks;
+  P.bsAllTiles = bsAllTiles;
   P.bsChains = chains;
   P.bsChainOfEdge = chainOfEdge;
   P.bsBlockAt = blockAt;
+  P.bsTileAt = bsTileAt;
   P.bsEdgeBlockA = edgeBlockA;
   P.bsEdgeBlockB = edgeBlockB;
   P.bsEdgeFaceA = edgeFaceA;
