@@ -94,7 +94,7 @@ const isHybridCand = (p) => {
 const familyQuota = {
   slither: 200, midloop: 150, castle: 180, castleHard: 120, corral: 180, corralHard: 120,
   geradeweg: 150, shingoki: 150, shingokiGray: 60, balance: 150,
-  inout: 60, myopia: 150, myopiaHard: 120,
+  inout: 60, myopia: 150, myopiaHard: 120, mejilink: 120,
   full: 120, voids: 80, gray: 120,
   hybridSlitherMasyu: 60, hybridSlitherFull: 60, hybridFullMasyu: 60, hybridMidloop: 60,
   hybridCastle: 60, hybridCorral: 60, hybridCorralSlither: 100, hybridMyopia: 60,
@@ -130,6 +130,7 @@ for (const p of candidates) {
   else if (p.castle && p.castle.length && familyQuota.castle > 0 && addCand(p)) familyQuota.castle--;
   else if (p.corral && p.corral.length && familyQuota.corral > 0 && addCand(p)) familyQuota.corral--;
   else if (p.myopia && p.myopia.length && familyQuota.myopia > 0 && addCand(p)) familyQuota.myopia--;
+  else if (p.meji && p.meji.length && familyQuota.mejilink > 0 && addCand(p)) familyQuota.mejilink--;
   else if (p.inout && p.inout.length && familyQuota.inout > 0 && addCand(p)) familyQuota.inout--;
   else if (p.fullBoard && familyQuota.full > 0 && addCand(p)) familyQuota.full--;
   else if (p.voids && p.voids.length && familyQuota.voids > 0 && addCand(p)) familyQuota.voids--;

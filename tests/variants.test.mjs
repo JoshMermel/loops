@@ -289,6 +289,7 @@ test('wiring conformance: every VARIANTS_CANONICAL entry maps to a generator sty
     balance: 'balance',
     regionVisits: 'entry-exit',
     detour: 'detour',
+    mejilink: 'mejilink',
   };
 
   // Minimal puzzle per variant where only that variant's propagator forces an edge from an empty state.
@@ -311,6 +312,10 @@ test('wiring conformance: every VARIANTS_CANONICAL entry maps to a generator sty
       name: 'w_dt', rows: 4, cols: 4, clues: [], fullBoard: true,
       regions: [0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
       detour: [{ r: 0, c: 0, n: 1 }],
+    },
+    mejilink: {
+      name: 'w_mj', rows: 3, cols: 3, clues: [],
+      meji: [0, 0, 1, 1],
     },
   };
 

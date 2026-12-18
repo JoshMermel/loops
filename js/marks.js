@@ -377,6 +377,7 @@ export function faceGroupOf(P, f) {
     const hid = P.faceHoleId ? P.faceHoleId[f] : -1;
     if (hid >= 0) return P.holeList[hid];
   }
+  if (P.hasMejilink) return P.mejiAllTiles[P.mejiTileAt[f]].faces;
   return [f];
 }
 
@@ -432,6 +433,9 @@ export function autoShadeCompute(P, m) {
     if (faceExt && faceExt[f]) return;
     if (faceHoleId && faceHoleId[f] >= 0) {
       const grp = holeList[faceHoleId[f]];
+      for (let i = 0; i < grp.length; i++) markOne(grp[i], col);
+    } else if (P.hasMejilink) {
+      const grp = P.mejiAllTiles[P.mejiTileAt[f]].faces;
       for (let i = 0; i < grp.length; i++) markOne(grp[i], col);
     } else {
       markOne(f, col);
@@ -636,6 +640,12 @@ export function facesFromSolvedLoop(P, edges) {
     if (f < 0 || out[f]) return;
     if (faceHoleId && faceHoleId[f] >= 0) {
       const grp = holeList[faceHoleId[f]];
+      for (let i = 0; i < grp.length; i++) {
+        const g = grp[i];
+        if (!out[g]) { out[g] = col; q.push(g); }
+      }
+    } else if (P.hasMejilink) {
+      const grp = P.mejiAllTiles[P.mejiTileAt[f]].faces;
       for (let i = 0; i < grp.length; i++) {
         const g = grp[i];
         if (!out[g]) { out[g] = col; q.push(g); }

@@ -727,6 +727,10 @@
         "Myopia": {
           "icon": "↔️",
           "blurb": "Arrows inside squares point toward the closest orthogonal loop segment(s)."
+        },
+        "Mejilink": {
+          "icon": "🧱",
+          "blurb": "Created by Nikoli — trace only the dotted tile borders so every plain tile has as many unused borders as its area in squares."
         }
       }
     }
@@ -4426,12 +4430,55 @@
       }
     },
     {
+      "id": "mejilink-intro",
+      "name": "Mejilink intro",
+      "label": "🌱 Intro (6×6–7×7)",
+      "file": "data/mejilink-intro.csv",
+      "count": 100,
+      "tiers": {
+        "Beginner": 100
+      },
+      "group": "Labs",
+      "sub": "Mejilink",
+      "blurb": "Small 6×6 and 7×7 Beginner classic Mejilink warm-ups (every tile enforces unused borders = area), easiest first."
+    },
+    {
+      "id": "mejilink-pure-8x8",
+      "name": "Mejilink Pure (8×8)",
+      "label": "🧱 Pure (8×8)",
+      "file": "data/mejilink-pure-8x8.csv",
+      "count": 24,
+      "tiers": {
+        "Beginner": 12,
+        "Medium": 12
+      },
+      "group": "Labs",
+      "sub": "Mejilink",
+      "blurb": "24 classic Nikoli Mejilink puzzles (12 Beginner, 12 Medium) where every tile enforces unused borders = area."
+    },
+    {
+      "id": "mejilink-8x8",
+      "name": "Mejilink (8×8)",
+      "label": "🧱 Neutral tiles (8×8)",
+      "file": "data/mejilink-8x8.csv",
+      "count": 24,
+      "tiers": {
+        "Beginner": 4,
+        "Medium": 8,
+        "Hard": 8,
+        "Expert": 4
+      },
+      "group": "Labs",
+      "sub": "Mejilink",
+      "blurb": "24 Mejilink puzzles across all four difficulties (Beginner through Expert) with hatched neutral tiles that have no border count."
+    },
+    {
       "id": "armory",
       "name": "Armory (How-to-solve examples)",
       "label": "Armory",
       "group": "Hidden",
       "file": "data/armory.csv",
-      "count": 123,
+      "count": 130,
       "hidden": true
     }
   ]

@@ -48,7 +48,7 @@ function normalizeBadges(text, nudge, rawAnns) {
 function makeAnnotator(P) {
   const items = [];
   const byKey = new Map();
-  const canonFace = (f) => (P.hasVoids && P.faceRep && f >= 0 && f < P.faceRep.length ? P.faceRep[f] : f);
+  const canonFace = (f) => (P.faceRep && f >= 0 && f < P.faceRep.length ? P.faceRep[f] : f);
   const alloc = (kind, id, tone = 'ref') => {
     const key = `${kind}:${id}:${tone}`;
     let n = byKey.get(key);
@@ -989,7 +989,7 @@ export function explainStep(P, step, st = null) {
                 : 'Look at the highlighted edge and circles — use circle Inside/Outside shading to compare the squares on either side.')
             : 'Look at the highlighted edge — use relative Inside/Outside shading to compare the squares on either side.';
       const flatReal = (info.chains || []).flat().filter((s) => s.reason.kind !== 'knownFace');
-      const fClueOf = (f) => (P.hasVoids && P.faceRep ? P.faceRep[f] : f);
+      const fClueOf = (f) => (P.faceRep ? P.faceRep[f] : f);
       const directOppStep = !isFaceMove && flatReal.length === 1
         && flatReal[0].reason.kind === 'slitherPair'
         && flatReal[0].reason.fromXor === 1

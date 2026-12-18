@@ -278,7 +278,7 @@ export function advanceFaceDrag(P, g, gx, gy, onFace) {
       const fy = y / S - fr;
       if (fx < FACE_DRAG_INSET || fx > 1 - FACE_DRAG_INSET || fy < FACE_DRAG_INSET || fy > 1 - FACE_DRAG_INSET) continue;
     }
-    const f = P.hasVoids ? P.faceRep[rawF] : rawF;
+    const f = P.faceRep ? P.faceRep[rawF] : rawF;
     if (f >= 0 && !g.paintedFaces.has(f)) {
       g.paintedFaces.add(f);
       g.dragged = true;

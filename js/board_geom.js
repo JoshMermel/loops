@@ -236,7 +236,7 @@ export function hitTestCoords(P, gx, gy, { touch = false } = {}) {
       } else {
         const fx = gx / S - fc, fy = gy / S - fr;
         if (fx >= edgeTol && fx <= 1 - edgeTol && fy >= edgeTol && fy <= 1 - edgeTol) {
-          return { kind: 'face', face: rawF, cell, edge: -1 };
+          return { kind: 'face', face: P.faceRep ? P.faceRep[rawF] : rawF, cell, edge: -1 };
         }
       }
     }

@@ -7,10 +7,8 @@ import { E_UNKNOWN, E_ON } from './constants.js';
 export function canonFaceOf(P, f) {
   const F = (P.rows - 1) * (P.cols - 1);
   if (f < 0 || f >= F) return F;
-  if (P.hasVoids) {
-    if (P.faceExterior && P.faceExterior[f]) return F;
-    if (P.faceRep) return P.faceRep[f];
-  }
+  if (P.hasVoids && P.faceExterior && P.faceExterior[f]) return F;
+  if (P.faceRep) return P.faceRep[f];
   return f;
 }
 
@@ -24,10 +22,12 @@ export function getDualEdges(P) {
   const { rows, cols, numEdges, edgeA } = P;
   const fr = Math.max(0, rows - 1), fc = Math.max(0, cols - 1), F = fr * fc, EXT = F;
   const faceExt = P.hasVoids ? P.faceExterior : null;
-  const faceRep = P.hasVoids ? P.faceRep : null;
+  const faceRep = P.faceRep || null;
   const canon = faceExt
     ? (f) => (f < 0 || f >= F ? EXT : (faceExt[f] ? EXT : faceRep[f]))
-    : (f) => (f < 0 || f >= F ? EXT : f);
+    : faceRep
+      ? (f) => (f < 0 || f >= F ? EXT : faceRep[f])
+      : (f) => (f < 0 || f >= F ? EXT : f);
 
   let count = 0;
   for (let x = 0; x < numEdges; x++) if (edgeA[x] >= 0) count++;

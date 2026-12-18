@@ -495,7 +495,7 @@ export function syncAutoFace(P, st, opts = null) {
   if (fp.conflict || fp.F === 0) return;
   const { F, EXT, compress, diff } = fp;
   const faceExt = P.hasVoids ? P.faceExterior : null;
-  const faceRep = P.hasVoids ? P.faceRep : null;
+  const faceRep = P.faceRep || null;
   for (let f = 0; f < F; f++) {
     if (st.face[f] !== 0 || (faceExt && faceExt[f])) continue;
     const cf = faceRep ? faceRep[f] : f;
@@ -1310,7 +1310,7 @@ function findShadeConnectCore(P, st, opts, advanced) {
   const numEdges = P.numEdges;
   const dual = getDualEdges(P);
   const faceExt = P.hasVoids ? P.faceExterior : null;
-  const faceRep = P.hasVoids ? P.faceRep : null;
+  const faceRep = P.faceRep || null;
   const faceHoleId = P.hasVoids ? P.faceHoleId : null;
   const holeList = P.hasVoids ? P.holeList : null;
 
