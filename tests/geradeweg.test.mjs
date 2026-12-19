@@ -10,7 +10,7 @@ import { explainStep } from '../js/explain.js';
 import {
   geradeStates, findGeradeOneWall, findGeradeDiffAdj, findGeradeTurnExtend,
   findGeradeStraightSpan, findGeradeNoRoom, findGeradeMustStraight,
-  findGeradeMustTurn, findGeradeSharedExit, findGeradePlacements,
+  findGeradeMustTurn, findGeradeSharedExit, findGeradePlacements, findGeradePair,
 } from '../js/variants/geradeweg.js';
 import { autoXForced } from '../js/marks.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
@@ -242,6 +242,16 @@ test('Geradeweg live error highlights (zero false positives), Auto-X, and human 
   assert.ok(hSe.length >= 1, 'Geradeweg 2 at (0,1) on 4x4 shares right exit across straight & turn layouts');
   const expSe = explainStep(PSe, { rule: 'geradeSharedExit', sets: hSe[0].sets, info: hSe[0].info });
   assert.ok(expSe && expSe.nudge && expSe.text.includes('right'));
+
+  // geradePair: GW 2 at (0,2) and GW 2 at (1,3) interact on 5x5
+  const PPair = compile({
+    name: 'gw-pair', rows: 5, cols: 5, clues: [],
+    geradeweg: [{ r: 0, c: 2, n: 2 }, { r: 1, c: 3, n: 2 }],
+  });
+  const hPair = findGeradePair(PPair, initialState(PPair));
+  assert.ok(hPair.length >= 1, 'geradePair should find forced exit between GW 2 at (0,2) and GW 2 at (1,3)');
+  const expPair = explainStep(PPair, { rule: 'geradePair', sets: hPair[0].sets, info: hPair[0].info });
+  assert.ok(expPair && expPair.nudge && expPair.text && expPair.roles.clue.length && expPair.roles.problem.length);
 });
 
 test('generatePuzzle geradeweg produces unique, sound, hint-solvable puzzles with explanations', () => {

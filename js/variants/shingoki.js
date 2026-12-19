@@ -15,7 +15,7 @@ import {
   buildVertexRays, drawnArmLen, buildTwoArmPlacement, twoArmPlacementFeasible,
   collectPlacementWatchEdges, buildEdgeWakeCSR, propagateTwoArmClue, intersectTwoArmClue,
   classifyTwoArmMoves, preferRayCaps, isArmCapped, summarizeTwoArmBounds, formatChainEdgeSets,
-  legFailureReason,
+  legFailureReason, findTwoArmPair, describeTwoArmPairForced,
 } from './_segment_rays.js';
 
 /** Effective Shingoki type ('W' | 'B' | 'G'), respecting dynamically resolved gray colors in `st.shColor`. */
@@ -937,6 +937,11 @@ export function findShingokiGrayReach(P, st, opts) { return findShingokiByKind(P
 /** Medium (weight 14): fallback when all remaining valid layouts of one Shingoki circle agree on a forced edge. */
 export function findShingokiPlacements(P, st, opts) { return findShingokiByKind(P, st, 'fallback', opts); }
 
+export function findShingokiPair(P, st, opts) {
+  if (!P.hasShingoki) return [];
+  return findTwoArmPair(P, st, P.shingoki, P._eshOff, P._eshData, { ...opts, getPlacements: placementsFor });
+}
+
 /** Easy Shingoki step helper for `js/imagine.js` lookahead chains. */
 export function findEasyShingokiStep(P, st, tryEmit) {
   for (const h of findShingokiWhiteAxis(P, st)) {
@@ -1083,6 +1088,13 @@ const SHINGOKI_RULES = [
     find: findShingokiPlacements,
     label: 'every remaining valid length-n layout for a Shingoki circle agrees on a forced edge',
   },
+  {
+    id: 'shingokiPair',
+    tier: 'Hard',
+    weight: 42,
+    find: findShingokiPair,
+    label: 'two neighboring Shingoki diamonds interact: choosing or ruling out an exit on one forces arms that leave its neighbor unable to reach sum n',
+  },
 ];
 
 // ------------------------------------------------------------ Explanations & chain prose
@@ -1139,12 +1151,17 @@ function describeShingokiChainStep(P, s, { cellName, edgeName, joinList }) {
         ? `the only remaining valid layout for ${col} Shingoki ${info.n} at ${loc} ${act}`
         : `every remaining valid layout for ${col} Shingoki ${info.n} at ${loc} ${act}`;
     }
+    case 'shingokiPair': {
+      const colA = info.clueA.t === 'W' ? 'white' : info.clueA.t === 'B' ? 'dark' : 'gray';
+      const colB = info.clueB.t === 'W' ? 'white' : info.clueB.t === 'B' ? 'dark' : 'gray';
+      return `${colA} Shingoki ${info.clueA.n} at ${loc} and neighboring ${colB} Shingoki ${info.clueB.n} at ${cellName(P, info.otherCell)} force an edge (${act})`;
+    }
     default:
       return null;
   }
 }
 
-function explainShingokiStep(P, { rule, info, targets }, { cellName, describeMarks, roles, nudgeRoles, st }) {
+function explainShingokiStep(P, { rule, info, targets }, { cellName, edgeName, describeMarks, roles, nudgeRoles, st }) {
   if (!rule.startsWith('shingoki')) return null;
   if (roles && info.cell !== undefined) {
     roles.clue.push(info.cell);
@@ -1438,6 +1455,30 @@ function explainShingokiStep(P, { rule, info, targets }, { cellName, describeMar
       return {
         nudge: `Look at the ${col} ${info.n} at ${loc} — compare all remaining valid ways to split length ${info.n}.`,
         text: `${lead}: ${describeMarks(P, targets)}.`,
+      };
+    }
+    case 'shingokiPair': {
+      if (roles && info.otherCell !== undefined) {
+        roles.problem.push(info.otherCell);
+        nudgeRoles?.focus.push(info.otherCell);
+      }
+      const clA = info.clueA, clB = info.clueB;
+      const tA = effShType(st, clA), tB = effShType(st, clB);
+      const colA = tA === 'W' ? 'white' : tA === 'B' ? 'dark' : 'gray';
+      const colB = tB === 'W' ? 'white' : tB === 'B' ? 'dark' : 'gray';
+      const locB = cellName(P, info.otherCell);
+      const hyp = info.forceVal === E_ON
+        ? `Leaving ${edgeName(P, info.edge)} blank`
+        : `Drawing ${edgeName(P, info.edge)}`;
+      const forcedA = describeTwoArmPairForced(info);
+      const breakB = tB === 'W'
+        ? `unable to form a length-${clB.n} straight run`
+        : tB === 'B'
+          ? `unable to turn with arms summing to ${clB.n}`
+          : `unable to form arms summing to ${clB.n}`;
+      return {
+        nudge: `Check how the ${colA} ${clA.n} at ${loc} and ${colB} ${clB.n} at ${locB} interact if ${loc} ${info.forceVal === E_ON ? 'avoids going' : 'goes'} ${DIR_WORD[info.dir]}.`,
+        text: `${hyp} forces the ${colA} Shingoki ${clA.n} at ${loc} ${forcedA}, leaving the ${colB} Shingoki ${clB.n} at ${locB} ${breakB}: ${describeMarks(P, targets)}.`,
       };
     }
     default:

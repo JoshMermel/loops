@@ -13,6 +13,7 @@ import {
   buildVertexRays, drawnArmLen, buildTwoArmPlacement, twoArmPlacementFeasible,
   collectPlacementWatchEdges, buildEdgeWakeCSR, propagateTwoArmClue, intersectTwoArmClue,
   classifyTwoArmMoves, preferRayCaps, isArmCapped, summarizeTwoArmBounds, formatChainEdgeSets,
+  findTwoArmPair, describeTwoArmPairForced,
 } from './_segment_rays.js';
 
 const DIR_PAIRS = [[0, 2], [1, 3], [0, 1], [1, 2], [2, 3], [3, 0]];
@@ -796,6 +797,11 @@ export function findBalanceMinSpan(P, st, opts) { return findBalanceByKind(P, st
 /** Medium (weight 14): fallback when all remaining valid layouts of one Balance Loop circle agree on a forced edge. */
 export function findBalancePlacements(P, st, opts) { return findBalanceByKind(P, st, 'fallback', opts); }
 
+export function findBalancePair(P, st, opts) {
+  if (!P.hasBalance) return [];
+  return findTwoArmPair(P, st, P.balance, P._eblOff, P._eblData, opts);
+}
+
 /** Easy Balance Loop step helper for `js/imagine.js` lookahead chains. */
 export function findEasyBalanceStep(P, st, tryEmit) {
   for (const h of findBalanceWhiteHalf(P, st)) {
@@ -908,6 +914,13 @@ const BALANCE_RULES = [
     label: 'every remaining valid arm layout for a Balance Loop circle agrees on a forced edge',
     noDoc: 'Residual fallback — named Balance Loop rules resolve all shipped corpus positions first.',
   },
+  {
+    id: 'balancePair',
+    tier: 'Hard',
+    weight: 42,
+    find: findBalancePair,
+    label: 'two neighboring Balance Loop hexagons interact: choosing or ruling out an exit on one forces arms that leave its neighbor with no valid equal/unequal arm layout',
+  },
 ];
 
 // ------------------------------------------------------------ Explanations & chain prose
@@ -957,12 +970,14 @@ function describeBalanceChainStep(P, s, { cellName, edgeName, joinList }) {
       return info.count === 1
         ? `the only remaining valid layout for ${balanceLabel(info.t, info.n)} at ${loc} ${act}`
         : `every remaining valid layout for ${balanceLabel(info.t, info.n)} at ${loc} ${act}`;
+    case 'balancePair':
+      return `${balanceLabel(info.clueA.t, info.clueA.n)} at ${loc} and neighboring ${balanceLabel(info.clueB.t, info.clueB.n)} at ${cellName(P, info.otherCell)} force an edge (${act})`;
     default:
       return null;
   }
 }
 
-function explainBalanceStep(P, { rule, info, targets }, { cellName, describeMarks, roles, nudgeRoles, st }) {
+function explainBalanceStep(P, { rule, info, targets }, { cellName, edgeName, describeMarks, roles, nudgeRoles, st }) {
   if (!rule.startsWith('balance')) return null;
   if (roles && info.cell !== undefined) {
     roles.clue.push(info.cell);
@@ -1136,6 +1151,27 @@ function explainBalanceStep(P, { rule, info, targets }, { cellName, describeMark
       return {
         nudge: `Look at the ${lbl} at ${loc} — compare all remaining valid arm layouts.`,
         text: `${lead}: ${describeMarks(P, targets)}.`,
+      };
+    }
+    case 'balancePair': {
+      if (roles && info.otherCell !== undefined) {
+        roles.problem.push(info.otherCell);
+        nudgeRoles?.focus.push(info.otherCell);
+      }
+      const clA = info.clueA, clB = info.clueB;
+      const lblA = balanceLabel(clA.t, clA.n);
+      const lblB = balanceLabel(clB.t, clB.n);
+      const locB = cellName(P, info.otherCell);
+      const hyp = info.forceVal === E_ON
+        ? `Leaving ${edgeName(P, info.edge)} blank`
+        : `Drawing ${edgeName(P, info.edge)}`;
+      const forcedA = describeTwoArmPairForced(info);
+      const breakB = clB.t === 'W'
+        ? (clB.n > 0 ? `unable to form two equal length-${clB.n / 2} arms` : 'unable to form two equal arms')
+        : (clB.n > 0 ? `unable to form unequal arms summing to ${clB.n}` : 'unable to form unequal arms');
+      return {
+        nudge: `Check how the ${lblA} at ${loc} and ${lblB} at ${locB} interact if ${loc} ${info.forceVal === E_ON ? 'avoids going' : 'goes'} ${DIR_WORD[info.dir]}.`,
+        text: `${hyp} forces the ${lblA} at ${loc} ${forcedA}, leaving the ${lblB} at ${locB} ${breakB}: ${describeMarks(P, targets)}.`,
       };
     }
     default:

@@ -14,7 +14,7 @@ import {
   findShingokiWhiteAxisFit, findShingokiGrayMustTurn, findShingokiGrayMustStraight,
   findShingokiBlackExitBlock, findShingokiGrayExitBlock,
   findShingokiOvershootCap, findShingokiBlackReach, findShingokiGrayReach,
-  findShingokiPlacements,
+  findShingokiPlacements, findShingokiPair,
 } from '../js/variants/shingoki.js';
 import { autoXForced, reconcileAutoGray } from '../js/marks.js';
 import { emptyMarks as sessionEmptyMarks, cloneMarks, sameMarks, isPristine, serializeMarks, deserializeMarks } from '../js/session.js';
@@ -278,6 +278,17 @@ test('Shingoki live error highlights (zero false positives), Auto-X, faceClue, a
 
   assert.ok(findShingokiOvershootCap(P, initialState(P)).length >= 0);
   assert.ok(findShingokiBlackReach(P, initialState(P)).length >= 0);
+
+  // shingokiPair: white 3 at (1,1) going horizontally caps (1,3)-(1,4) OFF, breaking border dark 2 at (1,4)
+  const PPair = compile({
+    name: 'sh-pair', rows: 5, cols: 5, clues: [],
+    shingoki: [{ r: 1, c: 1, t: 'W', n: 3 }, { r: 1, c: 4, t: 'B', n: 2 }],
+  });
+  const hPair = findShingokiPair(PPair, initialState(PPair));
+  assert.ok(hPair.length >= 1, 'shingokiPair should rule out horizontal exits on white 3 at (1,1)');
+  assert.ok(hPair.some((h) => h.sets[0][1] === PPair.ed[(1 * 5 + 1) * 4 + 1] && h.sets[0][2] === E_OFF));
+  const expPair = explainStep(PPair, { rule: 'shingokiPair', sets: hPair[0].sets, info: hPair[0].info });
+  assert.ok(expPair && expPair.nudge && expPair.text && expPair.roles.clue.length && expPair.roles.problem.length);
 });
 
 test('generatePuzzle shingoki produces unique, sound, hint-solvable puzzles with explanations', () => {

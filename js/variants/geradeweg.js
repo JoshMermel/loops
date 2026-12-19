@@ -13,6 +13,7 @@ import {
   buildVertexRays, drawnArmLen, buildTwoArmPlacement, twoArmPlacementFeasible,
   collectPlacementWatchEdges, buildEdgeWakeCSR, propagateTwoArmClue, intersectTwoArmClue,
   classifyTwoArmMoves, legFailureReason, legFitsFast, isArmCapped, formatChainEdgeSets,
+  findTwoArmPair, describeTwoArmPairForced,
 } from './_segment_rays.js';
 
 /** True if edge `x` is in any Geradeweg clue's local watch neighborhood (used for lookahead frontier). */
@@ -588,6 +589,11 @@ export function findGeradeSharedExit(P, st, opts) { return findGeradeByKind(P, s
 /** Medium (weight 14): fallback when all remaining valid layouts of clue `g` agree on a forced segment or X. */
 export function findGeradePlacements(P, st, opts) { return findGeradeByKind(P, st, 'fallback', opts); }
 
+export function findGeradePair(P, st, opts) {
+  if (!P.hasGeradeweg) return [];
+  return findTwoArmPair(P, st, P.geradeweg, P._egwOff, P._egwData, opts);
+}
+
 /** Easy Geradeweg step helper for `js/imagine.js` lookahead chains. */
 export function findEasyGeradeStep(P, st, tryEmit) {
   for (const h of findGeradeOneWall(P, st)) {
@@ -694,6 +700,13 @@ const GERADEWEG_RULES = [
     find: findGeradePlacements,
     label: 'every remaining valid straight or corner length-n layout for a Geradeweg clue agrees on a forced edge',
   },
+  {
+    id: 'geradePair',
+    tier: 'Hard',
+    weight: 42,
+    find: findGeradePair,
+    label: 'two neighboring Geradeweg clues interact: choosing or ruling out an exit on one forces straight segments that leave its neighbor with no valid length-n fit',
+  },
 ];
 
 // ------------------------------------------------------------ Explanations & chain prose
@@ -726,19 +739,26 @@ function describeGeradeChainStep(P, s, { cellName, edgeName, joinList }) {
       return `both straight and corner layouts for Geradeweg ${info.n} at ${loc} require leaving ${(info.dirs || []).map((d) => DIR_WORD[d]).join(' and ')} (${act})`;
     case 'geradePlacements':
       return `every remaining length-${info.n} layout for Geradeweg ${info.n} at ${loc} ${act}`;
+    case 'geradePair':
+      return `Geradeweg ${info.clueA.n} at ${loc} and neighboring Geradeweg ${info.clueB.n} at ${cellName(P, info.otherCell)} force an edge (${act})`;
     default:
       return null;
   }
 }
 
-function explainGeradeStep(P, { rule, info, targets }, { cellName, describeMarks, roles, nudgeRoles }) {
+function explainGeradeStep(P, { rule, info, targets }, { cellName, edgeName, describeMarks, roles, nudgeRoles }) {
   if (!rule.startsWith('gerade')) return null;
   if (roles && info.cell !== undefined) {
     roles.clue.push(info.cell);
     nudgeRoles?.clue.push(info.cell);
     if (info.otherCell !== undefined) {
-      roles.clue.push(info.otherCell);
-      nudgeRoles?.clue.push(info.otherCell);
+      if (rule === 'geradePair') {
+        roles.problem.push(info.otherCell);
+        nudgeRoles?.focus.push(info.otherCell);
+      } else {
+        roles.clue.push(info.otherCell);
+        nudgeRoles?.clue.push(info.otherCell);
+      }
     }
   }
   const loc = cellName(P, info.cell);
@@ -829,6 +849,21 @@ function explainGeradeStep(P, { rule, info, targets }, { cellName, describeMarks
         nudge: `Look at the Geradeweg ${info.n} at ${loc} — compare all remaining ways to place its length-${info.n} segment(s).`,
         text: `All ${info.count} remaining valid length-${info.n} layouts for the Geradeweg ${info.n} at ${loc} agree on this move: ${describeMarks(P, targets)}.`,
       };
+    case 'geradePair': {
+      const clA = info.clueA, clB = info.clueB;
+      const locB = cellName(P, info.otherCell);
+      const hyp = info.forceVal === E_ON
+        ? `Leaving ${edgeName(P, info.edge)} blank`
+        : `Drawing ${edgeName(P, info.edge)}`;
+      const forcedA = describeTwoArmPairForced(info);
+      const breakB = clB.n === 1
+        ? 'unable to turn with two length-1 arms'
+        : `unable to fit length-${clB.n} straight segments`;
+      return {
+        nudge: `Check how the Geradeweg ${clA.n} at ${loc} and Geradeweg ${clB.n} at ${locB} interact if ${loc} ${info.forceVal === E_ON ? 'avoids going' : 'goes'} ${DIR_WORD[info.dir]}.`,
+        text: `${hyp} forces the Geradeweg ${clA.n} at ${loc} ${forcedA}, leaving the Geradeweg ${clB.n} at ${locB} ${breakB}: ${describeMarks(P, targets)}.`,
+      };
+    }
     default:
       return null;
   }

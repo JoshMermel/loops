@@ -6,11 +6,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { RULES, TIERS, TIER_INFO, HUMAN_ORDER } from '../js/rating.js';
 import { VARIANTS_CANONICAL } from '../js/variants/index.js';
-import { MEDIUM_MAX, HARD_MAX } from '../js/imagine.js';
+import { LOCAL_MAX, HARD_MAX } from '../js/imagine.js';
 import { repoRoot, writeFileAtomic } from './_cli.mjs';
 
 const imagineCostLabel = (r) => (
-  r.id === 'imagineLocal' ? `cost 22–${MEDIUM_MAX} (dynamic)`
+  r.id === 'imagineLocal' ? `cost 60–${LOCAL_MAX} (dynamic)`
     : r.id === 'imagineTrace' ? `cost 70–${HARD_MAX} (dynamic)`
       : r.id === 'imagineChain' ? `cost ≥ 80 (dynamic)`
         : `cost ${r.cost}`
@@ -41,8 +41,8 @@ const hybridRules = sortByLadder(RULES.filter((r) => isHybridRule(r) && !r.free)
 
 const UNIVERSAL_TIER_BLURBS = {
   Beginner: 'direct local deductions — basic clue rules, dead ends, forced exits, and not closing the loop early',
-  Medium: 'multi-step local patterns, basic border-anchored Inside/Outside shading, and 1-step local lookahead',
-  Hard: 'clue-powered Inside/Outside shading, global loop topology (corridors, chokepoints, parity), symmetry, and short single-thread lookahead',
+  Medium: 'multi-step local patterns and basic border-anchored Inside/Outside shading (zero lookahead)',
+  Hard: 'clue-powered Inside/Outside shading, 2-clue local interactions, global loop topology (corridors, chokepoints, parity), symmetry, and short single-thread lookahead',
   Expert: 'longer multi-front or area-parity lookahead chains and trial-and-contradiction deductions',
 };
 
@@ -199,7 +199,7 @@ say(
   '',
   '### Hybrids',
   '',
-  'In **Hybrids** books, two clue families (Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Myopia, and Simple Loop in pairs) share one single closed loop, and every puzzle is verified to genuinely require both rule sets. Inside/Outside shading, Castle Wall rays, Corral sightlines, Myopia arrows, and Mid-loop constraints automatically combine across clue families, and the Hint button also knows these dedicated cross-family deductions (with `corralThroughSlither3` and `slitherBlackCorner` inspired by [KrazyDad’s Area 51](https://krazydad.com/area51/), originally designed by David Millar):',
+  'In **Hybrids** books, two clue families (Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Geradeweg, Shingoki, Balance Loop, and Simple Loop in pairs) share one single closed loop, and every puzzle is verified to genuinely require both rule sets. Inside/Outside shading, Castle Wall rays, Corral sightlines, vertex-ray lengths, and Mid-loop constraints automatically combine across clue families, and the Hint button also knows these dedicated cross-family deductions (with `corralThroughSlither3` and `slitherBlackCorner` inspired by [KrazyDad’s Area 51](https://krazydad.com/area51/), originally designed by David Millar):',
   '',
 );
 for (const r of hybridRules) emitRuleMd(r, '####');
@@ -436,7 +436,7 @@ htmlParts.push(`
       <h3 class="sub-heading" id="variant-swiss">🧀 Swiss cheese</h3>
       <p>Cutout holes cannot be entered. Every enclosed hole lies entirely <b>Inside</b> or entirely <b>Outside</b> the loop (tap anywhere in a hole to shade it). All loop techniques — especially border rules, <a href="#chokepoint"><code>chokepoint</code></a>, <a href="#faceShade"><code>faceShade</code></a>, <a href="#faceClue"><code>faceClue</code></a>, and <a href="#faceSlither"><code>faceSlither</code></a> — work naturally around and across interior holes.</p>
       <h3 class="sub-heading" id="hybrids">🔀 Hybrids</h3>
-      <p>In <b>Hybrids</b> books, two clue families (Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Myopia, and Simple Loop in pairs) share one single closed loop, and every puzzle is verified to genuinely require both rule sets. Inside/Outside shading, Castle Wall rays, Corral sightlines, Myopia arrows, and Mid-loop constraints automatically combine across clue families, and the Hint button also knows these dedicated cross-family deductions (with <code>corralThroughSlither3</code> and <code>slitherBlackCorner</code> inspired by <a href="https://krazydad.com/area51/" target="_blank" rel="noopener">KrazyDad’s Area 51</a>, originally designed by David Millar):</p>
+      <p>In <b>Hybrids</b> books, two clue families (Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Geradeweg, Shingoki, Balance Loop, and Simple Loop in pairs) share one single closed loop, and every puzzle is verified to genuinely require both rule sets. Inside/Outside shading, Castle Wall rays, Corral sightlines, vertex-ray lengths, and Mid-loop constraints automatically combine across clue families, and the Hint button also knows these dedicated cross-family deductions (with <code>corralThroughSlither3</code> and <code>slitherBlackCorner</code> inspired by <a href="https://krazydad.com/area51/" target="_blank" rel="noopener">KrazyDad’s Area 51</a>, originally designed by David Millar):</p>
       ${hybridRules.map((r) => renderRuleCardHtml(r)).join('\n')}
     </section>
   </main>

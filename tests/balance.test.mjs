@@ -10,7 +10,7 @@ import {
   balanceStates,
   findBalanceWhiteHalf, findBalanceNoRoom, findBalanceWhiteMatch,
   findBalanceBlackSpan, findBalanceNoPartner, findBalanceMustTurn,
-  findBalanceArmCap, findBalanceSharedExit, findBalanceMinSpan, findBalancePlacements,
+  findBalanceArmCap, findBalanceSharedExit, findBalanceMinSpan, findBalancePlacements, findBalancePair,
 } from '../js/variants/balance.js';
 import { autoXForced } from '../js/marks.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
@@ -223,6 +223,17 @@ test('Balance Loop live error highlights (zero false positives), Auto-X, and hum
   assert.ok(findBalanceArmCap(P, initialState(P)).length >= 0);
   assert.ok(findBalanceSharedExit(P, initialState(P)).length >= 0);
   assert.ok(findBalanceMinSpan(P, initialState(P)).length >= 0);
+
+  // balancePair: white 2 at (0,1) avoiding down forces straight H (0,0)-(0,1)-(0,2) capping (0,2)-(0,3), breaking corner white 2 at (0,3)
+  const PPair = compile({
+    name: 'bl-pair', rows: 4, cols: 4, clues: [],
+    balance: [{ r: 0, c: 1, t: 'W', n: 2 }, { r: 0, c: 3, t: 'W', n: 2 }],
+  });
+  const hPair = findBalancePair(PPair, initialState(PPair));
+  assert.ok(hPair.length >= 1, 'balancePair should force down exit on white 2 at (0,1)');
+  assert.ok(hPair.some((h) => h.sets[0][1] === PPair.ed[1 * 4 + 2] && h.sets[0][2] === E_ON));
+  const expPair = explainStep(PPair, { rule: 'balancePair', sets: hPair[0].sets, info: hPair[0].info });
+  assert.ok(expPair && expPair.nudge && expPair.text && expPair.roles.clue.length && expPair.roles.problem.length);
 });
 
 test('generatePuzzle balance produces unique, sound, hint-solvable puzzles with explanations', () => {
