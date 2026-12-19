@@ -9,6 +9,7 @@ import { explainStep } from '../js/explain.js';
 import { computeHint, checkMarksAgainstSolution } from '../js/hintstep.js';
 import { autoXForced } from '../js/marks.js';
 import { midloopStates, earlyLoopEdges } from '../js/clues.js';
+import { findMidPair } from '../js/variants/midloop.js';
 import { emptyMarks, isGivenEdge, isPristine, deserializeMarks } from '../js/session.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
 import { boardSvg } from '../js/print.js';
@@ -293,6 +294,33 @@ test('Mid-loop live error states, early loop detection, Auto-X, and symmetry det
   mPe2.edges[Pe2.midloop[0].edge] = 1;          // (1,2)-(1,3)
   mPe2.edges[Pe2.ed[(1 * 6 + 2) * 4 + 0]] = 1;  // 90° turn up at (1,2) -> left branch capped at len=0
   assert.equal(autoXForced(Pe2, mPe2)[Pe2.ed[(1 * 6 + 3) * 4 + 1]], 1, '90° turn on one tip caps equal-length opposite tip');
+
+  // midPair (Hard w=42): both `axis` and `mustStop` two-dot interactions
+  const PAx = compile({
+    name: 'mid_pair_ax', rows: 4, cols: 4, clues: [],
+    midloop: [{ r: 1, c: 1, dir: 'C' }, { r: 1, c: 2, dir: 'C' }],
+  });
+  const stAx = initialState(PAx);
+  stAx.e[PAx.ed[(1 * 4 + 2) * 4 + 0]] = E_OFF; // block up from (1,2) -> (1,2) must go H, so (1,1) cannot go V
+  const hAx = findMidPair(PAx, stAx);
+  const axHit = hAx.find((h) => h.info.kind === 'axis' && h.info.midIdx === 0);
+  assert.ok(axHit, 'midPair should force (1,1) horizontal when vertical breaks (1,2)');
+  assert.equal(axHit.info.axis, 1);
+  const expAx = explainStep(PAx, { rule: 'midPair', sets: axHit.sets, info: axHit.info });
+  assert.ok(expAx && expAx.nudge && expAx.text && expAx.roles.clue.includes(5) && expAx.roles.problem.includes(6));
+
+  const PStop = compile({
+    name: 'mid_pair_stop', rows: 4, cols: 5, clues: [],
+    midloop: [{ r: 0, c: 1, dir: 'H' }, { r: 1, c: 1, dir: 'C' }],
+  });
+  const stStop = initialState(PStop);
+  stStop.e[PStop.midloop[0].edge] = E_ON;
+  stStop.e[PStop.ed[(1 * 5 + 1) * 4 + 3]] = E_OFF; // block left of (1,1) -> (1,1) needs vertical, so (0,1)-(0,2) cannot extend
+  const hStop = findMidPair(PStop, stStop);
+  const stopHit = hStop.find((h) => h.info.kind === 'mustStop' && h.info.midIdx === 0);
+  assert.ok(stopHit, 'midPair should cap (0,1)-(0,2) when extending blocks (0,1)-(1,1) and breaks (1,1)');
+  const expStop = explainStep(PStop, { rule: 'midPair', sets: stopHit.sets, info: stopHit.info });
+  assert.ok(expStop && expStop.nudge && expStop.text && expStop.roles.problem.includes(6));
 });
 
 test('generatePuzzle supports midloop, midloop-masyu, midloop-slither, and midloop-full with necessity checks', () => {

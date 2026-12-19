@@ -2359,16 +2359,16 @@
     "name": "ARMORY-52",
     "rows": 7,
     "cols": 7,
-    "hints": 14,
-    "edges": "11122100000000102100001200010000211012200100000000012001000020100000010000000000000000000000000000",
-    "text": "Running vertically through F6 can extend at most 1 segment per side and cannot end at F5 (no 90° exit), so it must run horizontally: draw E6–F6 and F6–G6; cross out F5–F6 and F6–F7.",
+    "hints": 10,
+    "edges": "00201121111201000120002011000000000000000000000000010001000000000001000010000000000000000000100000",
+    "text": "Running vertically through C3 can extend at most 1 segment per side and must continue straight past C2 beyond its 1 segment limit, so it must run horizontally: draw B3–C3 and C3–D3; cross out C2–C3 and C3–C4.",
     "roles": {
       "clue": [
-        40
+        16
       ],
       "area": [],
       "focus": [
-        33
+        9
       ],
       "problem": [],
       "exit": [],
@@ -2376,12 +2376,12 @@
     },
     "targets": {
       "segOn": [
-        78,
-        80
+        30,
+        32
       ],
       "segOff": [
-        67,
-        81
+        19,
+        33
       ],
       "grayWhite": [],
       "grayBlack": [],
@@ -5036,12 +5036,12 @@
     "name": "ARMORY-116",
     "rows": 7,
     "cols": 7,
-    "hints": 8,
-    "edges": "00000000100000000000000000001120000100000021000000000101120000000000000000100001020100000020101000",
-    "text": "Mid-loop shading: flipping diagonally across Mid-loop dot E5 makes ① Inside — shade ① Inside.",
+    "hints": 11,
+    "edges": "00001012000100020000010002001102000201000012000000000000110000100001002100000000000010001000000000",
+    "text": "Mid-loop shading: flipping diagonally across Mid-loop dot C6 makes ① Outside — shade ① Outside.",
     "roles": {
       "clue": [
-        32
+        37
       ],
       "area": [],
       "focus": [],
@@ -5054,20 +5054,20 @@
       "segOff": [],
       "grayWhite": [],
       "grayBlack": [],
-      "faceIn": [
-        27
-      ],
-      "faceOut": []
+      "faceIn": [],
+      "faceOut": [
+        25
+      ]
     },
     "chain": [],
     "faces": {
-      "in": [],
-      "out": [
-        22
+      "in": [
+        32
       ],
+      "out": [],
       "clue": [],
       "focus": [
-        27
+        25
       ],
       "anchored": true
     }
@@ -5155,11 +5155,49 @@
     }
   },
   {
+    "rule": "midPair",
+    "tier": "Hard",
+    "weight": 42,
+    "puzzle": 118,
+    "name": "ARMORY-118",
+    "rows": 7,
+    "cols": 7,
+    "hints": 7,
+    "edges": "00001000000000000001000000000101000000000021000001010001000011200020010011021120000000000000000000",
+    "text": "Extending the Mid-loop dot at B3–B4 further leaves the dot at A4 with no valid symmetric straight segment — so B3–B4 must end here: cross out B2–B3 and B4–B5.",
+    "roles": {
+      "clue": [
+        15,
+        22
+      ],
+      "area": [],
+      "focus": [],
+      "problem": [
+        21
+      ],
+      "exit": [],
+      "path": []
+    },
+    "targets": {
+      "segOn": [],
+      "segOff": [
+        17,
+        45
+      ],
+      "grayWhite": [],
+      "grayBlack": [],
+      "faceIn": [],
+      "faceOut": []
+    },
+    "chain": [],
+    "faces": null
+  },
+  {
     "rule": "castleCrossRay",
     "tier": "Hard",
     "weight": 32,
-    "puzzle": 118,
-    "name": "ARMORY-118",
+    "puzzle": 119,
+    "name": "ARMORY-119",
     "rows": 7,
     "cols": 7,
     "hints": 6,
@@ -5196,8 +5234,8 @@
     "rule": "corralCorridor",
     "tier": "Hard",
     "weight": 32,
-    "puzzle": 119,
-    "name": "ARMORY-119",
+    "puzzle": 120,
+    "name": "ARMORY-120",
     "rows": 8,
     "cols": 8,
     "hints": 22,
@@ -5241,8 +5279,8 @@
     "rule": "corralCapPinch",
     "tier": "Hard",
     "weight": 34,
-    "puzzle": 120,
-    "name": "ARMORY-120",
+    "puzzle": 121,
+    "name": "ARMORY-121",
     "rows": 8,
     "cols": 8,
     "hints": 26,
@@ -5282,8 +5320,8 @@
     "rule": "myopiaDistElim",
     "tier": "Hard",
     "weight": 29,
-    "puzzle": 121,
-    "name": "ARMORY-121",
+    "puzzle": 122,
+    "name": "ARMORY-122",
     "rows": 8,
     "cols": 8,
     "hints": 15,
@@ -5325,8 +5363,8 @@
     "rule": "myopiaCommon",
     "tier": "Hard",
     "weight": 31,
-    "puzzle": 122,
-    "name": "ARMORY-122",
+    "puzzle": 123,
+    "name": "ARMORY-123",
     "rows": 8,
     "cols": 8,
     "hints": 31,
@@ -5367,8 +5405,8 @@
     "rule": "geradePair",
     "tier": "Hard",
     "weight": 42,
-    "puzzle": 123,
-    "name": "ARMORY-123",
+    "puzzle": 124,
+    "name": "ARMORY-124",
     "rows": 8,
     "cols": 8,
     "hints": 10,
@@ -5403,8 +5441,8 @@
     "rule": "shingokiPair",
     "tier": "Hard",
     "weight": 42,
-    "puzzle": 124,
-    "name": "ARMORY-124",
+    "puzzle": 125,
+    "name": "ARMORY-125",
     "rows": 8,
     "cols": 8,
     "hints": 14,
@@ -5476,8 +5514,8 @@
     "rule": "mejiFaceAnchor",
     "tier": "Hard",
     "weight": 30,
-    "puzzle": 125,
-    "name": "ARMORY-125",
+    "puzzle": 126,
+    "name": "ARMORY-126",
     "rows": 8,
     "cols": 8,
     "hints": 36,
@@ -5523,8 +5561,8 @@
     "rule": "blockPair",
     "tier": "Hard",
     "weight": 42,
-    "puzzle": 126,
-    "name": "ARMORY-126",
+    "puzzle": 127,
+    "name": "ARMORY-127",
     "rows": 8,
     "cols": 8,
     "hints": 0,
@@ -5565,8 +5603,8 @@
     "rule": "blockCornerSplit",
     "tier": "Hard",
     "weight": 44,
-    "puzzle": 127,
-    "name": "ARMORY-127",
+    "puzzle": 128,
+    "name": "ARMORY-128",
     "rows": 8,
     "cols": 8,
     "hints": 10,
@@ -5610,8 +5648,8 @@
     "rule": "blockFaceOpposite",
     "tier": "Hard",
     "weight": 28,
-    "puzzle": 128,
-    "name": "ARMORY-128",
+    "puzzle": 129,
+    "name": "ARMORY-129",
     "rows": 8,
     "cols": 8,
     "hints": 5,
@@ -5653,8 +5691,8 @@
     "rule": "blockFaceAnchor",
     "tier": "Hard",
     "weight": 30,
-    "puzzle": 129,
-    "name": "ARMORY-129",
+    "puzzle": 130,
+    "name": "ARMORY-130",
     "rows": 8,
     "cols": 8,
     "hints": 6,
@@ -5697,13 +5735,13 @@
     "rule": "shadeConnect",
     "tier": "Hard",
     "weight": 34,
-    "puzzle": 130,
-    "name": "ARMORY-130",
+    "puzzle": 131,
+    "name": "ARMORY-131",
     "rows": 7,
     "cols": 7,
-    "hints": 16,
-    "edges": "00111010100100000100020001000000000000010002000200212102020002002110010000000001000100002000101000",
-    "text": "The highlighted 2-square pocket is completely cut off from the loop’s interior by loop segments and Outside squares, so it cannot be Inside — shade the highlighted squares Outside.",
+    "hints": 11,
+    "edges": "11101201111001010022100000010000000000000100001010010001000000000010000000000000000000202000000000",
+    "text": "The highlighted square is completely cut off from the loop’s interior by loop segments and Outside squares, so it cannot be Inside — shade the highlighted square Outside.",
     "roles": {
       "clue": [],
       "area": [],
@@ -5719,33 +5757,34 @@
       "grayBlack": [],
       "faceIn": [],
       "faceOut": [
-        30,
-        31
+        33
       ]
     },
     "chain": [],
     "faces": {
       "in": [
+        0,
         1,
-        2,
+        6,
         7,
-        8,
-        3,
+        2,
         4,
+        5,
+        8,
         9,
         10,
+        11,
+        14,
+        15,
         16,
+        17,
         22,
-        28,
-        29,
-        34,
-        35
+        23
       ],
       "out": [],
       "clue": [],
       "focus": [
-        30,
-        31
+        33
       ],
       "anchored": true
     }
@@ -5754,8 +5793,8 @@
     "rule": "blackStraightShade",
     "tier": "Hard",
     "weight": 36,
-    "puzzle": 131,
-    "name": "ARMORY-131",
+    "puzzle": 132,
+    "name": "ARMORY-132",
     "rows": 8,
     "cols": 8,
     "hints": 21,
@@ -5802,8 +5841,8 @@
     "rule": "checkerParity",
     "tier": "Hard",
     "weight": 36,
-    "puzzle": 132,
-    "name": "ARMORY-132",
+    "puzzle": 133,
+    "name": "ARMORY-133",
     "rows": 7,
     "cols": 6,
     "hints": 12,
@@ -5855,8 +5894,8 @@
     "rule": "faceClue",
     "tier": "Hard",
     "weight": 38,
-    "puzzle": 133,
-    "name": "ARMORY-133",
+    "puzzle": 134,
+    "name": "ARMORY-134",
     "rows": 8,
     "cols": 8,
     "hints": 20,
@@ -5908,8 +5947,8 @@
     "rule": "shadeConnectClue",
     "tier": "Hard",
     "weight": 40,
-    "puzzle": 134,
-    "name": "ARMORY-134",
+    "puzzle": 135,
+    "name": "ARMORY-135",
     "rows": 7,
     "cols": 7,
     "hints": 30,
@@ -6046,8 +6085,8 @@
     "rule": "blockFaceParity",
     "tier": "Hard",
     "weight": 32,
-    "puzzle": 135,
-    "name": "ARMORY-135",
+    "puzzle": 136,
+    "name": "ARMORY-136",
     "rows": 8,
     "cols": 8,
     "hints": 3,
@@ -6095,8 +6134,8 @@
     "rule": "twoEndsJoin",
     "tier": "Hard",
     "weight": 44,
-    "puzzle": 136,
-    "name": "ARMORY-136",
+    "puzzle": 137,
+    "name": "ARMORY-137",
     "rows": 7,
     "cols": 7,
     "hints": 37,
@@ -6138,8 +6177,8 @@
     "rule": "chokepoint",
     "tier": "Hard",
     "weight": 48,
-    "puzzle": 137,
-    "name": "ARMORY-137",
+    "puzzle": 138,
+    "name": "ARMORY-138",
     "rows": 7,
     "cols": 7,
     "hints": 8,
@@ -6183,8 +6222,8 @@
     "rule": "parityPocket",
     "tier": "Hard",
     "weight": 52,
-    "puzzle": 138,
-    "name": "ARMORY-138",
+    "puzzle": 139,
+    "name": "ARMORY-139",
     "rows": 8,
     "cols": 8,
     "hints": 26,
@@ -6232,8 +6271,8 @@
     "rule": "chokepointArea",
     "tier": "Hard",
     "weight": 64,
-    "puzzle": 139,
-    "name": "ARMORY-139",
+    "puzzle": 140,
+    "name": "ARMORY-140",
     "rows": 7,
     "cols": 7,
     "hints": 13,
@@ -6287,8 +6326,8 @@
     "rule": "parityForces",
     "tier": "Hard",
     "weight": 68,
-    "puzzle": 140,
-    "name": "ARMORY-140",
+    "puzzle": 141,
+    "name": "ARMORY-141",
     "rows": 8,
     "cols": 8,
     "hints": 36,
@@ -6338,8 +6377,8 @@
     "rule": "symmetry",
     "tier": "Hard",
     "weight": 70,
-    "puzzle": 141,
-    "name": "ARMORY-141",
+    "puzzle": 142,
+    "name": "ARMORY-142",
     "rows": 8,
     "cols": 8,
     "hints": 44,
@@ -6387,8 +6426,8 @@
     "rule": "tryEdge",
     "tier": "Expert",
     "weight": 120,
-    "puzzle": 142,
-    "name": "ARMORY-142",
+    "puzzle": 143,
+    "name": "ARMORY-143",
     "rows": 8,
     "cols": 8,
     "hints": 35,
@@ -6423,23 +6462,22 @@
     "rule": "imagineLocal",
     "tier": "Hard",
     "weight": 63,
-    "puzzle": 143,
-    "name": "ARMORY-143",
+    "puzzle": 144,
+    "name": "ARMORY-144",
     "rows": 7,
     "cols": 7,
     "hints": 17,
-    "edges": "22111010101201021021000010020000000011200200000000020000010202000000000001011000000000000000100000",
-    "text": "Imagine the Mid-loop dot at D6–E6 extends one step further on both sides: the Mid-loop dot at E7–F7 has no valid symmetric straight segment. So the Mid-loop dot at D6–E6 cannot extend further (cross out C6–D6 and E6–F6).",
+    "edges": "11101010000000010002001010002120111000000001000100000000010001020000022111002202000210000020202000",
+    "text": "Imagine a segment at E3–E4: then E2 must use E1–E2; and finally the Castle Wall clue at E5 ends up with too many segments along its ray. So cross out E3–E4.",
     "roles": {
-      "clue": [
-        38,
-        39
-      ],
+      "clue": [],
       "area": [],
-      "focus": [],
+      "focus": [
+        18,
+        25
+      ],
       "problem": [
-        46,
-        47
+        32
       ],
       "exit": [],
       "path": []
@@ -6447,8 +6485,7 @@
     "targets": {
       "segOn": [],
       "segOff": [
-        74,
-        78
+        37
       ],
       "grayWhite": [],
       "grayBlack": [],
@@ -6456,8 +6493,8 @@
       "faceOut": []
     },
     "chain": [
-      74,
-      78
+      37,
+      9
     ],
     "faces": null
   },
@@ -6465,8 +6502,8 @@
     "rule": "imagineTrace",
     "tier": "Hard",
     "weight": 77,
-    "puzzle": 144,
-    "name": "ARMORY-144",
+    "puzzle": 145,
+    "name": "ARMORY-145",
     "rows": 7,
     "cols": 7,
     "hints": 7,
@@ -6507,8 +6544,8 @@
     "rule": "imagineChain",
     "tier": "Expert",
     "weight": 92,
-    "puzzle": 124,
-    "name": "ARMORY-124",
+    "puzzle": 125,
+    "name": "ARMORY-125",
     "rows": 8,
     "cols": 8,
     "hints": 16,

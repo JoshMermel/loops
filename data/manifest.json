@@ -1927,7 +1927,7 @@
       "name": "Mid-loop — All even",
       "label": "✚ All even (7×7)",
       "file": "data/midloop-even-7x7.csv",
-      "count": 510,
+      "count": 505,
       "group": "Mid-loop",
       "sub": "Bonus",
       "blurb": "Every dot sits on a grid intersection — every clued straight run has even length (2, 4, 6…).",
@@ -1935,7 +1935,7 @@
         "Beginner": 50,
         "Medium": 200,
         "Hard": 200,
-        "Expert": 60
+        "Expert": 55
       }
     },
     {
@@ -1959,7 +1959,7 @@
       "name": "Mid-loop — Swiss cheese",
       "label": "🧀 Swiss cheese (10×10)",
       "file": "data/midloop-swiss-10x10.csv",
-      "count": 520,
+      "count": 519,
       "group": "Mid-loop",
       "sub": "Bonus",
       "blurb": "Mid-loop on boards punched with random interior holes that slice straight corridors.",
@@ -1967,7 +1967,7 @@
         "Beginner": 50,
         "Medium": 200,
         "Hard": 207,
-        "Expert": 63
+        "Expert": 62
       }
     },
     {
@@ -1975,7 +1975,7 @@
       "name": "Mid-loop — Skyscraper",
       "label": "🏙️ Skyscraper (6×18)",
       "file": "data/midloop-sky-6x18.csv",
-      "count": 520,
+      "count": 519,
       "group": "Mid-loop",
       "sub": "Bonus",
       "blurb": "Tall, narrow Mid-loop towers with short horizontal caps and sweeping vertical runs.",
@@ -1983,7 +1983,7 @@
         "Beginner": 50,
         "Medium": 201,
         "Hard": 201,
-        "Expert": 68
+        "Expert": 67
       }
     },
     {
@@ -1991,14 +1991,14 @@
       "name": "Mid-loop — Symmetry",
       "label": "🪞 Symmetry (9×9)",
       "file": "data/midloop-sym-9x9.csv",
-      "count": 520,
+      "count": 519,
       "group": "Mid-loop",
       "sub": "Bonus",
       "blurb": "Mirror, diagonal, and 180° symmetric Mid-loop dots and loops.",
       "tiers": {
         "Beginner": 50,
         "Medium": 201,
-        "Hard": 204,
+        "Hard": 203,
         "Expert": 65
       }
     },
@@ -4559,7 +4559,7 @@
       "label": "Armory",
       "group": "Hidden",
       "file": "data/armory.csv",
-      "count": 144,
+      "count": 145,
       "hidden": true
     }
   ]

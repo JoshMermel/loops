@@ -914,6 +914,254 @@ function findMidVertexParity(P, st, opts) {
   return out;
 }
 
+// Zero-allocation scratch buffers for findMidPair (never called recursively)
+let mlPairSimE = new Int8Array(0);
+let mlPairApplied = new Int32Array(0);
+let mlPairSeenB = new Int32Array(0);
+let mlPairSeenBSeq = 0;
+
+function ensureMidPairScratch(numEdges, numDots) {
+  if (mlPairSimE.length < numEdges) {
+    mlPairSimE = new Int8Array(numEdges);
+    mlPairApplied = new Int32Array(numEdges);
+  }
+  if (mlPairSeenB.length < numDots) {
+    mlPairSeenB = new Int32Array(numDots);
+    mlPairSeenBSeq = 0;
+  }
+}
+
+/**
+ * Rule 6 (`midPair`, Hard w=42): two-dot Mid-loop interaction.
+ * For each Mid-loop dot `A`, tests its binary local choice:
+ *   - Undecided vertex dot: running vertically vs. horizontally.
+ *   - Known-axis dot with equal drawn arms: stopping here vs. extending one step symmetrically.
+ * Applies `A`'s own forced straight run & endpoint caps/turns, then checks whether any affected
+ * Mid-loop dot `B` is left with zero valid symmetric straight segments.
+ */
+export function findMidPair(P, st, opts = null) {
+  if (!P.hasMidloop || P.midloop.length < 2) return [];
+  const fast = Boolean(opts && opts.fast);
+  const { ed, nb, cols, edgeA, edgeB, midloop, midloopByRow, midloopByCol } = P;
+  const e = st.e;
+  const nDots = midloop.length;
+  ensureMidPairScratch(P.numEdges, nDots);
+  mlPairSimE.set(e);
+  const simE = mlPairSimE;
+  const simSt = { e: simE, cell: st.cell, clue: st.clue };
+  const applied = mlPairApplied;
+  const seenB = mlPairSeenB;
+  const out = [];
+  const seenKey = new Set();
+  let appLen = 0;
+
+  const setSim = (x, val) => {
+    if (x < 0) return true;
+    const cur = simE[x];
+    if (cur === val) return true;
+    if (cur !== E_UNKNOWN) return false;
+    simE[x] = val;
+    applied[appLen++] = x;
+    return true;
+  };
+  const forceTurnIfOnePerp = (u, axis) => {
+    const p0 = ed[u * 4 + AXIS_PERP0[axis]], p1 = ed[u * 4 + AXIS_PERP1[axis]];
+    const v0 = p0 >= 0 ? simE[p0] : E_OFF;
+    const v1 = p1 >= 0 ? simE[p1] : E_OFF;
+    if (v0 === E_OFF && v1 === E_UNKNOWN) return setSim(p1, E_ON);
+    if (v1 === E_OFF && v0 === E_UNKNOWN) return setSim(p0, E_ON);
+    if (v0 === E_ON && v1 === E_UNKNOWN) return setSim(p1, E_OFF);
+    if (v1 === E_ON && v0 === E_UNKNOWN) return setSim(p0, E_OFF);
+    return !(v0 === E_OFF && v1 === E_OFF) && !(v0 === E_ON && v1 === E_ON);
+  };
+  const applyDotA = (aIdx, m, axis) => {
+    if (!propagateMidloopDot(P, simSt, aIdx, setSim, () => true)) return false;
+    const dNeg = AXIS_NEG[axis], dPos = AXIS_POS[axis];
+    const p0 = AXIS_PERP0[axis], p1 = AXIS_PERP1[axis];
+    let curN = m.a, lenN = 0;
+    while (true) {
+      const x = ed[curN * 4 + dNeg];
+      if (x < 0 || simE[x] !== E_ON) break;
+      if (lenN > 0 || m.dir !== 'C') {
+        if (!setSim(ed[curN * 4 + p0], E_OFF) || !setSim(ed[curN * 4 + p1], E_OFF)) return false;
+      }
+      lenN++;
+      curN = nb[curN * 4 + dNeg];
+    }
+    let curP = m.b, lenP = 0;
+    while (true) {
+      const x = ed[curP * 4 + dPos];
+      if (x < 0 || simE[x] !== E_ON) break;
+      if (lenP > 0 || m.dir !== 'C') {
+        if (!setSim(ed[curP * 4 + p0], E_OFF) || !setSim(ed[curP * 4 + p1], E_OFF)) return false;
+      }
+      lenP++;
+      curP = nb[curP * 4 + dPos];
+    }
+    const nextN = ed[curN * 4 + dNeg], nextP = ed[curP * 4 + dPos];
+    if (nextN < 0 || simE[nextN] === E_OFF) { if (!forceTurnIfOnePerp(curN, axis)) return false; }
+    if (nextP < 0 || simE[nextP] === E_OFF) { if (!forceTurnIfOnePerp(curP, axis)) return false; }
+    return true;
+  };
+  const checkDotBBroken = (b) => {
+    const mB = midloop[b];
+    if (mB.dir !== 'C') {
+      return simE[mB.edge] === E_OFF || !hasValidMidloopK(P, simSt, mB, mB.axis);
+    }
+    return !hasValidMidloopK(P, simSt, mB, 0) && !hasValidMidloopK(P, simSt, mB, 1);
+  };
+  const findBrokenNeighbor = (aIdx) => {
+    if (++mlPairSeenBSeq >= 0x7ffffff0) { seenB.fill(0); mlPairSeenBSeq = 1; }
+    const bSeq = mlPairSeenBSeq;
+    seenB[aIdx] = bSeq;
+    for (let i = 0; i < appLen; i++) {
+      const y = applied[i];
+      const u = edgeA[y], v = edgeB[y];
+      const rU = (u / cols) | 0, cU = u - rU * cols;
+      const rV = (v / cols) | 0, cV = v - rV * cols;
+      const rListU = midloopByRow[rU];
+      for (let j = 0; j < rListU.length; j++) {
+        const b = rListU[j];
+        if (seenB[b] === bSeq) continue;
+        seenB[b] = bSeq;
+        if (checkDotBBroken(b)) return b;
+      }
+      const cListU = midloopByCol[cU];
+      for (let j = 0; j < cListU.length; j++) {
+        const b = cListU[j];
+        if (seenB[b] === bSeq) continue;
+        seenB[b] = bSeq;
+        if (checkDotBBroken(b)) return b;
+      }
+      if (rV !== rU) {
+        const rListV = midloopByRow[rV];
+        for (let j = 0; j < rListV.length; j++) {
+          const b = rListV[j];
+          if (seenB[b] === bSeq) continue;
+          seenB[b] = bSeq;
+          if (checkDotBBroken(b)) return b;
+        }
+      }
+      if (cV !== cU) {
+        const cListV = midloopByCol[cV];
+        for (let j = 0; j < cListV.length; j++) {
+          const b = cListV[j];
+          if (seenB[b] === bSeq) continue;
+          seenB[b] = bSeq;
+          if (checkDotBBroken(b)) return b;
+        }
+      }
+    }
+    return -1;
+  };
+  const undoSim = () => {
+    for (let i = 0; i < appLen; i++) simE[applied[i]] = E_UNKNOWN;
+    appLen = 0;
+  };
+
+  for (let a = 0; a < nDots; a++) {
+    const m = midloop[a];
+    const axis = knownAxisOf(P, st, m);
+
+    if (axis < 0) {
+      if (m.dir !== 'C') continue;
+      const i4 = m.cell * 4;
+      for (let tryAxis = 0; tryAxis < 2; tryAxis++) {
+        appLen = 0;
+        const e0 = ed[i4 + AXIS_NEG[tryAxis]], e1 = ed[i4 + AXIS_POS[tryAxis]];
+        const p0 = ed[i4 + AXIS_PERP0[tryAxis]], p1 = ed[i4 + AXIS_PERP1[tryAxis]];
+        const ok = e0 >= 0 && e1 >= 0
+          && setSim(e0, E_ON) && setSim(e1, E_ON)
+          && setSim(p0, E_OFF) && setSim(p1, E_OFF)
+          && applyDotA(a, m, tryAxis);
+        const brk = (ok && appLen > 0) ? findBrokenNeighbor(a) : -1;
+        undoSim();
+        if (brk >= 0) {
+          const goodAxis = tryAxis ^ 1;
+          const sets = [];
+          const g0 = ed[i4 + AXIS_NEG[goodAxis]], g1 = ed[i4 + AXIS_POS[goodAxis]];
+          const gp0 = ed[i4 + AXIS_PERP0[goodAxis]], gp1 = ed[i4 + AXIS_PERP1[goodAxis]];
+          if (g0 >= 0 && e[g0] === E_UNKNOWN) sets.push(['e', g0, E_ON]);
+          if (g1 >= 0 && e[g1] === E_UNKNOWN) sets.push(['e', g1, E_ON]);
+          if (gp0 >= 0 && e[gp0] === E_UNKNOWN) sets.push(['e', gp0, E_OFF]);
+          if (gp1 >= 0 && e[gp1] === E_UNKNOWN) sets.push(['e', gp1, E_OFF]);
+          if (sets.length) {
+            const key = `a:${a}:${goodAxis}`;
+            if (!seenKey.has(key)) {
+              seenKey.add(key);
+              out.push({
+                sets,
+                info: { midIdx: a, otherMidIdx: brk, kind: 'axis', axis: goodAxis, tryAxis },
+              });
+              if (fast) return out;
+            }
+          }
+        }
+      }
+      continue;
+    }
+
+    const dNeg = AXIS_NEG[axis], dPos = AXIS_POS[axis];
+    const p0Dir = AXIS_PERP0[axis], p1Dir = AXIS_PERP1[axis];
+    let lenN = 0, tipN = m.a;
+    while (true) {
+      const x = ed[tipN * 4 + dNeg];
+      if (x < 0 || e[x] !== E_ON) break;
+      lenN++;
+      tipN = nb[tipN * 4 + dNeg];
+    }
+    let lenP = 0, tipP = m.b;
+    while (true) {
+      const x = ed[tipP * 4 + dPos];
+      if (x < 0 || e[x] !== E_ON) break;
+      lenP++;
+      tipP = nb[tipP * 4 + dPos];
+    }
+    if (lenN !== lenP || (m.dir === 'C' && lenN < 1)) continue;
+    const nextN = ed[tipN * 4 + dNeg], nextP = ed[tipP * 4 + dPos];
+    if (nextN < 0 || nextP < 0 || e[nextN] !== E_UNKNOWN || e[nextP] !== E_UNKNOWN) continue;
+
+    // Try stopping at current tips -> if breaks B, must extend
+    appLen = 0;
+    const okStop = setSim(nextN, E_OFF) && setSim(nextP, E_OFF)
+      && forceTurnIfOnePerp(tipN, axis) && forceTurnIfOnePerp(tipP, axis);
+    const brkStop = okStop ? findBrokenNeighbor(a) : -1;
+    undoSim();
+    if (brkStop >= 0) {
+      const key = `e:${nextN}:${nextP}:1`;
+      if (!seenKey.has(key)) {
+        seenKey.add(key);
+        out.push({
+          sets: [['e', nextN, E_ON], ['e', nextP, E_ON]],
+          info: { midIdx: a, otherMidIdx: brkStop, kind: 'mustExtend', axis, k: lenN },
+        });
+        if (fast) return out;
+      }
+    }
+
+    // Try extending 1 step -> if breaks B, must stop here
+    appLen = 0;
+    const okExt = setSim(nextN, E_ON) && setSim(nextP, E_ON)
+      && setSim(ed[tipN * 4 + p0Dir], E_OFF) && setSim(ed[tipN * 4 + p1Dir], E_OFF)
+      && setSim(ed[tipP * 4 + p0Dir], E_OFF) && setSim(ed[tipP * 4 + p1Dir], E_OFF)
+      && applyDotA(a, m, axis);
+    const brkExt = okExt ? findBrokenNeighbor(a) : -1;
+    undoSim();
+    if (brkExt >= 0) {
+      const key = `e:${nextN}:${nextP}:0`;
+      if (!seenKey.has(key)) {
+        seenKey.add(key);
+        out.push({
+          sets: [['e', nextN, E_OFF], ['e', nextP, E_OFF]],
+          info: { midIdx: a, otherMidIdx: brkExt, kind: 'mustStop', axis, k: lenN },
+        });
+        if (fast) return out;
+      }
+    }
+  }
+  return out;
+}
+
 /**
  * Lookahead medium-step helper for `js/imagine.js` (parallels `whiteBothStraight` at step 7):
  * keeps `runHypothesis` in sync with `propagateMidloopDot` so Mid-loop lookaheads don't fall through to `tryEdge`.
@@ -1018,6 +1266,13 @@ const MIDLOOP_RULES = [
     label: 'an intersection Mid-loop dot with no valid symmetric length along one axis runs along the other',
     find: findMidVertexParity,
   },
+  {
+    id: 'midPair',
+    tier: 'Hard',
+    weight: 42,
+    label: 'two Mid-loop dots interact: orienting, stopping, or extending one leaves the other with no valid symmetric straight segment',
+    find: findMidPair,
+  },
 ];
 
 // ------------------------------------------------------------ Hint explanations
@@ -1044,6 +1299,11 @@ function describeMidloopChainStep(P, s, helpers) {
       return `the Mid-loop dot at ${loc} must end symmetrically at both ends`;
     case 'midLengthForce':
       return `the Mid-loop dot at ${loc} must ${s.info.exact ? 'end symmetrically' : 'extend symmetrically'}`;
+    case 'midPair': {
+      const mB = P.midloop[s.info.otherMidIdx];
+      const locB = mB ? midDotLoc(P, mB, helpers) : '';
+      return `the Mid-loop dots at ${loc} and ${locB} interact (${s.info.kind === 'axis' ? `must run ${axisWord}` : s.info.kind === 'mustExtend' ? 'must extend' : 'must end here'})`;
+    }
     default:
       return null;
   }
@@ -1146,6 +1406,37 @@ function explainMidloopStep(P, { rule, info, targets }, helpers) {
       return {
         nudge,
         text: `The Mid-loop dot at ${loc} cannot fit any symmetric straight run ${otherAxis}, so it must run ${axisWord}: ${acts}.`,
+      };
+    }
+    case 'midPair': {
+      const mB = P.midloop[info.otherMidIdx];
+      if (mB) {
+        if (mB.dir === 'C') {
+          roles.problem.push(mB.cell);
+          nudgeRoles.focus.push(mB.cell);
+        } else {
+          roles.problem.push(mB.a, mB.b);
+          nudgeRoles.focus.push(mB.a, mB.b);
+        }
+      }
+      const locB = mB ? midDotLoc(P, mB, helpers) : 'the highlighted dot';
+      const acts = describeMarks(P, targets);
+      if (info.kind === 'axis') {
+        const tryWord = info.tryAxis === 0 ? 'vertically' : 'horizontally';
+        return {
+          nudge: `Check how the Mid-loop dot at ${loc} and the dot at ${locB} interact if ${loc} runs ${tryWord}.`,
+          text: `If the Mid-loop dot at ${loc} ran ${tryWord}, the dot at ${locB} would have no valid symmetric straight segment — so ${loc} must run ${axisWord}: ${acts}.`,
+        };
+      }
+      if (info.kind === 'mustExtend') {
+        return {
+          nudge: `Check what happens to the Mid-loop dot at ${locB} if the dot at ${loc} ends here.`,
+          text: `Ending the Mid-loop dot at ${loc} here leaves the dot at ${locB} with no valid symmetric straight segment — so ${loc} must extend symmetrically: ${acts}.`,
+        };
+      }
+      return {
+        nudge: `Check what happens to the Mid-loop dot at ${locB} if the dot at ${loc} extends further.`,
+        text: `Extending the Mid-loop dot at ${loc} further leaves the dot at ${locB} with no valid symmetric straight segment — so ${loc} must end here: ${acts}.`,
       };
     }
     default:
