@@ -1533,9 +1533,10 @@ addMultiTierBook({
   label: '🏛️ Monolith 3×3 (8×8)',
   group: 'Labs',
   sub: 'Block Slitherlink',
-  tiers: '4,8,8,4',
-  blurb: '24 tasting puzzles on a standard 7×7 square grid (8×8 dots) anchored by a single giant numbered 3×3 monolith dead-center, across Beginner through Expert.',
-  pools: [{ group: 'labs-blockslither-center', pool: 'blockslither_center_8x8', cols: 8, rows: 8, style: 'blockslither-center', needs: [6, 12, 12, 6], budgetSec: 120, perPuzzleMs: 10000 }],
+  tiers: '50,200,200,50',
+  blurb: '500 Monolith Slitherlink puzzles across Beginner through Expert on a 7×7 square grid (8×8 dots) anchored by a dead-center numbered 3×3 monolith, plus 10 oversized 9×9 (4×4 monolith) bonus finales.',
+  pools: [{ group: 'labs-blockslither-center', pool: 'blockslither_center_8x8', cols: 8, rows: 8, style: 'blockslither-center', needs: [54, 208, 208, 54], budgetSec: 360, perPuzzleMs: 10000 }],
+  bonusPools: [{ group: 'labs-blockslither-center', pool: 'blockslither_center_9x9', cols: 9, rows: 9, style: 'blockslither-center', total: 12, budgetSec: 120, perPuzzleMs: 12000 }],
 });
 
 addMultiTierBook({

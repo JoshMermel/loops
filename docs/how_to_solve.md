@@ -2171,7 +2171,7 @@ Spending a tight Block Slitherlink clue’s remaining blank or drawn budget on o
 
 ### blockPair
 
-*Medium, cost 16*
+*Hard, cost 24*
 
 Two adjacent Block Slitherlink clues interact: saturating one tight block’s remaining blank or drawn budget would immediately break its neighbor’s count.
 
@@ -2185,7 +2185,7 @@ Two adjacent Block Slitherlink clues interact: saturating one tight block’s re
 
 ### blockCornerSplit
 
-*Medium, cost 17*
+*Hard, cost 26*
 
 At a corner where an outside branch meets two undecided borders of a Block Slitherlink clue, merging or bypassing that corner would immediately break a vertex or neighboring block.
 

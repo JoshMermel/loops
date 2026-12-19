@@ -6,8 +6,11 @@
 // `1x1` clues, then prunes clues toward minimal uniqueness (pruning `1x1` clues first so merged
 // blocks carry the puzzle!).
 import { compile, solve, isSolved, encodeSolution } from '../logic.js';
-import { TIERS, rate } from '../rating.js';
+import { TIERS, RULES, rate, solvedByRules } from '../rating.js';
 import { DR, DC } from '../constants.js';
+
+const BEGINNER_UPTO = RULES.findIndex((r) => !r.free && r.tier !== 'Beginner');
+const MEDIUM_UPTO = RULES.findIndex((r) => !r.free && r.tier !== 'Beginner' && r.tier !== 'Medium');
 
 export const BLOCK_SLITHER_STYLES = new Set([
   'blockslither',
@@ -464,7 +467,7 @@ function samplePentominoTiling(fr, fc, rng) {
 
 /** Generate one Monolith Block Slitherlink puzzle (large centered numbered rectangle + 1x1 ring clues). */
 function generateMonolithBlockSlither({
-  rows, cols, rand, targetTier, wantUnsolved, allowUnsolved, effectiveMaxTier,
+  rows, cols, rand, targetTier, stripMode, wantUnsolved, allowUnsolved, effectiveMaxTier,
   deadline, maxAttempts, verifyMaxNodes, name,
 }) {
   const fr = rows - 1, fc = cols - 1, F = fr * fc;
@@ -483,6 +486,7 @@ function generateMonolithBlockSlither({
   }
   const centerPerim = 2 * (mh + mw);
   const targetIdx = targetTier && !wantUnsolved ? TIERS.indexOf(targetTier) : -1;
+  const wantTier = targetTier || (stripMode === 'beginner' ? 'Beginner' : stripMode === 'medium' ? 'Medium' : null);
   const S = makeScratch(fr, fc);
 
   let best = null;
@@ -555,10 +559,10 @@ function generateMonolithBlockSlither({
       const j = (rand() * (i + 1)) | 0;
       const tmp = ring[i]; ring[i] = ring[j]; ring[j] = tmp;
     }
-    if (targetTier === 'Beginner') {
-      // Prune clues adjacent to the 4x4 monolith first so the monolith becomes necessary at Beginner!
+    if (wantTier === 'Beginner') {
+      // Prune clues adjacent to the monolith first so the monolith becomes necessary at Beginner!
       ring.sort((a, b) => b.adj - a.adj);
-    } else if (targetTier === 'Expert' || wantUnsolved) {
+    } else if (wantTier === 'Expert' || wantUnsolved) {
       // Strip easy toe-holds (0s and 3s) first when hunting Expert puzzles
       const prio = (n) => (n === 0 ? 0 : n === 3 ? 1 : n === 1 ? 2 : 3);
       ring.sort((a, b) => prio(a.n) - prio(b.n));
@@ -580,16 +584,19 @@ function generateMonolithBlockSlither({
 
     let curP = fullP;
     let curRes = fullRes;
-    if (targetTier === 'Beginner') {
-      // Prune clues while preserving Beginner tier so the puzzle stays cleanly Beginner with a necessary monolith
-      const fullRated = rate(fullP);
-      if (!fullRated.solved || fullRated.tier !== 'Beginner') continue;
+    if (wantTier === 'Beginner' || wantTier === 'Medium') {
+      // Prune clues while keeping solvability strictly within Beginner or Medium rules (50x faster than full rate())
+      const upto = wantTier === 'Beginner' ? BEGINNER_UPTO : MEDIUM_UPTO;
+      if (!solvedByRules(fullP, upto).solved) continue;
+      // For Medium, lightly pre-order so ring clues adjacent to the monolith drop early
+      if (wantTier === 'Medium') {
+        ring.sort((a, b) => (b.adj - a.adj) || ((a.n === 0 ? 0 : 1) - (b.n === 0 ? 0 : 1)));
+      }
       for (let i = 0; i < ring.length; i++) {
         if (Date.now() >= deadline) break;
         kept[i] = 0;
         const trialP = compile({ name, rows, cols, clues: [], blocks: buildBlocks(true) });
-        const tr = rate(trialP);
-        if (!tr.solved || tr.tier !== 'Beginner') {
+        if (!solvedByRules(trialP, upto).solved) {
           kept[i] = 1;
         } else {
           curP = trialP;
@@ -599,17 +606,15 @@ function generateMonolithBlockSlither({
       if (check.exceeded || check.count !== 1) continue;
       curRes = check;
     } else {
-      const targetRingKeep = targetTier === 'Medium'
-        ? Math.max(12, Math.floor(ring.length * (0.36 + rand() * 0.24)))
-        : targetTier === 'Hard'
-          ? Math.max(6, Math.floor(ring.length * (0.18 + rand() * 0.20)))
-          : 0;
-      const pruneNodes = (targetTier === 'Expert' || wantUnsolved) ? 2500 : Math.min(verifyMaxNodes, 8000);
+      const targetRingKeep = wantTier === 'Hard'
+        ? Math.max(6, Math.floor(ring.length * (0.18 + rand() * 0.20)))
+        : 0;
+      const pruneNodes = (wantTier === 'Expert' || wantUnsolved) ? 2500 : Math.min(verifyMaxNodes, 8000);
       let curKeep = ring.length;
       const removed = [];
       for (let pos = 0; pos < ring.length && curKeep > targetRingKeep;) {
         if (Date.now() >= deadline) break;
-        const step = (targetRingKeep === 0 && curKeep - targetRingKeep >= 4) ? Math.min(4, ring.length - pos) : 1;
+        const step = (curKeep - targetRingKeep >= 4) ? Math.min(4, ring.length - pos) : 1;
         if (step > 1) {
           for (let k = pos; k < pos + step; k++) kept[k] = 0;
           const batchP = compile({ name, rows, cols, clues: [], blocks: buildBlocks(true) });
