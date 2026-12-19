@@ -1222,6 +1222,150 @@ function findSlitherMustVisitCorner(P, st) {
   return out;
 }
 
+// Reusable zero-allocation scratch buffers for findSlitherPair (never called recursively)
+let slSimE = new Int8Array(0);
+let slVertMark = new Int32Array(0);
+let slVertStamp = 0;
+let slFaceMark = new Int32Array(0);
+let slFaceStamp = 0;
+
+/**
+ * Hard (w=42): two-square interaction (`slitherPair`, after all Inside/Outside shading).
+ * On a tight Slitherlink square A (`remOff === 1` or `remOn === 1`), if spending its remaining
+ * blank or drawn side on undecided edge `x` forces all of A's other sides to the opposite state,
+ * saturates A's corners (single bounded local pass), and immediately pushes a neighboring
+ * Slitherlink square B past its drawn or blank budget, `x` must take the opposite state.
+ */
+function findSlitherPair(P, st, { fast } = {}) {
+  if (!P.hasSlither) return [];
+  const { slither, slitherAt, faceEdges: fe, edgeFaces, ed, edgeA, edgeB, N } = P;
+  const e = st.e;
+  const F = Math.max(0, (P.rows - 1) * (P.cols - 1));
+  if (slSimE.length < e.length) slSimE = new Int8Array(e.length);
+  if (slVertMark.length < N) slVertMark = new Int32Array(N);
+  if (slFaceMark.length < F) slFaceMark = new Int32Array(F);
+
+  const out = [];
+  const seenKey = new Set();
+  const unk = [0, 0, 0, 0];
+
+  for (let ai = 0; ai < slither.length; ai++) {
+    const scA = slither[ai];
+    const f4 = scA.f * 4;
+    let on = 0, off = 0, unkLen = 0;
+    for (let d = 0; d < 4; d++) {
+      const x = fe[f4 + d];
+      if (x < 0 || e[x] === E_OFF) off++;
+      else if (e[x] === E_ON) on++;
+      else unk[unkLen++] = x;
+    }
+    if (unkLen < 2) continue;
+    const remOn = scA.n - on;
+    const remOff = (4 - scA.n) - off;
+    if (remOn <= 0 || remOff <= 0 || (remOn !== 1 && remOff !== 1)) continue;
+
+    for (let ui = 0; ui < unkLen; ui++) {
+      const x = unk[ui];
+      for (let m = 0; m < 2; m++) {
+        if (m === 0 && remOff !== 1) continue;
+        if (m === 1 && remOn !== 1) continue;
+        const key = x * 2 + (m === 0 ? 1 : 0);
+        if (seenKey.has(key)) continue;
+
+        const tryVal = m === 0 ? E_OFF : E_ON;
+        const otherVal = m === 0 ? E_ON : E_OFF;
+        slSimE.set(e);
+        const vStamp = ++slVertStamp;
+        const touchedV = [];
+        const ovEdges = [];
+        const markEdge = (y, val) => {
+          if (slSimE[y] !== E_UNKNOWN) return;
+          slSimE[y] = val;
+          ovEdges.push(y);
+          const va = edgeA[y], vb = edgeB[y];
+          if (slVertMark[va] !== vStamp) { slVertMark[va] = vStamp; touchedV.push(va); }
+          if (slVertMark[vb] !== vStamp) { slVertMark[vb] = vStamp; touchedV.push(vb); }
+        };
+        for (let k = 0; k < unkLen; k++) markEdge(unk[k], k === ui ? tryVal : otherVal);
+
+        // Single bounded local closure pass strictly on A's initially touched corner vertices
+        const initLen = touchedV.length;
+        let vBad = false;
+        for (let ti = 0; ti < initLen; ti++) {
+          const v = touchedV[ti];
+          const v4 = v * 4;
+          let von = 0, vunk = 0, lastU = -1;
+          for (let d = 0; d < 4; d++) {
+            const y = ed[v4 + d];
+            if (y < 0) continue;
+            const ev = slSimE[y];
+            if (ev === E_ON) von++;
+            else if (ev === E_UNKNOWN) { vunk++; lastU = y; }
+          }
+          if (von > 2 || (von === 1 && vunk === 0)) { vBad = true; break; }
+          if (von === 2 && vunk > 0) {
+            for (let d = 0; d < 4; d++) {
+              const y = ed[v4 + d];
+              if (y >= 0 && slSimE[y] === E_UNKNOWN) markEdge(y, E_OFF);
+            }
+          } else if (von === 1 && vunk === 1) {
+            markEdge(lastU, E_ON);
+          }
+        }
+        if (!vBad) {
+          for (let ti = 0; ti < initLen; ti++) {
+            const v = touchedV[ti];
+            const v4 = v * 4;
+            let von = 0, vunk = 0;
+            for (let d = 0; d < 4; d++) {
+              const y = ed[v4 + d];
+              if (y < 0) continue;
+              const ev = slSimE[y];
+              if (ev === E_ON) von++;
+              else if (ev === E_UNKNOWN) vunk++;
+            }
+            if (von > 2 || (von === 1 && vunk === 0)) { vBad = true; break; }
+          }
+        }
+        if (vBad) continue;
+
+        const fStamp = ++slFaceStamp;
+        slFaceMark[scA.f] = fStamp;
+        let hitB = -1, whyB = null;
+        for (let oi = 0; oi < ovEdges.length && hitB < 0; oi++) {
+          const y = ovEdges[oi];
+          const f1 = edgeFaces[y * 2], f2 = edgeFaces[y * 2 + 1];
+          for (let side = 0; side < 2; side++) {
+            const fB = side === 0 ? f1 : f2;
+            if (fB < 0 || slFaceMark[fB] === fStamp || slitherAt[fB] < 0) continue;
+            slFaceMark[fB] = fStamp;
+            const scB = slither[slitherAt[fB]];
+            const b4 = fB * 4;
+            let bOn = 0, bOff = 0;
+            for (let d = 0; d < 4; d++) {
+              const by = fe[b4 + d];
+              if (by < 0 || slSimE[by] === E_OFF) bOff++;
+              else if (slSimE[by] === E_ON) bOn++;
+            }
+            if (bOn > scB.n) { hitB = fB; whyB = 'tooManyOn'; break; }
+            if (bOff > 4 - scB.n) { hitB = fB; whyB = 'tooManyOff'; break; }
+          }
+        }
+        if (hitB >= 0) {
+          seenKey.add(key);
+          const scB = slither[slitherAt[hitB]];
+          out.push({
+            sets: [['e', x, otherVal]],
+            info: { face: scA.f, face2: hitB, nA: scA.n, nB: scB.n, edge: x, forceVal: otherVal, whyB },
+          });
+          if (fast) return out;
+        }
+      }
+    }
+  }
+  return out;
+}
+
 const SLITHER_RULES = [
   { id: 'slitherZero', tier: 'Beginner', weight: 2, find: findSlitherZero, label: 'a 0 square has no loop segments around it' },
   { id: 'slitherCount', tier: 'Beginner', weight: 2, find: findSlitherCount, label: 'a numbered square whose remaining edges match its count must fill or cross them out' },
@@ -1237,6 +1381,7 @@ const SLITHER_RULES = [
   { id: 'slither1LineIn', tier: 'Medium', weight: 12, find: findSlither1LineIn, label: 'a segment forced into a corner of a 1 crosses out its two opposite sides' },
   { id: 'slitherMustVisitCorner', tier: 'Medium', weight: 12, hybridOnly: true, find: findSlitherMustVisitCorner, label: 'a must-visit corner of a Slitherlink square needing one more segment with only one outside exit forces that exit on and crosses out the square’s opposite sides' },
   { id: 'slitherDiag32', tier: 'Medium', weight: 14, find: findSlitherDiag32, label: 'a diagonal chain of 2s between two 3s forces both outer corners on' },
+  { id: 'slitherPair', tier: 'Hard', weight: 42, find: findSlitherPair, label: 'two neighboring Slitherlink squares interact: spending one tight square’s remaining blank or drawn side on an edge would immediately break its neighbor’s count' },
 ];
 
 /** Describe a Slitherlink step inside an imagined chain. Returns null for non-Slitherlink rules. */
@@ -1278,6 +1423,8 @@ function describeSlitherChainStep(P, s, { faceName }) {
       return `the must-visit corner on the ${info.n} square ${fn} forces its outside exit and opposite sides`;
     case 'slitherDiag32':
       return `the diagonal 3–2–3 chain between ${fn} and ${faceName(P, info.face2)} forces both outer corners`;
+    case 'slitherPair':
+      return `the ${info.nA} square ${fn} and neighboring ${info.nB} square ${faceName(P, info.face2)} force an edge`;
     case 'faceSlither':
       return 'inside/outside shading around numbered squares forces an edge';
     default:
@@ -1457,6 +1604,20 @@ function explainSlitherStep(P, step, helpers) {
         nudge: 'Follow the highlighted diagonal chain of 2s connecting the two 3s.',
         text: `A diagonal chain of 2s between the two highlighted 3s prevents either 3 from using both sides facing the chain, forcing both outer corners — ${marks}.`,
       };
+    case 'slitherPair': {
+      const hyp = info.forceVal === E_ON ? 'Leaving the marked edge blank' : 'Drawing the marked edge';
+      const cons = info.forceVal === E_ON
+        ? `forces all of the highlighted ${info.nA}’s other sides onto the loop`
+        : `leaves all of the highlighted ${info.nA}’s other sides blank`;
+      const breakTxt = info.whyB === 'tooManyOn'
+        ? `forcing more than ${info.nB} side${info.nB === 1 ? '' : 's'} on the neighboring ${info.nB}`
+        : `leaving the neighboring ${info.nB} too few open sides to reach ${info.nB}`;
+      return {
+        nudge: `Check how the highlighted ${info.nA} and neighboring ${info.nB} interact if the ${info.nA} spends its remaining ${info.forceVal === E_ON ? 'blank' : 'loop'} side.`,
+        text: `${hyp} ${cons}, ${breakTxt}: ${marks}.`,
+        faces: { clue: [info.face], problem: [info.face2], nudgeFocus: [info.face2] },
+      };
+    }
     default:
       return null;
   }

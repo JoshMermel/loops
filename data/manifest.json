@@ -1639,7 +1639,7 @@
       "name": "Slitherlink — Swiss cheese",
       "label": "🧀 Swiss cheese (10×10)",
       "file": "data/slither-swiss-10x10.csv",
-      "count": 514,
+      "count": 513,
       "group": "Slitherlink",
       "blurb": "Slitherlink on boards punched with random interior holes — each hole is entirely Inside or Outside.",
       "sub": "Bonus",
@@ -1647,7 +1647,7 @@
         "Beginner": 50,
         "Medium": 200,
         "Hard": 202,
-        "Expert": 62
+        "Expert": 61
       }
     },
     {
@@ -4559,7 +4559,7 @@
       "label": "Armory",
       "group": "Hidden",
       "file": "data/armory.csv",
-      "count": 139,
+      "count": 141,
       "hidden": true
     }
   ]

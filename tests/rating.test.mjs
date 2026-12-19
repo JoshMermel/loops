@@ -1107,6 +1107,26 @@ test('Slitherlink rules & faceSlither fire cleanly and are 100% sound on pure, +
   const Pdiag32 = compile({ name: 'sd32', rows: 6, cols: 6, clues: [], slither: [{ r: 1, c: 1, n: 3 }, { r: 2, c: 2, n: 2 }, { r: 3, c: 3, n: 3 }] });
   assert.equal(RULES.find((r) => r.id === 'slitherDiag32').find(Pdiag32, initialState(Pdiag32)).length, 1);
 
+  // slitherPair: 2-clue bounded local lookahead (Hard, w=42)
+  const Psp = compile({ name: 'spair', rows: 4, cols: 4, clues: [], slither: [{ r: 1, c: 1, n: 2 }, { r: 1, c: 2, n: 1 }] });
+  const stSp = initialState(Psp);
+  const fA = 1 * 3 + 1;
+  stSp.e[Psp.faceEdges[fA * 4 + 0]] = E_ON;  // top of A: (1,1)-(1,2)
+  stSp.e[Psp.faceEdges[(0 * 3 + 1) * 4 + 1]] = E_OFF; // (0,2)-(1,2)
+  stSp.e[Psp.faceEdges[(2 * 3 + 1) * 4 + 1]] = E_OFF; // (2,2)-(3,2)
+  const spRule = RULES.find((r) => r.id === 'slitherPair');
+  assert.equal(spRule.tier, 'Hard');
+  assert.equal(spRule.weight, 42);
+  const spSteps = spRule.find(Psp, stSp);
+  assert.equal(spSteps.length, 2, 'slitherPair should rule out both right and bottom edges of A');
+  const ruledOut = new Set(spSteps.map((s) => s.sets[0][1]));
+  assert.ok(ruledOut.has(Psp.faceEdges[fA * 4 + 1]), 'right edge of A should be ruled out');
+  assert.ok(ruledOut.has(Psp.faceEdges[fA * 4 + 2]), 'bottom edge of A should be ruled out');
+  for (const s of spSteps) assert.equal(s.sets[0][2], E_OFF);
+  const spExp = explainStep(Psp, { rule: spRule.id, tier: spRule.tier, weight: spRule.weight, ...spSteps[0] }, stSp);
+  assert.ok(spExp && spExp.text && spExp.nudge, 'slitherPair should produce text and nudge');
+  assert.ok(spExp.faces && spExp.faces.clue && spExp.faces.problem, 'slitherPair should highlight both clues');
+
   // 2. Soundness fuzz across pure Slitherlink, Slitherlink+Masyu, and Slitherlink+Full-board
   const rng = mulberry32(20261125);
   let checkedPure = 0, checkedHybrid = 0, checkedFull = 0, solvedTotal = 0;

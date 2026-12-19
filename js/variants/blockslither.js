@@ -2318,14 +2318,14 @@ const BLOCK_SLITHER_RULES = [
   {
     id: 'blockPair',
     tier: 'Hard',
-    weight: 24,
+    weight: 42,
     find: findBlockPair,
     label: 'two adjacent Block Slitherlink clues interact: saturating one tight block’s remaining blank or drawn budget would immediately break its neighbor’s count',
   },
   {
     id: 'blockCornerSplit',
     tier: 'Hard',
-    weight: 26,
+    weight: 44,
     find: findBlockCornerSplit,
     label: 'at a corner where an outside branch meets two undecided borders of a Block Slitherlink clue, merging or bypassing that corner would immediately break a vertex or neighboring block',
   },
