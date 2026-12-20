@@ -1038,7 +1038,61 @@ export function faceOrbitKeys(symLayout, fr, fc, r, c) {
 }
 
 /** Fast hybrid/full-board necessity check: return true iff `altP` has at least 2 solutions. */
-export function hasSecondSolution(altP, rand, maxNodes = 30000) {
+/**
+ * Fast O(F) constructive check for a second valid solution to `altP` near known solution `solE`:
+ * tests 1-face and 2-face domino XOR detours on `solE` and validates with `isSolved(altP, cand)`.
+ * Avoids 25k-node search timeouts on large underconstrained hybrid boards (e.g. 16x16).
+ */
+function hasLocalDetourSolution(altP, solE) {
+  if (!solE) return false;
+  const { rows, cols, edgeA } = altP;
+  const fr = rows - 1, fc = cols - 1;
+  const cand = new Int8Array(solE);
+  const flipFace = (r, c) => {
+    const e0 = 2 * (r * cols + c);
+    const e1 = 2 * ((r + 1) * cols + c);
+    const e2 = 2 * (r * cols + c) + 1;
+    const e3 = 2 * (r * cols + c + 1) + 1;
+    if (edgeA[e0] < 0 || edgeA[e1] < 0 || edgeA[e2] < 0 || edgeA[e3] < 0) return false;
+    cand[e0] = cand[e0] === E_ON ? E_OFF : E_ON;
+    cand[e1] = cand[e1] === E_ON ? E_OFF : E_ON;
+    cand[e2] = cand[e2] === E_ON ? E_OFF : E_ON;
+    cand[e3] = cand[e3] === E_ON ? E_OFF : E_ON;
+    return true;
+  };
+  for (let r = 0; r < fr; r++) {
+    for (let c = 0; c < fc; c++) {
+      if (!flipFace(r, c)) continue;
+      const ok = isSolved(altP, cand);
+      flipFace(r, c);
+      if (ok) return true;
+    }
+  }
+  for (let r = 0; r < fr; r++) {
+    for (let c = 0; c < fc; c++) {
+      if (c + 1 < fc && flipFace(r, c)) {
+        if (flipFace(r, c + 1)) {
+          const ok = isSolved(altP, cand);
+          flipFace(r, c + 1);
+          if (ok) { flipFace(r, c); return true; }
+        }
+        flipFace(r, c);
+      }
+      if (r + 1 < fr && flipFace(r, c)) {
+        if (flipFace(r + 1, c)) {
+          const ok = isSolved(altP, cand);
+          flipFace(r + 1, c);
+          if (ok) { flipFace(r, c); return true; }
+        }
+        flipFace(r, c);
+      }
+    }
+  }
+  return false;
+}
+
+export function hasSecondSolution(altP, rand, maxNodes = 30000, knownSolE = null) {
+  if (knownSolE && hasLocalDetourSolution(altP, knownSolE)) return true;
   if (solvedByPropagate(altP)) return false;
   return solve(altP, { limit: 2, maxNodes, rng: rand }).count >= 2;
 }
@@ -1099,7 +1153,7 @@ export function forEachLoopVertexArms(rows, cols, edges, fn) {
   }
 }
 
-export function checkHybridNecessity(P, rand, { maxNodes = 30000 } = {}) {
+export function checkHybridNecessity(P, rand, { maxNodes = 30000, knownSolE = null } = {}) {
   const variantFields = {};
   const families = [];
   if (P.clues && P.clues.length) families.push({ key: 'clues', v: null });
@@ -1125,7 +1179,7 @@ export function checkHybridNecessity(P, rand, { maxNodes = 30000 } = {}) {
 
   if (P.fullBoard) {
     if (!P.hasRegionVisits && !P.hasDetour) {
-      if (!hasSecondSolution(compile({ ...baseOpts, name: `${P.name}_nf`, fullBoard: false }), rand, maxNodes)) {
+      if (!hasSecondSolution(compile({ ...baseOpts, name: `${P.name}_nf`, fullBoard: false }), rand, maxNodes, knownSolE)) {
         return false;
       }
     }
@@ -1138,7 +1192,7 @@ export function checkHybridNecessity(P, rand, { maxNodes = 30000 } = {}) {
         if (regionFamKeys.has(f0.key) && regionFamCount === 1) delete dropOpts.regions;
         if (f0.v && f0.v.auditDropClues) f0.v.auditDropClues(P, dropOpts);
       }
-      if (!hasSecondSolution(compile(dropOpts), rand, maxNodes)) return false;
+      if (!hasSecondSolution(compile(dropOpts), rand, maxNodes, knownSolE)) return false;
     }
   }
 
@@ -1151,7 +1205,7 @@ export function checkHybridNecessity(P, rand, { maxNodes = 30000 } = {}) {
         if (regionFamKeys.has(fam.key) && regionFamCount === 1) delete dropOpts.regions;
         if (fam.v && fam.v.auditDropClues) fam.v.auditDropClues(P, dropOpts);
       }
-      if (!hasSecondSolution(compile(dropOpts), rand, maxNodes)) return false;
+      if (!hasSecondSolution(compile(dropOpts), rand, maxNodes, knownSolE)) return false;
     }
   }
   return true;

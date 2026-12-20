@@ -932,7 +932,7 @@ function extractComposableUnits(recipe, empty, edges, symLayout, castleInit, ran
 export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed = null } = {}) {
   const recipe = normalizeRecipe(rawRecipe);
   const err = validateRecipe(recipe);
-  if (err) return { puzzle: null, exact: false, attempts: 0, elapsedMs: 0, error: err };
+  if (err) return { puzzle: null, exact: false, fallbackReason: null, attempts: 0, elapsedMs: 0, error: err };
 
   const baseSeed = seed ?? ((Date.now() ^ (Math.random() * 0xffffffff)) >>> 0);
   const rand = makeRng(baseSeed);
@@ -991,7 +991,7 @@ export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed =
         name: `${namePrefix}-${baseSeed % 10000}`,
       });
       if (puz) {
-        return { puzzle: puz, exact: true, attempts, elapsedMs: Date.now() - tStart, error: null };
+        return { puzzle: puz, exact: true, fallbackReason: null, attempts, elapsedMs: Date.now() - tStart, error: null };
       }
       if (onProgress) {
         onProgress({ attempt: attempts, bestTier: bestFallback ? bestFallback.tier : null, elapsedMs: Date.now() - tStart });
@@ -1010,10 +1010,22 @@ export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed =
           budgetMs: Math.min(1200, Math.max(300, deadline - Date.now())),
           name: `${namePrefix}-${baseSeed % 10000}`,
         });
-        if (fb) considerFallback(fb, 2);
+        if (fb) {
+          if (fb.tier === wantTier) {
+            return { puzzle: fb, exact: true, fallbackReason: null, attempts, elapsedMs: Date.now() - tStart, error: null };
+          }
+          considerFallback(fb, 2);
+        }
       }
     }
-    return { puzzle: bestFallback, exact: false, attempts, elapsedMs: Date.now() - tStart, error: null };
+    return {
+      puzzle: bestFallback,
+      exact: false,
+      fallbackReason: bestFallback ? 'tier' : null,
+      attempts,
+      elapsedMs: Date.now() - tStart,
+      error: null,
+    };
   }
 
   // Universal composable path (arbitrary multi-element hybrids, modifiers, and ratios!)
@@ -1174,14 +1186,16 @@ export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed =
     const rated = pass2.cachedRated || rate(P);
     if (!rated.solved) continue;
 
-    const necessityOk = !needsHybridCheck || checkHybridNecessity(P, rand, { maxNodes: 25000 });
+    const necessityOk = !needsHybridCheck || checkHybridNecessity(P, rand, { maxNodes: 25000, knownSolE: sol.e });
     const puz = attachPuzzleMeta(P, sol, rated);
 
     if (necessityOk && (!wantTier || rated.tier === wantTier)) {
-      return { puzzle: puz, exact: true, attempts, elapsedMs: Date.now() - tStart, error: null };
+      return { puzzle: puz, exact: true, fallbackReason: null, attempts, elapsedMs: Date.now() - tStart, error: null };
     }
     considerFallback(puz, necessityOk ? 2 : 1);
   }
 
-  return { puzzle: bestFallback, exact: false, attempts, elapsedMs: Date.now() - tStart, error: null };
+  const fallbackReason = !bestFallback ? null
+    : (wantTier && bestFallback.tier !== wantTier ? 'tier' : 'necessity');
+  return { puzzle: bestFallback, exact: false, fallbackReason, attempts, elapsedMs: Date.now() - tStart, error: null };
 }

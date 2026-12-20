@@ -13,6 +13,7 @@ export function runGenTask(task, onProgress = null) {
     score: res.puzzle ? res.puzzle.score : null,
     name: res.puzzle ? res.puzzle.name : null,
     exact: res.exact,
+    fallbackReason: res.fallbackReason ?? null,
     attempts: res.attempts,
     elapsedMs: res.elapsedMs,
     error: res.error,

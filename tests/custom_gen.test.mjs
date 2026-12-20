@@ -14,6 +14,7 @@ import {
 } from '../js/gen/custom.js';
 import { runGenTask } from '../js/genworker.js';
 import { makeGenRunner } from '../js/genrunner.js';
+import { hasSecondSolution, makeRng } from '../js/gen/core.js';
 
 test('normalizeRecipe enforces mutual exclusions, large-board caps, and bounds', () => {
   const r1 = normalizeRecipe({ rows: 10, cols: 2, regions: 'detour', symmetry: 'rot180', swiss: true, castle: 'mixed', fullBoard: false });
@@ -196,4 +197,13 @@ test('makeGenRunner streams progress, supports cancellation, and falls back when
   assert.equal(fbProgress.length, 1);
   assert.equal(fbRes.tier, 'Medium');
   assert.equal(listeners.length, 0);
+});
+
+test('hasSecondSolution local-detour fast path proves non-uniqueness without search timeout', () => {
+  // Large 16x16 board with a single Masyu circle and a known simple rectangle loop has trivial 1-face detours
+  const P = compile({ name: 'detour16', rows: 16, cols: 16, clues: [{ r: 2, c: 2, t: 'B' }] });
+  const sol = solve(P, { limit: 1, maxNodes: 50000 }).solutions[0];
+  assert.ok(sol, 'expected at least one solution on 16x16');
+  // Even with maxNodes=1 (which would fail backtracking), knownSolE finds a 1-face detour immediately
+  assert.equal(hasSecondSolution(P, makeRng(1), 1, sol.e), true);
 });

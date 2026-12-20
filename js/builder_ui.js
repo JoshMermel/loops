@@ -626,13 +626,19 @@ export function wireBuilderUI({
     } else if (fallbackResult) {
       const fb = el('div', 'bld-banner bld-banner--fb');
       const sec = (fallbackResult.elapsedMs / 1000).toFixed(1);
-      const msg = fallbackResult.csv
-        ? `Didn't hit ${norm.targetTier} in ${sec}s (${fallbackResult.attempts} attempts). Found a unique ${fallbackResult.tier} puzzle.`
-        : `No unique puzzle found in ${sec}s (${fallbackResult.attempts} attempts). Try a longer limit or simpler combination.`;
+      const hitRequestedTier = Boolean(
+        fallbackResult.csv
+        && (!norm.targetTier || norm.targetTier === 'Any' || fallbackResult.tier === norm.targetTier),
+      );
+      const msg = !fallbackResult.csv
+        ? `No unique puzzle found in ${sec}s (${fallbackResult.attempts} attempts). Try a longer limit or simpler combination.`
+        : hitRequestedTier
+          ? `Found a unique ${fallbackResult.tier} puzzle in ${sec}s (${fallbackResult.attempts} attempts), though one clue type may be redundant.`
+          : `Didn't hit ${norm.targetTier} in ${sec}s (${fallbackResult.attempts} attempts). Found a unique ${fallbackResult.tier} puzzle.`;
       fb.append(el('div', 'bld-fb-msg', msg));
       const fbBtns = el('div', 'bld-fb-btns');
       if (fallbackResult.csv) {
-        const playBtn = el('button', 'bld-btn-primary', `Play ${fallbackResult.tier} instead`);
+        const playBtn = el('button', 'bld-btn-primary', hitRequestedTier ? 'Play anyway' : `Play ${fallbackResult.tier} instead`);
         playBtn.type = 'button';
         playBtn.addEventListener('click', () => {
           const chosen = fallbackResult;
