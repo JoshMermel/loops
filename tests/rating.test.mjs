@@ -1107,6 +1107,30 @@ test('Slitherlink rules & faceSlither fire cleanly and are 100% sound on pure, +
   const Pdiag32 = compile({ name: 'sd32', rows: 6, cols: 6, clues: [], slither: [{ r: 1, c: 1, n: 3 }, { r: 2, c: 2, n: 2 }, { r: 3, c: 3, n: 3 }] });
   assert.equal(RULES.find((r) => r.id === 'slitherDiag32').find(Pdiag32, initialState(Pdiag32)).length, 1);
 
+  // slitherReducedExit: reduced 3 (2 ON) and reduced 2 (1 ON + 1 OFF) at corner needing 1 of 2 sides (Medium, w=11)
+  const Pre = compile({ name: 'sre', rows: 4, cols: 4, clues: [], slither: [{ r: 0, c: 2, n: 3 }, { r: 2, c: 1, n: 2 }] });
+  const stRe = initialState(Pre);
+  // Top-right 3 at (0,2): top & right ON, down from SW corner (1,2) OFF -> left (1,1)-(1,2) must be ON
+  const f3 = 0 * 3 + 2;
+  stRe.e[Pre.faceEdges[f3 * 4 + 0]] = E_ON;
+  stRe.e[Pre.faceEdges[f3 * 4 + 1]] = E_ON;
+  stRe.e[Pre.ed[(1 * 4 + 2) * 4 + 2]] = E_OFF;
+  // Bottom-center 2 at (2,1): bottom ON, right OFF, up from NW corner (2,1) ON -> left (2,0)-(2,1) must be OFF
+  const f2 = 2 * 3 + 1;
+  stRe.e[Pre.faceEdges[f2 * 4 + 2]] = E_ON;
+  stRe.e[Pre.faceEdges[f2 * 4 + 1]] = E_OFF;
+  stRe.e[Pre.ed[(2 * 4 + 1) * 4 + 0]] = E_ON;
+  const reRule = RULES.find((r) => r.id === 'slitherReducedExit');
+  assert.equal(reRule.tier, 'Medium');
+  assert.equal(reRule.weight, 11);
+  const reSteps = reRule.find(Pre, stRe);
+  const re3 = reSteps.find((s) => s.info.face === f3);
+  const re2 = reSteps.find((s) => s.info.face === f2);
+  assert.ok(re3 && re3.sets[0][1] === Pre.ed[(1 * 4 + 2) * 4 + 3] && re3.sets[0][2] === E_ON, 'reduced 3 must draw remaining outside exit');
+  assert.ok(re2 && re2.sets[0][1] === Pre.ed[(2 * 4 + 1) * 4 + 3] && re2.sets[0][2] === E_OFF, 'reduced 2 must cross out second outside exit');
+  const expRe3 = explainStep(Pre, { rule: reRule.id, tier: reRule.tier, weight: reRule.weight, ...re3 }, stRe);
+  assert.ok(expRe3 && expRe3.text.includes('already has 2 sides drawn') && expRe3.nudge);
+
   // slitherPair: 2-clue bounded local lookahead (Hard, w=42)
   const Psp = compile({ name: 'spair', rows: 4, cols: 4, clues: [], slither: [{ r: 1, c: 1, n: 2 }, { r: 1, c: 2, n: 1 }] });
   const stSp = initialState(Psp);

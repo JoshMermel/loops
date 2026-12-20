@@ -1005,22 +1005,24 @@ function findSlither1LineIn(P, st) {
   return out;
 }
 
-/** Converse of `slither1LineIn`: a 1 whose two opposite sides are crossed out must send 1 outside segment from its remaining corner. */
-function findSlither1Exit(P, st) {
+/** Shared corner-exit scan for a square needing 1 of its 2 remaining open sides at corner `v`. */
+function scanSlitherCornerExit(P, st, reducedOnly) {
   if (!P.hasSlither) return [];
   const { cols, slither, faceEdges, ed } = P;
   const e = st.e;
   const out = [];
   for (let k = 0; k < slither.length; k++) {
     const sc = slither[k];
-    if (sc.n !== 1) continue;
+    if (reducedOnly ? (sc.n !== 2 && sc.n !== 3) : sc.n !== 1) continue;
     const f4 = sc.f * 4;
     for (let ci = 0; ci < 4; ci++) {
       const [dr, dc, fea, feb, oppA, oppB, odA, odB] = CORNER_SPEC[ci];
       const ea = faceEdges[f4 + fea], eb = faceEdges[f4 + feb];
       const eoA = faceEdges[f4 + oppA], eoB = faceEdges[f4 + oppB];
       if (ea < 0 || eb < 0 || e[ea] !== E_UNKNOWN || e[eb] !== E_UNKNOWN) continue;
-      if ((eoA >= 0 && e[eoA] !== E_OFF) || (eoB >= 0 && e[eoB] !== E_OFF)) continue;
+      if ((eoA >= 0 && e[eoA] === E_UNKNOWN) || (eoB >= 0 && e[eoB] === E_UNKNOWN)) continue;
+      const oppOn = (eoA >= 0 && e[eoA] === E_ON ? 1 : 0) + (eoB >= 0 && e[eoB] === E_ON ? 1 : 0);
+      if (sc.n - oppOn !== 1) continue;
       const v = (sc.r + dr) * cols + (sc.c + dc);
       const xA = ed[v * 4 + odA], xB = ed[v * 4 + odB];
       const blkA = isBlockedDir(P, st, v, odA), blkB = isBlockedDir(P, st, v, odB);
@@ -1034,10 +1036,20 @@ function findSlither1Exit(P, st) {
         if (blkA) { sets.push(['e', xB, E_ON]); mode = 'on'; }
         else if (xA >= 0 && e[xA] === E_ON) { sets.push(['e', xB, E_OFF]); mode = 'off'; }
       }
-      if (sets.length) out.push({ sets, info: { face: sc.f, cell: v, mode } });
+      if (sets.length) out.push({ sets, info: { face: sc.f, cell: v, mode, n: sc.n } });
     }
   }
   return out;
+}
+
+/** Converse of `slither1LineIn`: a 1 whose two opposite sides are crossed out must send 1 outside segment from its remaining corner. */
+function findSlither1Exit(P, st) {
+  return scanSlitherCornerExit(P, st, false);
+}
+
+/** Reduced-clue counterpart of `slither1Exit`: a 2 (with 1 ON + 1 OFF) or 3 (with 2 ON) needing 1 of its 2 remaining sides at corner `v` must send 1 outside segment from `v`. */
+function findSlitherReducedExit(P, st) {
+  return scanSlitherCornerExit(P, st, true);
 }
 
 /** Diagonal-2 transfer: a line forced into corner v of a 2 forces exactly 1 outside segment at its opposite corner u. */
@@ -1376,6 +1388,7 @@ const SLITHER_RULES = [
   { id: 'slitherCorner2', tier: 'Medium', weight: 10, find: findSlitherCorner2, label: 'a 2 at a blocked corner couples its two corner sides (both on or both off), forcing exits at its adjacent and opposite corners' },
   { id: 'slither1Exit', tier: 'Medium', weight: 10, find: findSlither1Exit, label: 'a 1 whose only two open sides meet at one corner must send exactly one outside segment from that corner' },
   { id: 'slitherReducedLineIn', tier: 'Medium', weight: 10, find: findSlitherReducedLineIn, label: 'a segment entering a corner of a reduced square with one spare open side (e.g. a 2 with one X, or a 1 with two Xs) forces its far open side on and blocks the other outside exit' },
+  { id: 'slitherReducedExit', tier: 'Medium', weight: 11, find: findSlitherReducedExit, label: 'a 2 (with one line and one X) or 3 (with two lines) needing one of its two remaining sides at a corner must send exactly one outside segment from that corner' },
   { id: 'slither2DiagExit', tier: 'Medium', weight: 11, find: findSlither2DiagExit, label: 'a segment forced into one corner of a 2 forces exactly one outside segment at the diagonally opposite corner' },
   { id: 'slitherStraightCorner', tier: 'Medium', weight: 11, hybridOnly: true, find: findSlitherStraightCorner, label: 'a forced-straight clue (white circle, Mid-loop dot, white Shingoki diamond, or straight Detour dot) on a corner of a Slitherlink square contributes exactly one of its two corner sides, forcing the opposite sides' },
   { id: 'slither1LineIn', tier: 'Medium', weight: 12, find: findSlither1LineIn, label: 'a segment forced into a corner of a 1 crosses out its two opposite sides' },
@@ -1410,6 +1423,8 @@ function describeSlitherChainStep(P, s, { faceName }) {
       return `the segment entering the 1 square ${fn} crosses out its opposite sides`;
     case 'slither1Exit':
       return `the 1 square ${fn} must send one outside segment from its remaining corner`;
+    case 'slitherReducedExit':
+      return `the reduced ${info.n} square ${fn} needs one of its two remaining sides and must send one outside segment from its corner`;
     case 'slither2DiagExit':
       return `the segment entering the 2 square ${fn} transfers diagonally to its opposite corner`;
     case 'slitherStraightCorner': {
@@ -1543,6 +1558,19 @@ function explainSlitherStep(P, step, helpers) {
         text: info.mode === 'on'
           ? `The highlighted 1 must use one of its two open sides at ${cn}, so the loop must leave ${cn} outside the 1 — since the other exit is blocked, ${marks}.`
           : `The highlighted 1 must use one of its two open sides at ${cn}, and a segment already enters ${cn} from outside — so the other outside exit is blocked: ${marks}.`,
+      };
+    }
+    case 'slitherReducedExit': {
+      const cn = cellName(P, info.cell);
+      addFace(faces.focus, info.face);
+      roles.focus.push(info.cell);
+      nudgeRoles.focus.push(info.cell);
+      const already = info.n === 3 ? 'already has 2 sides drawn' : 'already has 1 side drawn and 1 crossed out';
+      return {
+        nudge: `Look at the highlighted ${info.n} — it needs 1 more side at corner ${cn}, so check its outside exits.`,
+        text: info.mode === 'on'
+          ? `The highlighted ${info.n} ${already}, so it needs 1 of its 2 open sides at ${cn} and must send a segment outside ${cn} — since the other exit is blocked, ${marks}.`
+          : `The highlighted ${info.n} ${already}, so it needs 1 of its 2 open sides at ${cn} — with one outside exit already drawn, the other outside exit is blocked: ${marks}.`,
       };
     }
     case 'slither2DiagExit': {

@@ -2439,9 +2439,19 @@ function explainBlockSlitherStep(P, { rule, info, targets }, { cellName, describ
     }
     case 'blockCornerBranch': {
       const piv = cellName(P, info.pivot);
-      const text = info.mode === 'mustEnter'
-        ? `At corner ${piv} of ${blockPhrase(info)}, taking both or neither of the two borders (lengths ${info.len1} and ${info.len2}) cannot reach ${plural(info.remOn, 'loop side')} — so the loop must enter through ${piv}: ${m}.`
-        : `At corner ${piv} of ${blockPhrase(info)}, a line entering from outside would take exactly one of the two borders (lengths ${info.len1} and ${info.len2}), which cannot reach ${plural(info.remOn, 'loop side')} — cross out the outside branch: ${m}.`;
+      let text;
+      if (info.mode === 'mustEnter' && info.area === 1 && info.len1 === 1 && info.len2 === 1 && info.remOn === 1) {
+        const already = info.n === 3
+          ? 'already has 2 sides drawn'
+          : info.n === 2
+            ? 'already has 1 side drawn and 1 crossed out'
+            : `has only its 2 sides at ${piv} left`;
+        text = `The highlighted ${info.n} ${already}, so it needs 1 of its 2 open sides at ${piv} and must send a segment outside ${piv}: ${m}.`;
+      } else {
+        text = info.mode === 'mustEnter'
+          ? `At corner ${piv} of ${blockPhrase(info)}, taking both or neither of the two borders (lengths ${info.len1} and ${info.len2}) cannot reach ${plural(info.remOn, 'loop side')} — so the loop must enter through ${piv}: ${m}.`
+          : `At corner ${piv} of ${blockPhrase(info)}, a line entering from outside would take exactly one of the two borders (lengths ${info.len1} and ${info.len2}), which cannot reach ${plural(info.remOn, 'loop side')} — cross out the outside branch: ${m}.`;
+      }
       addFocus([info.pivot]);
       return {
         text,
