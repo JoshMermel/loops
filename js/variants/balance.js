@@ -13,7 +13,7 @@ import {
   buildVertexRays, drawnArmLen, buildTwoArmPlacement, twoArmPlacementFeasible,
   collectPlacementWatchEdges, buildEdgeWakeCSR, propagateTwoArmClue, intersectTwoArmClue,
   classifyTwoArmMoves, preferRayCaps, isArmCapped, summarizeTwoArmBounds, formatChainEdgeSets,
-  findTwoArmPair, describeTwoArmPairForced,
+  findTwoArmPair, describeTwoArmPairForced, findTwoArmEndConflict,
 } from './_segment_rays.js';
 
 const DIR_PAIRS = [[0, 2], [1, 3], [0, 1], [1, 2], [2, 3], [3, 0]];
@@ -797,9 +797,33 @@ export function findBalanceMinSpan(P, st, opts) { return findBalanceByKind(P, st
 /** Medium (weight 14): fallback when all remaining valid layouts of one Balance Loop circle agree on a forced edge. */
 export function findBalancePlacements(P, st, opts) { return findBalanceByKind(P, st, 'fallback', opts); }
 
+/**
+ * Medium (weight 15): drawing an edge `x` in a Balance Loop hexagon's watch neighborhood completes
+ * degree 2 at a degree-1 endpoint (crossing out its remaining open exits), leaving that single
+ * Balance Loop hexagon with zero valid equal/unequal arm layouts -> cross out `x`.
+ */
+export function findBalanceEndConflict(P, st, opts = null) {
+  if (!P.hasBalance) return [];
+  const raw = findTwoArmEndConflict(P, st, P.balance, opts);
+  for (let i = 0; i < raw.length; i++) {
+    const inf = raw[i].info;
+    raw[i].info = {
+      blIdx: inf.clueIdx,
+      cell: inf.cell,
+      t: inf.clue.t,
+      n: inf.clue.n,
+      edge: inf.edge,
+      closedVerts: inf.closedVerts,
+      closedOff: inf.closedOff,
+    };
+  }
+  return raw;
+}
+
 export function findBalancePair(P, st, opts) {
   if (!P.hasBalance) return [];
-  return findTwoArmPair(P, st, P.balance, P._eblOff, P._eblData, opts);
+  const pairOpts = opts ? { ...opts, includeWatchEdges: true } : { includeWatchEdges: true };
+  return findTwoArmPair(P, st, P.balance, P._eblOff, P._eblData, pairOpts);
 }
 
 /** Easy Balance Loop step helper for `js/imagine.js` lookahead chains. */
@@ -915,11 +939,18 @@ const BALANCE_RULES = [
     noDoc: 'Residual fallback — named Balance Loop rules resolve all shipped corpus positions first.',
   },
   {
+    id: 'balanceEndConflict',
+    tier: 'Medium',
+    weight: 15,
+    find: findBalanceEndConflict,
+    label: 'drawing an edge near a Balance Loop hexagon closes a degree-1 endpoint and leaves that hexagon with no valid equal/unequal arm layout',
+  },
+  {
     id: 'balancePair',
     tier: 'Hard',
     weight: 42,
     find: findBalancePair,
-    label: 'two neighboring Balance Loop hexagons interact: choosing or ruling out an exit on one forces arms that leave its neighbor with no valid equal/unequal arm layout',
+    label: 'two neighboring Balance Loop hexagons interact: choosing or ruling out an edge around one forces arms that leave its neighbor with no valid equal/unequal arm layout',
   },
 ];
 
@@ -970,6 +1001,8 @@ function describeBalanceChainStep(P, s, { cellName, edgeName, joinList }) {
       return info.count === 1
         ? `the only remaining valid layout for ${balanceLabel(info.t, info.n)} at ${loc} ${act}`
         : `every remaining valid layout for ${balanceLabel(info.t, info.n)} at ${loc} ${act}`;
+    case 'balanceEndConflict':
+      return `drawing ${edgeName(P, info.edge)} closes ${joinList((info.closedVerts || []).map((v) => cellName(P, v)))} and leaves ${balanceLabel(info.t, info.n)} at ${loc} with no valid layout (${act})`;
     case 'balancePair':
       return `${balanceLabel(info.clueA.t, info.clueA.n)} at ${loc} and neighboring ${balanceLabel(info.clueB.t, info.clueB.n)} at ${cellName(P, info.otherCell)} force an edge (${act})`;
     default:
@@ -977,7 +1010,7 @@ function describeBalanceChainStep(P, s, { cellName, edgeName, joinList }) {
   }
 }
 
-function explainBalanceStep(P, { rule, info, targets }, { cellName, edgeName, describeMarks, roles, nudgeRoles, st }) {
+function explainBalanceStep(P, { rule, info, targets }, { cellName, edgeName, describeMarks, joinList, roles, nudgeRoles, st }) {
   if (!rule.startsWith('balance')) return null;
   if (roles && info.cell !== undefined) {
     roles.clue.push(info.cell);
@@ -1153,6 +1186,22 @@ function explainBalanceStep(P, { rule, info, targets }, { cellName, edgeName, de
         text: `${lead}: ${describeMarks(P, targets)}.`,
       };
     }
+    case 'balanceEndConflict': {
+      const lbl = balanceLabel(info.t, info.n);
+      const rp = balanceRulePhrase(info.t, info.n);
+      const cvs = info.closedVerts || [];
+      if (roles) {
+        for (const v of cvs) { roles.focus.push(v); nudgeRoles?.focus.push(v); }
+      }
+      const vList = cvs.length && joinList ? joinList(cvs.map((v) => cellName(P, v))) : 'that corner';
+      const offList = info.closedOff && info.closedOff.length && info.closedOff.length <= 3 && joinList
+        ? `crossing out ${joinList(info.closedOff.map((x) => edgeName(P, x)))}`
+        : 'blocking its other exits';
+      return {
+        nudge: `Check what drawing ${edgeName(P, info.edge)} does to ${vList} and the ${lbl} at ${loc}.`,
+        text: `Drawing ${edgeName(P, info.edge)} completes degree 2 at ${vList} (${offList}), leaving the ${lbl} at ${loc} with no valid ${rp} layout: ${describeMarks(P, targets)}.`,
+      };
+    }
     case 'balancePair': {
       if (roles && info.otherCell !== undefined) {
         roles.problem.push(info.otherCell);
@@ -1165,12 +1214,15 @@ function explainBalanceStep(P, { rule, info, targets }, { cellName, edgeName, de
       const hyp = info.forceVal === E_ON
         ? `Leaving ${edgeName(P, info.edge)} blank`
         : `Drawing ${edgeName(P, info.edge)}`;
-      const forcedA = describeTwoArmPairForced(info);
+      const forcedA = describeTwoArmPairForced(info, P, edgeName);
       const breakB = clB.t === 'W'
         ? (clB.n > 0 ? `unable to form two equal length-${clB.n / 2} arms` : 'unable to form two equal arms')
         : (clB.n > 0 ? `unable to form unequal arms summing to ${clB.n}` : 'unable to form unequal arms');
+      const nudge = info.dir >= 0
+        ? `Check how the ${lblA} at ${loc} and ${lblB} at ${locB} interact if ${loc} ${info.forceVal === E_ON ? 'avoids going' : 'goes'} ${DIR_WORD[info.dir]}.`
+        : `Check how the ${lblA} at ${loc} and ${lblB} at ${locB} interact if ${edgeName(P, info.edge)} is ${info.forceVal === E_ON ? 'left blank' : 'drawn'}.`;
       return {
-        nudge: `Check how the ${lblA} at ${loc} and ${lblB} at ${locB} interact if ${loc} ${info.forceVal === E_ON ? 'avoids going' : 'goes'} ${DIR_WORD[info.dir]}.`,
+        nudge,
         text: `${hyp} forces the ${lblA} at ${loc} ${forcedA}, leaving the ${lblB} at ${locB} ${breakB}: ${describeMarks(P, targets)}.`,
       };
     }

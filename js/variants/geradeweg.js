@@ -13,7 +13,7 @@ import {
   buildVertexRays, drawnArmLen, buildTwoArmPlacement, twoArmPlacementFeasible,
   collectPlacementWatchEdges, buildEdgeWakeCSR, propagateTwoArmClue, intersectTwoArmClue,
   classifyTwoArmMoves, legFailureReason, legFitsFast, isArmCapped, formatChainEdgeSets,
-  findTwoArmPair, describeTwoArmPairForced,
+  findTwoArmPair, describeTwoArmPairForced, findTwoArmEndConflict,
 } from './_segment_rays.js';
 
 /** True if edge `x` is in any Geradeweg clue's local watch neighborhood (used for lookahead frontier). */
@@ -653,9 +653,6 @@ export function findGeradeAdj2Wall(P, st) {
 /** Medium (weight 14): fallback when all remaining valid layouts of clue `g` agree on a forced segment or X. */
 export function findGeradePlacements(P, st, opts) { return findGeradeByKind(P, st, 'fallback', opts); }
 
-let gwDegBuf = new Uint8Array(0);
-const gwFeasBuf = [];
-
 /**
  * Medium (weight 15): drawing an edge `x` in a Geradeweg clue's watch neighborhood completes
  * degree 2 at a degree-1 endpoint (crossing out its remaining open exits), leaving that single
@@ -663,79 +660,19 @@ const gwFeasBuf = [];
  */
 export function findGeradeEndConflict(P, st, opts = null) {
   if (!P.hasGeradeweg) return [];
-  const fast = Boolean(opts && opts.fast);
-  const { N, ed, edgeA, edgeB, geradeweg } = P;
-  const e = st.e;
-  if (gwDegBuf.length < N) gwDegBuf = new Uint8Array(N);
-  gwDegBuf.fill(0, 0, N);
-  for (let x = 0; x < P.numEdges; x++) {
-    if (e[x] === E_ON) {
-      gwDegBuf[edgeA[x]]++;
-      gwDegBuf[edgeB[x]]++;
-    }
+  const raw = findTwoArmEndConflict(P, st, P.geradeweg, opts);
+  for (let i = 0; i < raw.length; i++) {
+    const inf = raw[i].info;
+    raw[i].info = {
+      gwIdx: inf.clueIdx,
+      cell: inf.cell,
+      n: inf.clue.n,
+      edge: inf.edge,
+      closedVerts: inf.closedVerts,
+      closedOff: inf.closedOff,
+    };
   }
-  const out = [];
-  const seen = new Set();
-  const undo = [];
-  for (let k = 0; k < geradeweg.length; k++) {
-    const g = geradeweg[k];
-    const pls = g.placements;
-    let feasLen = 0;
-    for (let i = 0; i < pls.length; i++) {
-      if (twoArmPlacementFeasible(st, pls[i])) gwFeasBuf[feasLen++] = pls[i];
-    }
-    if (feasLen < 2) continue;
-    const we = g.watchEdges;
-    for (let i = 0; i < we.length; i++) {
-      const x = we[i];
-      if (e[x] !== E_UNKNOWN || seen.has(x)) continue;
-      const a = edgeA[x], b = edgeB[x];
-      const aOne = gwDegBuf[a] === 1, bOne = gwDegBuf[b] === 1;
-      if (!aOne && !bOne) continue;
-
-      undo.length = 0;
-      e[x] = E_ON;
-      undo.push(x);
-      let anyClosedOff = false;
-      if (aOne) {
-        const a4 = a * 4;
-        for (let d = 0; d < 4; d++) {
-          const ux = ed[a4 + d];
-          if (ux >= 0 && e[ux] === E_UNKNOWN) { e[ux] = E_OFF; undo.push(ux); anyClosedOff = true; }
-        }
-      }
-      if (bOne) {
-        const b4 = b * 4;
-        for (let d = 0; d < 4; d++) {
-          const ux = ed[b4 + d];
-          if (ux >= 0 && e[ux] === E_UNKNOWN) { e[ux] = E_OFF; undo.push(ux); anyClosedOff = true; }
-        }
-      }
-      let anyOk = false;
-      if (anyClosedOff) {
-        for (let j = 0; j < feasLen; j++) {
-          if (twoArmPlacementFeasible(st, gwFeasBuf[j])) { anyOk = true; break; }
-        }
-      } else {
-        anyOk = true;
-      }
-      const closedOff = !anyOk ? undo.slice(1) : null;
-      for (let u = 0; u < undo.length; u++) e[undo[u]] = E_UNKNOWN;
-
-      if (!anyOk) {
-        seen.add(x);
-        const closedVerts = [];
-        if (aOne) closedVerts.push(a);
-        if (bOne) closedVerts.push(b);
-        out.push({
-          sets: [['e', x, E_OFF]],
-          info: { gwIdx: k, cell: g.cell, n: g.n, edge: x, closedVerts, closedOff },
-        });
-        if (fast) return out;
-      }
-    }
-  }
-  return out;
+  return raw;
 }
 
 export function findGeradePair(P, st, opts) {

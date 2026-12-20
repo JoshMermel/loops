@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   compile, solve, isSolved, parseCsv, toCsv, symmetryKey, puzzleHash,
-  initialState, propagate, decodeSolution, E_ON,
+  initialState, propagate, decodeSolution, E_ON, E_OFF,
 } from '../js/logic.js';
 import { rate, nextStep } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
@@ -10,7 +10,8 @@ import {
   balanceStates,
   findBalanceWhiteHalf, findBalanceNoRoom, findBalanceWhiteMatch,
   findBalanceBlackSpan, findBalanceNoPartner, findBalanceMustTurn,
-  findBalanceArmCap, findBalanceSharedExit, findBalanceMinSpan, findBalancePlacements, findBalancePair,
+  findBalanceArmCap, findBalanceSharedExit, findBalanceMinSpan, findBalancePlacements,
+  findBalanceEndConflict, findBalancePair,
 } from '../js/variants/balance.js';
 import { autoXForced } from '../js/marks.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
@@ -234,6 +235,71 @@ test('Balance Loop live error highlights (zero false positives), Auto-X, and hum
   assert.ok(hPair.some((h) => h.sets[0][1] === PPair.ed[1 * 4 + 2] && h.sets[0][2] === E_ON));
   const expPair = explainStep(PPair, { rule: 'balancePair', sets: hPair[0].sets, info: hPair[0].info });
   assert.ok(expPair && expPair.nudge && expPair.text && expPair.roles.clue.length && expPair.roles.problem.length);
+
+  // balanceEndConflict: white 4 at (0,2) on top border with (0,0)-(0,1) blocked and (1,0)-(1,1) ON (deg 1 at B2):
+  // Only R+D (2+2) and H? Wait: for white 4 (arms 2+2), on top border (0,2) with L=2 (blocked at A1) -> only H (2+2) and R+D (2+2):
+  // Actually use white 2 (arms 1+1) at (0,2) on 5x5: H (B1-C1-D1, turning down at B1-B2 & D1-D2) and C (R+D or L+D).
+  // Block D1-E1 & (0,1)-(1,1)? Even simpler: white 4 (arms 2+2) at (1,2) with up blocked, left blocked at (1,0)-(1,1)?
+  // White 2 (arms 1+1) at (0,2) with (0,2)-(0,3) OFF (right blocked -> only L+D: B1-C1 + C1-C2), wait that's 1 layout.
+  // White 4 (arms 2+2) at (0,2): H (A1-B1-C1-D1-E1, turning down at A1-A2) and C (R+D: C1-D1-E1 + C1-C2-C3) and C (L+D: A1-B1-C1 + C1-C2-C3).
+  // Block A1-B1 -> L+D and H die; instead block D1-D2 & D1-E1? Better: white 2 at (0,2) with (0,3)-(1,3) OFF -> R+D and H both need D1-D2!
+  // Simplest: white 2 (1+1) at (0,2) on 5x5, (0,0)-(0,1) ON (Wait: cap at B1 fails if A1-B1 ON!).
+  // Use white 2 at (0,2): H=(B1-C1-D1) needs B1-B2; C=(R+D: C1-D1 + C1-C2) needs C2-B2 or C2-D2!
+  // Block C2-D2 (OFF), block B1-A1 (OFF -> B1 must turn down B1-B2 for H), and draw B2-B3 (ON -> B2 has deg 1!):
+  // Wait: if B2-C2 is drawn, B2 closes (B1-B2 OFF -> kills H & L+D) AND B2-C2 is ON while C2-D2 is OFF -> R+D still works!
+  // Instead make white 4 (2+2) at (0,2) on 5x5:
+  //   - L+D (A1-B1-C1 + C1-C2-C3): passes straight through C2 -> B2-C2 must be OFF!
+  //   - R+D (C1-D1-E1 + C1-C2-C3): passes straight through C2 -> B2-C2 must be OFF!
+  //   - H (A1-B1-C1-D1-E1): passes straight through B1 -> B1-B2 must be OFF! Wait, H needs A1-A2, not B1-B2.
+  // Use unnumbered W at (0,2) with (0,0)-(0,1) OFF (left reach 1), (0,2)-(0,3) open, (0,3)-(0,4) OFF (right reach 1):
+  //   - H (1+1: B1-C1-D1) needs B1-B2 ON!
+  //   - C (L+D 1+1: B1-C1 + C1-C2) ALSO needs B1-B2 ON!
+  //   - C (R+D 1+1: C1-D1 + C1-C2) needs C2-B2 or C2-D2; if C2-D2 is ON? No, if C2-D2 is OFF, R+D needs B2-C2 ON!
+  //   - Even better: unnumbered W at (0,2) with (0,0)-(0,1) OFF (left reach 1), (0,2)-(1,2) open (down reach 2), (0,3)-(0,4) open (right reach 2):
+  //     Block D1-D2 (OFF) so R+D(1+1) dies; only H(1+1: B1-C1-D1, needs B1-B2) and R+D(2+2: C1-D1-E1 + C1-C2-C3, needs B2-C2 OFF) survive!
+  //     And A2-B2 is ON (deg 1 at B2): drawing B2-C2 closes B2 (B1-B2 OFF -> kills H(1+1) & L+D(1+1)) AND blocks R+D(2+2) at C2!
+  const PEnd = compile({
+    name: 'bl-end-conflict', rows: 5, cols: 5, clues: [],
+    balance: [{ r: 0, c: 2, t: 'W', n: 0 }],
+  });
+  const stEnd = initialState(PEnd);
+  stEnd.e[PEnd.ed[(0 * 5 + 0) * 4 + 1]] = E_OFF; // A1-B1 OFF (left reach 1)
+  stEnd.e[PEnd.ed[(0 * 5 + 3) * 4 + 2]] = E_OFF; // D1-D2 OFF (kills R+D 1+1 and H 1+1? Wait: H 1+1 turns at D1-D2 too!)
+  // Keep D1-D2 OPEN, block (1,2)-(1,3) [C2-D2] OFF and (0,3)-(0,4) [D1-E1] open; instead block (0,1)-(0,2) wait:
+  // If A1-B1 OFF and C2-D2 OFF and C2-C3 ON (down >= 2!): then only H(1+1, needs B1-B2) and R+D(2+2, needs B2-C2 OFF) survive!
+  stEnd.e[PEnd.ed[(0 * 5 + 3) * 4 + 2]] = 0;     // keep D1-D2 open for H(1+1)
+  stEnd.e[PEnd.ed[(1 * 5 + 2) * 4 + 2]] = E_ON;  // C2-C3 ON -> any down arm has length >= 2 (kills L+D 1+1 and R+D 1+1), leaving H(1+1) and R+D(2+2)
+  stEnd.e[PEnd.ed[(1 * 5 + 0) * 4 + 1]] = E_ON;  // A2-B2 ON -> B2 has degree 1!
+  const targetEnd = PEnd.ed[(1 * 5 + 1) * 4 + 1]; // B2-C2
+  const hEnd = findBalanceEndConflict(PEnd, stEnd);
+  const endHit = hEnd.find((h) => h.sets.some(([k, x, v]) => k === 'e' && x === targetEnd && v === E_OFF));
+  assert.ok(endHit, 'balanceEndConflict must cross out B2-C2 when drawing it kills both surviving layouts of W@C1');
+  const expEnd = explainStep(PEnd, { rule: 'balanceEndConflict', sets: endHit.sets, info: endHit.info });
+  assert.ok(expEnd && expEnd.text.includes('completes degree 2') && expEnd.roles.focus.length >= 1);
+
+  // balancePair Pass 2 (non-incident watchEdges): B at (0,4) [E1] (left arm pinned to 2, E1-E2 ON) and
+  // unnumbered W at (3,4) [E4] (left arm D4-E4 pinned to 1 -> must take L+U(1+1) or L+D(1+1)).
+  // Neither incident edge of E4 breaks E1, so Pass 1 finds nothing; Pass 2 tests non-incident E2-E3:
+  // drawing E2-E3 forces B@E1 to extend past len 2 (drawing E3-E4), which kills both L+U and L+D on W@E4 -> E2-E3 OFF!
+  const PNonInc = compile({
+    name: 'bl-pair-watch', rows: 5, cols: 5, clues: [],
+    balance: [{ r: 0, c: 4, t: 'B', n: 0 }, { r: 3, c: 4, t: 'W', n: 0 }],
+  });
+  const stNI = initialState(PNonInc);
+  stNI.e[PNonInc.ed[(0 * 5 + 3) * 4 + 1]] = E_ON;  // D1-E1 ON
+  stNI.e[PNonInc.ed[(0 * 5 + 2) * 4 + 1]] = E_ON;  // C1-D1 ON
+  stNI.e[PNonInc.ed[(0 * 5 + 1) * 4 + 1]] = E_OFF; // B1-C1 OFF (E1 left arm capped at 2)
+  stNI.e[PNonInc.ed[(0 * 5 + 4) * 4 + 2]] = E_ON;  // E1-E2 ON
+  stNI.e[PNonInc.ed[(3 * 5 + 3) * 4 + 1]] = E_ON;  // D4-E4 ON (W@E4 left arm len 1)
+  stNI.e[PNonInc.ed[(3 * 5 + 2) * 4 + 1]] = E_OFF; // C4-D4 OFF (W@E4 left arm capped at 1)
+  const e23 = PNonInc.ed[(1 * 5 + 4) * 4 + 2];     // E2-E3 (non-incident to both E1 and E4!)
+  const hNI = findBalancePair(PNonInc, stNI);
+  const niHit = hNI.find((h) => h.sets.some(([k, x, v]) => k === 'e' && x === e23 && v === E_OFF));
+  assert.ok(niHit, 'balancePair Pass 2 must catch non-incident watchEdge E2-E3');
+  assert.equal(niHit.info.dir, -1);
+  const expNI = explainStep(PNonInc, { rule: 'balancePair', sets: niHit.sets, info: niHit.info });
+  assert.ok(expNI && expNI.text.includes('E3–E4') && !expNI.text.includes('undefined'), `unexpected text: ${expNI?.text}`);
+  assert.ok(expNI.nudge && !expNI.nudge.includes('undefined'), `unexpected nudge: ${expNI?.nudge}`);
 });
 
 test('generatePuzzle balance produces unique, sound, hint-solvable puzzles with explanations', () => {

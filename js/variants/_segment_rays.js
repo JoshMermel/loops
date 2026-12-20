@@ -519,13 +519,97 @@ export function formatChainEdgeSets(P, sets, edgeName, joinList) {
   return parts.join(' and ');
 }
 
-// Reusable zero-allocation scratch buffers for findTwoArmPair (never called recursively)
+// Reusable zero-allocation scratch buffers for findTwoArmPair & findTwoArmEndConflict (never called recursively)
 let pairSimE = new Int8Array(0);
 let pairApplied = new Int32Array(0);
 let pairSeenB = new Int32Array(0);
 let pairSeenBSeq = 0;
 const pairFeasA = [];
 const pairSubA = [];
+let ecDegBuf = new Uint8Array(0);
+const ecFeasBuf = [];
+
+/**
+ * Shared single-clue degree-2 closure conflict finder for vertex-ray variants (Geradeweg, Balance Loop).
+ * If drawing an undecided edge `x` in `cl.watchEdges` completes degree 2 at a degree-1 endpoint
+ * (crossing out its remaining open exits) and leaves `cl` with zero feasible layouts, cross out `x`.
+ */
+export function findTwoArmEndConflict(P, st, clues, opts = null) {
+  if (!clues || !clues.length) return [];
+  const fast = Boolean(opts && opts.fast);
+  const getPlacements = (opts && opts.getPlacements) || ((_st, cl) => cl.placements);
+  const { N, ed, edgeA, edgeB } = P;
+  const e = st.e;
+  if (ecDegBuf.length < N) ecDegBuf = new Uint8Array(N);
+  ecDegBuf.fill(0, 0, N);
+  for (let x = 0; x < P.numEdges; x++) {
+    if (e[x] === E_ON) {
+      ecDegBuf[edgeA[x]]++;
+      ecDegBuf[edgeB[x]]++;
+    }
+  }
+  const out = [];
+  const seen = new Set();
+  const undo = [];
+  for (let k = 0; k < clues.length; k++) {
+    const cl = clues[k];
+    const pls = getPlacements(st, cl);
+    let feasLen = 0;
+    for (let i = 0; i < pls.length; i++) {
+      if (twoArmPlacementFeasible(st, pls[i])) ecFeasBuf[feasLen++] = pls[i];
+    }
+    if (feasLen < 2) continue;
+    const we = cl.watchEdges;
+    for (let i = 0; i < we.length; i++) {
+      const x = we[i];
+      if (e[x] !== E_UNKNOWN || seen.has(x)) continue;
+      const a = edgeA[x], b = edgeB[x];
+      const aOne = ecDegBuf[a] === 1, bOne = ecDegBuf[b] === 1;
+      if (!aOne && !bOne) continue;
+
+      undo.length = 0;
+      e[x] = E_ON;
+      undo.push(x);
+      let anyClosedOff = false;
+      if (aOne) {
+        const a4 = a * 4;
+        for (let d = 0; d < 4; d++) {
+          const ux = ed[a4 + d];
+          if (ux >= 0 && e[ux] === E_UNKNOWN) { e[ux] = E_OFF; undo.push(ux); anyClosedOff = true; }
+        }
+      }
+      if (bOne) {
+        const b4 = b * 4;
+        for (let d = 0; d < 4; d++) {
+          const ux = ed[b4 + d];
+          if (ux >= 0 && e[ux] === E_UNKNOWN) { e[ux] = E_OFF; undo.push(ux); anyClosedOff = true; }
+        }
+      }
+      let anyOk = true;
+      if (anyClosedOff) {
+        anyOk = false;
+        for (let j = 0; j < feasLen; j++) {
+          if (twoArmPlacementFeasible(st, ecFeasBuf[j])) { anyOk = true; break; }
+        }
+      }
+      const closedOff = !anyOk ? undo.slice(1) : null;
+      for (let u = 0; u < undo.length; u++) e[undo[u]] = E_UNKNOWN;
+
+      if (!anyOk) {
+        seen.add(x);
+        const closedVerts = [];
+        if (aOne) closedVerts.push(a);
+        if (bOne) closedVerts.push(b);
+        out.push({
+          sets: [['e', x, E_OFF]],
+          info: { clueIdx: k, clue: cl, cell: cl.cell, edge: x, closedVerts, closedOff },
+        });
+        if (fast) return out;
+      }
+    }
+  }
+  return out;
+}
 
 function ensurePairScratch(numEdges, numClues) {
   if (pairSimE.length < numEdges) {
@@ -547,6 +631,7 @@ function ensurePairScratch(numEdges, numClues) {
 export function findTwoArmPair(P, st, clues, wakeOff, wakeData, opts = null) {
   if (!clues || clues.length < 2 || !wakeOff || !wakeData) return [];
   const fast = Boolean(opts && opts.fast);
+  const includeWatchEdges = Boolean(opts && opts.includeWatchEdges);
   const getPlacements = (opts && opts.getPlacements) || ((_st, cl) => cl.placements);
   const e = st.e;
   const ed = P.ed;
@@ -559,6 +644,134 @@ export function findTwoArmPair(P, st, clues, wakeOff, wakeData, opts = null) {
   const out = [];
   const seenKey = new Set();
 
+  const tryEdgeOnClue = (a, clA, c4, weA, feasLen, x, d) => {
+    for (let m = 0; m < 2; m++) {
+      const tryVal = m === 0 ? E_ON : E_OFF;
+      const forceVal = m === 0 ? E_OFF : E_ON;
+      const key = x * 2 + (forceVal === E_ON ? 1 : 0);
+      if (seenKey.has(key)) continue;
+
+      simE[x] = tryVal;
+      let subLen = 0;
+      for (let i = 0; i < feasLen; i++) {
+        const pl = pairFeasA[i];
+        if (twoArmPlacementFeasible(simSt, pl)) pairSubA[subLen++] = pl;
+      }
+      if (subLen === 0 || subLen === feasLen) {
+        simE[x] = E_UNKNOWN;
+        continue;
+      }
+
+      const { count, hasH, hasV, hasC, seq, stamp, onCnt, offCnt } = tallyTwoArmPlacements(P, simSt, pairSubA, subLen);
+      let appLen = 0;
+      applied[appLen++] = x;
+      let forcedEdge = -1, forcedEdgeVal = 0;
+      if (count > 0) {
+        for (let i = 0; i < weA.length; i++) {
+          const y = weA[i];
+          if (simE[y] !== E_UNKNOWN || stamp[y] !== seq) continue;
+          if (onCnt[y] === count) {
+            simE[y] = E_ON;
+            applied[appLen++] = y;
+            if (forcedEdge < 0 || forcedEdgeVal !== E_ON) { forcedEdge = y; forcedEdgeVal = E_ON; }
+          } else if (offCnt[y] === count) {
+            simE[y] = E_OFF;
+            applied[appLen++] = y;
+            if (forcedEdge < 0) { forcedEdge = y; forcedEdgeVal = E_OFF; }
+          }
+        }
+      }
+
+      let brokenB = -1;
+      if (appLen > 1) {
+        if (++pairSeenBSeq >= 0x7ffffff0) { seenB.fill(0); pairSeenBSeq = 1; }
+        const bSeq = pairSeenBSeq;
+        seenB[a] = bSeq;
+        for (let i = 0; i < appLen && brokenB < 0; i++) {
+          const y = applied[i];
+          for (let k = wakeOff[y]; k < wakeOff[y + 1]; k++) {
+            const b = wakeData[k];
+            if (seenB[b] === bSeq) continue;
+            seenB[b] = bSeq;
+            const plsB = getPlacements(simSt, clues[b]);
+            let anyOk = false;
+            for (let j = 0; j < plsB.length; j++) {
+              if (twoArmPlacementFeasible(simSt, plsB[j])) { anyOk = true; break; }
+            }
+            if (!anyOk) { brokenB = b; break; }
+          }
+        }
+      }
+
+      if (brokenB < 0) {
+        for (let i = 0; i < appLen; i++) simE[applied[i]] = E_UNKNOWN;
+        continue;
+      }
+      seenKey.add(key);
+      const clB = clues[brokenB];
+      // Prefer naming a forced edge from A that actually touches B's watchEdges (E_ON before E_OFF)
+      let bEdge = -1, bEdgeVal = 0;
+      const weB = clB.watchEdges;
+      for (let i = 1; i < appLen; i++) {
+        const y = applied[i];
+        if (weB.includes(y)) {
+          const v = simE[y];
+          if (bEdge < 0 || (bEdgeVal !== E_ON && v === E_ON)) { bEdge = y; bEdgeVal = v; }
+        }
+      }
+      if (bEdge >= 0) { forcedEdge = bEdge; forcedEdgeVal = bEdgeVal; }
+      for (let i = 0; i < appLen; i++) simE[applied[i]] = E_UNKNOWN;
+      {
+        const p0 = pairSubA[0];
+        let sameDirs = true;
+        let dirMask = (1 << p0.d1) | (1 << p0.d2);
+        for (let i = 1; i < subLen; i++) {
+          const pi = pairSubA[i];
+          if (pi.d1 !== p0.d1 || pi.d2 !== p0.d2) sameDirs = false;
+          dirMask &= (1 << pi.d1) | (1 << pi.d2);
+        }
+        const alreadyFixedDirs = sameDirs
+          && ed[c4 + p0.d1] >= 0 && e[ed[c4 + p0.d1]] === E_ON
+          && ed[c4 + p0.d2] >= 0 && e[ed[c4 + p0.d2]] === E_ON;
+        let subSharedDir = -1;
+        if (!sameDirs) {
+          for (let sd = 0; sd < 4; sd++) {
+            if (sd === d || !(dirMask & (1 << sd))) continue;
+            const sx = ed[c4 + sd];
+            if (sx >= 0 && e[sx] === E_UNKNOWN) { subSharedDir = sd; break; }
+          }
+        }
+        const subKind = (hasH && !hasV && !hasC) ? 'H'
+          : (hasV && !hasH && !hasC) ? 'V'
+            : (hasC && !hasH && !hasV) ? 'C'
+              : 'M';
+        out.push({
+          sets: [['e', x, forceVal]],
+          info: {
+            cell: clA.cell,
+            otherCell: clB.cell,
+            dir: d,
+            edge: x,
+            forceVal,
+            sameDirs,
+            alreadyFixedDirs,
+            subDir1: p0.d1,
+            subDir2: p0.d2,
+            subSharedDir,
+            subKind,
+            forcedEdge,
+            forcedEdgeVal,
+            clueA: clA,
+            clueB: clB,
+          },
+        });
+        if (fast) return true;
+      }
+    }
+    return false;
+  };
+
+  // Pass 1: direct exit edges incident to clue A
   for (let a = 0; a < clues.length; a++) {
     const clA = clues[a];
     const plsA = getPlacements(st, clA);
@@ -574,106 +787,29 @@ export function findTwoArmPair(P, st, clues, wakeOff, wakeData, opts = null) {
     for (let d = 0; d < 4; d++) {
       const x = ed[c4 + d];
       if (x < 0 || e[x] !== E_UNKNOWN) continue;
+      if (tryEdgeOnClue(a, clA, c4, weA, feasLen, x, d)) return out;
+    }
+  }
 
-      for (let m = 0; m < 2; m++) {
-        const tryVal = m === 0 ? E_ON : E_OFF;
-        const forceVal = m === 0 ? E_OFF : E_ON;
-        const key = x * 2 + (forceVal === E_ON ? 1 : 0);
-        if (seenKey.has(key)) continue;
+  // Pass 2 (opt-in, only when Pass 1 finds nothing): non-incident watchEdges of clue A
+  if (includeWatchEdges && out.length === 0) {
+    for (let a = 0; a < clues.length; a++) {
+      const clA = clues[a];
+      const plsA = getPlacements(st, clA);
+      let feasLen = 0;
+      for (let i = 0; i < plsA.length; i++) {
+        const pl = plsA[i];
+        if (twoArmPlacementFeasible(st, pl)) pairFeasA[feasLen++] = pl;
+      }
+      if (feasLen < 2) continue;
 
-        simE[x] = tryVal;
-        let subLen = 0;
-        for (let i = 0; i < feasLen; i++) {
-          const pl = pairFeasA[i];
-          if (twoArmPlacementFeasible(simSt, pl)) pairSubA[subLen++] = pl;
-        }
-        if (subLen === 0 || subLen === feasLen) {
-          simE[x] = E_UNKNOWN;
-          continue;
-        }
-
-        const { count, hasH, hasV, hasC, seq, stamp, onCnt, offCnt } = tallyTwoArmPlacements(P, simSt, pairSubA, subLen);
-        let appLen = 0;
-        applied[appLen++] = x;
-        if (count > 0) {
-          for (let i = 0; i < weA.length; i++) {
-            const y = weA[i];
-            if (simE[y] !== E_UNKNOWN || stamp[y] !== seq) continue;
-            if (onCnt[y] === count) {
-              simE[y] = E_ON;
-              applied[appLen++] = y;
-            } else if (offCnt[y] === count) {
-              simE[y] = E_OFF;
-              applied[appLen++] = y;
-            }
-          }
-        }
-
-        let brokenB = -1;
-        if (appLen > 1) {
-          if (++pairSeenBSeq >= 0x7ffffff0) { seenB.fill(0); pairSeenBSeq = 1; }
-          const bSeq = pairSeenBSeq;
-          seenB[a] = bSeq;
-          for (let i = 0; i < appLen && brokenB < 0; i++) {
-            const y = applied[i];
-            for (let k = wakeOff[y]; k < wakeOff[y + 1]; k++) {
-              const b = wakeData[k];
-              if (seenB[b] === bSeq) continue;
-              seenB[b] = bSeq;
-              const plsB = getPlacements(simSt, clues[b]);
-              let anyOk = false;
-              for (let j = 0; j < plsB.length; j++) {
-                if (twoArmPlacementFeasible(simSt, plsB[j])) { anyOk = true; break; }
-              }
-              if (!anyOk) { brokenB = b; break; }
-            }
-          }
-        }
-
-        for (let i = 0; i < appLen; i++) simE[applied[i]] = E_UNKNOWN;
-
-        if (brokenB >= 0) {
-          seenKey.add(key);
-          const p0 = pairSubA[0];
-          let sameDirs = true;
-          let dirMask = (1 << p0.d1) | (1 << p0.d2);
-          for (let i = 1; i < subLen; i++) {
-            const pi = pairSubA[i];
-            if (pi.d1 !== p0.d1 || pi.d2 !== p0.d2) sameDirs = false;
-            dirMask &= (1 << pi.d1) | (1 << pi.d2);
-          }
-          let subSharedDir = -1;
-          if (!sameDirs) {
-            for (let sd = 0; sd < 4; sd++) {
-              if (sd === d || !(dirMask & (1 << sd))) continue;
-              const sx = ed[c4 + sd];
-              if (sx >= 0 && e[sx] === E_UNKNOWN) { subSharedDir = sd; break; }
-            }
-          }
-          const subKind = (hasH && !hasV && !hasC) ? 'H'
-            : (hasV && !hasH && !hasC) ? 'V'
-              : (hasC && !hasH && !hasV) ? 'C'
-                : 'M';
-          const clB = clues[brokenB];
-          out.push({
-            sets: [['e', x, forceVal]],
-            info: {
-              cell: clA.cell,
-              otherCell: clB.cell,
-              dir: d,
-              edge: x,
-              forceVal,
-              sameDirs,
-              subDir1: p0.d1,
-              subDir2: p0.d2,
-              subSharedDir,
-              subKind,
-              clueA: clA,
-              clueB: clB,
-            },
-          });
-          if (fast) return out;
-        }
+      const c4 = clA.cell * 4;
+      const inc0 = ed[c4], inc1 = ed[c4 + 1], inc2 = ed[c4 + 2], inc3 = ed[c4 + 3];
+      const weA = clA.watchEdges;
+      for (let i = 0; i < weA.length; i++) {
+        const x = weA[i];
+        if (e[x] !== E_UNKNOWN || x === inc0 || x === inc1 || x === inc2 || x === inc3) continue;
+        if (tryEdgeOnClue(a, clA, c4, weA, feasLen, x, -1)) return out;
       }
     }
   }
@@ -681,7 +817,10 @@ export function findTwoArmPair(P, st, clues, wakeOff, wakeData, opts = null) {
 }
 
 /** Concise clause describing what clue A is forced to do under the ruled-out hypothesis in `findTwoArmPair`. */
-export function describeTwoArmPairForced(info) {
+export function describeTwoArmPairForced(info, P = null, edgeName = null) {
+  if (info.alreadyFixedDirs && P && edgeName && info.forcedEdge !== undefined && info.forcedEdge >= 0) {
+    return `${info.forcedEdgeVal === E_ON ? 'to draw' : 'to block'} ${edgeName(P, info.forcedEdge)}`;
+  }
   if (info.sameDirs) {
     if ((info.subDir1 ^ 2) === info.subDir2) {
       return `to go straight ${info.subDir1 === 0 || info.subDir1 === 2 ? 'vertically' : 'horizontally'}`;
@@ -691,5 +830,8 @@ export function describeTwoArmPairForced(info) {
   if (info.subSharedDir >= 0) return `to go ${DIR_WORD[info.subSharedDir]}`;
   if (info.subKind === 'H') return 'to go straight horizontally';
   if (info.subKind === 'V') return 'to go straight vertically';
+  if (P && edgeName && info.forcedEdge !== undefined && info.forcedEdge >= 0) {
+    return `${info.forcedEdgeVal === E_ON ? 'to draw' : 'to block'} ${edgeName(P, info.forcedEdge)}`;
+  }
   return 'to force nearby segments';
 }
