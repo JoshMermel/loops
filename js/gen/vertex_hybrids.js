@@ -18,7 +18,7 @@ import { allowedBalance } from './balance.js';
 const VERTEX_FAMS = new Set(['masyu', 'geradeweg', 'shingoki', 'balance']);
 const WB_FAMS = new Set(['masyu', 'shingoki', 'balance']);
 
-export const PAIR_HYBRID_SPECS = {
+const PAIR_HYBRID_SPECS = {
   // Geradeweg + existing top-level families (6)
   'geradeweg-masyu': { a: 'geradeweg', b: 'masyu' },
   'geradeweg-slither': { a: 'geradeweg', b: 'slither' },

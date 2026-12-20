@@ -524,9 +524,18 @@ let pairSimE = new Int8Array(0);
 let pairApplied = new Int32Array(0);
 let pairSeenB = new Int32Array(0);
 let pairSeenBSeq = 0;
+let pairSeenKey = new Int32Array(0);
+let pairSeenKeySeq = 0;
+let pairEndTouch = new Int32Array(0);
+let pairEndTouchSeq = 0;
+let pairCandX = new Int32Array(64);
+let pairCandMask = new Uint8Array(64);
 const pairFeasA = [];
 const pairSubA = [];
 let ecDegBuf = new Uint8Array(0);
+let ecSeen = new Int32Array(0);
+let ecSeenSeq = 0;
+const ecUndo = [];
 const ecFeasBuf = [];
 
 /**
@@ -538,19 +547,20 @@ export function findTwoArmEndConflict(P, st, clues, opts = null) {
   if (!clues || !clues.length) return [];
   const fast = Boolean(opts && opts.fast);
   const getPlacements = (opts && opts.getPlacements) || ((_st, cl) => cl.placements);
-  const { N, ed, edgeA, edgeB } = P;
+  const { N, numEdges, ed, edgeA, edgeB } = P;
   const e = st.e;
   if (ecDegBuf.length < N) ecDegBuf = new Uint8Array(N);
   ecDegBuf.fill(0, 0, N);
-  for (let x = 0; x < P.numEdges; x++) {
+  for (let x = 0; x < numEdges; x++) {
     if (e[x] === E_ON) {
       ecDegBuf[edgeA[x]]++;
       ecDegBuf[edgeB[x]]++;
     }
   }
+  if (ecSeen.length < numEdges) { ecSeen = new Int32Array(numEdges); ecSeenSeq = 0; }
+  if (++ecSeenSeq >= 0x7ffffff0) { ecSeen.fill(0); ecSeenSeq = 1; }
+  const seenSeq = ecSeenSeq;
   const out = [];
-  const seen = new Set();
-  const undo = [];
   for (let k = 0; k < clues.length; k++) {
     const cl = clues[k];
     const pls = getPlacements(st, cl);
@@ -562,27 +572,27 @@ export function findTwoArmEndConflict(P, st, clues, opts = null) {
     const we = cl.watchEdges;
     for (let i = 0; i < we.length; i++) {
       const x = we[i];
-      if (e[x] !== E_UNKNOWN || seen.has(x)) continue;
+      if (e[x] !== E_UNKNOWN || ecSeen[x] === seenSeq) continue;
       const a = edgeA[x], b = edgeB[x];
       const aOne = ecDegBuf[a] === 1, bOne = ecDegBuf[b] === 1;
       if (!aOne && !bOne) continue;
 
-      undo.length = 0;
+      ecUndo.length = 0;
       e[x] = E_ON;
-      undo.push(x);
+      ecUndo.push(x);
       let anyClosedOff = false;
       if (aOne) {
         const a4 = a * 4;
         for (let d = 0; d < 4; d++) {
           const ux = ed[a4 + d];
-          if (ux >= 0 && e[ux] === E_UNKNOWN) { e[ux] = E_OFF; undo.push(ux); anyClosedOff = true; }
+          if (ux >= 0 && e[ux] === E_UNKNOWN) { e[ux] = E_OFF; ecUndo.push(ux); anyClosedOff = true; }
         }
       }
       if (bOne) {
         const b4 = b * 4;
         for (let d = 0; d < 4; d++) {
           const ux = ed[b4 + d];
-          if (ux >= 0 && e[ux] === E_UNKNOWN) { e[ux] = E_OFF; undo.push(ux); anyClosedOff = true; }
+          if (ux >= 0 && e[ux] === E_UNKNOWN) { e[ux] = E_OFF; ecUndo.push(ux); anyClosedOff = true; }
         }
       }
       let anyOk = true;
@@ -592,11 +602,11 @@ export function findTwoArmEndConflict(P, st, clues, opts = null) {
           if (twoArmPlacementFeasible(st, ecFeasBuf[j])) { anyOk = true; break; }
         }
       }
-      const closedOff = !anyOk ? undo.slice(1) : null;
-      for (let u = 0; u < undo.length; u++) e[undo[u]] = E_UNKNOWN;
+      const closedOff = !anyOk ? ecUndo.slice(1) : null;
+      for (let u = 0; u < ecUndo.length; u++) e[ecUndo[u]] = E_UNKNOWN;
 
       if (!anyOk) {
-        seen.add(x);
+        ecSeen[x] = seenSeq;
         const closedVerts = [];
         if (aOne) closedVerts.push(a);
         if (bOne) closedVerts.push(b);
@@ -615,6 +625,12 @@ function ensurePairScratch(numEdges, numClues) {
   if (pairSimE.length < numEdges) {
     pairSimE = new Int8Array(numEdges);
     pairApplied = new Int32Array(numEdges);
+    pairEndTouch = new Int32Array(numEdges);
+    pairEndTouchSeq = 0;
+  }
+  if (pairSeenKey.length < numEdges * 2) {
+    pairSeenKey = new Int32Array(numEdges * 2);
+    pairSeenKeySeq = 0;
   }
   if (pairSeenB.length < numClues) {
     pairSeenB = new Int32Array(numClues);
@@ -641,15 +657,17 @@ export function findTwoArmPair(P, st, clues, wakeOff, wakeData, opts = null) {
   const simSt = { e: simE, cell: st.cell, shColor: st.shColor };
   const applied = pairApplied;
   const seenB = pairSeenB;
+  if (++pairSeenKeySeq >= 0x7ffffff0) { pairSeenKey.fill(0); pairSeenKeySeq = 1; }
+  const keySeq = pairSeenKeySeq;
   const out = [];
-  const seenKey = new Set();
 
-  const tryEdgeOnClue = (a, clA, c4, weA, feasLen, x, d) => {
+  const tryEdgeOnClue = (a, clA, c4, weA, feasLen, x, d, tryMask = 3) => {
     for (let m = 0; m < 2; m++) {
+      if ((tryMask & (1 << m)) === 0) continue;
       const tryVal = m === 0 ? E_ON : E_OFF;
       const forceVal = m === 0 ? E_OFF : E_ON;
       const key = x * 2 + (forceVal === E_ON ? 1 : 0);
-      if (seenKey.has(key)) continue;
+      if (pairSeenKey[key] === keySeq) continue;
 
       simE[x] = tryVal;
       let subLen = 0;
@@ -707,7 +725,7 @@ export function findTwoArmPair(P, st, clues, wakeOff, wakeData, opts = null) {
         for (let i = 0; i < appLen; i++) simE[applied[i]] = E_UNKNOWN;
         continue;
       }
-      seenKey.add(key);
+      pairSeenKey[key] = keySeq;
       const clB = clues[brokenB];
       // Prefer naming a forced edge from A that actually touches B's watchEdges (E_ON before E_OFF)
       let bEdge = -1, bEdgeVal = 0;
@@ -792,6 +810,8 @@ export function findTwoArmPair(P, st, clues, wakeOff, wakeData, opts = null) {
   }
 
   // Pass 2 (opt-in, only when Pass 1 finds nothing): non-incident watchEdges of clue A
+  // Pre-tally each clue's feasible placements once so we skip edges that cannot force any new
+  // edge on clue A in O(1) (bit-identical to testing every watchEdge).
   if (includeWatchEdges && out.length === 0) {
     for (let a = 0; a < clues.length; a++) {
       const clA = clues[a];
@@ -806,10 +826,55 @@ export function findTwoArmPair(P, st, clues, wakeOff, wakeData, opts = null) {
       const c4 = clA.cell * 4;
       const inc0 = ed[c4], inc1 = ed[c4 + 1], inc2 = ed[c4 + 2], inc3 = ed[c4 + 3];
       const weA = clA.watchEdges;
+      const { seq, stamp, onCnt, offCnt } = tallyTwoArmPlacements(P, st, pairFeasA, feasLen);
+      let maxCnt = 0;
+      for (let i = 0; i < weA.length; i++) {
+        const y = weA[i];
+        if (e[y] !== E_UNKNOWN || stamp[y] !== seq) continue;
+        const oc = onCnt[y], fc = offCnt[y];
+        if (oc > maxCnt) maxCnt = oc;
+        if (fc > maxCnt) maxCnt = fc;
+      }
+      // Mark edges that belong to a free (both-UNKNOWN) endpoint perpendicular pair on any feasible placement
+      if (++pairEndTouchSeq >= 0x7ffffff0) { pairEndTouch.fill(0); pairEndTouchSeq = 1; }
+      const etSeq = pairEndTouchSeq;
+      for (let i = 0; i < feasLen; i++) {
+        const pl = pairFeasA[i];
+        const e1p0 = pl.end1p0, e1p1 = pl.end1p1;
+        if (e1p0 >= 0 && e1p1 >= 0 && e[e1p0] === E_UNKNOWN && e[e1p1] === E_UNKNOWN) {
+          pairEndTouch[e1p0] = etSeq;
+          pairEndTouch[e1p1] = etSeq;
+        }
+        const e2p0 = pl.end2p0, e2p1 = pl.end2p1;
+        if (e2p0 >= 0 && e2p1 >= 0 && e[e2p0] === E_UNKNOWN && e[e2p1] === E_UNKNOWN) {
+          pairEndTouch[e2p0] = etSeq;
+          pairEndTouch[e2p1] = etSeq;
+        }
+      }
+
+      if (pairCandX.length < weA.length) {
+        const cap = Math.max(weA.length, pairCandX.length * 2);
+        pairCandX = new Int32Array(cap);
+        pairCandMask = new Uint8Array(cap);
+      }
+      let nCand = 0;
       for (let i = 0; i < weA.length; i++) {
         const x = weA[i];
         if (e[x] !== E_UNKNOWN || x === inc0 || x === inc1 || x === inc2 || x === inc3) continue;
-        if (tryEdgeOnClue(a, clA, c4, weA, feasLen, x, -1)) return out;
+        const stOk = stamp[x] === seq;
+        const killOn = stOk ? offCnt[x] : 0;
+        const killOff = stOk ? onCnt[x] : 0;
+        const isFreeEnd = pairEndTouch[x] === etSeq;
+        let mask = 0;
+        if (killOn > 0 && (isFreeEnd || killOn + maxCnt >= feasLen)) mask |= 1;
+        if (killOff > 0 && (isFreeEnd || killOff + maxCnt >= feasLen)) mask |= 2;
+        if (mask) {
+          pairCandX[nCand] = x;
+          pairCandMask[nCand++] = mask;
+        }
+      }
+      for (let i = 0; i < nCand; i++) {
+        if (tryEdgeOnClue(a, clA, c4, weA, feasLen, pairCandX[i], -1, pairCandMask[i])) return out;
       }
     }
   }

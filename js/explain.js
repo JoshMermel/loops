@@ -11,8 +11,8 @@ import { explainHybridStep, describeHybridChainStep } from './variants/hybrids.j
 import { ROLES, cellName, edgeName, faceName, describeMarks } from './hintcheck.js';
 export { ROLES, cellName, edgeName, faceName, describeMarks };
 
-export const BADGE_CHARS = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩', '⑪', '⑫'];
-export const badgeChar = (n) => (n >= 1 && n <= BADGE_CHARS.length ? BADGE_CHARS[n - 1] : `(${n})`);
+const BADGE_CHARS = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩', '⑪', '⑫'];
+const badgeChar = (n) => (n >= 1 && n <= BADGE_CHARS.length ? BADGE_CHARS[n - 1] : `(${n})`);
 const BADGE_SCAN_RE = /[①-⑫]/g;
 
 /**

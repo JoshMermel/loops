@@ -25,7 +25,7 @@ export function shuffle(arr, rng) {
   return arr;
 }
 
-export function makeDualGrid(rows, cols) {
+function makeDualGrid(rows, cols) {
   const fr = rows - 1, fc = cols - 1, F = fr * fc;
   const inS = new Uint8Array(F);
   const at = (r, c) => (r >= 0 && c >= 0 && r < fr && c < fc ? inS[r * fc + c] : 0);
@@ -148,7 +148,7 @@ export function randomLoop(rows, cols, rng, { targetFill = null, steps = null } 
 }
 
 /** True if every pair of faces in `orb` has Chebyshev distance > 1 (non-overlapping 3x3 neighborhoods). */
-export function orbitIsDisjoint(orb) {
+function orbitIsDisjoint(orb) {
   for (let i = 0; i < orb.length; i++) {
     const r0 = orb[i][0], c0 = orb[i][1];
     for (let j = i + 1; j < orb.length; j++) {
@@ -326,7 +326,7 @@ export function allowedMidloop(rows, cols, edges, grid = null, includeLen = fals
  *   'brackets', 'x-bracket', 'spiral', 'stairs', 'small-x', 'bricks', 'dominoes',
  *   'ltiles', 'mirror-ltiles', 'herringbone', 'slashes', 'zigzags'
  */
-export function clueFilterFor(layout, rows, cols, rng = null) {
+function clueFilterFor(layout, rows, cols, rng = null) {
   if (!layout || layout === 'none') return (cs) => cs;
   if (layout === 'checkerboard') return (cs) => cs.filter((c) => ((c.r + c.c) & 1) === 0);
   if (layout === 'interior') return (cs) => cs.filter((c) => c.r > 0 && c.r < rows - 1 && c.c > 0 && c.c < cols - 1);
@@ -891,7 +891,7 @@ export function swissCheeseVoids(rows, cols, rng, { minHoles = null, maxHoles = 
  * - Regular 4-active-corner faces toggle in O(1) via `canToggle(r, c)`.
  * - Interior hole super-faces (`P.holeList[h]`) toggle all together via an exact single-cycle check.
  */
-export function makeShapedDualGrid(P) {
+function makeShapedDualGrid(P) {
   const { rows, cols, N, faceExterior, faceHoleId, holeList } = P;
   const fr = rows - 1, fc = cols - 1, F = fr * fc;
   const inS = new Uint8Array(F);
@@ -1212,7 +1212,7 @@ export function checkHybridNecessity(P, rand, { maxNodes = 30000, knownSolE = nu
 }
 
 /** Binary-search the largest index in `[0, hi)` whose `evalAt(mid)` satisfies `isWithin(r)`. */
-export function binarySearchMaxWithin(hi, deadline, evalAt, isWithin, { initBest = 0, initRated = null } = {}) {
+function binarySearchMaxWithin(hi, deadline, evalAt, isWithin, { initBest = 0, initRated = null } = {}) {
   let lo = 0, bestMid = initBest, bestRated = initRated;
   while (lo + 1 < hi && Date.now() < deadline) {
     const mid = (lo + hi) >> 1;

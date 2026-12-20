@@ -6,7 +6,7 @@ import {
   readJsonList, readJsonObject, warnOnce,
 } from './storage_keys.js';
 
-export const MAX_LOCAL_FILE_CHARS = 512 * 1024;
+const MAX_LOCAL_FILE_CHARS = 512 * 1024;
 export { SAVE_PREFIX };
 export const BACKUP_VERSION = 1;
 const IDB_NAME = 'loops-files';

@@ -3,7 +3,7 @@ import { warnOnce } from './storage_keys.js';
 // Page-side controller for opt-in offline play (sw.js + Cache Storage).
 export const CACHE_PREFIX = 'loops-';
 export const BOOK_CACHE = 'loops-books-v1';
-export const SW_PATH = './sw.js';
+const SW_PATH = './sw.js';
 
 const CONCURRENCY = 4;
 const SW_TIMEOUT_MS = 15000;

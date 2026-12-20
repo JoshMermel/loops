@@ -1708,6 +1708,52 @@ function findCorralParityBound(P, st) {
   return out;
 }
 
+// Reusable zero-GC scratch buffers for findCorralCorridor & findCorralCapPinch
+let ccOnDeg = new Uint8Array(0);
+let ccIsCorr = new Uint8Array(0);
+let ccVisited = new Uint8Array(0);
+let ccEx0 = new Int32Array(0);
+let ccNb0 = new Int32Array(0);
+let ccEx1 = new Int32Array(0);
+let ccNb1 = new Int32Array(0);
+let ccDirty = new Uint8Array(0);
+let cpSeenKey = new Int32Array(0);
+let cpSeenSeq = 0;
+let cpEdgeVis = new Int32Array(0);
+let cpVisSeq = 0;
+let cpChecked = new Int32Array(0);
+let cpChkSeq = 0;
+let cpTouchedMark = new Int32Array(0);
+let cpTouchedList = new Int32Array(0);
+let cpTchSeq = 0;
+const cpPair2 = [0, 0];
+
+function ensureCorralHotScratch(N, E, K) {
+  if (ccOnDeg.length < N) {
+    ccOnDeg = new Uint8Array(N);
+    ccIsCorr = new Uint8Array(N);
+    ccVisited = new Uint8Array(N);
+    ccEx0 = new Int32Array(N);
+    ccNb0 = new Int32Array(N);
+    ccEx1 = new Int32Array(N);
+    ccNb1 = new Int32Array(N);
+  }
+  if (ccDirty.length < K) {
+    ccDirty = new Uint8Array(K);
+    cpChecked = new Int32Array(K);
+    cpTouchedMark = new Int32Array(K);
+    cpTouchedList = new Int32Array(K);
+    cpChkSeq = 0;
+    cpTchSeq = 0;
+  }
+  if (cpEdgeVis.length < E) {
+    cpEdgeVis = new Int32Array(E);
+    cpSeenKey = new Int32Array(E * 3);
+    cpVisSeq = 0;
+    cpSeenSeq = 0;
+  }
+}
+
 /**
  * Hard Rule: Corral Forced Corridor (`corralCorridor`).
  * A chain (or ring) of empty 2-exit vertices couples all of its edges to take the same state
@@ -1717,20 +1763,23 @@ function findCorralParityBound(P, st) {
  */
 function findCorralCorridor(P, st) {
   if (!P.hasCorral) return [];
-  const { N, ed, nb, edgeA, edgeB, corral, _ekOff: ekOff, _ekData: ekData, faceEdges: fe, corralAt } = P;
+  const { N, numEdges, ed, nb, edgeA, edgeB, corral, _ekOff: ekOff, _ekData: ekData, faceEdges: fe, corralAt } = P;
   const fr = P.rows - 1, fc = P.cols - 1;
   const faceExt = P.faceExterior || null;
   const e = st.e, cell = st.cell;
+  const K = corral.length;
+  ensureCorralHotScratch(N, numEdges, K);
 
-  const onDeg = new Uint8Array(N);
+  const onDeg = ccOnDeg;
+  onDeg.fill(0, 0, N);
   const exList = P._krEdgeX;
   for (let i = 0; i < exList.length; i++) {
     const x = exList[i];
     if (e[x] === E_ON) { onDeg[edgeA[x]]++; onDeg[edgeB[x]]++; }
   }
 
-  const isCorr = new Uint8Array(N);
-  const exitsOf = new Array(N);
+  const isCorr = ccIsCorr;
+  isCorr.fill(0, 0, N);
   for (let i = 0; i < N; i++) {
     if (cell[i] !== UNKNOWN || onDeg[i] !== 0) continue;
     const i4 = i * 4;
@@ -1746,12 +1795,15 @@ function findCorralCorridor(P, st) {
     }
     if (cnt === 2) {
       isCorr[i] = 1;
-      exitsOf[i] = [[e0, n0], [e1, n1]];
+      ccEx0[i] = e0; ccNb0[i] = n0;
+      ccEx1[i] = e1; ccNb1[i] = n1;
     }
   }
 
-  const visited = new Uint8Array(N);
-  const dirty = new Uint8Array(corral.length);
+  const visited = ccVisited;
+  visited.fill(0, 0, N);
+  const dirty = ccDirty;
+  dirty.fill(0, 0, K);
   const out = [];
 
   for (let start = 0; start < N; start++) {
@@ -1763,22 +1815,21 @@ function findCorralCorridor(P, st) {
         if (cur === start) return { closed: true, cells, edges };
         visited[cur] = 1;
         cells.push(cur);
-        const [a, b] = exitsOf[cur];
-        const next = a[1] === prev ? b : a;
-        edges.push(next[0]);
+        const takeB = ccNb0[cur] === prev;
+        edges.push(takeB ? ccEx1[cur] : ccEx0[cur]);
         prev = cur;
-        cur = next[1];
+        cur = takeB ? ccNb1[cur] : ccNb0[cur];
       }
       return { closed: false, cells, edges };
     };
     visited[start] = 1;
-    const w1 = walk(exitsOf[start][0][0], exitsOf[start][0][1]);
+    const w1 = walk(ccEx0[start], ccNb0[start]);
     let cells, edges;
     if (w1.closed) {
       cells = [start, ...w1.cells];
       edges = w1.edges;
     } else {
-      const w2 = walk(exitsOf[start][1][0], exitsOf[start][1][1]);
+      const w2 = walk(ccEx1[start], ccNb1[start]);
       cells = [...w1.cells.reverse(), start, ...w2.cells];
       edges = [...w1.edges.reverse(), ...w2.edges];
     }
@@ -1899,12 +1950,15 @@ function findCorralCorridor(P, st) {
  */
 function findCorralCapPinch(P, st) {
   if (!P.hasCorral) return [];
-  const { N, ed, nb, edgeA, edgeB, corral, _ekOff: ekOff, _ekData: ekData, faceEdges: fe } = P;
+  const { N, numEdges, ed, nb, edgeA, edgeB, corral, _ekOff: ekOff, _ekData: ekData, faceEdges: fe } = P;
   const fr = P.rows - 1, fc = P.cols - 1;
   const faceExt = P.faceExterior || null;
   const e = st.e, cell = st.cell;
+  const K = corral.length;
+  ensureCorralHotScratch(N, numEdges, K);
 
-  const baseDeg = new Uint8Array(N);
+  const baseDeg = ccOnDeg;
+  baseDeg.fill(0, 0, N);
   const exList = P._krEdgeX;
   for (let i = 0; i < exList.length; i++) {
     const x = exList[i];
@@ -1912,7 +1966,9 @@ function findCorralCapPinch(P, st) {
   }
 
   const out = [];
-  const seenKey = new Set();
+  const seenStamp = ++cpSeenSeq;
+  if (seenStamp >= 0x7fffffff) { cpSeenKey.fill(0); cpSeenSeq = 1; }
+  const seenTag = cpSeenSeq;
   const undo = [];
   const degDeltas = [];
   const setTemp = (x, val) => {
@@ -1970,13 +2026,14 @@ function findCorralCapPinch(P, st) {
   };
 
   const checkCorralsTouchedBy = (edgesList) => {
-    const checked = new Set();
+    let chkTag = ++cpChkSeq;
+    if (chkTag >= 0x7fffffff) { cpChecked.fill(0); chkTag = cpChkSeq = 1; }
     for (let i = 0; i < edgesList.length; i++) {
       const ox = edgesList[i];
       for (let j = ekOff[ox], end = ekOff[ox + 1]; j < end; j++) {
         const ci = ekData[j];
-        if (checked.has(ci)) continue;
-        checked.add(ci);
+        if (cpChecked[ci] === chkTag) continue;
+        cpChecked[ci] = chkTag;
         const kr = corral[ci];
         if (sideOf(kr) === 'I') {
           const f4 = kr.f * 4;
@@ -1998,7 +2055,7 @@ function findCorralCapPinch(P, st) {
 
   // Mode A: doubleCap / capStrand (x = E_OFF on clue A's frontier -> A caps -> corner breaks clue B or strands)
   const frontEdges = [-1, -1, -1, -1];
-  for (let ciA = 0; ciA < corral.length; ciA++) {
+  for (let ciA = 0; ciA < K; ciA++) {
     const krA = corral[ciA];
     const rs0 = rayStatsInto(krA, e, null, RS0);
     if (rs0.totalMin > krA.n || rs0.totalMax < krA.n) continue;
@@ -2009,7 +2066,7 @@ function findCorralCapPinch(P, st) {
     for (let d = 0; d < 4; d++) {
       const x = frontEdges[d];
       if (x < 0 || e[x] !== E_UNKNOWN) continue;
-      if (seenKey.has(x * 3 + E_ON)) continue;
+      if (cpSeenKey[x * 3 + E_ON] === seenTag) continue;
 
       setTemp(x, E_OFF);
       const rs1 = rayStatsInto(krA, e, null, RS1);
@@ -2047,27 +2104,28 @@ function findCorralCapPinch(P, st) {
       }
       restore();
       if (hit) {
-        seenKey.add(x * 3 + E_ON);
+        cpSeenKey[x * 3 + E_ON] = seenTag;
         out.push({ sets: [['e', x, E_ON]], info: hit });
       }
     }
   }
 
   // Mode B: capCollision & deadEndPinch (y = E_ON at deg-1 vertex -> forcedOff (+ 1-hop deadEnd) -> breaks clue or triggers cap collision)
-  const edgeVisited = new Set();
+  let visTag = ++cpVisSeq;
+  if (visTag >= 0x7fffffff) { cpEdgeVis.fill(0); visTag = cpVisSeq = 1; }
   for (let v = 0; v < N; v++) {
     if (baseDeg[v] !== 1) continue;
     const v4 = v * 4;
     for (let d = 0; d < 4; d++) {
       const y = ed[v4 + d];
-      if (y < 0 || e[y] !== E_UNKNOWN || edgeVisited.has(y)) continue;
-      edgeVisited.add(y);
-      if (seenKey.has(y * 3 + E_OFF)) continue;
+      if (y < 0 || e[y] !== E_UNKNOWN || cpEdgeVis[y] === visTag) continue;
+      cpEdgeVis[y] = visTag;
+      if (cpSeenKey[y * 3 + E_OFF] === seenTag) continue;
 
       setTemp(y, E_ON);
       const forcedOff = [];
-      const a = edgeA[y], b = edgeB[y];
-      const vBroke0 = propagateVerts([a, b], forcedOff);
+      cpPair2[0] = edgeA[y]; cpPair2[1] = edgeB[y];
+      const vBroke0 = propagateVerts(cpPair2, forcedOff);
       let hit = null;
       if (!vBroke0 && forcedOff.length) {
         // 1-hop dead-end cascade from forcedOff
@@ -2124,7 +2182,8 @@ function findCorralCapPinch(P, st) {
               if (uCnt === 1 && lastX >= 0) {
                 setTemp(lastX, E_ON);
                 if (pocketVert < 0) pocketVert = u;
-                const vB = propagateVerts([edgeA[lastX], edgeB[lastX]], pocketOff);
+                cpPair2[0] = edgeA[lastX]; cpPair2[1] = edgeB[lastX];
+                const vB = propagateVerts(cpPair2, pocketOff);
                 if (vB) pocketBroke = true;
               }
             }
@@ -2144,12 +2203,21 @@ function findCorralCapPinch(P, st) {
         }
         if (!hit) {
           const allOff = deadOff.length ? [...forcedOff, ...deadOff] : forcedOff;
-          const touchedA = new Set();
+          let tchTag = ++cpTchSeq;
+          if (tchTag >= 0x7fffffff) { cpTouchedMark.fill(0); tchTag = cpTchSeq = 1; }
+          let nTouched = 0;
           for (let i = 0; i < allOff.length; i++) {
             const ox = allOff[i];
-            for (let j = ekOff[ox], end = ekOff[ox + 1]; j < end; j++) touchedA.add(ekData[j]);
+            for (let j = ekOff[ox], end = ekOff[ox + 1]; j < end; j++) {
+              const ci = ekData[j];
+              if (cpTouchedMark[ci] !== tchTag) {
+                cpTouchedMark[ci] = tchTag;
+                cpTouchedList[nTouched++] = ci;
+              }
+            }
           }
-          for (const ciA of touchedA) {
+          for (let ti = 0; ti < nTouched; ti++) {
+            const ciA = cpTouchedList[ti];
             const krA = corral[ciA];
             const rs1 = rayStatsInto(krA, e, null, RS1);
             if (rs1.totalMin > krA.n) continue; // already handled by corralWallCap
@@ -2191,7 +2259,7 @@ function findCorralCapPinch(P, st) {
       }
       restore();
       if (hit) {
-        seenKey.add(y * 3 + E_OFF);
+        cpSeenKey[y * 3 + E_OFF] = seenTag;
         out.push({ sets: [['e', y, E_OFF]], info: hit });
       }
     }

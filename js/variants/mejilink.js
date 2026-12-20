@@ -54,7 +54,7 @@ export function canonicalizeMeji(rawIds, fr, fc) {
 }
 
 /** Encode canonical tile IDs `meji` (length `fr * fc`) into `<wallHex>` or `<wallHex>N<neutralHex>`. */
-export function encodeMejiWalls(meji, fr, fc) {
+function encodeMejiWalls(meji, fr, fc) {
   const hWalls = (fr - 1) * fc;
   const vWalls = fr * (fc - 1);
   const totalBits = hWalls + vWalls;
@@ -107,7 +107,7 @@ export function encodeMejiWalls(meji, fr, fc) {
 }
 
 /** Decode `<wallHex>` or `<wallHex>N<neutralHex>` for an `fr x fc` dual grid into canonical signed tile IDs, or null. */
-export function decodeMejiWalls(payload, fr, fc) {
+function decodeMejiWalls(payload, fr, fc) {
   if (fr < 1 || fc < 1) return null;
   const nIdx = payload.indexOf('N');
   const hex = nIdx >= 0 ? payload.slice(0, nIdx) : payload;
@@ -902,7 +902,7 @@ function autoXMejilink(P, w, add) {
 // ------------------------------------------------------------ Named human rules
 
 /** Rule 1 (Beginner, weight 4): tile's loop-edge budget or unused-edge budget is completely full. */
-export function findMejiCount(P, st, { fast } = {}) {
+function findMejiCount(P, st, { fast } = {}) {
   if (!P.hasMejilink) return [];
   const e = st.e;
   const out = [];
@@ -976,7 +976,7 @@ export function findMejiChainBound(P, st, { fast } = {}) {
  * Rule 3 (Medium, weight 10): after crossing out an external branch at a tile corner, two adjacent
  * border chains merge into one combined corridor that now exceeds `remOn` or `remOff`.
  */
-export function findMejiMergedChain(P, st, { fast } = {}) {
+function findMejiMergedChain(P, st, { fast } = {}) {
   if (!P.hasMejilink) return [];
   const e = st.e;
   const out = [];
@@ -1021,7 +1021,7 @@ export function findMejiMergedChain(P, st, { fast } = {}) {
  * exactly ONE of those two chains must be drawn and the other crossed out!
  * Checks whether taking `w1` vs `w2` is feasible against the tile's remaining chain subset sums.
  */
-export function findMejiLineIn(P, st, { fast } = {}) {
+function findMejiLineIn(P, st, { fast } = {}) {
   if (!P.hasMejilink) return [];
   const e = st.e, ed = P.ed;
   const out = [];
@@ -1129,7 +1129,7 @@ export function findMejiLineIn(P, st, { fast } = {}) {
  * Rule 5 (Medium, weight 14): exact subset-sum over a tile's undecided border chain lengths
  * forces one or more chains ON or OFF (even though no single chain violates remOn/remOff alone).
  */
-export function findMejiSubsetSum(P, st, { fast } = {}) {
+function findMejiSubsetSum(P, st, { fast } = {}) {
   if (!P.hasMejilink) return [];
   const e = st.e;
   const out = [];
@@ -1190,7 +1190,7 @@ export function findMejiSubsetSum(P, st, { fast } = {}) {
  *   - If taking neither or both of `{w1, w2}` can never sum to `remOn`, the two borders at `v` must
  *     disagree -> draw `y`!
  */
-export function findMejiCornerBranch(P, st, { fast } = {}) {
+function findMejiCornerBranch(P, st, { fast } = {}) {
   if (!P.hasMejilink) return [];
   const e = st.e, ed = P.ed;
   const out = [];
@@ -1273,7 +1273,7 @@ export function findMejiCornerBranch(P, st, { fast } = {}) {
  *   - If T = Outside forces > needOn edges ON (or > needOff edges OFF), then T MUST be Inside!
  * Anchors `st.face[tile.repFace]` and forces every undecided border touching a known-color neighbor/EXT.
  */
-export function findMejiFaceAnchor(P, st, { fast } = {}) {
+function findMejiFaceAnchor(P, st, { fast } = {}) {
   if (!P.hasMejilink || !st.face) return [];
   const e = st.e, face = st.face;
   const dual = getDualEdges(P);

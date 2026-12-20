@@ -2030,7 +2030,7 @@ export function cluesToString(clues) {
 }
 
 /** Serialize fullBoard flag, voids, circle clues, active variant clues, and given edges/walls into the CSV clues field. */
-export function puzzleCluesToString(p) {
+function puzzleCluesToString(p) {
   const parts = [];
   if (p.fullBoard) parts.push('simple');
   if (p.regions && p.regions.length) parts.push(`RG:${encodeRegions(p.regions)}`);
@@ -2044,7 +2044,7 @@ export function puzzleCluesToString(p) {
 }
 
 /** Parse the CSV clues field into `{ clues, <variant fields>, fullBoard, givens, voids }`. */
-export function parseCluesField(s) {
+function parseCluesField(s) {
   const acc = { clues: [], givens: [], voids: [], fullBoard: false, regions: null };
   for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) acc[VARIANTS_CANONICAL[vi].field] = [];
   if (!s) return acc;
@@ -2072,10 +2072,6 @@ export function parseCluesField(s) {
     }
   }
   return acc;
-}
-
-export function cluesFromString(s) {
-  return parseCluesField(s).clues;
 }
 
 export function toCsvRow(p) {

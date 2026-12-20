@@ -8,9 +8,9 @@ import { tilesOutlinePath, interiorPlainVoids } from './board_geom.js';
 
 const INK = '#111', GRID = '#9a9a9a';
 const GRID_ATTRS = `class="print-grid-line" stroke="${GRID}" stroke-width="0.036" stroke-dasharray="0.01 0.19" stroke-dashoffset="0.005" stroke-linecap="round"`;
-export const MAX_PRINT = 500;
+const MAX_PRINT = 500;
 export const SITE_URL = 'https://joshmermelstein.com/loops/';
-export const SITE_TEXT = SITE_URL.replace(/^https:\/\//, '').replace(/\/$/, '');
+const SITE_TEXT = SITE_URL.replace(/^https:\/\//, '').replace(/\/$/, '');
 
 /** "1-10, 15, 20-22" -> { ids: [1..10, 15, 20, 21, 22] } or { error }. */
 export function parseSelection(text, total) {
@@ -29,18 +29,18 @@ export function parseSelection(text, total) {
   return { ids: [...ids].sort((x, y) => x - y) };
 }
 
-export const SIZES = {
+const SIZES = {
   comfortable: { label: 'Comfortable', puzzle: 7, answer: 4 },
   compact: { label: 'Compact', puzzle: 5.5, answer: 3.2 },
 };
-export const PAGE = { w: 186, h: 252, head: 14, caption: 8.5, colGap: 5, rowGap: 6 };
-export const RULES_BANNER_MM = 22;
+const PAGE = { w: 186, h: 252, head: 14, caption: 8.5, colGap: 5, rowGap: 6 };
+const RULES_BANNER_MM = 22;
 
 const isTallRuleCard = (it) => (
   it.id === 'castle' || (it.id === 'corral' && (it.figIds ? it.figIds.length > 2 : true))
 );
 
-export function rulesBannerMm(puzzles) {
+function rulesBannerMm(puzzles) {
   const { items } = printRulesModel(puzzles);
   const cardItems = items.filter((it) => it.cardId);
   if (!cardItems.length) return RULES_BANNER_MM;
@@ -56,7 +56,7 @@ const CAPTION_CHAR_MM = 2.0;
 
 export const boardUnits = (P) => [P.cols - 1 + 2 * SVG_PAD, P.rows - 1 + 2 * SVG_PAD];
 
-export function captionMm(P, answer = false) {
+function captionMm(P, answer = false) {
   const chars = 1 + 3 + (!answer && P.tier ? 3 + P.tier.length : 0);
   return chars * CAPTION_CHAR_MM;
 }

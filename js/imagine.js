@@ -81,13 +81,12 @@ export const isFrontierEdge = (P, st, x) => (
   || isBlockSlitherEdge(P, x)
 );
 
-export const MEDIUM_MAX = 28; // Medium ends at 28 (zero lookahead in Beginner/Medium)
 export const LOCAL_MAX = 63;  // imagineLocal (60..63) sits in Hard after direct named Hard rules (<= 58)
 export const HARD_MAX = 79;   // imagineTrace (70..79) sits in Hard behind named structural/shading rules; imagineChain (>= 80) sits in Expert
-export const AREA_MIN_COST = 74; // minimum possible cost for a simple area/shading contradiction (Hard: 74..78)
+const AREA_MIN_COST = 74; // minimum possible cost for a simple area/shading contradiction (Hard: 74..78)
 
 // Medium-tier inner rules allowed inside Expert `imagineChain` (never inside Medium `imagineLocal` or Hard `imagineTrace`).
-export const MEDIUM_INNER_RULES = new Set([
+const MEDIUM_INNER_RULES = new Set([
   'whiteBothStraight',
   'midLengthForce', 'midVertexParity',
   'castleRayDiff', 'castleTurnPair', 'castleRunBound', 'castleTurnExit',
@@ -147,7 +146,7 @@ export function isFoldedAtomicStep0(P, edge, step0, grayCell = -1) {
  *   - A folded atomic step-0 reaction (`blackExtend`/`blackWall`/`whiteStraight`/`midSymExtend`)
  *     does not add an extra step (0 extra steps when it is the only step before a contradiction).
  */
-export function countMentalSteps(P, edge, steps, grayCell = -1) {
+function countMentalSteps(P, edge, steps, grayCell = -1) {
   if (!steps.length) return 0;
   const start = isFoldedAtomicStep0(P, edge, steps[0], grayCell) ? 1 : 0;
   if (start >= steps.length) return 0;

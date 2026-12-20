@@ -437,6 +437,7 @@ let dpFwd = new Uint8Array(1024);
 let dpBwd = new Uint8Array(1024);
 let dpForcedE = new Int32Array(64);
 let dpForcedV = new Uint8Array(64);
+let dpPairMask = new Uint8Array(64);
 const rbSummary = { nUnk: 0, rem: 0, ng: 0, minTotal: 0, maxTotal: 0, oddIdx: -1, oddCount: 0 };
 
 function ensureRbScratch(len) {
@@ -451,6 +452,7 @@ function ensureRbScratch(len) {
     rbPerp = new Int32Array(cap);
     dpForcedE = new Int32Array(cap);
     dpForcedV = new Uint8Array(cap);
+    dpPairMask = new Uint8Array(cap);
   }
   const needDp = len * (len + 1) * 2;
   if (dpFwd.length < needDp) {
@@ -1407,6 +1409,53 @@ function castleRayBoundRuleFor(reason) {
 }
 
 /**
+ * Fast O(L) exactness guard: returns `false` when `partitionCastleRay` + `emitCastleRayBound`
+ * already models every constraint along `cw.edges` exactly (so `evalCastleRayDP` is provably a no-op).
+ */
+function rayNeedsDP(P, st, cw, s, checkExtremes) {
+  if (checkExtremes && (s.rem === s.minTotal || s.rem === s.maxTotal)) return true;
+  let nRuns = 0;
+  for (let g = 0; g < s.ng; g++) {
+    if (rbKind[g] === GRP_RUN && ++nRuns >= 2) return true;
+  }
+  const es = cw.edges;
+  const L = es.length;
+  const { ed, nb, edgeA, edgeB } = P;
+  const e = st.e, cell = st.cell;
+  const p0 = (cw.d + 1) & 3, p1 = (cw.d + 3) & 3;
+  let prevConstrained = false, prevIsTurn = false;
+  for (let i = 1; i < L; i++) {
+    const sv = cwSharedVert(edgeA, edgeB, es[i - 1], es[i]);
+    if (sv < 0) { prevConstrained = false; prevIsTurn = false; continue; }
+    const on0 = cwIsOn(ed, e, sv, p0), on1 = cwIsOn(ed, e, sv, p1);
+    const blk0 = cwIsBlk(ed, nb, e, cell, sv, p0), blk1 = cwIsBlk(ed, nb, e, cell, sv, p1);
+    const perpOn = (on0 ? 1 : 0) + (on1 ? 1 : 0);
+    if (perpOn === 2) {
+      if (e[es[i - 1]] !== E_OFF || e[es[i]] !== E_OFF) return true;
+      prevConstrained = false; prevIsTurn = false; continue;
+    }
+    if (cell[sv] === LOOP && perpOn === 0 && (blk0 || blk1)) return true;
+    const isStraight = perpOn === 0 && blk0 && blk1;
+    const isTurn = perpOn === 1;
+    if (isStraight || isTurn) {
+      const a = e[es[i - 1]], b = e[es[i]];
+      if (a !== E_UNKNOWN || b !== E_UNKNOWN) {
+        const otherBlk = isTurn ? (on0 ? blk1 : blk0) : false;
+        if (!(a === E_OFF && b === E_OFF && (isStraight || !otherBlk))) return true;
+        prevConstrained = false; prevIsTurn = false; continue;
+      }
+      if (prevConstrained && (isTurn || prevIsTurn)) return true;
+      prevConstrained = true;
+      prevIsTurn = isTurn;
+    } else {
+      prevConstrained = false;
+      prevIsTurn = false;
+    }
+  }
+  return false;
+}
+
+/**
  * Exact zero-allocation 1D DP along a single Castle Wall ray `cw` using only local vertex-degree
  * constraints at each shared ray vertex (catches coupled turn-limit + straight-corridor chains
  * that greedy left-to-right pairing in `partitionCastleRay` splits).
@@ -1426,6 +1475,28 @@ function evalCastleRayDP(P, st, cw, wantForced) {
   const { ed, nb, edgeA, edgeB } = P;
   const e = st.e, cell = st.cell;
   const p0 = (cw.d + 1) & 3, p1 = (cw.d + 3) & 3;
+
+  // Precompute 4-bit transition mask per shared vertex: bit (pv*2 + v) = pairAllowed(i, pv, v)
+  for (let i = 1; i < L; i++) {
+    const sv = cwSharedVert(edgeA, edgeB, es[i - 1], es[i]);
+    if (sv < 0) { dpPairMask[i] = 15; continue; }
+    const on0 = cwIsOn(ed, e, sv, p0), on1 = cwIsOn(ed, e, sv, p1);
+    const blk0 = cwIsBlk(ed, nb, e, cell, sv, p0), blk1 = cwIsBlk(ed, nb, e, cell, sv, p1);
+    const perpOn = (on0 ? 1 : 0) + (on1 ? 1 : 0);
+    const perpUnk = (!on0 && !blk0 ? 1 : 0) + (!on1 && !blk1 ? 1 : 0);
+    const isLoop = cell[sv] === LOOP;
+    let m = 0;
+    for (let pv = 0; pv <= 1; pv++) {
+      for (let v = 0; v <= 1; v++) {
+        const deg = pv + v + perpOn;
+        if (deg <= 2 && !(deg === 1 && perpUnk === 0) && !(isLoop && deg + perpUnk < 2)) {
+          m |= 1 << (pv * 2 + v);
+        }
+      }
+    }
+    dpPairMask[i] = m;
+  }
+
   const stride = (L + 1) * 2;
   const totalBytes = L * stride;
   dpFwd.fill(0, 0, totalBytes);
@@ -1434,31 +1505,18 @@ function evalCastleRayDP(P, st, cw, wantForced) {
   if (e0 !== E_ON) dpFwd[0] = 1;
   if (e0 !== E_OFF) dpFwd[(L + 1) + 1] = 1;
 
-  const pairAllowed = (i, a, b) => {
-    const sv = cwSharedVert(edgeA, edgeB, es[i - 1], es[i]);
-    if (sv < 0) return true;
-    const on0 = cwIsOn(ed, e, sv, p0), on1 = cwIsOn(ed, e, sv, p1);
-    const blk0 = cwIsBlk(ed, nb, e, cell, sv, p0), blk1 = cwIsBlk(ed, nb, e, cell, sv, p1);
-    const perpOn = (on0 ? 1 : 0) + (on1 ? 1 : 0);
-    const perpUnk = (!on0 && !blk0 ? 1 : 0) + (!on1 && !blk1 ? 1 : 0);
-    const deg = a + b + perpOn;
-    if (deg > 2) return false;
-    if (deg === 1 && perpUnk === 0) return false;
-    if (cell[sv] === LOOP && deg + perpUnk < 2) return false;
-    return true;
-  };
-
   for (let i = 1; i < L; i++) {
     const ev = e[es[i]];
     const allow0 = ev !== E_ON;
     const allow1 = ev !== E_OFF;
     const prevOff = (i - 1) * stride;
     const curOff = i * stride;
+    const m = dpPairMask[i];
     for (let v = 0; v <= 1; v++) {
       if (v === 0 ? !allow0 : !allow1) continue;
       const cBase = curOff + v * (L + 1);
       for (let pv = 0; pv <= 1; pv++) {
-        if (!pairAllowed(i, pv, v)) continue;
+        if (!(m & (1 << (pv * 2 + v)))) continue;
         const pBase = prevOff + pv * (L + 1);
         for (let c = 0; c <= i; c++) {
           if (dpFwd[pBase + c]) dpFwd[cBase + c + v] = 1;
@@ -1487,10 +1545,11 @@ function evalCastleRayDP(P, st, cw, wantForced) {
   for (let i = L - 2; i >= 0; i--) {
     const curOff = i * stride;
     const nxtOff = (i + 1) * stride;
+    const m = dpPairMask[i + 1];
     for (let pv = 0; pv <= 1; pv++) {
       const pBase = curOff + pv * (L + 1);
       for (let v = 0; v <= 1; v++) {
-        if (!pairAllowed(i + 1, pv, v)) continue;
+        if (!(m & (1 << (pv * 2 + v)))) continue;
         const cBase = nxtOff + v * (L + 1);
         const maxC = target - v;
         for (let c = 0; c <= maxC; c++) {
@@ -1571,7 +1630,7 @@ function evalCastleRayBoundOne(P, st, k, mode = 'all') {
         info: { castleIdx: k, cell: cw.cell, dir: cw.dir, n: cw.n, rem, reason, pivots, runLen },
       };
     }
-    if (mode === 'runBound' || mode === 'all') {
+    if ((mode === 'runBound' || mode === 'all') && rayNeedsDP(P, st, cw, s, mode === 'runBound')) {
       const nDp = evalCastleRayDP(P, st, cw, true);
       if (nDp < 0) return { contradiction: true };
       if (nDp > 0) {
@@ -1712,6 +1771,7 @@ function propagateCastleRayBoundOne(P, st, k, setEdge) {
   if (rem < effMin) return -1;
   if (rem > effMax || (effOdd === 0 && ((rem - effMin) & 1) === 1)) return -2;
   if (!setEdge) {
+    if (!rayNeedsDP(P, st, cw, s, false)) return 0;
     const dpRc = evalCastleRayDP(P, st, cw, false);
     return dpRc < 0 ? dpRc : 0;
   }
@@ -1723,6 +1783,7 @@ function propagateCastleRayBoundOne(P, st, k, setEdge) {
   });
   if (rc === 'abort') return -2;
   if (anyEmitted) return 0;
+  if (!rayNeedsDP(P, st, cw, s, false)) return 0;
   const nDp = evalCastleRayDP(P, st, cw, true);
   if (nDp < 0) return nDp;
   for (let i = 0; i < nDp; i++) {

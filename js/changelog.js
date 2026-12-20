@@ -9,8 +9,8 @@
 import { KEY_CHANGELOG_SEEN } from './storage_keys.js';
 
 export const CHANGELOG_SEEN_KEY = KEY_CHANGELOG_SEEN;
-export const CHANGELOG_MAX_AUTO = 5;
-export const CHANGELOG_MAX_MANUAL = 10;
+const CHANGELOG_MAX_AUTO = 5;
+const CHANGELOG_MAX_MANUAL = 10;
 
 // Splits changelog.md into [{ heading, body }] in file order. Anything
 // before the first `## ` (title, instructions comment) is ignored.

@@ -15,8 +15,8 @@ import { rotateRegionsCW } from './variants/_regions.js';
 import { numFacesOf } from './marks.js';
 
 export const MIN_PX = 26;
-export const FIT_MIN_PX = 14;
-export const MAX_PX = 48;
+const FIT_MIN_PX = 14;
+const MAX_PX = 48;
 
 /** Rotate a 4-bit direction mask (bits 0=U, 1=R, 2=D, 3=L) 90° clockwise. */
 const rotDirMaskCW = (m) => ((m << 1) | (m >> 3)) & 15;
@@ -73,7 +73,7 @@ export function rotatePuzzleCW(P) {
  * Map a valid edge index `x` in base puzzle `baseP` (R × C) to its corresponding
  * edge index in `rotatePuzzleCW(baseP)` (C × R). Returns -1 for off-board edges.
  */
-export function mapEdgeCW(baseP, x) {
+function mapEdgeCW(baseP, x) {
   if (x < 0 || x >= baseP.numEdges || baseP.edgeA[x] < 0) return -1;
   const R = baseP.rows, C = baseP.cols;
   const isVert = x & 1;
@@ -88,7 +88,7 @@ export function mapEdgeCW(baseP, x) {
 }
 
 /** Map a dual face index `f` in `baseP` ((R-1)×(C-1)) to its index in `rotatePuzzleCW(baseP)` ((C-1)×(R-1)). */
-export function mapFaceCW(baseP, f) {
+function mapFaceCW(baseP, f) {
   const fR = baseP.rows - 1, fC = baseP.cols - 1;
   if (fR <= 0 || fC <= 0 || f < 0 || f >= fR * fC) return -1;
   const fr = (f / fC) | 0, fc = f % fC;

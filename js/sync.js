@@ -10,11 +10,11 @@ import {
 export const SYNC_COLLECTION = 'loops_users';
 export const OWNER_KEY = KEY_OWNER;
 export const CLEARED_KEY = KEY_CLEARED_AT;
-export const LAST_SYNCED_KEY = KEY_LAST_SYNCED;
+const LAST_SYNCED_KEY = KEY_LAST_SYNCED;
 export const EPOCH_KEY = KEY_DATA_EPOCH;
-export const PROGRESS_PREFIXES = [KEY_SOLVED, KEY_BOOK_SOLVED, SAVE_PREFIX, KEY_CLEARED_AT, KEY_LAST_SYNCED];
+const PROGRESS_PREFIXES = [KEY_SOLVED, KEY_BOOK_SOLVED, SAVE_PREFIX, KEY_CLEARED_AT, KEY_LAST_SYNCED];
 
-export const FIREBASE_SDK_URLS = [
+const FIREBASE_SDK_URLS = [
   'https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js',
   'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js',
   'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js',
@@ -37,7 +37,7 @@ export async function loadFirebaseSdk(doc = typeof document !== 'undefined' ? do
   return Boolean(typeof globalThis !== 'undefined' && globalThis.firebase);
 }
 
-export const FIREBASE_CONFIG = {
+const FIREBASE_CONFIG = {
   apiKey: 'AIzaSyB0a0ypQx03ZtyYlJ9EvBD0cJqryRqDINA',
   authDomain: 'multiverse-star-battle.firebaseapp.com',
   projectId: 'multiverse-star-battle',
@@ -47,7 +47,7 @@ export const FIREBASE_CONFIG = {
 };
 
 const isProgressKey = (key) => PROGRESS_PREFIXES.some((prefix) => key.startsWith(prefix));
-export const asidePrefix = (uid) => `${KEY_ASIDE_PREFIX}${uid}:`;
+const asidePrefix = (uid) => `${KEY_ASIDE_PREFIX}${uid}:`;
 
 /** True if the store has any solved puzzles or in-progress board saves. */
 export function hasProgress(store) {
@@ -62,7 +62,7 @@ export function hasProgress(store) {
 }
 
 /** Delete all local progress keys (keeps settings, last-opened, and owner/aside keys). */
-export function dropProgress(store) {
+function dropProgress(store) {
   for (const key of store.keys().filter(isProgressKey)) store.del(key);
 }
 
@@ -91,7 +91,7 @@ function combineSaved(name, current, other) {
 }
 
 /** Set aside current progress under `loops_aside:<uid>:` so another account can use this browser. */
-export function setProgressAside(store, uid) {
+function setProgressAside(store, uid) {
   for (const key of store.keys().filter(isProgressKey)) {
     if (!moveKey(store, key, asidePrefix(uid) + key)) {
       restoreProgress(store, uid);
@@ -102,7 +102,7 @@ export function setProgressAside(store, uid) {
 }
 
 /** Restore progress previously set aside for `uid`, merging `loops_solved` with any current solves. */
-export function restoreProgress(store, uid) {
+function restoreProgress(store, uid) {
   const prefix = asidePrefix(uid);
   let restored = false;
   for (const key of store.keys()) {

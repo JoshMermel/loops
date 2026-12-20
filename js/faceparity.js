@@ -44,13 +44,6 @@ function expandFaceSetsFor(P, facePairs) {
   return sets;
 }
 
-/** Convert dual face index (0..F-1) to { r, c } or null for EXT. */
-export function faceCoords(P, f) {
-  const fr = P.rows - 1, fc = P.cols - 1, F = fr * fc;
-  if (f < 0 || f >= F) return null;
-  return { r: (f / fc) | 0, c: f % fc };
-}
-
 let fpParent = new Int32Array(0);
 let fpDiff = new Uint8Array(0);
 let fpStack = new Int32Array(0);
@@ -490,7 +483,7 @@ function shortestPath(adj, src, dst, maxDepth = Infinity, maxSeq = Infinity) {
  * existing `st.face` across known `E_ON` / `E_OFF` edges and interior void holes).
  * Matches `autoShadeCompute` in `js/marks.js` and is a no-op when `st.face` is null.
  */
-export function syncAutoFace(P, st, opts = null) {
+function syncAutoFace(P, st, opts = null) {
   if (!st.face) return;
   const sc = opts && opts.stepCache;
   if (sc && sc.autoFaceSynced) return;

@@ -25,7 +25,7 @@ export { onCount, availCount, applySets, oddOpenEnds, checkerImbalance, chokepoi
 
 import { TIERS, TIER_INFO, beyondHints } from './constants.js';
 export { TIERS, TIER_INFO, beyondHints };
-export const UNDETERMINED_WEIGHT = 100;
+const UNDETERMINED_WEIGHT = 100;
 
 // ------------------------------------------------------------ helpers
 
@@ -1479,13 +1479,20 @@ let cpVOn = new Int16Array(0);
 let cpVUnk = new Int16Array(0);
 let cpHOn = new Int16Array(0);
 let cpHUnk = new Int16Array(0);
+let cpSeen = new Int32Array(0);
+let cpSeenSeq = 0;
 
-function findCrossingParity(P, st) {
-  const { rows, cols, ed } = P;
+function findCrossingParity(P, st, opts) {
+  const { rows, cols, ed, numEdges } = P;
+  const e = st.e;
+  const fast = Boolean(opts && opts.fast);
   const W = cols + 1, H = rows + 1;
   const vSize = rows * W, hSize = cols * H;
   if (cpVOn.length < vSize) { cpVOn = new Int16Array(vSize); cpVUnk = new Int16Array(vSize); }
   if (cpHOn.length < hSize) { cpHOn = new Int16Array(hSize); cpHUnk = new Int16Array(hSize); }
+  if (cpSeen.length < numEdges) { cpSeen = new Int32Array(numEdges); cpSeenSeq = 0; }
+  let seenTag = ++cpSeenSeq;
+  if (seenTag >= 0x7fffffff) { cpSeen.fill(0); seenTag = cpSeenSeq = 1; }
 
   // Vertical boundary prefix sums: row r (1..rows-1) holds edges between row r-1 and row r
   for (let r = 1; r < rows; r++) {
@@ -1493,9 +1500,10 @@ function findCrossingParity(P, st) {
     let sOn = 0, sUnk = 0;
     cpVOn[base] = 0;
     cpVUnk[base] = 0;
+    const rowOff = r * cols * 4;
     for (let c = 0; c < cols; c++) {
-      const x = ed[(r * cols + c) * 4 + 0];
-      const ev = x >= 0 ? st.e[x] : E_OFF;
+      const x = ed[rowOff + c * 4];
+      const ev = x >= 0 ? e[x] : E_OFF;
       if (ev === E_ON) sOn++;
       else if (ev === E_UNKNOWN) sUnk++;
       cpVOn[base + c + 1] = sOn;
@@ -1510,7 +1518,7 @@ function findCrossingParity(P, st) {
     cpHUnk[base] = 0;
     for (let r = 0; r < rows; r++) {
       const x = ed[(r * cols + c) * 4 + 3];
-      const ev = x >= 0 ? st.e[x] : E_OFF;
+      const ev = x >= 0 ? e[x] : E_OFF;
       if (ev === E_ON) sOn++;
       else if (ev === E_UNKNOWN) sUnk++;
       cpHOn[base + r + 1] = sOn;
@@ -1518,36 +1526,30 @@ function findCrossingParity(P, st) {
     }
   }
 
-  const seen = new Set();
   const out = [];
-  const checkRect = (r1, r2, c1, c2) => {
-    const topUnk = r1 > 0 ? cpVUnk[r1 * W + c2 + 1] - cpVUnk[r1 * W + c1] : 0;
-    if (topUnk > 1) return;
-    const botUnk = r2 < rows - 1 ? cpVUnk[(r2 + 1) * W + c2 + 1] - cpVUnk[(r2 + 1) * W + c1] : 0;
-    if (topUnk + botUnk > 1) return;
-    const leftUnk = c1 > 0 ? cpHUnk[c1 * H + r2 + 1] - cpHUnk[c1 * H + r1] : 0;
-    if (topUnk + botUnk + leftUnk > 1) return;
-    const rightUnk = c2 < cols - 1 ? cpHUnk[(c2 + 1) * H + r2 + 1] - cpHUnk[(c2 + 1) * H + r1] : 0;
-    if (topUnk + botUnk + leftUnk + rightUnk !== 1) return;
-
+  const emitRect = (r1, r2, c1, c2, topUnk, botUnk, leftUnk) => {
     let lastX = -1;
     if (topUnk === 1) {
-      for (let c = c1; c <= c2; c++) { const x = ed[(r1 * cols + c) * 4 + 0]; if (x >= 0 && st.e[x] === E_UNKNOWN) { lastX = x; break; } }
+      for (let c = c1; c <= c2; c++) { const x = ed[(r1 * cols + c) * 4 + 0]; if (x >= 0 && e[x] === E_UNKNOWN) { lastX = x; break; } }
     } else if (botUnk === 1) {
-      for (let c = c1; c <= c2; c++) { const x = ed[(r2 * cols + c) * 4 + 2]; if (x >= 0 && st.e[x] === E_UNKNOWN) { lastX = x; break; } }
+      for (let c = c1; c <= c2; c++) { const x = ed[(r2 * cols + c) * 4 + 2]; if (x >= 0 && e[x] === E_UNKNOWN) { lastX = x; break; } }
     } else if (leftUnk === 1) {
-      for (let r = r1; r <= r2; r++) { const x = ed[(r * cols + c1) * 4 + 3]; if (x >= 0 && st.e[x] === E_UNKNOWN) { lastX = x; break; } }
+      for (let r = r1; r <= r2; r++) { const x = ed[(r * cols + c1) * 4 + 3]; if (x >= 0 && e[x] === E_UNKNOWN) { lastX = x; break; } }
     } else {
-      for (let r = r1; r <= r2; r++) { const x = ed[(r * cols + c2) * 4 + 1]; if (x >= 0 && st.e[x] === E_UNKNOWN) { lastX = x; break; } }
+      for (let r = r1; r <= r2; r++) { const x = ed[(r * cols + c2) * 4 + 1]; if (x >= 0 && e[x] === E_UNKNOWN) { lastX = x; break; } }
     }
-    if (lastX < 0 || seen.has(lastX)) return;
-    seen.add(lastX);
+    if (lastX < 0 || cpSeen[lastX] === seenTag) return;
+    cpSeen[lastX] = seenTag;
 
     const on = (r1 > 0 ? cpVOn[r1 * W + c2 + 1] - cpVOn[r1 * W + c1] : 0)
       + (r2 < rows - 1 ? cpVOn[(r2 + 1) * W + c2 + 1] - cpVOn[(r2 + 1) * W + c1] : 0)
       + (c1 > 0 ? cpHOn[c1 * H + r2 + 1] - cpHOn[c1 * H + r1] : 0)
       + (c2 < cols - 1 ? cpHOn[(c2 + 1) * H + r2 + 1] - cpHOn[(c2 + 1) * H + r1] : 0);
     const val = (on & 1) ? E_ON : E_OFF;
+    if (fast) {
+      out.push({ sets: [['e', lastX, val]], info: null });
+      return;
+    }
     const area = [];
     for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) {
       const u = r * cols + c;
@@ -1557,22 +1559,54 @@ function findCrossingParity(P, st) {
   };
 
   // 1. Row cuts and column cuts (cheapest to see)
-  for (let r = 0; r < rows - 1; r++) checkRect(0, r, 0, cols - 1);
-  for (let c = 0; c < cols - 1; c++) checkRect(0, rows - 1, 0, c);
-  // 2. Corner-anchored quadrants
-  for (let r = 0; r < rows - 1; r++) for (let c = 0; c < cols - 1; c++) {
-    checkRect(0, r, 0, c);
-    checkRect(0, r, c + 1, cols - 1);
-    checkRect(r + 1, rows - 1, 0, c);
-    checkRect(r + 1, rows - 1, c + 1, cols - 1);
+  for (let r = 0; r < rows - 1; r++) {
+    if (cpVUnk[(r + 1) * W + cols] === 1) emitRect(0, r, 0, cols - 1, 0, 1, 0);
   }
-  // 3. Small rectangles up to 4x4
+  for (let c = 0; c < cols - 1; c++) {
+    if (cpHUnk[(c + 1) * H + rows] === 1) emitRect(0, rows - 1, 0, c, 0, 0, 0);
+  }
+  // 2. Corner-anchored quadrants
+  for (let r = 0; r < rows - 1; r++) {
+    const rb = (r + 1) * W;
+    const rowEndUnk = cpVUnk[rb + cols];
+    for (let c = 0; c < cols - 1; c++) {
+      const cb = (c + 1) * H;
+      const bLeft = cpVUnk[rb + c + 1];
+      const rTop = cpHUnk[cb + r + 1];
+      if (bLeft + rTop === 1) emitRect(0, r, 0, c, 0, bLeft, 0);
+      const bRight = rowEndUnk - bLeft;
+      if (bRight + rTop === 1) emitRect(0, r, c + 1, cols - 1, 0, bRight, rTop);
+      const rBot = cpHUnk[cb + rows] - rTop;
+      if (bLeft + rBot === 1) emitRect(r + 1, rows - 1, 0, c, bLeft, 0, 0);
+      if (bRight + rBot === 1) emitRect(r + 1, rows - 1, c + 1, cols - 1, bRight, 0, rBot);
+    }
+  }
+  // 3. Small rectangles up to 4x4 (with monotonic pruning on leftUnk / topUnk+botUnk)
   for (let r1 = 0; r1 < rows; r1++) {
+    const r1Base = r1 * W;
+    const maxH = rows - r1 < 4 ? rows - r1 : 4;
     for (let c1 = 0; c1 < cols; c1++) {
-      for (let h = 1; h <= 4 && r1 + h <= rows; h++) {
-        for (let w = 1; w <= 4 && c1 + w <= cols; w++) {
+      const c1Base = c1 * H;
+      const maxW = cols - c1 < 4 ? cols - c1 : 4;
+      const t0 = r1 > 0 ? cpVUnk[r1Base + c1] : 0;
+      const l0 = c1 > 0 ? cpHUnk[c1Base + r1] : 0;
+      for (let h = 1; h <= maxH; h++) {
+        const r2 = r1 + h - 1;
+        const leftUnk = c1 > 0 ? cpHUnk[c1Base + r2 + 1] - l0 : 0;
+        if (leftUnk > 1) break; // leftUnk only grows with h
+        const r2Next = r2 + 1;
+        const hasBot = r2 < rows - 1;
+        const r2Base = hasBot ? r2Next * W : 0;
+        const b0 = hasBot ? cpVUnk[r2Base + c1] : 0;
+        for (let w = 1; w <= maxW; w++) {
           if (h === 1 && w === 1) continue; // single cell is just forcedExits / deadEnd
-          checkRect(r1, r1 + h - 1, c1, c1 + w - 1);
+          const c2 = c1 + w - 1;
+          const topUnk = r1 > 0 ? cpVUnk[r1Base + c2 + 1] - t0 : 0;
+          const botUnk = hasBot ? cpVUnk[r2Base + c2 + 1] - b0 : 0;
+          const sum3 = topUnk + botUnk + leftUnk;
+          if (sum3 > 1) break; // topUnk and botUnk only grow with w
+          const rightUnk = c2 < cols - 1 ? cpHUnk[(c2 + 1) * H + r2Next] - cpHUnk[(c2 + 1) * H + r1] : 0;
+          if (sum3 + rightUnk === 1) emitRect(r1, r2, c1, c2, topUnk, botUnk, leftUnk);
         }
       }
     }
@@ -1911,7 +1945,7 @@ export const HUMAN_ORDER = RULES
 export const FIRST_LOOKAHEAD = RULES.findIndex((r) => r.lookahead);
 const RULE_BY_ID = new Map(RULES.map((r) => [r.id, r]));
 const RULE_IDX_BY_ID = new Map(RULES.map((r, i) => [r.id, i]));
-export const tierOfRule = (id) => (id === 'unsolved' ? 'Expert' : (RULE_BY_ID.get(id)?.tier ?? 'Expert'));
+const tierOfRule = (id) => (id === 'unsolved' ? 'Expert' : (RULE_BY_ID.get(id)?.tier ?? 'Expert'));
 export const ruleLabel = (id) => (id === 'unsolved' ? 'none of the current rules finishes it' : (RULE_BY_ID.get(id)?.label ?? id));
 
 // ------------------------------------------------------------ closure / stepping / rating
@@ -1962,6 +1996,17 @@ export function closure(P, st, upto = FIRST_LOOKAHEAD, maxSteps = Infinity, chec
   ensureFaceState(P, st);
   const allowed = Array.isArray(upto) ? new Set(upto) : null;
   const limit = allowed ? RULES.length : upto;
+  // Pre-filter applicable rules once for this puzzle/state (skips ~140 inactive variant rules per step)
+  const activeRules = [];
+  for (let r = 0; r < limit; r++) {
+    const rule = RULES[r];
+    if (rule.free || rule.usesUniqueness) continue;
+    if (allowed && !allowed.has(rule.id)) continue;
+    if (!allowed && rule.costly) continue;
+    if (!ruleApplies(rule, P, st)) continue;
+    activeRules.push([r, rule]);
+  }
+  const hasGrayToggle = Boolean(st.hasGray || st.hasGrayShingoki);
   let steps = 0;
   const trace = [];
   for (let guard = 0; guard < 5000; guard++) {
@@ -1971,12 +2016,9 @@ export function closure(P, st, upto = FIRST_LOOKAHEAD, maxSteps = Infinity, chec
     if (steps >= maxSteps) return { contradiction: false, steps, trace };
     const stepCache = {};
     let fired = false;
-    for (let r = 0; r < limit; r++) {
-      const rule = RULES[r];
-      if (rule.free || rule.usesUniqueness) continue;
-      if (!ruleApplies(rule, P, st)) continue;
-      if (allowed && !allowed.has(rule.id)) continue;
-      if (!allowed && rule.costly) continue;
+    for (let ai = 0; ai < activeRules.length; ai++) {
+      const [r, rule] = activeRules[ai];
+      if (hasGrayToggle && (rule.grayOnly || rule.grayShingokiOnly) && !ruleApplies(rule, P, st)) continue;
       const fs = rule.find(P, st, { upto: r, fast: true, stepCache });
       if (!fs.length) continue;
       for (const f of fs) {
