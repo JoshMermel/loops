@@ -583,9 +583,14 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
   const canonOf = (f) => canonFaceOf(P, f);
   const out = [];
   const faceOutByKey = emitFaces && anyAnchored ? new Map() : null;
+  const isDirectOppPairStep = (s) => (
+    s && s.reason && s.reason.kind === 'slitherPair'
+    && s.reason.fromXor === 1 && (s.reason.n === 1 || s.reason.n === 3)
+  );
 
   for (let hi = 0; hi < hits.length; hi++) {
-    const { x, fA, fB, rel, anchored, parA } = hits[hi];
+    const { x, fA, fB, rel, anchored: hitAnchored, parA } = hits[hi];
+    let anchored = hitAnchored;
     const val = rel === 1 ? E_ON : E_OFF;
 
     let chains;
@@ -608,17 +613,33 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
       else facesOut.push(f);
     };
 
+    // A 1 or 3 with two opposite-side neighbors directly forces its other two edges (E_OFF / E_ON)
+    // regardless of anchoring — keep it as a direct edge move rather than an indirect face-shading step.
+    let directOppEdge = false;
     if (anchored) {
-      const pA = extractPath(extTree, EXT, fA) || [];
-      const pB = extractPath(extTree, EXT, fB) || [];
-      const [near, far, pNear, pFar] = pA.length <= pB.length
-        ? [fA, fB, pA, pB]
-        : [fB, fA, pB, pA];
-      const direct = pFar.length > 1 ? shortestPath(adj, near, far, pFar.length - 1) : null;
-      chains = direct ? [pNear, direct] : [pA, pB];
-    } else {
-      const direct = shortestPath(adj, fA, fB) || [];
-      chains = [direct];
+      const direct1 = shortestPath(adj, fA, fB, 1);
+      if (direct1 && direct1.length === 1 && isDirectOppPairStep(direct1[0])) {
+        const cf = canonOf(direct1[0].reason.face);
+        if (fA === cf || fB === cf) {
+          chains = [direct1];
+          anchored = false;
+          directOppEdge = true;
+        }
+      }
+    }
+    if (!directOppEdge) {
+      if (anchored) {
+        const pA = extractPath(extTree, EXT, fA) || [];
+        const pB = extractPath(extTree, EXT, fB) || [];
+        const [near, far, pNear, pFar] = pA.length <= pB.length
+          ? [fA, fB, pA, pB]
+          : [fB, fA, pB, pA];
+        const direct = pFar.length > 1 ? shortestPath(adj, near, far, pFar.length - 1) : null;
+        chains = direct ? [pNear, direct] : [pA, pB];
+      } else {
+        const direct = shortestPath(adj, fA, fB) || [];
+        chains = [direct];
+      }
     }
 
     // For anchored clue deductions with st.face enabled, find the first newly deduced unshaded face(s)
@@ -640,7 +661,8 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
         }
         if (firstStep) break;
       }
-      if (firstStep) {
+      if (firstStep && !(isDirectOppPairStep(firstStep)
+        && (firstStep.from === canonOf(firstStep.reason.face) || firstStep.to === canonOf(firstStep.reason.face)))) {
         const targetPairs = [{ f: firstStep.to, par: diff[firstStep.to] }];
         // Group simultaneous sibling faces proven by the exact same rule firing (e.g. a 2 forcing both remaining neighbors)
         const srcAdj = adj[firstStep.from];
@@ -865,12 +887,12 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
     const item = out[i];
     const info = item.info;
     let gKey = null;
-    if (!info.faceOnly && info.hops === 1 && info.chains && info.chains.length === 1) {
+    if (!info.faceOnly && info.chains && info.chains.length === 1) {
       const realSteps = info.chains[0].filter((s) => s.reason.kind !== 'knownFace');
       if (realSteps.length === 1) {
         const s0 = realSteps[0];
         const r = s0.reason;
-        if (r && r.kind === 'slitherPair' && r.fromXor === 1 && (r.n === 1 || r.n === 3)) {
+        if (isDirectOppPairStep(s0)) {
           const cf = canonOf(r.face);
           if (info.fA === cf || info.fB === cf) {
             const pr = s0.premise;

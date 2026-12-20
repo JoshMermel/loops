@@ -291,13 +291,32 @@ test('faceClue and faceShade explanations include shading text and Inside/Outsid
   const f2 = findFaceSlither(P2w, st2w)[0];
   assert.equal(f2.sets[0][0], 'e');
   const e2 = explainStep(P2w, { rule: 'faceSlither', sets: f2.sets, info: f2.info });
-  assert.ok(e2.text.includes('must have 2 of each shade'), `step 2 text: ${e2.text}`);
+  assert.ok(e2.text.includes('must have 2 neighbors of each shade'), `step 2 text: ${e2.text}`);
   assert.ok(e2.text.includes('① is Inside') && e2.text.includes('② is Outside'), `step 2 text: ${e2.text}`);
   assert.ok(!/[A-Z]\d+–[A-Z]\d+/.test(e2.text), `step 2 prose should avoid face coordinates: ${e2.text}`);
   assert.ok(!e2.text.includes('(even)'), `step 2 should not contain cryptic (even): ${e2.text}`);
   // Anchored premise faces (D3-E4, E4-F5) must not leak into unanchored Side A/Side B highlights
   assert.equal(e2.faces.anchored, false);
   assert.ok(!e2.faces.in.includes(3 * 7 + 4) && !e2.faces.out.includes(2 * 7 + 3), `mixed highlight leak: ${JSON.stringify(e2.faces)}`);
+
+  // Chained slitherMod2 -> slitherPair(1, fromXor=1): even when one of the 1's other neighbors is already
+  // anchored Inside, emit the direct 2-edge X-out on the 1 rather than a face-shading step on the 1.
+  const P21 = compile({
+    name: 'sl2_to_1_opp', rows: 6, cols: 6, clues: [],
+    slither: [{ r: 1, c: 4, n: 2 }, { r: 2, c: 3, n: 1 }],
+  });
+  const st21 = initialState(P21);
+  st21.face = new Uint8Array(25);
+  st21.face[0 * 5 + 4] = 1; // top neighbor of 2 is Inside (border on right is Outside)
+  st21.e[P21.faceEdges[(0 * 5 + 4) * 4 + 0]] = E_ON;
+  st21.e[P21.faceEdges[(0 * 5 + 4) * 4 + 1]] = E_ON;
+  st21.face[2 * 5 + 2] = 1; // left neighbor of 1 is already Inside
+  const f21 = findFaceSlither(P21, st21)[0];
+  assert.equal(f21.sets.length, 2, `should merge both other edges of the 1: ${JSON.stringify(f21.sets)}`);
+  assert.ok(f21.sets.every(([t, , v]) => t === 'e' && v === E_OFF), `should cross out both edges: ${JSON.stringify(f21.sets)}`);
+  const e21 = explainStep(P21, { rule: 'faceSlither', sets: f21.sets, info: f21.info });
+  assert.ok(e21.text.includes('must have 2 neighbors of each shade'), `chained 2->1 text: ${e21.text}`);
+  assert.ok(e21.text.includes('cross out its other two edges'), `chained 2->1 text: ${e21.text}`);
 
   // clueShade + blackDiag (non-Slitherlink): Mid-loop vertex diagonal shades D4-E5 Inside first,
   // then blackDiag uses the (3-to-1 corner) rule cleanly.

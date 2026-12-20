@@ -138,7 +138,7 @@ ARMORY-136,8,8,0:3:W;0:7:B;1:2:B;2:0:W;2:5:W;3:6:B;4:2:B;6:2:B;6:4:B;6:6:W;7:6:W
 ARMORY-137,7,6,simple;0:1:S2;0:2:S2;1:0:S2;1:3:S2;2:2:S2;3:0:S2;3:1:S2;3:2:S2;3:3:S2;4:3:S2;5:4:S2,6aac6c3ac3956c56c55395553aa9556aaa953aaaa9,imagineChain,Expert,176
 ARMORY-138,8,8,1:1:W;1:2:W;1:5:W;1:6:W;2:6:W;4:6:W;5:3:W;6:0:B;7:4:W;1:3:AU;2:2:AUL;3:2:ARDL;5:6:ARDL,###6c###6aa93aac3c###6a9#5##69##69##3aac5#6ac6c53a969539###3a9##,faceClue,Hard,68
 ARMORY-139,7,7,0:0:MV;0:3:MC;1:6:MV;2:1:MC;2:3:MH;3:3:MC;4:1:MC;4:3:MC;4:5:MV;5:1:MH;6:4:MH,6aaaaac3aac##56ac3c#53c3a969#56ac5##39#55#####39#,imagineLocal,Hard,131
-ARMORY-140,8,8,0:1:S0;0:6:S3;1:3:S0;1:5:S3;3:2:S3;3:5:S0;3:6:S3;4:0:S3;4:1:S0;4:4:S3;4:6:S3;5:3:S1;6:0:S0;6:3:S3;6:6:S3,###6aaac##69#6a9##3c#3c##6c5##3c69396c693c##553c#3ac53c5###39#39,parityPocket,Hard,330
+ARMORY-140,8,8,0:1:S0;0:6:S3;1:3:S0;1:5:S3;3:2:S3;3:5:S0;3:6:S3;4:0:S3;4:1:S0;4:4:S3;4:6:S3;5:3:S1;6:0:S0;6:3:S3;6:6:S3,###6aaac##69#6a9##3c#3c##6c5##3c69396c693c##553c#3ac53c5###39#39,parityPocket,Hard,312
 ARMORY-141,8,8,1:0:BS2_2x2_d;1:2:BS5_2x2_7;1:5:BS6_2x2_d;3:2:BS5_1x2_c;3:4:BS1_2x2_e;4:6:BS4_2x1_c;5:2:BS7_2x2_f;5:4:BS4_2x2_d,6aaaaaac3aaac6a9####53c###6a9#3c##3ac#69##6a9#5###5#6c3c##3a93a9,blockPair,Hard,106
 ARMORY-142,7,7,0:5:MC;1:1:MC;3:1:MC;3:3:MC;4:5:MC;4:6:MC;5:1:MC;5:2:MC;6:4:MC,#6c#6ac#53c569#3c553c6a953c556c5#555553a95393aaa9,twoEndsJoin,Hard,144
 ARMORY-143,7,7,0:2:MV;0:5:MC;1:1:MH;1:5:MH;2:1:MV;2:3:MC;3:0:MC;3:3:MH;4:3:MC;5:1:MC;5:5:MC,6c6c6ac539396956aaa9#53aaaac56aaac555###5539###39,chokepoint,Hard,48

@@ -1754,7 +1754,7 @@ export const slitherlinkVariant = {
       const r = s.reason;
       const sq = slDesc(r.face, r.n);
       const rulePhrase = r.n === 2
-        ? 'must have 2 of each shade'
+        ? 'must have 2 neighbors of each shade'
         : 'must have 3 neighbors of one shade and 1 of the other';
       const relOut = s.xor ? 'opposite sides' : 'the same side';
       let outPhrase;
