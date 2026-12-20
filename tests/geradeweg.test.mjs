@@ -10,7 +10,8 @@ import { explainStep } from '../js/explain.js';
 import {
   geradeStates, findGeradeOneWall, findGeradeDiffAdj, findGeradeTurnExtend,
   findGeradeStraightSpan, findGeradeNoRoom, findGeradeMustStraight,
-  findGeradeMustTurn, findGeradeSharedExit, findGeradePlacements, findGeradePair,
+  findGeradeMustTurn, findGeradeSharedExit, findGeradeAdj2Wall, findGeradePlacements,
+  findGeradeEndConflict, findGeradePair,
 } from '../js/variants/geradeweg.js';
 import { autoXForced } from '../js/marks.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
@@ -252,6 +253,41 @@ test('Geradeweg live error highlights (zero false positives), Auto-X, and human 
   assert.ok(hPair.length >= 1, 'geradePair should find forced exit between GW 2 at (0,2) and GW 2 at (1,3)');
   const expPair = explainStep(PPair, { rule: 'geradePair', sets: hPair[0].sets, info: hPair[0].info });
   assert.ok(expPair && expPair.nudge && expPair.text && expPair.roles.clue.length && expPair.roles.problem.length);
+
+  // geradeAdj2Wall: two adjacent 2s on top border (0,1) and (0,2) block the parallel edge (1,1)-(1,2)
+  const PAdj2 = compile({
+    name: 'gw-adj2', rows: 5, cols: 5, clues: [],
+    geradeweg: [{ r: 0, c: 1, n: 2 }, { r: 0, c: 2, n: 2 }],
+  });
+  const hAdj2 = findGeradeAdj2Wall(PAdj2, initialState(PAdj2));
+  const parE = PAdj2.ed[(1 * 5 + 1) * 4 + 1];
+  assert.ok(hAdj2.some((h) => h.sets.some(([k, x, v]) => k === 'e' && x === parE && v === E_OFF)));
+  const expAdj2 = explainStep(PAdj2, { rule: 'geradeAdj2Wall', sets: hAdj2[0].sets, info: hAdj2[0].info });
+  assert.ok(expAdj2 && expAdj2.text.includes('cannot both run straight'));
+
+  // Negative check: interior adjacent 2s with both vertical sides open can both go straight vertically -> must NOT fire
+  const PAdj2Int = compile({
+    name: 'gw-adj2-int', rows: 5, cols: 5, clues: [],
+    geradeweg: [{ r: 2, c: 1, n: 2 }, { r: 2, c: 2, n: 2 }],
+  });
+  assert.equal(findGeradeAdj2Wall(PAdj2Int, initialState(PAdj2Int)).length, 0);
+
+  // geradeEndConflict: GW 2 at (0,2) on top border with (0,1)-(0,2) and (0,2)-(0,3) open,
+  // and (1,1) already degree 1 via (1,0)-(1,1): drawing (1,1)-(1,2) blocks C1's down arm AND closes (1,1),
+  // killing C1's horizontal straight layout's forced down turn at (0,1)-(1,1) -> cross out (1,1)-(1,2)!
+  const PEnd = compile({
+    name: 'gw-end-conflict', rows: 5, cols: 5, clues: [],
+    geradeweg: [{ r: 0, c: 2, n: 2 }],
+  });
+  const stEnd = initialState(PEnd);
+  stEnd.e[PEnd.ed[(0 * 5 + 0) * 4 + 1]] = E_OFF; // block A1-B1 so L+D fails and H (B1-C1-D1) must turn down at B1-B2; R+D also survives
+  stEnd.e[PEnd.ed[(1 * 5 + 0) * 4 + 1]] = E_ON;  // A2-B2 ON -> B2 has degree 1!
+  const targetEnd = PEnd.ed[(1 * 5 + 1) * 4 + 1]; // B2-C2
+  const hEnd = findGeradeEndConflict(PEnd, stEnd);
+  const endHit = hEnd.find((h) => h.sets.some(([k, x, v]) => k === 'e' && x === targetEnd && v === E_OFF));
+  assert.ok(endHit, 'geradeEndConflict must cross out B2-C2 when drawing it kills both surviving layouts of C1(2)');
+  const expEnd = explainStep(PEnd, { rule: 'geradeEndConflict', sets: endHit.sets, info: endHit.info });
+  assert.ok(expEnd && expEnd.text.includes('completes degree 2') && expEnd.roles.focus.length >= 1);
 });
 
 test('generatePuzzle geradeweg produces unique, sound, hint-solvable puzzles with explanations', () => {

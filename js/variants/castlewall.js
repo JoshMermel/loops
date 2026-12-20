@@ -13,7 +13,7 @@
 // CSV tokens: `r:c:CWU2`, `r:c:CBD0`, `r:c:CGL3`, `r:c:CWR1`, or unnumbered `r:c:CW` / `r:c:CB` / `r:c:CG`.
 // Works standalone or composed with Masyu, Slitherlink, Mid-loop, Hamilton cycle, givens, and Swiss cheese voids.
 
-import { OFF, E_UNKNOWN, E_ON, E_OFF, DR, DC, DIR_STR, DIR_WORD, DIR_IDX, DIR_ARROW } from '../constants.js';
+import { OFF, LOOP, E_UNKNOWN, E_ON, E_OFF, DR, DC, DIR_STR, DIR_WORD, DIR_IDX, DIR_ARROW } from '../constants.js';
 import { getDualEdges, computeClosedLoopParity } from '../dual.js';
 
 /**
@@ -433,18 +433,31 @@ let rbLen = new Int16Array(64);
 let rbMin = new Int16Array(64);
 let rbMax = new Int16Array(64);
 let rbPerp = new Int32Array(64);
+let dpFwd = new Uint8Array(1024);
+let dpBwd = new Uint8Array(1024);
+let dpForcedE = new Int32Array(64);
+let dpForcedV = new Uint8Array(64);
 const rbSummary = { nUnk: 0, rem: 0, ng: 0, minTotal: 0, maxTotal: 0, oddIdx: -1, oddCount: 0 };
 
 function ensureRbScratch(len) {
-  if (rbUnks.length >= len) return;
-  const cap = Math.max(len, rbUnks.length * 2);
-  rbUnks = new Int32Array(cap);
-  rbKind = new Uint8Array(cap);
-  rbStart = new Int16Array(cap);
-  rbLen = new Int16Array(cap);
-  rbMin = new Int16Array(cap);
-  rbMax = new Int16Array(cap);
-  rbPerp = new Int32Array(cap);
+  if (rbUnks.length < len) {
+    const cap = Math.max(len, rbUnks.length * 2);
+    rbUnks = new Int32Array(cap);
+    rbKind = new Uint8Array(cap);
+    rbStart = new Int16Array(cap);
+    rbLen = new Int16Array(cap);
+    rbMin = new Int16Array(cap);
+    rbMax = new Int16Array(cap);
+    rbPerp = new Int32Array(cap);
+    dpForcedE = new Int32Array(cap);
+    dpForcedV = new Uint8Array(cap);
+  }
+  const needDp = len * (len + 1) * 2;
+  if (dpFwd.length < needDp) {
+    const cap = Math.max(needDp, dpFwd.length * 2);
+    dpFwd = new Uint8Array(cap);
+    dpBwd = new Uint8Array(cap);
+  }
 }
 
 /**
@@ -1394,6 +1407,118 @@ function castleRayBoundRuleFor(reason) {
 }
 
 /**
+ * Exact zero-allocation 1D DP along a single Castle Wall ray `cw` using only local vertex-degree
+ * constraints at each shared ray vertex (catches coupled turn-limit + straight-corridor chains
+ * that greedy left-to-right pairing in `partitionCastleRay` splits).
+ * Returns:
+ *   -1 if impossible because every locally valid ray assignment exceeds `cw.n`
+ *   -2 if impossible (cannot reach `cw.n` or parity mismatch)
+ *  >=0 count of forced unknown ray edges stored in `dpForcedE[0..cnt-1]` / `dpForcedV[0..cnt-1]`
+ *      (when `wantForced` is false, returns 0 on feasible).
+ */
+function evalCastleRayDP(P, st, cw, wantForced) {
+  const es = cw.edges;
+  const L = es.length;
+  if (L <= 1) return 0;
+  const target = cw.n;
+  if (target < 0 || target > L) return target < 0 ? -1 : -2;
+  ensureRbScratch(L);
+  const { ed, nb, edgeA, edgeB } = P;
+  const e = st.e, cell = st.cell;
+  const p0 = (cw.d + 1) & 3, p1 = (cw.d + 3) & 3;
+  const stride = (L + 1) * 2;
+  const totalBytes = L * stride;
+  dpFwd.fill(0, 0, totalBytes);
+
+  const e0 = e[es[0]];
+  if (e0 !== E_ON) dpFwd[0] = 1;
+  if (e0 !== E_OFF) dpFwd[(L + 1) + 1] = 1;
+
+  const pairAllowed = (i, a, b) => {
+    const sv = cwSharedVert(edgeA, edgeB, es[i - 1], es[i]);
+    if (sv < 0) return true;
+    const on0 = cwIsOn(ed, e, sv, p0), on1 = cwIsOn(ed, e, sv, p1);
+    const blk0 = cwIsBlk(ed, nb, e, cell, sv, p0), blk1 = cwIsBlk(ed, nb, e, cell, sv, p1);
+    const perpOn = (on0 ? 1 : 0) + (on1 ? 1 : 0);
+    const perpUnk = (!on0 && !blk0 ? 1 : 0) + (!on1 && !blk1 ? 1 : 0);
+    const deg = a + b + perpOn;
+    if (deg > 2) return false;
+    if (deg === 1 && perpUnk === 0) return false;
+    if (cell[sv] === LOOP && deg + perpUnk < 2) return false;
+    return true;
+  };
+
+  for (let i = 1; i < L; i++) {
+    const ev = e[es[i]];
+    const allow0 = ev !== E_ON;
+    const allow1 = ev !== E_OFF;
+    const prevOff = (i - 1) * stride;
+    const curOff = i * stride;
+    for (let v = 0; v <= 1; v++) {
+      if (v === 0 ? !allow0 : !allow1) continue;
+      const cBase = curOff + v * (L + 1);
+      for (let pv = 0; pv <= 1; pv++) {
+        if (!pairAllowed(i, pv, v)) continue;
+        const pBase = prevOff + pv * (L + 1);
+        for (let c = 0; c <= i; c++) {
+          if (dpFwd[pBase + c]) dpFwd[cBase + c + v] = 1;
+        }
+      }
+    }
+  }
+
+  const lastOff = (L - 1) * stride;
+  const f0 = dpFwd[lastOff + target];
+  const f1 = dpFwd[lastOff + (L + 1) + target];
+  if (!f0 && !f1) {
+    // Determine whether every feasible assignment exceeds target (over: -1) or not (-2)
+    let minAchievable = L + 1;
+    for (let c = 0; c <= L; c++) {
+      if (dpFwd[lastOff + c] || dpFwd[lastOff + (L + 1) + c]) { minAchievable = c; break; }
+    }
+    return minAchievable > target && minAchievable <= L ? -1 : -2;
+  }
+  if (!wantForced) return 0;
+
+  dpBwd.fill(0, 0, totalBytes);
+  if (f0) dpBwd[lastOff + target] = 1;
+  if (f1) dpBwd[lastOff + (L + 1) + target] = 1;
+
+  for (let i = L - 2; i >= 0; i--) {
+    const curOff = i * stride;
+    const nxtOff = (i + 1) * stride;
+    for (let pv = 0; pv <= 1; pv++) {
+      const pBase = curOff + pv * (L + 1);
+      for (let v = 0; v <= 1; v++) {
+        if (!pairAllowed(i + 1, pv, v)) continue;
+        const cBase = nxtOff + v * (L + 1);
+        const maxC = target - v;
+        for (let c = 0; c <= maxC; c++) {
+          if (dpFwd[pBase + c] && dpBwd[cBase + c + v]) dpBwd[pBase + c] = 1;
+        }
+      }
+    }
+  }
+
+  let nForced = 0;
+  for (let i = 0; i < L; i++) {
+    const x = es[i];
+    if (e[x] !== E_UNKNOWN) continue;
+    const base0 = i * stride;
+    const base1 = base0 + (L + 1);
+    let can0 = false, can1 = false;
+    for (let c = 0; c <= target; c++) {
+      if (dpBwd[base0 + c]) can0 = true;
+      if (dpBwd[base1 + c]) can1 = true;
+      if (can0 && can1) break;
+    }
+    if (!can0 && can1) { dpForcedE[nForced] = x; dpForcedV[nForced++] = E_ON; }
+    else if (can0 && !can1) { dpForcedE[nForced] = x; dpForcedV[nForced++] = E_OFF; }
+  }
+  return nForced;
+}
+
+/**
  * Evaluate ray-bound partition for one Castle Wall clue `k`.
  * `mode`: `'all'` | `'turnPair'` | `'runBound'` | `'turnExit'`
  * Returns:
@@ -1445,6 +1570,38 @@ function evalCastleRayBoundOne(P, st, k, mode = 'all') {
         sets,
         info: { castleIdx: k, cell: cw.cell, dir: cw.dir, n: cw.n, rem, reason, pivots, runLen },
       };
+    }
+    if (mode === 'runBound' || mode === 'all') {
+      const nDp = evalCastleRayDP(P, st, cw, true);
+      if (nDp < 0) return { contradiction: true };
+      if (nDp > 0) {
+        for (let i = 0; i < nDp; i++) sets.push(['e', dpForcedE[i], dpForcedV[i]]);
+        const { ed, nb, edgeA, edgeB } = P;
+        const e = st.e, cell = st.cell;
+        const p0 = (cw.d + 1) & 3, p1 = (cw.d + 3) & 3;
+        const turnPivots = [], straightPivots = [];
+        const es = cw.edges;
+        for (let j = 0; j + 1 < es.length; j++) {
+          if (e[es[j]] === E_OFF && e[es[j + 1]] === E_OFF) continue;
+          const sv = cwSharedVert(edgeA, edgeB, es[j], es[j + 1]);
+          if (sv < 0) continue;
+          const on0 = cwIsOn(ed, e, sv, p0), on1 = cwIsOn(ed, e, sv, p1);
+          const blk0 = cwIsBlk(ed, nb, e, cell, sv, p0), blk1 = cwIsBlk(ed, nb, e, cell, sv, p1);
+          if (on0 !== on1) turnPivots.push(sv);
+          else if (!on0 && !on1 && blk0 && blk1) straightPivots.push(sv);
+        }
+        return {
+          sets,
+          info: {
+            castleIdx: k, cell: cw.cell, dir: cw.dir, n: cw.n, rem,
+            reason: 'coupledChain',
+            pivots: [...turnPivots, ...straightPivots],
+            turnPivots,
+            straightPivots,
+            runLen: 0,
+          },
+        };
+      }
     }
     if (mode !== 'all') return null;
   }
@@ -1554,9 +1711,24 @@ function propagateCastleRayBoundOne(P, st, k, setEdge) {
   }
   if (rem < effMin) return -1;
   if (rem > effMax || (effOdd === 0 && ((rem - effMin) & 1) === 1)) return -2;
-  if (!setEdge) return 0;
+  if (!setEdge) {
+    const dpRc = evalCastleRayDP(P, st, cw, false);
+    return dpRc < 0 ? dpRc : 0;
+  }
 
-  return emitCastleRayBound(st.e, s, false, true, setEdge) === 'abort' ? -2 : 0;
+  let anyEmitted = false;
+  const rc = emitCastleRayBound(st.e, s, false, true, (x, v) => {
+    anyEmitted = true;
+    return setEdge(x, v);
+  });
+  if (rc === 'abort') return -2;
+  if (anyEmitted) return 0;
+  const nDp = evalCastleRayDP(P, st, cw, true);
+  if (nDp < 0) return nDp;
+  for (let i = 0; i < nDp; i++) {
+    if (!setEdge(dpForcedE[i], dpForcedV[i])) return -2;
+  }
+  return 0;
 }
 
 /**
@@ -1893,15 +2065,33 @@ function explainCastleStep(P, step, helpers) {
       for (const pv of pivs) { roles.focus.push(pv); nudgeRoles.focus.push(pv); }
       const pList = pivs.length ? joinList(pivs.map((v) => cellName(P, v))) : '';
       const lenStr = info.runLen >= 2 ? `length-${info.runLen} ` : '';
-      const why = info.reason === 'runTooLong'
-        ? (pList
-          ? `the loop cannot turn at ${pList}, coupling a ${lenStr}straight run (> ${info.rem} remaining allowed)`
-          : `a forced straight corridor along the ray is longer than the ${info.rem} remaining segment${info.rem === 1 ? '' : 's'} allowed`)
-        : info.reason === 'runRequired'
+      let why;
+      if (info.reason === 'coupledChain') {
+        const tPivs = info.turnPivots || [];
+        const sPivs = info.straightPivots || [];
+        const tList = tPivs.length ? joinList(tPivs.map((v) => cellName(P, v))) : '';
+        const sList = sPivs.length ? joinList(sPivs.map((v) => cellName(P, v))) : '';
+        const remWord = `${info.rem} remaining segment${info.rem === 1 ? '' : 's'}`;
+        if (tList && sList) {
+          why = `combining the turn limit${tPivs.length > 1 ? 's' : ''} at ${tList} with the straight corridor${sPivs.length > 1 ? 's' : ''} through ${sList} pins the ${remWord}`;
+        } else if (sList) {
+          why = `the coupled straight corridor${sPivs.length > 1 ? 's' : ''} through ${sList} pin${sPivs.length > 1 ? '' : 's'} the ${remWord}`;
+        } else if (tList) {
+          why = `the coupled turn limit${tPivs.length > 1 ? 's' : ''} at ${tList} pin${tPivs.length > 1 ? '' : 's'} the ${remWord}`;
+        } else {
+          why = `coupled vertex constraints along the ray pin the ${remWord}`;
+        }
+      } else {
+        why = info.reason === 'runTooLong'
           ? (pList
-            ? `the loop cannot turn at ${pList}, and skipping that ${lenStr}straight run leaves too few segments to reach ${info.rem}`
-            : `the remaining edges outside a forced straight corridor cannot reach the ${info.rem} needed segment${info.rem === 1 ? '' : 's'}`)
-          : `every other coupled straight run along the ray has even length, so parity pins the lone odd piece to match ${info.rem}`;
+            ? `the loop cannot turn at ${pList}, coupling a ${lenStr}straight run (> ${info.rem} remaining allowed)`
+            : `a forced straight corridor along the ray is longer than the ${info.rem} remaining segment${info.rem === 1 ? '' : 's'} allowed`)
+          : info.reason === 'runRequired'
+            ? (pList
+              ? `the loop cannot turn at ${pList}, and skipping that ${lenStr}straight run leaves too few segments to reach ${info.rem}`
+              : `the remaining edges outside a forced straight corridor cannot reach the ${info.rem} needed segment${info.rem === 1 ? '' : 's'}`)
+            : `every other coupled straight run along the ray has even length, so parity pins the lone odd piece to match ${info.rem}`;
+      }
       return {
         nudge: pList
           ? `Look at the straight corridor through ${pList} along the ${arrow} ray from ${cn}.`

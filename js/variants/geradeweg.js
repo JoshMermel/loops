@@ -586,8 +586,157 @@ export function findGeradeMustTurn(P, st, opts) { return findGeradeByKind(P, st,
 /** Medium (weight 12): both surviving straight and corner layouts require the same exit. */
 export function findGeradeSharedExit(P, st, opts) { return findGeradeByKind(P, st, 'sharedExit', opts); }
 
+/**
+ * Medium (weight 13): two orthogonally adjacent Geradeweg 2s cannot both go straight along their
+ * shared axis (that would make a length-3+ segment). If neither can exit toward one perpendicular
+ * side, at least one must turn toward the other side for length 2, blocking the parallel edge 1 step away.
+ */
+export function findGeradeAdj2Wall(P, st) {
+  if (!P.hasGeradeweg || P.geradeweg.length < 2) return [];
+  const { ed, nb, geradeweg, geradeAtCell } = P;
+  const e = st.e;
+  const out = [];
+  const seen = new Set();
+  const hasDirPlacement = (g, dir) => {
+    const pls = g.placements;
+    for (let i = 0; i < pls.length; i++) {
+      const pl = pls[i];
+      if ((pl.d1 === dir || pl.d2 === dir) && twoArmPlacementFeasible(st, pl)) return true;
+    }
+    return false;
+  };
+  for (let k = 0; k < geradeweg.length; k++) {
+    const g1 = geradeweg[k];
+    if (g1.n !== 2) continue;
+    for (let ai = 0; ai < 2; ai++) {
+      const axisDir = ai === 0 ? 1 : 2; // R (horizontal pair) or D (vertical pair)
+      const x12 = ed[g1.cell * 4 + axisDir];
+      if (x12 < 0) continue;
+      const u2 = nb[g1.cell * 4 + axisDir];
+      const k2 = geradeAtCell[u2];
+      if (k2 < 0 || geradeweg[k2].n !== 2) continue;
+      const g2 = geradeweg[k2];
+      const p0 = axisDir === 1 ? 0 : 1;
+      const p1 = axisDir === 1 ? 2 : 3;
+      for (let pi = 0; pi < 2; pi++) {
+        const dSide = pi === 0 ? p0 : p1;
+        const dOpp = pi === 0 ? p1 : p0;
+        const e1s = ed[g1.cell * 4 + dSide];
+        const e2s = ed[g2.cell * 4 + dSide];
+        if (e1s < 0 || e2s < 0) continue;
+        const n1 = nb[g1.cell * 4 + dSide];
+        const n2 = nb[g2.cell * 4 + dSide];
+        const parEdge = ed[n1 * 4 + axisDir];
+        if (parEdge < 0 || nb[n1 * 4 + axisDir] !== n2 || e[parEdge] !== E_UNKNOWN) continue;
+        if (seen.has(parEdge)) continue;
+        if (hasDirPlacement(g1, dOpp) || hasDirPlacement(g2, dOpp)) continue;
+        seen.add(parEdge);
+        out.push({
+          sets: [['e', parEdge, E_OFF]],
+          info: {
+            gwIdx: k,
+            cell: g1.cell,
+            otherCell: g2.cell,
+            n: 2,
+            edge: parEdge,
+            axis: axisDir === 1 ? 'h' : 'v',
+            sideDir: dSide,
+            oppDir: dOpp,
+          },
+        });
+      }
+    }
+  }
+  return out;
+}
+
 /** Medium (weight 14): fallback when all remaining valid layouts of clue `g` agree on a forced segment or X. */
 export function findGeradePlacements(P, st, opts) { return findGeradeByKind(P, st, 'fallback', opts); }
+
+let gwDegBuf = new Uint8Array(0);
+const gwFeasBuf = [];
+
+/**
+ * Medium (weight 15): drawing an edge `x` in a Geradeweg clue's watch neighborhood completes
+ * degree 2 at a degree-1 endpoint (crossing out its remaining open exits), leaving that single
+ * Geradeweg clue with zero valid length-n layouts -> cross out `x`.
+ */
+export function findGeradeEndConflict(P, st, opts = null) {
+  if (!P.hasGeradeweg) return [];
+  const fast = Boolean(opts && opts.fast);
+  const { N, ed, edgeA, edgeB, geradeweg } = P;
+  const e = st.e;
+  if (gwDegBuf.length < N) gwDegBuf = new Uint8Array(N);
+  gwDegBuf.fill(0, 0, N);
+  for (let x = 0; x < P.numEdges; x++) {
+    if (e[x] === E_ON) {
+      gwDegBuf[edgeA[x]]++;
+      gwDegBuf[edgeB[x]]++;
+    }
+  }
+  const out = [];
+  const seen = new Set();
+  const undo = [];
+  for (let k = 0; k < geradeweg.length; k++) {
+    const g = geradeweg[k];
+    const pls = g.placements;
+    let feasLen = 0;
+    for (let i = 0; i < pls.length; i++) {
+      if (twoArmPlacementFeasible(st, pls[i])) gwFeasBuf[feasLen++] = pls[i];
+    }
+    if (feasLen < 2) continue;
+    const we = g.watchEdges;
+    for (let i = 0; i < we.length; i++) {
+      const x = we[i];
+      if (e[x] !== E_UNKNOWN || seen.has(x)) continue;
+      const a = edgeA[x], b = edgeB[x];
+      const aOne = gwDegBuf[a] === 1, bOne = gwDegBuf[b] === 1;
+      if (!aOne && !bOne) continue;
+
+      undo.length = 0;
+      e[x] = E_ON;
+      undo.push(x);
+      let anyClosedOff = false;
+      if (aOne) {
+        const a4 = a * 4;
+        for (let d = 0; d < 4; d++) {
+          const ux = ed[a4 + d];
+          if (ux >= 0 && e[ux] === E_UNKNOWN) { e[ux] = E_OFF; undo.push(ux); anyClosedOff = true; }
+        }
+      }
+      if (bOne) {
+        const b4 = b * 4;
+        for (let d = 0; d < 4; d++) {
+          const ux = ed[b4 + d];
+          if (ux >= 0 && e[ux] === E_UNKNOWN) { e[ux] = E_OFF; undo.push(ux); anyClosedOff = true; }
+        }
+      }
+      let anyOk = false;
+      if (anyClosedOff) {
+        for (let j = 0; j < feasLen; j++) {
+          if (twoArmPlacementFeasible(st, gwFeasBuf[j])) { anyOk = true; break; }
+        }
+      } else {
+        anyOk = true;
+      }
+      const closedOff = !anyOk ? undo.slice(1) : null;
+      for (let u = 0; u < undo.length; u++) e[undo[u]] = E_UNKNOWN;
+
+      if (!anyOk) {
+        seen.add(x);
+        const closedVerts = [];
+        if (aOne) closedVerts.push(a);
+        if (bOne) closedVerts.push(b);
+        out.push({
+          sets: [['e', x, E_OFF]],
+          info: { gwIdx: k, cell: g.cell, n: g.n, edge: x, closedVerts, closedOff },
+        });
+        if (fast) return out;
+      }
+    }
+  }
+  return out;
+}
 
 export function findGeradePair(P, st, opts) {
   if (!P.hasGeradeweg) return [];
@@ -626,7 +775,9 @@ export function findMediumGeradeStep(P, st, tryEmit) {
     ['geradeMustStraight', findGeradeMustStraight],
     ['geradeMustTurn', findGeradeMustTurn],
     ['geradeSharedExit', findGeradeSharedExit],
+    ['geradeAdj2Wall', findGeradeAdj2Wall],
     ['geradePlacements', findGeradePlacements],
+    ['geradeEndConflict', findGeradeEndConflict],
   ]) {
     for (const h of fn(P, st, opts)) {
       const step = tryEmit(id, h.sets, h.info);
@@ -694,11 +845,25 @@ const GERADEWEG_RULES = [
     label: 'every surviving straight and 90°-turn layout for a Geradeweg circle shares a forced exit',
   },
   {
+    id: 'geradeAdj2Wall',
+    tier: 'Medium',
+    weight: 13,
+    find: findGeradeAdj2Wall,
+    label: 'two orthogonally adjacent Geradeweg 2s cannot both go straight along their shared line, so when neither can exit one side, the parallel edge 1 step away on the other side is blocked',
+  },
+  {
     id: 'geradePlacements',
     tier: 'Medium',
     weight: 14,
     find: findGeradePlacements,
     label: 'every remaining valid straight or corner length-n layout for a Geradeweg clue agrees on a forced edge',
+  },
+  {
+    id: 'geradeEndConflict',
+    tier: 'Medium',
+    weight: 15,
+    find: findGeradeEndConflict,
+    label: 'drawing an edge near a Geradeweg clue closes a degree-1 endpoint and leaves that clue with no valid length-n layout',
   },
   {
     id: 'geradePair',
@@ -737,8 +902,12 @@ function describeGeradeChainStep(P, s, { cellName, edgeName, joinList }) {
         : `Geradeweg ${info.n} at ${loc} cannot fit a straight length-${info.n} segment, so it must turn (${act})`;
     case 'geradeSharedExit':
       return `both straight and corner layouts for Geradeweg ${info.n} at ${loc} require leaving ${(info.dirs || []).map((d) => DIR_WORD[d]).join(' and ')} (${act})`;
+    case 'geradeAdj2Wall':
+      return `adjacent Geradeweg 2s at ${loc} and ${cellName(P, info.otherCell)} cannot both go straight, so one must turn ${DIR_WORD[info.sideDir]} (${act})`;
     case 'geradePlacements':
       return `every remaining length-${info.n} layout for Geradeweg ${info.n} at ${loc} ${act}`;
+    case 'geradeEndConflict':
+      return `drawing ${edgeName(P, info.edge)} closes ${joinList((info.closedVerts || []).map((v) => cellName(P, v)))} and leaves Geradeweg ${info.n} at ${loc} with no valid layout (${act})`;
     case 'geradePair':
       return `Geradeweg ${info.clueA.n} at ${loc} and neighboring Geradeweg ${info.clueB.n} at ${cellName(P, info.otherCell)} force an edge (${act})`;
     default:
@@ -746,7 +915,7 @@ function describeGeradeChainStep(P, s, { cellName, edgeName, joinList }) {
   }
 }
 
-function explainGeradeStep(P, { rule, info, targets }, { cellName, edgeName, describeMarks, roles, nudgeRoles }) {
+function explainGeradeStep(P, { rule, info, targets }, { cellName, edgeName, describeMarks, joinList, roles, nudgeRoles }) {
   if (!rule.startsWith('gerade')) return null;
   if (roles && info.cell !== undefined) {
     roles.clue.push(info.cell);
@@ -844,11 +1013,35 @@ function explainGeradeStep(P, { rule, info, targets }, { cellName, edgeName, des
         text: `Whether the Geradeweg ${info.n} at ${loc} goes straight or turns 90°, every valid length-${info.n} layout must leave ${ds}: ${describeMarks(P, targets)}.`,
       };
     }
+    case 'geradeAdj2Wall': {
+      const other = cellName(P, info.otherCell);
+      const ax = info.axis === 'h' ? 'horizontally' : 'vertically';
+      const oppWord = DIR_WORD[info.oppDir];
+      const sideWord = DIR_WORD[info.sideDir];
+      return {
+        nudge: `Look at the adjacent Geradeweg 2s at ${loc} and ${other} — they cannot both go straight ${ax}.`,
+        text: `The adjacent Geradeweg 2s at ${loc} and ${other} cannot both run straight ${ax} (that would make a length-3 segment), and neither can exit ${oppWord} — so at least one must turn ${sideWord} for length 2, blocking ${edgeName(P, info.edge)}: ${describeMarks(P, targets)}.`,
+      };
+    }
     case 'geradePlacements':
       return {
         nudge: `Look at the Geradeweg ${info.n} at ${loc} — compare all remaining ways to place its length-${info.n} segment(s).`,
         text: `All ${info.count} remaining valid length-${info.n} layouts for the Geradeweg ${info.n} at ${loc} agree on this move: ${describeMarks(P, targets)}.`,
       };
+    case 'geradeEndConflict': {
+      const cvs = info.closedVerts || [];
+      if (roles) {
+        for (const v of cvs) { roles.focus.push(v); nudgeRoles?.focus.push(v); }
+      }
+      const vList = cvs.length && joinList ? joinList(cvs.map((v) => cellName(P, v))) : 'that corner';
+      const offList = info.closedOff && info.closedOff.length && info.closedOff.length <= 3 && joinList
+        ? `crossing out ${joinList(info.closedOff.map((x) => edgeName(P, x)))}`
+        : 'blocking its other exits';
+      return {
+        nudge: `Check what drawing ${edgeName(P, info.edge)} does to ${vList} and the Geradeweg ${info.n} at ${loc}.`,
+        text: `Drawing ${edgeName(P, info.edge)} completes degree 2 at ${vList} (${offList}), leaving the Geradeweg ${info.n} at ${loc} with no valid length-${info.n} layout: ${describeMarks(P, targets)}.`,
+      };
+    }
     case 'geradePair': {
       const clA = info.clueA, clB = info.clueB;
       const locB = cellName(P, info.otherCell);

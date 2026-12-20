@@ -2098,6 +2098,50 @@ function findCorralCapPinch(P, st) {
             hit = { edge: y, corralIdx: dBroke.ci, face: dBroke.face, n: dBroke.n, got: dBroke.got, mode: 'deadEndPinch' };
           }
         }
+        // 2-step pocket pinch: if forcedOff/deadOff leaves a degree-1 vertex `u` with only 1 available exit,
+        // drawing that forced exit closes its far vertex to degree 2 and may open a Corral sightline past `n`.
+        if (!hit) {
+          const candOff = deadOff.length ? [...forcedOff, ...deadOff] : forcedOff;
+          const markLen = undo.length;
+          const degMark = degDeltas.length;
+          const pocketOff = [];
+          let pocketVert = -1;
+          let pocketBroke = false;
+          for (let ci = 0; ci < candOff.length && !pocketBroke; ci++) {
+            const ox = candOff[ci];
+            const oa = edgeA[ox], ob = edgeB[ox];
+            for (let ui = 0; ui < 2 && !pocketBroke; ui++) {
+              const u = ui === 0 ? oa : ob;
+              if (cell[u] === OFF || baseDeg[u] !== 1) continue;
+              const u4 = u * 4;
+              let lastX = -1, uCnt = 0;
+              for (let ud = 0; ud < 4; ud++) {
+                const ux = ed[u4 + ud];
+                if (ux >= 0 && e[ux] === E_UNKNOWN && cell[nb[u4 + ud]] !== OFF && baseDeg[nb[u4 + ud]] < 2) {
+                  lastX = ux; uCnt++;
+                }
+              }
+              if (uCnt === 1 && lastX >= 0) {
+                setTemp(lastX, E_ON);
+                if (pocketVert < 0) pocketVert = u;
+                const vB = propagateVerts([edgeA[lastX], edgeB[lastX]], pocketOff);
+                if (vB) pocketBroke = true;
+              }
+            }
+          }
+          if (!pocketBroke && pocketOff.length) {
+            const pBroke = checkCorralsTouchedBy(pocketOff);
+            if (pBroke) {
+              hit = {
+                edge: y, corralIdx: pBroke.ci, face: pBroke.face, n: pBroke.n,
+                got: pBroke.got, vert: pocketVert, border: pBroke.kind === 'border',
+                mode: 'pocketPinch',
+              };
+            }
+          }
+          while (degDeltas.length > degMark) baseDeg[degDeltas.pop()]--;
+          while (undo.length > markLen) e[undo.pop()] = E_UNKNOWN;
+        }
         if (!hit) {
           const allOff = deadOff.length ? [...forcedOff, ...deadOff] : forcedOff;
           const touchedA = new Set();
@@ -2581,6 +2625,17 @@ function explainCorralStep(P, step, helpers) {
         return {
           nudge: `Look at ${en} and the highlighted ${info.n}.`,
           text: `Drawing ${en} completes degree 2 and forces a dead-end cross that opens the highlighted ${info.n} past ${info.n} — ${marks}.`,
+          faces,
+        };
+      }
+      if (info.mode === 'pocketPinch') {
+        const vn = info.vert !== undefined && info.vert >= 0 && cellName ? cellName(P, info.vert) : 'that corner';
+        const outcome = info.border
+          ? `leaves the highlighted ${info.n} open to the outside`
+          : `opens the highlighted ${info.n} past ${info.n}`;
+        return {
+          nudge: `Look at ${en}, ${vn}, and the highlighted ${info.n}.`,
+          text: `Drawing ${en} completes degree 2 and forces the loop through ${vn}, whose corner cross ${outcome} — ${marks}.`,
           faces,
         };
       }

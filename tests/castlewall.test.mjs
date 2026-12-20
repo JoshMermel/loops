@@ -1108,3 +1108,35 @@ test('deadEdge iteratively prunes 1-exit dead-end stubs from drawing and hit-tes
   assert.ok(!svg.includes('x1="0" y1="0" x2="1" y2="0"'), 'print SVG should omit (0,0)-(0,1) dead-end stub');
   assert.ok(!svg.includes('x1="1" y1="0" x2="2" y2="0"'), 'print SVG should omit (0,1)-(0,2) dead-end stub');
 });
+
+test('castleRunBound exact single-ray DP catches coupled turn-limit + straight-corridor chains', () => {
+  // 5x6 board: WR1 at (2, 0) looking right across 3 ray edges: (2,1)-(2,2), (2,2)-(2,3), (2,3)-(2,4)
+  // Wait: ray starts from (2,1)-(2,2) .. (2,4)-(2,5) = 4 edges; cross out (2,4)-(2,5) so 3 unknown edges remain.
+  // At (2,2): one perpendicular ON (1,2)-(2,2) -> turn limit (<=1 of first two edges).
+  // At (2,3): both perpendiculars OFF (1,3)-(2,3) and (2,3)-(3,3) -> straight corridor coupling edges 1 & 2 (0 or 2).
+  // Since rem=1, edges 1 & 2 cannot both be ON -> edge 0 MUST be ON and edges 1, 2 MUST be OFF!
+  const P = compile({
+    name: 'cw_dp_coupled',
+    rows: 5,
+    cols: 6,
+    clues: [],
+    castle: [{ r: 2, c: 0, wall: 'W', dir: 'R', n: 1 }],
+  });
+  const st = initialState(P);
+  const cw = P.castle[0];
+  const [e0, e1, e2, e3] = cw.edges; // (2,1)-(2,2), (2,2)-(2,3), (2,3)-(2,4), (2,4)-(2,5)
+  st.e[e3] = E_OFF;
+  st.e[P.ed[(2 * 6 + 2) * 4 + 0]] = E_ON;  // (1,2)-(2,2) ON -> turn limit at C3
+  st.e[P.ed[(2 * 6 + 3) * 4 + 0]] = E_OFF; // (1,3)-(2,3) OFF -> straight through D3
+  st.e[P.ed[(2 * 6 + 3) * 4 + 2]] = E_OFF; // (2,3)-(3,3) OFF
+
+  const hits = findCastleRunBound(P, st);
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].info.reason, 'coupledChain');
+  assert.ok(hits[0].sets.some(([k, x, v]) => k === 'e' && x === e0 && v === E_ON), 'e0 must be ON');
+  assert.ok(hits[0].sets.some(([k, x, v]) => k === 'e' && x === e1 && v === E_OFF), 'e1 must be OFF');
+  assert.ok(hits[0].sets.some(([k, x, v]) => k === 'e' && x === e2 && v === E_OFF), 'e2 must be OFF');
+  const exp = explainStep(P, { rule: 'castleRunBound', sets: hits[0].sets, info: hits[0].info });
+  assert.ok(exp.text.includes('turn limit') && exp.text.includes('straight corridor'));
+  assert.ok(exp.roles.focus.length >= 2);
+});

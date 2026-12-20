@@ -748,3 +748,41 @@ test('corralGraySide (reach & parity) and oppMaxLen opposite-side sightline cap'
   const hitOpp = oppHits.find((h) => h.info.corralIdx === 0 && h.info.dir === 2 && h.info.mode === 'extend');
   assert.ok(hitOpp && hitOpp.info.need === 3, 'oppMaxLen[R]=0 must force (0,0) I4 to extend 3 squares down');
 });
+
+test('corralCapPinch pocketPinch catches 2-step 1x1 square dead-end + forced-exit overshoot', () => {
+  // 5x5 vertices (4x4 squares), Corral 2 at face (1,0) [A2-B3].
+  // Already open to face (1,1) via (1,1)-(2,1) OFF? No: test around 1x1 square (2,1) [verts B3=(2,1), C3=(2,2), B4=(3,1), C4=(3,2)]:
+  // Face (1,0) sees right through (1,1)-(2,1) [B2-B3] and (1,2)-(2,2) [C2-C3].
+  // Set B2-B3 OFF (so 2 at (1,0) already sees 2 squares: (1,0) and (1,1)!).
+  // If C2-C3 becomes OFF, (1,0) sees >= 3 > 2 (overshoot!).
+  // Now set up the 1x1 square B3-C3-C4-B4:
+  //   - B3=(2,1) has degree 1 via A3-B3 ON, and B2-B3 OFF -> unknown edges at B3 are B3-C3 and B3-B4.
+  //   - B4=(3,1) has degree 0 with A4-B4 OFF and B4-B5 OFF -> only B3-B4 and B4-C4 are open!
+  //   - C4=(3,2) has degree 1 via C4-D4 ON and C4-C5 OFF -> only B4-C4 and C3-C4 are open!
+  // Drawing y = B3-C3 completes deg 2 at B3 -> B3-B4 OFF -> B4 dead end -> B4-C4 OFF ->
+  // C4 forced exit C3-C4 ON -> C3 reaches deg 2 (B3-C3 + C3-C4) -> C2-C3 OFF -> Corral 2 sees 3 > 2!
+  const P = compile({
+    name: 'kpocket',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    corral: [{ r: 1, c: 0, n: 2 }],
+  });
+  const st = initialState(P);
+  const eAt = (r, c, d) => P.ed[(r * 5 + c) * 4 + d];
+  st.e[eAt(1, 1, 2)] = E_OFF; // B2-B3 OFF (Corral 2 sees (1,0)+(1,1)=2)
+  st.e[eAt(2, 0, 1)] = E_ON;  // A3-B3 ON (B3 deg=1)
+  st.e[eAt(3, 0, 1)] = E_OFF; // A4-B4 OFF
+  st.e[eAt(3, 1, 2)] = E_OFF; // B4-B5 OFF (B4 has only B3-B4 and B4-C4)
+  st.e[eAt(3, 2, 1)] = E_ON;  // C4-D4 ON (C4 deg=1)
+  st.e[eAt(3, 2, 2)] = E_OFF; // C4-C5 OFF (C4 has only B4-C4 and C3-C4)
+  const y = eAt(2, 1, 1);     // B3-C3
+
+  const rule = RULES.find((r) => r.id === 'corralCapPinch');
+  const hits = rule.find(P, st);
+  const hit = hits.find((h) => h.sets.some(([k, x, v]) => k === 'e' && x === y && v === E_OFF));
+  assert.ok(hit, 'corralCapPinch must catch 2-step pocketPinch on B3-C3');
+  assert.equal(hit.info.mode, 'pocketPinch');
+  const exp = explainStep(P, { rule: 'corralCapPinch', sets: hit.sets, info: hit.info });
+  assert.ok(exp.text.includes('forces the loop through') && exp.roles.focus.length >= 1);
+});
