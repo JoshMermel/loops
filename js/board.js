@@ -30,7 +30,7 @@ export { advanceDrag, advanceFaceDrag } from './drag.js';
 
 const S = CELL_SIZE;
 const DRAG_SLOP_PX = 6; // ignore sub-6px pointer jitter before starting a drag
-const BAD_DELAY_MS = 300;
+const BAD_DELAY_MS = 400; // > LONG_PRESS_MS so mobile long-press doesn't flash red before triggering
 const LONG_PRESS_MS = 350;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -778,9 +778,22 @@ export class Board {
         hr = ra === rb ? [ra] : [ra, rb];
       } else if (this.hoverFace >= 0 && P.rows > 1 && P.cols > 1) {
         const fc = P.cols - 1;
-        const r = (this.hoverFace / fc) | 0, c = this.hoverFace % fc;
-        hc = [c, c + 1];
-        hr = [r, r + 1];
+        const grp = faceGroupOf(P, this.hoverFace);
+        if (grp.length > 1) {
+          const colsSet = new Set(), rowsSet = new Set();
+          for (let i = 0; i < grp.length; i++) {
+            const g = grp[i];
+            const r = (g / fc) | 0, c = g % fc;
+            colsSet.add(c); colsSet.add(c + 1);
+            rowsSet.add(r); rowsSet.add(r + 1);
+          }
+          hc = [...colsSet];
+          hr = [...rowsSet];
+        } else {
+          const r = (this.hoverFace / fc) | 0, c = this.hoverFace % fc;
+          hc = [c, c + 1];
+          hr = [r, r + 1];
+        }
       } else if (this.hoverCell >= 0) {
         hc = [this.hoverCell % P.cols];
         hr = [(this.hoverCell / P.cols) | 0];

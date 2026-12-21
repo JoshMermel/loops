@@ -621,6 +621,36 @@ test('shaped boards: unified interior-hole hit-testing, exterior cutout rejectio
   assert.equal(hRimCell.kind, 'cell');
   assert.equal(hRimCell.cell, 1 * 6 + 2);
 
+  // Fast-swipe walkCells must never step onto an invisible deadEdge spur
+  const spurBoard = compile({
+    name: 'void_spur2', rows: 4, cols: 4, clues: [],
+    voids: [{ r: 1, c: 0 }],
+  });
+  const deadSpurEdge = spurBoard.ed[0 * 4 + 1]; // (0,0)-(0,1), deadEdge because (0,0) has deg 1
+  assert.equal(spurBoard.deadEdge[deadSpurEdge], 1);
+  const spurSteps = [];
+  const gSpur = { startHit: { kind: 'cell', cell: 1 }, curCell: 1, dragged: false, firstStep: true, lastEdge: -1, trail: [] };
+  // Fast swipe directly onto dead-end vertex (0,0) from (0,1)
+  advanceDrag(spurBoard, gSpur, 0, 0, (a, b) => spurSteps.push([a, b]));
+  assert.equal(spurSteps.length, 0, 'fast swipe must not draw onto invisible deadEdge');
+
+  // Merged Block Slitherlink tile: face-drag across internal seam still paints, while outer-corner inset stays active
+  const merged = compile({
+    name: 'merged_face_drag', rows: 4, cols: 4, clues: [],
+    blocks: [{ n: 4, cells: [[0, 0], [0, 1]] }],
+  });
+  const painted = [];
+  const gFace = {
+    startHit: { kind: 'face', face: 3 },
+    paintedFaces: new Set([3]),
+    lastGx: 0.5 * S,
+    lastGy: 1.5 * S,
+    dragged: false,
+  };
+  // Swipe straight up onto the internal seam x = 1.0*S, y = 0.5*S between (0,0) and (0,1) of the 1x2 merged block
+  advanceFaceDrag(merged, gFace, 1.0 * S, 0.5 * S, (f) => painted.push(f));
+  assert.deepEqual(painted, [0], 'face drag onto internal seam of merged block must paint the merged block');
+
   // Exterior cutout (6x6 Cross): clicking inside a cut-off corner returns null
   const crossVoids = [];
   for (const r of [0, 1, 4, 5]) for (const c of [0, 1, 4, 5]) crossVoids.push({ r, c });

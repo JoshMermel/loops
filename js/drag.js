@@ -38,7 +38,12 @@ export function advanceDrag(P, g, gx, gy, step, undoStep = null, beginDrag = nul
   if (px < -0.52 || py < -0.52 || px > maxX + 0.52 || py > maxY + 0.52) return;
 
   const edgeBetween = (a, b) => {
-    for (let d = 0; d < 4; d++) if (P.nb[a * 4 + d] === b) return P.ed[a * 4 + d];
+    for (let d = 0; d < 4; d++) {
+      if (P.nb[a * 4 + d] === b) {
+        const e = P.ed[a * 4 + d];
+        return P.deadEdge && P.deadEdge[e] ? -1 : e;
+      }
+    }
     return -1;
   };
 
@@ -272,13 +277,18 @@ export function advanceFaceDrag(P, g, gx, gy, onFace) {
     if (fc < 0 || fc >= fcMax || fr < 0 || fr >= frMax) continue;
     const rawF = fr * fcMax + fc;
     if (P.hasVoids && P.faceExterior[rawF]) continue;
+    const f = P.faceRep ? P.faceRep[rawF] : rawF;
     const isHole = P.hasVoids && P.faceHoleId[rawF] >= 0;
     if (!isHole) {
       const fx = x / S - fc;
       const fy = y / S - fr;
-      if (fx < FACE_DRAG_INSET || fx > 1 - FACE_DRAG_INSET || fy < FACE_DRAG_INSET || fy > 1 - FACE_DRAG_INSET) continue;
+      const sameRep = (r2, c2) => r2 >= 0 && r2 < frMax && c2 >= 0 && c2 < fcMax
+        && (P.faceRep ? P.faceRep[r2 * fcMax + c2] : r2 * fcMax + c2) === f;
+      if ((fx < FACE_DRAG_INSET && !sameRep(fr, fc - 1))
+        || (fx > 1 - FACE_DRAG_INSET && !sameRep(fr, fc + 1))
+        || (fy < FACE_DRAG_INSET && !sameRep(fr - 1, fc))
+        || (fy > 1 - FACE_DRAG_INSET && !sameRep(fr + 1, fc))) continue;
     }
-    const f = P.faceRep ? P.faceRep[rawF] : rawF;
     if (f >= 0 && !g.paintedFaces.has(f)) {
       g.paintedFaces.add(f);
       g.dragged = true;

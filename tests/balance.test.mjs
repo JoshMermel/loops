@@ -300,6 +300,24 @@ test('Balance Loop live error highlights (zero false positives), Auto-X, and hum
   const expNI = explainStep(PNonInc, { rule: 'balancePair', sets: niHit.sets, info: niHit.info });
   assert.ok(expNI && expNI.text.includes('E3–E4') && !expNI.text.includes('undefined'), `unexpected text: ${expNI?.text}`);
   assert.ok(expNI.nudge && !expNI.nudge.includes('undefined'), `unexpected nudge: ${expNI?.nudge}`);
+
+  // Iterative Auto-X: unnumbered White Balance circle caps its second arm when its first arm is capped by a Rule 4 dead-end X
+  const pIter = compile({
+    name: 'bl-autox-iter', rows: 5, cols: 5, clues: [],
+    balance: [{ r: 1, c: 2, t: 'W', n: 0 }],
+  });
+  const mIter = emptyMarks(pIter);
+  // Draw two equal-length-1 arms from W@(1,2): Left (1,1)-(1,2) and Right (1,2)-(1,3).
+  mIter.edges[pIter.ed[(1 * 5 + 2) * 4 + 3]] = 1; // (1,1)-(1,2)
+  mIter.edges[pIter.ed[(1 * 5 + 2) * 4 + 1]] = 1; // (1,2)-(1,3)
+  // Block off vertex (1,0) so Rule 4 dead-end X's edge (1,0)-(1,1), capping the Left arm at length 1!
+  mIter.edges[pIter.ed[(1 * 5 + 0) * 4 + 0]] = 2; // (0,0)-(1,0) manual X
+  mIter.edges[pIter.ed[(1 * 5 + 0) * 4 + 2]] = 2; // (1,0)-(2,0) manual X
+  const forcedIter = autoXForced(pIter, mIter);
+  const leftCap = pIter.ed[(1 * 5 + 1) * 4 + 3];  // (1,0)-(1,1), capped by Rule 4 dead-end at (1,0)
+  const rightCap = pIter.ed[(1 * 5 + 3) * 4 + 1]; // (1,3)-(1,4), must cascade via iterative autoXBalance!
+  assert.equal(forcedIter[leftCap], 1, 'dead-end Rule 4 must cap left arm');
+  assert.equal(forcedIter[rightCap], 1, 'iterative autoXBalance must cascade to cap opposite equal-length arm');
 });
 
 test('generatePuzzle balance produces unique, sound, hint-solvable puzzles with explanations', () => {

@@ -317,8 +317,9 @@ export function balanceStates(P, marks) {
  *   3. Black numbered `n`: if 1 arm reaches `n - 1`, cap it; if 2 drawn arms sum to `n` (`l1 !== l2`), cap both ends.
  */
 function autoXBalance(P, w, add) {
-  if (!P.hasBalance) return;
+  if (!P.hasBalance) return false;
   const { ed, nb, balance } = P;
+  let changed = false;
   for (let k = 0; k < balance.length; k++) {
     const bl = balance[k];
     const c4 = bl.cell * 4;
@@ -334,7 +335,7 @@ function autoXBalance(P, w, add) {
         const h = bl.n >> 1;
         for (let i = 0; i < onDirs.length; i++) {
           const d = onDirs[i];
-          if (drawnArmLen(ed, nb, w, bl.cell, d) === h && h < bl.rayE[d].length) add(bl.rayE[d][h]);
+          if (drawnArmLen(ed, nb, w, bl.cell, d) === h && h < bl.rayE[d].length && add(bl.rayE[d][h])) changed = true;
         }
       } else if (onDirs.length === 2) {
         const [d1, d2] = onDirs;
@@ -343,15 +344,15 @@ function autoXBalance(P, w, add) {
         if (l1 === l2) {
           const c1 = isArmCapped(P, w, null, bl.rayE, bl.rayV, d1, l1);
           const c2 = isArmCapped(P, w, null, bl.rayE, bl.rayV, d2, l2);
-          if (c1 && !c2 && l2 < bl.rayE[d2].length) add(bl.rayE[d2][l2]);
-          if (c2 && !c1 && l1 < bl.rayE[d1].length) add(bl.rayE[d1][l1]);
+          if (c1 && !c2 && l2 < bl.rayE[d2].length && add(bl.rayE[d2][l2])) changed = true;
+          if (c2 && !c1 && l1 < bl.rayE[d1].length && add(bl.rayE[d1][l1])) changed = true;
         }
       }
     } else if (bl.n > 0) {
       for (let i = 0; i < onDirs.length; i++) {
         const d = onDirs[i];
-        if (drawnArmLen(ed, nb, w, bl.cell, d) === bl.n - 1 && bl.n - 1 < bl.rayE[d].length) {
-          add(bl.rayE[d][bl.n - 1]);
+        if (drawnArmLen(ed, nb, w, bl.cell, d) === bl.n - 1 && bl.n - 1 < bl.rayE[d].length && add(bl.rayE[d][bl.n - 1])) {
+          changed = true;
         }
       }
       if (onDirs.length === 2) {
@@ -359,12 +360,13 @@ function autoXBalance(P, w, add) {
         const l1 = drawnArmLen(ed, nb, w, bl.cell, d1);
         const l2 = drawnArmLen(ed, nb, w, bl.cell, d2);
         if (l1 + l2 === bl.n && l1 !== l2) {
-          if (l1 < bl.rayE[d1].length) add(bl.rayE[d1][l1]);
-          if (l2 < bl.rayE[d2].length) add(bl.rayE[d2][l2]);
+          if (l1 < bl.rayE[d1].length && add(bl.rayE[d1][l1])) changed = true;
+          if (l2 < bl.rayE[d2].length && add(bl.rayE[d2][l2])) changed = true;
         }
       }
     }
   }
+  return changed;
 }
 
 // ------------------------------------------------------------ Human-style Balance Loop rules
@@ -1266,7 +1268,7 @@ export const balanceVariant = {
   propagateClue: propagateBalanceClue,
   clueStates: balanceStates,
   autoX: autoXBalance,
-  autoXIterative: false,
+  autoXIterative: true,
   requiredCells: (P) => P.balance.map((b) => b.cell),
   rules: BALANCE_RULES,
   explain: explainBalanceStep,

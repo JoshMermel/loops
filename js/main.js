@@ -167,6 +167,7 @@ const faceGraceKey = (P, f) => (
   P.hasVoids && P.faceHoleId && P.faceHoleId[f] >= 0 ? `fh:${P.faceHoleId[f]}`
     : P.faceRep ? `f:${P.faceRep[f]}` : `f:${f}`
 );
+const isDeadEdge = (P, x) => Boolean(P.deadEdge && P.deadEdge[x]);
 const isAutoX = (m, x) => m.edges[x] === 2 && (
   !!m.autoE[x]
   || Boolean(settings.autoX && board.info && board.info.impliedX && board.info.impliedX[x])
@@ -219,7 +220,7 @@ function cycleEdge(x) {
   const P = state.P, m = state.marks;
   const key = `e:${x}`;
   flushAuto(key);
-  if (x < 0 || P.edgeA[x] < 0 || isAutoX(m, x) || isGivenEdge(P, x)) return;
+  if (x < 0 || P.edgeA[x] < 0 || isDeadEdge(P, x) || isAutoX(m, x) || isGivenEdge(P, x)) return;
   const prev = m.edges[x];
   const next = cycleEdgeMark(prev);
   m.edges[x] = next;
@@ -239,7 +240,7 @@ function cycleEdge(x) {
 function toggleEdge(x) {
   const P = state.P, m = state.marks;
   flushAuto();
-  if (x < 0 || P.edgeA[x] < 0 || isAutoX(m, x) || isGivenEdge(P, x)) return;
+  if (x < 0 || P.edgeA[x] < 0 || isDeadEdge(P, x) || isAutoX(m, x) || isGivenEdge(P, x)) return;
   m.edges[x] = toggleEdgeCross(m.edges[x]);
   m.autoE[x] = 0;
   reconcileAuto(P, m);
@@ -305,7 +306,7 @@ function dragStep(a, b, first) {
   const P = state.P, m = state.marks;
   if (first) flushAuto();
   const x = edgeBetween(P, a, b);
-  if (x < 0) return false;
+  if (x < 0 || isDeadEdge(P, x)) return false;
   if (isGivenEdge(P, x)) {
     if (first) state.drawMode = m.edges[x] === 1 ? 1 : 0;
     if (m.edges[x] === 2) return false;
@@ -338,8 +339,13 @@ function crossStep(a, b, first) {
   if (first) flushAuto();
   state.dragStack.push(snapshot());
   const x = edgeBetween(P, a, b);
-  if (x < 0 || isAutoX(m, x) || isGivenEdge(P, x)) {
+  if (x < 0 || isDeadEdge(P, x)) {
     if (first) state.drawMode = null;
+    return;
+  }
+  if (isAutoX(m, x) || isGivenEdge(P, x)) {
+    // Starting a right-drag on an Auto-X or given wall still swipes X's onto subsequent blank edges
+    if (first) state.drawMode = m.edges[x] === 2 ? 2 : null;
     return;
   }
   if (first) state.drawMode = m.edges[x] === 2 ? 0 : 2;
@@ -1168,6 +1174,7 @@ const recomputeLoadedBookCounts = () => {
     if (bookModal?.isOpen?.()) renderBookPicker([]);
   },
   onDataReplaced: () => {
+    autoGrace.cancel();
     sessionHistory.clear();
     state.undo = [];
     state.redo = [];
@@ -1368,6 +1375,7 @@ wireBackupButtons({
   store,
   onFull: onStorageFull,
   onImported: () => {
+    autoGrace.cancel();
     recomputeLoadedBookCounts();
     sessionHistory.clear();
     state.undo = [];
