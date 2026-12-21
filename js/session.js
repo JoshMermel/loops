@@ -102,10 +102,20 @@ export function paintSolvedFaces(P, m) {
   }
 }
 
-export function analyseBoard(P, marks, { solved = false, autoX = true, autoShade = true } = {}) {
+export function analyseBoard(P, marks, {
+  solved = false,
+  autoX = true,
+  autoShade = true,
+  preserveImplied = null,
+} = {}) {
   const { impliedX, impliedShade } = solved
     ? { impliedX: null, impliedShade: null }
-    : impliedAutoMarks(P, marks, { autoX, autoShade });
+    : preserveImplied
+      ? {
+        impliedX: autoX ? (preserveImplied.impliedX ?? null) : null,
+        impliedShade: autoShade ? (preserveImplied.impliedShade ?? null) : null,
+      }
+      : impliedAutoMarks(P, marks, { autoX, autoShade });
   const info = {
     clueState: solved ? P.clues.map(() => '') : clueStates(P, marks),
     badFaces: solved ? new Set() : shadeConflicts(P, marks, autoShade),

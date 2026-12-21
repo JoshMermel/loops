@@ -170,6 +170,59 @@ test('js/session.js tracks marks, canonical rotated saves, solved counts, and LR
   assert.equal(infoForced.impliedX[testEdge], 1);
   assert.equal(infoForced.impliedShade[1], 1);
 
+  // Grace-period preservation: during an intermediate tap (e.g. blank -> line before double-tap X),
+  // preserveImplied holds prior impliedX / impliedShade so manually shaded dull cells do not flash darker.
+  const pConflict = compile({
+    name: 'grace_implied',
+    rows: 3,
+    cols: 3,
+    clues: [],
+    slither: [{ r: 1, c: 1, n: 1 }],
+  });
+  const mGrace = emptyMarks(pConflict);
+  // Top border (1,2) ON -> f=1 (r=0,c=1) is Inside (1).
+  // Top border (0,1), left border (0,3), and (3,4) ON -> deg=2 at v=3 auto-Xes (3,6) -> f=2 (r=1,c=0) is Outside (2).
+  mGrace.edges[edgeBetween(pConflict, 1, 2)] = 1;
+  mGrace.edges[edgeBetween(pConflict, 0, 1)] = 1;
+  mGrace.edges[edgeBetween(pConflict, 0, 3)] = 1;
+  mGrace.edges[edgeBetween(pConflict, 3, 4)] = 1;
+  mGrace.faces[1] = 1; // manually shaded Inside (currently implied -> dull)
+  mGrace.faces[2] = 2; // manually shaded Outside (currently implied -> dull)
+  const infoBeforeTap = analyseBoard(pConflict, mGrace, { solved: false, autoX: true, autoShade: true });
+  assert.equal(infoBeforeTap.impliedShade[1], 1);
+  assert.equal(infoBeforeTap.impliedShade[2], 2);
+
+  // Tap 1 temporarily places a line on bottom edge (7,8) of the 1-clue (f=3, r=1,c=1):
+  // auto-X on the other 3 edges of the 1-clue links f=1 (Inside) and f=2 (Outside) via X's -> parity conflict clears impliedShade!
+  mGrace.edges[edgeBetween(pConflict, 7, 8)] = 1;
+  const infoNoGrace = analyseBoard(pConflict, mGrace, { solved: false, autoX: true, autoShade: true });
+  assert.equal(infoNoGrace.impliedShade[1], 0, 'unbuffered conflict clears impliedShade');
+  assert.equal(infoNoGrace.impliedShade[2], 0, 'unbuffered conflict clears impliedShade');
+  const infoWithGrace = analyseBoard(pConflict, mGrace, {
+    solved: false,
+    autoX: true,
+    autoShade: true,
+    preserveImplied: infoBeforeTap,
+  });
+  assert.equal(infoWithGrace.impliedShade[1], 1, 'grace preserves prior impliedShade');
+  assert.equal(infoWithGrace.impliedShade[2], 2, 'grace preserves prior impliedShade');
+  // Respects disabled settings and solved state even when preserveImplied is passed
+  const infoShadeOff = analyseBoard(pConflict, mGrace, {
+    solved: false,
+    autoX: true,
+    autoShade: false,
+    preserveImplied: infoBeforeTap,
+  });
+  assert.equal(infoShadeOff.impliedShade, null);
+  const infoSolvedGrace = analyseBoard(pConflict, mGrace, {
+    solved: true,
+    autoX: true,
+    autoShade: true,
+    preserveImplied: infoBeforeTap,
+  });
+  assert.equal(infoSolvedGrace.impliedShade, null);
+  assert.equal(infoSolvedGrace.impliedX, null);
+
   tracker.saveMarks(baseP, rotP, false, m1);
   tracker.clearAllProgress();
   assert.equal(tracker.hasSave(baseP), false);

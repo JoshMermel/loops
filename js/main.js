@@ -104,7 +104,7 @@ const board = new Board($('board'), {
       reconcileAuto(state.P, state.pending);
       state.marks = cloneMarks(state.pending);
       if (before && !sameMarks(before, state.marks)) save();
-      if (!prevShown || !sameMarks(prevShown, state.marks)) refresh();
+      if (hadPending || !prevShown || !sameMarks(prevShown, state.marks)) refresh();
     }
     state.dragStack = [];
   },
@@ -419,7 +419,12 @@ function reset() {
 
 // ------------------------------------------------------------ board refresh & fit
 
-const analyse = () => analyseBoard(state.P, state.marks, { solved: state.solved, autoX: settings.autoX, autoShade: settings.autoShade });
+const analyse = () => analyseBoard(state.P, state.marks, {
+  solved: state.solved,
+  autoX: settings.autoX,
+  autoShade: settings.autoShade,
+  preserveImplied: autoGrace.isPending() && board.P === state.P ? board.info : null,
+});
 const save = () => progress.saveMarks(state.baseP, state.rotP, state.rotated, state.marks);
 const load = (P) => progress.loadMarks(P, { autoX: settings.autoX, autoShade: settings.autoShade, freshMarks });
 
