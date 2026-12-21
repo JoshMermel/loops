@@ -1075,7 +1075,13 @@ function findBlockMergedChain(P, st, { fast } = {}) {
 }
 
 /** Rule 4 (Medium, w=12): line enters a block corner, forcing exactly one of its two meeting borders. */
-function findBlockLineIn(P, st, { fast } = {}) {
+/** True when a block's undecided borders form a genuine multi-chain combinatorial knapsack (Hard). */
+const isDeepKnapsack = (info) => (
+  info.groups.length >= 4 && info.remOn >= 2 && info.remOff >= 2
+  && info.groups.some((g) => g.len >= 2)
+);
+
+function findBlockLineIn(P, st, { fast, deep = false } = {}) {
   if (!P.hasBlockSlither) return [];
   const e = st.e, ed = P.ed;
   const out = [];
@@ -1085,6 +1091,7 @@ function findBlockLineIn(P, st, { fast } = {}) {
     if (info.unk === 0 || info.remOn <= 0 || info.remOff <= 0 || info.hasPartial) continue;
     const groups = info.groups;
     if (groups.length < 2 || groups.length > 16) continue;
+    if (isDeepKnapsack(info) !== deep) continue;
 
     const atV = new Map();
     for (let i = 0; i < groups.length; i++) {
@@ -1202,8 +1209,8 @@ function findBlockLineIn(P, st, { fast } = {}) {
   return out;
 }
 
-/** Rule 5 (Medium, w=14): subset-sum over a block's undecided border lengths forces one or more chains. */
-function findBlockSubsetSum(P, st, { fast } = {}) {
+/** Rule 5 (Medium, w=14 / Hard, w=34): subset-sum over a block's undecided border lengths forces one or more chains. */
+function findBlockSubsetSum(P, st, { fast, deep = false } = {}) {
   if (!P.hasBlockSlither) return [];
   const e = st.e;
   const out = [];
@@ -1213,6 +1220,7 @@ function findBlockSubsetSum(P, st, { fast } = {}) {
     if (info.unk === 0 || info.remOn <= 0 || info.remOff <= 0 || info.hasPartial) continue;
     const groups = info.groups;
     if (groups.length < 2 || groups.length > 16) continue;
+    if (isDeepKnapsack(info) !== deep) continue;
     const lens = groups.map((g) => g.len);
     const sets = [];
     const forcedOnLens = [];
@@ -1245,8 +1253,8 @@ function findBlockSubsetSum(P, st, { fast } = {}) {
   return out;
 }
 
-/** Rule 6 (Medium, w=15): at a corner where 1 external branch meets 2 block borders, force the branch ON or OFF. */
-function findBlockCornerBranch(P, st, { fast } = {}) {
+/** Rule 6 (Medium, w=15 / Hard, w=34): at a corner where 1 external branch meets 2 block borders, force the branch ON or OFF. */
+function findBlockCornerBranch(P, st, { fast, deep = false } = {}) {
   if (!P.hasBlockSlither) return [];
   const e = st.e, ed = P.ed;
   const out = [];
@@ -1256,6 +1264,7 @@ function findBlockCornerBranch(P, st, { fast } = {}) {
     if (info.unk === 0 || info.remOn <= 0 || info.remOff <= 0 || info.hasPartial) continue;
     const groups = info.groups;
     if (groups.length < 2 || groups.length > 16) continue;
+    if (isDeepKnapsack(info) !== deep) continue;
 
     const atV = new Map();
     for (let i = 0; i < groups.length; i++) {
@@ -1313,7 +1322,7 @@ function findBlockCornerBranch(P, st, { fast } = {}) {
  * (disjointly), `deg(v) in {0, 2}` restricts `(kA, kB)` to `{(0,0), (2,0), (0,2), (1,1)}`.
  * Generalizes diagonal 3–3 / 3–5 / 5–5 / 5–7 / 7–7 pairs and diagonal exact-1 line transfer.
  */
-function findBlockDiagTransfer(P, st, { fast } = {}) {
+function findBlockDiagTransfer(P, st, { fast, deep = false } = {}) {
   if (!P.hasBlockSlither) return [];
   const e = st.e, ed = P.ed;
   const nBlocks = P.bsBlocks.length;
@@ -1328,6 +1337,7 @@ function findBlockDiagTransfer(P, st, { fast } = {}) {
     if (info.unk === 0 || info.remOn <= 0 || info.remOff <= 0 || info.hasPartial) continue;
     const groups = info.groups;
     if (groups.length < 2 || groups.length > 16) continue;
+    if (!deep && isDeepKnapsack(info)) continue;
     analyzed[b] = info;
 
     const atV = new Map();
@@ -1427,6 +1437,7 @@ function findBlockDiagTransfer(P, st, { fast } = {}) {
     if (!disjoint || cntA !== 2 || cntB !== 2) continue;
 
     const infoA = analyzed[eA.b], infoB = analyzed[eB.b];
+    if (deep && !isDeepKnapsack(infoA) && !isDeepKnapsack(infoB)) continue;
     const capA = cornerCaps(infoA, eA.i1, eA.i2);
     const capB = cornerCaps(infoB, eB.i1, eB.i2);
 
@@ -2292,14 +2303,14 @@ const BLOCK_SLITHER_RULES = [
     tier: 'Medium',
     weight: 14,
     find: findBlockSubsetSum,
-    label: 'only certain combinations of a Block Slitherlink clue’s undecided border lengths sum to its remaining target, forcing shared borders',
+    label: 'only certain combinations of 2–3 undecided border lengths on a Block Slitherlink clue sum to its remaining target, forcing shared borders',
   },
   {
     id: 'blockCornerBranch',
     tier: 'Medium',
     weight: 15,
     find: findBlockCornerBranch,
-    label: 'at a corner where an outside branch meets two undecided borders of a Block Slitherlink clue, the clue’s target forces that branch on or off',
+    label: 'at a corner where an outside branch meets two undecided borders of a Block Slitherlink clue (2–3 open chains), the clue’s target forces that branch on or off',
   },
   {
     id: 'blockDiagTransfer',
@@ -2309,9 +2320,26 @@ const BLOCK_SLITHER_RULES = [
     label: 'two Block Slitherlink clues meeting diagonally at an open corner share the vertex’s degree-0/2 rule, transferring a forced corner turn or ruling out impossible border totals',
   },
   {
+    id: 'blockSubsetSumDeep',
+    tier: 'Hard',
+    weight: 34,
+    find: (P, st, o) => {
+      const a = findBlockLineIn(P, st, { ...o, deep: true });
+      if (a.length) return a.map((h) => ({ ...h, info: { ...h.info, subKind: 'lineIn' } }));
+      const b = findBlockSubsetSum(P, st, { ...o, deep: true });
+      if (b.length) return b;
+      const c = findBlockCornerBranch(P, st, { ...o, deep: true });
+      if (c.length) return c.map((h) => ({ ...h, info: { ...h.info, subKind: 'cornerBranch' } }));
+      const d = findBlockDiagTransfer(P, st, { ...o, deep: true });
+      if (d.length) return d.map((h) => ({ ...h, info: { ...h.info, subKind: 'diagTransfer' } }));
+      return [];
+    },
+    label: 'combinatorial subset-sum over 4+ mixed-length undecided border chains on a large Block Slitherlink clue forces a border chain, line-in, corner branch, or diagonal transfer',
+  },
+  {
     id: 'blockTightVertex',
-    tier: 'Medium',
-    weight: 15,
+    tier: 'Hard',
+    weight: 36,
     find: findBlockTightVertex,
     label: 'spending a tight Block Slitherlink clue’s remaining blank or drawn budget on one border forces its other borders into an immediate three-way branch or dead end',
   },
@@ -2418,6 +2446,11 @@ function explainBlockSlitherStep(P, { rule, info, targets }, { cellName, describ
         faces: { clue: blockFaces },
       };
     }
+    case 'blockSubsetSumDeep':
+      if (info.subKind === 'lineIn') return explainBlockSlitherStep(P, { rule: 'blockLineIn', info, targets }, { cellName, describeMarks, roles, nudgeRoles });
+      if (info.subKind === 'cornerBranch') return explainBlockSlitherStep(P, { rule: 'blockCornerBranch', info, targets }, { cellName, describeMarks, roles, nudgeRoles });
+      if (info.subKind === 'diagTransfer') return explainBlockSlitherStep(P, { rule: 'blockDiagTransfer', info, targets }, { cellName, describeMarks, roles, nudgeRoles });
+      // falls through to blockSubsetSum explanation
     case 'blockSubsetSum': {
       const list = info.lens.join(', ');
       const onL = info.forcedOnLens || [];

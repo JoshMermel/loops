@@ -825,8 +825,8 @@ const DETOUR_RULES = [
   },
   {
     id: 'detourEdgeCount',
-    tier: 'Medium',
-    weight: 9,
+    tier: 'Hard',
+    weight: 27,
     find: findDetourEdgeCount,
     label: 'an edge touching a Detour region cannot be drawn (or crossed out) if doing so forces too many dots to turn (exceeding n) or too many to go straight (leaving too few turns)',
   },

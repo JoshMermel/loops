@@ -797,8 +797,8 @@ const GERADEWEG_RULES = [
   },
   {
     id: 'geradeEndConflict',
-    tier: 'Medium',
-    weight: 15,
+    tier: 'Hard',
+    weight: 27,
     find: findGeradeEndConflict,
     label: 'drawing an edge near a Geradeweg clue closes a degree-1 endpoint and leaves that clue with no valid length-n layout',
   },

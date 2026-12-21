@@ -510,12 +510,31 @@ function syncAutoFace(P, st, opts = null) {
  *   `['f', face, FACE_IN|FACE_OUT]` for the first newly deduced square(s) along the proof chain;
  *   otherwise emits edge moves `['e', x, E_ON|E_OFF]` directly (unanchored Side A/B or fallback).
  */
-function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchoredOnly }) {
+function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchoredOnly, maxClueCount = Infinity, minClueCount = 0 }) {
   const fast = !!(opts && opts.fast);
+  if (fast && minClueCount > 0) return [];
+  const cache = !fast && opts && opts.stepCache ? opts.stepCache : null;
+  const cacheKey = useClues ? (useSlither ? '_fpSlitherRes' : '_fpClueRes') : null;
+  const filterRes = (res) => {
+    if (!res) return [];
+    const { faceOut, edgeOut } = res;
+    if (maxClueCount === Infinity && minClueCount === 0) return faceOut.length ? faceOut : edgeOut;
+    const match = (c) => {
+      const cc = c.info.clueCount ?? 0;
+      return cc <= maxClueCount && cc >= minClueCount;
+    };
+    const fHit = faceOut.filter(match);
+    if (fHit.length) return fHit;
+    return edgeOut.filter(match);
+  };
+  if (cache && cacheKey && cache[cacheKey] !== undefined) {
+    return filterRes(cache[cacheKey]);
+  }
   if (st.face) syncAutoFace(P, st, opts);
   let fp = buildFaceParity(P, st, { buildGraph: false, useClues, useSlither });
   if (fp.conflict || fp.F === 0) {
     if (useSlither && opts && opts.stepCache) opts.stepCache.faceSlitherEmpty = true;
+    if (cache && cacheKey) cache[cacheKey] = null;
     return [];
   }
   const { EXT, relate } = fp;
@@ -570,6 +589,7 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
   }
   if (!hits.length) {
     if (useSlither && opts && opts.stepCache) opts.stepCache.faceSlitherEmpty = true;
+    if (cache && cacheKey) cache[cacheKey] = null;
     return [];
   }
 
@@ -702,13 +722,20 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
     const seenClue = new Set();
     const slitherFaces = [];
     const seenSlFace = new Set();
+    const seenBlockIdx = new Set();
+    let clueCount = 0;
     const addReasonHighlights = (reason) => {
       if (!reason || reason.kind === 'knownFace') return;
       if (reason.cell !== undefined && !seenClue.has(reason.cell)) {
         seenClue.add(reason.cell);
         clues.push(reason.cell);
+        clueCount++;
       }
       if (reason.blockIdx !== undefined && P.bsBlocks && P.bsBlocks[reason.blockIdx]) {
+        if (!seenBlockIdx.has(reason.blockIdx)) {
+          seenBlockIdx.add(reason.blockIdx);
+          clueCount++;
+        }
         const bf = P.bsBlocks[reason.blockIdx].faces;
         for (let i = 0; i < bf.length; i++) {
           if (!seenSlFace.has(bf[i])) {
@@ -719,10 +746,12 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
       } else if (reason.face !== undefined && !seenSlFace.has(reason.face)) {
         seenSlFace.add(reason.face);
         slitherFaces.push(reason.face);
+        clueCount++;
       }
       if (reason.face2 !== undefined && !seenSlFace.has(reason.face2)) {
         seenSlFace.add(reason.face2);
         slitherFaces.push(reason.face2);
+        clueCount++;
       }
     };
     const isClueReason = (k) => (
@@ -834,6 +863,7 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
           parB: parA ^ rel,
           chains,
           hops,
+          clueCount,
           clues,
           slitherFaces,
           facesIn,
@@ -842,7 +872,10 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
         },
       };
       const prev = faceOutByKey.get(key);
-      if (!prev || cand.info.hops < prev.info.hops) faceOutByKey.set(key, cand);
+      if (!prev || cand.info.clueCount < prev.info.clueCount
+        || (cand.info.clueCount === prev.info.clueCount && cand.info.hops < prev.info.hops)) {
+        faceOutByKey.set(key, cand);
+      }
       continue;
     }
 
@@ -859,6 +892,7 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
         parB: anchored ? (parA ^ rel) : (1 ^ rel),
         chains,
         hops,
+        clueCount,
         clues,
         slitherFaces,
         facesIn,
@@ -868,14 +902,14 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
     });
   }
 
-  if (faceOutByKey && faceOutByKey.size > 0) {
-    const faceOut = [...faceOutByKey.values()];
+  const faceOut = faceOutByKey && faceOutByKey.size > 0 ? [...faceOutByKey.values()] : [];
+  if (faceOut.length) {
     faceOut.sort((a, b) => (
-      a.info.hops - b.info.hops
+      a.info.clueCount - b.info.clueCount
+      || a.info.hops - b.info.hops
       || b.sets.length - a.sets.length
       || a.sets[0][1] - b.sets[0][1]
     ));
-    return faceOut;
   }
 
   // Merge sibling 1-step slitherPair(1/3, fromXor=1) edge firings on the same clue square
@@ -918,11 +952,14 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
   }
 
   mergedOut.sort((a, b) => (
-    a.info.hops - b.info.hops
+    a.info.clueCount - b.info.clueCount
+    || a.info.hops - b.info.hops
     || (b.info.anchored ? 1 : 0) - (a.info.anchored ? 1 : 0)
     || a.info.edge - b.info.edge
   ));
-  return mergedOut;
+  const res = { faceOut, edgeOut: mergedOut };
+  if (cache && cacheKey) cache[cacheKey] = res;
+  return filterRes(res);
 }
 
 /** Basic Auto-Shade parity: edges flanked by two border-anchored squares already shaded via lines & X's. */
@@ -1308,9 +1345,25 @@ export function findClueShade(P, st, opts = null) {
   return res.map(({ sets, info }) => ({ sets, info }));
 }
 
-/** Advanced circle/relative Inside/Outside parity: includes white diagonals, black 3-to-1 corners, and unanchored chains. */
+/** Advanced circle/relative Inside/Outside parity (1–2 clues; pass `maxClueCount` / `minClueCount` via opts). */
 export function findFaceClue(P, st, opts = null) {
-  return findFaceParityCore(P, st, opts, { useClues: true, useSlither: false, anchoredOnly: false });
+  return findFaceParityCore(P, st, opts, {
+    useClues: true,
+    useSlither: false,
+    anchoredOnly: false,
+    maxClueCount: opts?.maxClueCount ?? Infinity,
+    minClueCount: opts?.minClueCount ?? 0,
+  });
+}
+
+/** Multi-clue (3+) circle/relative Inside/Outside parity chain. */
+export function findFaceClueChain(P, st, opts = null) {
+  return findFaceParityCore(P, st, opts, {
+    useClues: true,
+    useSlither: false,
+    anchoredOnly: false,
+    minClueCount: 3,
+  });
 }
 
 /**
@@ -1987,13 +2040,36 @@ export function findShadeConnectClue(P, st, opts = null) {
 /** Slitherlink (and hybrid Slitherlink+Masyu) Inside/Outside parity across numbered faces and circles. */
 export function findFaceSlither(P, st, opts = null) {
   if (!P.hasSlither) return [];
-  return findFaceParityCore(P, st, opts, { useClues: true, useSlither: true, anchoredOnly: false });
+  return findFaceParityCore(P, st, opts, {
+    useClues: true,
+    useSlither: true,
+    anchoredOnly: false,
+    maxClueCount: opts?.maxClueCount ?? Infinity,
+    minClueCount: opts?.minClueCount ?? 0,
+  });
 }
 
 /** Block Slitherlink even-perimeter & multi-block Inside/Outside parity. */
 export function findFaceBlockSlither(P, st, opts = null) {
   if (!P.hasBlockSlither) return [];
-  return findFaceParityCore(P, st, opts, { useClues: true, useSlither: true, anchoredOnly: false });
+  return findFaceParityCore(P, st, opts, {
+    useClues: true,
+    useSlither: true,
+    anchoredOnly: false,
+    maxClueCount: opts?.maxClueCount ?? Infinity,
+    minClueCount: opts?.minClueCount ?? 0,
+  });
+}
+
+/** Multi-clue (3+) Slitherlink / Block Slitherlink Inside/Outside parity chain. */
+export function findFaceSlitherChain(P, st, opts = null) {
+  if (!P.hasSlither && !P.hasBlockSlither) return [];
+  return findFaceParityCore(P, st, opts, {
+    useClues: true,
+    useSlither: true,
+    anchoredOnly: false,
+    minClueCount: 3,
+  });
 }
 
 /**

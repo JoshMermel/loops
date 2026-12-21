@@ -14,7 +14,7 @@ import {
 } from '../js/marks.js';
 import { castleStates, earlyLoopEdges } from '../js/clues.js';
 import {
-  findCastleTurnPair, findCastleRunBound, findCastleTurnExit, findCastleCrossRay, castleContradiction,
+  findCastleTurnPair, findCastleRunBound, findCastleRayDP, findCastleTurnExit, findCastleCrossRay, castleContradiction,
   captureCastleParityBase, setCastleParityBase,
 } from '../js/variants/castlewall.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
@@ -1109,7 +1109,7 @@ test('deadEdge iteratively prunes 1-exit dead-end stubs from drawing and hit-tes
   assert.ok(!svg.includes('x1="1" y1="0" x2="2" y2="0"'), 'print SVG should omit (0,1)-(0,2) dead-end stub');
 });
 
-test('castleRunBound exact single-ray DP catches coupled turn-limit + straight-corridor chains', () => {
+test('castleRayDP exact single-ray DP catches coupled turn-limit + straight-corridor chains', () => {
   // 5x6 board: WR1 at (2, 0) looking right across 3 ray edges: (2,1)-(2,2), (2,2)-(2,3), (2,3)-(2,4)
   // Wait: ray starts from (2,1)-(2,2) .. (2,4)-(2,5) = 4 edges; cross out (2,4)-(2,5) so 3 unknown edges remain.
   // At (2,2): one perpendicular ON (1,2)-(2,2) -> turn limit (<=1 of first two edges).
@@ -1130,13 +1130,14 @@ test('castleRunBound exact single-ray DP catches coupled turn-limit + straight-c
   st.e[P.ed[(2 * 6 + 3) * 4 + 0]] = E_OFF; // (1,3)-(2,3) OFF -> straight through D3
   st.e[P.ed[(2 * 6 + 3) * 4 + 2]] = E_OFF; // (2,3)-(3,3) OFF
 
-  const hits = findCastleRunBound(P, st);
+  assert.equal(findCastleRunBound(P, st).length, 0, 'Medium castleRunBound should not run 1D DP');
+  const hits = findCastleRayDP(P, st);
   assert.equal(hits.length, 1);
   assert.equal(hits[0].info.reason, 'coupledChain');
   assert.ok(hits[0].sets.some(([k, x, v]) => k === 'e' && x === e0 && v === E_ON), 'e0 must be ON');
   assert.ok(hits[0].sets.some(([k, x, v]) => k === 'e' && x === e1 && v === E_OFF), 'e1 must be OFF');
   assert.ok(hits[0].sets.some(([k, x, v]) => k === 'e' && x === e2 && v === E_OFF), 'e2 must be OFF');
-  const exp = explainStep(P, { rule: 'castleRunBound', sets: hits[0].sets, info: hits[0].info });
+  const exp = explainStep(P, { rule: 'castleRayDP', sets: hits[0].sets, info: hits[0].info });
   assert.ok(exp.text.includes('turn limit') && exp.text.includes('straight corridor'));
   assert.ok(exp.roles.focus.length >= 2);
 });

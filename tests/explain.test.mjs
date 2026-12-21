@@ -1016,7 +1016,7 @@ test('shadeConnectClue anchorInTrap/anchorOutTrap avoids inverted face tints and
     + 'SLITHER-7X7-HARD-003,8,8,0:0:S3;0:6:S3;1:2:S3;1:5:S3;2:0:S3;2:1:S3;2:6:S3;3:2:S1;3:4:S0;4:1:S3;5:2:S3;5:5:S1;5:6:S2;6:0:S1;6:4:S3;6:5:S3,6aaaaaac3aac#6a96c69#3ac539###6956aac#5#53ac5#3c3aa956c5####3939,shadeConnectClue,Hard,58\n',
   )[0];
   const Psl3 = compile(sl3);
-  const rsl3 = rate(Psl3);
+  const rsl3 = rate(Psl3, { without: ['slitherPair', 'twoEndsJoin', 'chokepoint', 'faceSlitherChain'] });
   const splitStep = rsl3.steps.find((s) => s.rule === 'shadeConnectClue' && s.info.mode === 'anchorInSplit');
   assert.ok(splitStep, 'expected anchorInSplit on SLITHER-7X7-HARD-003');
   assert.deepEqual(splitStep.info.trapped, [6, 20], 'should flag top-right Inside group {G1-H2, G3-H4}');

@@ -2291,13 +2291,6 @@ const CORRAL_RULES = [
     label: 'a gray Corral clue can only satisfy its count on one side of the loop (Inside or Outside), forcing its border or sightlines',
   },
   {
-    id: 'corralWallCap',
-    tier: 'Medium',
-    weight: 12,
-    find: findCorralWallCap,
-    label: 'a segment completing degree 2 at a corner would cross out its perpendicular edge(s) and make a Corral number see too many squares',
-  },
-  {
     id: 'corralSameLine',
     tier: 'Medium',
     weight: 13,
@@ -2314,9 +2307,16 @@ const CORRAL_RULES = [
   {
     id: 'corralParityBound',
     tier: 'Medium',
-    weight: 15,
+    weight: 19,
     find: findCorralParityBound,
     label: 'Outside squares block a Corral number’s sightline, forcing it to extend further in the other directions',
+  },
+  {
+    id: 'corralWallCap',
+    tier: 'Hard',
+    weight: 27,
+    find: findCorralWallCap,
+    label: 'a segment completing degree 2 at a corner would cross out its perpendicular edge(s) and make a Corral number see too many squares',
   },
   {
     id: 'corralCorridor',
@@ -2328,7 +2328,7 @@ const CORRAL_RULES = [
   {
     id: 'corralCapPinch',
     tier: 'Hard',
-    weight: 34,
+    weight: 42,
     find: findCorralCapPinch,
     label: 'a Corral number’s forced fence cap collides at a corner (or dead-end cascade) and breaks a neighboring Corral number',
   },

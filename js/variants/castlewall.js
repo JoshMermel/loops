@@ -1596,7 +1596,7 @@ function evalCastleRayBoundOne(P, st, k, mode = 'all') {
   }
 
   const sets = [];
-  if (mode !== 'turnExit') {
+  if (mode !== 'turnExit' && mode !== 'rayDP') {
     const reason = emitCastleRayBound(st.e, s, true, true, (x, val) => { sets.push(['e', x, val]); return true; }, mode);
     if (sets.length) {
       const { edgeA, edgeB } = P;
@@ -1630,42 +1630,44 @@ function evalCastleRayBoundOne(P, st, k, mode = 'all') {
         info: { castleIdx: k, cell: cw.cell, dir: cw.dir, n: cw.n, rem, reason, pivots, runLen },
       };
     }
-    if ((mode === 'runBound' || mode === 'all') && rayNeedsDP(P, st, cw, s, mode === 'runBound')) {
-      const nDp = evalCastleRayDP(P, st, cw, true);
-      if (nDp < 0) return { contradiction: true };
-      if (nDp > 0) {
-        for (let i = 0; i < nDp; i++) sets.push(['e', dpForcedE[i], dpForcedV[i]]);
-        const { ed, nb, edgeA, edgeB } = P;
-        const e = st.e, cell = st.cell;
-        const p0 = (cw.d + 1) & 3, p1 = (cw.d + 3) & 3;
-        const turnPivots = [], straightPivots = [];
-        const es = cw.edges;
-        for (let j = 0; j + 1 < es.length; j++) {
-          if (e[es[j]] === E_OFF && e[es[j + 1]] === E_OFF) continue;
-          const sv = cwSharedVert(edgeA, edgeB, es[j], es[j + 1]);
-          if (sv < 0) continue;
-          const on0 = cwIsOn(ed, e, sv, p0), on1 = cwIsOn(ed, e, sv, p1);
-          const blk0 = cwIsBlk(ed, nb, e, cell, sv, p0), blk1 = cwIsBlk(ed, nb, e, cell, sv, p1);
-          if (on0 !== on1) turnPivots.push(sv);
-          else if (!on0 && !on1 && blk0 && blk1) straightPivots.push(sv);
-        }
-        return {
-          sets,
-          info: {
-            castleIdx: k, cell: cw.cell, dir: cw.dir, n: cw.n, rem,
-            reason: 'coupledChain',
-            pivots: [...turnPivots, ...straightPivots],
-            turnPivots,
-            straightPivots,
-            runLen: 0,
-          },
-        };
-      }
-    }
     if (mode !== 'all') return null;
   }
+  if (mode === 'rayDP' && rayNeedsDP(P, st, cw, s, false)) {
+    const nDp = evalCastleRayDP(P, st, cw, true);
+    if (nDp < 0) return { contradiction: true };
+    if (nDp > 0) {
+      for (let i = 0; i < nDp; i++) sets.push(['e', dpForcedE[i], dpForcedV[i]]);
+      const { ed, nb, edgeA, edgeB } = P;
+      const e = st.e, cell = st.cell;
+      const p0 = (cw.d + 1) & 3, p1 = (cw.d + 3) & 3;
+      const turnPivots = [], straightPivots = [];
+      const es = cw.edges;
+      for (let j = 0; j + 1 < es.length; j++) {
+        if (e[es[j]] === E_OFF && e[es[j + 1]] === E_OFF) continue;
+        const sv = cwSharedVert(edgeA, edgeB, es[j], es[j + 1]);
+        if (sv < 0) continue;
+        const on0 = cwIsOn(ed, e, sv, p0), on1 = cwIsOn(ed, e, sv, p1);
+        const blk0 = cwIsBlk(ed, nb, e, cell, sv, p0), blk1 = cwIsBlk(ed, nb, e, cell, sv, p1);
+        if (on0 !== on1) turnPivots.push(sv);
+        else if (!on0 && !on1 && blk0 && blk1) straightPivots.push(sv);
+      }
+      return {
+        sets,
+        info: {
+          castleIdx: k, cell: cw.cell, dir: cw.dir, n: cw.n, rem,
+          reason: 'coupledChain',
+          pivots: [...turnPivots, ...straightPivots],
+          turnPivots,
+          straightPivots,
+          runLen: 0,
+        },
+      };
+    }
+  }
 
-  // Probe unknown perpendicular exits along adjacent unknown ray edges (turnExit / noTurnExit)
+  // Probe unknown perpendicular exits along adjacent unknown ray edges (turnExit / noTurnExit).
+  // Medium `turnExit`/`all` uses simple single-corridor bounds only; Hard `rayDP` enables exact 1D DP.
+  const allowProbeDP = mode === 'rayDP';
   // Copy rbUnks before calling propagateCastleRayBoundOne inside the probe loop (shares rbUnks).
   const probeUnks = rbUnks.slice(0, nUnk);
   const { ed, nb, edgeA, edgeB } = P;
@@ -1682,9 +1684,12 @@ function evalCastleRayBoundOne(P, st, k, mode = 'all') {
     const px = ed[sv * 4 + pDir];
     if (px < 0 || e[px] !== E_UNKNOWN) continue;
     e[px] = E_OFF;
-    const offBad = propagateCastleRayBoundOne(P, st, k, null) < 0;
-    e[px] = E_ON;
-    const onBad = propagateCastleRayBoundOne(P, st, k, null) < 0;
+    const offBad = propagateCastleRayBoundOne(P, st, k, null, allowProbeDP) < 0;
+    let onBad = false;
+    if (allowProbeDP) {
+      e[px] = E_ON;
+      onBad = propagateCastleRayBoundOne(P, st, k, null, true) < 0;
+    }
     e[px] = E_UNKNOWN;
     if (offBad && onBad) return { contradiction: true };
     if (offBad) {
@@ -1739,6 +1744,19 @@ export function findCastleTurnExit(P, st) {
 }
 
 /**
+ * Hard Rule 6a: exact 1D ray DP resolving coupled chains of turn-limits + straight runs (and DP-backed turn exits).
+ */
+export function findCastleRayDP(P, st) {
+  if (!P.hasCastle) return [];
+  const out = [];
+  for (let k = 0; k < P.castle.length; k++) {
+    const res = evalCastleRayBoundOne(P, st, k, 'rayDP');
+    if (res && !res.contradiction) out.push(res);
+  }
+  return out;
+}
+
+/**
  * Zero-allocation ray-bound partition & propagator for one Castle Wall clue `k`.
  * If `setEdge` is null, runs as a fast contradiction-only check.
  * Returns:
@@ -1746,7 +1764,7 @@ export function findCastleTurnExit(P, st) {
  *   -2 if `rem > maxTotal` (under-capacity) or `setEdge` rejected
  *    0 if consistent (all forced edges emitted via `setEdge` when provided)
  */
-function propagateCastleRayBoundOne(P, st, k, setEdge) {
+function propagateCastleRayBoundOne(P, st, k, setEdge, allowDP = true) {
   const cw = P.castle[k];
   if (!cw.dir) return 0;
   const s = partitionCastleRay(P, st, cw, !setEdge);
@@ -1771,7 +1789,7 @@ function propagateCastleRayBoundOne(P, st, k, setEdge) {
   if (rem < effMin) return -1;
   if (rem > effMax || (effOdd === 0 && ((rem - effMin) & 1) === 1)) return -2;
   if (!setEdge) {
-    if (!rayNeedsDP(P, st, cw, s, false)) return 0;
+    if (!allowDP || !rayNeedsDP(P, st, cw, s, false)) return 0;
     const dpRc = evalCastleRayDP(P, st, cw, false);
     return dpRc < 0 ? dpRc : 0;
   }
@@ -1783,7 +1801,7 @@ function propagateCastleRayBoundOne(P, st, k, setEdge) {
   });
   if (rc === 'abort') return -2;
   if (anyEmitted) return 0;
-  if (!rayNeedsDP(P, st, cw, s, false)) return 0;
+  if (!allowDP || !rayNeedsDP(P, st, cw, s, false)) return 0;
   const nDp = evalCastleRayDP(P, st, cw, true);
   if (nDp < 0) return nDp;
   for (let i = 0; i < nDp; i++) {
@@ -1937,7 +1955,8 @@ const CASTLE_RULES = [
   { id: 'castleRayDiff', tier: 'Medium', weight: 10, find: findCastleRayDiff, label: 'two same-direction arrows in the same row or column pin the exact segment count in the gap between them' },
   { id: 'castleTurnPair', tier: 'Medium', weight: 11, find: findCastleTurnPair, label: 'forced turns and at-most-1 turn pairs along an arrow ray pin its minimum or maximum segment capacity to the arrow count' },
   { id: 'castleRunBound', tier: 'Medium', weight: 12, find: findCastleRunBound, label: 'a coupled straight corridor along an arrow ray that is too long to fit, too big to omit, or the sole odd-length piece for parity is forced on or off' },
-  { id: 'castleTurnExit', tier: 'Medium', weight: 13, find: findCastleTurnExit, label: 'a perpendicular exit along an arrow ray is forced on or off when the opposite choice would couple a straight run that cannot match the arrow count' },
+  { id: 'castleTurnExit', tier: 'Medium', weight: 13, find: findCastleTurnExit, label: 'a perpendicular exit along an arrow ray is forced on when blocking it would couple a straight run that cannot match the arrow count' },
+  { id: 'castleRayDP', tier: 'Hard', weight: 30, find: findCastleRayDP, label: 'a coupled chain of turn limits and straight corridors along an arrow ray pins its remaining segments (or forces a perpendicular exit)' },
   { id: 'castleCrossRay', tier: 'Hard', weight: 32, find: findCastleCrossRay, label: 'a turn requirement along one arrow ray pins the segment count of a crossing perpendicular arrow ray' },
 ];
 
@@ -2024,6 +2043,10 @@ function describeCastleChainStep(P, s, { cellName }) {
       return `a coupled straight corridor along the ${arrow} ray from ${cn} forces its segments`;
     case 'castleTurnExit':
       return `the ${arrow} ray from ${cn} forces the turn exit at ${cellName(P, info.vert)}`;
+    case 'castleRayDP':
+      return info.reason === 'coupledChain'
+        ? `coupled turn limits and straight corridors along ${arrow} from ${cn} pin its segments`
+        : `coupled constraints along ${arrow} from ${cn} force the turn exit at ${cellName(P, info.vert)}`;
     case 'castleCrossRay':
       return `the crossing arrows at ${cn} and ${cellName(P, info.cell2)} pin the segments along ${arrow}`;
     default:
@@ -2119,6 +2142,23 @@ function explainCastleStep(P, step, helpers) {
         text: `Along ${arrow} from ${cn}, ${why} — ${marks}.`,
       };
     }
+    case 'castleRayDP':
+      if (info.reason === 'turnExit' || info.reason === 'noTurnExit') {
+        if (cw) { roles.clue.push(cw.cell); nudgeRoles.clue.push(cw.cell); }
+        if (info.vert !== undefined && info.vert >= 0) {
+          roles.focus.push(info.vert);
+          nudgeRoles.focus.push(info.vert);
+        }
+        const vn = info.vert !== undefined && info.vert >= 0 ? cellName(P, info.vert) : '';
+        const why = info.reason === 'turnExit'
+          ? `the loop must turn out at ${vn} (blocking that exit couples turn limits and straight corridors that cannot make ${info.rem} remaining segment${info.rem === 1 ? '' : 's'})`
+          : `turning out at ${vn} couples turn limits and straight corridors that cannot make ${info.rem} remaining segment${info.rem === 1 ? '' : 's'}`;
+        return {
+          nudge: `Look at how turning or going straight at ${vn} interacts with the coupled chain along the ${arrow} ray from ${cn}.`,
+          text: `Along the ${arrow} ray from ${cn}, ${why} — ${marks}.`,
+        };
+      }
+      // falls through to coupledChain explanation below
     case 'castleRunBound': {
       const { joinList } = helpers;
       if (cw) { roles.clue.push(cw.cell); nudgeRoles.clue.push(cw.cell); }

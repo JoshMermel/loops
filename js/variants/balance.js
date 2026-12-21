@@ -940,8 +940,8 @@ const BALANCE_RULES = [
   },
   {
     id: 'balanceEndConflict',
-    tier: 'Medium',
-    weight: 15,
+    tier: 'Hard',
+    weight: 27,
     find: findBalanceEndConflict,
     label: 'drawing an edge near a Balance Loop hexagon closes a degree-1 endpoint and leaves that hexagon with no valid equal/unequal arm layout',
   },

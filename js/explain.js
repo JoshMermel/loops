@@ -260,7 +260,9 @@ function describeChainStep(P, s) {
     case 'faceShade':
     case 'clueShade':
     case 'faceClue':
+    case 'faceClueChain':
     case 'faceSlither':
+    case 'faceSlitherChain':
     case 'blockFaceParity':
       return `inside/outside shading requires us to ${describeMarks(P, targetsOf(sets))}`;
     case 'twoEndsJoin':
@@ -936,7 +938,9 @@ export function explainStep(P, step, st = null) {
     }
     case 'clueShade':
     case 'faceClue':
+    case 'faceClueChain':
     case 'faceSlither':
+    case 'faceSlitherChain':
     case 'blockFaceParity': {
       const isFaceMove = Boolean(info.faceOnly || targets.faceIn.length || targets.faceOut.length);
       const targetFaceList = [...targets.faceIn, ...targets.faceOut];
@@ -950,7 +954,7 @@ export function explainStep(P, step, st = null) {
       }
       roles.clue.push(...(info.clues || []));
       nudgeRoles.clue.push(...(info.clues || []));
-      const isSl = rule === 'faceSlither' || rule === 'blockFaceParity' || (rule === 'clueShade' && (info.slitherFaces?.length > 0));
+      const isSl = rule === 'faceSlither' || rule === 'faceSlitherChain' || rule === 'blockFaceParity' || (rule === 'clueShade' && (info.slitherFaces?.length > 0));
       const clueCells = info.clues || [];
       const slFaces = info.slitherFaces || [];
       const slCount = slFaces.length;

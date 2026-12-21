@@ -1113,8 +1113,8 @@ const REGION_VISITS_RULES = [
   },
   {
     id: 'regionBorderCap',
-    tier: 'Beginner',
-    weight: 6,
+    tier: 'Medium',
+    weight: 8,
     find: findRegionBorderCap,
     label: 'counting each dot’s remaining degree (at most 2) caps how many border crossings a region can still make — when capacity matches the required 2k crossings, those border crossings are forced and conflicting internal edges are blocked',
   },
@@ -1141,8 +1141,8 @@ const REGION_VISITS_RULES = [
   },
   {
     id: 'regionBorderCouple',
-    tier: 'Medium',
-    weight: 11,
+    tier: 'Hard',
+    weight: 27,
     find: findRegionBorderCouple,
     label: 'an edge touching a region cannot be drawn or crossed out if doing so immediately pushes the region’s required border crossings above 2k or drops its border capacity below 2k',
   },

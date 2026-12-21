@@ -1021,7 +1021,13 @@ function findMejiMergedChain(P, st, { fast } = {}) {
  * exactly ONE of those two chains must be drawn and the other crossed out!
  * Checks whether taking `w1` vs `w2` is feasible against the tile's remaining chain subset sums.
  */
-function findMejiLineIn(P, st, { fast } = {}) {
+/** True when a tile's undecided borders form a genuine multi-chain combinatorial knapsack (Hard). */
+const isDeepKnapsack = (info) => (
+  info.groups.length >= 4 && info.remOn >= 2 && info.remOff >= 2
+  && info.groups.some((g) => g.len >= 2)
+);
+
+function findMejiLineIn(P, st, { fast, deep = false } = {}) {
   if (!P.hasMejilink) return [];
   const e = st.e, ed = P.ed;
   const out = [];
@@ -1031,6 +1037,7 @@ function findMejiLineIn(P, st, { fast } = {}) {
     if (info.unk === 0 || info.remOn <= 0 || info.remOff <= 0 || info.hasPartial) continue;
     const groups = info.groups;
     if (groups.length < 2 || groups.length > 16) continue;
+    if (isDeepKnapsack(info) !== deep) continue;
 
     // Map each junction vertex to the undecided groups incident to it on this tile
     const atV = new Map();
@@ -1129,7 +1136,7 @@ function findMejiLineIn(P, st, { fast } = {}) {
  * Rule 5 (Medium, weight 14): exact subset-sum over a tile's undecided border chain lengths
  * forces one or more chains ON or OFF (even though no single chain violates remOn/remOff alone).
  */
-function findMejiSubsetSum(P, st, { fast } = {}) {
+function findMejiSubsetSum(P, st, { fast, deep = false } = {}) {
   if (!P.hasMejilink) return [];
   const e = st.e;
   const out = [];
@@ -1139,6 +1146,7 @@ function findMejiSubsetSum(P, st, { fast } = {}) {
     if (info.unk === 0 || info.remOn <= 0 || info.remOff <= 0 || info.hasPartial) continue;
     const groups = info.groups;
     if (groups.length < 2 || groups.length > 16) continue;
+    if (isDeepKnapsack(info) !== deep) continue;
     const lens = groups.map((g) => g.len);
     const targetBit = 1n << BigInt(info.remOn);
     const sets = [];
@@ -1190,7 +1198,7 @@ function findMejiSubsetSum(P, st, { fast } = {}) {
  *   - If taking neither or both of `{w1, w2}` can never sum to `remOn`, the two borders at `v` must
  *     disagree -> draw `y`!
  */
-function findMejiCornerBranch(P, st, { fast } = {}) {
+function findMejiCornerBranch(P, st, { fast, deep = false } = {}) {
   if (!P.hasMejilink) return [];
   const e = st.e, ed = P.ed;
   const out = [];
@@ -1200,6 +1208,7 @@ function findMejiCornerBranch(P, st, { fast } = {}) {
     if (info.unk === 0 || info.remOn <= 0 || info.remOff <= 0 || info.hasPartial) continue;
     const groups = info.groups;
     if (groups.length < 2 || groups.length > 16) continue;
+    if (isDeepKnapsack(info) !== deep) continue;
 
     const atV = new Map();
     for (let i = 0; i < groups.length; i++) {
@@ -1417,14 +1426,14 @@ const MEJI_RULES = [
     tier: 'Medium',
     weight: 14,
     find: findMejiSubsetSum,
-    label: 'only certain combinations of a Mejilink tile’s undecided border lengths sum to its remaining loop-edge target, forcing shared borders on or off',
+    label: 'only certain combinations of 2–3 undecided border lengths on a Mejilink tile sum to its remaining loop-edge target, forcing shared borders on or off',
   },
   {
     id: 'mejiCornerBranch',
     tier: 'Medium',
     weight: 15,
     find: findMejiCornerBranch,
-    label: 'at a corner where an outside branch meets two undecided borders of a Mejilink tile, the tile’s border target forces whether a loop segment must enter or stay off that branch',
+    label: 'at a corner where an outside branch meets two undecided borders of a Mejilink tile (2–3 open chains), the tile’s border target forces whether a loop segment must enter or stay off that branch',
   },
   {
     id: 'mejiFaceAnchor',
@@ -1432,6 +1441,22 @@ const MEJI_RULES = [
     weight: 30,
     find: findMejiFaceAnchor,
     label: 'Inside/Outside shading on a Mejilink tile: putting the tile on one side would force too many or too few loop borders against the board edge or shaded neighbors, anchoring its color',
+  },
+  {
+    id: 'mejiSubsetSumDeep',
+    tier: 'Hard',
+    weight: 34,
+    find: (P, st, o) => {
+      const a = findMejiLineIn(P, st, { ...o, deep: true });
+      if (a.length) return a.map((h) => ({ ...h, info: { ...h.info, subKind: 'lineIn' } }));
+      const b = findMejiSubsetSum(P, st, { ...o, deep: true });
+      if (b.length) return b;
+      const c = findMejiCornerBranch(P, st, { ...o, deep: true });
+      if (c.length) return c.map((h) => ({ ...h, info: { ...h.info, subKind: 'cornerBranch' } }));
+      return [];
+    },
+    label: 'combinatorial subset-sum over 4+ mixed-length undecided border chains on a large Mejilink tile forces a border chain, line-in, or corner branch',
+    noDoc: 'Rare on the 8×8 Mejilink tasting book; mirrors blockSubsetSumDeep for large 4+-chain tiles.',
   },
 ];
 
@@ -1500,6 +1525,10 @@ function explainMejiStep(P, { rule, info, targets }, { cellName, describeMarks, 
         faces: { clue: tileFaces },
       };
     }
+    case 'mejiSubsetSumDeep':
+      if (info.subKind === 'lineIn') return explainMejiStep(P, { rule: 'mejiLineIn', info, targets }, { cellName, describeMarks, roles, nudgeRoles });
+      if (info.subKind === 'cornerBranch') return explainMejiStep(P, { rule: 'mejiCornerBranch', info, targets }, { cellName, describeMarks, roles, nudgeRoles });
+      // falls through to mejiSubsetSum explanation
     case 'mejiSubsetSum': {
       const list = info.lens.join(', ');
       const onL = info.forcedOnLens || [];

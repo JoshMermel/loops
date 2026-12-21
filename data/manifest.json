@@ -1007,14 +1007,13 @@
       "name": "16×16 Expert",
       "label": "Expert",
       "file": "data/masyu-16x16-expert.csv",
-      "count": 509,
+      "count": 506,
       "group": "Masyu",
       "sub": "Classic",
       "sub2": "16×16",
       "blurb": "Complex lookahead chains, plus 10 Expert+ puzzles beyond hints.",
       "tiers": {
-        "Hard": 8,
-        "Expert": 501
+        "Expert": 506
       }
     },
     {
@@ -1120,14 +1119,13 @@
       "name": "16×24 Expert",
       "label": "Expert",
       "file": "data/masyu-16x24-expert.csv",
-      "count": 510,
+      "count": 506,
       "group": "Masyu",
       "sub": "Classic",
       "sub2": "16×24",
       "blurb": "Complex lookahead chains, plus 10 Expert+ puzzles beyond hints.",
       "tiers": {
-        "Hard": 3,
-        "Expert": 507
+        "Expert": 506
       }
     },
     {
@@ -1151,7 +1149,7 @@
       "name": "All gray",
       "label": "🌫️ All gray (8×8)",
       "file": "data/masyu-allgray.csv",
-      "count": 520,
+      "count": 519,
       "group": "Masyu",
       "sub": "Bonus",
       "blurb": "Every circle is gray — figure out white vs. black for every dot from scratch (tap to label).",
@@ -1159,7 +1157,7 @@
         "Beginner": 50,
         "Medium": 201,
         "Hard": 201,
-        "Expert": 68
+        "Expert": 67
       }
     },
     {
@@ -1247,15 +1245,15 @@
       "name": "Swiss cheese (10×10)",
       "label": "🧀 Swiss cheese (10×10)",
       "file": "data/masyu-swiss-10x10.csv",
-      "count": 509,
+      "count": 502,
       "group": "Masyu",
       "sub": "Bonus",
       "blurb": "Compact 10×10 boards with 3–5 interior cutout holes across all four difficulties, plus Expert+.",
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
-        "Hard": 204,
-        "Expert": 55
+        "Hard": 200,
+        "Expert": 52
       }
     },
     {
@@ -1263,15 +1261,15 @@
       "name": "All white",
       "label": "⚪ All white (8×8)",
       "file": "data/masyu-white.csv",
-      "count": 520,
+      "count": 515,
       "group": "Masyu",
       "sub": "Bonus",
       "blurb": "Every circle is white — straight lines and forced turns.",
       "tiers": {
         "Beginner": 50,
         "Medium": 201,
-        "Hard": 208,
-        "Expert": 61
+        "Hard": 202,
+        "Expert": 62
       }
     },
     {
@@ -1279,7 +1277,7 @@
       "name": "All black",
       "label": "⚫ All black (10×10)",
       "file": "data/masyu-black.csv",
-      "count": 514,
+      "count": 512,
       "group": "Masyu",
       "sub": "Bonus",
       "blurb": "Every circle is black — sharp corners and long legs.",
@@ -1287,7 +1285,7 @@
         "Beginner": 50,
         "Medium": 202,
         "Hard": 204,
-        "Expert": 58
+        "Expert": 56
       }
     },
     {
@@ -1295,15 +1293,15 @@
       "name": "Black & White Cookie",
       "label": "🍪 Black & White Cookie (10×10)",
       "file": "data/masyu-cookie.csv",
-      "count": 520,
+      "count": 514,
       "group": "Masyu",
       "sub": "Bonus",
       "blurb": "The board is split in half with black dots on one side and white dots on the other.",
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
-        "Hard": 208,
-        "Expert": 62
+        "Hard": 205,
+        "Expert": 59
       }
     },
     {
@@ -1311,15 +1309,15 @@
       "name": "Skyscraper",
       "label": "🏙️ Skyscraper (6×20)",
       "file": "data/masyu-skyscraper.csv",
-      "count": 520,
+      "count": 516,
       "group": "Masyu",
       "sub": "Bonus",
       "blurb": "Tall, narrow towers where the loop snakes up and down.",
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
-        "Hard": 207,
-        "Expert": 63
+        "Hard": 206,
+        "Expert": 60
       }
     },
     {
@@ -1327,14 +1325,14 @@
       "name": "Symmetry",
       "label": "🪞 Symmetry (10×10)",
       "file": "data/masyu-symmetry.csv",
-      "count": 520,
+      "count": 518,
       "group": "Masyu",
       "sub": "Bonus",
       "blurb": "Mirror, diagonal, and 180° symmetric clues and loops.",
       "tiers": {
         "Beginner": 50,
         "Medium": 201,
-        "Hard": 209,
+        "Hard": 207,
         "Expert": 60
       }
     },
@@ -1671,7 +1669,7 @@
       "name": "Slitherlink — Symmetry",
       "label": "🪞 Symmetry (9×9)",
       "file": "data/slither-sym-9x9.csv",
-      "count": 515,
+      "count": 516,
       "group": "Slitherlink",
       "blurb": "Mirror, diagonal, and 180° symmetric Slitherlink clues and loops.",
       "sub": "Bonus",
@@ -1679,7 +1677,7 @@
         "Beginner": 50,
         "Medium": 201,
         "Hard": 203,
-        "Expert": 61
+        "Expert": 62
       }
     },
     {
@@ -4296,8 +4294,8 @@
       "blurb": "500 Entry-Exit puzzles across all four difficulties (Beginner through Expert), plus oversized 10×12 bonus finales.",
       "tiers": {
         "Beginner": 50,
-        "Medium": 209,
-        "Hard": 201,
+        "Medium": 207,
+        "Hard": 203,
         "Expert": 50
       }
     },
@@ -4559,7 +4557,7 @@
       "label": "Armory",
       "group": "Hidden",
       "file": "data/armory.csv",
-      "count": 150,
+      "count": 149,
       "hidden": true
     }
   ]
