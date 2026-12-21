@@ -311,8 +311,14 @@ export class Board {
           emitHintFaces(hint.faces.out, relativeSides ? 'hint-face-b' : 'hint-face-out');
           if (relativeSides) {
             const emitSideTags = (list, tag, cls) => {
+              const seenRep = P.faceRep ? new Set() : null;
               for (const f of list || []) {
                 if ((faceExt && faceExt[f]) || (faceHoleId && faceHoleId[f] >= 0)) continue;
+                if (seenRep) {
+                  const rep = P.faceRep[f];
+                  if (seenRep.has(rep)) continue;
+                  seenRep.add(rep);
+                }
                 const r = (f / fc) | 0, c = f % fc;
                 hintUnderHtml += `<text class="hint-side-tag ${cls}" x="${vx(c) + 6}" y="${vy(r) + 13}">${tag}</text>`;
               }

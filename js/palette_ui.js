@@ -65,6 +65,7 @@ export function wirePaletteUI({ $, settings, store, pathColors, board, paletteOp
     }
   });
   $('palette-add').addEventListener('click', () => {
+    if (!settings.custom || settings.custom.length >= MAX_CUSTOM) return;
     settings.custom.push(PRESETS[0].light.find((c) => !settings.custom.includes(c)) || '#808080');
     changeCustom(true);
   });

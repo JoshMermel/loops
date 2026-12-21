@@ -858,7 +858,9 @@ function appendCustomPuzzle(res) {
   while (list.length > MAX_CUSTOM_PUZZLES) list.shift();
   entry.puzzles = list;
   entry.count = list.length;
-  try { store.set(CUSTOM_BOOK_KEY, toCsv(list)); } catch { /* ignore if storage full */ }
+  if (!persistProgress(CUSTOM_BOOK_KEY, toCsv(list))) {
+    toast('Saved custom puzzle for this session only (browser storage is full).');
+  }
   return openBook(CUSTOM_BOOK_ID, list.length - 1);
 }
 
@@ -879,7 +881,7 @@ async function deleteCurrentCustomPuzzle() {
   }
   entry.puzzles = list;
   entry.count = list.length;
-  try { store.set(CUSTOM_BOOK_KEY, toCsv(list)); } catch { /* ignore */ }
+  persistProgress(CUSTOM_BOOK_KEY, toCsv(list));
   await openBook(CUSTOM_BOOK_ID, Math.min(delIdx, list.length - 1));
   toast('Deleted puzzle.');
 }
@@ -915,10 +917,11 @@ async function init() {
   const params = new URLSearchParams(location.search);
   const parsedLast = readJsonObject(store, KEY_LAST);
   const last = typeof parsedLast.book === 'string' && Number.isInteger(parsedLast.idx) ? parsedLast : null;
-  let bookId = params.get('book') || (last && last.book) || manifest.default || state.books[0].id;
+  const reqBook = params.get('book');
+  let bookId = reqBook || (last && last.book) || manifest.default || state.books[0].id;
   const known = state.books.some((b) => b.id === bookId);
   if (!known) bookId = manifest.default || state.books[0].id;
-  const idx = !known ? 0
+  const idx = !known ? savedBookIdx(bookId)
     : params.has('puzzle') ? +params.get('puzzle') - 1
     : (last && last.book === bookId ? last.idx : savedBookIdx(bookId));
   // Strip one-shot deep-link query params so bookmarks and URL autocomplete always resume `loops_last`
@@ -929,6 +932,7 @@ async function init() {
     history.replaceState(null, '', url.pathname + url.search + url.hash);
   }
   await openBook(bookId, Number.isFinite(idx) ? idx : 0);
+  if (reqBook && !known) toast(`Book "${reqBook}" wasn't found — opened the default book instead.`);
   offlineUI.queueBackgroundSync();
 }
 
@@ -1049,10 +1053,13 @@ const ensureBuilderUI = () => {
   }
   return builderUIPromise;
 };
-$('custom-recipe-btn').addEventListener('click', () => { ensureBuilderUI().then((ui) => ui.open()); });
+const openBuilder = () => ensureBuilderUI()
+  .then((ui) => ui.open())
+  .catch(() => toast('Could not load Puzzle Builder.'));
+$('custom-recipe-btn').addEventListener('click', openBuilder);
 $('custom-another-btn').addEventListener('click', () => {
   if (genRunner.busy) builderUI?.cancel();
-  else ensureBuilderUI().then((ui) => ui.generateQuick());
+  else ensureBuilderUI().then((ui) => ui.generateQuick()).catch(() => toast('Could not load Puzzle Builder.'));
 });
 $('custom-delete-btn').addEventListener('click', () => { deleteCurrentCustomPuzzle(); });
 $('browse-jump-btn').addEventListener('click', () => {
@@ -1095,7 +1102,7 @@ function renderBookPicker(path = []) {
     },
     onOpenBuilder: () => {
       bookModal.close();
-      ensureBuilderUI().then((ui) => ui.open());
+      openBuilder();
     },
     onRemoveBook: (b) => { removeFileBook(b); },
   });
@@ -1413,7 +1420,7 @@ $('csv-file').addEventListener('change', async (e) => {
   if (!puzzles.length) { toast('No puzzles found in that file.'); return; }
   const remembered = await rememberFileBookIn(store, f.name, text);
   const id = `file:${f.name}`;
-  state.books = state.books.filter((b) => b.id !== id);
+  state.books = state.books.filter((b) => !b.id.startsWith('file:') || b.id === CUSTOM_BOOK_ID);
   state.books.push({ id, name: f.name, puzzles, count: puzzles.length });
   settingsModal.close();
   await openBook(id, 0);
@@ -1440,7 +1447,8 @@ document.addEventListener('keydown', (e) => {
     }
     return;
   }
-  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+  const tag = e.target?.tagName;
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || e.target?.isContentEditable) return;
   if (modalManager.isOpen() || board.gesture) return;
   const mod = e.metaKey || e.ctrlKey;
   if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
@@ -1449,7 +1457,6 @@ document.addEventListener('keydown', (e) => {
   else if (!mod && !e.altKey && e.key === 'ArrowRight') step(1);
 });
 
-// Expose a small test/screenshot hook on localhost (used by tools/capture_how_to_images.py)
 // Localhost-only debug & capture hook (used by optional Playwright script tools/capture_how_to_images.py).
 if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
   window.__loops = {
@@ -1459,6 +1466,8 @@ if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
       const item = state.hint.hints[state.hint.index];
       for (const x of item.targets.segOn) { state.marks.edges[x] = 1; state.marks.autoE[x] = 0; }
       for (const x of item.targets.segOff) { state.marks.edges[x] = 2; state.marks.autoE[x] = 0; }
+      for (const f of item.targets.faceIn || []) setFaceGroup(state.P, state.marks, f, 1, 0);
+      for (const f of item.targets.faceOut || []) setFaceGroup(state.P, state.marks, f, 2, 0);
       for (const cell of item.targets.grayWhite || []) {
         const k = state.P.grayAt[cell];
         if (k >= 0) { state.marks.grays[k] = WHITE; state.marks.autoG[k] = 0; }

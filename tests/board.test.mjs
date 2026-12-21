@@ -884,6 +884,14 @@ test('Board pointer gestures handle edge taps, touch long-press, face drags, gra
     // Hint wrongFaces highlights shaded faces with .face-bad immediately
     board.render(marks, { clueState: [''], earlyLoops: new Set(), impliedShade }, { wrongFaces: [1] });
     assert.ok(mockLayers.get('faces').innerHTML.includes('class="face-bad"'));
+    // Relative Side A/B tags deduplicate per merged block (faceRep)
+    const pBlock = compile({ name: 'bs_side_tag', rows: 4, cols: 4, clues: [], blocks: [{ n: 6, cells: [[0, 0], [0, 1]] }] });
+    const mBlock = { edges: new Uint8Array(pBlock.numEdges), autoE: new Uint8Array(pBlock.numEdges), faces: new Uint8Array(9), autoF: new Uint8Array(9) };
+    board.setPuzzle(pBlock);
+    board.render(mBlock, { clueState: [], earlyLoops: new Set() }, null);
+    board.render(mBlock, { clueState: [], earlyLoops: new Set() }, { faces: { anchored: false, in: [0, 1], out: [3] } });
+    assert.equal((mockLayers.get('hint-under').innerHTML.match(/hint-side-tag-a/g) || []).length, 1, 'merged block must render only one Side A tag');
+    board.setPuzzle(P);
     board.render(marks, { clueState: [''], earlyLoops: new Set(), impliedShade }, null);
     listeners.get('pointermove')(pt(0.5 * S, 0.5 * S));
     assert.equal(mockLayers.get('face-hover').children.length, 0);
