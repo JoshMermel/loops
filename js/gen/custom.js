@@ -26,6 +26,7 @@ import {
   buildRegionVisitsClues, buildDetourClues,
 } from './regions.js';
 import { generatePuzzle } from '../generator.js';
+import { facesFromSolvedLoop } from '../marks.js';
 
 export const BUILDER_DEFAULTS = {
   rows: 8,
@@ -108,7 +109,8 @@ export function normalizeRecipe(raw = {}) {
   r.geradeweg = Boolean(r.geradeweg);
   if (!VALID_SHINGOKI_SUBS.includes(r.shingoki)) r.shingoki = 'none';
   if (!VALID_BALANCE_SUBS.includes(r.balance)) r.balance = 'none';
-  r.circleMix = Math.max(0.15, Math.min(0.85, Number(r.circleMix ?? 0.5)));
+  const mixN = Number(r.circleMix);
+  r.circleMix = Number.isFinite(mixN) ? Math.max(0.15, Math.min(0.85, mixN)) : 0.5;
   r.midloop = Boolean(r.midloop);
   r.slither = Boolean(r.slither);
   if (!['none', 'in', 'out', 'inout', 'gray'].includes(r.corral)) r.corral = 'none';
@@ -306,56 +308,6 @@ function matchBuiltinStyle(recipe, symLayout) {
     }
   }
   return null;
-}
-
-/** Compute inside/outside face classification (1 = Inside, 2 = Outside) for a valid closed loop on `empty`. */
-function classifyFaces(empty, edges) {
-  const { rows, cols, edgeA } = empty;
-  const fr = rows - 1, fc = cols - 1, F = fr * fc;
-  const side = new Uint8Array(F);
-  const faceAt = (r, c) => (r >= 0 && c >= 0 && r < fr && c < fc ? r * fc + c : -1);
-  // Dual flood-fill from exterior across border edges
-  const q = [];
-  for (let r = 0; r < fr; r++) {
-    for (let c = 0; c < fc; c++) {
-      const f = r * fc + c;
-      if (r === 0) {
-        const eTop = 2 * (0 * cols + c);
-        if (edgeA[eTop] >= 0) { side[f] = edges[eTop] === E_ON ? 1 : 2; q.push(f); continue; }
-      }
-      if (r === fr - 1) {
-        const eBot = 2 * ((rows - 1) * cols + c);
-        if (edgeA[eBot] >= 0) { side[f] = edges[eBot] === E_ON ? 1 : 2; q.push(f); continue; }
-      }
-      if (c === 0) {
-        const eL = 2 * (r * cols + 0) + 1;
-        if (edgeA[eL] >= 0) { side[f] = edges[eL] === E_ON ? 1 : 2; q.push(f); continue; }
-      }
-      if (c === fc - 1) {
-        const eR = 2 * (r * cols + (cols - 1)) + 1;
-        if (edgeA[eR] >= 0) { side[f] = edges[eR] === E_ON ? 1 : 2; q.push(f); }
-      }
-    }
-  }
-  for (let h = 0; h < q.length; h++) {
-    const f = q[h];
-    const r = (f / fc) | 0, c = f % fc;
-    const s = side[f];
-    const dirs = [
-      [r - 1, c, 2 * (r * cols + c)],
-      [r + 1, c, 2 * ((r + 1) * cols + c)],
-      [r, c - 1, 2 * (r * cols + c) + 1],
-      [r, c + 1, 2 * (r * cols + c + 1) + 1],
-    ];
-    for (const [nr, nc, ex] of dirs) {
-      const nf = faceAt(nr, nc);
-      if (nf < 0 || side[nf]) continue;
-      if (edgeA[ex] < 0) continue;
-      side[nf] = edges[ex] === E_ON ? (3 - s) : s;
-      q.push(nf);
-    }
-  }
-  return side;
 }
 
 /** Assemble a `compile()`-ready raw puzzle object from a subset of composable units. */
@@ -824,10 +776,11 @@ function extractComposableUnits(recipe, empty, edges, symLayout, castleInit, ran
       poolsByFam.set('corral', new Map(allowedCorral(rows, cols, edges, empty, corOpts).map((k) => [fKey(k.r, k.c), { kind: 'corral', data: k }])));
     }
     if (recipe.uchisoto) {
-      const sideOf = classifyFaces(empty, edges);
+      const sideOf = facesFromSolvedLoop(empty, edges);
       const m = new Map();
       for (let f = 0; f < sideOf.length; f++) {
         if (!sideOf[f]) continue;
+        if (empty.hasVoids && ((empty.faceExterior && empty.faceExterior[f]) || (empty.faceHoleId && empty.faceHoleId[f] >= 0))) continue;
         const r = (f / fc) | 0, c = f % fc;
         m.set(fKey(r, c), { kind: 'inout', data: { r, c, side: sideOf[f] === 1 ? 'I' : 'O' } });
       }
@@ -1164,7 +1117,7 @@ export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed =
       mediumPolicy: 'skipGe1',
       initProvedSol: provedSol,
     });
-    if (pass2.failed || Date.now() >= deadline) continue;
+    if (pass2.failed) continue;
     provedSol = pass2.provedSol;
 
     const finalUnits = [];

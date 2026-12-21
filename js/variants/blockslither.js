@@ -2881,6 +2881,15 @@ export const blockSlitherVariant = {
   renderBoard: renderBlockSlitherBoard,
   renderPrint: renderBlockSlitherPrint,
   renderDoc: renderBlockSlitherDoc,
+  printLegend(puzzles, icon) {
+    if (!puzzles.some((p) => p && (p.hasBlockSlither || p.blocks?.length))) return null;
+    return {
+      id: 'blockslither',
+      cardId: 'help-card-blockslither',
+      icon: icon('<rect x="1.5" y="4" width="13" height="8" fill="#f3f4f6" stroke="#666" stroke-width="1.1" stroke-dasharray="2.2 1.4"/><text x="8" y="8.4" font-size="7.5" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="central">5</text>'),
+      text: 'Loop edges around each merged block (never cutting through)',
+    };
+  },
   auditLabel: 'Block Slitherlink',
   auditSeed: 223,
   stateKey: 'bsState',

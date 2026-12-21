@@ -464,12 +464,14 @@ function fitBoard() {
     state.redo = state.redo.map(xf);
     state.rotated = layout.rotated;
     state.P = state.rotated ? state.rotP : baseP;
+    state.lastCell = -1;
     state.hint = null;
-    hintRunner.cancel();
+    cancelHint();
     hideToast();
     board.setPuzzle(state.P);
     showInfo();
     board.render(state.marks, analyse());
+    scheduleHintWarm(state.P);
   }
   applyBoardSize(layout.px);
 }
@@ -489,7 +491,7 @@ function toggleTurn() {
 
 function refresh() {
   state.hint = null;
-  hintRunner.cancel();
+  cancelHint();
   hideToast();
   const solved = isSolved(state.P, state.marks.edges);
   const freshSolve = solved && !state.solved;
@@ -614,8 +616,14 @@ const hintRunner = makeHintRunner({
   createWorker: () => new Worker(new URL('./hintworker.js', import.meta.url), { type: 'module' }),
   runHere: async (task) => (await import('./hintstep.js')).computeHint(state.P, task.marks),
 });
+let hintThinkTimer = 0;
+function cancelHint() {
+  clearTimeout(hintThinkTimer);
+  hintThinkTimer = 0;
+  hintRunner.cancel();
+}
 
-const workerPuzzleKey = (P) => `${P.hashKey || P.name}:${P.rows}x${P.cols}`;
+const workerPuzzleKey = (P) => `${puzzleHash(P)}:${P.rows}x${P.cols}`;
 
 function scheduleHintWarm(targetP) {
   if (!targetP || state.solved) return;
@@ -632,11 +640,11 @@ function scheduleHintWarm(targetP) {
 
 function applyHintResult(h) {
   if (h.kind === 'wrong') {
-    board.render(state.marks, analyse(), { wrongEdges: h.wrongEdges, wrongClues: h.wrongClues });
+    board.render(state.marks, analyse(), { wrongEdges: h.wrongEdges, wrongClues: h.wrongClues, wrongFaces: h.wrongFaces });
     const msg = h.fromShade
       ? 'Auto-X crossed out a required segment because of a conflicting Inside/Outside shade (highlighted in red). Fix or undo your shaded squares first.'
       : h.fromFaceOnly
-        ? `${h.total} shaded square${h.total === 1 ? '' : 's'} disagree${h.total === 1 ? 's' : ''} with the solution. Fix or undo ${h.total === 1 ? 'it' : 'them'} first.`
+        ? `${h.total} shaded square${h.total === 1 ? '' : 's'} (highlighted in red) disagree${h.total === 1 ? 's' : ''} with the solution. Fix or undo ${h.total === 1 ? 'it' : 'them'} first.`
         : h.contradiction
           ? 'The current marks lead to a contradiction. Fix or undo a recent move first.'
           : `${h.total} mark${h.total === 1 ? '' : 's'} (highlighted in red) disagree${h.total === 1 ? 's' : ''} with the solution. Fix or undo ${h.total === 1 ? 'it' : 'them'} first.`;
@@ -678,12 +686,15 @@ function hint(opts = {}) {
     marks: cloneMarksForWorker(state.marks),
   };
   let settled = false;
-  const thinkTimer = setTimeout(() => {
-    if (!settled && state.P === targetP && !state.solved) toast('Thinking…');
+  clearTimeout(hintThinkTimer);
+  hintThinkTimer = setTimeout(() => {
+    hintThinkTimer = 0;
+    if (!settled && hintRunner.busy && state.P === targetP && !state.solved) toast('Thinking…');
   }, 80);
   hintRunner.run(task, (err, res) => {
     settled = true;
-    clearTimeout(thinkTimer);
+    clearTimeout(hintThinkTimer);
+    hintThinkTimer = 0;
     if (state.P !== targetP || state.solved) return;
     if (err || !res) {
       toast('Hint failed — try again.');
@@ -752,7 +763,7 @@ function openPuzzle(idx) {
   state.undo = restored.undo;
   state.redo = restored.redo;
   state.hint = null;
-  hintRunner.cancel();
+  cancelHint();
   state.lastCell = -1;
   state.solved = isSolved(state.P, state.marks.edges);
 

@@ -1781,6 +1781,15 @@ export const mejilinkVariant = {
   renderBoard: renderMejiBoard,
   renderPrint: renderMejiPrint,
   renderDoc: renderMejiDoc,
+  printLegend(puzzles, icon) {
+    if (!puzzles.some((p) => p && (p.hasMejilink || p.meji?.length))) return null;
+    return {
+      id: 'mejilink',
+      cardId: 'help-card-mejilink',
+      icon: icon('<rect x="1.5" y="4" width="13" height="8" fill="#fff" stroke="#444" stroke-width="1.2" stroke-dasharray="2.2 1.5"/><line x1="8" y1="4.5" x2="8" y2="11.5" stroke="#d0d0d0" stroke-width="0.8"/>'),
+      text: 'Unused dotted borders around each tile equal its area in squares',
+    };
+  },
   auditLabel: 'Mejilink',
   auditSeed: 211,
   stateKey: 'mejiState',

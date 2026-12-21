@@ -241,17 +241,18 @@ export function createCloudSync({
         ? [...new Set(data.solved.filter((h) => typeof h === 'string' && h.length > 0))]
         : [];
       const merged = [...new Set([...localSolved, ...cloudSolved])];
+      let savedSolved = true;
       if (merged.length !== localSolved.length) {
-        persistProgress(KEY_SOLVED, JSON.stringify(merged));
+        savedSolved = persistProgress(KEY_SOLVED, JSON.stringify(merged));
       }
-      store.set(LAST_SYNCED_KEY, JSON.stringify(merged));
+      if (savedSolved) store.set(LAST_SYNCED_KEY, JSON.stringify(merged));
 
       // Merge per-book solved counts so unopened books don't lose counts on sync.
       const cloudCounts = data.bookCounts && typeof data.bookCounts === 'object' ? data.bookCounts : {};
       const localCounts = readBookCounts(store);
       let countsChanged = false;
       for (const [id, n] of Object.entries(cloudCounts)) {
-        if (typeof n === 'number' && n > (localCounts[id] || 0)) {
+        if (Number.isInteger(n) && n >= 0 && n > (localCounts[id] || 0)) {
           localCounts[id] = n;
           countsChanged = true;
         }
@@ -267,7 +268,10 @@ export function createCloudSync({
         onCloudDataLoaded?.();
       }
 
-      if (merged.length > cloudSolved.length) {
+      const localCountsNewer = Object.entries(localCounts).some(
+        ([id, n]) => Number.isInteger(n) && n > (Number.isInteger(cloudCounts[id]) ? cloudCounts[id] : 0),
+      );
+      if (merged.length > cloudSolved.length || localCountsNewer) {
         await syncToCloud();
       }
     } catch (err) {

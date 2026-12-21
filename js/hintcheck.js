@@ -118,9 +118,15 @@ export function diffMarksAgainstSolution(P, marks, sol) {
     }
     if (hasManualFace) {
       const solFaces = facesFromSolvedLoop(P, sol.e);
+      const seenRep = P.faceRep ? new Set() : null;
       for (let f = 0; f < Math.min(marks.faces.length, solFaces.length); f++) {
         if (marks.faces[f] && !(marks.autoF && marks.autoF[f]) && marks.faces[f] !== solFaces[f]) {
-          wrongFaces.push(f);
+          const rep = P.faceRep ? P.faceRep[f] : f;
+          if (seenRep) {
+            if (seenRep.has(rep)) continue;
+            seenRep.add(rep);
+          }
+          wrongFaces.push(rep);
         }
       }
     }

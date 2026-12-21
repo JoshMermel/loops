@@ -117,6 +117,7 @@ export function analyseBoard(P, marks, {
       }
       : impliedAutoMarks(P, marks, { autoX, autoShade });
   const info = {
+    solved,
     clueState: solved ? P.clues.map(() => '') : clueStates(P, marks),
     badFaces: solved ? new Set() : shadeConflicts(P, marks, autoShade),
     earlyLoops: earlyLoopEdges(P, marks),

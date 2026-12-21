@@ -51,6 +51,7 @@ test('normalizeRecipe enforces mutual exclusions, large-board caps, and bounds',
   assert.equal(r4.shingoki, 'none');
   assert.equal(r4.balance, 'none');
   assert.equal(r4.circleMix, 0.85, 'circleMix clamped to 0.85');
+  assert.equal(normalizeRecipe({ circleMix: 'bad' }).circleMix, 0.5, 'non-numeric circleMix falls back to 0.5');
 
   const r5 = normalizeRecipe({ masyu: 'wb', balance: 'unnumbered', shingoki: 'black', geradeweg: true });
   assert.equal(r5.masyu, 'wb');

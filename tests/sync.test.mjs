@@ -256,3 +256,24 @@ test('cloudSync remote clear preserves solves earned while signed out and merges
   const counts = JSON.parse(store.get('loops_book_solved'));
   assert.equal(counts['slither-7x7-beginner'], 3);
 });
+
+test('cloudSync sanitizes invalid cloud bookCounts and pushes back newer local bookCounts', async () => {
+  const backend = memoryBackend({
+    [OWNER_KEY]: 'u1',
+    loops_solved: JSON.stringify(['s1', 's2']),
+    loops_book_solved: JSON.stringify({ 'intro-masyu': 2 }),
+  });
+  const store = createStore(backend);
+  const { adapter, docs, triggerAuth } = makeFakeFirebase({
+    u1: { solved: ['s1', 's2'], bookCounts: { 'intro-masyu': 1, badInf: Infinity, badNeg: -3, badFloat: 2.5 } },
+  });
+  createCloudSync({ store, firebaseAdapter: adapter, win: null });
+  await triggerAuth({ uid: 'u1' });
+
+  const localCounts = JSON.parse(store.get('loops_book_solved'));
+  assert.equal(localCounts['intro-masyu'], 2);
+  assert.equal(localCounts.badInf, undefined);
+  assert.equal(localCounts.badNeg, undefined);
+  assert.equal(localCounts.badFloat, undefined);
+  assert.equal(docs.get('u1').bookCounts['intro-masyu'], 2, 'newer local bookCounts must push back even when solved list matches');
+});

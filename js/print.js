@@ -288,7 +288,7 @@ export function boardSvg(P, sol = null) {
   const w = cols - 1, h = rows - 1;
   let g = `<rect x="${-pad}" y="${-pad}" width="${w + 2 * pad}" height="${h + 2 * pad}" fill="#fff"/>`;
   const hasPlainVoids = hasPlainVoidsOf(P);
-  if (P.hasVoids) {
+  if (P.hasVoids || P.hasBlockSlither) {
     if (hasPlainVoids) {
       const outline = tilesOutlinePath(rows, cols, (r, c) => !isPlainVoidCell(P, r * cols + c), -0.5, -0.5, 1, 1, 0.14);
       g += `<path class="shape-outline" fill="#fff" fill-rule="evenodd" stroke="#999" stroke-width="0.04" d="${outline}"/>`;
@@ -301,7 +301,7 @@ export function boardSvg(P, sol = null) {
       const a = P.edgeA[x], b = P.edgeB[x];
       g += `<line x1="${a % cols}" y1="${(a / cols) | 0}" x2="${b % cols}" y2="${(b / cols) | 0}" ${GRID_ATTRS}/>`;
     }
-  } else {
+  } else if (!P.hasMejilink) {
     for (let c = 0; c < cols; c++) g += `<line x1="${c}" y1="0" x2="${c}" y2="${h}" ${GRID_ATTRS}/>`;
     for (let r = 0; r < rows; r++) g += `<line x1="0" y1="${r}" x2="${w}" y2="${r}" ${GRID_ATTRS}/>`;
   }

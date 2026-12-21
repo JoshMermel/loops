@@ -72,6 +72,7 @@ export function computeHint(P, marks, { maxWeight = Infinity } = {}) {
         kind: 'wrong',
         wrongEdges: wrongAutoEdges,
         wrongClues: wrongAutoClues,
+        wrongFaces,
         total: autoTotal,
         fromShade: wrongAutoEdges.length > 0,
       };

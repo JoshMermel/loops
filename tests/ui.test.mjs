@@ -11,6 +11,7 @@ import {
 import { bookPathOf, bookPathsOf, countTextForBook, resolvePickerView, classifyBrowseSections } from '../js/bookpicker.js';
 import { createOfflineUI } from '../js/offline_ui.js';
 import { createModalManager, formatImportSummary, wireBackupButtons, wirePrintModal } from '../js/modals.js';
+import { checkMarksAgainstSolution } from '../js/hintcheck.js';
 
 function makeMemStorage() {
   const data = new Map();
@@ -220,8 +221,27 @@ test('js/session.js tracks marks, canonical rotated saves, solved counts, and LR
     autoShade: true,
     preserveImplied: infoBeforeTap,
   });
+  assert.equal(infoSolvedGrace.solved, true);
   assert.equal(infoSolvedGrace.impliedShade, null);
   assert.equal(infoSolvedGrace.impliedX, null);
+
+  // Merged Block Slitherlink wrongFaces deduplication: shading 1 merged 1x2 block wrong reports 1 wrongFace, not 2
+  const pBs = compile({
+    name: 'bs_wrong_face',
+    rows: 3,
+    cols: 3,
+    clues: [],
+    blocks: [{ n: 6, cells: [[0, 0], [0, 1]] }],
+  });
+  const bsSol = solve(pBs, { limit: 2 }).solutions[0];
+  pBs.solution = encodeSolution(pBs, bsSol);
+  const mBsWrong = emptyMarks(pBs);
+  // All 6 borders of the 1x2 block are ON, so the block is Inside (1); shade it Outside (2) manually
+  mBsWrong.faces[0] = 2;
+  mBsWrong.faces[1] = 2;
+  const chkBs = checkMarksAgainstSolution(pBs, mBsWrong);
+  assert.deepEqual(chkBs.wrongFaces, [0], 'wrong merged block must deduplicate to a single canonical faceRep');
+  assert.equal(chkBs.total, 1);
 
   tracker.saveMarks(baseP, rotP, false, m1);
   tracker.clearAllProgress();

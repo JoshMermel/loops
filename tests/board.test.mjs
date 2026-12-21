@@ -881,6 +881,10 @@ test('Board pointer gestures handle edge taps, touch long-press, face drags, gra
     board.render(marks, { clueState: [''], earlyLoops: new Set(), impliedShade }, null);
     assert.ok(mockLayers.get('faces').innerHTML.includes('class="face-in auto"'));
     assert.ok(mockLayers.get('faces').innerHTML.includes('class="face-out"'));
+    // Hint wrongFaces highlights shaded faces with .face-bad immediately
+    board.render(marks, { clueState: [''], earlyLoops: new Set(), impliedShade }, { wrongFaces: [1] });
+    assert.ok(mockLayers.get('faces').innerHTML.includes('class="face-bad"'));
+    board.render(marks, { clueState: [''], earlyLoops: new Set(), impliedShade }, null);
     listeners.get('pointermove')(pt(0.5 * S, 0.5 * S));
     assert.equal(mockLayers.get('face-hover').children.length, 0);
     listeners.get('pointermove')(pt(1.5 * S, 0.5 * S));

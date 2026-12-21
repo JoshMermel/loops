@@ -252,18 +252,26 @@ export class Board {
     const faceExtShade = P.faceExtShade || null;
     const faceHoleId = P.hasVoids ? P.faceHoleId : null;
     if (marks.faces && fr > 0 && fc > 0) {
+      let wrongFaceSet = null;
+      if (hint && hint.wrongFaces && hint.wrongFaces.length) {
+        wrongFaceSet = new Set();
+        for (const wf of hint.wrongFaces) {
+          for (const g of faceGroupOf(P, wf)) wrongFaceSet.add(g);
+        }
+      }
       const doneHoles = faceHoleId ? new Set() : null;
       for (let f = 0; f < fr * fc; f++) {
         if (faceExt && faceExt[f] && !(faceExtShade && faceExtShade[f])) continue;
         const v = marks.faces[f];
         if (!v) continue;
+        const isBadFace = show.has(`f${f}`) || (wrongFaceSet !== null && wrongFaceSet.has(f));
         const hid = faceHoleId ? faceHoleId[f] : -1;
         if (hid >= 0) {
           if (doneHoles.has(hid)) continue;
           doneHoles.add(hid);
           const cls = (v === 1 ? 'face-in' : 'face-out') + ((marks.autoF && marks.autoF[f]) || (info.impliedShade && info.impliedShade[f] === v) ? ' auto' : '');
           facesHtml += `<path class="${cls}" fill-rule="evenodd" d="${shape.holePaths[hid]}"/>`;
-          if (show.has(`f${f}`)) {
+          if (isBadFace) {
             facesHtml += `<path class="face-bad" fill-rule="evenodd" d="${shape.holeInsetPaths[hid]}"/>`;
           }
           continue;
@@ -271,7 +279,7 @@ export class Board {
         const r = (f / fc) | 0, c = f % fc;
         const cls = (v === 1 ? 'face-in' : 'face-out') + ((marks.autoF && marks.autoF[f]) || (info.impliedShade && info.impliedShade[f] === v) ? ' auto' : '');
         facesHtml += `<rect class="${cls}" x="${vx(c)}" y="${vy(r)}" width="${S}" height="${S}"/>`;
-        if (show.has(`f${f}`)) {
+        if (isBadFace) {
           facesHtml += `<rect class="face-bad" x="${vx(c) + 2.5}" y="${vy(r) + 2.5}" width="${S - 5}" height="${S - 5}" rx="3"/>`;
         }
       }
@@ -562,6 +570,8 @@ export class Board {
         const sideTagFaces = hasSideTags ? new Set([...(hint.faces.in || []), ...(hint.faces.out || [])]) : null;
         const hasFaceClue = (f) => Boolean(
           (P.hasSlither && P.slitherNum[f] >= 0)
+          || (P.hasBlockSlither && P.bsBlockAt[f] >= 0)
+          || (P.hasMejilink && P.mejiTileAt[f] >= 0)
           || (P.hasCorral && P.corralAt[f] >= 0)
           || (P.hasInout && P.inoutAt[f] >= 0)
           || (P.hasMyopia && P.myopiaAt[f] >= 0),

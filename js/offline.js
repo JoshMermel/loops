@@ -6,7 +6,7 @@ export const BOOK_CACHE = 'loops-books-v1';
 const SW_PATH = './sw.js';
 
 const CONCURRENCY = 4;
-const SW_TIMEOUT_MS = 15000;
+const SW_TIMEOUT_MS = 45000;
 
 export function isOfflineSupported() {
   return (
