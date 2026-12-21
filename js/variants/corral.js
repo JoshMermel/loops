@@ -1214,10 +1214,18 @@ export function corralStates(P, marks) {
     if (rs.totalMin > kr.n || rs.totalMax < kr.n) {
       out[ci] = 'bad';
     } else if (rs.totalMin === kr.n && rs.totalMax === kr.n) {
+      const needOuterWall = kr.side === 'I' || (kr.side === 'G' && outMask && outMask[kr.f] === 2);
+      const unknownGray = kr.side === 'G' && !(outMask && outMask[kr.f]);
       let capped = true;
       for (let d = 0; d < 4; d++) {
         const mn = rs.minV[d], ray = kr.rays[d];
-        if (mn < ray.length && e[ray[mn]] !== E_ON) { capped = false; break; }
+        if (mn < ray.length) {
+          if (e[ray[mn]] !== E_ON) { capped = false; break; }
+        } else if (needOuterWall || unknownGray) {
+          const endF = ray.length > 0 ? kr.rayFaces[d][ray.length - 1] : kr.f;
+          const bEdge = fe[endF * 4 + d];
+          if (bEdge >= 0 && e[bEdge] !== E_ON) { capped = false; break; }
+        }
       }
       if (capped) out[ci] = 'done';
     }

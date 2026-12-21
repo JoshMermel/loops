@@ -628,9 +628,24 @@ test('corralStates marks a Corral clue done only when all 4 sightlines are bound
     if (e2 >= 0 && e2 !== shared) edges[e2] = 1;
   }
   assert.deepEqual(corralStates(P, { edges }), ['done']);
-  // Removing one bounding E_ON (leaving E_UNKNOWN) drops 'done'
+  // Removing the outer board border at the far end of an Inside ray drops 'done' until that wall is drawn
+  edges[P.faceEdges[f2 * 4 + 1]] = 0;
+  assert.deepEqual(corralStates(P, { edges }), ['']);
+  edges[P.faceEdges[f2 * 4 + 1]] = 1;
+  assert.deepEqual(corralStates(P, { edges }), ['done']);
+  // Removing one interior bounding E_ON (leaving E_UNKNOWN) drops 'done'
   edges[P.faceEdges[f1 * 4 + 0]] = 0;
   assert.deepEqual(corralStates(P, { edges }), ['']);
+
+  // Outside Corral reaching the outer board border does NOT require an outer E_ON wall to fade 'done'
+  const POut = compile({ name: 'kr_done_out', rows: 4, cols: 4, clues: [], corral: [{ r: 1, c: 2, n: 1, side: 'O' }] });
+  const eOut = new Uint8Array(POut.numEdges);
+  const fOut = 1 * 3 + 2;
+  eOut[POut.faceEdges[fOut * 4 + 0]] = 1; // Up
+  eOut[POut.faceEdges[fOut * 4 + 2]] = 1; // Down
+  eOut[POut.faceEdges[fOut * 4 + 3]] = 1; // Left
+  // Right edge is outer board border (blank/X, NOT E_ON)
+  assert.deepEqual(corralStates(POut, { edges: eOut }), ['done']);
 });
 
 test('Inside/Outside/Gray Corral exact solver matches referenceCount across random boards', () => {
