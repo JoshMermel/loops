@@ -17,7 +17,7 @@ function isTurn(a, b, c, cols) {
  * Enumerates every undirected simple cycle on the grid and checks all active clue rules directly on the cycle's vertices.
  */
 export function referenceCount(p) {
-  const { rows, cols, clues = [], slither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], balance = [], regions = null, regionVisits = [], detour = [], meji = [], blocks = [], fullBoard = false, givens = [], voids = [] } = p;
+  const { rows, cols, clues = [], slither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], balance = [], regions = null, regionVisits = [], detour = [], blocks = [], fullBoard = false, givens = [], voids = [] } = p;
   const N = rows * cols;
   const voidSet = new Set([
     ...voids.map((v) => v.r * cols + v.c),
@@ -55,46 +55,6 @@ export function referenceCount(p) {
 
   const balanceMap = new Map();
   for (const bl of balance) balanceMap.set(bl.r * cols + bl.c, bl);
-
-  // Mejilink: ban internal edges strictly inside any tile, and pre-collect tile boundary edge keys
-  const mejiTiles = [];
-  if (meji && meji.length) {
-    const fr = rows - 1, fc = cols - 1;
-    const byId = new Map();
-    for (let f = 0; f < fr * fc; f++) {
-      const tid = meji[f];
-      if (!byId.has(tid)) byId.set(tid, []);
-      byId.get(tid).push(f);
-    }
-    for (let r = 0; r < fr - 1; r++) {
-      for (let c = 0; c < fc; c++) {
-        if (meji[r * fc + c] === meji[(r + 1) * fc + c]) {
-          const a = (r + 1) * cols + c;
-          banEdges.add(edgeKey(a, a + 1));
-        }
-      }
-    }
-    for (let r = 0; r < fr; r++) {
-      for (let c = 0; c < fc - 1; c++) {
-        if (meji[r * fc + c] === meji[r * fc + c + 1]) {
-          const a = r * cols + (c + 1);
-          banEdges.add(edgeKey(a, a + cols));
-        }
-      }
-    }
-    for (const [tid, faces] of byId.entries()) {
-      if (tid < 0) continue; // neutral (unclued) tile: no unused-border count constraint
-      const bEdges = [];
-      for (const f of faces) {
-        const r = (f / fc) | 0, c = f % fc;
-        if (r === 0 || meji[(r - 1) * fc + c] !== tid) bEdges.push(edgeKey(r * cols + c, r * cols + c + 1));
-        if (r === fr - 1 || meji[(r + 1) * fc + c] !== tid) bEdges.push(edgeKey((r + 1) * cols + c, (r + 1) * cols + c + 1));
-        if (c === 0 || meji[r * fc + (c - 1)] !== tid) bEdges.push(edgeKey(r * cols + c, (r + 1) * cols + c));
-        if (c === fc - 1 || meji[r * fc + (c + 1)] !== tid) bEdges.push(edgeKey(r * cols + c + 1, (r + 1) * cols + c + 1));
-      }
-      mejiTiles.push({ area: faces.length, bEdges });
-    }
-  }
 
   // Block Slitherlink: ban internal edges strictly inside any multi-square block, and collect perimeter edge keys
   const bsBlocks = [];
@@ -166,7 +126,7 @@ export function referenceCount(p) {
     for (const bi of balanceMap.keys()) if (!visited[bi]) return false;
     // Must include every required given edge (and Mid-loop edge dot)
     let cycEdges = null;
-    if (reqEdges.size > 0 || slither.length > 0 || castle.length > 0 || corral.length > 0 || inout.length > 0 || myopia.length > 0 || mejiTiles.length > 0 || bsBlocks.length > 0) {
+    if (reqEdges.size > 0 || slither.length > 0 || castle.length > 0 || corral.length > 0 || inout.length > 0 || myopia.length > 0 || bsBlocks.length > 0) {
       cycEdges = new Set();
       for (let k = 0; k < L; k++) cycEdges.add(edgeKey(path[k], path[(k + 1) % L]));
       if (reqEdges.size > 0) {
@@ -420,13 +380,6 @@ export function referenceCount(p) {
         }
         record(8, dL);
         if (minD >= 1e9 || gotMask !== my.mask) return false;
-      }
-    }
-    if (mejiTiles.length > 0) {
-      for (const tile of mejiTiles) {
-        let unused = 0;
-        for (const ek of tile.bEdges) if (!cycEdges.has(ek)) unused++;
-        if (unused !== tile.area) return false;
       }
     }
     if (bsBlocks.length > 0) {

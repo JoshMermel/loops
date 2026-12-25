@@ -1598,7 +1598,7 @@ test('multi-solution soundness fuzz: every non-uniqueness rule agrees with ALL s
     'shingoki-intro', 'shingoki-gray-8x8', 'shingoki-8x8-hard',
     'balance-intro', 'balance-8x8-hard',
     'intro-myopia', 'uchisoto-intro',
-    'entryexit-intro', 'detour-intro', 'mejilink-intro', 'blockslither-intro',
+    'entryexit-intro', 'detour-intro', 'blockslither-intro',
     'hybrid-corral-slither', 'hybrid-slither-masyu',
   ];
 

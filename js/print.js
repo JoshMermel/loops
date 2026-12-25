@@ -301,7 +301,7 @@ export function boardSvg(P, sol = null) {
       const a = P.edgeA[x], b = P.edgeB[x];
       g += `<line x1="${a % cols}" y1="${(a / cols) | 0}" x2="${b % cols}" y2="${(b / cols) | 0}" ${GRID_ATTRS}/>`;
     }
-  } else if (!P.hasMejilink) {
+  } else {
     for (let c = 0; c < cols; c++) g += `<line x1="${c}" y1="0" x2="${c}" y2="${h}" ${GRID_ATTRS}/>`;
     for (let r = 0; r < rows; r++) g += `<line x1="0" y1="${r}" x2="${w}" y2="${r}" ${GRID_ATTRS}/>`;
   }

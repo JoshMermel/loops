@@ -176,28 +176,6 @@ const GOLDEN = [
     sym: 'F|4x4||RG:0011001122332233|DT:0:0:1;0:2:2;2:2:3',
   },
   {
-    label: 'mejilink-pure',
-    raw: {
-      rows: 4,
-      cols: 4,
-      clues: [],
-      meji: [0, 0, 1, 2, 2, 1, 3, 4, 4],
-    },
-    hash: '1ba9cgg17s8nls',
-    sym: '4x4|3bd',
-  },
-  {
-    label: 'mejilink-neutral',
-    raw: {
-      rows: 4,
-      cols: 4,
-      clues: [],
-      meji: [0, 0, -1, 1, 1, -1, 2, -2, -2],
-    },
-    hash: '08a26mq1uamypy',
-    sym: '4x4|3bdN18',
-  },
-  {
     label: 'blockslither',
     raw: {
       rows: 5,

@@ -760,7 +760,7 @@ function usesSquareDims(P) {
     (P.hasSlither || P.hasCorral)
     && !P.clueCells.length && !P.fullBoard && !P.hasVoids
     && !P.hasMidloop && !P.hasCastle && !P.hasGeradeweg && !P.hasShingoki && !P.hasBalance
-    && !P.hasMyopia && !P.hasInout && !P.hasBlockSlither && !P.hasMejilink && !P.hasRegions,
+    && !P.hasMyopia && !P.hasInout && !P.hasBlockSlither && !P.hasRegions,
   );
 }
 

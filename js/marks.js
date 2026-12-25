@@ -339,7 +339,6 @@ export function faceGroupOf(P, f) {
     const hid = P.faceHoleId ? P.faceHoleId[f] : -1;
     if (hid >= 0) return P.holeList[hid];
   }
-  if (P.hasMejilink) return P.mejiAllTiles[P.mejiTileAt[f]].faces;
   if (P.hasBlockSlither && P.bsTileAt && P.bsTileAt[f] >= 0) return P.bsAllTiles[P.bsTileAt[f]].faces;
   return [f];
 }

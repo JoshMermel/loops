@@ -307,7 +307,7 @@ test('every SVG class used in help rule cards has a B&W override under #print-ro
   }
 });
 
-test('Block Slitherlink and Mejilink omit internal merged grid lines in boardSvg and expose printLegend cards', () => {
+test('Block Slitherlink omits internal merged grid lines in boardSvg and exposes printLegend card', () => {
   const bs = compile({
     name: 'bs_print_test', rows: 4, cols: 4, clues: [],
     blocks: [{ n: 6, cells: [[0, 0], [0, 1]] }],
@@ -317,13 +317,4 @@ test('Block Slitherlink and Mejilink omit internal merged grid lines in boardSvg
   assert.ok(!bsSvg.includes('x1="1" y1="0" x2="1" y2="1"'), 'merged block interior seam must not render a print grid line');
   const bsRules = printRulesModel([bs]);
   assert.ok(bsRules.items.some((it) => it.id === 'blockslither' && it.cardId === 'help-card-blockslither'));
-
-  const mj = compile({
-    name: 'mj_print_test', rows: 4, cols: 4, clues: [],
-    meji: [0, 0, 1, 2, 2, 2, 3, 3, 3],
-  });
-  const mjSvg = boardSvg(mj);
-  assert.ok(!mjSvg.includes('print-grid-line'), 'Mejilink print SVG uses tile borders instead of base grid lines');
-  const mjRules = printRulesModel([mj]);
-  assert.ok(mjRules.items.some((it) => it.id === 'mejilink' && it.cardId === 'help-card-mejilink'));
 });

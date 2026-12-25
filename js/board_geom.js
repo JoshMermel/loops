@@ -224,8 +224,7 @@ export function hitTestCoords(P, gx, gy, { touch = false } = {}) {
 
   const fCols = P.cols - 1;
   const cellIsDeadVert = Boolean(
-    (P.hasBlockSlither && P.bsVertDeg && P.bsVertDeg[cell] === 0)
-    || (P.hasMejilink && P.mejiVertDeg && P.mejiVertDeg[cell] === 0),
+    P.hasBlockSlither && P.bsVertDeg && P.bsVertDeg[cell] === 0,
   );
   // Inside a dual square: either a normal square center or anywhere in an interior cutout hole / multi-cell merged tile
   if (fr >= 0 && fr + 1 < P.rows && fc >= 0 && fc + 1 < P.cols) {
@@ -233,8 +232,7 @@ export function hitTestCoords(P, gx, gy, { touch = false } = {}) {
     if (!P.hasVoids || !P.faceExterior[rawF]) {
       const isHole = P.hasVoids && P.faceHoleId[rawF] >= 0;
       const isMergedTile = Boolean(
-        (P.hasBlockSlither && P.bsTileAt && P.bsTileAt[rawF] >= 0 && P.bsAllTiles[P.bsTileAt[rawF]].area > 1)
-        || (P.hasMejilink && P.mejiAllTiles && P.mejiAllTiles[P.mejiTileAt[rawF]].area > 1),
+        P.hasBlockSlither && P.bsTileAt && P.bsTileAt[rawF] >= 0 && P.bsAllTiles[P.bsTileAt[rawF]].area > 1,
       );
       if (isHole || isMergedTile) {
         // Keep a small active-vertex pivot around rim intersections so drags & gray-circle taps still work on the rim

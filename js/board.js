@@ -360,10 +360,8 @@ export class Board {
     for (let i = 0; i < P.N; i++) {
       if ((P.hasVoids && P.isVoid[i]) || P.clue[i] || deg[i] > 0) continue;
       if (P.hasMidloop && P.midloopAtCell[i] >= 0) continue;
-      if (P.hasMejilink && P.mejiVertDeg[i] === 0) continue;
       if (P.hasBlockSlither && P.bsVertDeg[i] === 0) continue;
-      const rDot = (P.hasMejilink && P.mejiVertDeg[i] >= 3) ? 2.0 : dotR;
-      dotsHtml += `<circle class="${dotCls}" cx="${ix(i)}" cy="${iy(i)}" r="${rDot}"/>`;
+      dotsHtml += `<circle class="${dotCls}" cx="${ix(i)}" cy="${iy(i)}" r="${dotR}"/>`;
     }
 
     // 4. Face-layer variant clues (Slitherlink, Corral) above shading & grid lines
@@ -577,7 +575,6 @@ export class Board {
         const hasFaceClue = (f) => Boolean(
           (P.hasSlither && P.slitherNum[f] >= 0)
           || (P.hasBlockSlither && P.bsBlockAt[f] >= 0)
-          || (P.hasMejilink && P.mejiTileAt[f] >= 0)
           || (P.hasCorral && P.corralAt[f] >= 0)
           || (P.hasInout && P.inoutAt[f] >= 0)
           || (P.hasMyopia && P.myopiaAt[f] >= 0),
@@ -700,7 +697,7 @@ export class Board {
         dGrid += `M${x1} ${y1}L${x2} ${y2}`;
       }
       if (dGrid) gridStaticHtml += `<path class="grid-line" d="${dGrid}"/>`;
-    } else if (!P.hasMejilink) {
+    } else {
       for (let r = 0; r < P.rows; r++) {
         gridStaticHtml += `<line class="grid-line" x1="${vx(0)}" y1="${vy(r)}" x2="${vx(P.cols - 1)}" y2="${vy(r)}"/>`;
       }
@@ -724,7 +721,7 @@ export class Board {
     }
     rowLabels += '</g>';
 
-    const defs = `<defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="hatch-bg" width="8" height="8"/><line class="hatch-line" x1="0" y1="0" x2="0" y2="8" stroke-width="3"/></pattern><pattern id="void-hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="void-hatch-line" x1="0" y1="0" x2="0" y2="10" stroke-width="1.2"/></pattern><pattern id="meji-neutral-pat" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="meji-neutral-hatch" x1="0" y1="0" x2="0" y2="8" stroke-width="1.5"/></pattern></defs>`;
+    const defs = `<defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="hatch-bg" width="8" height="8"/><line class="hatch-line" x1="0" y1="0" x2="0" y2="8" stroke-width="3"/></pattern><pattern id="void-hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="void-hatch-line" x1="0" y1="0" x2="0" y2="10" stroke-width="1.2"/></pattern></defs>`;
     const g = `<g data-layer="board-bg">${bgHtml}</g>`
       + `<g data-layer="faces">${facesHtml}</g>`
       + '<g data-layer="face-hover"></g>'

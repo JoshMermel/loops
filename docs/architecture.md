@@ -50,8 +50,8 @@ CSV / raw puzzle
 ## 3. Variant Registry & Where Variants Wire In
 
 [`js/variants/index.js`](../js/variants/index.js) exports two frozen arrays:
-- **`VARIANTS`** (priority order: `corral`, `castlewall`, `midloop`, `slitherlink`, `inout`, `myopia`, `geradeweg`, `shingoki`, `balance`, `regionvisits`, `detour`, `mejilink`, `blockslither`): used for solving-guide links and hint clue-label precedence.
-- **`VARIANTS_CANONICAL`** (canonical order: `slitherlink`, `midloop`, `castlewall`, `corral`, `inout`, `myopia`, `geradeweg`, `shingoki`, `balance`, `regionvisits`, `detour`, `mejilink`, `blockslither`): used for CSV serialization, `symmetryKey`, `RULES` registration tie-breaks, and `tools/audit_books.mjs`.
+- **`VARIANTS`** (priority order: `corral`, `castlewall`, `midloop`, `slitherlink`, `inout`, `myopia`, `geradeweg`, `shingoki`, `balance`, `regionvisits`, `detour`, `blockslither`): used for solving-guide links and hint clue-label precedence.
+- **`VARIANTS_CANONICAL`** (canonical order: `slitherlink`, `midloop`, `castlewall`, `corral`, `inout`, `myopia`, `geradeweg`, `shingoki`, `balance`, `regionvisits`, `detour`, `blockslither`): used for CSV serialization, `symmetryKey`, `RULES` registration tie-breaks, and `tools/audit_books.mjs`.
 
 ### Variant Wiring Checklist
 Registering a descriptor in [`js/variants/index.js`](../js/variants/index.js) wires CSV I/O, symmetry, rotation, `RULES` inclusion, hints, board/print/doc rendering, Help modal, and auditing. Adding a new variant still requires wiring these explicit locations (enforced by `tests/variants.test.mjs`):

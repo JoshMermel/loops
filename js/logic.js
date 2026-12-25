@@ -50,9 +50,6 @@ import {
   compileDetour, propagateDetourClue, firstUnsatisfiedDetourOnClose,
 } from './variants/detour.js';
 import {
-  compileMejilink, isMejiInternalEdge, propagateMejiTile, firstUnsatisfiedMejiOnClose,
-} from './variants/mejilink.js';
-import {
   compileBlockSlither, isBlockSlitherInternalEdge, propagateBlockSlither, firstUnsatisfiedBlockSlitherOnClose,
 } from './variants/blockslither.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
@@ -173,7 +170,6 @@ export function compile(p) {
       const j = nr * cols + nc;
       if (isVoid[j]) continue;
       const x = d === 1 ? 2 * i : d === 2 ? 2 * i + 1 : d === 3 ? 2 * j : 2 * j + 1;
-      if (isMejiInternalEdge(p, rows, cols, x)) continue;
       if (isBlockSlitherInternalEdge(p, rows, cols, x)) continue;
       if (edgeA[x] < 0) { edgeA[x] = Math.min(i, j); edgeB[x] = Math.max(i, j); }
       nb[i * 4 + d] = j;
@@ -308,7 +304,6 @@ export function compile(p) {
   compileBalance(compiled, p);
   compileRegionVisits(compiled, p);
   compileDetour(compiled, p);
-  compileMejilink(compiled, p);
   compileBlockSlither(compiled, p);
   let plainVoidMask = null;
   let hasPlainVoids = false;
@@ -505,9 +500,6 @@ let scratchRvCap = 0;
 let scratchDtQ = new Int16Array(0);
 let scratchInDtQ = new Uint8Array(0);
 let scratchDtCap = 0;
-let scratchMjQ = new Int16Array(0);
-let scratchInMjQ = new Uint8Array(0);
-let scratchMjCap = 0;
 let scratchBsQ = new Int16Array(0);
 let scratchInBsQ = new Uint8Array(0);
 let scratchBsCap = 0;
@@ -609,16 +601,6 @@ function ensureDtScratch(K) {
     while (cap <= K) cap <<= 1;
     scratchDtCap = cap;
     scratchDtQ = new Int16Array(cap);
-  }
-}
-
-function ensureMjScratch(K) {
-  if (scratchInMjQ.length < K) scratchInMjQ = new Uint8Array(K);
-  if (scratchMjCap <= K) {
-    let cap = 32;
-    while (cap <= K) cap <<= 1;
-    scratchMjCap = cap;
-    scratchMjQ = new Int16Array(cap);
   }
 }
 
@@ -816,21 +798,6 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       dtTail = (dtTail + 1) & dtMask;
     }
   };
-  const hasMejilink = Boolean(P.hasMejilink);
-  if (hasMejilink && P.mejiImpossible) return false;
-  const emjOff = P._emjOff, emjData = P._emjData;
-  const mjLen = hasMejilink ? P.mejiTiles.length : 0;
-  if (hasMejilink) ensureMjScratch(mjLen);
-  const qMj = scratchMjQ, inMjQ = scratchInMjQ;
-  const mjMask = scratchMjCap - 1;
-  let mjHead = 0, mjTail = 0;
-  const pushMj = (k) => {
-    if (!inMjQ[k]) {
-      inMjQ[k] = 1;
-      qMj[mjTail] = k;
-      mjTail = (mjTail + 1) & mjMask;
-    }
-  };
   const hasBlockSlither = Boolean(P.hasBlockSlither);
   if (hasBlockSlither && P.bsImpossible) return false;
   const ebsOff = P._ebsOff, ebsData = P._ebsData;
@@ -992,10 +959,6 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
         if (dti >= 0) pushDt(dti);
       }
     }
-    if (hasMejilink) {
-      const emjEnd = emjOff[x + 1];
-      for (let k = emjOff[x]; k < emjEnd; k++) pushMj(emjData[k]);
-    }
     if (hasBlockSlither) {
       const ebsEnd = ebsOff[x + 1];
       for (let k = ebsOff[x]; k < ebsEnd; k++) pushBs(ebsData[k]);
@@ -1063,14 +1026,13 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
     if (hasBalance) for (let bi = 0; bi < blLen; bi++) pushBl(bi);
     if (hasRegionVisits) for (let ri = 0; ri < rvLen; ri++) pushRv(ri);
     if (hasDetour) for (let di = 0; di < dtLen; di++) pushDt(di);
-    if (hasMejilink) for (let mi = 0; mi < mjLen; mi++) pushMj(mi);
     if (hasBlockSlither) for (let bi = 0; bi < bsLen; bi++) pushBs(bi);
   }
 
   let lastSlChanges = -1, lastMlChanges = -1, lastKrChanges = -1, lastIoChanges = -1, lastCwParityChanges = -1;
   while (ok) {
     // Inner local fixed-point worklist (Steps 1-4): only revisits cells/clues/faces/midloop/castle/corral/myopia/geradeweg/shingoki clues whose neighborhood changed.
-    while (ok && (cHead !== cTail || kHead !== kTail || fHead !== fTail || mHead !== mTail || cwHead !== cwTail || krHead !== krTail || myoHead !== myoTail || gwHead !== gwTail || shHead !== shTail || blHead !== blTail || rvHead !== rvTail || dtHead !== dtTail || mjHead !== mjTail)) {
+    while (ok && (cHead !== cTail || kHead !== kTail || fHead !== fTail || mHead !== mTail || cwHead !== cwTail || krHead !== krTail || myoHead !== myoTail || gwHead !== gwTail || shHead !== shTail || blHead !== blTail || rvHead !== rvTail || dtHead !== dtTail)) {
       while (ok && cHead !== cTail) {
         const i = qCell[cHead];
         cHead = (cHead + 1) & qMask;
@@ -1318,13 +1280,6 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
         if (!propagateDetourClue(P, st, di, setEdgeOk)) ok = false;
       }
 
-      while (ok && mjHead !== mjTail) {
-        const mi = qMj[mjHead];
-        mjHead = (mjHead + 1) & mjMask;
-        inMjQ[mi] = 0;
-        if (!propagateMejiTile(P, st, mi, setEdgeOk)) ok = false;
-      }
-
       while (ok && bsHead !== bsTail) {
         const bi = qBs[bsHead];
         bsHead = (bsHead + 1) & bsMask;
@@ -1440,7 +1395,6 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
                 if (!forbid && hasBalance) forbid = firstUnsatisfiedBalanceOnClose(P, st, ex) >= 0;
                 if (!forbid && hasRegionVisits) forbid = firstUnsatisfiedRegionVisitOnClose(P, st, ex) >= 0;
                 if (!forbid && hasDetour) forbid = firstUnsatisfiedDetourOnClose(P, st, ex) >= 0;
-                if (!forbid && hasMejilink) forbid = firstUnsatisfiedMejiOnClose(P, st, ex) >= 0;
                 if (!forbid && hasBlockSlither) forbid = firstUnsatisfiedBlockSlitherOnClose(P, st, ex) >= 0;
                 if (forbid) setEdge(ex, E_OFF);
               }
@@ -1515,7 +1469,6 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
   while (blHead !== blTail) { inBlQ[qBl[blHead]] = 0; blHead = (blHead + 1) & blMask; }
   while (rvHead !== rvTail) { inRvQ[qRv[rvHead]] = 0; rvHead = (rvHead + 1) & rvMask; }
   while (dtHead !== dtTail) { inDtQ[qDt[dtHead]] = 0; dtHead = (dtHead + 1) & dtMask; }
-  while (mjHead !== mjTail) { inMjQ[qMj[mjHead]] = 0; mjHead = (mjHead + 1) & mjMask; }
   while (bsHead !== bsTail) { inBsQ[qBs[bsHead]] = 0; bsHead = (bsHead + 1) & bsMask; }
   for (let i = 0; i < cwDirtyLen; i++) cwDirty[cwDirtyList[i]] = 0;
   lastPropChanges = changes;
@@ -1762,34 +1715,6 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
         } else if (pri > bestPri) { bestPri = pri; bestEdge = candEdge; }
       }
       if (myTies && myTies.length) bestEdge = myTies[(rng() * myTies.length) | 0];
-      if (bestEdge >= 0) { branchEdge(st, bestEdge); return; }
-    }
-
-    // If there are no undecided LOOP vertices yet on a Mejilink board, branch on the largest undecided chain of the tightest tile.
-    if (P.hasMejilink) {
-      let bestEdge = -1, bestPri = -1e9;
-      const mjTies = rng ? [] : null;
-      for (let ti = 0; ti < P.mejiTiles.length; ti++) {
-        const tile = P.mejiTiles[ti];
-        let openChains = 0, bestChainEdge = -1, bestChainLen = 0;
-        for (let ci = 0; ci < tile.chains.length; ci++) {
-          const ch = tile.chains[ci];
-          let unkE = -1;
-          for (let j = 0; j < ch.edges.length; j++) {
-            if (e[ch.edges[j]] === E_UNKNOWN) { unkE = ch.edges[j]; break; }
-          }
-          if (unkE < 0) continue;
-          openChains++;
-          if (ch.len > bestChainLen) { bestChainLen = ch.len; bestChainEdge = unkE; }
-        }
-        if (bestChainEdge < 0) continue;
-        const pri = bestChainLen * 10 - openChains * 16;
-        if (mjTies) {
-          if (pri > bestPri) { bestPri = pri; mjTies.length = 0; }
-          if (pri === bestPri) mjTies.push(bestChainEdge);
-        } else if (pri > bestPri) { bestPri = pri; bestEdge = bestChainEdge; }
-      }
-      if (mjTies && mjTies.length) bestEdge = mjTies[(rng() * mjTies.length) | 0];
       if (bestEdge >= 0) { branchEdge(st, bestEdge); return; }
     }
 

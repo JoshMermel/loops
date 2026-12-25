@@ -56,10 +56,6 @@ import {
   findEasyDetourStep, findMediumDetourStep, detourContradiction,
 } from './variants/detour.js';
 import {
-  firstUnsatisfiedMeji, firstUnsatisfiedMejiOnClose, isMejiEdge,
-  findEasyMejiStep, findMediumMejiStep, mejiContradiction,
-} from './variants/mejilink.js';
-import {
   firstUnsatisfiedBlockSlither, firstUnsatisfiedBlockSlitherOnClose, isBlockSlitherEdge,
   findEasyBlockSlitherStep, findMediumBlockSlitherStep, blockSlitherContradiction,
 } from './variants/blockslither.js';
@@ -77,7 +73,6 @@ export const isFrontierEdge = (P, st, x) => (
   || isBalanceEdge(P, x)
   || isRegionVisitEdge(P, x)
   || isDetourEdge(P, x)
-  || isMejiEdge(P, x)
   || isBlockSlitherEdge(P, x)
 );
 
@@ -693,13 +688,7 @@ export function easyContradiction(P, st, scope = null) {
     if (dtc) return dtc;
   }
 
-  // 3n. Mejilink tile count/subset contradiction
-  if (P.hasMejilink) {
-    const mjc = mejiContradiction(P, st);
-    if (mjc) return mjc;
-  }
-
-  // 3o. Block Slitherlink count/subset contradiction
+  // 3n. Block Slitherlink count/subset contradiction
   if (P.hasBlockSlither) {
     const bsc = blockSlitherContradiction(P, st);
     if (bsc) return bsc;
@@ -837,13 +826,6 @@ export function easyContradiction(P, st, scope = null) {
       if (badDt >= 0) {
         const dtc = detourContradiction(P, st);
         return dtc || { kind: 'earlyClose', dtIdx: badDt };
-      }
-    }
-    if (P.hasMejilink) {
-      const badMj = firstUnsatisfiedMeji(P, st);
-      if (badMj >= 0) {
-        const mjc = mejiContradiction(P, st);
-        return mjc || { kind: 'earlyClose', mejiIdx: badMj };
       }
     }
     if (P.hasBlockSlither) {
@@ -1057,10 +1039,6 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
   }
   if (P.hasDetour) {
     const emitted = findEasyDetourStep(P, st, tryEmit);
-    if (emitted) return emitted;
-  }
-  if (P.hasMejilink) {
-    const emitted = findEasyMejiStep(P, st, tryEmit);
     if (emitted) return emitted;
   }
   if (P.hasBlockSlither) {
@@ -1303,10 +1281,6 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
       const emitted = findMediumDetourStep(P, st, tryEmit);
       if (emitted) return emitted;
     }
-    if (P.hasMejilink) {
-      const emitted = findMediumMejiStep(P, st, tryEmit);
-      if (emitted) return emitted;
-    }
     if (P.hasBlockSlither) {
       const emitted = findMediumBlockSlitherStep(P, st, tryEmit);
       if (emitted) return emitted;
@@ -1365,9 +1339,8 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
     const blIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0) ? -1 : firstUnsatisfiedBalanceOnClose(P, st, x);
     const rvIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0) ? -1 : firstUnsatisfiedRegionVisitOnClose(P, st, x);
     const dtIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0) ? -1 : firstUnsatisfiedDetourOnClose(P, st, x);
-    const mejiIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0) ? -1 : firstUnsatisfiedMejiOnClose(P, st, x);
-    const blockIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || mejiIdx >= 0) ? -1 : firstUnsatisfiedBlockSlitherOnClose(P, st, x);
-    if (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || mejiIdx >= 0 || blockIdx >= 0) {
+    const blockIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0) ? -1 : firstUnsatisfiedBlockSlitherOnClose(P, st, x);
+    if (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || blockIdx >= 0) {
       const info = slFace >= 0 ? { edge: x, a, b, slitherFace: slFace }
         : midIdx >= 0 ? { edge: x, a, b, midIdx }
         : castleIdx >= 0 ? { edge: x, a, b, castleIdx }
@@ -1379,7 +1352,6 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
         : blIdx >= 0 ? { edge: x, a, b, blIdx }
         : rvIdx >= 0 ? { edge: x, a, b, rvIdx }
         : dtIdx >= 0 ? { edge: x, a, b, dtIdx }
-        : mejiIdx >= 0 ? { edge: x, a, b, mejiIdx }
         : blockIdx >= 0 ? { edge: x, a, b, blockIdx }
         : { edge: x, a, b };
       const step = tryEmit('noEarlyClose', [['e', x, E_OFF]], info);

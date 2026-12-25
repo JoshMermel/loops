@@ -72,7 +72,6 @@ import { shingokiVariant } from './shingoki.js';
 import { balanceVariant } from './balance.js';
 import { regionVisitsVariant } from './regionvisits.js';
 import { detourVariant } from './detour.js';
-import { mejilinkVariant } from './mejilink.js';
 import { blockSlitherVariant } from './blockslither.js';
 
 export const VARIANTS = Object.freeze([
@@ -87,7 +86,6 @@ export const VARIANTS = Object.freeze([
   balanceVariant,
   regionVisitsVariant,
   detourVariant,
-  mejilinkVariant,
   blockSlitherVariant,
 ]);
 
@@ -104,7 +102,6 @@ export const VARIANTS_CANONICAL = Object.freeze([
   balanceVariant,
   regionVisitsVariant,
   detourVariant,
-  mejilinkVariant,
   blockSlitherVariant,
 ]);
 

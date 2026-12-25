@@ -272,10 +272,6 @@ export const MANIFEST_META = {
           icon: '↔️',
           blurb: 'Arrows inside squares point toward the closest orthogonal loop segment(s).',
         },
-        Mejilink: {
-          icon: '🧱',
-          blurb: 'Created by Nikoli — trace only the dotted tile borders so every plain tile has as many unused borders as its area in squares.',
-        },
         'Block Slitherlink': {
           icon: '🧩',
           blurb: 'Slitherlink with merged polyomino blocks (2×1, 2×2, L-shapes, 1×3, and more) — the loop cannot cut through a block, and each number counts its loop sides.',
@@ -1445,45 +1441,6 @@ addMultiTierBook({
   blurb: '500 Ties-only Myopia puzzles across Beginner through Expert (every square has 2, 3, or 4 tied arrows), plus oversized 12×12 bonus finales.',
   pools: [{ group: 'labs-myopia', pool: 'myopia_ties_8x8', cols: 8, rows: 8, style: 'myopia-ties', needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 12000 }],
   bonusPools: [{ group: 'labs-myopia', pool: 'myopia_ties_12x12', cols: 12, rows: 12, style: 'myopia-ties', total: 12, budgetSec: 120, perPuzzleMs: 15000 }],
-});
-
-BOOK_RECIPES.push({
-  id: 'mejilink-intro',
-  name: 'Mejilink intro',
-  label: '🌱 Intro (6×6–7×7)',
-  group: 'Labs',
-  sub: 'Mejilink',
-  glob: 'intro_mejilink_6x6,intro_mejilink_7x7',
-  limit: 100,
-  onlyTier: 'Beginner',
-  balanceGroups: true,
-  blurb: 'Small 6×6 and 7×7 Beginner classic Mejilink warm-ups (every tile enforces unused borders = area), easiest first.',
-});
-POOL_JOBS.push(
-  makePoolJob({ group: 'labs-mejilink', pool: 'intro_mejilink_6x6', cols: 6, rows: 6, style: 'mejilink-pure', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 4000 }),
-  makePoolJob({ group: 'labs-mejilink', pool: 'intro_mejilink_7x7', cols: 7, rows: 7, style: 'mejilink-pure', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 4000 }),
-);
-
-addMultiTierBook({
-  id: 'mejilink-pure-8x8',
-  name: 'Mejilink Pure (8×8)',
-  label: '🧱 Pure (8×8)',
-  group: 'Labs',
-  sub: 'Mejilink',
-  tiers: '12,12,0,0',
-  blurb: '24 classic Nikoli Mejilink puzzles (12 Beginner, 12 Medium) where every tile enforces unused borders = area.',
-  pools: [{ group: 'labs-mejilink', pool: 'mejilink_pure_8x8', cols: 8, rows: 8, style: 'mejilink-pure', needs: [16, 16, 0, 0], budgetSec: 60, perPuzzleMs: 5000 }],
-});
-
-addMultiTierBook({
-  id: 'mejilink-8x8',
-  name: 'Mejilink (8×8)',
-  label: '🧱 Neutral tiles (8×8)',
-  group: 'Labs',
-  sub: 'Mejilink',
-  tiers: '4,8,8,4',
-  blurb: '24 Mejilink puzzles across all four difficulties (Beginner through Expert) with hatched neutral tiles that have no border count.',
-  pools: [{ group: 'labs-mejilink', pool: 'mejilink_8x8', cols: 8, rows: 8, style: 'mejilink', needs: [8, 14, 14, 8], budgetSec: 120, perPuzzleMs: 8000 }],
 });
 
 BOOK_RECIPES.push({
