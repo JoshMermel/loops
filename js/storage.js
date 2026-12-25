@@ -7,7 +7,6 @@ import {
   warnOnce,
 } from './storage_keys.js';
 
-const MAX_LOCAL_FILE_CHARS = 512 * 1024;
 export { SAVE_PREFIX };
 export const BACKUP_VERSION = 1;
 const IDB_NAME = 'loops-files';
@@ -46,13 +45,9 @@ export function createStore(backend = (typeof localStorage !== 'undefined' ? loc
   };
 }
 
-/** Write a progress key, evicting any cached localStorage CSV book if quota is tight. */
+/** Write a progress key without ever silently evicting user files on quota failure. */
 export function persistProgress(store, k, v, onFull) {
   if (store.set(k, v)) return true;
-  if (store.get(KEY_FILE_BOOK) !== null) {
-    store.del(KEY_FILE_BOOK);
-    if (store.set(k, v)) return true;
-  }
   onFull?.();
   return false;
 }
@@ -73,7 +68,16 @@ function sanitizeSavePayload(raw) {
   if (isDigitString(raw.ms)) out.ms = raw.ms;
   if (isDigitString(raw.ams) && out.ms && raw.ams.length === out.ms.length) out.ams = raw.ams;
   if (isDigitString(raw.c)) out.c = raw.c;
+  if (Number.isInteger(raw.t) && raw.t > 0) out.t = raw.t;
   return out;
+}
+
+const SAVE_MARK_KEYS = ['e', 'ae', 'f', 'af', 'g', 'ag', 'sg', 'asg', 'ms', 'ams', 'c'];
+function sameSaveMarks(a, b) {
+  for (const k of SAVE_MARK_KEYS) {
+    if ((a[k] || '') !== (b[k] || '')) return false;
+  }
+  return true;
 }
 
 /** Read all solved hashes, in-progress puzzle saves, and last-opened location into a portable JSON object. */
@@ -119,7 +123,9 @@ export function exportProgress(store, now = new Date()) {
  * missing saves or upgrading an unsolved local save with a solved backup save), and clears cached
  * `loops_book_solved` counts so the caller recomputes them accurately.
  */
-export function importProgress(store, input, { mode = 'merge', onFull, bookVersions = null } = {}) {
+export function importProgress(store, input, {
+  mode = 'merge', onFull, bookVersions = null, preferBackup = false,
+} = {}) {
   let data;
   if (typeof input === 'string') {
     try { data = JSON.parse(input); } catch {
@@ -180,15 +186,37 @@ export function importProgress(store, input, { mode = 'merge', onFull, bookVersi
 
   let savesAdded = 0;
   let savesUpdated = 0;
+  let savesSkipped = 0;
   for (const [hash, payload] of incomingSaves.entries()) {
     const key = SAVE_PREFIX + hash;
-    const hasLocal = store.get(key) !== null;
-    if (!hasLocal) {
+    const rawLocal = store.get(key);
+    if (rawLocal === null) {
       if (persistProgress(store, key, JSON.stringify(payload), onFull)) savesAdded++;
       else failed++;
-    } else if (mode === 'replace' || (!existingSolved.has(hash) && incomingSolved.has(hash))) {
+      continue;
+    }
+    if (mode === 'replace') {
       if (persistProgress(store, key, JSON.stringify(payload), onFull)) savesUpdated++;
       else failed++;
+      continue;
+    }
+    let localClean = null;
+    try { localClean = sanitizeSavePayload(JSON.parse(rawLocal)); } catch { localClean = null; }
+    if (!localClean) {
+      if (persistProgress(store, key, JSON.stringify(payload), onFull)) savesUpdated++;
+      else failed++;
+    } else if (sameSaveMarks(localClean, payload)) {
+      // Identical marks — nothing to update or report as conflict.
+    } else if (!existingSolved.has(hash) && incomingSolved.has(hash)) {
+      if (persistProgress(store, key, JSON.stringify(payload), onFull)) savesUpdated++;
+      else failed++;
+    } else if (existingSolved.has(hash) && !incomingSolved.has(hash)) {
+      // Local solved board takes precedence over an unsolved backup save.
+    } else if (preferBackup || (payload.t && localClean.t && payload.t > localClean.t)) {
+      if (persistProgress(store, key, JSON.stringify(payload), onFull)) savesUpdated++;
+      else failed++;
+    } else {
+      savesSkipped++;
     }
   }
 
@@ -227,6 +255,7 @@ export function importProgress(store, input, { mode = 'merge', onFull, bookVersi
     solvedTotal: mergedSolved.size,
     savesAdded,
     savesUpdated,
+    savesSkipped,
     failed,
   };
 }
@@ -305,36 +334,28 @@ async function idbDeleteFile(idb) {
 }
 
 /**
- * Remember an uploaded CSV book across reloads.
- * Small files (<= 512 KB) use localStorage for instant synchronous load; larger files (or when
- * localStorage is full) spill cleanly into IndexedDB so they never block progress saves.
+ * Remember an uploaded CSV book across reloads in IndexedDB so it never shares or competes with
+ * localStorage progress quota (and is never silently evicted when browser storage fills up).
  */
 export async function rememberFileBook(store, name, text, {
   idb = (typeof indexedDB !== 'undefined' ? indexedDB : null),
-  maxLocalChars = MAX_LOCAL_FILE_CHARS,
 } = {}) {
-  if (text.length <= maxLocalChars) {
-    const ok = store.set(KEY_FILE_BOOK, JSON.stringify({ name, text }));
-    if (ok) {
-      await idbDeleteFile(idb);
-      return { saved: true, backend: 'localStorage' };
-    }
-    store.del(KEY_FILE_BOOK);
-  } else {
-    store.del(KEY_FILE_BOOK);
-  }
+  store.del(KEY_FILE_BOOK);
   const okIdb = await idbPutFile(idb, { name, text });
   return okIdb ? { saved: true, backend: 'indexedDB' } : { saved: false, backend: 'session' };
 }
 
-/** Restore a previously remembered CSV file book from localStorage or IndexedDB. */
+/** Restore a previously remembered CSV file book from IndexedDB (migrating any legacy localStorage copy). */
 export async function restoreFileBook(store, {
   idb = (typeof indexedDB !== 'undefined' ? indexedDB : null),
 } = {}) {
-  const f = readJsonObject(store, KEY_FILE_BOOK);
-  if (typeof f.name === 'string' && typeof f.text === 'string') return f;
   const rec = await idbGetFile(idb);
   if (rec && typeof rec.name === 'string' && typeof rec.text === 'string') return rec;
+  const f = readJsonObject(store, KEY_FILE_BOOK);
+  if (typeof f.name === 'string' && typeof f.text === 'string') {
+    if (await idbPutFile(idb, f)) store.del(KEY_FILE_BOOK);
+    return f;
+  }
   return null;
 }
 

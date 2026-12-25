@@ -114,6 +114,7 @@ test('exportProgress and importProgress round-trip solved hashes, saves, and mer
   assert.equal(res.solvedTotal, 3); // h1, h2, h4
   assert.equal(res.savesAdded, 0);
   assert.equal(res.savesUpdated, 1); // h1 upgraded because backup has it solved
+  assert.equal(res.savesSkipped, 1); // h3 differed locally and had no newer timestamp
   assert.equal(res.failed, 0);
 
   assert.deepEqual(JSON.parse(dst.get('loops_solved')).sort(), ['h1', 'h2', 'h4']);
@@ -168,38 +169,71 @@ test('importProgress ignores stale unversioned or mismatched bookSolved counts',
   assert.deepEqual(counts['same-ver'], { n: 2, v: 'v_same' });
 });
 
-test('persistProgress evicts localStorage file book on quota pressure before failing', () => {
+test('persistProgress never silently deletes uploaded file books on quota pressure', () => {
   const st = createStore(makeMemoryStorage({ maxChars: 100 }));
   st.set('loops_file_book', 'x'.repeat(60));
   let warned = 0;
   const ok = persistProgress(st, 'loops_save_abc', 'y'.repeat(50), () => { warned++; });
-  assert.equal(ok, true);
-  assert.equal(st.get('loops_file_book'), null);
-  assert.equal(st.get('loops_save_abc'), 'y'.repeat(50));
-  assert.equal(warned, 0);
+  assert.equal(ok, false);
+  assert.equal(st.get('loops_file_book'), 'x'.repeat(60));
+  assert.equal(warned, 1);
 });
 
-test('rememberFileBook stores small CSVs in localStorage, spills large CSVs to IndexedDB, and falls back to session cleanly', async () => {
+test('importProgress reports skipped conflicting saves and picks strictly newer timestamped backups', async () => {
+  const { formatImportSummary } = await import('../js/modals.js');
+  const st = createStore(makeMemoryStorage());
+  st.set('loops_save_h1', JSON.stringify({ e: '0101', t: 200 }));
+  st.set('loops_save_h2', JSON.stringify({ e: '0101', t: 100 }));
+  st.set('loops_save_h3', JSON.stringify({ e: '0101' }));
+
+  const res = importProgress(st, {
+    app: 'loops',
+    version: 1,
+    solved: [],
+    saves: {
+      h1: { e: '1111', t: 150 }, // older than local -> skipped
+      h2: { e: '1111', t: 250 }, // newer than local -> updated
+      h3: { e: '0101' },         // identical -> neither updated nor skipped
+    },
+  });
+  assert.equal(res.savesUpdated, 1);
+  assert.equal(res.savesSkipped, 1);
+  assert.equal(JSON.parse(st.get('loops_save_h1')).e, '0101');
+  assert.equal(JSON.parse(st.get('loops_save_h2')).e, '1111');
+  assert.match(formatImportSummary(res), /Kept your current progress on 1 puzzle/);
+
+  // Only skipped conflicts must not say "everything was already up to date"
+  const skipOnly = importProgress(st, {
+    app: 'loops',
+    version: 1,
+    solved: [],
+    saves: { h1: { e: '2222', t: 100 } },
+  });
+  assert.equal(skipOnly.savesSkipped, 1);
+  assert.doesNotMatch(formatImportSummary(skipOnly), /up to date/i);
+  assert.match(formatImportSummary(skipOnly), /Kept your current progress on 1 puzzle/);
+});
+
+test('rememberFileBook stores CSVs in IndexedDB, migrates legacy localStorage books, and falls back to session cleanly', async () => {
   const st = createStore(makeMemoryStorage());
   const idb = makeMockIdb();
 
-  // Small file -> localStorage
-  const rSmall = await rememberFileBook(st, 'small.csv', 'a,b\n1,2\n', { idb, maxLocalChars: 64 });
-  assert.deepEqual(rSmall, { saved: true, backend: 'localStorage' });
-  assert.deepEqual(await restoreFileBook(st, { idb }), { name: 'small.csv', text: 'a,b\n1,2\n' });
-
-  // Large file (> maxLocalChars) -> spills to IndexedDB and clears localStorage key
-  const bigText = 'name,rows,cols,clues\n' + 'x'.repeat(120);
-  const rBig = await rememberFileBook(st, 'big.csv', bigText, { idb, maxLocalChars: 64 });
-  assert.deepEqual(rBig, { saved: true, backend: 'indexedDB' });
+  // Small file -> IndexedDB directly (leaves localStorage untouched)
+  const rSmall = await rememberFileBook(st, 'small.csv', 'a,b\n1,2\n', { idb });
+  assert.deepEqual(rSmall, { saved: true, backend: 'indexedDB' });
   assert.equal(st.get('loops_file_book'), null);
-  assert.deepEqual(await restoreFileBook(st, { idb }), { name: 'big.csv', text: bigText });
+  assert.deepEqual(await restoreFileBook(st, { idb }), { name: 'small.csv', text: 'a,b\n1,2\n' });
 
   // Clear removes both
   await clearFileBook(st, { idb });
   assert.equal(await restoreFileBook(st, { idb }), null);
 
-  // Blocked IndexedDB + oversized CSV -> graceful session-only fallback
-  const rBlocked = await rememberFileBook(st, 'huge.csv', bigText, { idb: makeMockIdb({ fail: true }), maxLocalChars: 64 });
+  // Legacy localStorage copy is restored and migrated to IndexedDB automatically
+  st.set('loops_file_book', JSON.stringify({ name: 'legacy.csv', text: 'a,b\n3,4\n' }));
+  assert.deepEqual(await restoreFileBook(st, { idb }), { name: 'legacy.csv', text: 'a,b\n3,4\n' });
+  assert.equal(st.get('loops_file_book'), null);
+
+  // Blocked IndexedDB -> graceful session-only fallback
+  const rBlocked = await rememberFileBook(st, 'huge.csv', 'a,b\n1,2\n', { idb: makeMockIdb({ fail: true }) });
   assert.deepEqual(rBlocked, { saved: false, backend: 'session' });
 });

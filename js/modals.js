@@ -92,7 +92,18 @@ export function formatImportSummary(res) {
   if (res.solvedAdded) parts.push(`+${res.solvedAdded} solved`);
   const savesChanged = res.savesAdded + res.savesUpdated;
   if (savesChanged) parts.push(`${savesChanged} save${savesChanged === 1 ? '' : 's'}`);
-  const summary = parts.length ? `Imported progress (${parts.join(', ')}).` : 'Backup imported — everything was already up to date.';
+  const skipped = res.savesSkipped || 0;
+  const skippedNote = skipped
+    ? `Kept your current progress on ${skipped} puzzle${skipped === 1 ? '' : 's'} that differ from the backup.`
+    : '';
+  let summary;
+  if (parts.length) {
+    summary = `Imported progress (${parts.join(', ')}).${skippedNote ? ` ${skippedNote}` : ''}`;
+  } else if (skippedNote) {
+    summary = skippedNote;
+  } else {
+    summary = 'Backup imported — everything was already up to date.';
+  }
   return res.failed ? `${summary} Some saves could not fit in browser storage.` : summary;
 }
 

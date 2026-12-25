@@ -143,7 +143,7 @@ export function parseSavedFor(P, raw) {
   } catch { return null; }
 }
 
-export function serializeMarks(canon) {
+export function serializeMarks(canon, now = Date.now()) {
   const payload = {
     e: Array.from(canon.edges).join(''),
     ae: Array.from(canon.autoE).join(''),
@@ -158,6 +158,7 @@ export function serializeMarks(canon) {
     payload.sg = Array.from(canon.shGrays).join('');
     payload.asg = Array.from(canon.autoSG).join('');
   }
+  if (Number.isInteger(now) && now > 0) payload.t = now;
   return JSON.stringify(payload);
 }
 

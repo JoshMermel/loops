@@ -30,14 +30,14 @@ import {
   clearFileBook as clearFileBookIn,
 } from './storage.js';
 import {
-  KEY_LAST, KEY_BOOK_IDX, KEY_CUSTOM_BOOK, KEY_SEEN_HELP, KEY_DARK,
+  KEY_LAST, KEY_BOOK_IDX, KEY_CUSTOM_BOOK, KEY_SEEN_HELP, KEY_DARK, KEY_SOLVED,
   KEY_COLOR_LINES, KEY_PATH_PALETTE, KEY_PATH_CUSTOM, KEY_AUTO_X, KEY_AUTO_SHADE,
   KEY_INCREMENTAL_HINTS, readJsonObject,
 } from './storage_keys.js';
 import {
   isGivenEdge, emptyMarks, cloneMarks, sameMarks, isPristine as isPristineMarks,
   edgeBetween, xSolvedEdges, paintSolvedFaces, analyseBoard, isPuzzleSolved,
-  createProgressTracker, createSessionHistory,
+  saveKey, createProgressTracker, createSessionHistory,
 } from './session.js';
 import { renderBookPickerDom, renderBrowseDom } from './bookpicker.js';
 import { createOfflineUI } from './offline_ui.js';
@@ -431,8 +431,31 @@ const analyse = () => analyseBoard(state.P, state.marks, {
   autoShade: settings.autoShade,
   preserveImplied: autoGrace.isPending() && board.P === state.P ? board.info : null,
 });
-const save = () => progress.saveMarks(state.baseP, state.rotP, state.rotated, state.marks);
+let lastSaveRaw = null;
+const save = () => {
+  const ok = progress.saveMarks(state.baseP, state.rotP, state.rotated, state.marks);
+  if (state.baseP) lastSaveRaw = store.get(saveKey(state.baseP));
+  return ok;
+};
 const load = (P) => progress.loadMarks(P, { autoX: settings.autoX, autoShade: settings.autoShade, freshMarks });
+
+function syncCurrentPuzzleFromStorage() {
+  if (!state.baseP || !state.P || board.gesture) return;
+  const key = saveKey(state.baseP);
+  const curRaw = store.get(key);
+  if (curRaw === lastSaveRaw) return;
+  autoGrace.cancel();
+  lastSaveRaw = curRaw;
+  const canonMarks = load(state.baseP);
+  const nextMarks = state.rotated ? rotateMarksCW(state.baseP, state.rotP, canonMarks) : canonMarks;
+  if (state.marks && sameMarks(state.marks, nextMarks)) return;
+  state.marks = nextMarks;
+  state.undo = [];
+  state.redo = [];
+  state.solved = isSolved(state.P, state.marks.edges);
+  refresh();
+  toast('Updated board with changes from another tab.');
+}
 
 function viewportSpace() {
   const availW = Math.min(window.innerWidth - 24, 1500);
@@ -481,6 +504,19 @@ window.addEventListener('resize', () => {
   fitRaf = requestAnimationFrame(() => { fitRaf = 0; fitBoard(); });
 });
 window.addEventListener('pagehide', () => flushAuto());
+window.addEventListener('storage', (e) => {
+  if (!e || !state.baseP) return;
+  if (e.key === saveKey(state.baseP)) {
+    syncCurrentPuzzleFromStorage();
+  } else if (e.key === KEY_SOLVED) {
+    recomputeLoadedBookCounts();
+    if (browseModal?.isOpen?.()) renderBrowse();
+    if (bookModal?.isOpen?.()) renderBookPicker([]);
+  }
+});
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) syncCurrentPuzzleFromStorage();
+});
 
 function toggleTurn() {
   const baseP = state.baseP;
@@ -758,6 +794,7 @@ function openPuzzle(idx) {
   state.rotated = layout.rotated;
   state.P = state.rotated ? state.rotP : baseP;
   const canonMarks = load(baseP);
+  lastSaveRaw = store.get(saveKey(baseP));
   state.marks = state.rotated ? rotateMarksCW(baseP, state.rotP, canonMarks) : canonMarks;
   const restored = sessionHistory.restore(baseP, state.rotP, state.rotated);
   state.undo = restored.undo;
