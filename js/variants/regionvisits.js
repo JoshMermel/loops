@@ -1475,7 +1475,7 @@ function explainRegionVisitStep(P, { rule, info, targets }, { cellName, edgeName
       }
       return {
         nudge: 'Look inside the highlighted region.',
-        text: `Connecting along ${describeMarks(P, { segOn: targets.segOff })} inside the highlighted region would create a pass too long to leave enough dots for ${info.k === 2 ? 'a second visit' : 'all visits'}: ${describeMarks(P, targets)}.`,
+        text: `Connecting along ${describeMarks(P, { segOn: targets.segOff, segOff: [] })} inside the highlighted region would create a pass too long to leave enough dots for ${info.k === 2 ? 'a second visit' : 'all visits'}: ${describeMarks(P, targets)}.`,
       };
     case 'regionNoEarlyExit':
       if (info.kind === 'border') {
@@ -1495,7 +1495,7 @@ function explainRegionVisitStep(P, { rule, info, targets }, { cellName, edgeName
       if (info.reason === 'noSecondVisit') {
         return {
           nudge: 'Look at the highlighted region and how the loop enters and exits it.',
-          text: `Connecting along ${describeMarks(P, { segOn: targets.segOff })} inside the highlighted region would use up every dot in one pass, leaving no dots for another visit: ${describeMarks(P, targets)}.`,
+          text: `Connecting along ${describeMarks(P, { segOn: targets.segOff, segOff: [] })} inside the highlighted region would use up every dot in one pass, leaving no dots for another visit: ${describeMarks(P, targets)}.`,
         };
       }
       {

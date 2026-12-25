@@ -52,7 +52,7 @@ function makeAbortError() {
   return err;
 }
 
-function waitForActive(reg, signal, timeoutMs = SW_TIMEOUT_MS) {
+function waitForActive(reg, signal, { activateWaiting = false, timeoutMs = SW_TIMEOUT_MS } = {}) {
   if (signal?.aborted) return Promise.reject(makeAbortError());
   if (reg.active?.state === 'activated' && !reg.installing && !reg.waiting) {
     return Promise.resolve(reg.active);
@@ -62,6 +62,12 @@ function waitForActive(reg, signal, timeoutMs = SW_TIMEOUT_MS) {
 
   return new Promise((resolve, reject) => {
     let settled = false;
+    let skipSent = false;
+    const maybeSkip = () => {
+      if (!activateWaiting || skipSent || worker.state !== 'installed') return;
+      skipSent = true;
+      try { worker.postMessage({ type: 'SKIP_WAITING' }); } catch { /* ignore */ }
+    };
     const cleanup = () => {
       settled = true;
       clearTimeout(timer);
@@ -75,7 +81,9 @@ function waitForActive(reg, signal, timeoutMs = SW_TIMEOUT_MS) {
     };
     const onState = () => {
       if (settled) return;
-      if (worker.state === 'activated') {
+      if (worker.state === 'installed') {
+        maybeSkip();
+      } else if (worker.state === 'activated') {
         cleanup();
         resolve(worker);
       } else if (worker.state === 'redundant') {
@@ -273,15 +281,13 @@ export async function enableOffline(books, { force = false, onProgress, signal }
   };
   if (signal?.aborted) return abortAndCleanup();
 
+  const prevActive = reg.active;
   if (force) {
     await reg.update().catch(() => {});
-    if (reg.waiting) {
-      try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch { /* ignore */ }
-    }
   }
   let active;
   try {
-    active = await waitForActive(reg, signal);
+    active = await waitForActive(reg, signal, { activateWaiting: force });
   } catch (err) {
     if (signal?.aborted || err?.name === 'AbortError') return abortAndCleanup();
     await cleanupInitial();
@@ -292,10 +298,16 @@ export async function enableOffline(books, { force = false, onProgress, signal }
   let appOk = true;
   let needsReload = false;
   if (force) {
-    const appRes = await refreshAppShell(active, signal);
-    if (signal?.aborted || appRes?.aborted) return abortAndCleanup();
-    appOk = Boolean(appRes?.ok);
-    needsReload = Boolean(appRes?.needsReload);
+    if (prevActive && active && active !== prevActive) {
+      // Newly activated SW already precached the updated app shell during install
+      appOk = true;
+      needsReload = true;
+    } else {
+      const appRes = await refreshAppShell(active, signal);
+      if (signal?.aborted || appRes?.aborted) return abortAndCleanup();
+      appOk = Boolean(appRes?.ok);
+      needsReload = Boolean(appRes?.needsReload);
+    }
   }
 
   let res;

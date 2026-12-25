@@ -1,9 +1,10 @@
 // Opt-in service worker for offline Loops play.
 // Registered only when the user enables "Offline play" in Settings.
 const CACHE_PREFIX = 'loops-';
-const SHELL_VERSION = '2f7ea1210b';
+const SHELL_VERSION = '2f6431f7cf';
 const APP_CACHE = `loops-app-${SHELL_VERSION}`;
 const BOOK_CACHE = 'loops-books-v1';
+const META_CACHE = 'loops-sw-meta';
 const NETWORK_TIMEOUT_MS = 4000;
 
 const APP_SHELL = [
@@ -95,13 +96,18 @@ const APP_SHELL = [
 
 const scopeUrl = () => new URL('./', self.registration.scope);
 const resolveAsset = (path) => new URL(path, self.registration.scope).href;
+const metaPinsUrl = () => resolveAsset('__sw_meta_pins__');
 const isCacheable = (res) => Boolean(res && res.status === 200 && res.type !== 'opaque');
 
 // Active app-shell cache name (can advance atomically on REFRESH_APP via a staged `-r<N>` cache)
-// and per-tab cache pinning so an already-open page never mixes v1 main.js with v2 lazy modules.
+// and per-tab/per-worker cache pinning persisted in META_CACHE so open pages never mix v1 and v2
+// modules across deploys or service-worker restarts.
 let activeAppCache = null;
 let refreshSeq = 0;
 const clientCacheMap = new Map();
+let pinsLoaded = false;
+let pinsLoadPromise = null;
+let metaWriteQueue = Promise.resolve();
 
 function isAppCacheName(name) {
   return name.startsWith(`${CACHE_PREFIX}app-`);
@@ -111,7 +117,71 @@ function isCurrentShellCache(name) {
   return name === APP_CACHE || name.startsWith(`${APP_CACHE}-r`);
 }
 
+async function readMetaRaw() {
+  try {
+    if (!(await caches.has(META_CACHE))) return null;
+    const cache = await caches.open(META_CACHE);
+    const res = await cache.match(metaPinsUrl());
+    if (!res) return null;
+    const data = await res.json();
+    return data && typeof data === 'object' ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+function persistMeta() {
+  const snapshot = {
+    activeCache: activeAppCache,
+    pins: Object.fromEntries(clientCacheMap.entries()),
+  };
+  metaWriteQueue = metaWriteQueue.catch(() => {}).then(async () => {
+    try {
+      const cache = await caches.open(META_CACHE);
+      await cache.put(
+        metaPinsUrl(),
+        new Response(JSON.stringify(snapshot), { headers: { 'Content-Type': 'application/json' } }),
+      );
+    } catch { /* ignore storage quota errors */ }
+  });
+  return metaWriteQueue;
+}
+
+async function ensurePinsLoaded() {
+  if (pinsLoaded) return;
+  if (!pinsLoadPromise) {
+    pinsLoadPromise = (async () => {
+      const data = await readMetaRaw();
+      if (data) {
+        if (data.pins && typeof data.pins === 'object') {
+          for (const [cid, cname] of Object.entries(data.pins)) {
+            if (typeof cname === 'string' && !clientCacheMap.has(cid)) {
+              clientCacheMap.set(cid, cname);
+            }
+          }
+        }
+        if (!activeAppCache && typeof data.activeCache === 'string' && isCurrentShellCache(data.activeCache)) {
+          if (await caches.has(data.activeCache)) activeAppCache = data.activeCache;
+        }
+      }
+      pinsLoaded = true;
+    })();
+  }
+  await pinsLoadPromise;
+}
+
+async function listLiveClientIds() {
+  if (typeof self.clients?.matchAll !== 'function') return null;
+  try {
+    const list = await self.clients.matchAll({ type: 'all', includeUncontrolled: true });
+    return new Set(list.map((c) => c?.id).filter(Boolean));
+  } catch {
+    return null;
+  }
+}
+
 async function resolveActiveAppCache() {
+  await ensurePinsLoaded();
   if (activeAppCache && await caches.has(activeAppCache)) return activeAppCache;
   const names = await caches.keys();
   const matching = names.filter(isCurrentShellCache).sort();
@@ -120,6 +190,7 @@ async function resolveActiveAppCache() {
 }
 
 async function resolveCacheForClient(clientId) {
+  await ensurePinsLoaded();
   if (clientId && clientCacheMap.has(clientId)) {
     const pinned = clientCacheMap.get(clientId);
     if (await caches.has(pinned)) return pinned;
@@ -135,6 +206,27 @@ async function pruneUnusedAppCaches(keepSet) {
       .filter((name) => isAppCacheName(name) && !keepSet.has(name))
       .map((name) => caches.delete(name)),
   );
+}
+
+async function pruneDeadPinsAndCaches(extraKeepIds = [], dropIds = []) {
+  await ensurePinsLoaded();
+  const liveIds = await listLiveClientIds();
+  let changed = false;
+  for (const cid of dropIds) {
+    if (cid && clientCacheMap.delete(cid)) changed = true;
+  }
+  if (liveIds) {
+    for (const cid of [...clientCacheMap.keys()]) {
+      if (!liveIds.has(cid) && !extraKeepIds.includes(cid)) {
+        clientCacheMap.delete(cid);
+        changed = true;
+      }
+    }
+  }
+  const active = await resolveActiveAppCache();
+  const keepCaches = new Set([active, ...clientCacheMap.values()]);
+  await pruneUnusedAppCaches(keepCaches);
+  if (changed) await persistMeta();
 }
 
 // Versioned app-shell URLs (everything in APP_SHELL except standalone data/manifest.json, changelog.md, and docs/).
@@ -201,33 +293,29 @@ async function mapConcurrent(items, limit, fn) {
 }
 
 async function precacheAppShell({ staged = false } = {}) {
-  // Fetch all shell assets (and any rule diagrams referenced by docs/how_to_solve.html) BEFORE writing
-  // into a fresh cache so a network or quota failure never leaves a mixed-version app-shell cache.
-  const fetchAsset = async (p) => {
-    const url = resolveAsset(p);
-    const res = await fetch(new Request(url, { cache: 'reload' }));
-    if (!isCacheable(res)) throw new Error(`Failed to cache ${p}: HTTP ${res.status}`);
-    return [url, await cleanResponse(res), p];
-  };
-  const fetched = await mapConcurrent(APP_SHELL, 8, fetchAsset);
-
-  const docEntry = fetched.find(([, , p]) => p === 'docs/how_to_solve.html');
-  if (docEntry) {
-    const html = await docEntry[1].clone().text();
-    const imgPaths = extractDocImages(html);
-    if (imgPaths.length) {
-      const imgFetched = await mapConcurrent(imgPaths, 8, fetchAsset);
-      fetched.push(...imgFetched);
-    }
-  }
-
+  // Write all shell assets (and any rule diagrams referenced by docs/how_to_solve.html) directly
+  // into a fresh target cache, deleting the target cache on any fetch or quota error so a failed
+  // update never leaves a mixed-version app-shell cache or buffers 250+ responses in memory.
   const prevCache = staged ? await resolveActiveAppCache() : null;
   const targetName = staged
     ? `${APP_CACHE}-r${String(Date.now()).padStart(13, '0')}-${String(++refreshSeq).padStart(4, '0')}`
     : APP_CACHE;
   const cache = await caches.open(targetName);
+  let docHtml = '';
+  const fetchAndPut = async (p) => {
+    const url = resolveAsset(p);
+    const res = await fetch(new Request(url, { cache: 'reload' }));
+    if (!isCacheable(res)) throw new Error(`Failed to cache ${p}: HTTP ${res.status}`);
+    const clean = await cleanResponse(res);
+    if (p === 'docs/how_to_solve.html') docHtml = await clean.clone().text();
+    await cache.put(url, clean);
+  };
   try {
-    await Promise.all(fetched.map(([url, res]) => cache.put(url, res)));
+    await mapConcurrent(APP_SHELL, 8, fetchAndPut);
+    if (docHtml) {
+      const imgPaths = extractDocImages(docHtml);
+      if (imgPaths.length) await mapConcurrent(imgPaths, 8, fetchAndPut);
+    }
   } catch (err) {
     await caches.delete(targetName);
     throw err;
@@ -235,41 +323,68 @@ async function precacheAppShell({ staged = false } = {}) {
 
   // Pin any currently open clients to the previous cache so lazy imports stay on the version they booted with.
   if (staged && prevCache && prevCache !== targetName) {
-    try {
-      const openClients = typeof self.clients?.matchAll === 'function'
-        ? await self.clients.matchAll({ type: 'window', includeUncontrolled: false })
-        : [];
-      for (const c of openClients) {
-        if (c?.id && !clientCacheMap.has(c.id)) clientCacheMap.set(c.id, prevCache);
+    await ensurePinsLoaded();
+    const liveIds = await listLiveClientIds();
+    if (liveIds) {
+      for (const cid of liveIds) {
+        if (!clientCacheMap.has(cid)) clientCacheMap.set(cid, prevCache);
       }
-    } catch { /* ignore */ }
+    }
   }
 
   activeAppCache = targetName;
-  const keep = new Set([targetName, ...clientCacheMap.values()]);
-  if (staged) await pruneUnusedAppCaches(keep);
+  if (staged) {
+    await persistMeta();
+    await pruneDeadPinsAndCaches();
+  }
   return { cacheName: targetName, switched: Boolean(staged && prevCache !== targetName) };
 }
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     await precacheAppShell({ staged: false });
-    // Skip waiting immediately on first install; when an older SW already controls open tabs,
-    // wait until tabs close or the user triggers an explicit refresh so open tabs never mix versions.
-    if (!self.registration?.active) {
-      await self.skipWaiting();
-    }
+    // Activate immediately so both older and newer clients update cleanly; open tabs stay
+    // pinned to their boot cache via META_CACHE in activate so they never mix versions.
+    await self.skipWaiting();
   })());
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
+    const prevMeta = await readMetaRaw();
+    await ensurePinsLoaded();
+    const allNames = await caches.keys();
+    let priorActive = null;
+    if (
+      prevMeta
+      && typeof prevMeta.activeCache === 'string'
+      && !isCurrentShellCache(prevMeta.activeCache)
+      && allNames.includes(prevMeta.activeCache)
+    ) {
+      priorActive = prevMeta.activeCache;
+    } else {
+      const older = allNames.filter((n) => isAppCacheName(n) && !isCurrentShellCache(n)).sort();
+      if (older.length) priorActive = older[older.length - 1];
+    }
+
+    const liveIds = await listLiveClientIds();
+    if (liveIds) {
+      for (const cid of [...clientCacheMap.keys()]) {
+        if (!liveIds.has(cid)) clientCacheMap.delete(cid);
+      }
+      if (priorActive) {
+        for (const cid of liveIds) {
+          if (!clientCacheMap.has(cid)) clientCacheMap.set(cid, priorActive);
+        }
+      }
+    }
+
     activeAppCache = await resolveActiveAppCache();
+    await persistMeta();
     const keep = new Set([activeAppCache, ...clientCacheMap.values()]);
-    const names = await caches.keys();
     await Promise.all(
-      names
-        .filter((name) => name.startsWith(CACHE_PREFIX) && name !== BOOK_CACHE && !keep.has(name))
+      allNames
+        .filter((name) => name.startsWith(CACHE_PREFIX) && name !== BOOK_CACHE && name !== META_CACHE && !keep.has(name))
         .map((name) => caches.delete(name)),
     );
     await self.clients.claim();
@@ -310,6 +425,10 @@ async function handleNavigation(event, request, url) {
   const cacheName = await resolveActiveAppCache();
   if (event.resultingClientId) {
     clientCacheMap.set(event.resultingClientId, cacheName);
+    const dropIds = event.clientId && event.clientId !== event.resultingClientId ? [event.clientId] : [];
+    event.waitUntil(
+      persistMeta().then(() => pruneDeadPinsAndCaches([event.resultingClientId], dropIds)),
+    );
   }
   const cache = await caches.open(cacheName);
   const indexUrl = resolveAsset('index.html');
@@ -340,6 +459,11 @@ async function handleNavigation(event, request, url) {
 
 async function handleAsset(event, request, url) {
   const cacheName = await resolveCacheForClient(event.clientId);
+  if (event.resultingClientId) {
+    // Propagate parent tab's pinned cache to newly spawned dedicated workers (hintworker.js, genworker.js)
+    clientCacheMap.set(event.resultingClientId, cacheName);
+    event.waitUntil(persistMeta());
+  }
   const cache = await caches.open(cacheName);
   const cached = await cache.match(request);
   const isShell = isVersionedShellUrl(url.href);

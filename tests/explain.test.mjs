@@ -1394,3 +1394,39 @@ test('renderActiveHint and showHintToast wire "Do it for me" apply button only o
     globalThis.document = prevDoc;
   }
 });
+
+test('Double Back regionMaxSpan and regionNoEarlyExit explain cleanly without throwing on partial describeMarks targets', () => {
+  const P = compile({
+    name: 'db_hint_safe',
+    rows: 4,
+    cols: 4,
+    clues: [],
+    regions: [
+      0, 0, 1, 1,
+      0, 0, 1, 1,
+      2, 2, 3, 3,
+      2, 2, 3, 3,
+    ],
+    doubleBack: true,
+  });
+  const e0 = P.ed[0 * 4 + 1];
+  const expSpan = explainStep(P, {
+    rule: 'regionMaxSpan',
+    tier: 'Hard',
+    weight: 30,
+    sets: [['e', e0, E_OFF]],
+    info: { cell: 0, region: 0, k: 2, mode: 'internal' },
+  });
+  assert.match(expSpan.text, /Connecting along draw A1–B1/);
+  assert.match(expSpan.text, /cross out A1–B1/);
+
+  const expExit = explainStep(P, {
+    rule: 'regionNoEarlyExit',
+    tier: 'Hard',
+    weight: 32,
+    sets: [['e', e0, E_OFF]],
+    info: { cell: 0, region: 0, k: 2, kind: 'internal', reason: 'noSecondVisit' },
+  });
+  assert.match(expExit.text, /Connecting along draw A1–B1/);
+  assert.match(expExit.text, /cross out A1–B1/);
+});

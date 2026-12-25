@@ -21,6 +21,7 @@ export function createOfflineUI({
   let abort = null;
   let queue = Promise.resolve();
   let busy = false;
+  let updating = false;
   let seq = 0;
   let uiSeq = 0;
 
@@ -84,6 +85,7 @@ export function createOfflineUI({
     if (!api.isOfflineSupported()) return null;
     return enqueue(async (signal, mySeq) => {
       busy = true;
+      updating = Boolean(force);
       toggle.checked = true;
       actions.hidden = false;
       refreshBtn.disabled = true;
@@ -106,7 +108,10 @@ export function createOfflineUI({
       } catch {
         failed = true;
       } finally {
-        if (mySeq === seq) busy = false;
+        if (mySeq === seq) {
+          busy = false;
+          updating = false;
+        }
       }
 
       if (signal.aborted || mySeq !== seq) return;
@@ -114,9 +119,16 @@ export function createOfflineUI({
       if (failed) {
         toast(force ? 'Could not update offline copy.' : 'Could not enable offline play.');
       } else if (force) {
-        toast(res?.ok
-          ? (res.needsReload ? 'Offline copy updated — reload to use the latest version.' : 'Offline copy updated.')
-          : 'Some files could not be updated.');
+        if (res?.ok && res.needsReload) {
+          if (win?.location && typeof win.location.reload === 'function') {
+            toast('Offline copy updated — reloading…');
+            setTimeout(() => win.location.reload(), 200);
+          } else {
+            toast('Offline copy updated — reload to use the latest version.');
+          }
+        } else {
+          toast(res?.ok ? 'Offline copy updated.' : 'Some files could not be updated.');
+        }
       }
     });
   }
@@ -166,7 +178,7 @@ export function createOfflineUI({
   if (swContainer && typeof swContainer.addEventListener === 'function') {
     let hadController = Boolean(swContainer.controller);
     swContainer.addEventListener('controllerchange', () => {
-      if (hadController) toast('A new version of Loops is ready — reload when convenient.');
+      if (hadController && !updating) toast('A new version of Loops is ready — reload when convenient.');
       hadController = true;
     });
   }

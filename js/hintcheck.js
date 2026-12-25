@@ -53,12 +53,12 @@ export function describeMarks(P, targets) {
       ? `shade ${joinList(targets.faceOut.map((f) => faceName(P, f)))} Outside`
       : `shade ${plural(targets.faceOut.length, 'square')} Outside`);
   }
-  if (targets.segOn.length) {
+  if (targets.segOn && targets.segOn.length) {
     parts.push(targets.segOn.length <= 3
       ? `draw ${joinList(targets.segOn.map((x) => edgeName(P, x)))}`
       : `draw ${plural(targets.segOn.length, 'segment')}`);
   }
-  if (targets.segOff.length) {
+  if (targets.segOff && targets.segOff.length) {
     parts.push(targets.segOff.length <= 3
       ? `cross out ${joinList(targets.segOff.map((x) => edgeName(P, x)))}`
       : `cross out ${plural(targets.segOff.length, 'edge')}`);

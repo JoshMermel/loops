@@ -39,8 +39,10 @@ function makeMockEnv({
   hasActiveSw = false,
   openClients = [],
   onPut = null,
+  sharedStore = null,
+  shellVersionOverride = null,
 }) {
-  const store = new Map(); // cacheName -> Map<url, Response>
+  const store = sharedStore || new Map(); // cacheName -> Map<url, Response>
   const getMap = (name) => {
     if (!store.has(name)) store.set(name, new Map());
     return store.get(name);
@@ -105,9 +107,12 @@ function makeMockEnv({
     clearTimeout,
   });
 
-  const src = networkTimeoutMs !== null
+  let src = networkTimeoutMs !== null
     ? SW_SRC.replace(/const NETWORK_TIMEOUT_MS = \d+;/, `const NETWORK_TIMEOUT_MS = ${networkTimeoutMs};`)
     : SW_SRC;
+  if (shellVersionOverride !== null) {
+    src = src.replace(/const SHELL_VERSION = '[^']+';/, `const SHELL_VERSION = '${shellVersionOverride}';`);
+  }
   vm.runInContext(
     `${src}\nself.__exports = { CACHE_PREFIX, SHELL_VERSION, APP_CACHE, BOOK_CACHE, APP_SHELL, NETWORK_TIMEOUT_MS };`,
     context,
@@ -766,8 +771,8 @@ test('sw.js REFRESH_APP stages writes atomically (quota fail leaves live cache p
   quotaFailAfter = 20;
   const failReply = await env.dispatchMessage({ type: 'REFRESH_APP' });
   assert.equal(failReply?.ok, false);
-  const cacheNamesAfterFail = await env.caches.keys();
-  assert.deepEqual(cacheNamesAfterFail, [env.exports.APP_CACHE], 'partial staging cache must be deleted on quota failure');
+  const appCachesAfterFail = (await env.caches.keys()).filter((n) => n.startsWith('loops-app-'));
+  assert.deepEqual(appCachesAfterFail, [env.exports.APP_CACHE], 'partial staging cache must be deleted on quota failure');
   for (const res of env.store.get(env.exports.APP_CACHE).values()) {
     assert.match(await res.clone().text(), /^v1:/, 'every cached asset must remain v1');
   }
@@ -797,14 +802,174 @@ test('sw.js REFRESH_APP stages writes atomically (quota fail leaves live cache p
   assert.equal(await freshLazy.response.text(), 'v3:https://example.com/loops/js/hintworker.js');
 });
 
-test('sw.js does not call skipWaiting automatically when an active SW already controls open pages', async () => {
-  const env = makeMockEnv({
-    hasActiveSw: true,
-    fetchImpl: async (req) => new Response(`v2:${req.url}`, { status: 200 }),
-  });
-  await env.dispatchLifecycle('install');
-  assert.equal(env.skipWaitingCalled, false, 'background SW update must wait instead of hijacking open tabs');
+test('sw.js handover from v1 SW to v2 SW keeps open tabs and dedicated workers isolated across deploys and SW restarts', async () => {
+  const sharedStore = new Map();
+  let version = 1;
+  const liveClients = ['tab-v1'];
+  const fetchImpl = async (req) => new Response(`v${version}:${typeof req === 'string' ? req : req.url}`, { status: 200 });
 
-  await env.dispatchMessage({ type: 'SKIP_WAITING' });
-  assert.equal(env.skipWaitingCalled, true, 'explicit SKIP_WAITING message activates the waiting SW');
+  // 1. Boot SW v1 and navigate tab-v1 on v1
+  const sw1 = makeMockEnv({ sharedStore, shellVersionOverride: 'ver1111111', openClients: liveClients, fetchImpl });
+  await sw1.dispatchLifecycle('install');
+  await sw1.dispatchLifecycle('activate');
+  const nav1 = await sw1.dispatchFetch(
+    { url: 'https://example.com/loops/', method: 'GET', mode: 'navigate' },
+    { resultingClientId: 'tab-v1' },
+  );
+  await Promise.all(nav1.waits);
+  assert.equal(await nav1.response.text(), 'v1:https://example.com/loops/index.html');
+
+  // 2. Deploy SW v2 while tab-v1 stays open (simulates real deploy with a brand-new SW global)
+  version = 2;
+  const sw2 = makeMockEnv({
+    sharedStore, shellVersionOverride: 'ver2222222', hasActiveSw: true, openClients: liveClients, fetchImpl,
+  });
+  await sw2.dispatchLifecycle('install');
+  assert.equal(sw2.skipWaitingCalled, true, 'v2 SW must activate immediately so existing offline clients do not time out');
+  await sw2.dispatchLifecycle('activate');
+  assert.equal(await sw2.caches.has('loops-app-ver1111111'), true, 'v1 cache must stay alive while tab-v1 is open');
+  assert.equal(await sw2.caches.has('loops-app-ver2222222'), true);
+
+  // 3. tab-v1 spawns hintworker.js (and worker imports rating.js) -> BOTH stay on v1!
+  liveClients.push('worker-v1');
+  const wBoot = await sw2.dispatchFetch(
+    new Request('https://example.com/loops/js/hintworker.js'),
+    { clientId: 'tab-v1', resultingClientId: 'worker-v1' },
+  );
+  await Promise.all(wBoot.waits);
+  assert.equal(await wBoot.response.text(), 'v1:https://example.com/loops/js/hintworker.js');
+
+  // 4. Simulate browser stopping idle SW v2 and restarting a fresh SW v2 instance -> pins survive via META_CACHE
+  const sw2Restarted = makeMockEnv({
+    sharedStore, shellVersionOverride: 'ver2222222', openClients: liveClients, fetchImpl,
+  });
+  const wImport = await sw2Restarted.dispatchFetch(
+    new Request('https://example.com/loops/js/rating.js'),
+    { clientId: 'worker-v1' },
+  );
+  assert.equal(await wImport.response.text(), 'v1:https://example.com/loops/js/rating.js');
+
+  // 5. A fresh navigation gets v2; once tab-v1 & worker-v1 close, the next navigation prunes loops-app-ver1111111
+  liveClients.length = 0;
+  liveClients.push('tab-v2');
+  const nav2 = await sw2Restarted.dispatchFetch(
+    { url: 'https://example.com/loops/', method: 'GET', mode: 'navigate' },
+    { resultingClientId: 'tab-v2' },
+  );
+  await Promise.all(nav2.waits);
+  assert.equal(await nav2.response.text(), 'v2:https://example.com/loops/index.html');
+  assert.equal(await sw2Restarted.caches.has('loops-app-ver1111111'), false, 'old cache must be pruned after old tabs close');
+
+  // 6. Legacy upgrade (no META_CACHE yet, simulating old d3434ff SW): open tab still gets pinned to older cache
+  const legacyStore = new Map();
+  legacyStore.set('loops-app-legacy0001', new Map([
+    ['https://example.com/loops/js/hintworker.js', new Response('legacy:hintworker')],
+  ]));
+  const swUpgrade = makeMockEnv({
+    sharedStore: legacyStore, shellVersionOverride: 'ver3333333', hasActiveSw: true, openClients: ['legacy-tab'], fetchImpl,
+  });
+  await swUpgrade.dispatchLifecycle('install');
+  await swUpgrade.dispatchLifecycle('activate');
+  const legacyLazy = await swUpgrade.dispatchFetch(
+    new Request('https://example.com/loops/js/hintworker.js'),
+    { clientId: 'legacy-tab' },
+  );
+  assert.equal(await legacyLazy.response.text(), 'legacy:hintworker');
+});
+
+test('enableOffline force-update sends SKIP_WAITING when an installing worker transitions to installed (waiting)', async () => {
+  const base = 'https://example.com/loops/';
+  const books = [{ id: 'intro-masyu', file: 'data/intro-masyu.csv' }];
+  const store = new Map();
+  const getMap = (name) => { if (!store.has(name)) store.set(name, new Map()); return store.get(name); };
+  const mockCaches = {
+    async open(name) {
+      return {
+        async put(req, res) { getMap(name).set(typeof req === 'string' ? req : req.url, res.clone()); },
+        async match(req) { const h = getMap(name).get(typeof req === 'string' ? req : req.url); return h ? h.clone() : undefined; },
+        async delete(req) { return getMap(name).delete(typeof req === 'string' ? req : req.url); },
+        async keys() { return [...getMap(name).keys()].map((u) => new Request(u)); },
+      };
+    },
+    async has(name) { return store.has(name); },
+    async keys() { return [...store.keys()]; },
+    async delete(name) { return store.delete(name); },
+  };
+
+  let skipSent = 0;
+  let refreshSent = 0;
+  const makeWorker = (state) => {
+    const ls = new Set();
+    const w = {
+      scriptURL: `${base}sw.js`,
+      state,
+      addEventListener(t, fn) { if (t === 'statechange') ls.add(fn); },
+      removeEventListener(t, fn) { if (t === 'statechange') ls.delete(fn); },
+      postMessage(msg, ports) {
+        if (msg?.type === 'SKIP_WAITING') {
+          skipSent++;
+          setTimeout(() => {
+            reg.waiting = null;
+            reg.active = w;
+            w._setState('activated');
+          }, 5);
+        } else if (msg?.type === 'REFRESH_APP') {
+          refreshSent++;
+          setTimeout(() => ports?.[0]?.postMessage({ ok: true, needsReload: true }), 0);
+        }
+      },
+      _setState(next) { w.state = next; for (const fn of [...ls]) fn(); },
+    };
+    return w;
+  };
+
+  const oldWorker = makeWorker('activated');
+  const newWorker = makeWorker('installing');
+  const reg = {
+    active: oldWorker,
+    installing: null,
+    waiting: null,
+    async update() {
+      // Simulate real browser: reg.update() resolves while new worker is still installing, then later reaches installed
+      reg.installing = newWorker;
+      setTimeout(() => {
+        reg.installing = null;
+        reg.waiting = newWorker;
+        newWorker._setState('installed');
+      }, 10);
+    },
+    async unregister() { return true; },
+  };
+
+  const keysToPatch = ['window', 'location', 'caches', 'navigator', 'fetch'];
+  const origDescs = Object.fromEntries(keysToPatch.map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
+  try {
+    Object.defineProperty(globalThis, 'window', { value: { isSecureContext: true, caches: mockCaches }, configurable: true, writable: true });
+    Object.defineProperty(globalThis, 'location', { value: new URL(`${base}index.html`), configurable: true, writable: true });
+    Object.defineProperty(globalThis, 'caches', { value: mockCaches, configurable: true, writable: true });
+    Object.defineProperty(globalThis, 'navigator', {
+      value: {
+        onLine: true,
+        serviceWorker: {
+          controller: oldWorker,
+          async getRegistration() { return reg; },
+          async register() { return reg; },
+        },
+      },
+      configurable: true,
+      writable: true,
+    });
+    globalThis.fetch = async (req) => new Response(`csv:${typeof req === 'string' ? req : req.url}`, { status: 200 });
+
+    const res = await enableOffline(books, { force: true });
+    assert.equal(res.ok, true);
+    assert.equal(res.needsReload, true);
+    assert.equal(skipSent, 1, 'SKIP_WAITING must fire when installing worker transitions to installed');
+    assert.equal(refreshSent, 0, 'newly activated SW already precached app shell during install');
+  } finally {
+    for (const k of keysToPatch) {
+      if (origDescs[k]) Object.defineProperty(globalThis, k, origDescs[k]);
+      else delete globalThis[k];
+    }
+  }
 });

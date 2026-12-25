@@ -237,15 +237,16 @@ test('importProgress reports skipped conflicting saves and picks strictly newer 
   assert.match(formatImportSummary(skipOnly), /Kept your current progress on 1 puzzle/);
 });
 
-test('importProgress ignores non-string solved entries and strips orphaned auto-shade (af without f)', () => {
+test('importProgress ignores non-string solved entries and strips orphaned auto-marks (af/ag/asg/ams without base)', () => {
   const st = createStore(makeMemoryStorage());
   const res = importProgress(st, {
     app: 'loops',
     version: 1,
     solved: [123, null, '', { bad: true }, 'valid_hash'],
     saves: {
-      orphan_af: { e: '0101', af: '1010' },
-      paired_af: { e: '0101', f: '1200', af: '1000' },
+      orphan_af: { e: '0101', af: '1010', ag: '10', asg: '1', ams: '10' },
+      bad_len: { e: '0101', g: '12', ag: '1', sg: '12', asg: '1' },
+      paired_all: { e: '0101', f: '1200', af: '1000', g: '12', ag: '10', sg: '21', asg: '01' },
     },
   });
   assert.equal(res.solvedAdded, 1);
@@ -253,9 +254,22 @@ test('importProgress ignores non-string solved entries and strips orphaned auto-
   const orphan = JSON.parse(st.get('loops_save_orphan_af'));
   assert.equal(orphan.f, undefined);
   assert.equal(orphan.af, undefined);
-  const paired = JSON.parse(st.get('loops_save_paired_af'));
+  assert.equal(orphan.g, undefined);
+  assert.equal(orphan.ag, undefined);
+  assert.equal(orphan.asg, undefined);
+  assert.equal(orphan.ams, undefined);
+  const badLen = JSON.parse(st.get('loops_save_bad_len'));
+  assert.equal(badLen.g, '12');
+  assert.equal(badLen.ag, undefined);
+  assert.equal(badLen.sg, '12');
+  assert.equal(badLen.asg, undefined);
+  const paired = JSON.parse(st.get('loops_save_paired_all'));
   assert.equal(paired.f, '1200');
   assert.equal(paired.af, '1000');
+  assert.equal(paired.g, '12');
+  assert.equal(paired.ag, '10');
+  assert.equal(paired.sg, '21');
+  assert.equal(paired.asg, '01');
 });
 
 test('rememberFileBook stores CSVs in IndexedDB, migrates legacy localStorage books, and falls back to session cleanly', async () => {

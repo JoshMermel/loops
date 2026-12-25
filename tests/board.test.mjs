@@ -261,6 +261,32 @@ test('advanceDrag includes the starting segment when dragging from A4-A5 to A5-A
   ]);
   assert.equal(rVertFast.g.curCell, cell(0, 4));
 
+  // Diagonal single-jump fast swipe bypasses straight-neighbor hysteresis and exercises walkCells multi-step
+  const rDiagFast = runDrag([[0, 0], [2.0, 2.0]]);
+  assert.equal(rDiagFast.steps.length, 4, 'diagonal fast swipe must walk all 4 steps, not stop after 1');
+  assert.equal(rDiagFast.g.curCell, cell(2, 2));
+
+  // Edge-start diagonal fast swipe picks the nearer endpoint (sa vs sb) so it never walks backwards
+  const rEdgeNearB = runDrag([[1.5, 0], [3.0, 2.0]]);
+  assert.equal(rEdgeNearB.steps[0].e, edgeBetween(cell(0, 1), cell(0, 2)));
+  assert.equal(rEdgeNearB.steps.length, 4, 'edge (0,1)-(0,2) -> (2,3) starts from nearer end (0,2), taking 4 total steps');
+  assert.equal(rEdgeNearB.g.curCell, cell(2, 3));
+  assert.equal(rEdgeNearB.g.trail[0].a, cell(0, 1));
+  assert.equal(rEdgeNearB.g.trail[0].b, cell(0, 2));
+
+  const rEdgeNearA = runDrag([[2.5, 0], [0.0, 2.0]]);
+  assert.equal(rEdgeNearA.steps[0].e, edgeBetween(cell(0, 2), cell(0, 3)));
+  assert.equal(rEdgeNearA.steps.length, 5, 'edge (0,2)-(0,3) -> (2,0) starts from nearer end (0,2), taking 5 total steps');
+  assert.equal(rEdgeNearA.g.curCell, cell(2, 0));
+  assert.equal(rEdgeNearA.g.trail[0].a, cell(0, 3));
+  assert.equal(rEdgeNearA.g.trail[0].b, cell(0, 2));
+
+  // Fast swipe straight to a distant non-adjacent track walks to its nearer endpoint and ends on the far endpoint
+  const rFarTrack = runDrag([[0, 0], [1.5, 2.0]]);
+  assert.equal(rFarTrack.steps.length, 4, 'fast swipe (0,0) -> midpoint of (2,1)-(2,2) walks 3 steps to (2,1) plus target edge');
+  assert.equal(rFarTrack.steps[rFarTrack.steps.length - 1].e, edgeBetween(cell(2, 1), cell(2, 2)));
+  assert.equal(rFarTrack.g.curCell, cell(2, 2));
+
   // Corner drag: A4-A5 -> A5-B5 -> BOTH applied
   const r4 = runDrag([[0, 3.6], [0.4, 4.0]]);
   assert.deepEqual(r4.steps, [{ e: eA4A5, first: true }, { e: eA5B5, first: false }]);
