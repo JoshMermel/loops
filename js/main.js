@@ -42,7 +42,7 @@ import {
 import { renderBookPickerDom, renderBrowseDom } from './bookpicker.js';
 import { createOfflineUI } from './offline_ui.js';
 import { createModalManager, wirePrintModal, wireBackupButtons } from './modals.js';
-import { createCloudSync, loadFirebaseSdk } from './sync.js';
+import { createCloudSync, loadFirebaseSdk, shouldAutoLoadFirebase } from './sync.js';
 
 const $ = (id) => document.getElementById(id);
 const MAX_HISTORY_PUZZLES = 30;
@@ -1167,20 +1167,33 @@ const recomputeLoadedBookCounts = () => {
   if (state.book) progress.recordBookSolved(state.book);
 };
 
+  let authLoading = false;
   const syncAuthUi = (available = Boolean(cloudSync?.isAvailable())) => {
     const u = cloudSync?.getUser?.();
+    const online = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
+    const canSignIn = Boolean(u) || available || online;
     if (authBtn) {
-      authBtn.disabled = !available;
-      authBtn.textContent = u ? 'Sign out' : 'Sign in';
+      authBtn.disabled = authLoading || !canSignIn;
+      authBtn.textContent = authLoading ? 'Signing in…' : (u ? 'Sign out' : 'Sign in');
     }
     if (authDesc) {
       authDesc.textContent = u
         ? `Signed in as ${u.email || u.displayName || 'your account'} — solved puzzles sync across devices.`
-        : (available
+        : (canSignIn
           ? 'Sign in with Google to back up and sync solved puzzles across devices.'
           : 'Cloud sync is unavailable offline.');
     }
   };
+
+  async function ensureCloudSdk() {
+    if (cloudSync.isAvailable()) return true;
+    try {
+      const ok = await loadFirebaseSdk();
+      if (ok) return cloudSync.connectSdk();
+    } catch { /* fall through */ }
+    syncAuthUi(false);
+    return false;
+  }
 
   cloudSync = createCloudSync({
     store,
@@ -1228,9 +1241,28 @@ cloudSync._connectIfReady();
 
 if (authBtn) {
   syncAuthUi(cloudSync.isAvailable());
-  authBtn.addEventListener('click', () => {
-    if (cloudSync.getUser()) cloudSync.signOut();
-    else cloudSync.signIn();
+  window.addEventListener('online', () => syncAuthUi(cloudSync.isAvailable()));
+  window.addEventListener('offline', () => syncAuthUi(cloudSync.isAvailable()));
+  authBtn.addEventListener('click', async () => {
+    if (cloudSync.getUser()) {
+      cloudSync.signOut();
+      return;
+    }
+    if (!cloudSync.isAvailable()) {
+      authLoading = true;
+      syncAuthUi(false);
+      const ready = await ensureCloudSdk();
+      authLoading = false;
+      syncAuthUi(ready);
+      if (!ready) {
+        toast('Could not load Google sign-in right now.');
+        return;
+      }
+    }
+    const res = await cloudSync.signIn();
+    if (res === 'popup-blocked') {
+      toast('Sign-in is ready — click Sign in again to open Google sign-in.');
+    }
   });
 }
 
@@ -1508,7 +1540,7 @@ if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
 }
 
 init().then(() => {
-  loadFirebaseSdk()
-    .then((ok) => { if (ok) cloudSync.connectSdk(); else syncAuthUi(false); })
-    .catch(() => syncAuthUi(false));
+  if (shouldAutoLoadFirebase(store)) {
+    ensureCloudSdk();
+  }
 });

@@ -3,6 +3,9 @@ import {
   isOfflineSupported, getOfflineStatus, enableOffline, disableOffline, syncMissingBooks,
 } from './offline.js';
 
+// Stamped automatically by `node tools/stamp_sw.mjs` (never edit by hand).
+export const OFFLINE_SIZE_LABEL = '~11 MB download, ~46 MB stored';
+
 export function createOfflineUI({
   toggle,
   desc,
@@ -35,7 +38,7 @@ export function createOfflineUI({
     actions.hidden = !status.enabled;
     refreshBtn.disabled = busy || !isOnline();
     if (!status.enabled) {
-      desc.textContent = `Save the app and ${count} (~7.5 MB download, ~30 MB stored) to play without internet`;
+      desc.textContent = `Save the app and ${count} (${OFFLINE_SIZE_LABEL}) to play without internet`;
     } else if (status.total === 0) {
       desc.textContent = 'Ready offline';
     } else if (status.cached >= status.total) {

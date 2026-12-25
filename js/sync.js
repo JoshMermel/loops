@@ -14,27 +14,53 @@ const LAST_SYNCED_KEY = KEY_LAST_SYNCED;
 export const EPOCH_KEY = KEY_DATA_EPOCH;
 const PROGRESS_PREFIXES = [KEY_SOLVED, KEY_BOOK_SOLVED, SAVE_PREFIX, KEY_CLEARED_AT, KEY_LAST_SYNCED];
 
-const FIREBASE_SDK_URLS = [
-  'https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js',
-  'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js',
-  'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js',
+export const FIREBASE_SDK_SCRIPTS = [
+  {
+    src: 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js',
+    integrity: 'sha384-4gq9w/AGf72FXdNQ3Kn3EqWP7633NbCMjpYHt8YCZyXf23o2opcuAr4cif41tLrC',
+  },
+  {
+    src: 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js',
+    integrity: 'sha384-xtdq4MQqPj1dB5DQsuw9O7dh4kHhMP/Wp5u8O1jiaWiou13ZfJIgiccjtVK2pBhL',
+  },
+  {
+    src: 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js',
+    integrity: 'sha384-Qgqc/HETq5lqJnRDqWnV1AZGw3pgMYNUVaqLLN1W/55XuWK94epwbCQrOvdoh1Zo',
+  },
 ];
 
-/** Load the Firebase compat SDK scripts sequentially without blocking initial page render. */
+/** True only when this browser has previously signed in, so signed-out visitors never contact Google. */
+export function shouldAutoLoadFirebase(store) {
+  return Boolean(store && store.get(OWNER_KEY));
+}
+
+let sdkLoadPromise = null;
+
+/** Load the pinned Firebase compat SDK scripts sequentially with SRI checks. */
 export async function loadFirebaseSdk(doc = typeof document !== 'undefined' ? document : null) {
   if (typeof globalThis !== 'undefined' && globalThis.firebase) return true;
   if (!doc || !doc.head) return false;
-  for (const src of FIREBASE_SDK_URLS) {
-    await new Promise((resolve, reject) => {
-      const s = doc.createElement('script');
-      s.src = src;
-      s.async = false;
-      s.onload = () => resolve();
-      s.onerror = () => reject(new Error(`Failed to load ${src}`));
-      doc.head.append(s);
+  if (!sdkLoadPromise) {
+    sdkLoadPromise = (async () => {
+      for (const { src, integrity } of FIREBASE_SDK_SCRIPTS) {
+        await new Promise((resolve, reject) => {
+          const s = doc.createElement('script');
+          s.src = src;
+          s.integrity = integrity;
+          s.crossOrigin = 'anonymous';
+          s.async = false;
+          s.onload = () => resolve();
+          s.onerror = () => reject(new Error(`Failed to load ${src}`));
+          doc.head.append(s);
+        });
+      }
+      return Boolean(typeof globalThis !== 'undefined' && globalThis.firebase);
+    })().catch((err) => {
+      sdkLoadPromise = null;
+      throw err;
     });
   }
-  return Boolean(typeof globalThis !== 'undefined' && globalThis.firebase);
+  return sdkLoadPromise;
 }
 
 const FIREBASE_CONFIG = {
@@ -347,6 +373,7 @@ export function createCloudSync({
       await auth.signInWithPopup(createGoogleProvider());
       return true;
     } catch (err) {
+      if (err && err.code === 'auth/popup-blocked') return 'popup-blocked';
       console.error('Sign-in error', err);
       return false;
     }

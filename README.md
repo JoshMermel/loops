@@ -90,7 +90,7 @@ name,rows,cols,clues,solution,rules,tier,score
 - `solution`: one char per cell, row-major: a hex digit of the loop cell's exits (`U=1, R=2, D=4, L=8`, so `3`=UR, `5`=UD, `6`=RD, `9`=UL, `a`=RL, `c`=DL), or `#` for a cell not on the loop.
 - `rules`, `tier`, `score`: hardest rule needed, difficulty tier (`Beginner`, `Medium`, `Hard`, `Expert`), and integer step-cost sum from `js/rating.js`.
 
-Progress is saved in `localStorage` keyed by `loops_save_<puzzleHash>` (a stable hash of size and clues), so saves survive book renumbering and board rotation.
+Progress is saved in `localStorage` keyed by `loops_save_<puzzleHash>` (a stable hash of size and clues), so saves survive book renumbering and board rotation. Optional **Google cloud sync** (`js/sync.js`, Firebase Auth + Firestore `loops_users/{uid}` in project `multiverse-star-battle`) loads only when a player signs in or returns signed in (`loops_owner`), syncing solved puzzle hashes and versioned book counts (in-progress board marks stay local; signed-out visits make no third-party requests).
 
 ## Layout
 

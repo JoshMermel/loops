@@ -9,6 +9,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { writeFileAtomic, assertKnownFlags } from './_cli.mjs';
 
@@ -57,12 +58,88 @@ export function computeShellVersion(root = ROOT, swSrc = null) {
   return h.digest('hex').slice(0, 10);
 }
 
+/** Compute rounded offline download (gzip) and stored (raw) MB sizes across app shell, doc images, and books. */
+export function computeOfflineSizeLabel(root = ROOT, swSrc = null) {
+  const src = swSrc ?? fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  const files = new Set(parseAppShell(src).filter((p) => p !== './'));
+  const docPath = path.join(root, 'docs/how_to_solve.html');
+  if (files.has('docs/how_to_solve.html') && fs.existsSync(docPath)) {
+    const html = fs.readFileSync(docPath, 'utf8');
+    for (const img of extractDocImages(html)) {
+      if (fs.existsSync(path.join(root, img))) files.add(img);
+    }
+  }
+  const manifestPath = path.join(root, 'data', 'manifest.json');
+  if (fs.existsSync(manifestPath)) {
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    for (const b of manifest.books || []) {
+      if (b.file && fs.existsSync(path.join(root, b.file))) files.add(b.file);
+    }
+  }
+  let rawBytes = 0;
+  let gzBytes = 0;
+  for (const rel of files) {
+    const full = path.join(root, rel);
+    if (!fs.existsSync(full)) continue;
+    const buf = fs.readFileSync(full);
+    rawBytes += buf.length;
+    gzBytes += zlib.gzipSync(buf, { level: 6 }).length;
+  }
+  const fmtMb = (bytes) => {
+    const mb = bytes / 1_000_000;
+    return mb < 10 ? (Math.round(mb * 2) / 2).toString() : String(Math.round(mb));
+  };
+  return `~${fmtMb(gzBytes)} MB download, ~${fmtMb(rawBytes)} MB stored`;
+}
+
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   assertKnownFlags(['check']);
   const checkOnly = process.argv.includes('--check');
   const swPath = path.join(ROOT, 'sw.js');
   const swSrc = fs.readFileSync(swPath, 'utf8');
+
+  // 1. Keep offline size estimates in js/offline_ui.js and index.html in sync with actual corpus/shell sizes.
+  const expectedSizeLabel = computeOfflineSizeLabel(ROOT, swSrc);
+  const sizeTargets = [
+    {
+      rel: 'js/offline_ui.js',
+      re: /export const OFFLINE_SIZE_LABEL = '([^']+)';/,
+      replace: (src) => src.replace(/export const OFFLINE_SIZE_LABEL = '[^']+';/, `export const OFFLINE_SIZE_LABEL = '${expectedSizeLabel}';`),
+    },
+    {
+      rel: 'index.html',
+      re: /id="offline-desc">Save the app and all puzzle books \(([^)]+)\)/,
+      replace: (src) => src.replace(
+        /(id="offline-desc">Save the app and all puzzle books \()[^)]+(\))/,
+        `$1${expectedSizeLabel}$2`,
+      ),
+    },
+  ];
+  const staleSizes = [];
+  for (const t of sizeTargets) {
+    const full = path.join(ROOT, t.rel);
+    const cur = fs.readFileSync(full, 'utf8');
+    const m = cur.match(t.re);
+    if (!m) {
+      console.error(`Missing offline size label in ${t.rel}`);
+      process.exit(1);
+    }
+    if (m[1] !== expectedSizeLabel) {
+      if (checkOnly) {
+        staleSizes.push(`${t.rel}: got "${m[1]}", expected "${expectedSizeLabel}"`);
+      } else {
+        writeFileAtomic(full, t.replace(cur));
+        console.log(`Updated ${t.rel} offline size label: ${m[1]} -> ${expectedSizeLabel}`);
+      }
+    }
+  }
+  if (staleSizes.length) {
+    console.error(`Offline size label is stale (${staleSizes.join('; ')}). Run: node tools/stamp_sw.mjs`);
+    process.exit(1);
+  }
+
+  // 2. Compute SHELL_VERSION after any size-label edits to js/offline_ui.js or index.html.
   const nextVer = computeShellVersion(ROOT, swSrc);
   const m = swSrc.match(/const SHELL_VERSION = '([a-f0-9]+)';/);
   if (!m) {
@@ -70,7 +147,7 @@ if (isMain) {
     process.exit(1);
   }
   if (m[1] === nextVer) {
-    console.log(`sw.js SHELL_VERSION is up to date (${nextVer})`);
+    console.log(`sw.js SHELL_VERSION is up to date (${nextVer}; ${expectedSizeLabel})`);
     process.exit(0);
   }
   if (checkOnly) {

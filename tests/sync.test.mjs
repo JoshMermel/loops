@@ -4,7 +4,8 @@ import { createStore } from '../js/storage.js';
 import { compile, encodeSolution, isSolved, puzzleHash, solve } from '../js/logic.js';
 import { createProgressTracker, marksFromSolution } from '../js/session.js';
 import {
-  createCloudSync, hasProgress, OWNER_KEY, CLEARED_KEY, EPOCH_KEY, SYNC_COLLECTION,
+  createCloudSync, hasProgress, shouldAutoLoadFirebase, loadFirebaseSdk, FIREBASE_SDK_SCRIPTS,
+  OWNER_KEY, CLEARED_KEY, EPOCH_KEY, SYNC_COLLECTION,
 } from '../js/sync.js';
 
 function memoryBackend(initial = {}) {
@@ -311,4 +312,41 @@ test('cloudSync sanitizes invalid or stale-version cloud bookCounts and pushes b
   assert.equal(localCounts.badFloat, undefined);
   assert.deepEqual(docs.get('u1').bookCounts['intro-masyu'], { n: 2, v: 'v2' }, 'newer local bookCounts must push back even when solved list matches');
   assert.deepEqual(docs.get('u1').bookCounts['slither-7x7-hard'], { n: 2, v: 'v_new' }, 'rebuilt book version must replace stale cloud count');
+});
+
+test('Firebase SDK stays unloaded for signed-out players and attaches SRI hashes when loaded', async () => {
+  const freshStore = createStore(memoryBackend());
+  assert.equal(shouldAutoLoadFirebase(freshStore), false);
+
+  const returningStore = createStore(memoryBackend({ [OWNER_KEY]: 'u1' }));
+  assert.equal(shouldAutoLoadFirebase(returningStore), true);
+
+  const appended = [];
+  const fakeDoc = {
+    createElement: (tag) => ({ tag, src: '', integrity: '', crossOrigin: '', async: true, onload: null, onerror: null }),
+    head: {
+      append(s) {
+        appended.push(s);
+        queueMicrotask(() => {
+          if (appended.length === FIREBASE_SDK_SCRIPTS.length) globalThis.firebase = { apps: [] };
+          s.onload?.();
+        });
+      },
+    },
+  };
+  const prevFb = globalThis.firebase;
+  delete globalThis.firebase;
+  try {
+    const ok = await loadFirebaseSdk(fakeDoc);
+    assert.equal(ok, true);
+    assert.equal(appended.length, FIREBASE_SDK_SCRIPTS.length);
+    for (let i = 0; i < appended.length; i++) {
+      assert.equal(appended[i].src, FIREBASE_SDK_SCRIPTS[i].src);
+      assert.match(appended[i].integrity, /^sha384-[A-Za-z0-9+/=]+$/);
+      assert.equal(appended[i].crossOrigin, 'anonymous');
+    }
+  } finally {
+    if (prevFb === undefined) delete globalThis.firebase;
+    else globalThis.firebase = prevFb;
+  }
 });

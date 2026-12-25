@@ -66,6 +66,7 @@ Registering a descriptor in [`js/variants/index.js`](../js/variants/index.js) wi
 2. **Canonical vs screen orientation:** [`js/rotate.js`](../js/rotate.js) rotates tall boards 90° CW on landscape screens (`chooseLayout`, `rotatePuzzleCW`). [`js/session.js`](../js/session.js) always persists marks in **canonical (unrotated) orientation** keyed by `puzzleHash`, rotating them on load/save.
 3. **Input → Auto-marks → Render:** `Board` delegates hit-testing to [`js/board_geom.js`](../js/board_geom.js) and pointer drags to [`js/drag.js`](../js/drag.js), emitting callbacks to `main.js`. `main.js` mutates `state.marks`, runs `reconcileAuto()` ([`js/marks.js`](../js/marks.js)), schedules the red-error grace timer ([`js/grace.js`](../js/grace.js)), saves via `session.js`, and calls `analyseBoard()` (`clues.js` + `earlyLoopEdges` + `trappedFullCells`) → `board.render()`.
 4. **Offline cache:** [`sw.js`](../sw.js) is opt-in (toggled in Settings via `offline_ui.js`), using an atomic content-hashed `APP_CACHE` (`tools/stamp_sw.mjs`) for app shell assets and stale-while-revalidate `BOOK_CACHE` for `data/*.csv`.
+5. **Optional cloud sync:** [`js/sync.js`](../js/sync.js) uses Firebase Auth (Google) + Firestore (`loops_users/{uid}`, project `multiverse-star-battle`) pinned to SDK `10.8.0` with SRI hashes. The SDK is lazy-loaded only on Sign-in click or when `loops_owner` shows a returning signed-in browser (zero third-party requests for signed-out visitors). Only solved puzzle hashes, version-tagged book counts, and `clearedAt` sync — in-progress marks stay local.
 
 ---
 
