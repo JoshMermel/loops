@@ -40,15 +40,18 @@ CSV / raw puzzle
 ```
 
 - **No undo stack in the solver:** `solve()` in [`js/logic.js`](../js/logic.js) branches via `cloneState(st)`. Inside `propagate()`, deductions mutate typed arrays directly via `setCell` / `setEdge` / `setGray`. In [`js/rating.js`](../js/rating.js), human rules return `{ sets: [['e'|'c'|'g', idx, val], ...], info }`, applied via `applySets()` in [`js/topology.js`](../js/topology.js).
-- **Rule ordering:** `closure()` drains `free: true` bookkeeping rules first, then `HUMAN_ORDER` scans non-free, non-virtual rules by `weight` ascending (tie-breaking by `RULES` index, which follows `VARIANTS_CANONICAL`). Above `IMAGINE_AFTER = 20`, `imagine.js` competes dynamically as `imagineLocal` (22–28), `imagineTrace` (36–75), or `imagineChain` (≥80).
+- **Rule ordering:** `closure()` drains `free: true` bookkeeping rules first, then `HUMAN_ORDER` scans non-free, non-virtual rules by `weight` ascending (tie-breaking by `RULES` index, which follows `VARIANTS_CANONICAL`). Above `IMAGINE_AFTER = 58`, `imagine.js` competes dynamically as `imagineLocal` (60–63, Hard), `imagineTrace` (70–79, Hard), or `imagineChain` (≥80, Expert).
+- **Intentional ladder design notes:**
+  - **Pair lookahead rules (`slitherPair`, `blockPair`, `geradePair`, `midPair`, `shingokiPair`, `balancePair`) intentionally sit at Hard `w=42` after `faceSlither` (`w=30`):** even though they span only two clues visually, spotting pair lookahead feels harder to players than direct shading (decided in `5485e51`).
+  - **`noDoc` defensive rules:** A few `RULES` entries carry an explicit `noDoc` reason (e.g. `slitherBlackCorner`, `blackBlockedTarget`, `crossingParity`) because cheaper rules currently resolve all shipped corpus positions before they fire; they are kept as sound fallbacks for custom/edge positions (and rare hybrid rules like `slither3Gerade2` fire only on specific hybrid books, so always check the full corpus rather than a small sample).
 
 ---
 
 ## 3. Variant Registry & Where Variants Wire In
 
 [`js/variants/index.js`](../js/variants/index.js) exports two frozen arrays:
-- **`VARIANTS`** (priority order: `corral`, `castlewall`, `midloop`, `slitherlink`, `inout`, `myopia`, `geradeweg`, `shingoki`, `balance`, `regionvisits`, `detour`): used for solving-guide links and hint clue-label precedence.
-- **`VARIANTS_CANONICAL`** (canonical order: `slitherlink`, `midloop`, `castlewall`, `corral`, `inout`, `myopia`, `geradeweg`, `shingoki`, `balance`, `regionvisits`, `detour`): used for CSV serialization, `symmetryKey`, `RULES` registration tie-breaks, and `tools/audit_books.mjs`.
+- **`VARIANTS`** (priority order: `corral`, `castlewall`, `midloop`, `slitherlink`, `inout`, `myopia`, `geradeweg`, `shingoki`, `balance`, `regionvisits`, `detour`, `mejilink`, `blockslither`): used for solving-guide links and hint clue-label precedence.
+- **`VARIANTS_CANONICAL`** (canonical order: `slitherlink`, `midloop`, `castlewall`, `corral`, `inout`, `myopia`, `geradeweg`, `shingoki`, `balance`, `regionvisits`, `detour`, `mejilink`, `blockslither`): used for CSV serialization, `symmetryKey`, `RULES` registration tie-breaks, and `tools/audit_books.mjs`.
 
 ### Variant Wiring Checklist
 Registering a descriptor in [`js/variants/index.js`](../js/variants/index.js) wires CSV I/O, symmetry, rotation, `RULES` inclusion, hints, board/print/doc rendering, Help modal, and auditing. Adding a new variant still requires wiring these explicit locations (enforced by `tests/variants.test.mjs`):
@@ -80,7 +83,10 @@ Registering a descriptor in [`js/variants/index.js`](../js/variants/index.js) wi
   4. [`tools/audit_books.mjs`](../tools/audit_books.mjs): Independent solver + uniqueness + `--rate` verification.
   5. [`tools/stamp_sw.mjs`](../tools/stamp_sw.mjs): Updates `SHELL_VERSION` in `sw.js` after any browser asset edit (`--check` in CI and tests).
 - **Pool persistence warning:** `tools/library/` is gitignored local state and generators are deadline-based (`Date.now() < deadline`), so the same `--seed` does not reproduce an identical pool. Back up `tools/library/` outside the repo periodically (e.g. `tar -czf ~/loops-pools-backup.tar.gz tools/library`).
-- **Maintenance & docs:** `tools/generate.mjs` (single-book CLI), `tools/overnight.mjs` (timed chunks), `tools/build_book.mjs` (single book), `tools/rescore.mjs` (refresh CSV scores after `rating.js` edits, `--verify` for single-pass audit), `tools/rate_puzzles.mjs` (inspect rule steps), and the doc pipeline (`tools/how_to_examples.mjs` → `tools/render_how_to_images.mjs` → `tools/build_how_to_solve.mjs`; `tools/capture_how_to_images.py` is an optional Playwright screenshot alternative).
+- **Generator & book-building specifics:**
+  - **Hybrid & 2-flavor mix stratification:** For 2-flavor clue genres (e.g. white/black circles) and pairwise hybrids between top-level genres, wire `mixRatioOf` (`tools/build_book.mjs`) + `mixPalette` (`PAL_*`) + `stratifyMix: true` before filling 500-puzzle pools. For hybrids with asymmetric clue strength, use live ratio-tracking interleaved pruning (and Bresenham-interleaved Pass 2, as in `js/gen/vertex_hybrids.js`), give pools ~40% slack (`[70, 280, 280, 70]`), and verify final `lo / mid / hi` bucket counts.
+  - **Castle Wall placement rules:** `tools/audit_books.mjs` forbids exterior White/Gray tiles, unnumbered exterior Black tiles, and zero-length arrow rays. Pure unnumbered Castle Wall (zero arrows) was probed and does not scale past 8×8 Beginner.
+- **Maintenance & docs:** `tools/generate.mjs` (single-book CLI), `tools/overnight.mjs` (timed chunks), `tools/build_book.mjs` (single book, with missing/short/shrink guards unless `--allow-short`), `tools/rescore.mjs` (refresh CSV scores after `rating.js` edits; `--verify` proves exact `solve()` uniqueness, cross-book duplicates, and manifest counts before writing), `tools/rate_puzzles.mjs` (inspect rule steps), `tools/blindspots.mjs` (local window blind-spot analyzer for `imagineChain`/`tryEdge`), and the doc pipeline (`tools/how_to_examples.mjs` → `tools/render_how_to_images.mjs` → `tools/build_how_to_solve.mjs`; `tools/capture_how_to_images.py` is an optional Playwright screenshot alternative).
 - **Rendering PNG artwork from SVG** (`og-image.png`, `apple-touch-icon.png`): use headless Chrome rather than ImageMagick (whose MSVG renderer drops strokes):
   ```bash
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --disable-gpu --screenshot=og-image.png --window-size=1200,630 "file://$(pwd)/og-image.svg"
