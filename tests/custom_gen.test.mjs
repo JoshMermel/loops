@@ -10,6 +10,7 @@ import {
   validateRecipe,
   activeElementsOf,
   describeRecipe,
+  recipeMatchesPuzzle,
   generateCustomPuzzle,
 } from '../js/gen/custom.js';
 import { runGenTask } from '../js/genworker.js';
@@ -207,4 +208,26 @@ test('hasSecondSolution local-detour fast path proves non-uniqueness without sea
   assert.ok(sol, 'expected at least one solution on 16x16');
   // Even with maxNodes=1 (which would fail backtracking), knownSolE finds a 1-face detour immediately
   assert.equal(hasSecondSolution(P, makeRng(1), 1, sol.e), true);
+});
+
+test('generateCustomPuzzle preserves requested sub-options in mixed recipes and generates 10x10 Castle Wall All White quickly', () => {
+  const mixedRecipes = [
+    { rows: 8, cols: 8, masyu: 'none', corral: 'inout', midloop: true, targetTier: 'Any', budgetMs: 4000 },
+    { rows: 8, cols: 8, masyu: 'wb', midloop: true, targetTier: 'Any', budgetMs: 4000 },
+    { rows: 8, cols: 8, masyu: 'gray', slither: true, targetTier: 'Any', budgetMs: 4000 },
+    { rows: 7, cols: 7, masyu: 'none', slither: true, givens: 'both', targetTier: 'Any', budgetMs: 4000 },
+  ];
+  for (let i = 0; i < mixedRecipes.length; i++) {
+    const nr = normalizeRecipe(mixedRecipes[i]);
+    const res = generateCustomPuzzle(nr, { seed: 910 + i * 17 });
+    assert.ok(res.puzzle, `mixed recipe #${i} should generate a puzzle`);
+    assert.equal(res.exact, true, `mixed recipe #${i} should satisfy all sub-options as exact`);
+    assert.equal(recipeMatchesPuzzle(nr, res.puzzle), true, `mixed recipe #${i} must keep every requested sub-option`);
+  }
+
+  // Castle Wall All White 10x10 should now succeed well within a 5s budget
+  const cw = generateCustomPuzzle({ rows: 10, cols: 10, masyu: 'none', castle: 'white', targetTier: 'Any', budgetMs: 5000 }, { seed: 301 });
+  assert.ok(cw.puzzle, '10x10 Castle Wall All White should generate within 5s');
+  assert.equal(cw.exact, true);
+  assert.ok(cw.puzzle.castle.length > 0 && cw.puzzle.castle.every((c) => c.wall === 'W'));
 });

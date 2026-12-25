@@ -396,8 +396,9 @@ export function generateCastlePuzzle({
       empty = compile({ name: 'ecw', rows, cols, clues: [], voids: tilePts });
     } else if (isAllWhite || isAllBlack) {
       // Sample the loop first so we pick ONLY off-loop vertices with the desired Inside ('W') or Outside ('B') parity!
+      // All-White needs a higher interior fill so the loop hugs the outer border (no black outside tiles exist to pin dents).
       const res = randomLoop(rows, cols, rand, {
-        targetFill: isAllWhite ? (0.52 + 0.16 * rand()) : (0.38 + 0.14 * rand()),
+        targetFill: isAllWhite ? (0.68 + 0.18 * rand()) : (0.38 + 0.14 * rand()),
         steps: Math.max(200, fr * fc * 28),
       });
       if (res.loopCells < Math.max(12, Math.floor(N * (isAllBlack ? 0.40 : 0.46))) || res.emptyBorders > (N <= 36 ? 1 : 0)) continue;
@@ -430,11 +431,12 @@ export function generateCastlePuzzle({
         }
       }
       shuffle(cand, rand);
-      const targetK = Math.max(6, Math.min(Math.floor(N * 0.32), Math.round(N * (0.22 + 0.08 * rand()))));
+      const targetK = Math.max(6, Math.min(Math.floor(N * (isAllWhite ? 0.36 : 0.32)), Math.round(N * (0.24 + 0.08 * rand()))));
       const maxBorder = isAllWhite ? 0 : Math.max(2, Math.floor(targetK * 0.50));
       let nBorder = 0;
       const grid = new Uint8Array(N);
       tilePts = [];
+      const maxOrth = isAllWhite && N >= 64 ? 2 : 1;
       for (const [r, c] of cand) {
         if (tilePts.length >= targetK) break;
         const onB = isBorderCell(r, c);
@@ -444,7 +446,7 @@ export function generateCastlePuzzle({
           const nr = r + cDR[d], nc = c + cDC[d];
           if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && grid[nr * cols + nc]) orth++;
         }
-        if (orth > 1) continue;
+        if (orth > maxOrth) continue;
         grid[r * cols + c] = 1;
         if (onB) nBorder++;
         tilePts.push({ r, c });

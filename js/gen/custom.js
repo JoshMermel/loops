@@ -619,7 +619,7 @@ function extractComposableUnits(recipe, empty, edges, symLayout, castleInit, ran
     }
   };
 
-  const groupByFaceOrbit = (family, items) => {
+  const groupByFaceOrbit = (family, items, subKeyOf = null) => {
     const byKey = new Map(items.map((it) => [fKey(it.data.r, it.data.c), it]));
     const visited = new Set();
     for (const [k, it] of byKey) {
@@ -628,7 +628,7 @@ function extractComposableUnits(recipe, empty, edges, symLayout, castleInit, ran
       if (!orb.every((ok) => byKey.has(ok) && !visited.has(ok))) continue;
       const members = orb.map((ok) => byKey.get(ok));
       for (const ok of orb) visited.add(ok);
-      units.push({ family, subKey: family, items: members });
+      units.push({ family, subKey: subKeyOf ? subKeyOf(members[0]) : family, items: members });
     }
   };
 
@@ -644,7 +644,7 @@ function extractComposableUnits(recipe, empty, edges, symLayout, castleInit, ran
       return cw;
     });
     for (const cw of filtered) usedVertex.add(vKey(cw.r, cw.c));
-    groupByVertexOrbit('castle', filtered.map((data) => ({ kind: 'castle', data })));
+    groupByVertexOrbit('castle', filtered.map((data) => ({ kind: 'castle', data })), (it) => `castle:${it.data.wall}`);
   }
 
   // 2. Vertex clues (Masyu circles, Geradeweg squares, Shingoki diamonds, Balance Loop hexagons — all combinable!)
@@ -820,8 +820,12 @@ function extractComposableUnits(recipe, empty, edges, symLayout, castleInit, ran
         famItems.get(chosen).push(poolsByFam.get(chosen).get(k));
       }
     }
+    const fSubKeyOf = {
+      corral: (it) => `corral:${it.data.side || 'I'}`,
+      uchisoto: (it) => `uchisoto:${it.data.side}`,
+    };
     for (const fam of faceFamilies) {
-      groupByFaceOrbit(fam, famItems.get(fam));
+      groupByFaceOrbit(fam, famItems.get(fam), fSubKeyOf[fam] || null);
     }
   }
 
@@ -844,7 +848,7 @@ function extractComposableUnits(recipe, empty, edges, symLayout, castleInit, ran
         return { kind: 'given', data: { r: (i / cols) | 0, c: i % cols, dir: (eIdx & 1) ? 'V' : 'H', v: isOn ? 1 : 0 } };
       };
       const members = partner === x ? [toGiven(x)] : [toGiven(x), toGiven(partner)];
-      units.push({ family: 'givens', subKey: 'givens', items: members });
+      units.push({ family: 'givens', subKey: `givens:${isOn ? 1 : 0}`, items: members });
     }
   }
 
@@ -876,6 +880,70 @@ function extractComposableUnits(recipe, empty, edges, symLayout, castleInit, ran
   }
 
   return { units, regions, regionVisits, detour };
+}
+
+/** Sub-keys that must have at least one surviving unit in the finished puzzle for this recipe. */
+export function requiredSubKeysOf(recipe) {
+  const req = [];
+  if (recipe.masyu === 'wb') req.push('masyu:W', 'masyu:B');
+  else if (recipe.masyu === 'gray') req.push('masyu:G');
+  if (recipe.shingoki === 'wb') req.push('shingoki:W', 'shingoki:B');
+  if (recipe.balance === 'wb' || recipe.balance === 'unnumbered') req.push('balance:W', 'balance:B');
+  if (recipe.corral === 'inout') req.push('corral:I', 'corral:O');
+  if (recipe.castle === 'mixed') req.push('castle:W', 'castle:B');
+  if (recipe.givens === 'both') req.push('givens:1', 'givens:0');
+  return req;
+}
+
+/** Verify that a compiled puzzle satisfies every active element and requested sub-option in `recipe`. */
+export function recipeMatchesPuzzle(recipe, P) {
+  if (!P) return false;
+  if (recipe.masyu !== 'none') {
+    const cls = P.clues || [];
+    if (!cls.length) return false;
+    if (recipe.masyu === 'wb' && (!cls.some((c) => c.t === 'W') || !cls.some((c) => c.t === 'B'))) return false;
+    if (recipe.masyu === 'gray' && (!cls.some((c) => c.t === 'G') || !cls.some((c) => c.t !== 'G'))) return false;
+    if (recipe.masyu === 'allgray' && !cls.every((c) => c.t === 'G')) return false;
+    if (recipe.masyu === 'white' && !cls.every((c) => c.t === 'W')) return false;
+    if (recipe.masyu === 'black' && !cls.every((c) => c.t === 'B')) return false;
+  }
+  if (recipe.geradeweg && !(P.geradeweg && P.geradeweg.length)) return false;
+  if (recipe.shingoki !== 'none') {
+    const sh = P.shingoki || [];
+    if (!sh.length) return false;
+    if (recipe.shingoki === 'wb' && (!sh.some((c) => c.t === 'W') || !sh.some((c) => c.t === 'B'))) return false;
+    if (recipe.shingoki === 'white' && !sh.every((c) => c.t === 'W')) return false;
+    if (recipe.shingoki === 'black' && !sh.every((c) => c.t === 'B')) return false;
+  }
+  if (recipe.balance !== 'none') {
+    const bl = P.balance || [];
+    if (!bl.length) return false;
+    if ((recipe.balance === 'wb' || recipe.balance === 'unnumbered')
+      && (!bl.some((c) => c.t === 'W') || !bl.some((c) => c.t === 'B'))) return false;
+    if (recipe.balance === 'white' && !bl.every((c) => c.t === 'W')) return false;
+    if (recipe.balance === 'black' && !bl.every((c) => c.t === 'B')) return false;
+  }
+  if (recipe.midloop && !(P.midloop && P.midloop.length)) return false;
+  if (recipe.slither && !(P.slither && P.slither.length)) return false;
+  if (recipe.corral !== 'none') {
+    const kr = P.corral || [];
+    if (!kr.length) return false;
+    if (recipe.corral === 'inout'
+      && (!kr.some((c) => !c.side || c.side === 'I') || !kr.some((c) => c.side === 'O'))) return false;
+  }
+  if (recipe.castle !== 'none') {
+    const cw = P.castle || [];
+    if (!cw.length) return false;
+    if (recipe.castle === 'mixed' && (!cw.some((c) => c.wall === 'W') || !cw.some((c) => c.wall === 'B'))) return false;
+  }
+  if (recipe.uchisoto && !(P.inout && P.inout.length)) return false;
+  if (recipe.myopia !== 'none' && !(P.myopia && P.myopia.length)) return false;
+  if (recipe.givens !== 'none') {
+    const gv = P.givens || [];
+    if (!gv.length) return false;
+    if (recipe.givens === 'both' && (!gv.some((g) => g.v === 1) || !gv.some((g) => g.v === 0))) return false;
+  }
+  return true;
 }
 
 /**
@@ -944,7 +1012,10 @@ export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed =
         name: `${namePrefix}-${baseSeed % 10000}`,
       });
       if (puz) {
-        return { puzzle: puz, exact: true, fallbackReason: null, attempts, elapsedMs: Date.now() - tStart, error: null };
+        if (recipeMatchesPuzzle(recipe, puz)) {
+          return { puzzle: puz, exact: true, fallbackReason: null, attempts, elapsedMs: Date.now() - tStart, error: null };
+        }
+        considerFallback(puz, 1);
       }
       if (onProgress) {
         onProgress({ attempt: attempts, bestTier: bestFallback ? bestFallback.tier : null, elapsedMs: Date.now() - tStart });
@@ -964,10 +1035,10 @@ export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed =
           name: `${namePrefix}-${baseSeed % 10000}`,
         });
         if (fb) {
-          if (fb.tier === wantTier) {
+          if (fb.tier === wantTier && recipeMatchesPuzzle(recipe, fb)) {
             return { puzzle: fb, exact: true, fallbackReason: null, attempts, elapsedMs: Date.now() - tStart, error: null };
           }
-          considerFallback(fb, 2);
+          considerFallback(fb, recipeMatchesPuzzle(recipe, fb) ? 2 : 1);
         }
       }
     }
@@ -998,11 +1069,24 @@ export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed =
   for (const el of active) {
     if (el === 'entry-exit' || el === 'double-back') continue;
     const w = Math.max(0.2, Number(recipe.weights[el] ?? 3));
-    if ((el === 'masyu' && recipe.masyu === 'wb')
+    if (el === 'masyu' && recipe.masyu === 'gray') {
+      rawWeights['masyu:G'] = w * 0.35;
+      rawWeights['masyu:B'] = w * 0.65 * recipe.circleMix;
+      rawWeights['masyu:W'] = w * 0.65 * (1 - recipe.circleMix);
+    } else if ((el === 'masyu' && recipe.masyu === 'wb')
       || (el === 'shingoki' && recipe.shingoki === 'wb')
-      || (el === 'balance' && recipe.balance === 'wb')) {
+      || (el === 'balance' && (recipe.balance === 'wb' || recipe.balance === 'unnumbered'))) {
       rawWeights[`${el}:B`] = w * recipe.circleMix;
       rawWeights[`${el}:W`] = w * (1 - recipe.circleMix);
+    } else if (el === 'corral' && recipe.corral === 'inout') {
+      rawWeights['corral:I'] = w * 0.5;
+      rawWeights['corral:O'] = w * 0.5;
+    } else if (el === 'castle' && recipe.castle === 'mixed') {
+      rawWeights['castle:W'] = w * 0.5;
+      rawWeights['castle:B'] = w * 0.5;
+    } else if (el === 'givens' && recipe.givens === 'both') {
+      rawWeights['givens:1'] = w * 0.5;
+      rawWeights['givens:0'] = w * 0.5;
     } else {
       rawWeights[el] = w;
     }
@@ -1010,6 +1094,7 @@ export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed =
   }
   const targetWeights = {};
   for (const k in rawWeights) targetWeights[k] = rawWeights[k] / (totalW || 1);
+  const requiredSubs = new Set(requiredSubKeysOf(recipe));
 
   while (Date.now() < deadline) {
     attempts++;
@@ -1052,29 +1137,48 @@ export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed =
     const activeFlags = new Uint8Array(ordered.length);
     activeFlags.fill(1);
     const famCounts = Object.create(null);
+    const subCounts = Object.create(null);
     for (let i = 0; i < ordered.length; i++) {
       const f = ordered[i].family;
+      const sk = ordered[i].subKey;
       famCounts[f] = (famCounts[f] || 0) + 1;
+      subCounts[sk] = (subCounts[sk] || 0) + 1;
     }
+    // Skip attempts whose full clue pool already lacks a required sub-option (e.g., no outside Corral clues)
+    let hasAllRequiredSubs = true;
+    for (const rk of requiredSubs) {
+      if (!(subCounts[rk] > 0)) { hasAllRequiredSubs = false; break; }
+    }
+    if (hasAllRequiredSubs && recipe.masyu === 'gray' && !((subCounts['masyu:W'] || 0) + (subCounts['masyu:B'] || 0) > 0)) {
+      hasAllRequiredSubs = false;
+    }
+    if (!hasAllRequiredSubs) continue;
     const compileCurrent = () => {
       const sub = [];
       for (let i = 0; i < ordered.length; i++) if (activeFlags[i]) sub.push(ordered[i]);
       return compile(makeRaw(sub));
     };
-    // Keep at least 1 unit of every active clue family so multi-element combos don't drop a family
+    // Keep at least 1 unit of every active clue family AND every required sub-option while pruning
     const canAct = (idx) => {
       if (!activeFlags[idx]) return false;
       const f = ordered[idx].family;
       if (famCounts[f] <= 1) return false;
+      const sk = ordered[idx].subKey;
+      if (requiredSubs.has(sk) && subCounts[sk] <= 1) return false;
+      if (recipe.masyu === 'gray' && (sk === 'masyu:W' || sk === 'masyu:B')
+        && (subCounts['masyu:W'] || 0) + (subCounts['masyu:B'] || 0) <= 1) return false;
       return true;
     };
     const applyAct = (idx) => {
       activeFlags[idx] = 0;
       const f = ordered[idx].family;
+      const sk = ordered[idx].subKey;
       famCounts[f]--;
+      subCounts[sk]--;
       return () => {
         activeFlags[idx] = 1;
         famCounts[f]++;
+        subCounts[sk]++;
       };
     };
     const activeIdxs = () => {
@@ -1127,10 +1231,10 @@ export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed =
     if (P.hasCastle && hasInvalidCastleTile(P)) continue;
     if (!isSolved(P, sampled.edges)) continue;
 
-    // Verify all selected elements are actually present in final puzzle
+    // Verify all selected elements and requested sub-options survived pruning
     const present = new Set(finalUnits.map((u) => u.family));
     if (regions) present.add(recipe.regions);
-    const allPresent = active.every((el) => present.has(el));
+    const allPresent = active.every((el) => present.has(el)) && recipeMatchesPuzzle(recipe, P);
     if (!allPresent) continue;
 
     const sol = verifyUniqueSolution(P, 200000, provedSol);
