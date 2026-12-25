@@ -1585,3 +1585,132 @@ test('Gray circle rules (grayDiag, graySameDiag, grayNoEarlyClose, neighbor gray
   const expNb = explainStep(Pnb, { rule: 'grayWhiteNoTurn', sets: hNb[0].sets, info: hNb[0].info });
   assert.ok(expNb.text.includes('white circle') && expNb.text.includes('black circle'), expNb.text);
 });
+
+test('multi-solution soundness fuzz: every non-uniqueness rule agrees with ALL solutions on 2..60-solution boards', () => {
+  const rng = mulberry32(20261225);
+  const sampleBooks = [
+    'intro-masyu', 'masyu-gray', 'masyu-8x8-hard',
+    'intro-slither', 'slither-7x7-hard',
+    'intro-midloop', 'midloop-7x7-hard',
+    'intro-castle', 'castle-7x7-hard',
+    'intro-corral', 'corral-7x7-hard',
+    'geradeweg-intro', 'geradeweg-8x8-hard',
+    'shingoki-intro', 'shingoki-gray-8x8', 'shingoki-8x8-hard',
+    'balance-intro', 'balance-8x8-hard',
+    'intro-myopia', 'uchisoto-intro',
+    'entryexit-intro', 'detour-intro', 'mejilink-intro', 'blockslither-intro',
+    'hybrid-corral-slither', 'hybrid-slither-masyu',
+  ];
+
+  const clueArrayFields = [
+    'clues', 'slither', 'midloop', 'castle', 'corral', 'geradeweg',
+    'shingoki', 'balance', 'myopia', 'inout', 'detour', 'givens',
+  ];
+
+  const dropRandomClues = (raw, k) => {
+    const copy = { ...raw };
+    const pools = [];
+    for (const f of clueArrayFields) {
+      if (Array.isArray(raw[f]) && raw[f].length > 1) {
+        copy[f] = raw[f].slice();
+        for (let i = 0; i < copy[f].length; i++) pools.push([f, i]);
+      }
+    }
+    if (pools.length <= k) return null;
+    const dropByField = new Map();
+    for (let t = 0; t < k && pools.length; t++) {
+      const idx = (rng() * pools.length) | 0;
+      const [f, pos] = pools.splice(idx, 1)[0];
+      if (!dropByField.has(f)) dropByField.set(f, new Set());
+      dropByField.get(f).add(pos);
+    }
+    for (const [f, dropSet] of dropByField) {
+      copy[f] = copy[f].filter((_, idx) => !dropSet.has(idx));
+    }
+    delete copy.solution;
+    delete copy.rules;
+    delete copy.tier;
+    delete copy.score;
+    return copy;
+  };
+
+  const grayKindAt = (P, e, cell) => {
+    const b = cell * 4;
+    const u = P.ed[b] >= 0 && e[P.ed[b]] === E_ON;
+    const d = P.ed[b + 2] >= 0 && e[P.ed[b + 2]] === E_ON;
+    const l = P.ed[b + 3] >= 0 && e[P.ed[b + 3]] === E_ON;
+    const r = P.ed[b + 1] >= 0 && e[P.ed[b + 1]] === E_ON;
+    return (u && d) || (l && r) ? WHITE : BLACK;
+  };
+
+  let boardsChecked = 0;
+  let deductionsChecked = 0;
+  const rulesExercised = new Set();
+
+  for (const bookId of sampleBooks) {
+    const rows = parseCsv(fs.readFileSync(path.join(root, 'data', `${bookId}.csv`), 'utf8'));
+    let gotForBook = 0;
+    for (let attempt = 0; attempt < 25 && gotForBook < 3; attempt++) {
+      const base = rows[(rng() * rows.length) | 0];
+      if (!base || base.rows * base.cols > 100) continue;
+      const dropped = dropRandomClues(base, 1 + ((rng() * 3) | 0));
+      if (!dropped) continue;
+      let P;
+      try { P = compile(dropped); } catch { continue; }
+      const ex = solve(P, { limit: 61, maxNodes: 60000 });
+      if (ex.exceeded || ex.count < 2 || ex.count > 60) continue;
+
+      gotForBook++;
+      boardsChecked++;
+      const sols = ex.solutions;
+      const solFaces = sols.map((s) => facesFromSolvedLoop(P, s.e));
+
+      const r = rate(P, { without: ['symmetry'] });
+      for (const step of r.steps) {
+        if (!step.sets || !step.sets.length) continue;
+        rulesExercised.add(step.rule);
+        for (const [kind, idx, val] of step.sets) {
+          deductionsChecked++;
+          if (kind === 'e') {
+            for (let si = 0; si < sols.length; si++) {
+              assert.equal(
+                val,
+                sols[si].e[idx],
+                `UNSOUND edge deduction by ${step.rule} on ${bookId}/${P.name} (${sols.length} sols) edge ${idx}: deduced ${val}, sol#${si} has ${sols[si].e[idx]}`,
+              );
+            }
+          } else if (kind === 'c') {
+            for (let si = 0; si < sols.length; si++) {
+              assert.equal(
+                val,
+                sols[si].cell[idx],
+                `UNSOUND cell deduction by ${step.rule} on ${bookId}/${P.name} (${sols.length} sols) cell ${idx}: deduced ${val}, sol#${si} has ${sols[si].cell[idx]}`,
+              );
+            }
+          } else if (kind === 'f') {
+            for (let si = 0; si < sols.length; si++) {
+              assert.equal(
+                val,
+                solFaces[si][idx],
+                `UNSOUND face deduction by ${step.rule} on ${bookId}/${P.name} (${sols.length} sols) face ${idx}: deduced ${val}, sol#${si} has ${solFaces[si][idx]}`,
+              );
+            }
+          } else if (kind === 'g' || kind === 'sg') {
+            for (let si = 0; si < sols.length; si++) {
+              const actual = grayKindAt(P, sols[si].e, idx);
+              assert.equal(
+                val,
+                actual,
+                `UNSOUND ${kind} deduction by ${step.rule} on ${bookId}/${P.name} (${sols.length} sols) cell ${idx}: deduced ${val}, sol#${si} has ${actual}`,
+              );
+            }
+          }
+        }
+      }
+    }
+  }
+
+  assert.ok(boardsChecked >= 40, `expected >= 40 multi-solution boards checked, got ${boardsChecked}`);
+  assert.ok(deductionsChecked >= 500, `expected >= 500 multi-solution deductions checked, got ${deductionsChecked}`);
+  assert.ok(rulesExercised.size >= 40, `expected >= 40 distinct rules exercised, got ${rulesExercised.size}`);
+});

@@ -11,9 +11,10 @@
 //   --jobs N              Worker thread count (default: CPU parallelism)
 //   --min-tier Tier       Skip puzzles currently below Tier (Beginner|Medium|Hard|Expert)
 //   --for-rule id[,id...] Skip puzzles/files where none of the listed RULES ids can apply
-//   --verify              Verify raw/compiled invariants, solution validity, uniqueness (reusing
-//                         sound rate() solutions for free), cross-book duplicates, and manifest counts
-//                         in the same single pass — avoiding a second expensive --rate audit pass.
+//   --verify              Verify raw/compiled invariants, solution validity, independent exact `solve()`
+//                         uniqueness, cross-book duplicates, and manifest counts before writing any CSV.
+//                         (Full-board and hybrid mutual-necessity checks live in `tools/audit_books.mjs`,
+//                         needed when generating/rebuilding books; pure rescoring never changes clues.)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -47,32 +48,25 @@ if (!isMainThread) {
       parentPort.postMessage({ id, err: 'stored solution is not a valid single-loop solution' });
       return;
     }
-    const r = rate(P);
-    let exhaustive = false;
-    // Every rule in rate() except `symmetry` is strictly sound (never assumes uniqueness),
-    // so a solved run without `symmetry` already proves uniqueness for free.
-    if (r.solved && !r.counts.symmetry) {
-      if (encodeSolution(P, r.state) !== p.solution) {
-        parentPort.postMessage({ id, err: 'sound rate() solved to a different solution' });
-        return;
-      }
-    } else {
-      exhaustive = true;
-      const ex = solve(P, { limit: 2, maxNodes: 2000000 });
-      if (ex.exceeded) {
-        parentPort.postMessage({ id, err: 'uniqueness not proved: exhaustive search hit node cap' });
-        return;
-      }
-      if (ex.count !== 1) {
-        parentPort.postMessage({ id, err: `found ${ex.count} solutions` });
-        return;
-      }
-      if (encodeSolution(P, ex.solutions[0]) !== p.solution) {
-        parentPort.postMessage({ id, err: 'unique solution differs from stored solution' });
-        return;
-      }
+    const ex = solve(P, { limit: 2, maxNodes: 2000000 });
+    if (ex.exceeded) {
+      parentPort.postMessage({ id, err: 'uniqueness not proved: exhaustive search hit node cap' });
+      return;
     }
-    parentPort.postMessage({ id, rules: r.rules, tier: r.tier, score: r.score, exhaustive });
+    if (ex.count !== 1) {
+      parentPort.postMessage({ id, err: `found ${ex.count} solutions` });
+      return;
+    }
+    if (encodeSolution(P, ex.solutions[0]) !== p.solution) {
+      parentPort.postMessage({ id, err: 'unique solution differs from stored solution' });
+      return;
+    }
+    const r = rate(P);
+    if (r.solved && encodeSolution(P, r.state) !== p.solution) {
+      parentPort.postMessage({ id, err: 'rate() solved to a different solution' });
+      return;
+    }
+    parentPort.postMessage({ id, rules: r.rules, tier: r.tier, score: r.score, exhaustive: true });
   });
 } else {
   assertKnownFlags(['dry', 'verify', 'jobs', 'min-tier', 'for-rule']);
@@ -178,6 +172,7 @@ if (!isMainThread) {
   tasks.sort((a, b) => b.cells - a.cells);
 
   const verifyBad = [];
+  const pendingWrites = [];
   let verifiedCount = 0;
   let exhaustiveCount = 0;
   let booksRemaining = books.length;
@@ -229,12 +224,15 @@ if (!isMainThread) {
     }
     const sec = ((Date.now() - t0) / 1000).toFixed(2);
     if (verifyBad.length) {
-      console.error(`\nVERIFY FAILED (${verifyBad.length} problem${verifyBad.length === 1 ? '' : 's'} in ${sec}s):`);
+      console.error(`\nVERIFY FAILED (${verifyBad.length} problem${verifyBad.length === 1 ? '' : 's'} in ${sec}s; no CSV files were written):`);
       verifyBad.slice(0, 40).forEach((s) => console.error(`  - ${s}`));
       if (verifyBad.length > 40) console.error(`  ... and ${verifyBad.length - 40} more`);
       process.exit(1);
     }
-    console.log(`\nVERIFY PASSED: ${verifiedCount} puzzles verified (${exhaustiveCount} via exhaustive search) in ${sec}s.`);
+    if (!dry) {
+      for (const { f, ps } of pendingWrites) writeFileAtomic(f, toCsv(ps));
+    }
+    console.log(`\nVERIFY PASSED: ${verifiedCount} puzzles verified (${exhaustiveCount} via exact solve) in ${sec}s.`);
   };
 
   const finish = (book) => {
@@ -247,7 +245,10 @@ if (!isMainThread) {
     } else if (isShippedBook && wasSorted && !isSorted(ps)) {
       note = ' (order shifted; rebuild books to re-sort & renumber)';
     }
-    if (!dry) writeFileAtomic(f, toCsv(ps));
+    if (!dry) {
+      if (verify) pendingWrites.push({ f, ps });
+      else writeFileAtomic(f, toCsv(ps));
+    }
     console.log(`${path.relative(root, f)}: ${ps.length} puzzles, ${changed} changed${note}`);
     if (!--booksRemaining) finishAll();
   };

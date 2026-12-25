@@ -7,8 +7,8 @@
 // Checks per puzzle:
 //   - all clues, voids, givens, and variant constraints in bounds and valid
 //   - stored solution is valid (isSolved)
-//   - exactly ONE solution proved independently (sound rules, or complete exhaustive search without hitting node cap)
-//   - with --rate: stored tier, rules, and score match a fresh rate(P)
+//   - exactly ONE solution proved independently via exact `solve()` (never trusting human rules)
+//   - with --rate: stored tier, rules, and score match a fresh rate(P) and agree with stored solution
 // Checks per book / across books:
 //   - manifest count equals CSV row count
 //   - distinct puzzle names
@@ -22,7 +22,7 @@ import {
   parseCsv, compile, solve, decodeSolution, encodeSolution, isSolved, symmetryKey,
 } from '../js/logic.js';
 import { VARIANTS_CANONICAL } from '../js/variants/index.js';
-import { rate, solvedByRules, FIRST_LOOKAHEAD } from '../js/rating.js';
+import { rate } from '../js/rating.js';
 import { makeRng } from '../js/generator.js';
 import { repoRoot, arg, verifyRawAndCompile, assertKnownFlags } from './_cli.mjs';
 
@@ -50,33 +50,20 @@ if (process.argv.includes('--worker')) {
     const sol = decodeSolution(P, raw.solution);
     if (!isSolved(P, sol.e)) return fail('stored solution is not a valid single-loop solution');
 
-    // Prove uniqueness independently. When `--rate` is active, run `rate(P)` first: every rule in `rate()`
-    // except `symmetry` (`usesUniqueness: true`) is strictly sound, so a symmetry-free `rate()` solve proves
-    // uniqueness in a single pass without running `solvedByRules` + exhaustive `solve()` redundantly.
+    // Always prove uniqueness independently with exact `solve()` — never let human rules vouch for themselves.
+    out.exhaustive++;
+    const r = solve(P, { limit: 2, maxNodes: 2000000 });
+    if (r.exceeded) return fail('uniqueness not proved: exhaustive search hit node cap');
+    if (r.count !== 1) return fail(`found ${r.count} solutions`);
+    if (encodeSolution(P, r.solutions[0]) !== raw.solution) return fail('unique solution differs from stored solution');
+
     if (withRating) {
       const q = rate(P);
       if (q.tier !== raw.tier || q.score !== raw.score || q.rules !== raw.rules) {
         return fail(`stored ${raw.tier}/${raw.rules}/${raw.score} but rates ${q.tier}/${q.rules}/${q.score}`);
       }
-      if (q.solved && !q.counts.symmetry) {
-        if (encodeSolution(P, q.state) !== raw.solution) return fail('sound rules solved to a different solution');
-      } else {
-        out.exhaustive++;
-        const r = solve(P, { limit: 2, maxNodes: 2000000 });
-        if (r.exceeded) return fail('uniqueness not proved: exhaustive search hit node cap');
-        if (r.count !== 1) return fail(`found ${r.count} solutions`);
-        if (encodeSolution(P, r.solutions[0]) !== raw.solution) return fail('unique solution differs from stored solution');
-      }
-    } else {
-      const byRules = solvedByRules(P, FIRST_LOOKAHEAD);
-      if (byRules.solved) {
-        if (encodeSolution(P, byRules.state) !== raw.solution) return fail('sound rules solved to a different solution');
-      } else {
-        out.exhaustive++;
-        const r = solve(P, { limit: 2, maxNodes: 2000000 });
-        if (r.exceeded) return fail('uniqueness not proved: exhaustive search hit node cap');
-        if (r.count !== 1) return fail(`found ${r.count} solutions`);
-        if (encodeSolution(P, r.solutions[0]) !== raw.solution) return fail('unique solution differs from stored solution');
+      if (q.solved && encodeSolution(P, q.state) !== raw.solution) {
+        return fail('human rules solved to a different solution');
       }
     }
 
