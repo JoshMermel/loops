@@ -24,7 +24,7 @@ import {
 } from '../js/logic.js';
 import { VARIANTS_CANONICAL } from '../js/variants/index.js';
 import { RULES, rate, ruleApplies } from '../js/rating.js';
-import { repoRoot, byOrder, verifyRawAndCompile, writeFileAtomic, assertKnownFlags } from './_cli.mjs';
+import { repoRoot, byOrder, measureOrderDrift, verifyRawAndCompile, writeFileAtomic, assertKnownFlags } from './_cli.mjs';
 
 if (!isMainThread) {
   parentPort.on('message', ({ id, p, verify }) => {
@@ -173,11 +173,16 @@ if (!isMainThread) {
 
   const verifyBad = [];
   const pendingWrites = [];
+  const highDriftBooks = [];
   let verifiedCount = 0;
   let exhaustiveCount = 0;
   let booksRemaining = books.length;
 
   const finishAll = () => {
+    if (highDriftBooks.length) {
+      console.log(`\nOrder-drift summary: ${highDriftBooks.length} shipped book(s) above 25% adjacent score inversions:`);
+      for (const line of highDriftBooks) console.log(`  - ${line}`);
+    }
     if (!verify) return;
     const shippedProcessed = books.filter((b) => b.isShippedBook);
     if (shippedProcessed.length) {
@@ -242,8 +247,15 @@ if (!isMainThread) {
     if (wasSorted && !isShippedBook) {
       ps.sort(byOrder);
       note = ', kept sorted';
-    } else if (isShippedBook && wasSorted && !isSorted(ps)) {
-      note = ' (order shifted; rebuild books to re-sort & renumber)';
+    } else if (isShippedBook) {
+      const drift = measureOrderDrift(ps);
+      if (drift.inversions > 0 || drift.tierInversions > 0) {
+        const tierNote = drift.tierInversions ? `, ${drift.tierInversions} tier inversions` : '';
+        note = ` (drift: ${drift.inversions}/${drift.sameTierPairs} [${drift.pct.toFixed(1)}%] score inversions${tierNote})`;
+        if (drift.pct > 25 || drift.tierInversions > 0) {
+          highDriftBooks.push(`${path.relative(root, f)}: ${drift.inversions}/${drift.sameTierPairs} (${drift.pct.toFixed(1)}%)${tierNote}`);
+        }
+      }
     }
     if (!dry) {
       if (verify) pendingWrites.push({ f, ps });

@@ -19,7 +19,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import {
-  parseCsv, compile, solve, decodeSolution, encodeSolution, isSolved, symmetryKey,
+  parseCsv, compile, solve, decodeSolution, encodeSolution, isSolved, symmetryKey, solutionSymmetryKey,
 } from '../js/logic.js';
 import { VARIANTS_CANONICAL } from '../js/variants/index.js';
 import { rate } from '../js/rating.js';
@@ -185,7 +185,7 @@ if (!booksToAudit.length) {
   console.error('No books matched audit selection.');
   process.exit(1);
 }
-const problems = [], tasks = [];
+const problems = [], warnings = [], tasks = [];
 const everywhere = new Map();
 let total = 0;
 
@@ -196,7 +196,10 @@ for (const entry of booksToAudit) {
   total += ps.length;
   if (ps.length !== entry.count) problems.push(`${entry.id}: manifest count ${entry.count} !== file rows ${ps.length}`);
   const names = new Set(), hashes = new Map();
-  for (const p of ps) {
+  const solLastIdx = new Map();
+  let solRepeats = 0, minSolGap = Infinity;
+  const checkSolRepeats = !entry.hidden && ps.length >= 40 && ps[0].rows * ps[0].cols > 36;
+  ps.forEach((p, idx) => {
     if (names.has(p.name)) problems.push(`${entry.id}: duplicate puzzle name ${p.name}`);
     names.add(p.name);
     const sk = symmetryKey(p);
@@ -204,6 +207,20 @@ for (const entry of booksToAudit) {
     else if (!entry.hidden && everywhere.has(sk)) problems.push(`${entry.id}: ${p.name} duplicates ${everywhere.get(sk)} (up to symmetry)`);
     hashes.set(sk, p.name);
     if (!entry.hidden && !everywhere.has(sk)) everywhere.set(sk, `${entry.id}:${p.name}`);
+    if (checkSolRepeats) {
+      const solK = solutionSymmetryKey(p);
+      if (solK) {
+        if (solLastIdx.has(solK)) {
+          solRepeats++;
+          const gap = idx - solLastIdx.get(solK);
+          if (gap < minSolGap) minSolGap = gap;
+        }
+        solLastIdx.set(solK, idx);
+      }
+    }
+  });
+  if (checkSolRepeats && solRepeats > 0) {
+    warnings.push(`${entry.id}: ${solLastIdx.size}/${ps.length} distinct solution loops (${solRepeats} repeats, min gap ${minSolGap})`);
   }
   const bigBook = ps.length > 0 && ps[0].rows * ps[0].cols >= 225;
   const bookChunk = userChunk ? chunk
@@ -268,5 +285,9 @@ if (problems.length) {
   console.error(`\nAUDIT FAILED (${problems.length} problems in ${sec}s):`);
   for (const p of problems.slice(0, 40)) console.error('  -', p);
   process.exit(1);
+}
+if (warnings.length) {
+  console.log(`\nRepeated solution-loop warnings (${warnings.length} book${warnings.length === 1 ? '' : 's'}):`);
+  for (const w of warnings) console.log('  - WARN:', w);
 }
 console.log(`AUDIT PASSED: ${checked} puzzles verified (${exhaustive} via exhaustive search) in ${sec}s.`);

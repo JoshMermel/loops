@@ -49,6 +49,32 @@ export const byOrder = (a, b) => (
   || (a.score ?? 0) - (b.score ?? 0)
 );
 
+/**
+ * Measure difficulty-order drift across adjacent puzzles in a book:
+ * counts same-size/same-tier/same-solved-status adjacent pairs whose score decreases,
+ * plus any tier regressions (excluding mixed-size jumps).
+ */
+export function measureOrderDrift(ps) {
+  let sameTierPairs = 0;
+  let inversions = 0;
+  let tierInversions = 0;
+  for (let i = 1; i < ps.length; i++) {
+    const a = ps[i - 1], b = ps[i];
+    if (a.rows * a.cols !== b.rows * b.cols) continue;
+    const ta = TIERS.indexOf(a.tier), tb = TIERS.indexOf(b.tier);
+    if (ta >= 0 && tb >= 0 && ta > tb) {
+      tierInversions++;
+      continue;
+    }
+    if (a.tier !== b.tier) continue;
+    if ((a.rules === 'unsolved') !== (b.rules === 'unsolved')) continue;
+    sameTierPairs++;
+    if ((a.score ?? 0) > (b.score ?? 0)) inversions++;
+  }
+  const pct = sameTierPairs > 0 ? (inversions * 100) / sameTierPairs : 0;
+  return { inversions, sameTierPairs, pct, tierInversions };
+}
+
 /** Validate raw puzzle invariants, compile `raw`, and run variant compiled audits. Returns `{ P }` or `{ err }`. */
 export function verifyRawAndCompile(raw) {
   const seenV = new Set();

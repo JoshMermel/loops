@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseCsv, toCsv, symmetryKey, bookContentVersion } from '../js/logic.js';
+import { parseCsv, toCsv, symmetryKey, solutionSymmetryKey, bookContentVersion } from '../js/logic.js';
 import { makeRng } from '../js/gen/core.js';
 import { repoRoot, arg, byOrder, writeFileAtomic, assertKnownFlags } from './_cli.mjs';
 
@@ -236,6 +236,68 @@ function interleaveByGroup(list, groups, { limitRun = 3, seed = 'interleave', ca
   return out;
 }
 
+/**
+ * Spread repeated solution loops at least `minGap` puzzles apart (when a pool was too small to avoid repeats)
+ * by swapping colliding later puzzles with the nearest compatible same-tier/same-size puzzle.
+ */
+export function spaceRepeatedSolutions(puzzles, minGap = 100) {
+  if (puzzles.length < 40 || minGap <= 1) return puzzles;
+  const keys = puzzles.map((p) => p._solKey ?? (p._solKey = solutionSymmetryKey(p)));
+  const seen = new Map();
+  let hasCloseRepeat = false;
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i];
+    if (!k) continue;
+    const prev = seen.get(k);
+    if (prev !== undefined && i - prev < minGap) { hasCloseRepeat = true; break; }
+    seen.set(k, i);
+  }
+  if (!hasCloseRepeat) return puzzles;
+
+  const out = puzzles.slice();
+  const outKeys = keys.slice();
+  const compatible = (a, b) => (
+    a.rows * a.cols === b.rows * b.cols
+    && a.tier === b.tier
+    && (a.rules === 'unsolved') === (b.rules === 'unsolved')
+  );
+  const collidesAt = (key, pos, ignorePos) => {
+    if (!key) return false;
+    const lo = Math.max(0, pos - minGap + 1);
+    const hi = Math.min(outKeys.length - 1, pos + minGap - 1);
+    for (let j = lo; j <= hi; j++) {
+      if (j === pos || j === ignorePos) continue;
+      if (outKeys[j] === key) return true;
+    }
+    return false;
+  };
+
+  for (let pass = 0; pass < 3; pass++) {
+    let moved = false;
+    for (let i = 0; i < out.length; i++) {
+      const ki = outKeys[i];
+      if (!ki || !collidesAt(ki, i, -1)) continue;
+      let bestJ = -1;
+      let bestDist = Infinity;
+      for (let j = 0; j < out.length; j++) {
+        if (j === i || !compatible(out[i], out[j])) continue;
+        const kj = outKeys[j];
+        if (kj === ki) continue;
+        if (collidesAt(ki, j, i) || collidesAt(kj, i, j)) continue;
+        const d = Math.abs(j - i);
+        if (d < bestDist) { bestDist = d; bestJ = j; }
+      }
+      if (bestJ >= 0) {
+        [out[i], out[bestJ]] = [out[bestJ], out[i]];
+        [outKeys[i], outKeys[bestJ]] = [outKeys[bestJ], outKeys[i]];
+        moved = true;
+      }
+    }
+    if (!moved) break;
+  }
+  return out;
+}
+
 /** Compute expected `[minCount, maxCount]` bounds for a book recipe (`expertPlus` is an up-to cap). */
 export function expectedBookRange(opts) {
   const tierShares = opts.tiers
@@ -304,7 +366,9 @@ export function buildBook(opts, ctx = {}) {
   const readPool = (filePath) => {
     let cached = poolCache.get(filePath);
     if (!cached) {
-      cached = parseCsv(fs.readFileSync(filePath, 'utf8')).map((p) => ({ p, sk: symmetryKey(p) }));
+      cached = parseCsv(fs.readFileSync(filePath, 'utf8')).map((p) => ({
+        p, sk: symmetryKey(p), solKey: solutionSymmetryKey(p),
+      }));
       poolCache.set(filePath, cached);
     }
     return cached;
@@ -334,6 +398,7 @@ export function buildBook(opts, ctx = {}) {
   }
 
   const seen = new Set(excluded);
+  const usedSolKeys = new Set();
   const locked = [];
   const lockedExpertPlus = [];
   const lockedBonus = [];
@@ -355,17 +420,19 @@ export function buildBook(opts, ctx = {}) {
   const prevCount = existingRows.length;
   if (preserveExisting && prevCount > 0) {
     for (const raw of existingRows) {
-      const p = { ...raw };
+      const p = { ...raw, _solKey: solutionSymmetryKey(raw) };
       const sk = symmetryKey(p);
       if (seen.has(sk)) continue;
       if (bonusKeyToGrp.has(sk)) {
         seen.add(sk);
+        if (p._solKey) usedSolKeys.add(p._solKey);
         p._group = bonusKeyToGrp.get(sk);
         lockedBonus.push(p);
         continue;
       }
       if (!matchesBand(p)) continue;
       seen.add(sk);
+      if (p._solKey) usedSolKeys.add(p._solKey);
       lockedBySk.set(sk, p);
       if (p.rules === 'unsolved') lockedExpertPlus.push(p);
       else locked.push(p);
@@ -378,7 +445,7 @@ export function buildBook(opts, ctx = {}) {
     const files = dirFiles.filter((f) => prefixes.some((pre) => f.startsWith(pre)));
     for (const f of files) {
       const grp = prefixes.find((pre) => f.startsWith(pre)) || f;
-      for (const { p: src, sk } of readPool(path.join(dir, f))) {
+      for (const { p: src, sk, solKey } of readPool(path.join(dir, f))) {
         if (!matchesBand(src)) continue;
         if (lockedBySk.has(sk)) {
           const lp = lockedBySk.get(sk);
@@ -387,7 +454,7 @@ export function buildBook(opts, ctx = {}) {
         }
         if (seen.has(sk)) continue;
         seen.add(sk);
-        const p = { ...src, _group: grp, _sk: sk };
+        const p = { ...src, _group: grp, _sk: sk, _solKey: solKey };
         if (p.rules === 'unsolved') expertPlusPool.push(p);
         else puzzles.push(p);
       }
@@ -417,8 +484,57 @@ export function buildBook(opts, ctx = {}) {
     console.log(`[soft-floor] ${id} (${tName}): ${short}/${n} backfilled below score ${floor}`);
     return [...pref, ...rawPick(rest, short)].sort(byOrder);
   };
+  const pickDistinctSolutions = (poolList, need, picker) => {
+    if (need <= 0 || !poolList.length) return [];
+    const seenFresh = new Set();
+    const fresh = [];
+    const repeats = [];
+    for (const p of poolList) {
+      const k = p._solKey;
+      if (k && !usedSolKeys.has(k) && !seenFresh.has(k)) {
+        seenFresh.add(k);
+        fresh.push(p);
+      } else {
+        repeats.push(p);
+      }
+    }
+    let chosen;
+    if (fresh.length >= need) {
+      chosen = picker(fresh, need);
+    } else {
+      const rem = need - fresh.length;
+      // Backfill repeats round-robin by occurrence count so no single loop piles up
+      const byLoop = new Map();
+      for (const p of repeats) {
+        const k = p._solKey || '';
+        if (!byLoop.has(k)) byLoop.set(k, []);
+        byLoop.get(k).push(p);
+      }
+      const backfill = [];
+      let remNeed = rem;
+      for (let round = 0; remNeed > 0; round++) {
+        const layer = [];
+        for (const list of byLoop.values()) {
+          if (round < list.length) layer.push(list[round]);
+        }
+        if (!layer.length) break;
+        layer.sort(byOrder);
+        const take = layer.length <= remNeed ? layer : picker(layer, remNeed);
+        backfill.push(...take);
+        remNeed -= take.length;
+      }
+      chosen = [...fresh, ...backfill].sort(byOrder);
+    }
+    for (const p of chosen) {
+      if (p._solKey) usedSolKeys.add(p._solKey);
+    }
+    return chosen;
+  };
   const pickWithLocked = (lockedList, poolList, target, tierHint = null) => {
-    if (!target) return [...lockedList, ...poolList];
+    if (!target) {
+      const fresh = pickDistinctSolutions(poolList, poolList.length, (arr, k) => arr.slice(0, k));
+      return [...lockedList, ...fresh];
+    }
     if (lockedList.length >= target) return lockedList.slice(0, target);
     const need = target - lockedList.length;
     if (balanceGroups && prefixes.length > 1) {
@@ -427,9 +543,17 @@ export function buildBook(opts, ctx = {}) {
         const g = existingCounts.has(p._group) ? p._group : prefixes[0];
         existingCounts.set(g, existingCounts.get(g) + 1);
       }
-      return [...lockedList, ...pickBalancedAcrossGroups(poolList, need, prefixes, existingCounts).picked];
+      const picked = pickDistinctSolutions(poolList, need, (arr, k) => {
+        const res = pickBalancedAcrossGroups(arr, k, prefixes, existingCounts).picked;
+        for (const p of res) {
+          const g = existingCounts.has(p._group) ? p._group : prefixes[0];
+          existingCounts.set(g, existingCounts.get(g) + 1);
+        }
+        return res;
+      });
+      return [...lockedList, ...picked];
     }
-    return [...lockedList, ...pickSlice(poolList, need, tierHint)];
+    return [...lockedList, ...pickDistinctSolutions(poolList, need, (arr, k) => pickSlice(arr, k, tierHint))];
   };
 
   const runCarry = { prevG: null, runLen: 0 };
@@ -524,19 +648,21 @@ export function buildBook(opts, ctx = {}) {
     const bonusFiles = dirFiles.filter((f) => bonusPrefixes.some((pre) => f.startsWith(pre)));
     for (const f of bonusFiles) {
       const grp = bonusPrefixes.find((pre) => f.startsWith(pre)) || f;
-      for (const { p: src, sk } of readPool(path.join(dir, f))) {
+      for (const { p: src, sk, solKey } of readPool(path.join(dir, f))) {
         if (src.rules === 'unsolved') continue;
         if (seen.has(sk)) continue;
         seen.add(sk);
-        bonusPool.push({ ...src, _group: grp, _sk: sk });
+        bonusPool.push({ ...src, _group: grp, _sk: sk, _solKey: solKey });
       }
     }
     bonusPool.sort(byOrder);
     const needBonus = Math.max(0, bonusCount - lockedBonus.length);
     const extraBonus = needBonus > 0
-      ? ((balanceGroups && bonusPrefixes.length > 1)
-        ? pickBalancedAcrossGroups(bonusPool, needBonus, bonusPrefixes).picked
-        : pickEvenly(bonusPool, needBonus))
+      ? pickDistinctSolutions(bonusPool, needBonus, (arr, k) => (
+        (balanceGroups && bonusPrefixes.length > 1)
+          ? pickBalancedAcrossGroups(arr, k, bonusPrefixes).picked
+          : pickEvenly(arr, k)
+      ))
       : [];
     const rawBonus = [...lockedBonus.slice(0, bonusCount), ...extraBonus];
     const pickedBonus = (interleaveGroups && bonusPrefixes.length > 1)
@@ -545,6 +671,11 @@ export function buildBook(opts, ctx = {}) {
       : rawBonus.sort(byOrder);
     bonusPickedCount = pickedBonus.length;
     puzzles = [...puzzles, ...pickedBonus];
+  }
+
+  // If a pool was too small to avoid repeated solution loops on non-tiny boards, keep repeats >= 100 puzzles apart
+  if (!sortByGroup && puzzles.length >= 40 && puzzles[0].rows * puzzles[0].cols > 36) {
+    puzzles = spaceRepeatedSolutions(puzzles, 100);
   }
 
   const pad = Math.max(2, String(puzzles.length).length);

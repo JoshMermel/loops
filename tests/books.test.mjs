@@ -359,3 +359,64 @@ test('buildBook refuses missing pool dir, short builds, or shrinking existing bo
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('solutionSymmetryKey, buildBook solution-loop dedup/spacing, and measureOrderDrift (items 25 & 26)', async () => {
+  const os = await import('node:os');
+  const { solutionSymmetryKey, toCsv } = await import('../js/logic.js');
+  const { rotatePuzzleCW } = await import('../js/rotate.js');
+  const { buildBook, spaceRepeatedSolutions } = await import('../tools/build_book.mjs');
+  const { measureOrderDrift } = await import('../tools/_cli.mjs');
+
+  // 1. solutionSymmetryKey is invariant under 90° rotation and differs for distinct loops
+  const sample = parseCsv(fs.readFileSync(path.join(root, 'data', 'masyu-8x8-hard.csv'), 'utf8')).slice(0, 6);
+  const rot1 = rotatePuzzleCW(sample[0]);
+  const rot2 = rotatePuzzleCW(rot1);
+  assert.ok(solutionSymmetryKey(sample[0]).startsWith('8x8|'));
+  assert.equal(solutionSymmetryKey(sample[0]), solutionSymmetryKey(rot1));
+  assert.equal(solutionSymmetryKey(sample[0]), solutionSymmetryKey(rot2));
+  assert.notEqual(solutionSymmetryKey(sample[0]), solutionSymmetryKey(sample[1]));
+
+  // 2. buildBook prefers distinct solution loops when picking from a pool with repeats
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'loops-sol-dedup-'));
+  try {
+    fs.mkdirSync(path.join(tmp, 'tools', 'library'), { recursive: true });
+    // Pool of 6 puzzles: 3 share sample[0]'s loop (with different clues), 3 have distinct loops
+    const pool = [
+      { ...sample[0], name: 'P1', score: 10 },
+      { ...sample[0], name: 'P2', score: 12, clues: [...sample[0].clues, { r: 0, c: 0, t: 'W' }] },
+      { ...sample[0], name: 'P3', score: 14, clues: [...sample[0].clues, { r: 0, c: 1, t: 'W' }] },
+      { ...sample[1], name: 'P4', score: 20 },
+      { ...sample[2], name: 'P5', score: 30 },
+      { ...sample[3], name: 'P6', score: 40 },
+    ];
+    fs.writeFileSync(path.join(tmp, 'tools', 'library', 'pool.csv'), toCsv(pool));
+    const res = buildBook({ id: 'dedup', glob: 'pool', limit: 4 }, { root: tmp });
+    const solKeys = new Set(res.puzzles.map((p) => solutionSymmetryKey(p)));
+    assert.equal(solKeys.size, 4, 'buildBook should select all 4 distinct solution loops before repeating any');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+
+  // 3. spaceRepeatedSolutions pushes colliding repeats at least minGap apart
+  const list = Array.from({ length: 120 }, (_, i) => ({
+    rows: 8, cols: 8, tier: 'Hard', rules: 'faceClue', score: 50 + i,
+    _solKey: i === 5 || i === 10 ? 'DUP_A' : `U_${i}`,
+  }));
+  const spaced = spaceRepeatedSolutions(list, 100);
+  const dupPositions = spaced.map((p, i) => (p._solKey === 'DUP_A' ? i : -1)).filter((i) => i >= 0);
+  assert.equal(dupPositions.length, 2);
+  assert.ok(Math.abs(dupPositions[1] - dupPositions[0]) >= 100, `expected gap >= 100, got ${dupPositions}`);
+
+  // 4. measureOrderDrift counts same-tier score inversions and tier inversions accurately
+  const drift = measureOrderDrift([
+    { rows: 8, cols: 8, tier: 'Medium', rules: 'a', score: 30 },
+    { rows: 8, cols: 8, tier: 'Medium', rules: 'a', score: 20 }, // score inversion
+    { rows: 8, cols: 8, tier: 'Medium', rules: 'a', score: 25 }, // ok
+    { rows: 8, cols: 8, tier: 'Hard', rules: 'b', score: 10 }, // tier step-up (ok)
+    { rows: 8, cols: 8, tier: 'Medium', rules: 'a', score: 40 }, // tier inversion
+  ]);
+  assert.equal(drift.sameTierPairs, 2);
+  assert.equal(drift.inversions, 1);
+  assert.equal(drift.pct, 50);
+  assert.equal(drift.tierInversions, 1);
+});

@@ -2163,6 +2163,68 @@ export function symmetryKey(p) {
   return best;
 }
 
+const SOL_MASK_LUT = (() => {
+  const lut = new Uint8Array(8 * 16);
+  for (let t = 0; t < 8; t++) {
+    const swap = t & 1, flipR = t & 2, flipC = t & 4;
+    for (let m = 0; m < 16; m++) {
+      let nm = 0;
+      for (let d = 0; d < 4; d++) {
+        if (!(m & (1 << d))) continue;
+        let nd = swap ? 3 - d : d;
+        if (flipR && (nd & 1) === 0) nd ^= 2;
+        if (flipC && (nd & 1) === 1) nd ^= 2;
+        nm |= 1 << nd;
+      }
+      lut[t * 16 + m] = nm;
+    }
+  }
+  return lut;
+})();
+
+const HEX_OR_HASH = '#123456789abcdef';
+
+/**
+ * Canonical symmetry key of a puzzle's stored solution loop across all 8 dihedral symmetries.
+ * Returns `''` if `p.solution` is missing or wrong length.
+ */
+export function solutionSymmetryKey(p) {
+  const sol = p && p.solution;
+  const rows = p ? p.rows : 0;
+  const cols = p ? p.cols : 0;
+  const N = rows * cols;
+  if (typeof sol !== 'string' || sol.length !== N || N === 0) return '';
+  const masks = new Uint8Array(N);
+  for (let i = 0; i < N; i++) {
+    const ch = sol.charCodeAt(i);
+    if (ch === 35) masks[i] = 0; // '#'
+    else if (ch >= 48 && ch <= 57) masks[i] = ch - 48;
+    else if (ch >= 97 && ch <= 102) masks[i] = ch - 87;
+    else if (ch >= 65 && ch <= 70) masks[i] = ch - 55;
+    else masks[i] = 0;
+  }
+  let best = null;
+  const buf = new Array(N);
+  for (let t = 0; t < 8; t++) {
+    const swap = t & 1, flipR = t & 2, flipC = t & 4;
+    const R = swap ? cols : rows, C = swap ? rows : cols;
+    const lutOff = t * 16;
+    for (let r = 0; r < rows; r++) {
+      const rOff = r * cols;
+      for (let c = 0; c < cols; c++) {
+        let nr = swap ? c : r;
+        let nc = swap ? r : c;
+        if (flipR) nr = R - 1 - nr;
+        if (flipC) nc = C - 1 - nc;
+        buf[nr * C + nc] = HEX_OR_HASH[SOL_MASK_LUT[lutOff + masks[rOff + c]]];
+      }
+    }
+    const key = `${R}x${C}|${buf.join('')}`;
+    if (best === null || key < best) best = key;
+  }
+  return best;
+}
+
 /** Canonical orientation-specific key string of size + clues (+ variants / fullBoard / voids / givens). */
 function puzzleHashInput(p) {
   const sorted = [...p.clues].sort((a, b) => (a.r * p.cols + a.c) - (b.r * p.cols + b.c));
