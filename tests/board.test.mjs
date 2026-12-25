@@ -1067,3 +1067,22 @@ test('Board.playSolveWave renders a solve-wave path that survives re-renders and
   b.render(marks, info);
   assert.equal((fakeEl.innerHTML.match(/class="solve-wave"/g) || []).length, 0);
 });
+
+test('Corral badges stay visually distinct from plain Slitherlink numbers in light and dark themes', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const css = fs.readFileSync(path.join(fileURLToPath(new URL('..', import.meta.url)), 'style.css'), 'utf8');
+
+  // Light-mode Inside Corral badge on white board must have a visible stroke (not stroke: none)
+  const lightBadge = /:is\(#board,\s*\.help-fig\)\s*\.corral-badge\s*\{([^}]*)\}/.exec(css);
+  assert.ok(lightBadge, 'expected light-mode .corral-badge rule in style.css');
+  assert.doesNotMatch(lightBadge[1], /stroke\s*:\s*none/i, 'light-mode .corral-badge must have a visible outline');
+  assert.match(lightBadge[1], /stroke\s*:\s*#[0-9a-f]{3,6}/i);
+
+  // Dark-mode Outside Corral badge (#0d1117 on #222) must also have a visible outline
+  const darkOutBadge = /:root\[data-theme="dark"\]\s*:is\(#board,\s*\.help-fig\)\s*\.corral-badge-O\s*\{([^}]*)\}/.exec(css);
+  assert.ok(darkOutBadge, 'expected dark-mode .corral-badge-O rule in style.css');
+  assert.doesNotMatch(darkOutBadge[1], /stroke\s*:\s*none/i, 'dark-mode .corral-badge-O must have a visible outline');
+  assert.match(darkOutBadge[1], /stroke\s*:\s*#[0-9a-f]{3,6}/i);
+});

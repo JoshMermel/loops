@@ -317,8 +317,9 @@ button.ghost { background: transparent; }
   fill: #ff6b6b; paint-order: stroke; stroke: var(--cell-bg); stroke-width: 3px; stroke-linejoin: round;
 }
 :is(#board, .help-fig) .corral-badge {
-  fill: rgba(255, 255, 255, 0.90); stroke: none; pointer-events: none;
+  fill: rgba(255, 255, 255, 0.92); stroke: #525d6b; stroke-width: 1.75; pointer-events: none;
 }
+#help-modal .help-fig .corral-badge { stroke-width: 1.1; }
 :is(#board, .help-fig) .corral-badge-O {
   fill: #1f2429; stroke: none; pointer-events: none;
 }
@@ -349,8 +350,9 @@ button.ghost { background: transparent; }
   fill: #f0f3f7; stroke: none;
 }
 :root[data-theme="dark"] :is(#board, .help-fig) .corral-badge-O {
-  fill: #0d1117; stroke: none;
+  fill: #0d1117; stroke: #8d96a0; stroke-width: 1.6;
 }
+:root[data-theme="dark"] #help-modal .help-fig .corral-badge-O { stroke-width: 1.1; }
 :root[data-theme="dark"] :is(#board, .help-fig) .corral-badge-G {
   fill: #4c5664; stroke: none;
 }
@@ -365,7 +367,7 @@ button.ghost { background: transparent; }
   fill: #3d6399; stroke: none; pointer-events: none;
 }
 :is(#board, .help-fig) .inout-badge-O {
-  fill: rgba(255, 255, 255, 0.90); stroke: none; pointer-events: none;
+  fill: rgba(255, 255, 255, 0.92); stroke: #9ca3af; stroke-width: 1.2; pointer-events: none;
 }
 :is(#board, .help-fig) .inout-badge-I.bad,
 :is(#board, .help-fig) .inout-badge-O.bad {
