@@ -418,6 +418,7 @@ export function buildBook(opts, ctx = {}) {
     ? parseCsv(fs.readFileSync(existingBookPath, 'utf8'))
     : [];
   const prevCount = existingRows.length;
+  const prevNonPlusCount = existingRows.filter((p) => p.rules !== 'unsolved').length;
   if (preserveExisting && prevCount > 0) {
     for (const raw of existingRows) {
       const p = { ...raw, _solKey: solutionSymmetryKey(raw) };
@@ -714,8 +715,8 @@ export function buildBook(opts, ctx = {}) {
     if (bonusTarget > 0 && bonusPickedCount < bonusTarget) {
       throw new Error(`Refusing to write short book "${id}": built ${bonusPickedCount}/${bonusTarget} bonus puzzles (pass --allow-short to override).`);
     }
-    if (prevCount > 0 && puzzles.length < prevCount) {
-      throw new Error(`Refusing to shrink existing book "${id}" from ${prevCount} to ${puzzles.length} puzzles (pass --allow-short to override).`);
+    if (prevNonPlusCount > 0 && (builtBaseCount + bonusPickedCount) < prevNonPlusCount) {
+      throw new Error(`Refusing to shrink existing book "${id}" from ${prevNonPlusCount} to ${builtBaseCount + bonusPickedCount} non-Expert+ puzzles (pass --allow-short to override).`);
     }
   }
 
