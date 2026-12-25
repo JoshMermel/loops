@@ -2232,3 +2232,22 @@ export function puzzleHash(p) {
   puzzleHashCache.set(p, h);
   return h;
 }
+
+/** Order-independent 10-hex-char fingerprint of a book's puzzle set (changes only when puzzles are added/removed/replaced). */
+export function bookContentVersion(puzzles) {
+  if (!Array.isArray(puzzles) || !puzzles.length) return '0000000000';
+  const hashes = puzzles.map((p) => puzzleHash(p)).sort();
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < hashes.length; i++) {
+    const s = hashes[i];
+    for (let j = 0; j < s.length; j++) {
+      const ch = s.charCodeAt(j);
+      h1 = Math.imul(h1 ^ ch, 0x01000193);
+      h2 = Math.imul(h2 ^ (ch + j), 0x85ebca6b);
+    }
+    h1 = Math.imul(h1 ^ 0x2c, 0x01000193);
+    h2 = Math.imul(h2 ^ i, 0x85ebca6b);
+  }
+  return ((h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0')).slice(0, 10);
+}

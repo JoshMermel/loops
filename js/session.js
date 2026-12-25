@@ -1,5 +1,5 @@
 // Pure puzzle session, marks serialization, save/solved tracking, LRU undo history, and live board analysis (no DOM).
-import { puzzleHash, isSolved, decodeSolution } from './logic.js';
+import { puzzleHash, bookContentVersion, isSolved, decodeSolution } from './logic.js';
 import {
   numFacesOf, reconcileAutoGray, applyAutoX, applyAutoShade, impliedAutoMarks, shadeConflicts, facesFromSolvedLoop,
 } from './marks.js';
@@ -7,7 +7,7 @@ import { clueStates, earlyLoopEdges, trappedFullCells } from './clues.js';
 import { VARIANTS } from './variants/index.js';
 import { rotateMarksCW, unrotateMarksCW } from './rotate.js';
 import {
-  SAVE_PREFIX, KEY_SOLVED, KEY_BOOK_SOLVED, readJsonList, readJsonObject,
+  SAVE_PREFIX, KEY_SOLVED, KEY_BOOK_SOLVED, readJsonList, readBookCountsRaw, resolveBookCounts,
 } from './storage_keys.js';
 
 export const isGivenEdge = (P, x) => Boolean(
@@ -231,14 +231,15 @@ export function createProgressTracker(store, persistProgress, { onSolved } = {})
 
   const solvedSet = () => new Set(readJsonList(store, KEY_SOLVED));
 
-  const bookSolvedMap = () => readJsonObject(store, KEY_BOOK_SOLVED);
+  const bookSolvedMap = (bookVersions = null) => resolveBookCounts(readBookCountsRaw(store), bookVersions);
 
   const recordBookSolved = (book) => {
     if (!book || !book.puzzles) return;
     const solved = solvedSet();
     const n = book.puzzles.filter((p) => isPuzzleSolved(p, solved)).length;
-    const map = bookSolvedMap();
-    map[book.id] = n;
+    const v = typeof book.v === 'string' && book.v ? book.v : bookContentVersion(book.puzzles);
+    const map = readBookCountsRaw(store);
+    map[book.id] = { n, v };
     persistProgress(KEY_BOOK_SOLVED, JSON.stringify(map));
   };
 

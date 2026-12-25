@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { compile, parseCsv, isSolved, puzzleHash, WHITE, BLACK } from '../js/logic.js';
+import { compile, parseCsv, isSolved, puzzleHash, bookContentVersion, WHITE, BLACK } from '../js/logic.js';
 import { computeHint, checkMarksAgainstSolution } from '../js/hintstep.js';
 import { reconcileAutoGray } from '../js/marks.js';
 import { bookPathsOf, classifyBrowseSections } from '../js/bookpicker.js';
@@ -30,6 +30,7 @@ test('manifest.json matches every shipped CSV file, count, and section hierarchy
     assert.ok(fs.existsSync(full), `missing book file ${b.file}`);
     const ps = parseCsv(fs.readFileSync(full, 'utf8'));
     assert.equal(ps.length, b.count, `manifest count mismatch for ${b.id}`);
+    assert.equal(b.v, bookContentVersion(ps), `manifest content version mismatch for ${b.id}`);
     if (!b.hidden) {
       for (let i = 0; i < ps.length; i++) {
         const h = puzzleHash(ps[i]);

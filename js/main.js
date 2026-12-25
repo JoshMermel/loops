@@ -807,7 +807,7 @@ async function openBook(bookId, idx = 0) {
   }
   if (seq !== openBookSeq) return;
   if (!entry.id.startsWith('file:')) prevRegularBookId = entry.id;
-  state.book = { id: entry.id, name: entry.name, puzzles: raw };
+  state.book = { id: entry.id, name: entry.name, v: entry.v || '', puzzles: raw };
   state.rotOverride = null;
   progress.recordBookSolved(state.book);
   syncBookButton();
@@ -1081,6 +1081,14 @@ function syncBookButton() {
   btn.append(name);
 }
 
+const currentBookVersions = () => {
+  const map = {};
+  for (const b of state.books) {
+    if (b && b.id && typeof b.v === 'string' && b.v) map[b.id] = b.v;
+  }
+  return map;
+};
+
 function renderBookPicker(path = []) {
   const body = $('bp-body');
   renderBookPickerDom({
@@ -1088,7 +1096,7 @@ function renderBookPicker(path = []) {
     groups: state.groups,
     books: state.books,
     path,
-    solvedCounts: progress.bookSolvedMap(),
+    solvedCounts: progress.bookSolvedMap(currentBookVersions()),
     currentBookId: state.book ? state.book.id : null,
     onPick: (b) => {
       bookModal.close();
@@ -1152,7 +1160,10 @@ accountModal.addEventListener('click', (e) => {
 });
 
 const recomputeLoadedBookCounts = () => {
-  for (const [id, puzzles] of state.loaded.entries()) progress.recordBookSolved({ id, puzzles });
+  const byId = new Map(state.books.map((b) => [b.id, b]));
+  for (const [id, puzzles] of state.loaded.entries()) {
+    progress.recordBookSolved({ id, v: byId.get(id)?.v || '', puzzles });
+  }
   if (state.book) progress.recordBookSolved(state.book);
 };
 
@@ -1174,6 +1185,7 @@ const recomputeLoadedBookCounts = () => {
   cloudSync = createCloudSync({
     store,
     persistProgress,
+    getBookVersions: currentBookVersions,
     onAuthChange: () => {
       answerAccount('cancel');
       syncAuthUi(Boolean(cloudSync?.isAvailable()));
@@ -1391,6 +1403,7 @@ wireBackupButtons({
   importBtn: $('import-progress-btn'),
   fileInput: $('progress-file'),
   store,
+  getBookVersions: currentBookVersions,
   onFull: onStorageFull,
   onImported: () => {
     autoGrace.cancel();

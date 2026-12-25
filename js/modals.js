@@ -197,6 +197,7 @@ export function wireBackupButtons({
   importBtn,
   fileInput,
   store,
+  getBookVersions = null,
   onFull,
   onImported,
   toast,
@@ -227,7 +228,8 @@ export function wireBackupButtons({
     let res;
     try {
       const text = await f.text();
-      res = importProgress(store, text, { mode: 'merge', onFull });
+      const bookVersions = getBookVersions ? getBookVersions() : null;
+      res = importProgress(store, text, { mode: 'merge', onFull, bookVersions });
     } catch (err) {
       toast(err?.message || 'Could not import that backup file.');
       return;

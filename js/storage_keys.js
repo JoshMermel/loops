@@ -49,6 +49,39 @@ export function readJsonObject(store, key) {
   return {};
 }
 
+/** Parse one cached `bookCounts` entry: `{ n, v }` (versioned) or legacy integer `{ n, v: '' }`. */
+export function parseBookCountEntry(raw) {
+  if (Number.isInteger(raw) && raw >= 0) return { n: raw, v: '' };
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)
+    && Number.isInteger(raw.n) && raw.n >= 0 && typeof raw.v === 'string') {
+    return { n: raw.n, v: raw.v };
+  }
+  return null;
+}
+
+/** Read and sanitize cached per-book solved counts as `{ [bookId]: { n, v } }`. */
+export function readBookCountsRaw(store) {
+  const out = {};
+  for (const [id, raw] of Object.entries(readJsonObject(store, KEY_BOOK_SOLVED))) {
+    const entry = parseBookCountEntry(raw);
+    if (id && entry) out[id] = entry;
+  }
+  return out;
+}
+
+/** Resolve cached `{ [id]: { n, v } }` entries into `{ [id]: n }`, ignoring any entry whose version doesn't match `bookVersions`. */
+export function resolveBookCounts(rawMap, bookVersions = null) {
+  const out = {};
+  for (const [id, raw] of Object.entries(rawMap || {})) {
+    const entry = parseBookCountEntry(raw);
+    if (!entry) continue;
+    const expectedV = bookVersions && typeof bookVersions[id] === 'string' ? bookVersions[id] : '';
+    if (expectedV && entry.v !== expectedV) continue;
+    out[id] = entry.n;
+  }
+  return out;
+}
+
 const warnedTags = new Set();
 /** Log a contextual warning at most once per `tag` so unexpected storage/SW errors stay visible without spamming. */
 export function warnOnce(tag, msg, err) {

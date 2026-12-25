@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseCsv, toCsv, symmetryKey } from '../js/logic.js';
+import { parseCsv, toCsv, symmetryKey, bookContentVersion } from '../js/logic.js';
 import { makeRng } from '../js/gen/core.js';
 import { repoRoot, arg, byOrder, writeFileAtomic, assertKnownFlags } from './_cli.mjs';
 
@@ -620,6 +620,7 @@ export function buildBook(opts, ctx = {}) {
     label,
     file: `data/${id}.csv`,
     count: puzzles.length,
+    v: bookContentVersion(puzzles),
     tiers: orderedTiers,
   };
   if (group !== null) entry.group = group;

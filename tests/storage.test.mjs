@@ -138,6 +138,36 @@ test('importProgress rejects invalid JSON, wrong app tag, unsupported version, a
   assert.throws(() => importProgress(st, { app: 'loops', version: 1, saves: [] }), /saves/i);
 });
 
+test('importProgress ignores stale unversioned or mismatched bookSolved counts', () => {
+  const st = createStore(makeMemoryStorage());
+  st.set('loops_solved', JSON.stringify(['s1', 's2']));
+  st.set('loops_book_solved', JSON.stringify({
+    'slither-7x7-hard': { n: 2, v: 'v_new' },
+    'rebuilt-old': { n: 15, v: 'v_old' },
+  }));
+  importProgress(st, {
+    app: 'loops',
+    version: 1,
+    solved: ['s1', 's2'],
+    bookSolved: {
+      'slither-7x7-hard': 40,
+      'rebuilt-old': { n: 40, v: 'v_old' },
+      'same-ver': { n: 2, v: 'v_same' },
+    },
+    saves: {},
+  }, {
+    bookVersions: {
+      'slither-7x7-hard': 'v_new',
+      'rebuilt-old': 'v_now',
+      'same-ver': 'v_same',
+    },
+  });
+  const counts = JSON.parse(st.get('loops_book_solved'));
+  assert.deepEqual(counts['slither-7x7-hard'], { n: 2, v: 'v_new' });
+  assert.equal(counts['rebuilt-old'], undefined);
+  assert.deepEqual(counts['same-ver'], { n: 2, v: 'v_same' });
+});
+
 test('persistProgress evicts localStorage file book on quota pressure before failing', () => {
   const st = createStore(makeMemoryStorage({ maxChars: 100 }));
   st.set('loops_file_book', 'x'.repeat(60));

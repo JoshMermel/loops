@@ -4,7 +4,7 @@
 import {
   SAVE_PREFIX, KEY_SOLVED, KEY_BOOK_SOLVED, KEY_OWNER, KEY_CLEARED_AT,
   KEY_LAST_SYNCED, KEY_DATA_EPOCH, KEY_ASIDE_PREFIX,
-  readJsonList, readJsonObject,
+  readJsonList, parseBookCountEntry, readBookCountsRaw,
 } from './storage_keys.js';
 
 export const SYNC_COLLECTION = 'loops_users';
@@ -120,7 +120,7 @@ function restoreProgress(store, uid) {
 }
 
 const readSolvedList = (store, key = KEY_SOLVED) => readJsonList(store, key);
-const readBookCounts = (store) => readJsonObject(store, KEY_BOOK_SOLVED);
+const readBookCounts = (store) => readBookCountsRaw(store);
 
 function defaultFirebaseAdapter() {
   const fb = typeof globalThis !== 'undefined' ? globalThis.firebase : undefined;
@@ -148,6 +148,7 @@ export function createCloudSync({
   persistProgress = (k, v) => store.set(k, v),
   firebaseAdapter = defaultFirebaseAdapter(),
   win = typeof window !== 'undefined' ? window : null,
+  getBookVersions = null,
   onAuthChange,
   onSdkReady,
   onCloudDataLoaded,
@@ -247,13 +248,31 @@ export function createCloudSync({
       }
       if (savedSolved) store.set(LAST_SYNCED_KEY, JSON.stringify(merged));
 
-      // Merge per-book solved counts so unopened books don't lose counts on sync.
-      const cloudCounts = data.bookCounts && typeof data.bookCounts === 'object' ? data.bookCounts : {};
+      // Merge version-tagged per-book solved counts so unopened books show counts without ever
+      // resurrecting stale counts from before a book rebuild (unversioned or mismatched entries are ignored).
+      const bookVersions = getBookVersions ? (getBookVersions() || {}) : null;
+      const cloudCountsRaw = data.bookCounts && typeof data.bookCounts === 'object' && !Array.isArray(data.bookCounts)
+        ? data.bookCounts
+        : {};
       const localCounts = readBookCounts(store);
       let countsChanged = false;
-      for (const [id, n] of Object.entries(cloudCounts)) {
-        if (Number.isInteger(n) && n >= 0 && n > (localCounts[id] || 0)) {
-          localCounts[id] = n;
+      if (bookVersions) {
+        for (const [id, entry] of Object.entries(localCounts)) {
+          const expV = bookVersions[id];
+          if (expV && entry.v !== expV) {
+            delete localCounts[id];
+            countsChanged = true;
+          }
+        }
+      }
+      for (const [id, raw] of Object.entries(cloudCountsRaw)) {
+        const inc = parseBookCountEntry(raw);
+        if (!inc || !inc.v || inc.n > merged.length) continue;
+        const expV = bookVersions && typeof bookVersions[id] === 'string' ? bookVersions[id] : '';
+        if (expV && inc.v !== expV) continue;
+        const loc = localCounts[id];
+        if (!loc || !loc.v || (loc.v === inc.v && inc.n > loc.n)) {
+          localCounts[id] = inc;
           countsChanged = true;
         }
       }
@@ -268,9 +287,11 @@ export function createCloudSync({
         onCloudDataLoaded?.();
       }
 
-      const localCountsNewer = Object.entries(localCounts).some(
-        ([id, n]) => Number.isInteger(n) && n > (Number.isInteger(cloudCounts[id]) ? cloudCounts[id] : 0),
-      );
+      const localCountsNewer = Object.entries(localCounts).some(([id, loc]) => {
+        if (!loc.v) return false;
+        const c = parseBookCountEntry(cloudCountsRaw[id]);
+        return !c || c.v !== loc.v || loc.n > c.n;
+      });
       if (merged.length > cloudSolved.length || localCountsNewer) {
         await syncToCloud();
       }

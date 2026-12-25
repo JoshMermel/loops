@@ -235,45 +235,80 @@ test('cloudSync offline clearAllAndSync clears immediately and pushes clear on r
   assert.ok(docs.get('u1').clearedAt > 100);
 });
 
-test('cloudSync remote clear preserves solves earned while signed out and merges bookCounts', async () => {
+test('cloudSync remote clear preserves solves earned while signed out and merges versioned bookCounts', async () => {
   const backend = memoryBackend({
     [OWNER_KEY]: 'u1',
     [CLEARED_KEY]: '100',
     loops_last_synced_solved: JSON.stringify(['s1']),
     loops_solved: JSON.stringify(['s1', 'signed_out_solve']),
-    loops_book_solved: JSON.stringify({ 'intro-masyu': 1 }),
+    loops_book_solved: JSON.stringify({ 'intro-masyu': { n: 1, v: 'v1' } }),
   });
   const store = createStore(backend);
   const { adapter, docs, triggerAuth } = makeFakeFirebase({
-    u1: { solved: ['other_device'], bookCounts: { 'slither-7x7-beginner': 3 }, clearedAt: 200 },
+    u1: {
+      solved: ['other_device', 'd2', 'd3'],
+      bookCounts: { 'slither-7x7-beginner': { n: 3, v: 'vs1' } },
+      clearedAt: 200,
+    },
   });
-  createCloudSync({ store, firebaseAdapter: adapter, win: null });
+  createCloudSync({
+    store,
+    firebaseAdapter: adapter,
+    win: null,
+    getBookVersions: () => ({ 'intro-masyu': 'v1', 'slither-7x7-beginner': 'vs1' }),
+  });
   await triggerAuth({ uid: 'u1' });
 
   const localSolved = JSON.parse(store.get('loops_solved'));
-  assert.deepEqual(localSolved.sort(), ['other_device', 'signed_out_solve']);
-  assert.deepEqual(docs.get('u1').solved.sort(), ['other_device', 'signed_out_solve']);
+  assert.deepEqual(localSolved.sort(), ['d2', 'd3', 'other_device', 'signed_out_solve']);
+  assert.deepEqual(docs.get('u1').solved.sort(), ['d2', 'd3', 'other_device', 'signed_out_solve']);
   const counts = JSON.parse(store.get('loops_book_solved'));
-  assert.equal(counts['slither-7x7-beginner'], 3);
+  assert.deepEqual(counts['slither-7x7-beginner'], { n: 3, v: 'vs1' });
 });
 
-test('cloudSync sanitizes invalid cloud bookCounts and pushes back newer local bookCounts', async () => {
+test('cloudSync sanitizes invalid or stale-version cloud bookCounts and pushes back newer local bookCounts', async () => {
   const backend = memoryBackend({
     [OWNER_KEY]: 'u1',
     loops_solved: JSON.stringify(['s1', 's2']),
-    loops_book_solved: JSON.stringify({ 'intro-masyu': 2 }),
+    loops_book_solved: JSON.stringify({
+      'intro-masyu': { n: 2, v: 'v2' },
+      'slither-7x7-hard': { n: 2, v: 'v_new' },
+      'unopened-rebuilt': { n: 40, v: 'v_old' },
+    }),
   });
   const store = createStore(backend);
   const { adapter, docs, triggerAuth } = makeFakeFirebase({
-    u1: { solved: ['s1', 's2'], bookCounts: { 'intro-masyu': 1, badInf: Infinity, badNeg: -3, badFloat: 2.5 } },
+    u1: {
+      solved: ['s1', 's2'],
+      bookCounts: {
+        'intro-masyu': { n: 1, v: 'v2' },
+        'slither-7x7-hard': 40,
+        'unopened-rebuilt': { n: 40, v: 'v_old' },
+        badInf: Infinity,
+        badNeg: -3,
+        badFloat: 2.5,
+      },
+    },
   });
-  createCloudSync({ store, firebaseAdapter: adapter, win: null });
+  createCloudSync({
+    store,
+    firebaseAdapter: adapter,
+    win: null,
+    getBookVersions: () => ({
+      'intro-masyu': 'v2',
+      'slither-7x7-hard': 'v_new',
+      'unopened-rebuilt': 'v_new2',
+    }),
+  });
   await triggerAuth({ uid: 'u1' });
 
   const localCounts = JSON.parse(store.get('loops_book_solved'));
-  assert.equal(localCounts['intro-masyu'], 2);
+  assert.deepEqual(localCounts['intro-masyu'], { n: 2, v: 'v2' });
+  assert.deepEqual(localCounts['slither-7x7-hard'], { n: 2, v: 'v_new' }, 'legacy unversioned 40 must never overwrite versioned 2');
+  assert.equal(localCounts['unopened-rebuilt'], undefined, 'stale-version local and cloud counts for rebuilt books must be pruned');
   assert.equal(localCounts.badInf, undefined);
   assert.equal(localCounts.badNeg, undefined);
   assert.equal(localCounts.badFloat, undefined);
-  assert.equal(docs.get('u1').bookCounts['intro-masyu'], 2, 'newer local bookCounts must push back even when solved list matches');
+  assert.deepEqual(docs.get('u1').bookCounts['intro-masyu'], { n: 2, v: 'v2' }, 'newer local bookCounts must push back even when solved list matches');
+  assert.deepEqual(docs.get('u1').bookCounts['slither-7x7-hard'], { n: 2, v: 'v_new' }, 'rebuilt book version must replace stale cloud count');
 });

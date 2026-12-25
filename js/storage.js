@@ -3,7 +3,8 @@
 
 import {
   SAVE_PREFIX, KEY_SOLVED, KEY_BOOK_SOLVED, KEY_LAST, KEY_FILE_BOOK,
-  readJsonList, readJsonObject, warnOnce,
+  readJsonList, readJsonObject, parseBookCountEntry, readBookCountsRaw,
+  warnOnce,
 } from './storage_keys.js';
 
 const MAX_LOCAL_FILE_CHARS = 512 * 1024;
@@ -80,8 +81,8 @@ export function exportProgress(store, now = new Date()) {
   const solved = readJsonList(store, KEY_SOLVED);
 
   const bookSolved = {};
-  for (const [k, v] of Object.entries(readJsonObject(store, KEY_BOOK_SOLVED))) {
-    if (typeof k === 'string' && Number.isInteger(v) && v >= 0) bookSolved[k] = v;
+  for (const [k, entry] of Object.entries(readBookCountsRaw(store))) {
+    bookSolved[k] = entry.v ? { n: entry.n, v: entry.v } : entry.n;
   }
 
   const saves = {};
@@ -118,7 +119,7 @@ export function exportProgress(store, now = new Date()) {
  * missing saves or upgrading an unsolved local save with a solved backup save), and clears cached
  * `loops_book_solved` counts so the caller recomputes them accurately.
  */
-export function importProgress(store, input, { mode = 'merge', onFull } = {}) {
+export function importProgress(store, input, { mode = 'merge', onFull, bookVersions = null } = {}) {
   let data;
   if (typeof input === 'string') {
     try { data = JSON.parse(input); } catch {
@@ -191,21 +192,30 @@ export function importProgress(store, input, { mode = 'merge', onFull } = {}) {
     }
   }
 
-  // Merge bookSolved hints conservatively (recomputed on demand when books open)
+  // Merge only version-matched bookSolved counts (never accept unversioned or mismatched stale counts).
   const mergedBookSolved = {};
   if (mode !== 'replace') {
-    for (const [k, v] of Object.entries(readJsonObject(store, KEY_BOOK_SOLVED))) {
-      if (Number.isInteger(v) && v >= 0) mergedBookSolved[k] = v;
+    for (const [k, entry] of Object.entries(readBookCountsRaw(store))) {
+      const expV = bookVersions && typeof bookVersions[k] === 'string' ? bookVersions[k] : '';
+      if (expV && entry.v !== expV) continue;
+      if (entry.v && entry.n <= mergedSolved.size) mergedBookSolved[k] = entry;
     }
   }
   if (data.bookSolved && typeof data.bookSolved === 'object' && !Array.isArray(data.bookSolved)) {
-    for (const [k, v] of Object.entries(data.bookSolved)) {
-      if (typeof k === 'string' && Number.isInteger(v) && v >= 0) {
-        mergedBookSolved[k] = Math.max(mergedBookSolved[k] || 0, v);
-      }
+    for (const [k, raw] of Object.entries(data.bookSolved)) {
+      const inc = parseBookCountEntry(raw);
+      if (!k || !inc || !inc.v || inc.n > mergedSolved.size) continue;
+      const expV = bookVersions && typeof bookVersions[k] === 'string' ? bookVersions[k] : '';
+      if (expV && inc.v !== expV) continue;
+      const loc = mergedBookSolved[k];
+      if (!loc || (loc.v === inc.v && inc.n > loc.n)) mergedBookSolved[k] = inc;
     }
   }
-  store.set(KEY_BOOK_SOLVED, JSON.stringify(mergedBookSolved));
+  if (Object.keys(mergedBookSolved).length > 0) {
+    store.set(KEY_BOOK_SOLVED, JSON.stringify(mergedBookSolved));
+  } else {
+    store.del(KEY_BOOK_SOLVED);
+  }
 
   if (data.last && typeof data.last === 'object' && typeof data.last.book === 'string'
     && Number.isInteger(data.last.idx) && data.last.idx >= 0 && !store.get(KEY_LAST)) {
