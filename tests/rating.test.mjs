@@ -1714,3 +1714,76 @@ test('multi-solution soundness fuzz: every non-uniqueness rule agrees with ALL s
   assert.ok(deductionsChecked >= 500, `expected >= 500 multi-solution deductions checked, got ${deductionsChecked}`);
   assert.ok(rulesExercised.size >= 40, `expected >= 40 distinct rules exercised, got ${rulesExercised.size}`);
 });
+
+test('L1-L3 rules (blackSandwich, blackDiagWhite, slither23) fire soundly and explain cleanly', () => {
+  // 1. blackSandwich: blacks at (0,1) and (0,3) on 5x5 -> midpoint (0,2) has Up=border -> cross out Down (0,2)-(1,2)
+  const Pbs = compile({ name: 'bs', rows: 5, cols: 5, clues: [{ r: 0, c: 1, t: 'B' }, { r: 0, c: 3, t: 'B' }] });
+  const rBS = RULES.find((r) => r.id === 'blackSandwich');
+  const hbs = rBS.find(Pbs, initialState(Pbs));
+  const bsDown = Pbs.ed[(0 * 5 + 2) * 4 + 2];
+  assert.ok(hbs.some((h) => h.sets.some(([k, x, v]) => k === 'e' && x === bsDown && v === E_OFF)), 'blackSandwich crosses out open sideways exit on border');
+  assert.ok(explainStep(Pbs, { rule: 'blackSandwich', sets: hbs[0].sets, info: hbs[0].info }).text.includes('cannot turn'));
+
+  // Interior blackSandwich: blacks at (2,1) and (2,3), Up blocked at (2,2) -> cross out Down
+  const Pbs2 = compile({ name: 'bs2', rows: 5, cols: 5, clues: [{ r: 2, c: 1, t: 'B' }, { r: 2, c: 3, t: 'B' }] });
+  const stBs2 = initialState(Pbs2);
+  assert.equal(rBS.find(Pbs2, stBs2).length, 0, 'blackSandwich must not fire when both sideways exits are open');
+  stBs2.e[Pbs2.ed[(2 * 5 + 2) * 4 + 0]] = E_OFF;
+  const hbs2 = rBS.find(Pbs2, stBs2);
+  assert.ok(hbs2.some((h) => h.sets.some(([k, x, v]) => k === 'e' && x === Pbs2.ed[(2 * 5 + 2) * 4 + 2] && v === E_OFF)));
+
+  // 2. blackDiagWhite: 3 subcases on 6x6 with B at (2,2) and W at (1,3) (quadrant Up+Right)
+  const Pbd = compile({ name: 'bdw', rows: 6, cols: 6, clues: [{ r: 2, c: 2, t: 'B' }, { r: 1, c: 3, t: 'W' }] });
+  const rBD = RULES.find((r) => r.id === 'blackDiagWhite');
+  // 2a. forcedSide: Up ON at B(2,2) -> Right OFF, Left 2 steps ON
+  const stFs = initialState(Pbd);
+  stFs.e[Pbd.ed[(2 * 6 + 2) * 4 + 0]] = E_ON;
+  const hFs = rBD.find(Pbd, stFs).filter((h) => h.info.mode === 'forcedSide');
+  assert.ok(hFs.length >= 1, 'blackDiagWhite forcedSide fires');
+  assert.ok(hFs[0].sets.some(([k, x, v]) => k === 'e' && x === Pbd.ed[(2 * 6 + 2) * 4 + 1] && v === E_OFF));
+  assert.ok(hFs[0].sets.some(([k, x, v]) => k === 'e' && x === Pbd.ed[(2 * 6 + 2) * 4 + 3] && v === E_ON));
+  assert.ok(explainStep(Pbd, { rule: 'blackDiagWhite', sets: hFs[0].sets, info: hFs[0].info }).text.includes('diagonal white circle'));
+
+  // 2b. oppCorner: opposite corner C=(3,1), turn into (2,1) ON -> cross out C->(3,2)
+  const stOc = initialState(Pbd);
+  stOc.e[Pbd.ed[(3 * 6 + 1) * 4 + 0]] = E_ON; // (3,1)-(2,1)
+  const hOc = rBD.find(Pbd, stOc).filter((h) => h.info.mode === 'oppCorner');
+  assert.ok(hOc.length >= 1, 'blackDiagWhite oppCorner fires');
+  assert.ok(hOc[0].sets.some(([k, x, v]) => k === 'e' && x === Pbd.ed[(3 * 6 + 1) * 4 + 1] && v === E_OFF));
+  assert.ok(explainStep(Pbd, { rule: 'blackDiagWhite', sets: hOc[0].sets, info: hOc[0].info }).text.includes('Turning at'));
+
+  // 2c. oppDiagWhites: B(2,2), W1(1,3), W2(3,1); block (3,2)-(3,3) -> force (3,2)-(4,2) ON
+  const Pbd2 = compile({ name: 'bdw2', rows: 6, cols: 6, clues: [{ r: 2, c: 2, t: 'B' }, { r: 1, c: 3, t: 'W' }, { r: 3, c: 1, t: 'W' }] });
+  const stOd = initialState(Pbd2);
+  stOd.e[Pbd2.ed[(3 * 6 + 2) * 4 + 1]] = E_OFF; // (3,2)-(3,3) OFF
+  const hOd = rBD.find(Pbd2, stOd).filter((h) => h.info.mode === 'oppDiagWhites');
+  assert.ok(hOd.length >= 1, 'blackDiagWhite oppDiagWhites fires');
+  assert.ok(hOd[0].sets.some(([k, x, v]) => k === 'e' && x === Pbd2.ed2[(2 * 6 + 2) * 4 + 2] && v === E_ON));
+  assert.ok(explainStep(Pbd2, { rule: 'blackDiagWhite', sets: hOd[0].sets, info: hOd[0].info }).text.includes('cannot flank'));
+
+  // 3. slither23: 2 at (1,1), 3 at (1,2) on 4x4 vertex grid (3x3 faces)
+  //    far2 is Left side of (1,1): (1,1)-(2,1). Outward collinear extensions from shared edge (1,2)-(2,2):
+  //    Up from (1,2) = (0,2)-(1,2), Down from (2,2) = (2,2)-(3,2).
+  const Ps23 = compile({ name: 's23', rows: 4, cols: 4, clues: [], slither: [{ r: 1, c: 1, n: 2 }, { r: 1, c: 2, n: 3 }] });
+  const rS23 = RULES.find((r) => r.id === 'slither23');
+  const far2E = Ps23.faceEdges[(1 * 3 + 1) * 4 + 3];
+  const extUp = Ps23.ed[(1 * 4 + 2) * 4 + 0];
+  const extDn = Ps23.ed[(2 * 4 + 2) * 4 + 2];
+
+  // 3a. farOff: far2 OFF -> both outward extensions OFF
+  const st23a = initialState(Ps23);
+  st23a.e[far2E] = E_OFF;
+  const h23a = rS23.find(Ps23, st23a);
+  assert.ok(h23a.length >= 1 && h23a[0].info.mode === 'farOff');
+  assert.ok(h23a[0].sets.some(([k, x, v]) => k === 'e' && x === extUp && v === E_OFF));
+  assert.ok(h23a[0].sets.some(([k, x, v]) => k === 'e' && x === extDn && v === E_OFF));
+  assert.ok(explainStep(Ps23, { rule: 'slither23', sets: h23a[0].sets, info: h23a[0].info }).text.includes('far side'));
+
+  // 3b. outOn (contrapositive): extUp ON -> far2 ON
+  const st23b = initialState(Ps23);
+  st23b.e[extUp] = E_ON;
+  const h23b = rS23.find(Ps23, st23b);
+  assert.ok(h23b.length >= 1 && h23b[0].info.mode === 'outOn');
+  assert.ok(h23b[0].sets.some(([k, x, v]) => k === 'e' && x === far2E && v === E_ON));
+  assert.ok(explainStep(Ps23, { rule: 'slither23', sets: h23b[0].sets, info: h23b[0].info }).text.includes('far side'));
+});

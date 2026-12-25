@@ -716,29 +716,36 @@ function findWhiteNoTurnAxis(P, st) {
   return out;
 }
 
-function findBlackBlockedTarget(P, st) {
+
+/**
+ * L1 (`blackSandwich`, Medium 13): two black circles two cells apart in a row or column (`i` and `j`)
+ * prevent the midpoint `mid` from turning (a turn would end a black circle's leg after 1 step).
+ * So `mid`'s two sideways exits must match (both ON or both OFF): if one is blocked by a border or X,
+ * cross out the other.
+ */
+function findBlackSandwich(P, st) {
   const out = [];
   const cl = clueOf(P, st);
+  const { ed, nb, step2 } = P;
+  const e = st.e;
+  const seen = new Set();
   for (const i of blacksOf(P, st)) {
-    for (let d = 0; d < 4; d++) {
-      const x1 = P.ed[i * 4 + d], x2 = P.ed2[i * 4 + d], n2 = P.step2[i * 4 + d];
-      if (x1 < 0 || x2 < 0 || n2 < 0 || st.e[x1] === E_OFF || st.e[x2] === E_OFF) continue;
-      let bad = false, reason = '';
-      if (cl[n2] === WHITE) {
-        const nextE = P.ed[n2 * 4 + d];
-        if (nextE < 0 || st.e[nextE] === E_OFF) { bad = true; reason = 'whiteWall'; }
-      } else if (cl[n2] === BLACK) {
-        const nextE = P.ed[n2 * 4 + d];
-        if (nextE >= 0 && st.e[nextE] === E_ON) { bad = true; reason = 'blackStraight'; }
+    for (let d = 1; d <= 2; d++) { // only R (1) and D (2) to visit each pair once
+      const j = step2[i * 4 + d];
+      if (j < 0 || cl[j] !== BLACK) continue;
+      const mid = nb[i * 4 + d];
+      if (mid < 0) continue;
+      const pA = ed[mid * 4 + ((d + 1) & 3)];
+      const pB = ed[mid * 4 + ((d + 3) & 3)];
+      const blkA = pA < 0 || e[pA] === E_OFF;
+      const blkB = pB < 0 || e[pB] === E_OFF;
+      if (blkA && pB >= 0 && e[pB] === E_UNKNOWN && !seen.has(pB)) {
+        seen.add(pB);
+        out.push({ sets: [['e', pB, E_OFF]], info: { b1: i, b2: j, cell: mid, edge: pB, blockedEdge: pA } });
+      } else if (blkB && pA >= 0 && e[pA] === E_UNKNOWN && !seen.has(pA)) {
+        seen.add(pA);
+        out.push({ sets: [['e', pA, E_OFF]], info: { b1: i, b2: j, cell: mid, edge: pA, blockedEdge: pB } });
       }
-      if (!bad) continue;
-      const opp1 = P.ed[i * 4 + (d ^ 2)], opp2 = P.ed2[i * 4 + (d ^ 2)];
-      if (opp1 < 0 || opp2 < 0) continue;
-      const sets = [];
-      if (st.e[x1] === E_UNKNOWN) sets.push(['e', x1, E_OFF]);
-      if (st.e[opp1] === E_UNKNOWN) sets.push(['e', opp1, E_ON]);
-      if (st.e[opp2] === E_UNKNOWN) sets.push(['e', opp2, E_ON]);
-      if (sets.length) out.push({ sets, info: { cell: i, target: n2, dir: d ^ 2, reason } });
     }
   }
   return out;
@@ -774,6 +781,119 @@ function findBlackTwoDiagWhites(P, st) {
 }
 
 /**
+ * L2 (`blackDiagWhite`, Medium 16): a black circle `B` with a diagonally adjacent white circle `W`
+ * in quadrant `(d1, d2)` can never take both legs `d1` and `d2` (taking both would run straight past
+ * both touching sides of `W`, leaving `W` unable to go straight on either axis).
+ * Three direct consequences:
+ *   1. `forcedSide`: if `B` is already forced to take `d2` (`d2` ON or `d2^2` blocked), `B` cannot take `d1` -> go 2 cells `d1^2`.
+ *   2. `oppCorner`: opposite diagonal corner `C` cannot turn into both `nb(B, d1^2)` and `nb(B, d2^2)` (that blocks both `d1^2` and `d2^2`, forcing `B` into `d1+d2`).
+ *   3. `oppDiagWhites`: if `B` also has an opposite-diagonal white `W2` at `(d1^2, d2^2)` and `m = nb(B, d1^2)` is blocked away from `W2`, then `ed2[B, d1^2]` is forced ON whether `B` takes `d1^2` or `d1+d2^2`.
+ */
+function findBlackDiagWhite(P, st) {
+  const out = [];
+  const cl = clueOf(P, st);
+  const { ed, ed2, nb } = P;
+  const e = st.e;
+  const isLegBlocked = (u, d) => {
+    const x1 = ed[u * 4 + d], x2 = ed2[u * 4 + d];
+    if (x1 < 0 || x2 < 0 || e[x1] === E_OFF || e[x2] === E_OFF) return true;
+    const m = nb[u * 4 + d];
+    if (m < 0) return true;
+    const p1 = ed[m * 4 + ((d + 1) & 3)], p2 = ed[m * 4 + ((d + 3) & 3)];
+    return (p1 >= 0 && e[p1] === E_ON) || (p2 >= 0 && e[p2] === E_ON);
+  };
+  const seenKey = new Set();
+  for (const i of blacksOf(P, st)) {
+    for (let d1 = 0; d1 < 4; d1++) {
+      const m1 = nb[i * 4 + d1];
+      if (m1 < 0) continue;
+      for (const d2 of [(d1 + 1) & 3, (d1 + 3) & 3]) {
+        const m2 = nb[i * 4 + d2];
+        if (m2 < 0) continue;
+        const w = nb[m1 * 4 + d2];
+        if (w < 0 || cl[w] !== WHITE) continue;
+        // Require edges m1-w and m2-w to exist (grid non-void)
+        if (ed[m1 * 4 + d2] < 0 || ed[m2 * 4 + d1] < 0) continue;
+        const od1 = d1 ^ 2, od2 = d2 ^ 2;
+
+        // Subcase 1: B already forced to go d2 -> B cannot go d1 -> draw 2 cells along od1
+        const forcedD2 = (ed[i * 4 + d2] >= 0 && e[ed[i * 4 + d2]] === E_ON) || isLegBlocked(i, od2);
+        if (forcedD2) {
+          const x1 = ed[i * 4 + d1], opp1 = ed[i * 4 + od1], opp2 = ed2[i * 4 + od1];
+          if (x1 >= 0 && e[x1] !== E_ON && opp1 >= 0 && opp2 >= 0) {
+            const sets = [];
+            if (e[x1] === E_UNKNOWN) sets.push(['e', x1, E_OFF]);
+            if (e[opp1] === E_UNKNOWN) sets.push(['e', opp1, E_ON]);
+            if (e[opp2] === E_UNKNOWN) sets.push(['e', opp2, E_ON]);
+            if (sets.length) {
+              const key = `fs:${i}:${d1}`;
+              if (!seenKey.has(key)) {
+                seenKey.add(key);
+                out.push({ sets, info: { mode: 'forcedSide', cell: i, white: w, forcedDir: d2, blockedDir: d1, dir: od1 } });
+              }
+            }
+          }
+        }
+
+        // Subcase 2: opposite diagonal corner C cannot turn into both nb(B, od1) and nb(B, od2) (check once per quadrant: d1 < d2)
+        if (d1 < d2) {
+          const om1 = nb[i * 4 + od1], om2 = nb[i * 4 + od2];
+          if (om1 >= 0 && om2 >= 0) {
+            const c = nb[om1 * 4 + od2];
+            if (c >= 0 && nb[om2 * 4 + od1] === c) {
+              const e1 = ed[c * 4 + d2]; // C <-> om1 (perp to od1 at om1)
+              const e2 = ed[c * 4 + d1]; // C <-> om2 (perp to od2 at om2)
+              if (e1 >= 0 && e2 >= 0) {
+                const sets = [];
+                if (e[e1] === E_ON && e[e2] === E_UNKNOWN) {
+                  sets.push(['e', e2, E_OFF]);
+                } else if (e[e2] === E_ON && e[e1] === E_UNKNOWN) {
+                  sets.push(['e', e1, E_OFF]);
+                } else if (st.cell[c] !== LOOP) {
+                  const o1 = ed[c * 4 + od1], o2 = ed[c * 4 + od2];
+                  if ((o1 < 0 || e[o1] === E_OFF) && (o2 < 0 || e[o2] === E_OFF)) {
+                    if (e[e1] === E_UNKNOWN) sets.push(['e', e1, E_OFF]);
+                    if (e[e2] === E_UNKNOWN) sets.push(['e', e2, E_OFF]);
+                  }
+                }
+                if (sets.length) {
+                  const key = `oc:${i}:${c}`;
+                  if (!seenKey.has(key)) {
+                    seenKey.add(key);
+                    out.push({ sets, info: { mode: 'oppCorner', cell: i, white: w, corner: c, d1, d2 } });
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        // Subcase 3: opposite diagonal white W2 at (od1, od2); if om1 = nb(B, od1) is blocked on side d2, then ed2[B, od1] is ON
+        const om1 = nb[i * 4 + od1], om2 = nb[i * 4 + od2];
+        if (om1 >= 0 && om2 >= 0) {
+          const w2 = nb[om1 * 4 + od2];
+          if (w2 >= 0 && cl[w2] === WHITE && ed[om1 * 4 + od2] >= 0 && ed[om2 * 4 + od1] >= 0) {
+            const awayE = ed[om1 * 4 + d2];
+            const extE = ed2[i * 4 + od1];
+            if ((awayE < 0 || e[awayE] === E_OFF) && extE >= 0 && e[extE] === E_UNKNOWN) {
+              const key = `od:${i}:${extE}`;
+              if (!seenKey.has(key)) {
+                seenKey.add(key);
+                out.push({
+                  sets: [['e', extE, E_ON]],
+                  info: { mode: 'oppDiagWhites', cell: i, whites: [w, w2], mid: om1, edge: extE, dir: od1 },
+                });
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/**
  * A black circle cannot send its 2-step ray into a white circle 2 cells away if the intersection
  * beyond that white cannot turn (e.g. another white circle, already straight, or both turns blocked).
  */
@@ -786,7 +906,7 @@ function findBlackWhiteNoTurn(P, st) {
       if (x1 < 0 || x2 < 0 || n2 < 0 || cl[n2] !== WHITE) continue;
       if (st.e[x1] === E_ON || st.e[x1] === E_OFF || st.e[x2] === E_OFF) continue;
       const nextE = P.ed[n2 * 4 + d];
-      if (nextE < 0 || st.e[nextE] === E_OFF) continue; // handled by blackBlockedTarget
+      if (nextE < 0 || st.e[nextE] === E_OFF) continue; // handled by whiteStraight / blackExtend
       const reason = forcedStraightReason(P, st, n2, d);
       if (!reason) continue;
       const opp1 = P.ed[i * 4 + (d ^ 2)], opp2 = P.ed2[i * 4 + (d ^ 2)];
@@ -1558,145 +1678,6 @@ function findChecker(smallOnly) {
   };
 }
 
-let cpVOn = new Int16Array(0);
-let cpVUnk = new Int16Array(0);
-let cpHOn = new Int16Array(0);
-let cpHUnk = new Int16Array(0);
-let cpSeen = new Int32Array(0);
-let cpSeenSeq = 0;
-
-function findCrossingParity(P, st, opts) {
-  const { rows, cols, ed, numEdges } = P;
-  const e = st.e;
-  const fast = Boolean(opts && opts.fast);
-  const W = cols + 1, H = rows + 1;
-  const vSize = rows * W, hSize = cols * H;
-  if (cpVOn.length < vSize) { cpVOn = new Int16Array(vSize); cpVUnk = new Int16Array(vSize); }
-  if (cpHOn.length < hSize) { cpHOn = new Int16Array(hSize); cpHUnk = new Int16Array(hSize); }
-  if (cpSeen.length < numEdges) { cpSeen = new Int32Array(numEdges); cpSeenSeq = 0; }
-  let seenTag = ++cpSeenSeq;
-  if (seenTag >= 0x7fffffff) { cpSeen.fill(0); seenTag = cpSeenSeq = 1; }
-
-  // Vertical boundary prefix sums: row r (1..rows-1) holds edges between row r-1 and row r
-  for (let r = 1; r < rows; r++) {
-    const base = r * W;
-    let sOn = 0, sUnk = 0;
-    cpVOn[base] = 0;
-    cpVUnk[base] = 0;
-    const rowOff = r * cols * 4;
-    for (let c = 0; c < cols; c++) {
-      const x = ed[rowOff + c * 4];
-      const ev = x >= 0 ? e[x] : E_OFF;
-      if (ev === E_ON) sOn++;
-      else if (ev === E_UNKNOWN) sUnk++;
-      cpVOn[base + c + 1] = sOn;
-      cpVUnk[base + c + 1] = sUnk;
-    }
-  }
-  // Horizontal boundary prefix sums: col c (1..cols-1) holds edges between col c-1 and col c
-  for (let c = 1; c < cols; c++) {
-    const base = c * H;
-    let sOn = 0, sUnk = 0;
-    cpHOn[base] = 0;
-    cpHUnk[base] = 0;
-    for (let r = 0; r < rows; r++) {
-      const x = ed[(r * cols + c) * 4 + 3];
-      const ev = x >= 0 ? e[x] : E_OFF;
-      if (ev === E_ON) sOn++;
-      else if (ev === E_UNKNOWN) sUnk++;
-      cpHOn[base + r + 1] = sOn;
-      cpHUnk[base + r + 1] = sUnk;
-    }
-  }
-
-  const out = [];
-  const emitRect = (r1, r2, c1, c2, topUnk, botUnk, leftUnk) => {
-    let lastX = -1;
-    if (topUnk === 1) {
-      for (let c = c1; c <= c2; c++) { const x = ed[(r1 * cols + c) * 4 + 0]; if (x >= 0 && e[x] === E_UNKNOWN) { lastX = x; break; } }
-    } else if (botUnk === 1) {
-      for (let c = c1; c <= c2; c++) { const x = ed[(r2 * cols + c) * 4 + 2]; if (x >= 0 && e[x] === E_UNKNOWN) { lastX = x; break; } }
-    } else if (leftUnk === 1) {
-      for (let r = r1; r <= r2; r++) { const x = ed[(r * cols + c1) * 4 + 3]; if (x >= 0 && e[x] === E_UNKNOWN) { lastX = x; break; } }
-    } else {
-      for (let r = r1; r <= r2; r++) { const x = ed[(r * cols + c2) * 4 + 1]; if (x >= 0 && e[x] === E_UNKNOWN) { lastX = x; break; } }
-    }
-    if (lastX < 0 || cpSeen[lastX] === seenTag) return;
-    cpSeen[lastX] = seenTag;
-
-    const on = (r1 > 0 ? cpVOn[r1 * W + c2 + 1] - cpVOn[r1 * W + c1] : 0)
-      + (r2 < rows - 1 ? cpVOn[(r2 + 1) * W + c2 + 1] - cpVOn[(r2 + 1) * W + c1] : 0)
-      + (c1 > 0 ? cpHOn[c1 * H + r2 + 1] - cpHOn[c1 * H + r1] : 0)
-      + (c2 < cols - 1 ? cpHOn[(c2 + 1) * H + r2 + 1] - cpHOn[(c2 + 1) * H + r1] : 0);
-    const val = (on & 1) ? E_ON : E_OFF;
-    if (fast) {
-      out.push({ sets: [['e', lastX, val]], info: null });
-      return;
-    }
-    const area = [];
-    for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) {
-      const u = r * cols + c;
-      if (!P.hasVoids || !P.isVoid[u]) area.push(u);
-    }
-    out.push({ sets: [['e', lastX, val]], info: { edge: lastX, val, rect: [r1, r2, c1, c2], on, area } });
-  };
-
-  // 1. Row cuts and column cuts (cheapest to see)
-  for (let r = 0; r < rows - 1; r++) {
-    if (cpVUnk[(r + 1) * W + cols] === 1) emitRect(0, r, 0, cols - 1, 0, 1, 0);
-  }
-  for (let c = 0; c < cols - 1; c++) {
-    if (cpHUnk[(c + 1) * H + rows] === 1) emitRect(0, rows - 1, 0, c, 0, 0, 0);
-  }
-  // 2. Corner-anchored quadrants
-  for (let r = 0; r < rows - 1; r++) {
-    const rb = (r + 1) * W;
-    const rowEndUnk = cpVUnk[rb + cols];
-    for (let c = 0; c < cols - 1; c++) {
-      const cb = (c + 1) * H;
-      const bLeft = cpVUnk[rb + c + 1];
-      const rTop = cpHUnk[cb + r + 1];
-      if (bLeft + rTop === 1) emitRect(0, r, 0, c, 0, bLeft, 0);
-      const bRight = rowEndUnk - bLeft;
-      if (bRight + rTop === 1) emitRect(0, r, c + 1, cols - 1, 0, bRight, rTop);
-      const rBot = cpHUnk[cb + rows] - rTop;
-      if (bLeft + rBot === 1) emitRect(r + 1, rows - 1, 0, c, bLeft, 0, 0);
-      if (bRight + rBot === 1) emitRect(r + 1, rows - 1, c + 1, cols - 1, bRight, 0, rBot);
-    }
-  }
-  // 3. Small rectangles up to 4x4 (with monotonic pruning on leftUnk / topUnk+botUnk)
-  for (let r1 = 0; r1 < rows; r1++) {
-    const r1Base = r1 * W;
-    const maxH = rows - r1 < 4 ? rows - r1 : 4;
-    for (let c1 = 0; c1 < cols; c1++) {
-      const c1Base = c1 * H;
-      const maxW = cols - c1 < 4 ? cols - c1 : 4;
-      const t0 = r1 > 0 ? cpVUnk[r1Base + c1] : 0;
-      const l0 = c1 > 0 ? cpHUnk[c1Base + r1] : 0;
-      for (let h = 1; h <= maxH; h++) {
-        const r2 = r1 + h - 1;
-        const leftUnk = c1 > 0 ? cpHUnk[c1Base + r2 + 1] - l0 : 0;
-        if (leftUnk > 1) break; // leftUnk only grows with h
-        const r2Next = r2 + 1;
-        const hasBot = r2 < rows - 1;
-        const r2Base = hasBot ? r2Next * W : 0;
-        const b0 = hasBot ? cpVUnk[r2Base + c1] : 0;
-        for (let w = 1; w <= maxW; w++) {
-          if (h === 1 && w === 1) continue; // single cell is just forcedExits / deadEnd
-          const c2 = c1 + w - 1;
-          const topUnk = r1 > 0 ? cpVUnk[r1Base + c2 + 1] - t0 : 0;
-          const botUnk = hasBot ? cpVUnk[r2Base + c2 + 1] - b0 : 0;
-          const sum3 = topUnk + botUnk + leftUnk;
-          if (sum3 > 1) break; // topUnk and botUnk only grow with w
-          const rightUnk = c2 < cols - 1 ? cpHUnk[(c2 + 1) * H + r2Next] - cpHUnk[(c2 + 1) * H + r1] : 0;
-          if (sum3 + rightUnk === 1) emitRect(r1, r2, c1, c2, topUnk, botUnk, leftUnk);
-        }
-      }
-    }
-  }
-  return out;
-}
-
 /**
  * Named Hard Masyu rule (`blackBothTurnsFail`):
  * Centered purely on a single black circle `b`: if extending 2 cells in direction `d` leaves BOTH
@@ -1977,11 +1958,12 @@ export const RULES = [
   defRule({ id: 'twoWhitesStraight', tier: 'Medium', weight: 12, circleOnly: true, find: findTwoWhitesStraight, label: 'two touching white circles with a straight segment entering one cannot connect, so both cross perpendicular' }),
   defRule({ id: 'grayWhiteNoTurn', tier: 'Medium', weight: 12, grayOnly: true, find: findGrayWhiteNoTurn, label: 'a gray circle that cannot make a valid white-circle turn on either axis must be black' }),
   defRule({ id: 'grayCommonEdge', tier: 'Medium', weight: 13, grayOnly: true, find: findGrayCommonEdge, label: 'an edge around a gray circle that is forced whether the circle turns out white or black is forced immediately' }),
+  defRule({ id: 'blackSandwich', tier: 'Medium', weight: 13, circleOnly: true, find: findBlackSandwich, label: 'the dot between two black circles two cells apart cannot turn, so blocking one sideways exit crosses out the other' }),
   defRule({ id: 'whiteNoTurnAxis', tier: 'Medium', weight: 14, circleOnly: true, find: findWhiteNoTurnAxis, label: 'a white circle cannot use an axis whose two neighbors are both unable to turn' }),
   defRule({ id: 'blackNoEarlyClose', tier: 'Medium', weight: 14, circleOnly: true, find: findBlackNoEarlyClose, label: 'a black circle cannot extend two cells into the other end of its own path and close the loop early' }),
   defRule({ id: 'midNoEarlyClose', tier: 'Medium', weight: 14, active: (P) => P.hasMidloop, find: findMidNoEarlyClose, label: 'a Mid-loop dot cannot extend symmetrically one step further on both sides if that would close a mini-loop' }),
-  defRule({ id: 'blackBlockedTarget', tier: 'Medium', weight: 15, circleOnly: true, find: findBlackBlockedTarget, label: 'a black circle cannot extend toward a circle two cells away that cannot accept a straight segment', noDoc: 'Cheaper local Masyu rules resolve all shipped corpus positions before this pattern fires.' }),
   defRule({ id: 'blackTwoDiagWhites', tier: 'Medium', weight: 15, circleOnly: true, find: findBlackTwoDiagWhites, label: 'a black circle flanked by two diagonally adjacent white circles cannot extend between them' }),
+  defRule({ id: 'blackDiagWhite', tier: 'Medium', weight: 16, circleOnly: true, find: findBlackDiagWhite, label: 'a black circle cannot take both legs flanking a diagonal white circle, forcing its remaining leg, banning an opposite corner turn, or extending past opposite diagonal whites' }),
   defRule({ id: 'blackWhiteNoTurn', tier: 'Medium', weight: 16, circleOnly: true, find: findBlackWhiteNoTurn, label: 'a black circle cannot extend into a white circle two cells away whose far side cannot turn' }),
   defRule({ id: 'blackMustVisitReach', tier: 'Medium', weight: 13, hybridOnly: true, circleOnly: true, find: findBlackMustVisitReach, label: 'a must-visit dot next to a black circle with a blocked side must draw the straight segment away from the black circle, or the dot would be stranded' }),
   defRule({ id: 'faceShade', tier: 'Medium', weight: 18, find: findFaceShade, label: 'basic inside/outside shading (crossing lines and X marks from the border) puts known colors on both sides of an edge' }),
@@ -2009,7 +1991,6 @@ export const RULES = [
   defRule({ id: 'faceClueChain', tier: 'Hard', weight: 50, find: (P, st, o) => ((P.hasSlither || P.hasBlockSlither) && (!P.clueCells.length || (o && o.stepCache && o.stepCache.faceSlitherEmpty)) ? [] : findFaceClueChain(P, st, o)), extra: extraFaceClue, label: 'a multi-clue Inside/Outside parity chain across 3+ clues shades a square Inside or Outside, or forces an edge' }),
   defRule({ id: 'shadeConnectClue', tier: 'Hard', weight: 51, find: findShadeConnectClue, label: 'advanced or relative Inside/Outside shading reveals a bottleneck square, doorway, or enclosed relative group — if one side of an unanchored group is cut off from the border or interior, the whole group anchors to Inside and Outside' }),
   defRule({ id: 'parityPocket', tier: 'Hard', weight: 52, costly: true, find: findParity(true), label: 'the other choice would seal off a small pocket with an odd number of open ends' }),
-  defRule({ id: 'crossingParity', tier: 'Hard', weight: 58, find: findCrossingParity, label: 'the loop crosses the border of any rectangle or band an even number of times', noDoc: 'Cheaper face-parity and pocket-parity rules resolve all shipped corpus positions before general rectangle crossing parity fires.' }),
   defRule({ id: 'chokepointArea', tier: 'Hard', weight: 64, costly: true, find: findChokepoint(false), label: 'blocking this segment would cut off a large area or leave a single chokepoint cell' }),
   defRule({ id: 'parityForces', tier: 'Hard', weight: 68, costly: true, find: findParity(false), extra: extraParity, label: 'the other choice would seal off an area with an odd number of open ends' }),
   defRule({ id: 'symmetry', tier: 'Hard', weight: 70, usesUniqueness: true, find: findSymmetry, label: 'a puzzle with exact symmetry and a unique solution must have a symmetric loop' }),

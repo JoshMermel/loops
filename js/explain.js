@@ -237,16 +237,24 @@ function describeChainStep(P, s) {
       return `${c} cannot connect ${cellName(P, info.a)} and ${cellName(P, info.b)} early, so it must use ${edgeName(P, info.edge)}`;
     case 'whiteNoTurnAxis':
       return `the white circle at ${c} cannot turn along its blocked axis and must go ${info.axis === 'v' ? 'vertically' : 'horizontally'}`;
-    case 'blackBlockedTarget':
-      return `the black circle at ${c} must avoid its blocked side and go two cells ${DIR_WORD[info.dir]}`;
     case 'blackNoEarlyClose':
       return `the black circle at ${c} cannot extend two cells ${DIR_WORD[info.blockedDir]} into ${cellName(P, info.target)} without closing the loop early, so it goes two cells ${DIR_WORD[info.dir]}`;
     case 'grayNoEarlyClose':
       return `turning ${DIR_WORD[info.blockedDir]} at gray circle ${c} would force a two-cell black leg into ${cellName(P, info.target)} and close the loop early`;
     case 'graySameDiag':
       return `the ${info.isShingoki ? 'gray Shingoki diamond' : 'gray circle'} at ${c} has two same-side diagonal squares and must turn (${info.isShingoki ? 'dark' : 'black'})`;
+    case 'blackSandwich':
+      return `${c} sits between black circles ${cellName(P, info.b1)} and ${cellName(P, info.b2)} and cannot turn, so cross out ${edgeName(P, info.edge)}`;
     case 'blackTwoDiagWhites':
       return `the black circle at ${c} cannot extend between white circles ${cellName(P, info.whites[0])} and ${cellName(P, info.whites[1])}, so it goes two cells ${DIR_WORD[info.dir]}`;
+    case 'blackDiagWhite':
+      if (info.mode === 'oppCorner') {
+        return `${cellName(P, info.corner)} cannot turn into both sides of black circle ${c} without forcing it into diagonal white circle ${cellName(P, info.white)}`;
+      }
+      if (info.mode === 'oppDiagWhites') {
+        return `black circle ${c} between opposite diagonal white circles ${cellName(P, info.whites[0])} and ${cellName(P, info.whites[1])} forces ${edgeName(P, info.edge)}`;
+      }
+      return `black circle ${c} is already going ${DIR_WORD[info.forcedDir]}, so diagonal white circle ${cellName(P, info.white)} blocks it from going ${DIR_WORD[info.blockedDir]}`;
     case 'blackWhiteNoTurn':
       return `the black circle at ${c} cannot extend into white circle ${cellName(P, info.target)} and goes two cells ${DIR_WORD[info.dir]}`;
     case 'blackMustVisitReach':
@@ -274,8 +282,6 @@ function describeChainStep(P, s) {
     case 'checkerPocket':
     case 'checkerParity':
       return `full-board checkerboard counts require us to ${describeMarks(P, targetsOf(sets))}`;
-    case 'crossingParity':
-      return `even loop crossings require us to ${describeMarks(P, targetsOf(sets))}`;
     default:
       return `forced moves require us to ${describeMarks(P, targetsOf(sets))}`;
   }
@@ -660,16 +666,6 @@ export function explainStep(P, step, st = null) {
       text = `The white circle at ${cellName(P, info.cell)} must turn at one of its two ends, so it cannot go ${blocked}${why}; it must go ${info.axis === 'v' ? 'vertically' : 'horizontally'}.`;
       break;
     }
-    case 'blackBlockedTarget': {
-      roles.clue.push(info.cell, info.target);
-      nudgeRoles.clue.push(info.cell, info.target);
-      nudge = `Look at the black circle at ${cellName(P, info.cell)} and the circle at ${cellName(P, info.target)} — check whether the black circle can extend toward it.`;
-      const why = info.reason === 'whiteWall'
-        ? `the white circle at ${cellName(P, info.target)} cannot continue straight through`
-        : `the black circle at ${cellName(P, info.target)} already continues straight out the far side`;
-      text = `The black circle at ${cellName(P, info.cell)} cannot extend toward ${cellName(P, info.target)} because ${why}; so it must go two cells ${DIR_WORD[info.dir]}.`;
-      break;
-    }
     case 'midNoEarlyClose': {
       const m = P.hasMidloop && info.dotIdx !== undefined ? P.midloop[info.dotIdx] : null;
       const loc = m ? (m.dir === 'C' ? cellName(P, m.cell) : `${cellName(P, m.a)}–${cellName(P, m.b)}`) : '';
@@ -713,11 +709,49 @@ export function explainStep(P, step, st = null) {
       text = `${cellName(P, info.cell)} and ${cellName(P, info.target)} are the two ends of one open path; turning ${DIR_WORD[info.blockedDir]} at gray circle ${cellName(P, info.cell)} would make it black and force a two-cell leg into ${cellName(P, info.target)}, closing the loop early ${closeWhy} — so cross out ${edgeName(P, info.edge)}.`;
       break;
     }
+    case 'blackSandwich': {
+      roles.clue.push(info.b1, info.b2);
+      roles.focus.push(info.cell);
+      nudgeRoles.clue.push(info.b1, info.b2);
+      nudgeRoles.focus.push(info.cell);
+      const b1n = cellName(P, info.b1), b2n = cellName(P, info.b2), cn = cellName(P, info.cell);
+      const blkWhy = info.blockedEdge >= 0 ? `${edgeName(P, info.blockedEdge)} is crossed out` : 'the opposite side is the border';
+      nudge = `Look at ${cn} between black circles ${b1n} and ${b2n} — can the loop turn at ${cn}?`;
+      text = `${cn} sits between black circles ${b1n} and ${b2n}, so the loop cannot turn there (turning would end a black circle's leg after 1 segment). Since ${blkWhy}, cross out ${edgeName(P, info.edge)}.`;
+      break;
+    }
     case 'blackTwoDiagWhites': {
       roles.clue.push(info.cell, ...info.whites);
       nudgeRoles.clue.push(info.cell, ...info.whites);
       nudge = `Look at the black circle at ${cellName(P, info.cell)} and the two diagonal white circles at ${cellName(P, info.whites[0])} and ${cellName(P, info.whites[1])} — can the black circle send a ray between them?`;
       text = `The black circle at ${cellName(P, info.cell)} cannot send a ray ${DIR_WORD[info.blockedDir]} between the two diagonal white circles at ${cellName(P, info.whites[0])} and ${cellName(P, info.whites[1])} (doing so would block whichever side its second leg takes); so it must go two cells ${DIR_WORD[info.dir]}.`;
+      break;
+    }
+    case 'blackDiagWhite': {
+      const bn = cellName(P, info.cell);
+      if (info.mode === 'oppCorner') {
+        const wn = cellName(P, info.white), cn = cellName(P, info.corner);
+        roles.clue.push(info.cell, info.white);
+        roles.focus.push(info.corner);
+        nudgeRoles.clue.push(info.cell, info.white);
+        nudgeRoles.focus.push(info.corner);
+        nudge = `Look at corner ${cn} opposite diagonal white circle ${wn} across black circle ${bn}.`;
+        text = `Turning at ${cn} along both sides next to black circle ${bn} would block both of ${bn}'s opposite legs and force ${bn} into both sides of diagonal white circle ${wn} — impossible. So ${describeMarks(P, targets)}.`;
+      } else if (info.mode === 'oppDiagWhites') {
+        const w1n = cellName(P, info.whites[0]), w2n = cellName(P, info.whites[1]), mn = cellName(P, info.mid);
+        roles.clue.push(info.cell, info.whites[0], info.whites[1]);
+        roles.focus.push(info.mid);
+        nudgeRoles.clue.push(info.cell, info.whites[0], info.whites[1]);
+        nudgeRoles.focus.push(info.mid);
+        nudge = `Look at black circle ${bn} between opposite diagonal white circles ${w1n} and ${w2n}, and check ${mn}.`;
+        text = `Black circle ${bn} cannot flank either diagonal white (${w1n} or ${w2n}): whether ${bn} goes ${DIR_WORD[info.dir]} directly or goes the opposite way (pushing ${w2n} straight into ${mn}), ${edgeName(P, info.edge)} is forced — draw ${edgeName(P, info.edge)}.`;
+      } else {
+        const wn = cellName(P, info.white);
+        roles.clue.push(info.cell, info.white);
+        nudgeRoles.clue.push(info.cell, info.white);
+        nudge = `Look at black circle ${bn} and diagonal white circle ${wn} — ${bn} must go ${DIR_WORD[info.forcedDir]}.`;
+        text = `Black circle ${bn} must go ${DIR_WORD[info.forcedDir]}, so it cannot also go ${DIR_WORD[info.blockedDir]} (that would run straight past both touching sides of diagonal white circle ${wn}) — it must go two cells ${DIR_WORD[info.dir]}.`;
+      }
       break;
     }
     case 'blackWhiteNoTurn': {
@@ -1146,7 +1180,7 @@ export function explainStep(P, step, st = null) {
       const label = (par) => (info.anchored ? (par === 1 ? 'Inside' : 'Outside') : (par === 1 ? 'Side A' : 'Side B'));
       const fTag = (_, f) => ann.face(f);
       const singleClue = clueCells.length === 1;
-      const linkHelpers = { cellName, faceName: fTag, edgeName, EXT: info.EXT, slitherCounts, singleClue };
+      const linkHelpers = { cellName, faceName: fTag, edgeName, EXT: info.EXT, slitherCounts, singleClue, seenPremise: new Set() };
       const describeLink = (s, destPar) => {
         const sameColorGroup = isFaceMove && info.targetFaces && info.targetFaces.length > 1
           && info.targetFaces.some((tf) => tf.f === s.to)
@@ -1240,11 +1274,24 @@ export function explainStep(P, step, st = null) {
         }
         return describeLink(x.s, x.curP);
       });
-      const chainDesc = clauses.length
+      const rawDesc = clauses.length
         ? (truncated && omitted > 0
           ? `${clauses.join('; ')} (+${plural(omitted, 'more step')})`
           : clauses.join('; '))
         : '';
+      // Deduplicate repeated sub-clauses across merged branches and compact very long multi-clue chains
+      const segs = [];
+      const seenSeg = new Set();
+      for (const seg of rawDesc ? rawDesc.split('; ') : []) {
+        if (!seg || seenSeg.has(seg)) continue;
+        seenSeg.add(seg);
+        segs.push(seg);
+      }
+      let chainDesc = segs.join('; ');
+      if (chainDesc.length > 290 && segs.length > 2) {
+        const tail = segs[segs.length - 1].replace(/^then\s+/i, '');
+        chainDesc = `${segs[0]}; …; ${tail}`;
+      }
       const heading = isSl || !clueCells.length
         ? 'Inside/outside shading'
         : (variantCopies.length === 1 && !hasCircleClues
@@ -1437,17 +1484,6 @@ export function explainStep(P, step, st = null) {
       const hypTxt = info.hyp === E_ON ? `drawing ${edgeName(P, info.edge)}` : `crossing out ${edgeName(P, info.edge)}`;
       const resTxt = info.hyp === E_ON ? `cross out ${edgeName(P, info.edge)}` : `draw ${edgeName(P, info.edge)}`;
       text = `If you tried ${hypTxt}, the highlighted area would be sealed off with ${plural(info.ends.length, 'open end')} (odd, so they can't all pair up); therefore ${resTxt}.`;
-      break;
-    }
-    case 'crossingParity': {
-      const [a, b] = edgeCells(P, info.edge);
-      roles.focus.push(a, b);
-      roles.area.push(...(info.area || []));
-      nudgeRoles.focus.push(a, b);
-      nudgeRoles.area.push(...(info.area || []));
-      nudge = `Look at the highlighted rectangle and ${edgeName(P, info.edge)} — count how many times the loop crosses its border.`;
-      const act = info.val === E_ON ? `must be drawn` : `cannot be drawn`;
-      text = `The loop must cross the border of the highlighted rectangle an even number of times (${info.on} crossings so far, 1 undecided), so ${edgeName(P, info.edge)} ${act}.`;
       break;
     }
     case 'symmetry': {

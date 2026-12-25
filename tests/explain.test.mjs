@@ -541,11 +541,9 @@ test('describeChainStep handles samePathExits & closingCell, and non-armory / un
   assert.ok(te.text.includes('C2') && te.text.includes('C3–C4'), `unexpected tryEdge trace text: ${te.text}`);
   assert.equal(te.text.includes('1–1'), false, `garbled edge name in trace: ${te.text}`);
 
-  // All 3 rules absent from armory.csv produce valid explanations, nudges, and nudgeRoles
+  // Rules absent from armory.csv produce valid explanations, nudges, and nudgeRoles
   for (const step of [
     { rule: 'samePathExits', tier: 'Medium', weight: 12, sets: [['e', e1, E_ON]], info: { cell: 2 * 5 + 2, a: 2 * 5 + 1, b: 1 * 5 + 2, edge: e1 } },
-    { rule: 'blackBlockedTarget', tier: 'Medium', weight: 14, sets: [['e', e0, E_ON]], info: { cell: 2 * 5 + 2, target: 2 * 5 + 0, dir: 1, reason: 'whiteWall' } },
-    { rule: 'crossingParity', tier: 'Hard', weight: 32, sets: [['e', e0, E_ON]], info: { edge: e0, val: E_ON, on: 1, area: [0, 1, 5, 6] } },
   ]) {
     const exp = explainStep(P, step);
     assert.ok(exp.text.length > 20 && exp.nudge.length > 15);

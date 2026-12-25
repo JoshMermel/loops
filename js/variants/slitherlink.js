@@ -1234,6 +1234,62 @@ function findSlitherMustVisitCorner(P, st) {
   return out;
 }
 
+/**
+ * L3 (`slither23`, Medium 14): a 2 square orthogonally adjacent to a 3 square.
+ * Entering either shared corner from outside along the line of their shared edge is incompatible
+ * with crossing out the 2's far side (if the shared edge is ON, the other shared corner gets degree 3;
+ * if the shared edge is OFF, the 3 takes its other three sides and leaves the 2 with at most 1 side):
+ *   - If the 2's far side is crossed out (or absent), cross out both outward collinear shared-corner extensions.
+ *   - Conversely, if either outward collinear extension is ON, draw the 2's far side.
+ */
+function findSlither23(P, st) {
+  if (!P.hasSlither) return [];
+  const { slither, slitherNum, faceEdges: fe, ed, cols } = P;
+  const fr = P.rows - 1, fc = cols - 1;
+  const e = st.e;
+  const out = [];
+  const DIRS = [
+    [-1, 0, 0, 2, 0, 0, 0, 1, 3, 1], // 3 is UP of 2: shared=top(0), far2=bot(2), vL=(r,c) outL=L(3), vR=(r,c+1) outR=R(1)
+    [1, 0, 2, 0, 1, 0, 1, 1, 3, 1],  // 3 is DOWN of 2: shared=bot(2), far2=top(0), vL=(r+1,c) outL=L(3), vR=(r+1,c+1) outR=R(1)
+    [0, -1, 3, 1, 0, 0, 1, 0, 0, 2], // 3 is LEFT of 2: shared=left(3), far2=right(1), vA=(r,c) outA=U(0), vB=(r+1,c) outB=D(2)
+    [0, 1, 1, 3, 0, 1, 1, 1, 0, 2],  // 3 is RIGHT of 2: shared=right(1), far2=left(3), vA=(r,c+1) outA=U(0), vB=(r+1,c+1) outB=D(2)
+  ];
+  for (let k = 0; k < slither.length; k++) {
+    const sc = slither[k];
+    if (sc.n !== 2) continue;
+    const { r, c, f } = sc;
+    const f4 = f * 4;
+    for (let di = 0; di < 4; di++) {
+      const [dr, dc, sIdx, farIdx, v1r, v1c, v2r, v2c, d1, d2] = DIRS[di];
+      const r3 = r + dr, c3 = c + dc;
+      if (r3 < 0 || r3 >= fr || c3 < 0 || c3 >= fc) continue;
+      const f3 = r3 * fc + c3;
+      if (slitherNum[f3] !== 3) continue;
+      const f34 = f3 * 4;
+      if (fe[f34] < 0 || fe[f34 + 1] < 0 || fe[f34 + 2] < 0 || fe[f34 + 3] < 0) continue;
+      const shared = fe[f4 + sIdx];
+      if (shared < 0) continue;
+      const far2 = fe[f4 + farIdx];
+      const v1 = (r + v1r) * cols + (c + v1c);
+      const v2 = (r + v2r) * cols + (c + v2c);
+      const out1 = ed[v1 * 4 + d1];
+      const out2 = ed[v2 * 4 + d2];
+      if (far2 < 0 || e[far2] === E_OFF) {
+        const sets = [];
+        if (out1 >= 0 && e[out1] === E_UNKNOWN) sets.push(['e', out1, E_OFF]);
+        if (out2 >= 0 && e[out2] === E_UNKNOWN) sets.push(['e', out2, E_OFF]);
+        if (sets.length) {
+          out.push({ sets, info: { face: f, face2: f3, mode: 'farOff', v1, v2 } });
+        }
+      } else if (e[far2] === E_UNKNOWN && ((out1 >= 0 && e[out1] === E_ON) || (out2 >= 0 && e[out2] === E_ON))) {
+        const enterV = (out1 >= 0 && e[out1] === E_ON) ? v1 : v2;
+        out.push({ sets: [['e', far2, E_ON]], info: { face: f, face2: f3, mode: 'outOn', cell: enterV } });
+      }
+    }
+  }
+  return out;
+}
+
 // Reusable zero-allocation scratch buffers for findSlitherPair (never called recursively)
 let slSimE = new Int8Array(0);
 let slVertMark = new Int32Array(0);
@@ -1394,6 +1450,7 @@ const SLITHER_RULES = [
   { id: 'slither1LineIn', tier: 'Medium', weight: 12, find: findSlither1LineIn, label: 'a segment forced into a corner of a 1 crosses out its two opposite sides' },
   { id: 'slitherMustVisitCorner', tier: 'Medium', weight: 12, hybridOnly: true, find: findSlitherMustVisitCorner, label: 'a must-visit corner of a Slitherlink square needing one more segment with only one outside exit forces that exit on and crosses out the square’s opposite sides' },
   { id: 'slitherDiag32', tier: 'Medium', weight: 14, find: findSlitherDiag32, label: 'a diagonal chain of 2s between two 3s forces both outer corners on' },
+  { id: 'slither23', tier: 'Medium', weight: 14, find: findSlither23, label: 'a 2 beside a 3 with its far side crossed out blocks both outward extensions from their shared corners (and an extension entering a shared corner forces the 2’s far side on)' },
   { id: 'slitherPair', tier: 'Hard', weight: 42, find: findSlitherPair, label: 'two neighboring Slitherlink squares interact: spending one tight square’s remaining blank or drawn side on an edge would immediately break its neighbor’s count' },
 ];
 
@@ -1438,6 +1495,10 @@ function describeSlitherChainStep(P, s, { faceName }) {
       return `the must-visit corner on the ${info.n} square ${fn} forces its outside exit and opposite sides`;
     case 'slitherDiag32':
       return `the diagonal 3–2–3 chain between ${fn} and ${faceName(P, info.face2)} forces both outer corners`;
+    case 'slither23':
+      return info.mode === 'outOn'
+        ? `a line entering the shared corner of the 2 (${fn}) and 3 (${faceName(P, info.face2)}) forces the 2’s far side on`
+        : `the 2 (${fn}) beside the 3 (${faceName(P, info.face2)}) with its far side crossed out blocks both shared-corner extensions`;
     case 'slitherPair':
       return `the ${info.nA} square ${fn} and neighboring ${info.nB} square ${faceName(P, info.face2)} force an edge`;
     case 'faceSlither':
@@ -1632,6 +1693,21 @@ function explainSlitherStep(P, step, helpers) {
         nudge: 'Follow the highlighted diagonal chain of 2s connecting the two 3s.',
         text: `A diagonal chain of 2s between the two highlighted 3s prevents either 3 from using both sides facing the chain, forcing both outer corners — ${marks}.`,
       };
+    case 'slither23':
+      addFace(faces.focus, info.face);
+      addFace(faces.focus, info.face2);
+      if (info.mode === 'outOn') {
+        if (info.cell !== undefined) { roles.focus.push(info.cell); nudgeRoles.focus.push(info.cell); }
+        return {
+          nudge: `Look at the line entering corner ${cellName(P, info.cell)} between the highlighted 2 and 3.`,
+          text: `A line enters shared corner ${cellName(P, info.cell)} of the highlighted 2 and 3: leaving the 2’s far side blank would force either a 3-way branch at the other shared corner or too few sides on the 2 — ${marks}.`,
+        };
+      }
+      if (info.v1 !== undefined) { roles.focus.push(info.v1, info.v2); nudgeRoles.focus.push(info.v1, info.v2); }
+      return {
+        nudge: 'Look at the highlighted 2 (with its far side crossed out) beside the 3 and check their shared corners.',
+        text: `The highlighted 2 beside the 3 has its far side crossed out: entering either shared corner from outside would force either a 3-way branch at the other shared corner or too few sides on the 2 — ${marks}.`,
+      };
     case 'slitherPair': {
       const hyp = info.forceVal === E_ON ? 'Leaving the marked edge blank' : 'Drawing the marked edge';
       const cons = info.forceVal === E_ON
@@ -1730,7 +1806,7 @@ export const slitherlinkVariant = {
   rules: SLITHER_RULES,
   explain: explainSlitherStep,
   describeChainStep: describeSlitherChainStep,
-  describeParityLink(P, reason, dst, col, { cellName, faceName, EXT, step, slitherCounts, singleClue, premiseOnly }) {
+  describeParityLink(P, reason, dst, col, { cellName, faceName, EXT, step, slitherCounts, singleClue, premiseOnly, seenPremise: sharedSeenPremise }) {
     const place = (f) => (f === EXT ? 'the outside border' : faceName(P, f));
     const slDesc = (f, n) => (slitherCounts && slitherCounts.get(n) === 1
       ? `the highlighted ${n}`
@@ -1738,7 +1814,7 @@ export const slitherlinkVariant = {
     const sl33Desc = (f1, f2, adjKind) => (slitherCounts && slitherCounts.get(3) === 2
       ? `the two ${adjKind} 3s`
       : `the ${adjKind} 3 squares ${faceName(P, f1)} and ${faceName(P, f2)}`);
-    const seenPremise = new Set();
+    const seenPremise = sharedSeenPremise || new Set();
     const collectChained = (steps) => {
       const parts = [];
       for (const ps of steps) {

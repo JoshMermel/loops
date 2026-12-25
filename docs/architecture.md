@@ -43,7 +43,7 @@ CSV / raw puzzle
 - **Rule ordering:** `closure()` drains `free: true` bookkeeping rules first, then `HUMAN_ORDER` scans non-free, non-virtual rules by `weight` ascending (tie-breaking by `RULES` index, which follows `VARIANTS_CANONICAL`). Above `IMAGINE_AFTER = 58`, `imagine.js` competes dynamically as `imagineLocal` (60–63, Hard), `imagineTrace` (70–79, Hard), or `imagineChain` (≥80, Expert).
 - **Intentional ladder design notes:**
   - **Pair lookahead rules (`slitherPair`, `blockPair`, `geradePair`, `midPair`, `shingokiPair`, `balancePair`) intentionally sit at Hard `w=42` after `faceSlither` (`w=30`):** even though they span only two clues visually, spotting pair lookahead feels harder to players than direct shading (decided in `5485e51`).
-  - **`noDoc` defensive rules:** A few `RULES` entries carry an explicit `noDoc` reason (e.g. `slitherBlackCorner`, `blackBlockedTarget`, `crossingParity`) because cheaper rules currently resolve all shipped corpus positions before they fire; they are kept as sound fallbacks for custom/edge positions (and rare hybrid rules like `slither3Gerade2` fire only on specific hybrid books, so always check the full corpus rather than a small sample).
+  - **`noDoc` defensive rules:** A few `RULES` entries carry an explicit `noDoc` reason (e.g. `slitherBlackCorner`, `balancePlacements`) because cheaper rules currently resolve all shipped corpus positions before they fire; they are kept as sound fallbacks for custom/edge positions (and rare hybrid rules like `slither3Gerade2` fire only on specific hybrid books, so always check the full corpus rather than a small sample).
 
 ---
 

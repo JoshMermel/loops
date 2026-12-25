@@ -576,3 +576,36 @@ test('Gray Shingoki tap-to-color, auto-infer, persistence, rotation, wrong-label
   const expShE = explainStep(PShE4, { rule: 'shingokiNoEarlyClose', sets: hShE[0].sets, info: hShE[0].info });
   assert.ok(expShE.text.includes('early mini-loop'), expShE.text);
 });
+
+test('shingokiPair checks shared watch-edges (L6) and explains cleanly', () => {
+  // White Shingoki 3 at (1,1) on 6x6 with Up (0,1)-(1,1) OFF -> must go horizontally:
+  //   either (1,0)-(1,1)-(1,2)-(1,3) [watch-edge (1,2)-(1,3) ON, (1,3)-(1,4) OFF]
+  //   (since Left max is 1, that's actually the only horizontal arm — use 7x7 with W3 at (1,2) so L=2+R=1 or L=1+R=2!).
+  // On 7x7: W3 at (1,2) (Up OFF -> H options: [L=2,R=1] capping (1,3)-(1,4) OFF, OR [L=1,R=2] drawing (1,3)-(1,4) ON and capping (1,4)-(1,5) OFF).
+  // Put W3 at (1,5) (Up OFF, Right max 1 -> H MUST be [L=2,R=1]: draws (1,3)-(1,4) ON, (1,4)-(1,5) ON, (1,5)-(1,6) ON, caps (1,2)-(1,3) OFF!).
+  // Wait: (1,5) already has only 1 state -> use 8x8 with W3 at (1,2) and W3 at (1,5) (both Up OFF, both have 2 H states: L=2/R=1 or L=1/R=2!).
+  // Look at watch-edge (1,3)-(1,4) (between them, NOT incident to either (1,2) or (1,5)!):
+  //   - For (1,2): L=1,R=2 uses (1,3)-(1,4) ON and caps (1,4)-(1,5) OFF (clashes with (1,5) which ALWAYS needs (1,4)-(1,5) ON!).
+  //   - Wait: (1,4)-(1,5) is incident to (1,5). What if we put W3 at (1,2) and W3 at (1,6) on 9x9 (Up OFF)?
+  //     (1,2) L=1,R=2 uses (1,3)-(1,4) ON & caps (1,4)-(1,5) OFF; (1,6) L=2,R=1 uses (1,4)-(1,5) ON & caps (1,3)-(1,4) OFF -> mutually exclusive!
+  //   - Even cleaner on 7x7: W3 at (1,2) (Up OFF) and B4 at (1,5) (Up OFF, Right OFF -> Down+Left):
+  //     B4 at (1,5) needs Left leg 1..3 + Down leg 3..1; if Left=1 caps (1,3)-(1,4) OFF; if Left=2 uses (1,3)-(1,4) ON & caps (1,2)-(1,3) OFF -> clashes with W3 at (1,2)!
+  // Let's test 8x8 W3(1,2) + W3(1,5) with Up OFF on both, and check that shingokiPair fires and is sound!
+  const P = compile({
+    name: 'sp-watch', rows: 6, cols: 8, clues: [],
+    shingoki: [{ r: 1, c: 2, t: 'W', n: 3 }, { r: 1, c: 5, t: 'W', n: 3 }],
+    givens: [{ r: 0, c: 2, dir: 'V', v: 0 }, { r: 0, c: 5, dir: 'V', v: 0 }],
+  });
+  const st = initialState(P);
+  const hits = findShingokiPair(P, st);
+  assert.ok(hits.length >= 1, 'shingokiPair must fire on non-incident watch-edge conflict');
+  const watchHit = hits.find((h) => h.info.dir < 0) || hits[0];
+  const exp = explainStep(P, { rule: 'shingokiPair', sets: watchHit.sets, info: watchHit.info });
+  assert.ok(exp.text.length > 20 && exp.nudge.length > 15, `expected clean explanation, got: ${exp.text}`);
+  const sols = solve(P, { limit: 50 }).solutions;
+  assert.ok(sols.length >= 1);
+  for (const [k, x, v] of watchHit.sets) {
+    assert.equal(k, 'e');
+    for (const s of sols) assert.equal(s.e[x], v);
+  }
+});

@@ -92,6 +92,7 @@ const isHybridCand = (p) => {
   return n >= 2;
 };
 const familyQuota = {
+  masyuHard: 120,
   slither: 200, midloop: 150, castle: 180, castleHard: 120, corral: 180, corralHard: 120,
   geradeweg: 150, shingoki: 150, shingokiGray: 60, balance: 150,
   inout: 60, myopia: 150, myopiaHard: 120, blockslither: 120,
@@ -135,6 +136,7 @@ for (const p of candidates) {
   else if (p.fullBoard && familyQuota.full > 0 && addCand(p)) familyQuota.full--;
   else if (p.voids && p.voids.length && familyQuota.voids > 0 && addCand(p)) familyQuota.voids--;
   else if (p.clues.some((c) => c.t === 'G') && familyQuota.gray > 0 && addCand(p)) familyQuota.gray--;
+  else if (variantCount(p) === 0 && p.tier === 'Hard' && familyQuota.masyuHard > 0 && addCand(p)) familyQuota.masyuHard--;
 }
 for (const p of candidates) {
   if (prioritized.length >= 2000) break;

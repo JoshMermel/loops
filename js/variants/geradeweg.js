@@ -680,7 +680,8 @@ export function findGeradeEndConflict(P, st, opts = null) {
 
 export function findGeradePair(P, st, opts) {
   if (!P.hasGeradeweg) return [];
-  return findTwoArmPair(P, st, P.geradeweg, P._egwOff, P._egwData, opts);
+  const pairOpts = opts ? { ...opts, includeWatchEdges: true } : { includeWatchEdges: true };
+  return findTwoArmPair(P, st, P.geradeweg, P._egwOff, P._egwData, pairOpts);
 }
 
 /** Easy Geradeweg step helper for `js/imagine.js` lookahead chains. */
@@ -996,12 +997,15 @@ function explainGeradeStep(P, { rule, info, targets }, { cellName, edgeName, des
       const hyp = info.forceVal === E_ON
         ? `Leaving ${edgeName(P, info.edge)} blank`
         : `Drawing ${edgeName(P, info.edge)}`;
-      const forcedA = describeTwoArmPairForced(info);
+      const forcedA = describeTwoArmPairForced(info, P, edgeName);
       const breakB = clB.n === 1
         ? 'unable to turn with two length-1 arms'
         : `unable to fit length-${clB.n} straight segments`;
+      const nudge = info.dir >= 0
+        ? `Check how the Geradeweg ${clA.n} at ${loc} and Geradeweg ${clB.n} at ${locB} interact if ${loc} ${info.forceVal === E_ON ? 'avoids going' : 'goes'} ${DIR_WORD[info.dir]}.`
+        : `Check how the Geradeweg ${clA.n} at ${loc} and Geradeweg ${clB.n} at ${locB} interact around ${edgeName(P, info.edge)}.`;
       return {
-        nudge: `Check how the Geradeweg ${clA.n} at ${loc} and Geradeweg ${clB.n} at ${locB} interact if ${loc} ${info.forceVal === E_ON ? 'avoids going' : 'goes'} ${DIR_WORD[info.dir]}.`,
+        nudge,
         text: `${hyp} forces the Geradeweg ${clA.n} at ${loc} ${forcedA}, leaving the Geradeweg ${clB.n} at ${locB} ${breakB}: ${describeMarks(P, targets)}.`,
       };
     }

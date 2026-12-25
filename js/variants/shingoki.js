@@ -942,7 +942,10 @@ export function findShingokiPlacements(P, st, opts) { return findShingokiByKind(
 
 export function findShingokiPair(P, st, opts) {
   if (!P.hasShingoki) return [];
-  return findTwoArmPair(P, st, P.shingoki, P._eshOff, P._eshData, { ...opts, getPlacements: placementsFor });
+  const pairOpts = opts
+    ? { ...opts, getPlacements: placementsFor, includeWatchEdges: true }
+    : { getPlacements: placementsFor, includeWatchEdges: true };
+  return findTwoArmPair(P, st, P.shingoki, P._eshOff, P._eshData, pairOpts);
 }
 
 /**
@@ -1685,14 +1688,17 @@ function explainShingokiStep(P, { rule, info, targets }, { cellName, edgeName, d
       const hyp = info.forceVal === E_ON
         ? `Leaving ${edgeName(P, info.edge)} blank`
         : `Drawing ${edgeName(P, info.edge)}`;
-      const forcedA = describeTwoArmPairForced(info);
+      const forcedA = describeTwoArmPairForced(info, P, edgeName);
       const breakB = tB === 'W'
         ? `unable to form a length-${clB.n} straight run`
         : tB === 'B'
           ? `unable to turn with arms summing to ${clB.n}`
           : `unable to form arms summing to ${clB.n}`;
+      const nudge = info.dir >= 0
+        ? `Check how the ${colA} ${clA.n} at ${loc} and ${colB} ${clB.n} at ${locB} interact if ${loc} ${info.forceVal === E_ON ? 'avoids going' : 'goes'} ${DIR_WORD[info.dir]}.`
+        : `Check how the ${colA} ${clA.n} at ${loc} and ${colB} ${clB.n} at ${locB} interact around ${edgeName(P, info.edge)}.`;
       return {
-        nudge: `Check how the ${colA} ${clA.n} at ${loc} and ${colB} ${clB.n} at ${locB} interact if ${loc} ${info.forceVal === E_ON ? 'avoids going' : 'goes'} ${DIR_WORD[info.dir]}.`,
+        nudge,
         text: `${hyp} forces the ${colA} Shingoki ${clA.n} at ${loc} ${forcedA}, leaving the ${colB} Shingoki ${clB.n} at ${locB} ${breakB}: ${describeMarks(P, targets)}.`,
       };
     }

@@ -323,3 +323,71 @@ test('generatePuzzle geradeweg produces unique, sound, hint-solvable puzzles wit
   }
   assert.equal(isSolved(P, st.e), true);
 });
+
+test('geradePair checks shared watch-edges (L6) and explains cleanly', () => {
+  // Two Geradeweg 2s at (1,1) and (2,2) on 5x5:
+  // (1,1) with Left/Up blocked -> only arm pair is Right (len 2: (1,1)-(1,2)-(1,3)) + Down (len 2: (1,1)-(2,1)-(3,1)).
+  // Better: put GW 2 at (0,2) and GW 3 at (1,2)? No, watch-edge triggers when a single shared edge
+  // (not directly incident to clue A, e.g. 2 steps away) is forced ON/OFF by all combos of clue A & clue B.
+  // GW 2 at (1,0) on 5x5 (cannot go Left; Up len 1 < 2 -> MUST go Down (1,0)-(2,0)-(3,0) and Right (1,0)-(1,1)-(1,2))? That's forced by single clue.
+  // Use two GW 2s at (1,1) and (1,3) on 5x5:
+  // If (1,1) goes Up (len 1 < 2, impossible!) -> (1,1) must go Down 2 AND either Left (len 1 < 2, impossible) -> forced!
+  // Instead on 6x6: GW 2 at (2,1) (Left=1 impossible, so MUST go Right (2,1)-(2,2)-(2,3), and either Up or Down 2)
+  // Wait: if GW 2 at (2,1) goes Up or Down, its Right arm is always (2,1)-(2,2)-(2,3) -> single clue.
+  // For genuine 2-clue watch-edge: GW 2 at (2,2) (choices: U/D and L/R) and GW 2 at (0,2) (Up=0 -> must go Down 2: (0,2)-(1,2)-(2,2) + L or R).
+  // Wait: if (0,2) goes Down 2, (0,2)-(1,2)-(2,2) is already single-clue forced.
+  // Genuine 2-clue watch-edge: on 5x5, GW 2 at (1,2) (Up=1 impossible, so H or Down) and GW 2 at (3,2) (Down=1 impossible, so H or Up).
+  // Wait: GW 2 at (1,2) going straight H uses (1,0)-(1,1)-(1,2) or (1,2)-(1,3)-(1,4) -> length 2 straight? Straight length is 2 total (1 each side: (1,1)-(1,2)-(1,3))!
+  // Let's use GW 3 at (1,2) (Up=1 -> cannot go Up; Down=3 OK, H straight=(1,0)..(1,3) or (1,1)..(1,4))
+  // and GW 3 at (3,2) (Down=1 -> cannot go Down; Up=3 OK -> uses (1,2)-(2,2)-(3,2) plus (0,2)-(1,2)!).
+  // If (3,2) turns Up, its Up leg has length 3: (3,2)-(2,2)-(1,2)-(0,2) -> enters (1,2) straight vertically!
+  // Wait: (1,2) has GW 3; if (1,2) goes straight vertically, length is 3 ((0,2)-(1,2)-(2,2)-(3,2)), which turns at (3,2) -> (3,2) also gets vertical length 3!
+  // Let's test a watch-edge that is NOT incident to either clue:
+  // On 6x6: GW 2 at (2,2) and GW 2 at (2,3). Suppose (2,2)-(2,3) is OFF, and Up from (2,2) & (2,3) are blocked at length 1 (row 0 blocked via X).
+  // Simpler: GW 2 at (2,1) with (0,1)-(1,1) OFF, (3,1)-(4,1) OFF? Wait: test directly that findGeradePair returns a dir < 0 hit when a watch-edge conflicts!
+  // On 6x6: GW 3 at (2,2) and GW 3 at (2,3):
+  // Block Up at (1,2)-(0,2), Down at (3,2)-(4,2), Left at (2,1)-(2,0) for (2,2)? No, just test GW 2 at (1,1) (Left=1, Up=1 -> turns R+D only? Wait: straight H can be (1,0)-(1,1)-(1,2) length 2!).
+  // GW 2 at (1,1): valid states on 6x6 are:
+  //   - straight H: (1,0)-(1,1)-(1,2) [turns at (1,0) and (1,2)]
+  //   - straight V: (0,1)-(1,1)-(2,1) [turns at (0,1) and (2,1)]
+  //   - turn R+D: (1,1)-(1,2)-(1,3) + (1,1)-(2,1)-(3,1)
+  // Now put GW 2 at (1,4) on 6x6 (Right=1, Up=1): valid states are:
+  //   - straight H: (1,3)-(1,4)-(1,5)
+  //   - straight V: (0,4)-(1,4)-(2,4)
+  //   - turn L+D: (1,4)-(1,3)-(1,2) + (1,4)-(2,4)-(3,4)
+  // Block straight V on BOTH by crossing out (0,1)-(1,1) and (0,4)-(1,4)!
+  // Now (1,1) is either: H ((1,0)-(1,1)-(1,2), so (1,2)-(1,3) OFF!) OR R+D ((1,1)-(1,2)-(1,3) ON!).
+  // And (1,4) is either: H ((1,3)-(1,4)-(1,5), so (1,2)-(1,3) OFF!) OR L+D ((1,4)-(1,3)-(1,2) ON!).
+  // Wait: if (1,1) is R+D, it forces (1,2)-(1,3) ON and (1,3)-(1,4) OFF -> impossible for (1,4)!
+  // Because (1,4) needs (1,3)-(1,4) ON in BOTH of its remaining states (H and L+D)!
+  // Wait: (1,3)-(1,4) is incident to (1,4), whereas (1,2)-(1,3) is NOT incident to EITHER (1,1) or (1,4)!
+  // Even better: if (1,1) is R+D, it forces (1,3)-(1,4) OFF (length-2 cap!), clashing with (1,4); AND (1,4) L+D forces (1,1)-(1,2) OFF, clashing with (1,1)!
+  // Wait: if we instead put (1,1) and (1,5) on 7x7:
+  // (1,1) R+D needs (1,2)-(1,3) ON and (1,3)-(1,4) OFF; (1,5) L+D needs (1,3)-(1,4) ON and (1,2)-(1,3) OFF -> both can't be L/R+D, wait H is still possible for both.
+  // Force (1,1) to turn R+D OR straight H: if we cross out (1,0)-(1,1) too? Then (1,1) is forced single-clue.
+  // Instead: GW 2 at (1,1) (H or R+D) and GW 3 at (1,4) on 6x6 with (0,4)-(1,4) OFF:
+  // (1,4) with Right=1, Up=0:
+  //   - straight H len 3: (1,2)-(1,3)-(1,4)-(1,5) [uses (1,2)-(1,3) ON and (1,1)-(1,2) OFF!]
+  //   - turn L+D len 3: (1,4)-(1,3)-(1,2)-(1,1) [uses (1,1)-(1,2) ON and (1,0)-(1,1) OFF!] + Down 3
+  // Notice (1,4) ALWAYS uses (1,2)-(1,3) ON!
+  // Meanwhile (1,1) H uses (1,0)-(1,1)-(1,2) and forces (1,2)-(1,3) OFF!
+  // Neither (1,1) nor (1,4) has (1,2)-(1,3) incident to it — (1,2)-(1,3) is a pure watch-edge!
+  const P = compile({
+    name: 'gp-watch', rows: 6, cols: 6, clues: [],
+    geradeweg: [{ r: 1, c: 1, n: 2 }, { r: 1, c: 4, n: 3 }],
+    givens: [{ r: 0, c: 4, dir: 'V', v: 0 }],
+  });
+  const st = initialState(P);
+  const hits = findGeradePair(P, st);
+  assert.ok(hits.length >= 1, 'geradePair must fire on non-incident watch-edge conflict');
+  const watchHit = hits.find((h) => h.info.dir < 0) || hits[0];
+  const exp = explainStep(P, { rule: 'geradePair', sets: watchHit.sets, info: watchHit.info });
+  assert.ok(exp.text.length > 20 && exp.nudge.length > 15, `expected clean explanation, got: ${exp.text}`);
+  // Verify soundness against exact solver
+  const sols = solve(P, { limit: 50 }).solutions;
+  assert.ok(sols.length >= 1);
+  for (const [k, x, v] of watchHit.sets) {
+    assert.equal(k, 'e');
+    for (const s of sols) assert.equal(s.e[x], v);
+  }
+});
