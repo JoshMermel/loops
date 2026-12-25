@@ -10,7 +10,8 @@
     "lint": "eslint js tests tools sw.js",
     "audit": "node tools/audit_books.mjs --jobs 4 --rate --book intro-masyu,intro-slither,castle-7x7-beginner,corral-7x7-beginner,geradeweg-8x8-beginner,shingoki-gray-8x8,armory",
     "stamp-sw": "node tools/stamp_sw.mjs",
-    "stamp-sw:check": "node tools/stamp_sw.mjs --check"
+    "stamp-sw:check": "node tools/stamp_sw.mjs --check",
+    "backup-pools": "node tools/backup_pools.mjs"
   },
   "devDependencies": {
     "eslint": "^10.17.0"

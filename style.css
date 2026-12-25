@@ -18,7 +18,7 @@
 
   --cell-bg: #fff;
   --cell-border: #d8d8d8;
-  --grid-dot: #bcbcbc;
+  --grid-dot: #949494;
   --void-cutout: #111;
   --void-cutout-stroke: #e0e0e0;
   --void-hatch-stroke: #e0e0e0;
@@ -87,7 +87,7 @@
 
   --cell-bg: #222;
   --cell-border: #4a4a4a;
-  --grid-dot: #626262;
+  --grid-dot: #787878;
   --void-cutout: #5e636e;
   --void-cutout-stroke: #7a808d;
   --void-hatch-stroke: #8c93a1;
@@ -722,8 +722,8 @@ svg [hidden] { display: none; }
 .swatch-x { position: absolute; top: -7px; right: -7px; width: 16px; height: 16px; padding: 0; border-radius: 50%; line-height: 1; font-size: 11px; background: var(--bg-white); border: 1px solid var(--border-strong); color: var(--text-secondary); }
 .palette-custom { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 .palette-custom .settings-desc { flex-basis: 100%; }
-.settings-row .danger-btn { border: 1.5px solid #d9534f; background: transparent; color: #d9534f; font-weight: 600; }
-.settings-row .danger-btn:hover, .settings-row .danger-btn.danger-btn--confirm { background: #d9534f; color: #fff; border-color: #d9534f; }
+.settings-row .danger-btn { border: 1.5px solid var(--color-error); background: transparent; color: var(--color-error); font-weight: 600; }
+.settings-row .danger-btn:hover, .settings-row .danger-btn.danger-btn--confirm { background: #c62828; color: #fff; border-color: #c62828; }
 
 .settings-row--static { cursor: default; }
 .segmented {

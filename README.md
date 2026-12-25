@@ -119,58 +119,17 @@ Progress is saved in `localStorage` keyed by `loops_save_<puzzleHash>` (a stable
 
 ## Difficulty: rules, tiers, and score
 
-The human-style solver (`js/rating.js`) always applies the cheapest applicable rule and never looks at the stored solution. Ties among equally cheap firings break by board scan order, so rotated or reflected copies of the same puzzle can occasionally follow different step paths and score slightly differently. A puzzle's **tier** is the tier of the hardest rule it needed; its **score** is the sum of step costs (+100 per undecided cell if the rules get stuck, making it **Expert**, "beyond the hints"). Re-binning a rule or changing a cost is a one-line edit in `RULES`; run `node tools/rescore.mjs` afterward to refresh book scores.
+The human-style solver (`js/rating.js`) always applies the cheapest applicable rule and never looks at the stored solution. Ties among equally cheap firings break by board scan order, so rotated or reflected copies of the same puzzle can occasionally follow different step paths and score slightly differently.
 
-The table below covers the core/shared rules; puzzle-specific and cross-family hybrid rules live in `js/variants/*.js` and are documented in [`docs/how_to_solve.md`](docs/how_to_solve.md).
+- **Tier:** the tier of the hardest rule needed (`Beginner`, `Medium`, `Hard`, or `Expert`).
+- **Score:** for **Beginner** puzzles, the sum of all step costs; for **Medium**, **Hard**, and **Expert** puzzles, **Beginner-tier steps are excluded** (`js/rating.js`) so the score measures only Medium+ reasoning (plus `+100` per undecided cell if the rules get stuck, making it **Expert**, "beyond the hints"). Because of that exclusion — and because board sizes and clue densities vary across genres — raw scores are only meaningful for ordering puzzles **within the same tier and family**, never for comparing across tiers or families.
+- **Rule ladder:** every non-free rule (core loop topology, dual-face Inside/Outside shading, checkerboard parity, bounded lookahead, and all variant/hybrid rules) is defined once in `RULES` (`js/rating.js` + `js/variants/*.js`) and documented automatically with worked illustrations in **[`docs/how_to_solve.md`](docs/how_to_solve.md)** ([HTML version](https://joshmermelstein.com/loops/docs/how_to_solve.html)):
+  - **Beginner (`1–8`):** bookkeeping (`1`), direct clue walls/axes/counts, dead ends, forced exits, early-close avoidance.
+  - **Medium (`8–22`):** multi-clue local patterns, basic Inside/Outside border shading (`faceShade`), small-pocket checkerboard parity (`checkerPocket`), and variant-specific ray/span/parity rules.
+  - **Hard (`25–79`):** advanced Inside/Outside shading (`faceClue`, `faceSlither`, `shadeConnectClue`), pair lookahead (`*Pair`, `42`), chokepoints & odd-end parity pockets, plus bounded lookahead (`imagineLocal` `60–63`, `imagineTrace` `70–79`).
+  - **Expert (`≥ 80`):** multi-front / area-parity imagined chains (`imagineChain`, `≥ 80`) and full trial-and-error (`tryEdge`, `120`).
 
-| # | Rule | What it does | Tier | Cost |
-| --- | --- | --- | --- | --- |
-| 1 | `edgesOffCellOff` | bookkeeping: a segment touching an off-loop cell is off | Beginner | 1 |
-| 2 | `edgeEnds` | bookkeeping: a segment puts both of its cells on the loop | Beginner | 1 |
-| 3 | `fullCell` | bookkeeping: a cell with two segments takes no more | Beginner | 1 |
-| 4 | `isolatedCellOff` | bookkeeping: a cell with all its edges off is not on the loop | Beginner | 1 |
-| 5 | `closedLoopRestOff` | bookkeeping: once the single loop is closed, all remaining cells are off the loop | Beginner | 1 |
-| 6 | `grayFromShape` | bookkeeping: a gray circle with two drawn segments resolves to white (straight) or black (turn) | Beginner | 1 |
-| 7 | `whiteStraight` | a white circle blocked on one axis goes straight along the other | Beginner | 2 |
-| 8 | `blackExtend` | a black circle continues straight two cells from an existing segment and turns away from the opposite side | Beginner | 2 |
-| 9 | `blackWall` | a black circle blocked within two cells of a wall or cross must extend two cells the opposite way | Beginner | 2 |
-| 10 | `grayMustBeBlack` | a gray circle that cannot go straight through must be black | Beginner | 2 |
-| 11 | `blackAdjacent` | two touching black circles cannot connect, so each extends two cells away from the other | Beginner | 3 |
-| 12 | `whiteMustTurn` | a white circle that goes straight at one end must turn at the other | Beginner | 3 |
-| 13 | `grayMustBeWhite` | a gray circle without a two-cell leg on one axis must be white | Beginner | 3 |
-| 14 | `deadEnd` | an empty cell with fewer than two exits left cannot be on the loop | Beginner | 4 |
-| 15 | `forcedExits` | a loop cell with only two exits left must use both | Beginner | 4 |
-| 16 | `blackPerp` | a black circle cannot enter a neighbor that already has a perpendicular segment | Beginner | 5 |
-| 17 | `noEarlyClose` | a segment joining the two ends of one path would close the loop early | Beginner | 6 |
-| 18 | `threeWhites` | three white circles in a row must all cross perpendicular to the row | Beginner | 8 |
-| 19 | `whiteBothStraight` | a white circle cannot use an axis where both neighbors already continue straight | Medium | 10 |
-| 20 | `closingCell` | an empty cell whose only two exits meet one path cannot be on the loop | Medium | 11 |
-| 21 | `samePathExits` | a loop cell with three exits where two meet one path must use the third | Medium | 11 |
-| 22 | `twoWhitesStraight` | two touching white circles with a straight segment entering one cannot connect, so both cross perpendicular | Medium | 12 |
-| 23 | `grayWhiteNoTurn` | a gray circle that cannot turn on either side of its only open axis must be black | Medium | 12 |
-| 24 | `whiteNoTurnAxis` | a white circle cannot use an axis whose two neighbors are both unable to turn | Medium | 14 |
-| 25 | `blackNoEarlyClose` | a black circle cannot extend two cells into the other end of its own path and close the loop early | Medium | 14 |
-| 26 | `blackBlockedTarget` | a black circle cannot extend toward a circle two cells away that cannot accept a straight segment | Medium | 15 |
-| 27 | `blackTwoDiagWhites` | a black circle flanked by two diagonally adjacent white circles cannot extend between them | Medium | 15 |
-| 28 | `blackWhiteNoTurn` | a black circle cannot extend into a white circle two cells away whose far side cannot turn | Medium | 16 |
-| 29 | `whiteCornerPinch` | a two-exit corner diagonally next to a white circle cannot pinch both of its already-active neighbors | Medium | 17 |
-| 30 | `whiteDeadEndPinch` | a segment completing two sides of a 2×2 square beside a white circle cannot pinch both of its axes | Medium | 17 |
-| 31 | `faceShade` | basic inside/outside shading (crossing lines and X marks from the border) puts known colors on both sides of an edge | Medium | 18 |
-| 32 | `checkerPocket` | checkerboard light/dark dot counts in a small full-board pocket force its exit segments | Medium | 18 |
-| 33 | `boxStrand` | closing two active corners of a 2×2 square cannot seal off both escapes of an open end on the opposite side | Medium | 20 |
-| 34 | `corridorNoEarlyClose` | a forced multi-cell corridor joining the two ends of one path would close the loop early | Hard | 30 |
-| 35 | `checkerParity` | checkerboard light/dark dot counts in a full-board region force its exit segments | Hard | 36 |
-| 36 | `faceClue` | advanced inside/outside shading (white-circle diagonals, black 3-to-1 corners, or relative coloring) forces an edge | Hard | 38 |
-| 37 | `twoEndsJoin` | a sealed area with just two open ends must connect them, so their far ends cannot join early | Hard | 44 |
-| 38 | `chokepoint` | blocking this segment would cut off a small area or leave a single chokepoint cell | Hard | 48 |
-| 39 | `parityPocket` | the other choice would seal off a small pocket with an odd number of open ends | Hard | 52 |
-| 40 | `crossingParity` | the loop crosses the border of any rectangle or band an even number of times | Hard | 58 |
-| 41 | `chokepointArea` | blocking this segment would cut off a large area or leave a single chokepoint cell | Hard | 64 |
-| 42 | `parityForces` | the other choice would seal off an area with an odd number of open ends | Hard | 68 |
-| 43 | `tryEdge` | trying a segment or gray circle one way leads to a contradiction | Expert | 120 |
-| 44 | `imagineLocal` | imagine a segment or gray circle one way: one local step immediately breaks a rule | Medium | 22–28 |
-| 45 | `imagineTrace` | imagine a segment or gray circle one way and trace one single thread 2–3 steps ahead until something breaks | Hard | 36–75 |
-| 46 | `imagineChain` | imagine a segment or gray circle one way and follow a long, multi-front, or area-parity chain until something breaks | Expert | ≥80 |
+Re-binning a rule or changing a cost is a single edit in `RULES`; run `node tools/rescore.mjs --verify` afterward to refresh book scores.
 
 ## License
 

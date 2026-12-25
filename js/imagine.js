@@ -80,7 +80,7 @@ export const LOCAL_MAX = 63;  // imagineLocal (60..63) sits in Hard after direct
 export const HARD_MAX = 79;   // imagineTrace (70..79) sits in Hard behind named structural/shading rules; imagineChain (>= 80) sits in Expert
 const AREA_MIN_COST = 74; // minimum possible cost for a simple area/shading contradiction (Hard: 74..78)
 
-// Medium-tier inner rules allowed inside Expert `imagineChain` (never inside Medium `imagineLocal` or Hard `imagineTrace`).
+// Medium-tier inner rules allowed inside Expert `imagineChain` (never inside Hard `imagineLocal` or Hard `imagineTrace`).
 const MEDIUM_INNER_RULES = new Set([
   'whiteBothStraight',
   'midLengthForce', 'midVertexParity',
@@ -182,7 +182,7 @@ export function minImagineCost(nSteps, area, isFrontier) {
 
 /**
  * Classify a pruned imagined chain by 2D human cognitive load (hypothetical complexity × contradiction complexity):
- *   - imagineLocal (Medium, 22..26): 1-step tight local breakage from a circle/open end
+ *   - imagineLocal (Hard, 60..63): 1-step tight local breakage from a circle/open end
  *   - imagineTrace (Hard, 70..79):
  *       (a) atomic hypothetical (or 1 pure forced channel, 0 clue hops) -> immediate simple topological contradiction, OR
  *       (b) compact connected thread or parallel depth-1 pinch (<= 2 mental steps, maxDist <= 4) -> local or earlyClose breakage
