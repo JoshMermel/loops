@@ -1,6 +1,6 @@
 // App controller: coordinates board gestures, hints, deep links, and extracted session/bookpicker/offline/modal modules.
 import {
-  compile, parseCsv, toCsv, isSolved, puzzleHash, WHITE, BLACK,
+  compile, parseCsv, parseCsvPartial, toCsv, isSolved, puzzleHash, WHITE, BLACK,
 } from './logic.js';
 import { TIER_INFO, beyondHints } from './constants.js';
 import {
@@ -1502,22 +1502,33 @@ $('csv-file').addEventListener('change', async (e) => {
   const f = e.target.files[0];
   e.target.value = '';
   if (!f) return;
-  let text, puzzles;
+  let text;
   try {
     text = await f.text();
-    puzzles = parseCsv(text).map((p) => compile(p));
   } catch {
     toast('Could not read that CSV file.');
     return;
   }
-  if (!puzzles.length) { toast('No puzzles found in that file.'); return; }
-  const remembered = await rememberFileBookIn(store, f.name, text);
+  const { puzzles, errors } = parseCsvPartial(text);
+  if (!puzzles.length) {
+    toast(errors.length
+      ? `Could not import CSV: row ${errors[0].line}: ${errors[0].message}`
+      : 'No puzzles found in that file.');
+    return;
+  }
+  const savedText = errors.length ? toCsv(puzzles) : text;
+  const remembered = await rememberFileBookIn(store, f.name, savedText);
   const id = `file:${f.name}`;
   state.books = state.books.filter((b) => !b.id.startsWith('file:') || b.id === CUSTOM_BOOK_ID);
   state.books.push({ id, name: f.name, puzzles, count: puzzles.length });
   settingsModal.close();
   await openBook(id, 0);
-  if (!remembered.saved) toast(`Loaded "${f.name}" for this session only (browser storage unavailable).`);
+  if (errors.length) {
+    const noun = errors.length === 1 ? 'row' : 'rows';
+    toast(`Loaded ${puzzles.length} puzzles (skipped ${errors.length} bad ${noun}; first: row ${errors[0].line}: ${errors[0].message}).`);
+  } else if (!remembered.saved) {
+    toast(`Loaded "${f.name}" for this session only (browser storage unavailable).`);
+  }
 });
 
 wirePrintModal({

@@ -179,6 +179,29 @@ test('persistProgress never silently deletes uploaded file books on quota pressu
   assert.equal(warned, 1);
 });
 
+test('persistProgress evicts oldest solved full-mark saves on quota pressure while preserving solved hashes and unsolved saves (item 17)', () => {
+  const st = createStore(makeMemoryStorage({ maxChars: 270 }));
+  assert.equal(st.set('loops_solved', JSON.stringify(['sol_old', 'sol_new'])), true);
+  assert.equal(st.set('loops_save_sol_old', JSON.stringify({ e: '1'.repeat(40), t: 100 })), true);
+  assert.equal(st.set('loops_save_sol_new', JSON.stringify({ e: '1'.repeat(40), t: 200 })), true);
+  assert.equal(st.set('loops_save_wip', JSON.stringify({ e: '0'.repeat(40), t: 50 })), true); // oldest, but UNSOLVED
+
+  let warned = 0;
+  const ok = persistProgress(st, 'loops_save_curr', JSON.stringify({ e: '2'.repeat(50), t: 300 }), () => { warned++; });
+  assert.equal(ok, true, 'should succeed after evicting oldest solved save(s)');
+  assert.equal(warned, 0);
+  assert.equal(st.get('loops_save_sol_old'), null, 'oldest solved full-mark save should be evicted first');
+  assert.notEqual(st.get('loops_save_sol_new'), null, 'newer solved save should remain when evicting oldest is enough');
+  assert.notEqual(st.get('loops_save_wip'), null, 'unsolved in-progress save must never be evicted');
+  assert.deepEqual(JSON.parse(st.get('loops_solved')), ['sol_old', 'sol_new'], 'solved hashes must remain intact');
+
+  // If only unsolved saves remain and storage is still full, never evict unsolved saves and warn caller
+  const ok2 = persistProgress(st, 'loops_save_huge', 'z'.repeat(240), () => { warned++; });
+  assert.equal(ok2, false);
+  assert.equal(warned, 1);
+  assert.notEqual(st.get('loops_save_wip'), null);
+});
+
 test('importProgress reports skipped conflicting saves and picks strictly newer timestamped backups', async () => {
   const { formatImportSummary } = await import('../js/modals.js');
   const st = createStore(makeMemoryStorage());

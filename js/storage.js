@@ -45,9 +45,31 @@ export function createStore(backend = (typeof localStorage !== 'undefined' ? loc
   };
 }
 
-/** Write a progress key without ever silently evicting user files on quota failure. */
+/**
+ * Write a progress key without ever silently evicting user files or unsolved boards on quota failure.
+ * Under quota pressure, evicts oldest solved full-mark saves (`loops_save_<hash>` whose hash is
+ * already recorded in `loops_solved`, since `loadMarks` can rebuild solved boards from `solution`).
+ */
 export function persistProgress(store, k, v, onFull) {
   if (store.set(k, v)) return true;
+  const solved = new Set(readJsonList(store, KEY_SOLVED));
+  const candidates = [];
+  for (const key of store.keys()) {
+    if (!key.startsWith(SAVE_PREFIX) || key === k) continue;
+    const hash = key.slice(SAVE_PREFIX.length);
+    if (!solved.has(hash)) continue;
+    let t = 0;
+    try {
+      const parsed = JSON.parse(store.get(key) || 'null');
+      if (parsed && Number.isInteger(parsed.t) && parsed.t > 0) t = parsed.t;
+    } catch { /* corrupt solved save — evict first */ }
+    candidates.push({ key, t });
+  }
+  candidates.sort((a, b) => a.t - b.t || a.key.localeCompare(b.key));
+  for (let i = 0; i < candidates.length; i++) {
+    store.del(candidates[i].key);
+    if (store.set(k, v)) return true;
+  }
   onFull?.();
   return false;
 }

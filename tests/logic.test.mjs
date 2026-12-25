@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   compile, solve, propagate, initialState, isSolved, encodeSolution, decodeSolution,
-  toCsv, parseCsv, cluesToString, symmetryKey, puzzleHash, colName,
+  toCsv, parseCsv, parseCsvPartial, cluesToString, symmetryKey, puzzleHash, colName, MAX_BOARD_DIM,
   E_ON, E_OFF,
 } from '../js/logic.js';
 import { referenceCount } from './reference_solver.mjs';
@@ -519,5 +519,43 @@ test('slitherlink & hybrids (slither+masyu, slither+fullBoard): brute-force cros
   assert.throws(() => compile({ name: 'bad_n', rows: 4, cols: 4, clues: [], slither: [{ r: 0, c: 0, n: 4 }] }), /bad slitherlink/);
   assert.throws(() => compile({ name: 'dup_s', rows: 4, cols: 4, clues: [], slither: [{ r: 0, c: 0, n: 1 }, { r: 0, c: 0, n: 2 }] }), /duplicate slitherlink/);
   assert.throws(() => compile({ name: 'void_s', rows: 4, cols: 4, clues: [], voids: [{ r: 0, c: 0 }], slither: [{ r: 0, c: 0, n: 1 }] }), /exterior void/);
-  assert.throws(() => parseCsv('bad_row_only_two_cols,4'), /malformed CSV/);
+  assert.throws(() => parseCsv('bad_row_only_two_cols,4'), /row 1: malformed CSV/);
+});
+
+test('CSV import supports quoted fields, caps board dimensions, and collects per-row errors (item 19)', () => {
+  // Quoted names containing commas and escaped quotes round-trip cleanly
+  const p = compile({ name: 'My, "Fancy" Puzzle', rows: 4, cols: 4, clues: [{ r: 0, c: 0, t: 'B' }] });
+  const csv = toCsv([p]);
+  assert.ok(csv.includes('"My, ""Fancy"" Puzzle"'));
+  const rt = parseCsv(csv);
+  assert.equal(rt.length, 1);
+  assert.equal(rt[0].name, 'My, "Fancy" Puzzle');
+
+  // Giant board dimensions (e.g. 3000x3000) are rejected before allocating huge arrays
+  assert.throws(
+    () => compile({ name: 'huge', rows: 3000, cols: 3000, clues: [] }),
+    new RegExp(`exceeds maximum \\(${MAX_BOARD_DIM}x${MAX_BOARD_DIM}`),
+  );
+  assert.throws(
+    () => compile({ name: 'huge_cells', rows: 55, cols: 55, clues: [] }),
+    /exceeds maximum/,
+  );
+
+  // parseCsvPartial keeps valid rows while reporting exact 1-based line numbers and reasons for bad rows
+  const mixed = [
+    'name,rows,cols,clues,solution,rules,tier,score',
+    '"Good, One",4,4,0:0:B;3:3:B,,,,',
+    'BadSize,3000,3000,0:0:B,,,,',
+    'BadClue,4,4,0:0:ZZZ,,,,',
+    'GoodTwo,4,4,0:0:B;2:2:W,,,,',
+  ].join('\n');
+  const res = parseCsvPartial(mixed);
+  assert.equal(res.puzzles.length, 2);
+  assert.equal(res.puzzles[0].name, 'Good, One');
+  assert.equal(res.puzzles[1].name, 'GoodTwo');
+  assert.equal(res.errors.length, 2);
+  assert.equal(res.errors[0].line, 3);
+  assert.match(res.errors[0].message, /exceeds maximum/);
+  assert.equal(res.errors[1].line, 4);
+  assert.match(res.errors[1].message, /bad clue/);
 });

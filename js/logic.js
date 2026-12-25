@@ -88,6 +88,9 @@ export function colName(c) {
  * @property {boolean} fullBoard - True for Simple Loop boards visiting every active vertex.
  */
 
+export const MAX_BOARD_DIM = 60;
+export const MAX_BOARD_CELLS = 2500;
+
 /**
  * Puzzle = { name, rows, cols, clues: [{ r, c, t: 'W'|'B'|'G' }], solution?, rules?, tier?, score? }.
  * compile() attaches the lookup tables every other function uses.
@@ -98,6 +101,9 @@ export function compile(p) {
   const { rows, cols } = p;
   if (!Number.isInteger(rows) || !Number.isInteger(cols) || rows < 2 || cols < 2) {
     throw new Error(`invalid board size ${rows}x${cols}`);
+  }
+  if (rows > MAX_BOARD_DIM || cols > MAX_BOARD_DIM || rows * cols > MAX_BOARD_CELLS) {
+    throw new Error(`board size ${rows}x${cols} exceeds maximum (${MAX_BOARD_DIM}x${MAX_BOARD_DIM}, max ${MAX_BOARD_CELLS} dots)`);
   }
   const N = rows * cols;
   const numEdges = 2 * N;
@@ -2001,9 +2007,69 @@ function parseCluesField(s) {
   return acc;
 }
 
+function escapeCsvCell(val) {
+  const s = val === null || val === undefined ? '' : String(val);
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+function splitCsvRow(line) {
+  if (!line.includes('"')) return line.split(',');
+  const out = [];
+  let cur = '', inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (line[i + 1] === '"') { cur += '"'; i++; }
+        else inQuotes = false;
+      } else {
+        cur += ch;
+      }
+    } else if (ch === '"') {
+      if (cur.length > 0) throw new Error('unexpected quote in CSV field');
+      inQuotes = true;
+    } else if (ch === ',') {
+      out.push(cur);
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  if (inQuotes) throw new Error('unclosed quote in CSV row');
+  out.push(cur);
+  return out;
+}
+
+function parseCsvRecord(t) {
+  const parts = splitCsvRow(t);
+  if (parts.length < 4) throw new Error(`malformed CSV row: "${t.slice(0, 60)}"`);
+  const [name, rows, cols, cluesStr, solution, rules, tier, score] = parts;
+  const parsed = parseCluesField(cluesStr);
+  const { clues, fullBoard, givens, voids, regions } = parsed;
+  const rec = {
+    name,
+    rows: +rows,
+    cols: +cols,
+    clues,
+    solution: solution || '',
+    rules: rules || '',
+    tier: tier || '',
+    score: score === undefined || score === '' ? null : +score,
+  };
+  for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
+    const f = VARIANTS_CANONICAL[vi].field;
+    if (parsed[f].length) rec[f] = parsed[f];
+  }
+  if (fullBoard) rec.fullBoard = true;
+  if (regions && regions.length) rec.regions = regions;
+  if (givens.length) rec.givens = givens;
+  if (voids.length) rec.voids = voids;
+  return rec;
+}
+
 export function toCsvRow(p) {
   return [
-    p.name, p.rows, p.cols, puzzleCluesToString(p),
+    escapeCsvCell(p.name), p.rows, p.cols, puzzleCluesToString(p),
     p.solution || '', p.rules || '', p.tier || '', p.score ?? '',
   ].join(',');
 }
@@ -2014,35 +2080,37 @@ export function toCsv(puzzles) {
 
 export function parseCsv(text) {
   const out = [];
-  for (const line of text.split(/\r?\n/)) {
-    const t = line.trim();
+  const lines = text.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const t = lines[i].trim();
     if (!t || t.startsWith('#') || t.startsWith('name,')) continue;
-    const parts = t.split(',');
-    if (parts.length < 4) throw new Error(`malformed CSV row: "${t.slice(0, 60)}"`);
-    const [name, rows, cols, cluesStr, solution, rules, tier, score] = parts;
-    const parsed = parseCluesField(cluesStr);
-    const { clues, fullBoard, givens, voids, regions } = parsed;
-    const rec = {
-      name,
-      rows: +rows,
-      cols: +cols,
-      clues,
-      solution: solution || '',
-      rules: rules || '',
-      tier: tier || '',
-      score: score === undefined || score === '' ? null : +score,
-    };
-    for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
-      const f = VARIANTS_CANONICAL[vi].field;
-      if (parsed[f].length) rec[f] = parsed[f];
+    try {
+      out.push(parseCsvRecord(t));
+    } catch (err) {
+      throw new Error(`row ${i + 1}: ${err.message}`);
     }
-    if (fullBoard) rec.fullBoard = true;
-    if (regions && regions.length) rec.regions = regions;
-    if (givens.length) rec.givens = givens;
-    if (voids.length) rec.voids = voids;
-    out.push(rec);
   }
   return out;
+}
+
+/**
+ * Parse and compile a user-supplied CSV row by row, keeping valid puzzles while collecting per-row errors.
+ * Returns `{ puzzles, errors: [{ line, message }] }`.
+ */
+export function parseCsvPartial(text) {
+  const puzzles = [];
+  const errors = [];
+  const lines = String(text || '').split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const t = lines[i].trim();
+    if (!t || t.startsWith('#') || t.startsWith('name,')) continue;
+    try {
+      puzzles.push(compile(parseCsvRecord(t)));
+    } catch (err) {
+      errors.push({ line: i + 1, message: err?.message || 'invalid row' });
+    }
+  }
+  return { puzzles, errors };
 }
 
 /**
