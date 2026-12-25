@@ -125,7 +125,11 @@ export function exportProgress(store, now = new Date()) {
   let last = null;
   const parsedLast = readJsonObject(store, KEY_LAST);
   if (typeof parsedLast.book === 'string' && Number.isInteger(parsedLast.idx) && parsedLast.idx >= 0) {
-    last = { book: parsedLast.book, idx: parsedLast.idx };
+    last = {
+      book: parsedLast.book,
+      idx: parsedLast.idx,
+      ...(typeof parsedLast.h === 'string' && parsedLast.h ? { h: parsedLast.h } : {}),
+    };
   }
 
   return {
@@ -269,7 +273,12 @@ export function importProgress(store, input, {
 
   if (data.last && typeof data.last === 'object' && typeof data.last.book === 'string'
     && Number.isInteger(data.last.idx) && data.last.idx >= 0 && !store.get(KEY_LAST)) {
-    store.set(KEY_LAST, JSON.stringify({ book: data.last.book, idx: data.last.idx }));
+    const cleanLast = {
+      book: data.last.book,
+      idx: data.last.idx,
+      ...(typeof data.last.h === 'string' && data.last.h ? { h: data.last.h } : {}),
+    };
+    store.set(KEY_LAST, JSON.stringify(cleanLast));
   }
 
   return {

@@ -37,6 +37,7 @@ import {
 import {
   isGivenEdge, emptyMarks, cloneMarks, sameMarks, isPristine as isPristineMarks,
   edgeBetween, xSolvedEdges, paintSolvedFaces, analyseBoard, isPuzzleSolved,
+  parseBookPos, resolveBookPosition,
   saveKey, createProgressTracker, createSessionHistory,
 } from './session.js';
 import { renderBookPickerDom, renderBrowseDom } from './bookpicker.js';
@@ -819,26 +820,26 @@ function openPuzzle(idx) {
   applyBoardSize(layout.px);
   showInfo();
   refresh();
-  store.set(KEY_LAST, JSON.stringify({ book: book.id, idx }));
-  writeBookIdx(book.id, idx);
+  const h = puzzleHash(baseP);
+  store.set(KEY_LAST, JSON.stringify({ book: book.id, idx, h }));
+  writeBookIdx(book.id, idx, h);
   scheduleHintWarm(state.P);
 }
 
 const readBookIndices = () => readJsonObject(store, KEY_BOOK_IDX);
 
-function savedBookIdx(bookId) {
-  const idx = readBookIndices()[bookId];
-  return Number.isInteger(idx) && idx >= 0 ? idx : 0;
+function savedBookPos(bookId) {
+  return parseBookPos(readBookIndices()[bookId]);
 }
 
-function writeBookIdx(bookId, idx) {
+function writeBookIdx(bookId, idx, h = '') {
   const map = readBookIndices();
-  map[bookId] = idx;
+  map[bookId] = h ? { idx, h } : idx;
   store.set(KEY_BOOK_IDX, JSON.stringify(map));
 }
 
 let openBookSeq = 0;
-async function openBook(bookId, idx = 0) {
+async function openBook(bookId, pos = 0, { fromShare = false } = {}) {
   const entry = state.books.find((b) => b.id === bookId);
   if (!entry) return;
   const seq = ++openBookSeq;
@@ -859,7 +860,11 @@ async function openBook(bookId, idx = 0) {
   state.rotOverride = null;
   progress.recordBookSolved(state.book);
   syncBookButton();
-  openPuzzle(idx);
+  const resolved = resolveBookPosition(raw, pos);
+  openPuzzle(resolved.idx);
+  if (fromShare && resolved.hashMissing) {
+    toast('That linked puzzle was replaced in a book update — opened the puzzle in its spot instead.');
+  }
 }
 
 const CUSTOM_BOOK_ID = 'file:custom-builder';
@@ -923,7 +928,7 @@ async function deleteCurrentCustomPuzzle() {
     store.del(CUSTOM_BOOK_KEY);
     state.books = state.books.filter((b) => b.id !== CUSTOM_BOOK_ID);
     const nextId = fallbackBookId();
-    if (nextId) await openBook(nextId, savedBookIdx(nextId));
+    if (nextId) await openBook(nextId, savedBookPos(nextId));
     toast('Deleted last custom puzzle.');
     return;
   }
@@ -945,7 +950,7 @@ async function removeFileBook(b) {
   state.books = state.books.filter((x) => x.id !== b.id);
   if (wasCurrent) {
     const nextId = fallbackBookId();
-    if (nextId) await openBook(nextId, savedBookIdx(nextId));
+    if (nextId) await openBook(nextId, savedBookPos(nextId));
   }
   renderBookPicker([]);
   toast(b.id === CUSTOM_BOOK_ID ? 'Cleared Custom Builder.' : `Removed "${b.name}".`);
@@ -966,20 +971,23 @@ async function init() {
   const parsedLast = readJsonObject(store, KEY_LAST);
   const last = typeof parsedLast.book === 'string' && Number.isInteger(parsedLast.idx) ? parsedLast : null;
   const reqBook = params.get('book');
+  const reqHash = params.get('h') || '';
   let bookId = reqBook || (last && last.book) || manifest.default || state.books[0].id;
   const known = state.books.some((b) => b.id === bookId);
   if (!known) bookId = manifest.default || state.books[0].id;
-  const idx = !known ? savedBookIdx(bookId)
-    : params.has('puzzle') ? +params.get('puzzle') - 1
-    : (last && last.book === bookId ? last.idx : savedBookIdx(bookId));
+  const hasUrlPos = known && (params.has('puzzle') || Boolean(reqHash));
+  const pos = !known ? savedBookPos(bookId)
+    : hasUrlPos ? { idx: params.has('puzzle') ? Math.max(0, (+params.get('puzzle') || 1) - 1) : 0, h: reqHash }
+    : (last && last.book === bookId ? parseBookPos(last) : savedBookPos(bookId));
   // Strip one-shot deep-link query params so bookmarks and URL autocomplete always resume `loops_last`
-  if (params.has('book') || params.has('puzzle')) {
+  if (params.has('book') || params.has('puzzle') || params.has('h')) {
     const url = new URL(location.href);
     url.searchParams.delete('book');
     url.searchParams.delete('puzzle');
+    url.searchParams.delete('h');
     history.replaceState(null, '', url.pathname + url.search + url.hash);
   }
-  await openBook(bookId, Number.isFinite(idx) ? idx : 0);
+  await openBook(bookId, pos, { fromShare: Boolean(known && reqHash) });
   if (reqBook && !known) toast(`Book "${reqBook}" wasn't found — opened the default book instead.`);
   offlineUI.queueBackgroundSync();
 }
@@ -1004,6 +1012,7 @@ async function shareCurrentPuzzle() {
   url.hash = '';
   url.searchParams.set('book', state.book.id);
   url.searchParams.set('puzzle', String(state.idx + 1));
+  if (state.baseP) url.searchParams.set('h', puzzleHash(state.baseP));
   const shareUrl = url.toString();
   const title = `${state.book.name} #${state.idx + 1} · Loops`;
   const isTouch = navigator.maxTouchPoints > 0 || !!window.matchMedia?.('(pointer: coarse)').matches;
@@ -1148,7 +1157,7 @@ function renderBookPicker(path = []) {
     currentBookId: state.book ? state.book.id : null,
     onPick: (b) => {
       bookModal.close();
-      if (!state.book || b.id !== state.book.id) openBook(b.id, savedBookIdx(b.id));
+      if (!state.book || b.id !== state.book.id) openBook(b.id, savedBookPos(b.id));
     },
     onNavigate: (nextPath) => {
       renderBookPicker(nextPath);

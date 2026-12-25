@@ -91,7 +91,7 @@ test('exportProgress and importProgress round-trip solved hashes, saves, and mer
   src.set('loops_save_h1', JSON.stringify({ e: '1020', ae: '0010', f: '12', af: '01' }));
   src.set('loops_save_h3', JSON.stringify({ e: '0100', g: '12', ag: '01', c: '0120' }));
   src.set('loops_save_corrupt', '{bad json');
-  src.set('loops_last', JSON.stringify({ book: 'intro', idx: 4 }));
+  src.set('loops_last', JSON.stringify({ book: 'intro', idx: 4, h: 'hash_p5' }));
   src.set('loops_dark', '1'); // setting — should NOT be exported in progress backup
 
   const backup = exportProgress(src, new Date('2026-12-01T12:00:00.000Z'));
@@ -100,7 +100,7 @@ test('exportProgress and importProgress round-trip solved hashes, saves, and mer
   assert.deepEqual(backup.solved, ['h1', 'h2']);
   assert.deepEqual(backup.bookSolved, { intro: 2 });
   assert.deepEqual(Object.keys(backup.saves).sort(), ['h1', 'h3']);
-  assert.deepEqual(backup.last, { book: 'intro', idx: 4 });
+  assert.deepEqual(backup.last, { book: 'intro', idx: 4, h: 'hash_p5' });
 
   // Merge into a destination that already has its own progress (h2 solved, h3 in-progress, h4 solved)
   const dst = createStore(makeMemoryStorage());

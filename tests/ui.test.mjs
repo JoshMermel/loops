@@ -6,7 +6,7 @@ import { rotatePuzzleCW } from '../js/rotate.js';
 import {
   isGivenEdge, emptyMarks, cloneMarks, sameMarks, isPristine, edgeBetween,
   xSolvedEdges, paintSolvedFaces, analyseBoard, saveKey, parseSavedFor, serializeMarks, deserializeMarks, marksFromSolution,
-  createProgressTracker, createSessionHistory,
+  createProgressTracker, createSessionHistory, parseBookPos, resolveBookPosition,
 } from '../js/session.js';
 import { bookPathOf, bookPathsOf, countTextForBook, resolvePickerView, classifyBrowseSections } from '../js/bookpicker.js';
 import { createOfflineUI } from '../js/offline_ui.js';
@@ -277,6 +277,26 @@ test('js/session.js tracks marks, canonical rotated saves, solved counts, and LR
   assert.deepEqual(hist.restore(baseP, rotP, false), { undo: [], redo: [] });
   hist.clear();
   assert.equal(hist.size(), 0);
+
+  // Item 1a: hash-based book position lookup survives book reordering and reports missing hashes cleanly
+  const pA = compile({ name: 'a', rows: 4, cols: 4, clues: [{ r: 0, c: 0, t: 'B' }] });
+  const pB = compile({ name: 'b', rows: 4, cols: 4, clues: [{ r: 0, c: 1, t: 'W' }] });
+  const pC = compile({ name: 'c', rows: 4, cols: 4, clues: [{ r: 2, c: 2, t: 'B' }] });
+  const hashB = puzzleHash(pB);
+  assert.deepEqual(parseBookPos(2), { idx: 2, h: '' });
+  assert.deepEqual(parseBookPos({ idx: 1, h: hashB }), { idx: 1, h: hashB });
+  assert.deepEqual(
+    resolveBookPosition([pC, pA, pB], { idx: 1, h: hashB }),
+    { idx: 2, foundByHash: true, hashMissing: false },
+  );
+  assert.deepEqual(
+    resolveBookPosition([pC, pA], { idx: 1, h: hashB }),
+    { idx: 1, foundByHash: false, hashMissing: true },
+  );
+  assert.deepEqual(
+    resolveBookPosition([pC, pA], 5),
+    { idx: 1, foundByHash: false, hashMissing: false },
+  );
 });
 
 test('js/bookpicker.js resolves nested hierarchy, single-child unwrapping, and browse sections', () => {

@@ -227,6 +227,40 @@ export function marksFromSolution(P, rawSolution, { autoX = true, autoShade = tr
 
 export const isPuzzleSolved = (P, solved) => solved.has(puzzleHash(P));
 
+/** Parse a stored book position entry (`loops_book_idx[bookId]` or `loops_last`): accepts legacy integer or `{ idx, h }`. */
+export function parseBookPos(raw) {
+  if (Number.isInteger(raw) && raw >= 0) return { idx: raw, h: '' };
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    const idx = Number.isInteger(raw.idx) && raw.idx >= 0 ? raw.idx : 0;
+    const h = typeof raw.h === 'string' && raw.h.length > 0 ? raw.h : '';
+    return { idx, h };
+  }
+  return { idx: 0, h: '' };
+}
+
+/**
+ * Resolve a target position `{ idx, h }` against a book's `puzzles` array.
+ * Prefers matching `puzzleHash(p) === h` so links and bookmarks survive reordering;
+ * falls back to clamped `idx` (reporting `hashMissing: true` if `h` was supplied and absent).
+ */
+export function resolveBookPosition(puzzles, pos = 0) {
+  const n = Array.isArray(puzzles) ? puzzles.length : 0;
+  if (!n) return { idx: 0, foundByHash: false, hashMissing: false };
+  const { idx, h } = typeof pos === 'number'
+    ? { idx: Number.isFinite(pos) ? Math.trunc(pos) : 0, h: '' }
+    : parseBookPos(pos);
+  const clamped = Math.max(0, Math.min(n - 1, idx));
+  if (h) {
+    for (let i = 0; i < n; i++) {
+      if (puzzleHash(puzzles[i]) === h) {
+        return { idx: i, foundByHash: true, hashMissing: false };
+      }
+    }
+    return { idx: clamped, foundByHash: false, hashMissing: true };
+  }
+  return { idx: clamped, foundByHash: false, hashMissing: false };
+}
+
 export function createProgressTracker(store, persistProgress, { onSolved } = {}) {
   const hasSave = (P) => parseSavedFor(P, store.get(saveKey(P))) !== null;
 
