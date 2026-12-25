@@ -47,7 +47,7 @@ function rulesBannerMm(puzzles) {
   let total = 14 + (items.length > cardItems.length ? 6 : 0);
   for (let i = 0; i < cardItems.length; i += 3) {
     const row = cardItems.slice(i, i + 3);
-    total += row.some(isTallRuleCard) ? 68 : 40;
+    total += row.some(isTallRuleCard) ? 74 : 45;
   }
   return total;
 }
@@ -185,8 +185,8 @@ export function printRulesModel(puzzles) {
     if (hasCastleW) parts.push('white = Inside');
     if (hasCastleB) parts.push('black = Outside');
     if (hasCastleG) parts.push('gray = either');
-    const arrowTxt = hasCastleArrow ? '; arrow = wall units in ray' : '';
-    items.push({ id: 'castle', cardId: 'help-card-castle', icon: icon('<rect x="1.5" y="1.5" width="13" height="13" rx="2" fill="#111"/><text x="8" y="8.3" font-size="7.5" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central">2→</text>'), text: `Castle (${parts.join(', ')}${arrowTxt})` });
+    const arrowTxt = hasCastleArrow ? '; arrow counts loop segments in that direction' : '';
+    items.push({ id: 'castle', cardId: 'help-card-castle', icon: icon('<rect x="1.5" y="1.5" width="13" height="13" rx="2" fill="#111"/><text x="8" y="8.3" font-size="7.5" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central">2→</text>'), text: `Blocked wall (${parts.join(', ')}${arrowTxt})` });
   }
   if (hasCorral) {
     const sideParts = [];
@@ -197,7 +197,10 @@ export function printRulesModel(puzzles) {
     const cardTitle = (hasCorralOut || hasCorralGray)
       ? (hasCorralIn ? 'Corral (Inside & Outside)' : hasCorralOut && !hasCorralGray ? 'Outside Corral' : 'Corral (Gray)')
       : 'Corral';
-    items.push({ id: 'corral', cardId: 'help-card-corral', cardTitle, figIds, icon: icon('<circle cx="8" cy="8" r="6" fill="#fff" stroke="#111" stroke-width="1.2"/><text x="8" y="8.4" font-size="8.5" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="central">5</text>'), text: `Corral (${sideParts.join(', ')}): visible same-side squares` });
+    const corralText = !hasCorralOut && !hasCorralGray
+      ? 'Inside the loop; counts visible inside squares orthogonally (including itself)'
+      : `${sideParts.join(', ')}; counts visible same-side squares orthogonally (including itself)`;
+    items.push({ id: 'corral', cardId: 'help-card-corral', cardTitle, figIds, icon: icon('<circle cx="8" cy="8" r="6" fill="#fff" stroke="#111" stroke-width="1.2"/><text x="8" y="8.4" font-size="8.5" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="central">5</text>'), text: corralText });
   }
   if (hasInoutI || hasInoutO) {
     const ioTxt = hasInoutI && hasInoutO ? 'IN = Inside, OUT = Outside' : hasInoutI ? 'IN = Inside' : 'OUT = Outside';
@@ -222,10 +225,18 @@ export function printRulesModel(puzzles) {
   if (hasPlainVoids) items.push({ id: 'void', cardId: 'help-card-voids', icon: icon('<rect x="2" y="2" width="12" height="12" fill="#e2e2e2" stroke="#777" stroke-width="1.2"/>'), text: 'Void (no edges)' });
 
   const clauses = [];
-  if (hasWhite || hasBlack || hasGray) clauses.push('visiting every circle');
-  if (hasFull) clauses.push('visiting every dot');
+  const hasCircles = hasWhite || hasBlack || hasGray;
+  if (hasCircles && hasFull) clauses.push('visiting every circle and dot');
+  else if (hasCircles) clauses.push('visiting every circle');
+  else if (hasFull) clauses.push('visiting every dot');
   if (hasMidloop) clauses.push('centered on every Mid-loop dot');
-  const tail = clauses.length ? ` ${clauses.join(' and ')}` : '';
+  const tail = clauses.length === 1
+    ? ` ${clauses[0]}`
+    : clauses.length === 2
+      ? `, ${clauses[0]} and ${clauses[1]}`
+      : clauses.length > 2
+        ? `, ${clauses.slice(0, -1).join(', ')}, and ${clauses[clauses.length - 1]}`
+        : '';
   const goal = `Draw one single closed loop along the grid lines${tail}, with no crossings or branches.`;
   return { goal, items };
 }
@@ -259,6 +270,7 @@ function buildPrintRulesEl(puzzles, { fullPage = false } = {}) {
     const card = div('print-rule-card', cardsEl);
     const title = it.cardTitle ?? srcCard.querySelector('.help-rule-title')?.textContent?.trim();
     if (title) div('print-rule-card-title', card, title);
+    if (it.text) div('print-rule-card-desc', card, it.text);
     const diags = div('print-rule-card-diags', card);
     const srcFigs = it.figIds
       ? it.figIds.map((fid) => document.getElementById(fid)).filter(Boolean)
@@ -276,7 +288,10 @@ function buildPrintRulesEl(puzzles, { fullPage = false } = {}) {
       diags.appendChild(fig);
     }
   }
-  if (cardsEl.childElementCount) wrap.appendChild(cardsEl);
+  if (cardsEl.childElementCount) {
+    cardsEl.style.setProperty('--rule-cols', String(Math.min(3, cardsEl.childElementCount)));
+    wrap.appendChild(cardsEl);
+  }
   if (chipsEl.childElementCount) wrap.appendChild(chipsEl);
   return wrap;
 }

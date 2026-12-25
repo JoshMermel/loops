@@ -339,3 +339,96 @@ test('Block Slitherlink omits internal merged grid lines in boardSvg and exposes
   const bsRules = printRulesModel([bs]);
   assert.ok(bsRules.items.some((it) => it.id === 'blockslither' && it.cardId === 'help-card-blockslither'));
 });
+
+test('printed rule cards include one-line rule text, size grid to card count, and format combined goals cleanly (item 16)', () => {
+  const combo = compile({
+    name: 'goal_combo', rows: 5, cols: 5,
+    clues: [{ r: 0, c: 0, t: 'B' }],
+    fullBoard: true,
+    midloop: [{ r: 1, c: 1, dir: 'C' }],
+    castle: [{ r: 2, c: 2, wall: 'W', dir: 'R', n: 1 }],
+  });
+  const model = printRulesModel([combo]);
+  assert.ok(!model.goal.includes(' and visiting every '), `awkward repeated "and visiting every" in goal: ${model.goal}`);
+  assert.ok(model.goal.includes('visiting every circle and dot and centered on every Mid-loop dot'), `unexpected goal: ${model.goal}`);
+  const cwItem = model.items.find((it) => it.id === 'castle');
+  assert.ok(cwItem && cwItem.text.includes('arrow counts loop segments'), `Castle rule text should explain arrow: ${cwItem?.text}`);
+
+  // When a help card exists in DOM, buildPrintRoot renders .print-rule-card-desc under the card title and sets --rule-cols
+  const makeNode = (tag) => {
+    const props = {};
+    const children = [];
+    let text = '';
+    const node = {
+      tagName: tag.toUpperCase(),
+      id: '',
+      className: '',
+      href: '',
+      get textContent() { return text; },
+      set textContent(v) { text = String(v); if (text === '') children.length = 0; },
+      innerHTML: '',
+      children,
+      get childElementCount() { return children.length; },
+      style: {
+        setProperty(k, v) { props[k] = String(v); },
+        get props() { return props; },
+      },
+      append(...ns) { children.push(...ns); },
+      appendChild(n) { children.push(n); return n; },
+      insertAdjacentHTML(_pos, html) {
+        const svgNode = makeNode('svg');
+        svgNode.html = html;
+        children.push(svgNode);
+      },
+      querySelector(sel) {
+        if (sel === '.help-rule-title') return children.find((c) => c.className === 'help-rule-title') || null;
+        return null;
+      },
+      querySelectorAll(sel) {
+        if (sel === '.help-fig') return children.filter((c) => c.className === 'help-fig');
+        return [];
+      },
+      cloneNode() { return makeNode(tag); },
+      removeAttribute() {},
+      get lastElementChild() { return children[children.length - 1] || null; },
+    };
+    return node;
+  };
+  const body = makeNode('body');
+  const castleCard = makeNode('div');
+  castleCard.id = 'help-card-castle';
+  const castleTitle = makeNode('div');
+  castleTitle.className = 'help-rule-title';
+  castleTitle.textContent = 'Castle Wall';
+  castleCard.appendChild(castleTitle);
+  body.appendChild(castleCard);
+
+  const Pcw = compile({ name: 'cw_only', rows: 4, cols: 4, clues: [], castle: [{ r: 1, c: 1, wall: 'W', dir: 'R', n: 1 }] });
+  const prevDoc = globalThis.document;
+  globalThis.document = {
+    body,
+    getElementById(id) { return body.children.find((c) => c.id === id) || null; },
+    createElement: makeNode,
+  };
+  try {
+    const rootEl = buildPrintRoot({
+      book: { title: 'Castle Book' },
+      puzzles: [Pcw],
+      ids: [1],
+      size: 'comfortable',
+      includeKey: false,
+      includeRules: true,
+      solutionOf: () => null,
+    });
+    const rulesEl = rootEl.children[0].children.find((c) => c.className.includes('print-rules'));
+    assert.ok(rulesEl, 'expected .print-rules on page 1');
+    const cardsEl = rulesEl.children.find((c) => c.className === 'print-rules-cards');
+    assert.ok(cardsEl, 'expected .print-rules-cards');
+    assert.equal(cardsEl.style.props['--rule-cols'], '1', 'single-card booklet should span full banner width (--rule-cols: 1)');
+    const card = cardsEl.children[0];
+    const desc = card.children.find((c) => c.className === 'print-rule-card-desc');
+    assert.ok(desc && desc.textContent.includes('arrow counts loop segments'), `expected rule text under card title, got: ${desc?.textContent}`);
+  } finally {
+    globalThis.document = prevDoc;
+  }
+});

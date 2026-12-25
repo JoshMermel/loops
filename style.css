@@ -1003,7 +1003,7 @@ svg [hidden] { display: none; }
 }
 #print-root .print-rules-goal { font-weight: 600; margin-bottom: 1.8mm; }
 #print-root .print-rules-cards {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.8mm;
+  display: grid; grid-template-columns: repeat(var(--rule-cols, 3), 1fr); gap: 1.8mm;
 }
 #print-root .print-rules--dense .print-rules-cards {
   grid-template-columns: repeat(4, 1fr); gap: 1.4mm;
@@ -1014,7 +1014,13 @@ svg [hidden] { display: none; }
 }
 #print-root .print-rules--dense .print-rule-card { padding: 1.1mm 1.4mm; }
 #print-root .print-rule-card-title {
-  font-weight: 700; font-size: 2.65mm; margin-bottom: 1.2mm; color: #111;
+  font-weight: 700; font-size: 2.65mm; margin-bottom: 0.5mm; color: #111;
+}
+#print-root .print-rule-card-desc {
+  font-size: 2.35mm; color: #333; line-height: 1.25; margin-bottom: 1.2mm;
+}
+#print-root .print-rules--dense .print-rule-card-desc {
+  font-size: 2.1mm; margin-bottom: 0.9mm;
 }
 #print-root .print-rule-card-diags {
   display: flex; flex-wrap: wrap; gap: 1.5mm; justify-content: center;
