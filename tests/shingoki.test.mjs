@@ -14,8 +14,9 @@ import {
   findShingokiWhiteAxisFit, findShingokiGrayMustTurn, findShingokiGrayMustStraight,
   findShingokiBlackExitBlock, findShingokiGrayExitBlock,
   findShingokiOvershootCap, findShingokiBlackReach, findShingokiGrayReach,
-  findShingokiPlacements, findShingokiPair,
+  findShingokiPlacements, findShingokiNoEarlyClose, findShingokiPair,
 } from '../js/variants/shingoki.js';
+import { LOOP } from '../js/constants.js';
 import { autoXForced, reconcileAutoGray } from '../js/marks.js';
 import { emptyMarks as sessionEmptyMarks, cloneMarks, sameMarks, isPristine, serializeMarks, deserializeMarks } from '../js/session.js';
 import { stateFromMarks, checkMarksAgainstSolution, computeHint } from '../js/hintstep.js';
@@ -554,4 +555,24 @@ test('Gray Shingoki tap-to-color, auto-infer, persistence, rotation, wrong-label
   assert.deepEqual(hS2[0].sets, [['sg', 2 * 5 + 2, BLACK]]);
   const expS2 = explainStep(Psg2, { rule: 'graySameDiag', sets: hS2[0].sets, info: hS2[0].info });
   assert.ok(expS2.text.includes('Shingoki diamond') && expS2.text.includes('dark'), expS2.text);
+
+  // 7. shingokiNoEarlyClose: dark Shingoki 4 at (2,1) with UP arm (length 2) on an open path reaching (2,3);
+  //    going right forces length-2 arm into (2,3) and closes a mini-loop -> cross out (2,1)-(2,2).
+  const shPath = [
+    [2 * 5 + 1, 0], [1 * 5 + 1, 0], [0 * 5 + 1, 1], [0 * 5 + 2, 1], [0 * 5 + 3, 2], [1 * 5 + 3, 2],
+  ];
+  const PShE4 = compile({
+    name: 'sh-early4', rows: 5, cols: 5, clues: [],
+    shingoki: [{ r: 2, c: 1, t: 'B', n: 4 }, { r: 4, c: 4, t: 'B', n: 3 }],
+  });
+  const stShE4 = initialState(PShE4);
+  for (const [v, d] of shPath) {
+    applySets(stShE4, [['e', PShE4.ed[v * 4 + d], E_ON], ['c', v, LOOP], ['c', PShE4.nb[v * 4 + d], LOOP]]);
+  }
+  const hShE = findShingokiNoEarlyClose(PShE4, stShE4);
+  const shRightE = PShE4.ed[(2 * 5 + 1) * 4 + 1];
+  assert.ok(hShE.some((h) => h.sets.some(([k, x, v]) => k === 'e' && x === shRightE && v === E_OFF)),
+    'shingokiNoEarlyClose must cross out right exit forcing length-2 arm into other path end');
+  const expShE = explainStep(PShE4, { rule: 'shingokiNoEarlyClose', sets: hShE[0].sets, info: hShE[0].info });
+  assert.ok(expShE.text.includes('early mini-loop'), expShE.text);
 });

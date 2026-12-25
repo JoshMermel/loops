@@ -8,7 +8,7 @@ import { explainStep } from '../js/explain.js';
 import {
   regionVisitStates,
   findRegionCrossCount, findRegionMinCells, findRegionMustConnect,
-  findRegionBorderCap, findRegionBorderFloor, findRegionBorderCouple, findRegionMaxSpan, findRegionNoEarlyExit,
+  findRegionBorderCap, findRegionBorderFloor, findRegionBorderCouple, findRegionQuotaConflict, findRegionMaxSpan, findRegionNoEarlyExit,
 } from '../js/variants/regionvisits.js';
 import { rate, nextStep } from '../js/rating.js';
 import { canonicalizeRegions, encodeRegions, decodeRegions } from '../js/variants/_regions.js';
@@ -392,6 +392,30 @@ test('Region Visits live errors (zero false positives), Auto-X, human rules, and
   assert.ok(cpHit, 'crossing out (1,1)-(2,1) must push onB+floor above 2, forcing E_ON via regionBorderCouple');
   const expCp = explainStep(PCp, { rule: 'regionBorderCouple', ...cpHit });
   assert.ok(expCp.text.includes('crossing limit'), `unexpected couple text: ${expCp.text}`);
+
+  // Test regionQuotaConflict: Entry-Exit 2x2 room {(1,1),(1,2),(2,1),(2,2)} with 1 border crossing drawn ((1,0)-(1,1) ON).
+  // Vertex (0,2) on top border has (0,1)-(0,2) OFF -> only 2 exits left: (0,2)-(0,3) and (0,2)-(1,2).
+  // Drawing border (1,2)-(1,3) fills the room's 2 border crossings, closing its remaining borders including
+  // (0,2)-(1,2) -> stranding (0,2) with only 1 exit! So (1,2)-(1,3) must be crossed out.
+  const regQc = canonicalizeRegions([
+    0, 0, 0, 0,
+    0, 1, 1, 0,
+    0, 1, 1, 0,
+    0, 0, 0, 0,
+  ]);
+  const PQc = compile({
+    name: 'ee-quota', rows: 4, cols: 4, clues: [], fullBoard: true,
+    regions: regQc, regionVisits: [{ r: 1, c: 1, k: 1 }],
+  });
+  const stQc = initialState(PQc);
+  stQc.e[PQc.ed[(1 * 4 + 1) * 4 + 3]] = E_ON;  // (1,0)-(1,1) border ON (1 of 2 crossings)
+  stQc.e[PQc.ed[(0 * 4 + 1) * 4 + 1]] = E_OFF; // (0,1)-(0,2) OFF -> (0,2) has only 2 exits left
+  const eTest = PQc.ed[(1 * 4 + 2) * 4 + 1];   // (1,2)-(1,3) border edge
+  const qcHits = findRegionQuotaConflict(PQc, stQc);
+  const qcHit = qcHits.find((h) => h.sets.some(([t, x, v]) => t === 'e' && x === eTest && v === E_OFF));
+  assert.ok(qcHit, 'regionQuotaConflict must cross out (1,2)-(1,3) when filling borders strands (0,2)');
+  const expQc = explainStep(PQc, { rule: 'regionQuotaConflict', ...qcHit });
+  assert.ok(expQc.text.includes('fills all 2 border crossings') && expQc.text.includes('fewer than two exits'), expQc.text);
 });
 
 test('generatePuzzle entry-exit and double-back produce unique, sound, hint-solvable puzzles', () => {

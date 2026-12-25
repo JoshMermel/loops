@@ -488,34 +488,35 @@ export function firstUnsatisfiedRegionVisitOnClose(P, st, closingEdge) {
   return bad;
 }
 
+/** True if region `rv` is currently impossible under edge state `e`. */
+function isRegionVisitBroken(P, e, rv) {
+  const need = 2 * rv.k;
+  const a = analyzeRegionStrands(P, e, rv);
+  if (a.onB > need || a.onB + a.unkB < need) return true;
+  if (P.fullBoard) {
+    const remStrands = rv.k - a.compStrands;
+    const remCells = rv.cells.length - a.compCells;
+    if (a.hasInternalCycle || remStrands < 0 || (remStrands === 0 && remCells > 0) || remStrands > remCells) {
+      return true;
+    }
+  }
+  const capInfo = computeRegionBorderCap(P, e, rv);
+  if (capInfo.onB + capInfo.totalCap < need) return true;
+  if (P.fullBoard) {
+    const fl = computeRegionBorderFloor(P, e, rv);
+    if (fl.overCap || fl.onB + fl.totalFloor > need) return true;
+  }
+  return false;
+}
+
 /** Contradiction check for `js/imagine.js` lookahead. */
 export function regionVisitContradiction(P, st) {
   if (!P.hasRegionVisits) return null;
   const e = st.e;
   for (let k = 0; k < P.regionVisits.length; k++) {
     const rv = P.regionVisits[k];
-    const need = 2 * rv.k;
-    const a = analyzeRegionStrands(P, e, rv);
-    if (a.onB > need || a.onB + a.unkB < need) {
+    if (isRegionVisitBroken(P, e, rv)) {
       return { kind: 'regionVisit', rvIdx: k, regId: rv.regId, k: rv.k, cells: Array.from(rv.cells) };
-    }
-    if (P.fullBoard) {
-      const remStrands = rv.k - a.compStrands;
-      const remCells = rv.cells.length - a.compCells;
-      if (a.hasInternalCycle || remStrands < 0 || (remStrands === 0 && remCells > 0) || remStrands > remCells) {
-        return { kind: 'regionVisit', rvIdx: k, regId: rv.regId, k: rv.k, cells: Array.from(rv.cells) };
-      }
-    }
-    // Check degree-capped border capacity & minimum border floor
-    const capInfo = computeRegionBorderCap(P, e, rv);
-    if (capInfo.onB + capInfo.totalCap < need) {
-      return { kind: 'regionVisit', rvIdx: k, regId: rv.regId, k: rv.k, cells: Array.from(rv.cells) };
-    }
-    if (P.fullBoard) {
-      const fl = computeRegionBorderFloor(P, e, rv);
-      if (fl.overCap || fl.onB + fl.totalFloor > need) {
-        return { kind: 'regionVisit', rvIdx: k, regId: rv.regId, k: rv.k, cells: Array.from(rv.cells) };
-      }
     }
   }
   return null;
@@ -911,10 +912,142 @@ export function findRegionBorderFloor(P, st) {
   return out;
 }
 
+/** Apply `e[x] = val` plus immediate degree-2 completion (fullCell / forcedExits) at `x`'s endpoints. */
+function applyRegionEndDeg2(P, e, x, val, saved) {
+  const { ed, edgeA, edgeB } = P;
+  saved.push(x);
+  e[x] = val;
+  const u = edgeA[x], v = edgeB[x];
+  for (let t = 0; t < 2; t++) {
+    const w = t === 0 ? u : v;
+    const w4 = w * 4;
+    let on = 0, unk = 0;
+    for (let d = 0; d < 4; d++) {
+      const ex = ed[w4 + d];
+      if (ex < 0) continue;
+      if (e[ex] === E_ON) on++;
+      else if (e[ex] === E_UNKNOWN) unk++;
+    }
+    if (on > 2 || on + unk < 2) return false;
+    if (on === 2 && unk > 0) {
+      for (let d = 0; d < 4; d++) {
+        const ex = ed[w4 + d];
+        if (ex >= 0 && e[ex] === E_UNKNOWN) { saved.push(ex); e[ex] = E_OFF; }
+      }
+    } else if (on + unk === 2 && unk > 0) {
+      for (let d = 0; d < 4; d++) {
+        const ex = ed[w4 + d];
+        if (ex >= 0 && e[ex] === E_UNKNOWN) { saved.push(ex); e[ex] = E_ON; }
+      }
+    }
+  }
+  return true;
+}
+
+/** Collect immediate single-room saturation moves (`regionCrossCount` / `regionBorderCap` / `regionBorderFloor`) for `rv`. */
+function collectSingleRegionSaturation(P, e, rv) {
+  const { ed, nb, regionOf } = P;
+  const need = 2 * rv.k;
+  const be = rv.borderEdges;
+  let onB = 0, unkB = 0;
+  for (let i = 0; i < be.length; i++) {
+    if (e[be[i]] === E_ON) onB++;
+    else if (e[be[i]] === E_UNKNOWN) unkB++;
+  }
+  const sets = [];
+  const seen = new Map();
+  const add = (x, val) => {
+    const prev = seen.get(x);
+    if (prev !== undefined) return prev === val;
+    seen.set(x, val);
+    sets.push([x, val]);
+    return true;
+  };
+  let waveKind = null;
+
+  if (unkB > 0 && onB === need) {
+    waveKind = 'crossFull';
+    for (let i = 0; i < be.length; i++) if (e[be[i]] === E_UNKNOWN && !add(be[i], E_OFF)) return { conflict: true, sets, waveKind };
+  } else if (unkB > 0 && onB + unkB === need) {
+    waveKind = 'crossNeed';
+    for (let i = 0; i < be.length; i++) if (e[be[i]] === E_UNKNOWN && !add(be[i], E_ON)) return { conflict: true, sets, waveKind };
+  }
+
+  const capInfo = computeRegionBorderCap(P, e, rv);
+  if (!capInfo.overCap && capInfo.totalCap > 0 && capInfo.onB + capInfo.totalCap === need) {
+    if (!waveKind) waveKind = 'borderCap';
+    for (let i = 0; i < rv.cells.length; i++) {
+      const u = rv.cells[i], u4 = u * 4;
+      let degOn = 0, uB = 0;
+      for (let d = 0; d < 4; d++) {
+        const x = ed[u4 + d];
+        if (x < 0) continue;
+        if (e[x] === E_ON) degOn++;
+        else if (e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] !== rv.regId) uB++;
+      }
+      const remDeg = 2 - degOn;
+      const cap = remDeg < uB ? remDeg : uB;
+      if (cap === 0) continue;
+      if (cap === uB) {
+        for (let d = 0; d < 4; d++) {
+          const x = ed[u4 + d];
+          if (x >= 0 && e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] !== rv.regId && !add(x, E_ON)) return { conflict: true, sets, waveKind };
+        }
+      }
+      if (cap === remDeg) {
+        for (let d = 0; d < 4; d++) {
+          const x = ed[u4 + d];
+          if (x >= 0 && e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] === rv.regId && !add(x, E_OFF)) return { conflict: true, sets, waveKind };
+        }
+      }
+    }
+  }
+
+  const fl = computeRegionBorderFloor(P, e, rv);
+  if (!fl.overCap && fl.totalFloor > 0 && fl.onB + fl.totalFloor === need) {
+    if (!waveKind) waveKind = 'borderFloor';
+    for (let i = 0; i < rv.cells.length; i++) {
+      const u = rv.cells[i], u4 = u * 4;
+      let degOn = 0, unkIn = 0, unkOut = 0;
+      for (let d = 0; d < 4; d++) {
+        const x = ed[u4 + d];
+        if (x < 0) continue;
+        if (e[x] === E_ON) degOn++;
+        else if (e[x] === E_UNKNOWN) {
+          if (regionOf[nb[u4 + d]] === rv.regId) unkIn++;
+          else unkOut++;
+        }
+      }
+      const remDeg = 2 - degOn;
+      const minB = remDeg > unkIn ? remDeg - unkIn : 0;
+      if (minB === 0) {
+        for (let d = 0; d < 4; d++) {
+          const x = ed[u4 + d];
+          if (x >= 0 && e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] !== rv.regId && !add(x, E_OFF)) return { conflict: true, sets, waveKind };
+        }
+      } else {
+        for (let d = 0; d < 4; d++) {
+          const x = ed[u4 + d];
+          if (x >= 0 && e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] === rv.regId && !add(x, E_ON)) return { conflict: true, sets, waveKind };
+        }
+        if (minB === unkOut) {
+          for (let d = 0; d < 4; d++) {
+            const x = ed[u4 + d];
+            if (x >= 0 && e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] !== rv.regId && !add(x, E_ON)) return { conflict: true, sets, waveKind };
+          }
+        }
+      }
+    }
+  }
+
+  return { conflict: false, sets, waveKind };
+}
+
 /**
- * Medium (weight 11): A single edge touching a region (border or internal) cannot be drawn or crossed out
- * if doing so — including immediate degree-2 completion on its endpoint(s) inside the region — immediately
- * pushes the region's minimum border crossings above 2k (`tooMany`) or drops its border capacity below 2k (`tooFew`).
+ * Hard (weight 27): A single edge touching a region (border or internal) cannot be drawn or crossed out
+ * if doing so — including immediate degree-2 completion (fullCell / forcedExits) on its endpoint(s) —
+ * pushes required border crossings above 2k (`tooMany`), drops border capacity below 2k (`tooFew`),
+ * or breaks the region's visit/strand feasibility (`strands`).
  */
 export function findRegionBorderCouple(P, st) {
   if (!P.hasRegionVisits || !P.fullBoard) return [];
@@ -924,59 +1057,48 @@ export function findRegionBorderCouple(P, st) {
 
   const testEdgeVal = (rv, need, baseMinB, x, val) => {
     const saved = [];
-    e[x] = val;
-    if (val === E_ON) {
-      const u = edgeA[x], v = edgeB[x];
-      for (let t = 0; t < 2; t++) {
-        const w = t === 0 ? u : v;
-        if (regionOf[w] !== rv.regId) continue;
-        const w4 = w * 4;
-        let on = 0;
+    const okDeg = applyRegionEndDeg2(P, e, x, val, saved);
+    let res = null;
+    if (okDeg) {
+      let onB = 0;
+      for (let i = 0; i < rv.borderEdges.length; i++) if (e[rv.borderEdges[i]] === E_ON) onB++;
+      let totalFloor = 0, totalCap = 0, dead = false;
+      const starved = [];
+      for (let i = 0; i < rv.cells.length; i++) {
+        const u = rv.cells[i], u4 = u * 4;
+        let degOn = 0, unkIn = 0, unkOut = 0;
         for (let d = 0; d < 4; d++) {
-          const ex = ed[w4 + d];
-          if (ex >= 0 && e[ex] === E_ON) on++;
+          const ex = ed[u4 + d];
+          if (ex < 0) continue;
+          const ev = e[ex];
+          if (ev === E_ON) degOn++;
+          else if (ev === E_UNKNOWN) {
+            if (regionOf[nb[u4 + d]] === rv.regId) unkIn++;
+            else unkOut++;
+          }
         }
-        if (on === 2) {
-          for (let d = 0; d < 4; d++) {
-            const ex = ed[w4 + d];
-            if (ex >= 0 && e[ex] === E_UNKNOWN) {
-              e[ex] = E_OFF;
-              saved.push(ex);
-            }
+        const rem = 2 - degOn;
+        if (rem < 0 || rem > unkIn + unkOut) { dead = true; break; }
+        const minB = rem > unkIn ? rem - unkIn : 0;
+        totalFloor += minB;
+        if (minB > baseMinB[i]) starved.push(u);
+        totalCap += rem < unkOut ? rem : unkOut;
+      }
+      if (!dead) {
+        if (onB + totalFloor > need) res = { reason: 'tooMany', got: onB + totalFloor, starved };
+        else if (onB + totalCap < need) res = { reason: 'tooFew', got: onB + totalCap, starved: [] };
+        else {
+          const a = analyzeRegionStrands(P, e, rv);
+          const remStrands = rv.k - a.compStrands;
+          const remCells = rv.cells.length - a.compCells;
+          if (a.hasInternalCycle || remStrands < 0 || (remStrands === 0 && remCells > 0) || remStrands > remCells) {
+            res = { reason: 'strands', got: 0, starved: [] };
           }
         }
       }
     }
-    let onB = 0;
-    for (let i = 0; i < rv.borderEdges.length; i++) if (e[rv.borderEdges[i]] === E_ON) onB++;
-    let totalFloor = 0, totalCap = 0, dead = false;
-    const starved = [];
-    for (let i = 0; i < rv.cells.length; i++) {
-      const u = rv.cells[i], u4 = u * 4;
-      let degOn = 0, unkIn = 0, unkOut = 0;
-      for (let d = 0; d < 4; d++) {
-        const ex = ed[u4 + d];
-        if (ex < 0) continue;
-        const ev = e[ex];
-        if (ev === E_ON) degOn++;
-        else if (ev === E_UNKNOWN) {
-          if (regionOf[nb[u4 + d]] === rv.regId) unkIn++;
-          else unkOut++;
-        }
-      }
-      const rem = 2 - degOn;
-      if (rem < 0 || rem > unkIn + unkOut) { dead = true; break; }
-      const minB = rem > unkIn ? rem - unkIn : 0;
-      totalFloor += minB;
-      if (minB > baseMinB[i]) starved.push(u);
-      totalCap += rem < unkOut ? rem : unkOut;
-    }
-    for (let j = 0; j < saved.length; j++) e[saved[j]] = E_UNKNOWN;
-    e[x] = E_UNKNOWN;
-    if (dead) return null;
-    if (onB + totalFloor > need) return { reason: 'tooMany', got: onB + totalFloor, starved };
-    if (onB + totalCap < need) return { reason: 'tooFew', got: onB + totalCap, starved: [] };
-    return null;
+    for (let j = saved.length - 1; j >= 0; j--) e[saved[j]] = E_UNKNOWN;
+    return res;
   };
 
   for (let k = 0; k < P.regionVisits.length; k++) {
@@ -1007,10 +1129,7 @@ export function findRegionBorderCouple(P, st) {
       totalCap += rem < unkOut ? rem : unkOut;
     }
     if (bad) continue;
-    const floorSlack = need - (onB + totalFloor);
-    const capSlack = (onB + totalCap) - need;
-    if (floorSlack <= 0 || capSlack <= 0) continue;
-    if (floorSlack > 3 && capSlack > 2) continue;
+    if (need - (onB + totalFloor) < 0 || (onB + totalCap) - need < 0) continue;
 
     for (let pass = 0; pass < 2; pass++) {
       const list = pass === 0 ? rv.borderEdges : rv.innerEdges;
@@ -1043,6 +1162,119 @@ export function findRegionBorderCouple(P, st) {
             },
           });
         }
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Hard (weight 32): Single-room border-crossing saturation conflict (`regionQuotaConflict`):
+ * When drawing or crossing out an edge touching a room saturates its 2k border crossings (via cross count,
+ * border capacity, or border floor), applying that room's immediate forced border/internal edges either
+ * strands/overfills an adjacent dot or immediately makes a touching room impossible.
+ */
+export function findRegionQuotaConflict(P, st) {
+  if (!P.hasRegionVisits || !P.fullBoard) return [];
+  const { ed, edgeA, edgeB, regionOf, regionVisitIdxByReg } = P;
+  const e = st.e;
+  const out = [];
+
+  const testEdgeQuota = (rv, x, val) => {
+    const saved = [];
+    const restore = () => { for (let j = saved.length - 1; j >= 0; j--) e[saved[j]] = E_UNKNOWN; };
+    if (!applyRegionEndDeg2(P, e, x, val, saved)) { restore(); return null; }
+    if (isRegionVisitBroken(P, e, rv)) { restore(); return null; } // handled by regionBorderCouple
+
+    const wave = collectSingleRegionSaturation(P, e, rv);
+    if (!wave.waveKind || (!wave.sets.length && !wave.conflict)) { restore(); return null; }
+
+    const touched = new Set();
+    let fail = null;
+    if (wave.conflict) {
+      fail = { failKind: 'conflict', failCell: rv.cells[0], waveKind: wave.waveKind };
+    } else {
+      for (let i = 0; i < wave.sets.length; i++) {
+        const [ex, ev] = wave.sets[i];
+        if (e[ex] === E_UNKNOWN) {
+          saved.push(ex);
+          e[ex] = ev;
+          touched.add(edgeA[ex]);
+          touched.add(edgeB[ex]);
+        } else if (e[ex] !== ev) {
+          fail = { failKind: 'conflict', failCell: edgeA[ex], waveKind: wave.waveKind };
+          break;
+        }
+      }
+    }
+    if (!fail) {
+      for (const w of touched) {
+        const w4 = w * 4;
+        let on = 0, unk = 0;
+        for (let d = 0; d < 4; d++) {
+          const ex = ed[w4 + d];
+          if (ex < 0) continue;
+          if (e[ex] === E_ON) on++;
+          else if (e[ex] === E_UNKNOWN) unk++;
+        }
+        if (on > 2) { fail = { failKind: 'branch', failCell: w, waveKind: wave.waveKind }; break; }
+        if (on + unk < 2) { fail = { failKind: 'strand', failCell: w, waveKind: wave.waveKind }; break; }
+      }
+    }
+    if (!fail) {
+      const checkedRegs = new Set();
+      for (const w of touched) {
+        const rid = regionOf[w];
+        if (rid < 0 || checkedRegs.has(rid)) continue;
+        checkedRegs.add(rid);
+        const nbIdx = regionVisitIdxByReg[rid];
+        if (nbIdx < 0) continue;
+        const nbRv = P.regionVisits[nbIdx];
+        if (isRegionVisitBroken(P, e, nbRv)) {
+          fail = {
+            failKind: nbRv.regId === rv.regId ? 'selfRoom' : 'neighborRoom',
+            failCell: nbRv.cells[0],
+            failRegId: nbRv.regId,
+            failK: nbRv.k,
+            waveKind: wave.waveKind,
+          };
+          break;
+        }
+      }
+    }
+    restore();
+    return fail;
+  };
+
+  for (let k = 0; k < P.regionVisits.length; k++) {
+    const rv = P.regionVisits[k];
+    for (let pass = 0; pass < 2; pass++) {
+      const list = pass === 0 ? rv.borderEdges : rv.innerEdges;
+      for (let i = 0; i < list.length; i++) {
+        const x = list[i];
+        if (e[x] !== E_UNKNOWN) continue;
+        const badOn = testEdgeQuota(rv, x, E_ON);
+        const badOff = testEdgeQuota(rv, x, E_OFF);
+        const hit = badOn && !badOff ? { ...badOn, forcedVal: E_OFF } : (badOff && !badOn ? { ...badOff, forcedVal: E_ON } : null);
+        if (!hit) continue;
+        const u = regionOf[edgeA[x]] === rv.regId ? edgeA[x] : edgeB[x];
+        out.push({
+          sets: [['e', x, hit.forcedVal]],
+          info: {
+            rvIdx: k,
+            regId: rv.regId,
+            k: rv.k,
+            edge: x,
+            cell: u,
+            anchor: rv.cells[0],
+            waveKind: hit.waveKind,
+            failKind: hit.failKind,
+            failCell: hit.failCell,
+            failK: hit.failK ?? rv.k,
+            forcedVal: hit.forcedVal,
+            area: Array.from(rv.cells),
+          },
+        });
       }
     }
   }
@@ -1144,7 +1376,14 @@ const REGION_VISITS_RULES = [
     tier: 'Hard',
     weight: 27,
     find: findRegionBorderCouple,
-    label: 'an edge touching a region cannot be drawn or crossed out if doing so immediately pushes the region’s required border crossings above 2k or drops its border capacity below 2k',
+    label: 'an edge touching a region cannot be drawn or crossed out if doing so immediately pushes required border crossings above 2k, drops capacity below 2k, or breaks the room’s visit strands',
+  },
+  {
+    id: 'regionQuotaConflict',
+    tier: 'Hard',
+    weight: 32,
+    find: findRegionQuotaConflict,
+    label: 'saturating a region’s 2k border-crossing quota forces border/internal edges that immediately strand a dot or leave a neighboring region impossible',
   },
 ];
 
@@ -1177,13 +1416,17 @@ function describeRegionVisitChainStep(P, s, { cellName, edgeName, joinList }) {
     case 'regionBorderCouple':
       return info.reason === 'tooMany'
         ? `the ${2 * info.k}-crossing limit of the region at ${loc} ${act}`
-        : `the ${2 * info.k}-crossing capacity of the region at ${loc} ${act}`;
+        : info.reason === 'strands'
+          ? `the ${visitWord(info.k)}-visit constraint of the region at ${loc} ${act}`
+          : `the ${2 * info.k}-crossing capacity of the region at ${loc} ${act}`;
+    case 'regionQuotaConflict':
+      return `saturating the ${2 * info.k}-crossing quota of the region at ${loc} ${act}`;
     default:
       return null;
   }
 }
 
-function explainRegionVisitStep(P, { rule, info, targets }, { cellName, edgeName, describeMarks, joinList }) {
+function explainRegionVisitStep(P, { rule, info, targets }, { cellName, edgeName, describeMarks, joinList, roles, nudgeRoles }) {
   if (!rule.startsWith('region')) return null;
   const loc = cellName(P, info.cell);
   const cross = 2 * info.k;
@@ -1277,10 +1520,43 @@ function explainRegionVisitStep(P, { rule, info, targets }, { cellName, edgeName
           text: `${hypo} ${detail}: ${describeMarks(P, targets)}.`,
         };
       }
+      if (info.reason === 'strands') {
+        return {
+          nudge: `Check how ${en} affects the visits inside the highlighted region around ${loc}.`,
+          text: `${hypo} would leave the highlighted region unable to be visited ${visitWord(info.k)} cleanly: ${describeMarks(P, targets)}.`,
+        };
+      }
       const aName = cellName(P, info.a), bName = cellName(P, info.b);
       return {
         nudge: `Check the remaining border-crossing capacity of the highlighted region around ${aName} and ${bName}.`,
         text: `${hypo} would use up exits on ${aName} and ${bName}, leaving the highlighted region able to reach at most ${info.got} of its ${cross} required border crossings: ${describeMarks(P, targets)}.`,
+      };
+    }
+    case 'regionQuotaConflict': {
+      const en = edgeName(P, info.edge);
+      const hypo = info.forcedVal === E_OFF ? `Drawing ${en}` : `Crossing out ${en}`;
+      const fCell = info.failCell;
+      if (roles && fCell >= 0) {
+        roles.problem.push(fCell);
+        nudgeRoles?.focus.push(fCell);
+      }
+      const wavePhrase = info.waveKind === 'crossFull'
+        ? `fills all ${cross} border crossings of the highlighted region (closing its other borders)`
+        : info.waveKind === 'crossNeed'
+          ? `leaves only ${cross} open borders on the highlighted region (forcing them all on)`
+          : info.waveKind === 'borderCap'
+            ? `uses up the border-crossing capacity of the highlighted region`
+            : `pushes forced border crossings in the highlighted region to its ${cross}-crossing limit`;
+      const outcome = info.failKind === 'branch'
+        ? `giving ${cellName(P, fCell)} three loop segments`
+        : info.failKind === 'strand'
+          ? `leaving ${cellName(P, fCell)} with fewer than two exits`
+          : info.failKind === 'neighborRoom'
+            ? `leaving the neighboring region at ${cellName(P, fCell)} unable to be visited ${visitWord(info.failK)}`
+            : `leaving the highlighted region unable to be visited ${visitWord(info.k)}`;
+      return {
+        nudge: `Check how ${en} affects the highlighted region’s ${cross}-crossing quota.`,
+        text: `${hypo} ${wavePhrase}, ${outcome}: ${describeMarks(P, targets)}.`,
       };
     }
     default:

@@ -4317,7 +4317,7 @@
       "name": "Double Back (8×8)",
       "label": "➿ Double Back (8×8)",
       "file": "data/doubleback-8x8.csv",
-      "count": 511,
+      "count": 510,
       "group": "Labs",
       "sub": "Double Back",
       "blurb": "500 Double Back puzzles across all four difficulties (Beginner through Expert), plus Expert+ and oversized 10×12 bonus finales.",
@@ -4325,7 +4325,7 @@
         "Beginner": 50,
         "Medium": 200,
         "Hard": 202,
-        "Expert": 59
+        "Expert": 58
       }
     },
     {
@@ -4346,7 +4346,7 @@
       "name": "Detour (8×8)",
       "label": "↪️ Detour (8×8)",
       "file": "data/detour-8x8.csv",
-      "count": 520,
+      "count": 513,
       "group": "Labs",
       "sub": "Detour",
       "blurb": "500 Detour puzzles across all four difficulties (Beginner through Expert), plus Expert+ and oversized 12×12 bonus finales.",
@@ -4354,7 +4354,7 @@
         "Beginner": 50,
         "Medium": 200,
         "Hard": 200,
-        "Expert": 70
+        "Expert": 63
       }
     },
     {
@@ -4557,7 +4557,7 @@
       "label": "Armory",
       "group": "Hidden",
       "file": "data/armory.csv",
-      "count": 150,
+      "count": 156,
       "hidden": true
     }
   ]

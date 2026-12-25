@@ -9,7 +9,8 @@
 //   * Gray diamond `n`: secretly either white (straight) or dark (90° turn); in either case the sum of
 //     its two straight arms equals `n`.
 
-import { E_UNKNOWN, E_ON, E_OFF, OFF as CELL_OFF, WHITE, BLACK, GRAY } from '../constants.js';
+import { E_UNKNOWN, E_ON, E_OFF, OFF as CELL_OFF, LOOP, WHITE, BLACK, GRAY } from '../constants.js';
+import { onComponents, onCount } from '../topology.js';
 import {
   DIR_WORD, PERP_DIRS, CORNERS,
   buildVertexRays, drawnArmLen, buildTwoArmPlacement, twoArmPlacementFeasible,
@@ -942,6 +943,173 @@ export function findShingokiPair(P, st, opts) {
   return findTwoArmPair(P, st, P.shingoki, P._eshOff, P._eshData, { ...opts, getPlacements: placementsFor });
 }
 
+/**
+ * Hard (weight 27): Shingoki forced-arm early mini-loop (`shingokiNoEarlyClose`):
+ *   - 1 drawn arm: taking another exit `d` that forces arm `d` (or the already-drawn arm `dOn`) to extend
+ *     to meet sum `n` directly into the other end of its path closes an early mini-loop -> cross out `d`.
+ *   - Unresolved gray diamond: if its only feasible straight (white) placement closes an early mini-loop,
+ *     it cannot be white -> label dark (`['sg', cell, BLACK]`).
+ */
+export function findShingokiNoEarlyClose(P, st, opts = null) {
+  if (!P.hasShingoki) return [];
+  const { ed, nb, shingoki } = P;
+  const e = st.e;
+  const { find, size, loopCount, cycleRoot } = onComponents(P, st, opts);
+  if (cycleRoot >= 0) return [];
+  const out = [];
+
+  for (let k = 0; k < shingoki.length; k++) {
+    const sh = shingoki[k];
+    const t = effShType(st, sh);
+    const c4 = sh.cell * 4;
+    const onDirs = [];
+    for (let d = 0; d < 4; d++) {
+      const x = ed[c4 + d];
+      if (x >= 0 && e[x] === E_ON) onDirs.push(d);
+    }
+
+    // Subcase A: unresolved gray Shingoki whose ONLY feasible straight placement closes an early mini-loop -> BLACK
+    if (t === 'G' && sh.placementsW && sh.placementsW.length) {
+      let onlyW = null, cntW = 0;
+      for (let i = 0; i < sh.placementsW.length; i++) {
+        if (twoArmPlacementFeasible(st, sh.placementsW[i])) {
+          onlyW = sh.placementsW[i];
+          if (++cntW > 1) break;
+        }
+      }
+      if (cntW === 1 && onlyW) {
+        const { d1, l1, d2, l2 } = onlyW;
+        const end1 = sh.rayV[d1][l1], end2 = sh.rayV[d2][l2];
+        if (onCount(P, st, end1) === 1 && onCount(P, st, end2) === 1) {
+          const ra = find(end1);
+          if (ra === find(end2) && size[ra] >= 2) {
+            const pathVerts = [];
+            for (let s = l1; s >= 1; s--) pathVerts.push(sh.rayV[d1][s]);
+            pathVerts.push(sh.cell);
+            for (let s = 1; s <= l2; s++) pathVerts.push(sh.rayV[d2][s]);
+            let ok = true, newEdges = 0, extraLoop = 0, addedV = 0;
+            for (let i = 0; i < pathVerts.length; i++) {
+              const v = pathVerts[i];
+              if (st.cell[v] === CELL_OFF) { ok = false; break; }
+              if (i > 0 && i < pathVerts.length - 1) {
+                const oc = onCount(P, st, v);
+                if (oc > 0) {
+                  const ePrev = ed[v * 4 + (i <= l1 ? d1 : d2)];
+                  const eNext = ed[v * 4 + (i < l1 ? (d1 ^ 2) : d2)];
+                  const alongOn = (ePrev >= 0 && e[ePrev] === E_ON ? 1 : 0) + (eNext >= 0 && e[eNext] === E_ON ? 1 : 0);
+                  if (oc !== alongOn) { ok = false; break; }
+                } else {
+                  addedV++;
+                  if (st.cell[v] === LOOP) extraLoop++;
+                }
+              }
+            }
+            if (ok) {
+              for (let s = 0; s < l1; s++) if (e[sh.rayE[d1][s]] === E_UNKNOWN) newEdges++;
+              for (let s = 0; s < l2; s++) if (e[sh.rayE[d2][s]] === E_UNKNOWN) newEdges++;
+              if (newEdges >= 2) {
+                let compsOk = true;
+                const seenR = new Set([ra]);
+                let compSum = size[ra];
+                for (let i = 1; i < pathVerts.length - 1; i++) {
+                  const v = pathVerts[i];
+                  if (onCount(P, st, v) > 0) {
+                    const rv = find(v);
+                    if (rv === ra) { compsOk = false; break; }
+                    if (!seenR.has(rv)) { seenR.add(rv); compSum += size[rv]; }
+                  }
+                }
+                const covered = compSum + extraLoop;
+                const totalV = compSum + addedV;
+                if (compsOk && (covered < loopCount || (P.fullBoard && totalV < P.activeCount))) {
+                  out.push({
+                    sets: [['sg', sh.cell, BLACK]],
+                    info: { shIdx: k, cell: sh.cell, t, n: sh.n, mode: 'grayWhiteClose', end1, end2, axis: d1 === 0 || d1 === 2 ? 'v' : 'h' },
+                  });
+                  continue;
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    if (onDirs.length !== 1) continue;
+    const dOn = onDirs[0];
+    const ra = find(sh.cell);
+    if (size[ra] < 2) continue;
+    const lOn = drawnArmLen(ed, nb, e, sh.cell, dOn);
+    const rOn = directArmReach(P, st, sh, dOn);
+
+    for (let d = 0; d < 4; d++) {
+      if (d === dOn) continue;
+      if (t === 'W' && (d ^ 2) !== dOn) continue;
+      if (t === 'B' && (d ^ 2) === dOn) continue;
+      const x1 = ed[c4 + d];
+      if (x1 < 0 || e[x1] !== E_UNKNOWN) continue;
+      const rD = directArmReach(P, st, sh, d);
+
+      // Subcase 1: taking exit d forces arm d straight to at least minLen = sh.n - rOn >= 2 into other end of ra
+      const minLen = sh.n - rOn;
+      if (minLen >= 2 && minLen <= rD && minLen <= sh.rayE[d].length) {
+        let ok = true, extraLoop = 0;
+        for (let s = 0; s < minLen; s++) {
+          if (e[sh.rayE[d][s]] !== E_UNKNOWN) { ok = false; break; }
+          if (s < minLen - 1) {
+            const v = sh.rayV[d][s + 1];
+            if (onCount(P, st, v) !== 0 || st.cell[v] === CELL_OFF) { ok = false; break; }
+            if (st.cell[v] === LOOP) extraLoop++;
+          }
+        }
+        const endV = sh.rayV[d][minLen];
+        if (ok && onCount(P, st, endV) === 1 && find(endV) === ra) {
+          const covered = size[ra] + extraLoop;
+          const totalV = size[ra] + (minLen - 1);
+          if (covered < loopCount || (P.fullBoard && totalV < P.activeCount)) {
+            out.push({
+              sets: [['e', x1, E_OFF]],
+              info: { shIdx: k, cell: sh.cell, t, n: sh.n, mode: 'extendNew', dir: d, minLen, target: endV, edge: x1 },
+            });
+            continue;
+          }
+        }
+      }
+
+      // Subcase 2: taking exit d caps arm d at rD, forcing drawn arm dOn to reach minOn = sh.n - rD > lOn
+      const minOn = sh.n - rD;
+      if (minOn > lOn && minOn <= rOn && minOn <= sh.rayE[dOn].length) {
+        let ok = true, extraLoop = 0;
+        for (let s = lOn; s < minOn; s++) {
+          if (e[sh.rayE[dOn][s]] !== E_UNKNOWN) { ok = false; break; }
+          if (s < minOn - 1) {
+            const v = sh.rayV[dOn][s + 1];
+            if (onCount(P, st, v) !== 0 || st.cell[v] === CELL_OFF) { ok = false; break; }
+            if (st.cell[v] === LOOP) extraLoop++;
+          }
+        }
+        const cur = sh.rayV[dOn][lOn];
+        const endOn = sh.rayV[dOn][minOn];
+        const nxtD = sh.rayV[d][1];
+        if (ok && onCount(P, st, cur) === 1 && onCount(P, st, endOn) === 1 && onCount(P, st, nxtD) === 1) {
+          const rb = find(nxtD);
+          if (rb === find(endOn) && rb !== ra) {
+            const covered = size[ra] + size[rb] + extraLoop;
+            const totalV = size[ra] + size[rb] + (minOn - lOn - 1);
+            if (covered < loopCount || (P.fullBoard && totalV < P.activeCount)) {
+              out.push({
+                sets: [['e', x1, E_OFF]],
+                info: { shIdx: k, cell: sh.cell, t, n: sh.n, mode: 'extendDrawn', dir: d, drawnDir: dOn, minOn, target: endOn, edge: x1 },
+              });
+            }
+          }
+        }
+      }
+    }
+  }
+  return out;
+}
+
 /** Easy Shingoki step helper for `js/imagine.js` lookahead chains. */
 export function findEasyShingokiStep(P, st, tryEmit) {
   for (const h of findShingokiWhiteAxis(P, st)) {
@@ -1089,6 +1257,13 @@ const SHINGOKI_RULES = [
     label: 'every remaining valid length-n layout for a Shingoki circle agrees on a forced edge',
   },
   {
+    id: 'shingokiNoEarlyClose',
+    tier: 'Hard',
+    weight: 27,
+    find: findShingokiNoEarlyClose,
+    label: 'a Shingoki diamond cannot take an exit (or straight gray-white split) whose forced arm extension to sum n would close an early mini-loop',
+  },
+  {
     id: 'shingokiPair',
     tier: 'Hard',
     weight: 42,
@@ -1150,6 +1325,13 @@ function describeShingokiChainStep(P, s, { cellName, edgeName, joinList }) {
       return info.count === 1
         ? `the only remaining valid layout for ${col} Shingoki ${info.n} at ${loc} ${act}`
         : `every remaining valid layout for ${col} Shingoki ${info.n} at ${loc} ${act}`;
+    }
+    case 'shingokiNoEarlyClose': {
+      const col = info.t === 'W' ? 'white' : info.t === 'B' ? 'dark' : 'gray';
+      if (info.mode === 'grayWhiteClose') {
+        return `gray Shingoki ${info.n} at ${loc} going straight as white would close an early mini-loop, so it must be dark`;
+      }
+      return `${col} Shingoki ${info.n} at ${loc} cannot extend into an early mini-loop (${act})`;
     }
     case 'shingokiPair': {
       const colA = info.clueA.t === 'W' ? 'white' : info.clueA.t === 'B' ? 'dark' : 'gray';
@@ -1455,6 +1637,34 @@ function explainShingokiStep(P, { rule, info, targets }, { cellName, edgeName, d
       return {
         nudge: `Look at the ${col} ${info.n} at ${loc} — compare all remaining valid ways to split length ${info.n}.`,
         text: `${lead}: ${describeMarks(P, targets)}.`,
+      };
+    }
+    case 'shingokiNoEarlyClose': {
+      const col = info.t === 'W' ? 'white' : info.t === 'B' ? 'dark' : 'gray';
+      if (info.mode === 'grayWhiteClose') {
+        if (roles) {
+          roles.path.push(info.end1, info.end2);
+          nudgeRoles?.path.push(info.end1, info.end2);
+        }
+        const ax = info.axis === 'v' ? 'vertically' : 'horizontally';
+        return {
+          nudge: `Look at the gray ${info.n} at ${loc} — what happens if it goes straight ${ax} as a white diamond?`,
+          text: `If the gray Shingoki ${info.n} at ${loc} were white, its only straight ${ax} length-${info.n} run joins ${cellName(P, info.end1)} and ${cellName(P, info.end2)} into an early mini-loop — so label ${loc} dark.`,
+        };
+      }
+      if (roles && info.target !== undefined) {
+        roles.path.push(info.cell, info.target);
+        nudgeRoles?.path.push(info.cell, info.target);
+      }
+      if (info.mode === 'extendDrawn') {
+        return {
+          nudge: `Look at the ${col} ${info.n} at ${loc} — what happens if it goes ${DIR_WORD[info.dir]}?`,
+          text: `Going ${DIR_WORD[info.dir]} at the ${col} Shingoki ${info.n} (${loc}) forces its ${DIR_WORD[info.drawnDir]} arm to extend to length ${info.minOn} into ${cellName(P, info.target)} to reach sum ${info.n}, closing an early mini-loop: ${describeMarks(P, targets)}.`,
+        };
+      }
+      return {
+        nudge: `Look at the ${col} ${info.n} at ${loc} and the other end of its path at ${cellName(P, info.target)} — what happens if it goes ${DIR_WORD[info.dir]}?`,
+        text: `Going ${DIR_WORD[info.dir]} from the ${col} Shingoki ${info.n} (${loc}) forces a straight length-${info.minLen} arm (to reach sum ${info.n}) into ${cellName(P, info.target)}, closing an early mini-loop: ${describeMarks(P, targets)}.`,
       };
     }
     case 'shingokiPair': {

@@ -8,7 +8,7 @@ import { rate, nextStep } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
 import {
   detourStates,
-  findDetourStraight, findDetourAllTurn, findDetourEdgeCount, findDetourTurnParity,
+  findDetourStraight, findDetourAllTurn, findDetourEdgeCount, findDetourTurnParity, findDetourQuotaConflict,
 } from '../js/variants/detour.js';
 import { canonicalizeRegions } from '../js/variants/_regions.js';
 import { buildHelpModel } from '../js/helptext.js';
@@ -317,6 +317,41 @@ test('Detour live errors (zero false positives), .done dimming, Auto-X, human ru
   assert.ok(sameSteps.some((s) => s.info.mode === 'sameCell'
     && s.sets.some(([t, x, v]) => t === 'e' && x === dnE && v === E_OFF)),
     'detourTurnParity sameCell mode must force turn and block straight opposite');
+
+  // Test detourQuotaConflict: 3-cell L-region {(1,1),(1,2),(2,2)} with n = 1 on 4x4 board.
+  // Set (0,1)-(1,1) ON and (1,0)-(1,1) OFF -> (1,1) goes down (straight) or right (turn).
+  // Set (2,1)-(2,2) ON and (2,2)-(3,2) OFF -> (2,2) goes right (straight) or up (turn).
+  // Leave (1,2) open with (0,2)-(1,2) OFF and (1,2)-(1,3) ON -> if (1,1)-(1,2) is drawn ON,
+  // (1,1) turns (using the region's ONLY turn!), forcing (1,2) straight horizontally AND (2,2) straight horizontally,
+  // which blocks (1,2)-(2,2) AND wait: even simpler, if (0,2)-(1,2) is ON and (1,2)-(2,2) is OFF, (1,2) MUST turn too (handled by edgeCount).
+  // Use a real strand case: region {(0,1),(1,1),(1,2)} with n = 1 on 4x4, (0,1)-(0,2) ON and (0,0)-(0,1) OFF:
+  // If (0,1)-(1,1) is drawn ON, (0,1) turns (last turn!), forcing (1,1) straight -> (1,1) has (1,0)-(1,1) OFF & (1,1)-(1,2) OFF?
+  // Better: region {(1,1),(1,2)} with n = 1, (0,1)-(1,1) ON, (1,0)-(1,1) OFF, and (0,2)-(1,2) OFF, (1,2)-(2,2) OFF -> wait (1,2) already forced straight!
+  // Make (1,2) undecided with (0,2)-(1,2) OFF and (1,2)-(1,3) OFF: no, then (1,2) must turn!
+  // Make (1,2) undecided with (0,2)-(1,2) ON (can go straight down OR turn left/right) and (2,2) has only 2 exits left (1,2)-(2,2) and (2,2)-(2,3), plus (1,2)-(1,3) OFF:
+  // Actually simpler: (0,1)-(1,1) ON, (1,0)-(1,1) OFF -> drawing (1,1)-(1,2) makes (1,1) turn (uses last turn!),
+  // forcing (1,2) straight horizontally (since (1,1)-(1,2) is ON -> draws (1,2)-(1,3) and blocks (0,2)-(1,2) and (1,2)-(2,2)).
+  // Put (0,2) on top border with (0,1)-(0,2) OFF -> blocking (0,2)-(1,2) leaves (0,2) with only 1 exit ((0,2)-(0,3)) -> STRANDED!
+  const regQ = canonicalizeRegions([
+    0, 0, 0, 0,
+    0, 1, 1, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+  ]);
+  const PQ = compile({
+    name: 'dt-quota', rows: 4, cols: 4, clues: [], fullBoard: true,
+    regions: regQ, detour: [{ r: 1, c: 1, n: 1 }],
+  });
+  const stQ = initialState(PQ);
+  stQ.e[PQ.ed[(1 * 4 + 1) * 4 + 0]] = E_ON;  // (0,1)-(1,1) ON
+  stQ.e[PQ.ed[(1 * 4 + 1) * 4 + 3]] = E_OFF; // (1,0)-(1,1) OFF -> (1,1) goes down (straight) or right (turn)
+  stQ.e[PQ.ed[(0 * 4 + 1) * 4 + 1]] = E_OFF; // (0,1)-(0,2) OFF -> (0,2) has only 2 exits left: right (0,3) and down (1,2)!
+  const qMidE = PQ.ed[(1 * 4 + 1) * 4 + 1];  // (1,1)-(1,2)
+  const qHits = findDetourQuotaConflict(PQ, stQ);
+  const qHit = qHits.find((h) => h.sets.some(([k, x, v]) => k === 'e' && x === qMidE && v === E_OFF));
+  assert.ok(qHit, 'detourQuotaConflict must reject drawing (1,1)-(1,2) when forcing (1,2) straight strands (0,2)');
+  const expQ = explainStep(PQ, { rule: 'detourQuotaConflict', sets: qHit.sets, info: qHit.info });
+  assert.ok(expQ.text.includes('last turn') && expQ.text.includes('stranding'), expQ.text);
 });
 
 test('generatePuzzle detour produces unique, sound, hint-solvable puzzles with explanations', () => {

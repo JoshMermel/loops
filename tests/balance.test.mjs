@@ -2,16 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   compile, solve, isSolved, parseCsv, toCsv, symmetryKey, puzzleHash,
-  initialState, propagate, decodeSolution, E_ON, E_OFF,
+  initialState, propagate, decodeSolution, E_ON, E_OFF, LOOP,
 } from '../js/logic.js';
-import { rate, nextStep } from '../js/rating.js';
+import { rate, nextStep, applySets, RULES } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
 import {
   balanceStates,
   findBalanceWhiteHalf, findBalanceNoRoom, findBalanceWhiteMatch,
   findBalanceBlackSpan, findBalanceNoPartner, findBalanceMustTurn,
   findBalanceArmCap, findBalanceSharedExit, findBalanceMinSpan, findBalancePlacements,
-  findBalanceEndConflict, findBalancePair,
+  findBalanceWhiteNoBox, findBalanceNoEarlyClose, findBalanceEndConflict, findBalancePair,
 } from '../js/variants/balance.js';
 import { autoXForced } from '../js/marks.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
@@ -353,4 +353,63 @@ test('generatePuzzle balance produces unique, sound, hint-solvable puzzles with 
     steps++;
   }
   assert.equal(isSolved(P, st.e), true);
+});
+
+test('Balance Loop Hard rules (balanceWhiteNoBox, balanceNoEarlyClose, vertexParity) fire soundly and explain cleanly', () => {
+  // 1. balanceWhiteNoBox (both outward turns blocked at corner A1 + single outward blocked at top-border C1)
+  const PBox = compile({
+    name: 'bl-box', rows: 5, cols: 5, clues: [],
+    balance: [{ r: 0, c: 0, t: 'W', n: 0 }, { r: 4, c: 4, t: 'B', n: 0 }],
+  });
+  const stBox = initialState(PBox);
+  applySets(stBox, [
+    ['e', PBox.ed[0 * 4 + 1], E_ON], ['c', 1, LOOP],
+    ['e', PBox.ed[0 * 4 + 2], E_ON], ['c', 5, LOOP],
+  ]);
+  const hBox = findBalanceWhiteNoBox(PBox, stBox);
+  assert.equal(hBox.length, 1);
+  const e12 = PBox.ed[1 * 4 + 2], e56 = PBox.ed[5 * 4 + 1];
+  assert.ok(hBox[0].sets.some(([k, x, v]) => k === 'e' && x === e12 && v === E_OFF));
+  assert.ok(hBox[0].sets.some(([k, x, v]) => k === 'e' && x === e56 && v === E_OFF));
+  const expBox = explainStep(PBox, { rule: 'balanceWhiteNoBox', sets: hBox[0].sets, info: hBox[0].info });
+  assert.ok(expBox.text.includes('1×1 mini-loop'), expBox.text);
+
+  // 2. balanceNoEarlyClose (dark hexagon capped at length 1 on left forces length-2 right leg into other end of path)
+  const PEarly = compile({
+    name: 'bl-early', rows: 5, cols: 5, clues: [],
+    balance: [{ r: 2, c: 1, t: 'B', n: 0 }, { r: 4, c: 4, t: 'W', n: 0 }],
+  });
+  const stEarly = initialState(PEarly);
+  // Path: (2,1)-(2,0)-(1,0)-(0,0)-(0,1)-(0,2)-(0,3)-(1,3)-(2,3), capped at (2,0) on left -> right 2 steps hits (2,3)!
+  const pathPairs = [
+    [2 * 5 + 1, 3], [2 * 5 + 0, 0], [1 * 5 + 0, 0], [0 * 5 + 0, 1],
+    [0 * 5 + 1, 1], [0 * 5 + 2, 1], [0 * 5 + 3, 2], [1 * 5 + 3, 2],
+  ];
+  for (const [v, d] of pathPairs) {
+    applySets(stEarly, [['e', PEarly.ed[v * 4 + d], E_ON], ['c', v, LOOP], ['c', PEarly.nb[v * 4 + d], LOOP]]);
+  }
+  const hEarly = findBalanceNoEarlyClose(PEarly, stEarly);
+  const rightE = PEarly.ed[(2 * 5 + 1) * 4 + 1];
+  assert.ok(hEarly.some((h) => h.sets.some(([k, x, v]) => k === 'e' && x === rightE && v === E_OFF)),
+    'balanceNoEarlyClose must cross out right exit forcing length-2 unequal arm into other path end');
+  const expEarly = explainStep(PEarly, { rule: 'balanceNoEarlyClose', sets: hEarly[0].sets, info: hEarly[0].info });
+  assert.ok(expEarly.text.includes('early mini-loop'), expEarly.text);
+
+  // 3. balanceVariant.vertexParity -> clueShade across straight-forced Balance Loop hexagon
+  const PVP = compile({
+    name: 'bl-vp', rows: 5, cols: 5, clues: [],
+    balance: [{ r: 2, c: 2, t: 'W', n: 4 }],
+  });
+  const stVP = initialState(PVP);
+  // Block UP and DOWN at (2,2) so only horizontal straight (2+2) survives -> straight diagonal parity NW != SE!
+  stVP.e[PVP.ed[(2 * 5 + 2) * 4 + 0]] = E_OFF;
+  stVP.e[PVP.ed[(2 * 5 + 2) * 4 + 2]] = E_OFF;
+  stVP.face = new Uint8Array(16);
+  stVP.face[2 * 4 + 2] = 1; // SE = Inside -> NW (1,1) must be Outside (2)
+  const rCS = RULES.find((r) => r.id === 'clueShade');
+  const hVP = rCS.find(PVP, stVP);
+  const nwHit = hVP.find((h) => h.sets.some(([k, f, v]) => k === 'f' && f === 1 * 4 + 1 && v === 2));
+  assert.ok(nwHit, 'clueShade must deduce NW=Outside across straight-forced Balance Loop hexagon');
+  const expVP = explainStep(PVP, { rule: 'clueShade', sets: nwHit.sets, info: nwHit.info });
+  assert.ok(expVP.text.includes('Balance Loop'), expVP.text);
 });
