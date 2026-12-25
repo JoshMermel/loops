@@ -15,11 +15,58 @@
 // Any undecided edge whose two flanking faces are in the same parity component is immediately forced:
 //   - same parity     -> E_OFF (cross)
 //   - opposite parity -> E_ON (loop segment)
-import { WHITE, BLACK, E_UNKNOWN, E_ON, E_OFF, FACE_IN, FACE_OUT } from './logic.js';
+import { WHITE, BLACK, GRAY, OFF, E_UNKNOWN, E_ON, E_OFF, FACE_IN, FACE_OUT } from './logic.js';
 import { getDualEdges, canonFaceOf } from './dual.js';
 import { applySlitherParity } from './variants/slitherlink.js';
 import { applyBlockSlitherParity } from './variants/blockslither.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
+
+/** Local 2-step Black-leg feasibility check for an unresolved Gray Masyu circle (acyclic copy of rating.js helper). */
+function canGrayBeBlackLegParity(P, st, cl, i, d) {
+  const x1 = P.ed[i * 4 + d], x2 = P.ed2[i * 4 + d], n1 = P.nb[i * 4 + d], n2 = P.step2[i * 4 + d];
+  if (x1 < 0 || x2 < 0 || n1 < 0 || n2 < 0) return false;
+  if (st.e[x1] === E_OFF || st.e[x2] === E_OFF || st.cell[n1] === OFF || st.cell[n2] === OFF) return false;
+  const opp = P.ed[i * 4 + (d ^ 2)];
+  if (opp >= 0 && st.e[opp] === E_ON) return false;
+  if (cl[n1] === BLACK) return false;
+  const p1 = P.ed[n1 * 4 + ((d + 1) & 3)], p2 = P.ed[n1 * 4 + ((d + 3) & 3)];
+  return !((p1 >= 0 && st.e[p1] === E_ON) || (p2 >= 0 && st.e[p2] === E_ON));
+}
+
+/**
+ * Determine which diagonal corner pairs around an unresolved Gray Masyu circle `cell` MUST have
+ * opposite Inside/Outside parity regardless of whether the circle turns out white or black.
+ *   - White (straight) always makes NW != SE and NE != SW.
+ *   - Black U+R or D+L makes NW == SE (and NE != SW); Black U+L or D+R makes NE == SW (and NW != SE).
+ */
+function grayDiagParity(P, st, cl, cell, buildReason) {
+  const u = canGrayBeBlackLegParity(P, st, cl, cell, 0);
+  const ri = canGrayBeBlackLegParity(P, st, cl, cell, 1);
+  const dn = canGrayBeBlackLegParity(P, st, cl, cell, 2);
+  const le = canGrayBeBlackLegParity(P, st, cl, cell, 3);
+  const canUR = u && ri, canDL = dn && le;
+  const canUL = u && le, canDR = dn && ri;
+  const nwse = !canUR && !canDL;
+  const nesw = !canUL && !canDR;
+  if (!nwse && !nesw) return null;
+  let reasonNWSE = null;
+  let reasonNESW = null;
+  if (buildReason) {
+    if (nwse) {
+      const turns = [];
+      if (canUL) turns.push('up-left');
+      if (canDR) turns.push('down-right');
+      reasonNWSE = { kind: 'grayDiag', cell, turns };
+    }
+    if (nesw) {
+      const turns = [];
+      if (canUR) turns.push('up-right');
+      if (canDL) turns.push('down-left');
+      reasonNESW = { kind: 'grayDiag', cell, turns };
+    }
+  }
+  return { nwse, nesw, reasonNWSE, reasonNESW };
+}
 
 /** Expand `{ f, par }` face targets into `['f', faceIdx, FACE_IN|FACE_OUT]` sets, expanding interior holes. */
 function expandFaceSetsFor(P, facePairs) {
@@ -261,10 +308,12 @@ export function buildFaceParity(P, st, { buildGraph = true, useClues = true, use
   const clue = st.clue || P.clue;
   const whites = useClues ? (st.hasGray ? P.clueCells.filter((i) => clue[i] === WHITE) : P.whites) : [];
   const blacks = useClues ? (st.hasGray ? P.clueCells.filter((i) => clue[i] === BLACK) : P.blacks) : [];
+  const grays = useClues && st.hasGray ? P.grays.filter((i) => clue[i] === GRAY) : [];
   const runSlither = Boolean(useSlither && P.hasSlither);
   const runBlockSlither = Boolean(useSlither && P.hasBlockSlither);
   const variantStraight = [];
   const variantTurn = [];
+  const variantDiagPairs = [];
   if (useClues) {
     for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
       const v = VARIANTS_CANONICAL[vi];
@@ -273,6 +322,7 @@ export function buildFaceParity(P, st, { buildGraph = true, useClues = true, use
       if (!vp) continue;
       if (vp.straight) for (let i = 0; i < vp.straight.length; i++) variantStraight.push(vp.straight[i]);
       if (vp.turn) for (let i = 0; i < vp.turn.length; i++) variantTurn.push(vp.turn[i]);
+      if (vp.diagPairs) for (let i = 0; i < vp.diagPairs.length; i++) variantDiagPairs.push(vp.diagPairs[i]);
     }
   }
 
@@ -291,6 +341,36 @@ export function buildFaceParity(P, st, { buildGraph = true, useClues = true, use
     }
   }
 
+  if (grays.length > 0) {
+    // 2c. Unresolved gray circles whose remaining legal black turns all lie on one diagonal -> opposite parity on the other diagonal
+    for (let gi = 0; gi < grays.length; gi++) {
+      const cell = grays[gi];
+      const gd = grayDiagParity(P, st, clue, cell, buildGraph);
+      if (!gd) continue;
+      const gr = (cell / cols) | 0, gc = cell % cols;
+      const nw = canonFace(gr > 0 && gc > 0 ? (gr - 1) * fc + (gc - 1) : EXT);
+      const ne = canonFace(gr > 0 && gc < fc ? (gr - 1) * fc + gc : EXT);
+      const sw = canonFace(gr < fr && gc > 0 ? gr * fc + (gc - 1) : EXT);
+      const se = canonFace(gr < fr && gc < fc ? gr * fc + gc : EXT);
+      if (gd.nwse) link(nw, se, 1, gd.reasonNWSE);
+      if (gd.nesw) link(ne, sw, 1, gd.reasonNESW);
+    }
+  }
+
+  if (variantDiagPairs.length > 0) {
+    // 2d. Variant single-diagonal opposite parity (e.g. Gray Shingoki diamonds with restricted turn quadrants)
+    for (let k = 0; k < variantDiagPairs.length; k++) {
+      const vd = variantDiagPairs[k];
+      const vr = vd.r, vc = vd.c;
+      const nw = canonFace(vr > 0 && vc > 0 ? (vr - 1) * fc + (vc - 1) : EXT);
+      const ne = canonFace(vr > 0 && vc < fc ? (vr - 1) * fc + vc : EXT);
+      const sw = canonFace(vr < fr && vc > 0 ? vr * fc + (vc - 1) : EXT);
+      const se = canonFace(vr < fr && vc < fc ? vr * fc + vc : EXT);
+      if (vd.nwse) link(nw, se, 1, buildGraph ? vd.reasonNWSE : null);
+      if (vd.nesw) link(ne, sw, 1, buildGraph ? vd.reasonNESW : null);
+    }
+  }
+
   if (variantStraight.length > 0) {
     // 2b. Variant vertices guaranteed to go straight (Mid-loop 'C', Shingoki white, etc.) -> diagonal opposite parity
     for (let k = 0; k < variantStraight.length; k++) {
@@ -303,6 +383,36 @@ export function buildFaceParity(P, st, { buildGraph = true, useClues = true, use
       const reason = buildGraph ? vs.reason : null;
       link(nw, se, 1, reason);
       link(ne, sw, 1, reason);
+    }
+  }
+
+  if (grays.length > 0) {
+    // 2c. Unresolved gray circles whose remaining legal black turns all lie on one diagonal -> opposite parity on the other diagonal
+    for (let gi = 0; gi < grays.length; gi++) {
+      const cell = grays[gi];
+      const gd = grayDiagParity(P, st, clue, cell, buildGraph);
+      if (!gd) continue;
+      const gr = (cell / cols) | 0, gc = cell % cols;
+      const nw = canonFace(gr > 0 && gc > 0 ? (gr - 1) * fc + (gc - 1) : EXT);
+      const ne = canonFace(gr > 0 && gc < fc ? (gr - 1) * fc + gc : EXT);
+      const sw = canonFace(gr < fr && gc > 0 ? gr * fc + (gc - 1) : EXT);
+      const se = canonFace(gr < fr && gc < fc ? gr * fc + gc : EXT);
+      if (gd.nwse) link(nw, se, 1, gd.reasonNWSE);
+      if (gd.nesw) link(ne, sw, 1, gd.reasonNESW);
+    }
+  }
+
+  if (variantDiagPairs.length > 0) {
+    // 2d. Variant single-diagonal opposite parity (e.g. Gray Shingoki diamonds with restricted turn quadrants)
+    for (let k = 0; k < variantDiagPairs.length; k++) {
+      const vd = variantDiagPairs[k];
+      const vr = vd.r, vc = vd.c;
+      const nw = canonFace(vr > 0 && vc > 0 ? (vr - 1) * fc + (vc - 1) : EXT);
+      const ne = canonFace(vr > 0 && vc < fc ? (vr - 1) * fc + vc : EXT);
+      const sw = canonFace(vr < fr && vc > 0 ? vr * fc + (vc - 1) : EXT);
+      const se = canonFace(vr < fr && vc < fc ? vr * fc + vc : EXT);
+      if (vd.nwse) link(nw, se, 1, buildGraph ? vd.reasonNWSE : null);
+      if (vd.nesw) link(ne, sw, 1, buildGraph ? vd.reasonNESW : null);
     }
   }
 
@@ -1114,12 +1224,14 @@ export function findClueShade(P, st, opts = null) {
     return true;
   };
 
-  // 1. Straight-through diagonals (white Masyu circle, Mid-loop vertex dot, white Shingoki, straight Detour)
+  // 1. Straight-through diagonals (white Masyu circle, Mid-loop vertex dot, white Shingoki, straight Detour, restricted gray circles/diamonds)
   const clue = st.clue || P.clue;
   const whites = st.hasGray ? P.clueCells.filter((i) => clue[i] === WHITE) : P.whites;
   const blacks = st.hasGray ? P.clueCells.filter((i) => clue[i] === BLACK) : P.blacks;
+  const grays = st.hasGray ? P.grays.filter((i) => clue[i] === GRAY) : [];
   const variantStraight = [];
   const variantTurn = [];
+  const variantDiagPairs = [];
   for (let vi = 0; vi < VARIANTS_CANONICAL.length; vi++) {
     const v = VARIANTS_CANONICAL[vi];
     if (!v.vertexParity || !v.active(P)) continue;
@@ -1127,34 +1239,37 @@ export function findClueShade(P, st, opts = null) {
     if (!vp) continue;
     if (vp.straight) for (let i = 0; i < vp.straight.length; i++) variantStraight.push(vp.straight[i]);
     if (vp.turn) for (let i = 0; i < vp.turn.length; i++) variantTurn.push(vp.turn[i]);
+    if (vp.diagPairs) for (let i = 0; i < vp.diagPairs.length; i++) variantDiagPairs.push(vp.diagPairs[i]);
   }
+
+  const checkDiagPair = (a, b, cell, reason) => {
+    const pa = knownPar(a), pb = knownPar(b);
+    if (pa >= 0 && pb === -1 && b !== EXT) {
+      if (emitCand({
+        targetPairs: [{ f: b, par: pa ^ 1 }],
+        steps: [{ from: a, to: b, xor: 1, reason }],
+        startPar: pa,
+        clues: [cell],
+        premiseFaces: [a],
+        srcCell: cell,
+      }) && fast) return true;
+    } else if (pb >= 0 && pa === -1 && a !== EXT) {
+      if (emitCand({
+        targetPairs: [{ f: a, par: pb ^ 1 }],
+        steps: [{ from: b, to: a, xor: 1, reason }],
+        startPar: pb,
+        clues: [cell],
+        premiseFaces: [b],
+        srcCell: cell,
+      }) && fast) return true;
+    }
+    return false;
+  };
 
   const checkStraight = (r, c, cell, reason) => {
     const nw = faceAt(r - 1, c - 1), ne = faceAt(r - 1, c), sw = faceAt(r, c - 1), se = faceAt(r, c);
-    const pairs = [[nw, se], [ne, sw]];
-    for (let pi = 0; pi < 2; pi++) {
-      const a = pairs[pi][0], b = pairs[pi][1];
-      const pa = knownPar(a), pb = knownPar(b);
-      if (pa >= 0 && pb === -1 && b !== EXT) {
-        if (emitCand({
-          targetPairs: [{ f: b, par: pa ^ 1 }],
-          steps: [{ from: a, to: b, xor: 1, reason }],
-          startPar: pa,
-          clues: [cell],
-          premiseFaces: [a],
-          srcCell: cell,
-        }) && fast) return true;
-      } else if (pb >= 0 && pa === -1 && a !== EXT) {
-        if (emitCand({
-          targetPairs: [{ f: a, par: pb ^ 1 }],
-          steps: [{ from: b, to: a, xor: 1, reason }],
-          startPar: pb,
-          clues: [cell],
-          premiseFaces: [b],
-          srcCell: cell,
-        }) && fast) return true;
-      }
-    }
+    if (checkDiagPair(nw, se, cell, reason)) return true;
+    if (checkDiagPair(ne, sw, cell, reason)) return true;
     return false;
   };
 
@@ -1165,6 +1280,21 @@ export function findClueShade(P, st, opts = null) {
   for (let i = 0; i < variantStraight.length; i++) {
     const vs = variantStraight[i];
     if (checkStraight(vs.r, vs.c, vs.cell, vs.reason)) return fastOut;
+  }
+  for (let i = 0; i < grays.length; i++) {
+    const cell = grays[i];
+    const gd = grayDiagParity(P, st, clue, cell, !fast);
+    if (!gd) continue;
+    const gr = (cell / cols) | 0, gc = cell % cols;
+    const nw = faceAt(gr - 1, gc - 1), ne = faceAt(gr - 1, gc), sw = faceAt(gr, gc - 1), se = faceAt(gr, gc);
+    if (gd.nwse && checkDiagPair(nw, se, cell, gd.reasonNWSE)) return fastOut;
+    if (gd.nesw && checkDiagPair(ne, sw, cell, gd.reasonNESW)) return fastOut;
+  }
+  for (let i = 0; i < variantDiagPairs.length; i++) {
+    const vd = variantDiagPairs[i];
+    const nw = faceAt(vd.r - 1, vd.c - 1), ne = faceAt(vd.r - 1, vd.c), sw = faceAt(vd.r, vd.c - 1), se = faceAt(vd.r, vd.c);
+    if (vd.nwse && checkDiagPair(nw, se, vd.cell, vd.reasonNWSE)) return fastOut;
+    if (vd.nesw && checkDiagPair(ne, sw, vd.cell, vd.reasonNESW)) return fastOut;
   }
 
   // 2. 3-to-1 turning corners with 3 known corners (black Masyu, dark Shingoki, Geradeweg 1, turning Detour)
@@ -2145,6 +2275,84 @@ export function findBlackStraightShade(P, st, opts = null) {
       });
       if (fast) return out;
     }
+  }
+  return out;
+}
+
+/**
+ * Gray same-diagonal -> Black (`graySameDiag`):
+ * A loop passing straight through a vertex always puts both diagonal pairs of touching squares on
+ * opposite Inside/Outside sides. So if two diagonally opposite squares around an unresolved gray
+ * Masyu circle or gray Shingoki diamond already have the same parity (from shading or edge crossings),
+ * it cannot be white/straight and must turn (black/dark).
+ */
+export function findGraySameDiag(P, st, opts = null) {
+  const hasGray = Boolean(st.hasGray);
+  const hasGraySh = Boolean(st.hasGrayShingoki && st.shColor);
+  if (!hasGray && !hasGraySh) return [];
+  const clue = st.clue || P.clue;
+  const grays = [];
+  if (hasGray) {
+    for (let k = 0; k < P.grays.length; k++) {
+      const i = P.grays[k];
+      if (clue[i] === GRAY) grays.push({ cell: i, kind: 'g' });
+    }
+  }
+  if (hasGraySh) {
+    for (let k = 0; k < P.shGrays.length; k++) {
+      const i = P.shGrays[k];
+      if (st.shColor[i] === GRAY) grays.push({ cell: i, kind: 'sg' });
+    }
+  }
+  if (!grays.length) return [];
+
+  if (st.face) syncAutoFace(P, st, opts);
+  const fp = buildFaceParity(P, st, { buildGraph: false, useClues: false, useSlither: false });
+  if (fp.conflict || fp.F === 0) return [];
+
+  const { EXT, relate, compress, diff } = fp;
+  const { rows, cols } = P;
+  const fr = rows - 1, fc = cols - 1;
+  const canonFace = (f) => canonFaceOf(P, f);
+  const faceAt = (r, c) => (r >= 0 && r < fr && c >= 0 && c < fc ? r * fc + c : EXT);
+
+  const fast = !!(opts && opts.fast);
+  const out = [];
+  for (let gi = 0; gi < grays.length; gi++) {
+    const { cell, kind } = grays[gi];
+    const r = (cell / cols) | 0, c = cell % cols;
+    const nwRaw = faceAt(r - 1, c - 1), neRaw = faceAt(r - 1, c);
+    const swRaw = faceAt(r, c - 1), seRaw = faceAt(r, c);
+    const pairs = [[nwRaw, seRaw], [neRaw, swRaw]];
+    for (let pi = 0; pi < 2; pi++) {
+      const [rawA, rawB] = pairs[pi];
+      const ca = canonFace(rawA), cb = canonFace(rawB);
+      if (ca === EXT && cb === EXT) continue; // board corner: already caught by grayMustBeBlack / shingoki
+      if (relate(ca, cb) !== 0) continue;
+      const anchored = compress(ca) === EXT;
+      const side = anchored ? diff[ca] : -1;
+      const diagFaces = [];
+      if (rawA !== EXT && !P.faceExterior?.[rawA]) diagFaces.push(rawA);
+      if (rawB !== EXT && !P.faceExterior?.[rawB]) diagFaces.push(rawB);
+      out.push({
+        sets: [[kind, cell, BLACK]],
+        info: {
+          cell,
+          isShingoki: kind === 'sg',
+          fA: rawA,
+          fB: rawB,
+          EXT,
+          anchored,
+          side,
+          diagFaces,
+        },
+      });
+      if (fast) return out;
+      break;
+    }
+  }
+  if (!fast && out.length > 1) {
+    out.sort((a, b) => (b.info.anchored ? 1 : 0) - (a.info.anchored ? 1 : 0));
   }
   return out;
 }

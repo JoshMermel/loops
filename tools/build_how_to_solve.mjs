@@ -29,7 +29,7 @@ const imgFor = (ruleId) => {
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 // Partition rules into universal loop fundamentals vs. puzzle-family-specific & cross-family hybrid rules
-const isGrayRule = (r) => Boolean(r.grayOnly || r.id === 'grayFromShape');
+const isGrayRule = (r) => Boolean(r.grayOnly || r.id === 'grayFromShape' || r.id === 'graySameDiag');
 const isHybridRule = (r) => Boolean(r.hybridOnly);
 const isPuzzleSpecific = (r) => Boolean(
   r.circleOnly || isGrayRule(r) || VARIANTS_CANONICAL.some((v) => r[v.ruleFlag]) || r.fullBoardOnly || isHybridRule(r),

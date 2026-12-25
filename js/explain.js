@@ -241,6 +241,10 @@ function describeChainStep(P, s) {
       return `the black circle at ${c} must avoid its blocked side and go two cells ${DIR_WORD[info.dir]}`;
     case 'blackNoEarlyClose':
       return `the black circle at ${c} cannot extend two cells ${DIR_WORD[info.blockedDir]} into ${cellName(P, info.target)} without closing the loop early, so it goes two cells ${DIR_WORD[info.dir]}`;
+    case 'grayNoEarlyClose':
+      return `turning ${DIR_WORD[info.blockedDir]} at gray circle ${c} would force a two-cell black leg into ${cellName(P, info.target)} and close the loop early`;
+    case 'graySameDiag':
+      return `the ${info.isShingoki ? 'gray Shingoki diamond' : 'gray circle'} at ${c} has two same-side diagonal squares and must turn (${info.isShingoki ? 'dark' : 'black'})`;
     case 'blackTwoDiagWhites':
       return `the black circle at ${c} cannot extend between white circles ${cellName(P, info.whites[0])} and ${cellName(P, info.whites[1])}, so it goes two cells ${DIR_WORD[info.dir]}`;
     case 'blackWhiteNoTurn':
@@ -462,8 +466,30 @@ export function explainStep(P, step, st = null) {
       const c = info.cell;
       roles.clue.push(c);
       nudgeRoles.clue.push(c);
-      nudge = `Look at the gray circle at ${cellName(P, c)} — check whether it could satisfy the white-circle turn rule on either axis.`;
-      text = `If the gray circle at ${cellName(P, c)} were white, it could not make a required 90° turn on either axis; so it must be a black circle.`;
+      if (info.neighborCell >= 0) {
+        roles.focus.push(info.neighborCell);
+        if (info.farCell >= 0) roles.problem.push(info.farCell);
+        nudgeRoles.focus.push(info.neighborCell);
+        const nbNm = cellName(P, info.neighborCell);
+        const farNm = info.farCell >= 0 ? cellName(P, info.farCell) : '';
+        const nbKind = info.isGrayNeighbor ? 'gray circle' : 'white circle';
+        const why = info.nbReason === 'white'
+          ? `${farNm} is another white circle`
+          : info.nbReason === 'straight'
+            ? `${farNm} already continues straight`
+            : `${farNm} has both turns blocked`;
+        const forcePhrase = info.isGrayNeighbor
+          ? `make the adjacent gray circle at ${nbNm} go straight (white) with no turn on either side`
+          : `force the adjacent white circle at ${nbNm} straight on both sides`;
+        const otherPhrase = info.otherBlocked
+          ? 'the other axis is blocked'
+          : 'the other axis cannot make a valid white-circle turn either';
+        nudge = `Look at gray circle ${cellName(P, c)} and the adjacent ${nbKind} at ${nbNm} — could ${cellName(P, c)} go straight as white?`;
+        text = `If gray circle ${cellName(P, c)} were white, going straight through ${cellName(P, c)} would ${forcePhrase} (${why}), and ${otherPhrase} — so ${cellName(P, c)} must be a black circle.`;
+      } else {
+        nudge = `Look at the gray circle at ${cellName(P, c)} — check whether it could satisfy the white-circle turn rule on either axis.`;
+        text = `If the gray circle at ${cellName(P, c)} were white, it could not make a required 90° turn on either axis; so it must be a black circle.`;
+      }
       break;
     }
     case 'grayCommonEdge': {
@@ -671,6 +697,20 @@ export function explainStep(P, step, st = null) {
       nudgeRoles.path.push(info.cell, info.target);
       nudge = `Look at the black circle at ${cellName(P, info.cell)} and the other end of its path at ${cellName(P, info.target)} — avoid closing the loop early.`;
       text = `${cellName(P, info.cell)} and ${cellName(P, info.target)} are the two ends of one open path while other loop cells lie outside it, so the black circle at ${cellName(P, info.cell)} cannot extend two cells ${DIR_WORD[info.blockedDir]} into ${cellName(P, info.target)}; it must go two cells ${DIR_WORD[info.dir]}.`;
+      break;
+    }
+    case 'grayNoEarlyClose': {
+      roles.clue.push(info.cell);
+      roles.path.push(info.cell, info.target);
+      roles.focus.push(info.mid);
+      nudgeRoles.clue.push(info.cell);
+      nudgeRoles.path.push(info.cell, info.target);
+      const tgt = findCloseTarget(P, info);
+      const closeWhy = tgt
+        ? `before ${tgt.label} is satisfied`
+        : 'while other loop cells lie outside it';
+      nudge = `Look at gray circle ${cellName(P, info.cell)} and the other end of its path at ${cellName(P, info.target)} — what happens if ${cellName(P, info.cell)} turns ${DIR_WORD[info.blockedDir]} as a black circle?`;
+      text = `${cellName(P, info.cell)} and ${cellName(P, info.target)} are the two ends of one open path; turning ${DIR_WORD[info.blockedDir]} at gray circle ${cellName(P, info.cell)} would make it black and force a two-cell leg into ${cellName(P, info.target)}, closing the loop early ${closeWhy} — so cross out ${edgeName(P, info.edge)}.`;
       break;
     }
     case 'blackTwoDiagWhites': {
@@ -1125,6 +1165,14 @@ export function explainStep(P, step, st = null) {
             const wc = singleClue ? 'the white circle' : `white circle ${cellName(P, s.reason.cell)}`;
             return `flipping diagonally from ${src} across ${wc} makes ${dst} ${col}`;
           }
+          case 'grayDiag': {
+            const gc = singleClue ? 'the gray circle' : `gray circle ${cellName(P, s.reason.cell)}`;
+            const turns = s.reason.turns || [];
+            const why = turns.length
+              ? `which goes straight if white, or can only turn ${turns.join(' or ')} if black`
+              : 'where no black turn fits so it must go straight';
+            return `across ${gc} (${why}), flipping diagonally from ${src} makes ${dst} ${col}`;
+          }
           case 'blackDiag': {
             const bc = singleClue ? 'the black circle' : `black circle ${cellName(P, s.reason.cell)}`;
             if (s.reason.from && s.reason.from.length === 2) {
@@ -1237,6 +1285,33 @@ export function explainStep(P, step, st = null) {
       const vTag = ann.cell(info.v);
       nudge = 'Look at the highlighted area and count the open ends entering it.';
       text = `The highlighted area has only two open ends (${uTag} and ${vTag}), so they must connect inside it; that joins their far ends into one path, so the marked edge cannot close them early.`;
+      break;
+    }
+    case 'graySameDiag': {
+      const c = info.cell;
+      const isSh = !!info.isShingoki;
+      const noun = isSh ? 'gray Shingoki diamond' : 'gray circle';
+      const colorWord = isSh ? 'dark' : 'black';
+      roles.clue.push(c);
+      nudgeRoles.clue.push(c);
+      const df = info.diagFaces || [];
+      faces = {
+        in: info.anchored ? (info.side === 1 ? df : []) : df,
+        out: info.anchored && info.side === 0 ? df : [],
+        clue: [],
+        focus: [],
+        anchored: !!info.anchored,
+      };
+      const place = (f) => (f === info.EXT ? 'the outside border' : ann.face(f));
+      const pairStr = `${place(info.fA)} and ${place(info.fB)}`;
+      const pairCap = `${pairStr[0].toUpperCase()}${pairStr.slice(1)}`;
+      nudge = `Look at the ${noun} at ${cellName(P, c)} and the two highlighted diagonal squares — can the loop pass straight through ${cellName(P, c)}?`;
+      if (info.anchored) {
+        const sideLabel = info.side === 1 ? 'Inside' : 'Outside';
+        text = `${pairCap} diagonally across the ${noun} at ${cellName(P, c)} are both ${sideLabel}, so the loop cannot pass straight through ${cellName(P, c)} — it must turn (${colorWord}).`;
+      } else {
+        text = `${pairCap} diagonally across the ${noun} at ${cellName(P, c)} are on the same side of the loop, so the loop cannot pass straight through ${cellName(P, c)} — it must turn (${colorWord}).`;
+      }
       break;
     }
     case 'blackStraightShade': {

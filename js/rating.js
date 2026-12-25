@@ -14,7 +14,7 @@ import {
   oddOpenEnds, checkerImbalance, chokepointCheck, classifyCutTrap, markUnknownBridges, areaContradiction,
 } from './topology.js';
 import {
-  findFaceShade, findClueShade, findFaceClue, findFaceClueChain, findFaceSlither, findFaceSlitherChain, findFaceBlockSlither, findShadeConnect, findShadeConnectClue, findBlackStraightShade,
+  findFaceShade, findClueShade, findFaceClue, findFaceClueChain, findFaceSlither, findFaceSlitherChain, findFaceBlockSlither, findShadeConnect, findShadeConnectClue, findBlackStraightShade, findGraySameDiag,
 } from './faceparity.js';
 import { findSymmetry } from './symmetry.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
@@ -229,21 +229,69 @@ function findGrayMustBeWhite(P, st) {
   return out;
 }
 
+/**
+ * Check why gray circle `i` cannot be a valid White circle along axis `(d1, d2)` (with perpendiculars `p1, p2`).
+ * Returns `null` if the axis is locally viable for White, or a fail object:
+ *   - `{ kind: 'blocked' }`: wall/X on axis or perpendicular segment already ON
+ *   - `{ kind: 'ownNoTurn' }`: both neighbors along `d1` and `d2` are forced straight
+ *   - `{ kind: 'neighborNoTurn', neighborCell, farCell, reason, isGrayNeighbor }`:
+ *     an adjacent White circle (or Gray circle with its far continuing edge already ON) along `d1`/`d2`
+ *     would be forced straight through `i` on one side and unable to turn on its far side.
+ */
+function grayWhiteAxisFail(P, st, i, d1, d2, p1, p2) {
+  const e1 = P.ed[i * 4 + d1], e2 = P.ed[i * 4 + d2];
+  if (e1 < 0 || e2 < 0 || st.e[e1] === E_OFF || st.e[e2] === E_OFF) return { kind: 'blocked' };
+  const ep1 = P.ed[i * 4 + p1], ep2 = P.ed[i * 4 + p2];
+  if ((ep1 >= 0 && st.e[ep1] === E_ON) || (ep2 >= 0 && st.e[ep2] === E_ON)) return { kind: 'blocked' };
+  const r1 = forcedStraightReason(P, st, i, d1);
+  const r2 = r1 ? forcedStraightReason(P, st, i, d2) : null;
+  if (r1 && r2) return { kind: 'ownNoTurn' };
+
+  const cl = clueOf(P, st);
+  for (const d of [d1, d2]) {
+    const n1 = P.nb[i * 4 + d];
+    if (n1 < 0) continue;
+    const c1 = cl[n1];
+    const farE = P.ed[n1 * 4 + d];
+    const isStraightWhite = c1 === WHITE || (c1 === GRAY && farE >= 0 && st.e[farE] === E_ON);
+    if (!isStraightWhite) continue;
+    if (farE < 0 || st.e[farE] === E_OFF) return { kind: 'blocked' };
+    const nbReason = forcedStraightReason(P, st, n1, d);
+    if (nbReason) {
+      return {
+        kind: 'neighborNoTurn',
+        neighborCell: n1,
+        farCell: P.nb[n1 * 4 + d],
+        reason: nbReason,
+        isGrayNeighbor: c1 === GRAY,
+      };
+    }
+  }
+  return null;
+}
+
 function findGrayWhiteNoTurn(P, st) {
   if (!st.hasGray) return [];
   const out = [];
   for (const i of graysOf(P, st)) {
-    const axisOk = (d1, d2, p1, p2) => {
-      const e1 = P.ed[i * 4 + d1], e2 = P.ed[i * 4 + d2];
-      if (e1 < 0 || e2 < 0 || st.e[e1] === E_OFF || st.e[e2] === E_OFF) return false;
-      const ep1 = P.ed[i * 4 + p1], ep2 = P.ed[i * 4 + p2];
-      if ((ep1 >= 0 && st.e[ep1] === E_ON) || (ep2 >= 0 && st.e[ep2] === E_ON)) return false;
-      const r1 = forcedStraightReason(P, st, i, d1);
-      const r2 = r1 ? forcedStraightReason(P, st, i, d2) : null;
-      return !(r1 && r2);
-    };
-    if (!axisOk(0, 2, 1, 3) && !axisOk(1, 3, 0, 2)) {
-      out.push({ sets: [['g', i, BLACK]], info: { cell: i } });
+    const vFail = grayWhiteAxisFail(P, st, i, 0, 2, 1, 3);
+    const hFail = vFail ? grayWhiteAxisFail(P, st, i, 1, 3, 0, 2) : null;
+    if (vFail && hFail) {
+      const nbFail = vFail.kind === 'neighborNoTurn' ? vFail : (hFail.kind === 'neighborNoTurn' ? hFail : null);
+      const otherFail = nbFail ? (nbFail === vFail ? hFail : vFail) : null;
+      out.push({
+        sets: [['g', i, BLACK]],
+        info: nbFail
+          ? {
+            cell: i,
+            neighborCell: nbFail.neighborCell,
+            farCell: nbFail.farCell,
+            nbReason: nbFail.reason,
+            isGrayNeighbor: nbFail.isGrayNeighbor,
+            otherBlocked: otherFail.kind === 'blocked',
+          }
+          : { cell: i },
+      });
     }
   }
   return out;
@@ -253,17 +301,8 @@ function findGrayCommonEdge(P, st) {
   if (!st.hasGray) return [];
   const out = [];
   for (const i of graysOf(P, st)) {
-    const axisOk = (d1, d2, p1, p2) => {
-      const e1 = P.ed[i * 4 + d1], e2 = P.ed[i * 4 + d2];
-      if (e1 < 0 || e2 < 0 || st.e[e1] === E_OFF || st.e[e2] === E_OFF) return false;
-      const ep1 = P.ed[i * 4 + p1], ep2 = P.ed[i * 4 + p2];
-      if ((ep1 >= 0 && st.e[ep1] === E_ON) || (ep2 >= 0 && st.e[ep2] === E_ON)) return false;
-      const r1 = forcedStraightReason(P, st, i, d1);
-      const r2 = r1 ? forcedStraightReason(P, st, i, d2) : null;
-      return !(r1 && r2);
-    };
-    const vWhite = axisOk(0, 2, 1, 3);
-    const hWhite = axisOk(1, 3, 0, 2);
+    const vWhite = !grayWhiteAxisFail(P, st, i, 0, 2, 1, 3);
+    const hWhite = !grayWhiteAxisFail(P, st, i, 1, 3, 0, 2);
     if (!vWhite && !hWhite) continue;
     const canB = [
       canGrayBeBlackLeg(P, st, i, 0),
@@ -901,6 +940,50 @@ function findBlackNoEarlyClose(P, st, opts) {
       if (st.e[opp1] === E_UNKNOWN) sets.push(['e', opp1, E_ON]);
       if (st.e[opp2] === E_UNKNOWN) sets.push(['e', opp2, E_ON]);
       out.push({ sets, info: { cell: i, target: n2, mid: n1, blockedDir: d, dir: d ^ 2 } });
+    }
+  }
+  return out;
+}
+
+/**
+ * Gray 2-step turn early mini-loop (`grayNoEarlyClose`):
+ * If an unresolved gray circle at one end of an open path turns 90° into a perpendicular direction,
+ * it must be black and extend two straight cells in that direction — if that 2-step leg reaches the
+ * other end of its own path and closes a mini-loop early, the perpendicular edge must be crossed out.
+ */
+function findGrayNoEarlyClose(P, st, opts) {
+  if (!st.hasGray) return [];
+  const grays = graysOf(P, st);
+  if (!grays.length) return [];
+  const { find, size, loopCount, cycleRoot } = onComponents(P, st, opts);
+  if (cycleRoot >= 0) return [];
+  const out = [];
+  for (let gi = 0; gi < grays.length; gi++) {
+    const i = grays[gi];
+    if (onCount(P, st, i) !== 1) continue;
+    const ra = find(i);
+    if (size[ra] < 2) continue;
+    let dOn = -1;
+    for (let d = 0; d < 4; d++) {
+      const x = P.ed[i * 4 + d];
+      if (x >= 0 && st.e[x] === E_ON) { dOn = d; break; }
+    }
+    if (dOn < 0) continue;
+    for (const d of [(dOn + 1) & 3, (dOn + 3) & 3]) {
+      const x1 = P.ed[i * 4 + d], x2 = P.ed2[i * 4 + d];
+      const n1 = P.nb[i * 4 + d], n2 = P.step2[i * 4 + d];
+      if (x1 < 0 || x2 < 0 || n1 < 0 || n2 < 0) continue;
+      if (st.e[x1] !== E_UNKNOWN || st.e[x2] !== E_UNKNOWN) continue;
+      if (onCount(P, st, n1) !== 0 || onCount(P, st, n2) !== 1) continue;
+      if (find(n2) !== ra) continue;
+      const covered = size[ra] + (st.cell[n1] === LOOP ? 1 : 0);
+      const fullMiss = P.fullBoard && (size[ra] + 1 < P.activeCount);
+      const unsat = (covered < loopCount || fullMiss) ? null : unsatisfiedOnCloseEdges(P, st, [x1, x2]);
+      if (covered >= loopCount && !fullMiss && !unsat) continue;
+      out.push({
+        sets: [['e', x1, E_OFF]],
+        info: { cell: i, target: n2, mid: n1, edge: x1, blockedDir: d, ...(unsat || {}) },
+      });
     }
   }
   return out;
@@ -1908,8 +1991,10 @@ export const RULES = [
   defRule({ id: 'boxStrand', tier: 'Hard', weight: 26, find: findBoxStrand, label: 'closing two active corners of a 2×2 square cannot seal off both escapes of an open end on the opposite side' }),
   defRule({ id: 'whiteCornerPinch', tier: 'Hard', weight: 26, circleOnly: true, find: findWhiteCornerPinch, label: 'a two-exit corner diagonally next to a white circle cannot pinch both of its already-active neighbors' }),
   defRule({ id: 'whiteDeadEndPinch', tier: 'Hard', weight: 27, circleOnly: true, find: findWhiteDeadEndPinch, label: 'a segment completing two sides of a 2×2 square beside a white circle cannot pinch both of its axes' }),
-  defRule({ id: 'clueShade', tier: 'Hard', weight: 28, active: (P) => P.clueCells.length > 0 || P.hasSlither || VARIANTS_CANONICAL.some((v) => v.vertexParity && v.active(P)), find: findClueShade, label: 'direct 1-hop inside/outside shading from a straight-through diagonal (white circle, Mid-loop dot, white Shingoki, straight Detour), a 3-to-1 turning corner with 3 known squares, or a Slitherlink count/2-of-4 square' }),
+  defRule({ id: 'grayNoEarlyClose', tier: 'Hard', weight: 27, grayOnly: true, find: findGrayNoEarlyClose, label: 'a gray circle at one end of an open path cannot turn 90° toward the other end if its forced two-cell black leg would close the loop early' }),
+  defRule({ id: 'clueShade', tier: 'Hard', weight: 28, active: (P) => P.clueCells.length > 0 || P.hasSlither || VARIANTS_CANONICAL.some((v) => v.vertexParity && v.active(P)), find: findClueShade, label: 'direct 1-hop inside/outside shading from a straight-through diagonal (white circle, Mid-loop dot, white Shingoki, straight Detour, restricted gray circle/diamond), a 3-to-1 turning corner with 3 known squares, or a Slitherlink count/2-of-4 square' }),
   defRule({ id: 'corridorNoEarlyClose', tier: 'Hard', weight: 30, find: findCorridorNoEarlyClose, label: 'a forced multi-cell corridor joining the two ends of one path (or forming an isolated closed ring) would close the loop early' }),
+  defRule({ id: 'graySameDiag', tier: 'Hard', weight: 31, active: (P, st) => Boolean(st ? (st.hasGray || st.hasGrayShingoki) : ((P.grays && P.grays.length > 0) || P.hasGrayShingoki)), find: findGraySameDiag, label: 'a gray circle or Shingoki diamond flanked by two same-side diagonal squares cannot pass straight through and must turn (black/dark)' }),
   ...variantRulesFor('Hard'),
   defRule({ id: 'shadeConnect', tier: 'Hard', weight: 34, find: findShadeConnect, label: 'an Inside/Outside shading bottleneck or enclosed pocket cannot trap an Outside pocket away from the border or split Inside regions apart — any unshaded pocket cut off from the border must be Inside, and any pocket cut off from the loop’s interior must be Outside' }),
   defRule({ id: 'blackStraightShade', tier: 'Hard', weight: 36, circleOnly: true, find: findBlackStraightShade, label: 'a loop cannot pass straight through a vertex flanked by two same-side diagonal squares, blocking a black circle from extending through it' }),

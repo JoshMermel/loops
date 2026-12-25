@@ -1149,7 +1149,7 @@
       "name": "All gray",
       "label": "🌫️ All gray (8×8)",
       "file": "data/masyu-allgray.csv",
-      "count": 519,
+      "count": 520,
       "group": "Masyu",
       "sub": "Bonus",
       "blurb": "Every circle is gray — figure out white vs. black for every dot from scratch (tap to label).",
@@ -1157,7 +1157,7 @@
         "Beginner": 50,
         "Medium": 201,
         "Hard": 201,
-        "Expert": 67
+        "Expert": 68
       }
     },
     {
@@ -4557,7 +4557,7 @@
       "label": "Armory",
       "group": "Hidden",
       "file": "data/armory.csv",
-      "count": 149,
+      "count": 150,
       "hidden": true
     }
   ]

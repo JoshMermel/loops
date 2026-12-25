@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   compile, parseCsv, solve, initialState, isSolved, decodeSolution, encodeSolution,
-  E_ON, E_OFF, OFF, WHITE, BLACK,
+  E_ON, E_OFF, OFF, LOOP, WHITE, BLACK,
 } from '../js/logic.js';
 import { RULES, rate, solvedByRules, nextStep, nextSteps, applySets, TIERS, detectSymmetries, findSymmetry } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
@@ -1523,4 +1523,65 @@ test('Slitherlink converse rules (slither1Exit, slither2DiagExit, slitherCorner2
   const oppHit = h2c.find((h) => h.info.oppCell === oppV);
   assert.ok(oppHit && oppHit.sets.some(([k, x, v]) => k === 'e' && x === P2c.ed[oppV * 4 + 1] && v === E_OFF));
   assert.ok(explainStep(P2c, { rule: 'slitherCorner2', info: oppHit.info, sets: oppHit.sets }).text.includes('opposite corner'));
+});
+
+test('Gray circle rules (grayDiag, graySameDiag, grayNoEarlyClose, neighbor grayWhiteNoTurn) fire soundly and explain cleanly', () => {
+  // 1. grayDiag (forward diagonal parity via clueShade): gray at (3,3) on 5x5 cannot go right or down 2 steps
+  //    (distance 1 to right and bottom borders), so if black it can only turn up-left -> NW != SE.
+  //    With SE=(3,3) shaded Inside, clueShade deduces NW=(2,2) Outside.
+  const Pgd = compile({ name: 'gd', rows: 5, cols: 5, clues: [{ r: 3, c: 3, t: 'G' }] });
+  const stGd = initialState(Pgd);
+  stGd.face = new Uint8Array(16);
+  stGd.face[3 * 4 + 3] = 1; // SE = FACE_IN
+  const rCS = RULES.find((r) => r.id === 'clueShade');
+  const hGd = rCS.find(Pgd, stGd);
+  const nwHit = hGd.find((h) => h.sets.some(([k, f, v]) => k === 'f' && f === 2 * 4 + 2 && v === 2));
+  assert.ok(nwHit, 'clueShade must deduce NW=Outside from SE=Inside across restricted gray circle');
+  const expGd = explainStep(Pgd, { rule: 'clueShade', sets: nwHit.sets, info: nwHit.info });
+  assert.ok(expGd.text.includes('up-left') && !expGd.text.includes('(('), expGd.text);
+
+  // 2. graySameDiag (converse): gray at (2,2) on 5x5 with NW=(1,1) and SE=(2,2) both shaded Inside -> BLACK.
+  const Pgs = compile({ name: 'gsd', rows: 5, cols: 5, clues: [{ r: 2, c: 2, t: 'G' }] });
+  const stGs = initialState(Pgs);
+  stGs.face = new Uint8Array(16);
+  stGs.face[1 * 4 + 1] = 1; // NW = FACE_IN
+  stGs.face[2 * 4 + 2] = 1; // SE = FACE_IN
+  const rGsd = RULES.find((r) => r.id === 'graySameDiag');
+  const hGs = rGsd.find(Pgs, stGs);
+  assert.ok(hGs.some((h) => h.sets.some(([k, idx, v]) => k === 'g' && idx === 2 * 5 + 2 && v === BLACK)),
+    'graySameDiag must resolve gray circle with same-side diagonal squares to BLACK');
+  const expGs = explainStep(Pgs, { rule: 'graySameDiag', sets: hGs[0].sets, info: hGs[0].info });
+  assert.ok(expGs.text.includes('both Inside') && expGs.text.includes('black'), expGs.text);
+
+  // 3. grayNoEarlyClose: gray at (2,2) on 5x5 has an open path (2,2)-(1,2)-(0,2)-(0,3)-(0,4)-(1,4)-(2,4)
+  //    plus another clue at (4,0). Turning right from (2,2) makes it black and extends 2 steps into (2,4),
+  //    closing a mini-loop early -> cross out (2,2)-(2,3).
+  const Pne = compile({ name: 'gne', rows: 5, cols: 5, clues: [{ r: 2, c: 2, t: 'G' }, { r: 4, c: 0, t: 'W' }] });
+  const stNe = initialState(Pne);
+  const pathPairs = [
+    [2 * 5 + 2, 0], [1 * 5 + 2, 0], [0 * 5 + 2, 1], [0 * 5 + 3, 1], [0 * 5 + 4, 2], [1 * 5 + 4, 2],
+  ];
+  for (const [v, d] of pathPairs) {
+    applySets(stNe, [['e', Pne.ed[v * 4 + d], E_ON], ['c', v, LOOP], ['c', Pne.nb[v * 4 + d], LOOP]]);
+  }
+  const rGne = RULES.find((r) => r.id === 'grayNoEarlyClose');
+  const hNe = rGne.find(Pne, stNe);
+  const rightE = Pne.ed[(2 * 5 + 2) * 4 + 1];
+  assert.ok(hNe.some((h) => h.sets.some(([k, x, v]) => k === 'e' && x === rightE && v === E_OFF)),
+    'grayNoEarlyClose must cross out perpendicular turn that closes a 2-step black-leg mini-loop');
+  const expNe = explainStep(Pne, { rule: 'grayNoEarlyClose', sets: hNe[0].sets, info: hNe[0].info });
+  assert.ok(expNe.text.includes('two-cell leg') && expNe.text.includes('closing the loop early'), expNe.text);
+
+  // 4. Extended grayWhiteNoTurn: gray at (0,2) on 5x5 (vertical blocked by top border), adjacent to white at (0,3)
+  //    whose far neighbor (0,4) has its only perpendicular exit blocked -> horizontal white makes (0,3) unable to turn -> BLACK.
+  const Pnb = compile({ name: 'gnb', rows: 5, cols: 5, clues: [{ r: 0, c: 2, t: 'G' }, { r: 0, c: 3, t: 'W' }] });
+  const stNb = initialState(Pnb);
+  // Block downward turn at (0,4) so forcedStraightReason(P, st, (0,3), RIGHT) is 'blocked'
+  applySets(stNb, [['e', Pnb.ed[(0 * 5 + 4) * 4 + 2], E_OFF]]);
+  const rGwn = RULES.find((r) => r.id === 'grayWhiteNoTurn');
+  const hNb = rGwn.find(Pnb, stNb);
+  assert.ok(hNb.some((h) => h.sets.some(([k, idx, v]) => k === 'g' && idx === 2 && v === BLACK) && h.info.neighborCell === 3),
+    'grayWhiteNoTurn must reject white axis when adjacent white circle cannot turn on its far side');
+  const expNb = explainStep(Pnb, { rule: 'grayWhiteNoTurn', sets: hNb[0].sets, info: hNb[0].info });
+  assert.ok(expNb.text.includes('white circle') && expNb.text.includes('black circle'), expNb.text);
 });

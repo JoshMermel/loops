@@ -4,7 +4,7 @@ import {
   compile, solve, isSolved, parseCsv, toCsv, symmetryKey, puzzleHash,
   initialState, propagate, decodeSolution, E_ON, E_OFF, WHITE, BLACK, GRAY,
 } from '../js/logic.js';
-import { rate, nextStep, applySets } from '../js/rating.js';
+import { rate, nextStep, applySets, RULES } from '../js/rating.js';
 import { findFaceClue } from '../js/faceparity.js';
 import { explainStep } from '../js/explain.js';
 import {
@@ -527,4 +527,31 @@ test('Gray Shingoki tap-to-color, auto-infer, persistence, rotation, wrong-label
     fcW.some((h) => h.info?.chains?.some((ch) => ch.some((s) => s.reason?.kind === 'shingokiStraightDiag'))),
     'resolved white gray Shingoki diamond should unlock shingokiStraightDiag in faceClue',
   );
+
+  // 6. Gray Shingoki diagonal parity (shingokiGrayDiag) & converse (graySameDiag)
+  //    Gray diamond 4 at (3,3) on 5x5: blocking RIGHT rules out UR and DR; capping LEFT at 1 rules out DL (max 1+1=2 < 4),
+  //    leaving only vertical straight (white) and UL turn (dark) -> NW != SE!
+  const Psg = compile({ name: 'g-sdiag', rows: 5, cols: 5, clues: [], shingoki: [{ r: 3, c: 3, t: 'G', n: 4 }] });
+  const stSg2 = initialState(Psg);
+  stSg2.e[Psg.ed[(3 * 5 + 3) * 4 + 1]] = E_OFF;
+  stSg2.e[Psg.ed[(3 * 5 + 2) * 4 + 3]] = E_OFF;
+  stSg2.face = new Uint8Array(16);
+  stSg2.face[3 * 4 + 3] = 1; // SE = FACE_IN
+  const rCS = RULES.find((r) => r.id === 'clueShade');
+  const hSg = rCS.find(Psg, stSg2);
+  const nwHit = hSg.find((h) => h.sets.some(([k, f, v]) => k === 'f' && f === 2 * 4 + 2 && v === 2));
+  assert.ok(nwHit, 'clueShade must deduce NW=Outside across restricted gray Shingoki diamond');
+  assert.ok(explainStep(Psg, { rule: 'clueShade', sets: nwHit.sets, info: nwHit.info }).text.includes('up-left'));
+
+  // Converse: graySameDiag on Gray Shingoki diamond -> ['sg', cell, BLACK]
+  const Psg2 = compile({ name: 'g-ssame', rows: 5, cols: 5, clues: [], shingoki: [{ r: 2, c: 2, t: 'G', n: 3 }] });
+  const stS2 = initialState(Psg2);
+  stS2.face = new Uint8Array(16);
+  stS2.face[1 * 4 + 1] = 1;
+  stS2.face[2 * 4 + 2] = 1;
+  const rGsd = RULES.find((r) => r.id === 'graySameDiag');
+  const hS2 = rGsd.find(Psg2, stS2);
+  assert.deepEqual(hS2[0].sets, [['sg', 2 * 5 + 2, BLACK]]);
+  const expS2 = explainStep(Psg2, { rule: 'graySameDiag', sets: hS2[0].sets, info: hS2[0].info });
+  assert.ok(expS2.text.includes('Shingoki diamond') && expS2.text.includes('dark'), expS2.text);
 });

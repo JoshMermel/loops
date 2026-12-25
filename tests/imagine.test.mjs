@@ -160,7 +160,7 @@ const parseFixture = (row) => compile(parseCsv(`name,rows,cols,clues,solution,ru
 const FIX_BLACK_253 = 'MASYU-BLACK-253,10,10,1:0:B;1:4:B;1:6:B;1:8:B;2:3:B;4:0:B;4:5:B;4:7:B;6:5:B;7:2:B;7:6:B;9:0:B;9:4:B;9:5:B;9:9:B,#####6aaac6aaac56ac556ac555#5553c5395#393a93ac56ac##6c#555#5##53a953c56a9#6c3a955###55###53aaa93aaa9,imagineTrace,Hard,69';
 const FIX_EXP12_005 = 'MASYU-12X12-EXPERT-005,12,12,0:0:B;0:3:W;0:6:B;0:9:B;1:11:W;2:2:W;2:4:B;2:6:W;3:8:W;3:11:B;4:3:W;4:4:W;5:1:W;6:3:W;6:5:B;6:8:B;6:10:W;6:11:W;8:3:B;8:7:B;8:9:B;9:2:W;10:1:W;10:2:W;10:5:W;10:7:B;10:11:B;11:3:B;11:8:W,6aaac#6aac6c5###5#5##55556aa9#56c39553c###3956a93c3aac##53ac#56c#5##56c56955#3aa95555695#####53953c3aaac#3ac3c56c##5###5#5553aa9#6a9#393aaaaa9##,imagineChain,Expert,328';
 const FIX_MID_SL_253 = 'HYBRID-MIDLOOP-SLITHER-253,8,8,0:3:S3;1:6:S1;2:6:S1;3:4:S3;4:0:S0;4:1:S3;4:3:S0;4:5:S0;6:2:S1;1:1:MC;1:2:MV;2:5:MC;3:2:MH;4:7:MV;5:4:MV;6:7:MV,#6c6c6c##555555#6955555#3c39555##3c#393c#69#6c69#3aa953c#####3a9,imagineTrace,Hard,46';
-const FIX_ALLGRAY_251 = 'MASYU-ALLGRAY-251,8,8,0:0:G;0:3:G;0:5:G;0:7:G;1:0:G;1:1:G;1:3:G;1:4:G;1:5:G;1:7:G;2:0:G;2:1:G;2:3:G;2:4:G;2:5:G;3:3:G;4:0:G;4:1:G;4:3:G;4:4:G;4:5:G;4:6:G;4:7:G;5:0:G;5:6:G;6:0:G;6:5:G;6:6:G;6:7:G;7:1:G;7:4:G;7:6:G;7:7:G,6aaac6ac56ac55#555#5556939#5393c6ac3aac55#3ac#555#6c3a953a93aaa9,imagineTrace,Hard,44';
+const FIX_ALLGRAY_446 = 'MASYU-ALLGRAY-446,8,8,0:1:G;0:4:G;1:2:G;2:7:G;3:0:G;3:2:G;3:4:G;3:5:G;4:4:G;4:7:G;6:1:G;6:6:G;7:0:G;7:5:G;7:7:G,6ac6aaac3c556c#5693953a956ac3aac55#3aac555####5553ac6a953aa93aa9,imagineTrace,Hard,244';
 const FIX_COR_SL_253 = 'HYBRID-CORRAL-SLITHER-253,8,8,0:3:S0;0:5:S0;2:2:S1;2:4:S3;4:3:S3;4:6:S1;5:6:S2;6:2:S1;0:0:K2;0:1:K3;1:6:K3;3:0:K8;4:1:K5;6:1:K4;6:5:K3,6ac#####3c3c##6c#3c3c6956a9#39#55#6ac6a93c5693c##553ac3c#39##3a9,imagineTrace,Hard,109';
 const FIX_MYO_MAS_374 = 'HYBRID-MYOPIA-MASYU-374,8,8,2:3:W;3:1:W;4:3:W;4:5:B;5:1:W;6:3:W;7:1:W;0:0:AR;0:3:AUR;1:1:ARD;1:6:AUL;3:4:ARL;5:3:ARD;5:6:ARDL,##6ac6ac##3c3969###5#69#6ac3c5##3c3a93ac#5##6ac5696a9#393a9#####,imagineTrace,Hard,150';
 
@@ -263,9 +263,9 @@ test('atomic imagine explanations: forced-black gray framing, Slitherlink 3 lead
 
   // Gray circle with forced black direction frames as "is black (so it must go two cells ...)"
   {
-    const { exp } = replayFixture(FIX_ALLGRAY_251, (s) => s.rule === 'imagineTrace');
-    assert.match(exp.text, /gray circle at E5 is black \(so it must go two cells down\)/);
-    assert.match(exp.text, /So the gray circle at E5 cannot be black/);
+    const { exp } = replayFixture(FIX_ALLGRAY_446, (s) => s.rule === 'imagineTrace');
+    assert.match(exp.text, /gray circle at A4 is black \(so it must go two cells right\)/);
+    assert.match(exp.text, /So the gray circle at A4 cannot be black/);
   }
 
   // Slitherlink 3 atomic lead-in names unused side and repeats subject in conclusion

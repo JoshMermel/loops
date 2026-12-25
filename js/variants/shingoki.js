@@ -1545,18 +1545,59 @@ export const shingokiVariant = {
   describeChainStep: describeShingokiChainStep,
   vertexParity(P, st = null) {
     if (!P.hasShingoki) return null;
-    const straight = [], turn = [];
+    const straight = [], turn = [], diagPairs = [];
     for (let k = 0; k < P.shingoki.length; k++) {
       const sh = P.shingoki[k];
       const t = effShType(st, sh);
-      if (t === 'W') straight.push({ cell: sh.cell, r: sh.r, c: sh.c, reason: { kind: 'shingokiStraightDiag', cell: sh.cell } });
-      else if (t === 'B') turn.push({ cell: sh.cell, r: sh.r, c: sh.c, kind: 'shingokiBlackDiag' });
+      if (t === 'W') {
+        straight.push({ cell: sh.cell, r: sh.r, c: sh.c, reason: { kind: 'shingokiStraightDiag', cell: sh.cell } });
+      } else if (t === 'B') {
+        turn.push({ cell: sh.cell, r: sh.r, c: sh.c, kind: 'shingokiBlackDiag' });
+      } else if (st && sh.placementsB && sh.placementsB.length) {
+        let canUR = false, canDR = false, canDL = false, canUL = false;
+        const pls = sh.placementsB;
+        for (let i = 0; i < pls.length; i++) {
+          const pl = pls[i];
+          if (!twoArmPlacementFeasible(st, pl)) continue;
+          if (pl.d1 === 0 && pl.d2 === 1) canUR = true;
+          else if (pl.d1 === 1 && pl.d2 === 2) canDR = true;
+          else if (pl.d1 === 2 && pl.d2 === 3) canDL = true;
+          else if (pl.d1 === 3 && pl.d2 === 0) canUL = true;
+        }
+        const nwse = !canUR && !canDL;
+        const nesw = !canUL && !canDR;
+        if (nwse || nesw) {
+          const turnsNWSE = [];
+          if (canUL) turnsNWSE.push('up-left');
+          if (canDR) turnsNWSE.push('down-right');
+          const turnsNESW = [];
+          if (canUR) turnsNESW.push('up-right');
+          if (canDL) turnsNESW.push('down-left');
+          diagPairs.push({
+            cell: sh.cell,
+            r: sh.r,
+            c: sh.c,
+            nwse,
+            nesw,
+            reasonNWSE: { kind: 'shingokiGrayDiag', cell: sh.cell, n: sh.n, turns: turnsNWSE },
+            reasonNESW: { kind: 'shingokiGrayDiag', cell: sh.cell, n: sh.n, turns: turnsNESW },
+          });
+        }
+      }
     }
-    return { straight, turn };
+    return { straight, turn, diagPairs };
   },
   describeParityLink(P, reason, dst, col, { cellName, faceName, EXT }) {
     if (reason.kind === 'shingokiStraightDiag') {
       return `flipping diagonally across white Shingoki diamond ${cellName(P, reason.cell)} makes ${dst} ${col}`;
+    }
+    if (reason.kind === 'shingokiGrayDiag') {
+      const cn = cellName(P, reason.cell);
+      const turns = reason.turns || [];
+      const why = turns.length
+        ? `which goes straight if white, or can only turn ${turns.join(' or ')} if dark`
+        : 'where no dark turn fits so it must go straight';
+      return `across gray Shingoki diamond ${cn} (${why}), flipping diagonally makes ${dst} ${col}`;
     }
     if (reason.kind === 'shingokiBlackDiag') {
       const cn = cellName(P, reason.cell);
