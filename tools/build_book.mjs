@@ -237,8 +237,10 @@ function interleaveByGroup(list, groups, { limitRun = 3, seed = 'interleave', ca
 }
 
 /**
- * Spread repeated solution loops at least `minGap` puzzles apart (when a pool was too small to avoid repeats)
- * by swapping colliding later puzzles with the nearest compatible same-tier/same-size puzzle.
+ * Spread repeated solution loops apart (when a pool was too small to avoid repeats)
+ * by swapping colliding puzzles with the nearest compatible same-tier/same-size puzzle.
+ * Tries `minGap` first and steps down (`50, 25, 10, 5, 2`) so tight 50-puzzle tiers still
+ * avoid adjacent/near-neighbor repeats without degrading any wider gap already achieved.
  */
 export function spaceRepeatedSolutions(puzzles, minGap = 100) {
   if (puzzles.length < 40 || minGap <= 1) return puzzles;
@@ -261,39 +263,50 @@ export function spaceRepeatedSolutions(puzzles, minGap = 100) {
     && a.tier === b.tier
     && (a.rules === 'unsolved') === (b.rules === 'unsolved')
   );
-  const collidesAt = (key, pos, ignorePos) => {
-    if (!key) return false;
-    const lo = Math.max(0, pos - minGap + 1);
-    const hi = Math.min(outKeys.length - 1, pos + minGap - 1);
+  const nearestDist = (key, pos, ignorePos, cap) => {
+    if (!key) return Infinity;
+    const lo = Math.max(0, pos - cap + 1);
+    const hi = Math.min(outKeys.length - 1, pos + cap - 1);
+    let best = Infinity;
     for (let j = lo; j <= hi; j++) {
       if (j === pos || j === ignorePos) continue;
-      if (outKeys[j] === key) return true;
+      if (outKeys[j] === key) {
+        const d = Math.abs(j - pos);
+        if (d < best) best = d;
+      }
     }
-    return false;
+    return best;
   };
 
-  for (let pass = 0; pass < 3; pass++) {
-    let moved = false;
-    for (let i = 0; i < out.length; i++) {
-      const ki = outKeys[i];
-      if (!ki || !collidesAt(ki, i, -1)) continue;
-      let bestJ = -1;
-      let bestDist = Infinity;
-      for (let j = 0; j < out.length; j++) {
-        if (j === i || !compatible(out[i], out[j])) continue;
-        const kj = outKeys[j];
-        if (kj === ki) continue;
-        if (collidesAt(ki, j, i) || collidesAt(kj, i, j)) continue;
-        const d = Math.abs(j - i);
-        if (d < bestDist) { bestDist = d; bestJ = j; }
+  const gaps = [minGap, 50, 25, 10, 5, 2].filter((g, idx, arr) => g > 1 && g <= minGap && arr.indexOf(g) === idx);
+  for (const gap of gaps) {
+    for (let pass = 0; pass < 3; pass++) {
+      let moved = false;
+      for (let i = 0; i < out.length; i++) {
+        const ki = outKeys[i];
+        if (!ki) continue;
+        const curDistI = nearestDist(ki, i, -1, gap);
+        if (curDistI >= gap) continue;
+        let bestJ = -1;
+        let bestDist = Infinity;
+        for (let j = 0; j < out.length; j++) {
+          if (j === i || !compatible(out[i], out[j])) continue;
+          const kj = outKeys[j];
+          if (kj === ki) continue;
+          if (nearestDist(ki, j, i, gap) < gap) continue;
+          const reqJ = Math.min(gap, nearestDist(kj, j, -1, minGap));
+          if (nearestDist(kj, i, j, reqJ) < reqJ) continue;
+          const d = Math.abs(j - i);
+          if (d < bestDist) { bestDist = d; bestJ = j; }
+        }
+        if (bestJ >= 0) {
+          [out[i], out[bestJ]] = [out[bestJ], out[i]];
+          [outKeys[i], outKeys[bestJ]] = [outKeys[bestJ], outKeys[i]];
+          moved = true;
+        }
       }
-      if (bestJ >= 0) {
-        [out[i], out[bestJ]] = [out[bestJ], out[i]];
-        [outKeys[i], outKeys[bestJ]] = [outKeys[bestJ], outKeys[i]];
-        moved = true;
-      }
+      if (!moved) break;
     }
-    if (!moved) break;
   }
   return out;
 }

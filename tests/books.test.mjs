@@ -397,7 +397,7 @@ test('solutionSymmetryKey, buildBook solution-loop dedup/spacing, and measureOrd
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 
-  // 3. spaceRepeatedSolutions pushes colliding repeats at least minGap apart
+  // 3. spaceRepeatedSolutions pushes colliding repeats at least minGap apart, and falls back to smaller gaps in 50-puzzle tiers
   const list = Array.from({ length: 120 }, (_, i) => ({
     rows: 8, cols: 8, tier: 'Hard', rules: 'faceClue', score: 50 + i,
     _solKey: i === 5 || i === 10 ? 'DUP_A' : `U_${i}`,
@@ -406,6 +406,16 @@ test('solutionSymmetryKey, buildBook solution-loop dedup/spacing, and measureOrd
   const dupPositions = spaced.map((p, i) => (p._solKey === 'DUP_A' ? i : -1)).filter((i) => i >= 0);
   assert.equal(dupPositions.length, 2);
   assert.ok(Math.abs(dupPositions[1] - dupPositions[0]) >= 100, `expected gap >= 100, got ${dupPositions}`);
+
+  // When a 50-puzzle tier cannot achieve gap 100, fallback spacing still separates adjacent repeats by >= 25
+  const tightTier = Array.from({ length: 50 }, (_, i) => ({
+    rows: 8, cols: 8, tier: 'Beginner', rules: 'whiteStraight', score: 10 + i,
+    _solKey: i === 20 || i === 21 ? 'DUP_TIGHT' : `T_${i}`,
+  }));
+  const tightSpaced = spaceRepeatedSolutions(tightTier, 100);
+  const tightPos = tightSpaced.map((p, i) => (p._solKey === 'DUP_TIGHT' ? i : -1)).filter((i) => i >= 0);
+  assert.equal(tightPos.length, 2);
+  assert.ok(Math.abs(tightPos[1] - tightPos[0]) >= 25, `expected fallback gap >= 25 in 50-puzzle tier, got ${tightPos}`);
 
   // 4. measureOrderDrift counts same-tier score inversions and tier inversions accurately
   const drift = measureOrderDrift([
