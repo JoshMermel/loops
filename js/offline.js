@@ -273,7 +273,12 @@ export async function enableOffline(books, { force = false, onProgress, signal }
   };
   if (signal?.aborted) return abortAndCleanup();
 
-  if (force) await reg.update().catch(() => {});
+  if (force) {
+    await reg.update().catch(() => {});
+    if (reg.waiting) {
+      try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch { /* ignore */ }
+    }
+  }
   let active;
   try {
     active = await waitForActive(reg, signal);
@@ -285,10 +290,12 @@ export async function enableOffline(books, { force = false, onProgress, signal }
   if (signal?.aborted) return abortAndCleanup();
 
   let appOk = true;
+  let needsReload = false;
   if (force) {
     const appRes = await refreshAppShell(active, signal);
     if (signal?.aborted || appRes?.aborted) return abortAndCleanup();
     appOk = Boolean(appRes?.ok);
+    needsReload = Boolean(appRes?.needsReload);
   }
 
   let res;
@@ -300,7 +307,7 @@ export async function enableOffline(books, { force = false, onProgress, signal }
     throw err;
   }
   if (res.aborted) return abortAndCleanup();
-  return { ...res, appOk, ok: res.ok && appOk };
+  return { ...res, appOk, needsReload, ok: res.ok && appOk };
 }
 
 export async function disableOffline() {

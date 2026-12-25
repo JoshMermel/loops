@@ -114,7 +114,9 @@ export function createOfflineUI({
       if (failed) {
         toast(force ? 'Could not update offline copy.' : 'Could not enable offline play.');
       } else if (force) {
-        toast(res?.ok ? 'Offline copy updated.' : 'Some files could not be updated.');
+        toast(res?.ok
+          ? (res.needsReload ? 'Offline copy updated — reload to use the latest version.' : 'Offline copy updated.')
+          : 'Some files could not be updated.');
       }
     });
   }
@@ -159,6 +161,14 @@ export function createOfflineUI({
   if (win && typeof win.addEventListener === 'function') {
     win.addEventListener('online', () => { syncUI(); queueBackgroundSync(); });
     win.addEventListener('offline', () => { syncUI(); });
+  }
+  const swContainer = win?.navigator?.serviceWorker;
+  if (swContainer && typeof swContainer.addEventListener === 'function') {
+    let hadController = Boolean(swContainer.controller);
+    swContainer.addEventListener('controllerchange', () => {
+      if (hadController) toast('A new version of Loops is ready — reload when convenient.');
+      hadController = true;
+    });
   }
 
   return {

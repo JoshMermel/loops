@@ -32,7 +32,14 @@ function walkJsImports(entryRel) {
   return seen;
 }
 
-function makeMockEnv({ scope = 'https://example.com/loops/', fetchImpl, networkTimeoutMs = null }) {
+function makeMockEnv({
+  scope = 'https://example.com/loops/',
+  fetchImpl,
+  networkTimeoutMs = null,
+  hasActiveSw = false,
+  openClients = [],
+  onPut = null,
+}) {
   const store = new Map(); // cacheName -> Map<url, Response>
   const getMap = (name) => {
     if (!store.has(name)) store.set(name, new Map());
@@ -40,7 +47,10 @@ function makeMockEnv({ scope = 'https://example.com/loops/', fetchImpl, networkT
   };
   const keyOf = (req) => (typeof req === 'string' ? req : req.url);
   const makeCache = (name) => ({
-    async put(req, res) { getMap(name).set(keyOf(req), res.clone()); },
+    async put(req, res) {
+      if (onPut) await onPut(name, keyOf(req));
+      getMap(name).set(keyOf(req), res.clone());
+    },
     async match(req) {
       const hit = getMap(name).get(keyOf(req));
       return hit ? hit.clone() : undefined;
@@ -68,8 +78,11 @@ function makeMockEnv({ scope = 'https://example.com/loops/', fetchImpl, networkT
 
   const selfObj = {
     location: new URL(`${scope}sw.js`),
-    registration: { scope },
-    clients: { async claim() { claimed = true; } },
+    registration: { scope, active: hasActiveSw ? { state: 'activated' } : null },
+    clients: {
+      async claim() { claimed = true; },
+      async matchAll() { return openClients.map((id) => ({ id })); },
+    },
     skipWaiting: async () => { skipWaitingCalled = true; },
     addEventListener(type, fn) {
       if (!listeners.has(type)) listeners.set(type, []);
@@ -108,13 +121,15 @@ function makeMockEnv({ scope = 'https://example.com/loops/', fetchImpl, networkT
     await Promise.all(waits);
   }
 
-  async function dispatchFetch(req) {
+  async function dispatchFetch(req, { clientId = '', resultingClientId = '' } = {}) {
     let handled = false;
     let respPromise = null;
     const waits = [];
     for (const fn of listeners.get('fetch') || []) {
       fn({
         request: req,
+        clientId,
+        resultingClientId,
         respondWith(p) { handled = true; respPromise = p; },
         waitUntil(p) { waits.push(p); },
       });
@@ -634,12 +649,12 @@ test('sw.js enforces network timeout fallback, keeps app-shell atomic on interru
   assert.equal(await (await appCache.match('https://example.com/loops/js/main.js')).text(), 'v1:https://example.com/loops/js/main.js');
   assert.equal(await (await appCache.match('https://example.com/loops/js/helptext.js')).text(), 'v1:https://example.com/loops/js/helptext.js');
 
-  // 4. Atomic REFRESH_APP upgrades everything together and prunes removed doc diagrams
+  // 4. Atomic REFRESH_APP upgrades everything together into a new cache and prunes removed doc diagrams
   docImgs = ['images/whiteStraight.svg'];
   const reply = await env.dispatchMessage({ type: 'REFRESH_APP' });
   assert.equal(reply?.ok, true);
-  assert.equal(await (await appCache.match('https://example.com/loops/js/main.js')).text(), 'v2:https://example.com/loops/js/main.js');
-  assert.equal(await (await appCache.match('https://example.com/loops/docs/images/blackWall.svg')), undefined);
+  assert.equal(await (await env.caches.match('https://example.com/loops/js/main.js')).text(), 'v2:https://example.com/loops/js/main.js');
+  assert.equal(await env.caches.match('https://example.com/loops/docs/images/blackWall.svg'), undefined);
 });
 
 test('syncMissingBooks revalidates regenerated books via ETag (304 vs 200) and manifest count fallback', async () => {
@@ -719,4 +734,77 @@ test('syncMissingBooks revalidates regenerated books via ETag (304 vs 200) and m
       else delete globalThis[k];
     }
   }
+});
+
+test('sw.js REFRESH_APP stages writes atomically (quota fail leaves live cache pure) and pins open tabs', async () => {
+  let version = 1;
+  let quotaFailAfter = Infinity;
+  let stagedPuts = 0;
+  const env = makeMockEnv({
+    openClients: ['tab-v1'],
+    onPut(cacheName) {
+      if (cacheName.includes('-r')) {
+        stagedPuts++;
+        if (stagedPuts > quotaFailAfter) {
+          const err = new Error('QuotaExceededError');
+          err.name = 'QuotaExceededError';
+          throw err;
+        }
+      }
+    },
+    fetchImpl: async (req) => {
+      const url = typeof req === 'string' ? req : req.url;
+      return new Response(`v${version}:${url}`, { status: 200 });
+    },
+  });
+
+  await env.dispatchLifecycle('install');
+  await env.dispatchLifecycle('activate');
+
+  // 1. Mid-write QuotaExceededError during REFRESH_APP -> partial staging cache deleted, live cache stays 100% v1
+  version = 2;
+  quotaFailAfter = 20;
+  const failReply = await env.dispatchMessage({ type: 'REFRESH_APP' });
+  assert.equal(failReply?.ok, false);
+  const cacheNamesAfterFail = await env.caches.keys();
+  assert.deepEqual(cacheNamesAfterFail, [env.exports.APP_CACHE], 'partial staging cache must be deleted on quota failure');
+  for (const res of env.store.get(env.exports.APP_CACHE).values()) {
+    assert.match(await res.clone().text(), /^v1:/, 'every cached asset must remain v1');
+  }
+
+  // 2. Successful REFRESH_APP to v3 -> already-open tab-v1 stays pinned to v1; newly navigated tab-v3 gets v3
+  version = 3;
+  quotaFailAfter = Infinity;
+  const okReply = await env.dispatchMessage({ type: 'REFRESH_APP' });
+  assert.equal(okReply?.ok, true);
+  assert.equal(okReply?.needsReload, true);
+
+  const openTabLazy = await env.dispatchFetch(
+    new Request('https://example.com/loops/js/hintworker.js'),
+    { clientId: 'tab-v1' },
+  );
+  assert.equal(await openTabLazy.response.text(), 'v1:https://example.com/loops/js/hintworker.js');
+
+  const freshNav = await env.dispatchFetch(
+    { url: 'https://example.com/loops/', method: 'GET', mode: 'navigate' },
+    { resultingClientId: 'tab-v3' },
+  );
+  assert.equal(await freshNav.response.text(), 'v3:https://example.com/loops/index.html');
+  const freshLazy = await env.dispatchFetch(
+    new Request('https://example.com/loops/js/hintworker.js'),
+    { clientId: 'tab-v3' },
+  );
+  assert.equal(await freshLazy.response.text(), 'v3:https://example.com/loops/js/hintworker.js');
+});
+
+test('sw.js does not call skipWaiting automatically when an active SW already controls open pages', async () => {
+  const env = makeMockEnv({
+    hasActiveSw: true,
+    fetchImpl: async (req) => new Response(`v2:${req.url}`, { status: 200 }),
+  });
+  await env.dispatchLifecycle('install');
+  assert.equal(env.skipWaitingCalled, false, 'background SW update must wait instead of hijacking open tabs');
+
+  await env.dispatchMessage({ type: 'SKIP_WAITING' });
+  assert.equal(env.skipWaitingCalled, true, 'explicit SKIP_WAITING message activates the waiting SW');
 });

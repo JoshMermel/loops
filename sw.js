@@ -1,7 +1,7 @@
 // Opt-in service worker for offline Loops play.
 // Registered only when the user enables "Offline play" in Settings.
 const CACHE_PREFIX = 'loops-';
-const SHELL_VERSION = '0766826171';
+const SHELL_VERSION = 'd4bae885ad';
 const APP_CACHE = `loops-app-${SHELL_VERSION}`;
 const BOOK_CACHE = 'loops-books-v1';
 const NETWORK_TIMEOUT_MS = 4000;
@@ -99,6 +99,46 @@ const scopeUrl = () => new URL('./', self.registration.scope);
 const resolveAsset = (path) => new URL(path, self.registration.scope).href;
 const isCacheable = (res) => Boolean(res && res.status === 200 && res.type !== 'opaque');
 
+// Active app-shell cache name (can advance atomically on REFRESH_APP via a staged `-r<N>` cache)
+// and per-tab cache pinning so an already-open page never mixes v1 main.js with v2 lazy modules.
+let activeAppCache = null;
+let refreshSeq = 0;
+const clientCacheMap = new Map();
+
+function isAppCacheName(name) {
+  return name.startsWith(`${CACHE_PREFIX}app-`);
+}
+
+function isCurrentShellCache(name) {
+  return name === APP_CACHE || name.startsWith(`${APP_CACHE}-r`);
+}
+
+async function resolveActiveAppCache() {
+  if (activeAppCache && await caches.has(activeAppCache)) return activeAppCache;
+  const names = await caches.keys();
+  const matching = names.filter(isCurrentShellCache).sort();
+  activeAppCache = matching.length ? matching[matching.length - 1] : APP_CACHE;
+  return activeAppCache;
+}
+
+async function resolveCacheForClient(clientId) {
+  if (clientId && clientCacheMap.has(clientId)) {
+    const pinned = clientCacheMap.get(clientId);
+    if (await caches.has(pinned)) return pinned;
+    clientCacheMap.delete(clientId);
+  }
+  return resolveActiveAppCache();
+}
+
+async function pruneUnusedAppCaches(keepSet) {
+  const names = await caches.keys();
+  await Promise.all(
+    names
+      .filter((name) => isAppCacheName(name) && !keepSet.has(name))
+      .map((name) => caches.delete(name)),
+  );
+}
+
 // Versioned app-shell URLs (everything in APP_SHELL except standalone data/manifest.json, changelog.md, and docs/).
 // These are only written atomically by precacheAppShell() so an interrupted load never mixes module versions.
 let versionedShellUrls = null;
@@ -162,9 +202,9 @@ async function mapConcurrent(items, limit, fn) {
   return out;
 }
 
-async function precacheAppShell() {
+async function precacheAppShell({ staged = false } = {}) {
   // Fetch all shell assets (and any rule diagrams referenced by docs/how_to_solve.html) BEFORE writing
-  // so a transient failure never leaves a mixed-version app-shell cache.
+  // into a fresh cache so a network or quota failure never leaves a mixed-version app-shell cache.
   const fetchAsset = async (p) => {
     const url = resolveAsset(p);
     const res = await fetch(new Request(url, { cache: 'reload' }));
@@ -183,27 +223,55 @@ async function precacheAppShell() {
     }
   }
 
-  const cache = await caches.open(APP_CACHE);
-  await Promise.all(fetched.map(([url, res]) => cache.put(url, res)));
-  const keep = new Set(fetched.map(([url]) => url));
-  const keys = await cache.keys();
-  await Promise.all(
-    keys
-      .filter((req) => !keep.has(req.url))
-      .map((req) => cache.delete(req)),
-  );
+  const prevCache = staged ? await resolveActiveAppCache() : null;
+  const targetName = staged
+    ? `${APP_CACHE}-r${String(Date.now()).padStart(13, '0')}-${String(++refreshSeq).padStart(4, '0')}`
+    : APP_CACHE;
+  const cache = await caches.open(targetName);
+  try {
+    await Promise.all(fetched.map(([url, res]) => cache.put(url, res)));
+  } catch (err) {
+    await caches.delete(targetName);
+    throw err;
+  }
+
+  // Pin any currently open clients to the previous cache so lazy imports stay on the version they booted with.
+  if (staged && prevCache && prevCache !== targetName) {
+    try {
+      const openClients = typeof self.clients?.matchAll === 'function'
+        ? await self.clients.matchAll({ type: 'window', includeUncontrolled: false })
+        : [];
+      for (const c of openClients) {
+        if (c?.id && !clientCacheMap.has(c.id)) clientCacheMap.set(c.id, prevCache);
+      }
+    } catch { /* ignore */ }
+  }
+
+  activeAppCache = targetName;
+  const keep = new Set([targetName, ...clientCacheMap.values()]);
+  if (staged) await pruneUnusedAppCaches(keep);
+  return { cacheName: targetName, switched: Boolean(staged && prevCache !== targetName) };
 }
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(precacheAppShell().then(() => self.skipWaiting()));
+  event.waitUntil((async () => {
+    await precacheAppShell({ staged: false });
+    // Skip waiting immediately on first install; when an older SW already controls open tabs,
+    // wait until tabs close or the user triggers an explicit refresh so open tabs never mix versions.
+    if (!self.registration?.active) {
+      await self.skipWaiting();
+    }
+  })());
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
+    activeAppCache = await resolveActiveAppCache();
+    const keep = new Set([activeAppCache, ...clientCacheMap.values()]);
     const names = await caches.keys();
     await Promise.all(
       names
-        .filter((name) => name.startsWith(CACHE_PREFIX) && name !== APP_CACHE && name !== BOOK_CACHE)
+        .filter((name) => name.startsWith(CACHE_PREFIX) && name !== BOOK_CACHE && !keep.has(name))
         .map((name) => caches.delete(name)),
     );
     await self.clients.claim();
@@ -240,8 +308,12 @@ async function handleBookRequest(event, request) {
   return networkPromise;
 }
 
-async function handleNavigation(request, url) {
-  const cache = await caches.open(APP_CACHE);
+async function handleNavigation(event, request, url) {
+  const cacheName = await resolveActiveAppCache();
+  if (event.resultingClientId) {
+    clientCacheMap.set(event.resultingClientId, cacheName);
+  }
+  const cache = await caches.open(cacheName);
   const indexUrl = resolveAsset('index.html');
   const rootNav = isAppRootNavigation(url);
   const canonicalDoc = url.pathname.startsWith(`${scopeUrl().pathname}docs/`)
@@ -268,8 +340,9 @@ async function handleNavigation(request, url) {
   }
 }
 
-async function handleAsset(request, url) {
-  const cache = await caches.open(APP_CACHE);
+async function handleAsset(event, request, url) {
+  const cacheName = await resolveCacheForClient(event.clientId);
+  const cache = await caches.open(cacheName);
   const cached = await cache.match(request);
   const isShell = isVersionedShellUrl(url.href);
   // Serve versioned app-shell modules cache-first for atomic upgrades (driven by SHELL_VERSION)
@@ -297,18 +370,23 @@ self.addEventListener('fetch', (event) => {
   if (isBookCsv(url)) {
     event.respondWith(handleBookRequest(event, request));
   } else if (request.mode === 'navigate') {
-    event.respondWith(handleNavigation(request, url));
+    event.respondWith(handleNavigation(event, request, url));
   } else {
-    event.respondWith(handleAsset(request, url));
+    event.respondWith(handleAsset(event, request, url));
   }
 });
 
 self.addEventListener('message', (event) => {
-  if (event.data?.type !== 'REFRESH_APP') return;
+  const type = event.data?.type;
+  if (type === 'SKIP_WAITING') {
+    event.waitUntil(self.skipWaiting());
+    return;
+  }
+  if (type !== 'REFRESH_APP') return;
   const port = event.ports?.[0];
   event.waitUntil(
-    precacheAppShell().then(
-      () => port?.postMessage({ ok: true }),
+    precacheAppShell({ staged: true }).then(
+      (res) => port?.postMessage({ ok: true, needsReload: Boolean(res?.switched) }),
       (err) => port?.postMessage({ ok: false, error: err?.message || 'Refresh failed' }),
     ),
   );
