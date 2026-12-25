@@ -43,6 +43,10 @@ test('makeHintRunner delivers results asynchronously and cancels stale workers c
   let got2 = null;
   runner.run({ n: 2 }, (err, res) => { got2 = { err, res }; });
   assert.equal(runner.busy, true);
+  // Stale worker reply carrying an older job id must be ignored while job 2 is active
+  fakeWorkers[1].onmessage({ data: { id: 1, result: { stale: true } } });
+  assert.equal(runner.busy, true);
+  assert.equal(got2, null);
   fakeWorkers[1].onmessage({ data: { id: 2, result: { ok: true } } });
   assert.equal(runner.busy, false);
   assert.deepEqual(got2, { err: null, res: { ok: true } });

@@ -14,8 +14,11 @@ test('parseSelection parses ranges, singles, deduplicates, and rejects invalid i
   assert.ok(parseSelection('', 10).error);
   assert.ok(parseSelection('5-2', 10).error);
   assert.ok(parseSelection('0', 10).error);
+  assert.ok(parseSelection('0-3', 10).error);
   assert.ok(parseSelection('11', 10).error);
   assert.ok(parseSelection('abc', 10).error);
+  assert.equal(parseSelection('1-500', 500).ids.length, 500);
+  assert.ok(parseSelection('1-501', 600).error);
 });
 
 test('layoutFor and planPrint fit multiple boards per page for A4/Letter', () => {
@@ -118,13 +121,17 @@ test('buildPrintRoot builds puzzle pages and answer key pages with mm-sized SVGs
   const makeNode = (tag) => {
     const props = {};
     const children = [];
+    let text = '';
     const node = {
       tagName: tag.toUpperCase(),
       id: '',
       className: '',
       href: '',
-      textContent: '',
+      get textContent() { return text; },
+      set textContent(v) { text = String(v); if (text === '') children.length = 0; },
+      innerHTML: '',
       children,
+      get childElementCount() { return children.length; },
       style: {
         setProperty(k, v) { props[k] = String(v); },
         get props() { return props; },
@@ -170,6 +177,20 @@ test('buildPrintRoot builds puzzle pages and answer key pages with mm-sized SVGs
     assert.ok(firstSvg.html.includes('<svg '));
     const keySvg = keyPage.children[1].children[0].lastElementChild;
     assert.ok(keySvg.html.includes('class="loop"'));
+
+    // With includeRules=true and a small puzzle count, printed rules render inline on page 1 before the puzzle grid
+    const rulesRoot = buildPrintRoot({
+      book: { title: 'Test Book' },
+      puzzles: [P, P],
+      ids: [1, 2],
+      size: 'comfortable',
+      includeKey: false,
+      includeRules: true,
+      solutionOf: (p) => decodeSolution(p, p.solution),
+    });
+    assert.equal(rulesRoot.children.length, 1);
+    const page1Classes = rulesRoot.children[0].children.map((c) => c.className);
+    assert.deepEqual(page1Classes, ['print-head', 'print-rules', 'print-grid']);
   } finally {
     globalThis.document = prevDoc;
   }

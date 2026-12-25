@@ -237,6 +237,30 @@ test('advanceDrag includes the starting segment when dragging from A4-A5 to A5-A
   const r3 = runDrag([[0, 3.6], [0, 5.0]]);
   assert.deepEqual(r3.steps, [{ e: eA4A5, first: true }, { e: eA5A6, first: false }]);
 
+  // Multi-cell fast swipe from A4-A5 (y=3.6) straight to A8 (y=7.0) walks all 4 cells instead of stopping after 1
+  const eA6A7 = edgeBetween(cell(5, 0), cell(6, 0));
+  const eA7A8 = edgeBetween(cell(6, 0), cell(7, 0));
+  const r3Far = runDrag([[0, 3.6], [0, 7.0]]);
+  assert.deepEqual(r3Far.steps.map((s) => s.e), [eA4A5, eA5A6, eA6A7, eA7A8]);
+  assert.equal(r3Far.g.curCell, cell(7, 0));
+
+  // Fast swipe upward from A4-A5 (y=3.6) to A2 (y=1.0) starts from the closer upper end A4, not A5
+  const eA3A4 = edgeBetween(cell(2, 0), cell(3, 0));
+  const eA2A3 = edgeBetween(cell(1, 0), cell(2, 0));
+  const r3Up = runDrag([[0, 3.6], [0, 1.0]]);
+  assert.deepEqual(r3Up.steps.map((s) => s.e), [eA4A5, eA3A4, eA2A3]);
+  assert.equal(r3Up.g.curCell, cell(1, 0));
+
+  // Vertex-to-distant-vertex fast swipe walks all 4 segments in one event
+  const rVertFast = runDrag([[0, 0], [4.0, 0]]);
+  assert.deepEqual(rVertFast.steps.map((s) => s.e), [
+    edgeBetween(cell(0, 0), cell(0, 1)),
+    edgeBetween(cell(0, 1), cell(0, 2)),
+    edgeBetween(cell(0, 2), cell(0, 3)),
+    edgeBetween(cell(0, 3), cell(0, 4)),
+  ]);
+  assert.equal(rVertFast.g.curCell, cell(0, 4));
+
   // Corner drag: A4-A5 -> A5-B5 -> BOTH applied
   const r4 = runDrag([[0, 3.6], [0.4, 4.0]]);
   assert.deepEqual(r4.steps, [{ e: eA4A5, first: true }, { e: eA5B5, first: false }]);
@@ -408,6 +432,12 @@ test('advanceDrag avoids accidental 90° turns on wobbly straight drags, ignores
   ]);
   assert.deepEqual(w3.active, [e10_11, e11_12]);
 
+  // Excessive sideways drift (0.38 S > DRAG_STRAIGHT_TOL 0.22) must NOT trigger a straight step along (1,1)-(1,2)
+  const wWide = runDrag([
+    [0.0, 1.0], [0.5, 1.0], [1.45, 1.38],
+  ]);
+  assert.deepEqual(wWide.active, [e10_11]);
+
   // Intentional 90° turn upward (0.45 S past (1,1)) commits cleanly
   const t1 = runDrag([
     [0.0, 1.0], [0.5, 1.0], [1.0, 0.55],
@@ -466,6 +496,10 @@ test('advanceFaceDrag paints squares across fast swipes, avoids diagonal corner 
   // Diagonal drag from (0.5, 0.5) to (1.5, 1.5) hits only faces 0 and 5 (never grazes off-diagonal 1 or 4)
   const diag = runFaceDrag([[0.5, 0.5], [1.5, 1.5]]);
   assert.deepEqual(diag.painted, [0, 5]);
+
+  // Off-center horizontal drag at y=0.20 (well inside FACE_DRAG_INSET 0.08, outside an overly wide 0.45 inset) still paints every square
+  const band = runFaceDrag([[0.5, 0.5], [0.5, 0.20], [2.5, 0.20]]);
+  assert.deepEqual(band.painted, [0, 1, 2]);
 });
 
 test('otherEnd finds far endpoint of an open path and ignores closed loops or branches', () => {

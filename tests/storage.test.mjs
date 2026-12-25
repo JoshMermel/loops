@@ -214,6 +214,27 @@ test('importProgress reports skipped conflicting saves and picks strictly newer 
   assert.match(formatImportSummary(skipOnly), /Kept your current progress on 1 puzzle/);
 });
 
+test('importProgress ignores non-string solved entries and strips orphaned auto-shade (af without f)', () => {
+  const st = createStore(makeMemoryStorage());
+  const res = importProgress(st, {
+    app: 'loops',
+    version: 1,
+    solved: [123, null, '', { bad: true }, 'valid_hash'],
+    saves: {
+      orphan_af: { e: '0101', af: '1010' },
+      paired_af: { e: '0101', f: '1200', af: '1000' },
+    },
+  });
+  assert.equal(res.solvedAdded, 1);
+  assert.deepEqual(JSON.parse(st.get('loops_solved')), ['valid_hash']);
+  const orphan = JSON.parse(st.get('loops_save_orphan_af'));
+  assert.equal(orphan.f, undefined);
+  assert.equal(orphan.af, undefined);
+  const paired = JSON.parse(st.get('loops_save_paired_af'));
+  assert.equal(paired.f, '1200');
+  assert.equal(paired.af, '1000');
+});
+
 test('rememberFileBook stores CSVs in IndexedDB, migrates legacy localStorage books, and falls back to session cleanly', async () => {
   const st = createStore(makeMemoryStorage());
   const idb = makeMockIdb();

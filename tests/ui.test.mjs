@@ -114,6 +114,20 @@ test('js/session.js tracks marks, canonical rotated saves, solved counts, and LR
   assert.equal(restored.edges[1], 1);
   assert.equal(restored.grays[0], WHITE);
 
+  // Wrong-length Auto-X (ae) string in a save must be ignored instead of partially loaded
+  const badAe = deserializeMarks(
+    baseP,
+    { e: '0'.repeat(baseP.numEdges), ae: '1'.repeat(baseP.numEdges - 2) },
+    { autoX: false, autoShade: false },
+  );
+  assert.equal(badAe.autoE.every((v) => v === 0), true);
+  const goodAe = deserializeMarks(
+    baseP,
+    { e: '0'.repeat(baseP.numEdges), ae: '1'.repeat(baseP.numEdges) },
+    { autoX: false, autoShade: false },
+  );
+  assert.equal(goodAe.autoE.some((v) => v === 1), true);
+
   // Progress tracker: save, load, markSolved, recordBookSolved, clearAllProgress
   const store = createStore(makeMemStorage());
   const tracker = createProgressTracker(store, (k, v) => persistProgress(store, k, v));
