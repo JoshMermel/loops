@@ -1880,6 +1880,7 @@ export function explainStep(P, step, st = null) {
     }
     case 'tryEdge': {
       const isGray = info.grayCell !== undefined && info.grayCell >= 0;
+      const isFace = !isGray && info.face !== undefined && info.face >= 0;
       let hypStr, verdict;
       if (isGray) {
         const isSh = P.hasGrayShingoki && P.shGrayAt[info.grayCell] >= 0;
@@ -1892,6 +1893,12 @@ export function explainStep(P, step, st = null) {
         nudge = `Look at the ${noun} at ${cellName(P, info.grayCell)} and follow the forced moves.`;
         hypStr = `the ${noun} at ${cellName(P, info.grayCell)} is ${info.hyp === WHITE ? 'white' : darkWord}`;
         verdict = `label ${cellName(P, info.grayCell)} as a ${info.hyp === WHITE ? darkWord : 'white'} ${shapeWord}`;
+      } else if (isFace) {
+        const fn = faceName(P, info.face);
+        faces = { in: [], out: [], clue: [], focus: [info.face], nudgeFocus: [info.face], anchored: true };
+        nudge = `Look at square ${fn} and check whether it can be Inside or Outside.`;
+        hypStr = `shading ${fn} ${info.hyp === FACE_IN ? 'Inside' : 'Outside'}`;
+        verdict = `shade ${fn} ${info.hyp === FACE_IN ? 'Outside' : 'Inside'}`;
       } else {
         const [a, b] = edgeCells(P, info.edge);
         roles.focus.push(a, b);

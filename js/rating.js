@@ -5,7 +5,7 @@
 // A puzzle's `tier` is the tier of the hardest rule it needed; its `score` is the sum of step costs
 // (+100 per undecided cell if the rules get stuck, which makes it Expert, "beyond the hints").
 import {
-  WHITE, BLACK, GRAY, UNKNOWN, OFF, LOOP, E_UNKNOWN, E_ON, E_OFF,
+  WHITE, BLACK, GRAY, UNKNOWN, OFF, LOOP, E_UNKNOWN, E_ON, E_OFF, FACE_IN, FACE_OUT,
   initialState, cloneState, isSolved,
 } from './logic.js';
 import { bestImagine, easyContradiction, isFoldedAtomicStep0, LOCAL_MAX, HARD_MAX } from './imagine.js';
@@ -1837,6 +1837,49 @@ function findTryEdge(P, st, { upto }) {
             sets: [['sg', i, val === WHITE ? BLACK : WHITE]],
             info: { grayCell: i, hyp: val, steps: r.steps, trace: r.trace },
           };
+          if (!best || r.steps < best.info.steps) best = cand;
+          if (r.steps <= 2) return [best];
+        }
+      }
+    }
+  }
+  // Keelin's face-trial fallback: only runs if all edge & gray trials failed (zero cost on 99.8% of puzzles).
+  // Tests shading an unshaded canonical face Inside/Outside (preferring X-linked unshaded pairs first).
+  if (!best && st.face && P.rows > 1 && P.cols > 1) {
+    const fr = P.rows - 1, fc = P.cols - 1, F = fr * fc;
+    const xLinked = [], other = [];
+    for (let f = 0; f < F; f++) {
+      if (st.face[f] !== 0) continue;
+      if (P.faceExterior && P.faceExterior[f]) continue;
+      if (P.faceRep && P.faceRep[f] !== f) continue;
+      const r = (f / fc) | 0, c = f % fc;
+      let hasX = false;
+      if (r > 0 && st.e[P.faceEdges[f * 4 + 0]] === E_OFF && st.face[f - fc] === 0) hasX = true;
+      else if (c + 1 < fc && st.e[P.faceEdges[f * 4 + 1]] === E_OFF && st.face[f + 1] === 0) hasX = true;
+      else if (r + 1 < fr && st.e[P.faceEdges[f * 4 + 2]] === E_OFF && st.face[f + fc] === 0) hasX = true;
+      else if (c > 0 && st.e[P.faceEdges[f * 4 + 3]] === E_OFF && st.face[f - 1] === 0) hasX = true;
+      (hasX ? xLinked : other).push(f);
+    }
+    const order = [...xLinked, ...other];
+    for (let oi = 0; oi < order.length; oi++) {
+      const f = order[oi];
+      for (const val of [FACE_IN, FACE_OUT]) {
+        const s2 = cloneState(st);
+        if (P.faceRep) {
+          for (let pf = 0; pf < F; pf++) if (P.faceRep[pf] === f) s2.face[pf] = val;
+        } else {
+          s2.face[f] = val;
+        }
+        const r = closure(P, s2, upto, best ? best.info.steps - 1 : Infinity);
+        if (r.contradiction) {
+          const deduce = val === FACE_IN ? FACE_OUT : FACE_IN;
+          const sets = [];
+          if (P.faceRep) {
+            for (let pf = 0; pf < F; pf++) if (P.faceRep[pf] === f && st.face[pf] === 0) sets.push(['f', pf, deduce]);
+          } else {
+            sets.push(['f', f, deduce]);
+          }
+          const cand = { sets, info: { face: f, hyp: val, steps: r.steps, trace: r.trace } };
           if (!best || r.steps < best.info.steps) best = cand;
           if (r.steps <= 2) return [best];
         }

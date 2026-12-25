@@ -6,9 +6,9 @@
 // Usage: node tools/how_to_examples.mjs
 import fs from 'node:fs';
 import path from 'node:path';
-import { compile, parseCsv, toCsv, isSolved, symmetryKey, bookContentVersion, WHITE, BLACK } from '../js/logic.js';
+import { compile, parseCsv, toCsv, isSolved, symmetryKey, bookContentVersion, initialState, WHITE, BLACK } from '../js/logic.js';
 import { VARIANTS_CANONICAL } from '../js/variants/index.js';
-import { RULES, rate } from '../js/rating.js';
+import { RULES, rate, ruleApplies } from '../js/rating.js';
 import { computeHint } from '../js/hintstep.js';
 import { reconcileAutoGray } from '../js/marks.js';
 import { repoRoot, writeFileAtomic } from './_cli.mjs';
@@ -93,7 +93,7 @@ const isHybridCand = (p) => {
 };
 const familyQuota = {
   masyuHard: 120,
-  slither: 200, midloop: 150, castle: 180, castleHard: 120, corral: 180, corralHard: 120,
+  slither: 200, slitherHard: 80, midloop: 150, castle: 180, castleHard: 120, corral: 180, corralHard: 120,
   geradeweg: 150, shingoki: 150, shingokiGray: 60, balance: 150,
   inout: 60, myopia: 150, myopiaHard: 120, blockslither: 120,
   full: 120, voids: 80, gray: 120,
@@ -126,6 +126,7 @@ for (const p of candidates) {
   else if (p.geradeweg && p.geradeweg.length && familyQuota.geradeweg > 0 && addCand(p)) familyQuota.geradeweg--;
   else if (p.shingoki && p.shingoki.length && familyQuota.shingoki > 0 && addCand(p)) familyQuota.shingoki--;
   else if (p.balance && p.balance.length && familyQuota.balance > 0 && addCand(p)) familyQuota.balance--;
+  else if (p.slither && p.slither.length && p.tier === 'Hard' && familyQuota.slitherHard > 0 && addCand(p)) familyQuota.slitherHard--;
   else if (p.slither && p.slither.length && familyQuota.slither > 0 && addCand(p)) familyQuota.slither--;
   else if (p.midloop && p.midloop.length && familyQuota.midloop > 0 && addCand(p)) familyQuota.midloop--;
   else if (p.castle && p.castle.length && familyQuota.castle > 0 && addCand(p)) familyQuota.castle--;
@@ -159,9 +160,9 @@ const prefer = (prev, cand) => {
   return score(cand) < score(prev);
 };
 
-for (const raw of prioritized) {
-  if (best.size === targetRules.size) break;
+const scanCandidate = (raw, requireRules = null) => {
   const P = compile({ ...raw });
+  if (requireRules && !requireRules.some((r) => ruleApplies(r, P, { hasGray: P.grays.length > 0 }))) return false;
   const numFaces = Math.max(0, (P.rows - 1) * (P.cols - 1));
   const marks = {
     edges: new Uint8Array(P.numEdges),
@@ -223,6 +224,47 @@ for (const raw of prioritized) {
     }
     reconcileAutoGray(P, marks);
     if (!changed) break;
+  }
+  return true;
+};
+
+for (const raw of prioritized) {
+  if (best.size === targetRules.size) break;
+  scanCandidate(raw);
+}
+
+// Targeted fallback for any remaining non-noDoc rules not yet hit in the initial quota scan
+const TIER_ORD = { Beginner: 0, Medium: 1, Hard: 2, Expert: 3 };
+let missingDocRules = RULES.filter((r) => !r.free && !r.noDoc && !best.has(r.id));
+if (missingDocRules.length) {
+  let scanned = 0;
+  const minOrd = Math.min(...missingDocRules.map((r) => TIER_ORD[r.tier] ?? 0));
+  // Pass 1: O(1) initial-state pre-filter for static clue patterns (finds e.g. slitherCornerDiag3 immediately)
+  for (const raw of candidates) {
+    if (!missingDocRules.length || scanned >= 400) break;
+    if ((TIER_ORD[raw.tier] ?? 0) < minOrd) continue;
+    const sk = symmetryKey(raw);
+    if (pickedKey.has(sk)) continue;
+    const P = compile({ ...raw });
+    const st0 = initialState(P);
+    if (!missingDocRules.some((r) => ruleApplies(r, P, st0) && r.find(P, st0, { fast: true }).length > 0)) continue;
+    pickedKey.add(sk);
+    if (scanCandidate(raw, missingDocRules)) {
+      scanned++;
+      missingDocRules = missingDocRules.filter((r) => !best.has(r.id));
+    }
+  }
+  // Pass 2: general fallback scan if any mid-solve-only rule is still missing
+  for (const raw of candidates) {
+    if (!missingDocRules.length || scanned >= 800) break;
+    if ((TIER_ORD[raw.tier] ?? 0) < minOrd) continue;
+    const sk = symmetryKey(raw);
+    if (pickedKey.has(sk)) continue;
+    pickedKey.add(sk);
+    if (scanCandidate(raw, missingDocRules)) {
+      scanned++;
+      missingDocRules = missingDocRules.filter((r) => !best.has(r.id));
+    }
   }
 }
 

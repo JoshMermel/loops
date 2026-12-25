@@ -952,6 +952,102 @@ function findSlitherDiag3(P, st) {
 }
 
 /**
+ * L9-3 (`slitherCornerDiag3`, Medium 13): two diagonal 3s flanking a board corner
+ * (e.g. (0,1)=3 and (1,0)=3 around corner (0,0)) cannot wrap around the corner without forming
+ * an isolated 8-edge mini-loop around those 3 squares (or creating a 3-way branch at B1/A2).
+ * Forces the 2 corner edges OFF, the 2 inner corner edges ON, and the 2 opposite edges at the
+ * shared inner vertex OFF.
+ */
+function findSlitherCornerDiag3(P, st) {
+  if (!P.hasSlither || P.rows < 3 || P.cols < 3) return [];
+  const { rows, cols, slither, slitherNum, ed, faceEdges, faceExterior } = P;
+  const fr = rows - 1, fc = cols - 1;
+  const e = st.e;
+  const out = [];
+  const dirStep = (d) => (d === 0 ? -cols : d === 1 ? 1 : d === 2 ? cols : -1);
+  const corners = [
+    [0, 0, 1, 1, 2, 1],             // TL: dr=+1 (D=2), dc=+1 (R=1)
+    [0, fc - 1, 1, -1, 2, 3],       // TR: dr=+1 (D=2), dc=-1 (L=3)
+    [fr - 1, 0, -1, 1, 0, 1],       // BL: dr=-1 (U=0), dc=+1 (R=1)
+    [fr - 1, fc - 1, -1, -1, 0, 3], // BR: dr=-1 (U=0), dc=-1 (L=3)
+  ];
+  for (let ci = 0; ci < 4; ci++) {
+    const [cr, cc, dr, dc, dV, dH] = corners[ci];
+    const fC = cr * fc + cc;
+    const f1 = cr * fc + (cc + dc);
+    const f2 = (cr + dr) * fc + cc;
+    if (slitherNum[f1] !== 3 || slitherNum[f2] !== 3) continue;
+    if (faceExterior && (faceExterior[fC] || faceExterior[f1] || faceExterior[f2])) continue;
+    const vr0 = cr === 0 ? 0 : rows - 1;
+    const vc0 = cc === 0 ? 0 : cols - 1;
+    const vCorner = vr0 * cols + vc0;
+    const vH = vCorner + dirStep(dH);
+    const vV = vCorner + dirStep(dV);
+    const vMid = vH + dirStep(dV);
+    const vH2 = vH + dirStep(dH);
+    const vV2 = vV + dirStep(dV);
+    const vH2Mid = vH2 + dirStep(dV);
+    const vV2Mid = vV2 + dirStep(dH);
+    // Verify true corner topology (works safely on shaped boards too)
+    if (ed[vCorner * 4 + (dV ^ 2)] >= 0 || ed[vCorner * 4 + (dH ^ 2)] >= 0) continue;
+    if (ed[vH * 4 + (dV ^ 2)] >= 0 || ed[vV * 4 + (dH ^ 2)] >= 0) continue;
+    const eC1 = ed[vCorner * 4 + dH];
+    const eC2 = ed[vCorner * 4 + dV];
+    const eIn1 = ed[vH * 4 + dV];
+    const eIn2 = ed[vV * 4 + dH];
+    const eOut1 = ed[vMid * 4 + dH];
+    const eOut2 = ed[vMid * 4 + dV];
+    const eF1Top = ed[vH * 4 + dH];
+    const eF1Far = ed[vH2 * 4 + dV];
+    const eF2Side = ed[vV * 4 + dV];
+    const eF2Far = ed[vV2 * 4 + dH];
+    if (eC1 < 0 || eC2 < 0 || eIn1 < 0 || eIn2 < 0 || eOut1 < 0 || eOut2 < 0
+      || eF1Top < 0 || eF1Far < 0 || eF2Side < 0 || eF2Far < 0) continue;
+
+    // Verify all 4 sides of f1 and f2 are valid
+    if (faceEdges[f1 * 4 + 0] < 0 || faceEdges[f2 * 4 + 0] < 0) continue;
+
+    // Check that the 8-edge isolated corner L-loop around {fC, f1, f2} is impossible
+    const lLoopEdges = new Set([eC1, eC2, eF1Top, eF1Far, eOut1, eOut2, eF2Far, eF2Side]);
+    const lLoopVerts = new Set([vCorner, vH, vH2, vH2Mid, vMid, vV2Mid, vV2, vV]);
+    const fDiag = (cr + dr) * fc + (cc + dc);
+    const fAdj1 = (cc + 2 * dc >= 0 && cc + 2 * dc < fc) ? cr * fc + (cc + 2 * dc) : -1;
+    const fAdj2 = (cr + 2 * dr >= 0 && cr + 2 * dr < fr) ? (cr + 2 * dr) * fc + cc : -1;
+    let impossible = P.fullBoard && P.activeCount > 8;
+    if (!impossible) {
+      for (let k = 0; k < P.clueCells.length; k++) {
+        if (!lLoopVerts.has(P.clueCells[k])) { impossible = true; break; }
+      }
+    }
+    if (!impossible) {
+      for (let k = 0; k < slither.length; k++) {
+        const sc = slither[k];
+        if (sc.f === f1 || sc.f === f2) continue;
+        if (sc.f === fC || sc.f === fDiag) { if (sc.n !== 2) { impossible = true; break; } }
+        else if (sc.f === fAdj1 || sc.f === fAdj2) { if (sc.n !== 1) { impossible = true; break; } }
+        else if (sc.n !== 0) { impossible = true; break; }
+      }
+    }
+    if (!impossible && st) {
+      for (let x = 0; x < P.numEdges; x++) {
+        if (P.edgeA[x] < 0) continue;
+        if (e[x] === E_ON && !lLoopEdges.has(x)) { impossible = true; break; }
+        if (e[x] === E_OFF && lLoopEdges.has(x)) { impossible = true; break; }
+      }
+    }
+    if (!impossible) continue;
+
+    const sets = [];
+    for (const x of [eC1, eC2, eOut1, eOut2]) if (e[x] === E_UNKNOWN) sets.push(['e', x, E_OFF]);
+    for (const x of [eIn1, eIn2]) if (e[x] === E_UNKNOWN) sets.push(['e', x, E_ON]);
+    if (sets.length) {
+      out.push({ sets, info: { face: f1, face2: f2, cornerFace: fC, corner: vCorner, cell: vMid } });
+    }
+  }
+  return out;
+}
+
+/**
  * Classic line-into-a-3 rule (Beginner): when a single outside segment enters a corner `v`
  * of an open 3 square (all 4 sides undecided), at most one of the two sides at `v` can be ON,
  * forcing both opposite sides ON and blocking the other outside exit at `v`.
@@ -1449,6 +1545,7 @@ const SLITHER_RULES = [
   { id: 'slitherStraightCorner', tier: 'Medium', weight: 11, hybridOnly: true, find: findSlitherStraightCorner, label: 'a forced-straight clue (white circle, Mid-loop dot, white Shingoki diamond, or straight Detour dot) on a corner of a Slitherlink square contributes exactly one of its two corner sides, forcing the opposite sides' },
   { id: 'slither1LineIn', tier: 'Medium', weight: 12, find: findSlither1LineIn, label: 'a segment forced into a corner of a 1 crosses out its two opposite sides' },
   { id: 'slitherMustVisitCorner', tier: 'Medium', weight: 12, hybridOnly: true, find: findSlitherMustVisitCorner, label: 'a must-visit corner of a Slitherlink square needing one more segment with only one outside exit forces that exit on and crosses out the square’s opposite sides' },
+  { id: 'slitherCornerDiag3', tier: 'Medium', weight: 13, find: findSlitherCornerDiag3, label: 'two diagonal 3s flanking a board corner cannot wrap around the corner without closing an isolated loop, forcing the corner off and the two inner edges on' },
   { id: 'slitherDiag32', tier: 'Medium', weight: 14, find: findSlitherDiag32, label: 'a diagonal chain of 2s between two 3s forces both outer corners on' },
   { id: 'slither23', tier: 'Medium', weight: 14, find: findSlither23, label: 'a 2 beside a 3 with its far side crossed out blocks both outward extensions from their shared corners (and an extension entering a shared corner forces the 2’s far side on)' },
   { id: 'slitherPair', tier: 'Hard', weight: 42, find: findSlitherPair, label: 'two neighboring Slitherlink squares interact: spending one tight square’s remaining blank or drawn side on an edge would immediately break its neighbor’s count' },
@@ -1493,6 +1590,8 @@ function describeSlitherChainStep(P, s, { faceName }) {
     }
     case 'slitherMustVisitCorner':
       return `the must-visit corner on the ${info.n} square ${fn} forces its outside exit and opposite sides`;
+    case 'slitherCornerDiag3':
+      return `the diagonal 3s (${fn} and ${faceName(P, info.face2)}) flanking the corner cannot wrap around it`;
     case 'slitherDiag32':
       return `the diagonal 3–2–3 chain between ${fn} and ${faceName(P, info.face2)} forces both outer corners`;
     case 'slither23':
@@ -1511,7 +1610,7 @@ function describeSlitherChainStep(P, s, { faceName }) {
 /** Explain a Slitherlink human rule step for Hint. Returns { text, nudge, faces } or null if not a Slitherlink rule. */
 function explainSlitherStep(P, step, helpers) {
   const { rule, info = {}, targets } = step;
-  const { cellName, describeMarks, roles, nudgeRoles, faces } = helpers;
+  const { cellName, edgeName, describeMarks, roles, nudgeRoles, faces } = helpers;
   const marks = describeMarks(P, targets);
   const addFace = (arr, f) => { if (f !== undefined && f >= 0) arr.push(f); };
 
@@ -1685,6 +1784,15 @@ function explainSlitherStep(P, step, helpers) {
           : `Must-visit corner ${cn} has only 1 exit outside the highlighted ${info.n}, which can take at most 1 more side — so ${cn} must use its outside exit: ${marks}.`,
       };
     }
+    case 'slitherCornerDiag3':
+      addFace(faces.focus, info.face);
+      addFace(faces.focus, info.face2);
+      roles.focus.push(info.corner);
+      nudgeRoles.focus.push(info.corner);
+      return {
+        nudge: `Look at the two diagonal 3s flanking corner ${cellName(P, info.corner)} — can the loop wrap around the corner?`,
+        text: `Two diagonal 3s flanking corner ${cellName(P, info.corner)} cannot wrap around ${cellName(P, info.corner)} without closing an isolated corner loop — ${marks}.`,
+      };
     case 'slitherDiag32':
       addFace(faces.focus, info.face);
       addFace(faces.focus, info.face2);
@@ -1709,16 +1817,17 @@ function explainSlitherStep(P, step, helpers) {
         text: `The highlighted 2 beside the 3 has its far side crossed out: entering either shared corner from outside would force either a 3-way branch at the other shared corner or too few sides on the 2 — ${marks}.`,
       };
     case 'slitherPair': {
-      const hyp = info.forceVal === E_ON ? 'Leaving the marked edge blank' : 'Drawing the marked edge';
+      const en = edgeName(P, info.edge);
+      const hyp = info.forceVal === E_ON ? `Leaving ${en} blank` : `Drawing ${en}`;
       const cons = info.forceVal === E_ON
-        ? `forces all of the highlighted ${info.nA}’s other sides onto the loop`
-        : `leaves all of the highlighted ${info.nA}’s other sides blank`;
+        ? `puts all of the highlighted ${info.nA}’s other sides on the loop`
+        : `crosses out all of the highlighted ${info.nA}’s other sides`;
       const breakTxt = info.whyB === 'tooManyOn'
-        ? `forcing more than ${info.nB} side${info.nB === 1 ? '' : 's'} on the neighboring ${info.nB}`
+        ? `giving the neighboring ${info.nB} too many segments`
         : `leaving the neighboring ${info.nB} too few open sides to reach ${info.nB}`;
       return {
         nudge: `Check how the highlighted ${info.nA} and neighboring ${info.nB} interact if the ${info.nA} spends its remaining ${info.forceVal === E_ON ? 'blank' : 'loop'} side.`,
-        text: `${hyp} ${cons}, ${breakTxt}: ${marks}.`,
+        text: `${hyp} ${cons}, ${breakTxt} — ${marks}.`,
         faces: { clue: [info.face], problem: [info.face2], nudgeFocus: [info.face2] },
       };
     }

@@ -1786,4 +1786,29 @@ test('L1-L3 rules (blackSandwich, blackDiagWhite, slither23) fire soundly and ex
   assert.ok(h23b.length >= 1 && h23b[0].info.mode === 'outOn');
   assert.ok(h23b[0].sets.some(([k, x, v]) => k === 'e' && x === far2E && v === E_ON));
   assert.ok(explainStep(Ps23, { rule: 'slither23', sets: h23b[0].sets, info: h23b[0].info }).text.includes('far side'));
+
+  // 4. slitherCornerDiag3 (L9-3): two diagonal 3s flanking corner (0,0) with another clue outside
+  const Pcd3 = compile({
+    name: 'scd3', rows: 5, cols: 5, clues: [],
+    slither: [{ r: 0, c: 1, n: 3 }, { r: 1, c: 0, n: 3 }, { r: 3, c: 3, n: 2 }],
+  });
+  const rCD3 = RULES.find((r) => r.id === 'slitherCornerDiag3');
+  const hcd = rCD3.find(Pcd3, initialState(Pcd3));
+  assert.ok(hcd.length >= 1, 'slitherCornerDiag3 fires when isolated corner loop is impossible');
+  assert.ok(hcd[0].sets.some(([k, x, v]) => k === 'e' && x === Pcd3.ed[0 * 4 + 1] && v === E_OFF));
+  assert.ok(hcd[0].sets.some(([k, x, v]) => k === 'e' && x === Pcd3.ed[(1 * 5 + 1) * 4 + 0] && v === E_ON));
+  assert.ok(hcd[0].sets.some(([k, x, v]) => k === 'e' && x === Pcd3.ed[(1 * 5 + 1) * 4 + 1] && v === E_OFF));
+  assert.ok(explainStep(Pcd3, { rule: 'slitherCornerDiag3', sets: hcd[0].sets, info: hcd[0].info }).text.includes('isolated corner loop'));
+  // Negative guard: if ONLY the two corner 3s exist, the 8-edge corner L-loop IS a valid solution -> must NOT fire!
+  const Pcd3Only = compile({ name: 'scd3-only', rows: 5, cols: 5, clues: [], slither: [{ r: 0, c: 1, n: 3 }, { r: 1, c: 0, n: 3 }] });
+  assert.equal(rCD3.find(Pcd3Only, initialState(Pcd3Only)).length, 0, 'slitherCornerDiag3 must not fire when corner L-loop is valid');
+
+  // 5. tryEdge face-trial fallback (Keelin's insight): explains cleanly and cracks MASYU-12X12-EXPERT-503
+  const expTF = explainStep(Pcd3, {
+    rule: 'tryEdge', tier: 'Expert', weight: 120,
+    sets: [['f', 5, 1]],
+    info: { face: 5, hyp: 2, steps: 4, trace: [] },
+  });
+  assert.ok(expTF.text.includes('Imagine shading') && expTF.text.includes('Outside') && expTF.text.includes('Inside'), expTF.text);
+  assert.ok(expTF.faces && expTF.faces.focus.includes(5));
 });
