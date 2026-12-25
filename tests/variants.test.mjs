@@ -348,3 +348,57 @@ test('wiring conformance: every VARIANTS_CANONICAL entry maps to a generator sty
   assert.equal(hasPlainVoids(Psw), true);
   assert.equal(isPlainVoidCell(Psw, 1 * 4 + 1), true);
 });
+
+test('propagate() worklist, early-close, and closed-loop cleanup stay in sync across all variants (item 9)', async () => {
+  const fs = await import('node:fs');
+  const { E_ON, E_OFF } = await import('../js/logic.js');
+  const logicSrc = fs.readFileSync(new URL('../js/logic.js', import.meta.url), 'utf8');
+  const propStart = logicSrc.indexOf('export function propagate(');
+  const propEnd = logicSrc.indexOf('\nexport function ', propStart + 1);
+  const propSrc = logicSrc.slice(propStart, propEnd);
+
+  // 1. Every worklist queue cleaned up at exit must appear in BOTH the inner while condition and the final exit check
+  const cleanupQueues = [...propSrc.matchAll(/while \((\w+)Head !== \1Tail\) \{ in\w+Q\[/g)].map((m) => m[1]);
+  assert.ok(cleanupQueues.length >= 12, `expected >= 12 worklist queues, found ${cleanupQueues.length}`);
+  const innerCond = propSrc.match(/while \(ok && \(([^)]+)\)\)/)?.[1] || '';
+  const exitCond = propSrc.match(/if \((cHead === cTail && [^)]+)\) break;/)?.[1] || '';
+  for (const q of cleanupQueues) {
+    assert.ok(innerCond.includes(`${q}Head !== ${q}Tail`), `propagate() inner worklist omits "${q}Head !== ${q}Tail"`);
+    assert.ok(exitCond.includes(`${q}Head === ${q}Tail`), `propagate() final exit check omits "${q}Head === ${q}Tail"`);
+  }
+
+  // 2. Every variant's has* flag must appear in BOTH the early-close check and the closed-loop cleanup
+  const variantFlags = [
+    'hasSlither', 'hasMidloop', 'hasCastle', 'hasCorral', 'hasInout', 'hasMyopia',
+    'hasGeradeweg', 'hasShingoki', 'hasBalance', 'hasRegionVisits', 'hasDetour', 'hasBlockSlither',
+  ];
+  assert.equal(variantFlags.length, VARIANTS_CANONICAL.length, 'update variantFlags when adding/removing a variant');
+  const closeCleanup = propSrc.match(/if \((hasSlither \|\| [^)]+)\) \{/)?.[1] || '';
+  for (const flag of variantFlags) {
+    assert.ok(closeCleanup.includes(flag), `propagate() closed-loop cleanup omits "${flag}"`);
+    assert.ok(propSrc.includes(`if (!forbid && ${flag})`), `propagate() early-close check omits "${flag}"`);
+  }
+
+  // 3. Behavioral early-close check: closing an open path that leaves Geradeweg or Shingoki unsatisfied is immediately forbidden
+  const edgeOf = (P, r1, c1, r2, c2) => (
+    r1 === r2 ? 2 * (r1 * P.cols + Math.min(c1, c2)) : 2 * (Math.min(r1, r2) * P.cols + c1) + 1
+  );
+  // 5x5 board, open path (1,1)-(1,2)-(1,3)-(2,3)-(2,2)-(2,1) with Geradeweg 3 at (1,2):
+  // closing (1,1)-(2,1) caps the horizontal run at length 2 != 3, whereas extending left to (1,0) stays valid
+  const Pgw = compile({ name: 'gw_close', rows: 5, cols: 5, clues: [], geradeweg: [{ r: 1, c: 2, n: 3 }] });
+  const stGw = initialState(Pgw);
+  for (const [r1, c1, r2, c2] of [[1, 1, 1, 2], [1, 2, 1, 3], [1, 3, 2, 3], [2, 3, 2, 2], [2, 2, 2, 1]]) {
+    stGw.e[edgeOf(Pgw, r1, c1, r2, c2)] = E_ON;
+  }
+  assert.equal(propagate(Pgw, stGw), true);
+  assert.equal(stGw.e[edgeOf(Pgw, 1, 1, 2, 1)], E_OFF, 'propagate() must forbid early close violating Geradeweg clue');
+
+  // Same open path with Shingoki white 3 at (1,2): closing (1,1)-(2,1) caps straight run at 2 != 3
+  const Psh = compile({ name: 'sh_close', rows: 5, cols: 5, clues: [], shingoki: [{ r: 1, c: 2, t: 'W', n: 3 }] });
+  const stSh = initialState(Psh);
+  for (const [r1, c1, r2, c2] of [[1, 1, 1, 2], [1, 2, 1, 3], [1, 3, 2, 3], [2, 3, 2, 2], [2, 2, 2, 1]]) {
+    stSh.e[edgeOf(Psh, r1, c1, r2, c2)] = E_ON;
+  }
+  assert.equal(propagate(Psh, stSh), true);
+  assert.equal(stSh.e[edgeOf(Psh, 1, 1, 2, 1)], E_OFF, 'propagate() must forbid early close violating Shingoki clue');
+});
