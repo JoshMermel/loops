@@ -275,7 +275,7 @@ test('Balance Loop live error highlights (zero false positives), Auto-X, and hum
   const endHit = hEnd.find((h) => h.sets.some(([k, x, v]) => k === 'e' && x === targetEnd && v === E_OFF));
   assert.ok(endHit, 'balanceEndConflict must cross out B2-C2 when drawing it kills both surviving layouts of W@C1');
   const expEnd = explainStep(PEnd, { rule: 'balanceEndConflict', sets: endHit.sets, info: endHit.info });
-  assert.ok(expEnd && expEnd.text.includes('completes degree 2') && expEnd.roles.focus.length >= 1);
+  assert.ok(expEnd && /both of (its|their) segments/.test(expEnd.text) && expEnd.roles.focus.length >= 1);
 
   // balancePair Pass 2 (non-incident watchEdges): B at (0,4) [E1] (left arm pinned to 2, E1-E2 ON) and
   // unnumbered W at (3,4) [E4] (left arm D4-E4 pinned to 1 -> must take L+U(1+1) or L+D(1+1)).

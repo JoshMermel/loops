@@ -641,6 +641,12 @@ test('every armory rule produces a non-spoiling nudge and at least one nudgeRole
         !/\b(So draw|So cross out|must go two cells|must use|is crossed out|if it is drawn|if none of it is drawn|imagine drawing|last passage|only remaining passage|Test distance|must turn at distance|if the loop uses)\b/.test(exp.nudge),
         `nudge leaked answer for ${s.rule}: ${exp.nudge}`,
       );
+      // Wording hygiene & length caps (item 15)
+      assert.equal(exp.text.includes('degree 2'), false, `jargon "degree 2" leaked for ${s.rule}: ${exp.text}`);
+      assert.equal(/All \d+ remaining valid.*agree/.test(exp.text), false, `tautology hint for ${s.rule}: ${exp.text}`);
+      assert.equal(/\(\d+ more forced steps?\); then/.test(exp.text), false, `mid-list omitted-step count for ${s.rule}: ${exp.text}`);
+      const maxLen = s.rule.startsWith('imagine') || s.rule === 'tryEdge' ? 320 : 380;
+      assert.ok(exp.text.length <= maxLen, `hint too long (${exp.text.length} > ${maxLen}) for ${s.rule}: ${exp.text}`);
     }
     if (raw.rules.startsWith('imagine')) {
       for (let step = 0; step < 200 && !isSolved(P, marks.edges); step++) {

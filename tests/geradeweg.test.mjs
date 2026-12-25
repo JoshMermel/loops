@@ -287,7 +287,7 @@ test('Geradeweg live error highlights (zero false positives), Auto-X, and human 
   const endHit = hEnd.find((h) => h.sets.some(([k, x, v]) => k === 'e' && x === targetEnd && v === E_OFF));
   assert.ok(endHit, 'geradeEndConflict must cross out B2-C2 when drawing it kills both surviving layouts of C1(2)');
   const expEnd = explainStep(PEnd, { rule: 'geradeEndConflict', sets: endHit.sets, info: endHit.info });
-  assert.ok(expEnd && expEnd.text.includes('completes degree 2') && expEnd.roles.focus.length >= 1);
+  assert.ok(expEnd && /both of (its|their) segments/.test(expEnd.text) && expEnd.roles.focus.length >= 1);
 });
 
 test('generatePuzzle geradeweg produces unique, sound, hint-solvable puzzles with explanations', () => {

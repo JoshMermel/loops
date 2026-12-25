@@ -14,6 +14,7 @@ import {
   collectPlacementWatchEdges, buildEdgeWakeCSR, propagateTwoArmClue, intersectTwoArmClue,
   classifyTwoArmMoves, legFailureReason, legFitsFast, isArmCapped, formatChainEdgeSets,
   findTwoArmPair, describeTwoArmPairForced, findTwoArmEndConflict,
+  collectTwoArmLayouts, formatTwoArmLayouts,
 } from './_segment_rays.js';
 
 /** True if edge `x` is in any Geradeweg clue's local watch neighborhood (used for lookahead frontier). */
@@ -554,6 +555,7 @@ function scanGeradeAll(P, st, opts) {
 
 function findGeradeByKind(P, st, kind, opts) {
   if (!P.hasGeradeweg) return [];
+  const fast = Boolean(opts && opts.fast);
   const rows = scanGeradeAll(P, st, opts);
   const out = [];
   for (let i = 0; i < rows.length; i++) {
@@ -571,7 +573,8 @@ function findGeradeByKind(P, st, kind, opts) {
         out.push({ sets, info: { gwIdx: k, cell: g.cell, n: g.n, dirs: mv.incOnDirs, count } });
       }
     } else {
-      out.push({ sets, info: { gwIdx: k, cell: g.cell, n: g.n, count } });
+      const layouts = !fast && count <= 3 ? collectTwoArmLayouts(st, g.placements, 3) : null;
+      out.push({ sets, info: { gwIdx: k, cell: g.cell, n: g.n, count, layouts } });
     }
   }
   return out;
@@ -765,21 +768,21 @@ const GERADEWEG_RULES = [
     tier: 'Medium',
     weight: 9,
     find: findGeradeMustStraight,
-    label: 'turning 90° at a Geradeweg circle cannot fit length n on both arms, forcing it to go straight',
+    label: 'turning 90° at a Geradeweg clue cannot fit length n on both arms, forcing it to go straight',
   },
   {
     id: 'geradeMustTurn',
     tier: 'Medium',
     weight: 10,
     find: findGeradeMustTurn,
-    label: 'neither straight axis can fit exact length n through a Geradeweg circle, forcing a 90° turn',
+    label: 'neither straight axis can fit exact length n through a Geradeweg clue, forcing a 90° turn',
   },
   {
     id: 'geradeSharedExit',
     tier: 'Medium',
     weight: 12,
     find: findGeradeSharedExit,
-    label: 'every surviving straight and 90°-turn layout for a Geradeweg circle shares a forced exit',
+    label: 'every surviving straight and 90°-turn layout for a Geradeweg clue shares a forced exit',
   },
   {
     id: 'geradeAdj2Wall',
@@ -960,11 +963,18 @@ function explainGeradeStep(P, { rule, info, targets }, { cellName, edgeName, des
         text: `The adjacent Geradeweg 2s at ${loc} and ${other} cannot both run straight ${ax} (that would make a length-3 segment), and neither can exit ${oppWord} — so at least one must turn ${sideWord} for length 2, blocking ${edgeName(P, info.edge)}: ${describeMarks(P, targets)}.`,
       };
     }
-    case 'geradePlacements':
+    case 'geradePlacements': {
+      const desc = formatTwoArmLayouts(info.layouts, { sameArmLen: true });
+      const lead = desc && info.count === 1
+        ? `Only one length-${info.n} fit remains for Geradeweg ${info.n} at ${loc} (${desc})`
+        : desc
+          ? `Only ${info.count} length-${info.n} fits remain for Geradeweg ${info.n} at ${loc} (${desc}), and ${info.count === 2 ? 'both' : 'all'} force`
+          : `Every remaining length-${info.n} fit for Geradeweg ${info.n} at ${loc} requires`;
       return {
-        nudge: `Look at the Geradeweg ${info.n} at ${loc} — compare all remaining ways to place its length-${info.n} segment(s).`,
-        text: `All ${info.count} remaining valid length-${info.n} layouts for the Geradeweg ${info.n} at ${loc} agree on this move: ${describeMarks(P, targets)}.`,
+        nudge: `Look at the Geradeweg ${info.n} at ${loc} — compare the remaining ways to fit length ${info.n}.`,
+        text: `${lead}: ${describeMarks(P, targets)}.`,
       };
+    }
     case 'geradeEndConflict': {
       const cvs = info.closedVerts || [];
       if (roles) {
@@ -974,9 +984,10 @@ function explainGeradeStep(P, { rule, info, targets }, { cellName, edgeName, des
       const offList = info.closedOff && info.closedOff.length && info.closedOff.length <= 3 && joinList
         ? `crossing out ${joinList(info.closedOff.map((x) => edgeName(P, x)))}`
         : 'blocking its other exits';
+      const pron = cvs.length > 1 ? 'their' : 'its';
       return {
         nudge: `Check what drawing ${edgeName(P, info.edge)} does to ${vList} and the Geradeweg ${info.n} at ${loc}.`,
-        text: `Drawing ${edgeName(P, info.edge)} completes degree 2 at ${vList} (${offList}), leaving the Geradeweg ${info.n} at ${loc} with no valid length-${info.n} layout: ${describeMarks(P, targets)}.`,
+        text: `Drawing ${edgeName(P, info.edge)} gives ${vList} both of ${pron} segments (${offList}), leaving the Geradeweg ${info.n} at ${loc} with no valid length-${info.n} layout: ${describeMarks(P, targets)}.`,
       };
     }
     case 'geradePair': {

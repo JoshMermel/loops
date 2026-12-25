@@ -402,7 +402,7 @@ Imagine a segment on or off and follow a long, multi-front, or area-parity chain
 
 *ARMORY-121 (8×8, after 16 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Imagine a segment at C6–C7: then gray Shingoki 3 at C5 cannot fit length 3 straight, so it must be dark; then black Shingoki 3 at C5 must turn, so it draws C5–D5 and blocks C5–C6; then C6 must use C6–D6; and finally the gray Shingoki 5 at D6 has no valid length-5 layout. So cross out C6–C7."
+> Hint says: "Imagine a segment at C6–C7: then gray Shingoki 3 at C5 cannot fit length 3 straight, so it must be dark; then dark Shingoki 3 at C5 must turn, so it draws C5–D5 and blocks C5–C6 (+1 more forced step); and finally the gray Shingoki 5 at D6 has no valid length-5 layout. So cross out C6–C7."
 
 ---
 
@@ -416,7 +416,7 @@ Trying a segment one way leads to a contradiction.
 
 *ARMORY-146 (8×8, after 35 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Imagine no segment at C3–C4 and follow the forced deductions (starting with: gray Shingoki 2 at C3 and neighboring gray Shingoki 5 at A1 force an edge (draws C3–D3); then black Shingoki 5 at D1 cannot fit going right, so it draws C1–D1 and blocks D1–E1; then black Shingoki 5 turning right and down at A1 blocks A3–A4; reaching a contradiction after 3 steps). So draw C3–C4."
+> Hint says: "Imagine no segment at C3–C4 and follow the forced moves (starting with: gray Shingoki 2 at C3 and neighboring gray Shingoki 5 at A1 force an edge (draws C3–D3); contradiction after 3 steps). So draw C3–C4."
 
 ---
 
@@ -1300,13 +1300,13 @@ Outside squares block a Corral number’s sightline, forcing it to extend furthe
 
 *Hard, cost 27*
 
-A segment completing degree 2 at a corner would cross out its perpendicular edge(s) and make a Corral number see too many squares.
+A segment giving a corner both of its loop segments would cross out its perpendicular edge(s) and make a Corral number see too many squares.
 
 <a href="../index.html?book=armory&puzzle=113"><img src="images/corralWallCap.svg" width="480" alt="corralWallCap hint example"></a>
 
 *ARMORY-113 (8×8, after 25 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Drawing C3–D3 would complete degree 2 at C3 and D3 (crossing out C3–C4 and D3–D4), making the highlighted 3 see at least 6 squares (> 3) — cross out C3–D3."
+> Hint says: "Drawing C3–D3 gives C3 and D3 both of their segments (crossing out C3–C4 and D3–D4), making the highlighted 3 see at least 6 squares (> 3) — cross out C3–D3."
 
 ---
 
@@ -1494,7 +1494,7 @@ A Geradeweg clue that cannot go straight along an axis blocks any exit on that a
 
 *Medium, cost 9*
 
-Turning 90° at a Geradeweg circle cannot fit length n on both arms, forcing it to go straight.
+Turning 90° at a Geradeweg clue cannot fit length n on both arms, forcing it to go straight.
 
 <a href="../index.html?book=armory&puzzle=60"><img src="images/geradeMustStraight.svg" width="480" alt="geradeMustStraight hint example"></a>
 
@@ -1508,7 +1508,7 @@ Turning 90° at a Geradeweg circle cannot fit length n on both arms, forcing it 
 
 *Medium, cost 10*
 
-Neither straight axis can fit exact length n through a Geradeweg circle, forcing a 90° turn.
+Neither straight axis can fit exact length n through a Geradeweg clue, forcing a 90° turn.
 
 <a href="../index.html?book=armory&puzzle=61"><img src="images/geradeMustTurn.svg" width="480" alt="geradeMustTurn hint example"></a>
 
@@ -1522,7 +1522,7 @@ Neither straight axis can fit exact length n through a Geradeweg circle, forcing
 
 *Medium, cost 12*
 
-Every surviving straight and 90°-turn layout for a Geradeweg circle shares a forced exit.
+Every surviving straight and 90°-turn layout for a Geradeweg clue shares a forced exit.
 
 <a href="../index.html?book=armory&puzzle=62"><img src="images/geradeSharedExit.svg" width="480" alt="geradeSharedExit hint example"></a>
 
@@ -1556,7 +1556,7 @@ Every remaining valid straight or corner length-n layout for a Geradeweg clue ag
 
 *ARMORY-64 (8×8, after 48 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "All 2 remaining valid length-3 layouts for the Geradeweg 3 at F7 agree on this move: draw D7–E7; cross out E6–E7 and E7–E8."
+> Hint says: "Only 2 length-3 fits remain for Geradeweg 3 at F7 (straight right 1 + left 2 or turning left + up), and both force: draw D7–E7; cross out E6–E7 and E7–E8."
 
 ---
 
@@ -1570,7 +1570,7 @@ Drawing an edge near a Geradeweg clue closes a degree-1 endpoint and leaves that
 
 *ARMORY-118 (8×8, after 16 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Drawing B3–B4 completes degree 2 at B4 (crossing out B4–C4 and A4–B4), leaving the Geradeweg 2 at A3 with no valid length-2 layout: cross out B3–B4."
+> Hint says: "Drawing B3–B4 gives B4 both of its segments (crossing out B4–C4 and A4–B4), leaving the Geradeweg 2 at A3 with no valid length-2 layout: cross out B3–B4."
 
 ---
 
@@ -1596,7 +1596,7 @@ Every numbered diamond sits on an intersection that the single closed loop must 
 
 *Beginner, cost 2*
 
-A white Shingoki circle blocked on one axis must go straight along the other.
+A white Shingoki diamond blocked on one axis must go straight along the other.
 
 <a href="../index.html?book=armory&puzzle=19"><img src="images/shingokiWhiteAxis.svg" width="480" alt="shingokiWhiteAxis hint example"></a>
 
@@ -1610,13 +1610,13 @@ A white Shingoki circle blocked on one axis must go straight along the other.
 
 *Beginner, cost 3*
 
-A black Shingoki circle must turn 90°, so blocking one side forces the opposite exit (and caps a black 2 at length 1).
+A dark Shingoki diamond must turn 90°, so blocking one side forces the opposite exit (and caps a dark 2 at length 1).
 
 <a href="../index.html?book=armory&puzzle=20"><img src="images/shingokiBlackWall.svg" width="480" alt="shingokiBlackWall hint example"></a>
 
 *ARMORY-20 (6×6, the empty board). Click the picture to open this puzzle in the app.*
 
-> Hint says: "The black Shingoki 3 at A1 must turn 90° (one vertical arm and one horizontal arm), which forces: draw A1–A2 and A1–B1."
+> Hint says: "The dark Shingoki 3 at A1 must turn 90° (one vertical arm and one horizontal arm), which forces: draw A1–A2 and A1–B1."
 
 ---
 
@@ -1624,7 +1624,7 @@ A black Shingoki circle must turn 90°, so blocking one side forces the opposite
 
 *Beginner, cost 5*
 
-A white Shingoki circle on a known straight axis pins the forced overlap or cap of its length-n run.
+A white Shingoki diamond on a known straight axis pins the forced overlap or cap of its length-n run.
 
 <a href="../index.html?book=armory&puzzle=19"><img src="images/shingokiWhiteSpan.svg" width="480" alt="shingokiWhiteSpan hint example"></a>
 
@@ -1638,13 +1638,13 @@ A white Shingoki circle on a known straight axis pins the forced overlap or cap 
 
 *Beginner, cost 5*
 
-A black Shingoki circle turning along known arms pins the forced extensions or caps for arm sum n.
+A dark Shingoki diamond turning along known arms pins the forced extensions or caps for arm sum n.
 
 <a href="../index.html?book=armory&puzzle=21"><img src="images/shingokiBlackSpan.svg" width="480" alt="shingokiBlackSpan hint example"></a>
 
 *ARMORY-21 (6×6, after 8 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "The black Shingoki 5 at A1 can reach at most 2 going down, so going right must reach at least 3: draw B1–C1 and C1–D1."
+> Hint says: "The dark Shingoki 5 at A1 can reach at most 2 going down, so going right must reach at least 3: draw B1–C1 and C1–D1."
 
 ---
 
@@ -1666,7 +1666,7 @@ A gray Shingoki diamond with known arm(s) pins forced extensions or length-n cap
 
 *Medium, cost 8*
 
-A white Shingoki circle cannot fit a valid length-n run on one axis, forcing the perpendicular axis.
+A white Shingoki diamond cannot fit a valid length-n run on one axis, forcing the perpendicular axis.
 
 <a href="../index.html?book=armory&puzzle=65"><img src="images/shingokiWhiteAxisFit.svg" width="480" alt="shingokiWhiteAxisFit hint example"></a>
 
@@ -1708,7 +1708,7 @@ A gray Shingoki diamond cannot reach sum n by turning 90°, forcing it to go str
 
 *Medium, cost 10*
 
-A black Shingoki circle blocks any exit that cannot pair with a perpendicular arm to sum to n.
+A dark Shingoki diamond blocks any exit that cannot pair with a perpendicular arm to sum to n.
 
 <a href="../index.html?book=armory&puzzle=68"><img src="images/shingokiBlackExitBlock.svg" width="480" alt="shingokiBlackExitBlock hint example"></a>
 
@@ -1750,13 +1750,13 @@ Extending a Shingoki arm further would overshoot length n or leave no valid turn
 
 *Medium, cost 12*
 
-Bounded perpendicular reach on a black Shingoki circle forces extending the active arm toward sum n.
+Bounded perpendicular reach on a dark Shingoki diamond forces extending the active arm toward sum n.
 
 <a href="../index.html?book=armory&puzzle=71"><img src="images/shingokiBlackReach.svg" width="480" alt="shingokiBlackReach hint example"></a>
 
 *ARMORY-71 (8×8, after 4 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "At black Shingoki 8 (H1), its perpendicular arm can reach at most 5, so going down must reach at least 3: draw H2–H3 and H3–H4; cross out G2–H2 and G3–H3."
+> Hint says: "At dark Shingoki 8 (H1), its perpendicular arm can reach at most 5, so going down must reach at least 3: draw H2–H3 and H3–H4; cross out G2–H2 and G3–H3."
 
 ---
 
@@ -1778,13 +1778,13 @@ Bounded reach on a gray Shingoki diamond forces a required exit or active arm ex
 
 *Medium, cost 14*
 
-Every remaining valid length-n layout for a Shingoki circle agrees on a forced edge.
+Every remaining valid length-n layout for a Shingoki diamond shares a forced edge.
 
 <a href="../index.html?book=armory&puzzle=72"><img src="images/shingokiPlacements.svg" width="480" alt="shingokiPlacements hint example"></a>
 
 *ARMORY-72 (8×8, after 32 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "All 2 remaining valid layouts for the white Shingoki 4 at H5 agree on this move: draw H6–H7; cross out G6–H6."
+> Hint says: "Only 2 splits remain for the white Shingoki 4 at H5 (straight up 1 + down 3 or straight up 2 + down 2), and both force: draw H6–H7; cross out G6–H6."
 
 ---
 
@@ -1824,7 +1824,7 @@ Every hexagon sits on an intersection that the single closed loop must visit (go
 
 *Beginner, cost 3*
 
-A numbered white Balance Loop circle n needs two arms of exact length n/2, blocking shorter exits and extending drawn arms.
+A numbered white Balance Loop hexagon n needs two arms of exact length n/2, blocking shorter exits and extending drawn arms.
 
 <a href="../index.html?book=armory&puzzle=23"><img src="images/balanceWhiteHalf.svg" width="480" alt="balanceWhiteHalf hint example"></a>
 
@@ -1838,7 +1838,7 @@ A numbered white Balance Loop circle n needs two arms of exact length n/2, block
 
 *Beginner, cost 5*
 
-A numbered black Balance Loop circle blocks any exit without enough straight-line room to sum to n with unequal arms.
+A numbered dark Balance Loop hexagon blocks any exit without enough straight-line room to sum to n with unequal arms.
 
 <a href="../index.html?book=armory&puzzle=24"><img src="images/balanceNoRoom.svg" width="480" alt="balanceNoRoom hint example"></a>
 
@@ -1852,7 +1852,7 @@ A numbered black Balance Loop circle blocks any exit without enough straight-lin
 
 *Beginner, cost 5*
 
-An unnumbered white Balance Loop circle forces its two arms to match in length.
+An unnumbered white Balance Loop hexagon forces its two arms to match in length.
 
 <a href="../index.html?book=armory&puzzle=25"><img src="images/balanceWhiteMatch.svg" width="480" alt="balanceWhiteMatch hint example"></a>
 
@@ -1866,7 +1866,7 @@ An unnumbered white Balance Loop circle forces its two arms to match in length.
 
 *Beginner, cost 5*
 
-A black Balance Loop circle extends or caps its drawn arms so they stay unequal (and sum to n when numbered).
+A dark Balance Loop hexagon extends or caps its drawn arms so they stay unequal (and sum to n when numbered).
 
 <a href="../index.html?book=armory&puzzle=26"><img src="images/balanceBlackSpan.svg" width="480" alt="balanceBlackSpan hint example"></a>
 
@@ -1880,7 +1880,7 @@ A black Balance Loop circle extends or caps its drawn arms so they stay unequal 
 
 *Medium, cost 9*
 
-An exit from a Balance Loop circle has no valid partner arm satisfying equal/unequal length (and sum n).
+An exit from a Balance Loop hexagon has no valid partner arm satisfying equal/unequal length (and sum n).
 
 <a href="../index.html?book=armory&puzzle=73"><img src="images/balanceNoPartner.svg" width="480" alt="balanceNoPartner hint example"></a>
 
@@ -1894,7 +1894,7 @@ An exit from a Balance Loop circle has no valid partner arm satisfying equal/une
 
 *Medium, cost 10*
 
-Neither straight axis through a Balance Loop circle can satisfy its equal/unequal arm rule, forcing a 90° turn.
+Neither straight axis through a Balance Loop hexagon can satisfy its equal/unequal arm rule, forcing a 90° turn.
 
 <a href="../index.html?book=armory&puzzle=74"><img src="images/balanceMustTurn.svg" width="480" alt="balanceMustTurn hint example"></a>
 
@@ -1922,7 +1922,7 @@ Extending a Balance Loop arm further exceeds every valid partner arm or sum n.
 
 *Medium, cost 12*
 
-Every surviving equal/unequal layout for a Balance Loop circle shares a forced exit.
+Every surviving equal/unequal layout for a Balance Loop hexagon shares a forced exit.
 
 <a href="../index.html?book=armory&puzzle=76"><img src="images/balanceSharedExit.svg" width="480" alt="balanceSharedExit hint example"></a>
 
@@ -1936,7 +1936,7 @@ Every surviving equal/unequal layout for a Balance Loop circle shares a forced e
 
 *Medium, cost 13*
 
-Partner arm bounds on a Balance Loop circle force a minimum extension along the active arm.
+Partner arm bounds on a Balance Loop hexagon force a minimum extension along the active arm.
 
 <a href="../index.html?book=armory&puzzle=74"><img src="images/balanceMinSpan.svg" width="480" alt="balanceMinSpan hint example"></a>
 
@@ -1950,7 +1950,7 @@ Partner arm bounds on a Balance Loop circle force a minimum extension along the 
 
 *Medium, cost 14*
 
-Every remaining valid arm layout for a Balance Loop circle agrees on a forced edge.
+Every remaining valid arm layout for a Balance Loop hexagon shares a forced edge.
 
 *Residual fallback — named Balance Loop rules resolve all shipped corpus positions first.*
 
@@ -1994,7 +1994,7 @@ Drawing an edge near a Balance Loop hexagon closes a degree-1 endpoint and leave
 
 *ARMORY-123 (8×8, after 24 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Drawing E3–E4 completes degree 2 at E3 (crossing out E2–E3 and D3–E3), leaving the dark Balance Loop 4 at D4 with no valid unequal-arm (sum 4) layout: cross out E3–E4."
+> Hint says: "Drawing E3–E4 gives E3 both of its segments (crossing out E2–E3 and D3–E3), leaving the dark Balance Loop 4 at D4 with no valid unequal-arm (sum 4) layout: cross out E3–E4."
 
 ---
 

@@ -2324,7 +2324,7 @@ const CORRAL_RULES = [
     tier: 'Hard',
     weight: 27,
     find: findCorralWallCap,
-    label: 'a segment completing degree 2 at a corner would cross out its perpendicular edge(s) and make a Corral number see too many squares',
+    label: 'a segment giving a corner both of its loop segments would cross out its perpendicular edge(s) and make a Corral number see too many squares',
   },
   {
     id: 'corralCorridor',
@@ -2583,9 +2583,10 @@ function explainCorralStep(P, step, helpers) {
       const consequence = info.mode === 'border'
         ? `leaving the highlighted ${info.n} open to the outside`
         : `making the highlighted ${info.n} see at least ${info.got} squares (> ${info.n})`;
+      const pron = info.verts && info.verts.length > 1 ? 'their' : 'its';
       return {
         nudge: `Look at the highlighted ${info.n} near ${vText}.`,
-        text: `Drawing ${en} would complete degree 2 at ${vText} (crossing out ${offText}), ${consequence} — ${marks}.`,
+        text: `Drawing ${en} gives ${vText} both of ${pron} segments (crossing out ${offText}), ${consequence} — ${marks}.`,
         faces,
       };
     }
@@ -2700,7 +2701,7 @@ function explainCorralStep(P, step, helpers) {
       if (info.mode === 'deadEndPinch') {
         return {
           nudge: `Look at ${en} and the highlighted ${info.n}.`,
-          text: `Drawing ${en} completes degree 2 and forces a dead-end cross that opens the highlighted ${info.n} past ${info.n} — ${marks}.`,
+          text: `Drawing ${en} finishes that corner and forces a dead-end cross that opens the highlighted ${info.n} past ${info.n} — ${marks}.`,
           faces,
         };
       }
@@ -2711,7 +2712,7 @@ function explainCorralStep(P, step, helpers) {
           : `opens the highlighted ${info.n} past ${info.n}`;
         return {
           nudge: `Look at ${en}, ${vn}, and the highlighted ${info.n}.`,
-          text: `Drawing ${en} completes degree 2 and forces the loop through ${vn}, whose corner cross ${outcome} — ${marks}.`,
+          text: `Drawing ${en} finishes that corner and forces the loop through ${vn}, whose corner cross ${outcome} — ${marks}.`,
           faces,
         };
       }

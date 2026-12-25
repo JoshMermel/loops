@@ -900,3 +900,31 @@ export function describeTwoArmPairForced(info, P = null, edgeName = null) {
   }
   return 'to force nearby segments';
 }
+
+/** Collect up to `maxCount` feasible two-arm placements for explain-time summaries (skip in fast/hot paths). */
+export function collectTwoArmLayouts(st, placements, maxCount = 3) {
+  const out = [];
+  for (let i = 0; i < placements.length; i++) {
+    const pl = placements[i];
+    if (!twoArmPlacementFeasible(st, pl)) continue;
+    out.push({ kind: pl.kind, d1: pl.d1, len1: pl.len1, d2: pl.d2, len2: pl.len2 });
+    if (out.length >= maxCount) break;
+  }
+  return out;
+}
+
+/** Format 1–3 surviving two-arm placements into concise human prose (never a tautology). */
+export function formatTwoArmLayouts(layouts, { sameArmLen = false } = {}) {
+  if (!layouts || !layouts.length) return '';
+  const fmtOne = (pl) => {
+    const a = DIR_WORD[pl.d1], b = DIR_WORD[pl.d2];
+    if (pl.kind === 'C') {
+      return sameArmLen ? `turning ${a} + ${b}` : `turning ${a} ${pl.len1} + ${b} ${pl.len2}`;
+    }
+    return `straight ${a} ${pl.len1} + ${b} ${pl.len2}`;
+  };
+  const parts = layouts.map(fmtOne);
+  if (parts.length === 1) return parts[0];
+  if (parts.length === 2) return `${parts[0]} or ${parts[1]}`;
+  return `${parts.slice(0, -1).join(', ')}, or ${parts[parts.length - 1]}`;
+}

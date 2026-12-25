@@ -871,7 +871,7 @@
     "cols": 6,
     "hints": 0,
     "edges": "000000000000000000000000000000000000000000000000000000000000000000000000",
-    "text": "The black Shingoki 3 at A1 must turn 90° (one vertical arm and one horizontal arm), which forces: draw A1–A2 and A1–B1.",
+    "text": "The dark Shingoki 3 at A1 must turn 90° (one vertical arm and one horizontal arm), which forces: draw A1–A2 and A1–B1.",
     "roles": {
       "clue": [
         0
@@ -940,7 +940,7 @@
     "cols": 6,
     "hints": 8,
     "edges": "110000000000000000000000020000000000110000000000210000000102100000102000",
-    "text": "The black Shingoki 5 at A1 can reach at most 2 going down, so going right must reach at least 3: draw B1–C1 and C1–D1.",
+    "text": "The dark Shingoki 5 at A1 can reach at most 2 going down, so going right must reach at least 3: draw B1–C1 and C1–D1.",
     "roles": {
       "clue": [
         0
@@ -2832,7 +2832,7 @@
     "cols": 8,
     "hints": 48,
     "edges": "11121012212211010122111200112001011100221122200101122102100111020102012022211201122112100020110200000100100200000000000000000000",
-    "text": "All 2 remaining valid length-3 layouts for the Geradeweg 3 at F7 agree on this move: draw D7–E7; cross out E6–E7 and E7–E8.",
+    "text": "Only 2 length-3 fits remain for Geradeweg 3 at F7 (straight right 1 + left 2 or turning left + up), and both force: draw D7–E7; cross out E6–E7 and E7–E8.",
     "roles": {
       "clue": [
         53
@@ -3083,7 +3083,7 @@
     "hints": 4,
     "edges": "11000000000010010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010000000000001000",
     "shGrays": "22000000020002",
-    "text": "At black Shingoki 8 (H1), its perpendicular arm can reach at most 5, so going down must reach at least 3: draw H2–H3 and H3–H4; cross out G2–H2 and G3–H3.",
+    "text": "At dark Shingoki 8 (H1), its perpendicular arm can reach at most 5, so going down must reach at least 3: draw H2–H3 and H3–H4; cross out G2–H2 and G3–H3.",
     "roles": {
       "clue": [
         7
@@ -3160,7 +3160,7 @@
     "cols": 8,
     "hints": 32,
     "edges": "22111221222000000210011012102000000021111221020002000100000001011110020000202101212200000000020012010100000000002010200000000000",
-    "text": "All 2 remaining valid layouts for the white Shingoki 4 at H5 agree on this move: draw H6–H7; cross out G6–H6.",
+    "text": "Only 2 splits remain for the white Shingoki 4 at H5 (straight up 1 + down 3 or straight up 2 + down 2), and both force: draw H6–H7; cross out G6–H6.",
     "roles": {
       "clue": [
         39
@@ -5041,7 +5041,7 @@
     "cols": 8,
     "hints": 25,
     "edges": "00020102020202002022121212121200101000101212210000000000000020000000000000002000000002000000200000000000000122000000000000000000",
-    "text": "Drawing C3–D3 would complete degree 2 at C3 and D3 (crossing out C3–C4 and D3–D4), making the highlighted 3 see at least 6 squares (> 3) — cross out C3–D3.",
+    "text": "Drawing C3–D3 gives C3 and D3 both of their segments (crossing out C3–C4 and D3–D4), making the highlighted 3 see at least 6 squares (> 3) — cross out C3–D3.",
     "roles": {
       "clue": [],
       "area": [],
@@ -5255,7 +5255,7 @@
     "cols": 8,
     "hints": 16,
     "edges": "00000000000010010100000000002001000000000000000000010000000000002012200000000000020100000000020022210201000001002010102000000000",
-    "text": "Drawing B3–B4 completes degree 2 at B4 (crossing out B4–C4 and A4–B4), leaving the Geradeweg 2 at A3 with no valid length-2 layout: cross out B3–B4.",
+    "text": "Drawing B3–B4 gives B4 both of its segments (crossing out B4–C4 and A4–B4), leaving the Geradeweg 2 at A3 with no valid length-2 layout: cross out B3–B4.",
     "roles": {
       "clue": [
         16
@@ -5478,7 +5478,7 @@
     "cols": 8,
     "hints": 24,
     "edges": "11101010122111011012210000102001002021001012100200202100000001000002020000000001101200000000000100000000000100010000000020101000",
-    "text": "Drawing E3–E4 completes degree 2 at E3 (crossing out E2–E3 and D3–E3), leaving the dark Balance Loop 4 at D4 with no valid unequal-arm (sum 4) layout: cross out E3–E4.",
+    "text": "Drawing E3–E4 gives E3 both of its segments (crossing out E2–E3 and D3–E3), leaving the dark Balance Loop 4 at D4 with no valid unequal-arm (sum 4) layout: cross out E3–E4.",
     "roles": {
       "clue": [
         27
@@ -6764,7 +6764,7 @@
     "hints": 35,
     "edges": "11120001001112010100000100010201000000000001020100000000000111020000000010021001010200000000000121110102010201011020101020201000",
     "shGrays": "22020122",
-    "text": "Imagine no segment at C3–C4 and follow the forced deductions (starting with: gray Shingoki 2 at C3 and neighboring gray Shingoki 5 at A1 force an edge (draws C3–D3); then black Shingoki 5 at D1 cannot fit going right, so it draws C1–D1 and blocks D1–E1; then black Shingoki 5 turning right and down at A1 blocks A3–A4; reaching a contradiction after 3 steps). So draw C3–C4.",
+    "text": "Imagine no segment at C3–C4 and follow the forced moves (starting with: gray Shingoki 2 at C3 and neighboring gray Shingoki 5 at A1 force an edge (draws C3–D3); contradiction after 3 steps). So draw C3–C4.",
     "roles": {
       "clue": [],
       "area": [],
@@ -6881,7 +6881,7 @@
     "hints": 16,
     "edges": "00000110000000000200000000000000110000000000000021000100000000001201000000000000112200000000000001200100000000001010200000000000",
     "shGrays": "20000200",
-    "text": "Imagine a segment at C6–C7: then gray Shingoki 3 at C5 cannot fit length 3 straight, so it must be dark; then black Shingoki 3 at C5 must turn, so it draws C5–D5 and blocks C5–C6; then C6 must use C6–D6; and finally the gray Shingoki 5 at D6 has no valid length-5 layout. So cross out C6–C7.",
+    "text": "Imagine a segment at C6–C7: then gray Shingoki 3 at C5 cannot fit length 3 straight, so it must be dark; then dark Shingoki 3 at C5 must turn, so it draws C5–D5 and blocks C5–C6 (+1 more forced step); and finally the gray Shingoki 5 at D6 has no valid length-5 layout. So cross out C6–C7.",
     "roles": {
       "clue": [],
       "area": [],

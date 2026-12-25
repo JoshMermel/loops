@@ -1806,17 +1806,26 @@ export function explainStep(P, step, st = null) {
         if (faces) faces = { ...faces, problem: [...(faces.problem || []), end.face] };
         else faces = { in: [], out: [], clue: [], focus: [], problem: [end.face] };
       }
-      const formatChain = (items, totalCount) => (totalCount > 5
-        ? `: then ${items.slice(0, 3).join('; then ')} (${totalCount - 4} more forced steps); then ${items[3]}; and finally ${end.text}.`
-        : items.length
-          ? `: then ${items.join('; then ')}; and finally ${end.text}.`
-          : `: ${end.text}.`);
-      const shownPlain = clauses.length > 5 ? [...clauses.slice(0, 3), clauses[clauses.length - 1]] : clauses;
+      const formatChain = (items, totalCount) => {
+        if (!items.length) return `: ${end.text}.`;
+        const omitted = totalCount - items.length;
+        const body = `: then ${items.join('; then ')}`;
+        return omitted > 0
+          ? `${body} (+${omitted} more forced ${omitted === 1 ? 'step' : 'steps'}); and finally ${end.text}.`
+          : `${body}; and finally ${end.text}.`;
+      };
+      // Keep imagine hints scannable: show up to 3 leading steps (fewer if prose grows long) and leave the rest to the board overlay.
+      const baseOverhead = hypPrefix.length + 8 + hypStr.length + end.text.length + verdict.length + 30;
+      let showCount = Math.min(clauses.length, 3);
+      while (showCount > 1) {
+        const len = baseOverhead + clauses.slice(0, showCount).join('; then ').length;
+        if (len <= 280) break;
+        showCount--;
+      }
+      const shownPlain = clauses.slice(0, showCount);
       text = `${hypPrefix}Imagine ${hypStr}${formatChain(shownPlain, clauses.length)} So ${verdict}.`;
       if (clauseEntries.length >= 2) {
-        const shownEntries = clauseEntries.length > 5
-          ? [...clauseEntries.slice(0, 3), clauseEntries[clauseEntries.length - 1]]
-          : clauseEntries;
+        const shownEntries = clauseEntries.slice(0, showCount);
         const stepAnns = [];
         const shownTagged = shownEntries.map((ce) => {
           if (ce.anchor && stepAnns.length < BADGE_CHARS.length) {
@@ -1855,11 +1864,14 @@ export function explainStep(P, step, st = null) {
         hypStr = info.hyp === E_ON ? `a segment at ${edgeName(P, info.edge)}` : `no segment at ${edgeName(P, info.edge)}`;
         verdict = info.hyp === E_ON ? `cross out ${edgeName(P, info.edge)}` : `draw ${edgeName(P, info.edge)}`;
       }
-      const traceClauses = (info.trace || []).slice(0, 4).map((t) => describeChainStep(P, t));
+      const allTrace = (info.trace || []).slice(0, 2).map((t) => describeChainStep(P, t));
+      const traceClauses = allTrace.length === 2 && allTrace[0].length + allTrace[1].length > 150
+        ? allTrace.slice(0, 1)
+        : allTrace;
       const detail = traceClauses.length
-        ? ` (starting with: ${traceClauses.join('; then ')}; reaching a contradiction after ${plural(info.steps, 'step')})`
+        ? ` (starting with: ${traceClauses.join('; then ')}; contradiction after ${plural(info.steps, 'step')})`
         : ` (contradiction after ${plural(info.steps, 'step')})`;
-      text = `Imagine ${hypStr} and follow the forced deductions${detail}. So ${verdict}.`;
+      text = `Imagine ${hypStr} and follow the forced moves${detail}. So ${verdict}.`;
       break;
     }
     default: {

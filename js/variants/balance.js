@@ -15,6 +15,7 @@ import {
   collectPlacementWatchEdges, buildEdgeWakeCSR, propagateTwoArmClue, intersectTwoArmClue,
   classifyTwoArmMoves, preferRayCaps, isArmCapped, summarizeTwoArmBounds, formatChainEdgeSets,
   findTwoArmPair, describeTwoArmPairForced, findTwoArmEndConflict,
+  collectTwoArmLayouts, formatTwoArmLayouts,
 } from './_segment_rays.js';
 
 const DIR_PAIRS = [[0, 2], [1, 3], [0, 1], [1, 2], [2, 3], [3, 0]];
@@ -776,7 +777,8 @@ function findBalanceByKind(P, st, kind, opts) {
         out.push({ sets: emit, info: { blIdx: k, cell: bl.cell, t: bl.t, n: bl.n, dirs: mv.rayOnDirs, armMin, otherMax, count } });
       }
     } else {
-      out.push({ sets: emit, info: { blIdx: k, cell: bl.cell, t: bl.t, n: bl.n, count } });
+      const layouts = !fast && count <= 3 ? collectTwoArmLayouts(st, bl.placements, 3) : null;
+      out.push({ sets: emit, info: { blIdx: k, cell: bl.cell, t: bl.t, n: bl.n, count, layouts } });
     }
   }
   return out;
@@ -1070,42 +1072,42 @@ const BALANCE_RULES = [
     tier: 'Beginner',
     weight: 3,
     find: findBalanceWhiteHalf,
-    label: 'a numbered white Balance Loop circle n needs two arms of exact length n/2, blocking shorter exits and extending drawn arms',
+    label: 'a numbered white Balance Loop hexagon n needs two arms of exact length n/2, blocking shorter exits and extending drawn arms',
   },
   {
     id: 'balanceNoRoom',
     tier: 'Beginner',
     weight: 5,
     find: findBalanceNoRoom,
-    label: 'a numbered black Balance Loop circle blocks any exit without enough straight-line room to sum to n with unequal arms',
+    label: 'a numbered dark Balance Loop hexagon blocks any exit without enough straight-line room to sum to n with unequal arms',
   },
   {
     id: 'balanceWhiteMatch',
     tier: 'Beginner',
     weight: 5,
     find: findBalanceWhiteMatch,
-    label: 'an unnumbered white Balance Loop circle forces its two arms to match in length',
+    label: 'an unnumbered white Balance Loop hexagon forces its two arms to match in length',
   },
   {
     id: 'balanceBlackSpan',
     tier: 'Beginner',
     weight: 5,
     find: findBalanceBlackSpan,
-    label: 'a black Balance Loop circle extends or caps its drawn arms so they stay unequal (and sum to n when numbered)',
+    label: 'a dark Balance Loop hexagon extends or caps its drawn arms so they stay unequal (and sum to n when numbered)',
   },
   {
     id: 'balanceNoPartner',
     tier: 'Medium',
     weight: 9,
     find: findBalanceNoPartner,
-    label: 'an exit from a Balance Loop circle has no valid partner arm satisfying equal/unequal length (and sum n)',
+    label: 'an exit from a Balance Loop hexagon has no valid partner arm satisfying equal/unequal length (and sum n)',
   },
   {
     id: 'balanceMustTurn',
     tier: 'Medium',
     weight: 10,
     find: findBalanceMustTurn,
-    label: 'neither straight axis through a Balance Loop circle can satisfy its equal/unequal arm rule, forcing a 90° turn',
+    label: 'neither straight axis through a Balance Loop hexagon can satisfy its equal/unequal arm rule, forcing a 90° turn',
   },
   {
     id: 'balanceArmCap',
@@ -1119,21 +1121,21 @@ const BALANCE_RULES = [
     tier: 'Medium',
     weight: 12,
     find: findBalanceSharedExit,
-    label: 'every surviving equal/unequal layout for a Balance Loop circle shares a forced exit',
+    label: 'every surviving equal/unequal layout for a Balance Loop hexagon shares a forced exit',
   },
   {
     id: 'balanceMinSpan',
     tier: 'Medium',
     weight: 13,
     find: findBalanceMinSpan,
-    label: 'partner arm bounds on a Balance Loop circle force a minimum extension along the active arm',
+    label: 'partner arm bounds on a Balance Loop hexagon force a minimum extension along the active arm',
   },
   {
     id: 'balancePlacements',
     tier: 'Medium',
     weight: 14,
     find: findBalancePlacements,
-    label: 'every remaining valid arm layout for a Balance Loop circle agrees on a forced edge',
+    label: 'every remaining valid arm layout for a Balance Loop hexagon shares a forced edge',
     noDoc: 'Residual fallback — named Balance Loop rules resolve all shipped corpus positions first.',
   },
   {
@@ -1394,11 +1396,14 @@ function explainBalanceStep(P, { rule, info, targets }, { cellName, edgeName, de
     }
     case 'balancePlacements': {
       const lbl = balanceLabel(info.t, info.n);
-      const lead = info.count === 1
-        ? `Only one valid layout remains for the ${lbl} at ${loc}, which forces`
-        : `All ${info.count} remaining valid layouts for the ${lbl} at ${loc} agree on this move`;
+      const desc = formatTwoArmLayouts(info.layouts);
+      const lead = desc && info.count === 1
+        ? `Only one arm layout remains for the ${lbl} at ${loc} (${desc})`
+        : desc
+          ? `Only ${info.count} arm layouts remain for the ${lbl} at ${loc} (${desc}), and ${info.count === 2 ? 'both' : 'all'} force`
+          : `Every surviving arm layout for the ${lbl} at ${loc} requires`;
       return {
-        nudge: `Look at the ${lbl} at ${loc} — compare all remaining valid arm layouts.`,
+        nudge: `Look at the ${lbl} at ${loc} — compare the remaining valid arm layouts.`,
         text: `${lead}: ${describeMarks(P, targets)}.`,
       };
     }
@@ -1460,9 +1465,10 @@ function explainBalanceStep(P, { rule, info, targets }, { cellName, edgeName, de
       const offList = info.closedOff && info.closedOff.length && info.closedOff.length <= 3 && joinList
         ? `crossing out ${joinList(info.closedOff.map((x) => edgeName(P, x)))}`
         : 'blocking its other exits';
+      const pron = cvs.length > 1 ? 'their' : 'its';
       return {
         nudge: `Check what drawing ${edgeName(P, info.edge)} does to ${vList} and the ${lbl} at ${loc}.`,
-        text: `Drawing ${edgeName(P, info.edge)} completes degree 2 at ${vList} (${offList}), leaving the ${lbl} at ${loc} with no valid ${rp} layout: ${describeMarks(P, targets)}.`,
+        text: `Drawing ${edgeName(P, info.edge)} gives ${vList} both of ${pron} segments (${offList}), leaving the ${lbl} at ${loc} with no valid ${rp} layout: ${describeMarks(P, targets)}.`,
       };
     }
     case 'balancePair': {
