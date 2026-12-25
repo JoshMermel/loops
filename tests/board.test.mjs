@@ -1085,4 +1085,10 @@ test('Corral badges stay visually distinct from plain Slitherlink numbers in lig
   assert.ok(darkOutBadge, 'expected dark-mode .corral-badge-O rule in style.css');
   assert.doesNotMatch(darkOutBadge[1], /stroke\s*:\s*none/i, 'dark-mode .corral-badge-O must have a visible outline');
   assert.match(darkOutBadge[1], /stroke\s*:\s*#[0-9a-f]{3,6}/i);
+
+  // Modal overlay must not transition `visibility` on open (otherwise synchronous focus() in Chromium fails)
+  const overlayRule = /\.modal-overlay\s*\{([^}]*)\}/.exec(css);
+  assert.ok(overlayRule, 'expected .modal-overlay rule in style.css');
+  assert.doesNotMatch(overlayRule[1], /visibility/, '.modal-overlay should only delay visibility on .modal-hidden');
+  assert.ok(LABEL >= 20, `LABEL (${LABEL}) must leave room for 2-digit row labels`);
 });

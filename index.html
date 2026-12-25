@@ -83,6 +83,7 @@
     </div>
 
     <div class="board-wrap">
+      <noscript><p class="boot-fallback">Loops needs JavaScript enabled to play.</p></noscript>
       <div id="board" role="region" aria-label="Puzzle board"></div>
     </div>
     <div id="hint-box" class="toast hint below" role="status" hidden></div>
@@ -1017,5 +1018,31 @@
   </div>
 
   <script type="module" src="js/main.js"></script>
+  <script>
+    (function () {
+      var shown = false;
+      function showBootError() {
+        if (shown || window.__loopsReady) return;
+        shown = true;
+        var board = document.getElementById('board');
+        if (!board || board.childElementCount) return;
+        var box = document.createElement('div');
+        box.className = 'boot-fallback';
+        box.setAttribute('role', 'alert');
+        var msg = document.createElement('p');
+        msg.textContent = 'Loops didn\u2019t finish loading. Check your connection and try reloading.';
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = 'Reload';
+        btn.addEventListener('click', function () { location.reload(); });
+        box.append(msg, btn);
+        board.append(box);
+      }
+      window.addEventListener('error', function (e) {
+        if (e && e.target && e.target.tagName === 'SCRIPT') showBootError();
+      }, true);
+      setTimeout(showBootError, 6000);
+    })();
+  </script>
 </body>
 </html>

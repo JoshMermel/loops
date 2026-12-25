@@ -3,7 +3,7 @@ import { isPlainVoidCell, hasPlainVoids as hasPlainVoidsOf } from './constants.j
 
 export const CELL_SIZE = 44;
 export const PAD = 24;   // breathing room around outer intersections for circles, rings, and highlights
-export const LABEL = 16;
+export const LABEL = 20; // leaves room on the left for 2-digit row labels (10..25) without SVG viewBox clipping
 
 const S = CELL_SIZE;
 const EDGE_TOL = 0.26;       // perpendicular hit tolerance around a grid track for mouse taps/hover (fraction of S)

@@ -193,6 +193,12 @@ button.ghost { background: transparent; }
 
 /* ---- Board SVG (scoped to #board / .help-fig so screen styles never leak into #print-root) ---- */
 .board-wrap { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.boot-fallback {
+  margin: 24px auto; max-width: 360px; padding: 16px 18px; text-align: center;
+  background: var(--bg-light); border: 1px solid var(--border-light); border-radius: 10px;
+  color: var(--text-primary);
+}
+.boot-fallback p { margin: 0 0 10px; }
 #board { margin: 0 auto; touch-action: pinch-zoom; user-select: none; -webkit-user-select: none; }
 #board svg { width: 100%; height: auto; display: block; }
 #board .board-bg { fill: var(--cell-bg); stroke: var(--border-light); stroke-width: 1.5; }
@@ -691,9 +697,12 @@ svg [hidden] { display: none; }
 .modal-overlay {
   position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5);
   display: flex; justify-content: center; align-items: center; z-index: 2000;
-  transition: opacity 0.2s, visibility 0.2s;
+  transition: opacity 0.2s;
 }
-.modal-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+.modal-hidden {
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity 0.2s, visibility 0s linear 0.2s;
+}
 .modal-box {
   background: var(--bg-white); border-radius: 8px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
   max-width: 480px; width: 90%; max-height: 80vh; overflow-y: auto;

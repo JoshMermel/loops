@@ -755,13 +755,24 @@ async function fetchBook(entry) {
   return raw;
 }
 
+function usesSquareDims(P) {
+  return Boolean(
+    (P.hasSlither || P.hasCorral)
+    && !P.clueCells.length && !P.fullBoard && !P.hasVoids
+    && !P.hasMidloop && !P.hasCastle && !P.hasGeradeweg && !P.hasShingoki && !P.hasBalance
+    && !P.hasMyopia && !P.hasInout && !P.hasBlockSlither && !P.hasMejilink && !P.hasRegions,
+  );
+}
+
 function showInfo() {
   const P = state.P;
   const full = P.fullBoard ? ' · Simple Loop' : '';
   const tier = P.tier ? ` · ${P.tier}` : '';
   const extra = beyondHints(P) ? ' (beyond hints)' : '';
+  const w = usesSquareDims(P) ? P.cols - 1 : P.cols;
+  const h = usesSquareDims(P) ? P.rows - 1 : P.rows;
   const info = $('puz-info');
-  info.textContent = `${P.name} · ${P.cols}×${P.rows}${full}${tier}${extra}`;
+  info.textContent = `${P.name} · ${w}×${h}${full}${tier}${extra}`;
   info.title = P.tier && TIER_INFO[P.tier] ? `${P.tier}: ${TIER_INFO[P.tier].blurb}` : '';
 }
 
@@ -1576,6 +1587,7 @@ if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
   };
 }
 
+window.__loopsReady = true;
 init().then(() => {
   if (shouldAutoLoadFirebase(store)) {
     ensureCloudSdk();
