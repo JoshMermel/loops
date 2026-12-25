@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compile, solve, encodeSolution, decodeSolution, puzzleHash, WHITE } from '../js/logic.js';
+import { compile, solve, encodeSolution, decodeSolution, puzzleHash, WHITE, BLACK } from '../js/logic.js';
 import { createStore, persistProgress } from '../js/storage.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
 import {
   isGivenEdge, emptyMarks, cloneMarks, sameMarks, isPristine, edgeBetween,
   xSolvedEdges, paintSolvedFaces, analyseBoard, saveKey, parseSavedFor, serializeMarks, deserializeMarks, marksFromSolution,
   createProgressTracker, createSessionHistory, parseBookPos, resolveBookPosition,
+  encodeSharedPuzzle, decodeSharedPuzzle, MAX_SHARED_PARAM_LEN, applyHintTargets,
 } from '../js/session.js';
 import { bookPathOf, bookPathsOf, countTextForBook, resolvePickerView, classifyBrowseSections } from '../js/bookpicker.js';
 import { createOfflineUI } from '../js/offline_ui.js';
@@ -297,6 +298,76 @@ test('js/session.js tracks marks, canonical rotated saves, solved counts, and LR
     resolveBookPosition([pC, pA], 5),
     { idx: 1, foundByHash: false, hashMissing: false },
   );
+
+  // Shared custom puzzle URL codec: UTF-8 name, commas, variants, solution/tier/score round-trip & invalid rejection
+  const customP = compile({
+    name: 'Josh’s "Mix", 4×4',
+    rows: 4,
+    cols: 4,
+    clues: [{ r: 0, c: 0, t: 'B' }, { r: 2, c: 2, t: 'G' }],
+    slither: [{ r: 1, c: 1, n: 2 }],
+    tier: 'Hard',
+    score: 123,
+    rules: 'slither2;blackCorner',
+  });
+  const customSol = solve(customP, { limit: 2 }).solutions[0];
+  customP.solution = encodeSolution(customP, customSol);
+  const token = encodeSharedPuzzle(customP);
+  assert.ok(token && /^[A-Za-z0-9_-]+$/.test(token));
+  const decoded = decodeSharedPuzzle(token);
+  assert.ok(decoded);
+  assert.equal(decoded.name, customP.name);
+  assert.equal(puzzleHash(decoded), puzzleHash(customP));
+  assert.equal(decoded.solution, customP.solution);
+  assert.equal(decoded.tier, 'Hard');
+  assert.equal(decoded.score, 123);
+  assert.equal(decodeSharedPuzzle(''), null);
+  assert.equal(decodeSharedPuzzle('not valid!'), null);
+  assert.equal(decodeSharedPuzzle('a'.repeat(MAX_SHARED_PARAM_LEN + 1)), null);
+  // Multi-line CSV injection and oversized boards must be rejected
+  const multiRow = btoa('a,4,4,0:0:B,,,,\nb,4,4,0:0:B,,,,').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  assert.equal(decodeSharedPuzzle(multiRow), null);
+  const hugeRow = btoa('huge,61,61,0:0:B,,,,').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  assert.equal(decodeSharedPuzzle(hugeRow), null);
+
+  // applyHintTargets: applies edges, merged Block Slitherlink faces, Masyu & Shingoki grays as manual marks, skipping givens
+  const pApply = compile({
+    name: 'apply_targets',
+    rows: 3,
+    cols: 3,
+    clues: [{ r: 0, c: 0, t: 'G' }],
+    shingoki: [{ r: 2, c: 2, n: 2, t: 'G' }],
+    blocks: [{ n: 4, cells: [[0, 0], [0, 1]] }],
+    givens: [{ r: 0, c: 0, dir: 'H', v: 1 }],
+  });
+  const mApply = emptyMarks(pApply);
+  const givenE = pApply.givens[0].edge;
+  const onE = edgeBetween(pApply, 1, 2);
+  const offE = edgeBetween(pApply, 0, 3);
+  mApply.edges[offE] = 2;
+  mApply.autoE[offE] = 1; // auto-X should flip to manual when targeted by a hint
+  const resApply = applyHintTargets(pApply, mApply, {
+    segOn: [onE],
+    segOff: [givenE, offE],
+    faceIn: [0],
+    faceOut: [2],
+    grayWhite: [0],
+    grayBlack: [8],
+  });
+  assert.equal(resApply.changed, true);
+  assert.equal(resApply.lastCell, pApply.edgeA[onE]);
+  assert.equal(mApply.edges[givenE], 1, 'given edge must not be overwritten');
+  assert.equal(mApply.edges[onE], 1);
+  assert.equal(mApply.autoE[onE], 0);
+  assert.equal(mApply.edges[offE], 2);
+  assert.equal(mApply.autoE[offE], 0);
+  assert.equal(mApply.faces[0], 1);
+  assert.equal(mApply.faces[1], 1, 'merged block sibling must be shaded together');
+  assert.equal(mApply.faces[2], 2);
+  assert.equal(mApply.grays[0], WHITE);
+  assert.equal(mApply.shGrays[0], BLACK);
+  // Repeating the identical target application reports changed: false
+  assert.equal(applyHintTargets(pApply, mApply, { segOn: [onE], segOff: [offE], faceIn: [0], faceOut: [2], grayWhite: [0], grayBlack: [8] }).changed, false);
 });
 
 test('js/bookpicker.js resolves nested hierarchy, single-child unwrapping, and browse sections', () => {

@@ -2070,7 +2070,7 @@ function parseCsvRecord(t) {
 export function toCsvRow(p) {
   return [
     escapeCsvCell(p.name), p.rows, p.cols, puzzleCluesToString(p),
-    p.solution || '', p.rules || '', p.tier || '', p.score ?? '',
+    p.solution || '', escapeCsvCell(p.rules || ''), escapeCsvCell(p.tier || ''), p.score ?? '',
   ].join(',');
 }
 

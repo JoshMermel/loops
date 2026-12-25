@@ -1,6 +1,6 @@
 // App controller: coordinates board gestures, hints, deep links, and extracted session/bookpicker/offline/modal modules.
 import {
-  compile, parseCsv, parseCsvPartial, toCsv, isSolved, puzzleHash, WHITE, BLACK,
+  compile, parseCsv, parseCsvPartial, toCsv, isSolved, puzzleHash, WHITE,
 } from './logic.js';
 import { TIER_INFO, beyondHints } from './constants.js';
 import {
@@ -37,7 +37,7 @@ import {
 import {
   isGivenEdge, emptyMarks, cloneMarks, sameMarks, isPristine as isPristineMarks,
   edgeBetween, xSolvedEdges, paintSolvedFaces, analyseBoard, isPuzzleSolved,
-  parseBookPos, resolveBookPosition,
+  parseBookPos, resolveBookPosition, encodeSharedPuzzle, decodeSharedPuzzle, applyHintTargets,
   saveKey, createProgressTracker, createSessionHistory,
 } from './session.js';
 import { renderBookPickerDom, renderBrowseDom } from './bookpicker.js';
@@ -391,6 +391,10 @@ function endGesture(cancelled) {
     state.undo.push(before);
     state.redo = [];
     save();
+    if (!hintWarmEnabled) {
+      hintWarmEnabled = true;
+      scheduleHintWarm(state.P);
+    }
   }
   autoGrace.flushIfMissed();
   if (state.solved) progress.markSolved(state.P, state.book);
@@ -621,7 +625,7 @@ function checkSoFar() {
   toast(formatCheckResult(checkMarksAgainstSolution(state.P, state.marks)));
 }
 
-const showHint = (meta, text, extraLine, usedRoles, faceLabels = null, clueLabel = null, lineLegend = null, toggleButton = null, checker = false, annotations = null) => {
+const showHint = (meta, text, extraLine, usedRoles, faceLabels = null, clueLabel = null, lineLegend = null, toggleButton = null, checker = false, annotations = null, applyButton = null) => {
   clearTimeout(toastTimer);
   $('toast').hidden = true;
   const box = $('hint-box');
@@ -639,6 +643,7 @@ const showHint = (meta, text, extraLine, usedRoles, faceLabels = null, clueLabel
     hasChain: Boolean(lineLegend && (lineLegend === true || lineLegend.chain)),
     lineLegend: typeof lineLegend === 'object' ? lineLegend : null,
     toggleButton,
+    applyButton,
     checker,
     annotations,
   });
@@ -662,8 +667,10 @@ function cancelHint() {
 
 const workerPuzzleKey = (P) => `${puzzleHash(P)}:${P.rows}x${P.cols}`;
 
+let hintWarmEnabled = false;
+
 function scheduleHintWarm(targetP) {
-  if (!targetP || state.solved) return;
+  if (!hintWarmEnabled || !targetP || state.solved) return;
   const go = () => {
     if (state.P !== targetP || state.solved || hintRunner.busy) return;
     hintRunner.warm({
@@ -673,6 +680,24 @@ function scheduleHintWarm(targetP) {
   };
   if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 600 });
   else setTimeout(go, 150);
+}
+
+function applyHintMove(item) {
+  if (!state.P || !item || !item.targets || state.solved || board.gesture) return false;
+  flushAuto();
+  const before = snapshot();
+  const { lastCell } = applyHintTargets(state.P, state.marks, item.targets);
+  if (lastCell >= 0) state.lastCell = lastCell;
+  reconcileAuto(state.P, state.marks);
+  if (sameMarks(before, state.marks)) {
+    refresh();
+    return false;
+  }
+  state.undo.push(before);
+  state.redo = [];
+  save();
+  refresh();
+  return true;
 }
 
 function applyHintResult(h) {
@@ -700,13 +725,16 @@ function applyHintResult(h) {
     return;
   }
 
-  renderActiveHint({ P: state.P, marks: state.marks, hint: h, analyse, board, showToast: showHint });
+  renderActiveHint({
+    P: state.P, marks: state.marks, hint: h, analyse, board, showToast: showHint, onApply: applyHintMove,
+  });
 }
 
 function hint(opts = {}) {
   if (!state.P) return;
   flushAuto();
   if (state.solved) { toast('Already solved!'); return; }
+  hintWarmEnabled = true;
 
   const full = !settings.incrementalHints;
   if (state.hint) {
@@ -792,7 +820,7 @@ function openPuzzle(idx) {
   state.rotP = baseP.rows !== baseP.cols ? rotatePuzzleCW(baseP) : null;
 
   $('turn-btn').hidden = baseP.rows === baseP.cols;
-  $('share-btn').hidden = book.id.startsWith('file:');
+  $('share-btn').hidden = false;
   $('custom-actions').hidden = book.id !== CUSTOM_BOOK_ID;
   $('puz-num').value = idx + 1;
   $('puz-num').max = book.puzzles.length;
@@ -956,6 +984,27 @@ async function removeFileBook(b) {
   toast(b.id === CUSTOM_BOOK_ID ? 'Cleared Custom Builder.' : `Removed "${b.name}".`);
 }
 
+function openSharedCustomPuzzle(compiled) {
+  const targetHash = puzzleHash(compiled);
+  let entry = state.books.find((b) => b.id === CUSTOM_BOOK_ID);
+  if (entry) {
+    const existingIdx = entry.puzzles.findIndex((p) => puzzleHash(p) === targetHash);
+    if (existingIdx >= 0) return openBook(CUSTOM_BOOK_ID, existingIdx);
+  } else {
+    entry = { id: CUSTOM_BOOK_ID, name: CUSTOM_BOOK_NAME, group: CUSTOM_BOOK_GROUP, puzzles: [], count: 0 };
+    state.books.push(entry);
+  }
+  const list = entry.puzzles.slice();
+  list.push(compiled);
+  while (list.length > MAX_CUSTOM_PUZZLES) list.shift();
+  entry.puzzles = list;
+  entry.count = list.length;
+  if (!persistProgress(CUSTOM_BOOK_KEY, toCsv(list))) {
+    toast('Loaded shared custom puzzle for this session only (browser storage is full).');
+  }
+  return openBook(CUSTOM_BOOK_ID, list.length - 1);
+}
+
 async function init() {
   let manifest = { books: [], groups: [] };
   try { manifest = await (await fetch('data/manifest.json')).json(); } catch { /* ignore */ }
@@ -968,10 +1017,29 @@ async function init() {
   if (!state.books.length) { $('puz-info').textContent = 'No puzzle books found.'; return; }
 
   const params = new URLSearchParams(location.search);
-  const parsedLast = readJsonObject(store, KEY_LAST);
-  const last = typeof parsedLast.book === 'string' && Number.isInteger(parsedLast.idx) ? parsedLast : null;
+  const reqCustom = params.get('p');
   const reqBook = params.get('book');
   const reqHash = params.get('h') || '';
+  // Strip one-shot deep-link query params so bookmarks and URL autocomplete always resume `loops_last`
+  if (params.has('book') || params.has('puzzle') || params.has('h') || params.has('p')) {
+    const url = new URL(location.href);
+    url.searchParams.delete('book');
+    url.searchParams.delete('puzzle');
+    url.searchParams.delete('h');
+    url.searchParams.delete('p');
+    history.replaceState(null, '', url.pathname + url.search + url.hash);
+  }
+  if (reqCustom) {
+    const sharedP = decodeSharedPuzzle(reqCustom);
+    if (sharedP) {
+      await openSharedCustomPuzzle(sharedP);
+      offlineUI.queueBackgroundSync();
+      return;
+    }
+  }
+
+  const parsedLast = readJsonObject(store, KEY_LAST);
+  const last = typeof parsedLast.book === 'string' && Number.isInteger(parsedLast.idx) ? parsedLast : null;
   let bookId = reqBook || (last && last.book) || manifest.default || state.books[0].id;
   const known = state.books.some((b) => b.id === bookId);
   if (!known) bookId = manifest.default || state.books[0].id;
@@ -979,16 +1047,9 @@ async function init() {
   const pos = !known ? savedBookPos(bookId)
     : hasUrlPos ? { idx: params.has('puzzle') ? Math.max(0, (+params.get('puzzle') || 1) - 1) : 0, h: reqHash }
     : (last && last.book === bookId ? parseBookPos(last) : savedBookPos(bookId));
-  // Strip one-shot deep-link query params so bookmarks and URL autocomplete always resume `loops_last`
-  if (params.has('book') || params.has('puzzle') || params.has('h')) {
-    const url = new URL(location.href);
-    url.searchParams.delete('book');
-    url.searchParams.delete('puzzle');
-    url.searchParams.delete('h');
-    history.replaceState(null, '', url.pathname + url.search + url.hash);
-  }
   await openBook(bookId, pos, { fromShare: Boolean(known && reqHash) });
-  if (reqBook && !known) toast(`Book "${reqBook}" wasn't found — opened the default book instead.`);
+  if (reqCustom) toast('That shared puzzle link is invalid or incomplete — opened your last book instead.');
+  else if (reqBook && !known) toast(`Book "${reqBook}" wasn't found — opened the default book instead.`);
   offlineUI.queueBackgroundSync();
 }
 
@@ -1006,15 +1067,26 @@ $('check-btn').addEventListener('click', checkSoFar);
 $('hint-btn').addEventListener('click', () => hint());
 
 async function shareCurrentPuzzle() {
-  if (!state.book || state.book.id.startsWith('file:')) return;
+  if (!state.book || !state.baseP) return;
   const url = new URL(location.href);
   url.search = '';
   url.hash = '';
-  url.searchParams.set('book', state.book.id);
-  url.searchParams.set('puzzle', String(state.idx + 1));
-  if (state.baseP) url.searchParams.set('h', puzzleHash(state.baseP));
+  let title;
+  if (state.book.id.startsWith('file:')) {
+    const token = encodeSharedPuzzle(state.baseP);
+    if (!token) {
+      toast('This puzzle is too large to share as a link.');
+      return;
+    }
+    url.searchParams.set('p', token);
+    title = `${state.baseP.name || 'Custom puzzle'} · Loops`;
+  } else {
+    url.searchParams.set('book', state.book.id);
+    url.searchParams.set('puzzle', String(state.idx + 1));
+    url.searchParams.set('h', puzzleHash(state.baseP));
+    title = `${state.book.name} #${state.idx + 1} · Loops`;
+  }
   const shareUrl = url.toString();
-  const title = `${state.book.name} #${state.idx + 1} · Loops`;
   const isTouch = navigator.maxTouchPoints > 0 || !!window.matchMedia?.('(pointer: coarse)').matches;
   if (isTouch && typeof navigator.share === 'function') {
     try {
@@ -1372,7 +1444,8 @@ function renderHelpModal() {
 const helpModal = modalManager.setupModal('help-modal', 'help-btn', renderHelpModal);
 // Don't auto-open help or changelog if deep-linking directly to a puzzle (e.g. from docs/how_to_solve.md or shared links)
 const isFirstVisit = !store.get(KEY_SEEN_HELP);
-const isDeepLink = new URLSearchParams(location.search).has('book');
+const initParams = new URLSearchParams(location.search);
+const isDeepLink = initParams.has('book') || initParams.has('p');
 if (isFirstVisit && !isDeepLink) {
   store.set(KEY_SEEN_HELP, '1');
   helpModal.open();
@@ -1576,32 +1649,7 @@ if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
     get state() { return state; },
     applyHint() {
       if (!state.hint || state.hint.kind !== 'step') return false;
-      const item = state.hint.hints[state.hint.index];
-      for (const x of item.targets.segOn) { state.marks.edges[x] = 1; state.marks.autoE[x] = 0; }
-      for (const x of item.targets.segOff) { state.marks.edges[x] = 2; state.marks.autoE[x] = 0; }
-      for (const f of item.targets.faceIn || []) setFaceGroup(state.P, state.marks, f, 1, 0);
-      for (const f of item.targets.faceOut || []) setFaceGroup(state.P, state.marks, f, 2, 0);
-      for (const cell of item.targets.grayWhite || []) {
-        const k = state.P.grayAt[cell];
-        if (k >= 0) { state.marks.grays[k] = WHITE; state.marks.autoG[k] = 0; }
-        else if (state.P.shGrayAt && state.P.shGrayAt[cell] >= 0) {
-          const sk = state.P.shGrayAt[cell];
-          state.marks.shGrays[sk] = WHITE;
-          state.marks.autoSG[sk] = 0;
-        }
-      }
-      for (const cell of item.targets.grayBlack || []) {
-        const k = state.P.grayAt[cell];
-        if (k >= 0) { state.marks.grays[k] = BLACK; state.marks.autoG[k] = 0; }
-        else if (state.P.shGrayAt && state.P.shGrayAt[cell] >= 0) {
-          const sk = state.P.shGrayAt[cell];
-          state.marks.shGrays[sk] = BLACK;
-          state.marks.autoSG[sk] = 0;
-        }
-      }
-      reconcileAuto(state.P, state.marks);
-      refresh();
-      return true;
+      return applyHintMove(state.hint.hints[state.hint.index]);
     },
     showHint: (opts) => hint(opts),
   };

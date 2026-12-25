@@ -1308,3 +1308,89 @@ test('bindDismissOnTap dismisses on intentional taps but keeps hints open during
 
   unbind();
 });
+
+test('renderActiveHint and showHintToast wire "Do it for me" apply button only on full stage and preserve it across toggles', () => {
+  const P = compile({ name: 'im_apply', rows: 4, cols: 4, clues: [{ r: 1, c: 1, t: 'W' }] });
+  const e0 = P.ed[0], e1 = P.ed[1];
+  const item = {
+    text: 'Imagine a segment at A1–B1: breaks at B2. So cross out A1–B1.',
+    nudge: 'Look at A1–B1.',
+    roles: { clue: [5], focus: [0, 1], problem: [5], area: [], path: [], exit: [] },
+    nudgeRoles: { clue: [5], focus: [0, 1], problem: [], area: [], path: [], exit: [] },
+    targets: { segOn: [], segOff: [e0], faceIn: [], faceOut: [], grayWhite: [], grayBlack: [] },
+    chain: [e0, e1],
+    faces: null,
+    hyp: { edge: e0, val: E_ON, grayCell: -1 },
+  };
+  const h = { kind: 'step', rule: 'imagineLocal', tier: 'Hard', weight: 62, index: 0, stage: 1, visible: true, hints: [item] };
+  let lastToggle = null;
+  let lastApply = null;
+  let appliedItem = null;
+  const board = { render() {} };
+  const showToast = (_meta, _txt, _more, _roles, _fl, _cl, _ll, toggleButton, _chk, _anns, applyButton) => {
+    lastToggle = toggleButton;
+    lastApply = applyButton;
+  };
+  const onApply = (it) => { appliedItem = it; };
+
+  // Stage 1 (nudge): no apply button
+  renderActiveHint({ P, marks: emptyMarks(P), hint: h, analyse: () => ({}), board, showToast, onApply });
+  assert.equal(lastApply, undefined);
+
+  // Stage 2 (full): both toggle and apply buttons present
+  h.stage = 2;
+  renderActiveHint({ P, marks: emptyMarks(P), hint: h, analyse: () => ({}), board, showToast, onApply });
+  assert.equal(lastToggle.label, 'Show contradiction');
+  assert.equal(lastApply.label, 'Do it for me');
+
+  // Toggling to Contradiction view preserves the apply button
+  lastToggle.onClick();
+  assert.equal(lastToggle.label, 'Show move');
+  assert.equal(lastApply.label, 'Do it for me');
+  lastApply.onClick();
+  assert.equal(appliedItem, item);
+
+  // showHintToast renders both buttons inside .hint-actions with .hint-toggle class
+  const makeNode = (tag) => {
+    const listeners = new Map();
+    return {
+      tag, className: '', textContent: '', type: '', children: [], attrs: {},
+      setAttribute(k, v) { this.attrs[k] = v; },
+      append(...kids) { this.children.push(...kids); },
+      addEventListener(type, fn) { listeners.set(type, fn); },
+      click(ev = { stopPropagation() {} }) { listeners.get('click')?.(ev); },
+    };
+  };
+  const prevDoc = globalThis.document;
+  globalThis.document = {
+    createElement: (tag) => makeNode(tag),
+    createTextNode: (t) => ({ text: t }),
+  };
+  try {
+    const toastEl = makeNode('div');
+    let toggled = 0, applied = 0, stopped = 0;
+    showHintToast({
+      el: toastEl,
+      clearTimer: () => {},
+      meta: 'Hard · imagineLocal (cost 62)',
+      text: item.text,
+      extraLine: 'Move: cross out A1–B1.',
+      usedRoles: [],
+      P,
+      toggleButton: { label: 'Show contradiction', onClick: () => { toggled++; } },
+      applyButton: { label: 'Do it for me', onClick: () => { applied++; } },
+    });
+    const row = toastEl.children.find((c) => c.className === 'hint-more-row');
+    const actions = row.children.find((c) => c.className === 'hint-actions');
+    assert.equal(actions.children.length, 2);
+    assert.equal(actions.children[0].className, 'hint-toggle');
+    assert.equal(actions.children[1].className, 'hint-toggle hint-toggle--apply');
+    actions.children[0].click({ stopPropagation: () => { stopped++; } });
+    actions.children[1].click({ stopPropagation: () => { stopped++; } });
+    assert.equal(toggled, 1);
+    assert.equal(applied, 1);
+    assert.equal(stopped, 2);
+  } finally {
+    globalThis.document = prevDoc;
+  }
+});

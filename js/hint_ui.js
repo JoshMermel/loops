@@ -46,7 +46,7 @@ const ROLE_COLORS = {
 };
 
 export function showHintToast({
-  el, clearTimer, meta, text, extraLine, usedRoles, P, faceLabels = null, clueLabel = null, hasChain = false, lineLegend = null, toggleButton = null, checker = false, annotations = null,
+  el, clearTimer, meta, text, extraLine, usedRoles, P, faceLabels = null, clueLabel = null, hasChain = false, lineLegend = null, toggleButton = null, applyButton = null, checker = false, annotations = null,
 }) {
   clearTimer();
   el.className = 'toast hint below';
@@ -61,7 +61,7 @@ export function showHintToast({
   renderAnnotatedText(body, text, annotations);
   el.append(body);
 
-  if (extraLine || toggleButton) {
+  if (extraLine || toggleButton || applyButton) {
     const row = document.createElement('div');
     row.className = 'hint-more-row';
     if (extraLine) {
@@ -70,16 +70,32 @@ export function showHintToast({
       more.textContent = extraLine;
       row.append(more);
     }
-    if (toggleButton) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'hint-toggle';
-      btn.textContent = toggleButton.label;
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        toggleButton.onClick();
-      });
-      row.append(btn);
+    if (toggleButton || applyButton) {
+      const actions = document.createElement('span');
+      actions.className = 'hint-actions';
+      if (toggleButton) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'hint-toggle';
+        btn.textContent = toggleButton.label;
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          toggleButton.onClick();
+        });
+        actions.append(btn);
+      }
+      if (applyButton) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'hint-toggle hint-toggle--apply';
+        btn.textContent = applyButton.label;
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          applyButton.onClick();
+        });
+        actions.append(btn);
+      }
+      row.append(actions);
     }
     el.append(row);
   }
@@ -130,7 +146,7 @@ export function showHintToast({
   el.hidden = false;
 }
 
-export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast }) {
+export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast, onApply = null }) {
   const item = h.hints[h.index];
   const full = h.stage >= 2;
   const hasCounterfactual = Boolean(full && item.hyp && (
@@ -243,11 +259,22 @@ export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast 
         label: showHyp ? 'Show move' : 'Show contradiction',
         onClick: () => {
           h.showContradiction = !h.showContradiction;
-          renderActiveHint({ P, marks, hint: h, analyse, board, showToast });
+          renderActiveHint({ P, marks, hint: h, analyse, board, showToast, onApply });
         },
       }
     : null;
-  showToast(meta, activeText, more, usedRoles, faceLabels, clueLabel, lineLegend, toggleButton, isChecker, activeAnnotations);
+  const hasTargets = Boolean(item.targets && (
+    (item.targets.segOn && item.targets.segOn.length)
+    || (item.targets.segOff && item.targets.segOff.length)
+    || (item.targets.faceIn && item.targets.faceIn.length)
+    || (item.targets.faceOut && item.targets.faceOut.length)
+    || (item.targets.grayWhite && item.targets.grayWhite.length)
+    || (item.targets.grayBlack && item.targets.grayBlack.length)
+  ));
+  const applyButton = onApply && hasTargets
+    ? { label: 'Do it for me', onClick: () => onApply(item) }
+    : null;
+  showToast(meta, activeText, more, usedRoles, faceLabels, clueLabel, lineLegend, toggleButton, isChecker, activeAnnotations, applyButton);
 }
 
 /**

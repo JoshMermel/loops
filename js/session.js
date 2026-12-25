@@ -1,7 +1,11 @@
 // Pure puzzle session, marks serialization, save/solved tracking, LRU undo history, and live board analysis (no DOM).
-import { puzzleHash, bookContentVersion, isSolved, decodeSolution } from './logic.js';
+import {
+  compile, puzzleHash, bookContentVersion, isSolved, decodeSolution,
+  toCsvRow, parseCsvPartial, WHITE, BLACK,
+} from './logic.js';
 import {
   numFacesOf, reconcileAutoGray, applyAutoX, applyAutoShade, impliedAutoMarks, shadeConflicts, facesFromSolvedLoop,
+  setFaceGroup,
 } from './marks.js';
 import { clueStates, earlyLoopEdges, trappedFullCells } from './clues.js';
 import { VARIANTS } from './variants/index.js';
@@ -259,6 +263,105 @@ export function resolveBookPosition(puzzles, pos = 0) {
     return { idx: clamped, foundByHash: false, hashMissing: true };
   }
   return { idx: clamped, foundByHash: false, hashMissing: false };
+}
+
+export const MAX_SHARED_PARAM_LEN = 12000;
+
+/**
+ * Encode a single puzzle (compiled or raw record) into a compact URL-safe base64url token
+ * for `?p=<token>` custom puzzle sharing. Returns `null` if invalid or over the length cap.
+ */
+export function encodeSharedPuzzle(P) {
+  if (!P || !P.rows || !P.cols) return null;
+  const row = toCsvRow(P);
+  const bytes = new TextEncoder().encode(row);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  const encoded = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return encoded.length <= MAX_SHARED_PARAM_LEN ? encoded : null;
+}
+
+/**
+ * Decode a `?p=<token>` URL parameter back into a compiled puzzle.
+ * Returns `null` on invalid base64url, malformed UTF-8, multi-row payloads, or compile errors.
+ */
+export function decodeSharedPuzzle(param) {
+  if (typeof param !== 'string' || !param.length || param.length > MAX_SHARED_PARAM_LEN) return null;
+  if (!/^[A-Za-z0-9_-]+$/.test(param)) return null;
+  try {
+    const pad = (4 - (param.length % 4)) % 4;
+    const b64 = param.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat(pad);
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const row = new TextDecoder('utf-8', { fatal: true }).decode(bytes).trim();
+    if (!row || row.includes('\n') || row.includes('\r')) return null;
+    const { puzzles, errors } = parseCsvPartial(row);
+    if (errors.length || puzzles.length !== 1) return null;
+    return compile(puzzles[0]);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Apply a hint step's target marks (`segOn`, `segOff`, `faceIn`, `faceOut`, `grayWhite`, `grayBlack`)
+ * to `marks` in place as manual marks. Caller handles undo snapshot, auto-reconcile, save, and refresh.
+ */
+export function applyHintTargets(P, marks, targets) {
+  if (!P || !marks || !targets) return { changed: false, lastCell: -1 };
+  let changed = false;
+  let lastCell = -1;
+  for (const x of targets.segOn || []) {
+    if (x < 0 || x >= P.numEdges || isGivenEdge(P, x) || P.edgeA[x] < 0) continue;
+    if (marks.edges[x] !== 1 || marks.autoE[x] !== 0) changed = true;
+    marks.edges[x] = 1;
+    marks.autoE[x] = 0;
+    lastCell = P.edgeA[x];
+  }
+  for (const x of targets.segOff || []) {
+    if (x < 0 || x >= P.numEdges || isGivenEdge(P, x) || P.edgeA[x] < 0) continue;
+    if (marks.edges[x] !== 2 || marks.autoE[x] !== 0) changed = true;
+    marks.edges[x] = 2;
+    marks.autoE[x] = 0;
+  }
+  for (const f of targets.faceIn || []) {
+    if (f < 0 || f >= marks.faces.length) continue;
+    if (marks.faces[f] !== 1 || marks.autoF[f] !== 0) changed = true;
+    setFaceGroup(P, marks, f, 1, 0);
+  }
+  for (const f of targets.faceOut || []) {
+    if (f < 0 || f >= marks.faces.length) continue;
+    if (marks.faces[f] !== 2 || marks.autoF[f] !== 0) changed = true;
+    setFaceGroup(P, marks, f, 2, 0);
+  }
+  for (const cell of targets.grayWhite || []) {
+    const k = P.grayAt ? P.grayAt[cell] : -1;
+    if (k >= 0) {
+      if (marks.grays[k] !== WHITE || marks.autoG[k] !== 0) changed = true;
+      marks.grays[k] = WHITE;
+      marks.autoG[k] = 0;
+    } else if (P.shGrayAt && P.shGrayAt[cell] >= 0) {
+      const sk = P.shGrayAt[cell];
+      if (marks.shGrays[sk] !== WHITE || marks.autoSG[sk] !== 0) changed = true;
+      marks.shGrays[sk] = WHITE;
+      marks.autoSG[sk] = 0;
+    }
+  }
+  for (const cell of targets.grayBlack || []) {
+    const k = P.grayAt ? P.grayAt[cell] : -1;
+    if (k >= 0) {
+      if (marks.grays[k] !== BLACK || marks.autoG[k] !== 0) changed = true;
+      marks.grays[k] = BLACK;
+      marks.autoG[k] = 0;
+    } else if (P.shGrayAt && P.shGrayAt[cell] >= 0) {
+      const sk = P.shGrayAt[cell];
+      if (marks.shGrays[sk] !== BLACK || marks.autoSG[sk] !== 0) changed = true;
+      marks.shGrays[sk] = BLACK;
+      marks.autoSG[sk] = 0;
+    }
+  }
+  return { changed, lastCell };
 }
 
 export function createProgressTracker(store, persistProgress, { onSolved } = {}) {
