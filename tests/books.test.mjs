@@ -222,6 +222,7 @@ test('docs/how_to_solve.md and docs/how_to_solve.html exist with all referenced 
 
 test('tools/catalog.mjs BOOK_RECIPES and POOL_JOBS match manifest.json with zero orphan pools', async () => {
   const { MANIFEST_META, BOOK_RECIPES, POOL_JOBS } = await import('../tools/catalog.mjs');
+  const { expectedBookRange } = await import('../tools/build_book.mjs');
   const { ALL_STYLES } = await import('../js/generator.js');
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'data', 'manifest.json'), 'utf8'));
 
@@ -230,6 +231,16 @@ test('tools/catalog.mjs BOOK_RECIPES and POOL_JOBS match manifest.json with zero
 
   const nonHidden = manifest.books.filter((b) => !b.hidden).map((b) => b.id);
   assert.deepEqual(BOOK_RECIPES.map((r) => r.id), nonHidden, 'BOOK_RECIPES IDs and order should match manifest.json');
+
+  const manifestById = new Map(manifest.books.map((b) => [b.id, b]));
+  for (const r of BOOK_RECIPES) {
+    const b = manifestById.get(r.id);
+    const { minCount, maxCount } = expectedBookRange(r);
+    assert.ok(
+      b.count >= minCount && b.count <= maxCount,
+      `book "${r.id}" count ${b.count} outside recipe range [${minCount}, ${maxCount}]`,
+    );
+  }
 
   const recipePools = new Set();
   for (const r of BOOK_RECIPES) {
@@ -301,4 +312,49 @@ test('every non-free rule in RULES has a worked example in docs/examples/example
     .filter((r) => !r.free && !exByRule.has(r.id) && !(typeof r.noDoc === 'string' && r.noDoc.trim().length > 0))
     .map((r) => r.id);
   assert.deepEqual(undocumented, [], `rules missing both worked example and noDoc reason: ${undocumented.join(', ')}`);
+});
+
+test('buildBook refuses missing pool dir, short builds, or shrinking existing books unless allowShort is set', async () => {
+  const os = await import('node:os');
+  const { buildBook } = await import('../tools/build_book.mjs');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'loops-build-guard-'));
+  try {
+    fs.mkdirSync(path.join(tmp, 'data'), { recursive: true });
+    const sampleRows = parseCsv(fs.readFileSync(path.join(root, 'data', 'intro-masyu.csv'), 'utf8')).slice(0, 5);
+    const { toCsv } = await import('../js/logic.js');
+    const existingCsv = toCsv(sampleRows);
+    const bookPath = path.join(tmp, 'data', 'sample.csv');
+    fs.writeFileSync(bookPath, existingCsv);
+    fs.writeFileSync(path.join(tmp, 'data', 'manifest.json'), JSON.stringify({ books: [{ id: 'sample', count: 5 }] }));
+
+    // 1. Missing tools/library/ must throw without modifying data/sample.csv
+    assert.throws(
+      () => buildBook({ id: 'sample', glob: 'pool', limit: 5 }, { root: tmp }),
+      /Pool directory not found/,
+    );
+    assert.equal(fs.readFileSync(bookPath, 'utf8'), existingCsv);
+
+    // 2. Short pool (2 puzzles when 5 requested) must throw without modifying data/sample.csv
+    fs.mkdirSync(path.join(tmp, 'tools', 'library'), { recursive: true });
+    fs.writeFileSync(path.join(tmp, 'tools', 'library', 'pool.csv'), toCsv(sampleRows.slice(0, 2)));
+    assert.throws(
+      () => buildBook({ id: 'sample', glob: 'pool', limit: 5 }, { root: tmp }),
+      /short book/,
+    );
+    assert.equal(fs.readFileSync(bookPath, 'utf8'), existingCsv);
+
+    // 3. Shrinking an existing 5-puzzle book to 2 puzzles (limit: 2) must throw without allowShort
+    assert.throws(
+      () => buildBook({ id: 'sample', glob: 'pool', limit: 2 }, { root: tmp }),
+      /shrink existing book/,
+    );
+    assert.equal(fs.readFileSync(bookPath, 'utf8'), existingCsv);
+
+    // 4. Explicit allowShort permits building the short book and reports prevCount
+    const res = buildBook({ id: 'sample', glob: 'pool', limit: 5, allowShort: true }, { root: tmp });
+    assert.equal(res.puzzles.length, 2);
+    assert.equal(res.prevCount, 5);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });

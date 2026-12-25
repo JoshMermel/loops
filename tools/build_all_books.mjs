@@ -8,10 +8,11 @@ import { buildBook } from './build_book.mjs';
 import { MANIFEST_META, BOOK_RECIPES } from './catalog.mjs';
 import { repoRoot, writeFileAtomic, assertKnownFlags } from './_cli.mjs';
 
-assertKnownFlags(['only']);
+assertKnownFlags(['only', 'allow-short']);
 
 const root = repoRoot(import.meta.url);
 const manifestPath = path.join(root, 'data', 'manifest.json');
+const allowShort = process.argv.includes('--allow-short');
 
 fs.mkdirSync(path.join(root, 'data'), { recursive: true });
 
@@ -36,9 +37,15 @@ const finalManifest = fs.existsSync(manifestPath)
 finalManifest.books = finalManifest.books || [];
 
 const libDir = path.join(root, 'tools', 'library');
-const dirFiles = fs.existsSync(libDir)
-  ? fs.readdirSync(libDir).filter((f) => f.endsWith('.csv')).sort()
-  : [];
+if (!fs.existsSync(libDir)) {
+  console.error(`Pool directory not found: ${libDir} (tools/library/ is gitignored). Aborting before modifying data/.`);
+  process.exit(1);
+}
+const dirFiles = fs.readdirSync(libDir).filter((f) => f.endsWith('.csv')).sort();
+if (!dirFiles.length) {
+  console.error(`Pool directory ${libDir} contains no CSV files. Aborting before modifying data/.`);
+  process.exit(1);
+}
 const poolCache = new Map();
 const excludedKeys = new Set();
 
@@ -58,6 +65,7 @@ const buildCtx = {
   dirFiles,
   manifest: finalManifest,
   writeManifest: false,
+  allowShort,
 };
 
 for (const r of recipes) {

@@ -236,6 +236,25 @@ function interleaveByGroup(list, groups, { limitRun = 3, seed = 'interleave', ca
   return out;
 }
 
+/** Compute expected `[minCount, maxCount]` bounds for a book recipe (`expertPlus` is an up-to cap). */
+export function expectedBookRange(opts) {
+  const tierShares = opts.tiers
+    ? (Array.isArray(opts.tiers) ? opts.tiers.map(Number) : String(opts.tiers).split(',').map(Number))
+    : null;
+  const limit = +(opts.limit || 0);
+  const baseTarget = tierShares
+    ? tierShares.reduce((a, b) => a + (Number.isFinite(b) ? b : 0), 0)
+    : (limit > 0 ? limit : 0);
+  const bonusPrefixes = opts.bonusGlob
+    ? (Array.isArray(opts.bonusGlob) ? opts.bonusGlob : String(opts.bonusGlob).split(',').filter(Boolean))
+    : [];
+  const bonusTarget = bonusPrefixes.length ? Math.max(0, +(opts.bonusCount || 0)) : 0;
+  const expertPlusCap = Math.max(0, +(opts.expertPlus || 0));
+  const minCount = baseTarget + bonusTarget > 0 ? baseTarget + bonusTarget : 1;
+  const maxCount = baseTarget > 0 ? baseTarget + bonusTarget + expertPlusCap : Infinity;
+  return { baseTarget, bonusTarget, expertPlusCap, minCount, maxCount };
+}
+
 /**
  * Assemble one book CSV and update the manifest entry.
  * Optional `ctx` enables fast in-process batch runs (shared `excludedKeys`, `poolCache`, `dirFiles`, `manifest`).
@@ -248,6 +267,10 @@ export function buildBook(opts, ctx = {}) {
   const label = opts.label ?? name;
   const prefixes = Array.isArray(opts.glob) ? opts.glob : String(opts.glob ?? id).split(',');
   const dir = path.resolve(root, opts.dir || 'tools/library');
+  const allowShort = Boolean(opts.allowShort || ctx.allowShort);
+  if (!ctx.dirFiles && !fs.existsSync(dir)) {
+    throw new Error(`Pool directory not found: ${dir} (tools/library/ is gitignored). Refusing to build "${id}".`);
+  }
   const limit = +(opts.limit || 0);
   const evenTiers = Boolean(opts.evenTiers);
   const tierShares = opts.tiers
@@ -326,8 +349,12 @@ export function buildBook(opts, ctx = {}) {
     }
   }
   const existingBookPath = path.join(root, 'data', `${id}.csv`);
-  if (preserveExisting && fs.existsSync(existingBookPath)) {
-    for (const raw of parseCsv(fs.readFileSync(existingBookPath, 'utf8'))) {
+  const existingRows = fs.existsSync(existingBookPath)
+    ? parseCsv(fs.readFileSync(existingBookPath, 'utf8'))
+    : [];
+  const prevCount = existingRows.length;
+  if (preserveExisting && prevCount > 0) {
+    for (const raw of existingRows) {
       const p = { ...raw };
       const sk = symmetryKey(p);
       if (seen.has(sk)) continue;
@@ -543,6 +570,24 @@ export function buildBook(opts, ctx = {}) {
     }
   }
 
+  const { baseTarget, bonusTarget } = expectedBookRange(opts);
+  const builtPlusCount = puzzles.filter((p) => p.rules === 'unsolved').length;
+  const builtBaseCount = puzzles.length - builtPlusCount - bonusPickedCount;
+  if (!allowShort) {
+    if (puzzles.length === 0) {
+      throw new Error(`Refusing to write empty book "${id}" (0 puzzles matched in ${dir}; pass --allow-short to override).`);
+    }
+    if (baseTarget > 0 && builtBaseCount < baseTarget) {
+      throw new Error(`Refusing to write short book "${id}": built ${builtBaseCount}/${baseTarget} base puzzles (pass --allow-short to override).`);
+    }
+    if (bonusTarget > 0 && bonusPickedCount < bonusTarget) {
+      throw new Error(`Refusing to write short book "${id}": built ${bonusPickedCount}/${bonusTarget} bonus puzzles (pass --allow-short to override).`);
+    }
+    if (prevCount > 0 && puzzles.length < prevCount) {
+      throw new Error(`Refusing to shrink existing book "${id}" from ${prevCount} to ${puzzles.length} puzzles (pass --allow-short to override).`);
+    }
+  }
+
   fs.mkdirSync(path.join(root, 'data'), { recursive: true });
   writeFileAtomic(path.join(root, 'data', `${id}.csv`), toCsv(puzzles));
 
@@ -593,9 +638,10 @@ export function buildBook(opts, ctx = {}) {
 
   const plusTag = tc.Plus ? ` E+=${tc.Plus}` : '';
   const bonusTag = bonusPickedCount ? ` +${bonusPickedCount} bonus` : '';
-  console.log(`Built data/${id}.csv: ${puzzles.length} puzzles (B=${tc.Beginner} M=${tc.Medium} H=${tc.Hard} E=${tc.Expert}${plusTag}${bonusTag})`);
+  const prevTag = prevCount > 0 ? ` (was ${prevCount})` : '';
+  console.log(`Built data/${id}.csv: ${puzzles.length} puzzles${prevTag} (B=${tc.Beginner} M=${tc.Medium} H=${tc.Hard} E=${tc.Expert}${plusTag}${bonusTag})`);
   for (const line of groupReport) console.log(line);
-  return { entry, puzzles };
+  return { entry, puzzles, prevCount };
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
@@ -604,7 +650,7 @@ if (isMain) {
     'id', 'name', 'label', 'glob', 'dir', 'limit', 'even-tiers', 'tiers', 'only-tier',
     'min-score', 'max-score', 'expert-plus', 'bonus-glob', 'bonus-count', 'tier-bands',
     'group', 'sub', 'sub2', 'blurb', 'hidden', 'preserve-existing', 'balance-groups',
-    'interleave-groups', 'sort-by-group', 'stratify-mix', 'max-run', 'exclude',
+    'interleave-groups', 'sort-by-group', 'stratify-mix', 'max-run', 'exclude', 'allow-short',
   ]);
   const hasFlag = (flag) => process.argv.includes(`--${flag}`);
   const id = arg('id');
@@ -637,5 +683,6 @@ if (isMain) {
     stratifyMix: hasFlag('stratify-mix'),
     maxRun: +arg('max-run', 3),
     exclude: arg('exclude', ''),
+    allowShort: hasFlag('allow-short'),
   });
 }
