@@ -349,6 +349,11 @@ const hybridPalette = (a, b, hi = 0.72) => {
 };
 const PAL_MASYU_WB = hybridPalette('W', 'B', 0.72);
 const PAL_SLITHER_AB = hybridPalette('A', 'B', 0.68);
+const PAL_SLITHER_SHEEP = [
+  { mix: { S: 0.70, IO: 0.30 }, weight: 6 },
+  { mix: { S: 0.50, IO: 0.50 }, weight: 10 },
+  { mix: { S: 0.35, IO: 0.65 }, weight: 4 },
+];
 const PAL_CASTLE_WB = hybridPalette('W', 'B', 0.68);
 const PAL_MYOPIA_1T = hybridPalette('One', 'Tie', 0.70);
 const PAL_SIMPLE_LX = hybridPalette('L', 'X', 0.68);
@@ -440,7 +445,7 @@ function addClassicFamily({
 function addMultiTierBook({
   id, name, label, group, sub, sub2, alsoIn, blurb,
   tiers = '50,200,200,50', bands, expertPlus, bonusPools, expertPlusPools,
-  balanceGroups, interleaveGroups, maxRun, stratifyMix,
+  balanceGroups, interleaveGroups, maxRun, stratifyMix, mixTargets,
   pools,
 }) {
   const tierBands = bandsString(bands);
@@ -463,6 +468,7 @@ function addMultiTierBook({
     ...(interleaveGroups ? { interleaveGroups } : {}),
     ...(maxRun ? { maxRun } : {}),
     ...(stratifyMix ? { stratifyMix } : {}),
+    ...(mixTargets ? { mixTargets } : {}),
     blurb,
   });
   for (const p of pools) {
@@ -801,6 +807,18 @@ addMultiTierBook({
   blurb: 'Pure Slitherlink where every single numbered square is a 3.',
   pools: [{ group: 'variants-token', pool: 'slither_all3_8x8', cols: 8, rows: 8, style: 'slither-all3', needs: [52, 204, 204, 52], budgetSec: 300, perPuzzleMs: 12000 }],
   bonusPools: [{ group: 'bonus-finales', pool: 'slither_all3_12x12', cols: 12, rows: 12, style: 'slither-all3', total: 12, budgetSec: 240, perPuzzleMs: 20000 }],
+});
+addMultiTierBook({
+  id: 'slither-sheep-7x7', name: 'Slitherlink — Sheep & Wolves (7×7)', label: '🐑 Sheep & Wolves (7×7)', group: 'Slitherlink', sub: 'Bonus',
+  tiers: '4,8,8,4', stratifyMix: true, mixTargets: [0.20, 0.50, 0.30],
+  blurb: '24 Sheep & Wolves Slitherlink tasting puzzles (Beginner through Expert) — keep every IN square inside the loop and every OUT square outside, across varied clue balances.',
+  pools: [{ group: 'slither-sheep', pool: 'slither_sheep_8x8', cols: 8, rows: 8, style: 'slither-inout', mixPalette: PAL_SLITHER_SHEEP, needs: [12, 20, 20, 12], budgetSec: 180, perPuzzleMs: 12000 }],
+});
+addMultiTierBook({
+  id: 'slither-sheep-10x10', name: 'Slitherlink — Sheep & Wolves (10×10)', label: '🐺 Sheep & Wolves (10×10)', group: 'Slitherlink', sub: 'Bonus',
+  tiers: '4,8,8,4', stratifyMix: true, mixTargets: [0.20, 0.50, 0.30],
+  blurb: '24 classic 10×10 Sheep & Wolves Slitherlink tasting puzzles (Beginner through Expert) — keep every IN square inside the loop and every OUT square outside, across varied clue balances.',
+  pools: [{ group: 'slither-sheep', pool: 'slither_sheep_11x11', cols: 11, rows: 11, style: 'slither-inout', mixPalette: PAL_SLITHER_SHEEP, needs: [12, 20, 20, 12], budgetSec: 300, perPuzzleMs: 18000 }],
 });
 
 // ============================================================ Mid-loop Classic & Bonus

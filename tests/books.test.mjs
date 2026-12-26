@@ -114,7 +114,7 @@ test('following hints from an empty board solves shipped Beginner and Medium puz
     'hybrid-slither-masyu',
     'hybrid-slither-simple',
     'simple-swiss-10x10', 'simple-sym-8x8',
-    'slither-swiss-10x10', 'slither-sky-6x18', 'slither-sym-9x9', 'slither-all3-8x8',
+    'slither-swiss-10x10', 'slither-sky-6x18', 'slither-sym-9x9', 'slither-all3-8x8', 'slither-sheep-7x7', 'slither-sheep-10x10',
     'midloop-7x7-beginner', 'midloop-7x7-medium',
     'midloop-10x10-beginner', 'midloop-10x10-medium',
     'midloop-12x12-beginner', 'midloop-12x12-medium',

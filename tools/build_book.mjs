@@ -45,14 +45,15 @@ export function mixRatioOf(p) {
   const nMl = p.midloop ? p.midloop.length : 0;
   const nCw = p.castle ? p.castle.length : 0;
   const nKr = p.corral ? p.corral.length : 0;
+  const nIo = p.inout ? p.inout.length : 0;
   const nMy = p.myopia ? p.myopia.length : 0;
   const nGw = p.geradeweg ? p.geradeweg.length : 0;
   const nSh = p.shingoki ? p.shingoki.length : 0;
   const nBl = p.balance ? p.balance.length : 0;
-  const activeFamilies = [nCl > 0, nSl > 0, nMl > 0, nCw > 0, nKr > 0, nMy > 0, nGw > 0, nSh > 0, nBl > 0].filter(Boolean).length;
+  const activeFamilies = [nCl > 0, nSl > 0, nMl > 0, nCw > 0, nKr > 0, nIo > 0, nMy > 0, nGw > 0, nSh > 0, nBl > 0].filter(Boolean).length;
   if (activeFamilies >= 2) {
-    const tot = nCl + nSl + nMl + nCw + nKr + nMy + nGw + nSh + nBl;
-    const primary = nBl || nSh || nGw || nMy || nKr || nCw || nMl || nSl;
+    const tot = nCl + nSl + nMl + nCw + nKr + nIo + nMy + nGw + nSh + nBl;
+    const primary = nBl || nSh || nGw || nMy || nKr || nCw || nMl || nSl || nIo;
     return primary / tot;
   }
   if (nCl > 0) {
@@ -70,6 +71,10 @@ export function mixRatioOf(p) {
   if (nKr > 0) {
     const ins = p.corral.filter((c) => !c.side || c.side === 'I').length;
     return ins / nKr;
+  }
+  if (nIo > 0) {
+    const ins = p.inout.filter((io) => io.side === 'I').length;
+    return ins / nIo;
   }
   if (nMy > 0) {
     const one = p.myopia.filter((m) => (m.mask & (m.mask - 1)) === 0).length;
@@ -90,8 +95,8 @@ export function mixRatioOf(p) {
   return 0.5;
 }
 
-/** Pick `n` items from `list` while targeting a 15% / 70% / 15% spread across low / mid / high ratio buckets. */
-export function pickStratifiedMix(list, n) {
+/** Pick `n` items from `list` while targeting `[lo, mid, hi]` ratio-bucket shares (default 15% / 70% / 15%). */
+export function pickStratifiedMix(list, n, mixTargets = null) {
   if (n <= 0) return [];
   if (list.length <= n) return list.slice();
   const buckets = [[], [], []];
@@ -101,7 +106,11 @@ export function pickStratifiedMix(list, n) {
   }
   const nonEmpty = buckets.filter((b) => b.length > 0).length;
   if (nonEmpty < 2) return pickEvenly(list, n);
-  const targets = [Math.round(n * 0.15), n - 2 * Math.round(n * 0.15), Math.round(n * 0.15)];
+  const loFrac = Array.isArray(mixTargets) && mixTargets.length === 3 ? mixTargets[0] : 0.15;
+  const hiFrac = Array.isArray(mixTargets) && mixTargets.length === 3 ? mixTargets[2] : 0.15;
+  const loT = Math.round(n * loFrac);
+  const hiT = Math.round(n * hiFrac);
+  const targets = [loT, Math.max(0, n - loT - hiT), hiT];
   const alloc = [0, 0, 0];
   let rem = n;
   for (let i = 0; i < 3; i++) {
@@ -479,6 +488,7 @@ export function buildBook(opts, ctx = {}) {
   expertPlusPool.sort(byOrder);
 
   const stratifyMix = opts.stratifyMix || false;
+  const mixTargets = Array.isArray(opts.mixTargets) && opts.mixTargets.length === 3 ? opts.mixTargets : null;
   const softMinScore = (tName, rows, cols) => {
     const cells = rows * cols;
     if (tName === 'Medium') return cells <= 64 ? 16 : cells <= 144 ? 24 : 32;
@@ -487,7 +497,7 @@ export function buildBook(opts, ctx = {}) {
     return 0;
   };
   const pickSlice = (list, n, tierHint = null) => {
-    const rawPick = (arr, k) => (stratifyMix ? pickStratifiedMix(arr, k) : pickEvenly(arr, k));
+    const rawPick = (arr, k) => (stratifyMix ? pickStratifiedMix(arr, k, mixTargets) : pickEvenly(arr, k));
     const tName = tierHint || onlyTier;
     const floor = list.length ? softMinScore(tName, list[0].rows, list[0].cols) : 0;
     if (!floor || n <= 0 || list.length <= n) return rawPick(list, n);

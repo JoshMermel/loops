@@ -391,6 +391,30 @@ test('generatePuzzle supports full-gray, midloop-gray, and castle-gray all-gray 
   assert.equal(rate(compile(pcg)).score, pcg.score);
 });
 
+test('generatePuzzle supports slither-inout (Sheep & Wolves) across mix targets with disjoint squares and necessity', () => {
+  const cases = [
+    { name: 'slither-heavy', targetMix: { S: 0.70, IO: 0.30 }, check: (r) => r > 0.58 },
+    { name: 'balanced', targetMix: { S: 0.50, IO: 0.50 }, check: (r) => r >= 0.42 && r <= 0.58 },
+    { name: 'animal-heavy', targetMix: { S: 0.35, IO: 0.65 }, check: (r) => r < 0.42 },
+  ];
+  for (let i = 0; i < cases.length; i++) {
+    const { name, targetMix, check } = cases[i];
+    const p = generatePuzzle({ rows: 8, cols: 8, style: 'slither-inout', targetMix, seed: 710 + i, maxAttempts: 5000 });
+    assert.ok(p, `failed to generate 8x8 slither-inout (${name})`);
+    assert.ok(p.slither.length >= 3 && p.inout.length >= 3);
+    const sFaces = new Set(p.slither.map((s) => `${s.r},${s.c}`));
+    for (const io of p.inout) {
+      assert.equal(sFaces.has(`${io.r},${io.c}`), false, `slither-inout (${name}) overlapped on ${io.r},${io.c}`);
+    }
+    const sShare = p.slither.length / (p.slither.length + p.inout.length);
+    assert.ok(check(sShare), `slither-inout (${name}) sShare=${sShare.toFixed(2)} outside target bucket`);
+    assert.equal(solve(p, { limit: 2, maxNodes: 50000 }).count, 1);
+    assert.ok(solve(compile({ name: 's_only', rows: 8, cols: 8, clues: [], slither: p.slither }), { limit: 2, maxNodes: 50000 }).count >= 2);
+    assert.ok(solve(compile({ name: 'io_only', rows: 8, cols: 8, clues: [], inout: p.inout }), { limit: 2, maxNodes: 50000 }).count >= 2);
+    assert.equal(rate(compile(p)).score, p.score);
+  }
+});
+
 test('generatePuzzle with maxAttempts is deterministic and independent of wall clock', () => {
   const a = generatePuzzle({ rows: 6, cols: 6, style: 'balanced', seed: 4242, maxAttempts: 40 });
   const b = generatePuzzle({ rows: 6, cols: 6, style: 'balanced', seed: 4242, maxAttempts: 40 });

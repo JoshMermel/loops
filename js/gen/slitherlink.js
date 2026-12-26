@@ -1,5 +1,6 @@
 // Slitherlink & Slitherlink-hybrid puzzle generator.
 import { compile, solve } from '../logic.js';
+import { computeClosedLoopParity } from '../dual.js';
 import { rate, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
 import {
   shuffle, randomLoop, randomSymmetricLoop, allowedClues, allowedSlither, clueOrbitKeys, faceOrbitKeys,
@@ -12,8 +13,217 @@ import {
 export const SLITHER_STYLES = new Set([
   'slither', 'slither-swiss', 'slither-all3', 'slither-all2-full', 'slither-all3-full',
   'slither-masyu', 'slither-all2-masyu', 'slither-all3-masyu', 'slither-gray',
-  'slither-masyu-swiss', 'slither-full', 'slither-full-swiss',
+  'slither-masyu-swiss', 'slither-full', 'slither-full-swiss', 'slither-inout',
 ]);
+
+/**
+ * Generate one verified, rated Sheep & Wolves Slitherlink puzzle (`slither-inout`):
+ * Slitherlink numbers (0–3) and Inside/Outside (FI/FO) markers on strictly disjoint dual squares,
+ * with live ratio-tracking + Bresenham-interleaved pruning toward `targetMix` (`{ S, IO }`)
+ * and strict mutual necessity (`checkHybridNecessity`).
+ */
+function generateSlitherInoutPuzzle({
+  rows, cols, rand, deadline, maxAttempts = Infinity, maxTierIdx, effectiveMaxTier, targetTier,
+  wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name, minLoopCells, targetMix = null,
+}) {
+  const N = rows * cols;
+  const fr = rows - 1, fc = cols - 1, F = fr * fc;
+  if (fr < 3 || fc < 3) return null;
+  const pruneNodeCap = N >= 144 ? 12000 : N <= 64 ? 15000 : 22000;
+  const baseEmpty = compile({ name: 'eslio', rows, cols, clues: [] });
+  const isWithin = (r) => (allowUnsolved && !r.solved) || (r.solved && TIERS.indexOf(r.tier) <= effectiveMaxTier);
+  const fastUpto = beginnerOnly ? BEGINNER_UPTO : mediumOnly ? MEDIUM_UPTO : FIRST_LOOKAHEAD;
+  const deepStrip = stripMode === 'deep' || wantUnsolved || targetTier === 'Hard' || targetTier === 'Expert';
+  const reqQuadFill = (rows >= 10 && cols >= 10) ? 0.35 : (rows >= 8 && cols >= 8) ? 0.28 : 0;
+  const reqQuadItems = (rows >= 10 && cols >= 10) ? Math.max(2, Math.floor((F / 4) * 0.10)) : 0;
+  const minSlither = F >= 80 ? 5 : 3;
+  const minInout = F >= 80 ? 4 : 3;
+  const sSharePref = (targetMix && Number.isFinite(targetMix.S))
+    ? Math.max(0.25, Math.min(0.80, targetMix.S))
+    : 0.50;
+
+  for (let attempt = 0; attempt < maxAttempts && Date.now() < deadline; attempt++) {
+    const res = randomLoop(rows, cols, rand, {
+      targetFill: 0.42 + 0.16 * rand(),
+      steps: Math.max(180, F * 26),
+    });
+    if (res.loopCells < minLoopCells || res.emptyBorders > 0) continue;
+    if (reqQuadFill > 0 && res.minQuadFill < reqQuadFill) continue;
+    const edges = res.edges;
+
+    const parity = computeClosedLoopParity(baseEmpty, edges);
+    if (!parity) continue;
+    const allSlither = allowedSlither(rows, cols, edges, baseEmpty);
+    const slitherByFace = new Map(allSlither.map((s) => [s.r * fc + s.c, s]));
+
+    const faceOrder = [];
+    for (let f = 0; f < F; f++) faceOrder.push(f);
+    shuffle(faceOrder, rand);
+
+    const slitherInit = [];
+    const inoutInit = [];
+    for (let i = 0; i < F; i++) {
+      const f = faceOrder[i];
+      const sc = slitherByFace.get(f);
+      if (sc && rand() < sSharePref) {
+        slitherInit.push(sc);
+      } else {
+        inoutInit.push({ r: (f / fc) | 0, c: f % fc, side: parity[f] ? 'I' : 'O' });
+      }
+    }
+    if (slitherInit.length < minSlither || inoutInit.length < minInout) continue;
+
+    slitherInit.sort((a, b) => (a.r * fc + a.c) - (b.r * fc + b.c));
+    inoutInit.sort((a, b) => (a.r * fc + a.c) - (b.r * fc + b.c));
+
+    const compileSI = (slither, inout) => compile({ name, rows, cols, clues: [], slither, inout });
+    const P0 = compileSI(slitherInit, inoutInit);
+    const p0 = checkFullPoolSolvable(P0, {
+      beginnerOnly, mediumOnly, fastUpto, pruneNodeCap, skipPropagateForBeginner: true,
+    });
+    if (!p0.ok) continue;
+
+    const sLen = slitherInit.length;
+    const totalItems = sLen + inoutInit.length;
+    const active = new Uint8Array(totalItems).fill(1);
+    let nS = sLen;
+    let nIO = inoutInit.length;
+
+    const extractActive = () => {
+      const ss = [], ios = [];
+      for (let i = 0; i < sLen; i++) if (active[i]) ss.push(slitherInit[i]);
+      for (let i = 0; i < inoutInit.length; i++) if (active[sLen + i]) ios.push(inoutInit[i]);
+      return { slither: ss, inout: ios };
+    };
+    const compileCurrent = () => {
+      const cur = extractActive();
+      return compileSI(cur.slither, cur.inout);
+    };
+    const canAct = (idx) => {
+      if (!active[idx]) return false;
+      return idx < sLen ? nS > minSlither : nIO > minInout;
+    };
+    const applyAct = (idx) => {
+      active[idx] = 0;
+      if (idx < sLen) nS--;
+      else nIO--;
+      return () => {
+        active[idx] = 1;
+        if (idx < sLen) nS++;
+        else nIO++;
+      };
+    };
+
+    // Live ratio-tracking rule pass walking straight down the `sSharePref` diagonal
+    const runDynamicRulePass = (mode, initProvedSol) => {
+      const qS = [], qIO = [];
+      for (let i = 0; i < sLen; i++) if (active[i]) qS.push(i);
+      for (let i = sLen; i < totalItems; i++) if (active[i]) qIO.push(i);
+      shuffle(qS, rand);
+      shuffle(qIO, rand);
+      let iS = 0, iIO = 0;
+      let provedSol = initProvedSol;
+      while ((iS < qS.length || iIO < qIO.length) && Date.now() < deadline) {
+        const tot = nS + nIO;
+        const curShare = tot > 0 ? nS / tot : 0.5;
+        let pickS;
+        if (iS >= qS.length) pickS = false;
+        else if (iIO >= qIO.length) pickS = true;
+        else pickS = curShare >= sSharePref;
+        const idx = pickS ? qS[iS++] : qIO[iIO++];
+        if (!canAct(idx)) continue;
+        if (pickS && iIO >= qIO.length && curShare < sSharePref - 0.10) continue;
+        if (!pickS && iS >= qS.length && curShare > sSharePref + 0.10) continue;
+        const res = pruneRulePass([idx], {
+          deadline, canAct, applyAct, compileCurrent, mode, fastUpto, initProvedSol: provedSol,
+        });
+        provedSol = res.provedSol;
+      }
+      return provedSol;
+    };
+
+    // Bresenham-interleaved Pass 2 order walking down the exact `sSharePref` diagonal
+    const buildPass2Idxs = () => {
+      const qS = [], qIO = [];
+      for (let i = 0; i < sLen; i++) if (active[i]) qS.push(i);
+      for (let i = sLen; i < totalItems; i++) if (active[i]) qIO.push(i);
+      shuffle(qS, rand);
+      shuffle(qIO, rand);
+      const out = [];
+      let iS = 0, iIO = 0, rS = qS.length, rIO = qIO.length;
+      while (iS < qS.length || iIO < qIO.length) {
+        const cur = (rS + rIO) > 0 ? rS / (rS + rIO) : 0.5;
+        if (iS < qS.length && (iIO >= qIO.length || cur >= sSharePref)) {
+          out.push(qS[iS++]); rS--;
+        } else {
+          out.push(qIO[iIO++]); rIO--;
+        }
+      }
+      return out;
+    };
+
+    let provedSol = p0.provedSol;
+    if (p0.baseTight) {
+      provedSol = runDynamicRulePass('propagate', provedSol);
+    }
+    if (p0.p0FastOk) {
+      provedSol = runDynamicRulePass('rules', provedSol);
+    }
+
+    const pass2 = pruneExactWithRollback({
+      buildPass2Actions: buildPass2Idxs,
+      deadline,
+      canAct,
+      applyAct,
+      compileCurrent,
+      pruneNodeCap,
+      maxStrips: (rem) => (deepStrip ? rem.length
+        : (stripMode === 'medium' || targetTier === 'Medium') ? Math.max(2, Math.min(8, Math.ceil(rem.length * 0.30)))
+        : Math.max(3, Math.min(12, Math.ceil(rem.length * 0.45)))),
+      wantUnsolved,
+      isWithin,
+      beginnerOnly,
+      mediumOnly,
+      effectiveMaxTier,
+      mediumPolicy: 'skipGe1',
+      initProvedSol: provedSol,
+    });
+    if (pass2.failed || Date.now() >= deadline) continue;
+    provedSol = pass2.provedSol;
+
+    const fin = extractActive();
+    if (fin.slither.length < minSlither || fin.inout.length < minInout) continue;
+    const distinctDigits = new Set(fin.slither.map((s) => s.n));
+    if (distinctDigits.size < 2) continue;
+
+    if (targetMix && Number.isFinite(targetMix.S)) {
+      const sShare = fin.slither.length / (fin.slither.length + fin.inout.length);
+      if (targetMix.S >= 0.62 && sShare <= 0.58) continue;
+      if (targetMix.S <= 0.40 && sShare >= 0.42) continue;
+      if (targetMix.S > 0.40 && targetMix.S < 0.62 && (sShare < 0.42 || sShare > 0.58)) continue;
+    }
+
+    if (reqQuadItems > 0) {
+      const fMidR = fr >> 1, fMidC = fc >> 1;
+      const qCnt = [0, 0, 0, 0];
+      for (const s of fin.slither) qCnt[(s.r >= fMidR ? 2 : 0) + (s.c >= fMidC ? 1 : 0)]++;
+      for (const io of fin.inout) qCnt[(io.r >= fMidR ? 2 : 0) + (io.c >= fMidC ? 1 : 0)]++;
+      if (Math.min(...qCnt) < reqQuadItems) continue;
+    }
+
+    const P = compileSI(fin.slither, fin.inout);
+    const rated = pass2.cachedRated || rate(P);
+    if (!rateMatchesTarget(rated, { wantUnsolved, allowUnsolved, maxTierIdx, targetTier })) continue;
+
+    const sol = verifyUniqueSolution(P, verifyMaxNodes, provedSol);
+    if (!sol) continue;
+
+    if (!checkHybridNecessity(P, rand)) continue;
+
+    return attachPuzzleMeta(P, sol, rated);
+  }
+  return null;
+}
 
 /**
  * Generate one verified, rated Slitherlink or Slitherlink-hybrid puzzle:
@@ -30,10 +240,12 @@ export const SLITHER_STYLES = new Set([
  *   - 'slither-full'       Slitherlink + Full board / Hamiltonian cycle (verified full-board necessity)
  *   - 'slither-full-swiss' Slitherlink + Hamilton cycle on a balanced Swiss cheese board (verified full-board necessity)
  */
-export function generateSlitherPuzzle({
-  rows, cols, style, layout = 'none', voids = null, rand, deadline, maxAttempts = Infinity, maxTierIdx, effectiveMaxTier, targetTier,
-  wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name, minLoopCells, targetMix = null,
-}) {
+export function generateSlitherPuzzle(opts) {
+  if (opts.style === 'slither-inout') return generateSlitherInoutPuzzle(opts);
+  const {
+    rows, cols, style, layout = 'none', voids = null, rand, deadline, maxAttempts = Infinity, maxTierIdx, effectiveMaxTier, targetTier,
+    wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name, minLoopCells, targetMix = null,
+  } = opts;
   const isAll3 = style === 'slither-all3' || style === 'slither-all3-masyu' || style === 'slither-all3-full';
   const isAll2 = style === 'slither-all2-full' || style === 'slither-all2-masyu';
   const isSingleDigit = isAll3 || isAll2;
