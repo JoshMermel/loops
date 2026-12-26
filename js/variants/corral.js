@@ -12,7 +12,7 @@
 // givens, and Swiss cheese voids.
 
 import { UNKNOWN, OFF, LOOP, E_UNKNOWN, E_ON, E_OFF, FACE_IN, FACE_OUT, DR, DC, DIR_WORD } from '../constants.js';
-import { canonFaceOf, getDualEdges, isClosedLoopMarks, solveLiveParity, createParityDSU } from '../dual.js';
+import { canonFaceOf, getDualEdges, isClosedLoopMarks, solveLiveParity, violatedExtAnchors, createParityDSU } from '../dual.js';
 
 // Reusable scratch buffers for zero-allocation BFS, parity union-find, ray stats, and live states
 let scratchOut = new Uint8Array(0);
@@ -1169,10 +1169,9 @@ export function corralStates(P, marks) {
   const e = marks.edges; // 0 empty, 1 segment, 2 cross (matches E_UNKNOWN=0, E_ON=1, E_OFF=2)
   const fr = P.rows - 1, fc = P.cols - 1, F = fr * fc;
 
-  const { compId, compCol, compBad, extCid, extColor } = solveLiveParity(P, e, (want) => {
-    const af = P._krAnchorF, aw = P._krAnchorWant;
-    for (let k = 0; k < af.length; k++) want[af[k]] |= (aw[k] ? 2 : 1);
-  });
+  // Solve pure edge-mark parity without mixing Corral anchors into compBad so an unrelated
+  // border odd-cycle (or another bad Corral clue) never turns innocent Corral clues red.
+  const { compId, compCol, compBad, extCid, extColor } = solveLiveParity(P, e);
 
   const faceExt = P.hasVoids ? P.faceExterior : null;
   const faceRep = P.hasVoids ? P.faceRep : null;
@@ -1198,9 +1197,43 @@ export function corralStates(P, marks) {
   const corral = P.corral;
   const out = new Array(corral.length).fill('');
 
+  // Check each Corral anchor's own parity locally (floating components check mutual agreement;
+  // anchors inside a conflicted EXT component use a non-EXT-reentering BFS via violatedExtAnchors).
+  const compNeeds = new Map();
+  const extCandidates = [];
   for (let ci = 0; ci < corral.length; ci++) {
     const kr = corral[ci];
-    if (compBad[compId[canonFaceOf(P, kr.f)]]) { out[ci] = 'bad'; continue; }
+    if (kr.side !== 'I' && kr.side !== 'O') continue;
+    const f = canonFaceOf(P, kr.f);
+    const cid = compId[f];
+    const want = kr.side === 'I' ? 1 : 0;
+    if (compBad[cid]) {
+      if (cid === extCid) extCandidates.push({ f, want, id: ci });
+      continue;
+    }
+    if (cid === extCid) {
+      if ((compCol[f] ^ extColor) !== want) out[ci] = 'bad';
+    } else {
+      const need = (compCol[f] ^ want) ? 2 : 1;
+      compNeeds.set(cid, (compNeeds.get(cid) || 0) | need);
+    }
+  }
+  if (compNeeds.size) {
+    for (let ci = 0; ci < corral.length; ci++) {
+      if (out[ci] === 'bad') continue;
+      const kr = corral[ci];
+      if (kr.side !== 'I' && kr.side !== 'O') continue;
+      if (compNeeds.get(compId[canonFaceOf(P, kr.f)]) === 3) out[ci] = 'bad';
+    }
+  }
+  if (extCandidates.length) {
+    const badExt = violatedExtAnchors(P, e, extCandidates);
+    for (const ci of badExt) out[ci] = 'bad';
+  }
+
+  for (let ci = 0; ci < corral.length; ci++) {
+    if (out[ci] === 'bad') continue;
+    const kr = corral[ci];
     const f4 = kr.f * 4;
     let directBad = false;
     for (let d = 0; d < 4; d++) {

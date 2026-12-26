@@ -2,7 +2,7 @@
 
 ## Working Preferences & Guardrails
 
-- **Git:** Never run `git push` without explicit user approval. Check `git status` first, never revert or reformat changes you didn't make, and stage files by name (never `git add -A`).
+- **Git:** Never run `git push` without explicit user approval. Check `git status` first, never revert or reformat changes you didn't make, stage files by name (never `git add -A`), and write self-contained commit messages (never reference untracked local TODO or review item numbers).
 - **Local planning:** Keep `TODO.md` untracked and gitignored (local planning only). Check `TODO.md` for current priorities and playtest books. When finishing a tracked review item, tick it with its commit hash (or note why it was skipped).
 - **Changelog discipline:** Reserve `changelog.md` ("What's New") for major shipped milestones — do **not** add entries while iterating on early Labs experiments.
 - **Tasting books before full books:** For any new gimmick or variant, build a **24-puzzle tasting book** (`4 / 8 / 8 / 4` across Beginner / Medium / Hard / Expert) first for playtesting and track it in `TODO.md` before growing to 500. Standard 500-puzzle books use `50 / 200 / 200 / 50` (Beginner / Medium / Hard / Expert), plus a few harder-than-Expert (`Expert+`) bonus puzzles where applicable.

@@ -181,6 +181,21 @@ test('sw.js APP_SHELL covers all browser modules and static assets', () => {
     assert.ok(fs.existsSync(path.join(ROOT, mod)), `Missing file on disk: ${mod}`);
   }
 
+  // Startup-weight guardrail: worker-only / lazy-loaded modules must never sneak onto js/main.js startup graph
+  const forbiddenStartup = [
+    'js/rating.js', 'js/explain.js', 'js/imagine.js', 'js/faceparity.js',
+    'js/generator.js', 'js/genworker.js', 'js/hintworker.js', 'js/hintstep.js', 'js/builder_ui.js',
+  ];
+  for (const mod of forbiddenStartup) {
+    assert.equal(jsModules.has(mod), false, `Worker/lazy module leaked into startup imports: ${mod}`);
+  }
+  for (const mod of jsModules) {
+    assert.equal(mod.startsWith('js/gen/'), false, `Generator module leaked into startup imports: ${mod}`);
+  }
+  assert.ok(jsModules.size <= 55, `Startup JS module count (${jsModules.size}) exceeded budget of 55`);
+  const startupBytes = [...jsModules].reduce((sum, rel) => sum + fs.statSync(path.join(ROOT, rel)).size, 0);
+  assert.ok(startupBytes <= 1600 * 1024, `Startup JS size (${(startupBytes / 1024).toFixed(1)} KB) exceeded 1600 KB budget`);
+
   // Every listed APP_SHELL asset must exist on disk
   for (const asset of shell) {
     if (asset === './') continue;

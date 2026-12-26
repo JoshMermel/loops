@@ -263,22 +263,26 @@ export class Board {
       for (let f = 0; f < fr * fc; f++) {
         if (faceExt && faceExt[f] && !(faceExtShade && faceExtShade[f])) continue;
         const v = marks.faces[f];
-        if (!v) continue;
         const isBadFace = show.has(`f${f}`) || (wrongFaceSet !== null && wrongFaceSet.has(f));
+        if (!v && !isBadFace) continue;
         const hid = faceHoleId ? faceHoleId[f] : -1;
         if (hid >= 0) {
           if (doneHoles.has(hid)) continue;
           doneHoles.add(hid);
-          const cls = (v === 1 ? 'face-in' : 'face-out') + ((marks.autoF && marks.autoF[f]) || (info.impliedShade && info.impliedShade[f] === v) ? ' auto' : '');
-          facesHtml += `<path class="${cls}" fill-rule="evenodd" d="${shape.holePaths[hid]}"/>`;
+          if (v) {
+            const cls = (v === 1 ? 'face-in' : 'face-out') + ((marks.autoF && marks.autoF[f]) || (info.impliedShade && info.impliedShade[f] === v) ? ' auto' : '');
+            facesHtml += `<path class="${cls}" fill-rule="evenodd" d="${shape.holePaths[hid]}"/>`;
+          }
           if (isBadFace) {
             facesHtml += `<path class="face-bad" fill-rule="evenodd" d="${shape.holeInsetPaths[hid]}"/>`;
           }
           continue;
         }
         const r = (f / fc) | 0, c = f % fc;
-        const cls = (v === 1 ? 'face-in' : 'face-out') + ((marks.autoF && marks.autoF[f]) || (info.impliedShade && info.impliedShade[f] === v) ? ' auto' : '');
-        facesHtml += `<rect class="${cls}" x="${vx(c)}" y="${vy(r)}" width="${S}" height="${S}"/>`;
+        if (v) {
+          const cls = (v === 1 ? 'face-in' : 'face-out') + ((marks.autoF && marks.autoF[f]) || (info.impliedShade && info.impliedShade[f] === v) ? ' auto' : '');
+          facesHtml += `<rect class="${cls}" x="${vx(c)}" y="${vy(r)}" width="${S}" height="${S}"/>`;
+        }
         if (isBadFace) {
           facesHtml += `<rect class="face-bad" x="${vx(c) + 2.5}" y="${vy(r) + 2.5}" width="${S - 5}" height="${S - 5}" rx="3"/>`;
         }

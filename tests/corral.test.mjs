@@ -9,7 +9,9 @@ import { rate, RULES } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
 import { corralStates, earlyLoopEdges } from '../js/clues.js';
 import { computeHint } from '../js/hintstep.js';
-import { applyAutoShade, applyAutoX, shadeConflicts, FACE_IN, FACE_OUT } from '../js/marks.js';
+import { applyAutoShade, applyAutoX, reconcileAutoX, shadeConflicts, FACE_IN, FACE_OUT } from '../js/marks.js';
+import { emptyMarks, edgeBetween, analyseBoard } from '../js/session.js';
+import { Board } from '../js/board.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
 import { makeRng, randomLoop, generatePuzzle } from '../js/generator.js';
 import { boardSvg } from '../js/print.js';
@@ -800,4 +802,41 @@ test('corralCapPinch pocketPinch catches 2-step 1x1 square dead-end + forced-exi
   assert.equal(hit.info.mode, 'pocketPinch');
   const exp = explainStep(P, { rule: 'corralCapPinch', sets: hit.sets, info: hit.info });
   assert.ok(exp.text.includes('forces the loop through') && exp.roles.focus.length >= 1);
+});
+
+test('localized parity conflict highlights offending square in badFaces without turning distant Corral clues red', () => {
+  // 5x5 vertices (4x4 squares): top-left I2 at (0,0), bottom-right I3 at (3,3), bottom-left Slitherlink 1 at (3,0)
+  const P = compile({
+    name: 'kr_local_par',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    corral: [{ r: 0, c: 0, n: 2 }, { r: 3, c: 3, n: 3 }],
+    slither: [{ r: 3, c: 0, n: 1 }],
+  });
+  const m = emptyMarks(P);
+  // Valid border lines on both Corral clues (puts both in extCid)
+  m.edges[edgeBetween(P, 0, 1)] = 1; // top of I2
+  m.edges[edgeBetween(P, 4 * 5 + 3, 4 * 5 + 4)] = 1; // bottom of I3
+  // Contradiction at bottom-left Slitherlink 1 (face r=3,c=0 = face 12): line on bottom border + Auto-X on left border
+  m.edges[edgeBetween(P, 4 * 5 + 0, 4 * 5 + 1)] = 1;
+  reconcileAutoX(P, m, true, { useShade: true });
+
+  const info = analyseBoard(P, m, { solved: false, autoX: true, autoShade: true });
+  assert.deepEqual(info.corralState, ['', ''], 'innocent Corral clues in extCid must not turn red');
+  assert.deepEqual([...info.badFaces], [12], 'only the directly conflicted bottom-left square must be flagged in badFaces');
+
+  // Board renders .face-bad on the unshaded conflicted square (bypassing grace delay via _graceNow)
+  const fakeEl = { innerHTML: '', addEventListener() {} };
+  const b = new Board(fakeEl, {});
+  b.setPuzzle(P);
+  b._graceNow = true;
+  b.render(m, info);
+  assert.match(fakeEl.innerHTML, /class="face-bad"/, 'unshaded conflicted square must render .face-bad outline');
+
+  // If top-left I2 actually violates EXT (X on top border), ONLY I2 turns red while I3 stays clean
+  m.edges[edgeBetween(P, 0, 1)] = 2;
+  const info2 = analyseBoard(P, m, { solved: false, autoX: true, autoShade: true });
+  assert.deepEqual(info2.corralState, ['bad', '']);
+  assert.deepEqual([...info2.badFaces], [12]);
 });

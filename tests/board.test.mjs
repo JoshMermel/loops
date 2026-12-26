@@ -1151,4 +1151,43 @@ test('Corral badges stay visually distinct from plain Slitherlink numbers in lig
   assert.ok(overlayRule, 'expected .modal-overlay rule in style.css');
   assert.doesNotMatch(overlayRule[1], /visibility/, '.modal-overlay should only delay visibility on .modal-hidden');
   assert.ok(LABEL >= 20, `LABEL (${LABEL}) must leave room for 2-digit row labels`);
+
+  // Hybrid visual-distinction guardrail: every clue family sharing squares or vertices emits distinct SVG shapes/classes
+  const kitchen = compile({
+    name: 'hybrid_visuals',
+    rows: 6,
+    cols: 6,
+    clues: [{ r: 0, c: 0, t: 'W' }, { r: 0, c: 1, t: 'B' }],
+    slither: [{ r: 0, c: 0, n: 2 }],
+    corral: [{ r: 0, c: 1, n: 3 }],
+    castle: [{ r: 4, c: 4, wall: 'W', dir: 'L', n: 1 }],
+    inout: [{ r: 1, c: 0, side: 'I' }, { r: 1, c: 1, side: 'O' }],
+    geradeweg: [{ r: 2, c: 0, n: 2 }],
+    shingoki: [{ r: 2, c: 1, n: 3, t: 'W' }],
+    balance: [{ r: 2, c: 2, n: 2, t: 'W' }],
+    myopia: [{ r: 3, c: 0, mask: 1 }],
+    midloop: [{ r: 3, c: 2, dir: 'H' }],
+  });
+  const fakeEl = { innerHTML: '', addEventListener() {} };
+  const brd = new Board(fakeEl, {});
+  brd.setPuzzle(kitchen);
+  brd.render({ edges: new Uint8Array(kitchen.numEdges), faces: new Uint8Array(25) }, { clueState: [] });
+  const svg = fakeEl.innerHTML;
+  for (const snippet of [
+    '<text class="slither-num"',
+    '<circle class="corral-badge"',
+    '<rect class="castle-tile-W"',
+    '<rect class="inout-badge-I"',
+    '<rect class="inout-badge-O"',
+    '<rect class="gerade-circle"',
+    '<polygon class="shingoki-w"',
+    '<polygon class="balance-w"',
+    '<path class="myopia-arrow"',
+    '<circle class="midloop-dot"',
+  ]) {
+    assert.ok(svg.includes(snippet), `hybrid board SVG missing distinct shape/class ${snippet}`);
+  }
+  // Light-mode Outside InOut badge and Castle white tile must also keep visible borders
+  const lightInoutOut = /:is\(#board,\s*\.help-fig\)\s*\.inout-badge-O\s*\{([^}]*)\}/.exec(css);
+  assert.ok(lightInoutOut && !/stroke\s*:\s*none/i.test(lightInoutOut[1]), 'light-mode .inout-badge-O must have a visible stroke');
 });

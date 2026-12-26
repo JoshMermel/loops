@@ -6,7 +6,7 @@
 // Auto-Shade:   m.autoF[f] = 1 when face f's tint was placed automatically by Auto-Shade mode (0 for manual).
 // Gray labels:  m.grays[k] = 0 unlabeled, 1 White, 2 Black (indexed by P.grays[k]); m.autoG[k] = 1 if auto-labeled.
 import { NONE, WHITE, BLACK, E_OFF } from './logic.js';
-import { getDualEdges } from './dual.js';
+import { getDualEdges, parityConflictFaces } from './dual.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 
 export const FACE_BLANK = 0, FACE_IN = 1, FACE_OUT = 2;
@@ -568,6 +568,8 @@ export function shadeConflicts(P, m, checkBorder = true) {
       }
     }
   }
+  const oddFaces = parityConflictFaces(P, m.edges);
+  if (oddFaces) for (const f of oddFaces) addBad(f);
   return bad;
 }
 

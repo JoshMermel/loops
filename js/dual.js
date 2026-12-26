@@ -319,6 +319,187 @@ export function solveLiveParity(P, edgeMarks, fillWant = null) {
 }
 
 /**
+ * Given a `solveLiveParity` graph whose `EXT` component has an odd cycle, test which specific
+ * anchored faces `(face, want)` have a simple (non-EXT-reentering) path from `EXT` forcing the
+ * opposite parity — ignoring unrelated odd cycles elsewhere along the outer border.
+ */
+export function violatedExtAnchors(P, edgeMarks, candidates) {
+  const violated = new Set();
+  if (!candidates || !candidates.length) return violated;
+  const { ex, fa, fb, n, F, EXT } = getDualEdges(P);
+  const V = F + 1;
+  const off = new Int32Array(V + 1);
+  for (let i = 0; i < n; i++) {
+    const ev = edgeMarks[ex[i]];
+    if (ev !== 1 && ev !== 2) continue;
+    off[fa[i] + 1]++;
+    off[fb[i] + 1]++;
+  }
+  for (let i = 0; i < V; i++) off[i + 1] += off[i];
+  const to = new Int32Array(off[V]);
+  const xr = new Uint8Array(off[V]);
+  const pos = off.slice(0, V);
+  for (let i = 0; i < n; i++) {
+    const ev = edgeMarks[ex[i]];
+    if (ev !== 1 && ev !== 2) continue;
+    const a = fa[i], b = fb[i], x = ev === 1 ? 1 : 0;
+    to[pos[a]] = b; xr[pos[a]++] = x;
+    to[pos[b]] = a; xr[pos[b]++] = x;
+  }
+
+  const mask = new Uint8Array(V);
+  const qU = new Int32Array(V * 2);
+  const qB = new Uint8Array(V * 2);
+  for (let ci = 0; ci < candidates.length; ci++) {
+    const { f: fk, want, id } = candidates[ci];
+    if (fk < 0 || fk === EXT) continue;
+    mask.fill(0);
+    mask[EXT] = 1; // bit 0 = OUT (0), bit 1 = IN (1)
+    let qh = 0, qt = 0;
+    qU[qt] = EXT; qB[qt++] = 1;
+    while (qh < qt) {
+      const u = qU[qh], bit = qB[qh++];
+      const s = off[u], end = off[u + 1];
+      for (let j = s; j < end; j++) {
+        const v = to[j];
+        if (v === EXT || v === fk) continue;
+        const nb = xr[j] ? (bit === 1 ? 2 : 1) : bit;
+        if (mask[v] & nb) continue;
+        mask[v] |= nb;
+        qU[qt] = v; qB[qt++] = nb;
+      }
+    }
+    const s = off[fk], end = off[fk + 1];
+    for (let j = s; j < end; j++) {
+      const u = to[j];
+      const mu = mask[u];
+      if (mu !== 1 && mu !== 2) continue;
+      const parU = mu === 2 ? 1 : 0;
+      if ((parU ^ xr[j]) !== want) { violated.add(id); break; }
+    }
+  }
+  return violated;
+}
+
+/**
+ * Return canonical dual faces belonging to minimal local parity odd-cycles in `edgeMarks`
+ * (zero allocations and returns `null` when all parity components are consistent).
+ * Prioritizes direct 2-edge conflicts (e.g. a corner square with both a line and an X on the border)
+ * and otherwise extracts a shortest odd cycle (up to 6 faces) per conflicted component.
+ */
+export function parityConflictFaces(P, edgeMarks) {
+  const { compId, compBad, F } = solveLiveParity(P, edgeMarks);
+  const V = F + 1;
+  let anyBad = false;
+  for (let u = 0; u < V; u++) {
+    if (compBad[compId[u]]) { anyBad = true; break; }
+  }
+  if (!anyBad) return null;
+
+  const { ex, fa, fb, n } = getDualEdges(P);
+  const out = new Set();
+  const resolvedComp = new Set();
+
+  // Pass 1: direct 2-edge opposite-parity conflicts between the same canonical pair (e.g. face vs EXT)
+  const pairBits = new Map();
+  for (let i = 0; i < n; i++) {
+    const ev = edgeMarks[ex[i]];
+    if (ev !== 1 && ev !== 2) continue;
+    const a = fa[i], b = fb[i];
+    const lo = a < b ? a : b;
+    const hi = a < b ? b : a;
+    const key = lo * V + hi;
+    const bit = ev === 1 ? 2 : 1;
+    const next = (pairBits.get(key) || 0) | bit;
+    pairBits.set(key, next);
+    if (next === 3) {
+      if (lo < F) out.add(lo);
+      if (hi < F) out.add(hi);
+      resolvedComp.add(compId[lo]);
+    }
+  }
+
+  // Pass 2: for any remaining conflicted component, extract a shortest odd cycle (<= 6 faces)
+  const unresolvedComps = new Set();
+  for (let u = 0; u < V; u++) {
+    const cid = compId[u];
+    if (compBad[cid] && !resolvedComp.has(cid)) unresolvedComps.add(cid);
+  }
+  if (!unresolvedComps.size) return out;
+
+  const off = new Int32Array(V + 1);
+  for (let i = 0; i < n; i++) {
+    const ev = edgeMarks[ex[i]];
+    if (ev !== 1 && ev !== 2) continue;
+    if (!unresolvedComps.has(compId[fa[i]])) continue;
+    off[fa[i] + 1]++;
+    off[fb[i] + 1]++;
+  }
+  for (let i = 0; i < V; i++) off[i + 1] += off[i];
+  const to = new Int32Array(off[V]);
+  const xr = new Uint8Array(off[V]);
+  const pos = off.slice(0, V);
+  for (let i = 0; i < n; i++) {
+    const ev = edgeMarks[ex[i]];
+    if (ev !== 1 && ev !== 2) continue;
+    const a = fa[i], b = fb[i];
+    if (!unresolvedComps.has(compId[a])) continue;
+    const x = ev === 1 ? 1 : 0;
+    to[pos[a]] = b; xr[pos[a]++] = x;
+    to[pos[b]] = a; xr[pos[b]++] = x;
+  }
+
+  const MAX_CYCLE_LEN = 6;
+  const dist = new Int16Array(V * 2);
+  const parent = new Int32Array(V * 2);
+  const q = new Int32Array(V * 2);
+  for (const cid of unresolvedComps) {
+    let bestLen = MAX_CYCLE_LEN + 1;
+    let bestNodes = null;
+    for (let src = 0; src < V; src++) {
+      if (compId[src] !== cid || off[src] === off[src + 1]) continue;
+      dist.fill(-1);
+      const startState = src * 2;
+      dist[startState] = 0;
+      parent[startState] = -1;
+      let qh = 0, qt = 0;
+      q[qt++] = startState;
+      while (qh < qt) {
+        const st = q[qh++];
+        const d = dist[st];
+        if (d + 1 >= bestLen) break;
+        const u = st >> 1, p = st & 1;
+        for (let j = off[u]; j < off[u + 1]; j++) {
+          const v = to[j];
+          const np = p ^ xr[j];
+          const ns = v * 2 + np;
+          if (v === src && np === 1) {
+            bestLen = d + 1;
+            const cyc = [];
+            let cur = st;
+            while (cur >= 0) {
+              const node = cur >> 1;
+              if (node < F) cyc.push(node);
+              cur = parent[cur];
+            }
+            bestNodes = cyc;
+            qh = qt;
+            break;
+          }
+          if (dist[ns] < 0) {
+            dist[ns] = d + 1;
+            parent[ns] = st;
+            q[qt++] = ns;
+          }
+        }
+      }
+    }
+    if (bestNodes) for (const f of bestNodes) out.add(f);
+  }
+  return out;
+}
+
+/**
  * Helper for exact parity propagation: link all active known ON/OFF edges into `dsu`,
  * collecting unknown edge slots (into `unkBuf` if provided) or directly forcing deduced edges.
  * Returns `nUnk` (>= 0) on success, or `-1` on contradiction.
