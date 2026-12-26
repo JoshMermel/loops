@@ -885,7 +885,7 @@
       "tiers": {
         "Medium": 500
       },
-      "v": "fb23145196"
+      "v": "20fe672764"
     },
     {
       "id": "masyu-8x8-hard",
@@ -900,7 +900,7 @@
       "tiers": {
         "Hard": 500
       },
-      "v": "0dfd13388e"
+      "v": "8a8943a314"
     },
     {
       "id": "masyu-8x8-expert",
@@ -915,7 +915,7 @@
       "tiers": {
         "Expert": 504
       },
-      "v": "c1c0f69f6d"
+      "v": "bd81b25b38"
     },
     {
       "id": "masyu-12x12-beginner",
@@ -945,7 +945,7 @@
       "tiers": {
         "Medium": 500
       },
-      "v": "bbe2cedc52"
+      "v": "0c6b98b4a6"
     },
     {
       "id": "masyu-12x12-hard",
@@ -960,7 +960,7 @@
       "tiers": {
         "Hard": 500
       },
-      "v": "8ae1c335eb"
+      "v": "d1479533ad"
     },
     {
       "id": "masyu-12x12-expert",
@@ -975,7 +975,7 @@
       "tiers": {
         "Expert": 502
       },
-      "v": "c7ff1fdf3d"
+      "v": "5f63dde92a"
     },
     {
       "id": "masyu-16x16-beginner",
@@ -1005,7 +1005,7 @@
       "tiers": {
         "Medium": 500
       },
-      "v": "339c2406c6"
+      "v": "52e9e9a2f0"
     },
     {
       "id": "masyu-16x16-hard",
@@ -1020,7 +1020,7 @@
       "tiers": {
         "Hard": 500
       },
-      "v": "b2c9819a1b"
+      "v": "9474d9f0bf"
     },
     {
       "id": "masyu-16x16-expert",
@@ -1035,7 +1035,7 @@
       "tiers": {
         "Expert": 503
       },
-      "v": "1742208243"
+      "v": "d26b98a375"
     },
     {
       "id": "masyu-12x20-beginner",
@@ -1065,7 +1065,7 @@
       "tiers": {
         "Medium": 500
       },
-      "v": "625b651083"
+      "v": "a99469caaf"
     },
     {
       "id": "masyu-12x20-hard",
@@ -1080,7 +1080,7 @@
       "tiers": {
         "Hard": 500
       },
-      "v": "00a4c7848c"
+      "v": "cb41682ced"
     },
     {
       "id": "masyu-12x20-expert",
@@ -1095,7 +1095,7 @@
       "tiers": {
         "Expert": 503
       },
-      "v": "51b3c8309c"
+      "v": "d97ece69a2"
     },
     {
       "id": "masyu-16x24-beginner",
@@ -1125,7 +1125,7 @@
       "tiers": {
         "Medium": 500
       },
-      "v": "2ef11af9b8"
+      "v": "39e0d8793f"
     },
     {
       "id": "masyu-16x24-hard",
@@ -1140,7 +1140,7 @@
       "tiers": {
         "Hard": 500
       },
-      "v": "e56cc23ab7"
+      "v": "59f019212f"
     },
     {
       "id": "masyu-16x24-expert",
@@ -1155,7 +1155,7 @@
       "tiers": {
         "Expert": 505
       },
-      "v": "0ef6173598"
+      "v": "6dc4a2a0f1"
     },
     {
       "id": "masyu-gray",
@@ -1172,7 +1172,7 @@
         "Hard": 201,
         "Expert": 69
       },
-      "v": "3258a41b68"
+      "v": "2925e3a258"
     },
     {
       "id": "masyu-allgray",
@@ -1189,7 +1189,7 @@
         "Hard": 201,
         "Expert": 68
       },
-      "v": "7fc3374e59"
+      "v": "85a88d304d"
     },
     {
       "id": "simple-lines-8x8",
@@ -1206,7 +1206,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "62fd3f9362"
+      "v": "02b9ae4a47"
     },
     {
       "id": "simple-walls-8x8",
@@ -1223,7 +1223,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "119024bda5"
+      "v": "53d4c02705"
     },
     {
       "id": "simple-mixed-8x8",
@@ -1240,7 +1240,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "64c102540f"
+      "v": "a27ab0878c"
     },
     {
       "id": "simple-swiss-10x10",
@@ -1257,7 +1257,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "c576bd2e83"
+      "v": "8fb2822365"
     },
     {
       "id": "simple-sym-8x8",
@@ -1274,7 +1274,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "fa2ea1cfec"
+      "v": "7d01f19827"
     },
     {
       "id": "masyu-swiss-10x10",
@@ -1291,7 +1291,7 @@
         "Hard": 200,
         "Expert": 52
       },
-      "v": "4acb0048b5"
+      "v": "5a5e787dc8"
     },
     {
       "id": "masyu-white",
@@ -1308,7 +1308,7 @@
         "Hard": 202,
         "Expert": 62
       },
-      "v": "12767fd1eb"
+      "v": "d272c092cd"
     },
     {
       "id": "masyu-black",
@@ -1325,7 +1325,7 @@
         "Hard": 205,
         "Expert": 54
       },
-      "v": "7a5f6dd55f"
+      "v": "84b7083f91"
     },
     {
       "id": "masyu-cookie",
@@ -1342,14 +1342,14 @@
         "Hard": 206,
         "Expert": 57
       },
-      "v": "2b8f7cab7f"
+      "v": "359d2b0dc3"
     },
     {
       "id": "masyu-skyscraper",
       "name": "Skyscraper",
       "label": "🏙️ Skyscraper (6×20)",
       "file": "data/masyu-skyscraper.csv",
-      "count": 514,
+      "count": 515,
       "group": "Masyu",
       "sub": "Bonus",
       "blurb": "Tall, narrow towers where the loop snakes up and down.",
@@ -1357,9 +1357,9 @@
         "Beginner": 50,
         "Medium": 200,
         "Hard": 206,
-        "Expert": 58
+        "Expert": 59
       },
-      "v": "6140a7f064"
+      "v": "0f806c86ae"
     },
     {
       "id": "masyu-symmetry",
@@ -1376,7 +1376,7 @@
         "Hard": 206,
         "Expert": 60
       },
-      "v": "af8745816e"
+      "v": "57bc1c5e2f"
     },
     {
       "id": "masyu-patterns",
@@ -1423,7 +1423,7 @@
       "tiers": {
         "Medium": 500
       },
-      "v": "9d6f2bf588"
+      "v": "d28b348c7d"
     },
     {
       "id": "slither-7x7-hard",
@@ -1438,7 +1438,7 @@
       "tiers": {
         "Hard": 500
       },
-      "v": "6b6ae16722"
+      "v": "3549ec8b63"
     },
     {
       "id": "slither-7x7-expert",
@@ -1453,7 +1453,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "65704018e1"
+      "v": "3eee390b5e"
     },
     {
       "id": "slither-10x10-beginner",
@@ -1483,7 +1483,7 @@
       "tiers": {
         "Medium": 500
       },
-      "v": "24dcaa2f58"
+      "v": "522b03a661"
     },
     {
       "id": "slither-10x10-hard",
@@ -1498,7 +1498,7 @@
       "tiers": {
         "Hard": 500
       },
-      "v": "5c7d585882"
+      "v": "1ec5b294ea"
     },
     {
       "id": "slither-10x10-expert",
@@ -1513,7 +1513,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "fe5a02b680"
+      "v": "5c7de2669d"
     },
     {
       "id": "slither-12x12-beginner",
@@ -1543,7 +1543,7 @@
       "tiers": {
         "Medium": 500
       },
-      "v": "bd94fa5421"
+      "v": "b0e785c508"
     },
     {
       "id": "slither-12x12-hard",
@@ -1558,7 +1558,7 @@
       "tiers": {
         "Hard": 500
       },
-      "v": "46c23aa6c1"
+      "v": "abab4d5127"
     },
     {
       "id": "slither-12x12-expert",
@@ -1573,7 +1573,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "7d90a8f50d"
+      "v": "6c24e7634e"
     },
     {
       "id": "slither-10x16-beginner",
@@ -1603,7 +1603,7 @@
       "tiers": {
         "Medium": 500
       },
-      "v": "547159328d"
+      "v": "0ec0f8517d"
     },
     {
       "id": "slither-10x16-hard",
@@ -1618,7 +1618,7 @@
       "tiers": {
         "Hard": 500
       },
-      "v": "e0acff9ba8"
+      "v": "9c3e3a7f72"
     },
     {
       "id": "slither-10x16-expert",
@@ -1633,7 +1633,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "c51fa37cc5"
+      "v": "ad43bf59dc"
     },
     {
       "id": "slither-16x24-beginner",
@@ -1663,7 +1663,7 @@
       "tiers": {
         "Medium": 500
       },
-      "v": "2253183e14"
+      "v": "9bbe4e53c9"
     },
     {
       "id": "slither-16x24-hard",
@@ -1678,7 +1678,7 @@
       "tiers": {
         "Hard": 500
       },
-      "v": "1a78850367"
+      "v": "b3f330b034"
     },
     {
       "id": "slither-16x24-expert",
@@ -1693,14 +1693,14 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "11ddcf63dc"
+      "v": "234b829200"
     },
     {
       "id": "slither-swiss-10x10",
       "name": "Slitherlink — Swiss cheese",
       "label": "🧀 Swiss cheese (10×10)",
       "file": "data/slither-swiss-10x10.csv",
-      "count": 513,
+      "count": 514,
       "group": "Slitherlink",
       "blurb": "Slitherlink on boards punched with random interior holes — each hole is entirely Inside or Outside.",
       "sub": "Bonus",
@@ -1708,9 +1708,9 @@
         "Beginner": 50,
         "Medium": 200,
         "Hard": 202,
-        "Expert": 61
+        "Expert": 62
       },
-      "v": "6bf9d69935"
+      "v": "99a541f987"
     },
     {
       "id": "slither-sky-6x18",
@@ -1727,7 +1727,7 @@
         "Hard": 201,
         "Expert": 63
       },
-      "v": "63a6162b9f"
+      "v": "42be3584db"
     },
     {
       "id": "slither-sym-9x9",
@@ -1744,7 +1744,7 @@
         "Hard": 203,
         "Expert": 61
       },
-      "v": "cf98bb8135"
+      "v": "b47b26a98b"
     },
     {
       "id": "slither-all3-8x8",
@@ -1761,7 +1761,7 @@
         "Hard": 205,
         "Expert": 55
       },
-      "v": "b1641c865f"
+      "v": "90dc8e7ff8"
     },
     {
       "id": "midloop-7x7-beginner",
@@ -1791,7 +1791,7 @@
       "tiers": {
         "Medium": 500
       },
-      "v": "88b48e2d6e"
+      "v": "67e17bdbc9"
     },
     {
       "id": "midloop-7x7-hard",
@@ -1806,7 +1806,7 @@
       "tiers": {
         "Hard": 500
       },
-      "v": "b3dd4020de"
+      "v": "9a84417366"
     },
     {
       "id": "midloop-7x7-expert",
@@ -1821,7 +1821,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "0d50ec29e4"
+      "v": "25176501aa"
     },
     {
       "id": "midloop-10x10-beginner",
@@ -1851,7 +1851,7 @@
       "tiers": {
         "Medium": 500
       },
-      "v": "3aa2463b91"
+      "v": "53ce3f26e7"
     },
     {
       "id": "midloop-10x10-hard",
@@ -1866,7 +1866,7 @@
       "tiers": {
         "Hard": 500
       },
-      "v": "8f5bb34b3f"
+      "v": "ea82474e54"
     },
     {
       "id": "midloop-10x10-expert",
@@ -1881,7 +1881,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "5c17d33295"
+      "v": "b6b0c89098"
     },
     {
       "id": "midloop-12x12-beginner",
@@ -1911,7 +1911,7 @@
       "tiers": {
         "Medium": 500
       },
-      "v": "b03b828505"
+      "v": "e5047522e4"
     },
     {
       "id": "midloop-12x12-hard",
@@ -1926,7 +1926,7 @@
       "tiers": {
         "Hard": 500
       },
-      "v": "ffde33eee2"
+      "v": "2196ace7d3"
     },
     {
       "id": "midloop-12x12-expert",
@@ -1941,7 +1941,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "64d44982f8"
+      "v": "3580a8a20e"
     },
     {
       "id": "midloop-10x16-beginner",
@@ -1971,7 +1971,7 @@
       "tiers": {
         "Medium": 500
       },
-      "v": "36bcd7bc04"
+      "v": "59922c65c2"
     },
     {
       "id": "midloop-10x16-hard",
@@ -1986,7 +1986,7 @@
       "tiers": {
         "Hard": 500
       },
-      "v": "e87c936d3c"
+      "v": "d19b20c2b0"
     },
     {
       "id": "midloop-10x16-expert",
@@ -2001,7 +2001,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "de7adf788c"
+      "v": "2db1f5b90c"
     },
     {
       "id": "midloop-even-7x7",
@@ -2018,7 +2018,7 @@
         "Hard": 200,
         "Expert": 55
       },
-      "v": "c664defe96"
+      "v": "5f1f979d17"
     },
     {
       "id": "midloop-odd-9x9",
@@ -2035,7 +2035,7 @@
         "Hard": 206,
         "Expert": 63
       },
-      "v": "cf5d34758f"
+      "v": "2d2d7e6ef5"
     },
     {
       "id": "midloop-swiss-10x10",
@@ -2052,7 +2052,7 @@
         "Hard": 207,
         "Expert": 62
       },
-      "v": "c89fae2d45"
+      "v": "2302ccbbeb"
     },
     {
       "id": "midloop-sky-6x18",
@@ -2069,7 +2069,7 @@
         "Hard": 201,
         "Expert": 65
       },
-      "v": "adf6132296"
+      "v": "f28eb291de"
     },
     {
       "id": "midloop-sym-9x9",
@@ -2086,7 +2086,7 @@
         "Hard": 203,
         "Expert": 64
       },
-      "v": "d0ee44e3fc"
+      "v": "d1e3509809"
     },
     {
       "id": "castle-7x7-beginner",
@@ -2116,7 +2116,7 @@
       "tiers": {
         "Medium": 500
       },
-      "v": "530ba516cb"
+      "v": "c51314aa2b"
     },
     {
       "id": "castle-7x7-hard",
@@ -2131,7 +2131,7 @@
       "tiers": {
         "Hard": 500
       },
-      "v": "165b75e93d"
+      "v": "edb46b870b"
     },
     {
       "id": "castle-7x7-expert",
@@ -2146,7 +2146,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "8638c3eab6"
+      "v": "8dea5a73d1"
     },
     {
       "id": "castle-10x10-beginner",
@@ -2176,7 +2176,7 @@
       "tiers": {
         "Medium": 500
       },
-      "v": "fdfee21d0e"
+      "v": "67b632f57f"
     },
     {
       "id": "castle-10x10-hard",
@@ -2191,7 +2191,7 @@
       "tiers": {
         "Hard": 500
       },
-      "v": "fa77ee391a"
+      "v": "62c5d6c4ed"
     },
     {
       "id": "castle-10x10-expert",
@@ -2206,7 +2206,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "e5f20e0ce1"
+      "v": "102b78751e"
     },
     {
       "id": "castle-12x12-beginner",
@@ -2236,7 +2236,7 @@
       "tiers": {
         "Medium": 500
       },
-      "v": "84f32d93c7"
+      "v": "6cc59afe72"
     },
     {
       "id": "castle-12x12-hard",
@@ -2251,7 +2251,7 @@
       "tiers": {
         "Hard": 500
       },
-      "v": "d04b5dcf40"
+      "v": "a3825a2829"
     },
     {
       "id": "castle-12x12-expert",
@@ -2266,7 +2266,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "02d4654201"
+      "v": "b284d03b79"
     },
     {
       "id": "castle-10x16-beginner",
@@ -2296,7 +2296,7 @@
       "tiers": {
         "Medium": 500
       },
-      "v": "9833949e8f"
+      "v": "acd17ad349"
     },
     {
       "id": "castle-10x16-hard",
@@ -2311,7 +2311,7 @@
       "tiers": {
         "Hard": 500
       },
-      "v": "4ca3653664"
+      "v": "60b09fa321"
     },
     {
       "id": "castle-10x16-expert",
@@ -2326,7 +2326,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "c724d0d543"
+      "v": "9726daf8eb"
     },
     {
       "id": "castle-allgray-8x8",
@@ -2343,7 +2343,7 @@
         "Hard": 201,
         "Expert": 66
       },
-      "v": "cfcc6836f0"
+      "v": "e0c5a687dc"
     },
     {
       "id": "castle-allwhite-8x8",
@@ -2360,7 +2360,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "2750522404"
+      "v": "478517f8dc"
     },
     {
       "id": "castle-allblack-8x8",
@@ -2377,7 +2377,7 @@
         "Hard": 200,
         "Expert": 70
       },
-      "v": "7f1e3cec1c"
+      "v": "df8f877860"
     },
     {
       "id": "castle-sky-6x18",
@@ -2394,7 +2394,7 @@
         "Hard": 201,
         "Expert": 69
       },
-      "v": "31a4bdb4dd"
+      "v": "7ab53287d0"
     },
     {
       "id": "castle-sym-9x9",
@@ -2411,7 +2411,7 @@
         "Hard": 201,
         "Expert": 68
       },
-      "v": "a486cf0d21"
+      "v": "32327491b9"
     },
     {
       "id": "corral-7x7-beginner",
@@ -2783,7 +2783,7 @@
       "tiers": {
         "Medium": 500
       },
-      "v": "b39a46465e"
+      "v": "b194e46a19"
     },
     {
       "id": "geradeweg-8x8-hard",
@@ -2798,7 +2798,7 @@
       "tiers": {
         "Hard": 500
       },
-      "v": "e03a7fe738"
+      "v": "9656427308"
     },
     {
       "id": "geradeweg-8x8-expert",
@@ -2813,7 +2813,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "14e431ad3f"
+      "v": "da40205e92"
     },
     {
       "id": "geradeweg-10x10-beginner",
@@ -2858,7 +2858,7 @@
       "tiers": {
         "Hard": 500
       },
-      "v": "e0720c7897"
+      "v": "a60eac514e"
     },
     {
       "id": "geradeweg-10x10-expert",
@@ -2873,7 +2873,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "1bf38dc722"
+      "v": "d01c9d543c"
     },
     {
       "id": "geradeweg-12x12-beginner",
@@ -2903,7 +2903,7 @@
       "tiers": {
         "Medium": 500
       },
-      "v": "ee334408ef"
+      "v": "e52ee731d3"
     },
     {
       "id": "geradeweg-12x12-hard",
@@ -2918,7 +2918,7 @@
       "tiers": {
         "Hard": 500
       },
-      "v": "deeb4c2416"
+      "v": "f8d03e5583"
     },
     {
       "id": "geradeweg-12x12-expert",
@@ -2963,7 +2963,7 @@
       "tiers": {
         "Medium": 500
       },
-      "v": "b3613b11fc"
+      "v": "5041ad910d"
     },
     {
       "id": "geradeweg-10x16-hard",
@@ -2978,7 +2978,7 @@
       "tiers": {
         "Hard": 500
       },
-      "v": "fb62f7a4f1"
+      "v": "1fd9b67136"
     },
     {
       "id": "geradeweg-10x16-expert",
@@ -2993,7 +2993,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "dfa84972fb"
+      "v": "8165311f1d"
     },
     {
       "id": "shingoki-8x8-beginner",
@@ -3023,7 +3023,7 @@
       "tiers": {
         "Medium": 500
       },
-      "v": "ad4bcf93c3"
+      "v": "784ab020c7"
     },
     {
       "id": "shingoki-8x8-hard",
@@ -3038,7 +3038,7 @@
       "tiers": {
         "Hard": 500
       },
-      "v": "d1133a8b1f"
+      "v": "7bc38c180d"
     },
     {
       "id": "shingoki-8x8-expert",
@@ -3053,7 +3053,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "c7cc809347"
+      "v": "c142f0af15"
     },
     {
       "id": "shingoki-10x10-beginner",
@@ -3083,7 +3083,7 @@
       "tiers": {
         "Medium": 500
       },
-      "v": "7213a69501"
+      "v": "00eb439bf1"
     },
     {
       "id": "shingoki-10x10-hard",
@@ -3098,7 +3098,7 @@
       "tiers": {
         "Hard": 500
       },
-      "v": "60ad4dc7d5"
+      "v": "901be0caff"
     },
     {
       "id": "shingoki-10x10-expert",
@@ -3113,7 +3113,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "ebdaa75077"
+      "v": "b285c657fb"
     },
     {
       "id": "shingoki-12x12-beginner",
@@ -3143,7 +3143,7 @@
       "tiers": {
         "Medium": 500
       },
-      "v": "79a82feb2e"
+      "v": "bab087b186"
     },
     {
       "id": "shingoki-12x12-hard",
@@ -3158,7 +3158,7 @@
       "tiers": {
         "Hard": 500
       },
-      "v": "3fcb8f1f17"
+      "v": "3ecff2eb1b"
     },
     {
       "id": "shingoki-12x12-expert",
@@ -3173,7 +3173,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "1d9387c81c"
+      "v": "8da3d8e513"
     },
     {
       "id": "shingoki-10x16-beginner",
@@ -3203,7 +3203,7 @@
       "tiers": {
         "Medium": 500
       },
-      "v": "0d3f414a48"
+      "v": "b7f5369c0e"
     },
     {
       "id": "shingoki-10x16-hard",
@@ -3218,7 +3218,7 @@
       "tiers": {
         "Hard": 500
       },
-      "v": "a9a30b893b"
+      "v": "0ca4111522"
     },
     {
       "id": "shingoki-10x16-expert",
@@ -3233,7 +3233,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "56bbb1725f"
+      "v": "afab13c9d0"
     },
     {
       "id": "shingoki-white-8x8",
@@ -3250,7 +3250,7 @@
         "Hard": 203,
         "Expert": 55
       },
-      "v": "b8b0bbcbf5"
+      "v": "245b66df18"
     },
     {
       "id": "shingoki-black-8x8",
@@ -3267,7 +3267,7 @@
         "Hard": 201,
         "Expert": 59
       },
-      "v": "5215c73d10"
+      "v": "806bbc79e4"
     },
     {
       "id": "shingoki-gray-8x8",
@@ -3284,7 +3284,7 @@
         "Hard": 8,
         "Expert": 4
       },
-      "v": "c2a687ccbc"
+      "v": "4de5e69bbd"
     },
     {
       "id": "shingoki-allgray-8x8",
@@ -3301,7 +3301,7 @@
         "Hard": 8,
         "Expert": 4
       },
-      "v": "b4fb5d3a29"
+      "v": "9d104c3090"
     },
     {
       "id": "balance-8x8-beginner",
@@ -3331,7 +3331,7 @@
       "tiers": {
         "Medium": 500
       },
-      "v": "0e1a1f04cb"
+      "v": "af955f7d71"
     },
     {
       "id": "balance-8x8-hard",
@@ -3346,7 +3346,7 @@
       "tiers": {
         "Hard": 500
       },
-      "v": "2316b5ae71"
+      "v": "19acfb0f26"
     },
     {
       "id": "balance-8x8-expert",
@@ -3361,7 +3361,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "981e60fdad"
+      "v": "8f790b0360"
     },
     {
       "id": "balance-10x10-beginner",
@@ -3391,7 +3391,7 @@
       "tiers": {
         "Medium": 500
       },
-      "v": "51d325538d"
+      "v": "a71709f10c"
     },
     {
       "id": "balance-10x10-hard",
@@ -3406,7 +3406,7 @@
       "tiers": {
         "Hard": 500
       },
-      "v": "d2e8c80489"
+      "v": "275497412c"
     },
     {
       "id": "balance-10x10-expert",
@@ -3421,7 +3421,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "2221d10c7c"
+      "v": "78bd37bdc6"
     },
     {
       "id": "balance-12x12-beginner",
@@ -3451,7 +3451,7 @@
       "tiers": {
         "Medium": 500
       },
-      "v": "79f1986c1d"
+      "v": "4289013851"
     },
     {
       "id": "balance-12x12-hard",
@@ -3466,7 +3466,7 @@
       "tiers": {
         "Hard": 500
       },
-      "v": "e6035343f2"
+      "v": "6028373851"
     },
     {
       "id": "balance-12x12-expert",
@@ -3481,7 +3481,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "6fd5e7677d"
+      "v": "ad01cf35bd"
     },
     {
       "id": "balance-10x16-beginner",
@@ -3511,7 +3511,7 @@
       "tiers": {
         "Medium": 500
       },
-      "v": "667ebbd30e"
+      "v": "c1e7572066"
     },
     {
       "id": "balance-10x16-hard",
@@ -3526,7 +3526,7 @@
       "tiers": {
         "Hard": 500
       },
-      "v": "4f41fcedf4"
+      "v": "b99e85d91f"
     },
     {
       "id": "balance-10x16-expert",
@@ -3541,7 +3541,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "3217aba3f4"
+      "v": "6240bbe973"
     },
     {
       "id": "balance-unnumbered-8x8",
@@ -3556,7 +3556,7 @@
         "Hard": 8,
         "Expert": 16
       },
-      "v": "d12fc4ce7b"
+      "v": "36158a4523"
     },
     {
       "id": "balance-white-8x8",
@@ -3573,7 +3573,7 @@
         "Hard": 8,
         "Expert": 4
       },
-      "v": "7da1f9a0b4"
+      "v": "2bc1a63e61"
     },
     {
       "id": "balance-black-8x8",
@@ -3590,7 +3590,7 @@
         "Hard": 8,
         "Expert": 4
       },
-      "v": "aa0c55de7a"
+      "v": "249992a81b"
     },
     {
       "id": "hybrid-masyu-simple",
@@ -3615,7 +3615,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "51eb935948"
+      "v": "db05f02dbd"
     },
     {
       "id": "hybrid-slither-masyu",
@@ -3640,7 +3640,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "a363f2f957"
+      "v": "eb164fca5d"
     },
     {
       "id": "hybrid-slither-simple",
@@ -3665,7 +3665,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "a10dd2ae3b"
+      "v": "e11170bff3"
     },
     {
       "id": "hybrid-midloop-masyu",
@@ -3690,7 +3690,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "5fda65140e"
+      "v": "f522913ff6"
     },
     {
       "id": "hybrid-midloop-slither",
@@ -3715,7 +3715,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "a22668de1f"
+      "v": "5f096aa90a"
     },
     {
       "id": "hybrid-midloop-simple",
@@ -3740,7 +3740,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "fb32e94ce3"
+      "v": "10cccbbc6d"
     },
     {
       "id": "hybrid-castle-masyu",
@@ -3765,7 +3765,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "c18158499f"
+      "v": "00fd93f89c"
     },
     {
       "id": "hybrid-castle-slither",
@@ -3790,7 +3790,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "e4f77d65b9"
+      "v": "737f267f71"
     },
     {
       "id": "hybrid-castle-midloop",
@@ -3815,7 +3815,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "ef258c8370"
+      "v": "a3c77d2ffa"
     },
     {
       "id": "hybrid-castle-simple",
@@ -3840,7 +3840,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "b25219ae3c"
+      "v": "34c192d118"
     },
     {
       "id": "hybrid-corral-masyu",
@@ -3990,7 +3990,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "d8cf9a151a"
+      "v": "800ff6c45e"
     },
     {
       "id": "hybrid-geradeweg-slither",
@@ -4015,7 +4015,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "99fa1149f8"
+      "v": "3646608bff"
     },
     {
       "id": "hybrid-geradeweg-midloop",
@@ -4040,7 +4040,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "f0fa2d3077"
+      "v": "94f636e8af"
     },
     {
       "id": "hybrid-geradeweg-castle",
@@ -4065,7 +4065,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "2512a2b5c6"
+      "v": "e2b9f533e1"
     },
     {
       "id": "hybrid-geradeweg-corral",
@@ -4115,7 +4115,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "2f8e135617"
+      "v": "f835f553cc"
     },
     {
       "id": "hybrid-shingoki-masyu",
@@ -4140,7 +4140,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "2be6e8d9d2"
+      "v": "2c9a674274"
     },
     {
       "id": "hybrid-shingoki-slither",
@@ -4165,7 +4165,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "6395c84543"
+      "v": "25a254c208"
     },
     {
       "id": "hybrid-shingoki-midloop",
@@ -4190,7 +4190,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "8e52b54c3b"
+      "v": "7ca423ce30"
     },
     {
       "id": "hybrid-shingoki-castle",
@@ -4215,7 +4215,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "f19a80b2c3"
+      "v": "4d34ddf92f"
     },
     {
       "id": "hybrid-shingoki-corral",
@@ -4265,7 +4265,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "cf3e6059a8"
+      "v": "0eed253f42"
     },
     {
       "id": "hybrid-geradeweg-shingoki",
@@ -4290,7 +4290,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "b1d97087c9"
+      "v": "d090c6747d"
     },
     {
       "id": "hybrid-balance-masyu",
@@ -4315,7 +4315,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "8595a97474"
+      "v": "ab1fc85c7f"
     },
     {
       "id": "hybrid-balance-slither",
@@ -4340,7 +4340,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "c7b61a76ec"
+      "v": "282fa5fa5e"
     },
     {
       "id": "hybrid-balance-midloop",
@@ -4365,7 +4365,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "1232a495cb"
+      "v": "e909bcbcbf"
     },
     {
       "id": "hybrid-balance-castle",
@@ -4390,7 +4390,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "80ebe25896"
+      "v": "0aa9257921"
     },
     {
       "id": "hybrid-balance-corral",
@@ -4440,7 +4440,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "d4da13f597"
+      "v": "4d18b90b65"
     },
     {
       "id": "hybrid-geradeweg-balance",
@@ -4465,7 +4465,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "6b1f6c6139"
+      "v": "00442c828e"
     },
     {
       "id": "hybrid-shingoki-balance",
@@ -4490,7 +4490,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "58b5e1c605"
+      "v": "62c66923c1"
     },
     {
       "id": "entryexit-intro",
@@ -4521,7 +4521,7 @@
         "Hard": 203,
         "Expert": 50
       },
-      "v": "8eecfef6b0"
+      "v": "22f05e6179"
     },
     {
       "id": "doubleback-intro",
@@ -4552,7 +4552,7 @@
         "Hard": 202,
         "Expert": 58
       },
-      "v": "32dbe51094"
+      "v": "79dd2b6617"
     },
     {
       "id": "detour-intro",
@@ -4583,7 +4583,7 @@
         "Hard": 200,
         "Expert": 63
       },
-      "v": "b6525ceaaa"
+      "v": "54c326e96c"
     },
     {
       "id": "uchisoto-intro",
@@ -4614,7 +4614,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "6aa2623717"
+      "v": "03eb1e8803"
     },
     {
       "id": "intro-myopia",
@@ -4645,7 +4645,7 @@
         "Hard": 204,
         "Expert": 52
       },
-      "v": "17f7ca1854"
+      "v": "cd08377796"
     },
     {
       "id": "myopia-ties-8x8",
@@ -4662,7 +4662,7 @@
         "Hard": 208,
         "Expert": 50
       },
-      "v": "77003691e5"
+      "v": "cba0fcddd9"
     },
     {
       "id": "blockslither-intro",
@@ -4693,7 +4693,7 @@
       "group": "Labs",
       "sub": "Block Slitherlink",
       "blurb": "500 Block Slitherlink puzzles across Beginner through Expert featuring merged 2×1, 2×2, L, 1×3, and T blocks, plus 10 oversized 10×10 bonus finales.",
-      "v": "f896a28c4d"
+      "v": "02b203bb99"
     },
     {
       "id": "blockslither-jigsaw-8x8",
@@ -4710,7 +4710,7 @@
       "group": "Labs",
       "sub": "Block Slitherlink",
       "blurb": "500 full-tiled Jigsaw Block Slitherlink puzzles across Beginner through Expert (tiled into polyominoes with clean unnumbered tiles and occasional merged 0s), plus 10 oversized 12×12 bonus finales.",
-      "v": "18a355d92d"
+      "v": "6260cafb60"
     },
     {
       "id": "blockslither-center-8x8",
@@ -4727,7 +4727,7 @@
       "group": "Labs",
       "sub": "Block Slitherlink",
       "blurb": "500 Monolith Slitherlink puzzles across Beginner through Expert on a 7×7 square grid (8×8 dots) anchored by a dead-center numbered 3×3 monolith, plus 10 oversized 9×9 (4×4 monolith) bonus finales.",
-      "v": "0e92eef254"
+      "v": "aaa32e9e1c"
     },
     {
       "id": "blockslither-pentomino",
@@ -4744,7 +4744,7 @@
       "group": "Labs",
       "sub": "Block Slitherlink",
       "blurb": "24 tasting puzzles tiled by all 12 free pentominoes (one of each) on 6×10 and 5×12 square rectangles, across Beginner through Expert.",
-      "v": "d004e02be5"
+      "v": "c420ca94b9"
     },
     {
       "id": "dotchi-intro",

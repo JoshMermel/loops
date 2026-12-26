@@ -684,7 +684,7 @@ addMultiTierBook({
 });
 addMultiTierBook({
   id: 'masyu-symmetry', name: 'Symmetry', label: '🪞 Symmetry (10×10)', group: 'Masyu', sub: 'Bonus',
-  bands: [365, 10, 130, 30, 610, 124, 1900], expertPlus: 10,
+  bands: [365, 10, 230, 30, 610, 124, 1900], expertPlus: 10,
   balanceGroups: true, interleaveGroups: true, maxRun: 3,
   blurb: 'Mirror, diagonal, and 180° symmetric clues and loops.',
   pools: [
@@ -729,7 +729,7 @@ const PATTERN_POOLS = [
 BOOK_RECIPES.push({
   id: 'masyu-patterns', name: 'Patterns', label: '💠 Patterns (9×9 – 13×13)', group: 'Masyu', sub: 'Bonus',
   glob: PATTERN_POOLS.map((p) => p[0]).join(','),
-  tierBands: '0:,0:,0:,0:1300', interleaveGroups: true, maxRun: 2,
+  tierBands: '0:,0:,0:,0:1320', interleaveGroups: true, maxRun: 2,
   blurb: 'Bold shapes & repeating wallpapers — lattice, pillars, hourglass, spiral, brickwork, herringbone, and more.',
 });
 for (const [pool, cols, rows, layout, total, budgetSec, perPuzzleMs] of PATTERN_POOLS) {

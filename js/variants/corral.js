@@ -328,6 +328,16 @@ export function compileCorral(P, raw) {
         awList.push(cw.wall === 'W' ? 1 : 0);
       }
     }
+    if (Array.isArray(raw.inout)) {
+      for (let k = 0; k < raw.inout.length; k++) {
+        const io = raw.inout[k];
+        if (!Number.isInteger(io.r) || !Number.isInteger(io.c) || io.r < 0 || io.c < 0 || io.r >= fr || io.c >= fc) continue;
+        const iof = io.r * fc + io.c;
+        if (faceExt && faceExt[iof]) continue;
+        afList.push(canon(iof));
+        awList.push(io.side === 'I' ? 1 : 0);
+      }
+    }
     _krAnchorF = Int32Array.from(afList);
     _krAnchorWant = Uint8Array.from(awList);
   }
@@ -691,10 +701,17 @@ function buildBasicParity(P, e, captureUnk = false, buildOutMask = false, stFace
 /**
  * Cached shading-first view of dual faces for Corral human rules.
  * Returns `{ conflict, face }` where `face[f]` is `0` (blank), `FACE_IN` (1), or `FACE_OUT` (2).
+ * When `runFreeBookkeeping` already ran `syncAutoFace` for this step (`stepCache.autoFaceSynced`),
+ * reuses `st.face` directly in O(1) without rebuilding the parity DSU or allocating a typed array.
  */
 function buildCorralFaceView(P, st, opts = null) {
   const sc = opts && opts.stepCache;
   if (sc && sc._corralFaceView) return sc._corralFaceView;
+  if (sc && sc.autoFaceSynced && st.face) {
+    const res = sc.autoFaceConflict ? { conflict: true, face: null } : { conflict: false, face: st.face };
+    sc._corralFaceView = res;
+    return res;
+  }
   const bp = buildBasicParity(P, st.e, false, true, st.face || null);
   const F = Math.max(0, (P.rows - 1) * (P.cols - 1));
   let res;
@@ -712,6 +729,62 @@ function buildCorralFaceView(P, st, opts = null) {
   }
   if (sc) sc._corralFaceView = res;
   return res;
+}
+
+/**
+ * Append `['f', hf, col]` for blank face `rf` (expanding all quadrants of an interior void hole
+ * on Castle Wall / Swiss cheese boards so multi-square holes stay consistent with `faceparity.js`).
+ */
+function pushCorralFaceSet(P, face, rf, col, sets, seenHole = null) {
+  if (face[rf] !== 0) return;
+  const hid = P.hasVoids && P.faceHoleId ? P.faceHoleId[rf] : -1;
+  if (hid >= 0) {
+    if (seenHole && seenHole.has(hid)) return;
+    if (seenHole) seenHole.add(hid);
+    const grp = P.holeList[hid];
+    for (let i = 0; i < grp.length; i++) {
+      const hf = grp[i];
+      if (face[hf] === 0) sets.push(['f', hf, col]);
+    }
+  } else {
+    sets.push(['f', rf, col]);
+  }
+}
+
+/** Compute per-vertex E_ON degrees across active dual edges into `dst` (zero allocation). */
+function computeCorralOnDeg(P, e, dst) {
+  dst.fill(0, 0, P.N);
+  const ex = P._krEdgeX, edgeA = P.edgeA, edgeB = P.edgeB;
+  for (let i = 0; i < ex.length; i++) {
+    const x = ex[i];
+    if (e[x] === E_ON) { dst[edgeA[x]]++; dst[edgeB[x]]++; }
+  }
+}
+
+/** Effective side `'I' | 'O' | 'G'` for Corral clue `kr`, consulting `stFace` for resolved Gray clues. */
+function corralSideOf(kr, stFace) {
+  if (kr.side === 'I' || kr.side === 'O') return kr.side;
+  if (stFace) {
+    const fv = stFace[kr.f];
+    if (fv === FACE_IN) return 'I';
+    if (fv === FACE_OUT) return 'O';
+  }
+  return 'G';
+}
+
+/** True if an Inside-resolved Corral clue has an `E_OFF` edge directly on the outer board/void border. */
+function hasInsideBorderOff(P, kr, e, stFace) {
+  if (corralSideOf(kr, stFace) !== 'I') return false;
+  const fr = P.rows - 1, fc = P.cols - 1;
+  const fe = P.faceEdges, faceExt = P.faceExterior || null;
+  const f4 = kr.f * 4;
+  for (let d = 0; d < 4; d++) {
+    const bx = fe[f4 + d];
+    if (bx < 0 || e[bx] !== E_OFF) continue;
+    const nr = kr.r + DR[d], nc = kr.c + DC[d];
+    if (nr < 0 || nr >= fr || nc < 0 || nc >= fc || (faceExt && faceExt[nr * fc + nc])) return true;
+  }
+  return false;
 }
 
 /** Effective side of Corral clue `kr`: FACE_IN (1), FACE_OUT (2), or 0 (unresolved Gray). */
@@ -1596,13 +1669,11 @@ function findCorralExact(P, st, opts = null) {
       const rs = corralRayStatsInto(kr, e, face, wantCol, RS0);
       if (rs.totalMin > kr.n || rs.totalMax !== kr.n || rs.totalMin === kr.n) continue;
       const sets = [];
+      const seenHole = P.hasVoids ? new Set() : null;
       for (let d = 0; d < 4; d++) {
         const rFaces = kr.rayFaces[d];
         const mx = rs.maxV[d];
-        for (let i = 0; i < mx; i++) {
-          const rf = rFaces[i];
-          if (face[rf] === 0) sets.push(['f', rf, wantCol]);
-        }
+        for (let i = 0; i < mx; i++) pushCorralFaceSet(P, face, rFaces[i], wantCol, sets, seenHole);
       }
       if (!sets.length) continue;
       out.push({ sets, info: { corralIdx: ci, face: kr.f, n: kr.n, wantCol, count: sets.length } });
@@ -1652,10 +1723,8 @@ function findCorralBound(P, st, opts = null) {
         if (need <= minV[d]) continue;
         const rFaces = kr.rayFaces[d];
         const sets = [];
-        for (let i = 0; i < need; i++) {
-          const rf = rFaces[i];
-          if (face[rf] === 0) sets.push(['f', rf, wantCol]);
-        }
+        const seenHole = P.hasVoids ? new Set() : null;
+        for (let i = 0; i < need; i++) pushCorralFaceSet(P, face, rFaces[i], wantCol, sets, seenHole);
         if (!sets.length) continue;
         const growOtherDirs = [];
         for (let od = 0; od < 4; od++) {
@@ -1722,8 +1791,10 @@ function findCorralOvershoot(P, st, opts = null) {
       const f0 = kr.rayFaces[d][mn];
       if (face[f0] !== 0) continue;
       const dist = mn + 1;
+      const sets = [];
+      pushCorralFaceSet(P, face, f0, oppCol, sets);
       const cand = {
-        sets: [['f', f0, oppCol]],
+        sets,
         info: {
           corralIdx: ci, face: kr.f, n: kr.n, dir: d,
           f0, wantCol, oppCol, dist, got: rs.totalMin + jmp,
@@ -1794,20 +1865,12 @@ function scanWallCapCorral(P, st, dirtyCorrals, onHit) {
   const ed = P.ed, edgeA = P.edgeA, edgeB = P.edgeB;
   const ekOff = P._ekOff, ekData = P._ekData;
   const corral = P.corral;
-  const fe = P.faceEdges, fr = P.rows - 1, fc = P.cols - 1;
-  const faceExt = P.faceExterior || null;
   const N = P.N;
 
   if (wcSeen.length < corral.length) wcSeen = new Int32Array(corral.length);
   if (wcEdgeSeen.length < P.numEdges) wcEdgeSeen = new Int32Array(P.numEdges);
   if (wcOnDeg.length < N) wcOnDeg = new Uint8Array(N);
-  wcOnDeg.fill(0, 0, N);
-
-  const ex = P._krEdgeX;
-  for (let ei = 0; ei < ex.length; ei++) {
-    const x = ex[ei];
-    if (e[x] === E_ON) { wcOnDeg[edgeA[x]]++; wcOnDeg[edgeB[x]]++; }
-  }
+  computeCorralOnDeg(P, e, wcOnDeg);
 
   wcEdgeStamp++;
   if (wcEdgeStamp === 0x7fffffff) { wcEdgeSeen.fill(0); wcEdgeStamp = 1; }
@@ -1881,20 +1944,7 @@ function scanWallCapCorral(P, st, dirtyCorrals, onHit) {
           if (dirtyCorrals && !dirtyCorrals[ci]) continue;
           const kr = corral[ci];
 
-          let borderHit = false;
-          if (kr.side === 'I') {
-            const f4 = kr.f * 4;
-            for (let d = 0; d < 4; d++) {
-              const bx = fe[f4 + d];
-              if (bx < 0 || e[bx] !== E_OFF) continue;
-              const nr = kr.r + DR[d], nc = kr.c + DC[d];
-              if (nr < 0 || nr >= fr || nc < 0 || nc >= fc || (faceExt && faceExt[nr * fc + nc])) {
-                borderHit = true;
-                break;
-              }
-            }
-          }
-          if (borderHit) {
+          if (hasInsideBorderOff(P, kr, e, st.face)) {
             hit = {
               edge: y, corralIdx: ci, face: kr.f, n: kr.n,
               verts: verts.slice(0, nVerts), forcedOff: forcedOff.slice(0, nOff),
@@ -2038,10 +2088,8 @@ function findCorralSameLine(P, st, opts = null) {
             const sets = [];
             if (wantCol !== 0) {
               const rFaces = kr.rayFaces[dir];
-              for (let i = 0; i < need; i++) {
-                const rf = rFaces[i];
-                if (face[rf] === 0) sets.push(['f', rf, wantCol]);
-              }
+              const seenHole = P.hasVoids ? new Set() : null;
+              for (let i = 0; i < need; i++) pushCorralFaceSet(P, face, rFaces[i], wantCol, sets, seenHole);
             } else {
               const ray = kr.rays[dir];
               for (let i = 0; i < need; i++) {
@@ -2055,7 +2103,11 @@ function findCorralSameLine(P, st, opts = null) {
           const emitRayCap = (kr, dir, mn) => {
             if (wantCol !== 0) {
               const f0 = kr.rayFaces[dir][mn];
-              if (f0 !== undefined && face[f0] === 0) return { sets: [['f', f0, oppCol]], f0 };
+              if (f0 !== undefined && face[f0] === 0) {
+                const sets = [];
+                pushCorralFaceSet(P, face, f0, oppCol, sets);
+                return { sets, f0 };
+              }
               return null;
             }
             const x = kr.rays[dir][mn];
@@ -2298,6 +2350,7 @@ function findCorralSeparate(P, st, opts = null) {
         }
 
         if (bestPosCap === aMaxPos && bestNegCap === aMaxNeg) continue;
+        if (bestPosCap < aMinPos || bestNegCap < aMinNeg) continue;
         const tightTotalMax = slTotMax[i] - (aMaxPos - bestPosCap) - (aMaxNeg - bestNegCap);
         if (tightTotalMax < krA.n) continue;
 
@@ -2307,8 +2360,10 @@ function findCorralSeparate(P, st, opts = null) {
           if (posSame) {
             const f0 = krA.rayFaces[posDir][bestPosCap];
             if (f0 !== undefined && face[f0] === 0) {
+              const sets = [];
+              pushCorralFaceSet(P, face, f0, oppCol, sets);
               out.push({
-                sets: [['f', f0, oppCol]],
+                sets,
                 info: {
                   corralIdx: ciA, corralIdx2: posBlocker,
                   face: krA.f, face2: krB.f, n: krA.n, n2: krB.n,
@@ -2340,8 +2395,10 @@ function findCorralSeparate(P, st, opts = null) {
           if (negSame) {
             const f0 = krA.rayFaces[negDir][bestNegCap];
             if (f0 !== undefined && face[f0] === 0) {
+              const sets = [];
+              pushCorralFaceSet(P, face, f0, oppCol, sets);
               out.push({
-                sets: [['f', f0, oppCol]],
+                sets,
                 info: {
                   corralIdx: ciA, corralIdx2: negBlocker,
                   face: krA.f, face2: krB.f, n: krA.n, n2: krB.n,
@@ -2374,7 +2431,21 @@ function findCorralSeparate(P, st, opts = null) {
           const mMax = d === posDir ? bestPosCap : d === negDir ? bestNegCap : slMax[bA + d];
           const need = krA.n - (tightTotalMax - mMax);
           if (need <= slMin[bA + d]) continue;
-          const blk = (d === posDir ? negBlocker : d === negDir ? posBlocker : (posBlocker >= 0 ? posBlocker : negBlocker));
+          let blk = -1, blk2 = -1;
+          if (d === posDir) {
+            blk = negBlocker;
+          } else if (d === negDir) {
+            blk = posBlocker;
+          } else if (posBlocker >= 0 && negBlocker >= 0) {
+            const needPosOnly = krA.n - (slTotMax[i] - (aMaxPos - bestPosCap) - mMax);
+            const needNegOnly = krA.n - (slTotMax[i] - (aMaxNeg - bestNegCap) - mMax);
+            if (needPosOnly >= need) blk = posBlocker;
+            else if (needNegOnly >= need) blk = negBlocker;
+            else if (aMaxNeg - bestNegCap > aMaxPos - bestPosCap) { blk = negBlocker; blk2 = posBlocker; }
+            else { blk = posBlocker; blk2 = negBlocker; }
+          } else {
+            blk = posBlocker >= 0 ? posBlocker : negBlocker;
+          }
           if (blk < 0) continue;
           const blkDir = blk === posBlocker ? posDir : negDir;
           const blkCap = blk === posBlocker ? bestPosCap : bestNegCap;
@@ -2383,10 +2454,8 @@ function findCorralSeparate(P, st, opts = null) {
           const sets = [];
           if (wantCol !== 0) {
             const rFaces = krA.rayFaces[d];
-            for (let s = 0; s < need; s++) {
-              const rf = rFaces[s];
-              if (face[rf] === 0) sets.push(['f', rf, wantCol]);
-            }
+            const seenHole = P.hasVoids ? new Set() : null;
+            for (let s = 0; s < need; s++) pushCorralFaceSet(P, face, rFaces[s], wantCol, sets, seenHole);
           } else {
             const ray = krA.rays[d];
             for (let s = 0; s < need; s++) {
@@ -2398,6 +2467,13 @@ function findCorralSeparate(P, st, opts = null) {
           const krB = corral[blk];
           const oppDir = d ^ 2;
           const oppMax = oppDir === posDir ? bestPosCap : oppDir === negDir ? bestNegCap : slMax[bA + oppDir];
+          const extraBlk = blk2 >= 0 ? {
+            corralIdx3: blk2,
+            face3: corral[blk2].f,
+            n3: corral[blk2].n,
+            blockDir2: blk2 === posBlocker ? posDir : negDir,
+            cap2: blk2 === posBlocker ? bestPosCap : bestNegCap,
+          } : {};
           out.push({
             sets,
             info: {
@@ -2405,7 +2481,7 @@ function findCorralSeparate(P, st, opts = null) {
               face: krA.f, face2: krB.f, n: krA.n, n2: krB.n,
               dir: d, blockDir: blkDir, axis: axisName,
               mode: 'extend', need, cap: blkCap, overN: blkOverN, minSpan: blkOverSpan,
-              oppDir, oppMax, wantCol,
+              oppDir, oppMax, wantCol, ...extraBlk,
             },
           });
           if (fast) return true;
@@ -2479,10 +2555,8 @@ function findCorralAxisCap(P, st, opts = null) {
           const sets = [];
           if (wantCol !== 0) {
             const rFaces = krA.rayFaces[dir];
-            for (let s = 0; s < need; s++) {
-              const rf = rFaces[s];
-              if (face[rf] === 0) sets.push(['f', rf, wantCol]);
-            }
+            const seenHole = P.hasVoids ? new Set() : null;
+            for (let s = 0; s < need; s++) pushCorralFaceSet(P, face, rFaces[s], wantCol, sets, seenHole);
           } else {
             const ray = krA.rays[dir];
             for (let s = 0; s < need; s++) {
@@ -2635,20 +2709,14 @@ function ensureCorralHotScratch(N, E, K) {
  */
 function findCorralCorridor(P, st) {
   if (!P.hasCorral) return [];
-  const { N, numEdges, ed, nb, edgeA, edgeB, corral, _ekOff: ekOff, _ekData: ekData, faceEdges: fe, corralAt } = P;
+  const { N, numEdges, ed, nb, corral, _ekOff: ekOff, _ekData: ekData, faceEdges: fe, corralAt } = P;
   const fr = P.rows - 1, fc = P.cols - 1;
-  const faceExt = P.faceExterior || null;
   const e = st.e, cell = st.cell;
   const K = corral.length;
   ensureCorralHotScratch(N, numEdges, K);
 
   const onDeg = ccOnDeg;
-  onDeg.fill(0, 0, N);
-  const exList = P._krEdgeX;
-  for (let i = 0; i < exList.length; i++) {
-    const x = exList[i];
-    if (e[x] === E_ON) { onDeg[edgeA[x]]++; onDeg[edgeB[x]]++; }
-  }
+  computeCorralOnDeg(P, e, onDeg);
 
   const isCorr = ccIsCorr;
   isCorr.fill(0, 0, N);
@@ -2719,33 +2787,15 @@ function findCorralCorridor(P, st) {
     if (!touched.length) continue;
 
     // 1. Test corridor = ALL E_OFF
-    const sideOf = (kr) => {
-      if (kr.side === 'I' || kr.side === 'O') return kr.side;
-      if (st.face) {
-        const fv = st.face[kr.f];
-        if (fv === FACE_IN) return 'I';
-        if (fv === FACE_OUT) return 'O';
-      }
-      return 'G';
-    };
     for (let i = 0; i < edges.length; i++) e[edges[i]] = E_OFF;
     let offHit = null;
     for (let ti = 0; ti < touched.length; ti++) {
       const ci = touched[ti];
       const kr = corral[ci];
-      if (sideOf(kr) === 'I') {
-        const f4 = kr.f * 4;
-        for (let d = 0; d < 4; d++) {
-          const bx = fe[f4 + d];
-          if (bx < 0 || e[bx] !== E_OFF) continue;
-          const nr = kr.r + DR[d], nc = kr.c + DC[d];
-          if (nr < 0 || nr >= fr || nc < 0 || nc >= fc || (faceExt && faceExt[nr * fc + nc])) {
-            offHit = { corralIdx: ci, face: kr.f, n: kr.n, mode: 'border' };
-            break;
-          }
-        }
+      if (hasInsideBorderOff(P, kr, e, st.face)) {
+        offHit = { corralIdx: ci, face: kr.f, n: kr.n, mode: 'border' };
+        break;
       }
-      if (offHit) break;
       const rs = rayStatsInto(kr, e, null, RS0);
       if (rs.totalMin > kr.n) {
         offHit = { corralIdx: ci, face: kr.f, n: kr.n, got: rs.totalMin, mode: 'overshoot' };
@@ -2773,7 +2823,7 @@ function findCorralCorridor(P, st) {
     for (let ti = 0; ti < touched.length; ti++) {
       const ci = touched[ti];
       const kr = corral[ci];
-      const s1 = sideOf(kr);
+      const s1 = corralSideOf(kr, st.face);
       if (s1 !== 'G') {
         const f4 = kr.f * 4;
         for (let d = 0; d < 4; d++) {
@@ -2782,7 +2832,7 @@ function findCorralCorridor(P, st) {
           const nr = kr.r + DR[d], nc = kr.c + DC[d];
           if (nr >= 0 && nr < fr && nc >= 0 && nc < fc) {
             const ci2 = corralAt[nr * fc + nc];
-            if (ci2 >= 0 && sideOf(corral[ci2]) === s1) {
+            if (ci2 >= 0 && corralSideOf(corral[ci2], st.face) === s1) {
               onHit = { corralIdx: ci, face: kr.f, n: kr.n, mode: 'split' };
               break;
             }
@@ -2822,20 +2872,13 @@ function findCorralCorridor(P, st) {
  */
 function findCorralCapPinch(P, st) {
   if (!P.hasCorral) return [];
-  const { N, numEdges, ed, nb, edgeA, edgeB, corral, _ekOff: ekOff, _ekData: ekData, faceEdges: fe } = P;
-  const fr = P.rows - 1, fc = P.cols - 1;
-  const faceExt = P.faceExterior || null;
+  const { N, numEdges, ed, nb, edgeA, edgeB, corral, _ekOff: ekOff, _ekData: ekData } = P;
   const e = st.e, cell = st.cell;
   const K = corral.length;
   ensureCorralHotScratch(N, numEdges, K);
 
   const baseDeg = ccOnDeg;
-  baseDeg.fill(0, 0, N);
-  const exList = P._krEdgeX;
-  for (let i = 0; i < exList.length; i++) {
-    const x = exList[i];
-    if (e[x] === E_ON) { baseDeg[edgeA[x]]++; baseDeg[edgeB[x]]++; }
-  }
+  computeCorralOnDeg(P, e, baseDeg);
 
   const out = [];
   const seenStamp = ++cpSeenSeq;
@@ -2887,16 +2930,6 @@ function findCorralCapPinch(P, st) {
     return null;
   };
 
-  const sideOf = (kr) => {
-    if (kr.side === 'I' || kr.side === 'O') return kr.side;
-    if (st.face) {
-      const fv = st.face[kr.f];
-      if (fv === FACE_IN) return 'I';
-      if (fv === FACE_OUT) return 'O';
-    }
-    return 'G';
-  };
-
   const checkCorralsTouchedBy = (edgesList) => {
     let chkTag = ++cpChkSeq;
     if (chkTag >= 0x7fffffff) { cpChecked.fill(0); chkTag = cpChkSeq = 1; }
@@ -2907,16 +2940,8 @@ function findCorralCapPinch(P, st) {
         if (cpChecked[ci] === chkTag) continue;
         cpChecked[ci] = chkTag;
         const kr = corral[ci];
-        if (sideOf(kr) === 'I') {
-          const f4 = kr.f * 4;
-          for (let d = 0; d < 4; d++) {
-            const bx = fe[f4 + d];
-            if (bx < 0 || e[bx] !== E_OFF) continue;
-            const nr = kr.r + DR[d], nc = kr.c + DC[d];
-            if (nr < 0 || nr >= fr || nc < 0 || nc >= fc || (faceExt && faceExt[nr * fc + nc])) {
-              return { kind: 'border', ci, face: kr.f, n: kr.n };
-            }
-          }
+        if (hasInsideBorderOff(P, kr, e, st.face)) {
+          return { kind: 'border', ci, face: kr.f, n: kr.n };
         }
         const rs = rayStatsInto(kr, e, null, RS0);
         if (rs.totalMin > kr.n) return { kind: 'overshoot', ci, face: kr.f, n: kr.n, got: rs.totalMin };
@@ -3349,10 +3374,17 @@ function describeCorralChainStep(P, s, { faceName, edgeName }) {
   const { rule, info = {} } = s;
   const fn = info.face !== undefined ? faceName(P, info.face) : '';
   switch (rule) {
-    case 'corralEdge':
+    case 'corralEdge': {
+      const hasSecond = info.corralIdx2 !== undefined && info.corralIdx2 >= 0 && info.face2 !== undefined && info.face2 >= 0;
+      if (!hasSecond) {
+        return info.val === E_ON
+          ? `the Corral number at ${fn} must sit inside the loop, forcing its outer border fence`
+          : `the Outside Corral number at ${fn} cannot have a fence on the outer border`;
+      }
       return info.val === E_ON
-        ? `the Corral number at ${fn} forces its border/opposite-side fence`
+        ? `adjacent opposite-side Corral numbers at ${fn} and ${faceName(P, info.face2)} must be separated by a fence`
         : `adjacent same-side Corral numbers at ${fn} and ${faceName(P, info.face2)} cannot be separated by a fence`;
+    }
     case 'corralGraySide': {
       const sideWord = info.forcedSide === 'O' ? 'outside' : 'inside';
       return `the gray Corral number at ${fn} must lie ${sideWord} the loop`;
@@ -3368,7 +3400,7 @@ function describeCorralChainStep(P, s, { faceName, edgeName }) {
     case 'corralWallCap':
       return `drawing ${edgeName ? edgeName(P, info.edge) : 'that segment'} would force a degree-2 cross that breaks the ${info.n} at ${fn}`;
     case 'corralSameLine':
-      return `comparing the aligned ${info.n} at ${fn} and ${info.n2} at ${faceName(P, info.face2)} forces shading`;
+      return `comparing the aligned ${info.n} at ${fn} and ${info.n2} at ${faceName(P, info.face2)} forces its ${DIR_WORD[info.dir]} sightline`;
     case 'corralSeparate':
       return `the ${info.n} at ${fn} cannot connect to the ${info.n2} at ${faceName(P, info.face2)}, forcing its ${DIR_WORD[info.dir]} sightline`;
     case 'corralAxisCap':
@@ -3394,24 +3426,27 @@ function explainCorralStep(P, step, helpers) {
     const side = ci >= 0 ? P.corral[ci].side : 'I';
     if (side === 'O') return true;
     if (side === 'G') {
-      if (info.wantCol === FACE_OUT && f === info.face) return true;
       if (st && st.face && st.face[f] === FACE_OUT) return true;
+      if (info.wantCol === FACE_OUT && (f === info.face || f === info.face2 || f === info.face3)) return true;
     }
     return false;
   };
   const clueLabel = (n, f) => (isFaceOut(f) ? `the highlighted Outside ${n}` : `the highlighted ${n}`);
   const twoClueLabels = (n1, f1, n2, f2) => {
     const out1 = isFaceOut(f1) ? 'Outside ' : '';
+    const out2 = !out1 && isFaceOut(f2) ? 'Outside ' : '';
     return n1 !== n2
-      ? [`the highlighted ${out1}${n1}`, `the highlighted ${n2}`]
-      : [`the ${out1}${n1} at ${fRef(f1)}`, `the ${n2} at ${fRef(f2)}`];
+      ? [`the highlighted ${out1}${n1}`, `the highlighted ${out2}${n2}`]
+      : [`the ${out1}${n1} at ${fRef(f1)}`, `the ${out2}${n2} at ${fRef(f2)}`];
   };
   const corralFaces = (fList, extraOut = [], extraFocus = []) => {
     const fin = [], fout = [...extraOut], fclue = [], nudgeFoc = [...extraFocus];
     for (const f of fList) {
       const ci = P.corralAt && f >= 0 ? P.corralAt[f] : -1;
       const side = ci >= 0 ? P.corral[ci].side : 'I';
-      const resolved = side === 'G' && st && st.face ? st.face[f] : (f === info.face && info.wantCol ? info.wantCol : 0);
+      const stCol = side === 'G' && st && st.face ? st.face[f] : 0;
+      const infoCol = side === 'G' && info.wantCol && (f === info.face || f === info.face2 || f === info.face3) ? info.wantCol : 0;
+      const resolved = stCol || infoCol;
       const isOut = side === 'O' || resolved === FACE_OUT;
       if (isOut) {
         if (!fout.includes(f)) fout.push(f);
@@ -3577,7 +3612,9 @@ function explainCorralStep(P, step, helpers) {
     case 'corralSeparate': {
       const [c1, c2] = twoClueLabels(info.n, info.face, info.n2, info.face2);
       const c1Cap = `${c1[0].toUpperCase()}${c1.slice(1)}`;
-      const faces = corralFaces([info.face, info.face2], [], info.f0 !== undefined ? [info.f0] : []);
+      const hasThird = info.face3 !== undefined && info.face3 >= 0;
+      const clueList = hasThird ? [info.face, info.face2, info.face3] : [info.face, info.face2];
+      const faces = corralFaces(clueList, [], info.f0 !== undefined ? [info.f0] : []);
       const overN = info.overN ?? Math.min(info.n, info.n2);
       const bWord = DIR_WORD[info.blockDir];
       const whyClause = info.minSpan
@@ -3598,6 +3635,20 @@ function explainCorralStep(P, step, helpers) {
           text: info.connCap
             ? `Even if ${c1} connects to ${c2}, ${c2} caps their shared ${info.axis} span — ${marks}.`
             : `${c1Cap} can’t connect to ${c2}${whyClause}, so a fence must separate them — ${marks}.`,
+          faces,
+        };
+      }
+      if (hasThird) {
+        const c3 = info.n3 !== info.n && info.n3 !== info.n2
+          ? `the highlighted ${info.n3}`
+          : `the ${info.n3} at ${fRef(info.face3)}`;
+        const bWord2 = DIR_WORD[info.blockDir2];
+        const oppClause = info.oppMax > 0 && info.oppDir !== info.blockDir && info.oppDir !== info.blockDir2
+          ? `. With at most ${info.oppMax} ${info.oppMax === 1 ? 'square' : 'squares'} open ${DIR_WORD[info.oppDir]}, it must extend ${dirWord}`
+          : `, so it must extend ${dirWord}`;
+        return {
+          nudge: `Check whether ${c1} can connect ${bWord} to ${c2} or ${bWord2} to ${c3}.`,
+          text: `${c1Cap} can’t connect ${bWord} to ${c2} (capping ${bWord} at ${info.cap}) or ${bWord2} to ${c3} (capping ${bWord2} at ${info.cap2})${oppClause} — ${marks}.`,
           faces,
         };
       }
@@ -3788,24 +3839,46 @@ export const corralVariant = {
   describeCloseTarget(P, info, { faceName }) {
     const kr = info.corralIdx !== undefined && info.corralIdx >= 0 && P.corral ? P.corral[info.corralIdx] : null;
     if (!kr) return null;
+    const isOut = kr.side === 'O';
     return {
-      label: `the Corral clue ${kr.n} at ${faceName(P, kr.f)}`,
-      shortLabel: `the Corral clue at ${faceName(P, kr.f)}`,
+      label: `the ${isOut ? 'Outside ' : ''}Corral clue ${kr.n} at ${faceName(P, kr.f)}`,
+      shortLabel: `the ${isOut ? 'Outside ' : ''}Corral clue at ${faceName(P, kr.f)}`,
       faces: {
         in: kr.side === 'I' ? [kr.f] : [],
-        out: kr.side === 'O' ? [kr.f] : [],
-        clue: [kr.f],
+        out: isOut ? [kr.f] : [],
+        clue: isOut ? [] : [kr.f],
         focus: [],
+        ...(isOut ? { nudgeFocus: [kr.f] } : {}),
         anchored: true,
       },
     };
   },
   describeBroke(P, broke, { faceName }) {
     switch (broke.kind) {
-      case 'corralOutside':
-        return { text: `the Corral square ${faceName(P, broke.face)} ends up outside the loop`, cells: [], area: [] };
-      case 'corralSplit':
-        return { text: `the loop separates adjacent Corral squares ${faceName(P, broke.face)} and ${faceName(P, broke.face2)}`, cells: [], area: [] };
+      case 'corralOutside': {
+        const kr = broke.corralIdx !== undefined && P.corral ? P.corral[broke.corralIdx] : null;
+        const isOut = kr && kr.side === 'O';
+        return {
+          text: isOut
+            ? `the Outside Corral square ${faceName(P, broke.face)} ends up inside the loop`
+            : `the Corral square ${faceName(P, broke.face)} ends up outside the loop`,
+          cells: [],
+          area: [],
+        };
+      }
+      case 'corralSplit': {
+        const kr1 = broke.corralIdx !== undefined && P.corral ? P.corral[broke.corralIdx] : null;
+        const ci2 = P.corralAt && broke.face2 !== undefined ? P.corralAt[broke.face2] : -1;
+        const kr2 = ci2 >= 0 ? P.corral[ci2] : null;
+        const opp = kr1 && kr2 && kr1.side !== 'G' && kr2.side !== 'G' && kr1.side !== kr2.side;
+        return {
+          text: opp
+            ? `no loop fence separates opposite-side Corral squares ${faceName(P, broke.face)} and ${faceName(P, broke.face2)}`
+            : `the loop separates adjacent Corral squares ${faceName(P, broke.face)} and ${faceName(P, broke.face2)}`,
+          cells: [],
+          area: [],
+        };
+      }
       case 'corralHigh':
         return { text: `the ${broke.n} Corral clue at ${faceName(P, broke.face)} sees too many squares (${broke.got} > ${broke.n})`, cells: [], area: [] };
       case 'corralLow':

@@ -17,9 +17,14 @@ export function explainParityStep(P, { rule, info, targets, roles, nudgeRoles, a
       nudgeRoles.focus.push(a, b);
       const inF = info.cA === FACE_IN ? info.fA : info.fB;
       const outF = info.cA === FACE_OUT ? info.fA : info.fB;
+      const expandHole = (f) => {
+        if (f === info.EXT) return [];
+        const hid = P.hasVoids && P.faceHoleId ? P.faceHoleId[f] : -1;
+        return hid >= 0 ? [...P.holeList[hid]] : [f];
+      };
       faces = {
-        in: inF !== info.EXT ? [inF] : [],
-        out: outF !== info.EXT ? [outF] : [],
+        in: expandHole(inF),
+        out: expandHole(outF),
         clue: [],
         focus: [],
         anchored: true,

@@ -4,7 +4,8 @@ import {
   compile, solve, propagate, cloneState, isSolved, initialState, E_ON, E_OFF, E_UNKNOWN,
   parseCsv, toCsv, symmetryKey, puzzleHash, decodeSolution,
 } from '../js/logic.js';
-import { captureCorralParityBase, setCorralParityBase } from '../js/variants/corral.js';
+import { captureCorralParityBase, setCorralParityBase, corralVariant } from '../js/variants/corral.js';
+import { faceName, edgeName } from '../js/hintcheck.js';
 import { rate, RULES } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
 import { corralStates, earlyLoopEdges } from '../js/clues.js';
@@ -1027,4 +1028,134 @@ test('shading-first Corral rules (corralExact, corralOvershoot tie-breaker, Outs
   for (const id of ['faceBorder', 'corralExact', 'corralBound', 'corralOvershoot', 'corralGraySide', 'corralSameLine', 'shadePocket', 'corralSeparate']) {
     assert.ok((hitCounts.get(id) || 0) >= 1, `expected ${id} to fire in soundness fuzz`);
   }
+});
+
+test('Outside/Gray Corral explanations, nudge spoiler guard, hole expansion, and dual-blocker attribution', () => {
+  // 1b. Outside Corral Stage-1 nudge must not leak target edge endpoints into nudgeRoles.focus
+  const Pout = compile({ name: 'k_out_nudge', rows: 5, cols: 5, clues: [], corral: [{ r: 0, c: 1, n: 2, side: 'O' }] });
+  const stOut = initialState(Pout);
+  stOut.face = new Uint8Array(16);
+  stOut.face[1] = FACE_OUT;
+  stOut.face[2] = FACE_OUT;
+  const bHits = RULES.find((r) => r.id === 'corralBound').find(Pout, stOut);
+  const capHit = bHits.find((h) => h.info.mode === 'exactCap');
+  assert.ok(capHit);
+  const expOut = explainStep(Pout, { rule: 'corralBound', sets: capHit.sets, info: capHit.info }, stOut);
+  assert.deepEqual(expOut.nudgeRoles.focus, [], 'Outside Corral exactCap nudge must not spoil target edge endpoints');
+
+  // 1c. Corral shading rules expand 4-face interior void holes (Castle Wall / Swiss cheese) + faceBorder explain expands holes
+  const Phole = compile({
+    name: 'k_cw_hole_ov',
+    rows: 6,
+    cols: 6,
+    clues: [],
+    castle: [{ r: 2, c: 2, wall: 'G', dir: '', n: -1 }],
+    corral: [{ r: 2, c: 4, n: 3 }],
+  });
+  const stHole = initialState(Phole);
+  stHole.face = new Uint8Array(25);
+  stHole.face[2 * 5 + 3] = FACE_IN;
+  const ovHits = RULES.find((r) => r.id === 'corralOvershoot').find(Phole, stHole);
+  assert.equal(ovHits.length, 1);
+  const holeFaces = ovHits[0].sets.map(([, f]) => f).sort((a, b) => a - b);
+  assert.deepEqual(holeFaces, [6, 7, 11, 12], 'corralOvershoot must shade all 4 quadrants of a Castle Wall interior hole');
+
+  const stFbHole = initialState(Phole);
+  stFbHole.face = new Uint8Array(25);
+  for (const hf of [6, 7, 11, 12]) stFbHole.face[hf] = FACE_IN;
+  stFbHole.face[13] = FACE_OUT;
+  const fbHits = RULES.find((r) => r.id === 'faceBorder').find(Phole, stFbHole);
+  const fbHit = fbHits.find((h) => (h.info.fA === 6 && h.info.fB === 13) || (h.info.fA === 13 && h.info.fB === 6));
+  assert.ok(fbHit);
+  const expFb = explainStep(Phole, { rule: 'faceBorder', sets: fbHit.sets, info: fbHit.info }, stFbHole);
+  assert.deepEqual([...expFb.faces.in].sort((a, b) => a - b), [6, 7, 11, 12], 'faceBorder explain must expand interior void holes');
+
+  // 1d. describeCorralChainStep, describeBroke, describeCloseTarget, and corralFaces on Outside/Gray clues
+  const Pout2 = compile({
+    name: 'k_out_meta',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    corral: [{ r: 0, c: 0, n: 2, side: 'O' }, { r: 0, c: 1, n: 3, side: 'I' }],
+  });
+  const chainDesc = corralVariant.describeChainStep(Pout2, {
+    rule: 'corralEdge',
+    info: { corralIdx: 0, corralIdx2: -1, face: 0, val: E_OFF },
+  }, { faceName, edgeName });
+  assert.ok(!chainDesc.includes('adjacent') && !chainDesc.includes('1–2'), `bad Outside border chain step: ${chainDesc}`);
+
+  const brokeOut = corralVariant.describeBroke(Pout2, { kind: 'corralOutside', corralIdx: 0, face: 0, n: 2 }, { faceName });
+  assert.ok(brokeOut.text.includes('inside'), `Outside clue broke text should say inside: ${brokeOut.text}`);
+  const brokeSplit = corralVariant.describeBroke(Pout2, { kind: 'corralSplit', corralIdx: 0, face: 0, face2: 1 }, { faceName });
+  assert.ok(brokeSplit.text.includes('no loop fence separates opposite-side'), `unexpected opposite-side split broke text: ${brokeSplit.text}`);
+
+  const closeTarget = corralVariant.describeCloseTarget(Pout2, { corralIdx: 0 }, { faceName });
+  assert.ok(closeTarget.faces.out.includes(0) && !closeTarget.faces.clue.includes(0), 'Outside closeTarget must not use blue faces.clue');
+
+  // Gray clue resolved Outside via info.wantCol when st.face[f] === 0 must highlight amber, not blue
+  const Pgray = compile({ name: 'k_gray_col', rows: 5, cols: 5, clues: [], corral: [{ r: 0, c: 0, n: 2, side: 'G' }] });
+  const stGray = initialState(Pgray);
+  stGray.face = new Uint8Array(16); // st.face[0] === 0
+  const expGray = explainStep(Pgray, {
+    rule: 'corralExact',
+    sets: [['f', 1, FACE_OUT]],
+    info: { corralIdx: 0, face: 0, n: 2, wantCol: FACE_OUT, count: 1 },
+  }, stGray);
+  assert.ok(expGray.faces.out.includes(0) && !expGray.faces.clue.includes(0), 'Gray clue with info.wantCol=FACE_OUT must highlight amber');
+
+  // Dual-blocker attribution in findCorralSeparate: both blockers are jointly needed for need=3 down
+  // 5x8 vertices (4x7 faces): row 0 has 2 at (0,1), 5 at (0,3), 3 at (0,6).
+  //   - totalMax for 5 at (0,3) = 1 + 3 (L) + 3 (R) + 3 (D) = 10
+  //   - posBlocker alone (R: 3->1, saves 2): 10 - 2 = 8 -> needDown = 5 - (8 - 3) = 0
+  //   - negBlocker alone (L: 3->0, saves 3): 10 - 3 = 7 -> needDown = 5 - (7 - 3) = 1
+  //   - Both together (saves 5): tightTotalMax = 5 -> needDown = 3 (both blockers required!)
+  const Pdual = compile({
+    name: 'k_sep_dual',
+    rows: 5,
+    cols: 8,
+    clues: [],
+    corral: [{ r: 0, c: 1, n: 2 }, { r: 0, c: 3, n: 5 }, { r: 0, c: 6, n: 3 }],
+  });
+  const stDual = initialState(Pdual);
+  stDual.face = new Uint8Array(28);
+  const sepHits = RULES.find((r) => r.id === 'corralSeparate').find(Pdual, stDual);
+  const downHit = sepHits.find((h) => h.info.corralIdx === 1 && h.info.mode === 'extend' && h.info.dir === 2);
+  assert.ok(downHit, 'expected corralSeparate down extension on 5 at (0,3)');
+  assert.equal(downHit.info.need, 3);
+  assert.equal(downHit.info.corralIdx2, 0, 'stronger blocker (negBlocker idx 0) should be primary');
+  assert.equal(downHit.info.corralIdx3, 2, 'second required blocker (posBlocker idx 2) should be recorded in corralIdx3');
+  const expDual = explainStep(Pdual, { rule: 'corralSeparate', sets: downHit.sets, info: downHit.info }, stDual);
+  assert.equal(expDual.faces.clue.length, 3, 'dual-blocker corralSeparate hint must highlight all 3 clues');
+
+  // 1e. _krAnchorF includes P.inout anchors & scanWallCapCorral recognizes resolved Gray Inside clues
+  const Pio = compile({
+    name: 'k_io_anc',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    corral: [{ r: 0, c: 0, n: 4 }],
+    inout: [{ r: 0, c: 1, side: 'O' }],
+  });
+  assert.ok(Pio._krAnchorF.includes(1), 'compileCorral _krAnchorF must include P.inout anchors');
+
+  const PwcGray = compile({
+    name: 'k_wc_gray',
+    rows: 4,
+    cols: 4,
+    clues: [],
+    corral: [{ r: 0, c: 0, n: 4, side: 'G' }],
+  });
+  const stWcGray = initialState(PwcGray);
+  stWcGray.face = new Uint8Array(9);
+  stWcGray.face[0] = FACE_IN; // resolved Gray clue Inside
+  // Draw left border (0,0)-(1,0) ON so vertex (0,0) has deg 1 -> wait: (0,0) only has top & left, so top is forced.
+  // Instead draw (0,1)-(1,1) ON (deg 1 at (0,1)); vertex (0,1) has top-of-(0,0) (0,0)-(0,1) and (0,1)-(0,2) unknown.
+  // Drawing (0,1)-(0,2) finishes deg 2 at (0,1), crossing out top border (0,0)-(0,1) of the resolved-Inside Gray clue!
+  stWcGray.e[PwcGray.ed[1 * 4 + 2]] = E_ON; // (0,1)-(1,1)
+  const wcHits = RULES.find((r) => r.id === 'corralWallCap').find(PwcGray, stWcGray);
+  const topRight = PwcGray.ed[1 * 4 + 1]; // (0,1)-(0,2)
+  assert.ok(
+    wcHits.some((h) => h.info.mode === 'border' && h.sets.some(([, x, v]) => x === topRight && v === E_OFF)),
+    'corralWallCap must catch border violation on a Gray Corral clue resolved Inside in st.face',
+  );
 });

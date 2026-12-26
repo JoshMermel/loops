@@ -64,7 +64,11 @@ export function explainStep(P, step, st = null) {
           nudgeRoles.area.push(...areaCells);
         }
         const resolvedFaces = exp.faces || ((vFaces.focus.length || vFaces.clue.length) ? vFaces : null);
-        const hasExpFaces = Boolean(exp.faces && ((exp.faces.focus && exp.faces.focus.length) || (exp.faces.clue && exp.faces.clue.length)));
+        const hasExpFaces = Boolean(exp.faces && (
+          (exp.faces.focus && exp.faces.focus.length)
+          || (exp.faces.clue && exp.faces.clue.length)
+          || (exp.faces.nudgeFocus && exp.faces.nudgeFocus.length)
+        ));
         const needFocus = !nudgeRoles.focus.length && !nudgeRoles.clue.length && !nudgeRoles.area.length && !vFaces.focus.length && !vFaces.clue.length && !hasExpFaces;
         if (needFocus) {
           for (const x of [...targets.segOn, ...targets.segOff]) {

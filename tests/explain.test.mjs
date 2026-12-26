@@ -1618,3 +1618,55 @@ test('faceSlither chained slitherPair(2) names the actual neighboring faces of t
   assert.ok(exp28.text.includes('Corner F6 of the highlighted 2 is blocked (both sides or neither)'), exp28.text);
   assert.ok(exp28.text.includes('draw E6–F6 and F6–F7; cross out E7–F7'), exp28.text);
 });
+
+test('non-Corral findFaceShade does not mutate st.face and faceSameOff does not invent phantom Xs on Slitherlink', () => {
+  // 1. rate() and computeHint() (Auto-Shade OFF) agree on every single step of SLITHER-7X7-MEDIUM-006
+  const [raw] = parseCsv(
+    'name,rows,cols,clues,solution,rules,tier,score\n'
+    + 'SLITHER-7X7-MEDIUM-006,8,8,0:6:S3;1:0:S3;1:1:S0;1:2:S0;1:3:S1;2:0:S3;2:2:S2;2:5:S1;2:6:S0;3:0:S2;3:3:S1;3:4:S2;4:1:S1;5:1:S0;5:3:S3;5:5:S3;6:1:S1;6:4:S2;6:6:S3,#6aaaaac69###6a93c#6a9##69696ac#5#5#5#3c5#3c56c55##395553aaaa939,faceShade,Medium,18\n',
+  );
+  const P = compile(raw);
+  const r = rate(P);
+  const marks = {
+    edges: new Uint8Array(P.numEdges),
+    autoE: new Uint8Array(P.numEdges),
+    faces: new Uint8Array((P.rows - 1) * (P.cols - 1)),
+    autoF: new Uint8Array((P.rows - 1) * (P.cols - 1)),
+  };
+  for (const s of r.steps) {
+    if (s.info?.bookkeeping) continue;
+    const h = computeHint(P, marks);
+    assert.equal(h.kind, 'step');
+    assert.equal(h.rule, s.rule, `computeHint diverged from rate(): expected ${s.rule}, got ${h.rule}`);
+    for (const [k, idx, v] of s.sets) {
+      if (k === 'e') marks.edges[idx] = v;
+      else if (k === 'f') marks.faces[idx] = v;
+    }
+  }
+
+  // 2. Auto-Shade ON + Auto-X OFF around a Slitherlink 3: same-shaded adjacent face with NO X drawn
+  //    must NOT let faceSameOff secretly feed a phantom X into slitherCount; instead faceBorder draws the Inside/Outside fence directly.
+  const P3 = compile({
+    name: 'sl_no_phantom_x',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    slither: [{ r: 2, c: 2, n: 3 }],
+  });
+  const m3 = {
+    edges: new Uint8Array(P3.numEdges),
+    autoE: new Uint8Array(P3.numEdges),
+    faces: new Uint8Array(16),
+    autoF: new Uint8Array(16),
+  };
+  // Draw right and bottom of the 3 at face (2,2); shade (1,2) & (2,2) Outside and (2,1) Inside, leaving top edge (2,2) BLANK (no X)
+  const f3 = 2 * 4 + 2;
+  m3.edges[P3.faceEdges[f3 * 4 + 1]] = 1; // R
+  m3.edges[P3.faceEdges[f3 * 4 + 2]] = 1; // D
+  m3.faces[1 * 4 + 2] = 2; // above = Outside
+  m3.faces[f3] = 2;        // 3 itself = Outside
+  m3.faces[2 * 4 + 1] = 1; // left = Inside
+  const h3 = computeHint(P3, m3);
+  assert.equal(h3.kind, 'step');
+  assert.equal(h3.rule, 'faceBorder', `expected faceBorder instead of phantom-X slitherCount, got ${h3.rule}`);
+});

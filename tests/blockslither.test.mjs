@@ -282,9 +282,13 @@ test('Block Slitherlink Polyomino Parity laws (blockFaceOpposite & blockFacePari
   st2.face[1 * 4 + 0] = 1; // left: Inside
   st2.face[1 * 4 + 3] = 2; // right: Outside
   st2.face[2 * 4 + 1] = 1; // bottom-left: Inside
-  // Keep boundary edges of those 5 shaded faces consistent so faceShade has nothing left
+  // Keep boundary edges of those shaded faces consistent so faceShade has nothing left
   st2.e[P2.ed[1 * 4 + 1]] = E_OFF; // top of (0,1)
   st2.e[P2.ed[2 * 4 + 1]] = E_OFF; // top of (0,2)
+  st2.e[P2.ed[3 * 4 + 1]] = E_OFF; // top of (0,3)
+  st2.e[P2.ed[4 * 4 + 2]] = E_OFF; // right of (0,3)
+  st2.e[P2.ed[3 * 4 + 2]] = E_OFF; // shared between (0,2) and (0,3)
+  st2.e[P2.ed[8 * 4 + 1]] = E_OFF; // shared between (0,3) and (1,3)
   st2.e[P2.ed[5 * 4 + 2]] = E_ON;  // left of (1,0)
   st2.e[P2.ed[9 * 4 + 2]] = E_OFF; // right of (1,3)
   st2.e[P2.ed[2 * 4 + 2]] = E_OFF; // shared between (0,1) and (0,2)

@@ -85,7 +85,7 @@ export const LOCAL_MAX = 63;  // imagineLocal (60..63) sits in Hard after direct
 export const HARD_MAX = 79;   // imagineTrace (70..79) sits in Hard behind named structural/shading rules; imagineChain (>= 80) sits in Expert
 const AREA_MIN_COST = 74; // minimum possible cost for a simple area/shading contradiction (Hard: 74..78)
 
-// Medium-tier inner rules allowed inside Expert `imagineChain` (never inside Hard `imagineLocal` or Hard `imagineTrace`).
+// Medium/Hard inner rules allowed inside Expert `imagineChain` (never inside Hard `imagineLocal` or Hard `imagineTrace`).
 const MEDIUM_INNER_RULES = new Set([
   'whiteBothStraight',
   'midLengthForce', 'midVertexParity',
@@ -1402,7 +1402,6 @@ let hypCellBuf = new Int8Array(0);
 let hypEBuf = new Int8Array(0);
 let hypClueBuf = new Int8Array(0);
 let hypShBuf = new Int8Array(0);
-let hypFaceBuf = new Int8Array(0);
 const hypSt = {
   cell: hypCellBuf,
   e: hypEBuf,
@@ -1448,13 +1447,8 @@ function resetHypState(baseState) {
   } else {
     hypSt.shColor = null;
   }
-  if (baseState.face) {
-    if (hypFaceBuf.length !== baseState.face.length) hypFaceBuf = new Int8Array(baseState.face.length);
-    hypFaceBuf.set(baseState.face);
-    hypSt.face = hypFaceBuf;
-  } else {
-    hypSt.face = null;
-  }
+  // `imagine.js` is purely edge/cell/gray-driven and never reads or writes `st.face`.
+  hypSt.face = null;
   hypSt.cycle = baseState.cycle;
   return hypSt;
 }
@@ -1993,6 +1987,15 @@ function candidateEdges(P, st, frontierOnly = false) {
     for (let k = 0; k < P.detour.length; k++) {
       const cells = P.detour[k].cells;
       for (let s = 0; s < cells.length; s++) near[cells[s]] = 1;
+    }
+  }
+  if (P.hasBlockSlither) {
+    for (let k = 0; k < P.bsBlocks.length; k++) {
+      const edges = P.bsBlocks[k].edges;
+      for (let s = 0; s < edges.length; s++) {
+        const x = edges[s];
+        if (x >= 0 && edgeA[x] >= 0) { near[edgeA[x]] = 1; near[edgeB[x]] = 1; }
+      }
     }
   }
   if (P.hasDotchi) {
