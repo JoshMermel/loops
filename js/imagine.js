@@ -11,22 +11,28 @@ import {
 import { onCount, availCount, availAtLeast2, applySets, areaContradiction, areaContradictionDetail } from './topology.js';
 import {
   isSlitherSatisfied, isSlitherEdge, firstUnsatisfiedSlitherOnClose,
-  findEasySlitherStep, slitherContradiction,
 } from './variants/slitherlink.js';
+import {
+  findEasySlitherStep, slitherContradiction,
+} from './variants/slitherlink_rules.js';
 import {
   firstUnsatisfiedMidloop, isMidloopEdge, firstUnsatisfiedMidloopOnClose,
   findEasyMidloopStep, findMediumMidloopStep, midloopContradiction,
 } from './variants/midloop.js';
 import {
   firstUnsatisfiedCastle, firstUnsatisfiedCastleOnClose,
-  findEasyCastleStep, findMediumCastleStep, castleContradiction,
-  captureCastleParityBase, setCastleParityBase,
+  castleContradiction, captureCastleParityBase, setCastleParityBase,
 } from './variants/castlewall.js';
 import {
-  firstUnsatisfiedCorral, firstUnsatisfiedCorralOnClose, isCorralFrontierEdge,
-  findEasyCorralStep, findMediumCorralStep, corralContradiction,
+  findEasyCastleStep, findMediumCastleStep,
+} from './variants/castlewall_rules.js';
+import {
+  firstUnsatisfiedCorral, firstUnsatisfiedCorralOnClose,
   captureCorralParityBase, setCorralParityBase,
 } from './variants/corral.js';
+import {
+  isCorralFrontierEdge, findEasyCorralStep, findMediumCorralStep, corralContradiction,
+} from './variants/corral_rules.js';
 import {
   firstUnsatisfiedInout, firstUnsatisfiedInoutOnClose, isInoutEdge,
   findEasyInoutStep, inoutContradiction,
@@ -57,8 +63,10 @@ import {
 } from './variants/detour.js';
 import {
   firstUnsatisfiedBlockSlither, firstUnsatisfiedBlockSlitherOnClose, isBlockSlitherEdge,
-  findEasyBlockSlitherStep, findMediumBlockSlitherStep, blockSlitherContradiction,
 } from './variants/blockslither.js';
+import {
+  findEasyBlockSlitherStep, findMediumBlockSlitherStep, blockSlitherContradiction,
+} from './variants/blockslither_rules.js';
 import {
   firstUnsatisfiedDotchi, firstUnsatisfiedDotchiOnClose, isDotchiEdge,
   findEasyDotchiStep, findMediumDotchiStep, dotchiContradiction,

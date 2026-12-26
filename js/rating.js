@@ -19,7 +19,7 @@ import {
   findFaceShade, findShadePocket, findShadePocketWall, findClueShade, findFaceClue, findFaceClueChain, findFaceSlither, findFaceSlitherChain, findFaceBlockSlither, findShadeConnect, findShadeConnectClue, findBlackStraightShade, findGraySameDiag,
 } from './faceparity.js';
 import { findSymmetry } from './symmetry.js';
-import { VARIANTS_CANONICAL } from './variants/index.js';
+import { VARIANTS_WITH_RULES as VARIANTS_CANONICAL } from './variants/rules_index.js';
 import { hybridRulesFor } from './variants/hybrids.js';
 import { isSlitherEdge } from './variants/slitherlink.js';
 export { detectSymmetries, findSymmetry } from './symmetry.js';

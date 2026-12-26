@@ -18,8 +18,8 @@
 import { WHITE, BLACK, GRAY, OFF, E_UNKNOWN, E_ON, E_OFF, FACE_IN, FACE_OUT } from './logic.js';
 import { getDualEdges, canonFaceOf, createParityDSU } from './dual.js';
 import { applySlitherParity } from './variants/slitherlink.js';
-import { applyBlockSlitherParity } from './variants/blockslither.js';
-import { VARIANTS_CANONICAL } from './variants/index.js';
+import { applyBlockSlitherParity } from './variants/blockslither_rules.js';
+import { VARIANTS_WITH_RULES as VARIANTS_CANONICAL } from './variants/rules_index.js';
 
 /** Local 2-step Black-leg feasibility check for an unresolved Gray Masyu circle (acyclic copy of rating.js helper). */
 function canGrayBeBlackLegParity(P, st, cl, i, d) {

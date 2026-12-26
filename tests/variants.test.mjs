@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compile, parseCsv, initialState, propagate, E_ON, E_OFF, E_UNKNOWN } from '../js/logic.js';
 import { VARIANTS, VARIANTS_CANONICAL, activeVariants, variantById } from '../js/variants/index.js';
+import { VARIANTS_WITH_RULES, variantWithRulesById } from '../js/variants/rules_index.js';
 import { buildHelpModel, hintClueLabel } from '../js/helptext.js';
 import { explainStep } from '../js/explain.js';
 
@@ -43,11 +44,13 @@ test('VARIANTS registry has complete, unique descriptors in priority and canonic
     assert.equal(typeof v.firstUnsatisfiedOnClose, 'function');
     assert.equal(typeof v.clueStates, 'function');
     assert.equal(typeof v.autoX, 'function');
-    assert.ok(Array.isArray(v.rules) && v.rules.length > 0);
-    assert.equal(typeof v.explain, 'function');
-    assert.equal(typeof v.describeChainStep, 'function');
-    assert.equal(typeof v.describeCloseTarget, 'function');
-    assert.equal(typeof v.describeBroke, 'function');
+    const vr = variantWithRulesById(v.id);
+    assert.ok(vr, `missing VARIANTS_WITH_RULES entry for ${v.id}`);
+    assert.ok(Array.isArray(vr.rules) && vr.rules.length > 0);
+    assert.equal(typeof vr.explain, 'function');
+    assert.equal(typeof vr.describeChainStep, 'function');
+    assert.equal(typeof vr.describeCloseTarget, 'function');
+    assert.equal(typeof vr.describeBroke, 'function');
     assert.equal(typeof v.preservesSymmetry, 'function');
     assert.ok(v.docSection && typeof v.docSection.id === 'string' && typeof v.docSection.title === 'string');
     assert.equal(typeof v.badKeyPrefix, 'string');
@@ -77,7 +80,38 @@ test('VARIANTS registry has complete, unique descriptors in priority and canonic
     seenAnchor.add(v.guideAnchor);
   }
   assert.equal(variantById('nonexistent'), null);
+  assert.equal(variantWithRulesById('nonexistent'), null);
+  assert.deepEqual(VARIANTS_WITH_RULES.map((v) => v.id), VARIANTS_CANONICAL.map((v) => v.id));
   assert.deepEqual(activeVariants(null), []);
+});
+
+test('startup static import graph from js/main.js excludes worker-only rules and explainers', () => {
+  const seen = new Set();
+  const stack = ['js/main.js'];
+  while (stack.length) {
+    const rel = stack.pop();
+    if (seen.has(rel)) continue;
+    seen.add(rel);
+    const src = fs.readFileSync(path.join(root, rel), 'utf8');
+    for (const m of src.matchAll(/(?:import|export)\s+[\s\S]*?from\s+['"](\.[^'"]+)['"]/g)) {
+      stack.push(path.posix.normalize(path.posix.join(path.posix.dirname(rel), m[1])));
+    }
+  }
+  const forbidden = [
+    'js/rating.js',
+    'js/explain.js',
+    'js/faceparity.js',
+    'js/imagine.js',
+    'js/generator.js',
+    'js/variants/rules_index.js',
+    'js/variants/corral_rules.js',
+    'js/variants/blockslither_rules.js',
+    'js/variants/castlewall_rules.js',
+    'js/variants/slitherlink_rules.js',
+  ];
+  for (const mod of forbidden) {
+    assert.equal(seen.has(mod), false, `startup graph must not statically import worker-only module ${mod}`);
+  }
 });
 
 test('buildHelpModel locks cards, controls, guideHref priority, and intro clauses across all 32 shipped clue combinations (plus null)', () => {

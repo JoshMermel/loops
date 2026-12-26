@@ -3,7 +3,7 @@
 // Worker-only coordinator: delegates per-family explanations to js/explain/*.js and variant hooks.
 import { edgeCells } from './logic.js';
 import { ruleLabel } from './rating.js';
-import { VARIANTS_CANONICAL } from './variants/index.js';
+import { VARIANTS_WITH_RULES as VARIANTS_CANONICAL } from './variants/rules_index.js';
 import { explainHybridStep } from './variants/hybrids.js';
 import { cellName, edgeName, faceName, describeMarks } from './hintcheck.js';
 import { joinList, makeAnnotator, normalizeBadges, targetsOf } from './explain/shared.js';

@@ -50,11 +50,13 @@ CSV / raw puzzle
 ## 3. Variant Registry & Where Variants Wire In
 
 [`js/variants/index.js`](../js/variants/index.js) exports two frozen arrays:
-- **`VARIANTS`** (priority order: `corral`, `castlewall`, `midloop`, `slitherlink`, `inout`, `myopia`, `geradeweg`, `shingoki`, `balance`, `regionvisits`, `detour`, `blockslither`): used for solving-guide links and hint clue-label precedence.
-- **`VARIANTS_CANONICAL`** (canonical order: `slitherlink`, `midloop`, `castlewall`, `corral`, `inout`, `myopia`, `geradeweg`, `shingoki`, `balance`, `regionvisits`, `detour`, `blockslither`): used for CSV serialization, `symmetryKey`, `RULES` registration tie-breaks, and `tools/audit_books.mjs`.
+- **`VARIANTS`** (priority order: `corral`, `castlewall`, `midloop`, `slitherlink`, `inout`, `myopia`, `geradeweg`, `shingoki`, `balance`, `regionvisits`, `detour`, `blockslither`, `dotchi`): used for solving-guide links and hint clue-label precedence.
+- **`VARIANTS_CANONICAL`** (canonical order: `slitherlink`, `midloop`, `castlewall`, `corral`, `inout`, `myopia`, `geradeweg`, `shingoki`, `balance`, `regionvisits`, `detour`, `blockslither`, `dotchi`): used for CSV serialization, `symmetryKey`, `RULES` registration tie-breaks, and `tools/audit_books.mjs`.
+
+For large variants (`corral`, `blockslither`, `slitherlink`, `castlewall`), worker-only human rules, explainers, and lookahead helpers live in companion `js/variants/*_rules.js` modules merged via [`js/variants/rules_index.js`](../js/variants/rules_index.js) (`VARIANTS_WITH_RULES`) so initial page load only fetches startup core/display modules (guarded by `tests/variants.test.mjs`).
 
 ### Variant Wiring Checklist
-Registering a descriptor in [`js/variants/index.js`](../js/variants/index.js) wires CSV I/O, symmetry, rotation, `RULES` inclusion, hints, board/print/doc rendering, Help modal, and auditing. Adding a new variant still requires wiring these explicit locations (enforced by `tests/variants.test.mjs`):
+Registering a descriptor in [`js/variants/index.js`](../js/variants/index.js) (and [`js/variants/rules_index.js`](../js/variants/rules_index.js) if rules are split into `*_rules.js`) wires CSV I/O, symmetry, rotation, `RULES` inclusion, hints, board/print/doc rendering, Help modal, and auditing. Adding a new variant still requires wiring these explicit locations (enforced by `tests/variants.test.mjs`):
 1. [`js/variants/index.js`](../js/variants/index.js): register the descriptor in both `VARIANTS` and `VARIANTS_CANONICAL` (and implement `occupiesVoidCell(P, u)` if the variant uses void-backed cells).
 2. [`js/logic.js`](../js/logic.js): wire hot-path CSR edge-wakeups / typed-array worklists in `propagate()` and `solve()`.
 3. [`js/imagine.js`](../js/imagine.js): wire `isFrontierEdge` and any variant step/contradiction fast paths.

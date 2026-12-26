@@ -4,7 +4,10 @@ import {
   compile, solve, propagate, cloneState, isSolved, initialState, E_ON, E_OFF, E_UNKNOWN,
   parseCsv, toCsv, symmetryKey, puzzleHash, decodeSolution,
 } from '../js/logic.js';
-import { captureCorralParityBase, setCorralParityBase, corralVariant } from '../js/variants/corral.js';
+import { captureCorralParityBase, setCorralParityBase } from '../js/variants/corral.js';
+import { variantWithRulesById } from '../js/variants/rules_index.js';
+
+const corralVariant = variantWithRulesById('corral');
 import { faceName, edgeName } from '../js/hintcheck.js';
 import { rate, RULES } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';

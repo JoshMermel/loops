@@ -1,7 +1,7 @@
 // Worker-only hint explanations for Inside/Outside shading and face-parity rules
 // (faceBorder, faceShade, shadePocket, shadePocketWall, shadeConnect*, clueShade, faceClue*, faceSlither*, blockFaceParity).
 import { E_ON, FACE_IN, FACE_OUT, edgeCells } from '../logic.js';
-import { VARIANTS_CANONICAL } from '../variants/index.js';
+import { VARIANTS_WITH_RULES as VARIANTS_CANONICAL } from '../variants/rules_index.js';
 import { cellName, edgeName, describeMarks } from '../hintcheck.js';
 import { plural, joinList } from './shared.js';
 

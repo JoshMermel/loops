@@ -3,7 +3,8 @@
 import { DIR_WORD } from '../constants.js';
 import { WHITE, BLACK, E_ON, E_OFF, FACE_IN, FACE_OUT } from '../logic.js';
 import { oddOpenEnds, checkerImbalance, chokepointCheck } from '../rating.js';
-import { VARIANTS_CANONICAL, hasAnyVertexClue } from '../variants/index.js';
+import { hasAnyVertexClue } from '../variants/index.js';
+import { VARIANTS_WITH_RULES as VARIANTS_CANONICAL } from '../variants/rules_index.js';
 import { describeHybridChainStep } from '../variants/hybrids.js';
 import { cellName, edgeName, faceName, describeMarks } from '../hintcheck.js';
 

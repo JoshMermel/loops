@@ -14,9 +14,11 @@ import {
 } from '../js/marks.js';
 import { castleStates, earlyLoopEdges } from '../js/clues.js';
 import {
-  findCastleTurnPair, findCastleRunBound, findCastleRayDP, findCastleTurnExit, findCastleCrossRay, castleContradiction,
-  captureCastleParityBase, setCastleParityBase,
+  castleContradiction, captureCastleParityBase, setCastleParityBase,
 } from '../js/variants/castlewall.js';
+import {
+  findCastleTurnPair, findCastleRunBound, findCastleRayDP, findCastleTurnExit, findCastleCrossRay,
+} from '../js/variants/castlewall_rules.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
 import { boardSvg } from '../js/print.js';
 import { makeRng, randomLoop, generatePuzzle } from '../js/generator.js';

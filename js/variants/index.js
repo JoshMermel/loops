@@ -4,7 +4,8 @@
 //   Corral -> Castle Wall -> Mid-loop -> Slitherlink -> Inside/Outside -> Myopia -> Geradeweg -> Shingoki -> Balance -> Region Visits -> Detour
 //
 // When adding a new variant:
-//   1. Export a descriptor satisfying VariantDescriptor below and register it in VARIANTS & VARIANTS_CANONICAL.
+//   1. Export a descriptor satisfying VariantDescriptor below and register it in VARIANTS & VARIANTS_CANONICAL
+//      (for large variants, keep worker-only rules/explainers in `*_rules.js` and register in `rules_index.js`).
 //   2. Wire its fast-path CSR wakeups / worklist into js/logic.js (propagate), js/imagine.js (isFrontierEdge),
 //      and js/generator.js (STYLE_DISPATCH).
 
