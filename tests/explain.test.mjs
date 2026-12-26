@@ -1590,3 +1590,20 @@ test('imagine* focusBox includes E_OFF intermediate clue squares, closed earlyCl
   assert.ok(!mainJs.includes('box.style.minHeight'), 'main.js must reserve height on #hint-slot, not #hint-box');
   assert.ok(mainJs.includes("$('hint-slot').style.minHeight"), 'main.js should reserve hint height on #hint-slot');
 });
+
+test('faceSlither chained slitherPair(2) names the actual neighboring faces of the downstream 3/1 square', () => {
+  const rows = parseCsv(fs.readFileSync(path.join(root, 'data', 'slither-7x7-hard.csv'), 'utf8'));
+  const raw = rows.find((r) => r.name === 'SLITHER-7X7-HARD-004');
+  assert.ok(raw, 'expected SLITHER-7X7-HARD-004 in slither-7x7-hard.csv');
+  const P = compile(raw);
+  const r = rate(P);
+  const fsStep = r.steps.find((s) => s.rule === 'faceSlither');
+  assert.ok(fsStep, 'expected faceSlither step on SLITHER-7X7-HARD-004');
+  const exp = explainStep(P, fsStep);
+  assert.ok(
+    exp.text.includes('① and ② are on the same side, so since the highlighted 2 must have 2 Inside and 2 Outside neighbors, ② and ③ must be on opposite sides'),
+    `expected ② and ③ (actual neighbors of the 3), got: ${exp.text}`,
+  );
+  // ② = C3-D4 (face 16) and ③ = D4-E5 (face 24) are the top and right neighbors of the 3 at C4-D5 (face 23)
+  assert.deepEqual(exp.annotations.map((a) => a.id), [10, 16, 24]);
+});

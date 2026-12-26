@@ -1924,10 +1924,10 @@ export const slitherlinkVariant = {
       ? `the two ${adjKind} 3s`
       : `the ${adjKind} 3 squares ${faceName(P, f1)} and ${faceName(P, f2)}`);
     const seenPremise = sharedSeenPremise || new Set();
-    const collectChained = (steps) => {
+    const collectChained = (steps, wantFaces = null) => {
       const parts = [];
       for (const ps of steps) {
-        const txt = describePremiseStep(ps);
+        const txt = describePremiseStep(ps, wantFaces);
         if (txt && !seenPremise.has(txt)) {
           seenPremise.add(txt);
           parts.push(txt);
@@ -1970,7 +1970,8 @@ export const slitherlinkVariant = {
         return `${sq} ${rulePhrase}, and two of its sides touch ${place(pr.node)}, so ${outPhrase}`;
       }
       if (pr.kind === 'chained' && pr.steps && pr.steps.length) {
-        const preParts = collectChained(pr.steps);
+        const want = pr.u !== undefined && pr.v !== undefined ? new Set([pr.u, pr.v]) : null;
+        const preParts = collectChained(pr.steps, want);
         if (premiseOnly) return preParts.join('; ');
         return preParts.length
           ? `${preParts.join('; ')}; since ${sq} ${rulePhrase}, ${outPhrase}`
@@ -1992,18 +1993,29 @@ export const slitherlinkVariant = {
       return `${sq} ${rulePhrase}, so ${outPhrase}`;
     };
 
-    const describePair = (s, isPremise, dstLabel, colLabel) => {
+    const describePair = (s, isPremise, dstLabel, colLabel, wantFaces = null) => {
       const r = s.reason;
       const sq = slDesc(r.face, r.n);
       const pr = s.premise;
+      // When a same-side premise pair `[u, v]` proves a link from one of them (`s.from` or `s.to`)
+      // to a third face, prefer naming whichever of `[u, v]` directly participates in the parent step
+      // (so a chained deduction around a 2 -> 3 names the 3's actual neighbors, e.g. ② and ③).
+      let pA = s.from, pB = s.to;
+      if (isPremise && wantFaces && r.fromXor === 0 && r.from && r.from.length === 2 && pA !== EXT && pB !== EXT) {
+        const [f0, f1] = r.from;
+        if (pA === f0 && f1 !== EXT && !wantFaces.has(pA) && wantFaces.has(f1)) pA = f1;
+        else if (pA === f1 && f0 !== EXT && !wantFaces.has(pA) && wantFaces.has(f0)) pA = f0;
+        if (pB === f0 && f1 !== EXT && !wantFaces.has(pB) && wantFaces.has(f1)) pB = f1;
+        else if (pB === f1 && f0 !== EXT && !wantFaces.has(pB) && wantFaces.has(f0)) pB = f0;
+      }
       let conclusion;
       if (r.n === 2) {
         if (isPremise) {
-          if (s.from === EXT || s.to === EXT) {
-            const other = s.from === EXT ? s.to : s.from;
+          if (pA === EXT || pB === EXT) {
+            const other = pA === EXT ? pB : pA;
             conclusion = `since ${sq} must have 2 Inside and 2 Outside neighbors, ${place(other)} must be Inside`;
           } else {
-            conclusion = `since ${sq} must have 2 Inside and 2 Outside neighbors, ${place(s.from)} and ${place(s.to)} must be on opposite sides`;
+            conclusion = `since ${sq} must have 2 Inside and 2 Outside neighbors, ${place(pA)} and ${place(pB)} must be on opposite sides`;
           }
         } else {
           conclusion = `since ${sq} must have 2 Inside and 2 Outside neighbors, ${dstLabel} must be ${colLabel}`;
@@ -2011,12 +2023,12 @@ export const slitherlinkVariant = {
       } else if (r.fromXor === 0) {
         const verb = r.n === 3 ? 'cannot match both of them' : 'cannot differ from both of them';
         conclusion = isPremise
-          ? `${sq} ${verb}, putting ${place(s.from)} and ${place(s.to)} on ${s.xor ? 'opposite sides' : 'the same side'}`
+          ? `${sq} ${verb}, putting ${place(pA)} and ${place(pB)} on ${s.xor ? 'opposite sides' : 'the same side'}`
           : `${sq} ${verb}, making ${dstLabel} ${colLabel}`;
       } else {
         const used = r.n === 3 ? 'single non-loop side' : 'single loop edge';
         conclusion = isPremise
-          ? `that uses up ${sq}’s ${used}, putting ${place(s.from)} and ${place(s.to)} on ${s.xor ? 'opposite sides' : 'the same side'}`
+          ? `that uses up ${sq}’s ${used}, putting ${place(pA)} and ${place(pB)} on ${s.xor ? 'opposite sides' : 'the same side'}`
           : `that uses up ${sq}’s ${used}, making ${dstLabel} ${colLabel}`;
       }
       if (!pr) return conclusion;
@@ -2030,7 +2042,8 @@ export const slitherlinkVariant = {
         return `${sq} ${sidesDesc}, so ${conclusion}`;
       }
       if (pr.kind === 'chained' && pr.steps && pr.steps.length) {
-        const preParts = collectChained(pr.steps);
+        const want = pr.u !== undefined && pr.v !== undefined ? new Set([pr.u, pr.v]) : null;
+        const preParts = collectChained(pr.steps, want);
         if (premiseOnly) return preParts.join('; ');
         return preParts.length
           ? `${preParts.join('; ')}; then ${conclusion}`
@@ -2043,16 +2056,20 @@ export const slitherlinkVariant = {
             ? `${place(pr.u)} and ${place(pr.v)} are both ${pr.parU === 1 ? 'Inside' : 'Outside'}`
             : `${place(pr.u)} is ${pr.parU === 1 ? 'Inside' : 'Outside'} and ${place(pr.v)} is ${pr.parV === 1 ? 'Inside' : 'Outside'}`;
         } else {
-          pairDesc = `${place(pr.u)} and ${place(pr.v)} are on ${pr.fromXor ? 'opposite sides' : 'the same side'}`;
+          let pu = pr.u, pv = pr.v;
+          if (!pr.fromXor && wantFaces && wantFaces.has(pu) && !wantFaces.has(pv)) {
+            [pu, pv] = [pv, pu];
+          }
+          pairDesc = `${place(pu)} and ${place(pv)} are on ${pr.fromXor ? 'opposite sides' : 'the same side'}`;
         }
         const joiner = (r.n !== 2 && r.fromXor === 1) ? ' — ' : ', so ';
         return `${pairDesc}${joiner}${conclusion}`;
       }
       return conclusion;
     };
-    const describePremiseStep = (ps) => {
+    const describePremiseStep = (ps, wantFaces = null) => {
       if (ps.reason.kind === 'slitherMod2') return describeMod2(ps, true, '', '');
-      if (ps.reason.kind === 'slitherPair') return describePair(ps, true, '', '');
+      if (ps.reason.kind === 'slitherPair') return describePair(ps, true, '', '', wantFaces);
       if (ps.reason.kind === 'slither33' || ps.reason.kind === 'slitherDiag33') {
         const adjKind = ps.reason.kind === 'slither33' ? 'adjacent' : 'diagonal';
         return `${sl33Desc(ps.reason.face, ps.reason.face2, adjKind)} put ${place(ps.from)} and ${place(ps.to)} on ${ps.xor ? 'opposite sides' : 'the same side'}`;
