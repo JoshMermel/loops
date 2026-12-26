@@ -1475,3 +1475,118 @@ test('computeHintFocusBox frames tight local imagine* & multi-clue hints across 
   brd.render(emptyMarks(P), { clueState: [] }, { focusBox: box });
   assert.ok(fakeEl.innerHTML.includes('class="hint-focus-box"'), 'Board.render must emit .hint-focus-box rect');
 });
+
+test('imagine* focusBox includes E_OFF intermediate clue squares, closed earlyClose loops, and suppresses wide proofs', () => {
+  // 8x8 Slitherlink (7x7 squares) matching the C4-D5 "1" + C5-D6 "3" + E5-F6 "3" layout
+  const P = compile({
+    name: 'sl_focus_cov', rows: 8, cols: 8, clues: [],
+    slither: [
+      { r: 3, c: 2, n: 1 }, // C4-D5 (face 23)
+      { r: 4, c: 2, n: 3 }, // C5-D6 (face 30)
+      { r: 4, c: 4, n: 3 }, // E5-F6 (face 32)
+      { r: 0, c: 2, n: 1 }, // C1-D2 (face 2) — distant clue for wide-proof check
+    ],
+  });
+  const edgeOf = (r, c, d) => P.ed[(r * 8 + c) * 4 + d];
+  const f1 = 3 * 7 + 2; // C4-D5
+  const f3a = 4 * 7 + 2; // C5-D6
+  const f3b = 4 * 7 + 4; // E5-F6
+  const fFar = 0 * 7 + 2; // C1-D2
+
+  // Pre-existing segments on C5-C6, C6-D6, and E6-F6/F5-F6/E5-F5? Leave C5-D5, D5-E5, D6-E6 open so D6-E6 triggers the chain.
+  const st = initialState(P);
+  st.e[edgeOf(4, 2, 2)] = E_ON; // C5-C6
+  st.e[edgeOf(5, 2, 1)] = E_ON; // C6-D6
+  st.e[edgeOf(4, 4, 1)] = E_ON; // E5-F5
+  st.e[edgeOf(4, 5, 2)] = E_ON; // F5-F6
+  st.e[edgeOf(5, 4, 1)] = E_ON; // E6-F6
+
+  const hypEdge = edgeOf(5, 3, 1); // D6-E6
+  const c5d5 = edgeOf(4, 2, 1);
+  const d5e5 = edgeOf(4, 3, 1);
+  const c4d4 = edgeOf(3, 2, 1);
+  const c4c5 = edgeOf(3, 2, 2);
+  const d4d5 = edgeOf(3, 3, 2);
+
+  // Step 1: 3 square C5-D6 turns ON C5-D5; Step 2: 1 square C4-D5 turns OFF its other 3 sides;
+  // Step 3: D5 must use D5-E5 -> closes mini-loop C5-D5-E5-F5-F6-E6-D6-C6-C5.
+  // Case A: generic mini-loop ("closes into a separate mini-loop", broke.cell is an unrelated LOOP dot, not named in text)
+  const exp = explainStep(P, {
+    rule: 'imagineChain', tier: 'Expert', weight: 100,
+    sets: [['e', hypEdge, E_OFF]],
+    info: {
+      edge: hypEdge, hyp: E_ON, deduce: E_OFF,
+      steps: [
+        { rule: 'slitherCount', info: { face: f3a, n: 3, mode: 'fill' }, sets: [['e', c5d5, E_ON]] },
+        { rule: 'slitherCount', info: { face: f1, n: 1, mode: 'done' }, sets: [['e', c4d4, E_OFF], ['e', c4c5, E_OFF], ['e', d4d5, E_OFF]] },
+        { rule: 'forcedExits', info: { cell: 4 * 8 + 3 }, sets: [['e', d5e5, E_ON]] },
+      ],
+      broke: { kind: 'earlyClose', cell: 0 },
+    },
+  }, st);
+  assert.ok(exp.proofBounds, 'imagineChain must emit proofBounds');
+  // Without proofBounds, chain (E_ON edges only) stayed in rows 4..5 and omitted the 1 at C4-D5 (row 3..4).
+  assert.deepEqual(exp.proofBounds, { minR: 3, maxR: 5, minC: 2, maxC: 5 });
+  assert.deepEqual(computeHintFocusBox(P, 'imagineChain', exp), { minR: 3, maxR: 5, minC: 2, maxC: 5 });
+
+  // Case B: earlyClose citing distant unsatisfied clue C1-D2 in text/faces.problem -> focusBox suppresses cleanly
+  const expFarTarget = explainStep(P, {
+    rule: 'imagineChain', tier: 'Expert', weight: 100,
+    sets: [['e', hypEdge, E_OFF]],
+    info: {
+      edge: hypEdge, hyp: E_ON, deduce: E_OFF,
+      steps: [
+        { rule: 'slitherCount', info: { face: f3a, n: 3, mode: 'fill' }, sets: [['e', c5d5, E_ON]] },
+        { rule: 'slitherCount', info: { face: f1, n: 1, mode: 'done' }, sets: [['e', c4d4, E_OFF], ['e', c4c5, E_OFF], ['e', d4d5, E_OFF]] },
+        { rule: 'forcedExits', info: { cell: 4 * 8 + 3 }, sets: [['e', d5e5, E_ON]] },
+      ],
+      broke: { kind: 'earlyClose', face: fFar, n: 1 },
+    },
+  }, st);
+  assert.equal(computeHintFocusBox(P, 'imagineChain', expFarTarget), null);
+
+  // If an intermediate E_OFF step references distant square C1-D2 (r=0..1), the full proof spans rows 0..5 -> suppress box
+  const expWide = explainStep(P, {
+    rule: 'imagineChain', tier: 'Expert', weight: 100,
+    sets: [['e', hypEdge, E_OFF]],
+    info: {
+      edge: hypEdge, hyp: E_ON, deduce: E_OFF,
+      steps: [
+        { rule: 'slitherCount', info: { face: f3a, n: 3, mode: 'fill' }, sets: [['e', c5d5, E_ON]] },
+        { rule: 'slitherCount', info: { face: fFar, n: 1, mode: 'done' }, sets: [['e', edgeOf(0, 2, 1), E_OFF]] },
+        { rule: 'forcedExits', info: { cell: 4 * 8 + 3 }, sets: [['e', d5e5, E_ON]] },
+      ],
+      broke: { kind: 'earlyClose', face: f3b, n: 3 },
+    },
+  }, st);
+  assert.equal(expWide.proofBounds.minR, 0);
+  assert.equal(computeHintFocusBox(P, 'imagineChain', expWide), null);
+
+  // earlyClose closing a tall pre-existing snake (rows 0..5) must include the full closed loop and suppress focusBox
+  const stTall = initialState(P);
+  // Pre-existing U-path from D6 up to C1 and across to E6: D6-C6-C5-C4-C3-C2-C1-D1-E1-E2-E3-E4-E5-E6
+  stTall.e[edgeOf(5, 2, 1)] = E_ON; // C6-D6
+  for (let r = 0; r < 5; r++) stTall.e[edgeOf(r, 2, 2)] = E_ON; // C1..C6
+  stTall.e[edgeOf(0, 2, 1)] = E_ON; // C1-D1
+  stTall.e[edgeOf(0, 3, 1)] = E_ON; // D1-E1
+  for (let r = 0; r < 5; r++) stTall.e[edgeOf(r, 4, 2)] = E_ON; // E1..E6
+  const expTallClose = explainStep(P, {
+    rule: 'imagineChain', tier: 'Expert', weight: 90,
+    sets: [['e', hypEdge, E_OFF]],
+    info: {
+      edge: hypEdge, hyp: E_ON, deduce: E_OFF,
+      steps: [],
+      broke: { kind: 'earlyClose', face: f3b, n: 3 },
+    },
+  }, stTall);
+  assert.equal(expTallClose.proofBounds.minR, 0, 'earlyClose must include vertices of the closed mini-loop');
+  assert.equal(expTallClose.proofBounds.maxR, 5);
+  assert.equal(computeHintFocusBox(P, 'imagineChain', expTallClose), null);
+
+  // Layout guard: #hint-box lives inside transparent #hint-slot so minHeight never stretches the dark toast box
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const mainJs = fs.readFileSync(path.join(root, 'js', 'main.js'), 'utf8');
+  assert.match(html, /<div id="hint-slot" class="hint-slot">\s*<div id="hint-box"/);
+  assert.ok(!mainJs.includes('box.style.minHeight'), 'main.js must reserve height on #hint-slot, not #hint-box');
+  assert.ok(mainJs.includes("$('hint-slot').style.minHeight"), 'main.js should reserve hint height on #hint-slot');
+});

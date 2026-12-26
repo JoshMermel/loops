@@ -634,9 +634,10 @@ svg [hidden] { display: none; }
   background: var(--text-primary); color: var(--bg-white); padding: 8px 14px; border-radius: 8px; cursor: pointer; z-index: 2500;
 }
 .toast[hidden] { display: none; }
-.toast.below { position: static; transform: none; margin: 12px auto 0; width: min(560px, 94vw); overflow-anchor: none; }
-.toast.ghost { visibility: hidden; pointer-events: none; }
+.hint-slot { margin: 12px auto 0; width: min(560px, 94vw); overflow-anchor: none; }
 .toast.hint { text-align: left; width: min(560px, 94vw); line-height: 1.45; padding: 10px 14px; }
+.toast.below { position: static; transform: none; margin: 0; width: 100%; max-width: none; overflow-anchor: none; }
+.toast.ghost { visibility: hidden; pointer-events: none; }
 .toast.hint .hint-meta { font-size: 0.75rem; opacity: 0.78; margin-bottom: 3px; font-family: ui-monospace, Menlo, monospace; }
 .toast.hint .hint-more-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin-top: 6px; }
 .toast.hint .hint-more { font-size: 0.8rem; opacity: 0.82; }

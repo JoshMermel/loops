@@ -584,7 +584,7 @@ function dropToast() {
   box.hidden = true;
   box.className = 'toast hint below';
   box.innerHTML = '';
-  box.style.minHeight = '';
+  $('hint-slot').style.minHeight = '';
   hintMinH = 0;
 }
 function dismissToast() {
@@ -631,7 +631,6 @@ const showHint = (meta, text, extraLine, usedRoles, faceLabels = null, clueLabel
   clearTimeout(toastTimer);
   $('toast').hidden = true;
   const box = $('hint-box');
-  if (hintMinH) box.style.minHeight = `${hintMinH}px`;
   showHintToast({
     el: box,
     clearTimer: () => clearTimeout(toastTimer),
@@ -652,7 +651,7 @@ const showHint = (meta, text, extraLine, usedRoles, faceLabels = null, clueLabel
   const h = box.offsetHeight;
   if (h > hintMinH) {
     hintMinH = h;
-    box.style.minHeight = `${hintMinH}px`;
+    $('hint-slot').style.minHeight = `${hintMinH}px`;
   }
 };
 

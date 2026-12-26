@@ -74,6 +74,20 @@ export function computeHintFocusBox(P, rule, item) {
     for (const f of item.faces.focus || []) addFace(f);
     for (const f of item.faces.problem || []) addFace(f);
   }
+  if (item.proofBounds) {
+    const pb = item.proofBounds;
+    if (pb.minR < minR) minR = pb.minR;
+    if (pb.maxR > maxR) maxR = pb.maxR;
+    if (pb.minC < minC) minC = pb.minC;
+    if (pb.maxC > maxC) maxC = pb.maxC;
+  }
+  for (const anns of [item.annotations, item.hypAnnotations]) {
+    for (const a of anns || []) {
+      if (a.kind === 'face') addFace(a.id);
+      else if (a.kind === 'edge') addEdge(a.id);
+      else if (a.kind === 'cell' || a.kind === 'room') addCell(a.id);
+    }
+  }
 
   if (!Number.isFinite(minR)) return null;
   const w = maxC - minC;

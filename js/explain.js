@@ -421,6 +421,142 @@ function describeContradiction(P, broke, finalState) {
 }
 
 /**
+ * Compute the tight dot-coordinate bounding box `{ minR, maxR, minC, maxC }` covering every
+ * participant in an `imagine*` contradiction proof: the hypothesis, every intermediate step's
+ * clues and forced marks (both `E_ON` and `E_OFF`), contradiction clues/regions, and — for
+ * `earlyClose` / `twoLoops` — every vertex on any closed cycle touched by the imagined chain.
+ */
+function computeImagineProofBounds(P, info, rawSteps, chain, finalState) {
+  let minR = Infinity, maxR = -Infinity, minC = Infinity, maxC = -Infinity;
+  const cols = P.cols, fr = P.rows - 1, fc = cols - 1;
+  const addCell = (i) => {
+    if (i === undefined || i === null || i < 0 || i >= P.N) return;
+    const r = (i / cols) | 0, c = i - r * cols;
+    if (r < minR) minR = r;
+    if (r > maxR) maxR = r;
+    if (c < minC) minC = c;
+    if (c > maxC) maxC = c;
+  };
+  const addEdge = (x) => {
+    if (x === undefined || x === null || x < 0 || x >= P.numEdges) return;
+    const [a, b] = edgeCells(P, x);
+    addCell(a);
+    addCell(b);
+  };
+  const addFace = (f) => {
+    if (f === undefined || f === null || f < 0 || f >= fr * fc) return;
+    const r = (f / fc) | 0, c = f - r * fc;
+    addCell(r * cols + c);
+    addCell((r + 1) * cols + c + 1);
+  };
+  const addInfo = (inf) => {
+    if (!inf) return;
+    const cellKeys = [
+      'cell', 'other', 'otherCell', 'sideCell', 'target', 'a', 'b',
+      'w1', 'w2', 'b1', 'b2', 'white', 'corner', 'active', 'j', 'anchor', 'cut',
+    ];
+    for (let k = 0; k < cellKeys.length; k++) addCell(inf[cellKeys[k]]);
+    const cellArrKeys = ['cells', 'whites', 'area', 'closedVerts', 'ends', 'trapEnds'];
+    for (let k = 0; k < cellArrKeys.length; k++) {
+      const arr = inf[cellArrKeys[k]];
+      if (arr) for (let i = 0; i < arr.length; i++) addCell(arr[i]);
+    }
+    addEdge(inf.edge);
+    addEdge(inf.forcedEdge);
+    addEdge(inf.throughEdge);
+    addFace(inf.face);
+    addFace(inf.faceA);
+    addFace(inf.faceB);
+    addFace(inf.face2);
+    if (inf.faces) for (let i = 0; i < inf.faces.length; i++) addFace(inf.faces[i]);
+    if (inf.midIdx >= 0 && P.midloop && P.midloop[inf.midIdx]) {
+      const m = P.midloop[inf.midIdx];
+      if (m.dir === 'C') addCell(m.cell);
+      else { addCell(m.a); addCell(m.b); }
+    }
+    if (inf.castleIdx >= 0 && P.castle && P.castle[inf.castleIdx]) addFace(P.castle[inf.castleIdx].f);
+    if (inf.corralIdx >= 0 && P.corral && P.corral[inf.corralIdx]) addFace(P.corral[inf.corralIdx].f);
+    const myi = inf.myIdx >= 0 ? inf.myIdx : inf.myopiaIdx;
+    if (myi >= 0 && P.myopia && P.myopia[myi]) addFace(P.myopia[myi].f);
+    if (inf.rvIdx >= 0 && P.regionVisits && P.regionVisits[inf.rvIdx]) {
+      for (const c of P.regionVisits[inf.rvIdx].cells) addCell(c);
+    }
+    if (inf.dtIdx >= 0 && P.detour && P.detour[inf.dtIdx]) {
+      for (const c of P.detour[inf.dtIdx].cells) addCell(c);
+    }
+    if (inf.blockIdx >= 0 && P.bsBlocks && P.bsBlocks[inf.blockIdx]) {
+      for (const f of P.bsBlocks[inf.blockIdx].faces) addFace(f);
+    }
+    if (inf.tileIdx >= 0 && P.bsAllTiles && P.bsAllTiles[inf.tileIdx]) {
+      for (const f of P.bsAllTiles[inf.tileIdx].faces) addFace(f);
+    }
+    if (inf.gwIdx >= 0 && P.geradeweg && P.geradeweg[inf.gwIdx]) addCell(P.geradeweg[inf.gwIdx].cell);
+    if (inf.shIdx >= 0 && P.shingoki && P.shingoki[inf.shIdx]) addCell(P.shingoki[inf.shIdx].cell);
+    if (inf.blIdx >= 0 && P.balance && P.balance[inf.blIdx]) addCell(P.balance[inf.blIdx].cell);
+    if (inf.inoutIdx >= 0 && P.inout && P.inout[inf.inoutIdx]) addFace(P.inout[inf.inoutIdx].f);
+  };
+
+  if (info.grayCell >= 0) addCell(info.grayCell);
+  else addEdge(info.edge);
+
+  for (let i = 0; i < rawSteps.length; i++) {
+    const s = rawSteps[i];
+    if (!s) continue;
+    addInfo(s.info);
+    if (s.sets) {
+      for (let k = 0; k < s.sets.length; k++) {
+        const [kind, idx] = s.sets[k];
+        if (kind === 'e') addEdge(idx);
+        else if (kind === 'c' || kind === 'g' || kind === 'sg') addCell(idx);
+        else if (kind === 'f') addFace(idx);
+      }
+    }
+  }
+  for (let i = 0; i < chain.length; i++) addEdge(chain[i]);
+
+  const broke = info.broke;
+  if (broke) {
+    if (broke.kind === 'earlyClose' || broke.kind === 'twoLoops') {
+      if (finalState && chain.length) {
+        const e = finalState.e;
+        const visited = new Uint8Array(P.N);
+        for (let ci = 0; ci < chain.length; ci++) {
+          const x = chain[ci];
+          if (x < 0 || e[x] !== E_ON) continue;
+          const [startA, startB] = edgeCells(P, x);
+          if (visited[startA]) continue;
+          const comp = [startA];
+          let prev = startA, cur = startB, closed = false;
+          for (let guard = 0; guard <= P.N; guard++) {
+            if (cur === startA) { closed = true; break; }
+            comp.push(cur);
+            let nxt = -1;
+            const c4 = cur * 4;
+            for (let d = 0; d < 4; d++) {
+              const ex = P.ed[c4 + d];
+              if (ex >= 0 && e[ex] === E_ON && P.nb[c4 + d] !== prev) { nxt = P.nb[c4 + d]; break; }
+            }
+            if (nxt < 0) break;
+            prev = cur;
+            cur = nxt;
+          }
+          if (closed) {
+            for (let k = 0; k < comp.length; k++) {
+              visited[comp[k]] = 1;
+              addCell(comp[k]);
+            }
+          }
+        }
+      }
+    } else {
+      addInfo(broke);
+    }
+  }
+
+  return Number.isFinite(minR) ? { minR, maxR, minC, maxC } : null;
+}
+
+/**
  * Explain one solver step `{ rule, tier, weight, sets, info }` from position `st`.
  * Returns `{ rule, tier, weight, text, nudge, roles, nudgeRoles, targets, chain, faces }`.
  */
@@ -428,6 +564,7 @@ export function explainStep(P, step, st = null) {
   const { rule, tier, weight, sets, info = {} } = step;
   const targets = targetsOf(sets);
   const roles = { clue: [], area: [], focus: [], problem: [], exit: [], path: [] };
+  let proofBounds = null;
   const nudgeRoles = { clue: [], area: [], focus: [], problem: [], exit: [], path: [] };
   const chain = [];
   const ann = makeAnnotator(P);
@@ -1876,6 +2013,7 @@ export function explainStep(P, step, st = null) {
           hypText = `${hypPrefix}Imagine ${hypStr}${formatChain(shownTagged, clauses.length)} So ${verdict}.`;
         }
       }
+      proofBounds = computeImagineProofBounds(P, info, rawSteps, chain, finalState);
       break;
     }
     case 'tryEdge': {
@@ -1992,6 +2130,7 @@ export function explainStep(P, step, st = null) {
     chain: uniq(chain),
     faces,
     ...(hyp ? { hyp } : {}),
+    ...(proofBounds ? { proofBounds } : {}),
     ...(checker ? { checker: true } : {}),
     ...(annotations ? { annotations } : {}),
     ...(hypText ? { hypText } : {}),
