@@ -2,10 +2,12 @@
 // Pure logic + injectable storage/IndexedDB backends so every path is unit-testable without a browser.
 
 import {
-  SAVE_PREFIX, KEY_SOLVED, KEY_BOOK_SOLVED, KEY_LAST, KEY_FILE_BOOK,
+  SAVE_PREFIX, KEY_SOLVED, KEY_BOOK_SOLVED, KEY_SOLVE_TIMES, KEY_ELAPSED_TIMES,
+  KEY_LAST, KEY_FILE_BOOK,
   readJsonList, readJsonObject, parseBookCountEntry, readBookCountsRaw,
   warnOnce,
 } from './storage_keys.js';
+import { sanitizeTimeMap, mergeSolveTimeMaps } from './timer.js';
 
 export { SAVE_PREFIX };
 export const BACKUP_VERSION = 1;
@@ -132,6 +134,9 @@ export function exportProgress(store, now = new Date()) {
     };
   }
 
+  const solveTimes = sanitizeTimeMap(readJsonObject(store, KEY_SOLVE_TIMES), { positiveOnly: true });
+  const elapsedTimes = sanitizeTimeMap(readJsonObject(store, KEY_ELAPSED_TIMES), { positiveOnly: false });
+
   return {
     app: 'loops',
     version: BACKUP_VERSION,
@@ -139,6 +144,8 @@ export function exportProgress(store, now = new Date()) {
     solved,
     bookSolved,
     saves,
+    ...(Object.keys(solveTimes).length ? { solveTimes } : {}),
+    ...(Object.keys(elapsedTimes).length ? { elapsedTimes } : {}),
     last,
   };
 }
@@ -188,7 +195,8 @@ export function importProgress(store, input, {
 
   if (mode === 'replace') {
     for (const k of store.keys()) {
-      if (k.startsWith(SAVE_PREFIX) || k === KEY_SOLVED || k === KEY_BOOK_SOLVED) {
+      if (k.startsWith(SAVE_PREFIX) || k === KEY_SOLVED || k === KEY_BOOK_SOLVED
+        || k === KEY_SOLVE_TIMES || k === KEY_ELAPSED_TIMES) {
         store.del(k);
       }
     }
@@ -243,6 +251,39 @@ export function importProgress(store, input, {
       else failed++;
     } else {
       savesSkipped++;
+    }
+  }
+
+  // Merge local solve times (keep faster positive time) and in-progress elapsed times (for unsolved puzzles).
+  const incomingSolveTimes = sanitizeTimeMap(data.solveTimes, { positiveOnly: true });
+  const incomingElapsedTimes = sanitizeTimeMap(data.elapsedTimes, { positiveOnly: false });
+  if (mode === 'replace' || Object.keys(incomingSolveTimes).length > 0) {
+    const existingTimes = mode === 'replace'
+      ? {}
+      : sanitizeTimeMap(readJsonObject(store, KEY_SOLVE_TIMES), { positiveOnly: true });
+    const mergedTimes = mergeSolveTimeMaps(existingTimes, incomingSolveTimes);
+    if (Object.keys(mergedTimes).length > 0) {
+      if (!persistProgress(store, KEY_SOLVE_TIMES, JSON.stringify(mergedTimes), onFull)) failed++;
+    } else if (mode === 'replace') {
+      store.del(KEY_SOLVE_TIMES);
+    }
+  }
+  if (mode === 'replace' || Object.keys(incomingElapsedTimes).length > 0) {
+    const existingElapsed = mode === 'replace'
+      ? {}
+      : sanitizeTimeMap(readJsonObject(store, KEY_ELAPSED_TIMES), { positiveOnly: false });
+    const mergedElapsed = { ...existingElapsed };
+    for (const [h, secs] of Object.entries(incomingElapsedTimes)) {
+      if (mergedSolved.has(h)) continue;
+      if (preferBackup || !(h in mergedElapsed)) mergedElapsed[h] = secs;
+    }
+    for (const h of Object.keys(mergedElapsed)) {
+      if (mergedSolved.has(h)) delete mergedElapsed[h];
+    }
+    if (Object.keys(mergedElapsed).length > 0) {
+      if (!persistProgress(store, KEY_ELAPSED_TIMES, JSON.stringify(mergedElapsed), onFull)) failed++;
+    } else if (mode === 'replace') {
+      store.del(KEY_ELAPSED_TIMES);
     }
   }
 

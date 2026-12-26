@@ -11,7 +11,8 @@ import { clueStates, earlyLoopEdges, trappedFullCells } from './clues.js';
 import { VARIANTS } from './variants/index.js';
 import { rotateMarksCW, unrotateMarksCW } from './rotate.js';
 import {
-  SAVE_PREFIX, KEY_SOLVED, KEY_BOOK_SOLVED, readJsonList, readBookCountsRaw, resolveBookCounts,
+  SAVE_PREFIX, KEY_SOLVED, KEY_BOOK_SOLVED, KEY_SOLVE_TIMES, KEY_ELAPSED_TIMES,
+  readJsonList, readBookCountsRaw, resolveBookCounts,
 } from './storage_keys.js';
 
 export const isGivenEdge = (P, x) => Boolean(
@@ -417,7 +418,8 @@ export function createProgressTracker(store, persistProgress, { onSolved } = {})
 
   const clearAllProgress = () => {
     for (const k of store.keys()) {
-      if (k.startsWith(SAVE_PREFIX) || k === KEY_SOLVED || k === KEY_BOOK_SOLVED) {
+      if (k.startsWith(SAVE_PREFIX) || k === KEY_SOLVED || k === KEY_BOOK_SOLVED
+        || k === KEY_SOLVE_TIMES || k === KEY_ELAPSED_TIMES) {
         store.del(k);
       }
     }

@@ -27,10 +27,11 @@ import {
   rememberFileBook as rememberFileBookIn,
 } from './storage.js';
 import {
-  KEY_SEEN_HELP, KEY_DARK, KEY_SOLVED,
+  KEY_SEEN_HELP, KEY_DARK, KEY_SOLVED, KEY_SOLVE_TIMES, KEY_ELAPSED_TIMES,
   KEY_COLOR_LINES, KEY_PATH_PALETTE, KEY_PATH_CUSTOM, KEY_AUTO_X, KEY_AUTO_SHADE,
-  KEY_INCREMENTAL_HINTS,
+  KEY_INCREMENTAL_HINTS, KEY_SHOW_TIMER,
 } from './storage_keys.js';
+import { createSolveTimer } from './timer.js';
 import {
   sameMarks, isPristine as isPristineMarks,
   xSolvedEdges, paintSolvedFaces, analyseBoard, isPuzzleSolved,
@@ -95,7 +96,22 @@ const settings = {
   autoX: store.get(KEY_AUTO_X) === '1',
   autoShade: store.get(KEY_AUTO_SHADE) === '1',
   incrementalHints: store.get(KEY_INCREMENTAL_HINTS) !== '0',
+  showTimer: store.get(KEY_SHOW_TIMER) === '1',
 };
+
+const timerEl = $('timer-display');
+const solveTimer = createSolveTimer({
+  store,
+  persistProgress,
+  visible: settings.showTimer,
+  onDisplay: ({ visible, text, locked, bestText }) => {
+    if (!timerEl) return;
+    timerEl.hidden = !visible;
+    timerEl.textContent = text;
+    timerEl.classList.toggle('solved', locked);
+    timerEl.title = bestText ? `Best time: ${bestText}` : 'Solve timer';
+  },
+});
 
 const AUTO_GRACE_MS = 180;
 const autoGrace = makeAutoGrace({ delayMs: AUTO_GRACE_MS });
@@ -109,13 +125,19 @@ const gestures = createGestureController({
   save: () => save(),
   refresh: () => refresh(),
   updateButtons: () => updateButtons(),
+  onMove: () => solveTimer.startIfNeeded(),
   onFirstMove: () => {
+    solveTimer.startIfNeeded();
     if (!hintWarmEnabled) {
       hintWarmEnabled = true;
       scheduleHintWarm(state.P);
     }
   },
-  onSolved: () => progress.markSolved(state.P, state.book),
+  onReset: () => solveTimer.reset(),
+  onSolved: () => {
+    progress.markSolved(state.P, state.book);
+    solveTimer.onSolved();
+  },
 });
 const {
   reconcileAuto, freshMarks, snapshot, isPristine, flushAuto, undo, redo, reset,
@@ -143,6 +165,7 @@ let lastSaveRaw = null;
 const save = () => {
   const ok = progress.saveMarks(state.baseP, state.rotP, state.rotated, state.marks);
   if (state.baseP) lastSaveRaw = store.get(saveKey(state.baseP));
+  solveTimer.persistProgress();
   return ok;
 };
 const load = (P) => progress.loadMarks(P, { autoX: settings.autoX, autoShade: settings.autoShade, freshMarks });
@@ -211,11 +234,16 @@ window.addEventListener('resize', () => {
   if (fitRaf) return;
   fitRaf = requestAnimationFrame(() => { fitRaf = 0; fitBoard(); });
 });
-window.addEventListener('pagehide', () => flushAuto());
+window.addEventListener('pagehide', () => {
+  flushAuto();
+  solveTimer.pauseForBackground();
+});
 window.addEventListener('storage', (e) => {
   if (!e || !state.baseP) return;
   if (e.key === saveKey(state.baseP)) {
     syncCurrentPuzzleFromStorage();
+  } else if (e.key === KEY_SOLVE_TIMES || e.key === KEY_ELAPSED_TIMES) {
+    solveTimer.reloadFromStorage({ solved: state.solved });
   } else if (e.key === KEY_SOLVED) {
     recomputeLoadedBookCounts();
     if (browseModal?.isOpen?.()) renderBrowse();
@@ -223,7 +251,12 @@ window.addEventListener('storage', (e) => {
   }
 });
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) syncCurrentPuzzleFromStorage();
+  if (document.hidden) {
+    solveTimer.pauseForBackground();
+  } else {
+    syncCurrentPuzzleFromStorage();
+    solveTimer.resumeFromBackground();
+  }
 });
 
 function toggleTurn() {
@@ -244,7 +277,10 @@ function refresh() {
     // Only auto-mark on win/reopen when the corresponding auto setting is ON (so manual choices are never touched)
     if (settings.autoX) xSolvedEdges(state.P, state.marks);
     if (settings.autoShade) paintSolvedFaces(state.P, state.marks);
-    if (freshSolve && !board.gesture) progress.markSolved(state.P, state.book);
+    if (freshSolve && !board.gesture) {
+      progress.markSolved(state.P, state.book);
+      solveTimer.onSolved();
+    }
   }
   state.solved = solved;
   board.render(state.marks, analyse());
@@ -397,6 +433,7 @@ function applyHintMove(item) {
   }
   state.undo.push(before);
   state.redo = [];
+  solveTimer.startIfNeeded();
   save();
   refresh();
   return true;
@@ -504,6 +541,7 @@ const nav = createNavigator({
   onBeforeOpenPuzzle: () => {
     if (board.gesture) board.cancel();
     flushAuto();
+    solveTimer.persistProgress();
   },
   onLastSaveRaw: (raw) => { lastSaveRaw = raw; },
   onAfterOpenPuzzle: ({ book, idx, baseP, layout }) => {
@@ -520,6 +558,7 @@ const nav = createNavigator({
     board.setPuzzle(state.P);
     applyBoardSize(layout.px);
     showInfo();
+    solveTimer.openPuzzle(puzzleHash(baseP), { solved: state.solved });
     refresh();
     scheduleHintWarm(state.P);
   },
@@ -898,6 +937,7 @@ const recomputeLoadedBookCounts = () => {
     sessionHistory.clear();
     state.undo = [];
     state.redo = [];
+    solveTimer.reloadFromStorage({ solved: state.solved, resetActive: true });
     recomputeLoadedBookCounts();
     if (state.P) openPuzzle(state.idx);
     if (browseModal?.isOpen?.()) renderBrowse();
@@ -1089,6 +1129,13 @@ $('setting-incremental-hints').addEventListener('change', (e) => {
   store.set(KEY_INCREMENTAL_HINTS, settings.incrementalHints ? '1' : '0');
 });
 
+$('setting-show-timer').checked = settings.showTimer;
+$('setting-show-timer').addEventListener('change', (e) => {
+  settings.showTimer = e.target.checked;
+  store.set(KEY_SHOW_TIMER, settings.showTimer ? '1' : '0');
+  solveTimer.setVisible(settings.showTimer);
+});
+
 const renderPaletteUI = wirePaletteUI({ $, settings, store, pathColors, board, paletteOptions });
 
 clearBtn.addEventListener('click', () => {
@@ -1099,6 +1146,7 @@ clearBtn.addEventListener('click', () => {
   }
   autoGrace.cancel();
   cloudSync.clearAllAndSync();
+  solveTimer.reloadFromStorage({ solved: false, resetActive: true });
   sessionHistory.clear();
   state.undo = [];
   state.redo = [];
@@ -1116,6 +1164,7 @@ wireBackupButtons({
   onFull: onStorageFull,
   onImported: () => {
     autoGrace.cancel();
+    solveTimer.reloadFromStorage({ solved: state.solved, resetActive: true });
     recomputeLoadedBookCounts();
     sessionHistory.clear();
     state.undo = [];

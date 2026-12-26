@@ -4,6 +4,8 @@
 export const SAVE_PREFIX = 'loops_save_';
 export const KEY_SOLVED = 'loops_solved';
 export const KEY_BOOK_SOLVED = 'loops_book_solved';
+export const KEY_SOLVE_TIMES = 'loops_solve_times';
+export const KEY_ELAPSED_TIMES = 'loops_elapsed_times';
 export const KEY_LAST = 'loops_last';
 export const KEY_BOOK_IDX = 'loops_book_idx';
 export const KEY_FILE_BOOK = 'loops_file_book';
@@ -24,6 +26,7 @@ export const KEY_PATH_CUSTOM = 'loops_pathCustom';
 export const KEY_AUTO_X = 'loops_autoX';
 export const KEY_AUTO_SHADE = 'loops_autoShade';
 export const KEY_INCREMENTAL_HINTS = 'loops_incrementalHints';
+export const KEY_SHOW_TIMER = 'loops_showTimer';
 export const KEY_CHANGELOG_SEEN = 'loops_changelog_seen';
 export const KEY_PRINT_SIZE = 'loops_printSize';
 export const KEY_PRINT_KEY = 'loops_printKey';

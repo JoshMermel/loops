@@ -2,17 +2,21 @@
 // Gracefully falls back to local-only mode whenever Firebase SDK is unavailable (e.g. offline / tests).
 
 import {
-  SAVE_PREFIX, KEY_SOLVED, KEY_BOOK_SOLVED, KEY_OWNER, KEY_CLEARED_AT,
-  KEY_LAST_SYNCED, KEY_DATA_EPOCH, KEY_ASIDE_PREFIX,
+  SAVE_PREFIX, KEY_SOLVED, KEY_BOOK_SOLVED, KEY_SOLVE_TIMES, KEY_ELAPSED_TIMES,
+  KEY_OWNER, KEY_CLEARED_AT, KEY_LAST_SYNCED, KEY_DATA_EPOCH, KEY_ASIDE_PREFIX,
   readJsonList, parseBookCountEntry, readBookCountsRaw,
 } from './storage_keys.js';
+import { sanitizeTimeMap, mergeSolveTimeMaps } from './timer.js';
 
 export const SYNC_COLLECTION = 'loops_users';
 export const OWNER_KEY = KEY_OWNER;
 export const CLEARED_KEY = KEY_CLEARED_AT;
 const LAST_SYNCED_KEY = KEY_LAST_SYNCED;
 export const EPOCH_KEY = KEY_DATA_EPOCH;
-const PROGRESS_PREFIXES = [KEY_SOLVED, KEY_BOOK_SOLVED, SAVE_PREFIX, KEY_CLEARED_AT, KEY_LAST_SYNCED];
+const PROGRESS_PREFIXES = [
+  KEY_SOLVED, KEY_BOOK_SOLVED, KEY_SOLVE_TIMES, KEY_ELAPSED_TIMES,
+  SAVE_PREFIX, KEY_CLEARED_AT, KEY_LAST_SYNCED,
+];
 
 export const FIREBASE_SDK_SCRIPTS = [
   {
@@ -124,6 +128,20 @@ function combineSaved(name, current, other) {
       if (Array.isArray(a) && Array.isArray(b)) {
         return JSON.stringify([...new Set([...a, ...b].filter((h) => typeof h === 'string' && h.length > 0))]);
       }
+    } catch { /* keep current */ }
+  }
+  if (name === KEY_SOLVE_TIMES) {
+    try {
+      return JSON.stringify(mergeSolveTimeMaps(JSON.parse(current), JSON.parse(other)));
+    } catch { /* keep current */ }
+  }
+  if (name === KEY_ELAPSED_TIMES) {
+    try {
+      const merged = {
+        ...sanitizeTimeMap(JSON.parse(other), { positiveOnly: false }),
+        ...sanitizeTimeMap(JSON.parse(current), { positiveOnly: false }),
+      };
+      return JSON.stringify(merged);
     } catch { /* keep current */ }
   }
   return current;

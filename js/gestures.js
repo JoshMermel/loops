@@ -27,6 +27,8 @@ export function createGestureController({
   refresh,
   updateButtons,
   onFirstMove,
+  onMove,
+  onReset,
   onSolved,
 }) {
   const reconcileAuto = (P, m) => {
@@ -114,6 +116,7 @@ export function createGestureController({
         reconcileAuto(P, m);
       }
       refresh();
+      if (onMove) onMove();
     };
     const k = P.grayAt ? P.grayAt[cell] : -1;
     if (k >= 0) { applyCycle(m.grays, m.autoG, k); return; }
@@ -140,6 +143,7 @@ export function createGestureController({
       reconcileAuto(P, m);
     }
     refresh();
+    if (onMove) onMove();
   }
 
   function toggleEdge(x) {
@@ -150,6 +154,7 @@ export function createGestureController({
     m.autoE[x] = 0;
     reconcileAuto(P, m);
     refresh();
+    if (onMove) onMove();
   }
 
   function cycleFace(f, reverse = false) {
@@ -173,6 +178,7 @@ export function createGestureController({
       reconcileAuto(P, m);
     }
     refresh();
+    if (onMove) onMove();
   }
 
   function paintFaceStep(f) {
@@ -189,6 +195,7 @@ export function createGestureController({
     setFaceGroup(P, m, f, val, 0);
     reconcileAuto(P, m);
     refresh();
+    if (onMove) onMove();
   }
 
   function canExtendTip(startEdge, tipCell, nextEdge) {
@@ -232,6 +239,7 @@ export function createGestureController({
     }
     reconcileAuto(P, m);
     refresh();
+    if (onMove) onMove();
     return true;
   }
 
@@ -264,6 +272,7 @@ export function createGestureController({
     }
     reconcileAuto(P, m);
     refresh();
+    if (onMove) onMove();
   }
 
   function undoDragStep() {
@@ -333,6 +342,7 @@ export function createGestureController({
     state.marks = freshMarks(state.P);
     save();
     refresh();
+    if (onReset) onReset();
   }
 
   const boardCallbacks = () => ({

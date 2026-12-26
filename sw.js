@@ -1,7 +1,7 @@
 // Opt-in service worker for offline Loops play.
 // Registered only when the user enables "Offline play" in Settings.
 const CACHE_PREFIX = 'loops-';
-const SHELL_VERSION = '65ec8fba5a';
+const SHELL_VERSION = '8120db4d0a';
 const APP_CACHE = `loops-app-${SHELL_VERSION}`;
 const BOOK_CACHE = 'loops-books-v1';
 const META_CACHE = 'loops-sw-meta';
@@ -83,6 +83,7 @@ const APP_SHELL = [
   'js/storage_keys.js',
   'js/symmetry.js',
   'js/sync.js',
+  'js/timer.js',
   'js/topology.js',
   'js/variants/castlewall.js',
   'js/variants/castlewall_rules.js',
