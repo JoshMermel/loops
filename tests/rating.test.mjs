@@ -9,7 +9,9 @@ import {
 } from '../js/logic.js';
 import { RULES, rate, solvedByRules, nextStep, nextSteps, applySets, TIERS, detectSymmetries, findSymmetry } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
-import { findFaceShade, findFaceClue, findFaceSlither, findShadeConnect, findShadeConnectClue, buildFaceParity } from '../js/faceparity.js';
+import {
+  findFaceBorder, findFaceShade, findShadePocket, findShadePocketWall, findFaceClue, findFaceSlither, findShadeConnect, findShadeConnectClue, buildFaceParity,
+} from '../js/faceparity.js';
 import { facesFromSolvedLoop } from '../js/marks.js';
 import { classifyImagine } from '../js/imagine.js';
 
@@ -141,12 +143,15 @@ test('soundness fuzz: every rule deduction matches the unique exact solution on 
     const truth = exact.solutions[0];
 
     // Step through the human rater and verify EVERY single deduction agrees with `truth`!
+    const truthFaces = facesFromSolvedLoop(P, truth.e);
     const r = rate(P);
     for (const s of r.steps) {
       rulesSeen.add(s.rule);
       for (const [kind, idx, val] of s.sets) {
         if (kind === 'e') {
           assert.equal(val, truth.e[idx], `UNSOUND edge deduction by ${s.rule} on ${P.name} edge ${idx}: deduced ${val}, truth ${truth.e[idx]}`);
+        } else if (kind === 'f') {
+          assert.equal(val, truthFaces[idx], `UNSOUND face deduction by ${s.rule} on ${P.name} face ${idx}: deduced ${val}, truth ${truthFaces[idx]}`);
         } else {
           assert.equal(val, truth.cell[idx], `UNSOUND cell deduction by ${s.rule} on ${P.name} cell ${idx}: deduced ${val}, truth ${truth.cell[idx]}`);
         }
@@ -229,9 +234,8 @@ test('shadeConnect detects trapped-Outside and split-Inside face bottlenecks', (
   assert.ok(expRel.text.includes('same side') && expRel.faces && expRel.faces.anchored === false);
 });
 
-test('shadeConnect and shadeConnectClue detect enclosed pockets and anchor trapped relative groups', () => {
-  // 1. pocketIn: 4x4 board (3x3 faces), center square (1,1) surrounded on all 4 sides by known Inside squares
-  // -> (1,1) cannot reach EXT, so it must be shaded Inside.
+test('shadePocket (Medium), shadePocketWall (Hard), shadeConnect, and shadeConnectClue split pure vs walled pockets and anchor relative groups', () => {
+  // 1. Pure shade pocketIn (shadePocket, Medium): center square (1,1) surrounded on all 4 sides by Inside squares (zero E_ON walls)
   const PpIn = compile({
     name: 'sc_pocket_in',
     rows: 4,
@@ -244,16 +248,17 @@ test('shadeConnect and shadeConnectClue detect enclosed pockets and anchor trapp
   });
   const stIn = initialState(PpIn);
   stIn.face = new Uint8Array(9);
-  const hPIn = findShadeConnect(PpIn, stIn);
+  const hPIn = findShadePocket(PpIn, stIn);
   const hitPIn = hPIn.find((h) => h.info.mode === 'pocketIn');
-  assert.ok(hitPIn, 'expected pocketIn for center square cut off from EXT');
+  assert.ok(hitPIn, 'expected shadePocket pocketIn for center square surrounded by Inside squares');
+  assert.equal(findShadePocketWall(PpIn, stIn).length, 0, 'pure shade pocket must not fire shadePocketWall');
   assert.deepEqual(hitPIn.sets, [['f', 4, 1]]);
-  const expPIn = explainStep(PpIn, { rule: 'shadeConnect', sets: hitPIn.sets, info: hitPIn.info });
-  assert.ok(expPIn.text.includes('outside border') && expPIn.nudge.includes('outside border'));
+  const expPIn = explainStep(PpIn, { rule: 'shadePocket', sets: hitPIn.sets, info: hitPIn.info });
+  assert.ok(expPIn.text.includes('surrounded by Inside squares') && expPIn.nudge.includes('Inside squares'));
   assert.equal(expPIn.faces.anchored, true);
 
-  // 2. pocketOut: 4x5 board (3x4 faces), (1,0) is Inside, (0,1)+(1,1)+(2,1) are Outside -> right pocket (6 squares)
-  // cannot reach Inside, so it must be shaded Outside.
+  // 2. Pure shade pocketOut (shadePocket, Medium): (1,0) is Inside, (0,1)+(1,1)+(2,1) are Outside -> right pocket (6 squares)
+  //    cut off from Inside solely by Outside squares + board edge (zero E_ON walls)
   const PpOut = compile({
     name: 'sc_pocket_out',
     rows: 4,
@@ -266,13 +271,67 @@ test('shadeConnect and shadeConnectClue detect enclosed pockets and anchor trapp
   });
   const stOut = initialState(PpOut);
   stOut.face = new Uint8Array(12);
-  const hPOut = findShadeConnect(PpOut, stOut);
+  const hPOut = findShadePocket(PpOut, stOut);
   const hitPOut = hPOut.find((h) => h.info.mode === 'pocketOut');
-  assert.ok(hitPOut, 'expected pocketOut for 6-square pocket cut off from Inside');
+  assert.ok(hitPOut, 'expected shadePocket pocketOut for 6-square pocket cut off from Inside');
+  assert.equal(findShadePocketWall(PpOut, stOut).length, 0, 'pure shade pocketOut must not fire shadePocketWall');
   assert.equal(hitPOut.sets.length, 6);
   assert.ok(hitPOut.sets.every(([k, , v]) => k === 'f' && v === 2));
-  const expPOut = explainStep(PpOut, { rule: 'shadeConnect', sets: hitPOut.sets, info: hitPOut.info });
-  assert.ok(expPOut.text.includes('cut off from the loop') && expPOut.faces.anchored === true);
+  const expPOut = explainStep(PpOut, { rule: 'shadePocket', sets: hitPOut.sets, info: hitPOut.info });
+  assert.ok(expPOut.text.includes('Outside squares and the board edge') && expPOut.faces.anchored === true);
+
+  // 2b. Wall-enclosed pocket (shadePocketWall, Hard): (0,0) is Inside, and an E_ON loop wall along the
+  //     top/left/bottom of (1,1) plus Inside (1,2) seals (1,1) off from EXT? Even simpler:
+  //     3x4 faces (4x5 verts), (0,0) Inside, (0,1) Outside, E_ON wall separating (1,1)-(1,2) and (2,1)-(2,2)
+  //     with (0,2) Outside -> right pocket (1,2),(2,2),(1,3),(2,3) needs E_ON walls to be cut off from Inside!
+  const PpWall = compile({
+    name: 'sc_pocket_wall',
+    rows: 4,
+    cols: 5,
+    clues: [],
+    inout: [{ r: 1, c: 0, side: 'I' }, { r: 0, c: 1, side: 'O' }],
+  });
+  const stWall = initialState(PpWall);
+  stWall.face = new Uint8Array(12);
+  // Draw E_ON walls on right of (1,1) and right of (2,1), plus (0,2) Outside:
+  // without the E_ON walls, Inside (1,0) can walk (1,0)->(1,1)->(1,2); with E_ON walls, right side is sealed off!
+  stWall.face[0 * 4 + 2] = 2; // (0,2) Outside
+  stWall.e[PpWall.faceEdges[(1 * 4 + 1) * 4 + 1]] = E_ON;
+  stWall.e[PpWall.faceEdges[(2 * 4 + 1) * 4 + 1]] = E_ON;
+  assert.equal(findShadePocket(PpWall, stWall).length, 0, 'wall-enclosed pocket must not fire Medium shadePocket');
+  const hPWall = findShadePocketWall(PpWall, stWall);
+  assert.ok(hPWall.some((h) => h.info.mode === 'pocketOut'), 'expected Hard shadePocketWall for wall-enclosed pocket');
+  const expWall = explainStep(PpWall, { rule: 'shadePocketWall', sets: hPWall[0].sets, info: hPWall[0].info });
+  assert.ok(expWall.text.includes('loop segments') && expWall.faces.anchored === true);
+
+  // 2c. faceBorder (Beginner w=2) draws the fence between directly adjacent opposite-shaded squares in st.face
+  const Pfb = compile({ name: 'fb_test', rows: 4, cols: 4, clues: [] });
+  const stFb = initialState(Pfb);
+  stFb.face = new Uint8Array(9);
+  stFb.face[0] = 1; // (0,0) Inside -> borders EXT on top and left
+  stFb.face[1] = 2; // (0,1) Outside -> opposite to (0,0)
+  const fbHits = findFaceBorder(Pfb, stFb);
+  assert.ok(fbHits.length >= 3, 'expected faceBorder on border edges of (0,0) and shared edge with (0,1)');
+  assert.ok(fbHits.every((h) => h.sets.length === 1 && h.sets[0][0] === 'e' && h.sets[0][2] === E_ON));
+  const expFb = explainStep(Pfb, { rule: 'faceBorder', sets: fbHits[0].sets, info: fbHits[0].info });
+  assert.ok(expFb.text.includes('draw ') && expFb.faces.anchored === true);
+
+  // 2d. shadeConnect emits 1 face shade when st.face is present (across all genres)
+  const PscFace = compile({
+    name: 'sc_in_face',
+    rows: 4,
+    cols: 4,
+    clues: [],
+    inout: [
+      { r: 1, c: 0, side: 'I' }, { r: 1, c: 2, side: 'I' },
+      { r: 0, c: 1, side: 'O' }, { r: 2, c: 1, side: 'O' },
+    ],
+  });
+  const stScFace = initialState(PscFace);
+  stScFace.face = new Uint8Array(9);
+  const hScFace = findShadeConnect(PscFace, stScFace);
+  assert.ok(hScFace.length >= 1 && hScFace[0].info.mode === 'inFace');
+  assert.deepEqual(hScFace[0].sets, [['f', 1 * 3 + 1, 1]], 'shadeConnect must emit 1 face shade when st.face is tracked');
 
   // 3. anchorOutTrap: 4x4 board (3x3 faces), no border anchors; (1,1) has E_ON on all 4 sides? No, E_ON on 3 sides
   // + E_OFF linking its 3 opposite neighbors around the 4th side seals (1,1) away from EXT via its opposite side!
@@ -428,8 +487,16 @@ test('difficulty tier assignments match the calibrated rule ladder', () => {
   assert.equal(tier('blackNoEarlyClose'), 'Medium');
   assert.equal(tier('blackTwoDiagWhites'), 'Medium');
   assert.equal(tier('blackWhiteNoTurn'), 'Medium');
+  assert.equal(tier('faceBorder'), 'Beginner');
+  assert.equal(tier('corralExact'), 'Beginner');
+  assert.equal(tier('corralBound'), 'Beginner');
+  assert.equal(tier('corralOvershoot'), 'Beginner');
+  assert.equal(tier('shadePocket'), 'Medium');
   assert.equal(tier('faceShade'), 'Medium');
-  assert.equal(tier('corralParityBound'), 'Medium');
+  assert.equal(tier('corralSameLine'), 'Medium');
+  assert.equal(tier('corralSeparate'), 'Hard');
+  assert.equal(tier('corralAxisCap'), 'Hard');
+  assert.equal(tier('shadePocketWall'), 'Hard');
   assert.equal(tier('boxStrand'), 'Hard');
   assert.equal(tier('whiteCornerPinch'), 'Hard');
   assert.equal(tier('whiteDeadEndPinch'), 'Hard');

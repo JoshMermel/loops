@@ -563,7 +563,7 @@ function shortestPath(adj, src, dst, maxDepth = Infinity, maxSeq = Infinity) {
  * existing `st.face` across known `E_ON` / `E_OFF` edges and interior void holes).
  * Matches `autoShadeCompute` in `js/marks.js` and is a no-op when `st.face` is null.
  */
-function syncAutoFace(P, st, opts = null) {
+export function syncAutoFace(P, st, opts = null) {
   if (!st.face) return;
   const sc = opts && opts.stepCache;
   if (sc && sc.autoFaceSynced) return;
@@ -580,6 +580,81 @@ function syncAutoFace(P, st, opts = null) {
       st.face[f] = diff[cf] === 1 ? FACE_IN : FACE_OUT;
     }
   }
+}
+
+/**
+ * Fast O(dual.n) conflict check between explicit `st.face` shading and drawn/crossed edges `st.e`:
+ * returns true if any E_ON edge separates two same-shaded faces or any E_OFF edge separates two
+ * opposite-shaded faces (counting exterior EXT as FACE_OUT).
+ */
+export function hasFaceEdgeConflict(P, st) {
+  if (!st.face || P.rows < 2 || P.cols < 2) return false;
+  const face = st.face;
+  const e = st.e;
+  const dual = getDualEdges(P);
+  const { ex, fa, fb, EXT, n } = dual;
+  for (let i = 0; i < n; i++) {
+    const ev = e[ex[i]];
+    if (ev === E_UNKNOWN) continue;
+    const u = fa[i], v = fb[i];
+    if (u === EXT && v === EXT) continue;
+    const cA = u === EXT ? FACE_OUT : face[u];
+    const cB = v === EXT ? FACE_OUT : face[v];
+    if (cA === 0 || cB === 0) continue;
+    if (ev === E_ON && cA === cB) return true;
+    if (ev === E_OFF && cA !== cB) return true;
+  }
+  return false;
+}
+
+/**
+ * Free bookkeeping finder (`faceSameOff`): cross out any undecided edge separating two directly
+ * adjacent squares that already carry the same explicit `st.face` side (or an Outside square and EXT).
+ */
+export function findFaceSameOff(P, st) {
+  if (!st.face || P.rows < 2 || P.cols < 2) return [];
+  const face = st.face;
+  const e = st.e;
+  const dual = getDualEdges(P);
+  const { ex, fa, fb, EXT, n } = dual;
+  const sets = [];
+  for (let i = 0; i < n; i++) {
+    const x = ex[i];
+    if (e[x] !== E_UNKNOWN) continue;
+    const u = fa[i], v = fb[i];
+    if (u === EXT && v === EXT) continue;
+    const cA = u === EXT ? FACE_OUT : face[u];
+    const cB = v === EXT ? FACE_OUT : face[v];
+    if (cA !== 0 && cA === cB) sets.push(['e', x, E_OFF]);
+  }
+  return sets.length ? [{ sets, info: {} }] : [];
+}
+
+/**
+ * Beginner rule (`faceBorder`): draw the loop fence on any undecided edge separating two directly
+ * adjacent squares that already carry opposite explicit `st.face` sides (or an Inside square and EXT).
+ */
+export function findFaceBorder(P, st, opts = null) {
+  if (!st.face || P.rows < 2 || P.cols < 2) return [];
+  const fast = !!(opts && opts.fast);
+  const face = st.face;
+  const e = st.e;
+  const dual = getDualEdges(P);
+  const { ex, fa, fb, EXT, n } = dual;
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const x = ex[i];
+    if (e[x] !== E_UNKNOWN) continue;
+    const u = fa[i], v = fb[i];
+    if (u === EXT && v === EXT) continue;
+    const cA = u === EXT ? FACE_OUT : face[u];
+    const cB = v === EXT ? FACE_OUT : face[v];
+    if (cA !== 0 && cB !== 0 && cA !== cB) {
+      out.push({ sets: [['e', x, E_ON]], info: { edge: x, fA: u, fB: v, EXT, cA, cB } });
+      if (fast) return out;
+    }
+  }
+  return out;
 }
 
 /**
@@ -1712,7 +1787,7 @@ function findShadeConnectCore(P, st, opts, advanced) {
       const focusFaces = [];
       expandNode(w, focusFaces);
       const sets = (anchored && st.face && st.face[w] === 0)
-        ? focusFaces.map((f) => ['f', f, side === 1 ? FACE_IN : FACE_OUT])
+        ? focusFaces.filter((f) => st.face[f] === 0).map((f) => ['f', f, side === 1 ? FACE_IN : FACE_OUT])
         : edgeSets;
       if (!sets.length) continue;
 
@@ -1829,9 +1904,10 @@ function findShadeConnectCore(P, st, opts, advanced) {
   if (inNodes.length >= 2 && !(fast && out.length)) scanSide(1, inNodes[0], inNodes, true, outNodes);
 
   // Enclosed uncolored pockets (Jordan Curve reachability):
-  //   - Uncolored pocket cut off from EXT by known Inside + loop lines -> MUST be Inside (`pocketIn`).
-  //   - Uncolored pocket cut off from known Inside by known Outside + loop lines -> MUST be Outside (`pocketOut`).
-  if (inNodes.length > 0 && !(fast && out.length)) {
+  // For basic (`!advanced`), anchored pockets are already handled cleanly by `shadePocket` (Medium, pure
+  // shade/border-bounded) and `shadePocketWall` (Hard, wall-enclosed) right before `shadeConnect`.
+  // In advanced mode (`shadeConnectClue`), clue-parity can create new pockets, so scan them here.
+  if (advanced && inNodes.length > 0 && !(fast && out.length)) {
     bfsSeeds([EXT], 1, vis);
     bfsSeeds(inNodes, 0, vis2);
     // Abort on contradictory state (an uncolored face unreachable from BOTH EXT and Inside)
@@ -2122,6 +2198,243 @@ function findShadeConnectCore(P, st, opts, advanced) {
     }
   }
   return out;
+}
+
+/**
+ * Enclosed uncolored pocket detector (Split A):
+ *   - `wantWall = false` (`shadePocket`, Medium): pockets sealed off purely by known shaded squares
+ *     and/or the outer board border (removing all E_ON loop walls STILL leaves the pocket cut off).
+ *   - `wantWall = true` (`shadePocketWall`, Hard): pockets where drawn E_ON loop walls participate
+ *     in sealing the pocket off from the outside border or the loop's interior.
+ * Never mutates `st.face`, so calling `shadePocket` at Medium never alters unshaded puzzles.
+ */
+function findShadePocketsCore(P, st, opts, wantWall) {
+  const fast = !!(opts && opts.fast);
+  const sc = opts && opts.stepCache;
+  let cached = sc && sc._shadePockets;
+  if (!cached) {
+    const empty = { pure: [], wall: [] };
+    const fp = buildFaceParity(P, st, { buildGraph: false, useClues: false, useSlither: false });
+    if (fp.conflict || fp.F === 0) {
+      if (sc) sc._shadePockets = empty;
+      return [];
+    }
+    const { F, EXT, compress, diff } = fp;
+    const V = F + 1;
+    const numEdges = P.numEdges;
+    const dual = getDualEdges(P);
+    const faceExt = P.hasVoids ? P.faceExterior : null;
+    const faceRep = P.faceRep || null;
+    const faceHoleId = P.hasVoids ? P.faceHoleId : null;
+    const holeList = P.hasVoids ? P.holeList : null;
+
+    ensureScScratch(V, numEdges);
+    const col = scCol, head = scHead, vis = scVis, vis2 = scVis2, pktSeen = scPktSeen, q = scQ;
+    const to = scTo, edgeX = scEdgeX, next = scNext;
+
+    col.fill(-2, 0, V);
+    col[EXT] = 0;
+    const inNodes = [];
+    let anyUnk = false;
+    for (let f = 0; f < F; f++) {
+      if (faceExt && faceExt[f]) continue;
+      if (faceRep && faceRep[f] !== f) continue;
+      const r = compress(f);
+      if (r === EXT) {
+        const c = diff[f];
+        col[f] = c;
+        if (c === 1) inNodes.push(f);
+      } else {
+        col[f] = -1;
+        anyUnk = true;
+      }
+    }
+    if (!inNodes.length || !anyUnk) {
+      if (sc) sc._shadePockets = empty;
+      return [];
+    }
+
+    // Build full dual-face adjacency (storing edgeX so BFS can optionally skip E_ON walls)
+    head.fill(-1, 0, V);
+    let ptr = 0;
+    const e = st.e;
+    for (let i = dual.n - 1; i >= 0; i--) {
+      const x = dual.ex[i];
+      const u = dual.fa[i], v = dual.fb[i];
+      to[ptr] = v; edgeX[ptr] = x; next[ptr] = head[u]; head[u] = ptr++;
+      to[ptr] = u; edgeX[ptr] = x; next[ptr] = head[v]; head[v] = ptr++;
+    }
+
+    const bfsSeeds = (seeds, forbidColor, outVis, respectWalls) => {
+      outVis.fill(0, 0, V);
+      let qh = 0, qt = 0;
+      for (let i = 0; i < seeds.length; i++) {
+        const s = seeds[i];
+        if (col[s] === forbidColor || col[s] === -2 || outVis[s]) continue;
+        outVis[s] = 1;
+        q[qt++] = s;
+      }
+      while (qh < qt) {
+        const u = q[qh++];
+        for (let he = head[u]; he !== -1; he = next[he]) {
+          if (respectWalls && e[edgeX[he]] === E_ON) continue;
+          const v = to[he];
+          if (outVis[v]) continue;
+          const c = col[v];
+          if (c === forbidColor || c === -2) continue;
+          outVis[v] = 1;
+          q[qt++] = v;
+        }
+      }
+    };
+
+    // Real reachability (respecting E_ON walls)
+    bfsSeeds([EXT], 1, vis, true);
+    bfsSeeds(inNodes, 0, vis2, true);
+    for (let f = 0; f < F; f++) {
+      if (col[f] === -1 && !vis[f] && !vis2[f]) {
+        if (sc) sc._shadePockets = empty;
+        return [];
+      }
+    }
+
+    // Quick check if any pocket exists at all before running the pure-shade BFS
+    let hasPktIn = false, hasPktOut = false;
+    for (let f = 0; f < F; f++) {
+      if (col[f] !== -1) continue;
+      if (!vis[f]) hasPktIn = true;
+      if (!vis2[f]) hasPktOut = true;
+    }
+    if (!hasPktIn && !hasPktOut) {
+      if (sc) sc._shadePockets = empty;
+      return [];
+    }
+
+    // Pure-shade reachability (ignoring E_ON walls, blocked ONLY by shaded faces & EXT)
+    const pureVisIn = hasPktIn ? new Uint8Array(V) : null;
+    const pureVisOut = hasPktOut ? new Uint8Array(V) : null;
+    if (pureVisIn) bfsSeeds([EXT], 1, pureVisIn, false);
+    if (pureVisOut) bfsSeeds(inNodes, 0, pureVisOut, false);
+
+    const expandNode = (u, dst) => {
+      if (u === EXT) return;
+      const hid = faceHoleId ? faceHoleId[u] : -1;
+      if (hid >= 0) {
+        const grp = holeList[hid];
+        for (let i = 0; i < grp.length; i++) dst.push(grp[i]);
+      } else {
+        dst.push(u);
+      }
+    };
+
+    const pure = [];
+    const wall = [];
+
+    const collectPockets = (wantSide, reachArr, pureReachArr) => {
+      const wantFace = wantSide === 1 ? FACE_IN : FACE_OUT;
+      const mode = wantSide === 1 ? 'pocketIn' : 'pocketOut';
+      pktSeen.fill(0, 0, V);
+      for (let f = 0; f < F; f++) {
+        if (col[f] !== -1 || reachArr[f] || pktSeen[f]) continue;
+        const nodes = [];
+        let qh = 0, qt = 0;
+        pktSeen[f] = 1;
+        q[qt++] = f;
+        let needsWall = false;
+        let touchesBorder = false;
+        while (qh < qt) {
+          const u = q[qh++];
+          nodes.push(u);
+          if (pureReachArr[u]) needsWall = true;
+          for (let he = head[u]; he !== -1; he = next[he]) {
+            const v = to[he];
+            if (v === EXT) touchesBorder = true;
+            if (e[edgeX[he]] === E_ON) continue;
+            if (v < F && col[v] === -1 && !reachArr[v] && !pktSeen[v]) {
+              pktSeen[v] = 1;
+              q[qt++] = v;
+            }
+          }
+        }
+        const pocketFaces = [];
+        for (let i = 0; i < nodes.length; i++) expandNode(nodes[i], pocketFaces);
+        let sets;
+        if (st.face) {
+          sets = [];
+          for (let i = 0; i < pocketFaces.length; i++) {
+            const pf = pocketFaces[i];
+            if (st.face[pf] === 0) sets.push(['f', pf, wantFace]);
+          }
+        } else {
+          sets = [];
+          const seenEdge = new Set();
+          for (let i = 0; i < nodes.length; i++) {
+            const u = nodes[i];
+            for (let he = head[u]; he !== -1; he = next[he]) {
+              const x = edgeX[he];
+              if (e[x] !== E_UNKNOWN || seenEdge.has(x)) continue;
+              const cTo = col[to[he]];
+              if (cTo !== 0 && cTo !== 1) continue;
+              seenEdge.add(x);
+              sets.push(['e', x, cTo === wantSide ? E_OFF : E_ON]);
+            }
+          }
+        }
+        if (!sets.length) continue;
+        const dst = needsWall ? wall : pure;
+        if (fast && !sc) {
+          dst.push({ sets, info: { mode, face: nodes[0], side: wantSide, anchored: true, wall: needsWall, touchesBorder } });
+          continue;
+        }
+        const wallFaces = [];
+        const wallSeen = new Set();
+        const wallCol = wantSide ^ 1;
+        for (let i = 0; i < nodes.length; i++) {
+          const u = nodes[i];
+          for (let he = head[u]; he !== -1; he = next[he]) {
+            const v = to[he];
+            if (v < F && col[v] === wallCol && !wallSeen.has(v)) {
+              wallSeen.add(v);
+              expandNode(v, wallFaces);
+            }
+          }
+        }
+        const inFaces = wantSide === 0 ? [] : wallFaces;
+        if (wantSide === 0) {
+          for (let i = 0; i < inNodes.length; i++) expandNode(inNodes[i], inFaces);
+        }
+        dst.push({
+          sets,
+          info: {
+            mode,
+            face: nodes[0],
+            side: wantSide,
+            anchored: true,
+            wall: needsWall,
+            touchesBorder,
+            pocketFaces,
+            wallFaces,
+            inFaces,
+          },
+        });
+      }
+    };
+
+    if (hasPktIn) collectPockets(1, vis, pureVisIn);
+    if (hasPktOut) collectPockets(0, vis2, pureVisOut);
+    cached = { pure, wall };
+    if (sc) sc._shadePockets = cached;
+  }
+  const list = wantWall ? cached.wall : cached.pure;
+  return fast && list.length > 1 ? [list[0]] : list;
+}
+
+export function findShadePocket(P, st, opts = null) {
+  return findShadePocketsCore(P, st, opts, false);
+}
+
+export function findShadePocketWall(P, st, opts = null) {
+  return findShadePocketsCore(P, st, opts, true);
 }
 
 export function findShadeConnect(P, st, opts = null) {

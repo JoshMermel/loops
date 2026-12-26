@@ -9,7 +9,7 @@ import { rate, RULES } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
 import { corralStates, earlyLoopEdges } from '../js/clues.js';
 import { computeHint } from '../js/hintstep.js';
-import { applyAutoShade, applyAutoX, reconcileAutoX, shadeConflicts, FACE_IN, FACE_OUT } from '../js/marks.js';
+import { applyAutoShade, applyAutoX, reconcileAutoX, shadeConflicts, facesFromSolvedLoop, FACE_IN, FACE_OUT } from '../js/marks.js';
 import { emptyMarks, edgeBetween, analyseBoard } from '../js/session.js';
 import { Board } from '../js/board.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
@@ -192,6 +192,7 @@ test('Corral human rules (corralEdge, corralBound, corralSameLine, corralParityB
 
     // Verify step-by-step hints work on at least the first 8 Beginner/Medium puzzles
     if (r.solved && (r.tier === 'Beginner' || r.tier === 'Medium') && uniqueFound <= 12) {
+      const trueFaces = facesFromSolvedLoop(P, trueE);
       const marks = { edges: new Uint8Array(P.numEdges), autoE: new Uint8Array(P.numEdges), faces: new Uint8Array((rows - 1) * (cols - 1)), autoF: new Uint8Array((rows - 1) * (cols - 1)) };
       for (let step = 0; step < 200; step++) {
         if (isSolved(P, marks.edges)) break;
@@ -202,6 +203,8 @@ test('Corral human rules (corralEdge, corralBound, corralSameLine, corralParityB
         assert.ok(s0 && s0.nudge && s0.text, `missing nudge/text for rule ${h.rule}`);
         for (const x of s0.targets.segOn) { assert.equal(trueE[x], E_ON); marks.edges[x] = 1; }
         for (const x of s0.targets.segOff) { assert.equal(trueE[x], E_OFF); marks.edges[x] = 2; }
+        for (const f of s0.targets.faceIn || []) { assert.equal(trueFaces[f], FACE_IN); marks.faces[f] = FACE_IN; }
+        for (const f of s0.targets.faceOut || []) { assert.equal(trueFaces[f], FACE_OUT); marks.faces[f] = FACE_OUT; }
       }
       assert.equal(isSolved(P, marks.edges), true, `hints failed to finish ${P.name}`);
     }
@@ -279,28 +282,30 @@ test('Corral Medium rules (corralWallCap, corralSeparate, corralSameLine tie-bre
   assert.equal(hitF1Top.info.verts.length, 2);
   assert.equal(hitF1Top.info.got, 3);
 
-  // 2. corralSeparate: a 5 at (0,0) and a 2 at (0,2) in the same 1x4-wide row (5x5 vertices -> 4x4 squares):
-  // If (0,0) and (0,2) connected, span >= 3 > 2 -> impossible!
-  // So (0,0) max right is capped at dist-1 = 1 (instead of 3), totalMax drops from 1+3+3=7 to 1+1+3=5 ->
-  // (0,0) MUST extend all 3 squares DOWN!
+  // 2. corralSeparate (Hard, dist-2 gap law): a 4 at (0,0) and a 2 at (0,2) in a 4x4 square grid:
+  //    If (0,0) and (0,2) connected, span >= 3 > 2 -> impossible!
+  //    By the dist-2 gap law, (0,1) between them MUST be Outside (cap = 2-2 = 0), dropping (0,0)'s
+  //    totalMax from 1+3+3=7 to 1+0+3=4 -> (0,0) MUST shade (0,1) Outside and all 3 down squares Inside!
   const Psep = compile({
     name: 'ksep',
     rows: 5,
     cols: 5,
     clues: [],
-    corral: [{ r: 0, c: 0, n: 5 }, { r: 0, c: 2, n: 2 }],
+    corral: [{ r: 0, c: 0, n: 4 }, { r: 0, c: 2, n: 2 }],
   });
   const stSep = initialState(Psep);
   const sepRule = RULES.find((r) => r.id === 'corralSeparate');
   assert.ok(sepRule, 'corralSeparate must be registered in RULES');
   const sepHits = sepRule.find(Psep, stSep);
-  const downEdges = Array.from(Psep.corral[0].rays[2]); // all 3 down edges from (0,0)
-  for (const dx of downEdges) {
-    assert.ok(
-      sepHits.some((h) => h.sets.some(([k, x, v]) => k === 'e' && x === dx && v === E_OFF)),
-      'corralSeparate must force 5 at (0,0) to extend down because it cannot reach 2 at (0,2)',
-    );
-  }
+  assert.ok(
+    sepHits.some((h) => h.info.mode === 'gap' && h.sets.some(([k, f, v]) => k === 'f' && f === 1 && v === FACE_OUT)),
+    'corralSeparate dist-2 law must prove gap square (0,1) Outside when (0,0) and (0,2) cannot connect',
+  );
+  const downFaces = Array.from(Psep.corral[0].rayFaces[2]);
+  assert.ok(
+    sepHits.some((h) => h.info.mode === 'extend' && downFaces.every((df) => h.sets.some(([k, f, v]) => k === 'f' && f === df && v === FACE_IN))),
+    'corralSeparate must force 4 at (0,0) to shade all 3 down squares Inside in one step',
+  );
   assert.ok(sepHits.every((h) => h.info.corralIdx !== h.info.corralIdx2), 'corralSeparate must reference two distinct clues');
 
   // 3. corralSameLine tie-break & distinct-clue guard:
@@ -324,8 +329,8 @@ test('Corral Medium rules (corralWallCap, corralSeparate, corralSameLine tie-bre
   stSl.e[Psl.corral[1].rays[2][1]] = E_ON;  // cap (0,1) down at 1 -> cMin = 4 - 1 = 3 (TIE!)
   const slRule = RULES.find((r) => r.id === 'corralSameLine');
   const slHits = slRule.find(Psl, stSl);
-  const extRight = Psl.corral[1].rays[1][0]; // (0,1)-(0,2) must be OFF since sMin=3 > spanLen=2
-  const hitTie = slHits.find((h) => h.sets.some(([k, x, v]) => k === 'e' && x === extRight && v === E_OFF));
+  const extRightFace = Psl.corral[1].rayFaces[1][0]; // (0,2) must be shaded Inside since sMin=3 > spanLen=2
+  const hitTie = slHits.find((h) => h.sets.some(([k, f, v]) => k === 'f' && f === extRightFace && v === FACE_IN));
   assert.ok(hitTie, 'corralSameLine must still fire when two clues tie for sMin');
   assert.notEqual(hitTie.info.corralIdx, hitTie.info.corralIdx2, 'corralSameLine must never compare a clue with itself');
 });
@@ -445,11 +450,9 @@ test('generatePuzzle supports corral pure and all 5 hybrids with mutual necessit
 });
 
 test('Corral named Hard rules (generalized corralSeparate connCap, corralCorridor, corralCapPinch) fire accurately with clean explanations', () => {
-  // 1. Generalized corralSeparate (connCap): 5 at (0,0) and 3 at (0,2) in a 5x5 vertex (4x4 square) board.
-  //    (0,0) and (0,2) CAN connect (minSpan = 3 <= 3), BUT even if connected, the 3 at (0,2) caps (0,0)'s
-  //    right reach at capConn = 3 - 0 - 1 - 0 = 2 (instead of 3), dropping totalMax from 7 to 6 ->
-  //    actually set (0,0) n=6! With right capped at 2 and down max 3, totalMax = 1+2+3 = 6 ->
-  //    (0,0) MUST extend all 3 squares DOWN!
+  // 1. corralAxisCap (two-branch combined axis cap): 6 at (0,0) and 3 at (0,2) in a 4x4 square board.
+  //    (0,0) and (0,2) CAN connect (minSpan = 3 <= 3), BUT whether or not they connect, (0,0) can see
+  //    at most 3 squares horizontally (combCap = max(3-1, 0+0) = 2), so it must shade all 3 down squares Inside!
   const Pcc = compile({
     name: 'ksep_conn',
     rows: 5,
@@ -458,13 +461,14 @@ test('Corral named Hard rules (generalized corralSeparate connCap, corralCorrido
     corral: [{ r: 0, c: 0, n: 6 }, { r: 0, c: 2, n: 3 }],
   });
   const stCc = initialState(Pcc);
-  const sepRule = RULES.find((r) => r.id === 'corralSeparate');
-  const ccHits = sepRule.find(Pcc, stCc);
-  const down0 = Pcc.corral[0].rays[2][0];
-  const hitCc = ccHits.find((h) => h.sets.some(([k, x, v]) => k === 'e' && x === down0 && v === E_OFF));
-  assert.ok(hitCc && hitCc.info.connCap === true, 'generalized corralSeparate must cap reach even when clues can connect');
-  const expCc = explainStep(Pcc, { rule: 'corralSeparate', sets: hitCc.sets, info: hitCc.info });
-  assert.ok(expCc.text.includes('Even if') && expCc.faces.clue.length === 2);
+  const axisRule = RULES.find((r) => r.id === 'corralAxisCap');
+  assert.ok(axisRule, 'corralAxisCap must be registered in RULES');
+  const ccHits = axisRule.find(Pcc, stCc);
+  const downF0 = Pcc.corral[0].rayFaces[2][0];
+  const hitCc = ccHits.find((h) => h.sets.some(([k, f, v]) => k === 'f' && f === downF0 && v === FACE_IN));
+  assert.ok(hitCc && hitCc.sets.length === 3, 'corralAxisCap must cap horizontal reach and shade all 3 down squares');
+  const expCc = explainStep(Pcc, { rule: 'corralAxisCap', sets: hitCc.sets, info: hitCc.info });
+  assert.ok(expCc.text.includes('Whether or not') && expCc.faces.clue.length === 2);
 
   // 2. corralCorridor (overshoot -> E_ON): 2 at face (0,0) on 4x4 vertices (3x3 squares), with top/left border
   //    drawn and bottom/right of (0,0) still open; isolate vertex (1,1) as a 2-exit corner whose ONLY 2 exits
@@ -722,10 +726,12 @@ test('corralGraySide (reach & parity) and oppMaxLen opposite-side sightline cap'
   const hitReach = reachHits.find((h) => h.info.corralIdx === 0 && h.info.reason === 'reach');
   assert.ok(hitReach, 'corralGraySide must force (0,0) Outside via reach');
   assert.equal(hitReach.info.forcedSide, 'O');
+  assert.deepEqual(hitReach.sets, [['f', 0, FACE_OUT]], 'corralGraySide must shade the gray square directly');
   const expReach = explainStep(pReach, { rule: 'corralGraySide', sets: hitReach.sets, info: hitReach.info });
-  assert.ok(expReach.text.includes('Outside'));
+  assert.ok(expReach.text.includes('Outside') && expReach.text.includes('①'));
 
-  // 2. parity: (0,0) G3 connected via E_OFF to (0,2) I2 -> outMask propagates Inside to (0,0), forcing border E_ON
+  // 2. parity-resolved gray clue: (0,0) G3 connected via E_OFF to (0,2) I2 -> Auto-Shade marks (0,0) Inside,
+  //    so faceBorder (Beginner w=2) immediately draws its border fence and corralBound treats it as Inside.
   const pParity = compile({
     name: 'kgray_parity',
     rows: 5,
@@ -739,13 +745,12 @@ test('corralGraySide (reach & parity) and oppMaxLen opposite-side sightline cap'
   const bpParity = captureCorralParityBase(pParity, stParity);
   setCorralParityBase(bpParity);
   try {
-    const parityHits = grayRule.find(pParity, stParity);
-    const hitParity = parityHits.find((h) => h.info.corralIdx === 0 && h.info.reason === 'parity');
-    assert.ok(hitParity, 'corralGraySide must force (0,0) Inside via parity');
-    assert.equal(hitParity.info.forcedSide, 'I');
-    assert.ok(hitParity.sets.some(([, , v]) => v === E_ON));
-    const expParity = explainStep(pParity, { rule: 'corralGraySide', sets: hitParity.sets, info: hitParity.info });
-    assert.ok(expParity.text.includes('Inside'));
+    // Gray (0,0) is already resolved Inside by parity -> corralGraySide does not re-shade it,
+    // and corralBound sees (0,0) as Inside (already seeing 3 horizontally -> caps down at (0,0)-(1,0) E_ON!).
+    assert.equal(grayRule.find(pParity, stParity).length, 0);
+    const bHits = RULES.find((r) => r.id === 'corralBound').find(pParity, stParity);
+    const capHit = bHits.find((h) => h.info.corralIdx === 0 && h.info.mode === 'exactCap');
+    assert.ok(capHit && capHit.sets[0][2] === E_ON, 'parity-resolved gray clue must fire corralBound exactCap');
   } finally {
     setCorralParityBase(null);
   }
@@ -859,4 +864,167 @@ test('corralSeparate with mode: cap and connCap: true explains connected span ca
   });
   assert.equal(exp.text.includes('must separate them'), false, `misleading separation copy: ${exp.text}`);
   assert.ok(exp.text.includes('caps'), `expected span-cap copy: ${exp.text}`);
+});
+
+test('shading-first Corral rules (corralExact, corralOvershoot tie-breaker, Outside amber highlights) and multi-solution soundness fuzz', () => {
+  // 1. corralExact emits ALL blank squares across all open rays in one step
+  const Pex = compile({
+    name: 'k_exact',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    corral: [{ r: 0, c: 0, n: 5, side: 'O' }],
+  });
+  const stEx = initialState(Pex);
+  stEx.face = new Uint8Array(16);
+  stEx.face[0 * 4 + 2] = FACE_IN; // blocks right ray at len 1 -> maxRight=1
+  stEx.face[0 * 4 + 3] = FACE_IN;
+  // down ray has max 3 -> totalMax = 1 + 1 + 3 = 5 === n!
+  const exRule = RULES.find((r) => r.id === 'corralExact');
+  const exHits = exRule.find(Pex, stEx);
+  assert.equal(exHits.length, 1);
+  assert.equal(exHits[0].sets.length, 4, 'corralExact must emit all 4 blank reachable squares');
+  assert.ok(exHits[0].sets.every(([k, , v]) => k === 'f' && v === FACE_OUT));
+  const expEx = explainStep(Pex, { rule: 'corralExact', sets: exHits[0].sets, info: exHits[0].info }, stEx);
+  assert.ok(expEx.text.includes('Outside 5') && expEx.text.includes('only has 5 reachable squares left'));
+  // Outside clue must highlight in amber `faces.out`, NEVER blue `faces.clue`!
+  assert.ok(expEx.faces.out.includes(0) && !expEx.faces.clue.includes(0), 'Outside Corral clue must not be placed in blue faces.clue');
+
+  // 2. corralOvershoot tie-breaker: closest distance first, then smallest clue number
+  //    On 5x5 faces (6x6 verts), blank square f0 = (0,2):
+  //    - Inside 3 at (0,0) sees (0,1) Inside? Set (0,1) Inside and (0,3)+(0,4) Inside -> dist 2, n=3 -> total 1+1+(1+2)=5 > 3
+  //    - Inside 2 at (1,2) with (0,2) blank and (0,1)/(0,3) irrelevant? Put Inside 2 at (1,2) and (2,2) Inside? No, put (0,2) at dist 1 from (0,1)=I2!
+  const Pov = compile({
+    name: 'k_overshoot',
+    rows: 5,
+    cols: 6,
+    clues: [],
+    corral: [{ r: 0, c: 0, n: 5 }, { r: 1, c: 2, n: 2 }],
+  });
+  const stOv = initialState(Pov);
+  stOv.face = new Uint8Array(20);
+  // Make (0,2) overshoot BOTH clues:
+  // - For 5 at (0,0): (0,1) IN, (0,3) IN, (0,4) IN, (1,0) IN, (2,0) IN -> min=4, jump at (0,2)=3 -> 7 > 5 (dist=2, n=5)
+  // - For 2 at (1,2): (2,2) IN -> min=2? No, keep min=1, put (0,2) blank? Wait: put (1,2) as I3 with (0,2) blank & (0,2) isn't extending further up!
+  // Put (0,0)=I4 (dist=2 to (0,2), (0,1) IN, (0,3)+(0,4) IN -> 1+1+3=5>4) and (0,4)=I3 (dist=2 to (0,2), (0,3) IN, (0,1)+(0,0) IN -> 1+1+3=5>3)!
+  const Pov2 = compile({
+    name: 'k_overshoot_tie',
+    rows: 5,
+    cols: 6,
+    clues: [],
+    corral: [{ r: 0, c: 0, n: 4 }, { r: 0, c: 4, n: 3 }],
+  });
+  const stOv2 = initialState(Pov2);
+  stOv2.face = new Uint8Array(20);
+  stOv2.face[0 * 5 + 1] = FACE_IN;
+  stOv2.face[0 * 5 + 3] = FACE_IN;
+  const ovRule = RULES.find((r) => r.id === 'corralOvershoot');
+  const ovHits = ovRule.find(Pov2, stOv2);
+  const f0Hit = ovHits.find((h) => h.info.f0 === 2);
+  assert.ok(f0Hit, 'expected corralOvershoot on (0,2)');
+  assert.equal(f0Hit.info.n, 3, 'tied at dist=2, corralOvershoot must prefer smaller clue number (3 over 4)');
+  assert.deepEqual(f0Hit.sets, [['f', 2, FACE_OUT]]);
+  const expOv = explainStep(Pov2, { rule: 'corralOvershoot', sets: f0Hit.sets, info: f0Hit.info }, stOv2);
+  assert.ok(expOv.text.includes('①') && expOv.text.includes('see too many squares'), `unexpected overshoot text: ${expOv.text}`);
+
+  // 3. Multi-solution soundness fuzz across 120 random boards (Inside, Outside, In/Out, Gray, +Slitherlink, +Masyu):
+  //    Verify EVERY deduction made by our new rules agrees with ALL solutions returned by exact solve()!
+  const rng = makeRng(20261226);
+  const checkRules = [
+    'faceBorder', 'corralEdge', 'corralExact', 'corralBound', 'corralOvershoot',
+    'corralGraySide', 'corralSameLine', 'shadePocket', 'corralSeparate', 'corralAxisCap',
+    'shadePocketWall', 'shadeConnect',
+  ].map((id) => RULES.find((r) => r.id === id));
+  const hitCounts = new Map();
+  let multiSolBoards = 0;
+
+  for (let t = 0; t < 160; t++) {
+    const rows = 5, cols = 5;
+    const loop = randomLoop(rows, cols, rng, { targetFill: 0.5, steps: 120 });
+    if (!loop) continue;
+    const fr = rows - 1, fc = cols - 1;
+    const solFaces = facesFromSolvedLoop(compile({ rows, cols, clues: [] }), loop.edges);
+    const mode = t % 5; // 0: Inside, 1: Outside, 2: In/Out, 3: Gray, 4: +Masyu
+    const cands = [];
+    for (let r = 0; r < fr; r++) {
+      for (let c = 0; c < fc; c++) {
+        const f = r * fc + c;
+        const sideCol = solFaces[f];
+        if (mode === 0 && sideCol !== FACE_IN) continue;
+        if (mode === 1 && sideCol !== FACE_OUT) continue;
+        let vis = 1;
+        for (let d = 0; d < 4; d++) {
+          let rr = r + [-1, 0, 1, 0][d], cc = c + [0, 1, 0, -1][d];
+          while (rr >= 0 && rr < fr && cc >= 0 && cc < fc && solFaces[rr * fc + cc] === sideCol) {
+            vis++;
+            rr += [-1, 0, 1, 0][d];
+            cc += [0, 1, 0, -1][d];
+          }
+        }
+        const side = mode === 3
+          ? (rng() < 0.5 ? 'G' : (sideCol === FACE_OUT ? 'O' : 'I'))
+          : (sideCol === FACE_OUT ? 'O' : 'I');
+        cands.push({ r, c, n: vis, ...(side !== 'I' ? { side } : {}) });
+      }
+    }
+    if (cands.length < 3) continue;
+    for (let i = cands.length - 1; i > 0; i--) {
+      const j = (rng() * (i + 1)) | 0;
+      [cands[i], cands[j]] = [cands[j], cands[i]];
+    }
+    const corral = cands.slice(0, Math.min(cands.length, 3 + ((rng() * 4) | 0)));
+    const clues = [];
+    if (mode === 4) {
+      const r = 1 + ((rng() * 3) | 0), c = 1 + ((rng() * 3) | 0);
+      const deg = [0, 1, 2, 3].filter((d) => {
+        const nr = r + [-1, 0, 1, 0][d], nc = c + [0, 1, 0, -1][d];
+        if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) return false;
+        const ex = d === 0 ? 2 * (nr * cols + nc) + 1 : d === 1 ? 2 * (r * cols + c) : d === 2 ? 2 * (r * cols + c) + 1 : 2 * (nr * cols + nc);
+        return loop.edges[ex] === E_ON;
+      });
+      if (deg.length === 2) {
+        const straight = (deg[0] ^ 2) === deg[1];
+        if (straight) clues.push({ r, c, t: 'W' });
+      }
+    }
+    const P = compile({ name: `mfuzz_${t}`, rows, cols, clues, corral });
+    const exact = solve(P, { limit: 40, maxNodes: 8000 });
+    if (exact.exceeded || exact.count < 1) continue;
+    if (exact.count > 1) multiSolBoards++;
+    const allSolFaces = exact.solutions.map((s) => facesFromSolvedLoop(P, s.e));
+
+    // Advance state through valid deductions and test every rule on each board snapshot
+    const st = initialState(P);
+    st.face = new Uint8Array(fr * fc);
+    for (let step = 0; step < 30; step++) {
+      let progressed = false;
+      for (const rule of checkRules) {
+        const hits = rule.find(P, st, {});
+        for (const h of hits) {
+          hitCounts.set(rule.id, (hitCounts.get(rule.id) || 0) + 1);
+          for (const [kind, idx, val] of h.sets) {
+            for (let si = 0; si < exact.solutions.length; si++) {
+              if (kind === 'e') {
+                assert.equal(val, exact.solutions[si].e[idx], `UNSOUND ${rule.id} edge ${idx} on mfuzz_${t} (sol ${si}/${exact.count})`);
+              } else if (kind === 'f') {
+                assert.equal(val, allSolFaces[si][idx], `UNSOUND ${rule.id} face ${idx} on mfuzz_${t} (sol ${si}/${exact.count})`);
+              }
+            }
+          }
+        }
+        if (hits.length && !progressed) {
+          for (const [kind, idx, val] of hits[0].sets) {
+            if (kind === 'e') st.e[idx] = val;
+            else if (kind === 'f') st.face[idx] = val;
+          }
+          progressed = true;
+        }
+      }
+      if (!progressed) break;
+    }
+  }
+  assert.ok(multiSolBoards >= 30, `expected >= 30 multi-solution boards in soundness fuzz, got ${multiSolBoards}`);
+  for (const id of ['faceBorder', 'corralExact', 'corralBound', 'corralOvershoot', 'corralGraySide', 'corralSameLine', 'shadePocket', 'corralSeparate']) {
+    assert.ok((hitCounts.get(id) || 0) >= 1, `expected ${id} to fire in soundness fuzz`);
+  }
 });

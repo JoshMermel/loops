@@ -278,6 +278,7 @@ test('Block Slitherlink Polyomino Parity laws (blockFaceOpposite & blockFacePari
   st2.face = new Int8Array(17);
   st2.face[0 * 4 + 1] = 2; // top-left: Outside
   st2.face[0 * 4 + 2] = 2; // top-right: Outside
+  st2.face[0 * 4 + 3] = 2; // corner (0,3) already Outside so shadePocket doesn't preempt blockFaceParity
   st2.face[1 * 4 + 0] = 1; // left: Inside
   st2.face[1 * 4 + 3] = 2; // right: Outside
   st2.face[2 * 4 + 1] = 1; // bottom-left: Inside

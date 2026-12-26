@@ -219,6 +219,11 @@ export function describeChainStep(P, s) {
       return info.closed
         ? `the isolated ring of forced corners (${joinList(info.cells.map((k) => cellName(P, k)))}) would close into a separate mini-loop`
         : `the forced corridor between ${cellName(P, info.a)} and ${cellName(P, info.b)} would close the loop early`;
+    case 'faceBorder':
+      return `opposite-side shaded squares require drawing ${edgeName(P, info.edge)}`;
+    case 'shadePocket':
+    case 'shadePocketWall':
+      return `an enclosed shading pocket requires us to ${describeMarks(P, targetsOf(sets))}`;
     case 'faceShade':
     case 'clueShade':
     case 'faceClue':

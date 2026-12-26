@@ -1,6 +1,6 @@
 // Worker-only hint explanations for Inside/Outside shading and face-parity rules
-// (faceShade, shadeConnect*, clueShade, faceClue*, faceSlither*, blockFaceParity).
-import { E_ON, edgeCells } from '../logic.js';
+// (faceBorder, faceShade, shadePocket, shadePocketWall, shadeConnect*, clueShade, faceClue*, faceSlither*, blockFaceParity).
+import { E_ON, FACE_IN, FACE_OUT, edgeCells } from '../logic.js';
 import { VARIANTS_CANONICAL } from '../variants/index.js';
 import { cellName, edgeName, describeMarks } from '../hintcheck.js';
 import { plural, joinList } from './shared.js';
@@ -11,6 +11,29 @@ export function explainParityStep(P, { rule, info, targets, roles, nudgeRoles, a
   let nudge = '';
 
   switch (rule) {
+    case 'faceBorder': {
+      const [a, b] = edgeCells(P, info.edge);
+      roles.focus.push(a, b);
+      nudgeRoles.focus.push(a, b);
+      const inF = info.cA === FACE_IN ? info.fA : info.fB;
+      const outF = info.cA === FACE_OUT ? info.fA : info.fB;
+      faces = {
+        in: inF !== info.EXT ? [inF] : [],
+        out: outF !== info.EXT ? [outF] : [],
+        clue: [],
+        focus: [],
+        anchored: true,
+      };
+      const en = edgeName(P, info.edge);
+      if (outF === info.EXT) {
+        nudge = 'Look at the highlighted border edge next to the Inside square.';
+        text = `The Inside square borders the outside of the grid, so draw ${en}.`;
+      } else {
+        nudge = 'Look at the highlighted edge between the Inside and Outside squares.';
+        text = `Draw ${en} between the Inside and Outside squares.`;
+      }
+      return { text, nudge, faces };
+    }
     case 'faceShade': {
       const [a, b] = edgeCells(P, info.edge);
       roles.focus.push(a, b);
@@ -27,6 +50,8 @@ export function explainParityStep(P, { rule, info, targets, roles, nudgeRoles, a
         : `Inside/outside shading puts ${sideName(info.parA)} on both sides of the marked edge, so the loop cannot pass between them.`;
       return { text, nudge, faces };
     }
+    case 'shadePocket':
+    case 'shadePocketWall':
     case 'shadeConnect':
     case 'shadeConnectClue': {
       const isOut = info.side === 0;
@@ -54,18 +79,30 @@ export function explainParityStep(P, { rule, info, targets, roles, nudgeRoles, a
         const pktDesc = isSingle ? 'the highlighted square' : `the highlighted ${pkt.length}-square pocket`;
         const pktDescCap = isSingle ? 'The highlighted square' : `The highlighted ${pkt.length}-square pocket`;
         const isFaceMove = targets.faceIn.length > 0 || targets.faceOut.length > 0;
+        const pureShade = rule === 'shadePocket' || info.wall === false;
         if (info.mode === 'pocketIn') {
           faces = { in: info.wallFaces || [], out: [], clue: [], focus: pkt, anchored: true };
-          nudge = `Look at ${pktDesc} — check whether it can reach the outside border without crossing the loop or Inside squares.`;
-          text = isFaceMove
-            ? `${pktDescCap} cannot reach the outside border without crossing the loop or Inside squares, so it cannot be Outside — ${shortMove()}.`
-            : `${pktDescCap} cannot reach the outside border without crossing the loop or Inside squares, so it must be Inside — ${shortMove()}.`;
+          if (pureShade) {
+            nudge = `Look at ${pktDesc} — it’s surrounded by Inside squares.`;
+            text = `${pktDescCap} is completely surrounded by Inside squares and cannot reach the outside border — ${shortMove()}.`;
+          } else {
+            nudge = `Look at ${pktDesc} — check whether it can reach the outside border without crossing the loop or Inside squares.`;
+            text = isFaceMove
+              ? `${pktDescCap} cannot reach the outside border without crossing the loop or Inside squares, so it cannot be Outside — ${shortMove()}.`
+              : `${pktDescCap} cannot reach the outside border without crossing the loop or Inside squares, so it must be Inside — ${shortMove()}.`;
+          }
         } else {
           faces = { in: info.inFaces || [], out: info.wallFaces || [], clue: [], focus: pkt, anchored: true };
-          nudge = `Look at ${pktDesc} — check whether it can connect to the loop’s interior without crossing the loop or Outside squares.`;
-          text = isFaceMove
-            ? `${pktDescCap} is completely cut off from the loop’s interior by loop segments and Outside squares, so it cannot be Inside — ${shortMove()}.`
-            : `${pktDescCap} is completely cut off from the loop’s interior by loop segments and Outside squares, so it must be Outside — ${shortMove()}.`;
+          if (pureShade) {
+            const borderPart = info.touchesBorder ? ' and the board edge' : '';
+            nudge = `Look at ${pktDesc} — it’s cut off from the loop’s interior by Outside squares${borderPart}.`;
+            text = `${pktDescCap} is completely cut off from the loop’s interior by Outside squares${borderPart}, so it cannot be Inside — ${shortMove()}.`;
+          } else {
+            nudge = `Look at ${pktDesc} — check whether it can connect to the loop’s interior without crossing the loop or Outside squares.`;
+            text = isFaceMove
+              ? `${pktDescCap} is completely cut off from the loop’s interior by loop segments and Outside squares, so it cannot be Inside — ${shortMove()}.`
+              : `${pktDescCap} is completely cut off from the loop’s interior by loop segments and Outside squares, so it must be Outside — ${shortMove()}.`;
+          }
         }
       } else if (info.mode === 'anchorOutTrap' || info.mode === 'anchorInTrap' || info.mode === 'anchorInSplit') {
         const trapList = trapped.length ? trapped : [info.trappedFace ?? info.face];

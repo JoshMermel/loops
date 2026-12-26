@@ -13,8 +13,10 @@ import {
   onCount, availCount, availAtLeast2, applySets, onComponents, openEndGroups,
   oddOpenEnds, checkerImbalance, chokepointCheck, classifyCutTrap, markUnknownBridges, areaContradiction,
 } from './topology.js';
+import { getDualEdges } from './dual.js';
 import {
-  findFaceShade, findClueShade, findFaceClue, findFaceClueChain, findFaceSlither, findFaceSlitherChain, findFaceBlockSlither, findShadeConnect, findShadeConnectClue, findBlackStraightShade, findGraySameDiag,
+  syncAutoFace, hasFaceEdgeConflict, findFaceSameOff, findFaceBorder,
+  findFaceShade, findShadePocket, findShadePocketWall, findClueShade, findFaceClue, findFaceClueChain, findFaceSlither, findFaceSlitherChain, findFaceBlockSlither, findShadeConnect, findShadeConnectClue, findBlackStraightShade, findGraySameDiag,
 } from './faceparity.js';
 import { findSymmetry } from './symmetry.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
@@ -67,9 +69,10 @@ function ensureBkScratch(N) {
   }
 }
 
-/** Full contradiction check: easy contradictions + odd open-end parity + full-board checkerboard parity + disconnected/chokepoint loop cells. */
+/** Full contradiction check: easy contradictions + face/edge conflicts + odd open-end parity + full-board checkerboard parity + disconnected/chokepoint loop cells. */
 export function contradiction(P, st, skipEasy = false) {
   if (!skipEasy && easyContradiction(P, st)) return true;
+  if (st.face && hasFaceEdgeConflict(P, st)) return true;
   return areaContradiction(P, st);
 }
 
@@ -1976,9 +1979,11 @@ export const RULES = [
   defRule({ id: 'isolatedCellOff', tier: 'Beginner', weight: 1, free: true, find: findIsolatedCellOff, label: 'a cell with all its edges off is not on the loop' }),
   defRule({ id: 'closedLoopRestOff', tier: 'Beginner', weight: 1, free: true, find: findClosedLoopRestOff, label: 'once the single loop is closed, all remaining cells are off the loop' }),
   defRule({ id: 'grayFromShape', tier: 'Beginner', weight: 1, free: true, find: findGrayFromShape, label: 'a gray circle with two drawn segments resolves to white (straight) or black (turn)' }),
+  defRule({ id: 'faceSameOff', tier: 'Beginner', weight: 1, free: true, find: findFaceSameOff, label: 'an edge separating two adjacent squares already shaded on the same side (or an Outside square and the board border) cannot be on the loop' }),
 
   // Beginner (single-segment / direct rule violations + iconic three-whites + variant basics)
   ...variantRulesFor('Beginner'),
+  defRule({ id: 'faceBorder', tier: 'Beginner', weight: 2, find: findFaceBorder, label: 'an edge separating two adjacent squares already shaded on opposite sides (or an Inside square and the board border) must be drawn' }),
   defRule({ id: 'grayMustBeBlack', tier: 'Beginner', weight: 2, grayOnly: true, find: findGrayMustBeBlack, label: 'a gray circle that cannot go straight along either axis must be black' }),
   defRule({ id: 'whiteStraight', tier: 'Beginner', weight: 2, circleOnly: true, find: findWhiteStraight, label: 'a white circle blocked on one axis goes straight along the other' }),
   defRule({ id: 'blackExtend', tier: 'Beginner', weight: 2, circleOnly: true, find: findBlackExtend, label: 'a black circle continues straight two cells from an existing segment and turns away from the opposite side' }),
@@ -2009,6 +2014,7 @@ export const RULES = [
   defRule({ id: 'blackDiagWhite', tier: 'Medium', weight: 16, circleOnly: true, find: findBlackDiagWhite, label: 'a black circle cannot take both legs flanking a diagonal white circle, forcing its remaining leg, banning an opposite corner turn, or extending past opposite diagonal whites' }),
   defRule({ id: 'blackWhiteNoTurn', tier: 'Medium', weight: 16, circleOnly: true, find: findBlackWhiteNoTurn, label: 'a black circle cannot extend into a white circle two cells away whose far side cannot turn' }),
   defRule({ id: 'blackMustVisitReach', tier: 'Medium', weight: 13, hybridOnly: true, circleOnly: true, find: findBlackMustVisitReach, label: 'a must-visit dot next to a black circle with a blocked side must draw the straight segment away from the black circle, or the dot would be stranded' }),
+  defRule({ id: 'shadePocket', tier: 'Medium', weight: 15, find: findShadePocket, label: 'an unshaded pocket completely enclosed by Inside squares (must be Inside) or sealed off from the loop’s interior by Outside squares and the board edge (must be Outside)' }),
   defRule({ id: 'faceShade', tier: 'Medium', weight: 18, find: findFaceShade, label: 'basic inside/outside shading (crossing lines and X marks from the border) puts known colors on both sides of an edge' }),
   defRule({ id: 'checkerPocket', tier: 'Medium', weight: 18, fullBoardOnly: true, find: findChecker(true), label: 'checkerboard light/dark dot counts in a small full-board pocket force its exit segments' }),
 
@@ -2021,7 +2027,8 @@ export const RULES = [
   defRule({ id: 'corridorNoEarlyClose', tier: 'Hard', weight: 30, find: findCorridorNoEarlyClose, label: 'a forced multi-cell corridor joining the two ends of one path (or forming an isolated closed ring) would close the loop early' }),
   defRule({ id: 'graySameDiag', tier: 'Hard', weight: 31, active: (P, st) => Boolean(st ? (st.hasGray || st.hasGrayShingoki) : ((P.grays && P.grays.length > 0) || P.hasGrayShingoki)), find: findGraySameDiag, label: 'a gray circle or Shingoki diamond flanked by two same-side diagonal squares cannot pass straight through and must turn (black/dark)' }),
   ...variantRulesFor('Hard'),
-  defRule({ id: 'shadeConnect', tier: 'Hard', weight: 34, find: findShadeConnect, label: 'an Inside/Outside shading bottleneck or enclosed pocket cannot trap an Outside pocket away from the border or split Inside regions apart — any unshaded pocket cut off from the border must be Inside, and any pocket cut off from the loop’s interior must be Outside' }),
+  defRule({ id: 'shadePocketWall', tier: 'Hard', weight: 33, find: findShadePocketWall, label: 'an unshaded pocket sealed off by drawn loop segments and shaded squares cannot reach the outside border (must be Inside) or the loop’s interior (must be Outside)' }),
+  defRule({ id: 'shadeConnect', tier: 'Hard', weight: 34, find: findShadeConnect, label: 'an Inside/Outside shading bottleneck square or doorway cannot trap an Outside pocket away from the border or split Inside regions apart' }),
   defRule({ id: 'blackStraightShade', tier: 'Hard', weight: 36, circleOnly: true, find: findBlackStraightShade, label: 'a loop cannot pass straight through a vertex flanked by two same-side diagonal squares, blocking a black circle from extending through it' }),
   defRule({ id: 'checkerParity', tier: 'Hard', weight: 36, fullBoardOnly: true, find: findChecker(false), label: 'checkerboard light/dark dot counts in a full-board region force its exit segments' }),
   defRule({ id: 'faceClue', tier: 'Hard', weight: 38, find: (P, st, o) => ((P.hasSlither || P.hasBlockSlither) && (!P.clueCells.length || (o && o.stepCache && o.stepCache.faceSlitherEmpty)) ? [] : findFaceClue(P, st, { ...o, maxClueCount: 2 })), extra: extraFaceClue, label: 'advanced inside/outside shading across 1–2 clues (white-circle or Mid-loop diagonals, black 3-to-1 corners, or relative coloring) shades a square Inside or Outside, or forces an edge' }),
@@ -2145,14 +2152,16 @@ export function closure(P, st, upto = FIRST_LOOKAHEAD, maxSteps = Infinity, chec
   return { contradiction: false, steps, trace };
 }
 
-/** Drain all free bookkeeping rules in-place into `st`, returning false on conflict. */
-function runFreeBookkeeping(P, st, bookkeeping = null, limit = 6, seedCells = null) {
-  const { N, numEdges, ed, nb, edgeA } = P;
-  const { cell, e } = st;
-  const maxFree = Math.min(limit, 6);
+const NUM_FREE = 7;
 
-  // Fast fused single-pass + dirty-cell worklist for the standard full-bookkeeping case (limit >= 6)
-  if (maxFree === 6) {
+/** Drain all free bookkeeping rules in-place into `st`, returning false on conflict. */
+function runFreeBookkeeping(P, st, bookkeeping = null, limit = NUM_FREE, seedCells = null) {
+  const { N, numEdges, ed, nb, edgeA, edgeB } = P;
+  const { cell, e } = st;
+  const maxFree = Math.min(limit, NUM_FREE);
+
+  // Fast fused single-pass + dirty-cell worklist for the standard full-bookkeeping case (limit >= NUM_FREE)
+  if (maxFree === NUM_FREE) {
     ensureBkScratch(N);
     const q = scratchBkQ;
     const inQ = scratchBkInQ;
@@ -2229,6 +2238,15 @@ function runFreeBookkeeping(P, st, bookkeeping = null, limit = 6, seedCells = nu
       }
     };
 
+    const drainQ = () => {
+      while (qHead !== qTail) {
+        const i = q[qHead];
+        qHead = (qHead + 1) & qMask;
+        inQ[i] = 0;
+        processCell(i, false);
+      }
+    };
+
     if (seedCells !== null) {
       for (let k = 0; k < seedCells.length; k++) {
         const c = seedCells[k];
@@ -2238,11 +2256,40 @@ function runFreeBookkeeping(P, st, bookkeeping = null, limit = 6, seedCells = nu
     } else {
       for (let i = 0; i < N; i++) processCell(i, true);
     }
-    while (qHead !== qTail) {
-      const i = q[qHead];
-      qHead = (qHead + 1) & qMask;
-      inQ[i] = 0;
-      processCell(i, false);
+    drainQ();
+
+    // Free same-side shaded edge bookkeeping (`faceSameOff`).
+    // On Corral boards, also propagate Auto-Shade into `st.face` so shading-first Corral rules
+    // and `faceBorder` see the exact green/peach board the player sees.
+    if (st.face && P.rows >= 2 && P.cols >= 2) {
+      const dual = getDualEdges(P);
+      const { ex, fa, fb, EXT, n: nDual } = dual;
+      const face = st.face;
+      for (let pass = 0; pass < 4; pass++) {
+        if (P.hasCorral) syncAutoFace(P, st);
+        let faceEdgeOff = false;
+        for (let i = 0; i < nDual; i++) {
+          const x = ex[i];
+          if (e[x] !== E_UNKNOWN) continue;
+          const u = fa[i], v = fb[i];
+          if (u === EXT && v === EXT) continue;
+          const cA = u === EXT ? FACE_OUT : face[u];
+          const cB = v === EXT ? FACE_OUT : face[v];
+          if (cA !== 0 && cA === cB) {
+            e[x] = E_OFF;
+            wake(edgeA[x]);
+            wake(edgeB[x]);
+            faceEdgeOff = true;
+          }
+        }
+        if (faceEdgeOff) {
+          if (bookkeeping) bookkeeping.faceSameOff = true;
+          drainQ();
+          if (!P.hasCorral) break;
+        } else {
+          break;
+        }
+      }
     }
 
     if (maybeSolved && totalOnTwice >= 8 && isSolved(P, e)) {
@@ -2274,7 +2321,7 @@ function runFreeBookkeeping(P, st, bookkeeping = null, limit = 6, seedCells = nu
  * Applies silent bookkeeping to `st` first (recording any active bookkeeping rules in `bookkeeping`).
  */
 export function nextSteps(P, st, bookkeeping = null, without = null, maxWeight = Infinity, seedCells = null) {
-  runFreeBookkeeping(P, st, bookkeeping, 6, seedCells);
+  runFreeBookkeeping(P, st, bookkeeping, NUM_FREE, seedCells);
   const noImagine = !!without
     && without.includes('imagineLocal') && without.includes('imagineTrace') && without.includes('imagineChain');
   const stepCache = {};

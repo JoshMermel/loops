@@ -265,9 +265,9 @@ test('faceClue and faceShade explanations include shading text and Inside/Outsid
   assert.equal(exp3.targets.segOn.length, 0);
   assert.ok(!exp3.text.includes('even/odd parity'), `unexpected jargon in text: ${exp3.text}`);
   assert.ok(exp3.faces.clue.includes(28) && exp3.faces.clue.includes(36), `expected both clue faces highlighted: ${exp3.faces.clue}`);
-  // Following step should be faceShade using the newly shaded face A4–B5 to draw A4–A5
+  // Following step should be faceBorder using the newly shaded face A4–B5 to draw A4–A5
   const nextNonBk = r3.steps.slice(fsIdx + 1).find((s) => !s.info?.bookkeeping);
-  assert.equal(nextNonBk.rule, 'faceShade');
+  assert.equal(nextNonBk.rule, 'faceBorder');
 
   // clueShade + faceSlither: unshaded anchored premise face (white circle -> E4-F5) is shaded in 1 hop
   // by clueShade first, then faceSlither explains the 2 square with "must have 2 of each shade"
@@ -1592,9 +1592,11 @@ test('imagine* focusBox includes E_OFF intermediate clue squares, closed earlyCl
 });
 
 test('faceSlither chained slitherPair(2) names the actual neighboring faces of the downstream 3/1 square', () => {
-  const rows = parseCsv(fs.readFileSync(path.join(root, 'data', 'slither-7x7-hard.csv'), 'utf8'));
-  const raw = rows.find((r) => r.name === 'SLITHER-7X7-HARD-004');
-  assert.ok(raw, 'expected SLITHER-7X7-HARD-004 in slither-7x7-hard.csv');
+  const [raw, raw28] = parseCsv(
+    'name,rows,cols,clues,solution,rules,tier,score\n'
+    + 'SLITHER-7X7-HARD-004,8,8,0:0:S3;0:3:S3;1:1:S3;1:5:S3;1:6:S3;2:0:S3;2:2:S1;2:3:S2;3:2:S3;3:5:S3;3:6:S1;4:4:S3;5:0:S1;5:1:S2;5:2:S1;6:3:S2;6:4:S3;6:5:S3;6:6:S3,6aac6aac3ac396c56a9#69393c6a96c##53ac55##5##393c#3aac6c5####3939,faceSlither,Hard,42\n'
+    + 'SLITHER-7X7-HARD-028,8,8,0:2:S2;0:6:S3;1:0:S0;1:1:S3;1:3:S3;1:4:S2;1:5:S1;2:6:S1;3:0:S1;3:3:S1;3:5:S1;4:0:S1;4:2:S3;4:5:S0;5:3:S0;5:4:S2;6:0:S3;6:3:S2;6:6:S0,#6ac#6ac#3c56969#6939#5##5##6a9##3ac5###6aa93c##56ac#5##39#3a9##,faceSlither,Hard,68\n',
+  );
   const P = compile(raw);
   const r = rate(P);
   const fsStep = r.steps.find((s) => s.rule === 'faceSlither');
@@ -1608,8 +1610,6 @@ test('faceSlither chained slitherPair(2) names the actual neighboring faces of t
   assert.deepEqual(exp.annotations.map((a) => a.id), [10, 16, 24]);
 
   // SLITHER-7X7-HARD-028: slitherReducedCorner fires directly on E6-F7 (blocked corner F6 + E6-E7 crossed out)
-  const raw28 = rows.find((x) => x.name === 'SLITHER-7X7-HARD-028');
-  assert.ok(raw28);
   const P28 = compile(raw28);
   const r28 = rate(P28);
   const rcStep = r28.steps.find((s) => s.rule === 'slitherReducedCorner');
