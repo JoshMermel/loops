@@ -40,7 +40,9 @@ import {
   parseBookPos, resolveBookPosition, encodeSharedPuzzle, decodeSharedPuzzle, applyHintTargets,
   saveKey, createProgressTracker, createSessionHistory,
 } from './session.js';
-import { renderBookPickerDom, renderBrowseDom } from './bookpicker.js';
+import {
+  renderBookPickerDom, renderBrowseDom, pickRandomBook, pickRandomPuzzleIndex,
+} from './bookpicker.js';
 import { createOfflineUI } from './offline_ui.js';
 import { createModalManager, wirePrintModal, wireBackupButtons } from './modals.js';
 import { createCloudSync, loadFirebaseSdk, shouldAutoLoadFirebase } from './sync.js';
@@ -1197,6 +1199,15 @@ $('browse-jump-btn').addEventListener('click', () => {
   browseModal.close();
   if (next >= 0) openPuzzle(next); else toast('You have solved every puzzle in this book!');
 });
+$('browse-random-btn').addEventListener('click', () => {
+  if (!state.book || !state.book.puzzles.length) return;
+  const { idx, allSolved } = pickRandomPuzzleIndex(state.book.puzzles, progress.solvedSet(), state.idx);
+  browseModal.close();
+  if (idx >= 0) {
+    openPuzzle(idx);
+    if (allSolved) toast('All puzzles solved here — opened a random one!');
+  }
+});
 
 // ---- Book picker
 function syncBookButton() {
@@ -1217,6 +1228,26 @@ const currentBookVersions = () => {
   }
   return map;
 };
+
+async function openRandomPuzzleFrom(scopeBooks) {
+  const chosen = pickRandomBook(scopeBooks, progress.bookSolvedMap(currentBookVersions()));
+  if (!chosen) return;
+  bookModal.close();
+  let raw;
+  try {
+    raw = await fetchBook(chosen);
+  } catch {
+    toast(navigator.onLine === false
+      ? `You're offline — "${chosen.name}" isn't saved for offline play.`
+      : `Could not load "${chosen.name}".`);
+    return;
+  }
+  const curIdx = state.book && state.book.id === chosen.id ? state.idx : -1;
+  const { idx, allSolved } = pickRandomPuzzleIndex(raw, progress.solvedSet(), curIdx);
+  if (idx < 0) return;
+  await openBook(chosen.id, idx);
+  if (allSolved) toast(`All puzzles solved in "${chosen.name}" — opened a random one!`);
+}
 
 function renderBookPicker(path = []) {
   const body = $('bp-body');
@@ -1242,6 +1273,7 @@ function renderBookPicker(path = []) {
       openBuilder();
     },
     onRemoveBook: (b) => { removeFileBook(b); },
+    onRandom: (scopeBooks) => { openRandomPuzzleFrom(scopeBooks); },
   });
 }
 const bookModal = modalManager.setupModal('book-modal', 'book-btn', () => renderBookPicker([]));

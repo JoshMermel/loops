@@ -9,7 +9,10 @@ import {
   createProgressTracker, createSessionHistory, parseBookPos, resolveBookPosition,
   encodeSharedPuzzle, decodeSharedPuzzle, MAX_SHARED_PARAM_LEN, applyHintTargets,
 } from '../js/session.js';
-import { bookPathOf, bookPathsOf, countTextForBook, resolvePickerView, classifyBrowseSections } from '../js/bookpicker.js';
+import {
+  bookPathOf, bookPathsOf, countTextForBook, resolvePickerView, classifyBrowseSections,
+  booksUnderPickerPath, pickRandomBook, pickRandomPuzzleIndex,
+} from '../js/bookpicker.js';
 import { createOfflineUI } from '../js/offline_ui.js';
 import { createModalManager, formatImportSummary, wireBackupButtons, wirePrintModal } from '../js/modals.js';
 import { checkMarksAgainstSolution } from '../js/hintcheck.js';
@@ -507,6 +510,31 @@ test('js/bookpicker.js resolves nested hierarchy, single-child unwrapping, and b
   const flatPlan = classifyBrowseSections(Array.from({ length: 150 }, () => mk(8, 8, 'Medium')));
   assert.equal(flatPlan.mode, 'flat');
   assert.deepEqual(flatPlan.jumps.map((j) => j.label), ['1–100', '101–150']);
+
+  // Scoped Random puzzle selection helpers: root excludes Labs & files, sub-paths scope accurately, prefers unsolved
+  const randBooks = [
+    { id: 'm1', group: 'Masyu', sub: 'Classic', count: 10 },
+    { id: 's1', group: 'Slitherlink', sub: 'Classic', count: 10 },
+    { id: 'lab1', group: 'Labs', count: 24 },
+    { id: 'file:custom', group: 'Puzzle Builder', count: 5 },
+    { id: 'armory', group: 'Hidden', hidden: true, count: 50 },
+  ];
+  assert.deepEqual(booksUnderPickerPath(randBooks, []).map((b) => b.id), ['m1', 's1']);
+  assert.deepEqual(booksUnderPickerPath(randBooks, ['Slitherlink']).map((b) => b.id), ['s1']);
+  assert.deepEqual(booksUnderPickerPath(randBooks, ['Labs']).map((b) => b.id), ['lab1']);
+  // pickRandomBook prefers books with unsolved puzzles remaining, falling back when all are solved
+  assert.equal(pickRandomBook([randBooks[0], randBooks[1]], { m1: 10, s1: 3 }, () => 0).id, 's1');
+  assert.equal(pickRandomBook([randBooks[0], randBooks[1]], { m1: 10, s1: 10 }, () => 0.9).id, 's1');
+  // pickRandomPuzzleIndex skips solved puzzles and currentIdx when other unsolved puzzles exist
+  const pR1 = compile({ name: 'r1', rows: 3, cols: 3, clues: [{ r: 0, c: 0, t: 'B' }] });
+  const pR2 = compile({ name: 'r2', rows: 3, cols: 3, clues: [{ r: 0, c: 1, t: 'B' }] });
+  const pR3 = compile({ name: 'r3', rows: 3, cols: 3, clues: [{ r: 1, c: 1, t: 'B' }] });
+  const solvedR = new Set([puzzleHash(pR1)]);
+  assert.deepEqual(pickRandomPuzzleIndex([pR1, pR2, pR3], solvedR, 1, () => 0), { idx: 2, allSolved: false });
+  const allSolvedR = new Set([puzzleHash(pR1), puzzleHash(pR2), puzzleHash(pR3)]);
+  const pickAll = pickRandomPuzzleIndex([pR1, pR2, pR3], allSolvedR, 1, () => 0);
+  assert.equal(pickAll.allSolved, true);
+  assert.notEqual(pickAll.idx, 1);
 });
 
 test('js/offline_ui.js serializes toggle/refresh/disable operations, aborts superseded ops, and guards offline state', async () => {

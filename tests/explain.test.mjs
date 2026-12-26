@@ -10,7 +10,7 @@ import { rate, nextSteps, applySets } from '../js/rating.js';
 import { findClueShade, findFaceClue, findFaceSlither, findShadeConnectClue } from '../js/faceparity.js';
 import { explainStep, describeMarks, targetsOf } from '../js/explain.js';
 import { computeHint, advanceHint, checkMarksAgainstSolution } from '../js/hintstep.js';
-import { renderActiveHint, showHintToast, bindDismissOnTap } from '../js/hint_ui.js';
+import { renderActiveHint, showHintToast, bindDismissOnTap, computeHintFocusBox } from '../js/hint_ui.js';
 import { Board } from '../js/board.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -1429,4 +1429,49 @@ test('Double Back regionMaxSpan and regionNoEarlyExit explain cleanly without th
   });
   assert.match(expExit.text, /Connecting along draw A1–B1/);
   assert.match(expExit.text, /cross out A1–B1/);
+});
+
+test('computeHintFocusBox frames tight local imagine* & multi-clue hints across Stage 1/2 and skips single-clue or wide proofs', () => {
+  const P = compile({ name: 'fb_8x8', rows: 8, cols: 8, clues: [{ r: 1, c: 1, t: 'W' }] });
+  const e0 = P.ed[0 * 4 + 1]; // A1-B1
+  const e1 = P.ed[(1 * 8 + 1) * 4 + 1]; // B2-C2
+  const tightItem = {
+    text: 'Tight proof',
+    nudge: 'Look here',
+    roles: { clue: [9], focus: [0, 1, 10], problem: [9], area: [], path: [], exit: [] },
+    nudgeRoles: { clue: [9], focus: [0, 1], problem: [], area: [], path: [], exit: [] },
+    targets: { segOn: [], segOff: [e0], faceIn: [], faceOut: [], grayWhite: [], grayBlack: [] },
+    chain: [e0, e1],
+    faces: null,
+    hyp: { edge: e0, val: E_ON, grayCell: -1 },
+  };
+  // Eligible tight imagineLocal (2x1 squares on 7x7 board) -> gets exact bounding box
+  const box = computeHintFocusBox(P, 'imagineLocal', tightItem);
+  assert.deepEqual(box, { minR: 0, maxR: 1, minC: 0, maxC: 2 });
+  // Multi-clue rule (slitherPair) also eligible; single-clue rule (whiteStraight) returns null
+  assert.deepEqual(computeHintFocusBox(P, 'slitherPair', tightItem), { minR: 0, maxR: 1, minC: 0, maxC: 2 });
+  assert.equal(computeHintFocusBox(P, 'whiteStraight', tightItem), null);
+  // Board-spanning proof (> 3x3 squares) returns null
+  const wideItem = { ...tightItem, roles: { ...tightItem.roles, problem: [5 * 8 + 5] } };
+  assert.equal(computeHintFocusBox(P, 'imagineChain', wideItem), null);
+  // On a tiny 4x4 board (3x3 squares), a 3x3 box covers >= 60% of the board -> suppressed
+  const Ptiny = compile({ name: 'fb_tiny', rows: 4, cols: 4, clues: [] });
+  const tinyItem = { ...tightItem, roles: { clue: [0, 15], focus: [], problem: [], area: [], path: [], exit: [] }, chain: [], targets: { segOn: [], segOff: [] }, hyp: null };
+  assert.equal(computeHintFocusBox(Ptiny, 'imagineLocal', tinyItem), null);
+
+  // renderActiveHint passes focusBox on Stage 1 (nudge) AND Stage 2 (Move & Contradiction), and Board emits .hint-focus-box
+  const h = { kind: 'step', rule: 'imagineLocal', tier: 'Hard', weight: 63, index: 0, stage: 1, visible: true, hints: [tightItem] };
+  let lastBoard = null;
+  const boardStub = { render: (_m, _a, bh) => { lastBoard = bh; } };
+  renderActiveHint({ P, marks: emptyMarks(P), hint: h, analyse: () => ({}), board: boardStub, showToast: () => {} });
+  assert.deepEqual(lastBoard.focusBox, box, 'Stage 1 nudge should show tight focusBox');
+  h.stage = 2;
+  renderActiveHint({ P, marks: emptyMarks(P), hint: h, analyse: () => ({}), board: boardStub, showToast: () => {} });
+  assert.deepEqual(lastBoard.focusBox, box, 'Stage 2 Move should show tight focusBox');
+
+  const fakeEl = { innerHTML: '', addEventListener() {} };
+  const brd = new Board(fakeEl, {});
+  brd.setPuzzle(P);
+  brd.render(emptyMarks(P), { clueState: [] }, { focusBox: box });
+  assert.ok(fakeEl.innerHTML.includes('class="hint-focus-box"'), 'Board.render must emit .hint-focus-box rect');
 });

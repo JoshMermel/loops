@@ -1,6 +1,95 @@
 // Hint toast DOM renderer and board-overlay coordinator for active hint state.
+import { edgeCells } from './logic.js';
 import { ROLES, describeMarks } from './hintcheck.js';
 import { hintClueLabel } from './helptext.js';
+
+/** Rules whose compact local proof or multi-clue interaction benefits from a dashed focus-box frame. */
+export const FOCUS_BOX_RULES = new Set([
+  // Tight local contradiction proofs (all puzzle types)
+  'imagineLocal', 'imagineTrace', 'imagineChain',
+  // Masyu multi-clue local interactions
+  'blackSandwich', 'blackTwoDiagWhites', 'blackDiagWhite',
+  'whiteCornerPinch', 'whiteDeadEndPinch', 'boxStrand', 'graySameDiag',
+  // Slitherlink & Block Slitherlink multi-clue interactions
+  'slitherPair', 'slither23', 'slitherDiag32', 'slitherCornerDiag3',
+  'blockPair', 'blockCornerSplit', 'blockDiagTransfer',
+  // Mid-loop, Geradeweg, Shingoki & Balance Loop pair/conflict interactions
+  'midPair', 'geradePair', 'shingokiPair', 'balancePair',
+  'geradeEndConflict', 'balanceEndConflict', 'balanceWhiteNoBox',
+  // Corral, Castle Wall & Myopia compact interactions
+  'corralSameLine', 'corralSeparate', 'corralCapPinch',
+  'castleTurnPair', 'castleCrossRay', 'myopiaCommon',
+  // Cross-genre hybrid interactions
+  'corralThroughSlither3', 'slither3GrayWhite', 'slither3Gerade2',
+]);
+
+/**
+ * Compute a tight dashed focus bounding box (`{ minR, maxR, minC, maxC }` in dot coords) for
+ * compact local `imagine*` proofs and multi-clue interaction rules. Returns `null` when the rule
+ * is not eligible, covers only a single dot, exceeds 3×3 (or 4×2) squares, or fills ≥60% of the board.
+ */
+export function computeHintFocusBox(P, rule, item) {
+  if (!P || !item || !FOCUS_BOX_RULES.has(rule)) return null;
+  let minR = Infinity, maxR = -Infinity, minC = Infinity, maxC = -Infinity;
+  const addCell = (i) => {
+    if (i < 0 || i >= P.N) return;
+    const r = (i / P.cols) | 0, c = i % P.cols;
+    if (r < minR) minR = r;
+    if (r > maxR) maxR = r;
+    if (c < minC) minC = c;
+    if (c > maxC) maxC = c;
+  };
+  const addEdge = (x) => {
+    if (x < 0 || x >= P.numEdges) return;
+    const [a, b] = edgeCells(P, x);
+    addCell(a);
+    addCell(b);
+  };
+  const addFace = (f) => {
+    const fr = P.rows - 1, fc = P.cols - 1;
+    if (f < 0 || f >= fr * fc) return;
+    const r = (f / fc) | 0, c = f % fc;
+    addCell(r * P.cols + c);
+    addCell((r + 1) * P.cols + (c + 1));
+  };
+
+  for (const list of Object.values(item.roles || {})) {
+    for (const i of list || []) addCell(i);
+  }
+  for (const x of item.chain || []) addEdge(x);
+  if (item.hyp) {
+    if (item.hyp.edge >= 0) addEdge(item.hyp.edge);
+    if (item.hyp.grayCell >= 0) addCell(item.hyp.grayCell);
+  }
+  if (item.targets) {
+    for (const x of item.targets.segOn || []) addEdge(x);
+    for (const x of item.targets.segOff || []) addEdge(x);
+    for (const i of item.targets.grayWhite || []) addCell(i);
+    for (const i of item.targets.grayBlack || []) addCell(i);
+    for (const f of item.targets.faceIn || []) addFace(f);
+    for (const f of item.targets.faceOut || []) addFace(f);
+  }
+  if (item.faces) {
+    for (const f of item.faces.clue || []) addFace(f);
+    for (const f of item.faces.focus || []) addFace(f);
+    for (const f of item.faces.problem || []) addFace(f);
+  }
+
+  if (!Number.isFinite(minR)) return null;
+  const w = maxC - minC;
+  const h = maxR - minR;
+  if (w === 0 && h === 0) return null;
+  const compact = (w <= 3 && h <= 3) || (w <= 4 && h <= 2) || (w <= 2 && h <= 4);
+  if (!compact) return null;
+  const boardW = Math.max(1, P.cols - 1);
+  const boardH = Math.max(1, P.rows - 1);
+  if (w === 0 || h === 0) {
+    if (Math.max(w, h) >= Math.max(boardW, boardH)) return null;
+  } else if (w * h >= boardW * boardH * 0.6) {
+    return null;
+  }
+  return { minR, maxR, minC, maxC };
+}
 
 const BADGE_RE = /([①-⑫])/g;
 const badgeNumOf = (ch) => ch.charCodeAt(0) - 0x245F;
@@ -191,8 +280,10 @@ export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast,
     ? poolAnnotations.filter((a) => activeText.includes(String.fromCharCode(0x245F + a.n)))
     : [];
   const annProp = activeAnnotations.length ? { annotations: activeAnnotations } : {};
+  const focusBox = computeHintFocusBox(P, h.rule, item);
+  const boxProp = focusBox ? { focusBox } : {};
   const boardHint = !full
-    ? { roles, faces: activeFaces, ...(isChecker ? { checker: true } : {}), ...annProp }
+    ? { roles, faces: activeFaces, ...(isChecker ? { checker: true } : {}), ...annProp, ...boxProp }
     : showHyp
       ? {
           roles,
@@ -203,6 +294,7 @@ export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast,
           faces: activeFaces,
           ...(isChecker ? { checker: true } : {}),
           ...annProp,
+          ...boxProp,
         }
       : {
           roles,
@@ -211,6 +303,7 @@ export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast,
           faces: activeFaces,
           ...(isChecker ? { checker: true } : {}),
           ...annProp,
+          ...boxProp,
         };
   board.render(marks, analyse(), boardHint);
 

@@ -504,6 +504,15 @@ export class Board {
     if (dGiven) marksTopHtml += `<path class="wall-given-halo" d="${dGiven}"/><path class="wall-given" d="${dGiven}"/>`;
 
     if (hint) {
+      if (hint.focusBox) {
+        const { minR, maxR, minC, maxC } = hint.focusBox;
+        const pad = 10;
+        const x = vx(minC) - pad;
+        const y = vy(minR) - pad;
+        const w = (maxC - minC) * S + pad * 2;
+        const h = (maxR - minR) * S + pad * 2;
+        marksTopHtml += `<rect class="hint-focus-box" x="${x}" y="${y}" width="${w}" height="${h}" rx="8"/>`;
+      }
       const roles = hint.roles || {};
       const targets = hint.targets || {};
       for (const v of VARIANTS_CANONICAL) {

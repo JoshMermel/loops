@@ -38,6 +38,48 @@ export function countTextForBook(b, solvedCounts) {
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
+/** Return visible books under the given Book Picker `path` (at root, prefers main library over Labs/user files). */
+export function booksUnderPickerPath(books, path = []) {
+  const visible = (books || []).filter((b) => b && !b.hidden);
+  if (!path || !path.length) {
+    const main = visible.filter((b) => !String(b.id || '').startsWith('file:') && b.group !== 'Labs');
+    return main.length ? main : visible;
+  }
+  return visible.filter((b) => bookPathsOf(b).some((bp) => matchesPrefix(bp, path)));
+}
+
+/** Pick a random book from `candidates`, preferring books that still have unsolved puzzles. */
+export function pickRandomBook(candidates, solvedCounts = {}, rng = Math.random) {
+  if (!candidates || !candidates.length) return null;
+  const unsolved = candidates.filter((b) => {
+    const total = b.count ?? (b.puzzles ? b.puzzles.length : null);
+    if (total === null) return true;
+    return ((solvedCounts && solvedCounts[b.id]) || 0) < total;
+  });
+  const pool = unsolved.length ? unsolved : candidates;
+  const idx = Math.min(pool.length - 1, Math.max(0, Math.floor(rng() * pool.length)));
+  return pool[idx];
+}
+
+/** Pick a random puzzle index in `puzzles`, preferring unsolved puzzles other than `currentIdx`. */
+export function pickRandomPuzzleIndex(puzzles, solvedSet, currentIdx = -1, rng = Math.random) {
+  const n = puzzles ? puzzles.length : 0;
+  if (!n) return { idx: -1, allSolved: true };
+  const unsolved = [];
+  for (let i = 0; i < n; i++) {
+    if (!isPuzzleSolved(puzzles[i], solvedSet)) unsolved.push(i);
+  }
+  if (unsolved.length) {
+    const others = unsolved.length > 1 ? unsolved.filter((i) => i !== currentIdx) : unsolved;
+    const pick = others[Math.min(others.length - 1, Math.max(0, Math.floor(rng() * others.length)))];
+    return { idx: pick, allSolved: false };
+  }
+  if (n === 1) return { idx: 0, allSolved: true };
+  let pick = Math.min(n - 2, Math.max(0, Math.floor(rng() * (n - 1))));
+  if (currentIdx >= 0 && pick >= currentIdx) pick++;
+  return { idx: pick, allSolved: true };
+}
+
 /**
  * Resolve the visible view model for the Book Picker at `path`, including:
  *   - grouping user-uploaded files under "Your files"
@@ -159,7 +201,7 @@ export function resolvePickerView(baseGroups, allBooks, path = [], solvedCounts 
 
 export function renderBookPickerDom({
   body, groups, books, path, solvedCounts, currentBookId, onPick, onNavigate,
-  onOpenBuilder = null, onRemoveBook = null,
+  onOpenBuilder = null, onRemoveBook = null, onRandom = null,
 }) {
   body.textContent = '';
   const el = (tag, cls, text) => {
@@ -177,12 +219,26 @@ export function renderBookPickerDom({
     });
   }
   const view = resolvePickerView(effGroups, books, path, solvedCounts, currentBookId);
+  const scopeBooks = onRandom ? booksUnderPickerPath(books, path) : [];
 
-  if (view.backPath) {
-    const back = el('button', 'bp-back', view.backLabel);
-    back.type = 'button';
-    back.addEventListener('click', () => onNavigate(view.backPath));
-    body.append(back);
+  if (view.backPath || scopeBooks.length) {
+    const topRow = el('div', 'bp-top-row');
+    if (view.backPath) {
+      const back = el('button', 'bp-back', view.backLabel);
+      back.type = 'button';
+      back.addEventListener('click', () => onNavigate(view.backPath));
+      topRow.append(back);
+    }
+    if (scopeBooks.length) {
+      const scopeLabel = view.title ? `Open a random unsolved ${view.title} puzzle` : 'Open a random unsolved puzzle';
+      const rnd = el('button', 'bp-random-btn', '🎲 Random puzzle');
+      rnd.type = 'button';
+      rnd.title = scopeLabel;
+      rnd.setAttribute('aria-label', scopeLabel);
+      rnd.addEventListener('click', () => onRandom(scopeBooks, path));
+      topRow.append(rnd);
+    }
+    body.append(topRow);
   }
   if (view.title) body.append(el('h3', 'bp-title', view.title));
   if (view.blurb) body.append(el('p', 'bp-blurb', view.blurb));
