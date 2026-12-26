@@ -191,6 +191,7 @@ test('sw.js APP_SHELL covers all browser modules and static assets', () => {
   }
   for (const mod of jsModules) {
     assert.equal(mod.startsWith('js/gen/'), false, `Generator module leaked into startup imports: ${mod}`);
+    assert.equal(mod.startsWith('js/explain/'), false, `Worker explainer module leaked into startup imports: ${mod}`);
   }
   assert.ok(jsModules.size <= 55, `Startup JS module count (${jsModules.size}) exceeded budget of 55`);
   const startupBytes = [...jsModules].reduce((sum, rel) => sum + fs.statSync(path.join(ROOT, rel)).size, 0);

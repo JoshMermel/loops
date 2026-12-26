@@ -1,0 +1,279 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { compile, toCsv, puzzleHash, WHITE, BLACK } from '../js/logic.js';
+import { makeAutoGrace } from '../js/grace.js';
+import { createStore } from '../js/storage.js';
+import { createProgressTracker, createSessionHistory } from '../js/session.js';
+import { createGestureController } from '../js/gestures.js';
+import { createNavigator, CUSTOM_BOOK_ID, usesSquareDims } from '../js/navigation.js';
+
+function makeMemoryStorage() {
+  const map = new Map();
+  return {
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => map.set(k, String(v)),
+    removeItem: (k) => map.delete(k),
+    clear: () => map.clear(),
+    key: (i) => [...map.keys()][i] ?? null,
+    get length() { return map.size; },
+  };
+}
+
+function makeManualGrace() {
+  let pendingKey = null;
+  let pendingFn = null;
+  let missed = false;
+  return {
+    schedule(key, fn) { pendingKey = key; pendingFn = fn; missed = false; },
+    cancel() { pendingKey = null; pendingFn = null; missed = false; },
+    isPending() { return Boolean(pendingFn); },
+    flush(exceptKey = null) {
+      if (!pendingFn || (exceptKey && pendingKey === exceptKey)) return;
+      const fn = pendingFn;
+      pendingKey = null; pendingFn = null; missed = false;
+      fn({ force: true });
+    },
+    flushIfMissed() {
+      if (!missed || !pendingFn) return;
+      const fn = pendingFn;
+      pendingKey = null; pendingFn = null; missed = false;
+      fn({ force: false });
+    },
+    fireTimer() {
+      if (!pendingFn) return;
+      const ok = pendingFn({ force: false });
+      if (ok) { pendingKey = null; pendingFn = null; missed = false; }
+      else missed = true;
+    },
+  };
+}
+
+test('createGestureController handles double-tap grace, drag commit/cancel, undo/redo/reset, and gray/face cycles', () => {
+  const P = compile({
+    name: 'g_test', rows: 4, cols: 4,
+    clues: [{ r: 0, c: 0, t: 'B' }, { r: 2, c: 2, t: 'G' }],
+  });
+  const state = {
+    P, marks: null, undo: [], redo: [], pending: null, dragStack: [],
+    drawMode: null, facePaintVal: null, lastCell: -1, solved: false,
+  };
+  const settings = { autoX: true, autoShade: false };
+  const grace = makeManualGrace();
+  let gesturing = false;
+  let saves = 0, refreshes = 0, firstMoves = 0, solves = 0;
+
+  const gc = createGestureController({
+    state,
+    settings,
+    autoGrace: grace,
+    isBoardGesturing: () => gesturing,
+    getBoardInfo: () => null,
+    save: () => { saves++; },
+    refresh: () => { refreshes++; },
+    updateButtons: () => {},
+    onFirstMove: () => { firstMoves++; },
+    onSolved: () => { solves++; },
+  });
+  state.marks = gc.freshMarks(P);
+  assert.equal(gc.isPristine(state.marks), true);
+
+  // 1. Double-tap edge: first tap (0->1) schedules grace, second tap on same edge (1->2) cancels grace and reconciles
+  const e0 = P.ed[0 * 4 + 1]; // (0,0)-(0,1)
+  gc.startGesture();
+  gc.cycleEdge(e0);
+  gc.endGesture(false);
+  assert.equal(state.marks.edges[e0], 1);
+  assert.equal(grace.isPending(), true, 'first tap 0->1 with autoX should defer via grace');
+  assert.equal(state.undo.length, 1);
+  assert.equal(firstMoves, 1);
+
+  gc.startGesture();
+  gc.cycleEdge(e0);
+  gc.endGesture(false);
+  assert.equal(state.marks.edges[e0], 2);
+  assert.equal(grace.isPending(), false, 'second tap 1->2 cancels grace');
+  assert.equal(state.undo.length, 2);
+
+  // 2. Undo, redo, and reset
+  gc.undo();
+  assert.equal(state.marks.edges[e0], 1);
+  gc.redo();
+  assert.equal(state.marks.edges[e0], 2);
+  gc.reset();
+  assert.equal(gc.isPristine(state.marks), true);
+  assert.equal(state.undo.length, 3);
+  gc.reset(); // no-op when already pristine
+  assert.equal(state.undo.length, 3);
+
+  // 3. Drag draw + backtrack + cancel restores exact pre-gesture snapshot
+  const e1 = P.ed[(1 * 4 + 1) * 4 + 1];
+  const e2 = P.ed[(1 * 4 + 2) * 4 + 2];
+  gc.startGesture();
+  gesturing = true;
+  assert.equal(gc.dragStep(1 * 4 + 1, 1 * 4 + 2, true), true);
+  assert.equal(state.marks.edges[e1], 1);
+  assert.equal(gc.dragStep(1 * 4 + 2, 2 * 4 + 2, false), true);
+  assert.equal(state.marks.edges[e2], 1);
+  gc.undoDragStep();
+  assert.equal(state.marks.edges[e2], 0);
+  assert.equal(state.marks.edges[e1], 1);
+  gesturing = false;
+  gc.endGesture(true); // cancelled -> restores pristine
+  assert.equal(state.marks.edges[e1], 0);
+  assert.equal(gc.isPristine(state.marks), true);
+
+  // 4. Gray circle cycle (0 -> WHITE -> BLACK -> 0) and reverse
+  const gCell = 2 * 4 + 2;
+  gc.startGesture();
+  gc.cycleGray(gCell, false);
+  gc.endGesture(false);
+  assert.equal(state.marks.grays[0], WHITE);
+  assert.equal(grace.isPending(), true, 'gray 0->WHITE with autoX defers via grace');
+  gc.startGesture();
+  gc.cycleGray(gCell, false);
+  gc.endGesture(false);
+  assert.equal(state.marks.grays[0], BLACK);
+  assert.equal(grace.isPending(), false);
+
+  // 5. Face cycle + paintFaceStep flushes pending grace cleanly
+  settings.autoShade = true;
+  gc.startGesture();
+  gc.cycleFace(0, false);
+  assert.equal(state.marks.faces[0], 1);
+  assert.equal(grace.isPending(), true);
+  gc.paintFaceStep(1);
+  assert.equal(grace.isPending(), false);
+  assert.equal(state.marks.faces[1], 1);
+  gc.endGesture(false);
+  assert.ok(saves > 0 && refreshes > 0);
+  assert.equal(solves, 0);
+
+  // Real makeAutoGrace timer integration check (smoke)
+  const realGrace = makeAutoGrace({ delayMs: 5 });
+  assert.equal(realGrace.isPending(), false);
+});
+
+test('createNavigator guards openBook races, resolves deep links, and manages custom builder books', async () => {
+  const mem = makeMemoryStorage();
+  const store = createStore(mem);
+  const progress = createProgressTracker(store, (k, v) => { store.set(k, v); return true; });
+  const sessionHistory = createSessionHistory(10);
+
+  const pA1 = compile({ name: 'A-1', rows: 4, cols: 4, clues: [{ r: 0, c: 0, t: 'B' }, { r: 3, c: 3, t: 'B' }] });
+  const pA2 = compile({ name: 'A-2', rows: 4, cols: 5, clues: [{ r: 0, c: 0, t: 'B' }, { r: 3, c: 4, t: 'B' }] });
+  const pB1 = compile({ name: 'B-1', rows: 4, cols: 4, clues: [], slither: [{ r: 0, c: 0, n: 3 }] });
+  assert.equal(usesSquareDims(pB1), true);
+  assert.equal(usesSquareDims(pA1), false);
+
+  const csvA = toCsv([pA1, pA2]);
+  const csvB = toCsv([pB1]);
+  const deferred = {};
+  const makeDeferred = (key) => new Promise((resolve, reject) => { deferred[key] = { resolve, reject }; });
+
+  const toasts = [];
+  const state = {
+    books: [
+      { id: 'book-a', name: 'Book A', file: 'a.csv', v: 'v1' },
+      { id: 'book-b', name: 'Book B', file: 'b.csv', v: 'v1' },
+    ],
+    loaded: new Map(),
+    book: null,
+    idx: 0,
+    baseP: null,
+    rotP: null,
+    rotated: false,
+    rotOverride: null,
+    P: null,
+    marks: null,
+    undo: [],
+    redo: [],
+    hint: null,
+    lastCell: -1,
+    solved: false,
+  };
+
+  let online = true;
+  const nav = createNavigator({
+    state,
+    store,
+    progress,
+    sessionHistory,
+    fetchText: (file) => (file === 'a.csv' ? makeDeferred('a') : makeDeferred('b')),
+    isOnline: () => online,
+    persistProgress: (k, v) => { store.set(k, v); return true; },
+    toast: (msg) => toasts.push(msg),
+    loadMarks: (P) => progress.loadMarks(P, { autoX: false, autoShade: false }),
+    getViewportSpace: () => ({ availW: 500, availH: 600 }),
+  });
+  nav.setDefaultBookId('book-a');
+
+  // 1. Race guard: start slow openBook('book-a'), then fast openBook('book-b'); stale 'book-a' resolution must NOT clobber 'book-b'
+  const pOpenA = nav.openBook('book-a', 0);
+  const pOpenB = nav.openBook('book-b', 0);
+  deferred.b.resolve(csvB);
+  assert.equal(await pOpenB, true);
+  assert.equal(state.book.id, 'book-b');
+  assert.equal(state.baseP.name, 'B-1');
+
+  deferred.a.resolve(csvA);
+  assert.equal(await pOpenA, false, 'stale openBook must return false and not overwrite active book');
+  assert.equal(state.book.id, 'book-b', 'active book stays book-b');
+
+  // 2. Stale error toast suppression + offline error messaging
+  state.loaded.clear();
+  const pFailA = nav.openBook('book-a', 0);
+  const pWinB = nav.openBook('book-b', 0);
+  deferred.b.resolve(csvB);
+  await pWinB;
+  deferred.a.reject(new Error('network error'));
+  assert.equal(await pFailA, false);
+  assert.equal(toasts.length, 0, 'stale fetch error must not show a toast');
+
+  state.loaded.clear();
+  online = false;
+  const pOffline = nav.openBook('book-a', 0);
+  deferred.a.reject(new Error('offline'));
+  assert.equal(await pOffline, false);
+  assert.match(toasts.at(-1), /offline/i);
+  online = true;
+
+  // 3. Open book-a (cached after load), navigate to puzzle 2, verify savedBookPos & deep-link resolution
+  const pLoadA = nav.openBook('book-a', 1);
+  deferred.a.resolve(csvA);
+  assert.equal(await pLoadA, true);
+  assert.equal(state.baseP.name, 'A-2');
+  assert.equal(nav.savedBookPos('book-a').idx, 1);
+
+  const deep = nav.resolveInitialTarget({
+    reqBook: 'book-a', reqPuzzle: '2', reqHash: puzzleHash(pA2), fallbackDefault: 'book-a',
+  });
+  assert.equal(deep.bookId, 'book-a');
+  assert.equal(deep.pos.idx, 1);
+  assert.equal(deep.fromShare, true);
+
+  const missingBook = nav.resolveInitialTarget({
+    reqBook: 'nope', reqPuzzle: null, reqHash: '', fallbackDefault: 'book-a',
+  });
+  assert.equal(missingBook.known, false);
+  assert.equal(missingBook.bookId, 'book-a');
+
+  // 4. Custom builder: append, shared-custom dedup, and delete-last fallback to prevRegularBookId
+  await nav.appendCustomPuzzle({ csv: toCsv([pA1]) });
+  assert.equal(state.book.id, CUSTOM_BOOK_ID);
+  assert.equal(state.book.puzzles.length, 1);
+
+  // Sharing the same puzzle deduplicates instead of duplicating
+  await nav.openSharedCustomPuzzle(pA1);
+  assert.equal(state.book.puzzles.length, 1);
+  await nav.openSharedCustomPuzzle(pB1);
+  assert.equal(state.book.puzzles.length, 2);
+  assert.equal(state.idx, 1);
+
+  // Deleting puzzle 1 of 2 clamps to index 0; deleting the last returns to book-a
+  await nav.deleteCurrentCustomPuzzle();
+  assert.equal(state.book.id, CUSTOM_BOOK_ID);
+  assert.equal(state.idx, 0);
+  await nav.deleteCurrentCustomPuzzle();
+  assert.equal(state.book.id, 'book-a');
+  assert.equal(state.books.some((b) => b.id === CUSTOM_BOOK_ID), false);
+});
