@@ -811,13 +811,13 @@ addMultiTierBook({
 addMultiTierBook({
   id: 'slither-sheep-7x7', name: 'Slitherlink — Sheep & Wolves (7×7)', label: '🐑 Sheep & Wolves (7×7)', group: 'Slitherlink', sub: 'Bonus',
   tiers: '4,8,8,4', stratifyMix: true, mixTargets: [0.20, 0.50, 0.30],
-  blurb: '24 Sheep & Wolves Slitherlink tasting puzzles (Beginner through Expert) — keep every IN square inside the loop and every OUT square outside, across varied clue balances.',
+  blurb: '24 Sheep & Wolves Slitherlink tasting puzzles (Beginner through Expert) — keep every sheep inside the loop and every wolf outside, across varied clue balances.',
   pools: [{ group: 'slither-sheep', pool: 'slither_sheep_8x8', cols: 8, rows: 8, style: 'slither-inout', mixPalette: PAL_SLITHER_SHEEP, needs: [12, 20, 20, 12], budgetSec: 180, perPuzzleMs: 12000 }],
 });
 addMultiTierBook({
   id: 'slither-sheep-10x10', name: 'Slitherlink — Sheep & Wolves (10×10)', label: '🐺 Sheep & Wolves (10×10)', group: 'Slitherlink', sub: 'Bonus',
   tiers: '4,8,8,4', stratifyMix: true, mixTargets: [0.20, 0.50, 0.30],
-  blurb: '24 classic 10×10 Sheep & Wolves Slitherlink tasting puzzles (Beginner through Expert) — keep every IN square inside the loop and every OUT square outside, across varied clue balances.',
+  blurb: '24 classic 10×10 Sheep & Wolves Slitherlink tasting puzzles (Beginner through Expert) — keep every sheep inside the loop and every wolf outside, across varied clue balances.',
   pools: [{ group: 'slither-sheep', pool: 'slither_sheep_11x11', cols: 11, rows: 11, style: 'slither-inout', mixPalette: PAL_SLITHER_SHEEP, needs: [12, 20, 20, 12], budgetSec: 300, perPuzzleMs: 18000 }],
 });
 

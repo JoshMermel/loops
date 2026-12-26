@@ -3,6 +3,7 @@
 import { E_ON } from './logic.js';
 import { isPlainVoidCell, hasPlainVoids as hasPlainVoidsOf } from './constants.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
+import { isSheepWolvesMode, renderSheepWolfSvg } from './variants/inout.js';
 import { regionBordersPath } from './variants/_regions.js';
 import { tilesOutlinePath, interiorPlainVoids } from './board_geom.js';
 
@@ -203,8 +204,15 @@ export function printRulesModel(puzzles) {
     items.push({ id: 'corral', cardId: 'help-card-corral', cardTitle, figIds, icon: icon('<circle cx="8" cy="8" r="6" fill="#fff" stroke="#111" stroke-width="1.2"/><text x="8" y="8.4" font-size="8.5" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="central">5</text>'), text: corralText });
   }
   if (hasInoutI || hasInoutO) {
-    const ioTxt = hasInoutI && hasInoutO ? 'IN = Inside, OUT = Outside' : hasInoutI ? 'IN = Inside' : 'OUT = Outside';
-    items.push({ id: 'inout', cardId: 'help-card-inout', icon: icon('<rect x="2" y="2" width="12" height="12" fill="#e5e5e5" stroke="#8c8c8c" stroke-width="1"/><text x="8" y="8.4" font-size="5.5" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="central">IN</text>'), text: ioTxt });
+    const allSheepWolves = puzzles.every((p) => !p.inout?.length || isSheepWolvesMode(p));
+    if (allSheepWolves) {
+      const swTxt = hasInoutI && hasInoutO ? 'Sheep = Inside, Wolf = Outside' : hasInoutI ? 'Sheep = Inside' : 'Wolf = Outside';
+      const swIcon = renderSheepWolfSvg(hasInoutI ? 'I' : 'O', { cx: 8, cy: 8, scale: 0.56, styleMode: 'print', ink: '#111' });
+      items.push({ id: 'inout', cardId: 'help-card-sheep', icon: icon(swIcon), text: swTxt });
+    } else {
+      const ioTxt = hasInoutI && hasInoutO ? 'IN = Inside, OUT = Outside' : hasInoutI ? 'IN = Inside' : 'OUT = Outside';
+      items.push({ id: 'inout', cardId: 'help-card-inout', icon: icon('<rect x="2" y="2" width="12" height="12" fill="#e5e5e5" stroke="#8c8c8c" stroke-width="1"/><text x="8" y="8.4" font-size="5.5" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="central">IN</text>'), text: ioTxt });
+    }
   }
   if (hasMyopia) items.push({ id: 'myopia', cardId: 'help-card-myopia', icon: icon('<circle cx="8" cy="8" r="1.4" fill="#111"/><path d="M8 7V2.5M6.3 4.3L8 2.5L9.7 4.3M9 8H13.5M11.7 6.3L13.5 8L11.7 9.7" fill="none" stroke="#111" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'), text: 'Points in all nearest loop direction(s)' });
   for (const v of VARIANTS_CANONICAL) {

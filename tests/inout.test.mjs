@@ -6,13 +6,13 @@ import {
 } from '../js/logic.js';
 import { rate, nextStep } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
-import { inoutStates } from '../js/variants/inout.js';
+import { inoutStates, isSheepWolvesMode, inoutVariant } from '../js/variants/inout.js';
 import { findInoutEdge } from '../js/variants/inout_rules.js';
 import { autoXForced, autoShadeCompute, faceGroupOf } from '../js/marks.js';
 import { hitTestCoords } from '../js/board.js';
 import { buildHelpModel } from '../js/helptext.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
-import { boardSvg } from '../js/print.js';
+import { boardSvg, printRulesModel } from '../js/print.js';
 import { generatePuzzle, makeRng } from '../js/generator.js';
 import { referenceCount } from './reference_solver.mjs';
 
@@ -305,4 +305,48 @@ test('IN/OUT parity and live error highlights unify interior plain-void holes vi
   edges[eRightHole] = 2;
   const states = inoutStates(P, { edges });
   assert.deepEqual(states, ['bad', 'bad']);
+});
+
+test('Sheep & Wolves mode renders full-body sheep/wolf SVG icons, Help card, Print legend, and animal hint copy', () => {
+  const swP = compile({
+    name: 'sw_mode',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    slither: [{ r: 1, c: 1, n: 2 }],
+    inout: [{ r: 0, c: 0, side: 'I' }, { r: 0, c: 1, side: 'O' }],
+  });
+  assert.equal(isSheepWolvesMode(swP), true);
+
+  // Board SVG emits sheep & wolf groups (and .bad class when violated), not IN/OUT badges
+  const bSvg = inoutVariant.renderBoard(swP, {
+    S: 40,
+    vx: (c) => 20 + c * 40,
+    vy: (r) => 20 + r * 40,
+    states: ['', 'bad'],
+    show: new Set(['io1']),
+  });
+  assert.ok(bSvg.includes('class="sw-icon sw-sheep"'));
+  assert.ok(bSvg.includes('class="sw-icon sw-wolf bad"'));
+  assert.equal(bSvg.includes('inout-badge-'), false);
+
+  // Print SVG & legend use Sheep & Wolves icons and help-card-sheep
+  const printSvg = boardSvg(swP);
+  assert.ok(printSvg.includes('inout-print-sheep') && printSvg.includes('inout-print-wolf'));
+  const legend = printRulesModel([swP]);
+  const ioItem = legend.items.find((it) => it.id === 'inout');
+  assert.ok(ioItem && ioItem.cardId === 'help-card-sheep' && ioItem.text === 'Sheep = Inside, Wolf = Outside');
+
+  // Help model switches from help-card-inout to help-card-sheep and mentions sheep/wolf
+  const help = buildHelpModel(swP);
+  assert.equal(help.cards['help-card-sheep'], true);
+  assert.equal(help.cards['help-card-inout'], false);
+  assert.ok(help.introHtml.includes('sheep') && help.introHtml.includes('wolf'));
+
+  // Hint explanations speak in sheep / wolf language
+  const st = initialState(swP);
+  const hits = findInoutEdge(swP, st);
+  assert.ok(hits.length >= 2);
+  const borderExp = explainStep(swP, { rule: 'inoutEdge', sets: hits[0].sets, info: hits[0].info });
+  assert.ok(/sheep|wolf/i.test(borderExp.text) && !/\bIN square\b|\bOUT square\b/.test(borderExp.text));
 });

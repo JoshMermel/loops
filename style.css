@@ -403,6 +403,30 @@ button.ghost { background: transparent; }
 :root[data-theme="dark"] :is(#board, .help-fig) .inout-text-O { fill: #dde3ec; }
 :root[data-theme="dark"] :is(#board, .help-fig) .inout-text-I.bad,
 :root[data-theme="dark"] :is(#board, .help-fig) .inout-text-O.bad { fill: #ff9494; }
+:is(#board, .help-fig) .sw-icon { pointer-events: none; }
+:is(#board, .help-fig) .sw-wool { fill: #ffffff; stroke: #2b3440; stroke-width: 1.35; stroke-linejoin: round; }
+:is(#board, .help-fig) .sw-sheep-head { fill: #2f3a47; stroke: #1e2630; stroke-width: 0.9; stroke-linejoin: round; }
+:is(#board, .help-fig) .sw-sheep-eye { fill: #ffffff; }
+:is(#board, .help-fig) .sw-wolf-body { fill: #3b4452; stroke: #1d232b; stroke-width: 1.15; stroke-linejoin: round; }
+:is(#board, .help-fig) .sw-wolf-muzzle { fill: #e2e8f0; stroke: none; }
+:is(#board, .help-fig) .sw-wolf-eye { fill: #fbbf24; }
+:is(#board, .help-fig) .sw-wolf-nose { fill: #111827; }
+:is(#board, .help-fig) .sw-icon.bad .sw-wool { fill: #fde8e8; stroke: var(--clue-bad); stroke-width: 1.9; }
+:is(#board, .help-fig) .sw-icon.bad .sw-sheep-head { fill: var(--clue-bad); stroke: var(--clue-bad); }
+:is(#board, .help-fig) .sw-icon.bad .sw-wolf-body { fill: #b71c1c; stroke: var(--clue-bad); stroke-width: 1.8; }
+:is(#board, .help-fig) .sw-icon.bad .sw-wolf-muzzle { fill: #fde8e8; }
+:is(#board, .help-fig) .sw-icon.bad .sw-wolf-nose { fill: #7f1d1d; }
+:root[data-theme="dark"] :is(#board, .help-fig) .sw-wool { fill: #f1f5f9; stroke: #0f172a; stroke-width: 1.2; }
+:root[data-theme="dark"] :is(#board, .help-fig) .sw-sheep-head { fill: #334155; stroke: #0f172a; stroke-width: 0.85; }
+:root[data-theme="dark"] :is(#board, .help-fig) .sw-wolf-body { fill: #475569; stroke: #e2e8f0; stroke-width: 1.15; }
+:root[data-theme="dark"] :is(#board, .help-fig) .sw-wolf-muzzle { fill: #cbd5e1; }
+:root[data-theme="dark"] :is(#board, .help-fig) .sw-wolf-eye { fill: #fde047; }
+:root[data-theme="dark"] :is(#board, .help-fig) .sw-wolf-nose { fill: #0f172a; }
+:root[data-theme="dark"] :is(#board, .help-fig) .sw-icon.bad .sw-wool { fill: #4a151b; stroke: var(--clue-bad); stroke-width: 1.9; }
+:root[data-theme="dark"] :is(#board, .help-fig) .sw-icon.bad .sw-sheep-head { fill: #ff9494; stroke: var(--clue-bad); }
+:root[data-theme="dark"] :is(#board, .help-fig) .sw-icon.bad .sw-wolf-body { fill: #7f1d1d; stroke: var(--clue-bad); stroke-width: 1.8; }
+:root[data-theme="dark"] :is(#board, .help-fig) .sw-icon.bad .sw-wolf-muzzle { fill: #fca5a5; }
+:root[data-theme="dark"] :is(#board, .help-fig) .sw-icon.bad .sw-wolf-nose { fill: #450a0a; }
 :is(#board, .help-fig) .myopia-hub { fill: #5e35b1; pointer-events: none; }
 :is(#board, .help-fig) .myopia-arrow {
   fill: none; stroke: #5e35b1; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; pointer-events: none;
@@ -1130,6 +1154,14 @@ svg [hidden] { display: none; }
 :root #print-root .print-rule-card .help-fig .inout-text-I,
 :root #print-root .print-rule-card .help-fig .inout-text-O { fill: #111; }
 :root #print-root .print-rule-card .help-fig .inout-text-O.bad { fill: #555; }
+:root #print-root .print-rule-card .help-fig .sw-wool { fill: #fff; stroke: #111; }
+:root #print-root .print-rule-card .help-fig .sw-sheep-head { fill: #111; stroke: #111; }
+:root #print-root .print-rule-card .help-fig .sw-sheep-eye { fill: #fff; }
+:root #print-root .print-rule-card .help-fig .sw-wolf-body { fill: #222; stroke: #111; }
+:root #print-root .print-rule-card .help-fig .sw-wolf-muzzle { fill: #e5e5e5; }
+:root #print-root .print-rule-card .help-fig .sw-wolf-eye { fill: #fff; }
+:root #print-root .print-rule-card .help-fig .sw-wolf-nose { fill: #111; }
+:root #print-root .print-rule-card .help-fig .sw-icon.bad .sw-wolf-body { fill: #666; stroke: #111; }
 :root #print-root .print-rule-card .help-fig .myopia-hub { fill: #111; }
 :root #print-root .print-rule-card .help-fig .myopia-hub.bad { fill: #555; }
 :root #print-root .print-rule-card .help-fig .myopia-arrow { stroke: #111; stroke-width: 2.2; fill: none; }

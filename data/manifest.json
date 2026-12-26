@@ -1778,7 +1778,7 @@
       },
       "group": "Slitherlink",
       "sub": "Bonus",
-      "blurb": "24 Sheep & Wolves Slitherlink tasting puzzles (Beginner through Expert) — keep every IN square inside the loop and every OUT square outside, across varied clue balances."
+      "blurb": "24 Sheep & Wolves Slitherlink tasting puzzles (Beginner through Expert) — keep every sheep inside the loop and every wolf outside, across varied clue balances."
     },
     {
       "id": "slither-sheep-10x10",
@@ -1795,7 +1795,7 @@
       },
       "group": "Slitherlink",
       "sub": "Bonus",
-      "blurb": "24 classic 10×10 Sheep & Wolves Slitherlink tasting puzzles (Beginner through Expert) — keep every IN square inside the loop and every OUT square outside, across varied clue balances."
+      "blurb": "24 classic 10×10 Sheep & Wolves Slitherlink tasting puzzles (Beginner through Expert) — keep every sheep inside the loop and every wolf outside, across varied clue balances."
     },
     {
       "id": "midloop-7x7-beginner",

@@ -18,6 +18,76 @@ import {
 const ioDsu = createParityDSU();
 let ioUnk = new Int32Array(0);
 
+/** True when a compiled or raw puzzle is pure Slitherlink + Inside/Outside (Sheep & Wolves). */
+export function isSheepWolvesMode(P) {
+  if (!P) return false;
+  const hasInout = P.hasInout ?? Boolean(P.inout && P.inout.length);
+  const hasSlither = P.hasSlither ?? Boolean(P.slither && P.slither.length);
+  if (!hasInout || !hasSlither || P.fullBoard) return false;
+  if (P.clues && P.clues.length) return false;
+  const others = [
+    ['hasCorral', 'corral'], ['hasCastle', 'castle'], ['hasMidloop', 'midloop'],
+    ['hasMyopia', 'myopia'], ['hasGeradeweg', 'geradeweg'], ['hasShingoki', 'shingoki'],
+    ['hasBalance', 'balance'], ['hasRegionVisits', 'regionVisits'], ['hasDetour', 'detour'],
+    ['hasBlockSlither', 'blocks'], ['hasDotchi', 'dotchi'],
+  ];
+  for (let i = 0; i < others.length; i++) {
+    const [flag, field] = others[i];
+    if (P[flag] ?? Boolean(P[field] && P[field].length)) return false;
+  }
+  return true;
+}
+
+/**
+ * Render Option C full-body two-tone Sheep (side === 'I', facing right) or Wolf (side === 'O', facing left)
+ * in a -14..14 local coordinate frame, inlined directly inside the target `<svg>` so CSS classes always apply.
+ */
+export function renderSheepWolfSvg(side, { cx, cy, scale, bad = false, styleMode = 'board', ink = '#111' }) {
+  const isSheep = side === 'I';
+  const body = isSheep
+    ? (styleMode === 'board'
+      ? '<rect x="-5.4" y="3.4" width="2.4" height="6.8" rx="1.1" class="sw-sheep-head"/>'
+        + '<rect x="2.6" y="3.4" width="2.4" height="6.8" rx="1.1" class="sw-sheep-head"/>'
+        + '<path d="M-8.8 -2.8 C-10.2 -5.0 -7.6 -7.8 -5.0 -6.8 C-3.6 -9.4 0.4 -9.4 1.8 -7.0 C4.6 -8.4 8.0 -6.4 7.2 -3.4 C9.4 -2.0 8.8 1.6 6.4 2.4 C6.8 4.8 4.2 6.4 2.0 5.2 C0.6 6.6 -2.4 6.6 -3.8 5.2 C-6.4 6.2 -9.4 4.2 -8.6 1.6 C-10.6 0.4 -10.4 -2.0 -8.8 -2.8 Z" class="sw-wool"/>'
+        + '<path d="M6.4 -4.8 C9.2 -5.6 11.8 -4.0 12.0 -1.2 C12.2 1.0 10.4 2.6 8.2 2.4 C6.2 2.2 5.2 0.4 5.4 -1.8 Z" class="sw-sheep-head"/>'
+        + '<ellipse cx="5.2" cy="-1.2" rx="2.0" ry="1.15" transform="rotate(-35 5.2 -1.2)" class="sw-sheep-head"/>'
+        + '<circle cx="9.2" cy="-2.0" r="1.15" class="sw-sheep-eye"/>'
+      : (() => {
+        const wool = '#fff';
+        const woolStroke = styleMode === 'print' ? ink : '#2b3440';
+        const head = styleMode === 'print' ? ink : '#2f3a47';
+        const headStroke = styleMode === 'print' ? ink : '#1e2630';
+        return `<rect x="-5.4" y="3.4" width="2.4" height="6.8" rx="1.1" fill="${head}" stroke="${headStroke}" stroke-width="0.85"/>`
+          + `<rect x="2.6" y="3.4" width="2.4" height="6.8" rx="1.1" fill="${head}" stroke="${headStroke}" stroke-width="0.85"/>`
+          + `<path d="M-8.8 -2.8 C-10.2 -5.0 -7.6 -7.8 -5.0 -6.8 C-3.6 -9.4 0.4 -9.4 1.8 -7.0 C4.6 -8.4 8.0 -6.4 7.2 -3.4 C9.4 -2.0 8.8 1.6 6.4 2.4 C6.8 4.8 4.2 6.4 2.0 5.2 C0.6 6.6 -2.4 6.6 -3.8 5.2 C-6.4 6.2 -9.4 4.2 -8.6 1.6 C-10.6 0.4 -10.4 -2.0 -8.8 -2.8 Z" fill="${wool}" stroke="${woolStroke}" stroke-width="1.35" stroke-linejoin="round"/>`
+          + `<path d="M6.4 -4.8 C9.2 -5.6 11.8 -4.0 12.0 -1.2 C12.2 1.0 10.4 2.6 8.2 2.4 C6.2 2.2 5.2 0.4 5.4 -1.8 Z" fill="${head}" stroke="${headStroke}" stroke-width="0.85" stroke-linejoin="round"/>`
+          + `<ellipse cx="5.2" cy="-1.2" rx="2.0" ry="1.15" transform="rotate(-35 5.2 -1.2)" fill="${head}"/>`
+          + '<circle cx="9.2" cy="-2.0" r="1.15" fill="#fff"/>';
+      })())
+    : (styleMode === 'board'
+      ? '<path d="M6.4 -1.0 C9.6 -2.4 12.0 -0.4 11.6 2.8 C10.8 5.0 8.4 4.6 6.8 2.6 Z" class="sw-wolf-body"/>'
+        + '<path d="M-6.4 -3.4 L-5.2 -9.2 L-2.4 -5.4 L0.0 -8.8 L1.2 -4.2 C3.8 -3.6 6.4 -2.8 7.6 -0.6 C8.4 1.2 7.6 3.4 6.0 4.0 L7.6 9.6 L5.2 9.6 L3.6 4.0 L-1.6 3.8 L-2.0 9.6 L-4.4 9.6 L-4.6 3.4 C-6.2 3.0 -7.0 1.8 -7.2 0.6 L-11.6 -0.2 C-12.2 -0.6 -12.0 -1.6 -11.4 -2.0 L-7.2 -3.4 Z" class="sw-wolf-body"/>'
+        + '<path d="M-6.2 0.8 C-5.4 2.6 -2.8 3.2 2.8 3.0 C4.6 2.8 5.4 2.0 4.8 1.0 C2.0 1.4 -2.2 1.2 -5.4 -0.2 Z" class="sw-wolf-muzzle"/>'
+        + '<circle cx="-11.4" cy="-1.1" r="1.0" class="sw-wolf-nose"/>'
+        + '<path d="M-7.2 -2.8 L-4.6 -3.6 L-5.4 -1.6 Z" class="sw-wolf-eye"/>'
+      : (() => {
+        const fur = styleMode === 'print' ? '#222' : '#3b4452';
+        const stroke = styleMode === 'print' ? ink : '#1d232b';
+        const muzzle = styleMode === 'print' ? '#e5e5e5' : '#e2e8f0';
+        const eye = styleMode === 'print' ? '#fff' : '#fbbf24';
+        const nose = styleMode === 'print' ? ink : '#111827';
+        return `<path d="M6.4 -1.0 C9.6 -2.4 12.0 -0.4 11.6 2.8 C10.8 5.0 8.4 4.6 6.8 2.6 Z" fill="${fur}" stroke="${stroke}" stroke-width="1.1" stroke-linejoin="round"/>`
+          + `<path d="M-6.4 -3.4 L-5.2 -9.2 L-2.4 -5.4 L0.0 -8.8 L1.2 -4.2 C3.8 -3.6 6.4 -2.8 7.6 -0.6 C8.4 1.2 7.6 3.4 6.0 4.0 L7.6 9.6 L5.2 9.6 L3.6 4.0 L-1.6 3.8 L-2.0 9.6 L-4.4 9.6 L-4.6 3.4 C-6.2 3.0 -7.0 1.8 -7.2 0.6 L-11.6 -0.2 C-12.2 -0.6 -12.0 -1.6 -11.4 -2.0 L-7.2 -3.4 Z" fill="${fur}" stroke="${stroke}" stroke-width="1.1" stroke-linejoin="round"/>`
+          + `<path d="M-6.2 0.8 C-5.4 2.6 -2.8 3.2 2.8 3.0 C4.6 2.8 5.4 2.0 4.8 1.0 C2.0 1.4 -2.2 1.2 -5.4 -0.2 Z" fill="${muzzle}"/>`
+          + `<circle cx="-11.4" cy="-1.1" r="1.0" fill="${nose}"/>`
+          + `<path d="M-7.2 -2.8 L-4.6 -3.6 L-5.4 -1.6 Z" fill="${eye}"/>`;
+      })());
+  const cls = styleMode === 'board'
+    ? ` class="sw-icon sw-${isSheep ? 'sheep' : 'wolf'}${bad ? ' bad' : ''}"`
+    : (styleMode === 'print' ? ` class="inout-print-icon inout-print-${isSheep ? 'sheep' : 'wolf'}"` : '');
+  return `<g${cls} transform="translate(${cx},${cy}) scale(${scale})">${body}</g>`;
+}
+
 /** True iff edge `x` borders at least one IN/OUT clue square. */
 export function isInoutEdge(P, x) {
   return Boolean(P.hasInout && P.inoutEdgeMask && P.inoutEdgeMask[x]);
@@ -359,7 +429,16 @@ export const inoutVariant = {
   active: (P) => Boolean(P && P.hasInout),
   stateKey: 'inoutState',
   helpCardId: 'help-card-inout',
+  helpCardIds: ['help-card-inout', 'help-card-sheep'],
+  helpCardsFor: (P) => {
+    const on = Boolean(P && P.hasInout);
+    const sw = isSheepWolvesMode(P);
+    return { 'help-card-inout': on && !sw, 'help-card-sheep': on && sw };
+  },
   helpClause: 'keeping every <b>IN</b> square inside the loop and every <b>OUT</b> square outside',
+  helpClauseFor: (P) => (isSheepWolvesMode(P)
+    ? 'keeping every <b>sheep</b> inside the loop and every <b>wolf</b> outside'
+    : 'keeping every <b>IN</b> square inside the loop and every <b>OUT</b> square outside'),
   guideAnchor: '#variant-full',
   hintClueLabel: null,
   hasHintClue: null,
@@ -410,17 +489,22 @@ export const inoutVariant = {
   renderBoard(P, { S, vx, vy, states, show }) {
     let g = '';
     const x0 = vx(0), y0 = vy(0);
+    const swMode = isSheepWolvesMode(P);
     for (let gi = 0; gi < P.inoutGroups.length; gi++) {
       const grp = P.inoutGroups[gi];
       const scale = grp.faces.length >= 2 ? 1.12 : 1;
-      const wIn = S * 0.50 * scale, wOut = S * 0.62 * scale, h = S * 0.36 * scale, rx = S * 0.10 * scale, fs = S * 0.24 * scale;
       const cx = x0 + grp.cx * S, cy = y0 + grp.cy * S;
-      const bw = grp.side === 'I' ? wIn : wOut;
       let bad = false;
       for (let i = 0; i < grp.indices.length; i++) {
         const k = grp.indices[i];
         if (states[k] === 'bad' && show.has(`io${k}`)) { bad = true; break; }
       }
+      if (swMode) {
+        g += renderSheepWolfSvg(grp.side, { cx, cy, scale: (S * 0.78 * scale) / 26, bad, styleMode: 'board' });
+        continue;
+      }
+      const wIn = S * 0.50 * scale, wOut = S * 0.62 * scale, h = S * 0.36 * scale, rx = S * 0.10 * scale, fs = S * 0.24 * scale;
+      const bw = grp.side === 'I' ? wIn : wOut;
       const st = bad ? ' bad' : '';
       const label = grp.side === 'I' ? 'IN' : 'OUT';
       g += `<rect class="inout-badge-${grp.side}${st}" x="${cx - bw / 2}" y="${cy - h / 2}" width="${bw}" height="${h}" rx="${rx}"/>`;
@@ -431,9 +515,14 @@ export const inoutVariant = {
   occupiesVoidCell: (P, u) => Boolean(P.hasInout && P.inoutVoidMask[u]),
   renderPrint(P, { INK }) {
     let g = '';
+    const swMode = isSheepWolvesMode(P);
     for (const grp of P.inoutGroups) {
       const isIn = grp.side === 'I';
       const scale = grp.faces.length >= 2 ? 1.14 : 1;
+      if (swMode) {
+        g += renderSheepWolfSvg(grp.side, { cx: grp.cx, cy: grp.cy, scale: (0.78 * scale) / 26, styleMode: 'print', ink: INK });
+        continue;
+      }
       const bw = (isIn ? 0.50 : 0.64) * scale, bh = 0.36 * scale;
       const fill = isIn ? INK : '#fff';
       const textFill = isIn ? '#fff' : INK;
@@ -445,11 +534,16 @@ export const inoutVariant = {
   renderDoc(P, { S, vx, vy }) {
     let g = '';
     const x0 = vx(0), y0 = vy(0);
+    const swMode = isSheepWolvesMode(P);
     for (const grp of P.inoutGroups) {
       const isIn = grp.side === 'I';
       const scale = grp.faces.length >= 2 ? 1.12 : 1;
-      const bw = S * (isIn ? 0.50 : 0.62) * scale, h = S * 0.36 * scale, rx = S * 0.10 * scale, fs = S * 0.24 * scale;
       const cx = x0 + grp.cx * S, cy = y0 + grp.cy * S;
+      if (swMode) {
+        g += renderSheepWolfSvg(grp.side, { cx, cy, scale: (S * 0.78 * scale) / 26, styleMode: 'doc' });
+        continue;
+      }
+      const bw = S * (isIn ? 0.50 : 0.62) * scale, h = S * 0.36 * scale, rx = S * 0.10 * scale, fs = S * 0.24 * scale;
       const fill = isIn ? '#3d6399' : '#f7f3eb';
       const stroke = isIn ? '#24426b' : '#7c6f60';
       const textFill = isIn ? '#fff' : '#4a4035';
