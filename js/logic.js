@@ -89,7 +89,7 @@ export function colName(c) {
  */
 
 export const MAX_BOARD_DIM = 60;
-export const MAX_BOARD_CELLS = 2500;
+const MAX_BOARD_CELLS = 2500;
 
 /**
  * Puzzle = { name, rows, cols, clues: [{ r, c, t: 'W'|'B'|'G' }], solution?, rules?, tier?, score? }.
@@ -1508,7 +1508,7 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
   const dfs = (st, seedEdge, seedCell) => {
     if (solutions.length >= limit || exceeded) return;
     if (++nodes > maxNodes) { exceeded = true; return; }
-    if (!propagate(P, st, seedEdge, seedCell, P.hasSlither)) return;
+    if (!propagate(P, st, seedEdge, seedCell, P.hasSlither || P.hasMidloop)) return;
 
     const cell = st.cell, e = st.e;
     // Pick a LOOP cell that still has undecided edges:

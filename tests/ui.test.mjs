@@ -616,6 +616,16 @@ test('js/offline_ui.js serializes toggle/refresh/disable operations, aborts supe
   online = true;
   await ui.queueBackgroundSync();
 
+  // Background sync fired right after a queued user runSync MUST NOT abort the user op
+  enabled = false;
+  const prevAborts = abortedCount;
+  const pUser = ui.runSync(false);
+  const pBg = ui.queueBackgroundSync();
+  assert.equal(pBg, null, 'queueBackgroundSync must skip while a user sync/disable is queued');
+  await pUser;
+  assert.equal(abortedCount, prevAborts);
+  assert.equal(enabled, true);
+
   // Unsupported browser state disables toggle
   ui.renderStatus({ supported: false, enabled: false, cached: 0, total: 0 });
   assert.equal(toggle.disabled, true);
@@ -784,6 +794,8 @@ test('js/modals.js manages inert/focus/escape cleanly and wires backup export/im
     printBtn.click();
     assert.equal(settingsClosed, 1);
     assert.equal(selInput.value, '1-2');
+    await pm.ready();
+    await new Promise((r) => setTimeout(r, 0));
     assert.equal(goBtn.disabled, false);
     assert.ok(summaryEl.textContent.includes('2 puzzles') && summaryEl.textContent.includes('answers'));
 

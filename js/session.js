@@ -4,7 +4,7 @@ import {
   toCsvRow, parseCsvPartial, WHITE, BLACK,
 } from './logic.js';
 import {
-  numFacesOf, reconcileAutoGray, applyAutoX, applyAutoShade, impliedAutoMarks, shadeConflicts, facesFromSolvedLoop,
+  numFacesOf, reconcileAutoGray, reconcileAutoX, reconcileAutoShade, impliedAutoMarks, shadeConflicts, facesFromSolvedLoop,
   setFaceGroup,
 } from './marks.js';
 import { clueStates, earlyLoopEdges, trappedFullCells } from './clues.js';
@@ -199,9 +199,13 @@ export function deserializeMarks(P, s, { autoX = true, autoShade = true } = {}) 
   if (P.hasMidloop) {
     for (const ml of P.midloop) if (ml.dir !== 'C') { m.edges[ml.edge] = 1; m.autoE[ml.edge] = 0; }
   }
+  return finishLoadedMarks(P, m, { autoX, autoShade });
+}
+
+function finishLoadedMarks(P, m, { autoX = true, autoShade = true } = {}) {
   reconcileAutoGray(P, m);
-  applyAutoX(P, m, autoX, { useShade: autoShade });
-  applyAutoShade(P, m, autoShade);
+  const preShade = reconcileAutoX(P, m, autoX, { useShade: autoShade });
+  reconcileAutoShade(P, m, autoShade, preShade);
   const solved = (autoX || autoShade) && isSolved(P, m.edges);
   if (solved && autoX) xSolvedEdges(P, m);
   if (solved && autoShade) paintSolvedFaces(P, m);
@@ -220,13 +224,7 @@ export function marksFromSolution(P, rawSolution, { autoX = true, autoShade = tr
       m.autoE[gv.edge] = 0;
     }
   }
-  reconcileAutoGray(P, m);
-  applyAutoX(P, m, autoX, { useShade: autoShade });
-  applyAutoShade(P, m, autoShade);
-  const solved = (autoX || autoShade) && isSolved(P, m.edges);
-  if (solved && autoX) xSolvedEdges(P, m);
-  if (solved && autoShade) paintSolvedFaces(P, m);
-  return m;
+  return finishLoadedMarks(P, m, { autoX, autoShade });
 }
 
 export const isPuzzleSolved = (P, solved) => solved.has(puzzleHash(P));

@@ -21,6 +21,7 @@ export function createOfflineUI({
   let abort = null;
   let queue = Promise.resolve();
   let busy = false;
+  let pendingUserOps = 0;
   let updating = false;
   let seq = 0;
   let uiSeq = 0;
@@ -83,7 +84,8 @@ export function createOfflineUI({
 
   function runSync(force) {
     if (!api.isOfflineSupported()) return null;
-    return enqueue(async (signal, mySeq) => {
+    pendingUserOps++;
+    const p = enqueue(async (signal, mySeq) => {
       busy = true;
       updating = Boolean(force);
       toggle.checked = true;
@@ -131,10 +133,12 @@ export function createOfflineUI({
         }
       }
     });
+    return p.finally(() => { pendingUserOps = Math.max(0, pendingUserOps - 1); });
   }
 
   function runDisable() {
-    return enqueue(async (signal, mySeq) => {
+    pendingUserOps++;
+    const p = enqueue(async (signal, mySeq) => {
       busy = true;
       refreshBtn.disabled = true;
       actions.hidden = true;
@@ -146,11 +150,12 @@ export function createOfflineUI({
       }
       if (!signal.aborted && mySeq === seq) await syncUI();
     });
+    return p.finally(() => { pendingUserOps = Math.max(0, pendingUserOps - 1); });
   }
 
   function queueBackgroundSync() {
     const books = getBooks();
-    if (busy || !books.length || !api.isOfflineSupported() || !isOnline()) return null;
+    if (busy || pendingUserOps > 0 || !books.length || !api.isOfflineSupported() || !isOnline()) return null;
     return enqueue(async (signal, mySeq) => {
       const res = await api.syncMissingBooks(getBooks(), { signal });
       if (res && !signal.aborted && mySeq === seq) await syncUI();

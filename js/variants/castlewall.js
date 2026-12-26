@@ -1394,7 +1394,7 @@ function emitCastleRayBound(e, s, firstReasonOnly, allowMax1Parity, emit, mode =
     } else if (kd === GRP_CROSS_MAX1 && !needOdd) {
       if (!emitGroup(oddIdx, E_OFF)) return 'abort';
       return 'rayParity';
-    } else if (kd === GRP_CROSS_MIN1 && !needOdd) {
+    } else if (kd === GRP_CROSS_MIN1 && needOdd) {
       if (!emitGroup(oddIdx, E_ON)) return 'abort';
       return 'rayParity';
     }

@@ -840,3 +840,23 @@ test('localized parity conflict highlights offending square in badFaces without 
   assert.deepEqual(info2.corralState, ['bad', '']);
   assert.deepEqual([...info2.badFaces], [12]);
 });
+
+test('corralSeparate with mode: cap and connCap: true explains connected span cap instead of claiming separation', () => {
+  const P = compile({
+    name: 'kr_conncap_cap',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    corral: [{ r: 0, c: 0, n: 4 }, { r: 0, c: 2, n: 3 }],
+  });
+  const x = P.corral[0].rays[1][1];
+  const exp = explainStep(P, {
+    rule: 'corralSeparate',
+    tier: 'Medium',
+    weight: 14,
+    sets: [['e', x, E_ON]],
+    info: { ci: 0, ci2: 1, face: P.corral[0].f, face2: P.corral[1].f, n: 4, n2: 3, dir: 1, blockDir: 1, axis: 'row', mode: 'cap', connCap: true },
+  });
+  assert.equal(exp.text.includes('must separate them'), false, `misleading separation copy: ${exp.text}`);
+  assert.ok(exp.text.includes('caps'), `expected span-cap copy: ${exp.text}`);
+});

@@ -35,29 +35,42 @@ export function shouldAutoLoadFirebase(store) {
 }
 
 let sdkLoadPromise = null;
+const loadedScriptsByDoc = new WeakMap();
+
+const isFirebaseReady = () => Boolean(
+  typeof globalThis !== 'undefined'
+  && globalThis.firebase
+  && typeof globalThis.firebase.auth === 'function'
+  && typeof globalThis.firebase.firestore === 'function',
+);
 
 /** Load the pinned Firebase compat SDK scripts sequentially with SRI checks. */
 export async function loadFirebaseSdk(doc = typeof document !== 'undefined' ? document : null) {
-  if (typeof globalThis !== 'undefined' && globalThis.firebase) return true;
+  if (isFirebaseReady()) return true;
   if (!doc || !doc.head) return false;
   if (!sdkLoadPromise) {
+    let loaded = loadedScriptsByDoc.get(doc);
+    if (!loaded) {
+      loaded = new Set();
+      loadedScriptsByDoc.set(doc, loaded);
+    }
     sdkLoadPromise = (async () => {
       for (const { src, integrity } of FIREBASE_SDK_SCRIPTS) {
+        if (loaded.has(src)) continue;
         await new Promise((resolve, reject) => {
           const s = doc.createElement('script');
           s.src = src;
           s.integrity = integrity;
           s.crossOrigin = 'anonymous';
           s.async = false;
-          s.onload = () => resolve();
+          s.onload = () => { loaded.add(src); resolve(); };
           s.onerror = () => reject(new Error(`Failed to load ${src}`));
           doc.head.append(s);
         });
       }
-      return Boolean(typeof globalThis !== 'undefined' && globalThis.firebase);
-    })().catch((err) => {
+      return isFirebaseReady();
+    })().finally(() => {
       sdkLoadPromise = null;
-      throw err;
     });
   }
   return sdkLoadPromise;
@@ -188,7 +201,7 @@ export function createCloudSync({
   let arrayUnion = firebaseAdapter?.arrayUnion || null;
 
   let user = null;
-  let awaitingUi = false;
+  let promptingUid = null;
   let authWired = false;
 
   const ownsLocalData = () => {
@@ -333,11 +346,13 @@ export function createCloudSync({
     const changingHands = owner !== null && owner !== activeUser.uid;
     let choice = 'switch';
     if (changingHands && hasProgress(store)) {
-      if (!onAccountMismatch) {
-        awaitingUi = true;
-        return;
+      if (!onAccountMismatch) return;
+      promptingUid = activeUser.uid;
+      try {
+        choice = await onAccountMismatch(activeUser);
+      } finally {
+        if (promptingUid === activeUser.uid) promptingUid = null;
       }
-      choice = await onAccountMismatch(activeUser);
       if (user !== activeUser) return;
       if (choice !== 'switch' && choice !== 'merge') {
         await signOut();
@@ -433,7 +448,9 @@ export function createCloudSync({
     if (!auth || authWired) return;
     authWired = true;
     auth.onAuthStateChanged((nextUser) => {
-      user = nextUser || null;
+      const next = nextUser || null;
+      if (promptingUid && next && next.uid === promptingUid) return;
+      user = next;
       onAuthChange?.(user);
       if (user) connectAccount();
     });
@@ -466,9 +483,6 @@ export function createCloudSync({
     pushSolved,
     syncNow,
     clearAllAndSync,
-    _connectIfReady() {
-      if (awaitingUi && user) { awaitingUi = false; connectAccount(); }
-    },
     dispose() {
       win?.removeEventListener?.('storage', onStorage);
     },

@@ -527,7 +527,7 @@ const nav = createNavigator({
   onBooksChanged: () => renderBookPicker([]),
 });
 const {
-  fetchBook, openPuzzle, openBook, savedBookPos, restoreFileBook,
+  openPuzzle, openBook, openRandomFrom, savedBookPos, restoreFileBook,
   appendCustomPuzzle, deleteCurrentCustomPuzzle, removeFileBook, openSharedCustomPuzzle,
 } = nav;
 
@@ -752,20 +752,11 @@ async function openRandomPuzzleFrom(scopeBooks) {
   const chosen = pickRandomBook(scopeBooks, progress.bookSolvedMap(currentBookVersions()));
   if (!chosen) return;
   bookModal.close();
-  let raw;
-  try {
-    raw = await fetchBook(chosen);
-  } catch {
-    toast(navigator.onLine === false
-      ? `You're offline — "${chosen.name}" isn't saved for offline play.`
-      : `Could not load "${chosen.name}".`);
-    return;
-  }
-  const curIdx = state.book && state.book.id === chosen.id ? state.idx : -1;
-  const { idx, allSolved } = pickRandomPuzzleIndex(raw, progress.solvedSet(), curIdx);
-  if (idx < 0) return;
-  await openBook(chosen.id, idx);
-  if (allSolved) toast(`All puzzles solved in "${chosen.name}" — opened a random one!`);
+  const { ok, allSolved } = await openRandomFrom(chosen, (raw) => {
+    const curIdx = state.book && state.book.id === chosen.id ? state.idx : -1;
+    return pickRandomPuzzleIndex(raw, progress.solvedSet(), curIdx);
+  });
+  if (ok && allSolved) toast(`All puzzles solved in "${chosen.name}" — opened a random one!`);
 }
 
 function renderBookPicker(path = []) {
@@ -808,8 +799,12 @@ const offlineUI = createOfflineUI({
     const customBooks = state.books.filter((b) => !b.file);
     state.books = [...manifest.books, ...customBooks];
     if (Array.isArray(manifest.groups)) state.groups = manifest.groups;
+    if (state.book && !state.book.id.startsWith('file:')) {
+      const updated = manifest.books.find((b) => b.id === state.book.id);
+      if (updated && typeof updated.v === 'string') state.book.v = updated.v;
+    }
     for (const key of [...state.loaded.keys()]) {
-      if (state.books.some((b) => b.id === key && b.file)) state.loaded.delete(key);
+      if (!key.startsWith('file:')) state.loaded.delete(key);
     }
   },
   toast,
@@ -844,7 +839,7 @@ const recomputeLoadedBookCounts = () => {
   for (const [id, puzzles] of state.loaded.entries()) {
     progress.recordBookSolved({ id, v: byId.get(id)?.v || '', puzzles });
   }
-  if (state.book) progress.recordBookSolved(state.book);
+  if (state.book && !state.loaded.has(state.book.id)) progress.recordBookSolved(state.book);
 };
 
   let authLoading = false;
@@ -886,9 +881,10 @@ const recomputeLoadedBookCounts = () => {
     onSdkReady: (ready) => syncAuthUi(ready),
   onCloudDataLoaded: () => {
     recomputeLoadedBookCounts();
-    if (state.P && !state.solved && progress.solvedSet().has(puzzleHash(state.baseP))
+    if (state.P && !state.solved && !board.gesture && progress.solvedSet().has(puzzleHash(state.baseP))
       && !progress.hasSave(state.baseP) && isPristineMarks(state.marks, state.P)) {
       const canonMarks = load(state.baseP);
+      lastSaveRaw = store.get(saveKey(state.baseP));
       state.marks = state.rotated ? rotateMarksCW(state.baseP, state.rotP, canonMarks) : canonMarks;
       state.solved = isSolved(state.P, state.marks.edges);
       refresh();
@@ -897,7 +893,8 @@ const recomputeLoadedBookCounts = () => {
     if (bookModal?.isOpen?.()) renderBookPicker([]);
   },
   onDataReplaced: () => {
-    autoGrace.cancel();
+    gestures.discardGesture();
+    if (board.gesture) board.cancel();
     sessionHistory.clear();
     state.undo = [];
     state.redo = [];
@@ -917,7 +914,6 @@ const recomputeLoadedBookCounts = () => {
   }),
   onSwitchFailed: () => toast("Couldn't switch accounts: browser storage is full. You've been signed out."),
 });
-cloudSync._connectIfReady();
 
 if (authBtn) {
   syncAuthUi(cloudSync.isAvailable());
@@ -1177,11 +1173,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (board.gesture) { board.cancel(); return; }
     if (modalManager.closeTop()) return;
-    const toastEl = $('toast');
-    const hintBox = $('hint-box');
-    if ((state.hint && state.hint.visible) || !toastEl.hidden || (!hintBox.hidden && !hintBox.classList.contains('ghost'))) {
-      dismissToast();
-    }
+    dismissToast();
     return;
   }
   const tag = e.target?.tagName;

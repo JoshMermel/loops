@@ -180,16 +180,12 @@ export function createGestureController({
     const val = state.facePaintVal;
     if (val === null || val === undefined || f < 0 || f >= m.faces.length) return;
     if (P.hasVoids && P.faceExterior[f]) return;
-    let flushed = false;
     if (autoGrace.isPending()) {
       autoGrace.cancel();
       reconcileAuto(P, m);
-      flushed = true;
+      refresh();
     }
-    if (isAutoFace(m, f) || m.faces[f] === val) {
-      if (flushed) refresh();
-      return;
-    }
+    if (isAutoFace(m, f) || m.faces[f] === val) return;
     setFaceGroup(P, m, f, val, 0);
     reconcileAuto(P, m);
     refresh();
@@ -275,6 +271,13 @@ export function createGestureController({
     autoGrace.cancel();
     state.marks = state.dragStack.pop();
     refresh();
+  }
+
+  function discardGesture() {
+    autoGrace.cancel();
+    state.pending = null;
+    state.dragStack = [];
+    state.facePaintVal = null;
   }
 
   function endGesture(cancelled) {
@@ -369,6 +372,7 @@ export function createGestureController({
     dragStep,
     crossStep,
     undoDragStep,
+    discardGesture,
     endGesture,
     undo,
     redo,

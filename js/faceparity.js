@@ -341,36 +341,6 @@ export function buildFaceParity(P, st, { buildGraph = true, useClues = true, use
     }
   }
 
-  if (grays.length > 0) {
-    // 2c. Unresolved gray circles whose remaining legal black turns all lie on one diagonal -> opposite parity on the other diagonal
-    for (let gi = 0; gi < grays.length; gi++) {
-      const cell = grays[gi];
-      const gd = grayDiagParity(P, st, clue, cell, buildGraph);
-      if (!gd) continue;
-      const gr = (cell / cols) | 0, gc = cell % cols;
-      const nw = canonFace(gr > 0 && gc > 0 ? (gr - 1) * fc + (gc - 1) : EXT);
-      const ne = canonFace(gr > 0 && gc < fc ? (gr - 1) * fc + gc : EXT);
-      const sw = canonFace(gr < fr && gc > 0 ? gr * fc + (gc - 1) : EXT);
-      const se = canonFace(gr < fr && gc < fc ? gr * fc + gc : EXT);
-      if (gd.nwse) link(nw, se, 1, gd.reasonNWSE);
-      if (gd.nesw) link(ne, sw, 1, gd.reasonNESW);
-    }
-  }
-
-  if (variantDiagPairs.length > 0) {
-    // 2d. Variant single-diagonal opposite parity (e.g. Gray Shingoki diamonds with restricted turn quadrants)
-    for (let k = 0; k < variantDiagPairs.length; k++) {
-      const vd = variantDiagPairs[k];
-      const vr = vd.r, vc = vd.c;
-      const nw = canonFace(vr > 0 && vc > 0 ? (vr - 1) * fc + (vc - 1) : EXT);
-      const ne = canonFace(vr > 0 && vc < fc ? (vr - 1) * fc + vc : EXT);
-      const sw = canonFace(vr < fr && vc > 0 ? vr * fc + (vc - 1) : EXT);
-      const se = canonFace(vr < fr && vc < fc ? vr * fc + vc : EXT);
-      if (vd.nwse) link(nw, se, 1, buildGraph ? vd.reasonNWSE : null);
-      if (vd.nesw) link(ne, sw, 1, buildGraph ? vd.reasonNESW : null);
-    }
-  }
-
   if (variantStraight.length > 0) {
     // 2b. Variant vertices guaranteed to go straight (Mid-loop 'C', Shingoki white, etc.) -> diagonal opposite parity
     for (let k = 0; k < variantStraight.length; k++) {

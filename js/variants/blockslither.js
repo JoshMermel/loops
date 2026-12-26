@@ -2870,7 +2870,7 @@ export const blockSlitherVariant = {
     return true;
   },
   docSection: {
-    id: 'puzzle-blockslither',
+    id: 'variant-blockslither',
     title: 'Block Slitherlink',
     icon: '🧩',
     summaryMd: 'Slitherlink with **merged polyomino blocks** (`2×1`, `2×2`, `L`-shapes, `1×3`, etc.). The loop cannot cut through a merged block; each number counts how many unit border segments around that block belong to the loop.',
@@ -2896,6 +2896,6 @@ export const blockSlitherVariant = {
   helpCardId: 'help-card-blockslither',
   helpClause: 'draw a loop around merged polyomino blocks (never through them) matching each block’s border count',
   guideAnchor: '#variant-blockslither',
-  hasHintClue: (P, info) => Boolean(P && P.hasBlockSlither && info && info.blockIdx !== undefined),
-  hintClueLabel: () => 'this block',
+  hasHintClue: (P, rule, roles) => Boolean(P && P.hasBlockSlither && (rule.startsWith('block') || (roles && roles.clue && roles.clue.length))),
+  hintClueLabel: 'the block',
 };

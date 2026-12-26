@@ -86,11 +86,12 @@ const MEDIUM_INNER_RULES = new Set([
   'midLengthForce', 'midVertexParity',
   'castleRayDiff', 'castleTurnPair', 'castleRunBound', 'castleTurnExit',
   'corralGraySide', 'corralWallCap', 'corralSameLine', 'corralSeparate',
-  'geradeMustStraight', 'geradeMustTurn', 'geradeSharedExit', 'geradePlacements',
+  'geradeMustStraight', 'geradeMustTurn', 'geradeSharedExit', 'geradeAdj2Wall', 'geradeEndConflict', 'geradePlacements',
   'shingokiWhiteAxisFit', 'shingokiGrayMustTurn', 'shingokiGrayMustStraight', 'shingokiBlackExitBlock', 'shingokiGrayExitBlock', 'shingokiOvershootCap', 'shingokiBlackReach', 'shingokiGrayReach', 'shingokiPlacements',
   'balanceNoPartner', 'balanceMustTurn', 'balanceArmCap', 'balanceSharedExit', 'balanceMinSpan', 'balancePlacements',
   'regionBorderFloor', 'regionMaxSpan', 'regionNoEarlyExit', 'regionBorderCouple',
   'detourEdgeCount', 'detourTurnParity',
+  'blockMergedChain', 'blockLineIn', 'blockSubsetSum', 'blockCornerBranch', 'blockDiagTransfer', 'blockTightVertex', 'blockPair', 'blockCornerSplit',
 ]);
 
 /** True when an area/topological contradiction is compact & easy for a human to spot (Hard with an atomic/channel hypothetical). */

@@ -148,6 +148,42 @@ test('createGestureController handles double-tap grace, drag commit/cancel, undo
   assert.ok(saves > 0 && refreshes > 0);
   assert.equal(solves, 0);
 
+  // 6. discardGesture drops an active gesture without writing stale marks via save()
+  const savesBeforeDiscard = saves;
+  gc.startGesture();
+  gc.dragStep(1 * 4 + 1, 1 * 4 + 2, true);
+  gc.discardGesture();
+  assert.equal(saves, savesBeforeDiscard, 'discardGesture must not call save()');
+  assert.equal(state.pending, null);
+
+  // 7. paintFaceStep refreshes impliedShade after flushing pending autoGrace before checking isAutoFace
+  const impliedShade = new Int8Array(9);
+  const gc2 = createGestureController({
+    state,
+    settings,
+    autoGrace: grace,
+    isBoardGesturing: () => false,
+    getBoardInfo: () => ({ impliedShade }),
+    save: () => { saves++; },
+    refresh: () => {
+      refreshes++;
+      // Simulate recomputing board.info.impliedShade once grace flushes: face 4's existing shade (2) becomes auto-protected
+      impliedShade[4] = 2;
+    },
+    updateButtons: () => {},
+    onFirstMove: () => {},
+    onSolved: () => {},
+  });
+  state.marks = gc2.freshMarks(P);
+  state.marks.faces[4] = 2; // manually shaded Outside before impliedShade catches up
+  gc2.startGesture();
+  gc2.cycleFace(3, false); // sets facePaintVal = 1, schedules grace
+  assert.equal(grace.isPending(), true);
+  impliedShade[4] = 0; // stale before refresh
+  gc2.paintFaceStep(4);
+  assert.equal(state.marks.faces[4], 2, 'paintFaceStep must refresh impliedShade after flushing grace and skip newly auto-protected face');
+  gc2.discardGesture();
+
   // Real makeAutoGrace timer integration check (smoke)
   const realGrace = makeAutoGrace({ delayMs: 5 });
   assert.equal(realGrace.isPending(), false);
@@ -276,4 +312,22 @@ test('createNavigator guards openBook races, resolves deep links, and manages cu
   await nav.deleteCurrentCustomPuzzle();
   assert.equal(state.book.id, 'book-a');
   assert.equal(state.books.some((b) => b.id === CUSTOM_BOOK_ID), false);
+
+  // resolveInitialTarget falls back to state.books[0] when fallbackDefault is missing from state.books
+  const missingDefault = nav.resolveInitialTarget({
+    reqBook: 'missing', reqPuzzle: null, reqHash: '', fallbackDefault: 'also-missing',
+  });
+  assert.equal(missingDefault.bookId, 'book-a');
+
+  // deleteCurrentCustomPuzzle preserves offline error toast if fallback book fails to load
+  await nav.appendCustomPuzzle({ csv: toCsv([pA1]) });
+  state.loaded.clear();
+  online = false;
+  toasts.length = 0;
+  const pDel = nav.deleteCurrentCustomPuzzle();
+  await Promise.resolve();
+  deferred.a.reject(new Error('offline'));
+  await pDel;
+  assert.match(toasts.at(-1), /offline/i, 'offline fallback error must not be overwritten by Deleted toast');
+  online = true;
 });

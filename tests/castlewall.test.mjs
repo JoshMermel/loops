@@ -1141,3 +1141,65 @@ test('castleRayDP exact single-ray DP catches coupled turn-limit + straight-corr
   assert.ok(exp.text.includes('turn limit') && exp.text.includes('straight corridor'));
   assert.ok(exp.roles.focus.length >= 2);
 });
+
+test('findCastleCrossRay GRP_CROSS_MIN1 parity forces both ON when rem-minTotal is odd and never when even', () => {
+  // 6x10 board:
+  //   Vertical clue at (0, 2) pointing Down ('D') with n = 1 -> edges (1,2)-(2,2), (2,2)-(3,2), (3,2)-(4,2), (4,2)-(5,2).
+  //   Gray circle at (2, 2) forces vertex (2, 2) to be LOOP; cross out (3,2)-(4,2) so vertical unknowns are
+  //   {(1,2)-(2,2), (2,2)-(3,2)} around (2,2) plus separate (4,2)-(5,2) -> exact GRP_CROSS_MIN1 ({1, 2}) at (2,2).
+  //   Horizontal clue at (2, 0) Right with n = hN:
+  //     Group 0: GRP_CROSS_MIN1 {(2,1)-(2,2), (2,2)-(2,3)} ({1, 2})
+  //     Group 1: coupled 2-run {(2,4)-(2,5), (2,5)-(2,6)} ({0, 2})
+  //     Group 2: coupled 2-run {(2,7)-(2,8), (2,8)-(2,9)} ({0, 2})
+  //   minTotal = 1, maxTotal = 6, oddCount = 1 (Group 0 only). Neither 2-run triggers runTooLong/runRequired at rem=3 or rem=4.
+  const makeBoard = (hN) => compile({
+    name: `cw_cross_min1_${hN}`,
+    rows: 6,
+    cols: 10,
+    clues: [{ r: 2, c: 2, t: 'G' }],
+    castle: [
+      { r: 0, c: 2, wall: 'B', dir: 'D', n: 1 },
+      { r: 2, c: 0, wall: 'B', dir: 'R', n: hN },
+    ],
+  });
+  const prep = (P) => {
+    const st = initialState(P);
+    // Vertical ray: cross out (3,2)-(4,2) so (4,2)-(5,2) is separate from {(1,2)-(2,2), (2,2)-(3,2)}
+    st.e[P.ed[(3 * 10 + 2) * 4 + 2]] = E_OFF;
+    // Horizontal ray: separate 3 groups with OFF edges at (2,3)-(2,4) and (2,6)-(2,7), and block perps at (2,5) and (2,8)
+    st.e[P.ed[(2 * 10 + 3) * 4 + 1]] = E_OFF;
+    st.e[P.ed[(2 * 10 + 5) * 4 + 0]] = E_OFF;
+    st.e[P.ed[(2 * 10 + 5) * 4 + 2]] = E_OFF;
+    st.e[P.ed[(2 * 10 + 6) * 4 + 1]] = E_OFF;
+    st.e[P.ed[(2 * 10 + 8) * 4 + 0]] = E_OFF;
+    st.e[P.ed[(2 * 10 + 8) * 4 + 2]] = E_OFF;
+    return st;
+  };
+
+  // hN = 3: rem = 3, minTotal = 1, maxTotal = 6, rem - minTotal = 2 (EVEN -> needOdd = false).
+  // Valid sums are 1 + 2 + 0 = 3 or 1 + 0 + 2 = 3: GRP_CROSS_MIN1 MUST sum to 1 (NOT both ON!).
+  const P3 = makeBoard(3);
+  const st3 = prep(P3);
+  const hits3 = findCastleCrossRay(P3, st3);
+  const eH0 = P3.ed[(2 * 10 + 1) * 4 + 1]; // (2,1)-(2,2)
+  const eH1 = P3.ed[(2 * 10 + 2) * 4 + 1]; // (2,2)-(2,3)
+  assert.equal(
+    hits3.some((h) => h.sets.some(([k, x, v]) => k === 'e' && (x === eH0 || x === eH1) && v === E_ON)),
+    false,
+    'when rem=3 requires GRP_CROSS_MIN1 sum=1, findCastleCrossRay must NEVER force both edges ON',
+  );
+
+  // hN = 4: rem = 4, minTotal = 1, maxTotal = 6, rem - minTotal = 3 (ODD -> needOdd = true).
+  // Valid sums are 2 + 2 + 0 = 4 or 2 + 0 + 2 = 4: both edges of GRP_CROSS_MIN1 MUST be ON!
+  const P4 = makeBoard(4);
+  const st4 = prep(P4);
+  const hits4 = findCastleCrossRay(P4, st4);
+  const e4H0 = P4.ed[(2 * 10 + 1) * 4 + 1];
+  const e4H1 = P4.ed[(2 * 10 + 2) * 4 + 1];
+  assert.ok(
+    hits4.some((h) => h.info.mode === 'parity'
+      && h.sets.some(([k, x, v]) => k === 'e' && x === e4H0 && v === E_ON)
+      && h.sets.some(([k, x, v]) => k === 'e' && x === e4H1 && v === E_ON)),
+    'when rem=4 requires GRP_CROSS_MIN1 sum=2, findCastleCrossRay parity must force both edges ON',
+  );
+});

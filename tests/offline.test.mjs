@@ -184,7 +184,7 @@ test('sw.js APP_SHELL covers all browser modules and static assets', () => {
   // Startup-weight guardrail: worker-only / lazy-loaded modules must never sneak onto js/main.js startup graph
   const forbiddenStartup = [
     'js/rating.js', 'js/explain.js', 'js/imagine.js', 'js/faceparity.js',
-    'js/generator.js', 'js/genworker.js', 'js/hintworker.js', 'js/hintstep.js', 'js/builder_ui.js',
+    'js/generator.js', 'js/genworker.js', 'js/hintworker.js', 'js/hintstep.js', 'js/builder_ui.js', 'js/print.js',
   ];
   for (const mod of forbiddenStartup) {
     assert.equal(jsModules.has(mod), false, `Worker/lazy module leaked into startup imports: ${mod}`);

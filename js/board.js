@@ -119,6 +119,9 @@ export class Board {
     const id = ++this._waveSeq;
     this._wave = { d, start: performance.now(), dur, id };
     if (this._layers && this._layers.wave) {
+      const html = this._waveMarkup(true);
+      this._layers.wave.innerHTML = html;
+      this._layerHtml.wave = html;
       this._waveTimer = setTimeout(() => {
         if (!this._wave || this._wave.id !== id) return;
         this._wave = null;
@@ -128,6 +131,7 @@ export class Board {
           this._layerHtml.wave = '';
         }
       }, dur + 60);
+      return;
     }
     this.render(this.marks, this.info, this.hint);
   }

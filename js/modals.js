@@ -1,6 +1,5 @@
 // Modal focus/inert management, booklet print dialog controller, and backup/clear-saves helpers.
 import { compile, decodeSolution } from './logic.js';
-import { parseSelection, planPrint, buildPrintRoot } from './print.js';
 import { exportProgress, importProgress } from './storage.js';
 import { KEY_PRINT_SIZE, KEY_PRINT_KEY, KEY_PRINT_RULES } from './storage_keys.js';
 
@@ -143,10 +142,32 @@ export function wirePrintModal({
   keyBox.checked = store.get(KEY_PRINT_KEY) !== '0';
   if (rulesBox) rulesBox.checked = store.get(KEY_PRINT_RULES) !== '0';
 
+  let printMod = null;
+  let printModPromise = null;
+  const loadPrint = () => {
+    if (printMod) return Promise.resolve(printMod);
+    if (!printModPromise) {
+      printModPromise = import('./print.js').then((m) => {
+        printMod = m;
+        return m;
+      }).catch((e) => {
+        printModPromise = null;
+        throw e;
+      });
+    }
+    return printModPromise;
+  };
+
   const update = () => {
+    if (!printMod) {
+      err.hidden = true;
+      go.disabled = true;
+      summary.textContent = 'Loading print options…';
+      return null;
+    }
     const book = getBook();
     const puzzles = book ? book.puzzles : [];
-    const { ids, error } = parseSelection(sel.value, puzzles.length);
+    const { ids, error } = printMod.parseSelection(sel.value, puzzles.length);
     err.hidden = !error;
     err.textContent = error ?? '';
     go.disabled = Boolean(error);
@@ -154,7 +175,7 @@ export function wirePrintModal({
     const size = sizeSel.value;
     const includeRules = rulesBox ? rulesBox.checked : false;
     const keyIds = keyBox.checked ? ids.filter((id) => puzzles[id - 1].solution) : [];
-    const plan = planPrint({ puzzles, ids, keyIds, size, includeRules });
+    const plan = printMod.planPrint({ puzzles, ids, keyIds, size, includeRules });
     const pages = (n) => `${n} page${n === 1 ? '' : 's'}`;
     summary.textContent = `${ids.length} puzzle${ids.length === 1 ? '' : 's'}, ${plan.perPage} per page: `
       + (plan.rulesPages ? `${pages(plan.rulesPages)} of rules + ` : '')
@@ -173,6 +194,18 @@ export function wirePrintModal({
     const from = idx + 1, to = Math.min(total, idx + 10);
     sel.value = total <= 1 ? '1' : (from === to ? String(from) : `${from}-${to}`);
     update();
+    if (!printMod) {
+      loadPrint().then(() => {
+        if (modal.isOpen()) update();
+      }).catch(() => {
+        if (modal.isOpen()) {
+          err.hidden = false;
+          err.textContent = 'Could not load print tools right now.';
+          summary.textContent = '';
+          go.disabled = true;
+        }
+      });
+    }
     if (win?.matchMedia?.('(pointer: fine)')?.matches) setTimeout(() => { sel.focus(); sel.select(); }, 0);
   }, 'settings-btn');
 
@@ -182,12 +215,12 @@ export function wirePrintModal({
   if (rulesBox) rulesBox.addEventListener('change', () => { store.set(KEY_PRINT_RULES, rulesBox.checked ? '1' : '0'); update(); });
   go.addEventListener('click', () => {
     const r = update();
-    if (!r) return;
+    if (!r || !printMod) return;
     for (const id of r.ids) {
       const p = r.puzzles[id - 1];
       if (p && !p.N) r.puzzles[id - 1] = compile(p);
     }
-    buildPrintRoot({
+    printMod.buildPrintRoot({
       book: { title: getBook().name },
       puzzles: r.puzzles,
       ids: r.ids,
@@ -200,7 +233,7 @@ export function wirePrintModal({
     win?.print?.();
   });
 
-  return { modal, update, endBookletPrint };
+  return { modal, update, endBookletPrint, ready: loadPrint };
 }
 
 export function wireBackupButtons({

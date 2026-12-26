@@ -1485,7 +1485,7 @@ function scanCorralGraySideOne(P, e, outMask, ci, kr, onHit) {
 
 function findCorralGraySide(P, st) {
   if (!P.hasCorral || !P.hasGrayCorral) return [];
-  const bp = buildBasicParity(P, st.e, true, true);
+  const bp = buildBasicParity(P, st.e, false, true);
   if (bp.conflict) return [];
   const out = [];
   const push = (sets, info) => { out.push({ sets, info }); return null; };
@@ -2451,7 +2451,7 @@ export function findMediumCorralStep(P, st, tryEmit, dirtyCorrals = null) {
   if (!P.hasCorral) return null;
   let emitted = null;
   if (P.hasGrayCorral) {
-    const bp = buildBasicParity(P, st.e, true, true);
+    const bp = buildBasicParity(P, st.e, false, true);
     if (!bp.conflict) {
       for (let ci = 0; ci < P.corral.length; ci++) {
         if (dirtyCorrals && !dirtyCorrals[ci]) continue;
@@ -2645,6 +2645,13 @@ function explainCorralStep(P, step, helpers) {
       const faces = corralFaces([info.face, info.face2]);
       const smaller = Math.min(info.n, info.n2);
       if (info.mode === 'cap') {
+        if (info.connCap) {
+          return {
+            nudge: `Check how far ${c1} can reach along its ${info.axis} past ${c2}.`,
+            text: `Even if ${c1} connects to ${c2}, ${c2} caps their shared ${info.axis} span — ${marks}.`,
+            faces,
+          };
+        }
         return {
           nudge: `Check whether the two highlighted Corral clues can see each other along their ${info.axis}.`,
           text: `Connecting ${c1} to ${c2} would push the ${smaller} past ${smaller} squares, so a fence must separate them — ${marks}.`,

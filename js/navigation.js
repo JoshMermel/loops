@@ -130,6 +130,32 @@ export function createNavigator({
     return true;
   }
 
+  async function openRandomFrom(chosen, pickIndex) {
+    if (!chosen) return { ok: false, allSolved: false };
+    const seq = ++openBookSeq;
+    let raw;
+    try {
+      raw = await fetchBook(chosen);
+    } catch {
+      if (seq === openBookSeq) {
+        toast(!isOnline()
+          ? `You're offline — "${chosen.name}" isn't saved for offline play.`
+          : `Could not load "${chosen.name}".`);
+      }
+      return { ok: false, allSolved: false };
+    }
+    if (seq !== openBookSeq) return { ok: false, allSolved: false };
+    const { idx, allSolved } = pickIndex(raw);
+    if (idx < 0) return { ok: false, allSolved: false };
+    if (!chosen.id.startsWith('file:')) prevRegularBookId = chosen.id;
+    state.book = { id: chosen.id, name: chosen.name, v: chosen.v || '', puzzles: raw };
+    state.rotOverride = null;
+    progress.recordBookSolved(state.book);
+    if (onBookLoaded) onBookLoaded(state.book);
+    openPuzzle(idx);
+    return { ok: true, allSolved: Boolean(allSolved) };
+  }
+
   function fallbackBookId() {
     if (prevRegularBookId && state.books.some((b) => b.id === prevRegularBookId)) return prevRegularBookId;
     if (defaultBookId && state.books.some((b) => b.id === defaultBookId)) return defaultBookId;
@@ -194,8 +220,9 @@ export function createNavigator({
       store.del(KEY_CUSTOM_BOOK);
       state.books = state.books.filter((b) => b.id !== CUSTOM_BOOK_ID);
       const nextId = fallbackBookId();
-      if (nextId) await openBook(nextId, savedBookPos(nextId));
-      toast('Deleted last custom puzzle.');
+      const ok = nextId ? await openBook(nextId, savedBookPos(nextId)) : true;
+      if (onBooksChanged) onBooksChanged();
+      if (ok) toast('Deleted last custom puzzle.');
       return;
     }
     entry.puzzles = list;
@@ -234,7 +261,10 @@ export function createNavigator({
     const last = typeof parsedLast.book === 'string' && Number.isInteger(parsedLast.idx) ? parsedLast : null;
     let bookId = reqBook || (last && last.book) || fallbackDefault || state.books[0].id;
     const known = state.books.some((b) => b.id === bookId);
-    if (!known) bookId = fallbackDefault || state.books[0].id;
+    const validDefault = fallbackDefault && state.books.some((b) => b.id === fallbackDefault)
+      ? fallbackDefault
+      : state.books[0].id;
+    if (!known) bookId = validDefault;
     const hasUrlPos = known && (reqPuzzle !== null || Boolean(reqHash));
     const pos = !known ? savedBookPos(bookId)
       : hasUrlPos ? { idx: reqPuzzle !== null ? Math.max(0, (+reqPuzzle || 1) - 1) : 0, h: reqHash }
@@ -246,6 +276,7 @@ export function createNavigator({
     fetchBook,
     openPuzzle,
     openBook,
+    openRandomFrom,
     savedBookPos,
     writeBookIdx,
     setDefaultBookId,

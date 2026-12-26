@@ -328,7 +328,9 @@ test('Firebase SDK stays unloaded for signed-out players and attaches SRI hashes
       append(s) {
         appended.push(s);
         queueMicrotask(() => {
-          if (appended.length === FIREBASE_SDK_SCRIPTS.length) globalThis.firebase = { apps: [] };
+          if (appended.length === FIREBASE_SDK_SCRIPTS.length) {
+            globalThis.firebase = { apps: [], auth: () => {}, firestore: () => {} };
+          }
           s.onload?.();
         });
       },
@@ -349,4 +351,85 @@ test('Firebase SDK stays unloaded for signed-out players and attaches SRI hashes
     if (prevFb === undefined) delete globalThis.firebase;
     else globalThis.firebase = prevFb;
   }
+});
+
+test('loadFirebaseSdk retries remaining scripts after a partial SDK load (app loaded, auth failed)', async () => {
+  const appended = [];
+  let failOnce = true;
+  const fakeDoc = {
+    createElement: (tag) => ({ tag, src: '', integrity: '', crossOrigin: '', async: true, onload: null, onerror: null }),
+    head: {
+      append(s) {
+        appended.push(s.src);
+        queueMicrotask(() => {
+          if (s.src === FIREBASE_SDK_SCRIPTS[0].src) {
+            globalThis.firebase = { apps: [] }; // app-compat loaded, auth/firestore not yet loaded
+            s.onload?.();
+          } else if (s.src === FIREBASE_SDK_SCRIPTS[1].src && failOnce) {
+            failOnce = false;
+            s.onerror?.();
+          } else if (s.src === FIREBASE_SDK_SCRIPTS[1].src) {
+            globalThis.firebase.auth = () => {};
+            s.onload?.();
+          } else {
+            globalThis.firebase.firestore = () => {};
+            s.onload?.();
+          }
+        });
+      },
+    },
+  };
+  const prevFb = globalThis.firebase;
+  delete globalThis.firebase;
+  try {
+    await assert.rejects(() => loadFirebaseSdk(fakeDoc));
+    const ok = await loadFirebaseSdk(fakeDoc);
+    assert.equal(ok, true);
+    assert.equal(typeof globalThis.firebase.auth, 'function');
+    assert.equal(typeof globalThis.firebase.firestore, 'function');
+    assert.ok(appended.includes(FIREBASE_SDK_SCRIPTS[2].src), 'retry must finish loading remaining SDK scripts');
+  } finally {
+    if (prevFb === undefined) delete globalThis.firebase;
+    else globalThis.firebase = prevFb;
+  }
+});
+
+test('re-entrant onAuthStateChanged for the same user during mismatch modal does not cancel or sign out', async () => {
+  const store = createStore(memoryBackend({
+    [OWNER_KEY]: 'alice',
+    loops_solved: JSON.stringify(['h_alice']),
+  }));
+  const fb = makeFakeFirebase({ bob: { solved: ['h_bob'] } });
+  let resolvePrompt = null;
+  let promptCalls = 0;
+  let authChanges = 0;
+  let signOutCalled = false;
+  const origSignOut = fb.adapter.auth.signOut;
+  fb.adapter.auth.signOut = async () => {
+    signOutCalled = true;
+    return origSignOut();
+  };
+
+  createCloudSync({
+    store,
+    firebaseAdapter: fb.adapter,
+    onAuthChange: () => { authChanges++; },
+    onAccountMismatch: () => new Promise((resolve) => {
+      promptCalls++;
+      resolvePrompt = resolve;
+    }),
+  });
+
+  await fb.triggerAuth({ uid: 'bob', email: 'bob@example.com' });
+  assert.equal(promptCalls, 1);
+
+  // Firebase token refresh re-emits the exact same user while the mismatch modal is still open
+  await fb.triggerAuth({ uid: 'bob', email: 'bob@example.com' });
+  assert.equal(promptCalls, 1, 'same-user auth refresh must not open a second mismatch prompt');
+  assert.equal(authChanges, 1, 'same-user auth refresh must not trigger onAuthChange cancel');
+  assert.equal(signOutCalled, false, 'same-user auth refresh must not sign the user out');
+
+  resolvePrompt('switch');
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(store.get(OWNER_KEY), 'bob');
 });
