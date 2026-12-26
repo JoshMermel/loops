@@ -16,16 +16,16 @@ const PROGRESS_PREFIXES = [KEY_SOLVED, KEY_BOOK_SOLVED, SAVE_PREFIX, KEY_CLEARED
 
 export const FIREBASE_SDK_SCRIPTS = [
   {
-    src: 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js',
-    integrity: 'sha384-4gq9w/AGf72FXdNQ3Kn3EqWP7633NbCMjpYHt8YCZyXf23o2opcuAr4cif41tLrC',
+    src: 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app-compat.js',
+    integrity: 'sha384-+qAK62g9QN3/svEPVxD7iHwif8nebCQV1sf/iTpd2MAi6+M44jT/dtvLhVKmWuwg',
   },
   {
-    src: 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js',
-    integrity: 'sha384-xtdq4MQqPj1dB5DQsuw9O7dh4kHhMP/Wp5u8O1jiaWiou13ZfJIgiccjtVK2pBhL',
+    src: 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth-compat.js',
+    integrity: 'sha384-K+SxO5bp1Ly6lZn4IFTEJfX5qYj0HF1mKtpUWL7YolF8aUpkBaOIiYnzqd8CGtcT',
   },
   {
-    src: 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js',
-    integrity: 'sha384-Qgqc/HETq5lqJnRDqWnV1AZGw3pgMYNUVaqLLN1W/55XuWK94epwbCQrOvdoh1Zo',
+    src: 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-compat.js',
+    integrity: 'sha384-1D+psA9+eBh0sZb1dZzMtrc8jF+cpBwReO4zJHZjsV8DapiJu8UfYWk9i47mMDeo',
   },
 ];
 
