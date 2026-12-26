@@ -125,6 +125,9 @@ function computeImagineProofBounds(P, info, rawSteps, chain, finalState) {
     if (inf.dtIdx >= 0 && P.detour && P.detour[inf.dtIdx]) {
       for (const c of P.detour[inf.dtIdx].cells) addCell(c);
     }
+    if (inf.drIdx >= 0 && P.dotchiRegions && P.dotchiRegions[inf.drIdx]) {
+      for (const c of P.dotchiRegions[inf.drIdx].cells) addCell(c);
+    }
     if (inf.blockIdx >= 0 && P.bsBlocks && P.bsBlocks[inf.blockIdx]) {
       for (const f of P.bsBlocks[inf.blockIdx].faces) addFace(f);
     }

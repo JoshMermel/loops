@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>How to Solve — Loop Puzzles</title>
-  <meta name="description" content="Every solving technique the Hint button knows across Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Uchisoto (Inside / Outside), Myopia, Geradeweg, Shingoki, Balance Loop, Entry-Exit &amp; Double Back, Detour, Block Slitherlink, Simple Loop, and Hybrids, with interactive examples.">
+  <meta name="description" content="Every solving technique the Hint button knows across Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Uchisoto (Inside / Outside), Myopia, Geradeweg, Shingoki, Balance Loop, Entry-Exit &amp; Double Back, Detour, Block Slitherlink, Dotchi-Loop, Simple Loop, and Hybrids, with interactive examples.">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <script>
     (function () {
@@ -107,7 +107,7 @@
   <main>
     <a class="back" href="../index.html">← Back to Puzzles</a>
     <h1>How to Solve — Loop Puzzles</h1>
-    <p class="lead">Every solving technique the Hint button knows across <b>Masyu</b>, <b>Slitherlink</b>, <b>Mid-loop</b>, <b>Castle Wall</b>, <b>Corral</b>, <b>Uchisoto (Inside / Outside)</b>, <b>Myopia</b>, <b>Geradeweg</b>, <b>Shingoki</b>, <b>Balance Loop</b>, <b>Entry-Exit &amp; Double Back</b>, <b>Detour</b>, <b>Block Slitherlink</b>, <b>Simple Loop</b>, and <b>Hybrids</b>. Pick a tab below or click any diagram to open that puzzle in the app.</p>
+    <p class="lead">Every solving technique the Hint button knows across <b>Masyu</b>, <b>Slitherlink</b>, <b>Mid-loop</b>, <b>Castle Wall</b>, <b>Corral</b>, <b>Uchisoto (Inside / Outside)</b>, <b>Myopia</b>, <b>Geradeweg</b>, <b>Shingoki</b>, <b>Balance Loop</b>, <b>Entry-Exit &amp; Double Back</b>, <b>Detour</b>, <b>Block Slitherlink</b>, <b>Dotchi-Loop</b>, <b>Simple Loop</b>, and <b>Hybrids</b>. Pick a tab below or click any diagram to open that puzzle in the app.</p>
     <nav class="tabs-bar" role="tablist" aria-label="Solving guide sections">
       <a role="tab" href="#rules" data-tab="rules">Overview</a>
       <a role="tab" href="#loop-fundamentals" data-tab="loop-fundamentals">🧭 Loop fundamentals</a>
@@ -124,6 +124,7 @@
       <a role="tab" href="#variant-regionvisits" data-tab="variant-regionvisits">🚪 Entry-Exit &amp; Double Back</a>
       <a role="tab" href="#variant-detour" data-tab="variant-detour">↪️ Detour</a>
       <a role="tab" href="#variant-blockslither" data-tab="variant-blockslither">🧩 Block Slitherlink</a>
+      <a role="tab" href="#variant-dotchi" data-tab="variant-dotchi">⚪ Dotchi-Loop</a>
       <a role="tab" href="#variant-full" data-tab="variant-full">🔁 Simple Loop</a>
       <a role="tab" href="#variant-rules" data-tab="variant-rules">🧀 Modifiers &amp; Hybrids</a>
       <a role="tab" class="tab-all" href="#all" data-tab="all">Show all</a>
@@ -147,6 +148,7 @@
         <a class="family-card" href="#variant-regionvisits"><div class="family-card-head"><b>🚪 Entry-Exit &amp; Double Back</b><span class="card-count">9 rules</span></div><span class="card-desc">The grid is partitioned into rooms by thick region borders, and the single closed loop must visit every dot (Simple Loop). In Entry-Exit, the loop enters and exits each room exactly once (2 border crossings).</span></a>
         <a class="family-card" href="#variant-detour"><div class="family-card-head"><b>↪️ Detour</b><span class="card-count">5 rules</span></div><span class="card-desc">The grid is partitioned into rooms by thick region borders, and the single closed loop must visit every dot (Simple Loop). A corner number in a region tells the exact number of 90° turns the loop makes at dots inside that region (unnumbered regions can have any number of turns).</span></a>
         <a class="family-card" href="#variant-blockslither"><div class="family-card-head"><b>🧩 Block Slitherlink</b><span class="card-count">14 rules</span></div><span class="card-desc">Slitherlink with merged polyomino blocks (2×1, 2×2, L-shapes, 1×3, etc. ). The loop cannot cut through a merged block; each number counts how many unit border segments around that block belong to the loop.</span></a>
+        <a class="family-card" href="#variant-dotchi"><div class="family-card-head"><b>⚪ Dotchi-Loop</b><span class="card-count">6 rules</span></div><span class="card-desc">The grid is partitioned into rooms by thick borders. The single closed loop must visit every white circle and avoid every black circle (empty dots are optional).</span></a>
         <a class="family-card" href="#variant-full"><div class="family-card-head"><b>🔁 Simple Loop</b><span class="card-count">2 rules</span></div><span class="card-desc">The loop must visit every active intersection dot on the grid (none may be left empty). Dark pre-filled segments and bold ✕ walls are permanent givens.</span></a>
         <a class="family-card" href="#variant-gray"><div class="family-card-head"><b>🔘 Gray circles</b></div><span class="card-desc">Masyu circles whose color (white or black) is hidden — deduce which each one is as you solve.</span></a>
         <a class="family-card" href="#variant-swiss"><div class="family-card-head"><b>🧀 Swiss cheese &amp; Hybrids</b><span class="card-count">11 rules</span></div><span class="card-desc">Cutout holes (each entirely Inside or Outside) and two-ruleset hybrids that genuinely require both.</span></a>
@@ -1825,6 +1827,66 @@
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=139"><img src="images/blockCornerSplit.svg" alt="blockCornerSplit hint example" loading="lazy"></a>
       <p class="caption">ARMORY-139 (8×8, after 10 earlier hints). Click the picture to open this puzzle in the app.</p>
       <blockquote>Hint says: "Leaving the branch at E3 blank merges this 2-square 2-block’s two borders there into a length-4 corridor that must be crossed out, leaving the neighboring 4-square 6-block too few open sides to reach 6 — so the loop must enter E3: draw D3–E3."</blockquote>
+    </section>
+
+    </section>
+
+    <section class="tab-panel" data-panel="variant-dotchi">
+      <h2 id="variant-dotchi">⚪ Dotchi-Loop</h2>
+      <p>The grid is partitioned into rooms by thick borders. The single closed loop must visit every <b>white circle</b> and avoid every <b>black circle</b> (empty dots are optional). Within each room, the loop must either go <b>straight</b> through every white circle or <b>turn 90°</b> at every white circle (different rooms choose independently).</p>
+
+    <section class="rule-card" id="dotchiRegionStraight">
+      <h3><code>dotchiRegionStraight</code></h3>
+      <div class="rule-meta">Beginner, cost 6</div>
+      <p>Once one white circle in a region must go straight, every white circle in that region must go straight.</p>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=160"><img src="images/dotchiRegionStraight.svg" alt="dotchiRegionStraight hint example" loading="lazy"></a>
+      <p class="caption">ARMORY-160 (6×6, after 5 earlier hints). Click the picture to open this puzzle in the app.</p>
+      <blockquote>Hint says: "Because the loop already goes straight through C1, every white circle in this region must go straight, forcing E2: draw E1–E2 and E2–E3; cross out D2–E2."</blockquote>
+    </section>
+
+    <section class="rule-card" id="dotchiRegionTurn">
+      <h3><code>dotchiRegionTurn</code></h3>
+      <div class="rule-meta">Beginner, cost 6</div>
+      <p>Once one white circle in a region must turn 90°, every white circle in that region must turn 90°.</p>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=161"><img src="images/dotchiRegionTurn.svg" alt="dotchiRegionTurn hint example" loading="lazy"></a>
+      <p class="caption">ARMORY-161 (6×6, after 1 earlier hint). Click the picture to open this puzzle in the app.</p>
+      <blockquote>Hint says: "Because the loop already turns 90° at F1, every white circle in this region must turn 90°, forcing F2: draw E2–F2; cross out F2–F3."</blockquote>
+    </section>
+
+    <section class="rule-card" id="dotchiModeConflict">
+      <h3><code>dotchiModeConflict</code></h3>
+      <div class="rule-meta">Medium, cost 16</div>
+      <p>Assuming all white circles in a region go straight (or all turn) immediately causes a branch, dead end, circle conflict, or early loop, forcing the opposite mode.</p>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=162"><img src="images/dotchiModeConflict.svg" alt="dotchiModeConflict hint example" loading="lazy"></a>
+      <p class="caption">ARMORY-162 (8×8, after 3 earlier hints). Click the picture to open this puzzle in the app.</p>
+      <blockquote>Hint says: "If all white circles in this region went straight, it would strand B1 with fewer than two exits — so every white circle in the region must turn 90°: draw C1–C2."</blockquote>
+    </section>
+
+    <section class="rule-card" id="dotchiBothModes">
+      <h3><code>dotchiBothModes</code></h3>
+      <div class="rule-meta">Medium, cost 22</div>
+      <p>Both all-straight and all-turn modes for a region force the exact same segment ON or OFF.</p>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=163"><img src="images/dotchiBothModes.svg" alt="dotchiBothModes hint example" loading="lazy"></a>
+      <p class="caption">ARMORY-163 (8×8, after 9 earlier hints). Click the picture to open this puzzle in the app.</p>
+      <blockquote>Hint says: "Whether this region's white circles all go straight or all turn 90°, F1–G1 must be drawn: draw F1–G1."</blockquote>
+    </section>
+
+    <section class="rule-card" id="dotchiEdgeConflict">
+      <h3><code>dotchiEdgeConflict</code></h3>
+      <div class="rule-meta">Hard, cost 26</div>
+      <p>Drawing (or crossing out) an edge leaves a region unable to keep all its white circles either all-straight or all-turning.</p>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=164"><img src="images/dotchiEdgeConflict.svg" alt="dotchiEdgeConflict hint example" loading="lazy"></a>
+      <p class="caption">ARMORY-164 (8×8, after 11 earlier hints). Click the picture to open this puzzle in the app.</p>
+      <blockquote>Hint says: "If B1–C1 were crossed out, neither all-straight nor all-turning works for this region: draw B1–C1."</blockquote>
+    </section>
+
+    <section class="rule-card" id="dotchiRegionPair">
+      <h3><code>dotchiRegionPair</code></h3>
+      <div class="rule-meta">Hard, cost 36</div>
+      <p>Choosing straight (or turn) in one region forces exits that break uniformity in a neighboring region, forcing the opposite mode.</p>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=165"><img src="images/dotchiRegionPair.svg" alt="dotchiRegionPair hint example" loading="lazy"></a>
+      <p class="caption">ARMORY-165 (8×8, after 36 earlier hints). Click the picture to open this puzzle in the app.</p>
+      <blockquote>Hint says: "If the highlighted region went straight, its forced exits would break uniformity in the neighboring region at E4 — so this region must turn 90°: draw F5–F6."</blockquote>
     </section>
 
     </section>

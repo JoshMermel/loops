@@ -209,6 +209,24 @@ const GOLDEN = [
     sym: '5x5|0:0:0_1x2_c;0:2:x_2x2_d;1:0:5_2x2_f;2:2:4_1x2_c;3:0:x_1x2_c',
   },
   {
+    label: 'dotchi',
+    raw: {
+      rows: 4,
+      cols: 4,
+      clues: [],
+      regions: [0, 0, 1, 1, 0, 0, 1, 1, 2, 2, 3, 3, 2, 2, 3, 3],
+      dotchi: [
+        { r: 0, c: 0, t: 'W' },
+        { r: 0, c: 1, t: 'W' },
+        { r: 1, c: 2, t: 'B' },
+        { r: 2, c: 1, t: 'W' },
+        { r: 3, c: 3, t: 'W' },
+      ],
+    },
+    hash: '14hc8du1l2lwc6',
+    sym: '4x4||RG:0011001122332233|DL:0:0:W;0:1:W;1:2:B;2:1:W;3:3:W',
+  },
+  {
     label: 'hybrid-multi',
     raw: {
       rows: 5,

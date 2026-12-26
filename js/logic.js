@@ -52,6 +52,9 @@ import {
 import {
   compileBlockSlither, isBlockSlitherInternalEdge, propagateBlockSlither, firstUnsatisfiedBlockSlitherOnClose,
 } from './variants/blockslither.js';
+import {
+  compileDotchi, propagateDotchiRegion, firstUnsatisfiedDotchiOnClose,
+} from './variants/dotchi.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 
 import {
@@ -108,10 +111,12 @@ export function compile(p) {
   const N = rows * cols;
   const numEdges = 2 * N;
 
-  // Optional cutout voids (intersections removed from the board) + Castle Wall blocked tiles
+  // Optional cutout voids (intersections removed from the board) + Castle Wall blocked tiles + Dotchi black circles
   const rawVoids = Array.isArray(p.voids) ? p.voids : [];
   const rawCastle = Array.isArray(p.castle) ? p.castle : [];
+  const rawDotchi = Array.isArray(p.dotchi) ? p.dotchi : [];
   const isVoid = new Uint8Array(N);
+  let regionKeepVoid = null;
   const voids = [];
   for (const v of rawVoids) {
     if (!Number.isInteger(v.r) || !Number.isInteger(v.c) || v.r < 0 || v.c < 0 || v.r >= rows || v.c >= cols) {
@@ -132,8 +137,21 @@ export function compile(p) {
     isVoid[i] = 1;
     castleVoidCount++;
   }
-  const hasVoids = voids.length > 0 || castleVoidCount > 0;
-  const activeCount = N - voids.length - castleVoidCount;
+  let dotchiBlackCount = 0;
+  for (const dc of rawDotchi) {
+    if (dc.t !== 'B') continue;
+    if (!Number.isInteger(dc.r) || !Number.isInteger(dc.c) || dc.r < 0 || dc.c < 0 || dc.r >= rows || dc.c >= cols) {
+      continue;
+    }
+    const i = dc.r * cols + dc.c;
+    if (isVoid[i]) continue;
+    isVoid[i] = 1;
+    if (!regionKeepVoid) regionKeepVoid = new Uint8Array(N);
+    regionKeepVoid[i] = 1;
+    dotchiBlackCount++;
+  }
+  const hasVoids = voids.length > 0 || castleVoidCount > 0 || dotchiBlackCount > 0;
+  const activeCount = N - voids.length - castleVoidCount - dotchiBlackCount;
   let activeLight = 0, activeDark = 0;
   for (let i = 0; i < N; i++) {
     if (isVoid[i]) continue;
@@ -297,6 +315,7 @@ export function compile(p) {
     fullBoard, givens, hasGivens: givens.length > 0, givenE,
     nb, ed, step2, ed2, edgeA, edgeB,
     _ecOff: null, _ecData: null, _syms: null, _dualEdges: null,
+    _regionKeepVoid: regionKeepVoid,
   });
   compileRegions(compiled, p);
   compileSlither(compiled, p);
@@ -311,6 +330,7 @@ export function compile(p) {
   compileRegionVisits(compiled, p);
   compileDetour(compiled, p);
   compileBlockSlither(compiled, p);
+  compileDotchi(compiled, p);
   let plainVoidMask = null;
   let hasPlainVoids = false;
   if (hasVoids) {
@@ -412,6 +432,9 @@ export function initialState(P) {
     if (P.hasBalance) {
       for (let k = 0; k < P.balance.length; k++) cell[P.balance[k].cell] = LOOP;
     }
+    if (P.hasDotchi) {
+      for (let k = 0; k < P.dotchiWhites.length; k++) cell[P.dotchiWhites[k]] = LOOP;
+    }
   }
   const e = new Int8Array(P.numEdges);
   if (P.hasGivens) {
@@ -509,6 +532,9 @@ let scratchDtCap = 0;
 let scratchBsQ = new Int16Array(0);
 let scratchInBsQ = new Uint8Array(0);
 let scratchBsCap = 0;
+let scratchDlQ = new Int16Array(0);
+let scratchInDlQ = new Uint8Array(0);
+let scratchDlCap = 0;
 let scratchQCap = 0;
 
 /** Number of edge assignments or cell=OFF deductions made by the most recent propagate() call. */
@@ -617,6 +643,16 @@ function ensureBsScratch(K) {
     while (cap <= K) cap <<= 1;
     scratchBsCap = cap;
     scratchBsQ = new Int16Array(cap);
+  }
+}
+
+function ensureDlScratch(K) {
+  if (scratchInDlQ.length < K) scratchInDlQ = new Uint8Array(K);
+  if (scratchDlCap <= K) {
+    let cap = 32;
+    while (cap <= K) cap <<= 1;
+    scratchDlCap = cap;
+    scratchDlQ = new Int16Array(cap);
   }
 }
 
@@ -819,6 +855,21 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       bsTail = (bsTail + 1) & bsMask;
     }
   };
+  const hasDotchi = Boolean(P.hasDotchi);
+  if (hasDotchi && P.dotchiImpossible) return false;
+  const dlByReg = P.dotchiRegIdxByReg;
+  const dlLen = hasDotchi ? P.dotchiRegions.length : 0;
+  if (hasDotchi) ensureDlScratch(dlLen);
+  const qDl = scratchDlQ, inDlQ = scratchInDlQ;
+  const dlMask = scratchDlCap - 1;
+  let dlHead = 0, dlTail = 0;
+  const pushDl = (k) => {
+    if (!inDlQ[k]) {
+      inDlQ[k] = 1;
+      qDl[dlTail] = k;
+      dlTail = (dlTail + 1) & dlMask;
+    }
+  };
   const ekOff = P._ekOff, ekData = P._ekData;
   const krLen = hasCorral ? P.corral.length : 0;
   if (hasCorral) ensureKrScratch(krLen);
@@ -969,6 +1020,13 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       const ebsEnd = ebsOff[x + 1];
       for (let k = ebsOff[x]; k < ebsEnd; k++) pushBs(ebsData[k]);
     }
+    if (hasDotchi) {
+      const erEnd = erOff[x + 1];
+      for (let k = erOff[x]; k < erEnd; k++) {
+        const dli = dlByReg[erData[k]];
+        if (dli >= 0) pushDl(dli);
+      }
+    }
   };
 
   const setCell = (i, v) => {
@@ -1033,12 +1091,13 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
     if (hasRegionVisits) for (let ri = 0; ri < rvLen; ri++) pushRv(ri);
     if (hasDetour) for (let di = 0; di < dtLen; di++) pushDt(di);
     if (hasBlockSlither) for (let bi = 0; bi < bsLen; bi++) pushBs(bi);
+    if (hasDotchi) for (let di = 0; di < dlLen; di++) pushDl(di);
   }
 
   let lastSlChanges = -1, lastMlChanges = -1, lastKrChanges = -1, lastIoChanges = -1, lastCwParityChanges = -1;
   while (ok) {
     // Inner local fixed-point worklist (Steps 1-4): only revisits cells/clues/faces/midloop/castle/corral/myopia/geradeweg/shingoki clues whose neighborhood changed.
-    while (ok && (cHead !== cTail || kHead !== kTail || fHead !== fTail || mHead !== mTail || cwHead !== cwTail || krHead !== krTail || myoHead !== myoTail || gwHead !== gwTail || shHead !== shTail || blHead !== blTail || rvHead !== rvTail || dtHead !== dtTail || bsHead !== bsTail)) {
+    while (ok && (cHead !== cTail || kHead !== kTail || fHead !== fTail || mHead !== mTail || cwHead !== cwTail || krHead !== krTail || myoHead !== myoTail || gwHead !== gwTail || shHead !== shTail || blHead !== blTail || rvHead !== rvTail || dtHead !== dtTail || bsHead !== bsTail || dlHead !== dlTail)) {
       while (ok && cHead !== cTail) {
         const i = qCell[cHead];
         cHead = (cHead + 1) & qMask;
@@ -1292,6 +1351,13 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
         inBsQ[bi] = 0;
         if (!propagateBlockSlither(P, st, bi, setEdgeOk)) ok = false;
       }
+
+      while (ok && dlHead !== dlTail) {
+        const di = qDl[dlHead];
+        dlHead = (dlHead + 1) & dlMask;
+        inDlQ[di] = 0;
+        if (!propagateDotchiRegion(P, st, di, setEdgeOk)) ok = false;
+      }
     }
     if (!ok) break;
     const parityAllowed = !st.cycle && (seedEdge >= 0 || seedCell < 0 || changes > 0);
@@ -1404,6 +1470,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
                 if (!forbid && hasRegionVisits) forbid = firstUnsatisfiedRegionVisitOnClose(P, st, ex) >= 0;
                 if (!forbid && hasDetour) forbid = firstUnsatisfiedDetourOnClose(P, st, ex) >= 0;
                 if (!forbid && hasBlockSlither) forbid = firstUnsatisfiedBlockSlitherOnClose(P, st, ex) >= 0;
+                if (!forbid && hasDotchi) forbid = firstUnsatisfiedDotchiOnClose(P, st, ex) >= 0;
                 if (forbid) setEdge(ex, E_OFF);
               }
               break;
@@ -1447,7 +1514,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       for (let i = 0; i < N; i++) {
         if (cell[i] === UNKNOWN) setCell(i, OFF);
       }
-      if (hasSlither || hasMidloop || hasCastle || hasCorral || hasInout || hasMyopia || hasGeradeweg || hasShingoki || hasBalance || hasRegionVisits || hasDetour || hasBlockSlither) {
+      if (hasSlither || hasMidloop || hasCastle || hasCorral || hasInout || hasMyopia || hasGeradeweg || hasShingoki || hasBalance || hasRegionVisits || hasDetour || hasBlockSlither || hasDotchi) {
         for (let x = 0; x < P.numEdges; x++) {
           if (edgeA[x] >= 0 && e[x] === E_UNKNOWN) setEdge(x, E_OFF);
         }
@@ -1461,7 +1528,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
     } else {
       st.cycle = false;
     }
-    if (cHead === cTail && kHead === kTail && fHead === fTail && mHead === mTail && cwHead === cwTail && krHead === krTail && myoHead === myoTail && gwHead === gwTail && shHead === shTail && blHead === blTail && rvHead === rvTail && dtHead === dtTail && bsHead === bsTail) break;
+    if (cHead === cTail && kHead === kTail && fHead === fTail && mHead === mTail && cwHead === cwTail && krHead === krTail && myoHead === myoTail && gwHead === gwTail && shHead === shTail && blHead === blTail && rvHead === rvTail && dtHead === dtTail && bsHead === bsTail && dlHead === dlTail) break;
   }
 
   // O(touched) cleanup of queued flags on early contradiction exit
@@ -1478,6 +1545,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
   while (rvHead !== rvTail) { inRvQ[qRv[rvHead]] = 0; rvHead = (rvHead + 1) & rvMask; }
   while (dtHead !== dtTail) { inDtQ[qDt[dtHead]] = 0; dtHead = (dtHead + 1) & dtMask; }
   while (bsHead !== bsTail) { inBsQ[qBs[bsHead]] = 0; bsHead = (bsHead + 1) & bsMask; }
+  while (dlHead !== dlTail) { inDlQ[qDl[dlHead]] = 0; dlHead = (dlHead + 1) & dlMask; }
   for (let i = 0; i < cwDirtyLen; i++) cwDirty[cwDirtyList[i]] = 0;
   lastPropChanges = changes;
   return ok;

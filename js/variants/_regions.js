@@ -69,7 +69,8 @@ export function decodeRegions(str) {
 
 /** Attach compiled region tables to `compiled` (called from `compile()` in `js/logic.js`). */
 export function compileRegions(compiled, raw) {
-  const { N, cols, numEdges, ed, nb, edgeA, edgeB, isVoid } = compiled;
+  const { rows, cols, N, numEdges, edgeA, edgeB, isVoid } = compiled;
+  const keepVoid = compiled._regionKeepVoid || null;
   const rawReg = raw.regions;
   if (!rawReg || !rawReg.length) {
     compiled.hasRegions = false;
@@ -96,7 +97,7 @@ export function compileRegions(compiled, raw) {
   }
 
   const masked = new Array(N);
-  for (let i = 0; i < N; i++) masked[i] = isVoid[i] ? -1 : rawReg[i];
+  for (let i = 0; i < N; i++) masked[i] = (isVoid[i] && !(keepVoid && keepVoid[i])) ? -1 : rawReg[i];
   const canon = canonicalizeRegions(masked);
   const regionOf = new Int16Array(N);
   let maxId = -1;
@@ -165,14 +166,23 @@ export function compileRegions(compiled, raw) {
     q[qt++] = cells[0];
     while (qh < qt) {
       const u = q[qh++];
-      const u4 = u * 4;
-      for (let d = 0; d < 4; d++) {
-        if (ed[u4 + d] < 0) continue;
-        const v = nb[u4 + d];
-        if (v >= 0 && !vis[v] && regionOf[v] === rid) {
-          vis[v] = 1;
-          q[qt++] = v;
-        }
+      const ur = (u / cols) | 0;
+      const uc = u - ur * cols;
+      if (ur > 0) {
+        const v = u - cols;
+        if (!vis[v] && regionOf[v] === rid) { vis[v] = 1; q[qt++] = v; }
+      }
+      if (ur + 1 < rows) {
+        const v = u + cols;
+        if (!vis[v] && regionOf[v] === rid) { vis[v] = 1; q[qt++] = v; }
+      }
+      if (uc > 0) {
+        const v = u - 1;
+        if (!vis[v] && regionOf[v] === rid) { vis[v] = 1; q[qt++] = v; }
+      }
+      if (uc + 1 < cols) {
+        const v = u + 1;
+        if (!vis[v] && regionOf[v] === rid) { vis[v] = 1; q[qt++] = v; }
       }
     }
     if (qt !== cells.length) regionsInvalid = true;

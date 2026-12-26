@@ -59,6 +59,10 @@ import {
   firstUnsatisfiedBlockSlither, firstUnsatisfiedBlockSlitherOnClose, isBlockSlitherEdge,
   findEasyBlockSlitherStep, findMediumBlockSlitherStep, blockSlitherContradiction,
 } from './variants/blockslither.js';
+import {
+  firstUnsatisfiedDotchi, firstUnsatisfiedDotchiOnClose, isDotchiEdge,
+  findEasyDotchiStep, findMediumDotchiStep, dotchiContradiction,
+} from './variants/dotchi.js';
 
 // Explicit per-variant fast path (mirrors js/logic.js propagate()) to avoid virtual dispatch in lookahead.
 export const isFrontierEdge = (P, st, x) => (
@@ -74,6 +78,7 @@ export const isFrontierEdge = (P, st, x) => (
   || isRegionVisitEdge(P, x)
   || isDetourEdge(P, x)
   || isBlockSlitherEdge(P, x)
+  || isDotchiEdge(P, x)
 );
 
 export const LOCAL_MAX = 63;  // imagineLocal (60..63) sits in Hard after direct named Hard rules (<= 58)
@@ -92,6 +97,7 @@ const MEDIUM_INNER_RULES = new Set([
   'regionBorderFloor', 'regionMaxSpan', 'regionNoEarlyExit', 'regionBorderCouple',
   'detourEdgeCount', 'detourTurnParity',
   'blockMergedChain', 'blockLineIn', 'blockSubsetSum', 'blockCornerBranch', 'blockDiagTransfer', 'blockTightVertex', 'blockPair', 'blockCornerSplit',
+  'dotchiModeConflict', 'dotchiBothModes',
 ]);
 
 /** True when an area/topological contradiction is compact & easy for a human to spot (Hard with an atomic/channel hypothetical). */
@@ -695,6 +701,12 @@ export function easyContradiction(P, st, scope = null) {
     if (bsc) return bsc;
   }
 
+  // 3o. Dotchi-Loop region uniformity contradiction
+  if (P.hasDotchi) {
+    const dlc = dotchiContradiction(P, st);
+    if (dlc) return dlc;
+  }
+
   // 4. Early closed loop (or 2 cycles) — skip when no E_ON edge was added in the hypothesis
   if (scope) {
     if (!scope.checkCycle) return null;
@@ -834,6 +846,13 @@ export function easyContradiction(P, st, scope = null) {
       if (badBs >= 0) {
         const bsc = blockSlitherContradiction(P, st);
         return bsc || { kind: 'earlyClose', blockIdx: badBs };
+      }
+    }
+    if (P.hasDotchi) {
+      const badDl = firstUnsatisfiedDotchi(P, e);
+      if (badDl >= 0) {
+        const dlc = dotchiContradiction(P, st);
+        return dlc || { kind: 'earlyClose', drIdx: badDl };
       }
     }
   }
@@ -1044,6 +1063,10 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
   }
   if (P.hasBlockSlither) {
     const emitted = findEasyBlockSlitherStep(P, st, tryEmit);
+    if (emitted) return emitted;
+  }
+  if (P.hasDotchi) {
+    const emitted = findEasyDotchiStep(P, st, tryEmit);
     if (emitted) return emitted;
   }
 
@@ -1286,6 +1309,10 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
       const emitted = findMediumBlockSlitherStep(P, st, tryEmit);
       if (emitted) return emitted;
     }
+    if (P.hasDotchi) {
+      const emitted = findMediumDotchiStep(P, st, tryEmit);
+      if (emitted) return emitted;
+    }
   }
 
   // 8. noEarlyClose (skip when no E_ON / LOOP cell has been added in this hypothesis)
@@ -1341,7 +1368,8 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
     const rvIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0) ? -1 : firstUnsatisfiedRegionVisitOnClose(P, st, x);
     const dtIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0) ? -1 : firstUnsatisfiedDetourOnClose(P, st, x);
     const blockIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0) ? -1 : firstUnsatisfiedBlockSlitherOnClose(P, st, x);
-    if (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || blockIdx >= 0) {
+    const drIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || blockIdx >= 0) ? -1 : firstUnsatisfiedDotchiOnClose(P, st, x);
+    if (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || blockIdx >= 0 || drIdx >= 0) {
       const info = slFace >= 0 ? { edge: x, a, b, slitherFace: slFace }
         : midIdx >= 0 ? { edge: x, a, b, midIdx }
         : castleIdx >= 0 ? { edge: x, a, b, castleIdx }
@@ -1354,6 +1382,7 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
         : rvIdx >= 0 ? { edge: x, a, b, rvIdx }
         : dtIdx >= 0 ? { edge: x, a, b, dtIdx }
         : blockIdx >= 0 ? { edge: x, a, b, blockIdx }
+        : drIdx >= 0 ? { edge: x, a, b, drIdx }
         : { edge: x, a, b };
       const step = tryEmit('noEarlyClose', [['e', x, E_OFF]], info);
       if (step) return step;
@@ -1963,6 +1992,12 @@ function candidateEdges(P, st, frontierOnly = false) {
   if (P.hasDetour) {
     for (let k = 0; k < P.detour.length; k++) {
       const cells = P.detour[k].cells;
+      for (let s = 0; s < cells.length; s++) near[cells[s]] = 1;
+    }
+  }
+  if (P.hasDotchi) {
+    for (let k = 0; k < P.dotchiRegions.length; k++) {
+      const cells = P.dotchiRegions[k].cells;
       for (let s = 0; s < cells.length; s++) near[cells[s]] = 1;
     }
   }

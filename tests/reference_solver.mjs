@@ -17,11 +17,12 @@ function isTurn(a, b, c, cols) {
  * Enumerates every undirected simple cycle on the grid and checks all active clue rules directly on the cycle's vertices.
  */
 export function referenceCount(p) {
-  const { rows, cols, clues = [], slither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], balance = [], regions = null, regionVisits = [], detour = [], blocks = [], fullBoard = false, givens = [], voids = [] } = p;
+  const { rows, cols, clues = [], slither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], balance = [], regions = null, regionVisits = [], detour = [], blocks = [], dotchi = [], fullBoard = false, givens = [], voids = [] } = p;
   const N = rows * cols;
   const voidSet = new Set([
     ...voids.map((v) => v.r * cols + v.c),
     ...castle.map((cw) => cw.r * cols + cw.c),
+    ...dotchi.filter((dc) => dc.t === 'B').map((dc) => dc.r * cols + dc.c),
   ]);
   const activeCount = N - voidSet.size;
   const clueType = new Map();
@@ -55,6 +56,9 @@ export function referenceCount(p) {
 
   const balanceMap = new Map();
   for (const bl of balance) balanceMap.set(bl.r * cols + bl.c, bl);
+
+  const dotchiWhites = new Set();
+  for (const dc of dotchi) if (dc.t === 'W') dotchiWhites.add(dc.r * cols + dc.c);
 
   // Block Slitherlink: ban internal edges strictly inside any multi-square block, and collect perimeter edge keys
   const bsBlocks = [];
@@ -108,6 +112,7 @@ export function referenceCount(p) {
     for (const i of geradeMap.keys()) if (i < maxStart) maxStart = i;
     for (const i of shingokiMap.keys()) if (i < maxStart) maxStart = i;
     for (const i of balanceMap.keys()) if (i < maxStart) maxStart = i;
+    for (const i of dotchiWhites) if (i < maxStart) maxStart = i;
   }
 
   const visited = new Uint8Array(N);
@@ -124,6 +129,7 @@ export function referenceCount(p) {
     for (const gi of geradeMap.keys()) if (!visited[gi]) return false;
     for (const si of shingokiMap.keys()) if (!visited[si]) return false;
     for (const bi of balanceMap.keys()) if (!visited[bi]) return false;
+    for (const di of dotchiWhites) if (!visited[di]) return false;
     // Must include every required given edge (and Mid-loop edge dot)
     let cycEdges = null;
     if (reqEdges.size > 0 || slither.length > 0 || castle.length > 0 || corral.length > 0 || inout.length > 0 || myopia.length > 0 || bsBlocks.length > 0) {
@@ -259,6 +265,19 @@ export function referenceCount(p) {
           }
         }
         if (turns !== dt.n) return false;
+      }
+    }
+    // Check Dotchi-Loop independently: within each region, all white circles must either all go straight or all turn 90°
+    if (dotchiWhites.size > 0 && regions && regions.length === N) {
+      const regMode = new Map(); // regId -> boolean (true=turn, false=straight)
+      for (let k = 0; k < L; k++) {
+        const u = path[k];
+        if (!dotchiWhites.has(u)) continue;
+        const rid = regions[u];
+        const t = isTurn(path[(k - 1 + L) % L], u, path[(k + 1) % L], cols);
+        const prev = regMode.get(rid);
+        if (prev === undefined) regMode.set(rid, t);
+        else if (prev !== t) return false;
       }
     }
     // Check Castle Wall arrow counts & point-in-polygon W/B parity completely independently (ray-casting!)

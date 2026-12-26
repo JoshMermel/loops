@@ -276,6 +276,10 @@ export const MANIFEST_META = {
           icon: '🧩',
           blurb: 'Slitherlink with merged polyomino blocks (2×1, 2×2, L-shapes, 1×3, and more) — the loop cannot cut through a block, and each number counts its loop sides.',
         },
+        'Dotchi-Loop': {
+          icon: '⚪',
+          blurb: 'Visit every white circle and avoid every black circle — inside each room, all white circles either all go straight or all turn 90°.',
+        },
       },
     },
   ],
@@ -1510,6 +1514,34 @@ addMultiTierBook({
     { group: 'labs-blockslither-pentomino', pool: 'blockslither_pent_6x10', cols: 11, rows: 7, style: 'blockslither-pentomino', needs: [4, 7, 7, 4], budgetSec: 120, perPuzzleMs: 10000 },
     { group: 'labs-blockslither-pentomino', pool: 'blockslither_pent_5x12', cols: 13, rows: 6, style: 'blockslither-pentomino', needs: [4, 7, 7, 4], budgetSec: 120, perPuzzleMs: 10000 },
   ],
+});
+
+BOOK_RECIPES.push({
+  id: 'dotchi-intro',
+  name: 'Dotchi-Loop intro',
+  label: '🌱 Intro (6×6–6×7)',
+  group: 'Labs',
+  sub: 'Dotchi-Loop',
+  glob: 'intro_dotchi_6x6,intro_dotchi_6x7',
+  limit: 24,
+  onlyTier: 'Beginner',
+  balanceGroups: true,
+  blurb: 'Small 6×6 and 6×7 Beginner Dotchi-Loop warm-ups, easiest first.',
+});
+POOL_JOBS.push(
+  makePoolJob({ group: 'labs-dotchi', pool: 'intro_dotchi_6x6', cols: 6, rows: 6, style: 'dotchi', tier: 'Beginner', total: 16, budgetSec: 45, perPuzzleMs: 6000 }),
+  makePoolJob({ group: 'labs-dotchi', pool: 'intro_dotchi_6x7', cols: 7, rows: 6, style: 'dotchi', tier: 'Beginner', total: 16, budgetSec: 45, perPuzzleMs: 8000 }),
+);
+
+addMultiTierBook({
+  id: 'dotchi-8x8',
+  name: 'Dotchi-Loop (8×8)',
+  label: '⚪ Dotchi-Loop (8×8)',
+  group: 'Labs',
+  sub: 'Dotchi-Loop',
+  tiers: '4,8,8,4',
+  blurb: '24 Dotchi-Loop tasting puzzles across Beginner through Expert — visit every white circle, skip black circles, and keep all white circles in each room all straight or all turning 90°.',
+  pools: [{ group: 'labs-dotchi', pool: 'dotchi_8x8', cols: 8, rows: 8, style: 'dotchi', needs: [6, 12, 12, 6], budgetSec: 120, perPuzzleMs: 10000 }],
 });
 
 

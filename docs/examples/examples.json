@@ -7370,5 +7370,277 @@
       84
     ],
     "faces": null
+  },
+  {
+    "rule": "dotchiRegionStraight",
+    "tier": "Beginner",
+    "weight": 6,
+    "puzzle": 160,
+    "name": "ARMORY-160",
+    "rows": 6,
+    "cols": 6,
+    "hints": 5,
+    "edges": "001010000000000000002000000000000000000000000000000101000000201000000000",
+    "text": "Because the loop already goes straight through C1, every white circle in this region must go straight, forcing E2: draw E1–E2 and E2–E3; cross out D2–E2.",
+    "roles": {
+      "clue": [],
+      "area": [
+        2,
+        3,
+        4,
+        8,
+        9,
+        10,
+        14
+      ],
+      "focus": [
+        2
+      ],
+      "problem": [],
+      "exit": [],
+      "path": []
+    },
+    "targets": {
+      "segOn": [
+        9,
+        21
+      ],
+      "segOff": [
+        18
+      ],
+      "grayWhite": [],
+      "grayBlack": [],
+      "faceIn": [],
+      "faceOut": []
+    },
+    "chain": [],
+    "faces": null
+  },
+  {
+    "rule": "dotchiRegionTurn",
+    "tier": "Beginner",
+    "weight": 6,
+    "puzzle": 161,
+    "name": "ARMORY-161",
+    "rows": 6,
+    "cols": 6,
+    "hints": 1,
+    "edges": "000000001001000000000000000000000000000000000000000000000000000000000000",
+    "text": "Because the loop already turns 90° at F1, every white circle in this region must turn 90°, forcing F2: draw E2–F2; cross out F2–F3.",
+    "roles": {
+      "clue": [],
+      "area": [
+        5,
+        11,
+        17,
+        23,
+        28,
+        29,
+        34,
+        35
+      ],
+      "focus": [
+        5
+      ],
+      "problem": [],
+      "exit": [],
+      "path": []
+    },
+    "targets": {
+      "segOn": [
+        20
+      ],
+      "segOff": [
+        23
+      ],
+      "grayWhite": [],
+      "grayBlack": [],
+      "faceIn": [],
+      "faceOut": []
+    },
+    "chain": [],
+    "faces": null
+  },
+  {
+    "rule": "dotchiModeConflict",
+    "tier": "Medium",
+    "weight": 16,
+    "puzzle": 162,
+    "name": "ARMORY-162",
+    "rows": 8,
+    "cols": 8,
+    "hints": 3,
+    "edges": "00000000000000001100000001000000000000000100000000000000000000010000000000002001000000000000000000000000000000000000000000000000",
+    "text": "If all white circles in this region went straight, it would strand B1 with fewer than two exits — so every white circle in the region must turn 90°: draw C1–C2.",
+    "roles": {
+      "clue": [],
+      "area": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        10,
+        11
+      ],
+      "focus": [],
+      "problem": [
+        1
+      ],
+      "exit": [],
+      "path": []
+    },
+    "targets": {
+      "segOn": [
+        5
+      ],
+      "segOff": [],
+      "grayWhite": [],
+      "grayBlack": [],
+      "faceIn": [],
+      "faceOut": []
+    },
+    "chain": [],
+    "faces": null
+  },
+  {
+    "rule": "dotchiBothModes",
+    "tier": "Medium",
+    "weight": 22,
+    "puzzle": 163,
+    "name": "ARMORY-163",
+    "rows": 8,
+    "cols": 8,
+    "hints": 9,
+    "edges": "00000000000000000000000000002000000010100000000000000000000000000000101200000000000000000000020000010000010020020010001020000000",
+    "text": "Whether this region's white circles all go straight or all turn 90°, F1–G1 must be drawn: draw F1–G1.",
+    "roles": {
+      "clue": [],
+      "area": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        10,
+        11,
+        12,
+        13,
+        20
+      ],
+      "focus": [
+        5,
+        6
+      ],
+      "problem": [],
+      "exit": [],
+      "path": []
+    },
+    "targets": {
+      "segOn": [
+        10
+      ],
+      "segOff": [],
+      "grayWhite": [],
+      "grayBlack": [],
+      "faceIn": [],
+      "faceOut": []
+    },
+    "chain": [],
+    "faces": null
+  },
+  {
+    "rule": "dotchiEdgeConflict",
+    "tier": "Hard",
+    "weight": 26,
+    "puzzle": 164,
+    "name": "ARMORY-164",
+    "rows": 8,
+    "cols": 8,
+    "hints": 11,
+    "edges": "00000000002011010000020000102001000000000000000100000000000000000000000000000000000000010200000000000000010000000000000010002000",
+    "text": "If B1–C1 were crossed out, neither all-straight nor all-turning works for this region: draw B1–C1.",
+    "roles": {
+      "clue": [],
+      "area": [
+        0,
+        1,
+        2,
+        8,
+        9,
+        10,
+        17,
+        18,
+        19,
+        25
+      ],
+      "focus": [
+        1
+      ],
+      "problem": [],
+      "exit": [],
+      "path": []
+    },
+    "targets": {
+      "segOn": [
+        2
+      ],
+      "segOff": [],
+      "grayWhite": [],
+      "grayBlack": [],
+      "faceIn": [],
+      "faceOut": []
+    },
+    "chain": [],
+    "faces": null
+  },
+  {
+    "rule": "dotchiRegionPair",
+    "tier": "Hard",
+    "weight": 36,
+    "puzzle": 165,
+    "name": "ARMORY-165",
+    "rows": 8,
+    "cols": 8,
+    "hints": 36,
+    "edges": "22020000020022002011120111121001001021002000000111000010000000010100000000002001010000000000200121110210020021011020000000001000",
+    "shaded": "2000000000000000000000000000000000000000000000000",
+    "text": "If the highlighted region went straight, its forced exits would break uniformity in the neighboring region at E4 — so this region must turn 90°: draw F5–F6.",
+    "roles": {
+      "clue": [],
+      "area": [
+        37,
+        45,
+        52,
+        53,
+        60,
+        61
+      ],
+      "focus": [
+        28,
+        35,
+        36,
+        44
+      ],
+      "problem": [
+        28
+      ],
+      "exit": [],
+      "path": []
+    },
+    "targets": {
+      "segOn": [
+        75
+      ],
+      "segOff": [],
+      "grayWhite": [],
+      "grayBlack": [],
+      "faceIn": [],
+      "faceOut": []
+    },
+    "chain": [],
+    "faces": null
   }
 ]
