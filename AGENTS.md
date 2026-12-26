@@ -15,6 +15,8 @@
 - **Never lose progress silently.** For any change to saving or sync, consider storage full, two tabs open, signed in on two devices, and saves from older versions. If data must be dropped or skipped, tell the player.
 - **Derived data is a cache.** Solved counts and similar totals must be version-tagged and recomputable from solved hashes plus current books — never sync or merge raw unversioned counts as truth.
 - **Keep promises to players accurate.** Whenever changing networking, storage, accounts, or offline mode, re-read Help and Settings copy; generate sizes and counts (`tools/stamp_sw.mjs`), don't hardcode them.
+- **Test service worker upgrades across two open tabs.** Whenever changing `sw.js` or offline refresh logic, test the live upgrade transition with two tabs open so already-open tabs neither stall waiting to update nor run mixed old/new ES modules.
+- **Respect mobile double-tap grace periods.** Any reactive visual feedback (Auto-Shade dimming, conflict outlines, error highlights) must respect the tap/double-tap grace window so the first tap of a double-tap never causes distracting flashes.
 
 ## Proving a Change Works
 
@@ -29,7 +31,8 @@
 - **Zero-build static app:** Plain HTML/CSS/ES modules with no bundler (`js/logic.js`, `js/variants/*`, `js/rating.js`, `js/faceparity.js`, `js/imagine.js`, `js/generator.js`, `js/board.js`, `js/main.js`, `js/print.js`, `sw.js`).
 - **One source of truth & variant hooks:** Generate rule tables, counts, and offline sizes from code or guard copies with tests. Adding a variant means updating every hook and extending `tests/variants.test.mjs` in the same change.
 - **Watch startup weight:** Keep code needed only for hints, generation, or printing lazy-loaded or in a worker; call it out if a change adds a startup file.
-- **Batch rule-ladder changes:** Group rule additions, moves, and cost changes into one rescore/rebuild, and report per-book tier shifts before writing `data/`.
+- **Batch rule-ladder changes:** Group rule additions, moves, and cost changes into one rescore/rebuild, and report per-book tier shifts before writing `data/`. Read `docs/ruleset_refinement.md` before starting a ruleset, rule-ladder, or hint-refinement pass on any genre.
+- **Targeted subsystem reviews:** For bug hunts and code health passes, audit one subsystem deeply at a time (input/Auto-X/Auto-Shade, storage/sync, offline/SW, solver/hints) rather than doing a shallow whole-repo sweep.
 - **Quality bar & Labs build loop for new variants:**
   - Exact solver first, brute-force cross-checked in `tests/reference_solver.mjs` on ≥80 random boards before writing a generator or UI.
   - Reuse shared variant primitives (`js/variants/_segment_rays.js`, `js/variants/_regions.js`, and `VARIANTS_CANONICAL` hooks `hashOrd` / `vertexParity` / `printLegend`).
