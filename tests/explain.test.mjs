@@ -1606,4 +1606,15 @@ test('faceSlither chained slitherPair(2) names the actual neighboring faces of t
   );
   // ② = C3-D4 (face 16) and ③ = D4-E5 (face 24) are the top and right neighbors of the 3 at C4-D5 (face 23)
   assert.deepEqual(exp.annotations.map((a) => a.id), [10, 16, 24]);
+
+  // SLITHER-7X7-HARD-028: slitherReducedCorner fires directly on E6-F7 (blocked corner F6 + E6-E7 crossed out)
+  const raw28 = rows.find((x) => x.name === 'SLITHER-7X7-HARD-028');
+  assert.ok(raw28);
+  const P28 = compile(raw28);
+  const r28 = rate(P28);
+  const rcStep = r28.steps.find((s) => s.rule === 'slitherReducedCorner');
+  assert.ok(rcStep, 'expected slitherReducedCorner step on SLITHER-7X7-HARD-028');
+  const exp28 = explainStep(P28, rcStep);
+  assert.ok(exp28.text.includes('Corner F6 of the highlighted 2 is blocked (both sides or neither)'), exp28.text);
+  assert.ok(exp28.text.includes('draw E6–F6 and F6–F7; cross out E7–F7'), exp28.text);
 });

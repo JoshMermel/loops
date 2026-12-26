@@ -818,6 +818,50 @@ function findSlitherCorner(P, st) {
   return out;
 }
 
+/**
+ * Reduced blocked-corner 2 (`slitherReducedCorner`, Medium 8):
+ * At a blocked corner of a `2`, its two corner sides are coupled (both ON or both OFF).
+ * - One opposite side OFF + one unknown -> skipping the corner leaves only 1 open side (< 2),
+ *   so draw both corner sides and cross out the remaining opposite side.
+ * - One opposite side ON + one unknown -> taking the corner would give 3 sides (> 2),
+ *   so cross out both corner sides and draw the remaining opposite side.
+ */
+function findSlitherReducedCorner(P, st) {
+  if (!P.hasSlither) return [];
+  const { cols, slither, faceEdges } = P;
+  const e = st.e;
+  const out = [];
+  for (let k = 0; k < slither.length; k++) {
+    const sc = slither[k];
+    if (sc.n !== 2) continue;
+    const f4 = sc.f * 4;
+    for (let ci = 0; ci < 4; ci++) {
+      const [dr, dc, fea, feb, oppA, oppB, odA, odB] = CORNER_SPEC[ci];
+      const ea = faceEdges[f4 + fea], eb = faceEdges[f4 + feb];
+      if (ea < 0 || eb < 0 || e[ea] !== E_UNKNOWN || e[eb] !== E_UNKNOWN) continue;
+      const v = (sc.r + dr) * cols + (sc.c + dc);
+      if (!isBlockedDir(P, st, v, odA) || !isBlockedDir(P, st, v, odB)) continue;
+      const eoA = faceEdges[f4 + oppA], eoB = faceEdges[f4 + oppB];
+      const aS = eoA >= 0 ? e[eoA] : E_OFF;
+      const bS = eoB >= 0 ? e[eoB] : E_OFF;
+      if ((aS === E_OFF && bS === E_UNKNOWN) || (bS === E_OFF && aS === E_UNKNOWN)) {
+        const other = aS === E_UNKNOWN ? eoA : eoB;
+        out.push({
+          sets: [['e', ea, E_ON], ['e', eb, E_ON], ['e', other, E_OFF]],
+          info: { face: sc.f, n: 2, cell: v, mode: 'needCorner' },
+        });
+      } else if ((aS === E_ON && bS === E_UNKNOWN) || (bS === E_ON && aS === E_UNKNOWN)) {
+        const other = aS === E_UNKNOWN ? eoA : eoB;
+        out.push({
+          sets: [['e', ea, E_OFF], ['e', eb, E_OFF], ['e', other, E_ON]],
+          info: { face: sc.f, n: 2, cell: v, mode: 'skipCorner' },
+        });
+      }
+    }
+  }
+  return out;
+}
+
 /** Blocked-corner 2: both corner sides are coupled (both ON or both OFF), forcing adjacent-corner outside exits. */
 export function findSlitherCorner2(P, st) {
   if (!P.hasSlither) return [];
@@ -1537,6 +1581,7 @@ const SLITHER_RULES = [
   { id: 'slitherAdjacent3', tier: 'Beginner', weight: 5, find: findSlitherAdjacent3, label: 'two orthogonally adjacent 3s force three parallel segments and cross out the shared-vertex extensions' },
   { id: 'slitherDiag3', tier: 'Beginner', weight: 6, find: findSlitherDiag3, label: 'two diagonally adjacent 3s force both outer corners on' },
   { id: 'slitherLineIn', tier: 'Beginner', weight: 6, find: findSlitherLineIn, label: 'a segment entering a corner of an open 3 square forces both opposite sides on and blocks the other outside exit' },
+  { id: 'slitherReducedCorner', tier: 'Medium', weight: 8, find: findSlitherReducedCorner, label: 'a 2 at a blocked corner with one opposite side already crossed out or drawn forces both corner sides on (and the last side off) or off (and the last side on)' },
   { id: 'slitherCorner2', tier: 'Medium', weight: 10, find: findSlitherCorner2, label: 'a 2 at a blocked corner couples its two corner sides (both on or both off), forcing exits at its adjacent and opposite corners' },
   { id: 'slither1Exit', tier: 'Medium', weight: 10, find: findSlither1Exit, label: 'a 1 whose only two open sides meet at one corner must send exactly one outside segment from that corner' },
   { id: 'slitherReducedLineIn', tier: 'Medium', weight: 10, find: findSlitherReducedLineIn, label: 'a segment entering a corner of a reduced square with one spare open side (e.g. a 2 with one X, or a 1 with two Xs) forces its far open side on and blocks the other outside exit' },
@@ -1564,6 +1609,8 @@ function describeSlitherChainStep(P, s, { faceName }) {
         : `the ${info.n} square ${fn} already has ${info.n} segment${info.n === 1 ? '' : 's'}, so its other sides are off`;
     case 'slitherCorner':
       return `the blocked corner on the ${info.n} square ${fn} forces its corner sides`;
+    case 'slitherReducedCorner':
+      return `the blocked corner on the reduced 2 square ${fn} forces its remaining sides`;
     case 'slitherCorner2':
       return `the blocked corner on the 2 square ${fn} forces its outer exits`;
     case 'slitherAdjacent3':
@@ -1638,6 +1685,17 @@ function explainSlitherStep(P, step, helpers) {
           ? `Because corner ${cellName(P, info.cell)} of the highlighted 3 has no exits outside the square, skipping that corner would leave at most two sides — so ${marks}.`
           : `Because corner ${cellName(P, info.cell)} of the highlighted 1 has no exits outside the square, using either corner side would force both (two sides on a 1) — so ${marks}.`,
       };
+    case 'slitherReducedCorner': {
+      addFace(faces.focus, info.face);
+      if (info.cell !== undefined) { roles.focus.push(info.cell); nudgeRoles.focus.push(info.cell); }
+      const cn = cellName(P, info.cell);
+      return {
+        nudge: `Look at the highlighted 2 near blocked corner ${cn}.`,
+        text: info.mode === 'needCorner'
+          ? `Corner ${cn} of the highlighted 2 is blocked (both sides or neither); with another side crossed out, the corner must be used — ${marks}.`
+          : `Corner ${cn} of the highlighted 2 is blocked (both sides or neither); with another side already drawn, the corner cannot be used — ${marks}.`,
+      };
+    }
     case 'slitherCorner2': {
       addFace(faces.focus, info.face);
       if (info.cell !== undefined) { roles.focus.push(info.cell); nudgeRoles.focus.push(info.cell); }

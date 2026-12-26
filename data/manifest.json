@@ -1554,7 +1554,7 @@
       "tiers": {
         "Hard": 500
       },
-      "v": "3fe99143bf"
+      "v": "b0631467ce"
     },
     {
       "id": "slither-12x12-expert",
@@ -3711,7 +3711,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "1addd85593"
+      "v": "0da8f51a5b"
     },
     {
       "id": "hybrid-midloop-simple",
@@ -4748,9 +4748,9 @@
       "label": "Armory",
       "group": "Hidden",
       "file": "data/armory.csv",
-      "count": 154,
+      "count": 155,
       "hidden": true,
-      "v": "275b44280b"
+      "v": "288e4d6060"
     }
   ]
 }

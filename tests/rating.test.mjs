@@ -1523,6 +1523,52 @@ test('Slitherlink converse rules (slither1Exit, slither2DiagExit, slitherCorner2
   const oppHit = h2c.find((h) => h.info.oppCell === oppV);
   assert.ok(oppHit && oppHit.sets.some(([k, x, v]) => k === 'e' && x === P2c.ed[oppV * 4 + 1] && v === E_OFF));
   assert.ok(explainStep(P2c, { rule: 'slitherCorner2', info: oppHit.info, sets: oppHit.sets }).text.includes('opposite corner'));
+
+  // 4. slitherReducedCorner (Medium 8): 2 square at blocked corner with 1 opposite side OFF (needCorner) or ON (skipCorner).
+  {
+    const rRC = RULES.find((r) => r.id === 'slitherReducedCorner');
+    assert.ok(rRC && rRC.tier === 'Medium' && rRC.cost === 8);
+    const f0 = 0; // (0,0) square on P2c (NW blocked by board corner)
+    const rcTop = P2c.faceEdges[f0 * 4 + 0];
+    const rcRight = P2c.faceEdges[f0 * 4 + 1];
+    const rcBot = P2c.faceEdges[f0 * 4 + 2];
+    const rcLeft = P2c.faceEdges[f0 * 4 + 3];
+
+    // Case A (needCorner): bottom OFF -> top ON, left ON, right OFF
+    const stNeed = initialState(P2c);
+    stNeed.e[rcBot] = E_OFF;
+    const hNeed = rRC.find(P2c, stNeed);
+    assert.equal(hNeed.length, 1);
+    assert.equal(hNeed[0].info.mode, 'needCorner');
+    assert.deepEqual(hNeed[0].sets, [['e', rcTop, E_ON], ['e', rcLeft, E_ON], ['e', rcRight, E_OFF]]);
+    // Verify soundness across all solutions on this multi-solution board
+    const solsNeed = solve(P2c, { limit: 50 }).solutions.filter((s) => s.e[rcBot] === E_OFF);
+    assert.ok(solsNeed.length >= 2, 'needCorner fixture should have multiple solutions');
+    for (const sol of solsNeed) {
+      assert.equal(sol.e[rcTop], E_ON);
+      assert.equal(sol.e[rcLeft], E_ON);
+      assert.equal(sol.e[rcRight], E_OFF);
+    }
+    const expNeed = explainStep(P2c, { rule: 'slitherReducedCorner', info: hNeed[0].info, sets: hNeed[0].sets });
+    assert.ok(expNeed.text.includes('both sides or neither') && expNeed.text.includes('must be used'), expNeed.text);
+
+    // Case B (skipCorner): bottom ON -> top OFF, left OFF, right ON
+    const stSkip = initialState(P2c);
+    stSkip.e[rcBot] = E_ON;
+    const hSkip = rRC.find(P2c, stSkip);
+    assert.equal(hSkip.length, 1);
+    assert.equal(hSkip[0].info.mode, 'skipCorner');
+    assert.deepEqual(hSkip[0].sets, [['e', rcTop, E_OFF], ['e', rcLeft, E_OFF], ['e', rcRight, E_ON]]);
+    const solsSkip = solve(P2c, { limit: 50 }).solutions.filter((s) => s.e[rcBot] === E_ON);
+    assert.ok(solsSkip.length >= 2, 'skipCorner fixture should have multiple solutions');
+    for (const sol of solsSkip) {
+      assert.equal(sol.e[rcTop], E_OFF);
+      assert.equal(sol.e[rcLeft], E_OFF);
+      assert.equal(sol.e[rcRight], E_ON);
+    }
+    const expSkip = explainStep(P2c, { rule: 'slitherReducedCorner', info: hSkip[0].info, sets: hSkip[0].sets });
+    assert.ok(expSkip.text.includes('both sides or neither') && expSkip.text.includes('cannot be used'), expSkip.text);
+  }
 });
 
 test('Gray circle rules (grayDiag, graySameDiag, grayNoEarlyClose, neighbor grayWhiteNoTurn) fire soundly and explain cleanly', () => {

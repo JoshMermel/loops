@@ -174,9 +174,9 @@ Closing two active corners of a 2×2 square cannot seal off both escapes of an o
 
 Direct 1-hop inside/outside shading from a straight-through diagonal (white circle, Mid-loop dot, white Shingoki, straight Detour, restricted gray circle/diamond), a 3-to-1 turning corner with 3 known squares, or a Slitherlink count/2-of-4 square.
 
-<a href="../index.html?book=armory&puzzle=108"><img src="images/clueShade.svg" width="480" alt="clueShade hint example"></a>
+<a href="../index.html?book=armory&puzzle=101"><img src="images/clueShade.svg" width="480" alt="clueShade hint example"></a>
 
-*ARMORY-108 (8×8, after 17 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-101 (8×8, after 14 earlier hints). Click the picture to open this puzzle in the app.*
 
 > Hint says: "Circle shading: flipping diagonally from ① across the white circle makes ② Outside — shade ② Outside."
 
@@ -204,7 +204,7 @@ An Inside/Outside shading bottleneck or enclosed pocket cannot trap an Outside p
 
 <a href="../index.html?book=armory&puzzle=138"><img src="images/shadeConnect.svg" width="480" alt="shadeConnect hint example"></a>
 
-*ARMORY-138 (8×8, after 29 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-138 (8×8, after 28 earlier hints). Click the picture to open this puzzle in the app.*
 
 > Hint says: "If ① were Outside, ② would be cut off from the rest of the loop’s interior — so shade ① Inside."
 
@@ -216,11 +216,11 @@ An Inside/Outside shading bottleneck or enclosed pocket cannot trap an Outside p
 
 Advanced inside/outside shading across 1–2 clues (white-circle or Mid-loop diagonals, black 3-to-1 corners, or relative coloring) shades a square Inside or Outside, or forces an edge.
 
-<a href="../index.html?book=armory&puzzle=141"><img src="images/faceClue.svg" width="480" alt="faceClue hint example"></a>
+<a href="../index.html?book=armory&puzzle=119"><img src="images/faceClue.svg" width="480" alt="faceClue hint example"></a>
 
-*ARMORY-141 (8×8, after 10 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-119 (8×8, after 12 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Inside/outside shading: crossing the ✕ from ① keeps ② Side A; crossing the ✕ from ② keeps ③ Side A; crossing the ✕ from ③ keeps ④ Side A; crossing the ✕ from ④ keeps ⑤ Side A (+2 more steps). That puts opposite sides (Side A and Side B) across the marked edge, so draw it."
+> Hint says: "Inside/outside shading: crossing the line from ① makes ② Side B; crossing the ✕ from ② keeps ③ Side B; crossing the ✕ from ③ keeps ④ Side B; crossing the ✕ from ④ keeps ⑤ Side B (+5 more steps). That puts opposite sides (Side A and Side B) across the marked edge, so draw it."
 
 ---
 
@@ -230,9 +230,9 @@ Advanced inside/outside shading across 1–2 clues (white-circle or Mid-loop dia
 
 A sealed area with just two open ends must connect them, so their far ends cannot join early.
 
-<a href="../index.html?book=armory&puzzle=144"><img src="images/twoEndsJoin.svg" width="480" alt="twoEndsJoin hint example"></a>
+<a href="../index.html?book=armory&puzzle=143"><img src="images/twoEndsJoin.svg" width="480" alt="twoEndsJoin hint example"></a>
 
-*ARMORY-144 (7×7, after 37 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-143 (7×7, after 37 earlier hints). Click the picture to open this puzzle in the app.*
 
 > Hint says: "The highlighted area has only two open ends (① and ②), so they must connect inside it; that joins their far ends into one path, so the marked edge cannot close them early."
 
@@ -244,11 +244,11 @@ A sealed area with just two open ends must connect them, so their far ends canno
 
 A multi-clue Inside/Outside parity chain across 3+ Slitherlink or Block Slitherlink clues shades a square Inside or Outside, or forces an edge.
 
-<a href="../index.html?book=armory&puzzle=145"><img src="images/faceSlitherChain.svg" width="480" alt="faceSlitherChain hint example"></a>
+<a href="../index.html?book=armory&puzzle=144"><img src="images/faceSlitherChain.svg" width="480" alt="faceSlitherChain hint example"></a>
 
-*ARMORY-145 (8×8, after 25 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-144 (6×6, after 11 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Inside/outside shading: white circle F6 puts ① and ② on opposite sides; white circle F7 puts ② and ③ on opposite sides; white circle E7 puts ③ and ④ on opposite sides; that gives the highlighted 1 two neighbors on opposite sides, so its loop edge must lie on one of those two sides — cross out its other two edges."
+> Hint says: "Inside/outside shading: the 2 square ① must have 2 neighbors of each shade — since ② is Inside and the outside border is Outside, ③ and ④ must be on opposite sides; …; since the 2 square ⑤ must have 2 neighbors of each shade, ⑥ must be opposite the outside border (Inside) — shade ⑥ Inside."
 
 ---
 
@@ -258,9 +258,9 @@ A multi-clue Inside/Outside parity chain across 3+ Slitherlink or Block Slitherl
 
 Blocking this segment would cut off a small area or leave a single chokepoint cell.
 
-<a href="../index.html?book=armory&puzzle=146"><img src="images/chokepoint.svg" width="480" alt="chokepoint hint example"></a>
+<a href="../index.html?book=armory&puzzle=145"><img src="images/chokepoint.svg" width="480" alt="chokepoint hint example"></a>
 
-*ARMORY-146 (7×7, after 8 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-145 (7×7, after 8 earlier hints). Click the picture to open this puzzle in the app.*
 
 > Hint says: "Drawing A3–B3 traps open end B2 behind C1 — the other end of its own path — forcing a mini-loop. So cross out A3–B3."
 
@@ -272,9 +272,9 @@ Blocking this segment would cut off a small area or leave a single chokepoint ce
 
 A multi-clue Inside/Outside parity chain across 3+ clues shades a square Inside or Outside, or forces an edge.
 
-<a href="../index.html?book=armory&puzzle=138"><img src="images/faceClueChain.svg" width="480" alt="faceClueChain hint example"></a>
+<a href="../index.html?book=armory&puzzle=146"><img src="images/faceClueChain.svg" width="480" alt="faceClueChain hint example"></a>
 
-*ARMORY-138 (8×8, after 15 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-146 (8×8, after 15 earlier hints). Click the picture to open this puzzle in the app.*
 
 > Hint says: "Circle shading: flipping diagonally from ① across white circle F2 makes ② Side A; flipping diagonally from ② across white circle E2 makes ③ Side B; flipping diagonally from ③ across white circle D3 makes ④ Side A; flipping diagonally from ④ across white circle D4 makes ⑤ Side B. That puts opposite sides (Side A and Side B) across the marked edge, so draw it."
 
@@ -388,9 +388,9 @@ A puzzle is rated **Expert** when its hardest required step is in this tier: lon
 
 Imagine a segment on or off and follow a long, multi-front, or area-parity chain until something breaks.
 
-<a href="../index.html?book=armory&puzzle=126"><img src="images/imagineChain.svg" width="480" alt="imagineChain hint example"></a>
+<a href="../index.html?book=armory&puzzle=155"><img src="images/imagineChain.svg" width="480" alt="imagineChain hint example"></a>
 
-*ARMORY-126 (8×8, after 16 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-155 (8×8, after 16 earlier hints). Click the picture to open this puzzle in the app.*
 
 > Hint says: "Imagine a segment at C6–C7: then gray Shingoki 3 at C5 cannot fit length 3 straight, so it must be dark; then dark Shingoki 3 at C5 must turn, so it draws C5–D5 and blocks C5–C6 (+1 more forced step); and finally the gray Shingoki 5 at D6 has no valid length-5 layout. So cross out C6–C7."
 
@@ -548,9 +548,9 @@ The dot between two black circles two cells apart cannot turn, so blocking one s
 
 <a href="../index.html?book=armory&puzzle=101"><img src="images/blackSandwich.svg" width="480" alt="blackSandwich hint example"></a>
 
-*ARMORY-101 (8×8, after 42 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-101 (8×8, after 12 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "E4 sits between black circles E3 and E5, so the loop cannot turn there (turning would end a black circle's leg after 1 segment). Since E4–F4 is crossed out, cross out D4–E4."
+> Hint says: "D1 sits between black circles C1 and E1, so the loop cannot turn there (turning would end a black circle's leg after 1 segment). Since the opposite side is the border, cross out D1–D2."
 
 ---
 
@@ -672,9 +672,9 @@ A loop cannot pass straight through a vertex flanked by two same-side diagonal s
 
 Imagining a black circle extending one way leaves both perpendicular turns immediately breaking a rule, forcing it the opposite way.
 
-<a href="../index.html?book=armory&puzzle=142"><img src="images/blackBothTurnsFail.svg" width="480" alt="blackBothTurnsFail hint example"></a>
+<a href="../index.html?book=armory&puzzle=141"><img src="images/blackBothTurnsFail.svg" width="480" alt="blackBothTurnsFail hint example"></a>
 
-*ARMORY-142 (8×8, after 34 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-141 (8×8, after 34 earlier hints). Click the picture to open this puzzle in the app.*
 
 > Hint says: "Imagine the black circle at E3 goes left: then going up fails (the white circle at D2 cannot be satisfied), and going down fails (it closes into a separate mini-loop). So E3 cannot go left — it must go two cells right."
 
@@ -722,9 +722,9 @@ A gray Masyu circle on a corner of a Slitherlink 3 can never be black, so it mus
 
 <a href="../index.html?book=armory&puzzle=90"><img src="images/slither3GrayWhite.svg" width="480" alt="slither3GrayWhite hint example"></a>
 
-*ARMORY-90 (8×8, after 17 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-90 (8×8, after 1 earlier hint). Click the picture to open this puzzle in the app.*
 
-> Hint says: "A black circle can never sit on a corner of Slitherlink 3 (D5–E6): avoiding the 3 or using both touching sides leaves at most 2 edges on the 3, and using one side forces an immediate turn at the next corner — so the gray circle at E6 must be white."
+> Hint says: "A black circle can never sit on a corner of Slitherlink 3 (C4–D5): avoiding the 3 or using both touching sides leaves at most 2 edges on the 3, and using one side forces an immediate turn at the next corner — so the gray circle at D4 must be white."
 
 ---
 
@@ -736,9 +736,9 @@ A gray circle that cannot make a valid white-circle turn on either axis must be 
 
 <a href="../index.html?book=armory&puzzle=99"><img src="images/grayWhiteNoTurn.svg" width="480" alt="grayWhiteNoTurn hint example"></a>
 
-*ARMORY-99 (8×8, after 15 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-99 (8×8, after 17 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "If gray circle D1 were white, going straight through D1 would make the adjacent gray circle at C1 go straight (white) with no turn on either side (B1 already continues straight), and the other axis is blocked — so D1 must be a black circle."
+> Hint says: "If gray circle A4 were white, going straight through A4 would make the adjacent gray circle at A5 go straight (white) with no turn on either side (A6 already continues straight), and the other axis is blocked — so A4 must be a black circle."
 
 ---
 
@@ -750,9 +750,9 @@ An edge around a gray circle that is forced whether the circle turns out white o
 
 <a href="../index.html?book=armory&puzzle=100"><img src="images/grayCommonEdge.svg" width="480" alt="grayCommonEdge hint example"></a>
 
-*ARMORY-100 (8×8, after 6 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-100 (8×8, after 15 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Whether the gray circle at H2 is white or black, it must draw H2–H3."
+> Hint says: "Whether the gray circle at G1 is white or black, it must draw F1–G1."
 
 ---
 
@@ -764,9 +764,9 @@ A gray circle at one end of an open path cannot turn 90° toward the other end i
 
 <a href="../index.html?book=armory&puzzle=113"><img src="images/grayNoEarlyClose.svg" width="480" alt="grayNoEarlyClose hint example"></a>
 
-*ARMORY-113 (8×8, after 26 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-113 (8×8, after 36 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "C6 and C8 are the two ends of one open path; turning down at gray circle C6 would make it black and force a two-cell leg into C8, closing the loop early while other loop cells lie outside it — so cross out C6–C7."
+> Hint says: "E7 and E5 are the two ends of one open path; turning up at gray circle E7 would make it black and force a two-cell leg into E5, closing the loop early while other loop cells lie outside it — so cross out E6–E7."
 
 ---
 
@@ -776,11 +776,11 @@ A gray circle at one end of an open path cannot turn 90° toward the other end i
 
 A gray circle or Shingoki diamond flanked by two same-side diagonal squares cannot pass straight through and must turn (black/dark).
 
-<a href="../index.html?book=armory&puzzle=100"><img src="images/graySameDiag.svg" width="480" alt="graySameDiag hint example"></a>
+<a href="../index.html?book=armory&puzzle=115"><img src="images/graySameDiag.svg" width="480" alt="graySameDiag hint example"></a>
 
-*ARMORY-100 (8×8, after 11 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-115 (8×8, after 38 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "① and ② diagonally across the gray circle at B7 are both Inside, so the loop cannot pass straight through B7 — it must turn (black)."
+> Hint says: "① and ② diagonally across the gray Shingoki diamond at G7 are both Outside, so the loop cannot pass straight through G7 — it must turn (dark)."
 
 ---
 
@@ -872,17 +872,31 @@ A segment entering a corner of an open 3 square forces both opposite sides on an
 
 ---
 
+### slitherReducedCorner
+
+*Medium, cost 8*
+
+A 2 at a blocked corner with one opposite side already crossed out or drawn forces both corner sides on (and the last side off) or off (and the last side on).
+
+<a href="../index.html?book=armory&puzzle=3"><img src="images/slitherReducedCorner.svg" width="480" alt="slitherReducedCorner hint example"></a>
+
+*ARMORY-03 (5×5, after 2 earlier hints). Click the picture to open this puzzle in the app.*
+
+> Hint says: "Corner E1 of the highlighted 2 is blocked (both sides or neither); with another side crossed out, the corner must be used — draw D1–E1 and E1–E2; cross out D2–E2."
+
+---
+
 ### slitherCorner2
 
 *Medium, cost 10*
 
 A 2 at a blocked corner couples its two corner sides (both on or both off), forcing exits at its adjacent and opposite corners.
 
-<a href="../index.html?book=armory&puzzle=3"><img src="images/slitherCorner2.svg" width="480" alt="slitherCorner2 hint example"></a>
+<a href="../index.html?book=armory&puzzle=43"><img src="images/slitherCorner2.svg" width="480" alt="slitherCorner2 hint example"></a>
 
-*ARMORY-03 (5×5, after 2 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-43 (6×6, after 10 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Because corner E1 of the highlighted 2 has no outside exits, the two sides at that corner are either both on or both off — so its adjacent corners must each send one segment outside the 2: draw C1–D1."
+> Hint says: "Because corner E1 of the highlighted 2 has no outside exits, the two sides at that corner are either both on or both off — so its adjacent corners must each send one segment outside the 2: draw C1–D1; cross out E2–E3."
 
 ---
 
@@ -892,9 +906,9 @@ A 2 at a blocked corner couples its two corner sides (both on or both off), forc
 
 A 1 whose only two open sides meet at one corner must send exactly one outside segment from that corner.
 
-<a href="../index.html?book=armory&puzzle=43"><img src="images/slither1Exit.svg" width="480" alt="slither1Exit hint example"></a>
+<a href="../index.html?book=armory&puzzle=44"><img src="images/slither1Exit.svg" width="480" alt="slither1Exit hint example"></a>
 
-*ARMORY-43 (8×8, after 16 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-44 (8×8, after 16 earlier hints). Click the picture to open this puzzle in the app.*
 
 > Hint says: "The highlighted 1 must use one of its two open sides at A3, so the loop must leave A3 outside the 1 — since the other exit is blocked, draw A2–A3."
 
@@ -920,11 +934,11 @@ A segment entering a corner of a reduced square with one spare open side (e.g. a
 
 A 2 (with one line and one X) or 3 (with two lines) needing one of its two remaining sides at a corner must send exactly one outside segment from that corner.
 
-<a href="../index.html?book=armory&puzzle=44"><img src="images/slitherReducedExit.svg" width="480" alt="slitherReducedExit hint example"></a>
+<a href="../index.html?book=armory&puzzle=45"><img src="images/slitherReducedExit.svg" width="480" alt="slitherReducedExit hint example"></a>
 
-*ARMORY-44 (8×8, after 15 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-45 (8×8, after 18 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "The highlighted 3 already has 2 sides drawn, so it needs 1 of its 2 open sides at H3 and must send a segment outside H3 — since the other exit is blocked, draw H2–H3."
+> Hint says: "The highlighted 3 already has 2 sides drawn, so it needs 1 of its 2 open sides at F8 and must send a segment outside F8 — since the other exit is blocked, draw E8–F8."
 
 ---
 
@@ -934,9 +948,9 @@ A 2 (with one line and one X) or 3 (with two lines) needing one of its two remai
 
 A segment forced into one corner of a 2 forces exactly one outside segment at the diagonally opposite corner.
 
-<a href="../index.html?book=armory&puzzle=45"><img src="images/slither2DiagExit.svg" width="480" alt="slither2DiagExit hint example"></a>
+<a href="../index.html?book=armory&puzzle=46"><img src="images/slither2DiagExit.svg" width="480" alt="slither2DiagExit hint example"></a>
 
-*ARMORY-45 (8×8, after 49 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-46 (8×8, after 49 earlier hints). Click the picture to open this puzzle in the app.*
 
 > Hint says: "A line enters D4 of the highlighted 2, so it uses 1 side at D4 and must also use 1 side at opposite corner C5 — with one outside exit at C5 blocked, draw B5–C5."
 
@@ -948,9 +962,9 @@ A segment forced into one corner of a 2 forces exactly one outside segment at th
 
 A segment forced into a corner of a 1 crosses out its two opposite sides.
 
-<a href="../index.html?book=armory&puzzle=47"><img src="images/slither1LineIn.svg" width="480" alt="slither1LineIn hint example"></a>
+<a href="../index.html?book=armory&puzzle=45"><img src="images/slither1LineIn.svg" width="480" alt="slither1LineIn hint example"></a>
 
-*ARMORY-47 (8×8, after 16 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-45 (8×8, after 16 earlier hints). Click the picture to open this puzzle in the app.*
 
 > Hint says: "The segment at H6 must continue along one of the highlighted 1’s two adjacent sides, using up its single segment — so its two opposite sides are off: cross out G7–H7 and G6–G7."
 
@@ -964,9 +978,9 @@ Two diagonal 3s flanking a board corner cannot wrap around the corner without cl
 
 <a href="../index.html?book=armory&puzzle=49"><img src="images/slitherCornerDiag3.svg" width="480" alt="slitherCornerDiag3 hint example"></a>
 
-*ARMORY-49 (8×8, after 53 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-49 (8×8, after 19 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Two diagonal 3s flanking corner H1 cannot wrap around H1 without closing an isolated corner loop — draw G1–G2 and G2–H2; cross out 4 edges."
+> Hint says: "Two diagonal 3s flanking corner A8 cannot wrap around A8 without closing an isolated corner loop — draw B7–B8 and A7–B7; cross out 4 edges."
 
 ---
 
@@ -976,9 +990,9 @@ Two diagonal 3s flanking a board corner cannot wrap around the corner without cl
 
 A diagonal chain of 2s between two 3s forces both outer corners on.
 
-<a href="../index.html?book=armory&puzzle=43"><img src="images/slitherDiag32.svg" width="480" alt="slitherDiag32 hint example"></a>
+<a href="../index.html?book=armory&puzzle=44"><img src="images/slitherDiag32.svg" width="480" alt="slitherDiag32 hint example"></a>
 
-*ARMORY-43 (8×8, after 19 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-44 (8×8, after 19 earlier hints). Click the picture to open this puzzle in the app.*
 
 > Hint says: "A diagonal chain of 2s between the two highlighted 3s prevents either 3 from using both sides facing the chain, forcing both outer corners — draw 4 segments."
 
@@ -992,9 +1006,9 @@ A 2 beside a 3 with its far side crossed out blocks both outward extensions from
 
 <a href="../index.html?book=armory&puzzle=50"><img src="images/slither23.svg" width="480" alt="slither23 hint example"></a>
 
-*ARMORY-50 (9×9, after 20 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-50 (8×8, after 52 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "The highlighted 2 beside the 3 has its far side crossed out: entering either shared corner from outside would force either a 3-way branch at the other shared corner or too few sides on the 2 — cross out A8–B8 and C8–D8."
+> Hint says: "The highlighted 2 beside the 3 has its far side crossed out: entering either shared corner from outside would force either a 3-way branch at the other shared corner or too few sides on the 2 — cross out B7–C7 and D7–E7."
 
 ---
 
@@ -1004,9 +1018,9 @@ A 2 beside a 3 with its far side crossed out blocks both outward extensions from
 
 Inside/outside shading around 1–2 numbered Slitherlink squares (and circles on hybrids) — a 2 always has two Inside and two Outside neighbors, a 1 has three matching its own color and one opposite, and a 3 has three opposite and one matching — shades a square Inside or Outside, or forces an edge.
 
-<a href="../index.html?book=armory&puzzle=143"><img src="images/faceSlither.svg" width="480" alt="faceSlither hint example"></a>
+<a href="../index.html?book=armory&puzzle=142"><img src="images/faceSlither.svg" width="480" alt="faceSlither hint example"></a>
 
-*ARMORY-143 (8×8, after 36 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-142 (8×8, after 36 earlier hints). Click the picture to open this puzzle in the app.*
 
 > Hint says: "Inside/outside shading: the highlighted 3 needs all remaining sides to cross the loop, making ① Inside — shade ① Inside."
 
@@ -1018,9 +1032,9 @@ Inside/outside shading around 1–2 numbered Slitherlink squares (and circles on
 
 Two neighboring Slitherlink squares interact: spending one tight square’s remaining blank or drawn side on an edge would immediately break its neighbor’s count.
 
-<a href="../index.html?book=armory&puzzle=47"><img src="images/slitherPair.svg" width="480" alt="slitherPair hint example"></a>
+<a href="../index.html?book=armory&puzzle=45"><img src="images/slitherPair.svg" width="480" alt="slitherPair hint example"></a>
 
-*ARMORY-47 (8×8, after 15 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-45 (8×8, after 15 earlier hints). Click the picture to open this puzzle in the app.*
 
 > Hint says: "Leaving H5–H6 blank puts all of the highlighted 3’s other sides on the loop, giving the neighboring 1 too many segments — draw H5–H6."
 
@@ -1106,9 +1120,9 @@ An intersection Mid-loop dot with no valid symmetric length along one axis runs 
 
 Two Mid-loop dots interact: orienting, stopping, or extending one leaves the other with no valid symmetric straight segment.
 
-<a href="../index.html?book=armory&puzzle=115"><img src="images/midPair.svg" width="480" alt="midPair hint example"></a>
+<a href="../index.html?book=armory&puzzle=116"><img src="images/midPair.svg" width="480" alt="midPair hint example"></a>
 
-*ARMORY-115 (7×7, after 7 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-116 (7×7, after 7 earlier hints). Click the picture to open this puzzle in the app.*
 
 > Hint says: "Extending the Mid-loop dot at B3–B4 further leaves the dot at A4 with no valid symmetric straight segment — so B3–B4 must end here: cross out B2–B3 and B4–B5."
 
@@ -1184,7 +1198,7 @@ Forced turns and at-most-1 turn pairs along an arrow ray pin its minimum or maxi
 
 *ARMORY-54 (7×7, after 5 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Along 4↓ from C1, the turn limit at C5 (at most 1 of its pair) leaves zero spare capacity for 4 remaining segments — draw C2–C3, C3–C4, and C6–C7."
+> Hint says: "Along 1← from F1, the forced turn at D1 already accounts for the 1 remaining segment — cross out B1–C1."
 
 ---
 
@@ -1222,9 +1236,9 @@ A perpendicular exit along an arrow ray is forced on when blocking it would coup
 
 A coupled chain of turn limits and straight corridors along an arrow ray pins its remaining segments (or forces a perpendicular exit).
 
-<a href="../index.html?book=armory&puzzle=116"><img src="images/castleRayDP.svg" width="480" alt="castleRayDP hint example"></a>
+<a href="../index.html?book=armory&puzzle=117"><img src="images/castleRayDP.svg" width="480" alt="castleRayDP hint example"></a>
 
-*ARMORY-116 (7×7, after 16 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-117 (7×7, after 16 earlier hints). Click the picture to open this puzzle in the app.*
 
 > Hint says: "Along the 2→ ray from B7, turning out at D7 couples turn limits and straight corridors that cannot make 2 remaining segments — cross out D6–D7."
 
@@ -1236,9 +1250,9 @@ A coupled chain of turn limits and straight corridors along an arrow ray pins it
 
 A turn requirement along one arrow ray pins the segment count of a crossing perpendicular arrow ray.
 
-<a href="../index.html?book=armory&puzzle=117"><img src="images/castleCrossRay.svg" width="480" alt="castleCrossRay hint example"></a>
+<a href="../index.html?book=armory&puzzle=118"><img src="images/castleCrossRay.svg" width="480" alt="castleCrossRay hint example"></a>
 
-*ARMORY-117 (7×7, after 6 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-118 (7×7, after 6 earlier hints). Click the picture to open this puzzle in the app.*
 
 > Hint says: "The 3↓ clue at F2 allows at most 1 of the two perpendicular segments meeting at F4; combining that with the 3→ ray from A4 forces the rest of its count — draw B4–C4 and D4–E4."
 
@@ -1326,9 +1340,9 @@ Outside squares block a Corral number’s sightline, forcing it to extend furthe
 
 <a href="../index.html?book=armory&puzzle=60"><img src="images/corralParityBound.svg" width="480" alt="corralParityBound hint example"></a>
 
-*ARMORY-60 (8×8, after 30 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-60 (8×8, after 20 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Inside/Outside shading proves ① is Outside, capping the highlighted 4 and forcing it to extend down to reach 4 — cross out A5–B5."
+> Hint says: "Inside/Outside shading proves ① is Outside, capping the highlighted 6 and forcing it to extend right to reach 6 — cross out D1–D2."
 
 ---
 
@@ -1338,11 +1352,11 @@ Outside squares block a Corral number’s sightline, forcing it to extend furthe
 
 A segment giving a corner both of its loop segments would cross out its perpendicular edge(s) and make a Corral number see too many squares.
 
-<a href="../index.html?book=armory&puzzle=118"><img src="images/corralWallCap.svg" width="480" alt="corralWallCap hint example"></a>
+<a href="../index.html?book=armory&puzzle=119"><img src="images/corralWallCap.svg" width="480" alt="corralWallCap hint example"></a>
 
-*ARMORY-118 (8×8, after 25 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-119 (8×8, after 20 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Drawing C3–D3 gives C3 and D3 both of their segments (crossing out C3–C4 and D3–D4), making the highlighted 3 see at least 6 squares (> 3) — cross out C3–D3."
+> Hint says: "Drawing C2–D2 gives C2 and D2 both of their segments (crossing out C1–C2 and D1–D2), making the highlighted 2 see at least 5 squares (> 2) — cross out C2–D2."
 
 ---
 
@@ -1352,9 +1366,9 @@ A segment giving a corner both of its loop segments would cross out its perpendi
 
 A forced corridor of two-exit corners must be all fence or all open, and one choice breaks a Corral number’s sightline.
 
-<a href="../index.html?book=armory&puzzle=119"><img src="images/corralCorridor.svg" width="480" alt="corralCorridor hint example"></a>
+<a href="../index.html?book=armory&puzzle=120"><img src="images/corralCorridor.svg" width="480" alt="corralCorridor hint example"></a>
 
-*ARMORY-119 (8×8, after 22 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-120 (8×8, after 22 earlier hints). Click the picture to open this puzzle in the app.*
 
 > Hint says: "The highlighted two-exit corridor must be either all fence or all open; leaving it open would let the highlighted 9 see at least 10 squares (> 9), so the whole corridor must be drawn — draw E3–E4, E4–F4, and F3–F4."
 
@@ -1366,9 +1380,9 @@ A forced corridor of two-exit corners must be all fence or all open, and one cho
 
 A Corral number’s forced fence cap collides at a corner (or dead-end cascade) and breaks a neighboring Corral number.
 
-<a href="../index.html?book=armory&puzzle=120"><img src="images/corralCapPinch.svg" width="480" alt="corralCapPinch hint example"></a>
+<a href="../index.html?book=armory&puzzle=121"><img src="images/corralCapPinch.svg" width="480" alt="corralCapPinch hint example"></a>
 
-*ARMORY-120 (8×8, after 5 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-121 (8×8, after 5 earlier hints). Click the picture to open this puzzle in the app.*
 
 > Hint says: "Crossing out C3–D3 forces the highlighted 2 to cap its sightline, filling a corner whose cross opens the highlighted 3 past 3 — draw C3–D3."
 
@@ -1430,11 +1444,11 @@ Candidate distance for a Myopia arrow clue immediately causes a dead end, 3-way 
 
 Following immediate forced exits one step ahead eliminates impossible candidate distance(s) for a Myopia arrow clue, pinning its distance or raising its minimum.
 
-<a href="../index.html?book=armory&puzzle=121"><img src="images/myopiaDistElim.svg" width="480" alt="myopiaDistElim hint example"></a>
+<a href="../index.html?book=armory&puzzle=122"><img src="images/myopiaDistElim.svg" width="480" alt="myopiaDistElim hint example"></a>
 
-*ARMORY-121 (8×8, after 15 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-122 (8×8, after 19 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "For the highlighted down arrow, distances 2 and 3 fail via forced exits (distance 2 traps a dead end at A5), pinning distance 1: draw A4–B4."
+> Hint says: "For the highlighted up/right/down/left arrows, distance 3 traps a dead end at E7 via forced exits, pinning distance 2: draw 4 segments."
 
 ---
 
@@ -1444,9 +1458,9 @@ Following immediate forced exits one step ahead eliminates impossible candidate 
 
 When two or more feasible distances survive for a Myopia clue, every surviving distance forces the same local loop edge or cross.
 
-<a href="../index.html?book=armory&puzzle=122"><img src="images/myopiaCommon.svg" width="480" alt="myopiaCommon hint example"></a>
+<a href="../index.html?book=armory&puzzle=123"><img src="images/myopiaCommon.svg" width="480" alt="myopiaCommon hint example"></a>
 
-*ARMORY-122 (8×8, after 31 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-123 (8×8, after 31 earlier hints). Click the picture to open this puzzle in the app.*
 
 > Hint says: "Whether the highlighted right/down/left arrows hit at distance 1 or 2, immediate local exits force the same move: cross out G5–H5, G5–G6, and F5–F6."
 
@@ -1602,9 +1616,9 @@ Every remaining valid straight or corner length-n layout for a Geradeweg clue ag
 
 Drawing an edge near a Geradeweg clue closes a degree-1 endpoint and leaves that clue with no valid length-n layout.
 
-<a href="../index.html?book=armory&puzzle=123"><img src="images/geradeEndConflict.svg" width="480" alt="geradeEndConflict hint example"></a>
+<a href="../index.html?book=armory&puzzle=124"><img src="images/geradeEndConflict.svg" width="480" alt="geradeEndConflict hint example"></a>
 
-*ARMORY-123 (8×8, after 16 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-124 (8×8, after 16 earlier hints). Click the picture to open this puzzle in the app.*
 
 > Hint says: "Drawing B3–B4 gives B4 both of its segments (crossing out B4–C4 and A4–B4), leaving the Geradeweg 2 at A3 with no valid length-2 layout: cross out B3–B4."
 
@@ -1616,9 +1630,9 @@ Drawing an edge near a Geradeweg clue closes a degree-1 endpoint and leaves that
 
 Two neighboring Geradeweg clues interact: choosing or ruling out an exit on one forces straight segments that leave its neighbor with no valid length-n fit.
 
-<a href="../index.html?book=armory&puzzle=124"><img src="images/geradePair.svg" width="480" alt="geradePair hint example"></a>
+<a href="../index.html?book=armory&puzzle=125"><img src="images/geradePair.svg" width="480" alt="geradePair hint example"></a>
 
-*ARMORY-124 (8×8, after 10 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-125 (8×8, after 10 earlier hints). Click the picture to open this puzzle in the app.*
 
 > Hint says: "Drawing G7–G8 forces the Geradeweg 2 at G7 to go straight vertically, leaving the Geradeweg 6 at H3 unable to fit length-6 straight segments: cross out G7–G8."
 
@@ -1708,7 +1722,7 @@ A white Shingoki diamond cannot fit a valid length-n run on one axis, forcing th
 
 *ARMORY-67 (8×8, after 6 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "The white Shingoki 5 at B6 cannot fit a length-5 straight run that turns at both ends vertically, so it must run horizontally: cross out F6–G6, B5–B6, and B6–B7."
+> Hint says: "If the white Shingoki 2 at D4 ran horizontally, it would join the drawn line at E4 (length at least 3, already over 2), so it must run vertically: cross out 4 edges."
 
 ---
 
@@ -1830,9 +1844,9 @@ Every remaining valid length-n layout for a Shingoki diamond shares a forced edg
 
 A Shingoki diamond cannot take an exit (or straight gray-white split) whose forced arm extension to sum n would close an early mini-loop.
 
-<a href="../index.html?book=armory&puzzle=125"><img src="images/shingokiNoEarlyClose.svg" width="480" alt="shingokiNoEarlyClose hint example"></a>
+<a href="../index.html?book=armory&puzzle=126"><img src="images/shingokiNoEarlyClose.svg" width="480" alt="shingokiNoEarlyClose hint example"></a>
 
-*ARMORY-125 (8×8, after 24 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-126 (8×8, after 24 earlier hints). Click the picture to open this puzzle in the app.*
 
 > Hint says: "Going down at the dark Shingoki 4 (D7) forces its left arm to extend to length 3 into A7 to reach sum 4, closing an early mini-loop: cross out D7–D8."
 
@@ -1844,11 +1858,11 @@ A Shingoki diamond cannot take an exit (or straight gray-white split) whose forc
 
 Two neighboring Shingoki diamonds interact: choosing or ruling out an exit on one forces arms that leave its neighbor unable to reach sum n.
 
-<a href="../index.html?book=armory&puzzle=126"><img src="images/shingokiPair.svg" width="480" alt="shingokiPair hint example"></a>
+<a href="../index.html?book=armory&puzzle=67"><img src="images/shingokiPair.svg" width="480" alt="shingokiPair hint example"></a>
 
-*ARMORY-126 (8×8, after 14 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-67 (8×8, after 8 earlier hints). Click the picture to open this puzzle in the app.*
 
-> Hint says: "Leaving C4–C5 blank forces the gray Shingoki 3 at C5 to turn right and down, leaving the gray Shingoki 5 at D6 unable to form arms summing to 5: draw C4–C5."
+> Hint says: "Drawing F3–G3 forces the dark Shingoki 4 at F4 to turn down and left, leaving the dark Shingoki 5 at G6 unable to turn with arms summing to 5: cross out F3–G3."
 
 ---
 
@@ -2542,9 +2556,9 @@ Two adjacent clues requiring conflicting straight-segment lengths or parities (e
 
 A forced-straight clue (white circle, Mid-loop dot, white Shingoki diamond, or straight Detour dot) on a corner of a Slitherlink square contributes exactly one of its two corner sides, forcing the opposite sides.
 
-<a href="../index.html?book=armory&puzzle=46"><img src="images/slitherStraightCorner.svg" width="480" alt="slitherStraightCorner hint example"></a>
+<a href="../index.html?book=armory&puzzle=47"><img src="images/slitherStraightCorner.svg" width="480" alt="slitherStraightCorner hint example"></a>
 
-*ARMORY-46 (8×8, after 10 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-47 (8×8, after 10 earlier hints). Click the picture to open this puzzle in the app.*
 
 > Hint says: "Because the loop passes straight through the white circle at B2, it uses exactly one of the highlighted 1’s two sides at B2 — using up the 1’s single segment so both opposite sides are off: cross out B1–C1 and C1–C2."
 
@@ -2558,9 +2572,9 @@ A gray Masyu circle on a corner of a Slitherlink 3 can never be black, so it mus
 
 <a href="../index.html?book=armory&puzzle=90"><img src="images/slither3GrayWhite.svg" width="480" alt="slither3GrayWhite hint example"></a>
 
-*ARMORY-90 (8×8, after 17 earlier hints). Click the picture to open this puzzle in the app.*
+*ARMORY-90 (8×8, after 1 earlier hint). Click the picture to open this puzzle in the app.*
 
-> Hint says: "A black circle can never sit on a corner of Slitherlink 3 (D5–E6): avoiding the 3 or using both touching sides leaves at most 2 edges on the 3, and using one side forces an immediate turn at the next corner — so the gray circle at E6 must be white."
+> Hint says: "A black circle can never sit on a corner of Slitherlink 3 (C4–D5): avoiding the 3 or using both touching sides leaves at most 2 edges on the 3, and using one side forces an immediate turn at the next corner — so the gray circle at D4 must be white."
 
 ---
 
