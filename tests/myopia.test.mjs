@@ -6,7 +6,8 @@ import {
 } from '../js/logic.js';
 import { rate, nextStep } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
-import { myopiaStates, findMyopiaRay, findMyopiaLocalDist, findMyopiaDistElim, findMyopiaCommon } from '../js/variants/myopia.js';
+import { myopiaStates } from '../js/variants/myopia.js';
+import { findMyopiaRay, findMyopiaLocalDist, findMyopiaDistElim, findMyopiaCommon } from '../js/variants/myopia_rules.js';
 import { autoXForced } from '../js/marks.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
 import { boardSvg } from '../js/print.js';

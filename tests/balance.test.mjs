@@ -6,13 +6,13 @@ import {
 } from '../js/logic.js';
 import { rate, nextStep, applySets, RULES } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
+import { balanceStates } from '../js/variants/balance.js';
 import {
-  balanceStates,
   findBalanceWhiteHalf, findBalanceNoRoom, findBalanceWhiteMatch,
   findBalanceBlackSpan, findBalanceNoPartner, findBalanceMustTurn,
   findBalanceArmCap, findBalanceSharedExit, findBalanceMinSpan, findBalancePlacements,
   findBalanceWhiteNoBox, findBalanceNoEarlyClose, findBalanceEndConflict, findBalancePair,
-} from '../js/variants/balance.js';
+} from '../js/variants/balance_rules.js';
 import { autoXForced } from '../js/marks.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
 import { boardSvg } from '../js/print.js';

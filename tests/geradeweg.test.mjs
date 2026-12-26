@@ -7,12 +7,13 @@ import {
 import { rate, nextStep } from '../js/rating.js';
 import { findFaceClue } from '../js/faceparity.js';
 import { explainStep } from '../js/explain.js';
+import { geradeStates } from '../js/variants/geradeweg.js';
 import {
-  geradeStates, findGeradeOneWall, findGeradeDiffAdj, findGeradeTurnExtend,
+  findGeradeOneWall, findGeradeDiffAdj, findGeradeTurnExtend,
   findGeradeStraightSpan, findGeradeNoRoom, findGeradeMustStraight,
   findGeradeMustTurn, findGeradeSharedExit, findGeradeAdj2Wall, findGeradePlacements,
   findGeradeEndConflict, findGeradePair,
-} from '../js/variants/geradeweg.js';
+} from '../js/variants/geradeweg_rules.js';
 import { autoXForced } from '../js/marks.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
 import { boardSvg } from '../js/print.js';

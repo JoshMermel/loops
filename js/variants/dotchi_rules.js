@@ -1,0 +1,645 @@
+// Dotchi-Loop human-style solving rules, explainers, and lookahead helpers (worker/solver only).
+import { E_UNKNOWN, E_ON, E_OFF } from '../constants.js';
+import { formatChainEdgeSets } from './_segment_rays.js';
+import {
+  STRAIGHT_BITS, TURN_BITS, cellPairMask, forcedEdgesForMask, analyzeDotchiRegionDirect, simulateRegionMode,
+} from './dotchi.js';
+
+// ------------------------------------------------------------ Human-style Dotchi-Loop rules
+
+/** Beginner (weight 6): A white circle in the region is forced straight -> other white circles in that region must go straight. */
+export function findDotchiRegionStraight(P, st) {
+  if (!P.hasDotchi) return [];
+  const e = st.e;
+  const out = [];
+  for (let k = 0; k < P.dotchiRegions.length; k++) {
+    const dr = P.dotchiRegions[k];
+    if (dr.whites.length < 2) continue;
+    const a = analyzeDotchiRegionDirect(P, e, dr);
+    if (a.dead || a.canTurn || !a.canStraight) continue;
+    for (let i = 0; i < dr.whites.length; i++) {
+      const cell = dr.whites[i];
+      const pm = cellPairMask(P, e, cell);
+      const sm = pm & STRAIGHT_BITS;
+      if (sm === 0 || (pm & TURN_BITS) === 0) continue;
+      const sets = [];
+      if (forcedEdgesForMask(P, e, cell, sm, sets)) {
+        out.push({
+          sets,
+          info: {
+            drIdx: k,
+            regId: dr.regId,
+            cell,
+            pivot: a.straightPivot,
+            pivotReason: a.straightPivotReason,
+            area: Array.from(dr.cells),
+          },
+        });
+      }
+    }
+  }
+  return out;
+}
+
+/** Beginner (weight 6): A white circle in the region is forced to turn -> other white circles in that region must turn 90°. */
+export function findDotchiRegionTurn(P, st) {
+  if (!P.hasDotchi) return [];
+  const e = st.e;
+  const out = [];
+  for (let k = 0; k < P.dotchiRegions.length; k++) {
+    const dr = P.dotchiRegions[k];
+    if (dr.whites.length < 2) continue;
+    const a = analyzeDotchiRegionDirect(P, e, dr);
+    if (a.dead || a.canStraight || !a.canTurn) continue;
+    for (let i = 0; i < dr.whites.length; i++) {
+      const cell = dr.whites[i];
+      const pm = cellPairMask(P, e, cell);
+      const tm = pm & TURN_BITS;
+      if ((pm & STRAIGHT_BITS) === 0 || tm === 0) continue;
+      const sets = [];
+      if (forcedEdgesForMask(P, e, cell, tm, sets)) {
+        out.push({
+          sets,
+          info: {
+            drIdx: k,
+            regId: dr.regId,
+            cell,
+            pivot: a.turnPivot,
+            pivotReason: a.turnPivotReason,
+            area: Array.from(dr.cells),
+          },
+        });
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Medium (weight 16): Every isolated white circle in the region can still go straight OR turn,
+ * yet assuming ALL white circles in the region go straight (or all turn) breaks locally (branch, dead end,
+ * circle conflict, or early mini-loop) -> forces the opposite mode and its immediate circle edges.
+ */
+export function findDotchiModeConflict(P, st) {
+  if (!P.hasDotchi) return [];
+  const e = st.e;
+  const out = [];
+  for (let k = 0; k < P.dotchiRegions.length; k++) {
+    const dr = P.dotchiRegions[k];
+    if (dr.whites.length < 2) continue;
+    const a = analyzeDotchiRegionDirect(P, e, dr);
+    if (a.dead || !a.canStraight || !a.canTurn) continue;
+    const simS = simulateRegionMode(P, e, st.cell, dr, false);
+    const simT = simulateRegionMode(P, e, st.cell, dr, true);
+    if (simS.ok === simT.ok) continue;
+    const forcedTurn = !simS.ok;
+    const failedSim = forcedTurn ? simS : simT;
+    const reqMask = forcedTurn ? TURN_BITS : STRAIGHT_BITS;
+    let emittedAny = false;
+    for (let i = 0; i < dr.whites.length; i++) {
+      const cell = dr.whites[i];
+      const pm = cellPairMask(P, e, cell) & reqMask;
+      if (pm === 0) continue;
+      const sets = [];
+      if (forcedEdgesForMask(P, e, cell, pm, sets)) {
+        emittedAny = true;
+        out.push({
+          sets,
+          info: {
+            drIdx: k,
+            regId: dr.regId,
+            cell,
+            forcedMode: forcedTurn ? 'turn' : 'straight',
+            failedMode: forcedTurn ? 'straight' : 'turn',
+            conflictKind: failedSim.conflictKind,
+            conflictCell: failedSim.conflictCell,
+            area: Array.from(dr.cells),
+          },
+        });
+      }
+    }
+    if (!emittedAny) {
+      const goodSim = forcedTurn ? simT : simS;
+      if (goodSim.forced.length) {
+        const [fx, fv] = goodSim.forced[0];
+        out.push({
+          sets: [['e', fx, fv]],
+          info: {
+            drIdx: k,
+            regId: dr.regId,
+            cell: P.edgeA[fx],
+            edge: fx,
+            forcedMode: forcedTurn ? 'turn' : 'straight',
+            failedMode: forcedTurn ? 'straight' : 'turn',
+            conflictKind: failedSim.conflictKind,
+            conflictCell: failedSim.conflictCell,
+            area: Array.from(dr.cells),
+          },
+        });
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Medium (weight 22): Both straight and turn modes remain feasible for a Dotchi region,
+ * yet BOTH modes independently force the exact same edge ON or OFF.
+ */
+export function findDotchiBothModes(P, st) {
+  if (!P.hasDotchi) return [];
+  const e = st.e;
+  const out = [];
+  for (let k = 0; k < P.dotchiRegions.length; k++) {
+    const dr = P.dotchiRegions[k];
+    if (dr.whites.length < 2) continue;
+    const a = analyzeDotchiRegionDirect(P, e, dr);
+    if (a.dead || !a.canStraight || !a.canTurn) continue;
+    const simS = simulateRegionMode(P, e, st.cell, dr, false);
+    if (!simS.ok || !simS.forced.length) continue;
+    const simT = simulateRegionMode(P, e, st.cell, dr, true);
+    if (!simT.ok || !simT.forced.length) continue;
+    for (let i = 0; i < simS.forced.length; i++) {
+      const [ex, ev] = simS.forced[i];
+      for (let j = 0; j < simT.forced.length; j++) {
+        if (simT.forced[j][0] === ex && simT.forced[j][1] === ev) {
+          out.push({
+            sets: [['e', ex, ev]],
+            info: {
+              drIdx: k,
+              regId: dr.regId,
+              edge: ex,
+              val: ev,
+              a: P.edgeA[ex],
+              b: P.edgeB[ex],
+              whites: Array.from(dr.whites),
+              area: Array.from(dr.cells),
+            },
+          });
+          break;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Hard (weight 26): Testing an unknown edge touching a multi-circle Dotchi region ON (or OFF)
+ * leaves that region unable to keep all its white circles uniform (neither all-straight nor all-turn works).
+ */
+export function findDotchiEdgeConflict(P, st) {
+  if (!P.hasDotchi) return [];
+  const { ed, edgeA, edgeB } = P;
+  const e = st.e;
+  const out = [];
+  const seen = new Set();
+
+  for (let k = 0; k < P.dotchiRegions.length; k++) {
+    const dr = P.dotchiRegions[k];
+    if (dr.whites.length < 2) continue;
+    const a0 = analyzeDotchiRegionDirect(P, e, dr);
+    if (a0.dead || !a0.canStraight || !a0.canTurn) continue;
+
+    // Collect distinct unknown edges touching any white circle in `dr`
+    const candEdges = [];
+    for (let i = 0; i < dr.whites.length; i++) {
+      const u4 = dr.whites[i] * 4;
+      for (let d = 0; d < 4; d++) {
+        const x = ed[u4 + d];
+        if (x >= 0 && e[x] === E_UNKNOWN && !candEdges.includes(x)) candEdges.push(x);
+      }
+    }
+
+    for (let ci = 0; ci < candEdges.length; ci++) {
+      const x = candEdges[ci];
+      if (seen.has(x)) continue;
+      for (let t = 0; t < 2; t++) {
+        const tryVal = t === 0 ? E_ON : E_OFF;
+        const oppVal = tryVal === E_ON ? E_OFF : E_ON;
+        e[x] = tryVal;
+        const simS = simulateRegionMode(P, e, st.cell, dr, false);
+        let brokeBoth = false;
+        let simT = null;
+        if (!simS.ok) {
+          simT = simulateRegionMode(P, e, st.cell, dr, true);
+          if (!simT.ok) brokeBoth = true;
+        }
+        e[x] = E_UNKNOWN;
+        if (brokeBoth) {
+          seen.add(x);
+          out.push({
+            sets: [['e', x, oppVal]],
+            info: {
+              drIdx: k,
+              regId: dr.regId,
+              edge: x,
+              a: edgeA[x],
+              b: edgeB[x],
+              forcedVal: oppVal,
+              straightConflictCell: simS.conflictCell,
+              straightConflictKind: simS.conflictKind,
+              turnConflictCell: simT.conflictCell,
+              turnConflictKind: simT.conflictKind,
+              area: Array.from(dr.cells),
+            },
+          });
+          break;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Hard (weight 36): Two-region interaction — assuming all white circles in region R1 go straight (or all turn)
+ * immediately forces edges that make BOTH modes impossible in another Dotchi region R2 -> forces R1's opposite mode.
+ */
+export function findDotchiRegionPair(P, st) {
+  if (!P.hasDotchi || P.dotchiRegions.length < 2) return [];
+  const e = st.e;
+  const erOff = P._erOff, erData = P._erData, drByReg = P.dotchiRegIdxByReg;
+  const out = [];
+
+  for (let k = 0; k < P.dotchiRegions.length; k++) {
+    const dr1 = P.dotchiRegions[k];
+    if (dr1.whites.length < 2) continue;
+    const a1 = analyzeDotchiRegionDirect(P, e, dr1);
+    if (a1.dead || !a1.canStraight || !a1.canTurn) continue;
+
+    for (let m = 0; m < 2; m++) {
+      const tryTurn = m === 1;
+      const saved = [];
+      const sim1 = simulateRegionMode(P, e, st.cell, dr1, tryTurn, { keepMutated: true, savedOut: saved });
+      let brokeOther = -1;
+      let otherConflictCell = -1;
+
+      if (sim1.ok && sim1.forced.length > 0) {
+        // Check every OTHER Dotchi region touched by any edge forced by `sim1`
+        const touchedRegs = [];
+        for (let fi = 0; fi < sim1.forced.length; fi++) {
+          const ex = sim1.forced[fi][0];
+          const end = erOff[ex + 1];
+          for (let p = erOff[ex]; p < end; p++) {
+            const oIdx = drByReg[erData[p]];
+            if (oIdx >= 0 && oIdx !== k && !touchedRegs.includes(oIdx)) touchedRegs.push(oIdx);
+          }
+        }
+        for (let ti = 0; ti < touchedRegs.length; ti++) {
+          const oIdx = touchedRegs[ti];
+          const dr2 = P.dotchiRegions[oIdx];
+          if (dr2.whites.length < 2) continue;
+          const s2S = simulateRegionMode(P, e, st.cell, dr2, false);
+          if (!s2S.ok) {
+            const s2T = simulateRegionMode(P, e, st.cell, dr2, true);
+            if (!s2T.ok) {
+              brokeOther = oIdx;
+              otherConflictCell = s2S.conflictCell >= 0 ? s2S.conflictCell : s2T.conflictCell;
+              break;
+            }
+          }
+        }
+      }
+
+      // Restore mutated edges from sim1
+      for (let i = saved.length - 1; i >= 0; i--) e[saved[i]] = E_UNKNOWN;
+
+      if (brokeOther >= 0) {
+        const dr2 = P.dotchiRegions[brokeOther];
+        const forcedTurn = !tryTurn;
+        const reqMask = forcedTurn ? TURN_BITS : STRAIGHT_BITS;
+        let emitted = false;
+        for (let i = 0; i < dr1.whites.length; i++) {
+          const cell = dr1.whites[i];
+          const pm = cellPairMask(P, e, cell) & reqMask;
+          if (pm === 0) continue;
+          const sets = [];
+          if (forcedEdgesForMask(P, e, cell, pm, sets)) {
+            emitted = true;
+            out.push({
+              sets,
+              info: {
+                drIdx: k,
+                otherDrIdx: brokeOther,
+                regId: dr1.regId,
+                cell,
+                forcedMode: forcedTurn ? 'turn' : 'straight',
+                failedMode: tryTurn ? 'turn' : 'straight',
+                conflictCell: otherConflictCell >= 0 ? otherConflictCell : dr2.whites[0],
+                area: Array.from(dr1.cells),
+                otherWhites: Array.from(dr2.whites),
+              },
+            });
+          }
+        }
+        if (!emitted) {
+          const oppSim = simulateRegionMode(P, e, st.cell, dr1, forcedTurn);
+          if (oppSim.ok && oppSim.forced.length) {
+            const [fx, fv] = oppSim.forced[0];
+            out.push({
+              sets: [['e', fx, fv]],
+              info: {
+                drIdx: k,
+                otherDrIdx: brokeOther,
+                regId: dr1.regId,
+                cell: P.edgeA[fx],
+                edge: fx,
+                forcedMode: forcedTurn ? 'turn' : 'straight',
+                failedMode: tryTurn ? 'turn' : 'straight',
+                conflictCell: otherConflictCell >= 0 ? otherConflictCell : dr2.whites[0],
+                area: Array.from(dr1.cells),
+                otherWhites: Array.from(dr2.whites),
+              },
+            });
+          }
+        }
+        break; // don't also test opposite mode on same region
+      }
+    }
+  }
+  return out;
+}
+
+// ------------------------------------------------------------ Fast lookahead hooks (`js/imagine.js`)
+
+/** Easy single-step Dotchi reaction inside `js/imagine.js` (mirrors Beginner rules). */
+export function findEasyDotchiStep(P, st, tryEmit) {
+  if (!P.hasDotchi) return null;
+  const e = st.e;
+  for (let k = 0; k < P.dotchiRegions.length; k++) {
+    const dr = P.dotchiRegions[k];
+    if (dr.whites.length < 2) continue;
+    const a = analyzeDotchiRegionDirect(P, e, dr);
+    if (a.dead || a.canStraight === a.canTurn) continue;
+    const reqMask = a.canTurn ? TURN_BITS : STRAIGHT_BITS;
+    const ruleId = a.canTurn ? 'dotchiRegionTurn' : 'dotchiRegionStraight';
+    const pivot = a.canTurn ? a.turnPivot : a.straightPivot;
+    const pivotReason = a.canTurn ? a.turnPivotReason : a.straightPivotReason;
+    for (let i = 0; i < dr.whites.length; i++) {
+      const cell = dr.whites[i];
+      const pm = cellPairMask(P, e, cell);
+      const sub = pm & reqMask;
+      if (sub === 0 || sub === pm) continue;
+      const sets = [];
+      if (forcedEdgesForMask(P, e, cell, sub, sets)) {
+        const step = tryEmit(ruleId, sets, { drIdx: k, regId: dr.regId, cell, pivot, pivotReason });
+        if (step) return step;
+      }
+    }
+  }
+  return null;
+}
+
+/** Medium single-step Dotchi reaction inside Expert `imagineChain`. */
+export function findMediumDotchiStep(P, st, tryEmit) {
+  if (!P.hasDotchi) return null;
+  const conflicts = findDotchiModeConflict(P, st);
+  for (let i = 0; i < conflicts.length; i++) {
+    const step = tryEmit('dotchiModeConflict', conflicts[i].sets, conflicts[i].info);
+    if (step) return step;
+  }
+  const both = findDotchiBothModes(P, st);
+  for (let i = 0; i < both.length; i++) {
+    const step = tryEmit('dotchiBothModes', both[i].sets, both[i].info);
+    if (step) return step;
+  }
+  return null;
+}
+
+// ------------------------------------------------------------ Rule table
+
+const DOTCHI_RULES = [
+  {
+    id: 'dotchiRegionStraight',
+    tier: 'Beginner',
+    weight: 6,
+    find: findDotchiRegionStraight,
+    label: 'once one white circle in a region must go straight, every white circle in that region must go straight',
+  },
+  {
+    id: 'dotchiRegionTurn',
+    tier: 'Beginner',
+    weight: 6,
+    find: findDotchiRegionTurn,
+    label: 'once one white circle in a region must turn 90°, every white circle in that region must turn 90°',
+  },
+  {
+    id: 'dotchiModeConflict',
+    tier: 'Medium',
+    weight: 16,
+    find: findDotchiModeConflict,
+    label: 'assuming all white circles in a region go straight (or all turn) immediately causes a branch, dead end, circle conflict, or early loop, forcing the opposite mode',
+  },
+  {
+    id: 'dotchiBothModes',
+    tier: 'Medium',
+    weight: 22,
+    find: findDotchiBothModes,
+    label: 'both all-straight and all-turn modes for a region force the exact same segment ON or OFF',
+  },
+  {
+    id: 'dotchiEdgeConflict',
+    tier: 'Hard',
+    weight: 26,
+    find: findDotchiEdgeConflict,
+    label: 'drawing (or crossing out) an edge leaves a region unable to keep all its white circles either all-straight or all-turning',
+  },
+  {
+    id: 'dotchiRegionPair',
+    tier: 'Hard',
+    weight: 36,
+    find: findDotchiRegionPair,
+    label: 'choosing straight (or turn) in one region forces exits that break uniformity in a neighboring region, forcing the opposite mode',
+  },
+];
+
+// ------------------------------------------------------------ Explanations
+
+function explainConflictPhrase(P, kind, cell, cellName) {
+  const loc = cell >= 0 ? cellName(P, cell) : 'the region';
+  if (kind === 'branch') return `force a 3-way branch at ${loc}`;
+  if (kind === 'deadEnd') return `strand ${loc} with fewer than two exits`;
+  if (kind === 'earlyClose') return `close a small loop early around ${loc}`;
+  if (kind === 'circle') return `leave white circle ${loc} with no valid way to match`;
+  return `hit a conflict at ${loc}`;
+}
+
+function explainDotchiStep(P, { rule, info, targets }, { cellName, edgeName, describeMarks, roles, nudgeRoles }) {
+  if (!rule.startsWith('dotchi')) return null;
+  const act = describeMarks(P, targets);
+
+  if (rule === 'dotchiRegionStraight' || rule === 'dotchiRegionTurn') {
+    const isTurn = rule === 'dotchiRegionTurn';
+    const modePhrase = isTurn ? 'turn 90°' : 'go straight';
+    const piv = info.pivot >= 0 ? cellName(P, info.pivot) : 'a white circle';
+    const loc = cellName(P, info.cell);
+    if (roles && info.pivot >= 0) {
+      roles.focus.push(info.pivot);
+      nudgeRoles?.focus.push(info.pivot);
+    }
+    const whyPiv = info.pivotReason === 'drawn'
+      ? `the loop already ${isTurn ? 'turns 90° at' : 'goes straight through'} ${piv}`
+      : `${piv} is forced to ${modePhrase}`;
+    return {
+      text: `Because ${whyPiv}, every white circle in this region must ${modePhrase}, forcing ${loc}: ${act}.`,
+      nudge: `Check ${piv} — it fixes whether the highlighted region's white circles go straight or turn 90°.`,
+    };
+  }
+
+  if (rule === 'dotchiModeConflict') {
+    const failPhrase = info.failedMode === 'straight' ? 'went straight' : 'turned 90°';
+    const forcePhrase = info.forcedMode === 'straight' ? 'go straight' : 'turn 90°';
+    const outcome = explainConflictPhrase(P, info.conflictKind, info.conflictCell, cellName);
+    if (roles && info.conflictCell >= 0) {
+      roles.problem.push(info.conflictCell);
+      nudgeRoles?.focus.push(info.conflictCell);
+    }
+    return {
+      text: `If all white circles in this region ${failPhrase}, it would ${outcome} — so every white circle in the region must ${forcePhrase}: ${act}.`,
+      nudge: `Test whether the highlighted region's white circles can all ${info.failedMode === 'straight' ? 'go straight' : 'turn 90°'}.`,
+    };
+  }
+
+  if (rule === 'dotchiBothModes') {
+    const en = edgeName(P, info.edge);
+    const what = info.val === E_ON ? 'must be drawn' : 'must be crossed out';
+    if (roles) {
+      roles.focus.push(info.a, info.b);
+      nudgeRoles?.focus.push(info.a, info.b);
+    }
+    return {
+      text: `Whether this region's white circles all go straight or all turn 90°, ${en} ${what}: ${act}.`,
+      nudge: `Compare both options (all straight vs. all turning) for the highlighted region around ${en}.`,
+    };
+  }
+
+  if (rule === 'dotchiEdgeConflict') {
+    const en = edgeName(P, info.edge);
+    const hypo = info.forcedVal === E_OFF ? `If ${en} were drawn` : `If ${en} were crossed out`;
+    const sc = info.straightConflictCell;
+    const tc = info.turnConflictCell;
+    if (roles) {
+      if (sc >= 0) roles.focus.push(sc);
+      if (tc >= 0 && tc !== sc) roles.focus.push(tc);
+      if (sc >= 0) nudgeRoles?.focus.push(sc);
+      if (tc >= 0 && tc !== sc) nudgeRoles?.focus.push(tc);
+    }
+    const detail = (sc >= 0 && tc >= 0 && sc !== tc)
+      ? `going straight would break at ${cellName(P, sc)} and turning would break at ${cellName(P, tc)}`
+      : `neither all-straight nor all-turning works for this region`;
+    return {
+      text: `${hypo}, ${detail}: ${act}.`,
+      nudge: `Check what ${en} does to the highlighted region under both straight and turning modes.`,
+    };
+  }
+
+  if (rule === 'dotchiRegionPair') {
+    const failPhrase = info.failedMode === 'straight' ? 'went straight' : 'turned 90°';
+    const forcePhrase = info.forcedMode === 'straight' ? 'go straight' : 'turn 90°';
+    const otherLoc = info.conflictCell >= 0 ? cellName(P, info.conflictCell) : 'its neighbor';
+    if (roles) {
+      if (info.conflictCell >= 0) roles.problem.push(info.conflictCell);
+      for (const c of info.otherWhites || []) {
+        roles.focus.push(c);
+        nudgeRoles?.focus.push(c);
+      }
+    }
+    return {
+      text: `If the highlighted region ${failPhrase}, its forced exits would break uniformity in the neighboring region at ${otherLoc} — so this region must ${forcePhrase}: ${act}.`,
+      nudge: `Check how the highlighted region's exits affect the neighboring region around ${otherLoc}.`,
+    };
+  }
+
+  return null;
+}
+
+function describeDotchiChainStep(P, s, { cellName, edgeName, joinList }) {
+  const { rule, info, sets } = s;
+  if (!rule.startsWith('dotchi')) return null;
+  const act = formatChainEdgeSets(P, sets, edgeName, joinList);
+  if (rule === 'dotchiRegionStraight') return `the straight region forces ${cellName(P, info.cell)} straight (${act})`;
+  if (rule === 'dotchiRegionTurn') return `the turning region forces ${cellName(P, info.cell)} to turn (${act})`;
+  if (rule === 'dotchiModeConflict') return `region uniformity forces ${info.forcedMode === 'turn' ? 'turns' : 'straights'} (${act})`;
+  if (rule === 'dotchiBothModes') return `both region modes force ${act}`;
+  if (rule === 'dotchiEdgeConflict') return `region uniformity ${act}`;
+  if (rule === 'dotchiRegionPair') return `neighboring region uniformity ${act}`;
+  return null;
+}
+
+export const dotchiRules = {
+  rules: DOTCHI_RULES,
+  explain: explainDotchiStep,
+  describeChainStep: describeDotchiChainStep,
+  vertexParity(P, st = null) {
+    if (!P.hasDotchi || !st) return null;
+    const straight = [], turn = [];
+    const { cols } = P;
+    const e = st.e;
+    for (let k = 0; k < P.dotchiRegions.length; k++) {
+      const dr = P.dotchiRegions[k];
+      if (dr.whites.length < 2) continue;
+      const a = analyzeDotchiRegionDirect(P, e, dr);
+      if (a.dead || a.canStraight === a.canTurn) continue;
+      if (!a.canTurn) {
+        for (let i = 0; i < dr.whites.length; i++) {
+          const cell = dr.whites[i];
+          const pm = cellPairMask(P, e, cell);
+          if ((pm & STRAIGHT_BITS) !== 0 && (pm & TURN_BITS) !== 0) {
+            straight.push({ cell, r: (cell / cols) | 0, c: cell % cols, reason: { kind: 'dotchiStraightDiag', cell } });
+          }
+        }
+      } else if (!a.canStraight) {
+        for (let i = 0; i < dr.whites.length; i++) {
+          const cell = dr.whites[i];
+          const pm = cellPairMask(P, e, cell);
+          if ((pm & STRAIGHT_BITS) !== 0 && (pm & TURN_BITS) !== 0) {
+            turn.push({ cell, r: (cell / cols) | 0, c: cell % cols, kind: 'dotchiTurnDiag' });
+          }
+        }
+      }
+    }
+    if (!straight.length && !turn.length) return null;
+    return { straight, turn };
+  },
+  describeParityLink(P, reason, dst, col, { cellName, faceName, EXT }) {
+    if (reason.kind === 'dotchiStraightDiag') {
+      return `flipping diagonally across straight white circle ${cellName(P, reason.cell)} makes ${dst} ${col}`;
+    }
+    if (reason.kind === 'dotchiTurnDiag') {
+      const cn = cellName(P, reason.cell);
+      if (reason.from && reason.from.length === 2) {
+        const place = (f) => (f === EXT ? 'the outside border' : faceName(P, f));
+        const [u, v] = reason.from;
+        const rel = reason.sameKnown ? 'the same side' : 'opposite sides';
+        return `around turning white circle ${cn} (3-to-1 corner), ${place(u)} and ${place(v)} are on ${rel}, so the opposite diagonal makes ${dst} ${col}`;
+      }
+      return `by the 3-to-1 corner rule at turning white circle ${cn}, ${dst} is ${col}`;
+    }
+    return null;
+  },
+  faceParityCopy(P, clueCells) {
+    if (!P.hasDotchi) return null;
+    if (!clueCells.some((c) => P.dotchiType[c] === 1)) return null;
+    return {
+      heading: 'Dotchi-Loop shading',
+      nudge: 'Use Inside/Outside diagonal shading across white circles whose room is locked to straight or turning.',
+    };
+  },
+  describeCloseTarget(P, info, { cellName }) {
+    const dr = info.drIdx !== undefined && info.drIdx >= 0 && P.dotchiRegions ? P.dotchiRegions[info.drIdx] : null;
+    if (!dr) return null;
+    return { label: `the Dotchi-Loop room at ${cellName(P, dr.whites[0])}`, cells: Array.from(dr.cells) };
+  },
+  describeBroke(P, broke, { cellName }) {
+    if (broke.kind !== 'dotchi') return null;
+    const dr = P.dotchiRegions && P.dotchiRegions[broke.drIdx];
+    const cells = dr ? Array.from(dr.cells) : (broke.cells || []);
+    const loc = dr && dr.whites.length ? cellName(P, dr.whites[0]) : (cells.length ? cellName(P, cells[0]) : '?');
+    return {
+      text: `the Dotchi-Loop room at ${loc} cannot keep all its white circles uniform (straight or turning)`,
+      cells: [],
+      area: cells,
+    };
+  },
+};

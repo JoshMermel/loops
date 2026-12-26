@@ -6,12 +6,12 @@ import {
 } from '../js/logic.js';
 import { rate, nextStep } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
+import { dotchiStates } from '../js/variants/dotchi.js';
 import {
-  dotchiStates,
   findDotchiRegionStraight, findDotchiRegionTurn,
   findDotchiModeConflict, findDotchiBothModes,
   findDotchiEdgeConflict, findDotchiRegionPair,
-} from '../js/variants/dotchi.js';
+} from '../js/variants/dotchi_rules.js';
 import { canonicalizeRegions } from '../js/variants/_regions.js';
 import { buildHelpModel } from '../js/helptext.js';
 import { autoXForced } from '../js/marks.js';

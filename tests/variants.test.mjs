@@ -82,6 +82,19 @@ test('VARIANTS registry has complete, unique descriptors in priority and canonic
   assert.equal(variantById('nonexistent'), null);
   assert.equal(variantWithRulesById('nonexistent'), null);
   assert.deepEqual(VARIANTS_WITH_RULES.map((v) => v.id), VARIANTS_CANONICAL.map((v) => v.id));
+  const allowedWorkerKeys = new Set([
+    'rules', 'explain', 'describeChainStep', 'vertexParity',
+    'describeParityLink', 'faceParityCopy', 'describeCloseTarget', 'describeBroke',
+  ]);
+  for (let i = 0; i < VARIANTS_CANONICAL.length; i++) {
+    const core = VARIANTS_CANONICAL[i];
+    const full = VARIANTS_WITH_RULES[i];
+    for (const k of Object.keys(full)) {
+      if (!(k in core)) {
+        assert.ok(allowedWorkerKeys.has(k), `variant ${core.id} has non-worker hook "${k}" in *_rules.js instead of core descriptor`);
+      }
+    }
+  }
   assert.deepEqual(activeVariants(null), []);
 });
 
@@ -104,13 +117,12 @@ test('startup static import graph from js/main.js excludes worker-only rules and
     'js/imagine.js',
     'js/generator.js',
     'js/variants/rules_index.js',
-    'js/variants/corral_rules.js',
-    'js/variants/blockslither_rules.js',
-    'js/variants/castlewall_rules.js',
-    'js/variants/slitherlink_rules.js',
   ];
   for (const mod of forbidden) {
     assert.equal(seen.has(mod), false, `startup graph must not statically import worker-only module ${mod}`);
+  }
+  for (const mod of seen) {
+    assert.equal(mod.endsWith('_rules.js'), false, `startup graph must not statically import split rules module ${mod}`);
   }
 });
 

@@ -9,7 +9,7 @@ import { explainStep } from '../js/explain.js';
 import { computeHint, checkMarksAgainstSolution } from '../js/hintstep.js';
 import { autoXForced } from '../js/marks.js';
 import { midloopStates, earlyLoopEdges } from '../js/clues.js';
-import { findMidPair } from '../js/variants/midloop.js';
+import { findMidPair } from '../js/variants/midloop_rules.js';
 import { emptyMarks, isGivenEdge, isPristine, deserializeMarks } from '../js/session.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
 import { boardSvg } from '../js/print.js';

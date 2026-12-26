@@ -5,11 +5,11 @@ import {
   initialState, propagate, E_ON, E_OFF,
 } from '../js/logic.js';
 import { explainStep } from '../js/explain.js';
+import { regionVisitStates } from '../js/variants/regionvisits.js';
 import {
-  regionVisitStates,
   findRegionCrossCount, findRegionMinCells, findRegionMustConnect,
   findRegionBorderCap, findRegionBorderFloor, findRegionBorderCouple, findRegionQuotaConflict, findRegionMaxSpan, findRegionNoEarlyExit,
-} from '../js/variants/regionvisits.js';
+} from '../js/variants/regionvisits_rules.js';
 import { rate, nextStep } from '../js/rating.js';
 import { canonicalizeRegions, encodeRegions, decodeRegions } from '../js/variants/_regions.js';
 import { buildHelpModel } from '../js/helptext.js';

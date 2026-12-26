@@ -7,15 +7,15 @@ import {
 import { rate, nextStep, applySets, RULES } from '../js/rating.js';
 import { findFaceClue } from '../js/faceparity.js';
 import { explainStep } from '../js/explain.js';
+import { shingokiStates } from '../js/variants/shingoki.js';
 import {
-  shingokiStates,
   findShingokiWhiteAxis, findShingokiBlackWall,
   findShingokiWhiteSpan, findShingokiBlackSpan, findShingokiGraySpan,
   findShingokiWhiteAxisFit, findShingokiGrayMustTurn, findShingokiGrayMustStraight,
   findShingokiBlackExitBlock, findShingokiGrayExitBlock,
   findShingokiOvershootCap, findShingokiBlackReach, findShingokiGrayReach,
   findShingokiPlacements, findShingokiNoEarlyClose, findShingokiPair,
-} from '../js/variants/shingoki.js';
+} from '../js/variants/shingoki_rules.js';
 import { LOOP } from '../js/constants.js';
 import { autoXForced, reconcileAutoGray } from '../js/marks.js';
 import { emptyMarks as sessionEmptyMarks, cloneMarks, sameMarks, isPristine, serializeMarks, deserializeMarks } from '../js/session.js';

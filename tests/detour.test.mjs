@@ -6,10 +6,10 @@ import {
 } from '../js/logic.js';
 import { rate, nextStep } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
+import { detourStates } from '../js/variants/detour.js';
 import {
-  detourStates,
   findDetourStraight, findDetourAllTurn, findDetourEdgeCount, findDetourTurnParity, findDetourQuotaConflict,
-} from '../js/variants/detour.js';
+} from '../js/variants/detour_rules.js';
 import { canonicalizeRegions } from '../js/variants/_regions.js';
 import { buildHelpModel } from '../js/helptext.js';
 import { autoXForced } from '../js/marks.js';

@@ -1,7 +1,7 @@
 // Opt-in service worker for offline Loops play.
 // Registered only when the user enables "Offline play" in Settings.
 const CACHE_PREFIX = 'loops-';
-const SHELL_VERSION = '1e76319c28';
+const SHELL_VERSION = '65ec8fba5a';
 const APP_CACHE = `loops-app-${SHELL_VERSION}`;
 const BOOK_CACHE = 'loops-books-v1';
 const META_CACHE = 'loops-sw-meta';
@@ -94,16 +94,25 @@ const APP_SHELL = [
   'js/variants/_segment_rays.js',
   'js/variants/_regions.js',
   'js/variants/inout.js',
+  'js/variants/inout_rules.js',
   'js/variants/midloop.js',
+  'js/variants/midloop_rules.js',
   'js/variants/myopia.js',
+  'js/variants/myopia_rules.js',
   'js/variants/geradeweg.js',
+  'js/variants/geradeweg_rules.js',
   'js/variants/shingoki.js',
+  'js/variants/shingoki_rules.js',
   'js/variants/balance.js',
+  'js/variants/balance_rules.js',
   'js/variants/blockslither.js',
   'js/variants/blockslither_rules.js',
   'js/variants/regionvisits.js',
+  'js/variants/regionvisits_rules.js',
   'js/variants/detour.js',
+  'js/variants/detour_rules.js',
   'js/variants/dotchi.js',
+  'js/variants/dotchi_rules.js',
   'js/variants/slitherlink.js',
   'js/variants/slitherlink_rules.js',
 ];

@@ -6,7 +6,8 @@ import {
 } from '../js/logic.js';
 import { rate, nextStep } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
-import { inoutStates, findInoutEdge } from '../js/variants/inout.js';
+import { inoutStates } from '../js/variants/inout.js';
+import { findInoutEdge } from '../js/variants/inout_rules.js';
 import { autoXForced, autoShadeCompute, faceGroupOf } from '../js/marks.js';
 import { hitTestCoords } from '../js/board.js';
 import { buildHelpModel } from '../js/helptext.js';

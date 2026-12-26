@@ -17,8 +17,10 @@ import {
 } from './variants/slitherlink_rules.js';
 import {
   firstUnsatisfiedMidloop, isMidloopEdge, firstUnsatisfiedMidloopOnClose,
-  findEasyMidloopStep, findMediumMidloopStep, midloopContradiction,
 } from './variants/midloop.js';
+import {
+  findEasyMidloopStep, findMediumMidloopStep, midloopContradiction,
+} from './variants/midloop_rules.js';
 import {
   firstUnsatisfiedCastle, firstUnsatisfiedCastleOnClose,
   castleContradiction, captureCastleParityBase, setCastleParityBase,
@@ -35,32 +37,51 @@ import {
 } from './variants/corral_rules.js';
 import {
   firstUnsatisfiedInout, firstUnsatisfiedInoutOnClose, isInoutEdge,
-  findEasyInoutStep, inoutContradiction,
 } from './variants/inout.js';
 import {
+  findEasyInoutStep, inoutContradiction,
+} from './variants/inout_rules.js';
+import {
   firstUnsatisfiedMyopia, firstUnsatisfiedMyopiaOnClose, isMyopiaEdge,
-  findEasyMyopiaStep, myopiaContradiction,
 } from './variants/myopia.js';
 import {
+  findEasyMyopiaStep, myopiaContradiction,
+} from './variants/myopia_rules.js';
+import {
   firstUnsatisfiedGerade, firstUnsatisfiedGeradeOnClose, isGeradeEdge,
-  findEasyGeradeStep, findMediumGeradeStep, geradeContradiction,
+  geradeContradiction,
 } from './variants/geradeweg.js';
 import {
+  findEasyGeradeStep, findMediumGeradeStep,
+} from './variants/geradeweg_rules.js';
+import {
   firstUnsatisfiedShingoki, firstUnsatisfiedShingokiOnClose, isShingokiEdge,
-  findEasyShingokiStep, findMediumShingokiStep, shingokiContradiction,
+  shingokiContradiction,
 } from './variants/shingoki.js';
 import {
+  findEasyShingokiStep, findMediumShingokiStep,
+} from './variants/shingoki_rules.js';
+import {
   firstUnsatisfiedBalance, firstUnsatisfiedBalanceOnClose, isBalanceEdge,
-  findEasyBalanceStep, findMediumBalanceStep, balanceContradiction,
+  balanceContradiction,
 } from './variants/balance.js';
 import {
+  findEasyBalanceStep, findMediumBalanceStep,
+} from './variants/balance_rules.js';
+import {
   firstUnsatisfiedRegionVisit, firstUnsatisfiedRegionVisitOnClose, isRegionVisitEdge,
-  findEasyRegionVisitStep, findMediumRegionVisitStep, regionVisitContradiction,
+  regionVisitContradiction,
 } from './variants/regionvisits.js';
 import {
+  findEasyRegionVisitStep, findMediumRegionVisitStep,
+} from './variants/regionvisits_rules.js';
+import {
   firstUnsatisfiedDetour, firstUnsatisfiedDetourOnClose, isDetourEdge,
-  findEasyDetourStep, findMediumDetourStep, detourContradiction,
+  detourContradiction,
 } from './variants/detour.js';
+import {
+  findEasyDetourStep, findMediumDetourStep,
+} from './variants/detour_rules.js';
 import {
   firstUnsatisfiedBlockSlither, firstUnsatisfiedBlockSlitherOnClose, isBlockSlitherEdge,
 } from './variants/blockslither.js';
@@ -69,8 +90,11 @@ import {
 } from './variants/blockslither_rules.js';
 import {
   firstUnsatisfiedDotchi, firstUnsatisfiedDotchiOnClose, isDotchiEdge,
-  findEasyDotchiStep, findMediumDotchiStep, dotchiContradiction,
+  dotchiContradiction,
 } from './variants/dotchi.js';
+import {
+  findEasyDotchiStep, findMediumDotchiStep,
+} from './variants/dotchi_rules.js';
 
 // Explicit per-variant fast path (mirrors js/logic.js propagate()) to avoid virtual dispatch in lookahead.
 export const isFrontierEdge = (P, st, x) => (
