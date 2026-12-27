@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createStore } from '../js/storage.js';
 import { compile, encodeSolution, isSolved, puzzleHash, solve } from '../js/logic.js';
-import { createProgressTracker, marksFromSolution } from '../js/session.js';
+import { createProgressTracker, marksFromSolution, emptyMarks, isPristine } from '../js/session.js';
 import {
   createCloudSync, hasProgress, shouldAutoLoadFirebase, loadFirebaseSdk, FIREBASE_SDK_SCRIPTS,
   OWNER_KEY, CLEARED_KEY, EPOCH_KEY, SYNC_COLLECTION,
@@ -204,10 +204,65 @@ test('loadMarks reconstructs solved board from P.solution when solved on another
 
   const m = tracker.loadMarks(P, { autoX: true, autoShade: true });
   assert.equal(isSolved(P, m.edges), true);
-  assert.equal(tracker.hasSave(P), true);
+  // Read-only reconstruction must not write back to storage (avoids quota churn and cross-tab overwrites)
+  assert.equal(tracker.hasSave(P), false);
 
   const m2 = marksFromSolution(P, P.solution, { autoX: false, autoShade: false });
   assert.equal(isSolved(P, m2.edges), true);
+});
+
+test('resetting a solved puzzle stays blank across refresh, duplicate tab, and mark+undo', () => {
+  const P = compile({
+    name: 'reset_solved_test',
+    rows: 4,
+    cols: 4,
+    clues: [{ r: 0, c: 0, t: 'B' }, { r: 2, c: 2, t: 'B' }],
+  });
+  const res = solve(P, { limit: 1 });
+  P.solution = encodeSolution(P, res.solutions[0]);
+
+  const writes = [];
+  const store = createStore(memoryBackend({}));
+  const tracker = createProgressTracker(store, (k, v) => { writes.push(k); return store.set(k, v); });
+
+  // 1. Solve & persist solved board
+  const solvedM = marksFromSolution(P, P.solution, { autoX: true, autoShade: true });
+  tracker.markSolved(P, { id: 'b', puzzles: [P], v: '1' });
+  tracker.saveMarks(P, null, false, solvedM);
+  assert.equal(isSolved(P, tracker.loadMarks(P).edges), true);
+
+  // 2. Reset solved puzzle -> persists an explicit blank board (does NOT delete the save key)
+  const blank = emptyMarks(P);
+  tracker.saveMarks(P, null, false, blank);
+  assert.equal(tracker.hasSave(P), true);
+
+  // 3. Duplicate tab / refresh loads blank board (not reconstructed solution) and writes nothing
+  const writesBefore = writes.length;
+  const tab2 = tracker.loadMarks(P, { autoX: true, autoShade: true });
+  assert.equal(isSolved(P, tab2.edges), false);
+  assert.equal(isPristine(tab2, P), true);
+  assert.equal(writes.length, writesBefore);
+
+  // 4. Make a mark -> refresh/duplicate tab loads that 1 mark
+  const oneMark = emptyMarks(P);
+  oneMark.edges[0] = 1;
+  tracker.saveMarks(P, null, false, oneMark);
+  const afterMark = tracker.loadMarks(P, { autoX: false, autoShade: false });
+  assert.equal(afterMark.edges[0], 1);
+  assert.equal(isSolved(P, afterMark.edges), false);
+
+  // 5. Undo back to blank -> still stays blank across refresh
+  tracker.saveMarks(P, null, false, emptyMarks(P));
+  assert.equal(isPristine(tracker.loadMarks(P, { autoX: false, autoShade: false }), P), true);
+
+  // Unsolved puzzle reset still deletes the save key (zero storage used)
+  const P2 = compile({ name: 'unsolved_reset', rows: 4, cols: 4, clues: [{ r: 1, c: 1, t: 'W' }] });
+  const mU = emptyMarks(P2);
+  mU.edges[0] = 1;
+  tracker.saveMarks(P2, null, false, mU);
+  assert.equal(tracker.hasSave(P2), true);
+  tracker.saveMarks(P2, null, false, emptyMarks(P2));
+  assert.equal(tracker.hasSave(P2), false);
 });
 
 test('cloudSync offline clearAllAndSync clears immediately and pushes clear on reconnect', async () => {

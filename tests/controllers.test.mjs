@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compile, toCsv, puzzleHash, WHITE, BLACK } from '../js/logic.js';
+import fs from 'node:fs';
+import { compile, parseCsv, toCsv, puzzleHash, WHITE, BLACK } from '../js/logic.js';
 import { makeAutoGrace } from '../js/grace.js';
 import { createStore } from '../js/storage.js';
-import { createProgressTracker, createSessionHistory } from '../js/session.js';
+import { createProgressTracker, createSessionHistory, marksFromArmoryState, sameMarks } from '../js/session.js';
 import { createGestureController } from '../js/gestures.js';
 import { createNavigator, CUSTOM_BOOK_ID, usesSquareDims } from '../js/navigation.js';
+import { computeHint } from '../js/hintstep.js';
 
 function makeMemoryStorage() {
   const map = new Map();
@@ -330,4 +332,118 @@ test('createNavigator guards openBook races, resolves deep links, and manages cu
   await pDel;
   assert.match(toasts.at(-1), /offline/i, 'offline fallback error must not be overwritten by Deleted toast');
   online = true;
+});
+
+test('marksFromArmoryState styles marks for player Auto-X/Auto-Shade settings and Reset returns to the illustrated state', async () => {
+  const armoryCsv = fs.readFileSync(new URL('../data/armory.csv', import.meta.url), 'utf8');
+  const armoryPuzzles = parseCsv(armoryCsv);
+  const armoryStates = JSON.parse(fs.readFileSync(new URL('../data/armory_states.json', import.meta.url), 'utf8'));
+
+  // 1. Mid-solve example with non-trivial Xs: Auto-X ON styles auto-derivable Xs as autoE=1, Auto-X OFF keeps all erasable manual Xs
+  const st = armoryStates.byRule.twoEndsJoin || Object.values(armoryStates.byRule).find((s) => s.e.includes('1') && s.e.includes('2'));
+  const P = compile(armoryPuzzles[st.p - 1]);
+  const mOn = marksFromArmoryState(P, st, { autoX: true, autoShade: true });
+  const mOff = marksFromArmoryState(P, st, { autoX: false, autoShade: false });
+  for (let x = 0; x < P.numEdges; x++) {
+    if (P.edgeA[x] < 0) continue;
+    if (st.e[x] === '1') { assert.equal(mOn.edges[x], 1); assert.equal(mOff.edges[x], 1); }
+    if (st.e[x] === '2') { assert.equal(mOn.edges[x], 2); assert.equal(mOff.edges[x], 2); assert.equal(mOff.autoE[x], 0); }
+  }
+  assert.ok(mOn.autoE.some((v) => v === 1), 'Auto-X ON should style routine Xs as soft autoE=1');
+  assert.equal(computeHint(P, mOff).kind, 'step');
+
+  // 2. Shaded example preserves shaded faces both with Auto-Shade ON and OFF
+  const shadedRule = Object.keys(armoryStates.byRule).find((k) => armoryStates.byRule[k].f);
+  assert.ok(shadedRule, 'expected at least one shaded Armory example');
+  const stSh = armoryStates.byRule[shadedRule];
+  const Psh = compile(armoryPuzzles[stSh.p - 1]);
+  const mShOff = marksFromArmoryState(Psh, stSh, { autoX: false, autoShade: false });
+  for (let f = 0; f < mShOff.faces.length; f++) {
+    if (+stSh.f[f]) assert.equal(mShOff.faces[f], +stSh.f[f]);
+  }
+
+  // 3. Gesture controller with Armory getInitialMarks: Reset returns to illustrated board (not empty!)
+  const state = {
+    P, baseP: P, rotP: null, rotated: false, book: { id: 'armory', puzzles: armoryPuzzles }, idx: st.p - 1,
+    marks: null, undo: [], redo: [], pending: null, dragStack: [],
+    drawMode: null, facePaintVal: null, lastCell: -1, solved: false,
+  };
+  const settings = { autoX: true, autoShade: true };
+  const ctrl = createGestureController({
+    state,
+    settings,
+    autoGrace: makeManualGrace(),
+    isBoardGesturing: () => false,
+    getBoardInfo: () => null,
+    getInitialMarks: (puz) => marksFromArmoryState(puz, st, settings),
+    save: () => {},
+    refresh: () => {},
+    updateButtons: () => {},
+  });
+  state.marks = ctrl.freshMarks(P);
+  assert.equal(ctrl.isAtResetState(state.marks), true);
+  // Toggle an empty edge so board differs from the Armory starting state
+  const emptyEdge = state.marks.edges.findIndex((v, x) => P.edgeA[x] >= 0 && v === 0);
+  assert.ok(emptyEdge >= 0);
+  ctrl.cycleEdge(emptyEdge);
+  assert.equal(ctrl.isAtResetState(state.marks), false);
+  // Reset restores the exact illustrated Armory marks (and supports Undo back to the edit)
+  ctrl.reset();
+  assert.equal(ctrl.isAtResetState(state.marks), true);
+  assert.equal(sameMarks(state.marks, mOn), true);
+  ctrl.undo();
+  assert.equal(ctrl.isAtResetState(state.marks), false);
+
+  // 4. Navigator lazy-loads Armory states only when opening `armory` and preserves `rule` across deep-link + reload
+  const store = createStore(makeMemoryStorage());
+  const progress = createProgressTracker(store, (k, v) => store.set(k, v));
+  let ensured = 0;
+  const navState = {
+    books: [{ id: 'armory', name: 'Armory', file: 'data/armory.csv', hidden: true, v: '1' }],
+    loaded: new Map(),
+    book: null,
+    idx: 0,
+    armoryRule: null,
+    baseP: null,
+    rotP: null,
+    rotated: false,
+    rotOverride: null,
+    P: null,
+    marks: null,
+    undo: [],
+    redo: [],
+    hint: null,
+    lastCell: -1,
+    solved: false,
+  };
+  const nav = createNavigator({
+    state: navState,
+    store,
+    progress,
+    sessionHistory: createSessionHistory(10),
+    fetchText: async () => armoryCsv,
+    onEnsureArmoryStates: async () => { ensured++; },
+    resolveArmoryRule: (idx, pref) => (
+      pref && armoryStates.byRule[pref]?.p === idx + 1 ? pref : armoryStates.byPuzzle[String(idx + 1)] || null
+    ),
+    persistProgress: (k, v) => store.set(k, v),
+    toast: () => {},
+    loadMarks: (puz) => progress.loadMarks(puz, { freshMarks: (p) => marksFromArmoryState(p, armoryStates.byRule[navState.armoryRule], settings) }),
+    freshMarks: (puz) => marksFromArmoryState(puz, armoryStates.byRule[navState.armoryRule], settings),
+    getViewportSpace: () => ({ availW: 600, availH: 600 }),
+  });
+  const target = nav.resolveInitialTarget({
+    reqBook: 'armory', reqPuzzle: String(st.p), reqHash: '', reqRule: 'twoEndsJoin', fallbackDefault: 'armory',
+  });
+  assert.equal(target.armoryRule, 'twoEndsJoin');
+  assert.equal(target.forceFresh, true);
+  await nav.openBook(target.bookId, target.pos, { armoryRule: target.armoryRule, forceFresh: target.forceFresh });
+  assert.equal(ensured, 1);
+  assert.equal(navState.armoryRule, 'twoEndsJoin');
+  assert.equal(sameMarks(navState.marks, mOn), true);
+  // Reloading without query params restores the same Armory rule from KEY_LAST
+  const resumed = nav.resolveInitialTarget({ reqBook: null, reqPuzzle: null, reqHash: '', reqRule: '', fallbackDefault: 'armory' });
+  assert.equal(resumed.bookId, 'armory');
+  assert.equal(resumed.armoryRule, 'twoEndsJoin');
+  assert.equal(resumed.forceFresh, false);
 });

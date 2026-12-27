@@ -114,12 +114,12 @@ const emitRuleMd = (r, heading = '###') => {
   say(`${cap(r.label)}.`, '');
   const e = byRule.get(r.id);
   if (e) {
-    const link = `../index.html?book=armory&puzzle=${e.puzzle}`;
+    const link = `../index.html?book=armory&puzzle=${e.puzzle}&rule=${encodeURIComponent(r.id)}`;
     const presses = e.hints === 0 ? 'the empty board' : `after ${e.hints} earlier hint${e.hints === 1 ? '' : 's'}`;
     say(
       `<a href="${link}"><img src="${imgFor(r.id)}" width="480" alt="${r.id} hint example"></a>`,
       '',
-      `*${e.name} (${e.cols}×${e.rows}, ${presses}). Click the picture to open this puzzle in the app.*`,
+      `*${e.name} (${e.cols}×${e.rows}, ${presses}). Click the picture to open this exact board position in the app.*`,
       '',
       `> Hint says: "${e.text}"`,
       '',
@@ -152,7 +152,7 @@ say(
   '## How the examples work',
   '',
   'Each illustration shows a position reached by following **Hint** from an empty board, together with the Hint button’s own highlights, ghost marks, and explanation.',
-  'The example puzzles live in a hidden book (`data/armory.csv`, `"hidden": true` in `data/manifest.json`); click any picture to open that exact puzzle in the app (`index.html?book=armory&puzzle=N`).',
+  'The example puzzles live in a hidden book (`data/armory.csv`, `"hidden": true` in `data/manifest.json`); click any picture to open that exact pre-filled board position in the app (`index.html?book=armory&puzzle=N&rule=<id>`) — ready to practice or inspect with **Hint**, with **Reset** returning to the illustrated position.',
   '',
   '## Loop fundamentals',
   '',
@@ -213,11 +213,11 @@ const renderRuleCardHtml = (r) => {
   const e = byRule.get(r.id);
   let body;
   if (e) {
-    const link = `../index.html?book=armory&puzzle=${e.puzzle}`;
+    const link = `../index.html?book=armory&puzzle=${e.puzzle}&rule=${encodeURIComponent(r.id)}`;
     const presses = e.hints === 0 ? 'the empty board' : `after ${e.hints} earlier hint${e.hints === 1 ? '' : 's'}`;
     body = `
       <a class="rule-img" href="${esc(link)}"><img src="${esc(imgFor(r.id))}" alt="${esc(r.id)} hint example" loading="lazy"></a>
-      <p class="caption">${esc(e.name)} (${e.cols}×${e.rows}, ${presses}). Click the picture to open this puzzle in the app.</p>
+      <p class="caption">${esc(e.name)} (${e.cols}×${e.rows}, ${presses}). Click the picture to open this exact board position in the app.</p>
       <blockquote>Hint says: "${esc(e.text)}"</blockquote>`;
   } else {
     body = `

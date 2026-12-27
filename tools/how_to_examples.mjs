@@ -11,10 +11,37 @@ import { VARIANTS_CANONICAL } from '../js/variants/index.js';
 import { RULES, rate, ruleApplies } from '../js/rating.js';
 import { computeHint } from '../js/hintstep.js';
 import { reconcileAutoGray } from '../js/marks.js';
-import { repoRoot, writeFileAtomic } from './_cli.mjs';
+import { repoRoot, writeFileAtomic, assertKnownFlags } from './_cli.mjs';
+
+assertKnownFlags(['states-only']);
 
 const root = repoRoot(import.meta.url);
 const manifestPath = path.join(root, 'data', 'manifest.json');
+const examplesPath = path.join(root, 'docs', 'examples', 'examples.json');
+const statesPath = path.join(root, 'data', 'armory_states.json');
+
+function buildArmoryStates(examples) {
+  const byRule = {};
+  const byPuzzle = {};
+  for (const ex of examples) {
+    const entry = { p: ex.puzzle, e: ex.edges };
+    if (ex.shaded) entry.f = ex.shaded;
+    if (ex.grays) entry.g = ex.grays;
+    if (ex.shGrays) entry.sg = ex.shGrays;
+    byRule[ex.rule] = entry;
+    if (!byPuzzle[ex.puzzle]) byPuzzle[ex.puzzle] = ex.rule;
+  }
+  return { byRule, byPuzzle };
+}
+
+if (process.argv.includes('--states-only')) {
+  const existing = JSON.parse(fs.readFileSync(examplesPath, 'utf8'));
+  const states = buildArmoryStates(existing);
+  writeFileAtomic(statesPath, JSON.stringify(states) + '\n');
+  console.log(`Wrote data/armory_states.json (${Object.keys(states.byRule).length} rules, ${Object.keys(states.byPuzzle).length} puzzles).`);
+  process.exit(0);
+}
+
 const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 
 const targetRules = new Set(RULES.filter((r) => !r.free).map((r) => r.id));
@@ -317,7 +344,8 @@ for (const r of RULES) {
 
 writeFileAtomic(path.join(root, 'data', 'armory.csv'), toCsv(armoryPuzzles));
 fs.mkdirSync(path.join(root, 'docs', 'examples'), { recursive: true });
-writeFileAtomic(path.join(root, 'docs', 'examples', 'examples.json'), JSON.stringify(examples, null, 2) + '\n');
+writeFileAtomic(examplesPath, JSON.stringify(examples, null, 2) + '\n');
+writeFileAtomic(statesPath, JSON.stringify(buildArmoryStates(examples)) + '\n');
 
 // Register hidden armory book in manifest.json
 const at = manifest.books.findIndex((b) => b.id === 'armory');

@@ -227,6 +227,24 @@ test('docs/how_to_solve.md and docs/how_to_solve.html exist with all referenced 
   for (const anchor of ['variant-gray', 'variant-full', 'variant-swiss', 'variant-slitherlink', 'variant-midloop', 'variant-castlewall', 'variant-corral', 'variant-myopia']) {
     assert.ok(html.includes(`id="${anchor}"`), `missing #${anchor} anchor in docs/how_to_solve.html`);
   }
+  // data/armory_states.json must match every illustrated rule in docs/examples/examples.json and every doc link
+  const statesPath = path.join(root, 'data', 'armory_states.json');
+  assert.ok(fs.existsSync(statesPath), 'missing data/armory_states.json');
+  const armoryStates = JSON.parse(fs.readFileSync(statesPath, 'utf8'));
+  const examples = JSON.parse(fs.readFileSync(path.join(root, 'docs', 'examples', 'examples.json'), 'utf8'));
+  assert.equal(Object.keys(armoryStates.byRule).length, examples.length, 'armory_states.json rule count should match examples.json');
+  for (const ex of examples) {
+    const s = armoryStates.byRule[ex.rule];
+    assert.ok(s && s.p === ex.puzzle && s.e === ex.edges, `armory_states.json mismatch for ${ex.rule}`);
+  }
+  const docLinks = [...html.matchAll(/href="\.\.\/index\.html\?book=armory&amp;puzzle=(\d+)&amp;rule=([^"]+)"/g)];
+  const linkedRules = new Set();
+  for (const [, pNum, rawRule] of docLinks) {
+    const rId = decodeURIComponent(rawRule);
+    linkedRules.add(rId);
+    assert.equal(armoryStates.byRule[rId]?.p, Number(pNum), `doc link mismatch for rule ${rId}`);
+  }
+  assert.equal(linkedRules.size, examples.length, 'every illustrated rule in how_to_solve.html should deep-link with puzzle & rule');
 });
 
 test('tools/catalog.mjs BOOK_RECIPES and POOL_JOBS match manifest.json with zero orphan pools', async () => {

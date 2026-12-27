@@ -228,6 +228,116 @@ export function marksFromSolution(P, rawSolution, { autoX = true, autoShade = tr
   return finishLoadedMarks(P, m, { autoX, autoShade });
 }
 
+/**
+ * Build initial player marks for an Armory example state `{ e, f?, g?, sg? }`
+ * matching the player's Auto-X / Auto-Shade settings:
+ *   - Drawn loop segments (`e[x] === '1'`) become normal player lines (`autoE = 0`).
+ *   - When `autoX` is ON, any illustrated `×` (`e[x] === '2'`) derivable by `reconcileAutoX`
+ *     (including cascades) is styled as soft Auto-X (`autoE = 1`); genuinely deduced `×`s stay manual (`autoE = 0`).
+ *   - When `autoX` is OFF, all illustrated `×`s become normal erasable `×`s (`autoE = 0`) so the
+ *     board matches the illustration and Hint immediately fires the documented rule.
+ *   - Same split for `autoShade` on shaded faces (`f`) and `reconcileAutoGray` on gray labels (`g`/`sg`).
+ */
+export function marksFromArmoryState(P, st, { autoX = true, autoShade = true } = {}) {
+  const m = emptyMarks(P);
+  if (!st || typeof st.e !== 'string' || st.e.length !== P.numEdges) {
+    return finishLoadedMarks(P, m, { autoX, autoShade });
+  }
+  for (let x = 0; x < P.numEdges; x++) {
+    if (P.edgeA[x] >= 0 && st.e[x] === '1') {
+      m.edges[x] = 1;
+      m.autoE[x] = 0;
+    }
+  }
+  if (P.hasGivens) {
+    for (const gv of P.givens) { m.edges[gv.edge] = gv.v ? 1 : 2; m.autoE[gv.edge] = 0; }
+  }
+  if (P.hasMidloop) {
+    for (const ml of P.midloop) if (ml.dir !== 'C') { m.edges[ml.edge] = 1; m.autoE[ml.edge] = 0; }
+  }
+
+  reconcileAutoGray(P, m);
+  if (st.g && st.g.length === m.grays.length) {
+    for (let k = 0; k < m.grays.length; k++) {
+      const v = +st.g[k];
+      if (v && m.grays[k] !== v) { m.grays[k] = v; m.autoG[k] = 0; }
+    }
+  }
+  if (st.sg && st.sg.length === m.shGrays.length) {
+    for (let k = 0; k < m.shGrays.length; k++) {
+      const v = +st.sg[k];
+      if (v && m.shGrays[k] !== v) { m.shGrays[k] = v; m.autoSG[k] = 0; }
+    }
+  }
+
+  if (autoX || autoShade) {
+    const preShade = reconcileAutoX(P, m, autoX, { useShade: autoShade });
+    reconcileAutoShade(P, m, autoShade, preShade);
+  }
+
+  const manualXs = [];
+  for (let x = 0; x < P.numEdges; x++) {
+    if (P.edgeA[x] >= 0 && st.e[x] === '2' && m.edges[x] !== 2) {
+      m.edges[x] = 2;
+      m.autoE[x] = 0;
+      if (!isGivenEdge(P, x)) manualXs.push(x);
+    }
+  }
+  const manualFs = [];
+  if (st.f && st.f.length === m.faces.length) {
+    for (let f = 0; f < m.faces.length; f++) {
+      const v = +st.f[f];
+      if (v && m.faces[f] !== v) {
+        m.faces[f] = v;
+        m.autoF[f] = 0;
+        manualFs.push(f);
+      }
+    }
+  }
+
+  if (autoX && manualXs.length) {
+    const probe = cloneMarks(m);
+    const demotedXs = [];
+    for (let i = manualXs.length - 1; i >= 0; i--) {
+      const x = manualXs[i];
+      probe.edges[x] = 0;
+      probe.autoE[x] = 0;
+      const test = cloneMarks(probe);
+      reconcileAutoX(P, test, true, { useShade: autoShade });
+      if (test.edges[x] === 2 && demotedXs.every((dx) => test.edges[dx] === 2)) {
+        m.autoE[x] = 1;
+        demotedXs.push(x);
+      } else {
+        probe.edges[x] = 2;
+        probe.autoE[x] = 0;
+      }
+    }
+  }
+
+  if (autoShade && manualFs.length) {
+    const probe = cloneMarks(m);
+    const demotedFs = [];
+    for (let i = manualFs.length - 1; i >= 0; i--) {
+      const f = manualFs[i];
+      const orig = probe.faces[f];
+      probe.faces[f] = 0;
+      probe.autoF[f] = 0;
+      const test = cloneMarks(probe);
+      const pre = reconcileAutoX(P, test, autoX, { useShade: true });
+      reconcileAutoShade(P, test, true, pre);
+      if (test.faces[f] === orig && demotedFs.every((df) => test.faces[df] === +st.f[df])) {
+        m.autoF[f] = 1;
+        demotedFs.push(f);
+      } else {
+        probe.faces[f] = orig;
+        probe.autoF[f] = 0;
+      }
+    }
+  }
+
+  return finishLoadedMarks(P, m, { autoX, autoShade });
+}
+
 export const isPuzzleSolved = (P, solved) => solved.has(puzzleHash(P));
 
 /** Parse a stored book position entry (`loops_book_idx[bookId]` or `loops_last`): accepts legacy integer or `{ idx, h }`. */
@@ -393,11 +503,16 @@ export function createProgressTracker(store, persistProgress, { onSolved } = {})
 
   const saveMarks = (baseP, rotP, rotated, marks) => {
     const P = rotated ? rotP : baseP;
+    const canon = rotated ? unrotateMarksCW(baseP, rotP, marks) : marks;
     if (isPristine(marks, P)) {
+      if (isPuzzleSolved(baseP, solvedSet())) {
+        // Persist an explicit blank board so a refresh or duplicate tab doesn't mistake
+        // a deliberate Reset for "solved on another device" and redraw the solution.
+        return persistProgress(saveKey(baseP), serializeMarks(canon));
+      }
       store.del(saveKey(baseP));
       return false;
     }
-    const canon = rotated ? unrotateMarksCW(baseP, rotP, marks) : marks;
     return persistProgress(saveKey(baseP), serializeMarks(canon));
   };
 
@@ -408,9 +523,7 @@ export function createProgressTracker(store, persistProgress, { onSolved } = {})
     } catch { /* corrupt save */ }
     if (allowReconstruct && P.solution && isPuzzleSolved(P, solvedSet())) {
       try {
-        const m = marksFromSolution(P, P.solution, { autoX, autoShade });
-        persistProgress(saveKey(P), serializeMarks(m));
-        return m;
+        return marksFromSolution(P, P.solution, { autoX, autoShade });
       } catch { /* fallback to fresh */ }
     }
     return freshMarks ? freshMarks(P) : emptyMarks(P);

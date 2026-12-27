@@ -23,6 +23,7 @@ export function createGestureController({
   autoGrace,
   isBoardGesturing,
   getBoardInfo,
+  getInitialMarks = null,
   save,
   refresh,
   updateButtons,
@@ -38,6 +39,10 @@ export function createGestureController({
   };
 
   const freshMarks = (P) => {
+    if (getInitialMarks) {
+      const init = getInitialMarks(P);
+      if (init) return init;
+    }
     const m = emptyMarks(P);
     reconcileAuto(P, m);
     return m;
@@ -45,6 +50,13 @@ export function createGestureController({
 
   const snapshot = () => cloneMarks(state.marks);
   const isPristine = (m, P = state.P) => isPristineMarks(m, P);
+  const isAtResetState = (m = state.marks, P = state.P) => {
+    if (getInitialMarks) {
+      const init = getInitialMarks(P);
+      if (init) return sameMarks(m, init);
+    }
+    return isPristineMarks(m, P);
+  };
 
   const isAutoX = (m, x) => {
     const info = getBoardInfo();
@@ -335,11 +347,12 @@ export function createGestureController({
   }
 
   function reset() {
-    if (isPristine(state.marks)) return;
+    const base = freshMarks(state.P);
+    if (sameMarks(state.marks, base)) return;
     autoGrace.cancel();
     state.undo.push(snapshot());
     state.redo = [];
-    state.marks = freshMarks(state.P);
+    state.marks = base;
     save();
     refresh();
     if (onReset) onReset();
@@ -367,6 +380,7 @@ export function createGestureController({
     freshMarks,
     snapshot,
     isPristine,
+    isAtResetState,
     commitAutoGrace,
     flushAuto,
     cancelAutoGrace,

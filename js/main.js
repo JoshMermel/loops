@@ -38,6 +38,7 @@ import { createSolveTimer } from './timer.js';
 import {
   sameMarks, isPristine as isPristineMarks,
   xSolvedEdges, paintSolvedFaces, analyseBoard, isPuzzleSolved,
+  marksFromArmoryState,
   encodeSharedPuzzle, decodeSharedPuzzle, applyHintTargets,
   saveKey, createProgressTracker, createSessionHistory,
 } from './session.js';
@@ -75,6 +76,7 @@ const state = {
   loaded: new Map(),
   book: null,
   idx: 0,
+  armoryRule: null,
   baseP: null,
   rotP: null,
   rotated: false,
@@ -116,6 +118,39 @@ const solveTimer = createSolveTimer({
   },
 });
 
+let armoryStates = null;
+let armoryStatesPromise = null;
+async function ensureArmoryStates() {
+  if (armoryStates) return armoryStates;
+  if (!armoryStatesPromise) {
+    armoryStatesPromise = fetch('data/armory_states.json')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => { armoryStates = data; return data; })
+      .catch(() => { armoryStatesPromise = null; return null; });
+  }
+  return armoryStatesPromise;
+}
+
+function resolveArmoryRule(idx, preferredRule) {
+  if (!armoryStates) return preferredRule || null;
+  const pNum = idx + 1;
+  if (preferredRule && armoryStates.byRule && armoryStates.byRule[preferredRule]?.p === pNum) {
+    return preferredRule;
+  }
+  return (armoryStates.byPuzzle && armoryStates.byPuzzle[String(pNum)]) || null;
+}
+
+function getArmoryInitialMarks(P) {
+  if (!state.book || state.book.id !== 'armory' || !armoryStates || !state.armoryRule) return null;
+  const st = armoryStates.byRule && armoryStates.byRule[state.armoryRule];
+  if (!st || st.p !== state.idx + 1) return null;
+  const baseP = state.baseP;
+  if (!baseP) return null;
+  const canon = marksFromArmoryState(baseP, st, { autoX: settings.autoX, autoShade: settings.autoShade });
+  if (P === state.rotP && state.rotP) return rotateMarksCW(baseP, state.rotP, canon);
+  return canon;
+}
+
 const AUTO_GRACE_MS = 180;
 const autoGrace = makeAutoGrace({ delayMs: AUTO_GRACE_MS });
 let board = null;
@@ -125,6 +160,7 @@ const gestures = createGestureController({
   autoGrace,
   isBoardGesturing: () => Boolean(board && board.gesture),
   getBoardInfo: () => (board ? board.info : null),
+  getInitialMarks: getArmoryInitialMarks,
   save: () => save(),
   refresh: () => refresh(),
   updateButtons: () => updateButtons(),
@@ -143,7 +179,7 @@ const gestures = createGestureController({
   },
 });
 const {
-  reconcileAuto, freshMarks, snapshot, isPristine, flushAuto, undo, redo, reset,
+  reconcileAuto, freshMarks, snapshot, isAtResetState, flushAuto, undo, redo, reset,
 } = gestures;
 
 board = new Board($('board'), gestures.boardCallbacks());
@@ -304,7 +340,7 @@ function refresh() {
 function updateButtons() {
   $('undo-btn').disabled = !state.undo.length;
   $('redo-btn').disabled = !state.redo.length;
-  $('reset-btn').disabled = isPristine(state.marks);
+  $('reset-btn').disabled = isAtResetState(state.marks);
 }
 
 // ------------------------------------------------------------ toasts, check, hint
@@ -526,10 +562,11 @@ function showInfo() {
   const full = P.fullBoard ? ' · Simple Loop' : '';
   const tier = P.tier ? ` · ${P.tier}` : '';
   const extra = beyondHints(P) ? ' (beyond hints)' : '';
+  const ruleTag = state.book && state.book.id === 'armory' && state.armoryRule ? ` · ${state.armoryRule}` : '';
   const w = usesSquareDims(P) ? P.cols - 1 : P.cols;
   const h = usesSquareDims(P) ? P.rows - 1 : P.rows;
   const info = $('puz-info');
-  info.textContent = `${P.name} · ${w}×${h}${full}${tier}${extra}`;
+  info.textContent = `${P.name} · ${w}×${h}${full}${tier}${extra}${ruleTag}`;
   info.title = P.tier && TIER_INFO[P.tier] ? `${P.tier}: ${TIER_INFO[P.tier].blurb}` : '';
 }
 
@@ -543,10 +580,13 @@ const nav = createNavigator({
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return res.text();
   },
+  onEnsureArmoryStates: ensureArmoryStates,
+  resolveArmoryRule,
   isOnline: () => navigator.onLine !== false,
   persistProgress,
   toast,
   loadMarks: load,
+  freshMarks,
   getViewportSpace: viewportSpace,
   onBeforeOpenPuzzle: () => {
     if (board.gesture) board.cancel();
@@ -595,14 +635,16 @@ async function init() {
   const reqCustom = params.get('p');
   const reqBook = params.get('book');
   const reqHash = params.get('h') || '';
+  const reqRule = params.get('rule') || '';
   const reqPuzzle = params.has('puzzle') ? params.get('puzzle') : null;
   // Strip one-shot deep-link query params so bookmarks and URL autocomplete always resume `loops_last`
-  if (params.has('book') || params.has('puzzle') || params.has('h') || params.has('p')) {
+  if (params.has('book') || params.has('puzzle') || params.has('h') || params.has('p') || params.has('rule')) {
     const url = new URL(location.href);
     url.searchParams.delete('book');
     url.searchParams.delete('puzzle');
     url.searchParams.delete('h');
     url.searchParams.delete('p');
+    url.searchParams.delete('rule');
     history.replaceState(null, '', url.pathname + url.search + url.hash);
   }
   if (reqCustom) {
@@ -615,9 +657,13 @@ async function init() {
   }
 
   const target = nav.resolveInitialTarget({
-    reqBook, reqPuzzle, reqHash, fallbackDefault: manifest.default,
+    reqBook, reqPuzzle, reqHash, reqRule, fallbackDefault: manifest.default,
   });
-  await openBook(target.bookId, target.pos, { fromShare: target.fromShare });
+  await openBook(target.bookId, target.pos, {
+    fromShare: target.fromShare,
+    armoryRule: target.armoryRule,
+    forceFresh: target.forceFresh,
+  });
   if (reqCustom) toast('That shared puzzle link is invalid or incomplete — opened your last book instead.');
   else if (reqBook && !target.known) toast(`Book "${reqBook}" wasn't found — opened the default book instead.`);
   offlineUI.queueBackgroundSync();
@@ -654,6 +700,7 @@ async function shareCurrentPuzzle() {
     url.searchParams.set('book', state.book.id);
     url.searchParams.set('puzzle', String(state.idx + 1));
     url.searchParams.set('h', puzzleHash(state.baseP));
+    if (state.book.id === 'armory' && state.armoryRule) url.searchParams.set('rule', state.armoryRule);
     title = `${state.book.name} #${state.idx + 1} · Loops`;
   }
   const shareUrl = url.toString();

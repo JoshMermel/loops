@@ -29,10 +29,13 @@ export function createNavigator({
   progress,
   sessionHistory,
   fetchText,
+  onEnsureArmoryStates = null,
+  resolveArmoryRule = null,
   isOnline = () => true,
   persistProgress,
   toast,
   loadMarks,
+  freshMarks = null,
   getViewportSpace,
   onBeforeOpenPuzzle,
   onAfterOpenPuzzle,
@@ -68,13 +71,16 @@ export function createNavigator({
     store.set(KEY_BOOK_IDX, JSON.stringify(map));
   }
 
-  function openPuzzle(idx) {
+  function openPuzzle(idx, { forceFresh = false } = {}) {
     const book = state.book;
     if (!book || !book.puzzles.length) return;
     if (onBeforeOpenPuzzle) onBeforeOpenPuzzle();
     sessionHistory.stash(state.baseP, state.rotP, state.rotated, state.undo, state.redo);
     idx = Math.max(0, Math.min(Math.trunc(idx) || 0, book.puzzles.length - 1));
     state.idx = idx;
+    state.armoryRule = book.id === 'armory' && resolveArmoryRule
+      ? resolveArmoryRule(idx, state.armoryRule)
+      : null;
     const raw = book.puzzles[idx];
     const baseP = raw.N ? raw : compile(raw);
     book.puzzles[idx] = baseP;
@@ -85,10 +91,10 @@ export function createNavigator({
     const layout = chooseLayout(baseP.rows, baseP.cols, availW, availH, state.rotOverride, { minHeightPx });
     state.rotated = layout.rotated;
     state.P = state.rotated ? state.rotP : baseP;
-    const canonMarks = loadMarks(baseP);
+    const canonMarks = (forceFresh && freshMarks) ? freshMarks(baseP) : loadMarks(baseP);
     if (onLastSaveRaw) onLastSaveRaw(store.get(saveKey(baseP)));
     state.marks = state.rotated ? rotateMarksCW(baseP, state.rotP, canonMarks) : canonMarks;
-    const restored = sessionHistory.restore(baseP, state.rotP, state.rotated);
+    const restored = forceFresh ? { undo: [], redo: [] } : sessionHistory.restore(baseP, state.rotP, state.rotated);
     state.undo = restored.undo;
     state.redo = restored.redo;
     state.hint = null;
@@ -97,17 +103,23 @@ export function createNavigator({
 
     if (onAfterOpenPuzzle) onAfterOpenPuzzle({ book, idx, baseP, layout });
     const h = puzzleHash(baseP);
-    store.set(KEY_LAST, JSON.stringify({ book: book.id, idx, h }));
+    const lastEntry = { book: book.id, idx, h };
+    if (book.id === 'armory' && state.armoryRule) lastEntry.rule = state.armoryRule;
+    store.set(KEY_LAST, JSON.stringify(lastEntry));
     writeBookIdx(book.id, idx, h);
   }
 
-  async function openBook(bookId, pos = 0, { fromShare = false } = {}) {
+  async function openBook(bookId, pos = 0, { fromShare = false, armoryRule = null, forceFresh = false } = {}) {
     const entry = state.books.find((b) => b.id === bookId);
     if (!entry) return false;
     const seq = ++openBookSeq;
     let raw;
     try {
-      raw = await fetchBook(entry);
+      const [bookRows] = await Promise.all([
+        fetchBook(entry),
+        entry.id === 'armory' && onEnsureArmoryStates ? onEnsureArmoryStates() : null,
+      ]);
+      raw = bookRows;
     } catch {
       if (seq === openBookSeq) {
         toast(!isOnline()
@@ -120,10 +132,11 @@ export function createNavigator({
     if (!entry.id.startsWith('file:')) prevRegularBookId = entry.id;
     state.book = { id: entry.id, name: entry.name, v: entry.v || '', puzzles: raw };
     state.rotOverride = null;
+    state.armoryRule = entry.id === 'armory' ? (armoryRule || null) : null;
     progress.recordBookSolved(state.book);
     if (onBookLoaded) onBookLoaded(state.book);
     const resolved = resolveBookPosition(raw, pos);
-    openPuzzle(resolved.idx);
+    openPuzzle(resolved.idx, { forceFresh });
     if (fromShare && resolved.hashMissing) {
       toast('That linked puzzle was replaced in a book update — opened the puzzle in its spot instead.');
     }
@@ -256,7 +269,7 @@ export function createNavigator({
     });
   }
 
-  function resolveInitialTarget({ reqBook, reqPuzzle, reqHash, fallbackDefault }) {
+  function resolveInitialTarget({ reqBook, reqPuzzle, reqHash, reqRule = '', fallbackDefault }) {
     const parsedLast = readJsonObject(store, KEY_LAST);
     const last = typeof parsedLast.book === 'string' && Number.isInteger(parsedLast.idx) ? parsedLast : null;
     let bookId = reqBook || (last && last.book) || fallbackDefault || state.books[0].id;
@@ -269,7 +282,17 @@ export function createNavigator({
     const pos = !known ? savedBookPos(bookId)
       : hasUrlPos ? { idx: reqPuzzle !== null ? Math.max(0, (+reqPuzzle || 1) - 1) : 0, h: reqHash }
       : (last && last.book === bookId ? parseBookPos(last) : savedBookPos(bookId));
-    return { bookId, pos, known, fromShare: Boolean(known && reqHash) };
+    const armoryRule = bookId === 'armory'
+      ? (reqRule || (!reqBook && last && last.book === 'armory' && typeof last.rule === 'string' ? last.rule : ''))
+      : '';
+    return {
+      bookId,
+      pos,
+      known,
+      fromShare: Boolean(known && reqHash),
+      armoryRule: armoryRule || null,
+      forceFresh: Boolean(known && reqBook === 'armory' && (reqRule || reqPuzzle !== null)),
+    };
   }
 
   return {

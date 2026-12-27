@@ -1,7 +1,7 @@
 // Opt-in service worker for offline Loops play.
 // Registered only when the user enables "Offline play" in Settings.
 const CACHE_PREFIX = 'loops-';
-const SHELL_VERSION = 'bc490c887a';
+const SHELL_VERSION = '12845ca747';
 const APP_CACHE = `loops-app-${SHELL_VERSION}`;
 const BOOK_CACHE = 'loops-books-v1';
 const META_CACHE = 'loops-sw-meta';
@@ -16,6 +16,7 @@ const APP_SHELL = [
   'manifest.webmanifest',
   'changelog.md',
   'data/manifest.json',
+  'data/armory_states.json',
   'docs/how_to_solve.html',
   'js/board.js',
   'js/board_geom.js',
