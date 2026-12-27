@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { RULES, TIERS, TIER_INFO, HUMAN_ORDER } from '../js/rating.js';
+import { ruleDisplayName } from '../js/rule_names.js';
 import { VARIANTS_CANONICAL } from '../js/variants/index.js';
 import { LOCAL_MAX, HARD_MAX } from '../js/imagine.js';
 import { repoRoot, writeFileAtomic } from './_cli.mjs';
@@ -110,7 +111,9 @@ const say = (...lines) => out.push(...lines);
 
 const emitRuleMd = (r, heading = '###') => {
   const costLabel = imagineCostLabel(r);
-  say(`${heading} ${r.id}`, '', `*${r.tier}, ${costLabel}*`, '');
+  const title = ruleDisplayName(r.id);
+  const titleMd = title !== r.id ? `${title} (\`${r.id}\`)` : r.id;
+  say(`${heading} ${titleMd}`, '', `*${r.tier}, ${costLabel}*`, '');
   say(`${cap(r.label)}.`, '');
   const e = byRule.get(r.id);
   if (e) {
@@ -223,9 +226,13 @@ const renderRuleCardHtml = (r) => {
     body = `
       <p class="none">${esc(r.noDoc || 'No puzzle in the current corpus needed this rule as its cheapest next hint yet (cheaper rules resolved those positions first).')}</p>`;
   }
+  const title = ruleDisplayName(r.id);
+  const headingHtml = title !== r.id
+    ? `${esc(title)} <code class="rule-id">${esc(r.id)}</code>`
+    : `<code>${esc(r.id)}</code>`;
   return `
     <section class="rule-card" id="${esc(r.id)}">
-      <h3><code>${esc(r.id)}</code></h3>
+      <h3>${headingHtml}</h3>
       <div class="rule-meta">${esc(r.tier)}, ${esc(costLabel)}</div>
       <p>${esc(cap(r.label))}.</p>${body}
     </section>`;
@@ -340,6 +347,7 @@ htmlParts.push(`<!DOCTYPE html>
       background: var(--card); border: 1px solid var(--border); border-radius: 10px;
       padding: 16px 18px; margin: 14px 0;
     }
+    .rule-card h3 .rule-id { font-size: 0.78em; font-weight: 500; color: var(--muted); margin-left: 4px; }
     .rule-meta { color: var(--muted); font-size: 0.86rem; font-style: italic; margin-bottom: 8px; }
     .rule-img { display: block; margin: 12px 0 8px; }
     .rule-img img { max-width: 100%; width: 460px; height: auto; border-radius: 8px; border: 1px solid var(--border); background: #fff; }

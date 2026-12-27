@@ -32,7 +32,7 @@ import {
 import {
   KEY_SEEN_HELP, KEY_DARK, KEY_SOLVED, KEY_SOLVE_TIMES, KEY_ELAPSED_TIMES,
   KEY_COLOR_LINES, KEY_PATH_PALETTE, KEY_PATH_CUSTOM, KEY_AUTO_X, KEY_AUTO_SHADE,
-  KEY_INCREMENTAL_HINTS, KEY_SHOW_TIMER,
+  KEY_INCREMENTAL_HINTS, KEY_HINT_DEBUG, KEY_SHOW_TIMER,
 } from './storage_keys.js';
 import { createSolveTimer } from './timer.js';
 import {
@@ -101,6 +101,7 @@ const settings = {
   autoX: store.get(KEY_AUTO_X) === '1',
   autoShade: store.get(KEY_AUTO_SHADE) === '1',
   incrementalHints: store.get(KEY_INCREMENTAL_HINTS) !== '0',
+  hintDebug: store.get(KEY_HINT_DEBUG) !== '0',
   showTimer: store.get(KEY_SHOW_TIMER) === '1',
 };
 
@@ -511,7 +512,8 @@ function applyHintResult(h) {
   }
 
   renderActiveHint({
-    P: state.P, marks: state.marks, hint: h, analyse, board, showToast: showHint, onApply: applyHintMove,
+    P: state.P, marks: state.marks, hint: h, analyse, board, showToast: showHint,
+    onApply: applyHintMove, showDebug: settings.hintDebug,
   });
 }
 
@@ -562,7 +564,14 @@ function showInfo() {
   const full = P.fullBoard ? ' · Simple Loop' : '';
   const tier = P.tier ? ` · ${P.tier}` : '';
   const extra = beyondHints(P) ? ' (beyond hints)' : '';
-  const ruleTag = state.book && state.book.id === 'armory' && state.armoryRule ? ` · ${state.armoryRule}` : '';
+  let ruleTag = '';
+  if (state.book && state.book.id === 'armory' && state.armoryRule) {
+    const entry = armoryStates && armoryStates.byRule && armoryStates.byRule[state.armoryRule];
+    const friendly = entry && entry.name ? entry.name : state.armoryRule;
+    ruleTag = settings.hintDebug && friendly !== state.armoryRule
+      ? ` · ${friendly} (${state.armoryRule})`
+      : ` · ${friendly}`;
+  }
   const w = usesSquareDims(P) ? P.cols - 1 : P.cols;
   const h = usesSquareDims(P) ? P.rows - 1 : P.rows;
   const info = $('puz-info');
@@ -742,12 +751,23 @@ function renderBrowse() {
   renderBrowseDom({
     book: state.book,
     currentIdx: state.idx,
+    currentRule: state.armoryRule,
+    armoryStates: state.book.id === 'armory' ? armoryStates : null,
+    showDebug: settings.hintDebug,
     solved: progress.solvedSet(),
     hasSave: progress.hasSave,
     grid: $('browse-grid'),
     summary: $('browse-summary'),
     jumps: $('browse-jumps'),
-    onPick: (i) => { browseModal.close(); openPuzzle(i); },
+    onPick: (i, rule) => {
+      browseModal.close();
+      if (state.book.id === 'armory' && rule) {
+        state.armoryRule = rule;
+        openPuzzle(i, { forceFresh: true });
+      } else {
+        openPuzzle(i);
+      }
+    },
   });
 }
 
@@ -1184,6 +1204,19 @@ $('setting-incremental-hints').checked = settings.incrementalHints;
 $('setting-incremental-hints').addEventListener('change', (e) => {
   settings.incrementalHints = e.target.checked;
   store.set(KEY_INCREMENTAL_HINTS, settings.incrementalHints ? '1' : '0');
+});
+
+$('setting-hint-debug').checked = settings.hintDebug;
+$('setting-hint-debug').addEventListener('change', (e) => {
+  settings.hintDebug = e.target.checked;
+  store.set(KEY_HINT_DEBUG, settings.hintDebug ? '1' : '0');
+  if (state.P) showInfo();
+  if (state.hint && state.hint.visible && state.hint.kind === 'step') {
+    renderActiveHint({
+      P: state.P, marks: state.marks, hint: state.hint, analyse, board, showToast: showHint,
+      onApply: applyHintMove, showDebug: settings.hintDebug,
+    });
+  }
 });
 
 $('setting-show-timer').checked = settings.showTimer;

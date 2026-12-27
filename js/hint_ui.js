@@ -249,7 +249,23 @@ export function showHintToast({
   el.hidden = false;
 }
 
-export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast, onApply = null }) {
+/** Format hint toast header & repeat label according to `showDebug` (raw rule ID & cost vs player-friendly name). */
+export function formatHintHeader(h, { showDebug = true, full = true, count = '' } = {}) {
+  const friendly = h.ruleName || h.rule;
+  const hasDistinctName = Boolean(h.ruleName && h.ruleName !== h.rule);
+  if (!full) {
+    const label = showDebug
+      ? (hasDistinctName ? `${h.ruleName} (${h.rule})` : h.rule)
+      : friendly;
+    return { meta: `${h.tier} · ${label}${count} · where to look`, repeatLabel: showDebug ? h.rule : friendly };
+  }
+  const label = showDebug
+    ? (hasDistinctName ? `${h.ruleName} (${h.rule}, cost ${h.weight})` : `${h.rule} (cost ${h.weight})`)
+    : friendly;
+  return { meta: `${h.tier} · ${label}${count}`, repeatLabel: showDebug ? h.rule : friendly };
+}
+
+export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast, onApply = null, showDebug = true }) {
   const item = h.hints[h.index];
   const full = h.stage >= 2;
   const hasCounterfactual = Boolean(full && item.hyp && (
@@ -343,15 +359,14 @@ export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast,
       }
     : null;
   const count = h.hints.length > 1 ? ` · ${h.index + 1}/${h.hints.length}` : '';
+  const { meta, repeatLabel } = formatHintHeader(h, { showDebug, full, count });
   if (!full) {
-    const meta = `${h.tier} · ${h.rule}${count} · where to look`;
     showToast(meta, activeText, 'Press Hint again for the full deduction.', usedRoles, null, clueLabel, false, null, isChecker, activeAnnotations);
     return;
   }
-  const meta = `${h.tier} · ${h.rule} (cost ${h.weight})${count}`;
   const move = describeMarks(P, item.targets);
   const more = h.hints.length > 1
-    ? `Move: ${move}. Press Hint again for another firing of ${h.rule}.`
+    ? `Move: ${move}. Press Hint again for another firing of ${repeatLabel}.`
     : `Move: ${move}.`;
   const showingChain = Boolean(boardHint.chain && boardHint.chain.length);
   const lineLegend = showingChain
@@ -366,7 +381,7 @@ export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast,
         label: showHyp ? 'Show move' : 'Show contradiction',
         onClick: () => {
           h.showContradiction = !h.showContradiction;
-          renderActiveHint({ P, marks, hint: h, analyse, board, showToast, onApply });
+          renderActiveHint({ P, marks, hint: h, analyse, board, showToast, onApply, showDebug });
         },
       }
     : null;

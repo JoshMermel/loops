@@ -9,10 +9,12 @@ import {
   createProgressTracker, createSessionHistory, parseBookPos, resolveBookPosition,
   encodeSharedPuzzle, decodeSharedPuzzle, MAX_SHARED_PARAM_LEN, applyHintTargets,
 } from '../js/session.js';
+import fs from 'node:fs';
 import {
   bookPathOf, bookPathsOf, countTextForBook, resolvePickerView, classifyBrowseSections,
-  booksUnderPickerPath, pickRandomBook, pickRandomPuzzleIndex,
+  buildArmoryBrowseSections, booksUnderPickerPath, pickRandomBook, pickRandomPuzzleIndex,
 } from '../js/bookpicker.js';
+import { formatHintHeader } from '../js/hint_ui.js';
 import { createOfflineUI } from '../js/offline_ui.js';
 import { createModalManager, formatImportSummary, wireBackupButtons, wirePrintModal } from '../js/modals.js';
 import { checkMarksAgainstSolution } from '../js/hintcheck.js';
@@ -543,6 +545,30 @@ test('js/bookpicker.js resolves nested hierarchy, single-child unwrapping, and b
   const pickAll = pickRandomPuzzleIndex([pR1, pR2, pR3], allSolvedR, 1, () => 0);
   assert.equal(pickAll.allSolved, true);
   assert.notEqual(pickAll.idx, 1);
+
+  // Armory Browse groups all illustrated rules by puzzle family with jump pills
+  const armoryStates = JSON.parse(fs.readFileSync(new URL('../data/armory_states.json', import.meta.url), 'utf8'));
+  const armoryPlan = buildArmoryBrowseSections(armoryStates);
+  const totalListed = armoryPlan.sections.reduce((s, sec) => s + sec.items.length, 0);
+  assert.equal(totalListed, Object.keys(armoryStates.byRule).length);
+  assert.equal(armoryPlan.sections[0].label, 'Loop fundamentals');
+  assert.equal(armoryPlan.jumps.length, armoryPlan.sections.length);
+  assert.ok(armoryPlan.sections.some((s) => s.label === 'Masyu' && s.items.some((it) => it.rule === 'whiteStraight' && it.name === 'White goes straight')));
+
+  // Hint header formatting respects the debug toggle (raw rule ID & cost vs clean player-friendly name)
+  const hSample = { tier: 'Beginner', rule: 'slitherCount', ruleName: 'Satisfied number', weight: 2 };
+  assert.deepEqual(
+    formatHintHeader(hSample, { showDebug: true, full: true, count: '' }),
+    { meta: 'Beginner · Satisfied number (slitherCount, cost 2)', repeatLabel: 'slitherCount' },
+  );
+  assert.deepEqual(
+    formatHintHeader(hSample, { showDebug: false, full: true, count: '' }),
+    { meta: 'Beginner · Satisfied number', repeatLabel: 'Satisfied number' },
+  );
+  assert.deepEqual(
+    formatHintHeader(hSample, { showDebug: false, full: false, count: ' · 1/2' }),
+    { meta: 'Beginner · Satisfied number · 1/2 · where to look', repeatLabel: 'Satisfied number' },
+  );
 });
 
 test('js/offline_ui.js serializes toggle/refresh/disable operations, aborts superseded ops, and guards offline state', async () => {

@@ -848,6 +848,25 @@ svg [hidden] { display: none; }
 .browse-tile.bt-current { border-color: var(--primary-blue); box-shadow: 0 0 0 2px var(--primary-blue); }
 .browse-section-header { grid-column: 1 / -1; padding: 8px 2px 2px; margin-bottom: 2px; border-bottom: 1px solid var(--border-light); }
 .browse-section-name { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-secondary); }
+.browse-grid--armory { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; }
+.browse-armory-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 7px 9px; border-radius: 7px; cursor: pointer; text-align: left; min-width: 0;
+  border: 2px solid transparent; background: var(--border-light); color: var(--text-primary);
+}
+.browse-armory-item:hover { filter: brightness(0.95); }
+.browse-armory-item.bt-solved { background: var(--color-solved); color: #fff; }
+:root[data-theme="dark"] .browse-armory-item.bt-solved { color: #0b240e; }
+.browse-armory-item.bt-in-progress { background: var(--color-progress); color: var(--color-progress-text); }
+.browse-armory-item.bt-current { border-color: var(--primary-blue); box-shadow: 0 0 0 2px var(--primary-blue); }
+.browse-armory-main { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.browse-armory-name { font-size: 0.84rem; font-weight: 600; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.browse-armory-id { font-size: 0.72rem; opacity: 0.74; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.browse-armory-meta { flex-shrink: 0; }
+.browse-armory-tier {
+  display: inline-block; font-size: 0.68rem; font-weight: 700; padding: 1px 6px; border-radius: 999px;
+  background: color-mix(in srgb, currentColor 12%, transparent); color: inherit;
+}
 
 /* ---- Book picker ---- */
 .book-btn {

@@ -26,6 +26,7 @@ export const KEY_PATH_CUSTOM = 'loops_pathCustom';
 export const KEY_AUTO_X = 'loops_autoX';
 export const KEY_AUTO_SHADE = 'loops_autoShade';
 export const KEY_INCREMENTAL_HINTS = 'loops_incrementalHints';
+export const KEY_HINT_DEBUG = 'loops_hintDebug';
 export const KEY_SHOW_TIMER = 'loops_showTimer';
 export const KEY_CHANGELOG_SEEN = 'loops_changelog_seen';
 export const KEY_PRINT_SIZE = 'loops_printSize';

@@ -87,6 +87,7 @@
       background: var(--card); border: 1px solid var(--border); border-radius: 10px;
       padding: 16px 18px; margin: 14px 0;
     }
+    .rule-card h3 .rule-id { font-size: 0.78em; font-weight: 500; color: var(--muted); margin-left: 4px; }
     .rule-meta { color: var(--muted); font-size: 0.86rem; font-style: italic; margin-bottom: 8px; }
     .rule-img { display: block; margin: 12px 0 8px; }
     .rule-img img { max-width: 100%; width: 460px; height: auto; border-radius: 8px; border: 1px solid var(--border); background: #fff; }
@@ -181,7 +182,7 @@
       <p>A puzzle is rated <b>Beginner</b> when its hardest required step is in this tier: direct local deductions — basic clue rules, dead ends, forced exits, and not closing the loop early.</p>
 
     <section class="rule-card" id="faceBorder">
-      <h3><code>faceBorder</code></h3>
+      <h3>Shading border <code class="rule-id">faceBorder</code></h3>
       <div class="rule-meta">Beginner, cost 2</div>
       <p>An edge separating two adjacent squares already shaded on opposite sides (or an Inside square and the board border) must be drawn.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=36&amp;rule=faceBorder"><img src="images/faceBorder.svg" alt="faceBorder hint example" loading="lazy"></a>
@@ -190,7 +191,7 @@
     </section>
 
     <section class="rule-card" id="deadEnd">
-      <h3><code>deadEnd</code></h3>
+      <h3>Dead end <code class="rule-id">deadEnd</code></h3>
       <div class="rule-meta">Beginner, cost 4</div>
       <p>An empty cell with fewer than two exits left cannot be on the loop.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=43&amp;rule=deadEnd"><img src="images/deadEnd.svg" alt="deadEnd hint example" loading="lazy"></a>
@@ -199,7 +200,7 @@
     </section>
 
     <section class="rule-card" id="forcedExits">
-      <h3><code>forcedExits</code></h3>
+      <h3>Forced exits <code class="rule-id">forcedExits</code></h3>
       <div class="rule-meta">Beginner, cost 4</div>
       <p>A loop cell with only two exits left must use both.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=42&amp;rule=forcedExits"><img src="images/forcedExits.svg" alt="forcedExits hint example" loading="lazy"></a>
@@ -208,7 +209,7 @@
     </section>
 
     <section class="rule-card" id="noEarlyClose">
-      <h3><code>noEarlyClose</code></h3>
+      <h3>No early loop <code class="rule-id">noEarlyClose</code></h3>
       <div class="rule-meta">Beginner, cost 6</div>
       <p>A segment joining the two ends of one path would close the loop early.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=45&amp;rule=noEarlyClose"><img src="images/noEarlyClose.svg" alt="noEarlyClose hint example" loading="lazy"></a>
@@ -220,7 +221,7 @@
       <p>A puzzle is rated <b>Medium</b> when its hardest required step is in this tier: multi-step local patterns and basic border-anchored Inside/Outside shading (zero lookahead).</p>
 
     <section class="rule-card" id="closingCell">
-      <h3><code>closingCell</code></h3>
+      <h3>Dead-end loop closure <code class="rule-id">closingCell</code></h3>
       <div class="rule-meta">Medium, cost 11</div>
       <p>An empty cell whose only two exits meet one path cannot be on the loop.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=45&amp;rule=closingCell"><img src="images/closingCell.svg" alt="closingCell hint example" loading="lazy"></a>
@@ -229,7 +230,7 @@
     </section>
 
     <section class="rule-card" id="samePathExits">
-      <h3><code>samePathExits</code></h3>
+      <h3>Same-path escape <code class="rule-id">samePathExits</code></h3>
       <div class="rule-meta">Medium, cost 11</div>
       <p>A loop cell with three exits where two meet one path must use the third.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=98&amp;rule=samePathExits"><img src="images/samePathExits.svg" alt="samePathExits hint example" loading="lazy"></a>
@@ -238,7 +239,7 @@
     </section>
 
     <section class="rule-card" id="midNoEarlyClose">
-      <h3><code>midNoEarlyClose</code></h3>
+      <h3>Mid-loop avoids early loop <code class="rule-id">midNoEarlyClose</code></h3>
       <div class="rule-meta">Medium, cost 14</div>
       <p>A Mid-loop dot cannot extend symmetrically one step further on both sides if that would close a mini-loop.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=105&amp;rule=midNoEarlyClose"><img src="images/midNoEarlyClose.svg" alt="midNoEarlyClose hint example" loading="lazy"></a>
@@ -247,7 +248,7 @@
     </section>
 
     <section class="rule-card" id="shadePocket">
-      <h3><code>shadePocket</code></h3>
+      <h3>Enclosed shading pocket <code class="rule-id">shadePocket</code></h3>
       <div class="rule-meta">Medium, cost 15</div>
       <p>An unshaded pocket completely enclosed by Inside squares (must be Inside) or sealed off from the loop’s interior by Outside squares and the board edge (must be Outside).</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=109&amp;rule=shadePocket"><img src="images/shadePocket.svg" alt="shadePocket hint example" loading="lazy"></a>
@@ -256,7 +257,7 @@
     </section>
 
     <section class="rule-card" id="faceShade">
-      <h3><code>faceShade</code></h3>
+      <h3>Basic Inside/Outside shading <code class="rule-id">faceShade</code></h3>
       <div class="rule-meta">Medium, cost 18</div>
       <p>Basic inside/outside shading (crossing lines and X marks from the border) puts known colors on both sides of an edge.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=110&amp;rule=faceShade"><img src="images/faceShade.svg" alt="faceShade hint example" loading="lazy"></a>
@@ -268,7 +269,7 @@
       <p>A puzzle is rated <b>Hard</b> when its hardest required step is in this tier: clue-powered Inside/Outside shading, 2-clue local interactions, global loop topology (corridors, chokepoints, parity), symmetry, and short single-thread lookahead.</p>
 
     <section class="rule-card" id="boxStrand">
-      <h3><code>boxStrand</code></h3>
+      <h3>2×2 escape strand <code class="rule-id">boxStrand</code></h3>
       <div class="rule-meta">Hard, cost 26</div>
       <p>Closing two active corners of a 2×2 square cannot seal off both escapes of an open end on the opposite side.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=112&amp;rule=boxStrand"><img src="images/boxStrand.svg" alt="boxStrand hint example" loading="lazy"></a>
@@ -277,7 +278,7 @@
     </section>
 
     <section class="rule-card" id="clueShade">
-      <h3><code>clueShade</code></h3>
+      <h3>Clue shading <code class="rule-id">clueShade</code></h3>
       <div class="rule-meta">Hard, cost 28</div>
       <p>Direct 1-hop inside/outside shading from a straight-through diagonal (white circle, Mid-loop dot, white Shingoki, straight Detour, restricted gray circle/diamond), a 3-to-1 turning corner with 3 known squares, or a Slitherlink count/2-of-4 square.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=102&amp;rule=clueShade"><img src="images/clueShade.svg" alt="clueShade hint example" loading="lazy"></a>
@@ -286,7 +287,7 @@
     </section>
 
     <section class="rule-card" id="corridorNoEarlyClose">
-      <h3><code>corridorNoEarlyClose</code></h3>
+      <h3>Corridor loop closure <code class="rule-id">corridorNoEarlyClose</code></h3>
       <div class="rule-meta">Hard, cost 30</div>
       <p>A forced multi-cell corridor joining the two ends of one path (or forming an isolated closed ring) would close the loop early.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=116&amp;rule=corridorNoEarlyClose"><img src="images/corridorNoEarlyClose.svg" alt="corridorNoEarlyClose hint example" loading="lazy"></a>
@@ -295,7 +296,7 @@
     </section>
 
     <section class="rule-card" id="shadePocketWall">
-      <h3><code>shadePocketWall</code></h3>
+      <h3>Sealed shading pocket <code class="rule-id">shadePocketWall</code></h3>
       <div class="rule-meta">Hard, cost 33</div>
       <p>An unshaded pocket sealed off by drawn loop segments and shaded squares cannot reach the outside border (must be Inside) or the loop’s interior (must be Outside).</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=142&amp;rule=shadePocketWall"><img src="images/shadePocketWall.svg" alt="shadePocketWall hint example" loading="lazy"></a>
@@ -304,7 +305,7 @@
     </section>
 
     <section class="rule-card" id="shadeConnect">
-      <h3><code>shadeConnect</code></h3>
+      <h3>Shading connectivity <code class="rule-id">shadeConnect</code></h3>
       <div class="rule-meta">Hard, cost 34</div>
       <p>An Inside/Outside shading bottleneck square or doorway cannot trap an Outside pocket away from the border or split Inside regions apart.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=36&amp;rule=shadeConnect"><img src="images/shadeConnect.svg" alt="shadeConnect hint example" loading="lazy"></a>
@@ -313,7 +314,7 @@
     </section>
 
     <section class="rule-card" id="faceClue">
-      <h3><code>faceClue</code></h3>
+      <h3>Clue parity shading <code class="rule-id">faceClue</code></h3>
       <div class="rule-meta">Hard, cost 38</div>
       <p>Advanced inside/outside shading across 1–2 clues (white-circle or Mid-loop diagonals, black 3-to-1 corners, or relative coloring) shades a square Inside or Outside, or forces an edge.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=122&amp;rule=faceClue"><img src="images/faceClue.svg" alt="faceClue hint example" loading="lazy"></a>
@@ -322,7 +323,7 @@
     </section>
 
     <section class="rule-card" id="twoEndsJoin">
-      <h3><code>twoEndsJoin</code></h3>
+      <h3>Two-ends join <code class="rule-id">twoEndsJoin</code></h3>
       <div class="rule-meta">Hard, cost 44</div>
       <p>A sealed area with just two open ends must connect them, so their far ends cannot join early.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=147&amp;rule=twoEndsJoin"><img src="images/twoEndsJoin.svg" alt="twoEndsJoin hint example" loading="lazy"></a>
@@ -331,7 +332,7 @@
     </section>
 
     <section class="rule-card" id="faceSlitherChain">
-      <h3><code>faceSlitherChain</code></h3>
+      <h3>Slitherlink shading chain <code class="rule-id">faceSlitherChain</code></h3>
       <div class="rule-meta">Hard, cost 48</div>
       <p>A multi-clue Inside/Outside parity chain across 3+ Slitherlink or Block Slitherlink clues shades a square Inside or Outside, or forces an edge.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=148&amp;rule=faceSlitherChain"><img src="images/faceSlitherChain.svg" alt="faceSlitherChain hint example" loading="lazy"></a>
@@ -340,7 +341,7 @@
     </section>
 
     <section class="rule-card" id="chokepoint">
-      <h3><code>chokepoint</code></h3>
+      <h3>Small chokepoint <code class="rule-id">chokepoint</code></h3>
       <div class="rule-meta">Hard, cost 48</div>
       <p>Blocking this segment would cut off a small area or leave a single chokepoint cell.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=149&amp;rule=chokepoint"><img src="images/chokepoint.svg" alt="chokepoint hint example" loading="lazy"></a>
@@ -349,7 +350,7 @@
     </section>
 
     <section class="rule-card" id="faceClueChain">
-      <h3><code>faceClueChain</code></h3>
+      <h3>Multi-clue shading chain <code class="rule-id">faceClueChain</code></h3>
       <div class="rule-meta">Hard, cost 50</div>
       <p>A multi-clue Inside/Outside parity chain across 3+ clues shades a square Inside or Outside, or forces an edge.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=150&amp;rule=faceClueChain"><img src="images/faceClueChain.svg" alt="faceClueChain hint example" loading="lazy"></a>
@@ -358,7 +359,7 @@
     </section>
 
     <section class="rule-card" id="shadeConnectClue">
-      <h3><code>shadeConnectClue</code></h3>
+      <h3>Relative shading anchor <code class="rule-id">shadeConnectClue</code></h3>
       <div class="rule-meta">Hard, cost 51</div>
       <p>Advanced or relative Inside/Outside shading reveals a bottleneck square, doorway, or enclosed relative group — if one side of an unanchored group is cut off from the border or interior, the whole group anchors to Inside and Outside.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=151&amp;rule=shadeConnectClue"><img src="images/shadeConnectClue.svg" alt="shadeConnectClue hint example" loading="lazy"></a>
@@ -367,7 +368,7 @@
     </section>
 
     <section class="rule-card" id="parityPocket">
-      <h3><code>parityPocket</code></h3>
+      <h3>Small parity pocket <code class="rule-id">parityPocket</code></h3>
       <div class="rule-meta">Hard, cost 52</div>
       <p>The other choice would seal off a small pocket with an odd number of open ends.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=152&amp;rule=parityPocket"><img src="images/parityPocket.svg" alt="parityPocket hint example" loading="lazy"></a>
@@ -376,7 +377,7 @@
     </section>
 
     <section class="rule-card" id="imagineLocal">
-      <h3><code>imagineLocal</code></h3>
+      <h3>1-step lookahead <code class="rule-id">imagineLocal</code></h3>
       <div class="rule-meta">Hard, cost 60–63 (dynamic)</div>
       <p>Imagine a segment on or off at a clue or open end: one local step immediately breaks a rule.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=157&amp;rule=imagineLocal"><img src="images/imagineLocal.svg" alt="imagineLocal hint example" loading="lazy"></a>
@@ -385,7 +386,7 @@
     </section>
 
     <section class="rule-card" id="chokepointArea">
-      <h3><code>chokepointArea</code></h3>
+      <h3>Large chokepoint <code class="rule-id">chokepointArea</code></h3>
       <div class="rule-meta">Hard, cost 64</div>
       <p>Blocking this segment would cut off a large area or leave a single chokepoint cell.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=153&amp;rule=chokepointArea"><img src="images/chokepointArea.svg" alt="chokepointArea hint example" loading="lazy"></a>
@@ -394,7 +395,7 @@
     </section>
 
     <section class="rule-card" id="parityForces">
-      <h3><code>parityForces</code></h3>
+      <h3>Area parity <code class="rule-id">parityForces</code></h3>
       <div class="rule-meta">Hard, cost 68</div>
       <p>The other choice would seal off an area with an odd number of open ends.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=154&amp;rule=parityForces"><img src="images/parityForces.svg" alt="parityForces hint example" loading="lazy"></a>
@@ -403,7 +404,7 @@
     </section>
 
     <section class="rule-card" id="symmetry">
-      <h3><code>symmetry</code></h3>
+      <h3>Symmetric loop <code class="rule-id">symmetry</code></h3>
       <div class="rule-meta">Hard, cost 70</div>
       <p>A puzzle with exact symmetry and a unique solution must have a symmetric loop.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=155&amp;rule=symmetry"><img src="images/symmetry.svg" alt="symmetry hint example" loading="lazy"></a>
@@ -412,7 +413,7 @@
     </section>
 
     <section class="rule-card" id="imagineTrace">
-      <h3><code>imagineTrace</code></h3>
+      <h3>Short lookahead trace <code class="rule-id">imagineTrace</code></h3>
       <div class="rule-meta">Hard, cost 70–79 (dynamic)</div>
       <p>Imagine a segment on or off and trace one single thread 2–3 steps ahead until something breaks.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=158&amp;rule=imagineTrace"><img src="images/imagineTrace.svg" alt="imagineTrace hint example" loading="lazy"></a>
@@ -424,7 +425,7 @@
       <p>A puzzle is rated <b>Expert</b> when its hardest required step is in this tier: longer multi-front or area-parity lookahead chains and trial-and-contradiction deductions.</p>
 
     <section class="rule-card" id="imagineChain">
-      <h3><code>imagineChain</code></h3>
+      <h3>Deep lookahead chain <code class="rule-id">imagineChain</code></h3>
       <div class="rule-meta">Expert, cost ≥ 80 (dynamic)</div>
       <p>Imagine a segment on or off and follow a long, multi-front, or area-parity chain until something breaks.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=159&amp;rule=imagineChain"><img src="images/imagineChain.svg" alt="imagineChain hint example" loading="lazy"></a>
@@ -433,7 +434,7 @@
     </section>
 
     <section class="rule-card" id="tryEdge">
-      <h3><code>tryEdge</code></h3>
+      <h3>Trial and contradiction <code class="rule-id">tryEdge</code></h3>
       <div class="rule-meta">Expert, cost 120</div>
       <p>Trying a segment one way leads to a contradiction.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=156&amp;rule=tryEdge"><img src="images/tryEdge.svg" alt="tryEdge hint example" loading="lazy"></a>
@@ -448,7 +449,7 @@
       <p><b>White circles (○):</b> pass straight through and turn 90° at least once at an adjacent intersection. <b>Black circles (●):</b> turn 90° at the circle and go straight for at least two segments in both exit directions.</p>
 
     <section class="rule-card" id="whiteStraight">
-      <h3><code>whiteStraight</code></h3>
+      <h3>White goes straight <code class="rule-id">whiteStraight</code></h3>
       <div class="rule-meta">Beginner, cost 2</div>
       <p>A white circle blocked on one axis goes straight along the other.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=38&amp;rule=whiteStraight"><img src="images/whiteStraight.svg" alt="whiteStraight hint example" loading="lazy"></a>
@@ -457,7 +458,7 @@
     </section>
 
     <section class="rule-card" id="blackExtend">
-      <h3><code>blackExtend</code></h3>
+      <h3>Black extends two <code class="rule-id">blackExtend</code></h3>
       <div class="rule-meta">Beginner, cost 2</div>
       <p>A black circle continues straight two cells from an existing segment and turns away from the opposite side.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=39&amp;rule=blackExtend"><img src="images/blackExtend.svg" alt="blackExtend hint example" loading="lazy"></a>
@@ -466,7 +467,7 @@
     </section>
 
     <section class="rule-card" id="blackWall">
-      <h3><code>blackWall</code></h3>
+      <h3>Black away from wall <code class="rule-id">blackWall</code></h3>
       <div class="rule-meta">Beginner, cost 2</div>
       <p>A black circle blocked within two cells of a wall or cross must extend two cells the opposite way.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=39&amp;rule=blackWall"><img src="images/blackWall.svg" alt="blackWall hint example" loading="lazy"></a>
@@ -475,7 +476,7 @@
     </section>
 
     <section class="rule-card" id="blackAdjacent">
-      <h3><code>blackAdjacent</code></h3>
+      <h3>Adjacent black circles <code class="rule-id">blackAdjacent</code></h3>
       <div class="rule-meta">Beginner, cost 3</div>
       <p>Two touching black circles cannot connect, so each extends two cells away from the other.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=41&amp;rule=blackAdjacent"><img src="images/blackAdjacent.svg" alt="blackAdjacent hint example" loading="lazy"></a>
@@ -484,7 +485,7 @@
     </section>
 
     <section class="rule-card" id="whiteMustTurn">
-      <h3><code>whiteMustTurn</code></h3>
+      <h3>White must turn <code class="rule-id">whiteMustTurn</code></h3>
       <div class="rule-meta">Beginner, cost 3</div>
       <p>A white circle that goes straight at one end must turn at the other.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=42&amp;rule=whiteMustTurn"><img src="images/whiteMustTurn.svg" alt="whiteMustTurn hint example" loading="lazy"></a>
@@ -493,7 +494,7 @@
     </section>
 
     <section class="rule-card" id="blackPerp">
-      <h3><code>blackPerp</code></h3>
+      <h3>Black avoids turn <code class="rule-id">blackPerp</code></h3>
       <div class="rule-meta">Beginner, cost 5</div>
       <p>A black circle cannot enter a neighbor that already has a perpendicular segment.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=44&amp;rule=blackPerp"><img src="images/blackPerp.svg" alt="blackPerp hint example" loading="lazy"></a>
@@ -502,7 +503,7 @@
     </section>
 
     <section class="rule-card" id="threeWhites">
-      <h3><code>threeWhites</code></h3>
+      <h3>Three whites in a row <code class="rule-id">threeWhites</code></h3>
       <div class="rule-meta">Beginner, cost 8</div>
       <p>Three white circles in a row must all cross perpendicular to the row.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=43&amp;rule=threeWhites"><img src="images/threeWhites.svg" alt="threeWhites hint example" loading="lazy"></a>
@@ -511,7 +512,7 @@
     </section>
 
     <section class="rule-card" id="whiteBothStraight">
-      <h3><code>whiteBothStraight</code></h3>
+      <h3>White blocked by straights <code class="rule-id">whiteBothStraight</code></h3>
       <div class="rule-meta">Medium, cost 10</div>
       <p>A white circle cannot use an axis where both neighbors already continue straight.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=97&amp;rule=whiteBothStraight"><img src="images/whiteBothStraight.svg" alt="whiteBothStraight hint example" loading="lazy"></a>
@@ -520,7 +521,7 @@
     </section>
 
     <section class="rule-card" id="twoWhitesStraight">
-      <h3><code>twoWhitesStraight</code></h3>
+      <h3>Two touching whites <code class="rule-id">twoWhitesStraight</code></h3>
       <div class="rule-meta">Medium, cost 12</div>
       <p>Two touching white circles with a straight segment entering one cannot connect, so both cross perpendicular.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=99&amp;rule=twoWhitesStraight"><img src="images/twoWhitesStraight.svg" alt="twoWhitesStraight hint example" loading="lazy"></a>
@@ -529,7 +530,7 @@
     </section>
 
     <section class="rule-card" id="blackSandwich">
-      <h3><code>blackSandwich</code></h3>
+      <h3>Dot between two blacks <code class="rule-id">blackSandwich</code></h3>
       <div class="rule-meta">Medium, cost 13</div>
       <p>The dot between two black circles two cells apart cannot turn, so blocking one sideways exit crosses out the other.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=102&amp;rule=blackSandwich"><img src="images/blackSandwich.svg" alt="blackSandwich hint example" loading="lazy"></a>
@@ -538,7 +539,7 @@
     </section>
 
     <section class="rule-card" id="whiteNoTurnAxis">
-      <h3><code>whiteNoTurnAxis</code></h3>
+      <h3>White needs a turn <code class="rule-id">whiteNoTurnAxis</code></h3>
       <div class="rule-meta">Medium, cost 14</div>
       <p>A white circle cannot use an axis whose two neighbors are both unable to turn.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=103&amp;rule=whiteNoTurnAxis"><img src="images/whiteNoTurnAxis.svg" alt="whiteNoTurnAxis hint example" loading="lazy"></a>
@@ -547,7 +548,7 @@
     </section>
 
     <section class="rule-card" id="blackNoEarlyClose">
-      <h3><code>blackNoEarlyClose</code></h3>
+      <h3>Black avoids early loop <code class="rule-id">blackNoEarlyClose</code></h3>
       <div class="rule-meta">Medium, cost 14</div>
       <p>A black circle cannot extend two cells into the other end of its own path and close the loop early.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=104&amp;rule=blackNoEarlyClose"><img src="images/blackNoEarlyClose.svg" alt="blackNoEarlyClose hint example" loading="lazy"></a>
@@ -556,7 +557,7 @@
     </section>
 
     <section class="rule-card" id="blackTwoDiagWhites">
-      <h3><code>blackTwoDiagWhites</code></h3>
+      <h3>Black between diagonal whites <code class="rule-id">blackTwoDiagWhites</code></h3>
       <div class="rule-meta">Medium, cost 15</div>
       <p>A black circle flanked by two diagonally adjacent white circles cannot extend between them.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=106&amp;rule=blackTwoDiagWhites"><img src="images/blackTwoDiagWhites.svg" alt="blackTwoDiagWhites hint example" loading="lazy"></a>
@@ -565,7 +566,7 @@
     </section>
 
     <section class="rule-card" id="blackDiagWhite">
-      <h3><code>blackDiagWhite</code></h3>
+      <h3>Black &amp; diagonal white <code class="rule-id">blackDiagWhite</code></h3>
       <div class="rule-meta">Medium, cost 16</div>
       <p>A black circle cannot take both legs flanking a diagonal white circle, forcing its remaining leg, banning an opposite corner turn, or extending past opposite diagonal whites.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=107&amp;rule=blackDiagWhite"><img src="images/blackDiagWhite.svg" alt="blackDiagWhite hint example" loading="lazy"></a>
@@ -574,7 +575,7 @@
     </section>
 
     <section class="rule-card" id="blackWhiteNoTurn">
-      <h3><code>blackWhiteNoTurn</code></h3>
+      <h3>Black blocked by white <code class="rule-id">blackWhiteNoTurn</code></h3>
       <div class="rule-meta">Medium, cost 16</div>
       <p>A black circle cannot extend into a white circle two cells away whose far side cannot turn.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=108&amp;rule=blackWhiteNoTurn"><img src="images/blackWhiteNoTurn.svg" alt="blackWhiteNoTurn hint example" loading="lazy"></a>
@@ -583,7 +584,7 @@
     </section>
 
     <section class="rule-card" id="whiteCornerPinch">
-      <h3><code>whiteCornerPinch</code></h3>
+      <h3>White corner pinch <code class="rule-id">whiteCornerPinch</code></h3>
       <div class="rule-meta">Hard, cost 26</div>
       <p>A two-exit corner diagonally next to a white circle cannot pinch both of its already-active neighbors.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=113&amp;rule=whiteCornerPinch"><img src="images/whiteCornerPinch.svg" alt="whiteCornerPinch hint example" loading="lazy"></a>
@@ -592,7 +593,7 @@
     </section>
 
     <section class="rule-card" id="whiteDeadEndPinch">
-      <h3><code>whiteDeadEndPinch</code></h3>
+      <h3>White 2×2 pinch <code class="rule-id">whiteDeadEndPinch</code></h3>
       <div class="rule-meta">Hard, cost 27</div>
       <p>A segment completing two sides of a 2×2 square beside a white circle cannot pinch both of its axes.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=114&amp;rule=whiteDeadEndPinch"><img src="images/whiteDeadEndPinch.svg" alt="whiteDeadEndPinch hint example" loading="lazy"></a>
@@ -601,7 +602,7 @@
     </section>
 
     <section class="rule-card" id="blackStraightShade">
-      <h3><code>blackStraightShade</code></h3>
+      <h3>Black shading block <code class="rule-id">blackStraightShade</code></h3>
       <div class="rule-meta">Hard, cost 36</div>
       <p>A loop cannot pass straight through a vertex flanked by two same-side diagonal squares, blocking a black circle from extending through it.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=143&amp;rule=blackStraightShade"><img src="images/blackStraightShade.svg" alt="blackStraightShade hint example" loading="lazy"></a>
@@ -610,7 +611,7 @@
     </section>
 
     <section class="rule-card" id="blackBothTurnsFail">
-      <h3><code>blackBothTurnsFail</code></h3>
+      <h3>Black both turns fail <code class="rule-id">blackBothTurnsFail</code></h3>
       <div class="rule-meta">Hard, cost 42</div>
       <p>Imagining a black circle extending one way leaves both perpendicular turns immediately breaking a rule, forcing it the opposite way.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=145&amp;rule=blackBothTurnsFail"><img src="images/blackBothTurnsFail.svg" alt="blackBothTurnsFail hint example" loading="lazy"></a>
@@ -626,7 +627,7 @@
       </ul>
 
     <section class="rule-card" id="grayMustBeBlack">
-      <h3><code>grayMustBeBlack</code></h3>
+      <h3>Gray must be black <code class="rule-id">grayMustBeBlack</code></h3>
       <div class="rule-meta">Beginner, cost 2</div>
       <p>A gray circle that cannot go straight along either axis must be black.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=37&amp;rule=grayMustBeBlack"><img src="images/grayMustBeBlack.svg" alt="grayMustBeBlack hint example" loading="lazy"></a>
@@ -635,7 +636,7 @@
     </section>
 
     <section class="rule-card" id="grayMustBeWhite">
-      <h3><code>grayMustBeWhite</code></h3>
+      <h3>Gray must be white <code class="rule-id">grayMustBeWhite</code></h3>
       <div class="rule-meta">Beginner, cost 3</div>
       <p>A gray circle that cannot extend two straight segments along both axes must be white.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=40&amp;rule=grayMustBeWhite"><img src="images/grayMustBeWhite.svg" alt="grayMustBeWhite hint example" loading="lazy"></a>
@@ -644,7 +645,7 @@
     </section>
 
     <section class="rule-card" id="slither3GrayWhite">
-      <h3><code>slither3GrayWhite</code></h3>
+      <h3>Gray circle on Slitherlink 3 <code class="rule-id">slither3GrayWhite</code></h3>
       <div class="rule-meta">Medium, cost 11</div>
       <p>A gray Masyu circle on a corner of a Slitherlink 3 can never be black, so it must be white.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=91&amp;rule=slither3GrayWhite"><img src="images/slither3GrayWhite.svg" alt="slither3GrayWhite hint example" loading="lazy"></a>
@@ -653,7 +654,7 @@
     </section>
 
     <section class="rule-card" id="grayWhiteNoTurn">
-      <h3><code>grayWhiteNoTurn</code></h3>
+      <h3>Gray cannot turn as white <code class="rule-id">grayWhiteNoTurn</code></h3>
       <div class="rule-meta">Medium, cost 12</div>
       <p>A gray circle that cannot make a valid white-circle turn on either axis must be black.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=100&amp;rule=grayWhiteNoTurn"><img src="images/grayWhiteNoTurn.svg" alt="grayWhiteNoTurn hint example" loading="lazy"></a>
@@ -662,7 +663,7 @@
     </section>
 
     <section class="rule-card" id="grayCommonEdge">
-      <h3><code>grayCommonEdge</code></h3>
+      <h3>Gray forced either way <code class="rule-id">grayCommonEdge</code></h3>
       <div class="rule-meta">Medium, cost 13</div>
       <p>An edge around a gray circle that is forced whether the circle turns out white or black is forced immediately.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=101&amp;rule=grayCommonEdge"><img src="images/grayCommonEdge.svg" alt="grayCommonEdge hint example" loading="lazy"></a>
@@ -671,7 +672,7 @@
     </section>
 
     <section class="rule-card" id="grayNoEarlyClose">
-      <h3><code>grayNoEarlyClose</code></h3>
+      <h3>Gray avoids early loop <code class="rule-id">grayNoEarlyClose</code></h3>
       <div class="rule-meta">Hard, cost 27</div>
       <p>A gray circle at one end of an open path cannot turn 90° toward the other end if its forced two-cell black leg would close the loop early.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=115&amp;rule=grayNoEarlyClose"><img src="images/grayNoEarlyClose.svg" alt="grayNoEarlyClose hint example" loading="lazy"></a>
@@ -680,7 +681,7 @@
     </section>
 
     <section class="rule-card" id="graySameDiag">
-      <h3><code>graySameDiag</code></h3>
+      <h3>Gray same-side diagonal <code class="rule-id">graySameDiag</code></h3>
       <div class="rule-meta">Hard, cost 31</div>
       <p>A gray circle or Shingoki diamond flanked by two same-side diagonal squares cannot pass straight through and must turn (black/dark).</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=117&amp;rule=graySameDiag"><img src="images/graySameDiag.svg" alt="graySameDiag hint example" loading="lazy"></a>
@@ -695,7 +696,7 @@
       <p>Each number <b>0–3</b> sits inside a grid square and tells how many of that square’s four sides belong to the single closed loop (blank squares can have any number of sides).</p>
 
     <section class="rule-card" id="slitherZero">
-      <h3><code>slitherZero</code></h3>
+      <h3>Zero square <code class="rule-id">slitherZero</code></h3>
       <div class="rule-meta">Beginner, cost 2</div>
       <p>A 0 square has no loop segments around it.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=1&amp;rule=slitherZero"><img src="images/slitherZero.svg" alt="slitherZero hint example" loading="lazy"></a>
@@ -704,7 +705,7 @@
     </section>
 
     <section class="rule-card" id="slitherCount">
-      <h3><code>slitherCount</code></h3>
+      <h3>Satisfied number <code class="rule-id">slitherCount</code></h3>
       <div class="rule-meta">Beginner, cost 2</div>
       <p>A numbered square whose remaining edges match its count must fill or cross them out.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=2&amp;rule=slitherCount"><img src="images/slitherCount.svg" alt="slitherCount hint example" loading="lazy"></a>
@@ -713,7 +714,7 @@
     </section>
 
     <section class="rule-card" id="slitherCorner">
-      <h3><code>slitherCorner</code></h3>
+      <h3>Corner 3 or 1 <code class="rule-id">slitherCorner</code></h3>
       <div class="rule-meta">Beginner, cost 3</div>
       <p>A 3 or 1 at a blocked corner forces both of its corner sides on (for 3) or off (for 1).</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=3&amp;rule=slitherCorner"><img src="images/slitherCorner.svg" alt="slitherCorner hint example" loading="lazy"></a>
@@ -722,7 +723,7 @@
     </section>
 
     <section class="rule-card" id="slitherAdjacent3">
-      <h3><code>slitherAdjacent3</code></h3>
+      <h3>Adjacent 3s <code class="rule-id">slitherAdjacent3</code></h3>
       <div class="rule-meta">Beginner, cost 5</div>
       <p>Two orthogonally adjacent 3s force three parallel segments and cross out the shared-vertex extensions.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=4&amp;rule=slitherAdjacent3"><img src="images/slitherAdjacent3.svg" alt="slitherAdjacent3 hint example" loading="lazy"></a>
@@ -731,7 +732,7 @@
     </section>
 
     <section class="rule-card" id="slitherDiag3">
-      <h3><code>slitherDiag3</code></h3>
+      <h3>Diagonal 3s <code class="rule-id">slitherDiag3</code></h3>
       <div class="rule-meta">Beginner, cost 6</div>
       <p>Two diagonally adjacent 3s force both outer corners on.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=5&amp;rule=slitherDiag3"><img src="images/slitherDiag3.svg" alt="slitherDiag3 hint example" loading="lazy"></a>
@@ -740,7 +741,7 @@
     </section>
 
     <section class="rule-card" id="slitherLineIn">
-      <h3><code>slitherLineIn</code></h3>
+      <h3>Line into a 3 <code class="rule-id">slitherLineIn</code></h3>
       <div class="rule-meta">Beginner, cost 6</div>
       <p>A segment entering a corner of an open 3 square forces both opposite sides on and blocks the other outside exit.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=6&amp;rule=slitherLineIn"><img src="images/slitherLineIn.svg" alt="slitherLineIn hint example" loading="lazy"></a>
@@ -749,7 +750,7 @@
     </section>
 
     <section class="rule-card" id="slitherReducedCorner">
-      <h3><code>slitherReducedCorner</code></h3>
+      <h3>Reduced corner 2 <code class="rule-id">slitherReducedCorner</code></h3>
       <div class="rule-meta">Medium, cost 8</div>
       <p>A 2 at a blocked corner with one opposite side already crossed out or drawn forces both corner sides on (and the last side off) or off (and the last side on).</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=3&amp;rule=slitherReducedCorner"><img src="images/slitherReducedCorner.svg" alt="slitherReducedCorner hint example" loading="lazy"></a>
@@ -758,7 +759,7 @@
     </section>
 
     <section class="rule-card" id="slitherCorner2">
-      <h3><code>slitherCorner2</code></h3>
+      <h3>Corner 2 couple <code class="rule-id">slitherCorner2</code></h3>
       <div class="rule-meta">Medium, cost 10</div>
       <p>A 2 at a blocked corner couples its two corner sides (both on or both off), forcing exits at its adjacent and opposite corners.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=46&amp;rule=slitherCorner2"><img src="images/slitherCorner2.svg" alt="slitherCorner2 hint example" loading="lazy"></a>
@@ -767,7 +768,7 @@
     </section>
 
     <section class="rule-card" id="slither1Exit">
-      <h3><code>slither1Exit</code></h3>
+      <h3>Corner-exit 1 <code class="rule-id">slither1Exit</code></h3>
       <div class="rule-meta">Medium, cost 10</div>
       <p>A 1 whose only two open sides meet at one corner must send exactly one outside segment from that corner.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=47&amp;rule=slither1Exit"><img src="images/slither1Exit.svg" alt="slither1Exit hint example" loading="lazy"></a>
@@ -776,7 +777,7 @@
     </section>
 
     <section class="rule-card" id="slitherReducedLineIn">
-      <h3><code>slitherReducedLineIn</code></h3>
+      <h3>Line into reduced square <code class="rule-id">slitherReducedLineIn</code></h3>
       <div class="rule-meta">Medium, cost 10</div>
       <p>A segment entering a corner of a reduced square with one spare open side (e.g. a 2 with one X, or a 1 with two Xs) forces its far open side on and blocks the other outside exit.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=5&amp;rule=slitherReducedLineIn"><img src="images/slitherReducedLineIn.svg" alt="slitherReducedLineIn hint example" loading="lazy"></a>
@@ -785,7 +786,7 @@
     </section>
 
     <section class="rule-card" id="slitherReducedExit">
-      <h3><code>slitherReducedExit</code></h3>
+      <h3>Reduced corner exit <code class="rule-id">slitherReducedExit</code></h3>
       <div class="rule-meta">Medium, cost 11</div>
       <p>A 2 (with one line and one X) or 3 (with two lines) needing one of its two remaining sides at a corner must send exactly one outside segment from that corner.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=48&amp;rule=slitherReducedExit"><img src="images/slitherReducedExit.svg" alt="slitherReducedExit hint example" loading="lazy"></a>
@@ -794,7 +795,7 @@
     </section>
 
     <section class="rule-card" id="slither2DiagExit">
-      <h3><code>slither2DiagExit</code></h3>
+      <h3>Line across a 2 <code class="rule-id">slither2DiagExit</code></h3>
       <div class="rule-meta">Medium, cost 11</div>
       <p>A segment forced into one corner of a 2 forces exactly one outside segment at the diagonally opposite corner.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=49&amp;rule=slither2DiagExit"><img src="images/slither2DiagExit.svg" alt="slither2DiagExit hint example" loading="lazy"></a>
@@ -803,7 +804,7 @@
     </section>
 
     <section class="rule-card" id="slither1LineIn">
-      <h3><code>slither1LineIn</code></h3>
+      <h3>Line into a 1 <code class="rule-id">slither1LineIn</code></h3>
       <div class="rule-meta">Medium, cost 12</div>
       <p>A segment forced into a corner of a 1 crosses out its two opposite sides.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=48&amp;rule=slither1LineIn"><img src="images/slither1LineIn.svg" alt="slither1LineIn hint example" loading="lazy"></a>
@@ -812,7 +813,7 @@
     </section>
 
     <section class="rule-card" id="slitherCornerDiag3">
-      <h3><code>slitherCornerDiag3</code></h3>
+      <h3>Corner diagonal 3s <code class="rule-id">slitherCornerDiag3</code></h3>
       <div class="rule-meta">Medium, cost 13</div>
       <p>Two diagonal 3s flanking a board corner cannot wrap around the corner without closing an isolated loop, forcing the corner off and the two inner edges on.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=52&amp;rule=slitherCornerDiag3"><img src="images/slitherCornerDiag3.svg" alt="slitherCornerDiag3 hint example" loading="lazy"></a>
@@ -821,7 +822,7 @@
     </section>
 
     <section class="rule-card" id="slitherDiag32">
-      <h3><code>slitherDiag32</code></h3>
+      <h3>Diagonal 3–2–3 chain <code class="rule-id">slitherDiag32</code></h3>
       <div class="rule-meta">Medium, cost 14</div>
       <p>A diagonal chain of 2s between two 3s forces both outer corners on.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=47&amp;rule=slitherDiag32"><img src="images/slitherDiag32.svg" alt="slitherDiag32 hint example" loading="lazy"></a>
@@ -830,7 +831,7 @@
     </section>
 
     <section class="rule-card" id="slither23">
-      <h3><code>slither23</code></h3>
+      <h3>Adjacent 2 and 3 <code class="rule-id">slither23</code></h3>
       <div class="rule-meta">Medium, cost 14</div>
       <p>A 2 beside a 3 with its far side crossed out blocks both outward extensions from their shared corners (and an extension entering a shared corner forces the 2’s far side on).</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=53&amp;rule=slither23"><img src="images/slither23.svg" alt="slither23 hint example" loading="lazy"></a>
@@ -839,7 +840,7 @@
     </section>
 
     <section class="rule-card" id="faceSlither">
-      <h3><code>faceSlither</code></h3>
+      <h3>Slitherlink shading <code class="rule-id">faceSlither</code></h3>
       <div class="rule-meta">Hard, cost 30</div>
       <p>Inside/outside shading around 1–2 numbered Slitherlink squares (and circles on hybrids) — a 2 always has two Inside and two Outside neighbors, a 1 has three matching its own color and one opposite, and a 3 has three opposite and one matching — shades a square Inside or Outside, or forces an edge.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=146&amp;rule=faceSlither"><img src="images/faceSlither.svg" alt="faceSlither hint example" loading="lazy"></a>
@@ -848,7 +849,7 @@
     </section>
 
     <section class="rule-card" id="slitherPair">
-      <h3><code>slitherPair</code></h3>
+      <h3>Slitherlink clue pair <code class="rule-id">slitherPair</code></h3>
       <div class="rule-meta">Hard, cost 42</div>
       <p>Two neighboring Slitherlink squares interact: spending one tight square’s remaining blank or drawn side on an edge would immediately break its neighbor’s count.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=48&amp;rule=slitherPair"><img src="images/slitherPair.svg" alt="slitherPair hint example" loading="lazy"></a>
@@ -863,7 +864,7 @@
       <p>Every teal dot sits either on an intersection (even straight run: 2, 4, …) or on a segment midpoint (odd straight run: 1, 3, …). The single closed loop must pass <b>straight through</b> every teal dot with <b>equal straight lengths</b> on both sides up to the 90° turns at each end. Because intersection dots always go straight through, diagonal Inside/Outside shading (<a href="#faceClue"><code>faceClue</code></a>) also applies to them.</p>
 
     <section class="rule-card" id="midVertexAxis">
-      <h3><code>midVertexAxis</code></h3>
+      <h3>Mid-loop forced axis <code class="rule-id">midVertexAxis</code></h3>
       <div class="rule-meta">Beginner, cost 3</div>
       <p>A Mid-loop dot on an intersection whose one direction is blocked goes straight the other way.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=7&amp;rule=midVertexAxis"><img src="images/midVertexAxis.svg" alt="midVertexAxis hint example" loading="lazy"></a>
@@ -872,7 +873,7 @@
     </section>
 
     <section class="rule-card" id="midSymExtend">
-      <h3><code>midSymExtend</code></h3>
+      <h3>Mid-loop symmetric extend <code class="rule-id">midSymExtend</code></h3>
       <div class="rule-meta">Beginner, cost 4</div>
       <p>When a Mid-loop straight segment extends further on one side, extend the opposite side to match.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=8&amp;rule=midSymExtend"><img src="images/midSymExtend.svg" alt="midSymExtend hint example" loading="lazy"></a>
@@ -881,7 +882,7 @@
     </section>
 
     <section class="rule-card" id="midSymCap">
-      <h3><code>midSymCap</code></h3>
+      <h3>Mid-loop symmetric turn <code class="rule-id">midSymCap</code></h3>
       <div class="rule-meta">Beginner, cost 5</div>
       <p>When one side of a Mid-loop segment must turn, the matching distance on the opposite side must also turn.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=8&amp;rule=midSymCap"><img src="images/midSymCap.svg" alt="midSymCap hint example" loading="lazy"></a>
@@ -890,7 +891,7 @@
     </section>
 
     <section class="rule-card" id="midLengthForce">
-      <h3><code>midLengthForce</code></h3>
+      <h3>Mid-loop forced length <code class="rule-id">midLengthForce</code></h3>
       <div class="rule-meta">Medium, cost 11</div>
       <p>Eliminating impossible stop lengths along a Mid-loop dot forces its straight run to extend or turn.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=54&amp;rule=midLengthForce"><img src="images/midLengthForce.svg" alt="midLengthForce hint example" loading="lazy"></a>
@@ -899,7 +900,7 @@
     </section>
 
     <section class="rule-card" id="midVertexParity">
-      <h3><code>midVertexParity</code></h3>
+      <h3>Mid-loop axis fit <code class="rule-id">midVertexParity</code></h3>
       <div class="rule-meta">Medium, cost 12</div>
       <p>An intersection Mid-loop dot with no valid symmetric length along one axis runs along the other.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=55&amp;rule=midVertexParity"><img src="images/midVertexParity.svg" alt="midVertexParity hint example" loading="lazy"></a>
@@ -908,7 +909,7 @@
     </section>
 
     <section class="rule-card" id="midPair">
-      <h3><code>midPair</code></h3>
+      <h3>Mid-loop pair <code class="rule-id">midPair</code></h3>
       <div class="rule-meta">Hard, cost 42</div>
       <p>Two Mid-loop dots interact: orienting, stopping, or extending one leaves the other with no valid symmetric straight segment.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=118&amp;rule=midPair"><img src="images/midPair.svg" alt="midPair hint example" loading="lazy"></a>
@@ -923,7 +924,7 @@
       <p>Blocked wall tiles cannot be entered by the loop. <b>White walls</b> must lie <b>Inside</b> the loop, <b>black walls</b> must lie <b>Outside</b> the loop, and <b>gray walls</b> may lie on either side. Each numbered arrow counts the total number of loop segments running <b>parallel</b> to the arrow from that tile all the way to the board edge (looking past any other wall tiles). White and black walls automatically anchor Inside/Outside shading (<a href="#faceShade"><code>faceShade</code></a>).</p>
 
     <section class="rule-card" id="castleZero">
-      <h3><code>castleZero</code></h3>
+      <h3>Zero arrow <code class="rule-id">castleZero</code></h3>
       <div class="rule-meta">Beginner, cost 2</div>
       <p>A 0 arrow crosses out every parallel segment along its ray.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=9&amp;rule=castleZero"><img src="images/castleZero.svg" alt="castleZero hint example" loading="lazy"></a>
@@ -932,7 +933,7 @@
     </section>
 
     <section class="rule-card" id="castleCount">
-      <h3><code>castleCount</code></h3>
+      <h3>Satisfied arrow <code class="rule-id">castleCount</code></h3>
       <div class="rule-meta">Beginner, cost 2</div>
       <p>A numbered arrow whose open segments match its count fills or crosses out the rest of its ray.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=10&amp;rule=castleCount"><img src="images/castleCount.svg" alt="castleCount hint example" loading="lazy"></a>
@@ -941,7 +942,7 @@
     </section>
 
     <section class="rule-card" id="castleWallEdge">
-      <h3><code>castleWallEdge</code></h3>
+      <h3>Wall border edge <code class="rule-id">castleWallEdge</code></h3>
       <div class="rule-meta">Beginner, cost 3</div>
       <p>An edge directly separating a white (inside) wall from the border or a black (outside) wall must be drawn, while same-color gaps are crossed out.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=11&amp;rule=castleWallEdge"><img src="images/castleWallEdge.svg" alt="castleWallEdge hint example" loading="lazy"></a>
@@ -950,7 +951,7 @@
     </section>
 
     <section class="rule-card" id="castleRayDiff">
-      <h3><code>castleRayDiff</code></h3>
+      <h3>Parallel arrow difference <code class="rule-id">castleRayDiff</code></h3>
       <div class="rule-meta">Medium, cost 10</div>
       <p>Two same-direction arrows in the same row or column pin the exact segment count in the gap between them.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=56&amp;rule=castleRayDiff"><img src="images/castleRayDiff.svg" alt="castleRayDiff hint example" loading="lazy"></a>
@@ -959,7 +960,7 @@
     </section>
 
     <section class="rule-card" id="castleTurnPair">
-      <h3><code>castleTurnPair</code></h3>
+      <h3>Arrow turn capacity <code class="rule-id">castleTurnPair</code></h3>
       <div class="rule-meta">Medium, cost 11</div>
       <p>Forced turns and at-most-1 turn pairs along an arrow ray pin its minimum or maximum segment capacity to the arrow count.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=57&amp;rule=castleTurnPair"><img src="images/castleTurnPair.svg" alt="castleTurnPair hint example" loading="lazy"></a>
@@ -968,7 +969,7 @@
     </section>
 
     <section class="rule-card" id="castleRunBound">
-      <h3><code>castleRunBound</code></h3>
+      <h3>Arrow straight corridor <code class="rule-id">castleRunBound</code></h3>
       <div class="rule-meta">Medium, cost 12</div>
       <p>A coupled straight corridor along an arrow ray that is too long to fit, too big to omit, or the sole odd-length piece for parity is forced on or off.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=58&amp;rule=castleRunBound"><img src="images/castleRunBound.svg" alt="castleRunBound hint example" loading="lazy"></a>
@@ -977,7 +978,7 @@
     </section>
 
     <section class="rule-card" id="castleTurnExit">
-      <h3><code>castleTurnExit</code></h3>
+      <h3>Arrow forced turn exit <code class="rule-id">castleTurnExit</code></h3>
       <div class="rule-meta">Medium, cost 13</div>
       <p>A perpendicular exit along an arrow ray is forced on when blocking it would couple a straight run that cannot match the arrow count.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=59&amp;rule=castleTurnExit"><img src="images/castleTurnExit.svg" alt="castleTurnExit hint example" loading="lazy"></a>
@@ -986,7 +987,7 @@
     </section>
 
     <section class="rule-card" id="castleRayDP">
-      <h3><code>castleRayDP</code></h3>
+      <h3>Arrow corridor chain <code class="rule-id">castleRayDP</code></h3>
       <div class="rule-meta">Hard, cost 30</div>
       <p>A coupled chain of turn limits and straight corridors along an arrow ray pins its remaining segments (or forces a perpendicular exit).</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=119&amp;rule=castleRayDP"><img src="images/castleRayDP.svg" alt="castleRayDP hint example" loading="lazy"></a>
@@ -995,7 +996,7 @@
     </section>
 
     <section class="rule-card" id="castleCrossRay">
-      <h3><code>castleCrossRay</code></h3>
+      <h3>Crossing arrow rays <code class="rule-id">castleCrossRay</code></h3>
       <div class="rule-meta">Hard, cost 32</div>
       <p>A turn requirement along one arrow ray pins the segment count of a crossing perpendicular arrow ray.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=120&amp;rule=castleCrossRay"><img src="images/castleCrossRay.svg" alt="castleCrossRay hint example" loading="lazy"></a>
@@ -1010,7 +1011,7 @@
       <p>Also known as <b>Bag</b> or <b>Cave</b>. Every circled number sits strictly <b>Inside</b> the single closed loop and counts the total number of <b>Inside</b> squares orthogonally visible from that square in all four directions (up, down, left, right), <b>including itself</b>, stopping in each direction at the loop fence or board edge. Every Corral square automatically anchors Inside/Outside shading (<a href="#faceShade"><code>faceShade</code></a>).</p>
 
     <section class="rule-card" id="corralEdge">
-      <h3><code>corralEdge</code></h3>
+      <h3>Corral border edge <code class="rule-id">corralEdge</code></h3>
       <div class="rule-meta">Beginner, cost 2</div>
       <p>A Corral number sits strictly inside (or outside) the loop, forcing its outer border edges and edges between adjacent clues.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=12&amp;rule=corralEdge"><img src="images/corralEdge.svg" alt="corralEdge hint example" loading="lazy"></a>
@@ -1019,7 +1020,7 @@
     </section>
 
     <section class="rule-card" id="corralExact">
-      <h3><code>corralExact</code></h3>
+      <h3>Corral exact count <code class="rule-id">corralExact</code></h3>
       <div class="rule-meta">Beginner, cost 3</div>
       <p>A Corral number with only its exact count of reachable squares left must shade all of them to match its side.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=13&amp;rule=corralExact"><img src="images/corralExact.svg" alt="corralExact hint example" loading="lazy"></a>
@@ -1028,7 +1029,7 @@
     </section>
 
     <section class="rule-card" id="corralBound">
-      <h3><code>corralBound</code></h3>
+      <h3>Corral forced reach <code class="rule-id">corralBound</code></h3>
       <div class="rule-meta">Beginner, cost 4</div>
       <p>A Corral number must shade forced squares along any direction needed to reach its count, and draw fences to close off once it already sees its full count.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=14&amp;rule=corralBound"><img src="images/corralBound.svg" alt="corralBound hint example" loading="lazy"></a>
@@ -1037,7 +1038,7 @@
     </section>
 
     <section class="rule-card" id="corralOvershoot">
-      <h3><code>corralOvershoot</code></h3>
+      <h3>Corral overshoot cap <code class="rule-id">corralOvershoot</code></h3>
       <div class="rule-meta">Beginner, cost 5</div>
       <p>Shading a blank square along a Corral clue’s sightline would connect into already-matching squares and overshoot its count, so that square must be shaded the opposite side.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=15&amp;rule=corralOvershoot"><img src="images/corralOvershoot.svg" alt="corralOvershoot hint example" loading="lazy"></a>
@@ -1046,7 +1047,7 @@
     </section>
 
     <section class="rule-card" id="corralGraySide">
-      <h3><code>corralGraySide</code></h3>
+      <h3>Gray Corral side <code class="rule-id">corralGraySide</code></h3>
       <div class="rule-meta">Medium, cost 11</div>
       <p>A gray Corral clue can only satisfy its count on one side of the loop (Inside or Outside), forcing it to be shaded that side.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=60&amp;rule=corralGraySide"><img src="images/corralGraySide.svg" alt="corralGraySide hint example" loading="lazy"></a>
@@ -1055,7 +1056,7 @@
     </section>
 
     <section class="rule-card" id="corralSameLine">
-      <h3><code>corralSameLine</code></h3>
+      <h3>Shared Corral sightline <code class="rule-id">corralSameLine</code></h3>
       <div class="rule-meta">Medium, cost 13</div>
       <p>Two Corral numbers seeing each other along a row or column share that sightline span, forcing shading in their remaining directions.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=61&amp;rule=corralSameLine"><img src="images/corralSameLine.svg" alt="corralSameLine hint example" loading="lazy"></a>
@@ -1064,7 +1065,7 @@
     </section>
 
     <section class="rule-card" id="corralSeparate">
-      <h3><code>corralSeparate</code></h3>
+      <h3>Separate Corral numbers <code class="rule-id">corralSeparate</code></h3>
       <div class="rule-meta">Hard, cost 25</div>
       <p>Two same-side Corral numbers in the same row or column cannot connect without overshooting, requiring an opposite-side gap square between them and forcing extensions elsewhere.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=121&amp;rule=corralSeparate"><img src="images/corralSeparate.svg" alt="corralSeparate hint example" loading="lazy"></a>
@@ -1073,7 +1074,7 @@
     </section>
 
     <section class="rule-card" id="corralWallCap">
-      <h3><code>corralWallCap</code></h3>
+      <h3>Corral corner wall cap <code class="rule-id">corralWallCap</code></h3>
       <div class="rule-meta">Hard, cost 27</div>
       <p>A segment giving a corner both of its loop segments would cross out its perpendicular edge(s) and make a Corral number see too many squares.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=122&amp;rule=corralWallCap"><img src="images/corralWallCap.svg" alt="corralWallCap hint example" loading="lazy"></a>
@@ -1082,7 +1083,7 @@
     </section>
 
     <section class="rule-card" id="corralAxisCap">
-      <h3><code>corralAxisCap</code></h3>
+      <h3>Collinear Corral reach <code class="rule-id">corralAxisCap</code></h3>
       <div class="rule-meta">Hard, cost 28</div>
       <p>Whether or not two collinear same-side Corral numbers connect, their combined axis reach is bounded, forcing shading in the perpendicular direction.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=123&amp;rule=corralAxisCap"><img src="images/corralAxisCap.svg" alt="corralAxisCap hint example" loading="lazy"></a>
@@ -1091,7 +1092,7 @@
     </section>
 
     <section class="rule-card" id="corralCorridor">
-      <h3><code>corralCorridor</code></h3>
+      <h3>Corral forced corridor <code class="rule-id">corralCorridor</code></h3>
       <div class="rule-meta">Hard, cost 32</div>
       <p>A forced corridor of two-exit corners must be all fence or all open, and one choice breaks a Corral number’s sightline.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=124&amp;rule=corralCorridor"><img src="images/corralCorridor.svg" alt="corralCorridor hint example" loading="lazy"></a>
@@ -1100,7 +1101,7 @@
     </section>
 
     <section class="rule-card" id="corralCapPinch">
-      <h3><code>corralCapPinch</code></h3>
+      <h3>Corral fence pinch <code class="rule-id">corralCapPinch</code></h3>
       <div class="rule-meta">Hard, cost 42</div>
       <p>A Corral number’s forced fence cap collides at a corner (or dead-end cascade) and breaks a neighboring Corral number.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=125&amp;rule=corralCapPinch"><img src="images/corralCapPinch.svg" alt="corralCapPinch hint example" loading="lazy"></a>
@@ -1115,7 +1116,7 @@
       <p>Squares marked <b>IN</b> must lie strictly <b>Inside</b> the single closed loop, and squares marked <b>OUT</b> must lie strictly <b>Outside</b>. Every labeled square automatically anchors Inside/Outside shading (<a href="#faceShade"><code>faceShade</code></a>).</p>
 
     <section class="rule-card" id="inoutEdge">
-      <h3><code>inoutEdge</code></h3>
+      <h3>In/Out border edge <code class="rule-id">inoutEdge</code></h3>
       <div class="rule-meta">Beginner, cost 4</div>
       <p>IN/OUT square on the board edge or adjacent to another IN/OUT square forces their shared edge.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=16&amp;rule=inoutEdge"><img src="images/inoutEdge.svg" alt="inoutEdge hint example" loading="lazy"></a>
@@ -1130,7 +1131,7 @@
       <p>Arrows inside a square point in <b>all</b> orthogonal directions that tie for the <b>nearest</b> loop segment from that square. Every non-arrow direction must either hit the loop strictly farther away or not hit it at all. Arrow squares may lie inside or outside the loop.</p>
 
     <section class="rule-card" id="myopiaRay">
-      <h3><code>myopiaRay</code></h3>
+      <h3>Myopia ray bound <code class="rule-id">myopiaRay</code></h3>
       <div class="rule-meta">Beginner, cost 4</div>
       <p>Arrow clue bounds the closest loop segment distance (blocking closer non-arrow edges or pinning the unique distance).</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=17&amp;rule=myopiaRay"><img src="images/myopiaRay.svg" alt="myopiaRay hint example" loading="lazy"></a>
@@ -1139,7 +1140,7 @@
     </section>
 
     <section class="rule-card" id="myopiaLocalDist">
-      <h3><code>myopiaLocalDist</code></h3>
+      <h3>Myopia distance conflict <code class="rule-id">myopiaLocalDist</code></h3>
       <div class="rule-meta">Medium, cost 12</div>
       <p>Candidate distance for a Myopia arrow clue immediately causes a dead end, 3-way branch, or peer arrow conflict.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=62&amp;rule=myopiaLocalDist"><img src="images/myopiaLocalDist.svg" alt="myopiaLocalDist hint example" loading="lazy"></a>
@@ -1148,7 +1149,7 @@
     </section>
 
     <section class="rule-card" id="myopiaDistElim">
-      <h3><code>myopiaDistElim</code></h3>
+      <h3>Myopia 1-step distance <code class="rule-id">myopiaDistElim</code></h3>
       <div class="rule-meta">Hard, cost 29</div>
       <p>Following immediate forced exits one step ahead eliminates impossible candidate distance(s) for a Myopia arrow clue, pinning its distance or raising its minimum.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=126&amp;rule=myopiaDistElim"><img src="images/myopiaDistElim.svg" alt="myopiaDistElim hint example" loading="lazy"></a>
@@ -1157,7 +1158,7 @@
     </section>
 
     <section class="rule-card" id="myopiaCommon">
-      <h3><code>myopiaCommon</code></h3>
+      <h3>Myopia common edge <code class="rule-id">myopiaCommon</code></h3>
       <div class="rule-meta">Hard, cost 31</div>
       <p>When two or more feasible distances survive for a Myopia clue, every surviving distance forces the same local loop edge or cross.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=127&amp;rule=myopiaCommon"><img src="images/myopiaCommon.svg" alt="myopiaCommon hint example" loading="lazy"></a>
@@ -1172,7 +1173,7 @@
       <p>Every numbered square sits on an intersection that the single closed loop must visit. If the loop goes <b>straight through</b> a numbered <code>n</code>, that straight segment must have total length <code>n</code>. If the loop <b>turns 90°</b> at a numbered <code>n</code>, <b>both</b> orthogonal arms meeting at that corner must each have length <code>n</code> (so a <code>1</code> must always turn with two length-1 arms, giving it the same 3-to-1 Inside/Outside corner shading rule as a black circle).</p>
 
     <section class="rule-card" id="geradeOneWall">
-      <h3><code>geradeOneWall</code></h3>
+      <h3>Geradeweg 1 turn <code class="rule-id">geradeOneWall</code></h3>
       <div class="rule-meta">Beginner, cost 3</div>
       <p>A Geradeweg 1 must always turn 90°, so blocking one side forces a length-1 arm the opposite way and caps it.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=18&amp;rule=geradeOneWall"><img src="images/geradeOneWall.svg" alt="geradeOneWall hint example" loading="lazy"></a>
@@ -1181,7 +1182,7 @@
     </section>
 
     <section class="rule-card" id="geradeDiffAdj">
-      <h3><code>geradeDiffAdj</code></h3>
+      <h3>Different adjacent Geradeweg <code class="rule-id">geradeDiffAdj</code></h3>
       <div class="rule-meta">Beginner, cost 4</div>
       <p>Two orthogonally adjacent Geradeweg clues with different numbers cannot connect directly.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=19&amp;rule=geradeDiffAdj"><img src="images/geradeDiffAdj.svg" alt="geradeDiffAdj hint example" loading="lazy"></a>
@@ -1190,7 +1191,7 @@
     </section>
 
     <section class="rule-card" id="geradeTurnExtend">
-      <h3><code>geradeTurnExtend</code></h3>
+      <h3>Geradeweg turn extension <code class="rule-id">geradeTurnExtend</code></h3>
       <div class="rule-meta">Beginner, cost 4</div>
       <p>A Geradeweg clue turning 90° extends each active arm to exact length n and turns at step n.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=20&amp;rule=geradeTurnExtend"><img src="images/geradeTurnExtend.svg" alt="geradeTurnExtend hint example" loading="lazy"></a>
@@ -1199,7 +1200,7 @@
     </section>
 
     <section class="rule-card" id="geradeStraightSpan">
-      <h3><code>geradeStraightSpan</code></h3>
+      <h3>Geradeweg straight span <code class="rule-id">geradeStraightSpan</code></h3>
       <div class="rule-meta">Beginner, cost 5</div>
       <p>A Geradeweg clue going straight along an axis pins the forced overlap or cap of its length-n run.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=19&amp;rule=geradeStraightSpan"><img src="images/geradeStraightSpan.svg" alt="geradeStraightSpan hint example" loading="lazy"></a>
@@ -1208,7 +1209,7 @@
     </section>
 
     <section class="rule-card" id="geradeNoRoom">
-      <h3><code>geradeNoRoom</code></h3>
+      <h3>Geradeweg not enough room <code class="rule-id">geradeNoRoom</code></h3>
       <div class="rule-meta">Beginner, cost 5</div>
       <p>A Geradeweg clue that cannot go straight along an axis blocks any exit on that axis without room for length n.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=19&amp;rule=geradeNoRoom"><img src="images/geradeNoRoom.svg" alt="geradeNoRoom hint example" loading="lazy"></a>
@@ -1217,7 +1218,7 @@
     </section>
 
     <section class="rule-card" id="geradeMustStraight">
-      <h3><code>geradeMustStraight</code></h3>
+      <h3>Geradeweg must go straight <code class="rule-id">geradeMustStraight</code></h3>
       <div class="rule-meta">Medium, cost 9</div>
       <p>Turning 90° at a Geradeweg clue cannot fit length n on both arms, forcing it to go straight.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=63&amp;rule=geradeMustStraight"><img src="images/geradeMustStraight.svg" alt="geradeMustStraight hint example" loading="lazy"></a>
@@ -1226,7 +1227,7 @@
     </section>
 
     <section class="rule-card" id="geradeMustTurn">
-      <h3><code>geradeMustTurn</code></h3>
+      <h3>Geradeweg must turn <code class="rule-id">geradeMustTurn</code></h3>
       <div class="rule-meta">Medium, cost 10</div>
       <p>Neither straight axis can fit exact length n through a Geradeweg clue, forcing a 90° turn.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=64&amp;rule=geradeMustTurn"><img src="images/geradeMustTurn.svg" alt="geradeMustTurn hint example" loading="lazy"></a>
@@ -1235,7 +1236,7 @@
     </section>
 
     <section class="rule-card" id="geradeSharedExit">
-      <h3><code>geradeSharedExit</code></h3>
+      <h3>Geradeweg shared exit <code class="rule-id">geradeSharedExit</code></h3>
       <div class="rule-meta">Medium, cost 12</div>
       <p>Every surviving straight and 90°-turn layout for a Geradeweg clue shares a forced exit.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=65&amp;rule=geradeSharedExit"><img src="images/geradeSharedExit.svg" alt="geradeSharedExit hint example" loading="lazy"></a>
@@ -1244,7 +1245,7 @@
     </section>
 
     <section class="rule-card" id="geradeAdj2Wall">
-      <h3><code>geradeAdj2Wall</code></h3>
+      <h3>Adjacent Geradeweg 2s <code class="rule-id">geradeAdj2Wall</code></h3>
       <div class="rule-meta">Medium, cost 13</div>
       <p>Two orthogonally adjacent Geradeweg 2s cannot both go straight along their shared line, so when neither can exit one side, the parallel edge 1 step away on the other side is blocked.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=66&amp;rule=geradeAdj2Wall"><img src="images/geradeAdj2Wall.svg" alt="geradeAdj2Wall hint example" loading="lazy"></a>
@@ -1253,7 +1254,7 @@
     </section>
 
     <section class="rule-card" id="geradePlacements">
-      <h3><code>geradePlacements</code></h3>
+      <h3>Geradeweg forced layout <code class="rule-id">geradePlacements</code></h3>
       <div class="rule-meta">Medium, cost 14</div>
       <p>Every remaining valid straight or corner length-n layout for a Geradeweg clue agrees on a forced edge.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=67&amp;rule=geradePlacements"><img src="images/geradePlacements.svg" alt="geradePlacements hint example" loading="lazy"></a>
@@ -1262,7 +1263,7 @@
     </section>
 
     <section class="rule-card" id="geradeEndConflict">
-      <h3><code>geradeEndConflict</code></h3>
+      <h3>Geradeweg endpoint conflict <code class="rule-id">geradeEndConflict</code></h3>
       <div class="rule-meta">Hard, cost 27</div>
       <p>Drawing an edge near a Geradeweg clue closes a degree-1 endpoint and leaves that clue with no valid length-n layout.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=128&amp;rule=geradeEndConflict"><img src="images/geradeEndConflict.svg" alt="geradeEndConflict hint example" loading="lazy"></a>
@@ -1271,7 +1272,7 @@
     </section>
 
     <section class="rule-card" id="geradePair">
-      <h3><code>geradePair</code></h3>
+      <h3>Geradeweg clue pair <code class="rule-id">geradePair</code></h3>
       <div class="rule-meta">Hard, cost 42</div>
       <p>Two neighboring Geradeweg clues interact: choosing or ruling out an exit on one forces straight segments that leave its neighbor with no valid length-n fit.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=129&amp;rule=geradePair"><img src="images/geradePair.svg" alt="geradePair hint example" loading="lazy"></a>
@@ -1286,7 +1287,7 @@
       <p>Every numbered diamond sits on an intersection that the single closed loop must visit. <b>White diamonds</b> must go <b>straight through</b>; <b>dark diamonds</b> must <b>turn 90°</b>. In both cases, the number gives the <b>sum of the two straight segment lengths</b> leaving the diamond. White diamonds also carry diagonal opposite Inside/Outside parity and dark diamonds carry 3-to-1 corner parity (<a href="#faceClue"><code>faceClue</code></a>).</p>
 
     <section class="rule-card" id="shingokiWhiteAxis">
-      <h3><code>shingokiWhiteAxis</code></h3>
+      <h3>White Shingoki axis <code class="rule-id">shingokiWhiteAxis</code></h3>
       <div class="rule-meta">Beginner, cost 2</div>
       <p>A white Shingoki diamond blocked on one axis must go straight along the other.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=21&amp;rule=shingokiWhiteAxis"><img src="images/shingokiWhiteAxis.svg" alt="shingokiWhiteAxis hint example" loading="lazy"></a>
@@ -1295,7 +1296,7 @@
     </section>
 
     <section class="rule-card" id="shingokiBlackWall">
-      <h3><code>shingokiBlackWall</code></h3>
+      <h3>Dark Shingoki wall <code class="rule-id">shingokiBlackWall</code></h3>
       <div class="rule-meta">Beginner, cost 3</div>
       <p>A dark Shingoki diamond must turn 90°, so blocking one side forces the opposite exit (and caps a dark 2 at length 1).</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=22&amp;rule=shingokiBlackWall"><img src="images/shingokiBlackWall.svg" alt="shingokiBlackWall hint example" loading="lazy"></a>
@@ -1304,7 +1305,7 @@
     </section>
 
     <section class="rule-card" id="shingokiWhiteSpan">
-      <h3><code>shingokiWhiteSpan</code></h3>
+      <h3>White Shingoki span <code class="rule-id">shingokiWhiteSpan</code></h3>
       <div class="rule-meta">Beginner, cost 5</div>
       <p>A white Shingoki diamond on a known straight axis pins the forced overlap or cap of its length-n run.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=21&amp;rule=shingokiWhiteSpan"><img src="images/shingokiWhiteSpan.svg" alt="shingokiWhiteSpan hint example" loading="lazy"></a>
@@ -1313,7 +1314,7 @@
     </section>
 
     <section class="rule-card" id="shingokiBlackSpan">
-      <h3><code>shingokiBlackSpan</code></h3>
+      <h3>Dark Shingoki arm sum <code class="rule-id">shingokiBlackSpan</code></h3>
       <div class="rule-meta">Beginner, cost 5</div>
       <p>A dark Shingoki diamond turning along known arms pins the forced extensions or caps for arm sum n.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=23&amp;rule=shingokiBlackSpan"><img src="images/shingokiBlackSpan.svg" alt="shingokiBlackSpan hint example" loading="lazy"></a>
@@ -1322,7 +1323,7 @@
     </section>
 
     <section class="rule-card" id="shingokiGraySpan">
-      <h3><code>shingokiGraySpan</code></h3>
+      <h3>Gray Shingoki span <code class="rule-id">shingokiGraySpan</code></h3>
       <div class="rule-meta">Beginner, cost 5</div>
       <p>A gray Shingoki diamond with known arm(s) pins forced extensions or length-n caps (and caps a gray 2 at length 1).</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=24&amp;rule=shingokiGraySpan"><img src="images/shingokiGraySpan.svg" alt="shingokiGraySpan hint example" loading="lazy"></a>
@@ -1331,7 +1332,7 @@
     </section>
 
     <section class="rule-card" id="shingokiWhiteAxisFit">
-      <h3><code>shingokiWhiteAxisFit</code></h3>
+      <h3>White Shingoki axis fit <code class="rule-id">shingokiWhiteAxisFit</code></h3>
       <div class="rule-meta">Medium, cost 8</div>
       <p>A white Shingoki diamond cannot fit a valid length-n run on one axis, forcing the perpendicular axis.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=68&amp;rule=shingokiWhiteAxisFit"><img src="images/shingokiWhiteAxisFit.svg" alt="shingokiWhiteAxisFit hint example" loading="lazy"></a>
@@ -1340,7 +1341,7 @@
     </section>
 
     <section class="rule-card" id="shingokiGrayMustTurn">
-      <h3><code>shingokiGrayMustTurn</code></h3>
+      <h3>Gray Shingoki must turn <code class="rule-id">shingokiGrayMustTurn</code></h3>
       <div class="rule-meta">Medium, cost 9</div>
       <p>A gray Shingoki diamond cannot fit a valid straight length-n run on either axis, forcing a 90° turn.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=69&amp;rule=shingokiGrayMustTurn"><img src="images/shingokiGrayMustTurn.svg" alt="shingokiGrayMustTurn hint example" loading="lazy"></a>
@@ -1349,7 +1350,7 @@
     </section>
 
     <section class="rule-card" id="shingokiGrayMustStraight">
-      <h3><code>shingokiGrayMustStraight</code></h3>
+      <h3>Gray Shingoki must go straight <code class="rule-id">shingokiGrayMustStraight</code></h3>
       <div class="rule-meta">Medium, cost 9</div>
       <p>A gray Shingoki diamond cannot reach sum n by turning 90°, forcing it to go straight through.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=70&amp;rule=shingokiGrayMustStraight"><img src="images/shingokiGrayMustStraight.svg" alt="shingokiGrayMustStraight hint example" loading="lazy"></a>
@@ -1358,7 +1359,7 @@
     </section>
 
     <section class="rule-card" id="shingokiBlackExitBlock">
-      <h3><code>shingokiBlackExitBlock</code></h3>
+      <h3>Dark Shingoki blocked exit <code class="rule-id">shingokiBlackExitBlock</code></h3>
       <div class="rule-meta">Medium, cost 10</div>
       <p>A dark Shingoki diamond blocks any exit that cannot pair with a perpendicular arm to sum to n.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=71&amp;rule=shingokiBlackExitBlock"><img src="images/shingokiBlackExitBlock.svg" alt="shingokiBlackExitBlock hint example" loading="lazy"></a>
@@ -1367,7 +1368,7 @@
     </section>
 
     <section class="rule-card" id="shingokiGrayExitBlock">
-      <h3><code>shingokiGrayExitBlock</code></h3>
+      <h3>Gray Shingoki blocked exit <code class="rule-id">shingokiGrayExitBlock</code></h3>
       <div class="rule-meta">Medium, cost 10</div>
       <p>A gray Shingoki diamond blocks any exit that cannot pair with another arm to sum to n.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=72&amp;rule=shingokiGrayExitBlock"><img src="images/shingokiGrayExitBlock.svg" alt="shingokiGrayExitBlock hint example" loading="lazy"></a>
@@ -1376,7 +1377,7 @@
     </section>
 
     <section class="rule-card" id="shingokiOvershootCap">
-      <h3><code>shingokiOvershootCap</code></h3>
+      <h3>Shingoki overshoot cap <code class="rule-id">shingokiOvershootCap</code></h3>
       <div class="rule-meta">Medium, cost 11</div>
       <p>Extending a Shingoki arm further would overshoot length n or leave no valid turn at its end.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=73&amp;rule=shingokiOvershootCap"><img src="images/shingokiOvershootCap.svg" alt="shingokiOvershootCap hint example" loading="lazy"></a>
@@ -1385,7 +1386,7 @@
     </section>
 
     <section class="rule-card" id="shingokiBlackReach">
-      <h3><code>shingokiBlackReach</code></h3>
+      <h3>Dark Shingoki forced reach <code class="rule-id">shingokiBlackReach</code></h3>
       <div class="rule-meta">Medium, cost 12</div>
       <p>Bounded perpendicular reach on a dark Shingoki diamond forces extending the active arm toward sum n.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=74&amp;rule=shingokiBlackReach"><img src="images/shingokiBlackReach.svg" alt="shingokiBlackReach hint example" loading="lazy"></a>
@@ -1394,7 +1395,7 @@
     </section>
 
     <section class="rule-card" id="shingokiGrayReach">
-      <h3><code>shingokiGrayReach</code></h3>
+      <h3>Gray Shingoki forced reach <code class="rule-id">shingokiGrayReach</code></h3>
       <div class="rule-meta">Medium, cost 12</div>
       <p>Bounded reach on a gray Shingoki diamond forces a required exit or active arm extension toward sum n.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=73&amp;rule=shingokiGrayReach"><img src="images/shingokiGrayReach.svg" alt="shingokiGrayReach hint example" loading="lazy"></a>
@@ -1403,7 +1404,7 @@
     </section>
 
     <section class="rule-card" id="shingokiPlacements">
-      <h3><code>shingokiPlacements</code></h3>
+      <h3>Shingoki forced layout <code class="rule-id">shingokiPlacements</code></h3>
       <div class="rule-meta">Medium, cost 14</div>
       <p>Every remaining valid length-n layout for a Shingoki diamond shares a forced edge.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=75&amp;rule=shingokiPlacements"><img src="images/shingokiPlacements.svg" alt="shingokiPlacements hint example" loading="lazy"></a>
@@ -1412,7 +1413,7 @@
     </section>
 
     <section class="rule-card" id="shingokiNoEarlyClose">
-      <h3><code>shingokiNoEarlyClose</code></h3>
+      <h3>Shingoki avoids early loop <code class="rule-id">shingokiNoEarlyClose</code></h3>
       <div class="rule-meta">Hard, cost 27</div>
       <p>A Shingoki diamond cannot take an exit (or straight gray-white split) whose forced arm extension to sum n would close an early mini-loop.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=130&amp;rule=shingokiNoEarlyClose"><img src="images/shingokiNoEarlyClose.svg" alt="shingokiNoEarlyClose hint example" loading="lazy"></a>
@@ -1421,7 +1422,7 @@
     </section>
 
     <section class="rule-card" id="shingokiPair">
-      <h3><code>shingokiPair</code></h3>
+      <h3>Shingoki clue pair <code class="rule-id">shingokiPair</code></h3>
       <div class="rule-meta">Hard, cost 42</div>
       <p>Two neighboring Shingoki diamonds interact: choosing or ruling out an exit on one forces arms that leave its neighbor unable to reach sum n.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=68&amp;rule=shingokiPair"><img src="images/shingokiPair.svg" alt="shingokiPair hint example" loading="lazy"></a>
@@ -1436,7 +1437,7 @@
       <p>Every hexagon sits on an intersection that the single closed loop must visit (going straight through <b>or</b> turning 90°). At <b>white hexagons</b>, the two straight loop arms leaving the hexagon up to their first turns must have <b>equal length</b>; at <b>dark hexagons</b>, those two arms must have <b>unequal length</b>. A number inside a hexagon gives the <b>sum of both arm lengths</b> (blank hexagons allow any valid lengths).</p>
 
     <section class="rule-card" id="balanceWhiteHalf">
-      <h3><code>balanceWhiteHalf</code></h3>
+      <h3>White Balance half-arm <code class="rule-id">balanceWhiteHalf</code></h3>
       <div class="rule-meta">Beginner, cost 3</div>
       <p>A numbered white Balance Loop hexagon n needs two arms of exact length n/2, blocking shorter exits and extending drawn arms.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=25&amp;rule=balanceWhiteHalf"><img src="images/balanceWhiteHalf.svg" alt="balanceWhiteHalf hint example" loading="lazy"></a>
@@ -1445,7 +1446,7 @@
     </section>
 
     <section class="rule-card" id="balanceNoRoom">
-      <h3><code>balanceNoRoom</code></h3>
+      <h3>Balance not enough room <code class="rule-id">balanceNoRoom</code></h3>
       <div class="rule-meta">Beginner, cost 5</div>
       <p>A numbered dark Balance Loop hexagon blocks any exit without enough straight-line room to sum to n with unequal arms.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=26&amp;rule=balanceNoRoom"><img src="images/balanceNoRoom.svg" alt="balanceNoRoom hint example" loading="lazy"></a>
@@ -1454,7 +1455,7 @@
     </section>
 
     <section class="rule-card" id="balanceWhiteMatch">
-      <h3><code>balanceWhiteMatch</code></h3>
+      <h3>White Balance equal arms <code class="rule-id">balanceWhiteMatch</code></h3>
       <div class="rule-meta">Beginner, cost 5</div>
       <p>An unnumbered white Balance Loop hexagon forces its two arms to match in length.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=27&amp;rule=balanceWhiteMatch"><img src="images/balanceWhiteMatch.svg" alt="balanceWhiteMatch hint example" loading="lazy"></a>
@@ -1463,7 +1464,7 @@
     </section>
 
     <section class="rule-card" id="balanceBlackSpan">
-      <h3><code>balanceBlackSpan</code></h3>
+      <h3>Dark Balance unequal arms <code class="rule-id">balanceBlackSpan</code></h3>
       <div class="rule-meta">Beginner, cost 5</div>
       <p>A dark Balance Loop hexagon extends or caps its drawn arms so they stay unequal (and sum to n when numbered).</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=28&amp;rule=balanceBlackSpan"><img src="images/balanceBlackSpan.svg" alt="balanceBlackSpan hint example" loading="lazy"></a>
@@ -1472,7 +1473,7 @@
     </section>
 
     <section class="rule-card" id="balanceNoPartner">
-      <h3><code>balanceNoPartner</code></h3>
+      <h3>Balance no valid partner <code class="rule-id">balanceNoPartner</code></h3>
       <div class="rule-meta">Medium, cost 9</div>
       <p>An exit from a Balance Loop hexagon has no valid partner arm satisfying equal/unequal length (and sum n).</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=76&amp;rule=balanceNoPartner"><img src="images/balanceNoPartner.svg" alt="balanceNoPartner hint example" loading="lazy"></a>
@@ -1481,7 +1482,7 @@
     </section>
 
     <section class="rule-card" id="balanceMustTurn">
-      <h3><code>balanceMustTurn</code></h3>
+      <h3>Balance must turn <code class="rule-id">balanceMustTurn</code></h3>
       <div class="rule-meta">Medium, cost 10</div>
       <p>Neither straight axis through a Balance Loop hexagon can satisfy its equal/unequal arm rule, forcing a 90° turn.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=77&amp;rule=balanceMustTurn"><img src="images/balanceMustTurn.svg" alt="balanceMustTurn hint example" loading="lazy"></a>
@@ -1490,7 +1491,7 @@
     </section>
 
     <section class="rule-card" id="balanceArmCap">
-      <h3><code>balanceArmCap</code></h3>
+      <h3>Balance arm cap <code class="rule-id">balanceArmCap</code></h3>
       <div class="rule-meta">Medium, cost 11</div>
       <p>Extending a Balance Loop arm further exceeds every valid partner arm or sum n.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=78&amp;rule=balanceArmCap"><img src="images/balanceArmCap.svg" alt="balanceArmCap hint example" loading="lazy"></a>
@@ -1499,7 +1500,7 @@
     </section>
 
     <section class="rule-card" id="balanceSharedExit">
-      <h3><code>balanceSharedExit</code></h3>
+      <h3>Balance shared exit <code class="rule-id">balanceSharedExit</code></h3>
       <div class="rule-meta">Medium, cost 12</div>
       <p>Every surviving equal/unequal layout for a Balance Loop hexagon shares a forced exit.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=79&amp;rule=balanceSharedExit"><img src="images/balanceSharedExit.svg" alt="balanceSharedExit hint example" loading="lazy"></a>
@@ -1508,7 +1509,7 @@
     </section>
 
     <section class="rule-card" id="balanceMinSpan">
-      <h3><code>balanceMinSpan</code></h3>
+      <h3>Balance minimum reach <code class="rule-id">balanceMinSpan</code></h3>
       <div class="rule-meta">Medium, cost 13</div>
       <p>Partner arm bounds on a Balance Loop hexagon force a minimum extension along the active arm.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=77&amp;rule=balanceMinSpan"><img src="images/balanceMinSpan.svg" alt="balanceMinSpan hint example" loading="lazy"></a>
@@ -1517,14 +1518,14 @@
     </section>
 
     <section class="rule-card" id="balancePlacements">
-      <h3><code>balancePlacements</code></h3>
+      <h3>Balance forced layout <code class="rule-id">balancePlacements</code></h3>
       <div class="rule-meta">Medium, cost 14</div>
       <p>Every remaining valid arm layout for a Balance Loop hexagon shares a forced edge.</p>
       <p class="none">Residual fallback — named Balance Loop rules resolve all shipped corpus positions first.</p>
     </section>
 
     <section class="rule-card" id="balanceWhiteNoBox">
-      <h3><code>balanceWhiteNoBox</code></h3>
+      <h3>White Balance avoids 1×1 box <code class="rule-id">balanceWhiteNoBox</code></h3>
       <div class="rule-meta">Hard, cost 26</div>
       <p>An unnumbered white Balance Loop hexagon turning 90° cannot close a 1×1 box mini-loop when an adjacent corner cannot turn outward.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=131&amp;rule=balanceWhiteNoBox"><img src="images/balanceWhiteNoBox.svg" alt="balanceWhiteNoBox hint example" loading="lazy"></a>
@@ -1533,7 +1534,7 @@
     </section>
 
     <section class="rule-card" id="balanceNoEarlyClose">
-      <h3><code>balanceNoEarlyClose</code></h3>
+      <h3>Balance avoids early loop <code class="rule-id">balanceNoEarlyClose</code></h3>
       <div class="rule-meta">Hard, cost 27</div>
       <p>A Balance Loop hexagon cannot take an exit whose forced equal/unequal arm extension would close an early mini-loop.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=78&amp;rule=balanceNoEarlyClose"><img src="images/balanceNoEarlyClose.svg" alt="balanceNoEarlyClose hint example" loading="lazy"></a>
@@ -1542,7 +1543,7 @@
     </section>
 
     <section class="rule-card" id="balanceEndConflict">
-      <h3><code>balanceEndConflict</code></h3>
+      <h3>Balance endpoint conflict <code class="rule-id">balanceEndConflict</code></h3>
       <div class="rule-meta">Hard, cost 27</div>
       <p>Drawing an edge near a Balance Loop hexagon closes a degree-1 endpoint and leaves that hexagon with no valid equal/unequal arm layout.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=132&amp;rule=balanceEndConflict"><img src="images/balanceEndConflict.svg" alt="balanceEndConflict hint example" loading="lazy"></a>
@@ -1551,7 +1552,7 @@
     </section>
 
     <section class="rule-card" id="balancePair">
-      <h3><code>balancePair</code></h3>
+      <h3>Balance clue pair <code class="rule-id">balancePair</code></h3>
       <div class="rule-meta">Hard, cost 42</div>
       <p>Two neighboring Balance Loop hexagons interact: choosing or ruling out an edge around one forces arms that leave its neighbor with no valid equal/unequal arm layout.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=77&amp;rule=balancePair"><img src="images/balancePair.svg" alt="balancePair hint example" loading="lazy"></a>
@@ -1566,7 +1567,7 @@
       <p>The grid is partitioned into rooms by thick region borders, and the single closed loop must visit <b>every dot</b> (Simple Loop). In <b>Entry-Exit</b>, the loop enters and exits each room <b>exactly once</b> (2 border crossings). In <b>Double Back</b>, the loop enters and exits each room <b>exactly twice</b> (4 border crossings).</p>
 
     <section class="rule-card" id="regionCrossCount">
-      <h3><code>regionCrossCount</code></h3>
+      <h3>Region crossing count <code class="rule-id">regionCrossCount</code></h3>
       <div class="rule-meta">Beginner, cost 3</div>
       <p>A region entered k times uses exactly 2k border crossings (crossing out extra borders once full, or drawing all remaining borders when only 2k are left).</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=29&amp;rule=regionCrossCount"><img src="images/regionCrossCount.svg" alt="regionCrossCount hint example" loading="lazy"></a>
@@ -1575,7 +1576,7 @@
     </section>
 
     <section class="rule-card" id="regionMinCells">
-      <h3><code>regionMinCells</code></h3>
+      <h3>Region one cell per visit <code class="rule-id">regionMinCells</code></h3>
       <div class="rule-meta">Beginner, cost 4</div>
       <p>A region whose cell count equals its required visit count must use each cell as a separate visit, blocking internal edges.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=30&amp;rule=regionMinCells"><img src="images/regionMinCells.svg" alt="regionMinCells hint example" loading="lazy"></a>
@@ -1584,7 +1585,7 @@
     </section>
 
     <section class="rule-card" id="regionMustConnect">
-      <h3><code>regionMustConnect</code></h3>
+      <h3>Region forced connection <code class="rule-id">regionMustConnect</code></h3>
       <div class="rule-meta">Beginner, cost 5</div>
       <p>When a region has one visit left and at least two remaining dots, a dot with only one available internal neighbor must connect to it rather than entering and exiting by itself.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=31&amp;rule=regionMustConnect"><img src="images/regionMustConnect.svg" alt="regionMustConnect hint example" loading="lazy"></a>
@@ -1593,7 +1594,7 @@
     </section>
 
     <section class="rule-card" id="regionBorderCap">
-      <h3><code>regionBorderCap</code></h3>
+      <h3>Region crossing capacity <code class="rule-id">regionBorderCap</code></h3>
       <div class="rule-meta">Medium, cost 8</div>
       <p>Counting each dot’s remaining degree (at most 2) caps how many border crossings a region can still make — when capacity matches the required 2k crossings, those border crossings are forced and conflicting internal edges are blocked.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=80&amp;rule=regionBorderCap"><img src="images/regionBorderCap.svg" alt="regionBorderCap hint example" loading="lazy"></a>
@@ -1602,7 +1603,7 @@
     </section>
 
     <section class="rule-card" id="regionBorderFloor">
-      <h3><code>regionBorderFloor</code></h3>
+      <h3>Region forced crossings <code class="rule-id">regionBorderFloor</code></h3>
       <div class="rule-meta">Medium, cost 8</div>
       <p>Each dot with fewer open internal exits than segments it still needs must cross the region border — when those forced crossings use up all remaining 2k crossings, no other dot may cross the border and the constrained dots must take all their remaining internal exits.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=81&amp;rule=regionBorderFloor"><img src="images/regionBorderFloor.svg" alt="regionBorderFloor hint example" loading="lazy"></a>
@@ -1611,7 +1612,7 @@
     </section>
 
     <section class="rule-card" id="regionMaxSpan">
-      <h3><code>regionMaxSpan</code></h3>
+      <h3>Region visit reserve <code class="rule-id">regionMaxSpan</code></h3>
       <div class="rule-meta">Medium, cost 9</div>
       <p>In a multi-visit region (like Double Back), no single pass can use up all dots and leave too few for the remaining visits.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=82&amp;rule=regionMaxSpan"><img src="images/regionMaxSpan.svg" alt="regionMaxSpan hint example" loading="lazy"></a>
@@ -1620,7 +1621,7 @@
     </section>
 
     <section class="rule-card" id="regionNoEarlyExit">
-      <h3><code>regionNoEarlyExit</code></h3>
+      <h3>Region no early exit <code class="rule-id">regionNoEarlyExit</code></h3>
       <div class="rule-meta">Medium, cost 10</div>
       <p>Exiting a region early or joining two border-anchored paths inside it cannot finish a visit if it strands unvisited dots or leaves too few dots for remaining visits.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=83&amp;rule=regionNoEarlyExit"><img src="images/regionNoEarlyExit.svg" alt="regionNoEarlyExit hint example" loading="lazy"></a>
@@ -1629,7 +1630,7 @@
     </section>
 
     <section class="rule-card" id="regionBorderCouple">
-      <h3><code>regionBorderCouple</code></h3>
+      <h3>Region border conflict <code class="rule-id">regionBorderCouple</code></h3>
       <div class="rule-meta">Hard, cost 27</div>
       <p>An edge touching a region cannot be drawn or crossed out if doing so immediately pushes required border crossings above 2k, drops capacity below 2k, or breaks the room’s visit strands.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=80&amp;rule=regionBorderCouple"><img src="images/regionBorderCouple.svg" alt="regionBorderCouple hint example" loading="lazy"></a>
@@ -1638,7 +1639,7 @@
     </section>
 
     <section class="rule-card" id="regionQuotaConflict">
-      <h3><code>regionQuotaConflict</code></h3>
+      <h3>Region quota conflict <code class="rule-id">regionQuotaConflict</code></h3>
       <div class="rule-meta">Hard, cost 32</div>
       <p>Saturating a region’s 2k border-crossing quota forces border/internal edges that immediately strand a dot or leave a neighboring region impossible.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=133&amp;rule=regionQuotaConflict"><img src="images/regionQuotaConflict.svg" alt="regionQuotaConflict hint example" loading="lazy"></a>
@@ -1653,7 +1654,7 @@
       <p>The grid is partitioned into rooms by thick region borders, and the single closed loop must visit <b>every dot</b> (Simple Loop). A corner number in a region tells the exact number of <b>90° turns</b> the loop makes at dots inside that region (unnumbered regions can have any number of turns).</p>
 
     <section class="rule-card" id="detourStraight">
-      <h3><code>detourStraight</code></h3>
+      <h3>Detour all straight <code class="rule-id">detourStraight</code></h3>
       <div class="rule-meta">Beginner, cost 3</div>
       <p>Once a Detour region already has all n of its turns (including any 0-turn region), every remaining dot in that region must go straight.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=32&amp;rule=detourStraight"><img src="images/detourStraight.svg" alt="detourStraight hint example" loading="lazy"></a>
@@ -1662,7 +1663,7 @@
     </section>
 
     <section class="rule-card" id="detourAllTurn">
-      <h3><code>detourAllTurn</code></h3>
+      <h3>Detour all turn <code class="rule-id">detourAllTurn</code></h3>
       <div class="rule-meta">Beginner, cost 3</div>
       <p>When the number of remaining undecided dots in a Detour region equals the turns still needed, every remaining dot must make a 90° turn.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=33&amp;rule=detourAllTurn"><img src="images/detourAllTurn.svg" alt="detourAllTurn hint example" loading="lazy"></a>
@@ -1671,7 +1672,7 @@
     </section>
 
     <section class="rule-card" id="detourTurnParity">
-      <h3><code>detourTurnParity</code></h3>
+      <h3>Detour turn parity <code class="rule-id">detourTurnParity</code></h3>
       <div class="rule-meta">Medium, cost 16</div>
       <p>Every 90° turn inside a Detour region swaps horizontal and vertical directions, so the number of horizontal border crossings (and vertical border crossings) always has the same even/odd parity as n.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=84&amp;rule=detourTurnParity"><img src="images/detourTurnParity.svg" alt="detourTurnParity hint example" loading="lazy"></a>
@@ -1680,7 +1681,7 @@
     </section>
 
     <section class="rule-card" id="detourEdgeCount">
-      <h3><code>detourEdgeCount</code></h3>
+      <h3>Detour turn count conflict <code class="rule-id">detourEdgeCount</code></h3>
       <div class="rule-meta">Hard, cost 27</div>
       <p>An edge touching a Detour region cannot be drawn (or crossed out) if doing so forces too many dots to turn (exceeding n), too many to go straight (leaving too few turns), or an invalid border-crossing parity.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=134&amp;rule=detourEdgeCount"><img src="images/detourEdgeCount.svg" alt="detourEdgeCount hint example" loading="lazy"></a>
@@ -1689,7 +1690,7 @@
     </section>
 
     <section class="rule-card" id="detourQuotaConflict">
-      <h3><code>detourQuotaConflict</code></h3>
+      <h3>Detour turn quota conflict <code class="rule-id">detourQuotaConflict</code></h3>
       <div class="rule-meta">Hard, cost 32</div>
       <p>Using a Detour region’s last remaining turn (or last straight dot) forces its other undecided dots straight (or to turn), immediately breaking the region or stranding an adjacent dot.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=135&amp;rule=detourQuotaConflict"><img src="images/detourQuotaConflict.svg" alt="detourQuotaConflict hint example" loading="lazy"></a>
@@ -1704,7 +1705,7 @@
       <p>Slitherlink with <b>merged polyomino blocks</b> (<code>2×1</code>, <code>2×2</code>, <code>L</code>-shapes, <code>1×3</code>, etc.). The loop cannot cut through a merged block; each number counts how many unit border segments around that block belong to the loop.</p>
 
     <section class="rule-card" id="blockCount">
-      <h3><code>blockCount</code></h3>
+      <h3>Satisfied block <code class="rule-id">blockCount</code></h3>
       <div class="rule-meta">Beginner, cost 4</div>
       <p>A Block Slitherlink clue whose drawn-edge target or blank-edge budget is already met finishes its remaining borders.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=34&amp;rule=blockCount"><img src="images/blockCount.svg" alt="blockCount hint example" loading="lazy"></a>
@@ -1713,7 +1714,7 @@
     </section>
 
     <section class="rule-card" id="blockChainBound">
-      <h3><code>blockChainBound</code></h3>
+      <h3>Block border chain bound <code class="rule-id">blockChainBound</code></h3>
       <div class="rule-meta">Beginner, cost 6</div>
       <p>An unbroken border chain on a Block Slitherlink clue that exceeds its remaining drawn or blank budget is forced off or on.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=35&amp;rule=blockChainBound"><img src="images/blockChainBound.svg" alt="blockChainBound hint example" loading="lazy"></a>
@@ -1722,7 +1723,7 @@
     </section>
 
     <section class="rule-card" id="blockMergedChain">
-      <h3><code>blockMergedChain</code></h3>
+      <h3>Block merged corridor <code class="rule-id">blockMergedChain</code></h3>
       <div class="rule-meta">Medium, cost 10</div>
       <p>Crossing out a side branch merges two adjacent borders of a Block Slitherlink clue into one corridor that exceeds its remaining budget.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=85&amp;rule=blockMergedChain"><img src="images/blockMergedChain.svg" alt="blockMergedChain hint example" loading="lazy"></a>
@@ -1731,7 +1732,7 @@
     </section>
 
     <section class="rule-card" id="blockLineIn">
-      <h3><code>blockLineIn</code></h3>
+      <h3>Line into a block <code class="rule-id">blockLineIn</code></h3>
       <div class="rule-meta">Medium, cost 12</div>
       <p>A line entering a corner of a Block Slitherlink clue forces how it turns onto the block and resolves the block’s remaining borders.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=86&amp;rule=blockLineIn"><img src="images/blockLineIn.svg" alt="blockLineIn hint example" loading="lazy"></a>
@@ -1740,7 +1741,7 @@
     </section>
 
     <section class="rule-card" id="blockSubsetSum">
-      <h3><code>blockSubsetSum</code></h3>
+      <h3>Block border combination <code class="rule-id">blockSubsetSum</code></h3>
       <div class="rule-meta">Medium, cost 14</div>
       <p>Only certain combinations of 2–3 undecided border lengths on a Block Slitherlink clue sum to its remaining target, forcing shared borders.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=87&amp;rule=blockSubsetSum"><img src="images/blockSubsetSum.svg" alt="blockSubsetSum hint example" loading="lazy"></a>
@@ -1749,7 +1750,7 @@
     </section>
 
     <section class="rule-card" id="blockCornerBranch">
-      <h3><code>blockCornerBranch</code></h3>
+      <h3>Block corner branch <code class="rule-id">blockCornerBranch</code></h3>
       <div class="rule-meta">Medium, cost 15</div>
       <p>At a corner where an outside branch meets two undecided borders of a Block Slitherlink clue (2–3 open chains), the clue’s target forces that branch on or off.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=88&amp;rule=blockCornerBranch"><img src="images/blockCornerBranch.svg" alt="blockCornerBranch hint example" loading="lazy"></a>
@@ -1758,7 +1759,7 @@
     </section>
 
     <section class="rule-card" id="blockDiagTransfer">
-      <h3><code>blockDiagTransfer</code></h3>
+      <h3>Diagonal blocks corner <code class="rule-id">blockDiagTransfer</code></h3>
       <div class="rule-meta">Medium, cost 15</div>
       <p>Two Block Slitherlink clues meeting diagonally at an open corner share the vertex’s degree-0/2 rule, transferring a forced corner turn or ruling out impossible border totals.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=89&amp;rule=blockDiagTransfer"><img src="images/blockDiagTransfer.svg" alt="blockDiagTransfer hint example" loading="lazy"></a>
@@ -1767,7 +1768,7 @@
     </section>
 
     <section class="rule-card" id="blockFaceOpposite">
-      <h3><code>blockFaceOpposite</code></h3>
+      <h3>Block opposite shading <code class="rule-id">blockFaceOpposite</code></h3>
       <div class="rule-meta">Hard, cost 28</div>
       <p>A Block Slitherlink clue bordering both Inside and Outside (or opposite-colored) neighbors must spend part of its loop and blank budgets on those sides, forcing its remaining borders.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=140&amp;rule=blockFaceOpposite"><img src="images/blockFaceOpposite.svg" alt="blockFaceOpposite hint example" loading="lazy"></a>
@@ -1776,7 +1777,7 @@
     </section>
 
     <section class="rule-card" id="blockFaceAnchor">
-      <h3><code>blockFaceAnchor</code></h3>
+      <h3>Block shading anchor <code class="rule-id">blockFaceAnchor</code></h3>
       <div class="rule-meta">Hard, cost 30</div>
       <p>Inside/Outside shading on a Block Slitherlink clue: putting the block on one side would violate its edge count against the board edge or shaded neighbors.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=141&amp;rule=blockFaceAnchor"><img src="images/blockFaceAnchor.svg" alt="blockFaceAnchor hint example" loading="lazy"></a>
@@ -1785,7 +1786,7 @@
     </section>
 
     <section class="rule-card" id="blockFaceParity">
-      <h3><code>blockFaceParity</code></h3>
+      <h3>Block perimeter parity <code class="rule-id">blockFaceParity</code></h3>
       <div class="rule-meta">Hard, cost 32</div>
       <p>Even-perimeter Inside/Outside parity across 1–2 Block Slitherlink clues (every block has an even perimeter, so its Inside-border count always matches its number’s parity) — shades a square Inside or Outside, or forces an edge.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=136&amp;rule=blockFaceParity"><img src="images/blockFaceParity.svg" alt="blockFaceParity hint example" loading="lazy"></a>
@@ -1794,7 +1795,7 @@
     </section>
 
     <section class="rule-card" id="blockSubsetSumDeep">
-      <h3><code>blockSubsetSumDeep</code></h3>
+      <h3>Large block combination <code class="rule-id">blockSubsetSumDeep</code></h3>
       <div class="rule-meta">Hard, cost 34</div>
       <p>Combinatorial subset-sum over 4+ mixed-length undecided border chains on a large Block Slitherlink clue forces a border chain, line-in, corner branch, or diagonal transfer.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=136&amp;rule=blockSubsetSumDeep"><img src="images/blockSubsetSumDeep.svg" alt="blockSubsetSumDeep hint example" loading="lazy"></a>
@@ -1803,7 +1804,7 @@
     </section>
 
     <section class="rule-card" id="blockTightVertex">
-      <h3><code>blockTightVertex</code></h3>
+      <h3>Block tight vertex <code class="rule-id">blockTightVertex</code></h3>
       <div class="rule-meta">Hard, cost 36</div>
       <p>Spending a tight Block Slitherlink clue’s remaining blank or drawn budget on one border forces its other borders into an immediate three-way branch or dead end.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=137&amp;rule=blockTightVertex"><img src="images/blockTightVertex.svg" alt="blockTightVertex hint example" loading="lazy"></a>
@@ -1812,7 +1813,7 @@
     </section>
 
     <section class="rule-card" id="blockPair">
-      <h3><code>blockPair</code></h3>
+      <h3>Adjacent blocks pair <code class="rule-id">blockPair</code></h3>
       <div class="rule-meta">Hard, cost 42</div>
       <p>Two adjacent Block Slitherlink clues interact: saturating one tight block’s remaining blank or drawn budget would immediately break its neighbor’s count.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=138&amp;rule=blockPair"><img src="images/blockPair.svg" alt="blockPair hint example" loading="lazy"></a>
@@ -1821,7 +1822,7 @@
     </section>
 
     <section class="rule-card" id="blockCornerSplit">
-      <h3><code>blockCornerSplit</code></h3>
+      <h3>Block corner split <code class="rule-id">blockCornerSplit</code></h3>
       <div class="rule-meta">Hard, cost 44</div>
       <p>At a corner where an outside branch meets two undecided borders of a Block Slitherlink clue, merging or bypassing that corner would immediately break a vertex or neighboring block.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=139&amp;rule=blockCornerSplit"><img src="images/blockCornerSplit.svg" alt="blockCornerSplit hint example" loading="lazy"></a>
@@ -1836,7 +1837,7 @@
       <p>The grid is partitioned into rooms by thick borders. The single closed loop must visit every <b>white circle</b> and avoid every <b>black circle</b> (empty dots are optional). Within each room, the loop must either go <b>straight</b> through every white circle or <b>turn 90°</b> at every white circle (different rooms choose independently).</p>
 
     <section class="rule-card" id="dotchiRegionStraight">
-      <h3><code>dotchiRegionStraight</code></h3>
+      <h3>Region all straight <code class="rule-id">dotchiRegionStraight</code></h3>
       <div class="rule-meta">Beginner, cost 6</div>
       <p>Once one white circle in a region must go straight, every white circle in that region must go straight.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=160&amp;rule=dotchiRegionStraight"><img src="images/dotchiRegionStraight.svg" alt="dotchiRegionStraight hint example" loading="lazy"></a>
@@ -1845,7 +1846,7 @@
     </section>
 
     <section class="rule-card" id="dotchiRegionTurn">
-      <h3><code>dotchiRegionTurn</code></h3>
+      <h3>Region all turn <code class="rule-id">dotchiRegionTurn</code></h3>
       <div class="rule-meta">Beginner, cost 6</div>
       <p>Once one white circle in a region must turn 90°, every white circle in that region must turn 90°.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=161&amp;rule=dotchiRegionTurn"><img src="images/dotchiRegionTurn.svg" alt="dotchiRegionTurn hint example" loading="lazy"></a>
@@ -1854,7 +1855,7 @@
     </section>
 
     <section class="rule-card" id="dotchiModeConflict">
-      <h3><code>dotchiModeConflict</code></h3>
+      <h3>Region mode conflict <code class="rule-id">dotchiModeConflict</code></h3>
       <div class="rule-meta">Medium, cost 16</div>
       <p>Assuming all white circles in a region go straight (or all turn) immediately causes a branch, dead end, circle conflict, or early loop, forcing the opposite mode.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=162&amp;rule=dotchiModeConflict"><img src="images/dotchiModeConflict.svg" alt="dotchiModeConflict hint example" loading="lazy"></a>
@@ -1863,7 +1864,7 @@
     </section>
 
     <section class="rule-card" id="dotchiBothModes">
-      <h3><code>dotchiBothModes</code></h3>
+      <h3>Both region modes agree <code class="rule-id">dotchiBothModes</code></h3>
       <div class="rule-meta">Medium, cost 22</div>
       <p>Both all-straight and all-turn modes for a region force the exact same segment ON or OFF.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=163&amp;rule=dotchiBothModes"><img src="images/dotchiBothModes.svg" alt="dotchiBothModes hint example" loading="lazy"></a>
@@ -1872,7 +1873,7 @@
     </section>
 
     <section class="rule-card" id="dotchiEdgeConflict">
-      <h3><code>dotchiEdgeConflict</code></h3>
+      <h3>Region uniformity conflict <code class="rule-id">dotchiEdgeConflict</code></h3>
       <div class="rule-meta">Hard, cost 26</div>
       <p>Drawing (or crossing out) an edge leaves a region unable to keep all its white circles either all-straight or all-turning.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=164&amp;rule=dotchiEdgeConflict"><img src="images/dotchiEdgeConflict.svg" alt="dotchiEdgeConflict hint example" loading="lazy"></a>
@@ -1881,7 +1882,7 @@
     </section>
 
     <section class="rule-card" id="dotchiRegionPair">
-      <h3><code>dotchiRegionPair</code></h3>
+      <h3>Adjacent Dotchi regions <code class="rule-id">dotchiRegionPair</code></h3>
       <div class="rule-meta">Hard, cost 36</div>
       <p>Choosing straight (or turn) in one region forces exits that break uniformity in a neighboring region, forcing the opposite mode.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=165&amp;rule=dotchiRegionPair"><img src="images/dotchiRegionPair.svg" alt="dotchiRegionPair hint example" loading="lazy"></a>
@@ -1896,7 +1897,7 @@
       <p>The loop must visit <b>every</b> active intersection dot on the grid (none may be left empty). Dark pre-filled segments and bold <b>✕</b> walls are permanent givens.</p>
 
     <section class="rule-card" id="checkerPocket">
-      <h3><code>checkerPocket</code></h3>
+      <h3>Small checkerboard parity <code class="rule-id">checkerPocket</code></h3>
       <div class="rule-meta">Medium, cost 18</div>
       <p>Checkerboard light/dark dot counts in a small full-board pocket force its exit segments.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=111&amp;rule=checkerPocket"><img src="images/checkerPocket.svg" alt="checkerPocket hint example" loading="lazy"></a>
@@ -1905,7 +1906,7 @@
     </section>
 
     <section class="rule-card" id="checkerParity">
-      <h3><code>checkerParity</code></h3>
+      <h3>Checkerboard parity <code class="rule-id">checkerParity</code></h3>
       <div class="rule-meta">Hard, cost 36</div>
       <p>Checkerboard light/dark dot counts in a full-board region force its exit segments.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=144&amp;rule=checkerParity"><img src="images/checkerParity.svg" alt="checkerParity hint example" loading="lazy"></a>
@@ -1923,7 +1924,7 @@
       <p>In <b>Hybrids</b> books, two clue families (Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Geradeweg, Shingoki, Balance Loop, and Simple Loop in pairs) share one single closed loop, and every puzzle is verified to genuinely require both rule sets. Inside/Outside shading, Castle Wall rays, Corral sightlines, vertex-ray lengths, and Mid-loop constraints automatically combine across clue families, and the Hint button also knows these dedicated cross-family deductions (with <code>corralThroughSlither3</code> and <code>slitherBlackCorner</code> inspired by <a href="https://krazydad.com/area51/" target="_blank" rel="noopener">KrazyDad’s Area 51</a>, originally designed by David Millar):</p>
       
     <section class="rule-card" id="blackTurnBlock">
-      <h3><code>blackTurnBlock</code></h3>
+      <h3>Black circle meets forced turn <code class="rule-id">blackTurnBlock</code></h3>
       <div class="rule-meta">Medium, cost 9</div>
       <p>A black Masyu circle cannot extend into an orthogonally adjacent forced-turn clue (dark Shingoki, Geradeweg 1, or turning Detour), so it extends two cells the opposite way.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=93&amp;rule=blackTurnBlock"><img src="images/blackTurnBlock.svg" alt="blackTurnBlock hint example" loading="lazy"></a>
@@ -1932,7 +1933,7 @@
     </section>
 
     <section class="rule-card" id="cap1StraightBlock">
-      <h3><code>cap1StraightBlock</code></h3>
+      <h3>Length-1 meets forced straight <code class="rule-id">cap1StraightBlock</code></h3>
       <div class="rule-meta">Medium, cost 10</div>
       <p>A length-1-arm clue (Geradeweg 1, Shingoki 2, or white Balance Loop 2) cannot connect to an adjacent forced-straight clue (white circle, white Shingoki, Mid-loop dot, or straight Detour).</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=94&amp;rule=cap1StraightBlock"><img src="images/cap1StraightBlock.svg" alt="cap1StraightBlock hint example" loading="lazy"></a>
@@ -1941,7 +1942,7 @@
     </section>
 
     <section class="rule-card" id="straightLenMismatch">
-      <h3><code>straightLenMismatch</code></h3>
+      <h3>Conflicting straight lengths <code class="rule-id">straightLenMismatch</code></h3>
       <div class="rule-meta">Medium, cost 10</div>
       <p>Two adjacent clues requiring conflicting straight-segment lengths or parities (e.g. white Shingoki n ≠ Geradeweg k, dark Shingoki 2 next to Geradeweg ≥ 2, or Mid-loop dot next to an odd straight clue) cannot connect.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=95&amp;rule=straightLenMismatch"><img src="images/straightLenMismatch.svg" alt="straightLenMismatch hint example" loading="lazy"></a>
@@ -1950,7 +1951,7 @@
     </section>
 
     <section class="rule-card" id="slitherStraightCorner">
-      <h3><code>slitherStraightCorner</code></h3>
+      <h3>Straight clue on corner <code class="rule-id">slitherStraightCorner</code></h3>
       <div class="rule-meta">Medium, cost 11</div>
       <p>A forced-straight clue (white circle, Mid-loop dot, white Shingoki diamond, or straight Detour dot) on a corner of a Slitherlink square contributes exactly one of its two corner sides, forcing the opposite sides.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=50&amp;rule=slitherStraightCorner"><img src="images/slitherStraightCorner.svg" alt="slitherStraightCorner hint example" loading="lazy"></a>
@@ -1959,7 +1960,7 @@
     </section>
 
     <section class="rule-card" id="slither3GrayWhite">
-      <h3><code>slither3GrayWhite</code></h3>
+      <h3>Gray circle on Slitherlink 3 <code class="rule-id">slither3GrayWhite</code></h3>
       <div class="rule-meta">Medium, cost 11</div>
       <p>A gray Masyu circle on a corner of a Slitherlink 3 can never be black, so it must be white.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=91&amp;rule=slither3GrayWhite"><img src="images/slither3GrayWhite.svg" alt="slither3GrayWhite hint example" loading="lazy"></a>
@@ -1968,7 +1969,7 @@
     </section>
 
     <section class="rule-card" id="slither3Gerade2">
-      <h3><code>slither3Gerade2</code></h3>
+      <h3>Geradeweg on Slitherlink 3 <code class="rule-id">slither3Gerade2</code></h3>
       <div class="rule-meta">Medium, cost 11</div>
       <p>A Geradeweg clue (n ≥ 2) on a corner of a Slitherlink 3 cannot turn 90°, so it must go straight and force the 3’s two opposite sides drawn.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=92&amp;rule=slither3Gerade2"><img src="images/slither3Gerade2.svg" alt="slither3Gerade2 hint example" loading="lazy"></a>
@@ -1977,7 +1978,7 @@
     </section>
 
     <section class="rule-card" id="slitherMustVisitCorner">
-      <h3><code>slitherMustVisitCorner</code></h3>
+      <h3>Must-visit corner <code class="rule-id">slitherMustVisitCorner</code></h3>
       <div class="rule-meta">Medium, cost 12</div>
       <p>A must-visit corner of a Slitherlink square needing one more segment with only one outside exit forces that exit on and crosses out the square’s opposite sides.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=51&amp;rule=slitherMustVisitCorner"><img src="images/slitherMustVisitCorner.svg" alt="slitherMustVisitCorner hint example" loading="lazy"></a>
@@ -1986,7 +1987,7 @@
     </section>
 
     <section class="rule-card" id="corralThroughSlither3">
-      <h3><code>corralThroughSlither3</code></h3>
+      <h3>Corral ray meets Slitherlink 3 <code class="rule-id">corralThroughSlither3</code></h3>
       <div class="rule-meta">Medium, cost 12</div>
       <p>A Corral ray cannot pass straight through a Slitherlink 3, capping its reach and forcing edges on the remaining rays.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=90&amp;rule=corralThroughSlither3"><img src="images/corralThroughSlither3.svg" alt="corralThroughSlither3 hint example" loading="lazy"></a>
@@ -1995,14 +1996,14 @@
     </section>
 
     <section class="rule-card" id="slitherBlackCorner">
-      <h3><code>slitherBlackCorner</code></h3>
+      <h3>Black circle on Slitherlink 2 <code class="rule-id">slitherBlackCorner</code></h3>
       <div class="rule-meta">Medium, cost 12</div>
       <p>A black Masyu circle on a corner of a Slitherlink 2 cannot use a side whose far perpendicular edge of the 2 is already drawn.</p>
       <p class="none">Cheaper local Masyu/Slitherlink rules resolve all shipped corpus positions before this hybrid pattern fires.</p>
     </section>
 
     <section class="rule-card" id="cap1MustVisitTurn">
-      <h3><code>cap1MustVisitTurn</code></h3>
+      <h3>Must-visit turn beside length-1 <code class="rule-id">cap1MustVisitTurn</code></h3>
       <div class="rule-meta">Medium, cost 12</div>
       <p>A must-visit dot next to a length-1-arm clue (Geradeweg 1, Shingoki 2, or white Balance Loop 2) with one blocked perpendicular side must draw the other perpendicular segment, or it would go straight into the length-1 clue.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=96&amp;rule=cap1MustVisitTurn"><img src="images/cap1MustVisitTurn.svg" alt="cap1MustVisitTurn hint example" loading="lazy"></a>
@@ -2011,7 +2012,7 @@
     </section>
 
     <section class="rule-card" id="blackMustVisitReach">
-      <h3><code>blackMustVisitReach</code></h3>
+      <h3>Black must-visit reach <code class="rule-id">blackMustVisitReach</code></h3>
       <div class="rule-meta">Medium, cost 13</div>
       <p>A must-visit dot next to a black circle with a blocked side must draw the straight segment away from the black circle, or the dot would be stranded.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=98&amp;rule=blackMustVisitReach"><img src="images/blackMustVisitReach.svg" alt="blackMustVisitReach hint example" loading="lazy"></a>

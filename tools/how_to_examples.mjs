@@ -8,7 +8,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { compile, parseCsv, toCsv, isSolved, symmetryKey, bookContentVersion, initialState, WHITE, BLACK } from '../js/logic.js';
 import { VARIANTS_CANONICAL } from '../js/variants/index.js';
-import { RULES, rate, ruleApplies } from '../js/rating.js';
+import { RULES, TIERS, rate, ruleApplies } from '../js/rating.js';
+import { ruleDisplayName } from '../js/rule_names.js';
 import { computeHint } from '../js/hintstep.js';
 import { reconcileAutoGray } from '../js/marks.js';
 import { repoRoot, writeFileAtomic, assertKnownFlags } from './_cli.mjs';
@@ -20,18 +21,72 @@ const manifestPath = path.join(root, 'data', 'manifest.json');
 const examplesPath = path.join(root, 'docs', 'examples', 'examples.json');
 const statesPath = path.join(root, 'data', 'armory_states.json');
 
+const GROUP_ORDER = [
+  'Loop fundamentals',
+  'Masyu',
+  'Gray circles',
+  'Slitherlink',
+  'Mid-loop',
+  'Castle Wall',
+  'Corral',
+  'Geradeweg',
+  'Shingoki',
+  'Balance Loop',
+  'Simple Loop',
+  'Hybrids',
+  'Block Slitherlink',
+  'Myopia',
+  'Uchisoto (Inside / Outside)',
+  'Entry-Exit & Double Back',
+  'Detour',
+  'Dotchi-Loop',
+];
+
+function ruleGroupOf(r) {
+  if (!r) return 'Loop fundamentals';
+  if (r.hybridOnly) return 'Hybrids';
+  if (r.grayOnly || r.id === 'grayFromShape' || r.id === 'graySameDiag') return 'Gray circles';
+  if (r.circleOnly) return 'Masyu';
+  for (const v of VARIANTS_CANONICAL) {
+    if (r[v.ruleFlag]) return v.docSection.title;
+  }
+  if (r.fullBoardOnly) return 'Simple Loop';
+  return 'Loop fundamentals';
+}
+
 function buildArmoryStates(examples) {
+  const ruleMeta = new Map(RULES.map((r) => [r.id, r]));
   const byRule = {};
   const byPuzzle = {};
+  const items = [];
   for (const ex of examples) {
-    const entry = { p: ex.puzzle, e: ex.edges };
+    const r = ruleMeta.get(ex.rule);
+    const group = ruleGroupOf(r);
+    const entry = {
+      p: ex.puzzle,
+      e: ex.edges,
+      name: ruleDisplayName(ex.rule),
+      group,
+      tier: ex.tier,
+    };
     if (ex.shaded) entry.f = ex.shaded;
     if (ex.grays) entry.g = ex.grays;
     if (ex.shGrays) entry.sg = ex.shGrays;
     byRule[ex.rule] = entry;
     if (!byPuzzle[ex.puzzle]) byPuzzle[ex.puzzle] = ex.rule;
+    items.push({ id: ex.rule, group, tier: ex.tier, weight: ex.weight ?? (r?.weight || 0) });
   }
-  return { byRule, byPuzzle };
+  const groupRank = (g) => {
+    const idx = GROUP_ORDER.indexOf(g);
+    return idx >= 0 ? idx : GROUP_ORDER.length;
+  };
+  items.sort((a, b) => (
+    groupRank(a.group) - groupRank(b.group)
+    || TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier)
+    || a.weight - b.weight
+    || a.id.localeCompare(b.id)
+  ));
+  return { byRule, byPuzzle, list: items.map((x) => x.id) };
 }
 
 if (process.argv.includes('--states-only')) {

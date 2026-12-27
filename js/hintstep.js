@@ -8,6 +8,7 @@ import {
   initialState, cloneState, propagate,
 } from './logic.js';
 import { nextSteps, contradiction } from './rating.js';
+import { ruleDisplayName } from './rule_names.js';
 import { buildFaceParity } from './faceparity.js';
 import { explainStep } from './explain.js';
 import {
@@ -119,5 +120,5 @@ export function computeHint(P, marks, { maxWeight = Infinity } = {}) {
     info: f.info,
   }, st));
 
-  return { kind: 'step', rule: res.rule, tier: res.tier, weight: res.weight, hints };
+  return { kind: 'step', rule: res.rule, ruleName: ruleDisplayName(res.rule), tier: res.tier, weight: res.weight, hints };
 }

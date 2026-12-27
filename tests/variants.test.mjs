@@ -112,6 +112,7 @@ test('startup static import graph from js/main.js excludes worker-only rules and
   }
   const forbidden = [
     'js/rating.js',
+    'js/rule_names.js',
     'js/explain.js',
     'js/faceparity.js',
     'js/imagine.js',
@@ -124,6 +125,24 @@ test('startup static import graph from js/main.js excludes worker-only rules and
   for (const mod of seen) {
     assert.equal(mod.endsWith('_rules.js'), false, `startup graph must not statically import split rules module ${mod}`);
   }
+});
+
+test('RULE_NAMES covers every non-free rule in RULES with unique player-friendly names and no orphans', async () => {
+  const { RULES } = await import('../js/rating.js');
+  const { RULE_NAMES, ruleDisplayName } = await import('../js/rule_names.js');
+  const nonFree = new Set(RULES.filter((r) => !r.free).map((r) => r.id));
+  for (const id of nonFree) {
+    assert.equal(typeof RULE_NAMES[id], 'string', `missing RULE_NAMES entry for ${id}`);
+    assert.ok(RULE_NAMES[id].length >= 3, `RULE_NAMES[${id}] too short`);
+    assert.equal(ruleDisplayName(id), RULE_NAMES[id]);
+  }
+  const seenNames = new Map();
+  for (const [id, name] of Object.entries(RULE_NAMES)) {
+    assert.ok(nonFree.has(id), `orphan RULE_NAMES entry "${id}" not in non-free RULES`);
+    assert.equal(seenNames.has(name), false, `duplicate RULE_NAMES display name "${name}" on ${seenNames.get(name)} and ${id}`);
+    seenNames.set(name, id);
+  }
+  assert.equal(ruleDisplayName('unknownRule'), 'unknownRule');
 });
 
 test('buildHelpModel locks cards, controls, guideHref priority, and intro clauses across all 32 shipped clue combinations (plus null)', () => {

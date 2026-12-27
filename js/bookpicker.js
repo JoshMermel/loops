@@ -379,8 +379,124 @@ export function classifyBrowseSections(puzzles) {
   return { mode: hasOversizedTail ? 'oversizedTail' : byTier ? 'tier' : bySize ? 'size' : 'flat', sectionOf, sections, jumps };
 }
 
-export function renderBrowseDom({ book, currentIdx, solved, hasSave, grid, summary, jumps, onPick }) {
+/** Group Armory rule examples into ordered puzzle-family sections for Browse. */
+export function buildArmoryBrowseSections(armoryStates) {
+  if (!armoryStates || !armoryStates.byRule) return { sections: [], jumps: [] };
+  const order = Array.isArray(armoryStates.list) && armoryStates.list.length
+    ? armoryStates.list
+    : Object.keys(armoryStates.byRule);
+  const sections = [];
+  let cur = null;
+  for (const ruleId of order) {
+    const entry = armoryStates.byRule[ruleId];
+    if (!entry || !entry.p) continue;
+    const label = entry.group || 'Loop fundamentals';
+    if (!cur || cur.label !== label) {
+      cur = { label, items: [] };
+      sections.push(cur);
+    }
+    cur.items.push({
+      rule: ruleId,
+      name: entry.name || ruleId,
+      tier: entry.tier || '',
+      idx: entry.p - 1,
+    });
+  }
+  const jumps = sections.length > 1
+    ? sections.map((s, idx) => ({ label: s.label, sectionIndex: idx }))
+    : [];
+  return { sections, jumps };
+}
+
+export function renderBrowseDom({
+  book, currentIdx, currentRule = null, armoryStates = null, showDebug = false,
+  solved, hasSave, grid, summary, jumps, onPick,
+}) {
   grid.textContent = '';
+
+  const isArmory = Boolean(book.id === 'armory' && armoryStates && armoryStates.byRule);
+  grid.classList.toggle('browse-grid--armory', isArmory);
+
+  if (isArmory) {
+    const plan = buildArmoryBrowseSections(armoryStates);
+    const sectionHeads = [];
+    const frag = document.createDocumentFragment();
+    let totalRules = 0;
+    for (const sec of plan.sections) {
+      const head = document.createElement('div');
+      head.className = 'browse-section-header';
+      const labelEl = document.createElement('span');
+      labelEl.className = 'browse-section-name';
+      labelEl.textContent = `${sec.label} (${sec.items.length})`;
+      head.append(labelEl);
+      frag.append(head);
+      sectionHeads.push(head);
+
+      for (const item of sec.items) {
+        const P = book.puzzles[item.idx];
+        if (!P) continue;
+        totalRules++;
+        const done = isPuzzleSolved(P, solved);
+        const started = !done && hasSave(P);
+        const isCurrent = currentRule ? item.rule === currentRule : item.idx === currentIdx;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'browse-armory-item'
+          + (done ? ' bt-solved' : started ? ' bt-in-progress' : '')
+          + (isCurrent ? ' bt-current' : '');
+
+        const main = document.createElement('span');
+        main.className = 'browse-armory-main';
+        const nameEl = document.createElement('span');
+        nameEl.className = 'browse-armory-name';
+        nameEl.textContent = item.name;
+        main.append(nameEl);
+        if (showDebug && item.rule !== item.name) {
+          const idEl = document.createElement('span');
+          idEl.className = 'browse-armory-id';
+          idEl.textContent = item.rule;
+          main.append(idEl);
+        }
+
+        const meta = document.createElement('span');
+        meta.className = 'browse-armory-meta';
+        if (item.tier) {
+          const tierEl = document.createElement('span');
+          tierEl.className = `browse-armory-tier tier-${item.tier.toLowerCase()}`;
+          tierEl.textContent = item.tier;
+          meta.append(tierEl);
+        }
+
+        b.append(main, meta);
+        const what = `${item.name} (${item.rule}) · ${item.tier} · #${item.idx + 1}`;
+        b.title = what;
+        b.setAttribute('aria-label', `${item.name}, ${item.tier}${done ? ' (solved)' : started ? ' (in progress)' : ''}`);
+        b.addEventListener('click', () => onPick(item.idx, item.rule));
+        frag.append(b);
+      }
+    }
+    grid.append(frag);
+    let donePuzzles = 0;
+    for (const P of book.puzzles) if (isPuzzleSolved(P, solved)) donePuzzles++;
+    summary.textContent = `${book.name}: ${totalRules} rule examples (${donePuzzles} of ${book.puzzles.length} solved)`;
+
+    jumps.textContent = '';
+    jumps.hidden = plan.jumps.length < 2;
+    for (const jt of plan.jumps) {
+      const targetEl = sectionHeads[jt.sectionIndex];
+      if (!targetEl) continue;
+      const pill = document.createElement('button');
+      pill.type = 'button';
+      pill.className = 'browse-jump-pill';
+      pill.textContent = jt.label;
+      pill.addEventListener('click', () => targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      jumps.append(pill);
+    }
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => grid.querySelector('.bt-current')?.scrollIntoView({ block: 'nearest' }));
+    }
+    return;
+  }
 
   const plan = classifyBrowseSections(book.puzzles);
   let current = null;

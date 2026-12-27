@@ -50,7 +50,7 @@ These shared techniques apply to **every** puzzle family — Masyu, Slitherlink,
 
 A puzzle is rated **Beginner** when its hardest required step is in this tier: direct local deductions — basic clue rules, dead ends, forced exits, and not closing the loop early.
 
-#### faceBorder
+#### Shading border (`faceBorder`)
 
 *Beginner, cost 2*
 
@@ -64,7 +64,7 @@ An edge separating two adjacent squares already shaded on opposite sides (or an 
 
 ---
 
-#### deadEnd
+#### Dead end (`deadEnd`)
 
 *Beginner, cost 4*
 
@@ -78,7 +78,7 @@ An empty cell with fewer than two exits left cannot be on the loop.
 
 ---
 
-#### forcedExits
+#### Forced exits (`forcedExits`)
 
 *Beginner, cost 4*
 
@@ -92,7 +92,7 @@ A loop cell with only two exits left must use both.
 
 ---
 
-#### noEarlyClose
+#### No early loop (`noEarlyClose`)
 
 *Beginner, cost 6*
 
@@ -110,7 +110,7 @@ A segment joining the two ends of one path would close the loop early.
 
 A puzzle is rated **Medium** when its hardest required step is in this tier: multi-step local patterns and basic border-anchored Inside/Outside shading (zero lookahead).
 
-#### closingCell
+#### Dead-end loop closure (`closingCell`)
 
 *Medium, cost 11*
 
@@ -124,7 +124,7 @@ An empty cell whose only two exits meet one path cannot be on the loop.
 
 ---
 
-#### samePathExits
+#### Same-path escape (`samePathExits`)
 
 *Medium, cost 11*
 
@@ -138,7 +138,7 @@ A loop cell with three exits where two meet one path must use the third.
 
 ---
 
-#### midNoEarlyClose
+#### Mid-loop avoids early loop (`midNoEarlyClose`)
 
 *Medium, cost 14*
 
@@ -152,7 +152,7 @@ A Mid-loop dot cannot extend symmetrically one step further on both sides if tha
 
 ---
 
-#### shadePocket
+#### Enclosed shading pocket (`shadePocket`)
 
 *Medium, cost 15*
 
@@ -166,7 +166,7 @@ An unshaded pocket completely enclosed by Inside squares (must be Inside) or sea
 
 ---
 
-#### faceShade
+#### Basic Inside/Outside shading (`faceShade`)
 
 *Medium, cost 18*
 
@@ -184,7 +184,7 @@ Basic inside/outside shading (crossing lines and X marks from the border) puts k
 
 A puzzle is rated **Hard** when its hardest required step is in this tier: clue-powered Inside/Outside shading, 2-clue local interactions, global loop topology (corridors, chokepoints, parity), symmetry, and short single-thread lookahead.
 
-#### boxStrand
+#### 2×2 escape strand (`boxStrand`)
 
 *Hard, cost 26*
 
@@ -198,7 +198,7 @@ Closing two active corners of a 2×2 square cannot seal off both escapes of an o
 
 ---
 
-#### clueShade
+#### Clue shading (`clueShade`)
 
 *Hard, cost 28*
 
@@ -212,7 +212,7 @@ Direct 1-hop inside/outside shading from a straight-through diagonal (white circ
 
 ---
 
-#### corridorNoEarlyClose
+#### Corridor loop closure (`corridorNoEarlyClose`)
 
 *Hard, cost 30*
 
@@ -226,7 +226,7 @@ A forced multi-cell corridor joining the two ends of one path (or forming an iso
 
 ---
 
-#### shadePocketWall
+#### Sealed shading pocket (`shadePocketWall`)
 
 *Hard, cost 33*
 
@@ -240,7 +240,7 @@ An unshaded pocket sealed off by drawn loop segments and shaded squares cannot r
 
 ---
 
-#### shadeConnect
+#### Shading connectivity (`shadeConnect`)
 
 *Hard, cost 34*
 
@@ -254,7 +254,7 @@ An Inside/Outside shading bottleneck square or doorway cannot trap an Outside po
 
 ---
 
-#### faceClue
+#### Clue parity shading (`faceClue`)
 
 *Hard, cost 38*
 
@@ -268,7 +268,7 @@ Advanced inside/outside shading across 1–2 clues (white-circle or Mid-loop dia
 
 ---
 
-#### twoEndsJoin
+#### Two-ends join (`twoEndsJoin`)
 
 *Hard, cost 44*
 
@@ -282,7 +282,7 @@ A sealed area with just two open ends must connect them, so their far ends canno
 
 ---
 
-#### faceSlitherChain
+#### Slitherlink shading chain (`faceSlitherChain`)
 
 *Hard, cost 48*
 
@@ -296,7 +296,7 @@ A multi-clue Inside/Outside parity chain across 3+ Slitherlink or Block Slitherl
 
 ---
 
-#### chokepoint
+#### Small chokepoint (`chokepoint`)
 
 *Hard, cost 48*
 
@@ -310,7 +310,7 @@ Blocking this segment would cut off a small area or leave a single chokepoint ce
 
 ---
 
-#### faceClueChain
+#### Multi-clue shading chain (`faceClueChain`)
 
 *Hard, cost 50*
 
@@ -324,7 +324,7 @@ A multi-clue Inside/Outside parity chain across 3+ clues shades a square Inside 
 
 ---
 
-#### shadeConnectClue
+#### Relative shading anchor (`shadeConnectClue`)
 
 *Hard, cost 51*
 
@@ -338,7 +338,7 @@ Advanced or relative Inside/Outside shading reveals a bottleneck square, doorway
 
 ---
 
-#### parityPocket
+#### Small parity pocket (`parityPocket`)
 
 *Hard, cost 52*
 
@@ -352,7 +352,7 @@ The other choice would seal off a small pocket with an odd number of open ends.
 
 ---
 
-#### imagineLocal
+#### 1-step lookahead (`imagineLocal`)
 
 *Hard, cost 60–63 (dynamic)*
 
@@ -366,7 +366,7 @@ Imagine a segment on or off at a clue or open end: one local step immediately br
 
 ---
 
-#### chokepointArea
+#### Large chokepoint (`chokepointArea`)
 
 *Hard, cost 64*
 
@@ -380,7 +380,7 @@ Blocking this segment would cut off a large area or leave a single chokepoint ce
 
 ---
 
-#### parityForces
+#### Area parity (`parityForces`)
 
 *Hard, cost 68*
 
@@ -394,7 +394,7 @@ The other choice would seal off an area with an odd number of open ends.
 
 ---
 
-#### symmetry
+#### Symmetric loop (`symmetry`)
 
 *Hard, cost 70*
 
@@ -408,7 +408,7 @@ A puzzle with exact symmetry and a unique solution must have a symmetric loop.
 
 ---
 
-#### imagineTrace
+#### Short lookahead trace (`imagineTrace`)
 
 *Hard, cost 70–79 (dynamic)*
 
@@ -426,7 +426,7 @@ Imagine a segment on or off and trace one single thread 2–3 steps ahead until 
 
 A puzzle is rated **Expert** when its hardest required step is in this tier: longer multi-front or area-parity lookahead chains and trial-and-contradiction deductions.
 
-#### imagineChain
+#### Deep lookahead chain (`imagineChain`)
 
 *Expert, cost ≥ 80 (dynamic)*
 
@@ -440,7 +440,7 @@ Imagine a segment on or off and follow a long, multi-front, or area-parity chain
 
 ---
 
-#### tryEdge
+#### Trial and contradiction (`tryEdge`)
 
 *Expert, cost 120*
 
@@ -458,7 +458,7 @@ Trying a segment one way leads to a contradiction.
 
 **White circles (○):** pass straight through and turn 90° at least once at an adjacent intersection. **Black circles (●):** turn 90° at the circle and go straight for at least two segments in both exit directions.
 
-### whiteStraight
+### White goes straight (`whiteStraight`)
 
 *Beginner, cost 2*
 
@@ -472,7 +472,7 @@ A white circle blocked on one axis goes straight along the other.
 
 ---
 
-### blackExtend
+### Black extends two (`blackExtend`)
 
 *Beginner, cost 2*
 
@@ -486,7 +486,7 @@ A black circle continues straight two cells from an existing segment and turns a
 
 ---
 
-### blackWall
+### Black away from wall (`blackWall`)
 
 *Beginner, cost 2*
 
@@ -500,7 +500,7 @@ A black circle blocked within two cells of a wall or cross must extend two cells
 
 ---
 
-### blackAdjacent
+### Adjacent black circles (`blackAdjacent`)
 
 *Beginner, cost 3*
 
@@ -514,7 +514,7 @@ Two touching black circles cannot connect, so each extends two cells away from t
 
 ---
 
-### whiteMustTurn
+### White must turn (`whiteMustTurn`)
 
 *Beginner, cost 3*
 
@@ -528,7 +528,7 @@ A white circle that goes straight at one end must turn at the other.
 
 ---
 
-### blackPerp
+### Black avoids turn (`blackPerp`)
 
 *Beginner, cost 5*
 
@@ -542,7 +542,7 @@ A black circle cannot enter a neighbor that already has a perpendicular segment.
 
 ---
 
-### threeWhites
+### Three whites in a row (`threeWhites`)
 
 *Beginner, cost 8*
 
@@ -556,7 +556,7 @@ Three white circles in a row must all cross perpendicular to the row.
 
 ---
 
-### whiteBothStraight
+### White blocked by straights (`whiteBothStraight`)
 
 *Medium, cost 10*
 
@@ -570,7 +570,7 @@ A white circle cannot use an axis where both neighbors already continue straight
 
 ---
 
-### twoWhitesStraight
+### Two touching whites (`twoWhitesStraight`)
 
 *Medium, cost 12*
 
@@ -584,7 +584,7 @@ Two touching white circles with a straight segment entering one cannot connect, 
 
 ---
 
-### blackSandwich
+### Dot between two blacks (`blackSandwich`)
 
 *Medium, cost 13*
 
@@ -598,7 +598,7 @@ The dot between two black circles two cells apart cannot turn, so blocking one s
 
 ---
 
-### whiteNoTurnAxis
+### White needs a turn (`whiteNoTurnAxis`)
 
 *Medium, cost 14*
 
@@ -612,7 +612,7 @@ A white circle cannot use an axis whose two neighbors are both unable to turn.
 
 ---
 
-### blackNoEarlyClose
+### Black avoids early loop (`blackNoEarlyClose`)
 
 *Medium, cost 14*
 
@@ -626,7 +626,7 @@ A black circle cannot extend two cells into the other end of its own path and cl
 
 ---
 
-### blackTwoDiagWhites
+### Black between diagonal whites (`blackTwoDiagWhites`)
 
 *Medium, cost 15*
 
@@ -640,7 +640,7 @@ A black circle flanked by two diagonally adjacent white circles cannot extend be
 
 ---
 
-### blackDiagWhite
+### Black & diagonal white (`blackDiagWhite`)
 
 *Medium, cost 16*
 
@@ -654,7 +654,7 @@ A black circle cannot take both legs flanking a diagonal white circle, forcing i
 
 ---
 
-### blackWhiteNoTurn
+### Black blocked by white (`blackWhiteNoTurn`)
 
 *Medium, cost 16*
 
@@ -668,7 +668,7 @@ A black circle cannot extend into a white circle two cells away whose far side c
 
 ---
 
-### whiteCornerPinch
+### White corner pinch (`whiteCornerPinch`)
 
 *Hard, cost 26*
 
@@ -682,7 +682,7 @@ A two-exit corner diagonally next to a white circle cannot pinch both of its alr
 
 ---
 
-### whiteDeadEndPinch
+### White 2×2 pinch (`whiteDeadEndPinch`)
 
 *Hard, cost 27*
 
@@ -696,7 +696,7 @@ A segment completing two sides of a 2×2 square beside a white circle cannot pin
 
 ---
 
-### blackStraightShade
+### Black shading block (`blackStraightShade`)
 
 *Hard, cost 36*
 
@@ -710,7 +710,7 @@ A loop cannot pass straight through a vertex flanked by two same-side diagonal s
 
 ---
 
-### blackBothTurnsFail
+### Black both turns fail (`blackBothTurnsFail`)
 
 *Hard, cost 42*
 
@@ -730,7 +730,7 @@ Each gray circle is secretly either a **white** or a **black** circle — figuri
 
 - Bookkeeping: `grayFromShape` (cost 1): A gray circle with two drawn segments resolves to white (straight) or black (turn).
 
-#### grayMustBeBlack
+#### Gray must be black (`grayMustBeBlack`)
 
 *Beginner, cost 2*
 
@@ -744,7 +744,7 @@ A gray circle that cannot go straight along either axis must be black.
 
 ---
 
-#### grayMustBeWhite
+#### Gray must be white (`grayMustBeWhite`)
 
 *Beginner, cost 3*
 
@@ -758,7 +758,7 @@ A gray circle that cannot extend two straight segments along both axes must be w
 
 ---
 
-#### slither3GrayWhite
+#### Gray circle on Slitherlink 3 (`slither3GrayWhite`)
 
 *Medium, cost 11*
 
@@ -772,7 +772,7 @@ A gray Masyu circle on a corner of a Slitherlink 3 can never be black, so it mus
 
 ---
 
-#### grayWhiteNoTurn
+#### Gray cannot turn as white (`grayWhiteNoTurn`)
 
 *Medium, cost 12*
 
@@ -786,7 +786,7 @@ A gray circle that cannot make a valid white-circle turn on either axis must be 
 
 ---
 
-#### grayCommonEdge
+#### Gray forced either way (`grayCommonEdge`)
 
 *Medium, cost 13*
 
@@ -800,7 +800,7 @@ An edge around a gray circle that is forced whether the circle turns out white o
 
 ---
 
-#### grayNoEarlyClose
+#### Gray avoids early loop (`grayNoEarlyClose`)
 
 *Hard, cost 27*
 
@@ -814,7 +814,7 @@ A gray circle at one end of an open path cannot turn 90° toward the other end i
 
 ---
 
-#### graySameDiag
+#### Gray same-side diagonal (`graySameDiag`)
 
 *Hard, cost 31*
 
@@ -832,7 +832,7 @@ A gray circle or Shingoki diamond flanked by two same-side diagonal squares cann
 
 Each number **0–3** sits inside a grid square and tells how many of that square’s four sides belong to the single closed loop (blank squares can have any number of sides).
 
-### slitherZero
+### Zero square (`slitherZero`)
 
 *Beginner, cost 2*
 
@@ -846,7 +846,7 @@ A 0 square has no loop segments around it.
 
 ---
 
-### slitherCount
+### Satisfied number (`slitherCount`)
 
 *Beginner, cost 2*
 
@@ -860,7 +860,7 @@ A numbered square whose remaining edges match its count must fill or cross them 
 
 ---
 
-### slitherCorner
+### Corner 3 or 1 (`slitherCorner`)
 
 *Beginner, cost 3*
 
@@ -874,7 +874,7 @@ A 3 or 1 at a blocked corner forces both of its corner sides on (for 3) or off (
 
 ---
 
-### slitherAdjacent3
+### Adjacent 3s (`slitherAdjacent3`)
 
 *Beginner, cost 5*
 
@@ -888,7 +888,7 @@ Two orthogonally adjacent 3s force three parallel segments and cross out the sha
 
 ---
 
-### slitherDiag3
+### Diagonal 3s (`slitherDiag3`)
 
 *Beginner, cost 6*
 
@@ -902,7 +902,7 @@ Two diagonally adjacent 3s force both outer corners on.
 
 ---
 
-### slitherLineIn
+### Line into a 3 (`slitherLineIn`)
 
 *Beginner, cost 6*
 
@@ -916,7 +916,7 @@ A segment entering a corner of an open 3 square forces both opposite sides on an
 
 ---
 
-### slitherReducedCorner
+### Reduced corner 2 (`slitherReducedCorner`)
 
 *Medium, cost 8*
 
@@ -930,7 +930,7 @@ A 2 at a blocked corner with one opposite side already crossed out or drawn forc
 
 ---
 
-### slitherCorner2
+### Corner 2 couple (`slitherCorner2`)
 
 *Medium, cost 10*
 
@@ -944,7 +944,7 @@ A 2 at a blocked corner couples its two corner sides (both on or both off), forc
 
 ---
 
-### slither1Exit
+### Corner-exit 1 (`slither1Exit`)
 
 *Medium, cost 10*
 
@@ -958,7 +958,7 @@ A 1 whose only two open sides meet at one corner must send exactly one outside s
 
 ---
 
-### slitherReducedLineIn
+### Line into reduced square (`slitherReducedLineIn`)
 
 *Medium, cost 10*
 
@@ -972,7 +972,7 @@ A segment entering a corner of a reduced square with one spare open side (e.g. a
 
 ---
 
-### slitherReducedExit
+### Reduced corner exit (`slitherReducedExit`)
 
 *Medium, cost 11*
 
@@ -986,7 +986,7 @@ A 2 (with one line and one X) or 3 (with two lines) needing one of its two remai
 
 ---
 
-### slither2DiagExit
+### Line across a 2 (`slither2DiagExit`)
 
 *Medium, cost 11*
 
@@ -1000,7 +1000,7 @@ A segment forced into one corner of a 2 forces exactly one outside segment at th
 
 ---
 
-### slither1LineIn
+### Line into a 1 (`slither1LineIn`)
 
 *Medium, cost 12*
 
@@ -1014,7 +1014,7 @@ A segment forced into a corner of a 1 crosses out its two opposite sides.
 
 ---
 
-### slitherCornerDiag3
+### Corner diagonal 3s (`slitherCornerDiag3`)
 
 *Medium, cost 13*
 
@@ -1028,7 +1028,7 @@ Two diagonal 3s flanking a board corner cannot wrap around the corner without cl
 
 ---
 
-### slitherDiag32
+### Diagonal 3–2–3 chain (`slitherDiag32`)
 
 *Medium, cost 14*
 
@@ -1042,7 +1042,7 @@ A diagonal chain of 2s between two 3s forces both outer corners on.
 
 ---
 
-### slither23
+### Adjacent 2 and 3 (`slither23`)
 
 *Medium, cost 14*
 
@@ -1056,7 +1056,7 @@ A 2 beside a 3 with its far side crossed out blocks both outward extensions from
 
 ---
 
-### faceSlither
+### Slitherlink shading (`faceSlither`)
 
 *Hard, cost 30*
 
@@ -1070,7 +1070,7 @@ Inside/outside shading around 1–2 numbered Slitherlink squares (and circles on
 
 ---
 
-### slitherPair
+### Slitherlink clue pair (`slitherPair`)
 
 *Hard, cost 42*
 
@@ -1088,7 +1088,7 @@ Two neighboring Slitherlink squares interact: spending one tight square’s rema
 
 Every teal dot sits either on an intersection (even straight run: 2, 4, …) or on a segment midpoint (odd straight run: 1, 3, …). The single closed loop must pass **straight through** every teal dot with **equal straight lengths** on both sides up to the 90° turns at each end. Because intersection dots always go straight through, diagonal Inside/Outside shading (`faceClue`) also applies to them.
 
-### midVertexAxis
+### Mid-loop forced axis (`midVertexAxis`)
 
 *Beginner, cost 3*
 
@@ -1102,7 +1102,7 @@ A Mid-loop dot on an intersection whose one direction is blocked goes straight t
 
 ---
 
-### midSymExtend
+### Mid-loop symmetric extend (`midSymExtend`)
 
 *Beginner, cost 4*
 
@@ -1116,7 +1116,7 @@ When a Mid-loop straight segment extends further on one side, extend the opposit
 
 ---
 
-### midSymCap
+### Mid-loop symmetric turn (`midSymCap`)
 
 *Beginner, cost 5*
 
@@ -1130,7 +1130,7 @@ When one side of a Mid-loop segment must turn, the matching distance on the oppo
 
 ---
 
-### midLengthForce
+### Mid-loop forced length (`midLengthForce`)
 
 *Medium, cost 11*
 
@@ -1144,7 +1144,7 @@ Eliminating impossible stop lengths along a Mid-loop dot forces its straight run
 
 ---
 
-### midVertexParity
+### Mid-loop axis fit (`midVertexParity`)
 
 *Medium, cost 12*
 
@@ -1158,7 +1158,7 @@ An intersection Mid-loop dot with no valid symmetric length along one axis runs 
 
 ---
 
-### midPair
+### Mid-loop pair (`midPair`)
 
 *Hard, cost 42*
 
@@ -1176,7 +1176,7 @@ Two Mid-loop dots interact: orienting, stopping, or extending one leaves the oth
 
 Blocked wall tiles cannot be entered by the loop. **White walls** must lie **Inside** the loop, **black walls** must lie **Outside** the loop, and **gray walls** may lie on either side. Each numbered arrow counts the total number of loop segments running **parallel** to the arrow from that tile all the way to the board edge (looking past any other wall tiles). White and black walls automatically anchor Inside/Outside shading (`faceShade`).
 
-### castleZero
+### Zero arrow (`castleZero`)
 
 *Beginner, cost 2*
 
@@ -1190,7 +1190,7 @@ A 0 arrow crosses out every parallel segment along its ray.
 
 ---
 
-### castleCount
+### Satisfied arrow (`castleCount`)
 
 *Beginner, cost 2*
 
@@ -1204,7 +1204,7 @@ A numbered arrow whose open segments match its count fills or crosses out the re
 
 ---
 
-### castleWallEdge
+### Wall border edge (`castleWallEdge`)
 
 *Beginner, cost 3*
 
@@ -1218,7 +1218,7 @@ An edge directly separating a white (inside) wall from the border or a black (ou
 
 ---
 
-### castleRayDiff
+### Parallel arrow difference (`castleRayDiff`)
 
 *Medium, cost 10*
 
@@ -1232,7 +1232,7 @@ Two same-direction arrows in the same row or column pin the exact segment count 
 
 ---
 
-### castleTurnPair
+### Arrow turn capacity (`castleTurnPair`)
 
 *Medium, cost 11*
 
@@ -1246,7 +1246,7 @@ Forced turns and at-most-1 turn pairs along an arrow ray pin its minimum or maxi
 
 ---
 
-### castleRunBound
+### Arrow straight corridor (`castleRunBound`)
 
 *Medium, cost 12*
 
@@ -1260,7 +1260,7 @@ A coupled straight corridor along an arrow ray that is too long to fit, too big 
 
 ---
 
-### castleTurnExit
+### Arrow forced turn exit (`castleTurnExit`)
 
 *Medium, cost 13*
 
@@ -1274,7 +1274,7 @@ A perpendicular exit along an arrow ray is forced on when blocking it would coup
 
 ---
 
-### castleRayDP
+### Arrow corridor chain (`castleRayDP`)
 
 *Hard, cost 30*
 
@@ -1288,7 +1288,7 @@ A coupled chain of turn limits and straight corridors along an arrow ray pins it
 
 ---
 
-### castleCrossRay
+### Crossing arrow rays (`castleCrossRay`)
 
 *Hard, cost 32*
 
@@ -1306,7 +1306,7 @@ A turn requirement along one arrow ray pins the segment count of a crossing perp
 
 Also known as **Bag** or **Cave**. Every circled number sits strictly **Inside** the single closed loop and counts the total number of **Inside** squares orthogonally visible from that square in all four directions (up, down, left, right), **including itself**, stopping in each direction at the loop fence or board edge. Every Corral square automatically anchors Inside/Outside shading (`faceShade`).
 
-### corralEdge
+### Corral border edge (`corralEdge`)
 
 *Beginner, cost 2*
 
@@ -1320,7 +1320,7 @@ A Corral number sits strictly inside (or outside) the loop, forcing its outer bo
 
 ---
 
-### corralExact
+### Corral exact count (`corralExact`)
 
 *Beginner, cost 3*
 
@@ -1334,7 +1334,7 @@ A Corral number with only its exact count of reachable squares left must shade a
 
 ---
 
-### corralBound
+### Corral forced reach (`corralBound`)
 
 *Beginner, cost 4*
 
@@ -1348,7 +1348,7 @@ A Corral number must shade forced squares along any direction needed to reach it
 
 ---
 
-### corralOvershoot
+### Corral overshoot cap (`corralOvershoot`)
 
 *Beginner, cost 5*
 
@@ -1362,7 +1362,7 @@ Shading a blank square along a Corral clue’s sightline would connect into alre
 
 ---
 
-### corralGraySide
+### Gray Corral side (`corralGraySide`)
 
 *Medium, cost 11*
 
@@ -1376,7 +1376,7 @@ A gray Corral clue can only satisfy its count on one side of the loop (Inside or
 
 ---
 
-### corralSameLine
+### Shared Corral sightline (`corralSameLine`)
 
 *Medium, cost 13*
 
@@ -1390,7 +1390,7 @@ Two Corral numbers seeing each other along a row or column share that sightline 
 
 ---
 
-### corralSeparate
+### Separate Corral numbers (`corralSeparate`)
 
 *Hard, cost 25*
 
@@ -1404,7 +1404,7 @@ Two same-side Corral numbers in the same row or column cannot connect without ov
 
 ---
 
-### corralWallCap
+### Corral corner wall cap (`corralWallCap`)
 
 *Hard, cost 27*
 
@@ -1418,7 +1418,7 @@ A segment giving a corner both of its loop segments would cross out its perpendi
 
 ---
 
-### corralAxisCap
+### Collinear Corral reach (`corralAxisCap`)
 
 *Hard, cost 28*
 
@@ -1432,7 +1432,7 @@ Whether or not two collinear same-side Corral numbers connect, their combined ax
 
 ---
 
-### corralCorridor
+### Corral forced corridor (`corralCorridor`)
 
 *Hard, cost 32*
 
@@ -1446,7 +1446,7 @@ A forced corridor of two-exit corners must be all fence or all open, and one cho
 
 ---
 
-### corralCapPinch
+### Corral fence pinch (`corralCapPinch`)
 
 *Hard, cost 42*
 
@@ -1464,7 +1464,7 @@ A Corral number’s forced fence cap collides at a corner (or dead-end cascade) 
 
 Squares marked **IN** must lie strictly **Inside** the single closed loop, and squares marked **OUT** must lie strictly **Outside**. Every labeled square automatically anchors Inside/Outside shading (`faceShade`).
 
-### inoutEdge
+### In/Out border edge (`inoutEdge`)
 
 *Beginner, cost 4*
 
@@ -1482,7 +1482,7 @@ IN/OUT square on the board edge or adjacent to another IN/OUT square forces thei
 
 Arrows inside a square point in **all** orthogonal directions that tie for the **nearest** loop segment from that square. Every non-arrow direction must either hit the loop strictly farther away or not hit it at all. Arrow squares may lie inside or outside the loop.
 
-### myopiaRay
+### Myopia ray bound (`myopiaRay`)
 
 *Beginner, cost 4*
 
@@ -1496,7 +1496,7 @@ Arrow clue bounds the closest loop segment distance (blocking closer non-arrow e
 
 ---
 
-### myopiaLocalDist
+### Myopia distance conflict (`myopiaLocalDist`)
 
 *Medium, cost 12*
 
@@ -1510,7 +1510,7 @@ Candidate distance for a Myopia arrow clue immediately causes a dead end, 3-way 
 
 ---
 
-### myopiaDistElim
+### Myopia 1-step distance (`myopiaDistElim`)
 
 *Hard, cost 29*
 
@@ -1524,7 +1524,7 @@ Following immediate forced exits one step ahead eliminates impossible candidate 
 
 ---
 
-### myopiaCommon
+### Myopia common edge (`myopiaCommon`)
 
 *Hard, cost 31*
 
@@ -1542,7 +1542,7 @@ When two or more feasible distances survive for a Myopia clue, every surviving d
 
 Every numbered square sits on an intersection that the single closed loop must visit. If the loop goes **straight through** a numbered `n`, that straight segment must have total length `n`. If the loop **turns 90°** at a numbered `n`, **both** orthogonal arms meeting at that corner must each have length `n` (so a `1` must always turn with two length-1 arms, giving it the same 3-to-1 Inside/Outside corner shading rule as a black circle).
 
-### geradeOneWall
+### Geradeweg 1 turn (`geradeOneWall`)
 
 *Beginner, cost 3*
 
@@ -1556,7 +1556,7 @@ A Geradeweg 1 must always turn 90°, so blocking one side forces a length-1 arm 
 
 ---
 
-### geradeDiffAdj
+### Different adjacent Geradeweg (`geradeDiffAdj`)
 
 *Beginner, cost 4*
 
@@ -1570,7 +1570,7 @@ Two orthogonally adjacent Geradeweg clues with different numbers cannot connect 
 
 ---
 
-### geradeTurnExtend
+### Geradeweg turn extension (`geradeTurnExtend`)
 
 *Beginner, cost 4*
 
@@ -1584,7 +1584,7 @@ A Geradeweg clue turning 90° extends each active arm to exact length n and turn
 
 ---
 
-### geradeStraightSpan
+### Geradeweg straight span (`geradeStraightSpan`)
 
 *Beginner, cost 5*
 
@@ -1598,7 +1598,7 @@ A Geradeweg clue going straight along an axis pins the forced overlap or cap of 
 
 ---
 
-### geradeNoRoom
+### Geradeweg not enough room (`geradeNoRoom`)
 
 *Beginner, cost 5*
 
@@ -1612,7 +1612,7 @@ A Geradeweg clue that cannot go straight along an axis blocks any exit on that a
 
 ---
 
-### geradeMustStraight
+### Geradeweg must go straight (`geradeMustStraight`)
 
 *Medium, cost 9*
 
@@ -1626,7 +1626,7 @@ Turning 90° at a Geradeweg clue cannot fit length n on both arms, forcing it to
 
 ---
 
-### geradeMustTurn
+### Geradeweg must turn (`geradeMustTurn`)
 
 *Medium, cost 10*
 
@@ -1640,7 +1640,7 @@ Neither straight axis can fit exact length n through a Geradeweg clue, forcing a
 
 ---
 
-### geradeSharedExit
+### Geradeweg shared exit (`geradeSharedExit`)
 
 *Medium, cost 12*
 
@@ -1654,7 +1654,7 @@ Every surviving straight and 90°-turn layout for a Geradeweg clue shares a forc
 
 ---
 
-### geradeAdj2Wall
+### Adjacent Geradeweg 2s (`geradeAdj2Wall`)
 
 *Medium, cost 13*
 
@@ -1668,7 +1668,7 @@ Two orthogonally adjacent Geradeweg 2s cannot both go straight along their share
 
 ---
 
-### geradePlacements
+### Geradeweg forced layout (`geradePlacements`)
 
 *Medium, cost 14*
 
@@ -1682,7 +1682,7 @@ Every remaining valid straight or corner length-n layout for a Geradeweg clue ag
 
 ---
 
-### geradeEndConflict
+### Geradeweg endpoint conflict (`geradeEndConflict`)
 
 *Hard, cost 27*
 
@@ -1696,7 +1696,7 @@ Drawing an edge near a Geradeweg clue closes a degree-1 endpoint and leaves that
 
 ---
 
-### geradePair
+### Geradeweg clue pair (`geradePair`)
 
 *Hard, cost 42*
 
@@ -1714,7 +1714,7 @@ Two neighboring Geradeweg clues interact: choosing or ruling out an exit on one 
 
 Every numbered diamond sits on an intersection that the single closed loop must visit. **White diamonds** must go **straight through**; **dark diamonds** must **turn 90°**. In both cases, the number gives the **sum of the two straight segment lengths** leaving the diamond. White diamonds also carry diagonal opposite Inside/Outside parity and dark diamonds carry 3-to-1 corner parity (`faceClue`).
 
-### shingokiWhiteAxis
+### White Shingoki axis (`shingokiWhiteAxis`)
 
 *Beginner, cost 2*
 
@@ -1728,7 +1728,7 @@ A white Shingoki diamond blocked on one axis must go straight along the other.
 
 ---
 
-### shingokiBlackWall
+### Dark Shingoki wall (`shingokiBlackWall`)
 
 *Beginner, cost 3*
 
@@ -1742,7 +1742,7 @@ A dark Shingoki diamond must turn 90°, so blocking one side forces the opposite
 
 ---
 
-### shingokiWhiteSpan
+### White Shingoki span (`shingokiWhiteSpan`)
 
 *Beginner, cost 5*
 
@@ -1756,7 +1756,7 @@ A white Shingoki diamond on a known straight axis pins the forced overlap or cap
 
 ---
 
-### shingokiBlackSpan
+### Dark Shingoki arm sum (`shingokiBlackSpan`)
 
 *Beginner, cost 5*
 
@@ -1770,7 +1770,7 @@ A dark Shingoki diamond turning along known arms pins the forced extensions or c
 
 ---
 
-### shingokiGraySpan
+### Gray Shingoki span (`shingokiGraySpan`)
 
 *Beginner, cost 5*
 
@@ -1784,7 +1784,7 @@ A gray Shingoki diamond with known arm(s) pins forced extensions or length-n cap
 
 ---
 
-### shingokiWhiteAxisFit
+### White Shingoki axis fit (`shingokiWhiteAxisFit`)
 
 *Medium, cost 8*
 
@@ -1798,7 +1798,7 @@ A white Shingoki diamond cannot fit a valid length-n run on one axis, forcing th
 
 ---
 
-### shingokiGrayMustTurn
+### Gray Shingoki must turn (`shingokiGrayMustTurn`)
 
 *Medium, cost 9*
 
@@ -1812,7 +1812,7 @@ A gray Shingoki diamond cannot fit a valid straight length-n run on either axis,
 
 ---
 
-### shingokiGrayMustStraight
+### Gray Shingoki must go straight (`shingokiGrayMustStraight`)
 
 *Medium, cost 9*
 
@@ -1826,7 +1826,7 @@ A gray Shingoki diamond cannot reach sum n by turning 90°, forcing it to go str
 
 ---
 
-### shingokiBlackExitBlock
+### Dark Shingoki blocked exit (`shingokiBlackExitBlock`)
 
 *Medium, cost 10*
 
@@ -1840,7 +1840,7 @@ A dark Shingoki diamond blocks any exit that cannot pair with a perpendicular ar
 
 ---
 
-### shingokiGrayExitBlock
+### Gray Shingoki blocked exit (`shingokiGrayExitBlock`)
 
 *Medium, cost 10*
 
@@ -1854,7 +1854,7 @@ A gray Shingoki diamond blocks any exit that cannot pair with another arm to sum
 
 ---
 
-### shingokiOvershootCap
+### Shingoki overshoot cap (`shingokiOvershootCap`)
 
 *Medium, cost 11*
 
@@ -1868,7 +1868,7 @@ Extending a Shingoki arm further would overshoot length n or leave no valid turn
 
 ---
 
-### shingokiBlackReach
+### Dark Shingoki forced reach (`shingokiBlackReach`)
 
 *Medium, cost 12*
 
@@ -1882,7 +1882,7 @@ Bounded perpendicular reach on a dark Shingoki diamond forces extending the acti
 
 ---
 
-### shingokiGrayReach
+### Gray Shingoki forced reach (`shingokiGrayReach`)
 
 *Medium, cost 12*
 
@@ -1896,7 +1896,7 @@ Bounded reach on a gray Shingoki diamond forces a required exit or active arm ex
 
 ---
 
-### shingokiPlacements
+### Shingoki forced layout (`shingokiPlacements`)
 
 *Medium, cost 14*
 
@@ -1910,7 +1910,7 @@ Every remaining valid length-n layout for a Shingoki diamond shares a forced edg
 
 ---
 
-### shingokiNoEarlyClose
+### Shingoki avoids early loop (`shingokiNoEarlyClose`)
 
 *Hard, cost 27*
 
@@ -1924,7 +1924,7 @@ A Shingoki diamond cannot take an exit (or straight gray-white split) whose forc
 
 ---
 
-### shingokiPair
+### Shingoki clue pair (`shingokiPair`)
 
 *Hard, cost 42*
 
@@ -1942,7 +1942,7 @@ Two neighboring Shingoki diamonds interact: choosing or ruling out an exit on on
 
 Every hexagon sits on an intersection that the single closed loop must visit (going straight through **or** turning 90°). At **white hexagons**, the two straight loop arms leaving the hexagon up to their first turns must have **equal length**; at **dark hexagons**, those two arms must have **unequal length**. A number inside a hexagon gives the **sum of both arm lengths** (blank hexagons allow any valid lengths).
 
-### balanceWhiteHalf
+### White Balance half-arm (`balanceWhiteHalf`)
 
 *Beginner, cost 3*
 
@@ -1956,7 +1956,7 @@ A numbered white Balance Loop hexagon n needs two arms of exact length n/2, bloc
 
 ---
 
-### balanceNoRoom
+### Balance not enough room (`balanceNoRoom`)
 
 *Beginner, cost 5*
 
@@ -1970,7 +1970,7 @@ A numbered dark Balance Loop hexagon blocks any exit without enough straight-lin
 
 ---
 
-### balanceWhiteMatch
+### White Balance equal arms (`balanceWhiteMatch`)
 
 *Beginner, cost 5*
 
@@ -1984,7 +1984,7 @@ An unnumbered white Balance Loop hexagon forces its two arms to match in length.
 
 ---
 
-### balanceBlackSpan
+### Dark Balance unequal arms (`balanceBlackSpan`)
 
 *Beginner, cost 5*
 
@@ -1998,7 +1998,7 @@ A dark Balance Loop hexagon extends or caps its drawn arms so they stay unequal 
 
 ---
 
-### balanceNoPartner
+### Balance no valid partner (`balanceNoPartner`)
 
 *Medium, cost 9*
 
@@ -2012,7 +2012,7 @@ An exit from a Balance Loop hexagon has no valid partner arm satisfying equal/un
 
 ---
 
-### balanceMustTurn
+### Balance must turn (`balanceMustTurn`)
 
 *Medium, cost 10*
 
@@ -2026,7 +2026,7 @@ Neither straight axis through a Balance Loop hexagon can satisfy its equal/unequ
 
 ---
 
-### balanceArmCap
+### Balance arm cap (`balanceArmCap`)
 
 *Medium, cost 11*
 
@@ -2040,7 +2040,7 @@ Extending a Balance Loop arm further exceeds every valid partner arm or sum n.
 
 ---
 
-### balanceSharedExit
+### Balance shared exit (`balanceSharedExit`)
 
 *Medium, cost 12*
 
@@ -2054,7 +2054,7 @@ Every surviving equal/unequal layout for a Balance Loop hexagon shares a forced 
 
 ---
 
-### balanceMinSpan
+### Balance minimum reach (`balanceMinSpan`)
 
 *Medium, cost 13*
 
@@ -2068,7 +2068,7 @@ Partner arm bounds on a Balance Loop hexagon force a minimum extension along the
 
 ---
 
-### balancePlacements
+### Balance forced layout (`balancePlacements`)
 
 *Medium, cost 14*
 
@@ -2078,7 +2078,7 @@ Every remaining valid arm layout for a Balance Loop hexagon shares a forced edge
 
 ---
 
-### balanceWhiteNoBox
+### White Balance avoids 1×1 box (`balanceWhiteNoBox`)
 
 *Hard, cost 26*
 
@@ -2092,7 +2092,7 @@ An unnumbered white Balance Loop hexagon turning 90° cannot close a 1×1 box mi
 
 ---
 
-### balanceNoEarlyClose
+### Balance avoids early loop (`balanceNoEarlyClose`)
 
 *Hard, cost 27*
 
@@ -2106,7 +2106,7 @@ A Balance Loop hexagon cannot take an exit whose forced equal/unequal arm extens
 
 ---
 
-### balanceEndConflict
+### Balance endpoint conflict (`balanceEndConflict`)
 
 *Hard, cost 27*
 
@@ -2120,7 +2120,7 @@ Drawing an edge near a Balance Loop hexagon closes a degree-1 endpoint and leave
 
 ---
 
-### balancePair
+### Balance clue pair (`balancePair`)
 
 *Hard, cost 42*
 
@@ -2138,7 +2138,7 @@ Two neighboring Balance Loop hexagons interact: choosing or ruling out an edge a
 
 The grid is partitioned into rooms by thick region borders, and the single closed loop must visit **every dot** (Simple Loop). In **Entry-Exit**, the loop enters and exits each room **exactly once** (2 border crossings). In **Double Back**, the loop enters and exits each room **exactly twice** (4 border crossings).
 
-### regionCrossCount
+### Region crossing count (`regionCrossCount`)
 
 *Beginner, cost 3*
 
@@ -2152,7 +2152,7 @@ A region entered k times uses exactly 2k border crossings (crossing out extra bo
 
 ---
 
-### regionMinCells
+### Region one cell per visit (`regionMinCells`)
 
 *Beginner, cost 4*
 
@@ -2166,7 +2166,7 @@ A region whose cell count equals its required visit count must use each cell as 
 
 ---
 
-### regionMustConnect
+### Region forced connection (`regionMustConnect`)
 
 *Beginner, cost 5*
 
@@ -2180,7 +2180,7 @@ When a region has one visit left and at least two remaining dots, a dot with onl
 
 ---
 
-### regionBorderCap
+### Region crossing capacity (`regionBorderCap`)
 
 *Medium, cost 8*
 
@@ -2194,7 +2194,7 @@ Counting each dot’s remaining degree (at most 2) caps how many border crossing
 
 ---
 
-### regionBorderFloor
+### Region forced crossings (`regionBorderFloor`)
 
 *Medium, cost 8*
 
@@ -2208,7 +2208,7 @@ Each dot with fewer open internal exits than segments it still needs must cross 
 
 ---
 
-### regionMaxSpan
+### Region visit reserve (`regionMaxSpan`)
 
 *Medium, cost 9*
 
@@ -2222,7 +2222,7 @@ In a multi-visit region (like Double Back), no single pass can use up all dots a
 
 ---
 
-### regionNoEarlyExit
+### Region no early exit (`regionNoEarlyExit`)
 
 *Medium, cost 10*
 
@@ -2236,7 +2236,7 @@ Exiting a region early or joining two border-anchored paths inside it cannot fin
 
 ---
 
-### regionBorderCouple
+### Region border conflict (`regionBorderCouple`)
 
 *Hard, cost 27*
 
@@ -2250,7 +2250,7 @@ An edge touching a region cannot be drawn or crossed out if doing so immediately
 
 ---
 
-### regionQuotaConflict
+### Region quota conflict (`regionQuotaConflict`)
 
 *Hard, cost 32*
 
@@ -2268,7 +2268,7 @@ Saturating a region’s 2k border-crossing quota forces border/internal edges th
 
 The grid is partitioned into rooms by thick region borders, and the single closed loop must visit **every dot** (Simple Loop). A corner number in a region tells the exact number of **90° turns** the loop makes at dots inside that region (unnumbered regions can have any number of turns).
 
-### detourStraight
+### Detour all straight (`detourStraight`)
 
 *Beginner, cost 3*
 
@@ -2282,7 +2282,7 @@ Once a Detour region already has all n of its turns (including any 0-turn region
 
 ---
 
-### detourAllTurn
+### Detour all turn (`detourAllTurn`)
 
 *Beginner, cost 3*
 
@@ -2296,7 +2296,7 @@ When the number of remaining undecided dots in a Detour region equals the turns 
 
 ---
 
-### detourTurnParity
+### Detour turn parity (`detourTurnParity`)
 
 *Medium, cost 16*
 
@@ -2310,7 +2310,7 @@ Every 90° turn inside a Detour region swaps horizontal and vertical directions,
 
 ---
 
-### detourEdgeCount
+### Detour turn count conflict (`detourEdgeCount`)
 
 *Hard, cost 27*
 
@@ -2324,7 +2324,7 @@ An edge touching a Detour region cannot be drawn (or crossed out) if doing so fo
 
 ---
 
-### detourQuotaConflict
+### Detour turn quota conflict (`detourQuotaConflict`)
 
 *Hard, cost 32*
 
@@ -2342,7 +2342,7 @@ Using a Detour region’s last remaining turn (or last straight dot) forces its 
 
 Slitherlink with **merged polyomino blocks** (`2×1`, `2×2`, `L`-shapes, `1×3`, etc.). The loop cannot cut through a merged block; each number counts how many unit border segments around that block belong to the loop.
 
-### blockCount
+### Satisfied block (`blockCount`)
 
 *Beginner, cost 4*
 
@@ -2356,7 +2356,7 @@ A Block Slitherlink clue whose drawn-edge target or blank-edge budget is already
 
 ---
 
-### blockChainBound
+### Block border chain bound (`blockChainBound`)
 
 *Beginner, cost 6*
 
@@ -2370,7 +2370,7 @@ An unbroken border chain on a Block Slitherlink clue that exceeds its remaining 
 
 ---
 
-### blockMergedChain
+### Block merged corridor (`blockMergedChain`)
 
 *Medium, cost 10*
 
@@ -2384,7 +2384,7 @@ Crossing out a side branch merges two adjacent borders of a Block Slitherlink cl
 
 ---
 
-### blockLineIn
+### Line into a block (`blockLineIn`)
 
 *Medium, cost 12*
 
@@ -2398,7 +2398,7 @@ A line entering a corner of a Block Slitherlink clue forces how it turns onto th
 
 ---
 
-### blockSubsetSum
+### Block border combination (`blockSubsetSum`)
 
 *Medium, cost 14*
 
@@ -2412,7 +2412,7 @@ Only certain combinations of 2–3 undecided border lengths on a Block Slitherli
 
 ---
 
-### blockCornerBranch
+### Block corner branch (`blockCornerBranch`)
 
 *Medium, cost 15*
 
@@ -2426,7 +2426,7 @@ At a corner where an outside branch meets two undecided borders of a Block Slith
 
 ---
 
-### blockDiagTransfer
+### Diagonal blocks corner (`blockDiagTransfer`)
 
 *Medium, cost 15*
 
@@ -2440,7 +2440,7 @@ Two Block Slitherlink clues meeting diagonally at an open corner share the verte
 
 ---
 
-### blockFaceOpposite
+### Block opposite shading (`blockFaceOpposite`)
 
 *Hard, cost 28*
 
@@ -2454,7 +2454,7 @@ A Block Slitherlink clue bordering both Inside and Outside (or opposite-colored)
 
 ---
 
-### blockFaceAnchor
+### Block shading anchor (`blockFaceAnchor`)
 
 *Hard, cost 30*
 
@@ -2468,7 +2468,7 @@ Inside/Outside shading on a Block Slitherlink clue: putting the block on one sid
 
 ---
 
-### blockFaceParity
+### Block perimeter parity (`blockFaceParity`)
 
 *Hard, cost 32*
 
@@ -2482,7 +2482,7 @@ Even-perimeter Inside/Outside parity across 1–2 Block Slitherlink clues (every
 
 ---
 
-### blockSubsetSumDeep
+### Large block combination (`blockSubsetSumDeep`)
 
 *Hard, cost 34*
 
@@ -2496,7 +2496,7 @@ Combinatorial subset-sum over 4+ mixed-length undecided border chains on a large
 
 ---
 
-### blockTightVertex
+### Block tight vertex (`blockTightVertex`)
 
 *Hard, cost 36*
 
@@ -2510,7 +2510,7 @@ Spending a tight Block Slitherlink clue’s remaining blank or drawn budget on o
 
 ---
 
-### blockPair
+### Adjacent blocks pair (`blockPair`)
 
 *Hard, cost 42*
 
@@ -2524,7 +2524,7 @@ Two adjacent Block Slitherlink clues interact: saturating one tight block’s re
 
 ---
 
-### blockCornerSplit
+### Block corner split (`blockCornerSplit`)
 
 *Hard, cost 44*
 
@@ -2542,7 +2542,7 @@ At a corner where an outside branch meets two undecided borders of a Block Slith
 
 The grid is partitioned into rooms by thick borders. The single closed loop must visit every **white circle** and avoid every **black circle** (empty dots are optional). Within each room, the loop must either go **straight** through every white circle or **turn 90°** at every white circle (different rooms choose independently).
 
-### dotchiRegionStraight
+### Region all straight (`dotchiRegionStraight`)
 
 *Beginner, cost 6*
 
@@ -2556,7 +2556,7 @@ Once one white circle in a region must go straight, every white circle in that r
 
 ---
 
-### dotchiRegionTurn
+### Region all turn (`dotchiRegionTurn`)
 
 *Beginner, cost 6*
 
@@ -2570,7 +2570,7 @@ Once one white circle in a region must turn 90°, every white circle in that reg
 
 ---
 
-### dotchiModeConflict
+### Region mode conflict (`dotchiModeConflict`)
 
 *Medium, cost 16*
 
@@ -2584,7 +2584,7 @@ Assuming all white circles in a region go straight (or all turn) immediately cau
 
 ---
 
-### dotchiBothModes
+### Both region modes agree (`dotchiBothModes`)
 
 *Medium, cost 22*
 
@@ -2598,7 +2598,7 @@ Both all-straight and all-turn modes for a region force the exact same segment O
 
 ---
 
-### dotchiEdgeConflict
+### Region uniformity conflict (`dotchiEdgeConflict`)
 
 *Hard, cost 26*
 
@@ -2612,7 +2612,7 @@ Drawing (or crossing out) an edge leaves a region unable to keep all its white c
 
 ---
 
-### dotchiRegionPair
+### Adjacent Dotchi regions (`dotchiRegionPair`)
 
 *Hard, cost 36*
 
@@ -2630,7 +2630,7 @@ Choosing straight (or turn) in one region forces exits that break uniformity in 
 
 The loop must visit **every** active intersection dot on the grid (none may be left empty). Dark pre-filled segments and bold **✕** walls are permanent givens.
 
-### checkerPocket
+### Small checkerboard parity (`checkerPocket`)
 
 *Medium, cost 18*
 
@@ -2644,7 +2644,7 @@ Checkerboard light/dark dot counts in a small full-board pocket force its exit s
 
 ---
 
-### checkerParity
+### Checkerboard parity (`checkerParity`)
 
 *Hard, cost 36*
 
@@ -2668,7 +2668,7 @@ Cutout holes cannot be entered. Every enclosed hole lies entirely **Inside** or 
 
 In **Hybrids** books, two clue families (Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Geradeweg, Shingoki, Balance Loop, and Simple Loop in pairs) share one single closed loop, and every puzzle is verified to genuinely require both rule sets. Inside/Outside shading, Castle Wall rays, Corral sightlines, vertex-ray lengths, and Mid-loop constraints automatically combine across clue families, and the Hint button also knows these dedicated cross-family deductions (with `corralThroughSlither3` and `slitherBlackCorner` inspired by [KrazyDad’s Area 51](https://krazydad.com/area51/), originally designed by David Millar):
 
-#### blackTurnBlock
+#### Black circle meets forced turn (`blackTurnBlock`)
 
 *Medium, cost 9*
 
@@ -2682,7 +2682,7 @@ A black Masyu circle cannot extend into an orthogonally adjacent forced-turn clu
 
 ---
 
-#### cap1StraightBlock
+#### Length-1 meets forced straight (`cap1StraightBlock`)
 
 *Medium, cost 10*
 
@@ -2696,7 +2696,7 @@ A length-1-arm clue (Geradeweg 1, Shingoki 2, or white Balance Loop 2) cannot co
 
 ---
 
-#### straightLenMismatch
+#### Conflicting straight lengths (`straightLenMismatch`)
 
 *Medium, cost 10*
 
@@ -2710,7 +2710,7 @@ Two adjacent clues requiring conflicting straight-segment lengths or parities (e
 
 ---
 
-#### slitherStraightCorner
+#### Straight clue on corner (`slitherStraightCorner`)
 
 *Medium, cost 11*
 
@@ -2724,7 +2724,7 @@ A forced-straight clue (white circle, Mid-loop dot, white Shingoki diamond, or s
 
 ---
 
-#### slither3GrayWhite
+#### Gray circle on Slitherlink 3 (`slither3GrayWhite`)
 
 *Medium, cost 11*
 
@@ -2738,7 +2738,7 @@ A gray Masyu circle on a corner of a Slitherlink 3 can never be black, so it mus
 
 ---
 
-#### slither3Gerade2
+#### Geradeweg on Slitherlink 3 (`slither3Gerade2`)
 
 *Medium, cost 11*
 
@@ -2752,7 +2752,7 @@ A Geradeweg clue (n ≥ 2) on a corner of a Slitherlink 3 cannot turn 90°, so i
 
 ---
 
-#### slitherMustVisitCorner
+#### Must-visit corner (`slitherMustVisitCorner`)
 
 *Medium, cost 12*
 
@@ -2766,7 +2766,7 @@ A must-visit corner of a Slitherlink square needing one more segment with only o
 
 ---
 
-#### corralThroughSlither3
+#### Corral ray meets Slitherlink 3 (`corralThroughSlither3`)
 
 *Medium, cost 12*
 
@@ -2780,7 +2780,7 @@ A Corral ray cannot pass straight through a Slitherlink 3, capping its reach and
 
 ---
 
-#### slitherBlackCorner
+#### Black circle on Slitherlink 2 (`slitherBlackCorner`)
 
 *Medium, cost 12*
 
@@ -2790,7 +2790,7 @@ A black Masyu circle on a corner of a Slitherlink 2 cannot use a side whose far 
 
 ---
 
-#### cap1MustVisitTurn
+#### Must-visit turn beside length-1 (`cap1MustVisitTurn`)
 
 *Medium, cost 12*
 
@@ -2804,7 +2804,7 @@ A must-visit dot next to a length-1-arm clue (Geradeweg 1, Shingoki 2, or white 
 
 ---
 
-#### blackMustVisitReach
+#### Black must-visit reach (`blackMustVisitReach`)
 
 *Medium, cost 13*
 
