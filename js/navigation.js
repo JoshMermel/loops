@@ -30,6 +30,7 @@ export function createNavigator({
   sessionHistory,
   fetchText,
   onEnsureArmoryStates = null,
+  onEnsureStuckStates = null,
   resolveArmoryRule = null,
   isOnline = () => true,
   persistProgress,
@@ -117,7 +118,9 @@ export function createNavigator({
     try {
       const [bookRows] = await Promise.all([
         fetchBook(entry),
-        entry.id === 'armory' && onEnsureArmoryStates ? onEnsureArmoryStates() : null,
+        entry.id === 'armory' && onEnsureArmoryStates ? onEnsureArmoryStates()
+          : entry.id.endsWith('-stuck') && onEnsureStuckStates ? onEnsureStuckStates()
+          : null,
       ]);
       raw = bookRows;
     } catch {

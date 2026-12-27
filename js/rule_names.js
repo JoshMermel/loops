@@ -117,8 +117,13 @@ export const RULE_NAMES = {
   corralSeparate: 'Separate Corral numbers',
   corralWallCap: 'Corral corner wall cap',
   corralAxisCap: 'Collinear Corral reach',
+  corralChunkSum: 'Corral ray chunk sum',
   corralCorridor: 'Corral forced corridor',
-  corralCapPinch: 'Corral fence pinch',
+  corralDiagShare: 'Diagonal Corral corner share',
+  corralSameLineLink: 'Matched Corral frontier',
+  corralEscape: 'Corral escape connectivity',
+  corralReachCut: 'Corral barrier bottleneck',
+  corralSameLineBreak: 'Matched Corral clue break',
 
   // ---- In/Out (Sheep & Wolves / Uchisoto)
   inoutEdge: 'In/Out border edge',

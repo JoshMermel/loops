@@ -453,7 +453,7 @@ test('generatePuzzle supports corral pure and all 5 hybrids with mutual necessit
   }
 });
 
-test('Corral named Hard rules (generalized corralSeparate connCap, corralCorridor, corralCapPinch) fire accurately with clean explanations', () => {
+test('Corral named Hard rules (generalized corralSeparate connCap, corralCorridor, corralDiagShare) fire accurately with clean explanations', () => {
   // 1. corralAxisCap (two-branch combined axis cap): 6 at (0,0) and 3 at (0,2) in a 4x4 square board.
   //    (0,0) and (0,2) CAN connect (minSpan = 3 <= 3), BUT whether or not they connect, (0,0) can see
   //    at most 3 squares horizontally (combCap = max(3-1, 0+0) = 2), so it must shade all 3 down squares Inside!
@@ -499,33 +499,27 @@ test('Corral named Hard rules (generalized corralSeparate connCap, corralCorrido
   const expCorr = explainStep(Pcorr, { rule: 'corralCorridor', sets: ovHit.sets, info: ovHit.info });
   assert.ok(expCorr.text.includes('two-exit corridor') && expCorr.nudgeRoles.area.includes(5));
 
-  // 3. corralCapPinch (doubleCap -> E_ON): on 4x4 vertices (3x3 squares),
-  //    clue A = 2 at (0,0) and clue B = 2 at (1,1).
-  //    Suppose (0,0) has top/left borders ON and right=(0,1)-(1,1) UNKNOWN, down=(1,0)-(1,1) UNKNOWN,
-  //    and (1,1) has bottom=(2,1)-(2,2) OFF and right=(1,2)-(2,2) OFF? Even simpler:
-  //    Put A = 2 at (1,1) and B = 2 at (0,0).
-  //    If crossing out A's bottom edge x=(2,1)-(2,2) pushes A to totalMin=2, A MUST cap BOTH
-  //    top=(1,1)-(1,2) = ON and left=(1,1)-(2,1) = ON! Those two caps meet at vertex (1,1) (degree 2!),
-  //    crossing out (0,1)-(1,1) and (1,0)-(1,1) — which opens B=(0,0) to see >= 3 squares (> 2)!
-  //    Therefore x = (2,1)-(2,2) MUST be E_ON!
-  const Pcp = compile({
-    name: 'kcp_double',
+  // 3. corralCapPinch retired; corralDiagShare catches the diagonally adjacent 2 & 2 pair cleanly!
+  assert.equal(RULES.find((r) => r.id === 'corralCapPinch'), undefined, 'corralCapPinch should be retired');
+  const Pds = compile({
+    name: 'kds_diag',
     rows: 4,
     cols: 4,
     clues: [],
     corral: [{ r: 0, c: 0, n: 2 }, { r: 1, c: 1, n: 2 }],
   });
-  const stCp = initialState(Pcp);
-  const xBot = Pcp.faceEdges[(1 * 3 + 1) * 4 + 2]; // bottom edge of face (1,1): (2,1)-(2,2)
-  const cpRule = RULES.find((r) => r.id === 'corralCapPinch');
-  assert.ok(cpRule, 'corralCapPinch must be registered in RULES');
-  const cpHits = cpRule.find(Pcp, stCp);
-  const hitBot = cpHits.find((h) => h.sets.some(([k, x, v]) => k === 'e' && x === xBot && v === E_ON));
-  assert.ok(hitBot && hitBot.info.mode === 'doubleCap', 'corralCapPinch must catch doubleCap corner collision');
-  const expCp = explainStep(Pcp, { rule: 'corralCapPinch', sets: hitBot.sets, info: hitBot.info });
-  assert.ok(expCp.text.includes('cap its sightline') && expCp.faces.clue.length === 2);
+  const stDs = initialState(Pds);
+  stDs.face = new Uint8Array(9);
+  const dsRule = RULES.find((r) => r.id === 'corralDiagShare');
+  assert.ok(dsRule && dsRule.tier === 'Hard', 'corralDiagShare must be registered as Hard');
+  const dsHits = dsRule.find(Pds, stDs);
+  const hitDown = dsHits.find((h) => h.info.mode === 'atLeast1Cap' && h.info.f0 === 2 * 3 + 1);
+  assert.ok(hitDown, 'corralDiagShare must cap (2,1) Outside via diagonal (0,0) 2 & (1,1) 2');
+  assert.deepEqual(hitDown.sets, [['f', 2 * 3 + 1, FACE_OUT]]);
+  const expDs = explainStep(Pds, { rule: 'corralDiagShare', sets: hitDown.sets, info: hitDown.info }, stDs);
+  assert.ok(expDs.text.includes('must take at least one of') && expDs.faces.clue.length === 2);
 
-  // 4. Regression: corralCorridor & corralCapPinch must NOT fire border/split checks on Outside ('O') or Gray ('G') Corral clues
+  // 4. Regression: corralCorridor must NOT fire border/split checks on Outside ('O') or Gray ('G') Corral clues
   const PoutBorder = compile({
     name: 'kcorr_out_border',
     rows: 4,
@@ -534,13 +528,9 @@ test('Corral named Hard rules (generalized corralSeparate connCap, corralCorrido
     corral: [{ r: 0, c: 0, n: 5, side: 'O' }, { r: 0, c: 1, n: 5, side: 'G' }],
   });
   const stOB = initialState(PoutBorder);
-  // Corner (0,0) has 2-exit corridor along the top/left borders of Outside clue (0,0) -> must NOT trigger 'border'
   const obHits = corrRule.find(PoutBorder, stOB);
   assert.equal(obHits.filter((h) => h.info.mode === 'border' || h.info.mode === 'split').length, 0,
     'corralCorridor must not treat Outside/Gray clues as Inside for border or split');
-  const cpOB = cpRule.find(PoutBorder, stOB);
-  assert.equal(cpOB.filter((h) => h.info.mode === 'doubleCap' && h.info.got === undefined).length, 0,
-    'corralCapPinch must not trigger Inside-only border check on Outside/Gray clues');
 });
 
 test('captureCorralParityBase incremental snapshot matches full propagate() bit-for-bit (pure, voids, and Castle hybrid)', () => {
@@ -775,42 +765,130 @@ test('corralGraySide (reach & parity) and oppMaxLen opposite-side sightline cap'
   assert.ok(hitOpp && hitOpp.info.need === 3, 'oppMaxLen[R]=0 must force (0,0) I4 to extend 3 squares down');
 });
 
-test('corralCapPinch pocketPinch catches 2-step 1x1 square dead-end + forced-exit overshoot', () => {
-  // 5x5 vertices (4x4 squares), Corral 2 at face (1,0) [A2-B3].
-  // Already open to face (1,1) via (1,1)-(2,1) OFF? No: test around 1x1 square (2,1) [verts B3=(2,1), C3=(2,2), B4=(3,1), C4=(3,2)]:
-  // Face (1,0) sees right through (1,1)-(2,1) [B2-B3] and (1,2)-(2,2) [C2-C3].
-  // Set B2-B3 OFF (so 2 at (1,0) already sees 2 squares: (1,0) and (1,1)!).
-  // If C2-C3 becomes OFF, (1,0) sees >= 3 > 2 (overshoot!).
-  // Now set up the 1x1 square B3-C3-C4-B4:
-  //   - B3=(2,1) has degree 1 via A3-B3 ON, and B2-B3 OFF -> unknown edges at B3 are B3-C3 and B3-B4.
-  //   - B4=(3,1) has degree 0 with A4-B4 OFF and B4-B5 OFF -> only B3-B4 and B4-C4 are open!
-  //   - C4=(3,2) has degree 1 via C4-D4 ON and C4-C5 OFF -> only B4-C4 and C3-C4 are open!
-  // Drawing y = B3-C3 completes deg 2 at B3 -> B3-B4 OFF -> B4 dead end -> B4-C4 OFF ->
-  // C4 forced exit C3-C4 ON -> C3 reaches deg 2 (B3-C3 + C3-C4) -> C2-C3 OFF -> Corral 2 sees 3 > 2!
-  const P = compile({
-    name: 'kpocket',
+test('new Hard & Expert Corral rules (corralChunkSum, corralDiagShare, corralSameLineLink, corralEscape, corralReachCut, corralSameLineBreak)', () => {
+  // 1. corralChunkSum (Hard, w=30): parity forces 1 square right when down & left only add {0, 2}
+  //    5x5 vertices (4x4 squares): Inside 4 at (0,2):
+  //    Left: (0,0)-(0,1) glued by E_OFF -> extra lengths {0, 2}
+  //    Down: (1,2)-(2,2) glued by E_OFF, (3,2)=OUT -> extra lengths {0, 2}
+  //    Right: (0,3) blank -> extra lengths {0, 1}
+  //    Needs rem=3 -> parity forces Right (0,3) Inside!
+  const Pcs = compile({ name: 'k_chunk', rows: 5, cols: 5, clues: [], corral: [{ r: 0, c: 2, n: 4 }] });
+  const stCs = initialState(Pcs);
+  stCs.face = new Uint8Array(16);
+  stCs.face[3 * 4 + 2] = FACE_OUT;
+  stCs.e[Pcs.faceEdges[(0 * 4 + 1) * 4 + 3]] = E_OFF; // between (0,0) and (0,1)
+  stCs.e[Pcs.faceEdges[(1 * 4 + 2) * 4 + 2]] = E_OFF; // between (1,2) and (2,2)
+  const csRule = RULES.find((r) => r.id === 'corralChunkSum');
+  assert.ok(csRule && csRule.tier === 'Hard' && csRule.weight === 30);
+  const csHits = csRule.find(Pcs, stCs);
+  const csHit = csHits.find((h) => h.info.mode === 'extend' && h.info.dir === 1);
+  assert.ok(csHit && csHit.info.isParity, 'corralChunkSum must detect parity extension right');
+  assert.deepEqual(csHit.sets, [['f', 0 * 4 + 3, FACE_IN]]);
+  const expCs = explainStep(Pcs, { rule: 'corralChunkSum', sets: csHit.sets, info: csHit.info }, stCs);
+  assert.ok(expCs.text.includes('even number of squares'), `unexpected corralChunkSum text: ${expCs.text}`);
+
+  // 2. corralDiagShare atMost1Ext (Hard, w=38): B=(0,1) is 2 -> can take at most one of {(0,0),(1,1)}.
+  //    A=(1,0) is 4 with (2,0) blank, (3,0)=OUT (maxDown=1), (0,0) maxUp=1, (1,1) maxRight=2 (with (1,2) blank, (1,3)=OUT).
+  //    Wait: maxUp=1, maxRight=2 -> totalMax = 1+1+2+1 = 5; without min(1,2)=1 -> tightMax = 4 -> needDown = 1!
+  const Pds2 = compile({
+    name: 'k_diag_ext',
     rows: 5,
     cols: 5,
     clues: [],
-    corral: [{ r: 1, c: 0, n: 2 }],
+    corral: [{ r: 1, c: 0, n: 4 }, { r: 0, c: 1, n: 2 }],
   });
-  const st = initialState(P);
-  const eAt = (r, c, d) => P.ed[(r * 5 + c) * 4 + d];
-  st.e[eAt(1, 1, 2)] = E_OFF; // B2-B3 OFF (Corral 2 sees (1,0)+(1,1)=2)
-  st.e[eAt(2, 0, 1)] = E_ON;  // A3-B3 ON (B3 deg=1)
-  st.e[eAt(3, 0, 1)] = E_OFF; // A4-B4 OFF
-  st.e[eAt(3, 1, 2)] = E_OFF; // B4-B5 OFF (B4 has only B3-B4 and B4-C4)
-  st.e[eAt(3, 2, 1)] = E_ON;  // C4-D4 ON (C4 deg=1)
-  st.e[eAt(3, 2, 2)] = E_OFF; // C4-C5 OFF (C4 has only B4-C4 and C3-C4)
-  const y = eAt(2, 1, 1);     // B3-C3
+  const stDs2 = initialState(Pds2);
+  stDs2.face = new Uint8Array(16);
+  stDs2.face[3 * 4 + 0] = FACE_OUT;
+  stDs2.face[1 * 4 + 3] = FACE_OUT;
+  const ds2Hits = RULES.find((r) => r.id === 'corralDiagShare').find(Pds2, stDs2);
+  const extHit = ds2Hits.find((h) => h.info.mode === 'atMost1Ext' && h.info.dir === 2);
+  assert.ok(extHit, 'corralDiagShare must catch atMost1Ext down');
+  assert.deepEqual(extHit.sets, [['f', 2 * 4 + 0, FACE_IN]]);
+  const expDs2 = explainStep(Pds2, { rule: 'corralDiagShare', sets: extHit.sets, info: extHit.info }, stDs2);
+  assert.ok(expDs2.text.includes('can take at most one of'), `unexpected diagShare ext text: ${expDs2.text}`);
 
-  const rule = RULES.find((r) => r.id === 'corralCapPinch');
-  const hits = rule.find(P, st);
-  const hit = hits.find((h) => h.sets.some(([k, x, v]) => k === 'e' && x === y && v === E_OFF));
-  assert.ok(hit, 'corralCapPinch must catch 2-step pocketPinch on B3-C3');
-  assert.equal(hit.info.mode, 'pocketPinch');
-  const exp = explainStep(P, { rule: 'corralCapPinch', sets: hit.sets, info: hit.info });
-  assert.ok(exp.text.includes('forces the loop through') && exp.roles.focus.length >= 1);
+  // 3. corralSameLineLink (Hard, w=54) & corralSameLineBreak (Expert, w=82):
+  //    5x4 vertices (4x3 squares): col 1 has Inside 5 at (1,1) and Inside 5 at (2,1), both blocked right (col 2 = OUT).
+  //    Left frontier squares (1,0) and (2,0) must match -> corralSameLineLink crosses out edge between (1,0) and (2,0)!
+  //    Add Inside 2 at (3,0): making both (1,0) and (2,0) Inside gives (3,0) >= 3 -> corralSameLineBreak shades both OUT!
+  const Psl = compile({
+    name: 'k_sll',
+    rows: 5,
+    cols: 4,
+    clues: [],
+    corral: [{ r: 1, c: 1, n: 4 }, { r: 2, c: 1, n: 4 }, { r: 3, c: 0, n: 2 }],
+  });
+  const stSl = initialState(Psl);
+  stSl.face = new Uint8Array(12);
+  stSl.face[1 * 3 + 2] = FACE_OUT;
+  stSl.face[2 * 3 + 2] = FACE_OUT;
+  stSl.e[Psl.faceEdges[(1 * 3 + 1) * 4 + 2]] = E_OFF; // (1,1) sees (2,1)
+  const sllRule = RULES.find((r) => r.id === 'corralSameLineLink');
+  const slbRule = RULES.find((r) => r.id === 'corralSameLineBreak');
+  assert.ok(sllRule && sllRule.tier === 'Hard' && sllRule.weight === 54);
+  assert.ok(slbRule && slbRule.tier === 'Expert' && slbRule.weight === 82);
+  const sllHits = sllRule.find(Psl, stSl);
+  const eBetween = Psl.faceEdges[(1 * 3 + 0) * 4 + 2];
+  assert.ok(sllHits.some((h) => h.sets[0][1] === eBetween && h.sets[0][2] === E_OFF), 'corralSameLineLink must cross out edge between (1,0) and (2,0)');
+  const expSll = explainStep(Psl, { rule: 'corralSameLineLink', sets: sllHits[0].sets, info: sllHits[0].info }, stSl);
+  assert.ok(expSll.text.includes('must add the same number of squares'), `unexpected sll text: ${expSll.text}`);
+
+  const slbHits = slbRule.find(Psl, stSl);
+  assert.ok(slbHits.length >= 1, 'corralSameLineBreak must shade both (1,0) and (2,0) Outside');
+  const slbFaces = slbHits[0].sets.map(([, f]) => f).sort((a, b) => a - b);
+  assert.deepEqual(slbFaces, [3, 6]);
+  const expSlb = explainStep(Psl, { rule: 'corralSameLineBreak', sets: slbHits[0].sets, info: slbHits[0].info }, stSl);
+  assert.ok(expSlb.text.includes('both-or-neither'), `unexpected slb text: ${expSlb.text}`);
+
+  // 4. corralEscape (Expert, w=80): 5x4 vertices (4x3 squares), Inside 2 at (2,0) and Inside 2 at (0,2).
+  //    Shade (2,2)=OUT, (3,2)=OUT, (1,2)=IN. If (2,0) extends down to (3,0), it hits 2 and caps (1,0)=OUT & (2,1)=OUT,
+  //    splitting {(2,0),(3,0),(3,1)} from (0,2)/(1,2) -> (3,0) must be Outside!
+  const Pesc = compile({
+    name: 'k_esc',
+    rows: 5,
+    cols: 4,
+    clues: [],
+    corral: [{ r: 2, c: 0, n: 2 }, { r: 0, c: 2, n: 2 }],
+  });
+  const stEsc = initialState(Pesc);
+  stEsc.face = new Uint8Array(12);
+  stEsc.face[2 * 3 + 2] = FACE_OUT;
+  stEsc.face[3 * 3 + 2] = FACE_OUT;
+  const escRule = RULES.find((r) => r.id === 'corralEscape');
+  assert.ok(escRule && escRule.tier === 'Expert' && escRule.weight === 80);
+  const escHits = escRule.find(Pesc, stEsc);
+  const escHit = escHits.find((h) => h.info.f0 === 3 * 3 + 0 && h.info.reason === 'splitIn');
+  assert.ok(escHit, 'corralEscape must force (3,0) Outside to avoid splitting Inside');
+  assert.deepEqual(escHit.sets, [['f', 3 * 3 + 0, FACE_OUT]]);
+  const expEsc = explainStep(Pesc, { rule: 'corralEscape', sets: escHit.sets, info: escHit.info }, stEsc);
+  assert.ok(expEsc.text.includes('splits Inside') && expEsc.faces.problem.length >= 2);
+
+  // 5. corralReachCut (Expert, w=81): 5x5 vertices (4x4 squares):
+  //    Inside 2 at (3,0) (rem=1) and Inside 3 at (0,3).
+  //    Block center: (1,1)=OUT, (2,1)=OUT, (1,2)=OUT, (2,2)=OUT, (3,2)=OUT.
+  //    Actually simpler 2x4 corridor (3x5 vertices = 2x4 faces):
+  //    Inside 2 at (1,0) and Inside 2 at (0,3).
+  //    (1,0) cannot extend right past (1,1) into (1,2) (gives 3 > 2), so no Inside path can cross edge (1,1)|(1,2)!
+  //    Therefore (0,1) and (0,2) are bottlenecks that must be Inside!
+  const Prc = compile({
+    name: 'k_rcut',
+    rows: 3,
+    cols: 5,
+    clues: [],
+    corral: [{ r: 1, c: 0, n: 2 }, { r: 0, c: 3, n: 2 }],
+  });
+  const stRc = initialState(Prc);
+  stRc.face = new Uint8Array(8);
+  const rcRule = RULES.find((r) => r.id === 'corralReachCut');
+  assert.ok(rcRule && rcRule.tier === 'Expert' && rcRule.weight === 81);
+  const rcHits = rcRule.find(Prc, stRc);
+  assert.ok(rcHits.length >= 1, 'corralReachCut must detect overshoot-barrier bottleneck');
+  const rcFaces = rcHits[0].sets.map(([, f]) => f).sort((a, b) => a - b);
+  assert.ok(rcFaces.includes(1) && rcFaces.includes(2), `expected bottlenecks (0,1) and (0,2), got ${rcFaces}`);
+  const expRc = explainStep(Prc, { rule: 'corralReachCut', sets: rcHits[0].sets, info: rcHits[0].info }, stRc);
+  assert.ok(expRc.chain.length >= 1, 'corralReachCut explanation must expose dashed barrier edge(s) in chain');
+  assert.ok(expRc.text.includes('dashed edge'), `unexpected reachCut text: ${expRc.text}`);
 });
 
 test('localized parity conflict highlights offending square in badFaces without turning distant Corral clues red', () => {
@@ -937,6 +1015,7 @@ test('shading-first Corral rules (corralExact, corralOvershoot tie-breaker, Outs
   const checkRules = [
     'faceBorder', 'corralEdge', 'corralExact', 'corralBound', 'corralOvershoot',
     'corralGraySide', 'corralGrayCommon', 'corralSameLine', 'shadePocket', 'corralSeparate', 'corralAxisCap',
+    'corralChunkSum', 'corralDiagShare', 'corralSameLineLink', 'corralEscape', 'corralReachCut', 'corralSameLineBreak',
     'shadePocketWall', 'shadeConnect',
   ].map((id) => RULES.find((r) => r.id === id));
   const hitCounts = new Map();

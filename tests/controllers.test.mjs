@@ -398,8 +398,12 @@ test('marksFromArmoryState styles marks for player Auto-X/Auto-Shade settings an
   const store = createStore(makeMemoryStorage());
   const progress = createProgressTracker(store, (k, v) => store.set(k, v));
   let ensured = 0;
+  let stuckEnsured = 0;
   const navState = {
-    books: [{ id: 'armory', name: 'Armory', file: 'data/armory.csv', hidden: true, v: '1' }],
+    books: [
+      { id: 'armory', name: 'Armory', file: 'data/armory.csv', hidden: true, v: '1' },
+      { id: 'corral-stuck', name: 'Corral Stuck', file: 'data/corral-stuck.csv', v: '1' },
+    ],
     loaded: new Map(),
     book: null,
     idx: 0,
@@ -423,6 +427,7 @@ test('marksFromArmoryState styles marks for player Auto-X/Auto-Shade settings an
     sessionHistory: createSessionHistory(10),
     fetchText: async () => armoryCsv,
     onEnsureArmoryStates: async () => { ensured++; },
+    onEnsureStuckStates: async () => { stuckEnsured++; },
     resolveArmoryRule: (idx, pref) => (
       pref && armoryStates.byRule[pref]?.p === idx + 1 ? pref : armoryStates.byPuzzle[String(idx + 1)] || null
     ),
@@ -446,4 +451,8 @@ test('marksFromArmoryState styles marks for player Auto-X/Auto-Shade settings an
   assert.equal(resumed.bookId, 'armory');
   assert.equal(resumed.armoryRule, 'twoEndsJoin');
   assert.equal(resumed.forceFresh, false);
+  // Opening a *-stuck book invokes onEnsureStuckStates
+  await nav.openBook('corral-stuck', 0);
+  assert.equal(stuckEnsured, 1);
+  assert.equal(ensured, 1);
 });

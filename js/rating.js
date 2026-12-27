@@ -2046,7 +2046,8 @@ export const RULES = [
   defRule({ id: 'parityForces', tier: 'Hard', weight: 68, costly: true, find: findParity(false), extra: extraParity, label: 'the other choice would seal off an area with an odd number of open ends' }),
   defRule({ id: 'symmetry', tier: 'Hard', weight: 70, usesUniqueness: true, find: findSymmetry, label: 'a puzzle with exact symmetry and a unique solution must have a symmetric loop' }),
 
-  // Expert (long/multi-front lookahead chains and full trial-and-error)
+  // Expert (named sound Expert deductions before lookahead chains, then full trial-and-error)
+  ...variantRulesFor('Expert'),
   defRule({ id: 'tryEdge', tier: 'Expert', weight: 120, lookahead: true, find: findTryEdge, extra: extraTrial, label: 'trying a segment one way leads to a contradiction' }),
 
   // Unified imagine rules (priced dynamically by cognitive load and slotted into HUMAN_ORDER by cost)

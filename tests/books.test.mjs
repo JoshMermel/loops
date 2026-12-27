@@ -247,6 +247,46 @@ test('docs/how_to_solve.md and docs/how_to_solve.html exist with all referenced 
   assert.equal(linkedRules.size, examples.length, 'every illustrated rule in how_to_solve.html should deep-link with puzzle & rule');
 });
 
+test('data/stuck_states.json preloaded stall states match stuck CSVs and skip lost face-only hints', async () => {
+  const { marksFromArmoryState } = await import('../js/session.js');
+  const { computeHint } = await import('../js/hintstep.js');
+  const { decodeSolution, E_ON } = await import('../js/logic.js');
+  const stuckPath = path.join(root, 'data', 'stuck_states.json');
+  assert.ok(fs.existsSync(stuckPath), 'missing data/stuck_states.json');
+  const stuckStates = JSON.parse(fs.readFileSync(stuckPath, 'utf8'));
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'data', 'manifest.json'), 'utf8'));
+  const bookMap = new Map(manifest.books.map((b) => [b.id, b]));
+  let checked = 0;
+
+  for (const [bookId, entries] of Object.entries(stuckStates.byBook || {})) {
+    const meta = bookMap.get(bookId);
+    assert.ok(meta && bookId.endsWith('-stuck'), `unknown stuck book "${bookId}" in stuck_states.json`);
+    const rows = parseCsv(fs.readFileSync(path.join(root, meta.file), 'utf8'));
+    const byName = new Map(rows.map((r) => [r.name, r]));
+    for (const [pName, st] of Object.entries(entries)) {
+      const raw = byName.get(pName);
+      assert.ok(raw, `missing puzzle "${pName}" in ${bookId}`);
+      const P = compile(raw);
+      assert.equal(st.e.length, P.numEdges, `edge length mismatch for ${pName}`);
+      const sol = decodeSolution(P, raw.solution);
+      // Every preloaded edge must agree with stored solution
+      for (let x = 0; x < P.numEdges; x++) {
+        if (st.e[x] === '1') assert.equal(sol.e[x], E_ON, `wrong preloaded ON edge on ${pName}`);
+        if (st.e[x] === '2') assert.notEqual(sol.e[x], E_ON, `wrong preloaded OFF edge on ${pName}`);
+      }
+      const m = marksFromArmoryState(P, st, { autoX: true, autoShade: true });
+      const h = computeHint(P, m, { autoX: true, autoShade: true });
+      if (h && h.kind === 'step' && h.tier !== 'Expert') {
+        const t = h.hints[0].targets || {};
+        const hasEdge = (t.segOn && t.segOn.length) || (t.segOff && t.segOff.length);
+        assert.ok(hasEdge, `${pName} still opens with face/gray-only non-Expert step ${h.rule}`);
+      }
+      checked++;
+    }
+  }
+  assert.ok(checked >= 10, `expected >= 10 preloaded stuck puzzles, got ${checked}`);
+});
+
 test('tools/catalog.mjs BOOK_RECIPES and POOL_JOBS match manifest.json with zero orphan pools', async () => {
   const { MANIFEST_META, BOOK_RECIPES, POOL_JOBS } = await import('../tools/catalog.mjs');
   const { expectedBookRange } = await import('../tools/build_book.mjs');

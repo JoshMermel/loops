@@ -17,7 +17,7 @@ export const FOCUS_BOX_RULES = new Set([
   'midPair', 'geradePair', 'shingokiPair', 'balancePair',
   'geradeEndConflict', 'balanceEndConflict', 'balanceWhiteNoBox',
   // Corral, Castle Wall & Myopia compact interactions
-  'corralSameLine', 'corralSeparate', 'corralCapPinch',
+  'corralSameLine', 'corralSeparate', 'corralDiagShare', 'corralSameLineLink',
   'castleTurnPair', 'castleCrossRay', 'myopiaCommon',
   // Cross-genre hybrid interactions
   'corralThroughSlither3', 'slither3GrayWhite', 'slither3Gerade2',

@@ -132,6 +132,19 @@ async function ensureArmoryStates() {
   return armoryStatesPromise;
 }
 
+let stuckStates = null;
+let stuckStatesPromise = null;
+async function ensureStuckStates() {
+  if (stuckStates) return stuckStates;
+  if (!stuckStatesPromise) {
+    stuckStatesPromise = fetch('data/stuck_states.json')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => { stuckStates = data; return data; })
+      .catch(() => { stuckStatesPromise = null; return null; });
+  }
+  return stuckStatesPromise;
+}
+
 function resolveArmoryRule(idx, preferredRule) {
   if (!armoryStates) return preferredRule || null;
   const pNum = idx + 1;
@@ -141,12 +154,21 @@ function resolveArmoryRule(idx, preferredRule) {
   return (armoryStates.byPuzzle && armoryStates.byPuzzle[String(pNum)]) || null;
 }
 
-function getArmoryInitialMarks(P) {
-  if (!state.book || state.book.id !== 'armory' || !armoryStates || !state.armoryRule) return null;
-  const st = armoryStates.byRule && armoryStates.byRule[state.armoryRule];
-  if (!st || st.p !== state.idx + 1) return null;
+function getPreloadedInitialMarks(P) {
+  if (!state.book) return null;
   const baseP = state.baseP;
   if (!baseP) return null;
+  let st = null;
+  if (state.book.id === 'armory') {
+    if (!armoryStates || !state.armoryRule) return null;
+    const rec = armoryStates.byRule && armoryStates.byRule[state.armoryRule];
+    if (!rec || rec.p !== state.idx + 1) return null;
+    st = rec;
+  } else if (state.book.id.endsWith('-stuck')) {
+    const byBook = stuckStates && stuckStates.byBook && stuckStates.byBook[state.book.id];
+    st = byBook && byBook[baseP.name] ? byBook[baseP.name] : null;
+  }
+  if (!st) return null;
   const canon = marksFromArmoryState(baseP, st, { autoX: settings.autoX, autoShade: settings.autoShade });
   if (P === state.rotP && state.rotP) return rotateMarksCW(baseP, state.rotP, canon);
   return canon;
@@ -161,7 +183,7 @@ const gestures = createGestureController({
   autoGrace,
   isBoardGesturing: () => Boolean(board && board.gesture),
   getBoardInfo: () => (board ? board.info : null),
-  getInitialMarks: getArmoryInitialMarks,
+  getInitialMarks: getPreloadedInitialMarks,
   save: () => save(),
   refresh: () => refresh(),
   updateButtons: () => updateButtons(),
@@ -585,6 +607,7 @@ const nav = createNavigator({
     return res.text();
   },
   onEnsureArmoryStates: ensureArmoryStates,
+  onEnsureStuckStates: ensureStuckStates,
   resolveArmoryRule,
   isOnline: () => navigator.onLine !== false,
   persistProgress,
