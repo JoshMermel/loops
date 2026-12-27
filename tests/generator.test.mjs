@@ -360,6 +360,18 @@ test('generatePuzzle supports Hamilton swiss-cheese/symmetry and Slitherlink swi
   assert.equal(solve(pAll2, { limit: 2, maxNodes: 50000 }).count, 1);
   assert.ok(solve(compile({ name: 'nf2', rows: 6, cols: 6, clues: [], slither: pAll2.slither, fullBoard: false }), { limit: 2, maxNodes: 50000 }).count >= 2);
   assert.equal(rate(compile(pAll2)).score, pAll2.score);
+
+  const pNo3 = generatePuzzle({ rows: 8, cols: 8, style: 'slither-no3', seed: 507, maxAttempts: 5000 });
+  assert.ok(pNo3, 'failed to generate 8x8 slither-no3 puzzle');
+  assert.ok(pNo3.slither.length >= 4 && pNo3.slither.every((s) => s.n !== 3));
+  assert.equal(solve(pNo3, { limit: 2, maxNodes: 50000 }).count, 1);
+  assert.equal(rate(compile(pNo3)).score, pNo3.score);
+
+  const pOdd = generatePuzzle({ rows: 8, cols: 8, style: 'slither-odd', seed: 508, maxAttempts: 5000 });
+  assert.ok(pOdd, 'failed to generate 8x8 slither-odd puzzle');
+  assert.ok(pOdd.slither.length >= 4 && pOdd.slither.every((s) => (s.n & 1) === 1));
+  assert.equal(solve(pOdd, { limit: 2, maxNodes: 50000 }).count, 1);
+  assert.equal(rate(compile(pOdd)).score, pOdd.score);
 });
 
 test('generatePuzzle supports full-gray, midloop-gray, and castle-gray all-gray hybrids with necessity checks', () => {

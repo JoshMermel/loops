@@ -11,7 +11,7 @@ import {
 } from './core.js';
 
 export const SLITHER_STYLES = new Set([
-  'slither', 'slither-swiss', 'slither-all3', 'slither-all2-full', 'slither-all3-full',
+  'slither', 'slither-swiss', 'slither-all3', 'slither-no3', 'slither-odd', 'slither-all2-full', 'slither-all3-full',
   'slither-masyu', 'slither-all2-masyu', 'slither-all3-masyu', 'slither-gray',
   'slither-masyu-swiss', 'slither-full', 'slither-full-swiss', 'slither-inout',
 ]);
@@ -250,6 +250,8 @@ export function generateSlitherPuzzle(opts) {
   } = opts;
   const isAll3 = style === 'slither-all3' || style === 'slither-all3-masyu' || style === 'slither-all3-full';
   const isAll2 = style === 'slither-all2-full' || style === 'slither-all2-masyu';
+  const isNo3 = style === 'slither-no3';
+  const isOdd = style === 'slither-odd';
   const isSingleDigit = isAll3 || isAll2;
   const isFull = style === 'slither-full' || style === 'slither-full-swiss' || style === 'slither-all2-full' || style === 'slither-all3-full';
   const isGray = style === 'slither-gray';
@@ -336,6 +338,8 @@ export function generateSlitherPuzzle(opts) {
     let slitherInit = allowedSlither(rows, cols, edges, empty);
     if (isAll3) slitherInit = slitherInit.filter((s) => s.n === 3);
     else if (isAll2) slitherInit = slitherInit.filter((s) => s.n === 2);
+    else if (isNo3) slitherInit = slitherInit.filter((s) => s.n !== 3);
+    else if (isOdd) slitherInit = slitherInit.filter((s) => (s.n & 1) === 1);
 
     let cluesInit = [];
     if (isHybrid) {

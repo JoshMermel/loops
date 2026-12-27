@@ -120,6 +120,10 @@
             }
           }
         },
+        "Sheep & Wolves": {
+          "icon": "🐑",
+          "blurb": "Slitherlink with sheep (inside the loop) and wolves (outside) across four sizes and varied clue balances."
+        },
         "Bonus": {
           "icon": "🎁",
           "blurb": "Themed variations with the same Slitherlink rules."
@@ -435,6 +439,10 @@
               "blurb": "Tall magazine-page 10×16 boards across all four difficulties."
             }
           }
+        },
+        "Bonus": {
+          "icon": "🎁",
+          "blurb": "Pre-filled Geradeweg challenges and themed variations."
         },
         "Hybrids": {
           "icon": "🔀",
@@ -1764,9 +1772,43 @@
       "v": "90dc8e7ff8"
     },
     {
+      "id": "slither-no3-7x7",
+      "name": "Slitherlink — No 3s (7×7)",
+      "label": "🚫 No 3s (7×7)",
+      "file": "data/slither-no3-7x7.csv",
+      "count": 24,
+      "v": "08523f808b",
+      "tiers": {
+        "Beginner": 4,
+        "Medium": 8,
+        "Hard": 8,
+        "Expert": 4
+      },
+      "group": "Slitherlink",
+      "sub": "Bonus",
+      "blurb": "24 tasting Slitherlink puzzles with only 0s, 1s, and 2s (no 3s at all) across Beginner through Expert."
+    },
+    {
+      "id": "slither-odd-7x7",
+      "name": "Slitherlink — Odd only (7×7)",
+      "label": "1️⃣3️⃣ Odd only (7×7)",
+      "file": "data/slither-odd-7x7.csv",
+      "count": 24,
+      "v": "8699a1b248",
+      "tiers": {
+        "Beginner": 4,
+        "Medium": 8,
+        "Hard": 8,
+        "Expert": 4
+      },
+      "group": "Slitherlink",
+      "sub": "Bonus",
+      "blurb": "24 tasting Slitherlink puzzles using only odd numbers (1s and 3s) across Beginner through Expert."
+    },
+    {
       "id": "slither-sheep-7x7",
-      "name": "Slitherlink — Sheep & Wolves (7×7)",
-      "label": "🐑 Sheep & Wolves (7×7)",
+      "name": "Sheep & Wolves (7×7)",
+      "label": "7️⃣ 7×7",
       "file": "data/slither-sheep-7x7.csv",
       "count": 510,
       "v": "9d267481c6",
@@ -1777,25 +1819,59 @@
         "Expert": 60
       },
       "group": "Slitherlink",
-      "sub": "Bonus",
-      "blurb": "500 Sheep & Wolves Slitherlink puzzles (Beginner through Expert) — keep every sheep inside the loop and every wolf outside, across varied clue balances, plus Expert+ bonus puzzles."
+      "sub": "Sheep & Wolves",
+      "blurb": "500 compact 7×7 Sheep & Wolves Slitherlink puzzles (Beginner through Expert) — keep every sheep inside the loop and every wolf outside, across varied clue balances, plus Expert+ bonus puzzles."
     },
     {
       "id": "slither-sheep-10x10",
-      "name": "Slitherlink — Sheep & Wolves (10×10)",
-      "label": "🐺 Sheep & Wolves (10×10)",
+      "name": "Sheep & Wolves (10×10)",
+      "label": "🔟 10×10",
       "file": "data/slither-sheep-10x10.csv",
-      "count": 505,
-      "v": "79c0a29ccf",
+      "count": 509,
+      "v": "ffcd785d68",
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
         "Hard": 200,
-        "Expert": 55
+        "Expert": 59
       },
       "group": "Slitherlink",
-      "sub": "Bonus",
+      "sub": "Sheep & Wolves",
       "blurb": "500 classic 10×10 Sheep & Wolves Slitherlink puzzles (Beginner through Expert) — keep every sheep inside the loop and every wolf outside, across varied clue balances, plus Expert+ bonus puzzles."
+    },
+    {
+      "id": "slither-sheep-12x12",
+      "name": "Sheep & Wolves (12×12)",
+      "label": "🔷 12×12",
+      "file": "data/slither-sheep-12x12.csv",
+      "count": 502,
+      "v": "27583dddbe",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 52
+      },
+      "group": "Slitherlink",
+      "sub": "Sheep & Wolves",
+      "blurb": "500 big 12×12 Sheep & Wolves Slitherlink puzzles (Beginner through Expert) — keep every sheep inside the loop and every wolf outside, across varied clue balances, plus Expert+ bonus puzzles."
+    },
+    {
+      "id": "slither-sheep-10x16",
+      "name": "Sheep & Wolves (10×16)",
+      "label": "📏 10×16",
+      "file": "data/slither-sheep-10x16.csv",
+      "count": 500,
+      "v": "32b2d61ddf",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
+      },
+      "group": "Slitherlink",
+      "sub": "Sheep & Wolves",
+      "blurb": "500 tall 10×16 Sheep & Wolves Slitherlink puzzles (Beginner through Expert) — keep every sheep inside the loop and every wolf outside, across varied clue balances."
     },
     {
       "id": "midloop-7x7-beginner",
@@ -3625,6 +3701,132 @@
         "Expert": 4
       },
       "v": "249992a81b"
+    },
+    {
+      "id": "masyu-stuck",
+      "name": "Masyu — Stuck endgames",
+      "label": "🔍 Stuck endgames",
+      "file": "data/masyu-stuck.csv",
+      "count": 24,
+      "v": "52720456e0",
+      "tiers": {
+        "Expert": 24
+      },
+      "group": "Masyu",
+      "sub": "Bonus",
+      "blurb": "24 pre-filled, almost-solved endgames where our named human rules stalled — jump straight to the juicy bottleneck to see if you can spot a clean logic step without guessing."
+    },
+    {
+      "id": "slither-stuck",
+      "name": "Slitherlink — Stuck endgames",
+      "label": "🔍 Stuck endgames",
+      "file": "data/slither-stuck.csv",
+      "count": 24,
+      "v": "030f803a30",
+      "tiers": {
+        "Expert": 24
+      },
+      "group": "Slitherlink",
+      "sub": "Bonus",
+      "blurb": "24 pre-filled, almost-solved endgames where our named human rules stalled — jump straight to the juicy bottleneck to see if you can spot a clean logic step without guessing."
+    },
+    {
+      "id": "midloop-stuck",
+      "name": "Mid-loop — Stuck endgames",
+      "label": "🔍 Stuck endgames",
+      "file": "data/midloop-stuck.csv",
+      "count": 24,
+      "v": "fb3d5e8dd2",
+      "tiers": {
+        "Expert": 24
+      },
+      "group": "Mid-loop",
+      "sub": "Bonus",
+      "blurb": "24 pre-filled, almost-solved endgames where our named human rules stalled — jump straight to the juicy bottleneck to see if you can spot a clean logic step without guessing."
+    },
+    {
+      "id": "castle-stuck",
+      "name": "Castle Wall — Stuck endgames",
+      "label": "🔍 Stuck endgames",
+      "file": "data/castle-stuck.csv",
+      "count": 24,
+      "v": "fd441da3a9",
+      "tiers": {
+        "Expert": 24
+      },
+      "group": "Castle Wall",
+      "sub": "Bonus",
+      "blurb": "24 pre-filled, almost-solved endgames where our named human rules stalled — jump straight to the juicy bottleneck to see if you can spot a clean logic step without guessing."
+    },
+    {
+      "id": "corral-stuck",
+      "name": "Corral — Stuck endgames",
+      "label": "🔍 Stuck endgames",
+      "file": "data/corral-stuck.csv",
+      "count": 24,
+      "v": "7853d4123f",
+      "tiers": {
+        "Expert": 24
+      },
+      "group": "Corral",
+      "sub": "Bonus",
+      "blurb": "24 pre-filled, almost-solved endgames where our named human rules stalled — jump straight to the juicy bottleneck to see if you can spot a clean logic step without guessing."
+    },
+    {
+      "id": "geradeweg-stuck",
+      "name": "Geradeweg — Stuck endgames",
+      "label": "🔍 Stuck endgames",
+      "file": "data/geradeweg-stuck.csv",
+      "count": 24,
+      "v": "3a79f262d6",
+      "tiers": {
+        "Expert": 24
+      },
+      "group": "Geradeweg",
+      "sub": "Bonus",
+      "blurb": "24 pre-filled, almost-solved endgames where our named human rules stalled — jump straight to the juicy bottleneck to see if you can spot a clean logic step without guessing."
+    },
+    {
+      "id": "shingoki-stuck",
+      "name": "Shingoki — Stuck endgames",
+      "label": "🔍 Stuck endgames",
+      "file": "data/shingoki-stuck.csv",
+      "count": 24,
+      "v": "47eee404a3",
+      "tiers": {
+        "Expert": 24
+      },
+      "group": "Shingoki",
+      "sub": "Bonus",
+      "blurb": "24 pre-filled, almost-solved endgames where our named human rules stalled — jump straight to the juicy bottleneck to see if you can spot a clean logic step without guessing."
+    },
+    {
+      "id": "balance-stuck",
+      "name": "Balance Loop — Stuck endgames",
+      "label": "🔍 Stuck endgames",
+      "file": "data/balance-stuck.csv",
+      "count": 24,
+      "v": "e4fc9d10d4",
+      "tiers": {
+        "Expert": 24
+      },
+      "group": "Balance Loop",
+      "sub": "Bonus",
+      "blurb": "24 pre-filled, almost-solved endgames where our named human rules stalled — jump straight to the juicy bottleneck to see if you can spot a clean logic step without guessing."
+    },
+    {
+      "id": "simple-stuck",
+      "name": "Simple Loop — Stuck endgames",
+      "label": "🔍 Stuck endgames",
+      "file": "data/simple-stuck.csv",
+      "count": 24,
+      "v": "34a720a4c8",
+      "tiers": {
+        "Expert": 24
+      },
+      "group": "Simple Loop",
+      "sub": "Bonus",
+      "blurb": "24 pre-filled, almost-solved endgames where our named human rules stalled — jump straight to the juicy bottleneck to see if you can spot a clean logic step without guessing."
     },
     {
       "id": "hybrid-masyu-simple",

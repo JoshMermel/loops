@@ -114,6 +114,10 @@ export const MANIFEST_META = {
             '16×24': { icon: '📄', blurb: 'Full-page 2:3 16×24-square boards across all four difficulties.' },
           },
         },
+        'Sheep & Wolves': {
+          icon: '🐑',
+          blurb: 'Slitherlink with sheep (inside the loop) and wolves (outside) across four sizes and varied clue balances.',
+        },
         Bonus: { icon: '🎁', blurb: 'Themed variations with the same Slitherlink rules.' },
         Hybrids: hybridsSubFor('Slitherlink'),
       },
@@ -190,6 +194,7 @@ export const MANIFEST_META = {
             '10×16': { icon: '📏', blurb: 'Tall magazine-page 10×16 boards across all four difficulties.' },
           },
         },
+        Bonus: { icon: '🎁', blurb: 'Pre-filled Geradeweg challenges and themed variations.' },
         Hybrids: hybridsSubFor('Geradeweg'),
       },
     },
@@ -814,18 +819,44 @@ addMultiTierBook({
   bonusPools: [{ group: 'bonus-finales', pool: 'slither_all3_12x12', cols: 12, rows: 12, style: 'slither-all3', total: 12, budgetSec: 240, perPuzzleMs: 20000 }],
 });
 addMultiTierBook({
-  id: 'slither-sheep-7x7', name: 'Slitherlink — Sheep & Wolves (7×7)', label: '🐑 Sheep & Wolves (7×7)', group: 'Slitherlink', sub: 'Bonus',
+  id: 'slither-no3-7x7', name: 'Slitherlink — No 3s (7×7)', label: '🚫 No 3s (7×7)', group: 'Slitherlink', sub: 'Bonus',
+  tiers: '4,8,8,4',
+  blurb: '24 tasting Slitherlink puzzles with only 0s, 1s, and 2s (no 3s at all) across Beginner through Expert.',
+  pools: [{ group: 'slither-digits', pool: 'slither_no3_8x8', cols: 8, rows: 8, style: 'slither-no3', needs: [8, 14, 14, 8], budgetSec: 180, perPuzzleMs: 12000 }],
+});
+addMultiTierBook({
+  id: 'slither-odd-7x7', name: 'Slitherlink — Odd only (7×7)', label: '1️⃣3️⃣ Odd only (7×7)', group: 'Slitherlink', sub: 'Bonus',
+  tiers: '4,8,8,4',
+  blurb: '24 tasting Slitherlink puzzles using only odd numbers (1s and 3s) across Beginner through Expert.',
+  pools: [{ group: 'slither-digits', pool: 'slither_odd_8x8', cols: 8, rows: 8, style: 'slither-odd', needs: [8, 14, 14, 8], budgetSec: 180, perPuzzleMs: 12000 }],
+});
+addMultiTierBook({
+  id: 'slither-sheep-7x7', name: 'Sheep & Wolves (7×7)', label: '7️⃣ 7×7', group: 'Slitherlink', sub: 'Sheep & Wolves',
   tiers: '50,200,200,50', expertPlus: 10, stratifyMix: true, mixTargets: [0.20, 0.50, 0.30],
-  blurb: '500 Sheep & Wolves Slitherlink puzzles (Beginner through Expert) — keep every sheep inside the loop and every wolf outside, across varied clue balances, plus Expert+ bonus puzzles.',
+  blurb: '500 compact 7×7 Sheep & Wolves Slitherlink puzzles (Beginner through Expert) — keep every sheep inside the loop and every wolf outside, across varied clue balances, plus Expert+ bonus puzzles.',
   pools: [{ group: 'slither-sheep', pool: 'slither_sheep_8x8', cols: 8, rows: 8, style: 'slither-inout', mixPalette: PAL_SLITHER_SHEEP, needs: [70, 280, 280, 70], budgetSec: 240, perPuzzleMs: 12000 }],
   expertPlusPools: [{ group: 'slither-sheep-ep', pool: 'slither_sheep_8x8', cols: 8, rows: 8, style: 'slither-inout', mixPalette: PAL_SLITHER_SHEEP_EP, tier: 'Expert+', totalTier: 10, budgetSec: 90, perPuzzleMs: 15000 }],
 });
 addMultiTierBook({
-  id: 'slither-sheep-10x10', name: 'Slitherlink — Sheep & Wolves (10×10)', label: '🐺 Sheep & Wolves (10×10)', group: 'Slitherlink', sub: 'Bonus',
+  id: 'slither-sheep-10x10', name: 'Sheep & Wolves (10×10)', label: '🔟 10×10', group: 'Slitherlink', sub: 'Sheep & Wolves',
   tiers: '50,200,200,50', expertPlus: 10, stratifyMix: true, mixTargets: [0.20, 0.50, 0.30],
   blurb: '500 classic 10×10 Sheep & Wolves Slitherlink puzzles (Beginner through Expert) — keep every sheep inside the loop and every wolf outside, across varied clue balances, plus Expert+ bonus puzzles.',
   pools: [{ group: 'slither-sheep', pool: 'slither_sheep_11x11', cols: 11, rows: 11, style: 'slither-inout', mixPalette: PAL_SLITHER_SHEEP, needs: [70, 280, 280, 70], budgetSec: 600, perPuzzleMs: 18000 }],
-  expertPlusPools: [{ group: 'slither-sheep-ep', pool: 'slither_sheep_11x11', cols: 11, rows: 11, style: 'slither-inout', mixPalette: PAL_SLITHER_SHEEP_EP, tier: 'Expert+', totalTier: 10, budgetSec: 240, perPuzzleMs: 60000 }],
+  expertPlusPools: [{ group: 'slither-sheep-ep', pool: 'slither_sheep_11x11', cols: 11, rows: 11, style: 'slither-inout', mixPalette: PAL_SLITHER_SHEEP_EP, tier: 'Expert+', totalTier: 10, budgetSec: 360, perPuzzleMs: 60000 }],
+});
+addMultiTierBook({
+  id: 'slither-sheep-12x12', name: 'Sheep & Wolves (12×12)', label: '🔷 12×12', group: 'Slitherlink', sub: 'Sheep & Wolves',
+  tiers: '50,200,200,50', expertPlus: 10, stratifyMix: true, mixTargets: [0.20, 0.50, 0.30],
+  blurb: '500 big 12×12 Sheep & Wolves Slitherlink puzzles (Beginner through Expert) — keep every sheep inside the loop and every wolf outside, across varied clue balances, plus Expert+ bonus puzzles.',
+  pools: [{ group: 'slither-sheep-large', pool: 'slither_sheep_13x13', cols: 13, rows: 13, style: 'slither-inout', mixPalette: PAL_SLITHER_SHEEP, needs: [70, 280, 280, 70], budgetSec: 1200, perPuzzleMs: 25000 }],
+  expertPlusPools: [{ group: 'slither-sheep-ep', pool: 'slither_sheep_13x13', cols: 13, rows: 13, style: 'slither-inout', mixPalette: PAL_SLITHER_SHEEP_EP, tier: 'Expert+', totalTier: 10, budgetSec: 360, perPuzzleMs: 60000 }],
+});
+addMultiTierBook({
+  id: 'slither-sheep-10x16', name: 'Sheep & Wolves (10×16)', label: '📏 10×16', group: 'Slitherlink', sub: 'Sheep & Wolves',
+  tiers: '50,200,200,50', expertPlus: 10, stratifyMix: true, mixTargets: [0.20, 0.50, 0.30],
+  blurb: '500 tall 10×16 Sheep & Wolves Slitherlink puzzles (Beginner through Expert) — keep every sheep inside the loop and every wolf outside, across varied clue balances.',
+  pools: [{ group: 'slither-sheep-large', pool: 'slither_sheep_11x17', cols: 11, rows: 17, style: 'slither-inout', mixPalette: PAL_SLITHER_SHEEP, needs: [70, 280, 280, 70], budgetSec: 1800, perPuzzleMs: 30000 }],
+  expertPlusPools: [{ group: 'slither-sheep-ep', pool: 'slither_sheep_11x17', cols: 11, rows: 17, style: 'slither-inout', mixPalette: PAL_SLITHER_SHEEP_EP, tier: 'Expert+', totalTier: 10, budgetSec: 420, perPuzzleMs: 60000 }],
 });
 
 // ============================================================ Mid-loop Classic & Bonus
@@ -1168,6 +1199,35 @@ addMultiTierBook({
   blurb: '24 all-black Balance Loop puzzles across Beginner through Expert — every hexagon has unequal straight arms.',
   pools: [{ group: 'labs-balance-twists', pool: 'balance_black_8x8', cols: 8, rows: 8, style: 'balance-black', needs: [6, 10, 10, 6], budgetSec: 180, perPuzzleMs: 12000 }],
 });
+
+// ============================================================ Stuck Endgames (Bonus per top-level genre)
+
+for (const [id, name, group, pool, cols, rows] of [
+  ['masyu-stuck', 'Masyu — Stuck endgames', 'Masyu', 'stuck_masyu', 8, 8],
+  ['slither-stuck', 'Slitherlink — Stuck endgames', 'Slitherlink', 'stuck_slither', 8, 8],
+  ['midloop-stuck', 'Mid-loop — Stuck endgames', 'Mid-loop', 'stuck_midloop', 7, 7],
+  ['castle-stuck', 'Castle Wall — Stuck endgames', 'Castle Wall', 'stuck_castle', 7, 7],
+  ['corral-stuck', 'Corral — Stuck endgames', 'Corral', 'stuck_corral', 8, 8],
+  ['geradeweg-stuck', 'Geradeweg — Stuck endgames', 'Geradeweg', 'stuck_geradeweg', 8, 8],
+  ['shingoki-stuck', 'Shingoki — Stuck endgames', 'Shingoki', 'stuck_shingoki', 8, 8],
+  ['balance-stuck', 'Balance Loop — Stuck endgames', 'Balance Loop', 'stuck_balance', 8, 8],
+  ['simple-stuck', 'Simple Loop — Stuck endgames', 'Simple Loop', 'stuck_simple', 8, 8],
+]) {
+  BOOK_RECIPES.push({
+    id,
+    name,
+    label: '🔍 Stuck endgames',
+    group,
+    sub: 'Bonus',
+    glob: pool,
+    limit: 24,
+    onlyTier: 'Expert',
+    blurb: '24 pre-filled, almost-solved endgames where our named human rules stalled — jump straight to the juicy bottleneck to see if you can spot a clean logic step without guessing.',
+  });
+  POOL_JOBS.push(makePoolJob({
+    group: 'stuck-endgames', pool, cols, rows, tier: 'Expert', total: 24, budgetSec: 60,
+  }));
+}
 
 // ============================================================ Hybrids (48 books)
 
