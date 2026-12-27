@@ -15,8 +15,19 @@ import { rotateRegionsCW } from './variants/_regions.js';
 import { numFacesOf } from './marks.js';
 
 export const MIN_PX = 26;
+// On touch screens, avoid shrinking tall boards (e.g. 6×20 Skyscrapers) into tiny 26–32px strips
+// just to avoid vertical scrolling — keep comfortable touch targets and avoid the mobile URL-bar height cliff.
+export const TOUCH_MIN_HEIGHT_PX = 34;
 const FIT_MIN_PX = 14;
 const MAX_PX = 48;
+
+/** Decide whether a window `resize` event should re-run board layout.
+ *  On coarse-pointer (mobile/touch) devices, height-only resizes come from the browser URL bar
+ *  or soft keyboard animating during scroll/input — re-fitting mid-scroll causes size bouncing. */
+export function shouldRefitOnResize({ prevW, nextW, coarsePointer }) {
+  if (nextW !== prevW) return true;
+  return !coarsePointer;
+}
 
 /** Rotate a 4-bit direction mask (bits 0=U, 1=R, 2=D, 3=L) 90° clockwise. */
 const rotDirMaskCW = (m) => ((m << 1) | (m >> 3)) & 15;
@@ -165,12 +176,13 @@ export function unrotateMarksCW(baseP, rotP, m) {
  * Honors vertical-overflow preference: never auto-rotates into horizontal overflow (`pxW < MIN_PX`)
  * when canonical fits horizontally. If `override` is `true`/`false`, respects the player's manual turn.
  */
-export function chooseLayout(baseRows, baseCols, availW, availH, override = null) {
+export function chooseLayout(baseRows, baseCols, availW, availH, override = null, { minHeightPx = MIN_PX } = {}) {
+  const fitHMin = minHeightPx ?? MIN_PX;
   const pitchFor = (r, c) => {
     const pxW = availW / (c + 0.5);
     const pxH = availH > 0 ? availH / (r + 0.5) : Infinity;
     const fitsW = pxW >= MIN_PX;
-    const fitsH = pxH >= MIN_PX;
+    const fitsH = pxH >= fitHMin;
     const raw = fitsH ? Math.min(pxW, pxH) : pxW;
     // Shrink below MIN_PX when needed so boards don't clip horizontally off narrow screens
     const px = fitsW

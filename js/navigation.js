@@ -81,8 +81,8 @@ export function createNavigator({
     state.baseP = baseP;
     state.rotP = baseP.rows !== baseP.cols ? rotatePuzzleCW(baseP) : null;
 
-    const { availW, availH } = getViewportSpace();
-    const layout = chooseLayout(baseP.rows, baseP.cols, availW, availH, state.rotOverride);
+    const { availW, availH, minHeightPx } = getViewportSpace();
+    const layout = chooseLayout(baseP.rows, baseP.cols, availW, availH, state.rotOverride, { minHeightPx });
     state.rotated = layout.rotated;
     state.P = state.rotated ? state.rotP : baseP;
     const canonMarks = loadMarks(baseP);

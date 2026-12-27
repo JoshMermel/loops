@@ -4,7 +4,10 @@ import fs from 'node:fs';
 import { compile, parseCsv, decodeSolution, encodeSolution, solve, isSolved, puzzleHash } from '../js/logic.js';
 import { facesFromSolvedLoop, numFacesOf, reconcileAutoX, reconcileAutoShade } from '../js/marks.js';
 import { computeHint } from '../js/hintstep.js';
-import { rotatePuzzleCW, rotateMarksCW, unrotateMarksCW, chooseLayout } from '../js/rotate.js';
+import {
+  rotatePuzzleCW, rotateMarksCW, unrotateMarksCW, chooseLayout,
+  shouldRefitOnResize, TOUCH_MIN_HEIGHT_PX,
+} from '../js/rotate.js';
 
 const loadFirst = (file) => {
   const text = fs.readFileSync(new URL(`../data/${file}`, import.meta.url), 'utf8');
@@ -145,6 +148,31 @@ test('chooseLayout auto-rotates tall boards on landscape screens without horizon
   assert.deepEqual(chooseLayout(16, 16, 296, 500), { rotated: false, px: 17 });
   assert.deepEqual(chooseLayout(24, 16, 351, 500), { rotated: false, px: 21 });
   assert.deepEqual(chooseLayout(16, 24, 351, 500), { rotated: true, px: 21 });
+});
+
+test('mobile scroll URL-bar height changes do not bounce tall boards between sizes', () => {
+  // Coarse-pointer height-only resize (URL bar collapse/expand or soft keyboard) must not trigger refit
+  assert.equal(shouldRefitOnResize({ prevW: 393, nextW: 393, coarsePointer: true }), false);
+  // Device rotation changes width -> must refit
+  assert.equal(shouldRefitOnResize({ prevW: 393, nextW: 852, coarsePointer: true }), true);
+  // Desktop fine-pointer vertical window resize -> must refit
+  assert.equal(shouldRefitOnResize({ prevW: 1280, nextW: 1280, coarsePointer: false }), true);
+  // Initial measurement (prevW === 0) -> must refit
+  assert.equal(shouldRefitOnResize({ prevW: 0, nextW: 393, coarsePointer: true }), true);
+
+  // Skyscraper 6x20 on phone portrait stays steady at 48px across expanded/collapsed URL bar heights (460..660px)
+  for (const availH of [460, 510, 533, 560, 600, 660]) {
+    assert.deepEqual(
+      chooseLayout(20, 6, 369, availH, null, { minHeightPx: TOUCH_MIN_HEIGHT_PX }),
+      { rotated: false, px: 48 },
+      `6x20 on phone at availH=${availH} must not collapse into a tiny strip`,
+    );
+  }
+  // Tablet landscape (iPad 1024x768 -> 1000x580) still fits 16x16 on screen at 35px
+  assert.deepEqual(
+    chooseLayout(16, 16, 1000, 580, null, { minHeightPx: TOUCH_MIN_HEIGHT_PX }),
+    { rotated: false, px: 35 },
+  );
 });
 
 test('rotatePuzzleCW rotates shaped board voids cleanly and preserves exact solution', () => {

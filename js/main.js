@@ -18,7 +18,10 @@ import { showHintToast, renderActiveHint, bindDismissOnTap } from './hint_ui.js'
 import { wirePaletteUI } from './palette_ui.js';
 import { makeAutoGrace } from './grace.js';
 import { Board, CELL_SIZE } from './board.js';
-import { rotateMarksCW, unrotateMarksCW, chooseLayout } from './rotate.js';
+import {
+  rotateMarksCW, unrotateMarksCW, chooseLayout,
+  MIN_PX, TOUCH_MIN_HEIGHT_PX, shouldRefitOnResize,
+} from './rotate.js';
 import {
   sanitizeCustom, validId, resolvePalette, eyesOf, alikeMatrix,
 } from './palettes.js';
@@ -188,15 +191,21 @@ function syncCurrentPuzzleFromStorage() {
   toast('Updated board with changes from another tab.');
 }
 
+const isCoarsePointer = () => Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+let lastFitWidth = 0;
+
 function viewportSpace() {
   const availW = Math.min(window.innerWidth - 24, 1500);
   const wrap = $('board').parentElement;
-  const top = wrap ? wrap.getBoundingClientRect().top + window.scrollY : 180;
+  let top = 0;
+  for (let el = wrap; el; el = el.offsetParent) top += el.offsetTop;
+  if (!top) top = 180;
   const availH = Math.max(0, window.innerHeight - top - 20);
-  return { availW, availH };
+  return { availW, availH, minHeightPx: isCoarsePointer() ? TOUCH_MIN_HEIGHT_PX : MIN_PX };
 }
 
 function applyBoardSize(px) {
+  lastFitWidth = window.innerWidth;
   const width = Math.round((board.size().W * px) / CELL_SIZE);
   $('board').style.width = `${width}px`;
   $('game-container').style.maxWidth = `${Math.max(640, width + 24)}px`;
@@ -205,8 +214,8 @@ function applyBoardSize(px) {
 function fitBoard() {
   const baseP = state.baseP;
   if (!baseP) return;
-  const { availW, availH } = viewportSpace();
-  const layout = chooseLayout(baseP.rows, baseP.cols, availW, availH, state.rotOverride);
+  const { availW, availH, minHeightPx } = viewportSpace();
+  const layout = chooseLayout(baseP.rows, baseP.cols, availW, availH, state.rotOverride, { minHeightPx });
   if (layout.rotated !== state.rotated) {
     if (board.gesture) board.cancel();
     flushAuto();
@@ -231,6 +240,7 @@ function fitBoard() {
 }
 let fitRaf = 0;
 window.addEventListener('resize', () => {
+  if (!shouldRefitOnResize({ prevW: lastFitWidth, nextW: window.innerWidth, coarsePointer: isCoarsePointer() })) return;
   if (fitRaf) return;
   fitRaf = requestAnimationFrame(() => { fitRaf = 0; fitBoard(); });
 });
