@@ -553,6 +553,125 @@ function findCorralGraySide(P, st, opts = null) {
   return out;
 }
 
+function findCorralGrayCommon(P, st, opts = null) {
+  if (!P.hasCorral || !P.hasGrayCorral) return [];
+  const fv = buildCorralFaceView(P, st, opts);
+  if (fv.conflict) return [];
+  const face = fv.face;
+  const e = st.e;
+  const corral = P.corral;
+  const fast = !!(opts && opts.fast);
+  const out = [];
+
+  for (let ci = 0; ci < corral.length; ci++) {
+    const kr = corral[ci];
+    if (kr.side !== 'G' || face[kr.f] !== 0) continue;
+    const rsIn = corralRayStatsInto(kr, e, face, FACE_IN, RS0);
+    const rsOut = corralRayStatsInto(kr, e, face, FACE_OUT, RS1);
+    const inOk = rsIn.totalMin <= kr.n && rsIn.totalMax >= kr.n;
+    const outOk = rsOut.totalMin <= kr.n && rsOut.totalMax >= kr.n;
+    if (!inOk || !outOk) continue;
+
+    for (let d = 0; d < 4; d++) {
+      const ray = kr.rays[d];
+      const rFaces = kr.rayFaces[d];
+      const minI = rsIn.minV[d], maxI = rsIn.maxV[d], jumpI = rsIn.jump[d];
+      const minO = rsOut.minV[d], maxO = rsOut.maxV[d], jumpO = rsOut.jump[d];
+      const needI = kr.n - (rsIn.totalMax - maxI);
+      const needO = kr.n - (rsOut.totalMax - maxO);
+
+      // 1. Both Inside and Outside must extend along direction d -> common ray edges are E_OFF
+      const commonNeed = needI < needO ? needI : needO;
+      if (commonNeed > 0) {
+        const sets = [];
+        for (let i = 0; i < commonNeed; i++) {
+          const x = ray[i];
+          if (x >= 0 && e[x] === E_UNKNOWN) sets.push(['e', x, E_OFF]);
+        }
+        if (sets.length) {
+          out.push({
+            sets,
+            info: {
+              corralIdx: ci, face: kr.f, n: kr.n, dir: d,
+              mode: 'extend', needIn: needI, needOut: needO, commonNeed,
+            },
+          });
+          if (fast) return out;
+        }
+      }
+
+      const capInExact = minI < maxI && rsIn.totalMin === kr.n;
+      const capInOver = !capInExact && minI < maxI && jumpI > 0 && rsIn.totalMin + jumpI > kr.n;
+      const capI = capInExact || capInOver;
+
+      const capOutExact = minO < maxO && rsOut.totalMin === kr.n;
+      const capOutOver = !capOutExact && minO < maxO && jumpO > 0 && rsOut.totalMin + jumpO > kr.n;
+      const capO = capOutExact || capOutOver;
+
+      // 2. Both Inside and Outside cap the ray at the same edge -> E_ON
+      if (capI && capO && minI === minO) {
+        const x = ray[minI];
+        if (x >= 0 && e[x] === E_UNKNOWN) {
+          out.push({
+            sets: [['e', x, E_ON]],
+            info: {
+              corralIdx: ci, face: kr.f, n: kr.n, dir: d, mode: 'cap',
+              inKind: capInExact ? 'exact' : 'overshoot',
+              inGot: capInExact ? kr.n : rsIn.totalMin + jumpI,
+              outKind: capOutExact ? 'exact' : 'overshoot',
+              outGot: capOutExact ? kr.n : rsOut.totalMin + jumpO,
+            },
+          });
+          if (fast) return out;
+        }
+      }
+
+      // 3a. Inside extends through rFaces[minO], Outside caps/overshoots at rFaces[minO] -> FACE_IN
+      if (capO && minO < needI) {
+        const f0 = rFaces[minO];
+        if (face[f0] === 0) {
+          const sets = [];
+          pushCorralFaceSet(P, face, f0, FACE_IN, sets);
+          if (sets.length) {
+            out.push({
+              sets,
+              info: {
+                corralIdx: ci, face: kr.f, n: kr.n, dir: d, mode: 'shade',
+                f0, wantCol: FACE_IN, extNeed: needI,
+                capKind: capOutExact ? 'exact' : 'overshoot',
+                capGot: capOutExact ? kr.n : rsOut.totalMin + jumpO,
+              },
+            });
+            if (fast) return out;
+          }
+        }
+      }
+
+      // 3b. Outside extends through rFaces[minI], Inside caps/overshoots at rFaces[minI] -> FACE_OUT
+      if (capI && minI < needO) {
+        const f0 = rFaces[minI];
+        if (face[f0] === 0) {
+          const sets = [];
+          pushCorralFaceSet(P, face, f0, FACE_OUT, sets);
+          if (sets.length) {
+            out.push({
+              sets,
+              info: {
+                corralIdx: ci, face: kr.f, n: kr.n, dir: d, mode: 'shade',
+                f0, wantCol: FACE_OUT, extNeed: needO,
+                capKind: capInExact ? 'exact' : 'overshoot',
+                capGot: capInExact ? kr.n : rsIn.totalMin + jumpI,
+              },
+            });
+            if (fast) return out;
+          }
+        }
+      }
+    }
+  }
+  return out;
+}
+
 /**
  * Scan for `corralWallCap` deductions: drawing an undecided edge `y` completes degree 2 at
  * one or both endpoints, forcing the remaining unknown edge(s) there to E_OFF (`fullCell`),
@@ -1901,6 +2020,13 @@ const CORRAL_RULES = [
     label: 'a gray Corral clue can only satisfy its count on one side of the loop (Inside or Outside), forcing it to be shaded that side',
   },
   {
+    id: 'corralGrayCommon',
+    tier: 'Medium',
+    weight: 12,
+    find: findCorralGrayCommon,
+    label: 'a ray edge or square around an undecided gray Corral clue that is forced whether the clue is Inside or Outside is forced immediately',
+  },
+  {
     id: 'corralSameLine',
     tier: 'Medium',
     weight: 13,
@@ -2088,6 +2214,8 @@ function describeCorralChainStep(P, s, { faceName, edgeName }) {
       const sideWord = info.forcedSide === 'O' ? 'outside' : 'inside';
       return `the gray Corral number at ${fn} must lie ${sideWord} the loop`;
     }
+    case 'corralGrayCommon':
+      return `whether the gray ${info.n} at ${fn} is inside or outside, its ${DIR_WORD[info.dir]} sightline forces a mark`;
     case 'corralExact':
       return `the ${info.n} at ${fn} only has ${info.n} reachable squares left and must take all of them`;
     case 'corralBound':
@@ -2398,6 +2526,53 @@ function explainCorralStep(P, step, helpers) {
       return {
         nudge: `Check whether the gray ${info.n} at ${fTag} can work as Inside vs. Outside.`,
         text: `If the gray ${info.n} at ${fTag} were ${failWord}, it ${why} — shade ${fTag} ${wantWord}.`,
+        faces,
+      };
+    }
+    case 'corralGrayCommon': {
+      const fTag = fRef(info.face);
+      const faces = {
+        in: [],
+        out: [],
+        clue: [],
+        focus: [info.face],
+        anchored: true,
+      };
+      if (info.mode === 'shade') {
+        const wantWord = info.wantCol === FACE_IN ? 'Inside' : 'Outside';
+        const oppWord = info.wantCol === FACE_IN ? 'Outside' : 'Inside';
+        const tTag = fRef(info.f0);
+        const extPhrase = `it must extend ${dirWord} through ${tTag} to reach ${info.n}`;
+        const capPhrase = info.capKind === 'exact'
+          ? `it already sees ${info.n} squares, so ${tTag} cannot match it`
+          : `including ${tTag} would overshoot ${info.n} (giving at least ${info.capGot})`;
+        return {
+          nudge: `Check whether the gray ${info.n} at ${fTag} can work as Inside vs. Outside looking ${dirWord}.`,
+          text: `Whether the gray ${info.n} at ${fTag} is ${wantWord} (${extPhrase}) or ${oppWord} (${capPhrase}), ${tTag} must be ${wantWord} — ${marks}.`,
+          faces,
+        };
+      }
+      if (info.mode === 'extend') {
+        const text = info.needIn === info.needOut
+          ? `Whether the gray ${info.n} at ${fTag} is Inside or Outside, it must extend at least ${info.commonNeed} ${info.commonNeed === 1 ? 'square' : 'squares'} ${dirWord} to reach ${info.n} — ${marks}.`
+          : `The gray ${info.n} at ${fTag} must extend at least ${info.needIn} ${dirWord} if Inside and at least ${info.needOut} if Outside, so it extends at least ${info.commonNeed} ${dirWord} either way — ${marks}.`;
+        return {
+          nudge: `Check how far ${dirWord} the gray ${info.n} at ${fTag} must extend whether it is Inside or Outside.`,
+          text,
+          faces,
+        };
+      }
+      const capDesc = (kind, got) => (
+        kind === 'exact'
+          ? `it already sees ${info.n}`
+          : `extending ${dirWord} would give at least ${got} (> ${info.n})`
+      );
+      const text = info.inKind === 'exact' && info.outKind === 'exact'
+        ? `Whether the gray ${info.n} at ${fTag} is Inside or Outside, it already sees ${info.n} squares and must close off ${dirWord} — ${marks}.`
+        : `If the gray ${info.n} at ${fTag} is Inside, ${capDesc(info.inKind, info.inGot)}; if Outside, ${capDesc(info.outKind, info.outGot)} — either way it must close off ${dirWord}: ${marks}.`;
+      return {
+        nudge: `Check whether the gray ${info.n} at ${fTag} can extend ${dirWord} as Inside or as Outside.`,
+        text,
         faces,
       };
     }

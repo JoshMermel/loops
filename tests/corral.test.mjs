@@ -936,7 +936,7 @@ test('shading-first Corral rules (corralExact, corralOvershoot tie-breaker, Outs
   const rng = makeRng(20261226);
   const checkRules = [
     'faceBorder', 'corralEdge', 'corralExact', 'corralBound', 'corralOvershoot',
-    'corralGraySide', 'corralSameLine', 'shadePocket', 'corralSeparate', 'corralAxisCap',
+    'corralGraySide', 'corralGrayCommon', 'corralSameLine', 'shadePocket', 'corralSeparate', 'corralAxisCap',
     'shadePocketWall', 'shadeConnect',
   ].map((id) => RULES.find((r) => r.id === id));
   const hitCounts = new Map();
@@ -1161,4 +1161,111 @@ test('Outside/Gray Corral explanations, nudge spoiler guard, hole expansion, and
     wcHits.some((h) => h.info.mode === 'border' && h.sets.some(([, x, v]) => x === topRight && v === E_OFF)),
     'corralWallCap must catch border violation on a Gray Corral clue resolved Inside in st.face',
   );
+});
+
+test('corralGrayCommon: extend, cap, and shade consensus + explanations and hole expansion', () => {
+  const rule = RULES.find((r) => r.id === 'corralGrayCommon');
+  assert.ok(rule && rule.tier === 'Medium', 'corralGrayCommon must be registered as a Medium rule');
+
+  // 1. mode: 'extend' — 5x5 vertices (4x4 faces), gray 4 at (1,1):
+  //    Up (0,1) is FACE_IN, Left (1,0) is FACE_OUT, Down (2,1) is blank, (3,1) is blank,
+  //    Right (1,2) is blank, (1,3) is blank.
+  //    Let's put Up=(0,1) FACE_IN, Down=(2,1) FACE_OUT, Left=(1,0) E_ON (blocked):
+  //      If IN:  Up max=1, Down max=0, Left max=0, Right max=2 -> totalMax=4 -> needRight = 2!
+  //      If OUT: Up max=0, Down max=2, Left max=0, Right max=2 -> totalMax=5 -> needRight = 1!
+  //    Common right extension = min(2, 1) = 1 -> edge between (1,1) and (1,2) must be E_OFF!
+  const Pext = compile({ name: 'k_gc_ext', rows: 5, cols: 5, clues: [], corral: [{ r: 1, c: 1, n: 4, side: 'G' }] });
+  const stExt = initialState(Pext);
+  stExt.face = new Uint8Array(16);
+  stExt.face[0 * 4 + 1] = FACE_IN;
+  stExt.face[2 * 4 + 1] = FACE_OUT;
+  stExt.e[Pext.faceEdges[(1 * 4 + 1) * 4 + 3]] = E_ON; // block left of (1,1)
+  const extHits = rule.find(Pext, stExt);
+  const extHit = extHits.find((h) => h.info.mode === 'extend' && h.info.dir === 1);
+  assert.ok(extHit, 'expected corralGrayCommon extend hit right');
+  assert.equal(extHit.info.needIn, 2);
+  assert.equal(extHit.info.needOut, 1);
+  assert.equal(extHit.info.commonNeed, 1);
+  assert.deepEqual(extHit.sets, [['e', Pext.corral[0].rays[1][0], E_OFF]]);
+  const expExt = explainStep(Pext, { rule: 'corralGrayCommon', sets: extHit.sets, info: extHit.info }, stExt);
+  assert.ok(expExt.text.includes('if Inside') && expExt.text.includes('if Outside'), `unexpected extend copy: ${expExt.text}`);
+  assert.deepEqual(expExt.faces.focus, [1 * 4 + 1]);
+
+  // 2. mode: 'cap' — 5x5 vertices (4x4 faces), gray 2 at (1,1):
+  //    Up (0,1)=FACE_IN (so if IN, min=2 -> exactCap on Right!),
+  //    Left (1,0)=FACE_OUT (so if OUT, min=2 -> exactCap on Right!).
+  //    Both IN and OUT cap Right edge (1,1)-(1,2) with E_ON!
+  const Pcap = compile({ name: 'k_gc_cap', rows: 5, cols: 5, clues: [], corral: [{ r: 1, c: 1, n: 2, side: 'G' }] });
+  const stCap = initialState(Pcap);
+  stCap.face = new Uint8Array(16);
+  stCap.face[0 * 4 + 1] = FACE_IN;
+  stCap.face[1 * 4 + 0] = FACE_OUT;
+  const capHits = rule.find(Pcap, stCap);
+  const capHit = capHits.find((h) => h.info.mode === 'cap' && h.info.dir === 1);
+  assert.ok(capHit, 'expected corralGrayCommon cap hit right');
+  assert.deepEqual(capHit.sets, [['e', Pcap.corral[0].rays[1][0], E_ON]]);
+  const expCap = explainStep(Pcap, { rule: 'corralGrayCommon', sets: capHit.sets, info: capHit.info }, stCap);
+  assert.ok(expCap.text.includes('already sees 2') && expCap.text.includes('close off'), `unexpected cap copy: ${expCap.text}`);
+
+  // 3. mode: 'shade' (Extend vs. Overshoot -> same face color) — 5x5 vertices (4x4 faces), gray 3 at (0,0):
+  //    Right: (0,1)=blank, (0,2)=FACE_OUT, (0,3)=FACE_OUT (block of 2 OUT squares).
+  //    Down:  (1,0)=FACE_OUT, (2,0)=blank, (3,0)=blank.
+  //    Check IN:  Right max=1 (stops at (0,2) OUT), Down max=0 (stops at (1,0) OUT) -> wait, totalMax=2 < 3 (invalid).
+  //    Give (0,0) room Down for IN: put (1,0)=blank, (2,0)=FACE_IN, (3,0)=FACE_OUT; and Right (0,1)=blank, (0,2)=FACE_OUT, (0,3)=FACE_OUT.
+  //    Better: gray 3 at (1,0) on 5x5 (4x4 faces):
+  //      Up=(0,0) FACE_OUT (1 square), Left=wall.
+  //      Right: (1,1)=blank, (1,2)=FACE_IN, (1,3)=FACE_OUT.
+  //      Down:  (2,0)=blank, (3,0)=FACE_OUT.
+  //      Check IN:  Up max=0, Down max=1, Right max=2 -> totalMax = 1+0+1+2 = 4 -> needRight = 3 - (4 - 2) = 1 -> (1,1) = FACE_IN!
+  //                 (Wait: jumpRight under IN: (1,1) connects to (1,2) FACE_IN -> jump=2, totalMin=1, 1+2=3 <= 3, ok!)
+  //      Check OUT: Up min=1 (0,0 OUT), Right max=1 (stops at (1,2) IN), Down max=2 -> totalMin=2, totalMax=5.
+  //                 Wait: to force OUT to overshoot on Right (1,1), make (0,0) & (2,0) already OUT:
+  //      Gray 3 at (1,0) with Up=(0,0) FACE_OUT, Down=(2,0) FACE_OUT, (3,0)=FACE_IN, Right=(1,1) blank, (1,2)=FACE_IN, (1,3)=FACE_IN:
+  //        If IN:  Up max=0, Down max=0, Right max=3 -> totalMax=4 -> needRight = 3 - (4-3) = 2 -> (1,1) = FACE_IN!
+  //        If OUT: Up min=1, Down min=1, Right max=1 -> totalMin=3 (already 3!) -> exactCap on Right -> (1,1) = FACE_IN!
+  //      Either way, (1,1) MUST be FACE_IN!
+  const Psh = compile({ name: 'k_gc_shade', rows: 5, cols: 5, clues: [], corral: [{ r: 1, c: 0, n: 3, side: 'G' }] });
+  const stSh = initialState(Psh);
+  stSh.face = new Uint8Array(16);
+  stSh.face[0 * 4 + 0] = FACE_OUT;
+  stSh.face[2 * 4 + 0] = FACE_OUT;
+  stSh.face[3 * 4 + 0] = FACE_IN;
+  stSh.face[1 * 4 + 2] = FACE_IN;
+  stSh.face[1 * 4 + 3] = FACE_IN;
+  const shHits = rule.find(Psh, stSh);
+  const shHit = shHits.find((h) => h.info.mode === 'shade' && h.info.f0 === 1 * 4 + 1);
+  assert.ok(shHit, 'expected corralGrayCommon shade hit on (1,1)');
+  assert.equal(shHit.info.wantCol, FACE_IN);
+  assert.deepEqual(shHit.sets, [['f', 1 * 4 + 1, FACE_IN]]);
+  const expSh = explainStep(Psh, { rule: 'corralGrayCommon', sets: shHit.sets, info: shHit.info }, stSh);
+  assert.ok(expSh.text.includes('Whether the gray 3') && expSh.text.includes('must be Inside'), `unexpected shade copy: ${expSh.text}`);
+  assert.deepEqual(expSh.faces.focus, [1 * 4 + 0]);
+
+  // 4. Castle Wall interior void hole expansion on mode: 'shade'
+  //    6x6 vertices (5x5 faces): gray Castle Wall tile at vertex (2,2) -> 4-face hole {(1,1),(1,2),(2,1),(2,2)}.
+  //    Gray Corral 3 at (1,0): Up=(0,0) FACE_OUT, Down=(2,0) FACE_OUT, (3,0)=FACE_IN,
+  //    Right ray faces: (1,1) [hole], (1,2) [same hole], (1,3)=FACE_IN, (1,4)=FACE_OUT.
+  //    If IN:  Up max=0, Down max=0, Right max=3 -> totalMax=4 -> needRight=2 -> (1,1) = FACE_IN!
+  //    If OUT: Up min=1, Down min=1 -> totalMin=3 -> exactCap at (1,1) -> (1,1) = FACE_IN!
+  //    Must expand all 4 quadrants of the Castle Wall hole!
+  const Ph = compile({
+    name: 'k_gc_hole',
+    rows: 6,
+    cols: 6,
+    clues: [],
+    castle: [{ r: 2, c: 2, wall: 'G', dir: '', n: -1 }],
+    corral: [{ r: 1, c: 0, n: 3, side: 'G' }],
+  });
+  const stH = initialState(Ph);
+  stH.face = new Uint8Array(25);
+  stH.face[0 * 5 + 0] = FACE_OUT;
+  stH.face[2 * 5 + 0] = FACE_OUT;
+  stH.face[3 * 5 + 0] = FACE_IN;
+  stH.face[1 * 5 + 3] = FACE_IN;
+  stH.face[1 * 5 + 4] = FACE_OUT;
+  const hHits = rule.find(Ph, stH);
+  const hHit = hHits.find((h) => h.info.mode === 'shade' && h.info.f0 === 1 * 5 + 1);
+  assert.ok(hHit, 'expected corralGrayCommon shade hit on Castle Wall hole face (1,1)');
+  const shadedFaces = hHit.sets.map(([, f]) => f).sort((a, b) => a - b);
+  assert.deepEqual(shadedFaces, [6, 7, 11, 12], 'corralGrayCommon shade must expand all 4 quadrants of an interior void hole');
 });

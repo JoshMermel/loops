@@ -112,6 +112,7 @@ export const RULE_NAMES = {
   corralBound: 'Corral forced reach',
   corralOvershoot: 'Corral overshoot cap',
   corralGraySide: 'Gray Corral side',
+  corralGrayCommon: 'Gray Corral either way',
   corralSameLine: 'Shared Corral sightline',
   corralSeparate: 'Separate Corral numbers',
   corralWallCap: 'Corral corner wall cap',
