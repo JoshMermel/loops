@@ -657,8 +657,8 @@ export function buildBook(opts, ctx = {}) {
     const pickedPlus = (interleaveGroups && prefixes.length > 1)
       ? interleaveByGroup(rawPlus, prefixes, { limitRun: maxRun, seed: `${id}:expertPlus`, carry: runCarry })
       : rawPlus.sort(byOrder);
+    // Keep Expert+ (beyond hints) grouped at the end even on mixed-size books so Browse shows a dedicated Expert+ section
     puzzles = [...puzzles, ...pickedPlus];
-    if (!interleaveGroups) puzzles.sort(byOrder);
   }
 
   if (sortByGroup) {

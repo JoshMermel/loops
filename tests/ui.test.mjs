@@ -503,6 +503,14 @@ test('js/bookpicker.js resolves nested hierarchy, single-child unwrapping, and b
   assert.equal(tailPlan.mode, 'oversizedTail');
   assert.deepEqual(tailPlan.sections.map((s) => s.label), ['Beginner', 'Hard', 'Bonus · 10×10']);
 
+  // Mixed-size Expert + Expert+ (beyond hints) books must still section cleanly by tier (even when Expert+ spans both base and larger boards)
+  const stuckPlan = classifyBrowseSections([
+    mk(8, 8, 'Expert', 'imagineChain'), mk(8, 8, 'Expert', 'tryEdge'),
+    mk(8, 8, 'Expert', 'unsolved'), mk(10, 10, 'Expert', 'unsolved'),
+  ]);
+  assert.equal(stuckPlan.mode, 'tier');
+  assert.deepEqual(stuckPlan.sections.map((s) => s.label), ['Expert', 'Expert+ (beyond hints)']);
+
   const sizePlan = classifyBrowseSections([mk(6, 6, ''), mk(8, 8, '')]);
   assert.equal(sizePlan.mode, 'size');
   assert.deepEqual(sizePlan.sections.map((s) => s.label), ['6×6', '8×8']);

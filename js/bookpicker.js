@@ -344,6 +344,7 @@ export function classifyBrowseSections(puzzles) {
   const hasOversizedTail = mainPuzzles.length > 0 && tailPuzzles.length > 0
     && mainPuzzles.every((P, idx) => puzzles[idx] === P)
     && tailPuzzles.every((P) => P.rows * P.cols > mainArea)
+    && !tailPuzzles.every(beyondHints)
     && mainPuzzles.every((P) => P.tier)
     && inOrder(mainPuzzles.map((P) => TIER_ORDER.indexOf(tierLabel(P))));
   const byTier = !hasOversizedTail && puzzles.every((P) => P.tier) && inOrder(puzzles.map((P) => TIER_ORDER.indexOf(tierLabel(P))));

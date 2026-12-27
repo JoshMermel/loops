@@ -83,6 +83,14 @@ test('manifest.json matches every shipped CSV file, count, and section hierarchy
     assert.equal(classifyBrowseSections(ps).mode, 'oversizedTail', `${id} should keep tier headers before oversized bonus tail`);
   }
 
+  // Stuck Endgames books with Expert+ tails must classify cleanly as Expert + Expert+ (beyond hints)
+  for (const id of ['masyu-stuck', 'slither-stuck', 'midloop-stuck', 'castle-stuck', 'corral-stuck', 'geradeweg-stuck', 'shingoki-stuck', 'balance-stuck']) {
+    const ps = parseCsv(fs.readFileSync(path.join(root, 'data', `${id}.csv`), 'utf8'));
+    const plan = classifyBrowseSections(ps);
+    assert.equal(plan.mode, 'tier', `${id} should classify as tier mode`);
+    assert.deepEqual(plan.sections.map((s) => s.label), ['Expert', 'Expert+ (beyond hints)'], `${id} sections`);
+  }
+
   // Meta copy & manifest.webmanifest must stay in sync with visible puzzle total and active families
   const visibleTotal = visible.reduce((sum, b) => sum + b.count, 0);
   const expectedFloor = `${(Math.floor(visibleTotal / 100) * 100).toLocaleString('en-US')}+`;

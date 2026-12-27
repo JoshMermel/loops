@@ -1,18 +1,21 @@
 #!/usr/bin/env node
-// Mine pre-filled "almost solved, stuck on named rules" endgame puzzles across each top-level genre.
+// Mine pre-filled "almost solved, stuck" endgame puzzles across each top-level genre:
+//   - Section 1 (`Expert`, up to `--target`, default 24): tight stall states right before
+//     `imagineChain` / `tryEdge` where all named human rules stalled.
+//   - Section 2 (`Expert+`, up to `--ep-target`, default 12): genuinely `unsolved` ("beyond hints")
+//     puzzles pre-filled right up to the point where the entire solver (including `imagineChain`
+//     and `tryEdge`) gives up with 0 deductive steps left.
 //
-// For every source puzzle, replays the human solver's exact trace and snapshots tight stall states right
-// before `imagineChain` / `tryEdge` (or at the final stalled state of `Expert+` puzzles). Pre-fills the
-// already-proved loop segments and non-trivial ✕ walls as locked `givens`, verifies exact uniqueness,
-// genre-clue necessity, and that the resulting board still immediately requires `imagineChain`/`tryEdge`
-// or stays `unsolved` (`Expert+`).
+// Pre-fills already-proved loop segments and non-trivial ✕ walls as locked `givens`, verifies
+// exact uniqueness, genre-clue necessity, zero hash collisions with existing shipped books,
+// and exact re-rating (`imagineChain`/`tryEdge` for Expert, `unsolved` for Expert+).
 //
 // Writes pools to `tools/library/stuck_<genre>.csv` for `tools/build_all_books.mjs`.
 import fs from 'node:fs';
 import path from 'node:path';
 import {
   compile, parseCsv, toCsv, initialState, solve, isSolved, decodeSolution, encodeSolution,
-  symmetryKey, E_UNKNOWN, E_ON, E_OFF,
+  symmetryKey, puzzleHash, E_UNKNOWN, E_ON, E_OFF,
 } from '../js/logic.js';
 import { applySets } from '../js/topology.js';
 import { rate, nextSteps } from '../js/rating.js';
@@ -20,13 +23,14 @@ import { VARIANTS_CANONICAL } from '../js/variants/index.js';
 import { checkHybridNecessity, makeRng } from '../js/gen/core.js';
 import { repoRoot, arg, writeFileAtomic, verifyRawAndCompile, assertKnownFlags } from './_cli.mjs';
 
-assertKnownFlags(['only', 'target', 'report']);
+assertKnownFlags(['only', 'target', 'ep-target', 'report']);
 
 const root = repoRoot(import.meta.url);
 const libDir = path.join(root, 'tools', 'library');
 fs.mkdirSync(libDir, { recursive: true });
 
 const TARGET = Math.max(4, Number(arg('target', 24)));
+const EP_TARGET = Math.max(0, Number(arg('ep-target', 12)));
 const ONLY = arg('only', '') ? new Set(arg('only', '').split(',').filter(Boolean)) : null;
 const REPORT_PATH = arg('report', '');
 
@@ -36,58 +40,126 @@ const GENRE_SPECS = [
     pool: 'stuck_masyu',
     title: 'Masyu',
     sources: ['data/masyu-8x8-expert.csv', 'data/masyu-12x12-expert.csv', 'data/masyu-8x8-hard.csv'],
+    epSources: [
+      'tools/library/balanced_8x8.csv',
+      'tools/library/white_8x8.csv',
+      'tools/library/black_10x10.csv',
+      'tools/library/shaped_swiss_10x10.csv',
+      'tools/library/sym_mirror_10x10.csv',
+      'tools/library/sym_rot180_10x10.csv',
+      'tools/library/sym_transpose_10x10.csv',
+      'tools/library/balanced_12x12.csv',
+      'tools/library/sky_6x20.csv',
+    ],
   },
   {
     id: 'slither',
     pool: 'stuck_slither',
     title: 'Slitherlink',
     sources: ['data/slither-7x7-expert.csv', 'data/slither-10x10-expert.csv', 'data/slither-7x7-hard.csv'],
+    epSources: [
+      'tools/library/hunt_slither_ep.csv',
+      'tools/library/slither_sym_transpose_9x9.csv',
+      'tools/library/slither_sym_mirror_9x9.csv',
+      'tools/library/slither_sym_rot180_9x9.csv',
+      'tools/library/slither_swiss_10x10.csv',
+      'tools/library/slither_sky_6x18.csv',
+    ],
   },
   {
     id: 'midloop',
     pool: 'stuck_midloop',
     title: 'Mid-loop',
     sources: ['data/midloop-7x7-expert.csv', 'data/midloop-10x10-expert.csv', 'data/midloop-7x7-hard.csv'],
+    epSources: [
+      'tools/library/midloop_even_7x7.csv',
+      'tools/library/midloop_odd_9x9.csv',
+      'tools/library/midloop_sym_mirror_9x9.csv',
+      'tools/library/midloop_sym_rot180_9x9.csv',
+      'tools/library/midloop_sym_transpose_9x9.csv',
+      'tools/library/midloop_swiss_10x10.csv',
+      'tools/library/midloop_sky_6x18.csv',
+    ],
   },
   {
     id: 'castle',
     pool: 'stuck_castle',
     title: 'Castle Wall',
     sources: ['data/castle-7x7-expert.csv', 'data/castle-10x10-expert.csv', 'data/castle-7x7-hard.csv'],
+    epSources: [
+      'tools/library/castle_allgray_8x8.csv',
+      'tools/library/castle_allblack_8x8.csv',
+      'tools/library/castle_sym_mirror_9x9.csv',
+      'tools/library/castle_sym_rot180_9x9.csv',
+      'tools/library/castle_sym_transpose_9x9.csv',
+      'tools/library/castle_sky_6x18.csv',
+    ],
   },
   {
     id: 'corral',
     pool: 'stuck_corral',
     title: 'Corral',
     sources: ['data/corral-7x7-expert.csv', 'data/corral-10x10-expert.csv', 'data/corral-7x7-hard.csv'],
+    epSources: [
+      'tools/library/hunt_corral_ep.csv',
+    ],
   },
   {
     id: 'geradeweg',
     pool: 'stuck_geradeweg',
     title: 'Geradeweg',
     sources: ['data/geradeweg-8x8-expert.csv', 'data/geradeweg-10x10-expert.csv', 'data/geradeweg-8x8-hard.csv'],
+    epSources: [
+      'tools/library/geradeweg_8x8.csv',
+      'tools/library/geradeweg_10x10.csv',
+    ],
   },
   {
     id: 'shingoki',
     pool: 'stuck_shingoki',
     title: 'Shingoki',
     sources: ['data/shingoki-8x8-expert.csv', 'data/shingoki-10x10-expert.csv', 'data/shingoki-8x8-hard.csv'],
+    epSources: [
+      'tools/library/shingoki_8x8.csv',
+      'tools/library/shingoki_10x10.csv',
+    ],
   },
   {
     id: 'balance',
     pool: 'stuck_balance',
     title: 'Balance Loop',
     sources: ['data/balance-8x8-expert.csv', 'data/balance-10x10-expert.csv', 'data/balance-8x8-hard.csv'],
+    epSources: [
+      'tools/library/balance_8x8.csv',
+      'tools/library/balance_unnum_8x8.csv',
+    ],
   },
   {
     id: 'simple',
     pool: 'stuck_simple',
     title: 'Simple Loop',
     sources: ['data/simple-mixed-8x8.csv', 'data/simple-lines-8x8.csv', 'data/simple-walls-8x8.csv'],
+    epSources: [
+      'tools/library/hunt_simple_ep.csv',
+    ],
   },
 ];
 
-const STALL_RULES = new Set(['imagineChain', 'tryEdge', 'unsolved']);
+const STALL_RULES = new Set(['imagineChain', 'tryEdge']);
+
+/** Collect puzzleHashes from all non-stuck shipped books so mined endgames never collide. */
+function loadShippedHashes() {
+  const hashes = new Set();
+  const dataDir = path.join(root, 'data');
+  if (!fs.existsSync(dataDir)) return hashes;
+  for (const f of fs.readdirSync(dataDir)) {
+    if (!f.endsWith('.csv') || f.endsWith('-stuck.csv')) continue;
+    for (const p of parseCsv(fs.readFileSync(path.join(dataDir, f), 'utf8'))) {
+      hashes.add(puzzleHash(p));
+    }
+  }
+  return hashes;
+}
 
 /** Build clean pre-filled `givens` from solver state `st`: all ON edges (except Mid-loop edge dots) + non-free-implied OFF edges. */
 function buildCleanGivens(P, st) {
@@ -103,7 +175,6 @@ function buildCleanGivens(P, st) {
       onGivens.push({ r: (i / P.cols) | 0, c: i % P.cols, dir: (x & 1) ? 'V' : 'H', v: 1 });
     }
   }
-  // Probe which OFF edges are already implied by free bookkeeping (e.g. degree-2 saturated vertices)
   const probeRaw = cloneRawWithGivens(P, onGivens);
   const Pprobe = compile(probeRaw);
   const stProbe = initialState(Pprobe);
@@ -147,7 +218,6 @@ function genreCluesStillNeeded(P2, raw2, rand) {
   if (activeVars.length >= 2 || (hasClues && activeVars.length >= 1)) {
     return checkHybridNecessity(P2, rand, { maxNodes: 40000 });
   }
-  // Single clue family + givens: verify dropping the genre clues leaves >= 2 solutions
   const dropOpts = {
     name: `${raw2.name}_drop`,
     rows: raw2.rows,
@@ -163,31 +233,33 @@ function genreCluesStillNeeded(P2, raw2, rand) {
   return alt.count >= 2;
 }
 
-/** Extract the tightest "almost solved, stalled on named rules" endgame snapshot from one puzzle. */
-function extractBestEndgame(raw, rand) {
+function countStateEdges(P, st, sol) {
+  let totalActive = 0, decided = 0, unk = 0, unkOn = 0;
+  for (let x = 0; x < P.numEdges; x++) {
+    if (P.edgeA[x] < 0) continue;
+    totalActive++;
+    if (st.e[x] === E_UNKNOWN) {
+      unk++;
+      if (sol.e[x] === E_ON) unkOn++;
+    } else {
+      decided++;
+    }
+  }
+  const pct = totalActive > 0 ? decided / totalActive : 0;
+  return { totalActive, decided, unk, unkOn, pct };
+}
+
+/** Extract the tightest "almost solved, stalled on named rules" Expert endgame snapshot from one puzzle. */
+function extractBestEndgame(raw, rand, shippedHashes) {
   const P = compile(raw);
   const sol = decodeSolution(P, raw.solution);
   const rated = rate(P);
 
-  // Collect candidate stall states right before `imagineChain`/`tryEdge`, or at the end if `Expert+` (`!rated.solved`)
   const st = initialState(P);
   const snapshots = [];
-  let totalActive = 0;
-  for (let x = 0; x < P.numEdges; x++) if (P.edgeA[x] >= 0) totalActive++;
 
   const recordSnap = (stallRule) => {
-    let decided = 0, unk = 0, unkOn = 0;
-    for (let x = 0; x < P.numEdges; x++) {
-      if (P.edgeA[x] < 0) continue;
-      if (st.e[x] === E_UNKNOWN) {
-        unk++;
-        if (sol.e[x] === E_ON) unkOn++;
-      } else {
-        decided++;
-      }
-    }
-    const pct = totalActive > 0 ? decided / totalActive : 0;
-    // Want genuinely almost-solved pockets: >= 45% decided, 6..44 undecided edges, >= 3 loop edges left
+    const { decided, unk, unkOn, pct } = countStateEdges(P, st, sol);
     if (pct >= 0.45 && unk >= 6 && unk <= 44 && unkOn >= 3) {
       snapshots.push({ stallRule, e: st.e.slice(), decided, unk, unkOn, pct });
     }
@@ -207,15 +279,10 @@ function extractBestEndgame(raw, rand) {
       applySets(st, step.sets);
     }
   }
-  nextSteps(P, st, null, null, 0);
-  if (!rated.solved && !isSolved(P, st.e)) {
-    recordSnap('unsolved');
-  }
 
   if (!snapshots.length) return null;
 
-  // Prefer the tightest snapshot: unsolved > tryEdge > imagineChain, then closest to sweet-spot ~14 undecided edges & higher % decided
-  const rankRule = (r) => (r === 'unsolved' ? 3 : r === 'tryEdge' ? 2 : 1);
+  const rankRule = (r) => (r === 'tryEdge' ? 2 : 1);
   snapshots.sort((a, b) => (
     rankRule(b.stallRule) - rankRule(a.stallRule)
     || Math.abs(a.unk - 16) - Math.abs(b.unk - 16)
@@ -231,6 +298,7 @@ function extractBestEndgame(raw, rand) {
     const raw2 = cloneRawWithGivens(raw, givens, `${raw.name}_STUCK`);
     const { P: P2, err } = verifyRawAndCompile(raw2);
     if (err) continue;
+    if (shippedHashes.has(puzzleHash(P2))) continue;
 
     const ex = solve(P2, { limit: 2, maxNodes: 250000 });
     if (ex.exceeded || ex.count !== 1) continue;
@@ -238,13 +306,9 @@ function extractBestEndgame(raw, rand) {
     if (solStr !== raw.solution) continue;
 
     const r2 = rate(P2);
+    if (!r2.solved || !STALL_RULES.has(r2.rules)) continue;
     const nonBkSteps = r2.steps.filter((s) => !(s.info && s.info.bookkeeping));
-    const firstRule = !r2.solved ? 'unsolved' : (nonBkSteps[0]?.rule || r2.rules);
-    if (!STALL_RULES.has(r2.rules)) continue;
-    // Ensure the player hits the stall immediately (at most 2 tiny shading/setup steps before imagineChain/tryEdge/unsolved)
-    const firstStallIdx = !r2.solved
-      ? nonBkSteps.length
-      : nonBkSteps.findIndex((s) => STALL_RULES.has(s.rule));
+    const firstStallIdx = nonBkSteps.findIndex((s) => STALL_RULES.has(s.rule));
     if (firstStallIdx < 0 || firstStallIdx > 2) continue;
 
     if (!genreCluesStillNeeded(P2, raw2, rand)) continue;
@@ -263,72 +327,185 @@ function extractBestEndgame(raw, rand) {
         unkOn: snap.unkOn,
         givens: givens.length,
         stallRule: r2.rules,
-        firstRule,
+        firstRule: nonBkSteps[0]?.rule || r2.rules,
         score: r2.score,
-        isExpertPlus: !r2.solved,
+        isExpertPlus: false,
       },
     };
   }
   return null;
 }
 
+/**
+ * Extract a genuinely "truly stuck" (`Expert+` / `rules === 'unsolved'`) pre-filled endgame from a raw
+ * `Expert+` puzzle. Freezes all solver-proved edges into clean `givens` and polishes up to 2 passes if
+ * freezing `givens` unlocks any further edge deductions, requiring 0 remaining edge deductions and
+ * `!r2.solved` (`rules === 'unsolved'`). Prefers instant-stuck (`nonBk === 0`) when ranking.
+ */
+function extractExpertPlusEndgame(raw, rand, shippedHashes) {
+  const P0 = compile(raw);
+  const sol = decodeSolution(P0, raw.solution);
+  const r0 = rate(P0);
+  if (r0.solved) return null;
+
+  let curSt = r0.state;
+  if (isSolved(P0, curSt.e)) return null;
+
+  let finalP = null;
+  let finalRaw = null;
+  let finalRated = null;
+  let finalGivens = null;
+  let finalStats = null;
+  let finalNonBk = 0;
+
+  for (let pass = 0; pass < 2; pass++) {
+    const givens = buildCleanGivens(P0, curSt);
+    const raw2 = cloneRawWithGivens(raw, givens, `${raw.name}_EP`);
+    const { P: P2, err } = verifyRawAndCompile(raw2);
+    if (err) return null;
+
+    const r2 = rate(P2);
+    if (r2.solved) return null; // freezing givens let the solver break through
+
+    const nonBk = r2.steps.filter((s) => !(s.info && s.info.bookkeeping));
+    const edgeSteps = nonBk.filter((s) => s.sets && s.sets.some((t) => t[0] === 'e'));
+    const stats = countStateEdges(P0, r2.state, sol);
+    if (stats.unk < 6 || stats.unkOn < 3) return null;
+
+    finalP = P2;
+    finalRaw = raw2;
+    finalRated = r2;
+    finalGivens = givens;
+    finalStats = stats;
+    finalNonBk = nonBk.length;
+
+    if (edgeSteps.length === 0) break;
+    // Polish: absorb newly unlocked edge deductions so the starting board has 0 provable edges left
+    curSt = r2.state;
+  }
+
+  if (!finalP || finalRated.solved) return null;
+  const finalEdgeSteps = finalRated.steps.filter(
+    (s) => !(s.info && s.info.bookkeeping) && s.sets && s.sets.some((t) => t[0] === 'e'),
+  );
+  if (finalEdgeSteps.length > 0) return null;
+  if (shippedHashes.has(puzzleHash(finalP))) return null;
+
+  const ex = solve(finalP, { limit: 2, maxNodes: 300000 });
+  if (ex.exceeded || ex.count !== 1) return null;
+  const solStr = encodeSolution(finalP, ex.solutions[0]);
+  if (solStr !== raw.solution) return null;
+
+  if (!genreCluesStillNeeded(finalP, finalRaw, rand)) return null;
+
+  finalP.solution = solStr;
+  finalP.tier = finalRated.tier;
+  finalP.rules = finalRated.rules;
+  finalP.score = finalRated.score;
+  return {
+    puzzle: finalP,
+    meta: {
+      source: raw.name,
+      size: `${raw.cols}x${raw.rows}`,
+      pct: Math.round(finalStats.pct * 100),
+      unk: finalStats.unk,
+      unkOn: finalStats.unkOn,
+      givens: finalGivens.length,
+      stallRule: finalRated.rules,
+      firstRule: finalNonBk === 0 ? 'unsolved' : `unsolved (${finalNonBk} face-only)`,
+      faceOnlySteps: finalNonBk,
+      score: finalRated.score,
+      isExpertPlus: true,
+    },
+  };
+}
+
+const shippedHashes = loadShippedHashes();
 const reportLines = ['# Stuck Endgames — Expert-Solver Review Summary\n'];
 const rand = makeRng(20261226);
 
 for (const spec of GENRE_SPECS) {
   if (ONLY && !ONLY.has(spec.id)) continue;
   const t0 = Date.now();
-  const candidates = [];
+  const expCandidates = [];
+  const epCandidates = [];
   const seenKey = new Set();
 
+  // 1. Mine Expert (named-rule-stalled) endgames
   for (const rel of spec.sources) {
     const full = path.join(root, rel);
     if (!fs.existsSync(full)) continue;
     const rows = parseCsv(fs.readFileSync(full, 'utf8'));
-    // Prioritize Expert+ first, then Expert, then Hard
     const interesting = rows
-      .filter((p) => p.rules === 'unsolved' || p.tier === 'Expert' || p.tier === 'Hard')
-      .sort((a, b) => ((b.rules === 'unsolved' ? 1 : 0) - (a.rules === 'unsolved' ? 1 : 0)) || (b.score ?? 0) - (a.score ?? 0));
+      .filter((p) => p.rules !== 'unsolved' && (p.tier === 'Expert' || p.tier === 'Hard'))
+      .sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
     const cap = interesting.length > 320 ? 320 : interesting.length;
-    for (let k = 0; k < cap && candidates.length < TARGET * 3; k++) {
-      const raw = interesting[k];
-      const hit = extractBestEndgame(raw, rand);
+    for (let k = 0; k < cap && expCandidates.length < TARGET * 3; k++) {
+      const hit = extractBestEndgame(interesting[k], rand, shippedHashes);
       if (!hit) continue;
       const sk = symmetryKey(hit.puzzle);
       if (seenKey.has(sk)) continue;
       seenKey.add(sk);
-      candidates.push(hit);
+      expCandidates.push(hit);
     }
-    if (candidates.length >= TARGET * 2) break;
+    if (expCandidates.length >= TARGET * 2) break;
   }
 
-  // Rank candidates: Expert+ first (up to 6), then compact boards + tightest ~12-24 undecided pocket + highest % solved
-  const eps = candidates.filter((c) => c.meta.isExpertPlus);
-  const exps = candidates.filter((c) => !c.meta.isExpertPlus);
-  const scoreCand = (c) => (
+  // 2. Mine Expert+ (truly stuck — beyond hints) endgames
+  if (EP_TARGET > 0 && spec.epSources) {
+    const seenEpSrc = new Set();
+    for (const rel of spec.epSources) {
+      if (epCandidates.length >= EP_TARGET * 2) break;
+      const full = path.join(root, rel);
+      if (!fs.existsSync(full)) continue;
+      const rows = parseCsv(fs.readFileSync(full, 'utf8')).filter((p) => p.rules === 'unsolved');
+      for (const raw of rows) {
+        if (epCandidates.length >= EP_TARGET * 2) break;
+        const srcSk = symmetryKey(raw);
+        if (seenEpSrc.has(srcSk)) continue;
+        seenEpSrc.add(srcSk);
+        const hit = extractExpertPlusEndgame(raw, rand, shippedHashes);
+        if (!hit) continue;
+        const sk = symmetryKey(hit.puzzle);
+        if (seenKey.has(sk)) continue;
+        seenKey.add(sk);
+        epCandidates.push(hit);
+      }
+    }
+  }
+
+  const scoreExp = (c) => (
     (c.puzzle.rows * c.puzzle.cols <= 81 ? 0 : 12)
     + Math.abs(c.meta.unk - 16)
     - (c.meta.stallRule === 'tryEdge' ? 4 : 0)
     - (c.meta.pct * 0.15)
   );
-  eps.sort((a, b) => scoreCand(a) - scoreCand(b));
-  exps.sort((a, b) => scoreCand(a) - scoreCand(b));
+  const scoreEp = (c) => (
+    (c.meta.faceOnlySteps === 0 ? 0 : 8 + Math.min(12, c.meta.faceOnlySteps * 0.5))
+    + (c.meta.givens >= 4 ? 0 : c.meta.givens >= 1 ? 15 : 40)
+    + (c.puzzle.rows * c.puzzle.cols <= 100 ? 0 : 12)
+    + Math.abs(c.meta.unk - 36) * 0.5
+    - (c.meta.pct * 0.3)
+  );
+  expCandidates.sort((a, b) => scoreExp(a) - scoreExp(b));
+  epCandidates.sort((a, b) => scoreEp(a) - scoreEp(b));
 
-  const epTake = eps.slice(0, Math.min(8, Math.floor(TARGET / 3)));
-  const expTake = exps.slice(0, Math.max(0, TARGET - epTake.length));
+  const expTake = expCandidates.slice(0, TARGET);
+  const epTake = epCandidates.slice(0, EP_TARGET);
   const picked = [...expTake, ...epTake];
 
   const outPath = path.join(libDir, `${spec.pool}.csv`);
   writeFileAtomic(outPath, toCsv(picked.map((c) => c.puzzle)));
 
   const dt = ((Date.now() - t0) / 1000).toFixed(1);
-  console.log(`[${spec.id}] mined ${picked.length} (${expTake.length} Expert, ${epTake.length} Expert+) from ${candidates.length} candidates in ${dt}s -> ${spec.pool}.csv`);
+  console.log(`[${spec.id}] mined ${picked.length} (${expTake.length} Expert, ${epTake.length} Expert+ from ${epCandidates.length} EP hits) in ${dt}s -> ${spec.pool}.csv`);
   reportLines.push(`## ${spec.title} (\`${spec.id}-stuck\`, ${picked.length} puzzles: ${expTake.length} Expert, ${epTake.length} Expert+)\n`);
-  reportLines.push('| # | Source | Size | Pre-filled | Undecided (loop) | Stall rule | Score |');
-  reportLines.push('| --- | --- | --- | --- | --- | --- | --- |');
+  reportLines.push('| # | Section | Source | Size | Pre-filled | Undecided (loop) | Stall rule | Score |');
+  reportLines.push('| --- | --- | --- | --- | --- | --- | --- | --- |');
   picked.forEach((c, idx) => {
     const m = c.meta;
-    reportLines.push(`| ${idx + 1} | ${m.source} | ${m.size} | ${m.pct}% (${m.givens} givens) | ${m.unk} (${m.unkOn} on) | \`${m.stallRule}\` | ${m.score} |`);
+    const sec = m.isExpertPlus ? 'Expert+' : 'Expert';
+    reportLines.push(`| ${idx + 1} | ${sec} | ${m.source} | ${m.size} | ${m.pct}% (${m.givens} givens) | ${m.unk} (${m.unkOn} on) | \`${m.stallRule}\` | ${m.score} |`);
   });
   reportLines.push('');
 }
