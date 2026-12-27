@@ -29,7 +29,9 @@ function generateSlitherInoutPuzzle({
   const N = rows * cols;
   const fr = rows - 1, fc = cols - 1, F = fr * fc;
   if (fr < 3 || fc < 3) return null;
-  const pruneNodeCap = N >= 144 ? 12000 : N <= 64 ? 15000 : 22000;
+  const pruneNodeCap = wantUnsolved
+    ? (N <= 64 ? 40000 : 80000)
+    : (N >= 144 ? 12000 : N <= 64 ? 15000 : 22000);
   const baseEmpty = compile({ name: 'eslio', rows, cols, clues: [] });
   const isWithin = (r) => (allowUnsolved && !r.solved) || (r.solved && TIERS.indexOf(r.tier) <= effectiveMaxTier);
   const fastUpto = beginnerOnly ? BEGINNER_UPTO : mediumOnly ? MEDIUM_UPTO : FIRST_LOOKAHEAD;

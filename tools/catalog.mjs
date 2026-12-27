@@ -354,6 +354,11 @@ const PAL_SLITHER_SHEEP = [
   { mix: { S: 0.50, IO: 0.50 }, weight: 10 },
   { mix: { S: 0.35, IO: 0.65 }, weight: 4 },
 ];
+const PAL_SLITHER_SHEEP_EP = [
+  { mix: { S: 0.70, IO: 0.30 }, weight: 6 },
+  { mix: { S: 0.50, IO: 0.50 }, weight: 3 },
+  { mix: { S: 0.35, IO: 0.65 }, weight: 1 },
+];
 const PAL_CASTLE_WB = hybridPalette('W', 'B', 0.68);
 const PAL_MYOPIA_1T = hybridPalette('One', 'Tie', 0.70);
 const PAL_SIMPLE_LX = hybridPalette('L', 'X', 0.68);
@@ -810,15 +815,17 @@ addMultiTierBook({
 });
 addMultiTierBook({
   id: 'slither-sheep-7x7', name: 'Slitherlink — Sheep & Wolves (7×7)', label: '🐑 Sheep & Wolves (7×7)', group: 'Slitherlink', sub: 'Bonus',
-  tiers: '4,8,8,4', stratifyMix: true, mixTargets: [0.20, 0.50, 0.30],
-  blurb: '24 Sheep & Wolves Slitherlink tasting puzzles (Beginner through Expert) — keep every sheep inside the loop and every wolf outside, across varied clue balances.',
-  pools: [{ group: 'slither-sheep', pool: 'slither_sheep_8x8', cols: 8, rows: 8, style: 'slither-inout', mixPalette: PAL_SLITHER_SHEEP, needs: [12, 20, 20, 12], budgetSec: 180, perPuzzleMs: 12000 }],
+  tiers: '50,200,200,50', expertPlus: 10, stratifyMix: true, mixTargets: [0.20, 0.50, 0.30],
+  blurb: '500 Sheep & Wolves Slitherlink puzzles (Beginner through Expert) — keep every sheep inside the loop and every wolf outside, across varied clue balances, plus Expert+ bonus puzzles.',
+  pools: [{ group: 'slither-sheep', pool: 'slither_sheep_8x8', cols: 8, rows: 8, style: 'slither-inout', mixPalette: PAL_SLITHER_SHEEP, needs: [70, 280, 280, 70], budgetSec: 240, perPuzzleMs: 12000 }],
+  expertPlusPools: [{ group: 'slither-sheep-ep', pool: 'slither_sheep_8x8', cols: 8, rows: 8, style: 'slither-inout', mixPalette: PAL_SLITHER_SHEEP_EP, tier: 'Expert+', totalTier: 10, budgetSec: 90, perPuzzleMs: 15000 }],
 });
 addMultiTierBook({
   id: 'slither-sheep-10x10', name: 'Slitherlink — Sheep & Wolves (10×10)', label: '🐺 Sheep & Wolves (10×10)', group: 'Slitherlink', sub: 'Bonus',
-  tiers: '4,8,8,4', stratifyMix: true, mixTargets: [0.20, 0.50, 0.30],
-  blurb: '24 classic 10×10 Sheep & Wolves Slitherlink tasting puzzles (Beginner through Expert) — keep every sheep inside the loop and every wolf outside, across varied clue balances.',
-  pools: [{ group: 'slither-sheep', pool: 'slither_sheep_11x11', cols: 11, rows: 11, style: 'slither-inout', mixPalette: PAL_SLITHER_SHEEP, needs: [12, 20, 20, 12], budgetSec: 300, perPuzzleMs: 18000 }],
+  tiers: '50,200,200,50', expertPlus: 10, stratifyMix: true, mixTargets: [0.20, 0.50, 0.30],
+  blurb: '500 classic 10×10 Sheep & Wolves Slitherlink puzzles (Beginner through Expert) — keep every sheep inside the loop and every wolf outside, across varied clue balances, plus Expert+ bonus puzzles.',
+  pools: [{ group: 'slither-sheep', pool: 'slither_sheep_11x11', cols: 11, rows: 11, style: 'slither-inout', mixPalette: PAL_SLITHER_SHEEP, needs: [70, 280, 280, 70], budgetSec: 600, perPuzzleMs: 18000 }],
+  expertPlusPools: [{ group: 'slither-sheep-ep', pool: 'slither_sheep_11x11', cols: 11, rows: 11, style: 'slither-inout', mixPalette: PAL_SLITHER_SHEEP_EP, tier: 'Expert+', totalTier: 10, budgetSec: 240, perPuzzleMs: 60000 }],
 });
 
 // ============================================================ Mid-loop Classic & Bonus

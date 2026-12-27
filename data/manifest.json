@@ -1768,34 +1768,34 @@
       "name": "Slitherlink — Sheep & Wolves (7×7)",
       "label": "🐑 Sheep & Wolves (7×7)",
       "file": "data/slither-sheep-7x7.csv",
-      "count": 24,
-      "v": "12494f203f",
+      "count": 510,
+      "v": "9d267481c6",
       "tiers": {
-        "Beginner": 4,
-        "Medium": 8,
-        "Hard": 8,
-        "Expert": 4
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 60
       },
       "group": "Slitherlink",
       "sub": "Bonus",
-      "blurb": "24 Sheep & Wolves Slitherlink tasting puzzles (Beginner through Expert) — keep every sheep inside the loop and every wolf outside, across varied clue balances."
+      "blurb": "500 Sheep & Wolves Slitherlink puzzles (Beginner through Expert) — keep every sheep inside the loop and every wolf outside, across varied clue balances, plus Expert+ bonus puzzles."
     },
     {
       "id": "slither-sheep-10x10",
       "name": "Slitherlink — Sheep & Wolves (10×10)",
       "label": "🐺 Sheep & Wolves (10×10)",
       "file": "data/slither-sheep-10x10.csv",
-      "count": 24,
-      "v": "e399520264",
+      "count": 505,
+      "v": "79c0a29ccf",
       "tiers": {
-        "Beginner": 4,
-        "Medium": 8,
-        "Hard": 8,
-        "Expert": 4
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 55
       },
       "group": "Slitherlink",
       "sub": "Bonus",
-      "blurb": "24 classic 10×10 Sheep & Wolves Slitherlink tasting puzzles (Beginner through Expert) — keep every sheep inside the loop and every wolf outside, across varied clue balances."
+      "blurb": "500 classic 10×10 Sheep & Wolves Slitherlink puzzles (Beginner through Expert) — keep every sheep inside the loop and every wolf outside, across varied clue balances, plus Expert+ bonus puzzles."
     },
     {
       "id": "midloop-7x7-beginner",
