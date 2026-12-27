@@ -19,11 +19,14 @@ import {
 } from '../js/logic.js';
 import { applySets } from '../js/topology.js';
 import { rate, nextSteps } from '../js/rating.js';
+import { emptyMarks } from '../js/session.js';
+import { reconcileAutoX } from '../js/marks.js';
+import { computeHint } from '../js/hintstep.js';
 import { VARIANTS_CANONICAL } from '../js/variants/index.js';
 import { checkHybridNecessity, makeRng } from '../js/gen/core.js';
 import { repoRoot, arg, writeFileAtomic, verifyRawAndCompile, assertKnownFlags } from './_cli.mjs';
 
-assertKnownFlags(['only', 'target', 'ep-target', 'report']);
+assertKnownFlags(['only', 'target', 'ep-target', 'report', 'clean-existing']);
 
 const root = repoRoot(import.meta.url);
 const libDir = path.join(root, 'tools', 'library');
@@ -33,6 +36,7 @@ const TARGET = Math.max(4, Number(arg('target', 24)));
 const EP_TARGET = Math.max(0, Number(arg('ep-target', 12)));
 const ONLY = arg('only', '') ? new Set(arg('only', '').split(',').filter(Boolean)) : null;
 const REPORT_PATH = arg('report', '');
+const CLEAN_EXISTING = process.argv.includes('--clean-existing');
 
 const GENRE_SPECS = [
   {
@@ -161,34 +165,63 @@ function loadShippedHashes() {
   return hashes;
 }
 
-/** Build clean pre-filled `givens` from solver state `st`: all ON edges (except Mid-loop edge dots) + non-free-implied OFF edges. */
+/**
+ * Build clean pre-filled `givens` from solver state `st`:
+ *   - All proved `E_ON` loop segments (except Mid-loop edge dots)
+ *   - Fixed-point Auto-X-reduced `E_OFF` (`×`) edges: drops every `×` that `reconcileAutoX`
+ *     (`useShade: false`) already derives from `ON + remaining locked ×s`, while guaranteeing
+ *     `ON ∪ lockedOff ∪ AutoX(ON ∪ lockedOff)` equals the exact solver edge state `st.e`.
+ */
 function buildCleanGivens(P, st) {
   const midEdges = new Set();
   if (P.hasMidloop) {
     for (const ml of P.midloop) if (ml.dir !== 'C' && ml.edge >= 0) midEdges.add(ml.edge);
   }
   const onGivens = [];
+  const fullOff = [];
   for (let x = 0; x < P.numEdges; x++) {
     if (P.edgeA[x] < 0 || midEdges.has(x)) continue;
-    if (st.e[x] === E_ON) {
-      const i = x >> 1;
-      onGivens.push({ r: (i / P.cols) | 0, c: i % P.cols, dir: (x & 1) ? 'V' : 'H', v: 1 });
-    }
+    const i = x >> 1;
+    const r = (i / P.cols) | 0;
+    const c = i % P.cols;
+    const dir = (x & 1) ? 'V' : 'H';
+    if (st.e[x] === E_ON) onGivens.push({ r, c, dir, v: 1 });
+    else if (st.e[x] === E_OFF) fullOff.push({ r, c, dir, v: 0, _x: x });
   }
-  const probeRaw = cloneRawWithGivens(P, onGivens);
-  const Pprobe = compile(probeRaw);
-  const stProbe = initialState(Pprobe);
-  nextSteps(Pprobe, stProbe, null, null, 0);
+  const evalAuto = (offList) => {
+    const cleanOff = offList.map(({ r, c, dir, v }) => ({ r, c, dir, v }));
+    const Ptest = compile(cloneRawWithGivens(P, [...onGivens, ...cleanOff]));
+    const m = emptyMarks(Ptest);
+    reconcileAutoX(Ptest, m, true, { useShade: false });
+    return m;
+  };
+  const m0 = evalAuto([]);
+  let kept = fullOff.filter((g) => m0.edges[g._x] !== 2);
+  const dropped = fullOff.filter((g) => m0.edges[g._x] === 2);
 
-  const givens = onGivens.slice();
-  for (let x = 0; x < P.numEdges; x++) {
-    if (P.edgeA[x] < 0 || midEdges.has(x)) continue;
-    if (st.e[x] === E_OFF && stProbe.e[x] !== E_OFF) {
-      const i = x >> 1;
-      givens.push({ r: (i / P.cols) | 0, c: i % P.cols, dir: (x & 1) ? 'V' : 'H', v: 0 });
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (let i = kept.length - 1; i >= 0; i--) {
+      const cand = kept[i];
+      const trial = kept.filter((_, j) => j !== i);
+      const m = evalAuto(trial);
+      if (m.edges[cand._x] === 2 && dropped.every((d) => m.edges[d._x] === 2)) {
+        kept = trial;
+        dropped.push(cand);
+        changed = true;
+      }
     }
   }
-  return givens;
+  return [...onGivens, ...kept.map(({ r, c, dir, v }) => ({ r, c, dir, v }))];
+}
+
+function sameEdgeState(P, eA, eB) {
+  for (let x = 0; x < P.numEdges; x++) {
+    if (P.edgeA[x] < 0) continue;
+    if (eA[x] !== eB[x]) return false;
+  }
+  return true;
 }
 
 function cloneRawWithGivens(raw, givens, name = raw.name) {
@@ -307,9 +340,11 @@ function extractBestEndgame(raw, rand, shippedHashes) {
 
     const r2 = rate(P2);
     if (!r2.solved || !STALL_RULES.has(r2.rules)) continue;
-    const nonBkSteps = r2.steps.filter((s) => !(s.info && s.info.bookkeeping));
-    const firstStallIdx = nonBkSteps.findIndex((s) => STALL_RULES.has(s.rule));
-    if (firstStallIdx < 0 || firstStallIdx > 2) continue;
+    const mAuto = emptyMarks(P2);
+    reconcileAutoX(P2, mAuto, true, { useShade: false });
+    const firstHint = computeHint(P2, mAuto);
+    const firstRule = firstHint.hints?.[0]?.rule || r2.rules;
+    if (!STALL_RULES.has(firstRule)) continue;
 
     if (!genreCluesStillNeeded(P2, raw2, rand)) continue;
 
@@ -327,7 +362,7 @@ function extractBestEndgame(raw, rand, shippedHashes) {
         unkOn: snap.unkOn,
         givens: givens.length,
         stallRule: r2.rules,
-        firstRule: nonBkSteps[0]?.rule || r2.rules,
+        firstRule,
         score: r2.score,
         isExpertPlus: false,
       },
@@ -367,8 +402,10 @@ function extractExpertPlusEndgame(raw, rand, shippedHashes) {
     const r2 = rate(P2);
     if (r2.solved) return null; // freezing givens let the solver break through
 
+    const mAuto = emptyMarks(P2);
+    reconcileAutoX(P2, mAuto, true, { useShade: false });
+    const hAuto = computeHint(P2, mAuto);
     const nonBk = r2.steps.filter((s) => !(s.info && s.info.bookkeeping));
-    const edgeSteps = nonBk.filter((s) => s.sets && s.sets.some((t) => t[0] === 'e'));
     const stats = countStateEdges(P0, r2.state, sol);
     if (stats.unk < 6 || stats.unkOn < 3) return null;
 
@@ -377,18 +414,15 @@ function extractExpertPlusEndgame(raw, rand, shippedHashes) {
     finalRated = r2;
     finalGivens = givens;
     finalStats = stats;
-    finalNonBk = nonBk.length;
+    finalNonBk = hAuto.kind === 'stuck' ? 0 : nonBk.length;
 
-    if (edgeSteps.length === 0) break;
-    // Polish: absorb newly unlocked edge deductions so the starting board has 0 provable edges left
+    if (sameEdgeState(P0, r2.state.e, curSt.e)) break;
+    // Polish: absorb newly unlocked edge deductions so the starting board has 0 provable non-Auto-X edges left
     curSt = r2.state;
   }
 
   if (!finalP || finalRated.solved) return null;
-  const finalEdgeSteps = finalRated.steps.filter(
-    (s) => !(s.info && s.info.bookkeeping) && s.sets && s.sets.some((t) => t[0] === 'e'),
-  );
-  if (finalEdgeSteps.length > 0) return null;
+  if (!sameEdgeState(P0, finalRated.state.e, curSt.e)) return null;
   if (shippedHashes.has(puzzleHash(finalP))) return null;
 
   const ex = solve(finalP, { limit: 2, maxNodes: 300000 });
@@ -427,6 +461,57 @@ const rand = makeRng(20261226);
 for (const spec of GENRE_SPECS) {
   if (ONLY && !ONLY.has(spec.id)) continue;
   const t0 = Date.now();
+  const outPath = path.join(libDir, `${spec.pool}.csv`);
+
+  if (CLEAN_EXISTING) {
+    if (!fs.existsSync(outPath)) {
+      console.log(`[${spec.id}] skipped (missing ${spec.pool}.csv)`);
+      continue;
+    }
+    const existing = parseCsv(fs.readFileSync(outPath, 'utf8'));
+    const cleaned = [];
+    let beforeOff = 0, afterOff = 0, keptOrig = 0;
+    for (const raw of existing) {
+      const origOffCount = (raw.givens || []).filter((g) => g.v === 0).length;
+      beforeOff += origOffCount;
+      const P = compile(raw);
+      const st0 = initialState(P);
+      nextSteps(P, st0, null, null, 0);
+      const givens = buildCleanGivens(P, st0);
+      const raw2 = cloneRawWithGivens(raw, givens, raw.name);
+      const { P: P2, err } = verifyRawAndCompile(raw2);
+      let ok = !err && !shippedHashes.has(puzzleHash(P2));
+      let r2 = null;
+      if (ok) {
+        const ex = solve(P2, { limit: 2, maxNodes: 300000 });
+        ok = !ex.exceeded && ex.count === 1 && encodeSolution(P2, ex.solutions[0]) === raw.solution;
+      }
+      if (ok) {
+        r2 = rate(P2);
+        const wantUnsolved = raw.rules === 'unsolved';
+        ok = wantUnsolved ? !r2.solved : (r2.solved && STALL_RULES.has(r2.rules));
+      }
+      if (ok && !genreCluesStillNeeded(P2, raw2, rand)) ok = false;
+      if (ok) {
+        P2.solution = raw.solution;
+        P2.tier = r2.tier;
+        P2.rules = r2.rules;
+        P2.score = r2.score;
+        cleaned.push(P2);
+        afterOff += givens.filter((g) => g.v === 0).length;
+      } else {
+        cleaned.push(raw);
+        afterOff += origOffCount;
+        keptOrig++;
+      }
+    }
+    writeFileAtomic(outPath, toCsv(cleaned));
+    const dt = ((Date.now() - t0) / 1000).toFixed(1);
+    const pctDrop = beforeOff > 0 ? Math.round(((beforeOff - afterOff) * 100) / beforeOff) : 0;
+    console.log(`[${spec.id}] cleaned ${cleaned.length} puzzles in ${dt}s: locked × ${beforeOff} -> ${afterOff} (-${pctDrop}%)${keptOrig ? ` (${keptOrig} kept original)` : ''}`);
+    continue;
+  }
+
   const expCandidates = [];
   const epCandidates = [];
   const seenKey = new Set();
@@ -494,7 +579,6 @@ for (const spec of GENRE_SPECS) {
   const epTake = epCandidates.slice(0, EP_TARGET);
   const picked = [...expTake, ...epTake];
 
-  const outPath = path.join(libDir, `${spec.pool}.csv`);
   writeFileAtomic(outPath, toCsv(picked.map((c) => c.puzzle)));
 
   const dt = ((Date.now() - t0) / 1000).toFixed(1);

@@ -3708,7 +3708,7 @@
       "label": "🔍 Stuck endgames",
       "file": "data/masyu-stuck.csv",
       "count": 36,
-      "v": "31adcd7e35",
+      "v": "4dc0ba23a9",
       "tiers": {
         "Expert": 36
       },
@@ -3722,7 +3722,7 @@
       "label": "🔍 Stuck endgames",
       "file": "data/slither-stuck.csv",
       "count": 36,
-      "v": "c02f9b9119",
+      "v": "a004b482ac",
       "tiers": {
         "Expert": 36
       },
@@ -3736,7 +3736,7 @@
       "label": "🔍 Stuck endgames",
       "file": "data/midloop-stuck.csv",
       "count": 36,
-      "v": "e40d44be3e",
+      "v": "39817ba25b",
       "tiers": {
         "Expert": 36
       },
@@ -3750,7 +3750,7 @@
       "label": "🔍 Stuck endgames",
       "file": "data/castle-stuck.csv",
       "count": 36,
-      "v": "6a73a69faf",
+      "v": "e49e9006d2",
       "tiers": {
         "Expert": 36
       },
@@ -3764,7 +3764,7 @@
       "label": "🔍 Stuck endgames",
       "file": "data/corral-stuck.csv",
       "count": 32,
-      "v": "6954ecea35",
+      "v": "0570883c61",
       "tiers": {
         "Expert": 32
       },
@@ -3778,7 +3778,7 @@
       "label": "🔍 Stuck endgames",
       "file": "data/geradeweg-stuck.csv",
       "count": 30,
-      "v": "29886d6685",
+      "v": "af1ad80518",
       "tiers": {
         "Expert": 30
       },
@@ -3792,7 +3792,7 @@
       "label": "🔍 Stuck endgames",
       "file": "data/shingoki-stuck.csv",
       "count": 29,
-      "v": "f76d5da1dc",
+      "v": "24401b629c",
       "tiers": {
         "Expert": 29
       },
@@ -3806,7 +3806,7 @@
       "label": "🔍 Stuck endgames",
       "file": "data/balance-stuck.csv",
       "count": 36,
-      "v": "ad6a3ca42d",
+      "v": "f6e265794d",
       "tiers": {
         "Expert": 36
       },
