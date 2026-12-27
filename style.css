@@ -280,9 +280,11 @@ button.ghost { background: transparent; }
 #board .seg { stroke: var(--loop); stroke-linecap: round; fill: none; pointer-events: none; }
 #board .seg.bad { stroke: var(--color-error); }
 #board .seg-given { stroke: var(--clue-ink); stroke-linecap: round; fill: none; pointer-events: none; }
-#board .seg-given-halo { stroke-linecap: round; fill: none; opacity: 0.36; pointer-events: none; }
+#board .seg-given-halo-group { opacity: 0.36; pointer-events: none; }
+#board .seg-given-halo { stroke-linecap: round; fill: none; pointer-events: none; }
 #board .seg-given.bad { stroke: var(--color-error); }
-#board .seg-bad-halo { stroke: var(--color-error); stroke-linecap: round; fill: none; opacity: 0.36; pointer-events: none; }
+#board .seg-bad-halo-group { opacity: 0.36; pointer-events: none; }
+#board .seg-bad-halo { stroke: var(--color-error); stroke-linecap: round; fill: none; pointer-events: none; }
 #board .seg-bad-stripe { stroke: var(--cell-bg); stroke-linecap: round; stroke-dasharray: 4 5; fill: none; opacity: 0.92; pointer-events: none; }
 #board .solve-wave {
   fill: none; stroke: var(--color-solved); stroke-linecap: round; stroke-linejoin: round;
@@ -645,7 +647,8 @@ svg [hidden] { display: none; }
 #board .ghost-gray-black { fill: #111; stroke: var(--hint-ink); stroke-width: 2.2; stroke-dasharray: 4 2.5; pointer-events: none; }
 #board .ghost-shingoki-white { fill: #ffffff; stroke: var(--hint-ink); stroke-width: 2; stroke-linejoin: round; pointer-events: none; }
 #board .ghost-shingoki-black { fill: #180a24; stroke: var(--hint-ink); stroke-width: 2; stroke-linejoin: round; pointer-events: none; }
-#board .wrong-seg-halo { stroke: var(--color-error); stroke-linecap: round; fill: none; opacity: 0.36; pointer-events: none; }
+#board .wrong-seg-halo-group { opacity: 0.36; pointer-events: none; }
+#board .wrong-seg-halo { stroke: var(--color-error); stroke-linecap: round; fill: none; pointer-events: none; }
 #board .wrong-seg { stroke: var(--color-error); stroke-linecap: round; fill: none; opacity: 0.92; pointer-events: none; }
 #board .wrong-seg-stripe { stroke: var(--cell-bg); stroke-linecap: round; stroke-dasharray: 3.5 4.5; fill: none; opacity: 0.95; pointer-events: none; }
 #board .wrong-badge-halo { fill: var(--color-error); opacity: 0.24; pointer-events: none; }

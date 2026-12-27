@@ -388,11 +388,13 @@ export class Board {
     }
     const pc = this.opts.pathColors;
     const givenE = P.hasGivens ? P.givenE : null;
+    let badHaloHtml = '';
     for (let x = 0; x < P.numEdges; x++) {
       if (marks.edges[x] !== 1 || !show.has(`l${x}`)) continue;
       const [x1, y1, x2, y2] = segCoords(x);
-      segsHtml += `<line class="seg-bad-halo" stroke-width="${S * 0.34}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+      badHaloHtml += `<line class="seg-bad-halo" stroke-width="${S * 0.34}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
     }
+    if (badHaloHtml) segsHtml += `<g class="seg-bad-halo-group">${badHaloHtml}</g>`;
     let givenHaloHtml = '';
     let userSegsHtml = '';
     let givenSegsHtml = '';
@@ -419,7 +421,8 @@ export class Board {
         badStripeHtml += `<line class="seg-bad-stripe" stroke-width="${S * 0.065}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
       }
     }
-    segsHtml += givenHaloHtml + userSegsHtml + givenSegsHtml + badStripeHtml;
+    if (givenHaloHtml) segsHtml += `<g class="seg-given-halo-group">${givenHaloHtml}</g>`;
+    segsHtml += userSegsHtml + givenSegsHtml + badStripeHtml;
     if (hint) {
       const targets = hint.targets || {};
       const hypEdge = hint.hypEdge !== undefined ? hint.hypEdge : -1;
@@ -566,20 +569,24 @@ export class Board {
           marksTopHtml += `<circle class="ghost-gray-black" cx="${ix(i)}" cy="${iy(i)}" r="${S * 0.165}"/>`;
         }
       }
+      let wrongSegHaloHtml = '';
+      let wrongEdgesFgHtml = '';
       for (const x of hint.wrongEdges || []) {
         const [x1, y1, x2, y2] = segCoords(x);
         const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
         const r = S * 0.145, d = S * 0.068;
         if (marks.edges[x] === 1) {
-          marksTopHtml += `<line class="wrong-seg-halo" stroke-width="${S * 0.34}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
-          marksTopHtml += `<line class="wrong-seg" stroke-width="${S * 0.155}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
-          marksTopHtml += `<line class="wrong-seg-stripe" stroke-width="${S * 0.065}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+          wrongSegHaloHtml += `<line class="wrong-seg-halo" stroke-width="${S * 0.34}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+          wrongEdgesFgHtml += `<line class="wrong-seg" stroke-width="${S * 0.155}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+          wrongEdgesFgHtml += `<line class="wrong-seg-stripe" stroke-width="${S * 0.065}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
         } else {
-          marksTopHtml += `<circle class="wrong-badge-halo" cx="${mx}" cy="${my}" r="${S * 0.24}"/>`;
+          wrongEdgesFgHtml += `<circle class="wrong-badge-halo" cx="${mx}" cy="${my}" r="${S * 0.24}"/>`;
         }
-        marksTopHtml += `<circle class="wrong-badge" cx="${mx}" cy="${my}" r="${r}"/>`;
-        marksTopHtml += `<path class="wrong-badge-x" d="M${mx - d} ${my - d}L${mx + d} ${my + d}M${mx - d} ${my + d}L${mx + d} ${my - d}"/>`;
+        wrongEdgesFgHtml += `<circle class="wrong-badge" cx="${mx}" cy="${my}" r="${r}"/>`;
+        wrongEdgesFgHtml += `<path class="wrong-badge-x" d="M${mx - d} ${my - d}L${mx + d} ${my + d}M${mx - d} ${my + d}L${mx + d} ${my - d}"/>`;
       }
+      if (wrongSegHaloHtml) marksTopHtml += `<g class="wrong-seg-halo-group">${wrongSegHaloHtml}</g>`;
+      marksTopHtml += wrongEdgesFgHtml;
       for (const i of hint.wrongClues || []) {
         marksTopHtml += `<circle class="wrong-clue" cx="${ix(i)}" cy="${iy(i)}" r="${S * 0.30}"/>`;
       }

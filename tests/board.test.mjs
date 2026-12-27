@@ -1190,4 +1190,34 @@ test('Corral badges stay visually distinct from plain Slitherlink numbers in lig
   // Light-mode Outside InOut badge and Castle white tile must also keep visible borders
   const lightInoutOut = /:is\(#board,\s*\.help-fig\)\s*\.inout-badge-O\s*\{([^}]*)\}/.exec(css);
   assert.ok(lightInoutOut && !/stroke\s*:\s*none/i.test(lightInoutOut[1]), 'light-mode .inout-badge-O must have a visible stroke');
+
+  // Pre-drawn line halos (and error halos) must composite opacity on a wrapper <g>, never per-<line>,
+  // so overlapping round caps at intersections do not double-darken into bumpy dots.
+  for (const cls of ['seg-given-halo', 'seg-bad-halo', 'wrong-seg-halo']) {
+    const lineRule = new RegExp(`#board \\.${cls} \\{([^}]*)\\}`).exec(css);
+    const grpRule = new RegExp(`#board \\.${cls}-group \\{([^}]*)\\}`).exec(css);
+    assert.ok(lineRule && grpRule, `expected #board .${cls} and .${cls}-group in style.css`);
+    assert.doesNotMatch(lineRule[1], /\bopacity\s*:/, `.${cls} must not set per-line opacity`);
+    assert.match(grpRule[1], /\bopacity\s*:\s*0\.\d+/, `.${cls}-group must set group opacity`);
+  }
+  const pg = compile({
+    name: 'given_halo_group',
+    rows: 4,
+    cols: 4,
+    clues: [],
+    givens: [{ r: 0, c: 0, dir: 'H', v: 1 }, { r: 0, c: 1, dir: 'H', v: 1 }],
+  });
+  const fakeGivenEl = { innerHTML: '', addEventListener() {} };
+  const brdG = new Board(fakeGivenEl, {});
+  brdG.setOptions({ colorLines: true, pathColors: ['#1976d2', '#d32f2f'] });
+  brdG.setPuzzle(pg);
+  const gEdges = new Uint8Array(pg.numEdges);
+  gEdges[pg.ed[0 * 4 + 1]] = 1;
+  gEdges[pg.ed[1 * 4 + 1]] = 1;
+  brdG.render({ edges: gEdges, faces: new Uint8Array(9) }, { clueState: [] });
+  assert.match(
+    fakeGivenEl.innerHTML,
+    /<g class="seg-given-halo-group">(?:<line class="seg-given-halo"[^>]*\/>){2}<\/g>/,
+    'adjacent pre-drawn halos must share one <g class="seg-given-halo-group">',
+  );
 });

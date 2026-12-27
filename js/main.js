@@ -501,13 +501,8 @@ function applyHintResult(h) {
   }
 
   if (h.kind === 'stuck') {
-    board.render(state.marks, analyse(), { undecided: h.undecided });
-    showHint(
-      'Solver stuck',
-      'None of the hint rules can find a next step here (tinted cells still have undecided edges).',
-      null,
-      [],
-    );
+    board.render(state.marks, analyse());
+    showHint('Solver stuck', 'None of the hint rules can find a next step here.', null, []);
     return;
   }
 
