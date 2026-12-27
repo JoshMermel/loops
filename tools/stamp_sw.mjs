@@ -58,8 +58,13 @@ export function computeShellVersion(root = ROOT, swSrc = null) {
   return h.digest('hex').slice(0, 10);
 }
 
-/** Compute rounded offline download (gzip) and stored (raw) MB sizes across app shell, doc images, and books. */
-export function computeOfflineSizeLabel(root = ROOT, swSrc = null) {
+const fmtMb = (bytes) => {
+  const mb = bytes / 1_000_000;
+  return mb < 10 ? (Math.round(mb * 2) / 2).toString() : String(Math.round(mb));
+};
+
+/** Compute offline download (gzip) and stored (raw) byte totals and formatted label. */
+export function computeOfflineSizes(root = ROOT, swSrc = null) {
   const src = swSrc ?? fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const files = new Set(parseAppShell(src).filter((p) => p !== './'));
   const docPath = path.join(root, 'docs/how_to_solve.html');
@@ -85,11 +90,27 @@ export function computeOfflineSizeLabel(root = ROOT, swSrc = null) {
     rawBytes += buf.length;
     gzBytes += zlib.gzipSync(buf, { level: 6 }).length;
   }
-  const fmtMb = (bytes) => {
-    const mb = bytes / 1_000_000;
-    return mb < 10 ? (Math.round(mb * 2) / 2).toString() : String(Math.round(mb));
-  };
-  return `~${fmtMb(gzBytes)} MB download, ~${fmtMb(rawBytes)} MB stored`;
+  return { rawBytes, gzBytes, label: `~${fmtMb(gzBytes)} MB download, ~${fmtMb(rawBytes)} MB stored` };
+}
+
+/** Compute rounded offline download (gzip) and stored (raw) MB sizes across app shell, doc images, and books. */
+export function computeOfflineSizeLabel(root = ROOT, swSrc = null) {
+  return computeOfflineSizes(root, swSrc).label;
+}
+
+/**
+ * True if `label` has the exact deterministic raw stored MB and a gzip download MB within ±5% of
+ * `gzBytes` (accommodating minor ~1-2% compression-ratio variance across zlib/Node versions on
+ * rounding boundaries, while still catching genuinely stale size labels).
+ */
+export function isOfflineSizeLabelAcceptable(label, { rawBytes, gzBytes }) {
+  const m = /^~(\d+(?:\.5)?) MB download, ~(\d+(?:\.5)?) MB stored$/.exec(label || '');
+  if (!m) return false;
+  if (m[2] !== fmtMb(rawBytes)) return false;
+  const dl = Number(m[1]);
+  const lo = Number(fmtMb(gzBytes * 0.95));
+  const hi = Number(fmtMb(gzBytes * 1.05));
+  return dl >= lo && dl <= hi;
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
@@ -100,7 +121,8 @@ if (isMain) {
   const swSrc = fs.readFileSync(swPath, 'utf8');
 
   // 1. Keep offline size estimates in js/offline_ui.js and index.html in sync with actual corpus/shell sizes.
-  const expectedSizeLabel = computeOfflineSizeLabel(ROOT, swSrc);
+  const sizes = computeOfflineSizes(ROOT, swSrc);
+  const expectedSizeLabel = sizes.label;
   const sizeTargets = [
     {
       rel: 'js/offline_ui.js',
@@ -117,6 +139,7 @@ if (isMain) {
     },
   ];
   const staleSizes = [];
+  const seenLabels = new Set();
   for (const t of sizeTargets) {
     const full = path.join(ROOT, t.rel);
     const cur = fs.readFileSync(full, 'utf8');
@@ -125,14 +148,18 @@ if (isMain) {
       console.error(`Missing offline size label in ${t.rel}`);
       process.exit(1);
     }
-    if (m[1] !== expectedSizeLabel) {
-      if (checkOnly) {
+    seenLabels.add(m[1]);
+    if (checkOnly) {
+      if (!isOfflineSizeLabelAcceptable(m[1], sizes)) {
         staleSizes.push(`${t.rel}: got "${m[1]}", expected "${expectedSizeLabel}"`);
-      } else {
-        writeFileAtomic(full, t.replace(cur));
-        console.log(`Updated ${t.rel} offline size label: ${m[1]} -> ${expectedSizeLabel}`);
       }
+    } else if (m[1] !== expectedSizeLabel) {
+      writeFileAtomic(full, t.replace(cur));
+      console.log(`Updated ${t.rel} offline size label: ${m[1]} -> ${expectedSizeLabel}`);
     }
+  }
+  if (checkOnly && seenLabels.size > 1) {
+    staleSizes.push(`mismatched offline size labels across files: ${[...seenLabels].join(' vs ')}`);
   }
   if (staleSizes.length) {
     console.error(`Offline size label is stale (${staleSizes.join('; ')}). Run: node tools/stamp_sw.mjs`);

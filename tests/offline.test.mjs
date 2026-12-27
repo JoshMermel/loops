@@ -8,7 +8,7 @@ import {
   CACHE_PREFIX, BOOK_CACHE, isOfflineSupported, bookUrlsOf,
   getOfflineStatus, cacheBooks, enableOffline, disableOffline, syncMissingBooks,
 } from '../js/offline.js';
-import { computeShellVersion } from '../tools/stamp_sw.mjs';
+import { computeShellVersion, isOfflineSizeLabelAcceptable } from '../tools/stamp_sw.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SW_SRC = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
@@ -211,6 +211,13 @@ test('sw.js APP_SHELL covers all browser modules and static assets', () => {
     `sw.js SHELL_VERSION is stale (got ${env.exports.SHELL_VERSION}, expected ${expectedShellVer}); run: node tools/stamp_sw.mjs`,
   );
   assert.equal(env.exports.APP_CACHE, `loops-app-${expectedShellVer}`);
+
+  // Offline size label checker tolerates minor cross-platform zlib variance (±5% on gzip download)
+  // while keeping exact raw stored MB strict and catching stale labels.
+  assert.equal(isOfflineSizeLabelAcceptable('~12 MB download, ~48 MB stored', { rawBytes: 47_764_220, gzBytes: 11_420_000 }), true);
+  assert.equal(isOfflineSizeLabelAcceptable('~11 MB download, ~48 MB stored', { rawBytes: 47_764_220, gzBytes: 11_657_767 }), true);
+  assert.equal(isOfflineSizeLabelAcceptable('~10 MB download, ~48 MB stored', { rawBytes: 47_764_220, gzBytes: 11_657_767 }), false);
+  assert.equal(isOfflineSizeLabelAcceptable('~12 MB download, ~47 MB stored', { rawBytes: 47_764_220, gzBytes: 11_657_767 }), false);
 
   // Required core assets (including solving guide)
   for (const req of ['./', 'index.html', 'style.css', 'favicon.svg', 'apple-touch-icon.png', 'manifest.webmanifest', 'data/manifest.json', 'docs/how_to_solve.html']) {
