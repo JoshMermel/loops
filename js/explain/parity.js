@@ -22,15 +22,30 @@ export function explainParityStep(P, { rule, info, targets, roles, nudgeRoles, a
         const hid = P.hasVoids && P.faceHoleId ? P.faceHoleId[f] : -1;
         return hid >= 0 ? [...P.holeList[hid]] : [f];
       };
+      // When the Outside side collapsed into EXT, check whether the raw geometric square across
+      // `info.edge` is a visible exterior-shaded square (e.g. next to a Dotchi black circle or
+      // Castle Wall tile) rather than the literal outer rim of the grid or a missing cutout.
+      let rawExtOut = -1;
+      if (outF === info.EXT && P.faceExtShade) {
+        const fc = P.cols - 1, fr = P.rows - 1;
+        const cell = info.edge >> 1;
+        const r = (cell / P.cols) | 0, c = cell % P.cols;
+        const rawA = (info.edge & 1) === 0
+          ? (r > 0 && c < fc ? (r - 1) * fc + c : -1)
+          : (r < fr && c > 0 ? r * fc + (c - 1) : -1);
+        const rawB = (r < fr && c < fc) ? r * fc + c : -1;
+        const cand = info.cA === FACE_OUT ? rawA : rawB;
+        if (cand >= 0 && P.faceExtShade[cand]) rawExtOut = cand;
+      }
       faces = {
         in: expandHole(inF),
-        out: expandHole(outF),
+        out: rawExtOut >= 0 ? [rawExtOut] : expandHole(outF),
         clue: [],
         focus: [],
         anchored: true,
       };
       const en = edgeName(P, info.edge);
-      if (outF === info.EXT) {
+      if (outF === info.EXT && rawExtOut < 0) {
         nudge = 'Look at the highlighted border edge next to the Inside square.';
         text = `The Inside square borders the outside of the grid, so draw ${en}.`;
       } else {

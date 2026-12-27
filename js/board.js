@@ -300,7 +300,7 @@ export class Board {
         const emitHintFaces = (list, cls) => {
           const seenH = faceHoleId ? new Set() : null;
           for (const f of list || []) {
-            if (faceExt && faceExt[f]) continue;
+            if (faceExt && faceExt[f] && !(faceExtShade && faceExtShade[f])) continue;
             const hid = faceHoleId ? faceHoleId[f] : -1;
             if (hid >= 0) {
               if (seenH.has(hid)) continue;

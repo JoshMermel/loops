@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   compile, solve, isSolved, parseCsv, toCsv, symmetryKey, puzzleHash,
-  initialState, E_ON, E_OFF, E_UNKNOWN,
+  initialState, E_ON, E_OFF, E_UNKNOWN, FACE_IN, FACE_OUT,
 } from '../js/logic.js';
-import { rate, nextStep } from '../js/rating.js';
+import { rate, nextStep, RULES } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
 import { dotchiStates } from '../js/variants/dotchi.js';
 import {
@@ -14,7 +14,8 @@ import {
 } from '../js/variants/dotchi_rules.js';
 import { canonicalizeRegions } from '../js/variants/_regions.js';
 import { buildHelpModel } from '../js/helptext.js';
-import { autoXForced } from '../js/marks.js';
+import { FACE_BLANK, autoXForced, reconcileAutoShade, applyAutoShade, facesFromSolvedLoop } from '../js/marks.js';
+import { Board } from '../js/board.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
 import { boardSvg } from '../js/print.js';
 import { generatePuzzle, makeRng } from '../js/generator.js';
@@ -331,4 +332,85 @@ test('generatePuzzle dotchi produces unique, rated puzzles with both straight & 
   assert.ok(pM, 'expected 8x8 Medium Dotchi-Loop puzzle');
   assert.equal(pM.tier, 'Medium');
   assert.equal(solve(pM, { limit: 2 }).count, 1);
+});
+
+test('Dotchi-Loop exterior black circles auto-shade Outside and faceBorder explains interior exterior-leaking edges clearly', () => {
+  // 6x6 Dotchi board modeled on DOTCHI-INTRO-02: black circles at C1(0,2), A2(1,0), E2(1,4), F2(1,5)
+  // cause top-row faces and D2-E3 (1,3), E2-F3 (1,4) to collapse into faceExterior.
+  const regions = canonicalizeRegions([
+    0, 0, 0, 1, 1, 1,
+    0, 0, 0, 2, 1, 1,
+    3, 3, 0, 2, 2, 1,
+    3, 3, 4, 2, 2, 1,
+    3, 4, 4, 2, 2, 1,
+    3, 3, 4, 4, 4, 4,
+  ]);
+  const dotchi = [
+    { r: 0, c: 2, t: 'B' },
+    { r: 1, c: 0, t: 'B' },
+    { r: 1, c: 4, t: 'B' },
+    { r: 1, c: 5, t: 'B' },
+    { r: 1, c: 1, t: 'W' },
+    { r: 2, c: 2, t: 'W' },
+  ];
+  const P = compile({ name: 'dl_ext_shade', rows: 6, cols: 6, clues: [], regions, dotchi });
+  const fc = P.cols - 1;
+  const f = (r, c) => r * fc + c;
+
+  // All exterior faces around black circles have no plain voids -> faceExtShade must mark them
+  assert.ok(P.faceExtShade, 'expected faceExtShade to be populated for Dotchi-Loop black circles');
+  assert.equal(P.faceExtShade[f(1, 3)], 1, 'D2-E3 must be marked faceExtShade');
+  assert.equal(P.faceExtShade[f(1, 4)], 1, 'E2-F3 must be marked faceExtShade');
+  assert.equal(P.faceExtShade[f(0, 3)], 1, 'D1-E2 must be marked faceExtShade');
+  assert.equal(P.faceExtShade[f(1, 2)], 0, 'interior face C2-D3 must not be faceExtShade');
+
+  // Auto-Shade paints faceExtShade squares Outside and clears them when toggled off
+  const m = {
+    edges: new Uint8Array(P.numEdges),
+    autoE: new Uint8Array(P.numEdges),
+    faces: new Uint8Array(25),
+    autoF: new Uint8Array(25),
+  };
+  reconcileAutoShade(P, m, true);
+  assert.equal(m.faces[f(1, 3)], FACE_OUT, 'D2-E3 must auto-shade Outside');
+  assert.equal(m.autoF[f(1, 3)], 1);
+  assert.equal(m.faces[f(1, 2)], FACE_BLANK, 'C2-D3 remains blank before loop edges are drawn');
+  const solvedFaces = facesFromSolvedLoop(P, new Uint8Array(P.numEdges));
+  assert.equal(solvedFaces[f(1, 3)], FACE_OUT);
+
+  applyAutoShade(P, m, false);
+  assert.equal(m.faces[f(1, 3)], FACE_BLANK);
+
+  // faceBorder on D2-D3 (separating Inside C2-D3 from exterior-shaded D2-E3):
+  // must highlight D2-E3 as Outside and NOT claim it "borders the outside of the grid"
+  const st = initialState(P);
+  st.face = new Uint8Array(25);
+  st.face[f(1, 2)] = FACE_IN; // C2-D3 shaded Inside
+  st.face[f(2, 0)] = FACE_IN; // A3-B4 shaded Inside (borders literal left rim A3-A4)
+  const fbRule = RULES.find((r) => r.id === 'faceBorder');
+  const hits = fbRule.find(P, st);
+  const eD2D3 = 2 * (1 * P.cols + 3) + 1;
+  const hitInterior = hits.find((h) => h.info.edge === eD2D3);
+  assert.ok(hitInterior, 'expected faceBorder to fire on D2-D3');
+  const expInterior = explainStep(P, { rule: 'faceBorder', sets: hitInterior.sets, info: hitInterior.info }, st);
+  assert.deepEqual(expInterior.faces.in, [f(1, 2)]);
+  assert.deepEqual(expInterior.faces.out, [f(1, 3)], 'faceBorder must highlight exterior-shaded D2-E3 in faces.out');
+  assert.ok(!expInterior.text.includes('outside of the grid'), `unexpected border wording: ${expInterior.text}`);
+  assert.ok(expInterior.text.includes('Inside and Outside squares'), `expected Inside/Outside wording, got: ${expInterior.text}`);
+
+  // Board.render must render the hint-face-out overlay for the faceExtShade square D2-E3
+  const el = { innerHTML: '', addEventListener() {} };
+  const b = new Board(el, {});
+  b.setPuzzle(P);
+  reconcileAutoShade(P, m, true);
+  b.render(m, { clueState: [], slitherState: [], midloopState: [], castleState: [], dotchiState: [] }, expInterior);
+  assert.ok(el.innerHTML.includes('class="hint-face-out"'), 'Board.render must draw hint-face-out on faceExtShade squares');
+
+  // Literal grid-rim edge A3-A4 next to Inside A3-B4 still uses outer-grid border wording
+  const eA3A4 = 2 * (2 * P.cols + 0) + 1;
+  const hitRim = hits.find((h) => h.info.edge === eA3A4);
+  assert.ok(hitRim, 'expected faceBorder to fire on outer-rim edge A3-A4');
+  const expRim = explainStep(P, { rule: 'faceBorder', sets: hitRim.sets, info: hitRim.info }, st);
+  assert.deepEqual(expRim.faces.out, []);
+  assert.ok(expRim.text.includes('outside of the grid'), `expected outer-grid wording on rim edge, got: ${expRim.text}`);
 });

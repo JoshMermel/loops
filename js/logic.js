@@ -353,6 +353,21 @@ export function compile(p) {
   }
   compiled.plainVoidMask = plainVoidMask;
   compiled.hasPlainVoids = hasPlainVoids;
+  // Exterior-connected dual squares whose 4 corners are all drawn on-board cells (e.g. Castle Wall
+  // tiles or Dotchi-Loop black circles, with no plain cutout voids) stay visible and permanently Outside.
+  let faceExtShade = null;
+  if (hasVoids && faceExterior && rows > 1 && cols > 1) {
+    const fr = rows - 1, fc = cols - 1, F = fr * fc;
+    for (let f = 0; f < F; f++) {
+      if (!faceExterior[f]) continue;
+      const r = (f / fc) | 0, c = f % fc;
+      if (plainVoidMask[r * cols + c] || plainVoidMask[r * cols + c + 1]
+        || plainVoidMask[(r + 1) * cols + c] || plainVoidMask[(r + 1) * cols + c + 1]) continue;
+      if (!faceExtShade) faceExtShade = new Uint8Array(F);
+      faceExtShade[f] = 1;
+    }
+  }
+  compiled.faceExtShade = faceExtShade;
   if (compiled.hasMyopia) {
     let e1 = null;
     for (let k = 0; k < compiled.myopia.length; k++) {
