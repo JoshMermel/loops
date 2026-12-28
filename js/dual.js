@@ -34,6 +34,7 @@ export function getDualEdges(P) {
   const ex = new Int32Array(count);
   const fa = new Int32Array(count);
   const fb = new Int32Array(count);
+  const edgeToIdx = new Int32Array(numEdges).fill(-1);
   let p = 0;
   for (let x = 0; x < numEdges; x++) {
     if (edgeA[x] < 0) continue;
@@ -50,9 +51,10 @@ export function getDualEdges(P) {
     ex[p] = x;
     fa[p] = canon(a);
     fb[p] = canon(b);
+    edgeToIdx[x] = p;
     p++;
   }
-  const tables = { ex, fa, fb, n: count, F, EXT };
+  const tables = { ex, fa, fb, edgeToIdx, n: count, F, EXT };
   P._dualEdges = tables;
   return tables;
 }
@@ -527,58 +529,57 @@ function checkRawFaceSplit(P, e, col, tempEdges = null) {
   const EXT = F;
   const V = F + 1;
   const dual = getDualEdges(P);
-  const head = new Int32Array(V).fill(-1);
-  const to = new Int32Array(dual.n * 2);
-  const next = new Int32Array(dual.n * 2);
+  ensureFsScratch(V, dual.n * 2);
+
+  let inN = 0, outN = 0;
+  for (let f = 0; f < F; f++) {
+    if (col[f] === FACE_IN) fsIn[inN++] = f;
+    else if (col[f] === FACE_OUT) fsOut[outN++] = f;
+  }
+  if (inN < 2 && outN < 1) return null;
+
+  fsHead.fill(-1, 0, V);
   let ptr = 0;
   for (let i = 0; i < dual.n; i++) {
     const x = dual.ex[i];
     const ev = tempEdges && tempEdges.has(x) ? tempEdges.get(x) : e[x];
     if (ev === E_ON) continue;
     const u = dual.fa[i], v = dual.fb[i];
-    to[ptr] = v; next[ptr] = head[u]; head[u] = ptr++;
-    to[ptr] = u; next[ptr] = head[v]; head[v] = ptr++;
+    fsTo[ptr] = v; fsNext[ptr] = fsHead[u]; fsHead[u] = ptr++;
+    fsTo[ptr] = u; fsNext[ptr] = fsHead[v]; fsHead[v] = ptr++;
   }
-  const inNodes = [];
-  const outNodes = [];
-  for (let f = 0; f < F; f++) {
-    if (col[f] === FACE_IN) inNodes.push(f);
-    else if (col[f] === FACE_OUT) outNodes.push(f);
-  }
-  const vis = new Uint8Array(V);
-  const q = new Int32Array(V);
   const bfs = (start, forbid) => {
-    vis.fill(0);
+    fsVis.fill(0, 0, V);
     let qh = 0, qt = 0;
-    vis[start] = 1;
-    q[qt++] = start;
+    fsVis[start] = 1;
+    fsQ[qt++] = start;
     while (qh < qt) {
-      const u = q[qh++];
-      for (let he = head[u]; he !== -1; he = next[he]) {
-        const w = to[he];
-        if (!vis[w] && col[w] !== forbid && col[w] !== -1) {
-          vis[w] = 1;
-          q[qt++] = w;
+      const u = fsQ[qh++];
+      for (let he = fsHead[u]; he !== -1; he = fsNext[he]) {
+        const w = fsTo[he];
+        if (!fsVis[w] && col[w] !== forbid && col[w] !== -1) {
+          fsVis[w] = 1;
+          fsQ[qt++] = w;
         }
       }
     }
   };
-  if (inNodes.length >= 2) {
-    bfs(inNodes[0], FACE_OUT);
+  if (inN >= 2) {
+    bfs(fsIn[0], FACE_OUT);
     const compA = [];
     const compB = [];
-    for (let i = 0; i < inNodes.length; i++) {
-      const u = inNodes[i];
-      (vis[u] ? compA : compB).push(u);
+    for (let i = 0; i < inN; i++) {
+      const u = fsIn[i];
+      (fsVis[u] ? compA : compB).push(u);
     }
     if (compB.length) return { reason: 'splitIn', compA, compB };
   }
-  if (outNodes.length >= 1) {
+  if (outN >= 1) {
     bfs(EXT, FACE_IN);
     const trapped = [];
-    for (let i = 0; i < outNodes.length; i++) {
-      const u = outNodes[i];
-      if (!vis[u]) trapped.push(u);
+    for (let i = 0; i < outN; i++) {
+      const u = fsOut[i];
+      if (!fsVis[u]) trapped.push(u);
     }
     if (trapped.length) return { reason: 'trapOut', trapped };
   }
@@ -687,14 +688,16 @@ export function checkFaceSplit(P, st, { tempEdges = null, tempFaces = null, floo
 
   const dual = getDualEdges(P);
   if (flood === 'oneHop' && tempEdges && tempEdges.size) {
-    for (let i = 0; i < dual.n; i++) {
-      const x = dual.ex[i];
-      if (!tempEdges.has(x)) continue;
-      const ev = tempEdges.get(x);
+    // Strictly 1-hop, order-independent: read colors from pre-loop snapshot (base.col + tempFaces only)
+    const seedCol = tempFaces && tempFaces.size ? col.slice() : base.col;
+    const edgeToIdx = dual.edgeToIdx;
+    for (const [x, ev] of tempEdges) {
       if (ev !== E_ON && ev !== E_OFF) continue;
+      const i = edgeToIdx[x];
+      if (i < 0) continue;
       const u = dual.fa[i], v = dual.fb[i];
-      const cu = base.col[u] || col[u];
-      const cv = base.col[v] || col[v];
+      const cu = seedCol[u];
+      const cv = seedCol[v];
       if (cu > 0 && cv === 0) {
         const want = ev === E_ON ? (cu === FACE_IN ? FACE_OUT : FACE_IN) : cu;
         if (!setCol(v, want)) return null;
@@ -747,6 +750,8 @@ let fsIn = new Int32Array(0);
 let fsOut = new Int32Array(0);
 let fsTo = new Int32Array(0);
 let fsNext = new Int32Array(0);
+const fsState = { conflict: false, F: 0, EXT: 0, V: 0, inN: 0, outN: 0, dual: null };
+const fsConflict = Object.freeze({ conflict: true });
 
 function ensureFsScratch(V, E2) {
   if (V > fsCapV) {
@@ -782,34 +787,34 @@ function populateFsState(P, st, faceArr) {
       const cw = P.castle[k];
       if (cw.wall === 'G') continue;
       if (cw.isExterior || cw.face < 0) {
-        if (cw.wall === 'W') return { conflict: true };
+        if (cw.wall === 'W') return fsConflict;
         continue;
       }
-      if (!splitDsu.link(EXT, canonFaceOf(P, cw.face), cw.wall === 'W' ? 1 : 0)) return { conflict: true };
+      if (!splitDsu.link(EXT, canonFaceOf(P, cw.face), cw.wall === 'W' ? 1 : 0)) return fsConflict;
     }
   }
   if (P.hasCorral) {
     for (let k = 0; k < P.corral.length; k++) {
       const kr = P.corral[k];
       if (kr.side === 'G') continue;
-      if (!splitDsu.link(EXT, canonFaceOf(P, kr.f), kr.side === 'O' ? 0 : 1)) return { conflict: true };
+      if (!splitDsu.link(EXT, canonFaceOf(P, kr.f), kr.side === 'O' ? 0 : 1)) return fsConflict;
     }
   }
   if (P.hasInout) {
     for (let k = 0; k < P.inout.length; k++) {
       const io = P.inout[k];
-      if (!splitDsu.link(EXT, canonFaceOf(P, io.f), io.side === 'I' ? 1 : 0)) return { conflict: true };
+      if (!splitDsu.link(EXT, canonFaceOf(P, io.f), io.side === 'I' ? 1 : 0)) return fsConflict;
     }
   }
   if (faceArr) {
     for (let f = 0; f < F; f++) {
       const v = faceArr[f];
       if (v === FACE_IN || v === FACE_OUT) {
-        if (!splitDsu.link(EXT, canonFaceOf(P, f), v === FACE_IN ? 1 : 0)) return { conflict: true };
+        if (!splitDsu.link(EXT, canonFaceOf(P, f), v === FACE_IN ? 1 : 0)) return fsConflict;
       }
     }
   }
-  if (linkKnownDualEdges(P, st.e, splitDsu, null) < 0) return { conflict: true };
+  if (linkKnownDualEdges(P, st.e, splitDsu, null) < 0) return fsConflict;
 
   const dual = getDualEdges(P);
   ensureFsScratch(V, dual.n * 2);
@@ -832,7 +837,14 @@ function populateFsState(P, st, faceArr) {
       fsCol[f] = 0;
     }
   }
-  return { conflict: false, F, EXT, V, inN, outN, dual };
+  fsState.conflict = false;
+  fsState.F = F;
+  fsState.EXT = EXT;
+  fsState.V = V;
+  fsState.inN = inN;
+  fsState.outN = outN;
+  fsState.dual = dual;
+  return fsState;
 }
 
 function buildFsAdj(e, V, dual) {

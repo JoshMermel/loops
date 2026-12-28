@@ -1,20 +1,166 @@
 // Worker-only human rules, explainers, and lookahead helpers for Water Walk.
-import { OFF, E_UNKNOWN, E_ON, E_OFF } from '../constants.js';
+import { LOOP, OFF, E_UNKNOWN, E_ON, E_OFF } from '../constants.js';
+
+// Reusable zero-GC scratch buffers for worker-only Water Walk analysis & contradiction checks
+let wwrCap = 0;
+let wwrVisStamp = new Int32Array(0);
+let wwrCurStamp = 0;
+let wwrReachStamp = new Int32Array(0);
+let wwrReachCur = 0;
+let wwrReachQ = new Int16Array(0);
+let wwrScratchChainOf = new Int16Array(0);
+
+function ensureWwrScratch(N) {
+  if (wwrCap < N) {
+    wwrCap = Math.max(N, wwrCap * 2, 64);
+    wwrVisStamp = new Int32Array(wwrCap);
+    wwrCurStamp = 0;
+    wwrReachStamp = new Int32Array(wwrCap);
+    wwrReachCur = 0;
+    wwrReachQ = new Int16Array(wwrCap);
+    wwrScratchChainOf = new Int16Array(wwrCap);
+  }
+}
+
+function nextVisStamp() {
+  if (wwrCurStamp >= 0x7ffffff0) { wwrVisStamp.fill(0); wwrCurStamp = 0; }
+  return ++wwrCurStamp;
+}
+
+function nextReachStamp() {
+  if (wwrReachCur >= 0x7ffffff0) { wwrReachStamp.fill(0); wwrReachCur = 0; }
+  return ++wwrReachCur;
+}
+
+/** True when edge `x` is incident to a Water tile or numbered Water Walk land clue (frontier hint for `imagine.js`). */
+export function isWaterwalkEdge(P, x) {
+  if (!P.hasWaterwalk) return false;
+  const a = P.edgeA[x];
+  if (a < 0) return false;
+  const b = P.edgeB[x];
+  return P.wwIsWater[a] === 1 || P.wwIsWater[b] === 1 || P.wwNum[a] > 0 || P.wwNum[b] > 0;
+}
+
+/**
+ * Lightweight contradiction detector for `imagineTrace` / `imagineChain`.
+ * Returns a structured contradiction descriptor or null.
+ */
+export function waterwalkContradiction(P, st) {
+  if (!P.hasWaterwalk) return null;
+  if (P.wwImpossible) return { kind: 'waterwalk', mode: 'impossible', cell: P.waterwalk[0]?.cell ?? 0 };
+  const { N, ed, nb, wwIsWater, wwNum, wwWaters, wwLandCells } = P;
+  const { e, cell } = st;
+
+  // 1. Water >= 3 consecutive ON (or visited water tile with 0 open land exits -> forced 2 water edges = 3 consecutive water)
+  for (let wi = 0; wi < wwWaters.length; wi++) {
+    const u = wwWaters[wi].cell;
+    const u4 = u * 4;
+    let wwOn = 0, landOpen = 0;
+    for (let d = 0; d < 4; d++) {
+      const x = ed[u4 + d];
+      if (x < 0 || e[x] === E_OFF) continue;
+      if (wwIsWater[nb[u4 + d]]) {
+        if (e[x] === E_ON) wwOn++;
+      } else {
+        landOpen++;
+      }
+    }
+    if (wwOn >= 2 || (landOpen === 0 && (cell[u] === LOOP || wwOn >= 1))) {
+      return { kind: 'waterwalk', mode: 'water3', cell: u };
+    }
+  }
+
+  // 2. Land chain violations
+  ensureWwrScratch(N);
+  const stamp = nextVisStamp();
+  for (let li = 0; li < wwLandCells.length; li++) {
+    const i = wwLandCells[li];
+    if (wwrVisStamp[i] === stamp || cell[i] === OFF) continue;
+    const i4 = i * 4;
+    let landOn = 0, waterOn = 0;
+    for (let d = 0; d < 4; d++) {
+      const x = ed[i4 + d];
+      if (x >= 0 && e[x] === E_ON) {
+        if (wwIsWater[nb[i4 + d]]) waterOn++;
+        else landOn++;
+      }
+    }
+    if (landOn > 1 || (landOn === 0 && waterOn === 0 && wwNum[i] === 0)) continue;
+    let cur = i, prev = -1, len = 0, target = 0, clueCell = -1, capA = 0, capB = 0;
+    const endA = i;
+    let endB = i;
+    while (cur >= 0) {
+      wwrVisStamp[cur] = stamp;
+      len++;
+      const n = wwNum[cur];
+      if (n > 0) {
+        if (target > 0 && target !== n) {
+          return { kind: 'waterwalk', mode: 'mismatch', cell: cur, cell2: clueCell, n, n2: target };
+        }
+        target = n;
+        if (clueCell < 0) clueCell = cur;
+      }
+      const c4 = cur * 4;
+      let nxt = -1, wOnHere = 0;
+      for (let d = 0; d < 4; d++) {
+        const x = ed[c4 + d];
+        if (x < 0 || e[x] !== E_ON) continue;
+        const v = nb[c4 + d];
+        if (wwIsWater[v]) wOnHere++;
+        else if (v !== prev) nxt = v;
+      }
+      if (len === 1) capA = wOnHere;
+      endB = cur;
+      if (nxt < 0) { if (len > 1) capB = wOnHere; break; }
+      prev = cur;
+      cur = nxt;
+    }
+    const caps = len === 1 ? capA : (capA + capB);
+    if (target > 0) {
+      if (len > target) return { kind: 'waterwalk', mode: 'over', cell: clueCell, n: target, got: len };
+      if (caps >= 2 && len < target) return { kind: 'waterwalk', mode: 'short', cell: clueCell, n: target, got: len };
+      if (len < target) {
+        const hasOpenLand = (u) => {
+          const u4 = u * 4;
+          for (let d = 0; d < 4; d++) {
+            const x = ed[u4 + d];
+            if (x >= 0 && e[x] === E_UNKNOWN && !wwIsWater[nb[u4 + d]]) return true;
+          }
+          return false;
+        };
+        const canA = (len === 1 ? capA < 2 : capA === 0) && hasOpenLand(endA);
+        const canB = len > 1 && capB === 0 && hasOpenLand(endB);
+        if (!canA && !canB) return { kind: 'waterwalk', mode: 'short', cell: clueCell, n: target, got: len };
+      }
+    }
+  }
+  return null;
+}
 
 /**
  * Decompose Land vertices into Land-only ON-edge chains (open paths + isolated numbered/water-touched dots).
+ * Cached on `opts.stepCache.wwChains` when `opts?.stepCache` is passed; uses zero-GC scratch buffers when `opts?.useScratchChainOf` is true.
  * Returns `{ chains, chainOf }` where each chain has:
  *   `{ id, cells, len, target, clueCell, endA, endB, capA, capB, caps }`
  */
-function analyzeLandChains(P, st) {
-  const { N, ed, nb, wwIsWater, wwNum, isVoid } = P;
+function analyzeLandChains(P, st, opts = null) {
+  const stepCache = opts && opts.stepCache ? opts.stepCache : null;
+  if (stepCache && stepCache.wwChains) return stepCache.wwChains;
+  const needChainOf = !(opts && opts.skipChainOf);
+  const { N, ed, nb, wwIsWater, wwNum, wwLandCells } = P;
   const { e, cell } = st;
-  const vis = new Uint8Array(N);
-  const chainOf = new Int16Array(N).fill(-1);
+  ensureWwrScratch(N);
+  const stamp = nextVisStamp();
+  let chainOf = null;
+  if (needChainOf) {
+    chainOf = opts && opts.useScratchChainOf ? wwrScratchChainOf : new Int16Array(N);
+    chainOf.fill(-1, 0, N);
+  }
   const chains = [];
 
-  for (let i = 0; i < N; i++) {
-    if (vis[i] || wwIsWater[i] || (isVoid && isVoid[i]) || cell[i] === OFF) continue;
+  for (let li = 0; li < wwLandCells.length; li++) {
+    const i = wwLandCells[li];
+    if (wwrVisStamp[i] === stamp || cell[i] === OFF) continue;
     const i4 = i * 4;
     let landOn = 0, waterOn = 0;
     for (let d = 0; d < 4; d++) {
@@ -33,8 +179,8 @@ function analyzeLandChains(P, st) {
     let capA = 0, capB = 0, endB = i;
 
     while (cur >= 0) {
-      vis[cur] = 1;
-      chainOf[cur] = id;
+      wwrVisStamp[cur] = stamp;
+      if (chainOf) chainOf[cur] = id;
       cells.push(cur);
       const n = wwNum[cur];
       if (n > 0) {
@@ -65,40 +211,45 @@ function analyzeLandChains(P, st) {
       endA: i, endB, capA, capB, caps,
     });
   }
-  return { chains, chainOf };
+  const res = { chains, chainOf };
+  if (stepCache) stepCache.wwChains = res;
+  return res;
 }
 
-/** Count land vertices reachable from `seeds` without crossing Water, OFF, `banEdge`, or incompatible clues. */
+/** Count land vertices reachable from `seeds` without crossing Water, OFF, `banEdge`, or incompatible clues (capped at `chain.target`). */
 function countReachableLand(P, st, chain, seeds, banEdge = -1) {
   const { N, ed, nb, wwIsWater, wwNum } = P;
   const { e, cell } = st;
-  const vis = new Uint8Array(N);
-  const q = new Int16Array(N);
-  for (let k = 0; k < chain.cells.length; k++) vis[chain.cells[k]] = 1;
+  ensureWwrScratch(N);
+  const stamp = nextReachStamp();
+  const q = wwrReachQ;
+  for (let k = 0; k < chain.cells.length; k++) wwrReachStamp[chain.cells[k]] = stamp;
   let qh = 0, qt = 0;
   for (let k = 0; k < seeds.length; k++) q[qt++] = seeds[k];
   let reach = chain.len;
   const target = chain.target;
 
-  while (qh < qt) {
+  while (qh < qt && reach < target) {
     const u = q[qh++];
     const u4 = u * 4;
     for (let d = 0; d < 4; d++) {
       const x = ed[u4 + d];
       if (x < 0 || x === banEdge || e[x] === E_OFF) continue;
       const v = nb[u4 + d];
-      if (vis[v] || wwIsWater[v] || cell[v] === OFF) continue;
+      if (wwrReachStamp[v] === stamp || wwIsWater[v] || cell[v] === OFF) continue;
       const vn = wwNum[v];
       if (vn > 0 && vn !== target) continue;
       // Don't enter a land vertex that already has 2 ON edges unless via one of its ON edges
-      const v4 = v * 4;
-      let vOn = 0;
-      for (let dd = 0; dd < 4; dd++) {
-        const vx = ed[v4 + dd];
-        if (vx >= 0 && e[vx] === E_ON) vOn++;
+      if (e[x] !== E_ON) {
+        const v4 = v * 4;
+        let vOn = 0;
+        for (let dd = 0; dd < 4; dd++) {
+          const vx = ed[v4 + dd];
+          if (vx >= 0 && e[vx] === E_ON) vOn++;
+        }
+        if (vOn >= 2) continue;
       }
-      if (vOn >= 2 && e[x] !== E_ON) continue;
-      vis[v] = 1;
+      wwrReachStamp[v] = stamp;
       reach++;
       q[qt++] = v;
     }
@@ -116,28 +267,29 @@ export function findWwWaterMax2(P, st) {
     const u = wwWaters[wi].cell;
     if (cell[u] === OFF) continue;
     const u4 = u * 4;
-    let wwOn = 0, wwOnNeighbor = -1, landOpen = 0;
-    const unkWaterEdges = [];
+    let wwOn = 0, wwOnNeighbor = -1, landOpen = 0, unkWaterCount = 0;
     for (let d = 0; d < 4; d++) {
       const x = ed[u4 + d];
       if (x < 0 || e[x] === E_OFF) continue;
       const v = nb[u4 + d];
       if (wwIsWater[v]) {
         if (e[x] === E_ON) { wwOn++; wwOnNeighbor = v; }
-        else unkWaterEdges.push(x);
+        else unkWaterCount++;
       } else {
         landOpen++;
       }
     }
-    if (wwOn === 1 && unkWaterEdges.length) {
+    if (unkWaterCount > 0 && (wwOn === 1 || (wwOn === 0 && landOpen === 0))) {
+      const sets = [];
+      for (let d = 0; d < 4; d++) {
+        const x = ed[u4 + d];
+        if (x >= 0 && e[x] === E_UNKNOWN && wwIsWater[nb[u4 + d]]) sets.push(['e', x, E_OFF]);
+      }
       out.push({
-        sets: unkWaterEdges.map((x) => ['e', x, E_OFF]),
-        info: { cell: u, otherWater: wwOnNeighbor, mode: 'pair' },
-      });
-    } else if (wwOn === 0 && landOpen === 0 && unkWaterEdges.length) {
-      out.push({
-        sets: unkWaterEdges.map((x) => ['e', x, E_OFF]),
-        info: { cell: u, mode: 'trapped' },
+        sets,
+        info: wwOn === 1
+          ? { cell: u, otherWater: wwOnNeighbor, mode: 'pair' }
+          : { cell: u, mode: 'trapped' },
       });
     }
   }
@@ -146,49 +298,44 @@ export function findWwWaterMax2(P, st) {
 
 /** Rule 2 (Beginner, cost 3): A `1` land clue must sit alone on land — cross out all open land edges touching it. */
 export function findWwOneLand(P, st) {
-  if (!P.hasWaterwalk) return [];
-  const { ed, nb, wwIsWater, wwNums } = P;
+  if (!P.hasWaterwalk || !P.wwOnes.length) return [];
+  const { ed, nb, wwIsWater, wwOnes } = P;
   const e = st.e;
   const out = [];
-  for (let k = 0; k < wwNums.length; k++) {
-    const w = wwNums[k];
-    if (w.n !== 1) continue;
-    const u4 = w.cell * 4;
+  for (let k = 0; k < wwOnes.length; k++) {
+    const cell = wwOnes[k];
+    const u4 = cell * 4;
     const sets = [];
     for (let d = 0; d < 4; d++) {
       const x = ed[u4 + d];
       if (x >= 0 && e[x] === E_UNKNOWN && !wwIsWater[nb[u4 + d]]) sets.push(['e', x, E_OFF]);
     }
-    if (sets.length) out.push({ sets, info: { cell: w.cell, n: 1 } });
+    if (sets.length) out.push({ sets, info: { cell, n: 1 } });
   }
   return out;
 }
 
 /** Rule 2b (Beginner, cost 4): Directly adjacent land clues with different numbers cannot connect. */
 export function findWwDiffAdj(P, st) {
-  if (!P.hasWaterwalk) return [];
-  const { wwNum, edgeA, edgeB } = P;
+  if (!P.hasWaterwalk || !P.wwDiffAdjEdges.length) return [];
+  const { wwNum, edgeA, edgeB, wwDiffAdjEdges } = P;
   const e = st.e;
   const out = [];
-  for (let x = 0; x < P.numEdges; x++) {
+  for (let k = 0; k < wwDiffAdjEdges.length; k++) {
+    const x = wwDiffAdjEdges[k];
     if (e[x] !== E_UNKNOWN) continue;
-    const a = edgeA[x];
-    if (a < 0) continue;
-    const b = edgeB[x];
-    const na = wwNum[a], nb = wwNum[b];
-    if (na > 0 && nb > 0 && na !== nb) {
-      out.push({ sets: [['e', x, E_OFF]], info: { cell: a, cell2: b, n: na, n2: nb, edge: x } });
-    }
+    const a = edgeA[x], b = edgeB[x];
+    out.push({ sets: [['e', x, E_OFF]], info: { cell: a, cell2: b, n: wwNum[a], n2: wwNum[b], edge: x } });
   }
   return out;
 }
 
 /** Rule 3 (Beginner, cost 5): A numbered land stretch already at exact length `n` (>= 2) cannot extend onto more land. */
-export function findWwExactCap(P, st) {
+export function findWwExactCap(P, st, opts = null) {
   if (!P.hasWaterwalk) return [];
   const { ed, nb, wwIsWater } = P;
   const e = st.e;
-  const { chains } = analyzeLandChains(P, st);
+  const { chains } = analyzeLandChains(P, st, opts);
   const out = [];
   for (const ch of chains) {
     if (ch.target < 2 || ch.len !== ch.target) continue;
@@ -218,11 +365,11 @@ export function findWwExactCap(P, st) {
 }
 
 /** Rule 4 (Beginner, cost 5): An under-length numbered land stretch must grow on land (block premature water exit or take sole land step). */
-export function findWwWaterExitBlock(P, st) {
+export function findWwWaterExitBlock(P, st, opts = null) {
   if (!P.hasWaterwalk) return [];
   const { ed, nb, wwIsWater } = P;
   const e = st.e;
-  const { chains } = analyzeLandChains(P, st);
+  const { chains } = analyzeLandChains(P, st, opts);
   const out = [];
 
   for (const ch of chains) {
@@ -278,19 +425,18 @@ export function findWwWaterExitBlock(P, st) {
 }
 
 /** Rule 5 (Medium, cost 11): Block land-land edges that merge different numbers, overshoot `n`, or close a wrong-length all-land loop. */
-export function findWwDiffMerge(P, st) {
+export function findWwDiffMerge(P, st, opts = null) {
   if (!P.hasWaterwalk) return [];
-  const { wwIsWater, edgeA, edgeB } = P;
+  const { edgeA, edgeB, wwLandEdges } = P;
   const e = st.e;
-  const { chains, chainOf } = analyzeLandChains(P, st);
+  const { chains, chainOf } = analyzeLandChains(P, st, opts);
+  if (!chains.length) return [];
   const out = [];
 
-  for (let x = 0; x < P.numEdges; x++) {
+  for (let ei = 0; ei < wwLandEdges.length; ei++) {
+    const x = wwLandEdges[ei];
     if (e[x] !== E_UNKNOWN) continue;
-    const a = edgeA[x];
-    if (a < 0) continue;
-    const b = edgeB[x];
-    if (wwIsWater[a] || wwIsWater[b]) continue;
+    const a = edgeA[x], b = edgeB[x];
     const ca = chainOf[a], cb = chainOf[b];
     if (ca < 0 && cb < 0) continue;
 
@@ -341,19 +487,18 @@ export function findWwDiffMerge(P, st) {
 }
 
 /** Rule 6 (Medium, cost 13): Block land-land merge of two already-water-capped chains whose combined length is still < `n`. */
-export function findWwShortMerge(P, st) {
+export function findWwShortMerge(P, st, opts = null) {
   if (!P.hasWaterwalk) return [];
-  const { wwIsWater, edgeA, edgeB } = P;
+  const { edgeA, edgeB, wwLandEdges } = P;
   const e = st.e;
-  const { chains, chainOf } = analyzeLandChains(P, st);
+  const { chains, chainOf } = analyzeLandChains(P, st, opts);
+  if (!chains.length) return [];
   const out = [];
 
-  for (let x = 0; x < P.numEdges; x++) {
+  for (let ei = 0; ei < wwLandEdges.length; ei++) {
+    const x = wwLandEdges[ei];
     if (e[x] !== E_UNKNOWN) continue;
-    const a = edgeA[x];
-    if (a < 0) continue;
-    const b = edgeB[x];
-    if (wwIsWater[a] || wwIsWater[b]) continue;
+    const a = edgeA[x], b = edgeB[x];
     const ca = chainOf[a], cb = chainOf[b];
     if (ca < 0 || cb < 0 || ca === cb) continue;
     const chA = chains[ca], chB = chains[cb];
@@ -380,11 +525,11 @@ export function findWwShortMerge(P, st) {
 }
 
 /** Rule 6b (Medium, cost 14): If connecting any two open land neighbors through an untouched clue `n` would exceed `n`, it must use its sole open water exit. */
-export function findWwForcedWaterExit(P, st) {
+export function findWwForcedWaterExit(P, st, opts = null) {
   if (!P.hasWaterwalk) return [];
   const { ed, nb, wwIsWater } = P;
   const e = st.e;
-  const { chains, chainOf } = analyzeLandChains(P, st);
+  const { chains, chainOf } = analyzeLandChains(P, st, opts);
   const out = [];
 
   for (const ch of chains) {
@@ -433,11 +578,11 @@ export function findWwForcedWaterExit(P, st) {
 }
 
 /** Rule 7 (Hard, cost 26): Extending into a land dot that completes length `n` requires a water exit (or valid all-land closure). */
-export function findWwNoWaterEscape(P, st) {
+export function findWwNoWaterEscape(P, st, opts = null) {
   if (!P.hasWaterwalk) return [];
   const { ed, nb, wwIsWater } = P;
   const e = st.e;
-  const { chains, chainOf } = analyzeLandChains(P, st);
+  const { chains, chainOf } = analyzeLandChains(P, st, opts);
   const out = [];
 
   const hasOpenWater = (u) => {
@@ -502,11 +647,11 @@ export function findWwNoWaterEscape(P, st) {
 }
 
 /** Rule 8 (Hard, cost 30): Land reachability forces a bottleneck land edge ON or forbids a starving water exit. */
-export function findWwReachForce(P, st) {
+export function findWwReachForce(P, st, opts = null) {
   if (!P.hasWaterwalk) return [];
   const { ed, nb, wwIsWater } = P;
   const e = st.e;
-  const { chains } = analyzeLandChains(P, st);
+  const { chains } = analyzeLandChains(P, st, opts);
   const out = [];
 
   for (const ch of chains) {
@@ -573,16 +718,25 @@ export const WATERWALK_RULES = [
   { id: 'wwReachForce', tier: 'Hard', weight: 30, label: 'a numbered land stretch must take any bottleneck land edge (and avoid any water exit) needed to keep at least n land dots reachable', find: findWwReachForce, waterwalkOnly: true },
 ];
 
+const EASY_WW_RULES = [
+  ['wwWaterMax2', findWwWaterMax2],
+  ['wwOneLand', findWwOneLand],
+  ['wwDiffAdj', findWwDiffAdj],
+  ['wwExactCap', findWwExactCap],
+  ['wwWaterExitBlock', findWwWaterExitBlock],
+];
+const MED_WW_RULES = [
+  ['wwDiffMerge', findWwDiffMerge],
+  ['wwShortMerge', findWwShortMerge],
+  ['wwForcedWaterExit', findWwForcedWaterExit],
+];
+
 /** Fast easy-rule hook for `imagineTrace` / `imagineChain`. */
 export function findEasyWaterwalkStep(P, st, tryEmit) {
-  for (const [id, fn] of [
-    ['wwWaterMax2', findWwWaterMax2],
-    ['wwOneLand', findWwOneLand],
-    ['wwDiffAdj', findWwDiffAdj],
-    ['wwExactCap', findWwExactCap],
-    ['wwWaterExitBlock', findWwWaterExitBlock],
-  ]) {
-    const hits = fn(P, st);
+  const opts = { stepCache: {}, skipChainOf: true };
+  for (let r = 0; r < EASY_WW_RULES.length; r++) {
+    const [id, fn] = EASY_WW_RULES[r];
+    const hits = fn(P, st, opts);
     for (let i = 0; i < hits.length; i++) {
       const h = hits[i];
       const em = tryEmit(id, h.sets, h.info);
@@ -594,12 +748,10 @@ export function findEasyWaterwalkStep(P, st, tryEmit) {
 
 /** Medium-rule hook allowed inside Expert `imagineChain`. */
 export function findMediumWaterwalkStep(P, st, tryEmit) {
-  for (const [id, fn] of [
-    ['wwDiffMerge', findWwDiffMerge],
-    ['wwShortMerge', findWwShortMerge],
-    ['wwForcedWaterExit', findWwForcedWaterExit],
-  ]) {
-    const hits = fn(P, st);
+  const opts = { stepCache: {}, useScratchChainOf: true };
+  for (let r = 0; r < MED_WW_RULES.length; r++) {
+    const [id, fn] = MED_WW_RULES[r];
+    const hits = fn(P, st, opts);
     for (let i = 0; i < hits.length; i++) {
       const h = hits[i];
       const em = tryEmit(id, h.sets, h.info);

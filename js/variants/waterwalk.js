@@ -8,25 +8,47 @@ import { UNKNOWN, LOOP, OFF, E_UNKNOWN, E_ON, E_OFF } from '../constants.js';
 
 // Reusable scratch buffers for O(N) water/land chain analysis (zero per-call allocation)
 let wwVis = new Uint8Array(0);
+let wwVisStamp = new Int32Array(0);
+let wwVisCur = 0;
 let wwChainId = new Int16Array(0);
 let wwChainLen = new Int16Array(0);
 let wwChainTarget = new Int16Array(0);
 let wwChainCap = new Uint8Array(0);
-let wwBfsVis = new Uint8Array(0);
+let wwBfsStamp = new Int32Array(0);
+let wwBfsCurStamp = 0;
 let wwBfsQ = new Int16Array(0);
 let wwChainBuf = new Int16Array(0);
 
 function ensureWwScratch(N) {
   if (wwVis.length < N) {
     wwVis = new Uint8Array(N);
+    wwVisStamp = new Int32Array(N);
+    wwVisCur = 0;
     wwChainId = new Int16Array(N);
     wwChainLen = new Int16Array(N);
     wwChainTarget = new Int16Array(N);
     wwChainCap = new Uint8Array(N);
-    wwBfsVis = new Uint8Array(N);
+    wwBfsStamp = new Int32Array(N);
+    wwBfsCurStamp = 0;
     wwBfsQ = new Int16Array(N);
     wwChainBuf = new Int16Array(N);
   }
+}
+
+function nextWwVisStamp() {
+  if (wwVisCur >= 0x7ffffff0) {
+    wwVisStamp.fill(0);
+    wwVisCur = 0;
+  }
+  return ++wwVisCur;
+}
+
+function nextWwBfsStamp() {
+  if (wwBfsCurStamp >= 0x7ffffff0) {
+    wwBfsStamp.fill(0);
+    wwBfsCurStamp = 0;
+  }
+  return ++wwBfsCurStamp;
 }
 
 /** Compile raw `p.waterwalk` list (`{ r, c, n }` where `n === 0` is Water, `n >= 1` is numbered Land) onto `compiled`. */
@@ -41,6 +63,10 @@ export function compileWaterwalk(compiled, p) {
     compiled.wwAt = null;
     compiled.wwNums = [];
     compiled.wwWaters = [];
+    compiled.wwOnes = new Int32Array(0);
+    compiled.wwLandCells = new Int32Array(0);
+    compiled.wwLandEdges = new Int32Array(0);
+    compiled.wwDiffAdjEdges = new Int32Array(0);
     compiled.wwImpossible = false;
     return;
   }
@@ -83,6 +109,23 @@ export function compileWaterwalk(compiled, p) {
     }
   }
 
+  const ones = [];
+  for (let k = 0; k < nums.length; k++) if (nums[k].n === 1) ones.push(nums[k].cell);
+  const landCells = [];
+  for (let i = 0; i < N; i++) if (!wwIsWater[i] && !(isVoid && isVoid[i])) landCells.push(i);
+  const landEdges = [];
+  const diffAdjEdges = [];
+  const { numEdges, edgeA, edgeB } = compiled;
+  for (let x = 0; x < numEdges; x++) {
+    const a = edgeA[x];
+    if (a < 0) continue;
+    const b = edgeB[x];
+    if (wwIsWater[a] || wwIsWater[b]) continue;
+    landEdges.push(x);
+    const na = wwNum[a], nb = wwNum[b];
+    if (na > 0 && nb > 0 && na !== nb) diffAdjEdges.push(x);
+  }
+
   compiled.waterwalk = list;
   compiled.hasWaterwalk = list.length > 0;
   compiled.wwIsWater = wwIsWater;
@@ -90,6 +133,10 @@ export function compileWaterwalk(compiled, p) {
   compiled.wwAt = wwAt;
   compiled.wwNums = nums;
   compiled.wwWaters = waters;
+  compiled.wwOnes = Int32Array.from(ones);
+  compiled.wwLandCells = Int32Array.from(landCells);
+  compiled.wwLandEdges = Int32Array.from(landEdges);
+  compiled.wwDiffAdjEdges = Int32Array.from(diffAdjEdges);
   compiled.wwImpossible = impossible;
 }
 
@@ -191,14 +238,10 @@ function checkClosedLoopWaterwalk(P, e, forceOnEdge = -1) {
   // Mark visited vertices in wwVis for fast required-clue check
   wwVis.fill(0, 0, N);
   let waterCount = 0;
-  let firstWaterIdx = -1;
   for (let k = 0; k < L; k++) {
     const v = seq[k];
     wwVis[v] = 1;
-    if (wwIsWater[v]) {
-      waterCount++;
-      if (firstWaterIdx < 0) firstWaterIdx = k;
-    }
+    if (wwIsWater[v]) waterCount++;
   }
 
   // 1. Every numbered land intersection must be visited
@@ -269,15 +312,6 @@ export function firstUnsatisfiedWaterwalk(P, e) {
   return checkClosedLoopWaterwalk(P, e, -1);
 }
 
-/** True if edge `x` touches a Water Walk water tile or numbered land clue. */
-export function isWaterwalkEdge(P, x) {
-  if (!P.hasWaterwalk) return false;
-  const a = P.edgeA[x];
-  if (a < 0) return false;
-  const b = P.edgeB[x];
-  return P.wwIsWater[a] !== 0 || P.wwIsWater[b] !== 0 || P.wwNum[a] > 0 || P.wwNum[b] > 0;
-}
-
 /** Return failing `P.waterwalk` index if closing open path via `closeEdge` violates Water Walk, else -1. */
 export function firstUnsatisfiedWaterwalkOnClose(P, st, closeEdge) {
   if (!P.hasWaterwalk) return -1;
@@ -296,7 +330,7 @@ export function firstUnsatisfiedWaterwalkOnClose(P, st, closeEdge) {
 export function propagateWaterwalk(P, st, setEdge, setCell) {
   if (!P.hasWaterwalk) return true;
   if (P.wwImpossible) return false;
-  const { N, ed, nb, wwIsWater, wwNum, wwWaters, isVoid } = P;
+  const { N, ed, nb, wwIsWater, wwNum, wwWaters } = P;
   const { e, cell } = st;
 
   // 1. Water max-2 propagation
@@ -335,14 +369,15 @@ export function propagateWaterwalk(P, st, setEdge, setCell) {
   }
 
   // 2. Decompose Land vertices into Land-only ON-edge chains
+  const { wwLandCells, wwLandEdges } = P;
   ensureWwScratch(N);
-  wwVis.fill(0, 0, N);
-  wwChainId.fill(-1, 0, N);
+  const vStamp = nextWwVisStamp();
   let numChains = 0;
+  let seenHighDeg = false;
 
-  // Helper: count ON edges from land vertex u to water vs land neighbors
-  for (let i = 0; i < N; i++) {
-    if (wwVis[i] || wwIsWater[i] || (isVoid && isVoid[i]) || cell[i] === OFF) continue;
+  for (let li = 0; li < wwLandCells.length; li++) {
+    const i = wwLandCells[li];
+    if (wwVisStamp[i] === vStamp || cell[i] === OFF) continue;
     const i4 = i * 4;
     let landOn = 0, waterOn = 0;
     for (let d = 0; d < 4; d++) {
@@ -354,10 +389,9 @@ export function propagateWaterwalk(P, st, setEdge, setCell) {
     }
     // Skip untouched unnumbered land vertices (no ON edges and no clue)
     if (landOn === 0 && waterOn === 0 && wwNum[i] === 0) continue;
-    if (landOn >= 2 && wwVis[i]) continue;
 
     // Only start open-chain walks from endpoints (landOn <= 1); closed land cycles handled in second pass
-    if (landOn > 1) continue;
+    if (landOn > 1) { seenHighDeg = true; continue; }
 
     const cid = numChains++;
     let cur = i, prev = -1;
@@ -368,7 +402,7 @@ export function propagateWaterwalk(P, st, setEdge, setCell) {
     let capA = 0, capB = 0;
 
     while (cur >= 0) {
-      wwVis[cur] = 1;
+      wwVisStamp[cur] = vStamp;
       wwChainId[cur] = cid;
       wwChainBuf[len] = cur;
       len++;
@@ -497,9 +531,9 @@ export function propagateWaterwalk(P, st, setEdge, setCell) {
         }
 
         // Bounded land-reachability upper bound: count land vertices reachable from uncapped ends without crossing water/OFF
-        wwBfsVis.fill(0, 0, N);
+        const stamp = nextWwBfsStamp();
         let qh = 0, qt = 0;
-        for (let ti = 0; ti < len; ti++) wwBfsVis[wwChainBuf[ti]] = 1;
+        for (let ti = 0; ti < len; ti++) wwBfsStamp[wwChainBuf[ti]] = stamp;
         let reach = len;
         if (len === 1 ? capA < 2 : capA === 0) wwBfsQ[qt++] = endA;
         if (len > 1 && capB === 0) wwBfsQ[qt++] = endB;
@@ -510,18 +544,20 @@ export function propagateWaterwalk(P, st, setEdge, setCell) {
             const x = ed[u4 + d];
             if (x < 0 || e[x] === E_OFF) continue;
             const v = nb[u4 + d];
-            if (wwBfsVis[v] || wwIsWater[v] || cell[v] === OFF) continue;
+            if (wwBfsStamp[v] === stamp || wwIsWater[v] || cell[v] === OFF) continue;
             const vn = wwNum[v];
             if (vn > 0 && vn !== target) continue;
-            // Don't step into a land vertex that already has 2 ON edges (cannot attach unless we entered via one of them)
-            const v4 = v * 4;
-            let vOn = 0;
-            for (let dd = 0; dd < 4; dd++) {
-              const vx = ed[v4 + dd];
-              if (vx >= 0 && e[vx] === E_ON) vOn++;
+            // Don't step into a land vertex that already has 2 ON edges unless entered via one of its ON edges
+            if (e[x] !== E_ON) {
+              const v4 = v * 4;
+              let vOn = 0;
+              for (let dd = 0; dd < 4; dd++) {
+                const vx = ed[v4 + dd];
+                if (vx >= 0 && e[vx] === E_ON) vOn++;
+              }
+              if (vOn >= 2) continue;
             }
-            if (vOn >= 2 && e[x] !== E_ON) continue;
-            wwBfsVis[v] = 1;
+            wwBfsStamp[v] = stamp;
             reach++;
             wwBfsQ[qt++] = v;
           }
@@ -531,166 +567,83 @@ export function propagateWaterwalk(P, st, setEdge, setCell) {
     }
   }
 
-  // Second pass: closed land-only cycles (all land vertices with landOn === 2 not yet visited)
-  for (let i = 0; i < N; i++) {
-    if (wwVis[i] || wwIsWater[i] || (isVoid && isVoid[i]) || cell[i] === OFF) continue;
-    const i4 = i * 4;
-    let nxt = -1;
-    for (let d = 0; d < 4; d++) {
-      const x = ed[i4 + d];
-      if (x >= 0 && e[x] === E_ON && !wwIsWater[nb[i4 + d]]) { nxt = nb[i4 + d]; break; }
-    }
-    if (nxt < 0) continue;
-    let cur = i, prev = -1, len = 0, target = 0;
-    while (!wwVis[cur]) {
-      wwVis[cur] = 1;
-      len++;
-      const n = wwNum[cur];
-      if (n > 0) {
-        if (target > 0 && target !== n) return false;
-        target = n;
-      }
-      const c4 = cur * 4;
-      let nextV = -1;
+  // Second pass: closed land-only cycles (only when at least one unvisited vertex had landOn >= 2)
+  if (seenHighDeg) {
+    for (let li = 0; li < wwLandCells.length; li++) {
+      const i = wwLandCells[li];
+      if (wwVisStamp[i] === vStamp || cell[i] === OFF) continue;
+      const i4 = i * 4;
+      let nxt = -1;
       for (let d = 0; d < 4; d++) {
-        const x = ed[c4 + d];
-        if (x >= 0 && e[x] === E_ON && !wwIsWater[nb[c4 + d]] && nb[c4 + d] !== prev) { nextV = nb[c4 + d]; break; }
+        const x = ed[i4 + d];
+        if (x >= 0 && e[x] === E_ON && !wwIsWater[nb[i4 + d]]) { nxt = nb[i4 + d]; break; }
       }
-      prev = cur;
-      cur = nextV;
-      if (cur < 0) break;
+      if (nxt < 0) continue;
+      let cur = i, prev = -1, len = 0, target = 0;
+      while (wwVisStamp[cur] !== vStamp) {
+        wwVisStamp[cur] = vStamp;
+        wwChainId[cur] = -1;
+        len++;
+        const n = wwNum[cur];
+        if (n > 0) {
+          if (target > 0 && target !== n) return false;
+          target = n;
+        }
+        const c4 = cur * 4;
+        let nextV = -1;
+        for (let d = 0; d < 4; d++) {
+          const x = ed[c4 + d];
+          if (x >= 0 && e[x] === E_ON && !wwIsWater[nb[c4 + d]] && nb[c4 + d] !== prev) { nextV = nb[c4 + d]; break; }
+        }
+        prev = cur;
+        cur = nextV;
+        if (cur < 0) break;
+      }
+      if (target > 0 && len !== target) return false;
     }
-    if (target > 0 && len !== target) return false;
   }
 
   // 3. Cross-chain merge filtering on unknown Land-Land edges
-  for (let x = 0; x < P.numEdges; x++) {
-    if (e[x] !== E_UNKNOWN) continue;
-    const a = P.edgeA[x];
-    if (a < 0) continue;
-    const b = P.edgeB[x];
-    if (wwIsWater[a] || wwIsWater[b]) continue;
-    const ca = wwChainId[a], cb = wwChainId[b];
-    if (ca < 0 && cb < 0) continue;
-    if (ca === cb) {
-      // Closing a land chain into a land-only loop: only allowed if target === 0 or len === target
-      const t = wwChainTarget[ca];
-      if (t > 0 && wwChainLen[ca] !== t) {
-        if (!setEdge(x, E_OFF)) return false;
+  if (numChains > 0) {
+    const edgeA = P.edgeA, edgeB = P.edgeB;
+    for (let ei = 0; ei < wwLandEdges.length; ei++) {
+      const x = wwLandEdges[ei];
+      if (e[x] !== E_UNKNOWN) continue;
+      const a = edgeA[x], b = edgeB[x];
+      const ca = wwVisStamp[a] === vStamp ? wwChainId[a] : -1;
+      const cb = wwVisStamp[b] === vStamp ? wwChainId[b] : -1;
+      if (ca < 0 && cb < 0) continue;
+      if (ca === cb) {
+        // Closing a land chain into a land-only loop: only allowed if target === 0 or len === target
+        const t = wwChainTarget[ca];
+        if (t > 0 && wwChainLen[ca] !== t) {
+          if (!setEdge(x, E_OFF)) return false;
+        }
+        continue;
       }
-      continue;
-    }
-    const ta = ca >= 0 ? wwChainTarget[ca] : 0;
-    const tb = cb >= 0 ? wwChainTarget[cb] : 0;
-    const la = ca >= 0 ? wwChainLen[ca] : 1;
-    const lb = cb >= 0 ? wwChainLen[cb] : 1;
-    if (ta > 0 && tb > 0 && ta !== tb) {
-      if (!setEdge(x, E_OFF)) return false;
-      continue;
-    }
-    const target = ta || tb;
-    if (target > 0) {
-      if (la + lb > target) {
+      const ta = ca >= 0 ? wwChainTarget[ca] : 0;
+      const tb = cb >= 0 ? wwChainTarget[cb] : 0;
+      const la = ca >= 0 ? wwChainLen[ca] : 1;
+      const lb = cb >= 0 ? wwChainLen[cb] : 1;
+      if (ta > 0 && tb > 0 && ta !== tb) {
         if (!setEdge(x, E_OFF)) return false;
         continue;
       }
-      const caps = (ca >= 0 ? wwChainCap[ca] : 0) + (cb >= 0 ? wwChainCap[cb] : 0);
-      if (caps >= 2 && la + lb < target) {
-        if (!setEdge(x, E_OFF)) return false;
+      const target = ta || tb;
+      if (target > 0) {
+        if (la + lb > target) {
+          if (!setEdge(x, E_OFF)) return false;
+          continue;
+        }
+        const caps = (ca >= 0 ? wwChainCap[ca] : 0) + (cb >= 0 ? wwChainCap[cb] : 0);
+        if (caps >= 2 && la + lb < target) {
+          if (!setEdge(x, E_OFF)) return false;
+        }
       }
     }
   }
 
   return true;
-}
-
-/**
- * Lightweight contradiction detector for `imagineTrace` / `imagineChain`.
- * Returns a structured contradiction descriptor or null.
- */
-export function waterwalkContradiction(P, st) {
-  if (!P.hasWaterwalk) return null;
-  if (P.wwImpossible) return { kind: 'waterwalk', mode: 'impossible', cell: P.waterwalk[0]?.cell ?? 0 };
-  const { N, ed, nb, wwIsWater, wwNum, wwWaters, isVoid } = P;
-  const { e, cell } = st;
-
-  // 1. Water >= 3 consecutive ON
-  for (let wi = 0; wi < wwWaters.length; wi++) {
-    const u = wwWaters[wi].cell;
-    const u4 = u * 4;
-    let wwOn = 0;
-    for (let d = 0; d < 4; d++) {
-      const x = ed[u4 + d];
-      if (x >= 0 && e[x] === E_ON && wwIsWater[nb[u4 + d]]) wwOn++;
-    }
-    if (wwOn >= 2) return { kind: 'waterwalk', mode: 'water3', cell: u };
-  }
-
-  // 2. Land chain violations
-  ensureWwScratch(N);
-  wwVis.fill(0, 0, N);
-  for (let i = 0; i < N; i++) {
-    if (wwVis[i] || wwIsWater[i] || (isVoid && isVoid[i]) || cell[i] === OFF) continue;
-    const i4 = i * 4;
-    let landOn = 0, waterOn = 0;
-    for (let d = 0; d < 4; d++) {
-      const x = ed[i4 + d];
-      if (x >= 0 && e[x] === E_ON) {
-        if (wwIsWater[nb[i4 + d]]) waterOn++;
-        else landOn++;
-      }
-    }
-    if (landOn > 1 || (landOn === 0 && waterOn === 0 && wwNum[i] === 0)) continue;
-    let cur = i, prev = -1, len = 0, target = 0, clueCell = -1, capA = 0, capB = 0;
-    const endA = i;
-    let endB = i;
-    while (cur >= 0) {
-      wwVis[cur] = 1;
-      len++;
-      const n = wwNum[cur];
-      if (n > 0) {
-        if (target > 0 && target !== n) {
-          return { kind: 'waterwalk', mode: 'mismatch', cell: cur, cell2: clueCell, n, n2: target };
-        }
-        target = n;
-        if (clueCell < 0) clueCell = cur;
-      }
-      const c4 = cur * 4;
-      let nxt = -1, wOnHere = 0;
-      for (let d = 0; d < 4; d++) {
-        const x = ed[c4 + d];
-        if (x < 0 || e[x] !== E_ON) continue;
-        const v = nb[c4 + d];
-        if (wwIsWater[v]) wOnHere++;
-        else if (v !== prev) nxt = v;
-      }
-      if (len === 1) capA = wOnHere;
-      endB = cur;
-      if (nxt < 0) { if (len > 1) capB = wOnHere; break; }
-      prev = cur;
-      cur = nxt;
-    }
-    const caps = len === 1 ? capA : (capA + capB);
-    if (target > 0) {
-      if (len > target) return { kind: 'waterwalk', mode: 'over', cell: clueCell, n: target, got: len };
-      if (caps >= 2 && len < target) return { kind: 'waterwalk', mode: 'short', cell: clueCell, n: target, got: len };
-      if (len < target) {
-        // Check if uncapped ends have zero open land moves
-        const hasOpenLand = (u) => {
-          const u4 = u * 4;
-          for (let d = 0; d < 4; d++) {
-            const x = ed[u4 + d];
-            if (x >= 0 && e[x] === E_UNKNOWN && !wwIsWater[nb[u4 + d]]) return true;
-          }
-          return false;
-        };
-        const canA = (len === 1 ? capA < 2 : capA === 0) && hasOpenLand(endA);
-        const canB = len > 1 && capB === 0 && hasOpenLand(endB);
-        if (!canA && !canB) return { kind: 'waterwalk', mode: 'short', cell: clueCell, n: target, got: len };
-      }
-    }
-  }
-  return null;
 }
 
 /** Live board states (`'' | 'bad' | 'done'`) for every Water Walk entry — strictly zero false positives. */
@@ -788,7 +741,7 @@ export function waterwalkStates(P, marks) {
 /** Auto-X for Water Walk: forbid 3rd water edge on a WW-ON pair, cap exact land sections, and block incompatible merges. */
 export function autoXWaterwalk(P, w, add) {
   if (!P.hasWaterwalk) return false;
-  const { N, ed, nb, wwIsWater, wwNum, wwWaters, isVoid } = P;
+  const { N, ed, nb, wwIsWater, wwNum, wwWaters } = P;
   let changed = false;
 
   // 1. Water max-2: ON edge between two water cells forbids all other water edges at either endpoint;
@@ -821,12 +774,14 @@ export function autoXWaterwalk(P, w, add) {
   }
 
   // 2. Land chains: cap exact-length chains, forbid second water exit on under-length 1-capped chains, and block invalid merges
+  const { wwLandCells, wwLandEdges, edgeA, edgeB } = P;
   ensureWwScratch(N);
   wwVis.fill(0, 0, N);
   wwChainId.fill(-1, 0, N);
   let numChains = 0;
-  for (let i = 0; i < N; i++) {
-    if (wwVis[i] || wwIsWater[i] || (isVoid && isVoid[i])) continue;
+  for (let li = 0; li < wwLandCells.length; li++) {
+    const i = wwLandCells[li];
+    if (wwVis[i]) continue;
     const i4 = i * 4;
     let landOn = 0, waterOn = 0;
     for (let d = 0; d < 4; d++) {
@@ -895,27 +850,27 @@ export function autoXWaterwalk(P, w, add) {
     }
   }
 
-  for (let x = 0; x < P.numEdges; x++) {
-    if (w[x] !== 0) continue;
-    const a = P.edgeA[x];
-    if (a < 0) continue;
-    const b = P.edgeB[x];
-    if (wwIsWater[a] || wwIsWater[b]) continue;
-    const ca = wwChainId[a], cb = wwChainId[b];
-    if (ca < 0 && cb < 0) continue;
-    const ta = ca >= 0 ? wwChainTarget[ca] : 0;
-    const tb = cb >= 0 ? wwChainTarget[cb] : 0;
-    if (ta < 0 || tb < 0) continue;
-    if (ca === cb) {
-      if (ta > 0 && wwChainLen[ca] !== ta && add(x)) changed = true;
-      continue;
-    }
-    if (ta > 0 && tb > 0 && ta !== tb) { if (add(x)) changed = true; continue; }
-    const target = ta || tb;
-    if (target > 0) {
-      const sum = (ca >= 0 ? wwChainLen[ca] : 1) + (cb >= 0 ? wwChainLen[cb] : 1);
-      const caps = (ca >= 0 ? wwChainCap[ca] : 0) + (cb >= 0 ? wwChainCap[cb] : 0);
-      if ((sum > target || (caps >= 2 && sum < target)) && add(x)) changed = true;
+  if (numChains > 0) {
+    for (let ei = 0; ei < wwLandEdges.length; ei++) {
+      const x = wwLandEdges[ei];
+      if (w[x] !== 0) continue;
+      const a = edgeA[x], b = edgeB[x];
+      const ca = wwChainId[a], cb = wwChainId[b];
+      if (ca < 0 && cb < 0) continue;
+      const ta = ca >= 0 ? wwChainTarget[ca] : 0;
+      const tb = cb >= 0 ? wwChainTarget[cb] : 0;
+      if (ta < 0 || tb < 0) continue;
+      if (ca === cb) {
+        if (ta > 0 && wwChainLen[ca] !== ta && add(x)) changed = true;
+        continue;
+      }
+      if (ta > 0 && tb > 0 && ta !== tb) { if (add(x)) changed = true; continue; }
+      const target = ta || tb;
+      if (target > 0) {
+        const sum = (ca >= 0 ? wwChainLen[ca] : 1) + (cb >= 0 ? wwChainLen[cb] : 1);
+        const caps = (ca >= 0 ? wwChainCap[ca] : 0) + (cb >= 0 ? wwChainCap[cb] : 0);
+        if ((sum > target || (caps >= 2 && sum < target)) && add(x)) changed = true;
+      }
     }
   }
   return changed;

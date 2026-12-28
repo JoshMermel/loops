@@ -346,3 +346,50 @@ test('areaContradiction faceSplit stays strictly Expert imagineChain (>=98) and 
   assert.match(exp.text, /Inside shading is split into disconnected regions/);
   assert.ok(exp.faces && exp.faces.problem && exp.faces.problem.length > 0);
 });
+
+test('checkFaceSplit oneHop is strictly 1-hop and order-independent (no 2-hop leak across tempEdges)', async () => {
+  const { checkFaceSplit } = await import('../js/dual.js');
+  const { FACE_IN, FACE_OUT } = await import('../js/constants.js');
+
+  // 4x5 vertices -> 3x4 faces (rows 0..2, cols 0..3).
+  // Put two FACE_IN anchors at (0,2) and (2,2), and FACE_OUT at (1,0) and (1,3).
+  // Suppose row 1 has FACE_OUT at (1,0), blank at (1,1) and (1,2), and FACE_OUT at (1,3).
+  // Two vertical tempEdges in row 1: e1 between (1,0)-(1,1) = E_OFF, and e2 between (1,1)-(1,2) = E_OFF.
+  // Under strictly 1-hop propagation from (1,0)=OUT, ONLY (1,1) turns OUT; (1,2) stays blank (2 hops away!),
+  // so Inside (0,2) and (2,2) stay connected through blank (1,2).
+  // Mirror test (1,3)=OUT with tempEdges (1,3)-(1,2)=E_OFF and (1,2)-(1,1)=E_OFF must agree identically!
+  const P = compile({ name: 'onehop_sym', rows: 4, cols: 5, clues: [] });
+  const vEdge = (r, c) => 2 * (r * P.cols + c) + 1;
+
+  const stLR = initialState(P);
+  stLR.face = new Uint8Array(12);
+  stLR.face[0 * 4 + 2] = FACE_IN;
+  stLR.face[2 * 4 + 2] = FACE_IN;
+  stLR.face[1 * 4 + 0] = FACE_OUT;
+  stLR.face[1 * 4 + 3] = FACE_OUT;
+  // Also block (1,0) and (1,3) so only (1,1) and (1,2) bridge row 1
+  const tempLR = new Map([
+    [vEdge(1, 1), E_OFF], // between (1,0) and (1,1)
+    [vEdge(1, 2), E_OFF], // between (1,1) and (1,2)
+  ]);
+  const resLR = checkFaceSplit(P, stLR, { tempEdges: tempLR, flood: 'oneHop' });
+
+  // Mirror: anchor IN at col 1, OUT at (1,3) and (1,0), tempEdges from right to left
+  const stRL = initialState(P);
+  stRL.face = new Uint8Array(12);
+  stRL.face[0 * 4 + 1] = FACE_IN;
+  stRL.face[2 * 4 + 1] = FACE_IN;
+  stRL.face[1 * 4 + 0] = FACE_OUT;
+  stRL.face[1 * 4 + 3] = FACE_OUT;
+  const tempRL = new Map([
+    [vEdge(1, 3), E_OFF], // between (1,2) and (1,3)
+    [vEdge(1, 2), E_OFF], // between (1,1) and (1,2)
+  ]);
+  const resRL = checkFaceSplit(P, stRL, { tempEdges: tempRL, flood: 'oneHop' });
+
+  assert.equal(resLR, null, 'left-to-right oneHop must NOT chain 2 hops across tempEdges');
+  assert.equal(resRL, null, 'right-to-left oneHop must NOT chain 2 hops across tempEdges');
+  // By contrast, flood: 'full' DOES chain 2 hops and splits Inside in both directions
+  assert.equal(checkFaceSplit(P, stLR, { tempEdges: tempLR, flood: 'full' })?.reason, 'splitIn');
+  assert.equal(checkFaceSplit(P, stRL, { tempEdges: tempRL, flood: 'full' })?.reason, 'splitIn');
+});

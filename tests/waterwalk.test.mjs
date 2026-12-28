@@ -202,3 +202,25 @@ test('Water Walk CSV round-trip, symmetryKey invariance, 90° CW rotation, live 
   assert.equal(stBad[1], 'bad');
   assert.equal(stBad[2], 'bad');
 });
+
+test('waterwalkContradiction catches trapped water tile (0 open land exits on a visited water cell)', async () => {
+  const { waterwalkContradiction } = await import('../js/variants/waterwalk_rules.js');
+  const { LOOP, E_ON, E_OFF } = await import('../js/constants.js');
+  const P = compile({
+    name: 'ww_trapped_water', rows: 3, cols: 3, clues: [],
+    waterwalk: [
+      { r: 0, c: 0, n: 0 }, { r: 0, c: 1, n: 0 }, { r: 0, c: 2, n: 0 },
+      { r: 1, c: 0, n: 2 }, { r: 1, c: 2, n: 2 },
+    ],
+  });
+  const eIdx = (r1, c1, r2, c2) => (
+    r1 === r2 ? 2 * (r1 * P.cols + Math.min(c1, c2)) : 2 * (Math.min(r1, r2) * P.cols + c1) + 1
+  );
+  const st = initialState(P);
+  // Water tile (0,1) has one land neighbor (1,1); cross it out and force the loop onto (0,1) via water (0,0)-(0,1)
+  st.e[eIdx(0, 1, 1, 1)] = E_OFF;
+  st.e[eIdx(0, 0, 0, 1)] = E_ON;
+  st.cell[0 * P.cols + 1] = LOOP;
+  const c = waterwalkContradiction(P, st);
+  assert.ok(c && c.kind === 'waterwalk' && c.mode === 'water3', `expected water3 contradiction, got ${JSON.stringify(c)}`);
+});

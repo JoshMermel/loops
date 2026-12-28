@@ -96,11 +96,10 @@ import {
   findEasyDotchiStep, findMediumDotchiStep,
 } from './variants/dotchi_rules.js';
 import {
-  firstUnsatisfiedWaterwalk, firstUnsatisfiedWaterwalkOnClose, isWaterwalkEdge,
-  waterwalkContradiction,
+  firstUnsatisfiedWaterwalk, firstUnsatisfiedWaterwalkOnClose,
 } from './variants/waterwalk.js';
 import {
-  findEasyWaterwalkStep, findMediumWaterwalkStep,
+  isWaterwalkEdge, waterwalkContradiction, findEasyWaterwalkStep, findMediumWaterwalkStep,
 } from './variants/waterwalk_rules.js';
 
 // Explicit per-variant fast path (mirrors js/logic.js propagate()) to avoid virtual dispatch in lookahead.
