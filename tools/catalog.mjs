@@ -1081,6 +1081,49 @@ addClassicFamily({
   ],
 });
 
+addMultiTierBook({
+  id: 'geradeweg-sky-6x18',
+  name: 'Geradeweg — Skyscraper',
+  label: '🏙️ Skyscraper (6×18)',
+  group: 'Geradeweg',
+  sub: 'Bonus',
+  tiers: '50,200,200,50',
+  expertPlus: 10,
+  blurb: 'Tall, narrow Geradeweg towers with long vertical straight runs.',
+  pools: [{ group: 'themed-bonus', pool: 'geradeweg_sky_6x18', cols: 6, rows: 18, style: 'geradeweg', needs: [52, 204, 204, 52], budgetSec: 480, perPuzzleMs: 18000 }],
+  expertPlusPools: [{ group: 'themed-bonus-finales', pool: 'geradeweg_sky_6x18', cols: 6, rows: 18, style: 'geradeweg', tier: 'Expert+', totalTier: 10, budgetSec: 240, perPuzzleMs: 25000 }],
+  bonusPools: [{ group: 'themed-bonus-finales', pool: 'geradeweg_sky_6x36', cols: 6, rows: 36, style: 'geradeweg', total: 10, budgetSec: 240, perPuzzleMs: 25000 }],
+});
+
+addMultiTierBook({
+  id: 'geradeweg-sym-9x9',
+  name: 'Geradeweg — Symmetry',
+  label: '🪞 Symmetry (9×9)',
+  group: 'Geradeweg',
+  sub: 'Bonus',
+  tiers: '50,200,200,50',
+  expertPlus: 10,
+  balanceGroups: true,
+  interleaveGroups: true,
+  maxRun: 2,
+  blurb: 'Mirror, diagonal, and 180° symmetric Geradeweg clues and loops.',
+  pools: [
+    { group: 'themed-bonus', pool: 'geradeweg_sym_rot180_9x9', cols: 9, rows: 9, style: 'geradeweg', layout: 'rot180', needs: [18, 68, 68, 18], budgetSec: 300, perPuzzleMs: 15000 },
+    { group: 'themed-bonus', pool: 'geradeweg_sym_mirror_9x9', cols: 9, rows: 9, style: 'geradeweg', layout: 'mirror', needs: [18, 68, 68, 18], budgetSec: 300, perPuzzleMs: 15000 },
+    { group: 'themed-bonus', pool: 'geradeweg_sym_transpose_9x9', cols: 9, rows: 9, style: 'geradeweg', layout: 'transpose', needs: [18, 68, 68, 18], budgetSec: 300, perPuzzleMs: 15000 },
+  ],
+  expertPlusPools: [
+    { group: 'themed-bonus-finales', pool: 'geradeweg_sym_rot180_9x9', cols: 9, rows: 9, style: 'geradeweg', layout: 'rot180', tier: 'Expert+', totalTier: 4, budgetSec: 180, perPuzzleMs: 20000 },
+    { group: 'themed-bonus-finales', pool: 'geradeweg_sym_mirror_9x9', cols: 9, rows: 9, style: 'geradeweg', layout: 'mirror', tier: 'Expert+', totalTier: 4, budgetSec: 180, perPuzzleMs: 20000 },
+    { group: 'themed-bonus-finales', pool: 'geradeweg_sym_transpose_9x9', cols: 9, rows: 9, style: 'geradeweg', layout: 'transpose', tier: 'Expert+', totalTier: 4, budgetSec: 180, perPuzzleMs: 20000 },
+  ],
+  bonusPools: [
+    { group: 'themed-bonus-finales', pool: 'geradeweg_sym_rot180_13x13', cols: 13, rows: 13, style: 'geradeweg', layout: 'rot180', total: 4, budgetSec: 180, perPuzzleMs: 20000 },
+    { group: 'themed-bonus-finales', pool: 'geradeweg_sym_mirror_13x13', cols: 13, rows: 13, style: 'geradeweg', layout: 'mirror', total: 4, budgetSec: 180, perPuzzleMs: 20000 },
+    { group: 'themed-bonus-finales', pool: 'geradeweg_sym_transpose_13x13', cols: 13, rows: 13, style: 'geradeweg', layout: 'transpose', total: 4, budgetSec: 180, perPuzzleMs: 20000 },
+  ],
+});
+
 addClassicFamily({
   prefix: 'shingoki',
   titlePrefix: 'Shingoki',
@@ -1148,6 +1191,49 @@ addMultiTierBook({
   pools: [{ group: 'shingoki-gray-twists', pool: 'shingoki_allgray_8x8', cols: 8, rows: 8, style: 'shingoki-allgray', needs: [6, 10, 10, 6], budgetSec: 180, perPuzzleMs: 12000 }],
 });
 
+addMultiTierBook({
+  id: 'shingoki-sky-6x18',
+  name: 'Shingoki — Skyscraper',
+  label: '🏙️ Skyscraper (6×18)',
+  group: 'Shingoki',
+  sub: 'Bonus',
+  tiers: '50,200,200,50',
+  expertPlus: 10,
+  blurb: 'Tall, narrow Shingoki towers with sweeping vertical arm sums.',
+  pools: [{ group: 'themed-bonus', pool: 'shingoki_sky_6x18', cols: 6, rows: 18, style: 'shingoki', needs: [52, 204, 204, 52], budgetSec: 480, perPuzzleMs: 18000 }],
+  expertPlusPools: [{ group: 'themed-bonus-finales', pool: 'shingoki_sky_6x18', cols: 6, rows: 18, style: 'shingoki', tier: 'Expert+', totalTier: 10, budgetSec: 240, perPuzzleMs: 25000 }],
+  bonusPools: [{ group: 'themed-bonus-finales', pool: 'shingoki_sky_6x36', cols: 6, rows: 36, style: 'shingoki', total: 10, budgetSec: 240, perPuzzleMs: 25000 }],
+});
+
+addMultiTierBook({
+  id: 'shingoki-sym-9x9',
+  name: 'Shingoki — Symmetry',
+  label: '🪞 Symmetry (9×9)',
+  group: 'Shingoki',
+  sub: 'Bonus',
+  tiers: '50,200,200,50',
+  expertPlus: 10,
+  balanceGroups: true,
+  interleaveGroups: true,
+  maxRun: 2,
+  blurb: 'Mirror, diagonal, and 180° symmetric Shingoki diamonds and loops.',
+  pools: [
+    { group: 'themed-bonus', pool: 'shingoki_sym_rot180_9x9', cols: 9, rows: 9, style: 'shingoki', layout: 'rot180', needs: [18, 68, 68, 18], budgetSec: 300, perPuzzleMs: 15000 },
+    { group: 'themed-bonus', pool: 'shingoki_sym_mirror_9x9', cols: 9, rows: 9, style: 'shingoki', layout: 'mirror', needs: [18, 68, 68, 18], budgetSec: 300, perPuzzleMs: 15000 },
+    { group: 'themed-bonus', pool: 'shingoki_sym_transpose_9x9', cols: 9, rows: 9, style: 'shingoki', layout: 'transpose', needs: [18, 68, 68, 18], budgetSec: 300, perPuzzleMs: 15000 },
+  ],
+  expertPlusPools: [
+    { group: 'themed-bonus-finales', pool: 'shingoki_sym_rot180_9x9', cols: 9, rows: 9, style: 'shingoki', layout: 'rot180', tier: 'Expert+', totalTier: 4, budgetSec: 180, perPuzzleMs: 20000 },
+    { group: 'themed-bonus-finales', pool: 'shingoki_sym_mirror_9x9', cols: 9, rows: 9, style: 'shingoki', layout: 'mirror', tier: 'Expert+', totalTier: 4, budgetSec: 180, perPuzzleMs: 20000 },
+    { group: 'themed-bonus-finales', pool: 'shingoki_sym_transpose_9x9', cols: 9, rows: 9, style: 'shingoki', layout: 'transpose', tier: 'Expert+', totalTier: 4, budgetSec: 180, perPuzzleMs: 20000 },
+  ],
+  bonusPools: [
+    { group: 'themed-bonus-finales', pool: 'shingoki_sym_rot180_13x13', cols: 13, rows: 13, style: 'shingoki', layout: 'rot180', total: 4, budgetSec: 180, perPuzzleMs: 20000 },
+    { group: 'themed-bonus-finales', pool: 'shingoki_sym_mirror_13x13', cols: 13, rows: 13, style: 'shingoki', layout: 'mirror', total: 4, budgetSec: 180, perPuzzleMs: 20000 },
+    { group: 'themed-bonus-finales', pool: 'shingoki_sym_transpose_13x13', cols: 13, rows: 13, style: 'shingoki', layout: 'transpose', total: 4, budgetSec: 180, perPuzzleMs: 20000 },
+  ],
+});
+
 addClassicFamily({
   prefix: 'balance',
   titlePrefix: 'Balance Loop',
@@ -1202,6 +1288,49 @@ addMultiTierBook({
   tiers: '4,8,8,4',
   blurb: '24 all-black Balance Loop puzzles across Beginner through Expert — every hexagon has unequal straight arms.',
   pools: [{ group: 'labs-balance-twists', pool: 'balance_black_8x8', cols: 8, rows: 8, style: 'balance-black', needs: [6, 10, 10, 6], budgetSec: 180, perPuzzleMs: 12000 }],
+});
+
+addMultiTierBook({
+  id: 'balance-sky-6x18',
+  name: 'Balance Loop — Skyscraper',
+  label: '🏙️ Skyscraper (6×18)',
+  group: 'Balance Loop',
+  sub: 'Bonus',
+  tiers: '50,200,200,50',
+  expertPlus: 10,
+  blurb: 'Tall, narrow Balance Loop towers balancing vertical and horizontal arms.',
+  pools: [{ group: 'themed-bonus', pool: 'balance_sky_6x18', cols: 6, rows: 18, style: 'balance', needs: [52, 204, 204, 52], budgetSec: 600, perPuzzleMs: 20000 }],
+  expertPlusPools: [{ group: 'themed-bonus-finales', pool: 'balance_sky_6x18', cols: 6, rows: 18, style: 'balance', tier: 'Expert+', totalTier: 10, budgetSec: 360, perPuzzleMs: 30000 }],
+  bonusPools: [{ group: 'themed-bonus-finales', pool: 'balance_sky_6x36', cols: 6, rows: 36, style: 'balance', total: 10, budgetSec: 360, perPuzzleMs: 30000 }],
+});
+
+addMultiTierBook({
+  id: 'balance-sym-9x9',
+  name: 'Balance Loop — Symmetry',
+  label: '🪞 Symmetry (9×9)',
+  group: 'Balance Loop',
+  sub: 'Bonus',
+  tiers: '50,200,200,50',
+  expertPlus: 10,
+  balanceGroups: true,
+  interleaveGroups: true,
+  maxRun: 2,
+  blurb: 'Mirror, diagonal, and 180° symmetric Balance Loop hexagons and loops.',
+  pools: [
+    { group: 'themed-bonus', pool: 'balance_sym_rot180_9x9', cols: 9, rows: 9, style: 'balance', layout: 'rot180', needs: [18, 68, 68, 18], budgetSec: 360, perPuzzleMs: 18000 },
+    { group: 'themed-bonus', pool: 'balance_sym_mirror_9x9', cols: 9, rows: 9, style: 'balance', layout: 'mirror', needs: [18, 68, 68, 18], budgetSec: 360, perPuzzleMs: 18000 },
+    { group: 'themed-bonus', pool: 'balance_sym_transpose_9x9', cols: 9, rows: 9, style: 'balance', layout: 'transpose', needs: [18, 68, 68, 18], budgetSec: 360, perPuzzleMs: 18000 },
+  ],
+  expertPlusPools: [
+    { group: 'themed-bonus-finales', pool: 'balance_sym_rot180_9x9', cols: 9, rows: 9, style: 'balance', layout: 'rot180', tier: 'Expert+', totalTier: 4, budgetSec: 240, perPuzzleMs: 25000 },
+    { group: 'themed-bonus-finales', pool: 'balance_sym_mirror_9x9', cols: 9, rows: 9, style: 'balance', layout: 'mirror', tier: 'Expert+', totalTier: 4, budgetSec: 240, perPuzzleMs: 25000 },
+    { group: 'themed-bonus-finales', pool: 'balance_sym_transpose_9x9', cols: 9, rows: 9, style: 'balance', layout: 'transpose', tier: 'Expert+', totalTier: 4, budgetSec: 240, perPuzzleMs: 25000 },
+  ],
+  bonusPools: [
+    { group: 'themed-bonus-finales', pool: 'balance_sym_rot180_13x13', cols: 13, rows: 13, style: 'balance', layout: 'rot180', total: 4, budgetSec: 240, perPuzzleMs: 25000 },
+    { group: 'themed-bonus-finales', pool: 'balance_sym_mirror_13x13', cols: 13, rows: 13, style: 'balance', layout: 'mirror', total: 4, budgetSec: 240, perPuzzleMs: 25000 },
+    { group: 'themed-bonus-finales', pool: 'balance_sym_transpose_13x13', cols: 13, rows: 13, style: 'balance', layout: 'transpose', total: 4, budgetSec: 240, perPuzzleMs: 25000 },
+  ],
 });
 
 // ============================================================ Stuck Endgames (Bonus per top-level genre)

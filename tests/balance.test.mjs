@@ -4,7 +4,7 @@ import {
   compile, solve, isSolved, parseCsv, toCsv, symmetryKey, puzzleHash,
   initialState, propagate, decodeSolution, E_ON, E_OFF, LOOP,
 } from '../js/logic.js';
-import { rate, nextStep, applySets, RULES } from '../js/rating.js';
+import { rate, nextStep, applySets, RULES, detectSymmetries } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
 import { balanceStates } from '../js/variants/balance.js';
 import {
@@ -411,4 +411,14 @@ test('Balance Loop Hard rules (balanceWhiteNoBox, balanceNoEarlyClose, vertexPar
   assert.ok(nwHit, 'clueShade must deduce NW=Outside across straight-forced Balance Loop hexagon');
   const expVP = explainStep(PVP, { rule: 'clueShade', sets: nwHit.sets, info: nwHit.info });
   assert.ok(expVP.text.includes('Balance Loop'), expVP.text);
+});
+
+test('generatePuzzle balance preserves exact clue and loop symmetry for rot180, mirror, and transpose', () => {
+  for (const [layout, symId] of [['rot180', 'rot180'], ['mirror', 'flipH'], ['transpose', 'transpose']]) {
+    const p = generatePuzzle({ rows: 7, cols: 7, style: 'balance', layout, seed: 42, budgetMs: 6000 });
+    assert.ok(p, `expected symmetric balance puzzle for ${layout}`);
+    const P = compile(p);
+    assert.ok(detectSymmetries(P).some((s) => s.id === symId), `missing ${symId} symmetry on ${layout}`);
+    assert.equal(solve(P, { limit: 2 }).count, 1);
+  }
 });

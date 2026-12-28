@@ -2,7 +2,7 @@
 import { compile } from '../logic.js';
 import { rate, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
 import {
-  randomLoop, forEachLoopVertexArms,
+  randomLoop, randomSymmetricLoop, clueOrbitKeys, forEachLoopVertexArms,
   BEGINNER_UPTO, MEDIUM_UPTO,
   checkFullPoolSolvable, pruneRulePass, pruneExactWithRollback,
   rateMatchesTarget, verifyUniqueSolution, attachPuzzleMeta,
@@ -23,11 +23,14 @@ export function allowedShingoki(rows, cols, edges) {
   return out;
 }
 
-/** Generate one verified, human-rated pure Shingoki puzzle (`shingoki`, `shingoki-white`, `shingoki-black`, `shingoki-gray`, `shingoki-allgray`). */
+/** Generate one verified, human-rated pure Shingoki puzzle (`shingoki`, `shingoki-white`, `shingoki-black`, `shingoki-gray`, `shingoki-allgray`; supports `layout`: `'rot180'|'mirror'|'transpose'`). */
 export function generateShingokiPuzzle({
-  rows, cols, style = 'shingoki', targetMix = null, rand, deadline, maxAttempts = Infinity, maxTierIdx, effectiveMaxTier, targetTier,
+  rows, cols, style = 'shingoki', layout = 'none', targetMix = null, rand, deadline, maxAttempts = Infinity, maxTierIdx, effectiveMaxTier, targetTier,
   wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name,
 }) {
+  const symLayout = (layout === 'rot180' || layout === 'mirror' || layout === 'transpose') ? layout : null;
+  if (layout && layout !== 'none' && !symLayout) return null;
+  if (symLayout === 'transpose' && rows !== cols) return null;
   const N = rows * cols;
   const fr = rows - 1, fc = cols - 1;
   const onlyWhite = style === 'shingoki-white';
@@ -35,7 +38,7 @@ export function generateShingokiPuzzle({
   const isGrayMixed = style === 'shingoki-gray';
   const isAllGray = style === 'shingoki-allgray';
   const isGrayStyle = isGrayMixed || isAllGray;
-  const pruneNodeCap = N <= 64 ? 12000 : 25000;
+  const pruneNodeCap = N >= 200 ? 12000 : N <= 64 ? 12000 : 25000;
   const isWithin = (r) => (allowUnsolved && !r.solved) || (r.solved && TIERS.indexOf(r.tier) <= effectiveMaxTier);
   const fastUpto = beginnerOnly ? BEGINNER_UPTO : mediumOnly ? MEDIUM_UPTO : FIRST_LOOKAHEAD;
   const deepStrip = stripMode === 'deep' || wantUnsolved || targetTier === 'Hard' || targetTier === 'Expert';
@@ -51,10 +54,13 @@ export function generateShingokiPuzzle({
   const compileS = (shingoki) => compile({ name, rows, cols, clues: [], shingoki });
 
   for (let attempt = 0; attempt < maxAttempts && Date.now() < deadline; attempt++) {
-    const loop = randomLoop(rows, cols, rand, {
+    const loopOpts = {
       targetFill: (onlyWhite ? 0.44 : 0.36) + 0.22 * rand(),
       steps: Math.max(180, fr * fc * 26),
-    });
+    };
+    const loop = symLayout
+      ? randomSymmetricLoop(rows, cols, rand, symLayout, loopOpts)
+      : randomLoop(rows, cols, rand, loopOpts);
     if (!loop || loop.loopCells < Math.max(12, Math.floor(N * 0.36)) || loop.emptyBorders > 0) continue;
 
     let shInit = allowedShingoki(rows, cols, loop.edges);
@@ -63,15 +69,22 @@ export function generateShingokiPuzzle({
     else if (isAllGray) {
       shInit = shInit.map((s) => ({ r: s.r, c: s.c, t: 'G', n: s.n, _origT: s.t }));
     } else if (isGrayMixed) {
-      shInit = shInit.map((s) => ({
-        r: s.r, c: s.c, t: rand() < 0.48 ? 'G' : s.t, n: s.n, _origT: s.t,
-      }));
-    } else if (wTarget < 0.42) {
+      if (symLayout) {
+        const grayPick = new Map();
+        shInit = shInit.map((s) => {
+          const orbKey = Math.min(...clueOrbitKeys(symLayout, rows, cols, s.r, s.c));
+          if (!grayPick.has(orbKey)) grayPick.set(orbKey, rand() < 0.48);
+          return { r: s.r, c: s.c, t: grayPick.get(orbKey) ? 'G' : s.t, n: s.n, _origT: s.t };
+        });
+      } else {
+        shInit = shInit.map((s) => ({ r: s.r, c: s.c, t: rand() < 0.48 ? 'G' : s.t, n: s.n, _origT: s.t }));
+      }
+    } else if (!symLayout && wTarget < 0.42) {
       const ws = shInit.filter((s) => s.t === 'W');
       const bs = shInit.filter((s) => s.t === 'B');
       const keepW = ws.filter(() => rand() < 0.40);
       shInit = bs.concat(keepW.length >= minW ? keepW : ws.slice(0, minW));
-    } else if (wTarget > 0.58) {
+    } else if (!symLayout && wTarget > 0.58) {
       const ws = shInit.filter((s) => s.t === 'W');
       const bs = shInit.filter((s) => s.t === 'B');
       const keepB = bs.filter(() => rand() < 0.40);
@@ -113,55 +126,76 @@ export function generateShingokiPuzzle({
       if (s.n === 3) return bColBias;
       return bColBias + 0.25;
     };
-    const stripMeta = (list) => list.map(({ r, c, t, n }) => ({ r, c, t, n }));
-    const orderForPrune = (list) => list
-      .map((item) => ({ item, key: rand() * 0.50 + pruneBiasOf(item) }))
-      .sort((a, b) => a.key - b.key)
-      .map((x) => x.item);
 
-    const ordered = orderForPrune(shInit);
-    const p0 = checkFullPoolSolvable(compileS(sortCell(stripMeta(ordered))), {
+    const byCell = new Map();
+    for (let i = 0; i < shInit.length; i++) byCell.set(shInit[i].r * cols + shInit[i].c, i);
+    const seenOrbit = new Uint8Array(shInit.length);
+    const units = [];
+    for (let i = 0; i < shInit.length; i++) {
+      if (seenOrbit[i]) continue;
+      const s = shInit[i];
+      const idxs = [];
+      if (symLayout) {
+        for (const ck of clueOrbitKeys(symLayout, rows, cols, s.r, s.c)) {
+          const j = byCell.get(ck);
+          if (j !== undefined && !seenOrbit[j]) { seenOrbit[j] = 1; idxs.push(j); }
+        }
+      } else {
+        seenOrbit[i] = 1;
+        idxs.push(i);
+      }
+      if (idxs.length) units.push({ idxs, bias: pruneBiasOf(s), key: rand() * 0.50 + pruneBiasOf(s) });
+    }
+    units.sort((a, b) => a.key - b.key);
+
+    const p0 = checkFullPoolSolvable(compileS(sortCell(shInit.map(({ r, c, t, n }) => ({ r, c, t, n })))), {
       beginnerOnly, mediumOnly, fastUpto, pruneNodeCap, skipPropagateForBeginner: true,
     });
     if (!p0.ok) continue;
 
-    const active = new Uint8Array(ordered.length).fill(1);
-    let activeCount = ordered.length;
+    const activeU = new Uint8Array(units.length).fill(1);
+    let activeCount = shInit.length;
     const compileCurrent = () => {
       const cur = [];
-      for (let i = 0; i < ordered.length; i++) if (active[i]) cur.push({ r: ordered[i].r, c: ordered[i].c, t: ordered[i].t, n: ordered[i].n });
+      for (let ui = 0; ui < units.length; ui++) {
+        if (!activeU[ui]) continue;
+        for (const idx of units[ui].idxs) {
+          const it = shInit[idx];
+          cur.push({ r: it.r, c: it.c, t: it.t, n: it.n });
+        }
+      }
       return compileS(sortCell(cur));
     };
-    const canDropIdx = () => activeCount > minClues;
-    const applyDropIdx = (idx) => {
-      active[idx] = 0;
-      activeCount--;
-      return () => { active[idx] = 1; activeCount++; };
+    const canDropUnit = (ui) => activeCount - units[ui].idxs.length >= minClues;
+    const applyDropUnit = (ui) => {
+      activeU[ui] = 0;
+      activeCount -= units[ui].idxs.length;
+      return () => { activeU[ui] = 1; activeCount += units[ui].idxs.length; };
     };
-    const buildActiveIdxs = (reOrder) => {
+    const buildActiveUnits = (reOrder) => {
       const rem = [];
-      for (let i = 0; i < ordered.length; i++) if (active[i]) rem.push(i);
+      for (let ui = 0; ui < units.length; ui++) if (activeU[ui]) rem.push(ui);
       if (!reOrder) { rem.reverse(); return rem; }
       return rem
-        .map((idx) => ({ idx, key: rand() * 0.50 + pruneBiasOf(ordered[idx]) }))
+        .map((ui) => ({ ui, key: rand() * 0.50 + units[ui].bias }))
         .sort((a, b) => b.key - a.key)
-        .map((x) => x.idx);
+        .map((x) => x.ui);
     };
 
     if (p0.baseTight) {
-      pruneRulePass(buildActiveIdxs(false), {
-        deadline, canAct: canDropIdx, applyAct: applyDropIdx, compileCurrent, mode: 'propagate',
+      pruneRulePass(buildActiveUnits(false), {
+        deadline, canAct: canDropUnit, applyAct: applyDropUnit, compileCurrent, mode: 'propagate',
       });
     }
-    pruneRulePass(buildActiveIdxs(true), {
-      deadline, canAct: canDropIdx, applyAct: applyDropIdx, compileCurrent, mode: 'rules', fastUpto,
+    pruneRulePass(buildActiveUnits(true), {
+      deadline, canAct: canDropUnit, applyAct: applyDropUnit, compileCurrent, mode: 'rules', fastUpto,
     });
 
     const { cachedRated } = pruneExactWithRollback({
-      buildPass2Actions: () => buildActiveIdxs(true),
+      buildPass2Actions: () => buildActiveUnits(true),
       deadline,
-      canAct: canDropIdx,
-      applyAct: applyDropIdx,
+      canAct: canDropUnit,
+      applyAct: applyDropUnit,
       compileCurrent,
       pruneNodeCap,
       maxStrips: (rem) => (deepStrip ? rem.length : Math.max(2, Math.min(8, Math.ceil(rem.length * 0.45)))),
@@ -176,9 +210,10 @@ export function generateShingokiPuzzle({
     if (Date.now() >= deadline) break;
     const fin = [];
     let wCount = 0, bCount = 0, gCount = 0, gStraight = 0, gTurn = 0;
-    for (let i = 0; i < ordered.length; i++) {
-      if (active[i]) {
-        const it = ordered[i];
+    for (let ui = 0; ui < units.length; ui++) {
+      if (!activeU[ui]) continue;
+      for (const idx of units[ui].idxs) {
+        const it = shInit[idx];
         if (it.t === 'W') wCount++;
         else if (it.t === 'B') bCount++;
         else {
@@ -191,7 +226,7 @@ export function generateShingokiPuzzle({
     }
     if (fin.length < minClues || wCount < minW || bCount < minB || gCount < minG) continue;
     if (isGrayStyle && (gStraight < 1 || gTurn < 1)) continue;
-    if (!onlyWhite && !onlyBlack && !isGrayStyle) {
+    if (!onlyWhite && !onlyBlack && !isGrayStyle && !symLayout) {
       const wFrac = wCount / fin.length;
       if (wTarget < 0.42 && wFrac > 0.44) continue;
       if (wTarget > 0.58 && wFrac < 0.56) continue;

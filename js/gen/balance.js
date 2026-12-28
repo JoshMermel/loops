@@ -3,7 +3,7 @@
 import { compile } from '../logic.js';
 import { rate, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
 import {
-  randomLoop, tightLoop, forEachLoopVertexArms,
+  randomLoop, randomSymmetricLoop, clueOrbitKeys, tightLoop, forEachLoopVertexArms,
   BEGINNER_UPTO, MEDIUM_UPTO,
   checkFullPoolSolvable, pruneRulePass, pruneExactWithRollback,
   rateMatchesTarget, verifyUniqueSolution, attachPuzzleMeta,
@@ -24,17 +24,20 @@ export function allowedBalance(rows, cols, edges) {
   return out;
 }
 
-/** Generate one verified, human-rated pure Balance Loop puzzle (`balance`, `balance-unnumbered`, `balance-white`, `balance-black`). */
+/** Generate one verified, human-rated pure Balance Loop puzzle (`balance`, `balance-unnumbered`, `balance-white`, `balance-black`; supports `layout`: `'rot180'|'mirror'|'transpose'`). */
 export function generateBalancePuzzle({
-  rows, cols, style = 'balance', targetMix = null, rand, deadline, maxAttempts = Infinity, maxTierIdx, effectiveMaxTier, targetTier,
+  rows, cols, style = 'balance', layout = 'none', targetMix = null, rand, deadline, maxAttempts = Infinity, maxTierIdx, effectiveMaxTier, targetTier,
   wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name,
 }) {
+  const symLayout = (layout === 'rot180' || layout === 'mirror' || layout === 'transpose') ? layout : null;
+  if (layout && layout !== 'none' && !symLayout) return null;
+  if (symLayout === 'transpose' && rows !== cols) return null;
   const N = rows * cols;
   const fr = rows - 1, fc = cols - 1;
   const isUnnumbered = style === 'balance-unnumbered';
   const onlyWhite = style === 'balance-white';
   const onlyBlack = style === 'balance-black';
-  const pruneNodeCap = N <= 64 ? 12000 : 25000;
+  const pruneNodeCap = N >= 200 ? 12000 : N <= 64 ? 12000 : 25000;
   const isWithin = (r) => (allowUnsolved && !r.solved) || (r.solved && TIERS.indexOf(r.tier) <= effectiveMaxTier);
   const fastUpto = beginnerOnly ? BEGINNER_UPTO : mediumOnly ? MEDIUM_UPTO : FIRST_LOOKAHEAD;
   const deepStrip = stripMode === 'deep' || wantUnsolved || targetTier === 'Expert' || (!isUnnumbered && targetTier === 'Hard');
@@ -50,25 +53,24 @@ export function generateBalancePuzzle({
   const compileB = (balance) => compile({ name, rows, cols, clues: [], balance });
 
   for (let attempt = 0; attempt < maxAttempts && Date.now() < deadline; attempt++) {
-    const loop = onlyWhite && rand() < 0.72
-      ? tightLoop(rows, cols, rand)
-      : randomLoop(rows, cols, rand, {
-        targetFill: (onlyWhite ? 0.52 : 0.36) + 0.24 * rand(),
-        steps: Math.max(180, fr * fc * 26),
-      });
+    const loopOpts = {
+      targetFill: (onlyWhite ? 0.52 : 0.36) + 0.24 * rand(),
+      steps: Math.max(180, fr * fc * 26),
+    };
+    const loop = symLayout
+      ? randomSymmetricLoop(rows, cols, rand, symLayout, loopOpts)
+      : (onlyWhite && rand() < 0.72 ? tightLoop(rows, cols, rand) : randomLoop(rows, cols, rand, loopOpts));
     if (!loop || loop.loopCells < Math.max(12, Math.floor(N * 0.36)) || loop.emptyBorders > 0) continue;
 
     let blInit = allowedBalance(rows, cols, loop.edges);
     if (onlyWhite) blInit = blInit.filter((b) => b.t === 'W');
     else if (onlyBlack) blInit = blInit.filter((b) => b.t === 'B');
-    else if (!isUnnumbered && wTarget < 0.42) {
-      // Pre-thin White circles when aiming for a Black-heavy puzzle so Beginner/Medium also hit <42% W
+    else if (!symLayout && !isUnnumbered && wTarget < 0.42) {
       const ws = blInit.filter((b) => b.t === 'W');
       const bs = blInit.filter((b) => b.t === 'B');
       const keepW = ws.filter(() => rand() < 0.40);
       blInit = bs.concat(keepW.length >= minW ? keepW : ws.slice(0, minW));
-    } else if (!isUnnumbered && wTarget > 0.58) {
-      // Pre-thin Black circles when aiming for a White-heavy puzzle so Beginner/Medium also hit >58% W
+    } else if (!symLayout && !isUnnumbered && wTarget > 0.58) {
       const ws = blInit.filter((b) => b.t === 'W');
       const bs = blInit.filter((b) => b.t === 'B');
       const keepB = bs.filter(() => rand() < 0.40);
@@ -79,7 +81,8 @@ export function generateBalancePuzzle({
     for (const b of blInit) if (b.t === 'W') initW++; else initB++;
     if (initW < minW || initB < minB) continue;
 
-    // Pre-blank a subset of initial clues (or all clues for `balance-unnumbered`)
+    // Pre-blank a subset of initial clues (per symmetry orbit when symLayout is set)
+    const blankOrbitPick = symLayout ? new Map() : null;
     const seeded = blInit.map((b) => {
       if (isUnnumbered) return { r: b.r, c: b.c, t: b.t, n: 0 };
       const blankProb = onlyWhite
@@ -87,11 +90,15 @@ export function generateBalancePuzzle({
         : beginnerOnly
           ? (b.n <= 3 ? 0.22 : 0.12)
           : (b.n <= 3 ? 0.42 : 0.22);
+      if (blankOrbitPick) {
+        const orbKey = Math.min(...clueOrbitKeys(symLayout, rows, cols, b.r, b.c));
+        if (!blankOrbitPick.has(orbKey)) blankOrbitPick.set(orbKey, rand() < blankProb);
+        return { r: b.r, c: b.c, t: b.t, n: blankOrbitPick.get(orbKey) ? 0 : b.n };
+      }
       return { r: b.r, c: b.c, t: b.t, n: rand() < blankProb ? 0 : b.n };
     });
 
     // Pruning bias: respect `targetMix` W/B skew (negative = keep longer, positive = drop sooner)
-    // Note: random loops naturally produce ~40% W / 60% B, so balanced (0.5) mildly protects W.
     const wBias = (onlyWhite || onlyBlack) ? 0.0
       : wTarget > 0.58 ? -0.65
       : wTarget < 0.42 ? 0.45
@@ -107,70 +114,90 @@ export function generateBalancePuzzle({
       if (b.n >= 4) return colBias - 0.20;
       return colBias + 0.15;
     };
-    const orderForPrune = (list) => list
-      .map((item) => ({ item, key: rand() * 0.50 + pruneBiasOf(item) }))
-      .sort((a, b) => a.key - b.key)
-      .map((x) => x.item);
 
-    const ordered = orderForPrune(seeded);
-    const p0 = checkFullPoolSolvable(compileB(sortCell(ordered)), {
+    const byCell = new Map();
+    for (let i = 0; i < seeded.length; i++) byCell.set(seeded[i].r * cols + seeded[i].c, i);
+    const seenOrbit = new Uint8Array(seeded.length);
+    const units = [];
+    for (let i = 0; i < seeded.length; i++) {
+      if (seenOrbit[i]) continue;
+      const b = seeded[i];
+      const idxs = [];
+      if (symLayout) {
+        for (const ck of clueOrbitKeys(symLayout, rows, cols, b.r, b.c)) {
+          const j = byCell.get(ck);
+          if (j !== undefined && !seenOrbit[j]) { seenOrbit[j] = 1; idxs.push(j); }
+        }
+      } else {
+        seenOrbit[i] = 1;
+        idxs.push(i);
+      }
+      if (idxs.length) units.push({ idxs, bias: pruneBiasOf(b), key: rand() * 0.50 + pruneBiasOf(b) });
+    }
+    units.sort((a, b) => a.key - b.key);
+
+    const p0 = checkFullPoolSolvable(compileB(sortCell(seeded)), {
       beginnerOnly, mediumOnly, fastUpto, pruneNodeCap, skipPropagateForBeginner: true,
     });
     if (!p0.ok) continue;
 
-    const active = new Uint8Array(ordered.length).fill(1);
-    const blanked = new Uint8Array(ordered.length);
-    for (let i = 0; i < ordered.length; i++) if (ordered[i].n === 0) blanked[i] = 1;
-    let activeCount = ordered.length;
+    const activeU = new Uint8Array(units.length).fill(1);
+    const blankedU = new Uint8Array(units.length);
+    for (let ui = 0; ui < units.length; ui++) if (seeded[units[ui].idxs[0]].n === 0) blankedU[ui] = 1;
+    let activeCount = seeded.length;
 
     const compileCurrent = () => {
       const cur = [];
-      for (let i = 0; i < ordered.length; i++) {
-        if (!active[i]) continue;
-        cur.push({ r: ordered[i].r, c: ordered[i].c, t: ordered[i].t, n: blanked[i] ? 0 : ordered[i].n });
+      for (let ui = 0; ui < units.length; ui++) {
+        if (!activeU[ui]) continue;
+        const isBlank = blankedU[ui] === 1;
+        for (const idx of units[ui].idxs) {
+          const it = seeded[idx];
+          cur.push({ r: it.r, c: it.c, t: it.t, n: isBlank ? 0 : it.n });
+        }
       }
       return compileB(sortCell(cur));
     };
-    const canDropIdx = () => activeCount > minClues;
-    const applyDropIdx = (idx) => {
-      active[idx] = 0;
-      activeCount--;
-      return () => { active[idx] = 1; activeCount++; };
+    const canDropUnit = (ui) => activeCount - units[ui].idxs.length >= minClues;
+    const applyDropUnit = (ui) => {
+      activeU[ui] = 0;
+      activeCount -= units[ui].idxs.length;
+      return () => { activeU[ui] = 1; activeCount += units[ui].idxs.length; };
     };
-    const buildActiveIdxs = (reOrder) => {
+    const buildActiveUnits = (reOrder) => {
       const rem = [];
-      for (let i = 0; i < ordered.length; i++) if (active[i]) rem.push(i);
+      for (let ui = 0; ui < units.length; ui++) if (activeU[ui]) rem.push(ui);
       if (!reOrder) { rem.reverse(); return rem; }
       return rem
-        .map((idx) => ({ idx, key: rand() * 0.50 + pruneBiasOf(ordered[idx]) }))
+        .map((ui) => ({ ui, key: rand() * 0.50 + units[ui].bias }))
         .sort((a, b) => b.key - a.key)
-        .map((x) => x.idx);
+        .map((x) => x.ui);
     };
 
     if (p0.baseTight) {
-      pruneRulePass(buildActiveIdxs(false), {
-        deadline, canAct: canDropIdx, applyAct: applyDropIdx, compileCurrent, mode: 'propagate',
+      pruneRulePass(buildActiveUnits(false), {
+        deadline, canAct: canDropUnit, applyAct: applyDropUnit, compileCurrent, mode: 'propagate',
       });
     }
-    pruneRulePass(buildActiveIdxs(true), {
-      deadline, canAct: canDropIdx, applyAct: applyDropIdx, compileCurrent, mode: 'rules', fastUpto,
+    pruneRulePass(buildActiveUnits(true), {
+      deadline, canAct: canDropUnit, applyAct: applyDropUnit, compileCurrent, mode: 'rules', fastUpto,
     });
 
-    // Optional number-blanking pass: strip a few redundant numbers into blank circles while preserving fast solvability
+    // Optional number-blanking pass (per symmetry orbit): strip a few redundant numbers into blank circles
     if (!isUnnumbered) {
-      const numIdxs = [];
-      for (let i = 0; i < ordered.length; i++) if (active[i] && !blanked[i]) numIdxs.push(i);
-      if (numIdxs.length > 3) {
-        const shuffledNums = numIdxs.map((idx) => ({ idx, k: rand() })).sort((a, b) => a.k - b.k).map((x) => x.idx);
-        const blankLimit = Math.max(1, Math.floor(numIdxs.length * (onlyWhite ? 0.25 : 0.40)));
+      const numUnits = [];
+      for (let ui = 0; ui < units.length; ui++) if (activeU[ui] && !blankedU[ui]) numUnits.push(ui);
+      if (numUnits.length > 3) {
+        const shuffledNums = numUnits.map((ui) => ({ ui, k: rand() })).sort((a, b) => a.k - b.k).map((x) => x.ui);
+        const blankLimit = Math.max(1, Math.floor(numUnits.length * (onlyWhite ? 0.25 : 0.40)));
         let blanksAdded = 0;
         pruneRulePass(shuffledNums, {
           deadline,
           canAct: () => blanksAdded < blankLimit,
-          applyAct: (idx) => {
-            blanked[idx] = 1;
+          applyAct: (ui) => {
+            blankedU[ui] = 1;
             blanksAdded++;
-            return () => { blanked[idx] = 0; blanksAdded--; };
+            return () => { blankedU[ui] = 0; blanksAdded--; };
           },
           compileCurrent,
           mode: 'rules',
@@ -180,10 +207,10 @@ export function generateBalancePuzzle({
     }
 
     const { cachedRated } = pruneExactWithRollback({
-      buildPass2Actions: () => buildActiveIdxs(true),
+      buildPass2Actions: () => buildActiveUnits(true),
       deadline,
-      canAct: canDropIdx,
-      applyAct: applyDropIdx,
+      canAct: canDropUnit,
+      applyAct: applyDropUnit,
       compileCurrent,
       pruneNodeCap,
       maxStrips: (rem) => (deepStrip ? rem.length : Math.max(2, Math.min(8, Math.ceil(rem.length * 0.45)))),
@@ -199,15 +226,19 @@ export function generateBalancePuzzle({
     const fin = [];
     let wCount = 0, bCount = 0, numCount = 0, blankCount = 0;
     const distinctN = new Set();
-    for (let i = 0; i < ordered.length; i++) {
-      if (!active[i]) continue;
-      const n = blanked[i] ? 0 : ordered[i].n;
-      if (ordered[i].t === 'W') wCount++; else bCount++;
-      if (n > 0) { numCount++; distinctN.add(n); } else blankCount++;
-      fin.push({ r: ordered[i].r, c: ordered[i].c, t: ordered[i].t, n });
+    for (let ui = 0; ui < units.length; ui++) {
+      if (!activeU[ui]) continue;
+      const isBlank = blankedU[ui] === 1;
+      for (const idx of units[ui].idxs) {
+        const it = seeded[idx];
+        const n = isBlank ? 0 : it.n;
+        if (it.t === 'W') wCount++; else bCount++;
+        if (n > 0) { numCount++; distinctN.add(n); } else blankCount++;
+        fin.push({ r: it.r, c: it.c, t: it.t, n });
+      }
     }
     if (fin.length < minClues || wCount < minW || bCount < minB) continue;
-    if (!onlyWhite && !onlyBlack && !isUnnumbered) {
+    if (!onlyWhite && !onlyBlack && !isUnnumbered && !symLayout) {
       const wFrac = wCount / fin.length;
       if (wTarget < 0.42 && wFrac > 0.44) continue;
       if (wTarget > 0.58 && wFrac < 0.56) continue;

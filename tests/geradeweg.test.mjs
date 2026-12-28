@@ -4,7 +4,7 @@ import {
   compile, solve, isSolved, parseCsv, toCsv, symmetryKey, puzzleHash,
   initialState, propagate, decodeSolution, E_ON, E_OFF,
 } from '../js/logic.js';
-import { rate, nextStep } from '../js/rating.js';
+import { rate, nextStep, detectSymmetries } from '../js/rating.js';
 import { findFaceClue } from '../js/faceparity.js';
 import { explainStep } from '../js/explain.js';
 import { geradeStates } from '../js/variants/geradeweg.js';
@@ -390,5 +390,15 @@ test('geradePair checks shared watch-edges (L6) and explains cleanly', () => {
   for (const [k, x, v] of watchHit.sets) {
     assert.equal(k, 'e');
     for (const s of sols) assert.equal(s.e[x], v);
+  }
+});
+
+test('generatePuzzle geradeweg preserves exact clue and loop symmetry for rot180, mirror, and transpose', () => {
+  for (const [layout, symId] of [['rot180', 'rot180'], ['mirror', 'flipH'], ['transpose', 'transpose']]) {
+    const p = generatePuzzle({ rows: 7, cols: 7, style: 'geradeweg', layout, seed: 42, budgetMs: 6000 });
+    assert.ok(p, `expected symmetric geradeweg puzzle for ${layout}`);
+    const P = compile(p);
+    assert.ok(detectSymmetries(P).some((s) => s.id === symId), `missing ${symId} symmetry on ${layout}`);
+    assert.equal(solve(P, { limit: 2 }).count, 1);
   }
 });

@@ -3110,6 +3110,40 @@
       "v": "78ddea4735"
     },
     {
+      "id": "geradeweg-sky-6x18",
+      "name": "Geradeweg — Skyscraper",
+      "label": "🏙️ Skyscraper (6×18)",
+      "file": "data/geradeweg-sky-6x18.csv",
+      "count": 520,
+      "v": "6fd7f2bf36",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 201,
+        "Expert": 69
+      },
+      "group": "Geradeweg",
+      "sub": "Bonus",
+      "blurb": "Tall, narrow Geradeweg towers with long vertical straight runs."
+    },
+    {
+      "id": "geradeweg-sym-9x9",
+      "name": "Geradeweg — Symmetry",
+      "label": "🪞 Symmetry (9×9)",
+      "file": "data/geradeweg-sym-9x9.csv",
+      "count": 520,
+      "v": "b6fff29490",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 201,
+        "Hard": 205,
+        "Expert": 64
+      },
+      "group": "Geradeweg",
+      "sub": "Bonus",
+      "blurb": "Mirror, diagonal, and 180° symmetric Geradeweg clues and loops."
+    },
+    {
       "id": "shingoki-8x8-beginner",
       "name": "Shingoki 8×8 Beginner",
       "label": "Beginner",
@@ -3418,6 +3452,40 @@
       "v": "9d104c3090"
     },
     {
+      "id": "shingoki-sky-6x18",
+      "name": "Shingoki — Skyscraper",
+      "label": "🏙️ Skyscraper (6×18)",
+      "file": "data/shingoki-sky-6x18.csv",
+      "count": 513,
+      "v": "4966ee3acf",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 201,
+        "Hard": 201,
+        "Expert": 61
+      },
+      "group": "Shingoki",
+      "sub": "Bonus",
+      "blurb": "Tall, narrow Shingoki towers with sweeping vertical arm sums."
+    },
+    {
+      "id": "shingoki-sym-9x9",
+      "name": "Shingoki — Symmetry",
+      "label": "🪞 Symmetry (9×9)",
+      "file": "data/shingoki-sym-9x9.csv",
+      "count": 520,
+      "v": "e16618b5cf",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 202,
+        "Hard": 205,
+        "Expert": 63
+      },
+      "group": "Shingoki",
+      "sub": "Bonus",
+      "blurb": "Mirror, diagonal, and 180° symmetric Shingoki diamonds and loops."
+    },
+    {
       "id": "balance-8x8-beginner",
       "name": "Balance Loop 8×8 Beginner",
       "label": "Beginner",
@@ -3705,6 +3773,40 @@
         "Expert": 4
       },
       "v": "249992a81b"
+    },
+    {
+      "id": "balance-sky-6x18",
+      "name": "Balance Loop — Skyscraper",
+      "label": "🏙️ Skyscraper (6×18)",
+      "file": "data/balance-sky-6x18.csv",
+      "count": 520,
+      "v": "848b66afba",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 70
+      },
+      "group": "Balance Loop",
+      "sub": "Bonus",
+      "blurb": "Tall, narrow Balance Loop towers balancing vertical and horizontal arms."
+    },
+    {
+      "id": "balance-sym-9x9",
+      "name": "Balance Loop — Symmetry",
+      "label": "🪞 Symmetry (9×9)",
+      "file": "data/balance-sym-9x9.csv",
+      "count": 520,
+      "v": "719dbaab89",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 201,
+        "Hard": 204,
+        "Expert": 65
+      },
+      "group": "Balance Loop",
+      "sub": "Bonus",
+      "blurb": "Mirror, diagonal, and 180° symmetric Balance Loop hexagons and loops."
     },
     {
       "id": "masyu-stuck",
