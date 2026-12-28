@@ -205,8 +205,9 @@ function ensureSegScratch(numEdges) {
 /**
  * Tally per-edge ON/OFF counts across every feasible two-arm placement (including conditional
  * endpoint 90° turn forcings). Returns `{ count, seq, stamp, onCnt, offCnt }`.
+ * When `skipFeas` is true, `placements[0..limit-1]` are already known feasible under `st`.
  */
-function tallyTwoArmPlacements(P, st, placements, limit = placements.length) {
+function tallyTwoArmPlacements(P, st, placements, limit = placements.length, skipFeas = false) {
   const e = st.e;
   const cell = st.cell;
   ensureSegScratch(P.numEdges);
@@ -221,35 +222,37 @@ function tallyTwoArmPlacements(P, st, placements, limit = placements.length) {
   for (let pi = 0; pi < limit; pi++) {
     const pl = placements[pi];
     const on = pl.onEdges;
-    let ok = true;
-    for (let j = 0; j < on.length; j++) {
-      if (e[on[j]] === E_OFF) { ok = false; break; }
-    }
-    if (!ok) continue;
-
+    const off = pl.offEdges;
     const e1p0 = pl.end1p0, e1p1 = pl.end1p1;
     const e1v0 = e1p0 >= 0 ? e[e1p0] : E_OFF;
     const e1v1 = e1p1 >= 0 ? e[e1p1] : E_OFF;
-    if ((e1v0 === E_OFF && e1v1 === E_OFF) || (e1v0 === E_ON && e1v1 === E_ON)) continue;
-
     const e2p0 = pl.end2p0, e2p1 = pl.end2p1;
     const e2v0 = e2p0 >= 0 ? e[e2p0] : E_OFF;
     const e2v1 = e2p1 >= 0 ? e[e2p1] : E_OFF;
-    if ((e2v0 === E_OFF && e2v1 === E_OFF) || (e2v0 === E_ON && e2v1 === E_ON)) continue;
 
-    const off = pl.offEdges;
-    for (let j = 0; j < off.length; j++) {
-      if (e[off[j]] === E_ON) { ok = false; break; }
-    }
-    if (!ok) continue;
-
-    if (cell) {
-      if (cell[pl.end1] === OFF || cell[pl.end2] === OFF) continue;
-      const mc = pl.midCells;
-      for (let j = 0; j < mc.length; j++) {
-        if (cell[mc[j]] === OFF) { ok = false; break; }
+    if (!skipFeas) {
+      let ok = true;
+      for (let j = 0; j < on.length; j++) {
+        if (e[on[j]] === E_OFF) { ok = false; break; }
       }
       if (!ok) continue;
+
+      if ((e1v0 === E_OFF && e1v1 === E_OFF) || (e1v0 === E_ON && e1v1 === E_ON)) continue;
+      if ((e2v0 === E_OFF && e2v1 === E_OFF) || (e2v0 === E_ON && e2v1 === E_ON)) continue;
+
+      for (let j = 0; j < off.length; j++) {
+        if (e[off[j]] === E_ON) { ok = false; break; }
+      }
+      if (!ok) continue;
+
+      if (cell) {
+        if (cell[pl.end1] === OFF || cell[pl.end2] === OFF) continue;
+        const mc = pl.midCells;
+        for (let j = 0; j < mc.length; j++) {
+          if (cell[mc[j]] === OFF) { ok = false; break; }
+        }
+        if (!ok) continue;
+      }
     }
 
     count++;
@@ -670,17 +673,39 @@ export function findTwoArmPair(P, st, clues, wakeOff, wakeData, opts = null) {
       if (pairSeenKey[key] === keySeq) continue;
 
       simE[x] = tryVal;
+      // Every pl in pairFeasA was already feasible under `st`; only edge `x` changed to `tryVal`
       let subLen = 0;
-      for (let i = 0; i < feasLen; i++) {
-        const pl = pairFeasA[i];
-        if (twoArmPlacementFeasible(simSt, pl)) pairSubA[subLen++] = pl;
+      if (tryVal === E_ON) {
+        for (let i = 0; i < feasLen; i++) {
+          const pl = pairFeasA[i];
+          if ((pl.end1p0 === x && pl.end1p1 >= 0 && simE[pl.end1p1] === E_ON)
+            || (pl.end1p1 === x && pl.end1p0 >= 0 && simE[pl.end1p0] === E_ON)
+            || (pl.end2p0 === x && pl.end2p1 >= 0 && simE[pl.end2p1] === E_ON)
+            || (pl.end2p1 === x && pl.end2p0 >= 0 && simE[pl.end2p0] === E_ON)) continue;
+          const off = pl.offEdges;
+          let bad = false;
+          for (let j = 0; j < off.length; j++) if (off[j] === x) { bad = true; break; }
+          if (!bad) pairSubA[subLen++] = pl;
+        }
+      } else {
+        for (let i = 0; i < feasLen; i++) {
+          const pl = pairFeasA[i];
+          if ((pl.end1p0 === x && (pl.end1p1 < 0 || simE[pl.end1p1] === E_OFF))
+            || (pl.end1p1 === x && (pl.end1p0 < 0 || simE[pl.end1p0] === E_OFF))
+            || (pl.end2p0 === x && (pl.end2p1 < 0 || simE[pl.end2p1] === E_OFF))
+            || (pl.end2p1 === x && (pl.end2p0 < 0 || simE[pl.end2p0] === E_OFF))) continue;
+          const on = pl.onEdges;
+          let bad = false;
+          for (let j = 0; j < on.length; j++) if (on[j] === x) { bad = true; break; }
+          if (!bad) pairSubA[subLen++] = pl;
+        }
       }
       if (subLen === 0 || subLen === feasLen) {
         simE[x] = E_UNKNOWN;
         continue;
       }
 
-      const { count, hasH, hasV, hasC, seq, stamp, onCnt, offCnt } = tallyTwoArmPlacements(P, simSt, pairSubA, subLen);
+      const { count, hasH, hasV, hasC, seq, stamp, onCnt, offCnt } = tallyTwoArmPlacements(P, simSt, pairSubA, subLen, true);
       let appLen = 0;
       applied[appLen++] = x;
       let forcedEdge = -1, forcedEdgeVal = 0;
@@ -790,6 +815,7 @@ export function findTwoArmPair(P, st, clues, wakeOff, wakeData, opts = null) {
   };
 
   // Pass 1: direct exit edges incident to clue A
+  const multiClues = includeWatchEdges ? [] : null;
   for (let a = 0; a < clues.length; a++) {
     const clA = clues[a];
     const plsA = getPlacements(st, clA);
@@ -799,6 +825,7 @@ export function findTwoArmPair(P, st, clues, wakeOff, wakeData, opts = null) {
       if (twoArmPlacementFeasible(st, pl)) pairFeasA[feasLen++] = pl;
     }
     if (feasLen < 2) continue;
+    if (multiClues) multiClues.push(a);
 
     const c4 = clA.cell * 4;
     const weA = clA.watchEdges;
@@ -813,7 +840,8 @@ export function findTwoArmPair(P, st, clues, wakeOff, wakeData, opts = null) {
   // Pre-tally each clue's feasible placements once so we skip edges that cannot force any new
   // edge on clue A in O(1) (bit-identical to testing every watchEdge).
   if (includeWatchEdges && out.length === 0) {
-    for (let a = 0; a < clues.length; a++) {
+    for (let mi = 0; mi < multiClues.length; mi++) {
+      const a = multiClues[mi];
       const clA = clues[a];
       const plsA = getPlacements(st, clA);
       let feasLen = 0;
@@ -821,12 +849,11 @@ export function findTwoArmPair(P, st, clues, wakeOff, wakeData, opts = null) {
         const pl = plsA[i];
         if (twoArmPlacementFeasible(st, pl)) pairFeasA[feasLen++] = pl;
       }
-      if (feasLen < 2) continue;
 
       const c4 = clA.cell * 4;
       const inc0 = ed[c4], inc1 = ed[c4 + 1], inc2 = ed[c4 + 2], inc3 = ed[c4 + 3];
       const weA = clA.watchEdges;
-      const { seq, stamp, onCnt, offCnt } = tallyTwoArmPlacements(P, st, pairFeasA, feasLen);
+      const { seq, stamp, onCnt, offCnt } = tallyTwoArmPlacements(P, st, pairFeasA, feasLen, true);
       let maxCnt = 0;
       for (let i = 0; i < weA.length; i++) {
         const y = weA[i];

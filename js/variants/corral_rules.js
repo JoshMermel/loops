@@ -2250,45 +2250,114 @@ function findCorralEscape(P, st, opts = null) {
   return out;
 }
 
+// Reusable scratch buffers for single-pass O(V+E) Tarjan articulation points in `findCorralArticulations`
+let krArtCap = 0;
+let krArtCol = new Int8Array(0);
+let krArtTarget = new Uint8Array(0);
+let krArtDisc = new Int32Array(0);
+let krArtLow = new Int32Array(0);
+let krArtTCnt = new Int32Array(0);
+let krArtMark = new Uint8Array(0);
+let krArtStackU = new Int32Array(0);
+let krArtStackE = new Int32Array(0);
+let krArtStackPE = new Int32Array(0);
+
+function ensureKrArtScratch(V) {
+  if (krArtCap >= V) return;
+  krArtCap = Math.max(V, krArtCap * 2, 64);
+  krArtCol = new Int8Array(krArtCap);
+  krArtTarget = new Uint8Array(krArtCap);
+  krArtDisc = new Int32Array(krArtCap);
+  krArtLow = new Int32Array(krArtCap);
+  krArtTCnt = new Int32Array(krArtCap);
+  krArtMark = new Uint8Array(krArtCap);
+  krArtStackU = new Int32Array(krArtCap);
+  krArtStackE = new Int32Array(krArtCap);
+  krArtStackPE = new Int32Array(krArtCap);
+}
+
 function findCorralArticulations(P, e, faceArr, side, banEdges = null) {
   const { F, EXT, V, head, to, next } = buildCorralDualGraph(P, e, banEdges);
   const forbid = side === FACE_IN ? FACE_OUT : FACE_IN;
   const faceExt = P.hasVoids ? P.faceExterior : null;
   const faceRep = P.faceRep || null;
-  const col = new Int8Array(V);
+  ensureKrArtScratch(V);
+  const col = krArtCol;
+  const isTarget = krArtTarget;
+  isTarget.fill(0, 0, V);
   col[EXT] = FACE_OUT;
-  const targets = [];
+  let firstTarget = -1;
+  let targetCount = 0;
   for (let f = 0; f < F; f++) {
     if ((faceExt && faceExt[f]) || (faceRep && faceRep[f] !== f)) { col[f] = -1; continue; }
     col[f] = faceArr[f];
-    if (faceArr[f] === side) targets.push(f);
+    if (faceArr[f] === side) {
+      isTarget[f] = 1;
+      if (firstTarget < 0) firstTarget = f;
+      targetCount++;
+    }
   }
-  if (side === FACE_OUT) targets.push(EXT);
-  if (targets.length < 2) return new Set();
+  if (side === FACE_OUT) {
+    isTarget[EXT] = 1;
+    if (firstTarget < 0) firstTarget = EXT;
+    targetCount++;
+  }
+  if (targetCount < 2) return new Set();
 
-  const vis = new Uint8Array(V);
-  const q = new Int32Array(V);
-  const connectedWithout = (banNode) => {
-    const start = targets[0];
-    if (start === banNode) return true;
-    vis.fill(0);
-    let qh = 0, qt = 0;
-    vis[start] = 1; q[qt++] = start;
-    while (qh < qt) {
-      const u = q[qh++];
-      for (let he = head[u]; he !== -1; he = next[he]) {
-        const w = to[he];
-        if (w !== banNode && !vis[w] && col[w] !== forbid && col[w] !== -1) { vis[w] = 1; q[qt++] = w; }
+  // Single-pass iterative Tarjan DFS rooted at `firstTarget` (which has col === side !== 0, so never a blank candidate)
+  const disc = krArtDisc;
+  const low = krArtLow;
+  const tCnt = krArtTCnt;
+  const isArtic = krArtMark;
+  const stackU = krArtStackU;
+  const stackE = krArtStackE;
+  const stackPE = krArtStackPE;
+  disc.fill(0, 0, V);
+  isArtic.fill(0, 0, V);
+
+  let timer = 0;
+  disc[firstTarget] = low[firstTarget] = ++timer;
+  tCnt[firstTarget] = 1;
+  stackU[0] = firstTarget;
+  stackE[0] = head[firstTarget];
+  stackPE[0] = -1;
+  let top = 1;
+
+  while (top > 0) {
+    const idx = top - 1;
+    const u = stackU[idx];
+    const he = stackE[idx];
+    if (he !== -1) {
+      stackE[idx] = next[he];
+      if (he === (stackPE[idx] ^ 1)) continue;
+      const v = to[he];
+      const c = col[v];
+      if (c === forbid || c === -1) continue;
+      if (disc[v] === 0) {
+        disc[v] = low[v] = ++timer;
+        tCnt[v] = isTarget[v];
+        stackU[top] = v;
+        stackE[top] = head[v];
+        stackPE[top] = he;
+        top++;
+      } else if (disc[v] < low[u]) {
+        low[u] = disc[v];
+      }
+    } else {
+      top--;
+      if (top > 0) {
+        const p = stackU[top - 1];
+        if (low[u] < low[p]) low[p] = low[u];
+        tCnt[p] += tCnt[u];
+        if (tCnt[u] > 0 && p !== firstTarget && low[u] >= disc[p]) isArtic[p] = 1;
       }
     }
-    for (let i = 1; i < targets.length; i++) if (!vis[targets[i]]) return false;
-    return true;
-  };
-  if (!connectedWithout(-1)) return null;
+  }
+  if (tCnt[firstTarget] < targetCount) return null;
 
   const artics = new Set();
   for (let f = 0; f < F; f++) {
-    if (col[f] === 0 && !connectedWithout(f)) artics.add(f);
+    if (col[f] === 0 && isArtic[f]) artics.add(f);
   }
   return artics;
 }
@@ -2305,9 +2374,6 @@ function findCorralReachCut(P, st, opts = null) {
   if (fv.conflict) return [];
   const face = fv.face;
   const e = st.e;
-  const baseIn = findCorralArticulations(P, e, face, FACE_IN);
-  const baseOut = findCorralArticulations(P, e, face, FACE_OUT);
-  if (!baseIn || !baseOut) return [];
 
   const barriers = [];
   const corral = P.corral;
@@ -2339,6 +2405,19 @@ function findCorralReachCut(P, st, opts = null) {
   }
   if (!barriers.length) return [];
 
+  // Lazily compute baseline articulation sets only when barriers exist (and bail if either side is already broken)
+  let baseIn = undefined;
+  let baseOut = undefined;
+  const getBase = (side) => {
+    if (side === FACE_IN) {
+      if (baseIn === undefined) baseIn = findCorralArticulations(P, e, face, FACE_IN);
+      return baseIn;
+    }
+    if (baseOut === undefined) baseOut = findCorralArticulations(P, e, face, FACE_OUT);
+    return baseOut;
+  };
+  if (!getBase(FACE_IN) || !getBase(FACE_OUT)) return [];
+
   const fast = !!(opts && opts.fast);
   const out = [];
   const seen = new Set();
@@ -2346,7 +2425,7 @@ function findCorralReachCut(P, st, opts = null) {
   // 1. Single-clue barrier cuts
   for (let i = 0; i < barriers.length; i++) {
     const bc = barriers[i];
-    const base = bc.wantCol === FACE_IN ? baseIn : baseOut;
+    const base = getBase(bc.wantCol);
     const art = findCorralArticulations(P, e, face, bc.wantCol, new Set(bc.cutEdges));
     if (!art) continue;
     const forced = [];
@@ -2377,7 +2456,7 @@ function findCorralReachCut(P, st, opts = null) {
     for (let j = i + 1; j < barriers.length; j++) {
       const a = barriers[i], b = barriers[j];
       if (a.wantCol !== b.wantCol) continue;
-      const base = a.wantCol === FACE_IN ? baseIn : baseOut;
+      const base = getBase(a.wantCol);
       const cutEdges = [...a.cutEdges, ...b.cutEdges];
       const art = findCorralArticulations(P, e, face, a.wantCol, new Set(cutEdges));
       if (!art) continue;

@@ -549,37 +549,38 @@ function checkRawFaceSplit(P, e, col, tempEdges = null) {
     fsTo[ptr] = u; fsNext[ptr] = fsHead[v]; fsHead[v] = ptr++;
   }
   const bfs = (start, forbid) => {
-    fsVis.fill(0, 0, V);
+    const stp = nextFsVisStamp();
     let qh = 0, qt = 0;
-    fsVis[start] = 1;
+    fsVis[start] = stp;
     fsQ[qt++] = start;
     while (qh < qt) {
       const u = fsQ[qh++];
       for (let he = fsHead[u]; he !== -1; he = fsNext[he]) {
         const w = fsTo[he];
-        if (!fsVis[w] && col[w] !== forbid && col[w] !== -1) {
-          fsVis[w] = 1;
+        if (fsVis[w] !== stp && col[w] !== forbid && col[w] !== -1) {
+          fsVis[w] = stp;
           fsQ[qt++] = w;
         }
       }
     }
+    return stp;
   };
   if (inN >= 2) {
-    bfs(fsIn[0], FACE_OUT);
+    const stp = bfs(fsIn[0], FACE_OUT);
     const compA = [];
     const compB = [];
     for (let i = 0; i < inN; i++) {
       const u = fsIn[i];
-      (fsVis[u] ? compA : compB).push(u);
+      (fsVis[u] === stp ? compA : compB).push(u);
     }
     if (compB.length) return { reason: 'splitIn', compA, compB };
   }
   if (outN >= 1) {
-    bfs(EXT, FACE_IN);
+    const stp = bfs(EXT, FACE_IN);
     const trapped = [];
     for (let i = 0; i < outN; i++) {
       const u = fsOut[i];
-      if (!fsVis[u]) trapped.push(u);
+      if (fsVis[u] !== stp) trapped.push(u);
     }
     if (trapped.length) return { reason: 'trapOut', trapped };
   }
@@ -744,7 +745,8 @@ let fsCapV = 0;
 let fsCapE2 = 0;
 let fsCol = new Int8Array(0);
 let fsHead = new Int32Array(0);
-let fsVis = new Uint8Array(0);
+let fsVis = new Int32Array(0);
+let fsVisCur = 0;
 let fsQ = new Int32Array(0);
 let fsIn = new Int32Array(0);
 let fsOut = new Int32Array(0);
@@ -758,7 +760,8 @@ function ensureFsScratch(V, E2) {
     fsCapV = Math.max(V, fsCapV * 2, 64);
     fsCol = new Int8Array(fsCapV);
     fsHead = new Int32Array(fsCapV);
-    fsVis = new Uint8Array(fsCapV);
+    fsVis = new Int32Array(fsCapV);
+    fsVisCur = 0;
     fsQ = new Int32Array(fsCapV);
     fsIn = new Int32Array(fsCapV);
     fsOut = new Int32Array(fsCapV);
@@ -858,21 +861,27 @@ function buildFsAdj(e, V, dual) {
   }
 }
 
-function fsBfs(start, forbid, V) {
-  fsVis.fill(0, 0, V);
+function nextFsVisStamp() {
+  if (fsVisCur >= 0x7ffffff0) { fsVis.fill(0); fsVisCur = 0; }
+  return ++fsVisCur;
+}
+
+function fsBfs(start, forbid) {
+  const stp = nextFsVisStamp();
   let qh = 0, qt = 0;
-  fsVis[start] = 1;
+  fsVis[start] = stp;
   fsQ[qt++] = start;
   while (qh < qt) {
     const u = fsQ[qh++];
     for (let he = fsHead[u]; he !== -1; he = fsNext[he]) {
       const w = fsTo[he];
-      if (!fsVis[w] && fsCol[w] !== forbid && fsCol[w] !== -1) {
-        fsVis[w] = 1;
+      if (fsVis[w] !== stp && fsCol[w] !== forbid && fsCol[w] !== -1) {
+        fsVis[w] = stp;
         fsQ[qt++] = w;
       }
     }
   }
+  return stp;
 }
 
 /**
@@ -887,12 +896,12 @@ export function hasFaceSplit(P, st, faceArr = st.face) {
   if (s.inN < 2 && s.outN < 1) return false;
   buildFsAdj(st.e, s.V, s.dual);
   if (s.inN >= 2) {
-    fsBfs(fsIn[0], FACE_OUT, s.V);
-    for (let i = 1; i < s.inN; i++) if (!fsVis[fsIn[i]]) return true;
+    const stp = fsBfs(fsIn[0], FACE_OUT);
+    for (let i = 1; i < s.inN; i++) if (fsVis[fsIn[i]] !== stp) return true;
   }
   if (s.outN >= 1) {
-    fsBfs(s.EXT, FACE_IN, s.V);
-    for (let i = 0; i < s.outN; i++) if (!fsVis[fsOut[i]]) return true;
+    const stp = fsBfs(s.EXT, FACE_IN);
+    for (let i = 0; i < s.outN; i++) if (fsVis[fsOut[i]] !== stp) return true;
   }
   return false;
 }
@@ -905,21 +914,21 @@ export function findFaceSplitDetail(P, st, faceArr = st.face) {
   if (s.inN < 2 && s.outN < 1) return null;
   buildFsAdj(st.e, s.V, s.dual);
   if (s.inN >= 2) {
-    fsBfs(fsIn[0], FACE_OUT, s.V);
+    const stp = fsBfs(fsIn[0], FACE_OUT);
     const compA = [];
     const compB = [];
     for (let i = 0; i < s.inN; i++) {
       const u = fsIn[i];
-      (fsVis[u] ? compA : compB).push(u);
+      (fsVis[u] === stp ? compA : compB).push(u);
     }
     if (compB.length) return { reason: 'splitIn', compA, compB };
   }
   if (s.outN >= 1) {
-    fsBfs(s.EXT, FACE_IN, s.V);
+    const stp = fsBfs(s.EXT, FACE_IN);
     const trapped = [];
     for (let i = 0; i < s.outN; i++) {
       const u = fsOut[i];
-      if (!fsVis[u]) trapped.push(u);
+      if (fsVis[u] !== stp) trapped.push(u);
     }
     if (trapped.length) return { reason: 'trapOut', trapped };
   }

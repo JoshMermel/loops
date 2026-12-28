@@ -896,6 +896,57 @@ function expandSlitherHoleFaces(P, f) {
   return hid >= 0 ? [...P.holeList[hid]] : [f];
 }
 
+// Reusable zero-GC scratch buffers for `findSlither3Bounded`
+let s3bCapV = 0, s3bCapE2 = 0;
+let s3bIsThree = new Uint8Array(0);
+let s3bHead = new Int32Array(0);
+let s3bTo = new Int32Array(0);
+let s3bNext = new Int32Array(0);
+let s3bStamp = new Int32Array(0);
+let s3bCurStamp = 0;
+let s3bQ = new Int32Array(0);
+let s3bBaseVis = new Uint8Array(0);
+let s3bLeafVis = new Uint8Array(0);
+let s3bTarget = new Uint8Array(0);
+let s3bDisc = new Int32Array(0);
+let s3bLow = new Int32Array(0);
+let s3bTCnt = new Int32Array(0);
+let s3bArtic = new Uint8Array(0);
+let s3bStackU = new Int32Array(0);
+let s3bStackE = new Int32Array(0);
+let s3bStackPE = new Int32Array(0);
+
+function ensureS3bScratch(V, E2) {
+  if (s3bCapV < V) {
+    s3bCapV = Math.max(V, s3bCapV * 2, 64);
+    s3bIsThree = new Uint8Array(s3bCapV);
+    s3bHead = new Int32Array(s3bCapV);
+    s3bStamp = new Int32Array(s3bCapV);
+    s3bCurStamp = 0;
+    s3bQ = new Int32Array(s3bCapV);
+    s3bBaseVis = new Uint8Array(s3bCapV);
+    s3bLeafVis = new Uint8Array(s3bCapV);
+    s3bTarget = new Uint8Array(s3bCapV);
+    s3bDisc = new Int32Array(s3bCapV);
+    s3bLow = new Int32Array(s3bCapV);
+    s3bTCnt = new Int32Array(s3bCapV);
+    s3bArtic = new Uint8Array(s3bCapV);
+    s3bStackU = new Int32Array(s3bCapV);
+    s3bStackE = new Int32Array(s3bCapV);
+    s3bStackPE = new Int32Array(s3bCapV);
+  }
+  if (s3bCapE2 < E2) {
+    s3bCapE2 = Math.max(E2, s3bCapE2 * 2, 128);
+    s3bTo = new Int32Array(s3bCapE2);
+    s3bNext = new Int32Array(s3bCapE2);
+  }
+}
+
+function nextS3bStamp() {
+  if (s3bCurStamp >= 0x7ffffff0) { s3bStamp.fill(0); s3bCurStamp = 0; }
+  return ++s3bCurStamp;
+}
+
 /**
  * Expert (weight 80): `slither3Bounded` — a 3 square has 3 loop edges, so Inside/Outside shading
  * can enter it from at most one neighbor and can never pass straight through it. In the dual
@@ -911,16 +962,19 @@ export function findSlither3Bounded(P, st, opts = null) {
   const e = st.e;
   const fast = Boolean(opts && opts.fast);
 
-  const isThree = new Uint8Array(V);
+  ensureS3bScratch(V, dual.n * 2);
+  const isThree = s3bIsThree;
+  isThree.fill(0, 0, V);
   let hasThree = false;
   for (let f = 0; f < F; f++) {
     if (col[f] !== -1 && P.slitherNum[f] === 3) { isThree[f] = 1; hasThree = true; }
   }
   if (!hasThree) return [];
 
-  const head = new Int32Array(V).fill(-1);
-  const to = new Int32Array(dual.n * 2);
-  const next = new Int32Array(dual.n * 2);
+  const head = s3bHead;
+  const to = s3bTo;
+  const next = s3bNext;
+  head.fill(-1, 0, V);
   let ptr = 0;
   for (let i = 0; i < dual.n; i++) {
     if (e[dual.ex[i]] === E_ON) continue;
@@ -937,29 +991,84 @@ export function findSlither3Bounded(P, st, opts = null) {
   }
   const nonThreeIn = inNodes.find((u) => !isThree[u]);
 
-  const bfsReach = (seeds, forbid, blockThrees, banNode = -1) => {
-    const vis = new Uint8Array(V);
-    const hitThrees = new Set();
-    const q = [];
-    for (let i = 0; i < seeds.length; i++) {
-      const s = seeds[i];
-      if (s === banNode || col[s] === forbid || col[s] === -1 || vis[s]) continue;
-      vis[s] = 1;
-      if (!blockThrees || !isThree[s]) q.push(s);
-      else hitThrees.add(s);
+  const stampArr = s3bStamp;
+  const q = s3bQ;
+  const bfsStamp = (seed, forbid, blockThrees, banNode = -1, hitThrees = null) => {
+    const stp = nextS3bStamp();
+    let qh = 0, qt = 0;
+    if (seed !== banNode && col[seed] !== forbid && col[seed] !== -1) {
+      stampArr[seed] = stp;
+      if (!blockThrees || !isThree[seed]) q[qt++] = seed;
+      else if (hitThrees) hitThrees.push(seed);
     }
-    let h = 0;
-    while (h < q.length) {
-      const u = q[h++];
+    while (qh < qt) {
+      const u = q[qh++];
       for (let he = head[u]; he !== -1; he = next[he]) {
         const w = to[he];
-        if (w === banNode || vis[w] || col[w] === forbid || col[w] === -1) continue;
-        vis[w] = 1;
-        if (blockThrees && isThree[w]) hitThrees.add(w);
-        else q.push(w);
+        if (w === banNode || stampArr[w] === stp || col[w] === forbid || col[w] === -1) continue;
+        stampArr[w] = stp;
+        if (blockThrees && isThree[w]) {
+          if (hitThrees) hitThrees.push(w);
+        } else {
+          q[qt++] = w;
+        }
       }
     }
-    return { vis, hitThrees };
+    return stp;
+  };
+
+  // Single-pass Tarjan articulation points on the base (3-passable) graph rooted at `seed`
+  const markBaseArtics = (seed, targets, forbid) => {
+    const isTarget = s3bTarget;
+    const disc = s3bDisc;
+    const low = s3bLow;
+    const tCnt = s3bTCnt;
+    const isArtic = s3bArtic;
+    const stackU = s3bStackU;
+    const stackE = s3bStackE;
+    const stackPE = s3bStackPE;
+    isTarget.fill(0, 0, V);
+    for (let i = 0; i < targets.length; i++) isTarget[targets[i]] = 1;
+    disc.fill(0, 0, V);
+    isArtic.fill(0, 0, V);
+
+    let timer = 0;
+    disc[seed] = low[seed] = ++timer;
+    tCnt[seed] = isTarget[seed];
+    stackU[0] = seed;
+    stackE[0] = head[seed];
+    stackPE[0] = -1;
+    let top = 1;
+    while (top > 0) {
+      const idx = top - 1;
+      const u = stackU[idx];
+      const he = stackE[idx];
+      if (he !== -1) {
+        stackE[idx] = next[he];
+        if (he === (stackPE[idx] ^ 1)) continue;
+        const v = to[he];
+        if (col[v] === forbid || col[v] === -1) continue;
+        if (disc[v] === 0) {
+          disc[v] = low[v] = ++timer;
+          tCnt[v] = isTarget[v];
+          stackU[top] = v;
+          stackE[top] = head[v];
+          stackPE[top] = he;
+          top++;
+        } else if (disc[v] < low[u]) {
+          low[u] = disc[v];
+        }
+      } else {
+        top--;
+        if (top > 0) {
+          const p = stackU[top - 1];
+          if (low[u] < low[p]) low[p] = low[u];
+          tCnt[p] += tCnt[u];
+          if (tCnt[u] > 0 && p !== seed && low[u] >= disc[p]) isArtic[p] = 1;
+        }
+      }
+    }
+    return isArtic;
   };
 
   const out = [];
@@ -967,18 +1076,19 @@ export function findSlither3Bounded(P, st, opts = null) {
 
   // 1a. Sealed Inside pocket (cannot reach EXT without passing through a 3 -> must be Inside)
   if (inNodes.length >= 1) {
-    const baseOutR = bfsReach([EXT], FACE_IN, false);
-    const leafOutR = bfsReach([EXT], FACE_IN, true);
+    const baseStp = bfsStamp(EXT, FACE_IN, false);
+    for (let f = 0; f < F; f++) s3bBaseVis[f] = stampArr[f] === baseStp ? 1 : 0;
+    const leafStp = bfsStamp(EXT, FACE_IN, true);
     const pktIn = [];
     for (let f = 0; f < F; f++) {
-      if (col[f] === 0 && !isThree[f] && baseOutR.vis[f] && !leafOutR.vis[f]) pktIn.push(f);
+      if (col[f] === 0 && !isThree[f] && s3bBaseVis[f] && stampArr[f] !== leafStp) pktIn.push(f);
     }
     if (pktIn.length) {
       const blockers = [];
       for (let i = 0; i < pktIn.length; i++) {
         for (let he = head[pktIn[i]]; he !== -1; he = next[he]) {
           const w = to[he];
-          if (isThree[w] && leafOutR.vis[w] && !blockers.includes(w)) blockers.push(w);
+          if (isThree[w] && stampArr[w] === leafStp && !blockers.includes(w)) blockers.push(w);
         }
       }
       if (blockers.length) {
@@ -997,19 +1107,22 @@ export function findSlither3Bounded(P, st, opts = null) {
 
   // 1b. Sealed Outside pocket (cannot reach nonThreeIn without passing through a 3 -> must be Outside)
   if (nonThreeIn !== undefined) {
-    const baseInR = bfsReach([nonThreeIn], FACE_OUT, false);
-    const leafInR = bfsReach([nonThreeIn], FACE_OUT, true);
-    if (inNodes.every((u) => leafInR.vis[u])) {
+    const baseStp = bfsStamp(nonThreeIn, FACE_OUT, false);
+    for (let f = 0; f < F; f++) s3bBaseVis[f] = stampArr[f] === baseStp ? 1 : 0;
+    const leafStp = bfsStamp(nonThreeIn, FACE_OUT, true);
+    let allLeafIn = true;
+    for (let i = 0; i < inNodes.length; i++) if (stampArr[inNodes[i]] !== leafStp) { allLeafIn = false; break; }
+    if (allLeafIn) {
       const pktOut = [];
       for (let f = 0; f < F; f++) {
-        if (col[f] === 0 && !isThree[f] && baseInR.vis[f] && !leafInR.vis[f]) pktOut.push(f);
+        if (col[f] === 0 && !isThree[f] && s3bBaseVis[f] && stampArr[f] !== leafStp) pktOut.push(f);
       }
       if (pktOut.length) {
         const blockers = [];
         for (let i = 0; i < pktOut.length; i++) {
           for (let he = head[pktOut[i]]; he !== -1; he = next[he]) {
             const w = to[he];
-            if (isThree[w] && leafInR.vis[w] && !blockers.includes(w)) blockers.push(w);
+            if (isThree[w] && stampArr[w] === leafStp && !blockers.includes(w)) blockers.push(w);
           }
         }
         if (blockers.length) {
@@ -1029,21 +1142,28 @@ export function findSlither3Bounded(P, st, opts = null) {
 
   // 2. Bottlenecks (blank non-3 square whose removal disconnects Inside or Outside ONLY when 3s can't be passed through)
   const findLeafBottlenecks = (seed, targets, forbid, wantCol) => {
-    const leafAll = bfsReach([seed], forbid, true);
-    if (!targets.every((u) => leafAll.vis[u])) return;
+    const leafAllStp = bfsStamp(seed, forbid, true);
+    for (let i = 0; i < targets.length; i++) if (stampArr[targets[i]] !== leafAllStp) return;
+    for (let f = 0; f < F; f++) s3bLeafVis[f] = stampArr[f] === leafAllStp ? 1 : 0;
+    const baseArtic = markBaseArtics(seed, targets, forbid);
     const forced = [];
     const blockerSet = new Set();
+    const hitThrees = [];
     for (let f = 0; f < F; f++) {
-      if (col[f] !== 0 || isThree[f] || emitted.has(f)) continue;
-      const bWithout = bfsReach([seed], forbid, false, f);
-      if (!targets.every((u) => bWithout.vis[u])) continue;
-      const lWithout = bfsReach([seed], forbid, true, f);
-      if (!targets.every((u) => lWithout.vis[u])) {
+      if (col[f] !== 0 || isThree[f] || emitted.has(f) || baseArtic[f] || !s3bLeafVis[f]) continue;
+      // A leaf-graph vertex with <= 1 passable non-3 neighbor (and not sole bridge to a 3-target) can still separate a 3-target,
+      // so run zero-GC stamped BFS directly; baseArtic already pruned all regular bottlenecks!
+      hitThrees.length = 0;
+      const lStp = bfsStamp(seed, forbid, true, f, hitThrees);
+      let ok = true;
+      for (let i = 0; i < targets.length; i++) if (stampArr[targets[i]] !== lStp) { ok = false; break; }
+      if (!ok) {
         forced.push(f);
-        for (const t of lWithout.hitThrees) {
+        for (let hi = 0; hi < hitThrees.length; hi++) {
+          const t = hitThrees[hi];
           for (let he = head[t]; he !== -1; he = next[he]) {
             const w = to[he];
-            if (w !== f && col[w] !== forbid && col[w] !== -1 && !lWithout.vis[w]) { blockerSet.add(t); break; }
+            if (w !== f && col[w] !== forbid && col[w] !== -1 && stampArr[w] !== lStp) { blockerSet.add(t); break; }
           }
         }
       }

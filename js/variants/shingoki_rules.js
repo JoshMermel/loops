@@ -99,6 +99,15 @@ export function findShingokiBlackWall(P, st) {
     const sh = shingoki[k];
     if (effShType(st, sh) !== 'B') continue;
     const c4 = sh.cell * 4;
+    const e0 = ed[c4], e1 = ed[c4 + 1], e2 = ed[c4 + 2], e3 = ed[c4 + 3];
+    const v0 = e0 >= 0 ? e[e0] : E_OFF;
+    const v1 = e1 >= 0 ? e[e1] : E_OFF;
+    const v2 = e2 >= 0 ? e[e2] : E_OFF;
+    const v3 = e3 >= 0 ? e[e3] : E_OFF;
+    const vUnk = (v0 === E_UNKNOWN) || (v2 === E_UNKNOWN);
+    const hUnk = (v1 === E_UNKNOWN) || (v3 === E_UNKNOWN);
+    if (!vUnk && !hUnk && sh.n !== 2) continue;
+
     const sets = [];
     const dirs = [];
     const blockedNoRoom = [];
@@ -126,29 +135,35 @@ export function findShingokiBlackWall(P, st) {
       }
     }
 
-    // Direct straight-line reach check: if one side of an axis cannot reach `n` even paired with the best perpendicular reach
-    if (!sets.length) {
-      const reach = [0, 1, 2, 3].map((d) => (ed[c4 + d] >= 0 ? directArmReach(P, st, sh, d) : 0));
-      const maxH = Math.max(reach[1], reach[3]);
-      const maxV = Math.max(reach[0], reach[2]);
-      const canDir = [
-        reach[0] >= 1 && maxH >= 1 && reach[0] + maxH >= sh.n,
-        reach[1] >= 1 && maxV >= 1 && reach[1] + maxV >= sh.n,
-        reach[2] >= 1 && maxH >= 1 && reach[2] + maxH >= sh.n,
-        reach[3] >= 1 && maxV >= 1 && reach[3] + maxV >= sh.n,
-      ];
-      for (const [dA, dB] of [[0, 2], [1, 3]]) {
-        if (canDir[dA] === canDir[dB]) continue;
-        const good = canDir[dA] ? dA : dB;
-        const bad = canDir[dA] ? dB : dA;
+    // Direct straight-line reach check: only needed if at least one axis still has both directions undecided
+    if (!sets.length && ((v0 === E_UNKNOWN && v2 === E_UNKNOWN) || (v1 === E_UNKNOWN && v3 === E_UNKNOWN))) {
+      const r0 = e0 >= 0 ? directArmReach(P, st, sh, 0) : 0;
+      const r1 = e1 >= 0 ? directArmReach(P, st, sh, 1) : 0;
+      const r2 = e2 >= 0 ? directArmReach(P, st, sh, 2) : 0;
+      const r3 = e3 >= 0 ? directArmReach(P, st, sh, 3) : 0;
+      const maxH = r1 > r3 ? r1 : r3;
+      const maxV = r0 > r2 ? r0 : r2;
+      const c0 = r0 >= 1 && maxH >= 1 && r0 + maxH >= sh.n;
+      const c1 = r1 >= 1 && maxV >= 1 && r1 + maxV >= sh.n;
+      const c2 = r2 >= 1 && maxH >= 1 && r2 + maxH >= sh.n;
+      const c3 = r3 >= 1 && maxV >= 1 && r3 + maxV >= sh.n;
+      if (c0 !== c2) {
+        const good = c0 ? 0 : 2;
+        const bad = c0 ? 2 : 0;
         const before = sets.length;
         if (ed[c4 + good] >= 0) pushUnique(ed[c4 + good], E_ON);
         if (ed[c4 + bad] >= 0) pushUnique(ed[c4 + bad], E_OFF);
         if (sh.n === 2 && sh.rayE[good].length > 1 && e[sh.rayE[good][1]] !== E_ON) pushUnique(sh.rayE[good][1], E_OFF);
-        if (sets.length > before) {
-          dirs.push(good);
-          blockedNoRoom.push(bad);
-        }
+        if (sets.length > before) { dirs.push(good); blockedNoRoom.push(bad); }
+      }
+      if (c1 !== c3) {
+        const good = c1 ? 1 : 3;
+        const bad = c1 ? 3 : 1;
+        const before = sets.length;
+        if (ed[c4 + good] >= 0) pushUnique(ed[c4 + good], E_ON);
+        if (ed[c4 + bad] >= 0) pushUnique(ed[c4 + bad], E_OFF);
+        if (sh.n === 2 && sh.rayE[good].length > 1 && e[sh.rayE[good][1]] !== E_ON) pushUnique(sh.rayE[good][1], E_OFF);
+        if (sets.length > before) { dirs.push(good); blockedNoRoom.push(bad); }
       }
     }
 

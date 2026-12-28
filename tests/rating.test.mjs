@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   compile, parseCsv, solve, initialState, isSolved, decodeSolution, encodeSolution,
-  E_ON, E_OFF, OFF, LOOP, WHITE, BLACK,
+  E_ON, E_OFF, OFF, LOOP, WHITE, BLACK, FACE_IN, FACE_OUT,
 } from '../js/logic.js';
 import { RULES, rate, solvedByRules, nextStep, nextSteps, applySets, TIERS, detectSymmetries, findSymmetry } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
@@ -2021,4 +2021,31 @@ test('Expert Slitherlink shading rules (slither3Bounded, slither13Escape): sound
       if (!s || !applySets(st, s.sets)) break;
     }
   }
+});
+
+test('findFaceClue compresses DSU path before reading target face parity on multi-hop chains', () => {
+  // 5x5 vertices (4x4 faces, EXT=16).
+  // Two white circles at (1,1) and (2,2):
+  //   - White (1,1) runs FIRST: links unanchored 0 <-> 5 (xor 1) -> par[5]=0, diff[5]=1.
+  //   - White (2,2) runs SECOND: links 5 <-> 10 (xor 1), where 10 is FACE_IN (par[10]=EXT, diff[10]=1).
+  //     Union attaches root 0 to EXT with diff[0] = 1 ^ 1 ^ 1 = 1, leaving par[5]=0 and uncompressed diff[5]=1!
+  //   - True parity(5, EXT) = diff[5] ^ diff[0] = 1 ^ 1 = 0 (FACE_OUT).
+  //   - Anchor face 6 (adjacent to 5) Outside via border E_OFF so edge 5-6 triggers findFaceClue with firstStep.to = 5.
+  //   - Reading diff[5] without compress(5) erroneously emits FACE_IN instead of FACE_OUT!
+  const P = compile({
+    name: 'fc_compress_diff',
+    rows: 5,
+    cols: 5,
+    clues: [{ r: 1, c: 1, t: 'W' }, { r: 2, c: 2, t: 'W' }],
+  });
+  const st = initialState(P);
+  st.face = new Uint8Array(16);
+  st.face[10] = FACE_IN;
+  st.face[6] = FACE_OUT;
+
+  const hits = findFaceClue(P, st);
+  const f5Hit = hits.find((h) => h.sets.some(([k, idx]) => k === 'f' && idx === 5));
+  assert.ok(f5Hit, 'expected findFaceClue to emit a face shading step for face 5');
+  const set5 = f5Hit.sets.find(([k, idx]) => k === 'f' && idx === 5);
+  assert.equal(set5[2], FACE_OUT, 'face 5 flips from FACE_IN face 10 -> must be FACE_OUT, not uncompressed diff[5]=FACE_IN');
 });

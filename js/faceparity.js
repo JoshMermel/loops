@@ -831,6 +831,7 @@ function annotateMod2Premise(P, st, ctx, step, depth = 0) {
     return;
   }
   const anc = compress(u) === EXT;
+  compress(v);
   if (anc && anchored) {
     recordFace(u, diff[u]);
     recordFace(v, diff[v]);
@@ -1059,6 +1060,7 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
       }
       if (firstStep && !(isDirectOppPairStep(firstStep)
         && (firstStep.from === canonOf(firstStep.reason.face) || firstStep.to === canonOf(firstStep.reason.face)))) {
+        compress(firstStep.to);
         const targetPairs = [{ f: firstStep.to, par: diff[firstStep.to] }];
         // Group simultaneous sibling faces proven by the exact same rule firing (e.g. a 2 forcing both remaining neighbors)
         const srcAdj = adj[firstStep.from];
@@ -1151,8 +1153,8 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
       const sets = expandFaceSets(faceTarget.targetPairs);
       const key = sets.map(([, fi, fv]) => `${fi}:${fv}`).join(',');
       const ch0 = chains[0];
-      const startPar = ch0 && ch0.length
-        ? (ch0[0].from === EXT ? 0 : diff[ch0[0].from])
+      const startPar = ch0 && ch0.length && ch0[0].from !== EXT
+        ? (compress(ch0[0].from), diff[ch0[0].from])
         : 0;
       const cand = {
         sets,
