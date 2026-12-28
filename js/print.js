@@ -127,6 +127,7 @@ export function printRulesModel(puzzles) {
   let hasCastleW = false, hasCastleB = false, hasCastleG = false;
   let hasCorral = false, hasCorralIn = false, hasCorralOut = false, hasCorralGray = false;
   let hasInoutI = false, hasInoutO = false, hasMyopia = false;
+  let hasGeradeweg = false, hasShingoki = false, hasBalance = false;
   let hasFull = false, hasGivensOn = false, hasGivensOff = false, hasPlainVoids = false;
 
   for (const p of puzzles) {
@@ -164,6 +165,9 @@ export function printRulesModel(puzzles) {
       }
     }
     if (p.myopia?.length) hasMyopia = true;
+    if (p.geradeweg?.length) hasGeradeweg = true;
+    if (p.shingoki?.length) hasShingoki = true;
+    if (p.balance?.length) hasBalance = true;
     if (p.fullBoard) hasFull = true;
     if (p.givens?.length) {
       for (const g of p.givens) {
@@ -233,10 +237,19 @@ export function printRulesModel(puzzles) {
   if (hasPlainVoids) items.push({ id: 'void', cardId: 'help-card-voids', icon: icon('<rect x="2" y="2" width="12" height="12" fill="#e2e2e2" stroke="#777" stroke-width="1.2"/>'), text: 'Void (no edges)' });
 
   const clauses = [];
-  const hasCircles = hasWhite || hasBlack || hasGray;
-  if (hasCircles && hasFull) clauses.push('visiting every circle and dot');
-  else if (hasCircles) clauses.push('visiting every circle');
-  else if (hasFull) clauses.push('visiting every dot');
+  const visitTargets = [];
+  if (hasWhite || hasBlack || hasGray) visitTargets.push('circle');
+  if (hasFull) visitTargets.push('dot');
+  if (hasGeradeweg) visitTargets.push('Geradeweg square');
+  if (hasShingoki) visitTargets.push('Shingoki diamond');
+  if (hasBalance) visitTargets.push('Balance Loop hexagon');
+  if (visitTargets.length === 1) {
+    clauses.push(`visiting every ${visitTargets[0]}`);
+  } else if (visitTargets.length === 2) {
+    clauses.push(`visiting every ${visitTargets[0]} and ${visitTargets[1]}`);
+  } else if (visitTargets.length > 2) {
+    clauses.push(`visiting every ${visitTargets.slice(0, -1).join(', ')}, and ${visitTargets[visitTargets.length - 1]}`);
+  }
   if (hasMidloop) clauses.push('centered on every Mid-loop dot');
   const tail = clauses.length === 1
     ? ` ${clauses[0]}`

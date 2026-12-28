@@ -101,7 +101,7 @@ export function buildHelpModel(P) {
     const parts = [];
     if (hasIn) parts.push('<b>White</b> clues must lie strictly <b>inside</b> the loop and count visible <b>inside</b> squares.');
     if (hasOut) parts.push('<b>Dark</b> clues must lie strictly <b>outside</b> the loop and count visible <b>outside</b> squares.');
-    if (hasG) parts.push('<b>Gray</b> clues may lie on <b>either side</b> (inside or outside) and count visible <b>same-side</b> squares — tap the square to shade it Inside/Outside while solving.');
+    if (hasG) parts.push('<b>Gray</b> clues may lie on <b>either side</b> (inside or outside) and count visible <b>same-side</b> squares.');
     const sightNote = 'Each number counts visible same-side squares orthogonally in all four directions (up, down, left, right), <b>including its own square</b>, stopping at the loop fence or board edge.';
     const slitherNote = P.hasSlither ? ' <i>(In hybrids with Slitherlink, circled numbers are Corral sightline counts and plain numbers are Slitherlink edge counts.)</i>' : '';
     corralCard = {

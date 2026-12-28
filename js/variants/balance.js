@@ -404,21 +404,27 @@ export const balanceVariant = {
   autoXIterative: true,
   requiredCells: (P) => P.balance.map((b) => b.cell),
   printLegend(puzzles, icon) {
-    if (!puzzles.some((p) => p && p.balance?.length)) return null;
-    return [
-      {
+    const hasW = puzzles.some((p) => p && p.balance?.some((b) => b.t === 'W'));
+    const hasB = puzzles.some((p) => p && p.balance?.some((b) => b.t === 'B'));
+    if (!hasW && !hasB) return null;
+    const out = [];
+    if (hasW) {
+      out.push({
         id: 'balance-white',
         cardId: 'help-card-balance-white',
         icon: icon('<polygon points="1.8,8 4.9,2.6 11.1,2.6 14.2,8 11.1,13.4 4.9,13.4" fill="#fff" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/><text x="8" y="8.4" font-size="7.2" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="central">4</text>'),
         text: 'Equal arms (straight or turn; number = sum)',
-      },
-      {
+      });
+    }
+    if (hasB) {
+      out.push({
         id: 'balance-black',
         cardId: 'help-card-balance-black',
         icon: icon('<polygon points="1.8,8 4.9,2.6 11.1,2.6 14.2,8 11.1,13.4 4.9,13.4" fill="#111" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/><text x="8" y="8.4" font-size="7.2" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central">5</text>'),
         text: 'Unequal arms (straight or turn; number = sum)',
-      },
-    ];
+      });
+    }
+    return out;
   },
   preservesSymmetry(P, def, cellMap) {
     for (let i = 0; i < P.N; i++) {

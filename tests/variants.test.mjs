@@ -473,3 +473,35 @@ test('propagate() worklist, early-close, and closed-loop cleanup stay in sync ac
   assert.equal(propagate(Psh, stSh), true);
   assert.equal(stSh.e[edgeOf(Psh, 1, 1, 2, 1)], E_OFF, 'propagate() must forbid early close violating Shingoki clue');
 });
+
+test('web rule cards stay pure puzzle rules without UI control instructions', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const rulesBlock = html.match(/<div class="help-rules">[\s\S]*?<h3>Controls<\/h3>/)?.[0];
+  assert.ok(rulesBlock, 'could not locate help-rules block in index.html');
+
+  const uiControlRe = /\b(tap|click|drag|right-click|long-press)\b/i;
+  const descs = [...rulesBlock.matchAll(/<p class="help-rule-desc"[^>]*>([\s\S]*?)<\/p>/g)];
+  assert.ok(descs.length >= 20, `expected >= 20 help rule descriptions, got ${descs.length}`);
+  for (const [, text] of descs) {
+    assert.equal(uiControlRe.test(text), false, `help-rule-desc leaks UI control copy: ${text}`);
+  }
+
+  // Dynamic card descriptions from buildHelpModel must also stay free of UI controls
+  const grayCorral = compile({
+    name: 'gc', rows: 4, cols: 4, clues: [],
+    corral: [{ r: 0, c: 0, n: 2, side: 'I' }, { r: 1, c: 1, n: 2, side: 'O' }, { r: 2, c: 2, n: 2, side: 'G' }],
+  });
+  const mCorral = buildHelpModel(grayCorral);
+  assert.ok(mCorral.corralCard && !uiControlRe.test(mCorral.corralCard.descHtml), `corralCard leaks UI control copy: ${mCorral.corralCard?.descHtml}`);
+
+  const fullWithGivens = compile({
+    name: 'fg', rows: 4, cols: 4, clues: [], fullBoard: true,
+    givens: [{ r: 0, c: 0, dir: 'H', v: 1 }, { r: 1, c: 1, dir: 'V', v: 0 }],
+  });
+  const mFull = buildHelpModel(fullWithGivens);
+  assert.ok(mFull.fullCard && !uiControlRe.test(mFull.fullCard.descHtml), `fullCard leaks UI control copy: ${mFull.fullCard?.descHtml}`);
+
+  // Universal Controls list covers shading numbered/clue squares once
+  const controlsBlock = html.match(/<ul class="help-controls">[\s\S]*?<\/ul>/)?.[0] || '';
+  assert.ok(controlsBlock.includes('including numbered or clue squares'), 'Controls shading bullet should mention numbered/clue squares');
+});

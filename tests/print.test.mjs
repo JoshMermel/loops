@@ -432,3 +432,27 @@ test('printed rule cards include one-line rule text, size grid to card count, an
     globalThis.document = prevDoc;
   }
 });
+
+test('printRulesModel includes Geradeweg, Shingoki, and Balance Loop visit clauses and filters Balance Loop legend by color', () => {
+  const gw = compile({ name: 'gw', rows: 4, cols: 4, clues: [], geradeweg: [{ r: 1, c: 1, n: 2 }] });
+  const sh = compile({ name: 'sh', rows: 4, cols: 4, clues: [], shingoki: [{ r: 1, c: 1, t: 'W', n: 2 }] });
+  const balW = compile({ name: 'bw', rows: 4, cols: 4, clues: [], balance: [{ r: 1, c: 1, t: 'W', n: 2 }] });
+  const balB = compile({ name: 'bb', rows: 4, cols: 4, clues: [], balance: [{ r: 1, c: 1, t: 'B', n: 3 }] });
+
+  assert.ok(printRulesModel([gw]).goal.includes('visiting every Geradeweg square'));
+  assert.ok(printRulesModel([sh]).goal.includes('visiting every Shingoki diamond'));
+
+  const mW = printRulesModel([balW]);
+  assert.ok(mW.goal.includes('visiting every Balance Loop hexagon'));
+  assert.deepEqual(mW.items.map((it) => it.id), ['balance-white']);
+
+  const mB = printRulesModel([balB]);
+  assert.deepEqual(mB.items.map((it) => it.id), ['balance-black']);
+
+  const mBoth = printRulesModel([balW, balB]);
+  assert.deepEqual(mBoth.items.map((it) => it.id), ['balance-white', 'balance-black']);
+
+  const mCombo = printRulesModel([gw, sh, balW]);
+  assert.ok(!mCombo.goal.includes(' and visiting every '), `repeated "visiting every" in goal: ${mCombo.goal}`);
+  assert.ok(mCombo.goal.includes('visiting every Geradeweg square, Shingoki diamond, and Balance Loop hexagon'), `unexpected combo goal: ${mCombo.goal}`);
+});
