@@ -514,8 +514,8 @@ function findShingokiByKind(P, st, kind, opts) {
         });
       }
     } else {
-      const layouts = !fast && count <= 3 ? collectTwoArmLayouts(st, pls, 3) : null;
-      out.push({ sets: emit, info: { shIdx: k, cell: sh.cell, t, n: sh.n, count, layouts } });
+      const layouts = !fast && count <= 4 ? collectTwoArmLayouts(st, pls, 4) : null;
+      out.push({ sets: emit, info: { shIdx: k, cell: sh.cell, t, n: sh.n, count, layouts, hasH, hasV, hasC } });
     }
   }
   return out;
@@ -1245,11 +1245,16 @@ function explainShingokiStep(P, { rule, info, targets }, { cellName, edgeName, d
     case 'shingokiPlacements': {
       const col = info.t === 'W' ? 'white' : info.t === 'B' ? 'dark' : 'gray';
       const desc = formatTwoArmLayouts(info.layouts);
+      const modes = [];
+      if (info.hasH) modes.push('horizontal straight');
+      if (info.hasV) modes.push('vertical straight');
+      if (info.hasC) modes.push('90° turn');
+      const modePhrase = modes.length ? ` (${modes.join(' or ')})` : '';
       const lead = desc && info.count === 1
-        ? `Only one split remains for the ${col} Shingoki ${info.n} at ${loc} (${desc})`
+        ? `Only one arm split remains for the ${col} Shingoki ${info.n} at ${loc} (${desc})`
         : desc
-          ? `Only ${info.count} splits remain for the ${col} Shingoki ${info.n} at ${loc} (${desc}), and ${info.count === 2 ? 'both' : 'all'} force`
-          : `Every surviving split for the ${col} Shingoki ${info.n} at ${loc} requires`;
+          ? `Only ${info.count} arm splits remain for the ${col} Shingoki ${info.n} at ${loc} (${desc}), forcing`
+          : `Across the ${info.count} remaining sum-${info.n} splits${modePhrase} for the ${col} Shingoki ${info.n} at ${loc}, their shared span forces`;
       return {
         nudge: `Look at the ${col} ${info.n} at ${loc} — compare the remaining ways to split length ${info.n}.`,
         text: `${lead}: ${describeMarks(P, targets)}.`,

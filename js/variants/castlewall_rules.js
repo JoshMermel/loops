@@ -1,5 +1,6 @@
 // Castle Wall human-style solving rules, explainers, and lookahead helpers (worker/solver only).
 import { E_UNKNOWN, E_ON, E_OFF, DIR_WORD, DIR_ARROW } from '../constants.js';
+import { checkFaceSplit } from '../dual.js';
 import {
   GRP_RUN, GRP_EXACT1, GRP_MAX1, cwIsBlk, cwIsOn, cwSharedVert,
   partitionCastleRay, emitCastleRayBound, castleRayBoundRuleFor, rayNeedsDP, evalCastleRayDP,
@@ -415,6 +416,99 @@ export function findCastleCrossRay(P, st) {
   return out;
 }
 
+/**
+ * Expert (weight 82): `castleRayEscape` (strictly 1-hop) — on a numbered Castle Wall ray with
+ * `rem === 1` (`u = E_ON`, rest `E_OFF`) or `unks.length === rem + 1` (`u = E_OFF`, rest `E_ON`),
+ * if choosing `u` forces 1-hop adjacent shading that splits Inside shading or traps Outside shading,
+ * rule out `u`.
+ */
+export function findCastleRayEscape(P, st, opts = null) {
+  if (!P.hasCastle) return [];
+  const e = st.e;
+  const fast = Boolean(opts && opts.fast);
+  const stepCache = opts?.stepCache || null;
+  const out = [];
+
+  for (let k = 0; k < P.castle.length; k++) {
+    const cw = P.castle[k];
+    if (!cw.dir) continue;
+    let on = 0;
+    const unks = [];
+    for (let j = 0; j < cw.edges.length; j++) {
+      const x = cw.edges[j];
+      if (e[x] === E_ON) on++;
+      else if (e[x] === E_UNKNOWN) unks.push(x);
+    }
+    const rem = cw.n - on;
+    if (unks.length < 2 || rem <= 0 || rem >= unks.length) continue;
+
+    if (rem === 1) {
+      const failEdges = [];
+      let lastSplit = null;
+      for (let ui = 0; ui < unks.length; ui++) {
+        const u = unks[ui];
+        const tempEdges = new Map();
+        for (let vi = 0; vi < unks.length; vi++) {
+          const x = unks[vi];
+          tempEdges.set(x, x === u ? E_ON : E_OFF);
+        }
+        const sp = checkFaceSplit(P, st, { tempEdges, flood: 'oneHop', stepCache });
+        if (sp) { failEdges.push(u); lastSplit = sp; }
+      }
+      if (failEdges.length) {
+        out.push({
+          sets: failEdges.map((u) => ['e', u, E_OFF]),
+          info: {
+            mode: 'rem1',
+            castleIdx: k,
+            cell: cw.cell,
+            dir: cw.dir,
+            n: cw.n,
+            rem,
+            failEdges,
+            reason: lastSplit.reason,
+            trapped: lastSplit.trapped || [],
+          },
+        });
+        if (fast) return out;
+      }
+    }
+
+    if (unks.length === rem + 1) {
+      const failEdges = [];
+      let lastSplit = null;
+      for (let ui = 0; ui < unks.length; ui++) {
+        const u = unks[ui];
+        const tempEdges = new Map();
+        for (let vi = 0; vi < unks.length; vi++) {
+          const x = unks[vi];
+          tempEdges.set(x, x === u ? E_OFF : E_ON);
+        }
+        const sp = checkFaceSplit(P, st, { tempEdges, flood: 'oneHop', stepCache });
+        if (sp) { failEdges.push(u); lastSplit = sp; }
+      }
+      if (failEdges.length) {
+        out.push({
+          sets: failEdges.map((u) => ['e', u, E_ON]),
+          info: {
+            mode: 'fillMinus1',
+            castleIdx: k,
+            cell: cw.cell,
+            dir: cw.dir,
+            n: cw.n,
+            rem,
+            failEdges,
+            reason: lastSplit.reason,
+            trapped: lastSplit.trapped || [],
+          },
+        });
+        if (fast) return out;
+      }
+    }
+  }
+  return out;
+}
+
 const CASTLE_RULES = [
   { id: 'castleZero', tier: 'Beginner', weight: 2, find: findCastleZero, label: 'a 0 arrow crosses out every parallel segment along its ray' },
   { id: 'castleCount', tier: 'Beginner', weight: 2, find: findCastleCount, label: 'a numbered arrow whose open segments match its count fills or crosses out the rest of its ray' },
@@ -423,8 +517,9 @@ const CASTLE_RULES = [
   { id: 'castleTurnPair', tier: 'Medium', weight: 11, find: findCastleTurnPair, label: 'forced turns and at-most-1 turn pairs along an arrow ray pin its minimum or maximum segment capacity to the arrow count' },
   { id: 'castleRunBound', tier: 'Medium', weight: 12, find: findCastleRunBound, label: 'a coupled straight corridor along an arrow ray that is too long to fit, too big to omit, or the sole odd-length piece for parity is forced on or off' },
   { id: 'castleTurnExit', tier: 'Medium', weight: 13, find: findCastleTurnExit, label: 'a perpendicular exit along an arrow ray is forced on when blocking it would couple a straight run that cannot match the arrow count' },
-  { id: 'castleRayDP', tier: 'Hard', weight: 30, find: findCastleRayDP, label: 'a coupled chain of turn limits and straight corridors along an arrow ray pins its remaining segments (or forces a perpendicular exit)' },
-  { id: 'castleCrossRay', tier: 'Hard', weight: 32, find: findCastleCrossRay, label: 'a turn requirement along one arrow ray pins the segment count of a crossing perpendicular arrow ray' },
+  { id: 'castleRayDP', tier: 'Hard', weight: 36, find: findCastleRayDP, label: 'a coupled chain of turn limits and straight corridors along an arrow ray pins its remaining segments (or forces a perpendicular exit)' },
+  { id: 'castleCrossRay', tier: 'Hard', weight: 38, find: findCastleCrossRay, label: 'a turn requirement along one arrow ray pins the segment count of a crossing perpendicular arrow ray' },
+  { id: 'castleRayEscape', tier: 'Expert', weight: 82, find: findCastleRayEscape, label: 'finishing a tight arrow ray (1 segment left, or 1 spare open segment) forces adjacent shading that would split Inside shading or trap Outside shading' },
 ];
 
 /** Fast short-circuiting Beginner-level step for `js/imagine.js` lookahead propagation. */
@@ -516,6 +611,8 @@ function describeCastleChainStep(P, s, { cellName }) {
         : `coupled constraints along ${arrow} from ${cn} force the turn exit at ${cellName(P, info.vert)}`;
     case 'castleCrossRay':
       return `the crossing arrows at ${cn} and ${cellName(P, info.cell2)} pin the segments along ${arrow}`;
+    case 'castleRayEscape':
+      return `shading connectivity along the ${arrow} ray from ${cn} rules out a ray segment`;
     default:
       return null;
   }
@@ -524,7 +621,7 @@ function describeCastleChainStep(P, s, { cellName }) {
 /** Explain a Castle Wall human rule step for Hint. Returns { text, nudge } or null if not a Castle rule. */
 function explainCastleStep(P, step, helpers) {
   const { rule, info = {}, targets } = step;
-  const { cellName, describeMarks, roles, nudgeRoles } = helpers;
+  const { cellName, edgeName, joinList, describeMarks, roles, nudgeRoles } = helpers;
   const cw = info.castleIdx !== undefined && P.castle ? P.castle[info.castleIdx] : null;
   const cn = cw ? cellName(P, cw.cell) : (info.cell !== undefined ? cellName(P, info.cell) : '');
   const marks = describeMarks(P, targets);
@@ -701,6 +798,35 @@ function explainCastleStep(P, step, helpers) {
       return {
         nudge: `Compare the crossing arrows ${a2} at ${cn2} and ${arrow} at ${cn} where their rays meet at ${vn}.`,
         text: `The ${a2} clue at ${cn2} ${boundPhrase}; combining that with the ${arrow} ray from ${cn} forces the rest of its count — ${marks}.`,
+      };
+    }
+    case 'castleRayEscape': {
+      if (cw) { roles.clue.push(cw.cell); nudgeRoles.clue.push(cw.cell); }
+      const F = (P.rows - 1) * (P.cols - 1);
+      const trapped = (info.trapped || []).filter((f) => f >= 0 && f < F);
+      const failEdgeNames = (info.failEdges || []).map((x) => edgeName(P, x));
+      const failNm = failEdgeNames.length === 1
+        ? failEdgeNames[0]
+        : (failEdgeNames.length === 2
+          ? `either ${failEdgeNames[0]} or ${failEdgeNames[1]}`
+          : `any of ${joinList(failEdgeNames)}`);
+      const why = info.reason === 'splitIn'
+        ? 'splits Inside shading into disconnected regions'
+        : 'traps Outside shading away from the border';
+      const faces = trapped.length
+        ? { in: [], out: [], clue: [], focus: [], problem: trapped, nudgeFocus: [], anchored: true }
+        : null;
+      if (info.mode === 'rem1') {
+        return {
+          nudge: `Check how the remaining open ray segments of the ${arrow} clue at ${cn} affect Inside/Outside shading connectivity.`,
+          text: `Drawing ${failNm} would finish the ${arrow} clue at ${cn} (1 left looking ${dirWord}), crossing the rest of its ray and forcing adjacent shading that ${why} — ${marks}.`,
+          faces,
+        };
+      }
+      return {
+        nudge: `Check how the remaining open ray segments of the ${arrow} clue at ${cn} affect Inside/Outside shading connectivity.`,
+        text: `Crossing ${failNm} on the ${arrow} clue at ${cn} (${info.rem} left of ${info.rem + 1} open looking ${dirWord}) would force every other open ray segment drawn, shading adjacent squares so that it ${why} — ${marks}.`,
+        faces,
       };
     }
     default:

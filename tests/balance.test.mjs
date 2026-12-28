@@ -10,7 +10,7 @@ import { balanceStates } from '../js/variants/balance.js';
 import {
   findBalanceWhiteHalf, findBalanceNoRoom, findBalanceWhiteMatch,
   findBalanceBlackSpan, findBalanceNoPartner, findBalanceMustTurn,
-  findBalanceArmCap, findBalanceSharedExit, findBalanceMinSpan, findBalancePlacements,
+  findBalanceArmCap, findBalanceSharedExit, findBalanceMinSpan,
   findBalanceWhiteNoBox, findBalanceNoEarlyClose, findBalanceEndConflict, findBalancePair,
 } from '../js/variants/balance_rules.js';
 import { autoXForced } from '../js/marks.js';
@@ -205,7 +205,6 @@ test('Balance Loop live error highlights (zero false positives), Auto-X, and hum
   assert.ok(findBalanceNoRoom(P, initialState(P)).length >= 0);
   assert.ok(findBalanceWhiteMatch(P, initialState(P)).length >= 0);
   assert.ok(findBalanceBlackSpan(P, initialState(P)).length >= 0);
-  assert.ok(findBalancePlacements(P, initialState(P)).length >= 0);
 
   // Granular Medium rules: balanceNoPartner (black 5 at (1,1) on 5x5: U=1 and L=1 cannot pair with R/D<=3 -> U/L blocked? wait: 1+3=4<5!)
   const PNp = compile({ name: 'bl-np', rows: 5, cols: 5, clues: [], balance: [{ r: 1, c: 1, t: 'B', n: 5 }] });

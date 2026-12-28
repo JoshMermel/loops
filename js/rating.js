@@ -2037,9 +2037,7 @@ export const RULES = [
   defRule({ id: 'faceClue', tier: 'Hard', weight: 38, find: (P, st, o) => ((P.hasSlither || P.hasBlockSlither) && (!P.clueCells.length || (o && o.stepCache && o.stepCache.faceSlitherEmpty)) ? [] : findFaceClue(P, st, { ...o, maxClueCount: 2 })), extra: extraFaceClue, label: 'advanced inside/outside shading across 1–2 clues (white-circle or Mid-loop diagonals, black 3-to-1 corners, or relative coloring) shades a square Inside or Outside, or forces an edge' }),
   defRule({ id: 'blackBothTurnsFail', tier: 'Hard', weight: 42, circleOnly: true, find: findBlackBothTurnsFail, label: 'imagining a black circle extending one way leaves both perpendicular turns immediately breaking a rule, forcing it the opposite way' }),
   defRule({ id: 'twoEndsJoin', tier: 'Hard', weight: 44, find: findTwoEndsJoin, label: 'a sealed area with just two open ends must connect them, so their far ends cannot join early' }),
-  defRule({ id: 'faceSlitherChain', tier: 'Hard', weight: 48, active: (P) => P.hasSlither || P.hasBlockSlither, find: findFaceSlitherChain, extra: extraFaceClue, label: 'a multi-clue Inside/Outside parity chain across 3+ Slitherlink or Block Slitherlink clues shades a square Inside or Outside, or forces an edge' }),
   defRule({ id: 'chokepoint', tier: 'Hard', weight: 48, costly: true, find: findChokepoint(true), label: 'blocking this segment would cut off a small area or leave a single chokepoint cell' }),
-  defRule({ id: 'faceClueChain', tier: 'Hard', weight: 50, find: (P, st, o) => ((P.hasSlither || P.hasBlockSlither) && (!P.clueCells.length || (o && o.stepCache && o.stepCache.faceSlitherEmpty)) ? [] : findFaceClueChain(P, st, o)), extra: extraFaceClue, label: 'a multi-clue Inside/Outside parity chain across 3+ clues shades a square Inside or Outside, or forces an edge' }),
   defRule({ id: 'shadeConnectClue', tier: 'Hard', weight: 51, find: findShadeConnectClue, label: 'advanced or relative Inside/Outside shading reveals a bottleneck square, doorway, or enclosed relative group — if one side of an unanchored group is cut off from the border or interior, the whole group anchors to Inside and Outside' }),
   defRule({ id: 'parityPocket', tier: 'Hard', weight: 52, costly: true, find: findParity(true), label: 'the other choice would seal off a small pocket with an odd number of open ends' }),
   defRule({ id: 'chokepointArea', tier: 'Hard', weight: 64, costly: true, find: findChokepoint(false), label: 'blocking this segment would cut off a large area or leave a single chokepoint cell' }),
@@ -2048,6 +2046,8 @@ export const RULES = [
 
   // Expert (named sound Expert deductions before lookahead chains, then full trial-and-error)
   ...variantRulesFor('Expert'),
+  defRule({ id: 'faceSlitherChain', tier: 'Expert', weight: 83, active: (P) => P.hasSlither || P.hasBlockSlither, find: findFaceSlitherChain, extra: extraFaceClue, label: 'a multi-clue Inside/Outside parity chain across 3+ Slitherlink or Block Slitherlink clues shades a square Inside or Outside, or forces an edge' }),
+  defRule({ id: 'faceClueChain', tier: 'Expert', weight: 83, find: (P, st, o) => ((P.hasSlither || P.hasBlockSlither) && (!P.clueCells.length || (o && o.stepCache && o.stepCache.faceSlitherEmpty)) ? [] : findFaceClueChain(P, st, o)), extra: extraFaceClue, label: 'a multi-clue Inside/Outside parity chain across 3+ clues shades a square Inside or Outside, or forces an edge' }),
   defRule({ id: 'tryEdge', tier: 'Expert', weight: 120, lookahead: true, find: findTryEdge, extra: extraTrial, label: 'trying a segment one way leads to a contradiction' }),
 
   // Unified imagine rules (priced dynamically by cognitive load and slotted into HUMAN_ORDER by cost)

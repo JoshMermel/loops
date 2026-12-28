@@ -292,8 +292,8 @@ function findGeradeByKind(P, st, kind, opts) {
         out.push({ sets, info: { gwIdx: k, cell: g.cell, n: g.n, dirs: mv.incOnDirs, count } });
       }
     } else {
-      const layouts = !fast && count <= 3 ? collectTwoArmLayouts(st, g.placements, 3) : null;
-      out.push({ sets, info: { gwIdx: k, cell: g.cell, n: g.n, count, layouts } });
+      const layouts = !fast && count <= 4 ? collectTwoArmLayouts(st, g.placements, 4) : null;
+      out.push({ sets, info: { gwIdx: k, cell: g.cell, n: g.n, count, layouts, hasH, hasV, hasC } });
     }
   }
   return out;
@@ -685,11 +685,16 @@ function explainGeradeStep(P, { rule, info, targets }, { cellName, edgeName, des
     }
     case 'geradePlacements': {
       const desc = formatTwoArmLayouts(info.layouts, { sameArmLen: true });
+      const modes = [];
+      if (info.hasH) modes.push('horizontal straight');
+      if (info.hasV) modes.push('vertical straight');
+      if (info.hasC) modes.push('90° turn');
+      const modePhrase = modes.length ? ` (${modes.join(' or ')})` : '';
       const lead = desc && info.count === 1
         ? `Only one length-${info.n} fit remains for Geradeweg ${info.n} at ${loc} (${desc})`
         : desc
-          ? `Only ${info.count} length-${info.n} fits remain for Geradeweg ${info.n} at ${loc} (${desc}), and ${info.count === 2 ? 'both' : 'all'} force`
-          : `Every remaining length-${info.n} fit for Geradeweg ${info.n} at ${loc} requires`;
+          ? `Only ${info.count} length-${info.n} fits remain for Geradeweg ${info.n} at ${loc} (${desc}), forcing`
+          : `Across the ${info.count} remaining length-${info.n} fits${modePhrase} for Geradeweg ${info.n} at ${loc}, the shared length-${info.n} span forces`;
       return {
         nudge: `Look at the Geradeweg ${info.n} at ${loc} — compare the remaining ways to fit length ${info.n}.`,
         text: `${lead}: ${describeMarks(P, targets)}.`,

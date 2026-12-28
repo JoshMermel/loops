@@ -1,7 +1,7 @@
 // Shared zero-GC dual-face Inside/Outside parity engine (DSU, canonical edge-face tables,
 // closed-loop Jordan parity BFS, and live-state CSR parity 2-coloring).
 // Pure logic, zero DOM, imports only js/constants.js.
-import { E_UNKNOWN, E_ON } from './constants.js';
+import { E_UNKNOWN, E_ON, E_OFF, FACE_IN, FACE_OUT } from './constants.js';
 
 /** Map dual face `f` (or `-1` for exterior) to its canonical parity node in `0..F` (`EXT = F`). */
 export function canonFaceOf(P, f) {
@@ -516,4 +516,222 @@ export function linkKnownDualEdges(P, e, dsu, unkBuf) {
     if (!dsu.link(fa[i], fb[i], ev === E_ON ? 1 : 0)) return -1;
   }
   return nUnk;
+}
+
+// ------------------------------------------------------------ Shared 1-hop / full face-split helper
+
+const splitDsu = createParityDSU();
+
+function checkRawFaceSplit(P, e, col, tempEdges = null) {
+  const F = (P.rows - 1) * (P.cols - 1);
+  const EXT = F;
+  const V = F + 1;
+  const dual = getDualEdges(P);
+  const head = new Int32Array(V).fill(-1);
+  const to = new Int32Array(dual.n * 2);
+  const next = new Int32Array(dual.n * 2);
+  let ptr = 0;
+  for (let i = 0; i < dual.n; i++) {
+    const x = dual.ex[i];
+    const ev = tempEdges && tempEdges.has(x) ? tempEdges.get(x) : e[x];
+    if (ev === E_ON) continue;
+    const u = dual.fa[i], v = dual.fb[i];
+    to[ptr] = v; next[ptr] = head[u]; head[u] = ptr++;
+    to[ptr] = u; next[ptr] = head[v]; head[v] = ptr++;
+  }
+  const inNodes = [];
+  const outNodes = [];
+  for (let f = 0; f < F; f++) {
+    if (col[f] === FACE_IN) inNodes.push(f);
+    else if (col[f] === FACE_OUT) outNodes.push(f);
+  }
+  const vis = new Uint8Array(V);
+  const q = new Int32Array(V);
+  const bfs = (start, forbid) => {
+    vis.fill(0);
+    let qh = 0, qt = 0;
+    vis[start] = 1;
+    q[qt++] = start;
+    while (qh < qt) {
+      const u = q[qh++];
+      for (let he = head[u]; he !== -1; he = next[he]) {
+        const w = to[he];
+        if (!vis[w] && col[w] !== forbid && col[w] !== -1) {
+          vis[w] = 1;
+          q[qt++] = w;
+        }
+      }
+    }
+  };
+  if (inNodes.length >= 2) {
+    bfs(inNodes[0], FACE_OUT);
+    const compA = [];
+    const compB = [];
+    for (let i = 0; i < inNodes.length; i++) {
+      const u = inNodes[i];
+      (vis[u] ? compA : compB).push(u);
+    }
+    if (compB.length) return { reason: 'splitIn', compA, compB };
+  }
+  if (outNodes.length >= 1) {
+    bfs(EXT, FACE_IN);
+    const trapped = [];
+    for (let i = 0; i < outNodes.length; i++) {
+      const u = outNodes[i];
+      if (!vis[u]) trapped.push(u);
+    }
+    if (trapped.length) return { reason: 'trapOut', trapped };
+  }
+  return null;
+}
+
+/**
+ * Cached EXT-anchored dual-face shading array (`0 = blank`, `1 = FACE_IN`, `2 = FACE_OUT`, `-1 = alias/exterior`)
+ * plus baseline connectivity status (`baseBroken`). Shared by `checkFaceSplit` and Expert shading-escape rules.
+ */
+export function getAnchoredFaceState(P, st, stepCache = null) {
+  if (stepCache && stepCache._anchoredFaceState !== undefined) return stepCache._anchoredFaceState;
+  const fr = P.rows - 1, fc = P.cols - 1;
+  const F = Math.max(0, fr * fc);
+  if (F === 0) {
+    if (stepCache) stepCache._anchoredFaceState = null;
+    return null;
+  }
+  const EXT = F;
+  const V = F + 1;
+  splitDsu.reset(V);
+  let ok = true;
+
+  if (P.hasCastleWalls) {
+    for (let k = 0; k < P.castle.length && ok; k++) {
+      const cw = P.castle[k];
+      if (cw.wall === 'G') continue;
+      if (cw.isExterior || cw.face < 0) {
+        if (cw.wall === 'W') ok = false;
+        continue;
+      }
+      if (!splitDsu.link(EXT, canonFaceOf(P, cw.face), cw.wall === 'W' ? 1 : 0)) ok = false;
+    }
+  }
+  if (ok && P.hasCorral) {
+    for (let k = 0; k < P.corral.length && ok; k++) {
+      const kr = P.corral[k];
+      if (kr.side === 'G') continue;
+      if (!splitDsu.link(EXT, canonFaceOf(P, kr.f), kr.side === 'O' ? 0 : 1)) ok = false;
+    }
+  }
+  if (ok && P.hasInout) {
+    for (let k = 0; k < P.inout.length && ok; k++) {
+      const io = P.inout[k];
+      if (!splitDsu.link(EXT, canonFaceOf(P, io.f), io.side === 'I' ? 1 : 0)) ok = false;
+    }
+  }
+  if (ok && st.face) {
+    for (let f = 0; f < F && ok; f++) {
+      const v = st.face[f];
+      if (v === FACE_IN || v === FACE_OUT) {
+        if (!splitDsu.link(EXT, canonFaceOf(P, f), v === FACE_IN ? 1 : 0)) ok = false;
+      }
+    }
+  }
+  if (ok && linkKnownDualEdges(P, st.e, splitDsu, null) < 0) ok = false;
+  if (!ok) {
+    if (stepCache) stepCache._anchoredFaceState = null;
+    return null;
+  }
+
+  const col = new Int8Array(V);
+  const faceExt = P.hasVoids ? P.faceExterior : null;
+  const faceRep = P.faceRep || null;
+  col[EXT] = FACE_OUT;
+  const diff = splitDsu.diff;
+  for (let f = 0; f < F; f++) {
+    if ((faceExt && faceExt[f]) || (faceRep && faceRep[f] !== f)) {
+      col[f] = -1;
+      continue;
+    }
+    if (splitDsu.find(f) === EXT) col[f] = diff[f] === 1 ? FACE_IN : FACE_OUT;
+  }
+  const baseBroken = Boolean(checkRawFaceSplit(P, st.e, col, null));
+  const res = { F, EXT, V, col, baseBroken };
+  if (stepCache) stepCache._anchoredFaceState = res;
+  return res;
+}
+
+/**
+ * Void-hole-aware dual-face connectivity split check under hypothetical `tempEdges` (Map<edge, E_ON|E_OFF>)
+ * and/or `tempFaces` (Map<face, FACE_IN|FACE_OUT>).
+ *   - `flood: 'oneHop'` (default): propagates shading strictly 1 hop across `tempEdges`.
+ *   - `flood: 'full'`: propagates shading to fixed point across all decided/temp edges.
+ * Returns `{ reason: 'splitIn'|'trapOut', compA?, compB?, trapped?, newlyShaded }` or `null`.
+ */
+export function checkFaceSplit(P, st, { tempEdges = null, tempFaces = null, flood = 'oneHop', stepCache = null } = {}) {
+  const base = getAnchoredFaceState(P, st, stepCache);
+  if (!base || base.baseBroken) return null;
+
+  const col = base.col.slice();
+  const newlyShaded = [];
+  const setCol = (u, c) => {
+    if (col[u] === -1) return true;
+    if (col[u] !== 0) return col[u] === c;
+    col[u] = c;
+    if (u < base.F) newlyShaded.push([u, c]);
+    return true;
+  };
+  if (tempFaces) {
+    for (const [f, c] of tempFaces) {
+      const cf = canonFaceOf(P, f);
+      if (!setCol(cf, c)) return null;
+    }
+  }
+
+  const dual = getDualEdges(P);
+  if (flood === 'oneHop' && tempEdges && tempEdges.size) {
+    for (let i = 0; i < dual.n; i++) {
+      const x = dual.ex[i];
+      if (!tempEdges.has(x)) continue;
+      const ev = tempEdges.get(x);
+      if (ev !== E_ON && ev !== E_OFF) continue;
+      const u = dual.fa[i], v = dual.fb[i];
+      const cu = base.col[u] || col[u];
+      const cv = base.col[v] || col[v];
+      if (cu > 0 && cv === 0) {
+        const want = ev === E_ON ? (cu === FACE_IN ? FACE_OUT : FACE_IN) : cu;
+        if (!setCol(v, want)) return null;
+      } else if (cv > 0 && cu === 0) {
+        const want = ev === E_ON ? (cv === FACE_IN ? FACE_OUT : FACE_IN) : cv;
+        if (!setCol(u, want)) return null;
+      } else if (cu > 0 && cv > 0) {
+        const same = cu === cv;
+        if ((ev === E_ON && same) || (ev === E_OFF && !same)) return null;
+      }
+    }
+  } else if (flood === 'full') {
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (let i = 0; i < dual.n; i++) {
+        const x = dual.ex[i];
+        const ev = tempEdges && tempEdges.has(x) ? tempEdges.get(x) : st.e[x];
+        if (ev !== E_ON && ev !== E_OFF) continue;
+        const u = dual.fa[i], v = dual.fb[i];
+        const cu = col[u], cv = col[v];
+        if (cu > 0 && cv === 0) {
+          const want = ev === E_ON ? (cu === FACE_IN ? FACE_OUT : FACE_IN) : cu;
+          if (!setCol(v, want)) return null;
+          changed = true;
+        } else if (cv > 0 && cu === 0) {
+          const want = ev === E_ON ? (cv === FACE_IN ? FACE_OUT : FACE_IN) : cv;
+          if (!setCol(u, want)) return null;
+          changed = true;
+        } else if (cu > 0 && cv > 0) {
+          const same = cu === cv;
+          if ((ev === E_ON && same) || (ev === E_OFF && !same)) return null;
+        }
+      }
+    }
+  }
+
+  const split = checkRawFaceSplit(P, st.e, col, tempEdges);
+  return split ? { ...split, newlyShaded } : null;
 }

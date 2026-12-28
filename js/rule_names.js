@@ -85,6 +85,8 @@ export const RULE_NAMES = {
   slitherPair: 'Slitherlink clue pair',
   faceSlither: 'Slitherlink shading',
   faceSlitherChain: 'Slitherlink shading chain',
+  slither3Bounded: '3-clue shading barrier',
+  slither13Escape: '1/3 shading escape',
 
   // ---- Mid-loop
   midVertexAxis: 'Mid-loop forced axis',
@@ -105,6 +107,7 @@ export const RULE_NAMES = {
   castleTurnExit: 'Arrow forced turn exit',
   castleRayDP: 'Arrow corridor chain',
   castleCrossRay: 'Crossing arrow rays',
+  castleRayEscape: 'Arrow ray shading escape',
 
   // ---- Corral
   corralEdge: 'Corral border edge',
@@ -176,7 +179,6 @@ export const RULE_NAMES = {
   balanceArmCap: 'Balance arm cap',
   balanceSharedExit: 'Balance shared exit',
   balanceMinSpan: 'Balance minimum reach',
-  balancePlacements: 'Balance forced layout',
   balanceWhiteNoBox: 'White Balance avoids 1×1 box',
   balanceNoEarlyClose: 'Balance avoids early loop',
   balanceEndConflict: 'Balance endpoint conflict',

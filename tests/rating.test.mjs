@@ -504,10 +504,17 @@ test('difficulty tier assignments match the calibrated rule ladder', () => {
   assert.equal(tier('geradeEndConflict'), 'Hard');
   assert.equal(tier('balanceEndConflict'), 'Hard');
   assert.equal(tier('castleRayDP'), 'Hard');
+  assert.equal(tier('castleCrossRay'), 'Hard');
+  assert.ok(RULES.find((r) => r.id === 'castleRayDP').weight > RULES.find((r) => r.id === 'shadeConnect').weight);
+  assert.ok(RULES.find((r) => r.id === 'castleCrossRay').weight > RULES.find((r) => r.id === 'shadeConnect').weight);
   assert.equal(tier('blockSubsetSumDeep'), 'Hard');
   assert.equal(tier('blockTightVertex'), 'Hard');
-  assert.equal(tier('faceSlitherChain'), 'Hard');
-  assert.equal(tier('faceClueChain'), 'Hard');
+  assert.equal(tier('faceSlitherChain'), 'Expert');
+  assert.equal(tier('faceClueChain'), 'Expert');
+  assert.equal(tier('slither3Bounded'), 'Expert');
+  assert.equal(tier('slither13Escape'), 'Expert');
+  assert.equal(tier('castleRayEscape'), 'Expert');
+  assert.equal(RULES.find((r) => r.id === 'balancePlacements'), undefined);
   assert.equal(tier('imagineLocal'), 'Hard');
   assert.equal(tier('corridorNoEarlyClose'), 'Hard');
   assert.equal(tier('faceClue'), 'Hard');
@@ -1924,4 +1931,94 @@ test('L1-L3 rules (blackSandwich, blackDiagWhite, slither23) fire soundly and ex
   });
   assert.ok(expTF.text.includes('Imagine shading') && expTF.text.includes('Outside') && expTF.text.includes('Inside'), expTF.text);
   assert.ok(expTF.faces && expTF.faces.focus.includes(5));
+});
+
+test('Expert Slitherlink shading rules (slither3Bounded, slither13Escape): soundness & declarative hints', async () => {
+  const { findSlither3Bounded, findSlither13Escape } = await import('../js/variants/slitherlink_rules.js');
+  const { FACE_IN } = await import('../js/constants.js');
+  const { facesFromSolvedLoop } = await import('../js/marks.js');
+  const { syncAutoFace } = await import('../js/faceparity.js');
+  const { makeRng, randomLoop } = await import('../js/generator.js');
+  const { nextStep, applySets } = await import('../js/rating.js');
+
+  // 1. slither3Bounded pocketIn: blank interior square (1,1) is surrounded by 3s at (0,1), (1,0)
+  //    and Inside squares at (1,2), (2,1) — so Outside shading can only reach (1,1) by passing through a 3!
+  const Pb = compile({
+    name: 's3b_pkt', rows: 5, cols: 5, clues: [],
+    slither: [{ r: 0, c: 1, n: 3 }, { r: 1, c: 0, n: 3 }],
+  });
+  const stb = initialState(Pb);
+  stb.face = new Uint8Array(16);
+  stb.face[1 * 4 + 2] = FACE_IN; // (1,2)
+  stb.face[2 * 4 + 1] = FACE_IN; // (2,1)
+  const hb = findSlither3Bounded(Pb, stb);
+  assert.ok(hb.length >= 1, 'slither3Bounded should detect pocket sealed by 3s');
+  assert.ok(hb[0].sets.some(([k, f, v]) => k === 'f' && f === 5 && v === FACE_IN));
+  const expB = explainStep(Pb, { rule: 'slither3Bounded', sets: hb[0].sets, info: hb[0].info }, stb);
+  assert.ok(expB.text.includes('shading') && !expB.text.includes('crossed side'), expB.text);
+  assert.ok(expB.nudge.includes('pass straight through a 3') && !expB.nudge.includes('shade'), expB.nudge);
+
+  // 2. slither13Escape shadeClue (strictly 1-hop):
+  //    5x5 grid (4x4 faces). Inside at (0,1), (0,2), (1,0), (2,1).
+  //    1-clue at (1,1) unshaded, touching Inside at (1,0) and (2,1)? Wait: need only ONE Inside neighbor!
+  //    Put 1-clue at (1,1) unshaded, Inside at (0,1) (top neighbor) and Inside at (3,1) (bottom);
+  //    Outside at (1,3) & (2,3) and drawn wall on (2,0)-(2,1) isn't needed if (1,0),(1,2),(2,1) separate (0,1) from (3,1):
+  //    Make column 0 & column 2 Outside at row 2? Easier: 4x4 grid (3x3 faces):
+  //    Inside at (0,1) and (2,0); Outside at (2,2); 1 at (1,1) unshaded.
+  //    If 1 at (1,1) were Outside, its sole Inside neighbor is (0,1), forcing (1,0), (1,2), (2,1) ALL Outside -> splits (0,1) from (2,0)!
+  const Pe = compile({
+    name: 's13_clue', rows: 4, cols: 4, clues: [],
+    slither: [{ r: 1, c: 1, n: 1 }],
+  });
+  const ste = initialState(Pe);
+  ste.face = new Uint8Array(9);
+  ste.face[1] = FACE_IN; // (0,1)
+  ste.face[6] = FACE_IN; // (2,0)
+  const he = findSlither13Escape(Pe, ste);
+  assert.ok(he.length >= 1 && he[0].info.mode === 'shadeClue', 'slither13Escape should fire in shadeClue mode');
+  assert.ok(he[0].sets.some(([k, f, v]) => k === 'f' && f === 4 && v === FACE_IN));
+  const expE = explainStep(Pe, { rule: 'slither13Escape', sets: he[0].sets, info: he[0].info }, ste);
+  assert.ok(expE.text.includes('3 neighbors of one shade') && expE.text.includes('splitting Inside shading'), expE.text);
+  assert.ok(!expE.faces.focus.includes(1), 'already-shaded neighbor must not be covered by solid focus fill');
+
+  // 3. Multi-solution soundness fuzz on 40 random Slitherlink boards
+  const rng = makeRng(20261231);
+  for (let t = 0; t < 40; t++) {
+    const rows = 5, cols = 5;
+    const loop = randomLoop(rows, cols, rng, { targetFill: 0.5, steps: 80 });
+    if (!loop) continue;
+    const slither = [];
+    for (let r = 0; r < rows - 1; r++) {
+      for (let c = 0; c < cols - 1; c++) {
+        let cnt = 0;
+        for (let d = 0; d < 4; d++) {
+          const r0 = d === 2 ? r + 1 : r, c0 = d === 1 ? c + 1 : c;
+          const x = (d === 0 || d === 2) ? 2 * (r0 * cols + c0) : 2 * (r0 * cols + c0) + 1;
+          if (loop.edges[x] === E_ON) cnt++;
+        }
+        if (rng() < 0.45) slither.push({ r, c, n: cnt });
+      }
+    }
+    if (slither.length < 4) continue;
+    const P = compile({ name: `s_fuzz_${t}`, rows, cols, clues: [], slither });
+    const exact = solve(P, { limit: 30, maxNodes: 5000 });
+    if (exact.exceeded || exact.count < 1) continue;
+    const allSolF = exact.solutions.map((s) => facesFromSolvedLoop(P, s.e));
+    const st = initialState(P);
+    st.face = new Uint8Array((rows - 1) * (cols - 1));
+    for (let step = 0; step < 15; step++) {
+      syncAutoFace(P, st);
+      for (const fn of [findSlither3Bounded, findSlither13Escape]) {
+        for (const h of fn(P, st)) {
+          for (const [, f, val] of h.sets) {
+            for (let si = 0; si < allSolF.length; si++) {
+              assert.equal(val, allSolF[si][f], `unsound Slitherlink Expert rule on s_fuzz_${t}`);
+            }
+          }
+        }
+      }
+      const s = nextStep(P, st, {});
+      if (!s || !applySets(st, s.sets)) break;
+    }
+  }
 });

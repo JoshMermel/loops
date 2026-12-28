@@ -1,5 +1,6 @@
 // Slitherlink human-style solving rules, explainers, and lookahead helpers (worker/solver only).
-import { NONE, WHITE, OFF, E_UNKNOWN, E_ON, E_OFF } from '../constants.js';
+import { NONE, WHITE, OFF, E_UNKNOWN, E_ON, E_OFF, FACE_IN, FACE_OUT, DR, DC } from '../constants.js';
+import { getDualEdges, canonFaceOf, getAnchoredFaceState, checkFaceSplit } from '../dual.js';
 import { CORNER_SPEC, hasLoopOutsideAdj3 } from './slitherlink.js';
 
 // ------------------------------------------------------------ Human-style solving rules
@@ -890,6 +891,331 @@ function findSlitherPair(P, st, { fast } = {}) {
   return out;
 }
 
+function expandSlitherHoleFaces(P, f) {
+  const hid = P.hasVoids && P.faceHoleId ? P.faceHoleId[f] : -1;
+  return hid >= 0 ? [...P.holeList[hid]] : [f];
+}
+
+/**
+ * Expert (weight 80): `slither3Bounded` — a 3 square has 3 loop edges, so Inside/Outside shading
+ * can enter it from at most one neighbor and can never pass straight through it. In the dual
+ * connectivity graph, 3s act as terminal leaves (reachable, never expanded through), revealing
+ * sealed pockets or shading bottlenecks that regular `shadePocket` / `shadeConnect` miss.
+ */
+export function findSlither3Bounded(P, st, opts = null) {
+  if (!P.hasSlither || !st.face) return [];
+  const base = getAnchoredFaceState(P, st, opts?.stepCache);
+  if (!base || base.baseBroken) return [];
+  const { F, EXT, V, col } = base;
+  const dual = getDualEdges(P);
+  const e = st.e;
+  const fast = Boolean(opts && opts.fast);
+
+  const isThree = new Uint8Array(V);
+  let hasThree = false;
+  for (let f = 0; f < F; f++) {
+    if (col[f] !== -1 && P.slitherNum[f] === 3) { isThree[f] = 1; hasThree = true; }
+  }
+  if (!hasThree) return [];
+
+  const head = new Int32Array(V).fill(-1);
+  const to = new Int32Array(dual.n * 2);
+  const next = new Int32Array(dual.n * 2);
+  let ptr = 0;
+  for (let i = 0; i < dual.n; i++) {
+    if (e[dual.ex[i]] === E_ON) continue;
+    const u = dual.fa[i], v = dual.fb[i];
+    to[ptr] = v; next[ptr] = head[u]; head[u] = ptr++;
+    to[ptr] = u; next[ptr] = head[v]; head[v] = ptr++;
+  }
+
+  const inNodes = [];
+  const outNodes = [];
+  for (let f = 0; f < F; f++) {
+    if (col[f] === FACE_IN) inNodes.push(f);
+    else if (col[f] === FACE_OUT) outNodes.push(f);
+  }
+  const nonThreeIn = inNodes.find((u) => !isThree[u]);
+
+  const bfsReach = (seeds, forbid, blockThrees, banNode = -1) => {
+    const vis = new Uint8Array(V);
+    const hitThrees = new Set();
+    const q = [];
+    for (let i = 0; i < seeds.length; i++) {
+      const s = seeds[i];
+      if (s === banNode || col[s] === forbid || col[s] === -1 || vis[s]) continue;
+      vis[s] = 1;
+      if (!blockThrees || !isThree[s]) q.push(s);
+      else hitThrees.add(s);
+    }
+    let h = 0;
+    while (h < q.length) {
+      const u = q[h++];
+      for (let he = head[u]; he !== -1; he = next[he]) {
+        const w = to[he];
+        if (w === banNode || vis[w] || col[w] === forbid || col[w] === -1) continue;
+        vis[w] = 1;
+        if (blockThrees && isThree[w]) hitThrees.add(w);
+        else q.push(w);
+      }
+    }
+    return { vis, hitThrees };
+  };
+
+  const out = [];
+  const emitted = new Set();
+
+  // 1a. Sealed Inside pocket (cannot reach EXT without passing through a 3 -> must be Inside)
+  if (inNodes.length >= 1) {
+    const baseOutR = bfsReach([EXT], FACE_IN, false);
+    const leafOutR = bfsReach([EXT], FACE_IN, true);
+    const pktIn = [];
+    for (let f = 0; f < F; f++) {
+      if (col[f] === 0 && !isThree[f] && baseOutR.vis[f] && !leafOutR.vis[f]) pktIn.push(f);
+    }
+    if (pktIn.length) {
+      const blockers = [];
+      for (let i = 0; i < pktIn.length; i++) {
+        for (let he = head[pktIn[i]]; he !== -1; he = next[he]) {
+          const w = to[he];
+          if (isThree[w] && leafOutR.vis[w] && !blockers.includes(w)) blockers.push(w);
+        }
+      }
+      if (blockers.length) {
+        const sets = [];
+        for (let i = 0; i < pktIn.length; i++) {
+          for (const hf of expandSlitherHoleFaces(P, pktIn[i])) {
+            sets.push(['f', hf, FACE_IN]);
+            emitted.add(hf);
+          }
+        }
+        out.push({ sets, info: { mode: 'pocketIn', wantCol: FACE_IN, faces: pktIn, blockers } });
+        if (fast) return out;
+      }
+    }
+  }
+
+  // 1b. Sealed Outside pocket (cannot reach nonThreeIn without passing through a 3 -> must be Outside)
+  if (nonThreeIn !== undefined) {
+    const baseInR = bfsReach([nonThreeIn], FACE_OUT, false);
+    const leafInR = bfsReach([nonThreeIn], FACE_OUT, true);
+    if (inNodes.every((u) => leafInR.vis[u])) {
+      const pktOut = [];
+      for (let f = 0; f < F; f++) {
+        if (col[f] === 0 && !isThree[f] && baseInR.vis[f] && !leafInR.vis[f]) pktOut.push(f);
+      }
+      if (pktOut.length) {
+        const blockers = [];
+        for (let i = 0; i < pktOut.length; i++) {
+          for (let he = head[pktOut[i]]; he !== -1; he = next[he]) {
+            const w = to[he];
+            if (isThree[w] && leafInR.vis[w] && !blockers.includes(w)) blockers.push(w);
+          }
+        }
+        if (blockers.length) {
+          const sets = [];
+          for (let i = 0; i < pktOut.length; i++) {
+            for (const hf of expandSlitherHoleFaces(P, pktOut[i])) {
+              sets.push(['f', hf, FACE_OUT]);
+              emitted.add(hf);
+            }
+          }
+          out.push({ sets, info: { mode: 'pocketOut', wantCol: FACE_OUT, faces: pktOut, blockers } });
+          if (fast) return out;
+        }
+      }
+    }
+  }
+
+  // 2. Bottlenecks (blank non-3 square whose removal disconnects Inside or Outside ONLY when 3s can't be passed through)
+  const findLeafBottlenecks = (seed, targets, forbid, wantCol) => {
+    const leafAll = bfsReach([seed], forbid, true);
+    if (!targets.every((u) => leafAll.vis[u])) return;
+    const forced = [];
+    const blockerSet = new Set();
+    for (let f = 0; f < F; f++) {
+      if (col[f] !== 0 || isThree[f] || emitted.has(f)) continue;
+      const bWithout = bfsReach([seed], forbid, false, f);
+      if (!targets.every((u) => bWithout.vis[u])) continue;
+      const lWithout = bfsReach([seed], forbid, true, f);
+      if (!targets.every((u) => lWithout.vis[u])) {
+        forced.push(f);
+        for (const t of lWithout.hitThrees) {
+          for (let he = head[t]; he !== -1; he = next[he]) {
+            const w = to[he];
+            if (w !== f && col[w] !== forbid && col[w] !== -1 && !lWithout.vis[w]) { blockerSet.add(t); break; }
+          }
+        }
+      }
+    }
+    if (forced.length) {
+      const sets = [];
+      for (let i = 0; i < forced.length; i++) {
+        for (const hf of expandSlitherHoleFaces(P, forced[i])) sets.push(['f', hf, wantCol]);
+      }
+      out.push({
+        sets,
+        info: {
+          mode: wantCol === FACE_IN ? 'bottleneckIn' : 'bottleneckOut',
+          wantCol,
+          faces: forced,
+          blockers: [...blockerSet],
+        },
+      });
+    }
+  };
+  if (nonThreeIn !== undefined && inNodes.length >= 2) {
+    findLeafBottlenecks(nonThreeIn, inNodes, FACE_OUT, FACE_IN);
+    if (fast && out.length) return out;
+  }
+  if (outNodes.length >= 1) findLeafBottlenecks(EXT, outNodes, FACE_IN, FACE_OUT);
+
+  return out;
+}
+
+/**
+ * Expert (weight 81): `slither13Escape` (strictly 1-hop, shading-first) — a 1 or 3 has 3 neighbors
+ * of one shade and 1 of the other. If placing the lone odd-one-out neighbor forces the other 3
+ * neighbors to split Inside shading or trap Outside shading (strictly 1-hop), shade the unshaded
+ * clue or failing neighbor(s) directly.
+ */
+export function findSlither13Escape(P, st, opts = null) {
+  if (!P.hasSlither || !st.face) return [];
+  const base = getAnchoredFaceState(P, st, opts?.stepCache);
+  if (!base || base.baseBroken) return [];
+  const { F, EXT, col } = base;
+  const fr = P.rows - 1, fc = P.cols - 1, fe = P.faceEdges, e = st.e;
+  const fast = Boolean(opts && opts.fast);
+  const stepCache = opts?.stepCache || null;
+  const out = [];
+
+  for (let f = 0; f < F; f++) {
+    const n = P.slitherNum[f];
+    if (n !== 1 && n !== 3) continue;
+    const r = (f / fc) | 0, c = f % fc;
+    const nbs = [];
+    let unkCnt = 0;
+    for (let d = 0; d < 4; d++) {
+      const x = fe[f * 4 + d];
+      if (x < 0) continue;
+      const nr = r + DR[d], nc = c + DC[d];
+      const nf = (nr < 0 || nr >= fr || nc < 0 || nc >= fc || (P.faceExterior && P.faceExterior[nr * fc + nc]))
+        ? EXT : canonFaceOf(P, nr * fc + nc);
+      nbs.push({ d, x, nf, col: col[nf] });
+      if (e[x] === E_UNKNOWN) unkCnt++;
+    }
+    if (nbs.length !== 4 || unkCnt < 2) continue;
+
+    const colF = col[f];
+    const oddEdgeVal = n === 1 ? E_ON : E_OFF;
+    const majEdgeVal = n === 1 ? E_OFF : E_ON;
+    if (nbs.some((nb) => e[nb.x] === oddEdgeVal)) continue;
+
+    if (colF > 0) {
+      // Shaded clue: test each blank neighbor as the lone odd-one-out
+      const oddCol = n === 1 ? (colF === FACE_IN ? FACE_OUT : FACE_IN) : colF;
+      const majCol = oddCol === FACE_IN ? FACE_OUT : FACE_IN;
+      if (nbs.some((nb) => nb.col === oddCol)) continue;
+
+      const failNbs = [];
+      let lastSplit = null;
+      for (let ci = 0; ci < nbs.length; ci++) {
+        const cand = nbs[ci];
+        if (e[cand.x] !== E_UNKNOWN || cand.col !== 0 || cand.nf === EXT) continue;
+        const tempEdges = new Map();
+        const tempFaces = new Map();
+        for (let ni = 0; ni < nbs.length; ni++) {
+          const nb = nbs[ni];
+          if (nb === cand) {
+            tempEdges.set(nb.x, oddEdgeVal);
+            tempFaces.set(nb.nf, oddCol);
+          } else {
+            if (e[nb.x] === E_UNKNOWN) tempEdges.set(nb.x, majEdgeVal);
+            if (nb.nf !== EXT && nb.col === 0) tempFaces.set(nb.nf, majCol);
+          }
+        }
+        const sp = checkFaceSplit(P, st, { tempEdges, tempFaces, flood: 'oneHop', stepCache });
+        if (sp) {
+          failNbs.push(cand.nf);
+          lastSplit = sp;
+        }
+      }
+      if (failNbs.length) {
+        const sets = [];
+        const seen = new Set();
+        for (let i = 0; i < failNbs.length; i++) {
+          for (const hf of expandSlitherHoleFaces(P, failNbs[i])) {
+            if (!seen.has(hf)) { seen.add(hf); sets.push(['f', hf, majCol]); }
+          }
+        }
+        if (sets.length) {
+          out.push({
+            sets,
+            info: {
+              mode: 'shadeNeighbors',
+              face: f,
+              n,
+              colF,
+              wantCol: majCol,
+              oddCol,
+              failNbs,
+              reason: lastSplit.reason,
+            },
+          });
+          if (fast) return out;
+        }
+      }
+    } else {
+      // Unshaded clue touching a shaded neighbor: if that neighbor were the lone odd-one-out,
+      // the other 3 neighbors must all share the opposite shade.
+      const coloredNbs = nbs.filter((nb) => nb.col > 0 && e[nb.x] === E_UNKNOWN);
+      if (!coloredNbs.length) continue;
+      for (const wantF of [FACE_IN, FACE_OUT]) {
+        const badF = wantF === FACE_IN ? FACE_OUT : FACE_IN;
+        const badOddCol = n === 1 ? (badF === FACE_IN ? FACE_OUT : FACE_IN) : badF;
+        const badMajCol = badOddCol === FACE_IN ? FACE_OUT : FACE_IN;
+        const oddCand = coloredNbs.find((nb) => nb.col === badOddCol);
+        if (!oddCand) continue;
+        if (nbs.some((nb) => nb !== oddCand && nb.col === badOddCol)) continue;
+        const tempEdges = new Map();
+        const tempFaces = new Map([[f, badF]]);
+        for (let ni = 0; ni < nbs.length; ni++) {
+          const nb = nbs[ni];
+          if (nb === oddCand) {
+            tempEdges.set(nb.x, oddEdgeVal);
+          } else {
+            if (e[nb.x] === E_UNKNOWN) tempEdges.set(nb.x, majEdgeVal);
+            if (nb.nf !== EXT && nb.col === 0) tempFaces.set(nb.nf, badMajCol);
+          }
+        }
+        const sp = checkFaceSplit(P, st, { tempEdges, tempFaces, flood: 'oneHop', stepCache });
+        if (sp) {
+          const sets = [];
+          for (const hf of expandSlitherHoleFaces(P, f)) sets.push(['f', hf, wantF]);
+          out.push({
+            sets,
+            info: {
+              mode: 'shadeClue',
+              face: f,
+              n,
+              wantCol: wantF,
+              badF,
+              badOddCol,
+              badMajCol,
+              oddNb: oddCand.nf,
+              barrierNbs: nbs.filter((nb) => nb !== oddCand && nb.nf !== EXT).map((nb) => nb.nf),
+              reason: sp.reason,
+            },
+          });
+          if (fast) return out;
+          break;
+        }
+      }
+    }
+  }
+  return out;
+}
+
 const SLITHER_RULES = [
   { id: 'slitherZero', tier: 'Beginner', weight: 2, find: findSlitherZero, label: 'a 0 square has no loop segments around it' },
   { id: 'slitherCount', tier: 'Beginner', weight: 2, find: findSlitherCount, label: 'a numbered square whose remaining edges match its count must fill or cross them out' },
@@ -910,6 +1236,8 @@ const SLITHER_RULES = [
   { id: 'slitherDiag32', tier: 'Medium', weight: 14, find: findSlitherDiag32, label: 'a diagonal chain of 2s between two 3s forces both outer corners on' },
   { id: 'slither23', tier: 'Medium', weight: 14, find: findSlither23, label: 'a 2 beside a 3 with its far side crossed out blocks both outward extensions from their shared corners (and an extension entering a shared corner forces the 2’s far side on)' },
   { id: 'slitherPair', tier: 'Hard', weight: 42, find: findSlitherPair, label: 'two neighboring Slitherlink squares interact: spending one tight square’s remaining blank or drawn side on an edge would immediately break its neighbor’s count' },
+  { id: 'slither3Bounded', tier: 'Expert', weight: 80, find: findSlither3Bounded, label: 'Inside/Outside shading cannot pass straight through a 3 (it only opens to one neighbor), sealing off a pocket or forcing a bridge square' },
+  { id: 'slither13Escape', tier: 'Expert', weight: 81, find: findSlither13Escape, label: 'a 1 or 3 has 3 neighbors of one shade and 1 of the other: placing the lone neighbor so the other 3 split Inside shading or trap Outside shading is impossible' },
 ];
 
 /** Describe a Slitherlink step inside an imagined chain. Returns null for non-Slitherlink rules. */
@@ -963,6 +1291,10 @@ function describeSlitherChainStep(P, s, { faceName }) {
         : `the 2 (${fn}) beside the 3 (${faceName(P, info.face2)}) with its far side crossed out blocks both shared-corner extensions`;
     case 'slitherPair':
       return `the ${info.nA} square ${fn} and neighboring ${info.nB} square ${faceName(P, info.face2)} force an edge`;
+    case 'slither3Bounded':
+      return 'shading cannot pass through a 3 square, forcing a shading pocket or bridge';
+    case 'slither13Escape':
+      return `the 3-and-1 neighbor shading around the ${info.n} square ${fn} forces a square’s shade`;
     case 'faceSlither':
       return 'inside/outside shading around numbered squares forces an edge';
     default:
@@ -973,7 +1305,7 @@ function describeSlitherChainStep(P, s, { faceName }) {
 /** Explain a Slitherlink human rule step for Hint. Returns { text, nudge, faces } or null if not a Slitherlink rule. */
 function explainSlitherStep(P, step, helpers) {
   const { rule, info = {}, targets } = step;
-  const { cellName, edgeName, describeMarks, roles, nudgeRoles, faces } = helpers;
+  const { cellName, edgeName, joinList, describeMarks, roles, nudgeRoles, faces, ann } = helpers;
   const marks = describeMarks(P, targets);
   const addFace = (arr, f) => { if (f !== undefined && f >= 0) arr.push(f); };
 
@@ -1203,6 +1535,77 @@ function explainSlitherStep(P, step, helpers) {
         nudge: `Check how the highlighted ${info.nA} and neighboring ${info.nB} interact if the ${info.nA} spends its remaining ${info.forceVal === E_ON ? 'blank' : 'loop'} side.`,
         text: `${hyp} ${cons}, ${breakTxt} — ${marks}.`,
         faces: { clue: [info.face], problem: [info.face2], nudgeFocus: [info.face2] },
+      };
+    }
+    case 'slither3Bounded': {
+      const blockers = info.blockers || [];
+      const tFaces = info.faces || [];
+      const blockerDesc = blockers.length === 1
+        ? 'the highlighted 3'
+        : `the highlighted 3s (${joinList(blockers.map((f) => ann.face(f)))})`;
+      const targetDesc = tFaces.length <= 3
+        ? joinList(tFaces.map((f) => ann.face(f)))
+        : `the ${tFaces.length} highlighted squares`;
+      const wantW = info.wantCol === FACE_IN ? 'Inside' : 'Outside';
+      const oppW = info.wantCol === FACE_IN ? 'Outside' : 'Inside';
+      const isPkt = info.mode === 'pocketIn' || info.mode === 'pocketOut';
+      const nudge = `Shading can’t pass straight through a 3 — check how Inside/Outside shading connects around ${blockers.length === 1 ? 'the highlighted 3' : 'the highlighted 3s'}.`;
+      let text;
+      if (isPkt) {
+        const fromWhere = info.wantCol === FACE_IN ? 'the border' : 'the rest of the Inside';
+        const sealVerb = blockers.length === 1 ? 'seals' : 'seal';
+        text = `${oppW} shading can’t pass through a 3 (it only opens to one neighbor), so ${blockerDesc} ${sealVerb} ${targetDesc} off from ${fromWhere} — shade ${targetDesc} ${wantW}.`;
+      } else {
+        const goal = info.wantCol === FACE_IN ? 'the only bridge keeping Inside shading connected' : 'the only escape to the border';
+        text = `${wantW} shading can’t pass through ${blockerDesc} (a 3 only opens to one neighbor), making ${targetDesc} ${goal} — shade ${targetDesc} ${wantW}.`;
+      }
+      return {
+        nudge,
+        text,
+        faces: { in: [], out: [], clue: [], focus: [], problem: blockers, nudgeFocus: blockers, anchored: true },
+      };
+    }
+    case 'slither13Escape': {
+      const clueTag = ann.face(info.face);
+      const wantW = info.wantCol === FACE_IN ? 'Inside' : 'Outside';
+      const whyGerund = info.reason === 'splitIn' ? 'splitting Inside shading' : 'trapping Outside shading';
+      const whyVerb = info.reason === 'splitIn' ? 'split Inside shading' : 'trap Outside shading';
+      if (info.mode === 'shadeClue') {
+        const badMajW = info.badMajCol === FACE_IN ? 'Inside' : 'Outside';
+        const badOddW = info.badOddCol === FACE_IN ? 'Inside' : 'Outside';
+        const conclusion = info.n === 1
+          ? `so 3 neighbors, and the 1 itself, must be ${wantW}`
+          : `so 3 neighbors must be ${badOddW}, making the 3 itself ${wantW}`;
+        return {
+          nudge: `A ${info.n} has 3 neighbors of one shade and 1 of the other — check how Inside/Outside shading stays connected around the highlighted ${info.n}.`,
+          text: `The ${info.n} at ${clueTag} needs 3 neighbors of one shade and 1 of the other. Its other 3 neighbors can’t all be ${badMajW} shading without ${whyGerund} — ${conclusion}.`,
+          faces: {
+            in: [],
+            out: [],
+            clue: [info.face],
+            focus: [],
+            problem: info.barrierNbs || [],
+            nudgeFocus: [],
+            anchored: true,
+          },
+        };
+      }
+      // shadeNeighbors: clue is already shaded — avoid solid fill over it so its real shade stays visible
+      const colFW = info.colF === FACE_IN ? 'Inside' : 'Outside';
+      const oddW = info.oddCol === FACE_IN ? 'Inside' : 'Outside';
+      const failDesc = joinList((info.failNbs || []).map((f) => ann.face(f)));
+      return {
+        nudge: `A ${info.n} has 3 neighbors of one shade and 1 of the other — check how Inside/Outside shading stays connected around ${clueTag}.`,
+        text: `The ${colFW} ${info.n} at ${clueTag} needs 3 ${wantW} neighbors and 1 ${oddW} neighbor. Putting the lone ${oddW} neighbor at ${failDesc} forces 3 ${wantW} neighbors that ${whyVerb} — shade ${failDesc} ${wantW}.`,
+        faces: {
+          in: [],
+          out: [],
+          clue: [],
+          focus: [],
+          problem: [info.face],
+          nudgeFocus: [info.face],
+          anchored: true,
+        },
       };
     }
     default:

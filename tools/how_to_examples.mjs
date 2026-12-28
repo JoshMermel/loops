@@ -175,7 +175,7 @@ const isHybridCand = (p) => {
 };
 const familyQuota = {
   masyuHard: 120,
-  slither: 200, slitherHard: 80, midloop: 150, castle: 180, castleHard: 120, corral: 180, corralHard: 120,
+  slither: 200, slitherHard: 80, slitherExpert: 80, midloop: 150, castle: 180, castleHard: 120, castleExpert: 60, corral: 180, corralHard: 120,
   geradeweg: 150, shingoki: 150, shingokiGray: 60, balance: 150,
   inout: 60, myopia: 150, myopiaHard: 120, blockslither: 120, dotchi: 60,
   full: 120, voids: 80, gray: 120,
@@ -202,12 +202,14 @@ for (const p of candidates) {
     if ((p.geradeweg?.length || p.shingoki?.length || p.balance?.length) && familyQuota.hybridVertex > 0 && addCand(p)) { familyQuota.hybridVertex--; continue; }
   }
   if (p.shingoki && p.shingoki.some((c) => c.t === 'G') && familyQuota.shingokiGray > 0 && addCand(p)) familyQuota.shingokiGray--;
+  else if (p.castle && p.castle.length && p.tier === 'Expert' && familyQuota.castleExpert > 0 && addCand(p)) familyQuota.castleExpert--;
   else if (p.castle && p.castle.length && p.tier === 'Hard' && familyQuota.castleHard > 0 && addCand(p)) familyQuota.castleHard--;
   else if (p.corral && p.corral.length && p.tier === 'Hard' && familyQuota.corralHard > 0 && addCand(p)) familyQuota.corralHard--;
   else if (p.myopia && p.myopia.length && p.tier === 'Hard' && familyQuota.myopiaHard > 0 && addCand(p)) familyQuota.myopiaHard--;
   else if (p.geradeweg && p.geradeweg.length && familyQuota.geradeweg > 0 && addCand(p)) familyQuota.geradeweg--;
   else if (p.shingoki && p.shingoki.length && familyQuota.shingoki > 0 && addCand(p)) familyQuota.shingoki--;
   else if (p.balance && p.balance.length && familyQuota.balance > 0 && addCand(p)) familyQuota.balance--;
+  else if (p.slither && p.slither.length && p.tier === 'Expert' && familyQuota.slitherExpert > 0 && addCand(p)) familyQuota.slitherExpert--;
   else if (p.slither && p.slither.length && p.tier === 'Hard' && familyQuota.slitherHard > 0 && addCand(p)) familyQuota.slitherHard--;
   else if (p.slither && p.slither.length && familyQuota.slither > 0 && addCand(p)) familyQuota.slither--;
   else if (p.midloop && p.midloop.length && familyQuota.midloop > 0 && addCand(p)) familyQuota.midloop--;

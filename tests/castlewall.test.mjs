@@ -18,6 +18,7 @@ import {
 } from '../js/variants/castlewall.js';
 import {
   findCastleTurnPair, findCastleRunBound, findCastleRayDP, findCastleTurnExit, findCastleCrossRay,
+  findCastleRayEscape,
 } from '../js/variants/castlewall_rules.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
 import { boardSvg } from '../js/print.js';
@@ -1204,4 +1205,85 @@ test('findCastleCrossRay GRP_CROSS_MIN1 parity forces both ON when rem-minTotal 
       && h.sets.some(([k, x, v]) => k === 'e' && x === e4H1 && v === E_ON)),
     'when rem=4 requires GRP_CROSS_MIN1 sum=2, findCastleCrossRay parity must force both edges ON',
   );
+});
+
+test('findCastleRayEscape (Expert 82, 1-hop) fires soundly on tight rays and explains cleanly', () => {
+  // 5x5 grid (4x4 faces): Black arrow at (2, 0) pointing Right with n = 1, across ray edges:
+  //   e0=(2,1)-(2,2), e1=(2,2)-(2,3), e2=(2,3)-(2,4).
+  //   Cross out e2 so rem=1 on {e0, e1}. Put Inside at (0,0), (1,0), (3,1) and Outside at (1,1) & (2,2)?
+  //   Simpler: Inside at (1,1) (above e0) and (2,2) (below e1).
+  //   If e0=ON and e1=OFF: (2,1) below e0 becomes Outside (trapped if surrounded) OR splits Inside:
+  //   Let's put Inside at (1,1) and (3,1), and Outside at (1,2) and (2,0).
+  //   If e0=ON & e1=OFF: across e0=(2,1)-(2,2) from Inside (1,1), (2,1) becomes Outside!
+  //   Across e1=(2,2)-(2,3) from Outside (1,2), (2,2) becomes Outside!
+  //   Now row 2 faces (2,0), (2,1), (2,2) are ALL Outside — and draw vertical wall (2,3)-(3,3) or set (2,3) Outside:
+  //   then row 2 is a full Outside barrier splitting Inside (1,1) from Inside (3,1)!
+  const P = compile({
+    name: 'cw_ray_esc', rows: 5, cols: 5, clues: [],
+    castle: [{ r: 2, c: 0, wall: 'B', dir: 'R', n: 1 }],
+  });
+  const st = initialState(P);
+  st.face = new Uint8Array(16);
+  const cw = P.castle[0];
+  st.e[cw.edges[2]] = E_OFF; // e2 OFF -> rem=1 on {e0, e1}
+  st.face[1 * 4 + 1] = FACE_IN;  // (1,1) above e0
+  st.face[3 * 4 + 1] = FACE_IN;  // (3,1) bottom
+  st.face[2 * 4 + 0] = FACE_OUT; // (2,0)
+  st.face[1 * 4 + 2] = FACE_OUT; // (1,2) above e1
+  st.face[2 * 4 + 3] = FACE_OUT; // (2,3)
+
+  const hits = findCastleRayEscape(P, st);
+  assert.ok(hits.length >= 1 && hits[0].info.mode === 'rem1', 'castleRayEscape should detect rem=1 splitIn');
+  assert.ok(hits[0].sets.some(([k, x, v]) => k === 'e' && x === cw.edges[0] && v === E_OFF), 'e0 must be crossed out');
+  const exp = explainStep(P, { rule: 'castleRayEscape', sets: hits[0].sets, info: hits[0].info }, st);
+  assert.ok(exp.text.includes('splits Inside shading') && exp.roles.clue.includes(cw.cell), exp.text);
+  assert.ok(!exp.nudge.includes('cross out'), 'Stage 1 nudge should not spoil the target edge');
+
+  // Multi-solution soundness fuzz on 35 random Castle Wall boards
+  const rng = makeRng(20261232);
+  const DR = [-1, 0, 1, 0], DC = [0, 1, 0, -1];
+  for (let t = 0; t < 35; t++) {
+    const rows = 5, cols = 5;
+    const loop = randomLoop(rows, cols, rng, { targetFill: 0.45, steps: 80 });
+    if (!loop) continue;
+    const baseP = compile({ rows, cols, clues: [] });
+    const solF = facesFromSolvedLoop(baseP, loop.edges);
+    const offVerts = [];
+    for (let r = 1; r < rows - 1; r++) {
+      for (let c = 1; c < cols - 1; c++) {
+        const v = r * cols + c;
+        let deg = 0;
+        for (let d = 0; d < 4; d++) { const x = baseP.ed[v * 4 + d]; if (x >= 0 && loop.edges[x] === E_ON) deg++; }
+        if (deg === 0) offVerts.push({ r, c });
+      }
+    }
+    if (offVerts.length < 3) continue;
+    const castle = offVerts.slice(0, 3).map(({ r, c }) => {
+      const f = (r - 1) * (cols - 1) + (c - 1);
+      const wall = rng() < 0.25 ? 'G' : (solF[f] === FACE_IN ? 'W' : 'B');
+      const d = (rng() * 4) | 0;
+      let cnt = 0, rr = r + DR[d], cc = c + DC[d];
+      while (rr >= 0 && rr < rows && cc >= 0 && cc < cols) {
+        const nr = rr + DR[d], nc = cc + DC[d];
+        if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) break;
+        const x = baseP.ed[(rr * cols + cc) * 4 + d];
+        if (x >= 0 && loop.edges[x] === E_ON) cnt++;
+        rr = nr; cc = nc;
+      }
+      return { r, c, wall, dir: ['U', 'R', 'D', 'L'][d], n: cnt };
+    });
+    const Pc = compile({ name: `cwe_fuzz_${t}`, rows, cols, clues: [], castle });
+    if (Pc.castleImpossible) continue;
+    const exact = solve(Pc, { limit: 30, maxNodes: 5000 });
+    if (exact.exceeded || exact.count < 1) continue;
+    const stc = initialState(Pc);
+    stc.face = new Uint8Array((rows - 1) * (cols - 1));
+    for (const h of findCastleRayEscape(Pc, stc)) {
+      for (const [, x, val] of h.sets) {
+        for (let si = 0; si < exact.solutions.length; si++) {
+          assert.equal(val, exact.solutions[si].e[x], `unsound castleRayEscape on cwe_fuzz_${t}`);
+        }
+      }
+    }
+  }
 });

@@ -2686,3 +2686,5 @@ export function findGraySameDiag(P, st, opts = null) {
   }
   return out;
 }
+
+export { getAnchoredFaceState, checkFaceSplit } from './dual.js';

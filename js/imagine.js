@@ -125,7 +125,7 @@ const MEDIUM_INNER_RULES = new Set([
   'corralGraySide', 'corralWallCap', 'corralSameLine', 'corralSeparate',
   'geradeMustStraight', 'geradeMustTurn', 'geradeSharedExit', 'geradeAdj2Wall', 'geradeEndConflict', 'geradePlacements',
   'shingokiWhiteAxisFit', 'shingokiGrayMustTurn', 'shingokiGrayMustStraight', 'shingokiBlackExitBlock', 'shingokiGrayExitBlock', 'shingokiOvershootCap', 'shingokiBlackReach', 'shingokiGrayReach', 'shingokiPlacements',
-  'balanceNoPartner', 'balanceMustTurn', 'balanceArmCap', 'balanceSharedExit', 'balanceMinSpan', 'balancePlacements',
+  'balanceNoPartner', 'balanceMustTurn', 'balanceArmCap', 'balanceSharedExit', 'balanceMinSpan',
   'regionBorderFloor', 'regionMaxSpan', 'regionNoEarlyExit', 'regionBorderCouple',
   'detourEdgeCount', 'detourTurnParity',
   'blockMergedChain', 'blockLineIn', 'blockSubsetSum', 'blockCornerBranch', 'blockDiagTransfer', 'blockTightVertex', 'blockPair', 'blockCornerSplit',

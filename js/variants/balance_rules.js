@@ -6,7 +6,6 @@ import {
   drawnArmLen, twoArmPlacementFeasible,
   intersectTwoArmClue, classifyTwoArmMoves, preferRayCaps, summarizeTwoArmBounds, formatChainEdgeSets,
   findTwoArmPair, describeTwoArmPairForced, findTwoArmEndConflict,
-  collectTwoArmLayouts, formatTwoArmLayouts,
 } from './_segment_rays.js';
 import { DIR_PAIRS } from './balance.js';
 
@@ -415,9 +414,6 @@ function findBalanceByKind(P, st, kind, opts) {
         }
         out.push({ sets: emit, info: { blIdx: k, cell: bl.cell, t: bl.t, n: bl.n, dirs: mv.rayOnDirs, armMin, otherMax, count } });
       }
-    } else {
-      const layouts = !fast && count <= 3 ? collectTwoArmLayouts(st, bl.placements, 3) : null;
-      out.push({ sets: emit, info: { blIdx: k, cell: bl.cell, t: bl.t, n: bl.n, count, layouts } });
     }
   }
   return out;
@@ -437,9 +433,6 @@ export function findBalanceSharedExit(P, st, opts) { return findBalanceByKind(P,
 
 /** Medium (weight 13): partner arm bounds force a minimum extension along the active arm. */
 export function findBalanceMinSpan(P, st, opts) { return findBalanceByKind(P, st, 'minSpan', opts); }
-
-/** Medium (weight 14): fallback when all remaining valid layouts of one Balance Loop circle agree on a forced edge. */
-export function findBalancePlacements(P, st, opts) { return findBalanceByKind(P, st, 'fallback', opts); }
 
 /**
  * Medium (weight 15): drawing an edge `x` in a Balance Loop hexagon's watch neighborhood completes
@@ -695,7 +688,6 @@ export function findMediumBalanceStep(P, st, tryEmit) {
     ['balanceArmCap', findBalanceArmCap],
     ['balanceSharedExit', findBalanceSharedExit],
     ['balanceMinSpan', findBalanceMinSpan],
-    ['balancePlacements', findBalancePlacements],
   ]) {
     for (const h of fn(P, st, opts)) {
       const step = tryEmit(id, h.sets, h.info);
@@ -770,14 +762,6 @@ const BALANCE_RULES = [
     label: 'partner arm bounds on a Balance Loop hexagon force a minimum extension along the active arm',
   },
   {
-    id: 'balancePlacements',
-    tier: 'Medium',
-    weight: 14,
-    find: findBalancePlacements,
-    label: 'every remaining valid arm layout for a Balance Loop hexagon shares a forced edge',
-    noDoc: 'Residual fallback — named Balance Loop rules resolve all shipped corpus positions first.',
-  },
-  {
     id: 'balanceWhiteNoBox',
     tier: 'Hard',
     weight: 26,
@@ -850,10 +834,6 @@ function describeBalanceChainStep(P, s, { cellName, edgeName, joinList }) {
         : `every valid layout for ${balanceLabel(info.t, info.n)} at ${loc} leaves ${(info.dirs || []).map((d) => DIR_WORD[d]).join(' and ')} (${act})`;
     case 'balanceMinSpan':
       return `${balanceLabel(info.t, info.n)} at ${loc} must extend ${(info.dirs || []).map((d) => DIR_WORD[d]).join(' and ') || 'further'} (${act})`;
-    case 'balancePlacements':
-      return info.count === 1
-        ? `the only remaining valid layout for ${balanceLabel(info.t, info.n)} at ${loc} ${act}`
-        : `every remaining valid layout for ${balanceLabel(info.t, info.n)} at ${loc} ${act}`;
     case 'balanceEndConflict':
       return `drawing ${edgeName(P, info.edge)} closes ${joinList((info.closedVerts || []).map((v) => cellName(P, v)))} and leaves ${balanceLabel(info.t, info.n)} at ${loc} with no valid layout (${act})`;
     case 'balanceWhiteNoBox':
@@ -1031,19 +1011,6 @@ function explainBalanceStep(P, { rule, info, targets }, { cellName, edgeName, de
       return {
         nudge: `Look at the ${lbl} at ${loc} — check the shortest valid arm length ${dirPhrase}.`,
         text: `${capLbl} at ${loc} ${why}: ${describeMarks(P, targets)}.`,
-      };
-    }
-    case 'balancePlacements': {
-      const lbl = balanceLabel(info.t, info.n);
-      const desc = formatTwoArmLayouts(info.layouts);
-      const lead = desc && info.count === 1
-        ? `Only one arm layout remains for the ${lbl} at ${loc} (${desc})`
-        : desc
-          ? `Only ${info.count} arm layouts remain for the ${lbl} at ${loc} (${desc}), and ${info.count === 2 ? 'both' : 'all'} force`
-          : `Every surviving arm layout for the ${lbl} at ${loc} requires`;
-      return {
-        nudge: `Look at the ${lbl} at ${loc} — compare the remaining valid arm layouts.`,
-        text: `${lead}: ${describeMarks(P, targets)}.`,
       };
     }
     case 'balanceWhiteNoBox': {
