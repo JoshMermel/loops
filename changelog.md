@@ -15,6 +15,14 @@
     comment, the title) is ignored.
 -->
 
+## 2026-12-28 — Sheep & Wolves, Stuck Endgames, smarter hints & solve timer
+
+- **Sheep & Wolves (Slitherlink)**: New **Slitherlink → Sheep & Wolves** shelf across 4 sizes (`7×7`, `10×10`, `12×12`, and `10×16`) with sketched sheep and wolf icons, plus **No 3s** and **Odd only** tasting books under **Slitherlink → Bonus**.
+- **Stuck Endgames & new twists**: Added **🔍 Stuck endgames** books under **Bonus** for all 9 top-level genres (36 pre-filled Expert bottlenecks plus truly stuck **Expert+** positions beyond all hints), **Gray Shingoki** tap-to-color diamonds with tasting books under **Shingoki → Bonus**, and **Block Slitherlink** (including Jigsaw, Monolith, and Pentominoes) plus **Dotchi-Loop** in **🧪 Labs**.
+- **Richer hints & pre-filled Armory**: Added a **Do it for me** button on hints, numbered on-board badges (`① ② ③`), dashed focus boxes on tight proofs, and player-friendly rule names (with a `Show rule IDs & costs` toggle in **Settings**). Opening any rule from **How to Solve** (or browsing **Armory**, now grouped by family) loads the board pre-filled to that exact step in your Auto-X / Auto-Shade style.
+- **Difficulty calibration & rescore**: Redesigned Corral around shading-first logic and added new named Hard and Expert rules across Corral, Slitherlink, Castle Wall, Mid-loop, Geradeweg, Shingoki, Balance Loop, and hybrids, then rescored and audited all affected books (**112,900+** verified puzzles).
+- **Solve timer, Random & polish**: Added an opt-in local **Show timer** setting (with best times saved in backups), scoped **Random** buttons in **Browse** and the **Book Picker**, link sharing for custom **Puzzle Builder** boards, a win-wave loop animation, smarter path recoloring, smoother mobile scrolling, and ~40% lighter startup JS.
+
 ## 2026-12-15 — Geradeweg, Shingoki & Balance Loop graduate from Labs + 21 new Hybrids
 
 - **Geradeweg, Shingoki, and Balance Loop are now top-level puzzle families**: Each now has full **Classic** shelves across **4 sizes** (`8×8`, `10×10`, `12×12`, and `10×16`) and all **4 difficulties** (500 puzzles per book — 24,000 new Classic puzzles), their Beginner warm-ups in **Start here**, and their themed books (`All white`, `All black`, and Balance Loop tasting twists) under **Bonus**.
