@@ -103,9 +103,25 @@ const GENRE_SPECS = [
     id: 'corral',
     pool: 'stuck_corral',
     title: 'Corral',
-    sources: ['data/corral-7x7-expert.csv', 'data/corral-10x10-expert.csv', 'data/corral-7x7-hard.csv'],
+    sources: [
+      'data/corral-7x7-expert.csv',
+      'data/corral-10x10-expert.csv',
+      'data/corral-7x7-hard.csv',
+      'tools/library/corral_8x8.csv',
+      'tools/library/corral_11x11.csv',
+      'tools/library/corral_sym_mirror_9x9.csv',
+      'tools/library/corral_sym_rot180_9x9.csv',
+      'tools/library/corral_sym_transpose_9x9.csv',
+    ],
     epSources: [
       'tools/library/hunt_corral_ep.csv',
+      'tools/library/corral_8x8.csv',
+      'tools/library/corral_11x11.csv',
+      'tools/library/corral_13x13.csv',
+      'tools/library/corral_sym_mirror_9x9.csv',
+      'tools/library/corral_sym_rot180_9x9.csv',
+      'tools/library/corral_sym_transpose_9x9.csv',
+      'tools/library/corral_sky_6x18.csv',
     ],
   },
   {
@@ -126,6 +142,11 @@ const GENRE_SPECS = [
     epSources: [
       'tools/library/shingoki_8x8.csv',
       'tools/library/shingoki_10x10.csv',
+      'tools/library/shingoki_12x12.csv',
+      'tools/library/shingoki_sym_mirror_9x9.csv',
+      'tools/library/shingoki_sym_rot180_9x9.csv',
+      'tools/library/shingoki_sym_transpose_9x9.csv',
+      'tools/library/shingoki_sky_6x18.csv',
     ],
   },
   {

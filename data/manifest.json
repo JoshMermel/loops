@@ -3814,7 +3814,7 @@
       "label": "🔍 Stuck endgames",
       "file": "data/masyu-stuck.csv",
       "count": 52,
-      "v": "dd4ab92c4a",
+      "v": "de5ba9995f",
       "tiers": {
         "Expert": 52
       },
@@ -3828,7 +3828,7 @@
       "label": "🔍 Stuck endgames",
       "file": "data/slither-stuck.csv",
       "count": 43,
-      "v": "0ac13ab289",
+      "v": "0444702e32",
       "tiers": {
         "Expert": 43
       },
@@ -3842,7 +3842,7 @@
       "label": "🔍 Stuck endgames",
       "file": "data/midloop-stuck.csv",
       "count": 52,
-      "v": "67e71efef4",
+      "v": "7956a5e305",
       "tiers": {
         "Expert": 52
       },
@@ -3856,7 +3856,7 @@
       "label": "🔍 Stuck endgames",
       "file": "data/castle-stuck.csv",
       "count": 52,
-      "v": "e0c284c404",
+      "v": "5ed16d5b91",
       "tiers": {
         "Expert": 52
       },
@@ -3869,14 +3869,14 @@
       "name": "Corral — Stuck endgames",
       "label": "🔍 Stuck endgames",
       "file": "data/corral-stuck.csv",
-      "count": 39,
-      "v": "c0cbdbec75",
+      "count": 28,
+      "v": "45683f6f70",
       "tiers": {
-        "Expert": 39
+        "Expert": 28
       },
       "group": "Corral",
       "sub": "Bonus",
-      "blurb": "Pre-filled endgames where our solver stalled: 36 Expert positions that stop named rules (needing lookahead), plus an Expert+ section of truly stuck positions beyond all hints."
+      "blurb": "Pre-filled endgames where our solver stalled: 25 Expert positions that stop named rules (needing lookahead), plus an Expert+ section of truly stuck positions beyond all hints."
     },
     {
       "id": "geradeweg-stuck",
@@ -3897,10 +3897,10 @@
       "name": "Shingoki — Stuck endgames",
       "label": "🔍 Stuck endgames",
       "file": "data/shingoki-stuck.csv",
-      "count": 41,
-      "v": "8b00723da0",
+      "count": 51,
+      "v": "2f4ed258db",
       "tiers": {
-        "Expert": 41
+        "Expert": 51
       },
       "group": "Shingoki",
       "sub": "Bonus",
@@ -3926,7 +3926,7 @@
       "label": "🔍 Stuck endgames",
       "file": "data/simple-stuck.csv",
       "count": 36,
-      "v": "5cbeac8110",
+      "v": "b4cd085213",
       "tiers": {
         "Expert": 36
       },
