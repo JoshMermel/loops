@@ -2049,3 +2049,45 @@ test('findFaceClue compresses DSU path before reading target face parity on mult
   const set5 = f5Hit.sets.find(([k, idx]) => k === 'f' && idx === 5);
   assert.equal(set5[2], FACE_OUT, 'face 5 flips from FACE_IN face 10 -> must be FACE_OUT, not uncompressed diff[5]=FACE_IN');
 });
+
+test('clueShade handles Slitherlink 1 and 3 with opposite-shade neighbors (one-split-sides)', () => {
+  const rCS = RULES.find((r) => r.id === 'clueShade');
+
+  // 1. Slitherlink 1 on top border (r=0,c=1) with south neighbor (1,1) shaded Inside and north = EXT (Outside):
+  //    must cross out its left and right edges (E_OFF) directly in clueShade with clean 1-sentence prose.
+  const P1 = compile({ name: 'split1', rows: 5, cols: 5, clues: [], slither: [{ r: 0, c: 1, n: 1 }] });
+  const st1 = initialState(P1);
+  st1.face = new Uint8Array(16);
+  st1.face[1 * 4 + 1] = FACE_IN;
+  const h1 = rCS.find(P1, st1);
+  const f1 = 0 * 4 + 1;
+  const eRight1 = P1.faceEdges[f1 * 4 + 1];
+  const eLeft1 = P1.faceEdges[f1 * 4 + 3];
+  const hit1 = h1.find((h) => h.sets.some(([k, x, v]) => k === 'e' && x === eRight1 && v === E_OFF)
+    && h.sets.some(([k, x, v]) => k === 'e' && x === eLeft1 && v === E_OFF));
+  assert.ok(hit1, 'clueShade must cross out the other two edges of a 1 touching both Inside and Outside border');
+  const exp1 = explainStep(P1, { rule: 'clueShade', sets: hit1.sets, info: hit1.info }, st1);
+  assert.ok(exp1.text.includes('outside border') && exp1.text.includes('cross out its other two edges'), exp1.text);
+  assert.deepEqual(exp1.faces.in, [1 * 4 + 1]);
+  assert.deepEqual(exp1.faces.clue, [f1]);
+
+  // 2. Interior Slitherlink 3 at (1,1) with north (0,1) Inside and south (2,1) Outside:
+  //    must draw its left and right edges (E_ON) directly in clueShade.
+  const P3 = compile({ name: 'split3', rows: 5, cols: 5, clues: [], slither: [{ r: 1, c: 1, n: 3 }] });
+  const st3 = initialState(P3);
+  st3.face = new Uint8Array(16);
+  st3.face[0 * 4 + 1] = FACE_IN;
+  st3.face[2 * 4 + 1] = FACE_OUT;
+  const h3 = rCS.find(P3, st3);
+  const f3 = 1 * 4 + 1;
+  const eRight3 = P3.faceEdges[f3 * 4 + 1];
+  const eLeft3 = P3.faceEdges[f3 * 4 + 3];
+  const hit3 = h3.find((h) => h.sets.some(([k, x, v]) => k === 'e' && x === eRight3 && v === E_ON)
+    && h.sets.some(([k, x, v]) => k === 'e' && x === eLeft3 && v === E_ON));
+  assert.ok(hit3, 'clueShade must draw the other two edges of a 3 with one Inside and one Outside neighbor');
+  const exp3 = explainStep(P3, { rule: 'clueShade', sets: hit3.sets, info: hit3.info }, st3);
+  assert.ok(exp3.text.includes('opposite-colored neighbors') && exp3.text.includes('draw its other two edges'), exp3.text);
+  assert.deepEqual(exp3.faces.in, [0 * 4 + 1]);
+  assert.deepEqual(exp3.faces.out, [2 * 4 + 1]);
+  assert.deepEqual(exp3.faces.clue, [f3]);
+});

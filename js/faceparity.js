@@ -1244,7 +1244,7 @@ export function findFaceShade(P, st, opts = null) {
  * Deduces and shades individual unshaded squares directly from already-known `st.face` / board border via:
  *   1. Straight-through diagonals (white Masyu circle, Mid-loop vertex dot, white Shingoki diamond, straight Detour dot)
  *   2. 3-to-1 turning corners with 3 known corners (black Masyu circle, dark Shingoki diamond, Geradeweg 1, turning Detour dot)
- *   3. Direct Slitherlink shading (`slither0`, `slitherCount`, anchored `slitherPair`)
+ *   3. Direct Slitherlink shading (`slither0`, `slitherCount`, anchored `slitherPair` — including 1/3 with opposite-shade neighbors)
  * Prioritizes squares that immediately force an undecided edge, then squares touching an undecided edge and/or another clue.
  */
 export function findClueShade(P, st, opts = null) {
@@ -1624,6 +1624,62 @@ export function findClueShade(P, st, opts = null) {
           premiseFaces: [u, v],
           srcFace: sc.f,
         }) && fast) return fastOut;
+      }
+
+      // 3d. Anchored slitherPair (opposite neighbors): a 1 or 3 with one Inside and one Outside
+      //     neighbor must spend its 1 fence (for 1) or 1 non-fence (for 3) on one of those two
+      //     sides, so its remaining undecided edges are immediately forced OFF (1) or ON (3).
+      if ((n === 1 || n === 3) && parF === -1 && f !== EXT && inNbs.length === 1 && outNbs.length === 1 && P.faceEdges) {
+        const want = n === 3 ? E_ON : E_OFF;
+        const f4 = sc.f * 4;
+        const sets = [];
+        const edges = [];
+        let firstNb = -1;
+        for (let d = 0; d < 4; d++) {
+          if (parN[d] !== -1) continue;
+          const x = P.faceEdges[f4 + d];
+          if (x >= 0 && st.e[x] === E_UNKNOWN) {
+            sets.push(['e', x, want]);
+            edges.push(x);
+            if (firstNb < 0) firstNb = nbs[d];
+          }
+        }
+        if (sets.length) {
+          if (fast) {
+            fastOut.push({ sets, info: { anchored: true } });
+            return fastOut;
+          }
+          const key = `e:${sets.map(([, x, v]) => `${x}:${v}`).join(',')}`;
+          if (!byKey.has(key)) {
+            const inF = inNbs[0], outF = outNbs[0];
+            const wantXor = n === 3 ? 1 : 0;
+            const reason = { kind: 'slitherPair', face: sc.f, n, from: [inF, outF], fromXor: 1 };
+            const premise = { kind: 'shadedPair', u: inF, v: outF, fromXor: 1, anchored: true, parU: 1, parV: 0 };
+            byKey.set(key, {
+              _prio: 0,
+              sets,
+              info: {
+                faceOnly: false,
+                edge: edges[0],
+                edges,
+                val: want,
+                fA: f,
+                fB: firstNb,
+                EXT,
+                anchored: true,
+                parA: -1,
+                parB: -1,
+                chains: [[{ from: f, to: firstNb, xor: wantXor, reason, premise }]],
+                hops: 1,
+                clues: [],
+                slitherFaces: [sc.f],
+                facesIn: inF !== EXT ? [inF] : [],
+                facesOut: outF !== EXT ? [outF] : [],
+                shadeOnly: false,
+              },
+            });
+          }
+        }
       }
     }
   }
