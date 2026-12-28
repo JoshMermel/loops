@@ -1996,7 +1996,7 @@ export const RULES = [
   defRule({ id: 'forcedExits', tier: 'Beginner', weight: 4, find: findForcedExits, label: 'a loop cell with only two exits left must use both' }),
   defRule({ id: 'blackPerp', tier: 'Beginner', weight: 5, circleOnly: true, find: findBlackPerp, label: 'a black circle cannot enter a neighbor that already has a perpendicular segment' }),
   defRule({ id: 'noEarlyClose', tier: 'Beginner', weight: 6, find: findNoEarlyClose, label: 'a segment joining the two ends of one path would close the loop early' }),
-  defRule({ id: 'threeWhites', tier: 'Beginner', weight: 8, circleOnly: true, find: findThreeWhites, label: 'three white circles in a row must all cross perpendicular to the row' }),
+  defRule({ id: 'threeWhites', tier: 'Beginner', weight: 7, circleOnly: true, find: findThreeWhites, label: 'three white circles in a row must all cross perpendicular to the row' }),
 
   // Medium (local multi-segment inferences and Auto-Shade border parity — zero lookahead)
   ...variantRulesFor('Medium'),
@@ -2016,7 +2016,7 @@ export const RULES = [
   defRule({ id: 'blackWhiteNoTurn', tier: 'Medium', weight: 16, circleOnly: true, find: findBlackWhiteNoTurn, label: 'a black circle cannot extend into a white circle two cells away whose far side cannot turn' }),
   defRule({ id: 'blackMustVisitReach', tier: 'Medium', weight: 13, hybridOnly: true, circleOnly: true, find: findBlackMustVisitReach, label: 'a must-visit dot next to a black circle with a blocked side must draw the straight segment away from the black circle, or the dot would be stranded' }),
   defRule({ id: 'shadePocket', tier: 'Medium', weight: 15, find: findShadePocket, label: 'an unshaded pocket completely enclosed by Inside squares (must be Inside) or sealed off from the loop’s interior by Outside squares and the board edge (must be Outside)' }),
-  defRule({ id: 'faceShade', tier: 'Medium', weight: 18, find: findFaceShade, label: 'basic inside/outside shading (crossing lines and X marks from the border) puts known colors on both sides of an edge' }),
+  defRule({ id: 'faceShade', tier: 'Medium', weight: 13, find: findFaceShade, label: 'basic inside/outside shading (crossing lines and X marks from the border) puts known colors on both sides of an edge' }),
   defRule({ id: 'checkerPocket', tier: 'Medium', weight: 18, fullBoardOnly: true, find: findChecker(true), label: 'checkerboard light/dark dot counts in a small full-board pocket force its exit segments' }),
 
   // Hard (1-step local lookahead, advanced clue-parity shading, global topology, and short single-thread lookahead)
@@ -2024,7 +2024,7 @@ export const RULES = [
   defRule({ id: 'whiteCornerPinch', tier: 'Hard', weight: 26, circleOnly: true, find: findWhiteCornerPinch, label: 'a two-exit corner diagonally next to a white circle cannot pinch both of its already-active neighbors' }),
   defRule({ id: 'whiteDeadEndPinch', tier: 'Hard', weight: 27, circleOnly: true, find: findWhiteDeadEndPinch, label: 'a segment completing two sides of a 2×2 square beside a white circle cannot pinch both of its axes' }),
   defRule({ id: 'grayNoEarlyClose', tier: 'Hard', weight: 27, grayOnly: true, find: findGrayNoEarlyClose, label: 'a gray circle at one end of an open path cannot turn 90° toward the other end if its forced two-cell black leg would close the loop early' }),
-  defRule({ id: 'clueShade', tier: 'Hard', weight: 28, active: (P) => P.clueCells.length > 0 || P.hasSlither || VARIANTS_CANONICAL.some((v) => v.vertexParity && v.active(P)), find: findClueShade, label: 'direct 1-hop inside/outside shading from a straight-through diagonal (white circle, Mid-loop dot, white Shingoki, straight Detour, restricted gray circle/diamond), a 3-to-1 turning corner with 3 known squares, or a Slitherlink count/2-of-4 square' }),
+  defRule({ id: 'clueShade', tier: 'Hard', weight: 24, active: (P) => P.clueCells.length > 0 || P.hasSlither || VARIANTS_CANONICAL.some((v) => v.vertexParity && v.active(P)), find: findClueShade, label: 'direct 1-hop inside/outside shading from a straight-through diagonal (white circle, Mid-loop dot, white Shingoki, straight Detour, restricted gray circle/diamond), a 3-to-1 turning corner with 3 known squares, or a Slitherlink count/2-of-4 square' }),
   defRule({ id: 'corridorNoEarlyClose', tier: 'Hard', weight: 30, find: findCorridorNoEarlyClose, label: 'a forced multi-cell corridor joining the two ends of one path (or forming an isolated closed ring) would close the loop early' }),
   defRule({ id: 'graySameDiag', tier: 'Hard', weight: 31, active: (P, st) => Boolean(st ? (st.hasGray || st.hasGrayShingoki) : ((P.grays && P.grays.length > 0) || P.hasGrayShingoki)), find: findGraySameDiag, label: 'a gray circle or Shingoki diamond flanked by two same-side diagonal squares cannot pass straight through and must turn (black/dark)' }),
   ...variantRulesFor('Hard'),
@@ -2264,7 +2264,7 @@ function runFreeBookkeeping(P, st, bookkeeping = null, limit = NUM_FREE, seedCel
     // On Corral boards, propagate Auto-Shade into `st.face` to fixed point so shading-first
     // Corral rules and `faceBorder` see the exact green/peach board the player sees (and reuse
     // `st.face` via `stepCache.autoFaceSynced` without rebuilding the parity DSU).
-    // Non-Corral genres keep same-side shading explicit at `faceShade` (w=18) so hints never
+    // Non-Corral genres keep same-side shading explicit at `faceShade` (w=13) so hints never
     // rely on phantom un-drawn ✕'s when Auto-X is off.
     if (P.hasCorral && st.face && P.rows >= 2 && P.cols >= 2) {
       const dual = getDualEdges(P);
