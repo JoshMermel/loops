@@ -248,9 +248,9 @@ test('docs/how_to_solve.md and docs/how_to_solve.html exist with all referenced 
 });
 
 test('data/stuck_states.json preloaded stall states match stuck CSVs and skip lost face-only hints', async () => {
-  const { marksFromArmoryState } = await import('../js/session.js');
+  const { marksFromArmoryState, preloadedStateMatchesPuzzle } = await import('../js/session.js');
   const { computeHint } = await import('../js/hintstep.js');
-  const { decodeSolution, E_ON } = await import('../js/logic.js');
+  const { decodeSolution, puzzleHash, E_ON } = await import('../js/logic.js');
   const stuckPath = path.join(root, 'data', 'stuck_states.json');
   assert.ok(fs.existsSync(stuckPath), 'missing data/stuck_states.json');
   const stuckStates = JSON.parse(fs.readFileSync(stuckPath, 'utf8'));
@@ -267,6 +267,10 @@ test('data/stuck_states.json preloaded stall states match stuck CSVs and skip lo
       const raw = byName.get(pName);
       assert.ok(raw, `missing puzzle "${pName}" in ${bookId}`);
       const P = compile(raw);
+      assert.equal(st.h, puzzleHash(raw), `preloaded state hash mismatch for ${pName}`);
+      assert.equal(preloadedStateMatchesPuzzle(P, st), true);
+      assert.equal(preloadedStateMatchesPuzzle(P, { e: st.e }), false, 'unhashed legacy preloaded state must be rejected');
+      assert.equal(preloadedStateMatchesPuzzle(P, { h: 'stale000000000', e: st.e }), false, 'wrong-hash preloaded state must be rejected');
       assert.equal(st.e.length, P.numEdges, `edge length mismatch for ${pName}`);
       const sol = decodeSolution(P, raw.solution);
       // Every preloaded edge must agree with stored solution
@@ -285,6 +289,15 @@ test('data/stuck_states.json preloaded stall states match stuck CSVs and skip lo
     }
   }
   assert.ok(checked >= 5, `expected >= 5 preloaded stuck puzzles, got ${checked}`);
+
+  // Also verify every data/armory_states.json entry carries matching puzzleHash
+  const armoryStates = JSON.parse(fs.readFileSync(path.join(root, 'data', 'armory_states.json'), 'utf8'));
+  const armoryRows = parseCsv(fs.readFileSync(path.join(root, 'data', 'armory.csv'), 'utf8'));
+  for (const [ruleId, rec] of Object.entries(armoryStates.byRule || {})) {
+    const raw = armoryRows[rec.p - 1];
+    assert.ok(raw, `missing armory puzzle #${rec.p} for ${ruleId}`);
+    assert.equal(rec.h, puzzleHash(raw), `armory_states hash mismatch for ${ruleId}`);
+  }
 });
 
 test('tools/catalog.mjs BOOK_RECIPES and POOL_JOBS match manifest.json with zero orphan pools', async () => {

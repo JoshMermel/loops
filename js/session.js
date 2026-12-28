@@ -229,7 +229,17 @@ export function marksFromSolution(P, rawSolution, { autoX = true, autoShade = tr
 }
 
 /**
- * Build initial player marks for an Armory example state `{ e, f?, g?, sg? }`
+ * Return true iff a preloaded Armory/Stuck state record `{ h, e, ... }` matches compiled puzzle `P`
+ * by exact content hash (`puzzleHash(P)`) and edge count, preventing stale SW/cache state mismatches
+ * from pasting an older revision's marks onto a rebuilt puzzle at the same book slot.
+ */
+export function preloadedStateMatchesPuzzle(P, st) {
+  if (!P || !st || typeof st.e !== 'string' || st.e.length !== P.numEdges) return false;
+  return typeof st.h === 'string' && st.h.length > 0 && st.h === puzzleHash(P);
+}
+
+/**
+ * Build initial player marks for an Armory example state `{ e, f?, g?, sg?, h? }`
  * matching the player's Auto-X / Auto-Shade settings:
  *   - Drawn loop segments (`e[x] === '1'`) become normal player lines (`autoE = 0`).
  *   - When `autoX` is ON, any illustrated `×` (`e[x] === '2'`) derivable by `reconcileAutoX`
@@ -240,7 +250,13 @@ export function marksFromSolution(P, rawSolution, { autoX = true, autoShade = tr
  */
 export function marksFromArmoryState(P, st, { autoX = true, autoShade = true } = {}) {
   const m = emptyMarks(P);
-  if (!st || typeof st.e !== 'string' || st.e.length !== P.numEdges) {
+  if (!st || typeof st.e !== 'string' || st.e.length !== P.numEdges || (st.h && st.h !== puzzleHash(P))) {
+    if (P.hasGivens) {
+      for (const gv of P.givens) { m.edges[gv.edge] = gv.v ? 1 : 2; m.autoE[gv.edge] = 0; }
+    }
+    if (P.hasMidloop) {
+      for (const ml of P.midloop) if (ml.dir !== 'C') { m.edges[ml.edge] = 1; m.autoE[ml.edge] = 0; }
+    }
     return finishLoadedMarks(P, m, { autoX, autoShade });
   }
   for (let x = 0; x < P.numEdges; x++) {

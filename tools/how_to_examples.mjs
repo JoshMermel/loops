@@ -6,7 +6,7 @@
 // Usage: node tools/how_to_examples.mjs
 import fs from 'node:fs';
 import path from 'node:path';
-import { compile, parseCsv, toCsv, isSolved, symmetryKey, bookContentVersion, initialState, WHITE, BLACK } from '../js/logic.js';
+import { compile, parseCsv, toCsv, isSolved, symmetryKey, puzzleHash, bookContentVersion, initialState, WHITE, BLACK } from '../js/logic.js';
 import { VARIANTS_CANONICAL } from '../js/variants/index.js';
 import { RULES, TIERS, rate, ruleApplies } from '../js/rating.js';
 import { ruleDisplayName } from '../js/rule_names.js';
@@ -54,7 +54,7 @@ function ruleGroupOf(r) {
   return 'Loop fundamentals';
 }
 
-function buildArmoryStates(examples) {
+function buildArmoryStates(examples, armoryPuzzles = null) {
   const ruleMeta = new Map(RULES.map((r) => [r.id, r]));
   const byRule = {};
   const byPuzzle = {};
@@ -62,8 +62,10 @@ function buildArmoryStates(examples) {
   for (const ex of examples) {
     const r = ruleMeta.get(ex.rule);
     const group = ruleGroupOf(r);
+    const raw = armoryPuzzles ? armoryPuzzles[ex.puzzle - 1] : null;
     const entry = {
       p: ex.puzzle,
+      ...(raw ? { h: puzzleHash(raw) } : {}),
       e: ex.edges,
       name: ruleDisplayName(ex.rule),
       group,
@@ -91,7 +93,8 @@ function buildArmoryStates(examples) {
 
 if (process.argv.includes('--states-only')) {
   const existing = JSON.parse(fs.readFileSync(examplesPath, 'utf8'));
-  const states = buildArmoryStates(existing);
+  const armoryPuzzles = parseCsv(fs.readFileSync(path.join(root, 'data', 'armory.csv'), 'utf8'));
+  const states = buildArmoryStates(existing, armoryPuzzles);
   writeFileAtomic(statesPath, JSON.stringify(states) + '\n');
   console.log(`Wrote data/armory_states.json (${Object.keys(states.byRule).length} rules, ${Object.keys(states.byPuzzle).length} puzzles).`);
   process.exit(0);
@@ -402,7 +405,7 @@ for (const r of RULES) {
 writeFileAtomic(path.join(root, 'data', 'armory.csv'), toCsv(armoryPuzzles));
 fs.mkdirSync(path.join(root, 'docs', 'examples'), { recursive: true });
 writeFileAtomic(examplesPath, JSON.stringify(examples, null, 2) + '\n');
-writeFileAtomic(statesPath, JSON.stringify(buildArmoryStates(examples)) + '\n');
+writeFileAtomic(statesPath, JSON.stringify(buildArmoryStates(examples, armoryPuzzles)) + '\n');
 
 // Register hidden armory book in manifest.json
 const at = manifest.books.findIndex((b) => b.id === 'armory');

@@ -38,7 +38,7 @@ import { createSolveTimer } from './timer.js';
 import {
   sameMarks, isPristine as isPristineMarks,
   xSolvedEdges, paintSolvedFaces, analyseBoard, isPuzzleSolved,
-  marksFromArmoryState,
+  marksFromArmoryState, preloadedStateMatchesPuzzle,
   encodeSharedPuzzle, decodeSharedPuzzle, applyHintTargets,
   saveKey, createProgressTracker, createSessionHistory,
 } from './session.js';
@@ -168,7 +168,7 @@ function getPreloadedInitialMarks(P) {
     const byBook = stuckStates && stuckStates.byBook && stuckStates.byBook[state.book.id];
     st = byBook && byBook[baseP.name] ? byBook[baseP.name] : null;
   }
-  if (!st) return null;
+  if (!preloadedStateMatchesPuzzle(baseP, st)) return null;
   const canon = marksFromArmoryState(baseP, st, { autoX: settings.autoX, autoShade: settings.autoShade });
   if (P === state.rotP && state.rotP) return rotateMarksCW(baseP, state.rotP, canon);
   return canon;

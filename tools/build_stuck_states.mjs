@@ -9,7 +9,7 @@
 // Usage: node tools/build_stuck_states.mjs
 import fs from 'node:fs';
 import path from 'node:path';
-import { compile, parseCsv, isSolved } from '../js/logic.js';
+import { compile, parseCsv, isSolved, puzzleHash } from '../js/logic.js';
 import { emptyMarks } from '../js/session.js';
 import { reconcileAutoX, reconcileAutoShade, reconcileAutoGray } from '../js/marks.js';
 import { computeHint } from '../js/hintstep.js';
@@ -21,10 +21,10 @@ const root = repoRoot(import.meta.url);
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'data', 'manifest.json'), 'utf8'));
 const outPath = path.join(root, 'data', 'stuck_states.json');
 
-const encodeMarks = (P, m) => {
+const encodeMarks = (raw, m) => {
   const e = Array.from(m.edges).join('');
   const f = Array.from(m.faces).join('');
-  const entry = { e };
+  const entry = { h: puzzleHash(raw), e };
   if (f.includes('1') || f.includes('2')) entry.f = f;
   if (m.grays && m.grays.some((v) => v !== 0)) entry.g = Array.from(m.grays).join('');
   if (m.shGrays && m.shGrays.some((v) => v !== 0)) entry.sg = Array.from(m.shGrays).join('');
@@ -91,7 +91,7 @@ for (const b of manifest.books) {
     }
 
     if (advanced > 0) {
-      entries[rows[i].name] = encodeMarks(P, m);
+      entries[rows[i].name] = encodeMarks(rows[i], m);
       totalEntries++;
     }
   }
