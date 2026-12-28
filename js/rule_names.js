@@ -17,6 +17,7 @@ export const RULE_NAMES = {
   corridorNoEarlyClose: 'Corridor loop closure',
   shadePocketWall: 'Sealed shading pocket',
   shadeConnect: 'Shading connectivity',
+  shadeConnectLinked: 'Linked shading bottleneck',
   faceClue: 'Clue parity shading',
   twoEndsJoin: 'Two-ends join',
   chokepoint: 'Small chokepoint',
@@ -126,6 +127,7 @@ export const RULE_NAMES = {
   corralSameLineLink: 'Matched Corral frontier',
   corralEscape: 'Corral escape connectivity',
   corralReachCut: 'Corral barrier bottleneck',
+  corralCapStarve: 'Corral cap conflict',
   corralSameLineBreak: 'Matched Corral clue break',
 
   // ---- In/Out (Sheep & Wolves / Uchisoto)

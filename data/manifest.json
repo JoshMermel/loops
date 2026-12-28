@@ -5156,9 +5156,9 @@
       "label": "Armory",
       "group": "Hidden",
       "file": "data/armory.csv",
-      "count": 176,
+      "count": 177,
       "hidden": true,
-      "v": "e02eef6160"
+      "v": "8d824aa08c"
     }
   ]
 }

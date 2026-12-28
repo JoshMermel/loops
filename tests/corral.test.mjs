@@ -1348,3 +1348,138 @@ test('corralGrayCommon: extend, cap, and shade consensus + explanations and hole
   const shadedFaces = hHit.sets.map(([, f]) => f).sort((a, b) => a - b);
   assert.deepEqual(shadedFaces, [6, 7, 11, 12], 'corralGrayCommon shade must expand all 4 quadrants of an interior void hole');
 });
+
+test('corralCapStarve fires on forced-cap starvation/overshoot and explains cleanly', () => {
+  const rule = RULES.find((r) => r.id === 'corralCapStarve');
+  assert.ok(rule && rule.tier === 'Expert' && rule.weight === 82);
+
+  // 5x5 vertices (4x4 faces):
+  // Clue A: Corral 3 at (1,0). Up=(0,0) FACE_OUT, Left=border, Down=(2,0) FACE_OUT.
+  //   Wait: if we want extending A right to (1,1) to cap (1,2) and starve Clue B:
+  //   Clue A: Corral 2 at (0,0) on 5x5 vertices (4x4 faces), with Down=(1,0) blank, Right=(0,1) blank.
+  //   If A extends right to (0,1), then A already has totalMin=2 -> forces caps at (0,2) [far end] AND (1,0) [down]!
+  //   Put Clue B: Corral 3 at (2,0) with Left=wall, Right=(2,1) FACE_OUT, Down=(3,0) blank (1 square), Up=(1,0) blank & (0,0) A.
+  //   Normally B can reach Up (1,0)+(0,0) + Down (3,0) -> max=4 >= 3.
+  //   If A extends right to (0,1), A caps (1,0) -> B's Up becomes 0 -> B's totalMax = 1 (self) + 1 (down) = 2 < 3 (starved)!
+  //   So A cannot extend right -> (0,1) must be FACE_OUT (and edge between (0,0) and (0,1) = E_ON)!
+  const P = compile({
+    name: 'k_cap_starve',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    corral: [
+      { r: 0, c: 0, n: 2 },
+      { r: 2, c: 0, n: 3 },
+    ],
+  });
+  const st = initialState(P);
+  st.face = new Uint8Array(16);
+  st.face[0 * 4 + 0] = FACE_IN;
+  st.face[2 * 4 + 0] = FACE_IN;
+  st.face[2 * 4 + 1] = FACE_OUT;
+  st.face[1 * 4 + 1] = FACE_OUT;
+  st.face[3 * 4 + 1] = FACE_OUT;
+  const hits = rule.find(P, st);
+  const hit = hits.find((h) => h.info.face === 0 && h.info.brokeFace === 8 && h.info.brokeKind === 'starve');
+  assert.ok(hit, 'expected corralCapStarve starve hit when extending 2 at (0,0) right caps (1,0) and starves 3 at (2,0)');
+  assert.ok(hit.sets.some(([k, f, v]) => k === 'f' && f === 1 && v === FACE_OUT), 'must shade (0,1) Outside');
+  const exp = explainStep(P, { rule: 'corralCapStarve', sets: hit.sets, info: hit.info }, st);
+  assert.ok(exp.text.includes('at most 2 reachable squares (< 3)'), `unexpected starve copy: ${exp.text}`);
+  assert.deepEqual(exp.faces.clue, [0, 8]);
+  assert.deepEqual(exp.faces.problem, [4]);
+
+  // Overshoot mode (same board: extending 3 at (2,0) up into (1,0) makes 2 at (0,0) see 3 > 2):
+  const oHit = hits.find((h) => h.info.face === 8 && h.info.brokeFace === 0 && h.info.brokeKind === 'over');
+  assert.ok(oHit, 'expected corralCapStarve overshoot hit when extending 3 at (2,0) up pushes 2 at (0,0) past 2');
+  const expO = explainStep(P, { rule: 'corralCapStarve', sets: oHit.sets, info: oHit.info }, st);
+  assert.ok(expO.text.includes('at least 3 squares (> 2)'), `unexpected overshoot copy: ${expO.text}`);
+});
+
+test('corralReachCut handles rem>=2 walled tunnels and X-linked blank domino super-nodes with reframed prose', () => {
+  const rule = RULES.find((r) => r.id === 'corralReachCut');
+  assert.ok(rule && rule.tier === 'Expert' && rule.weight === 81);
+
+  // 1. rem >= 2 walled 1-wide straight tunnel:
+  //    5x6 vertices (4x5 faces). Corral 3 at (0,0) (Inside, rem=2), other Inside anchor at (0,4).
+  //    Row 0 has 2 blank walled squares (0,1) & (0,2) (walled below by (1,1)=(1,2)=FACE_OUT),
+  //    then blank (0,3) opening down to (1,3), then (0,4)=FACE_IN.
+  //    Non-tunnel Loop 1 cannot fire at (0,1)-(0,2) since 1+1 = 2 <= rem (2),
+  //    so generalized rem>=2 tunnel Loop 2 cuts edge (0,2)-(0,3) (2+1 = 3 > 2),
+  //    forcing (1,0) [face 5] Inside to keep (0,0) connected to (0,4).
+  const Pt = compile({ name: 'k_rc_tunnel', rows: 5, cols: 6, clues: [], corral: [{ r: 0, c: 0, n: 3 }] });
+  const stT = initialState(Pt);
+  stT.face = new Uint8Array(20);
+  stT.face[0 * 5 + 0] = FACE_IN;
+  stT.face[0 * 5 + 4] = FACE_IN;
+  stT.face[1 * 5 + 1] = FACE_OUT;
+  stT.face[1 * 5 + 2] = FACE_OUT;
+  const tHits = rule.find(Pt, stT);
+  const tHit = tHits.find((h) => h.info.tunnel && h.sets.some(([k, f, v]) => k === 'f' && f === 5 && v === FACE_IN));
+  assert.ok(tHit, 'corralReachCut must cut rem=2 walled tunnel and force (1,0) Inside');
+  const expT = explainStep(Pt, { rule: 'corralReachCut', sets: tHit.sets, info: tHit.info }, stT);
+  assert.ok(expT.text.includes('walled corridor') && !expT.text.includes('leaving only'), `tunnel prose: ${expT.text}`);
+  assert.ok(!expT.nudge.includes('so '), `nudge should stay concise without giving away conclusion: ${expT.nudge}`);
+
+  // 2. X-linked blank domino super-node bottleneck + reframed "If ① and ② were Outside..." prose:
+  //    5x5 vertices (4x4 faces). Corral 2 at (0,0) (Inside), other Inside anchor at (3,3).
+  //    Top ray of (0,0) right: (0,1) blank, (0,2) FACE_IN -> rem=1, barrier at edge (0,1)-(0,2).
+  //    Actually put other Inside at (0,2) and (3,0)? Even simpler:
+  //    (0,0) = Corral 2 (Inside), (0,2) = Inside, (1,2) = FACE_OUT, (2,2) = FACE_OUT.
+  //    Below (0,0): (1,0) blank and (1,1) blank joined by E_OFF between (1,0) and (1,1)!
+  //    Row 2: (2,0) = FACE_OUT, (2,1) = FACE_OUT -> Wait, we need (1,0)-(1,1) domino to separate (0,0) from (0,2)
+  //    if we cut (0,1)-(0,2)!
+  //    Make 4x4 faces:
+  //      (0,0) = Corral 2 (Inside), (0,1) = blank, (0,2) = Inside, (0,3) = FACE_OUT
+  //      (1,0) = blank, (1,1) = blank, E_OFF between (1,0) and (1,1)!
+  //      (1,2) = blank, (1,3) = FACE_OUT
+  //      (2,0) = FACE_OUT, (2,1) = FACE_OUT, (2,2) = FACE_OUT, (2,3) = FACE_OUT
+  //    Check: without barrier (0,1)-(0,2), (0,0) connects to (0,2) via (0,1) (not through the domino).
+  //    Wait: (0,0) -> (0,1) -> (1,1) -> (1,2) -> (0,2) ALSO goes through (1,1) of the domino!
+  //    And (0,0) -> (1,0) -> (1,1) -> (1,2) -> (0,2) goes through the domino!
+  //    Wait: if (1,1) alone is removed, (0,0) is ALREADY cut from (0,2) without needing the domino!
+  //    To require the DOMINO (neither square alone disconnects, only BOTH together):
+  //      Put TWO paths around the barrier: one through (1,0) -> (2,0) -> (2,1) -> (2,2) -> (1,2) -> (0,2),
+  //      and one through (0,1) -> (1,1) -> (1,2) -> (0,2), with E_OFF joining (1,0) and (1,1)!
+  //      Removing (1,0) alone leaves (0,0)-(0,1)-(1,1)-(1,2)-(0,2) open!
+  //      Removing (1,1) alone leaves (0,0)-(1,0)-(2,0)-(2,1)-(2,2)-(1,2)-(0,2) open!
+  //      Removing BOTH {(1,0), (1,1)} together disconnects (0,0) from (0,2) once (0,1)-(0,2) is cut!
+  //    Make (0,0) = Corral 3 (rem=2) with (0,2) and (0,3) both Inside so right edge (0,1)-(0,2) is the SOLE cut edge (1+2=3 > 2)
+  //    while down ray (1,0)-(2,0) stays <= 2 (not cut!).
+  const Pd = compile({ name: 'k_rc_domino', rows: 5, cols: 5, clues: [], corral: [{ r: 0, c: 0, n: 3 }] });
+  const stD = initialState(Pd);
+  stD.face = new Uint8Array(16);
+  stD.face[0 * 4 + 0] = FACE_IN;
+  stD.face[0 * 4 + 2] = FACE_IN;
+  stD.face[0 * 4 + 3] = FACE_IN;
+  stD.face[1 * 4 + 3] = FACE_OUT;
+  stD.face[2 * 4 + 3] = FACE_OUT;
+  stD.face[3 * 4 + 0] = FACE_OUT;
+  stD.face[3 * 4 + 1] = FACE_OUT;
+  stD.face[3 * 4 + 2] = FACE_OUT;
+  stD.face[3 * 4 + 3] = FACE_OUT;
+  // Glue (1,0) [f=4] and (1,1) [f=5] with E_OFF on their shared right/left edge:
+  stD.e[Pd.faceEdges[4 * 4 + 1]] = E_OFF;
+  const dHits = rule.find(Pd, stD);
+  const dHit = dHits.find((h) => h.info.linked && h.sets.some(([k, f, v]) => k === 'f' && f === 4 && v === FACE_IN)
+    && h.sets.some(([k, f, v]) => k === 'f' && f === 5 && v === FACE_IN));
+  assert.ok(dHit, 'corralReachCut must contract X-linked domino {(1,0),(1,1)} and force both Inside');
+  const expD = explainStep(Pd, { rule: 'corralReachCut', sets: dHit.sets, info: dHit.info }, stD);
+  assert.ok(expD.text.includes('were Outside') && expD.text.includes('both Inside'), `reframed prose: ${expD.text}`);
+  assert.deepEqual(expD.faces.problem, [1, 2], 'must highlight nearF and farF across the cut edge');
+});
+
+test('imagineLocal Corral lookahead respects known Outside shading in st.face (CORRAL-7X7-EXPERT-046 regression)', () => {
+  // Reproduces the old R4 state on CORRAL-7X7-EXPERT-046: C5-D6..C7-D8 are already FACE_OUT
+  // with E_OFF edges between them. When imagineLocal tests C4-C5 = E_ON (which crosses C5-D5),
+  // Corral lookahead must NOT treat C5-D6..C7-D8 as a +4 Inside jump on the 6 at C1-D2.
+  const row = parseCsv(
+    'name,rows,cols,clues,solution,rules,tier,score\n'
+    + 'CORRAL-7X7-EXPERT-046,8,8,0:2:K6;1:1:K4;1:2:K6;2:2:K5;2:3:K5;3:6:K7;4:5:K5;5:0:K4;6:1:K4;6:3:K2;6:5:K5;6:6:K3,6c6aa96c53a95#555#6c3a95555##6c553aa9#553a96c3a95#3a9#69539#3aa939,corralReachCut,Expert,81\n',
+  )[0];
+  const P = compile(row);
+  const res = rate(P, { recordTrace: true, without: ['corralReachCut', 'corralCapStarve', 'shadeConnectLinked'] });
+  const step = res.steps.find((s) => s.rule === 'imagineLocal' && s.sets.some(([k, x, v]) => k === 'e' && edgeName(P, x) === 'C4–C5' && v === E_OFF));
+  assert.ok(step, 'expected imagineLocal to cross out C4–C5 when Expert Corral rules are disabled');
+  const bogus = step.info.steps.find((inner) => inner.rule === 'corralBound' && inner.info.face === 2 && inner.info.mode === 'overshootCap');
+  assert.equal(bogus, undefined, 'imagineLocal must not falsely claim 6 at C1-D2 overshoots into already-Outside C5-D6..C7-D8');
+});

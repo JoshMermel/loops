@@ -934,3 +934,59 @@ export function findFaceSplitDetail(P, st, faceArr = st.face) {
   }
   return null;
 }
+
+// Reusable scratch buffers for `buildOffBlankSuperNodes` (non-reentrant dual bottleneck contraction)
+let snCap = 0;
+let snRep = new Int32Array(0);
+let snSize = new Int32Array(0);
+
+/**
+ * Contract blank faces glued together by `E_OFF` (`✕`) edges into single super-nodes.
+ * Any two blank faces (`col[u] === blankVal && col[v] === blankVal`) joined by an `E_OFF` edge
+ * must share one Inside/Outside shade, so removing the entire component together tests a single
+ * shading choice in articulation/bottleneck finders (`shadeConnect`, `corralReachCut`, `slither3Bounded`).
+ * Returns reusable views `{ rep, size, anyMerged }` (not reentrant across nested calls).
+ */
+export function buildOffBlankSuperNodes(V, F, dual, e, col, blankVal, canMerge = null) {
+  if (snCap < V) {
+    snCap = Math.max(V, snCap * 2, 64);
+    snRep = new Int32Array(snCap);
+    snSize = new Int32Array(snCap);
+  }
+  const rep = snRep;
+  const size = snSize;
+  for (let u = 0; u < V; u++) { rep[u] = u; size[u] = 0; }
+
+  const find = (u) => {
+    let r = u;
+    while (rep[r] !== r) r = rep[r];
+    let cur = u;
+    while (rep[cur] !== r) { const nxt = rep[cur]; rep[cur] = r; cur = nxt; }
+    return r;
+  };
+
+  let anyMerged = false;
+  const ex = dual.ex, fa = dual.fa, fb = dual.fb, n = dual.n;
+  for (let i = 0; i < n; i++) {
+    if (e[ex[i]] !== E_OFF) continue;
+    const u = fa[i], v = fb[i];
+    if (u >= F || v >= F || col[u] !== blankVal || col[v] !== blankVal) continue;
+    if (canMerge && (!canMerge(u) || !canMerge(v))) continue;
+    const ru = find(u), rv = find(v);
+    if (ru !== rv) {
+      if (ru < rv) rep[rv] = ru;
+      else rep[ru] = rv;
+      anyMerged = true;
+    }
+  }
+  if (anyMerged) {
+    for (let f = 0; f < F; f++) {
+      if (col[f] === blankVal) size[find(f)]++;
+    }
+  } else {
+    for (let f = 0; f < F; f++) {
+      if (col[f] === blankVal) size[f] = 1;
+    }
+  }
+  return { rep, size, anyMerged };
+}

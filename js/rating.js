@@ -16,7 +16,7 @@ import {
 import { getDualEdges } from './dual.js';
 import {
   syncAutoFace, hasFaceEdgeConflict, findFaceSameOff, findFaceBorder,
-  findFaceShade, findShadePocket, findShadePocketWall, findClueShade, findFaceClue, findFaceClueChain, findFaceSlither, findFaceSlitherChain, findFaceBlockSlither, findShadeConnect, findShadeConnectClue, findBlackStraightShade, findGraySameDiag,
+  findFaceShade, findShadePocket, findShadePocketWall, findClueShade, findFaceClue, findFaceClueChain, findFaceSlither, findFaceSlitherChain, findFaceBlockSlither, findShadeConnect, findShadeConnectLinked, findShadeConnectClue, findBlackStraightShade, findGraySameDiag,
 } from './faceparity.js';
 import { findSymmetry } from './symmetry.js';
 import { VARIANTS_WITH_RULES as VARIANTS_CANONICAL } from './variants/rules_index.js';
@@ -2038,6 +2038,7 @@ export const RULES = [
   defRule({ id: 'blackBothTurnsFail', tier: 'Hard', weight: 42, circleOnly: true, find: findBlackBothTurnsFail, label: 'imagining a black circle extending one way leaves both perpendicular turns immediately breaking a rule, forcing it the opposite way' }),
   defRule({ id: 'twoEndsJoin', tier: 'Hard', weight: 44, find: findTwoEndsJoin, label: 'a sealed area with just two open ends must connect them, so their far ends cannot join early' }),
   defRule({ id: 'chokepoint', tier: 'Hard', weight: 48, costly: true, find: findChokepoint(true), label: 'blocking this segment would cut off a small area or leave a single chokepoint cell' }),
+  defRule({ id: 'shadeConnectLinked', tier: 'Hard', weight: 50, find: findShadeConnectLinked, label: 'a group of unshaded squares joined by ✕ marks shares one shade and acts as a single Inside/Outside bottleneck' }),
   defRule({ id: 'shadeConnectClue', tier: 'Hard', weight: 51, find: findShadeConnectClue, label: 'advanced or relative Inside/Outside shading reveals a bottleneck square, doorway, or enclosed relative group — if one side of an unanchored group is cut off from the border or interior, the whole group anchors to Inside and Outside' }),
   defRule({ id: 'parityPocket', tier: 'Hard', weight: 52, costly: true, find: findParity(true), label: 'the other choice would seal off a small pocket with an odd number of open ends' }),
   defRule({ id: 'chokepointArea', tier: 'Hard', weight: 64, costly: true, find: findChokepoint(false), label: 'blocking this segment would cut off a large area or leave a single chokepoint cell' }),

@@ -1,6 +1,6 @@
 // Corral human-style solving rules, explainers, and lookahead helpers (worker/solver only).
 import { UNKNOWN, OFF, E_UNKNOWN, E_ON, E_OFF, FACE_IN, FACE_OUT, DR, DC, DIR_WORD } from '../constants.js';
-import { getDualEdges } from '../dual.js';
+import { getDualEdges, buildOffBlankSuperNodes } from '../dual.js';
 import {
   RS0, RS1, rayStatsInto, directEdgeNeed, buildBasicParity, scanSameLineCorral, scanSeparateCorral,
 } from './corral.js';
@@ -232,8 +232,9 @@ function findCorralEdge(P, st) {
   return out;
 }
 
-function scanCorralBoundOne(ci, kr, e, includeTotalMax, onHit) {
-  const rs = rayStatsInto(kr, e, null, RS0);
+function scanCorralBoundOne(ci, kr, e, face, includeTotalMax, onHit) {
+  const wantCol = face ? resolvedCorralSide(kr, face) : 0;
+  const rs = wantCol ? corralRayStatsInto(kr, e, face, wantCol, RS0) : rayStatsInto(kr, e, null, RS0);
   if (rs.totalMin > kr.n || rs.totalMax < kr.n) return null;
   const minV = rs.minV, maxV = rs.maxV, jump = rs.jump;
   const totalMin = rs.totalMin, totalMax = rs.totalMax;
@@ -458,7 +459,7 @@ function findCorralBound(P, st, opts = null) {
       }
     } else {
       // Unresolved Gray clue: pure edge-based fallback
-      const hit = scanCorralBoundOne(ci, kr, e, true, (sets, info) => {
+      const hit = scanCorralBoundOne(ci, kr, e, face, true, (sets, info) => {
         out.push({ sets, info });
         return fast ? true : null;
       });
@@ -772,19 +773,13 @@ function scanWallCapCorral(P, st, dirtyCorrals, onHit) {
             break;
           }
 
-          let totalMin = 1;
-          for (let d = 0; d < 4; d++) {
-            const ray = kr.rays[d];
-            const rlen = ray.length;
-            let mn = 0;
-            while (mn < rlen && (ray[mn] < 0 || e[ray[mn]] === E_OFF)) mn++;
-            totalMin += mn;
-          }
-          if (totalMin > kr.n) {
+          const wantCol = st.face ? resolvedCorralSide(kr, st.face) : 0;
+          const rs = wantCol ? corralRayStatsInto(kr, e, st.face, wantCol, RS0) : rayStatsInto(kr, e, null, RS0);
+          if (rs.totalMin > kr.n) {
             hit = {
               edge: y, corralIdx: ci, face: kr.f, n: kr.n,
               verts: verts.slice(0, nVerts), forcedOff: forcedOff.slice(0, nOff),
-              got: totalMin, mode: 'overshoot',
+              got: rs.totalMin, mode: 'overshoot',
             };
             break;
           }
@@ -1592,7 +1587,8 @@ function findCorralCorridor(P, st) {
         offHit = { corralIdx: ci, face: kr.f, n: kr.n, mode: 'border' };
         break;
       }
-      const rs = rayStatsInto(kr, e, null, RS0);
+      const wantCol = st.face ? resolvedCorralSide(kr, st.face) : 0;
+      const rs = wantCol ? corralRayStatsInto(kr, e, st.face, wantCol, RS0) : rayStatsInto(kr, e, null, RS0);
       if (rs.totalMin > kr.n) {
         offHit = { corralIdx: ci, face: kr.f, n: kr.n, got: rs.totalMin, mode: 'overshoot' };
         break;
@@ -1636,7 +1632,8 @@ function findCorralCorridor(P, st) {
         }
       }
       if (onHit) break;
-      const rs = rayStatsInto(kr, e, null, RS0);
+      const wantCol = st.face ? resolvedCorralSide(kr, st.face) : 0;
+      const rs = wantCol ? corralRayStatsInto(kr, e, st.face, wantCol, RS0) : rayStatsInto(kr, e, null, RS0);
       if (rs.totalMax < kr.n) {
         onHit = { corralIdx: ci, face: kr.f, n: kr.n, max: rs.totalMax, mode: 'starve' };
         break;
@@ -2149,6 +2146,69 @@ function checkCorralFaceConn(P, graph, faceArr) {
 }
 
 /**
+ * Shared 1-step Corral extension & forced-cap helper used by `corralEscape` and `corralCapStarve`.
+ * If extending Corral clue `kr` along ray `d` into its first blank square `f0` is within budget
+ * (`totalMin + jump <= kr.n`), returns `{ f0, mn, jmp, newMin, sameFaces, caps }` where `sameFaces`
+ * are the `jump` squares forced `wantCol` and `caps` are the perpendicular + far-end frontier squares
+ * immediately forced `oppCol`. Returns `null` if invalid or no caps are forced.
+ */
+function corralExtendCaps(kr, e, face, wantCol, rs, d) {
+  const mn = rs.minV[d], mx = rs.maxV[d], jmp = rs.jump[d];
+  if (mn >= mx || jmp <= 0) return null;
+  const newMin = rs.totalMin + jmp;
+  if (newMin > kr.n) return null;
+  const f0 = kr.rayFaces[d][mn];
+  if (face[f0] !== 0) return null;
+
+  const caps = [];
+  for (let d2 = 0; d2 < 4; d2++) {
+    if (d2 === d) continue;
+    if (rs.minV[d2] < rs.maxV[d2] && (newMin === kr.n || (rs.jump[d2] > 0 && newMin + rs.jump[d2] > kr.n))) {
+      caps.push(kr.rayFaces[d2][rs.minV[d2]]);
+    }
+  }
+  const endIdx = mn + jmp;
+  if (endIdx < mx) {
+    let after = 0;
+    const ray = kr.rays[d], rFaces = kr.rayFaces[d];
+    while (endIdx + 1 + after < mx && (ray[endIdx + 1 + after] < 0 || e[ray[endIdx + 1 + after]] === E_OFF || face[rFaces[endIdx + 1 + after]] === wantCol)) {
+      after++;
+    }
+    if (newMin === kr.n || newMin + 1 + after > kr.n) caps.push(rFaces[endIdx]);
+  }
+  if (!caps.length) return null;
+
+  const sameFaces = [];
+  for (let k = mn; k < mn + jmp; k++) sameFaces.push(kr.rayFaces[d][k]);
+  return { f0, mn, jmp, newMin, sameFaces, caps };
+}
+
+/** Apply `sameFaces` (`wantCol`) and `caps` (`oppCol`) onto a face copy (expanding void holes). Returns `null` on conflict. */
+function applyCorralExtendCaps(P, face, sameFaces, caps, wantCol, oppCol) {
+  const tmpFace = face.slice();
+  for (let k = 0; k < sameFaces.length; k++) {
+    const rf = sameFaces[k];
+    const grp = expandCorralHole(P, rf);
+    if (grp) for (let gi = 0; gi < grp.length; gi++) tmpFace[grp[gi]] = wantCol;
+    else tmpFace[rf] = wantCol;
+  }
+  for (let k = 0; k < caps.length; k++) {
+    const cf = caps[k];
+    const grp = expandCorralHole(P, cf);
+    if (grp) {
+      for (let gi = 0; gi < grp.length; gi++) {
+        if (tmpFace[grp[gi]] === wantCol) return null;
+        tmpFace[grp[gi]] = oppCol;
+      }
+    } else {
+      if (tmpFace[cf] === wantCol) return null;
+      tmpFace[cf] = oppCol;
+    }
+  }
+  return tmpFace;
+}
+
+/**
  * Expert Rule (w=80): Corral Escape Connectivity (`corralEscape`).
  * Extending a Corral clue along ray `d` forces one or more opposite-side caps (on other rays
  * and/or the far end of `d`) that disconnect Inside or trap an Outside square away from the border
@@ -2178,56 +2238,14 @@ function findCorralEscape(P, st, opts = null) {
     if (rem <= 0 || rs.totalMax < kr.n) continue;
 
     for (let d = 0; d < 4; d++) {
-      const mn = rs.minV[d], mx = rs.maxV[d], jmp = rs.jump[d];
-      if (mn >= mx || jmp <= 0) continue;
-      const newMin = rs.totalMin + jmp;
-      if (newMin > kr.n) continue;
-
-      const f0 = kr.rayFaces[d][mn];
-      if (face[f0] !== 0) continue;
+      const ext = corralExtendCaps(kr, e, face, wantCol, rs, d);
+      if (!ext) continue;
+      const { f0, sameFaces, caps } = ext;
       const tKey = `${f0}:${oppCol}`;
       if (seenTarget.has(tKey)) continue;
 
-      const caps = [];
-      for (let d2 = 0; d2 < 4; d2++) {
-        if (d2 === d) continue;
-        if (rs.minV[d2] < rs.maxV[d2] && (newMin === kr.n || (rs.jump[d2] > 0 && newMin + rs.jump[d2] > kr.n))) {
-          caps.push(kr.rayFaces[d2][rs.minV[d2]]);
-        }
-      }
-      const endIdx = mn + jmp;
-      if (endIdx < mx) {
-        let after = 0;
-        const ray = kr.rays[d], rFaces = kr.rayFaces[d];
-        while (endIdx + 1 + after < mx && (ray[endIdx + 1 + after] < 0 || e[ray[endIdx + 1 + after]] === E_OFF || face[rFaces[endIdx + 1 + after]] === wantCol)) {
-          after++;
-        }
-        if (newMin === kr.n || newMin + 1 + after > kr.n) caps.push(rFaces[endIdx]);
-      }
-      if (!caps.length) continue;
-
-      const tmpFace = face.slice();
-      for (let k = mn; k < mn + jmp; k++) {
-        const rf = kr.rayFaces[d][k];
-        const grp = expandCorralHole(P, rf);
-        if (grp) for (let gi = 0; gi < grp.length; gi++) tmpFace[grp[gi]] = wantCol;
-        else tmpFace[rf] = wantCol;
-      }
-      let conflict = false;
-      for (let k = 0; k < caps.length && !conflict; k++) {
-        const cf = caps[k];
-        const grp = expandCorralHole(P, cf);
-        if (grp) {
-          for (let gi = 0; gi < grp.length; gi++) {
-            if (tmpFace[grp[gi]] === wantCol) { conflict = true; break; }
-            tmpFace[grp[gi]] = oppCol;
-          }
-        } else {
-          if (tmpFace[cf] === wantCol) conflict = true;
-          else tmpFace[cf] = oppCol;
-        }
-      }
-      if (conflict) continue;
+      const tmpFace = applyCorralExtendCaps(P, face, sameFaces, caps, wantCol, oppCol);
+      if (!tmpFace) continue;
 
       const reason = checkCorralFaceConn(P, graph, tmpFace);
       if (reason) {
@@ -2250,6 +2268,155 @@ function findCorralEscape(P, st, opts = null) {
   return out;
 }
 
+/**
+ * Expert Rule (w=82): Corral Cap Conflict (`corralCapStarve`).
+ * Pure face-level 1-step cap check (zero edge-chaining / degree-2 cascades):
+ * extending Corral clue A along ray `d` forces `sameFaces` + `caps` (identical to `corralEscape`);
+ * if those caps immediately starve another Corral clue B (`totalMax(B) < B.n`) or overshoot it
+ * (`totalMin(B) > B.n`), then A's frontier square `f0` must be shaded opposite-side.
+ */
+function findCorralCapStarve(P, st, opts = null) {
+  if (!P.hasCorral || P.corral.length < 2) return [];
+  const fv = buildCorralFaceView(P, st, opts);
+  if (fv.conflict) return [];
+  const face = fv.face;
+  const e = st.e;
+  const corral = P.corral;
+  const fc = P.cols - 1;
+  const hasVoids = Boolean(P.hasVoids);
+
+  // Bail immediately if any resolved Corral clue is already broken on `face`,
+  // and cache each resolved clue's baseline reachable maxV per direction for exact cap filtering.
+  const baseSide = new Uint8Array(corral.length);
+  const baseMaxV = new Int16Array(corral.length * 4);
+  for (let ci = 0; ci < corral.length; ci++) {
+    const kr = corral[ci];
+    const side = resolvedCorralSide(kr, face);
+    baseSide[ci] = side;
+    if (!side) continue;
+    const rs = corralRayStatsInto(kr, e, face, side, RS0);
+    if (rs.totalMax < kr.n || rs.totalMin > kr.n) return [];
+    const b4 = ci * 4;
+    baseMaxV[b4] = rs.maxV[0];
+    baseMaxV[b4 + 1] = rs.maxV[1];
+    baseMaxV[b4 + 2] = rs.maxV[2];
+    baseMaxV[b4 + 3] = rs.maxV[3];
+  }
+
+  const faceInClueReach = (kr2, ci2, targetF) => {
+    if (targetF === kr2.f) return true;
+    const b4 = ci2 * 4;
+    const grp = expandCorralHole(P, targetF);
+    for (let d2 = 0; d2 < 4; d2++) {
+      const rFaces = kr2.rayFaces[d2];
+      const lim = baseSide[ci2] ? baseMaxV[b4 + d2] : rFaces.length;
+      for (let i = 0; i < lim; i++) {
+        const rf = rFaces[i];
+        if (rf === targetF) return true;
+        if (grp && grp.includes(rf)) return true;
+      }
+    }
+    return false;
+  };
+
+  const fast = !!(opts && opts.fast);
+  const out = [];
+  const seenTarget = new Set();
+
+  for (let ci = 0; ci < corral.length; ci++) {
+    const kr = corral[ci];
+    const wantCol = baseSide[ci];
+    if (!wantCol) continue;
+    const oppCol = wantCol === FACE_IN ? FACE_OUT : FACE_IN;
+    const rs = corralRayStatsCopy(kr, e, face, wantCol);
+    const rem = kr.n - rs.totalMin;
+    if (rem <= 0 || rs.totalMax < kr.n) continue;
+
+    for (let d = 0; d < 4; d++) {
+      const ext = corralExtendCaps(kr, e, face, wantCol, rs, d);
+      if (!ext) continue;
+      const { f0, sameFaces, caps } = ext;
+      const tKey = `${f0}:${oppCol}`;
+      if (seenTarget.has(tKey)) continue;
+
+      const tmpFace = applyCorralExtendCaps(P, face, sameFaces, caps, wantCol, oppCol);
+      if (!tmpFace) continue;
+
+      // Fast row/col filter: a non-void Corral clue B only inspects squares in its own row or column
+      let bestHit = null;
+      for (let ci2 = 0; ci2 < corral.length; ci2++) {
+        if (ci2 === ci) continue;
+        const kr2 = corral[ci2];
+        const want2 = baseSide[ci2] || resolvedCorralSide(kr2, tmpFace);
+        if (!want2) continue;
+        if (!hasVoids) {
+          let touches = false;
+          for (let k = 0; k < caps.length; k++) {
+            const cf = caps[k];
+            if (((cf / fc) | 0) === kr2.r || (cf % fc) === kr2.c) { touches = true; break; }
+          }
+          if (!touches) {
+            for (let k = 0; k < sameFaces.length; k++) {
+              const sf = sameFaces[k];
+              if (((sf / fc) | 0) === kr2.r || (sf % fc) === kr2.c) { touches = true; break; }
+            }
+          }
+          if (!touches) continue;
+        }
+        const rs2 = corralRayStatsInto(kr2, e, tmpFace, want2, RS1);
+        const kind = rs2.totalMax < kr2.n ? 'starve' : (rs2.totalMin > kr2.n ? 'over' : null);
+        if (!kind) continue;
+        const got = kind === 'starve' ? rs2.totalMax : rs2.totalMin;
+        // Filter caps to those actually lying within B's reachable sightlines (never behind an existing wall)
+        const usedCaps = [];
+        for (let k = 0; k < caps.length; k++) {
+          if (faceInClueReach(kr2, ci2, caps[k])) usedCaps.push(caps[k]);
+        }
+        const usedSame = [];
+        for (let k = 0; k < sameFaces.length; k++) {
+          if (faceInClueReach(kr2, ci2, sameFaces[k])) usedSame.push(sameFaces[k]);
+        }
+        if (!usedCaps.length && !usedSame.length) continue;
+        const hit = {
+          ci2, kr2, want2, kind, got,
+          usedCaps,
+          usedSame,
+        };
+        const hitScore = usedCaps.length + usedSame.length;
+        const bestScore = bestHit ? (bestHit.usedCaps.length + bestHit.usedSame.length) : 999;
+        if (!bestHit || hitScore < bestScore) {
+          bestHit = hit;
+          if (fast || hitScore === 1) break;
+        }
+      }
+
+      if (bestHit) {
+        const sets = [];
+        pushCorralFaceSet(P, face, f0, oppCol, sets);
+        if (sets.length) {
+          seenTarget.add(tKey);
+          out.push({
+            sets,
+            info: {
+              corralIdx: ci, face: kr.f, n: kr.n, dir: d, f0, wantCol, oppCol, rem,
+              caps: bestHit.usedCaps,
+              sameHit: bestHit.usedSame,
+              brokeIdx: bestHit.ci2,
+              brokeFace: bestHit.kr2.f,
+              brokeN: bestHit.kr2.n,
+              brokeSide: bestHit.want2,
+              brokeKind: bestHit.kind,
+              brokeGot: bestHit.got,
+            },
+          });
+          if (fast) return out;
+        }
+      }
+    }
+  }
+  return out;
+}
+
 // Reusable scratch buffers for single-pass O(V+E) Tarjan articulation points in `findCorralArticulations`
 let krArtCap = 0;
 let krArtCol = new Int8Array(0);
@@ -2261,27 +2428,44 @@ let krArtMark = new Uint8Array(0);
 let krArtStackU = new Int32Array(0);
 let krArtStackE = new Int32Array(0);
 let krArtStackPE = new Int32Array(0);
+let krArtHead = new Int32Array(0);
+let krArtEdgeCap = 0;
+let krArtTo = new Int32Array(0);
+let krArtNext = new Int32Array(0);
 
-function ensureKrArtScratch(V) {
-  if (krArtCap >= V) return;
-  krArtCap = Math.max(V, krArtCap * 2, 64);
-  krArtCol = new Int8Array(krArtCap);
-  krArtTarget = new Uint8Array(krArtCap);
-  krArtDisc = new Int32Array(krArtCap);
-  krArtLow = new Int32Array(krArtCap);
-  krArtTCnt = new Int32Array(krArtCap);
-  krArtMark = new Uint8Array(krArtCap);
-  krArtStackU = new Int32Array(krArtCap);
-  krArtStackE = new Int32Array(krArtCap);
-  krArtStackPE = new Int32Array(krArtCap);
+function ensureKrArtScratch(V, E2) {
+  if (krArtCap < V) {
+    krArtCap = Math.max(V, krArtCap * 2, 64);
+    krArtCol = new Int8Array(krArtCap);
+    krArtTarget = new Uint8Array(krArtCap);
+    krArtDisc = new Int32Array(krArtCap);
+    krArtLow = new Int32Array(krArtCap);
+    krArtTCnt = new Int32Array(krArtCap);
+    krArtMark = new Uint8Array(krArtCap);
+    krArtStackU = new Int32Array(krArtCap);
+    krArtStackE = new Int32Array(krArtCap);
+    krArtStackPE = new Int32Array(krArtCap);
+    krArtHead = new Int32Array(krArtCap);
+  }
+  if (krArtEdgeCap < E2) {
+    krArtEdgeCap = Math.max(E2, krArtEdgeCap * 2, 128);
+    krArtTo = new Int32Array(krArtEdgeCap);
+    krArtNext = new Int32Array(krArtEdgeCap);
+  }
 }
 
+/**
+ * Find all blank squares (or E_OFF-glued blank components contracted into super-nodes) whose
+ * removal (shading opposite-side) disconnects the known `side` squares in the dual graph after
+ * optionally removing `banEdges`.
+ */
 function findCorralArticulations(P, e, faceArr, side, banEdges = null) {
-  const { F, EXT, V, head, to, next } = buildCorralDualGraph(P, e, banEdges);
+  const fr = P.rows - 1, fc = P.cols - 1, F = fr * fc, EXT = F, V = F + 1;
+  const dual = getDualEdges(P);
   const forbid = side === FACE_IN ? FACE_OUT : FACE_IN;
   const faceExt = P.hasVoids ? P.faceExterior : null;
   const faceRep = P.faceRep || null;
-  ensureKrArtScratch(V);
+  ensureKrArtScratch(V, dual.n * 2);
   const col = krArtCol;
   const isTarget = krArtTarget;
   isTarget.fill(0, 0, V);
@@ -2303,6 +2487,24 @@ function findCorralArticulations(P, e, faceArr, side, banEdges = null) {
     targetCount++;
   }
   if (targetCount < 2) return new Set();
+
+  // Contract E_OFF-glued blank face components (dominoes/polyominoes joined by ✕) into super-nodes
+  const { rep } = buildOffBlankSuperNodes(V, F, dual, e, col, 0);
+
+  // Build contracted CSR dual adjacency over all non-ON, non-banned edges
+  const head = krArtHead;
+  const to = krArtTo;
+  const next = krArtNext;
+  head.fill(-1, 0, V);
+  let ptr = 0;
+  for (let i = 0; i < dual.n; i++) {
+    const x = dual.ex[i];
+    if (e[x] === E_ON || (banEdges && banEdges.has(x))) continue;
+    const u = rep[dual.fa[i]], v = rep[dual.fb[i]];
+    if (u === v) continue;
+    to[ptr] = v; next[ptr] = head[u]; head[u] = ptr++;
+    to[ptr] = u; next[ptr] = head[v]; head[v] = ptr++;
+  }
 
   // Single-pass iterative Tarjan DFS rooted at `firstTarget` (which has col === side !== 0, so never a blank candidate)
   const disc = krArtDisc;
@@ -2357,16 +2559,18 @@ function findCorralArticulations(P, e, faceArr, side, banEdges = null) {
 
   const artics = new Set();
   for (let f = 0; f < F; f++) {
-    if (col[f] === 0 && isArtic[f]) artics.add(f);
+    if (col[f] === 0 && isArtic[rep[f]]) artics.add(f);
   }
   return artics;
 }
 
 /**
  * Expert Rule (w=81): Corral Barrier Bottleneck (`corralReachCut`).
- * Along a Corral clue's ray, if an E_OFF-glued chunk 1 + adjacent chunk 2 exceeds `rem`,
- * no same-side path can cross the edge between them. Cutting that edge (from 1 or 2 clues)
- * in the dual-face connectivity graph exposes bottleneck square(s) forced to match that side.
+ * Along a Corral clue's ray, no simple `wantCol` path between known `wantCol` regions can cross
+ * a ray edge if crossing it would overshoot `rem` — either via an E_OFF-glued chunk 1 + chunk 2,
+ * or via a blank 1-wide straight tunnel walled on both perpendicular sides (`rem >= 2`).
+ * Cutting that edge (from 1 or 2 clues) in the contracted dual-face connectivity graph exposes
+ * bottleneck square(s) (including E_OFF-glued blank dominoes/polyominoes) forced to match `wantCol`.
  */
 function findCorralReachCut(P, st, opts = null) {
   if (!P.hasCorral) return [];
@@ -2374,6 +2578,21 @@ function findCorralReachCut(P, st, opts = null) {
   if (fv.conflict) return [];
   const face = fv.face;
   const e = st.e;
+  const fr = P.rows - 1, fc = P.cols - 1;
+  const fe = P.faceEdges;
+  const faceExt = P.hasVoids ? P.faceExterior : null;
+  const faceHoleId = P.hasVoids ? P.faceHoleId : null;
+
+  const isPerpWalled = (rf, pd, wantCol, oppCol) => {
+    const px = fe[rf * 4 + pd];
+    if (px < 0 || e[px] === E_ON) return true;
+    const rr = ((rf / fc) | 0) + DR[pd];
+    const cc = (rf % fc) + DC[pd];
+    if (rr < 0 || rr >= fr || cc < 0 || cc >= fc) return wantCol === FACE_IN;
+    const nb = rr * fc + cc;
+    if (faceExt && faceExt[nb]) return wantCol === FACE_IN;
+    return face[nb] === oppCol;
+  };
 
   const barriers = [];
   const corral = P.corral;
@@ -2381,29 +2600,127 @@ function findCorralReachCut(P, st, opts = null) {
     const kr = corral[ci];
     const wantCol = resolvedCorralSide(kr, face);
     if (!wantCol) continue;
+    const oppCol = wantCol === FACE_IN ? FACE_OUT : FACE_IN;
     const rs = corralRayStatsInto(kr, e, face, wantCol, RS0);
     const rem = kr.n - rs.totalMin;
     if (rem <= 0 || rs.totalMax < kr.n) continue;
 
     const cutEdges = [];
+    const cutSeen = new Set();
+    const cutPairs = [];
+    let hasTunnel = false;
+    let minOver = 0;
+    const addCut = (x, tunnel = false, over = 0, nearF = -1, farF = -1) => {
+      if (!cutSeen.has(x)) {
+        cutSeen.add(x);
+        cutEdges.push(x);
+        if (nearF >= 0 && farF >= 0) cutPairs.push([nearF, farF]);
+        if (tunnel) hasTunnel = true;
+        if (over > 0 && (minOver === 0 || over < minOver)) minOver = over;
+      }
+    };
+
     for (let d = 0; d < 4; d++) {
       const m = rs.minV[d], mx = rs.maxV[d];
       if (m >= mx) continue;
       const ray = kr.rays[d], rFaces = kr.rayFaces[d];
-      // Critical soundness guard: chunk 1 follows E_OFF (or <0 hole-internal) ONLY
+      // 1. E_OFF-glued chunk 1 + adjacent chunk 2 > rem
       let p2 = m + 1;
       while (p2 < mx && (ray[p2] < 0 || e[ray[p2]] === E_OFF)) p2++;
       const j1 = p2 - m;
-      if (p2 >= mx || j1 > rem) continue;
-      const cutEdge = ray[p2];
-      if (cutEdge < 0 || e[cutEdge] !== E_UNKNOWN) continue;
-      let p3 = p2 + 1;
-      while (p3 < mx && (ray[p3] < 0 || e[ray[p3]] === E_OFF || face[rFaces[p3]] === wantCol)) p3++;
-      if (j1 + (p3 - p2) > rem) cutEdges.push(cutEdge);
+      if (p2 < mx && j1 <= rem) {
+        const cutEdge = ray[p2];
+        if (cutEdge >= 0 && e[cutEdge] === E_UNKNOWN) {
+          let p3 = p2 + 1;
+          while (p3 < mx && (ray[p3] < 0 || e[ray[p3]] === E_OFF || face[rFaces[p3]] === wantCol)) p3++;
+          const add = j1 + (p3 - p2);
+          if (add > rem) addCut(cutEdge, false, rs.totalMin + add, rFaces[p2 - 1], rFaces[p2]);
+        }
+      }
+      // 2. Generalized blank 1-wide straight tunnel: if rf[m..k] (k-m+1 <= rem) are all blank,
+      //    non-hole, and walled on both perpendicular sides, any simple `wantCol` path between
+      //    known targets crossing rx[k+1] must traverse the entire tunnel + chunk at k+1 -> cut rx[k+1]
+      //    whenever tunnelLen + chunk2 > rem (covers all rem >= 2 blank 1-wide tunnels at k = m + rem - 1).
+      const pd1 = (d + 1) & 3, pd2 = (d + 3) & 3;
+      for (let k = m; k < mx - 1 && (k - m) < rem; k++) {
+        const rf = rFaces[k];
+        if (face[rf] !== 0) break;
+        if (faceHoleId && faceHoleId[rf] >= 0) break;
+        if (!isPerpWalled(rf, pd1, wantCol, oppCol) || !isPerpWalled(rf, pd2, wantCol, oppCol)) break;
+        const cutEdge = ray[k + 1];
+        if (cutEdge < 0 || e[cutEdge] !== E_UNKNOWN) continue;
+        let p3 = k + 2;
+        while (p3 < mx && (ray[p3] < 0 || e[ray[p3]] === E_OFF || face[rFaces[p3]] === wantCol)) p3++;
+        const add = (k - m + 1) + (p3 - (k + 1));
+        if (add > rem) {
+          addCut(cutEdge, true, rs.totalMin + add, rFaces[k], rFaces[k + 1]);
+          break;
+        }
+      }
     }
-    if (cutEdges.length) barriers.push({ ci, face: kr.f, n: kr.n, wantCol, rem, cutEdges });
+    if (cutEdges.length) barriers.push({ ci, face: kr.f, n: kr.n, wantCol, rem, seen: rs.totalMin, minOver, cutEdges, cutPairs, hasTunnel });
   }
   if (!barriers.length) return [];
+
+  // In non-fast (hint) mode, classify whether the barrier clue itself is cut off from the rest of
+  // `wantCol` when `cutEdges` and `forced` are removed, or locate a representative trapped square.
+  const classifyTrap = (wantCol, cutEdges, forced, clueFace) => {
+    const F = fr * fc, EXT = F, V = F + 1;
+    const forbid = wantCol === FACE_IN ? FACE_OUT : FACE_IN;
+    const banE = new Set(cutEdges);
+    const banF = new Set(forced);
+    const dual = getDualEdges(P);
+    const vis = new Uint8Array(V);
+    const q = new Int32Array(V);
+    const seed = wantCol === FACE_OUT ? EXT : clueFace;
+    let qh = 0, qt = 0;
+    if (!banF.has(seed) && (seed === EXT || face[seed] !== forbid)) {
+      vis[seed] = 1; q[qt++] = seed;
+    }
+    while (qh < qt) {
+      const u = q[qh++];
+      for (let i = 0; i < dual.n; i++) {
+        const x = dual.ex[i];
+        if (e[x] === E_ON || banE.has(x)) continue;
+        const a = dual.fa[i], b = dual.fb[i];
+        const w = a === u ? b : (b === u ? a : -1);
+        if (w < 0 || vis[w] || banF.has(w)) continue;
+        if (w === EXT) { if (wantCol === FACE_IN) continue; }
+        else if (face[w] === forbid || (faceExt && faceExt[w])) continue;
+        vis[w] = 1; q[qt++] = w;
+      }
+    }
+    if (wantCol === FACE_OUT) {
+      if (!vis[clueFace]) return { clueTrapped: true, trappedFace: clueFace };
+      for (let f = 0; f < F; f++) if (face[f] === FACE_OUT && !vis[f]) return { clueTrapped: false, trappedFace: f };
+      return { clueTrapped: false, trappedFace: -1 };
+    }
+    let clueSide = 0, otherSide = 0, firstOther = -1;
+    for (let f = 0; f < F; f++) {
+      if (face[f] !== FACE_IN) continue;
+      if (vis[f]) clueSide++;
+      else { otherSide++; if (firstOther < 0) firstOther = f; }
+    }
+    if (otherSide === 0) return { clueTrapped: false, trappedFace: -1 };
+    if (clueSide <= otherSide) return { clueTrapped: true, trappedFace: clueFace };
+    return { clueTrapped: false, trappedFace: firstOther };
+  };
+
+  const hasLinkedPair = (forced) => {
+    if (forced.length < 2) return false;
+    const fSet = new Set(forced);
+    for (let i = 0; i < forced.length; i++) {
+      const f = forced[i], f4 = f * 4;
+      const r = (f / fc) | 0, c = f % fc;
+      for (let d = 0; d < 4; d++) {
+        const x = fe[f4 + d];
+        if (x < 0 || e[x] !== E_OFF) continue;
+        const nr = r + DR[d], nc = c + DC[d];
+        if (nr >= 0 && nr < fr && nc >= 0 && nc < fc && fSet.has(nr * fc + nc)) return true;
+      }
+    }
+    return false;
+  };
 
   // Lazily compute baseline articulation sets only when barriers exist (and bail if either side is already broken)
   let baseIn = undefined;
@@ -2438,12 +2755,16 @@ function findCorralReachCut(P, st, opts = null) {
       const key = `${bc.wantCol}:${sets.map((s) => s[1]).sort((a, b) => a - b).join(',')}`;
       if (!seen.has(key)) {
         seen.add(key);
+        const trap = fast ? { clueTrapped: false, trappedFace: -1 } : classifyTrap(bc.wantCol, bc.cutEdges, forced, bc.face);
         out.push({
           sets,
           info: {
             corralIdx: bc.ci, face: bc.face, n: bc.n,
             corralIdx2: -1, face2: -1, n2: 0,
-            wantCol: bc.wantCol, cutEdges: bc.cutEdges, forced,
+            wantCol: bc.wantCol, cutEdges: bc.cutEdges, cutPairs: bc.cutPairs, forced,
+            seen: bc.seen, minOver: bc.minOver,
+            tunnel: bc.hasTunnel, linked: hasLinkedPair(forced),
+            clueTrapped: trap.clueTrapped, trappedFace: trap.trappedFace,
           },
         });
         if (fast) return out;
@@ -2474,12 +2795,15 @@ function findCorralReachCut(P, st, opts = null) {
         const key = `${a.wantCol}:${sets.map((s) => s[1]).sort((a, b) => a - b).join(',')}`;
         if (!seen.has(key)) {
           seen.add(key);
+          const trap = fast ? { clueTrapped: false, trappedFace: -1 } : classifyTrap(a.wantCol, cutEdges, forced, a.face);
           out.push({
             sets,
             info: {
               corralIdx: a.ci, face: a.face, n: a.n,
               corralIdx2: b.ci, face2: b.face, n2: b.n,
-              wantCol: a.wantCol, cutEdges, forced,
+              wantCol: a.wantCol, cutEdges, cutPairs: [...a.cutPairs, ...b.cutPairs], forced,
+              tunnel: a.hasTunnel || b.hasTunnel, linked: hasLinkedPair(forced),
+              clueTrapped: trap.clueTrapped, trappedFace: trap.trappedFace,
             },
           });
           if (fast) return out;
@@ -2604,6 +2928,13 @@ const CORRAL_RULES = [
     label: 'a Corral number’s overshoot barrier prevents Inside or Outside shading from crossing a ray edge, creating a connectivity bottleneck elsewhere',
   },
   {
+    id: 'corralCapStarve',
+    tier: 'Expert',
+    weight: 82,
+    find: findCorralCapStarve,
+    label: 'extending a Corral number along a ray forces caps that immediately starve or overshoot another Corral number',
+  },
+  {
     id: 'corralSameLineBreak',
     tier: 'Expert',
     weight: 82,
@@ -2640,7 +2971,8 @@ export function corralContradiction(P, st, dirtyCorrals = null) {
         return { kind: 'corralSplit', corralIdx: ci, face: kr.f, face2: nr * fc + nc };
       }
     }
-    const rs = rayStatsInto(kr, e, null, RS0);
+    const wantCol = st.face ? resolvedCorralSide(kr, st.face) : 0;
+    const rs = wantCol ? corralRayStatsInto(kr, e, st.face, wantCol, RS0) : rayStatsInto(kr, e, null, RS0);
     if (rs.totalMin > kr.n) return { kind: 'corralHigh', corralIdx: ci, face: kr.f, n: kr.n, got: rs.totalMin };
     if (rs.totalMax < kr.n) return { kind: 'corralLow', corralIdx: ci, face: kr.f, n: kr.n, max: rs.totalMax };
   }
@@ -2677,7 +3009,7 @@ export function findEasyCorralStep(P, st, tryEmit, dirtyCorrals = null) {
       );
       if (res) return res;
     }
-    const res = scanCorralBoundOne(ci, kr, e, false, (sets, info) => tryEmit('corralBound', sets, info));
+    const res = scanCorralBoundOne(ci, kr, e, st.face, false, (sets, info) => tryEmit('corralBound', sets, info));
     if (res) return res;
   }
   return null;
@@ -2786,6 +3118,8 @@ function describeCorralChainStep(P, s, { faceName, edgeName }) {
       return `extending the ${info.n} at ${fn} ${DIR_WORD[info.dir]} would force caps that disconnect ${info.reason === 'splitIn' ? 'Inside' : 'Outside'}`;
     case 'corralReachCut':
       return `overshoot barriers from the ${info.n} at ${fn} create a ${info.wantCol === FACE_IN ? 'Inside' : 'Outside'} connectivity bottleneck`;
+    case 'corralCapStarve':
+      return `extending the ${info.n} at ${fn} ${DIR_WORD[info.dir]} would force caps that ${info.brokeKind === 'starve' ? 'starve' : 'overshoot'} the ${info.brokeN} at ${faceName(P, info.brokeFace)}`;
     case 'corralSameLineBreak':
       return `the aligned ${info.n} at ${fn} and ${info.n2} at ${faceName(P, info.face2)} force two matching frontier squares whose opposite color breaks a third clue`;
     default:
@@ -3226,25 +3560,109 @@ function explainCorralStep(P, step, helpers) {
     }
     case 'corralReachCut': {
       const wantWord = info.wantCol === FACE_IN ? 'Inside' : 'Outside';
+      const oppWord = info.wantCol === FACE_IN ? 'Outside' : 'Inside';
+      const destPhrase = info.wantCol === FACE_IN ? 'the rest of Inside' : 'the board border';
       const connPhrase = info.wantCol === FACE_IN ? 'keep Inside connected' : 'stay connected to the border';
       const hasSecond = info.corralIdx2 !== undefined && info.corralIdx2 >= 0 && info.face2 >= 0;
       const clueList = hasSecond ? [info.face, info.face2] : [info.face];
-      const faces = corralFaces(clueList);
+      const cutPair = !hasSecond && !info.tunnel && info.cutPairs && info.cutPairs.length === 1 ? info.cutPairs[0] : null;
+      const problemFaces = cutPair ? cutPair.filter((f) => f >= 0) : [];
+      const faces = { ...corralFaces(clueList), ...(problemFaces.length ? { problem: problemFaces } : {}) };
       if (chain && info.cutEdges) chain.push(...info.cutEdges);
-      const tList = joinList((info.forced || []).map((f) => fRef(f)));
-      const action = (targets.segOn.length || targets.segOff.length) ? marks : `shade ${tList} ${wantWord}`;
+      const forcedList = info.forced || [];
+      const tList = joinList(forcedList.map((f) => fRef(f)));
+      const targetPhrase = info.linked ? `the ✕-linked squares ${tList}` : tList;
+      const isEdgeAction = targets.segOn.length || targets.segOff.length;
+      const shadeAction = isEdgeAction ? marks : `shade ${targetPhrase} ${wantWord}`;
+      const shortShade = isEdgeAction ? marks : `shade ${tList} ${wantWord}`;
       if (hasSecond) {
         const [c1, c2] = twoClueLabels(info.n, info.face, info.n2, info.face2);
+        const barrierPhrase = info.tunnel
+          ? `Neither ${c1} nor ${c2} allows a ${wantWord} connection across its dashed edge without overshooting`
+          : `Neither ${c1} nor ${c2} can have ${wantWord} shading on both sides of its dashed edge`;
+        const trapPart = info.trappedFace >= 0 && !info.clueTrapped
+          ? `keep ${fRef(info.trappedFace)} connected to ${destPhrase}`
+          : connPhrase;
         return {
-          nudge: `Check why ${c1} and ${c2} prevent ${wantWord} shading from crossing either dashed edge, and trace how ${wantWord} must stay connected.`,
-          text: `Neither ${c1} nor ${c2} can have ${wantWord} shading on both sides of its dashed edge, so ${tList} must be ${wantWord} to ${connPhrase} — ${action}.`,
+          nudge: `Check how far ${c1} and ${c2} can reach without overshooting, and how ${wantWord} shading stays connected around them.`,
+          text: `${barrierPhrase}, so ${shadeAction} to ${trapPart}.`,
           faces,
         };
       }
       const c1 = clueLabel(info.n, info.face);
+      const nudge = `Check how far ${c1} can reach without overshooting, and how ${wantWord} shading stays connected around it.`;
+      const overNote = info.minOver > info.n ? `reaching ${info.minOver} > ${info.n}` : `overshooting ${info.n}`;
+      if (info.tunnel) {
+        if (info.clueTrapped) {
+          return {
+            nudge,
+            text: `${capFirst(c1)} can’t reach ${destPhrase} through the walled corridor across the dashed edge (${overNote}), so ${shadeAction} to keep it connected.`,
+            faces,
+          };
+        }
+        if (info.trappedFace >= 0) {
+          return {
+            nudge,
+            text: `${fRef(info.trappedFace)} can’t connect to ${destPhrase} through the walled corridor from ${c1} across the dashed edge (${overNote}), so ${shadeAction}.`,
+            faces,
+          };
+        }
+        return {
+          nudge,
+          text: `No ${wantWord} connection can pass through the walled corridor from ${c1} across the dashed edge (${overNote}), so ${shadeAction} to ${connPhrase}.`,
+          faces,
+        };
+      }
+      const ifHyp = info.linked
+        ? `If ${targetPhrase} were ${oppWord}`
+        : (forcedList.length === 1
+          ? `If ${tList} were ${oppWord}`
+          : (forcedList.length === 2
+            ? `If either ${fRef(forcedList[0])} or ${fRef(forcedList[1])} were ${oppWord}`
+            : `If any of ${tList} were ${oppWord}`));
+      const crossDetail = cutPair
+        ? `across the dashed edge (making ${fRef(cutPair[0])} and ${fRef(cutPair[1])} both ${wantWord}, ${overNote})`
+        : `across the dashed edge (${overNote})`;
+      if (info.clueTrapped) {
+        return {
+          nudge,
+          text: `${ifHyp}, ${c1} could only connect to ${destPhrase} ${crossDetail} — so ${shortShade}.`,
+          faces,
+        };
+      }
+      const subj = info.trappedFace >= 0 ? fRef(info.trappedFace) : wantWord;
       return {
-        nudge: `Check why ${c1} cannot have ${wantWord} shading on both sides of the dashed edge, and trace how ${wantWord} must stay connected.`,
-        text: capFirst(`${c1} cannot have ${wantWord} shading on both sides of the dashed edge (that would overshoot ${info.n}), so ${tList} must be ${wantWord} to ${connPhrase} — ${action}.`),
+        nudge,
+        text: `${ifHyp}, ${subj} could only connect to ${destPhrase} ${crossDetail} (breaking ${c1}) — so ${shortShade}.`,
+        faces,
+      };
+    }
+    case 'corralCapStarve': {
+      const [c1, c2] = twoClueLabels(info.n, info.face, info.brokeN, info.brokeFace);
+      const tTag = fRef(info.f0);
+      const wantWord = info.wantCol === FACE_IN ? 'Inside' : 'Outside';
+      const oppWord = info.oppCol === FACE_IN ? 'Inside' : 'Outside';
+      const capTags = (info.caps || []).map((f) => fRef(f));
+      const sameTags = (info.sameHit || []).filter((f) => f !== info.f0).map((f) => fRef(f));
+      const brkTxt = info.brokeKind === 'starve'
+        ? `leaves ${c2} with at most ${info.brokeGot} reachable squares (< ${info.brokeN})`
+        : `makes ${c2} see at least ${info.brokeGot} squares (> ${info.brokeN})`;
+      const problem = [...(info.caps || []), ...(info.sameHit || []).filter((f) => f !== info.f0)];
+      const faces = { ...corralFaces([info.face, info.brokeFace]), problem };
+      const action = (targets.segOn.length || targets.segOff.length) ? marks : `shade ${tTag} ${oppWord}`;
+      let cause;
+      if (capTags.length && sameTags.length) {
+        cause = `forces ${joinList(sameTags)} ${wantWord} and ${joinList(capTags)} ${oppWord}`;
+      } else if (capTags.length) {
+        cause = `forces ${joinList(capTags)} to be ${oppWord}`;
+      } else if (sameTags.length) {
+        cause = `forces ${joinList(sameTags)} to be ${wantWord}`;
+      } else {
+        cause = `makes ${tTag} ${wantWord}`;
+      }
+      return {
+        nudge: `Check what happens to ${c2} if ${c1} extends ${dirWord}.`,
+        text: `Extending ${c1} ${dirWord} into ${tTag} ${cause}, which ${brkTxt} — ${action}.`,
         faces,
       };
     }

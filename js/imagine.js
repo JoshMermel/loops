@@ -1510,8 +1510,9 @@ function resetHypState(baseState) {
   } else {
     hypSt.shColor = null;
   }
-  // `imagine.js` is purely edge/cell/gray-driven and never reads or writes `st.face`.
-  hypSt.face = null;
+  // Pass `baseState.face` read-only so face-aware hooks (e.g. Corral ray bounds) respect
+  // already-known shading without mutating `baseState.face`.
+  hypSt.face = baseState.face || null;
   hypSt.cycle = baseState.cycle;
   return hypSt;
 }

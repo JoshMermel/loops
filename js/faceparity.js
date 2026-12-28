@@ -16,7 +16,7 @@
 //   - same parity     -> E_OFF (cross)
 //   - opposite parity -> E_ON (loop segment)
 import { WHITE, BLACK, GRAY, OFF, E_UNKNOWN, E_ON, E_OFF, FACE_IN, FACE_OUT } from './logic.js';
-import { getDualEdges, canonFaceOf, createParityDSU } from './dual.js';
+import { getDualEdges, canonFaceOf, createParityDSU, buildOffBlankSuperNodes } from './dual.js';
 import { applySlitherParity } from './variants/slitherlink.js';
 import { applyBlockSlitherParity } from './variants/blockslither_rules.js';
 import { VARIANTS_WITH_RULES as VARIANTS_CANONICAL } from './variants/rules_index.js';
@@ -100,15 +100,16 @@ let bfsQueue = new Int32Array(0);
 
 // Reusable scratch buffers for O(V + E) Tarjan findShadeConnect
 let scV = 0, scE = 0;
-let scCol, scHead, scSeenW, scIsTarget, scDisc, scLow, scTCnt;
+let scCol, scHead, scCHead, scSeenW, scIsTarget, scDisc, scLow, scTCnt;
 let scStackU, scStackE, scStackPE, scParentEdge, scIsArtic, scVis, scVis2, scPureVisIn, scPureVisOut, scPktSeen, scQ;
-let scTo, scEdgeX, scNext, scBridgeEdge, scUnkX, scUnkU, scUnkV;
+let scTo, scEdgeX, scNext, scCTo, scCEdgeX, scCNext, scBridgeEdge, scUnkX, scUnkU, scUnkV;
 
 function ensureScScratch(V, numEdges) {
   if (V > scV) {
     scV = V;
     scCol = new Int8Array(V);
     scHead = new Int32Array(V);
+    scCHead = new Int32Array(V);
     scSeenW = new Uint8Array(V);
     scIsTarget = new Uint8Array(V);
     scDisc = new Int32Array(V);
@@ -131,6 +132,9 @@ function ensureScScratch(V, numEdges) {
     scTo = new Int32Array(numEdges * 2);
     scEdgeX = new Int32Array(numEdges * 2);
     scNext = new Int32Array(numEdges * 2);
+    scCTo = new Int32Array(numEdges * 2);
+    scCEdgeX = new Int32Array(numEdges * 2);
+    scCNext = new Int32Array(numEdges * 2);
     scBridgeEdge = new Uint8Array(numEdges);
     scUnkX = new Int32Array(numEdges);
     scUnkU = new Int32Array(numEdges);
@@ -2008,7 +2012,7 @@ function scanRelativeAnchors(st, ctx, relGroups, fast, out) {
  *      unanchored relative parity group is cut off from `EXT` or from known Inside (`anchorOutTrap` /
  *      `anchorInTrap`), the entire group immediately anchors to Inside/Outside.
  */
-function findShadeConnectCore(P, st, opts, advanced) {
+function findShadeConnectCore(P, st, opts, advanced, linkedMode = 'all') {
   const fast = !!(opts && opts.fast);
   const fp = buildFaceParity(P, st, { buildGraph: false, useClues: advanced, useSlither: advanced });
   if (fp.conflict || fp.F === 0) return [];
@@ -2052,7 +2056,7 @@ function findShadeConnectCore(P, st, opts, advanced) {
   if (!unkCount) return [];
 
   // Targeted BFS used only in non-fast (hint) mode to collect trapped faces for an actual hit
-  const bfsCollect = (start, forbidColor, banNode, banEdge) => {
+  const bfsCollect = (gHead, gTo, gEdgeX, gNext, start, forbidColor, banNode, banEdge) => {
     vis.fill(0, 0, V);
     if (start === banNode || col[start] === forbidColor || col[start] === -2) return;
     let qh = 0, qt = 0;
@@ -2060,10 +2064,10 @@ function findShadeConnectCore(P, st, opts, advanced) {
     q[qt++] = start;
     while (qh < qt) {
       const u = q[qh++];
-      for (let he = head[u]; he !== -1; he = next[he]) {
-        const x = edgeX[he];
+      for (let he = gHead[u]; he !== -1; he = gNext[he]) {
+        const x = gEdgeX[he];
         if (x === banEdge) continue;
-        const v = to[he];
+        const v = gTo[he];
         if (v === banNode || vis[v]) continue;
         const c = col[v];
         if (c === forbidColor || c === -2) continue;
@@ -2077,7 +2081,8 @@ function findShadeConnectCore(P, st, opts, advanced) {
 
   const out = [];
 
-  // Single O(V + E) iterative Tarjan DFS finds ALL articulation faces and bridge edges for one side of a component.
+  // Single O(V + E) iterative Tarjan DFS finds ALL articulation faces (including E_OFF-glued blank super-nodes)
+  // and bridge edges for one side of a component.
   // col[u] semantics for the active component:
   //   0 / 1 = the two opposite sides of the component (side = target side, forbidColor = side ^ 1)
   //   -1    = uncolored (passable, NOT in this component)
@@ -2087,6 +2092,28 @@ function findShadeConnectCore(P, st, opts, advanced) {
   const scanSide = (side, startNode, targets, anchored, oppNodes) => {
     const forbidColor = side ^ 1;
     if (col[startNode] === forbidColor || col[startNode] === -2) return;
+
+    // Contract E_OFF-glued blank face components into super-nodes when enabled ('linked' or 'all')
+    const wantSuper = linkedMode !== 'single';
+    let rep = null, size = null, anyMerged = false;
+    if (wantSuper) {
+      ({ rep, size, anyMerged } = buildOffBlankSuperNodes(V, F, dual, e, col, -1));
+      if (linkedMode === 'linked' && !anyMerged) return;
+    }
+    let gHead = head, gTo = to, gEdgeX = edgeX, gNext = next;
+    if (anyMerged) {
+      gHead = scCHead; gTo = scCTo; gEdgeX = scCEdgeX; gNext = scCNext;
+      gHead.fill(-1, 0, V);
+      let cPtr = 0;
+      for (let i = dual.n - 1; i >= 0; i--) {
+        const x = dual.ex[i];
+        if (e[x] === E_ON) continue;
+        const ru = rep[dual.fa[i]], rv = rep[dual.fb[i]];
+        if (ru === rv) continue;
+        gTo[cPtr] = rv; gEdgeX[cPtr] = x; gNext[cPtr] = gHead[ru]; gHead[ru] = cPtr++;
+        gTo[cPtr] = ru; gEdgeX[cPtr] = x; gNext[cPtr] = gHead[rv]; gHead[rv] = cPtr++;
+      }
+    }
 
     isTarget.fill(0, 0, V);
     for (let i = 0; i < targets.length; i++) isTarget[targets[i]] = 1;
@@ -2099,7 +2126,7 @@ function findShadeConnectCore(P, st, opts, advanced) {
     tCnt[startNode] = isTarget[startNode];
     parentEdge[startNode] = -1;
     stackU[0] = startNode;
-    stackE[0] = head[startNode];
+    stackE[0] = gHead[startNode];
     stackPE[0] = -1;
     let top = 1;
 
@@ -2108,17 +2135,17 @@ function findShadeConnectCore(P, st, opts, advanced) {
       const u = stackU[idx];
       const he = stackE[idx];
       if (he !== -1) {
-        stackE[idx] = next[he];
+        stackE[idx] = gNext[he];
         if (he === (stackPE[idx] ^ 1)) continue; // skip reverse of tree half-edge (preserves parallel edges)
-        const v = to[he];
+        const v = gTo[he];
         const c = col[v];
         if (c === forbidColor || c === -2) continue;
         if (disc[v] === 0) {
           disc[v] = low[v] = ++timer;
           tCnt[v] = isTarget[v];
-          parentEdge[v] = edgeX[he];
+          parentEdge[v] = gEdgeX[he];
           stackU[top] = v;
-          stackE[top] = head[v];
+          stackE[top] = gHead[v];
           stackPE[top] = he;
           top++;
         } else if (disc[v] < low[u]) {
@@ -2151,7 +2178,7 @@ function findShadeConnectCore(P, st, opts, advanced) {
     // choose the side cut off from EXT (if relative) or with smaller reachable dual-face area, and pick the
     // trapped target closest to `refFace`.
     const collectTrappedSide = (banNode, banEdge, refFace) => {
-      bfsCollect(startNode, forbidColor, banNode, banEdge);
+      bfsCollect(gHead, gTo, gEdgeX, gNext, startNode, forbidColor, banNode, banEdge);
       const unvisTargets = [];
       const visTargets = [];
       for (let t = 0; t < targets.length; t++) {
@@ -2161,7 +2188,7 @@ function findShadeConnectCore(P, st, opts, advanced) {
       let chosen = unvisTargets;
       if (startNode !== EXT && unvisTargets.length && visTargets.length) {
         let visArea = 0;
-        for (let f = 0; f < F; f++) if (vis[f]) visArea++;
+        for (let f = 0; f < F; f++) if (vis[rep ? rep[f] : f]) visArea++;
         vis2.fill(0, 0, V);
         let qh = 0, qt = 0;
         const seed = unvisTargets[0];
@@ -2171,9 +2198,9 @@ function findShadeConnectCore(P, st, opts, advanced) {
         }
         while (qh < qt) {
           const u2 = q[qh++];
-          for (let he = head[u2]; he !== -1; he = next[he]) {
-            if (edgeX[he] === banEdge) continue;
-            const v2 = to[he];
+          for (let he = gHead[u2]; he !== -1; he = gNext[he]) {
+            if (gEdgeX[he] === banEdge) continue;
+            const v2 = gTo[he];
             if (v2 === banNode || vis2[v2]) continue;
             const c2 = col[v2];
             if (c2 === forbidColor || c2 === -2) continue;
@@ -2182,7 +2209,7 @@ function findShadeConnectCore(P, st, opts, advanced) {
           }
         }
         let otherArea = 0;
-        for (let f = 0; f < F; f++) if (vis2[f]) otherArea++;
+        for (let f = 0; f < F; f++) if (vis2[rep ? rep[f] : f]) otherArea++;
         if (!anchored && vis[EXT] !== vis2[EXT]) {
           chosen = vis[EXT] ? unvisTargets : visTargets;
         } else if (visArea !== otherArea) {
@@ -2203,39 +2230,58 @@ function findShadeConnectCore(P, st, opts, advanced) {
       return { firstTrapped: bestFace, trapped };
     };
 
-    // 1. Face bottlenecks: uncolored articulation node `w` adjacent to >= 1 known-colored node via an E_UNKNOWN edge
+    // 1. Face bottlenecks: uncolored articulation node/super-node `w` adjacent to >= 1 known-colored node via an E_UNKNOWN edge
     seenW.fill(0, 0, V);
     for (let i = 0; i < unkCount; i++) {
       const u = unkU[i], v = unkV[i];
-      if (col[u] === -1 && u !== EXT && (col[v] === 0 || col[v] === 1)) seenW[u] = 1;
-      if (col[v] === -1 && v !== EXT && (col[u] === 0 || col[u] === 1)) seenW[v] = 1;
+      if (col[u] === -1 && u !== EXT && (col[v] === 0 || col[v] === 1)) seenW[rep ? rep[u] : u] = 1;
+      if (col[v] === -1 && v !== EXT && (col[u] === 0 || col[u] === 1)) seenW[rep ? rep[v] : v] = 1;
     }
     const faceMode = anchored ? (side === 0 ? 'outFace' : 'inFace') : 'relFace';
+    // Collect candidate bottleneck roots and order single-square before multi-square (smallest group first)
+    const candW = [];
     for (let w = 0; w < F; w++) {
       if (!seenW[w] || !isArtic[w]) continue;
+      const sz = size ? size[w] : 1;
+      if (linkedMode === 'linked' && sz < 2) continue;
+      if (linkedMode === 'single' && sz >= 2) continue;
+      candW.push(w);
+    }
+    if (candW.length > 1 && size) {
+      candW.sort((a, b) => (size[a] - size[b]) || (a - b));
+    }
+    for (let ci = 0; ci < candW.length; ci++) {
+      const w = candW[ci];
 
-      // Node `w` MUST have color `side`; verify at least one undecided edge borders `w` against a known neighbor
+      // Super-node `w` MUST have color `side`; verify at least one undecided edge borders `w` against a known neighbor
       let hasAdjEdge = false;
       const edgeSets = [];
-      for (let he = head[w]; he !== -1; he = next[he]) {
-        const x = edgeX[he];
+      for (let he = gHead[w]; he !== -1; he = gNext[he]) {
+        const x = gEdgeX[he];
         if (e[x] !== E_UNKNOWN) continue;
-        const cTo = col[to[he]];
+        const cTo = col[gTo[he]];
         if (cTo !== 0 && cTo !== 1) continue;
         hasAdjEdge = true;
         if (!anchored || !st.face) edgeSets.push(['e', x, cTo === side ? E_OFF : E_ON]);
       }
       if (!hasAdjEdge) continue;
 
+      const linked = Boolean(size && size[w] >= 2);
       const focusFaces = [];
-      expandNode(w, focusFaces);
-      const sets = (anchored && st.face && st.face[w] === 0)
+      if (linked) {
+        for (let f = 0; f < F; f++) {
+          if (col[f] === -1 && rep[f] === w) expandNode(f, focusFaces);
+        }
+      } else {
+        expandNode(w, focusFaces);
+      }
+      const sets = (anchored && st.face)
         ? focusFaces.filter((f) => st.face[f] === 0).map((f) => ['f', f, side === 1 ? FACE_IN : FACE_OUT])
         : edgeSets;
       if (!sets.length) continue;
 
       if (fast) {
-        out.push({ sets, info: { mode: faceMode, face: w, side, anchored } });
+        out.push({ sets, info: { mode: faceMode, face: w, side, anchored, linked } });
         return; // in fast mode, one hit suffices for rate()
       }
       const { firstTrapped, trapped } = collectTrappedSide(w, -1, w);
@@ -2244,6 +2290,7 @@ function findShadeConnectCore(P, st, opts, advanced) {
         face: w,
         side,
         anchored,
+        linked,
         trappedFace: firstTrapped,
         trapped,
         focusFaces,
@@ -2259,7 +2306,8 @@ function findShadeConnectCore(P, st, opts, advanced) {
       out.push({ sets, info });
     }
 
-    // 2. Single-edge doorway / bridge: closing undecided edge `x` directly disconnects a target
+    // 2. Single-edge doorway / bridge: closing undecided edge `x` directly disconnects a target (skipped in linked-only mode)
+    if (linkedMode === 'linked') return;
     const edgeMode = anchored ? (side === 0 ? 'outEdge' : 'inEdge') : 'relEdge';
     for (let i = unkCount - 1; i >= 0; i--) {
       const x = unkX[i];
@@ -2545,7 +2593,16 @@ export function findShadePocketWall(P, st, opts = null) {
 }
 
 export function findShadeConnect(P, st, opts = null) {
-  return findShadeConnectCore(P, st, opts, false);
+  return findShadeConnectCore(P, st, opts, false, 'single');
+}
+
+/**
+ * Upper-Hard Inside/Outside linked bottleneck rule (`shadeConnectLinked`, w=50):
+ * Contracts blank squares glued together by `✕` (`E_OFF`) edges into single super-nodes so a
+ * multi-square `✕`-joined bridge is detected when removing the whole group splits Inside or traps Outside.
+ */
+export function findShadeConnectLinked(P, st, opts = null) {
+  return findShadeConnectCore(P, st, opts, false, 'linked');
 }
 
 /**
@@ -2554,7 +2611,10 @@ export function findShadeConnect(P, st, opts = null) {
  * parity — including unanchored relative Side A / Side B connectivity (keeping `EXT` passable).
  */
 export function findShadeConnectClue(P, st, opts = null) {
-  return findShadeConnectCore(P, st, opts, true);
+  // Keep `linkedMode = 'single'` here: basic E_OFF-linked bottlenecks run in `shadeConnectLinked` (w=50),
+  // while clue-powered linked walls are handled more cleanly by `scanRelativeAnchors` (`anchorInSplit`/`anchorOutTrap`/`anchorInTrap`)
+  // which anchors both sides of the relative group and names only the local blocking wall.
+  return findShadeConnectCore(P, st, opts, true, 'single');
 }
 
 /** Slitherlink (and hybrid Slitherlink+Masyu) Inside/Outside parity across numbered faces and circles. */

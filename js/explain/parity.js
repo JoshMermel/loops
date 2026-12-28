@@ -73,6 +73,7 @@ export function explainParityStep(P, { rule, info, targets, roles, nudgeRoles, a
     case 'shadePocket':
     case 'shadePocketWall':
     case 'shadeConnect':
+    case 'shadeConnectLinked':
     case 'shadeConnectClue': {
       const isOut = info.side === 0;
       const trapped = info.trapped || [];
@@ -170,17 +171,26 @@ export function explainParityStep(P, { rule, info, targets, roles, nudgeRoles, a
           text = `Loop lines, ✕ marks, and clues link the highlighted squares into two opposite sides (one Inside, one Outside). If ${trapDesc} were Inside, ${trapPronoun} would be cut off from the existing Inside squares by the loop, the board border, and the opposite side${wallClause} — impossible for a single loop. So that side must be Outside.`;
         }
       } else if (info.mode === 'relFace') {
+        const focusList = info.focusFaces || [info.face];
         faces = {
           in: info.sameFaces || trapped,
           out: info.oppFaces || [],
           clue: [],
-          focus: info.focusFaces || [info.face],
+          focus: focusList,
           anchored: false,
         };
-        const fTag = ann.face(info.face);
         const tTag = ann.face(info.trappedFace);
-        nudge = 'Look at the highlighted square and the Side A squares — check how they can stay connected.';
-        text = `Loop lines, ✕ marks, and clues put the Side A squares on the same side of the loop. If ${fTag} were on the opposite side, ${tTag} would be cut off from the rest of its side — impossible for a single loop. So ${fTag} must match Side A — ${shortMove(fTag)}.`;
+        if (info.linked && focusList.length >= 2) {
+          const grpList = focusList.length <= 4
+            ? joinList(focusList.map((f) => ann.face(f)))
+            : `the ${focusList.length}-square ✕-linked group`;
+          nudge = 'Look at the ✕-linked highlighted squares and the Side A squares — check how they can stay connected.';
+          text = `Loop lines, ✕ marks, and clues put the Side A squares on the same side of the loop. Because ${grpList} are joined by ✕, they share one shade; if they were on the opposite side, ${tTag} would be cut off from the rest of its side — impossible for a single loop. So they must match Side A — ${shortMove()}.`;
+        } else {
+          const fTag = ann.face(info.face);
+          nudge = 'Look at the highlighted square and the Side A squares — check how they can stay connected.';
+          text = `Loop lines, ✕ marks, and clues put the Side A squares on the same side of the loop. If ${fTag} were on the opposite side, ${tTag} would be cut off from the rest of its side — impossible for a single loop. So ${fTag} must match Side A — ${shortMove(fTag)}.`;
+        }
       } else if (info.mode === 'relEdge') {
         const [a, b] = edgeCells(P, info.edge);
         roles.focus.push(a, b);
@@ -198,25 +208,37 @@ export function explainParityStep(P, { rule, info, targets, roles, nudgeRoles, a
         nudge = 'Look at the highlighted edge and the Side A squares — check how they can stay connected.';
         text = `Drawing the marked edge would split the Side A squares (trapping ${trapDesc}), so cross it out.`;
       } else if (info.mode === 'outFace' || info.mode === 'inFace') {
+        const focusList = info.focusFaces || [info.face];
         faces = {
           in: isOut ? [] : trapped,
           out: isOut ? trapped : [],
           clue: [],
-          focus: info.focusFaces || [info.face],
+          focus: focusList,
           anchored: true,
         };
         const opp = isOut ? 'Inside' : 'Outside';
         const keep = isOut ? 'Outside' : 'Inside';
-        const fTag = ann.face(info.face);
         const tTag = ann.face(info.trappedFace);
         const reason = isOut
           ? `${tTag} would be trapped with no way out to the border`
           : `${tTag} would be cut off from the rest of the loop’s interior`;
-        nudge = `Look at the highlighted square and the ${keep} pocket — check how the pocket can connect.`;
         const isFaceMove = targets.faceIn.length > 0 || targets.faceOut.length > 0;
-        text = isFaceMove
-          ? `If ${fTag} were ${opp}, ${reason} — so ${shortMove(fTag)}.`
-          : `If ${fTag} were ${opp}, ${reason}. So ${fTag} must be ${keep} — ${shortMove(fTag)}.`;
+        if (info.linked && focusList.length >= 2) {
+          const grpList = focusList.length <= 4
+            ? joinList(focusList.map((f) => ann.face(f)))
+            : `the ${focusList.length} highlighted squares`;
+          const grpAction = isFaceMove ? `shade ${grpList} ${keep}` : shortMove();
+          nudge = `Look at the ✕-linked highlighted squares and the ${keep} pocket — check how the pocket can connect.`;
+          text = isFaceMove
+            ? `Because ${grpList} are joined by ✕, they share one shade; if they were ${opp}, ${reason} — so ${grpAction}.`
+            : `Because ${grpList} are joined by ✕, they share one shade; if they were ${opp}, ${reason}. So they must be ${keep} — ${grpAction}.`;
+        } else {
+          const fTag = ann.face(info.face);
+          nudge = `Look at the highlighted square and the ${keep} pocket — check how the pocket can connect.`;
+          text = isFaceMove
+            ? `If ${fTag} were ${opp}, ${reason} — so ${shortMove(fTag)}.`
+            : `If ${fTag} were ${opp}, ${reason}. So ${fTag} must be ${keep} — ${shortMove(fTag)}.`;
+        }
       } else {
         const [a, b] = edgeCells(P, info.edge);
         roles.focus.push(a, b);

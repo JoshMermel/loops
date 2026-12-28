@@ -1,6 +1,6 @@
 // Slitherlink human-style solving rules, explainers, and lookahead helpers (worker/solver only).
 import { NONE, WHITE, OFF, E_UNKNOWN, E_ON, E_OFF, FACE_IN, FACE_OUT, DR, DC } from '../constants.js';
-import { getDualEdges, canonFaceOf, getAnchoredFaceState, checkFaceSplit } from '../dual.js';
+import { getDualEdges, canonFaceOf, getAnchoredFaceState, checkFaceSplit, buildOffBlankSuperNodes } from '../dual.js';
 import { CORNER_SPEC, hasLoopOutsideAdj3 } from './slitherlink.js';
 
 // ------------------------------------------------------------ Human-style solving rules
@@ -902,6 +902,9 @@ let s3bIsThree = new Uint8Array(0);
 let s3bHead = new Int32Array(0);
 let s3bTo = new Int32Array(0);
 let s3bNext = new Int32Array(0);
+let s3bCHead = new Int32Array(0);
+let s3bCTo = new Int32Array(0);
+let s3bCNext = new Int32Array(0);
 let s3bStamp = new Int32Array(0);
 let s3bCurStamp = 0;
 let s3bQ = new Int32Array(0);
@@ -921,6 +924,7 @@ function ensureS3bScratch(V, E2) {
     s3bCapV = Math.max(V, s3bCapV * 2, 64);
     s3bIsThree = new Uint8Array(s3bCapV);
     s3bHead = new Int32Array(s3bCapV);
+    s3bCHead = new Int32Array(s3bCapV);
     s3bStamp = new Int32Array(s3bCapV);
     s3bCurStamp = 0;
     s3bQ = new Int32Array(s3bCapV);
@@ -939,6 +943,8 @@ function ensureS3bScratch(V, E2) {
     s3bCapE2 = Math.max(E2, s3bCapE2 * 2, 128);
     s3bTo = new Int32Array(s3bCapE2);
     s3bNext = new Int32Array(s3bCapE2);
+    s3bCTo = new Int32Array(s3bCapE2);
+    s3bCNext = new Int32Array(s3bCapE2);
   }
 }
 
@@ -991,12 +997,16 @@ export function findSlither3Bounded(P, st, opts = null) {
   }
   const nonThreeIn = inNodes.find((u) => !isThree[u]);
 
+  // Contract E_OFF-glued blank non-3 components into super-nodes (3s stay individual terminal leaves)
+  const { rep: snRep, size: snSize, anyMerged } = buildOffBlankSuperNodes(V, F, dual, e, col, 0, (f) => !isThree[f]);
+  // Copy rep/size out only if needed? No nested buildOffBlankSuperNodes calls occur inside findSlither3Bounded.
+
   const stampArr = s3bStamp;
   const q = s3bQ;
-  const bfsStamp = (seed, forbid, blockThrees, banNode = -1, hitThrees = null) => {
+  const bfsStamp = (seed, forbid, blockThrees, banRep = -1, hitThrees = null) => {
     const stp = nextS3bStamp();
     let qh = 0, qt = 0;
-    if (seed !== banNode && col[seed] !== forbid && col[seed] !== -1) {
+    if ((banRep < 0 || snRep[seed] !== banRep) && col[seed] !== forbid && col[seed] !== -1) {
       stampArr[seed] = stp;
       if (!blockThrees || !isThree[seed]) q[qt++] = seed;
       else if (hitThrees) hitThrees.push(seed);
@@ -1005,7 +1015,7 @@ export function findSlither3Bounded(P, st, opts = null) {
       const u = q[qh++];
       for (let he = head[u]; he !== -1; he = next[he]) {
         const w = to[he];
-        if (w === banNode || stampArr[w] === stp || col[w] === forbid || col[w] === -1) continue;
+        if ((banRep >= 0 && snRep[w] === banRep) || stampArr[w] === stp || col[w] === forbid || col[w] === -1) continue;
         stampArr[w] = stp;
         if (blockThrees && isThree[w]) {
           if (hitThrees) hitThrees.push(w);
@@ -1017,8 +1027,21 @@ export function findSlither3Bounded(P, st, opts = null) {
     return stp;
   };
 
-  // Single-pass Tarjan articulation points on the base (3-passable) graph rooted at `seed`
+  // Single-pass Tarjan articulation points on the contracted base (3-passable) graph rooted at `seed`
   const markBaseArtics = (seed, targets, forbid) => {
+    let bHead = head, bTo = to, bNext = next;
+    if (anyMerged) {
+      bHead = s3bCHead; bTo = s3bCTo; bNext = s3bCNext;
+      bHead.fill(-1, 0, V);
+      let cPtr = 0;
+      for (let i = 0; i < dual.n; i++) {
+        if (e[dual.ex[i]] === E_ON) continue;
+        const ru = snRep[dual.fa[i]], rv = snRep[dual.fb[i]];
+        if (ru === rv) continue;
+        bTo[cPtr] = rv; bNext[cPtr] = bHead[ru]; bHead[ru] = cPtr++;
+        bTo[cPtr] = ru; bNext[cPtr] = bHead[rv]; bHead[rv] = cPtr++;
+      }
+    }
     const isTarget = s3bTarget;
     const disc = s3bDisc;
     const low = s3bLow;
@@ -1036,7 +1059,7 @@ export function findSlither3Bounded(P, st, opts = null) {
     disc[seed] = low[seed] = ++timer;
     tCnt[seed] = isTarget[seed];
     stackU[0] = seed;
-    stackE[0] = head[seed];
+    stackE[0] = bHead[seed];
     stackPE[0] = -1;
     let top = 1;
     while (top > 0) {
@@ -1044,15 +1067,15 @@ export function findSlither3Bounded(P, st, opts = null) {
       const u = stackU[idx];
       const he = stackE[idx];
       if (he !== -1) {
-        stackE[idx] = next[he];
+        stackE[idx] = bNext[he];
         if (he === (stackPE[idx] ^ 1)) continue;
-        const v = to[he];
+        const v = bTo[he];
         if (col[v] === forbid || col[v] === -1) continue;
         if (disc[v] === 0) {
           disc[v] = low[v] = ++timer;
           tCnt[v] = isTarget[v];
           stackU[top] = v;
-          stackE[top] = head[v];
+          stackE[top] = bHead[v];
           stackPE[top] = he;
           top++;
         } else if (disc[v] < low[u]) {
@@ -1140,7 +1163,7 @@ export function findSlither3Bounded(P, st, opts = null) {
     }
   }
 
-  // 2. Bottlenecks (blank non-3 square whose removal disconnects Inside or Outside ONLY when 3s can't be passed through)
+  // 2. Bottlenecks (blank non-3 square or E_OFF-glued blank component whose removal disconnects Inside/Outside ONLY when 3s can't be passed through)
   const findLeafBottlenecks = (seed, targets, forbid, wantCol) => {
     const leafAllStp = bfsStamp(seed, forbid, true);
     for (let i = 0; i < targets.length; i++) if (stampArr[targets[i]] !== leafAllStp) return;
@@ -1149,21 +1172,33 @@ export function findSlither3Bounded(P, st, opts = null) {
     const forced = [];
     const blockerSet = new Set();
     const hitThrees = [];
-    for (let f = 0; f < F; f++) {
-      if (col[f] !== 0 || isThree[f] || emitted.has(f) || baseArtic[f] || !s3bLeafVis[f]) continue;
-      // A leaf-graph vertex with <= 1 passable non-3 neighbor (and not sole bridge to a 3-target) can still separate a 3-target,
-      // so run zero-GC stamped BFS directly; baseArtic already pruned all regular bottlenecks!
+    let anyLinked = false;
+    for (let r = 0; r < F; r++) {
+      if (col[r] !== 0 || isThree[r] || snRep[r] !== r || baseArtic[r] || !s3bLeafVis[r]) continue;
+      if (snSize[r] === 1 && emitted.has(r)) continue;
+      // Run zero-GC stamped BFS banning the entire E_OFF-glued super-node `r`; baseArtic already pruned regular bottlenecks!
       hitThrees.length = 0;
-      const lStp = bfsStamp(seed, forbid, true, f, hitThrees);
+      const lStp = bfsStamp(seed, forbid, true, r, hitThrees);
       let ok = true;
       for (let i = 0; i < targets.length; i++) if (stampArr[targets[i]] !== lStp) { ok = false; break; }
       if (!ok) {
-        forced.push(f);
+        if (snSize[r] >= 2) {
+          let added = 0;
+          for (let f = 0; f < F; f++) {
+            if (col[f] === 0 && !isThree[f] && snRep[f] === r && !emitted.has(f)) {
+              forced.push(f);
+              added++;
+            }
+          }
+          if (added >= 2) anyLinked = true;
+        } else {
+          forced.push(r);
+        }
         for (let hi = 0; hi < hitThrees.length; hi++) {
           const t = hitThrees[hi];
           for (let he = head[t]; he !== -1; he = next[he]) {
             const w = to[he];
-            if (w !== f && col[w] !== forbid && col[w] !== -1 && stampArr[w] !== lStp) { blockerSet.add(t); break; }
+            if (snRep[w] !== r && col[w] !== forbid && col[w] !== -1 && stampArr[w] !== lStp) { blockerSet.add(t); break; }
           }
         }
       }
@@ -1180,6 +1215,7 @@ export function findSlither3Bounded(P, st, opts = null) {
           wantCol,
           faces: forced,
           blockers: [...blockerSet],
+          linked: anyLinked,
         },
       });
     }
@@ -1677,7 +1713,8 @@ function explainSlitherStep(P, step, helpers) {
         text = `${oppW} shading can’t pass through a 3 (it only opens to one neighbor), so ${blockerDesc} ${sealVerb} ${targetDesc} off from ${fromWhere} — shade ${targetDesc} ${wantW}.`;
       } else {
         const goal = info.wantCol === FACE_IN ? 'the only bridge keeping Inside shading connected' : 'the only escape to the border';
-        text = `${wantW} shading can’t pass through ${blockerDesc} (a 3 only opens to one neighbor), making ${targetDesc} ${goal} — shade ${targetDesc} ${wantW}.`;
+        const bridgeDesc = info.linked ? `the ✕-linked squares ${targetDesc}` : targetDesc;
+        text = `${wantW} shading can’t pass through ${blockerDesc} (a 3 only opens to one neighbor), making ${bridgeDesc} ${goal} — shade ${targetDesc} ${wantW}.`;
       }
       return {
         nudge,

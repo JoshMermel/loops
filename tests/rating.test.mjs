@@ -2091,3 +2091,90 @@ test('clueShade handles Slitherlink 1 and 3 with opposite-shade neighbors (one-s
   assert.deepEqual(exp3.faces.out, [2 * 4 + 1]);
   assert.deepEqual(exp3.faces.clue, [f3]);
 });
+
+test('shadeConnectLinked (w=50) fires after 1-square shadeConnect (w=34) on X-linked blank dominoes and explains cleanly', () => {
+  const rSingle = RULES.find((r) => r.id === 'shadeConnect');
+  const rLinked = RULES.find((r) => r.id === 'shadeConnectLinked');
+  assert.ok(rSingle && rLinked && rSingle.weight === 34 && rLinked.weight === 50 && rLinked.tier === 'Hard');
+
+  // 5x5 vertices (4x4 faces):
+  // Inside anchors at (0,0) and (3,3). Middle wall of FACE_OUT across row 1/2 except two paths:
+  //   (1,0) and (1,1) are blank and joined by E_OFF! (1,2) and (1,3) are FACE_OUT.
+  //   Removing (1,0) alone leaves (0,0)-(0,1)-(1,1)-(2,1)-(2,2)-(3,2)-(3,3) open.
+  //   Removing (1,1) alone leaves (0,0)-(1,0)-(2,0)-(2,1)-(2,2)-(3,2)-(3,3) open.
+  //   Removing BOTH {(1,0),(1,1)} disconnects (0,0) from (3,3)!
+  const P = compile({ name: 'linked_in', rows: 5, cols: 5, clues: [] });
+  const st = initialState(P);
+  st.face = new Uint8Array(16);
+  st.face[0 * 4 + 0] = FACE_IN;
+  st.face[3 * 4 + 3] = FACE_IN;
+  st.face[1 * 4 + 2] = FACE_OUT;
+  st.face[1 * 4 + 3] = FACE_OUT;
+  // E_OFF between (1,0) [f=4] and (1,1) [f=5]
+  st.e[P.faceEdges[4 * 4 + 1]] = E_OFF;
+
+  assert.equal(rSingle.find(P, st).length, 0, '1-square shadeConnect must NOT fire when only a 2-square X-linked domino is a bottleneck');
+  const hits = rLinked.find(P, st);
+  const hit = hits.find((h) => h.info.linked && h.sets.some(([k, f, v]) => k === 'f' && f === 4 && v === FACE_IN)
+    && h.sets.some(([k, f, v]) => k === 'f' && f === 5 && v === FACE_IN));
+  assert.ok(hit, 'shadeConnectLinked must emit both squares of the X-linked domino as Inside in one step');
+  const exp = explainStep(P, { rule: 'shadeConnectLinked', sets: hit.sets, info: hit.info }, st);
+  assert.ok(exp.text.includes('joined by') && exp.text.includes('shade ① and ② Inside'), `linked prose: ${exp.text}`);
+});
+
+test('slither3Bounded contracts X-linked blank super-nodes while keeping 3 clues as individual leaves', () => {
+  const rS3 = RULES.find((r) => r.id === 'slither3Bounded');
+  assert.ok(rS3 && rS3.tier === 'Expert' && rS3.weight === 80);
+
+  // 5x5 vertices (4x4 faces):
+  // Inside anchor at (3,3), Slitherlink 3 at (0,0) (blank, leaf of Inside).
+  // Put FACE_OUT at (1,2), (1,3) and E_OFF gluing (1,0) [f=4] and (1,1) [f=5]:
+  // Wait: (0,0) is a 3 on top-left corner with Inside at (3,3).
+  // Any Inside path from (3,3) to (0,0) must pass through {(1,0), (1,1)}, which is an X-linked domino!
+  // Neither (1,0) nor (1,1) alone is a 1-square bottleneck, and (0,0) is a 3 so making {(1,0),(1,1)} Outside
+  // traps (0,0) alone? Wait: if (0,0) is Inside, its sole way to connect to (3,3) is through {(1,0),(1,1)};
+  // if (0,0) is Outside, it's ALREADY on the border!Wait: slither3Bounded needs a 3 surrounded by 3s or
+  // needing Inside/Outside connectivity! Specifically, a 3 can have at most 1 same-color neighbor; if {(1,0),(1,1)}
+  // is Outside, (0,0) has (0,1) blank and (1,0) Outside, plus border North/West ->Wait, make (0,0) an INTERIOR 3
+  // (or put 3 at (0,0) with (0,1)=3 so (0,0)-(0,1) can't both be Outside/Inside? No: a 3 on border (0,0)
+  // has North=EXT(Out) and West=EXT(Out), so it has 2 Outside neighbors -> (0,0) MUST be Inside already!).
+  // Use interior 3 at (1,1) on 6x6 vertices (5x5 faces):
+  //   (1,1) is a 3 (blank) whose top/left neighbors (0,1) and (1,0) are FACE_IN, and (3,3) is FACE_IN.
+  //   No wait: if (0,1) and (1,0) are FACE_IN, (1,1) must be FACE_OUT (already forced by clueShade).
+  //   Standard slither3Bounded setup: Inside anchor at (0,0) and (0,1)=3 (leaf blocker).
+  //   Wait: if (0,0) is Inside, and the ONLY exits from (0,0) are (0,1)[3] and the X-linked domino {(1,0),(1,1)}:
+  //   Since a 3 can have at most 1 Inside neighbor, Inside CANNOT pass *through* (0,1)[3] to reach (3,3)!
+  //   So (0,1)[3] is a terminal leaf of Inside -> the X-linked domino {(1,0),(1,1)} is a bottleneck for Inside!
+  //   Put (0,2)=FACE_OUT, (1,2)=FACE_OUT, (1,3)=FACE_OUT, (0,0)=FACE_IN, (3,3)=FACE_IN,
+  //   Slitherlink 3 at (0,1), and E_OFF gluing (1,0) [f=4] and (1,1) [f=5] on 5x5 vertices (4x4 faces):
+  //   Check: (0,0) can reach (3,3) via:
+  //     - (0,0)->(0,1)[3]->(1,1)->... (blocked through 3 because 3 is a leaf — at most 1 Inside neighbor!)
+  //     - (0,0)->(1,0)->(2,0)->(2,1)->...->(3,3)
+  //   Wait: (0,0) only touches (0,1)[3] and (1,0), so (1,0) alone would already be a bottleneck!
+  //   To make BOTH (1,0) and (1,1) needed as a domino, let (0,0) AND (0,1) both be Inside, (0,2) be Slitherlink 3
+  //   (so Inside can't pass through (0,2) to reach (0,3)-(1,3)-(2,3)-(3,3)!), and below (0,0)-(0,1) sit the
+  //   X-linked domino {(1,0),(1,1)}, with (1,2)=FACE_OUT!
+  //   Then:
+  //     - Removing (1,0) alone: (0,1)-(1,1)-(2,1)-(3,1)-(3,2)-(3,3) still connects!
+  //     - Removing (1,1) alone: (0,0)-(1,0)-(2,0)-(3,0)-(3,1)-(3,2)-(3,3) still connects!
+  //     - Removing {(1,0),(1,1)} together: ONLY way left is through the 3 at (0,2) — IMPOSSIBLE!
+  //     - AND without treating (0,2)[3] as a leaf, (0,1)-(0,2)-(0,3)-(1,3)-(2,3)-(3,3) connects, so shadeConnectLinked does NOT fire!
+  const Ps = compile({ name: 's3_linked', rows: 5, cols: 5, clues: [], slither: [{ r: 0, c: 2, n: 3 }] });
+  const stS = initialState(Ps);
+  stS.face = new Uint8Array(16);
+  stS.face[0 * 4 + 0] = FACE_IN;
+  stS.face[0 * 4 + 1] = FACE_IN;
+  stS.face[3 * 4 + 3] = FACE_IN;
+  stS.face[1 * 4 + 2] = FACE_OUT;
+  // Glue (1,0) [f=4] and (1,1) [f=5] with E_OFF
+  stS.e[Ps.faceEdges[4 * 4 + 1]] = E_OFF;
+
+  const rLinked = RULES.find((r) => r.id === 'shadeConnectLinked');
+  assert.equal(rLinked.find(Ps, stS).length, 0, 'shadeConnectLinked alone should not fire when path passes through a 3');
+  const s3Hits = rS3.find(Ps, stS);
+  const s3Hit = s3Hits.find((h) => h.info.linked && h.sets.some(([k, f, v]) => k === 'f' && f === 4 && v === FACE_IN)
+    && h.sets.some(([k, f, v]) => k === 'f' && f === 5 && v === FACE_IN));
+  assert.ok(s3Hit, 'slither3Bounded must contract X-linked domino {(1,0),(1,1)} and force both Inside');
+  const expS3 = explainStep(Ps, { rule: 'slither3Bounded', sets: s3Hit.sets, info: s3Hit.info }, stS);
+  assert.ok(expS3.text.includes('✕-linked squares') && expS3.text.includes('Inside shading'), `slither3Bounded linked prose: ${expS3.text}`);
+});

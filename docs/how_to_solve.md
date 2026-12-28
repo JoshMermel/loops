@@ -297,17 +297,31 @@ Blocking this segment would cut off a small area or leave a single chokepoint ce
 
 ---
 
+#### Linked shading bottleneck (`shadeConnectLinked`)
+
+*Hard, cost 50*
+
+A group of unshaded squares joined by ✕ marks shares one shade and acts as a single Inside/Outside bottleneck.
+
+<a href="../index.html?book=armory&puzzle=167&rule=shadeConnectLinked"><img src="images/shadeConnectLinked.svg" width="480" alt="shadeConnectLinked hint example"></a>
+
+*ARMORY-167 (8×8, after 22 earlier hints). Click the picture to open this exact board position in the app.*
+
+> Hint says: "Because the 12 highlighted squares are joined by ✕, they share one shade; if they were Outside, ① would be cut off from the rest of the loop’s interior — so shade the 12 highlighted squares Inside."
+
+---
+
 #### Relative shading anchor (`shadeConnectClue`)
 
 *Hard, cost 51*
 
 Advanced or relative Inside/Outside shading reveals a bottleneck square, doorway, or enclosed relative group — if one side of an unanchored group is cut off from the border or interior, the whole group anchors to Inside and Outside.
 
-<a href="../index.html?book=armory&puzzle=167&rule=shadeConnectClue"><img src="images/shadeConnectClue.svg" width="480" alt="shadeConnectClue hint example"></a>
+<a href="../index.html?book=armory&puzzle=168&rule=shadeConnectClue"><img src="images/shadeConnectClue.svg" width="480" alt="shadeConnectClue hint example"></a>
 
-*ARMORY-167 (8×8, after 22 earlier hints). Click the picture to open this exact board position in the app.*
+*ARMORY-168 (8×8, after 36 earlier hints). Click the picture to open this exact board position in the app.*
 
-> Hint says: "Loop lines, ✕ marks, and clues link the highlighted squares into two opposite sides (one Inside, one Outside). If the hatched 3-square region were Inside, it would be cut off from the existing Inside squares by the loop, the board border, and the opposite side (blocking at ①, ②, and ③) — impossible for a single loop. So that side must be Outside."
+> Hint says: "Loop lines, ✕ marks, and clues link the highlighted squares into two opposite sides (one Inside, one Outside). If squares ① and ② were Inside, they would be cut off from the existing Inside squares by the loop, the board border, and the opposite side (blocking at ③) — impossible for a single loop. So that side must be Outside."
 
 ---
 
@@ -317,9 +331,9 @@ Advanced or relative Inside/Outside shading reveals a bottleneck square, doorway
 
 The other choice would seal off a small pocket with an odd number of open ends.
 
-<a href="../index.html?book=armory&puzzle=168&rule=parityPocket"><img src="images/parityPocket.svg" width="480" alt="parityPocket hint example"></a>
+<a href="../index.html?book=armory&puzzle=169&rule=parityPocket"><img src="images/parityPocket.svg" width="480" alt="parityPocket hint example"></a>
 
-*ARMORY-168 (8×8, after 15 earlier hints). Click the picture to open this exact board position in the app.*
+*ARMORY-169 (8×8, after 15 earlier hints). Click the picture to open this exact board position in the app.*
 
 > Hint says: "If you tried drawing D2–D3, the highlighted area would be sealed off with 3 open ends (odd, so they can't all pair up); therefore cross out D2–D3."
 
@@ -331,9 +345,9 @@ The other choice would seal off a small pocket with an odd number of open ends.
 
 Imagine a segment on or off at a clue or open end: one local step immediately breaks a rule.
 
-<a href="../index.html?book=armory&puzzle=175&rule=imagineLocal"><img src="images/imagineLocal.svg" width="480" alt="imagineLocal hint example"></a>
+<a href="../index.html?book=armory&puzzle=176&rule=imagineLocal"><img src="images/imagineLocal.svg" width="480" alt="imagineLocal hint example"></a>
 
-*ARMORY-175 (7×7, after 15 earlier hints). Click the picture to open this exact board position in the app.*
+*ARMORY-176 (7×7, after 15 earlier hints). Click the picture to open this exact board position in the app.*
 
 > Hint says: "Imagine a segment at D2–E2: then E1 becomes a dead end; and finally the Castle Wall clue at F1 cannot reach 2 segments along its ray. So cross out D2–E2."
 
@@ -345,11 +359,11 @@ Imagine a segment on or off at a clue or open end: one local step immediately br
 
 Blocking this segment would cut off a large area or leave a single chokepoint cell.
 
-<a href="../index.html?book=armory&puzzle=169&rule=chokepointArea"><img src="images/chokepointArea.svg" width="480" alt="chokepointArea hint example"></a>
+<a href="../index.html?book=armory&puzzle=170&rule=chokepointArea"><img src="images/chokepointArea.svg" width="480" alt="chokepointArea hint example"></a>
 
-*ARMORY-169 (7×7, after 13 earlier hints). Click the picture to open this exact board position in the app.*
+*ARMORY-170 (7×7, after 14 earlier hints). Click the picture to open this exact board position in the app.*
 
-> Hint says: "Drawing C2–C3 traps both ends of the same path (E5 and C5) behind E4, forcing a mini-loop. So cross out C2–C3."
+> Hint says: "Drawing D3–E3 leaves the highlighted area touching the rest of the board only at G3 — not enough exits for a single loop to enter and leave, so its segments can't connect to the rest of the loop (cross out D3–E3)."
 
 ---
 
@@ -373,9 +387,9 @@ The other choice would seal off an area with an odd number of open ends.
 
 A puzzle with exact symmetry and a unique solution must have a symmetric loop.
 
-<a href="../index.html?book=armory&puzzle=170&rule=symmetry"><img src="images/symmetry.svg" width="480" alt="symmetry hint example"></a>
+<a href="../index.html?book=armory&puzzle=171&rule=symmetry"><img src="images/symmetry.svg" width="480" alt="symmetry hint example"></a>
 
-*ARMORY-170 (8×8, after 44 earlier hints). Click the picture to open this exact board position in the app.*
+*ARMORY-171 (8×8, after 44 earlier hints). Click the picture to open this exact board position in the app.*
 
 > Hint says: "Because this puzzle has left-right mirror symmetry and a unique solution, the single loop must cross the mirror axis exactly twice (2 crossings already known), so cross out 4 edges."
 
@@ -405,9 +419,9 @@ A puzzle is rated **Expert** when its hardest required step is in this tier: lon
 
 A multi-clue Inside/Outside parity chain across 3+ Slitherlink or Block Slitherlink clues shades a square Inside or Outside, or forces an edge.
 
-<a href="../index.html?book=armory&puzzle=174&rule=faceSlitherChain"><img src="images/faceSlitherChain.svg" width="480" alt="faceSlitherChain hint example"></a>
+<a href="../index.html?book=armory&puzzle=175&rule=faceSlitherChain"><img src="images/faceSlitherChain.svg" width="480" alt="faceSlitherChain hint example"></a>
 
-*ARMORY-174 (6×6, after 11 earlier hints). Click the picture to open this exact board position in the app.*
+*ARMORY-175 (6×6, after 11 earlier hints). Click the picture to open this exact board position in the app.*
 
 > Hint says: "Inside/outside shading: the 2 square ① must have 2 neighbors of each shade — since ② is Inside and the outside border is Outside, ③ and ④ must be on opposite sides; …; since the 2 square ⑤ must have 2 neighbors of each shade, ⑥ must be opposite the outside border (Inside) — shade ⑥ Inside."
 
@@ -433,9 +447,9 @@ A multi-clue Inside/Outside parity chain across 3+ clues shades a square Inside 
 
 Imagine a segment on or off and follow a long, multi-front, or area-parity chain until something breaks.
 
-<a href="../index.html?book=armory&puzzle=176&rule=imagineChain"><img src="images/imagineChain.svg" width="480" alt="imagineChain hint example"></a>
+<a href="../index.html?book=armory&puzzle=177&rule=imagineChain"><img src="images/imagineChain.svg" width="480" alt="imagineChain hint example"></a>
 
-*ARMORY-176 (7×7, after 15 earlier hints). Click the picture to open this exact board position in the app.*
+*ARMORY-177 (7×7, after 15 earlier hints). Click the picture to open this exact board position in the app.*
 
 > Hint says: "Imagine a segment at B3–B4: then the 1↑ clue at B5 already has 1 segment, so the rest of its ray is off (+1 more forced step); and finally the Castle Wall clue at A6 cannot reach 1 segment along its ray. So cross out B3–B4."
 
@@ -447,9 +461,9 @@ Imagine a segment on or off and follow a long, multi-front, or area-parity chain
 
 Trying a segment one way leads to a contradiction.
 
-<a href="../index.html?book=armory&puzzle=168&rule=tryEdge"><img src="images/tryEdge.svg" width="480" alt="tryEdge hint example"></a>
+<a href="../index.html?book=armory&puzzle=169&rule=tryEdge"><img src="images/tryEdge.svg" width="480" alt="tryEdge hint example"></a>
 
-*ARMORY-168 (8×8, after 16 earlier hints). Click the picture to open this exact board position in the app.*
+*ARMORY-169 (8×8, after 16 earlier hints). Click the picture to open this exact board position in the app.*
 
 > Hint says: "Imagine a segment at E1–F1 and follow the forced moves (starting with: forced moves require us to cross out F1–G1; then forced moves require us to cross out F1–F2; contradiction after 1 step). So cross out E1–F1."
 
@@ -1095,7 +1109,7 @@ Inside/Outside shading cannot pass straight through a 3 (it only opens to one ne
 
 *ARMORY-55 (8×8, after 11 earlier hints). Click the picture to open this exact board position in the app.*
 
-> Hint says: "Inside shading can’t pass through the highlighted 3s (①, ②, ③, and ④) (a 3 only opens to one neighbor), making the 5 highlighted squares the only bridge keeping Inside shading connected — shade the 5 highlighted squares Inside."
+> Hint says: "Inside shading can’t pass through the highlighted 3s (①, ②, ③, and ④) (a 3 only opens to one neighbor), making the ✕-linked squares the 9 highlighted squares the only bridge keeping Inside shading connected — shade the 9 highlighted squares Inside."
 
 ---
 
@@ -1551,9 +1565,9 @@ Two adjacent same-side Corral numbers with the same remaining perpendicular need
 
 Extending a Corral number along a ray forces caps that disconnect Inside or trap an Outside region away from the border.
 
-<a href="../index.html?book=armory&puzzle=171&rule=corralEscape"><img src="images/corralEscape.svg" width="480" alt="corralEscape hint example"></a>
+<a href="../index.html?book=armory&puzzle=172&rule=corralEscape"><img src="images/corralEscape.svg" width="480" alt="corralEscape hint example"></a>
 
-*ARMORY-171 (8×8, after 33 earlier hints). Click the picture to open this exact board position in the app.*
+*ARMORY-172 (8×8, after 33 earlier hints). Click the picture to open this exact board position in the app.*
 
 > Hint says: "Extending the highlighted Outside 5 right into ① forces ②, ③, and ④ to be Inside, which splits Inside into disconnected regions — shade ① Inside."
 
@@ -1565,11 +1579,25 @@ Extending a Corral number along a ray forces caps that disconnect Inside or trap
 
 A Corral number’s overshoot barrier prevents Inside or Outside shading from crossing a ray edge, creating a connectivity bottleneck elsewhere.
 
-<a href="../index.html?book=armory&puzzle=172&rule=corralReachCut"><img src="images/corralReachCut.svg" width="480" alt="corralReachCut hint example"></a>
+<a href="../index.html?book=armory&puzzle=173&rule=corralReachCut"><img src="images/corralReachCut.svg" width="480" alt="corralReachCut hint example"></a>
 
-*ARMORY-172 (8×8, after 18 earlier hints). Click the picture to open this exact board position in the app.*
+*ARMORY-173 (8×8, after 18 earlier hints). Click the picture to open this exact board position in the app.*
 
-> Hint says: "The highlighted 3 cannot have Inside shading on both sides of the dashed edge (that would overshoot 3), so ① must be Inside to keep Inside connected — shade ① Inside."
+> Hint says: "If ① were Outside, the highlighted 3 could only connect to the rest of Inside across the dashed edge (making ② and ③ both Inside, reaching 5 > 3) — so shade ① Inside."
+
+---
+
+### Corral cap conflict (`corralCapStarve`)
+
+*Expert, cost 82*
+
+Extending a Corral number along a ray forces caps that immediately starve or overshoot another Corral number.
+
+<a href="../index.html?book=armory&puzzle=142&rule=corralCapStarve"><img src="images/corralCapStarve.svg" width="480" alt="corralCapStarve hint example"></a>
+
+*ARMORY-142 (8×8, after 33 earlier hints). Click the picture to open this exact board position in the app.*
+
+> Hint says: "Extending the highlighted 3 up into ① forces ② and ③ to be Outside, which leaves the highlighted 4 with at most 2 reachable squares (< 4) — shade ① Outside."
 
 ---
 
@@ -1579,9 +1607,9 @@ A Corral number’s overshoot barrier prevents Inside or Outside shading from cr
 
 Two collinear Corral numbers force two frontier squares to match, and making both one side breaks a third Corral number (or connects Inside to the border).
 
-<a href="../index.html?book=armory&puzzle=173&rule=corralSameLineBreak"><img src="images/corralSameLineBreak.svg" width="480" alt="corralSameLineBreak hint example"></a>
+<a href="../index.html?book=armory&puzzle=174&rule=corralSameLineBreak"><img src="images/corralSameLineBreak.svg" width="480" alt="corralSameLineBreak hint example"></a>
 
-*ARMORY-173 (8×8, after 16 earlier hints). Click the picture to open this exact board position in the app.*
+*ARMORY-174 (8×8, after 16 earlier hints). Click the picture to open this exact board position in the app.*
 
 > Hint says: "The highlighted 7 and the highlighted 4 force ① and ② to be both-or-neither; making both Inside makes the 6 at ③ see at least 7 (> 6), so both must be Outside — shade ① and ② Outside."
 
