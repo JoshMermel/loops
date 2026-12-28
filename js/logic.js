@@ -55,6 +55,9 @@ import {
 import {
   compileDotchi, propagateDotchiRegion, firstUnsatisfiedDotchiOnClose,
 } from './variants/dotchi.js';
+import {
+  compileWaterwalk, propagateWaterwalk, firstUnsatisfiedWaterwalkOnClose,
+} from './variants/waterwalk.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 
 import {
@@ -331,6 +334,7 @@ export function compile(p) {
   compileDetour(compiled, p);
   compileBlockSlither(compiled, p);
   compileDotchi(compiled, p);
+  compileWaterwalk(compiled, p);
   let plainVoidMask = null;
   let hasPlainVoids = false;
   if (hasVoids) {
@@ -449,6 +453,9 @@ export function initialState(P) {
     }
     if (P.hasDotchi) {
       for (let k = 0; k < P.dotchiWhites.length; k++) cell[P.dotchiWhites[k]] = LOOP;
+    }
+    if (P.hasWaterwalk) {
+      for (let k = 0; k < P.wwNums.length; k++) cell[P.wwNums[k].cell] = LOOP;
     }
   }
   const e = new Int8Array(P.numEdges);
@@ -872,6 +879,8 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
   };
   const hasDotchi = Boolean(P.hasDotchi);
   if (hasDotchi && P.dotchiImpossible) return false;
+  const hasWaterwalk = Boolean(P.hasWaterwalk);
+  if (hasWaterwalk && P.wwImpossible) return false;
   const dlByReg = P.dotchiRegIdxByReg;
   const dlLen = hasDotchi ? P.dotchiRegions.length : 0;
   if (hasDotchi) ensureDlScratch(dlLen);
@@ -1109,7 +1118,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
     if (hasDotchi) for (let di = 0; di < dlLen; di++) pushDl(di);
   }
 
-  let lastSlChanges = -1, lastMlChanges = -1, lastKrChanges = -1, lastIoChanges = -1, lastCwParityChanges = -1;
+  let lastSlChanges = -1, lastMlChanges = -1, lastKrChanges = -1, lastIoChanges = -1, lastCwParityChanges = -1, lastWwChanges = -1;
   while (ok) {
     // Inner local fixed-point worklist (Steps 1-4): only revisits cells/clues/faces/midloop/castle/corral/myopia/geradeweg/shingoki clues whose neighborhood changed.
     while (ok && (cHead !== cTail || kHead !== kTail || fHead !== fTail || mHead !== mTail || cwHead !== cwTail || krHead !== krTail || myoHead !== myoTail || gwHead !== gwTail || shHead !== shTail || blHead !== blTail || rvHead !== rvTail || dtHead !== dtTail || bsHead !== bsTail || dlHead !== dlTail)) {
@@ -1375,6 +1384,12 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       }
     }
     if (!ok) break;
+    if (hasWaterwalk && !st.cycle && changes !== lastWwChanges) {
+      lastWwChanges = changes;
+      const beforeWw = changes;
+      if (!propagateWaterwalk(P, st, setEdgeOk, setCellOk)) { ok = false; break; }
+      if (changes > beforeWw) continue;
+    }
     const parityAllowed = !st.cycle && (seedEdge >= 0 || seedCell < 0 || changes > 0);
     if (useSlitherParity && hasSlither && parityAllowed && changes !== lastSlChanges) {
       lastSlChanges = changes;
@@ -1486,6 +1501,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
                 if (!forbid && hasDetour) forbid = firstUnsatisfiedDetourOnClose(P, st, ex) >= 0;
                 if (!forbid && hasBlockSlither) forbid = firstUnsatisfiedBlockSlitherOnClose(P, st, ex) >= 0;
                 if (!forbid && hasDotchi) forbid = firstUnsatisfiedDotchiOnClose(P, st, ex) >= 0;
+                if (!forbid && hasWaterwalk) forbid = firstUnsatisfiedWaterwalkOnClose(P, st, ex) >= 0;
                 if (forbid) setEdge(ex, E_OFF);
               }
               break;
@@ -1529,7 +1545,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       for (let i = 0; i < N; i++) {
         if (cell[i] === UNKNOWN) setCell(i, OFF);
       }
-      if (hasSlither || hasMidloop || hasCastle || hasCorral || hasInout || hasMyopia || hasGeradeweg || hasShingoki || hasBalance || hasRegionVisits || hasDetour || hasBlockSlither || hasDotchi) {
+      if (hasSlither || hasMidloop || hasCastle || hasCorral || hasInout || hasMyopia || hasGeradeweg || hasShingoki || hasBalance || hasRegionVisits || hasDetour || hasBlockSlither || hasDotchi || hasWaterwalk) {
         for (let x = 0; x < P.numEdges; x++) {
           if (edgeA[x] >= 0 && e[x] === E_UNKNOWN) setEdge(x, E_OFF);
         }

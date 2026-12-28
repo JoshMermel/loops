@@ -743,6 +743,10 @@
         "Dotchi-Loop": {
           "icon": "⚪",
           "blurb": "Visit every white circle and avoid every black circle — inside each room, all white circles either all go straight or all turn 90°."
+        },
+        "Water Walk": {
+          "icon": "🌊",
+          "blurb": "Visit every numbered land circle — cross at most 2 consecutive water tiles in a row, and match each number to the length of its uninterrupted land stretch."
         }
       }
     }
@@ -5014,14 +5018,45 @@
       "blurb": "24 Dotchi-Loop tasting puzzles across Beginner through Expert — visit every white circle, skip black circles, and keep all white circles in each room all straight or all turning 90°."
     },
     {
+      "id": "waterwalk-intro",
+      "name": "Water Walk intro",
+      "label": "🌱 Intro (6×6–6×7)",
+      "file": "data/waterwalk-intro.csv",
+      "count": 24,
+      "v": "fd4b4d622e",
+      "tiers": {
+        "Beginner": 24
+      },
+      "group": "Labs",
+      "sub": "Water Walk",
+      "blurb": "Small 6×6 and 6×7 Beginner Water Walk warm-ups, easiest first."
+    },
+    {
+      "id": "waterwalk-8x8",
+      "name": "Water Walk (8×8)",
+      "label": "🌊 Water Walk (8×8)",
+      "file": "data/waterwalk-8x8.csv",
+      "count": 24,
+      "v": "0de9d87893",
+      "tiers": {
+        "Beginner": 4,
+        "Medium": 8,
+        "Hard": 8,
+        "Expert": 4
+      },
+      "group": "Labs",
+      "sub": "Water Walk",
+      "blurb": "24 Water Walk tasting puzzles across Beginner through Expert — cross at most 2 consecutive water tiles, and match each numbered circle to its continuous land-section length."
+    },
+    {
       "id": "armory",
       "name": "Armory (How-to-solve examples)",
       "label": "Armory",
       "group": "Hidden",
       "file": "data/armory.csv",
-      "count": 172,
+      "count": 177,
       "hidden": true,
-      "v": "860209530c"
+      "v": "5cd71b495f"
     }
   ]
 }

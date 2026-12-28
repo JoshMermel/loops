@@ -127,7 +127,7 @@ export function printRulesModel(puzzles) {
   let hasCastleW = false, hasCastleB = false, hasCastleG = false;
   let hasCorral = false, hasCorralIn = false, hasCorralOut = false, hasCorralGray = false;
   let hasInoutI = false, hasInoutO = false, hasMyopia = false;
-  let hasGeradeweg = false, hasShingoki = false, hasBalance = false;
+  let hasGeradeweg = false, hasShingoki = false, hasBalance = false, hasWaterwalk = false;
   let hasFull = false, hasGivensOn = false, hasGivensOff = false, hasPlainVoids = false;
 
   for (const p of puzzles) {
@@ -168,6 +168,7 @@ export function printRulesModel(puzzles) {
     if (p.geradeweg?.length) hasGeradeweg = true;
     if (p.shingoki?.length) hasShingoki = true;
     if (p.balance?.length) hasBalance = true;
+    if (p.waterwalk?.some((w) => w.n > 0)) hasWaterwalk = true;
     if (p.fullBoard) hasFull = true;
     if (p.givens?.length) {
       for (const g of p.givens) {
@@ -243,6 +244,7 @@ export function printRulesModel(puzzles) {
   if (hasGeradeweg) visitTargets.push('Geradeweg square');
   if (hasShingoki) visitTargets.push('Shingoki diamond');
   if (hasBalance) visitTargets.push('Balance Loop hexagon');
+  if (hasWaterwalk) visitTargets.push('numbered Water Walk circle');
   if (visitTargets.length === 1) {
     clauses.push(`visiting every ${visitTargets[0]}`);
   } else if (visitTargets.length === 2) {

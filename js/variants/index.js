@@ -75,6 +75,7 @@ import { regionVisitsVariant } from './regionvisits.js';
 import { detourVariant } from './detour.js';
 import { blockSlitherVariant } from './blockslither.js';
 import { dotchiVariant } from './dotchi.js';
+import { waterwalkVariant } from './waterwalk.js';
 
 export const VARIANTS = Object.freeze([
   corralVariant,
@@ -90,6 +91,7 @@ export const VARIANTS = Object.freeze([
   detourVariant,
   blockSlitherVariant,
   dotchiVariant,
+  waterwalkVariant,
 ]);
 
 /** Canonical CSV / symmetryKey / RULES registration order (preserves exact hashes & rule tie-breaks). */
@@ -107,6 +109,7 @@ export const VARIANTS_CANONICAL = Object.freeze([
   detourVariant,
   blockSlitherVariant,
   dotchiVariant,
+  waterwalkVariant,
 ]);
 
 /** Return the ordered list of variant descriptors active on puzzle `P`. */

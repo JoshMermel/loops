@@ -227,6 +227,23 @@ const GOLDEN = [
     sym: '4x4||RG:0011001122332233|DL:0:0:W;0:1:W;1:2:B;2:1:W;3:3:W',
   },
   {
+    label: 'waterwalk',
+    raw: {
+      rows: 4,
+      cols: 4,
+      clues: [],
+      waterwalk: [
+        { r: 0, c: 1, n: 0 },
+        { r: 0, c: 2, n: 0 },
+        { r: 2, c: 2, n: 0 },
+        { r: 1, c: 0, n: 3 },
+        { r: 3, c: 3, n: 2 },
+      ],
+    },
+    hash: '00fugki0v7f8e2',
+    sym: '4x4||WW:0:0:2;1:1:W;1:3:W;2:3:W;3:2:3',
+  },
+  {
     label: 'hybrid-multi',
     raw: {
       rows: 5,

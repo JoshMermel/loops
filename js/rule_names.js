@@ -226,6 +226,18 @@ export const RULE_NAMES = {
   dotchiEdgeConflict: 'Region uniformity conflict',
   dotchiRegionPair: 'Adjacent Dotchi regions',
 
+  // ---- Water Walk
+  wwWaterMax2: 'Water max 2 in a row',
+  wwOneLand: 'Length-1 land section',
+  wwDiffAdj: 'Different adjacent numbers',
+  wwExactCap: 'Satisfied land section',
+  wwWaterExitBlock: 'Land section needs more dots',
+  wwDiffMerge: 'Incompatible land merge',
+  wwShortMerge: 'Capped land merge too short',
+  wwForcedWaterExit: 'Forced water exit',
+  wwNoWaterEscape: 'Land section needs a water exit',
+  wwReachForce: 'Water Walk forced land reach',
+
   // ---- Cross-genre Hybrids
   corralThroughSlither3: 'Corral ray meets Slitherlink 3',
   slitherBlackCorner: 'Black circle on Slitherlink 2',

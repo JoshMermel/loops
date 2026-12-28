@@ -285,6 +285,10 @@ export const MANIFEST_META = {
           icon: '⚪',
           blurb: 'Visit every white circle and avoid every black circle — inside each room, all white circles either all go straight or all turn 90°.',
         },
+        'Water Walk': {
+          icon: '🌊',
+          blurb: 'Visit every numbered land circle — cross at most 2 consecutive water tiles in a row, and match each number to the length of its uninterrupted land stretch.',
+        },
       },
     },
   ],
@@ -1630,6 +1634,34 @@ addMultiTierBook({
   tiers: '4,8,8,4',
   blurb: '24 Dotchi-Loop tasting puzzles across Beginner through Expert — visit every white circle, skip black circles, and keep all white circles in each room all straight or all turning 90°.',
   pools: [{ group: 'labs-dotchi', pool: 'dotchi_8x8', cols: 8, rows: 8, style: 'dotchi', needs: [6, 12, 12, 6], budgetSec: 120, perPuzzleMs: 10000 }],
+});
+
+BOOK_RECIPES.push({
+  id: 'waterwalk-intro',
+  name: 'Water Walk intro',
+  label: '🌱 Intro (6×6–6×7)',
+  group: 'Labs',
+  sub: 'Water Walk',
+  glob: 'intro_waterwalk_6x6,intro_waterwalk_6x7',
+  limit: 24,
+  onlyTier: 'Beginner',
+  balanceGroups: true,
+  blurb: 'Small 6×6 and 6×7 Beginner Water Walk warm-ups, easiest first.',
+});
+POOL_JOBS.push(
+  makePoolJob({ group: 'labs-waterwalk', pool: 'intro_waterwalk_6x6', cols: 6, rows: 6, style: 'waterwalk', tier: 'Beginner', total: 16, budgetSec: 60, perPuzzleMs: 6000 }),
+  makePoolJob({ group: 'labs-waterwalk', pool: 'intro_waterwalk_6x7', cols: 7, rows: 6, style: 'waterwalk', tier: 'Beginner', total: 16, budgetSec: 60, perPuzzleMs: 8000 }),
+);
+
+addMultiTierBook({
+  id: 'waterwalk-8x8',
+  name: 'Water Walk (8×8)',
+  label: '🌊 Water Walk (8×8)',
+  group: 'Labs',
+  sub: 'Water Walk',
+  tiers: '4,8,8,4',
+  blurb: '24 Water Walk tasting puzzles across Beginner through Expert — cross at most 2 consecutive water tiles, and match each numbered circle to its continuous land-section length.',
+  pools: [{ group: 'labs-waterwalk', pool: 'waterwalk_8x8', cols: 8, rows: 8, style: 'waterwalk', needs: [6, 12, 12, 6], budgetSec: 150, perPuzzleMs: 10000 }],
 });
 
 

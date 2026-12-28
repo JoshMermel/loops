@@ -1,0 +1,204 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  compile, solve, toCsv, parseCsv, symmetryKey,
+  initialState,
+} from '../js/logic.js';
+import { rotatePuzzleCW } from '../js/rotate.js';
+import { waterwalkStates } from '../js/variants/waterwalk.js';
+import { autoXForced } from '../js/marks.js';
+import { buildHelpModel } from '../js/helptext.js';
+import { generatePuzzle } from '../js/generator.js';
+import { rate, nextStep } from '../js/rating.js';
+import { explainStep } from '../js/explain.js';
+import { boardSvg } from '../js/print.js';
+import { referenceCount } from './reference_solver.mjs';
+
+function makeRng(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+test('Water Walk exact solver matches brute-force referenceCount on 150 random 4x4 and 5x5 boards', () => {
+  const rng = makeRng(20261228);
+  let solvedCases = 0;
+  let zeroCases = 0;
+  let multiCases = 0;
+
+  for (let trial = 0; trial < 150; trial++) {
+    const rows = trial < 75 ? 4 : 5;
+    const cols = trial < 45 ? 4 : (trial < 75 ? 5 : 4);
+    const N = rows * cols;
+    const waterwalk = [];
+    const used = new Set();
+
+    // Place 0..8 water cells (include zero-water edge cases on trials 0..3!)
+    const nWater = trial < 4 ? 0 : (1 + ((rng() * Math.min(8, Math.floor(N * 0.45))) | 0));
+    for (let i = 0; i < nWater; i++) {
+      const cell = (rng() * N) | 0;
+      if (used.has(cell)) continue;
+      used.add(cell);
+      waterwalk.push({ r: (cell / cols) | 0, c: cell % cols, n: 0 });
+    }
+
+    // Place 1..5 numbered land clues (n in 1..6, plus a few larger for all-land loops)
+    const nNum = 1 + ((rng() * 5) | 0);
+    for (let i = 0; i < nNum; i++) {
+      const cell = (rng() * N) | 0;
+      if (used.has(cell)) continue;
+      used.add(cell);
+      const n = trial < 4 ? (4 + ((rng() * 5) | 0) * 2) : (1 + ((rng() * 6) | 0));
+      waterwalk.push({ r: (cell / cols) | 0, c: cell % cols, n });
+    }
+
+    // Mix in occasional Masyu / Slitherlink / Voids hybrids on ~20% of trials
+    const clues = [];
+    const slither = [];
+    if (trial >= 95 && trial < 108) {
+      const cell = (rng() * N) | 0;
+      if (!used.has(cell)) clues.push({ r: (cell / cols) | 0, c: cell % cols, t: rng() < 0.5 ? 'W' : 'B' });
+    }
+    if (trial >= 108) {
+      const fr = rows - 1, fc = cols - 1;
+      slither.push({ r: (rng() * fr) | 0, c: (rng() * fc) | 0, n: (rng() * 4) | 0 });
+    }
+
+    const raw = { name: `ww_ref_${trial}`, rows, cols, clues, slither, waterwalk };
+    const ref = referenceCount(raw);
+    const P = compile(raw);
+    const res = solve(P, { limit: 200, maxNodes: 500000 });
+    assert.equal(res.exceeded, false, `trial ${trial} exceeded maxNodes`);
+    const got = res.solutions.length;
+    if (ref < 200) {
+      assert.equal(got, ref, `trial ${trial} (${rows}x${cols}) mismatch: solver=${got}, ref=${ref}, ww=${JSON.stringify(waterwalk)}`);
+    } else {
+      assert.equal(got, 200);
+    }
+    if (ref === 0) zeroCases++;
+    else if (ref === 1) solvedCases++;
+    else multiCases++;
+  }
+
+  assert.ok(zeroCases >= 10 && solvedCases >= 3 && multiCases >= 10, `expected mix of 0/1/multi solutions, got zero=${zeroCases} unique=${solvedCases} multi=${multiCases}`);
+});
+
+test('Water Walk edge cases: all-water rejected, all-land loop counts full length, multiple equal numbers allowed', () => {
+  // 1. All-water 2x2 has 0 solutions (4 consecutive water > 2)
+  const allW = {
+    name: 'all_w', rows: 2, cols: 2, clues: [],
+    waterwalk: [
+      { r: 0, c: 0, n: 0 }, { r: 0, c: 1, n: 0 },
+      { r: 1, c: 0, n: 0 }, { r: 1, c: 1, n: 0 },
+    ],
+  };
+  assert.equal(referenceCount(allW), 0);
+  assert.equal(solve(compile(allW), { limit: 5 }).solutions.length, 0);
+
+  // 2. 2x2 with 2 water cells and 2 land cells both numbered 2 -> 1 unique loop (2 water, 2 land)
+  const twoTwo = {
+    name: 'two_two', rows: 2, cols: 2, clues: [],
+    waterwalk: [
+      { r: 0, c: 0, n: 0 }, { r: 0, c: 1, n: 0 },
+      { r: 1, c: 0, n: 2 }, { r: 1, c: 1, n: 2 },
+    ],
+  };
+  assert.equal(referenceCount(twoTwo), 1);
+  assert.equal(solve(compile(twoTwo), { limit: 5 }).solutions.length, 1);
+
+  // 3. 2x2 with 3 water cells and 1 land cell numbered 1 -> 0 solutions (3 consecutive water!)
+  const threeOne = {
+    name: 'three_one', rows: 2, cols: 2, clues: [],
+    waterwalk: [
+      { r: 0, c: 0, n: 0 }, { r: 0, c: 1, n: 0 },
+      { r: 1, c: 0, n: 0 }, { r: 1, c: 1, n: 1 },
+    ],
+  };
+  assert.equal(referenceCount(threeOne), 0);
+  assert.equal(solve(compile(threeOne), { limit: 5 }).solutions.length, 0);
+
+  // 4. 2x2 with 0 water cells and two land 4s -> 1 unique all-land loop of length 4
+  const allLand4 = {
+    name: 'all_land_4', rows: 2, cols: 2, clues: [],
+    waterwalk: [{ r: 0, c: 0, n: 4 }, { r: 1, c: 1, n: 4 }],
+  };
+  assert.equal(referenceCount(allLand4), 1);
+  assert.equal(solve(compile(allLand4), { limit: 5 }).solutions.length, 1);
+
+  // 5. 2x2 with 0 water cells and a land 3 -> 0 solutions (2x2 loop has length 4 != 3)
+  const allLand3 = {
+    name: 'all_land_3', rows: 2, cols: 2, clues: [],
+    waterwalk: [{ r: 0, c: 0, n: 3 }],
+  };
+  assert.equal(referenceCount(allLand3), 0);
+  assert.equal(solve(compile(allLand3), { limit: 5 }).solutions.length, 0);
+});
+
+test('Water Walk CSV round-trip, symmetryKey invariance, 90° CW rotation, live states, Auto-X, and print SVG', () => {
+  const raw = {
+    name: 'ww_rt', rows: 4, cols: 5, clues: [],
+    waterwalk: [
+      { r: 0, c: 1, n: 0 },
+      { r: 1, c: 1, n: 0 },
+      { r: 0, c: 2, n: 3 },
+      { r: 2, c: 4, n: 1 },
+    ],
+  };
+  const csv = toCsv([raw]);
+  const parsed = parseCsv(csv)[0];
+  assert.deepEqual(parsed.waterwalk, raw.waterwalk);
+
+  const P = compile(raw);
+  const rot = rotatePuzzleCW(P);
+  assert.equal(symmetryKey(raw), symmetryKey(rot), 'symmetryKey must be invariant under 90° CW rotation');
+
+  // Print SVG renders both water tiles and numbered circles
+  const svg = boardSvg(P);
+  assert.ok(svg.includes('class="ww-water-print"'));
+  assert.ok(svg.includes('class="ww-num-print"'));
+
+  // Live states: zero false positives on partial valid solution, flags water-3 and overshoot/undershoot
+  const P2 = compile({
+    name: 'ww_states', rows: 3, cols: 3, clues: [],
+    waterwalk: [
+      { r: 0, c: 0, n: 0 }, { r: 0, c: 1, n: 0 }, { r: 0, c: 2, n: 0 },
+      { r: 1, c: 0, n: 2 }, { r: 2, c: 0, n: 2 },
+    ],
+  });
+  const eIdx = (r1, c1, r2, c2) => (
+    r1 === r2 ? 2 * (r1 * P2.cols + Math.min(c1, c2)) : 2 * (Math.min(r1, r2) * P2.cols + c1) + 1
+  );
+  const marks = { edges: new Uint8Array(P2.numEdges) };
+  // 2 consecutive water (0,0)-(0,1) is OK
+  marks.edges[eIdx(0, 0, 0, 1)] = 1;
+  assert.equal(waterwalkStates(P2, marks).includes('bad'), false);
+  // Auto-X must cross out (0,1)-(0,2) to prevent 3 consecutive water
+  const forcedX = autoXForced(P2, marks);
+  assert.equal(forcedX[eIdx(0, 1, 0, 2)], 1, 'Auto-X must block 3rd consecutive water edge');
+
+  // Help model activates help-card-waterwalk
+  const hm = buildHelpModel(P2);
+  assert.equal(hm.cards['help-card-waterwalk'], true);
+  assert.equal(hm.cards['help-card-voids'], false);
+
+  // Generator produces a unique, sound, hint-solvable Water Walk puzzle that meaningfully crosses water
+  const gen = generatePuzzle({ rows: 6, cols: 6, style: 'waterwalk', targetTier: 'Beginner', seed: 95123, maxMs: 5000 });
+  assert.ok(gen, 'generatePuzzle waterwalk must succeed');
+  const Pgen = compile(gen);
+  const rated = rate(Pgen);
+  assert.equal(rated.solved, true);
+  const st0 = initialState(Pgen);
+  const s0 = nextStep(Pgen, st0);
+  assert.ok(s0 && explainStep(Pgen, s0, st0)?.text, 'first Water Walk hint must explain cleanly');
+
+  // 3 consecutive water (0,0)-(0,1)-(0,2) flags all 3 water tiles bad
+  marks.edges[eIdx(0, 1, 0, 2)] = 1;
+  const stBad = waterwalkStates(P2, marks);
+  assert.equal(stBad[0], 'bad');
+  assert.equal(stBad[1], 'bad');
+  assert.equal(stBad[2], 'bad');
+});

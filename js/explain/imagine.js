@@ -128,6 +128,7 @@ function computeImagineProofBounds(P, info, rawSteps, chain, finalState) {
     if (inf.drIdx >= 0 && P.dotchiRegions && P.dotchiRegions[inf.drIdx]) {
       for (const c of P.dotchiRegions[inf.drIdx].cells) addCell(c);
     }
+    if (inf.wwIdx >= 0 && P.waterwalk && P.waterwalk[inf.wwIdx]) addCell(P.waterwalk[inf.wwIdx].cell);
     if (inf.blockIdx >= 0 && P.bsBlocks && P.bsBlocks[inf.blockIdx]) {
       for (const f of P.bsBlocks[inf.blockIdx].faces) addFace(f);
     }

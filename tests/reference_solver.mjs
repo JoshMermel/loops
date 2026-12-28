@@ -17,7 +17,7 @@ function isTurn(a, b, c, cols) {
  * Enumerates every undirected simple cycle on the grid and checks all active clue rules directly on the cycle's vertices.
  */
 export function referenceCount(p) {
-  const { rows, cols, clues = [], slither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], balance = [], regions = null, regionVisits = [], detour = [], blocks = [], dotchi = [], fullBoard = false, givens = [], voids = [] } = p;
+  const { rows, cols, clues = [], slither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], balance = [], regions = null, regionVisits = [], detour = [], blocks = [], dotchi = [], waterwalk = [], fullBoard = false, givens = [], voids = [] } = p;
   const N = rows * cols;
   const voidSet = new Set([
     ...voids.map((v) => v.r * cols + v.c),
@@ -59,6 +59,14 @@ export function referenceCount(p) {
 
   const dotchiWhites = new Set();
   for (const dc of dotchi) if (dc.t === 'W') dotchiWhites.add(dc.r * cols + dc.c);
+
+  const wwWater = new Set();
+  const wwNums = new Map();
+  for (const w of waterwalk) {
+    const cell = w.r * cols + w.c;
+    if (w.n === 0) wwWater.add(cell);
+    else wwNums.set(cell, w.n);
+  }
 
   // Block Slitherlink: ban internal edges strictly inside any multi-square block, and collect perimeter edge keys
   const bsBlocks = [];
@@ -113,6 +121,7 @@ export function referenceCount(p) {
     for (const i of shingokiMap.keys()) if (i < maxStart) maxStart = i;
     for (const i of balanceMap.keys()) if (i < maxStart) maxStart = i;
     for (const i of dotchiWhites) if (i < maxStart) maxStart = i;
+    for (const i of wwNums.keys()) if (i < maxStart) maxStart = i;
   }
 
   const visited = new Uint8Array(N);
@@ -406,6 +415,54 @@ export function referenceCount(p) {
         let used = 0;
         for (const ek of blk.bEdges) if (cycEdges.has(ek)) used++;
         if (used !== blk.n) return false;
+      }
+    }
+    // Check Water Walk rules directly on the enumerated vertex cycle
+    if (waterwalk.length > 0) {
+      for (const cell of wwNums.keys()) {
+        if (!visited[cell]) return false;
+      }
+      let wCount = 0;
+      let firstW = -1;
+      for (let k = 0; k < L; k++) {
+        if (wwWater.has(path[k])) {
+          wCount++;
+          if (firstW < 0) firstW = k;
+        }
+      }
+      if (wCount === L) return false; // all-water cycle has >= 4 consecutive water
+      if (wCount === 0) {
+        for (const n of wwNums.values()) if (n !== L) return false;
+      } else {
+        // Start at a Land cell immediately following a Water cell so every land/water run is contiguous
+        let startIdx = -1;
+        for (let k = 0; k < L; k++) {
+          if (!wwWater.has(path[k]) && wwWater.has(path[(k - 1 + L) % L])) { startIdx = k; break; }
+        }
+        let rw = 0, rl = 0, need = 0;
+        for (let step = 0; step <= L; step++) {
+          const v = path[(startIdx + step) % L];
+          if (wwWater.has(v)) {
+            if (rl > 0) {
+              if (need > 0 && rl !== need) return false;
+              rl = 0; need = 0;
+            }
+            if (step < L) {
+              rw++;
+              if (rw > 2) return false;
+            }
+          } else {
+            rw = 0;
+            if (step < L) {
+              rl++;
+              const n = wwNums.get(v) || 0;
+              if (n > 0) {
+                if (need > 0 && need !== n) return false;
+                need = n;
+              }
+            }
+          }
+        }
       }
     }
     // Check white and black rules along the cycle

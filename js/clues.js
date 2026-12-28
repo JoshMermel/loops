@@ -14,6 +14,7 @@ export { balanceStates } from './variants/balance.js';
 export { regionVisitStates } from './variants/regionvisits.js';
 export { detourStates } from './variants/detour.js';
 export { dotchiStates } from './variants/dotchi.js';
+export { waterwalkStates } from './variants/waterwalk.js';
 
 export function clueStates(P, marks) {
   const { ed, ed2, nb } = P;

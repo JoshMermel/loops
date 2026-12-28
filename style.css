@@ -252,6 +252,37 @@ button.ghost { background: transparent; }
 #board.solved .dotchi-w { stroke-opacity: 0.35; }
 :is(#board, .help-fig) .dotchi-w.bad { fill: #fde8e8; stroke: var(--clue-bad); stroke-width: 2.8; }
 :root[data-theme="dark"] :is(#board, .help-fig) .dotchi-w.bad { fill: #4a151b; stroke: var(--clue-bad); }
+:is(#board, .help-fig) .ww-water {
+  fill: #d6eefc; stroke: #4fa3d9; stroke-width: 1.4; pointer-events: none;
+}
+:root[data-theme="dark"] :is(#board, .help-fig) .ww-water {
+  fill: rgba(56, 189, 248, 0.22); stroke: rgba(56, 189, 248, 0.72);
+}
+:is(#board, .help-fig) .ww-water.bad {
+  fill: rgba(198, 40, 40, 0.20); stroke: var(--clue-bad); stroke-width: 2.2;
+}
+:root[data-theme="dark"] :is(#board, .help-fig) .ww-water.bad {
+  fill: rgba(239, 83, 80, 0.26); stroke: var(--clue-bad);
+}
+:is(#board, .help-fig) .ww-wave {
+  fill: none; stroke: #2b7cb3; stroke-width: 1.25; stroke-linecap: round; opacity: 0.58; pointer-events: none;
+}
+:root[data-theme="dark"] :is(#board, .help-fig) .ww-wave { stroke: #7dd3fc; opacity: 0.62; }
+:is(#board, .help-fig) .ww-wave.bad { stroke: var(--clue-bad); opacity: 0.85; }
+:is(#board, .help-fig) .ww-num-circle {
+  fill: #ffffff; stroke: var(--clue-ink); stroke-width: 1.9; pointer-events: none;
+}
+:root[data-theme="dark"] :is(#board, .help-fig) .ww-num-circle { fill: #1d242c; stroke: #e6e6e6; }
+#board .ww-num-circle.done,
+#board.solved .ww-num-circle { stroke-opacity: 0.38; }
+:is(#board, .help-fig) .ww-num-circle.bad { fill: #fde8e8; stroke: var(--clue-bad); stroke-width: 2.5; }
+:root[data-theme="dark"] :is(#board, .help-fig) .ww-num-circle.bad { fill: #4a151b; stroke: var(--clue-bad); }
+:is(#board, .help-fig) .ww-num-text {
+  fill: var(--clue-ink); font-weight: 800; text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
+}
+#board .ww-num-text.done,
+#board.solved .ww-num-text { opacity: 0.42; }
+:is(#board, .help-fig) .ww-num-text.bad { fill: var(--clue-bad); }
 :is(#board, .help-fig) .bs-block-fill {
   fill: rgba(148, 163, 184, 0.11); pointer-events: none;
 }
@@ -1208,6 +1239,14 @@ svg [hidden] { display: none; }
 :root #print-root .print-rule-card .help-fig .dotchi-w { fill: #fff; stroke: #111; stroke-width: 2; }
 :root #print-root .print-rule-card .help-fig .dotchi-w.bad { fill: #fff; stroke: #555; stroke-dasharray: 3 2; }
 :root #print-root .print-rule-card .help-fig .dotchi-b { fill: #111; stroke: #111; stroke-width: 1.8; }
+:root #print-root .print-rule-card .help-fig .ww-water { fill: #ddeaf6; stroke: #555; stroke-width: 1.4; }
+:root #print-root .print-rule-card .help-fig .ww-water.bad { fill: rgba(0, 0, 0, 0.14); stroke: #555; stroke-dasharray: 3 2; }
+:root #print-root .print-rule-card .help-fig .ww-wave { fill: none; stroke: #555; stroke-width: 1.2; stroke-linecap: round; }
+:root #print-root .print-rule-card .help-fig .ww-wave.bad { stroke: #555; }
+:root #print-root .print-rule-card .help-fig .ww-num-circle { fill: #fff; stroke: #111; stroke-width: 1.8; }
+:root #print-root .print-rule-card .help-fig .ww-num-circle.bad { fill: #fff; stroke: #555; stroke-dasharray: 3 2; }
+:root #print-root .print-rule-card .help-fig .ww-num-text { fill: #111; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+:root #print-root .print-rule-card .help-fig .ww-num-text.bad { fill: #555; }
 :root #print-root .print-rule-card .help-fig .bs-block-fill { fill: #f3f4f6; }
 :root #print-root .print-rule-card .help-fig .bs-block-fill.bad { fill: rgba(0, 0, 0, 0.12); }
 :root #print-root .print-rule-card .help-fig .bs-block-border { fill: none; stroke: #555; stroke-width: 1.6; stroke-dasharray: 4 3; }

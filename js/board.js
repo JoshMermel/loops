@@ -372,11 +372,14 @@ export class Board {
       dotsHtml += `<circle class="${dotCls}" cx="${ix(i)}" cy="${iy(i)}" r="${dotR}"/>`;
     }
 
-    // 4. Face-layer variant clues (Slitherlink, Corral) above shading & grid lines
+    // 4. Face-layer variant clues (Slitherlink, Corral) & under-loop terrain (Water Walk tiles) above shading & grid lines
     let faceCluesHtml = '';
     for (const v of VARIANTS_CANONICAL) {
-      if (v.active(P) && v.renderLayer === 'face' && v.renderBoard) {
+      if (!v.active(P)) continue;
+      if (v.renderLayer === 'face' && v.renderBoard) {
         faceCluesHtml += v.renderBoard(P, { S, vx, vy, states: info[v.stateKey] || [], show, marks });
+      } else if (v.renderBoardUnder) {
+        faceCluesHtml += v.renderBoardUnder(P, { S, vx, vy, states: info[v.stateKey] || [], show, marks });
       }
     }
 
