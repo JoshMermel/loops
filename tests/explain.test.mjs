@@ -12,6 +12,7 @@ import { explainStep, describeMarks, targetsOf } from '../js/explain.js';
 import { computeHint, advanceHint, checkMarksAgainstSolution } from '../js/hintstep.js';
 import { renderActiveHint, showHintToast, bindDismissOnTap, computeHintFocusBox } from '../js/hint_ui.js';
 import { Board } from '../js/board.js';
+import { CELL_SIZE, PAD } from '../js/board_geom.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -1199,6 +1200,47 @@ test('on-board hint annotations: Tier 2 step badges sync with Contradiction togg
   assert.ok(fakeEl.innerHTML.includes('class="hint-badge-bg"'), 'expected ref badge rect in SVG');
   assert.ok(fakeEl.innerHTML.includes('class="hint-badge-bg--step"'), 'expected step badge rect in SVG');
   assert.ok(fakeEl.innerHTML.includes('>1</text>') && fakeEl.innerHTML.includes('>2</text>') && fakeEl.innerHTML.includes('>4</text>'));
+
+  // Smart badge placement avoids drawn loop edges on clued faces, offsets off center X marks on edges,
+  // centers visually empty vertex badges, and avoids clued faces on vertex quads
+  const Psl = compile({
+    name: 'badge_place', rows: 4, cols: 4, clues: [],
+    slither: [{ r: 1, c: 1, n: 3 }, { r: 0, c: 1, n: 2 }],
+  });
+  const mSl = emptyMarks(Psl);
+  const eTop = Psl.ed[(1 * 4 + 1) * 4 + 1]; // top edge of face (1,1): (1,1)-(1,2)
+  const eRight = Psl.ed[(1 * 4 + 2) * 4 + 2]; // right edge of face (1,1): (1,2)-(2,2)
+  const eBot = Psl.ed[(2 * 4 + 1) * 4 + 1]; // bottom edge of face (1,1): (2,1)-(2,2)
+  mSl.edges[eTop] = 1;
+  mSl.edges[eRight] = 1;
+  mSl.edges[eBot] = 2; // X mark on eBot
+  const el2 = { innerHTML: '', addEventListener() {} };
+  const brd2 = new Board(el2, {});
+  brd2.setPuzzle(Psl);
+  brd2.render(mSl, { clueState: [], slitherState: ['', ''] }, {
+    annotations: [
+      { kind: 'face', id: 1 * 3 + 1, n: 1, tone: 'ref' }, // clued face (1,1): top & right drawn -> must avoid TR corner
+      { kind: 'edge', id: eBot, n: 2, tone: 'step' }, // edge with X mark -> must nudge off midpoint
+      { kind: 'cell', id: 0, n: 3, tone: 'step' }, // empty corner vertex (0,0) -> centers directly on (PAD, PAD)
+      { kind: 'cell', id: 1 * 4 + 1, n: 4, tone: 'ref' }, // deg=1 vertex (1,1) surrounded by clued faces (0,1) & (1,1) -> avoids TR/BR
+    ],
+  });
+  const badgeCoords = new Map();
+  for (const m of el2.innerHTML.matchAll(/<text class="hint-badge-text[^"]*" x="([^"]+)" y="([^"]+)">(\d+)<\/text>/g)) {
+    badgeCoords.set(+m[3], [+m[1], +m[2]]);
+  }
+  const S = CELL_SIZE;
+  // Face (1,1) is at x=[PAD+S, PAD+2S]; top & right edges are drawn so badge 1 must pick BL or TL (x < PAD+1.5S)
+  const [b1x] = badgeCoords.get(1);
+  assert.ok(b1x < PAD + 1.5 * S, `face badge 1 should avoid drawn TR/BR edges, got x=${b1x}`);
+  // Edge eBot midpoint is at y = PAD + 2*S; since eBot has an X mark, badge 2 must nudge off y=PAD+2*S into unclued row 2
+  const [, b2y] = badgeCoords.get(2);
+  assert.ok(b2y > PAD + 2 * S + 8, `edge badge 2 should nudge below X mark midpoint into unclued face, got y=${b2y}`);
+  // Empty vertex (0,0) centers right on (PAD, PAD)
+  assert.deepEqual(badgeCoords.get(3), [PAD, PAD]);
+  // Vertex (1,1) has clued faces in TR (0,1) and BR (1,1), so badge 4 must shift left (x < PAD + S)
+  const [b4x] = badgeCoords.get(4);
+  assert.ok(b4x < PAD + S, `vertex badge 4 should avoid clued faces in TR/BR, got x=${b4x}`);
 
   // showHintToast turns circled badge markers into inline .hint-tag / .hint-tag--step spans
   const makeNode = (tag) => {

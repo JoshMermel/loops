@@ -101,7 +101,7 @@ const settings = {
   autoX: store.get(KEY_AUTO_X) === '1',
   autoShade: store.get(KEY_AUTO_SHADE) === '1',
   incrementalHints: store.get(KEY_INCREMENTAL_HINTS) !== '0',
-  hintDebug: store.get(KEY_HINT_DEBUG) !== '0',
+  hintDebug: store.get(KEY_HINT_DEBUG) === '1',
   showTimer: store.get(KEY_SHOW_TIMER) === '1',
 };
 

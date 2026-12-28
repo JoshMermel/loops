@@ -596,18 +596,43 @@ export class Board {
           && !(hint.targets && ((hint.targets.faceIn && hint.targets.faceIn.length) || (hint.targets.faceOut && hint.targets.faceOut.length))),
         );
         const sideTagFaces = hasSideTags ? new Set([...(hint.faces.in || []), ...(hint.faces.out || [])]) : null;
-        const hasFaceClue = (f) => Boolean(
-          (P.hasSlither && P.slitherNum[f] >= 0)
-          || (P.hasBlockSlither && P.bsBlockAt[f] >= 0)
-          || (P.hasCorral && P.corralAt[f] >= 0)
-          || (P.hasInout && P.inoutAt[f] >= 0)
-          || (P.hasMyopia && P.myopiaAt[f] >= 0),
+        const focusRingSet = new Set([
+          ...(roles.focus || []),
+          ...(roles.exit || []),
+          ...(hint.wrongClues || []),
+        ]);
+        const activeEdgeSet = new Set([...(targets.segOn || []), ...(hint.chain || [])]);
+        if (hint.hypEdge >= 0 && hint.hypVal === E_ON) activeEdgeSet.add(hint.hypEdge);
+        const xEdgeSet = new Set(targets.segOff || []);
+        if (hint.hypEdge >= 0 && hint.hypVal === E_OFF) xEdgeSet.add(hint.hypEdge);
+        const edgeHasLine = (e) => e >= 0 && (marks.edges[e] === 1 || activeEdgeSet.has(e));
+        const edgeHasCenterMark = (e) => e >= 0 && (
+          marks.edges[e] === 2 || xEdgeSet.has(e) || (P.hasMidloop && P.midloopAtEdge[e] >= 0)
         );
+        const hasFaceClue = (f) => {
+          if (f < 0 || f >= fr * fc) return false;
+          if ((P.hasSlither && P.slitherNum[f] >= 0)
+            || (P.hasCorral && P.corralAt[f] >= 0)
+            || (P.hasInout && P.inoutAt[f] >= 0)
+            || (P.hasMyopia && P.myopiaAt[f] >= 0)) return true;
+          if (P.hasBlockSlither && P.bsBlockAt[f] >= 0) {
+            const blk = P.bsBlocks[P.bsBlockAt[f]];
+            const r = (f / fc) | 0, c = f % fc;
+            return Math.hypot((c + 0.5) - blk.lx, (r + 0.5) - blk.ly) < 0.75;
+          }
+          return false;
+        };
         const hasVertexClue = (v) => hasAnyVertexClue(P, v);
         const placed = [];
-        const collides = (x, y) => placed.some(([px, py]) => Math.hypot(px - x, py - y) < 14);
+        const collides = (x, y) => placed.some(([px, py]) => Math.hypot(px - x, py - y) < 14.5);
         const boardMinX = PAD - 4, boardMaxX = PAD + (P.cols - 1) * S + 4;
         const boardMinY = PAD - 4, boardMaxY = PAD + (P.rows - 1) * S + 4;
+        const pickLowest = (cands) => {
+          let best = cands[0];
+          for (let i = 1; i < cands.length; i++) if (cands[i].score < best.score) best = cands[i];
+          return best;
+        };
+        const edgePenalty = (e) => (edgeHasLine(e) ? 40 : (edgeHasCenterMark(e) ? 15 : 0));
         for (const a of hint.annotations) {
           let bx = 0, by = 0, sz = 16;
           if (a.kind === 'face') {
@@ -615,50 +640,99 @@ export class Board {
             if (faceExt && faceExt[a.id]) continue;
             const r = (a.id / fc) | 0, c = a.id % fc;
             const x0 = vx(c), y0 = vy(r);
-            if (!hasFaceClue(a.id)) {
+            if (!hasFaceClue(a.id) && !collides(x0 + S / 2, y0 + S / 2)) {
               bx = x0 + S / 2;
               by = y0 + S / 2;
             } else {
               sz = 14;
-              const off = 8.5;
+              const off = 9;
+              const vTL = r * P.cols + c;
+              const vTR = r * P.cols + (c + 1);
+              const vBR = (r + 1) * P.cols + (c + 1);
+              const vBL = (r + 1) * P.cols + c;
+              const hasRightSideTag = Boolean(sideTagFaces && c + 1 < fc && sideTagFaces.has(a.id + 1));
               const corners = [
-                { x: x0 + S - off, y: y0 + off, v: r * P.cols + (c + 1), skip: false },
-                { x: x0 + S - off, y: y0 + S - off, v: (r + 1) * P.cols + (c + 1), skip: false },
-                { x: x0 + off, y: y0 + S - off, v: (r + 1) * P.cols + c, skip: false },
-                { x: x0 + off, y: y0 + off, v: r * P.cols + c, skip: Boolean(sideTagFaces && sideTagFaces.has(a.id)) },
+                { x: x0 + S - off, y: y0 + off, v: vTR, e1: P.ed[vTR * 4 + 3], e2: P.ed[vTR * 4 + 2], skip: false, extra: hasRightSideTag ? 10 : 0, tie: 0 },
+                { x: x0 + S - off, y: y0 + S - off, v: vBR, e1: P.ed[vBR * 4 + 3], e2: P.ed[vBR * 4 + 0], skip: false, extra: 0, tie: 1 },
+                { x: x0 + off, y: y0 + S - off, v: vBL, e1: P.ed[vBL * 4 + 1], e2: P.ed[vBL * 4 + 0], skip: false, extra: 0, tie: 2 },
+                { x: x0 + off, y: y0 + off, v: vTL, e1: P.ed[vTL * 4 + 1], e2: P.ed[vTL * 4 + 2], skip: Boolean(sideTagFaces && sideTagFaces.has(a.id)), extra: 0, tie: 3 },
               ];
-              const pick = corners.find((q) => !q.skip && !hasVertexClue(q.v) && !collides(q.x, q.y))
-                || corners.find((q) => !q.skip && !collides(q.x, q.y))
-                || corners[0];
+              for (const q of corners) {
+                q.score = (q.skip ? 1000 : 0)
+                  + (collides(q.x, q.y) ? 500 : 0)
+                  + (hasVertexClue(q.v) ? 80 : 0)
+                  + (focusRingSet.has(q.v) ? 60 : 0)
+                  + edgePenalty(q.e1) + edgePenalty(q.e2)
+                  + q.extra + q.tie;
+              }
+              const pick = pickLowest(corners);
               bx = pick.x;
               by = pick.y;
             }
           } else if (a.kind === 'edge') {
             if (a.id < 0 || a.id >= P.numEdges || P.edgeA[a.id] < 0) continue;
             const [x1, y1, x2, y2] = segCoords(a.id);
-            bx = (x1 + x2) / 2;
-            by = (y1 + y2) / 2;
+            const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
             sz = 15;
+            if (!edgeHasCenterMark(a.id) && !collides(mx, my)) {
+              bx = mx;
+              by = my;
+            } else {
+              const u = P.edgeA[a.id];
+              const ru = (u / P.cols) | 0, cu = u % P.cols;
+              const isH = y1 === y2;
+              const off = 11;
+              const cands = isH
+                ? [
+                    { x: mx, y: my - off, f: ru > 0 ? (ru - 1) * fc + cu : -1, tie: 0 },
+                    { x: mx, y: my + off, f: ru < fr ? ru * fc + cu : -1, tie: 1 },
+                  ]
+                : [
+                    { x: mx + off, y: my, f: cu < fc ? ru * fc + cu : -1, tie: 0 },
+                    { x: mx - off, y: my, f: cu > 0 ? ru * fc + (cu - 1) : -1, tie: 1 },
+                  ];
+              for (const q of cands) {
+                const oob = q.x < boardMinX || q.x > boardMaxX || q.y < boardMinY || q.y > boardMaxY;
+                q.score = (oob ? 1000 : 0)
+                  + (collides(q.x, q.y) ? 500 : 0)
+                  + (q.f >= 0 && hasFaceClue(q.f) ? 80 : 0)
+                  + (q.f >= 0 && sideTagFaces && sideTagFaces.has(q.f) ? 20 : 0)
+                  + q.tie;
+              }
+              const pick = pickLowest(cands);
+              bx = pick.x;
+              by = pick.y;
+            }
           } else if (a.kind === 'cell' || a.kind === 'room') {
             if (a.id < 0 || a.id >= P.N) continue;
             const cx = ix(a.id), cy = iy(a.id);
-            if (a.kind === 'room' && !hasVertexClue(a.id) && deg[a.id] === 0 && !collides(cx, cy)) {
+            if (!hasVertexClue(a.id) && deg[a.id] === 0 && !focusRingSet.has(a.id) && !collides(cx, cy)) {
               bx = cx;
               by = cy;
+              sz = a.kind === 'room' ? 16 : 15;
             } else {
               sz = 15;
-              const dOff = 11.5;
+              const dOff = 12;
+              const vr = (a.id / P.cols) | 0, vc = a.id % P.cols;
               const quads = [
-                [cx + dOff, cy - dOff],
-                [cx + dOff, cy + dOff],
-                [cx - dOff, cy - dOff],
-                [cx - dOff, cy + dOff],
+                { x: cx + dOff, y: cy - dOff, f: (vr > 0 && vc < fc) ? (vr - 1) * fc + vc : -1, e1: P.ed[a.id * 4 + 0], e2: P.ed[a.id * 4 + 1], tlSide: false, tie: 0 },
+                { x: cx + dOff, y: cy + dOff, f: (vr < fr && vc < fc) ? vr * fc + vc : -1, e1: P.ed[a.id * 4 + 2], e2: P.ed[a.id * 4 + 1], tlSide: true, tie: 1 },
+                { x: cx - dOff, y: cy - dOff, f: (vr > 0 && vc > 0) ? (vr - 1) * fc + (vc - 1) : -1, e1: P.ed[a.id * 4 + 0], e2: P.ed[a.id * 4 + 3], tlSide: false, tie: 2 },
+                { x: cx - dOff, y: cy + dOff, f: (vr < fr && vc > 0) ? vr * fc + (vc - 1) : -1, e1: P.ed[a.id * 4 + 2], e2: P.ed[a.id * 4 + 3], tlSide: false, tie: 3 },
               ];
-              const pick = quads.find(([qx, qy]) => (
-                qx >= boardMinX && qx <= boardMaxX && qy >= boardMinY && qy <= boardMaxY && !collides(qx, qy)
-              )) || quads[0];
-              bx = pick[0];
-              by = pick[1];
+              for (const q of quads) {
+                const oob = q.x < boardMinX || q.x > boardMaxX || q.y < boardMinY || q.y > boardMaxY;
+                q.score = (oob ? 1000 : 0)
+                  + (collides(q.x, q.y) ? 500 : 0)
+                  + (q.f >= 0 && hasFaceClue(q.f) ? 80 : 0)
+                  + (q.tlSide && q.f >= 0 && sideTagFaces && sideTagFaces.has(q.f) ? 40 : 0)
+                  + (edgeHasLine(q.e1) ? 30 : (edgeHasCenterMark(q.e1) ? 15 : 0))
+                  + (edgeHasLine(q.e2) ? 30 : (edgeHasCenterMark(q.e2) ? 15 : 0))
+                  + q.tie;
+              }
+              const pick = pickLowest(quads);
+              bx = pick.x;
+              by = pick.y;
             }
           } else {
             continue;

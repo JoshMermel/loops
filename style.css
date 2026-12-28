@@ -656,14 +656,14 @@ svg [hidden] { display: none; }
 #board .wrong-badge-x { stroke: var(--cell-bg); stroke-width: 2; stroke-linecap: round; fill: none; pointer-events: none; }
 #board .wrong-clue { fill: none; stroke: var(--color-error); stroke-width: 3.2; stroke-dasharray: 4.5 3; opacity: 0.92; pointer-events: none; }
 #board .hint-badge-bg {
-  fill: var(--hint-tag-bg); stroke: var(--cell-bg); stroke-width: 1.8; pointer-events: none;
+  fill: var(--hint-tag-bg); stroke: var(--cell-bg); stroke-width: 2.2; paint-order: stroke fill; pointer-events: none;
 }
 #board .hint-badge-text {
   fill: var(--hint-tag-fg); font-size: 10.5px; font-weight: 800;
   text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
 }
 #board .hint-badge-bg--step {
-  fill: var(--hint-problem); stroke: var(--cell-bg); stroke-width: 1.8; pointer-events: none;
+  fill: var(--hint-problem); stroke: var(--cell-bg); stroke-width: 2.2; paint-order: stroke fill; pointer-events: none;
 }
 #board .hint-badge-text--step {
   fill: var(--hint-step-fg); font-size: 10.5px; font-weight: 800;

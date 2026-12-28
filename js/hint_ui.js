@@ -250,7 +250,7 @@ export function showHintToast({
 }
 
 /** Format hint toast header & repeat label according to `showDebug` (raw rule ID & cost vs player-friendly name). */
-export function formatHintHeader(h, { showDebug = true, full = true, count = '' } = {}) {
+export function formatHintHeader(h, { showDebug = false, full = true, count = '' } = {}) {
   const friendly = h.ruleName || h.rule;
   const hasDistinctName = Boolean(h.ruleName && h.ruleName !== h.rule);
   if (!full) {
@@ -265,7 +265,7 @@ export function formatHintHeader(h, { showDebug = true, full = true, count = '' 
   return { meta: `${h.tier} · ${label}${count}`, repeatLabel: showDebug ? h.rule : friendly };
 }
 
-export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast, onApply = null, showDebug = true }) {
+export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast, onApply = null, showDebug = false }) {
   const item = h.hints[h.index];
   const full = h.stage >= 2;
   const hasCounterfactual = Boolean(full && item.hyp && (

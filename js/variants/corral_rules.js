@@ -3138,9 +3138,10 @@ function explainCorralStep(P, step, helpers) {
         ? 'splits Inside into disconnected regions'
         : 'traps an Outside region away from the border';
       const faces = { ...corralFaces([info.face]), problem: info.caps.slice() };
+      const action = (targets.segOn.length || targets.segOff.length) ? marks : `shade ${tTag} ${oppWord}`;
       return {
         nudge: `Check what happens to ${connTarget} if ${c1} extends ${dirWord}.`,
-        text: `Extending ${c1} ${dirWord} into ${tTag} forces ${capList} to be ${oppWord}, which ${why} — ${marks}.`,
+        text: `Extending ${c1} ${dirWord} into ${tTag} forces ${capList} to be ${oppWord}, which ${why} — ${action}.`,
         faces,
       };
     }
@@ -3152,18 +3153,19 @@ function explainCorralStep(P, step, helpers) {
       const faces = corralFaces(clueList);
       if (chain && info.cutEdges) chain.push(...info.cutEdges);
       const tList = joinList((info.forced || []).map((f) => fRef(f)));
+      const action = (targets.segOn.length || targets.segOff.length) ? marks : `shade ${tList} ${wantWord}`;
       if (hasSecond) {
         const [c1, c2] = twoClueLabels(info.n, info.face, info.n2, info.face2);
         return {
           nudge: `Check why ${c1} and ${c2} prevent ${wantWord} shading from crossing either dashed edge, and trace how ${wantWord} must stay connected.`,
-          text: `Neither ${c1} nor ${c2} can have ${wantWord} shading on both sides of its dashed edge, so ${tList} must be ${wantWord} to ${connPhrase} — ${marks}.`,
+          text: `Neither ${c1} nor ${c2} can have ${wantWord} shading on both sides of its dashed edge, so ${tList} must be ${wantWord} to ${connPhrase} — ${action}.`,
           faces,
         };
       }
       const c1 = clueLabel(info.n, info.face);
       return {
         nudge: `Check why ${c1} cannot have ${wantWord} shading on both sides of the dashed edge, and trace how ${wantWord} must stay connected.`,
-        text: capFirst(`${c1} cannot have ${wantWord} shading on both sides of the dashed edge (that would overshoot ${info.n}), so ${tList} must be ${wantWord} to ${connPhrase} — ${marks}.`),
+        text: capFirst(`${c1} cannot have ${wantWord} shading on both sides of the dashed edge (that would overshoot ${info.n}), so ${tList} must be ${wantWord} to ${connPhrase} — ${action}.`),
         faces,
       };
     }
@@ -3179,9 +3181,10 @@ function explainCorralStep(P, step, helpers) {
           ? `makes the ${info.broke.n} at ${fRef(info.broke.face)} see at least ${info.broke.got} (> ${info.broke.n})`
           : `leaves the ${info.broke.n} at ${fRef(info.broke.face)} with at most ${info.broke.max} (< ${info.broke.n})`)
         : 'connects Inside to the board border';
+      const action = (targets.segOn.length || targets.segOff.length) ? marks : `shade ${fATag} and ${fBTag} ${forceWord}`;
       return {
         nudge: `Compare ${c1} and ${c2} — their ${dirWord} frontier squares must be on the same side.`,
-        text: capFirst(`${c1} and ${c2} force ${fATag} and ${fBTag} to be both-or-neither; making both ${badWord} ${brkTxt}, so both must be ${forceWord} — ${marks}.`),
+        text: capFirst(`${c1} and ${c2} force ${fATag} and ${fBTag} to be both-or-neither; making both ${badWord} ${brkTxt}, so both must be ${forceWord} — ${action}.`),
         faces,
       };
     }
