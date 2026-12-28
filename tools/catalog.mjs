@@ -1203,14 +1203,14 @@ addMultiTierBook({
 // ============================================================ Stuck Endgames (Bonus per top-level genre)
 
 for (const [id, name, group, pool, cols, rows, expertPlus] of [
-  ['masyu-stuck', 'Masyu — Stuck endgames', 'Masyu', 'stuck_masyu', 8, 8, 12],
-  ['slither-stuck', 'Slitherlink — Stuck endgames', 'Slitherlink', 'stuck_slither', 8, 8, 12],
-  ['midloop-stuck', 'Mid-loop — Stuck endgames', 'Mid-loop', 'stuck_midloop', 7, 7, 12],
-  ['castle-stuck', 'Castle Wall — Stuck endgames', 'Castle Wall', 'stuck_castle', 7, 7, 12],
-  ['corral-stuck', 'Corral — Stuck endgames', 'Corral', 'stuck_corral', 8, 8, 12],
-  ['geradeweg-stuck', 'Geradeweg — Stuck endgames', 'Geradeweg', 'stuck_geradeweg', 8, 8, 12],
-  ['shingoki-stuck', 'Shingoki — Stuck endgames', 'Shingoki', 'stuck_shingoki', 8, 8, 12],
-  ['balance-stuck', 'Balance Loop — Stuck endgames', 'Balance Loop', 'stuck_balance', 8, 8, 12],
+  ['masyu-stuck', 'Masyu — Stuck endgames', 'Masyu', 'stuck_masyu', 8, 8, 16],
+  ['slither-stuck', 'Slitherlink — Stuck endgames', 'Slitherlink', 'stuck_slither', 8, 8, 16],
+  ['midloop-stuck', 'Mid-loop — Stuck endgames', 'Mid-loop', 'stuck_midloop', 7, 7, 16],
+  ['castle-stuck', 'Castle Wall — Stuck endgames', 'Castle Wall', 'stuck_castle', 7, 7, 16],
+  ['corral-stuck', 'Corral — Stuck endgames', 'Corral', 'stuck_corral', 8, 8, 16],
+  ['geradeweg-stuck', 'Geradeweg — Stuck endgames', 'Geradeweg', 'stuck_geradeweg', 8, 8, 16],
+  ['shingoki-stuck', 'Shingoki — Stuck endgames', 'Shingoki', 'stuck_shingoki', 8, 8, 16],
+  ['balance-stuck', 'Balance Loop — Stuck endgames', 'Balance Loop', 'stuck_balance', 8, 8, 16],
   ['simple-stuck', 'Simple Loop — Stuck endgames', 'Simple Loop', 'stuck_simple', 8, 8, 0],
 ]) {
   BOOK_RECIPES.push({
@@ -1220,15 +1220,15 @@ for (const [id, name, group, pool, cols, rows, expertPlus] of [
     group,
     sub: 'Bonus',
     glob: pool,
-    limit: 24,
+    limit: 36,
     onlyTier: 'Expert',
     ...(expertPlus > 0 ? { expertPlus } : {}),
     blurb: expertPlus > 0
-      ? 'Pre-filled endgames where our solver stalled: 24 Expert positions that stop named rules (needing lookahead), plus an Expert+ section of truly stuck positions beyond all hints.'
-      : '24 pre-filled, almost-solved endgames where our named human rules stalled — jump straight to the juicy bottleneck to see if you can spot a clean logic step without guessing.',
+      ? 'Pre-filled endgames where our solver stalled: 36 Expert positions that stop named rules (needing lookahead), plus an Expert+ section of truly stuck positions beyond all hints.'
+      : '36 pre-filled, almost-solved endgames where our named human rules stalled — jump straight to the juicy bottleneck to see if you can spot a clean logic step without guessing.',
   });
   POOL_JOBS.push(makePoolJob({
-    group: 'stuck-endgames', pool, cols, rows, tier: 'Expert', total: 24, budgetSec: 60,
+    group: 'stuck-endgames', pool, cols, rows, tier: 'Expert', total: 36, budgetSec: 60,
   }));
 }
 

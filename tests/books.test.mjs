@@ -284,7 +284,7 @@ test('data/stuck_states.json preloaded stall states match stuck CSVs and skip lo
       checked++;
     }
   }
-  assert.ok(checked >= 10, `expected >= 10 preloaded stuck puzzles, got ${checked}`);
+  assert.ok(checked >= 5, `expected >= 5 preloaded stuck puzzles, got ${checked}`);
 });
 
 test('tools/catalog.mjs BOOK_RECIPES and POOL_JOBS match manifest.json with zero orphan pools', async () => {

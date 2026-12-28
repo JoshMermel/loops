@@ -3707,126 +3707,126 @@
       "name": "Masyu — Stuck endgames",
       "label": "🔍 Stuck endgames",
       "file": "data/masyu-stuck.csv",
-      "count": 36,
-      "v": "4dc0ba23a9",
+      "count": 52,
+      "v": "dd4ab92c4a",
       "tiers": {
-        "Expert": 36
+        "Expert": 52
       },
       "group": "Masyu",
       "sub": "Bonus",
-      "blurb": "Pre-filled endgames where our solver stalled: 24 Expert positions that stop named rules (needing lookahead), plus an Expert+ section of truly stuck positions beyond all hints."
+      "blurb": "Pre-filled endgames where our solver stalled: 36 Expert positions that stop named rules (needing lookahead), plus an Expert+ section of truly stuck positions beyond all hints."
     },
     {
       "id": "slither-stuck",
       "name": "Slitherlink — Stuck endgames",
       "label": "🔍 Stuck endgames",
       "file": "data/slither-stuck.csv",
-      "count": 36,
-      "v": "a004b482ac",
+      "count": 43,
+      "v": "0ac13ab289",
       "tiers": {
-        "Expert": 36
+        "Expert": 43
       },
       "group": "Slitherlink",
       "sub": "Bonus",
-      "blurb": "Pre-filled endgames where our solver stalled: 24 Expert positions that stop named rules (needing lookahead), plus an Expert+ section of truly stuck positions beyond all hints."
+      "blurb": "Pre-filled endgames where our solver stalled: 36 Expert positions that stop named rules (needing lookahead), plus an Expert+ section of truly stuck positions beyond all hints."
     },
     {
       "id": "midloop-stuck",
       "name": "Mid-loop — Stuck endgames",
       "label": "🔍 Stuck endgames",
       "file": "data/midloop-stuck.csv",
-      "count": 36,
-      "v": "39817ba25b",
+      "count": 52,
+      "v": "67e71efef4",
       "tiers": {
-        "Expert": 36
+        "Expert": 52
       },
       "group": "Mid-loop",
       "sub": "Bonus",
-      "blurb": "Pre-filled endgames where our solver stalled: 24 Expert positions that stop named rules (needing lookahead), plus an Expert+ section of truly stuck positions beyond all hints."
+      "blurb": "Pre-filled endgames where our solver stalled: 36 Expert positions that stop named rules (needing lookahead), plus an Expert+ section of truly stuck positions beyond all hints."
     },
     {
       "id": "castle-stuck",
       "name": "Castle Wall — Stuck endgames",
       "label": "🔍 Stuck endgames",
       "file": "data/castle-stuck.csv",
-      "count": 36,
-      "v": "e49e9006d2",
+      "count": 52,
+      "v": "e0c284c404",
       "tiers": {
-        "Expert": 36
+        "Expert": 52
       },
       "group": "Castle Wall",
       "sub": "Bonus",
-      "blurb": "Pre-filled endgames where our solver stalled: 24 Expert positions that stop named rules (needing lookahead), plus an Expert+ section of truly stuck positions beyond all hints."
+      "blurb": "Pre-filled endgames where our solver stalled: 36 Expert positions that stop named rules (needing lookahead), plus an Expert+ section of truly stuck positions beyond all hints."
     },
     {
       "id": "corral-stuck",
       "name": "Corral — Stuck endgames",
       "label": "🔍 Stuck endgames",
       "file": "data/corral-stuck.csv",
-      "count": 32,
-      "v": "0570883c61",
+      "count": 39,
+      "v": "c0cbdbec75",
       "tiers": {
-        "Expert": 32
+        "Expert": 39
       },
       "group": "Corral",
       "sub": "Bonus",
-      "blurb": "Pre-filled endgames where our solver stalled: 24 Expert positions that stop named rules (needing lookahead), plus an Expert+ section of truly stuck positions beyond all hints."
+      "blurb": "Pre-filled endgames where our solver stalled: 36 Expert positions that stop named rules (needing lookahead), plus an Expert+ section of truly stuck positions beyond all hints."
     },
     {
       "id": "geradeweg-stuck",
       "name": "Geradeweg — Stuck endgames",
       "label": "🔍 Stuck endgames",
       "file": "data/geradeweg-stuck.csv",
-      "count": 30,
-      "v": "af1ad80518",
+      "count": 41,
+      "v": "527f4624a8",
       "tiers": {
-        "Expert": 30
+        "Expert": 41
       },
       "group": "Geradeweg",
       "sub": "Bonus",
-      "blurb": "Pre-filled endgames where our solver stalled: 24 Expert positions that stop named rules (needing lookahead), plus an Expert+ section of truly stuck positions beyond all hints."
+      "blurb": "Pre-filled endgames where our solver stalled: 36 Expert positions that stop named rules (needing lookahead), plus an Expert+ section of truly stuck positions beyond all hints."
     },
     {
       "id": "shingoki-stuck",
       "name": "Shingoki — Stuck endgames",
       "label": "🔍 Stuck endgames",
       "file": "data/shingoki-stuck.csv",
-      "count": 29,
-      "v": "24401b629c",
+      "count": 41,
+      "v": "8b00723da0",
       "tiers": {
-        "Expert": 29
+        "Expert": 41
       },
       "group": "Shingoki",
       "sub": "Bonus",
-      "blurb": "Pre-filled endgames where our solver stalled: 24 Expert positions that stop named rules (needing lookahead), plus an Expert+ section of truly stuck positions beyond all hints."
+      "blurb": "Pre-filled endgames where our solver stalled: 36 Expert positions that stop named rules (needing lookahead), plus an Expert+ section of truly stuck positions beyond all hints."
     },
     {
       "id": "balance-stuck",
       "name": "Balance Loop — Stuck endgames",
       "label": "🔍 Stuck endgames",
       "file": "data/balance-stuck.csv",
-      "count": 36,
-      "v": "f6e265794d",
+      "count": 49,
+      "v": "1146f1f30b",
       "tiers": {
-        "Expert": 36
+        "Expert": 49
       },
       "group": "Balance Loop",
       "sub": "Bonus",
-      "blurb": "Pre-filled endgames where our solver stalled: 24 Expert positions that stop named rules (needing lookahead), plus an Expert+ section of truly stuck positions beyond all hints."
+      "blurb": "Pre-filled endgames where our solver stalled: 36 Expert positions that stop named rules (needing lookahead), plus an Expert+ section of truly stuck positions beyond all hints."
     },
     {
       "id": "simple-stuck",
       "name": "Simple Loop — Stuck endgames",
       "label": "🔍 Stuck endgames",
       "file": "data/simple-stuck.csv",
-      "count": 24,
-      "v": "34a720a4c8",
+      "count": 36,
+      "v": "5cbeac8110",
       "tiers": {
-        "Expert": 24
+        "Expert": 36
       },
       "group": "Simple Loop",
       "sub": "Bonus",
-      "blurb": "24 pre-filled, almost-solved endgames where our named human rules stalled — jump straight to the juicy bottleneck to see if you can spot a clean logic step without guessing."
+      "blurb": "36 pre-filled, almost-solved endgames where our named human rules stalled — jump straight to the juicy bottleneck to see if you can spot a clean logic step without guessing."
     },
     {
       "id": "hybrid-masyu-simple",
