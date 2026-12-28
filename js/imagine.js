@@ -1735,9 +1735,9 @@ function runHypothesis(P, baseState, edge, val, {
       if (scoped) hsSortScope();
       const c0 = easyContradiction(P, st, scope);
       if (c0) return { broke: c0, area: false, steps: [], state: st };
-      // Direct 0-step area contradictions belong to dedicated rules (chokepoint / parityPocket / chokepointArea / parityForces),
+      // Direct 0-step area contradictions belong to dedicated rules (chokepoint / parityPocket / chokepointArea / parityForces / shadeConnect),
       // never hijacked by imagine or wrapped in spurious extra easy steps.
-      if (checkArea && areaContradiction(P, st)) return { broke: null, area: false, steps: [], state: st };
+      if (checkArea && areaContradiction(P, st, baseState.face)) return { broke: null, area: false, steps: [], state: st };
     }
 
     for (let n = steps.length; n < maxSteps; n++) {
@@ -1772,8 +1772,8 @@ function runHypothesis(P, baseState, edge, val, {
       if (scoped) hsSortScope();
       const c = easyContradiction(P, st, scope);
       if (c) return { broke: c, area: false, steps, state: st };
-      if (checkArea && steps.length <= AREA_STEPS && areaContradiction(P, st)) {
-        return { broke: areaContradictionDetail(P, st) || { kind: 'area' }, area: true, steps, state: st };
+      if (checkArea && steps.length <= AREA_STEPS && areaContradiction(P, st, baseState.face)) {
+        return { broke: areaContradictionDetail(P, st, baseState.face) || { kind: 'area' }, area: true, steps, state: st };
       }
     }
     return { broke: null, area: false, steps, state: st };
@@ -2296,7 +2296,7 @@ function bestImagineCore(P, st, {
       stProp.cell.set(baseCell);
       stProp.e.set(baseE);
       stProp.cycle = baseCycle;
-      base.baseHasArea = areaContradiction(P, stProp);
+      base.baseHasArea = areaContradiction(P, stProp, st.face);
     }
     for (let ei = 0; ei < edges.length; ei++) {
       const x = edges[ei];
@@ -2324,7 +2324,7 @@ function bestImagineCore(P, st, {
           stProp.e[x] = val;
           // skipEasy=true when propagate succeeded (already guaranteed no easy contradiction);
           // if propagate contradicted beyond MAX_STEPS, still check for a shorter <=AREA_STEPS area hit
-          mayHit = !propTrial(x) || areaContradiction(P, stProp);
+          mayHit = !propTrial(x) || areaContradiction(P, stProp, st.face);
           if (cached) cached.areaHit = mayHit;
         }
         if (mayHit) {
@@ -2350,7 +2350,7 @@ function bestImagineCore(P, st, {
         if (st.hasGrayShingoki) stProp.shColor.set(st.shColor);
         stProp.cycle = st.cycle;
         stProp.clue[gc] = hypColor;
-        if (!propagate(P, stProp) || areaContradiction(P, stProp)) {
+        if (!propagate(P, stProp) || areaContradiction(P, stProp, st.face)) {
           const r = runHypothesis(P, st, -1, hypColor, { maxSteps: AREA_STEPS, checkArea: true, grayCell: gc, allowMedium });
           if (r.broke && r.area) {
             areaHits.push({
@@ -2371,7 +2371,7 @@ function bestImagineCore(P, st, {
         stProp.shColor.set(st.shColor);
         stProp.cycle = st.cycle;
         stProp.shColor[gc] = hypColor;
-        if (!propagate(P, stProp) || areaContradiction(P, stProp)) {
+        if (!propagate(P, stProp) || areaContradiction(P, stProp, st.face)) {
           const r = runHypothesis(P, st, -1, hypColor, { maxSteps: AREA_STEPS, checkArea: true, grayCell: gc, allowMedium });
           if (r.broke && r.area) {
             areaHits.push({

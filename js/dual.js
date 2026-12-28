@@ -735,3 +735,181 @@ export function checkFaceSplit(P, st, { tempEdges = null, tempFaces = null, floo
   const split = checkRawFaceSplit(P, st.e, col, tempEdges);
   return split ? { ...split, newlyShaded } : null;
 }
+
+// Reusable zero-GC buffers for `hasFaceSplit` / `findFaceSplitDetail` (hot path in `areaContradiction`)
+let fsCapV = 0;
+let fsCapE2 = 0;
+let fsCol = new Int8Array(0);
+let fsHead = new Int32Array(0);
+let fsVis = new Uint8Array(0);
+let fsQ = new Int32Array(0);
+let fsIn = new Int32Array(0);
+let fsOut = new Int32Array(0);
+let fsTo = new Int32Array(0);
+let fsNext = new Int32Array(0);
+
+function ensureFsScratch(V, E2) {
+  if (V > fsCapV) {
+    fsCapV = Math.max(V, fsCapV * 2, 64);
+    fsCol = new Int8Array(fsCapV);
+    fsHead = new Int32Array(fsCapV);
+    fsVis = new Uint8Array(fsCapV);
+    fsQ = new Int32Array(fsCapV);
+    fsIn = new Int32Array(fsCapV);
+    fsOut = new Int32Array(fsCapV);
+  }
+  if (E2 > fsCapE2) {
+    fsCapE2 = Math.max(E2, fsCapE2 * 2, 128);
+    fsTo = new Int32Array(fsCapE2);
+    fsNext = new Int32Array(fsCapE2);
+  }
+}
+
+/**
+ * Populate reusable `fsCol`, `fsIn[0..inN-1]`, `fsOut[0..outN-1]` from known edges/anchors/`faceArr`.
+ * Returns `{ conflict: true }` on parity contradiction, `null` when F === 0, or `{ conflict: false, F, EXT, V, inN, outN }`.
+ */
+function populateFsState(P, st, faceArr) {
+  const fr = P.rows - 1, fc = P.cols - 1;
+  const F = Math.max(0, fr * fc);
+  if (F === 0) return null;
+  const EXT = F;
+  const V = F + 1;
+  splitDsu.reset(V);
+
+  if (P.hasCastleWalls) {
+    for (let k = 0; k < P.castle.length; k++) {
+      const cw = P.castle[k];
+      if (cw.wall === 'G') continue;
+      if (cw.isExterior || cw.face < 0) {
+        if (cw.wall === 'W') return { conflict: true };
+        continue;
+      }
+      if (!splitDsu.link(EXT, canonFaceOf(P, cw.face), cw.wall === 'W' ? 1 : 0)) return { conflict: true };
+    }
+  }
+  if (P.hasCorral) {
+    for (let k = 0; k < P.corral.length; k++) {
+      const kr = P.corral[k];
+      if (kr.side === 'G') continue;
+      if (!splitDsu.link(EXT, canonFaceOf(P, kr.f), kr.side === 'O' ? 0 : 1)) return { conflict: true };
+    }
+  }
+  if (P.hasInout) {
+    for (let k = 0; k < P.inout.length; k++) {
+      const io = P.inout[k];
+      if (!splitDsu.link(EXT, canonFaceOf(P, io.f), io.side === 'I' ? 1 : 0)) return { conflict: true };
+    }
+  }
+  if (faceArr) {
+    for (let f = 0; f < F; f++) {
+      const v = faceArr[f];
+      if (v === FACE_IN || v === FACE_OUT) {
+        if (!splitDsu.link(EXT, canonFaceOf(P, f), v === FACE_IN ? 1 : 0)) return { conflict: true };
+      }
+    }
+  }
+  if (linkKnownDualEdges(P, st.e, splitDsu, null) < 0) return { conflict: true };
+
+  const dual = getDualEdges(P);
+  ensureFsScratch(V, dual.n * 2);
+  const faceExt = P.hasVoids ? P.faceExterior : null;
+  const faceRep = P.faceRep || null;
+  const diff = splitDsu.diff;
+  fsCol[EXT] = FACE_OUT;
+  let inN = 0, outN = 0;
+  for (let f = 0; f < F; f++) {
+    if ((faceExt && faceExt[f]) || (faceRep && faceRep[f] !== f)) {
+      fsCol[f] = -1;
+      continue;
+    }
+    if (splitDsu.find(f) === EXT) {
+      const c = diff[f] === 1 ? FACE_IN : FACE_OUT;
+      fsCol[f] = c;
+      if (c === FACE_IN) fsIn[inN++] = f;
+      else fsOut[outN++] = f;
+    } else {
+      fsCol[f] = 0;
+    }
+  }
+  return { conflict: false, F, EXT, V, inN, outN, dual };
+}
+
+function buildFsAdj(e, V, dual) {
+  fsHead.fill(-1, 0, V);
+  let ptr = 0;
+  for (let i = 0; i < dual.n; i++) {
+    if (e[dual.ex[i]] === E_ON) continue;
+    const u = dual.fa[i], v = dual.fb[i];
+    fsTo[ptr] = v; fsNext[ptr] = fsHead[u]; fsHead[u] = ptr++;
+    fsTo[ptr] = u; fsNext[ptr] = fsHead[v]; fsHead[v] = ptr++;
+  }
+}
+
+function fsBfs(start, forbid, V) {
+  fsVis.fill(0, 0, V);
+  let qh = 0, qt = 0;
+  fsVis[start] = 1;
+  fsQ[qt++] = start;
+  while (qh < qt) {
+    const u = fsQ[qh++];
+    for (let he = fsHead[u]; he !== -1; he = fsNext[he]) {
+      const w = fsTo[he];
+      if (!fsVis[w] && fsCol[w] !== forbid && fsCol[w] !== -1) {
+        fsVis[w] = 1;
+        fsQ[qt++] = w;
+      }
+    }
+  }
+}
+
+/**
+ * Fast zero-allocation dual-face shading contradiction check for `areaContradiction()`:
+ * returns true if Inside/Outside shading has a direct parity conflict, splits Inside into
+ * disconnected regions, or traps Outside away from the board border.
+ */
+export function hasFaceSplit(P, st, faceArr = st.face) {
+  const s = populateFsState(P, st, faceArr);
+  if (!s) return false;
+  if (s.conflict) return true;
+  if (s.inN < 2 && s.outN < 1) return false;
+  buildFsAdj(st.e, s.V, s.dual);
+  if (s.inN >= 2) {
+    fsBfs(fsIn[0], FACE_OUT, s.V);
+    for (let i = 1; i < s.inN; i++) if (!fsVis[fsIn[i]]) return true;
+  }
+  if (s.outN >= 1) {
+    fsBfs(s.EXT, FACE_IN, s.V);
+    for (let i = 0; i < s.outN; i++) if (!fsVis[fsOut[i]]) return true;
+  }
+  return false;
+}
+
+/** Detailed dual-face shading split descriptor for `areaContradictionDetail()` / `imagineChain` hints. */
+export function findFaceSplitDetail(P, st, faceArr = st.face) {
+  const s = populateFsState(P, st, faceArr);
+  if (!s) return null;
+  if (s.conflict) return { reason: 'parityConflict' };
+  if (s.inN < 2 && s.outN < 1) return null;
+  buildFsAdj(st.e, s.V, s.dual);
+  if (s.inN >= 2) {
+    fsBfs(fsIn[0], FACE_OUT, s.V);
+    const compA = [];
+    const compB = [];
+    for (let i = 0; i < s.inN; i++) {
+      const u = fsIn[i];
+      (fsVis[u] ? compA : compB).push(u);
+    }
+    if (compB.length) return { reason: 'splitIn', compA, compB };
+  }
+  if (s.outN >= 1) {
+    fsBfs(s.EXT, FACE_IN, s.V);
+    const trapped = [];
+    for (let i = 0; i < s.outN; i++) {
+      const u = fsOut[i];
+      if (!fsVis[u]) trapped.push(u);
+    }
+    if (trapped.length) return { reason: 'trapOut', trapped };
+  }
+  return null;
+}

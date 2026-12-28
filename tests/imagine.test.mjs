@@ -308,3 +308,41 @@ test('atomic imagine explanations: forced-black gray framing, Slitherlink 3 lead
     assert.doesNotMatch(exp.text, /chokepoint/i);
   }
 });
+
+test('areaContradiction faceSplit stays strictly Expert imagineChain (>=98) and explains cleanly', async () => {
+  const { hasFaceSplit, findFaceSplitDetail } = await import('../js/dual.js');
+  const { areaContradiction, areaContradictionDetail } = await import('../js/topology.js');
+  const { FACE_IN, FACE_OUT } = await import('../js/constants.js');
+
+  // 1. splitIn & trapOut detection via hasFaceSplit / areaContradictionDetail
+  const P = compile({ name: 'fs_unit', rows: 4, cols: 4, clues: [] });
+  const st = initialState(P);
+  st.face = new Uint8Array(9);
+  // Row 1 completely Outside -> splits Inside (0,0) from Inside (2,0)
+  st.face[0] = FACE_IN;
+  st.face[6] = FACE_IN;
+  st.face[3] = FACE_OUT;
+  st.face[4] = FACE_OUT;
+  st.face[5] = FACE_OUT;
+  assert.equal(hasFaceSplit(P, st), true);
+  assert.equal(areaContradiction(P, st), true);
+  const det = areaContradictionDetail(P, st);
+  assert.equal(det.subkind, 'faceSplit');
+  assert.equal(det.reason, 'splitIn');
+  assert.equal(findFaceSplitDetail(P, st).reason, 'splitIn');
+
+  // 2. classifyImagine strictly prices faceSplit as Expert imagineChain (>= 98), NEVER Hard imagineTrace
+  const cl = classifyImagine(P, st, P.ed[0 * 4 + 1], E_ON, [{ rule: 'whiteStraight', sets: [['e', P.ed[1 * 4 + 1], E_ON]], info: { cell: 1 } }], true, -1, det);
+  assert.equal(cl.rule, 'imagineChain');
+  assert.equal(cl.tier, 'Expert');
+  assert.ok(cl.cost >= 98, `expected cost >= 98, got ${cl.cost}`);
+
+  // 3. explainStep produces clean splitIn / trapOut copy with problemFaces hatched
+  const exp = explainStep(P, {
+    rule: 'imagineChain', tier: 'Expert', weight: 98,
+    sets: [['e', P.ed[0 * 4 + 1], E_OFF]],
+    info: { edge: P.ed[0 * 4 + 1], hyp: E_ON, deduce: E_OFF, area: true, broke: det, steps: [] },
+  }, initialState(P));
+  assert.match(exp.text, /Inside shading is split into disconnected regions/);
+  assert.ok(exp.faces && exp.faces.problem && exp.faces.problem.length > 0);
+});

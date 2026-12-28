@@ -333,6 +333,32 @@ export function describeContradiction(P, broke, finalState) {
           area: broke.area || [],
         };
       }
+      if (broke.subkind === 'faceSplit') {
+        if (broke.reason === 'splitIn') {
+          const smaller = broke.compA && broke.compB
+            ? (broke.compA.length <= broke.compB.length ? broke.compA : broke.compB)
+            : [];
+          return {
+            text: 'Inside shading is split into disconnected regions — impossible for a single loop',
+            cells: [],
+            area: [],
+            problemFaces: smaller,
+          };
+        }
+        if (broke.reason === 'trapOut') {
+          return {
+            text: 'Outside shading is trapped away from the board border — impossible for a single loop',
+            cells: [],
+            area: [],
+            problemFaces: broke.trapped || [],
+          };
+        }
+        return {
+          text: 'Inside/Outside shading reaches a parity contradiction',
+          cells: [],
+          area: [],
+        };
+      }
       if (finalState) {
         const odd = oddOpenEnds(P, finalState);
         if (odd) {

@@ -1,6 +1,7 @@
 // Pure graph-topology & state primitives for single-loop deduction (leaf module, no DOM).
-// Depends only on `./constants.js` so `imagine.js`, `rating.js`, and `explain.js` can share it acyclically.
+// Depends only on `./constants.js` and `./dual.js` so `imagine.js`, `rating.js`, and `explain.js` can share it acyclically.
 import { GRAY, OFF, LOOP, E_UNKNOWN, E_ON, E_OFF } from './constants.js';
+import { hasFaceSplit, findFaceSplitDetail } from './dual.js';
 
 export function onCount(P, st, i) {
   const ed = P.ed, e = st.e, b = i * 4;
@@ -578,8 +579,8 @@ export function classifyCutTrap(P, st, ck) {
 const BOOL_CUT_HIT = Object.freeze({ kind: 'cutVertex', area: [] });
 const BOOL_DISC_HIT = Object.freeze({ kind: 'disconnected', area: [] });
 
-/** Pure topological / parity contradiction check (no easy local checks, zero allocations). */
-export function areaContradiction(P, st) {
+/** Pure topological / parity / dual-face shading contradiction check (no easy local checks, zero allocations). */
+export function areaContradiction(P, st, faceArr = st.face) {
   const { N, cols, numEdges, ed, nb, edgeA, edgeB } = P;
   const e = st.e, cell = st.cell;
   ensureTopoScratch(N);
@@ -631,12 +632,12 @@ export function areaContradiction(P, st) {
     }
     if ((ends & 1) === 1 || (fullBoard && needLight !== needDark)) return true;
   }
-  if (totalLoops < 2) return false;
-  return Boolean(chokepointCheck(P, st, true, { isLoop, canOpen, firstLoop, totalLoops }));
+  if (totalLoops >= 2 && chokepointCheck(P, st, true, { isLoop, canOpen, firstLoop, totalLoops })) return true;
+  return hasFaceSplit(P, st, faceArr);
 }
 
-/** Detailed topological / parity contradiction descriptor for classification and explanation. */
-export function areaContradictionDetail(P, st) {
+/** Detailed topological / parity / dual-face shading contradiction descriptor for classification and explanation. */
+export function areaContradictionDetail(P, st, faceArr = st.face) {
   const odd = oddOpenEnds(P, st);
   if (odd) return { kind: 'area', subkind: 'oddEnds', ends: odd.ends, area: odd.cells };
   if (P.fullBoard) {
@@ -662,6 +663,16 @@ export function areaContradictionDetail(P, st) {
       cut: ck.cut ?? -1,
       area: ck.area,
       ...(trap || {}),
+    };
+  }
+  const fs = findFaceSplitDetail(P, st, faceArr);
+  if (fs) {
+    return {
+      kind: 'area',
+      subkind: 'faceSplit',
+      reason: fs.reason,
+      ...(fs.trapped ? { trapped: fs.trapped } : {}),
+      ...(fs.compA ? { compA: fs.compA, compB: fs.compB } : {}),
     };
   }
   return null;

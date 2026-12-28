@@ -495,6 +495,10 @@ export function explainImagineStep(P, { rule, info, targets, roles, nudgeRoles, 
         if (faces) faces = { ...faces, problem: [...(faces.problem || []), end.face] };
         else faces = { in: [], out: [], clue: [], focus: [], problem: [end.face] };
       }
+      if (end.problemFaces && end.problemFaces.length) {
+        if (faces) faces = { ...faces, problem: [...(faces.problem || []), ...end.problemFaces] };
+        else faces = { in: [], out: [], clue: [], focus: [], problem: [...end.problemFaces], anchored: true };
+      }
       const formatChain = (items, totalCount) => {
         if (!items.length) return `: ${end.text}.`;
         const omitted = totalCount - items.length;
