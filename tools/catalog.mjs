@@ -941,11 +941,11 @@ addMultiTierBook({
   label: '🏛️ Quad Monolith (12×12)',
   group: 'Slitherlink',
   sub: 'Block Slitherlink',
-  tiers: '4,8,8,4',
-  expertPlus: 4,
-  blurb: '24 tasting puzzles on a 12×12 square grid with four symmetric 3×3 monoliths separated by 2-square lanes, across Beginner through Expert.',
-  pools: [{ group: 'slither-block-quad', pool: 'blockslither_quad_13x13', cols: 13, rows: 13, style: 'blockslither-quad', needs: [6, 10, 10, 6], budgetSec: 180, perPuzzleMs: 15000 }],
-  expertPlusPools: [{ group: 'slither-block-ep', pool: 'blockslither_quad_13x13', cols: 13, rows: 13, style: 'blockslither-quad', tier: 'Expert+', totalTier: 4, budgetSec: 90, perPuzzleMs: 15000 }],
+  tiers: '50,200,200,50',
+  expertPlus: 10,
+  blurb: '500 puzzles on a 12×12 square grid with four symmetric 3×3 monoliths separated by 2-square lanes, across Beginner through Expert.',
+  pools: [{ group: 'slither-block-quad', pool: 'blockslither_quad_13x13', cols: 13, rows: 13, style: 'blockslither-quad', needs: [54, 208, 208, 54], budgetSec: 420, perPuzzleMs: 15000 }],
+  expertPlusPools: [{ group: 'slither-block-quad-ep', pool: 'blockslither_quad_13x13', cols: 13, rows: 13, style: 'blockslither-quad', tier: 'Expert+', totalTier: 10, budgetSec: 360, perPuzzleMs: 20000 }],
 });
 
 // ============================================================ Mid-loop Classic & Bonus
