@@ -461,7 +461,7 @@ test('createNavigator prefetchBook deduplicates in-flight fetches, respects save
   const sampleCsv = 'name,rows,cols,clues,solution,rules,tier,score\n'
     + 'P1,4,4,0:0:B;3:3:B,6aa95##55##53aa9,blackWall,Beginner,4\n';
   const store = createStore(makeMemoryStorage());
-  const progress = createProgressTracker(store, { persist: (k, v) => store.set(k, v) });
+  const progress = createProgressTracker(store, (k, v) => store.set(k, v));
 
   const resolvers = new Map();
   const calls = [];
@@ -562,4 +562,12 @@ test('createNavigator prefetchBook deduplicates in-flight fetches, respects save
   assert.equal(stuckEnsured, 1);
   resolvers.get('data/masyu-stuck.csv')(sampleCsv);
   await new Promise((r) => setTimeout(r, 0));
+
+  // openRandomFrom on a *-stuck book must await onEnsureStuckStates before opening the puzzle
+  navState.loaded.clear();
+  const rndP = nav.openRandomFrom(navState.books[3], () => ({ idx: 0, allSolved: false }));
+  resolvers.get('data/masyu-stuck.csv')(sampleCsv);
+  const rndRes = await rndP;
+  assert.equal(rndRes.ok, true);
+  assert.equal(stuckEnsured, 2, 'openRandomFrom must ensure stuck states are loaded before opening a *-stuck puzzle');
 });

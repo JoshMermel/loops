@@ -93,7 +93,7 @@ export function computeHint(P, marks, { maxWeight = Infinity } = {}) {
   const st = stateFromMarks(P, marks);
   if (!sol) {
     const chk = cloneState(st);
-    if (!propagate(P, chk) || contradiction(P, chk) || buildFaceParity(P, chk, { buildGraph: false, useClues: true, useSlither: Boolean(P.hasSlither) }).conflict) {
+    if (!propagate(P, chk) || contradiction(P, chk) || buildFaceParity(P, chk, { buildGraph: false, useClues: true, useSlither: Boolean(P.hasSlither || P.hasBlockSlither) }).conflict) {
       return { kind: 'wrong', wrongEdges: [], wrongClues: [], total: 0, contradiction: true };
     }
   }

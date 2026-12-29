@@ -1759,3 +1759,31 @@ test('imagine atomic folding handles unextended Mid-loop vertex dots (midSymExte
   const expS = explainStep(Ps, stepS, initialState(Ps));
   assert.ok(expS.text.includes('Imagine the white Shingoki 2 at C3 goes vertically') && expS.text.includes('must go horizontally'), expS.text);
 });
+
+test('computeImagineProofBounds includes Castle Wall clue cell and face via castleIdx', () => {
+  const Pc = compile({
+    name: 'cw_proof_bounds',
+    rows: 6,
+    cols: 6,
+    clues: [],
+    castle: [{ r: 4, c: 4, wall: 'W', dir: 'L', n: 1 }],
+  });
+  const eTop = Pc.ed[(0 * 6 + 0) * 4 + 1]; // edge A1-B1
+  const step = {
+    rule: 'imagineChain',
+    tier: 'Expert',
+    weight: 90,
+    sets: [['e', eTop, E_OFF]],
+    info: {
+      edge: eTop,
+      hyp: E_ON,
+      deduce: E_OFF,
+      area: false,
+      steps: [{ rule: 'noEarlyClose', sets: [['e', eTop, E_OFF]], info: { edge: eTop, a: 0, b: 1, castleIdx: 0 } }],
+      broke: { kind: 'castle', castleIdx: 0 },
+    },
+  };
+  const exp = explainStep(Pc, step, null);
+  assert.ok(exp.proofBounds, 'expected proofBounds to be computed');
+  assert.ok(exp.proofBounds.maxR >= 4 && exp.proofBounds.maxC >= 4, `expected proofBounds to include Castle Wall clue at (4,4), got ${JSON.stringify(exp.proofBounds)}`);
+});

@@ -488,3 +488,30 @@ test('re-entrant onAuthStateChanged for the same user during mismatch modal does
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(store.get(OWNER_KEY), 'bob');
 });
+
+test('offline clearAllAndSync preserves owner so a different account signing in next is never wiped', async () => {
+  const backend = memoryBackend({
+    [OWNER_KEY]: 'alice',
+    [CLEARED_KEY]: '100',
+    loops_solved: JSON.stringify(['a1']),
+  });
+  const store = createStore(backend);
+  const sync = createCloudSync({ store, firebaseAdapter: null, win: null });
+
+  // Alice clears progress while offline/signed out
+  sync.clearAllAndSync();
+  assert.equal(store.get(OWNER_KEY), 'alice', 'OWNER_KEY must stay scoped to alice while CLEARED_KEY is pending');
+  assert.equal(shouldAutoLoadFirebase(store), true, 'auto-load must remain enabled so alice reconnects');
+
+  // Bob signs in on the same browser next — Alice's pending clear must NOT wipe Bob's cloud solves!
+  const { adapter, docs, triggerAuth } = makeFakeFirebase({
+    alice: { solved: ['a1'], clearedAt: 100 },
+    bob: { solved: ['b1', 'b2'], bookCounts: { 'intro-masyu': { n: 2, v: 'v1' } } },
+  });
+  sync.connectSdk(adapter);
+  await triggerAuth({ uid: 'bob', email: 'bob@example.com' });
+
+  assert.equal(store.get(OWNER_KEY), 'bob');
+  assert.deepEqual(docs.get('bob').solved.sort(), ['b1', 'b2'], 'Bob cloud solves must remain intact');
+  assert.deepEqual(JSON.parse(store.get('loops_solved') || '[]').sort(), ['b1', 'b2']);
+});

@@ -177,7 +177,13 @@ export function createNavigator({
     const seq = ++openBookSeq;
     let raw;
     try {
-      raw = await fetchBook(chosen);
+      const [bookRows] = await Promise.all([
+        fetchBook(chosen),
+        chosen.id === 'armory' && onEnsureArmoryStates ? onEnsureArmoryStates()
+          : chosen.id.endsWith('-stuck') && onEnsureStuckStates ? onEnsureStuckStates()
+          : null,
+      ]);
+      raw = bookRows;
     } catch {
       if (seq === openBookSeq) {
         toast(!isOnline()

@@ -1258,3 +1258,32 @@ test('Block Slitherlink hint highlights render multi-square blocks and merged bl
   assert.equal(inPaths.length, 2, 'merged blank tiles passed by faceRep must emit full-tile <path class="hint-face-in"> shapes');
   assert.equal(inRects.length, 0, 'merged blank tiles must not highlight only a disconnected 1x1 faceRep <rect>');
 });
+
+test('face annotation badges offset away from Vertex Slitherlink numbers instead of colliding with center text', () => {
+  const P = compile({
+    name: 'vs_badge_offset',
+    rows: 4,
+    cols: 4,
+    clues: [],
+    vslither: [{ r: 1, c: 1, n: 3 }],
+  });
+  const fakeEl = { innerHTML: '', addEventListener() {} };
+  const board = new Board(fakeEl, {});
+  board.setPuzzle(P);
+  board.render(
+    { edges: new Uint8Array(P.numEdges), faces: new Uint8Array(9) },
+    { clueState: [] },
+    { annotations: [{ kind: 'face', id: 4, n: 1, tone: 'ref' }] },
+  );
+  const m = /<text class="hint-badge-text" x="([^"]+)" y="([^"]+)">1<\/text>/.exec(fakeEl.innerHTML);
+  assert.ok(m, 'expected face badge text element');
+  const bx = Number(m[1]), by = Number(m[2]);
+  // Center of face (1,1) is (PAD + 1.5*S, PAD + 1.5*S) = (24 + 66, 24 + 66) = (90, 90)
+  const centerX = 24 + 1.5 * CELL_SIZE;
+  const centerY = 24 + 1.5 * CELL_SIZE;
+  assert.ok(
+    Math.hypot(bx - centerX, by - centerY) > 5,
+    `badge on numbered Vertex Slitherlink square should offset to a corner, not sit at center (${bx}, ${by})`,
+  );
+  assert.ok(fakeEl.innerHTML.includes('width="14"'), 'offset corner badge should shrink to 14px');
+});

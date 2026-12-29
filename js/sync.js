@@ -447,7 +447,6 @@ export function createCloudSync({
     const hadOwner = Boolean(user || store.get(OWNER_KEY));
     const lastCleared = Number(store.get(CLEARED_KEY)) || 0;
     dropProgress(store);
-    if (!user) store.del(OWNER_KEY);
 
     if (hadOwner) {
       const clearedAt = Math.max(Date.now(), lastCleared + 1);

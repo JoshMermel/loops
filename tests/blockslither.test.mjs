@@ -504,3 +504,36 @@ test('blockFaceOpposite explains board-edge Outside sides concisely without repe
   assert.match(ex.text, /board edge/i, 'explicitly mention the board edge when Outside sides are on EXT');
   assert.match(ex.text, /2 Outside sides.*2 Inside sides/i, 'state concrete Outside and Inside border counts');
 });
+
+test('computeHint detects Block Slitherlink even-perimeter parity contradictions on solution-less puzzles', async () => {
+  const { computeHint } = await import('../js/hintstep.js');
+  // 2x1 block at (0,0)-(0,1) has perimeter 6 (even) with n=1 (odd); all 6 neighbors are EXT (outside border)
+  // except its two bottom neighbors (1,0) and (1,1). Mark bottom-left edge OFF and bottom-right edge OFF ->
+  // all 6 neighbors of the block are in EXT (even XOR sum = 0 !== 1), impossible by polyomino mod-2 parity!
+  const P = compile({
+    name: 'bs_solless_parity',
+    rows: 4,
+    cols: 4,
+    clues: [],
+    blocks: [{ cells: [[0, 0], [0, 1]], n: 1 }],
+  });
+  const m = {
+    edges: new Uint8Array(P.numEdges),
+    autoE: new Uint8Array(P.numEdges),
+    faces: new Uint8Array((P.rows - 1) * (P.cols - 1)),
+    autoF: new Uint8Array((P.rows - 1) * (P.cols - 1)),
+  };
+  // Connect all 3 interior neighbors of the 2x1 block — (0,2), (1,0), and (1,1) — to EXT via X edges
+  // without touching any edge of the 1-block itself!
+  const eTop02 = P.faceEdges[(0 * 3 + 2) * 4 + 0];
+  const eLeft10 = P.faceEdges[(1 * 3 + 0) * 4 + 3];
+  const eMid1011 = P.faceEdges[(1 * 3 + 0) * 4 + 1];
+  m.edges[eTop02] = 2;   // (0,2) == EXT
+  m.edges[eLeft10] = 2;  // (1,0) == EXT
+  m.edges[eMid1011] = 2; // (1,1) == (1,0) == EXT
+  // Now every single neighbor around the 2x1 block (n=1) is in EXT: block = EXT => 0 ON edges (!=1);
+  // block != EXT => 6 ON edges (!=1). Without applyBlockSlitherParity, buildFaceParity misses the conflict!
+  const h = computeHint(P, m);
+  assert.equal(h.kind, 'wrong', `expected contradiction on solution-less Block Slitherlink, got ${h.kind} (${h.rule})`);
+  assert.equal(h.contradiction, true);
+});

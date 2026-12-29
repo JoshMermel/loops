@@ -115,7 +115,11 @@ function computeImagineProofBounds(P, info, rawSteps, chain, finalState) {
       if (m.dir === 'C') addCell(m.cell);
       else { addCell(m.a); addCell(m.b); }
     }
-    if (inf.castleIdx >= 0 && P.castle && P.castle[inf.castleIdx]) addFace(P.castle[inf.castleIdx].f);
+    if (inf.castleIdx >= 0 && P.castle && P.castle[inf.castleIdx]) {
+      const cw = P.castle[inf.castleIdx];
+      addCell(cw.cell);
+      if (cw.face >= 0) addFace(cw.face);
+    }
     if (inf.corralIdx >= 0 && P.corral && P.corral[inf.corralIdx]) addFace(P.corral[inf.corralIdx].f);
     const myi = inf.myIdx >= 0 ? inf.myIdx : inf.myopiaIdx;
     if (myi >= 0 && P.myopia && P.myopia[myi]) addFace(P.myopia[myi].f);
