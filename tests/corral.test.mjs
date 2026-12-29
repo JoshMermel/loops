@@ -1483,3 +1483,25 @@ test('imagineLocal Corral lookahead respects known Outside shading in st.face (C
   const bogus = step.info.steps.find((inner) => inner.rule === 'corralBound' && inner.info.face === 2 && inner.info.mode === 'overshootCap');
   assert.equal(bogus, undefined, 'imagineLocal must not falsely claim 6 at C1-D2 overshoots into already-Outside C5-D6..C7-D8');
 });
+
+test('face-aware Corral propagate and bestImagineCore pre-filter respect explicit st.face shading', () => {
+  // 1. Direct propagate + captureCorralParityBase check:
+  //    Corral clue 2 at (0,0) (Inside). Mark (0,1) Outside and (1,0) Outside in st.face only (no edges set).
+  //    Both orthogonal exits from (0,0) are now blocked by Outside squares, so max visible is 1 < 2 -> contradiction!
+  const P = compile({ name: 'kr_prop_face', rows: 4, cols: 4, clues: [], corral: [{ r: 0, c: 0, n: 2 }] });
+  const st = initialState(P);
+  st.face = new Uint8Array(9);
+  st.face[0 * 3 + 1] = FACE_OUT;
+  st.face[1 * 3 + 0] = FACE_OUT;
+  assert.equal(propagate(P, st), false, 'propagate must detect Corral contradiction from explicit st.face shading');
+
+  // 2. Real puzzle regression (CORRAL-7X7-EXPERT-465):
+  //    Right after corralReachCut shades F4-G5 Inside (face-only), imagineChain must catch F6-F7=OFF
+  //    directly instead of missing it in the pre-filter and falling back to an extra tryEdge step.
+  const row = parseCsv(
+    'name,rows,cols,clues,solution,rules,tier,score\n'
+    + 'CORRAL-7X7-EXPERT-465,8,8,0:0:K3;0:5:K4;2:1:K4;2:3:K4;2:6:K3;3:0:K7;3:2:K10;5:5:K4;5:6:K4;6:3:K2,6aac#6c#3ac5#55##693c53c69##39#53aaac6a9###693ac###56aa9###39###,tryEdge,Expert,1084\n',
+  )[0];
+  const r = rate(compile(row));
+  assert.equal(r.counts.tryEdge || 0, 1, `expected face-aware pre-filter to replace 1 tryEdge with imagineChain, got tryEdge=${r.counts.tryEdge}`);
+});

@@ -183,8 +183,7 @@ export function isFoldedAtomicStep0(P, edge, step0, grayCell = -1) {
     for (let d = 0; d < 4; d++) if (P.faceEdges[f4 + d] === edge) return true;
   }
   if ((step0.rule === 'geradeOneWall' || step0.rule === 'geradeTurnExtend'
-    || step0.rule === 'shingokiWhiteAxis' || step0.rule === 'shingokiBlackWall'
-    || step0.rule === 'balanceWhiteHalf')
+    || step0.rule === 'shingokiBlackWall' || step0.rule === 'balanceWhiteHalf')
     && (step0.info.cell === P.edgeA[edge] || step0.info.cell === P.edgeB[edge])) return true;
   return false;
 }
@@ -2147,6 +2146,7 @@ function bestImagineCore(P, st, {
     hasGray: Boolean(st.hasGray),
     shColor: st.hasGrayShingoki ? propShColorBuf.subarray(0, P.N) : null,
     hasGrayShingoki: Boolean(st.hasGrayShingoki),
+    face: st.face || null,
     cycle: false,
   };
 

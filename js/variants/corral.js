@@ -52,7 +52,7 @@ let activeCorralBaseSnap = null;
 export function captureCorralParityBase(P, stBase) {
   if (!P.hasCorral) return null;
   const e = stBase.e;
-  const bp = buildBasicParity(P, e, true, true);
+  const bp = buildBasicParity(P, e, true, true, stBase.face);
   if (bp.conflict) return null;
   const fr = P.rows - 1, fc = P.cols - 1, F = fr * fc, V = F + 1;
   const K = P.corral.length;
@@ -1093,7 +1093,7 @@ export function propagateCorralParity(P, st, setEdge) {
     return okTail;
   }
 
-  const bp = buildBasicParity(P, e, true, true);
+  const bp = buildBasicParity(P, e, true, true, st.face);
   if (bp.conflict) return false;
 
   const { nUnk, compress, diff, outMask } = bp;
