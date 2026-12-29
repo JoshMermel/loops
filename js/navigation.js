@@ -33,6 +33,7 @@ export function createNavigator({
   onEnsureStuckStates = null,
   resolveArmoryRule = null,
   isOnline = () => true,
+  isSaveData = () => Boolean(typeof navigator !== 'undefined' && navigator.connection && navigator.connection.saveData),
   persistProgress,
   toast,
   loadMarks,
@@ -47,17 +48,42 @@ export function createNavigator({
   let openBookSeq = 0;
   let defaultBookId = null;
   let prevRegularBookId = null;
+  const inFlight = new Map();
+  let prefetchActive = 0;
+  const MAX_PREFETCH = 2;
 
   const setDefaultBookId = (id) => { defaultBookId = id; };
 
-  async function fetchBook(entry) {
-    if (entry.puzzles) return entry.puzzles;
-    if (state.loaded.has(entry.id)) return state.loaded.get(entry.id);
-    const text = await fetchText(entry.file);
-    const raw = parseCsv(text);
-    if (!raw.length) throw new Error('empty book');
-    state.loaded.set(entry.id, raw);
-    return raw;
+  function fetchBook(entry) {
+    if (entry.puzzles) return Promise.resolve(entry.puzzles);
+    if (state.loaded.has(entry.id)) return Promise.resolve(state.loaded.get(entry.id));
+    if (inFlight.has(entry.id)) return inFlight.get(entry.id);
+    const p = (async () => {
+      const text = await fetchText(entry.file);
+      const raw = parseCsv(text);
+      if (!raw.length) throw new Error('empty book');
+      state.loaded.set(entry.id, raw);
+      return raw;
+    })().finally(() => {
+      inFlight.delete(entry.id);
+    });
+    inFlight.set(entry.id, p);
+    return p;
+  }
+
+  function prefetchBook(entry) {
+    if (!entry || !entry.file || entry.puzzles) return false;
+    if (state.loaded.has(entry.id) || inFlight.has(entry.id)) return false;
+    if (!isOnline() || isSaveData()) return false;
+    if (prefetchActive >= MAX_PREFETCH) return false;
+    prefetchActive++;
+    fetchBook(entry).catch(() => {}).finally(() => { prefetchActive--; });
+    if (entry.id === 'armory' && onEnsureArmoryStates) {
+      Promise.resolve(onEnsureArmoryStates()).catch(() => {});
+    } else if (entry.id.endsWith('-stuck') && onEnsureStuckStates) {
+      Promise.resolve(onEnsureStuckStates()).catch(() => {});
+    }
+    return true;
   }
 
   const readBookIndices = () => readJsonObject(store, KEY_BOOK_IDX);
@@ -300,6 +326,7 @@ export function createNavigator({
 
   return {
     fetchBook,
+    prefetchBook,
     openPuzzle,
     openBook,
     openRandomFrom,

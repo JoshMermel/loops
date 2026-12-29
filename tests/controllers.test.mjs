@@ -456,3 +456,110 @@ test('marksFromArmoryState styles marks for player Auto-X/Auto-Shade settings an
   assert.equal(stuckEnsured, 1);
   assert.equal(ensured, 1);
 });
+
+test('createNavigator prefetchBook deduplicates in-flight fetches, respects saveData/offline, caps concurrency, and recovers from errors', async () => {
+  const sampleCsv = 'name,rows,cols,clues,solution,rules,tier,score\n'
+    + 'P1,4,4,0:0:B;3:3:B,6aa95##55##53aa9,blackWall,Beginner,4\n';
+  const store = createStore(makeMemoryStorage());
+  const progress = createProgressTracker(store, { persist: (k, v) => store.set(k, v) });
+
+  const resolvers = new Map();
+  const calls = [];
+  let online = true;
+  let saveData = false;
+  let failNext = false;
+  let stuckEnsured = 0;
+
+  const navState = {
+    books: [
+      { id: 'b1', name: 'B1', file: 'data/b1.csv', count: 1 },
+      { id: 'b2', name: 'B2', file: 'data/b2.csv', count: 1 },
+      { id: 'b3', name: 'B3', file: 'data/b3.csv', count: 1 },
+      { id: 'masyu-stuck', name: 'Masyu Stuck', file: 'data/masyu-stuck.csv', count: 1 },
+      { id: 'mem-only', name: 'In-memory', puzzles: [] },
+    ],
+    groups: [],
+    loaded: new Map(),
+    book: null,
+    idx: 0,
+    baseP: null,
+    rotP: null,
+    P: null,
+    rotated: false,
+    rotOverride: null,
+    marks: null,
+    undo: [],
+    redo: [],
+    hint: null,
+    lastCell: -1,
+    solved: false,
+  };
+
+  const nav = createNavigator({
+    state: navState,
+    store,
+    progress,
+    sessionHistory: createSessionHistory(10),
+    fetchText: (file) => {
+      calls.push(file);
+      if (failNext) {
+        failNext = false;
+        return Promise.reject(new Error('network blip'));
+      }
+      return new Promise((resolve) => { resolvers.set(file, resolve); });
+    },
+    onEnsureStuckStates: async () => { stuckEnsured++; },
+    isOnline: () => online,
+    isSaveData: () => saveData,
+    persistProgress: (k, v) => store.set(k, v),
+    toast: () => {},
+    loadMarks: (puz) => progress.loadMarks(puz),
+    getViewportSpace: () => ({ availW: 600, availH: 600 }),
+  });
+
+  // Respects saveData and offline flags, and ignores non-file books
+  saveData = true;
+  assert.equal(nav.prefetchBook(navState.books[0]), false);
+  saveData = false;
+  online = false;
+  assert.equal(nav.prefetchBook(navState.books[0]), false);
+  online = true;
+  assert.equal(nav.prefetchBook(navState.books[4]), false);
+  assert.equal(calls.length, 0);
+
+  // Starts prefetch, deduplicates repeat hover & concurrent fetchBook()
+  assert.equal(nav.prefetchBook(navState.books[0]), true);
+  assert.equal(nav.prefetchBook(navState.books[0]), false, 'duplicate prefetch while in-flight is skipped');
+  const openPromise = nav.fetchBook(navState.books[0]);
+  assert.deepEqual(calls, ['data/b1.csv'], 'fetchBook reuses the exact in-flight prefetch promise');
+
+  // Caps concurrent background prefetches at 2
+  assert.equal(nav.prefetchBook(navState.books[1]), true);
+  assert.equal(nav.prefetchBook(navState.books[2]), false, '3rd concurrent prefetch blocked by cap');
+
+  // Resolving b1 & b2 finishes openPromise and frees prefetch slots
+  resolvers.get('data/b1.csv')(sampleCsv);
+  resolvers.get('data/b2.csv')(sampleCsv);
+  const raw1 = await openPromise;
+  assert.equal(raw1.length, 1);
+  assert.equal(navState.loaded.has('b1'), true);
+  await new Promise((r) => setTimeout(r, 0));
+
+  // Already-loaded book skips prefetch
+  assert.equal(nav.prefetchBook(navState.books[0]), false);
+
+  // Failed prefetch does not poison inFlight: subsequent fetchBook retries cleanly
+  failNext = true;
+  assert.equal(nav.prefetchBook(navState.books[2]), true);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(navState.loaded.has('b3'), false);
+  const retryP = nav.fetchBook(navState.books[2]);
+  resolvers.get('data/b3.csv')(sampleCsv);
+  assert.equal((await retryP).length, 1);
+
+  // Prefetching a *-stuck book also pre-warms stuck states
+  assert.equal(nav.prefetchBook(navState.books[3]), true);
+  assert.equal(stuckEnsured, 1);
+  resolvers.get('data/masyu-stuck.csv')(sampleCsv);
+  await new Promise((r) => setTimeout(r, 0));
+});

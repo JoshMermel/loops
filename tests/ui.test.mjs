@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import {
   bookPathOf, bookPathsOf, countTextForBook, resolvePickerView, classifyBrowseSections,
   buildArmoryBrowseSections, booksUnderPickerPath, pickRandomBook, pickRandomPuzzleIndex,
+  renderBookPickerDom,
 } from '../js/bookpicker.js';
 import { formatHintHeader } from '../js/hint_ui.js';
 import { createOfflineUI } from '../js/offline_ui.js';
@@ -856,6 +857,73 @@ test('js/modals.js manages inert/focus/escape cleanly and wires backup export/im
     assert.equal(fakePrintBody.classList.contains('printing-booklet'), false);
     assert.equal(printRootEl.children.length, 0);
     assert.ok(pm.modal);
+  } finally {
+    globalThis.document = prevDoc;
+  }
+});
+
+test('renderBookPickerDom binds onPrefetch on book rows and single-book cards while skipping currentBookId', () => {
+  const prevDoc = globalThis.document;
+  const makeNode = (tag) => {
+    const listeners = new Map();
+    const n = {
+      tag,
+      className: '',
+      textContent: '',
+      children: [],
+      attrs: new Map(),
+      classList: { toggle() {}, add() {}, remove() {} },
+      append(...kids) { this.children.push(...kids); },
+      setAttribute(k, v) { this.attrs.set(k, v); },
+      addEventListener(ev, fn) {
+        if (!listeners.has(ev)) listeners.set(ev, []);
+        listeners.get(ev).push(fn);
+      },
+      fire(ev) { for (const fn of listeners.get(ev) || []) fn(); },
+    };
+    return n;
+  };
+  const collectByClass = (root, cls, out = []) => {
+    if (root.className && root.className.split(/\s+/).includes(cls)) out.push(root);
+    for (const ch of root.children || []) collectByClass(ch, cls, out);
+    return out;
+  };
+  globalThis.document = { createElement: (tag) => makeNode(tag) };
+  try {
+    const groups = [
+      { name: 'Start here', icon: '🌱' },
+      { name: 'Masyu', icon: '⚪', subs: { Classic: { icon: '🏛' } } },
+    ];
+    const books = [
+      { id: 'intro', name: 'Intro', group: 'Start here', file: 'data/intro.csv', count: 10 },
+      { id: 'm1', name: 'Masyu Beg', group: 'Masyu', sub: 'Classic', file: 'data/m1.csv', count: 500 },
+      { id: 'm2', name: 'Masyu Med', group: 'Masyu', sub: 'Classic', file: 'data/m2.csv', count: 500 },
+    ];
+    const prefetched = [];
+    const body = makeNode('div');
+
+    // Root view: "Start here" unwraps to single book `intro` -> pointerenter triggers onPrefetch
+    renderBookPickerDom({
+      body, groups, books, path: [], solvedCounts: {}, currentBookId: 'm1',
+      onPick: () => {}, onNavigate: () => {}, onPrefetch: (b) => prefetched.push(b.id),
+    });
+    const cards = collectByClass(body, 'bp-card');
+    cards[0].fire('pointerenter'); // Start here -> onlyBook 'intro'
+    cards[1].fire('pointerenter'); // Masyu folder -> not a single book
+    assert.deepEqual(prefetched, ['intro']);
+
+    // Leaf book list: skips already-open `m1`, prefetches `m2` on focus / touchstart
+    prefetched.length = 0;
+    renderBookPickerDom({
+      body, groups, books, path: ['Masyu', 'Classic'], solvedCounts: {}, currentBookId: 'm1',
+      onPick: () => {}, onNavigate: () => {}, onPrefetch: (b) => prefetched.push(b.id),
+    });
+    const rows = collectByClass(body, 'bp-book');
+    assert.equal(rows.length, 2);
+    rows[0].fire('pointerenter'); // m1 (currentBookId) -> skipped
+    rows[1].fire('focus');        // m2 -> prefetched
+    rows[1].fire('touchstart');   // m2 -> prefetched
+    assert.deepEqual(prefetched, ['m2', 'm2']);
   } finally {
     globalThis.document = prevDoc;
   }

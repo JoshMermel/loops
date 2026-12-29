@@ -201,7 +201,7 @@ export function resolvePickerView(baseGroups, allBooks, path = [], solvedCounts 
 
 export function renderBookPickerDom({
   body, groups, books, path, solvedCounts, currentBookId, onPick, onNavigate,
-  onOpenBuilder = null, onRemoveBook = null, onRandom = null,
+  onOpenBuilder = null, onRemoveBook = null, onRandom = null, onPrefetch = null,
 }) {
   body.textContent = '';
   const el = (tag, cls, text) => {
@@ -209,6 +209,13 @@ export function renderBookPickerDom({
     if (cls) e.className = cls;
     if (text !== undefined) e.textContent = text;
     return e;
+  };
+  const bindPrefetch = (node, book) => {
+    if (!onPrefetch || !book || !book.file || (currentBookId && book.id === currentBookId)) return;
+    const trigger = () => onPrefetch(book);
+    node.addEventListener('pointerenter', trigger, { passive: true });
+    node.addEventListener('focus', trigger, { passive: true });
+    node.addEventListener('touchstart', trigger, { passive: true });
   };
   const effGroups = [...groups];
   if (onOpenBuilder && !effGroups.some((g) => g.name === 'Puzzle Builder')) {
@@ -281,6 +288,9 @@ export function renderBookPickerDom({
         if (c.onlyBook) onPick(c.onlyBook);
         else onNavigate(c.nextPath);
       });
+      if (c.onlyBook && !c.openBuilder && !(c.name === 'Puzzle Builder' && onOpenBuilder) && !(c.name === 'Your files' && onRemoveBook)) {
+        bindPrefetch(node, c.onlyBook);
+      }
       grid.append(node);
     }
     body.append(grid);
@@ -300,6 +310,7 @@ export function renderBookPickerDom({
       count.classList.toggle('bp-count-done', item.count.done);
       node.append(text, count);
       node.addEventListener('click', () => onPick(b));
+      bindPrefetch(node, b);
       if (onRemoveBook && b.id && b.id.startsWith('file:')) {
         const row = el('div', 'bp-book-row');
         const label = b.group === 'Puzzle Builder' ? 'Clear' : 'Remove';

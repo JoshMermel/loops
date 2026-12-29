@@ -474,19 +474,42 @@ function cancelHint() {
 
 const workerPuzzleKey = (P) => `${puzzleHash(P)}:${P.rows}x${P.cols}`;
 
-let hintWarmEnabled = false;
+const isSaveData = () => Boolean(typeof navigator !== 'undefined' && navigator.connection && navigator.connection.saveData);
 
-function scheduleHintWarm(targetP) {
-  if (!hintWarmEnabled || !targetP || state.solved) return;
+let hintWarmEnabled = false;
+let hintWarmTimer = 0;
+
+function scheduleHintWarm(targetP, { immediate = false } = {}) {
+  clearTimeout(hintWarmTimer);
+  hintWarmTimer = 0;
+  if (!targetP || state.solved) return;
   const go = () => {
     if (state.P !== targetP || state.solved || hintRunner.busy) return;
+    hintWarmEnabled = true;
     hintRunner.warm({
       key: workerPuzzleKey(targetP),
       puzzle: serializePuzzleForWorker(targetP),
     });
   };
-  if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 600 });
-  else setTimeout(go, 150);
+  const queueIdle = () => {
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 600 });
+    else setTimeout(go, 150);
+  };
+  if (hintWarmEnabled || immediate) {
+    queueIdle();
+  } else if (!isSaveData()) {
+    // Background-warm the hint worker after initial paint so first-click Hint has zero cold-start delay.
+    hintWarmTimer = setTimeout(() => {
+      hintWarmTimer = 0;
+      queueIdle();
+    }, 1500);
+  }
+}
+
+function warmHintsNow() {
+  if (!state.P || state.solved) return;
+  hintWarmEnabled = true;
+  scheduleHintWarm(state.P, { immediate: true });
 }
 
 function applyHintMove(item) {
@@ -643,7 +666,7 @@ const nav = createNavigator({
   onBooksChanged: () => renderBookPicker([]),
 });
 const {
-  openPuzzle, openBook, openRandomFrom, savedBookPos, restoreFileBook,
+  prefetchBook, openPuzzle, openBook, openRandomFrom, savedBookPos, restoreFileBook,
   appendCustomPuzzle, deleteCurrentCustomPuzzle, removeFileBook, openSharedCustomPuzzle,
 } = nav;
 
@@ -707,7 +730,11 @@ $('redo-btn').addEventListener('click', redo);
 $('reset-btn').addEventListener('click', reset);
 $('turn-btn').addEventListener('click', toggleTurn);
 $('check-btn').addEventListener('click', checkSoFar);
-$('hint-btn').addEventListener('click', () => hint());
+const hintBtn = $('hint-btn');
+hintBtn.addEventListener('click', () => hint());
+hintBtn.addEventListener('pointerenter', warmHintsNow, { passive: true });
+hintBtn.addEventListener('focus', warmHintsNow, { passive: true });
+hintBtn.addEventListener('touchstart', warmHintsNow, { passive: true });
 
 async function shareCurrentPuzzle() {
   if (!state.book || !state.baseP) return;
@@ -918,6 +945,7 @@ function renderBookPicker(path = []) {
     },
     onRemoveBook: (b) => { removeFileBook(b); },
     onRandom: (scopeBooks) => { openRandomPuzzleFrom(scopeBooks); },
+    onPrefetch: (b) => { prefetchBook(b); },
   });
 }
 const bookModal = modalManager.setupModal('book-modal', 'book-btn', () => renderBookPicker([]));
