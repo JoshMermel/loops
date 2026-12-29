@@ -747,6 +747,10 @@
         "Water Walk": {
           "icon": "🌊",
           "blurb": "Visit every numbered land circle — cross at most 2 consecutive water tiles in a row, and match each number to the length of its uninterrupted land stretch."
+        },
+        "Vertex Slitherlink": {
+          "icon": "📐",
+          "blurb": "Each corner-bracketed number (0–4) inside a square counts how many of that square’s four corners (dots) the single closed loop visits."
         }
       }
     }
@@ -5151,14 +5155,45 @@
       "blurb": "24 Water Walk tasting puzzles across Beginner through Expert — cross at most 2 consecutive water tiles, and match each numbered circle to its continuous land-section length."
     },
     {
+      "id": "vslither-intro",
+      "name": "Vertex Slitherlink intro",
+      "label": "🌱 Intro (5×5–5×6)",
+      "file": "data/vslither-intro.csv",
+      "count": 24,
+      "v": "ef934fbce5",
+      "tiers": {
+        "Beginner": 24
+      },
+      "group": "Labs",
+      "sub": "Vertex Slitherlink",
+      "blurb": "Small 5×5 and 5×6 square (6×6–6×7 dot) Beginner Vertex Slitherlink warm-ups, easiest first."
+    },
+    {
+      "id": "vslither-7x7",
+      "name": "Vertex Slitherlink (7×7)",
+      "label": "📐 Vertex Slitherlink (7×7)",
+      "file": "data/vslither-7x7.csv",
+      "count": 24,
+      "v": "20fd087632",
+      "tiers": {
+        "Beginner": 4,
+        "Medium": 8,
+        "Hard": 8,
+        "Expert": 4
+      },
+      "group": "Labs",
+      "sub": "Vertex Slitherlink",
+      "blurb": "24 Vertex Slitherlink tasting puzzles (7×7 squares / 8×8 dots) across Beginner through Expert — each bracketed number (0–4) counts how many of its four corners the loop visits."
+    },
+    {
       "id": "armory",
       "name": "Armory (How-to-solve examples)",
       "label": "Armory",
       "group": "Hidden",
       "file": "data/armory.csv",
-      "count": 177,
+      "count": 185,
       "hidden": true,
-      "v": "8d824aa08c"
+      "v": "d1e81c357e"
     }
   ]
 }

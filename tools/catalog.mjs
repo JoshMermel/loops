@@ -289,6 +289,10 @@ export const MANIFEST_META = {
           icon: '🌊',
           blurb: 'Visit every numbered land circle — cross at most 2 consecutive water tiles in a row, and match each number to the length of its uninterrupted land stretch.',
         },
+        'Vertex Slitherlink': {
+          icon: '📐',
+          blurb: 'Each corner-bracketed number (0–4) inside a square counts how many of that square’s four corners (dots) the single closed loop visits.',
+        },
       },
     },
   ],
@@ -1791,6 +1795,34 @@ addMultiTierBook({
   tiers: '4,8,8,4',
   blurb: '24 Water Walk tasting puzzles across Beginner through Expert — cross at most 2 consecutive water tiles, and match each numbered circle to its continuous land-section length.',
   pools: [{ group: 'labs-waterwalk', pool: 'waterwalk_8x8', cols: 8, rows: 8, style: 'waterwalk', needs: [6, 12, 12, 6], budgetSec: 150, perPuzzleMs: 10000 }],
+});
+
+BOOK_RECIPES.push({
+  id: 'vslither-intro',
+  name: 'Vertex Slitherlink intro',
+  label: '🌱 Intro (5×5–5×6)',
+  group: 'Labs',
+  sub: 'Vertex Slitherlink',
+  glob: 'intro_vslither_6x6,intro_vslither_6x7',
+  limit: 24,
+  onlyTier: 'Beginner',
+  balanceGroups: true,
+  blurb: 'Small 5×5 and 5×6 square (6×6–6×7 dot) Beginner Vertex Slitherlink warm-ups, easiest first.',
+});
+POOL_JOBS.push(
+  makePoolJob({ group: 'labs-vslither', pool: 'intro_vslither_6x6', cols: 6, rows: 6, style: 'vslither', tier: 'Beginner', total: 16, budgetSec: 60, perPuzzleMs: 6000 }),
+  makePoolJob({ group: 'labs-vslither', pool: 'intro_vslither_6x7', cols: 7, rows: 6, style: 'vslither', tier: 'Beginner', total: 16, budgetSec: 60, perPuzzleMs: 8000 }),
+);
+
+addMultiTierBook({
+  id: 'vslither-7x7',
+  name: 'Vertex Slitherlink (7×7)',
+  label: '📐 Vertex Slitherlink (7×7)',
+  group: 'Labs',
+  sub: 'Vertex Slitherlink',
+  tiers: '4,8,8,4',
+  blurb: '24 Vertex Slitherlink tasting puzzles (7×7 squares / 8×8 dots) across Beginner through Expert — each bracketed number (0–4) counts how many of its four corners the loop visits.',
+  pools: [{ group: 'labs-vslither', pool: 'vslither_8x8', cols: 8, rows: 8, style: 'vslither', needs: [6, 12, 12, 6], budgetSec: 150, perPuzzleMs: 10000 }],
 });
 
 

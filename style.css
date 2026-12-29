@@ -355,6 +355,27 @@ button.ghost { background: transparent; }
 :root[data-theme="dark"] #board .slither-num.bad {
   fill: #ff6b6b; paint-order: stroke; stroke: var(--cell-bg); stroke-width: 3px; stroke-linejoin: round;
 }
+:is(#board, .help-fig) .vslither-corners {
+  fill: none; stroke: var(--clue-ink); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
+  opacity: 0.46; pointer-events: none;
+}
+.help-fig .vslither-corners { stroke-width: 1.05; }
+#board .vslither-corners.done,
+#board.solved .vslither-corners { opacity: 0.22; }
+:is(#board, .help-fig) .vslither-corners.bad { stroke: var(--clue-bad); opacity: 0.9; }
+:root[data-theme="dark"] #board .vslither-corners.bad { stroke: #ff6b6b; opacity: 0.95; }
+:is(#board, .help-fig) .vslither-num {
+  fill: var(--clue-ink); font-size: 20px; font-weight: 700;
+  text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
+  paint-order: stroke; stroke: var(--cell-bg); stroke-width: 2.4px; stroke-linejoin: round;
+}
+.help-fig .vslither-num { font-size: 11px; stroke-width: 0; }
+#board .vslither-num.done,
+#board.solved .vslither-num { opacity: 0.42; }
+:is(#board, .help-fig) .vslither-num.bad { fill: var(--clue-bad); }
+:root[data-theme="dark"] #board .vslither-num.bad {
+  fill: #ff6b6b; paint-order: stroke; stroke: var(--cell-bg); stroke-width: 3px; stroke-linejoin: round;
+}
 :is(#board, .help-fig) .corral-badge {
   fill: rgba(255, 255, 255, 0.92); stroke: #525d6b; stroke-width: 1.75; pointer-events: none;
 }
@@ -1247,6 +1268,10 @@ svg [hidden] { display: none; }
 :root #print-root .print-rule-card .help-fig .ww-num-circle.bad { fill: #fff; stroke: #555; stroke-dasharray: 3 2; }
 :root #print-root .print-rule-card .help-fig .ww-num-text { fill: #111; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
 :root #print-root .print-rule-card .help-fig .ww-num-text.bad { fill: #555; }
+:root #print-root .print-rule-card .help-fig .vslither-corners { fill: none; stroke: #666; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; opacity: 0.85; }
+:root #print-root .print-rule-card .help-fig .vslither-corners.bad { stroke: #555; stroke-dasharray: 2.5 1.5; }
+:root #print-root .print-rule-card .help-fig .vslither-num { fill: #111; font-weight: 700; text-anchor: middle; dominant-baseline: central; stroke: none; }
+:root #print-root .print-rule-card .help-fig .vslither-num.bad { fill: #555; }
 :root #print-root .print-rule-card .help-fig .bs-block-fill { fill: #f3f4f6; }
 :root #print-root .print-rule-card .help-fig .bs-block-fill.bad { fill: rgba(0, 0, 0, 0.12); }
 :root #print-root .print-rule-card .help-fig .bs-block-border { fill: none; stroke: #555; stroke-width: 1.6; stroke-dasharray: 4 3; }

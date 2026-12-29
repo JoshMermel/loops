@@ -17,7 +17,7 @@ function isTurn(a, b, c, cols) {
  * Enumerates every undirected simple cycle on the grid and checks all active clue rules directly on the cycle's vertices.
  */
 export function referenceCount(p) {
-  const { rows, cols, clues = [], slither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], balance = [], regions = null, regionVisits = [], detour = [], blocks = [], dotchi = [], waterwalk = [], fullBoard = false, givens = [], voids = [] } = p;
+  const { rows, cols, clues = [], slither = [], vslither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], balance = [], regions = null, regionVisits = [], detour = [], blocks = [], dotchi = [], waterwalk = [], fullBoard = false, givens = [], voids = [] } = p;
   const N = rows * cols;
   const voidSet = new Set([
     ...voids.map((v) => v.r * cols + v.c),
@@ -332,6 +332,14 @@ export function referenceCount(p) {
       if (cycEdges.has(edgeKey(c, d))) cnt++;
       if (cycEdges.has(edgeKey(a, c))) cnt++;
       if (cnt !== sc.n) return false;
+    }
+
+    // Check Vertex Slitherlink face numbers independently (visited corner count)
+    for (const vs of vslither) {
+      const a = vs.r * cols + vs.c;
+      const cnt = (visited[a] ? 1 : 0) + (visited[a + 1] ? 1 : 0)
+        + (visited[a + cols] ? 1 : 0) + (visited[a + cols + 1] ? 1 : 0);
+      if (cnt !== vs.n) return false;
     }
 
     // Check Corral face numbers independently via Jordan-curve ray-casting

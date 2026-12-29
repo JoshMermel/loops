@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Loops</title>
-  <meta name="description" content="Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Geradeweg, Shingoki, Balance Loop, Simple Loop, Labs, and hybrid loop logic puzzles in your browser: 116,000+ verified unique puzzles graded by human solving rules, hints that explain the logic, and printable booklets.">
+  <meta name="description" content="Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Geradeweg, Shingoki, Balance Loop, Simple Loop, Labs, and hybrid loop logic puzzles in your browser: 116,100+ verified unique puzzles graded by human solving rules, hints that explain the logic, and printable booklets.">
   <meta name="theme-color" content="#1976d2">
   <meta property="og:title" content="Loops — Single-Loop Logic Puzzles">
-  <meta property="og:description" content="116,000+ verified unique loop logic puzzles in your browser — Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Geradeweg, Shingoki, Balance Loop, Simple Loop, Hybrids, and Labs — with hints that explain the logic, Auto-Shade, dark mode, and printable booklets.">
+  <meta property="og:description" content="116,100+ verified unique loop logic puzzles in your browser — Masyu, Slitherlink, Mid-loop, Castle Wall, Corral, Geradeweg, Shingoki, Balance Loop, Simple Loop, Hybrids, and Labs — with hints that explain the logic, Auto-Shade, dark mode, and printable booklets.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://joshmermelstein.com/loops/">
   <meta property="og:image" content="https://joshmermelstein.com/loops/og-image.png">
@@ -906,6 +906,36 @@
                   <text class="ww-num-text" x="23" y="66" font-size="9">7</text>
                 </svg>
                 <figcaption class="bad-text">✕ 3 water tiles in a row</figcaption>
+              </figure>
+            </div>
+          </div>
+          <div class="help-rule-card help-rule-card--wide" id="help-card-vslither" hidden>
+            <div class="help-rule-title">Vertex Slitherlink</div>
+            <p class="help-rule-desc">Each corner-bracketed number (<b>0–4</b>) sits inside a square and counts how many of that square’s <b>four corners (dots)</b> the loop visits — not how many sides it uses. Blank squares can have any number of visited corners.</p>
+            <div class="help-diagrams">
+              <figure class="help-fig">
+                <svg viewBox="0 0 112 88" aria-label="Valid Vertex Slitherlink: 4 visits all 4 corners, 3 visits 3 corners, 1 visits 1 corner">
+                  <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
+                  <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
+                  <path class="vslither-corners" d="M26.6 27.9V25.6H28.9M39.1 25.6H41.4V27.9M41.4 38.1V40.4H39.1M28.9 40.4H26.6V38.1"/>
+                  <text class="vslither-num" x="34" y="33" font-size="11">4</text>
+                  <path class="vslither-corners" d="M48.6 27.9V25.6H50.9M61.1 25.6H63.4V27.9M63.4 38.1V40.4H61.1M50.9 40.4H48.6V38.1"/>
+                  <text class="vslither-num" x="56" y="33" font-size="11">3</text>
+                  <path class="vslither-corners" d="M70.6 49.9V47.6H72.9M83.1 47.6H85.4V49.9M85.4 60.1V62.4H83.1M72.9 62.4H70.6V60.1"/>
+                  <text class="vslither-num" x="78" y="55" font-size="11">1</text>
+                  <path class="hr-line" d="M23 22H67V44H45V66H23Z"/>
+                </svg>
+                <figcaption class="ok-text">✓ Visited corners: 4, 3, and 1</figcaption>
+              </figure>
+              <figure class="help-fig">
+                <svg viewBox="0 0 112 88" aria-label="Invalid Vertex Slitherlink: a 1 square cannot have a side on the loop because each side visits 2 corners">
+                  <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
+                  <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
+                  <path class="vslither-corners bad" d="M48.6 27.9V25.6H50.9M61.1 25.6H63.4V27.9M63.4 38.1V40.4H61.1M50.9 40.4H48.6V38.1"/>
+                  <text class="vslither-num bad" x="56" y="33" font-size="11">1</text>
+                  <path class="hr-line-bad" d="M23 22H45V44H23Z"/>
+                </svg>
+                <figcaption class="bad-text">✕ 1 visits 2 corners along a side</figcaption>
               </figure>
             </div>
           </div>

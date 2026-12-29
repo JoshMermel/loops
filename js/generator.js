@@ -27,6 +27,7 @@ import { DETOUR_STYLES, generateDetourPuzzle } from './gen/detour.js';
 import { BLOCK_SLITHER_STYLES, generateBlockSlitherPuzzle } from './gen/blockslither.js';
 import { DOTCHI_STYLES, generateDotchiPuzzle } from './gen/dotchi.js';
 import { WATERWALK_STYLES, generateWaterwalkPuzzle } from './gen/waterwalk.js';
+import { VSLITHER_STYLES, generateVslitherPuzzle } from './gen/vslither.js';
 import { VERTEX_HYBRID_STYLES, generateVertexHybridPuzzle } from './gen/vertex_hybrids.js';
 
 export {
@@ -55,6 +56,7 @@ const STYLE_DISPATCH = [
   { styles: BLOCK_SLITHER_STYLES, run: generateBlockSlitherPuzzle },
   { styles: DOTCHI_STYLES, run: generateDotchiPuzzle },
   { styles: WATERWALK_STYLES, run: generateWaterwalkPuzzle },
+  { styles: VSLITHER_STYLES, run: generateVslitherPuzzle },
   { styles: VERTEX_HYBRID_STYLES, run: generateVertexHybridPuzzle },
 ];
 

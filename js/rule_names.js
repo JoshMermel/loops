@@ -241,6 +241,18 @@ export const RULE_NAMES = {
   wwNoWaterEscape: 'Land section needs a water exit',
   wwReachForce: 'Water Walk forced land reach',
 
+  // ---- Vertex Slitherlink
+  vslitherZero: 'Vertex Slitherlink 0',
+  vslitherOneSides: 'Only one corner left',
+  vslitherSatisfied: 'Satisfied corner count',
+  vslitherCornerComplete: 'Forced corner count',
+  vslitherCornerOverflow: 'Corner would overshoot',
+  vslitherForcedShare: 'Shared forced corners',
+  vslitherCornerExit: 'Forced outer exit',
+  vslitherAdjDiff: 'Adjacent clue difference',
+  vslitherAdjCap: 'Adjacent clue far-side cap',
+  vslitherCornerProtect: 'Protected corner cascade',
+
   // ---- Cross-genre Hybrids
   corralThroughSlither3: 'Corral ray meets Slitherlink 3',
   slitherBlackCorner: 'Black circle on Slitherlink 2',

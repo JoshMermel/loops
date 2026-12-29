@@ -244,6 +244,23 @@ const GOLDEN = [
     sym: '4x4||WW:0:0:2;1:1:W;1:3:W;2:3:W;3:2:3',
   },
   {
+    label: 'vslither',
+    raw: {
+      rows: 4,
+      cols: 4,
+      clues: [],
+      vslither: [
+        { r: 0, c: 0, n: 0 },
+        { r: 0, c: 2, n: 3 },
+        { r: 1, c: 1, n: 2 },
+        { r: 2, c: 0, n: 1 },
+        { r: 2, c: 2, n: 4 },
+      ],
+    },
+    hash: '18aqqls12rvbfa',
+    sym: '4x4||VS:0:0:0;0:2:1;1:1:2;2:0:3;2:2:4',
+  },
+  {
     label: 'hybrid-multi',
     raw: {
       rows: 5,

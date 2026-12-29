@@ -101,6 +101,12 @@ import {
 import {
   isWaterwalkEdge, waterwalkContradiction, findEasyWaterwalkStep, findMediumWaterwalkStep,
 } from './variants/waterwalk_rules.js';
+import {
+  firstUnsatisfiedVslither, firstUnsatisfiedVslitherOnClose,
+} from './variants/vslither.js';
+import {
+  isVslitherEdge, vslitherContradiction, findEasyVslitherStep, findMediumVslitherStep,
+} from './variants/vslither_rules.js';
 
 // Explicit per-variant fast path (mirrors js/logic.js propagate()) to avoid virtual dispatch in lookahead.
 export const isFrontierEdge = (P, st, x) => (
@@ -118,6 +124,7 @@ export const isFrontierEdge = (P, st, x) => (
   || isBlockSlitherEdge(P, x)
   || isDotchiEdge(P, x)
   || isWaterwalkEdge(P, x)
+  || isVslitherEdge(P, x)
 );
 
 export const LOCAL_MAX = 63;  // imagineLocal (60..63) sits in Hard after direct named Hard rules (<= 58)
@@ -138,6 +145,7 @@ const MEDIUM_INNER_RULES = new Set([
   'blockMergedChain', 'blockLineIn', 'blockSubsetSum', 'blockCornerBranch', 'blockDiagTransfer', 'blockTightVertex', 'blockPair', 'blockCornerSplit',
   'dotchiModeConflict', 'dotchiBothModes',
   'wwDiffMerge', 'wwShortMerge', 'wwForcedWaterExit',
+  'vslitherCornerOverflow', 'vslitherForcedShare', 'vslitherCornerExit', 'vslitherAdjDiff',
 ]);
 
 /** True when an area/topological contradiction is compact & easy for a human to spot (Hard with an atomic/channel hypothetical). */
@@ -754,6 +762,12 @@ export function easyContradiction(P, st, scope = null) {
     if (wwc) return wwc;
   }
 
+  // 3q. Vertex Slitherlink visited-corner contradiction
+  if (P.hasVslither) {
+    const vsc = vslitherContradiction(P, st);
+    if (vsc) return vsc;
+  }
+
   // 4. Early closed loop (or 2 cycles) — skip when no E_ON edge was added in the hypothesis
   if (scope) {
     if (!scope.checkCycle) return null;
@@ -907,6 +921,13 @@ export function easyContradiction(P, st, scope = null) {
       if (badWw >= 0) {
         const wwc = waterwalkContradiction(P, st);
         return wwc || { kind: 'earlyClose', wwIdx: badWw };
+      }
+    }
+    if (P.hasVslither) {
+      const badVs = firstUnsatisfiedVslither(P, e);
+      if (badVs >= 0) {
+        const vsc = vslitherContradiction(P, st);
+        return vsc || { kind: 'earlyClose', vsIdx: badVs };
       }
     }
   }
@@ -1125,6 +1146,10 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
   }
   if (P.hasWaterwalk) {
     const emitted = findEasyWaterwalkStep(P, st, tryEmit);
+    if (emitted) return emitted;
+  }
+  if (P.hasVslither) {
+    const emitted = findEasyVslitherStep(P, st, tryEmit);
     if (emitted) return emitted;
   }
 
@@ -1375,6 +1400,10 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
       const emitted = findMediumWaterwalkStep(P, st, tryEmit);
       if (emitted) return emitted;
     }
+    if (P.hasVslither) {
+      const emitted = findMediumVslitherStep(P, st, tryEmit);
+      if (emitted) return emitted;
+    }
   }
 
   // 8. noEarlyClose (skip when no E_ON / LOOP cell has been added in this hypothesis)
@@ -1432,7 +1461,8 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
     const blockIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0) ? -1 : firstUnsatisfiedBlockSlitherOnClose(P, st, x);
     const drIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || blockIdx >= 0) ? -1 : firstUnsatisfiedDotchiOnClose(P, st, x);
     const wwIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || blockIdx >= 0 || drIdx >= 0) ? -1 : firstUnsatisfiedWaterwalkOnClose(P, st, x);
-    if (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || blockIdx >= 0 || drIdx >= 0 || wwIdx >= 0) {
+    const vsIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || blockIdx >= 0 || drIdx >= 0 || wwIdx >= 0) ? -1 : firstUnsatisfiedVslitherOnClose(P, st, x);
+    if (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || blockIdx >= 0 || drIdx >= 0 || wwIdx >= 0 || vsIdx >= 0) {
       const info = slFace >= 0 ? { edge: x, a, b, slitherFace: slFace }
         : midIdx >= 0 ? { edge: x, a, b, midIdx }
         : castleIdx >= 0 ? { edge: x, a, b, castleIdx }
@@ -1447,6 +1477,7 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
         : blockIdx >= 0 ? { edge: x, a, b, blockIdx }
         : drIdx >= 0 ? { edge: x, a, b, drIdx }
         : wwIdx >= 0 ? { edge: x, a, b, wwIdx }
+        : vsIdx >= 0 ? { edge: x, a, b, vsIdx }
         : { edge: x, a, b };
       const step = tryEmit('noEarlyClose', [['e', x, E_OFF]], info);
       if (step) return step;
@@ -2071,6 +2102,13 @@ function candidateEdges(P, st, frontierOnly = false) {
   }
   if (P.hasWaterwalk) {
     for (let k = 0; k < P.waterwalk.length; k++) near[P.waterwalk[k].cell] = 1;
+  }
+  if (P.hasVslither) {
+    const vc = P.vsCorners;
+    for (let k = 0; k < P.vslither.length; k++) {
+      const k4 = k * 4;
+      near[vc[k4]] = 1; near[vc[k4 + 1]] = 1; near[vc[k4 + 2]] = 1; near[vc[k4 + 3]] = 1;
+    }
   }
   const secondary = [];
   for (let x = 0; x < numEdges; x++) {

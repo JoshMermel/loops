@@ -76,12 +76,14 @@ import { detourVariant } from './detour.js';
 import { blockSlitherVariant } from './blockslither.js';
 import { dotchiVariant } from './dotchi.js';
 import { waterwalkVariant } from './waterwalk.js';
+import { vslitherVariant } from './vslither.js';
 
 export const VARIANTS = Object.freeze([
   corralVariant,
   castlewallVariant,
   midloopVariant,
   slitherlinkVariant,
+  vslitherVariant,
   inoutVariant,
   myopiaVariant,
   geradewegVariant,
@@ -110,6 +112,7 @@ export const VARIANTS_CANONICAL = Object.freeze([
   blockSlitherVariant,
   dotchiVariant,
   waterwalkVariant,
+  vslitherVariant,
 ]);
 
 /** Return the ordered list of variant descriptors active on puzzle `P`. */
