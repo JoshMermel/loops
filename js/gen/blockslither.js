@@ -8,6 +8,23 @@
 import { compile, solve, isSolved, encodeSolution } from '../logic.js';
 import { TIERS, RULES, rate, solvedByRules } from '../rating.js';
 import { DR, DC } from '../constants.js';
+import { hasSwastika2x2Grid, hasSwastika2x2Puzzle } from '../variants/_regions.js';
+
+function hasSwastika2x2Blocks(fr, fc, blockList) {
+  const idAt = new Int16Array(fr * fc).fill(-1);
+  let tid = 0;
+  for (let i = 0; i < blockList.length; i++) {
+    const b = blockList[i];
+    if (b.faces) {
+      for (let k = 0; k < b.faces.length; k++) idAt[b.faces[k]] = tid;
+    } else if (b.cells) {
+      for (let k = 0; k < b.cells.length; k++) idAt[b.cells[k][0] * fc + b.cells[k][1]] = tid;
+    }
+    tid++;
+  }
+  for (let f = 0; f < fr * fc; f++) if (idAt[f] < 0) idAt[f] = tid++;
+  return hasSwastika2x2Grid(fr, fc, (r, c) => idAt[r * fc + c]);
+}
 
 const BEGINNER_UPTO = RULES.findIndex((r) => !r.free && r.tier !== 'Beginner');
 const MEDIUM_UPTO = RULES.findIndex((r) => !r.free && r.tier !== 'Beginner' && r.tier !== 'Medium');
@@ -1023,7 +1040,7 @@ function generatePentominoBlockSlither({
   while (Date.now() < deadline && attempts < maxAttempts) {
     attempts++;
     const tiling = samplePentominoTiling(fr, fc, rand);
-    if (!tiling) continue;
+    if (!tiling || hasSwastika2x2Blocks(fr, fc, tiling)) continue;
 
     // Collect valid monochromatic simple loops with 4..8 pentominoes Inside
     const validMasks = [];
@@ -1182,6 +1199,7 @@ export function generateBlockSlitherPuzzle(opts) {
     if (!built) continue;
     const { merged, singles } = built;
     if (merged.length < minMerged) continue;
+    if (hasSwastika2x2Blocks(fr, fc, merged)) continue;
 
     // Shuffle singles and merged blocks separately
     const shuf = (arr) => {
@@ -1289,7 +1307,7 @@ export function generateBlockSlitherPuzzle(opts) {
 
     // `curRes` already completed exhaustively (`!exceeded && count === 1`) on `curP`.
     const res = curRes;
-    if (!isSolved(curP, res.solutions[0].e)) continue;
+    if (!isSolved(curP, res.solutions[0].e) || hasSwastika2x2Puzzle(curP)) continue;
 
     const rated = rate(curP);
     if (wantUnsolved) {

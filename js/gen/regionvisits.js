@@ -1,7 +1,7 @@
 // Entry-Exit (k=1) & Double Back (k=2) puzzle generators (pure Node-side solution-first generators).
 import { compile, solve, E_ON } from '../logic.js';
 import { rate, solvedByRules, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
-import { canonicalizeRegions } from '../variants/_regions.js';
+import { canonicalizeRegions, hasSwastika2x2Grid, hasSwastika2x2Puzzle } from '../variants/_regions.js';
 import {
   shuffle, edgesEqual,
   BEGINNER_UPTO, MEDIUM_UPTO,
@@ -145,8 +145,9 @@ function generateEntryExit({
             ? [mergedArc, ...arcs.slice(1, i)]
             : [...arcs.slice(0, i), mergedArc, ...arcs.slice(j + 1)];
           const candP = compileArcs(nextArcs);
+          if (hasSwastika2x2Puzzle(candP)) continue;
           const check = solve(candP, { limit: 2, maxNodes: pruneNodeCap });
-          if (check.exceeded || check.count !== 1) continue;
+          if (check.exceeded || check.count !== 1 || hasSwastika2x2Puzzle(P)) continue;
           if (mediumOnly && !solvedByRules(candP, MEDIUM_UPTO).solved) continue;
           const r = rate(candP);
           if (!isWithin(r)) continue;
@@ -165,7 +166,7 @@ function generateEntryExit({
     // Aesthetic check: at least 4 rooms and not all 2-cell rooms
     if (arcs.length < minRegions) continue;
     const maxLen = Math.max(...arcs.map((a) => a.length));
-    if (maxLen < 3) continue;
+    if (maxLen < 3 || hasSwastika2x2Puzzle(P)) continue;
 
     const rated = cachedRated || rate(P);
     if (!rateMatchesTarget(rated, { wantUnsolved, allowUnsolved, maxTierIdx, targetTier })) continue;
@@ -230,7 +231,8 @@ function generateDoubleBack({
         for (let ni = 0; ni < nbRegs.length; ni++) {
           const r2 = nbRegs[ni];
           regions[u] = r2;
-          if (countBorderCrossings(emptyFull, sol1, regions, r1) === 4
+          if (!hasSwastika2x2Grid(rows, cols, (rr, cc) => regions[rr * cols + cc])
+            && countBorderCrossings(emptyFull, sol1, regions, r1) === 4
             && countBorderCrossings(emptyFull, sol1, regions, r2) === 4
             && isRegionConnected(rows, cols, regions, r1, 2)) {
             if (countBorderCrossings(emptyFull, sol2, regions, r1) !== 4
@@ -252,7 +254,7 @@ function generateDoubleBack({
       sol1 = check.solutions[0].e;
     }
 
-    if (check.exceeded || check.count !== 1) continue;
+    if (check.exceeded || check.count !== 1 || hasSwastika2x2Puzzle(P)) continue;
 
     // Fast tier filter before full rate()
     if (beginnerOnly && !solvedByRules(P, fastUpto).solved) continue;

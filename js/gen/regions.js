@@ -1,6 +1,6 @@
 // Shared region-partition samplers for Entry-Exit, Double Back, Detour, and future region genres (Node-only).
 import { E_ON } from '../logic.js';
-import { canonicalizeRegions } from '../variants/_regions.js';
+import { canonicalizeRegions, hasSwastika2x2Grid } from '../variants/_regions.js';
 import { shuffle } from './core.js';
 
 /** Extract the ordered vertex cycle `[v_0, v_1, ..., v_{L-1}]` from a single closed loop `edges`. */
@@ -134,7 +134,10 @@ export function randomOrganicRegions(rows, cols, rand, { numRegions, minSize = 2
       }
     } while (merged);
 
-    if (assigned === N) return canonicalizeRegions(Array.from(reg));
+    if (assigned === N) {
+      const out = canonicalizeRegions(Array.from(reg));
+      if (!hasSwastika2x2Grid(rows, cols, (r, c) => out[r * cols + c])) return out;
+    }
   }
   return null;
 }

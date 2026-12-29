@@ -2362,9 +2362,9 @@ Each dot with fewer open internal exits than segments it still needs must cross 
 
 <a href="../index.html?book=armory&puzzle=95&rule=regionBorderFloor"><img src="images/regionBorderFloor.svg" width="480" alt="regionBorderFloor hint example"></a>
 
-*ARMORY-95 (8×8, after 12 earlier hints). Click the picture to open this exact board position in the app.*
+*ARMORY-95 (8×8, after 13 earlier hints). Click the picture to open this exact board position in the app.*
 
-> Hint says: "Inside the highlighted region, dot D3 lacks enough open internal neighbors and must force at least 1 more border crossing, using up all remaining crossings of its 4-crossing limit: draw D3–E3; cross out 4 edges."
+> Hint says: "Inside the highlighted region, dots B1 and B7 lack enough open internal neighbors and must force at least 2 more border crossings, using up all remaining crossings of its 2-crossing limit: cross out 5 edges."
 
 ---
 
@@ -2552,9 +2552,9 @@ A line entering a corner of a Block Slitherlink clue forces how it turns onto th
 
 <a href="../index.html?book=armory&puzzle=100&rule=blockLineIn"><img src="images/blockLineIn.svg" width="480" alt="blockLineIn hint example"></a>
 
-*ARMORY-100 (8×8, after 1 earlier hint). Click the picture to open this exact board position in the app.*
+*ARMORY-100 (8×8, after 2 earlier hints). Click the picture to open this exact board position in the app.*
 
-> Hint says: "A line enters corner F7 of this 1-block, so it takes exactly one of the two borders meeting there (lengths 1 and 1); either choice forces the remaining borders to reach 1 loop side: cross out 4 edges."
+> Hint says: "A line enters corner A7 of the highlighted 3, so it takes exactly one of the two borders meeting there (lengths 1 and 1); either choice forces the remaining borders to reach 3 loop sides: draw A6–B6 and B6–B7."
 
 ---
 
@@ -2594,9 +2594,9 @@ Two Block Slitherlink clues meeting diagonally at an open corner share the verte
 
 <a href="../index.html?book=armory&puzzle=103&rule=blockDiagTransfer"><img src="images/blockDiagTransfer.svg" width="480" alt="blockDiagTransfer hint example"></a>
 
-*ARMORY-103 (8×8, after 1 earlier hint). Click the picture to open this exact board position in the app.*
+*ARMORY-103 (8×8, the empty board). Click the picture to open this exact board position in the app.*
 
-> Hint says: "The 3 and the diagonal 3 meet diagonally at B3, and neither can leave both borders there blank — since B3 fits at most 2 segments, each takes exactly 1 border at B3: draw 4 segments."
+> Hint says: "The 3 and the diagonal 3 meet diagonally at B2, and neither can leave both borders there blank — since B2 fits at most 2 segments, each takes exactly 1 border at B2: draw 4 segments."
 
 ---
 
@@ -2610,7 +2610,7 @@ A Block Slitherlink clue bordering both Inside and Outside (or opposite-colored)
 
 *ARMORY-159 (8×8, after 6 earlier hints). Click the picture to open this exact board position in the app.*
 
-> Hint says: "This 2-block touches 2 Outside sides (board edge) and 1 Inside side — either coloring forces its other borders (cross out D2–E2 and E2–E3)."
+> Hint says: "This 4-block touches 2 Outside sides (board edge) and 1 Inside side — either coloring forces its other borders (draw D2–E2 and E2–F2)."
 
 ---
 
@@ -2664,9 +2664,9 @@ Spending a tight Block Slitherlink clue’s remaining blank or drawn budget on o
 
 <a href="../index.html?book=armory&puzzle=157&rule=blockTightVertex"><img src="images/blockTightVertex.svg" width="480" alt="blockTightVertex hint example"></a>
 
-*ARMORY-157 (8×8, after 14 earlier hints). Click the picture to open this exact board position in the app.*
+*ARMORY-157 (8×8, after 17 earlier hints). Click the picture to open this exact board position in the app.*
 
-> Hint says: "Leaving the marked border blank forces all of this 2-square 4-block’s other borders onto the loop, giving F3 three segments: draw G1–G2 and G2–G3."
+> Hint says: "Leaving the marked border blank forces all of this 2-square 4-block’s other borders onto the loop, giving D5 three segments: draw E5–E6 and E6–E7."
 
 ---
 
@@ -2676,11 +2676,11 @@ Spending a tight Block Slitherlink clue’s remaining blank or drawn budget on o
 
 Two adjacent Block Slitherlink clues interact: saturating one tight block’s remaining blank or drawn budget would immediately break its neighbor’s count.
 
-<a href="../index.html?book=armory&puzzle=100&rule=blockPair"><img src="images/blockPair.svg" width="480" alt="blockPair hint example"></a>
+<a href="../index.html?book=armory&puzzle=158&rule=blockPair"><img src="images/blockPair.svg" width="480" alt="blockPair hint example"></a>
 
-*ARMORY-100 (8×8, the empty board). Click the picture to open this exact board position in the app.*
+*ARMORY-158 (8×8, after 2 earlier hints). Click the picture to open this exact board position in the app.*
 
-> Hint says: "Leaving the marked border blank forces all of this 2-square 4-block’s other borders onto the loop, forcing more than 1 loop side on the neighboring 2-square 1-block: draw F7–G7 and G7–H7."
+> Hint says: "Leaving the marked border blank forces all of this 2-square 5-block’s other borders onto the loop, forcing more than 1 loop side on the neighboring 2-square 1-block: draw E3–E4."
 
 ---
 
@@ -2690,11 +2690,11 @@ Two adjacent Block Slitherlink clues interact: saturating one tight block’s re
 
 At a corner where an outside branch meets two undecided borders of a Block Slitherlink clue, merging or bypassing that corner would immediately break a vertex or neighboring block.
 
-<a href="../index.html?book=armory&puzzle=158&rule=blockCornerSplit"><img src="images/blockCornerSplit.svg" width="480" alt="blockCornerSplit hint example"></a>
+<a href="../index.html?book=armory&puzzle=103&rule=blockCornerSplit"><img src="images/blockCornerSplit.svg" width="480" alt="blockCornerSplit hint example"></a>
 
-*ARMORY-158 (8×8, after 10 earlier hints). Click the picture to open this exact board position in the app.*
+*ARMORY-103 (8×8, after 6 earlier hints). Click the picture to open this exact board position in the app.*
 
-> Hint says: "Leaving the branch at E3 blank merges this 2-square 2-block’s two borders there into a length-4 corridor that must be crossed out, leaving the neighboring 4-square 6-block too few open sides to reach 6 — so the loop must enter E3: draw D3–E3."
+> Hint says: "Bypassing the 2 at corner C6 forces all of its other borders onto the loop, giving B7 three segments — so the line cannot bypass at C6: cross out C6–D6."
 
 ---
 

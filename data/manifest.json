@@ -1893,7 +1893,7 @@
       "group": "Slitherlink",
       "sub": "Block Slitherlink",
       "blurb": "Small 5×5 and 6×6 Beginner Jigsaw Block Slitherlink warm-ups with merged polyomino tiles, easiest first.",
-      "v": "bb4cdf916f"
+      "v": "a63964c42d"
     },
     {
       "id": "blockslither-jigsaw-8x8",
@@ -1910,7 +1910,7 @@
       "group": "Slitherlink",
       "sub": "Block Slitherlink",
       "blurb": "500 compact 7×7 full-tiled Jigsaw Block Slitherlink puzzles across Beginner through Expert (polyomino tiles with clean unnumbered tiles and occasional merged 0s).",
-      "v": "fe71a5ed5f"
+      "v": "9eeb2ea050"
     },
     {
       "id": "blockslither-jigsaw-10x10",
@@ -1918,7 +1918,7 @@
       "label": "🧱 Jigsaw (10×10)",
       "file": "data/blockslither-jigsaw-10x10.csv",
       "count": 510,
-      "v": "18b1b37ba1",
+      "v": "0f3f55de05",
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
@@ -1944,7 +1944,7 @@
       "group": "Slitherlink",
       "sub": "Block Slitherlink",
       "blurb": "500 puzzles tiled by all 12 free pentominoes (one of each) on a 6×10 rectangle, across Beginner through Expert.",
-      "v": "91d580df42"
+      "v": "6b732709ee"
     },
     {
       "id": "blockslither-center-8x8",
@@ -4966,7 +4966,7 @@
         "Hard": 203,
         "Expert": 50
       },
-      "v": "22f05e6179"
+      "v": "d78b63c6d8"
     },
     {
       "id": "doubleback-intro",
@@ -4980,7 +4980,7 @@
       "tiers": {
         "Beginner": 100
       },
-      "v": "fcb6c4adf0"
+      "v": "0fcb6f68d6"
     },
     {
       "id": "doubleback-8x8",
@@ -4997,7 +4997,7 @@
         "Hard": 202,
         "Expert": 58
       },
-      "v": "79dd2b6617"
+      "v": "8fd4600e2a"
     },
     {
       "id": "detour-intro",
@@ -5011,14 +5011,14 @@
       "tiers": {
         "Beginner": 100
       },
-      "v": "110c2f4903"
+      "v": "ccc6500717"
     },
     {
       "id": "detour-8x8",
       "name": "Detour (8×8)",
       "label": "↪️ Detour (8×8)",
       "file": "data/detour-8x8.csv",
-      "count": 513,
+      "count": 520,
       "group": "Labs",
       "sub": "Detour",
       "blurb": "500 Detour puzzles across all four difficulties (Beginner through Expert), plus Expert+ and oversized 12×12 bonus finales.",
@@ -5026,9 +5026,9 @@
         "Beginner": 50,
         "Medium": 200,
         "Hard": 200,
-        "Expert": 63
+        "Expert": 70
       },
-      "v": "54c326e96c"
+      "v": "144ff878cc"
     },
     {
       "id": "uchisoto-intro",
@@ -5210,7 +5210,7 @@
       "file": "data/armory.csv",
       "count": 185,
       "hidden": true,
-      "v": "e78e987458"
+      "v": "c232ffbfde"
     }
   ]
 }

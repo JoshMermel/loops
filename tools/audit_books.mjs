@@ -22,6 +22,7 @@ import {
   parseCsv, compile, solve, decodeSolution, encodeSolution, isSolved, symmetryKey, solutionSymmetryKey,
 } from '../js/logic.js';
 import { VARIANTS_CANONICAL } from '../js/variants/index.js';
+import { hasSwastika2x2Puzzle } from '../js/variants/_regions.js';
 import { rate } from '../js/rating.js';
 import { makeRng } from '../js/generator.js';
 import { repoRoot, arg, verifyRawAndCompile, assertKnownFlags } from './_cli.mjs';
@@ -56,6 +57,10 @@ if (process.argv.includes('--worker')) {
     if (r.exceeded) return fail('uniqueness not proved: exhaustive search hit node cap');
     if (r.count !== 1) return fail(`found ${r.count} solutions`);
     if (encodeSolution(P, r.solutions[0]) !== raw.solution) return fail('unique solution differs from stored solution');
+
+    if (hasSwastika2x2Puzzle(P)) {
+      return fail('contains 2x2 swastika border motif');
+    }
 
     if (withRating) {
       const q = rate(P);

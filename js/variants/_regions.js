@@ -328,6 +328,70 @@ export function isRegionClueEdge(P, x, idxByReg) {
 }
 
 /**
+ * Return true if the `rows x cols` tile/region grid (`regAt(r, c)` -> integer ID) contains a
+ * visible 2×2-cell rotational swastika border motif (regular CW or mirrored CCW): all 4 spokes
+ * meeting an interior vertex `(vr, vc)` are borders, all 4 CW (or CCW) outer hooks of the 2×2
+ * square are borders, and all 4 opposite anti-hooks are open (merged).
+ */
+export function hasSwastika2x2Grid(rows, cols, regAt) {
+  if (rows < 4 || cols < 4) return false;
+  const bdr = (r1, c1, r2, c2) => {
+    const a = (r1 >= 0 && r1 < rows && c1 >= 0 && c1 < cols) ? regAt(r1, c1) : -999;
+    const b = (r2 >= 0 && r2 < rows && c2 >= 0 && c2 < cols) ? regAt(r2, c2) : -999;
+    return a !== b;
+  };
+  for (let vr = 2; vr <= rows - 2; vr++) {
+    for (let vc = 2; vc <= cols - 2; vc++) {
+      if (!(bdr(vr - 1, vc - 1, vr - 1, vc)
+        && bdr(vr - 1, vc, vr, vc)
+        && bdr(vr, vc - 1, vr, vc)
+        && bdr(vr - 1, vc - 1, vr, vc - 1))) continue;
+      const cw0 = bdr(vr - 2, vc, vr - 1, vc);
+      const cw1 = bdr(vr, vc, vr, vc + 1);
+      const cw2 = bdr(vr, vc - 1, vr + 1, vc - 1);
+      const cw3 = bdr(vr - 1, vc - 2, vr - 1, vc - 1);
+      const ccw0 = bdr(vr - 2, vc - 1, vr - 1, vc - 1);
+      const ccw1 = bdr(vr - 1, vc, vr - 1, vc + 1);
+      const ccw2 = bdr(vr, vc, vr + 1, vc);
+      const ccw3 = bdr(vr, vc - 2, vr, vc - 1);
+      if (cw0 && cw1 && cw2 && cw3 && !ccw0 && !ccw1 && !ccw2 && !ccw3) return true;
+      if (ccw0 && ccw1 && ccw2 && ccw3 && !cw0 && !cw1 && !cw2 && !cw3) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Return true if compiled puzzle `P` (Block Slitherlink or any region-partitioned variant)
+ * contains a visible 2×2-cell regular or mirrored swastika border motif.
+ */
+export function hasSwastika2x2Puzzle(P) {
+  if (!P) return false;
+  if (P.hasBlockSlither) {
+    const fr = P.rows - 1, fc = P.cols - 1;
+    const idAt = new Int16Array(fr * fc).fill(-1);
+    let tid = 0;
+    for (let i = 0; i < P.bsBlocks.length; i++) {
+      const fs = P.bsBlocks[i].faces;
+      for (let k = 0; k < fs.length; k++) idAt[fs[k]] = tid;
+      tid++;
+    }
+    const blanks = P.bsBlanks || [];
+    for (let i = 0; i < blanks.length; i++) {
+      const fs = blanks[i].faces;
+      for (let k = 0; k < fs.length; k++) idAt[fs[k]] = tid;
+      tid++;
+    }
+    for (let f = 0; f < fr * fc; f++) if (idAt[f] < 0) idAt[f] = tid++;
+    return hasSwastika2x2Grid(fr, fc, (r, c) => idAt[r * fc + c]);
+  }
+  if (P.hasRegions && P.regionOf) {
+    return hasSwastika2x2Grid(P.rows, P.cols, (r, c) => P.regionOf[r * P.cols + c]);
+  }
+  return false;
+}
+
+/**
  * Canonical dihedral symmetry serialization for per-region clues `{ r, c, ... }`.
  * Maps each region to its minimum transformed cell index under `(swap, flipR, flipC)` so rotations/flips match.
  */

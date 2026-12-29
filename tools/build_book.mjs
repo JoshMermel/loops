@@ -703,7 +703,7 @@ export function buildBook(opts, ctx = {}) {
   }
 
   const pad = Math.max(2, String(puzzles.length).length);
-  const tag = id.toUpperCase().replace(/[^A-Z0-9]+/g, '-');
+  const tag = (opts.namePrefix || id).toUpperCase().replace(/[^A-Z0-9]+/g, '-');
   if (sortByGroup) {
     const perGroupCount = new Map();
     puzzles.forEach((p) => {

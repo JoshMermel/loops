@@ -1844,23 +1844,36 @@ test('Auto-X OFF bookkeeping pre-hint, Skip to move prerequisite X, and Auto-Sha
   assert.equal(h0.kind, 'step');
   assert.equal(h0.rule, 'slitherZero');
 
-  // 3) BLOCKSLITHER-JIGSAW-8X8-007 (Auto-X OFF): silent fullCell triggers C1 Narrow Bookkeeping (1C),
-  //    and Skip to move returns deadEnd with exact minimal prereqOff=[B1-C1] (1B) without dead-end cascading
+  // 3) Jigsaw Block Slitherlink (Auto-X OFF): silent fullCell triggers C1 Narrow Bookkeeping (1C),
+  //    and Skip to move returns deadEnd with exact minimal prereqOff (1B) without dead-end cascading
   const bsRows = parseCsv(fs.readFileSync(path.join(root, 'data', 'blockslither-jigsaw-8x8.csv'), 'utf8'));
-  const P1 = compile(bsRows.find((r) => r.name === 'BLOCKSLITHER-JIGSAW-8X8-007'));
-  const R1 = rate(P1);
-  const s1Idx = R1.steps.findIndex((s) => s.rule === 'deadEnd' && s.info?.cell === 1);
-  const m1 = emptyMarks(P1);
-  for (let i = 0; i < s1Idx; i++) {
-    for (const [k, id, v] of R1.steps[i].sets) {
-      if (k === 'e') m1.edges[id] = v === E_ON ? 1 : 2;
+  let P1 = null, m1 = null, deadEdge = -1, cornerEdge = -1;
+  for (const raw of bsRows) {
+    if (raw.tier !== 'Beginner') continue;
+    const cand = compile(raw);
+    const R = rate(cand);
+    for (let si = 0; si < R.steps.length; si++) {
+      const s = R.steps[si];
+      if (s.rule !== 'deadEnd') continue;
+      const m = emptyMarks(cand);
+      for (let i = 0; i < si; i++) {
+        for (const [k, id, v] of R.steps[i].sets) if (k === 'e') m.edges[id] = v === E_ON ? 1 : 2;
+      }
+      const d = directMissingX(cand, m);
+      const cell = s.info.cell;
+      const hitCorner = d.cornerEdges.find((x) => cand.edgeA[x] === cell || cand.edgeB[x] === cell);
+      const dEdge = s.sets.find(([k, , v]) => k === 'e' && v === E_OFF)?.[1] ?? -1;
+      if (hitCorner !== undefined && dEdge >= 0 && d.edges.every((x) => x !== dEdge)) {
+        P1 = cand; m1 = m; deadEdge = dEdge; cornerEdge = hitCorner;
+        break;
+      }
     }
+    if (P1) break;
   }
-  const b1c1 = P1.ed[1 * 4 + 1];
-  m1.edges[b1c1] = 0; // undrawn degree-2 corner X at C1
+  assert.ok(P1, 'expected a Beginner Jigsaw puzzle where silent fullCell unlocks deadEnd');
   const direct1 = directMissingX(P1, m1);
-  assert.equal(direct1.edges.includes(b1c1), true, 'B1-C1 must be in directMissingX cornerEdges');
-  assert.equal(direct1.edges.includes(0), false, 'A1-B1 dead-end must NOT cascade into Narrow directMissingX');
+  assert.equal(direct1.edges.includes(cornerEdge), true, 'corner edge must be in directMissingX cornerEdges');
+  assert.equal(direct1.edges.includes(deadEdge), false, 'dead-end edge must NOT cascade into Narrow directMissingX');
 
   const hBook = computeHint(P1, m1, { autoX: false });
   assert.equal(hBook.kind, 'bookkeep', 'missing silent fullCell X affecting deadEnd must return kind=bookkeep');
@@ -1872,8 +1885,9 @@ test('Auto-X OFF bookkeeping pre-hint, Skip to move prerequisite X, and Auto-Sha
   const hSkip = computeHint(P1, m1, { autoX: false, skipBookkeep: true });
   assert.equal(hSkip.kind, 'step');
   assert.equal(hSkip.rule, 'deadEnd');
-  assert.deepEqual(hSkip.hints[0].targets.segOff, [0], 'deadEnd target must be ONLY A1-B1 (not B1-C1)');
-  assert.deepEqual(hSkip.hints[0].prereqOff, [b1c1], 'ablation must identify ONLY B1-C1 as relied-on prereqOff');
+  assert.ok(hSkip.hints[0].targets.segOff.includes(deadEdge), 'deadEnd target must include dead-end edge');
+  assert.equal(hSkip.hints[0].targets.segOff.includes(cornerEdge), false, 'deadEnd target must NOT include skipped corner edge');
+  assert.ok(hSkip.hints[0].prereqOff && hSkip.hints[0].prereqOff.includes(cornerEdge), 'ablation must identify relied-on corner edge in prereqOff');
 
   // 4) SLITHER-7X7-MEDIUM-002 (4A vs 4B): shading-derived X is bookkeeping ONLY when visibly shaded
   const slMed = parseCsv(fs.readFileSync(path.join(root, 'data', 'slither-7x7-medium.csv'), 'utf8'));

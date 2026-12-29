@@ -490,19 +490,22 @@ test('Quad Monolith Block Slitherlink (12x12 squares) generates valid 4-pillar p
 test('blockFaceOpposite explains board-edge Outside sides concisely without repeating the move text', async () => {
   const fs = await import('node:fs');
   const { rate } = await import('../js/rating.js');
-  const { explainStep } = await import('../js/explain.js');
+  const { explainStep, describeMarks } = await import('../js/explain.js');
   const rows = parseCsv(fs.readFileSync(new URL('../data/blockslither-jigsaw-8x8.csv', import.meta.url), 'utf8'));
-  const raw = rows.find((r) => r.name === 'BLOCKSLITHER-JIGSAW-8X8-263');
-  assert.ok(raw, 'expected BLOCKSLITHER-JIGSAW-8X8-263 in blockslither-jigsaw-8x8.csv');
-  const P = compile(raw);
-  const res = rate(P);
-  const step = res.steps.find((s) => s.rule === 'blockFaceOpposite');
-  assert.ok(step, 'expected blockFaceOpposite step on BLOCKSLITHER-JIGSAW-8X8-263');
+  let P = null, step = null;
+  for (const raw of rows) {
+    if (raw.tier !== 'Hard') continue;
+    const cand = compile(raw);
+    const s = rate(cand).steps.find((x) => x.rule === 'blockFaceOpposite' && x.info.anchored && x.info.extCount > 0 && x.info.extCount === x.info.n0 && x.info.mode !== 'subset');
+    if (s) { P = cand; step = s; break; }
+  }
+  assert.ok(P && step, 'expected a Hard Jigsaw puzzle with board-edge blockFaceOpposite step');
   const ex = explainStep(P, step);
+  const moveStr = describeMarks(P, ex.targets);
   assert.doesNotMatch(ex.text, /^Inside\/Outside shading:/, 'drop redundant Inside/Outside shading prefix');
-  assert.doesNotMatch(ex.text, /draw F1–F2/, 'do not repeat the exact move list already shown in Move:');
+  assert.equal(ex.text.includes(moveStr), false, 'do not repeat the exact move list already shown in Move:');
   assert.match(ex.text, /board edge/i, 'explicitly mention the board edge when Outside sides are on EXT');
-  assert.match(ex.text, /2 Outside sides.*2 Inside sides/i, 'state concrete Outside and Inside border counts');
+  assert.match(ex.text, /\d+ Outside sides?.*?\d+ Inside sides?/i, 'state concrete Outside and Inside border counts');
 });
 
 test('computeHint detects Block Slitherlink even-perimeter parity contradictions on solution-less puzzles', async () => {
@@ -536,4 +539,30 @@ test('computeHint detects Block Slitherlink even-perimeter parity contradictions
   const h = computeHint(P, m);
   assert.equal(h.kind, 'wrong', `expected contradiction on solution-less Block Slitherlink, got ${h.kind} (${h.rule})`);
   assert.equal(h.contradiction, true);
+});
+
+test('hasSwastika2x2Grid detects both CW and CCW 2x2 swastikas and ignores plain grids and quadrants', async () => {
+  const { hasSwastika2x2Grid, hasSwastika2x2Puzzle } = await import('../js/variants/_regions.js');
+  // 4x4 grid with CW 2x2 swastika centered at (2,2):
+  //   0 0 0 1
+  //   3 0 1 1
+  //   3 3 2 1
+  //   3 2 2 2
+  const cw = [
+    [0, 0, 0, 1],
+    [3, 0, 1, 1],
+    [3, 3, 2, 1],
+    [3, 2, 2, 2],
+  ];
+  assert.equal(hasSwastika2x2Grid(4, 4, (r, c) => cw[r][c]), true, 'CW swastika must be detected');
+  assert.equal(hasSwastika2x2Grid(4, 4, (r, c) => cw[r][3 - c]), true, 'CCW mirrored swastika must be detected');
+  assert.equal(hasSwastika2x2Grid(4, 4, (r, c) => r * 4 + c), false, 'plain 1x1 windowpane must not trigger');
+  assert.equal(hasSwastika2x2Grid(4, 4, (r, c) => (r < 2 ? 0 : 2) + (c < 2 ? 0 : 1)), false, 'plain 2x2 quadrants must not trigger');
+  const blocks = [];
+  for (let id = 0; id < 4; id++) {
+    const cells = [];
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if (cw[r][c] === id) cells.push([r, c]);
+    blocks.push({ cells, n: -1 });
+  }
+  assert.equal(hasSwastika2x2Puzzle(compile({ name: 'sw-cw', rows: 5, cols: 5, clues: [], blocks })), true);
 });

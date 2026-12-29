@@ -7,6 +7,7 @@ import { compile, parseCsv, isSolved, puzzleHash, bookContentVersion, WHITE, BLA
 import { computeHint, checkMarksAgainstSolution } from '../js/hintstep.js';
 import { reconcileAutoGray } from '../js/marks.js';
 import { bookPathsOf, classifyBrowseSections } from '../js/bookpicker.js';
+import { hasSwastika2x2Puzzle } from '../js/variants/_regions.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -31,6 +32,12 @@ test('manifest.json matches every shipped CSV file, count, and section hierarchy
     const ps = parseCsv(fs.readFileSync(full, 'utf8'));
     assert.equal(ps.length, b.count, `manifest count mismatch for ${b.id}`);
     assert.equal(b.v, bookContentVersion(ps), `manifest content version mismatch for ${b.id}`);
+    if (b.id.startsWith('blockslither') || b.id.startsWith('entryexit') || b.id.startsWith('doubleback') || b.id.startsWith('detour') || b.id.startsWith('dotchi') || b.id === 'armory') {
+      for (let i = 0; i < ps.length; i++) {
+        const cp = compile(ps[i]);
+        assert.equal(hasSwastika2x2Puzzle(cp), false, `2x2 swastika motif found in ${b.id}#${i + 1} (${ps[i].name})`);
+      }
+    }
     if (!b.hidden) {
       for (let i = 0; i < ps.length; i++) {
         const h = puzzleHash(ps[i]);

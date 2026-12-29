@@ -461,7 +461,7 @@ function addClassicFamily({
 }
 
 function addMultiTierBook({
-  id, name, label, group, sub, sub2, alsoIn, blurb,
+  id, namePrefix, name, label, group, sub, sub2, alsoIn, blurb,
   tiers = '50,200,200,50', bands, expertPlus, bonusPools, expertPlusPools,
   balanceGroups, interleaveGroups, maxRun, stratifyMix, mixTargets,
   pools,
@@ -471,6 +471,7 @@ function addMultiTierBook({
   const bonusGlob = bonusPools ? bonusPools.map((p) => p.pool).join(',') : undefined;
   BOOK_RECIPES.push({
     id,
+    ...(namePrefix ? { namePrefix } : {}),
     name,
     label,
     group,
@@ -887,6 +888,7 @@ POOL_JOBS.push(
 
 addMultiTierBook({
   id: 'blockslither-jigsaw-8x8',
+  namePrefix: 'BLOCKSLITHER-JIGSAW-7X7',
   name: 'Jigsaw Block Slitherlink (7×7)',
   label: '🧱 Jigsaw (7×7)',
   group: 'Slitherlink',
@@ -924,6 +926,7 @@ addMultiTierBook({
 
 addMultiTierBook({
   id: 'blockslither-center-8x8',
+  namePrefix: 'BLOCKSLITHER-MONOLITH-7X7',
   name: 'Monolith Slitherlink 3×3 (7×7)',
   label: '🏛️ Monolith 3×3 (7×7)',
   group: 'Slitherlink',

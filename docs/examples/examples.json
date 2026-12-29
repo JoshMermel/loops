@@ -1443,12 +1443,12 @@
     "targets": {
       "segOn": [],
       "segOff": [
-        6,
-        7,
-        8,
-        11,
-        18,
-        20
+        36,
+        37,
+        39,
+        49,
+        51,
+        60
       ],
       "grayWhite": [],
       "grayBlack": [],
@@ -1458,8 +1458,8 @@
     "chain": [],
     "faces": {
       "clue": [
-        3,
-        4
+        15,
+        20
       ]
     }
   },
@@ -4092,18 +4092,21 @@
     "name": "ARMORY-95",
     "rows": 8,
     "cols": 8,
-    "hints": 12,
-    "edges": "11001012001010010000000000100101000000000000000000000000000000010100000000001000100000000000100111020000000000011010000000001000",
-    "text": "Inside the highlighted region, dot D3 lacks enough open internal neighbors and must force at least 1 more border crossing, using up all remaining crossings of its 4-crossing limit: draw D3–E3; cross out 4 edges.",
+    "hints": 13,
+    "edges": "11000000000010010101000000000000011000000000000000010000100010000000000000000000000100001000000101000000000000011000000000001000",
+    "text": "Inside the highlighted region, dots B1 and B7 lack enough open internal neighbors and must force at least 2 more border crossings, using up all remaining crossings of its 2-crossing limit: cross out 5 edges.",
     "roles": {
       "clue": [],
       "area": [
-        4,
-        5,
-        12,
-        13,
-        19,
-        20
+        0,
+        1,
+        8,
+        16,
+        24,
+        32,
+        40,
+        41,
+        49
       ],
       "focus": [],
       "problem": [],
@@ -4111,14 +4114,13 @@
       "path": []
     },
     "targets": {
-      "segOn": [
-        38
-      ],
+      "segOn": [],
       "segOff": [
-        22,
-        27,
-        40,
-        41
+        48,
+        64,
+        81,
+        67,
+        82
       ],
       "grayWhite": [],
       "grayBlack": [],
@@ -4289,27 +4291,25 @@
     "name": "ARMORY-100",
     "rows": 8,
     "cols": 8,
-    "hints": 1,
-    "edges": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001010000000000000000000",
-    "text": "A line enters corner F7 of this 1-block, so it takes exactly one of the two borders meeting there (lengths 1 and 1); either choice forces the remaining borders to reach 1 loop side: cross out 4 edges.",
+    "hints": 2,
+    "edges": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001000000000000011000000000001000",
+    "text": "A line enters corner A7 of the highlighted 3, so it takes exactly one of the two borders meeting there (lengths 1 and 1); either choice forces the remaining borders to reach 3 loop sides: draw A6–B6 and B6–B7.",
     "roles": {
       "clue": [],
       "area": [],
       "focus": [
-        53
+        48
       ],
       "problem": [],
       "exit": [],
       "path": []
     },
     "targets": {
-      "segOn": [],
-      "segOff": [
-        88,
-        89,
-        105,
-        120
+      "segOn": [
+        80,
+        83
       ],
+      "segOff": [],
       "grayWhite": [],
       "grayBlack": [],
       "faceIn": [],
@@ -4318,8 +4318,7 @@
     "chain": [],
     "faces": {
       "clue": [
-        39,
-        46
+        35
       ]
     }
   },
@@ -4408,14 +4407,14 @@
     "name": "ARMORY-103",
     "rows": 8,
     "cols": 8,
-    "hints": 1,
-    "edges": "00000000000000000000000000000000000000000000000000000000000000000000000000000000010000000000000001000000000000001000000000000000",
-    "text": "The 3 and the diagonal 3 meet diagonally at B3, and neither can leave both borders there blank — since B3 fits at most 2 segments, each takes exactly 1 border at B3: draw 4 segments.",
+    "hints": 0,
+    "edges": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "text": "The 3 and the diagonal 3 meet diagonally at B2, and neither can leave both borders there blank — since B2 fits at most 2 segments, each takes exactly 1 border at B2: draw 4 segments.",
     "roles": {
       "clue": [],
       "area": [],
       "focus": [
-        17
+        9
       ],
       "problem": [],
       "exit": [],
@@ -4423,10 +4422,10 @@
     },
     "targets": {
       "segOn": [
-        18,
-        21,
-        33,
-        48
+        2,
+        5,
+        17,
+        32
       ],
       "segOff": [],
       "grayWhite": [],
@@ -4437,10 +4436,10 @@
     "chain": [],
     "faces": {
       "clue": [
-        8
+        1
       ],
       "problem": [
-        14
+        7
       ]
     }
   },
@@ -5656,7 +5655,8 @@
       "in": [],
       "out": [],
       "clue": [],
-      "focus": [
+      "focus": [],
+      "nudgeFocus": [
         10,
         11
       ],
@@ -7099,15 +7099,15 @@
     "name": "ARMORY-157",
     "rows": 8,
     "cols": 8,
-    "hints": 14,
-    "edges": "11010000000000000101000000000000210100000001000001100000001000000000000000000000000001000100000000001001010000010000000000101000",
-    "shaded": "0000000000000000000000000000000000000000000000010",
-    "text": "Leaving the marked border blank forces all of this 2-square 4-block’s other borders onto the loop, giving F3 three segments: draw G1–G2 and G2–G3.",
+    "hints": 17,
+    "edges": "11000010011110010000000210221100020000000100000002000000000000000200100000000000000000000000000000000000000000000000101000000000",
+    "shaded": "0000000010001000000000000000000000000000000000000",
+    "text": "Leaving the marked border blank forces all of this 2-square 4-block’s other borders onto the loop, giving D5 three segments: draw E5–E6 and E6–E7.",
     "roles": {
       "clue": [],
       "area": [],
       "focus": [
-        21
+        35
       ],
       "problem": [],
       "exit": [],
@@ -7115,8 +7115,8 @@
     },
     "targets": {
       "segOn": [
-        13,
-        29
+        73,
+        89
       ],
       "segOff": [],
       "grayWhite": [],
@@ -7127,8 +7127,8 @@
     "chain": [],
     "faces": {
       "clue": [
-        5,
-        12
+        31,
+        38
       ]
     }
   },
@@ -7136,13 +7136,13 @@
     "rule": "blockPair",
     "tier": "Hard",
     "weight": 42,
-    "puzzle": 100,
-    "name": "ARMORY-100",
+    "puzzle": 158,
+    "name": "ARMORY-158",
     "rows": 8,
     "cols": 8,
-    "hints": 0,
-    "edges": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-    "text": "Leaving the marked border blank forces all of this 2-square 4-block’s other borders onto the loop, forcing more than 1 loop side on the neighboring 2-square 1-block: draw F7–G7 and G7–H7.",
+    "hints": 2,
+    "edges": "00000000000000000000000000000000000000001010000000000000000000000000000000000000010000000000000001000000000000001010000000000000",
+    "text": "Leaving the marked border blank forces all of this 2-square 5-block’s other borders onto the loop, forcing more than 1 loop side on the neighboring 2-square 1-block: draw E3–E4.",
     "roles": {
       "clue": [],
       "area": [],
@@ -7153,51 +7153,7 @@
     },
     "targets": {
       "segOn": [
-        106,
-        108
-      ],
-      "segOff": [],
-      "grayWhite": [],
-      "grayBlack": [],
-      "faceIn": [],
-      "faceOut": []
-    },
-    "chain": [],
-    "faces": {
-      "clue": [
-        40,
         41
-      ],
-      "problem": [
-        39,
-        46
-      ]
-    }
-  },
-  {
-    "rule": "blockCornerSplit",
-    "tier": "Hard",
-    "weight": 44,
-    "puzzle": 158,
-    "name": "ARMORY-158",
-    "rows": 8,
-    "cols": 8,
-    "hints": 10,
-    "edges": "00000000001110010000000010222001000000000020220100000000000000000002000000000001002000000000000100000000000000000000000000000000",
-    "text": "Leaving the branch at E3 blank merges this 2-square 2-block’s two borders there into a length-4 corridor that must be crossed out, leaving the neighboring 4-square 6-block too few open sides to reach 6 — so the loop must enter E3: draw D3–E3.",
-    "roles": {
-      "clue": [],
-      "area": [],
-      "focus": [
-        20
-      ],
-      "problem": [],
-      "exit": [],
-      "path": []
-    },
-    "targets": {
-      "segOn": [
-        38
       ],
       "segOff": [],
       "grayWhite": [],
@@ -7209,13 +7165,49 @@
     "faces": {
       "clue": [
         18,
-        25
+        19
       ],
       "problem": [
-        16,
-        17,
-        23,
-        24
+        24,
+        25
+      ]
+    }
+  },
+  {
+    "rule": "blockCornerSplit",
+    "tier": "Hard",
+    "weight": 44,
+    "puzzle": 103,
+    "name": "ARMORY-103",
+    "rows": 8,
+    "cols": 8,
+    "hints": 6,
+    "edges": "00100100000000000100000000000000100000001000000000220000000000000000010000000000000000000000000000010001000000000000000000000000",
+    "text": "Bypassing the 2 at corner C6 forces all of its other borders onto the loop, giving B7 three segments — so the line cannot bypass at C6: cross out C6–D6.",
+    "roles": {
+      "clue": [],
+      "area": [],
+      "focus": [
+        42
+      ],
+      "problem": [],
+      "exit": [],
+      "path": []
+    },
+    "targets": {
+      "segOn": [],
+      "segOff": [
+        84
+      ],
+      "grayWhite": [],
+      "grayBlack": [],
+      "faceIn": [],
+      "faceOut": []
+    },
+    "chain": [],
+    "faces": {
+      "clue": [
+        36
       ]
     }
   },
@@ -7228,8 +7220,8 @@
     "rows": 8,
     "cols": 8,
     "hints": 6,
-    "edges": "00101000000000000000000000000000000000000000000000000000000000000100000200000000010000200000000000002020000000000000101000000000",
-    "text": "This 2-block touches 2 Outside sides (board edge) and 1 Inside side — either coloring forces its other borders (cross out D2–E2 and E2–E3).",
+    "edges": "00000000001010010000000000000000000000212002000000000021202000000000000000000000000000000000000000000000000000000000000000000000",
+    "text": "This 4-block touches 2 Outside sides (board edge) and 1 Inside side — either coloring forces its other borders (draw D2–E2 and E2–F2).",
     "roles": {
       "clue": [],
       "area": [],
@@ -7239,11 +7231,11 @@
       "path": []
     },
     "targets": {
-      "segOn": [],
-      "segOff": [
+      "segOn": [
         22,
-        25
+        24
       ],
+      "segOff": [],
       "grayWhite": [],
       "grayBlack": [],
       "faceIn": [],
@@ -7253,12 +7245,11 @@
     "faces": {
       "clue": [
         3,
-        4,
-        11
+        4
       ],
       "anchored": true,
       "in": [
-        1
+        5
       ]
     }
   },
@@ -7695,7 +7686,8 @@
       ],
       "out": [],
       "clue": [],
-      "focus": [
+      "focus": [],
+      "nudgeFocus": [
         35,
         36
       ],
@@ -7735,11 +7727,16 @@
     "chain": [],
     "faces": {
       "in": [
-        7
+        7,
+        9,
+        22,
+        21,
+        28
       ],
       "out": [],
       "clue": [],
-      "focus": [
+      "focus": [],
+      "nudgeFocus": [
         8
       ],
       "anchored": true
@@ -8068,11 +8065,16 @@
         37,
         42,
         43,
-        44
+        44,
+        9,
+        17,
+        8,
+        10
       ],
       "out": [],
       "clue": [],
-      "focus": [
+      "focus": [],
+      "nudgeFocus": [
         23,
         30
       ],
