@@ -7,7 +7,7 @@ import { compile, parseCsv, colName, edgeCells } from '../js/logic.js';
 import { VARIANTS_CANONICAL } from '../js/variants/index.js';
 import { regionBordersPath } from '../js/variants/_regions.js';
 import { isPlainVoidCell, hasPlainVoids as hasPlainVoidsOf } from '../js/constants.js';
-import { tilesOutlinePath } from '../js/board_geom.js';
+import { tilesOutlinePath, getBlockTileInsetPaths } from '../js/board_geom.js';
 import { describeMarks } from '../js/explain.js';
 import { repoRoot } from './_cli.mjs';
 
@@ -83,36 +83,30 @@ for (const ex of examples) {
   const targets = ex.targets || {};
   if (P.rows > 1 && P.cols > 1) {
     const fc = P.cols - 1;
+    const bsTiles = P.hasBlockSlither ? getBlockTileInsetPaths(P, vx(0), vy(0), S, S, 2, 4) : null;
+    const emitDocFaces = (list, attrs) => {
+      const seenB = bsTiles ? new Set() : null;
+      for (const f of list || []) {
+        if (bsTiles && bsTiles.tileId[f] >= 0) {
+          const tid = bsTiles.tileId[f];
+          if (seenB.has(tid)) continue;
+          seenB.add(tid);
+          g += `<path fill-rule="evenodd" d="${bsTiles.paths[tid]}" ${attrs}/>`;
+        } else {
+          const r = (f / fc) | 0, c = f % fc;
+          g += `<rect x="${vx(c) + 2}" y="${vy(r) + 2}" width="${S - 4}" height="${S - 4}" rx="4" ${attrs}/>`;
+        }
+      }
+    };
     if (ex.faces) {
-      for (const f of ex.faces.in || []) {
-        const r = (f / fc) | 0, c = f % fc;
-        g += `<rect x="${vx(c) + 2}" y="${vy(r) + 2}" width="${S - 4}" height="${S - 4}" rx="4" fill="rgba(38,166,154,0.28)" stroke="rgba(38,166,154,0.75)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
-      }
-      for (const f of ex.faces.out || []) {
-        const r = (f / fc) | 0, c = f % fc;
-        g += `<rect x="${vx(c) + 2}" y="${vy(r) + 2}" width="${S - 4}" height="${S - 4}" rx="4" fill="rgba(245,166,85,0.28)" stroke="rgba(230,140,50,0.75)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
-      }
-      for (const f of ex.faces.clue || []) {
-        const r = (f / fc) | 0, c = f % fc;
-        g += `<rect x="${vx(c) + 2}" y="${vy(r) + 2}" width="${S - 4}" height="${S - 4}" rx="4" fill="rgba(25,118,210,0.22)"/>`;
-      }
-      for (const f of ex.faces.focus || []) {
-        const r = (f / fc) | 0, c = f % fc;
-        g += `<rect x="${vx(c) + 2}" y="${vy(r) + 2}" width="${S - 4}" height="${S - 4}" rx="4" fill="rgba(244,236,156,0.8)"/>`;
-      }
-      for (const f of ex.faces.problem || []) {
-        const r = (f / fc) | 0, c = f % fc;
-        g += `<rect x="${vx(c) + 2}" y="${vy(r) + 2}" width="${S - 4}" height="${S - 4}" rx="4" fill="url(#hatch)"/>`;
-      }
+      emitDocFaces(ex.faces.in, 'fill="rgba(38,166,154,0.28)" stroke="rgba(38,166,154,0.75)" stroke-width="1.5" stroke-dasharray="4 3"');
+      emitDocFaces(ex.faces.out, 'fill="rgba(245,166,85,0.28)" stroke="rgba(230,140,50,0.75)" stroke-width="1.5" stroke-dasharray="4 3"');
+      emitDocFaces(ex.faces.clue, 'fill="rgba(25,118,210,0.22)"');
+      emitDocFaces(ex.faces.focus, 'fill="rgba(244,236,156,0.8)"');
+      emitDocFaces(ex.faces.problem, 'fill="url(#hatch)"');
     }
-    for (const f of targets.faceIn || []) {
-      const r = (f / fc) | 0, c = f % fc;
-      g += `<rect x="${vx(c) + 2}" y="${vy(r) + 2}" width="${S - 4}" height="${S - 4}" rx="4" fill="rgba(38,166,154,0.28)" stroke="rgba(38,166,154,0.75)" stroke-width="2.6" stroke-dasharray="5 3"/>`;
-    }
-    for (const f of targets.faceOut || []) {
-      const r = (f / fc) | 0, c = f % fc;
-      g += `<rect x="${vx(c) + 2}" y="${vy(r) + 2}" width="${S - 4}" height="${S - 4}" rx="4" fill="rgba(245,166,85,0.28)" stroke="rgba(230,140,50,0.75)" stroke-width="2.6" stroke-dasharray="5 3"/>`;
-    }
+    emitDocFaces(targets.faceIn, 'fill="rgba(38,166,154,0.28)" stroke="rgba(38,166,154,0.75)" stroke-width="2.6" stroke-dasharray="5 3"');
+    emitDocFaces(targets.faceOut, 'fill="rgba(245,166,85,0.28)" stroke="rgba(230,140,50,0.75)" stroke-width="2.6" stroke-dasharray="5 3"');
   }
 
   // Role tints

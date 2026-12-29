@@ -980,12 +980,12 @@ function findBlockFaceOpposite(P, st, { fast } = {}) {
       const cf = canon(oF);
       const [r, p] = findUF(cf);
       let rec = byComp.get(r);
-      if (!rec) { rec = { c0: [], c1: [], f0: [], f1: [] }; byComp.set(r, rec); }
-      if (p === 0) { rec.c0.push(x); rec.f0.push(cf); }
+      if (!rec) { rec = { c0: [], c1: [], f0: [], f1: [], ext0: 0 }; byComp.set(r, rec); }
+      if (p === 0) { rec.c0.push(x); rec.f0.push(cf); if (cf === EXT) rec.ext0++; }
       else { rec.c1.push(x); rec.f1.push(cf); }
     }
 
-    for (const [r, { c0, c1, f0, f1 }] of byComp.entries()) {
+    for (const [r, { c0, c1, f0, f1, ext0 }] of byComp.entries()) {
       const n0 = c0.length, n1 = c1.length;
       if (n0 === 0 || n1 === 0) continue;
       const inC = new Set(c0);
@@ -1032,7 +1032,7 @@ function findBlockFaceOpposite(P, st, { fast } = {}) {
         sets,
         info: {
           blockIdx: b, face: blk.anchorFace, mode, anchored,
-          n0, n1, minSides: mMin, remOn: info.remOn, remOff: info.remOff,
+          n0, n1, extCount: anchored ? ext0 : 0, minSides: mMin, remOn: info.remOn, remOff: info.remOff,
           n: blk.n, perim: blk.perim, area: blk.area,
           facesOut: anchored ? uniqFaces(f0) : [],
           facesIn: anchored ? uniqFaces(f1) : [],
@@ -1428,9 +1428,13 @@ const BLOCK_SLITHER_RULES = [
 // ------------------------------------------------------------ Explanations & chain prose
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const capFirst = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const blockPhrase = (info) => (info.area === 1
   ? `the highlighted ${info.n}`
-  : `this ${info.area}-square ${info.n}-block (${info.n} of ${info.perim} sides)`);
+  : `this ${info.n}-block`);
+const blockCountPhrase = (info) => (info.area === 1
+  ? `the highlighted ${info.n}`
+  : `this ${info.n}-block (${info.n} of ${info.perim} sides)`);
 
 function explainBlockSlitherStep(P, { rule, info, targets }, { cellName, describeMarks, roles, nudgeRoles }) {
   const block = P.bsBlocks[info.blockIdx];
@@ -1446,9 +1450,10 @@ function explainBlockSlitherStep(P, { rule, info, targets }, { cellName, describ
   };
   switch (rule) {
     case 'blockCount': {
+      const lbl = capFirst(blockCountPhrase(info));
       const text = info.mode === 'close'
-        ? `${blockPhrase(info)} already has all ${plural(info.n, 'loop side')} drawn, so cross out its remaining sides: ${m}.`
-        : `${blockPhrase(info)} already has all ${plural(info.perim - info.n, 'blank side')} crossed out, so its remaining sides must all be drawn: ${m}.`;
+        ? `${lbl} already has all ${plural(info.n, 'loop side')} drawn, so cross out its remaining sides.`
+        : `${lbl} already has all ${plural(info.perim - info.n, 'blank side')} crossed out, so draw its remaining sides.`;
       return {
         text,
         nudge: `Count the drawn and crossed-out sides of ${blockPhrase(info)}.`,
@@ -1643,15 +1648,28 @@ function explainBlockSlitherStep(P, { rule, info, targets }, { cellName, describ
       };
     }
     case 'blockFaceOpposite': {
-      const lbl = blockPhrase(info);
-      const sideDesc = info.anchored ? 'both Inside and Outside neighbors' : 'neighbors on opposite sides of the loop';
+      const lbl = capFirst(blockPhrase(info));
+      const extCount = info.extCount || 0;
+      let touchClause;
+      let eitherLead;
+      if (info.anchored) {
+        const outTag = extCount === info.n0
+          ? ' (board edge)'
+          : extCount > 0 ? ' (including the board edge)' : '';
+        touchClause = `touches ${plural(info.n0, 'Outside side')}${outTag} and ${plural(info.n1, 'Inside side')}`;
+        eitherLead = 'Whichever side it is on';
+      } else {
+        touchClause = `touches ${plural(info.n1, 'A-side')} and ${plural(info.n0, 'B-side')} borders (opposite sides of the loop)`;
+        eitherLead = 'Whichever side it matches';
+      }
+      const qty = info.n0 === info.n1 ? `${info.minSides}` : `at least ${info.minSides}`;
       let text;
       if (info.mode === 'exhaustOn') {
-        text = `Inside/Outside shading: ${lbl} borders ${sideDesc}, guaranteeing at least ${plural(info.minSides, 'loop side')} there — which spends all ${plural(info.remOn, 'remaining loop side')}, so cross out its other borders: ${m}.`;
+        text = `${lbl} ${touchClause}. ${eitherLead}, ${qty} of those borders are drawn — using all ${plural(info.remOn, 'loop side')} left, so cross out its other borders.`;
       } else if (info.mode === 'exhaustOff') {
-        text = `Inside/Outside shading: ${lbl} borders ${sideDesc}, guaranteeing at least ${plural(info.minSides, 'blank side')} there — which spends all ${plural(info.remOff, 'remaining blank side')}, so draw its other borders: ${m}.`;
+        text = `${lbl} ${touchClause}. ${eitherLead}, ${qty} of those borders stay blank — using all ${plural(info.remOff, 'blank side')} left, so draw its other borders.`;
       } else {
-        text = `Inside/Outside shading: ${lbl} borders ${sideDesc}, so either coloring forces its remaining borders: ${m}.`;
+        text = `${lbl} ${touchClause} — either coloring forces its other borders (${m}).`;
       }
       const fHi = { clue: blockFaces, anchored: info.anchored };
       if (info.anchored) {
@@ -1661,34 +1679,30 @@ function explainBlockSlitherStep(P, { rule, info, targets }, { cellName, describ
         if (info.sideAFaces?.length) fHi.in = info.sideAFaces;
         if (info.sideBFaces?.length) fHi.out = info.sideBFaces;
       }
+      const nudgeTarget = info.anchored ? 'Inside and Outside' : 'opposite sides of the loop';
       return {
         text,
-        nudge: `Notice that ${lbl} borders ${sideDesc} — count how many loop and blank sides those borders already use.`,
+        nudge: `Count how many borders ${blockPhrase(info)} shares with ${nudgeTarget}.`,
         faces: fHi,
       };
     }
     case 'blockFaceAnchor': {
+      const lbl = capFirst(blockPhrase(info));
       const sideWord = info.side === FACE_IN ? 'Inside' : 'Outside';
       const oppWord = info.side === FACE_IN ? 'Outside' : 'Inside';
-      const why = info.blockedReason === 'outTooManyOff'
-        ? `being Outside would leave too many sides blank (> ${info.perim - info.n})`
-        : info.blockedReason === 'outTooManyOn'
-          ? `being Outside would force too many loop sides (> ${info.n})`
-          : info.blockedReason === 'outNoSubsetSum'
-            ? `being Outside would leave its remaining borders unable to sum to ${info.n}`
-            : info.blockedReason === 'inTooManyOn'
-              ? `being Inside would force too many loop sides (> ${info.n})`
-              : info.blockedReason === 'inTooManyOff'
-                ? `being Inside would leave too many sides blank (> ${info.perim - info.n})`
-                : info.blockedReason === 'inNoSubsetSum'
-                  ? `being Inside would leave its remaining borders unable to sum to ${info.n}`
-                  : `its ${sideWord} color fixes its borders against known neighbors`;
+      const why = info.blockedReason === 'outTooManyOff' || info.blockedReason === 'inTooManyOff'
+        ? `that would leave more than ${plural(info.perim - info.n, 'blank side')}`
+        : info.blockedReason === 'outTooManyOn' || info.blockedReason === 'inTooManyOn'
+          ? `that would force more than ${plural(info.n, 'loop side')}`
+          : info.blockedReason === 'outNoSubsetSum' || info.blockedReason === 'inNoSubsetSum'
+            ? `its remaining borders could not sum to ${info.n}`
+            : `it fixes its borders against known neighbors`;
       const text = info.wasKnown
-        ? `${blockPhrase(info)} is ${sideWord}, which fixes its borders against known-color neighbors: ${m}.`
-        : `Inside/Outside shading: on ${blockPhrase(info)}, ${why}, so it cannot be ${oppWord} — it must be ${sideWord}: ${m}.`;
+        ? `${lbl} is ${sideWord}, fixing its borders against known neighbors.`
+        : `${lbl} cannot be ${oppWord} (${why}), so it must be ${sideWord}.`;
       return {
         text,
-        nudge: `Test whether ${blockPhrase(info)} can be Inside or Outside against the board edge and shaded neighbors.`,
+        nudge: `Test whether ${blockPhrase(info)} can be Inside or Outside.`,
         faces: { clue: blockFaces, ...(info.side === FACE_IN ? { in: blockFaces } : { out: blockFaces }) },
       };
     }

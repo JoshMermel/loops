@@ -1221,3 +1221,40 @@ test('Corral badges stay visually distinct from plain Slitherlink numbers in lig
     'adjacent pre-drawn halos must share one <g class="seg-given-halo-group">',
   );
 });
+
+test('Block Slitherlink hint highlights render multi-square blocks and merged blank tiles as single seamless paths', () => {
+  const P = compile({
+    name: 'bs_hint_unified',
+    rows: 4,
+    cols: 5,
+    clues: [],
+    blocks: [
+      { cells: [[0, 0], [0, 1]], n: -1 }, // merged blank 1x2 (faceRep = 0)
+      { cells: [[0, 2], [0, 3]], n: 4 },  // numbered 1x2 4-block (faces = [2, 3])
+      { cells: [[1, 2], [2, 2]], n: -1 }, // merged blank 2x1 (faceRep = 6)
+    ],
+  });
+  const fakeEl = { innerHTML: '', addEventListener() {} };
+  const board = new Board(fakeEl, {});
+  board.setPuzzle(P);
+  board.render(
+    { edges: new Uint8Array(P.numEdges), faces: new Uint8Array((P.rows - 1) * (P.cols - 1)) },
+    { clueState: [] },
+    {
+      faces: {
+        anchored: true,
+        clue: [2, 3], // 1x2 4-block
+        in: [0, 6],   // canonical faceReps of the two merged blank tiles
+      },
+    },
+  );
+  const svg = fakeEl.innerHTML;
+  const cluePaths = svg.match(/<path class="hint-clue"[^>]*\/>/g) || [];
+  const clueRects = svg.match(/<rect class="hint-clue"[^>]*\/>/g) || [];
+  const inPaths = svg.match(/<path class="hint-face-in"[^>]*\/>/g) || [];
+  const inRects = svg.match(/<rect class="hint-face-in"[^>]*\/>/g) || [];
+  assert.equal(cluePaths.length, 1, '1x2 4-block clue must emit one seamless <path class="hint-clue">');
+  assert.equal(clueRects.length, 0, '1x2 4-block clue must not split into separate <rect> boxes');
+  assert.equal(inPaths.length, 2, 'merged blank tiles passed by faceRep must emit full-tile <path class="hint-face-in"> shapes');
+  assert.equal(inRects.length, 0, 'merged blank tiles must not highlight only a disconnected 1x1 faceRep <rect>');
+});

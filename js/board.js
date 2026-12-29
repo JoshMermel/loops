@@ -21,7 +21,7 @@ import { regionBordersPath } from './variants/_regions.js';
 import { makeColorKeeper, assignPathColors } from './pathcolors.js';
 import { makeGrace } from './grace.js';
 import { otherEnd, loopOrder } from './lineends.js';
-import { CELL_SIZE, PAD, LABEL, getShapePaths, hitTestCoords, tilesOutlinePath } from './board_geom.js';
+import { CELL_SIZE, PAD, LABEL, getShapePaths, getBlockTileInsetPaths, hitTestCoords, tilesOutlinePath } from './board_geom.js';
 import { faceGroupOf } from './marks.js';
 import { advanceDrag, advanceFaceDrag } from './drag.js';
 
@@ -297,8 +297,10 @@ export class Board {
     let hintUnderHtml = '';
     if (hint) {
       if (fr > 0 && fc > 0) {
+        const bsTiles = P.hasBlockSlither ? getBlockTileInsetPaths(P) : null;
         const emitHintFaces = (list, cls) => {
           const seenH = faceHoleId ? new Set() : null;
+          const seenB = bsTiles ? new Set() : null;
           for (const f of list || []) {
             if (faceExt && faceExt[f] && !(faceExtShade && faceExtShade[f])) continue;
             const hid = faceHoleId ? faceHoleId[f] : -1;
@@ -306,6 +308,11 @@ export class Board {
               if (seenH.has(hid)) continue;
               seenH.add(hid);
               hintUnderHtml += `<path class="${cls}" fill-rule="evenodd" d="${shape.holeInsetPaths[hid]}"/>`;
+            } else if (bsTiles && bsTiles.tileId[f] >= 0) {
+              const tid = bsTiles.tileId[f];
+              if (seenB.has(tid)) continue;
+              seenB.add(tid);
+              hintUnderHtml += `<path class="${cls}" fill-rule="evenodd" d="${bsTiles.paths[tid]}"/>`;
             } else {
               const r = (f / fc) | 0, c = f % fc;
               hintUnderHtml += `<rect class="${cls}" x="${vx(c) + 2}" y="${vy(r) + 2}" width="${S - 4}" height="${S - 4}" rx="4"/>`;

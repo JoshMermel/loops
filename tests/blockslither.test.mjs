@@ -486,3 +486,21 @@ test('Quad Monolith Block Slitherlink (12x12 squares) generates valid 4-pillar p
   const rot = rotatePuzzleCW(P);
   assert.equal(rot.bsBlocks.filter((b) => b.area === 9).length, 4);
 });
+
+test('blockFaceOpposite explains board-edge Outside sides concisely without repeating the move text', async () => {
+  const fs = await import('node:fs');
+  const { rate } = await import('../js/rating.js');
+  const { explainStep } = await import('../js/explain.js');
+  const rows = parseCsv(fs.readFileSync(new URL('../data/blockslither-jigsaw-8x8.csv', import.meta.url), 'utf8'));
+  const raw = rows.find((r) => r.name === 'BLOCKSLITHER-JIGSAW-8X8-263');
+  assert.ok(raw, 'expected BLOCKSLITHER-JIGSAW-8X8-263 in blockslither-jigsaw-8x8.csv');
+  const P = compile(raw);
+  const res = rate(P);
+  const step = res.steps.find((s) => s.rule === 'blockFaceOpposite');
+  assert.ok(step, 'expected blockFaceOpposite step on BLOCKSLITHER-JIGSAW-8X8-263');
+  const ex = explainStep(P, step);
+  assert.doesNotMatch(ex.text, /^Inside\/Outside shading:/, 'drop redundant Inside/Outside shading prefix');
+  assert.doesNotMatch(ex.text, /draw F1–F2/, 'do not repeat the exact move list already shown in Move:');
+  assert.match(ex.text, /board edge/i, 'explicitly mention the board edge when Outside sides are on EXT');
+  assert.match(ex.text, /2 Outside sides.*2 Inside sides/i, 'state concrete Outside and Inside border counts');
+});

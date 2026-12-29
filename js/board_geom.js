@@ -16,7 +16,7 @@ const END_DEAD = 0.13;       // neutral vertex pivot for taps/hover (leaves 74% 
  * Tile `(r, c)` occupies `[ox + c*cw, ox + (c+1)*cw] × [oy + r*ch, oy + (r+1)*ch]`.
  * Handles arbitrary cutouts, interior holes, and diagonal corner touches without self-intersection.
  */
-export function tilesOutlinePath(rows, cols, hasTile, ox, oy, cw, ch, radius = 0) {
+export function tilesOutlinePath(rows, cols, hasTile, ox, oy, cw, ch, radius = 0, inset = 0) {
   const V = cols + 1;
   const out = new Map();
   const addSeg = (vr, vc, dir) => {
@@ -67,12 +67,19 @@ export function tilesOutlinePath(rows, cols, hasTile, ox, oy, cw, ch, radius = 0
       }
       if (pts.length < 4) continue;
 
-      // Collapse collinear edges into corner vertices
+      // Collapse collinear edges into corner vertices (optional inward normal offset by `inset`)
       const corners = [];
       for (let i = 0; i < pts.length; i++) {
         const prev = pts[(i - 1 + pts.length) % pts.length];
         if (prev[2] !== pts[i][2]) {
-          corners.push([ox + pts[i][1] * cw, oy + pts[i][0] * ch]);
+          let x = ox + pts[i][1] * cw;
+          let y = oy + pts[i][0] * ch;
+          if (inset) {
+            const d1 = prev[2], d2 = pts[i][2];
+            x += (-DR_S[d1] - DR_S[d2]) * inset;
+            y += (DC_S[d1] + DC_S[d2]) * inset;
+          }
+          corners.push([x, y]);
         }
       }
       const m = corners.length;
@@ -168,6 +175,38 @@ export function getShapePaths(P) {
   }
   P._shapePaths = { boardPath, voidHatchPath, holePaths, holeInsetPaths };
   return P._shapePaths;
+}
+
+/**
+ * Return `{ tileId: Int16Array(fr*fc), paths: string[] }` mapping every dual square belonging to a
+ * multi-square Block Slitherlink tile (numbered block or merged blank tile) to one unified inset
+ * rounded SVG path so hint highlights frame merged polyominoes seamlessly without internal splits.
+ */
+export function getBlockTileInsetPaths(P, ox = PAD, oy = PAD, cw = S, ch = S, inset = 2, radius = 4) {
+  if (!P || !P.hasBlockSlither) return null;
+  const isDefault = ox === PAD && oy === PAD && cw === S && ch === S && inset === 2 && radius === 4;
+  if (isDefault && P._blockTileInsetPaths) return P._blockTileInsetPaths;
+  const fr = P.rows - 1, fc = P.cols - 1, F = fr * fc;
+  if (F <= 0) return null;
+  const tileId = new Int16Array(F).fill(-1);
+  const paths = [];
+  const inTile = new Uint8Array(F);
+  const addTile = (faces) => {
+    if (!faces || faces.length <= 1) return;
+    const tid = paths.length;
+    inTile.fill(0);
+    for (let i = 0; i < faces.length; i++) {
+      const f = faces[i];
+      inTile[f] = 1;
+      tileId[f] = tid;
+    }
+    paths.push(tilesOutlinePath(fr, fc, (r, c) => inTile[r * fc + c], ox, oy, cw, ch, radius, inset));
+  };
+  for (let b = 0; b < (P.bsBlocks ? P.bsBlocks.length : 0); b++) addTile(P.bsBlocks[b].faces);
+  for (let k = 0; k < (P.bsBlanks ? P.bsBlanks.length : 0); k++) addTile(P.bsBlanks[k].faces);
+  const res = { tileId, paths };
+  if (isDefault) P._blockTileInsetPaths = res;
+  return res;
 }
 
 /**
