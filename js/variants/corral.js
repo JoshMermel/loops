@@ -1156,7 +1156,7 @@ function propagateCorralRayTail(P, e, outMask, dirtyList, count, dirtyMask, setE
  * Zero-GC implementation using precomputed `_krEdgeX/FA/FB` and flat CSR typed arrays.
  * Returns an array of 'bad' | '' per Corral clue with ZERO false positives on any partial valid solution.
  */
-export function corralStates(P, marks) {
+export function corralStates(P, marks, { checkClosedLoop = true } = {}) {
   if (!P.hasCorral) return [];
   const e = marks.edges; // 0 empty, 1 segment, 2 cross (matches E_UNKNOWN=0, E_ON=1, E_OFF=2)
   const fr = P.rows - 1, fc = P.cols - 1, F = fr * fc;
@@ -1238,14 +1238,14 @@ export function corralStates(P, marks) {
     const rs = rayStatsInto(kr, e, outMask, RS0);
     if (rs.totalMin > kr.n || rs.totalMax < kr.n) {
       out[ci] = 'bad';
-    } else if (rs.totalMin === kr.n && rs.totalMax === kr.n) {
+    } else if (rs.totalMax === kr.n) {
       const needOuterWall = kr.side === 'I' || (kr.side === 'G' && outMask && outMask[kr.f] === 2);
       const unknownGray = kr.side === 'G' && !(outMask && outMask[kr.f]);
       let capped = true;
       for (let d = 0; d < 4; d++) {
-        const mn = rs.minV[d], ray = kr.rays[d];
-        if (mn < ray.length) {
-          if (e[ray[mn]] !== E_ON) { capped = false; break; }
+        const mx = rs.maxV[d], ray = kr.rays[d];
+        if (mx < ray.length) {
+          if (e[ray[mx]] !== E_ON) { capped = false; break; }
         } else if (needOuterWall || unknownGray) {
           const endF = ray.length > 0 ? kr.rayFaces[d][ray.length - 1] : kr.f;
           const bEdge = fe[endF * 4 + d];
@@ -1258,7 +1258,7 @@ export function corralStates(P, marks) {
 
   // Also check complete closed loops (all active vertices deg 0 or 2, >=1 drawn segment):
   // every Corral clue must lie strictly Inside and see exact visible count `n`.
-  if (isClosedLoopMarks(P, e)) {
+  if (checkClosedLoop && isClosedLoopMarks(P, e)) {
     const outside = computeOutsideScratch(P, e, -1);
     for (let ci = 0; ci < corral.length; ci++) {
       if (out[ci] === 'bad') continue;

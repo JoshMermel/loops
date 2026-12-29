@@ -410,7 +410,7 @@ export function vslitherStates(P, marks) {
       else if (open >= 2) avail++;
     }
     if (vis > n || avail < n) out[k] = 'bad';
-    else if (vis === n && avail === n) out[k] = 'done';
+    else if (n > 0 ? vis === n : avail === 0) out[k] = 'done';
     else out[k] = '';
   }
   return out;

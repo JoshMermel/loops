@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { compile } from '../js/logic.js';
 import { Board, hitTestCoords, advanceDrag, advanceFaceDrag, tilesOutlinePath, CELL_SIZE, LABEL } from '../js/board.js';
-import { clueStates, slitherStates, earlyLoopEdges, trappedFullCells } from '../js/clues.js';
+import { clueStates, slitherStates, earlyLoopEdges, trappedFullCells, castleStates, corralStates, vslitherStates, waterwalkStates } from '../js/clues.js';
+import { blockSlitherStates } from '../js/variants/blockslither.js';
+import { analyseBoard, emptyMarks } from '../js/session.js';
 import { otherEnd, loopOrder } from '../js/lineends.js';
 import { makeColorKeeper, assignPathColors } from '../js/pathcolors.js';
 
@@ -1286,4 +1288,213 @@ test('face annotation badges offset away from Vertex Slitherlink numbers instead
     `badge on numbered Vertex Slitherlink square should offset to a corner, not sit at center (${bx}, ${by})`,
   );
   assert.ok(fakeEl.innerHTML.includes('width="14"'), 'offset corner badge should shrink to 14px');
+});
+
+test('mid-solve .done dimming works without X marks on n > 0 clues while keeping unmarked 0 clues bright', () => {
+  // 1. Slitherlink: 1/2/3 dim as soon as n sides are drawn without Xs; 0 stays bright until all 4 sides are Xd
+  const Psl = compile({
+    name: 'sl_done_nox', rows: 4, cols: 4, clues: [],
+    slither: [{ r: 0, c: 0, n: 0 }, { r: 1, c: 1, n: 3 }, { r: 2, c: 2, n: 1 }],
+  });
+  const msl = emptyMarks(Psl);
+  assert.deepEqual(slitherStates(Psl, msl), ['', '', ''], 'unmarked 0 stays bright');
+  // Draw 3 sides of the 3-clue (leaving 4th side blank, no X) and 1 side of the 1-clue (no X)
+  const f3 = 1 * 3 + 1;
+  msl.edges[Psl.faceEdges[f3 * 4 + 0]] = 1;
+  msl.edges[Psl.faceEdges[f3 * 4 + 1]] = 1;
+  msl.edges[Psl.faceEdges[f3 * 4 + 2]] = 1;
+  msl.edges[Psl.faceEdges[(2 * 3 + 2) * 4 + 2]] = 1;
+  assert.deepEqual(slitherStates(Psl, msl), ['', 'done', 'done'], 'Slitherlink 3 and 1 dim without Xs while unmarked 0 stays bright');
+
+  // 2. Block Slitherlink: block with n > 0 dims once n border edges are drawn (no Xs); 0-block stays bright
+  const Pbs = compile({
+    name: 'bs_done_nox', rows: 4, cols: 4, clues: [],
+    blocks: [
+      { cells: [[0, 0], [0, 1]], n: 0 },
+      { cells: [[2, 1], [2, 2]], n: 3 },
+    ],
+  });
+  const mbs = emptyMarks(Pbs);
+  assert.deepEqual(blockSlitherStates(Pbs, mbs), ['ok', 'ok'], 'unmarked 0-block stays bright');
+  // Pick 3 outer border edges of the 1x2 3-block (no shared-chain conflict)
+  const blk3 = Pbs.bsBlocks[1];
+  for (let i = 0; i < 3; i++) mbs.edges[blk3.edges[i]] = 1;
+  assert.deepEqual(blockSlitherStates(Pbs, mbs), ['ok', 'done'], 'Block Slitherlink 3-block dims without Xs while 0-block stays bright');
+
+  // 3. Vertex Slitherlink: n > 0 dims once n corners are touched without Xs; 0 stays bright
+  const Pvs = compile({
+    name: 'vs_done_nox', rows: 4, cols: 4, clues: [],
+    vslither: [{ r: 0, c: 0, n: 0 }, { r: 1, c: 1, n: 2 }],
+  });
+  const mvs = emptyMarks(Pvs);
+  mvs.edges[Pvs.faceEdges[(1 * 3 + 1) * 4 + 2]] = 1; // bottom edge touches 2 bottom corners of (1,1), disjoint from (0,0)
+  assert.deepEqual(vslitherStates(Pvs, mvs), ['', 'done'], 'Vertex Slitherlink 2 dims without Xs while 0 stays bright');
+
+  // 4. Castle Wall: n > 0 arrow dims once n ray edges are drawn without Xs; 0-> stays bright
+  const Pcw = compile({
+    name: 'cw_done_nox', rows: 5, cols: 5, clues: [],
+    castle: [
+      { r: 1, c: 1, wall: 'W', dir: 'R', n: 0 },
+      { r: 3, c: 0, wall: 'B', dir: 'R', n: 1 },
+    ],
+  });
+  const mcw = emptyMarks(Pcw);
+  mcw.edges[Pcw.castle[1].edges[0]] = 1;
+  assert.deepEqual(castleStates(Pcw, mcw), ['', 'done'], 'Castle Wall 1-> dims without Xs while unmarked 0-> stays bright');
+
+  // 5. Corral: dims as soon as all 4 sightlines are walled by drawn loop edges at exact count n (zero interior Xs!)
+  const Pkr = compile({
+    name: 'kr_done_nox', rows: 4, cols: 4, clues: [],
+    corral: [{ r: 1, c: 1, n: 2 }],
+  });
+  const mkr = emptyMarks(Pkr);
+  const f1 = 1 * 3 + 1, f2 = 1 * 3 + 2;
+  const shared = Pkr.faceEdges[f1 * 4 + 1];
+  for (let d = 0; d < 4; d++) {
+    const e1 = Pkr.faceEdges[f1 * 4 + d];
+    const e2 = Pkr.faceEdges[f2 * 4 + d];
+    if (e1 >= 0 && e1 !== shared) mkr.edges[e1] = 1;
+    if (e2 >= 0 && e2 !== shared) mkr.edges[e2] = 1;
+  }
+  assert.equal(mkr.edges[shared], 0, 'shared interior edge is blank (no X)');
+  assert.deepEqual(corralStates(Pkr, mkr), ['done'], 'Corral dims when walled to exact count n even with zero interior Xs');
+});
+
+test('Board.deferDone holds newly-entered .done dimming across a double-tap window without flickering', () => {
+  const P = compile({
+    name: 'done_grace', rows: 4, cols: 4, clues: [],
+    slither: [{ r: 0, c: 0, n: 1 }, { r: 2, c: 2, n: 2 }],
+  });
+  const fakeEl = { innerHTML: '', addEventListener() {} };
+  const board = new Board(fakeEl, {});
+  board.setPuzzle(P);
+
+  // Clue 0 already satisfied (immediate render on normal move)
+  const m = emptyMarks(P);
+  m.edges[P.faceEdges[0 * 4 + 0]] = 1;
+  board.render(m, { clueState: [], slitherState: ['done', ''] });
+  assert.ok(fakeEl.innerHTML.includes('class="slither-num done"'), 'already-satisfied clue renders dimmed immediately');
+
+  // Simulate tap 1 of a double-tap (empty -> line) that briefly satisfies clue 1
+  board.deferDone();
+  board.render(m, { clueState: [], slitherState: ['done', 'done'] });
+  const doneMatches = fakeEl.innerHTML.match(/class="slither-num done"/g) || [];
+  assert.equal(doneMatches.length, 1, 'newly-satisfied clue 1 must wait during deferDone while clue 0 stays dimmed');
+
+  // Simulate tap 2 (line -> X) cancelling clue 1 satisfaction before grace expires
+  board.render(m, { clueState: [], slitherState: ['done', ''] });
+  assert.equal((fakeEl.innerHTML.match(/class="slither-num done"/g) || []).length, 1);
+
+  // Clean up any timer and test commit path
+  board.deferDone();
+  board.render(m, { clueState: [], slitherState: ['done', 'done'] });
+  assert.equal((fakeEl.innerHTML.match(/class="slither-num done"/g) || []).length, 1);
+  board.doneGrace.commit();
+  board.render(m, { clueState: [], slitherState: ['done', 'done'] });
+  assert.equal((fakeEl.innerHTML.match(/class="slither-num done"/g) || []).length, 2, 'committed clue 1 renders dimmed');
+  board.setPuzzle(null);
+});
+
+test('analyseBoard highlights only unsatisfied clues on a single closed loop with 1-3 misses, and highlights the loop on mini-loops or extra segments', () => {
+  const eBetween = (P, r1, c1, r2, c2) => (
+    r1 === r2 ? 2 * (r1 * P.cols + Math.min(c1, c2)) : 2 * (Math.min(r1, r2) * P.cols + c1) + 1
+  );
+
+  // 1. Slitherlink: single closed loop satisfies 4 of 5 clues and misses 1 -> ONLY that 1 clue turns bad, loop stays calm
+  const Psl = compile({
+    name: 'cl_sl_one', rows: 4, cols: 4, clues: [],
+    slither: [
+      { r: 0, c: 0, n: 2 }, { r: 0, c: 1, n: 2 }, { r: 1, c: 0, n: 2 }, { r: 1, c: 1, n: 2 },
+      { r: 2, c: 2, n: 2 }, // missed!
+    ],
+  });
+  const msl = emptyMarks(Psl);
+  // 2x2 closed loop around faces (0,0)-(1,1): each of those 4 faces has 2 sides ON; face (2,2) has 0
+  for (const [r1, c1, r2, c2] of [
+    [0, 0, 0, 1], [0, 1, 0, 2], [0, 2, 1, 2], [1, 2, 2, 2],
+    [2, 2, 2, 1], [2, 1, 2, 0], [2, 0, 1, 0], [1, 0, 0, 0],
+  ]) msl.edges[eBetween(Psl, r1, c1, r2, c2)] = 1;
+  const infoSl = analyseBoard(Psl, msl, { solved: false, autoX: false, autoShade: false });
+  assert.equal(infoSl.earlyLoops.size, 0, 'single closed loop with 1 missed clue should not paint whole loop red');
+  assert.deepEqual(infoSl.slitherState, ['done', 'done', 'done', 'done', 'bad']);
+
+  // 2. Adding an unrelated extra segment outside the closed loop -> loop MUST turn red (premature closed loop)
+  const mslExtra = emptyMarks(Psl);
+  mslExtra.edges.set(msl.edges);
+  mslExtra.edges[eBetween(Psl, 3, 2, 3, 3)] = 1;
+  const infoExtra = analyseBoard(Psl, mslExtra, { solved: false, autoX: false, autoShade: false });
+  assert.equal(infoExtra.earlyLoops.size, 8, 'closed loop with extra segments outside must always highlight the loop red');
+  assert.equal(infoExtra.slitherState[4], '', 'extra-segment mini-loop must not spam untouched clues red');
+
+  // 3. Premature mini-loop missing 4+ clues -> highlight the mini-loop red, NOT all untouched clues
+  const Pmini = compile({
+    name: 'cl_mini', rows: 5, cols: 5, clues: [],
+    slither: [
+      { r: 0, c: 0, n: 2 },
+      { r: 0, c: 3, n: 2 }, { r: 1, c: 3, n: 2 }, { r: 2, c: 3, n: 2 }, { r: 3, c: 3, n: 2 },
+    ],
+  });
+  const mmini = emptyMarks(Pmini);
+  for (const [r1, c1, r2, c2] of [[0, 0, 0, 1], [0, 1, 1, 1], [1, 1, 1, 0], [1, 0, 0, 0]]) {
+    mmini.edges[eBetween(Pmini, r1, c1, r2, c2)] = 1;
+  }
+  const infoMini = analyseBoard(Pmini, mmini, { solved: false, autoX: false, autoShade: false });
+  assert.equal(infoMini.earlyLoops.size, 4, 'mini-loop missing 4 clues must highlight the mini-loop red');
+  assert.deepEqual(infoMini.slitherState, ['bad', '', '', '', ''], 'only locally broken clue (4 sides on 2) is bad; untouched clues stay calm');
+
+  // 4. Masyu: single closed loop missing 1 circle -> highlight only that circle, not the loop
+  const Pma = compile({
+    name: 'cl_ma', rows: 4, cols: 4,
+    clues: [
+      { r: 0, c: 0, t: 'B' }, { r: 0, c: 2, t: 'B' },
+      { r: 2, c: 0, t: 'B' }, { r: 2, c: 2, t: 'B' },
+      { r: 3, c: 3, t: 'W' }, // unvisited!
+    ],
+  });
+  const mma = emptyMarks(Pma);
+  for (const [r1, c1, r2, c2] of [
+    [0, 0, 0, 1], [0, 1, 0, 2], [0, 2, 1, 2], [1, 2, 2, 2],
+    [2, 2, 2, 1], [2, 1, 2, 0], [2, 0, 1, 0], [1, 0, 0, 0],
+  ]) mma.edges[eBetween(Pma, r1, c1, r2, c2)] = 1;
+  const infoMa = analyseBoard(Pma, mma, { solved: false, autoX: false, autoShade: false });
+  assert.equal(infoMa.earlyLoops.size, 0, 'Masyu single closed loop missing 1 circle should not paint whole loop red');
+  assert.deepEqual(infoMa.clueState, ['', '', '', '', 'bad']);
+
+  // 5. Simple Loop (fullBoard): single closed loop skipping 2 dots -> ring those 2 dots, not the loop
+  const Pfb = compile({ name: 'cl_fb', rows: 4, cols: 4, clues: [], fullBoard: true });
+  const mfb = emptyMarks(Pfb);
+  // Loop visiting 14 of 16 dots, skipping (3,2) and (3,3)
+  for (const [r1, c1, r2, c2] of [
+    [0, 0, 0, 1], [0, 1, 0, 2], [0, 2, 0, 3], [0, 3, 1, 3],
+    [1, 3, 2, 3], [2, 3, 2, 2], [2, 2, 1, 2], [1, 2, 1, 1],
+    [1, 1, 2, 1], [2, 1, 3, 1], [3, 1, 3, 0], [3, 0, 2, 0],
+    [2, 0, 1, 0], [1, 0, 0, 0],
+  ]) mfb.edges[eBetween(Pfb, r1, c1, r2, c2)] = 1;
+  const infoFb = analyseBoard(Pfb, mfb, { solved: false, autoX: false, autoShade: false });
+  assert.equal(infoFb.earlyLoops.size, 0, 'Simple Loop skipping 2 dots should ring those dots instead of turning the whole loop red');
+  assert.deepEqual([...infoFb.trappedCells].sort((a, b) => a - b), [14, 15]);
+
+  // 6. Corral: premature 1x1 mini-loop missing 4 Corral clues highlights only the mini-loop, not untouched clues
+  const PkrMini = compile({
+    name: 'cl_kr_mini', rows: 5, cols: 5, clues: [],
+    corral: [
+      { r: 0, c: 3, n: 3 }, { r: 1, c: 3, n: 3 }, { r: 2, c: 3, n: 3 }, { r: 3, c: 3, n: 3 },
+    ],
+  });
+  const mkrMini = emptyMarks(PkrMini);
+  for (const [r1, c1, r2, c2] of [[0, 0, 0, 1], [0, 1, 1, 1], [1, 1, 1, 0], [1, 0, 0, 0]]) {
+    mkrMini.edges[eBetween(PkrMini, r1, c1, r2, c2)] = 1;
+  }
+  const infoKrMini = analyseBoard(PkrMini, mkrMini, { solved: false, autoX: false, autoShade: false });
+  assert.equal(infoKrMini.earlyLoops.size, 4, 'Corral mini-loop missing 4 clues highlights the mini-loop');
+  assert.deepEqual(infoKrMini.corralState, ['', '', '', ''], 'untouched Corral clues stay calm on a mini-loop');
+
+  // 7. Water Walk: unvisitable numbered land circle (< 2 open exits) flags bad mid-solve & on closed loop
+  const Pww = compile({
+    name: 'cl_ww', rows: 3, cols: 3, clues: [],
+    waterwalk: [{ r: 0, c: 0, n: 2 }],
+  });
+  const mww = emptyMarks(Pww);
+  mww.edges[eBetween(Pww, 0, 0, 0, 1)] = 2;
+  assert.deepEqual(waterwalkStates(Pww, mww), ['bad'], 'numbered Water Walk circle with < 2 open exits must flag bad');
 });

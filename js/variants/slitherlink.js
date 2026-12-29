@@ -365,7 +365,7 @@ export function slitherStates(P, marks) {
       else if (e[x] === 0) avail++;
     }
     if (on > sc.n || avail < sc.n) return 'bad';
-    return (on === sc.n && avail === sc.n) ? 'done' : '';
+    return (sc.n > 0 ? on === sc.n : avail === 0) ? 'done' : '';
   });
 }
 

@@ -138,6 +138,48 @@ export function earlyLoopEdges(P, marks) {
 }
 
 /**
+ * Return true iff player `edgeMarks` (`1` = drawn segment) form exactly one closed simple loop
+ * with zero extra drawn segments outside it (every active vertex has degree 0 or 2, single component).
+ */
+export function isSingleClosedLoop(P, edgeMarks) {
+  const { N, numEdges, edgeA, edgeB, ed, nb } = P;
+  const deg = new Uint8Array(N);
+  let totalOn = 0;
+  let startCell = -1;
+  for (let x = 0; x < numEdges; x++) {
+    if (edgeMarks[x] !== 1) continue;
+    const a = edgeA[x], b = edgeB[x];
+    if (a < 0) continue;
+    totalOn++;
+    deg[a]++; deg[b]++;
+    if (startCell < 0) startCell = a;
+  }
+  if (totalOn === 0) return false;
+  let visitedVerts = 0;
+  for (let i = 0; i < N; i++) {
+    if (deg[i] !== 0 && deg[i] !== 2) return false;
+    if (deg[i] === 2) visitedVerts++;
+  }
+  let cur = startCell, prev = -1, count = 0;
+  do {
+    count++;
+    const c4 = cur * 4;
+    let nxt = -1;
+    for (let d = 0; d < 4; d++) {
+      const x = ed[c4 + d];
+      if (x >= 0 && edgeMarks[x] === 1) {
+        const u = nb[c4 + d];
+        if (u !== prev) { nxt = u; break; }
+      }
+    }
+    if (nxt < 0) return false;
+    prev = cur;
+    cur = nxt;
+  } while (cur !== startCell && count <= visitedVerts);
+  return cur === startCell && count === visitedVerts;
+}
+
+/**
  * On full-board puzzles, return a Set of non-clue cell indices that have fewer than 2 non-crossed-out exits left
  * (i.e. trapped / unvisitable intersections, which violate the full-board rule).
  */

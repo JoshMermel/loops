@@ -31,6 +31,7 @@ export function createGestureController({
   onMove,
   onReset,
   onSolved,
+  onDeferDone,
 }) {
   const reconcileAuto = (P, m) => {
     reconcileAutoGray(P, m);
@@ -146,8 +147,10 @@ export function createGestureController({
     m.edges[x] = next;
     m.autoE[x] = 0;
     if (next === 1) state.lastCell = P.edgeB[x];
-    // Brief grace period on empty -> line so double-tapping to place an X doesn't flash Auto-X / Auto-Shade
-    const defer = prev === 0 && next === 1 && (settings.autoX || settings.autoShade) && !isSolved(P, m.edges);
+    // Brief grace period on empty -> line so double-tapping to place an X doesn't flash Auto-X / Auto-Shade / .done dimming
+    const isTapToLine = prev === 0 && next === 1 && !isSolved(P, m.edges);
+    if (isTapToLine && onDeferDone) onDeferDone();
+    const defer = isTapToLine && (settings.autoX || settings.autoShade);
     if (defer) {
       autoGrace.schedule(key, commitAutoGrace);
     } else {

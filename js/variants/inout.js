@@ -313,7 +313,7 @@ export function propagateInoutParity(P, st, setEdge) {
  *     the same floating component), OR
  *  2) The player has drawn a single closed loop that places an IN square outside or OUT inside.
  */
-export function inoutStates(P, marks) {
+export function inoutStates(P, marks, { checkClosedLoop = true } = {}) {
   if (!P.hasInout) return [];
   const list = P.inout;
   const K = list.length;
@@ -344,7 +344,7 @@ export function inoutStates(P, marks) {
     }
   }
 
-  if (isClosedLoopMarks(P, me)) {
+  if (checkClosedLoop && isClosedLoopMarks(P, me)) {
     const side = computeClosedLoopParity(P, me, -1);
     if (side) {
       for (let k = 0; k < K; k++) {

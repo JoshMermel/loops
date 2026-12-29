@@ -728,7 +728,13 @@ export function waterwalkStates(P, marks) {
       const idx = wwAt[u];
       if (idx < 0 || waterwalk[idx].n === 0) continue;
       const n = waterwalk[idx].n;
-      if (conflict || len > n || (isClosedLand && len !== n) || (bothWaterCapped && len < n)) {
+      let openExits = 0;
+      const u4 = u * 4;
+      for (let d = 0; d < 4; d++) {
+        const x = ed[u4 + d];
+        if (x >= 0 && edges[x] !== 2) openExits++;
+      }
+      if (openExits < 2 || conflict || len > n || (isClosedLand && len !== n) || (bothWaterCapped && len < n)) {
         out[idx] = 'bad';
       } else if (!hasBranch && len === n && (isClosedLand || bothWaterCapped)) {
         out[idx] = 'done';

@@ -204,6 +204,7 @@ const gestures = createGestureController({
     progress.markSolved(state.P, state.book);
     solveTimer.onSolved();
   },
+  onDeferDone: () => board?.deferDone(),
 });
 const {
   reconcileAuto, freshMarks, snapshot, isAtResetState, flushAuto, undo, redo, reset,

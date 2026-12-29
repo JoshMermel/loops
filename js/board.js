@@ -31,6 +31,7 @@ export { advanceDrag, advanceFaceDrag } from './drag.js';
 const S = CELL_SIZE;
 const DRAG_SLOP_PX = 6; // ignore sub-6px pointer jitter before starting a drag
 const BAD_DELAY_MS = 400; // > LONG_PRESS_MS so mobile long-press doesn't flash red before triggering
+const DONE_DELAY_MS = 180; // matches autoGrace so double-tapping empty -> line -> X doesn't flash clues dimmed
 const LONG_PRESS_MS = 350;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -51,6 +52,9 @@ export class Board {
     this.grace = makeGrace();
     this._badTimer = 0;
     this._graceNow = true;
+    this.doneGrace = makeGrace();
+    this._doneTimer = 0;
+    this._deferDoneOnce = false;
     this._wave = null;
     this._waveSeq = 0;
     this._waveTimer = 0;
@@ -105,6 +109,15 @@ export class Board {
     this.grace.reset();
     clearTimeout(this._badTimer);
     this._graceNow = true;
+    this.doneGrace.reset();
+    clearTimeout(this._doneTimer);
+    this._doneTimer = 0;
+    this._deferDoneOnce = false;
+  }
+
+  /** Defer newly-entered `.done` dimming briefly on the next render (for empty -> line tap grace). */
+  deferDone() {
+    this._deferDoneOnce = true;
   }
 
   /** Trigger a one-shot highlight pulse that sweeps once around the completed loop. */
@@ -234,6 +247,30 @@ export class Board {
         if (this.marks) this.render(this.marks, this.info, this.hint);
       }, BAD_DELAY_MS);
     }
+
+    const wantedDone = new Set();
+    for (const v of VARIANTS_CANONICAL) {
+      if (!v.active(P)) continue;
+      (info[v.stateKey] || []).forEach((st, k) => { if (st === 'done') wantedDone.add(`${v.badKeyPrefix}${k}`); });
+    }
+    const doneRes = this.doneGrace.update(wantedDone, !this._deferDoneOnce);
+    this._deferDoneOnce = false;
+    if (!doneRes.waiting.size) {
+      clearTimeout(this._doneTimer);
+      this._doneTimer = 0;
+    } else if (doneRes.fresh) {
+      clearTimeout(this._doneTimer);
+      this._doneTimer = setTimeout(() => {
+        this._doneTimer = 0;
+        this.doneGrace.commit();
+        if (this.marks) this.render(this.marks, this.info, this.hint);
+      }, DONE_DELAY_MS);
+    }
+    const statesFor = (v) => {
+      const raw = info[v.stateKey] || [];
+      if (!doneRes.waiting.size || !raw.length) return raw;
+      return raw.map((st, k) => (st === 'done' && !doneRes.show.has(`${v.badKeyPrefix}${k}`) ? '' : st));
+    };
 
     const { W, H } = this.size();
     const vx = (c) => PAD + c * S;
@@ -384,9 +421,9 @@ export class Board {
     for (const v of VARIANTS_CANONICAL) {
       if (!v.active(P)) continue;
       if (v.renderLayer === 'face' && v.renderBoard) {
-        faceCluesHtml += v.renderBoard(P, { S, vx, vy, states: info[v.stateKey] || [], show, marks });
+        faceCluesHtml += v.renderBoard(P, { S, vx, vy, states: statesFor(v), show, marks });
       } else if (v.renderBoardUnder) {
-        faceCluesHtml += v.renderBoardUnder(P, { S, vx, vy, states: info[v.stateKey] || [], show, marks });
+        faceCluesHtml += v.renderBoardUnder(P, { S, vx, vy, states: statesFor(v), show, marks });
       }
     }
 
@@ -499,7 +536,7 @@ export class Board {
     }
     for (const v of VARIANTS_CANONICAL) {
       if (v.active(P) && v.renderLayer === 'overlay' && v.renderBoard) {
-        overlayCluesHtml += v.renderBoard(P, { S, vx, vy, states: info[v.stateKey] || [], show, marks });
+        overlayCluesHtml += v.renderBoard(P, { S, vx, vy, states: statesFor(v), show, marks });
       }
     }
 

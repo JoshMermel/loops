@@ -7,7 +7,7 @@ import {
   numFacesOf, reconcileAutoGray, reconcileAutoX, reconcileAutoShade, impliedAutoMarks, shadeConflicts, facesFromSolvedLoop,
   setFaceGroup,
 } from './marks.js';
-import { clueStates, earlyLoopEdges, trappedFullCells } from './clues.js';
+import { clueStates, earlyLoopEdges, isSingleClosedLoop, trappedFullCells } from './clues.js';
 import { VARIANTS } from './variants/index.js';
 import { rotateMarksCW, unrotateMarksCW } from './rotate.js';
 import {
@@ -107,6 +107,8 @@ export function paintSolvedFaces(P, m) {
   }
 }
 
+const FOCUSED_CLOSED_MAX = 3;
+
 export function analyseBoard(P, marks, {
   solved = false,
   autoX = true,
@@ -125,14 +127,62 @@ export function analyseBoard(P, marks, {
     solved,
     clueState: solved ? P.clues.map(() => '') : clueStates(P, marks),
     badFaces: solved ? new Set() : shadeConflicts(P, marks, autoShade),
-    earlyLoops: earlyLoopEdges(P, marks),
+    earlyLoops: solved ? new Set() : earlyLoopEdges(P, marks),
     trappedCells: solved ? new Set() : trappedFullCells(P, marks),
     impliedX,
     impliedShade,
   };
   for (let i = 0; i < VARIANTS.length; i++) {
     const v = VARIANTS[i];
-    info[v.stateKey] = solved || !v.active(P) ? [] : v.clueStates(P, marks);
+    info[v.stateKey] = solved || !v.active(P) ? [] : v.clueStates(P, marks, { checkClosedLoop: false });
+  }
+
+  // On a single wrong closed loop (no stray segments outside it), if only 1–3 specific clues / skipped
+  // full-board dots are unsatisfied, highlight just those targets instead of turning the whole loop red.
+  // Larger misses (premature mini-loops) highlight only the loop so untouched clues aren't spammed red.
+  if (!solved && info.earlyLoops.size > 0 && isSingleClosedLoop(P, marks.edges)) {
+    const closedEdges = new Uint8Array(P.numEdges);
+    for (let x = 0; x < P.numEdges; x++) {
+      if (P.edgeA[x] >= 0) closedEdges[x] = marks.edges[x] === 1 ? 1 : 2;
+    }
+    const closedMarks = { ...marks, edges: closedEdges };
+    const closedClueState = clueStates(P, closedMarks);
+    const closedTrapped = trappedFullCells(P, closedMarks);
+    const closedVar = {};
+    let totalClues = P.clues.length;
+    let unsatCount = 0;
+    for (let k = 0; k < closedClueState.length; k++) if (closedClueState[k] === 'bad') unsatCount++;
+
+    for (let i = 0; i < VARIANTS.length; i++) {
+      const v = VARIANTS[i];
+      if (!v.active(P)) continue;
+      const st = v.clueStates(P, closedMarks, { checkClosedLoop: true });
+      closedVar[v.stateKey] = st;
+      if (v.id === 'dotchi' && P.dotchiRegions) {
+        totalClues += P.dotchiRegions.length;
+        for (let r = 0; r < P.dotchiRegions.length; r++) {
+          if (P.dotchiRegions[r].whiteIndices.some((idx) => st[idx] === 'bad')) unsatCount++;
+        }
+      } else if (v.id === 'waterwalk' && P.waterwalk) {
+        for (let k = 0; k < P.waterwalk.length; k++) {
+          if (P.waterwalk[k].n > 0) totalClues++;
+          if (st[k] === 'bad') unsatCount++;
+        }
+      } else {
+        totalClues += st.length;
+        for (let k = 0; k < st.length; k++) if (st[k] === 'bad') unsatCount++;
+      }
+    }
+    unsatCount += closedTrapped.size;
+
+    const missedAllClues = totalClues > 1 && unsatCount >= totalClues;
+    const missedManyFull = P.fullBoard && closedTrapped.size >= Math.max(4, Math.ceil(P.activeCount / 2));
+    if (unsatCount > 0 && unsatCount <= FOCUSED_CLOSED_MAX && !missedAllClues && !missedManyFull) {
+      info.clueState = closedClueState;
+      info.trappedCells = closedTrapped;
+      for (const key of Object.keys(closedVar)) info[key] = closedVar[key];
+      info.earlyLoops = new Set();
+    }
   }
   return info;
 }

@@ -314,7 +314,7 @@ export function propagateMyopiaClue(P, st, mi, setEdge) {
 }
 
 /** Live error highlights for Myopia clues from player marks alone (zero false positives). */
-export function myopiaStates(P, marks) {
+export function myopiaStates(P, marks, { checkClosedLoop = true } = {}) {
   if (!P.hasMyopia) return [];
   const list = P.myopia;
   const K = list.length;
@@ -326,7 +326,7 @@ export function myopiaStates(P, marks) {
   }
 
   // Also check if player has drawn a closed loop (all active vertices have deg 0 or 2, >=1 loop edge)
-  if (isClosedLoopMarks(P, me)) {
+  if (checkClosedLoop && isClosedLoopMarks(P, me)) {
     const INF = 10000;
     for (let k = 0; k < K; k++) {
       if (states[k] === 'bad') continue;

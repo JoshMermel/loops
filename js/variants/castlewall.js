@@ -759,7 +759,7 @@ function autoXCastle(P, w, add) {
  * Live error feedback for Castle Wall tiles from player marks alone (never looks at stored solution).
  * Returns array of 'bad' | '' per tile in P.castle.
  */
-export function castleStates(P, marks) {
+export function castleStates(P, marks, { checkClosedLoop = true } = {}) {
   if (!P.hasCastle) return [];
   const { castle, rows, cols, N, numEdges, edgeA, edgeB } = P;
   const e = marks.edges;
@@ -825,11 +825,11 @@ export function castleStates(P, marks) {
       if (v === 1) on++;
       else if (v === 0 && effE[x] === 0) avail++;
     }
-    if (on > cw.n || on + avail < cw.n || (singleClosedLoop && on !== cw.n)) {
+    if (on > cw.n || on + avail < cw.n || (checkClosedLoop && singleClosedLoop && on !== cw.n)) {
       out[k] = 'bad';
     } else if (propagateCastleRayBoundOne(P, effSt, k, null) < 0) {
       out[k] = 'bad';
-    } else if (on === cw.n && avail === 0) {
+    } else if (cw.n > 0 ? on === cw.n : avail === 0) {
       rayDone[k] = 1;
     }
   }
@@ -925,8 +925,10 @@ export function castleStates(P, marks) {
           }
         }
       };
-      if (singleClosedLoop) checkCycle(-1);
-      else for (const r of closedCompRoots) checkCycle(r);
+      if (singleClosedLoop) {
+        if (checkClosedLoop) checkCycle(-1);
+        else if (closedCompRoots.length > 0) checkCycle(closedCompRoots[0]);
+      } else for (const r of closedCompRoots) checkCycle(r);
     }
 
     // 3c. Parity DSU across drawn lines (1) and X's / deg-2-blocked edges (2)

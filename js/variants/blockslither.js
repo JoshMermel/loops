@@ -896,7 +896,7 @@ export function blockSlitherStates(P, marks) {
       out[b] = 'bad';
       continue;
     }
-    out[b] = 'ok';
+    out[b] = (block.needOn > 0 && on === block.needOn) ? 'done' : 'ok';
   }
   return out;
 }
