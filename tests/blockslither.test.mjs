@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   compile, solve, initialState, isSolved, encodeSolution, decodeSolution,
-  toCsvRow, parseCsv, symmetryKey, puzzleHash, E_ON, E_OFF,
+  toCsv, toCsvRow, parseCsv, symmetryKey, puzzleHash, E_ON, E_OFF,
 } from '../js/logic.js';
 import { rate, nextStep } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
@@ -459,4 +459,30 @@ test('Block Slitherlink variant descriptor exposes valid guideAnchor, hasHintClu
   assert.equal(blockSlitherVariant.hasHintClue(P, 'blockCount', { clue: [] }), true);
   assert.equal(typeof hintClueLabel(P, 'blockCount', { clue: [] }, { clue: [0] }), 'string');
   assert.equal(hintClueLabel(P, 'blockCount', { clue: [] }, null), blockSlitherVariant.hintClueLabel);
+});
+
+test('Quad Monolith Block Slitherlink (12x12 squares) generates valid 4-pillar puzzles with exact 2-square lanes', () => {
+  const p = generatePuzzle({ style: 'blockslither-quad', rows: 13, cols: 13, targetTier: 'Medium', seed: 4242, budgetMs: 6000 });
+  assert.ok(p && p.blocks && p.blocks.length >= 4, 'expected generated Quad Monolith puzzle');
+  const P = compile(p);
+  const monoliths = P.bsBlocks.filter((b) => b.area === 9);
+  assert.equal(monoliths.length, 4, 'must have exactly four 3x3 monoliths');
+  // Verify exact 2-square lanes between and around the four 3x3 blocks (anchors at (2,2), (2,7), (7,2), (7,7))
+  const origins = monoliths.map((b) => {
+    const rs = b.faces.map((f) => (f / 12) | 0);
+    const cs = b.faces.map((f) => f % 12);
+    return `${Math.min(...rs)},${Math.min(...cs)}`;
+  }).sort();
+  assert.deepEqual(origins, ['2,2', '2,7', '7,2', '7,7']);
+  for (const b of monoliths) {
+    assert.ok(b.n >= 2 && b.n <= 10, `monolith count ${b.n} should lie in [2, 10]`);
+  }
+  const res = solve(P, { limit: 2, maxNodes: 20000 });
+  assert.equal(res.exceeded, false);
+  assert.equal(res.count, 1, 'Quad Monolith puzzle must have a unique solution');
+  // CSV & rotation round-trip
+  const rt = compile(parseCsv(toCsv([p]))[0]);
+  assert.equal(rt.bsBlocks.filter((b) => b.area === 9).length, 4);
+  const rot = rotatePuzzleCW(P);
+  assert.equal(rot.bsBlocks.filter((b) => b.area === 9).length, 4);
 });

@@ -15,6 +15,15 @@
     comment, the title) is ignored.
 -->
 
+## 2026-12-28 — Block Slitherlink graduates into Slitherlink
+
+- **Block Slitherlink promoted to Slitherlink**: Moved out of **Labs** into **Slitherlink → Block Slitherlink** (alongside **Sheep & Wolves**) with consistent square-dimension sizing across all 6 books:
+  - **Intro (`5×5–6×6`)**: 100 Beginner Jigsaw warm-ups matching the full-tiled polyomino style.
+  - **Jigsaw (`7×7` & `10×10`)**: Two 500-puzzle full-tiled polyomino books (Beginner through Expert, plus **Expert+** where found).
+  - **Pentominoes (`6×10`)**: Scaled up to a full 500-puzzle book tiled by all 12 free pentominoes.
+  - **Monolith `3×3` (`7×7`) & Quad Monolith (`12×12`)**: The 500-puzzle `3×3` center-monolith book plus a new 24-puzzle **Quad Monolith (`12×12`)** tasting book with four symmetric `3×3` pillars separated by 2-square lanes.
+- **Snappier hints & book switching**: Hints now warm in the background shortly after a puzzle loads (and on Hint button hover), and hovering a book in the Book Picker prefetches it cleanly without double-fetching.
+
 ## 2026-12-28 — Sheep & Wolves, Stuck Endgames, smarter hints & solve timer
 
 - **Sheep & Wolves (Slitherlink)**: New **Slitherlink → Sheep & Wolves** shelf across 4 sizes (`7×7`, `10×10`, `12×12`, and `10×16`) with sketched sheep and wolf icons, plus **No 3s** and **Odd only** tasting books under **Slitherlink → Bonus**.

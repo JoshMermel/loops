@@ -11,11 +11,13 @@ import { DR, DC } from '../constants.js';
 
 const BEGINNER_UPTO = RULES.findIndex((r) => !r.free && r.tier !== 'Beginner');
 const MEDIUM_UPTO = RULES.findIndex((r) => !r.free && r.tier !== 'Beginner' && r.tier !== 'Medium');
+const HARD_UPTO = RULES.findIndex((r) => !r.free && r.tier === 'Expert');
 
 export const BLOCK_SLITHER_STYLES = new Set([
   'blockslither',
   'blockslither-jigsaw',
   'blockslither-center',
+  'blockslither-quad',
   'blockslither-pentomino',
 ]);
 
@@ -699,6 +701,312 @@ function generateMonolithBlockSlither({
   return targetTier ? null : best;
 }
 
+/**
+ * Generate one Quad Monolith Block Slitherlink puzzle (`13x13` dots = `12x12` squares):
+ * four symmetric `3x3` numbered monoliths separated by 2-square lanes between and around them
+ * (`2 + 3 + 2 + 3 + 2 = 12`), plus `1x1` lane clues.
+ */
+function generateQuadMonolithBlockSlither({
+  rows, cols, rand, targetTier, stripMode, wantUnsolved, allowUnsolved, effectiveMaxTier,
+  deadline, maxAttempts, verifyMaxNodes, name,
+}) {
+  const fr = rows - 1, fc = cols - 1, F = fr * fc;
+  if (fr !== 12 || fc !== 12) return null;
+  const boxSpecs = [
+    { r0: 2, c0: 2, exits: ['U', 'L'] },
+    { r0: 2, c0: 7, exits: ['U', 'R'] },
+    { r0: 7, c0: 2, exits: ['D', 'L'] },
+    { r0: 7, c0: 7, exits: ['D', 'R'] },
+  ];
+  const isMono = new Uint8Array(F);
+  const boxCells = boxSpecs.map(({ r0, c0 }) => {
+    const cells = [];
+    for (let r = r0; r < r0 + 3; r++) {
+      for (let c = c0; c < c0 + 3; c++) {
+        cells.push([r, c]);
+        isMono[r * fc + c] = 1;
+      }
+    }
+    return cells;
+  });
+  const adjMono = new Uint8Array(F);
+  for (const { r0, c0 } of boxSpecs) {
+    for (let r = r0 - 1; r <= r0 + 3; r++) {
+      for (let c = c0 - 1; c <= c0 + 3; c++) {
+        if (r >= 0 && c >= 0 && r < fr && c < fc && !isMono[r * fc + c]) adjMono[r * fc + c] = 1;
+      }
+    }
+  }
+  const targetIdx = targetTier && !wantUnsolved ? TIERS.indexOf(targetTier) : -1;
+  const wantTier = targetTier || (stripMode === 'beginner' ? 'Beginner' : stripMode === 'medium' ? 'Medium' : null);
+  const S = makeScratch(fr, fc);
+
+  let best = null;
+  let attempts = 0;
+  while (Date.now() < deadline && attempts < maxAttempts) {
+    attempts++;
+    // Pick 1..4 monoliths Inside for varied Inside/Outside routing
+    const roll = rand();
+    const nIn = roll < 0.25 ? 4 : roll < 0.60 ? 3 : roll < 0.90 ? 2 : 1;
+    const boxIn = [0, 0, 0, 0];
+    const bOrd = [0, 1, 2, 3];
+    for (let i = 3; i > 0; i--) {
+      const j = (rand() * (i + 1)) | 0;
+      const tmp = bOrd[i]; bOrd[i] = bOrd[j]; bOrd[j] = tmp;
+    }
+    for (let i = 0; i < nIn; i++) boxIn[bOrd[i]] = 1;
+
+    const inS = new Uint8Array(F).fill(1);
+    for (let bi = 0; bi < 4; bi++) {
+      if (boxIn[bi]) continue;
+      const { r0, c0, exits } = boxSpecs[bi];
+      for (const [r, c] of boxCells[bi]) inS[r * fc + c] = 0;
+      const ex = exits[(rand() * exits.length) | 0];
+      if (ex === 'U') {
+        const bc = c0 + ((rand() * 2) | 0);
+        for (let r = 0; r < r0; r++) { inS[r * fc + bc] = 0; inS[r * fc + bc + 1] = 0; }
+      } else if (ex === 'D') {
+        const bc = c0 + ((rand() * 2) | 0);
+        for (let r = r0 + 3; r < fr; r++) { inS[r * fc + bc] = 0; inS[r * fc + bc + 1] = 0; }
+      } else if (ex === 'L') {
+        const br = r0 + ((rand() * 2) | 0);
+        for (let c = 0; c < c0; c++) { inS[br * fc + c] = 0; inS[(br + 1) * fc + c] = 0; }
+      } else {
+        const br = r0 + ((rand() * 2) | 0);
+        for (let c = c0 + 3; c < fc; c++) { inS[br * fc + c] = 0; inS[(br + 1) * fc + c] = 0; }
+      }
+    }
+    if (!isSimpleLoopMask(S, inS)) continue;
+
+    const flips = F * 4;
+    for (let s = 0; s < flips; s++) {
+      const f = (rand() * F) | 0;
+      if (isMono[f]) continue;
+      inS[f] ^= 1;
+      if (!isSimpleLoopMask(S, inS)) inS[f] ^= 1;
+    }
+    if (!isSimpleLoopMask(S, inS)) continue;
+
+    // Require every 3x3 monolith (perim 12) to have an interesting border count in [2, 10]
+    const boxCounts = [0, 0, 0, 0];
+    let countsOk = true;
+    for (let bi = 0; bi < 4; bi++) {
+      const bset = new Set(boxCells[bi].map(([r, c]) => r * fc + c));
+      let cnt = 0;
+      for (const [r, c] of boxCells[bi]) {
+        const f = r * fc + c;
+        for (let d = 0; d < 4; d++) {
+          const nr = r + DR[d], nc = c + DC[d];
+          const g = (nr >= 0 && nc >= 0 && nr < fr && nc < fc) ? nr * fc + nc : -1;
+          if (g >= 0 && bset.has(g)) continue;
+          const other = g >= 0 ? inS[g] : 0;
+          if (other !== inS[f]) cnt++;
+        }
+      }
+      if (cnt < 2 || cnt > 10) { countsOk = false; break; }
+      boxCounts[bi] = cnt;
+    }
+    if (!countsOk) continue;
+
+    const ring = [];
+    for (let f = 0; f < F; f++) {
+      if (isMono[f]) continue;
+      const r = (f / fc) | 0, c = f % fc;
+      let cnt = 0;
+      for (let d = 0; d < 4; d++) {
+        const nr = r + DR[d], nc = c + DC[d];
+        const other = (nr >= 0 && nc >= 0 && nr < fr && nc < fc) ? inS[nr * fc + nc] : 0;
+        if (other !== inS[f]) cnt++;
+      }
+      if (cnt < 4) ring.push({ cells: [[r, c]], n: cnt, adj: adjMono[f] });
+    }
+    for (let i = ring.length - 1; i > 0; i--) {
+      const j = (rand() * (i + 1)) | 0;
+      const tmp = ring[i]; ring[i] = ring[j]; ring[j] = tmp;
+    }
+    if (wantTier === 'Beginner') {
+      ring.sort((a, b) => b.adj - a.adj);
+    } else if (wantTier === 'Expert' || wantUnsolved) {
+      const prio = (n) => (n === 0 ? 0 : n === 3 ? 1 : n === 1 ? 2 : 3);
+      ring.sort((a, b) => prio(a.n) - prio(b.n));
+    } else {
+      ring.sort((a, b) => (a.n === 0 ? 0 : 1) - (b.n === 0 ? 0 : 1));
+    }
+
+    const kept = new Uint8Array(ring.length).fill(1);
+    const buildBlocks = (maskMono = 15) => {
+      const arr = [];
+      for (let bi = 0; bi < 4; bi++) {
+        arr.push({ cells: boxCells[bi], n: ((maskMono >> bi) & 1) ? boxCounts[bi] : -1 });
+      }
+      for (let i = 0; i < ring.length; i++) if (kept[i]) arr.push({ cells: ring[i].cells, n: ring[i].n });
+      return arr;
+    };
+
+    const fullP = compile({ name, rows, cols, clues: [], blocks: buildBlocks(15) });
+    const fullRes = solve(fullP, { limit: 2, maxNodes: Math.min(verifyMaxNodes, 15000) });
+    if (fullRes.exceeded || fullRes.count !== 1) continue;
+
+    let curP = fullP;
+    let curRes = fullRes;
+    if (wantTier === 'Beginner' || wantTier === 'Medium') {
+      const upto = wantTier === 'Beginner' ? BEGINNER_UPTO : MEDIUM_UPTO;
+      if (!solvedByRules(fullP, upto).solved) continue;
+      if (wantTier === 'Medium') {
+        ring.sort((a, b) => (b.adj - a.adj) || ((a.n === 0 ? 0 : 1) - (b.n === 0 ? 0 : 1)));
+      }
+      for (let pos = 0; pos < ring.length;) {
+        if (Date.now() >= deadline) break;
+        const step = Math.min(4, ring.length - pos);
+        if (step > 1) {
+          for (let k = pos; k < pos + step; k++) kept[k] = 0;
+          const batchP = compile({ name, rows, cols, clues: [], blocks: buildBlocks(15) });
+          if (solvedByRules(batchP, upto).solved) {
+            curP = batchP;
+            pos += step;
+            continue;
+          }
+          for (let k = pos; k < pos + step; k++) kept[k] = 1;
+        }
+        for (let k = pos; k < pos + step; k++) {
+          if (Date.now() >= deadline) break;
+          kept[k] = 0;
+          const trialP = compile({ name, rows, cols, clues: [], blocks: buildBlocks(15) });
+          if (!solvedByRules(trialP, upto).solved) kept[k] = 1;
+          else curP = trialP;
+        }
+        pos += step;
+      }
+      const check = solve(curP, { limit: 2, maxNodes: Math.min(verifyMaxNodes, 15000) });
+      if (check.exceeded || check.count !== 1) continue;
+      curRes = check;
+    } else {
+      const targetRingKeep = wantTier === 'Hard'
+        ? Math.max(12, Math.floor(ring.length * (0.16 + rand() * 0.14)))
+        : 0;
+      const pruneNodes = (wantTier === 'Expert' || wantUnsolved) ? 2500 : Math.min(verifyMaxNodes, 6000);
+      let curKeep = ring.length;
+      const removed = [];
+      for (let pos = 0; pos < ring.length && curKeep > targetRingKeep;) {
+        if (Date.now() >= deadline) break;
+        const step = (curKeep - targetRingKeep >= 6) ? Math.min(6, ring.length - pos) : 1;
+        if (step > 1) {
+          for (let k = pos; k < pos + step; k++) kept[k] = 0;
+          const batchP = compile({ name, rows, cols, clues: [], blocks: buildBlocks(15) });
+          const bChk = solve(batchP, { limit: 2, maxNodes: pruneNodes });
+          if (!bChk.exceeded && bChk.count === 1) {
+            curP = batchP;
+            curRes = bChk;
+            curKeep -= step;
+            for (let k = pos; k < pos + step; k++) removed.push(k);
+            pos += step;
+            continue;
+          }
+          for (let k = pos; k < pos + step; k++) kept[k] = 1;
+        }
+        for (let k = pos; k < pos + step && curKeep > targetRingKeep; k++) {
+          if (Date.now() >= deadline) break;
+          kept[k] = 0;
+          const trialP = compile({ name, rows, cols, clues: [], blocks: buildBlocks(15) });
+          const check = solve(trialP, { limit: 2, maxNodes: pruneNodes });
+          if (check.exceeded || check.count !== 1) {
+            kept[k] = 1;
+          } else {
+            curP = trialP;
+            curRes = check;
+            curKeep--;
+            removed.push(k);
+          }
+        }
+        pos += step;
+      }
+      if (wantTier === 'Hard') {
+        // Fast O(ms) Hard bracket: ensure Medium no longer solves it, then restore until non-costly Hard solves it
+        if (solvedByRules(curP, MEDIUM_UPTO).solved) {
+          for (let k = 0; k < ring.length && solvedByRules(curP, MEDIUM_UPTO).solved; k++) {
+            if (!kept[k] || Date.now() >= deadline) continue;
+            kept[k] = 0;
+            const trialP = compile({ name, rows, cols, clues: [], blocks: buildBlocks(15) });
+            const check = solve(trialP, { limit: 2, maxNodes: pruneNodes });
+            if (check.exceeded || check.count !== 1) {
+              kept[k] = 1;
+            } else {
+              curP = trialP;
+              curRes = check;
+              removed.push(k);
+            }
+          }
+          if (solvedByRules(curP, MEDIUM_UPTO).solved) continue;
+        }
+        let restored = 0;
+        while (!solvedByRules(curP, HARD_UPTO).solved && removed.length > 0 && restored < 12 && Date.now() < deadline) {
+          kept[removed.pop()] = 1;
+          restored++;
+          curP = compile({ name, rows, cols, clues: [], blocks: buildBlocks(15) });
+        }
+        if (solvedByRules(curP, MEDIUM_UPTO).solved) continue;
+        if (restored > 0) {
+          const check = solve(curP, { limit: 2, maxNodes: Math.min(verifyMaxNodes, 15000) });
+          if (check.exceeded || check.count !== 1) continue;
+          curRes = check;
+        }
+      } else if (!wantUnsolved && targetTier === 'Expert') {
+        let rTmp = rate(curP);
+        let restored = 0;
+        while (!rTmp.solved && removed.length > 0 && restored < 4 && Date.now() < deadline) {
+          kept[removed.pop()] = 1;
+          restored++;
+          curP = compile({ name, rows, cols, clues: [], blocks: buildBlocks(15) });
+          rTmp = rate(curP);
+        }
+        if (restored > 0) {
+          const check = solve(curP, { limit: 2, maxNodes: Math.min(verifyMaxNodes, 15000) });
+          if (check.exceeded || check.count !== 1) continue;
+          curRes = check;
+        }
+      }
+    }
+
+    if (!isSolved(curP, curRes.solutions[0].e)) continue;
+    // Verify at least 2 of the 4 monolith numbers are individually necessary (so the pillars truly carry the puzzle!)
+    let neededMonos = 0;
+    for (let bi = 0; bi < 4; bi++) {
+      const withoutOne = compile({ name, rows, cols, clues: [], blocks: buildBlocks(15 ^ (1 << bi)) });
+      const wRes = solve(withoutOne, { limit: 2, maxNodes: 6000 });
+      if (wRes.exceeded || wRes.count !== 1) neededMonos++;
+    }
+    if (neededMonos < 2) continue;
+
+    const rated = rate(curP);
+    if (wantUnsolved) {
+      if (rated.solved) continue;
+    } else if (!allowUnsolved && !rated.solved) {
+      continue;
+    }
+    const rIdx = TIERS.indexOf(rated.tier);
+    if (!wantUnsolved && rIdx > effectiveMaxTier) continue;
+
+    const cand = {
+      name,
+      rows,
+      cols,
+      clues: [],
+      blocks: curP.blocks,
+      solution: encodeSolution(curP, curRes.solutions[0]),
+      rules: rated.rules,
+      tier: rated.tier,
+      score: rated.score,
+    };
+    if (wantUnsolved || (targetIdx >= 0 && rIdx === targetIdx)) return cand;
+    if (targetIdx < 0) return cand;
+    if (!best || Math.abs(rIdx - targetIdx) < Math.abs(TIERS.indexOf(best.tier) - targetIdx)
+      || (rIdx === TIERS.indexOf(best.tier) && cand.score > best.score)) {
+      best = cand;
+    }
+  }
+  return targetTier ? null : best;
+}
+
 /** Generate one Pentomino Slitherlink puzzle (all 12 free pentominoes tiling a 6x10 or 5x12 face grid). */
 function generatePentominoBlockSlither({
   rows, cols, rand, targetTier, wantUnsolved, allowUnsolved, effectiveMaxTier,
@@ -836,6 +1144,7 @@ function generatePentominoBlockSlither({
 /** Generate one verified, rated Block Slitherlink puzzle (`blockslither`, `blockslither-jigsaw`, `blockslither-center`, or `blockslither-pentomino`). */
 export function generateBlockSlitherPuzzle(opts) {
   if (opts.style === 'blockslither-center') return generateMonolithBlockSlither(opts);
+  if (opts.style === 'blockslither-quad') return generateQuadMonolithBlockSlither(opts);
   if (opts.style === 'blockslither-pentomino') return generatePentominoBlockSlither(opts);
   const {
     rows,
@@ -927,6 +1236,10 @@ export function generateBlockSlitherPuzzle(opts) {
     let curMerged = mCount;
     let curP = fullP;
     let curRes = fullRes;
+    const rulePruneUpto = isJigsaw && targetTier === 'Beginner'
+      ? BEGINNER_UPTO
+      : (isJigsaw && targetTier === 'Medium' ? MEDIUM_UPTO : -1);
+    if (rulePruneUpto >= 0 && !solvedByRules(fullP, rulePruneUpto).solved) continue;
 
     for (let pi = 0; pi < pruneIndices.length; pi++) {
       if (Date.now() >= deadline) break;
@@ -946,18 +1259,33 @@ export function generateBlockSlitherPuzzle(opts) {
         }
       }
       const trialP = compile({ name, rows, cols, clues: [], blocks: trialBlocks });
-      const check = solve(trialP, { limit: 2, maxNodes: Math.min(verifyMaxNodes, 12000) });
-      if (check.exceeded || check.count !== 1) {
-        kept[idx] = true;
+      if (rulePruneUpto >= 0) {
+        if (!solvedByRules(trialP, rulePruneUpto).solved) {
+          kept[idx] = true;
+        } else {
+          curP = trialP;
+          if (isSingle) curSingles--;
+          else curMerged--;
+        }
       } else {
-        curP = trialP;
-        curRes = check;
-        if (isSingle) curSingles--;
-        else curMerged--;
+        const check = solve(trialP, { limit: 2, maxNodes: Math.min(verifyMaxNodes, 12000) });
+        if (check.exceeded || check.count !== 1) {
+          kept[idx] = true;
+        } else {
+          curP = trialP;
+          curRes = check;
+          if (isSingle) curSingles--;
+          else curMerged--;
+        }
       }
     }
 
     if (curMerged < minMerged) continue;
+    if (rulePruneUpto >= 0) {
+      const check = solve(curP, { limit: 2, maxNodes: Math.min(verifyMaxNodes, 12000) });
+      if (check.exceeded || check.count !== 1) continue;
+      curRes = check;
+    }
 
     // `curRes` already completed exhaustively (`!exceeded && count === 1`) on `curP`.
     const res = curRes;

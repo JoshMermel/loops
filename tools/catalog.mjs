@@ -118,6 +118,10 @@ export const MANIFEST_META = {
           icon: '🐑',
           blurb: 'Slitherlink with sheep (inside the loop) and wolves (outside) across four sizes and varied clue balances.',
         },
+        'Block Slitherlink': {
+          icon: '🧩',
+          blurb: 'Slitherlink with merged polyomino tiles (Jigsaw, Pentominoes, and Monoliths) — the loop cannot cut through a tile, and each number counts its loop sides.',
+        },
         Bonus: { icon: '🎁', blurb: 'Themed variations with the same Slitherlink rules.' },
         Hybrids: hybridsSubFor('Slitherlink'),
       },
@@ -276,10 +280,6 @@ export const MANIFEST_META = {
         Myopia: {
           icon: '↔️',
           blurb: 'Arrows inside squares point toward the closest orthogonal loop segment(s).',
-        },
-        'Block Slitherlink': {
-          icon: '🧩',
-          blurb: 'Slitherlink with merged polyomino blocks (2×1, 2×2, L-shapes, 1×3, and more) — the loop cannot cut through a block, and each number counts its loop sides.',
         },
         'Dotchi-Loop': {
           icon: '⚪',
@@ -865,6 +865,87 @@ addMultiTierBook({
   blurb: '500 tall 10×16 Sheep & Wolves Slitherlink puzzles (Beginner through Expert) — keep every sheep inside the loop and every wolf outside, across varied clue balances.',
   pools: [{ group: 'slither-sheep-large', pool: 'slither_sheep_11x17', cols: 11, rows: 17, style: 'slither-inout', mixPalette: PAL_SLITHER_SHEEP, needs: [70, 280, 280, 70], budgetSec: 1800, perPuzzleMs: 30000 }],
   expertPlusPools: [{ group: 'slither-sheep-ep', pool: 'slither_sheep_11x17', cols: 11, rows: 17, style: 'slither-inout', mixPalette: PAL_SLITHER_SHEEP_EP, tier: 'Expert+', totalTier: 10, budgetSec: 420, perPuzzleMs: 60000 }],
+});
+
+// ---- Block Slitherlink (promoted from Labs into Slitherlink)
+BOOK_RECIPES.push({
+  id: 'blockslither-intro',
+  name: 'Block Slitherlink intro',
+  label: '🌱 Intro (5×5–6×6)',
+  group: 'Slitherlink',
+  sub: 'Block Slitherlink',
+  glob: 'intro_blockslither_jigsaw_5x5,intro_blockslither_jigsaw_6x6',
+  limit: 100,
+  onlyTier: 'Beginner',
+  balanceGroups: true,
+  blurb: 'Small 5×5 and 6×6 Beginner Jigsaw Block Slitherlink warm-ups with merged polyomino tiles, easiest first.',
+});
+POOL_JOBS.push(
+  makePoolJob({ group: 'slither-block', pool: 'intro_blockslither_jigsaw_5x5', cols: 6, rows: 6, style: 'blockslither-jigsaw', tier: 'Beginner', total: 55, budgetSec: 60, perPuzzleMs: 4000 }),
+  makePoolJob({ group: 'slither-block', pool: 'intro_blockslither_jigsaw_6x6', cols: 7, rows: 7, style: 'blockslither-jigsaw', tier: 'Beginner', total: 55, budgetSec: 60, perPuzzleMs: 5000 }),
+);
+
+addMultiTierBook({
+  id: 'blockslither-jigsaw-8x8',
+  name: 'Jigsaw Block Slitherlink (7×7)',
+  label: '🧱 Jigsaw (7×7)',
+  group: 'Slitherlink',
+  sub: 'Block Slitherlink',
+  tiers: '50,200,200,50',
+  expertPlus: 10,
+  blurb: '500 compact 7×7 full-tiled Jigsaw Block Slitherlink puzzles across Beginner through Expert (polyomino tiles with clean unnumbered tiles and occasional merged 0s).',
+  pools: [{ group: 'slither-block', pool: 'blockslither_jigsaw_8x8', cols: 8, rows: 8, style: 'blockslither-jigsaw', needs: [54, 208, 208, 54], budgetSec: 240, perPuzzleMs: 10000 }],
+  expertPlusPools: [{ group: 'slither-block-ep', pool: 'blockslither_jigsaw_8x8', cols: 8, rows: 8, style: 'blockslither-jigsaw', tier: 'Expert+', totalTier: 10, budgetSec: 90, perPuzzleMs: 12000 }],
+});
+
+addMultiTierBook({
+  id: 'blockslither-jigsaw-10x10',
+  name: 'Jigsaw Block Slitherlink (10×10)',
+  label: '🧱 Jigsaw (10×10)',
+  group: 'Slitherlink',
+  sub: 'Block Slitherlink',
+  tiers: '50,200,200,50',
+  expertPlus: 10,
+  blurb: '500 classic 10×10 full-tiled Jigsaw Block Slitherlink puzzles across Beginner through Expert (polyomino tiles with clean unnumbered tiles and occasional merged 0s).',
+  pools: [{ group: 'slither-block', pool: 'blockslither_jigsaw_11x11', cols: 11, rows: 11, style: 'blockslither-jigsaw', needs: [54, 208, 208, 54], budgetSec: 360, perPuzzleMs: 12000 }],
+  expertPlusPools: [{ group: 'slither-block-ep', pool: 'blockslither_jigsaw_11x11', cols: 11, rows: 11, style: 'blockslither-jigsaw', tier: 'Expert+', totalTier: 10, budgetSec: 90, perPuzzleMs: 15000 }],
+});
+
+addMultiTierBook({
+  id: 'blockslither-pentomino',
+  name: 'Pentomino Slitherlink (6×10)',
+  label: '🔷 Pentominoes (6×10)',
+  group: 'Slitherlink',
+  sub: 'Block Slitherlink',
+  tiers: '50,200,200,50',
+  blurb: '500 puzzles tiled by all 12 free pentominoes (one of each) on a 6×10 rectangle, across Beginner through Expert.',
+  pools: [{ group: 'slither-block', pool: 'blockslither_pent_6x10', cols: 11, rows: 7, style: 'blockslither-pentomino', needs: [54, 208, 208, 54], budgetSec: 240, perPuzzleMs: 10000 }],
+});
+
+addMultiTierBook({
+  id: 'blockslither-center-8x8',
+  name: 'Monolith Slitherlink 3×3 (7×7)',
+  label: '🏛️ Monolith 3×3 (7×7)',
+  group: 'Slitherlink',
+  sub: 'Block Slitherlink',
+  tiers: '50,200,200,50',
+  expertPlus: 10,
+  blurb: '500 Monolith Slitherlink puzzles across Beginner through Expert on a 7×7 square grid anchored by a dead-center numbered 3×3 monolith.',
+  pools: [{ group: 'slither-block', pool: 'blockslither_center_8x8', cols: 8, rows: 8, style: 'blockslither-center', needs: [54, 208, 208, 54], budgetSec: 360, perPuzzleMs: 10000 }],
+  expertPlusPools: [{ group: 'slither-block-ep', pool: 'blockslither_center_8x8', cols: 8, rows: 8, style: 'blockslither-center', tier: 'Expert+', totalTier: 10, budgetSec: 90, perPuzzleMs: 12000 }],
+});
+
+addMultiTierBook({
+  id: 'blockslither-quad-12x12',
+  name: 'Quad Monolith Slitherlink (12×12)',
+  label: '🏛️ Quad Monolith (12×12)',
+  group: 'Slitherlink',
+  sub: 'Block Slitherlink',
+  tiers: '4,8,8,4',
+  expertPlus: 4,
+  blurb: '24 tasting puzzles on a 12×12 square grid with four symmetric 3×3 monoliths separated by 2-square lanes, across Beginner through Expert.',
+  pools: [{ group: 'slither-block-quad', pool: 'blockslither_quad_13x13', cols: 13, rows: 13, style: 'blockslither-quad', needs: [6, 10, 10, 6], budgetSec: 180, perPuzzleMs: 15000 }],
+  expertPlusPools: [{ group: 'slither-block-ep', pool: 'blockslither_quad_13x13', cols: 13, rows: 13, style: 'blockslither-quad', tier: 'Expert+', totalTier: 4, budgetSec: 90, perPuzzleMs: 15000 }],
 });
 
 // ============================================================ Mid-loop Classic & Bonus
@@ -1670,75 +1751,6 @@ addMultiTierBook({
   blurb: '500 Ties-only Myopia puzzles across Beginner through Expert (every square has 2, 3, or 4 tied arrows), plus oversized 12×12 bonus finales.',
   pools: [{ group: 'labs-myopia', pool: 'myopia_ties_8x8', cols: 8, rows: 8, style: 'myopia-ties', needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 12000 }],
   bonusPools: [{ group: 'labs-myopia', pool: 'myopia_ties_12x12', cols: 12, rows: 12, style: 'myopia-ties', total: 12, budgetSec: 120, perPuzzleMs: 15000 }],
-});
-
-BOOK_RECIPES.push({
-  id: 'blockslither-intro',
-  name: 'Block Slitherlink intro',
-  label: '🌱 Intro (6×6–7×7)',
-  group: 'Labs',
-  sub: 'Block Slitherlink',
-  glob: 'intro_blockslither_6x6,intro_blockslither_7x7',
-  limit: 100,
-  onlyTier: 'Beginner',
-  balanceGroups: true,
-  blurb: 'Small 6×6 and 7×7 Beginner Block Slitherlink warm-ups with merged polyomino blocks, easiest first.',
-});
-POOL_JOBS.push(
-  makePoolJob({ group: 'labs-blockslither', pool: 'intro_blockslither_6x6', cols: 6, rows: 6, style: 'blockslither', tier: 'Beginner', total: 55, budgetSec: 60, perPuzzleMs: 4000 }),
-  makePoolJob({ group: 'labs-blockslither', pool: 'intro_blockslither_7x7', cols: 7, rows: 7, style: 'blockslither', tier: 'Beginner', total: 55, budgetSec: 60, perPuzzleMs: 5000 }),
-);
-
-addMultiTierBook({
-  id: 'blockslither-8x8',
-  name: 'Block Slitherlink (8×8)',
-  label: '🧩 Block Slitherlink (8×8)',
-  group: 'Labs',
-  sub: 'Block Slitherlink',
-  tiers: '50,200,200,50',
-  blurb: '500 Block Slitherlink puzzles across Beginner through Expert featuring merged 2×1, 2×2, L, 1×3, and T blocks, plus 10 oversized 10×10 bonus finales.',
-  pools: [{ group: 'labs-blockslither', pool: 'blockslither_8x8', cols: 8, rows: 8, style: 'blockslither', needs: [54, 208, 208, 54], budgetSec: 360, perPuzzleMs: 10000 }],
-  bonusPools: [{ group: 'labs-blockslither', pool: 'blockslither_10x10', cols: 10, rows: 10, style: 'blockslither', total: 12, budgetSec: 120, perPuzzleMs: 15000 }],
-});
-
-addMultiTierBook({
-  id: 'blockslither-jigsaw-8x8',
-  name: 'Jigsaw Block Slitherlink (8×8)',
-  label: '🧱 Jigsaw (8×8)',
-  group: 'Labs',
-  sub: 'Block Slitherlink',
-  tiers: '50,200,200,50',
-  blurb: '500 full-tiled Jigsaw Block Slitherlink puzzles across Beginner through Expert (tiled into polyominoes with clean unnumbered tiles and occasional merged 0s), plus 10 oversized 12×12 bonus finales.',
-  pools: [{ group: 'labs-blockslither-jigsaw', pool: 'blockslither_jigsaw_8x8', cols: 8, rows: 8, style: 'blockslither-jigsaw', needs: [54, 208, 208, 54], budgetSec: 240, perPuzzleMs: 10000 }],
-  bonusPools: [{ group: 'labs-blockslither-jigsaw', pool: 'blockslither_jigsaw_12x12', cols: 12, rows: 12, style: 'blockslither-jigsaw', total: 12, budgetSec: 120, perPuzzleMs: 15000 }],
-});
-
-addMultiTierBook({
-  id: 'blockslither-center-8x8',
-  name: 'Monolith Slitherlink (3×3)',
-  label: '🏛️ Monolith 3×3 (8×8)',
-  group: 'Labs',
-  sub: 'Block Slitherlink',
-  tiers: '50,200,200,50',
-  blurb: '500 Monolith Slitherlink puzzles across Beginner through Expert on a 7×7 square grid (8×8 dots) anchored by a dead-center numbered 3×3 monolith, plus 10 oversized 9×9 (4×4 monolith) bonus finales.',
-  pools: [{ group: 'labs-blockslither-center', pool: 'blockslither_center_8x8', cols: 8, rows: 8, style: 'blockslither-center', needs: [54, 208, 208, 54], budgetSec: 360, perPuzzleMs: 10000 }],
-  bonusPools: [{ group: 'labs-blockslither-center', pool: 'blockslither_center_9x9', cols: 9, rows: 9, style: 'blockslither-center', total: 12, budgetSec: 120, perPuzzleMs: 12000 }],
-});
-
-addMultiTierBook({
-  id: 'blockslither-pentomino',
-  name: 'Pentomino Slitherlink (6×10 & 5×12)',
-  label: '🔷 Pentominoes (6×10 & 5×12)',
-  group: 'Labs',
-  sub: 'Block Slitherlink',
-  tiers: '4,8,8,4',
-  balanceGroups: true,
-  interleaveGroups: true,
-  blurb: '24 tasting puzzles tiled by all 12 free pentominoes (one of each) on 6×10 and 5×12 square rectangles, across Beginner through Expert.',
-  pools: [
-    { group: 'labs-blockslither-pentomino', pool: 'blockslither_pent_6x10', cols: 11, rows: 7, style: 'blockslither-pentomino', needs: [4, 7, 7, 4], budgetSec: 120, perPuzzleMs: 10000 },
-    { group: 'labs-blockslither-pentomino', pool: 'blockslither_pent_5x12', cols: 13, rows: 6, style: 'blockslither-pentomino', needs: [4, 7, 7, 4], budgetSec: 120, perPuzzleMs: 10000 },
-  ],
 });
 
 BOOK_RECIPES.push({
