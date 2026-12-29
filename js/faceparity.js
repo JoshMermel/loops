@@ -16,7 +16,7 @@
 //   - same parity     -> E_OFF (cross)
 //   - opposite parity -> E_ON (loop segment)
 import { WHITE, BLACK, GRAY, OFF, E_UNKNOWN, E_ON, E_OFF, FACE_IN, FACE_OUT } from './logic.js';
-import { getDualEdges, canonFaceOf, createParityDSU, buildOffBlankSuperNodes } from './dual.js';
+import { getDualEdges, canonFaceOf, createParityDSU, buildOffBlankSuperNodes, getAnchoredFaceState, checkFaceSplit } from './dual.js';
 import { applySlitherParity } from './variants/slitherlink.js';
 import { applyBlockSlitherParity } from './variants/blockslither_rules.js';
 import { VARIANTS_WITH_RULES as VARIANTS_CANONICAL } from './variants/rules_index.js';
@@ -2801,6 +2801,127 @@ export function findGraySameDiag(P, st, opts = null) {
   }
   if (!fast && out.length > 1) {
     out.sort((a, b) => (b.info.anchored ? 1 : 0) - (a.info.anchored ? 1 : 0));
+  }
+  return out;
+}
+
+const sfcTempEdges = new Map();
+
+/**
+ * Upper-Hard zero-flood straight-through shading cut (`straightFaceCut`, w=54):
+ * For any undecided straight-through vertex clue (Masyu white circle, Mid-loop vertex dot,
+ * or white Shingoki diamond), tests whether forcing its 2-edge vertical or horizontal fence
+ * splits Inside shading into disconnected regions or traps Outside shading away from the
+ * board border (pure topological cut, zero shading flood). If exactly one axis breaks shading
+ * connectivity, forces the perpendicular axis.
+ */
+export function findStraightFaceCut(P, st, opts = null) {
+  if (!st.face || P.rows < 2 || P.cols < 2) return [];
+  const clue = st.clue || P.clue;
+  const verts = [];
+  const seen = new Uint8Array(P.N);
+  for (let i = 0; i < P.N; i++) {
+    if (clue[i] === WHITE) {
+      seen[i] = 1;
+      verts.push({ cell: i, kind: 'masyu' });
+    }
+  }
+  if (P.hasMidloop) {
+    for (let mi = 0; mi < P.midloop.length; mi++) {
+      const ml = P.midloop[mi];
+      if (ml.dir === 'C' && !seen[ml.cell]) {
+        seen[ml.cell] = 1;
+        verts.push({ cell: ml.cell, kind: 'midloop' });
+      }
+    }
+  }
+  if (P.hasShingoki) {
+    const shColor = st.shColor || P.shColor;
+    for (let si = 0; si < P.shingoki.length; si++) {
+      const sh = P.shingoki[si];
+      const t = sh.t === 'G' ? (shColor && shColor[sh.cell] === WHITE ? 'W' : 'G') : sh.t;
+      if (t === 'W' && !seen[sh.cell]) {
+        seen[sh.cell] = 1;
+        verts.push({ cell: sh.cell, kind: 'shingoki', n: sh.n });
+      }
+    }
+  }
+  if (!verts.length) return [];
+
+  const stepCache = opts && opts.stepCache ? opts.stepCache : null;
+  const base = getAnchoredFaceState(P, st, stepCache);
+  if (!base || base.baseBroken) return [];
+  let inN = 0, outN = 0;
+  for (let f = 0; f < base.F; f++) {
+    if (base.col[f] === FACE_IN) inN++;
+    else if (base.col[f] === FACE_OUT) outN++;
+  }
+  if (inN < 2 && outN < 1) return [];
+
+  const e = st.e;
+  const ed = P.ed;
+  const out = [];
+
+  for (let vi = 0; vi < verts.length; vi++) {
+    const vc = verts[vi];
+    const i = vc.cell;
+    const b4 = i * 4;
+    const u = ed[b4 + 0], r = ed[b4 + 1], dn = ed[b4 + 2], l = ed[b4 + 3];
+    const vOk = u >= 0 && dn >= 0 && e[u] !== E_OFF && e[dn] !== E_OFF
+      && (l < 0 || e[l] !== E_ON) && (r < 0 || e[r] !== E_ON);
+    const hOk = l >= 0 && r >= 0 && e[l] !== E_OFF && e[r] !== E_OFF
+      && (u < 0 || e[u] !== E_ON) && (dn < 0 || e[dn] !== E_ON);
+    if (!vOk || !hOk) continue;
+    if (e[u] !== E_UNKNOWN && e[dn] !== E_UNKNOWN && e[l] !== E_UNKNOWN && e[r] !== E_UNKNOWN) continue;
+
+    sfcTempEdges.clear();
+    sfcTempEdges.set(u, E_ON);
+    sfcTempEdges.set(dn, E_ON);
+    sfcTempEdges.set(l, E_OFF);
+    sfcTempEdges.set(r, E_OFF);
+    const vSplit = checkFaceSplit(P, st, { tempEdges: sfcTempEdges, flood: 'none', stepCache });
+
+    sfcTempEdges.clear();
+    sfcTempEdges.set(l, E_ON);
+    sfcTempEdges.set(r, E_ON);
+    sfcTempEdges.set(u, E_OFF);
+    sfcTempEdges.set(dn, E_OFF);
+    const hSplit = checkFaceSplit(P, st, { tempEdges: sfcTempEdges, flood: 'none', stepCache });
+
+    if (Boolean(vSplit) === Boolean(hSplit)) continue;
+
+    const forcedAxis = vSplit ? 'h' : 'v';
+    const split = vSplit || hSplit;
+    const sets = [];
+    if (forcedAxis === 'h') {
+      if (e[l] === E_UNKNOWN) sets.push(['e', l, E_ON]);
+      if (e[r] === E_UNKNOWN) sets.push(['e', r, E_ON]);
+      if (e[u] === E_UNKNOWN) sets.push(['e', u, E_OFF]);
+      if (e[dn] === E_UNKNOWN) sets.push(['e', dn, E_OFF]);
+    } else {
+      if (e[u] === E_UNKNOWN) sets.push(['e', u, E_ON]);
+      if (e[dn] === E_UNKNOWN) sets.push(['e', dn, E_ON]);
+      if (e[l] === E_UNKNOWN) sets.push(['e', l, E_OFF]);
+      if (e[r] === E_UNKNOWN) sets.push(['e', r, E_OFF]);
+    }
+    if (!sets.length) continue;
+
+    out.push({
+      sets,
+      info: {
+        cell: i,
+        kind: vc.kind,
+        n: vc.n,
+        forcedAxis,
+        badAxis: forcedAxis === 'h' ? 'v' : 'h',
+        reason: split.reason,
+        trapped: split.trapped || null,
+        compA: split.compA || null,
+        compB: split.compB || null,
+        badEdges: forcedAxis === 'h' ? [u, dn] : [l, r],
+      },
+    });
+    if (opts && opts.fast) return out;
   }
   return out;
 }

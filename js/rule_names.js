@@ -24,6 +24,7 @@ export const RULE_NAMES = {
   faceClueChain: 'Multi-clue shading chain',
   shadeConnectClue: 'Relative shading anchor',
   parityPocket: 'Small parity pocket',
+  straightFaceCut: 'Straight-clue shading cut',
   chokepointArea: 'Large chokepoint',
   parityForces: 'Area parity',
   symmetry: 'Symmetric loop',

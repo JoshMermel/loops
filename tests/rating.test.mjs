@@ -2178,3 +2178,63 @@ test('slither3Bounded contracts X-linked blank super-nodes while keeping 3 clues
   const expS3 = explainStep(Ps, { rule: 'slither3Bounded', sets: s3Hit.sets, info: s3Hit.info }, stS);
   assert.ok(expS3.text.includes('✕-linked squares') && expS3.text.includes('Inside shading'), `slither3Bounded linked prose: ${expS3.text}`);
 });
+
+test('straightFaceCut (w=54) resolves straight-through clues across Masyu, Mid-loop, and Shingoki without flood', () => {
+  const rSFC = RULES.find((r) => r.id === 'straightFaceCut');
+  assert.ok(rSFC && rSFC.tier === 'Hard' && rSFC.weight === 54);
+
+  // 1. Masyu white circle at (2,2) on 5x5 vertices (4x4 faces):
+  //    Inside anchors at (1,1) and (1,2) [left & right of vertical fence through (2,2)],
+  //    blocked above by (0,1)=OUT and (0,2)=OUT, and below by (3,1)=OUT and (3,2)=OUT,
+  //    leaving ONLY the 2 vertical edges (1,2)-(2,2) and (2,2)-(3,2) connecting left half to right half!
+  //    Wait: vertical fence cuts (1,1)-(1,2) AND (2,1)-(2,2) -> splits Inside!
+  //    Horizontal fence cuts (1,1)-(2,1) AND (1,2)-(2,2) -> Inside (1,1) and (1,2) STILL connect across (1,2)-(2,2)!
+  const Pm = compile({ name: 'sfc_masyu', rows: 5, cols: 5, clues: [{ r: 2, c: 2, t: 'W' }] });
+  const stM = initialState(Pm);
+  stM.face = new Uint8Array(16);
+  stM.face[1 * 4 + 1] = FACE_IN;
+  stM.face[1 * 4 + 2] = FACE_IN;
+  stM.face[0 * 4 + 1] = FACE_OUT;
+  stM.face[0 * 4 + 2] = FACE_OUT;
+  stM.face[3 * 4 + 1] = FACE_OUT;
+  stM.face[3 * 4 + 2] = FACE_OUT;
+  const hM = rSFC.find(Pm, stM);
+  assert.equal(hM.length, 1);
+  assert.equal(hM[0].info.forcedAxis, 'h');
+  assert.equal(hM[0].info.reason, 'splitIn');
+  const expM = explainStep(Pm, { rule: 'straightFaceCut', sets: hM[0].sets, info: hM[0].info }, stM);
+  assert.ok(expM.text.includes('Imagine the white circle at C3 goes vertically (dashed fence)') && expM.text.includes('split Inside shading'), expM.text);
+  assert.ok(!expM.nudge.includes('vertically') && !expM.nudge.includes('horizontally'), `nudge must not spoil axis: ${expM.nudge}`);
+  assert.equal(expM.chain.length, 2, 'must highlight the 2 forbidden vertical fence edges');
+  assert.ok(expM.faces && expM.faces.problem.length > 0, 'must highlight split Inside region');
+
+  // 2. Mid-loop vertex dot at (2,2) on 5x5 vertices (4x4 faces) trapping Outside (trapOut):
+  //    Put Outside at (1,1) surrounded by Inside on top/left/bottom ((0,1), (1,0), (2,0), (3,1) = IN; wait:
+  //    need (1,1)=OUT to escape to border ONLY rightward across (1,2)-(2,2) OR downward across (2,1)-(2,2) ->
+  //    put Inside wall at (0,0),(0,1),(0,2),(1,0),(2,0),(3,0),(3,1),(3,2) so (1,1)=OUT can escape ONLY right through
+  //    (1,1)-(1,2) & (2,1)-(2,2)! Wait: if vertical fence through (2,2) blocks BOTH (1,1)-(1,2) and (2,1)-(2,2),
+  //    then (1,1)=OUT is trapped away from the border! Meanwhile horizontal fence through (2,2) leaves (1,1)-(1,2)-(1,3)-EXT open!
+  const Pd = compile({ name: 'sfc_mid', rows: 5, cols: 5, clues: [], midloop: [{ r: 2, c: 2, dir: 'C' }] });
+  const stD = initialState(Pd);
+  stD.face = new Uint8Array(16);
+  stD.face[1 * 4 + 1] = FACE_OUT;
+  for (const [r, c] of [[0, 0], [0, 1], [0, 2], [1, 0], [2, 0], [3, 0], [3, 1], [3, 2]]) stD.face[r * 4 + c] = FACE_IN;
+  const hD = rSFC.find(Pd, stD);
+  assert.equal(hD.length, 1);
+  assert.equal(hD[0].info.forcedAxis, 'h');
+  assert.equal(hD[0].info.reason, 'trapOut');
+  const expD = explainStep(Pd, { rule: 'straightFaceCut', sets: hD[0].sets, info: hD[0].info }, stD);
+  assert.ok(expD.text.includes('Imagine the Mid-loop dot at C3 goes vertically') && expD.text.includes('seal off Outside shading'), expD.text);
+  assert.deepEqual(expD.faces.problem, [1 * 4 + 1]);
+
+  // 3. White Shingoki diamond at (2,2) on same splitIn geometry:
+  const Ps = compile({ name: 'sfc_shingoki', rows: 5, cols: 5, clues: [], shingoki: [{ r: 2, c: 2, t: 'W', n: 2 }] });
+  const stS = initialState(Ps);
+  stS.face = Uint8Array.from(stM.face);
+  const hS = rSFC.find(Ps, stS);
+  assert.equal(hS.length, 1);
+  assert.equal(hS[0].info.kind, 'shingoki');
+  assert.equal(hS[0].info.forcedAxis, 'h');
+  const expS = explainStep(Ps, { rule: 'straightFaceCut', sets: hS[0].sets, info: hS[0].info }, stS);
+  assert.ok(expS.text.includes('Imagine the white Shingoki 2 at C3 goes vertically'), expS.text);
+});

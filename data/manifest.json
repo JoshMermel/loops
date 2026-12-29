@@ -3842,7 +3842,7 @@
       "label": "🔍 Stuck endgames",
       "file": "data/midloop-stuck.csv",
       "count": 52,
-      "v": "7956a5e305",
+      "v": "e212536839",
       "tiers": {
         "Expert": 52
       },
@@ -3898,7 +3898,7 @@
       "label": "🔍 Stuck endgames",
       "file": "data/shingoki-stuck.csv",
       "count": 51,
-      "v": "2f4ed258db",
+      "v": "8f9b18e652",
       "tiers": {
         "Expert": 51
       },

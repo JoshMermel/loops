@@ -158,6 +158,7 @@ export function isFoldedAtomicStep0(P, edge, step0, grayCell = -1) {
   if (step0.rule === 'blackExtend' && P.ed[step0.info.cell * 4 + step0.info.dir] === edge) return true;
   if (step0.rule === 'blackWall' && P.ed[step0.info.cell * 4 + step0.info.blockedDir] === edge) return true;
   if (step0.rule === 'whiteStraight' && (step0.info.cell === P.edgeA[edge] || step0.info.cell === P.edgeB[edge])) return true;
+  if (step0.rule === 'shingokiWhiteAxis' && (step0.info.cell === P.edgeA[edge] || step0.info.cell === P.edgeB[edge])) return true;
   if (step0.rule === 'midVertexAxis' && (step0.info.cell === P.edgeA[edge] || step0.info.cell === P.edgeB[edge])) return true;
   if (step0.rule === 'midSymExtend' && P.hasMidloop && step0.info.midIdx !== undefined) {
     const m = P.midloop[step0.info.midIdx];

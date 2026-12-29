@@ -1712,3 +1712,50 @@ test('non-Corral findFaceShade does not mutate st.face and faceSameOff does not 
   assert.equal(h3.kind, 'step');
   assert.equal(h3.rule, 'faceBorder', `expected faceBorder instead of phantom-X slitherCount, got ${h3.rule}`);
 });
+
+test('imagine atomic folding handles unextended Mid-loop vertex dots (midSymExtend) and white Shingoki diamonds (shingokiWhiteAxis)', () => {
+  // 1. Mid-loop vertex dot at (2,2) with NO segments drawn yet (hypothesizing incident edge (1,2)-(2,2) ON -> midSymExtend):
+  //    must say "runs vertically" / "must run horizontally", NOT "extends one step further on both sides".
+  const Pm = compile({ name: 'fold_mid', rows: 5, cols: 5, clues: [], midloop: [{ r: 2, c: 2, dir: 'C' }] });
+  const eUp = Pm.ed[(2 * 5 + 2) * 4 + 0];
+  const eDn = Pm.ed[(2 * 5 + 2) * 4 + 2];
+  const stepM = {
+    rule: 'imagineChain',
+    tier: 'Expert',
+    weight: 98,
+    sets: [['e', eUp, E_OFF], ['e', eDn, E_OFF]],
+    info: {
+      edge: eUp,
+      hyp: E_ON,
+      deduce: E_OFF,
+      area: true,
+      steps: [{ rule: 'midSymExtend', sets: [['e', eDn, E_ON]], info: { midIdx: 0, axis: 0 } }],
+      broke: { kind: 'faceSplit', reason: 'trapOut' },
+    },
+  };
+  const expM = explainStep(Pm, stepM, initialState(Pm));
+  assert.ok(expM.text.includes('Imagine the Mid-loop dot at C3 runs vertically') && expM.text.includes('must run horizontally'), expM.text);
+  assert.ok(!expM.text.includes('extends one step further'), `unextended vertex dot must not say extends further: ${expM.text}`);
+
+  // 2. White Shingoki 2 at (2,2) with shingokiWhiteAxis as step 0:
+  //    must fold directly to "Imagine the white Shingoki 2 at C3 goes vertically..."
+  const Ps = compile({ name: 'fold_sh', rows: 5, cols: 5, clues: [], shingoki: [{ r: 2, c: 2, t: 'W', n: 2 }] });
+  const sUp = Ps.ed[(2 * 5 + 2) * 4 + 0];
+  const sDn = Ps.ed[(2 * 5 + 2) * 4 + 2];
+  const stepS = {
+    rule: 'imagineChain',
+    tier: 'Expert',
+    weight: 98,
+    sets: [['e', sUp, E_OFF]],
+    info: {
+      edge: sUp,
+      hyp: E_ON,
+      deduce: E_OFF,
+      area: true,
+      steps: [{ rule: 'shingokiWhiteAxis', sets: [['e', sDn, E_ON]], info: { cell: 2 * 5 + 2, n: 2, axis: 'v' } }],
+      broke: { kind: 'faceSplit', reason: 'splitIn' },
+    },
+  };
+  const expS = explainStep(Ps, stepS, initialState(Ps));
+  assert.ok(expS.text.includes('Imagine the white Shingoki 2 at C3 goes vertically') && expS.text.includes('must go horizontally'), expS.text);
+});

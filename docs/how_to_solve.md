@@ -339,6 +339,20 @@ The other choice would seal off a small pocket with an odd number of open ends.
 
 ---
 
+#### Straight-clue shading cut (`straightFaceCut`)
+
+*Hard, cost 54*
+
+A straight-through clue (white circle, Mid-loop vertex dot, or white Shingoki diamond) cannot run along an axis whose fence would split Inside shading or trap Outside shading away from the board border.
+
+<a href="../index.html?book=armory&puzzle=56&rule=straightFaceCut"><img src="images/straightFaceCut.svg" width="480" alt="straightFaceCut hint example"></a>
+
+*ARMORY-56 (8×8, after 46 earlier hints). Click the picture to open this exact board position in the app.*
+
+> Hint says: "Imagine the white circle at F3 goes horizontally (dashed fence): that would split Inside shading into disconnected regions — so it must go vertically (draw F2–F3 and F3–F4; cross out E3–F3 and F3–G3)."
+
+---
+
 #### 1-step lookahead (`imagineLocal`)
 
 *Hard, cost 60–63 (dynamic)*

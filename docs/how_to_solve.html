@@ -136,7 +136,7 @@
       <h2 id="rules">Rules at a glance</h2>
       <p>Every puzzle shares one core goal: draw <b>one single closed loop</b> along the grid lines with no crossings or branches. Jump straight to a puzzle family or the shared loop techniques:</p>
       <div class="family-grid">
-        <a class="family-card" href="#loop-fundamentals"><div class="family-card-head"><b>🧭 Loop fundamentals</b><span class="card-count">35 rules</span></div><span class="card-desc">Shared techniques that work on every puzzle family: dead ends, no early close, Inside/Outside shading, chokepoints, symmetry, and lookahead.</span></a>
+        <a class="family-card" href="#loop-fundamentals"><div class="family-card-head"><b>🧭 Loop fundamentals</b><span class="card-count">36 rules</span></div><span class="card-desc">Shared techniques that work on every puzzle family: dead ends, no early close, Inside/Outside shading, chokepoints, symmetry, and lookahead.</span></a>
         <a class="family-card" href="#puzzle-masyu"><div class="family-card-head"><b>⚪ Masyu</b><span class="card-count">27 rules</span></div><span class="card-desc">White circles (○): pass straight through and turn 90° at least once at an adjacent intersection. Black circles (●): turn 90° at the circle and go straight for at least two segments in both exit directions.</span></a>
         <a class="family-card" href="#variant-slitherlink"><div class="family-card-head"><b>🔢 Slitherlink</b><span class="card-count">20 rules</span></div><span class="card-desc">Each number 0–3 sits inside a grid square and tells how many of that square’s four sides belong to the single closed loop (blank squares can have any number of sides).</span></a>
         <a class="family-card" href="#variant-midloop"><div class="family-card-head"><b>🎯 Mid-loop</b><span class="card-count">6 rules</span></div><span class="card-desc">Every teal dot sits either on an intersection (even straight run: 2, 4, …) or on a segment midpoint (odd straight run: 1, 3, …). The single closed loop must pass straight through every teal dot with equal straight lengths on both sides up to the 90° turns at each end.</span></a>
@@ -367,6 +367,15 @@
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=169&amp;rule=parityPocket"><img src="images/parityPocket.svg" alt="parityPocket hint example" loading="lazy"></a>
       <p class="caption">ARMORY-169 (8×8, after 15 earlier hints). Click the picture to open this exact board position in the app.</p>
       <blockquote>Hint says: "If you tried drawing D2–D3, the highlighted area would be sealed off with 3 open ends (odd, so they can't all pair up); therefore cross out D2–D3."</blockquote>
+    </section>
+
+    <section class="rule-card" id="straightFaceCut">
+      <h3>Straight-clue shading cut <code class="rule-id">straightFaceCut</code></h3>
+      <div class="rule-meta">Hard, cost 54</div>
+      <p>A straight-through clue (white circle, Mid-loop vertex dot, or white Shingoki diamond) cannot run along an axis whose fence would split Inside shading or trap Outside shading away from the board border.</p>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=56&amp;rule=straightFaceCut"><img src="images/straightFaceCut.svg" alt="straightFaceCut hint example" loading="lazy"></a>
+      <p class="caption">ARMORY-56 (8×8, after 46 earlier hints). Click the picture to open this exact board position in the app.</p>
+      <blockquote>Hint says: "Imagine the white circle at F3 goes horizontally (dashed fence): that would split Inside shading into disconnected regions — so it must go vertically (draw F2–F3 and F3–F4; cross out E3–F3 and F3–G3)."</blockquote>
     </section>
 
     <section class="rule-card" id="imagineLocal">

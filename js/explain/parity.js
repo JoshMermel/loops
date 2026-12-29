@@ -5,7 +5,7 @@ import { VARIANTS_WITH_RULES as VARIANTS_CANONICAL } from '../variants/rules_ind
 import { cellName, edgeName, describeMarks } from '../hintcheck.js';
 import { plural, joinList } from './shared.js';
 
-export function explainParityStep(P, { rule, info, targets, roles, nudgeRoles, ann }) {
+export function explainParityStep(P, { rule, info, targets, roles, nudgeRoles, chain, ann }) {
   let faces = null;
   let text = '';
   let nudge = '';
@@ -561,6 +561,40 @@ export function explainParityStep(P, { rule, info, targets, roles, nudgeRoles, a
           ? `${heading}: ${chainDesc}. That ${sideStr}.`
           : `${heading} ${sideStr}.`;
       }
+      return { text, nudge, faces };
+    }
+    case 'straightFaceCut': {
+      const cn = cellName(P, info.cell);
+      const clue = info.kind === 'masyu'
+        ? `the white circle at ${cn}`
+        : info.kind === 'midloop'
+          ? `the Mid-loop dot at ${cn}`
+          : info.kind === 'shingoki'
+            ? `the white Shingoki ${info.n} at ${cn}`
+            : `the straight clue at ${cn}`;
+      const badDir = info.badAxis === 'v' ? 'vertically' : 'horizontally';
+      const goodDir = info.forcedAxis === 'v' ? 'vertically' : 'horizontally';
+      roles.clue.push(info.cell);
+      nudgeRoles.clue.push(info.cell);
+      if (chain && info.badEdges) chain.push(...info.badEdges);
+      let problemFaces = [];
+      let why;
+      if (info.reason === 'trapOut') {
+        problemFaces = (info.trapped || []).slice(0, 6);
+        const fTags = problemFaces.slice(0, 2).map((f) => ann.face(f));
+        const where = fTags.length ? ` at ${joinList(fTags)}` : '';
+        why = `would seal off Outside shading${where} from the board border`;
+      } else {
+        const a = info.compA || [];
+        const b = info.compB || [];
+        problemFaces = (a.length <= b.length ? a : b).slice(0, 6);
+        why = 'would split Inside shading into disconnected regions';
+      }
+      faces = problemFaces.length
+        ? { in: [], out: [], clue: [], focus: [], problem: problemFaces, nudgeFocus: [] }
+        : null;
+      nudge = `Look at how ${clue} interacts with the surrounding shading.`;
+      text = `Imagine ${clue} goes ${badDir} (dashed fence): that ${why} — so it must go ${goodDir} (${describeMarks(P, targets)}).`;
       return { text, nudge, faces };
     }
     default:

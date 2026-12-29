@@ -7767,6 +7767,62 @@
     "faces": null
   },
   {
+    "rule": "straightFaceCut",
+    "tier": "Hard",
+    "weight": 54,
+    "puzzle": 56,
+    "name": "ARMORY-56",
+    "rows": 8,
+    "cols": 8,
+    "hints": 46,
+    "edges": "20111200000000001122220000000002211100000000100121210020000022012101110101220201100201122020110211122211011122021010100010202000",
+    "shaded": "0000000000000000020000000000000000000000000000000",
+    "text": "Imagine the white circle at F3 goes horizontally (dashed fence): that would split Inside shading into disconnected regions — so it must go vertically (draw F2–F3 and F3–F4; cross out E3–F3 and F3–G3).",
+    "roles": {
+      "clue": [
+        21
+      ],
+      "area": [],
+      "focus": [],
+      "problem": [],
+      "exit": [],
+      "path": []
+    },
+    "targets": {
+      "segOn": [
+        27,
+        43
+      ],
+      "segOff": [
+        40,
+        42
+      ],
+      "grayWhite": [],
+      "grayBlack": [],
+      "faceIn": [],
+      "faceOut": []
+    },
+    "chain": [
+      40,
+      42
+    ],
+    "faces": {
+      "in": [],
+      "out": [],
+      "clue": [],
+      "focus": [],
+      "problem": [
+        1,
+        2,
+        7,
+        8,
+        9,
+        14
+      ],
+      "nudgeFocus": []
+    }
+  },
+  {
     "rule": "chokepointArea",
     "tier": "Hard",
     "weight": 64,

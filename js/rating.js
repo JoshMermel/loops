@@ -16,7 +16,7 @@ import {
 import { getDualEdges } from './dual.js';
 import {
   syncAutoFace, hasFaceEdgeConflict, findFaceSameOff, findFaceBorder,
-  findFaceShade, findShadePocket, findShadePocketWall, findClueShade, findFaceClue, findFaceClueChain, findFaceSlither, findFaceSlitherChain, findFaceBlockSlither, findShadeConnect, findShadeConnectLinked, findShadeConnectClue, findBlackStraightShade, findGraySameDiag,
+  findFaceShade, findShadePocket, findShadePocketWall, findClueShade, findFaceClue, findFaceClueChain, findFaceSlither, findFaceSlitherChain, findFaceBlockSlither, findShadeConnect, findShadeConnectLinked, findShadeConnectClue, findStraightFaceCut, findBlackStraightShade, findGraySameDiag,
 } from './faceparity.js';
 import { findSymmetry } from './symmetry.js';
 import { VARIANTS_WITH_RULES as VARIANTS_CANONICAL } from './variants/rules_index.js';
@@ -2041,6 +2041,7 @@ export const RULES = [
   defRule({ id: 'shadeConnectLinked', tier: 'Hard', weight: 50, find: findShadeConnectLinked, label: 'a group of unshaded squares joined by ✕ marks shares one shade and acts as a single Inside/Outside bottleneck' }),
   defRule({ id: 'shadeConnectClue', tier: 'Hard', weight: 51, find: findShadeConnectClue, label: 'advanced or relative Inside/Outside shading reveals a bottleneck square, doorway, or enclosed relative group — if one side of an unanchored group is cut off from the border or interior, the whole group anchors to Inside and Outside' }),
   defRule({ id: 'parityPocket', tier: 'Hard', weight: 52, costly: true, find: findParity(true), label: 'the other choice would seal off a small pocket with an odd number of open ends' }),
+  defRule({ id: 'straightFaceCut', tier: 'Hard', weight: 54, active: (P) => P.clueCells.length > 0 || P.hasMidloop || P.hasShingoki, find: findStraightFaceCut, label: 'a straight-through clue (white circle, Mid-loop vertex dot, or white Shingoki diamond) cannot run along an axis whose fence would split Inside shading or trap Outside shading away from the board border' }),
   defRule({ id: 'chokepointArea', tier: 'Hard', weight: 64, costly: true, find: findChokepoint(false), label: 'blocking this segment would cut off a large area or leave a single chokepoint cell' }),
   defRule({ id: 'parityForces', tier: 'Hard', weight: 68, costly: true, find: findParity(false), extra: extraParity, label: 'the other choice would seal off an area with an odd number of open ends' }),
   defRule({ id: 'symmetry', tier: 'Hard', weight: 70, usesUniqueness: true, find: findSymmetry, label: 'a puzzle with exact symmetry and a unique solution must have a symmetric loop' }),

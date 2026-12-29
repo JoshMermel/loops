@@ -310,6 +310,21 @@ export function explainImagineStep(P, { rule, info, targets, roles, nudgeRoles, 
           hypStr = `the Mid-loop dot at ${cellName(P, mc)} runs ${axis}`;
           verdict = `the Mid-loop dot at ${cellName(P, mc)} must run ${oppAxis} (${info.deduce === E_ON ? `draw ${edgeName(P, info.edge)}` : offListStr})`;
           startStep = 1;
+        } else if (s0 && s0.rule === 'shingokiWhiteAxis' && s0.info && (s0.info.cell === a || s0.info.cell === b)) {
+          const sc = s0.info.cell;
+          const axis = s0.info.axis === 'v' ? 'vertically' : 'horizontally';
+          const oppAxis = s0.info.axis === 'v' ? 'horizontally' : 'vertically';
+          const isStillGray = Boolean(P.hasGrayShingoki && st && st.shColor && st.shColor[sc] === GRAY);
+          const lbl = `the ${isStillGray ? 'gray' : 'white'} Shingoki ${s0.info.n} at ${cellName(P, sc)}`;
+          atomicFolded = true;
+          roles.clue.push(sc);
+          nudgeRoles.clue.push(sc);
+          nudge = `Look at ${lbl}.`;
+          hypStr = isStillGray ? `${lbl} goes straight ${axis} (making it white)` : `${lbl} goes ${axis}`;
+          verdict = isStillGray
+            ? `${lbl} cannot go straight ${axis} (${info.deduce === E_ON ? `draw ${edgeName(P, info.edge)}` : offListStr})`
+            : `${lbl} must go ${oppAxis} (${info.deduce === E_ON ? `draw ${edgeName(P, info.edge)}` : offListStr})`;
+          startStep = 1;
         } else if (s0 && s0.rule === 'midSymExtend' && info.hyp === E_ON && P.hasMidloop && s0.info && s0.info.midIdx !== undefined) {
           const m = P.midloop[s0.info.midIdx];
           const cols = P.cols;
@@ -322,8 +337,16 @@ export function explainImagineStep(P, { rule, info, targets, roles, nudgeRoles, 
             if (m.dir === 'C') { roles.clue.push(m.cell); nudgeRoles.clue.push(m.cell); }
             else { roles.clue.push(m.a, m.b); nudgeRoles.clue.push(m.a, m.b); }
             nudge = `Look at the Mid-loop dot at ${dotStr}.`;
-            hypStr = `the Mid-loop dot at ${dotStr} extends one step further on both sides`;
-            verdict = `the Mid-loop dot at ${dotStr} cannot extend further (${offListStr})`;
+            const isFirstPair = m.dir === 'C' && (a === m.cell || b === m.cell);
+            if (isFirstPair) {
+              const axis = s0.info.axis === 0 ? 'vertically' : 'horizontally';
+              const oppAxis = s0.info.axis === 0 ? 'horizontally' : 'vertically';
+              hypStr = `the Mid-loop dot at ${dotStr} runs ${axis}`;
+              verdict = `the Mid-loop dot at ${dotStr} must run ${oppAxis} (${offListStr})`;
+            } else {
+              hypStr = `the Mid-loop dot at ${dotStr} extends one step further on both sides`;
+              verdict = `the Mid-loop dot at ${dotStr} cannot extend further (${offListStr})`;
+            }
             startStep = 1;
           }
         } else if (s0 && s0.rule === 'slitherCount' && info.hyp === E_OFF && P.hasSlither && s0.info && s0.info.n === 3 && s0.info.mode === 'fill' && s0.info.face >= 0) {
