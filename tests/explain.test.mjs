@@ -9,7 +9,8 @@ import {
 import { rate, nextSteps, applySets } from '../js/rating.js';
 import { findClueShade, findFaceClue, findFaceSlither, findShadeConnectClue } from '../js/faceparity.js';
 import { explainStep, describeMarks, targetsOf } from '../js/explain.js';
-import { computeHint, advanceHint, checkMarksAgainstSolution } from '../js/hintstep.js';
+import { computeHint, directMissingX, advanceHint, checkMarksAgainstSolution } from '../js/hintstep.js';
+import { reconcileAutoShade } from '../js/marks.js';
 import { marksFromArmoryState } from '../js/session.js';
 import { renderActiveHint, showHintToast, bindDismissOnTap, computeHintFocusBox } from '../js/hint_ui.js';
 import { Board } from '../js/board.js';
@@ -1798,7 +1799,7 @@ test('all data/armory_states.json entries match computeHint() rule and produce s
     assert.ok(P, `armory_states.${ruleId} points to missing puzzle #${entry.p}`);
     const F = Math.max(0, (P.rows - 1) * (P.cols - 1));
     const m = marksFromArmoryState(P, entry, { autoX: false, autoShade: false });
-    const h = computeHint(P, m, { autoX: false, autoShade: false });
+    const h = computeHint(P, m);
     assert.equal(h.kind, 'step', `armory_states.${ruleId} (p=${entry.p}) returned kind=${h.kind}`);
     assert.equal(h.rule, ruleId, `armory_states.${ruleId} (p=${entry.p}) returned rule=${h.rule}`);
     assert.ok(h.hints && h.hints.length >= 1, `armory_states.${ruleId} missing hint objects`);
@@ -1827,4 +1828,135 @@ test('all data/armory_states.json entries match computeHint() rule and produce s
       assert.ok(Number.isInteger(a.id) && a.id >= 0 && a.id < lim, `${ruleId}: out-of-bounds annotation ${a.kind}:${a.id}`);
     }
   }
+});
+
+test('Auto-X OFF bookkeeping pre-hint, Skip to move prerequisite X, and Auto-Shade OFF flow arrows + shadeConnect polish', () => {
+  // 1) index.html contains no condescending "obvious" phrasing
+  const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.doesNotMatch(indexHtml, /\bobvious\b/i, 'public UI copy should not use the word "obvious"');
+
+  // 2) Untouched empty board with 0-clues must NOT trigger directMissingX or Bookkeeping
+  const slIntro = parseCsv(fs.readFileSync(path.join(root, 'data', 'intro-slither.csv'), 'utf8'));
+  const P0 = compile(slIntro.find((r) => compile(r).slither.some((s) => s.n === 0)));
+  const m0 = emptyMarks(P0);
+  assert.deepEqual(directMissingX(P0, m0).edges, [], 'empty board with 0-clues must have zero directMissingX');
+  const h0 = computeHint(P0, m0, { autoX: false });
+  assert.equal(h0.kind, 'step');
+  assert.equal(h0.rule, 'slitherZero');
+
+  // 3) BLOCKSLITHER-JIGSAW-8X8-007 (Auto-X OFF): silent fullCell triggers C1 Narrow Bookkeeping (1C),
+  //    and Skip to move returns deadEnd with exact minimal prereqOff=[B1-C1] (1B) without dead-end cascading
+  const bsRows = parseCsv(fs.readFileSync(path.join(root, 'data', 'blockslither-jigsaw-8x8.csv'), 'utf8'));
+  const P1 = compile(bsRows.find((r) => r.name === 'BLOCKSLITHER-JIGSAW-8X8-007'));
+  const R1 = rate(P1);
+  const s1Idx = R1.steps.findIndex((s) => s.rule === 'deadEnd' && s.info?.cell === 1);
+  const m1 = emptyMarks(P1);
+  for (let i = 0; i < s1Idx; i++) {
+    for (const [k, id, v] of R1.steps[i].sets) {
+      if (k === 'e') m1.edges[id] = v === E_ON ? 1 : 2;
+    }
+  }
+  const b1c1 = P1.ed[1 * 4 + 1];
+  m1.edges[b1c1] = 0; // undrawn degree-2 corner X at C1
+  const direct1 = directMissingX(P1, m1);
+  assert.equal(direct1.edges.includes(b1c1), true, 'B1-C1 must be in directMissingX cornerEdges');
+  assert.equal(direct1.edges.includes(0), false, 'A1-B1 dead-end must NOT cascade into Narrow directMissingX');
+
+  const hBook = computeHint(P1, m1, { autoX: false });
+  assert.equal(hBook.kind, 'bookkeep', 'missing silent fullCell X affecting deadEnd must return kind=bookkeep');
+  assert.equal(hBook.tier, 'Bookkeeping');
+  assert.match(hBook.hints[0].applyLabel, /^Apply \d+ ✕s?$/);
+  assert.equal(hBook.hints[0].skipLabel, 'Skip to move');
+  assert.doesNotMatch(hBook.hints[0].text, /\bobvious\b|blocked by a corner/i);
+
+  const hSkip = computeHint(P1, m1, { autoX: false, skipBookkeep: true });
+  assert.equal(hSkip.kind, 'step');
+  assert.equal(hSkip.rule, 'deadEnd');
+  assert.deepEqual(hSkip.hints[0].targets.segOff, [0], 'deadEnd target must be ONLY A1-B1 (not B1-C1)');
+  assert.deepEqual(hSkip.hints[0].prereqOff, [b1c1], 'ablation must identify ONLY B1-C1 as relied-on prereqOff');
+
+  // 4) SLITHER-7X7-MEDIUM-002 (4A vs 4B): shading-derived X is bookkeeping ONLY when visibly shaded
+  const slMed = parseCsv(fs.readFileSync(path.join(root, 'data', 'slither-7x7-medium.csv'), 'utf8'));
+  const P4 = compile(slMed[1]);
+  const R4 = rate(P4);
+  const s4Idx = R4.steps.findIndex((s) => s.rule === 'faceShade' && s.sets.some(([k, , v]) => k === 'e' && v === E_OFF));
+  const m4Off = emptyMarks(P4);
+  for (let i = 0; i < s4Idx; i++) {
+    for (const [k, id, v] of R4.steps[i].sets) {
+      if (k === 'e') m4Off.edges[id] = v === E_ON ? 1 : 2;
+    }
+  }
+  for (const x of directMissingX(P4, m4Off).edges) m4Off.edges[x] = 2; // fill corner/clue X's to isolate shade X
+  const m4On = { ...m4Off, edges: Uint8Array.from(m4Off.edges), faces: new Uint8Array(m4Off.faces.length), autoF: new Uint8Array(m4Off.faces.length) };
+  reconcileAutoShade(P4, m4On, true);
+
+  const h4On = computeHint(P4, m4On, { autoX: false });
+  assert.equal(h4On.kind, 'bookkeep', 'visibly same-shaded border X triggers bookkeep when Auto-Shade is ON');
+  const h4Off = computeHint(P4, m4Off, { autoX: false });
+  assert.equal(h4Off.kind, 'step', 'unshaded board must NOT lump shading-derived X into bookkeep');
+  assert.equal(h4Off.rule, 'faceShade');
+  assert.ok(h4Off.hints[0].flowArrows && h4Off.hints[0].flowArrows.length >= 1, 'faceShade must emit directional flowArrows');
+
+  // 5) SLITHER-7X7-HARD-006 step 95 (3B): shadeConnect highlights BOTH sides of choke point & omits yellow focus on target square
+  const slHard7 = parseCsv(fs.readFileSync(path.join(root, 'data', 'slither-7x7-hard.csv'), 'utf8'));
+  const P3b = compile(slHard7.find((r) => r.name === 'SLITHER-7X7-HARD-006'));
+  const R3b = rate(P3b);
+  const s3b = R3b.steps[95];
+  assert.equal(s3b.rule, 'shadeConnect');
+  assert.ok(s3b.info.otherFaces && s3b.info.otherFaces.length >= 1, 'Inside-split shadeConnect must populate otherFaces');
+  const ex3b = explainStep(P3b, s3b);
+  assert.deepEqual(ex3b.faces.focus, [], 'Full face-shading shadeConnect must omit yellow focus fill on target square');
+  assert.ok(ex3b.faces.nudgeFocus && ex3b.faces.nudgeFocus.length >= 1, 'Nudge step keeps yellow nudgeFocus on target square');
+  for (const f of s3b.info.otherFaces) {
+    assert.ok(ex3b.faces.in.includes(f), `faces.in must include other-side anchor face ${f}`);
+  }
+
+  // 6) Board.render draws prereq-x and sf-arrow, and renderActiveHint wires bookkeep buttons + flowArrows gating
+  const fakeEl = { innerHTML: '', addEventListener() {} };
+  const brd = new Board(fakeEl, {});
+  brd.setPuzzle(P1);
+  brd.render(m1, { clueState: [] }, hSkip.hints[0]);
+  assert.ok(fakeEl.innerHTML.includes('class="prereq-x"'), 'Board.render must draw .prereq-x for prereqOff');
+
+  const fakeEl4 = { innerHTML: '', addEventListener() {} };
+  const brd4 = new Board(fakeEl4, {});
+  brd4.setPuzzle(P4);
+  let lastLegend = null;
+  const mockToast = (_m, _t, _e, _r, _fl, _cl, lineLegend) => { lastLegend = lineLegend; };
+  renderActiveHint({
+    P: P4, marks: m4Off, hint: advanceHint(null, () => h4Off, { full: true }),
+    analyse: () => ({ clueState: [] }), board: brd4, showToast: mockToast,
+  });
+  assert.ok(fakeEl4.innerHTML.includes('class="sf-arrow '), 'Board.render must draw flow arrows when chain squares are unshaded');
+  assert.ok(lastLegend && (lastLegend.flowFlip || lastLegend.flowSame), 'legend must include flow arrow chips when shown');
+
+  // When all chain squares ARE already shaded (Auto-Shade ON), flow arrows are suppressed to keep board clean
+  lastLegend = null;
+  renderActiveHint({
+    P: P4, marks: m4On, hint: advanceHint(null, () => h4Off, { full: true }),
+    analyse: () => ({ clueState: [] }), board: brd4, showToast: mockToast,
+  });
+  assert.equal(fakeEl4.innerHTML.includes('class="sf-arrow '), false, 'flow arrows must be suppressed when all chain squares are already shaded');
+
+  // Bookkeeping renderActiveHint wires both Apply and Skip buttons
+  let appliedBook = false;
+  let skippedBook = false;
+  let capturedToggle = null;
+  let capturedApply = null;
+  renderActiveHint({
+    P: P1, marks: m1, hint: advanceHint(null, () => hBook, { full: false }),
+    analyse: () => ({ clueState: [] }), board: brd,
+    showToast: (_m, _t, _e, _r, _fl, _cl, _ll, toggleBtn, _ch, _an, applyBtn) => {
+      capturedToggle = toggleBtn;
+      capturedApply = applyBtn;
+    },
+    onApply: () => { appliedBook = true; },
+    onSkip: () => { skippedBook = true; },
+  });
+  assert.equal(capturedToggle?.label, 'Skip to move');
+  assert.match(capturedApply?.label || '', /^Apply \d+ ✕s?$/);
+  capturedToggle.onClick();
+  capturedApply.onClick();
+  assert.equal(skippedBook, true);
+  assert.equal(appliedBook, true);
 });

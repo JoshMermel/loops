@@ -5,6 +5,31 @@ import { VARIANTS_WITH_RULES as VARIANTS_CANONICAL } from '../variants/rules_ind
 import { cellName, edgeName, describeMarks } from '../hintcheck.js';
 import { plural, joinList } from './shared.js';
 
+function extractFlowArrows(chains, EXT) {
+  if (!chains || !chains.length) return [];
+  const arrows = [];
+  const seen = new Set();
+  for (let ci = 0; ci < chains.length; ci++) {
+    const ch = chains[ci];
+    for (let si = 0; si < ch.length; si++) {
+      const s = ch[si];
+      if (!s || !s.reason || s.to === EXT) continue;
+      if (s.reason.kind !== 'edgeOn' && s.reason.kind !== 'edgeOff') continue;
+      if (s.reason.edge === undefined || s.reason.edge < 0) continue;
+      const key = `${s.from}->${s.to}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      arrows.push({
+        from: s.from === EXT ? -1 : s.from,
+        to: s.to,
+        edge: s.reason.edge,
+        flip: s.reason.kind === 'edgeOn',
+      });
+    }
+  }
+  return arrows;
+}
+
 export function explainParityStep(P, { rule, info, targets, roles, nudgeRoles, chain, ann }) {
   let faces = null;
   let text = '';
@@ -64,11 +89,12 @@ export function explainParityStep(P, { rule, info, targets, roles, nudgeRoles, c
       }
       nudge = 'Look at the highlighted edge — use Inside/Outside shading to compare the two squares on either side.';
       faces = { in: info.facesIn || [], out: info.facesOut || [], anchored: true };
+      const flowArrows = extractFlowArrows(info.chains, info.EXT);
       const sideName = (par) => (par === 1 ? 'Inside' : 'Outside');
       text = info.val === E_ON
         ? `Inside/outside shading puts opposite sides (${sideName(info.parA)} and ${sideName(info.parB)}) across the marked edge, so the loop must cross between them.`
         : `Inside/outside shading puts ${sideName(info.parA)} on both sides of the marked edge, so the loop cannot pass between them.`;
-      return { text, nudge, faces };
+      return { text, nudge, faces, ...(flowArrows.length ? { flowArrows } : {}) };
     }
     case 'shadePocket':
     case 'shadePocketWall':
@@ -102,7 +128,7 @@ export function explainParityStep(P, { rule, info, targets, roles, nudgeRoles, c
         const isFaceMove = targets.faceIn.length > 0 || targets.faceOut.length > 0;
         const pureShade = rule === 'shadePocket' || info.wall === false;
         if (info.mode === 'pocketIn') {
-          faces = { in: info.wallFaces || [], out: [], clue: [], focus: pkt, anchored: true };
+          faces = { in: info.wallFaces || [], out: [], clue: [], focus: isFaceMove ? [] : pkt, nudgeFocus: pkt, anchored: true };
           if (pureShade) {
             nudge = `Look at ${pktDesc} — it’s surrounded by Inside squares.`;
             text = `${pktDescCap} is completely surrounded by Inside squares and cannot reach the outside border — ${shortMove()}.`;
@@ -113,7 +139,7 @@ export function explainParityStep(P, { rule, info, targets, roles, nudgeRoles, c
               : `${pktDescCap} cannot reach the outside border without crossing the loop or Inside squares, so it must be Inside — ${shortMove()}.`;
           }
         } else {
-          faces = { in: info.inFaces || [], out: info.wallFaces || [], clue: [], focus: pkt, anchored: true };
+          faces = { in: info.inFaces || [], out: info.wallFaces || [], clue: [], focus: isFaceMove ? [] : pkt, nudgeFocus: pkt, anchored: true };
           if (pureShade) {
             const borderPart = info.touchesBorder ? ' and the board edge' : '';
             nudge = `Look at ${pktDesc} — it’s cut off from the loop’s interior by Outside squares${borderPart}.`;
@@ -209,11 +235,14 @@ export function explainParityStep(P, { rule, info, targets, roles, nudgeRoles, c
         text = `Drawing the marked edge would split the Side A squares (trapping ${trapDesc}), so cross it out.`;
       } else if (info.mode === 'outFace' || info.mode === 'inFace') {
         const focusList = info.focusFaces || [info.face];
+        const isFaceMove = targets.faceIn.length > 0 || targets.faceOut.length > 0;
+        const inList = isOut ? [] : (info.otherFaces && info.otherFaces.length ? [...trapped, ...info.otherFaces] : trapped);
         faces = {
-          in: isOut ? [] : trapped,
+          in: inList,
           out: isOut ? trapped : [],
           clue: [],
-          focus: focusList,
+          focus: isFaceMove ? [] : focusList,
+          nudgeFocus: focusList,
           anchored: true,
         };
         const opp = isOut ? 'Inside' : 'Outside';
@@ -222,7 +251,6 @@ export function explainParityStep(P, { rule, info, targets, roles, nudgeRoles, c
         const reason = isOut
           ? `${tTag} would be trapped with no way out to the border`
           : `${tTag} would be cut off from the rest of the loop’s interior`;
-        const isFaceMove = targets.faceIn.length > 0 || targets.faceOut.length > 0;
         if (info.linked && focusList.length >= 2) {
           const grpList = focusList.length <= 4
             ? joinList(focusList.map((f) => ann.face(f)))
@@ -244,7 +272,7 @@ export function explainParityStep(P, { rule, info, targets, roles, nudgeRoles, c
         roles.focus.push(a, b);
         nudgeRoles.focus.push(a, b);
         faces = {
-          in: isOut ? [] : trapped,
+          in: isOut ? [] : (info.otherFaces && info.otherFaces.length ? [...trapped, ...info.otherFaces] : trapped),
           out: isOut ? trapped : [],
           clue: [],
           focus: [],
@@ -561,7 +589,8 @@ export function explainParityStep(P, { rule, info, targets, roles, nudgeRoles, c
           ? `${heading}: ${chainDesc}. That ${sideStr}.`
           : `${heading} ${sideStr}.`;
       }
-      return { text, nudge, faces };
+      const flowArrows = extractFlowArrows(info.chains, info.EXT);
+      return { text, nudge, faces, ...(flowArrows.length ? { flowArrows } : {}) };
     }
     case 'straightFaceCut': {
       const cn = cellName(P, info.cell);

@@ -557,7 +557,8 @@ function applyHintResult(h) {
 
   renderActiveHint({
     P: state.P, marks: state.marks, hint: h, analyse, board, showToast: showHint,
-    onApply: applyHintMove, showDebug: settings.hintDebug,
+    onApply: applyHintMove, onSkip: () => { state.hint = null; hint({ skipBookkeep: true }); },
+    showDebug: settings.hintDebug,
   });
 }
 
@@ -569,6 +570,11 @@ function hint(opts = {}) {
 
   const full = !settings.incrementalHints;
   if (state.hint) {
+    if (state.hint.kind === 'bookkeep' && state.hint.visible) {
+      state.hint = null;
+      hint({ ...opts, skipBookkeep: true });
+      return;
+    }
     state.hint = advanceHint(state.hint, null, { full, ...opts });
     applyHintResult(state.hint);
     return;
@@ -580,6 +586,8 @@ function hint(opts = {}) {
     key: workerPuzzleKey(targetP),
     puzzle: serializePuzzleForWorker(targetP),
     marks: cloneMarksForWorker(state.marks),
+    autoX: settings.autoX || Boolean(state.book && state.book.id === 'armory'),
+    skipBookkeep: Boolean(opts.skipBookkeep),
   };
   let settled = false;
   clearTimeout(hintThinkTimer);
@@ -1267,10 +1275,11 @@ $('setting-hint-debug').addEventListener('change', (e) => {
   settings.hintDebug = e.target.checked;
   store.set(KEY_HINT_DEBUG, settings.hintDebug ? '1' : '0');
   if (state.P) showInfo();
-  if (state.hint && state.hint.visible && state.hint.kind === 'step') {
+  if (state.hint && state.hint.visible && (state.hint.kind === 'step' || state.hint.kind === 'bookkeep')) {
     renderActiveHint({
       P: state.P, marks: state.marks, hint: state.hint, analyse, board, showToast: showHint,
-      onApply: applyHintMove, showDebug: settings.hintDebug,
+      onApply: applyHintMove, onSkip: () => { state.hint = null; hint({ skipBookkeep: true }); },
+      showDebug: settings.hintDebug,
     });
   }
 });
@@ -1386,7 +1395,7 @@ if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
   window.__loops = {
     get state() { return state; },
     applyHint() {
-      if (!state.hint || state.hint.kind !== 'step') return false;
+      if (!state.hint || (state.hint.kind !== 'step' && state.hint.kind !== 'bookkeep')) return false;
       return applyHintMove(state.hint.hints[state.hint.index]);
     },
     showHint: (opts) => hint(opts),

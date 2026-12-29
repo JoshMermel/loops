@@ -2227,7 +2227,25 @@ function findShadeConnectCore(P, st, opts, advanced, linkedMode = 'all') {
         if (d < bestD) { bestD = d; bestFace = tf; }
         expandNode(tf, trapped);
       }
-      return { firstTrapped: bestFace, trapped };
+      // For anchored Inside splits, also collect up to 4 nearest Inside squares on the OTHER side of the
+      // choke point so Auto-Shade OFF players immediately see what the trapped pocket must connect to.
+      const otherFaces = [];
+      if (startNode !== EXT && anchored && unvisTargets.length && visTargets.length) {
+        const otherSide = chosen === unvisTargets ? visTargets : unvisTargets;
+        const sortedOther = otherSide.slice().sort((a, b) => (faceDist(a, refFace) - faceDist(b, refFace)) || (a - b));
+        const seenO = new Set(trapped);
+        for (let t = 0; t < sortedOther.length && otherFaces.length < 4; t++) {
+          const tmp = [];
+          expandNode(sortedOther[t], tmp);
+          for (let j = 0; j < tmp.length; j++) {
+            if (!seenO.has(tmp[j])) {
+              seenO.add(tmp[j]);
+              otherFaces.push(tmp[j]);
+            }
+          }
+        }
+      }
+      return { firstTrapped: bestFace, trapped, otherFaces };
     };
 
     // 1. Face bottlenecks: uncolored articulation node/super-node `w` adjacent to >= 1 known-colored node via an E_UNKNOWN edge
@@ -2284,7 +2302,7 @@ function findShadeConnectCore(P, st, opts, advanced, linkedMode = 'all') {
         out.push({ sets, info: { mode: faceMode, face: w, side, anchored, linked } });
         return; // in fast mode, one hit suffices for rate()
       }
-      const { firstTrapped, trapped } = collectTrappedSide(w, -1, w);
+      const { firstTrapped, trapped, otherFaces } = collectTrappedSide(w, -1, w);
       const info = {
         mode: faceMode,
         face: w,
@@ -2293,6 +2311,7 @@ function findShadeConnectCore(P, st, opts, advanced, linkedMode = 'all') {
         linked,
         trappedFace: firstTrapped,
         trapped,
+        ...(otherFaces.length ? { otherFaces } : {}),
         focusFaces,
       };
       if (!anchored && oppNodes) {
@@ -2322,7 +2341,7 @@ function findShadeConnectCore(P, st, opts, advanced, linkedMode = 'all') {
         return;
       }
       const refFace = u !== EXT ? u : v;
-      const { firstTrapped, trapped } = collectTrappedSide(-1, x, refFace);
+      const { firstTrapped, trapped, otherFaces } = collectTrappedSide(-1, x, refFace);
       const info = {
         mode: edgeMode,
         edge: x,
@@ -2330,6 +2349,7 @@ function findShadeConnectCore(P, st, opts, advanced, linkedMode = 'all') {
         anchored,
         trappedFace: firstTrapped,
         trapped,
+        ...(otherFaces.length ? { otherFaces } : {}),
       };
       if (!anchored && oppNodes) {
         const oppFaces = [];

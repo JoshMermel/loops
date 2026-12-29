@@ -660,6 +660,18 @@ svg [hidden] { display: none; }
 #board .hint-side-tag-a { fill: var(--hint-side-a-stroke); }
 #board .hint-side-tag-b { fill: var(--hint-side-b-stroke); }
 #board .ghost-face-in { fill: var(--face-in); stroke: var(--face-in-stroke); stroke-width: 2.6; stroke-dasharray: 5 3; pointer-events: none; }
+#board .prereq-x-halo { fill: rgba(148, 163, 184, 0.28); stroke: rgba(100, 116, 139, 0.65); stroke-width: 1.2; stroke-dasharray: 2.5 2; pointer-events: none; }
+#board .prereq-x { stroke: #64748b; stroke-width: 2.1; stroke-linecap: round; fill: none; pointer-events: none; }
+:root[data-theme="dark"] #board .prereq-x-halo { fill: rgba(148, 163, 184, 0.22); stroke: rgba(203, 213, 225, 0.65); }
+:root[data-theme="dark"] #board .prereq-x { stroke: #cbd5e1; }
+#board .sf-arrow.flip { stroke: #0f766e; stroke-width: 2.2; stroke-linecap: round; pointer-events: none; }
+#board .sf-arrow.same { stroke: #64748b; stroke-width: 1.9; stroke-dasharray: 4 3; stroke-linecap: round; pointer-events: none; }
+#board .sf-arrow-head.flip { fill: #0f766e; }
+#board .sf-arrow-head.same { fill: #64748b; }
+:root[data-theme="dark"] #board .sf-arrow.flip { stroke: #5eead4; }
+:root[data-theme="dark"] #board .sf-arrow.same { stroke: #cbd5e1; }
+:root[data-theme="dark"] #board .sf-arrow-head.flip { fill: #5eead4; }
+:root[data-theme="dark"] #board .sf-arrow-head.same { fill: #cbd5e1; }
 #board .ghost-face-out { fill: var(--face-out); stroke: var(--face-out-stroke); stroke-width: 2.6; stroke-dasharray: 5 3; pointer-events: none; }
 #board .hint-undecided { fill: var(--hint-undecided); pointer-events: none; }
 #board .hint-area { fill: var(--hint-range); pointer-events: none; }
@@ -781,6 +793,19 @@ svg [hidden] { display: none; }
   width: auto; height: auto; border: 0; background: none; vertical-align: 0;
   color: var(--color-error); font-weight: 800; line-height: 1;
 }
+.hint-legend .chip--prereq-x {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 14px; height: 14px; border-radius: 50%; vertical-align: -1px;
+  background: rgba(148, 163, 184, 0.28); border: 1px dashed rgba(203, 213, 225, 0.7);
+  color: #cbd5e1; font-weight: 700; font-size: 9px; line-height: 1;
+}
+.hint-legend .chip--flow-flip,
+.hint-legend .chip--flow-same {
+  width: auto; height: auto; border: 0; background: none; vertical-align: 0;
+  font-weight: 800; font-size: 0.9rem; line-height: 1;
+}
+.hint-legend .chip--flow-flip { color: #5eead4; }
+.hint-legend .chip--flow-same { color: #cbd5e1; }
 .hint-legend .chip--checker-light {
   border-radius: 50%; background: var(--hint-checker-dot-light);
   border: 2px solid var(--hint-checker-dot-stroke);

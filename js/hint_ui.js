@@ -219,6 +219,15 @@ export function showHintToast({
     if (lineLegend && lineLegend.segOn) legendItems.push(['var(--color-solved)', 'draw', 'draw']);
     if (lineLegend && lineLegend.segOff) legendItems.push(['var(--color-error)', 'cross out', 'cross']);
   }
+  if (lineLegend && lineLegend.prereqX) {
+    legendItems.push(['', 'blocked by current marks', 'prereqX']);
+  }
+  if (lineLegend && lineLegend.flowFlip) {
+    legendItems.push(['', 'flips shade', 'flowFlip']);
+  }
+  if (lineLegend && lineLegend.flowSame) {
+    legendItems.push(['', 'same shade', 'flowSame']);
+  }
   if (faceLabels) {
     const inColor = faceLabels.relative ? ROLE_COLORS.sideA : ROLE_COLORS.faceIn;
     const outColor = faceLabels.relative ? ROLE_COLORS.sideB : ROLE_COLORS.faceOut;
@@ -235,6 +244,9 @@ export function showHintToast({
       else if (roleKey === 'chain') chip.className = 'chip chip--chain';
       else if (roleKey === 'draw') chip.className = 'chip chip--draw';
       else if (roleKey === 'cross') { chip.className = 'chip chip--cross'; chip.textContent = '✕'; }
+      else if (roleKey === 'prereqX') { chip.className = 'chip chip--prereq-x'; chip.textContent = '✕'; }
+      else if (roleKey === 'flowFlip') { chip.className = 'chip chip--flow-flip'; chip.textContent = '→'; }
+      else if (roleKey === 'flowSame') { chip.className = 'chip chip--flow-same'; chip.textContent = '⇢'; }
       else if (roleKey === 'checkerLight') chip.className = 'chip chip--checker-light';
       else if (roleKey === 'checkerDark') chip.className = 'chip chip--checker-dark';
       else if (roleKey === 'sideA') chip.className = 'chip chip--side-a';
@@ -265,8 +277,19 @@ export function formatHintHeader(h, { showDebug = false, full = true, count = ''
   return { meta: `${h.tier} · ${label}${count}`, repeatLabel: showDebug ? h.rule : friendly };
 }
 
-export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast, onApply = null, showDebug = false }) {
+export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast, onApply = null, onSkip = null, showDebug = false }) {
   const item = h.hints[h.index];
+  if (h.kind === 'bookkeep') {
+    const boardHint = { roles: item.roles, targets: item.targets };
+    board.render(marks, analyse(), boardHint);
+    const meta = `${h.tier} · ${h.ruleName || 'Direct ✕ marks'}`;
+    const move = item.moveText || describeMarks(P, item.targets);
+    const more = `Marks: ${move}.`;
+    const toggleButton = onSkip ? { label: item.skipLabel || 'Skip to move', onClick: () => onSkip() } : null;
+    const applyButton = onApply ? { label: item.applyLabel || 'Apply marks', onClick: () => onApply(item) } : null;
+    showToast(meta, item.text, more, [], null, null, null, toggleButton, false, null, applyButton);
+    return;
+  }
   const full = h.stage >= 2;
   const hasCounterfactual = Boolean(full && item.hyp && (
     (item.chain && item.chain.length)
@@ -312,8 +335,15 @@ export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast,
   const annProp = activeAnnotations.length ? { annotations: activeAnnotations } : {};
   const focusBox = computeHintFocusBox(P, h.rule, item);
   const boxProp = focusBox ? { focusBox } : {};
+  const activePrereq = item.prereqOff && item.prereqOff.length ? item.prereqOff : null;
+  const prereqProp = activePrereq ? { prereqOff: activePrereq } : {};
+  const activeFlowArrows = full && !showHyp && item.flowArrows && item.flowArrows.length
+    && (!marks.faces || item.flowArrows.some((a) => a.to >= 0 && !marks.faces[a.to]))
+    ? item.flowArrows
+    : null;
+  const flowProp = activeFlowArrows ? { flowArrows: activeFlowArrows } : {};
   const boardHint = !full
-    ? { roles, faces: activeFaces, ...(isChecker ? { checker: true } : {}), ...annProp, ...boxProp }
+    ? { roles, faces: activeFaces, ...(isChecker ? { checker: true } : {}), ...annProp, ...boxProp, ...prereqProp }
     : showHyp
       ? {
           roles,
@@ -325,6 +355,7 @@ export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast,
           ...(isChecker ? { checker: true } : {}),
           ...annProp,
           ...boxProp,
+          ...prereqProp,
         }
       : {
           roles,
@@ -334,6 +365,8 @@ export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast,
           ...(isChecker ? { checker: true } : {}),
           ...annProp,
           ...boxProp,
+          ...prereqProp,
+          ...flowProp,
         };
   board.render(marks, analyse(), boardHint);
 
@@ -360,8 +393,9 @@ export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast,
     : null;
   const count = h.hints.length > 1 ? ` · ${h.index + 1}/${h.hints.length}` : '';
   const { meta, repeatLabel } = formatHintHeader(h, { showDebug, full, count });
+  const nudgeLegend = activePrereq ? { prereqX: true } : null;
   if (!full) {
-    showToast(meta, activeText, 'Press Hint again for the full deduction.', usedRoles, null, clueLabel, false, null, isChecker, activeAnnotations);
+    showToast(meta, activeText, 'Press Hint again for the full deduction.', usedRoles, null, clueLabel, nudgeLegend, null, isChecker, activeAnnotations);
     return;
   }
   const move = describeMarks(P, item.targets);
@@ -369,11 +403,16 @@ export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast,
     ? `Move: ${move}. Press Hint again for another firing of ${repeatLabel}.`
     : `Move: ${move}.`;
   const showingChain = Boolean(boardHint.chain && boardHint.chain.length);
-  const lineLegend = showingChain
+  const hasFlowFlip = Boolean(activeFlowArrows && activeFlowArrows.some((a) => a.flip));
+  const hasFlowSame = Boolean(activeFlowArrows && activeFlowArrows.some((a) => !a.flip));
+  const lineLegend = (showingChain || activePrereq || hasFlowFlip || hasFlowSame)
     ? {
-        chain: true,
-        segOn: Boolean(!showHyp && item.targets && item.targets.segOn && item.targets.segOn.length),
-        segOff: Boolean(!showHyp && item.targets && item.targets.segOff && item.targets.segOff.length),
+        chain: showingChain,
+        segOn: showingChain && Boolean(!showHyp && item.targets && item.targets.segOn && item.targets.segOn.length),
+        segOff: showingChain && Boolean(!showHyp && item.targets && item.targets.segOff && item.targets.segOff.length),
+        prereqX: Boolean(activePrereq),
+        flowFlip: hasFlowFlip,
+        flowSame: hasFlowSame,
       }
     : null;
   const toggleButton = hasCounterfactual
@@ -381,7 +420,7 @@ export function renderActiveHint({ P, marks, hint: h, analyse, board, showToast,
         label: showHyp ? 'Show move' : 'Show contradiction',
         onClick: () => {
           h.showContradiction = !h.showContradiction;
-          renderActiveHint({ P, marks, hint: h, analyse, board, showToast, onApply, showDebug });
+          renderActiveHint({ P, marks, hint: h, analyse, board, showToast, onApply, onSkip, showDebug });
         },
       }
     : null;

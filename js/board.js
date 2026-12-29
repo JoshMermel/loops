@@ -557,6 +557,47 @@ export class Board {
         const path = `M${mx - d} ${my - d}L${mx + d} ${my + d}M${mx - d} ${my + d}L${mx + d} ${my - d}`;
         marksTopHtml += `<path class="hyp-x-halo" d="${path}"/><path class="hyp-x" d="${path}"/>`;
       }
+      for (const x of hint.prereqOff || []) {
+        const [x1, y1, x2, y2] = segCoords(x);
+        const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, d = S * 0.125;
+        const path = `M${mx - d} ${my - d}L${mx + d} ${my + d}M${mx - d} ${my + d}L${mx + d} ${my - d}`;
+        marksTopHtml += `<circle class="prereq-x-halo" cx="${mx}" cy="${my}" r="${S * 0.195}"/><path class="prereq-x" d="${path}"/>`;
+      }
+      if (hint.flowArrows && hint.flowArrows.length && fr > 0 && fc > 0) {
+        const fCx = (f) => vx(f % fc) + S * 0.5;
+        const fCy = (f) => vy((f / fc) | 0) + S * 0.5;
+        for (let i = 0; i < hint.flowArrows.length; i++) {
+          const a = hint.flowArrows[i];
+          if (a.to < 0 || a.to >= fr * fc) continue;
+          const [ex1, ey1, ex2, ey2] = segCoords(a.edge);
+          const mx = (ex1 + ex2) / 2, my = (ey1 + ey2) / 2;
+          let x1, y1;
+          const x2 = fCx(a.to), y2 = fCy(a.to);
+          if (a.from < 0) {
+            const dx0 = x2 - mx, dy0 = y2 - my;
+            const l0 = Math.hypot(dx0, dy0) || 1;
+            x1 = mx - (dx0 / l0) * 14;
+            y1 = my - (dy0 / l0) * 14;
+          } else {
+            x1 = fCx(a.from);
+            y1 = fCy(a.from);
+          }
+          const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
+          let sx, sy, tx, ty;
+          if (len > S * 1.25) {
+            // Merged polyomino tile where faceRep is far from the crossed edge: center a compact arrow on the edge
+            const ux = dx / len, uy = dy / len;
+            sx = mx - ux * 14; sy = my - uy * 14;
+            tx = mx + ux * 14; ty = my + uy * 14;
+          } else {
+            sx = x1 + (dx / len) * 8; sy = y1 + (dy / len) * 8;
+            tx = x2 - (dx / len) * 9; ty = y2 - (dy / len) * 9;
+          }
+          const cls = a.flip ? 'sf-arrow flip' : 'sf-arrow same';
+          const mk = a.flip ? 'url(#sf-arr-flip)' : 'url(#sf-arr-same)';
+          marksTopHtml += `<line class="${cls}" x1="${sx.toFixed(1)}" y1="${sy.toFixed(1)}" x2="${tx.toFixed(1)}" y2="${ty.toFixed(1)}" marker-end="${mk}"/>`;
+        }
+      }
       for (const x of targets.segOff || []) {
         const [x1, y1, x2, y2] = segCoords(x);
         const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, d = S * 0.11;
@@ -830,7 +871,12 @@ export class Board {
     }
     rowLabels += '</g>';
 
-    const defs = `<defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="hatch-bg" width="8" height="8"/><line class="hatch-line" x1="0" y1="0" x2="0" y2="8" stroke-width="3"/></pattern><pattern id="void-hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="void-hatch-line" x1="0" y1="0" x2="0" y2="10" stroke-width="1.2"/></pattern></defs>`;
+    const defs = '<defs>'
+      + '<pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="hatch-bg" width="8" height="8"/><line class="hatch-line" x1="0" y1="0" x2="0" y2="8" stroke-width="3"/></pattern>'
+      + '<pattern id="void-hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="void-hatch-line" x1="0" y1="0" x2="0" y2="10" stroke-width="1.2"/></pattern>'
+      + '<marker id="sf-arr-flip" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="5.5" markerHeight="5.5" orient="auto"><path class="sf-arrow-head flip" d="M0.8 1L7 4L0.8 7Z"/></marker>'
+      + '<marker id="sf-arr-same" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="5.5" markerHeight="5.5" orient="auto"><path class="sf-arrow-head same" d="M0.8 1L7 4L0.8 7Z"/></marker>'
+      + '</defs>';
     const g = `<g data-layer="board-bg">${bgHtml}</g>`
       + `<g data-layer="faces">${facesHtml}</g>`
       + '<g data-layer="face-hover"></g>'

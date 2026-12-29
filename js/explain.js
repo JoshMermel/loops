@@ -116,5 +116,6 @@ export function explainStep(P, step, st = null) {
     ...(annotations ? { annotations } : {}),
     ...(res.hypText ? { hypText: res.hypText } : {}),
     ...(res.hypAnnotations ? { hypAnnotations: res.hypAnnotations } : {}),
+    ...(res.flowArrows && res.flowArrows.length ? { flowArrows: res.flowArrows } : {}),
   };
 }

@@ -14,7 +14,10 @@ export function runHintTask(task) {
     if (task.key) { cachedKey = task.key; cachedP = P; }
   }
   if (task.warm) return null;
-  return computeHint(P, task.marks);
+  return computeHint(P, task.marks, {
+    autoX: task.autoX !== undefined ? task.autoX : true,
+    skipBookkeep: Boolean(task.skipBookkeep),
+  });
 }
 
 if (typeof self !== 'undefined') {
