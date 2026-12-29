@@ -105,6 +105,7 @@ const GENRE_SPECS = [
     title: 'Corral',
     sources: [
       'data/corral-7x7-expert.csv',
+      'tools/library/hunt_corral_ep.csv',
       'data/corral-10x10-expert.csv',
       'data/corral-7x7-hard.csv',
       'tools/library/corral_8x8.csv',
@@ -112,6 +113,7 @@ const GENRE_SPECS = [
       'tools/library/corral_sym_mirror_9x9.csv',
       'tools/library/corral_sym_rot180_9x9.csv',
       'tools/library/corral_sym_transpose_9x9.csv',
+      'tools/library/corral_sky_6x18.csv',
     ],
     epSources: [
       'tools/library/hunt_corral_ep.csv',
@@ -132,6 +134,11 @@ const GENRE_SPECS = [
     epSources: [
       'tools/library/geradeweg_8x8.csv',
       'tools/library/geradeweg_10x10.csv',
+      'tools/library/geradeweg_12x12.csv',
+      'tools/library/geradeweg_sym_mirror_9x9.csv',
+      'tools/library/geradeweg_sym_rot180_9x9.csv',
+      'tools/library/geradeweg_sym_transpose_9x9.csv',
+      'tools/library/geradeweg_sky_6x18.csv',
     ],
   },
   {
@@ -157,6 +164,12 @@ const GENRE_SPECS = [
     epSources: [
       'tools/library/balance_8x8.csv',
       'tools/library/balance_unnum_8x8.csv',
+      'tools/library/balance_10x10.csv',
+      'tools/library/balance_12x12.csv',
+      'tools/library/balance_sym_mirror_9x9.csv',
+      'tools/library/balance_sym_rot180_9x9.csv',
+      'tools/library/balance_sym_transpose_9x9.csv',
+      'tools/library/balance_sky_6x18.csv',
     ],
   },
   {

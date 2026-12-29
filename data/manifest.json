@@ -3930,10 +3930,10 @@
       "name": "Slitherlink — Stuck endgames",
       "label": "🔍 Stuck endgames",
       "file": "data/slither-stuck.csv",
-      "count": 43,
-      "v": "0444702e32",
+      "count": 52,
+      "v": "4b8233a9ca",
       "tiers": {
-        "Expert": 43
+        "Expert": 52
       },
       "group": "Slitherlink",
       "sub": "Bonus",
@@ -3972,24 +3972,24 @@
       "name": "Corral — Stuck endgames",
       "label": "🔍 Stuck endgames",
       "file": "data/corral-stuck.csv",
-      "count": 28,
-      "v": "45683f6f70",
+      "count": 52,
+      "v": "2a40e52644",
       "tiers": {
-        "Expert": 28
+        "Expert": 52
       },
       "group": "Corral",
       "sub": "Bonus",
-      "blurb": "Pre-filled endgames where our solver stalled: 25 Expert positions that stop named rules (needing lookahead), plus an Expert+ section of truly stuck positions beyond all hints."
+      "blurb": "Pre-filled endgames where our solver stalled: 36 Expert positions that stop named rules (needing lookahead), plus an Expert+ section of truly stuck positions beyond all hints."
     },
     {
       "id": "geradeweg-stuck",
       "name": "Geradeweg — Stuck endgames",
       "label": "🔍 Stuck endgames",
       "file": "data/geradeweg-stuck.csv",
-      "count": 41,
-      "v": "527f4624a8",
+      "count": 52,
+      "v": "13c1ebb47a",
       "tiers": {
-        "Expert": 41
+        "Expert": 52
       },
       "group": "Geradeweg",
       "sub": "Bonus",
@@ -4014,10 +4014,10 @@
       "name": "Balance Loop — Stuck endgames",
       "label": "🔍 Stuck endgames",
       "file": "data/balance-stuck.csv",
-      "count": 49,
-      "v": "1146f1f30b",
+      "count": 52,
+      "v": "b7dc385473",
       "tiers": {
-        "Expert": 49
+        "Expert": 52
       },
       "group": "Balance Loop",
       "sub": "Bonus",

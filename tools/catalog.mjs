@@ -1425,7 +1425,7 @@ for (const [id, name, group, pool, cols, rows, expertPlus, limit = 36] of [
   ['slither-stuck', 'Slitherlink — Stuck endgames', 'Slitherlink', 'stuck_slither', 8, 8, 16],
   ['midloop-stuck', 'Mid-loop — Stuck endgames', 'Mid-loop', 'stuck_midloop', 7, 7, 16],
   ['castle-stuck', 'Castle Wall — Stuck endgames', 'Castle Wall', 'stuck_castle', 7, 7, 16],
-  ['corral-stuck', 'Corral — Stuck endgames', 'Corral', 'stuck_corral', 8, 8, 16, 25],
+  ['corral-stuck', 'Corral — Stuck endgames', 'Corral', 'stuck_corral', 8, 8, 16],
   ['geradeweg-stuck', 'Geradeweg — Stuck endgames', 'Geradeweg', 'stuck_geradeweg', 8, 8, 16],
   ['shingoki-stuck', 'Shingoki — Stuck endgames', 'Shingoki', 'stuck_shingoki', 8, 8, 16],
   ['balance-stuck', 'Balance Loop — Stuck endgames', 'Balance Loop', 'stuck_balance', 8, 8, 16],
