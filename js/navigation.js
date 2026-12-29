@@ -16,10 +16,10 @@ const MAX_CUSTOM_PUZZLES = 80;
 
 export function usesSquareDims(P) {
   return Boolean(
-    (P.hasSlither || P.hasCorral)
+    (P.hasSlither || P.hasCorral || P.hasVslither)
     && !P.clueCells.length && !P.fullBoard && !P.hasVoids
     && !P.hasMidloop && !P.hasCastle && !P.hasGeradeweg && !P.hasShingoki && !P.hasBalance
-    && !P.hasMyopia && !P.hasInout && !P.hasBlockSlither && !P.hasRegions,
+    && !P.hasMyopia && !P.hasInout && !P.hasBlockSlither && !P.hasRegions && !P.hasWaterwalk,
   );
 }
 

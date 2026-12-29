@@ -121,26 +121,30 @@ const solveTimer = createSolveTimer({
 
 let armoryStates = null;
 let armoryStatesPromise = null;
+let armoryStatesGen = 0;
 async function ensureArmoryStates() {
   if (armoryStates) return armoryStates;
   if (!armoryStatesPromise) {
+    const gen = armoryStatesGen;
     armoryStatesPromise = fetch('data/armory_states.json')
       .then((res) => (res.ok ? res.json() : null))
-      .then((data) => { armoryStates = data; return data; })
-      .catch(() => { armoryStatesPromise = null; return null; });
+      .then((data) => { if (gen === armoryStatesGen) armoryStates = data; return data; })
+      .catch(() => { if (gen === armoryStatesGen) armoryStatesPromise = null; return null; });
   }
   return armoryStatesPromise;
 }
 
 let stuckStates = null;
 let stuckStatesPromise = null;
+let stuckStatesGen = 0;
 async function ensureStuckStates() {
   if (stuckStates) return stuckStates;
   if (!stuckStatesPromise) {
+    const gen = stuckStatesGen;
     stuckStatesPromise = fetch('data/stuck_states.json')
       .then((res) => (res.ok ? res.json() : null))
-      .then((data) => { stuckStates = data; return data; })
-      .catch(() => { stuckStatesPromise = null; return null; });
+      .then((data) => { if (gen === stuckStatesGen) stuckStates = data; return data; })
+      .catch(() => { if (gen === stuckStatesGen) stuckStatesPromise = null; return null; });
   }
   return stuckStatesPromise;
 }
@@ -968,6 +972,12 @@ const offlineUI = createOfflineUI({
     for (const key of [...state.loaded.keys()]) {
       if (!key.startsWith('file:')) state.loaded.delete(key);
     }
+    armoryStatesGen++;
+    armoryStates = null;
+    armoryStatesPromise = null;
+    stuckStatesGen++;
+    stuckStates = null;
+    stuckStatesPromise = null;
   },
   toast,
 });

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   compile, solve, toCsv, parseCsv, symmetryKey,
-  initialState,
+  initialState, E_ON, E_OFF,
 } from '../js/logic.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
 import { waterwalkStates } from '../js/variants/waterwalk.js';
@@ -223,4 +223,59 @@ test('waterwalkContradiction catches trapped water tile (0 open land exits on a 
   st.cell[0 * P.cols + 1] = LOOP;
   const c = waterwalkContradiction(P, st);
   assert.ok(c && c.kind === 'waterwalk' && c.mode === 'water3', `expected water3 contradiction, got ${JSON.stringify(c)}`);
+});
+
+test('wwForcedWaterExit explains short-merge and invalid-loop causes accurately instead of always claiming overshoot', async () => {
+  const { findWwForcedWaterExit } = await import('../js/variants/waterwalk_rules.js');
+  const edgeBetween = (P, r1, c1, r2, c2) => {
+    const u = r1 * P.cols + c1, v = r2 * P.cols + c2;
+    for (let d = 0; d < 4; d++) if (P.nb[u * 4 + d] === v) return P.ed[u * 4 + d];
+    return -1;
+  };
+
+  // Case 1 (shortMerge): clue 4 at (1,1), water at (0,1), (0,0), (0,2), (2,1).
+  // Left land neighbor (1,0) already enters water (0,0); right land neighbor (1,2) already enters water (0,2).
+  // Bottom edge (1,1)-(2,1) is crossed out so (1,1)-(0,1) is the sole open water exit.
+  // Joining (1,0)-(1,1)-(1,2) seals a water-capped stretch of 3 < 4 (too short, NOT overshoot!).
+  const Pshort = compile({
+    name: 'ww_fwe_short',
+    rows: 3,
+    cols: 3,
+    clues: [],
+    waterwalk: [
+      { r: 0, c: 0, n: 0 }, { r: 0, c: 1, n: 0 }, { r: 0, c: 2, n: 0 },
+      { r: 1, c: 1, n: 4 }, { r: 2, c: 1, n: 0 },
+    ],
+  });
+  const stShort = initialState(Pshort);
+  stShort.e[edgeBetween(Pshort, 1, 0, 0, 0)] = E_ON;
+  stShort.e[edgeBetween(Pshort, 1, 2, 0, 2)] = E_ON;
+  stShort.e[edgeBetween(Pshort, 1, 1, 2, 1)] = E_OFF;
+  const hitsShort = findWwForcedWaterExit(Pshort, stShort);
+  assert.equal(hitsShort.length, 1);
+  const expShort = explainStep(Pshort, { rule: 'wwForcedWaterExit', sets: hitsShort[0].sets, info: hitsShort[0].info });
+  assert.match(expShort.text, /shorter than 4/i, `shortMerge text should mention shorter than 4, got: ${expShort.text}`);
+  assert.doesNotMatch(expShort.text, /exceed 4/i, `shortMerge text must not claim overshoot: ${expShort.text}`);
+
+  // Case 2 (badLoop): clue 5 at (1,1), water at (0,1) and (1,2) (with (1,1)-(1,2) crossed out).
+  // Open land neighbors (1,0) and (2,1) are opposite ends of the same 3-dot land chain (1,0)-(2,0)-(2,1).
+  // Connecting both through (1,1) would close an invalid 4-dot all-land loop (not 5!).
+  const Ploop = compile({
+    name: 'ww_fwe_loop',
+    rows: 3,
+    cols: 3,
+    clues: [],
+    waterwalk: [
+      { r: 0, c: 1, n: 0 }, { r: 1, c: 2, n: 0 }, { r: 1, c: 1, n: 5 },
+    ],
+  });
+  const stLoop = initialState(Ploop);
+  stLoop.e[edgeBetween(Ploop, 1, 0, 2, 0)] = E_ON;
+  stLoop.e[edgeBetween(Ploop, 2, 0, 2, 1)] = E_ON;
+  stLoop.e[edgeBetween(Ploop, 1, 1, 1, 2)] = E_OFF;
+  const hitsLoop = findWwForcedWaterExit(Ploop, stLoop);
+  assert.equal(hitsLoop.length, 1);
+  const expLoop = explainStep(Ploop, { rule: 'wwForcedWaterExit', sets: hitsLoop[0].sets, info: hitsLoop[0].info });
+  assert.match(expLoop.text, /all-land loop/i, `badLoop text should mention invalid all-land loop, got: ${expLoop.text}`);
+  assert.doesNotMatch(expLoop.text, /exceed 5/i, `badLoop text must not claim overshoot: ${expLoop.text}`);
 });

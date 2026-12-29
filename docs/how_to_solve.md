@@ -2892,7 +2892,7 @@ Two already water-capped land stretches cannot connect if their combined length 
 
 *Medium, cost 14*
 
-If connecting any two open land neighbors through an untouched clue n would exceed n, it must take its only open water exit.
+If no two open land neighbors can legally join through an untouched clue n, it must take its only open water exit.
 
 <a href="../index.html?book=armory&puzzle=108&rule=wwForcedWaterExit"><img src="images/wwForcedWaterExit.svg" width="480" alt="wwForcedWaterExit hint example"></a>
 

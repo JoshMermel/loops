@@ -200,8 +200,16 @@ test('createNavigator guards openBook races, resolves deep links, and manages cu
   const pA1 = compile({ name: 'A-1', rows: 4, cols: 4, clues: [{ r: 0, c: 0, t: 'B' }, { r: 3, c: 3, t: 'B' }] });
   const pA2 = compile({ name: 'A-2', rows: 4, cols: 5, clues: [{ r: 0, c: 0, t: 'B' }, { r: 3, c: 4, t: 'B' }] });
   const pB1 = compile({ name: 'B-1', rows: 4, cols: 4, clues: [], slither: [{ r: 0, c: 0, n: 3 }] });
+  const pVs = compile({ name: 'VS-1', rows: 4, cols: 4, clues: [], vslither: [{ r: 0, c: 0, n: 2 }] });
+  const pSlWw = compile({
+    name: 'SL-WW', rows: 4, cols: 4, clues: [],
+    slither: [{ r: 0, c: 0, n: 2 }],
+    waterwalk: [{ r: 2, c: 2, n: 0 }, { r: 2, c: 3, n: 2 }],
+  });
   assert.equal(usesSquareDims(pB1), true);
   assert.equal(usesSquareDims(pA1), false);
+  assert.equal(usesSquareDims(pVs), true);
+  assert.equal(usesSquareDims(pSlWw), false);
 
   const csvA = toCsv([pA1, pA2]);
   const csvB = toCsv([pB1]);

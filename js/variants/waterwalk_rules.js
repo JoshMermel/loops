@@ -524,13 +524,14 @@ export function findWwShortMerge(P, st, opts = null) {
   return out;
 }
 
-/** Rule 6b (Medium, cost 14): If connecting any two open land neighbors through an untouched clue `n` would exceed `n`, it must use its sole open water exit. */
+/** Rule 6b (Medium, cost 14): If no pair of open land neighbors can legally join through an untouched clue `n`, it must use its sole open water exit. */
 export function findWwForcedWaterExit(P, st, opts = null) {
   if (!P.hasWaterwalk) return [];
   const { ed, nb, wwIsWater } = P;
   const e = st.e;
   const { chains, chainOf } = analyzeLandChains(P, st, opts);
   const out = [];
+  const R_OVER = 1, R_SHORT = 2, R_LOOP = 4, R_DIFF = 8;
 
   for (const ch of chains) {
     if (ch.target < 2 || ch.len !== 1 || ch.capA !== 0) continue;
@@ -549,29 +550,45 @@ export function findWwForcedWaterExit(P, st, opts = null) {
 
     // Check if ANY pair of open land neighbors can legally join through u without violating target
     let anyTwoLandOk = false;
+    let reasons = 0;
     for (let i = 0; i < lEdges.length && !anyTwoLandOk; i++) {
       const ci = chainOf[lEdges[i].v];
       const chi = ci >= 0 ? chains[ci] : null;
-      if (chi && (chi.target < 0 || (chi.target > 0 && chi.target !== ch.target))) continue;
+      if (chi && (chi.target < 0 || (chi.target > 0 && chi.target !== ch.target))) {
+        reasons |= R_DIFF;
+        continue;
+      }
       const li = chi ? chi.len : 1;
       for (let j = i + 1; j < lEdges.length; j++) {
         const cj = chainOf[lEdges[j].v];
         const chj = cj >= 0 ? chains[cj] : null;
-        if (chj && (chj.target < 0 || (chj.target > 0 && chj.target !== ch.target))) continue;
+        if (chj && (chj.target < 0 || (chj.target > 0 && chj.target !== ch.target))) {
+          reasons |= R_DIFF;
+          continue;
+        }
         if (ci >= 0 && ci === cj) {
           // Closing u into both ends of one chain forms an all-land loop of length li + 1
           if (chi.caps === 0 && li + 1 === ch.target) { anyTwoLandOk = true; break; }
+          reasons |= R_LOOP;
           continue;
         }
         const lj = chj ? chj.len : 1;
         if (1 + li + lj <= ch.target) {
           const caps = (chi ? chi.caps : 0) + (chj ? chj.caps : 0);
           if (!(caps >= 2 && 1 + li + lj < ch.target)) { anyTwoLandOk = true; break; }
+          reasons |= R_SHORT;
+        } else {
+          reasons |= R_OVER;
         }
       }
     }
     if (!anyTwoLandOk) {
-      out.push({ sets: [['e', wEdges[0], E_ON]], info: { cell: u, n: ch.target, edge: wEdges[0] } });
+      const mode = reasons === R_OVER ? 'overshoot'
+        : reasons === R_SHORT ? 'shortMerge'
+        : reasons === R_LOOP ? 'badLoop'
+        : reasons === R_DIFF ? 'diffNum'
+        : 'mixed';
+      out.push({ sets: [['e', wEdges[0], E_ON]], info: { cell: u, n: ch.target, edge: wEdges[0], mode } });
     }
   }
   return out;
@@ -713,7 +730,7 @@ export const WATERWALK_RULES = [
   { id: 'wwWaterExitBlock', tier: 'Beginner', weight: 6, label: 'an under-length land stretch capped on one end must continue onto land (blocking premature water exits or forcing its sole land edge)', find: findWwWaterExitBlock, waterwalkOnly: true },
   { id: 'wwDiffMerge', tier: 'Medium', weight: 11, label: 'cross out any land edge that would join different numbers, overshoot n, or close an invalid all-land loop', find: findWwDiffMerge, waterwalkOnly: true },
   { id: 'wwShortMerge', tier: 'Medium', weight: 13, label: 'two already water-capped land stretches cannot connect if their combined length is still less than n', find: findWwShortMerge, waterwalkOnly: true },
-  { id: 'wwForcedWaterExit', tier: 'Medium', weight: 14, label: 'if connecting any two open land neighbors through an untouched clue n would exceed n, it must take its only open water exit', find: findWwForcedWaterExit, waterwalkOnly: true },
+  { id: 'wwForcedWaterExit', tier: 'Medium', weight: 14, label: 'if no two open land neighbors can legally join through an untouched clue n, it must take its only open water exit', find: findWwForcedWaterExit, waterwalkOnly: true },
   { id: 'wwNoWaterEscape', tier: 'Hard', weight: 26, label: 'extending onto a land dot that completes length n requires an open water neighbor there (or valid all-land loop closure) to stop the stretch', find: findWwNoWaterEscape, waterwalkOnly: true },
   { id: 'wwReachForce', tier: 'Hard', weight: 30, label: 'a numbered land stretch must take any bottleneck land edge (and avoid any water exit) needed to keep at least n land dots reachable', find: findWwReachForce, waterwalkOnly: true },
 ];
@@ -844,6 +861,30 @@ function explainWaterwalkStep(P, step, { cellName, describeMarks, roles, nudgeRo
       };
     case 'wwForcedWaterExit':
       addClue(info.cell);
+      if (info.mode === 'shortMerge') {
+        return {
+          nudge: `Check whether connecting the highlighted ${info.n} to two water-capped land neighbors would reach ${info.n} dots.`,
+          text: `Connecting the highlighted ${info.n} to two land neighbors would seal a water-capped stretch shorter than ${info.n} land dots, so it must use its only open water exit — ${marks}.`,
+        };
+      }
+      if (info.mode === 'badLoop') {
+        return {
+          nudge: `Check what happens if the highlighted ${info.n} connects to both ends of that land stretch.`,
+          text: `Connecting the highlighted ${info.n} to both ends of that land stretch would close an invalid all-land loop, so it must use its only open water exit — ${marks}.`,
+        };
+      }
+      if (info.mode === 'diffNum') {
+        return {
+          nudge: `Check whether two open land neighbors can connect through the highlighted ${info.n} without clashing with another number.`,
+          text: `Connecting the highlighted ${info.n} to two land neighbors would clash with a different land clue, so it must use its only open water exit — ${marks}.`,
+        };
+      }
+      if (info.mode === 'mixed') {
+        return {
+          nudge: `Check whether any two open land neighbors can legally connect through the highlighted ${info.n}.`,
+          text: `No pair of open land neighbors can legally join through the highlighted ${info.n} to make a valid ${info.n}-dot land stretch, so it must use its only open water exit — ${marks}.`,
+        };
+      }
       return {
         nudge: `Check whether the highlighted ${info.n} can connect to two land neighbors without overshooting ${info.n}.`,
         text: `Connecting the highlighted ${info.n} to two land neighbors would exceed ${info.n} land dots, so it must use its only open water exit — ${marks}.`,
