@@ -7,13 +7,13 @@ import {
   parseCsv, compile, solve, initialState, cloneState,
   E_ON, E_OFF, LOOP, OFF, WHITE, BLACK, FACE_IN, FACE_OUT,
 } from '../js/logic.js';
-import { RULES, nextSteps } from '../js/rating.js';
+import { RULES, nextSteps, rate, ruleApplies } from '../js/rating.js';
 import { bestImagine } from '../js/imagine.js';
 import { computeClosedLoopParity } from '../js/dual.js';
 import { emptyMarks } from '../js/session.js';
 import { reconcileAutoX, reconcileAutoShade, reconcileAutoGray } from '../js/marks.js';
 import { clueStates, earlyLoopEdges } from '../js/clues.js';
-import { VARIANTS } from '../js/variants/index.js';
+import { VARIANTS, VARIANTS_CANONICAL } from '../js/variants/index.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -25,11 +25,7 @@ function makeRng(seed) {
   };
 }
 
-const CLUE_FIELDS = [
-  'clues', 'slither', 'midloop', 'castle', 'corral', 'inout', 'myopia',
-  'geradeweg', 'shingoki', 'balance', 'regionVisits', 'detour', 'blocks',
-  'dotchi', 'waterwalk',
-];
+const CLUE_FIELDS = ['clues', 'givens', ...VARIANTS_CANONICAL.map((v) => v.field)];
 
 function dropClues(raw, k, rand) {
   const copy = structuredClone(raw);
@@ -78,22 +74,7 @@ function ruleAppliesTo(rule, P, st) {
   if (rule.free || rule.usesUniqueness) return false;
   if (rule.grayOnly && !st.hasGray) return false;
   if (rule.active && !rule.active(P, st)) return false;
-  if (rule.slitherOnly && !P.hasSlither) return false;
-  if (rule.midloopOnly && !P.hasMidloop) return false;
-  if (rule.castleOnly && !P.hasCastle) return false;
-  if (rule.corralOnly && !P.hasCorral) return false;
-  if (rule.inoutOnly && !P.hasInout) return false;
-  if (rule.myopiaOnly && !P.hasMyopia) return false;
-  if (rule.geradeOnly && !P.hasGeradeweg) return false;
-  if (rule.shingokiOnly && !P.hasShingoki) return false;
-  if (rule.balanceOnly && !P.hasBalance) return false;
-  if (rule.regionVisitOnly && !P.hasRegionVisits) return false;
-  if (rule.detourOnly && !P.hasDetour) return false;
-  if (rule.blockSlitherOnly && !P.hasBlockSlither) return false;
-  if (rule.dotchiOnly && !P.hasDotchi) return false;
-  if (rule.waterwalkOnly && !P.hasWaterwalk) return false;
-  if (rule.fullBoardOnly && !P.fullBoard) return false;
-  return true;
+  return ruleApplies(P, rule);
 }
 
 function checkSetAgainstSols(P, sols, [kind, idx, val]) {
@@ -117,16 +98,17 @@ function checkSetAgainstSols(P, sols, [kind, idx, val]) {
 }
 
 const SAMPLE_BOOK_IDS = [
-  '8x8-hard', 'gray-8x8', 'full-8x8', 'swiss-10x10', 'givens-8x8',
+  'masyu-8x8-hard', 'masyu-gray', 'masyu-swiss-10x10',
+  'simple-mixed-8x8', 'simple-lines-8x8',
   'slither-7x7-hard', 'slither-sheep-7x7',
   'midloop-7x7-hard', 'castle-7x7-hard', 'castle-allgray-8x8',
-  'corral-7x7-hard', 'corral-out-8x8',
-  'simple-7x7-hard', 'geradeweg-8x8-hard',
+  'corral-7x7-hard', 'corral-out-7x7',
+  'geradeweg-8x8-hard',
   'shingoki-8x8-hard', 'shingoki-gray-8x8',
   'balance-8x8-hard', 'balance-unnumbered-8x8',
   'blockslither-jigsaw-8x8', 'blockslither-jigsaw-10x10', 'blockslither-pentomino', 'blockslither-quad-12x12',
   'myopia-8x8', 'simple-uchisoto-8x8',
-  'entryexit-8x8', 'doubleback-8x8', 'detour-8x8', 'dotchi-8x8', 'waterwalk-8x8',
+  'entryexit-8x8', 'doubleback-8x8', 'detour-8x8', 'dotchi-8x8', 'waterwalk-8x8', 'vslither-7x7',
   'hybrid-corral-slither', 'hybrid-castle-masyu',
 ];
 
@@ -134,12 +116,17 @@ test('cross-genre soundness: Auto-X/Auto-Shade, live clueStates, and multi-solut
   const rand = makeRng(20261228);
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'data', 'manifest.json'), 'utf8'));
   const byId = new Map(manifest.books.map((b) => [b.id, b.file]));
-  const files = SAMPLE_BOOK_IDS.map((id) => byId.get(id)).filter(Boolean);
-  assert.ok(files.length >= 20, `expected >= 20 sample genre books, got ${files.length}`);
+  const files = SAMPLE_BOOK_IDS.map((id) => {
+    const file = byId.get(id);
+    assert.ok(file, `SAMPLE_BOOK_IDS entry "${id}" is missing from data/manifest.json`);
+    return file;
+  });
 
   let multiBoards = 0;
   let ruleChecks = 0;
   let autoChecks = 0;
+  let cascadeDeductions = 0;
+  const rulesExercised = new Set();
 
   for (const relFile of files) {
     const rows = parseCsv(fs.readFileSync(path.join(root, relFile), 'utf8'));
@@ -194,14 +181,15 @@ test('cross-genre soundness: Auto-X/Auto-Shade, live clueStates, and multi-solut
       }
     }
 
-    // 2. Multi-solution human-rule soundness: drop clues until >= 2 solutions, verify all non-uniqueness rules + imagine
+    // 2. Multi-solution human-rule soundness: drop clues until >= 2 solutions, verify all non-uniqueness rules, imagine, and full rate() cascade
     let gotMulti = false;
     for (let pi = 0; pi < picks.length && !gotMulti; pi++) {
       const raw = picks[pi];
+      if (raw.rows * raw.cols > 100) continue;
       for (let drops = 1; drops <= 4 && !gotMulti; drops++) {
         const P = compile(dropClues(raw, drops, rand));
-        const res = solve(P, { limit: 10, maxNodes: 6000 });
-        if (res.solutions.length < 2) continue;
+        const res = solve(P, { limit: 25, maxNodes: 15000 });
+        if (res.exceeded || res.solutions.length < 2) continue;
         gotMulti = true;
         multiBoards++;
         const allSols = res.solutions.map((s) => solDetails(P, s));
@@ -233,6 +221,7 @@ test('cross-genre soundness: Auto-X/Auto-Shade, live clueStates, and multi-solut
             if (!ruleAppliesTo(rule, P, work)) continue;
             const firings = rule.find(P, work, { stepCache });
             ruleChecks++;
+            if (firings.length) rulesExercised.add(rule.id);
             for (const f of firings) {
               for (const s of f.sets) {
                 const bad = checkSetAgainstSols(P, sols, s);
@@ -242,17 +231,33 @@ test('cross-genre soundness: Auto-X/Auto-Shade, live clueStates, and multi-solut
           }
           const img = bestImagine(P, work, { costCap: 90, stepCache });
           if (img && img.sets) {
+            rulesExercised.add(img.rule);
             for (const s of img.sets) {
               const bad = checkSetAgainstSols(P, sols, s);
               assert.equal(bad, null, `[IMAGINE ${img.rule}] ${relFile} ${raw.name} (${tag}, ${sols.length} sols): ${bad}`);
             }
           }
         }
+
+        // Full multi-step rate() cascade on the multi-solution board (catches chained rule interactions;
+        // skips tryEdge since multi-solution boards cannot finish and tryEdge would scan every undecided edge)
+        const rated = rate(P, { without: ['symmetry', 'tryEdge'] });
+        for (const step of rated.steps) {
+          if (!step.sets || !step.sets.length) continue;
+          rulesExercised.add(step.rule);
+          for (const s of step.sets) {
+            cascadeDeductions++;
+            const bad = checkSetAgainstSols(P, allSols, s);
+            assert.equal(bad, null, `[CASCADE ${step.rule}] ${relFile} ${raw.name} (${allSols.length} sols): ${bad}`);
+          }
+        }
       }
     }
   }
 
-  assert.ok(multiBoards >= 15, `expected >= 15 multi-solution boards checked, got ${multiBoards}`);
+  assert.ok(multiBoards >= 20, `expected >= 20 multi-solution boards checked, got ${multiBoards}`);
   assert.ok(ruleChecks >= 500, `expected >= 500 rule checks, got ${ruleChecks}`);
-  assert.ok(autoChecks >= 100, `expected >= 100 autoX/clueState checks, got ${autoChecks}`);
+  assert.ok(cascadeDeductions >= 300, `expected >= 300 cascaded multi-solution deductions, got ${cascadeDeductions}`);
+  assert.ok(rulesExercised.size >= 35, `expected >= 35 distinct rules exercised, got ${rulesExercised.size}`);
+  assert.ok(autoChecks >= 150, `expected >= 150 autoX/clueState checks, got ${autoChecks}`);
 });

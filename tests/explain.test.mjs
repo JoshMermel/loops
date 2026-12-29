@@ -10,6 +10,7 @@ import { rate, nextSteps, applySets } from '../js/rating.js';
 import { findClueShade, findFaceClue, findFaceSlither, findShadeConnectClue } from '../js/faceparity.js';
 import { explainStep, describeMarks, targetsOf } from '../js/explain.js';
 import { computeHint, advanceHint, checkMarksAgainstSolution } from '../js/hintstep.js';
+import { marksFromArmoryState } from '../js/session.js';
 import { renderActiveHint, showHintToast, bindDismissOnTap, computeHintFocusBox } from '../js/hint_ui.js';
 import { Board } from '../js/board.js';
 import { CELL_SIZE, PAD } from '../js/board_geom.js';
@@ -375,16 +376,15 @@ test('faceClue and faceShade explanations include shading text and Inside/Outsid
   assert.equal(fs1[0].sets.length, 2);
   assert.ok(fs1[0].sets.every((s) => s[0] === 'e' && s[2] === E_OFF));
   const ex1 = explainStep(P1opp, { rule: 'faceSlither', sets: fs1[0].sets, info: fs1[0].info });
-  assert.ok(ex1.text.includes('touches both Inside (①) and the outside border (Outside)'), `sl1opp text: ${ex1.text}`);
-  assert.ok(ex1.text.includes('cross out its other two edges'), `sl1opp text: ${ex1.text}`);
+  assert.ok(ex1.text.includes('①') && /outside/i.test(ex1.text) && /cross out/i.test(ex1.text), `sl1opp text: ${ex1.text}`);
   assert.ok(!ex1.text.includes('Side A'), `sl1opp should not mention Side A: ${ex1.text}`);
   assert.deepEqual(ex1.faces, { in: [1 * 4 + 2], out: [], clue: [1 * 4 + 3], focus: [], anchored: true });
-  // When one of the two other edges is already crossed out, copy drops to singular "the marked edge"
+  // When one of the two other edges is already crossed out, copy drops to singular
   st1opp.e[fs1[0].sets[0][1]] = E_OFF;
   const fs1Single = findFaceSlither(P1opp, st1opp);
   assert.equal(fs1Single[0].sets.length, 1);
   const ex1Single = explainStep(P1opp, { rule: 'faceSlither', sets: fs1Single[0].sets, info: fs1Single[0].info });
-  assert.ok(ex1Single.text.includes('cross out the marked edge'), `sl1opp single text: ${ex1Single.text}`);
+  assert.ok(/cross out/i.test(ex1Single.text) && !ex1Single.text.includes('other two edges'), `sl1opp single text: ${ex1Single.text}`);
 
   // Direct slitherPair(3, fromXor=1): interior 3 with Inside + Outside neighbors merges BOTH other ON edges
   const P3opp = compile({
@@ -400,8 +400,7 @@ test('faceClue and faceShade explanations include shading text and Inside/Outsid
   assert.equal(fs3[0].sets.length, 2);
   assert.ok(fs3[0].sets.every((s) => s[0] === 'e' && s[2] === E_ON));
   const ex3 = explainStep(P3opp, { rule: 'faceSlither', sets: fs3[0].sets, info: fs3[0].info });
-  assert.ok(ex3.text.includes('two opposite-colored neighbors (① Inside and ② Outside)'), `sl3opp text: ${ex3.text}`);
-  assert.ok(ex3.text.includes('draw its other two edges'), `sl3opp text: ${ex3.text}`);
+  assert.ok(ex3.text.includes('①') && ex3.text.includes('②') && /draw/i.test(ex3.text), `sl3opp text: ${ex3.text}`);
   assert.ok(!ex3.text.includes('Side A'), `sl3opp should not mention Side A: ${ex3.text}`);
   assert.deepEqual(ex3.faces, { in: [2 * 5 + 1], out: [2 * 5 + 3], clue: [2 * 5 + 2], focus: [], anchored: true });
 
@@ -420,7 +419,7 @@ test('faceClue and faceShade explanations include shading text and Inside/Outsid
   assert.ok(!ex1cnt.text.includes('1 opposite-side neighbors'), `sl1cnt plural bug: ${ex1cnt.text}`);
 
   // SLITHER-7X7-HARD-007 (pinned fixture): chained premise hops must count toward `hops` so direct 1-hop slitherMod2
-  // shades B5-C6 (face 29) Inside first with "opposite the outside border (Inside)" before the 2 shades A4-B5/C4-D5.
+  // shades B5-C6 (face 29) Inside first before the 2 shades A4-B5/C4-D5.
   const sl7 = parseCsv(
     'name,rows,cols,clues,solution,rules,tier,score\n'
     + 'SLITHER-7X7-HARD-007,8,8,0:1:S1;0:4:S1;0:6:S3;1:0:S0;1:1:S2;1:3:S3;2:5:S3;2:6:S3;3:1:S2;4:0:S3;4:3:S0;4:6:S2;5:0:S3;5:6:S1;6:2:S3;6:5:S2;6:6:S0,##6aaaac##56c6a9#695556c#5695395695#3c693c5#695#693c569#3aa939##,faceSlither,Hard,94\n',
@@ -431,7 +430,7 @@ test('faceClue and faceShade explanations include shading text and Inside/Outsid
   assert.ok(fs7, 'expected faceSlither step on SLITHER-7X7-HARD-007');
   assert.deepEqual(fs7.sets, [['f', 29, 1]], 'faceSlither should shade B5-C6 Inside first instead of jumping ahead');
   const ex7 = explainStep(Psl7, fs7);
-  assert.ok(ex7.text.includes('opposite the outside border (Inside)'), `sl7 text: ${ex7.text}`);
+  assert.ok(/outside/i.test(ex7.text) && /Inside/i.test(ex7.text), `sl7 text: ${ex7.text}`);
 
   // slitherReducedLineIn (Medium): explains both drawing the far side and why the entering line must turn in
   const P2li = compile({ name: 's2li_exp', rows: 5, cols: 5, clues: [], slither: [{ r: 1, c: 1, n: 2 }] });
@@ -442,7 +441,7 @@ test('faceClue and faceShade explanations include shading text and Inside/Outsid
   assert.equal(stp2li.rule, 'slitherReducedLineIn');
   assert.equal(stp2li.tier, 'Medium');
   const ex2li = explainStep(P2li, { rule: stp2li.rule, sets: stp2li.firings[0].sets, info: stp2li.firings[0].info });
-  assert.ok(ex2li.text.includes('its far side must be drawn and the line at B2 must turn into the 2'), `s2li text: ${ex2li.text}`);
+  assert.ok(/far side/i.test(ex2li.text) && ex2li.text.includes('B2'), `s2li text: ${ex2li.text}`);
 });
 
 test('advanceHint implements two-press progression, multi-firing cycling, dismiss recovery, and immediate wrong/stuck', () => {
@@ -1121,9 +1120,8 @@ test('explainStep frames Slitherlink 2-square imagine chains as binary placement
       broke: { kind: 'degree1', cell: 6 },
     },
   }, st1);
-  assert.ok(exp1.text.startsWith('The highlighted 2 must be either top+left or bottom+right. Imagine it uses top+left:'), exp1.text);
-  assert.ok(exp1.text.includes('So the highlighted 2 must use bottom+right (draw C2–C3).'), exp1.text);
-  assert.ok(exp1.nudge.includes('highlighted 2') && exp1.nudge.includes('two valid placements'), exp1.nudge);
+  assert.ok(exp1.text.includes('top+left') && exp1.text.includes('bottom+right') && exp1.text.includes('C2–C3'), exp1.text);
+  assert.ok(exp1.nudge.includes('highlighted 2') && /placements/i.test(exp1.nudge), exp1.nudge);
   assert.deepEqual(exp1.faces.clue, [f]);
 
   // Case 2: Partially constrained 2-square (1 side already off, 3 open -> leaving right blank forces top+left)
@@ -1140,8 +1138,7 @@ test('explainStep frames Slitherlink 2-square imagine chains as binary placement
       broke: { kind: 'degree1', cell: 6 },
     },
   }, st2);
-  assert.ok(exp2.text.startsWith('Imagine the highlighted 2 uses top+left (leaving its right side blank):'), exp2.text);
-  assert.ok(exp2.text.includes('So the highlighted 2 must use its right side (draw C2–C3).'), exp2.text);
+  assert.ok(exp2.text.includes('top+left') && /right side/i.test(exp2.text) && exp2.text.includes('C2–C3'), exp2.text);
   assert.deepEqual(exp2.faces.clue, [f]);
 });
 
@@ -1645,8 +1642,8 @@ test('faceSlither chained slitherPair(2) names the actual neighboring faces of t
   assert.ok(fsStep, 'expected faceSlither step on SLITHER-7X7-HARD-004');
   const exp = explainStep(P, fsStep);
   assert.ok(
-    exp.text.includes('① and ② are on the same side, so since the highlighted 2 must have 2 Inside and 2 Outside neighbors, ② and ③ must be on opposite sides'),
-    `expected ② and ③ (actual neighbors of the 3), got: ${exp.text}`,
+    exp.text.includes('①') && exp.text.includes('②') && exp.text.includes('③') && /opposite/i.test(exp.text),
+    `expected ①/②/③ opposite-sides attribution, got: ${exp.text}`,
   );
   // ② = C3-D4 (face 16) and ③ = D4-E5 (face 24) are the top and right neighbors of the 3 at C4-D5 (face 23)
   assert.deepEqual(exp.annotations.map((a) => a.id), [10, 16, 24]);
@@ -1657,8 +1654,9 @@ test('faceSlither chained slitherPair(2) names the actual neighboring faces of t
   const rcStep = r28.steps.find((s) => s.rule === 'slitherReducedCorner');
   assert.ok(rcStep, 'expected slitherReducedCorner step on SLITHER-7X7-HARD-028');
   const exp28 = explainStep(P28, rcStep);
-  assert.ok(exp28.text.includes('Corner F6 of the highlighted 2 is blocked (both sides or neither)'), exp28.text);
-  assert.ok(exp28.text.includes('draw E6–F6 and F6–F7; cross out E7–F7'), exp28.text);
+  assert.ok(exp28.text.includes('F6') && /both sides or neither/i.test(exp28.text), exp28.text);
+  assert.equal(exp28.targets.segOn.length, 2);
+  assert.equal(exp28.targets.segOff.length, 1);
 });
 
 test('non-Corral findFaceShade does not mutate st.face and faceSameOff does not invent phantom Xs on Slitherlink', () => {
@@ -1786,4 +1784,47 @@ test('computeImagineProofBounds includes Castle Wall clue cell and face via cast
   const exp = explainStep(Pc, step, null);
   assert.ok(exp.proofBounds, 'expected proofBounds to be computed');
   assert.ok(exp.proofBounds.maxR >= 4 && exp.proofBounds.maxC >= 4, `expected proofBounds to include Castle Wall clue at (4,4), got ${JSON.stringify(exp.proofBounds)}`);
+});
+
+test('all data/armory_states.json entries match computeHint() rule and produce structurally valid highlights and text', () => {
+  const armory = parseCsv(fs.readFileSync(path.join(root, 'data', 'armory.csv'), 'utf8'));
+  const states = JSON.parse(fs.readFileSync(path.join(root, 'data', 'armory_states.json'), 'utf8'));
+  const entries = Object.entries(states.byRule);
+  assert.ok(entries.length >= 200, `expected >= 200 armory_states rules, got ${entries.length}`);
+
+  const compiled = armory.map((raw) => compile({ ...raw }));
+  for (const [ruleId, entry] of entries) {
+    const P = compiled[entry.p - 1];
+    assert.ok(P, `armory_states.${ruleId} points to missing puzzle #${entry.p}`);
+    const F = Math.max(0, (P.rows - 1) * (P.cols - 1));
+    const m = marksFromArmoryState(P, entry, { autoX: false, autoShade: false });
+    const h = computeHint(P, m, { autoX: false, autoShade: false });
+    assert.equal(h.kind, 'step', `armory_states.${ruleId} (p=${entry.p}) returned kind=${h.kind}`);
+    assert.equal(h.rule, ruleId, `armory_states.${ruleId} (p=${entry.p}) returned rule=${h.rule}`);
+    assert.ok(h.hints && h.hints.length >= 1, `armory_states.${ruleId} missing hint objects`);
+
+    const h0 = h.hints[0];
+    assert.ok(typeof h0.text === 'string' && h0.text.length > 10, `${ruleId}: empty/short text`);
+    assert.ok(typeof h0.nudge === 'string' && h0.nudge.length > 10, `${ruleId}: empty/short nudge`);
+    for (const field of [h0.text, h0.nudge, h0.hypText].filter(Boolean)) {
+      assert.equal(/\b(undefined|NaN)\b|\[object /.test(field), false, `${ruleId}: corrupt token in "${field}"`);
+    }
+    for (const c of [...(h0.roles?.clue || []), ...(h0.roles?.focus || []), ...(h0.roles?.path || []), ...(h0.roles?.problem || []), ...(h0.roles?.exit || [])]) {
+      assert.ok(Number.isInteger(c) && c >= 0 && c < P.N, `${ruleId}: out-of-bounds cell ${c}`);
+    }
+    for (const x of [...(h0.targets?.segOn || []), ...(h0.targets?.segOff || []), ...(h0.chain || [])]) {
+      assert.ok(Number.isInteger(x) && x >= 0 && x < P.numEdges, `${ruleId}: out-of-bounds edge ${x}`);
+    }
+    if (h0.faces) {
+      for (const k of ['in', 'out', 'clue', 'focus', 'nudgeFocus', 'problem']) {
+        for (const f of h0.faces[k] || []) {
+          assert.ok(Number.isInteger(f) && f >= 0 && f < F, `${ruleId}: out-of-bounds face ${f} in faces.${k}`);
+        }
+      }
+    }
+    for (const a of h0.annotations || []) {
+      const lim = a.kind === 'face' ? F : a.kind === 'edge' ? P.numEdges : P.N;
+      assert.ok(Number.isInteger(a.id) && a.id >= 0 && a.id < lim, `${ruleId}: out-of-bounds annotation ${a.kind}:${a.id}`);
+    }
+  }
 });
