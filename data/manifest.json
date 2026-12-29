@@ -923,15 +923,15 @@
       "name": "8×8 Expert",
       "label": "Expert",
       "file": "data/masyu-8x8-expert.csv",
-      "count": 504,
+      "count": 502,
       "group": "Masyu",
       "sub": "Classic",
       "sub2": "8×8",
       "blurb": "Complex lookahead chains, plus 10 Expert+ puzzles beyond hints.",
       "tiers": {
-        "Expert": 504
+        "Expert": 502
       },
-      "v": "6bdfc15245"
+      "v": "98ddcb28fa"
     },
     {
       "id": "masyu-12x12-beginner",
@@ -991,7 +991,7 @@
       "tiers": {
         "Expert": 502
       },
-      "v": "592a3c8a8f"
+      "v": "9b027dcd96"
     },
     {
       "id": "masyu-16x16-beginner",
@@ -1043,15 +1043,15 @@
       "name": "16×16 Expert",
       "label": "Expert",
       "file": "data/masyu-16x16-expert.csv",
-      "count": 501,
+      "count": 500,
       "group": "Masyu",
       "sub": "Classic",
       "sub2": "16×16",
       "blurb": "Complex lookahead chains, plus 10 Expert+ puzzles beyond hints.",
       "tiers": {
-        "Expert": 501
+        "Expert": 500
       },
-      "v": "b4fc680373"
+      "v": "395f1bef79"
     },
     {
       "id": "masyu-12x20-beginner",
@@ -1111,7 +1111,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "fd7690b7ec"
+      "v": "cb782176fa"
     },
     {
       "id": "masyu-16x24-beginner",
@@ -1171,7 +1171,7 @@
       "tiers": {
         "Expert": 505
       },
-      "v": "5cbcee95f1"
+      "v": "3847289063"
     },
     {
       "id": "masyu-gray",
@@ -1256,7 +1256,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "a27ab0878c"
+      "v": "2827c04ff6"
     },
     {
       "id": "simple-swiss-10x10",
@@ -1273,7 +1273,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "8fb2822365"
+      "v": "45e8508193"
     },
     {
       "id": "simple-sym-8x8",
@@ -1290,7 +1290,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "e42117f211"
+      "v": "6e2c948d87"
     },
     {
       "id": "masyu-swiss-10x10",
@@ -1307,7 +1307,7 @@
         "Hard": 200,
         "Expert": 51
       },
-      "v": "3832357ca3"
+      "v": "58fa3ed911"
     },
     {
       "id": "masyu-white",
@@ -1324,7 +1324,7 @@
         "Hard": 202,
         "Expert": 61
       },
-      "v": "f27539f48b"
+      "v": "c5f0262447"
     },
     {
       "id": "masyu-black",
@@ -1341,7 +1341,7 @@
         "Hard": 205,
         "Expert": 53
       },
-      "v": "3f91ac04a6"
+      "v": "6eef5fdcaf"
     },
     {
       "id": "masyu-cookie",
@@ -1365,7 +1365,7 @@
       "name": "Skyscraper",
       "label": "🏙️ Skyscraper (6×20)",
       "file": "data/masyu-skyscraper.csv",
-      "count": 512,
+      "count": 511,
       "group": "Masyu",
       "sub": "Bonus",
       "blurb": "Tall, narrow towers where the loop snakes up and down.",
@@ -1373,16 +1373,16 @@
         "Beginner": 50,
         "Medium": 200,
         "Hard": 206,
-        "Expert": 56
+        "Expert": 55
       },
-      "v": "431f9bd457"
+      "v": "68d9c5f976"
     },
     {
       "id": "masyu-symmetry",
       "name": "Symmetry",
       "label": "🪞 Symmetry (10×10)",
       "file": "data/masyu-symmetry.csv",
-      "count": 515,
+      "count": 514,
       "group": "Masyu",
       "sub": "Bonus",
       "blurb": "Mirror, diagonal, and 180° symmetric clues and loops.",
@@ -1390,9 +1390,9 @@
         "Beginner": 50,
         "Medium": 201,
         "Hard": 206,
-        "Expert": 58
+        "Expert": 57
       },
-      "v": "a44de851d3"
+      "v": "c21ee3094f"
     },
     {
       "id": "masyu-patterns",
@@ -1469,7 +1469,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "05673c3608"
+      "v": "467cff6f46"
     },
     {
       "id": "slither-10x10-beginner",
@@ -1529,7 +1529,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "a45d9d4052"
+      "v": "6314984f92"
     },
     {
       "id": "slither-12x12-beginner",
@@ -1589,7 +1589,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "30e32f16f3"
+      "v": "091e5aa3dc"
     },
     {
       "id": "slither-10x16-beginner",
@@ -1649,7 +1649,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "64c9686be6"
+      "v": "311209a41d"
     },
     {
       "id": "slither-16x24-beginner",
@@ -1709,7 +1709,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "9d182ebb9e"
+      "v": "00d4354429"
     },
     {
       "id": "slither-swiss-10x10",
@@ -1819,7 +1819,7 @@
       "label": "7️⃣ 7×7",
       "file": "data/slither-sheep-7x7.csv",
       "count": 502,
-      "v": "2a1060a0b2",
+      "v": "bdf550cb03",
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
@@ -1870,7 +1870,7 @@
       "label": "📏 10×16",
       "file": "data/slither-sheep-10x16.csv",
       "count": 500,
-      "v": "5662179aa6",
+      "v": "2dd137ce4c",
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
@@ -2038,7 +2038,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "25176501aa"
+      "v": "de2fa20297"
     },
     {
       "id": "midloop-10x10-beginner",
@@ -2098,7 +2098,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "84a84b3eb7"
+      "v": "e59006ae29"
     },
     {
       "id": "midloop-12x12-beginner",
@@ -2158,7 +2158,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "b50274be41"
+      "v": "9bc873fc75"
     },
     {
       "id": "midloop-10x16-beginner",
@@ -2218,7 +2218,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "e9168bfccf"
+      "v": "e620fa143f"
     },
     {
       "id": "midloop-even-7x7",
@@ -2235,7 +2235,7 @@
         "Hard": 200,
         "Expert": 55
       },
-      "v": "5f1f979d17"
+      "v": "1e90b094ae"
     },
     {
       "id": "midloop-odd-9x9",
@@ -2303,7 +2303,7 @@
         "Hard": 203,
         "Expert": 63
       },
-      "v": "cbd6ffb6dd"
+      "v": "f1a6a8ff3b"
     },
     {
       "id": "castle-7x7-beginner",
@@ -2543,7 +2543,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "f6e00a480d"
+      "v": "e917526f75"
     },
     {
       "id": "castle-allgray-8x8",
@@ -2577,14 +2577,14 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "478517f8dc"
+      "v": "90a8eeb54c"
     },
     {
       "id": "castle-allblack-8x8",
       "name": "Castle Wall — All black",
       "label": "⬛ All black (8×8)",
       "file": "data/castle-allblack-8x8.csv",
-      "count": 520,
+      "count": 516,
       "group": "Castle Wall",
       "sub": "Bonus",
       "blurb": "Every Castle Wall tile is black — weave the loop strictly outside every obstacle while matching every arrow.",
@@ -2592,9 +2592,9 @@
         "Beginner": 50,
         "Medium": 200,
         "Hard": 200,
-        "Expert": 70
+        "Expert": 66
       },
-      "v": "df8f877860"
+      "v": "f068e68664"
     },
     {
       "id": "castle-sky-6x18",
@@ -2673,7 +2673,7 @@
       "tiers": {
         "Hard": 500
       },
-      "v": "1e4e20dd82"
+      "v": "2b84af9161"
     },
     {
       "id": "corral-7x7-expert",
@@ -2688,7 +2688,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "bfd4e84be3"
+      "v": "f443d707aa"
     },
     {
       "id": "corral-10x10-beginner",
@@ -2733,7 +2733,7 @@
       "tiers": {
         "Hard": 500
       },
-      "v": "d690f2015f"
+      "v": "b6a3eb99a9"
     },
     {
       "id": "corral-10x10-expert",
@@ -2748,7 +2748,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "2e39b35942"
+      "v": "84b5f5ac24"
     },
     {
       "id": "corral-12x12-beginner",
@@ -2793,7 +2793,7 @@
       "tiers": {
         "Hard": 500
       },
-      "v": "31582eb462"
+      "v": "9e48ab5a8d"
     },
     {
       "id": "corral-12x12-expert",
@@ -2808,7 +2808,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "ffe5629e94"
+      "v": "6bea17759a"
     },
     {
       "id": "corral-10x16-beginner",
@@ -2853,7 +2853,7 @@
       "tiers": {
         "Hard": 500
       },
-      "v": "b1d37d1e99"
+      "v": "a373491c06"
     },
     {
       "id": "corral-10x16-expert",
@@ -2868,7 +2868,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "8c3b88bf00"
+      "v": "be736dcd44"
     },
     {
       "id": "corral-out-7x7",
@@ -2885,7 +2885,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "d72cee5663"
+      "v": "66994358de"
     },
     {
       "id": "corral-inout-7x7",
@@ -2902,7 +2902,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "611e5b1004"
+      "v": "5f2ce418de"
     },
     {
       "id": "corral-inout-gray-7x7",
@@ -2919,7 +2919,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "5b67249e69"
+      "v": "1ffc895c7e"
     },
     {
       "id": "corral-gray-7x7",
@@ -2936,7 +2936,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "9b4713b293"
+      "v": "6fa69d342f"
     },
     {
       "id": "corral-sky-6x18",
@@ -2953,7 +2953,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "e698f09dd8"
+      "v": "1f18f0879a"
     },
     {
       "id": "corral-sym-9x9",
@@ -2970,7 +2970,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "887a24d976"
+      "v": "6267b707b0"
     },
     {
       "id": "geradeweg-8x8-beginner",
@@ -3030,7 +3030,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "da40205e92"
+      "v": "3a3c507300"
     },
     {
       "id": "geradeweg-10x10-beginner",
@@ -3090,7 +3090,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "d01c9d543c"
+      "v": "8e3a86ea8e"
     },
     {
       "id": "geradeweg-12x12-beginner",
@@ -3210,7 +3210,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "78ddea4735"
+      "v": "cfba06963f"
     },
     {
       "id": "geradeweg-sky-6x18",
@@ -3235,7 +3235,7 @@
       "label": "🪞 Symmetry (9×9)",
       "file": "data/geradeweg-sym-9x9.csv",
       "count": 520,
-      "v": "b6fff29490",
+      "v": "c7807639dd",
       "tiers": {
         "Beginner": 50,
         "Medium": 201,
@@ -3304,7 +3304,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "c142f0af15"
+      "v": "165d542bba"
     },
     {
       "id": "shingoki-10x10-beginner",
@@ -3364,7 +3364,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "b285c657fb"
+      "v": "f30dc60ac4"
     },
     {
       "id": "shingoki-12x12-beginner",
@@ -3424,7 +3424,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "c39687c857"
+      "v": "1ab66dcd93"
     },
     {
       "id": "shingoki-10x16-beginner",
@@ -3484,7 +3484,7 @@
       "tiers": {
         "Expert": 500
       },
-      "v": "3de56652f7"
+      "v": "457c57c747"
     },
     {
       "id": "shingoki-white-8x8",
@@ -3518,7 +3518,7 @@
         "Hard": 201,
         "Expert": 59
       },
-      "v": "806bbc79e4"
+      "v": "be25a0e5a6"
     },
     {
       "id": "shingoki-gray-8x8",
@@ -3560,7 +3560,7 @@
       "label": "🏙️ Skyscraper (6×18)",
       "file": "data/shingoki-sky-6x18.csv",
       "count": 513,
-      "v": "4966ee3acf",
+      "v": "cb8c9eecd7",
       "tiers": {
         "Beginner": 50,
         "Medium": 201,
@@ -3900,7 +3900,7 @@
       "label": "🪞 Symmetry (9×9)",
       "file": "data/balance-sym-9x9.csv",
       "count": 520,
-      "v": "719dbaab89",
+      "v": "4c8e9cb648",
       "tiers": {
         "Beginner": 50,
         "Medium": 201,
@@ -3916,10 +3916,10 @@
       "name": "Masyu — Stuck endgames",
       "label": "🔍 Stuck endgames",
       "file": "data/masyu-stuck.csv",
-      "count": 52,
-      "v": "de5ba9995f",
+      "count": 50,
+      "v": "8c9a7ec040",
       "tiers": {
-        "Expert": 52
+        "Expert": 50
       },
       "group": "Masyu",
       "sub": "Bonus",
@@ -4060,7 +4060,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "db05f02dbd"
+      "v": "60cc622998"
     },
     {
       "id": "hybrid-slither-masyu",
@@ -4085,7 +4085,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "eb164fca5d"
+      "v": "d6ef6713bc"
     },
     {
       "id": "hybrid-slither-simple",
@@ -4310,7 +4310,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "4ed3608d80"
+      "v": "747af66ff3"
     },
     {
       "id": "hybrid-corral-slither",
@@ -4335,7 +4335,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "99cf31bea7"
+      "v": "d6b605cedc"
     },
     {
       "id": "hybrid-corral-midloop",
@@ -4360,7 +4360,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "c87db36ede"
+      "v": "4b80b8b6be"
     },
     {
       "id": "hybrid-corral-castle",
@@ -4385,7 +4385,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "a720d26b41"
+      "v": "9c0f7789cb"
     },
     {
       "id": "hybrid-corral-simple",
@@ -4410,7 +4410,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "313cd498dd"
+      "v": "7274b92f53"
     },
     {
       "id": "hybrid-geradeweg-masyu",
@@ -4535,7 +4535,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "76dc9aaf91"
+      "v": "6a839665df"
     },
     {
       "id": "hybrid-geradeweg-simple",
@@ -4635,7 +4635,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "7ca423ce30"
+      "v": "beb770405b"
     },
     {
       "id": "hybrid-shingoki-castle",
@@ -4685,7 +4685,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "49e97eebd1"
+      "v": "9a68ecdddb"
     },
     {
       "id": "hybrid-shingoki-simple",
@@ -4760,7 +4760,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "ab1fc85c7f"
+      "v": "7d4ef6b17d"
     },
     {
       "id": "hybrid-balance-slither",
@@ -4860,7 +4860,7 @@
         "Hard": 200,
         "Expert": 50
       },
-      "v": "d73422ef36"
+      "v": "3280a7661f"
     },
     {
       "id": "hybrid-balance-simple",
@@ -5090,7 +5090,7 @@
         "Hard": 204,
         "Expert": 52
       },
-      "v": "cd08377796"
+      "v": "499a1b677e"
     },
     {
       "id": "myopia-ties-8x8",
@@ -5208,9 +5208,9 @@
       "label": "Armory",
       "group": "Hidden",
       "file": "data/armory.csv",
-      "count": 186,
+      "count": 185,
       "hidden": true,
-      "v": "80cc1bf09f"
+      "v": "e78e987458"
     }
   ]
 }
