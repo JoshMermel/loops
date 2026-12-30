@@ -335,11 +335,13 @@ export class Board {
     if (hint) {
       if (fr > 0 && fc > 0) {
         const bsTiles = P.hasBlockSlither ? getBlockTileInsetPaths(P) : null;
-        const emitHintFaces = (list, cls) => {
+        const emitHintFaces = (list, cls, skipVal = 0) => {
+          const mFaces = skipVal && marks.faces ? marks.faces : null;
           const seenH = faceHoleId ? new Set() : null;
           const seenB = bsTiles ? new Set() : null;
           for (const f of list || []) {
             if (faceExt && faceExt[f] && !(faceExtShade && faceExtShade[f])) continue;
+            if (mFaces && mFaces[f] === skipVal) continue;
             const hid = faceHoleId ? faceHoleId[f] : -1;
             if (hid >= 0) {
               if (seenH.has(hid)) continue;
@@ -359,8 +361,8 @@ export class Board {
         if (hint.faces) {
           const hasFaceTargets = Boolean(hint.targets && ((hint.targets.faceIn && hint.targets.faceIn.length) || (hint.targets.faceOut && hint.targets.faceOut.length)));
           const relativeSides = !hint.faces.anchored && !hasFaceTargets;
-          emitHintFaces(hint.faces.in, relativeSides ? 'hint-face-a' : 'hint-face-in');
-          emitHintFaces(hint.faces.out, relativeSides ? 'hint-face-b' : 'hint-face-out');
+          emitHintFaces(hint.faces.in, relativeSides ? 'hint-face-a' : 'hint-face-in', relativeSides ? 0 : 1);
+          emitHintFaces(hint.faces.out, relativeSides ? 'hint-face-b' : 'hint-face-out', relativeSides ? 0 : 2);
           if (relativeSides) {
             const emitSideTags = (list, tag, cls) => {
               const seenRep = P.faceRep ? new Set() : null;

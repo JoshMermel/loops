@@ -398,13 +398,17 @@ test('Dotchi-Loop exterior black circles auto-shade Outside and faceBorder expla
   assert.ok(!expInterior.text.includes('outside of the grid'), `unexpected border wording: ${expInterior.text}`);
   assert.ok(expInterior.text.includes('Inside and Outside squares'), `expected Inside/Outside wording, got: ${expInterior.text}`);
 
-  // Board.render must render the hint-face-out overlay for the faceExtShade square D2-E3
+  // Board.render must render the hint-face-out overlay for the faceExtShade square D2-E3 when unshaded,
+  // and omit the redundant overlay once Auto-Shade has already painted it Outside.
   const el = { innerHTML: '', addEventListener() {} };
   const b = new Board(el, {});
   b.setPuzzle(P);
+  b.render(m, { clueState: [], slitherState: [], midloopState: [], castleState: [], dotchiState: [] }, expInterior);
+  assert.ok(el.innerHTML.includes('class="hint-face-out"'), 'Board.render must draw hint-face-out on unshaded faceExtShade squares');
   reconcileAutoShade(P, m, true);
   b.render(m, { clueState: [], slitherState: [], midloopState: [], castleState: [], dotchiState: [] }, expInterior);
-  assert.ok(el.innerHTML.includes('class="hint-face-out"'), 'Board.render must draw hint-face-out on faceExtShade squares');
+  assert.ok(el.innerHTML.includes('class="face-out auto"'), 'Board.render must draw face-out auto on auto-shaded faceExtShade squares');
+  assert.ok(!el.innerHTML.includes('class="hint-face-out"'), 'Board.render must skip duplicate hint-face-out on already-Outside squares');
 
   // Literal grid-rim edge A3-A4 next to Inside A3-B4 still uses outer-grid border wording
   const eA3A4 = 2 * (2 * P.cols + 0) + 1;

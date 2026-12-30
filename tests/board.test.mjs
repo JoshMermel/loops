@@ -1498,3 +1498,68 @@ test('analyseBoard highlights only unsatisfied clues on a single closed loop wit
   mww.edges[eBetween(Pww, 0, 0, 0, 1)] = 2;
   assert.deepEqual(waterwalkStates(Pww, mww), ['bad'], 'numbered Water Walk circle with < 2 open exits must flag bad');
 });
+
+test('Board.render skips anchored hint-face-in/out overlays on faces already shaded that color', () => {
+  const P = compile({ name: 'hint_face_dedup', rows: 4, cols: 4, clues: [] });
+  let mockLayers = null;
+  const makeLayer = (name) => {
+    let html = '';
+    return {
+      name,
+      children: [],
+      replaceChildren() {},
+      get innerHTML() { return html; },
+      set innerHTML(v) { html = v; },
+    };
+  };
+  const mockEl = {
+    addEventListener() {},
+    removeEventListener() {},
+    get innerHTML() { return ''; },
+    set innerHTML(v) {
+      if (!v) { mockLayers = null; return; }
+      const names = ['faces', 'hint-under', 'dots', 'face-clues', 'segs', 'wave', 'overlay-clues', 'marks-top', 'face-hover', 'top-hover', 'col-labels', 'row-labels'];
+      mockLayers = new Map(names.map((n) => [n, makeLayer(n)]));
+    },
+    get firstElementChild() {
+      if (!mockLayers) return null;
+      return { querySelector: (sel) => mockLayers.get(/\[data-layer="([^"]+)"\]/.exec(sel)?.[1]) || null };
+    },
+  };
+  const board = new Board(mockEl, { onEdge() {}, onFace() {} });
+  board.setPuzzle(P);
+  const marks = emptyMarks(P);
+  // Pre-shade face 0 Inside (1) and face 3 Outside (2); leave faces 1, 4 unshaded (0).
+  marks.faces[0] = 1;
+  marks.faces[3] = 2;
+  // Mount static SVG once so subsequent renders patch individual layers.
+  board.render(marks, analyseBoard(P, marks, { solved: false }), null);
+
+  // 1. Anchored hint: face 0 (already Inside) and face 3 (already Outside) must NOT get double-stacked hint-face overlays,
+  //    while unshaded faces 1 (in) and 4 (out) and target face 2 (ghost-face-in) MUST still render.
+  board.render(marks, analyseBoard(P, marks, { solved: false }), {
+    faces: { anchored: true, in: [0, 1], out: [3, 4] },
+    targets: { faceIn: [2] },
+  });
+  const anchoredHtml = mockLayers.get('hint-under').innerHTML;
+  assert.equal((anchoredHtml.match(/class="hint-face-in"/g) || []).length, 1, 'already-Inside face 0 must not get a duplicate hint-face-in rect');
+  assert.equal((anchoredHtml.match(/class="hint-face-out"/g) || []).length, 1, 'already-Outside face 3 must not get a duplicate hint-face-out rect');
+  assert.equal((anchoredHtml.match(/class="ghost-face-in"/g) || []).length, 1, 'target ghost-face-in must still render');
+
+  // 2. Auto-Shade OFF (blank marks.faces): all anchored hint faces still render dashed previews.
+  const blankMarks = emptyMarks(P);
+  board.render(blankMarks, analyseBoard(P, blankMarks, { solved: false }), {
+    faces: { anchored: true, in: [0, 1], out: [3, 4] },
+  });
+  const blankHtml = mockLayers.get('hint-under').innerHTML;
+  assert.equal((blankHtml.match(/class="hint-face-in"/g) || []).length, 2, 'unshaded board must render all hint-face-in previews');
+  assert.equal((blankHtml.match(/class="hint-face-out"/g) || []).length, 2, 'unshaded board must render all hint-face-out previews');
+
+  // 3. Relative Side A / Side B (not anchored, no face targets): never filtered out even if marks.faces is shaded.
+  board.render(marks, analyseBoard(P, marks, { solved: false }), {
+    faces: { anchored: false, in: [0, 1], out: [3, 4] },
+  });
+  const relHtml = mockLayers.get('hint-under').innerHTML;
+  assert.equal((relHtml.match(/class="hint-face-a"/g) || []).length, 2, 'relative Side A overlays must not be filtered by marks.faces');
+  assert.equal((relHtml.match(/class="hint-face-b"/g) || []).length, 2, 'relative Side B overlays must not be filtered by marks.faces');
+});
