@@ -830,20 +830,20 @@ export const HELP_CARDS_HTML = `
                 <svg viewBox="0 0 112 88" aria-label="Valid Maxi Loop: a 3-region has visits of length 3 and 1, matching corner number 3">
                   <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
                   <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
-                  <path class="region-borders" d="M12 11H100V77H12ZM56 11V77"/>
-                  <text class="maxiloop-num" x="16.5" y="15.5" font-size="8.5">3</text>
-                  <path class="hr-line" d="M23 22H67V44H89V66H23V44H45V22Z"/>
+                  <path class="region-borders" d="M12 11H100V77H12ZM56 11V55H12"/>
+                  <text class="maxiloop-num" x="18" y="17" font-size="9.5">3</text>
+                  <path class="hr-line" d="M23 22H89V66H67V44H45V66H23Z"/>
                 </svg>
-                <figcaption class="ok-text">✓ Longest stay in left room is 3</figcaption>
+                <figcaption class="ok-text">✓ Longest stay in 3-room is 3</figcaption>
               </figure>
               <figure class="help-fig">
                 <svg viewBox="0 0 112 88" aria-label="Invalid Maxi Loop: a 2-region has a 4-dot continuous stay, exceeding corner number 2">
                   <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
                   <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
-                  <path class="region-bad" d="M12 11H56V77H12Z"/>
-                  <path class="region-borders" d="M12 11H100V77H12ZM56 11V77"/>
-                  <text class="maxiloop-num bad" x="16.5" y="15.5" font-size="8.5">2</text>
-                  <path class="hr-line-bad" d="M23 22H89V66H23Z"/>
+                  <path class="region-borders" d="M12 11H100V77H12ZM56 11V55H12"/>
+                  <path class="region-bad" d="M15 14H53V52H15Z"/>
+                  <text class="maxiloop-num bad" x="18" y="17" font-size="9.5">2</text>
+                  <path class="hr-line-bad" d="M23 22H45V44H67V22H89V66H23Z"/>
                 </svg>
                 <figcaption class="bad-text">✕ 4 consecutive dots exceeds 2</figcaption>
               </figure>
