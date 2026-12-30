@@ -119,7 +119,7 @@ test('following hints from an empty board solves shipped Beginner and Medium puz
   const bookIds = [
     'intro-masyu', 'intro-slither', 'intro-midloop', 'intro-castle', 'intro-corral', 'intro-myopia', 'intro-simple', 'geradeweg-intro', 'shingoki-intro', 'balance-intro', 'entryexit-intro', 'doubleback-intro', 'detour-intro', 'uchisoto-intro', 'dotchi-intro', 'waterwalk-intro', 'vslither-intro', 'mukkonn-intro', 'maxiloop-intro',
     'masyu-8x8-beginner', 'masyu-8x8-medium', 'masyu-12x12-beginner', 'masyu-12x12-medium',
-    'masyu-16x16-beginner', 'masyu-16x16-medium', 'masyu-12x20-beginner', 'masyu-12x20-medium',
+    'masyu-12x20-beginner', 'masyu-12x20-medium',
     'masyu-16x24-beginner', 'masyu-16x24-medium',
     'slither-7x7-beginner', 'slither-7x7-medium',
     'slither-10x10-beginner', 'slither-10x10-medium',

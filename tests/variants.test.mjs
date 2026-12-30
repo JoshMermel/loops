@@ -117,6 +117,7 @@ test('startup static import graph from js/main.js excludes worker-only rules and
     'js/faceparity.js',
     'js/imagine.js',
     'js/generator.js',
+    'js/help_cards.js',
     'js/variants/rules_index.js',
   ];
   for (const mod of forbidden) {
@@ -495,13 +496,13 @@ test('propagate() worklist, early-close, and closed-loop cleanup stay in sync ac
   assert.equal(stSh.e[edgeOf(Psh, 1, 1, 2, 1)], E_OFF, 'propagate() must forbid early close violating Shingoki clue');
 });
 
-test('web rule cards stay pure puzzle rules without UI control instructions', () => {
+test('web rule cards stay pure puzzle rules without UI control instructions', async () => {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  const rulesBlock = html.match(/<div class="help-rules">[\s\S]*?<h3>Controls<\/h3>/)?.[0];
-  assert.ok(rulesBlock, 'could not locate help-rules block in index.html');
+  const { HELP_CARDS_HTML } = await import('../js/help_cards.js');
+  assert.ok(HELP_CARDS_HTML && HELP_CARDS_HTML.length > 5000, 'missing HELP_CARDS_HTML');
 
   const uiControlRe = /\b(tap|click|drag|right-click|long-press)\b/i;
-  const descs = [...rulesBlock.matchAll(/<p class="help-rule-desc"[^>]*>([\s\S]*?)<\/p>/g)];
+  const descs = [...HELP_CARDS_HTML.matchAll(/<p class="help-rule-desc"[^>]*>([\s\S]*?)<\/p>/g)];
   assert.ok(descs.length >= 20, `expected >= 20 help rule descriptions, got ${descs.length}`);
   for (const [, text] of descs) {
     assert.equal(uiControlRe.test(text), false, `help-rule-desc leaks UI control copy: ${text}`);

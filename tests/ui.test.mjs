@@ -574,8 +574,6 @@ test('js/bookpicker.js resolves nested hierarchy, single-child unwrapping, and b
     formatHintHeader(hSample, { showDebug: false, full: false, count: ' · 1/2' }),
     { meta: 'Beginner · Satisfied number · 1/2 · where to look', repeatLabel: 'Satisfied number' },
   );
-  const mainSrc = fs.readFileSync(new URL('../js/main.js', import.meta.url), 'utf8');
-  assert.ok(mainSrc.includes("hintDebug: store.get(KEY_HINT_DEBUG) === '1'"), 'KEY_HINT_DEBUG must default to OFF');
 });
 
 test('js/offline_ui.js serializes toggle/refresh/disable operations, aborts superseded ops, and guards offline state', async () => {

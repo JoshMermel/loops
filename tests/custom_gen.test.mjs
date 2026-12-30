@@ -231,3 +231,29 @@ test('generateCustomPuzzle preserves requested sub-options in mixed recipes and 
   assert.equal(cw.exact, true);
   assert.ok(cw.puzzle.castle.length > 0 && cw.puzzle.castle.every((c) => c.wall === 'W'));
 });
+
+test('custom generator supports new sub-styles (Slitherlink Odd/No 3s, Shingoki Gray, Corral Gray Mixed, Mid-loop Even/Odd, Vertex Slitherlink, Maxi Loop)', () => {
+  // Backward-compat booleans normalize cleanly
+  assert.equal(normalizeRecipe({ slither: true }).slither, 'standard');
+  assert.equal(normalizeRecipe({ slither: false }).slither, 'none');
+  assert.equal(normalizeRecipe({ midloop: true }).midloop, 'both');
+  assert.equal(normalizeRecipe({ midloop: false }).midloop, 'none');
+
+  const cases = [
+    { rows: 7, cols: 7, masyu: 'none', slither: 'odd', targetTier: 'Any', budgetMs: 5000 },
+    { rows: 7, cols: 7, masyu: 'none', slither: 'no3', targetTier: 'Any', budgetMs: 5000 },
+    { rows: 7, cols: 7, masyu: 'none', shingoki: 'allgray', targetTier: 'Any', budgetMs: 5000 },
+    { rows: 7, cols: 7, masyu: 'none', corral: 'inout-gray', targetTier: 'Any', budgetMs: 5000 },
+    { rows: 7, cols: 7, masyu: 'none', midloop: 'even', targetTier: 'Any', budgetMs: 5000 },
+    { rows: 7, cols: 7, masyu: 'none', vslither: true, targetTier: 'Any', budgetMs: 5000 },
+    { rows: 6, cols: 6, masyu: 'none', regions: 'maxiloop', targetTier: 'Any', budgetMs: 5000 },
+    { rows: 7, cols: 7, masyu: 'wb', vslither: true, targetTier: 'Any', budgetMs: 5000 },
+  ];
+  for (let i = 0; i < cases.length; i++) {
+    const nr = normalizeRecipe(cases[i]);
+    const res = generateCustomPuzzle(nr, { seed: 1200 + i * 29 });
+    assert.ok(res.puzzle, `new builder style #${i} (${describeRecipe(nr)}) should generate a puzzle`);
+    assert.equal(res.exact, true, `new builder style #${i} (${describeRecipe(nr)}) should be exact`);
+    assert.equal(recipeMatchesPuzzle(nr, res.puzzle), true, `new builder style #${i} must satisfy recipeMatchesPuzzle`);
+  }
+});

@@ -21,9 +21,8 @@ const SIZE_PRESETS = [
   { label: '8×8', rows: 8, cols: 8 },
   { label: '10×10', rows: 10, cols: 10 },
   { label: '12×12', rows: 12, cols: 12 },
+  { label: '10×16', rows: 16, cols: 10 },
   { label: '16×16', rows: 16, cols: 16 },
-  { label: '20×20', rows: 20, cols: 20 },
-  { label: '6×12', rows: 6, cols: 12 },
 ];
 
 const TIER_OPTS = ['Any', 'Beginner', 'Medium', 'Hard', 'Expert'];
@@ -38,6 +37,8 @@ const MASYU_SUBS = [
 
 const SHINGOKI_SUBS = [
   { id: 'wb', label: 'White & Dark' },
+  { id: 'gray', label: 'Include Gray' },
+  { id: 'allgray', label: 'All Gray' },
   { id: 'white', label: 'All White' },
   { id: 'black', label: 'All Dark' },
 ];
@@ -49,11 +50,25 @@ const BALANCE_SUBS = [
   { id: 'black', label: 'All Dark' },
 ];
 
+const MIDLOOP_SUBS = [
+  { id: 'both', label: 'Even & Odd' },
+  { id: 'even', label: 'All Even' },
+  { id: 'odd', label: 'All Odd' },
+];
+
+const SLITHER_SUBS = [
+  { id: 'standard', label: 'Standard' },
+  { id: 'all3', label: 'All 3s' },
+  { id: 'odd', label: 'Odd (1/3)' },
+  { id: 'no3', label: 'No 3s' },
+];
+
 const CORRAL_SUBS = [
   { id: 'in', label: 'Inside' },
   { id: 'out', label: 'Outside' },
   { id: 'inout', label: 'Inside & Outside' },
-  { id: 'gray', label: 'Gray' },
+  { id: 'inout-gray', label: 'Gray Mixed' },
+  { id: 'gray', label: 'All Gray' },
 ];
 
 const CASTLE_SUBS = [
@@ -73,6 +88,7 @@ const REGION_OPTS = [
   { id: 'entry-exit', label: 'Entry-Exit' },
   { id: 'double-back', label: 'Double Back' },
   { id: 'detour', label: 'Detour' },
+  { id: 'maxiloop', label: 'Maxi Loop' },
 ];
 
 const GIVENS_OPTS = [
@@ -88,12 +104,6 @@ const SYM_OPTS = [
   { id: 'rot180', label: '180°' },
   { id: 'mirror', label: 'Mirror' },
   { id: 'transpose', label: 'Diagonal' },
-];
-
-const BUDGET_OPTS = [
-  { ms: 5000, label: '5s' },
-  { ms: 10000, label: '10s' },
-  { ms: 20000, label: '20s' },
 ];
 
 function loadSavedRecipe(store) {
@@ -387,18 +397,28 @@ export function wireBuilderUI({
     }
     secElem.append(vertGrp);
 
-    // 2b. Mid-loop (independent toggle)
+    // 2b. Mid-loop (independent toggle + Even/Odd sub-options)
     const midGrp = el('div', 'bld-group');
     const midHead = el('div', 'bld-group-head');
     midHead.append(el('span', 'bld-group-name', 'Mid-loop'), el('span', 'bld-group-hint', 'combines with any genre'));
     const midPills = el('div', 'bld-pills');
     midPills.append(makePill({
       label: 'Include Mid-loop dots',
-      active: norm.midloop,
+      active: norm.midloop !== 'none',
       disabled: searching,
-      onClick: () => setRecipe({ midloop: !norm.midloop }),
+      onClick: () => setRecipe({ midloop: norm.midloop === 'none' ? 'both' : 'none' }),
     }));
     midGrp.append(midHead, midPills);
+    if (norm.midloop !== 'none') {
+      const subRow = el('div', 'bld-subrow');
+      subRow.append(el('span', 'bld-sublabel', 'Mid-loop:'));
+      const sp = el('div', 'bld-pills bld-pills--sm');
+      for (const s of MIDLOOP_SUBS) {
+        sp.append(makePill({ label: s.label, active: norm.midloop === s.id, disabled: searching, onClick: () => setRecipe({ midloop: s.id }) }));
+      }
+      subRow.append(sp);
+      midGrp.append(subRow);
+    }
     secElem.append(midGrp);
 
     // 2c. Square & Wall Clues (combinable checkboxes)
@@ -409,9 +429,15 @@ export function wireBuilderUI({
     facePills.append(
       makePill({
         label: 'Slitherlink',
-        active: norm.slither,
+        active: norm.slither !== 'none',
         disabled: searching,
-        onClick: () => setRecipe({ slither: !norm.slither }),
+        onClick: () => setRecipe({ slither: norm.slither === 'none' ? 'standard' : 'none' }),
+      }),
+      makePill({
+        label: 'Vertex Slitherlink',
+        active: norm.vslither,
+        disabled: searching,
+        onClick: () => setRecipe({ vslither: !norm.vslither }),
       }),
       makePill({
         label: 'Corral',
@@ -440,6 +466,17 @@ export function wireBuilderUI({
       }),
     );
     faceGrp.append(faceHead, facePills);
+
+    if (norm.slither !== 'none') {
+      const subRow = el('div', 'bld-subrow');
+      subRow.append(el('span', 'bld-sublabel', 'Slitherlink:'));
+      const sp = el('div', 'bld-pills bld-pills--sm');
+      for (const s of SLITHER_SUBS) {
+        sp.append(makePill({ label: s.label, active: norm.slither === s.id, disabled: searching, onClick: () => setRecipe({ slither: s.id }) }));
+      }
+      subRow.append(sp);
+      faceGrp.append(subRow);
+    }
 
     if (norm.corral !== 'none') {
       const subRow = el('div', 'bld-subrow');
@@ -556,65 +593,53 @@ export function wireBuilderUI({
     secMod.append(swRow);
     bodyEl.append(secMod);
 
-    // ---- 4. Options (contextual sliders + time limit) ----
-    const secTune = el('section', 'bld-section');
-    secTune.append(el('div', 'bld-section-title', 'Options'));
-
-    if (showCircleMix) {
-      const mixRow = el('div', 'bld-slider-row');
-      const bPct = Math.round(norm.circleMix * 100);
-      const wPct = 100 - bPct;
-      const lbl = el('div', 'bld-slider-head');
-      const valSpan = el('span', 'bld-slider-val', `${wPct}% White · ${bPct}% Black`);
-      lbl.append(el('span', 'bld-label', 'White ↔ Black'), valSpan);
-      const range = document.createElement('input');
-      range.type = 'range'; range.min = '15'; range.max = '85'; range.step = '5';
-      range.value = String(bPct); range.disabled = searching;
-      range.addEventListener('input', () => {
-        const bp = +range.value;
-        valSpan.textContent = `${100 - bp}% White · ${bp}% Black`;
-      });
-      range.addEventListener('change', () => setRecipe({ circleMix: (+range.value) / 100 }));
-      mixRow.append(lbl, range);
-      secTune.append(mixRow);
-    }
-
+    // ---- 4. Options (contextual sliders only when applicable) ----
     const weightedActive = active.filter((k) => k !== 'entry-exit' && k !== 'double-back');
-    if (weightedActive.length >= 2) {
-      const wWrap = el('div', 'bld-weights');
-      wWrap.append(el('div', 'bld-group-hint', 'Element emphasis (higher keeps more of that clue type)'));
-      for (const key of weightedActive) {
-        const wVal = Math.max(1, Math.min(5, Math.round(Number(norm.weights[key] ?? 3))));
-        const row = el('div', 'bld-weight-row');
-        const nameEl = el('span', 'bld-weight-name', ELEMENT_LABELS[key] || key);
-        const valEl = el('span', 'bld-weight-num', String(wVal));
-        const slider = document.createElement('input');
-        slider.type = 'range'; slider.min = '1'; slider.max = '5'; slider.step = '1';
-        slider.value = String(wVal); slider.disabled = searching;
-        slider.addEventListener('input', () => { valEl.textContent = slider.value; });
-        slider.addEventListener('change', () => {
-          setRecipe({ weights: { ...norm.weights, [key]: +slider.value } });
-        });
-        row.append(nameEl, slider, valEl);
-        wWrap.append(row);
-      }
-      secTune.append(wWrap);
-    }
+    if (showCircleMix || weightedActive.length >= 2) {
+      const secTune = el('section', 'bld-section');
+      secTune.append(el('div', 'bld-section-title', 'Balance & Mix'));
 
-    const budRow = el('div', 'bld-row');
-    budRow.append(el('span', 'bld-label', 'Time limit'));
-    const budPills = el('div', 'bld-pills');
-    for (const b of BUDGET_OPTS) {
-      budPills.append(makePill({
-        label: b.label,
-        active: norm.budgetMs === b.ms,
-        disabled: searching,
-        onClick: () => setRecipe({ budgetMs: b.ms }),
-      }));
+      if (showCircleMix) {
+        const mixRow = el('div', 'bld-slider-row');
+        const bPct = Math.round(norm.circleMix * 100);
+        const wPct = 100 - bPct;
+        const lbl = el('div', 'bld-slider-head');
+        const valSpan = el('span', 'bld-slider-val', `${wPct}% White · ${bPct}% Black`);
+        lbl.append(el('span', 'bld-label', 'White ↔ Black'), valSpan);
+        const range = document.createElement('input');
+        range.type = 'range'; range.min = '15'; range.max = '85'; range.step = '5';
+        range.value = String(bPct); range.disabled = searching;
+        range.addEventListener('input', () => {
+          const bp = +range.value;
+          valSpan.textContent = `${100 - bp}% White · ${bp}% Black`;
+        });
+        range.addEventListener('change', () => setRecipe({ circleMix: (+range.value) / 100 }));
+        mixRow.append(lbl, range);
+        secTune.append(mixRow);
+      }
+
+      if (weightedActive.length >= 2) {
+        const wWrap = el('div', 'bld-weights');
+        wWrap.append(el('div', 'bld-group-hint', 'Element emphasis (higher keeps more of that clue type)'));
+        for (const key of weightedActive) {
+          const wVal = Math.max(1, Math.min(5, Math.round(Number(norm.weights[key] ?? 3))));
+          const row = el('div', 'bld-weight-row');
+          const nameEl = el('span', 'bld-weight-name', ELEMENT_LABELS[key] || key);
+          const valEl = el('span', 'bld-weight-num', String(wVal));
+          const slider = document.createElement('input');
+          slider.type = 'range'; slider.min = '1'; slider.max = '5'; slider.step = '1';
+          slider.value = String(wVal); slider.disabled = searching;
+          slider.addEventListener('input', () => { valEl.textContent = slider.value; });
+          slider.addEventListener('change', () => {
+            setRecipe({ weights: { ...norm.weights, [key]: +slider.value } });
+          });
+          row.append(nameEl, slider, valEl);
+          wWrap.append(row);
+        }
+        secTune.append(wWrap);
+      }
+      bodyEl.append(secTune);
     }
-    budRow.append(budPills);
-    secTune.append(budRow);
-    bodyEl.append(secTune);
 
     // ---- Sticky Footer: Summary / Validation / Progress / Fallback / Actions ----
     footerEl.textContent = '';

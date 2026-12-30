@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  PRESETS, CUSTOM, DEFAULT_PRESET, MIN_CUSTOM, MAX_CUSTOM,
-  sanitizeCustom, validId, lightColors, resolvePalette, eyesOf, alikeMatrix,
+  PRESETS, DEFAULT_PRESET, validId, resolvePalette, eyesOf, alikeMatrix,
 } from '../js/palettes.js';
 import {
   isHex, hexToRgb, rgbToHex, labOf, distance, lchToHex, darkVariant,
@@ -29,24 +28,14 @@ test('colormath hex/RGB/Lab/LCH conversions and darkVariant preserve valid hex c
   assert.equal(isHex(clamped), true);
 });
 
-test('palettes sanitizeCustom, validId, resolvePalette, and alikeMatrix work across presets and custom', () => {
-  assert.equal(sanitizeCustom(null), null);
-  assert.equal(sanitizeCustom(['#112233']), null); // fewer than MIN_CUSTOM
-  assert.deepEqual(sanitizeCustom(['#AABBCC', 'bad', '#112233']), ['#aabbcc', '#112233']);
-  assert.equal(sanitizeCustom(Array(MAX_CUSTOM + 5).fill('#112233')).length, MAX_CUSTOM);
-  assert.equal(MIN_CUSTOM, 2);
+test('palettes validId, resolvePalette, and alikeMatrix work across presets and fall back cleanly', () => {
+  assert.equal(validId('nonexistent'), DEFAULT_PRESET);
+  assert.equal(validId('custom'), DEFAULT_PRESET);
+  assert.equal(validId(PRESETS[0].id), PRESETS[0].id);
 
-  assert.equal(validId('nonexistent', null), DEFAULT_PRESET);
-  assert.equal(validId(CUSTOM, null), DEFAULT_PRESET);
-  assert.equal(validId(CUSTOM, ['#112233', '#445566']), CUSTOM);
-  assert.equal(validId(PRESETS[0].id, null), PRESETS[0].id);
-
-  const custom = ['#1976d2', '#c62828'];
-  assert.deepEqual(lightColors(CUSTOM, custom), custom);
-  assert.deepEqual(resolvePalette(CUSTOM, custom, 'light'), custom);
-  const darkCustom = resolvePalette(CUSTOM, custom, 'dark');
-  assert.equal(darkCustom.length, 2);
-  assert.ok(darkCustom.every(isHex));
+  assert.deepEqual(resolvePalette(PRESETS[0].id, 'light'), PRESETS[0].light);
+  assert.deepEqual(resolvePalette(PRESETS[0].id, 'dark'), PRESETS[0].dark);
+  assert.deepEqual(resolvePalette('custom', 'light'), PRESETS[0].light);
 
   const m = alikeMatrix(['#1976d2', '#1976d2', '#d32f2f'], eyesOf(DEFAULT_PRESET));
   assert.equal(m[0][0], 1);

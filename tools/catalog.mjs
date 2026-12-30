@@ -89,7 +89,6 @@ export const MANIFEST_META = {
           subs: {
             '8×8': { icon: '8️⃣', blurb: 'Compact boards across all four difficulties.' },
             '12×12': { icon: '🔷', blurb: 'Classic boards across all four difficulties.' },
-            '16×16': { icon: '🟦', blurb: 'Big square boards across all four difficulties.' },
             '12×20': { icon: '📏', blurb: 'Tall magazine-page boards across all four difficulties.' },
             '16×24': { icon: '📄', blurb: 'Full-page 2:3 boards across all four difficulties.' },
           },
@@ -604,7 +603,6 @@ addClassicFamily({
   sizes: [
     { slug: '8x8', dimLabel: '8×8', pool: 'balanced_8x8', cols: 8, rows: 8, bands: [235, 10, 75, 30, 260, 165, 750], fillGroup: 'core', mixPalette: PAL_MASYU_WB, stratifyMix: true, budgetSec: 360, perPuzzleMs: 12000 },
     { slug: '12x12', dimLabel: '12×12', pool: 'balanced_12x12', cols: 12, rows: 12, bands: [535, 10, 110, 34, 400, 290, 1300], fillGroup: 'core', mixPalette: PAL_MASYU_WB, stratifyMix: true, budgetSec: 600, perPuzzleMs: 25000 },
-    { slug: '16x16', dimLabel: '16×16', pool: 'balanced_16x16', cols: 16, rows: 16, bands: [950, 10, 160, 55, 670, 400, 2200], fillGroup: 'giants', mixPalette: PAL_MASYU_WB, stratifyMix: true, budgetSec: 900, perPuzzleMs: 30000 },
     { slug: '12x20', dimLabel: '12×20', pool: 'balanced_12x20', cols: 12, rows: 20, bands: [890, 10, 180, 52, 610, 350, 2100], fillGroup: 'giants', mixPalette: PAL_MASYU_WB, stratifyMix: true, budgetSec: 900, perPuzzleMs: 35000 },
     { slug: '16x24', dimLabel: '16×24', pool: 'balanced_16x24', cols: 16, rows: 24, bands: [1420, 10, 185, 76, 870, 630, 2700], fillGroup: 'giants', mixPalette: PAL_MASYU_WB, stratifyMix: true, budgetSec: 900, perPuzzleMs: 30000 },
   ],

@@ -2,10 +2,6 @@
 // puzzle compilation/rotation/history restore, custom & file-book management, and deep-link routing.
 import { compile, parseCsv, toCsv, isSolved, puzzleHash } from './logic.js';
 import { rotatePuzzleCW, rotateMarksCW, chooseLayout } from './rotate.js';
-import {
-  restoreFileBook as restoreFileBookFrom,
-  clearFileBook as clearFileBookIn,
-} from './storage.js';
 import { KEY_LAST, KEY_BOOK_IDX, KEY_CUSTOM_BOOK, readJsonObject } from './storage_keys.js';
 import { parseBookPos, resolveBookPosition, saveKey } from './session.js';
 
@@ -213,11 +209,6 @@ export function createNavigator({
 
   async function restoreFileBook() {
     try {
-      const f = await restoreFileBookFrom(store);
-      const puzzles = f && parseCsv(f.text);
-      if (puzzles && puzzles.length) state.books.push({ id: `file:${f.name}`, name: f.name, puzzles, count: puzzles.length });
-    } catch { /* ignore */ }
-    try {
       const raw = store.get(KEY_CUSTOM_BOOK);
       const puzzles = raw && parseCsv(raw);
       if (puzzles && puzzles.length) {
@@ -283,11 +274,7 @@ export function createNavigator({
   async function removeFileBook(b) {
     if (!b || !b.id.startsWith('file:')) return;
     const wasCurrent = Boolean(state.book && state.book.id === b.id);
-    if (b.id === CUSTOM_BOOK_ID) {
-      store.del(KEY_CUSTOM_BOOK);
-    } else {
-      await clearFileBookIn(store);
-    }
+    if (b.id === CUSTOM_BOOK_ID) store.del(KEY_CUSTOM_BOOK);
     state.books = state.books.filter((x) => x.id !== b.id);
     if (wasCurrent) {
       const nextId = fallbackBookId();

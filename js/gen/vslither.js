@@ -11,7 +11,7 @@ import {
 export const VSLITHER_STYLES = new Set(['vslither']);
 
 /** Compute exact visited-corner counts (0..4) for every dual square from a closed loop's `edges`. */
-function allVslitherClues(rows, cols, edges) {
+export function allVslitherClues(rows, cols, edges) {
   const N = rows * cols;
   const vis = new Uint8Array(N);
   for (let r = 0; r < rows; r++) {

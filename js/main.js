@@ -1,6 +1,6 @@
 // App controller: coordinates DOM wiring, hints, and extracted gestures/navigation/session/bookpicker/offline/modal modules.
 import {
-  parseCsvPartial, toCsv, isSolved, puzzleHash,
+  isSolved, puzzleHash,
 } from './logic.js';
 import { TIER_INFO, beyondHints } from './constants.js';
 import {
@@ -23,16 +23,15 @@ import {
   MIN_PX, TOUCH_MIN_HEIGHT_PX, shouldRefitOnResize,
 } from './rotate.js';
 import {
-  sanitizeCustom, validId, resolvePalette, eyesOf, alikeMatrix,
+  validId, resolvePalette, eyesOf, alikeMatrix,
 } from './palettes.js';
 import {
   createStore, persistProgress as persistProgressTo,
-  rememberFileBook as rememberFileBookIn,
 } from './storage.js';
 import {
   KEY_SEEN_HELP, KEY_DARK, KEY_SOLVED, KEY_SOLVE_TIMES, KEY_ELAPSED_TIMES,
-  KEY_COLOR_LINES, KEY_PATH_PALETTE, KEY_PATH_CUSTOM, KEY_AUTO_X, KEY_AUTO_SHADE,
-  KEY_INCREMENTAL_HINTS, KEY_HINT_DEBUG, KEY_SHOW_TIMER,
+  KEY_COLOR_LINES, KEY_PATH_PALETTE, KEY_AUTO_X, KEY_AUTO_SHADE,
+  KEY_INCREMENTAL_HINTS, KEY_SHOW_TIMER,
 } from './storage_keys.js';
 import { createSolveTimer } from './timer.js';
 import {
@@ -93,15 +92,12 @@ const state = {
   hint: null, // { sig, kind, index, hints, ... }
 };
 
-const savedCustom = (() => { try { return sanitizeCustom(JSON.parse(store.get(KEY_PATH_CUSTOM))); } catch { return null; } })();
 const settings = {
   colorLines: store.get(KEY_COLOR_LINES) === '1',
-  palette: validId(store.get(KEY_PATH_PALETTE), savedCustom),
-  custom: savedCustom,
+  palette: validId(store.get(KEY_PATH_PALETTE)),
   autoX: store.get(KEY_AUTO_X) === '1',
   autoShade: store.get(KEY_AUTO_SHADE) === '1',
   incrementalHints: store.get(KEY_INCREMENTAL_HINTS) !== '0',
-  hintDebug: store.get(KEY_HINT_DEBUG) === '1',
   showTimer: store.get(KEY_SHOW_TIMER) === '1',
 };
 
@@ -213,7 +209,7 @@ const {
 board = new Board($('board'), gestures.boardCallbacks());
 
 const themeName = () => (document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
-const pathColors = () => resolvePalette(settings.palette, settings.custom, themeName());
+const pathColors = () => resolvePalette(settings.palette, themeName());
 const paletteOptions = () => {
   const list = pathColors();
   return { pathColors: list, pathAlike: alikeMatrix(list, eyesOf(settings.palette)) };
@@ -559,7 +555,6 @@ function applyHintResult(h) {
   renderActiveHint({
     P: state.P, marks: state.marks, hint: h, analyse, board, showToast: showHint,
     onApply: applyHintMove, onSkip: () => { state.hint = null; hint({ skipBookkeep: true }); },
-    showDebug: settings.hintDebug,
   });
 }
 
@@ -621,9 +616,7 @@ function showInfo() {
   if (state.book && state.book.id === 'armory' && state.armoryRule) {
     const entry = armoryStates && armoryStates.byRule && armoryStates.byRule[state.armoryRule];
     const friendly = entry && entry.name ? entry.name : state.armoryRule;
-    ruleTag = settings.hintDebug && friendly !== state.armoryRule
-      ? ` · ${friendly} (${state.armoryRule})`
-      : ` · ${friendly}`;
+    ruleTag = ` · ${friendly}`;
   }
   const w = usesSquareDims(P) ? P.cols - 1 : P.cols;
   const h = usesSquareDims(P) ? P.rows - 1 : P.rows;
@@ -811,7 +804,6 @@ function renderBrowse() {
     currentIdx: state.idx,
     currentRule: state.armoryRule,
     armoryStates: state.book.id === 'armory' ? armoryStates : null,
-    showDebug: settings.hintDebug,
     solved: progress.solvedSet(),
     hasSave: progress.hasSave,
     grid: $('browse-grid'),
@@ -1133,14 +1125,49 @@ const settingsModal = modalManager.setupModal('settings-modal', 'settings-btn', 
   offlineUI.syncUI();
 });
 
+let helpCardsReady = false;
+let helpCardsPromise = null;
+function ensureHelpCards() {
+  if (helpCardsReady) return Promise.resolve(true);
+  if (!helpCardsPromise) {
+    helpCardsPromise = import('./help_cards.js')
+      .then(({ HELP_CARDS_HTML }) => {
+        const box = $('help-rules');
+        if (box && !helpCardsReady) box.innerHTML = HELP_CARDS_HTML;
+        helpCardsReady = true;
+        return true;
+      })
+      .catch(() => {
+        helpCardsPromise = null;
+        return false;
+      });
+  }
+  return helpCardsPromise;
+}
+
 function renderHelpModal() {
   const model = buildHelpModel(state.P);
 
   const intro = $('help-intro');
   if (intro) intro.innerHTML = model.introHtml;
 
+  for (const [ctrlId, visible] of Object.entries(model.controls)) {
+    $(ctrlId).hidden = !visible;
+  }
+
+  const link = $('help-guide-link');
+  if (link) link.setAttribute('href', model.guideHref);
+
+  if (!helpCardsReady) {
+    ensureHelpCards().then((ok) => {
+      if (ok && helpModal.isOpen()) renderHelpModal();
+    });
+    return;
+  }
+
   for (const [cardId, visible] of Object.entries(model.cards)) {
-    $(cardId).hidden = !visible;
+    const el = $(cardId);
+    if (el) el.hidden = !visible;
   }
 
   if (model.fullCard) {
@@ -1162,15 +1189,21 @@ function renderHelpModal() {
     $('help-corral-fig-out').hidden = !model.corralCard.showOut;
     $('help-corral-fig-gray').hidden = !model.corralCard.showGray;
   }
-
-  for (const [ctrlId, visible] of Object.entries(model.controls)) {
-    $(ctrlId).hidden = !visible;
-  }
-
-  const link = $('help-guide-link');
-  if (link) link.setAttribute('href', model.guideHref);
 }
 const helpModal = modalManager.setupModal('help-modal', 'help-btn', renderHelpModal);
+const helpBtn = $('help-btn');
+if (helpBtn) {
+  const warmHelp = () => { ensureHelpCards(); };
+  helpBtn.addEventListener('pointerenter', warmHelp, { passive: true, once: true });
+  helpBtn.addEventListener('focus', warmHelp, { passive: true, once: true });
+  helpBtn.addEventListener('touchstart', warmHelp, { passive: true, once: true });
+}
+if (!isSaveData()) {
+  setTimeout(() => {
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(() => ensureHelpCards(), { timeout: 1000 });
+    else ensureHelpCards();
+  }, 1800);
+}
 // Don't auto-open help or changelog if deep-linking directly to a puzzle (e.g. from docs/how_to_solve.md or shared links)
 const isFirstVisit = !store.get(KEY_SEEN_HELP);
 const initParams = new URLSearchParams(location.search);
@@ -1271,20 +1304,6 @@ $('setting-incremental-hints').addEventListener('change', (e) => {
   store.set(KEY_INCREMENTAL_HINTS, settings.incrementalHints ? '1' : '0');
 });
 
-$('setting-hint-debug').checked = settings.hintDebug;
-$('setting-hint-debug').addEventListener('change', (e) => {
-  settings.hintDebug = e.target.checked;
-  store.set(KEY_HINT_DEBUG, settings.hintDebug ? '1' : '0');
-  if (state.P) showInfo();
-  if (state.hint && state.hint.visible && (state.hint.kind === 'step' || state.hint.kind === 'bookkeep')) {
-    renderActiveHint({
-      P: state.P, marks: state.marks, hint: state.hint, analyse, board, showToast: showHint,
-      onApply: applyHintMove, onSkip: () => { state.hint = null; hint({ skipBookkeep: true }); },
-      showDebug: settings.hintDebug,
-    });
-  }
-});
-
 $('setting-show-timer').checked = settings.showTimer;
 $('setting-show-timer').addEventListener('change', (e) => {
   settings.showTimer = e.target.checked;
@@ -1329,40 +1348,6 @@ wireBackupButtons({
     cloudSync.syncNow();
   },
   toast,
-});
-
-$('csv-btn').addEventListener('click', () => $('csv-file').click());
-$('csv-file').addEventListener('change', async (e) => {
-  const f = e.target.files[0];
-  e.target.value = '';
-  if (!f) return;
-  let text;
-  try {
-    text = await f.text();
-  } catch {
-    toast('Could not read that CSV file.');
-    return;
-  }
-  const { puzzles, errors } = parseCsvPartial(text);
-  if (!puzzles.length) {
-    toast(errors.length
-      ? `Could not import CSV: row ${errors[0].line}: ${errors[0].message}`
-      : 'No puzzles found in that file.');
-    return;
-  }
-  const savedText = errors.length ? toCsv(puzzles) : text;
-  const remembered = await rememberFileBookIn(store, f.name, savedText);
-  const id = `file:${f.name}`;
-  state.books = state.books.filter((b) => !b.id.startsWith('file:') || b.id === CUSTOM_BOOK_ID);
-  state.books.push({ id, name: f.name, puzzles, count: puzzles.length });
-  settingsModal.close();
-  await openBook(id, 0);
-  if (errors.length) {
-    const noun = errors.length === 1 ? 'row' : 'rows';
-    toast(`Loaded ${puzzles.length} puzzles (skipped ${errors.length} bad ${noun}; first: row ${errors[0].line}: ${errors[0].message}).`);
-  } else if (!remembered.saved) {
-    toast(`Loaded "${f.name}" for this session only (browser storage unavailable).`);
-  }
 });
 
 wirePrintModal({

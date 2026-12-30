@@ -21,9 +21,10 @@ import { allowedMyopia } from './myopia.js';
 import { allowedGeradeweg } from './geradeweg.js';
 import { allowedShingoki } from './shingoki.js';
 import { allowedBalance } from './balance.js';
+import { allVslitherClues } from './vslither.js';
 import {
   extractCycleOrder, randomOrganicRegions, randomEntryExitPartition,
-  buildRegionVisitsClues, buildDetourClues,
+  buildRegionVisitsClues, buildDetourClues, buildMaxiloopClues,
 } from './regions.js';
 import { generatePuzzle } from '../generator.js';
 import { facesFromSolvedLoop } from '../marks.js';
@@ -34,22 +35,23 @@ export const BUILDER_DEFAULTS = {
   targetTier: 'Medium', // 'Any' | 'Beginner' | 'Medium' | 'Hard' | 'Expert'
   masyu: 'wb',          // 'none' | 'wb' | 'gray' | 'allgray' | 'white' | 'black'
   geradeweg: false,
-  shingoki: 'none',     // 'none' | 'wb' | 'white' | 'black'
+  shingoki: 'none',     // 'none' | 'wb' | 'gray' | 'allgray' | 'white' | 'black'
   balance: 'none',      // 'none' | 'wb' | 'unnumbered' | 'white' | 'black'
   circleMix: 0.5,       // Black/Dark fraction (0.15..0.85) when any W/B vertex genre is in 'wb' mode
-  midloop: false,
-  slither: false,
-  corral: 'none',       // 'none' | 'in' | 'out' | 'inout' | 'gray'
+  midloop: 'none',      // 'none' | 'both' | 'even' | 'odd'
+  slither: 'none',      // 'none' | 'standard' | 'all3' | 'odd' | 'no3'
+  vslither: false,
+  corral: 'none',       // 'none' | 'in' | 'out' | 'inout' | 'inout-gray' | 'gray'
   castle: 'none',       // 'none' | 'mixed' | 'gray' | 'white' | 'black'
   uchisoto: false,
   myopia: 'none',       // 'none' | 'standard' | 'ties'
-  regions: 'none',      // 'none' | 'entry-exit' | 'double-back' | 'detour'
+  regions: 'none',      // 'none' | 'entry-exit' | 'double-back' | 'detour' | 'maxiloop'
   fullBoard: false,
   givens: 'none',       // 'none' | 'both' | 'segments' | 'crosses'
   symmetry: 'none',     // 'none' | 'any' | 'rot180' | 'mirror' | 'transpose'
   swiss: false,
   weights: {},          // { [elemKey]: 1..5 }
-  budgetMs: 10000,
+  budgetMs: 12000,
 };
 
 export const ELEMENT_LABELS = {
@@ -59,6 +61,7 @@ export const ELEMENT_LABELS = {
   balance: 'Balance Loop',
   midloop: 'Mid-loop',
   slither: 'Slitherlink',
+  vslither: 'Vertex Slitherlink',
   corral: 'Corral',
   castle: 'Castle Wall',
   uchisoto: 'Uchisoto',
@@ -66,12 +69,17 @@ export const ELEMENT_LABELS = {
   'entry-exit': 'Entry-Exit',
   'double-back': 'Double Back',
   detour: 'Detour',
+  maxiloop: 'Maxi Loop',
   givens: 'Pre-filled marks',
 };
 
 const VALID_MASYU_SUBS = ['none', 'wb', 'gray', 'allgray', 'white', 'black'];
-const VALID_SHINGOKI_SUBS = ['none', 'wb', 'white', 'black'];
+const VALID_SHINGOKI_SUBS = ['none', 'wb', 'gray', 'allgray', 'white', 'black'];
 const VALID_BALANCE_SUBS = ['none', 'wb', 'unnumbered', 'white', 'black'];
+const VALID_MIDLOOP_SUBS = ['none', 'both', 'even', 'odd'];
+const VALID_SLITHER_SUBS = ['none', 'standard', 'all3', 'odd', 'no3'];
+const VALID_CORRAL_SUBS = ['none', 'in', 'out', 'inout', 'inout-gray', 'gray'];
+const VALID_REGION_SUBS = ['none', 'entry-exit', 'double-back', 'detour', 'maxiloop'];
 
 export const MAX_BUILDER_DIM = 20;
 
@@ -111,18 +119,21 @@ export function normalizeRecipe(raw = {}) {
   if (!VALID_BALANCE_SUBS.includes(r.balance)) r.balance = 'none';
   const mixN = Number(r.circleMix);
   r.circleMix = Number.isFinite(mixN) ? Math.max(0.15, Math.min(0.85, mixN)) : 0.5;
-  r.midloop = Boolean(r.midloop);
-  r.slither = Boolean(r.slither);
-  if (!['none', 'in', 'out', 'inout', 'gray'].includes(r.corral)) r.corral = 'none';
+  if (r.midloop === true) r.midloop = 'both';
+  else if (r.midloop === false || !VALID_MIDLOOP_SUBS.includes(r.midloop)) r.midloop = 'none';
+  if (r.slither === true) r.slither = 'standard';
+  else if (r.slither === false || !VALID_SLITHER_SUBS.includes(r.slither)) r.slither = 'none';
+  r.vslither = Boolean(r.vslither);
+  if (!VALID_CORRAL_SUBS.includes(r.corral)) r.corral = 'none';
   if (!['none', 'mixed', 'gray', 'white', 'black'].includes(r.castle)) r.castle = 'none';
   r.uchisoto = Boolean(r.uchisoto);
   if (!['none', 'standard', 'ties'].includes(r.myopia)) r.myopia = 'none';
-  if (!['none', 'entry-exit', 'double-back', 'detour'].includes(r.regions)) r.regions = 'none';
+  if (!VALID_REGION_SUBS.includes(r.regions)) r.regions = 'none';
   if (!['none', 'both', 'segments', 'crosses'].includes(r.givens)) r.givens = 'none';
   if (!['none', 'any', 'rot180', 'mirror', 'transpose'].includes(r.symmetry)) r.symmetry = 'none';
   r.fullBoard = Boolean(r.fullBoard);
   r.swiss = Boolean(r.swiss);
-  r.budgetMs = Math.max(2000, Math.min(30000, Math.trunc(Number(r.budgetMs) || 10000)));
+  r.budgetMs = Math.max(2000, Math.min(30000, Math.trunc(Number(r.budgetMs) || BUILDER_DEFAULTS.budgetMs)));
   r.weights = (raw.weights && typeof raw.weights === 'object') ? { ...raw.weights } : {};
 
   // Structural compatibility constraints
@@ -156,8 +167,9 @@ export function activeElementsOf(recipe) {
   if (recipe.geradeweg) out.push('geradeweg');
   if (recipe.shingoki !== 'none') out.push('shingoki');
   if (recipe.balance !== 'none') out.push('balance');
-  if (recipe.midloop) out.push('midloop');
-  if (recipe.slither) out.push('slither');
+  if (recipe.midloop !== 'none') out.push('midloop');
+  if (recipe.slither !== 'none') out.push('slither');
+  if (recipe.vslither) out.push('vslither');
   if (recipe.corral !== 'none') out.push('corral');
   if (recipe.castle !== 'none') out.push('castle');
   if (recipe.uchisoto) out.push('uchisoto');
@@ -193,10 +205,17 @@ export function describeRecipe(rawRecipe) {
   if (recipe.geradeweg) parts.push('Geradeweg');
   if (recipe.shingoki !== 'none') parts.push(`Shingoki${subMap[recipe.shingoki] || ''}`);
   if (recipe.balance !== 'none') parts.push(`Balance Loop${subMap[recipe.balance] || ''}`);
-  if (recipe.midloop) parts.push('Mid-loop');
-  if (recipe.slither) parts.push('Slitherlink');
+  if (recipe.midloop !== 'none') {
+    const ms = { both: '', even: ' (All Even)', odd: ' (All Odd)' }[recipe.midloop] || '';
+    parts.push(`Mid-loop${ms}`);
+  }
+  if (recipe.slither !== 'none') {
+    const ss = { standard: '', all3: ' (All 3s)', odd: ' (Odd 1/3)', no3: ' (No 3s)' }[recipe.slither] || '';
+    parts.push(`Slitherlink${ss}`);
+  }
+  if (recipe.vslither) parts.push('Vertex Slitherlink');
   if (recipe.corral !== 'none') {
-    const cs = { in: '', out: ' (Outside)', inout: ' (In & Out)', gray: ' (Gray)' }[recipe.corral] || '';
+    const cs = { in: '', out: ' (Outside)', inout: ' (In & Out)', 'inout-gray': ' (Gray Mixed)', gray: ' (All Gray)' }[recipe.corral] || '';
     parts.push(`Corral${cs}`);
   }
   if (recipe.castle !== 'none') {
@@ -259,30 +278,41 @@ function matchBuiltinStyle(recipe, symLayout) {
     if (el === 'geradeweg' && !recipe.fullBoard && !recipe.swiss && symLayout === 'none') {
       return { style: 'geradeweg', layout: 'none', targetMix: null };
     }
-    if (el === 'shingoki' && !recipe.fullBoard && !recipe.swiss && symLayout === 'none') {
-      const map = { wb: 'shingoki', white: 'shingoki-white', black: 'shingoki-black' };
-      return { style: map[recipe.shingoki], layout: 'none', targetMix: wantMix };
+    if (el === 'shingoki' && !recipe.fullBoard && !recipe.swiss) {
+      const map = { wb: 'shingoki', gray: 'shingoki-gray', allgray: 'shingoki-allgray', white: 'shingoki-white', black: 'shingoki-black' };
+      return { style: map[recipe.shingoki], layout: symLayout, targetMix: wantMix };
     }
-    if (el === 'balance' && !recipe.fullBoard && !recipe.swiss && symLayout === 'none') {
+    if (el === 'balance' && !recipe.fullBoard && !recipe.swiss) {
       const map = { wb: 'balance', unnumbered: 'balance-unnumbered', white: 'balance-white', black: 'balance-black' };
-      return { style: map[recipe.balance], layout: 'none', targetMix: wantMix };
+      return { style: map[recipe.balance], layout: symLayout, targetMix: wantMix };
     }
     if (el === 'midloop') {
+      if (recipe.midloop === 'even' && !recipe.fullBoard && !recipe.swiss && symLayout === 'none') return { style: 'midloop-even', layout: 'none', targetMix: null };
+      if (recipe.midloop === 'odd' && !recipe.fullBoard && !recipe.swiss && symLayout === 'none') return { style: 'midloop-odd', layout: 'none', targetMix: null };
+      if (recipe.midloop !== 'both') return null;
       if (recipe.fullBoard && !recipe.swiss && symLayout === 'none') return { style: 'midloop-full', layout: 'none', targetMix: null };
       if (recipe.swiss && !recipe.fullBoard && symLayout === 'none') return { style: 'midloop-swiss', layout: 'none', targetMix: null };
       if (!recipe.fullBoard && !recipe.swiss) return { style: 'midloop', layout: symLayout, targetMix: null };
       return null;
     }
     if (el === 'slither') {
+      if (recipe.slither !== 'standard') {
+        if (recipe.fullBoard || recipe.swiss || symLayout !== 'none') return null;
+        const map = { all3: 'slither-all3', odd: 'slither-odd', no3: 'slither-no3' };
+        return { style: map[recipe.slither], layout: 'none', targetMix: null };
+      }
       if (recipe.fullBoard && !recipe.swiss && symLayout === 'none') return { style: 'slither-full', layout: 'none', targetMix: null };
       if (recipe.swiss && !recipe.fullBoard && symLayout === 'none') return { style: 'slither-swiss', layout: 'none', targetMix: null };
       if (!recipe.fullBoard && !recipe.swiss) return { style: 'slither', layout: symLayout, targetMix: null };
       return null;
     }
+    if (el === 'vslither' && !recipe.fullBoard && !recipe.swiss && symLayout === 'none') {
+      return { style: 'vslither', layout: 'none', targetMix: null };
+    }
     if (el === 'corral') {
       if (recipe.fullBoard && !recipe.swiss && symLayout === 'none' && recipe.corral === 'in') return { style: 'corral-full', layout: 'none', targetMix: null };
       if (recipe.fullBoard || recipe.swiss) return null;
-      const map = { in: 'corral', out: 'corral-out', inout: 'corral-inout', gray: 'corral-gray' };
+      const map = { in: 'corral', out: 'corral-out', inout: 'corral-inout', 'inout-gray': 'corral-inout-gray', gray: 'corral-gray' };
       return { style: map[recipe.corral], layout: symLayout, targetMix: null };
     }
     if (el === 'castle') {
@@ -300,6 +330,7 @@ function matchBuiltinStyle(recipe, symLayout) {
     if (el === 'entry-exit') return { style: 'entry-exit', layout: 'none', targetMix: null };
     if (el === 'double-back') return { style: 'double-back', layout: 'none', targetMix: null };
     if (el === 'detour') return { style: 'detour', layout: 'none', targetMix: null };
+    if (el === 'maxiloop') return { style: 'maxiloop', layout: 'none', targetMix: null };
     if (el === 'givens' && recipe.fullBoard) {
       if (recipe.swiss && symLayout === 'none' && recipe.givens === 'both') return { style: 'full-swiss', layout: 'none', targetMix: null };
       if (recipe.swiss || symLayout === 'transpose') return null;
@@ -311,19 +342,21 @@ function matchBuiltinStyle(recipe, symLayout) {
 }
 
 /** Assemble a `compile()`-ready raw puzzle object from a subset of composable units. */
-function assembleFromUnits(recipe, name, units, { baseVoids = [], regions = null, regionVisits = null, detour = null } = {}) {
+function assembleFromUnits(recipe, name, units, { baseVoids = [], regions = null, regionVisits = null, detour = null, maxiloop = null } = {}) {
   const clues = [];
   const geradeweg = [];
   const shingoki = [];
   const balance = [];
   const midloop = [];
   const slither = [];
+  const vslither = [];
   const corral = [];
   const castle = [];
   const inout = [];
   const myopia = [];
   const givens = [];
   const detourUnits = [];
+  const maxiloopUnits = [];
 
   for (let u = 0; u < units.length; u++) {
     const items = units[u].items;
@@ -336,18 +369,21 @@ function assembleFromUnits(recipe, name, units, { baseVoids = [], regions = null
         case 'balance': balance.push(it.data); break;
         case 'midloop': midloop.push(it.data); break;
         case 'slither': slither.push(it.data); break;
+        case 'vslither': vslither.push(it.data); break;
         case 'corral': corral.push(it.data); break;
         case 'castle': castle.push(it.data); break;
         case 'inout': inout.push(it.data); break;
         case 'myopia': myopia.push(it.data); break;
         case 'given': givens.push(it.data); break;
         case 'detour': detourUnits.push(it.data); break;
+        case 'maxiloop': maxiloopUnits.push(it.data); break;
       }
     }
   }
 
   const voids = [...baseVoids];
   const finalDetour = detourUnits.length ? detourUnits : detour;
+  const finalMaxiloop = maxiloopUnits.length ? maxiloopUnits : maxiloop;
 
   return {
     name,
@@ -359,6 +395,7 @@ function assembleFromUnits(recipe, name, units, { baseVoids = [], regions = null
     ...(balance.length ? { balance } : {}),
     ...(midloop.length ? { midloop } : {}),
     ...(slither.length ? { slither } : {}),
+    ...(vslither.length ? { vslither } : {}),
     ...(corral.length ? { corral } : {}),
     ...(castle.length ? { castle } : {}),
     ...(inout.length ? { inout } : {}),
@@ -369,6 +406,7 @@ function assembleFromUnits(recipe, name, units, { baseVoids = [], regions = null
     ...(regions ? { regions } : {}),
     ...(regionVisits ? { regionVisits } : {}),
     ...(finalDetour && finalDetour.length ? { detour: finalDetour } : {}),
+    ...(finalMaxiloop && finalMaxiloop.length ? { maxiloop: finalMaxiloop } : {}),
   };
 }
 
@@ -673,6 +711,8 @@ function extractComposableUnits(recipe, empty, edges, symLayout, castleInit, ran
     let raw = allowedShingoki(rows, cols, edges).filter((cl) => !usedVertex.has(vKey(cl.r, cl.c)));
     if (recipe.shingoki === 'white') raw = raw.filter((cl) => cl.t === 'W');
     else if (recipe.shingoki === 'black') raw = raw.filter((cl) => cl.t === 'B');
+    else if (recipe.shingoki === 'allgray') raw = raw.map((cl) => ({ ...cl, t: 'G' }));
+    else if (recipe.shingoki === 'gray') raw = raw.map((cl) => (rand() < 0.35 ? { ...cl, t: 'G' } : cl));
     vertexFamilies.push('shingoki');
     vPoolsByFam.set('shingoki', new Map(raw.map((data) => [vKey(data.r, data.c), { kind: 'shingoki', data }])));
     vSubKeyOf.set('shingoki', (it) => `shingoki:${it.data.t}`);
@@ -726,10 +766,12 @@ function extractComposableUnits(recipe, empty, edges, symLayout, castleInit, ran
   }
 
   // 3. Mid-loop (skip vertex dots that collide with active vertex circles or voids)
-  if (recipe.midloop) {
-    const raw = allowedMidloop(rows, cols, edges, empty).filter((m) => (
+  if (recipe.midloop !== 'none') {
+    let raw = allowedMidloop(rows, cols, edges, empty).filter((m) => (
       m.dir !== 'C' || !usedVertex.has(vKey(m.r, m.c))
     ));
+    if (recipe.midloop === 'even') raw = raw.filter((m) => m.dir === 'C');
+    else if (recipe.midloop === 'odd') raw = raw.filter((m) => m.dir !== 'C');
     if (symLayout === 'none') {
       for (const m of raw) units.push({ family: 'midloop', subKey: 'midloop', items: [{ kind: 'midloop', data: m }] });
     } else {
@@ -756,24 +798,39 @@ function extractComposableUnits(recipe, empty, edges, symLayout, castleInit, ran
     }
   }
 
-  // 4. Face clues (Slitherlink, Corral, Uchisoto, Myopia) — assign disjoint faces weighted by recipe.weights
+  // 4. Face clues (Slitherlink, Vertex Slitherlink, Corral, Uchisoto, Myopia) — assign disjoint faces weighted by recipe.weights
   const faceFamilies = [];
-  if (recipe.slither) faceFamilies.push('slither');
+  if (recipe.slither !== 'none') faceFamilies.push('slither');
+  if (recipe.vslither) faceFamilies.push('vslither');
   if (recipe.corral !== 'none') faceFamilies.push('corral');
   if (recipe.uchisoto) faceFamilies.push('uchisoto');
   if (recipe.myopia !== 'none') faceFamilies.push('myopia');
 
   if (faceFamilies.length) {
     const poolsByFam = new Map();
-    if (recipe.slither) {
-      poolsByFam.set('slither', new Map(allowedSlither(rows, cols, edges, empty).map((s) => [fKey(s.r, s.c), { kind: 'slither', data: s }])));
+    if (recipe.slither !== 'none') {
+      let rawSl = allowedSlither(rows, cols, edges, empty);
+      if (recipe.slither === 'all3') rawSl = rawSl.filter((s) => s.n === 3);
+      else if (recipe.slither === 'odd') rawSl = rawSl.filter((s) => s.n === 1 || s.n === 3);
+      else if (recipe.slither === 'no3') rawSl = rawSl.filter((s) => s.n !== 3);
+      poolsByFam.set('slither', new Map(rawSl.map((s) => [fKey(s.r, s.c), { kind: 'slither', data: s }])));
+    }
+    if (recipe.vslither) {
+      const rawVs = allVslitherClues(rows, cols, edges).filter((s) => {
+        if (!empty.hasVoids) return true;
+        const a = s.r * cols + s.c;
+        return !empty.isVoid[a] && !empty.isVoid[a + 1] && !empty.isVoid[a + cols] && !empty.isVoid[a + cols + 1];
+      });
+      poolsByFam.set('vslither', new Map(rawVs.map((s) => [fKey(s.r, s.c), { kind: 'vslither', data: s }])));
     }
     if (recipe.corral !== 'none') {
       const corOpts = recipe.corral === 'out' ? { includeInside: false, includeOutside: true, clueSide: 'auto' }
-        : recipe.corral === 'inout' ? { includeInside: true, includeOutside: true, clueSide: 'auto' }
+        : recipe.corral === 'inout' || recipe.corral === 'inout-gray' ? { includeInside: true, includeOutside: true, clueSide: 'auto' }
         : recipe.corral === 'gray' ? { includeInside: true, includeOutside: true, clueSide: 'G' }
         : { includeInside: true, includeOutside: false, clueSide: 'auto' };
-      poolsByFam.set('corral', new Map(allowedCorral(rows, cols, edges, empty, corOpts).map((k) => [fKey(k.r, k.c), { kind: 'corral', data: k }])));
+      let rawKr = allowedCorral(rows, cols, edges, empty, corOpts);
+      if (recipe.corral === 'inout-gray') rawKr = rawKr.map((k) => (rand() < 0.35 ? { ...k, side: 'G' } : k));
+      poolsByFam.set('corral', new Map(rawKr.map((k) => [fKey(k.r, k.c), { kind: 'corral', data: k }])));
     }
     if (recipe.uchisoto) {
       const sideOf = facesFromSolvedLoop(empty, edges);
@@ -852,9 +909,10 @@ function extractComposableUnits(recipe, empty, edges, symLayout, castleInit, ran
     }
   }
 
-  // 6. Regions (Entry-Exit / Double Back / Detour)
+  // 6. Regions (Entry-Exit / Double Back / Detour / Maxi Loop)
   let regions = null, regionVisits = null;
   const detour = null;
+  const maxiloop = null;
   if (recipe.regions !== 'none') {
     const N = rows * cols;
     const numRegions = Math.max(4, Math.round(N / (recipe.regions === 'entry-exit' ? 5.5 : 5)));
@@ -876,10 +934,15 @@ function extractComposableUnits(recipe, empty, edges, symLayout, castleInit, ran
       if (!regions) return null;
       const rawDet = buildDetourClues(empty, regions, edges);
       for (const d of rawDet) units.push({ family: 'detour', subKey: 'detour', items: [{ kind: 'detour', data: d }] });
+    } else if (recipe.regions === 'maxiloop') {
+      regions = randomOrganicRegions(rows, cols, rand, { numRegions, minSize: 2 });
+      if (!regions) return null;
+      const rawMx = buildMaxiloopClues(empty, regions, edges);
+      for (const mx of rawMx) units.push({ family: 'maxiloop', subKey: 'maxiloop', items: [{ kind: 'maxiloop', data: mx }] });
     }
   }
 
-  return { units, regions, regionVisits, detour };
+  return { units, regions, regionVisits, detour, maxiloop };
 }
 
 /** Sub-keys that must have at least one surviving unit in the finished puzzle for this recipe. */
@@ -888,8 +951,10 @@ export function requiredSubKeysOf(recipe) {
   if (recipe.masyu === 'wb') req.push('masyu:W', 'masyu:B');
   else if (recipe.masyu === 'gray') req.push('masyu:G');
   if (recipe.shingoki === 'wb') req.push('shingoki:W', 'shingoki:B');
+  else if (recipe.shingoki === 'gray') req.push('shingoki:G');
   if (recipe.balance === 'wb' || recipe.balance === 'unnumbered') req.push('balance:W', 'balance:B');
   if (recipe.corral === 'inout') req.push('corral:I', 'corral:O');
+  else if (recipe.corral === 'inout-gray') req.push('corral:G');
   if (recipe.castle === 'mixed') req.push('castle:W', 'castle:B');
   if (recipe.givens === 'both') req.push('givens:1', 'givens:0');
   return req;
@@ -912,6 +977,8 @@ export function recipeMatchesPuzzle(recipe, P) {
     const sh = P.shingoki || [];
     if (!sh.length) return false;
     if (recipe.shingoki === 'wb' && (!sh.some((c) => c.t === 'W') || !sh.some((c) => c.t === 'B'))) return false;
+    if (recipe.shingoki === 'gray' && (!sh.some((c) => c.t === 'G') || !sh.some((c) => c.t !== 'G'))) return false;
+    if (recipe.shingoki === 'allgray' && !sh.every((c) => c.t === 'G')) return false;
     if (recipe.shingoki === 'white' && !sh.every((c) => c.t === 'W')) return false;
     if (recipe.shingoki === 'black' && !sh.every((c) => c.t === 'B')) return false;
   }
@@ -923,13 +990,27 @@ export function recipeMatchesPuzzle(recipe, P) {
     if (recipe.balance === 'white' && !bl.every((c) => c.t === 'W')) return false;
     if (recipe.balance === 'black' && !bl.every((c) => c.t === 'B')) return false;
   }
-  if (recipe.midloop && !(P.midloop && P.midloop.length)) return false;
-  if (recipe.slither && !(P.slither && P.slither.length)) return false;
+  if (recipe.midloop !== 'none') {
+    const ml = P.midloop || [];
+    if (!ml.length) return false;
+    if (recipe.midloop === 'even' && !ml.every((m) => m.dir === 'C')) return false;
+    if (recipe.midloop === 'odd' && !ml.every((m) => m.dir !== 'C')) return false;
+  }
+  if (recipe.slither !== 'none') {
+    const sl = P.slither || [];
+    if (!sl.length) return false;
+    if (recipe.slither === 'all3' && !sl.every((s) => s.n === 3)) return false;
+    if (recipe.slither === 'odd' && !sl.every((s) => s.n === 1 || s.n === 3)) return false;
+    if (recipe.slither === 'no3' && !sl.every((s) => s.n !== 3)) return false;
+  }
+  if (recipe.vslither && !(P.vslither && P.vslither.length)) return false;
   if (recipe.corral !== 'none') {
     const kr = P.corral || [];
     if (!kr.length) return false;
     if (recipe.corral === 'inout'
       && (!kr.some((c) => !c.side || c.side === 'I') || !kr.some((c) => c.side === 'O'))) return false;
+    if (recipe.corral === 'inout-gray'
+      && (!kr.some((c) => c.side === 'G') || !kr.some((c) => c.side !== 'G'))) return false;
   }
   if (recipe.castle !== 'none') {
     const cw = P.castle || [];
@@ -1073,6 +1154,10 @@ export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed =
       rawWeights['masyu:G'] = w * 0.35;
       rawWeights['masyu:B'] = w * 0.65 * recipe.circleMix;
       rawWeights['masyu:W'] = w * 0.65 * (1 - recipe.circleMix);
+    } else if (el === 'shingoki' && recipe.shingoki === 'gray') {
+      rawWeights['shingoki:G'] = w * 0.35;
+      rawWeights['shingoki:B'] = w * 0.65 * recipe.circleMix;
+      rawWeights['shingoki:W'] = w * 0.65 * (1 - recipe.circleMix);
     } else if ((el === 'masyu' && recipe.masyu === 'wb')
       || (el === 'shingoki' && recipe.shingoki === 'wb')
       || (el === 'balance' && (recipe.balance === 'wb' || recipe.balance === 'unnumbered'))) {
@@ -1081,6 +1166,10 @@ export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed =
     } else if (el === 'corral' && recipe.corral === 'inout') {
       rawWeights['corral:I'] = w * 0.5;
       rawWeights['corral:O'] = w * 0.5;
+    } else if (el === 'corral' && recipe.corral === 'inout-gray') {
+      rawWeights['corral:G'] = w * 0.35;
+      rawWeights['corral:I'] = w * 0.325;
+      rawWeights['corral:O'] = w * 0.325;
     } else if (el === 'castle' && recipe.castle === 'mixed') {
       rawWeights['castle:W'] = w * 0.5;
       rawWeights['castle:B'] = w * 0.5;
@@ -1107,7 +1196,7 @@ export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed =
 
     const extracted = extractComposableUnits(recipe, sampled.empty, sampled.edges, symLayout, sampled.castleInit, rand, sampled);
     if (!extracted) continue;
-    const { units, regions, regionVisits, detour } = extracted;
+    const { units, regions, regionVisits, detour, maxiloop } = extracted;
     if (!units.length && !regions) continue;
 
     const ordered = orderUnitsByMix(units, (u) => u.subKey, targetWeights, rand);
@@ -1116,14 +1205,15 @@ export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed =
       regions,
       regionVisits,
       detour,
+      maxiloop,
     });
 
     const P0 = compile(makeRaw(ordered));
     if (P0.hasCastle && hasInvalidCastleTile(P0)) continue;
 
     // Check full pool solvability (fast reject if even all clues aren't unique)
-    const hasNonMasyu = P0.hasSlither || P0.hasMidloop || P0.hasCastle || P0.hasCorral
-      || P0.hasGeradeweg || P0.hasShingoki || P0.hasBalance || P0.hasMyopia || P0.hasInout;
+    const hasNonMasyu = P0.hasSlither || P0.hasVslither || P0.hasMidloop || P0.hasCastle || P0.hasCorral
+      || P0.hasGeradeweg || P0.hasShingoki || P0.hasBalance || P0.hasMyopia || P0.hasInout || P0.hasMaxiloop;
     const p0 = checkFullPoolSolvable(P0, {
       beginnerOnly,
       mediumOnly,
@@ -1152,6 +1242,12 @@ export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed =
     if (hasAllRequiredSubs && recipe.masyu === 'gray' && !((subCounts['masyu:W'] || 0) + (subCounts['masyu:B'] || 0) > 0)) {
       hasAllRequiredSubs = false;
     }
+    if (hasAllRequiredSubs && recipe.shingoki === 'gray' && !((subCounts['shingoki:W'] || 0) + (subCounts['shingoki:B'] || 0) > 0)) {
+      hasAllRequiredSubs = false;
+    }
+    if (hasAllRequiredSubs && recipe.corral === 'inout-gray' && !((subCounts['corral:I'] || 0) + (subCounts['corral:O'] || 0) > 0)) {
+      hasAllRequiredSubs = false;
+    }
     if (!hasAllRequiredSubs) continue;
     const compileCurrent = () => {
       const sub = [];
@@ -1167,6 +1263,10 @@ export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed =
       if (requiredSubs.has(sk) && subCounts[sk] <= 1) return false;
       if (recipe.masyu === 'gray' && (sk === 'masyu:W' || sk === 'masyu:B')
         && (subCounts['masyu:W'] || 0) + (subCounts['masyu:B'] || 0) <= 1) return false;
+      if (recipe.shingoki === 'gray' && (sk === 'shingoki:W' || sk === 'shingoki:B')
+        && (subCounts['shingoki:W'] || 0) + (subCounts['shingoki:B'] || 0) <= 1) return false;
+      if (recipe.corral === 'inout-gray' && (sk === 'corral:I' || sk === 'corral:O')
+        && (subCounts['corral:I'] || 0) + (subCounts['corral:O'] || 0) <= 1) return false;
       return true;
     };
     const applyAct = (idx) => {

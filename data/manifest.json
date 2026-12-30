@@ -23,10 +23,6 @@
               "icon": "🔷",
               "blurb": "Classic boards across all four difficulties."
             },
-            "16×16": {
-              "icon": "🟦",
-              "blurb": "Big square boards across all four difficulties."
-            },
             "12×20": {
               "icon": "📏",
               "blurb": "Tall magazine-page boards across all four difficulties."
@@ -976,66 +972,6 @@
         "Expert": 502
       },
       "v": "9b027dcd96"
-    },
-    {
-      "id": "masyu-16x16-beginner",
-      "name": "16×16 Beginner",
-      "label": "Beginner",
-      "file": "data/masyu-16x16-beginner.csv",
-      "count": 500,
-      "group": "Masyu",
-      "sub": "Classic",
-      "sub2": "16×16",
-      "blurb": "Warm-up puzzles using the core circle rules.",
-      "tiers": {
-        "Beginner": 500
-      },
-      "v": "686a8414cf"
-    },
-    {
-      "id": "masyu-16x16-medium",
-      "name": "16×16 Medium",
-      "label": "Medium",
-      "file": "data/masyu-16x16-medium.csv",
-      "count": 500,
-      "group": "Masyu",
-      "sub": "Classic",
-      "sub2": "16×16",
-      "blurb": "Local patterns, basic shading, and 1-step lookahead.",
-      "tiers": {
-        "Medium": 500
-      },
-      "v": "52e9e9a2f0"
-    },
-    {
-      "id": "masyu-16x16-hard",
-      "name": "16×16 Hard",
-      "label": "Hard",
-      "file": "data/masyu-16x16-hard.csv",
-      "count": 500,
-      "group": "Masyu",
-      "sub": "Classic",
-      "sub2": "16×16",
-      "blurb": "Circle shading, topology, and short single-thread lookahead.",
-      "tiers": {
-        "Hard": 500
-      },
-      "v": "7e5f44b5f5"
-    },
-    {
-      "id": "masyu-16x16-expert",
-      "name": "16×16 Expert",
-      "label": "Expert",
-      "file": "data/masyu-16x16-expert.csv",
-      "count": 500,
-      "group": "Masyu",
-      "sub": "Classic",
-      "sub2": "16×16",
-      "blurb": "Complex lookahead chains, plus 10 Expert+ puzzles beyond hints.",
-      "tiers": {
-        "Expert": 500
-      },
-      "v": "395f1bef79"
     },
     {
       "id": "masyu-12x20-beginner",

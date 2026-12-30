@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  createStore, persistProgress, exportProgress, importProgress,
-  rememberFileBook, restoreFileBook, clearFileBook, BACKUP_VERSION,
+  createStore, persistProgress, exportProgress, importProgress, BACKUP_VERSION,
 } from '../js/storage.js';
 
 function makeMemoryStorage({ maxChars = Infinity } = {}) {
@@ -27,60 +26,6 @@ function makeMemoryStorage({ maxChars = Infinity } = {}) {
       map.set(k, s);
     },
     removeItem(k) { map.delete(k); },
-  };
-}
-
-function makeMockIdb({ fail = false } = {}) {
-  const stores = new Map();
-  return {
-    open(name) {
-      const req = { result: null, error: null, onupgradeneeded: null, onsuccess: null, onerror: null };
-      queueMicrotask(() => {
-        if (fail) {
-          req.error = new Error('IDB blocked');
-          req.onerror?.();
-          return;
-        }
-        const db = {
-          objectStoreNames: { contains: (s) => stores.has(`${name}:${s}`) },
-          createObjectStore: (s) => { stores.set(`${name}:${s}`, new Map()); },
-          close() {},
-          transaction(s) {
-            const st = stores.get(`${name}:${s}`) || new Map();
-            const tx = {
-              oncomplete: null,
-              onerror: null,
-              onabort: null,
-              objectStore() {
-                return {
-                  put(val, key) {
-                    st.set(key, val);
-                    queueMicrotask(() => tx.oncomplete?.());
-                  },
-                  delete(key) {
-                    st.delete(key);
-                    queueMicrotask(() => tx.oncomplete?.());
-                  },
-                  get(key) {
-                    const greq = { result: undefined, onsuccess: null, onerror: null };
-                    queueMicrotask(() => {
-                      greq.result = st.get(key);
-                      greq.onsuccess?.();
-                    });
-                    return greq;
-                  },
-                };
-              },
-            };
-            return tx;
-          },
-        };
-        req.result = db;
-        req.onupgradeneeded?.();
-        req.onsuccess?.();
-      });
-      return req;
-    },
   };
 }
 
@@ -270,28 +215,4 @@ test('importProgress ignores non-string solved entries and strips orphaned auto-
   assert.equal(paired.ag, '10');
   assert.equal(paired.sg, '21');
   assert.equal(paired.asg, '01');
-});
-
-test('rememberFileBook stores CSVs in IndexedDB, migrates legacy localStorage books, and falls back to session cleanly', async () => {
-  const st = createStore(makeMemoryStorage());
-  const idb = makeMockIdb();
-
-  // Small file -> IndexedDB directly (leaves localStorage untouched)
-  const rSmall = await rememberFileBook(st, 'small.csv', 'a,b\n1,2\n', { idb });
-  assert.deepEqual(rSmall, { saved: true, backend: 'indexedDB' });
-  assert.equal(st.get('loops_file_book'), null);
-  assert.deepEqual(await restoreFileBook(st, { idb }), { name: 'small.csv', text: 'a,b\n1,2\n' });
-
-  // Clear removes both
-  await clearFileBook(st, { idb });
-  assert.equal(await restoreFileBook(st, { idb }), null);
-
-  // Legacy localStorage copy is restored and migrated to IndexedDB automatically
-  st.set('loops_file_book', JSON.stringify({ name: 'legacy.csv', text: 'a,b\n3,4\n' }));
-  assert.deepEqual(await restoreFileBook(st, { idb }), { name: 'legacy.csv', text: 'a,b\n3,4\n' });
-  assert.equal(st.get('loops_file_book'), null);
-
-  // Blocked IndexedDB -> graceful session-only fallback
-  const rBlocked = await rememberFileBook(st, 'huge.csv', 'a,b\n1,2\n', { idb: makeMockIdb({ fail: true }) });
-  assert.deepEqual(rBlocked, { saved: false, backend: 'session' });
 });

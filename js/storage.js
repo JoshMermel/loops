@@ -1,19 +1,15 @@
-// Persistence helpers: localStorage wrapper, JSON progress export/import, and IndexedDB fallback for large CSV books.
-// Pure logic + injectable storage/IndexedDB backends so every path is unit-testable without a browser.
+// Persistence helpers: localStorage wrapper and JSON progress export/import.
+// Pure logic + injectable storage backends so every path is unit-testable without a browser.
 
 import {
   SAVE_PREFIX, KEY_SOLVED, KEY_BOOK_SOLVED, KEY_SOLVE_TIMES, KEY_ELAPSED_TIMES,
-  KEY_LAST, KEY_FILE_BOOK,
+  KEY_LAST,
   readJsonList, readJsonObject, parseBookCountEntry, readBookCountsRaw,
-  warnOnce,
 } from './storage_keys.js';
 import { sanitizeTimeMap, mergeSolveTimeMaps } from './timer.js';
 
 export { SAVE_PREFIX };
 export const BACKUP_VERSION = 1;
-const IDB_NAME = 'loops-files';
-const IDB_STORE = 'books';
-const IDB_KEY = 'current';
 
 /** Create a safe key-value store backed by `localStorage` (or a custom backend for tests). */
 export function createStore(backend = (typeof localStorage !== 'undefined' ? localStorage : null)) {
@@ -330,111 +326,4 @@ export function importProgress(store, input, {
     savesSkipped,
     failed,
   };
-}
-
-// ------------------------------------------------------------ File book persistence (localStorage + IndexedDB)
-
-function openFileDb(idb) {
-  return new Promise((resolve, reject) => {
-    let req;
-    try { req = idb.open(IDB_NAME, 1); } catch (err) { reject(err); return; }
-    req.onupgradeneeded = () => {
-      const db = req.result;
-      if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
-  });
-}
-
-async function idbPutFile(idb, record) {
-  if (!idb) return false;
-  let db;
-  try {
-    db = await openFileDb(idb);
-    return await new Promise((resolve) => {
-      const tx = db.transaction(IDB_STORE, 'readwrite');
-      tx.objectStore(IDB_STORE).put(record, IDB_KEY);
-      tx.oncomplete = () => resolve(true);
-      tx.onerror = () => resolve(false);
-      tx.onabort = () => resolve(false);
-    });
-  } catch (err) {
-    warnOnce('idb-put', 'IndexedDB file-book write failed; keeping book in session only.', err);
-    return false;
-  } finally {
-    try { db?.close?.(); } catch { /* ignore */ }
-  }
-}
-
-async function idbGetFile(idb) {
-  if (!idb) return null;
-  let db;
-  try {
-    db = await openFileDb(idb);
-    return await new Promise((resolve) => {
-      const tx = db.transaction(IDB_STORE, 'readonly');
-      const req = tx.objectStore(IDB_STORE).get(IDB_KEY);
-      req.onsuccess = () => resolve(req.result || null);
-      req.onerror = () => resolve(null);
-    });
-  } catch (err) {
-    warnOnce('idb-get', 'IndexedDB file-book read failed.', err);
-    return null;
-  } finally {
-    try { db?.close?.(); } catch { /* ignore */ }
-  }
-}
-
-async function idbDeleteFile(idb) {
-  if (!idb) return;
-  let db;
-  try {
-    db = await openFileDb(idb);
-    await new Promise((resolve) => {
-      const tx = db.transaction(IDB_STORE, 'readwrite');
-      tx.objectStore(IDB_STORE).delete(IDB_KEY);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-      tx.onabort = () => resolve();
-    });
-  } catch (err) {
-    warnOnce('idb-del', 'IndexedDB file-book cleanup failed.', err);
-  } finally {
-    try { db?.close?.(); } catch { /* ignore */ }
-  }
-}
-
-/**
- * Remember an uploaded CSV book across reloads in IndexedDB so it never shares or competes with
- * localStorage progress quota (and is never silently evicted when browser storage fills up).
- */
-export async function rememberFileBook(store, name, text, {
-  idb = (typeof indexedDB !== 'undefined' ? indexedDB : null),
-} = {}) {
-  store.del(KEY_FILE_BOOK);
-  const okIdb = await idbPutFile(idb, { name, text });
-  return okIdb ? { saved: true, backend: 'indexedDB' } : { saved: false, backend: 'session' };
-}
-
-/** Restore a previously remembered CSV file book from IndexedDB (migrating any legacy localStorage copy). */
-export async function restoreFileBook(store, {
-  idb = (typeof indexedDB !== 'undefined' ? indexedDB : null),
-} = {}) {
-  const rec = await idbGetFile(idb);
-  if (rec && typeof rec.name === 'string' && typeof rec.text === 'string') return rec;
-  const f = readJsonObject(store, KEY_FILE_BOOK);
-  if (typeof f.name === 'string' && typeof f.text === 'string') {
-    if (await idbPutFile(idb, f)) store.del(KEY_FILE_BOOK);
-    return f;
-  }
-  return null;
-}
-
-/** Remove any remembered CSV file book from both localStorage and IndexedDB. */
-export async function clearFileBook(store, {
-  idb = (typeof indexedDB !== 'undefined' ? indexedDB : null),
-} = {}) {
-  store.del(KEY_FILE_BOOK);
-  await idbDeleteFile(idb);
 }

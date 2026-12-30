@@ -301,16 +301,15 @@ test('multi-genre kitchen-sink puzzle moves rules onto a dedicated Page 1 so puz
   }
 });
 
-test('every SVG class used in help rule cards has a B&W override under #print-root', () => {
-  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+test('every SVG class used in help rule cards has a B&W override under #print-root', async () => {
+  const { HELP_CARDS_HTML } = await import('../js/help_cards.js');
   const css = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
-  const m = html.match(/<div class="help-rules">[\s\S]*?<h3>Controls<\/h3>/);
-  assert.ok(m, 'could not locate help-rules block in index.html');
+  assert.ok(HELP_CARDS_HTML && HELP_CARDS_HTML.length > 5000, 'missing HELP_CARDS_HTML');
   const printBlock = css.slice(css.indexOf('#print-root {'));
   assert.ok(printBlock.includes('--color-error: #555') && printBlock.includes('--clue-bad: #555'));
 
   const svgClasses = new Set();
-  for (const sm of m[0].matchAll(/<svg\b[\s\S]*?<\/svg>/g)) {
+  for (const sm of HELP_CARDS_HTML.matchAll(/<svg\b[\s\S]*?<\/svg>/g)) {
     for (const cm of sm[0].matchAll(/class="([^"]+)"/g)) {
       const tokens = cm[1].trim().split(/\s+/);
       svgClasses.add(tokens[0]);

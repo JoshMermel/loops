@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createStore } from '../js/storage.js';
-import { KEY_BUILDER_RECIPE, KEY_PATH_PALETTE, KEY_PATH_CUSTOM } from '../js/storage_keys.js';
+import { KEY_BUILDER_RECIPE, KEY_PATH_PALETTE } from '../js/storage_keys.js';
 import { makeGenRunner } from '../js/genrunner.js';
 import { wireBuilderUI } from '../js/builder_ui.js';
 import { wirePaletteUI } from '../js/palette_ui.js';
-import { PRESETS, CUSTOM, MIN_CUSTOM, MAX_CUSTOM } from '../js/palettes.js';
+import { PRESETS } from '../js/palettes.js';
 
 function makeMemStorage() {
   const data = new Map();
@@ -269,10 +269,19 @@ test('wireBuilderUI synchronizes recipe controls, handles exact/fallback/cancel/
     assert.equal(findBtn(bodyEl, 'Swiss cheese holes').disabled, true);
     assert.equal(findBtn(bodyEl, '180°').disabled, true);
 
-    // 3. Reset restores defaults
+    // 3. Reset restores defaults; time-limit row is hidden and new twists work
     findBtn(footerEl, 'Reset').click();
     assert.equal(ui.getRecipe().regions, 'none');
     assert.equal(ui.getRecipe().fullBoard, false);
+    assert.equal(findBtn(bodyEl, '5s'), undefined, 'dev-facing Time limit pills should be omitted');
+    findBtn(bodyEl, 'Slitherlink').click();
+    findBtn(bodyEl, 'Odd (1/3)').click();
+    assert.equal(ui.getRecipe().slither, 'odd');
+    findBtn(bodyEl, 'Vertex Slitherlink').click();
+    assert.equal(ui.getRecipe().vslither, true);
+    findBtn(bodyEl, 'Maxi Loop').click();
+    assert.equal(ui.getRecipe().regions, 'maxiloop');
+    findBtn(footerEl, 'Reset').click();
 
     // 4. Exact-match generation closes modal and calls onPuzzleReady
     findBtn(footerEl, 'Generate puzzle').click();
@@ -316,7 +325,7 @@ test('wireBuilderUI synchronizes recipe controls, handles exact/fallback/cancel/
   }
 });
 
-test('wirePaletteUI switches presets, edits/adds/removes custom swatches within bounds, and persists', () => {
+test('wirePaletteUI switches presets, updates swatches, and persists', () => {
   const dom = makeFakeDom();
   try {
     const store = createStore(makeMemStorage());
@@ -324,15 +333,12 @@ test('wirePaletteUI switches presets, edits/adds/removes custom swatches within 
       'palette-group': dom.makeNode('div'),
       'setting-palette': dom.makeNode('select'),
       'palette-desc': dom.makeNode('div'),
-      'palette-custom': dom.makeNode('div'),
       'palette-strip': dom.makeNode('div'),
-      'palette-add': dom.makeNode('button'),
-      'palette-reset': dom.makeNode('button'),
     };
-    const settings = { colorLines: true, palette: PRESETS[0].id, custom: null };
+    const settings = { colorLines: true, palette: PRESETS[0].id };
     const boardOpts = [];
     const board = { setOptions: (o) => boardOpts.push(o) };
-    const pathColors = () => (settings.palette === CUSTOM ? settings.custom : PRESETS.find((p) => p.id === settings.palette).light);
+    const pathColors = () => (PRESETS.find((p) => p.id === settings.palette) || PRESETS[0]).light;
 
     const render = wirePaletteUI({
       $: (id) => els[id],
@@ -343,41 +349,18 @@ test('wirePaletteUI switches presets, edits/adds/removes custom swatches within 
       paletteOptions: () => ({ colors: pathColors() }),
     });
 
-    assert.equal(els['setting-palette'].options.length, PRESETS.length + 1);
-    assert.equal(els['palette-custom'].hidden, true);
+    assert.equal(els['setting-palette'].options.length, PRESETS.length);
     assert.equal(els['palette-strip'].children.length, PRESETS[0].light.length);
 
-    // Switch to Custom… initializes custom array and persists palette + colors
-    els['setting-palette'].value = CUSTOM;
+    // Switch to second preset updates state, storage, board, and swatch preview
+    const nextPreset = PRESETS[1];
+    els['setting-palette'].value = nextPreset.id;
     els['setting-palette'].dispatch('change');
-    assert.equal(settings.palette, CUSTOM);
-    assert.equal(store.get(KEY_PATH_PALETTE), CUSTOM);
-    assert.ok(Array.isArray(settings.custom) && settings.custom.length === 8);
-    assert.equal(els['palette-custom'].hidden, false);
-
-    // Edit first swatch color via input event
-    const firstInput = els['palette-strip'].children[0].querySelector('input');
-    firstInput.value = '#112233';
-    firstInput.dispatch('input');
-    assert.equal(settings.custom[0], '#112233');
-    assert.equal(JSON.parse(store.get(KEY_PATH_CUSTOM))[0], '#112233');
-
-    // Add swatches up to MAX_CUSTOM disables Add button
-    while (settings.custom.length < MAX_CUSTOM) els['palette-add'].click();
-    assert.equal(settings.custom.length, MAX_CUSTOM);
-    assert.equal(els['palette-add'].disabled, true);
-
-    // Remove down to MIN_CUSTOM hides remove buttons
-    while (settings.custom.length > MIN_CUSTOM) {
-      els['palette-strip'].children[0].querySelector('button').click();
-    }
-    assert.equal(settings.custom.length, MIN_CUSTOM);
-    assert.equal(els['palette-strip'].children[0].querySelector('button'), null);
-
-    // Reset restores 8 default colors
-    els['palette-reset'].click();
-    assert.equal(settings.custom.length, 8);
-    assert.ok(boardOpts.length >= 4);
+    assert.equal(settings.palette, nextPreset.id);
+    assert.equal(store.get(KEY_PATH_PALETTE), nextPreset.id);
+    assert.equal(els['palette-desc'].textContent, nextPreset.desc);
+    assert.equal(els['palette-strip'].children.length, nextPreset.light.length);
+    assert.equal(boardOpts.length, 1);
 
     // Hiding colorLines hides palette-group on re-render
     settings.colorLines = false;
