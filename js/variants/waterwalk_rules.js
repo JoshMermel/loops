@@ -107,7 +107,7 @@ export function waterwalkContradiction(P, st) {
         if (x < 0 || e[x] !== E_ON) continue;
         const v = nb[c4 + d];
         if (wwIsWater[v]) wOnHere++;
-        else if (v !== prev) nxt = v;
+        else if (v !== prev && wwrVisStamp[v] !== stamp) nxt = v;
       }
       if (len === 1) capA = wOnHere;
       endB = cur;
@@ -195,7 +195,7 @@ function analyzeLandChains(P, st, opts = null) {
         if (x < 0 || e[x] !== E_ON) continue;
         const v = nb[c4 + d];
         if (wwIsWater[v]) wOnHere++;
-        else if (v !== prev) nxt = v;
+        else if (v !== prev && wwrVisStamp[v] !== stamp) nxt = v;
       }
       if (cells.length === 1) capA = wOnHere;
       endB = cur;
@@ -722,6 +722,373 @@ export function findWwReachForce(P, st, opts = null) {
   return out;
 }
 
+// Local degree-2 helper for Hard Water Walk rules (reversible via `saved` edge stack)
+function closeWwDeg2(P, st, u, saved) {
+  const { ed } = P;
+  const e = st.e;
+  const u4 = u * 4;
+  let on = 0, unk = 0;
+  for (let d = 0; d < 4; d++) {
+    const x = ed[u4 + d];
+    if (x < 0) continue;
+    if (e[x] === E_ON) on++;
+    else if (e[x] === E_UNKNOWN) unk++;
+  }
+  const mustVisit = P.fullBoard || on > 0 || (st.cell && st.cell[u] === LOOP);
+  if (on > 2 || (mustVisit && on + unk < 2)) return { ok: false, stranded: u, over: on > 2 };
+  if (on === 2 && unk > 0) {
+    for (let d = 0; d < 4; d++) {
+      const x = ed[u4 + d];
+      if (x >= 0 && e[x] === E_UNKNOWN) { e[x] = E_OFF; saved.push(x); }
+    }
+  } else if (mustVisit && on + unk === 2 && unk > 0) {
+    for (let d = 0; d < 4; d++) {
+      const x = ed[u4 + d];
+      if (x >= 0 && e[x] === E_UNKNOWN) { e[x] = E_ON; saved.push(x); }
+    }
+  }
+  return { ok: true };
+}
+
+function anySavedOverDeg2(P, e, saved) {
+  const ed = P.ed;
+  for (let i = 0; i < saved.length; i++) {
+    const x = saved[i];
+    if (e[x] !== E_ON) continue;
+    const a = P.edgeA[x], b = P.edgeB[x];
+    for (let t = 0; t < 2; t++) {
+      const u = t === 0 ? a : b;
+      const u4 = u * 4;
+      let deg = 0;
+      for (let d = 0; d < 4; d++) {
+        const y = ed[u4 + d];
+        if (y >= 0 && e[y] === E_ON) deg++;
+      }
+      if (deg > 2) return u;
+    }
+  }
+  return -1;
+}
+
+function hasWwPrematureLoop(P, e, startEdge) {
+  const a = P.edgeA[startEdge], b = P.edgeB[startEdge];
+  if (a < 0 || e[startEdge] !== E_ON) return false;
+  let prev = a, cur = b, steps = 1;
+  while (cur !== a && steps <= P.N) {
+    const c4 = cur * 4;
+    let deg = 0, nxt = -1;
+    for (let d = 0; d < 4; d++) {
+      const x = P.ed[c4 + d];
+      if (x >= 0 && e[x] === E_ON) {
+        deg++;
+        const v = P.nb[c4 + d];
+        if (v !== prev) nxt = v;
+      }
+    }
+    if (deg !== 2 || nxt < 0) return false;
+    prev = cur; cur = nxt; steps++;
+  }
+  if (cur !== a) return false;
+  if (P.fullBoard && steps < P.activeCount) return true;
+  let totalOn = 0;
+  for (let x = 0; x < P.numEdges; x++) if (e[x] === E_ON) totalOn++;
+  if (totalOn > steps) return true;
+  ensureWwrScratch(P.N);
+  const stamp = nextReachStamp();
+  prev = a; cur = b; wwrReachStamp[a] = stamp;
+  while (cur !== a) {
+    wwrReachStamp[cur] = stamp;
+    const c4 = cur * 4;
+    for (let d = 0; d < 4; d++) {
+      const x = P.ed[c4 + d];
+      if (x >= 0 && e[x] === E_ON) {
+        const v = P.nb[c4 + d];
+        if (v !== prev) { prev = cur; cur = v; break; }
+      }
+    }
+  }
+  for (let k = 0; k < P.wwNums.length; k++) if (wwrReachStamp[P.wwNums[k].cell] !== stamp) return true;
+  for (let k = 0; k < P.clueCells.length; k++) if (wwrReachStamp[P.clueCells[k]] !== stamp) return true;
+  return false;
+}
+
+/**
+ * Rule 9 (Hard, cost 28): Water Walk forced pair (`wwForcedPair`).
+ *   - Mode A (`skipBroke`): skipping exit `x` at a 3-exit land clue/endpoint forces its other 2 exits ON,
+ *     immediately violating Water Walk (short-capped < n, overshoot > n, number mismatch, or 3-water) -> draw `x`.
+ *   - Mode B (`passThrough`): an unvisited 2-exit land dot adjacent to a numbered land stretch would
+ *     immediately violate Water Walk if passed through -> cross out both exits.
+ */
+export function findWwForcedPair(P, st, opts = null) {
+  if (!P.hasWaterwalk) return [];
+  const { ed, nb, wwIsWater, wwLandCells } = P;
+  const e = st.e;
+  const fast = Boolean(opts && opts.fast);
+  const { chains, chainOf } = analyzeLandChains(P, st, opts);
+  const out = [];
+  const seen = new Set();
+  const saved = [];
+  const undo = () => { while (saved.length) e[saved.pop()] = E_UNKNOWN; };
+
+  const testedU = new Set();
+  for (const ch of chains) {
+    if (ch.target < 2 || ch.len >= ch.target || ch.caps >= 2) continue;
+    const ends = ch.len === 1 ? [ch.endA] : [ch.endA, ch.endB];
+    for (const u of ends) {
+      if (testedU.has(u)) continue;
+      testedU.add(u);
+      const u4 = u * 4;
+      let onCnt = 0;
+      const unkEdges = [];
+      for (let d = 0; d < 4; d++) {
+        const x = ed[u4 + d];
+        if (x < 0) continue;
+        if (e[x] === E_ON) onCnt++;
+        else if (e[x] === E_UNKNOWN) unkEdges.push(x);
+      }
+      if (onCnt + unkEdges.length !== 3) continue;
+      for (let i = 0; i < unkEdges.length; i++) {
+        const x = unkEdges[i];
+        if (seen.has(x)) continue;
+        saved.length = 0;
+        e[x] = E_OFF;
+        saved.push(x);
+        const r = closeWwDeg2(P, st, u, saved);
+        const overV = r.ok ? anySavedOverDeg2(P, e, saved) : -1;
+        const broke = (r.ok && overV < 0) ? waterwalkContradiction(P, st) : null;
+        undo();
+        if (broke && broke.kind === 'waterwalk') {
+          seen.add(x);
+          out.push({
+            sets: [['e', x, E_ON]],
+            info: {
+              mode: 'skipBroke',
+              cell: ch.clueCell,
+              end: u,
+              n: ch.target,
+              edge: x,
+              broke,
+              cells: ch.cells,
+            },
+          });
+          if (fast) return out;
+        }
+      }
+    }
+  }
+
+  for (let li = 0; li < wwLandCells.length; li++) {
+    const v = wwLandCells[li];
+    if (st.cell[v] === OFF || st.cell[v] === LOOP) continue;
+    const v4 = v * 4;
+    let onCnt = 0;
+    const unk = [];
+    let touchesNum = false;
+    for (let d = 0; d < 4; d++) {
+      const x = ed[v4 + d];
+      if (x < 0) continue;
+      if (e[x] === E_ON) onCnt++;
+      else if (e[x] === E_UNKNOWN) {
+        unk.push(x);
+        const nbv = nb[v4 + d];
+        if (!wwIsWater[nbv] && chainOf[nbv] >= 0 && chains[chainOf[nbv]].target > 0) touchesNum = true;
+      }
+    }
+    if (onCnt !== 0 || unk.length !== 2 || !touchesNum) continue;
+    if (seen.has(unk[0]) && seen.has(unk[1])) continue;
+    saved.length = 0;
+    e[unk[0]] = E_ON; saved.push(unk[0]);
+    e[unk[1]] = E_ON; saved.push(unk[1]);
+    const overV = anySavedOverDeg2(P, e, saved);
+    const broke = overV < 0 ? waterwalkContradiction(P, st) : null;
+    undo();
+    if (broke && broke.kind === 'waterwalk') {
+      seen.add(unk[0]); seen.add(unk[1]);
+      out.push({
+        sets: [['e', unk[0], E_OFF], ['e', unk[1], E_OFF]],
+        info: {
+          mode: 'passThrough',
+          cell: broke.cell,
+          passCell: v,
+          n: broke.n,
+          edges: unk,
+          broke,
+        },
+      });
+      if (fast) return out;
+    }
+  }
+  return out;
+}
+
+/**
+ * Rule 10 (Hard, cost 34): Water Walk exact-length trap (`wwExactTrap`).
+ * Extending a land stretch to exact length `n` (either by taking land edge `x`, or by skipping `x` at a 3-exit
+ * dot so its other two exits complete `n`) immediately forces all remaining land exits off both ends and forces
+ * any unique water exit ON; if that strands a required/visited dot, creates 3 consecutive water tiles, or closes
+ * a premature mini-loop, rule out that choice.
+ */
+export function findWwExactTrap(P, st, opts = null) {
+  if (!P.hasWaterwalk) return [];
+  const { ed, nb, wwIsWater } = P;
+  const e = st.e;
+  const fast = Boolean(opts && opts.fast);
+  const { chains } = analyzeLandChains(P, st, opts);
+  const out = [];
+  const seen = new Set();
+  const saved = [];
+  const undo = () => { while (saved.length) e[saved.pop()] = E_UNKNOWN; };
+
+  const applyExactCapAndCheck = () => {
+    const { chains: curChains } = analyzeLandChains(P, st, { skipChainOf: true });
+    let cappedAny = false;
+    const touchedVerts = new Set();
+    for (let ci = 0; ci < curChains.length; ci++) {
+      const c = curChains[ci];
+      if (c.target < 2 || c.len !== c.target) continue;
+      const canSelfClose = c.len >= 4 && c.capA === 0 && c.capB === 0;
+      const ends = [[c.endA, c.capA, c.endB], [c.endB, c.capB, c.endA]];
+      for (let ei = 0; ei < 2; ei++) {
+        const u = ends[ei][0], capU = ends[ei][1], other = ends[ei][2];
+        if (capU > 0) continue;
+        const u4 = u * 4;
+        for (let d = 0; d < 4; d++) {
+          const x = ed[u4 + d];
+          if (x >= 0 && e[x] === E_UNKNOWN && !wwIsWater[nb[u4 + d]]) {
+            if (canSelfClose && nb[u4 + d] === other) continue;
+            e[x] = E_OFF;
+            saved.push(x);
+            cappedAny = true;
+            touchedVerts.add(u);
+            touchedVerts.add(nb[u4 + d]);
+          }
+        }
+      }
+    }
+    if (!cappedAny) return null;
+
+    const extraOn = [];
+    const seenExtra = new Set();
+    for (const v of touchedVerts) {
+      const before = saved.length;
+      const r = closeWwDeg2(P, st, v, saved);
+      if (!r.ok) return { kind: r.over ? 'threeLines' : 'stranded', cell: r.stranded };
+      for (let i = before; i < saved.length; i++) {
+        const sx = saved[i];
+        if (e[sx] === E_ON && !seenExtra.has(sx)) { seenExtra.add(sx); extraOn.push(sx); }
+      }
+    }
+    for (let ei = 0; ei < extraOn.length && ei < 12; ei++) {
+      const ex = extraOn[ei];
+      const ends = [P.edgeA[ex], P.edgeB[ex]];
+      for (let t = 0; t < 2; t++) {
+        const before = saved.length;
+        const r = closeWwDeg2(P, st, ends[t], saved);
+        if (!r.ok) return { kind: r.over ? 'threeLines' : 'stranded', cell: r.stranded };
+        for (let i = before; i < saved.length; i++) {
+          const sx = saved[i];
+          if (e[sx] === E_ON && !seenExtra.has(sx)) { seenExtra.add(sx); extraOn.push(sx); }
+        }
+      }
+    }
+    const overV = anySavedOverDeg2(P, e, saved);
+    if (overV >= 0) return { kind: 'threeLines', cell: overV };
+    const wwBroke = waterwalkContradiction(P, st);
+    if (wwBroke) return wwBroke;
+    for (let i = 0; i < saved.length; i++) {
+      const sx = saved[i];
+      if (e[sx] === E_ON && hasWwPrematureLoop(P, e, sx)) return { kind: 'earlyClose', edge: sx };
+    }
+    return null;
+  };
+
+  for (const ch of chains) {
+    if (ch.target < 2 || ch.len >= ch.target || ch.caps >= 2) continue;
+    const ends = ch.len === 1 ? [ch.endA] : [ch.endA, ch.endB];
+    for (const u of ends) {
+      const u4 = u * 4;
+      let onCnt = 0;
+      const unkEdges = [];
+      for (let d = 0; d < 4; d++) {
+        const x = ed[u4 + d];
+        if (x < 0) continue;
+        if (e[x] === E_ON) onCnt++;
+        else if (e[x] === E_UNKNOWN) unkEdges.push({ x, v: nb[u4 + d] });
+      }
+
+      // Mode A: taking land edge x completes length n -> exact-cap trap
+      for (let i = 0; i < unkEdges.length; i++) {
+        const { x, v } = unkEdges[i];
+        if (wwIsWater[v] || seen.has(x)) continue;
+        saved.length = 0;
+        e[x] = E_ON;
+        saved.push(x);
+        const r1 = closeWwDeg2(P, st, u, saved);
+        const r2 = r1.ok ? closeWwDeg2(P, st, v, saved) : r1;
+        const broke = (r2.ok && anySavedOverDeg2(P, e, saved) < 0) ? applyExactCapAndCheck() : null;
+        undo();
+        if (broke) {
+          seen.add(x);
+          out.push({
+            sets: [['e', x, E_OFF]],
+            info: {
+              mode: 'stepComplete',
+              cell: ch.clueCell,
+              end: u,
+              stepCell: v,
+              n: ch.target,
+              edge: x,
+              broke,
+              cells: ch.cells,
+            },
+          });
+          if (fast) return out;
+        }
+      }
+
+      // Mode B: skipping x at a 3-exit end forces its other 2 exits ON, completing length n -> exact-cap trap
+      if (onCnt + unkEdges.length === 3) {
+        for (let i = 0; i < unkEdges.length; i++) {
+          const { x } = unkEdges[i];
+          if (seen.has(x)) continue;
+          saved.length = 0;
+          e[x] = E_OFF;
+          saved.push(x);
+          const r = closeWwDeg2(P, st, u, saved);
+          let ok = r.ok;
+          if (ok) {
+            const baseLen = saved.length;
+            for (let si = 0; si < baseLen && ok; si++) {
+              const sx = saved[si];
+              if (e[sx] !== E_ON) continue;
+              if (!closeWwDeg2(P, st, P.edgeA[sx], saved).ok || !closeWwDeg2(P, st, P.edgeB[sx], saved).ok) ok = false;
+            }
+          }
+          const broke = (ok && anySavedOverDeg2(P, e, saved) < 0) ? applyExactCapAndCheck() : null;
+          undo();
+          if (broke) {
+            seen.add(x);
+            out.push({
+              sets: [['e', x, E_ON]],
+              info: {
+                mode: 'skipComplete',
+                cell: ch.clueCell,
+                end: u,
+                n: ch.target,
+                edge: x,
+                broke,
+                cells: ch.cells,
+              },
+            });
+            if (fast) return out;
+          }
+        }
+      }
+    }
+  }
+  return out;
+}
+
 export const WATERWALK_RULES = [
   { id: 'wwWaterMax2', tier: 'Beginner', weight: 2, label: 'a loop cannot visit 3 consecutive water tiles (and a water tile with no open land neighbors cannot be visited)', find: findWwWaterMax2, waterwalkOnly: true },
   { id: 'wwOneLand', tier: 'Beginner', weight: 3, label: 'a 1 clue must sit alone on land between two water exits, so all adjacent land edges are crossed out', find: findWwOneLand, waterwalkOnly: true },
@@ -732,7 +1099,9 @@ export const WATERWALK_RULES = [
   { id: 'wwShortMerge', tier: 'Medium', weight: 13, label: 'two already water-capped land stretches cannot connect if their combined length is still less than n', find: findWwShortMerge, waterwalkOnly: true },
   { id: 'wwForcedWaterExit', tier: 'Medium', weight: 14, label: 'if no two open land neighbors can legally join through an untouched clue n, it must take its only open water exit', find: findWwForcedWaterExit, waterwalkOnly: true },
   { id: 'wwNoWaterEscape', tier: 'Hard', weight: 26, label: 'extending onto a land dot that completes length n requires an open water neighbor there (or valid all-land loop closure) to stop the stretch', find: findWwNoWaterEscape, waterwalkOnly: true },
+  { id: 'wwForcedPair', tier: 'Hard', weight: 28, label: 'skipping an exit at a 3-exit land clue/end (or passing through a 2-exit land dot) immediately violates a Water Walk length or water rule', find: findWwForcedPair, waterwalkOnly: true },
   { id: 'wwReachForce', tier: 'Hard', weight: 30, label: 'a numbered land stretch must take any bottleneck land edge (and avoid any water exit) needed to keep at least n land dots reachable', find: findWwReachForce, waterwalkOnly: true },
+  { id: 'wwExactTrap', tier: 'Hard', weight: 34, label: 'completing a length-n land stretch forces all other land exits off both ends, which strands a neighbor, makes 3 consecutive water tiles, or closes a mini-loop', find: findWwExactTrap, waterwalkOnly: true },
 ];
 
 const EASY_WW_RULES = [
@@ -911,6 +1280,61 @@ function explainWaterwalkStep(P, step, { cellName, describeMarks, roles, nudgeRo
         nudge: `Count how many land dots remain reachable for the highlighted ${info.n} without this edge.`,
         text: `Without this edge, at most ${info.reach} land dots are reachable for the highlighted ${info.n} — ${marks}.`,
       };
+    case 'wwForcedPair': {
+      const bk = info.broke || {};
+      addClue(info.cell);
+      if (info.cells) for (const c of info.cells) if (c !== info.cell) roles.path.push(c);
+      const outcome = bk.mode === 'short'
+        ? `caps the ${bk.n}-land section at ${bk.got} (short of ${bk.n})`
+        : bk.mode === 'over'
+          ? `pushes the ${bk.n}-land section to ${bk.got} (over ${bk.n})`
+          : bk.mode === 'mismatch'
+            ? `connects ${bk.n} and ${bk.n2} on the same land section`
+            : bk.mode === 'water3'
+              ? 'forces 3 consecutive water tiles'
+              : `violates the highlighted ${info.n}`;
+      if (info.mode === 'passThrough') {
+        addFocus(info.passCell);
+        return {
+          nudge: `Check what happens to the highlighted ${bk.n || info.n} if the loop passes through ${cellName(P, info.passCell)}.`,
+          text: `${cellName(P, info.passCell)} only has two open exits; passing through it ${outcome} — ${marks}.`,
+        };
+      }
+      if (info.end >= 0 && info.end !== info.cell) addFocus(info.end);
+      return {
+        nudge: `Check what happens to the highlighted ${info.n} if ${cellName(P, info.end)} skips this exit and takes its other two.`,
+        text: `Skipping this exit at ${cellName(P, info.end)} forces both of its other exits, which ${outcome} — ${marks}.`,
+      };
+    }
+    case 'wwExactTrap': {
+      const bk = info.broke || {};
+      addClue(info.cell);
+      if (info.cells) for (const c of info.cells) if (c !== info.cell) roles.path.push(c);
+      if (info.end >= 0 && info.end !== info.cell) addFocus(info.end);
+      if (bk.cell >= 0) roles.problem.push(bk.cell);
+      const why = bk.kind === 'stranded'
+        ? `stranding ${cellName(P, bk.cell)} with fewer than 2 exits`
+        : bk.kind === 'threeLines'
+          ? `forcing a 3-way branch at ${cellName(P, bk.cell)}`
+          : bk.kind === 'earlyClose'
+            ? 'closing a premature mini-loop'
+            : bk.mode === 'water3'
+              ? `forcing 3 consecutive water tiles at ${cellName(P, bk.cell)}`
+              : bk.mode === 'short'
+                ? `capping the ${bk.n}-land section at ${bk.got} (short of ${bk.n})`
+                : `breaking the Water Walk clue at ${cellName(P, bk.cell)}`;
+      if (info.mode === 'stepComplete') {
+        if (info.stepCell >= 0) addFocus(info.stepCell);
+        return {
+          nudge: `Check what happens to the neighbors if the highlighted ${info.n} completes its land section onto ${cellName(P, info.stepCell)}.`,
+          text: `Stepping onto ${cellName(P, info.stepCell)} completes all ${info.n} land dots and cuts off every other land exit from the stretch, ${why} — ${marks}.`,
+        };
+      }
+      return {
+        nudge: `Check what happens if ${cellName(P, info.end)} skips this exit and completes the highlighted ${info.n}.`,
+        text: `Skipping this exit at ${cellName(P, info.end)} forces its other two exits, completing all ${info.n} land dots and cutting off every other land exit from the stretch, ${why} — ${marks}.`,
+      };
+    }
     default:
       return null;
   }

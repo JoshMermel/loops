@@ -154,7 +154,7 @@
         <a class="family-card" href="#variant-detour"><div class="family-card-head"><b>↪️ Detour</b><span class="card-count">5 rules</span></div><span class="card-desc">The grid is partitioned into rooms by thick region borders, and the single closed loop must visit every dot (Simple Loop). A corner number in a region tells the exact number of 90° turns the loop makes at dots inside that region (unnumbered regions can have any number of turns).</span></a>
         <a class="family-card" href="#variant-blockslither"><div class="family-card-head"><b>🧩 Block Slitherlink</b><span class="card-count">14 rules</span></div><span class="card-desc">Slitherlink on merged polyomino tiles (Jigsaw, Pentominoes, and Monoliths). The loop cannot cut through a merged tile; each numbered tile counts how many unit border segments around it belong to the loop, while blank tiles have no edge-count rule.</span></a>
         <a class="family-card" href="#variant-dotchi"><div class="family-card-head"><b>⚪ Dotchi-Loop</b><span class="card-count">6 rules</span></div><span class="card-desc">The grid is partitioned into rooms by thick borders. The single closed loop must visit every white circle and avoid every black circle (empty dots are optional).</span></a>
-        <a class="family-card" href="#variant-waterwalk"><div class="family-card-head"><b>🌊 Water Walk</b><span class="card-count">10 rules</span></div><span class="card-desc">Blue wave tiles mark Water intersections and numbered circles mark Land clues. The single closed loop must visit every numbered circle (empty dots and water tiles are optional), may cross at most 2 consecutive Water tiles in a row, and each number equals the exact count of consecutive Land dots (turns allowed) in the uninterrupted land stretch containing it.</span></a>
+        <a class="family-card" href="#variant-waterwalk"><div class="family-card-head"><b>🌊 Water Walk</b><span class="card-count">12 rules</span></div><span class="card-desc">Blue wave tiles mark Water intersections and numbered circles mark Land clues. The single closed loop must visit every numbered circle (empty dots and water tiles are optional), may cross at most 2 consecutive Water tiles in a row, and each number equals the exact count of consecutive Land dots (turns allowed) in the uninterrupted land stretch containing it.</span></a>
         <a class="family-card" href="#variant-vslither"><div class="family-card-head"><b>📐 Vertex Slitherlink</b><span class="card-count">10 rules</span></div><span class="card-desc">Each bracketed number 0–4 sits inside a grid square and tells how many of that square’s four corners (dots) the single closed loop visits (blank squares can have any number of visited corners).</span></a>
         <a class="family-card" href="#variant-mukkonn"><div class="family-card-head"><b>🧭 Mukkonn Enn</b><span class="card-count">8 rules</span></div><span class="card-desc">The single closed loop visits every dot (Simple Loop). A Mukkonn Enn clue tile shows 1–4 directional numbers (top/right/bottom/left).</span></a>
         <a class="family-card" href="#variant-maxiloop"><div class="family-card-head"><b>📏 Maxi Loop</b><span class="card-count">11 rules</span></div><span class="card-desc">The grid is partitioned into rooms by thick region borders, and the single closed loop must visit every dot (Simple Loop). A corner number n in a region tells the exact maximum number of consecutive dots (turns allowed) the loop visits in a single unbroken stay inside that region without exiting: no visit may exceed n dots, and at least one visit must have length n (unnumbered regions have no limit).</span></a>
@@ -307,8 +307,8 @@
       <h3>Sealed shading pocket <code class="rule-id">shadePocketWall</code></h3>
       <div class="rule-meta">Hard, cost 33</div>
       <p>An unshaded pocket sealed off by drawn loop segments and shaded squares cannot reach the outside border (must be Inside) or the loop’s interior (must be Outside).</p>
-      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=179&amp;rule=shadePocketWall"><img src="images/shadePocketWall.svg" alt="shadePocketWall hint example" loading="lazy"></a>
-      <p class="caption">ARMORY-179 (8×8, after 30 earlier hints). Click the picture to open this exact board position in the app.</p>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=177&amp;rule=shadePocketWall"><img src="images/shadePocketWall.svg" alt="shadePocketWall hint example" loading="lazy"></a>
+      <p class="caption">ARMORY-177 (8×8, after 30 earlier hints). Click the picture to open this exact board position in the app.</p>
       <blockquote>Hint says: "The highlighted 2-square pocket is completely cut off from the loop’s interior by loop segments and Outside squares, so it cannot be Inside — shade the highlighted squares Outside."</blockquote>
     </section>
 
@@ -334,8 +334,8 @@
       <h3>Two-ends join <code class="rule-id">twoEndsJoin</code></h3>
       <div class="rule-meta">Hard, cost 44</div>
       <p>A sealed area with just two open ends must connect them, so their far ends cannot join early.</p>
-      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=183&amp;rule=twoEndsJoin"><img src="images/twoEndsJoin.svg" alt="twoEndsJoin hint example" loading="lazy"></a>
-      <p class="caption">ARMORY-183 (7×7, after 37 earlier hints). Click the picture to open this exact board position in the app.</p>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=181&amp;rule=twoEndsJoin"><img src="images/twoEndsJoin.svg" alt="twoEndsJoin hint example" loading="lazy"></a>
+      <p class="caption">ARMORY-181 (7×7, after 37 earlier hints). Click the picture to open this exact board position in the app.</p>
       <blockquote>Hint says: "The highlighted area has only two open ends (① and ②), so they must connect inside it; that joins their far ends into one path, so the marked edge cannot close them early."</blockquote>
     </section>
 
@@ -343,8 +343,8 @@
       <h3>Small chokepoint <code class="rule-id">chokepoint</code></h3>
       <div class="rule-meta">Hard, cost 48</div>
       <p>Blocking this segment would cut off a small area or leave a single chokepoint cell.</p>
-      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=184&amp;rule=chokepoint"><img src="images/chokepoint.svg" alt="chokepoint hint example" loading="lazy"></a>
-      <p class="caption">ARMORY-184 (7×7, after 8 earlier hints). Click the picture to open this exact board position in the app.</p>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=182&amp;rule=chokepoint"><img src="images/chokepoint.svg" alt="chokepoint hint example" loading="lazy"></a>
+      <p class="caption">ARMORY-182 (7×7, after 8 earlier hints). Click the picture to open this exact board position in the app.</p>
       <blockquote>Hint says: "Drawing A3–B3 traps open end B2 behind C1 — the other end of its own path — forcing a mini-loop. So cross out A3–B3."</blockquote>
     </section>
 
@@ -361,8 +361,8 @@
       <h3>Relative shading anchor <code class="rule-id">shadeConnectClue</code></h3>
       <div class="rule-meta">Hard, cost 51</div>
       <p>Advanced or relative Inside/Outside shading reveals a bottleneck square, doorway, or enclosed relative group — if one side of an unanchored group is cut off from the border or interior, the whole group anchors to Inside and Outside.</p>
-      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=185&amp;rule=shadeConnectClue"><img src="images/shadeConnectClue.svg" alt="shadeConnectClue hint example" loading="lazy"></a>
-      <p class="caption">ARMORY-185 (8×8, after 27 earlier hints). Click the picture to open this exact board position in the app.</p>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=183&amp;rule=shadeConnectClue"><img src="images/shadeConnectClue.svg" alt="shadeConnectClue hint example" loading="lazy"></a>
+      <p class="caption">ARMORY-183 (8×8, after 27 earlier hints). Click the picture to open this exact board position in the app.</p>
       <blockquote>Hint says: "The hatched 3-square Inside group would be cut off from the rest of the loop’s interior if the linked wall at ① and ② were Outside — impossible for a single loop. So that side must be Inside (and its opposite side Outside)."</blockquote>
     </section>
 
@@ -370,8 +370,8 @@
       <h3>Small parity pocket <code class="rule-id">parityPocket</code></h3>
       <div class="rule-meta">Hard, cost 52</div>
       <p>The other choice would seal off a small pocket with an odd number of open ends.</p>
-      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=186&amp;rule=parityPocket"><img src="images/parityPocket.svg" alt="parityPocket hint example" loading="lazy"></a>
-      <p class="caption">ARMORY-186 (8×8, after 40 earlier hints). Click the picture to open this exact board position in the app.</p>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=184&amp;rule=parityPocket"><img src="images/parityPocket.svg" alt="parityPocket hint example" loading="lazy"></a>
+      <p class="caption">ARMORY-184 (8×8, after 40 earlier hints). Click the picture to open this exact board position in the app.</p>
       <blockquote>Hint says: "If you tried drawing D3–E3, the highlighted area would be sealed off with 3 open ends (odd, so they can't all pair up); therefore cross out D3–E3."</blockquote>
     </section>
 
@@ -379,8 +379,8 @@
       <h3>Straight-clue shading cut <code class="rule-id">straightFaceCut</code></h3>
       <div class="rule-meta">Hard, cost 54</div>
       <p>A straight-through clue (white circle, Mid-loop vertex dot, or white Shingoki diamond) cannot run along an axis whose fence would split Inside shading or trap Outside shading away from the board border.</p>
-      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=187&amp;rule=straightFaceCut"><img src="images/straightFaceCut.svg" alt="straightFaceCut hint example" loading="lazy"></a>
-      <p class="caption">ARMORY-187 (8×8, after 28 earlier hints). Click the picture to open this exact board position in the app.</p>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=185&amp;rule=straightFaceCut"><img src="images/straightFaceCut.svg" alt="straightFaceCut hint example" loading="lazy"></a>
+      <p class="caption">ARMORY-185 (8×8, after 28 earlier hints). Click the picture to open this exact board position in the app.</p>
       <blockquote>Hint says: "Imagine the white circle at D3 goes horizontally (dashed fence): that would split Inside shading into disconnected regions — so it must go vertically (draw D2–D3 and D3–D4; cross out C3–D3 and D3–E3)."</blockquote>
     </section>
 
@@ -388,8 +388,8 @@
       <h3>1-step lookahead <code class="rule-id">imagineLocal</code></h3>
       <div class="rule-meta">Hard, cost 60–63 (dynamic)</div>
       <p>Imagine a segment on or off at a clue or open end: one local step immediately breaks a rule.</p>
-      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=198&amp;rule=imagineLocal"><img src="images/imagineLocal.svg" alt="imagineLocal hint example" loading="lazy"></a>
-      <p class="caption">ARMORY-198 (7×7, after 13 earlier hints). Click the picture to open this exact board position in the app.</p>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=196&amp;rule=imagineLocal"><img src="images/imagineLocal.svg" alt="imagineLocal hint example" loading="lazy"></a>
+      <p class="caption">ARMORY-196 (7×7, after 13 earlier hints). Click the picture to open this exact board position in the app.</p>
       <blockquote>Hint says: "Imagine a segment at F2–G2: then the Mid-loop dot at E2 must run vertically; and finally the Mid-loop dot at E1–F1 has no valid symmetric straight segment. So cross out F2–G2."</blockquote>
     </section>
 
@@ -397,8 +397,8 @@
       <h3>Large chokepoint <code class="rule-id">chokepointArea</code></h3>
       <div class="rule-meta">Hard, cost 64</div>
       <p>Blocking this segment would cut off a large area or leave a single chokepoint cell.</p>
-      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=188&amp;rule=chokepointArea"><img src="images/chokepointArea.svg" alt="chokepointArea hint example" loading="lazy"></a>
-      <p class="caption">ARMORY-188 (7×7, after 14 earlier hints). Click the picture to open this exact board position in the app.</p>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=186&amp;rule=chokepointArea"><img src="images/chokepointArea.svg" alt="chokepointArea hint example" loading="lazy"></a>
+      <p class="caption">ARMORY-186 (7×7, after 14 earlier hints). Click the picture to open this exact board position in the app.</p>
       <blockquote>Hint says: "Drawing D3–E3 leaves the highlighted area touching the rest of the board only at G3 — not enough exits for a single loop to enter and leave, so its segments can't connect to the rest of the loop (cross out D3–E3)."</blockquote>
     </section>
 
@@ -406,8 +406,8 @@
       <h3>Area parity <code class="rule-id">parityForces</code></h3>
       <div class="rule-meta">Hard, cost 68</div>
       <p>The other choice would seal off an area with an odd number of open ends.</p>
-      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=189&amp;rule=parityForces"><img src="images/parityForces.svg" alt="parityForces hint example" loading="lazy"></a>
-      <p class="caption">ARMORY-189 (8×8, after 40 earlier hints). Click the picture to open this exact board position in the app.</p>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=187&amp;rule=parityForces"><img src="images/parityForces.svg" alt="parityForces hint example" loading="lazy"></a>
+      <p class="caption">ARMORY-187 (8×8, after 40 earlier hints). Click the picture to open this exact board position in the app.</p>
       <blockquote>Hint says: "If you tried drawing F5–F6, the highlighted area would be sealed off with 5 open ends (odd, so they can't all pair up); therefore cross out F5–F6."</blockquote>
     </section>
 
@@ -415,8 +415,8 @@
       <h3>Symmetric loop <code class="rule-id">symmetry</code></h3>
       <div class="rule-meta">Hard, cost 70</div>
       <p>A puzzle with exact symmetry and a unique solution must have a symmetric loop.</p>
-      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=190&amp;rule=symmetry"><img src="images/symmetry.svg" alt="symmetry hint example" loading="lazy"></a>
-      <p class="caption">ARMORY-190 (8×8, after 44 earlier hints). Click the picture to open this exact board position in the app.</p>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=188&amp;rule=symmetry"><img src="images/symmetry.svg" alt="symmetry hint example" loading="lazy"></a>
+      <p class="caption">ARMORY-188 (8×8, after 44 earlier hints). Click the picture to open this exact board position in the app.</p>
       <blockquote>Hint says: "Because this puzzle has left-right mirror symmetry and a unique solution, the single loop must cross the mirror axis exactly twice (2 crossings already known), so cross out 4 edges."</blockquote>
     </section>
 
@@ -436,8 +436,8 @@
       <h3>Slitherlink shading chain <code class="rule-id">faceSlitherChain</code></h3>
       <div class="rule-meta">Expert, cost 83</div>
       <p>A multi-clue Inside/Outside parity chain across 3+ Slitherlink or Block Slitherlink clues shades a square Inside or Outside, or forces an edge.</p>
-      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=196&amp;rule=faceSlitherChain"><img src="images/faceSlitherChain.svg" alt="faceSlitherChain hint example" loading="lazy"></a>
-      <p class="caption">ARMORY-196 (6×6, after 11 earlier hints). Click the picture to open this exact board position in the app.</p>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=194&amp;rule=faceSlitherChain"><img src="images/faceSlitherChain.svg" alt="faceSlitherChain hint example" loading="lazy"></a>
+      <p class="caption">ARMORY-194 (6×6, after 11 earlier hints). Click the picture to open this exact board position in the app.</p>
       <blockquote>Hint says: "Inside/outside shading: the 2 square ① must have 2 neighbors of each shade — since ② is Inside and the outside border is Outside, ③ and ④ must be on opposite sides; …; since the 2 square ⑤ must have 2 neighbors of each shade, ⑥ must be opposite the outside border (Inside) — shade ⑥ Inside."</blockquote>
     </section>
 
@@ -454,8 +454,8 @@
       <h3>Deep lookahead chain <code class="rule-id">imagineChain</code></h3>
       <div class="rule-meta">Expert, cost ≥ 80 (dynamic)</div>
       <p>Imagine a segment on or off and follow a long, multi-front, or area-parity chain until something breaks.</p>
-      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=199&amp;rule=imagineChain"><img src="images/imagineChain.svg" alt="imagineChain hint example" loading="lazy"></a>
-      <p class="caption">ARMORY-199 (7×7, after 15 earlier hints). Click the picture to open this exact board position in the app.</p>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=197&amp;rule=imagineChain"><img src="images/imagineChain.svg" alt="imagineChain hint example" loading="lazy"></a>
+      <p class="caption">ARMORY-197 (7×7, after 15 earlier hints). Click the picture to open this exact board position in the app.</p>
       <blockquote>Hint says: "Imagine a segment at B3–B4: then the 1↑ clue at B5 already has 1 segment, so the rest of its ray is off (+1 more forced step); and finally the Castle Wall clue at A6 cannot reach 1 segment along its ray. So cross out B3–B4."</blockquote>
     </section>
 
@@ -463,8 +463,8 @@
       <h3>Trial and contradiction <code class="rule-id">tryEdge</code></h3>
       <div class="rule-meta">Expert, cost 120</div>
       <p>Trying a segment one way leads to a contradiction.</p>
-      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=197&amp;rule=tryEdge"><img src="images/tryEdge.svg" alt="tryEdge hint example" loading="lazy"></a>
-      <p class="caption">ARMORY-197 (8×8, after 16 earlier hints). Click the picture to open this exact board position in the app.</p>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=195&amp;rule=tryEdge"><img src="images/tryEdge.svg" alt="tryEdge hint example" loading="lazy"></a>
+      <p class="caption">ARMORY-195 (8×8, after 16 earlier hints). Click the picture to open this exact board position in the app.</p>
       <blockquote>Hint says: "Imagine a segment at E1–F1 and follow the forced moves (starting with: forced moves require us to cross out F1–G1; then forced moves require us to cross out F1–F2; contradiction after 1 step). So cross out E1–F1."</blockquote>
     </section>
 
@@ -631,8 +631,8 @@
       <h3>Black shading block <code class="rule-id">blackStraightShade</code></h3>
       <div class="rule-meta">Hard, cost 36</div>
       <p>A loop cannot pass straight through a vertex flanked by two same-side diagonal squares, blocking a black circle from extending through it.</p>
-      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=180&amp;rule=blackStraightShade"><img src="images/blackStraightShade.svg" alt="blackStraightShade hint example" loading="lazy"></a>
-      <p class="caption">ARMORY-180 (8×8, after 21 earlier hints). Click the picture to open this exact board position in the app.</p>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=178&amp;rule=blackStraightShade"><img src="images/blackStraightShade.svg" alt="blackStraightShade hint example" loading="lazy"></a>
+      <p class="caption">ARMORY-178 (8×8, after 21 earlier hints). Click the picture to open this exact board position in the app.</p>
       <blockquote>Hint says: "Diagonally opposite squares around B2 (① and ②) are both Inside, so the loop cannot pass straight through B2. Therefore the black circle cannot go left — it must go two cells right."</blockquote>
     </section>
 
@@ -640,8 +640,8 @@
       <h3>Black both turns fail <code class="rule-id">blackBothTurnsFail</code></h3>
       <div class="rule-meta">Hard, cost 42</div>
       <p>Imagining a black circle extending one way leaves both perpendicular turns immediately breaking a rule, forcing it the opposite way.</p>
-      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=182&amp;rule=blackBothTurnsFail"><img src="images/blackBothTurnsFail.svg" alt="blackBothTurnsFail hint example" loading="lazy"></a>
-      <p class="caption">ARMORY-182 (8×8, after 11 earlier hints). Click the picture to open this exact board position in the app.</p>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=180&amp;rule=blackBothTurnsFail"><img src="images/blackBothTurnsFail.svg" alt="blackBothTurnsFail hint example" loading="lazy"></a>
+      <p class="caption">ARMORY-180 (8×8, after 11 earlier hints). Click the picture to open this exact board position in the app.</p>
       <blockquote>Hint says: "Imagine the black circle at F5 goes down: then going left fails (the white circle at E6 cannot be satisfied), and going right fails (G6 is left with only one way out). So F5 cannot go down — it must go two cells up."</blockquote>
     </section>
 
@@ -869,8 +869,8 @@
       <h3>Slitherlink shading <code class="rule-id">faceSlither</code></h3>
       <div class="rule-meta">Hard, cost 30</div>
       <p>Inside/outside shading around 1–2 numbered Slitherlink squares (and circles on hybrids) — a 2 always has two Inside and two Outside neighbors, a 1 has three matching its own color and one opposite, and a 3 has three opposite and one matching — shades a square Inside or Outside, or forces an edge.</p>
-      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=178&amp;rule=faceSlither"><img src="images/faceSlither.svg" alt="faceSlither hint example" loading="lazy"></a>
-      <p class="caption">ARMORY-178 (8×8, after 36 earlier hints). Click the picture to open this exact board position in the app.</p>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=176&amp;rule=faceSlither"><img src="images/faceSlither.svg" alt="faceSlither hint example" loading="lazy"></a>
+      <p class="caption">ARMORY-176 (8×8, after 36 earlier hints). Click the picture to open this exact board position in the app.</p>
       <blockquote>Hint says: "Inside/outside shading: the highlighted 3 needs all remaining sides to cross the loop, making ① Inside — shade ① Inside."</blockquote>
     </section>
 
@@ -887,8 +887,8 @@
       <h3>3-clue shading barrier <code class="rule-id">slither3Bounded</code></h3>
       <div class="rule-meta">Expert, cost 80</div>
       <p>Inside/Outside shading cannot pass straight through a 3 (it only opens to one neighbor), sealing off a pocket or forcing a bridge square.</p>
-      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=191&amp;rule=slither3Bounded"><img src="images/slither3Bounded.svg" alt="slither3Bounded hint example" loading="lazy"></a>
-      <p class="caption">ARMORY-191 (8×8, after 11 earlier hints). Click the picture to open this exact board position in the app.</p>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=189&amp;rule=slither3Bounded"><img src="images/slither3Bounded.svg" alt="slither3Bounded hint example" loading="lazy"></a>
+      <p class="caption">ARMORY-189 (8×8, after 11 earlier hints). Click the picture to open this exact board position in the app.</p>
       <blockquote>Hint says: "Inside shading can’t pass through the highlighted 3s (①, ②, and ③) (a 3 only opens to one neighbor), making the ✕-linked squares the 5 highlighted squares the only bridge keeping Inside shading connected — shade the 5 highlighted squares Inside."</blockquote>
     </section>
 
@@ -1193,8 +1193,8 @@
       <h3>Corral escape connectivity <code class="rule-id">corralEscape</code></h3>
       <div class="rule-meta">Expert, cost 80</div>
       <p>Extending a Corral number along a ray forces caps that disconnect Inside or trap an Outside region away from the border.</p>
-      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=192&amp;rule=corralEscape"><img src="images/corralEscape.svg" alt="corralEscape hint example" loading="lazy"></a>
-      <p class="caption">ARMORY-192 (8×8, after 33 earlier hints). Click the picture to open this exact board position in the app.</p>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=190&amp;rule=corralEscape"><img src="images/corralEscape.svg" alt="corralEscape hint example" loading="lazy"></a>
+      <p class="caption">ARMORY-190 (8×8, after 33 earlier hints). Click the picture to open this exact board position in the app.</p>
       <blockquote>Hint says: "Extending the highlighted Outside 5 right into ① forces ②, ③, and ④ to be Inside, which splits Inside into disconnected regions — shade ① Inside."</blockquote>
     </section>
 
@@ -1202,8 +1202,8 @@
       <h3>Corral barrier bottleneck <code class="rule-id">corralReachCut</code></h3>
       <div class="rule-meta">Expert, cost 81</div>
       <p>A Corral number’s overshoot barrier prevents Inside or Outside shading from crossing a ray edge, creating a connectivity bottleneck elsewhere.</p>
-      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=193&amp;rule=corralReachCut"><img src="images/corralReachCut.svg" alt="corralReachCut hint example" loading="lazy"></a>
-      <p class="caption">ARMORY-193 (8×8, after 35 earlier hints). Click the picture to open this exact board position in the app.</p>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=191&amp;rule=corralReachCut"><img src="images/corralReachCut.svg" alt="corralReachCut hint example" loading="lazy"></a>
+      <p class="caption">ARMORY-191 (8×8, after 35 earlier hints). Click the picture to open this exact board position in the app.</p>
       <blockquote>Hint says: "If ① were Outside, the highlighted 3 could only connect to the rest of Inside across the dashed edge (making ② and ③ both Inside, reaching 4 &gt; 3) — so shade ① Inside."</blockquote>
     </section>
 
@@ -1211,8 +1211,8 @@
       <h3>Corral cap conflict <code class="rule-id">corralCapStarve</code></h3>
       <div class="rule-meta">Expert, cost 82</div>
       <p>Extending a Corral number along a ray forces caps that immediately starve or overshoot another Corral number.</p>
-      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=194&amp;rule=corralCapStarve"><img src="images/corralCapStarve.svg" alt="corralCapStarve hint example" loading="lazy"></a>
-      <p class="caption">ARMORY-194 (8×8, after 15 earlier hints). Click the picture to open this exact board position in the app.</p>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=192&amp;rule=corralCapStarve"><img src="images/corralCapStarve.svg" alt="corralCapStarve hint example" loading="lazy"></a>
+      <p class="caption">ARMORY-192 (8×8, after 15 earlier hints). Click the picture to open this exact board position in the app.</p>
       <blockquote>Hint says: "Extending the 5 at ① up into ② forces ③ and ④ to be Outside, which leaves the 5 at ⑤ with at most 4 reachable squares (&lt; 5) — shade ② Outside."</blockquote>
     </section>
 
@@ -1220,8 +1220,8 @@
       <h3>Matched Corral clue break <code class="rule-id">corralSameLineBreak</code></h3>
       <div class="rule-meta">Expert, cost 82</div>
       <p>Two collinear Corral numbers force two frontier squares to match, and making both one side breaks a third Corral number (or connects Inside to the border).</p>
-      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=195&amp;rule=corralSameLineBreak"><img src="images/corralSameLineBreak.svg" alt="corralSameLineBreak hint example" loading="lazy"></a>
-      <p class="caption">ARMORY-195 (8×8, after 16 earlier hints). Click the picture to open this exact board position in the app.</p>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=193&amp;rule=corralSameLineBreak"><img src="images/corralSameLineBreak.svg" alt="corralSameLineBreak hint example" loading="lazy"></a>
+      <p class="caption">ARMORY-193 (8×8, after 16 earlier hints). Click the picture to open this exact board position in the app.</p>
       <blockquote>Hint says: "The highlighted 7 and the highlighted 4 force ① and ② to be both-or-neither; making both Inside makes the 6 at ③ see at least 7 (&gt; 6), so both must be Outside — shade ① and ② Outside."</blockquote>
     </section>
 
@@ -2086,13 +2086,31 @@
       <blockquote>Hint says: "Extending onto G7 would complete 2 land dots, but G7 has no open water neighbor to stop the stretch — cross out G7–G8."</blockquote>
     </section>
 
+    <section class="rule-card" id="wwForcedPair">
+      <h3>Water Walk forced pair <code class="rule-id">wwForcedPair</code></h3>
+      <div class="rule-meta">Hard, cost 28</div>
+      <p>Skipping an exit at a 3-exit land clue/end (or passing through a 2-exit land dot) immediately violates a Water Walk length or water rule.</p>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=114&amp;rule=wwForcedPair"><img src="images/wwForcedPair.svg" alt="wwForcedPair hint example" loading="lazy"></a>
+      <p class="caption">ARMORY-114 (8×8, after 8 earlier hints). Click the picture to open this exact board position in the app.</p>
+      <blockquote>Hint says: "Skipping this exit at B8 forces both of its other exits, which caps the 3-land section at 2 (short of 3) — draw B8–C8."</blockquote>
+    </section>
+
     <section class="rule-card" id="wwReachForce">
       <h3>Water Walk forced land reach <code class="rule-id">wwReachForce</code></h3>
       <div class="rule-meta">Hard, cost 30</div>
       <p>A numbered land stretch must take any bottleneck land edge (and avoid any water exit) needed to keep at least n land dots reachable.</p>
-      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=114&amp;rule=wwReachForce"><img src="images/wwReachForce.svg" alt="wwReachForce hint example" loading="lazy"></a>
-      <p class="caption">ARMORY-114 (8×8, after 8 earlier hints). Click the picture to open this exact board position in the app.</p>
-      <blockquote>Hint says: "Without this edge, at most 2 land dots are reachable for the highlighted 3 — draw B8–C8."</blockquote>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=112&amp;rule=wwReachForce"><img src="images/wwReachForce.svg" alt="wwReachForce hint example" loading="lazy"></a>
+      <p class="caption">ARMORY-112 (8×8, after 12 earlier hints). Click the picture to open this exact board position in the app.</p>
+      <blockquote>Hint says: "Without this edge, at most 3 land dots are reachable for the highlighted 4 — draw F7–G7."</blockquote>
+    </section>
+
+    <section class="rule-card" id="wwExactTrap">
+      <h3>Water Walk exact-length trap <code class="rule-id">wwExactTrap</code></h3>
+      <div class="rule-meta">Hard, cost 34</div>
+      <p>Completing a length-n land stretch forces all other land exits off both ends, which strands a neighbor, makes 3 consecutive water tiles, or closes a mini-loop.</p>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=114&amp;rule=wwExactTrap"><img src="images/wwExactTrap.svg" alt="wwExactTrap hint example" loading="lazy"></a>
+      <p class="caption">ARMORY-114 (8×8, after 9 earlier hints). Click the picture to open this exact board position in the app.</p>
+      <blockquote>Hint says: "Stepping onto A1 completes all 3 land dots and cuts off every other land exit from the stretch, closing a premature mini-loop — cross out A1–B1."</blockquote>
     </section>
 
     </section>
@@ -2203,7 +2221,7 @@
       <p>A loop leaving a Mukkonn Enn clue in a numbered direction runs straight for that exact length and turns 90°.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=47&amp;rule=mukkonnExtend"><img src="images/mukkonnExtend.svg" alt="mukkonnExtend hint example" loading="lazy"></a>
       <p class="caption">ARMORY-47 (6×6, after 1 earlier hint). Click the picture to open this exact board position in the app.</p>
-      <blockquote>Hint says: "Leaving A1 right requires a straight arm of 5 segments, extending all the way to F1: draw 4 segments."</blockquote>
+      <blockquote>Hint says: "The loop already runs right from A1 for its required 1 segment, so it must turn 90° at B1: cross out B1–C1."</blockquote>
     </section>
 
     <section class="rule-card" id="mukkonnWallBlock">
@@ -2212,7 +2230,7 @@
       <p>A Mukkonn Enn direction that hits a wall, crosswise line, overshoot, or blocked 90° turn cannot be taken.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=48&amp;rule=mukkonnWallBlock"><img src="images/mukkonnWallBlock.svg" alt="mukkonnWallBlock hint example" loading="lazy"></a>
       <p class="caption">ARMORY-48 (6×6, after 4 earlier hints). Click the picture to open this exact board position in the app.</p>
-      <blockquote>Hint says: "Leaving C1 right would merge with the segment already drawn past E1, exceeding length 2: cross out C1–D1."</blockquote>
+      <blockquote>Hint says: "Leaving B1 right would merge with the segment already drawn past E1, exceeding length 3: cross out B1–C1."</blockquote>
     </section>
 
     <section class="rule-card" id="mukkonnClueClash">
@@ -2221,7 +2239,7 @@
       <p>A Mukkonn Enn direction that clashes with another Mukkonn Enn clue along its straight arm cannot be taken.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=118&amp;rule=mukkonnClueClash"><img src="images/mukkonnClueClash.svg" alt="mukkonnClueClash hint example" loading="lazy"></a>
       <p class="caption">ARMORY-118 (8×8, after 4 earlier hints). Click the picture to open this exact board position in the app.</p>
-      <blockquote>Hint says: "Leaving A6 right (length 4) clashes with C6: it would pass straight through C6 with 2 segments left right, clashing with its 3: cross out A6–B6."</blockquote>
+      <blockquote>Hint says: "Leaving C3 down (length 4) clashes with C5: it would pass straight through C5 with 2 segments left down, clashing with its 3: cross out C3–C4."</blockquote>
     </section>
 
     <section class="rule-card" id="mukkonnLoopClose">
@@ -2236,26 +2254,26 @@
       <div class="rule-meta">Medium, cost 24</div>
       <p>A Mukkonn Enn exit choice whose forced straight arm would strand a neighboring dot is ruled out.</p>
       <a class="rule-img" href="../index.html?book=armory&amp;puzzle=119&amp;rule=mukkonnTrappedDot"><img src="images/mukkonnTrappedDot.svg" alt="mukkonnTrappedDot hint example" loading="lazy"></a>
-      <p class="caption">ARMORY-119 (8×8, after 9 earlier hints). Click the picture to open this exact board position in the app.</p>
-      <blockquote>Hint says: "If C8 does not leave right, it must leave up for 2 segments, which blocks exits around B7 and leaves it stranded: draw C8–D8."</blockquote>
+      <p class="caption">ARMORY-119 (8×8, after 16 earlier hints). Click the picture to open this exact board position in the app.</p>
+      <blockquote>Hint says: "If C6 does not leave up, it must leave down for 1 segment, which blocks exits around B8 and leaves it stranded: draw C5–C6."</blockquote>
     </section>
 
     <section class="rule-card" id="mukkonnProtectExit">
       <h3>Mukkonn Enn protected exit <code class="rule-id">mukkonnProtectExit</code></h3>
       <div class="rule-meta">Hard, cost 34</div>
       <p>An edge choice that would leave a Mukkonn Enn clue with fewer than 2 valid exits is ruled out.</p>
-      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=176&amp;rule=mukkonnProtectExit"><img src="images/mukkonnProtectExit.svg" alt="mukkonnProtectExit hint example" loading="lazy"></a>
-      <p class="caption">ARMORY-176 (8×8, after 4 earlier hints). Click the picture to open this exact board position in the app.</p>
-      <blockquote>Hint says: "Crossing out H5–H6 would eliminate too many valid exits of the Mukkonn Enn clue at H4, leaving fewer than 2 ways through: draw H5–H6."</blockquote>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=119&amp;rule=mukkonnProtectExit"><img src="images/mukkonnProtectExit.svg" alt="mukkonnProtectExit hint example" loading="lazy"></a>
+      <p class="caption">ARMORY-119 (8×8, after 10 earlier hints). Click the picture to open this exact board position in the app.</p>
+      <blockquote>Hint says: "Crossing out D1–E1 would eliminate too many valid exits of the Mukkonn Enn clue at C1, leaving fewer than 2 ways through: draw D1–E1."</blockquote>
     </section>
 
     <section class="rule-card" id="mukkonnPair">
       <h3>Mukkonn Enn clue pair <code class="rule-id">mukkonnPair</code></h3>
       <div class="rule-meta">Hard, cost 42</div>
       <p>Two nearby Mukkonn Enn clues interact to rule out an exit choice.</p>
-      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=177&amp;rule=mukkonnPair"><img src="images/mukkonnPair.svg" alt="mukkonnPair hint example" loading="lazy"></a>
-      <p class="caption">ARMORY-177 (8×8, after 25 earlier hints). Click the picture to open this exact board position in the app.</p>
-      <blockquote>Hint says: "If E4 does not leave down, it must leave left (length 3), which breaks the Mukkonn Enn clue at B4: draw E4–E5."</blockquote>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=119&amp;rule=mukkonnPair"><img src="images/mukkonnPair.svg" alt="mukkonnPair hint example" loading="lazy"></a>
+      <p class="caption">ARMORY-119 (8×8, after 22 earlier hints). Click the picture to open this exact board position in the app.</p>
+      <blockquote>Hint says: "If C1 does not leave right, it must leave down (length 2), which breaks the Mukkonn Enn clue at B3: draw C1–D1."</blockquote>
     </section>
 
     <section class="rule-card" id="mukkonnForkShare">
@@ -2387,8 +2405,8 @@
       <h3>Checkerboard parity <code class="rule-id">checkerParity</code></h3>
       <div class="rule-meta">Hard, cost 36</div>
       <p>Checkerboard light/dark dot counts in a full-board region force its exit segments.</p>
-      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=181&amp;rule=checkerParity"><img src="images/checkerParity.svg" alt="checkerParity hint example" loading="lazy"></a>
-      <p class="caption">ARMORY-181 (6×7, after 12 earlier hints). Click the picture to open this exact board position in the app.</p>
+      <a class="rule-img" href="../index.html?book=armory&amp;puzzle=179&amp;rule=checkerParity"><img src="images/checkerParity.svg" alt="checkerParity hint example" loading="lazy"></a>
+      <p class="caption">ARMORY-179 (6×7, after 12 earlier hints). Click the picture to open this exact board position in the app.</p>
       <blockquote>Hint says: "Checkerboard parity in the highlighted area: light dots need 8 more ends vs. 7 for dark, so 1 more segment must leave from light dots than dark — draw A4–A5; cross out B4–B5."</blockquote>
     </section>
 

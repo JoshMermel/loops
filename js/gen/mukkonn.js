@@ -1,6 +1,6 @@
 // Mukkonn Enn puzzle generator (pure Node-side solution-first generator).
 // Full-board Simple Loop + directional arm-length clue dots (with plausible unused-direction decoys),
-// pruned first by whole tile (for clean boards) and then by individual direction (for minimality).
+// pruned by whole tile to WPC-style density so clues keep their multi-direction crosshairs and drive the solve.
 import { compile, solve, E_ON } from '../logic.js';
 import { rate, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
 import {
@@ -50,7 +50,7 @@ export function generateMukkonnPuzzle({
   const fastUpto = beginnerOnly ? BEGINNER_UPTO : mediumOnly ? MEDIUM_UPTO : FIRST_LOOKAHEAD;
   const deepStrip = stripMode === 'deep' || wantUnsolved || targetTier === 'Hard' || targetTier === 'Expert';
   const emptyFull = compile({ name: 'ef_mk', rows, cols, clues: [], fullBoard: true });
-  const minTiles = N <= 42 ? 4 : 6;
+  const minTiles = N <= 42 ? 5 : 10;
 
   const sortCell = (list) => (list.length > 1 ? list.slice().sort((a, b) => (a.r * cols + a.c) - (b.r * cols + b.c)) : list);
   const compileM = (mukkonn) => compile({ name, rows, cols, clues: [], fullBoard: true, mukkonn });
@@ -110,7 +110,7 @@ export function generateMukkonnPuzzle({
       deadline, canAct: canDropTile, applyAct: applyDropTile, compileCurrent: compileTiles, mode: 'rules', fastUpto,
     });
 
-    pruneExactWithRollback({
+    const { cachedRated } = pruneExactWithRollback({
       buildPass2Actions: () => tileIdxs(true),
       deadline,
       canAct: canDropTile,
@@ -118,47 +118,6 @@ export function generateMukkonnPuzzle({
       compileCurrent: compileTiles,
       pruneNodeCap,
       maxStrips: (rem) => (deepStrip ? rem.length : Math.max(3, Math.min(10, Math.ceil(rem.length * 0.55)))),
-      wantUnsolved,
-      isWithin,
-      beginnerOnly,
-      mediumOnly,
-      effectiveMaxTier,
-      mediumPolicy: 'skipGe1',
-    });
-
-    if (Date.now() >= deadline) break;
-
-    // Phase 2: Prune individual directional numbers on surviving tiles (keep >= 1 dir per tile)
-    const dirActions = [];
-    for (let i = 0; i < tiles.length; i++) {
-      if (!activeTile[i]) continue;
-      for (let d = 0; d < 4; d++) {
-        if (tiles[i].dirs[d] > 0) dirActions.push([i, d]);
-      }
-    }
-    const dirCountOn = (ti) => {
-      const ds = tiles[ti].dirs;
-      return (ds[0] > 0 ? 1 : 0) + (ds[1] > 0 ? 1 : 0) + (ds[2] > 0 ? 1 : 0) + (ds[3] > 0 ? 1 : 0);
-    };
-    const canDropDir = ([ti, d]) => tiles[ti].dirs[d] > 0 && dirCountOn(ti) > 1;
-    const applyDropDir = ([ti, d]) => {
-      const prev = tiles[ti].dirs[d];
-      tiles[ti].dirs[d] = 0;
-      return () => { tiles[ti].dirs[d] = prev; };
-    };
-
-    pruneRulePass(shuffle(dirActions.slice(), rand), {
-      deadline, canAct: canDropDir, applyAct: applyDropDir, compileCurrent: compileTiles, mode: 'rules', fastUpto,
-    });
-
-    const { cachedRated } = pruneExactWithRollback({
-      buildPass2Actions: () => shuffle(dirActions.filter(canDropDir), rand),
-      deadline,
-      canAct: canDropDir,
-      applyAct: applyDropDir,
-      compileCurrent: compileTiles,
-      pruneNodeCap,
-      maxStrips: (rem) => (deepStrip ? rem.length : Math.max(2, Math.min(8, Math.ceil(rem.length * 0.45)))),
       wantUnsolved,
       isWithin,
       beginnerOnly,
@@ -177,7 +136,7 @@ export function generateMukkonnPuzzle({
       for (let d = 0; d < 4; d++) if (cl.dirs[d] > 0) { c++; distinctN.add(cl.dirs[d]); }
       if (c >= 2) multiDirTiles++;
     }
-    if (distinctN.size < 2 || multiDirTiles < 2) continue;
+    if (distinctN.size < 2 || multiDirTiles < (N <= 42 ? 2 : 5)) continue;
 
     const P = compileM(sortCell(fin));
     const rated = cachedRated || rate(P);

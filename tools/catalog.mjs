@@ -243,24 +243,16 @@ export const MANIFEST_META = {
     {
       name: 'Simple Loop',
       icon: '🔁',
-      blurb: 'Visit every single dot on the grid — Classic givens, Bonus themes, and Hybrids.',
+      blurb: 'Visit every single dot on the grid — Classic givens, Uchisoto, Entry-Exit, Double Back, Detour, Bonus themes, and Hybrids.',
       subs: {
         Classic: {
           icon: '📚',
           blurb: 'Visit every dot on an 8×8 grid guided by given lines, given walls, or both.',
         },
-        Bonus: {
-          icon: '🎁',
-          blurb: 'Themed Simple Loop variations: Swiss cheese and Symmetry.',
+        Uchisoto: {
+          icon: '◐',
+          blurb: 'Created by Naoki Inaba — visit every dot in one single loop while keeping every IN room inside the loop and every OUT room outside.',
         },
-        Hybrids: hybridsSubFor('Simple Loop'),
-      },
-    },
-    {
-      name: 'Labs',
-      icon: '🧪',
-      blurb: 'Curated spotlight loop genres — each with a Beginner intro and a full 8×8 book.',
-      subs: {
         'Entry-Exit': {
           icon: '🚪',
           blurb: 'Visit every dot in one single loop, entering and exiting every region exactly once (2 border crossings per room).',
@@ -273,10 +265,18 @@ export const MANIFEST_META = {
           icon: '↪️',
           blurb: 'Visit every dot in one single loop; each corner number counts the exact number of 90° turns the loop makes inside that region.',
         },
-        Uchisoto: {
-          icon: '◐',
-          blurb: 'Created by Naoki Inaba — visit every dot in one single loop while keeping every IN room inside the loop and every OUT room outside.',
+        Bonus: {
+          icon: '🎁',
+          blurb: 'Themed Simple Loop variations: Swiss cheese and Symmetry.',
         },
+        Hybrids: hybridsSubFor('Simple Loop'),
+      },
+    },
+    {
+      name: 'Labs',
+      icon: '🧪',
+      blurb: 'Experimental loop genres — each with a Beginner intro and an 8×8 (or 7×7) book.',
+      subs: {
         Myopia: {
           icon: '↔️',
           blurb: 'Arrows inside squares point toward the closest orthogonal loop segment(s).',
@@ -1602,13 +1602,13 @@ for (const [id, name, label, pair, blurb, cfg] of HYBRIDS) {
   });
 }
 
-// ============================================================ Labs (Novelties & Playtest Genres)
+// ============================================================ Simple Loop Sub-Genres (Uchisoto, Entry-Exit, Double Back, Detour)
 
 BOOK_RECIPES.push({
   id: 'entryexit-intro',
   name: 'Entry-Exit intro',
   label: '🌱 Intro (6×6–6×7)',
-  group: 'Labs',
+  group: 'Simple Loop',
   sub: 'Entry-Exit',
   glob: 'intro_entryexit_6x6,intro_entryexit_6x7',
   limit: 100,
@@ -1625,7 +1625,7 @@ addMultiTierBook({
   id: 'entryexit-8x8',
   name: 'Entry-Exit (8×8)',
   label: '🚪 Entry-Exit (8×8)',
-  group: 'Labs',
+  group: 'Simple Loop',
   sub: 'Entry-Exit',
   tiers: '50,200,200,50',
   blurb: '500 Entry-Exit puzzles across all four difficulties (Beginner through Expert), plus oversized 10×12 bonus finales.',
@@ -1637,7 +1637,7 @@ BOOK_RECIPES.push({
   id: 'doubleback-intro',
   name: 'Double Back intro',
   label: '🌱 Intro (6×6–6×7)',
-  group: 'Labs',
+  group: 'Simple Loop',
   sub: 'Double Back',
   glob: 'intro_doubleback_6x6,intro_doubleback_6x7',
   limit: 100,
@@ -1654,7 +1654,7 @@ addMultiTierBook({
   id: 'doubleback-8x8',
   name: 'Double Back (8×8)',
   label: '➿ Double Back (8×8)',
-  group: 'Labs',
+  group: 'Simple Loop',
   sub: 'Double Back',
   tiers: '50,200,200,50',
   expertPlus: 10,
@@ -1668,7 +1668,7 @@ BOOK_RECIPES.push({
   id: 'detour-intro',
   name: 'Detour intro',
   label: '🌱 Intro (6×6–6×7)',
-  group: 'Labs',
+  group: 'Simple Loop',
   sub: 'Detour',
   glob: 'intro_detour_6x6,intro_detour_6x7',
   limit: 100,
@@ -1685,7 +1685,7 @@ addMultiTierBook({
   id: 'detour-8x8',
   name: 'Detour (8×8)',
   label: '↪️ Detour (8×8)',
-  group: 'Labs',
+  group: 'Simple Loop',
   sub: 'Detour',
   tiers: '50,200,200,50',
   expertPlus: 10,
@@ -1699,7 +1699,7 @@ BOOK_RECIPES.push({
   id: 'uchisoto-intro',
   name: 'Uchisoto intro',
   label: '🌱 Intro (6×6–6×7)',
-  group: 'Labs',
+  group: 'Simple Loop',
   sub: 'Uchisoto',
   glob: 'intro_uchisoto_6x6,intro_uchisoto_6x7',
   limit: 100,
@@ -1716,11 +1716,13 @@ addMultiTierBook({
   id: 'simple-uchisoto-8x8',
   name: 'Uchisoto (8×8)',
   label: '◐ Uchisoto (8×8)',
-  group: 'Labs',
+  group: 'Simple Loop',
   sub: 'Uchisoto',
   blurb: '500 Uchisoto puzzles (created by Naoki Inaba) across Beginner through Expert — visit every dot while keeping every IN room inside and every OUT room outside.',
   pools: [{ group: 'uchisoto', pool: 'full_uchisoto_8x8', cols: 8, rows: 8, style: 'full-uchisoto', needs: [52, 204, 204, 52], budgetSec: 180, perPuzzleMs: 12000 }],
 });
+
+// ============================================================ Labs (Novelties & Playtest Genres)
 
 BOOK_RECIPES.push({
   id: 'intro-myopia',

@@ -657,11 +657,27 @@
     {
       "name": "Simple Loop",
       "icon": "🔁",
-      "blurb": "Visit every single dot on the grid — Classic givens, Bonus themes, and Hybrids.",
+      "blurb": "Visit every single dot on the grid — Classic givens, Uchisoto, Entry-Exit, Double Back, Detour, Bonus themes, and Hybrids.",
       "subs": {
         "Classic": {
           "icon": "📚",
           "blurb": "Visit every dot on an 8×8 grid guided by given lines, given walls, or both."
+        },
+        "Uchisoto": {
+          "icon": "◐",
+          "blurb": "Created by Naoki Inaba — visit every dot in one single loop while keeping every IN room inside the loop and every OUT room outside."
+        },
+        "Entry-Exit": {
+          "icon": "🚪",
+          "blurb": "Visit every dot in one single loop, entering and exiting every region exactly once (2 border crossings per room)."
+        },
+        "Double Back": {
+          "icon": "➿",
+          "blurb": "Visit every dot in one single loop, entering and exiting every region exactly twice (4 border crossings per room)."
+        },
+        "Detour": {
+          "icon": "↪️",
+          "blurb": "Visit every dot in one single loop; each corner number counts the exact number of 90° turns the loop makes inside that region."
         },
         "Bonus": {
           "icon": "🎁",
@@ -718,24 +734,8 @@
     {
       "name": "Labs",
       "icon": "🧪",
-      "blurb": "Curated spotlight loop genres — each with a Beginner intro and a full 8×8 book.",
+      "blurb": "Experimental loop genres — each with a Beginner intro and an 8×8 (or 7×7) book.",
       "subs": {
-        "Entry-Exit": {
-          "icon": "🚪",
-          "blurb": "Visit every dot in one single loop, entering and exiting every region exactly once (2 border crossings per room)."
-        },
-        "Double Back": {
-          "icon": "➿",
-          "blurb": "Visit every dot in one single loop, entering and exiting every region exactly twice (4 border crossings per room)."
-        },
-        "Detour": {
-          "icon": "↪️",
-          "blurb": "Visit every dot in one single loop; each corner number counts the exact number of 90° turns the loop makes inside that region."
-        },
-        "Uchisoto": {
-          "icon": "◐",
-          "blurb": "Created by Naoki Inaba — visit every dot in one single loop while keeping every IN room inside the loop and every OUT room outside."
-        },
         "Myopia": {
           "icon": "↔️",
           "blurb": "Arrows inside squares point toward the closest orthogonal loop segment(s)."
@@ -4951,7 +4951,7 @@
       "label": "🌱 Intro (6×6–6×7)",
       "file": "data/entryexit-intro.csv",
       "count": 100,
-      "group": "Labs",
+      "group": "Simple Loop",
       "sub": "Entry-Exit",
       "blurb": "Small 6×6 and 6×7 Beginner Entry-Exit warm-ups, easiest first.",
       "tiers": {
@@ -4965,7 +4965,7 @@
       "label": "🚪 Entry-Exit (8×8)",
       "file": "data/entryexit-8x8.csv",
       "count": 510,
-      "group": "Labs",
+      "group": "Simple Loop",
       "sub": "Entry-Exit",
       "blurb": "500 Entry-Exit puzzles across all four difficulties (Beginner through Expert), plus oversized 10×12 bonus finales.",
       "tiers": {
@@ -4982,7 +4982,7 @@
       "label": "🌱 Intro (6×6–6×7)",
       "file": "data/doubleback-intro.csv",
       "count": 100,
-      "group": "Labs",
+      "group": "Simple Loop",
       "sub": "Double Back",
       "blurb": "Small 6×6 and 6×7 Beginner Double Back warm-ups, easiest first.",
       "tiers": {
@@ -4996,7 +4996,7 @@
       "label": "➿ Double Back (8×8)",
       "file": "data/doubleback-8x8.csv",
       "count": 510,
-      "group": "Labs",
+      "group": "Simple Loop",
       "sub": "Double Back",
       "blurb": "500 Double Back puzzles across all four difficulties (Beginner through Expert), plus Expert+ and oversized 10×12 bonus finales.",
       "tiers": {
@@ -5013,7 +5013,7 @@
       "label": "🌱 Intro (6×6–6×7)",
       "file": "data/detour-intro.csv",
       "count": 100,
-      "group": "Labs",
+      "group": "Simple Loop",
       "sub": "Detour",
       "blurb": "Small 6×6 and 6×7 Beginner Detour warm-ups, easiest first.",
       "tiers": {
@@ -5027,7 +5027,7 @@
       "label": "↪️ Detour (8×8)",
       "file": "data/detour-8x8.csv",
       "count": 520,
-      "group": "Labs",
+      "group": "Simple Loop",
       "sub": "Detour",
       "blurb": "500 Detour puzzles across all four difficulties (Beginner through Expert), plus Expert+ and oversized 12×12 bonus finales.",
       "tiers": {
@@ -5044,7 +5044,7 @@
       "label": "🌱 Intro (6×6–6×7)",
       "file": "data/uchisoto-intro.csv",
       "count": 100,
-      "group": "Labs",
+      "group": "Simple Loop",
       "sub": "Uchisoto",
       "blurb": "Small 6×6 and 6×7 Beginner Uchisoto warm-ups (created by Naoki Inaba), easiest first.",
       "tiers": {
@@ -5058,7 +5058,7 @@
       "label": "◐ Uchisoto (8×8)",
       "file": "data/simple-uchisoto-8x8.csv",
       "count": 500,
-      "group": "Labs",
+      "group": "Simple Loop",
       "blurb": "500 Uchisoto puzzles (created by Naoki Inaba) across Beginner through Expert — visit every dot while keeping every IN room inside and every OUT room outside.",
       "sub": "Uchisoto",
       "tiers": {
@@ -5168,7 +5168,7 @@
       "label": "🌊 Water Walk (8×8)",
       "file": "data/waterwalk-8x8.csv",
       "count": 24,
-      "v": "0de9d87893",
+      "v": "c723479643",
       "tiers": {
         "Beginner": 4,
         "Medium": 8,
@@ -5216,7 +5216,7 @@
       "label": "🌱 Intro (6×6–6×7)",
       "file": "data/mukkonn-intro.csv",
       "count": 24,
-      "v": "0867ead50c",
+      "v": "f9516c5a16",
       "tiers": {
         "Beginner": 24
       },
@@ -5230,7 +5230,7 @@
       "label": "🧭 Mukkonn Enn (8×8)",
       "file": "data/mukkonn-8x8.csv",
       "count": 24,
-      "v": "4a505b5462",
+      "v": "406853f00a",
       "tiers": {
         "Beginner": 4,
         "Medium": 8,
@@ -5278,9 +5278,9 @@
       "label": "Armory",
       "group": "Hidden",
       "file": "data/armory.csv",
-      "count": 199,
+      "count": 197,
       "hidden": true,
-      "v": "643d6a7d15"
+      "v": "a6aa601208"
     }
   ]
 }

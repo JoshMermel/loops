@@ -239,7 +239,9 @@ export const RULE_NAMES = {
   wwShortMerge: 'Capped land merge too short',
   wwForcedWaterExit: 'Forced water exit',
   wwNoWaterEscape: 'Land section needs a water exit',
+  wwForcedPair: 'Water Walk forced pair',
   wwReachForce: 'Water Walk forced land reach',
+  wwExactTrap: 'Water Walk exact-length trap',
 
   // ---- Vertex Slitherlink
   vslitherZero: 'Vertex Slitherlink 0',

@@ -279,3 +279,131 @@ test('wwForcedWaterExit explains short-merge and invalid-loop causes accurately 
   assert.match(expLoop.text, /all-land loop/i, `badLoop text should mention invalid all-land loop, got: ${expLoop.text}`);
   assert.doesNotMatch(expLoop.text, /exceed 5/i, `badLoop text must not claim overshoot: ${expLoop.text}`);
 });
+
+test('wwForcedPair and wwExactTrap fire cleanly with explanations and are 100% sound on multi-solution boards', async () => {
+  const { findWwForcedPair, findWwExactTrap } = await import('../js/variants/waterwalk_rules.js');
+  const { solve, LOOP } = await import('../js/logic.js');
+  const edgeBetween = (P, r1, c1, r2, c2) => {
+    const u = r1 * P.cols + c1, v = r2 * P.cols + c2;
+    for (let d = 0; d < 4; d++) if (P.nb[u * 4 + d] === v) return P.ed[u * 4 + d];
+    return -1;
+  };
+
+  // Targeted test 1: wwForcedPair (skipBroke) — 3-exit clue 4 at (0,1) with water at (0,0) and a water-capped
+  // 2-dot land neighbor (0,2)-(0,3)-(1,3 water); skipping (0,1)-(1,1) forces (0,0)-(0,1)-(0,2) capped at 3 < 4.
+  const Pfp = compile({
+    name: 'ww_fp_test', rows: 3, cols: 4, clues: [],
+    waterwalk: [
+      { r: 0, c: 0, n: 0 }, { r: 0, c: 1, n: 4 }, { r: 1, c: 3, n: 0 },
+    ],
+  });
+  const stFp = initialState(Pfp);
+  stFp.e[edgeBetween(Pfp, 0, 2, 0, 3)] = E_ON;
+  stFp.e[edgeBetween(Pfp, 0, 3, 1, 3)] = E_ON;
+  const fpHits = findWwForcedPair(Pfp, stFp);
+  assert.ok(fpHits.length >= 1, 'wwForcedPair should fire when skipping exit caps stretch < n');
+  const fpDown = fpHits.find((h) => h.sets[0][1] === edgeBetween(Pfp, 0, 1, 1, 1) && h.sets[0][2] === E_ON);
+  assert.ok(fpDown, 'wwForcedPair should force (0,1)-(1,1) ON');
+  const fpExp = explainStep(Pfp, { rule: 'wwForcedPair', sets: fpDown.sets, info: fpDown.info });
+  assert.match(fpExp.text, /short of 4/i);
+
+  // Targeted test 2: wwExactTrap (stepComplete) — clue 2 at (0,1) with water at (0,0) already ON,
+  // water at (0,3) available at (0,2); stepping onto (0,2) completes 2 land dots and blocks (0,2)-(1,2),
+  // stranding required clue 3 at (1,2) which only has 2 exits left ((0,2)-(1,2) and (1,2)-(2,2)).
+  const Pet = compile({
+    name: 'ww_et_test', rows: 3, cols: 4, clues: [],
+    waterwalk: [
+      { r: 0, c: 0, n: 0 }, { r: 0, c: 1, n: 2 }, { r: 0, c: 3, n: 0 }, { r: 1, c: 2, n: 3 },
+    ],
+  });
+  const stEt = initialState(Pet);
+  stEt.e[edgeBetween(Pet, 0, 0, 0, 1)] = E_ON;
+  stEt.e[edgeBetween(Pet, 1, 1, 1, 2)] = E_OFF;
+  stEt.e[edgeBetween(Pet, 1, 2, 1, 3)] = E_OFF;
+  const etHits = findWwExactTrap(Pet, stEt);
+  const etHit = etHits.find((h) => h.sets[0][1] === edgeBetween(Pet, 0, 1, 0, 2) && h.sets[0][2] === E_OFF);
+  assert.ok(etHit, 'wwExactTrap should block (0,1)-(0,2) when exact-cap strands (1,2)');
+  const etExp = explainStep(Pet, { rule: 'wwExactTrap', sets: etHit.sets, info: etHit.info });
+  assert.match(etExp.text, /stranding/i);
+
+  // Multi-solution soundness fuzz on 100 random 5x5 Water Walk partial boards
+  let seed = 20261230;
+  const rng = () => {
+    seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const base5 = compile({ name: 'ww_b5', rows: 5, cols: 5, clues: [] });
+  let fpTotal = 0, etTotal = 0;
+  for (let trial = 0; trial < 100; trial++) {
+    const s = solve(base5, { limit: 1, maxNodes: 2000, rng });
+    if (!s.count) continue;
+    const e = s.solutions[0].e;
+    const N = 25;
+    const deg = new Uint8Array(N);
+    for (let x = 0; x < base5.numEdges; x++) if (e[x] === E_ON) { deg[base5.edgeA[x]]++; deg[base5.edgeB[x]]++; }
+    let start = -1;
+    for (let i = 0; i < N; i++) if (deg[i] === 2) { start = i; break; }
+    const seq = [];
+    let cur = start, prev = -1;
+    do {
+      seq.push(cur);
+      for (let d = 0; d < 4; d++) {
+        const x = base5.ed[cur * 4 + d];
+        if (x >= 0 && e[x] === E_ON && base5.nb[cur * 4 + d] !== prev) { prev = cur; cur = base5.nb[cur * 4 + d]; break; }
+      }
+    } while (cur !== start && seq.length <= N);
+    const isW = new Uint8Array(N);
+    for (let i = 0; i < N; i++) if (deg[i] === 0 && rng() < 0.35) isW[i] = 1;
+    for (let i = 0; i < seq.length; i++) {
+      if (rng() < 0.35) {
+        isW[seq[i]] = 1;
+        let run = 0, bad = false;
+        for (let j = 0; j < seq.length * 2; j++) {
+          if (isW[seq[j % seq.length]]) { run++; if (run >= 3) { bad = true; break; } } else run = 0;
+        }
+        if (bad) isW[seq[i]] = 0;
+      }
+    }
+    const firstW = seq.findIndex((u) => isW[u]);
+    const landLen = new Int16Array(N);
+    if (firstW < 0) {
+      for (const u of seq) landLen[u] = seq.length;
+    } else if (!seq.every((u) => isW[u])) {
+      let i = 0;
+      while (i < seq.length) {
+        if (isW[seq[(firstW + i) % seq.length]]) { i++; continue; }
+        const run = [];
+        while (i < seq.length && !isW[seq[(firstW + i) % seq.length]]) { run.push(seq[(firstW + i) % seq.length]); i++; }
+        for (const v of run) landLen[v] = run.length;
+      }
+    }
+    const waterwalk = [];
+    for (let i = 0; i < N; i++) {
+      const r = (i / 5) | 0, c = i % 5;
+      if (isW[i]) waterwalk.push({ r, c, n: 0 });
+      else if (deg[i] === 2 && rng() < 0.35) waterwalk.push({ r, c, n: landLen[i] });
+    }
+    if (!waterwalk.some((w) => w.n > 0)) continue;
+    const P = compile({ name: `ww_fuzz_${trial}`, rows: 5, cols: 5, clues: [], waterwalk });
+    const st = initialState(P);
+    const frac = 0.2 + rng() * 0.5;
+    for (let x = 0; x < P.numEdges; x++) if (P.edgeA[x] >= 0 && st.e[x] === 0 && rng() < frac) st.e[x] = e[x];
+    for (let x = 0; x < P.numEdges; x++) if (st.e[x] === E_ON) { st.cell[P.edgeA[x]] = LOOP; st.cell[P.edgeB[x]] = LOOP; }
+    const sub = solve(P, { limit: 30, maxNodes: 6000, state: st });
+    if (sub.count === 0) continue;
+    for (const [label, fn] of [['wwForcedPair', findWwForcedPair], ['wwExactTrap', findWwExactTrap]]) {
+      for (const h of fn(P, st)) {
+        if (label === 'wwForcedPair') fpTotal++; else etTotal++;
+        for (const [k, idx, val] of h.sets) {
+          if (k !== 'e') continue;
+          for (const sl of sub.solutions) {
+            assert.equal(sl.e[idx], val, `${label} unsound on trial ${trial} (sub.count=${sub.count})`);
+          }
+        }
+      }
+    }
+  }
+  assert.ok(fpTotal > 0 && etTotal > 0, `expected both rules to fire in fuzz (got fp=${fpTotal}, et=${etTotal})`);
+});

@@ -1960,27 +1960,24 @@
     "cols": 6,
     "hints": 1,
     "edges": "110000000000000000000000000000000000000000000000000000000000000000000000",
-    "text": "Leaving A1 right requires a straight arm of 5 segments, extending all the way to F1: draw 4 segments.",
+    "text": "The loop already runs right from A1 for its required 1 segment, so it must turn 90° at B1: cross out B1–C1.",
     "roles": {
       "clue": [
         0
       ],
       "area": [],
       "focus": [
-        5
+        1
       ],
       "problem": [],
       "exit": [],
       "path": []
     },
     "targets": {
-      "segOn": [
-        2,
-        4,
-        6,
-        8
+      "segOn": [],
+      "segOff": [
+        2
       ],
-      "segOff": [],
       "grayWhite": [],
       "grayBlack": [],
       "faceIn": [],
@@ -1999,10 +1996,10 @@
     "cols": 6,
     "hints": 4,
     "edges": "110000001001000000000000000000000000000000000000010000000001100000001000",
-    "text": "Leaving C1 right would merge with the segment already drawn past E1, exceeding length 2: cross out C1–D1.",
+    "text": "Leaving B1 right would merge with the segment already drawn past E1, exceeding length 3: cross out B1–C1.",
     "roles": {
       "clue": [
-        2
+        1
       ],
       "area": [],
       "focus": [
@@ -2015,7 +2012,7 @@
     "targets": {
       "segOn": [],
       "segOff": [
-        4
+        2
       ],
       "grayWhite": [],
       "grayBlack": [],
@@ -5047,14 +5044,14 @@
     "cols": 8,
     "hints": 4,
     "edges": "11000000000010010000000000000000000000000000000000000000000000000000000000000000000000000000000001000000000000011000000000001000",
-    "text": "Leaving A6 right (length 4) clashes with C6: it would pass straight through C6 with 2 segments left right, clashing with its 3: cross out A6–B6.",
+    "text": "Leaving C3 down (length 4) clashes with C5: it would pass straight through C5 with 2 segments left down, clashing with its 3: cross out C3–C4.",
     "roles": {
       "clue": [
-        40
+        18
       ],
       "area": [],
       "focus": [
-        42
+        34
       ],
       "problem": [],
       "exit": [],
@@ -5063,7 +5060,7 @@
     "targets": {
       "segOn": [],
       "segOff": [
-        80
+        37
       ],
       "grayWhite": [],
       "grayBlack": [],
@@ -5081,16 +5078,16 @@
     "name": "ARMORY-119",
     "rows": 8,
     "cols": 8,
-    "hints": 9,
-    "edges": "11211100000010010100000000000000010000000000000001000000000000000100002000000000010000000000000001000000000000011000000000001000",
-    "text": "If C8 does not leave right, it must leave up for 2 segments, which blocks exits around B7 and leaves it stranded: draw C8–D8.",
+    "hints": 16,
+    "edges": "11000010000010010000000000000000010000000000000000000000020000000000201012200000010020000100000001000020210000011000000000001000",
+    "text": "If C6 does not leave up, it must leave down for 1 segment, which blocks exits around B8 and leaves it stranded: draw C5–C6.",
     "roles": {
       "clue": [
-        58
+        42
       ],
       "area": [],
       "focus": [
-        49
+        57
       ],
       "problem": [],
       "exit": [],
@@ -5098,7 +5095,7 @@
     },
     "targets": {
       "segOn": [
-        116
+        69
       ],
       "segOff": [],
       "grayWhite": [],
@@ -7878,16 +7875,16 @@
     "faces": null
   },
   {
-    "rule": "wwReachForce",
+    "rule": "wwForcedPair",
     "tier": "Hard",
-    "weight": 30,
+    "weight": 28,
     "puzzle": 114,
     "name": "ARMORY-114",
     "rows": 8,
     "cols": 8,
     "hints": 8,
     "edges": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000200000000000010210202010000000010101000",
-    "text": "Without this edge, at most 2 land dots are reachable for the highlighted 3 — draw B8–C8.",
+    "text": "Skipping this exit at B8 forces both of its other exits, which caps the 3-land section at 2 (short of 3) — draw B8–C8.",
     "roles": {
       "clue": [
         57
@@ -7903,6 +7900,76 @@
         114
       ],
       "segOff": [],
+      "grayWhite": [],
+      "grayBlack": [],
+      "faceIn": [],
+      "faceOut": []
+    },
+    "chain": [],
+    "faces": null
+  },
+  {
+    "rule": "wwReachForce",
+    "tier": "Hard",
+    "weight": 30,
+    "puzzle": 112,
+    "name": "ARMORY-112",
+    "rows": 8,
+    "cols": 8,
+    "hints": 12,
+    "edges": "00000000000000000000000000000200000000000002010100000000001122010000000000021002000000001012000000000000000000000000000000000000",
+    "text": "Without this edge, at most 3 land dots are reachable for the highlighted 4 — draw F7–G7.",
+    "roles": {
+      "clue": [
+        54
+      ],
+      "area": [],
+      "focus": [],
+      "problem": [],
+      "exit": [],
+      "path": []
+    },
+    "targets": {
+      "segOn": [
+        106
+      ],
+      "segOff": [],
+      "grayWhite": [],
+      "grayBlack": [],
+      "faceIn": [],
+      "faceOut": []
+    },
+    "chain": [],
+    "faces": null
+  },
+  {
+    "rule": "wwExactTrap",
+    "tier": "Hard",
+    "weight": 34,
+    "puzzle": 114,
+    "name": "ARMORY-114",
+    "rows": 8,
+    "cols": 8,
+    "hints": 9,
+    "edges": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000200000000000010210202010010000010101000",
+    "text": "Stepping onto A1 completes all 3 land dots and cuts off every other land exit from the stretch, closing a premature mini-loop — cross out A1–B1.",
+    "roles": {
+      "clue": [
+        1
+      ],
+      "area": [],
+      "focus": [
+        0
+      ],
+      "problem": [],
+      "exit": [],
+      "path": []
+    },
+    "targets": {
+      "segOn": [],
+      "segOff": [
+        0
+      ],
       "grayWhite": [],
       "grayBlack": [],
       "faceIn": [],
@@ -7999,16 +8066,16 @@
     "rule": "mukkonnProtectExit",
     "tier": "Hard",
     "weight": 34,
-    "puzzle": 176,
-    "name": "ARMORY-176",
+    "puzzle": 119,
+    "name": "ARMORY-119",
     "rows": 8,
     "cols": 8,
-    "hints": 4,
-    "edges": "11000000000010010000000000000000000000000000000000000000000000000000000000000000000000000000000001000000000000011000000000001000",
-    "text": "Crossing out H5–H6 would eliminate too many valid exits of the Mukkonn Enn clue at H4, leaving fewer than 2 ways through: draw H5–H6.",
+    "hints": 10,
+    "edges": "11000000000010010000000000000000000000000000000000000000020000000000201012200000000000000000000001000000200000011000000000001000",
+    "text": "Crossing out D1–E1 would eliminate too many valid exits of the Mukkonn Enn clue at C1, leaving fewer than 2 ways through: draw D1–E1.",
     "roles": {
       "clue": [
-        31
+        2
       ],
       "area": [],
       "focus": [],
@@ -8018,7 +8085,7 @@
     },
     "targets": {
       "segOn": [
-        79
+        6
       ],
       "segOff": [],
       "grayWhite": [],
@@ -8033,28 +8100,28 @@
     "rule": "mukkonnPair",
     "tier": "Hard",
     "weight": 42,
-    "puzzle": 177,
-    "name": "ARMORY-177",
+    "puzzle": 119,
+    "name": "ARMORY-119",
     "rows": 8,
     "cols": 8,
-    "hints": 25,
-    "edges": "11000010211110010100000000201102010020000200100101000000000000000110000000000000120001000200000011020001010000011010102010001000",
-    "text": "If E4 does not leave down, it must leave left (length 3), which breaks the Mukkonn Enn clue at B4: draw E4–E5.",
+    "hints": 22,
+    "edges": "11000010000010010000010000000000010002000000000000000100020000000000211012200001010020000100000001100020210000011000100000001000",
+    "text": "If C1 does not leave right, it must leave down (length 2), which breaks the Mukkonn Enn clue at B3: draw C1–D1.",
     "roles": {
       "clue": [
-        28
+        2
       ],
       "area": [],
       "focus": [],
       "problem": [
-        25
+        17
       ],
       "exit": [],
       "path": []
     },
     "targets": {
       "segOn": [
-        57
+        4
       ],
       "segOff": [],
       "grayWhite": [],
@@ -8148,8 +8215,8 @@
     "rule": "faceSlither",
     "tier": "Hard",
     "weight": 30,
-    "puzzle": 178,
-    "name": "ARMORY-178",
+    "puzzle": 176,
+    "name": "ARMORY-176",
     "rows": 8,
     "cols": 8,
     "hints": 36,
@@ -8238,8 +8305,8 @@
     "rule": "shadePocketWall",
     "tier": "Hard",
     "weight": 33,
-    "puzzle": 179,
-    "name": "ARMORY-179",
+    "puzzle": 177,
+    "name": "ARMORY-177",
     "rows": 8,
     "cols": 8,
     "hints": 30,
@@ -8345,8 +8412,8 @@
     "rule": "blackStraightShade",
     "tier": "Hard",
     "weight": 36,
-    "puzzle": 180,
-    "name": "ARMORY-180",
+    "puzzle": 178,
+    "name": "ARMORY-178",
     "rows": 8,
     "cols": 8,
     "hints": 21,
@@ -8393,8 +8460,8 @@
     "rule": "checkerParity",
     "tier": "Hard",
     "weight": 36,
-    "puzzle": 181,
-    "name": "ARMORY-181",
+    "puzzle": 179,
+    "name": "ARMORY-179",
     "rows": 7,
     "cols": 6,
     "hints": 12,
@@ -8499,8 +8566,8 @@
     "rule": "blackBothTurnsFail",
     "tier": "Hard",
     "weight": 42,
-    "puzzle": 182,
-    "name": "ARMORY-182",
+    "puzzle": 180,
+    "name": "ARMORY-180",
     "rows": 8,
     "cols": 8,
     "hints": 11,
@@ -8539,8 +8606,8 @@
     "rule": "twoEndsJoin",
     "tier": "Hard",
     "weight": 44,
-    "puzzle": 183,
-    "name": "ARMORY-183",
+    "puzzle": 181,
+    "name": "ARMORY-181",
     "rows": 7,
     "cols": 7,
     "hints": 37,
@@ -8582,8 +8649,8 @@
     "rule": "chokepoint",
     "tier": "Hard",
     "weight": 48,
-    "puzzle": 184,
-    "name": "ARMORY-184",
+    "puzzle": 182,
+    "name": "ARMORY-182",
     "rows": 7,
     "cols": 7,
     "hints": 8,
@@ -8684,8 +8751,8 @@
     "rule": "shadeConnectClue",
     "tier": "Hard",
     "weight": 51,
-    "puzzle": 185,
-    "name": "ARMORY-185",
+    "puzzle": 183,
+    "name": "ARMORY-183",
     "rows": 8,
     "cols": 8,
     "hints": 27,
@@ -8736,8 +8803,8 @@
     "rule": "parityPocket",
     "tier": "Hard",
     "weight": 52,
-    "puzzle": 186,
-    "name": "ARMORY-186",
+    "puzzle": 184,
+    "name": "ARMORY-184",
     "rows": 8,
     "cols": 8,
     "hints": 40,
@@ -8780,8 +8847,8 @@
     "rule": "straightFaceCut",
     "tier": "Hard",
     "weight": 54,
-    "puzzle": 187,
-    "name": "ARMORY-187",
+    "puzzle": 185,
+    "name": "ARMORY-185",
     "rows": 8,
     "cols": 8,
     "hints": 28,
@@ -8832,8 +8899,8 @@
     "rule": "chokepointArea",
     "tier": "Hard",
     "weight": 64,
-    "puzzle": 188,
-    "name": "ARMORY-188",
+    "puzzle": 186,
+    "name": "ARMORY-186",
     "rows": 7,
     "cols": 7,
     "hints": 14,
@@ -8887,8 +8954,8 @@
     "rule": "parityForces",
     "tier": "Hard",
     "weight": 68,
-    "puzzle": 189,
-    "name": "ARMORY-189",
+    "puzzle": 187,
+    "name": "ARMORY-187",
     "rows": 8,
     "cols": 8,
     "hints": 40,
@@ -8942,8 +9009,8 @@
     "rule": "symmetry",
     "tier": "Hard",
     "weight": 70,
-    "puzzle": 190,
-    "name": "ARMORY-190",
+    "puzzle": 188,
+    "name": "ARMORY-188",
     "rows": 8,
     "cols": 8,
     "hints": 44,
@@ -8991,8 +9058,8 @@
     "rule": "slither3Bounded",
     "tier": "Expert",
     "weight": 80,
-    "puzzle": 191,
-    "name": "ARMORY-191",
+    "puzzle": 189,
+    "name": "ARMORY-189",
     "rows": 8,
     "cols": 8,
     "hints": 11,
@@ -9125,8 +9192,8 @@
     "rule": "corralEscape",
     "tier": "Expert",
     "weight": 80,
-    "puzzle": 192,
-    "name": "ARMORY-192",
+    "puzzle": 190,
+    "name": "ARMORY-190",
     "rows": 8,
     "cols": 8,
     "hints": 33,
@@ -9174,8 +9241,8 @@
     "rule": "corralReachCut",
     "tier": "Expert",
     "weight": 81,
-    "puzzle": 193,
-    "name": "ARMORY-193",
+    "puzzle": 191,
+    "name": "ARMORY-191",
     "rows": 8,
     "cols": 8,
     "hints": 35,
@@ -9223,8 +9290,8 @@
     "rule": "corralCapStarve",
     "tier": "Expert",
     "weight": 82,
-    "puzzle": 194,
-    "name": "ARMORY-194",
+    "puzzle": 192,
+    "name": "ARMORY-192",
     "rows": 8,
     "cols": 8,
     "hints": 15,
@@ -9272,8 +9339,8 @@
     "rule": "corralSameLineBreak",
     "tier": "Expert",
     "weight": 82,
-    "puzzle": 195,
-    "name": "ARMORY-195",
+    "puzzle": 193,
+    "name": "ARMORY-193",
     "rows": 8,
     "cols": 8,
     "hints": 16,
@@ -9324,8 +9391,8 @@
     "rule": "faceSlitherChain",
     "tier": "Expert",
     "weight": 83,
-    "puzzle": 196,
-    "name": "ARMORY-196",
+    "puzzle": 194,
+    "name": "ARMORY-194",
     "rows": 6,
     "cols": 6,
     "hints": 11,
@@ -9422,8 +9489,8 @@
     "rule": "tryEdge",
     "tier": "Expert",
     "weight": 120,
-    "puzzle": 197,
-    "name": "ARMORY-197",
+    "puzzle": 195,
+    "name": "ARMORY-195",
     "rows": 8,
     "cols": 8,
     "hints": 16,
@@ -9457,8 +9524,8 @@
     "rule": "imagineLocal",
     "tier": "Hard",
     "weight": 63,
-    "puzzle": 198,
-    "name": "ARMORY-198",
+    "puzzle": 196,
+    "name": "ARMORY-196",
     "rows": 7,
     "cols": 7,
     "hints": 13,
@@ -9549,8 +9616,8 @@
     "rule": "imagineChain",
     "tier": "Expert",
     "weight": 88,
-    "puzzle": 199,
-    "name": "ARMORY-199",
+    "puzzle": 197,
+    "name": "ARMORY-197",
     "rows": 7,
     "cols": 7,
     "hints": 15,
