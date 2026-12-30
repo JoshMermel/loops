@@ -114,7 +114,7 @@ export const MANIFEST_META = {
         },
         'Sheep & Wolves': {
           icon: '🐑',
-          blurb: 'Slitherlink with sheep (inside the loop) and wolves (outside) across four sizes and varied clue balances.',
+          blurb: 'Slitherlink with sheep (inside the loop) and wolves (outside) across three sizes and varied clue balances.',
         },
         'Block Slitherlink': {
           icon: '🧩',
@@ -821,13 +821,6 @@ addMultiTierBook({
   blurb: '500 classic 10×10 Sheep & Wolves Slitherlink puzzles (Beginner through Expert) — keep every sheep inside the loop and every wolf outside, across varied clue balances, plus Expert+ bonus puzzles.',
   pools: [{ group: 'slither-sheep', pool: 'slither_sheep_11x11', cols: 11, rows: 11, style: 'slither-inout', mixPalette: PAL_SLITHER_SHEEP, needs: [70, 280, 280, 70], budgetSec: 600, perPuzzleMs: 18000 }],
   expertPlusPools: [{ group: 'slither-sheep-ep', pool: 'slither_sheep_11x11', cols: 11, rows: 11, style: 'slither-inout', mixPalette: PAL_SLITHER_SHEEP_EP, tier: 'Expert+', totalTier: 10, budgetSec: 360, perPuzzleMs: 60000 }],
-});
-addMultiTierBook({
-  id: 'slither-sheep-12x12', name: 'Sheep & Wolves (12×12)', label: '🔷 12×12', group: 'Slitherlink', sub: 'Sheep & Wolves',
-  tiers: '50,200,200,50', expertPlus: 10, stratifyMix: true, mixTargets: [0.20, 0.50, 0.30],
-  blurb: '500 big 12×12 Sheep & Wolves Slitherlink puzzles (Beginner through Expert) — keep every sheep inside the loop and every wolf outside, across varied clue balances, plus Expert+ bonus puzzles.',
-  pools: [{ group: 'slither-sheep-large', pool: 'slither_sheep_13x13', cols: 13, rows: 13, style: 'slither-inout', mixPalette: PAL_SLITHER_SHEEP, needs: [70, 280, 280, 70], budgetSec: 1200, perPuzzleMs: 25000 }],
-  expertPlusPools: [{ group: 'slither-sheep-ep', pool: 'slither_sheep_13x13', cols: 13, rows: 13, style: 'slither-inout', mixPalette: PAL_SLITHER_SHEEP_EP, tier: 'Expert+', totalTier: 10, budgetSec: 360, perPuzzleMs: 60000 }],
 });
 addMultiTierBook({
   id: 'slither-sheep-10x16', name: 'Sheep & Wolves (10×16)', label: '📏 10×16', group: 'Slitherlink', sub: 'Sheep & Wolves',

@@ -114,7 +114,7 @@
         },
         "Sheep & Wolves": {
           "icon": "🐑",
-          "blurb": "Slitherlink with sheep (inside the loop) and wolves (outside) across four sizes and varied clue balances."
+          "blurb": "Slitherlink with sheep (inside the loop) and wolves (outside) across three sizes and varied clue balances."
         },
         "Block Slitherlink": {
           "icon": "🧩",
@@ -1671,23 +1671,6 @@
       "group": "Slitherlink",
       "sub": "Sheep & Wolves",
       "blurb": "500 classic 10×10 Sheep & Wolves Slitherlink puzzles (Beginner through Expert) — keep every sheep inside the loop and every wolf outside, across varied clue balances, plus Expert+ bonus puzzles."
-    },
-    {
-      "id": "slither-sheep-12x12",
-      "name": "Sheep & Wolves (12×12)",
-      "label": "🔷 12×12",
-      "file": "data/slither-sheep-12x12.csv",
-      "count": 501,
-      "v": "90e2f2b27e",
-      "tiers": {
-        "Beginner": 50,
-        "Medium": 200,
-        "Hard": 200,
-        "Expert": 51
-      },
-      "group": "Slitherlink",
-      "sub": "Sheep & Wolves",
-      "blurb": "500 big 12×12 Sheep & Wolves Slitherlink puzzles (Beginner through Expert) — keep every sheep inside the loop and every wolf outside, across varied clue balances, plus Expert+ bonus puzzles."
     },
     {
       "id": "slither-sheep-10x16",

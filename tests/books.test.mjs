@@ -128,7 +128,7 @@ test('following hints from an empty board solves shipped Beginner and Medium puz
     'hybrid-slither-masyu',
     'hybrid-slither-simple',
     'simple-sym-8x8',
-    'slither-swiss-10x10', 'slither-sym-9x9', 'slither-all3-8x8', 'slither-no3-7x7', 'slither-odd-7x7', 'slither-patterns', 'slither-sheep-7x7', 'slither-sheep-10x10', 'slither-sheep-12x12', 'slither-sheep-10x16',
+    'slither-swiss-10x10', 'slither-sym-9x9', 'slither-all3-8x8', 'slither-no3-7x7', 'slither-odd-7x7', 'slither-patterns', 'slither-sheep-7x7', 'slither-sheep-10x10', 'slither-sheep-10x16',
     'blockslither-intro', 'blockslither-jigsaw-8x8', 'blockslither-jigsaw-10x10', 'blockslither-pentomino', 'blockslither-center-8x8', 'blockslither-quad-12x12',
     'midloop-7x7-beginner', 'midloop-7x7-medium',
     'midloop-10x10-beginner', 'midloop-10x10-medium',
@@ -211,7 +211,7 @@ test('following hints from an empty board solves shipped Beginner and Medium puz
   }
 });
 
-test('docs/how_to_solve.md and docs/how_to_solve.html exist with all referenced images and launch assets', () => {
+test('docs/how_to_solve.html and docs/how_to_solve.md pointer exist with all referenced images and launch assets', () => {
   const mdPath = path.join(root, 'docs', 'how_to_solve.md');
   const htmlPath = path.join(root, 'docs', 'how_to_solve.html');
   assert.ok(fs.existsSync(mdPath));
@@ -220,11 +220,10 @@ test('docs/how_to_solve.md and docs/how_to_solve.html exist with all referenced 
   assert.ok(fs.existsSync(path.join(root, 'og-image.png')));
   assert.ok(fs.existsSync(path.join(root, 'apple-touch-icon.png')));
   const md = fs.readFileSync(mdPath, 'utf8');
+  assert.ok(md.includes('https://joshmermelstein.com/loops/docs/how_to_solve.html'), 'docs/how_to_solve.md should link to the live HTML guide');
   const html = fs.readFileSync(htmlPath, 'utf8');
-  const imgs = [...md.matchAll(/src="(images\/[^"]+)"/g)].map((m) => m[1]);
-  const htmlImgs = [...html.matchAll(/src="(images\/[^"]+)"/g)].map((m) => m[1]);
+  const imgs = [...html.matchAll(/src="(images\/[^"]+)"/g)].map((m) => m[1]);
   assert.ok(imgs.length >= 30, `expected >= 30 rule illustrations, got ${imgs.length}`);
-  assert.deepEqual(htmlImgs, imgs, 'docs/how_to_solve.html and .md image lists should match');
   for (const rel of imgs) {
     assert.ok(fs.existsSync(path.join(root, 'docs', rel)), `missing doc image docs/${rel}`);
   }

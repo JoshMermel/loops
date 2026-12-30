@@ -1204,7 +1204,7 @@ if (!isSaveData()) {
     else ensureHelpCards();
   }, 1800);
 }
-// Don't auto-open help or changelog if deep-linking directly to a puzzle (e.g. from docs/how_to_solve.md or shared links)
+// Don't auto-open help or changelog if deep-linking directly to a puzzle (e.g. from docs/how_to_solve.html or shared links)
 const isFirstVisit = !store.get(KEY_SEEN_HELP);
 const initParams = new URLSearchParams(location.search);
 const isDeepLink = initParams.has('book') || initParams.has('p');
@@ -1376,7 +1376,7 @@ document.addEventListener('keydown', (e) => {
   else if (!mod && !e.altKey && e.key === 'ArrowRight') step(1);
 });
 
-// Localhost-only debug & capture hook (used by optional Playwright script tools/capture_how_to_images.py).
+// Localhost-only debug hook for inspecting state and stepping hints in devtools.
 if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
   window.__loops = {
     get state() { return state; },

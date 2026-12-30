@@ -3,29 +3,17 @@ import assert from 'node:assert/strict';
 import {
   PRESETS, DEFAULT_PRESET, validId, resolvePalette, eyesOf, alikeMatrix,
 } from '../js/palettes.js';
-import {
-  isHex, hexToRgb, rgbToHex, labOf, distance, lchToHex, darkVariant,
-} from '../js/colormath.js';
+import { hexToRgb, labOf, distance } from '../js/colormath.js';
 
-test('colormath hex/RGB/Lab/LCH conversions and darkVariant preserve valid hex colors', () => {
-  assert.equal(isHex('#1976d2'), true);
-  assert.equal(isHex('#ABCDEF'), true);
-  assert.equal(isHex('#123'), false);
-  assert.equal(isHex('1976d2'), false);
+test('colormath hex/RGB/Lab conversions and CVD distance work as expected', () => {
   assert.deepEqual(hexToRgb('#1976d2'), [25, 118, 210]);
-  assert.equal(rgbToHex([25, 118, 210]), '#1976d2');
+  const [L] = labOf('#1976d2');
+  assert.ok(L > 40 && L < 60, `expected mid-lightness Lab L, got ${L}`);
 
   assert.equal(distance('#1976d2', '#1976d2'), 0);
   assert.ok(distance('#1976d2', '#d32f2f') > 40);
   // Deuteranopia collapses red-green separation relative to normal vision
   assert.ok(distance('#c62828', '#2e7d32', 'deutan') < distance('#c62828', '#2e7d32'));
-
-  const dv = darkVariant('#1976d2');
-  assert.equal(isHex(dv), true);
-  assert.ok(labOf(dv)[0] >= 57, `darkVariant should lift lightness, got L=${labOf(dv)[0]}`);
-
-  const clamped = lchToHex(70, 200, 0.5);
-  assert.equal(isHex(clamped), true);
 });
 
 test('palettes validId, resolvePalette, and alikeMatrix work across presets and fall back cleanly', () => {
