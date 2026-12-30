@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import {
   bookPathOf, bookPathsOf, countTextForBook, resolvePickerView, classifyBrowseSections,
   buildArmoryBrowseSections, booksUnderPickerPath, pickRandomBook, pickRandomPuzzleIndex,
-  renderBookPickerDom,
+  builderPresetForPath, renderBookPickerDom,
 } from '../js/bookpicker.js';
 import { formatHintHeader } from '../js/hint_ui.js';
 import { createOfflineUI } from '../js/offline_ui.js';
@@ -864,10 +864,12 @@ test('renderBookPickerDom binds onPrefetch on book rows and single-book cards wh
   const prevDoc = globalThis.document;
   const makeNode = (tag) => {
     const listeners = new Map();
+    let _text = '';
     const n = {
       tag,
       className: '',
-      textContent: '',
+      get textContent() { return _text; },
+      set textContent(v) { _text = String(v); this.children.length = 0; },
       children: [],
       attrs: new Map(),
       classList: { toggle() {}, add() {}, remove() {} },
@@ -922,6 +924,61 @@ test('renderBookPickerDom binds onPrefetch on book rows and single-book cards wh
     rows[1].fire('focus');        // m2 -> prefetched
     rows[1].fire('touchstart');   // m2 -> prefetched
     assert.deepEqual(prefetched, ['m2', 'm2']);
+
+    // Top-row Build custom button: prominent at root without bottom duplicate card, genre-aware inside folders, surfaces saved custom shelf at top
+    const opened = [];
+    let warmed = 0;
+    const withCustom = [
+      ...books,
+      { id: 'file:custom-builder', name: 'Custom Builder', group: 'Puzzle Builder', count: 3 },
+    ];
+    renderBookPickerDom({
+      body, groups, books: withCustom, path: [], solvedCounts: {}, currentBookId: 'm1',
+      onPick: () => {}, onNavigate: () => {},
+      onOpenBuilder: (p, preset) => opened.push({ p, preset }),
+      onWarmBuilder: () => { warmed++; },
+      onRandom: () => {},
+    });
+    const rootBuild = collectByClass(body, 'bp-builder-btn');
+    assert.equal(rootBuild.length, 1);
+    assert.equal(rootBuild[0].textContent, '🛠 Build custom');
+    assert.equal(collectByClass(body, 'bp-card').some((c) => c.textContent.includes('Puzzle Builder')), false, 'no duplicate bottom Puzzle Builder card');
+    assert.equal(collectByClass(body, 'bp-custom-shelf').length, 1, 'saved custom puzzles shelf appears at top');
+    rootBuild[0].fire('pointerenter');
+    rootBuild[0].fire('click');
+    assert.equal(warmed, 1);
+    assert.deepEqual(opened[0], { p: [], preset: null });
+
+    // Inside Masyu folder: shorter label + Masyu preset patch
+    renderBookPickerDom({
+      body, groups, books: withCustom, path: ['Masyu', 'Classic'], solvedCounts: {}, currentBookId: 'm1',
+      onPick: () => {}, onNavigate: () => {},
+      onOpenBuilder: (p, preset) => opened.push({ p, preset }),
+      onRandom: () => {},
+    });
+    const subBuild = collectByClass(body, 'bp-builder-btn');
+    assert.equal(subBuild.length, 1);
+    assert.equal(subBuild[0].textContent, '🛠 Build');
+    subBuild[0].fire('click');
+    assert.equal(opened[1].preset.masyu, 'wb');
+    assert.equal(opened[1].preset.slither, 'none');
+
+    // Pure preset mapping checks across families, hybrids, Simple Loop sub-genres, and Labs
+    assert.equal(builderPresetForPath([]), null);
+    assert.equal(builderPresetForPath(['Start here']), null);
+    assert.equal(builderPresetForPath(['Labs', 'Stuck Endgames']), null);
+    assert.equal(builderPresetForPath(['Labs', 'Water Walk']), null);
+    assert.equal(builderPresetForPath(['Labs', 'Vertex Slitherlink']).vslither, true);
+    assert.equal(builderPresetForPath(['Labs', 'Maxi Loop']).regions, 'maxiloop');
+    assert.equal(builderPresetForPath(['Simple Loop', 'Detour']).regions, 'detour');
+    assert.equal(builderPresetForPath(['Slitherlink', 'Sheep & Wolves']).uchisoto, true);
+    const hyb = builderPresetForPath(['Corral', 'Hybrids', 'Slitherlink']);
+    assert.equal(hyb.corral, 'in');
+    assert.equal(hyb.slither, 'standard');
+    const simpleHyb = builderPresetForPath(['Masyu', 'Hybrids', 'Simple Loop']);
+    assert.equal(simpleHyb.masyu, 'wb');
+    assert.equal(simpleHyb.fullBoard, true);
+    assert.equal(simpleHyb.givens, 'none');
   } finally {
     globalThis.document = prevDoc;
   }

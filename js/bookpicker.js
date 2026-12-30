@@ -199,9 +199,74 @@ export function resolvePickerView(baseGroups, allBooks, path = [], solvedCounts 
   return { kind: 'branch', title, blurb: origNode.meta?.blurb || '', backLabel, backPath, cards, direct };
 }
 
+const EMPTY_BUILDER_ELEMENTS = {
+  masyu: 'none',
+  geradeweg: false,
+  shingoki: 'none',
+  balance: 'none',
+  midloop: 'none',
+  slither: 'none',
+  vslither: false,
+  corral: 'none',
+  castle: 'none',
+  uchisoto: false,
+  myopia: 'none',
+  regions: 'none',
+  fullBoard: false,
+  givens: 'none',
+  swiss: false,
+  symmetry: 'none',
+};
+
+const FAMILY_PRESET = {
+  Masyu: { masyu: 'wb' },
+  Slitherlink: { slither: 'standard' },
+  'Mid-loop': { midloop: 'both' },
+  'Castle Wall': { castle: 'mixed' },
+  Corral: { corral: 'in' },
+  Geradeweg: { geradeweg: true },
+  Shingoki: { shingoki: 'wb' },
+  'Balance Loop': { balance: 'wb' },
+  'Simple Loop': { fullBoard: true, givens: 'both' },
+};
+
+/**
+ * Return a Puzzle Builder recipe patch matching a Book Picker folder path (e.g. `['Corral']` or
+ * `['Masyu', 'Hybrids', 'Slitherlink']`), or `null` at root / unsupported folders (keeping saved recipe).
+ */
+export function builderPresetForPath(path) {
+  if (!Array.isArray(path) || !path.length) return null;
+  const [g, sub, sub2] = path;
+  if (g === 'Labs') {
+    if (sub === 'Myopia') return { ...EMPTY_BUILDER_ELEMENTS, myopia: 'standard' };
+    if (sub === 'Vertex Slitherlink') return { ...EMPTY_BUILDER_ELEMENTS, vslither: true };
+    if (sub === 'Maxi Loop') return { ...EMPTY_BUILDER_ELEMENTS, regions: 'maxiloop' };
+    return null;
+  }
+  if (g === 'Simple Loop') {
+    if (sub === 'Uchisoto') return { ...EMPTY_BUILDER_ELEMENTS, uchisoto: true, fullBoard: true };
+    if (sub === 'Entry-Exit') return { ...EMPTY_BUILDER_ELEMENTS, regions: 'entry-exit' };
+    if (sub === 'Double Back') return { ...EMPTY_BUILDER_ELEMENTS, regions: 'double-back' };
+    if (sub === 'Detour') return { ...EMPTY_BUILDER_ELEMENTS, regions: 'detour' };
+  }
+  if (g === 'Slitherlink' && sub === 'Sheep & Wolves') {
+    return { ...EMPTY_BUILDER_ELEMENTS, slither: 'standard', uchisoto: true };
+  }
+  const base = FAMILY_PRESET[g];
+  if (!base) return null;
+  if (sub === 'Hybrids' && sub2 && FAMILY_PRESET[sub2]) {
+    const other = FAMILY_PRESET[sub2];
+    const merged = { ...EMPTY_BUILDER_ELEMENTS, ...base, ...other };
+    // Hybrid with Simple Loop means fullBoard without extra givens required
+    if (g === 'Simple Loop' || sub2 === 'Simple Loop') merged.givens = 'none';
+    return merged;
+  }
+  return { ...EMPTY_BUILDER_ELEMENTS, ...base };
+}
+
 export function renderBookPickerDom({
   body, groups, books, path, solvedCounts, currentBookId, onPick, onNavigate,
-  onOpenBuilder = null, onRemoveBook = null, onRandom = null, onPrefetch = null,
+  onOpenBuilder = null, onWarmBuilder = null, onRemoveBook = null, onRandom = null, onPrefetch = null,
 }) {
   body.textContent = '';
   const el = (tag, cls, text) => {
@@ -217,18 +282,15 @@ export function renderBookPickerDom({
     node.addEventListener('focus', trigger, { passive: true });
     node.addEventListener('touchstart', trigger, { passive: true });
   };
-  const effGroups = [...groups];
-  if (onOpenBuilder && !effGroups.some((g) => g.name === 'Puzzle Builder')) {
-    effGroups.push({
-      name: 'Puzzle Builder',
-      icon: '🛠',
-      blurb: 'Mix & match genres, sizes, and modifiers on demand.',
-    });
-  }
-  const view = resolvePickerView(effGroups, books, path, solvedCounts, currentBookId);
+  const customBook = books.find((b) => b.group === 'Puzzle Builder' && !b.hidden) || null;
+  const pickerBooks = !path.length && onOpenBuilder && customBook
+    ? books.filter((b) => b !== customBook)
+    : books;
+  const view = resolvePickerView(groups, pickerBooks, path, solvedCounts, currentBookId);
   const scopeBooks = onRandom ? booksUnderPickerPath(books, path) : [];
+  const showTopBuilder = Boolean(onOpenBuilder && !(path.length === 1 && path[0] === 'Puzzle Builder'));
 
-  if (view.backPath || scopeBooks.length) {
+  if (view.backPath || scopeBooks.length || showTopBuilder) {
     const topRow = el('div', 'bp-top-row');
     if (view.backPath) {
       const back = el('button', 'bp-back', view.backLabel);
@@ -236,38 +298,83 @@ export function renderBookPickerDom({
       back.addEventListener('click', () => onNavigate(view.backPath));
       topRow.append(back);
     }
-    if (scopeBooks.length) {
-      const scopeLabel = view.title ? `Open a random unsolved ${view.title} puzzle` : 'Open a random unsolved puzzle';
-      const rnd = el('button', 'bp-random-btn', '🎲 Random puzzle');
-      rnd.type = 'button';
-      rnd.title = scopeLabel;
-      rnd.setAttribute('aria-label', scopeLabel);
-      rnd.addEventListener('click', () => onRandom(scopeBooks, path));
-      topRow.append(rnd);
+    if (showTopBuilder || scopeBooks.length) {
+      const actions = el('div', 'bp-top-actions');
+      if (showTopBuilder) {
+        const preset = builderPresetForPath(path);
+        const build = el('button', 'bp-builder-btn', view.backPath ? '🛠 Build' : '🛠 Build custom');
+        build.type = 'button';
+        build.title = preset ? `Build a custom ${path.filter((p) => p !== 'Hybrids').join(' · ')} puzzle` : 'Build a custom puzzle';
+        build.setAttribute('aria-label', build.title);
+        build.addEventListener('click', () => onOpenBuilder(path, preset));
+        if (onWarmBuilder) {
+          build.addEventListener('pointerenter', onWarmBuilder, { passive: true, once: true });
+          build.addEventListener('focus', onWarmBuilder, { passive: true, once: true });
+          build.addEventListener('touchstart', onWarmBuilder, { passive: true, once: true });
+        }
+        actions.append(build);
+      }
+      if (scopeBooks.length) {
+        const scopeLabel = view.title ? `Open a random unsolved ${view.title} puzzle` : 'Open a random unsolved puzzle';
+        const rnd = el('button', 'bp-random-btn', view.backPath ? '🎲 Random' : '🎲 Random puzzle');
+        rnd.type = 'button';
+        rnd.title = scopeLabel;
+        rnd.setAttribute('aria-label', scopeLabel);
+        rnd.addEventListener('click', () => onRandom(scopeBooks, path));
+        actions.append(rnd);
+      }
+      topRow.append(actions);
     }
     body.append(topRow);
   }
   if (view.title) body.append(el('h3', 'bp-title', view.title));
   if (view.blurb) body.append(el('p', 'bp-blurb', view.blurb));
 
-  if (onOpenBuilder && path.length === 1 && path[0] === 'Puzzle Builder') {
-    const buildBtn = el('button', 'bp-action-btn', '+ Build a puzzle');
-    buildBtn.type = 'button';
-    buildBtn.addEventListener('click', () => onOpenBuilder());
-    body.append(buildBtn);
+  if (!path.length && onOpenBuilder && customBook) {
+    const customList = el('div', 'bp-list bp-custom-shelf');
+    const row = el('div', 'bp-book-row');
+    const node = el('button', 'bp-book' + (currentBookId && customBook.id === currentBookId ? ' bp-current' : ''));
+    node.type = 'button';
+    if (currentBookId && customBook.id === currentBookId) node.setAttribute('aria-current', 'true');
+    const text = el('span', 'bp-book-text');
+    text.append(
+      el('span', 'bp-book-title', '🛠 Custom puzzles'),
+      el('span', 'bp-book-blurb', 'Your generated puzzles from Puzzle Builder.'),
+    );
+    const countInfo = countTextForBook(customBook, solvedCounts);
+    const count = el('span', 'bp-count', countInfo.text);
+    count.classList.toggle('bp-count-done', countInfo.done);
+    node.append(text, count);
+    node.addEventListener('click', () => onPick(customBook));
+    if (onRemoveBook) {
+      const rm = el('button', 'bp-remove-btn', 'Clear');
+      rm.type = 'button';
+      let armed = false;
+      let disarmTimer = 0;
+      rm.addEventListener('click', () => {
+        if (!armed) {
+          armed = true;
+          rm.textContent = 'Confirm?';
+          rm.classList.add('confirm');
+          disarmTimer = setTimeout(() => {
+            armed = false;
+            rm.textContent = 'Clear';
+            rm.classList.remove('confirm');
+          }, 3500);
+          return;
+        }
+        clearTimeout(disarmTimer);
+        onRemoveBook(customBook);
+      });
+      row.append(node, rm);
+      customList.append(row);
+    } else {
+      customList.append(node);
+    }
+    body.append(customList);
   }
 
   const cards = view.cards.slice();
-  if (onOpenBuilder && !path.length && !cards.some((c) => c.name === 'Puzzle Builder')) {
-    cards.push({
-      icon: '🛠',
-      name: 'Puzzle Builder',
-      blurb: 'Mix & match genres, sizes, and modifiers on demand.',
-      meta: 'Generate custom',
-      current: false,
-      openBuilder: true,
-    });
-  }
 
   if (cards.length) {
     const grid = el('div', 'bp-cards');

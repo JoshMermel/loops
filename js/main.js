@@ -869,10 +869,10 @@ const ensureBuilderUI = () => {
   }
   return builderUIPromise;
 };
-const openBuilder = () => ensureBuilderUI()
-  .then((ui) => ui.open())
+const openBuilder = (presetPatch = null) => ensureBuilderUI()
+  .then((ui) => ui.open(presetPatch))
   .catch(() => toast('Could not load Puzzle Builder.'));
-$('custom-recipe-btn').addEventListener('click', openBuilder);
+$('custom-recipe-btn').addEventListener('click', () => openBuilder());
 $('custom-another-btn').addEventListener('click', () => {
   if (genRunner.busy) builderUI?.cancel();
   else ensureBuilderUI().then((ui) => ui.generateQuick()).catch(() => toast('Could not load Puzzle Builder.'));
@@ -944,10 +944,11 @@ function renderBookPicker(path = []) {
       if (box) box.scrollTop = 0;
       body.querySelector('.bp-back, .bp-card, .bp-book')?.focus();
     },
-    onOpenBuilder: () => {
+    onOpenBuilder: (_path, presetPatch) => {
       bookModal.close();
-      openBuilder();
+      openBuilder(presetPatch);
     },
+    onWarmBuilder: () => { ensureBuilderUI().catch(() => {}); },
     onRemoveBook: (b) => { removeFileBook(b); },
     onRandom: (scopeBooks) => { openRandomPuzzleFrom(scopeBooks); },
     onPrefetch: (b) => { prefetchBook(b); },

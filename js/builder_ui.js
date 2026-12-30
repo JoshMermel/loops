@@ -732,9 +732,13 @@ export function wireBuilderUI({
     cancel: cancelSearch,
     getRecipe: () => normalizeRecipe(recipe),
     generateQuick: () => startSearch({ quick: true }),
-    open: () => {
+    open: (presetPatch = null) => {
       fallbackResult = null;
       lastError = null;
+      if (presetPatch && typeof presetPatch === 'object') {
+        recipe = normalizeRecipe({ ...recipe, ...presetPatch });
+        saveRecipe(store, recipe);
+      }
       modal.open();
     },
   };
