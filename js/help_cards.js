@@ -677,7 +677,7 @@ export const HELP_CARDS_HTML = `
                 <svg viewBox="0 0 112 88" aria-label="Invalid Block Slitherlink 2x2 6-block with 7 drawn sides">
                   <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
                   <rect class="bs-block-fill bad" x="23" y="11" width="44" height="44"/>
-                  <path class="hr-grid" d="M23 11H89M67 33H89M23 55H89M23 77H89M23 11V77M67 11V77M89 11V77"/>
+                  <path class="hr-grid" d="M23 11H89M67 33H89M23 55H89M23 77H89M23 11V77M45 55V77M67 11V77M89 11V77"/>
                   <path class="bs-block-border bad" d="M23 11H67V55H23Z"/>
                   <path class="hr-line-bad" d="M23 11H67V55H45V77H23Z"/>
                   <text class="bs-num bad" x="45" y="33" font-size="13">6</text>
@@ -726,7 +726,7 @@ export const HELP_CARDS_HTML = `
             <p class="help-rule-desc">Blue wave tiles mark <b>Water</b> intersections; numbered circles mark <b>Land</b> clues that the loop must visit (empty dots and water tiles are optional). The loop may cross at most <b>2 consecutive Water tiles</b> in a row. Each number equals the exact count of consecutive <b>Land dots</b> (turns allowed) in the uninterrupted land stretch containing it.</p>
             <div class="help-diagrams">
               <figure class="help-fig">
-                <svg viewBox="0 0 112 88" aria-label="Valid Water Walk loop: 2 water tiles in a row, land sections of length 1 and 3">
+                <svg viewBox="0 0 112 88" aria-label="Valid Water Walk loop: 2 water tiles in a row, land sections of length 4 and 3">
                   <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
                   <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
                   <rect class="ww-water" x="36.5" y="13.5" width="17" height="17" rx="3.2"/>
@@ -771,8 +771,8 @@ export const HELP_CARDS_HTML = `
                   <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
                   <path class="vslither-corners" d="M26.6 27.9V25.6H28.9M39.1 25.6H41.4V27.9M41.4 38.1V40.4H39.1M28.9 40.4H26.6V38.1"/>
                   <text class="vslither-num" x="34" y="33" font-size="11">4</text>
-                  <path class="vslither-corners" d="M48.6 27.9V25.6H50.9M61.1 25.6H63.4V27.9M63.4 38.1V40.4H61.1M50.9 40.4H48.6V38.1"/>
-                  <text class="vslither-num" x="56" y="33" font-size="11">3</text>
+                  <path class="vslither-corners" d="M48.6 49.9V47.6H50.9M61.1 47.6H63.4V49.9M63.4 60.1V62.4H61.1M50.9 62.4H48.6V60.1"/>
+                  <text class="vslither-num" x="56" y="55" font-size="11">3</text>
                   <path class="vslither-corners" d="M70.6 49.9V47.6H72.9M83.1 47.6H85.4V49.9M85.4 60.1V62.4H83.1M72.9 62.4H70.6V60.1"/>
                   <text class="vslither-num" x="78" y="55" font-size="11">1</text>
                   <path class="hr-line" d="M23 22H67V44H45V66H23Z"/>
@@ -796,27 +796,27 @@ export const HELP_CARDS_HTML = `
             <p class="help-rule-desc">Clue tiles show <b>1–4 directional numbers</b> (top, right, bottom, left). Whenever the loop leaves that dot in a numbered direction, it must run straight for <b>exactly that many segments</b> before turning 90°. Numbers in unused directions are ignored.</p>
             <div class="help-diagrams">
               <figure class="help-fig">
-                <svg viewBox="0 0 112 88" aria-label="Valid Mukkonn Enn: leaving right for 2 and down for 1 matches the right 2 and bottom 1; unused left 3 is ignored">
+                <svg viewBox="0 0 112 88" aria-label="Valid Mukkonn Enn: full-board loop leaving right for 2 and left for 1; unused bottom 2 is ignored">
                   <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
                   <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
-                  <path class="hr-line" d="M45 44H89V66H45Z"/>
-                  <rect class="mukkonn-tile" x="37" y="36" width="16" height="16" rx="2"/>
-                  <path class="mukkonn-cross" d="M38.2 37.2L51.8 50.8M51.8 37.2L38.2 50.8"/>
-                  <text class="mukkonn-text" x="49.5" y="44" font-size="6.2">2</text>
-                  <text class="mukkonn-text" x="45" y="48.6" font-size="6.2">1</text>
-                  <text class="mukkonn-text" x="40.5" y="44" font-size="6.2">3</text>
+                  <path class="hr-line" d="M23 22H89V66H67V44H45V66H23Z"/>
+                  <rect class="mukkonn-tile" x="37" y="14" width="16" height="16" rx="2"/>
+                  <path class="mukkonn-cross" d="M38.2 15.2L51.8 28.8M51.8 15.2L38.2 28.8"/>
+                  <text class="mukkonn-text" x="49.5" y="22" font-size="6.2">2</text>
+                  <text class="mukkonn-text" x="45" y="26.6" font-size="6.2">2</text>
+                  <text class="mukkonn-text" x="40.5" y="22" font-size="6.2">1</text>
                 </svg>
-                <figcaption class="ok-text">✓ Right 2 &amp; down 1; left 3 ignored</figcaption>
+                <figcaption class="ok-text">✓ Right 2 &amp; left 1; down 2 ignored</figcaption>
               </figure>
               <figure class="help-fig">
-                <svg viewBox="0 0 112 88" aria-label="Invalid Mukkonn Enn: leaving right for 2 segments breaks the right 1 clue">
+                <svg viewBox="0 0 112 88" aria-label="Invalid Mukkonn Enn: full-board loop leaving right for 2 segments breaks the right 1 clue">
                   <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
                   <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
-                  <path class="hr-line-bad" d="M45 44H89V66H45Z"/>
-                  <rect class="mukkonn-tile bad" x="37" y="36" width="16" height="16" rx="2"/>
-                  <path class="mukkonn-cross bad" d="M38.2 37.2L51.8 50.8M51.8 37.2L38.2 50.8"/>
-                  <text class="mukkonn-text bad" x="49.5" y="44" font-size="6.2">1</text>
-                  <text class="mukkonn-text bad" x="45" y="48.6" font-size="6.2">1</text>
+                  <path class="hr-line-bad" d="M23 22H89V66H67V44H45V66H23Z"/>
+                  <rect class="mukkonn-tile bad" x="37" y="14" width="16" height="16" rx="2"/>
+                  <path class="mukkonn-cross bad" d="M38.2 15.2L51.8 28.8M51.8 15.2L38.2 28.8"/>
+                  <text class="mukkonn-text bad" x="49.5" y="22" font-size="6.2">1</text>
+                  <text class="mukkonn-text bad" x="40.5" y="22" font-size="6.2">1</text>
                 </svg>
                 <figcaption class="bad-text">✕ Right arm is 2, not 1</figcaption>
               </figure>
