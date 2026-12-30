@@ -1407,17 +1407,16 @@
       "name": "Patterns",
       "label": "💠 Patterns (9×9 – 13×13)",
       "file": "data/masyu-patterns.csv",
-      "count": 325,
+      "count": 60,
       "group": "Masyu",
       "sub": "Bonus",
-      "blurb": "Bold shapes & repeating wallpapers — lattice, pillars, hourglass, spiral, brickwork, herringbone, and more.",
+      "blurb": "Curated geometric shapes — lattice, 2×2 blocks, circle ring, corner brackets, diagonal stairs, and four small Xs.",
       "tiers": {
-        "Beginner": 24,
-        "Medium": 33,
-        "Hard": 138,
-        "Expert": 130
+        "Medium": 7,
+        "Hard": 40,
+        "Expert": 13
       },
-      "v": "d4acd87557"
+      "v": "d88ee07d88"
     },
     {
       "id": "slither-7x7-beginner",
@@ -1820,6 +1819,23 @@
       "group": "Slitherlink",
       "sub": "Bonus",
       "blurb": "24 tasting Slitherlink puzzles using only odd numbers (1s and 3s) across Beginner through Expert."
+    },
+    {
+      "id": "slither-patterns",
+      "name": "Slitherlink — Patterns",
+      "label": "💠 Patterns (7×7)",
+      "file": "data/slither-patterns.csv",
+      "count": 24,
+      "v": "f96bd1f555",
+      "tiers": {
+        "Beginner": 4,
+        "Medium": 8,
+        "Hard": 8,
+        "Expert": 4
+      },
+      "group": "Slitherlink",
+      "sub": "Bonus",
+      "blurb": "24 tasting Slitherlink puzzles arranged in crisp geometric patterns — checkerboard, stripes, 4-windowpane, and concentric frames."
     },
     {
       "id": "slither-sheep-7x7",
@@ -2639,6 +2655,23 @@
       "v": "75b4fb755e"
     },
     {
+      "id": "castle-patterns",
+      "name": "Castle Wall — Patterns",
+      "label": "💠 Patterns (9×9 – 10×10)",
+      "file": "data/castle-patterns.csv",
+      "count": 24,
+      "v": "fa3aee545f",
+      "tiers": {
+        "Beginner": 4,
+        "Medium": 8,
+        "Hard": 8,
+        "Expert": 4
+      },
+      "group": "Castle Wall",
+      "sub": "Bonus",
+      "blurb": "24 tasting Castle Wall puzzles arranged in bold architectural lattices — 4×4 pillars, 4×3 pillar stripes, 3×4 columns, and diamond + center."
+    },
+    {
       "id": "corral-7x7-beginner",
       "name": "Corral 7×7 Beginner",
       "label": "Beginner",
@@ -2981,6 +3014,23 @@
       "v": "6267b707b0"
     },
     {
+      "id": "corral-patterns",
+      "name": "Corral — Patterns",
+      "label": "💠 Patterns (7×7)",
+      "file": "data/corral-patterns.csv",
+      "count": 24,
+      "v": "4b2af2c55d",
+      "tiers": {
+        "Beginner": 4,
+        "Medium": 8,
+        "Hard": 8,
+        "Expert": 4
+      },
+      "group": "Corral",
+      "sub": "Bonus",
+      "blurb": "24 tasting Corral puzzles arranged in geometric patterns — Inside & Outside checkerboard, X-cross, and diamond, plus mystery gray checkerboard and 4-windowpane."
+    },
+    {
       "id": "geradeweg-8x8-beginner",
       "name": "Geradeweg 8×8 Beginner",
       "label": "Beginner",
@@ -3253,6 +3303,23 @@
       "group": "Geradeweg",
       "sub": "Bonus",
       "blurb": "Mirror, diagonal, and 180° symmetric Geradeweg clues and loops."
+    },
+    {
+      "id": "geradeweg-patterns",
+      "name": "Geradeweg — Patterns",
+      "label": "💠 Patterns (7×7)",
+      "file": "data/geradeweg-patterns.csv",
+      "count": 24,
+      "v": "aac282fa44",
+      "tiers": {
+        "Beginner": 4,
+        "Medium": 8,
+        "Hard": 8,
+        "Expert": 4
+      },
+      "group": "Geradeweg",
+      "sub": "Bonus",
+      "blurb": "24 tasting Geradeweg puzzles arranged in geometric frames — hollow square, hashtag frame, and diamond + center."
     },
     {
       "id": "shingoki-8x8-beginner",
@@ -3597,6 +3664,23 @@
       "blurb": "Mirror, diagonal, and 180° symmetric Shingoki diamonds and loops."
     },
     {
+      "id": "shingoki-patterns",
+      "name": "Shingoki — Patterns",
+      "label": "💠 Patterns (7×7 – 9×9)",
+      "file": "data/shingoki-patterns.csv",
+      "count": 24,
+      "v": "ad6e0e386f",
+      "tiers": {
+        "Beginner": 4,
+        "Medium": 8,
+        "Hard": 8,
+        "Expert": 4
+      },
+      "group": "Shingoki",
+      "sub": "Bonus",
+      "blurb": "24 tasting Shingoki puzzles arranged in crisp geometric patterns — checkerboard, mystery gray checkerboard, 4×4 lattice, X-cross, and diamond + center."
+    },
+    {
       "id": "balance-8x8-beginner",
       "name": "Balance Loop 8×8 Beginner",
       "label": "Beginner",
@@ -3918,6 +4002,23 @@
       "group": "Balance Loop",
       "sub": "Bonus",
       "blurb": "Mirror, diagonal, and 180° symmetric Balance Loop hexagons and loops."
+    },
+    {
+      "id": "balance-patterns",
+      "name": "Balance Loop — Patterns",
+      "label": "💠 Patterns (7×7 – 8×8)",
+      "file": "data/balance-patterns.csv",
+      "count": 24,
+      "v": "2d5a115fec",
+      "tiers": {
+        "Beginner": 4,
+        "Medium": 8,
+        "Hard": 8,
+        "Expert": 4
+      },
+      "group": "Balance Loop",
+      "sub": "Bonus",
+      "blurb": "24 tasting Balance Loop puzzles arranged in geometric patterns — checkerboard, stripes, 4×4 lattice, and X-cross."
     },
     {
       "id": "masyu-stuck",

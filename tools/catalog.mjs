@@ -741,29 +741,16 @@ const PATTERN_POOLS = [
   ['lattice_9x9', 9, 9, 'lattice', 25, 45, 12000],
   ['lattice_13x13', 13, 13, 'lattice', 14, 180, 35000],
   ['pat_blocks2x2_9x9', 9, 9, 'blocks2x2', 25, 45, 12000],
-  ['pat_quilt2x2_10x10', 10, 10, 'quilt2x2', 25, 45, 12000],
   ['pat_circle_10x10', 10, 10, 'circle-ring', 22, 90, 15000],
-  ['pat_honeycomb_10x10', 10, 10, 'honeycomb', 25, 60, 15000],
-  ['pat_pillars_9x9', 9, 9, 'pillars', 30, 30, 12000],
-  ['pat_hourglass_10x10', 10, 10, 'hourglass', 22, 60, 15000],
   ['pat_brackets_10x10', 10, 10, 'brackets', 22, 60, 15000],
-  ['pat_xbracket_9x9', 9, 9, 'x-bracket', 25, 45, 12000],
-  ['pat_spiral_10x10', 10, 10, 'spiral', 18, 90, 15000],
   ['pat_stairs_9x9', 9, 9, 'stairs', 25, 45, 12000],
   ['pat_smallx_9x9', 9, 9, 'small-x', 25, 45, 12000],
-  ['pat_bricks_10x10', 10, 10, 'bricks', 25, 45, 12000],
-  ['pat_dominoes_10x10', 10, 10, 'dominoes', 25, 30, 12000],
-  ['pat_ltiles_10x10', 10, 10, 'ltiles', 25, 30, 12000],
-  ['pat_mirrorltiles_10x10', 10, 10, 'mirror-ltiles', 25, 30, 12000],
-  ['pat_herringbone_10x10', 10, 10, 'herringbone', 22, 45, 12000],
-  ['pat_slashes_10x10', 10, 10, 'slashes', 22, 45, 12000],
-  ['pat_zigzags_10x10', 10, 10, 'zigzags', 22, 60, 15000],
 ];
 BOOK_RECIPES.push({
   id: 'masyu-patterns', name: 'Patterns', label: '💠 Patterns (9×9 – 13×13)', group: 'Masyu', sub: 'Bonus',
   glob: PATTERN_POOLS.map((p) => p[0]).join(','),
   tierBands: '0:,0:,0:,0:1320', interleaveGroups: true, maxRun: 2,
-  blurb: 'Bold shapes & repeating wallpapers — lattice, pillars, hourglass, spiral, brickwork, herringbone, and more.',
+  blurb: 'Curated geometric shapes — lattice, 2×2 blocks, circle ring, corner brackets, diagonal stairs, and four small Xs.',
 });
 for (const [pool, cols, rows, layout, total, budgetSec, perPuzzleMs] of PATTERN_POOLS) {
   POOL_JOBS.push(makePoolJob({ group: 'bonus-patterns', pool, cols, rows, layout, total, budgetSec, perPuzzleMs }));
@@ -846,6 +833,12 @@ addMultiTierBook({
   tiers: '4,8,8,4',
   blurb: '24 tasting Slitherlink puzzles using only odd numbers (1s and 3s) across Beginner through Expert.',
   pools: [{ group: 'slither-digits', pool: 'slither_odd_8x8', cols: 8, rows: 8, style: 'slither-odd', needs: [8, 14, 14, 8], budgetSec: 180, perPuzzleMs: 12000 }],
+});
+addMultiTierBook({
+  id: 'slither-patterns', name: 'Slitherlink — Patterns', label: '💠 Patterns (7×7)', group: 'Slitherlink', sub: 'Bonus',
+  tiers: '4,8,8,4',
+  blurb: '24 tasting Slitherlink puzzles arranged in crisp geometric patterns — checkerboard, stripes, 4-windowpane, and concentric frames.',
+  pools: [{ group: 'bonus-patterns', pool: 'slither_patterns_8x8', cols: 8, rows: 8, style: 'slither', needs: [4, 8, 8, 4], budgetSec: 120, perPuzzleMs: 12000 }],
 });
 addMultiTierBook({
   id: 'slither-sheep-7x7', name: 'Sheep & Wolves (7×7)', label: '7️⃣ 7×7', group: 'Slitherlink', sub: 'Sheep & Wolves',
@@ -1105,6 +1098,12 @@ addMultiTierBook({
     { group: 'bonus-finales', pool: 'castle_sym_transpose_13x13', cols: 13, rows: 13, style: 'castle', layout: 'transpose', total: 4, budgetSec: 120, perPuzzleMs: 15000 },
   ],
 });
+addMultiTierBook({
+  id: 'castle-patterns', name: 'Castle Wall — Patterns', label: '💠 Patterns (9×9 – 10×10)', group: 'Castle Wall', sub: 'Bonus',
+  tiers: '4,8,8,4',
+  blurb: '24 tasting Castle Wall puzzles arranged in bold architectural lattices — 4×4 pillars, 4×3 pillar stripes, 3×4 columns, and diamond + center.',
+  pools: [{ group: 'bonus-patterns', pool: 'castle_patterns_9x9', cols: 9, rows: 9, style: 'castle', needs: [4, 8, 8, 4], budgetSec: 120, perPuzzleMs: 15000 }],
+});
 
 // ============================================================ Corral Classic
 
@@ -1154,6 +1153,12 @@ addMultiTierBook({
     { group: 'corral-bonus', pool: 'corral_sym_mirror_9x9', cols: 9, rows: 9, style: 'corral', layout: 'mirror', needs: [18, 68, 68, 18], budgetSec: 240, perPuzzleMs: 15000 },
     { group: 'corral-bonus', pool: 'corral_sym_transpose_9x9', cols: 9, rows: 9, style: 'corral', layout: 'transpose', needs: [18, 68, 68, 18], budgetSec: 240, perPuzzleMs: 15000 },
   ],
+});
+addMultiTierBook({
+  id: 'corral-patterns', name: 'Corral — Patterns', label: '💠 Patterns (7×7)', group: 'Corral', sub: 'Bonus',
+  tiers: '4,8,8,4',
+  blurb: '24 tasting Corral puzzles arranged in geometric patterns — Inside & Outside checkerboard, X-cross, and diamond, plus mystery gray checkerboard and 4-windowpane.',
+  pools: [{ group: 'bonus-patterns', pool: 'corral_patterns_8x8', cols: 8, rows: 8, style: 'corral-inout', needs: [4, 8, 8, 4], budgetSec: 120, perPuzzleMs: 12000 }],
 });
 
 // ============================================================ Geradeweg, Shingoki & Balance Loop Classic & Bonus
@@ -1218,6 +1223,12 @@ addMultiTierBook({
     { group: 'themed-bonus-finales', pool: 'geradeweg_sym_mirror_13x13', cols: 13, rows: 13, style: 'geradeweg', layout: 'mirror', total: 4, budgetSec: 180, perPuzzleMs: 20000 },
     { group: 'themed-bonus-finales', pool: 'geradeweg_sym_transpose_13x13', cols: 13, rows: 13, style: 'geradeweg', layout: 'transpose', total: 4, budgetSec: 180, perPuzzleMs: 20000 },
   ],
+});
+addMultiTierBook({
+  id: 'geradeweg-patterns', name: 'Geradeweg — Patterns', label: '💠 Patterns (7×7)', group: 'Geradeweg', sub: 'Bonus',
+  tiers: '4,8,8,4',
+  blurb: '24 tasting Geradeweg puzzles arranged in geometric frames — hollow square, hashtag frame, and diamond + center.',
+  pools: [{ group: 'bonus-patterns', pool: 'geradeweg_patterns_7x7', cols: 7, rows: 7, style: 'geradeweg', needs: [4, 8, 8, 4], budgetSec: 120, perPuzzleMs: 15000 }],
 });
 
 addClassicFamily({
@@ -1329,6 +1340,12 @@ addMultiTierBook({
     { group: 'themed-bonus-finales', pool: 'shingoki_sym_transpose_13x13', cols: 13, rows: 13, style: 'shingoki', layout: 'transpose', total: 4, budgetSec: 180, perPuzzleMs: 20000 },
   ],
 });
+addMultiTierBook({
+  id: 'shingoki-patterns', name: 'Shingoki — Patterns', label: '💠 Patterns (7×7 – 9×9)', group: 'Shingoki', sub: 'Bonus',
+  tiers: '4,8,8,4',
+  blurb: '24 tasting Shingoki puzzles arranged in crisp geometric patterns — checkerboard, mystery gray checkerboard, 4×4 lattice, X-cross, and diamond + center.',
+  pools: [{ group: 'bonus-patterns', pool: 'shingoki_patterns_9x9', cols: 9, rows: 9, style: 'shingoki', needs: [4, 8, 8, 4], budgetSec: 120, perPuzzleMs: 15000 }],
+});
 
 addClassicFamily({
   prefix: 'balance',
@@ -1427,6 +1444,12 @@ addMultiTierBook({
     { group: 'themed-bonus-finales', pool: 'balance_sym_mirror_13x13', cols: 13, rows: 13, style: 'balance', layout: 'mirror', total: 4, budgetSec: 240, perPuzzleMs: 25000 },
     { group: 'themed-bonus-finales', pool: 'balance_sym_transpose_13x13', cols: 13, rows: 13, style: 'balance', layout: 'transpose', total: 4, budgetSec: 240, perPuzzleMs: 25000 },
   ],
+});
+addMultiTierBook({
+  id: 'balance-patterns', name: 'Balance Loop — Patterns', label: '💠 Patterns (7×7 – 8×8)', group: 'Balance Loop', sub: 'Bonus',
+  tiers: '4,8,8,4',
+  blurb: '24 tasting Balance Loop puzzles arranged in geometric patterns — checkerboard, stripes, 4×4 lattice, and X-cross.',
+  pools: [{ group: 'bonus-patterns', pool: 'balance_patterns_8x8', cols: 8, rows: 8, style: 'balance', needs: [4, 8, 8, 4], budgetSec: 120, perPuzzleMs: 15000 }],
 });
 
 // ============================================================ Stuck Endgames (Bonus per top-level genre)
