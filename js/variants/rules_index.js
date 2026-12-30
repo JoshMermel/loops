@@ -18,6 +18,7 @@ import { blockSlitherRules } from './blockslither_rules.js';
 import { dotchiRules } from './dotchi_rules.js';
 import { waterwalkRules } from './waterwalk_rules.js';
 import { vslitherRules } from './vslither_rules.js';
+import { mukkonnRules } from './mukkonn_rules.js';
 
 const RULE_BUNDLES = new Map([
   ['slitherlink', slitherlinkRules],
@@ -35,6 +36,7 @@ const RULE_BUNDLES = new Map([
   ['dotchi', dotchiRules],
   ['waterwalk', waterwalkRules],
   ['vslither', vslitherRules],
+  ['mukkonn', mukkonnRules],
 ]);
 
 /** Canonical variant descriptors with full worker-only rule & explainer hooks attached. */

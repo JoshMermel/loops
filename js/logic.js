@@ -61,6 +61,9 @@ import {
 import {
   compileVslither, propagateVslither, firstUnsatisfiedVslitherOnClose,
 } from './variants/vslither.js';
+import {
+  compileMukkonn, propagateMukkonnClue, firstUnsatisfiedMukkonnOnClose,
+} from './variants/mukkonn.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 
 import {
@@ -339,6 +342,7 @@ export function compile(p) {
   compileDotchi(compiled, p);
   compileWaterwalk(compiled, p);
   compileVslither(compiled, p);
+  compileMukkonn(compiled, p);
   let plainVoidMask = null;
   let hasPlainVoids = false;
   if (hasVoids) {
@@ -564,6 +568,9 @@ let scratchDlCap = 0;
 let scratchVsQ = new Int16Array(0);
 let scratchInVsQ = new Uint8Array(0);
 let scratchVsCap = 0;
+let scratchMkQ = new Int16Array(0);
+let scratchInMkQ = new Uint8Array(0);
+let scratchMkCap = 0;
 let scratchQCap = 0;
 
 /** Number of edge assignments or cell=OFF deductions made by the most recent propagate() call. */
@@ -692,6 +699,16 @@ function ensureVsScratch(K) {
     while (cap <= K) cap <<= 1;
     scratchVsCap = cap;
     scratchVsQ = new Int16Array(cap);
+  }
+}
+
+function ensureMkScratch(K) {
+  if (scratchInMkQ.length < K) scratchInMkQ = new Uint8Array(K);
+  if (scratchMkCap <= K) {
+    let cap = 32;
+    while (cap <= K) cap <<= 1;
+    scratchMkCap = cap;
+    scratchMkQ = new Int16Array(cap);
   }
 }
 
@@ -917,6 +934,21 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
   const pushVertexVs = (v) => {
     for (let j = vsVOff[v], end = vsVOff[v + 1]; j < end; j++) pushVs(vsVData[j]);
   };
+  const hasMukkonn = Boolean(P.hasMukkonn);
+  if (hasMukkonn && P.mukkonnImpossible) return false;
+  const emkOff = P._emkOff, emkData = P._emkData;
+  const mkLen = hasMukkonn ? P.mukkonn.length : 0;
+  if (hasMukkonn) ensureMkScratch(mkLen);
+  const qMk = scratchMkQ, inMkQ = scratchInMkQ;
+  const mkMask = scratchMkCap - 1;
+  let mkHead = 0, mkTail = 0;
+  const pushMk = (k) => {
+    if (!inMkQ[k]) {
+      inMkQ[k] = 1;
+      qMk[mkTail] = k;
+      mkTail = (mkTail + 1) & mkMask;
+    }
+  };
   const dlByReg = P.dotchiRegIdxByReg;
   const dlLen = hasDotchi ? P.dotchiRegions.length : 0;
   if (hasDotchi) ensureDlScratch(dlLen);
@@ -1091,6 +1123,10 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       const evsEnd = evsOff[x + 1];
       for (let k = evsOff[x]; k < evsEnd; k++) pushVs(evsData[k]);
     }
+    if (hasMukkonn) {
+      const emkEnd = emkOff[x + 1];
+      for (let k = emkOff[x]; k < emkEnd; k++) pushMk(emkData[k]);
+    }
   };
 
   const setCell = (i, v) => {
@@ -1159,12 +1195,13 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
     if (hasBlockSlither) for (let bi = 0; bi < bsLen; bi++) pushBs(bi);
     if (hasDotchi) for (let di = 0; di < dlLen; di++) pushDl(di);
     if (hasVslither) for (let ki = 0; ki < vsLen; ki++) pushVs(ki);
+    if (hasMukkonn) for (let ki = 0; ki < mkLen; ki++) pushMk(ki);
   }
 
   let lastSlChanges = -1, lastMlChanges = -1, lastKrChanges = -1, lastIoChanges = -1, lastCwParityChanges = -1, lastWwChanges = -1;
   while (ok) {
     // Inner local fixed-point worklist (Steps 1-4): only revisits cells/clues/faces/midloop/castle/corral/myopia/geradeweg/shingoki clues whose neighborhood changed.
-    while (ok && (cHead !== cTail || kHead !== kTail || fHead !== fTail || mHead !== mTail || cwHead !== cwTail || krHead !== krTail || myoHead !== myoTail || gwHead !== gwTail || shHead !== shTail || blHead !== blTail || rvHead !== rvTail || dtHead !== dtTail || bsHead !== bsTail || dlHead !== dlTail || vsHead !== vsTail)) {
+    while (ok && (cHead !== cTail || kHead !== kTail || fHead !== fTail || mHead !== mTail || cwHead !== cwTail || krHead !== krTail || myoHead !== myoTail || gwHead !== gwTail || shHead !== shTail || blHead !== blTail || rvHead !== rvTail || dtHead !== dtTail || bsHead !== bsTail || dlHead !== dlTail || vsHead !== vsTail || mkHead !== mkTail)) {
       while (ok && cHead !== cTail) {
         const i = qCell[cHead];
         cHead = (cHead + 1) & qMask;
@@ -1431,6 +1468,12 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
         inVsQ[ki] = 0;
         if (!propagateVslither(P, st, ki, setCellOk, setEdgeOk)) ok = false;
       }
+      while (ok && mkHead !== mkTail) {
+        const ki = qMk[mkHead];
+        mkHead = (mkHead + 1) & mkMask;
+        inMkQ[ki] = 0;
+        if (!propagateMukkonnClue(P, st, ki, setEdgeOk)) ok = false;
+      }
     }
     if (!ok) break;
     if (hasWaterwalk && !st.cycle && changes !== lastWwChanges) {
@@ -1552,6 +1595,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
                 if (!forbid && hasDotchi) forbid = firstUnsatisfiedDotchiOnClose(P, st, ex) >= 0;
                 if (!forbid && hasWaterwalk) forbid = firstUnsatisfiedWaterwalkOnClose(P, st, ex) >= 0;
                 if (!forbid && hasVslither) forbid = firstUnsatisfiedVslitherOnClose(P, st, ex) >= 0;
+                if (!forbid && hasMukkonn) forbid = firstUnsatisfiedMukkonnOnClose(P, st, ex) >= 0;
                 if (forbid) setEdge(ex, E_OFF);
               }
               break;
@@ -1595,7 +1639,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       for (let i = 0; i < N; i++) {
         if (cell[i] === UNKNOWN) setCell(i, OFF);
       }
-      if (hasSlither || hasMidloop || hasCastle || hasCorral || hasInout || hasMyopia || hasGeradeweg || hasShingoki || hasBalance || hasRegionVisits || hasDetour || hasBlockSlither || hasDotchi || hasWaterwalk || hasVslither) {
+      if (hasSlither || hasMidloop || hasCastle || hasCorral || hasInout || hasMyopia || hasGeradeweg || hasShingoki || hasBalance || hasRegionVisits || hasDetour || hasBlockSlither || hasDotchi || hasWaterwalk || hasVslither || hasMukkonn) {
         for (let x = 0; x < P.numEdges; x++) {
           if (edgeA[x] >= 0 && e[x] === E_UNKNOWN) setEdge(x, E_OFF);
         }
@@ -1609,7 +1653,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
     } else {
       st.cycle = false;
     }
-    if (cHead === cTail && kHead === kTail && fHead === fTail && mHead === mTail && cwHead === cwTail && krHead === krTail && myoHead === myoTail && gwHead === gwTail && shHead === shTail && blHead === blTail && rvHead === rvTail && dtHead === dtTail && bsHead === bsTail && dlHead === dlTail && vsHead === vsTail) break;
+    if (cHead === cTail && kHead === kTail && fHead === fTail && mHead === mTail && cwHead === cwTail && krHead === krTail && myoHead === myoTail && gwHead === gwTail && shHead === shTail && blHead === blTail && rvHead === rvTail && dtHead === dtTail && bsHead === bsTail && dlHead === dlTail && vsHead === vsTail && mkHead === mkTail) break;
   }
 
   // O(touched) cleanup of queued flags on early contradiction exit
@@ -1628,6 +1672,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
   while (bsHead !== bsTail) { inBsQ[qBs[bsHead]] = 0; bsHead = (bsHead + 1) & bsMask; }
   while (dlHead !== dlTail) { inDlQ[qDl[dlHead]] = 0; dlHead = (dlHead + 1) & dlMask; }
   while (vsHead !== vsTail) { inVsQ[qVs[vsHead]] = 0; vsHead = (vsHead + 1) & vsMask; }
+  while (mkHead !== mkTail) { inMkQ[qMk[mkHead]] = 0; mkHead = (mkHead + 1) & mkMask; }
   for (let i = 0; i < cwDirtyLen; i++) cwDirty[cwDirtyList[i]] = 0;
   lastPropChanges = changes;
   return ok;
@@ -1671,6 +1716,7 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
     const hasSh = P.hasShingoki, shAtCell = P.shingokiAtCell;
     const hasBl = P.hasBalance, blAtCell = P.balanceAtCell;
     const hasVs = P.hasVslither, vsVOff = P.vsVertexOff;
+    const hasMk = P.hasMukkonn, mkAtCell = P.mukkonnAtCell;
     for (let i = 0; i < N; i++) {
       if (cell[i] !== LOOP) continue;
       const i4 = i * 4;
@@ -1682,7 +1728,7 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
       if (x3 >= 0) { const v = e[x3]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
       if (unk === 0) continue;
       const isClue = (isSlV && isSlV[i] === 2) ? 2
-        : (clue[i] !== NONE || (isSlV && isSlV[i]) || (hasMid && midAtCell[i] >= 0) || (hasGw && gwAtCell[i] >= 0) || (hasSh && shAtCell[i] >= 0) || (hasBl && blAtCell[i] >= 0) || (hasVs && vsVOff[i] < vsVOff[i + 1])) ? 1 : 0;
+        : (clue[i] !== NONE || (isSlV && isSlV[i]) || (hasMid && midAtCell[i] >= 0) || (hasGw && gwAtCell[i] >= 0) || (hasSh && shAtCell[i] >= 0) || (hasBl && blAtCell[i] >= 0) || (hasVs && vsVOff[i] < vsVOff[i + 1]) || (hasMk && mkAtCell[i] >= 0)) ? 1 : 0;
       const key = on * 100 + isClue * 10 + (4 - unk);
       if (ties) {
         if (key > bestKey) { bestKey = key; ties.length = 0; }

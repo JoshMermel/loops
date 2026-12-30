@@ -508,6 +508,30 @@ button.ghost { background: transparent; }
 #board .gerade-text.done,
 #board.solved .gerade-text { opacity: 0.42; }
 
+:is(#board, .help-fig) .mukkonn-tile {
+  fill: #f0fdf4; stroke: #15803d; stroke-width: 1.9; pointer-events: none;
+}
+:is(#board, .help-fig) .mukkonn-cross {
+  fill: none; stroke: #15803d; stroke-opacity: 0.28; stroke-width: 1; pointer-events: none;
+}
+:is(#board, .help-fig) .mukkonn-text {
+  fill: #14532d; font-weight: 700; text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none;
+}
+:root[data-theme="dark"] :is(#board, .help-fig) .mukkonn-tile { fill: #12261b; stroke: #4ade80; }
+:root[data-theme="dark"] :is(#board, .help-fig) .mukkonn-cross { stroke: #4ade80; stroke-opacity: 0.32; }
+:root[data-theme="dark"] :is(#board, .help-fig) .mukkonn-text { fill: #dcfce7; }
+:is(#board, .help-fig) .mukkonn-tile.bad { fill: #fde8e8; stroke: var(--clue-bad); stroke-width: 2.5; }
+:is(#board, .help-fig) .mukkonn-cross.bad { stroke: var(--clue-bad); stroke-opacity: 0.35; }
+:is(#board, .help-fig) .mukkonn-text.bad { fill: var(--clue-bad); }
+:root[data-theme="dark"] :is(#board, .help-fig) .mukkonn-tile.bad { fill: #4a151b; stroke: var(--clue-bad); }
+:root[data-theme="dark"] :is(#board, .help-fig) .mukkonn-text.bad { fill: #ff9494; }
+#board .mukkonn-tile.done,
+#board.solved .mukkonn-tile { stroke-opacity: 0.38; }
+#board .mukkonn-cross.done,
+#board.solved .mukkonn-cross { stroke-opacity: 0.16; }
+#board .mukkonn-text.done,
+#board.solved .mukkonn-text { opacity: 0.42; }
+
 :is(#board, .help-fig) .shingoki-w {
   fill: #ffffff; stroke: #7e22ce; stroke-width: 2.1; stroke-linejoin: round; pointer-events: none;
 }
@@ -1269,6 +1293,12 @@ svg [hidden] { display: none; }
 :root #print-root .print-rule-card .help-fig .gerade-text { fill: #111; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
 :root #print-root .print-rule-card .help-fig .gerade-circle.bad { fill: #fff; stroke: #555; stroke-dasharray: 3 2; }
 :root #print-root .print-rule-card .help-fig .gerade-text.bad { fill: #555; }
+:root #print-root .print-rule-card .help-fig .mukkonn-tile { fill: #fff; stroke: #111; stroke-width: 1.6; }
+:root #print-root .print-rule-card .help-fig .mukkonn-cross { fill: none; stroke: #888; stroke-width: 0.9; }
+:root #print-root .print-rule-card .help-fig .mukkonn-text { fill: #111; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+:root #print-root .print-rule-card .help-fig .mukkonn-tile.bad { fill: #fff; stroke: #555; stroke-dasharray: 3 2; }
+:root #print-root .print-rule-card .help-fig .mukkonn-cross.bad { stroke: #999; }
+:root #print-root .print-rule-card .help-fig .mukkonn-text.bad { fill: #555; }
 :root #print-root .print-rule-card .help-fig :is(.shingoki-w, .balance-w) { fill: #fff; stroke: #111; stroke-width: 1.8; }
 :root #print-root .print-rule-card .help-fig :is(.shingoki-b, .balance-b) { fill: #111; stroke: #111; stroke-width: 1.8; }
 :root #print-root .print-rule-card .help-fig .shingoki-g { fill: #d4d4d4; stroke: #111; stroke-width: 1.8; stroke-dasharray: 3 2; }

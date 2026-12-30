@@ -28,6 +28,7 @@ import { BLOCK_SLITHER_STYLES, generateBlockSlitherPuzzle } from './gen/blocksli
 import { DOTCHI_STYLES, generateDotchiPuzzle } from './gen/dotchi.js';
 import { WATERWALK_STYLES, generateWaterwalkPuzzle } from './gen/waterwalk.js';
 import { VSLITHER_STYLES, generateVslitherPuzzle } from './gen/vslither.js';
+import { MUKKONN_STYLES, generateMukkonnPuzzle } from './gen/mukkonn.js';
 import { VERTEX_HYBRID_STYLES, generateVertexHybridPuzzle } from './gen/vertex_hybrids.js';
 
 export {
@@ -57,6 +58,7 @@ const STYLE_DISPATCH = [
   { styles: DOTCHI_STYLES, run: generateDotchiPuzzle },
   { styles: WATERWALK_STYLES, run: generateWaterwalkPuzzle },
   { styles: VSLITHER_STYLES, run: generateVslitherPuzzle },
+  { styles: MUKKONN_STYLES, run: generateMukkonnPuzzle },
   { styles: VERTEX_HYBRID_STYLES, run: generateVertexHybridPuzzle },
 ];
 

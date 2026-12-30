@@ -293,6 +293,10 @@ export const MANIFEST_META = {
           icon: '📐',
           blurb: 'Each corner-bracketed number (0–4) inside a square counts how many of that square’s four corners (dots) the single closed loop visits.',
         },
+        'Mukkonn Enn': {
+          icon: '🧭',
+          blurb: 'Visit every dot — whenever the loop leaves a clue tile in a numbered direction, go straight for exactly that many segments before turning 90° (unused directions are ignored).',
+        },
       },
     },
   ],
@@ -1838,6 +1842,34 @@ addMultiTierBook({
   tiers: '4,8,8,4',
   blurb: '24 Vertex Slitherlink tasting puzzles (7×7 squares / 8×8 dots) across Beginner through Expert — each bracketed number (0–4) counts how many of its four corners the loop visits.',
   pools: [{ group: 'labs-vslither', pool: 'vslither_8x8', cols: 8, rows: 8, style: 'vslither', needs: [6, 12, 12, 6], budgetSec: 150, perPuzzleMs: 10000 }],
+});
+
+BOOK_RECIPES.push({
+  id: 'mukkonn-intro',
+  name: 'Mukkonn Enn intro',
+  label: '🌱 Intro (6×6–6×7)',
+  group: 'Labs',
+  sub: 'Mukkonn Enn',
+  glob: 'intro_mukkonn_6x6,intro_mukkonn_6x7',
+  limit: 24,
+  onlyTier: 'Beginner',
+  balanceGroups: true,
+  blurb: 'Small 6×6 and 6×7 Beginner Mukkonn Enn warm-ups, easiest first.',
+});
+POOL_JOBS.push(
+  makePoolJob({ group: 'labs-mukkonn', pool: 'intro_mukkonn_6x6', cols: 6, rows: 6, style: 'mukkonn', tier: 'Beginner', total: 16, budgetSec: 60, perPuzzleMs: 6000 }),
+  makePoolJob({ group: 'labs-mukkonn', pool: 'intro_mukkonn_6x7', cols: 7, rows: 6, style: 'mukkonn', tier: 'Beginner', total: 16, budgetSec: 60, perPuzzleMs: 8000 }),
+);
+
+addMultiTierBook({
+  id: 'mukkonn-8x8',
+  name: 'Mukkonn Enn (8×8)',
+  label: '🧭 Mukkonn Enn (8×8)',
+  group: 'Labs',
+  sub: 'Mukkonn Enn',
+  tiers: '4,8,8,4',
+  blurb: '24 Mukkonn Enn tasting puzzles across Beginner through Expert — full-board loop with directional straight-arm length clues (unused directions ignored).',
+  pools: [{ group: 'labs-mukkonn', pool: 'mukkonn_8x8', cols: 8, rows: 8, style: 'mukkonn', needs: [6, 12, 12, 6], budgetSec: 120, perPuzzleMs: 8000 }],
 });
 
 

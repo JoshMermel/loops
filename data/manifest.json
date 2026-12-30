@@ -751,6 +751,10 @@
         "Vertex Slitherlink": {
           "icon": "📐",
           "blurb": "Each corner-bracketed number (0–4) inside a square counts how many of that square’s four corners (dots) the single closed loop visits."
+        },
+        "Mukkonn Enn": {
+          "icon": "🧭",
+          "blurb": "Visit every dot — whenever the loop leaves a clue tile in a numbered direction, go straight for exactly that many segments before turning 90° (unused directions are ignored)."
         }
       }
     }
@@ -5203,14 +5207,45 @@
       "blurb": "24 Vertex Slitherlink tasting puzzles (7×7 squares / 8×8 dots) across Beginner through Expert — each bracketed number (0–4) counts how many of its four corners the loop visits."
     },
     {
+      "id": "mukkonn-intro",
+      "name": "Mukkonn Enn intro",
+      "label": "🌱 Intro (6×6–6×7)",
+      "file": "data/mukkonn-intro.csv",
+      "count": 24,
+      "v": "0867ead50c",
+      "tiers": {
+        "Beginner": 24
+      },
+      "group": "Labs",
+      "sub": "Mukkonn Enn",
+      "blurb": "Small 6×6 and 6×7 Beginner Mukkonn Enn warm-ups, easiest first."
+    },
+    {
+      "id": "mukkonn-8x8",
+      "name": "Mukkonn Enn (8×8)",
+      "label": "🧭 Mukkonn Enn (8×8)",
+      "file": "data/mukkonn-8x8.csv",
+      "count": 24,
+      "v": "4a505b5462",
+      "tiers": {
+        "Beginner": 4,
+        "Medium": 8,
+        "Hard": 8,
+        "Expert": 4
+      },
+      "group": "Labs",
+      "sub": "Mukkonn Enn",
+      "blurb": "24 Mukkonn Enn tasting puzzles across Beginner through Expert — full-board loop with directional straight-arm length clues (unused directions ignored)."
+    },
+    {
       "id": "armory",
       "name": "Armory (How-to-solve examples)",
       "label": "Armory",
       "group": "Hidden",
       "file": "data/armory.csv",
-      "count": 185,
+      "count": 191,
       "hidden": true,
-      "v": "c232ffbfde"
+      "v": "e627059797"
     }
   ]
 }

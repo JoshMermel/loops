@@ -261,6 +261,22 @@ const GOLDEN = [
     sym: '4x4||VS:0:0:0;0:2:1;1:1:2;2:0:3;2:2:4',
   },
   {
+    label: 'mukkonn',
+    raw: {
+      rows: 4,
+      cols: 4,
+      clues: [],
+      fullBoard: true,
+      mukkonn: [
+        { r: 0, c: 1, dirs: [0, 2, 1, 0] },
+        { r: 2, c: 2, dirs: [2, 1, 1, 2] },
+        { r: 3, c: 0, dirs: [1, 3, 0, 0] },
+      ],
+    },
+    hash: '0luomzz00133a7',
+    sym: 'F|4x4||MK:0:0:R1D3;1:3:D2L1;2:1:U2R2D1L1',
+  },
+  {
     label: 'hybrid-multi',
     raw: {
       rows: 5,

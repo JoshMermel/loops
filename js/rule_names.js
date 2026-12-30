@@ -253,6 +253,16 @@ export const RULE_NAMES = {
   vslitherAdjCap: 'Adjacent clue far-side cap',
   vslitherCornerProtect: 'Protected corner cascade',
 
+  // ---- Mukkonn Enn
+  mukkonnExtend: 'Mukkonn Enn arm extension',
+  mukkonnWallBlock: 'Mukkonn Enn blocked arm',
+  mukkonnClueClash: 'Mukkonn Enn clue clash',
+  mukkonnLoopClose: 'Mukkonn Enn avoids early loop',
+  mukkonnTrappedDot: 'Mukkonn Enn avoids trapped dot',
+  mukkonnProtectExit: 'Mukkonn Enn protected exit',
+  mukkonnPair: 'Mukkonn Enn clue pair',
+  mukkonnForkShare: 'Mukkonn Enn shared branch',
+
   // ---- Cross-genre Hybrids
   corralThroughSlither3: 'Corral ray meets Slitherlink 3',
   slitherBlackCorner: 'Black circle on Slitherlink 2',

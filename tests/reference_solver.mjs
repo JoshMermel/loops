@@ -17,7 +17,7 @@ function isTurn(a, b, c, cols) {
  * Enumerates every undirected simple cycle on the grid and checks all active clue rules directly on the cycle's vertices.
  */
 export function referenceCount(p) {
-  const { rows, cols, clues = [], slither = [], vslither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], balance = [], regions = null, regionVisits = [], detour = [], blocks = [], dotchi = [], waterwalk = [], fullBoard = false, givens = [], voids = [] } = p;
+  const { rows, cols, clues = [], slither = [], vslither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], balance = [], regions = null, regionVisits = [], detour = [], blocks = [], dotchi = [], waterwalk = [], mukkonn = [], fullBoard = false, givens = [], voids = [] } = p;
   const N = rows * cols;
   const voidSet = new Set([
     ...voids.map((v) => v.r * cols + v.c),
@@ -56,6 +56,9 @@ export function referenceCount(p) {
 
   const balanceMap = new Map();
   for (const bl of balance) balanceMap.set(bl.r * cols + bl.c, bl);
+
+  const mukkonnMap = new Map();
+  for (const mk of mukkonn) mukkonnMap.set(mk.r * cols + mk.c, mk.dirs);
 
   const dotchiWhites = new Set();
   for (const dc of dotchi) if (dc.t === 'W') dotchiWhites.add(dc.r * cols + dc.c);
@@ -470,6 +473,34 @@ export function referenceCount(p) {
               }
             }
           }
+        }
+      }
+    }
+    // Check Mukkonn Enn clues independently: for each visited clue dot and each exit direction d,
+    // if dirs[d] > 0, the straight arm leaving in direction d until the next 90° turn must equal dirs[d].
+    if (mukkonnMap.size > 0) {
+      const dirOf = (a, b) => {
+        if (b === a - cols) return 0;
+        if (b === a + 1) return 1;
+        if (b === a + cols) return 2;
+        return 3;
+      };
+      for (let k = 0; k < L; k++) {
+        const dirs = mukkonnMap.get(path[k]);
+        if (!dirs) continue;
+        for (const step of [1, -1]) {
+          const d0 = dirOf(path[k], path[(k + step + L) % L]);
+          const want = dirs[d0];
+          if (!want) continue;
+          let len = 1;
+          let idx = (k + step + L) % L;
+          while (len < L) {
+            const nxt = (idx + step + L) % L;
+            if (dirOf(path[idx], path[nxt]) !== d0) break;
+            len++;
+            idx = nxt;
+          }
+          if (len !== want) return false;
         }
       }
     }

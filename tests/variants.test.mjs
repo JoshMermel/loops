@@ -357,6 +357,7 @@ test('wiring conformance: every VARIANTS_CANONICAL entry maps to a generator sty
     dotchi: 'dotchi',
     waterwalk: 'waterwalk',
     vslither: 'vslither',
+    mukkonn: 'mukkonn',
   };
 
   // Minimal puzzle per variant where only that variant's propagator forces an edge from an empty state.
@@ -396,6 +397,10 @@ test('wiring conformance: every VARIANTS_CANONICAL entry maps to a generator sty
     vslither: {
       name: 'w_vs', rows: 4, cols: 4, clues: [],
       vslither: [{ r: 0, c: 0, n: 0 }],
+    },
+    mukkonn: {
+      name: 'w_mk', rows: 4, cols: 4, clues: [], fullBoard: true,
+      mukkonn: [{ r: 0, c: 0, dirs: [0, 3, 1, 0] }],
     },
   };
 
@@ -451,7 +456,7 @@ test('propagate() worklist, early-close, and closed-loop cleanup stay in sync ac
   // 2. Every variant's has* flag must appear in BOTH the early-close check and the closed-loop cleanup
   const variantFlags = [
     'hasSlither', 'hasMidloop', 'hasCastle', 'hasCorral', 'hasInout', 'hasMyopia',
-    'hasGeradeweg', 'hasShingoki', 'hasBalance', 'hasRegionVisits', 'hasDetour', 'hasBlockSlither', 'hasDotchi', 'hasWaterwalk', 'hasVslither',
+    'hasGeradeweg', 'hasShingoki', 'hasBalance', 'hasRegionVisits', 'hasDetour', 'hasBlockSlither', 'hasDotchi', 'hasWaterwalk', 'hasVslither', 'hasMukkonn',
   ];
   assert.equal(variantFlags.length, VARIANTS_CANONICAL.length, 'update variantFlags when adding/removing a variant');
   const closeCleanup = propSrc.match(/if \((hasSlither \|\| [^)]+)\) \{/)?.[1] || '';
