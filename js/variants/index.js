@@ -78,6 +78,7 @@ import { dotchiVariant } from './dotchi.js';
 import { waterwalkVariant } from './waterwalk.js';
 import { vslitherVariant } from './vslither.js';
 import { mukkonnVariant } from './mukkonn.js';
+import { maxiloopVariant } from './maxiloop.js';
 
 export const VARIANTS = Object.freeze([
   corralVariant,
@@ -96,6 +97,7 @@ export const VARIANTS = Object.freeze([
   dotchiVariant,
   waterwalkVariant,
   mukkonnVariant,
+  maxiloopVariant,
 ]);
 
 /** Canonical CSV / symmetryKey / RULES registration order (preserves exact hashes & rule tie-breaks). */
@@ -116,6 +118,7 @@ export const VARIANTS_CANONICAL = Object.freeze([
   waterwalkVariant,
   vslitherVariant,
   mukkonnVariant,
+  maxiloopVariant,
 ]);
 
 /** Return the ordered list of variant descriptors active on puzzle `P`. */

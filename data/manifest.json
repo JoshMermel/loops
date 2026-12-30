@@ -755,6 +755,10 @@
         "Mukkonn Enn": {
           "icon": "🧭",
           "blurb": "Visit every dot — whenever the loop leaves a clue tile in a numbered direction, go straight for exactly that many segments before turning 90° (unused directions are ignored)."
+        },
+        "Maxi Loop": {
+          "icon": "📏",
+          "blurb": "Visit every dot across bordered rooms — each corner number tells the exact longest unbroken stay (consecutive dots, turns allowed) inside that room."
         }
       }
     }
@@ -5238,14 +5242,45 @@
       "blurb": "24 Mukkonn Enn tasting puzzles across Beginner through Expert — full-board loop with directional straight-arm length clues (unused directions ignored)."
     },
     {
+      "id": "maxiloop-intro",
+      "name": "Maxi Loop intro",
+      "label": "🌱 Intro (6×6–6×7)",
+      "file": "data/maxiloop-intro.csv",
+      "count": 24,
+      "v": "27a1428fc1",
+      "tiers": {
+        "Beginner": 24
+      },
+      "group": "Labs",
+      "sub": "Maxi Loop",
+      "blurb": "Small 6×6 and 6×7 Beginner Maxi Loop warm-ups, easiest first."
+    },
+    {
+      "id": "maxiloop-8x8",
+      "name": "Maxi Loop (8×8)",
+      "label": "📏 Maxi Loop (8×8)",
+      "file": "data/maxiloop-8x8.csv",
+      "count": 24,
+      "v": "c40c87438e",
+      "tiers": {
+        "Beginner": 4,
+        "Medium": 8,
+        "Hard": 8,
+        "Expert": 4
+      },
+      "group": "Labs",
+      "sub": "Maxi Loop",
+      "blurb": "24 Maxi Loop tasting puzzles across Beginner through Expert — each corner number gives the exact maximum number of consecutive dots visited in a single unbroken stay inside that room."
+    },
+    {
       "id": "armory",
       "name": "Armory (How-to-solve examples)",
       "label": "Armory",
       "group": "Hidden",
       "file": "data/armory.csv",
-      "count": 191,
+      "count": 199,
       "hidden": true,
-      "v": "e627059797"
+      "v": "643d6a7d15"
     }
   ]
 }

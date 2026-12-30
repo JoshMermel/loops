@@ -277,6 +277,23 @@ const GOLDEN = [
     sym: 'F|4x4||MK:0:0:R1D3;1:3:D2L1;2:1:U2R2D1L1',
   },
   {
+    label: 'maxiloop',
+    raw: {
+      rows: 4,
+      cols: 4,
+      clues: [],
+      fullBoard: true,
+      regions: [0, 0, 1, 1, 0, 0, 1, 1, 2, 2, 2, 3, 2, 3, 3, 3],
+      maxiloop: [
+        { r: 0, c: 0, n: 3 },
+        { r: 0, c: 2, n: 4 },
+        { r: 2, c: 0, n: 2 },
+      ],
+    },
+    hash: '1150yww133fb3a',
+    sym: 'F|4x4||RG:0001011122332233|MX:0:3:2;2:0:4;2:2:3',
+  },
+  {
     label: 'hybrid-multi',
     raw: {
       rows: 5,

@@ -268,3 +268,47 @@ export function buildDetourClues(P, regions, edges) {
   }
   return out;
 }
+
+/** Build `maxiloop` array `{ r, c, n }` with exact maximum unbroken visit length per region from `edges`. */
+export function buildMaxiloopClues(P, regions, edges) {
+  const { N, cols, ed, nb } = P;
+  const topLeft = new Map();
+  const maxRun = new Map();
+  for (let i = 0; i < N; i++) {
+    const rid = regions[i];
+    if (rid < 0) continue;
+    if (!topLeft.has(rid)) {
+      topLeft.set(rid, i);
+      maxRun.set(rid, 1);
+    }
+  }
+  // Connected components of internal E_ON edges inside each region give exact visit lengths
+  const vis = new Uint8Array(N);
+  const q = new Int16Array(N);
+  for (let i = 0; i < N; i++) {
+    if (vis[i] || regions[i] < 0) continue;
+    const rid = regions[i];
+    let qh = 0, qt = 0;
+    vis[i] = 1;
+    q[qt++] = i;
+    while (qh < qt) {
+      const u = q[qh++];
+      const u4 = u * 4;
+      for (let d = 0; d < 4; d++) {
+        const x = ed[u4 + d];
+        if (x < 0 || edges[x] !== E_ON) continue;
+        const v = nb[u4 + d];
+        if (v >= 0 && !vis[v] && regions[v] === rid) {
+          vis[v] = 1;
+          q[qt++] = v;
+        }
+      }
+    }
+    if (qt > maxRun.get(rid)) maxRun.set(rid, qt);
+  }
+  const out = [];
+  for (const [rid, tl] of topLeft.entries()) {
+    out.push({ r: (tl / cols) | 0, c: tl % cols, n: maxRun.get(rid) });
+  }
+  return out;
+}

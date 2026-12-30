@@ -263,6 +263,19 @@ export const RULE_NAMES = {
   mukkonnPair: 'Mukkonn Enn clue pair',
   mukkonnForkShare: 'Mukkonn Enn shared branch',
 
+  // ---- Maxi Loop
+  maxiOneNoInternal: 'Maxi Loop 1 no internal',
+  maxiCap: 'Maxi Loop max length cap',
+  maxiNoMerge: 'Maxi Loop avoids merge overflow',
+  maxiFullVisit: 'Maxi Loop single full visit',
+  maxiBorderBound: 'Maxi Loop border capacity',
+  maxiNoEarlyExit: 'Maxi Loop no early exit',
+  maxiMustSpan: 'Maxi Loop required bridge',
+  maxiBlockMax: 'Maxi Loop preserves max visit',
+  maxiBorderExitForce: 'Maxi Loop forced border exit',
+  maxiEdgeConflict: 'Maxi Loop degree conflict',
+  maxiRegionPair: 'Adjacent Maxi Loop regions',
+
   // ---- Cross-genre Hybrids
   corralThroughSlither3: 'Corral ray meets Slitherlink 3',
   slitherBlackCorner: 'Black circle on Slitherlink 2',

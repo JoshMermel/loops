@@ -135,6 +135,9 @@ function computeImagineProofBounds(P, info, rawSteps, chain, finalState) {
     if (inf.wwIdx >= 0 && P.waterwalk && P.waterwalk[inf.wwIdx]) addCell(P.waterwalk[inf.wwIdx].cell);
     if (inf.vsIdx >= 0 && P.vslither && P.vslither[inf.vsIdx]) addFace(P.vslither[inf.vsIdx].f);
     if (inf.mkIdx >= 0 && P.mukkonn && P.mukkonn[inf.mkIdx]) addCell(P.mukkonn[inf.mkIdx].cell);
+    if (inf.mxIdx >= 0 && P.maxiloop && P.maxiloop[inf.mxIdx]) {
+      for (const c of P.maxiloop[inf.mxIdx].cells) addCell(c);
+    }
     if (inf.blockIdx >= 0 && P.bsBlocks && P.bsBlocks[inf.blockIdx]) {
       for (const f of P.bsBlocks[inf.blockIdx].faces) addFace(f);
     }

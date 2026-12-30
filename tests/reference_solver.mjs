@@ -17,7 +17,7 @@ function isTurn(a, b, c, cols) {
  * Enumerates every undirected simple cycle on the grid and checks all active clue rules directly on the cycle's vertices.
  */
 export function referenceCount(p) {
-  const { rows, cols, clues = [], slither = [], vslither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], balance = [], regions = null, regionVisits = [], detour = [], blocks = [], dotchi = [], waterwalk = [], mukkonn = [], fullBoard = false, givens = [], voids = [] } = p;
+  const { rows, cols, clues = [], slither = [], vslither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], balance = [], regions = null, regionVisits = [], detour = [], blocks = [], dotchi = [], waterwalk = [], mukkonn = [], maxiloop = [], fullBoard = false, givens = [], voids = [] } = p;
   const N = rows * cols;
   const voidSet = new Set([
     ...voids.map((v) => v.r * cols + v.c),
@@ -277,6 +277,30 @@ export function referenceCount(p) {
           }
         }
         if (turns !== dt.n) return false;
+      }
+    }
+    // Check Maxi Loop independently by measuring the exact maximum contiguous run of dots inside each numbered region
+    if (maxiloop.length > 0 && regions && regions.length === N) {
+      for (const mx of maxiloop) {
+        const targetReg = regions[mx.r * cols + mx.c];
+        let outsideIdx = -1;
+        for (let k = 0; k < L; k++) {
+          if (regions[path[k]] !== targetReg) { outsideIdx = k; break; }
+        }
+        if (outsideIdx < 0) {
+          if (L !== mx.n) return false;
+          continue;
+        }
+        let maxRun = 0, curRun = 0;
+        for (let step = 0; step < L; step++) {
+          if (regions[path[(outsideIdx + step) % L]] === targetReg) {
+            curRun++;
+            if (curRun > maxRun) maxRun = curRun;
+          } else {
+            curRun = 0;
+          }
+        }
+        if (maxRun !== mx.n) return false;
       }
     }
     // Check Dotchi-Loop independently: within each region, all white circles must either all go straight or all turn 90°

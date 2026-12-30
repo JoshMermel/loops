@@ -113,6 +113,12 @@ import {
 import {
   findEasyMukkonnStep, findMediumMukkonnStep,
 } from './variants/mukkonn_rules.js';
+import {
+  isMaxiloopEdge, maxiloopContradiction, firstUnsatisfiedMaxiloop, firstUnsatisfiedMaxiloopOnClose,
+} from './variants/maxiloop.js';
+import {
+  findEasyMaxiloopStep, findMediumMaxiloopStep,
+} from './variants/maxiloop_rules.js';
 
 // Explicit per-variant fast path (mirrors js/logic.js propagate()) to avoid virtual dispatch in lookahead.
 export const isFrontierEdge = (P, st, x) => (
@@ -132,6 +138,7 @@ export const isFrontierEdge = (P, st, x) => (
   || isWaterwalkEdge(P, x)
   || isVslitherEdge(P, x)
   || isMukkonnEdge(P, x)
+  || isMaxiloopEdge(P, x)
 );
 
 export const LOCAL_MAX = 63;  // imagineLocal (60..63) sits in Hard after direct named Hard rules (<= 58)
@@ -154,6 +161,7 @@ const MEDIUM_INNER_RULES = new Set([
   'wwDiffMerge', 'wwShortMerge', 'wwForcedWaterExit',
   'vslitherCornerOverflow', 'vslitherForcedShare', 'vslitherCornerExit', 'vslitherAdjDiff',
   'mukkonnClueClash', 'mukkonnLoopClose', 'mukkonnTrappedDot',
+  'maxiBorderBound', 'maxiNoEarlyExit', 'maxiMustSpan', 'maxiBlockMax',
 ]);
 
 /** True when an area/topological contradiction is compact & easy for a human to spot (Hard with an atomic/channel hypothetical). */
@@ -781,6 +789,12 @@ export function easyContradiction(P, st, scope = null) {
     if (mkc) return mkc;
   }
 
+  // 3s. Maxi Loop region max-visit-length contradiction
+  if (P.hasMaxiloop) {
+    const mxc = maxiloopContradiction(P, st);
+    if (mxc) return mxc;
+  }
+
   // 4. Early closed loop (or 2 cycles) — skip when no E_ON edge was added in the hypothesis
   if (scope) {
     if (!scope.checkCycle) return null;
@@ -948,6 +962,13 @@ export function easyContradiction(P, st, scope = null) {
       if (badMk >= 0) {
         const mkc = mukkonnContradiction(P, st);
         return mkc || { kind: 'earlyClose', mkIdx: badMk };
+      }
+    }
+    if (P.hasMaxiloop) {
+      const badMx = firstUnsatisfiedMaxiloop(P, e);
+      if (badMx >= 0) {
+        const mxc = maxiloopContradiction(P, st);
+        return mxc || { kind: 'earlyClose', mxIdx: badMx };
       }
     }
   }
@@ -1174,6 +1195,10 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
   }
   if (P.hasMukkonn) {
     const emitted = findEasyMukkonnStep(P, st, tryEmit);
+    if (emitted) return emitted;
+  }
+  if (P.hasMaxiloop) {
+    const emitted = findEasyMaxiloopStep(P, st, tryEmit);
     if (emitted) return emitted;
   }
 
@@ -1432,6 +1457,10 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
       const emitted = findMediumMukkonnStep(P, st, tryEmit);
       if (emitted) return emitted;
     }
+    if (P.hasMaxiloop) {
+      const emitted = findMediumMaxiloopStep(P, st, tryEmit);
+      if (emitted) return emitted;
+    }
   }
 
   // 8. noEarlyClose (skip when no E_ON / LOOP cell has been added in this hypothesis)
@@ -1491,7 +1520,8 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
     const wwIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || blockIdx >= 0 || drIdx >= 0) ? -1 : firstUnsatisfiedWaterwalkOnClose(P, st, x);
     const vsIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || blockIdx >= 0 || drIdx >= 0 || wwIdx >= 0) ? -1 : firstUnsatisfiedVslitherOnClose(P, st, x);
     const mkIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || blockIdx >= 0 || drIdx >= 0 || wwIdx >= 0 || vsIdx >= 0) ? -1 : firstUnsatisfiedMukkonnOnClose(P, st, x);
-    if (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || blockIdx >= 0 || drIdx >= 0 || wwIdx >= 0 || vsIdx >= 0 || mkIdx >= 0) {
+    const mxIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || blockIdx >= 0 || drIdx >= 0 || wwIdx >= 0 || vsIdx >= 0 || mkIdx >= 0) ? -1 : firstUnsatisfiedMaxiloopOnClose(P, st, x);
+    if (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || blockIdx >= 0 || drIdx >= 0 || wwIdx >= 0 || vsIdx >= 0 || mkIdx >= 0 || mxIdx >= 0) {
       const info = slFace >= 0 ? { edge: x, a, b, slitherFace: slFace }
         : midIdx >= 0 ? { edge: x, a, b, midIdx }
         : castleIdx >= 0 ? { edge: x, a, b, castleIdx }
@@ -1508,6 +1538,7 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
         : wwIdx >= 0 ? { edge: x, a, b, wwIdx }
         : vsIdx >= 0 ? { edge: x, a, b, vsIdx }
         : mkIdx >= 0 ? { edge: x, a, b, mkIdx }
+        : mxIdx >= 0 ? { edge: x, a, b, mxIdx }
         : { edge: x, a, b };
       const step = tryEmit('noEarlyClose', [['e', x, E_OFF]], info);
       if (step) return step;
