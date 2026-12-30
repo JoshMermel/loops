@@ -85,7 +85,7 @@ test('manifest.json matches every shipped CSV file, count, and section hierarchy
   }
 
   // Multi-tier Bonus books with oversized finales must classify as oversizedTail (preserving Beginner/Medium/Hard/Expert jump chips)
-  for (const id of ['masyu-white', 'masyu-black', 'masyu-skyscraper', 'masyu-symmetry', 'shingoki-white-8x8', 'shingoki-black-8x8', 'entryexit-8x8', 'doubleback-8x8', 'detour-8x8', 'myopia-8x8', 'myopia-ties-8x8']) {
+  for (const id of ['masyu-white', 'masyu-black', 'masyu-symmetry', 'shingoki-white-8x8', 'shingoki-black-8x8', 'entryexit-8x8', 'doubleback-8x8', 'detour-8x8', 'myopia-8x8']) {
     const ps = parseCsv(fs.readFileSync(path.join(root, 'data', `${id}.csv`), 'utf8'));
     assert.equal(classifyBrowseSections(ps).mode, 'oversizedTail', `${id} should keep tier headers before oversized bonus tail`);
   }
@@ -123,40 +123,36 @@ test('following hints from an empty board solves shipped Beginner and Medium puz
     'masyu-16x24-beginner', 'masyu-16x24-medium',
     'slither-7x7-beginner', 'slither-7x7-medium',
     'slither-10x10-beginner', 'slither-10x10-medium',
-    'slither-12x12-beginner', 'slither-12x12-medium',
     'slither-10x16-beginner', 'slither-10x16-medium',
     'slither-16x24-beginner', 'slither-16x24-medium',
     'hybrid-slither-masyu',
     'hybrid-slither-simple',
-    'simple-swiss-10x10', 'simple-sym-8x8',
-    'slither-swiss-10x10', 'slither-sky-6x18', 'slither-sym-9x9', 'slither-all3-8x8', 'slither-no3-7x7', 'slither-odd-7x7', 'slither-patterns', 'slither-sheep-7x7', 'slither-sheep-10x10', 'slither-sheep-12x12', 'slither-sheep-10x16',
+    'simple-sym-8x8',
+    'slither-swiss-10x10', 'slither-sym-9x9', 'slither-all3-8x8', 'slither-no3-7x7', 'slither-odd-7x7', 'slither-patterns', 'slither-sheep-7x7', 'slither-sheep-10x10', 'slither-sheep-12x12', 'slither-sheep-10x16',
     'blockslither-intro', 'blockslither-jigsaw-8x8', 'blockslither-jigsaw-10x10', 'blockslither-pentomino', 'blockslither-center-8x8', 'blockslither-quad-12x12',
     'midloop-7x7-beginner', 'midloop-7x7-medium',
     'midloop-10x10-beginner', 'midloop-10x10-medium',
-    'midloop-12x12-beginner', 'midloop-12x12-medium',
     'midloop-10x16-beginner', 'midloop-10x16-medium',
-    'midloop-even-7x7', 'midloop-odd-9x9', 'midloop-swiss-10x10', 'midloop-sky-6x18', 'midloop-sym-9x9',
+    'midloop-even-7x7', 'midloop-odd-9x9', 'midloop-swiss-10x10', 'midloop-sym-9x9',
     'hybrid-midloop-masyu', 'hybrid-midloop-slither', 'hybrid-midloop-simple',
     'castle-7x7-beginner', 'castle-7x7-medium',
     'castle-10x10-beginner', 'castle-10x10-medium',
-    'castle-12x12-beginner', 'castle-12x12-medium',
     'castle-10x16-beginner', 'castle-10x16-medium',
-    'castle-allgray-8x8', 'castle-allwhite-8x8', 'castle-allblack-8x8',
-    'castle-sky-6x18', 'castle-sym-9x9', 'castle-patterns',
+    'castle-allgray-8x8',
+    'castle-sym-9x9', 'castle-patterns',
     'hybrid-castle-masyu', 'hybrid-castle-slither', 'hybrid-castle-midloop', 'hybrid-castle-simple',
     'corral-7x7-beginner', 'corral-7x7-medium',
     'corral-10x10-beginner', 'corral-10x10-medium',
-    'corral-12x12-beginner', 'corral-12x12-medium',
     'corral-10x16-beginner', 'corral-10x16-medium', 'corral-patterns',
     'hybrid-corral-masyu', 'hybrid-corral-slither', 'hybrid-corral-midloop', 'hybrid-corral-castle', 'hybrid-corral-simple',
-    'geradeweg-8x8-beginner', 'geradeweg-8x8-medium', 'geradeweg-10x10-beginner', 'geradeweg-12x12-medium', 'geradeweg-10x16-beginner', 'geradeweg-patterns',
-    'shingoki-8x8-beginner', 'shingoki-8x8-medium', 'shingoki-10x10-beginner', 'shingoki-12x12-medium', 'shingoki-10x16-beginner',
+    'geradeweg-8x8-beginner', 'geradeweg-8x8-medium', 'geradeweg-10x10-beginner', 'geradeweg-10x16-beginner', 'geradeweg-patterns',
+    'shingoki-8x8-beginner', 'shingoki-8x8-medium', 'shingoki-10x10-beginner', 'shingoki-10x16-beginner',
     'shingoki-gray-8x8', 'shingoki-allgray-8x8', 'shingoki-patterns',
-    'balance-8x8-beginner', 'balance-8x8-medium', 'balance-10x10-beginner', 'balance-12x12-medium', 'balance-10x16-beginner', 'balance-patterns',
+    'balance-8x8-beginner', 'balance-8x8-medium', 'balance-10x10-beginner', 'balance-10x16-beginner', 'balance-patterns',
     'hybrid-geradeweg-masyu', 'hybrid-geradeweg-slither', 'hybrid-geradeweg-midloop', 'hybrid-geradeweg-castle', 'hybrid-geradeweg-corral', 'hybrid-geradeweg-simple',
     'hybrid-shingoki-masyu', 'hybrid-shingoki-slither', 'hybrid-shingoki-midloop', 'hybrid-shingoki-castle', 'hybrid-shingoki-corral', 'hybrid-shingoki-simple', 'hybrid-geradeweg-shingoki',
     'hybrid-balance-masyu', 'hybrid-balance-slither', 'hybrid-balance-midloop', 'hybrid-balance-castle', 'hybrid-balance-corral', 'hybrid-balance-simple', 'hybrid-geradeweg-balance', 'hybrid-shingoki-balance',
-    'myopia-8x8', 'myopia-ties-8x8',
+    'myopia-8x8',
     'masyu-gray', 'masyu-swiss-10x10', 'hybrid-masyu-simple',
   ];
   for (const id of bookIds) {

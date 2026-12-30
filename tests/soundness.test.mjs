@@ -102,7 +102,7 @@ const SAMPLE_BOOK_IDS = [
   'simple-mixed-8x8', 'simple-lines-8x8',
   'slither-7x7-hard', 'slither-sheep-7x7',
   'midloop-7x7-hard', 'castle-7x7-hard', 'castle-allgray-8x8',
-  'corral-7x7-hard', 'corral-out-7x7',
+  'corral-7x7-hard', 'corral-inout-7x7',
   'geradeweg-8x8-hard',
   'shingoki-8x8-hard', 'shingoki-gray-8x8',
   'balance-8x8-hard', 'balance-unnumbered-8x8',

@@ -39,7 +39,7 @@ test('rotatePuzzleCW produces a valid rotated puzzle with matching solution and 
 });
 
 test('rotateMarksCW and unrotateMarksCW round-trip edges, autoE, faces, and autoF exactly', () => {
-  const baseP = loadFirst('masyu-skyscraper.csv'); // 20x6
+  const baseP = loadFirst('masyu-12x20-beginner.csv'); // 20x12
   const rotP = rotatePuzzleCW(baseP);
 
   const solBase = decodeSolution(baseP, baseP.solution);
