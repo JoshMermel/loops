@@ -464,7 +464,10 @@ const showHint = (meta, text, extraLine, usedRoles, faceLabels = null, clueLabel
 
 const hintRunner = makeHintRunner({
   createWorker: () => new Worker(new URL('./hintworker.js', import.meta.url), { type: 'module' }),
-  runHere: async (task) => (await import('./hintstep.js')).computeHint(state.P, task.marks),
+  runHere: async (task) => (await import('./hintstep.js')).computeHint(state.P, task.marks, {
+    autoX: task.autoX !== undefined ? task.autoX : true,
+    skipBookkeep: Boolean(task.skipBookkeep),
+  }),
 });
 let hintThinkTimer = 0;
 function cancelHint() {
@@ -597,6 +600,7 @@ function hint(opts = {}) {
     hintThinkTimer = 0;
     if (state.P !== targetP || state.solved) return;
     if (err || !res) {
+      if (err) console.error('[Loops hint]', err);
       toast('Hint failed — try again.');
       return;
     }

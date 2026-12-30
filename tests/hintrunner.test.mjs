@@ -100,6 +100,40 @@ test('makeHintRunner.warm pre-boots worker & runHintTask caches compiled puzzle'
   assert.equal(warmRes, null);
 });
 
+test('makeHintRunner recovers with a fresh worker after an idle warm() error', async () => {
+  const workers = [];
+  let ranHere = false;
+  const runner = makeHintRunner({
+    createWorker() {
+      const w = {
+        terminated: false,
+        posted: [],
+        postMessage(msg) { w.posted.push(msg); },
+        terminate() { w.terminated = true; },
+      };
+      workers.push(w);
+      return w;
+    },
+    runHere() {
+      ranHere = true;
+      return { fromHere: true };
+    },
+  });
+
+  runner.warm({ key: 'p1', puzzle: { rows: 4, cols: 4, clues: [] } });
+  assert.equal(workers.length, 1);
+  // Idle worker dies before any Hint is requested
+  workers[0].onerror?.({ preventDefault() {} });
+  assert.equal(workers[0].terminated, true);
+
+  let got = null;
+  runner.run({ key: 'p1' }, (err, res) => { got = { err, res }; });
+  assert.equal(workers.length, 2, 'subsequent run() should spawn a fresh worker instead of permanently falling back');
+  workers[1].onmessage({ data: { id: workers[1].posted[0].id, result: { ok: true } } });
+  assert.equal(ranHere, false);
+  assert.deepEqual(got, { err: null, res: { ok: true } });
+});
+
 test('computeHint with maxWeight cap never leaks expensive imagineChain past Hard rules', () => {
   const P = compile(parseCsv(
     'name,rows,cols,clues,solution,rules,tier,score\n'

@@ -42,7 +42,11 @@ export function makeHintRunner({ createWorker, runHere }) {
       worker.onmessage = ({ data }) => {
         if (job && data.id === job.id) finish(data.error ? new Error(data.error) : null, data.result);
       };
-      worker.onerror = (e) => { e?.preventDefault?.(); giveUpOnWorkers(); };
+      worker.onerror = (e) => {
+        e?.preventDefault?.();
+        if (job) giveUpOnWorkers();
+        else stopWorker();
+      };
     }
     return worker;
   }
@@ -65,7 +69,7 @@ export function makeHintRunner({ createWorker, runHere }) {
     try {
       ensureWorker().postMessage({ id: 0, task: { ...task, warm: true } });
     } catch {
-      giveUpOnWorkers();
+      stopWorker();
     }
   }
 
