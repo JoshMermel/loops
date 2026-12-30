@@ -204,6 +204,7 @@ const EMPTY_BUILDER_ELEMENTS = {
   geradeweg: false,
   shingoki: 'none',
   balance: 'none',
+  switchback: false,
   midloop: 'none',
   slither: 'none',
   vslither: false,
@@ -241,6 +242,7 @@ export function builderPresetForPath(path) {
     if (sub === 'Myopia') return { ...EMPTY_BUILDER_ELEMENTS, myopia: 'standard' };
     if (sub === 'Vertex Slitherlink') return { ...EMPTY_BUILDER_ELEMENTS, vslither: true };
     if (sub === 'Maxi Loop') return { ...EMPTY_BUILDER_ELEMENTS, regions: 'maxiloop' };
+    if (sub === 'Switchback') return { ...EMPTY_BUILDER_ELEMENTS, switchback: true };
     return null;
   }
   if (g === 'Simple Loop') {

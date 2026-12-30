@@ -1,7 +1,7 @@
 // Opt-in service worker for offline Loops play.
 // Registered only when the user enables "Offline play" in Settings.
 const CACHE_PREFIX = 'loops-';
-const SHELL_VERSION = '130a6767bf';
+const SHELL_VERSION = '82a36db372';
 const APP_CACHE = `loops-app-${SHELL_VERSION}`;
 const BOOK_CACHE = 'loops-books-v1';
 const META_CACHE = 'loops-sw-meta';
@@ -48,6 +48,7 @@ const APP_SHELL = [
   'js/gen/vslither.js',
   'js/gen/mukkonn.js',
   'js/gen/maxiloop.js',
+  'js/gen/switchback.js',
   'js/gen/geradeweg.js',
   'js/gen/masyu.js',
   'js/gen/midloop.js',
@@ -130,6 +131,8 @@ const APP_SHELL = [
   'js/variants/mukkonn_rules.js',
   'js/variants/maxiloop.js',
   'js/variants/maxiloop_rules.js',
+  'js/variants/switchback.js',
+  'js/variants/switchback_rules.js',
   'js/variants/slitherlink.js',
   'js/variants/slitherlink_rules.js',
 ];

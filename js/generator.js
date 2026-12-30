@@ -30,6 +30,7 @@ import { WATERWALK_STYLES, generateWaterwalkPuzzle } from './gen/waterwalk.js';
 import { VSLITHER_STYLES, generateVslitherPuzzle } from './gen/vslither.js';
 import { MUKKONN_STYLES, generateMukkonnPuzzle } from './gen/mukkonn.js';
 import { MAXILOOP_STYLES, generateMaxiloopPuzzle } from './gen/maxiloop.js';
+import { SWITCHBACK_STYLES, generateSwitchbackPuzzle } from './gen/switchback.js';
 import { VERTEX_HYBRID_STYLES, generateVertexHybridPuzzle } from './gen/vertex_hybrids.js';
 
 export {
@@ -42,6 +43,7 @@ export { allowedMyopia } from './gen/myopia.js';
 export { allowedGeradeweg } from './gen/geradeweg.js';
 export { allowedShingoki } from './gen/shingoki.js';
 export { allowedBalance } from './gen/balance.js';
+export { allowedSwitchback } from './gen/switchback.js';
 
 const STYLE_DISPATCH = [
   { styles: FULL_STYLES, run: generateFullBoardPuzzle },
@@ -61,6 +63,7 @@ const STYLE_DISPATCH = [
   { styles: VSLITHER_STYLES, run: generateVslitherPuzzle },
   { styles: MUKKONN_STYLES, run: generateMukkonnPuzzle },
   { styles: MAXILOOP_STYLES, run: generateMaxiloopPuzzle },
+  { styles: SWITCHBACK_STYLES, run: generateSwitchbackPuzzle },
   { styles: VERTEX_HYBRID_STYLES, run: generateVertexHybridPuzzle },
 ];
 

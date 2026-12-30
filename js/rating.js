@@ -933,8 +933,8 @@ function findBlackWhiteNoTurn(P, st) {
  * the dot either, stranding it with at most one exit.
  */
 function findBlackMustVisitReach(P, st) {
-  if (!P.fullBoard && !P.hasMidloop && !P.hasGeradeweg && !P.hasShingoki && !P.hasBalance) return [];
-  const { ed, nb, fullBoard, midloopAtCell, geradeAtCell, shingokiAtCell, balanceAtCell } = P;
+  if (!P.fullBoard && !P.hasMidloop && !P.hasGeradeweg && !P.hasShingoki && !P.hasBalance && !P.hasSwitchback) return [];
+  const { ed, nb, fullBoard, midloopAtCell, geradeAtCell, shingokiAtCell, balanceAtCell, switchbackAtCell } = P;
   const clue = st.clue || P.clue;
   const e = st.e;
   const out = [];
@@ -949,6 +949,7 @@ function findBlackMustVisitReach(P, st) {
       else if (geradeAtCell && geradeAtCell[j] >= 0) kind = 'geradeweg';
       else if (shingokiAtCell && shingokiAtCell[j] >= 0) kind = 'shingoki';
       else if (balanceAtCell && balanceAtCell[j] >= 0) kind = 'balance';
+      else if (switchbackAtCell && switchbackAtCell[j] >= 0) kind = 'switchback';
       else if (clue[j] === WHITE || clue[j] === GRAY) kind = 'circle';
       else if (fullBoard) kind = 'full';
       if (!kind) continue;

@@ -728,6 +728,10 @@
           "icon": "📏",
           "blurb": "Visit every dot across bordered rooms — each corner number tells the exact longest unbroken stay (consecutive dots, turns allowed) inside that room."
         },
+        "Switchback": {
+          "icon": "⚡",
+          "blurb": "Go straight through every badge — Hairpin means both ends of that straight segment bend to the same side; Chicane means opposite sides."
+        },
         "Stuck Endgames": {
           "icon": "🔍",
           "blurb": "Pre-filled mid-solve positions where our named rules stalled — Expert lookahead challenges and Expert+ positions beyond all hints."
@@ -4611,14 +4615,45 @@
       "blurb": "24 Maxi Loop tasting puzzles across Beginner through Expert — each corner number gives the exact maximum number of consecutive dots visited in a single unbroken stay inside that room."
     },
     {
+      "id": "switchback-intro",
+      "name": "Switchback intro",
+      "label": "🌱 Intro (6×6)",
+      "file": "data/switchback-intro.csv",
+      "count": 24,
+      "v": "617bc2ab6d",
+      "tiers": {
+        "Beginner": 24
+      },
+      "group": "Labs",
+      "sub": "Switchback",
+      "blurb": "Small 6×6 Beginner Switchback warm-ups, easiest first."
+    },
+    {
+      "id": "switchback-8x8",
+      "name": "Switchback (8×8)",
+      "label": "⚡ Switchback (8×8 + 10×10)",
+      "file": "data/switchback-8x8.csv",
+      "count": 28,
+      "v": "14aef7722e",
+      "tiers": {
+        "Beginner": 4,
+        "Medium": 8,
+        "Hard": 8,
+        "Expert": 8
+      },
+      "group": "Labs",
+      "sub": "Switchback",
+      "blurb": "24 Switchback tasting puzzles (8×8) across Beginner through Expert, plus 4 larger 10×10 bonus boards — go straight through every badge with matching (Hairpin) or opposite (Chicane) segment ends."
+    },
+    {
       "id": "armory",
       "name": "Armory (How-to-solve examples)",
       "label": "Armory",
       "group": "Hidden",
       "file": "data/armory.csv",
-      "count": 197,
+      "count": 204,
       "hidden": true,
-      "v": "a6aa601208"
+      "v": "354140eeb2"
     }
   ]
 }

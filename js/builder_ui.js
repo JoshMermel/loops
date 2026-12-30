@@ -363,6 +363,12 @@ export function wireBuilderUI({
         disabled: searching,
         onClick: () => setRecipe({ balance: norm.balance === 'none' ? 'wb' : 'none' }),
       }),
+      makePill({
+        label: 'Switchback ⚡',
+        active: norm.switchback,
+        disabled: searching,
+        onClick: () => setRecipe({ switchback: !norm.switchback }),
+      }),
     );
     vertGrp.append(vertHead, vertPills);
     if (norm.masyu !== 'none') {

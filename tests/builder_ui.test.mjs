@@ -281,6 +281,8 @@ test('wireBuilderUI synchronizes recipe controls, handles exact/fallback/cancel/
     assert.equal(ui.getRecipe().vslither, true);
     findBtn(bodyEl, 'Maxi Loop').click();
     assert.equal(ui.getRecipe().regions, 'maxiloop');
+    findBtn(bodyEl, 'Switchback ⚡').click();
+    assert.equal(ui.getRecipe().switchback, true);
     findBtn(footerEl, 'Reset').click();
 
     // 4. Exact-match generation closes modal and calls onPuzzleReady

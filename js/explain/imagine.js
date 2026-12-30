@@ -147,6 +147,7 @@ function computeImagineProofBounds(P, info, rawSteps, chain, finalState) {
     if (inf.gwIdx >= 0 && P.geradeweg && P.geradeweg[inf.gwIdx]) addCell(P.geradeweg[inf.gwIdx].cell);
     if (inf.shIdx >= 0 && P.shingoki && P.shingoki[inf.shIdx]) addCell(P.shingoki[inf.shIdx].cell);
     if (inf.blIdx >= 0 && P.balance && P.balance[inf.blIdx]) addCell(P.balance[inf.blIdx].cell);
+    if (inf.sbIdx >= 0 && P.switchback && P.switchback[inf.sbIdx]) addCell(P.switchback[inf.sbIdx].cell);
     if (inf.inoutIdx >= 0 && P.inout && P.inout[inf.inoutIdx]) addFace(P.inout[inf.inoutIdx].f);
   };
 

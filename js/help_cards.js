@@ -849,4 +849,68 @@ export const HELP_CARDS_HTML = `
               </figure>
             </div>
           </div>
+          <div class="help-rule-card" id="help-card-switchback-hairpin" hidden>
+            <div class="help-rule-title">Switchback Hairpin</div>
+            <p class="help-rule-desc">Go <b>straight through</b> the badge. Follow that straight segment to its two 90° turning ends — both ends must bend to the <b>same side</b> (any orientation).</p>
+            <div class="help-diagrams">
+              <figure class="help-fig">
+                <svg viewBox="0 0 112 88" aria-label="Valid Switchback Hairpin: straight horizontal segment with both ends turning upward">
+                  <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
+                  <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
+                  <g class="hr-dot"><circle cx="23" cy="22" r="1.5"/><circle cx="45" cy="22" r="1.5"/><circle cx="67" cy="22" r="1.5"/><circle cx="89" cy="22" r="1.5"/><circle cx="23" cy="44" r="1.5"/><circle cx="67" cy="44" r="1.5"/><circle cx="89" cy="44" r="1.5"/><circle cx="23" cy="66" r="1.5"/><circle cx="45" cy="66" r="1.5"/><circle cx="67" cy="66" r="1.5"/><circle cx="89" cy="66" r="1.5"/></g>
+                  <path class="hr-line" d="M23 22V44H89V22"/>
+                  <g class="sb-badge sb-u" transform="translate(45,44) rotate(-45)">
+                    <circle class="sb-ring" r="7.6"/>
+                    <path class="sb-glyph" d="M -3.1 -3.1 L -3.1 0.6 A 3.1 3.1 0 0 0 3.1 0.6 L 3.1 -3.1" stroke-width="1.8"/>
+                  </g>
+                </svg>
+                <figcaption class="ok-text">✓ Both ends turn same side</figcaption>
+              </figure>
+              <figure class="help-fig">
+                <svg viewBox="0 0 112 88" aria-label="Invalid Switchback Hairpin: left end turns upward while right end turns downward">
+                  <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
+                  <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
+                  <g class="hr-dot"><circle cx="23" cy="22" r="1.5"/><circle cx="45" cy="22" r="1.5"/><circle cx="67" cy="22" r="1.5"/><circle cx="89" cy="22" r="1.5"/><circle cx="23" cy="44" r="1.5"/><circle cx="67" cy="44" r="1.5"/><circle cx="89" cy="44" r="1.5"/><circle cx="23" cy="66" r="1.5"/><circle cx="45" cy="66" r="1.5"/><circle cx="67" cy="66" r="1.5"/><circle cx="89" cy="66" r="1.5"/></g>
+                  <path class="hr-line-bad" d="M23 22V44H67V66"/>
+                  <g class="sb-badge sb-u bad" transform="translate(45,44) rotate(-45)">
+                    <circle class="sb-ring" r="7.6"/>
+                    <path class="sb-glyph" d="M -3.1 -3.1 L -3.1 0.6 A 3.1 3.1 0 0 0 3.1 0.6 L 3.1 -3.1" stroke-width="1.8"/>
+                  </g>
+                </svg>
+                <figcaption class="bad-text">✕ Ends turn opposite sides</figcaption>
+              </figure>
+            </div>
+          </div>
+          <div class="help-rule-card" id="help-card-switchback-chicane" hidden>
+            <div class="help-rule-title">Switchback Chicane</div>
+            <p class="help-rule-desc">Go <b>straight through</b> the badge. Follow that straight segment to its two 90° turning ends — the two ends must bend to <b>opposite sides</b> (any orientation).</p>
+            <div class="help-diagrams">
+              <figure class="help-fig">
+                <svg viewBox="0 0 112 88" aria-label="Valid Switchback Chicane: straight horizontal segment with left end turning upward and right end turning downward">
+                  <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
+                  <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
+                  <g class="hr-dot"><circle cx="23" cy="22" r="1.5"/><circle cx="45" cy="22" r="1.5"/><circle cx="67" cy="22" r="1.5"/><circle cx="89" cy="22" r="1.5"/><circle cx="23" cy="44" r="1.5"/><circle cx="67" cy="44" r="1.5"/><circle cx="89" cy="44" r="1.5"/><circle cx="23" cy="66" r="1.5"/><circle cx="45" cy="66" r="1.5"/><circle cx="67" cy="66" r="1.5"/><circle cx="89" cy="66" r="1.5"/></g>
+                  <path class="hr-line" d="M23 22V44H67V66"/>
+                  <g class="sb-badge sb-s" transform="translate(45,44) rotate(-45)">
+                    <circle class="sb-ring" r="7.6"/>
+                    <path class="sb-glyph" d="M -3.7 -2.6 L 0.3 -2.6 L -0.3 2.6 L 3.7 2.6" stroke-width="1.8"/>
+                  </g>
+                </svg>
+                <figcaption class="ok-text">✓ Ends turn opposite sides</figcaption>
+              </figure>
+              <figure class="help-fig">
+                <svg viewBox="0 0 112 88" aria-label="Invalid Switchback Chicane: both ends turning upward to the same side">
+                  <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
+                  <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
+                  <g class="hr-dot"><circle cx="23" cy="22" r="1.5"/><circle cx="45" cy="22" r="1.5"/><circle cx="67" cy="22" r="1.5"/><circle cx="89" cy="22" r="1.5"/><circle cx="23" cy="44" r="1.5"/><circle cx="67" cy="44" r="1.5"/><circle cx="89" cy="44" r="1.5"/><circle cx="23" cy="66" r="1.5"/><circle cx="45" cy="66" r="1.5"/><circle cx="67" cy="66" r="1.5"/><circle cx="89" cy="66" r="1.5"/></g>
+                  <path class="hr-line-bad" d="M23 22V44H89V22"/>
+                  <g class="sb-badge sb-s bad" transform="translate(45,44) rotate(-45)">
+                    <circle class="sb-ring" r="7.6"/>
+                    <path class="sb-glyph" d="M -3.7 -2.6 L 0.3 -2.6 L -0.3 2.6 L 3.7 2.6" stroke-width="1.8"/>
+                  </g>
+                </svg>
+                <figcaption class="bad-text">✕ Both ends turn same side</figcaption>
+              </figure>
+            </div>
+          </div>
 `;

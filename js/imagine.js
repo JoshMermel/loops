@@ -119,6 +119,12 @@ import {
 import {
   findEasyMaxiloopStep, findMediumMaxiloopStep,
 } from './variants/maxiloop_rules.js';
+import {
+  isSwitchbackEdge, switchbackContradiction, firstUnsatisfiedSwitchback, firstUnsatisfiedSwitchbackOnClose,
+} from './variants/switchback.js';
+import {
+  findEasySwitchbackStep, findMediumSwitchbackStep,
+} from './variants/switchback_rules.js';
 
 // Explicit per-variant fast path (mirrors js/logic.js propagate()) to avoid virtual dispatch in lookahead.
 export const isFrontierEdge = (P, st, x) => (
@@ -139,6 +145,7 @@ export const isFrontierEdge = (P, st, x) => (
   || isVslitherEdge(P, x)
   || isMukkonnEdge(P, x)
   || isMaxiloopEdge(P, x)
+  || isSwitchbackEdge(P, x)
 );
 
 export const LOCAL_MAX = 63;  // imagineLocal (60..63) sits in Hard after direct named Hard rules (<= 58)
@@ -162,6 +169,7 @@ const MEDIUM_INNER_RULES = new Set([
   'vslitherCornerOverflow', 'vslitherForcedShare', 'vslitherCornerExit', 'vslitherAdjDiff',
   'mukkonnClueClash', 'mukkonnLoopClose', 'mukkonnTrappedDot',
   'maxiBorderBound', 'maxiNoEarlyExit', 'maxiMustSpan', 'maxiBlockMax',
+  'sbFarEndTurn', 'sbOneSidedAxis', 'sbForcedEndSide',
 ]);
 
 /** True when an area/topological contradiction is compact & easy for a human to spot (Hard with an atomic/channel hypothetical). */
@@ -795,6 +803,12 @@ export function easyContradiction(P, st, scope = null) {
     if (mxc) return mxc;
   }
 
+  // 3t. Switchback straight/end-turn contradiction
+  if (P.hasSwitchback) {
+    const sbc = switchbackContradiction(P, st);
+    if (sbc) return sbc;
+  }
+
   // 4. Early closed loop (or 2 cycles) — skip when no E_ON edge was added in the hypothesis
   if (scope) {
     if (!scope.checkCycle) return null;
@@ -969,6 +983,13 @@ export function easyContradiction(P, st, scope = null) {
       if (badMx >= 0) {
         const mxc = maxiloopContradiction(P, st);
         return mxc || { kind: 'earlyClose', mxIdx: badMx };
+      }
+    }
+    if (P.hasSwitchback) {
+      const badSb = firstUnsatisfiedSwitchback(P, e);
+      if (badSb >= 0) {
+        const sbc = switchbackContradiction(P, st);
+        return sbc || { kind: 'earlyClose', sbIdx: badSb };
       }
     }
   }
@@ -1199,6 +1220,10 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
   }
   if (P.hasMaxiloop) {
     const emitted = findEasyMaxiloopStep(P, st, tryEmit);
+    if (emitted) return emitted;
+  }
+  if (P.hasSwitchback) {
+    const emitted = findEasySwitchbackStep(P, st, tryEmit);
     if (emitted) return emitted;
   }
 
@@ -1461,6 +1486,10 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
       const emitted = findMediumMaxiloopStep(P, st, tryEmit);
       if (emitted) return emitted;
     }
+    if (P.hasSwitchback) {
+      const emitted = findMediumSwitchbackStep(P, st, tryEmit);
+      if (emitted) return emitted;
+    }
   }
 
   // 8. noEarlyClose (skip when no E_ON / LOOP cell has been added in this hypothesis)
@@ -1521,7 +1550,8 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
     const vsIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || blockIdx >= 0 || drIdx >= 0 || wwIdx >= 0) ? -1 : firstUnsatisfiedVslitherOnClose(P, st, x);
     const mkIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || blockIdx >= 0 || drIdx >= 0 || wwIdx >= 0 || vsIdx >= 0) ? -1 : firstUnsatisfiedMukkonnOnClose(P, st, x);
     const mxIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || blockIdx >= 0 || drIdx >= 0 || wwIdx >= 0 || vsIdx >= 0 || mkIdx >= 0) ? -1 : firstUnsatisfiedMaxiloopOnClose(P, st, x);
-    if (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || blockIdx >= 0 || drIdx >= 0 || wwIdx >= 0 || vsIdx >= 0 || mkIdx >= 0 || mxIdx >= 0) {
+    const sbIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || blockIdx >= 0 || drIdx >= 0 || wwIdx >= 0 || vsIdx >= 0 || mkIdx >= 0 || mxIdx >= 0) ? -1 : firstUnsatisfiedSwitchbackOnClose(P, st, x);
+    if (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || blockIdx >= 0 || drIdx >= 0 || wwIdx >= 0 || vsIdx >= 0 || mkIdx >= 0 || mxIdx >= 0 || sbIdx >= 0) {
       const info = slFace >= 0 ? { edge: x, a, b, slitherFace: slFace }
         : midIdx >= 0 ? { edge: x, a, b, midIdx }
         : castleIdx >= 0 ? { edge: x, a, b, castleIdx }
@@ -1539,6 +1569,7 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
         : vsIdx >= 0 ? { edge: x, a, b, vsIdx }
         : mkIdx >= 0 ? { edge: x, a, b, mkIdx }
         : mxIdx >= 0 ? { edge: x, a, b, mxIdx }
+        : sbIdx >= 0 ? { edge: x, a, b, sbIdx }
         : { edge: x, a, b };
       const step = tryEmit('noEarlyClose', [['e', x, E_OFF]], info);
       if (step) return step;
@@ -2128,6 +2159,15 @@ function candidateEdges(P, st, frontierOnly = false) {
   if (P.hasBalance) {
     for (let k = 0; k < P.balance.length; k++) {
       const we = P.balance[k].watchEdges;
+      for (let s = 0; s < we.length; s++) {
+        const x = we[s];
+        if (x >= 0 && edgeA[x] >= 0) { near[edgeA[x]] = 1; near[edgeB[x]] = 1; }
+      }
+    }
+  }
+  if (P.hasSwitchback) {
+    for (let k = 0; k < P.switchback.length; k++) {
+      const we = P.switchback[k].watchEdges;
       for (let s = 0; s < we.length; s++) {
         const x = we[s];
         if (x >= 0 && edgeA[x] >= 0) { near[edgeA[x]] = 1; near[edgeB[x]] = 1; }

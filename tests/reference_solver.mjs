@@ -17,7 +17,7 @@ function isTurn(a, b, c, cols) {
  * Enumerates every undirected simple cycle on the grid and checks all active clue rules directly on the cycle's vertices.
  */
 export function referenceCount(p) {
-  const { rows, cols, clues = [], slither = [], vslither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], balance = [], regions = null, regionVisits = [], detour = [], blocks = [], dotchi = [], waterwalk = [], mukkonn = [], maxiloop = [], fullBoard = false, givens = [], voids = [] } = p;
+  const { rows, cols, clues = [], slither = [], vslither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], balance = [], switchback = [], regions = null, regionVisits = [], detour = [], blocks = [], dotchi = [], waterwalk = [], mukkonn = [], maxiloop = [], fullBoard = false, givens = [], voids = [] } = p;
   const N = rows * cols;
   const voidSet = new Set([
     ...voids.map((v) => v.r * cols + v.c),
@@ -56,6 +56,9 @@ export function referenceCount(p) {
 
   const balanceMap = new Map();
   for (const bl of balance) balanceMap.set(bl.r * cols + bl.c, bl);
+
+  const switchbackMap = new Map();
+  for (const sb of switchback) switchbackMap.set(sb.r * cols + sb.c, sb.t);
 
   const mukkonnMap = new Map();
   for (const mk of mukkonn) mukkonnMap.set(mk.r * cols + mk.c, mk.dirs);
@@ -123,6 +126,7 @@ export function referenceCount(p) {
     for (const i of geradeMap.keys()) if (i < maxStart) maxStart = i;
     for (const i of shingokiMap.keys()) if (i < maxStart) maxStart = i;
     for (const i of balanceMap.keys()) if (i < maxStart) maxStart = i;
+    for (const i of switchbackMap.keys()) if (i < maxStart) maxStart = i;
     for (const i of dotchiWhites) if (i < maxStart) maxStart = i;
     for (const i of wwNums.keys()) if (i < maxStart) maxStart = i;
   }
@@ -141,6 +145,7 @@ export function referenceCount(p) {
     for (const gi of geradeMap.keys()) if (!visited[gi]) return false;
     for (const si of shingokiMap.keys()) if (!visited[si]) return false;
     for (const bi of balanceMap.keys()) if (!visited[bi]) return false;
+    for (const sbi of switchbackMap.keys()) if (!visited[sbi]) return false;
     for (const di of dotchiWhites) if (!visited[di]) return false;
     // Must include every required given edge (and Mid-loop edge dot)
     let cycEdges = null;
@@ -250,6 +255,32 @@ export function referenceCount(p) {
         for (let step = 1; step < runLen; step++) {
           const blInt = balanceMap.get(path[(s + step) % L]);
           if (blInt && !checkArms(blInt, step, runLen - step)) return false;
+        }
+      }
+    }
+    // Check Switchback clues independently: must sit strictly inside a straight run (never at a turn),
+    // with Hairpin ('U') = both end turns bend to the same side, Chicane ('S') = opposite sides.
+    if (switchbackMap.size > 0) {
+      const turnIdx = [];
+      for (let k = 0; k < L; k++) {
+        if (isTurn(path[(k - 1 + L) % L], path[k], path[(k + 1) % L], cols)) turnIdx.push(k);
+      }
+      const nT = turnIdx.length;
+      for (let ti = 0; ti < nT; ti++) {
+        const s = turnIdx[ti];
+        const e = turnIdx[(ti + 1) % nT];
+        if (switchbackMap.has(path[s])) return false;
+        const runLen = (e - s + L) % L;
+        const prevV = path[(s - 1 + L) % L];
+        const nextV = path[(e + 1) % L];
+        const dr1 = ((prevV / cols) | 0) - ((path[s] / cols) | 0);
+        const dc1 = (prevV % cols) - (path[s] % cols);
+        const dr2 = ((nextV / cols) | 0) - ((path[e] / cols) | 0);
+        const dc2 = (nextV % cols) - (path[e] % cols);
+        const expected = (dr1 === dr2 && dc1 === dc2) ? 'U' : 'S';
+        for (let step = 1; step < runLen; step++) {
+          const t = switchbackMap.get(path[(s + step) % L]);
+          if (t && t !== expected) return false;
         }
       }
     }

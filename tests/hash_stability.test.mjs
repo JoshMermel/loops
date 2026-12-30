@@ -294,6 +294,22 @@ const GOLDEN = [
     sym: 'F|4x4||RG:0001011122332233|MX:0:3:2;2:0:4;2:2:3',
   },
   {
+    label: 'switchback',
+    raw: {
+      rows: 5,
+      cols: 5,
+      clues: [],
+      switchback: [
+        { r: 0, c: 2, t: 'U' },
+        { r: 1, c: 1, t: 'S' },
+        { r: 2, c: 3, t: 'S' },
+        { r: 3, c: 2, t: 'U' },
+      ],
+    },
+    hash: '17hp6k816n59ya',
+    sym: '5x5||SB:0:2:U;1:1:S;2:3:S;3:2:U',
+  },
+  {
     label: 'hybrid-multi',
     raw: {
       rows: 5,

@@ -278,6 +278,16 @@ export const RULE_NAMES = {
   maxiEdgeConflict: 'Maxi Loop degree conflict',
   maxiRegionPair: 'Adjacent Maxi Loop regions',
 
+  // ---- Switchback
+  sbBorderHairpin: 'Border hairpin',
+  sbAdjOpposite: 'Adjacent opposite badges',
+  sbStraight: 'Switchback straight-through',
+  sbOppositeBlocker: 'Opposite badge blocker',
+  sbFarEndTurn: 'Far-end turn direction',
+  sbOneSidedAxis: 'One-sided axis',
+  sbForcedEndSide: 'Forced bend side',
+  sbReachIntersect: 'Switchback reachability',
+
   // ---- Cross-genre Hybrids
   corralThroughSlither3: 'Corral ray meets Slitherlink 3',
   slitherBlackCorner: 'Black circle on Slitherlink 2',

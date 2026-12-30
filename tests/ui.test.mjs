@@ -970,6 +970,7 @@ test('renderBookPickerDom binds onPrefetch on book rows and single-book cards wh
     assert.equal(builderPresetForPath(['Labs', 'Water Walk']), null);
     assert.equal(builderPresetForPath(['Labs', 'Vertex Slitherlink']).vslither, true);
     assert.equal(builderPresetForPath(['Labs', 'Maxi Loop']).regions, 'maxiloop');
+    assert.equal(builderPresetForPath(['Labs', 'Switchback']).switchback, true);
     assert.equal(builderPresetForPath(['Simple Loop', 'Detour']).regions, 'detour');
     assert.equal(builderPresetForPath(['Slitherlink', 'Sheep & Wolves']).uchisoto, true);
     const hyb = builderPresetForPath(['Corral', 'Hybrids', 'Slitherlink']);

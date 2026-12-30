@@ -293,6 +293,10 @@ export const MANIFEST_META = {
           icon: '📏',
           blurb: 'Visit every dot across bordered rooms — each corner number tells the exact longest unbroken stay (consecutive dots, turns allowed) inside that room.',
         },
+        Switchback: {
+          icon: '⚡',
+          blurb: 'Go straight through every badge — Hairpin means both ends of that straight segment bend to the same side; Chicane means opposite sides.',
+        },
         'Stuck Endgames': {
           icon: '🔍',
           blurb: 'Pre-filled mid-solve positions where our named rules stalled — Expert lookahead challenges and Expert+ positions beyond all hints.',
@@ -466,7 +470,7 @@ function addClassicFamily({
 
 function addMultiTierBook({
   id, namePrefix, name, label, group, sub, sub2, alsoIn, blurb,
-  tiers = '50,200,200,50', bands, expertPlus, bonusPools, expertPlusPools,
+  tiers = '50,200,200,50', bands, expertPlus, bonusPools, bonusCount = 10, expertPlusPools,
   balanceGroups, interleaveGroups, maxRun, stratifyMix, mixTargets,
   pools,
 }) {
@@ -486,7 +490,7 @@ function addMultiTierBook({
     tiers,
     ...(tierBands ? { tierBands } : {}),
     ...(expertPlus ? { expertPlus } : {}),
-    ...(bonusGlob ? { bonusGlob, bonusCount: 10 } : {}),
+    ...(bonusGlob ? { bonusGlob, bonusCount } : {}),
     ...(balanceGroups ? { balanceGroups } : {}),
     ...(interleaveGroups ? { interleaveGroups } : {}),
     ...(maxRun ? { maxRun } : {}),
@@ -1790,6 +1794,34 @@ addMultiTierBook({
   tiers: '4,8,8,4',
   blurb: '24 Maxi Loop tasting puzzles across Beginner through Expert — each corner number gives the exact maximum number of consecutive dots visited in a single unbroken stay inside that room.',
   pools: [{ group: 'labs-maxiloop', pool: 'maxiloop_8x8', cols: 8, rows: 8, style: 'maxiloop', needs: [6, 12, 12, 6], budgetSec: 180, perPuzzleMs: 12000 }],
+});
+
+BOOK_RECIPES.push({
+  id: 'switchback-intro',
+  name: 'Switchback intro',
+  label: '🌱 Intro (6×6)',
+  group: 'Labs',
+  sub: 'Switchback',
+  glob: 'intro_switchback_6x6',
+  limit: 24,
+  onlyTier: 'Beginner',
+  blurb: 'Small 6×6 Beginner Switchback warm-ups, easiest first.',
+});
+POOL_JOBS.push(
+  makePoolJob({ group: 'labs-switchback', pool: 'intro_switchback_6x6', cols: 6, rows: 6, style: 'switchback', tier: 'Beginner', total: 30, budgetSec: 60, perPuzzleMs: 6000 }),
+);
+
+addMultiTierBook({
+  id: 'switchback-8x8',
+  name: 'Switchback (8×8)',
+  label: '⚡ Switchback (8×8 + 10×10)',
+  group: 'Labs',
+  sub: 'Switchback',
+  tiers: '4,8,8,4',
+  bonusCount: 4,
+  blurb: '24 Switchback tasting puzzles (8×8) across Beginner through Expert, plus 4 larger 10×10 bonus boards — go straight through every badge with matching (Hairpin) or opposite (Chicane) segment ends.',
+  pools: [{ group: 'labs-switchback', pool: 'switchback_8x8', cols: 8, rows: 8, style: 'switchback', needs: [6, 12, 12, 6], budgetSec: 120, perPuzzleMs: 8000 }],
+  bonusPools: [{ group: 'labs-switchback', pool: 'switchback_10x10', cols: 10, rows: 10, style: 'switchback', total: 6, budgetSec: 90, perPuzzleMs: 12000 }],
 });
 
 

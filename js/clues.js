@@ -18,6 +18,7 @@ export { waterwalkStates } from './variants/waterwalk.js';
 export { vslitherStates } from './variants/vslither.js';
 export { mukkonnStates } from './variants/mukkonn.js';
 export { maxiloopStates } from './variants/maxiloop.js';
+export { switchbackStates } from './variants/switchback.js';
 
 export function clueStates(P, marks) {
   const { ed, ed2, nb } = P;
