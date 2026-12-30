@@ -279,7 +279,7 @@ export const RULE_NAMES = {
   maxiRegionPair: 'Adjacent Maxi Loop regions',
 
   // ---- Switchback
-  sbBorderHairpin: 'Border hairpin',
+  sbBorderHairpin: 'Border U',
   sbAdjOpposite: 'Adjacent opposite badges',
   sbStraight: 'Switchback straight-through',
   sbOppositeBlocker: 'Opposite badge blocker',

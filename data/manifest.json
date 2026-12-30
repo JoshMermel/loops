@@ -730,7 +730,7 @@
         },
         "Switchback": {
           "icon": "⚡",
-          "blurb": "Go straight through every badge — Hairpin means both ends of that straight segment bend to the same side; Chicane means opposite sides."
+          "blurb": "Go straight through every badge — U means both ends of that straight segment bend to the same side; Z means opposite sides."
         },
         "Stuck Endgames": {
           "icon": "🔍",
@@ -4633,17 +4633,17 @@
       "name": "Switchback (8×8)",
       "label": "⚡ Switchback (8×8 + 10×10)",
       "file": "data/switchback-8x8.csv",
-      "count": 28,
-      "v": "14aef7722e",
+      "count": 510,
+      "v": "4973e9a3fa",
       "tiers": {
-        "Beginner": 4,
-        "Medium": 8,
-        "Hard": 8,
-        "Expert": 8
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 60
       },
       "group": "Labs",
       "sub": "Switchback",
-      "blurb": "24 Switchback tasting puzzles (8×8) across Beginner through Expert, plus 4 larger 10×10 bonus boards — go straight through every badge with matching (Hairpin) or opposite (Chicane) segment ends."
+      "blurb": "500 Switchback puzzles (8×8) across Beginner through Expert, plus 10 larger 10×10 bonus boards — go straight through every badge with matching (U) or opposite (Z) segment ends."
     },
     {
       "id": "armory",
@@ -4651,9 +4651,9 @@
       "label": "Armory",
       "group": "Hidden",
       "file": "data/armory.csv",
-      "count": 204,
+      "count": 206,
       "hidden": true,
-      "v": "354140eeb2"
+      "v": "9b41338a3d"
     }
   ]
 }

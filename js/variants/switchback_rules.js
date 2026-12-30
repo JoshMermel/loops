@@ -6,11 +6,15 @@ import {
 } from './switchback.js';
 
 function sbLabel(t) {
-  return t === 'U' ? 'Hairpin' : 'Chicane';
+  return t === 'U' ? 'U' : 'Z';
 }
 
 function axisWord(isVert) {
   return isVert ? 'vertically' : 'horizontally';
+}
+
+function axisAdj(isVert) {
+  return isVert ? 'vertical' : 'horizontal';
 }
 
 function pushUniqueSet(sets, e, x, val) {
@@ -501,8 +505,8 @@ export function findMediumSwitchbackStep(P, st, tryEmit) {
 // ------------------------------------------------------------ Rule table
 
 export const SWITCHBACK_RULES = [
-  { id: 'sbBorderHairpin', tier: 'Beginner', weight: 3, switchbackOnly: true, label: 'a Hairpin on the board edge must run straight along the border', find: findSbBorderHairpin },
-  { id: 'sbAdjOpposite', tier: 'Beginner', weight: 4, switchbackOnly: true, label: 'adjacent Hairpin and Chicane badges cannot share a straight segment, forcing both perpendicular', find: findSbAdjOpposite },
+  { id: 'sbBorderHairpin', tier: 'Beginner', weight: 3, switchbackOnly: true, label: 'a U badge on the board edge must run straight along the border', find: findSbBorderHairpin },
+  { id: 'sbAdjOpposite', tier: 'Beginner', weight: 4, switchbackOnly: true, label: 'adjacent U and Z badges cannot share a straight segment, forcing both perpendicular', find: findSbAdjOpposite },
   { id: 'sbStraight', tier: 'Beginner', weight: 4, switchbackOnly: true, label: 'a Switchback badge with one edge drawn or one axis blocked must go straight along the open axis', find: findSbStraight },
   { id: 'sbOppositeBlocker', tier: 'Beginner', weight: 5, switchbackOnly: true, label: 'an active Switchback run cannot extend straight into an opposite badge directly ahead', find: findSbOppositeBlocker },
   { id: 'sbFarEndTurn', tier: 'Medium', weight: 9, switchbackOnly: true, label: 'once one end of a Switchback run turns 90°, the far end cannot turn the forbidden way and extends past blocked turns', find: findSbFarEndTurn },
@@ -565,7 +569,7 @@ function explainSwitchbackStep(P, { rule, info, targets }, { cellName, describeM
     case 'sbStraight': {
       const why = info.mode === 'continue'
         ? `already has a segment entering it, so it must continue straight ${axisWord(info.isVert)}`
-        : `is blocked on the ${axisWord(!info.isVert)} axis, so it must run straight ${axisWord(info.isVert)}`;
+        : `is blocked on the ${axisAdj(!info.isVert)} axis, so it must run straight ${axisWord(info.isVert)}`;
       return {
         nudge: `Look at the ${lbl} at ${loc}.`,
         text: `The ${lbl} at ${loc} ${why}: ${describeMarks(P, targets)}.`,
@@ -608,9 +612,9 @@ function explainSwitchbackStep(P, { rule, info, targets }, { cellName, describeM
         why = `running ${axisWord(info.deadVert)} hits a dead end with no valid turning stop on one side`;
       } else if (info.t === 'S' && m1 === m2 && (m1 === 1 || m1 === 2)) {
         const side = m1 === 1 ? DIR_WORD[p0] : DIR_WORD[p1];
-        why = `running ${axisWord(info.deadVert)} can only turn ${side} at both ends (forming a Hairpin instead of a Chicane)`;
+        why = `running ${axisWord(info.deadVert)} can only turn ${side} at both ends (forming a U instead of a Z)`;
       } else if (info.t === 'U' && ((m1 === 1 && m2 === 2) || (m1 === 2 && m2 === 1))) {
-        why = `running ${axisWord(info.deadVert)} forces opposite turns at its two ends (forming a Chicane instead of a Hairpin)`;
+        why = `running ${axisWord(info.deadVert)} forces opposite turns at its two ends (forming a Z instead of a U)`;
       } else {
         why = `no valid ${lbl} segment fits ${axisWord(info.deadVert)}`;
       }

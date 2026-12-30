@@ -462,8 +462,8 @@ export const switchbackVariant = {
     id: 'variant-switchback',
     title: 'Switchback',
     icon: '⚡',
-    summaryMd: 'Every badge sits on an intersection that the single closed loop must pass **straight through** (horizontally or vertically, never turning on the badge). Follow that straight segment to its two 90° turning ends: a **Hairpin** badge means both ends bend toward the **same side** (any orientation); a **Chicane** bolt means the two ends bend toward **opposite sides** (any orientation).',
-    summaryHtml: 'Every badge sits on an intersection that the single closed loop must pass <b>straight through</b> (horizontally or vertically, never turning on the badge). Follow that straight segment to its two 90° turning ends: a <b>Hairpin</b> badge means both ends bend toward the <b>same side</b> (any orientation); a <b>Chicane</b> bolt means the two ends bend toward <b>opposite sides</b> (any orientation).',
+    summaryMd: 'Every badge sits on an intersection that the single closed loop must pass **straight through** (horizontally or vertically, never turning on the badge). Follow that straight segment to its two 90° turning ends: a **U** badge means both ends bend toward the **same side** (any orientation); a **Z** badge means the two ends bend toward **opposite sides** (any orientation).',
+    summaryHtml: 'Every badge sits on an intersection that the single closed loop must pass <b>straight through</b> (horizontally or vertically, never turning on the badge). Follow that straight segment to its two 90° turning ends: a <b>U</b> badge means both ends bend toward the <b>same side</b> (any orientation); a <b>Z</b> badge means the two ends bend toward <b>opposite sides</b> (any orientation).',
   },
   compile: compileSwitchback,
   serialize: serializeSwitchback,
@@ -486,7 +486,7 @@ export const switchbackVariant = {
         id: 'switchback-hairpin',
         cardId: 'help-card-switchback-hairpin',
         icon: icon(`<g transform="translate(8,8) rotate(-45)"><circle r="6.3" fill="#fff" stroke="#111" stroke-width="1.3"/><path d="${hairpinPath(5.6)}" fill="none" stroke="#111" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></g>`),
-        text: 'Hairpin: go straight; both segment ends turn to the same side',
+        text: 'U: go straight; both segment ends turn to the same side',
       });
     }
     if (hasS) {
@@ -494,7 +494,7 @@ export const switchbackVariant = {
         id: 'switchback-chicane',
         cardId: 'help-card-switchback-chicane',
         icon: icon(`<g transform="translate(8,8) rotate(-45)"><circle r="6.3" fill="#fff" stroke="#111" stroke-width="1.3"/><path d="${chicanePath(5.6)}" fill="none" stroke="#111" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></g>`),
-        text: 'Chicane: go straight; the two segment ends turn to opposite sides',
+        text: 'Z: go straight; the two segment ends turn to opposite sides',
       });
     }
     return out;
@@ -520,7 +520,7 @@ export const switchbackVariant = {
       const onR = s.r === 0 || s.r === raw.rows - 1;
       const onC = s.c === 0 || s.c === raw.cols - 1;
       if (onR && onC) return 'switchback clue on board corner';
-      if (s.t === 'S' && (onR || onC)) return 'chicane clue on board border';
+      if (s.t === 'S' && (onR || onC)) return 'Z clue on board border';
       const idx = s.r * raw.cols + s.c;
       if (seen.has(idx)) return 'duplicate switchback clue';
       seen.add(idx);

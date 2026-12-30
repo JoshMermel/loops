@@ -295,7 +295,7 @@ export const MANIFEST_META = {
         },
         Switchback: {
           icon: '⚡',
-          blurb: 'Go straight through every badge — Hairpin means both ends of that straight segment bend to the same side; Chicane means opposite sides.',
+          blurb: 'Go straight through every badge — U means both ends of that straight segment bend to the same side; Z means opposite sides.',
         },
         'Stuck Endgames': {
           icon: '🔍',
@@ -1817,11 +1817,11 @@ addMultiTierBook({
   label: '⚡ Switchback (8×8 + 10×10)',
   group: 'Labs',
   sub: 'Switchback',
-  tiers: '4,8,8,4',
-  bonusCount: 4,
-  blurb: '24 Switchback tasting puzzles (8×8) across Beginner through Expert, plus 4 larger 10×10 bonus boards — go straight through every badge with matching (Hairpin) or opposite (Chicane) segment ends.',
-  pools: [{ group: 'labs-switchback', pool: 'switchback_8x8', cols: 8, rows: 8, style: 'switchback', needs: [6, 12, 12, 6], budgetSec: 120, perPuzzleMs: 8000 }],
-  bonusPools: [{ group: 'labs-switchback', pool: 'switchback_10x10', cols: 10, rows: 10, style: 'switchback', total: 6, budgetSec: 90, perPuzzleMs: 12000 }],
+  tiers: '50,200,200,50',
+  bonusCount: 10,
+  blurb: '500 Switchback puzzles (8×8) across Beginner through Expert, plus 10 larger 10×10 bonus boards — go straight through every badge with matching (U) or opposite (Z) segment ends.',
+  pools: [{ group: 'labs-switchback', pool: 'switchback_8x8', cols: 8, rows: 8, style: 'switchback', needs: [65, 250, 250, 65], budgetSec: 900, perPuzzleMs: 10000 }],
+  bonusPools: [{ group: 'labs-switchback', pool: 'switchback_10x10', cols: 10, rows: 10, style: 'switchback', total: 14, budgetSec: 300, perPuzzleMs: 15000 }],
 });
 
 
