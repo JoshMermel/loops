@@ -1824,5 +1824,16 @@ addMultiTierBook({
   bonusPools: [{ group: 'labs-switchback', pool: 'switchback_10x10', cols: 10, rows: 10, style: 'switchback', total: 14, budgetSec: 300, perPuzzleMs: 15000 }],
 });
 
+addMultiTierBook({
+  id: 'switchback-10x16',
+  name: 'Switchback (10×16)',
+  label: '🖥️ Large (10×16)',
+  group: 'Labs',
+  sub: 'Switchback',
+  tiers: '3,2,13,6',
+  blurb: '24 big-board 10×16 Switchback puzzles (Beginner through Expert, leaning Hard & Expert) — built for desktop play with long straight shafts and cross-board parity.',
+  pools: [{ group: 'labs-switchback-large', pool: 'switchback_10x16', cols: 10, rows: 16, style: 'switchback', needs: [3, 2, 13, 6], budgetSec: 420, perPuzzleMs: 25000 }],
+});
+
 
 

@@ -92,7 +92,7 @@ export function generateSwitchbackPuzzle({
 
   const N = rows * cols;
   const fr = rows - 1, fc = cols - 1;
-  const pruneNodeCap = N >= 100 ? 15000 : 12000;
+  const pruneNodeCap = N >= 100 ? 18000 : 12000;
   const isWithin = (r) => (allowUnsolved && !r.solved) || (r.solved && TIERS.indexOf(r.tier) <= effectiveMaxTier);
   const fastUpto = beginnerOnly ? BEGINNER_UPTO : mediumOnly ? MEDIUM_UPTO : FIRST_LOOKAHEAD;
   const deepStrip = stripMode === 'deep' || wantUnsolved || targetTier === 'Expert' || targetTier === 'Hard';
@@ -110,7 +110,7 @@ export function generateSwitchbackPuzzle({
       targetFill: 0.40 + 0.28 * rand(),
       steps: Math.max(200, fr * fc * 28),
     };
-    const tightProb = N >= 81 ? 0.85 : 0.55;
+    const tightProb = N >= 100 ? 1.0 : N >= 81 ? 0.85 : 0.55;
     const loop = symLayout
       ? randomSymmetricLoop(rows, cols, rand, symLayout, loopOpts)
       : (rand() < tightProb ? tightLoop(rows, cols, rand) : randomLoop(rows, cols, rand, loopOpts));

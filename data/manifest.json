@@ -4646,6 +4646,23 @@
       "blurb": "500 Switchback puzzles (8×8) across Beginner through Expert, plus 10 larger 10×10 bonus boards — go straight through every badge with matching (U) or opposite (Z) segment ends."
     },
     {
+      "id": "switchback-10x16",
+      "name": "Switchback (10×16)",
+      "label": "🖥️ Large (10×16)",
+      "file": "data/switchback-10x16.csv",
+      "count": 24,
+      "v": "d6c725d29f",
+      "tiers": {
+        "Beginner": 3,
+        "Medium": 2,
+        "Hard": 13,
+        "Expert": 6
+      },
+      "group": "Labs",
+      "sub": "Switchback",
+      "blurb": "24 big-board 10×16 Switchback puzzles (Beginner through Expert, leaning Hard & Expert) — built for desktop play with long straight shafts and cross-board parity."
+    },
+    {
       "id": "armory",
       "name": "Armory (How-to-solve examples)",
       "label": "Armory",
