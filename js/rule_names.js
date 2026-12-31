@@ -299,6 +299,7 @@ export const RULE_NAMES = {
   tcColorCorridor: 'Turncoat corridor block',
   tcAxisColorReach: 'Turncoat axis reachability',
   tcColorReach: 'Turncoat color reachability',
+  tcShaftBudget: 'Turncoat line count',
 
   // ---- Innie & Outie
   iioBorderOutie: 'Border Outie',

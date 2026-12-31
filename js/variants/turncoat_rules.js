@@ -1479,6 +1479,440 @@ export function findTcColorReach(P, st, opts = null) {
   return out;
 }
 
+// Reusable zero-GC scratch buffers for `findTcShaftBudget` (exact Kőnig bipartite min line cover)
+let sbBadgeCap = 0;
+let sbTIdx = new Int16Array(0);
+let sbOIdx = new Int16Array(0);
+let sbOPar = new Int16Array(0);
+let sbCanH = new Uint8Array(0);
+let sbCanV = new Uint8Array(0);
+let sbHRun = new Int16Array(0);
+let sbVRun = new Int16Array(0);
+let sbHForced = new Uint8Array(0);
+let sbVForced = new Uint8Array(0);
+let sbMatchR = new Int16Array(0);
+let sbSeenR = new Int32Array(0);
+let sbSeenGen = 0;
+let sbAdjOff = new Int32Array(0);
+let sbAdjTo = new Int16Array(0);
+let sbAdjCnt = new Int16Array(0);
+let sbPosByCell = new Int16Array(0);
+
+function ensureShaftBudgetScratch(nBadges, N) {
+  if (sbBadgeCap < nBadges) {
+    sbBadgeCap = Math.max(32, nBadges);
+    sbTIdx = new Int16Array(sbBadgeCap);
+    sbOIdx = new Int16Array(sbBadgeCap);
+    sbOPar = new Int16Array(sbBadgeCap);
+    sbCanH = new Uint8Array(sbBadgeCap);
+    sbCanV = new Uint8Array(sbBadgeCap);
+    sbHRun = new Int16Array(sbBadgeCap);
+    sbVRun = new Int16Array(sbBadgeCap);
+    sbHForced = new Uint8Array(sbBadgeCap);
+    sbVForced = new Uint8Array(sbBadgeCap);
+    sbMatchR = new Int16Array(sbBadgeCap);
+    sbSeenR = new Int32Array(sbBadgeCap);
+    sbAdjOff = new Int32Array(sbBadgeCap + 1);
+    sbAdjTo = new Int16Array(sbBadgeCap);
+    sbAdjCnt = new Int16Array(sbBadgeCap);
+  }
+  if (sbPosByCell.length < N) sbPosByCell = new Int16Array(N);
+}
+
+/**
+ * Exact minimum number of straight runs (H or V) needed to cover all badges of type `T`
+ * using Kőnig's theorem (`|forcedRuns| + maxBipartiteMatching`), optionally forcing badge
+ * `forceIdx` onto `forceAxis` (`0` = V, `1` = H) or forbidding consecutive collinear badges
+ * `(splitA, splitB)` from sharing a single straight run.
+ * Returns `-1` if any `T` badge has no valid straight axis left.
+ */
+function tcMinLineCover(P, st, type, nT, forceIdx, forceAxis, splitA, splitB) {
+  const { rows, cols, ed, turncoat, turncoatAtCell } = P;
+  const e = st.e;
+  const cell = st.cell;
+  const isClearH = (r, c0, c1) => {
+    for (let c = c0; c < c1; c++) {
+      const u = r * cols + c;
+      const x = ed[u * 4 + 1];
+      if (x < 0 || e[x] === E_OFF) return false;
+      if (c > c0) {
+        if (cell && cell[u] === CELL_OFF) return false;
+        const k2 = turncoatAtCell[u];
+        if (k2 >= 0 && turncoat[k2].t !== type) return false;
+        const up = ed[u * 4 + 0], dn = ed[u * 4 + 2];
+        if ((up >= 0 && e[up] === E_ON) || (dn >= 0 && e[dn] === E_ON)) return false;
+      }
+    }
+    return true;
+  };
+  const isClearV = (c, r0, r1) => {
+    for (let r = r0; r < r1; r++) {
+      const u = r * cols + c;
+      const x = ed[u * 4 + 2];
+      if (x < 0 || e[x] === E_OFF) return false;
+      if (r > r0) {
+        if (cell && cell[u] === CELL_OFF) return false;
+        const k2 = turncoatAtCell[u];
+        if (k2 >= 0 && turncoat[k2].t !== type) return false;
+        const rt = ed[u * 4 + 1], lf = ed[u * 4 + 3];
+        if ((rt >= 0 && e[rt] === E_ON) || (lf >= 0 && e[lf] === E_ON)) return false;
+      }
+    }
+    return true;
+  };
+
+  for (let i = 0; i < nT; i++) {
+    const k = sbTIdx[i];
+    const tc = turncoat[k];
+    const c4 = tc.cell * 4;
+    const e0 = ed[c4], e1 = ed[c4 + 1], e2 = ed[c4 + 2], e3 = ed[c4 + 3];
+    let vOk = e0 >= 0 && e2 >= 0 && e[e0] !== E_OFF && e[e2] !== E_OFF
+      && (e1 < 0 || e[e1] !== E_ON) && (e3 < 0 || e[e3] !== E_ON);
+    let hOk = e1 >= 0 && e3 >= 0 && e[e1] !== E_OFF && e[e3] !== E_OFF
+      && (e0 < 0 || e[e0] !== E_ON) && (e2 < 0 || e[e2] !== E_ON);
+    if (k === forceIdx) {
+      if (forceAxis === 0) hOk = false;
+      else vOk = false;
+    }
+    if (!vOk && !hOk) return -1;
+    sbCanV[i] = vOk ? 1 : 0;
+    sbCanH[i] = hOk ? 1 : 0;
+    sbHRun[i] = -1;
+    sbVRun[i] = -1;
+  }
+
+  // Assign maximal unbroken H-runs (sbTIdx is already sorted in row-major order!)
+  let nH = 0;
+  let curR = -1, prevC = -1, prevK = -1, curRun = -1;
+  for (let i = 0; i < nT; i++) {
+    const k = sbTIdx[i];
+    const tc = turncoat[k];
+    if (tc.r !== curR) { curR = tc.r; prevC = -1; prevK = -1; curRun = -1; }
+    if (!sbCanH[i]) { curRun = -1; prevC = -1; prevK = -1; continue; }
+    if (curRun < 0 || (prevK === splitA && k === splitB) || !isClearH(curR, prevC, tc.c)) {
+      curRun = nH++;
+      sbHForced[curRun] = 0;
+    }
+    sbHRun[i] = curRun;
+    prevC = tc.c;
+    prevK = k;
+  }
+
+  // Assign maximal unbroken V-runs (scan by column using cell order)
+  let nV = 0;
+  for (let c = 0; c < cols; c++) {
+    let prevR = -1;
+    prevK = -1;
+    curRun = -1;
+    for (let r = 0; r < rows; r++) {
+      const u = r * cols + c;
+      const k = turncoatAtCell[u];
+      if (k < 0 || turncoat[k].t !== type) continue;
+      const i = sbPosByCell[u];
+      if (!sbCanV[i]) { curRun = -1; prevR = -1; prevK = -1; continue; }
+      if (curRun < 0 || (prevK === splitA && k === splitB) || !isClearV(c, prevR, r)) {
+        curRun = nV++;
+        sbVForced[curRun] = 0;
+      }
+      sbVRun[i] = curRun;
+      prevR = r;
+      prevK = k;
+    }
+  }
+
+  // Forced runs: any badge with only 1 valid axis forces that run to be chosen
+  let forcedCount = 0;
+  for (let i = 0; i < nT; i++) {
+    if (sbCanH[i] && !sbCanV[i]) {
+      const hr = sbHRun[i];
+      if (!sbHForced[hr]) { sbHForced[hr] = 1; forcedCount++; }
+    } else if (sbCanV[i] && !sbCanH[i]) {
+      const vr = sbVRun[i];
+      if (!sbVForced[vr]) { sbVForced[vr] = 1; forcedCount++; }
+    }
+  }
+
+  // Build bipartite adjacency list (H-run -> V-run) for remaining uncovered badges
+  sbAdjCnt.fill(0, 0, nH);
+  let mEdges = 0;
+  for (let i = 0; i < nT; i++) {
+    const hr = sbHRun[i], vr = sbVRun[i];
+    if (hr < 0 || vr < 0 || sbHForced[hr] || sbVForced[vr]) continue;
+    sbAdjCnt[hr]++;
+    mEdges++;
+  }
+  if (mEdges === 0) return forcedCount;
+
+  let off = 0;
+  for (let h = 0; h < nH; h++) {
+    sbAdjOff[h] = off;
+    off += sbAdjCnt[h];
+    sbAdjCnt[h] = 0;
+  }
+  sbAdjOff[nH] = off;
+  for (let i = 0; i < nT; i++) {
+    const hr = sbHRun[i], vr = sbVRun[i];
+    if (hr < 0 || vr < 0 || sbHForced[hr] || sbVForced[vr]) continue;
+    sbAdjTo[sbAdjOff[hr] + sbAdjCnt[hr]++] = vr;
+  }
+
+  // Kuhn maximum bipartite matching (= minimum vertex cover by Kőnig's theorem)
+  sbMatchR.fill(-1, 0, nV);
+  let matched = 0;
+  const dfsAug = (h, stamp) => {
+    const end = sbAdjOff[h + 1];
+    for (let idx = sbAdjOff[h]; idx < end; idx++) {
+      const vr = sbAdjTo[idx];
+      if (sbSeenR[vr] === stamp) continue;
+      sbSeenR[vr] = stamp;
+      const prevH = sbMatchR[vr];
+      if (prevH < 0 || dfsAug(prevH, stamp)) {
+        sbMatchR[vr] = h;
+        return true;
+      }
+    }
+    return false;
+  };
+  for (let h = 0; h < nH; h++) {
+    if (sbAdjOff[h] === sbAdjOff[h + 1]) continue;
+    if (++sbSeenGen >= 0x7ffffff0) { sbSeenR.fill(0); sbSeenGen = 1; }
+    if (dfsAug(h, sbSeenGen)) matched++;
+  }
+  return forcedCount + matched;
+}
+
+/**
+ * Hard (weight 22): Global Turncoat shaft-count pigeonhole — around the closed loop, clued maximal
+ * straight segments alternate strictly (`#A_segments == #B_segments`), so the minimum number of straight
+ * lines needed to cover all badges of type `T` can never exceed the maximum number of distinct segments
+ * available to the opposite type `O` (`minLineCover(T) <= maxDistinctSegs(O)`):
+ *   - `orient`: forcing an undecided `T` badge onto one axis pushes `minLineCover(T) > maxO` -> must take the other axis.
+ *   - `bridge`: splitting two consecutive collinear `T` badges onto separate shafts pushes `minLineCover(T) > maxO` -> must share a straight segment.
+ *   - `splitOpp`: when `minLineCover(T) === maxO`, merging two adjacent `O` badges would drop `maxO` below `minLineCover(T)` -> their shared edge is E_OFF.
+ */
+export function findTcShaftBudget(P, st, opts = null) {
+  if (!P.hasTurncoat) return [];
+  const { N, numEdges, rows, cols, ed, nb, turncoat, turncoatAtCell } = P;
+  const tcLen = turncoat.length;
+  if (tcLen < 4) return [];
+  const e = st.e;
+  const scan = ensureTcScan(P, e, opts);
+  if (scan.conflict) return [];
+
+  ensureShaftBudgetScratch(tcLen, N);
+  const out = [];
+  tcEdgeSeen.next(numEdges);
+
+  const countMaxOppSegs = (oppType) => {
+    let nO = 0;
+    for (let k = 0; k < tcLen; k++) {
+      if (turncoat[k].t === oppType) {
+        sbPosByCell[turncoat[k].cell] = nO;
+        sbOIdx[nO] = k;
+        sbOPar[nO] = nO;
+        nO++;
+      }
+    }
+    if (nO === 0) return 0;
+    const find = (u) => {
+      while (sbOPar[u] !== u) { sbOPar[u] = sbOPar[sbOPar[u]]; u = sbOPar[u]; }
+      return u;
+    };
+    let comps = nO;
+    for (let i = 0; i < nO; i++) {
+      const tc = turncoat[sbOIdx[i]];
+      for (let di = 0; di < 2; di++) {
+        const d = di === 0 ? 1 : 2; // R, D
+        let u = tc.cell;
+        while (true) {
+          const x = ed[u * 4 + d];
+          if (x < 0 || e[x] !== E_ON) break;
+          u = nb[u * 4 + d];
+          const k2 = turncoatAtCell[u];
+          if (k2 >= 0 && turncoat[k2].t === oppType) {
+            const ra = find(i), rb = find(sbPosByCell[u]);
+            if (ra !== rb) { sbOPar[ra] = rb; comps--; }
+          }
+        }
+      }
+    }
+    return comps;
+  };
+
+  for (let side = 0; side < 2; side++) {
+    const T = side === 0 ? 'A' : 'B';
+    const O = side === 0 ? 'B' : 'A';
+    const maxO = countMaxOppSegs(O);
+    if (maxO === 0) continue;
+
+    let nT = 0;
+    for (let k = 0; k < tcLen; k++) {
+      if (turncoat[k].t === T) {
+        sbPosByCell[turncoat[k].cell] = nT;
+        sbTIdx[nT++] = k;
+      }
+    }
+    // Pigeonhole can only bind when nT > maxO (for orient/bridge) or nT >= maxO (for splitOpp)
+    if (nT < maxO) continue;
+
+    const baseMin = tcMinLineCover(P, st, T, nT, -1, -1, -1, -1);
+    if (baseMin <= 0 || baseMin > maxO) continue;
+
+    // 1. Forced orientation on an undecided T badge (only possible when nT > maxO)
+    if (nT > maxO) {
+      for (let i = 0; i < nT; i++) {
+        const k = sbTIdx[i];
+        const tc = turncoat[k];
+        const c4 = tc.cell * 4;
+        const e0 = ed[c4], e1 = ed[c4 + 1], e2 = ed[c4 + 2], e3 = ed[c4 + 3];
+        const hasV = e0 >= 0 && e2 >= 0 && e[e0] !== E_OFF && e[e2] !== E_OFF
+          && (e1 < 0 || e[e1] !== E_ON) && (e3 < 0 || e[e3] !== E_ON);
+        const hasH = e1 >= 0 && e3 >= 0 && e[e1] !== E_OFF && e[e3] !== E_OFF
+          && (e0 < 0 || e[e0] !== E_ON) && (e2 < 0 || e[e2] !== E_ON);
+        if (!(hasV && hasH)) continue;
+
+        const covIfV = tcMinLineCover(P, st, T, nT, k, 0, -1, -1);
+        const covIfH = tcMinLineCover(P, st, T, nT, k, 1, -1, -1);
+        const vBad = covIfV < 0 || covIfV > maxO;
+        const hBad = covIfH < 0 || covIfH > maxO;
+        if (vBad === hBad) continue;
+
+        const liveVert = hBad;
+        const d1 = liveVert ? 0 : 1, d2 = liveVert ? 2 : 3;
+        const p0 = liveVert ? 1 : 0, p1 = liveVert ? 3 : 2;
+        const sets = [];
+        pushUniqueSet(sets, e, ed[c4 + d1], E_ON);
+        pushUniqueSet(sets, e, ed[c4 + d2], E_ON);
+        pushUniqueSet(sets, e, ed[c4 + p0], E_OFF);
+        pushUniqueSet(sets, e, ed[c4 + p1], E_OFF);
+        if (sets.length) {
+          out.push({
+            sets,
+            info: {
+              mode: 'orient',
+              tcIdx: k,
+              cell: tc.cell,
+              t: T,
+              nT,
+              maxO,
+              needIfBad: liveVert ? covIfH : covIfV,
+              liveVert,
+              deadVert: !liveVert,
+            },
+          });
+        }
+      }
+
+      // 2. Forced shared straight segment between two consecutive collinear T badges
+      //    (if cutting the gap between them pushes minLineCover > maxO, they MUST share one shaft)
+      const tryCollinearBridge = (k1, k2, isVert) => {
+        const a = turncoat[k1], b = turncoat[k2];
+        const dir = isVert ? 2 : 1; // D or R
+        let firstUnk = -1;
+        let u = a.cell;
+        while (u !== b.cell) {
+          const x = ed[u * 4 + dir];
+          if (x < 0 || e[x] === E_OFF) return;
+          if (e[x] === E_UNKNOWN && firstUnk < 0) firstUnk = x;
+          u = nb[u * 4 + dir];
+          if (u !== b.cell) {
+            if (st.cell && st.cell[u] === CELL_OFF) return;
+            const ku = turncoatAtCell[u];
+            if (ku >= 0 && turncoat[ku].t !== T) return;
+            const [p0, p1] = PERP_DIRS[dir];
+            const ep0 = ed[u * 4 + p0], ep1 = ed[u * 4 + p1];
+            if ((ep0 >= 0 && e[ep0] === E_ON) || (ep1 >= 0 && e[ep1] === E_ON)) return;
+          }
+        }
+        if (firstUnk < 0 || tcEdgeSeen.has(firstUnk)) return;
+        const covIfSplit = tcMinLineCover(P, st, T, nT, -1, -1, k1, k2);
+        if (covIfSplit >= 0 && covIfSplit <= maxO) return;
+
+        // Every edge along a..b must be E_ON, plus outer axis exits and perpendicular E_OFFs at a and b
+        const sets = [];
+        u = a.cell;
+        while (u !== b.cell) {
+          const x = ed[u * 4 + dir];
+          if (e[x] === E_UNKNOWN) {
+            tcEdgeSeen.add(x);
+            pushUniqueSet(sets, e, x, E_ON);
+          }
+          u = nb[u * 4 + dir];
+        }
+        const [p0, p1] = PERP_DIRS[dir];
+        const oppDir = dir ^ 2;
+        pushUniqueSet(sets, e, ed[a.cell * 4 + oppDir], E_ON);
+        pushUniqueSet(sets, e, ed[b.cell * 4 + dir], E_ON);
+        pushUniqueSet(sets, e, ed[a.cell * 4 + p0], E_OFF);
+        pushUniqueSet(sets, e, ed[a.cell * 4 + p1], E_OFF);
+        pushUniqueSet(sets, e, ed[b.cell * 4 + p0], E_OFF);
+        pushUniqueSet(sets, e, ed[b.cell * 4 + p1], E_OFF);
+        if (sets.length) {
+          out.push({
+            sets,
+            info: {
+              mode: 'bridge',
+              tcIdx: k1,
+              cell: a.cell,
+              otherCell: b.cell,
+              t: T,
+              nT,
+              maxO,
+              needIfBad: covIfSplit,
+              isVert,
+            },
+          });
+        }
+      };
+
+      // Scan consecutive collinear T pairs in each row (sbTIdx is row-major)
+      for (let i = 0; i + 1 < nT; i++) {
+        const k1 = sbTIdx[i], k2 = sbTIdx[i + 1];
+        if (turncoat[k1].r === turncoat[k2].r) tryCollinearBridge(k1, k2, false);
+      }
+      // Scan consecutive collinear T pairs in each column
+      for (let c = 0; c < cols; c++) {
+        let prevK = -1;
+        for (let r = 0; r < rows; r++) {
+          const k = turncoatAtCell[r * cols + c];
+          if (k < 0 || turncoat[k].t !== T) continue;
+          if (prevK >= 0) tryCollinearBridge(prevK, k, true);
+          prevK = k;
+        }
+      }
+    }
+
+    // 3. Zero-slack opposite-color separation: when baseMin === maxO, two adjacent O badges
+    //    cannot share a straight segment (merging them would drop maxO below baseMin).
+    if (baseMin === maxO && P.tcAdjSamePairs) {
+      const pairs = P.tcAdjSamePairs;
+      for (let pi = 0; pi < pairs.length; pi++) {
+        const { k: k1, kb: k2, dir, xBetween: x } = pairs[pi];
+        if (turncoat[k1].t !== O || e[x] !== E_UNKNOWN || tcEdgeSeen.has(x)) continue;
+        tcEdgeSeen.add(x);
+        const isVert = dir === 2;
+        out.push({
+          sets: [['e', x, E_OFF]],
+          info: {
+            mode: 'splitOpp',
+            tcIdx: k1,
+            cell: turncoat[k1].cell,
+            otherCell: turncoat[k2].cell,
+            t: O,
+            oppT: T,
+            nT,
+            maxO,
+            baseMin,
+            edge: x,
+            isVert,
+          },
+        });
+      }
+    }
+  }
+  return out;
+}
+
 // ------------------------------------------------------------ Fast lookahead helpers for js/imagine.js
 
 const EASY_TC_RULES = [
@@ -1534,6 +1968,7 @@ export const TURNCOAT_RULES = [
   { id: 'tcColorCorridor', tier: 'Hard', weight: 15, turncoatOnly: true, label: 'a forced corridor leaving a Turncoat badge or segment cannot dead-end into a same-type badge after turning or an opposite badge straight ahead', find: findTcColorCorridor },
   { id: 'tcAxisColorReach', tier: 'Hard', weight: 19, turncoatOnly: true, label: 'an unoriented Turncoat badge cannot run along an axis whose straight run is sealed off from every opposite-type badge', find: findTcAxisColorReach },
   { id: 'tcColorReach', tier: 'Hard', weight: 20, turncoatOnly: true, label: 'a path that has turned off a Turncoat badge must be able to reach an opposite-type badge before hitting another badge of the same type', find: findTcColorReach },
+  { id: 'tcShaftBudget', tier: 'Hard', weight: 22, turncoatOnly: true, label: 'circles and diamonds must form the same number of straight segments, forcing crowded badges to share lines', find: findTcShaftBudget },
 ];
 
 // ------------------------------------------------------------ Chain step descriptions & Hint explainers
@@ -1564,6 +1999,14 @@ function describeTurncoatChainStep(P, step, { cellName, edgeName }) {
       return `the ${lbl} at ${loc} must run ${axisWord(info.liveVert)} so both ends can reach a ${tcOppLabel(info.t)}`;
     case 'tcColorReach':
       return `the path from ${lbl} ${loc} needs a ${tcOppLabel(info.t)}, forcing ${edgeName(P, info.edge)}`;
+    case 'tcShaftBudget':
+      if (info.mode === 'splitOpp') {
+        return `merging ${lbl}s ${loc} and ${cellName(P, info.otherCell)} leaves too few ${lbl} segments for the ${tcOppLabel(info.t)}s`;
+      }
+      if (info.mode === 'bridge') {
+        return `${lbl}s ${loc} and ${cellName(P, info.otherCell)} must share a straight segment to fit within ${info.maxO} ${tcOppLabel(info.t)} segments`;
+      }
+      return `${lbl} ${loc} must run ${axisWord(info.liveVert)} so all ${lbl}s fit in at most ${info.maxO} straight segments`;
     default:
       return null;
   }
@@ -1713,6 +2156,44 @@ function explainTurncoatStep(P, { rule, info, targets }, { cellName, describeMar
       return {
         nudge: `Look for the only way the open end at ${pLoc} (leaving ${lbl} ${loc}) can reach a ${opp}.`,
         text: `After turning off ${lbl} ${loc}, every route from ${pLoc} to any ${opp} (without hitting a ${lbl} first) must cross this bridge: ${describeMarks(P, targets)}.`,
+      };
+    }
+    case 'tcShaftBudget': {
+      const segWord = (n) => (n === 1 ? 'straight segment' : 'straight segments');
+      if (info.mode === 'splitOpp') {
+        const otherLoc = cellName(P, info.otherCell);
+        if (roles) {
+          roles.clue.push(info.otherCell);
+          nudgeRoles?.clue.push(info.otherCell);
+        }
+        const needStr = info.nT === info.baseMin
+          ? `The ${info.nT} ${opp}s must sit on ${info.baseMin} separate ${segWord(info.baseMin)}`
+          : `The ${info.nT} ${opp}s require at least ${info.baseMin} ${segWord(info.baseMin)}`;
+        return {
+          nudge: `Count how many ${opp} straight segments are needed versus how many ${lbl} segments remain.`,
+          text: `${needStr}, and the ${lbl}s can form at most ${info.maxO}. Merging the ${lbl}s at ${loc} and ${otherLoc} onto one line would drop that to ${info.maxO - 1}, so they must run separately: ${describeMarks(P, targets)}.`,
+        };
+      }
+      if (info.mode === 'bridge') {
+        const otherLoc = cellName(P, info.otherCell);
+        if (roles) {
+          roles.clue.push(info.otherCell);
+          nudgeRoles?.clue.push(info.otherCell);
+        }
+        const needPhrase = info.needIfBad < 0
+          ? `leaves a ${lbl} with no valid straight line`
+          : `would force at least ${info.needIfBad} ${lbl} ${segWord(info.needIfBad)}`;
+        return {
+          nudge: `Count the ${opp}s and check whether the ${lbl}s at ${loc} and ${otherLoc} can afford to be on separate lines.`,
+          text: `With at most ${info.maxO} ${opp} ${segWord(info.maxO)}, the ${info.nT} ${lbl}s must fit into at most ${info.maxO} lines. Splitting ${loc} and ${otherLoc} ${needPhrase}, so they must share a ${axisAdj(info.isVert)} segment: ${describeMarks(P, targets)}.`,
+        };
+      }
+      const needPhrase = info.needIfBad < 0
+        ? `leaves a ${lbl} with no valid straight line`
+        : `would force at least ${info.needIfBad} ${lbl} ${segWord(info.needIfBad)}`;
+      return {
+        nudge: `Count the ${opp}s and test whether ${lbl} ${loc} can afford to run ${axisWord(info.deadVert)}.`,
+        text: `With at most ${info.maxO} ${opp} ${segWord(info.maxO)}, the ${info.nT} ${lbl}s must fit into at most ${info.maxO} lines. Running ${loc} ${axisWord(info.deadVert)} ${needPhrase}, so it must run ${axisWord(info.liveVert)}: ${describeMarks(P, targets)}.`,
       };
     }
     default:

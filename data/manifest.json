@@ -4499,12 +4499,12 @@
       "label": "●◆ Turncoat",
       "file": "data/turncoat-8x8.csv",
       "count": 520,
-      "v": "c8ac14173c",
+      "v": "374c7491be",
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
-        "Hard": 205,
-        "Expert": 65
+        "Hard": 206,
+        "Expert": 64
       },
       "group": "Loops Originals",
       "sub": "Turncoat",
@@ -4533,9 +4533,9 @@
       "label": "Armory",
       "group": "Hidden",
       "file": "data/armory.csv",
-      "count": 226,
+      "count": 234,
       "hidden": true,
-      "v": "657801a038"
+      "v": "929b51961d"
     }
   ]
 }

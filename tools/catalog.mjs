@@ -1731,10 +1731,15 @@ addMultiTierBook({
   warmupCount: 25,
   expertPlus: 10,
   bonusCount: 10,
+  balanceGroups: true,
+  groupWeights: { turncoat_8x8: 9, turncoat_skew_8x8: 2 },
   blurb: '25 gentle 6×6 warm-ups followed by 475 8×8 Turncoat puzzles (Beginner through Expert), plus Expert+ and oversized 10×12 bonus finales.',
   warmupPools: [{ group: 'labs-turncoat', pool: 'intro_turncoat_6x6', cols: 6, rows: 6, style: 'turncoat', tier: 'Beginner', total: 30, budgetSec: 60, perPuzzleMs: 6000 }],
-  pools: [{ group: 'labs-turncoat', pool: 'turncoat_8x8', cols: 8, rows: 8, style: 'turncoat', needs: [65, 250, 250, 65], budgetSec: 900, perPuzzleMs: 10000 }],
-  expertPlusPools: [{ group: 'labs-turncoat', pool: 'turncoat_8x8', cols: 8, rows: 8, style: 'turncoat', tier: 'Expert+', totalTier: 12, budgetSec: 60, perPuzzleMs: 15000 }],
+  pools: [
+    { group: 'labs-turncoat', pool: 'turncoat_8x8', cols: 8, rows: 8, style: 'turncoat', needs: [65, 250, 250, 65], budgetSec: 900, perPuzzleMs: 10000 },
+    { group: 'labs-turncoat', pool: 'turncoat_skew_8x8', cols: 8, rows: 8, style: 'turncoat-skew', needs: [12, 48, 48, 16], budgetSec: 600, perPuzzleMs: 12000 },
+  ],
+  expertPlusPools: [{ group: 'labs-turncoat', pool: 'turncoat_8x8', cols: 8, rows: 8, style: 'turncoat', tier: 'Expert+', totalTier: 12, budgetSec: 180, perPuzzleMs: 15000 }],
   bonusPools: [{ group: 'labs-turncoat', pool: 'turncoat_10x12', cols: 10, rows: 12, style: 'turncoat', total: 12, budgetSec: 240, perPuzzleMs: 25000 }],
 });
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   compile, solve, initialState,
   toCsv, parseCsv, symmetryKey,
-  E_ON,
+  E_ON, E_OFF,
 } from '../js/logic.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
 import { autoXForced } from '../js/marks.js';
@@ -148,7 +148,7 @@ test('Turncoat live clueStates (zero false positives) and Auto-X bookkeeping', (
   assert.deepEqual(turncoatVariant.clueStates(PB, mb), ['bad', 'bad']);
 });
 
-test('all 10 TURNCOAT_RULES are 100% sound on 150+ multi-solution boards and produce clean explanations', () => {
+test('all 11 TURNCOAT_RULES are 100% sound on 150+ multi-solution boards and produce clean explanations', () => {
   const rng = makeRng(20260999);
   const firedCounts = Object.fromEntries(TURNCOAT_RULES.map((r) => [r.id, 0]));
   let testedBoards = 0;
@@ -218,6 +218,60 @@ test('all 10 TURNCOAT_RULES are 100% sound on 150+ multi-solution boards and pro
   assert.ok(firedCounts.tcOneSidedAxis > 0, 'tcOneSidedAxis fired');
   assert.ok(firedCounts.tcColorReach > 0, 'tcColorReach fired');
   assert.ok(firedCounts.tcAxisColorReach > 0, 'tcAxisColorReach fired');
+  assert.ok(firedCounts.tcShaftBudget > 0, 'tcShaftBudget fired');
+});
+
+test('tcShaftBudget detects orient, bridge, and splitOpp pigeonhole deductions cleanly', async () => {
+  const { findTcShaftBudget } = await import('../js/variants/turncoat_rules.js');
+  // 1) orient + bridge: 4 circles in a 2-row setup (r=1: c=1,3; r=3: c=1,3) with only 2 diamonds (B):
+  //    Wait: 2x2 A-square has both 2-row and 2-col covers; add a 5th circle at (1,4) so rows {1,3} cover in 2 lines,
+  //    while columns {1,3,4} would need 3 > 2 lines -> forcing (1,4) horizontal AND bridging (1,1)-(1,3)-(1,4)!
+  const P = compile({
+    name: 'tc_budget_ob',
+    rows: 6,
+    cols: 6,
+    clues: [],
+    turncoat: [
+      { r: 1, c: 1, t: 'A' },
+      { r: 1, c: 3, t: 'A' },
+      { r: 1, c: 4, t: 'A' },
+      { r: 3, c: 1, t: 'A' },
+      { r: 3, c: 3, t: 'A' },
+      { r: 2, c: 0, t: 'B' },
+      { r: 2, c: 5, t: 'B' },
+    ],
+  });
+  const st = initialState(P);
+  const hits = findTcShaftBudget(P, st);
+  const orientHit = hits.find((h) => h.info.mode === 'orient');
+  const bridgeHit = hits.find((h) => h.info.mode === 'bridge');
+  assert.ok(orientHit && orientHit.info.liveVert === false, 'expected horizontal orient forcing on 5A:2B');
+  assert.ok(bridgeHit && bridgeHit.info.isVert === false, 'expected horizontal bridge forcing on 5A:2B');
+  const exO = explainStep(P, { rule: 'tcShaftBudget', sets: orientHit.sets, info: orientHit.info }, st);
+  const exB = explainStep(P, { rule: 'tcShaftBudget', sets: bridgeHit.sets, info: bridgeHit.info }, st);
+  assert.ok(exO.text.includes('at most 2') && exB.text.includes('share a horizontal segment'));
+
+  // 2) splitOpp: 2 circles on distinct rows & cols (need >= 2 lines) and 2 adjacent diamonds (max 2 lines)
+  //    -> merging the 2 diamonds would drop diamond lines to 1 < 2, so their shared edge must be E_OFF!
+  const Ps = compile({
+    name: 'tc_budget_split',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    turncoat: [
+      { r: 1, c: 1, t: 'A' },
+      { r: 3, c: 3, t: 'A' },
+      { r: 2, c: 1, t: 'B' },
+      { r: 2, c: 2, t: 'B' },
+    ],
+  });
+  const stS = initialState(Ps);
+  const sHits = findTcShaftBudget(Ps, stS);
+  const splitHit = sHits.find((h) => h.info.mode === 'splitOpp');
+  assert.ok(splitHit, 'expected splitOpp forcing when 2 non-collinear As meet 2 adjacent Bs');
+  assert.equal(splitHit.sets[0][2], E_OFF);
+  const exS = explainStep(Ps, { rule: 'tcShaftBudget', sets: splitHit.sets, info: splitHit.info }, stS);
+  assert.ok(exS.text.includes('must sit on 2 separate straight segments') && exS.text.includes('run separately'));
 });
 
 test('generatePuzzle turncoat produces unique, rated puzzles with both circles and diamonds', () => {
@@ -226,4 +280,15 @@ test('generatePuzzle turncoat produces unique, rated puzzles with both circles a
   assert.ok(p.turncoat.some((c) => c.t === 'A') && p.turncoat.some((c) => c.t === 'B'), 'must include both Circle and Diamond');
   const exact = solve(p, { limit: 2, maxNodes: 50000 });
   assert.equal(exact.count, 1, 'generated Turncoat puzzle must have a unique solution');
+});
+
+test('generatePuzzle turncoat-skew produces unique, clue-capped, >= 2x skewed 8x8 puzzles', () => {
+  const p = generatePuzzle({ rows: 8, cols: 8, style: 'turncoat-skew', targetTier: 'Hard', budgetMs: 8000, seed: 105 });
+  assert.ok(p && p.turncoat && p.turncoat.length <= 22, 'should generate a valid <= 22-clue skewed 8x8 Turncoat puzzle');
+  const nA = p.turncoat.filter((c) => c.t === 'A').length;
+  const nB = p.turncoat.filter((c) => c.t === 'B').length;
+  const hi = Math.max(nA, nB), lo = Math.min(nA, nB);
+  assert.ok(lo >= 3 && hi >= lo * 2, `expected >= 2x skew with >= 3 minority clues, got ${nA}:${nB}`);
+  const exact = solve(p, { limit: 2, maxNodes: 50000 });
+  assert.equal(exact.count, 1, 'generated skewed Turncoat puzzle must have a unique solution');
 });

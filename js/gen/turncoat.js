@@ -1,16 +1,16 @@
 // Turncoat puzzle generator (pure Node/worker solution-first generator).
 // Produces verified, human-rated Turncoat puzzles with Indigo Circle ('A') and Amber Diamond ('B') badges.
 // Every maximal straight segment on the loop is monochrome, and consecutive clued segments strictly alternate A-B-A-B.
-import { compile, E_ON } from '../logic.js';
+import { compile, solve, E_ON } from '../logic.js';
 import { rate, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
 import {
-  randomLoop, randomSymmetricLoop, clueOrbitKeys, tightLoop,
+  randomLoop, randomSymmetricLoop, clueOrbitKeys, tightLoop, shuffle,
   BEGINNER_UPTO, MEDIUM_UPTO,
   checkFullPoolSolvable, pruneRulePass, pruneExactWithRollback,
   rateMatchesTarget, verifyUniqueSolution, attachPuzzleMeta,
 } from './core.js';
 
-export const TURNCOAT_STYLES = new Set(['turncoat']);
+export const TURNCOAT_STYLES = new Set(['turncoat', 'turncoat-skew']);
 
 const OPP = [2, 3, 0, 1];
 
@@ -110,20 +110,271 @@ const TC_CORE_RULES = [
   'tcAdjOpposite', 'tcOppositeBlocker', 'tcNoSameTurn',
   'tcSameAdjBridge', 'tcOneSidedAxis',
   'tcColorCorridor', 'tcAxisColorReach', 'tcColorReach',
+  'tcShaftBudget',
 ];
 
 /**
- * Generate one verified, human-rated pure Turncoat puzzle (`style: 'turncoat'`;
- * supports `layout`: `'rot180'|'mirror'|'transpose'`).
+ * Generate one verified, human-rated skewed Turncoat puzzle (`style: 'turncoat-skew'`).
+ * Produces clue-capped (`<= 22` on 8x8) boards with `>= 2.0x` (preferring `>= 2.3x`) symbol skew,
+ * randomly assigning circles ('A') or diamonds ('B') as the majority symbol.
+ */
+function generateSkewedTurncoatPuzzle({
+  rows, cols, rand, deadline, maxAttempts,
+  maxTierIdx, effectiveMaxTier, targetTier,
+  wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, verifyMaxNodes, name,
+}) {
+  const N = rows * cols;
+  const fr = rows - 1, fc = cols - 1;
+  const pruneNodeCap = N >= 120 ? 22000 : N >= 80 ? 15000 : 12000;
+  const skewMaxClues = N >= 100 ? 32 : N >= 64 ? 22 : 14;
+  const minMinority = N >= 64 ? 3 : 2;
+  const minRatio = 2.0;
+  const preferRatio = 2.3;
+  const maxSegs = N >= 100 ? 20 : N >= 64 ? 14 : 10;
+
+  const emptyGrid = compile({ name: 'tmp', rows, cols, clues: [] });
+  const sortCell = (list) => (list.length > 1 ? list.slice().sort((a, b) => (a.r * cols + a.c) - (b.r * cols + b.c)) : list);
+  const compileTC = (turncoat) => compile({ name, rows, cols, clues: [], turncoat });
+  const hasCoreFires = (rated) => {
+    if (wantUnsolved) return true;
+    const counts = rated.counts || {};
+    for (let i = 0; i < TC_CORE_RULES.length; i++) if (counts[TC_CORE_RULES[i]] > 0) return true;
+    return false;
+  };
+
+  for (let attempt = 0; attempt < maxAttempts && Date.now() < deadline; attempt++) {
+    const loopOpts = {
+      targetFill: 0.48 + 0.28 * rand(),
+      steps: Math.max(220, fr * fc * 28),
+    };
+    const loop = rand() < 0.65
+      ? tightLoop(rows, cols, rand)
+      : randomLoop(rows, cols, rand, loopOpts);
+    if (!loop || loop.loopCells < Math.max(14, Math.floor(N * 0.53)) || loop.emptyBorders > 0) continue;
+
+    const rawSegs = extractTurncoatSegments(rows, cols, loop.edges, emptyGrid);
+    if (rawSegs.length < 4) continue;
+
+    // When odd, drop the shortest segment that maximizes parity imbalance between even & odd segments.
+    let chosenSegs = rawSegs;
+    if (rawSegs.length % 2 === 1) {
+      let bestDrop = -1, bestScore = -1;
+      for (let i = 0; i < rawSegs.length; i++) {
+        if (rawSegs[i].length > 2) continue;
+        const cand = rawSegs.filter((_, j) => j !== i);
+        let s0 = 0, s1 = 0;
+        for (let j = 0; j < cand.length; j++) if ((j & 1) === 0) s0 += cand[j].length; else s1 += cand[j].length;
+        const score = Math.abs(s0 - s1) - rawSegs[i].length * 0.5;
+        if (score > bestScore) { bestScore = score; bestDrop = i; }
+      }
+      if (bestDrop < 0) continue;
+      chosenSegs = rawSegs.filter((_, i) => i !== bestDrop);
+    }
+    const segCount = chosenSegs.length;
+    if (segCount < 4 || segCount > maxSegs) continue;
+
+    let s0 = 0, s1 = 0;
+    for (let s = 0; s < segCount; s++) if ((s & 1) === 0) s0 += chosenSegs[s].length; else s1 += chosenSegs[s].length;
+    const halfSegs = segCount / 2;
+    const heavyParity = s0 >= s1 ? 0 : 1;
+    const heavySum = Math.max(s0, s1);
+    if (heavySum / halfSegs < 2.1) continue;
+
+    // Randomly make circles ('A') or diamonds ('B') the majority symbol.
+    const majType = rand() < 0.5 ? 'A' : 'B';
+    const minType = majType === 'A' ? 'B' : 'A';
+    const tcInit = [];
+    const segOfClue = [];
+    const segActive = new Int16Array(segCount);
+    const segColor = new Uint8Array(segCount);
+    for (let s = 0; s < segCount; s++) {
+      const isMaj = (s & 1) === heavyParity;
+      segColor[s] = isMaj ? 0 : 1;
+      const t = isMaj ? majType : minType;
+      for (const pt of chosenSegs[s]) {
+        tcInit.push({ r: pt.r, c: pt.c, t });
+        segOfClue.push(s);
+        segActive[s]++;
+      }
+    }
+
+    const exact0 = solve(compileTC(sortCell(tcInit)), { limit: 2, maxNodes: pruneNodeCap });
+    if (exact0.exceeded || exact0.count !== 1) continue;
+
+    const active = new Uint8Array(tcInit.length).fill(1);
+    const alternationHolds = () => {
+      let first = -1, prev = -1, count = 0;
+      for (let s = 0; s < segCount; s++) {
+        if (segActive[s] <= 0) continue;
+        const col = segColor[s];
+        if (first < 0) first = col;
+        else if (col === prev) return false;
+        prev = col;
+        count++;
+      }
+      return count >= 4 && first !== prev;
+    };
+    const snapshotActive = () => {
+      const cur = [];
+      let nMaj = 0, nMin = 0;
+      for (let i = 0; i < tcInit.length; i++) {
+        if (!active[i]) continue;
+        const it = tcInit[i];
+        if (it.t === majType) nMaj++; else nMin++;
+        cur.push(it);
+      }
+      return { clues: sortCell(cur), nMaj, nMin, total: nMaj + nMin };
+    };
+    const isUniqueNow = () => {
+      const cur = [];
+      for (let i = 0; i < tcInit.length; i++) if (active[i]) cur.push(tcInit[i]);
+      const r = solve(compileTC(sortCell(cur)), { limit: 2, maxNodes: pruneNodeCap });
+      return !r.exceeded && r.count === 1;
+    };
+
+    // Phase 1: Prune minority clues down to the leanest unique set.
+    const minIdxs = [];
+    for (let i = 0; i < tcInit.length; i++) if (tcInit[i].t === minType) minIdxs.push(i);
+    shuffle(minIdxs, rand);
+    for (const i of minIdxs) {
+      if (Date.now() >= deadline) break;
+      const s = segOfClue[i];
+      if (segActive[s] <= 1) continue;
+      active[i] = 0; segActive[s]--;
+      if (!alternationHolds() || !isUniqueNow()) { active[i] = 1; segActive[s]++; }
+    }
+    if (Date.now() >= deadline) break;
+
+    // Phase 2: Drop adjacent single-clue (1-min, 1-maj) segment pairs to trim minority count further.
+    for (let round = 0; round < 3 && Date.now() < deadline; round++) {
+      const singleIdxOfSeg = new Int32Array(segCount).fill(-1);
+      for (let i = 0; i < tcInit.length; i++) {
+        if (!active[i]) continue;
+        const s = segOfClue[i];
+        if (segActive[s] === 1) singleIdxOfSeg[s] = i;
+      }
+      const activeSegs = [];
+      for (let s = 0; s < segCount; s++) if (segActive[s] > 0) activeSegs.push(s);
+      if (activeSegs.length <= 4) break;
+      const pairs = [];
+      for (let j = 0; j < activeSegs.length; j++) {
+        const sA = activeSegs[j], sB = activeSegs[(j + 1) % activeSegs.length];
+        if (singleIdxOfSeg[sA] >= 0 && singleIdxOfSeg[sB] >= 0) {
+          pairs.push([singleIdxOfSeg[sA], singleIdxOfSeg[sB], sA, sB]);
+        }
+      }
+      shuffle(pairs, rand);
+      let dropped = false;
+      for (const [iA, iB, sA, sB] of pairs) {
+        if (Date.now() >= deadline) break;
+        if (!active[iA] || !active[iB]) continue;
+        active[iA] = 0; active[iB] = 0; segActive[sA]--; segActive[sB]--;
+        if (alternationHolds() && isUniqueNow()) dropped = true;
+        else { active[iA] = 1; active[iB] = 1; segActive[sA]++; segActive[sB]++; }
+      }
+      if (!dropped) break;
+    }
+    if (Date.now() >= deadline) break;
+
+    // Phase 3: Prune majority clues down to clue cap, collecting valid skewed snapshots along the way.
+    const snapshots = [];
+    const recordIfValid = () => {
+      const snap = snapshotActive();
+      if (snap.total <= skewMaxClues && snap.nMin >= minMinority && snap.nMaj >= snap.nMin * minRatio) {
+        snapshots.push(snap);
+      }
+      return snap;
+    };
+    let curSnap = recordIfValid();
+
+    const majIdxs = [];
+    for (let i = 0; i < tcInit.length; i++) if (active[i] && tcInit[i].t === majType) majIdxs.push(i);
+    shuffle(majIdxs, rand);
+
+    for (const i of majIdxs) {
+      if (Date.now() >= deadline) break;
+      // Stop once further drops would break the minimum 2.0x ratio.
+      if (curSnap.nMaj - 1 < curSnap.nMin * minRatio) break;
+      const s = segOfClue[i];
+      if (segActive[s] <= 1) continue;
+      active[i] = 0; segActive[s]--;
+      if (alternationHolds() && isUniqueNow()) {
+        curSnap = recordIfValid();
+      } else {
+        active[i] = 1; segActive[s]++;
+      }
+    }
+    if (!snapshots.length || Date.now() >= deadline) continue;
+
+    // Pick the best snapshot for the requested tier:
+    // - Beginner/Medium: scan from fuller -> leaner, stopping once difficulty exceeds effectiveMaxTier.
+    // - Hard/Expert/Expert+/any: prefer leanest >= 2.3x snapshot, then leanest >= 2.0x, walking back if over-tiered.
+    const wantEasy = beginnerOnly || mediumOnly || targetTier === 'Beginner' || targetTier === 'Medium';
+    let chosen = null;
+    if (wantEasy) {
+      let best = null;
+      for (let k = 0; k < snapshots.length && Date.now() < deadline; k++) {
+        const snap = snapshots[k];
+        const P = compileTC(snap.clues);
+        const rated = rate(P);
+        if (rateMatchesTarget(rated, { wantUnsolved, allowUnsolved, maxTierIdx, targetTier }) && hasCoreFires(rated)) {
+          best = { P, rated, snap };
+          // Keep going one or two steps only if we can improve skew ratio or trim near the cap.
+          if (snap.nMaj >= snap.nMin * preferRatio && snap.total <= skewMaxClues - 1) break;
+        }
+        const tIdx = rated.solved ? TIERS.indexOf(rated.tier) : TIERS.length;
+        if (tIdx > effectiveMaxTier) break;
+      }
+      chosen = best;
+    } else {
+      // Order snapshots: leanest >= preferRatio first, then remaining from leanest to fullest.
+      const order = [];
+      for (let k = snapshots.length - 1; k >= 0; k--) {
+        if (snapshots[k].nMaj >= snapshots[k].nMin * preferRatio) order.push(k);
+      }
+      for (let k = snapshots.length - 1; k >= 0; k--) {
+        if (snapshots[k].nMaj < snapshots[k].nMin * preferRatio) order.push(k);
+      }
+      for (let oi = 0; oi < order.length && oi < 5 && Date.now() < deadline; oi++) {
+        const snap = snapshots[order[oi]];
+        const P = compileTC(snap.clues);
+        const rated = rate(P);
+        if (rateMatchesTarget(rated, { wantUnsolved, allowUnsolved, maxTierIdx, targetTier }) && hasCoreFires(rated)) {
+          chosen = { P, rated, snap };
+          break;
+        }
+      }
+    }
+    if (!chosen) continue;
+
+    const sol = verifyUniqueSolution(chosen.P, verifyMaxNodes);
+    if (!sol) continue;
+    return attachPuzzleMeta(chosen.P, sol, chosen.rated);
+  }
+  return null;
+}
+
+/**
+ * Generate one verified, human-rated pure Turncoat puzzle (`style: 'turncoat' | 'turncoat-skew'`;
+ * supports `layout`: `'rot180'|'mirror'|'transpose'` for `'turncoat'`).
  */
 export function generateTurncoatPuzzle({
-  rows, cols, layout = 'none', rand, deadline, maxAttempts = Infinity,
+  rows, cols, style = 'turncoat', layout = 'none', rand, deadline, maxAttempts = Infinity,
   maxTierIdx, effectiveMaxTier, targetTier,
   wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name,
 }) {
   const symLayout = (layout === 'rot180' || layout === 'mirror' || layout === 'transpose') ? layout : null;
   if (layout && layout !== 'none' && !symLayout) return null;
   if (symLayout === 'transpose' && rows !== cols) return null;
+
+  if (style === 'turncoat-skew') {
+    if (symLayout) return null;
+    return generateSkewedTurncoatPuzzle({
+      rows, cols, rand, deadline, maxAttempts,
+      maxTierIdx, effectiveMaxTier, targetTier,
+      wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, verifyMaxNodes, name,
+    });
+  }
 
   const N = rows * cols;
   const fr = rows - 1, fc = cols - 1;
