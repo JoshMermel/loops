@@ -310,7 +310,7 @@ test('atomic imagine explanations: forced-black gray framing, Slitherlink 3 lead
 });
 
 test('areaContradiction faceSplit stays strictly Expert imagineChain (>=98) and explains cleanly', async () => {
-  const { hasFaceSplit, findFaceSplitDetail } = await import('../js/dual.js');
+  const { hasFaceSplit, findFaceSplitDetail } = await import('../js/dual_solver.js');
   const { areaContradiction, areaContradictionDetail } = await import('../js/topology.js');
   const { FACE_IN, FACE_OUT } = await import('../js/constants.js');
 
@@ -348,7 +348,7 @@ test('areaContradiction faceSplit stays strictly Expert imagineChain (>=98) and 
 });
 
 test('checkFaceSplit oneHop is strictly 1-hop and order-independent (no 2-hop leak across tempEdges)', async () => {
-  const { checkFaceSplit } = await import('../js/dual.js');
+  const { checkFaceSplit } = await import('../js/dual_solver.js');
   const { FACE_IN, FACE_OUT } = await import('../js/constants.js');
 
   // 4x5 vertices -> 3x4 faces (rows 0..2, cols 0..3).

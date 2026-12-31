@@ -9,14 +9,11 @@
 //
 // CSV tokens: `r:c:FI` (Inside) and `r:c:FO` (Outside), 0-based face row/col.
 
-import { E_UNKNOWN, E_ON, E_OFF, DR, DC } from '../constants.js';
+import { E_ON, E_OFF, DR, DC } from '../constants.js';
 import {
-  canonFaceOf, getDualEdges, createParityDSU, linkKnownDualEdges,
+  canonFaceOf,
   computeClosedLoopParity, isClosedLoopMarks, solveLiveParity,
 } from '../dual.js';
-
-const ioDsu = createParityDSU();
-let ioUnk = new Int32Array(0);
 
 /** True when a compiled or raw puzzle is pure Uchisoto (full-board Simple Loop + Inside/Outside clues only). */
 export function isUchisotoMode(P) {
@@ -299,54 +296,8 @@ function isInoutSatisfied(P, e) {
   return !P.hasInout || firstUnsatisfiedInout(P, e, -1) < 0;
 }
 
-export function firstUnsatisfiedInoutOnClose(P, st, closingEdge) {
-  if (!P.hasInout) return -1;
-  return firstUnsatisfiedInout(P, st.e, closingEdge);
-}
-
 /**
- * Exact signed union-find parity propagation for IN/OUT dual-face clues.
- * Links EXT <-> every IN/OUT clue and every known E_ON/E_OFF edge, forcing any undecided edge
- * whose flanking faces are in the same parity component. Returns false on parity contradiction.
- */
-export function propagateInoutParity(P, st, setEdge) {
-  if (!P.hasInout) return true;
-  if (P.inoutImpossible) return false;
-  const { ex, fa, fb, n, F, EXT } = getDualEdges(P);
-  ioDsu.reset(F + 1);
-
-  const list = P.inout;
-  for (let k = 0; k < list.length; k++) {
-    const io = list[k];
-    if (!ioDsu.link(EXT, canonFaceOf(P, io.f), io.side === 'I' ? 1 : 0)) return false;
-  }
-
-  if (ioUnk.length < n) ioUnk = new Int32Array(n);
-  const e = st.e;
-  const nUnk = linkKnownDualEdges(P, e, ioDsu, ioUnk);
-  if (nUnk < 0) return false;
-
-  const diff = ioDsu.diff;
-  for (let i = 0; i < nUnk; i++) {
-    const idx = ioUnk[i];
-    const x = ex[idx];
-    if (e[x] !== E_UNKNOWN) continue;
-    const fA = fa[idx], fB = fb[idx];
-    if (ioDsu.find(fA) === ioDsu.find(fB)) {
-      const want = (diff[fA] ^ diff[fB]) ? E_ON : E_OFF;
-      if (!setEdge(x, want)) return false;
-    }
-  }
-  return true;
-}
-
-/**
- * Live error highlights for IN/OUT clues from player marks alone (zero false positives).
- * Flags a clue `'bad'` only when:
- *  1) Player marks (`1` = line, `2` = X) put the square in a consistent parity component that
- *     contradicts its required side (relative to EXT if anchored, or relative to another clue in
- *     the same floating component), OR
- *  2) The player has drawn a single closed loop that places an IN square outside or OUT inside.
+ * Live error highlights for IN/OUT clues from player marks alone.
  */
 export function inoutStates(P, marks, { checkClosedLoop = true } = {}) {
   if (!P.hasInout) return [];
@@ -453,8 +404,6 @@ export const inoutVariant = {
   symmetry: symmetryInout,
   rotateCW: rotateInoutCW,
   isSatisfied: isInoutSatisfied,
-  firstUnsatisfiedOnClose: firstUnsatisfiedInoutOnClose,
-  propagateParity: propagateInoutParity,
   clueStates: inoutStates,
   autoX: autoXInout,
   autoXIterative: false,

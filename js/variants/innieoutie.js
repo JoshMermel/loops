@@ -12,8 +12,8 @@
 //   - Consequently, no Innie may sit on a grid border or corner (≥ 2 exterior quadrants).
 //   - Unclued intersections may be straight, turned, or unvisited.
 
-import { E_UNKNOWN, E_ON, E_OFF, FACE_IN, FACE_OUT, WHITE } from '../constants.js';
-import { getDualEdges, canonFaceOf, createParityDSU, linkKnownDualEdges, solveLiveParity } from '../dual.js';
+import { E_ON, FACE_IN, WHITE } from '../constants.js';
+import { canonFaceOf, solveLiveParity } from '../dual.js';
 
 /** True if edge `x` is directly incident to an Innie & Outie clue intersection. */
 export function isInnieOutieEdge(P, x) {
@@ -118,20 +118,15 @@ function rotateInnieOutieCW(P) {
   return (P.innieoutie || []).map((s) => ({ r: s.c, c: R - 1 - s.r, t: s.t }));
 }
 
-// Reusable scratch buffers for zero-allocation Innie & Outie parity & closed-loop checks.
-const ioDsu = createParityDSU();
-let ioUnk = new Int32Array(0);
+// Reusable scratch buffers for zero-allocation Innie & Outie closed-loop checks.
 let ioSidesBuf = new Uint8Array(0);
 let ioDegBuf = new Uint8Array(0);
-const ioUnkNodes = new Int32Array(4);
-const ioUnkRoots = new Int32Array(4);
-const ioUnkPars = new Uint8Array(4);
 
 /**
  * Compute exact Inside (`1`) / Outside (`0`) face parity for a closed loop `e` (E_ON edges)
  * into reusable `ioSidesBuf`.
  */
-function faceSidesFromLoop(P, e, extraEdge = -1) {
+export function faceSidesFromLoop(P, e, extraEdge = -1) {
   const fr = P.rows - 1, fc = P.cols - 1;
   const F = Math.max(0, fr * fc);
   if (ioSidesBuf.length < F) ioSidesBuf = new Uint8Array(F);
@@ -175,221 +170,6 @@ export function isInnieOutieSatisfied(P, e) {
 /**
  * Return the first Innie & Outie clue index that would remain unsatisfied if `closingEdge` closed
  * the loop immediately (every other unknown edge treated as OFF), or `-1` if all would be satisfied.
- */
-export function firstUnsatisfiedInnieOutieOnClose(P, st, closingEdge) {
-  if (!P.hasInnieOutie) return -1;
-  if (P.innieoutieImpossible) return 0;
-  const e = st.e;
-  const list = P.innieoutie;
-  const ed = P.ed;
-  // Fast check: every clue must be visited with a 90° turn (1 V edge and 1 H edge ON)
-  for (let k = 0; k < list.length; k++) {
-    const c4 = list[k].cell * 4;
-    const isOn = (x) => x >= 0 && (x === closingEdge || e[x] === E_ON);
-    const vOn = (isOn(ed[c4]) ? 1 : 0) + (isOn(ed[c4 + 2]) ? 1 : 0);
-    const hOn = (isOn(ed[c4 + 1]) ? 1 : 0) + (isOn(ed[c4 + 3]) ? 1 : 0);
-    if (vOn !== 1 || hOn !== 1) return k;
-  }
-  // Exact ray-parity Inside/Outside check with closingEdge ON and all other unknowns OFF
-  const sides = faceSidesFromLoop(P, e, closingEdge);
-  for (let k = 0; k < list.length; k++) {
-    const cl = list[k];
-    let inCnt = 0;
-    for (let q = 0; q < 4; q++) {
-      const fi = cl.quads[q];
-      if (fi >= 0 && sides[fi] === 1) inCnt++;
-    }
-    const want = cl.t === 'I' ? 3 : 1;
-    if (inCnt !== want) return k;
-  }
-  return -1;
-}
-
-/**
- * Local O(1) 90°-turn propagation for Innie & Outie clue `k`:
- * exactly 1 of {N, S} is ON and exactly 1 of {E, W} is ON.
- */
-export function propagateInnieOutieClue(P, st, k, setEdge) {
-  const cl = P.innieoutie[k];
-  const c4 = cl.cell * 4;
-  const e = st.e;
-  const ed = P.ed;
-
-  for (let axis = 0; axis < 2; axis++) {
-    const x1 = ed[c4 + axis];
-    const x2 = ed[c4 + axis + 2];
-    const v1 = x1 >= 0 ? e[x1] : E_OFF;
-    const v2 = x2 >= 0 ? e[x2] : E_OFF;
-    if (v1 === E_ON && v2 === E_ON) return false;
-    if (v1 === E_OFF && v2 === E_OFF) return false;
-    if (v1 === E_ON && v2 === E_UNKNOWN) { if (!setEdge(x2, E_OFF)) return false; }
-    else if (v2 === E_ON && v1 === E_UNKNOWN) { if (!setEdge(x1, E_OFF)) return false; }
-    else if (v1 === E_OFF && v2 === E_UNKNOWN) { if (!setEdge(x2, E_ON)) return false; }
-    else if (v2 === E_OFF && v1 === E_UNKNOWN) { if (!setEdge(x1, E_ON)) return false; }
-  }
-  return true;
-}
-
-/**
- * Dual-face parity propagation for Innie & Outie inside exact `solve()` / `propagate()`.
- * Links known edges and explicit `st.face` colors in the dual parity DSU, enforces the 3-In/1-Out
- * (Innie) and 1-In/3-Out (Outie) quadrant counts — including anchoring same-parity quadrant pairs
- * on floating clues — and flushes every forced edge.
- */
-export function propagateInnieOutieParity(P, st, setEdge) {
-  if (!P.hasInnieOutie) return true;
-  if (P.innieoutieImpossible) return false;
-  const { ex, fa, fb, n, F, EXT } = getDualEdges(P);
-  ioDsu.reset(F + 1);
-
-  if (st.face) {
-    for (let f = 0; f < F; f++) {
-      const fv = st.face[f];
-      if (fv === FACE_IN || fv === FACE_OUT) {
-        if (!ioDsu.link(EXT, canonFaceOf(P, f), fv === FACE_IN ? 1 : 0)) return false;
-      }
-    }
-  }
-
-  if (ioUnk.length < n) ioUnk = new Int32Array(n);
-  const e = st.e;
-  const nUnk = linkKnownDualEdges(P, e, ioDsu, ioUnk);
-  if (nUnk < 0) return false;
-
-  const list = P.innieoutie;
-  const diff = ioDsu.diff;
-
-  let linked = true;
-  while (linked) {
-    linked = false;
-    const extRoot = ioDsu.find(EXT);
-    const extPar = diff[EXT];
-
-    for (let k = 0; k < list.length; k++) {
-      const cl = list[k];
-      const qs = cl.quads;
-      const majPar = cl.t === 'I' ? 1 : 0; // Innie: 3 In (maj=1), 1 Out (min=0); Outie: 3 Out (maj=0), 1 In (min=1)
-      const minPar = 1 - majPar;
-
-      let majCnt = 0, minCnt = 0, unkLen = 0;
-
-      for (let q = 0; q < 4; q++) {
-        const node = qs[q] < 0 ? EXT : qs[q];
-        const r = ioDsu.find(node);
-        if (r === extRoot) {
-          const side = diff[node] ^ extPar;
-          if (side === majPar) majCnt++;
-          else minCnt++;
-        } else {
-          ioUnkNodes[unkLen] = node;
-          ioUnkRoots[unkLen] = r;
-          ioUnkPars[unkLen] = diff[node];
-          unkLen++;
-        }
-      }
-
-      if (minCnt > 1 || majCnt > 3) return false;
-
-      // Any two quadrants in the same floating parity component with the SAME parity cannot both be minority
-      // (only 1 minority quadrant exists!), so both must be majority!
-      if (unkLen >= 2) {
-        let anchoredPair = false;
-        for (let a = 0; a < unkLen && !anchoredPair; a++) {
-          for (let b = a + 1; b < unkLen; b++) {
-            if (ioUnkRoots[a] === ioUnkRoots[b] && ioUnkPars[a] === ioUnkPars[b]) {
-              if (!ioDsu.link(EXT, ioUnkNodes[a], majPar)) return false;
-              linked = true;
-              anchoredPair = true;
-              break;
-            }
-          }
-        }
-        if (anchoredPair) continue;
-      }
-
-      if (unkLen > 0) {
-        if (minCnt === 1) {
-          for (let u = 0; u < unkLen; u++) {
-            if (!ioDsu.link(EXT, ioUnkNodes[u], majPar)) return false;
-          }
-          linked = true;
-        } else if (majCnt === 3) {
-          if (!ioDsu.link(EXT, ioUnkNodes[0], minPar)) return false;
-          linked = true;
-        }
-      }
-    }
-  }
-
-  // Flush any unknown edge whose two incident faces now share a parity component
-  for (let i = 0; i < nUnk; i++) {
-    const idx = ioUnk[i];
-    const x = ex[idx];
-    if (e[x] !== E_UNKNOWN) continue;
-    const fA = fa[idx], fB = fb[idx];
-    if (ioDsu.find(fA) === ioDsu.find(fB)) {
-      const want = (diff[fA] ^ diff[fB]) ? E_ON : E_OFF;
-      if (!setEdge(x, want)) return false;
-    }
-  }
-  return true;
-}
-
-/**
- * Direct Innie & Outie contradiction detector for `imagine.js` / `rating.js`.
- * Checks both local 90°-turn violations and dual-face parity count violations.
- * Returns `{ kind: 'innieoutie', ioIdx, cell, t }` or `null`.
- */
-export function innieOutieContradiction(P, st) {
-  if (!P.hasInnieOutie) return null;
-  const list = P.innieoutie;
-  const e = st.e;
-  const ed = P.ed;
-
-  for (let k = 0; k < list.length; k++) {
-    const cl = list[k];
-    const c4 = cl.cell * 4;
-    for (let axis = 0; axis < 2; axis++) {
-      const x1 = ed[c4 + axis], x2 = ed[c4 + axis + 2];
-      const v1 = x1 >= 0 ? e[x1] : E_OFF;
-      const v2 = x2 >= 0 ? e[x2] : E_OFF;
-      if ((v1 === E_ON && v2 === E_ON) || (v1 === E_OFF && v2 === E_OFF)) {
-        return { kind: 'innieoutie', iioIdx: k, cell: cl.cell, t: cl.t };
-      }
-    }
-  }
-
-  // Dual-face quadrant count contradiction against anchored parity (edges + st.face)
-  const { F, EXT } = getDualEdges(P);
-  ioDsu.reset(F + 1);
-  if (st.face) {
-    for (let f = 0; f < F; f++) {
-      const fv = st.face[f];
-      if (fv === FACE_IN || fv === FACE_OUT) {
-        if (!ioDsu.link(EXT, canonFaceOf(P, f), fv === FACE_IN ? 1 : 0)) {
-          return null; // pure face/edge parity conflict is handled by faceConflict
-        }
-      }
-    }
-  }
-  if (linkKnownDualEdges(P, e, ioDsu, null) < 0) return null;
-  const extRoot = ioDsu.find(EXT);
-  const extPar = ioDsu.diff[EXT];
-  for (let k = 0; k < list.length; k++) {
-    const cl = list[k];
-    const majPar = cl.t === 'I' ? 1 : 0;
-    let majCnt = 0, minCnt = 0;
-    for (let q = 0; q < 4; q++) {
-      const node = cl.quads[q] < 0 ? EXT : cl.quads[q];
-      if (ioDsu.find(node) === extRoot) {
-        if ((ioDsu.diff[node] ^ extPar) === majPar) majCnt++;
-        else minCnt++;
-      }
-    }
-    if (minCnt > 1 || majCnt > 3) {
-      return { kind: 'innieoutie', iioIdx: k, cell: cl.cell, t: cl.t };
-    }
-  }
   return null;
 }
 
@@ -565,8 +345,6 @@ export const innieOutieVariant = {
   symmetry: symmetryInnieOutie,
   rotateCW: rotateInnieOutieCW,
   isSatisfied: isInnieOutieSatisfied,
-  firstUnsatisfiedOnClose: firstUnsatisfiedInnieOutieOnClose,
-  propagateClue: propagateInnieOutieClue,
   clueStates: innieOutieStates,
   autoX: autoXInnieOutie,
   requiredCells: (P) => P.innieoutie.map((s) => s.cell),

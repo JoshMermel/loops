@@ -15,7 +15,7 @@ import { E_UNKNOWN, E_ON, E_OFF } from '../constants.js';
 // Six unordered direction pairs for a degree-2 vertex:
 //   Straight pairs: 0 = (U,D)={0,2}, 1 = (R,L)={1,3}
 //   Turn pairs:     2 = (U,R)={0,1}, 3 = (R,D)={1,2}, 4 = (D,L)={2,3}, 5 = (L,U)={3,0}
-const PAIR_MASK = [
+export const PAIR_MASK = [
   (1 << 0) | (1 << 2),
   (1 << 1) | (1 << 3),
   (1 << 0) | (1 << 1),
@@ -38,8 +38,8 @@ for (let onMask = 0; onMask < 16; onMask++) {
 }
 
 // Precomputed 64-entry LUTs for forced ON (allAnd) and allowed (anyOr) directions per 6-bit subMask
-const SUBMASK_ALL_AND = new Uint8Array(64);
-const SUBMASK_ANY_OR = new Uint8Array(64);
+export const SUBMASK_ALL_AND = new Uint8Array(64);
+export const SUBMASK_ANY_OR = new Uint8Array(64);
 for (let sub = 0; sub < 64; sub++) {
   let allAnd = 0xF, anyOr = 0;
   for (let p = 0; p < 6; p++) {
@@ -226,146 +226,6 @@ function rotateDetourCW(P) {
 
 // ------------------------------------------------------------ Exact propagation
 
-/** Apply forced ON/OFF edges for non-empty subset `subMask` at `cell`. */
-function propagateMaskAtCell(ed, e, cell, subMask, setEdge) {
-  const allAnd = SUBMASK_ALL_AND[subMask];
-  const anyOr = SUBMASK_ANY_OR[subMask];
-  const c4 = cell * 4;
-  for (let d = 0; d < 4; d++) {
-    const x = ed[c4 + d];
-    if (x < 0 || e[x] !== E_UNKNOWN) continue;
-    const bit = 1 << d;
-    if ((allAnd & bit) !== 0) { if (!setEdge(x, E_ON)) return false; }
-    else if ((anyOr & bit) === 0) { if (!setEdge(x, E_OFF)) return false; }
-  }
-  return true;
-}
-
-/** Exact propagator for Detour region `kIdx` (called from `js/logic.js` `propagate()`). */
-export function propagateDetourClue(P, st, kIdx, setEdge) {
-  const dt = P.detour[kIdx];
-  const e = st.e;
-  const { cells, innerEdges, n } = dt;
-  const { ed, edgeA, edgeB } = P;
-
-  let forcedTurns = 0, undecided = 0;
-  for (let idx = 0; idx < cells.length; idx++) {
-    const pm = cellPairMask(P, e, cells[idx]);
-    if (pm === 0) return false;
-    const canStraight = (pm & 0x03) !== 0;
-    const canTurn = (pm & 0x3C) !== 0;
-    if (!canStraight) forcedTurns++;
-    else if (canTurn) undecided++;
-  }
-  if (forcedTurns > n || forcedTurns + undecided < n) return false;
-
-  // Case 1: all n turns already accounted for -> every undecided cell must go straight
-  if (forcedTurns === n && undecided > 0) {
-    for (let idx = 0; idx < cells.length; idx++) {
-      const cell = cells[idx];
-      const pm = cellPairMask(P, e, cell);
-      const sm = pm & 0x03;
-      if (sm === 0) {
-        if ((pm & 0x3C) === 0) return false;
-        continue;
-      }
-      if ((pm & 0x3C) === 0) continue;
-      if (!propagateMaskAtCell(ed, e, cell, sm, setEdge)) return false;
-    }
-    return true;
-  }
-
-  // Case 2: all remaining undecided cells must turn 90°
-  if (forcedTurns + undecided === n && undecided > 0) {
-    for (let idx = 0; idx < cells.length; idx++) {
-      const cell = cells[idx];
-      const pm = cellPairMask(P, e, cell);
-      const tm = pm & 0x3C;
-      if ((pm & 0x03) === 0 || tm === 0) continue;
-      if (!propagateMaskAtCell(ed, e, cell, tm, setEdge)) return false;
-    }
-    return true;
-  }
-
-  // Case 2b: exact H/V border-crossing turn parity (|borderH_ON| ≡ |borderV_ON| ≡ n mod 2)
-  {
-    const bp = analyzeDetourBorderParity(e, dt);
-    const nPar = n & 1;
-    if (bp.hUnk === 0 && (bp.hOn & 1) !== nPar) return false;
-    if (bp.vUnk === 0 && (bp.vOn & 1) !== nPar) return false;
-    if (bp.hUnk === 1) {
-      if (!setEdge(bp.hU0, (bp.hOn & 1) !== nPar ? E_ON : E_OFF)) return false;
-    } else if (bp.hUnk === 2) {
-      const u0 = borderInnerCell(P, dt.regId, bp.hU0);
-      if (u0 === borderInnerCell(P, dt.regId, bp.hU1)) {
-        const wantTurn = (bp.hOn & 1) !== nPar;
-        const pm = cellPairMask(P, e, u0);
-        const sub = wantTurn ? (pm & 0x3C) : (pm & 0x03);
-        if (sub === 0) return false;
-        if (!propagateMaskAtCell(ed, e, u0, sub, setEdge)) return false;
-      }
-    }
-    if (bp.vUnk === 1) {
-      if (!setEdge(bp.vU0, (bp.vOn & 1) !== nPar ? E_ON : E_OFF)) return false;
-    } else if (bp.vUnk === 2) {
-      const u0 = borderInnerCell(P, dt.regId, bp.vU0);
-      if (u0 === borderInnerCell(P, dt.regId, bp.vU1)) {
-        const wantTurn = (bp.vOn & 1) !== nPar;
-        const pm = cellPairMask(P, e, u0);
-        const sub = wantTurn ? (pm & 0x3C) : (pm & 0x03);
-        if (sub === 0) return false;
-        if (!propagateMaskAtCell(ed, e, u0, sub, setEdge)) return false;
-      }
-    }
-  }
-
-  // Case 3: O(1) coupled internal-edge check (when a single internal edge forces BOTH endpoints
-  // to turn or BOTH to go straight, exceeding/under-shooting n)
-  const remTurns = n - forcedTurns;
-  const remStraights = forcedTurns + undecided - n;
-  if (remTurns === 1 || remStraights === 1) {
-    for (let i = 0; i < innerEdges.length; i++) {
-      const x = innerEdges[i];
-      if (e[x] !== E_UNKNOWN) continue;
-      const a = edgeA[x], b = edgeB[x];
-      const pma = cellPairMask(P, e, a);
-      const pmb = cellPairMask(P, e, b);
-      // Only coupled if both endpoints are currently undecided
-      if ((pma & 0x03) === 0 || (pma & 0x3C) === 0) continue;
-      if ((pmb & 0x03) === 0 || (pmb & 0x3C) === 0) continue;
-
-      let canOn = true, canOff = true;
-      e[x] = E_ON;
-      {
-        const mA = cellPairMask(P, e, a), mB = cellPairMask(P, e, b);
-        if (mA === 0 || mB === 0) canOn = false;
-        else {
-          const addTurns = ((mA & 0x03) === 0 ? 1 : 0) + ((mB & 0x03) === 0 ? 1 : 0);
-          const addStr = ((mA & 0x3C) === 0 ? 1 : 0) + ((mB & 0x3C) === 0 ? 1 : 0);
-          if (addTurns > remTurns || addStr > remStraights) canOn = false;
-        }
-      }
-      e[x] = E_OFF;
-      {
-        const mA = cellPairMask(P, e, a), mB = cellPairMask(P, e, b);
-        if (mA === 0 || mB === 0) canOff = false;
-        else {
-          const addTurns = ((mA & 0x03) === 0 ? 1 : 0) + ((mB & 0x03) === 0 ? 1 : 0);
-          const addStr = ((mA & 0x3C) === 0 ? 1 : 0) + ((mB & 0x3C) === 0 ? 1 : 0);
-          if (addTurns > remTurns || addStr > remStraights) canOff = false;
-        }
-      }
-      e[x] = E_UNKNOWN;
-      if (!canOn && !canOff) return false;
-      if (!canOn) { if (!setEdge(x, E_OFF)) return false; }
-      else if (!canOff) { if (!setEdge(x, E_ON)) return false; }
-    }
-  }
-  return true;
-}
-
-// ------------------------------------------------------------ Satisfaction & contradiction checks
-
 function isSingleDetourSatisfied(P, e, dt) {
   const { ed } = P;
   const cells = dt.cells;
@@ -399,91 +259,7 @@ function isDetourSatisfied(P, e) {
   return firstUnsatisfiedDetour(P, e) < 0;
 }
 
-export function firstUnsatisfiedDetourOnClose(P, st, closingEdge) {
-  if (!P.hasDetour) return -1;
-  const prev = st.e[closingEdge];
-  st.e[closingEdge] = E_ON;
-  const bad = firstUnsatisfiedDetour(P, st.e);
-  st.e[closingEdge] = prev;
-  return bad;
-}
-
-/** Contradiction check for `js/imagine.js` lookahead (zero allocations on miss). */
-export function detourContradiction(P, st) {
-  if (!P.hasDetour) return null;
-  const e = st.e;
-  const list = P.detour;
-  for (let k = 0; k < list.length; k++) {
-    const dt = list[k];
-    const cells = dt.cells;
-    let forcedTurns = 0, undecided = 0, dead = false;
-    for (let idx = 0; idx < cells.length; idx++) {
-      const pm = cellPairMask(P, e, cells[idx]);
-      if (pm === 0) { dead = true; break; }
-      if ((pm & 0x03) === 0) forcedTurns++;
-      else if ((pm & 0x3C) !== 0) undecided++;
-    }
-    if (dead || forcedTurns > dt.n || forcedTurns + undecided < dt.n) {
-      return { kind: 'detour', dtIdx: k, regId: dt.regId, n: dt.n, cells: Array.from(cells) };
-    }
-    const nPar = dt.n & 1;
-    let hOn = 0, hUnk = 0, hU0 = -1, hU1 = -1;
-    const bh = dt.borderH;
-    for (let i = 0; i < bh.length; i++) {
-      const x = bh[i], v = e[x];
-      if (v === E_ON) hOn++;
-      else if (v === E_UNKNOWN) {
-        if (hUnk === 0) hU0 = x;
-        else if (hUnk === 1) hU1 = x;
-        hUnk++;
-      }
-    }
-    if (hUnk === 0 && (hOn & 1) !== nPar) {
-      return { kind: 'detour', dtIdx: k, regId: dt.regId, n: dt.n, cells: Array.from(cells), parity: true };
-    }
-    if (hUnk === 2) {
-      const u0 = borderInnerCell(P, dt.regId, hU0);
-      if (u0 === borderInnerCell(P, dt.regId, hU1)) {
-        const wantTurn = (hOn & 1) !== nPar;
-        const pm = cellPairMask(P, e, u0);
-        if ((wantTurn ? (pm & 0x3C) : (pm & 0x03)) === 0) {
-          return { kind: 'detour', dtIdx: k, regId: dt.regId, n: dt.n, cells: Array.from(cells), parity: true };
-        }
-      }
-    }
-    let vOn = 0, vUnk = 0, vU0 = -1, vU1 = -1;
-    const bv = dt.borderV;
-    for (let i = 0; i < bv.length; i++) {
-      const x = bv[i], v = e[x];
-      if (v === E_ON) vOn++;
-      else if (v === E_UNKNOWN) {
-        if (vUnk === 0) vU0 = x;
-        else if (vUnk === 1) vU1 = x;
-        vUnk++;
-      }
-    }
-    if (vUnk === 0 && (vOn & 1) !== nPar) {
-      return { kind: 'detour', dtIdx: k, regId: dt.regId, n: dt.n, cells: Array.from(cells), parity: true };
-    }
-    if (vUnk === 2) {
-      const u0 = borderInnerCell(P, dt.regId, vU0);
-      if (u0 === borderInnerCell(P, dt.regId, vU1)) {
-        const wantTurn = (vOn & 1) !== nPar;
-        const pm = cellPairMask(P, e, u0);
-        if ((wantTurn ? (pm & 0x3C) : (pm & 0x03)) === 0) {
-          return { kind: 'detour', dtIdx: k, regId: dt.regId, n: dt.n, cells: Array.from(cells), parity: true };
-        }
-      }
-    }
-  }
-  return null;
-}
-
-/**
- * Live Detour clue states from player marks alone (zero false positives):
- *   - `'bad'` if `forcedTurns > n`, `forcedTurns + undecided < n`, dead cell, or impossible H/V border parity under `marks.edges` alone.
- *   - `'done'` if every dot in the region has 2 drawn loop segments and the actual 90° turn count equals `n`.
- */
+/** Live Detour clue states from player marks alone (zero false positives). */
 export function detourStates(P, marks) {
   if (!P.hasDetour) return [];
   const { ed } = P;
@@ -603,8 +379,6 @@ export const detourVariant = {
   symmetry: symmetryDetour,
   rotateCW: rotateDetourCW,
   isSatisfied: isDetourSatisfied,
-  firstUnsatisfiedOnClose: firstUnsatisfiedDetourOnClose,
-  propagateClue: propagateDetourClue,
   clueStates: detourStates,
   autoX: autoXDetour,
   autoXIterative: false,

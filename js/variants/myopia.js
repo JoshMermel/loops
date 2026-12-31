@@ -278,41 +278,6 @@ function isMyopiaSatisfied(P, e) {
   return !P.hasMyopia || firstUnsatisfiedMyopia(P, e, -1) < 0;
 }
 
-export function firstUnsatisfiedMyopiaOnClose(P, st, closingEdge) {
-  if (!P.hasMyopia) return -1;
-  return firstUnsatisfiedMyopia(P, st.e, closingEdge);
-}
-
-/** Exact single-clue propagator for `P.myopia[mi]`. Returns false on contradiction. */
-export function propagateMyopiaClue(P, st, mi, setEdge) {
-  const my = P.myopia[mi];
-  const e = st.e;
-  const packed = myopiaRangePacked(my, e);
-  if (!packed) return false;
-  const kMin = packed >>> 12, kMax = packed & 4095;
-  const mask = my.mask;
-  const rays = my.rays;
-
-  for (let d = 0; d < 4; d++) {
-    const ray = rays[d];
-    const isArrow = (mask & (1 << d)) !== 0;
-    const offLim = isArrow ? Math.min(ray.length, kMin - 1) : Math.min(ray.length, kMin);
-    for (let s = 0; s < offLim; s++) {
-      const x = ray[s];
-      if (x >= 0 && e[x] === E_UNKNOWN) {
-        if (!setEdge(x, E_OFF)) return false;
-      }
-    }
-    if (isArrow && kMin === kMax) {
-      const x = ray[kMin - 1];
-      if (x >= 0 && e[x] === E_UNKNOWN) {
-        if (!setEdge(x, E_ON)) return false;
-      }
-    }
-  }
-  return true;
-}
-
 /** Live error highlights for Myopia clues from player marks alone (zero false positives). */
 export function myopiaStates(P, marks, { checkClosedLoop = true } = {}) {
   if (!P.hasMyopia) return [];
@@ -464,8 +429,6 @@ export const myopiaVariant = {
   symmetry: symmetryMyopia,
   rotateCW: rotateMyopiaCW,
   isSatisfied: isMyopiaSatisfied,
-  firstUnsatisfiedOnClose: firstUnsatisfiedMyopiaOnClose,
-  propagateClue: propagateMyopiaClue,
   clueStates: myopiaStates,
   autoX: autoXMyopia,
   autoXIterative: true,

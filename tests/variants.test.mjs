@@ -8,8 +8,32 @@ import { VARIANTS, VARIANTS_CANONICAL, activeVariants, variantById } from '../js
 import { VARIANTS_WITH_RULES, variantWithRulesById } from '../js/variants/rules_index.js';
 import { buildHelpModel, hintClueLabel } from '../js/helptext.js';
 import { explainStep } from '../js/explain.js';
+import { createStampSet, createGenGuard } from '../js/variants/_scratch.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
+
+test('_scratch createStampSet and createGenGuard isolate generations and resize cleanly', () => {
+  const s = createStampSet();
+  s.next(10);
+  assert.equal(s.has(3), false);
+  assert.equal(s.testAndAdd(3), false);
+  assert.equal(s.has(3), true);
+  assert.equal(s.testAndAdd(3), true);
+  s.add(9);
+  assert.equal(s.has(9), true);
+  // Resizing and starting a new generation clears membership in O(1)
+  s.next(200);
+  assert.equal(s.has(3), false);
+  assert.equal(s.has(9), false);
+  assert.equal(s.testAndAdd(150), false);
+  assert.equal(s.has(150), true);
+
+  const g = createGenGuard();
+  const g1 = g.bump();
+  const g2 = g.bump();
+  assert.notEqual(g1, g2);
+  assert.equal(g.current, g2);
+});
 
 test('VARIANTS registry has complete, unique descriptors in priority and canonical order', () => {
   const vIds = VARIANTS.map((v) => v.id);
@@ -41,11 +65,11 @@ test('VARIANTS registry has complete, unique descriptors in priority and canonic
     assert.equal(typeof v.symmetry, 'function');
     assert.equal(typeof v.rotateCW, 'function');
     assert.equal(typeof v.isSatisfied, 'function');
-    assert.equal(typeof v.firstUnsatisfiedOnClose, 'function');
     assert.equal(typeof v.clueStates, 'function');
     assert.equal(typeof v.autoX, 'function');
     const vr = variantWithRulesById(v.id);
     assert.ok(vr, `missing VARIANTS_WITH_RULES entry for ${v.id}`);
+    assert.equal(typeof vr.firstUnsatisfiedOnClose, 'function');
     assert.ok(Array.isArray(vr.rules) && vr.rules.length > 0);
     assert.equal(typeof vr.explain, 'function');
     assert.equal(typeof vr.describeChainStep, 'function');
@@ -85,10 +109,14 @@ test('VARIANTS registry has complete, unique descriptors in priority and canonic
   const allowedWorkerKeys = new Set([
     'rules', 'explain', 'describeChainStep', 'vertexParity',
     'describeParityLink', 'faceParityCopy', 'describeCloseTarget', 'describeBroke',
+    'firstUnsatisfiedOnClose',
   ]);
   for (let i = 0; i < VARIANTS_CANONICAL.length; i++) {
     const core = VARIANTS_CANONICAL[i];
     const full = VARIANTS_WITH_RULES[i];
+    for (const wk of ['firstUnsatisfiedOnClose', 'propagateClue', 'propagateParity', 'propagateFace', 'applyFaceParity']) {
+      assert.equal(wk in core, false, `core descriptor ${core.id} must not hold worker-only hook "${wk}" (move to *_rules.js)`);
+    }
     for (const k of Object.keys(full)) {
       if (!(k in core)) {
         assert.ok(allowedWorkerKeys.has(k), `variant ${core.id} has non-worker hook "${k}" in *_rules.js instead of core descriptor`);
@@ -111,6 +139,8 @@ test('startup static import graph from js/main.js excludes worker-only rules and
     }
   }
   const forbidden = [
+    'js/logic.js',
+    'js/dual_solver.js',
     'js/rating.js',
     'js/rule_names.js',
     'js/explain.js',
@@ -126,6 +156,9 @@ test('startup static import graph from js/main.js excludes worker-only rules and
   for (const mod of seen) {
     assert.equal(mod.endsWith('_rules.js'), false, `startup graph must not statically import split rules module ${mod}`);
   }
+  let totalBytes = 0;
+  for (const mod of seen) totalBytes += fs.statSync(path.join(root, mod)).size;
+  assert.ok(totalBytes <= 945 * 1024, `startup JS weight regression: ${(totalBytes / 1024).toFixed(1)} KB exceeds 945 KB ceiling`);
 });
 
 test('RULE_NAMES covers every non-free rule in RULES with unique player-friendly names and no orphans', async () => {

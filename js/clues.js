@@ -1,6 +1,6 @@
 // Live clue error feedback from player edge marks and gray labels alone (never looks at the stored solution).
 // Returns an array of 'bad' | '' per clue (only broken clues are marked; completion is left to the player).
-import { NONE, WHITE, BLACK, GRAY } from './logic.js';
+import { NONE, WHITE, BLACK, GRAY } from './constants.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 export { slitherStates } from './variants/slitherlink.js';
 export { midloopStates } from './variants/midloop.js';

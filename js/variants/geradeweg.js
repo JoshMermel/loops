@@ -10,7 +10,7 @@
 import { E_ON } from '../constants.js';
 import {
   CORNERS, buildVertexRays, drawnArmLen, buildTwoArmPlacement, twoArmPlacementFeasible,
-  collectPlacementWatchEdges, buildEdgeWakeCSR, propagateTwoArmClue, isArmCapped,
+  collectPlacementWatchEdges, buildEdgeWakeCSR, isArmCapped,
 } from './_segment_rays.js';
 
 /** True if edge `x` is in any Geradeweg clue's local watch neighborhood (used for lookahead frontier). */
@@ -139,20 +139,13 @@ function rotateGeradewegCW(P) {
 // ------------------------------------------------------------ Placement feasibility & exact propagator
 
 /** True if Geradeweg clue `g` has at least one feasible placement in `st`. */
-function hasValidGeradePlacement(st, g) {
+export function hasValidGeradePlacement(st, g) {
   const pls = g.placements;
   for (let i = 0; i < pls.length; i++) {
     if (twoArmPlacementFeasible(st, pls[i])) return true;
   }
   return false;
 }
-
-/** Exact solver propagator for Geradeweg clue index `k` (called from `js/logic.js` `propagate()`). */
-export function propagateGeradeClue(P, st, k, setEdge) {
-  return propagateTwoArmClue(P, st, P.geradeweg[k], setEdge);
-}
-
-// ------------------------------------------------------------ Direct loop satisfaction checks
 
 function isSingleGeradeSatisfied(P, e, g) {
   const { ed, nb } = P;
@@ -187,25 +180,6 @@ function isGeradeSatisfied(P, e) {
   return firstUnsatisfiedGerade(P, e) < 0;
 }
 
-/** Return first Geradeweg clue index left unsatisfied if `closingEdge` closes the loop now, or -1. */
-export function firstUnsatisfiedGeradeOnClose(P, st, closingEdge) {
-  if (!P.hasGeradeweg) return -1;
-  const prev = st.e[closingEdge];
-  st.e[closingEdge] = E_ON;
-  const bad = firstUnsatisfiedGerade(P, st.e);
-  st.e[closingEdge] = prev;
-  return bad;
-}
-
-/** Contradiction check for `js/imagine.js` lookahead. */
-export function geradeContradiction(P, st) {
-  if (!P.hasGeradeweg) return null;
-  for (let k = 0; k < P.geradeweg.length; k++) {
-    const g = P.geradeweg[k];
-    if (!hasValidGeradePlacement(st, g)) return { kind: 'geradeweg', gwIdx: k, cell: g.cell, n: g.n };
-  }
-  return null;
-}
 
 // ------------------------------------------------------------ Live error states & Auto-X
 
@@ -315,8 +289,6 @@ export const geradewegVariant = {
   symmetry: symmetryGeradeweg,
   rotateCW: rotateGeradewegCW,
   isSatisfied: isGeradeSatisfied,
-  firstUnsatisfiedOnClose: firstUnsatisfiedGeradeOnClose,
-  propagateClue: propagateGeradeClue,
   clueStates: geradeStates,
   autoX: autoXGerade,
   autoXIterative: false,

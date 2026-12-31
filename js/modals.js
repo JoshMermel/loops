@@ -1,5 +1,5 @@
 // Modal focus/inert management, booklet print dialog controller, and backup/clear-saves helpers.
-import { compile, decodeSolution } from './logic.js';
+import { compile, decodeSolution } from './core.js';
 import { exportProgress, importProgress } from './storage.js';
 import { KEY_PRINT_SIZE, KEY_PRINT_KEY, KEY_PRINT_RULES } from './storage_keys.js';
 

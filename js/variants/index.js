@@ -24,14 +24,14 @@
  * @property {(P: CompiledPuzzle, t: Function) => boolean} symmetry
  * @property {(raw: Object, rotated: Object) => void} rotateCW
  * @property {(P: CompiledPuzzle, st: Object) => boolean} isSatisfied
- * @property {(P: CompiledPuzzle, st: Object) => ?Object} firstUnsatisfiedOnClose
  * @property {(P: CompiledPuzzle, marks: Marks, info: Object) => Array} clueStates
  * @property {(P: CompiledPuzzle, st: Object, edgeMarks: Uint8Array) => void} autoX
- * @property {Array<Object>} rules
- * @property {(rule: Object, P: CompiledPuzzle, sets: Array, info: Object, ctx: Object) => ?Object} explain
- * @property {(ruleId: string, info: Object, ctx: Object) => ?string} describeChainStep
- * @property {(P: CompiledPuzzle, info: Object, ctx: Object) => ?{ label: string, shortLabel?: string, cells?: number[], faces?: Object }} describeCloseTarget
- * @property {(P: CompiledPuzzle, info: Object, ctx: Object) => ?string} describeBroke
+ * @property {Array<Object>} rules - Worker-only (`*_rules.js`).
+ * @property {(P: CompiledPuzzle, st: Object, closingEdge: number) => number} firstUnsatisfiedOnClose - Worker-only (`*_rules.js`).
+ * @property {(rule: Object, P: CompiledPuzzle, sets: Array, info: Object, ctx: Object) => ?Object} explain - Worker-only (`*_rules.js`).
+ * @property {(ruleId: string, info: Object, ctx: Object) => ?string} describeChainStep - Worker-only (`*_rules.js`).
+ * @property {(P: CompiledPuzzle, info: Object, ctx: Object) => ?{ label: string, shortLabel?: string, cells?: number[], faces?: Object }} describeCloseTarget - Worker-only (`*_rules.js`).
+ * @property {(P: CompiledPuzzle, info: Object, ctx: Object) => ?string} describeBroke - Worker-only (`*_rules.js`).
  * @property {(P: CompiledPuzzle) => boolean} preservesSymmetry
  * @property {{ id: string, title: string }} docSection
  * @property {string} badKeyPrefix
@@ -45,10 +45,6 @@
  * @property {string} helpCardId
  * @property {string} helpClause
  * @property {string} guideAnchor
- * @property {Function} [propagateFace] - Optional hook called by `dual.js`.
- * @property {Function} [propagateClue] - Optional hook called by `dual.js`.
- * @property {Function} [propagateParity] - Optional hook called by `dual.js`.
- * @property {Function} [applyFaceParity] - Optional hook called by `faceparity.js`.
  * @property {Function} [shadeAnchors] - Optional Inside/Outside Auto-Shade anchor hook.
  * @property {Function} [faceParityCopy] - Optional `explain.js` face-parity copy hook.
  * @property {Function} [describeParityLink] - Optional `explain.js` parity-link prose hook.

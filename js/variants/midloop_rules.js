@@ -1,10 +1,150 @@
 // Mid-loop human-style solving rules, explainers, and lookahead helpers (worker/solver only).
-import { E_UNKNOWN, E_ON, E_OFF, OFF, BLACK } from '../constants.js';
+import { LOOP, E_UNKNOWN, E_ON, E_OFF, OFF, BLACK } from '../constants.js';
+import { getDualEdges, createParityDSU, canonFaceOf } from '../dual.js';
+import { linkKnownDualEdges } from '../dual_solver.js';
 import { drawnArmLen } from './_segment_rays.js';
 import {
   AXIS_NEG, AXIS_POS, AXIS_PERP0, AXIS_PERP1,
-  hasPerpOnAt, canTurnAt, scanMidloopAxis, hasValidMidloopK, propagateMidloopDot,
+  hasPerpOnAt, canTurnAt, scanMidloopAxis, hasValidMidloopK, firstUnsatisfiedMidloop,
 } from './midloop.js';
+
+// ------------------------------------------------------------ Exact solver propagation & parity
+
+// Reusable scratch buffers for zero-allocation hot-path propagation (never called recursively)
+let propMlNegE = new Int16Array(64);
+let propMlPosE = new Int16Array(64);
+let propMlNegC = new Int16Array(64);
+let propMlPosC = new Int16Array(64);
+let propMlNegE2 = new Int16Array(64);
+let propMlPosE2 = new Int16Array(64);
+let propMlNegC2 = new Int16Array(64);
+let propMlPosC2 = new Int16Array(64);
+
+function ensurePropMlScratch(maxLen) {
+  if (propMlNegE.length > maxLen) return;
+  const cap = Math.max(64, maxLen + 8);
+  propMlNegE = new Int16Array(cap);
+  propMlPosE = new Int16Array(cap);
+  propMlNegC = new Int16Array(cap);
+  propMlPosC = new Int16Array(cap);
+  propMlNegE2 = new Int16Array(cap);
+  propMlPosE2 = new Int16Array(cap);
+  propMlNegC2 = new Int16Array(cap);
+  propMlPosC2 = new Int16Array(cap);
+}
+
+const mlDsu = createParityDSU();
+let mlUnk = new Int32Array(0);
+
+/**
+ * Fast dual-face Inside/Outside parity propagation for Mid-loop exact search (`solve()`).
+ * Links vertex ('C') dots' diagonal corner pairs (NW != SE, NE != SW) alongside known ON/OFF
+ * edges to prune exact-search trees without altering human rating (`bestImagine`).
+ */
+export function propagateMidloopParity(P, st, setEdge) {
+  if (!P.hasMidloop) return true;
+  const { ex, fa, fb, n, F, EXT } = getDualEdges(P);
+  if (F <= 0) return true;
+  mlDsu.reset(F + 1);
+  const e = st.e;
+  if (mlUnk.length < n) mlUnk = new Int32Array(n);
+  const nUnk = linkKnownDualEdges(P, e, mlDsu, mlUnk);
+  if (nUnk < 0) return false;
+
+  const { rows, cols, midloop } = P;
+  const fr = rows - 1, fc = cols - 1;
+  let anyC = false;
+  for (let k = 0; k < midloop.length; k++) {
+    const md = midloop[k];
+    if (md.dir !== 'C') continue;
+    anyC = true;
+    const mr = md.r, mc = md.c;
+    const nw = mr > 0 && mc > 0 ? canonFaceOf(P, (mr - 1) * fc + (mc - 1)) : EXT;
+    const ne = mr > 0 && mc < fc ? canonFaceOf(P, (mr - 1) * fc + mc) : EXT;
+    const sw = mr < fr && mc > 0 ? canonFaceOf(P, mr * fc + (mc - 1)) : EXT;
+    const se = mr < fr && mc < fc ? canonFaceOf(P, mr * fc + mc) : EXT;
+    if (!mlDsu.link(nw, se, 1) || !mlDsu.link(ne, sw, 1)) return false;
+  }
+  if (!anyC) return true;
+
+  const diff = mlDsu.diff;
+  for (let i = 0; i < nUnk; i++) {
+    const idx = mlUnk[i];
+    const x = ex[idx];
+    if (e[x] !== E_UNKNOWN) continue;
+    const a = fa[idx], b = fb[idx];
+    if (mlDsu.find(a) === mlDsu.find(b)) {
+      const want = (diff[a] ^ diff[b]) ? E_ON : E_OFF;
+      if (!setEdge(x, want)) return false;
+    }
+  }
+  return true;
+}
+
+
+/**
+ * Check whether closing `closingEdge` (currently UNKNOWN -> ON) would leave any Mid-loop dot
+ * unsatisfied. Returns the first unsatisfied dot index, or -1 if all match.
+ */
+export function firstUnsatisfiedMidloopOnClose(P, st, closingEdge) {
+  if (!P.hasMidloop) return -1;
+  const e = st.e;
+  const prev = e[closingEdge];
+  e[closingEdge] = E_ON;
+  const bad = firstUnsatisfiedMidloop(P, e);
+  e[closingEdge] = prev;
+  return bad;
+}
+
+/**
+ * Zero-allocation exact propagator step for one Mid-loop dot `k`.
+ * Calls `setEdge(x, val)` and `setCell(i, val)` callbacks; returns false on contradiction.
+ */
+export function propagateMidloopDot(P, st, k, setEdge, setCell) {
+  const m = P.midloop[k];
+  const { ed } = P;
+  ensurePropMlScratch(P.rows > P.cols ? P.rows : P.cols);
+
+  let packed = 0;
+  let axis = m.axis;
+  let negE = propMlNegE, posE = propMlPosE, negC = propMlNegC, posC = propMlPosC;
+
+  if (m.dir !== 'C') {
+    if (!setEdge(m.edge, E_ON)) return false;
+    packed = scanMidloopAxis(P, st, m, axis, negE, posE, negC, posC, false);
+    if (packed === 0) return false;
+  } else {
+    if (!setCell(m.cell, LOOP)) return false;
+    const pV = scanMidloopAxis(P, st, m, 0, propMlNegE, propMlPosE, propMlNegC, propMlPosC, false);
+    const pH = scanMidloopAxis(P, st, m, 1, propMlNegE2, propMlPosE2, propMlNegC2, propMlPosC2, false);
+    if (pV === 0 && pH === 0) return false;
+    if (pV !== 0 && pH !== 0) return true; // orientation still undecided
+    if (pV !== 0) {
+      packed = pV; axis = 0;
+    } else {
+      packed = pH; axis = 1;
+      negE = propMlNegE2; posE = propMlPosE2; negC = propMlNegC2; posC = propMlPosC2;
+    }
+    const p0e = ed[m.cell * 4 + AXIS_PERP0[axis]];
+    const p1e = ed[m.cell * 4 + AXIS_PERP1[axis]];
+    if (p0e >= 0 && !setEdge(p0e, E_OFF)) return false;
+    if (p1e >= 0 && !setEdge(p1e, E_OFF)) return false;
+  }
+
+  const validCount = packed >>> 16;
+  const minK = packed & 0xffff;
+  for (let j = 1; j <= minK; j++) {
+    if (!setEdge(negE[j], E_ON)) return false;
+    if (!setEdge(posE[j], E_ON)) return false;
+  }
+  if (validCount === 1) {
+    const capN = ed[negC[minK] * 4 + AXIS_NEG[axis]];
+    const capP = ed[posC[minK] * 4 + AXIS_POS[axis]];
+    if (capN >= 0 && !setEdge(capN, E_OFF)) return false;
+    if (capP >= 0 && !setEdge(capP, E_OFF)) return false;
+  }
+  return true;
+}
 
 // Local scratch buffers for Mid-loop rule scanners
 let mlNegE = new Int16Array(64);
@@ -947,6 +1087,7 @@ function explainMidloopStep(P, { rule, info, targets }, helpers) {
 
 export const midloopRules = {
   rules: MIDLOOP_RULES,
+  firstUnsatisfiedOnClose: firstUnsatisfiedMidloopOnClose,
   explain: explainMidloopStep,
   describeChainStep: describeMidloopChainStep,
   vertexParity(P) {

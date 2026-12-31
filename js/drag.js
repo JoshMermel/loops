@@ -1,5 +1,5 @@
 // Pure pointer drag-gesture state machines for edge-drawing and face-shading (no DOM).
-import { edgeCells } from './logic.js';
+import { edgeCells } from './core.js';
 import { CELL_SIZE } from './board_geom.js';
 
 const S = CELL_SIZE;

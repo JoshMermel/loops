@@ -372,99 +372,6 @@ export function hasValidMaxiLengthNVisit(e, mx, pre = null) {
 
 // ------------------------------------------------------------ Exact propagation
 
-/** Exact solver propagator for Maxi Loop region `kIdx` (called from `js/logic.js` `propagate()`). */
-export function propagateMaxiloopClue(P, st, kIdx, setEdge) {
-  const mx = P.maxiloop[kIdx];
-  const e = st.e;
-  const { sz, n, innerEdges, borderEdges, intAdj, minVisits, maxVisits } = mx;
-
-  // Case 1: n === 1 -> every internal edge must be E_OFF
-  if (n === 1) {
-    for (let i = 0; i < innerEdges.length; i++) {
-      if (e[innerEdges[i]] !== E_OFF && !setEdge(innerEdges[i], E_OFF)) return false;
-    }
-    return true;
-  }
-
-  const a = analyzeMaxiRegion(e, mx);
-  if (a.dead) return false;
-  if (borderEdges.length === 0) return true;
-
-  // Case 2: exact cap (compSize === n) & merge overflow (compSize[u] + compSize[v] > n)
-  const { innerLocalA, innerLocalB } = mx;
-  for (let i = 0; i < innerEdges.length; i++) {
-    const x = innerEdges[i];
-    if (e[x] !== E_UNKNOWN) continue;
-    const cu = a.compId[innerLocalA[i]], cv = a.compId[innerLocalB[i]];
-    if (cu === cv) {
-      // Would close an internal cycle inside the region!
-      if (!setEdge(x, E_OFF)) return false;
-      continue;
-    }
-    if (a.compSize[cu] >= n || a.compSize[cv] >= n || a.compSize[cu] + a.compSize[cv] > n) {
-      if (!setEdge(x, E_OFF)) return false;
-    }
-  }
-
-  // Case 3: border crossing capacity & parity bounds
-  const minBdr = 2 * minVisits;
-  const maxBdr = 2 * maxVisits;
-  if (a.bdrOn === maxBdr && a.bdrUnk > 0) {
-    for (let i = 0; i < borderEdges.length; i++) {
-      if (e[borderEdges[i]] === E_UNKNOWN && !setEdge(borderEdges[i], E_OFF)) return false;
-    }
-  } else if (a.bdrOn + a.bdrUnk === minBdr && a.bdrUnk > 0) {
-    for (let i = 0; i < borderEdges.length; i++) {
-      if (e[borderEdges[i]] === E_UNKNOWN && !setEdge(borderEdges[i], E_ON)) return false;
-    }
-  } else if (a.bdrUnk === 1) {
-    for (let i = 0; i < borderEdges.length; i++) {
-      if (e[borderEdges[i]] === E_UNKNOWN) {
-        if (!setEdge(borderEdges[i], (a.bdrOn & 1) !== 0 ? E_ON : E_OFF)) return false;
-        break;
-      }
-    }
-  }
-
-  // Case 4: attainment check (must still admit at least one unbroken length-n visit)
-  if (!a.hasClosedN) {
-    if (!hasValidMaxiLengthNVisit(e, mx, a)) return false;
-    // Test each undecided internal and border edge for forced attainment (O(edges * tiny DFS))
-    if (sz <= 12) {
-      for (let pass = 0; pass < 2; pass++) {
-        const list = pass === 0 ? innerEdges : borderEdges;
-        for (let i = 0; i < list.length; i++) {
-          const x = list[i];
-          if (e[x] !== E_UNKNOWN) continue;
-          e[x] = E_OFF;
-          const okOff = hasValidMaxiLengthNVisit(e, mx);
-          e[x] = E_ON;
-          const okOn = hasValidMaxiLengthNVisit(e, mx);
-          e[x] = E_UNKNOWN;
-          if (!okOff && !okOn) return false;
-          if (!okOff) { if (!setEdge(x, E_ON)) return false; }
-          else if (!okOn) { if (!setEdge(x, E_OFF)) return false; }
-        }
-      }
-    }
-  }
-
-  // Ensure endpoints of any size-n component that now has no internal unknowns still have valid exits
-  if (a.maxComp === n) {
-    for (let u = 0; u < sz; u++) {
-      if (a.compSize[a.compId[u]] !== n || a.intDeg[u] !== 1) continue;
-      const adj = intAdj[u];
-      for (let j = 0; j < adj.length; j++) {
-        if (e[adj[j][1]] === E_UNKNOWN && !setEdge(adj[j][1], E_OFF)) return false;
-      }
-    }
-  }
-
-  return true;
-}
-
-// ------------------------------------------------------------ Satisfaction & contradiction checks
-
 function isSingleMaxiSatisfied(P, e, mx) {
   const { ed } = P;
   const cells = mx.cells;
@@ -494,39 +401,7 @@ function isMaxiloopSatisfied(P, e) {
   return firstUnsatisfiedMaxiloop(P, e) < 0;
 }
 
-export function firstUnsatisfiedMaxiloopOnClose(P, st, closingEdge) {
-  if (!P.hasMaxiloop) return -1;
-  const prev = st.e[closingEdge];
-  st.e[closingEdge] = E_ON;
-  const bad = firstUnsatisfiedMaxiloop(P, st.e);
-  st.e[closingEdge] = prev;
-  return bad;
-}
-
-/** Contradiction check for `js/imagine.js` lookahead. */
-export function maxiloopContradiction(P, st) {
-  if (!P.hasMaxiloop) return null;
-  const e = st.e;
-  for (let k = 0; k < P.maxiloop.length; k++) {
-    const mx = P.maxiloop[k];
-    const a = analyzeMaxiRegion(e, mx);
-    if (a.dead || !hasValidMaxiLengthNVisit(e, mx, a)) {
-      return {
-        kind: 'maxiloop', mxIdx: k, regId: mx.regId, n: mx.n, cells: Array.from(mx.cells),
-        overshoot: a.maxComp > mx.n,
-      };
-    }
-  }
-  return null;
-}
-
-// ------------------------------------------------------------ Live error states & Auto-X
-
-/**
- * Zero-false-positive live error & satisfied ('done') states for Maxi Loop regions:
- *   - `'bad'` if any visit exceeds `n`, border bounds/parity are violated, or no length-`n` visit remains possible.
- *   - `'done'` if every dot in the region has 2 drawn loop segments and the longest unbroken visit equals `n`.
- */
+/** Zero-false-positive live error & satisfied ('done') states for Maxi Loop regions. */
 export function maxiloopStates(P, marks) {
   if (!P.hasMaxiloop) return [];
   const e = marks.edges;
@@ -595,8 +470,6 @@ export const maxiloopVariant = {
   symmetry: symmetryMaxiloop,
   rotateCW: rotateMaxiloopCW,
   isSatisfied: isMaxiloopSatisfied,
-  firstUnsatisfiedOnClose: firstUnsatisfiedMaxiloopOnClose,
-  propagateClue: propagateMaxiloopClue,
   clueStates: maxiloopStates,
   autoX: autoXMaxiloop,
   autoXIterative: false,

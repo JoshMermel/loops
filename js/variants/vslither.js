@@ -6,10 +6,10 @@
 //     counts how many of its 4 corner intersections (vertices) are visited by the loop.
 //
 // CSV tokens: `r:c:VS0` .. `r:c:VS4` (0-based dual face row/col).
-import { UNKNOWN, LOOP, OFF, E_UNKNOWN, E_ON, E_OFF } from '../constants.js';
+import { E_ON } from '../constants.js';
 
 /** True if vertex `u` has at least one `E_ON` incident edge in `edges`. */
-function vertexHasOn(P, edges, u) {
+export function vertexHasOn(P, edges, u) {
   const ed = P.ed, u4 = u * 4;
   let x = ed[u4]; if (x >= 0 && edges[x] === E_ON) return true;
   x = ed[u4 + 1]; if (x >= 0 && edges[x] === E_ON) return true;
@@ -278,162 +278,6 @@ export function firstUnsatisfiedVslither(P, edges) {
  * Check whether closing `closingEdge` (currently UNKNOWN -> ON) would leave any
  * Vertex Slitherlink square unsatisfied. Returns the first unsatisfied clue index, or -1.
  */
-export function firstUnsatisfiedVslitherOnClose(P, st, closingEdge) {
-  if (!P.hasVslither) return -1;
-  const a = P.edgeA[closingEdge], b = P.edgeB[closingEdge];
-  const list = P.vslither, vc = P.vsCorners, e = st.e;
-  for (let k = 0; k < list.length; k++) {
-    const k4 = k * 4;
-    let vis = 0;
-    for (let d = 0; d < 4; d++) {
-      const u = vc[k4 + d];
-      if (u === a || u === b || vertexHasOn(P, e, u)) vis++;
-    }
-    if (vis !== list[k].n) return k;
-  }
-  return -1;
-}
-
-/**
- * Exact local propagation for Vertex Slitherlink clue `k` inside `propagate()`.
- * Applies:
- *  1. Direct corner count completion (`vis === n` -> remaining OFF; `vis + unk === n` -> remaining LOOP).
- *  2. Remaining-1 side exclusion (`n - vis === 1` -> any side between two UNKNOWN corners is E_OFF).
- *  3. Corner-overflow exclusion (if visiting UNKNOWN corner `u` forces `vis + 1 + needNew > n`, `u = OFF`).
- *  4. Corner-protect cascade (if making UNKNOWN corner `u` OFF cascades to leave `< n` available corners, `u = LOOP`).
- * Returns false on contradiction.
- */
-export function propagateVslither(P, st, k, setCell, setEdge) {
-  const n = P.vslither[k].n;
-  const cell = st.cell, e = st.e, ed = P.ed, nb = P.nb;
-  const k4 = k * 4;
-  const vc = P.vsCorners, ve = P.vsEdges;
-  const c0 = vc[k4], c1 = vc[k4 + 1], c2 = vc[k4 + 2], c3 = vc[k4 + 3];
-
-  let vis = 0, unk = 0;
-  const v0 = cell[c0], v1 = cell[c1], v2 = cell[c2], v3 = cell[c3];
-  if (v0 === LOOP) vis++; else if (v0 === UNKNOWN) unk++;
-  if (v1 === LOOP) vis++; else if (v1 === UNKNOWN) unk++;
-  if (v2 === LOOP) vis++; else if (v2 === UNKNOWN) unk++;
-  if (v3 === LOOP) vis++; else if (v3 === UNKNOWN) unk++;
-
-  if (vis > n || vis + unk < n) return false;
-  if (unk === 0) return true;
-
-  if (vis === n) {
-    if (v0 === UNKNOWN && !setCell(c0, OFF)) return false;
-    if (v1 === UNKNOWN && !setCell(c1, OFF)) return false;
-    if (v2 === UNKNOWN && !setCell(c2, OFF)) return false;
-    if (v3 === UNKNOWN && !setCell(c3, OFF)) return false;
-    return true;
-  }
-  if (vis + unk === n) {
-    if (v0 === UNKNOWN && !setCell(c0, LOOP)) return false;
-    if (v1 === UNKNOWN && !setCell(c1, LOOP)) return false;
-    if (v2 === UNKNOWN && !setCell(c2, LOOP)) return false;
-    if (v3 === UNKNOWN && !setCell(c3, LOOP)) return false;
-    return true;
-  }
-
-  const rem = n - vis;
-  // Side between two UNKNOWN corners cannot be E_ON when rem === 1
-  if (rem === 1) {
-    for (let d = 0; d < 4; d++) {
-      const sx = ve[k4 + d];
-      if (sx < 0 || e[sx] !== E_UNKNOWN) continue;
-      const ua = vc[k4 + d], ub = vc[k4 + ((d + 1) & 3)];
-      if (cell[ua] === UNKNOWN && cell[ub] === UNKNOWN) {
-        if (!setEdge(sx, E_OFF)) return false;
-      }
-    }
-  }
-
-  // Corner-overflow exclusion & degree cache for corner-protect cascade
-  let deg0 = 0, deg1 = 0, deg2 = 0, deg3 = 0;
-  for (let ci = 0; ci < 4; ci++) {
-    const u = vc[k4 + ci];
-    if (cell[u] !== UNKNOWN) continue;
-    const sA = ve[k4 + ci];
-    const sB = ve[k4 + ((ci + 3) & 3)];
-    const uA = vc[k4 + ((ci + 1) & 3)];
-    const uB = vc[k4 + ((ci + 3) & 3)];
-    const u4 = u * 4;
-    let outOpen = 0, visSideOpen = 0, totalOpen = 0;
-    for (let d = 0; d < 4; d++) {
-      const x = ed[u4 + d];
-      if (x < 0 || e[x] === E_OFF) continue;
-      const w = nb[u4 + d];
-      if (cell[w] === OFF) continue;
-      totalOpen++;
-      if (x === sA) {
-        if (cell[uA] === LOOP) visSideOpen++;
-      } else if (x === sB) {
-        if (cell[uB] === LOOP) visSideOpen++;
-      } else {
-        outOpen++;
-      }
-    }
-    if (ci === 0) deg0 = totalOpen;
-    else if (ci === 1) deg1 = totalOpen;
-    else if (ci === 2) deg2 = totalOpen;
-    else deg3 = totalOpen;
-
-    if (totalOpen < 2) {
-      if (!setCell(u, OFF)) return false;
-      continue;
-    }
-    const needNew = 2 - outOpen - visSideOpen;
-    if (needNew > 0 && vis + 1 + needNew > n) {
-      if (!setCell(u, OFF)) return false;
-    }
-  }
-
-  // Recompute counts if any corner changed above
-  vis = 0; unk = 0;
-  for (let ci = 0; ci < 4; ci++) {
-    const cv = cell[vc[k4 + ci]];
-    if (cv === LOOP) vis++;
-    else if (cv === UNKNOWN) unk++;
-  }
-  if (vis > n || vis + unk < n) return false;
-  if (unk === 0 || vis === n || vis + unk === n) return true;
-
-  // Corner-protect cascade: if making corner ci OFF kills adjacent degree-2 corners
-  // leaving fewer than n corners available, ci MUST be LOOP.
-  for (let ci = 0; ci < 4; ci++) {
-    const u = vc[k4 + ci];
-    if (cell[u] !== UNKNOWN) continue;
-    let deadMask = 1 << ci;
-    let killed = 1;
-    let grew = true;
-    while (grew) {
-      grew = false;
-      for (let cj = 0; cj < 4; cj++) {
-        if ((deadMask & (1 << cj)) || cell[vc[k4 + cj]] !== UNKNOWN) continue;
-        let remDeg = cj === 0 ? deg0 : cj === 1 ? deg1 : cj === 2 ? deg2 : deg3;
-        const sNext = ve[k4 + cj];
-        if (sNext >= 0 && e[sNext] !== E_OFF && (deadMask & (1 << ((cj + 1) & 3)))) remDeg--;
-        const sPrev = ve[k4 + ((cj + 3) & 3)];
-        if (sPrev >= 0 && e[sPrev] !== E_OFF && (deadMask & (1 << ((cj + 3) & 3)))) remDeg--;
-        if (remDeg < 2) {
-          deadMask |= (1 << cj);
-          killed++;
-          grew = true;
-        }
-      }
-    }
-    if (vis + unk - killed < n) {
-      if (!setCell(u, LOOP)) return false;
-    }
-  }
-  return true;
-}
-
-/**
- * Live clue feedback for the board UI (zero false positives):
- * - 'bad': more than `n` corners already have drawn segments, OR too few non-dead corners remain to reach `n`.
- * - 'done': exactly `n` corners have drawn segments and all remaining `4 - n` corners are dead (< 2 non-X edges).
- */
 export function vslitherStates(P, marks) {
   if (!P.hasVslither) return [];
   const e = marks.edges, ed = P.ed, vc = P.vsCorners, list = P.vslither;
@@ -539,8 +383,6 @@ export const vslitherVariant = {
   symmetry: symmetryVslither,
   rotateCW: rotateVslitherCW,
   isSatisfied: isVslitherSatisfied,
-  firstUnsatisfiedOnClose: firstUnsatisfiedVslitherOnClose,
-  propagateClue: propagateVslither,
   clueStates: vslitherStates,
   autoX: autoXVslither,
   autoXIterative: false,

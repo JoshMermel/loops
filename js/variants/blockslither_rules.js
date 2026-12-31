@@ -1,8 +1,249 @@
 // Block Slitherlink human-style solving rules, parity laws, explainers, and lookahead helpers (worker/solver only).
 import { E_UNKNOWN, E_ON, E_OFF, FACE_IN, FACE_OUT } from '../constants.js';
 import { getDualEdges } from '../dual.js';
-import { formatChainEdgeSets } from './_segment_rays.js';
-import { analyzeBlock, subsetSumHas, buildOtherMask, maskHas } from './blockslither.js';
+import { formatChainEdgeSets } from './_segment_rays_rules.js';
+import { subsetSumHas } from './blockslither.js';
+
+// ------------------------------------------------------------ Exact solver propagation & analysis
+
+/**
+ * Group undecided edges of a block into effective atomic groups (all-ON or all-OFF together).
+ * Static degree-2 chains that lie wholly on the block's perimeter are grouped first; when
+ * `mergeOpenCorners` is true, two groups meeting at a vertex whose ONLY undecided edges are
+ * those two (all external incident edges E_OFF, zero E_ON) merge into one combined group.
+ */
+export function analyzeBlock(P, e, block, { mergeOpenCorners = false } = {}) {
+  let on = 0, off = 0, unk = 0;
+  const bEdges = block.edges;
+  for (let i = 0; i < bEdges.length; i++) {
+    const ev = e[bEdges[i]];
+    if (ev === E_ON) on++;
+    else if (ev === E_OFF) off++;
+    else unk++;
+  }
+  const remOn = block.needOn - on;
+  const remOff = block.needOff - off;
+  if (unk === 0 || remOn < 0 || remOff < 0) {
+    return { on, off, unk, remOn, remOff, groups: [], hasPartial: false };
+  }
+
+  const items = [];
+  let hasPartial = false;
+  const chains = block.chains;
+  for (let ci = 0; ci < chains.length; ci++) {
+    const ch = chains[ci];
+    const chE = ch.edges;
+    let cUnk = 0;
+    for (let j = 0; j < chE.length; j++) if (e[chE[j]] === E_UNKNOWN) cUnk++;
+    if (cUnk === 0) continue;
+    if (cUnk === ch.len && ch.fullChain) {
+      items.push({ edges: chE, len: ch.len, a: ch.a, b: ch.b, isCycle: ch.isCycle, mergedVerts: null });
+    } else if (cUnk === ch.len && !ch.fullChain) {
+      // Static degree-2 chain bends off this block onto blank squares: all edges in `chE` STILL
+      // share the same state in any valid loop. Keep `a = b = -1` so it won't falsely merge.
+      items.push({ edges: chE, len: ch.len, a: -1, b: -1, isCycle: false, mergedVerts: null });
+    } else {
+      hasPartial = true;
+      for (let j = 0; j < chE.length; j++) {
+        const x = chE[j];
+        if (e[x] === E_UNKNOWN) {
+          items.push({ edges: [x], len: 1, a: P.edgeA[x], b: P.edgeB[x], isCycle: false, mergedVerts: null });
+        }
+      }
+    }
+  }
+
+  if (!mergeOpenCorners || hasPartial || items.length < 2) {
+    return { on, off, unk, remOn, remOff, groups: items, hasPartial };
+  }
+
+  const ed = P.ed;
+  const isPureDeg2Now = (v) => {
+    if (v < 0) return false;
+    const v4 = v * 4;
+    let uCnt = 0;
+    for (let d = 0; d < 4; d++) {
+      const y = ed[v4 + d];
+      if (y < 0) continue;
+      const ev = e[y];
+      if (ev === E_ON) return false;
+      if (ev === E_UNKNOWN) uCnt++;
+    }
+    return uCnt === 2;
+  };
+
+  let merged = true;
+  while (merged) {
+    merged = false;
+    for (let i = 0; i < items.length && !merged; i++) {
+      const A = items[i];
+      if (A.isCycle || A.a < 0) continue;
+      for (let j = i + 1; j < items.length; j++) {
+        const B = items[j];
+        if (B.isCycle || B.a < 0) continue;
+        let shared = -1, nextA = -1, nextB = -1;
+        if (A.a === B.a && isPureDeg2Now(A.a)) { shared = A.a; nextA = A.b; nextB = B.b; }
+        else if (A.a === B.b && isPureDeg2Now(A.a)) { shared = A.a; nextA = A.b; nextB = B.a; }
+        else if (A.b === B.a && isPureDeg2Now(A.b)) { shared = A.b; nextA = A.a; nextB = B.b; }
+        else if (A.b === B.b && isPureDeg2Now(A.b)) { shared = A.b; nextA = A.a; nextB = B.a; }
+        if (shared >= 0) {
+          const comb = new Array(A.edges.length + B.edges.length);
+          for (let k = 0; k < A.edges.length; k++) comb[k] = A.edges[k];
+          for (let k = 0; k < B.edges.length; k++) comb[A.edges.length + k] = B.edges[k];
+          A.edges = comb;
+          A.len += B.len;
+          A.a = nextA;
+          A.b = nextB;
+          A.isCycle = (nextA === nextB);
+          if (!A.mergedVerts) A.mergedVerts = [shared];
+          else A.mergedVerts.push(shared);
+          if (B.mergedVerts) {
+            for (let k = 0; k < B.mergedVerts.length; k++) A.mergedVerts.push(B.mergedVerts[k]);
+          }
+          items.splice(j, 1);
+          merged = true;
+          break;
+        }
+      }
+    }
+  }
+
+  return { on, off, unk, remOn, remOff, groups: items, hasPartial };
+}
+
+
+/** Build subset-sum bitmask excluding up to 3 indices (fast 32-bit int when `maxTarget <= 30`). */
+export function buildOtherMask(groups, maxTarget, skip1 = -1, skip2 = -1, skip3 = -1) {
+  if (maxTarget <= 30) {
+    let mask = 1;
+    for (let i = 0; i < groups.length; i++) {
+      if (i === skip1 || i === skip2 || i === skip3) continue;
+      const w = groups[i].len;
+      if (w <= maxTarget) mask |= (mask << w);
+    }
+    return mask;
+  }
+  let mask = 1n;
+  for (let i = 0; i < groups.length; i++) {
+    if (i === skip1 || i === skip2 || i === skip3) continue;
+    mask |= (mask << BigInt(groups[i].len));
+  }
+  return mask;
+}
+
+export function maskHas(mask, bit) {
+  if (bit < 0) return false;
+  if (typeof mask === 'number') return bit <= 30 && (((mask >>> bit) & 1) !== 0);
+  return (mask & (1n << BigInt(bit))) !== 0n;
+}
+
+/** Exact solver propagator for Block Slitherlink block `bIdx` (called from `js/logic.js` `propagate()`). */
+export function propagateBlockSlither(P, st, bIdx, setEdge) {
+  const block = P.bsBlocks[bIdx];
+  const e = st.e;
+  let on = 0, off = 0, unk = 0;
+  const bEdges = block.edges;
+  for (let i = 0; i < bEdges.length; i++) {
+    const ev = e[bEdges[i]];
+    if (ev === E_ON) on++;
+    else if (ev === E_OFF) off++;
+    else unk++;
+  }
+  const needOn = block.needOn, needOff = block.needOff;
+  if (on > needOn || off > needOff) return false;
+  if (unk === 0) return true;
+  const remOn = needOn - on;
+  const remOff = needOff - off;
+
+  if (remOn === 0) {
+    for (let i = 0; i < bEdges.length; i++) {
+      if (e[bEdges[i]] === E_UNKNOWN && !setEdge(bEdges[i], E_OFF)) return false;
+    }
+    return true;
+  }
+  if (remOff === 0) {
+    for (let i = 0; i < bEdges.length; i++) {
+      if (e[bEdges[i]] === E_UNKNOWN && !setEdge(bEdges[i], E_ON)) return false;
+    }
+    return true;
+  }
+
+  const chains = block.chains;
+  const openLens = [];
+  const openChains = [];
+  let hasPartial = false;
+  for (let ci = 0; ci < chains.length; ci++) {
+    const ch = chains[ci];
+    const chE = ch.edges;
+    let cUnk = 0;
+    for (let j = 0; j < chE.length; j++) if (e[chE[j]] === E_UNKNOWN) cUnk++;
+    if (cUnk === 0) continue;
+    if (cUnk === ch.len) {
+      if (ch.len > remOn) {
+        for (let j = 0; j < chE.length; j++) {
+          if (e[chE[j]] === E_UNKNOWN && !setEdge(chE[j], E_OFF)) return false;
+        }
+        return true;
+      }
+      if (ch.len > remOff) {
+        for (let j = 0; j < chE.length; j++) {
+          if (e[chE[j]] === E_UNKNOWN && !setEdge(chE[j], E_ON)) return false;
+        }
+        return true;
+      }
+      openLens.push(ch.len);
+      openChains.push(ch);
+    } else {
+      hasPartial = true;
+    }
+  }
+
+  if (!hasPartial && openLens.length > 0 && openLens.length <= 16) {
+    if (!subsetSumHas(openLens, remOn)) return false;
+    for (let i = 0; i < openChains.length; i++) {
+      const canSkip = subsetSumHas(openLens, remOn, i);
+      const w = openLens[i];
+      const canTake = remOn >= w && subsetSumHas(openLens, remOn - w, i);
+      if (!canSkip && !canTake) return false;
+      if (!canSkip) {
+        const chE = openChains[i].edges;
+        for (let j = 0; j < chE.length; j++) {
+          if (e[chE[j]] === E_UNKNOWN && !setEdge(chE[j], E_ON)) return false;
+        }
+        return true;
+      }
+      if (!canTake) {
+        const chE = openChains[i].edges;
+        for (let j = 0; j < chE.length; j++) {
+          if (e[chE[j]] === E_UNKNOWN && !setEdge(chE[j], E_OFF)) return false;
+        }
+        return true;
+      }
+    }
+  }
+  return true;
+}
+
+
+
+export function firstUnsatisfiedBlockSlitherOnClose(P, st, extraEdge = -1) {
+  if (!P.hasBlockSlither) return -1;
+  const e = st.e;
+  for (let b = 0; b < P.bsBlocks.length; b++) {
+    const block = P.bsBlocks[b];
+    let on = 0;
+    const bEdges = block.edges;
+    for (let i = 0; i < bEdges.length; i++) {
+      const x = bEdges[i];
+      if (e[x] === E_ON || x === extraEdge) on++;
+    }
+    if (on !== block.needOn) return b;
+  }
+  return -1;
+}
+
+// ------------------------------------------------------------ Live UI state & Auto-X
+
 
 // Reusable module-level scratch buffers for hot-loop block simulation (avoids per-call allocations).
 let bsSimE = new Int8Array(0);
@@ -1722,6 +1963,7 @@ function describeBlockSlitherChainStep(P, s, { edgeName, joinList }) {
 
 export const blockSlitherRules = {
   rules: BLOCK_SLITHER_RULES,
+  firstUnsatisfiedOnClose: firstUnsatisfiedBlockSlitherOnClose,
   explain: explainBlockSlitherStep,
   describeParityLink(P, reason, dst, col) {
     if (!reason || !reason.kind || !reason.kind.startsWith('bs')) return null;

@@ -1,6 +1,6 @@
 // Lightweight main-thread hint & "Correct so far?" helpers (no rating/explain/imagine/faceparity imports).
 // Keeps the initial browser module graph lean while hints run in js/hintworker.js (or lazy-imported js/hintstep.js).
-import { WHITE, BLACK, E_ON, colName, edgeCells, decodeSolution, isSolved } from './logic.js';
+import { WHITE, BLACK, E_ON, colName, edgeCells, decodeSolution, isSolved } from './core.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 import { facesFromSolvedLoop } from './marks.js';
 

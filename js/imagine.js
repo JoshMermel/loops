@@ -10,138 +10,144 @@ import {
 } from './logic.js';
 import { onCount, availCount, availAtLeast2, applySets, areaContradiction, areaContradictionDetail } from './topology.js';
 import {
-  isSlitherSatisfied, isSlitherEdge, firstUnsatisfiedSlitherOnClose,
+  isSlitherSatisfied, isSlitherEdge,
 } from './variants/slitherlink.js';
 import {
-  findEasySlitherStep, slitherContradiction,
+  firstUnsatisfiedSlitherOnClose, findEasySlitherStep, slitherContradiction,
 } from './variants/slitherlink_rules.js';
 import {
-  firstUnsatisfiedMidloop, isMidloopEdge, firstUnsatisfiedMidloopOnClose,
+  firstUnsatisfiedMidloop, isMidloopEdge,
 } from './variants/midloop.js';
 import {
-  findEasyMidloopStep, findMediumMidloopStep, midloopContradiction,
+  firstUnsatisfiedMidloopOnClose, findEasyMidloopStep, findMediumMidloopStep, midloopContradiction,
 } from './variants/midloop_rules.js';
 import {
-  firstUnsatisfiedCastle, firstUnsatisfiedCastleOnClose,
-  castleContradiction, captureCastleParityBase, setCastleParityBase,
+  firstUnsatisfiedCastle,
 } from './variants/castlewall.js';
 import {
+  firstUnsatisfiedCastleOnClose, castleContradiction, captureCastleParityBase, setCastleParityBase,
   findEasyCastleStep, findMediumCastleStep,
 } from './variants/castlewall_rules.js';
 import {
-  firstUnsatisfiedCorral, firstUnsatisfiedCorralOnClose,
-  captureCorralParityBase, setCorralParityBase,
+  firstUnsatisfiedCorral,
 } from './variants/corral.js';
 import {
+  firstUnsatisfiedCorralOnClose, captureCorralParityBase, setCorralParityBase,
   isCorralFrontierEdge, findEasyCorralStep, findMediumCorralStep, corralContradiction,
 } from './variants/corral_rules.js';
 import {
-  firstUnsatisfiedInout, firstUnsatisfiedInoutOnClose, isInoutEdge,
+  firstUnsatisfiedInout, isInoutEdge,
 } from './variants/inout.js';
 import {
-  findEasyInoutStep, inoutContradiction,
+  firstUnsatisfiedInoutOnClose, findEasyInoutStep, inoutContradiction,
 } from './variants/inout_rules.js';
 import {
-  firstUnsatisfiedMyopia, firstUnsatisfiedMyopiaOnClose, isMyopiaEdge,
+  firstUnsatisfiedMyopia, isMyopiaEdge,
 } from './variants/myopia.js';
 import {
-  findEasyMyopiaStep, myopiaContradiction,
+  firstUnsatisfiedMyopiaOnClose, findEasyMyopiaStep, myopiaContradiction,
 } from './variants/myopia_rules.js';
 import {
-  firstUnsatisfiedGerade, firstUnsatisfiedGeradeOnClose, isGeradeEdge,
-  geradeContradiction,
+  firstUnsatisfiedGerade, isGeradeEdge,
 } from './variants/geradeweg.js';
 import {
+  firstUnsatisfiedGeradeOnClose, geradeContradiction,
   findEasyGeradeStep, findMediumGeradeStep,
 } from './variants/geradeweg_rules.js';
 import {
-  firstUnsatisfiedShingoki, firstUnsatisfiedShingokiOnClose, isShingokiEdge,
-  shingokiContradiction,
+  firstUnsatisfiedShingoki, isShingokiEdge,
 } from './variants/shingoki.js';
 import {
+  firstUnsatisfiedShingokiOnClose, shingokiContradiction,
   findEasyShingokiStep, findMediumShingokiStep,
 } from './variants/shingoki_rules.js';
 import {
-  firstUnsatisfiedBalance, firstUnsatisfiedBalanceOnClose, isBalanceEdge,
-  balanceContradiction,
+  firstUnsatisfiedBalance, isBalanceEdge,
 } from './variants/balance.js';
 import {
+  firstUnsatisfiedBalanceOnClose, balanceContradiction,
   findEasyBalanceStep, findMediumBalanceStep,
 } from './variants/balance_rules.js';
 import {
-  firstUnsatisfiedRegionVisit, firstUnsatisfiedRegionVisitOnClose, isRegionVisitEdge,
-  regionVisitContradiction,
+  firstUnsatisfiedRegionVisit, isRegionVisitEdge,
 } from './variants/regionvisits.js';
 import {
+  firstUnsatisfiedRegionVisitOnClose, regionVisitContradiction,
   findEasyRegionVisitStep, findMediumRegionVisitStep,
 } from './variants/regionvisits_rules.js';
 import {
-  firstUnsatisfiedDetour, firstUnsatisfiedDetourOnClose, isDetourEdge,
-  detourContradiction,
+  firstUnsatisfiedDetour, isDetourEdge,
 } from './variants/detour.js';
 import {
+  firstUnsatisfiedDetourOnClose, detourContradiction,
   findEasyDetourStep, findMediumDetourStep,
 } from './variants/detour_rules.js';
 import {
-  firstUnsatisfiedBlockSlither, firstUnsatisfiedBlockSlitherOnClose, isBlockSlitherEdge,
+  firstUnsatisfiedBlockSlither, isBlockSlitherEdge,
 } from './variants/blockslither.js';
 import {
-  findEasyBlockSlitherStep, findMediumBlockSlitherStep, blockSlitherContradiction,
+  firstUnsatisfiedBlockSlitherOnClose, findEasyBlockSlitherStep, findMediumBlockSlitherStep, blockSlitherContradiction,
 } from './variants/blockslither_rules.js';
 import {
-  firstUnsatisfiedDotchi, firstUnsatisfiedDotchiOnClose, isDotchiEdge,
-  dotchiContradiction,
+  firstUnsatisfiedDotchi, isDotchiEdge,
 } from './variants/dotchi.js';
 import {
+  firstUnsatisfiedDotchiOnClose, dotchiContradiction,
   findEasyDotchiStep, findMediumDotchiStep,
 } from './variants/dotchi_rules.js';
 import {
-  firstUnsatisfiedWaterwalk, firstUnsatisfiedWaterwalkOnClose,
+  firstUnsatisfiedWaterwalk,
 } from './variants/waterwalk.js';
 import {
-  isWaterwalkEdge, waterwalkContradiction, findEasyWaterwalkStep, findMediumWaterwalkStep,
+  firstUnsatisfiedWaterwalkOnClose, isWaterwalkEdge, waterwalkContradiction, findEasyWaterwalkStep, findMediumWaterwalkStep,
 } from './variants/waterwalk_rules.js';
 import {
-  firstUnsatisfiedVslither, firstUnsatisfiedVslitherOnClose,
+  firstUnsatisfiedVslither,
 } from './variants/vslither.js';
 import {
-  isVslitherEdge, vslitherContradiction, findEasyVslitherStep, findMediumVslitherStep,
+  firstUnsatisfiedVslitherOnClose, isVslitherEdge, vslitherContradiction, findEasyVslitherStep, findMediumVslitherStep,
 } from './variants/vslither_rules.js';
 import {
-  isMukkonnEdge, mukkonnContradiction, firstUnsatisfiedMukkonn, firstUnsatisfiedMukkonnOnClose,
+  isMukkonnEdge, firstUnsatisfiedMukkonn,
 } from './variants/mukkonn.js';
 import {
+  mukkonnContradiction, firstUnsatisfiedMukkonnOnClose,
   findEasyMukkonnStep, findMediumMukkonnStep,
 } from './variants/mukkonn_rules.js';
 import {
-  isMaxiloopEdge, maxiloopContradiction, firstUnsatisfiedMaxiloop, firstUnsatisfiedMaxiloopOnClose,
+  isMaxiloopEdge, firstUnsatisfiedMaxiloop,
 } from './variants/maxiloop.js';
 import {
+  maxiloopContradiction, firstUnsatisfiedMaxiloopOnClose,
   findEasyMaxiloopStep, findMediumMaxiloopStep,
 } from './variants/maxiloop_rules.js';
 import {
-  isSwitchbackEdge, switchbackContradiction, firstUnsatisfiedSwitchback, firstUnsatisfiedSwitchbackOnClose,
+  isSwitchbackEdge, firstUnsatisfiedSwitchback,
 } from './variants/switchback.js';
 import {
+  switchbackContradiction, firstUnsatisfiedSwitchbackOnClose,
   findEasySwitchbackStep, findMediumSwitchbackStep,
 } from './variants/switchback_rules.js';
 import {
-  isInnieOutieEdge, innieOutieContradiction, firstUnsatisfiedInnieOutie, firstUnsatisfiedInnieOutieOnClose,
+  isInnieOutieEdge, firstUnsatisfiedInnieOutie,
 } from './variants/innieoutie.js';
 import {
+  innieOutieContradiction, firstUnsatisfiedInnieOutieOnClose,
   findEasyInnieOutieStep, findMediumInnieOutieStep,
 } from './variants/innieoutie_rules.js';
 import {
-  isTurncoatEdge, turncoatContradiction, firstUnsatisfiedTurncoat, firstUnsatisfiedTurncoatOnClose,
+  isTurncoatEdge, firstUnsatisfiedTurncoat,
 } from './variants/turncoat.js';
 import {
+  turncoatContradiction, firstUnsatisfiedTurncoatOnClose,
   findEasyTurncoatStep, findMediumTurncoatStep,
 } from './variants/turncoat_rules.js';
 import {
-  isCorridorElbowEdge, firstUnsatisfiedCorridorElbow, firstUnsatisfiedCorridorElbowOnClose,
+  isCorridorElbowEdge, firstUnsatisfiedCorridorElbow,
 } from './variants/corridorelbow.js';
 import {
-  corridorElbowContradiction, findEasyCorridorElbowStep, findMediumCorridorElbowStep,
+  firstUnsatisfiedCorridorElbowOnClose, corridorElbowContradiction,
+  findEasyCorridorElbowStep, findMediumCorridorElbowStep,
 } from './variants/corridorelbow_rules.js';
 
 // Explicit per-variant fast path (mirrors js/logic.js propagate()) to avoid virtual dispatch in lookahead.

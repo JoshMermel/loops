@@ -1,6 +1,55 @@
 // Inside/Outside (Uchisoto & Sheep & Wolves) human-style solving rules, explainers, and lookahead helpers (worker/solver only).
-import { E_UNKNOWN, E_ON } from '../constants.js';
-import { scanInoutRelations, isSheepWolvesMode } from './inout.js';
+import { E_UNKNOWN, E_ON, E_OFF } from '../constants.js';
+import { getDualEdges, canonFaceOf, createParityDSU } from '../dual.js';
+import { linkKnownDualEdges } from '../dual_solver.js';
+import { scanInoutRelations, isSheepWolvesMode, firstUnsatisfiedInout } from './inout.js';
+
+// ------------------------------------------------------------ Exact solver propagation
+
+const ioDsu = createParityDSU();
+let ioUnk = new Int32Array(0);
+
+
+export function firstUnsatisfiedInoutOnClose(P, st, closingEdge) {
+  if (!P.hasInout) return -1;
+  return firstUnsatisfiedInout(P, st.e, closingEdge);
+}
+
+/**
+ * Exact signed union-find parity propagation for IN/OUT dual-face clues.
+ * Links EXT <-> every IN/OUT clue and every known E_ON/E_OFF edge, forcing any undecided edge
+ * whose flanking faces are in the same parity component. Returns false on parity contradiction.
+ */
+export function propagateInoutParity(P, st, setEdge) {
+  if (!P.hasInout) return true;
+  if (P.inoutImpossible) return false;
+  const { ex, fa, fb, n, F, EXT } = getDualEdges(P);
+  ioDsu.reset(F + 1);
+
+  const list = P.inout;
+  for (let k = 0; k < list.length; k++) {
+    const io = list[k];
+    if (!ioDsu.link(EXT, canonFaceOf(P, io.f), io.side === 'I' ? 1 : 0)) return false;
+  }
+
+  if (ioUnk.length < n) ioUnk = new Int32Array(n);
+  const e = st.e;
+  const nUnk = linkKnownDualEdges(P, e, ioDsu, ioUnk);
+  if (nUnk < 0) return false;
+
+  const diff = ioDsu.diff;
+  for (let i = 0; i < nUnk; i++) {
+    const idx = ioUnk[i];
+    const x = ex[idx];
+    if (e[x] !== E_UNKNOWN) continue;
+    const fA = fa[idx], fB = fb[idx];
+    if (ioDsu.find(fA) === ioDsu.find(fB)) {
+      const want = (diff[fA] ^ diff[fB]) ? E_ON : E_OFF;
+      if (!setEdge(x, want)) return false;
+    }
+  }
+  return true;
+}
 
 const ioLabel = (P, side) => (isSheepWolvesMode(P) ? (side === 'I' ? 'sheep' : 'wolf') : (side === 'I' ? 'IN square' : 'OUT square'));
 const ioTag = (P, side) => (isSheepWolvesMode(P) ? (side === 'I' ? 'sheep' : 'wolf') : (side === 'I' ? 'IN' : 'OUT'));
@@ -104,6 +153,7 @@ function describeInoutChainStep(P, step, helpers) {
 
 export const inoutRules = {
   rules: INOUT_RULES,
+  firstUnsatisfiedOnClose: firstUnsatisfiedInoutOnClose,
   explain: explainInoutStep,
   describeChainStep: describeInoutChainStep,
   describeParityLink(P, reason, dst, col, { faceName }) {

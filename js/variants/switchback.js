@@ -312,20 +312,6 @@ function isSwitchbackSatisfied(P, edgeArr) {
   return firstUnsatisfiedSwitchback(P, edgeArr) < 0;
 }
 
-/** Return first Switchback clue index left unsatisfied if `closingEdge` closes the loop now, or -1. */
-export function firstUnsatisfiedSwitchbackOnClose(P, st, closingEdge) {
-  if (!P.hasSwitchback) return -1;
-  const prev = st.e[closingEdge];
-  st.e[closingEdge] = E_ON;
-  const bad = firstUnsatisfiedSwitchback(P, st.e);
-  st.e[closingEdge] = prev;
-  return bad;
-}
-
-// Reusable scratch buffers for zero-allocation placement intersection in propagateSwitchbackClue
-let sbOnHits = new Int16Array(0);
-let sbOffHits = new Int16Array(0);
-
 /** O(1) local axis filter for Switchback clue `sw`: returns `(vOk ? 1 : 0) | (hOk ? 2 : 0)`. */
 export function switchbackLiveAxes(P, e, sw) {
   const ed = P.ed;
@@ -336,70 +322,6 @@ export function switchbackLiveAxes(P, e, sw) {
   const hOk = sw.vCount < sw.placements.length && e1 >= 0 && e3 >= 0 && e[e1] !== E_OFF && e[e3] !== E_OFF
     && (e0 < 0 || e[e0] !== E_ON) && (e2 < 0 || e[e2] !== E_ON);
   return (vOk ? 1 : 0) | (hOk ? 2 : 0);
-}
-
-/** Exact placement-intersection propagator for Switchback clue `k`. */
-export function propagateSwitchbackClue(P, st, k, setEdge) {
-  const sw = P.switchback[k];
-  const e = st.e;
-  const axes = switchbackLiveAxes(P, e, sw);
-  if (axes === 0) return false;
-  const pls = sw.placements;
-  const piStart = axes === 2 ? sw.vCount : 0;
-  const piEnd = axes === 1 ? sw.vCount : pls.length;
-  const nE = P.numEdges;
-  if (sbOnHits.length < nE) {
-    sbOnHits = new Int16Array(nE);
-    sbOffHits = new Int16Array(nE);
-  }
-  let feasCount = 0;
-  for (let pi = piStart; pi < piEnd; pi++) {
-    const pl = pls[pi];
-    if (!switchbackPlacementFeasible(st, pl)) continue;
-    feasCount++;
-    const on = pl.onEdges;
-    for (let i = 0; i < on.length; i++) if (e[on[i]] === E_UNKNOWN) sbOnHits[on[i]]++;
-    const off = pl.offEdges;
-    for (let i = 0; i < off.length; i++) if (e[off[i]] === E_UNKNOWN) sbOffHits[off[i]]++;
-  }
-  if (feasCount === 0) return false;
-  const watch = sw.watchEdges;
-  let ok = true;
-  for (let i = 0; i < watch.length; i++) {
-    const x = watch[i];
-    const onH = sbOnHits[x];
-    const offH = sbOffHits[x];
-    sbOnHits[x] = 0;
-    sbOffHits[x] = 0;
-    if (!ok || e[x] !== E_UNKNOWN) continue;
-    if (onH === feasCount) {
-      if (!setEdge(x, E_ON)) ok = false;
-    } else if (offH === feasCount) {
-      if (!setEdge(x, E_OFF)) ok = false;
-    }
-  }
-  return ok;
-}
-
-/** Fast contradiction check for Switchback clues (used by `js/imagine.js`). */
-export function switchbackContradiction(P, st) {
-  if (!P.hasSwitchback) return null;
-  const { switchback } = P;
-  const e = st.e;
-  for (let k = 0; k < switchback.length; k++) {
-    const sw = switchback[k];
-    const axes = switchbackLiveAxes(P, e, sw);
-    if (axes === 0) return { kind: 'switchback', sbIdx: k, cell: sw.cell, t: sw.t };
-    const pls = sw.placements;
-    const piStart = axes === 2 ? sw.vCount : 0;
-    const piEnd = axes === 1 ? sw.vCount : pls.length;
-    let any = false;
-    for (let pi = piStart; pi < piEnd; pi++) {
-      if (switchbackPlacementFeasible(st, pls[pi])) { any = true; break; }
-    }
-    if (!any) return { kind: 'switchback', sbIdx: k, cell: sw.cell, t: sw.t };
-  }
-  return null;
 }
 
 /**
@@ -509,8 +431,6 @@ export const switchbackVariant = {
   symmetry: symmetrySwitchback,
   rotateCW: rotateSwitchbackCW,
   isSatisfied: isSwitchbackSatisfied,
-  firstUnsatisfiedOnClose: firstUnsatisfiedSwitchbackOnClose,
-  propagateClue: propagateSwitchbackClue,
   clueStates: switchbackStates,
   autoX: autoXSwitchback,
   requiredCells: (P) => P.switchback.map((s) => s.cell),

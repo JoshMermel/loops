@@ -10,7 +10,7 @@
 import { E_ON } from '../constants.js';
 import {
   PERP_DIRS, buildVertexRays, drawnArmLen, buildTwoArmPlacement, twoArmPlacementFeasible,
-  collectPlacementWatchEdges, buildEdgeWakeCSR, propagateTwoArmClue, isArmCapped,
+  collectPlacementWatchEdges, buildEdgeWakeCSR, isArmCapped,
 } from './_segment_rays.js';
 
 export const DIR_PAIRS = [[0, 2], [1, 3], [0, 1], [1, 2], [2, 3], [3, 0]];
@@ -232,36 +232,6 @@ function isBalanceSatisfied(P, edgeArr) {
   return firstUnsatisfiedBalance(P, edgeArr) < 0;
 }
 
-/** Return first Balance Loop clue index left unsatisfied if `closingEdge` closes the loop now, or -1. */
-export function firstUnsatisfiedBalanceOnClose(P, st, closingEdge) {
-  if (!P.hasBalance) return -1;
-  const prev = st.e[closingEdge];
-  st.e[closingEdge] = E_ON;
-  const bad = firstUnsatisfiedBalance(P, st.e);
-  st.e[closingEdge] = prev;
-  return bad;
-}
-
-/** Exact placement-intersection propagator for Balance Loop clue `k`. */
-export function propagateBalanceClue(P, st, k, setEdge) {
-  return propagateTwoArmClue(P, st, P.balance[k], setEdge);
-}
-
-/** Fast contradiction check for Balance Loop clues (used by `js/imagine.js`). */
-export function balanceContradiction(P, st) {
-  if (!P.hasBalance) return null;
-  const { balance } = P;
-  for (let k = 0; k < balance.length; k++) {
-    const bl = balance[k];
-    let any = false;
-    for (let pi = 0; pi < bl.placements.length; pi++) {
-      if (twoArmPlacementFeasible(st, bl.placements[pi])) { any = true; break; }
-    }
-    if (!any) return { kind: 'balance', blIdx: k, cell: bl.cell, t: bl.t, n: bl.n };
-  }
-  return null;
-}
-
 /**
  * Live Balance Loop clue states from player marks alone (zero false positives):
  *   - `'bad'` when no valid Balance Loop placement remains consistent with the player's marks.
@@ -397,8 +367,6 @@ export const balanceVariant = {
   symmetry: symmetryBalance,
   rotateCW: rotateBalanceCW,
   isSatisfied: isBalanceSatisfied,
-  firstUnsatisfiedOnClose: firstUnsatisfiedBalanceOnClose,
-  propagateClue: propagateBalanceClue,
   clueStates: balanceStates,
   autoX: autoXBalance,
   autoXIterative: true,

@@ -1,6 +1,6 @@
 // Pure, DOM-free controller for board mark editing, drag/tap gestures, auto-mark grace,
 // and undo/redo/reset commits.
-import { isSolved, WHITE } from './logic.js';
+import { isSolved, WHITE } from './core.js';
 import {
   cycleEdgeMark, toggleEdgeCross, cycleFaceMark, cycleFaceMarkReverse, setFaceGroup,
   cycleGrayLabel, cycleGrayLabelReverse, reconcileAutoGray,

@@ -1,11 +1,495 @@
 // Castle Wall human-style solving rules, explainers, and lookahead helpers (worker/solver only).
 import { E_UNKNOWN, E_ON, E_OFF, DIR_WORD, DIR_ARROW } from '../constants.js';
-import { checkFaceSplit } from '../dual.js';
+import { checkFaceSplit } from '../dual_solver.js';
 import {
-  GRP_RUN, GRP_EXACT1, GRP_MAX1, cwIsBlk, cwIsOn, cwSharedVert,
-  partitionCastleRay, emitCastleRayBound, castleRayBoundRuleFor, rayNeedsDP, evalCastleRayDP,
-  propagateCastleRayBoundOne, getRbScratch,
+  firstUnsatisfiedCastle, GRP_SINGLE, GRP_RUN, GRP_EXACT1, GRP_MAX1,
+  GRP_CROSS_MAX1, GRP_CROSS_MIN1,
+  cwIsBlk, cwIsOn, cwSharedVert, partitionCastleRay, rayNeedsDP, evalCastleRayDP,
+  getRbScratch, checkCastleRayBoundOne,
 } from './castlewall.js';
+
+// ------------------------------------------------------------ Exact solver propagation & ray bounds
+
+// Reusable scratch arrays for parity union-find and zero-alloc ray bounds
+let cwPar = new Int32Array(0);
+let cwDiff = new Uint8Array(0);
+let cwRank = new Uint8Array(0);
+let cwCompBad = new Uint8Array(0);
+let cwCompSeen = new Int8Array(0);
+let cwUnk = new Int32Array(0);
+let activeCastleBaseSnap = null;
+
+/** Capture a precomputed Castle Wall parity union-find snapshot for an exact-propagated `stBase`. */
+export function captureCastleParityBase(P, stBase) {
+  if (!P.hasCastleWalls || P.castleImpossible || !P._cwEdgeX) return null;
+  const { rows, cols, _cwEdgeX, _cwEdgeFA, _cwEdgeFB, _cwAnchorF, _cwAnchorWant } = P;
+  const F = (rows - 1) * (cols - 1), EXT = F, V = F + 1;
+  if (cwPar.length < V) {
+    cwPar = new Int32Array(V);
+    cwDiff = new Uint8Array(V);
+    cwRank = new Uint8Array(V);
+    cwCompBad = new Uint8Array(V);
+    cwCompSeen = new Int8Array(V);
+  }
+  for (let i = 0; i < V; i++) { cwPar[i] = i; cwDiff[i] = 0; cwRank[i] = 0; }
+  const find = (u) => {
+    let r = u, p = 0;
+    while (cwPar[r] !== r) { p ^= cwDiff[r]; r = cwPar[r]; }
+    let cur = u, acc = p;
+    while (cwPar[cur] !== r) {
+      const nxt = cwPar[cur];
+      const d = cwDiff[cur];
+      cwPar[cur] = r;
+      cwDiff[cur] = acc;
+      acc ^= d;
+      cur = nxt;
+    }
+    return r;
+  };
+  const link = (u, v, xor) => {
+    const ru = find(u), rv = find(v);
+    const pu = cwDiff[u], pv = cwDiff[v];
+    if (ru === rv) return (pu ^ pv) === xor;
+    if (rv === EXT || (ru !== EXT && cwRank[ru] < cwRank[rv])) {
+      cwPar[ru] = rv; cwDiff[ru] = pu ^ pv ^ xor;
+    } else {
+      cwPar[rv] = ru; cwDiff[rv] = pu ^ pv ^ xor;
+      if (ru !== EXT && cwRank[ru] === cwRank[rv]) cwRank[ru]++;
+    }
+    return true;
+  };
+  const e = stBase.e;
+  const nEdges = _cwEdgeX.length;
+  if (cwUnk.length < nEdges) cwUnk = new Int32Array(nEdges);
+  let nUnk = 0;
+  for (let i = 0; i < nEdges; i++) {
+    const ev = e[_cwEdgeX[i]];
+    if (ev === E_UNKNOWN) { cwUnk[nUnk++] = i; continue; }
+    if (!link(_cwEdgeFA[i], _cwEdgeFB[i], ev === E_ON ? 1 : 0)) return null;
+  }
+  for (let i = 0; i < _cwAnchorF.length; i++) {
+    if (!link(EXT, _cwAnchorF[i], _cwAnchorWant[i])) return null;
+  }
+  return {
+    P,
+    V,
+    par: cwPar.slice(0, V),
+    diff: cwDiff.slice(0, V),
+    rank: cwRank.slice(0, V),
+    unk: cwUnk.slice(0, nUnk),
+  };
+}
+
+export function setCastleParityBase(snap) {
+  activeCastleBaseSnap = snap;
+}
+let lastParityBadIdx = 0;
+
+/**
+ * Incremental propagation for one numbered Castle Wall clue during exact search.
+ * Returns false on contradiction.
+ */
+export function propagateCastleClue(P, st, ci, setEdge) {
+  const cw = P.castle[ci];
+  if (!cw.dir) return true;
+  const e = st.e, es = cw.edges, len = es.length;
+  let on = 0, unk = 0;
+  for (let j = 0; j < len; j++) {
+    const v = e[es[j]];
+    if (v === E_ON) on++;
+    else if (v === E_UNKNOWN) unk++;
+  }
+  if (on > cw.n || on + unk < cw.n) return false;
+  if (unk === 0) return true;
+  if (on === cw.n) {
+    for (let j = 0; j < len; j++) if (e[es[j]] === E_UNKNOWN && !setEdge(es[j], E_OFF)) return false;
+  } else if (on + unk === cw.n) {
+    for (let j = 0; j < len; j++) if (e[es[j]] === E_UNKNOWN && !setEdge(es[j], E_ON)) return false;
+  }
+  return true;
+}
+
+/**
+ * Fast dual-face Inside/Outside union-find for Castle Wall exact propagation.
+ * Uses precomputed flat active-edge canonical face tables (zero div/mod).
+ * Pass `setEdge = null` for contradiction-only checks (skips Pass 2 completely).
+ * Returns false on contradiction (setting `lastParityBadIdx` to the offending W/B tile).
+ */
+export function propagateCastleParity(P, st, setEdge) {
+  if (!P.hasCastleWalls) return true;
+  if (P.castleImpossible) { lastParityBadIdx = 0; return false; }
+  const { rows, cols, _cwEdgeX, _cwEdgeFA, _cwEdgeFB, _cwAnchorF, _cwAnchorWant, _cwAnchorK } = P;
+  if (!_cwEdgeX) return true;
+  const F = (rows - 1) * (cols - 1), EXT = F, V = F + 1;
+  const snap = setEdge && activeCastleBaseSnap && activeCastleBaseSnap.P === P ? activeCastleBaseSnap : null;
+  if (cwPar.length < V) {
+    cwPar = new Int32Array(V);
+    cwDiff = new Uint8Array(V);
+    cwRank = new Uint8Array(V);
+    cwCompBad = new Uint8Array(V);
+    cwCompSeen = new Int8Array(V);
+  }
+  if (snap) {
+    cwPar.set(snap.par);
+    cwDiff.set(snap.diff);
+    cwRank.set(snap.rank);
+  } else {
+    for (let i = 0; i < V; i++) { cwPar[i] = i; cwDiff[i] = 0; cwRank[i] = 0; }
+  }
+  if (!setEdge) {
+    cwCompBad.fill(0, 0, V);
+    cwCompSeen.fill(-1, 0, V);
+  }
+  const find = (u) => {
+    let r = u, p = 0;
+    while (cwPar[r] !== r) { p ^= cwDiff[r]; r = cwPar[r]; }
+    let cur = u, acc = p;
+    while (cwPar[cur] !== r) {
+      const nxt = cwPar[cur];
+      const d = cwDiff[cur];
+      cwPar[cur] = r;
+      cwDiff[cur] = acc;
+      acc ^= d;
+      cur = nxt;
+    }
+    return r;
+  };
+  const link = (u, v, xor) => {
+    const ru = find(u), rv = find(v);
+    const pu = cwDiff[u], pv = cwDiff[v];
+    if (ru === rv) return (pu ^ pv) === xor;
+    if (rv === EXT || (ru !== EXT && cwRank[ru] < cwRank[rv])) {
+      cwPar[ru] = rv;
+      cwDiff[ru] = pu ^ pv ^ xor;
+      if (!setEdge) cwCompBad[rv] |= cwCompBad[ru];
+    } else {
+      cwPar[rv] = ru;
+      cwDiff[rv] = pu ^ pv ^ xor;
+      if (ru !== EXT && cwRank[ru] === cwRank[rv]) cwRank[ru]++;
+      if (!setEdge) cwCompBad[ru] |= cwCompBad[rv];
+    }
+    return true;
+  };
+
+  // Link all known ON/OFF active edges first (capturing unknown edge indices for Pass 2 if setEdge is provided)
+  const e = st.e;
+  const nEdges = _cwEdgeX.length;
+  let nUnk = 0;
+  if (setEdge && cwUnk.length < nEdges) cwUnk = new Int32Array(nEdges);
+  if (snap) {
+    const sUnk = snap.unk;
+    for (let j = 0; j < sUnk.length; j++) {
+      const i = sUnk[j];
+      const ev = e[_cwEdgeX[i]];
+      if (ev === E_UNKNOWN) {
+        cwUnk[nUnk++] = i;
+        continue;
+      }
+      if (!link(_cwEdgeFA[i], _cwEdgeFB[i], ev === E_ON ? 1 : 0)) {
+        lastParityBadIdx = _cwAnchorK.length ? _cwAnchorK[0] : 0;
+        return false;
+      }
+    }
+    // Anchors are already linked in `snap`, jump directly to Pass 2 edge forcing
+    for (let j = 0; j < nUnk; j++) {
+      const i = cwUnk[j];
+      const a = _cwEdgeFA[i], b = _cwEdgeFB[i];
+      if (find(a) === find(b)) {
+        const want = (cwDiff[a] ^ cwDiff[b]) ? E_ON : E_OFF;
+        if (!setEdge(_cwEdgeX[i], want)) {
+          lastParityBadIdx = _cwAnchorK.length ? _cwAnchorK[0] : 0;
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+  for (let i = 0; i < nEdges; i++) {
+    const ev = e[_cwEdgeX[i]];
+    if (ev === E_UNKNOWN) {
+      if (setEdge) cwUnk[nUnk++] = i;
+      continue;
+    }
+    const a = _cwEdgeFA[i], b = _cwEdgeFB[i];
+    if (!link(a, b, ev === E_ON ? 1 : 0)) {
+      if (setEdge) {
+        lastParityBadIdx = _cwAnchorK.length ? _cwAnchorK[0] : 0;
+        return false;
+      }
+      // In contradiction-only mode (castleContradiction), mark this edge-edge conflicted component
+      // rather than falsely blaming an innocent W/B Castle Wall tile or hijacking unanchored pocket parity!
+      cwCompBad[find(a)] = 1;
+    }
+  }
+
+  if (!setEdge) {
+    // Only report a Castle Wall parity contradiction when a W/B anchor actually conflicts in a non-corrupted component
+    const extRoot = find(EXT);
+    const extBad = cwCompBad[extRoot];
+    for (let i = 0; i < _cwAnchorF.length; i++) {
+      const f = _cwAnchorF[i], want = _cwAnchorWant[i];
+      const r = find(f);
+      if (cwCompBad[r]) continue;
+      if (r === extRoot) {
+        if (!extBad && (cwDiff[f] ^ cwDiff[EXT]) !== want) {
+          lastParityBadIdx = _cwAnchorK[i];
+          return false;
+        }
+      } else {
+        const eff = cwDiff[f] ^ want;
+        const prev = cwCompSeen[r];
+        if (prev < 0) cwCompSeen[r] = eff;
+        else if (prev !== eff) {
+          lastParityBadIdx = _cwAnchorK[i];
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  // Anchor White (1) and Black (0) Castle Wall holes after edges
+  for (let i = 0; i < _cwAnchorF.length; i++) {
+    if (!link(EXT, _cwAnchorF[i], _cwAnchorWant[i])) {
+      lastParityBadIdx = _cwAnchorK[i];
+      return false;
+    }
+  }
+
+  // Pass 2: force any unknown active edge whose two flanking faces are in the same parity component
+  for (let j = 0; j < nUnk; j++) {
+    const i = cwUnk[j];
+    const a = _cwEdgeFA[i], b = _cwEdgeFB[i];
+    if (find(a) === find(b)) {
+      const want = (cwDiff[a] ^ cwDiff[b]) ? E_ON : E_OFF;
+      if (!setEdge(_cwEdgeX[i], want)) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Check whether closing `closingEdge` (currently UNKNOWN -> ON) would leave any Castle Wall
+ * constraint unsatisfied (wrong arrow count, or wrong W/B inside/outside parity).
+ * Returns the exact first unsatisfied castle index, or -1 if all match.
+ */
+export function firstUnsatisfiedCastleOnClose(P, st, closingEdge) {
+  if (!P.hasCastle) return -1;
+  const e = st.e;
+  const prev = e[closingEdge];
+  e[closingEdge] = E_ON;
+  const bad = firstUnsatisfiedCastle(P, e);
+  e[closingEdge] = prev;
+  return bad;
+}
+
+/** Contradiction check for `js/imagine.js` lookahead (ray counts, ray-diff, ray-bound, and W/B parity). */
+export function castleContradiction(P, st, scopeCastles = null) {
+  if (!P.hasCastle) return null;
+  if (P.castleImpossible) return { kind: 'castleBroken', castleIdx: 0, over: false };
+  const { castle } = P;
+  const e = st.e;
+  for (let k = 0; k < castle.length; k++) {
+    if (scopeCastles && !scopeCastles[k]) continue;
+    const cw = castle[k];
+    if (!cw.dir) continue;
+    let on = 0, unk = 0;
+    const es = cw.edges;
+    for (let j = 0; j < es.length; j++) {
+      const v = e[es[j]];
+      if (v === E_ON) on++;
+      else if (v === E_UNKNOWN) unk++;
+    }
+    if (on > cw.n) return { kind: 'castleBroken', castleIdx: k, over: true };
+    if (on + unk < cw.n) return { kind: 'castleBroken', castleIdx: k, over: false };
+  }
+  const pairs = P._castleRayDiffPairs;
+  if (pairs && pairs.length) {
+    for (let p = 0; p < pairs.length; p++) {
+      const pr = pairs[p];
+      if (scopeCastles && !scopeCastles[pr.i] && !scopeCastles[pr.j]) continue;
+      const es = pr.edges;
+      let on = 0, unk = 0;
+      for (let j = 0; j < es.length; j++) {
+        const v = e[es[j]];
+        if (v === E_ON) on++;
+        else if (v === E_UNKNOWN) unk++;
+      }
+      if (on > pr.diff) return { kind: 'castleBroken', castleIdx: pr.i, over: true };
+      if (on + unk < pr.diff) return { kind: 'castleBroken', castleIdx: pr.i, over: false };
+    }
+  }
+  for (let k = 0; k < castle.length; k++) {
+    if (scopeCastles && !scopeCastles[k]) continue;
+    const rc = propagateCastleRayBoundOne(P, st, k, null);
+    if (rc < 0) return { kind: 'castleBroken', castleIdx: k, over: rc === -1 };
+  }
+  if (P.hasCastleWalls) {
+    if (!propagateCastleParity(P, st, null)) {
+      return { kind: 'castleParity', castleIdx: lastParityBadIdx };
+    }
+  }
+  return null;
+}
+
+
+export function emitCastleRayBound(e, s, firstReasonOnly, allowMax1Parity, emit, mode = 'all') {
+  const { rbUnks, rbKind, rbStart, rbLen, rbMin, rbMax, rbPerp } = getRbScratch();
+  const { rem, ng, minTotal, maxTotal, oddIdx, oddCount } = s;
+  const emitGroup = (g, val) => {
+    const start = rbStart[g], end = start + rbLen[g];
+    for (let j = start; j < end; j++) if (!emit(rbUnks[j], val)) return false;
+    return true;
+  };
+  let reason = null;
+  if (rem === minTotal) {
+    if (mode === 'runBound') return null;
+    for (let g = 0; g < ng; g++) {
+      if (rbMin[g] === 0 && rbMax[g] > 0 && !emitGroup(g, E_OFF)) return 'abort';
+    }
+    return 'turnCap';
+  }
+  if (rem === maxTotal) {
+    if (mode === 'runBound') return null;
+    for (let g = 0; g < ng; g++) {
+      const kd = rbKind[g];
+      if (kd === GRP_RUN || kd === GRP_SINGLE || kd === GRP_CROSS_MIN1) {
+        if (!emitGroup(g, E_ON)) return 'abort';
+      } else if (kd === GRP_MAX1) {
+        const px = rbPerp[g];
+        if (px >= 0 && e[px] === E_UNKNOWN && !emit(px, E_OFF)) return 'abort';
+      }
+    }
+    return 'turnNeed';
+  }
+  if (mode === 'turnPair') return null;
+  let emitted = false;
+  for (let g = 0; g < ng; g++) {
+    if (rbKind[g] !== GRP_RUN) continue;
+    const len = rbMax[g];
+    if (minTotal + len > rem && (!firstReasonOnly || !reason || reason === 'runTooLong')) {
+      if (!emitGroup(g, E_OFF)) return 'abort';
+      reason = 'runTooLong';
+      emitted = true;
+    } else if (maxTotal - len < rem && (!firstReasonOnly || !reason || reason === 'runRequired')) {
+      if (!emitGroup(g, E_ON)) return 'abort';
+      reason = 'runRequired';
+      emitted = true;
+    }
+  }
+  if (!emitted && oddCount === 1) {
+    const kd = rbKind[oddIdx];
+    const needOdd = ((rem - minTotal) & 1) === 1;
+    if (kd === GRP_RUN || kd === GRP_SINGLE) {
+      if (!emitGroup(oddIdx, needOdd ? E_ON : E_OFF)) return 'abort';
+      return 'rayParity';
+    }
+    if (kd === GRP_MAX1 && allowMax1Parity) {
+      if (needOdd) {
+        const px = rbPerp[oddIdx];
+        if (px >= 0 && e[px] === E_UNKNOWN) {
+          if (!emit(px, E_OFF)) return 'abort';
+          return 'rayParity';
+        }
+      } else {
+        if (!emitGroup(oddIdx, E_OFF)) return 'abort';
+        return 'rayParity';
+      }
+    } else if (kd === GRP_CROSS_MAX1 && !needOdd) {
+      if (!emitGroup(oddIdx, E_OFF)) return 'abort';
+      return 'rayParity';
+    } else if (kd === GRP_CROSS_MIN1 && needOdd) {
+      if (!emitGroup(oddIdx, E_ON)) return 'abort';
+      return 'rayParity';
+    }
+  }
+  return reason;
+}
+
+export function castleRayBoundRuleFor(reason) {
+  if (reason === 'turnCap' || reason === 'turnNeed') return 'castleTurnPair';
+  if (reason === 'turnExit' || reason === 'noTurnExit') return 'castleTurnExit';
+  return 'castleRunBound';
+}
+
+/**
+ * Zero-allocation ray-bound partition & propagator for one Castle Wall clue `k`.
+ * If `setEdge` is null, runs as a fast contradiction-only check.
+ */
+export function propagateCastleRayBoundOne(P, st, k, setEdge, allowDP = true) {
+  if (!setEdge) return checkCastleRayBoundOne(P, st, k, allowDP, true);
+  const cw = P.castle[k];
+  if (!cw.dir) return 0;
+  const s = partitionCastleRay(P, st, cw, false);
+  if (!s) return 0;
+  const { rem, ng, minTotal, maxTotal, oddCount } = s;
+  if (rem < minTotal) return -1;
+  if (rem > maxTotal || (oddCount === 0 && ((rem - minTotal) & 1) === 1)) return -2;
+  const { rbKind, rbMax, dpForcedE, dpForcedV } = getRbScratch();
+  let effMin = minTotal, effMax = maxTotal, effOdd = oddCount;
+  for (let g = 0; g < ng; g++) {
+    if (rbKind[g] !== GRP_RUN) continue;
+    const len = rbMax[g];
+    const tooLong = minTotal + len > rem;
+    const required = maxTotal - len < rem;
+    if (tooLong && required) return -2;
+    if (tooLong) { effMax -= len; if (len & 1) effOdd--; }
+    else if (required) { effMin += len; if (len & 1) effOdd--; }
+  }
+  if (rem < effMin) return -1;
+  if (rem > effMax || (effOdd === 0 && ((rem - effMin) & 1) === 1)) return -2;
+  let anyEmitted = false;
+  const rc = emitCastleRayBound(st.e, s, false, true, (x, v) => {
+    anyEmitted = true;
+    return setEdge(x, v);
+  });
+  if (rc === 'abort') return -2;
+  if (anyEmitted) return 0;
+  if (!allowDP || !rayNeedsDP(P, st, cw, s, false)) return 0;
+  const nDp = evalCastleRayDP(P, st, cw, true);
+  if (nDp < 0) return nDp;
+  for (let i = 0; i < nDp; i++) {
+    if (!setEdge(dpForcedE[i], dpForcedV[i])) return -2;
+  }
+  return 0;
+}
+
+/**
+ * Medium Castle Wall propagation pass (ray-diff + zero-alloc ray bounds) for `propagate()` in `js/logic.js`.
+ * Pass optional `dirtyFlags` (`Uint8Array` indexed by castleIdx) to scan only dirty rays!
+ */
+export function propagateCastleMedium(P, st, setEdge, dirtyFlags = null) {
+  if (!P.hasCastle) return true;
+  const e = st.e;
+  const pairs = P._castleRayDiffPairs;
+  if (pairs && pairs.length) {
+    for (let p = 0; p < pairs.length; p++) {
+      const pr = pairs[p];
+      if (dirtyFlags && !dirtyFlags[pr.i] && !dirtyFlags[pr.j]) continue;
+      const es = pr.edges;
+      let on = 0, unk = 0;
+      for (let k = 0; k < es.length; k++) {
+        const v = e[es[k]];
+        if (v === E_ON) on++;
+        else if (v === E_UNKNOWN) unk++;
+      }
+      if (on > pr.diff || on + unk < pr.diff) return false;
+      if (unk === 0) continue;
+      if (on === pr.diff || on + unk === pr.diff) {
+        const val = on === pr.diff ? E_OFF : E_ON;
+        for (let k = 0; k < es.length; k++) {
+          if (e[es[k]] === E_UNKNOWN && !setEdge(es[k], val)) return false;
+        }
+      }
+    }
+  }
+  for (let k = 0; k < P.castle.length; k++) {
+    if (dirtyFlags && !dirtyFlags[k]) continue;
+    if (propagateCastleRayBoundOne(P, st, k, setEdge) < 0) return false;
+  }
+  return true;
+}
+
 
 // ------------------------------------------------------------ Human-style solving rules
 
@@ -836,6 +1320,7 @@ function explainCastleStep(P, step, helpers) {
 
 export const castlewallRules = {
   rules: CASTLE_RULES,
+  firstUnsatisfiedOnClose: firstUnsatisfiedCastleOnClose,
   explain: explainCastleStep,
   describeChainStep: describeCastleChainStep,
   describeParityLink(P, reason, dst, col, { cellName }) {

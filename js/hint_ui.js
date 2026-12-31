@@ -1,5 +1,5 @@
 // Hint toast DOM renderer and board-overlay coordinator for active hint state.
-import { edgeCells } from './logic.js';
+import { edgeCells } from './core.js';
 import { ROLES, describeMarks } from './hintcheck.js';
 import { hintClueLabel } from './helptext.js';
 

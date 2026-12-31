@@ -4,10 +4,42 @@ import { onComponents, onCount } from '../topology.js';
 import {
   DIR_WORD, PERP_DIRS,
   drawnArmLen, twoArmPlacementFeasible,
-  intersectTwoArmClue, classifyTwoArmMoves, preferRayCaps, summarizeTwoArmBounds, formatChainEdgeSets,
+  propagateTwoArmClue, intersectTwoArmClue, classifyTwoArmMoves, preferRayCaps, summarizeTwoArmBounds, formatChainEdgeSets,
   findTwoArmPair, describeTwoArmPairForced, findTwoArmEndConflict,
-} from './_segment_rays.js';
-import { DIR_PAIRS } from './balance.js';
+} from './_segment_rays_rules.js';
+import { DIR_PAIRS, firstUnsatisfiedBalance } from './balance.js';
+
+/** Return first Balance Loop clue index left unsatisfied if `closingEdge` closes the loop now, or -1. */
+export function firstUnsatisfiedBalanceOnClose(P, st, closingEdge) {
+  if (!P.hasBalance) return -1;
+  const prev = st.e[closingEdge];
+  st.e[closingEdge] = E_ON;
+  const bad = firstUnsatisfiedBalance(P, st.e);
+  st.e[closingEdge] = prev;
+  return bad;
+}
+
+/** Exact placement-intersection propagator for Balance Loop clue `k`. */
+export function propagateBalanceClue(P, st, k, setEdge) {
+  return propagateTwoArmClue(P, st, P.balance[k], setEdge);
+}
+
+/** Fast contradiction check for Balance Loop clues (used by `js/imagine.js`). */
+export function balanceContradiction(P, st) {
+  if (!P.hasBalance) return null;
+  const { balance } = P;
+  for (let k = 0; k < balance.length; k++) {
+    const bl = balance[k];
+    let any = false;
+    for (let pi = 0; pi < bl.placements.length; pi++) {
+      if (twoArmPlacementFeasible(st, bl.placements[pi])) { any = true; break; }
+    }
+    if (!any) return { kind: 'balance', blIdx: k, cell: bl.cell, t: bl.t, n: bl.n };
+  }
+  return null;
+}
+
+/**
 
 // ------------------------------------------------------------ Human-style Balance Loop rules
 
@@ -1108,6 +1140,7 @@ function explainBalanceStep(P, { rule, info, targets }, { cellName, edgeName, de
 
 export const balanceRules = {
   rules: BALANCE_RULES,
+  firstUnsatisfiedOnClose: firstUnsatisfiedBalanceOnClose,
   explain: explainBalanceStep,
   describeChainStep: describeBalanceChainStep,
   vertexParity(P, st = null) {

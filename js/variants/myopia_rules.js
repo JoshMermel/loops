@@ -1,6 +1,44 @@
 // Myopia human-style solving rules, explainers, and lookahead helpers (worker/solver only).
 import { E_UNKNOWN, E_ON, E_OFF, DIR_WORD } from '../constants.js';
-import { myopiaRangePacked, scanMyopiaRaySteps } from './myopia.js';
+import { myopiaRangePacked, scanMyopiaRaySteps, firstUnsatisfiedMyopia } from './myopia.js';
+
+// ------------------------------------------------------------ Exact solver propagation
+
+
+export function firstUnsatisfiedMyopiaOnClose(P, st, closingEdge) {
+  if (!P.hasMyopia) return -1;
+  return firstUnsatisfiedMyopia(P, st.e, closingEdge);
+}
+
+/** Exact single-clue propagator for `P.myopia[mi]`. Returns false on contradiction. */
+export function propagateMyopiaClue(P, st, mi, setEdge) {
+  const my = P.myopia[mi];
+  const e = st.e;
+  const packed = myopiaRangePacked(my, e);
+  if (!packed) return false;
+  const kMin = packed >>> 12, kMax = packed & 4095;
+  const mask = my.mask;
+  const rays = my.rays;
+
+  for (let d = 0; d < 4; d++) {
+    const ray = rays[d];
+    const isArrow = (mask & (1 << d)) !== 0;
+    const offLim = isArrow ? Math.min(ray.length, kMin - 1) : Math.min(ray.length, kMin);
+    for (let s = 0; s < offLim; s++) {
+      const x = ray[s];
+      if (x >= 0 && e[x] === E_UNKNOWN) {
+        if (!setEdge(x, E_OFF)) return false;
+      }
+    }
+    if (isArrow && kMin === kMax) {
+      const x = ray[kMin - 1];
+      if (x >= 0 && e[x] === E_UNKNOWN) {
+        if (!setEdge(x, E_ON)) return false;
+      }
+    }
+  }
+  return true;
+}
 
 // Reusable scratch buffers for zero-allocation local distance & common-edge checks
 let scrN = 0, scrE = 0, scrM = 0;
@@ -489,6 +527,7 @@ function describeMyopiaChainStep(P, step, helpers) {
 
 export const myopiaRules = {
   rules: MYOPIA_RULES,
+  firstUnsatisfiedOnClose: firstUnsatisfiedMyopiaOnClose,
   explain: explainMyopiaStep,
   describeChainStep: describeMyopiaChainStep,
   describeCloseTarget(P, info, { faceName }) {

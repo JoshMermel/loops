@@ -1,7 +1,7 @@
 // Pure graph-topology & state primitives for single-loop deduction (leaf module, no DOM).
 // Depends only on `./constants.js` and `./dual.js` so `imagine.js`, `rating.js`, and `explain.js` can share it acyclically.
 import { GRAY, OFF, LOOP, E_UNKNOWN, E_ON, E_OFF } from './constants.js';
-import { hasFaceSplit, findFaceSplitDetail } from './dual.js';
+import { hasFaceSplit, findFaceSplitDetail } from './dual_solver.js';
 
 export function onCount(P, st, i) {
   const ed = P.ed, e = st.e, b = i * 4;

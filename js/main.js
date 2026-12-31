@@ -1,7 +1,7 @@
 // App controller: coordinates DOM wiring, hints, and extracted gestures/navigation/session/bookpicker/offline/modal modules.
 import {
   isSolved, puzzleHash,
-} from './logic.js';
+} from './core.js';
 import { TIER_INFO, beyondHints } from './constants.js';
 import {
   advanceHint, checkMarksAgainstSolution, formatCheckResult,

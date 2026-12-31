@@ -12,7 +12,7 @@
 import { E_ON, WHITE, BLACK, GRAY } from '../constants.js';
 import {
   PERP_DIRS, CORNERS, buildVertexRays, drawnArmLen, buildTwoArmPlacement, twoArmPlacementFeasible,
-  collectPlacementWatchEdges, buildEdgeWakeCSR, propagateTwoArmClue, isArmCapped,
+  collectPlacementWatchEdges, buildEdgeWakeCSR, isArmCapped,
 } from './_segment_rays.js';
 
 /** Effective Shingoki type ('W' | 'B' | 'G'), respecting dynamically resolved gray colors in `st.shColor`. */
@@ -194,21 +194,13 @@ function rotateShingokiCW(P) {
 // ------------------------------------------------------------ Placement feasibility & exact propagator
 
 /** True if Shingoki clue `sh` has at least one feasible placement in `st`. */
-function hasValidShingokiPlacement(st, sh) {
+export function hasValidShingokiPlacement(st, sh) {
   const pls = placementsFor(st, sh);
   for (let i = 0; i < pls.length; i++) {
     if (twoArmPlacementFeasible(st, pls[i])) return true;
   }
   return false;
 }
-
-/** Exact solver propagator for Shingoki clue index `k` (called from `js/logic.js` `propagate()`). */
-export function propagateShingokiClue(P, st, k, setEdge) {
-  const sh = P.shingoki[k];
-  return propagateTwoArmClue(P, st, sh, setEdge, placementsFor(st, sh));
-}
-
-// ------------------------------------------------------------ Direct loop satisfaction checks
 
 function isSingleShingokiSatisfied(P, e, sh) {
   const { ed, nb } = P;
@@ -245,25 +237,6 @@ function isShingokiSatisfied(P, e) {
   return firstUnsatisfiedShingoki(P, e) < 0;
 }
 
-/** Return first Shingoki clue index left unsatisfied if `closingEdge` closes the loop now, or -1. */
-export function firstUnsatisfiedShingokiOnClose(P, st, closingEdge) {
-  if (!P.hasShingoki) return -1;
-  const prev = st.e[closingEdge];
-  st.e[closingEdge] = E_ON;
-  const bad = firstUnsatisfiedShingoki(P, st.e);
-  st.e[closingEdge] = prev;
-  return bad;
-}
-
-/** Contradiction check for `js/imagine.js` lookahead. */
-export function shingokiContradiction(P, st) {
-  if (!P.hasShingoki) return null;
-  for (let k = 0; k < P.shingoki.length; k++) {
-    const sh = P.shingoki[k];
-    if (!hasValidShingokiPlacement(st, sh)) return { kind: 'shingoki', shIdx: k, cell: sh.cell, t: effShType(st, sh), n: sh.n };
-  }
-  return null;
-}
 
 // ------------------------------------------------------------ Live error states & Auto-X
 
@@ -445,8 +418,6 @@ export const shingokiVariant = {
   symmetry: symmetryShingoki,
   rotateCW: rotateShingokiCW,
   isSatisfied: isShingokiSatisfied,
-  firstUnsatisfiedOnClose: firstUnsatisfiedShingokiOnClose,
-  propagateClue: propagateShingokiClue,
   clueStates: shingokiStates,
   autoX: autoXShingoki,
   autoXIterative: false,

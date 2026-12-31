@@ -5,7 +5,7 @@
 // Face marks:   m.faces[f] = 0 blank, 1 Inside (IN), 2 Outside (OUT) on the (rows-1) x (cols-1) dual grid.
 // Auto-Shade:   m.autoF[f] = 1 when face f's tint was placed automatically by Auto-Shade mode (0 for manual).
 // Gray labels:  m.grays[k] = 0 unlabeled, 1 White, 2 Black (indexed by P.grays[k]); m.autoG[k] = 1 if auto-labeled.
-import { NONE, WHITE, BLACK, E_OFF } from './logic.js';
+import { NONE, WHITE, BLACK, E_OFF } from './constants.js';
 import { getDualEdges, parityConflictFaces } from './dual.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 

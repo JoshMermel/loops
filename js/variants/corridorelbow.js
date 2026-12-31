@@ -14,8 +14,8 @@
 //         and the outer edges at each corner must contribute exactly 1 loop edge (`1-of-2`; forced ON on a board border).
 //       * Elbow: on any visited border dot pair, a border Elbow must draw its border edge and cross out its opposite inward edge.
 
-import { LOOP, OFF, E_UNKNOWN, E_ON, E_OFF, FACE_IN, FACE_OUT } from '../constants.js';
-import { canonFaceOf, getDualEdges, createParityDSU, linkKnownDualEdges } from '../dual.js';
+import { E_ON, FACE_IN, FACE_OUT } from '../constants.js';
+import { canonFaceOf } from '../dual.js';
 import { CORNER_SPEC } from './slitherlink.js';
 
 export const CE_MASKS_C = Object.freeze([0b0101, 0b1010]);
@@ -58,35 +58,6 @@ export function firstUnsatisfiedCorridorElbow(P, e) {
 /** Exact closed-loop satisfaction check for Corridor & Elbow clues. */
 export function isCorridorElbowSatisfied(P, e) {
   return firstUnsatisfiedCorridorElbow(P, e) < 0;
-}
-
-/**
- * Return the first Corridor & Elbow clue index that would remain unsatisfied if `closingEdge`
- * (currently UNKNOWN -> ON) closed the loop immediately (all other unknowns treated as OFF),
- * or `-1` if all would be satisfied.
- */
-export function firstUnsatisfiedCorridorElbowOnClose(P, st, closingEdge) {
-  if (!P.hasCorridorElbow) return -1;
-  if (P.ceImpossible) return 0;
-  const fe = P.faceEdges;
-  const e = st.e;
-  const list = P.corridorelbow;
-  for (let k = 0; k < list.length; k++) {
-    const cl = list[k];
-    const f4 = cl.f * 4;
-    let m = 0;
-    const e0 = fe[f4], e1 = fe[f4 + 1], e2 = fe[f4 + 2], e3 = fe[f4 + 3];
-    if (e0 >= 0 && (e0 === closingEdge || e[e0] === E_ON)) m |= 1;
-    if (e1 >= 0 && (e1 === closingEdge || e[e1] === E_ON)) m |= 2;
-    if (e2 >= 0 && (e2 === closingEdge || e[e2] === E_ON)) m |= 4;
-    if (e3 >= 0 && (e3 === closingEdge || e[e3] === E_ON)) m |= 8;
-    if (cl.t === 'C') {
-      if (m !== 0b0101 && m !== 0b1010) return k;
-    } else if (m !== 0b0011 && m !== 0b0110 && m !== 0b1100 && m !== 0b1001) {
-      return k;
-    }
-  }
-  return -1;
 }
 
 /**
@@ -222,236 +193,6 @@ function rotateCorridorElbowCW(P) {
   return (P.corridorelbow || []).map((cl) => ({ r: cl.c, c: fR - 1 - cl.r, t: cl.t }));
 }
 
-// Reusable scratch buffers for zero-allocation propagation & parity
-const ceValidMasks = new Uint8Array(4);
-const ceDsu = createParityDSU();
-let ceUnk = new Int32Array(0);
-
-/**
- * Exact O(1) local + corner-vertex propagation for Corridor & Elbow clue `k` inside `propagate()`.
- * Enforces valid masks (`C`: N+S / E+W; `E`: NE / ES / SW / WN) and corner vertex degrees
- * (including border C flanking edges, border E forced edge, C 1-of-2 corners, and E saturated corners).
- * Returns false on contradiction.
- */
-export function propagateCorridorElbowFace(P, st, k, setEdge, setCell = null) {
-  const cl = P.corridorelbow[k];
-  const e = st.e;
-  const cell = st.cell;
-  const fe = P.faceEdges;
-  const ed = P.ed;
-  const cols = P.cols;
-  const f4 = cl.f * 4;
-
-  const e0 = fe[f4], e1 = fe[f4 + 1], e2 = fe[f4 + 2], e3 = fe[f4 + 3];
-  let onM = 0, offM = 0;
-  if (e0 < 0 || e[e0] === E_OFF) offM |= 1; else if (e[e0] === E_ON) onM |= 1;
-  if (e1 < 0 || e[e1] === E_OFF) offM |= 2; else if (e[e1] === E_ON) onM |= 2;
-  if (e2 < 0 || e[e2] === E_OFF) offM |= 4; else if (e[e2] === E_ON) onM |= 4;
-  if (e3 < 0 || e[e3] === E_OFF) offM |= 8; else if (e[e3] === E_ON) onM |= 8;
-
-  // For Corridor, all 4 corners are guaranteed visited (LOOP) even on free-loop boards
-  if (cl.t === 'C' && setCell) {
-    for (let ci = 0; ci < 4; ci++) {
-      const sp = CORNER_SPEC[ci];
-      const v = (cl.r + sp[0]) * cols + (cl.c + sp[1]);
-      if (cell[v] !== LOOP && !setCell(v, LOOP)) return false;
-    }
-  }
-
-  const masks = ceMasksFor(cl.t);
-  let nValid = 0;
-  for (let mi = 0; mi < masks.length; mi++) {
-    const m = masks[mi];
-    if ((m & onM) !== onM || (m & offM) !== 0) continue;
-    let ok = true;
-    for (let ci = 0; ci < 4; ci++) {
-      const sp = CORNER_SPEC[ci];
-      const v = (cl.r + sp[0]) * cols + (cl.c + sp[1]);
-      const inOn = ((m >> sp[2]) & 1) + ((m >> sp[3]) & 1);
-      const cv = cell[v];
-      if (cv === OFF) {
-        if (inOn !== 0) { ok = false; break; }
-        continue;
-      }
-      const ox0 = ed[v * 4 + sp[6]];
-      const ox1 = ed[v * 4 + sp[7]];
-      let oOn = 0, oUnk = 0;
-      if (ox0 >= 0) { const s = e[ox0]; if (s === E_ON) oOn++; else if (s === E_UNKNOWN) oUnk++; }
-      if (ox1 >= 0) { const s = e[ox1]; if (s === E_ON) oOn++; else if (s === E_UNKNOWN) oUnk++; }
-      const mn = inOn + oOn, mx = mn + oUnk;
-      if (cv === LOOP) {
-        if (mn > 2 || mx < 2) { ok = false; break; }
-      } else if (mn !== 0 && (mn > 2 || mx < 2)) {
-        ok = false; break;
-      }
-    }
-    if (ok) ceValidMasks[nValid++] = m;
-  }
-  if (nValid === 0) return false;
-
-  // Force agreed inner edges
-  let fOn = 15, fOff = 15;
-  for (let i = 0; i < nValid; i++) {
-    const m = ceValidMasks[i];
-    fOn &= m;
-    fOff &= (~m & 15);
-  }
-  if (e0 >= 0 && e[e0] === E_UNKNOWN) {
-    if (fOn & 1) { if (!setEdge(e0, E_ON)) return false; }
-    else if (fOff & 1) { if (!setEdge(e0, E_OFF)) return false; }
-  }
-  if (e1 >= 0 && e[e1] === E_UNKNOWN) {
-    if (fOn & 2) { if (!setEdge(e1, E_ON)) return false; }
-    else if (fOff & 2) { if (!setEdge(e1, E_OFF)) return false; }
-  }
-  if (e2 >= 0 && e[e2] === E_UNKNOWN) {
-    if (fOn & 4) { if (!setEdge(e2, E_ON)) return false; }
-    else if (fOff & 4) { if (!setEdge(e2, E_OFF)) return false; }
-  }
-  if (e3 >= 0 && e[e3] === E_UNKNOWN) {
-    if (fOn & 8) { if (!setEdge(e3, E_ON)) return false; }
-    else if (fOff & 8) { if (!setEdge(e3, E_OFF)) return false; }
-  }
-
-  // Force agreed outer edges at each corner vertex
-  for (let ci = 0; ci < 4; ci++) {
-    const sp = CORNER_SPEC[ci];
-    const v = (cl.r + sp[0]) * cols + (cl.c + sp[1]);
-    const ox0 = ed[v * 4 + sp[6]];
-    const ox1 = ed[v * 4 + sp[7]];
-    const u0 = ox0 >= 0 && e[ox0] === E_UNKNOWN;
-    const u1 = ox1 >= 0 && e[ox1] === E_UNKNOWN;
-    if (!u0 && !u1) continue;
-    const cv = cell[v];
-    if (cv === OFF) continue;
-    const s0 = ox0 >= 0 ? e[ox0] : E_OFF;
-    const s1 = ox1 >= 0 ? e[ox1] : E_OFF;
-    const b0Min = s0 === E_ON ? 1 : 0, b0Max = s0 === E_OFF ? 0 : 1;
-    const b1Min = s1 === E_ON ? 1 : 0, b1Max = s1 === E_OFF ? 0 : 1;
-    let o0On = true, o0Off = true, o1On = true, o1Off = true;
-    let any = false;
-    for (let i = 0; i < nValid; i++) {
-      const m = ceValidMasks[i];
-      const inOn = ((m >> sp[2]) & 1) + ((m >> sp[3]) & 1);
-      for (let b0 = b0Min; b0 <= b0Max; b0++) {
-        for (let b1 = b1Min; b1 <= b1Max; b1++) {
-          const tot = inOn + b0 + b1;
-          if (cv === LOOP ? (tot !== 2) : (tot !== 0 && tot !== 2)) continue;
-          any = true;
-          if (b0) o0Off = false; else o0On = false;
-          if (b1) o1Off = false; else o1On = false;
-        }
-      }
-    }
-    if (!any) return false;
-    if (u0) {
-      if (o0On) { if (!setEdge(ox0, E_ON)) return false; }
-      else if (o0Off) { if (!setEdge(ox0, E_OFF)) return false; }
-    }
-    if (u1) {
-      if (o1On) { if (!setEdge(ox1, E_ON)) return false; }
-      else if (o1Off) { if (!setEdge(ox1, E_OFF)) return false; }
-    }
-  }
-  return true;
-}
-
-/**
- * Dual-face parity propagation for Corridor & Elbow inside exact `solve()` / `propagate()`.
- * Links `N == S`, `E == W`, `N != E` for every Corridor and `N != S`, `E != W` for every Elbow,
- * then flushes every undecided edge whose flanking faces share a parity component.
- */
-export function propagateCorridorElbowParity(P, st, setEdge) {
-  if (!P.hasCorridorElbow) return true;
-  if (P.ceImpossible) return false;
-  const { ex, fa, fb, n, F, EXT } = getDualEdges(P);
-  const fr = P.rows - 1, fc = P.cols - 1;
-  ceDsu.reset(F + 1);
-
-  if (st.face) {
-    for (let f = 0; f < F; f++) {
-      const fv = st.face[f];
-      if (fv === FACE_IN || fv === FACE_OUT) {
-        if (!ceDsu.link(EXT, canonFaceOf(P, f), fv === FACE_IN ? 1 : 0)) return false;
-      }
-    }
-  }
-
-  if (ceUnk.length < n) ceUnk = new Int32Array(n);
-  const e = st.e;
-  const nUnk = linkKnownDualEdges(P, e, ceDsu, ceUnk);
-  if (nUnk < 0) return false;
-
-  const faceAt = (r, c) => (r >= 0 && c >= 0 && r < fr && c < fc ? canonFaceOf(P, r * fc + c) : EXT);
-  const list = P.corridorelbow;
-  for (let k = 0; k < list.length; k++) {
-    const cl = list[k];
-    const fN = faceAt(cl.r - 1, cl.c);
-    const fE = faceAt(cl.r, cl.c + 1);
-    const fS = faceAt(cl.r + 1, cl.c);
-    const fW = faceAt(cl.r, cl.c - 1);
-    if (cl.t === 'C') {
-      if (!ceDsu.link(fN, fS, 0)) return false;
-      if (!ceDsu.link(fE, fW, 0)) return false;
-      if (!ceDsu.link(fN, fE, 1)) return false;
-    } else {
-      if (!ceDsu.link(fN, fS, 1)) return false;
-      if (!ceDsu.link(fE, fW, 1)) return false;
-    }
-  }
-
-  const diff = ceDsu.diff;
-  for (let i = 0; i < nUnk; i++) {
-    const idx = ceUnk[i];
-    const x = ex[idx];
-    if (e[x] !== E_UNKNOWN) continue;
-    const a = fa[idx], b = fb[idx];
-    if (ceDsu.find(a) === ceDsu.find(b)) {
-      const want = (diff[a] ^ diff[b]) ? E_ON : E_OFF;
-      if (!setEdge(x, want)) return false;
-    }
-  }
-  return true;
-}
-
-/**
- * Inside/Outside parity hook called by `js/faceparity.js` for human `faceParity` / `shadingConn`.
- * Adds static Corridor (`N == S != E == W`) and Elbow (`N != S`, `E != W`) cross-square parity links.
- */
-export function applyCorridorElbowParity(P, _st, ctx) {
-  if (!P.hasCorridorElbow || ctx.ceStaticDone) return false;
-  ctx.ceStaticDone = true;
-  const fr = P.rows - 1, fc = P.cols - 1;
-  const { EXT, link, canonFace = (f) => f, buildGraph = true } = ctx;
-  const faceAt = (r, c) => canonFace(r >= 0 && c >= 0 && r < fr && c < fc ? r * fc + c : EXT);
-  let anyLinked = false;
-  const addLink = (u, v, xor, reason) => {
-    if (link(u, v, xor, reason)) { anyLinked = true; return true; }
-    return false;
-  };
-
-  const list = P.corridorelbow;
-  for (let k = 0; k < list.length && !ctx.hasConflict(); k++) {
-    const cl = list[k];
-    const fN = faceAt(cl.r - 1, cl.c);
-    const fE = faceAt(cl.r, cl.c + 1);
-    const fS = faceAt(cl.r + 1, cl.c);
-    const fW = faceAt(cl.r, cl.c - 1);
-    if (cl.t === 'C') {
-      const rSame = buildGraph ? { kind: 'ceCorridorSame', face: cl.f } : null;
-      const rOpp = buildGraph ? { kind: 'ceCorridorOpp', face: cl.f } : null;
-      addLink(fN, fS, 0, rSame);
-      addLink(fE, fW, 0, rSame);
-      addLink(fN, fE, 1, rOpp);
-    } else {
-      const rOpp = buildGraph ? { kind: 'ceElbowOpp', face: cl.f } : null;
-      addLink(fN, fS, 1, rOpp);
-      addLink(fE, fW, 1, rOpp);
-    }
-  }
-  return anyLinked;
-}
-
 /**
  * Live per-clue UI state for Corridor & Elbow: `'open'` or `'bad'`.
  * Zero-false-positive: reacts ONLY to drawn lines (1) and manual crosses (2) on the 4 edges of the square.
@@ -550,12 +291,9 @@ export const corridorElbowVariant = {
   symmetry: symmetryCorridorElbow,
   rotateCW: rotateCorridorElbowCW,
   isSatisfied: isCorridorElbowSatisfied,
-  firstUnsatisfiedOnClose: firstUnsatisfiedCorridorElbowOnClose,
-  propagateFace: propagateCorridorElbowFace,
   clueStates: corridorElbowStates,
   autoX: autoXCorridorElbow,
   autoXIterative: false,
-  applyFaceParity: applyCorridorElbowParity,
   requiredCells(P) {
     if (!P.hasCorridorElbow) return [];
     const out = [];

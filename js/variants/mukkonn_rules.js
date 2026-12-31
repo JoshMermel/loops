@@ -3,8 +3,94 @@ import { E_UNKNOWN, E_ON, E_OFF, LOOP } from '../constants.js';
 import {
   DIR_WORD, PERP_DIRS,
   legFitsFast, legFailureReason, formatChainEdgeSets,
-} from './_segment_rays.js';
-import { mukkonnDirViable } from './mukkonn.js';
+} from './_segment_rays_rules.js';
+import { firstUnsatisfiedMukkonn, mukkonnDirViable } from './mukkonn.js';
+
+/** Exact solver propagator for Mukkonn Enn clue index `k` (called from `js/logic.js` `propagate()`). */
+export function propagateMukkonnClue(P, st, k, setEdge) {
+  const cl = P.mukkonn[k];
+  const e = st.e;
+  const ed = P.ed;
+  const c4 = cl.cell * 4;
+  for (let d = 0; d < 4; d++) {
+    const n = cl.dirs[d];
+    if (n === 0) continue;
+    const x0 = ed[c4 + d];
+    if (x0 < 0 || e[x0] === E_OFF) continue;
+    if (!legFitsFast(P, st, cl.rayE, cl.rayV, d, n)) {
+      if (e[x0] === E_ON) return false;
+      if (!setEdge(x0, E_OFF)) return false;
+      continue;
+    }
+    if (e[x0] === E_ON) {
+      const re = cl.rayE[d], rv = cl.rayV[d];
+      const [p0, p1] = PERP_DIRS[d];
+      for (let s = 0; s < n; s++) {
+        if (!setEdge(re[s], E_ON)) return false;
+      }
+      for (let s = 1; s < n; s++) {
+        const u = rv[s];
+        const ep0 = ed[u * 4 + p0], ep1 = ed[u * 4 + p1];
+        if (ep0 >= 0 && !setEdge(ep0, E_OFF)) return false;
+        if (ep1 >= 0 && !setEdge(ep1, E_OFF)) return false;
+      }
+      if (n < re.length && !setEdge(re[n], E_OFF)) return false;
+      const end = rv[n];
+      const ep0 = ed[end * 4 + p0], ep1 = ed[end * 4 + p1];
+      const v0 = ep0 >= 0 ? e[ep0] : E_OFF;
+      const v1 = ep1 >= 0 ? e[ep1] : E_OFF;
+      if (v0 === E_OFF && v1 === E_OFF) return false;
+      if (v0 === E_ON && v1 === E_ON) return false;
+      if (v0 === E_OFF && v1 === E_UNKNOWN) {
+        if (!setEdge(ep1, E_ON)) return false;
+      } else if (v1 === E_OFF && v0 === E_UNKNOWN) {
+        if (!setEdge(ep0, E_ON)) return false;
+      } else if (v0 === E_ON && v1 === E_UNKNOWN) {
+        if (!setEdge(ep1, E_OFF)) return false;
+      } else if (v1 === E_ON && v0 === E_UNKNOWN) {
+        if (!setEdge(ep0, E_OFF)) return false;
+      }
+    }
+  }
+  return true;
+}
+
+// ------------------------------------------------------------ Direct loop satisfaction checks
+
+
+/** Return first Mukkonn Enn clue index left unsatisfied if `closingEdge` closes the loop now, or -1. */
+export function firstUnsatisfiedMukkonnOnClose(P, st, closingEdge) {
+  if (!P.hasMukkonn) return -1;
+  const prev = st.e[closingEdge];
+  st.e[closingEdge] = E_ON;
+  const bad = firstUnsatisfiedMukkonn(P, st.e);
+  st.e[closingEdge] = prev;
+  return bad;
+}
+
+/** Contradiction check for `js/imagine.js` lookahead. */
+export function mukkonnContradiction(P, st) {
+  if (!P.hasMukkonn) return null;
+  const e = st.e, ed = P.ed;
+  for (let k = 0; k < P.mukkonn.length; k++) {
+    const cl = P.mukkonn[k];
+    const c4 = cl.cell * 4;
+    let on = 0, viable = 0;
+    for (let d = 0; d < 4; d++) {
+      const x0 = ed[c4 + d];
+      const isOn = x0 >= 0 && e[x0] === E_ON;
+      if (isOn) on++;
+      const ok = mukkonnDirViable(P, st, cl, d);
+      if (isOn && !ok) return { kind: 'mukkonn', mkIdx: k, cell: cl.cell, dir: d, n: cl.dirs[d] };
+      if (ok) viable++;
+    }
+    if (on > 2) return { kind: 'mukkonn', mkIdx: k, cell: cl.cell };
+    if ((P.fullBoard || on > 0 || (st.cell && st.cell[cl.cell] === 2)) && viable < 2) {
+      return { kind: 'mukkonn', mkIdx: k, cell: cl.cell };
+    }
+  }
+  return null;
+}
 
 const OPP_DIR = [2, 3, 0, 1];
 const mkSaved = [];
@@ -961,6 +1047,7 @@ function describeMukkonnBroke(P, broke, { cellName }) {
 
 export const mukkonnRules = {
   rules: MUKKONN_RULES,
+  firstUnsatisfiedOnClose: firstUnsatisfiedMukkonnOnClose,
   explain: explainMukkonn,
   describeChainStep: describeMukkonnChainStep,
   describeCloseTarget: describeMukkonnCloseTarget,

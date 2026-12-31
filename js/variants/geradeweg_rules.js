@@ -3,10 +3,39 @@ import { E_UNKNOWN, E_ON, E_OFF } from '../constants.js';
 import {
   DIR_WORD, PERP_DIRS,
   drawnArmLen, twoArmPlacementFeasible,
-  intersectTwoArmClue, classifyTwoArmMoves, legFailureReason, legFitsFast, formatChainEdgeSets,
+  propagateTwoArmClue, intersectTwoArmClue, classifyTwoArmMoves, legFailureReason, legFitsFast, formatChainEdgeSets,
   findTwoArmPair, describeTwoArmPairForced, findTwoArmEndConflict,
   collectTwoArmLayouts, formatTwoArmLayouts,
-} from './_segment_rays.js';
+} from './_segment_rays_rules.js';
+import { firstUnsatisfiedGerade, hasValidGeradePlacement } from './geradeweg.js';
+
+/** Exact solver propagator for Geradeweg clue index `k` (called from `js/logic.js` `propagate()`). */
+export function propagateGeradeClue(P, st, k, setEdge) {
+  return propagateTwoArmClue(P, st, P.geradeweg[k], setEdge);
+}
+
+// ------------------------------------------------------------ Direct loop satisfaction checks
+
+
+/** Return first Geradeweg clue index left unsatisfied if `closingEdge` closes the loop now, or -1. */
+export function firstUnsatisfiedGeradeOnClose(P, st, closingEdge) {
+  if (!P.hasGeradeweg) return -1;
+  const prev = st.e[closingEdge];
+  st.e[closingEdge] = E_ON;
+  const bad = firstUnsatisfiedGerade(P, st.e);
+  st.e[closingEdge] = prev;
+  return bad;
+}
+
+/** Contradiction check for `js/imagine.js` lookahead. */
+export function geradeContradiction(P, st) {
+  if (!P.hasGeradeweg) return null;
+  for (let k = 0; k < P.geradeweg.length; k++) {
+    const g = P.geradeweg[k];
+    if (!hasValidGeradePlacement(st, g)) return { kind: 'geradeweg', gwIdx: k, cell: g.cell, n: g.n };
+  }
+  return null;
+}
 
 // ------------------------------------------------------------ Human-style Geradeweg rules
 
@@ -740,6 +769,7 @@ function explainGeradeStep(P, { rule, info, targets }, { cellName, edgeName, des
 
 export const geradewegRules = {
   rules: GERADEWEG_RULES,
+  firstUnsatisfiedOnClose: firstUnsatisfiedGeradeOnClose,
   explain: explainGeradeStep,
   describeChainStep: describeGeradeChainStep,
   vertexParity(P) {

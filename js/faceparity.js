@@ -16,11 +16,13 @@
 //   - same parity     -> E_OFF (cross)
 //   - opposite parity -> E_ON (loop segment)
 import { WHITE, BLACK, GRAY, OFF, E_UNKNOWN, E_ON, E_OFF, FACE_IN, FACE_OUT } from './logic.js';
-import { getDualEdges, canonFaceOf, createParityDSU, buildOffBlankSuperNodes, getAnchoredFaceState, checkFaceSplit } from './dual.js';
-import { applySlitherParity } from './variants/slitherlink.js';
+import { getDualEdges, canonFaceOf, createParityDSU } from './dual.js';
+import { buildOffBlankSuperNodes, getAnchoredFaceState, checkFaceSplit } from './dual_solver.js';
+import { applySlitherParity } from './variants/slitherlink_rules.js';
 import { applyBlockSlitherParity } from './variants/blockslither_rules.js';
-import { applyCorridorElbowParity } from './variants/corridorelbow.js';
+import { applyCorridorElbowParity } from './variants/corridorelbow_rules.js';
 import { VARIANTS_WITH_RULES as VARIANTS_CANONICAL } from './variants/rules_index.js';
+import { createGenGuard } from './variants/_scratch.js';
 
 /** Local 2-step Black-leg feasibility check for an unresolved Gray Masyu circle (acyclic copy of rating.js helper). */
 function canGrayBeBlackLegParity(P, st, cl, i, d) {
@@ -92,9 +94,18 @@ function expandFaceSetsFor(P, facePairs) {
   return sets;
 }
 
-let fpParent = new Int32Array(0);
-let fpDiff = new Uint8Array(0);
+let fpParent0 = new Int32Array(0);
+let fpDiff0 = new Uint8Array(0);
+let fpParent1 = new Int32Array(0);
+let fpDiff1 = new Uint8Array(0);
 let fpStack = new Int32Array(0);
+const fpBasicGuard = createGenGuard();
+const fpClueGuard = createGenGuard();
+let fpBasicCached = null;
+let fpClueCached = null;
+let fpClueSlither = false;
+const scDualGuard = createGenGuard();
+let scDualUnkCount = 0;
 let bfsPrev = new Int32Array(0);
 let bfsDist = new Int32Array(0);
 let bfsQueue = new Int32Array(0);
@@ -159,7 +170,7 @@ function ensureScScratch(V, numEdges) {
  * Note: when `buildGraph: false`, the returned closures reference module-level scratch buffers
  * (`fpParent`/`fpDiff`) that are reused by the next fast-mode call — do not retain across calls.
  */
-export function buildFaceParity(P, st, { buildGraph = true, useClues = true, useSlither = false } = {}) {
+export function buildFaceParity(P, st, { buildGraph = true, useClues = true, useSlither = false, _slot = 0 } = {}) {
   const { rows, cols } = P;
   const fr = rows - 1, fc = cols - 1;
   if (fr <= 0 || fc <= 0) {
@@ -169,8 +180,17 @@ export function buildFaceParity(P, st, { buildGraph = true, useClues = true, use
   const EXT = F;
   const V = F + 1;
 
-  const parent = buildGraph ? new Int32Array(V) : (fpParent.length >= V ? fpParent : (fpParent = new Int32Array(V)));
-  const diff = buildGraph ? new Uint8Array(V) : (fpDiff.length >= V ? fpDiff : (fpDiff = new Uint8Array(V)));
+  let parent, diff;
+  if (buildGraph) {
+    parent = new Int32Array(V);
+    diff = new Uint8Array(V);
+  } else if (_slot === 1) {
+    parent = fpParent1.length >= V ? fpParent1 : (fpParent1 = new Int32Array(V));
+    diff = fpDiff1.length >= V ? fpDiff1 : (fpDiff1 = new Uint8Array(V));
+  } else {
+    parent = fpParent0.length >= V ? fpParent0 : (fpParent0 = new Int32Array(V));
+    diff = fpDiff0.length >= V ? fpDiff0 : (fpDiff0 = new Uint8Array(V));
+  }
   if (fpStack.length < V) fpStack = new Int32Array(V);
   for (let i = 0; i < V; i++) { parent[i] = i; diff[i] = 0; }
 
@@ -496,6 +516,33 @@ export function buildFaceParity(P, st, { buildGraph = true, useClues = true, use
   }
 
   return { EXT, F, find, compress, diff, relate, adj, conflict, edgeFaceA, edgeFaceB };
+}
+
+/**
+ * Generation-guarded `stepCache` wrapper around fast (`buildGraph: false`) `buildFaceParity`.
+ * Shares the basic DSU (slot 0) across `faceShade`/`shadePocket`/`shadeConnect`/`shadeConnectLinked`/etc.
+ * and the clue DSU (slot 1) across `faceClue`/`faceSlither`/`shadeConnectClue` within one solver step.
+ */
+function getFastFaceParity(P, st, opts, useClues, useSlither) {
+  const sc = opts && opts.stepCache;
+  const effSlither = Boolean(useSlither && (P.hasSlither || P.hasBlockSlither || P.hasCorridorElbow));
+  if (!useClues && !effSlither) {
+    if (sc && sc.fpBasicGen === fpBasicGuard.current && fpBasicCached) return fpBasicCached;
+    const fp = buildFaceParity(P, st, { buildGraph: false, useClues: false, useSlither: false, _slot: 0 });
+    fpBasicCached = fp;
+    const g = fpBasicGuard.bump();
+    if (sc) sc.fpBasicGen = g;
+    return fp;
+  }
+  if (sc && sc.fpClueGen === fpClueGuard.current && fpClueSlither === effSlither && fpClueCached) {
+    return fpClueCached;
+  }
+  const fp = buildFaceParity(P, st, { buildGraph: false, useClues, useSlither: effSlither, _slot: 1 });
+  fpClueCached = fp;
+  fpClueSlither = effSlither;
+  const g = fpClueGuard.bump();
+  if (sc) sc.fpClueGen = g;
+  return fp;
 }
 
 /** Build a single BFS shortest-path tree from `src`. */
@@ -920,7 +967,7 @@ function findFaceParityCore(P, st, opts, { useClues, useSlither = false, anchore
     return filterRes(cache[cacheKey]);
   }
   const autoFace = useClues && st.face ? getAutoFaceView(P, st, opts).face : null;
-  let fp = buildFaceParity(P, st, { buildGraph: false, useClues, useSlither });
+  let fp = getFastFaceParity(P, st, opts, useClues, useSlither);
   if (fp.conflict || fp.F === 0) {
     if (useSlither && opts && opts.stepCache) opts.stepCache.faceSlitherEmpty = true;
     if (cache && cacheKey) cache[cacheKey] = null;
@@ -2140,7 +2187,8 @@ function scanRelativeAnchors(st, ctx, relGroups, fast, out) {
  */
 function findShadeConnectCore(P, st, opts, advanced, linkedMode = 'all') {
   const fast = !!(opts && opts.fast);
-  const fp = buildFaceParity(P, st, { buildGraph: false, useClues: advanced, useSlither: advanced });
+  const sc = opts && opts.stepCache;
+  const fp = getFastFaceParity(P, st, opts, advanced, advanced);
   if (fp.conflict || fp.F === 0) return [];
 
   const { F, EXT, compress, diff } = fp;
@@ -2160,24 +2208,31 @@ function findShadeConnectCore(P, st, opts, advanced, linkedMode = 'all') {
   const to = scTo, edgeX = scEdgeX, next = scNext, bridgeEdge = scBridgeEdge;
   const unkX = scUnkX, unkU = scUnkU, unkV = scUnkV;
 
-  // Build flat CSR dual-face adjacency over all non-ON edges in reverse x order so adjacency lists
-  // iterate in ascending x order (matching original push order).
-  head.fill(-1, 0, V);
-  let ptr = 0;
-  let unkCount = 0;
+  // Build (or reuse via stepCache) flat CSR dual-face adjacency over all non-ON edges in reverse x order.
   const e = st.e;
-  for (let i = dual.n - 1; i >= 0; i--) {
-    const x = dual.ex[i];
-    if (e[x] === E_ON) continue;
-    const u = dual.fa[i], v = dual.fb[i];
-    to[ptr] = v; edgeX[ptr] = x; next[ptr] = head[u]; head[u] = ptr++;
-    to[ptr] = u; edgeX[ptr] = x; next[ptr] = head[v]; head[v] = ptr++;
-    if (e[x] === E_UNKNOWN) {
-      unkX[unkCount] = x;
-      unkU[unkCount] = u;
-      unkV[unkCount] = v;
-      unkCount++;
+  let unkCount;
+  if (sc && sc.scDualGen === scDualGuard.current) {
+    unkCount = scDualUnkCount;
+  } else {
+    head.fill(-1, 0, V);
+    let ptr = 0;
+    unkCount = 0;
+    for (let i = dual.n - 1; i >= 0; i--) {
+      const x = dual.ex[i];
+      if (e[x] === E_ON) continue;
+      const u = dual.fa[i], v = dual.fb[i];
+      to[ptr] = v; edgeX[ptr] = x; next[ptr] = head[u]; head[u] = ptr++;
+      to[ptr] = u; edgeX[ptr] = x; next[ptr] = head[v]; head[v] = ptr++;
+      if (e[x] === E_UNKNOWN) {
+        unkX[unkCount] = x;
+        unkU[unkCount] = u;
+        unkV[unkCount] = v;
+        unkCount++;
+      }
     }
+    scDualUnkCount = unkCount;
+    const dg = scDualGuard.bump();
+    if (sc) sc.scDualGen = dg;
   }
   if (!unkCount) return [];
 
@@ -2516,16 +2571,26 @@ function findShadeConnectCore(P, st, opts, advanced, linkedMode = 'all') {
   }
   const bfsSeeds = (seeds, forbidColor, outVis) => bfsDualSeeds(V, head, next, to, edgeX, e, col, q, seeds, forbidColor, outVis, false);
 
-  if (outNodes.length) scanSide(0, EXT, outNodes, true, inNodes);
-  if (inNodes.length >= 2 && !(fast && out.length)) scanSide(1, inNodes[0], inNodes, true, outNodes);
+  const anchorCount = outNodes.length + inNodes.length;
+  const sameAnchorsAsBasic = Boolean(advanced && linkedMode === 'single' && sc && sc._scBasicEmpty && anchorCount === sc._scBasicAnchorCount);
+  if (!sameAnchorsAsBasic) {
+    if (outNodes.length) scanSide(0, EXT, outNodes, true, inNodes);
+    if (inNodes.length >= 2 && !(fast && out.length)) scanSide(1, inNodes[0], inNodes, true, outNodes);
+  }
+  if (!advanced && linkedMode === 'single' && sc) {
+    sc._scBasicAnchorCount = anchorCount;
+    sc._scBasicEmpty = (out.length === 0);
+  }
 
   const sharedCtx = { F, V, EXT, col, head, next, to, edgeX, vis, vis2, q, compress, diff, faceHoleId, holeList, inNodes };
 
   // Enclosed uncolored pockets (Jordan Curve reachability):
   // For basic (`!advanced`), anchored pockets are already handled cleanly by `shadePocket` (Medium, pure
   // shade/border-bounded) and `shadePocketWall` (Hard, wall-enclosed) right before `shadeConnect`.
-  // In advanced mode (`shadeConnectClue`), clue-parity can create new pockets, so scan them here.
-  if (advanced && inNodes.length > 0 && !(fast && out.length)) {
+  // In advanced mode (`shadeConnectClue`), clue-parity can create new pockets, so scan them here
+  // unless anchored faces are unchanged from basic and `shadePocket`/`shadePocketWall` already found 0 pockets.
+  const skipPockets = Boolean(sameAnchorsAsBasic && sc._shadePockets && sc._shadePockets.pure.length === 0 && sc._shadePockets.wall.length === 0);
+  if (advanced && !skipPockets && inNodes.length > 0 && !(fast && out.length)) {
     bfsSeeds([EXT], 1, vis);
     bfsSeeds(inNodes, 0, vis2);
     let pocketConflict = false;
@@ -2606,7 +2671,7 @@ function findShadePocketsCore(P, st, opts, wantWall) {
   let cached = sc && sc._shadePockets;
   if (!cached) {
     const empty = { pure: [], wall: [] };
-    const fp = buildFaceParity(P, st, { buildGraph: false, useClues: false, useSlither: false });
+    const fp = getFastFaceParity(P, st, opts, false, false);
     if (fp.conflict || fp.F === 0) {
       if (sc) sc._shadePockets = empty;
       return [];
@@ -2809,7 +2874,7 @@ export function findBlackStraightShade(P, st, opts = null) {
   const clue = st.clue || P.clue;
   const blacks = st.hasGray ? P.clueCells.filter((i) => clue[i] === BLACK) : P.blacks;
   if (!blacks.length) return [];
-  const fp = buildFaceParity(P, st, { buildGraph: false, useClues: false, useSlither: false });
+  const fp = getFastFaceParity(P, st, opts, false, false);
   if (fp.conflict || fp.F === 0) return [];
   const { EXT, compress, diff } = fp;
   const { rows, cols, ed, ed2, nb } = P;
@@ -2901,7 +2966,7 @@ export function findGraySameDiag(P, st, opts = null) {
   }
   if (!grays.length) return [];
 
-  const fp = buildFaceParity(P, st, { buildGraph: false, useClues: false, useSlither: false });
+  const fp = getFastFaceParity(P, st, opts, false, false);
   if (fp.conflict || fp.F === 0) return [];
 
   const { EXT, relate, compress, diff } = fp;
@@ -3072,4 +3137,4 @@ export function findStraightFaceCut(P, st, opts = null) {
   return out;
 }
 
-export { getAnchoredFaceState, checkFaceSplit } from './dual.js';
+export { getAnchoredFaceState, checkFaceSplit } from './dual_solver.js';

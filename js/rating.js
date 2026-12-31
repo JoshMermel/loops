@@ -1814,6 +1814,17 @@ function findBlackBothTurnsFail(P, st) {
   return out;
 }
 
+function resetTrialState(dst, src) {
+  dst.cell.set(src.cell);
+  dst.e.set(src.e);
+  dst.cycle = src.cycle;
+  dst.hasGray = src.hasGray;
+  if (dst.clue && src.clue) dst.clue.set(src.clue);
+  dst.hasGrayShingoki = src.hasGrayShingoki;
+  if (dst.shColor && src.shColor) dst.shColor.set(src.shColor);
+  if (dst.face && src.face) dst.face.set(src.face);
+}
+
 function findTryEdge(P, st, { upto }) {
   // Prefer edges touching LOOP cells or nonzero Slitherlink faces first, then fall back to remaining edges
   const primary = [];
@@ -1825,13 +1836,21 @@ function findTryEdge(P, st, { upto }) {
     if (st.cell[a] === LOOP || st.cell[b] === LOOP || isSlitherEdge(P, x)) primary.push(x);
     else rest.push(x);
   }
+  const s2 = cloneState(st);
+  ensureFaceState(P, s2);
+  const seedPair = [0, 0];
+  const seedOne = [0];
   let best = null;
   const tryList = (list) => {
-    for (const x of list) {
-      for (const val of [E_ON, E_OFF]) {
-        const s2 = cloneState(st);
+    for (let li = 0; li < list.length; li++) {
+      const x = list[li];
+      seedPair[0] = P.edgeA[x];
+      seedPair[1] = P.edgeB[x];
+      for (let vi = 0; vi < 2; vi++) {
+        const val = vi === 0 ? E_ON : E_OFF;
+        resetTrialState(s2, st);
         s2.e[x] = val;
-        const r = closure(P, s2, upto, best ? best.info.steps - 1 : Infinity);
+        const r = closure(P, s2, upto, best ? best.info.steps - 1 : Infinity, true, seedPair);
         if (r.contradiction) {
           const cand = {
             sets: [['e', x, val === E_ON ? E_OFF : E_ON]],
@@ -1848,10 +1867,11 @@ function findTryEdge(P, st, { upto }) {
   if (!best && rest.length && tryList(rest)) return [best];
   if (st.hasGray) {
     for (const i of graysOf(P, st)) {
+      seedOne[0] = i;
       for (const val of [WHITE, BLACK]) {
-        const s2 = cloneState(st);
+        resetTrialState(s2, st);
         s2.clue[i] = val;
-        const r = closure(P, s2, upto, best ? best.info.steps - 1 : Infinity);
+        const r = closure(P, s2, upto, best ? best.info.steps - 1 : Infinity, true, seedOne);
         if (r.contradiction) {
           const cand = {
             sets: [['g', i, val === WHITE ? BLACK : WHITE]],
@@ -1867,10 +1887,11 @@ function findTryEdge(P, st, { upto }) {
     for (let k = 0; k < P.shGrays.length; k++) {
       const i = P.shGrays[k];
       if (st.shColor[i] !== GRAY) continue;
+      seedOne[0] = i;
       for (const val of [WHITE, BLACK]) {
-        const s2 = cloneState(st);
+        resetTrialState(s2, st);
         s2.shColor[i] = val;
-        const r = closure(P, s2, upto, best ? best.info.steps - 1 : Infinity);
+        const r = closure(P, s2, upto, best ? best.info.steps - 1 : Infinity, true, seedOne);
         if (r.contradiction) {
           const cand = {
             sets: [['sg', i, val === WHITE ? BLACK : WHITE]],
@@ -1904,7 +1925,7 @@ function findTryEdge(P, st, { upto }) {
     for (let oi = 0; oi < order.length; oi++) {
       const f = order[oi];
       for (const val of [FACE_IN, FACE_OUT]) {
-        const s2 = cloneState(st);
+        resetTrialState(s2, st);
         if (P.faceRep) {
           for (let pf = 0; pf < F; pf++) if (P.faceRep[pf] === f) s2.face[pf] = val;
         } else {
@@ -2149,40 +2170,70 @@ function ensureFaceState(P, st) {
   }
 }
 
+function closureRulesFor(P) {
+  if (P._closureRules) return P._closureRules;
+  const list = [];
+  for (let r = 0; r < FIRST_LOOKAHEAD; r++) {
+    const rule = RULES[r];
+    if (rule.free || rule.usesUniqueness || rule.costly) continue;
+    if (!ruleAppliesStatic(rule, P)) continue;
+    list.push([r, rule]);
+  }
+  return (P._closureRules = list);
+}
+
 /** Apply all non-costly rules below `upto` until fixed point, contradiction, or `maxSteps`. Mutates `st`. */
-export function closure(P, st, upto = FIRST_LOOKAHEAD, maxSteps = Infinity, checkContra = true) {
+export function closure(P, st, upto = FIRST_LOOKAHEAD, maxSteps = Infinity, checkContra = true, seedCells = null) {
   ensureFaceState(P, st);
   const allowed = Array.isArray(upto) ? new Set(upto) : null;
   const limit = allowed ? RULES.length : upto;
-  // Pre-filter applicable rules once for this puzzle/state (skips ~140 inactive variant rules per step)
-  const activeRules = [];
-  for (let r = 0; r < limit; r++) {
-    const rule = RULES[r];
-    if (rule.free || rule.usesUniqueness) continue;
-    if (allowed && !allowed.has(rule.id)) continue;
-    if (!allowed && rule.costly) continue;
-    if (!ruleApplies(rule, P, st)) continue;
-    activeRules.push([r, rule]);
-  }
   const hasGrayToggle = Boolean(st.hasGray || st.hasGrayShingoki);
+  let activeRules;
+  if (!allowed && limit === FIRST_LOOKAHEAD) {
+    activeRules = closureRulesFor(P);
+  } else {
+    activeRules = [];
+    for (let r = 0; r < limit; r++) {
+      const rule = RULES[r];
+      if (rule.free || rule.usesUniqueness) continue;
+      if (allowed && !allowed.has(rule.id)) continue;
+      if (!allowed && rule.costly) continue;
+      if (!ruleApplies(rule, P, st)) continue;
+      activeRules.push([r, rule]);
+    }
+  }
   let steps = 0;
   const trace = [];
+  const dirtyBuf = [];
+  let dirtyCells = seedCells;
   for (let guard = 0; guard < 5000; guard++) {
     // Drain free bookkeeping rules first (they don't affect `steps` or `trace`, avoiding redundant contradiction scans)
     const stepCache = {};
-    runFreeBookkeeping(P, st, null, limit, null, stepCache);
+    runFreeBookkeeping(P, st, null, limit, dirtyCells, stepCache);
     if (checkContra && contradiction(P, st)) return { contradiction: true, steps, trace };
     if (steps >= maxSteps) return { contradiction: false, steps, trace };
     let fired = false;
     for (let ai = 0; ai < activeRules.length; ai++) {
       const [r, rule] = activeRules[ai];
+      if ((rule.grayOnly && !st.hasGray) || (rule.active && rule.active.length > 1 && !ruleApplies(rule, P, st))) continue;
       if (hasGrayToggle && (rule.grayOnly || rule.grayShingokiOnly) && !ruleApplies(rule, P, st)) continue;
       const fs = rule.find(P, st, { upto: r, fast: true, stepCache });
       if (!fs.length) continue;
-      for (const f of fs) {
+      dirtyBuf.length = 0;
+      let anyFace = false;
+      for (let fi = 0; fi < fs.length; fi++) {
+        const f = fs[fi];
         if (!applySets(st, f.sets)) return { contradiction: true, steps, trace };
         if (trace.length < 16) trace.push({ rule: rule.id, sets: f.sets, info: f.info });
+        for (let si = 0; si < f.sets.length; si++) {
+          const s = f.sets[si];
+          const kind = s[0], idx = s[1];
+          if (kind === 'e') dirtyBuf.push(P.edgeA[idx], P.edgeB[idx]);
+          else if (kind === 'c' || kind === 'g' || kind === 'sg') dirtyBuf.push(idx);
+          else if (kind === 'f') anyFace = true;
+        }
       }
+      dirtyCells = anyFace ? null : dirtyBuf;
       steps++;
       fired = true;
       break;

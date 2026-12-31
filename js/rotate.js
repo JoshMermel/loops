@@ -9,7 +9,7 @@
 // Because the rotation is logical (not CSS-only), column/row labels (A.. across top, 1.. down left),
 // directional hints in js/explain.js, Auto-X, Auto-Shade, and drag gestures all remain 100% consistent,
 // while localStorage saves stay in canonical base orientation.
-import { compile, puzzleHash } from './logic.js';
+import { compile, puzzleHash } from './core.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 import { rotateRegionsCW } from './variants/_regions.js';
 import { numFacesOf } from './marks.js';

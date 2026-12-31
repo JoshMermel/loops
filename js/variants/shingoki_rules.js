@@ -4,11 +4,40 @@ import { onComponents, onCount } from '../topology.js';
 import {
   DIR_WORD, PERP_DIRS,
   drawnArmLen, twoArmPlacementFeasible,
-  intersectTwoArmClue, classifyTwoArmMoves, preferRayCaps, summarizeTwoArmBounds, formatChainEdgeSets,
+  propagateTwoArmClue, intersectTwoArmClue, classifyTwoArmMoves, preferRayCaps, summarizeTwoArmBounds, formatChainEdgeSets,
   legFailureReason, findTwoArmPair, describeTwoArmPairForced,
   collectTwoArmLayouts, formatTwoArmLayouts,
-} from './_segment_rays.js';
-import { effShType, placementsFor } from './shingoki.js';
+} from './_segment_rays_rules.js';
+import { effShType, placementsFor, firstUnsatisfiedShingoki, hasValidShingokiPlacement } from './shingoki.js';
+
+/** Exact solver propagator for Shingoki clue index `k` (called from `js/logic.js` `propagate()`). */
+export function propagateShingokiClue(P, st, k, setEdge) {
+  const sh = P.shingoki[k];
+  return propagateTwoArmClue(P, st, sh, setEdge, placementsFor(st, sh));
+}
+
+// ------------------------------------------------------------ Direct loop satisfaction checks
+
+
+/** Return first Shingoki clue index left unsatisfied if `closingEdge` closes the loop now, or -1. */
+export function firstUnsatisfiedShingokiOnClose(P, st, closingEdge) {
+  if (!P.hasShingoki) return -1;
+  const prev = st.e[closingEdge];
+  st.e[closingEdge] = E_ON;
+  const bad = firstUnsatisfiedShingoki(P, st.e);
+  st.e[closingEdge] = prev;
+  return bad;
+}
+
+/** Contradiction check for `js/imagine.js` lookahead. */
+export function shingokiContradiction(P, st) {
+  if (!P.hasShingoki) return null;
+  for (let k = 0; k < P.shingoki.length; k++) {
+    const sh = P.shingoki[k];
+    if (!hasValidShingokiPlacement(st, sh)) return { kind: 'shingoki', shIdx: k, cell: sh.cell, t: effShType(st, sh), n: sh.n };
+  }
+  return null;
+}
 
 // ------------------------------------------------------------ Human-style Shingoki rules
 
@@ -1337,6 +1366,7 @@ function explainShingokiStep(P, { rule, info, targets }, { cellName, edgeName, d
 
 export const shingokiRules = {
   rules: SHINGOKI_RULES,
+  firstUnsatisfiedOnClose: firstUnsatisfiedShingokiOnClose,
   explain: explainShingokiStep,
   describeChainStep: describeShingokiChainStep,
   vertexParity(P, st = null) {

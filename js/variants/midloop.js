@@ -10,85 +10,13 @@
 // Works standalone (pure Mid-loop) or composed with Masyu circles, Slitherlink numbers,
 // Full board (Hamiltonian cycle), givens, and Swiss cheese voids.
 
-import { E_UNKNOWN, E_ON, E_OFF, LOOP, OFF, WHITE, BLACK } from '../constants.js';
-import { createParityDSU, getDualEdges, canonFaceOf, linkKnownDualEdges } from '../dual.js';
+import { E_ON, E_OFF, OFF, WHITE, BLACK } from '../constants.js';
 
 /** Axis directions: axis 0 = vertical (dNeg=0 U, dPos=2 D), axis 1 = horizontal (dNeg=3 L, dPos=1 R). */
 export const AXIS_NEG = [0, 3];
 export const AXIS_POS = [2, 1];
 export const AXIS_PERP0 = [1, 0];
 export const AXIS_PERP1 = [3, 2];
-
-// Reusable scratch buffers for zero-allocation hot-path propagation (never called recursively)
-let mlNegE = new Int16Array(64);
-let mlPosE = new Int16Array(64);
-let mlNegC = new Int16Array(64);
-let mlPosC = new Int16Array(64);
-let mlNegE2 = new Int16Array(64);
-let mlPosE2 = new Int16Array(64);
-let mlNegC2 = new Int16Array(64);
-let mlPosC2 = new Int16Array(64);
-
-function ensureRayScratch(maxLen) {
-  if (mlNegE.length > maxLen) return;
-  const cap = Math.max(64, maxLen + 8);
-  mlNegE = new Int16Array(cap);
-  mlPosE = new Int16Array(cap);
-  mlNegC = new Int16Array(cap);
-  mlPosC = new Int16Array(cap);
-  mlNegE2 = new Int16Array(cap);
-  mlPosE2 = new Int16Array(cap);
-  mlNegC2 = new Int16Array(cap);
-  mlPosC2 = new Int16Array(cap);
-}
-
-const mlDsu = createParityDSU();
-let mlUnk = new Int32Array(0);
-
-/**
- * Fast dual-face Inside/Outside parity propagation for Mid-loop exact search (`solve()`).
- * Links vertex ('C') dots' diagonal corner pairs (NW != SE, NE != SW) alongside known ON/OFF
- * edges to prune exact-search trees without altering human rating (`bestImagine`).
- */
-export function propagateMidloopParity(P, st, setEdge) {
-  if (!P.hasMidloop) return true;
-  const { ex, fa, fb, n, F, EXT } = getDualEdges(P);
-  if (F <= 0) return true;
-  mlDsu.reset(F + 1);
-  const e = st.e;
-  if (mlUnk.length < n) mlUnk = new Int32Array(n);
-  const nUnk = linkKnownDualEdges(P, e, mlDsu, mlUnk);
-  if (nUnk < 0) return false;
-
-  const { rows, cols, midloop } = P;
-  const fr = rows - 1, fc = cols - 1;
-  let anyC = false;
-  for (let k = 0; k < midloop.length; k++) {
-    const md = midloop[k];
-    if (md.dir !== 'C') continue;
-    anyC = true;
-    const mr = md.r, mc = md.c;
-    const nw = mr > 0 && mc > 0 ? canonFaceOf(P, (mr - 1) * fc + (mc - 1)) : EXT;
-    const ne = mr > 0 && mc < fc ? canonFaceOf(P, (mr - 1) * fc + mc) : EXT;
-    const sw = mr < fr && mc > 0 ? canonFaceOf(P, mr * fc + (mc - 1)) : EXT;
-    const se = mr < fr && mc < fc ? canonFaceOf(P, mr * fc + mc) : EXT;
-    if (!mlDsu.link(nw, se, 1) || !mlDsu.link(ne, sw, 1)) return false;
-  }
-  if (!anyC) return true;
-
-  const diff = mlDsu.diff;
-  for (let i = 0; i < nUnk; i++) {
-    const idx = mlUnk[i];
-    const x = ex[idx];
-    if (e[x] !== E_UNKNOWN) continue;
-    const a = fa[idx], b = fb[idx];
-    if (mlDsu.find(a) === mlDsu.find(b)) {
-      const want = (diff[a] ^ diff[b]) ? E_ON : E_OFF;
-      if (!setEdge(x, want)) return false;
-    }
-  }
-  return true;
-}
 
 /** True if edge `x` directly carries or touches a Mid-loop dot (used for lookahead frontier). */
 export function isMidloopEdge(P, x) {
@@ -374,77 +302,7 @@ function isMidloopSatisfied(P, edges) {
   return firstUnsatisfiedMidloop(P, edges) < 0;
 }
 
-/**
- * Check whether closing `closingEdge` (currently UNKNOWN -> ON) would leave any Mid-loop dot
- * unsatisfied. Returns the first unsatisfied dot index, or -1 if all match.
- */
-export function firstUnsatisfiedMidloopOnClose(P, st, closingEdge) {
-  if (!P.hasMidloop) return -1;
-  const e = st.e;
-  const prev = e[closingEdge];
-  e[closingEdge] = E_ON;
-  const bad = firstUnsatisfiedMidloop(P, e);
-  e[closingEdge] = prev;
-  return bad;
-}
-
-/**
- * Zero-allocation exact propagator step for one Mid-loop dot `k`.
- * Calls `setEdge(x, val)` and `setCell(i, val)` callbacks; returns false on contradiction.
- */
-export function propagateMidloopDot(P, st, k, setEdge, setCell) {
-  const m = P.midloop[k];
-  const { ed } = P;
-  ensureRayScratch(P.rows > P.cols ? P.rows : P.cols);
-
-  let packed = 0;
-  let axis = m.axis;
-  let negE = mlNegE, posE = mlPosE, negC = mlNegC, posC = mlPosC;
-
-  if (m.dir !== 'C') {
-    if (!setEdge(m.edge, E_ON)) return false;
-    packed = scanMidloopAxis(P, st, m, axis, negE, posE, negC, posC, false);
-    if (packed === 0) return false;
-  } else {
-    if (!setCell(m.cell, LOOP)) return false;
-    const pV = scanMidloopAxis(P, st, m, 0, mlNegE, mlPosE, mlNegC, mlPosC, false);
-    const pH = scanMidloopAxis(P, st, m, 1, mlNegE2, mlPosE2, mlNegC2, mlPosC2, false);
-    if (pV === 0 && pH === 0) return false;
-    if (pV !== 0 && pH !== 0) return true; // orientation still undecided
-    if (pV !== 0) {
-      packed = pV; axis = 0;
-    } else {
-      packed = pH; axis = 1;
-      negE = mlNegE2; posE = mlPosE2; negC = mlNegC2; posC = mlPosC2;
-    }
-    const p0e = ed[m.cell * 4 + AXIS_PERP0[axis]];
-    const p1e = ed[m.cell * 4 + AXIS_PERP1[axis]];
-    if (p0e >= 0 && !setEdge(p0e, E_OFF)) return false;
-    if (p1e >= 0 && !setEdge(p1e, E_OFF)) return false;
-  }
-
-  const validCount = packed >>> 16;
-  const minK = packed & 0xffff;
-  for (let j = 1; j <= minK; j++) {
-    if (!setEdge(negE[j], E_ON)) return false;
-    if (!setEdge(posE[j], E_ON)) return false;
-  }
-  if (validCount === 1) {
-    const capN = ed[negC[minK] * 4 + AXIS_NEG[axis]];
-    const capP = ed[posC[minK] * 4 + AXIS_POS[axis]];
-    if (capN >= 0 && !setEdge(capN, E_OFF)) return false;
-    if (capP >= 0 && !setEdge(capP, E_OFF)) return false;
-  }
-  return true;
-}
-
-/**
- * Auto-X bookkeeping for Mid-loop:
- *  1. Vertex dot with 1 drawn straight segment -> auto-X its two perpendicular edges.
- *  2. Equal-length capped run (strict Option 1): once a dot's axis is drawn and both branches
- *     have equal contiguous drawn length `k`, if one tip is already stopped (border/void, X, or
- *     drawn 90° turn), auto-X the straight continuation past the opposite tip.
- */
+/** Auto-X bookkeeping for Mid-loop. */
 function autoXMidloop(P, w, add) {
   if (!P.hasMidloop) return false;
   const { ed, nb, midloop } = P;
@@ -556,8 +414,6 @@ export const midloopVariant = {
   symmetry: symmetryMidloop,
   rotateCW: rotateMidloopCW,
   isSatisfied: isMidloopSatisfied,
-  firstUnsatisfiedOnClose: firstUnsatisfiedMidloopOnClose,
-  propagateClue: propagateMidloopDot,
   clueStates: midloopStates,
   autoX: autoXMidloop,
   autoXIterative: true,

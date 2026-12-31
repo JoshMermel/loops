@@ -2,7 +2,7 @@
 import {
   compile, puzzleHash, bookContentVersion, isSolved, decodeSolution,
   toCsvRow, parseCsvPartial, WHITE, BLACK,
-} from './logic.js';
+} from './core.js';
 import {
   numFacesOf, reconcileAutoGray, reconcileAutoX, reconcileAutoShade, impliedAutoMarks, shadeConflicts, facesFromSolvedLoop,
   setFaceGroup,

@@ -1,9 +1,323 @@
 // Region Visits (Entry-Exit & Double Back) human-style rules, explainers, and lookahead helpers (worker/solver only).
 import { E_UNKNOWN, E_ON, E_OFF } from '../constants.js';
-import { formatChainEdgeSets } from './_segment_rays.js';
+import { formatChainEdgeSets } from './_segment_rays_rules.js';
 import {
-  analyzeRegionStrands, computeRegionBorderCap, computeRegionBorderFloor, isRegionVisitBroken,
+  analyzeRegionStrands, computeRegionBorderCap, computeRegionBorderFloor, firstUnsatisfiedRegionVisit,
 } from './regionvisits.js';
+
+// ------------------------------------------------------------ Exact solver propagation
+
+/** Exact propagator for region-visit entry `kIdx` (called from `js/logic.js` `propagate()`). */
+export function propagateRegionVisitClue(P, st, kIdx, setEdge) {
+  const rv = P.regionVisits[kIdx];
+  const e = st.e;
+  const need = 2 * rv.k;
+  const { borderEdges, innerEdges, cells } = rv;
+
+  // Rule 0: if |R| === k, every cell is its own 1-cell visit -> all internal edges OFF
+  if (cells.length === rv.k) {
+    for (let i = 0; i < innerEdges.length; i++) {
+      const x = innerEdges[i];
+      if (e[x] === E_UNKNOWN && !setEdge(x, E_OFF)) return false;
+      else if (e[x] === E_ON) return false;
+    }
+  }
+
+  let onB = 0, unkB = 0;
+  for (let i = 0; i < borderEdges.length; i++) {
+    const v = e[borderEdges[i]];
+    if (v === E_ON) onB++;
+    else if (v === E_UNKNOWN) unkB++;
+  }
+  if (onB > need || onB + unkB < need) return false;
+  if (onB === need && unkB > 0) {
+    for (let i = 0; i < borderEdges.length; i++) {
+      const x = borderEdges[i];
+      if (e[x] === E_UNKNOWN && !setEdge(x, E_OFF)) return false;
+    }
+  } else if (onB + unkB === need && unkB > 0) {
+    for (let i = 0; i < borderEdges.length; i++) {
+      const x = borderEdges[i];
+      if (e[x] === E_UNKNOWN && !setEdge(x, E_ON)) return false;
+    }
+  }
+
+  // Strand-count check & early-exit bans (sound on fullBoard)
+  if (P.fullBoard) {
+    const a = analyzeRegionStrands(P, e, rv);
+    if (a.hasInternalCycle) return false;
+    const remStrands = rv.k - a.compStrands;
+    const remCells = cells.length - a.compCells;
+    if (remStrands < 0) return false;
+    if (remStrands === 0 && remCells > 0) return false;
+    if (remStrands > remCells) return false;
+
+    const { edgeA, edgeB, ed, nb, regionOf } = P;
+    const { cid, size, borderEnds } = a;
+    // 1. Border-edge early-exit ban: a border-anchored component cannot take a 2nd border exit early
+    for (let i = 0; i < borderEdges.length; i++) {
+      const x = borderEdges[i];
+      if (e[x] !== E_UNKNOWN) continue;
+      const u = regionOf[edgeA[x]] === rv.regId ? edgeA[x] : edgeB[x];
+      const cu = cid[u];
+      if (borderEnds[cu] !== 1) continue;
+      const newRemStrands = remStrands - 1;
+      const newRemCells = remCells - size[cu];
+      if ((newRemStrands === 0 && newRemCells > 0) || newRemStrands > newRemCells) {
+        if (!setEdge(x, E_OFF)) return false;
+      }
+    }
+    // 2. Internal-edge early-exit ban: joining two border-anchored components cannot finish a visit early
+    for (let i = 0; i < innerEdges.length; i++) {
+      const x = innerEdges[i];
+      if (e[x] !== E_UNKNOWN) continue;
+      const ca = cid[edgeA[x]], cb = cid[edgeB[x]];
+      if (ca === cb) continue;
+      if (borderEnds[ca] === 1 && borderEnds[cb] === 1) {
+        const newRemStrands = remStrands - 1;
+        const newRemCells = remCells - (size[ca] + size[cb]);
+        if ((newRemStrands === 0 && newRemCells > 0) || newRemStrands > newRemCells) {
+          if (!setEdge(x, E_OFF)) return false;
+        }
+      }
+    }
+    // 3. When 1 visit remains with >= 2 uncompleted dots, no single dot can have 0 internal connections
+    //    (otherwise it would enter & immediately exit by itself, stranding the rest of the room)
+    if (remStrands === 1 && remCells >= 2) {
+      for (let i = 0; i < cells.length; i++) {
+        const u = cells[i];
+        const cu = cid[u];
+        if (borderEnds[cu] >= 2 || size[cu] > 1) continue;
+        const u4 = u * 4;
+        let openIn = 0, lastIn = -1, hasOnIn = false;
+        for (let d = 0; d < 4; d++) {
+          const w = nb[u4 + d];
+          if (w < 0 || regionOf[w] !== rv.regId) continue;
+          const x = ed[u4 + d];
+          if (e[x] === E_ON) { hasOnIn = true; break; }
+          if (e[x] === E_UNKNOWN) { openIn++; lastIn = x; }
+        }
+        if (hasOnIn) continue;
+        if (openIn === 0) return false;
+        if (openIn === 1 && !setEdge(lastIn, E_ON)) return false;
+      }
+    }
+    // 4. Max single-strand capacity (for remStrands >= 2, e.g. Double Back):
+    //    no strand can hold more than maxStrand = remCells - remStrands + 1 dots
+    if (remStrands >= 2) {
+      const maxStrand = remCells - remStrands + 1;
+      for (let i = 0; i < innerEdges.length; i++) {
+        const x = innerEdges[i];
+        if (e[x] !== E_UNKNOWN) continue;
+        const ca = cid[edgeA[x]], cb = cid[edgeB[x]];
+        if (ca === cb) continue;
+        if (size[ca] + size[cb] > maxStrand) {
+          if (!setEdge(x, E_OFF)) return false;
+        }
+      }
+      // 3-exit cell with 2 open internal edges whose union exceeds maxStrand (or forms cycle) must use its 3rd edge
+      for (let i = 0; i < cells.length; i++) {
+        const u = cells[i];
+        const cu = cid[u];
+        if (borderEnds[cu] >= 2 || size[cu] > 1) continue;
+        const u4 = u * 4;
+        let degOn = 0, unkIn1 = -1, unkIn2 = -1, nIn = 0, unkBEdge = -1, nB = 0;
+        for (let d = 0; d < 4; d++) {
+          const x = ed[u4 + d];
+          if (x < 0) continue;
+          const v = e[x];
+          if (v === E_ON) { degOn++; break; }
+          if (v === E_UNKNOWN) {
+            const w = nb[u4 + d];
+            if (regionOf[w] === rv.regId) {
+              if (nIn === 0) unkIn1 = w;
+              else if (nIn === 1) unkIn2 = w;
+              nIn++;
+            } else {
+              unkBEdge = x;
+              nB++;
+            }
+          }
+        }
+        if (degOn === 0 && nIn === 2 && nB === 1) {
+          const c1 = cid[unkIn1], c2 = cid[unkIn2];
+          const mergedSz = 1 + size[c1] + size[c2];
+          const bad = (c1 === c2) || mergedSz > maxStrand
+            || (borderEnds[c1] + borderEnds[c2] >= 2 && (remStrands - 1 > remCells - mergedSz));
+          if (bad && !setEdge(unkBEdge, E_ON)) return false;
+        }
+      }
+    }
+  }
+
+  // 5. Per-cell degree-capped border capacity: each cell u can add at most min(2 - degOn(u), unkB(u)) border crossings
+  {
+    const { ed, nb, regionOf } = P;
+    const capInfo = computeRegionBorderCap(P, e, rv);
+    if (capInfo.overCap || capInfo.onB + capInfo.totalCap < need) return false;
+    if (capInfo.onB + capInfo.totalCap === need && capInfo.totalCap > 0) {
+      for (let i = 0; i < cells.length; i++) {
+        const u = cells[i], u4 = u * 4;
+        let degOn = 0, unkBCnt = 0;
+        for (let d = 0; d < 4; d++) {
+          const x = ed[u4 + d];
+          if (x < 0) continue;
+          if (e[x] === E_ON) degOn++;
+          else if (e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] !== rv.regId) unkBCnt++;
+        }
+        const remDeg = 2 - degOn;
+        const cap = remDeg < unkBCnt ? remDeg : unkBCnt;
+        if (cap === 0) continue;
+        if (cap === unkBCnt) {
+          for (let d = 0; d < 4; d++) {
+            const x = ed[u4 + d];
+            if (x >= 0 && e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] !== rv.regId) {
+              if (!setEdge(x, E_ON)) return false;
+            }
+          }
+        }
+        if (cap === remDeg) {
+          for (let d = 0; d < 4; d++) {
+            const x = ed[u4 + d];
+            if (x >= 0 && e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] === rv.regId) {
+              if (!setEdge(x, E_OFF)) return false;
+            }
+          }
+        }
+      }
+    }
+  }
+  // 6. Per-cell border-crossing floor on fullBoard: each dot needs max(0, (2 - degOn) - unkIn) more border crossings
+  if (P.fullBoard) {
+    const { ed, nb, regionOf } = P;
+    const fl = computeRegionBorderFloor(P, e, rv);
+    if (fl.overCap || fl.onB + fl.totalFloor > need) return false;
+    if (fl.onB + fl.totalFloor === need && fl.totalFloor > 0) {
+      for (let i = 0; i < cells.length; i++) {
+        const u = cells[i], u4 = u * 4;
+        let degOn = 0, unkIn = 0, unkOut = 0;
+        for (let d = 0; d < 4; d++) {
+          const x = ed[u4 + d];
+          if (x < 0) continue;
+          if (e[x] === E_ON) degOn++;
+          else if (e[x] === E_UNKNOWN) {
+            if (regionOf[nb[u4 + d]] === rv.regId) unkIn++;
+            else unkOut++;
+          }
+        }
+        const remDeg = 2 - degOn;
+        const minB = remDeg > unkIn ? remDeg - unkIn : 0;
+        if (minB === 0) {
+          if (unkOut > 0) {
+            for (let d = 0; d < 4; d++) {
+              const x = ed[u4 + d];
+              if (x >= 0 && e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] !== rv.regId) {
+                if (!setEdge(x, E_OFF)) return false;
+              }
+            }
+          }
+        } else {
+          if (unkIn > 0) {
+            for (let d = 0; d < 4; d++) {
+              const x = ed[u4 + d];
+              if (x >= 0 && e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] === rv.regId) {
+                if (!setEdge(x, E_ON)) return false;
+              }
+            }
+          }
+          if (minB === unkOut && unkOut > 0) {
+            for (let d = 0; d < 4; d++) {
+              const x = ed[u4 + d];
+              if (x >= 0 && e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] !== rv.regId) {
+                if (!setEdge(x, E_ON)) return false;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  return true;
+}
+
+// ------------------------------------------------------------ Direct loop satisfaction & contradiction checks
+
+
+
+export function firstUnsatisfiedRegionVisitOnClose(P, st, closingEdge) {
+  if (!P.hasRegionVisits) return -1;
+  const prev = st.e[closingEdge];
+  st.e[closingEdge] = E_ON;
+  const bad = firstUnsatisfiedRegionVisit(P, st.e);
+  st.e[closingEdge] = prev;
+  return bad;
+}
+
+/** True if region `rv` is currently impossible under edge state `e` (fused zero-alloc check before BFS). */
+export function isRegionVisitBroken(P, e, rv) {
+  const need = 2 * rv.k;
+  const be = rv.borderEdges;
+  let onB = 0, unkB = 0;
+  for (let i = 0; i < be.length; i++) {
+    const v = e[be[i]];
+    if (v === E_ON) onB++;
+    else if (v === E_UNKNOWN) unkB++;
+  }
+  if (onB > need || onB + unkB < need) return true;
+
+  // Single fused cell pass for both border capacity and (on fullBoard) border floor
+  const { ed, nb, regionOf, fullBoard } = P;
+  const regId = rv.regId;
+  const cells = rv.cells;
+  let totalCap = 0, totalFloor = 0;
+  for (let i = 0; i < cells.length; i++) {
+    const u = cells[i], u4 = u * 4;
+    let degOn = 0, unkIn = 0, unkOut = 0;
+    for (let d = 0; d < 4; d++) {
+      const x = ed[u4 + d];
+      if (x < 0) continue;
+      const v = e[x];
+      if (v === E_ON) degOn++;
+      else if (v === E_UNKNOWN) {
+        if (regionOf[nb[u4 + d]] === regId) unkIn++;
+        else unkOut++;
+      }
+    }
+    const remDeg = 2 - degOn;
+    if (remDeg < 0) {
+      if (fullBoard) return true;
+      continue;
+    }
+    totalCap += remDeg < unkOut ? remDeg : unkOut;
+    if (fullBoard && remDeg > unkIn) totalFloor += remDeg - unkIn;
+  }
+  if (onB + totalCap < need) return true;
+  if (fullBoard && onB + totalFloor > need) return true;
+
+  if (fullBoard) {
+    const a = analyzeRegionStrands(P, e, rv);
+    const remStrands = rv.k - a.compStrands;
+    const remCells = cells.length - a.compCells;
+    if (a.hasInternalCycle || remStrands < 0 || (remStrands === 0 && remCells > 0) || remStrands > remCells) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Contradiction check for `js/imagine.js` lookahead. */
+export function regionVisitContradiction(P, st) {
+  if (!P.hasRegionVisits) return null;
+  const e = st.e;
+  for (let k = 0; k < P.regionVisits.length; k++) {
+    const rv = P.regionVisits[k];
+    if (isRegionVisitBroken(P, e, rv)) {
+      return { kind: 'regionVisit', rvIdx: k, regId: rv.regId, k: rv.k, cells: Array.from(rv.cells) };
+    }
+  }
+  return null;
+}
+
 
 // ------------------------------------------------------------ Human-style Region Visits rules
 
@@ -1100,6 +1414,7 @@ function explainRegionVisitStep(P, { rule, info, targets }, { cellName, edgeName
 
 export const regionVisitsRules = {
   rules: REGION_VISITS_RULES,
+  firstUnsatisfiedOnClose: firstUnsatisfiedRegionVisitOnClose,
   explain: explainRegionVisitStep,
   describeChainStep: describeRegionVisitChainStep,
   describeCloseTarget(P, info, { cellName }) {

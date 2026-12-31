@@ -1,6 +1,6 @@
 // Pure, DOM-free book & puzzle navigation controller: race-guarded openBook,
 // puzzle compilation/rotation/history restore, custom & file-book management, and deep-link routing.
-import { compile, parseCsv, toCsv, isSolved, puzzleHash } from './logic.js';
+import { compile, parseCsv, toCsv, isSolved, puzzleHash } from './core.js';
 import { rotatePuzzleCW, rotateMarksCW, chooseLayout } from './rotate.js';
 import { KEY_LAST, KEY_BOOK_IDX, KEY_CUSTOM_BOOK, readJsonObject } from './storage_keys.js';
 import { parseBookPos, resolveBookPosition, saveKey } from './session.js';

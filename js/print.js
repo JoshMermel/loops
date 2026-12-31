@@ -1,6 +1,6 @@
 // Printable Loops booklets: fixed black-and-white SVG laid out by cell size to fit both A4 and Letter.
 // Every page header links back to the site. Everything except buildPrintRoot is pure (tested in tests/print.test.mjs).
-import { E_ON } from './logic.js';
+import { E_ON } from './constants.js';
 import { isPlainVoidCell, hasPlainVoids as hasPlainVoidsOf } from './constants.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 import { isSheepWolvesMode, renderSheepWolfSvg } from './variants/inout.js';

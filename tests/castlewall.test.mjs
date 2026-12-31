@@ -15,8 +15,6 @@ import {
 import { castleStates, earlyLoopEdges } from '../js/clues.js';
 import {
   castleContradiction, captureCastleParityBase, setCastleParityBase,
-} from '../js/variants/castlewall.js';
-import {
   findCastleTurnPair, findCastleRunBound, findCastleRayDP, findCastleTurnExit, findCastleCrossRay,
   findCastleRayEscape,
 } from '../js/variants/castlewall_rules.js';

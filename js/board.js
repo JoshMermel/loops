@@ -15,7 +15,7 @@
 //   * right-click a gray circle       -> handlers.onCellRight(cellIdx)                 (cycle gray -> black -> white -> gray)
 //   * tap any other intersection      -> no-op (prevents accidental marks)
 // handlers.onStart() / handlers.onEnd(cancelled) bracket every gesture (1 undo step per gesture).
-import { colName, edgeCells, WHITE, BLACK, GRAY, E_ON, E_OFF } from './logic.js';
+import { colName, edgeCells, WHITE, BLACK, GRAY, E_ON, E_OFF } from './core.js';
 import { VARIANTS_CANONICAL, hasAnyVertexClue } from './variants/index.js';
 import { regionBordersPath } from './variants/_regions.js';
 import { makeColorKeeper, assignPathColors } from './pathcolors.js';

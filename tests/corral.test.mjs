@@ -4,7 +4,7 @@ import {
   compile, solve, propagate, cloneState, isSolved, initialState, E_ON, E_OFF, E_UNKNOWN,
   parseCsv, toCsv, symmetryKey, puzzleHash, decodeSolution,
 } from '../js/logic.js';
-import { captureCorralParityBase, setCorralParityBase } from '../js/variants/corral.js';
+import { captureCorralParityBase, setCorralParityBase } from '../js/variants/corral_rules.js';
 import { variantWithRulesById } from '../js/variants/rules_index.js';
 
 const corralVariant = variantWithRulesById('corral');

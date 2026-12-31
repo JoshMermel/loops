@@ -1,5 +1,166 @@
 // Vertex Slitherlink human-style solving rules, explainers, and lookahead helpers (worker/solver only).
 import { UNKNOWN, LOOP, OFF, E_UNKNOWN, E_ON, E_OFF } from '../constants.js';
+import { createStampSet, createGenGuard } from './_scratch.js';
+import { vertexHasOn } from './vslither.js';
+
+// ------------------------------------------------------------ Exact solver propagation
+
+/** Return first Vertex Slitherlink clue index left unsatisfied if `closingEdge` closes the loop now, or -1. */
+export function firstUnsatisfiedVslitherOnClose(P, st, closingEdge) {
+  if (!P.hasVslither) return -1;
+  const a = P.edgeA[closingEdge], b = P.edgeB[closingEdge];
+  const list = P.vslither, vc = P.vsCorners, e = st.e;
+  for (let k = 0; k < list.length; k++) {
+    const k4 = k * 4;
+    let vis = 0;
+    for (let d = 0; d < 4; d++) {
+      const u = vc[k4 + d];
+      if (u === a || u === b || vertexHasOn(P, e, u)) vis++;
+    }
+    if (vis !== list[k].n) return k;
+  }
+  return -1;
+}
+
+/**
+ * Exact local propagation for Vertex Slitherlink clue `k` inside `propagate()`.
+ * Applies:
+ *  1. Direct corner count completion (`vis === n` -> remaining OFF; `vis + unk === n` -> remaining LOOP).
+ *  2. Remaining-1 side exclusion (`n - vis === 1` -> any side between two UNKNOWN corners is E_OFF).
+ *  3. Corner-overflow exclusion (if visiting UNKNOWN corner `u` forces `vis + 1 + needNew > n`, `u = OFF`).
+ *  4. Corner-protect cascade (if making UNKNOWN corner `u` OFF cascades to leave `< n` available corners, `u = LOOP`).
+ * Returns false on contradiction.
+ */
+export function propagateVslither(P, st, k, setCell, setEdge) {
+  const n = P.vslither[k].n;
+  const cell = st.cell, e = st.e, ed = P.ed, nb = P.nb;
+  const k4 = k * 4;
+  const vc = P.vsCorners, ve = P.vsEdges;
+  const c0 = vc[k4], c1 = vc[k4 + 1], c2 = vc[k4 + 2], c3 = vc[k4 + 3];
+
+  let vis = 0, unk = 0;
+  const v0 = cell[c0], v1 = cell[c1], v2 = cell[c2], v3 = cell[c3];
+  if (v0 === LOOP) vis++; else if (v0 === UNKNOWN) unk++;
+  if (v1 === LOOP) vis++; else if (v1 === UNKNOWN) unk++;
+  if (v2 === LOOP) vis++; else if (v2 === UNKNOWN) unk++;
+  if (v3 === LOOP) vis++; else if (v3 === UNKNOWN) unk++;
+
+  if (vis > n || vis + unk < n) return false;
+  if (unk === 0) return true;
+
+  if (vis === n) {
+    if (v0 === UNKNOWN && !setCell(c0, OFF)) return false;
+    if (v1 === UNKNOWN && !setCell(c1, OFF)) return false;
+    if (v2 === UNKNOWN && !setCell(c2, OFF)) return false;
+    if (v3 === UNKNOWN && !setCell(c3, OFF)) return false;
+    return true;
+  }
+  if (vis + unk === n) {
+    if (v0 === UNKNOWN && !setCell(c0, LOOP)) return false;
+    if (v1 === UNKNOWN && !setCell(c1, LOOP)) return false;
+    if (v2 === UNKNOWN && !setCell(c2, LOOP)) return false;
+    if (v3 === UNKNOWN && !setCell(c3, LOOP)) return false;
+    return true;
+  }
+
+  const rem = n - vis;
+  // Side between two UNKNOWN corners cannot be E_ON when rem === 1
+  if (rem === 1) {
+    for (let d = 0; d < 4; d++) {
+      const sx = ve[k4 + d];
+      if (sx < 0 || e[sx] !== E_UNKNOWN) continue;
+      const ua = vc[k4 + d], ub = vc[k4 + ((d + 1) & 3)];
+      if (cell[ua] === UNKNOWN && cell[ub] === UNKNOWN) {
+        if (!setEdge(sx, E_OFF)) return false;
+      }
+    }
+  }
+
+  // Corner-overflow exclusion & degree cache for corner-protect cascade
+  let deg0 = 0, deg1 = 0, deg2 = 0, deg3 = 0;
+  for (let ci = 0; ci < 4; ci++) {
+    const u = vc[k4 + ci];
+    if (cell[u] !== UNKNOWN) continue;
+    const sA = ve[k4 + ci];
+    const sB = ve[k4 + ((ci + 3) & 3)];
+    const uA = vc[k4 + ((ci + 1) & 3)];
+    const uB = vc[k4 + ((ci + 3) & 3)];
+    const u4 = u * 4;
+    let outOpen = 0, visSideOpen = 0, totalOpen = 0;
+    for (let d = 0; d < 4; d++) {
+      const x = ed[u4 + d];
+      if (x < 0 || e[x] === E_OFF) continue;
+      const w = nb[u4 + d];
+      if (cell[w] === OFF) continue;
+      totalOpen++;
+      if (x === sA) {
+        if (cell[uA] === LOOP) visSideOpen++;
+      } else if (x === sB) {
+        if (cell[uB] === LOOP) visSideOpen++;
+      } else {
+        outOpen++;
+      }
+    }
+    if (ci === 0) deg0 = totalOpen;
+    else if (ci === 1) deg1 = totalOpen;
+    else if (ci === 2) deg2 = totalOpen;
+    else deg3 = totalOpen;
+
+    if (totalOpen < 2) {
+      if (!setCell(u, OFF)) return false;
+      continue;
+    }
+    const needNew = 2 - outOpen - visSideOpen;
+    if (needNew > 0 && vis + 1 + needNew > n) {
+      if (!setCell(u, OFF)) return false;
+    }
+  }
+
+  // Recompute counts if any corner changed above
+  vis = 0; unk = 0;
+  for (let ci = 0; ci < 4; ci++) {
+    const cv = cell[vc[k4 + ci]];
+    if (cv === LOOP) vis++;
+    else if (cv === UNKNOWN) unk++;
+  }
+  if (vis > n || vis + unk < n) return false;
+  if (unk === 0 || vis === n || vis + unk === n) return true;
+
+  // Corner-protect cascade: if making corner ci OFF kills adjacent degree-2 corners
+  // leaving fewer than n corners available, ci MUST be LOOP.
+  for (let ci = 0; ci < 4; ci++) {
+    const u = vc[k4 + ci];
+    if (cell[u] !== UNKNOWN) continue;
+    let deadMask = 1 << ci;
+    let killed = 1;
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (let cj = 0; cj < 4; cj++) {
+        if ((deadMask & (1 << cj)) || cell[vc[k4 + cj]] !== UNKNOWN) continue;
+        let remDeg = cj === 0 ? deg0 : cj === 1 ? deg1 : cj === 2 ? deg2 : deg3;
+        const sNext = ve[k4 + cj];
+        if (sNext >= 0 && e[sNext] !== E_OFF && (deadMask & (1 << ((cj + 1) & 3)))) remDeg--;
+        const sPrev = ve[k4 + ((cj + 3) & 3)];
+        if (sPrev >= 0 && e[sPrev] !== E_OFF && (deadMask & (1 << ((cj + 3) & 3)))) remDeg--;
+        if (remDeg < 2) {
+          deadMask |= (1 << cj);
+          killed++;
+          grew = true;
+        }
+      }
+    }
+    if (vis + unk - killed < n) {
+      if (!setCell(u, LOOP)) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Live clue feedback for the board UI (zero false positives):
+ * - 'bad': more than `n` corners already have drawn segments, OR too few non-dead corners remain to reach `n`.
+ * - 'done': exactly `n` corners have drawn segments and all remaining `4 - n` corners are dead (< 2 non-X edges).
 
 // ------------------------------------------------------------ Shared local helpers
 
@@ -15,31 +176,22 @@ let vsVis = new Uint8Array(0);
 let vsOff = new Uint8Array(0);
 let vsUnk = new Uint8Array(0);
 let vsStat = new Uint8Array(0);
-let vsVertStamp = new Int32Array(0);
 let vsVertStat = new Uint8Array(0);
-let vsVertGen = 0;
-let vsGen = 0;
-let vsEdgeStamp = new Int32Array(0);
-let vsEdgeGen = 0;
-let vsForcedStamp = new Int32Array(0);
+const vsVertSet = createStampSet();
+const vsStatGuard = createGenGuard();
+const vsEdgeSet = createStampSet();
+const vsForcedSet = createStampSet();
 let vsForcedClue = new Int16Array(0);
-let vsForcedGen = 0;
 const vsDegTmp = new Uint8Array(4);
-
-function nextVsEdgeGen(numEdges) {
-  if (vsEdgeStamp.length < numEdges) vsEdgeStamp = new Int32Array(numEdges);
-  if (++vsEdgeGen === 0x7fffffff) { vsEdgeStamp.fill(0); vsEdgeGen = 1; }
-  return vsEdgeGen;
-}
 
 /**
  * Populate flat `vsVis`, `vsOff`, `vsUnk`, `vsStat` arrays for all clues in `P.vslither`.
- * Shares work across all Vertex Slitherlink rules within one `nextSteps`/`closure` step via `stepCache.vsGen === vsGen`,
+ * Shares work across all Vertex Slitherlink rules within one `nextSteps`/`closure` step via `stepCache.vsGen === vsStatGuard.current`,
  * while automatically invalidating if any nested `imagine`/`tryEdge` call overwrites the buffers.
  */
 function ensureVsStats(P, st, opts) {
   const sc = opts && opts.stepCache;
-  if (sc && sc.vsGen === vsGen) return;
+  if (sc && sc.vsGen === vsStatGuard.current) return;
   const K = P.vslither.length;
   const N = P.N;
   if (vsCapK < K) {
@@ -49,12 +201,8 @@ function ensureVsStats(P, st, opts) {
     vsUnk = new Uint8Array(vsCapK);
     vsStat = new Uint8Array(vsCapK * 4);
   }
-  if (vsVertStamp.length < N) {
-    vsVertStamp = new Int32Array(N);
-    vsVertStat = new Uint8Array(N);
-  }
-  if (++vsVertGen === 0x7fffffff) { vsVertStamp.fill(0); vsVertGen = 1; }
-  const vGen = vsVertGen;
+  if (vsVertStat.length < N) vsVertStat = new Uint8Array(N);
+  vsVertSet.next(N);
   const vc = P.vsCorners;
   const ed = P.ed, nb = P.nb, e = st.e, cell = st.cell;
 
@@ -64,7 +212,7 @@ function ensureVsStats(P, st, opts) {
     for (let ci = 0; ci < 4; ci++) {
       const u = vc[k4 + ci];
       let s;
-      if (vsVertStamp[u] === vGen) {
+      if (vsVertSet.has(u)) {
         s = vsVertStat[u];
       } else {
         const cu = cell[u];
@@ -83,7 +231,7 @@ function ensureVsStats(P, st, opts) {
           }
           if (s !== LOOP && open < 2) s = OFF;
         }
-        vsVertStamp[u] = vGen;
+        vsVertSet.add(u);
         vsVertStat[u] = s;
       }
       vsStat[k4 + ci] = s;
@@ -95,8 +243,8 @@ function ensureVsStats(P, st, opts) {
     vsOff[k] = off;
     vsUnk[k] = unk;
   }
-  if (++vsGen === 0x7fffffff) vsGen = 1;
-  if (sc) sc.vsGen = vsGen;
+  const g = vsStatGuard.bump();
+  if (sc) sc.vsGen = g;
 }
 
 /** Count total open (non-OFF, non-OFF-neighbor) incident edges of vertex `u`. */
@@ -114,14 +262,13 @@ function openDeg(P, st, u) {
 }
 
 /** Push `E_OFF` for every open incident edge of `u` (and `['c', u, OFF]` if `u` is UNKNOWN). */
-function pushCellOffSets(P, st, u, sets, eGen) {
+function pushCellOffSets(P, st, u, sets, dedup) {
   const ed = P.ed, e = st.e, u4 = u * 4;
   let added = 0;
   for (let d = 0; d < 4; d++) {
     const x = ed[u4 + d];
     if (x < 0 || e[x] !== E_UNKNOWN) continue;
-    if (eGen && vsEdgeStamp[x] === eGen) continue;
-    if (eGen) vsEdgeStamp[x] = eGen;
+    if (dedup && vsEdgeSet.testAndAdd(x)) continue;
     sets.push(['e', x, E_OFF]);
     added++;
   }
@@ -130,7 +277,7 @@ function pushCellOffSets(P, st, u, sets, eGen) {
 }
 
 /** Push `E_ON` for all open incident edges of `u` when `u` has exactly 2 total open edges (and >= 1 UNKNOWN). */
-function pushDeg2OnSets(P, st, u, sets, eGen) {
+function pushDeg2OnSets(P, st, u, sets, dedup) {
   const ed = P.ed, nb = P.nb, e = st.e, cell = st.cell, u4 = u * 4;
   let open = 0, unk = 0, u0 = -1, u1 = -1;
   for (let d = 0; d < 4; d++) {
@@ -147,13 +294,11 @@ function pushDeg2OnSets(P, st, u, sets, eGen) {
   }
   if (open !== 2 || unk === 0) return 0;
   let added = 0;
-  if (!eGen || vsEdgeStamp[u0] !== eGen) {
-    if (eGen) vsEdgeStamp[u0] = eGen;
+  if (!dedup || !vsEdgeSet.testAndAdd(u0)) {
     sets.push(['e', u0, E_ON]);
     added++;
   }
-  if (unk === 2 && (!eGen || vsEdgeStamp[u1] !== eGen)) {
-    if (eGen) vsEdgeStamp[u1] = eGen;
+  if (unk === 2 && (!dedup || !vsEdgeSet.testAndAdd(u1))) {
     sets.push(['e', u1, E_ON]);
     added++;
   }
@@ -298,8 +443,8 @@ function findVslitherZero(P, st) {
     if (vs.n !== 0) continue;
     const k4 = k * 4;
     const sets = [];
-    const eGen = nextVsEdgeGen(P.numEdges);
-    for (let ci = 0; ci < 4; ci++) pushCellOffSets(P, st, vc[k4 + ci], sets, eGen);
+    vsEdgeSet.next(P.numEdges);
+    for (let ci = 0; ci < 4; ci++) pushCellOffSets(P, st, vc[k4 + ci], sets, true);
     if (sets.length) out.push({ sets, info: { face: vs.f, n: 0 } });
   }
   return out;
@@ -348,12 +493,12 @@ function findVslitherSatisfied(P, st, opts) {
     if (vs.n === 0 || vsVis[k] !== vs.n || vsUnk[k] === 0) continue;
     const k4 = k * 4;
     const sets = [];
-    const eGen = nextVsEdgeGen(P.numEdges);
+    vsEdgeSet.next(P.numEdges);
     const closedCorners = [];
     for (let ci = 0; ci < 4; ci++) {
       if (vsStat[k4 + ci] === UNKNOWN) {
         const u = vc[k4 + ci];
-        if (pushCellOffSets(P, st, u, sets, eGen) > 0) closedCorners.push(u);
+        if (pushCellOffSets(P, st, u, sets, true) > 0) closedCorners.push(u);
       }
     }
     if (sets.length) out.push({ sets, info: { face: vs.f, n: vs.n, corners: closedCorners } });
@@ -376,12 +521,12 @@ function findVslitherCornerComplete(P, st, opts) {
     if (vs.n === 0 || vsUnk[k] === 0 || vsVis[k] + vsUnk[k] !== vs.n) continue;
     const k4 = k * 4;
     const sets = [];
-    const eGen = nextVsEdgeGen(P.numEdges);
+    vsEdgeSet.next(P.numEdges);
     const forcedCorners = [];
     for (let ci = 0; ci < 4; ci++) {
       if (vsStat[k4 + ci] === UNKNOWN) {
         const u = vc[k4 + ci];
-        if (pushDeg2OnSets(P, st, u, sets, eGen) > 0) forcedCorners.push(u);
+        if (pushDeg2OnSets(P, st, u, sets, true) > 0) forcedCorners.push(u);
       }
     }
     if (sets.length) {
@@ -462,10 +607,10 @@ function findVslitherForcedShare(P, st, opts) {
 
       if (visEff === vs2.n) {
         const sets = [];
-        const eGen = nextVsEdgeGen(P.numEdges);
+        vsEdgeSet.next(P.numEdges);
         for (let ci = 0; ci < 4; ci++) {
           if (vsStat[k24 + ci] === UNKNOWN && !(sharedMask & (1 << ci))) {
-            pushCellOffSets(P, st, vc[k24 + ci], sets, eGen);
+            pushCellOffSets(P, st, vc[k24 + ci], sets, true);
           }
         }
         if (sets.length) {
@@ -534,22 +679,15 @@ function findVslitherCornerExit(P, st, opts) {
   const out = [];
   const list = P.vslither, vc = P.vsCorners, ve = P.vsEdges, ed = P.ed, nb = P.nb, e = st.e, cell = st.cell;
   const K = list.length;
-  if (vsForcedStamp.length < P.N) {
-    vsForcedStamp = new Int32Array(P.N);
-    vsForcedClue = new Int16Array(P.N);
-  }
-  if (++vsForcedGen === 0x7fffffff) { vsForcedStamp.fill(0); vsForcedGen = 1; }
-  const fGen = vsForcedGen;
+  if (vsForcedClue.length < P.N) vsForcedClue = new Int16Array(P.N);
+  vsForcedSet.next(P.N);
   for (let k = 0; k < K; k++) {
     if (list[k].n > 0 && vsUnk[k] > 0 && vsVis[k] + vsUnk[k] === list[k].n) {
       const k4 = k * 4;
       for (let ci = 0; ci < 4; ci++) {
         if (vsStat[k4 + ci] === UNKNOWN) {
           const u = vc[k4 + ci];
-          if (vsForcedStamp[u] !== fGen) {
-            vsForcedStamp[u] = fGen;
-            vsForcedClue[u] = k;
-          }
+          if (!vsForcedSet.testAndAdd(u)) vsForcedClue[u] = k;
         }
       }
     }
@@ -603,7 +741,7 @@ function findVslitherCornerExit(P, st, opts) {
         why = 'alreadyLoop';
       } else if (vis + vsUnk[k] === vs.n) {
         why = 'selfNeed';
-      } else if (vsForcedStamp[u] === fGen) {
+      } else if (vsForcedSet.has(u)) {
         const srcK = vsForcedClue[u];
         why = 'neighborNeed';
         srcFace = list[srcK].f;
@@ -668,13 +806,13 @@ function findVslitherAdjDiff(P, st, opts) {
 
       const k24 = k2 * 4;
       const sets = [];
-      const eGen = nextVsEdgeGen(P.numEdges);
+      vsEdgeSet.next(P.numEdges);
       const only1 = [], only2 = [], shared = [];
       for (let ci = 0; ci < 4; ci++) {
         if (vsStat[k24 + ci] === UNKNOWN && !(m2 & (1 << ci))) {
           const u = vc[k24 + ci];
           only2.push(u);
-          pushCellOffSets(P, st, u, sets, eGen);
+          pushCellOffSets(P, st, u, sets, true);
         }
       }
       for (let ci = 0; ci < 4; ci++) {
@@ -683,7 +821,7 @@ function findVslitherAdjDiff(P, st, opts) {
         if (m1 & (1 << ci)) shared.push(u);
         else {
           only1.push(u);
-          pushDeg2OnSets(P, st, u, sets, eGen);
+          pushDeg2OnSets(P, st, u, sets, true);
         }
       }
       if (sets.length) {
@@ -812,10 +950,10 @@ function findVslitherCornerProtect(P, st, opts) {
         const k24 = k2 * 4;
         if (vis2Eff === vs2.n) {
           const sets = [];
-          const eGen = nextVsEdgeGen(P.numEdges);
+          vsEdgeSet.next(P.numEdges);
           for (let cj = 0; cj < 4; cj++) {
             if (vsStat[k24 + cj] === UNKNOWN && vc[k24 + cj] !== u) {
-              pushCellOffSets(P, st, vc[k24 + cj], sets, eGen);
+              pushCellOffSets(P, st, vc[k24 + cj], sets, true);
             }
           }
           if (sets.length) {
@@ -1064,6 +1202,7 @@ function describeVslitherChainStep(P, s, { faceName, cellName }) {
 
 export const vslitherRules = {
   rules: VSLITHER_RULES,
+  firstUnsatisfiedOnClose: firstUnsatisfiedVslitherOnClose,
   explain: explainVslitherStep,
   describeChainStep: describeVslitherChainStep,
   describeCloseTarget(P, info, { faceName }) {
