@@ -84,7 +84,7 @@ test('Turncoat CSV round-trip, symmetryKey invariance, 90° CW rotation, and pri
   const svg = turncoatVariant.renderPrint(P, { INK: '#111' });
   assert.ok(svg.includes('tc-print'));
   const leg = turncoatVariant.printLegend([raw], (s) => `<svg>${s}</svg>`);
-  assert.equal(leg.length, 1);
+  assert.equal(leg.length, 2);
 });
 
 test('Turncoat live clueStates (zero false positives) and Auto-X bookkeeping', () => {
@@ -115,7 +115,7 @@ test('Turncoat live clueStates (zero false positives) and Auto-X bookkeeping', (
   marks.edges[P.ed[(0 * 5 + 2) * 4 + 2]] = E_ON;
   assert.deepEqual(turncoatVariant.clueStates(P, marks), ['bad', '', '', '']);
 
-  // Complete full outer perimeter loop (4x4 rectangle): A(0,2) - B(2,4) - A(4,2) - B(2,0) -> all 4 done!
+  // Complete full outer perimeter loop (4x4 rectangle): A(0,2) - B(2,4) - A(4,2) - B(2,0) -> all 4 stay bright (no dimming)
   marks.edges.fill(0);
   for (let c = 0; c < 4; c++) {
     marks.edges[P.ed[(0 * 5 + c) * 4 + 1]] = E_ON;
@@ -125,7 +125,7 @@ test('Turncoat live clueStates (zero false positives) and Auto-X bookkeeping', (
     marks.edges[P.ed[(r * 5 + 0) * 4 + 2]] = E_ON;
     marks.edges[P.ed[(r * 5 + 4) * 4 + 2]] = E_ON;
   }
-  assert.deepEqual(turncoatVariant.clueStates(P, marks), ['done', 'done', 'done', 'done']);
+  assert.deepEqual(turncoatVariant.clueStates(P, marks), ['', '', '', '']);
 
   // Same-type turn conflict: two A badges on adjacent sides of a corner with no B between them
   const rawBad = {

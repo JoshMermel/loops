@@ -556,8 +556,7 @@ export function turncoatContradiction(P, st) {
  * Live Turncoat clue states from player marks alone (zero false positives):
  *   - `'bad'` when the badge turns/branches, both straight axes are explicitly blocked by `✕`/border,
  *     a drawn path violates monochrome shafts or turn alternation, or a completed single closed loop skips it.
- *   - `'done'` when the badge sits on a valid straight segment flanked by opposite-type clued shafts on BOTH sides
- *     (keeps active shafts bright until both ends have handed off to the other type; works without `✕` marks).
+ *   - `''` otherwise (like Masyu circles, badges stay bright throughout the solve and on completion).
  */
 export function turncoatStates(P, marks, { checkClosedLoop = false } = {}) {
   if (!P.hasTurncoat) return [];
@@ -576,7 +575,6 @@ export function turncoatStates(P, marks, { checkClosedLoop = false } = {}) {
       && (e0 < 0 || e[e0] !== E_ON) && (e2 < 0 || e[e2] !== E_ON);
     if (!vOk && !hOk) return 'bad';
     if (visitedOnClosed && !visitedOnClosed.has(k)) return 'bad';
-    if (info.satisfiedSet.has(k)) return 'done';
     return '';
   });
 }
@@ -619,8 +617,9 @@ export const turncoatVariant = {
   closeInfoKey: 'tcIdx',
   active: (P) => Boolean(P && P.hasTurncoat),
   stateKey: 'turncoatState',
-  helpCardId: 'help-card-turncoat',
-  helpClause: 'going straight through every Turncoat badge and switching type after every turn',
+  helpCardId: 'help-card-turncoat-straight',
+  helpCardIds: ['help-card-turncoat-straight', 'help-card-turncoat-alternate'],
+  helpClause: 'going straight through every Turncoat badge, keeping each straight segment monochrome, and alternating circle and diamond segments after turns',
   guideAnchor: '#variant-turncoat',
   hintClueLabel: 'the Turncoat badge',
   hasVertexClueAt: (P, i) => Boolean(P.hasTurncoat && P.turncoatAtCell[i] >= 0),
@@ -632,8 +631,8 @@ export const turncoatVariant = {
     id: 'variant-turncoat',
     title: 'Turncoat',
     icon: '🎭',
-    summaryMd: 'Every badge sits on an intersection that the single closed loop must pass **straight through** (horizontally or vertically, never turning on the badge). Follow the loop from one badge to the next: **same type** (circle → circle or diamond → diamond) must be a **straight shot** with no turns in between; **opposite type** (circle → diamond or diamond → circle) must have **at least one 90° turn** in between (unclued turns and empty segments in between are allowed).',
-    summaryHtml: 'Every badge sits on an intersection that the single closed loop must pass <b>straight through</b> (horizontally or vertically, never turning on the badge). Follow the loop from one badge to the next: <b>same type</b> (circle → circle or diamond → diamond) must be a <b>straight shot</b> with no turns in between; <b>opposite type</b> (circle → diamond or diamond → circle) must have <b>at least one 90° turn</b> in between (unclued turns and empty segments in between are allowed).',
+    summaryMd: 'Every circle and diamond sits on an intersection that the single closed loop must pass **straight through** (never turning on a badge or skipping one). A single straight segment may pass through **multiple badges of the same type**, but never both types. Whenever the loop turns off a clued straight segment, the **next** badge it visits must be the **opposite type** — cycling circle → diamond → circle → diamond around the whole loop (**empty turns and unclued segments** in between, one or more turns, are allowed).',
+    summaryHtml: 'Every circle and diamond sits on an intersection that the single closed loop must pass <b>straight through</b> (never turning on a badge or skipping one). A single straight segment may pass through <b>multiple badges of the same type</b>, but never both types. Whenever the loop turns off a clued straight segment, the <b>next</b> badge it visits must be the <b>opposite type</b> — cycling circle → diamond → circle → diamond around the whole loop (<b>empty turns and unclued segments</b> in between, one or more turns, are allowed).',
   },
   compile: compileTurncoat,
   serialize: serializeTurncoat,
@@ -650,16 +649,20 @@ export const turncoatVariant = {
     const hasA = puzzles.some((p) => p && p.turncoat?.some((s) => s.t === 'A'));
     const hasB = puzzles.some((p) => p && p.turncoat?.some((s) => s.t === 'B'));
     if (!hasA && !hasB) return null;
-    const out = [];
-    if (hasA || hasB) {
-      out.push({
-        id: 'turncoat',
-        cardId: 'help-card-turncoat',
-        icon: icon(`<g transform="translate(4.6,8)"><circle r="3.6" fill="#111"/><circle r="1.3" fill="#fff"/></g><g transform="translate(11.6,8)"><path d="${diamondPath(3.9)}" fill="#fff" stroke="#111" stroke-width="1.25" stroke-linejoin="round"/><path d="${diamondPath(1.6)}" fill="#111"/></g>`),
-        text: 'Turncoat (circle / diamond): go straight; same type = straight shot, opposite type = turn in between',
-      });
-    }
-    return out;
+    return [
+      {
+        id: 'turncoat-straight',
+        cardId: 'help-card-turncoat-straight',
+        icon: icon(`<g transform="translate(8,8)"><circle r="4.2" fill="#111"/><circle r="1.5" fill="#fff"/></g>`),
+        text: 'Turncoat badges: go straight through every circle & diamond; one straight run may hit multiple of the same type, never both',
+      },
+      {
+        id: 'turncoat-alternate',
+        cardId: 'help-card-turncoat-alternate',
+        icon: icon(`<g transform="translate(8,8)"><path d="${diamondPath(4.6)}" fill="#fff" stroke="#111" stroke-width="1.35" stroke-linejoin="round"/><path d="${diamondPath(1.9)}" fill="#111"/></g>`),
+        text: 'Turncoat turns: after turning off a clued straight run, the next badge must be the opposite type (empty turns allowed)',
+      },
+    ];
   },
   preservesSymmetry(P, def, cellMap) {
     for (let i = 0; i < P.N; i++) {
@@ -706,7 +709,7 @@ export const turncoatVariant = {
       const cl = P.turncoat[k];
       const cx = vx(cl.c), cy = vy(cl.r);
       const kind = cl.t === 'A' ? 'a' : 'b';
-      const st = states[k] === 'bad' && show.has(`tc${k}`) ? ' bad' : (states[k] === 'done' ? ' done' : '');
+      const st = states[k] === 'bad' && show.has(`tc${k}`) ? ' bad' : '';
       g += `<g class="tc-badge tc-${kind}${st}" transform="translate(${cx.toFixed(1)},${cy.toFixed(1)})">`;
       if (cl.t === 'A') {
         g += `<circle class="tc-halo" r="${rHalo}"/>`;

@@ -995,9 +995,9 @@ export const HELP_CARDS_HTML = `
               </figure>
             </div>
           </div>
-          <div class="help-rule-card" id="help-card-turncoat" hidden>
-            <div class="help-rule-title">Turncoat Badges (Circle &amp; Diamond)</div>
-            <p class="help-rule-desc">Go <b>straight through</b> every badge. Following the loop from one badge to the next: <b>same type = straight shot</b> (0 turns in between); <b>opposite type = at least one 90° turn</b> in between (unclued turns are allowed).</p>
+          <div class="help-rule-card" id="help-card-turncoat-straight" hidden>
+            <div class="help-rule-title">Turncoat — Straight &amp; Same-Type Runs</div>
+            <p class="help-rule-desc">Go <b>straight through</b> every circle and diamond (never turn on a badge or skip one). A single straight segment may pass through <b>multiple badges of the same type</b>, but never both a circle and a diamond.</p>
             <div class="help-diagrams">
               <figure class="help-fig">
                 <svg viewBox="0 0 112 88" aria-label="Valid Turncoat loop: two circles share one straight segment, then the loop turns through a diamond">
@@ -1009,7 +1009,35 @@ export const HELP_CARDS_HTML = `
                   <g class="tc-badge tc-a" transform="translate(67,22)"><circle class="tc-halo" r="6.8"/><circle class="tc-outer" r="5.5"/><circle class="tc-core" r="2.0"/></g>
                   <g class="tc-badge tc-b" transform="translate(89,44)"><path class="tc-halo" d="M0 -8L8 0L0 8L-8 0Z"/><path class="tc-outer" d="M0 -6.4L6.4 0L0 6.4L-6.4 0Z"/><path class="tc-core" d="M0 -2.8L2.8 0L0 2.8L-2.8 0Z"/></g>
                 </svg>
-                <figcaption class="ok-text">✓ Same straight, opposite turns</figcaption>
+                <figcaption class="ok-text">✓ Same type on one straight</figcaption>
+              </figure>
+              <figure class="help-fig">
+                <svg viewBox="0 0 112 88" aria-label="Invalid Turncoat loop: a circle and a diamond on the same straight segment">
+                  <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
+                  <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
+                  <g class="hr-dot"><circle cx="23" cy="22" r="1.5"/><circle cx="89" cy="22" r="1.5"/><circle cx="23" cy="44" r="1.5"/><circle cx="45" cy="44" r="1.5"/><circle cx="67" cy="44" r="1.5"/><circle cx="89" cy="44" r="1.5"/><circle cx="23" cy="66" r="1.5"/><circle cx="45" cy="66" r="1.5"/><circle cx="67" cy="66" r="1.5"/><circle cx="89" cy="66" r="1.5"/></g>
+                  <path class="hr-line-bad" d="M23 22H89V66H23Z"/>
+                  <g class="tc-badge tc-a bad" transform="translate(45,22)"><circle class="tc-halo" r="6.8"/><circle class="tc-outer" r="5.5"/><circle class="tc-core" r="2.0"/></g>
+                  <g class="tc-badge tc-b bad" transform="translate(67,22)"><path class="tc-halo" d="M0 -8L8 0L0 8L-8 0Z"/><path class="tc-outer" d="M0 -6.4L6.4 0L0 6.4L-6.4 0Z"/><path class="tc-core" d="M0 -2.8L2.8 0L0 2.8L-2.8 0Z"/></g>
+                </svg>
+                <figcaption class="bad-text">✕ Both types on one straight</figcaption>
+              </figure>
+            </div>
+          </div>
+          <div class="help-rule-card" id="help-card-turncoat-alternate" hidden>
+            <div class="help-rule-title">Turncoat — Alternating Across Turns</div>
+            <p class="help-rule-desc">Once the loop turns off a clued straight segment, the <b>next</b> badge it visits must be the <b>opposite type</b> — alternating circle → diamond → circle → diamond around the whole loop. <b>Empty turns and unclued segments</b> in between (one or more turns) are allowed.</p>
+            <div class="help-diagrams">
+              <figure class="help-fig">
+                <svg viewBox="0 0 112 88" aria-label="Valid Turncoat loop: circle on top straight segment, two empty turns along unclued side, then diamond on bottom straight segment">
+                  <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
+                  <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
+                  <g class="hr-dot"><circle cx="23" cy="22" r="1.5"/><circle cx="67" cy="22" r="1.5"/><circle cx="89" cy="22" r="1.5"/><circle cx="23" cy="44" r="1.5"/><circle cx="45" cy="44" r="1.5"/><circle cx="67" cy="44" r="1.5"/><circle cx="89" cy="44" r="1.5"/><circle cx="23" cy="66" r="1.5"/><circle cx="67" cy="66" r="1.5"/><circle cx="89" cy="66" r="1.5"/></g>
+                  <path class="hr-line" d="M23 22H89V66H23Z"/>
+                  <g class="tc-badge tc-a" transform="translate(45,22)"><circle class="tc-halo" r="6.8"/><circle class="tc-outer" r="5.5"/><circle class="tc-core" r="2.0"/></g>
+                  <g class="tc-badge tc-b" transform="translate(45,66)"><path class="tc-halo" d="M0 -8L8 0L0 8L-8 0Z"/><path class="tc-outer" d="M0 -6.4L6.4 0L0 6.4L-6.4 0Z"/><path class="tc-core" d="M0 -2.8L2.8 0L0 2.8L-2.8 0Z"/></g>
+                </svg>
+                <figcaption class="ok-text">✓ Opposite after empty turns</figcaption>
               </figure>
               <figure class="help-fig">
                 <svg viewBox="0 0 112 88" aria-label="Invalid Turncoat loop: two circles connected around a turn with no diamond in between">
@@ -1021,7 +1049,7 @@ export const HELP_CARDS_HTML = `
                   <g class="tc-badge tc-a bad" transform="translate(89,44)"><circle class="tc-halo" r="6.8"/><circle class="tc-outer" r="5.5"/><circle class="tc-core" r="2.0"/></g>
                   <g class="tc-badge tc-b" transform="translate(45,66)"><path class="tc-halo" d="M0 -8L8 0L0 8L-8 0Z"/><path class="tc-outer" d="M0 -6.4L6.4 0L0 6.4L-6.4 0Z"/><path class="tc-core" d="M0 -2.8L2.8 0L0 2.8L-2.8 0Z"/></g>
                 </svg>
-                <figcaption class="bad-text">✕ Same type after turn</figcaption>
+                <figcaption class="bad-text">✕ Same type after turning</figcaption>
               </figure>
             </div>
           </div>

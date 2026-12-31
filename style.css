@@ -656,8 +656,6 @@ button.ghost { background: transparent; }
 :is(#board, .help-fig) .tc-badge.bad .tc-core { fill: var(--clue-bad); }
 :root[data-theme="dark"] :is(#board, .help-fig) .tc-badge.bad .tc-outer { fill: #4a151b; stroke: var(--clue-bad); }
 :root[data-theme="dark"] :is(#board, .help-fig) .tc-badge.bad .tc-core { fill: #ff9494; }
-#board .tc-badge.done,
-#board.solved .tc-badge { opacity: 0.42; }
 svg [hidden] { display: none; }
 .help-fig .hr-num {
   fill: var(--clue-ink); font-size: 13px; font-weight: 700;
