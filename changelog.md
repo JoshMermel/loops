@@ -15,6 +15,14 @@
     comment, the title) is ignored.
 -->
 
+## 2026-12-31 — Loops Originals, streamlined shelves & Patterns
+
+- **New ✨ Loops Originals section**: Four experimental single-loop genres invented for Loops — **⚡ Switchback**, **◐ Innie & Outie**, **●◆ Turncoat**, and **⫽ Corridor & Elbow** — each with a full **500+ puzzle** book spanning gentle `6×6` warm-ups through **Expert**, **Expert+**, and oversized bonus finales.
+- **Streamlined shelves & built-in warm-ups**: Simplified **Simple Loop** (combining Classic givens into one book and promoting **🪞 Symmetry** to a top-level card) and folded separate **Intro** books into the front of each **Simple Loop**, **Originals**, and **Labs** book, with a new **Warm-up** jump chip in **Browse**. *(Solved checkmarks carry over automatically for kept puzzles.)*
+- **🔍 Stuck Endgames in Labs**: Grouped all 9 **Stuck Endgames** workshops together under **🧪 Labs** alongside new experimental genres (**Water Walk**, **Vertex Slitherlink**, **Mukkonn Enn**, and **Maxi Loop**).
+- **💠 Patterns bonus books**: Added curated geometric-motif **Patterns** tasting books under **Bonus** for Slitherlink, Corral, Castle Wall, Geradeweg, Shingoki, and Balance Loop, alongside a refreshed **Masyu Patterns** book.
+- **Puzzle Builder, Sheep & Wolves & polish**: Promoted **🛠 Build** to the top of the Book Picker (pre-filled for whatever family you’re browsing), made **🐑 Sheep & Wolves** the default look for Inside/Outside clues in custom hybrids (with `IN`/`OUT` badges reserved for pure Uchisoto), improved satisfied-clue dimming when Auto-X is off, and trimmed redundant Settings and catalog clutter.
+
 ## 2026-12-28 — Block Slitherlink graduates into Slitherlink
 
 - **Block Slitherlink promoted to Slitherlink**: Moved out of **Labs** into **Slitherlink → Block Slitherlink** (alongside **Sheep & Wolves**) with consistent square-dimension sizing across all 6 books:
