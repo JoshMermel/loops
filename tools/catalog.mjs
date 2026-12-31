@@ -235,31 +235,31 @@ export const MANIFEST_META = {
     {
       name: 'Simple Loop',
       icon: '🔁',
-      blurb: 'Visit every single dot on the grid — Classic givens, Uchisoto, Entry-Exit, Double Back, Detour, Bonus themes, and Hybrids.',
+      blurb: 'Visit every single dot on the grid — Classic givens, Symmetry, Uchisoto, Entry-Exit, Double Back, Detour, and Hybrids.',
       subs: {
         Classic: {
-          icon: '📚',
-          blurb: 'Visit every dot on an 8×8 grid guided by given lines, given walls, or both.',
+          icon: '🔁',
+          blurb: 'Visit every dot on an 8×8 grid guided by given lines, given walls, or both — plus oversized 10×12 bonus finales.',
+        },
+        Symmetry: {
+          icon: '🪞',
+          blurb: 'Mirror and 180° symmetric given lines and walls on a Simple Loop, plus oversized 10×12 bonus finales.',
         },
         Uchisoto: {
           icon: '◐',
-          blurb: 'Created by Naoki Inaba — visit every dot in one single loop while keeping every IN room inside the loop and every OUT room outside.',
+          blurb: 'Created by Naoki Inaba — visit every dot while keeping every IN room inside and every OUT room outside, starting with 6×6 warm-ups.',
         },
         'Entry-Exit': {
           icon: '🚪',
-          blurb: 'Visit every dot in one single loop, entering and exiting every region exactly once (2 border crossings per room).',
+          blurb: 'Visit every dot, entering and exiting every region exactly once (2 border crossings per room), starting with 6×6 warm-ups.',
         },
         'Double Back': {
           icon: '➿',
-          blurb: 'Visit every dot in one single loop, entering and exiting every region exactly twice (4 border crossings per room).',
+          blurb: 'Visit every dot, entering and exiting every region exactly twice (4 border crossings per room), starting with 6×6 warm-ups.',
         },
         Detour: {
           icon: '↪️',
-          blurb: 'Visit every dot in one single loop; each corner number counts the exact number of 90° turns the loop makes inside that region.',
-        },
-        Bonus: {
-          icon: '🎁',
-          blurb: 'Symmetry on a Simple Loop.',
+          blurb: 'Visit every dot; each corner number counts the exact number of 90° turns inside that region, starting with 6×6 warm-ups.',
         },
         Hybrids: hybridsSubFor('Simple Loop'),
       },
@@ -489,12 +489,13 @@ function addClassicFamily({
 
 function addMultiTierBook({
   id, namePrefix, name, label, group, sub, sub2, alsoIn, blurb,
-  tiers = '50,200,200,50', bands, expertPlus, bonusPools, bonusCount = 10, expertPlusPools,
-  balanceGroups, interleaveGroups, maxRun, stratifyMix, mixTargets,
+  tiers = '50,200,200,50', bands, expertPlus, warmupPools, warmupCount = 25, bonusPools, bonusCount = 10, bonusCounts, expertPlusPools,
+  balanceGroups, groupWeights, interleaveGroups, maxRun, stratifyMix, mixTargets,
   pools,
 }) {
   const tierBands = bandsString(bands);
   const glob = pools.map((p) => p.pool).join(',');
+  const warmupGlob = warmupPools ? warmupPools.map((p) => p.pool).join(',') : undefined;
   const bonusGlob = bonusPools ? bonusPools.map((p) => p.pool).join(',') : undefined;
   BOOK_RECIPES.push({
     id,
@@ -509,8 +510,10 @@ function addMultiTierBook({
     tiers,
     ...(tierBands ? { tierBands } : {}),
     ...(expertPlus ? { expertPlus } : {}),
-    ...(bonusGlob ? { bonusGlob, bonusCount } : {}),
+    ...(warmupGlob ? { warmupGlob, warmupCount } : {}),
+    ...(bonusGlob ? { bonusGlob, ...(bonusCounts ? { bonusCounts } : { bonusCount }) } : {}),
     ...(balanceGroups ? { balanceGroups } : {}),
+    ...(groupWeights ? { groupWeights } : {}),
     ...(interleaveGroups ? { interleaveGroups } : {}),
     ...(maxRun ? { maxRun } : {}),
     ...(stratifyMix ? { stratifyMix } : {}),
@@ -522,6 +525,9 @@ function addMultiTierBook({
       ...p,
       buckets: p.buckets || bucketsFrom(p.needs, bands, p.inlineExpertPlus || 0),
     }));
+  }
+  if (warmupPools) {
+    for (const wp of warmupPools) POOL_JOBS.push(makePoolJob(wp));
   }
   if (bonusPools) {
     for (const bp of bonusPools) POOL_JOBS.push(makePoolJob(bp));
@@ -649,30 +655,31 @@ addMultiTierBook({
 
 // ---- Simple Loop
 addMultiTierBook({
-  id: 'simple-lines-8x8', name: 'Given lines (8×8)', label: '➖ Given lines (8×8)', group: 'Simple Loop', sub: 'Classic',
-  bands: [245, 10, 110, 34, 330, 169, 1100],
-  blurb: 'Visit every dot using only permanent pre-filled loop segments.',
-  pools: [{ group: 'full-board', pool: 'full_lines_8x8', cols: 8, rows: 8, style: 'full-lines', needs: [52, 204, 204, 52], budgetSec: 240, perPuzzleMs: 12000 }],
+  id: 'simple-mixed-8x8', name: 'Simple Loop Classic', label: '🔁 Classic (8×8)', group: 'Simple Loop', sub: 'Classic',
+  balanceGroups: true,
+  groupWeights: { full_mixed_8x8: 2, full_lines_8x8: 1, full_walls_8x8: 1 },
+  interleaveGroups: true, maxRun: 2,
+  blurb: '500 Simple Loop puzzles mixing lines & walls (50%), given walls (25%), and given lines (25%), plus oversized 10×12 bonus finales.',
+  pools: [
+    { group: 'full-board', pool: 'full_mixed_8x8', cols: 8, rows: 8, style: 'full-mixed', mixPalette: PAL_SIMPLE_LX, needs: [52, 204, 204, 52], budgetSec: 240, perPuzzleMs: 12000 },
+    { group: 'full-board', pool: 'full_lines_8x8', cols: 8, rows: 8, style: 'full-lines', needs: [52, 204, 204, 52], budgetSec: 240, perPuzzleMs: 12000 },
+    { group: 'full-board', pool: 'full_walls_8x8', cols: 8, rows: 8, style: 'full-walls', needs: [52, 204, 204, 52], budgetSec: 240, perPuzzleMs: 12000 },
+  ],
+  bonusPools: [
+    { group: 'full-board', pool: 'full_mixed_10x12', cols: 10, rows: 12, style: 'full-mixed', mixPalette: PAL_SIMPLE_LX, total: 12, budgetSec: 180, perPuzzleMs: 25000 },
+  ],
 });
 addMultiTierBook({
-  id: 'simple-walls-8x8', name: 'Given walls (8×8)', label: '✕ Given walls (8×8)', group: 'Simple Loop', sub: 'Classic',
-  bands: [255, 10, 95, 34, 390, 161, 950],
-  blurb: 'Visit every dot using only permanent blocked walls (✕).',
-  pools: [{ group: 'full-board', pool: 'full_walls_8x8', cols: 8, rows: 8, style: 'full-walls', needs: [52, 204, 204, 52], budgetSec: 240, perPuzzleMs: 12000 }],
-});
-addMultiTierBook({
-  id: 'simple-mixed-8x8', name: 'Lines & walls (8×8)', label: '🚧 Lines & walls (8×8)', group: 'Simple Loop', sub: 'Classic',
-  bands: [255, 10, 110, 34, 280, 238, 950], stratifyMix: true,
-  blurb: 'Visit every dot guided by a mix of permanent segments and walls.',
-  pools: [{ group: 'full-board', pool: 'full_mixed_8x8', cols: 8, rows: 8, style: 'full-mixed', mixPalette: PAL_SIMPLE_LX, needs: [52, 204, 204, 52], budgetSec: 240, perPuzzleMs: 12000 }],
-});
-addMultiTierBook({
-  id: 'simple-sym-8x8', name: 'Symmetry (8×8)', label: '🪞 Symmetry (8×8)', group: 'Simple Loop', sub: 'Bonus',
+  id: 'simple-sym-8x8', name: 'Simple Loop Symmetry', label: '🪞 Symmetry (8×8)', group: 'Simple Loop', sub: 'Symmetry',
   balanceGroups: true, interleaveGroups: true, maxRun: 2,
-  blurb: 'Mirror and 180° symmetric given lines and walls on a Simple Loop.',
+  blurb: 'Mirror and 180° symmetric given lines and walls on a Simple Loop, plus oversized 10×12 bonus finales.',
   pools: [
     { group: 'variants-token', pool: 'full_sym_rot180_8x8', cols: 8, rows: 8, style: 'full-mixed', layout: 'rot180', needs: [26, 102, 102, 26], budgetSec: 180, perPuzzleMs: 10000 },
     { group: 'variants-token', pool: 'full_sym_mirror_8x8', cols: 8, rows: 8, style: 'full-mixed', layout: 'mirror', needs: [26, 102, 102, 26], budgetSec: 180, perPuzzleMs: 10000 },
+  ],
+  bonusPools: [
+    { group: 'variants-token', pool: 'full_sym_rot180_10x12', cols: 10, rows: 12, style: 'full-mixed', layout: 'rot180', total: 6, budgetSec: 180, perPuzzleMs: 25000 },
+    { group: 'variants-token', pool: 'full_sym_mirror_10x12', cols: 10, rows: 12, style: 'full-mixed', layout: 'mirror', total: 6, budgetSec: 180, perPuzzleMs: 25000 },
   ],
 });
 
@@ -1525,414 +1532,226 @@ for (const [id, name, label, pair, blurb, cfg] of HYBRIDS) {
 
 // ============================================================ Simple Loop Sub-Genres (Uchisoto, Entry-Exit, Double Back, Detour)
 
-BOOK_RECIPES.push({
-  id: 'entryexit-intro',
-  name: 'Entry-Exit intro',
-  label: '🌱 Intro (6×6–6×7)',
-  group: 'Simple Loop',
-  sub: 'Entry-Exit',
-  glob: 'intro_entryexit_6x6,intro_entryexit_6x7',
-  limit: 100,
-  onlyTier: 'Beginner',
-  balanceGroups: true,
-  blurb: 'Small 6×6 and 6×7 Beginner Entry-Exit warm-ups, easiest first.',
-});
-POOL_JOBS.push(
-  makePoolJob({ group: 'labs-entryexit', pool: 'intro_entryexit_6x6', cols: 6, rows: 6, style: 'entry-exit', tier: 'Beginner', total: 55, budgetSec: 90, perPuzzleMs: 6000 }),
-  makePoolJob({ group: 'labs-entryexit', pool: 'intro_entryexit_6x7', cols: 7, rows: 6, style: 'entry-exit', tier: 'Beginner', total: 55, budgetSec: 90, perPuzzleMs: 8000 }),
-);
-
 addMultiTierBook({
   id: 'entryexit-8x8',
-  name: 'Entry-Exit (8×8)',
-  label: '🚪 Entry-Exit (8×8)',
+  name: 'Entry-Exit',
+  label: '🚪 Entry-Exit',
   group: 'Simple Loop',
   sub: 'Entry-Exit',
-  tiers: '50,200,200,50',
-  blurb: '500 Entry-Exit puzzles across all four difficulties (Beginner through Expert), plus oversized 10×12 bonus finales.',
+  tiers: '25,200,200,50',
+  warmupCount: 25,
+  blurb: '25 gentle 6×6 warm-ups followed by 475 8×8 Entry-Exit puzzles (Beginner through Expert), plus oversized 10×12 bonus finales.',
+  warmupPools: [{ group: 'labs-entryexit', pool: 'intro_entryexit_6x6', cols: 6, rows: 6, style: 'entry-exit', tier: 'Beginner', total: 55, budgetSec: 90, perPuzzleMs: 6000 }],
   pools: [{ group: 'labs-entryexit', pool: 'entryexit_8x8', cols: 8, rows: 8, style: 'entry-exit', needs: [52, 204, 204, 52], budgetSec: 420, perPuzzleMs: 12000 }],
   bonusPools: [{ group: 'labs-entryexit', pool: 'entryexit_10x12', cols: 10, rows: 12, style: 'entry-exit', total: 12, budgetSec: 120, perPuzzleMs: 20000 }],
 });
 
-BOOK_RECIPES.push({
-  id: 'doubleback-intro',
-  name: 'Double Back intro',
-  label: '🌱 Intro (6×6–6×7)',
-  group: 'Simple Loop',
-  sub: 'Double Back',
-  glob: 'intro_doubleback_6x6,intro_doubleback_6x7',
-  limit: 100,
-  onlyTier: 'Beginner',
-  balanceGroups: true,
-  blurb: 'Small 6×6 and 6×7 Beginner Double Back warm-ups, easiest first.',
-});
-POOL_JOBS.push(
-  makePoolJob({ group: 'labs-doubleback', pool: 'intro_doubleback_6x6', cols: 6, rows: 6, style: 'double-back', tier: 'Beginner', total: 55, budgetSec: 120, perPuzzleMs: 8000 }),
-  makePoolJob({ group: 'labs-doubleback', pool: 'intro_doubleback_6x7', cols: 7, rows: 6, style: 'double-back', tier: 'Beginner', total: 55, budgetSec: 120, perPuzzleMs: 10000 }),
-);
-
 addMultiTierBook({
   id: 'doubleback-8x8',
-  name: 'Double Back (8×8)',
-  label: '➿ Double Back (8×8)',
+  name: 'Double Back',
+  label: '➿ Double Back',
   group: 'Simple Loop',
   sub: 'Double Back',
-  tiers: '50,200,200,50',
-  expertPlus: 10,
-  blurb: '500 Double Back puzzles across all four difficulties (Beginner through Expert), plus Expert+ and oversized 10×12 bonus finales.',
+  tiers: '25,200,200,50',
+  warmupCount: 25,
+  blurb: '25 gentle 6×6 warm-ups followed by 475 8×8 Double Back puzzles (Beginner through Expert), plus oversized 10×12 bonus finales.',
+  warmupPools: [{ group: 'labs-doubleback', pool: 'intro_doubleback_6x6', cols: 6, rows: 6, style: 'double-back', tier: 'Beginner', total: 55, budgetSec: 120, perPuzzleMs: 8000 }],
   pools: [{ group: 'labs-doubleback', pool: 'doubleback_8x8', cols: 8, rows: 8, style: 'double-back', needs: [52, 204, 204, 52], budgetSec: 480, perPuzzleMs: 12000 }],
-  expertPlusPools: [{ group: 'labs-doubleback', pool: 'doubleback_8x8', cols: 8, rows: 8, style: 'double-back', tier: 'Expert+', totalTier: 12, budgetSec: 180, perPuzzleMs: 15000 }],
   bonusPools: [{ group: 'labs-doubleback', pool: 'doubleback_10x12', cols: 10, rows: 12, style: 'double-back', total: 12, budgetSec: 180, perPuzzleMs: 25000 }],
 });
 
-BOOK_RECIPES.push({
-  id: 'detour-intro',
-  name: 'Detour intro',
-  label: '🌱 Intro (6×6–6×7)',
-  group: 'Simple Loop',
-  sub: 'Detour',
-  glob: 'intro_detour_6x6,intro_detour_6x7',
-  limit: 100,
-  onlyTier: 'Beginner',
-  balanceGroups: true,
-  blurb: 'Small 6×6 and 6×7 Beginner Detour warm-ups, easiest first.',
-});
-POOL_JOBS.push(
-  makePoolJob({ group: 'labs-detour', pool: 'intro_detour_6x6', cols: 6, rows: 6, style: 'detour', tier: 'Beginner', total: 55, budgetSec: 60, perPuzzleMs: 6000 }),
-  makePoolJob({ group: 'labs-detour', pool: 'intro_detour_6x7', cols: 7, rows: 6, style: 'detour', tier: 'Beginner', total: 55, budgetSec: 60, perPuzzleMs: 8000 }),
-);
-
 addMultiTierBook({
   id: 'detour-8x8',
-  name: 'Detour (8×8)',
-  label: '↪️ Detour (8×8)',
+  name: 'Detour',
+  label: '↪️ Detour',
   group: 'Simple Loop',
   sub: 'Detour',
-  tiers: '50,200,200,50',
+  tiers: '25,200,200,50',
+  warmupCount: 25,
   expertPlus: 10,
-  blurb: '500 Detour puzzles across all four difficulties (Beginner through Expert), plus Expert+ and oversized 12×12 bonus finales.',
+  blurb: '25 gentle 6×6 warm-ups followed by 475 8×8 Detour puzzles (Beginner through Expert), plus Expert+ and oversized 12×12 bonus finales.',
+  warmupPools: [{ group: 'labs-detour', pool: 'intro_detour_6x6', cols: 6, rows: 6, style: 'detour', tier: 'Beginner', total: 55, budgetSec: 60, perPuzzleMs: 6000 }],
   pools: [{ group: 'labs-detour', pool: 'detour_8x8', cols: 8, rows: 8, style: 'detour', needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 12000 }],
   expertPlusPools: [{ group: 'labs-detour', pool: 'detour_8x8', cols: 8, rows: 8, style: 'detour', tier: 'Expert+', totalTier: 12, budgetSec: 120, perPuzzleMs: 15000 }],
   bonusPools: [{ group: 'labs-detour', pool: 'detour_12x12', cols: 12, rows: 12, style: 'detour', total: 12, budgetSec: 180, perPuzzleMs: 25000 }],
 });
 
-BOOK_RECIPES.push({
-  id: 'uchisoto-intro',
-  name: 'Uchisoto intro',
-  label: '🌱 Intro (6×6–6×7)',
-  group: 'Simple Loop',
-  sub: 'Uchisoto',
-  glob: 'intro_uchisoto_6x6,intro_uchisoto_6x7',
-  limit: 100,
-  onlyTier: 'Beginner',
-  balanceGroups: true,
-  blurb: 'Small 6×6 and 6×7 Beginner Uchisoto warm-ups (created by Naoki Inaba), easiest first.',
-});
-POOL_JOBS.push(
-  makePoolJob({ group: 'labs-uchisoto', pool: 'intro_uchisoto_6x6', cols: 6, rows: 6, style: 'full-uchisoto', tier: 'Beginner', total: 55, budgetSec: 90, perPuzzleMs: 6000 }),
-  makePoolJob({ group: 'labs-uchisoto', pool: 'intro_uchisoto_6x7', cols: 7, rows: 6, style: 'full-uchisoto', tier: 'Beginner', total: 55, budgetSec: 90, perPuzzleMs: 8000 }),
-);
-
 addMultiTierBook({
   id: 'simple-uchisoto-8x8',
-  name: 'Uchisoto (8×8)',
-  label: '◐ Uchisoto (8×8)',
+  name: 'Uchisoto',
+  label: '◐ Uchisoto',
   group: 'Simple Loop',
   sub: 'Uchisoto',
-  blurb: '500 Uchisoto puzzles (created by Naoki Inaba) across Beginner through Expert — visit every dot while keeping every IN room inside and every OUT room outside.',
+  tiers: '25,200,200,50',
+  warmupCount: 25,
+  blurb: '25 gentle 6×6 warm-ups followed by 475 8×8 Uchisoto puzzles (created by Naoki Inaba) across Beginner through Expert, plus oversized 10×12 bonus finales.',
+  warmupPools: [{ group: 'labs-uchisoto', pool: 'intro_uchisoto_6x6', cols: 6, rows: 6, style: 'full-uchisoto', tier: 'Beginner', total: 55, budgetSec: 90, perPuzzleMs: 6000 }],
   pools: [{ group: 'uchisoto', pool: 'full_uchisoto_8x8', cols: 8, rows: 8, style: 'full-uchisoto', needs: [52, 204, 204, 52], budgetSec: 180, perPuzzleMs: 12000 }],
+  bonusPools: [{ group: 'uchisoto', pool: 'full_uchisoto_10x12', cols: 10, rows: 12, style: 'full-uchisoto', total: 12, budgetSec: 180, perPuzzleMs: 25000 }],
 });
 
 // ============================================================ Labs (Novelties & Playtest Genres)
 
-BOOK_RECIPES.push({
-  id: 'intro-myopia',
-  name: 'Myopia intro',
-  label: '🌱 Intro (6×6–7×7)',
-  group: 'Labs',
-  sub: 'Myopia',
-  glob: 'intro_myopia_6x6,intro_myopia_7x7',
-  limit: 100,
-  onlyTier: 'Beginner',
-  balanceGroups: true,
-  blurb: 'Small 6×6 and 7×7 Beginner Myopia warm-ups, easiest first.',
-});
-POOL_JOBS.push(
-  makePoolJob({ group: 'labs-myopia', pool: 'intro_myopia_6x6', cols: 6, rows: 6, style: 'myopia', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 6000 }),
-  makePoolJob({ group: 'labs-myopia', pool: 'intro_myopia_7x7', cols: 7, rows: 7, style: 'myopia', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 8000 }),
-);
-
 addMultiTierBook({
   id: 'myopia-8x8',
-  name: 'Myopia (8×8)',
-  label: '↔️ Myopia (8×8)',
+  name: 'Myopia',
+  label: '↔️ Myopia',
   group: 'Labs',
   sub: 'Myopia',
-  tiers: '50,200,200,50',
+  tiers: '25,200,200,50',
+  warmupCount: 25,
   stratifyMix: true,
-  blurb: '500 Myopia arrow puzzles across Beginner through Expert, plus oversized 12×12 bonus finales.',
+  blurb: '25 gentle 6×6 warm-ups followed by 475 8×8 Myopia arrow puzzles (Beginner through Expert), plus oversized 12×12 bonus finales.',
+  warmupPools: [{ group: 'labs-myopia', pool: 'intro_myopia_6x6', cols: 6, rows: 6, style: 'myopia', tier: 'Beginner', total: 55, budgetSec: 40, perPuzzleMs: 6000 }],
   pools: [{ group: 'labs-myopia', pool: 'myopia_8x8', cols: 8, rows: 8, style: 'myopia', mixPalette: PAL_MYOPIA_1T, needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 12000 }],
   bonusPools: [{ group: 'labs-myopia', pool: 'myopia_12x12', cols: 12, rows: 12, style: 'myopia', total: 12, budgetSec: 180, perPuzzleMs: 20000 }],
 });
 
-BOOK_RECIPES.push({
-  id: 'dotchi-intro',
-  name: 'Dotchi-Loop intro',
-  label: '🌱 Intro (6×6–6×7)',
-  group: 'Labs',
-  sub: 'Dotchi-Loop',
-  glob: 'intro_dotchi_6x6,intro_dotchi_6x7',
-  limit: 24,
-  onlyTier: 'Beginner',
-  balanceGroups: true,
-  blurb: 'Small 6×6 and 6×7 Beginner Dotchi-Loop warm-ups, easiest first.',
-});
-POOL_JOBS.push(
-  makePoolJob({ group: 'labs-dotchi', pool: 'intro_dotchi_6x6', cols: 6, rows: 6, style: 'dotchi', tier: 'Beginner', total: 16, budgetSec: 45, perPuzzleMs: 6000 }),
-  makePoolJob({ group: 'labs-dotchi', pool: 'intro_dotchi_6x7', cols: 7, rows: 6, style: 'dotchi', tier: 'Beginner', total: 16, budgetSec: 45, perPuzzleMs: 8000 }),
-);
-
 addMultiTierBook({
   id: 'dotchi-8x8',
-  name: 'Dotchi-Loop (8×8)',
-  label: '⚪ Dotchi-Loop (8×8)',
+  name: 'Dotchi-Loop',
+  label: '⚪ Dotchi-Loop',
   group: 'Labs',
   sub: 'Dotchi-Loop',
-  tiers: '4,8,8,4',
-  blurb: '24 Dotchi-Loop tasting puzzles across Beginner through Expert — visit every white circle, skip black circles, and keep all white circles in each room all straight or all turning 90°.',
-  pools: [{ group: 'labs-dotchi', pool: 'dotchi_8x8', cols: 8, rows: 8, style: 'dotchi', needs: [6, 12, 12, 6], budgetSec: 120, perPuzzleMs: 10000 }],
+  tiers: '25,200,200,50',
+  warmupCount: 25,
+  expertPlus: 10,
+  blurb: '25 gentle 6×6 warm-ups followed by 475 8×8 Dotchi-Loop puzzles (Beginner through Expert), plus Expert+ and oversized 10×10 bonus finales.',
+  warmupPools: [{ group: 'labs-dotchi', pool: 'intro_dotchi_6x6', cols: 6, rows: 6, style: 'dotchi', tier: 'Beginner', total: 30, budgetSec: 60, perPuzzleMs: 6000 }],
+  pools: [{ group: 'labs-dotchi', pool: 'dotchi_8x8', cols: 8, rows: 8, style: 'dotchi', needs: [52, 204, 204, 52], budgetSec: 240, perPuzzleMs: 10000 }],
+  expertPlusPools: [{ group: 'labs-dotchi', pool: 'dotchi_8x8', cols: 8, rows: 8, style: 'dotchi', tier: 'Expert+', totalTier: 12, budgetSec: 60, perPuzzleMs: 15000 }],
+  bonusPools: [{ group: 'labs-dotchi', pool: 'dotchi_10x10', cols: 10, rows: 10, style: 'dotchi', total: 12, budgetSec: 180, perPuzzleMs: 20000 }],
 });
-
-BOOK_RECIPES.push({
-  id: 'waterwalk-intro',
-  name: 'Water Walk intro',
-  label: '🌱 Intro (6×6–6×7)',
-  group: 'Labs',
-  sub: 'Water Walk',
-  glob: 'intro_waterwalk_6x6,intro_waterwalk_6x7',
-  limit: 24,
-  onlyTier: 'Beginner',
-  balanceGroups: true,
-  blurb: 'Small 6×6 and 6×7 Beginner Water Walk warm-ups, easiest first.',
-});
-POOL_JOBS.push(
-  makePoolJob({ group: 'labs-waterwalk', pool: 'intro_waterwalk_6x6', cols: 6, rows: 6, style: 'waterwalk', tier: 'Beginner', total: 16, budgetSec: 60, perPuzzleMs: 6000 }),
-  makePoolJob({ group: 'labs-waterwalk', pool: 'intro_waterwalk_6x7', cols: 7, rows: 6, style: 'waterwalk', tier: 'Beginner', total: 16, budgetSec: 60, perPuzzleMs: 8000 }),
-);
 
 addMultiTierBook({
   id: 'waterwalk-8x8',
-  name: 'Water Walk (8×8)',
-  label: '🌊 Water Walk (8×8)',
+  name: 'Water Walk',
+  label: '🌊 Water Walk',
   group: 'Labs',
   sub: 'Water Walk',
-  tiers: '4,8,8,4',
-  blurb: '24 Water Walk tasting puzzles across Beginner through Expert — cross at most 2 consecutive water tiles, and match each numbered circle to its continuous land-section length.',
-  pools: [{ group: 'labs-waterwalk', pool: 'waterwalk_8x8', cols: 8, rows: 8, style: 'waterwalk', needs: [6, 12, 12, 6], budgetSec: 150, perPuzzleMs: 10000 }],
+  tiers: '25,200,200,50',
+  warmupCount: 25,
+  expertPlus: 10,
+  blurb: '25 gentle 6×6 warm-ups followed by 475 8×8 Water Walk puzzles (Beginner through Expert), plus Expert+ and oversized 10×10 bonus finales.',
+  warmupPools: [{ group: 'labs-waterwalk', pool: 'intro_waterwalk_6x6', cols: 6, rows: 6, style: 'waterwalk', tier: 'Beginner', total: 30, budgetSec: 90, perPuzzleMs: 6000 }],
+  pools: [{ group: 'labs-waterwalk', pool: 'waterwalk_8x8', cols: 8, rows: 8, style: 'waterwalk', needs: [52, 204, 204, 52], budgetSec: 420, perPuzzleMs: 10000 }],
+  expertPlusPools: [{ group: 'labs-waterwalk', pool: 'waterwalk_8x8', cols: 8, rows: 8, style: 'waterwalk', tier: 'Expert+', totalTier: 12, budgetSec: 60, perPuzzleMs: 15000 }],
+  bonusPools: [{ group: 'labs-waterwalk', pool: 'waterwalk_10x10', cols: 10, rows: 10, style: 'waterwalk', total: 12, budgetSec: 240, perPuzzleMs: 20000 }],
 });
-
-BOOK_RECIPES.push({
-  id: 'vslither-intro',
-  name: 'Vertex Slitherlink intro',
-  label: '🌱 Intro (5×5–5×6)',
-  group: 'Labs',
-  sub: 'Vertex Slitherlink',
-  glob: 'intro_vslither_6x6,intro_vslither_6x7',
-  limit: 24,
-  onlyTier: 'Beginner',
-  balanceGroups: true,
-  blurb: 'Small 5×5 and 5×6 square (6×6–6×7 dot) Beginner Vertex Slitherlink warm-ups, easiest first.',
-});
-POOL_JOBS.push(
-  makePoolJob({ group: 'labs-vslither', pool: 'intro_vslither_6x6', cols: 6, rows: 6, style: 'vslither', tier: 'Beginner', total: 16, budgetSec: 60, perPuzzleMs: 6000 }),
-  makePoolJob({ group: 'labs-vslither', pool: 'intro_vslither_6x7', cols: 7, rows: 6, style: 'vslither', tier: 'Beginner', total: 16, budgetSec: 60, perPuzzleMs: 8000 }),
-);
 
 addMultiTierBook({
   id: 'vslither-7x7',
-  name: 'Vertex Slitherlink (7×7)',
-  label: '📐 Vertex Slitherlink (7×7)',
+  name: 'Vertex Slitherlink',
+  label: '📐 Vertex Slitherlink',
   group: 'Labs',
   sub: 'Vertex Slitherlink',
-  tiers: '4,8,8,4',
-  blurb: '24 Vertex Slitherlink tasting puzzles (7×7 squares / 8×8 dots) across Beginner through Expert — each bracketed number (0–4) counts how many of its four corners the loop visits.',
-  pools: [{ group: 'labs-vslither', pool: 'vslither_8x8', cols: 8, rows: 8, style: 'vslither', needs: [6, 12, 12, 6], budgetSec: 150, perPuzzleMs: 10000 }],
+  tiers: '25,200,200,50',
+  warmupCount: 25,
+  expertPlus: 10,
+  blurb: '25 gentle 5×5-square warm-ups followed by 475 7×7-square Vertex Slitherlink puzzles (Beginner through Expert), plus Expert+ and oversized 10×10-square bonus finales.',
+  warmupPools: [{ group: 'labs-vslither', pool: 'intro_vslither_6x6', cols: 6, rows: 6, style: 'vslither', tier: 'Beginner', total: 30, budgetSec: 90, perPuzzleMs: 6000 }],
+  pools: [{ group: 'labs-vslither', pool: 'vslither_8x8', cols: 8, rows: 8, style: 'vslither', needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 10000 }],
+  expertPlusPools: [{ group: 'labs-vslither', pool: 'vslither_8x8', cols: 8, rows: 8, style: 'vslither', tier: 'Expert+', totalTier: 12, budgetSec: 60, perPuzzleMs: 15000 }],
+  bonusPools: [{ group: 'labs-vslither', pool: 'vslither_11x11', cols: 11, rows: 11, style: 'vslither', total: 12, budgetSec: 240, perPuzzleMs: 20000 }],
 });
-
-BOOK_RECIPES.push({
-  id: 'mukkonn-intro',
-  name: 'Mukkonn Enn intro',
-  label: '🌱 Intro (6×6–6×7)',
-  group: 'Labs',
-  sub: 'Mukkonn Enn',
-  glob: 'intro_mukkonn_6x6,intro_mukkonn_6x7',
-  limit: 24,
-  onlyTier: 'Beginner',
-  balanceGroups: true,
-  blurb: 'Small 6×6 and 6×7 Beginner Mukkonn Enn warm-ups, easiest first.',
-});
-POOL_JOBS.push(
-  makePoolJob({ group: 'labs-mukkonn', pool: 'intro_mukkonn_6x6', cols: 6, rows: 6, style: 'mukkonn', tier: 'Beginner', total: 16, budgetSec: 60, perPuzzleMs: 6000 }),
-  makePoolJob({ group: 'labs-mukkonn', pool: 'intro_mukkonn_6x7', cols: 7, rows: 6, style: 'mukkonn', tier: 'Beginner', total: 16, budgetSec: 60, perPuzzleMs: 8000 }),
-);
 
 addMultiTierBook({
   id: 'mukkonn-8x8',
-  name: 'Mukkonn Enn (8×8)',
-  label: '🧭 Mukkonn Enn (8×8)',
+  name: 'Mukkonn Enn',
+  label: '🧭 Mukkonn Enn',
   group: 'Labs',
   sub: 'Mukkonn Enn',
-  tiers: '4,8,8,4',
-  blurb: '24 Mukkonn Enn tasting puzzles across Beginner through Expert — full-board loop with directional straight-arm length clues (unused directions ignored).',
-  pools: [{ group: 'labs-mukkonn', pool: 'mukkonn_8x8', cols: 8, rows: 8, style: 'mukkonn', needs: [6, 12, 12, 6], budgetSec: 120, perPuzzleMs: 8000 }],
+  tiers: '25,200,200,50',
+  warmupCount: 25,
+  blurb: '25 gentle 6×6 warm-ups followed by 475 8×8 Mukkonn Enn puzzles (Beginner through Expert), plus oversized 10×12 bonus finales.',
+  warmupPools: [{ group: 'labs-mukkonn', pool: 'intro_mukkonn_6x6', cols: 6, rows: 6, style: 'mukkonn', tier: 'Beginner', total: 30, budgetSec: 60, perPuzzleMs: 6000 }],
+  pools: [{ group: 'labs-mukkonn', pool: 'mukkonn_8x8', cols: 8, rows: 8, style: 'mukkonn', needs: [52, 204, 204, 52], budgetSec: 240, perPuzzleMs: 8000 }],
+  bonusPools: [{ group: 'labs-mukkonn', pool: 'mukkonn_10x12', cols: 10, rows: 12, style: 'mukkonn', total: 12, budgetSec: 180, perPuzzleMs: 20000 }],
 });
-
-BOOK_RECIPES.push({
-  id: 'maxiloop-intro',
-  name: 'Maxi Loop intro',
-  label: '🌱 Intro (6×6–6×7)',
-  group: 'Labs',
-  sub: 'Maxi Loop',
-  glob: 'intro_maxiloop_6x6,intro_maxiloop_6x7',
-  limit: 24,
-  onlyTier: 'Beginner',
-  balanceGroups: true,
-  blurb: 'Small 6×6 and 6×7 Beginner Maxi Loop warm-ups, easiest first.',
-});
-POOL_JOBS.push(
-  makePoolJob({ group: 'labs-maxiloop', pool: 'intro_maxiloop_6x6', cols: 6, rows: 6, style: 'maxiloop', tier: 'Beginner', total: 16, budgetSec: 60, perPuzzleMs: 6000 }),
-  makePoolJob({ group: 'labs-maxiloop', pool: 'intro_maxiloop_6x7', cols: 7, rows: 6, style: 'maxiloop', tier: 'Beginner', total: 16, budgetSec: 60, perPuzzleMs: 8000 }),
-);
 
 addMultiTierBook({
   id: 'maxiloop-8x8',
-  name: 'Maxi Loop (8×8)',
-  label: '📏 Maxi Loop (8×8)',
+  name: 'Maxi Loop',
+  label: '📏 Maxi Loop',
   group: 'Labs',
   sub: 'Maxi Loop',
-  tiers: '4,8,8,4',
-  blurb: '24 Maxi Loop tasting puzzles across Beginner through Expert — each corner number gives the exact maximum number of consecutive dots visited in a single unbroken stay inside that room.',
-  pools: [{ group: 'labs-maxiloop', pool: 'maxiloop_8x8', cols: 8, rows: 8, style: 'maxiloop', needs: [6, 12, 12, 6], budgetSec: 180, perPuzzleMs: 12000 }],
+  tiers: '25,200,200,50',
+  warmupCount: 25,
+  blurb: '25 gentle 6×6 warm-ups followed by 475 8×8 Maxi Loop puzzles (Beginner through Expert), plus oversized 10×10 bonus finales.',
+  warmupPools: [{ group: 'labs-maxiloop', pool: 'intro_maxiloop_6x6', cols: 6, rows: 6, style: 'maxiloop', tier: 'Beginner', total: 30, budgetSec: 90, perPuzzleMs: 6000 }],
+  pools: [{ group: 'labs-maxiloop', pool: 'maxiloop_8x8', cols: 8, rows: 8, style: 'maxiloop', needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 12000 }],
+  bonusPools: [{ group: 'labs-maxiloop', pool: 'maxiloop_10x10', cols: 10, rows: 10, style: 'maxiloop', total: 12, budgetSec: 240, perPuzzleMs: 25000 }],
 });
 
 // ============================================================ Loops Originals (Original In-House Genres)
-BOOK_RECIPES.push({
-  id: 'switchback-intro',
-  name: 'Switchback intro',
-  label: '🌱 Intro (6×6)',
-  group: 'Loops Originals',
-  sub: 'Switchback',
-  glob: 'intro_switchback_6x6',
-  limit: 24,
-  onlyTier: 'Beginner',
-  blurb: 'Small 6×6 Beginner Switchback warm-ups, easiest first.',
-});
-POOL_JOBS.push(
-  makePoolJob({ group: 'labs-switchback', pool: 'intro_switchback_6x6', cols: 6, rows: 6, style: 'switchback', tier: 'Beginner', total: 30, budgetSec: 60, perPuzzleMs: 6000 }),
-);
 
 addMultiTierBook({
   id: 'switchback-8x8',
-  name: 'Switchback (8×8)',
-  label: '⚡ Switchback (8×8 + 10×10)',
+  name: 'Switchback',
+  label: '⚡ Switchback',
   group: 'Loops Originals',
   sub: 'Switchback',
-  tiers: '50,200,200,50',
-  bonusCount: 10,
-  blurb: '500 Switchback puzzles (8×8) across Beginner through Expert, plus 10 larger 10×10 bonus boards — go straight through every badge with matching (U) or opposite (Z) segment ends.',
+  tiers: '25,200,200,50',
+  warmupCount: 25,
+  expertPlus: 10,
+  bonusCounts: [10, 24],
+  blurb: '25 gentle 6×6 warm-ups followed by 475 8×8 Switchback puzzles (Beginner through Expert), plus Expert+ and 10×10 / 10×16 bonus finales.',
+  warmupPools: [{ group: 'labs-switchback', pool: 'intro_switchback_6x6', cols: 6, rows: 6, style: 'switchback', tier: 'Beginner', total: 30, budgetSec: 60, perPuzzleMs: 6000 }],
   pools: [{ group: 'labs-switchback', pool: 'switchback_8x8', cols: 8, rows: 8, style: 'switchback', needs: [65, 250, 250, 65], budgetSec: 900, perPuzzleMs: 10000 }],
-  bonusPools: [{ group: 'labs-switchback', pool: 'switchback_10x10', cols: 10, rows: 10, style: 'switchback', total: 14, budgetSec: 300, perPuzzleMs: 15000 }],
+  expertPlusPools: [{ group: 'labs-switchback', pool: 'switchback_8x8', cols: 8, rows: 8, style: 'switchback', tier: 'Expert+', totalTier: 12, budgetSec: 60, perPuzzleMs: 15000 }],
+  bonusPools: [
+    { group: 'labs-switchback', pool: 'switchback_10x10', cols: 10, rows: 10, style: 'switchback', total: 14, budgetSec: 300, perPuzzleMs: 15000 },
+    { group: 'labs-switchback-large', pool: 'switchback_10x16', cols: 10, rows: 16, style: 'switchback', needs: [3, 2, 13, 6], budgetSec: 420, perPuzzleMs: 25000 },
+  ],
 });
-
-addMultiTierBook({
-  id: 'switchback-10x16',
-  name: 'Switchback (10×16)',
-  label: '🖥️ Large (10×16)',
-  group: 'Loops Originals',
-  sub: 'Switchback',
-  tiers: '3,2,13,6',
-  blurb: '24 big-board 10×16 Switchback puzzles (Beginner through Expert, leaning Hard & Expert) — built for desktop play with long straight shafts and cross-board parity.',
-  pools: [{ group: 'labs-switchback-large', pool: 'switchback_10x16', cols: 10, rows: 16, style: 'switchback', needs: [3, 2, 13, 6], budgetSec: 420, perPuzzleMs: 25000 }],
-});
-
-BOOK_RECIPES.push({
-  id: 'innieoutie-intro',
-  name: 'Innie & Outie intro',
-  label: '🌱 Intro (6×6)',
-  group: 'Loops Originals',
-  sub: 'Innie & Outie',
-  glob: 'intro_innieoutie_6x6',
-  limit: 24,
-  onlyTier: 'Beginner',
-  blurb: 'Small 6×6 Beginner Innie & Outie warm-ups, easiest first.',
-});
-POOL_JOBS.push(
-  makePoolJob({ group: 'labs-innieoutie', pool: 'intro_innieoutie_6x6', cols: 6, rows: 6, style: 'innieoutie', tier: 'Beginner', total: 30, budgetSec: 60, perPuzzleMs: 6000 }),
-);
 
 addMultiTierBook({
   id: 'innieoutie-8x8',
-  name: 'Innie & Outie (8×8)',
-  label: '◐ Innie & Outie (8×8)',
+  name: 'Innie & Outie',
+  label: '◐ Innie & Outie',
   group: 'Loops Originals',
   sub: 'Innie & Outie',
-  tiers: '50,200,200,50',
-  blurb: '500 Innie & Outie puzzles (8×8) across Beginner through Expert — turn 90° at every badge with 3 Inside (solid Innie) or 3 Outside (hollow Outie) squares around it.',
+  tiers: '25,200,200,50',
+  warmupCount: 25,
+  expertPlus: 10,
+  blurb: '25 gentle 6×6 warm-ups followed by 475 8×8 Innie & Outie puzzles (Beginner through Expert), plus Expert+ and oversized 10×10 bonus finales.',
+  warmupPools: [{ group: 'labs-innieoutie', pool: 'intro_innieoutie_6x6', cols: 6, rows: 6, style: 'innieoutie', tier: 'Beginner', total: 30, budgetSec: 60, perPuzzleMs: 6000 }],
   pools: [{ group: 'labs-innieoutie', pool: 'innieoutie_8x8', cols: 8, rows: 8, style: 'innieoutie', needs: [65, 250, 250, 65], budgetSec: 900, perPuzzleMs: 10000 }],
+  expertPlusPools: [{ group: 'labs-innieoutie', pool: 'innieoutie_8x8', cols: 8, rows: 8, style: 'innieoutie', tier: 'Expert+', totalTier: 12, budgetSec: 60, perPuzzleMs: 15000 }],
+  bonusPools: [{ group: 'labs-innieoutie', pool: 'innieoutie_10x10', cols: 10, rows: 10, style: 'innieoutie', total: 12, budgetSec: 240, perPuzzleMs: 20000 }],
 });
-
-BOOK_RECIPES.push({
-  id: 'turncoat-intro',
-  name: 'Turncoat intro',
-  label: '🌱 Intro (6×6)',
-  group: 'Loops Originals',
-  sub: 'Turncoat',
-  glob: 'intro_turncoat_6x6',
-  limit: 24,
-  onlyTier: 'Beginner',
-  blurb: 'Small 6×6 Beginner Turncoat warm-ups, easiest first.',
-});
-POOL_JOBS.push(
-  makePoolJob({ group: 'labs-turncoat', pool: 'intro_turncoat_6x6', cols: 6, rows: 6, style: 'turncoat', tier: 'Beginner', total: 30, budgetSec: 60, perPuzzleMs: 6000 }),
-);
 
 addMultiTierBook({
   id: 'turncoat-8x8',
-  name: 'Turncoat (8×8)',
-  label: '●◆ Turncoat (8×8 + 10×12)',
+  name: 'Turncoat',
+  label: '●◆ Turncoat',
   group: 'Loops Originals',
   sub: 'Turncoat',
-  tiers: '50,200,200,50',
-  bonusCount: 4,
-  blurb: '500 Turncoat puzzles (8×8) across Beginner through Expert, plus 4 big 10×12 desktop bonus boards — go straight through every badge, alternating circle and diamond shafts around the loop.',
+  tiers: '25,200,200,50',
+  warmupCount: 25,
+  expertPlus: 10,
+  bonusCount: 10,
+  blurb: '25 gentle 6×6 warm-ups followed by 475 8×8 Turncoat puzzles (Beginner through Expert), plus Expert+ and oversized 10×12 bonus finales.',
+  warmupPools: [{ group: 'labs-turncoat', pool: 'intro_turncoat_6x6', cols: 6, rows: 6, style: 'turncoat', tier: 'Beginner', total: 30, budgetSec: 60, perPuzzleMs: 6000 }],
   pools: [{ group: 'labs-turncoat', pool: 'turncoat_8x8', cols: 8, rows: 8, style: 'turncoat', needs: [65, 250, 250, 65], budgetSec: 900, perPuzzleMs: 10000 }],
-  bonusPools: [{ group: 'labs-turncoat', pool: 'turncoat_10x12', cols: 10, rows: 12, style: 'turncoat', total: 6, budgetSec: 240, perPuzzleMs: 25000 }],
+  expertPlusPools: [{ group: 'labs-turncoat', pool: 'turncoat_8x8', cols: 8, rows: 8, style: 'turncoat', tier: 'Expert+', totalTier: 12, budgetSec: 60, perPuzzleMs: 15000 }],
+  bonusPools: [{ group: 'labs-turncoat', pool: 'turncoat_10x12', cols: 10, rows: 12, style: 'turncoat', total: 12, budgetSec: 240, perPuzzleMs: 25000 }],
 });
-
-BOOK_RECIPES.push({
-  id: 'corridorelbow-intro',
-  name: 'Corridor & Elbow intro',
-  label: '🌱 Intro (6×6)',
-  group: 'Loops Originals',
-  sub: 'Corridor & Elbow',
-  glob: 'intro_corridorelbow_6x6',
-  limit: 24,
-  onlyTier: 'Beginner',
-  blurb: 'Small 6×6 Beginner Corridor & Elbow warm-ups, easiest first.',
-});
-POOL_JOBS.push(
-  makePoolJob({ group: 'labs-corridorelbow', pool: 'intro_corridorelbow_6x6', cols: 6, rows: 6, style: 'corridorelbow', tier: 'Beginner', total: 30, budgetSec: 60, perPuzzleMs: 6000 }),
-);
 
 addMultiTierBook({
   id: 'corridorelbow-8x8',
-  name: 'Corridor & Elbow (8×8)',
-  label: '⫽ Corridor & Elbow (8×8)',
+  name: 'Corridor & Elbow',
+  label: '⫽ Corridor & Elbow',
   group: 'Loops Originals',
   sub: 'Corridor & Elbow',
-  tiers: '4,8,8,4',
-  blurb: '24 Corridor & Elbow tasting puzzles (8×8) across Beginner through Expert — visit every dot while giving every Corridor 2 opposite edges and every Elbow 2 adjacent edges.',
-  pools: [{ group: 'labs-corridorelbow', pool: 'corridorelbow_8x8', cols: 8, rows: 8, style: 'corridorelbow', needs: [6, 12, 12, 6], budgetSec: 180, perPuzzleMs: 10000 }],
+  tiers: '25,200,200,50',
+  warmupCount: 25,
+  expertPlus: 10,
+  blurb: '25 gentle 6×6 warm-ups followed by 475 8×8 Corridor & Elbow puzzles (Beginner through Expert), plus Expert+ and oversized 10×12 bonus finales.',
+  warmupPools: [{ group: 'labs-corridorelbow', pool: 'intro_corridorelbow_6x6', cols: 6, rows: 6, style: 'corridorelbow', tier: 'Beginner', total: 30, budgetSec: 60, perPuzzleMs: 6000 }],
+  pools: [{ group: 'labs-corridorelbow', pool: 'corridorelbow_8x8', cols: 8, rows: 8, style: 'corridorelbow', needs: [52, 204, 204, 52], budgetSec: 360, perPuzzleMs: 10000 }],
+  expertPlusPools: [{ group: 'labs-corridorelbow', pool: 'corridorelbow_8x8', cols: 8, rows: 8, style: 'corridorelbow', tier: 'Expert+', totalTier: 12, budgetSec: 60, perPuzzleMs: 15000 }],
+  bonusPools: [{ group: 'labs-corridorelbow', pool: 'corridorelbow_10x12', cols: 10, rows: 12, style: 'corridorelbow', total: 12, budgetSec: 180, perPuzzleMs: 20000 }],
 });
 
 

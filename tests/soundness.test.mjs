@@ -99,7 +99,7 @@ function checkSetAgainstSols(P, sols, [kind, idx, val]) {
 
 const SAMPLE_BOOK_IDS = [
   'masyu-8x8-hard', 'masyu-gray', 'masyu-swiss-10x10',
-  'simple-mixed-8x8', 'simple-lines-8x8',
+  'simple-mixed-8x8',
   'slither-7x7-hard', 'slither-sheep-7x7',
   'midloop-7x7-hard', 'castle-7x7-hard', 'castle-allgray-8x8',
   'corral-7x7-hard', 'corral-inout-7x7',

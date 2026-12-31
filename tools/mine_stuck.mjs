@@ -176,7 +176,7 @@ const GENRE_SPECS = [
     id: 'simple',
     pool: 'stuck_simple',
     title: 'Simple Loop',
-    sources: ['data/simple-mixed-8x8.csv', 'data/simple-lines-8x8.csv', 'data/simple-walls-8x8.csv'],
+    sources: ['data/simple-mixed-8x8.csv'],
     epSources: [
       'tools/library/hunt_simple_ep.csv',
     ],

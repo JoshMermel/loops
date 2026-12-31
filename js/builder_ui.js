@@ -83,14 +83,6 @@ const MYOPIA_SUBS = [
   { id: 'ties', label: 'Ties only' },
 ];
 
-const REGION_OPTS = [
-  { id: 'none', label: 'None' },
-  { id: 'entry-exit', label: 'Entry-Exit' },
-  { id: 'double-back', label: 'Double Back' },
-  { id: 'detour', label: 'Detour' },
-  { id: 'maxiloop', label: 'Maxi Loop' },
-];
-
 const GIVENS_OPTS = [
   { id: 'none', label: 'None' },
   { id: 'both', label: 'Segments & ×' },
@@ -259,7 +251,6 @@ export function wireBuilderUI({
     const caps = sizeCapsFor(norm.rows, norm.cols);
     const active = activeElementsOf(norm);
     const validErr = validateRecipe(norm);
-    const hasRegions = norm.regions !== 'none';
     const hasCastle = norm.castle !== 'none';
     const hasSwiss = norm.swiss;
     const isSquare = norm.rows === norm.cols;
@@ -321,8 +312,8 @@ export function wireBuilderUI({
         'div',
         'bld-group-hint',
         caps.isHuge
-          ? 'Boards > 16×16 cap difficulty to Medium and disable Regions & Full board.'
-          : 'Boards > 12×12 cap difficulty to Hard and disable Regions & Full board.',
+          ? 'Boards > 16×16 cap difficulty to Medium and disable Full board.'
+          : 'Boards > 12×12 cap difficulty to Hard and disable Full board.',
       ));
     }
     tierRow.append(tierCol);
@@ -478,14 +469,15 @@ export function wireBuilderUI({
       makePill({
         label: 'Castle Wall',
         active: hasCastle,
-        disabled: searching || hasRegions || hasSwiss,
-        title: hasRegions ? 'Not available with Regions' : hasSwiss ? 'Not available with Swiss cheese holes' : '',
+        disabled: searching || hasSwiss,
+        title: hasSwiss ? 'Not available with Swiss cheese holes' : '',
         onClick: () => setRecipe({ castle: hasCastle ? 'none' : 'mixed' }),
       }),
       makePill({
-        label: 'Uchisoto',
+        label: 'Sheep & Wolves 🐑',
         active: norm.uchisoto,
         disabled: searching,
+        title: 'Keep sheep inside the loop and wolves outside (with Full board only, plays as Uchisoto)',
         onClick: () => setRecipe({ uchisoto: !norm.uchisoto }),
       }),
       makePill({
@@ -539,27 +531,6 @@ export function wireBuilderUI({
       faceGrp.append(subRow);
     }
     secElem.append(faceGrp);
-
-    // 2d. Regions (radio)
-    const regGrp = el('div', 'bld-group');
-    const regHead = el('div', 'bld-group-head');
-    regHead.append(
-      el('span', 'bld-group-name', 'Regions'),
-      el('span', 'bld-group-hint', caps.isLarge ? 'available up to 12×12' : 'pick at most one · requires full board'),
-    );
-    const regPills = el('div', 'bld-pills');
-    for (const opt of REGION_OPTS) {
-      const dis = caps.isLarge && opt.id !== 'none';
-      regPills.append(makePill({
-        label: opt.label,
-        active: norm.regions === opt.id,
-        disabled: searching || dis,
-        title: dis ? 'Regions are available on boards up to 12×12' : '',
-        onClick: () => setRecipe({ regions: opt.id }),
-      }));
-    }
-    regGrp.append(regHead, regPills);
-    secElem.append(regGrp);
     bodyEl.append(secElem);
 
     // ---- 3. Board Modifiers ----
@@ -570,9 +541,9 @@ export function wireBuilderUI({
     fullRow.append(el('span', 'bld-label', 'Full board'));
     const fullPills = el('div', 'bld-pills');
     fullPills.append(makePill({
-      label: hasRegions ? 'Visit every dot (required by Regions)' : 'Visit every dot',
+      label: 'Visit every dot',
       active: norm.fullBoard,
-      disabled: searching || hasRegions || caps.isLarge,
+      disabled: searching || caps.isLarge,
       title: caps.isLarge ? 'Full-board loops are available on boards up to 12×12' : '',
       onClick: () => setRecipe({ fullBoard: !norm.fullBoard }),
     }));
@@ -601,8 +572,8 @@ export function wireBuilderUI({
       symPills.append(makePill({
         label: opt.label,
         active: norm.symmetry === opt.id,
-        disabled: searching || hasRegions || diagDis,
-        title: hasRegions ? 'Not available with Regions' : diagDis ? 'Requires a square board' : '',
+        disabled: searching || diagDis,
+        title: diagDis ? 'Requires a square board' : '',
         onClick: () => setRecipe({ symmetry: opt.id }),
       }));
     }
@@ -615,8 +586,8 @@ export function wireBuilderUI({
     swPills.append(makePill({
       label: 'Swiss cheese holes',
       active: norm.swiss,
-      disabled: searching || hasRegions || hasCastle,
-      title: hasRegions ? 'Not available with Regions' : hasCastle ? 'Not available with Castle Wall' : '',
+      disabled: searching || hasCastle,
+      title: hasCastle ? 'Not available with Castle Wall' : '',
       onClick: () => setRecipe({ swiss: !norm.swiss }),
     }));
     swRow.append(swPills);
@@ -624,7 +595,7 @@ export function wireBuilderUI({
     bodyEl.append(secMod);
 
     // ---- 4. Options (contextual sliders only when applicable) ----
-    const weightedActive = active.filter((k) => k !== 'entry-exit' && k !== 'double-back');
+    const weightedActive = active;
     if (showCircleMix || weightedActive.length >= 2) {
       const secTune = el('section', 'bld-section');
       secTune.append(el('div', 'bld-section-title', 'Balance & Mix'));

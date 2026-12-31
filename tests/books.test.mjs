@@ -84,10 +84,31 @@ test('manifest.json matches every shipped CSV file, count, and section hierarchy
     }
   }
 
-  // Multi-tier Bonus books with oversized finales must classify as oversizedTail (preserving Beginner/Medium/Hard/Expert jump chips)
-  for (const id of ['masyu-white', 'masyu-black', 'masyu-symmetry', 'shingoki-white-8x8', 'shingoki-black-8x8', 'entryexit-8x8', 'doubleback-8x8', 'detour-8x8', 'myopia-8x8']) {
+  // Multi-tier Bonus/Simple Loop/Originals/Labs books with oversized finales must classify as oversizedTail (preserving Warm-up/Beginner/Medium/Hard/Expert jump chips)
+  for (const id of [
+    'masyu-white', 'masyu-black', 'masyu-symmetry', 'shingoki-white-8x8', 'shingoki-black-8x8',
+    'simple-mixed-8x8', 'simple-sym-8x8', 'simple-uchisoto-8x8', 'entryexit-8x8', 'doubleback-8x8', 'detour-8x8',
+    'myopia-8x8', 'dotchi-8x8', 'waterwalk-8x8', 'vslither-7x7', 'mukkonn-8x8', 'maxiloop-8x8',
+    'switchback-8x8', 'innieoutie-8x8', 'turncoat-8x8', 'corridorelbow-8x8',
+  ]) {
     const ps = parseCsv(fs.readFileSync(path.join(root, 'data', `${id}.csv`), 'utf8'));
     assert.equal(classifyBrowseSections(ps).mode, 'oversizedTail', `${id} should keep tier headers before oversized bonus tail`);
+  }
+  for (const id of [
+    'simple-uchisoto-8x8', 'entryexit-8x8', 'doubleback-8x8', 'detour-8x8',
+    'myopia-8x8', 'dotchi-8x8', 'waterwalk-8x8', 'mukkonn-8x8', 'maxiloop-8x8',
+    'switchback-8x8', 'innieoutie-8x8', 'turncoat-8x8', 'corridorelbow-8x8',
+  ]) {
+    const ps = parseCsv(fs.readFileSync(path.join(root, 'data', `${id}.csv`), 'utf8'));
+    const plan = classifyBrowseSections(ps);
+    assert.equal(plan.sections[0].label, 'Warm-up · 6×6', `${id} should start with 6×6 Warm-up section`);
+    assert.equal(plan.sections[1].label, 'Beginner', `${id} should follow Warm-up with Beginner section`);
+  }
+  {
+    const ps = parseCsv(fs.readFileSync(path.join(root, 'data', 'vslither-7x7.csv'), 'utf8'));
+    const plan = classifyBrowseSections(ps);
+    assert.equal(plan.sections[0].label, 'Warm-up · 5×5', 'vslither-7x7 should label 5×5-square Warm-up section');
+    assert.equal(plan.sections[1].label, 'Beginner', 'vslither-7x7 should follow Warm-up with Beginner section');
   }
 
   // Stuck Endgames books with Expert+ tails must classify cleanly as Expert + Expert+ (beyond hints)
@@ -117,7 +138,7 @@ test('manifest.json matches every shipped CSV file, count, and section hierarchy
 
 test('following hints from an empty board solves shipped Beginner and Medium puzzles across sizes and variants', () => {
   const bookIds = [
-    'intro-masyu', 'intro-slither', 'intro-midloop', 'intro-castle', 'intro-corral', 'intro-myopia', 'intro-simple', 'geradeweg-intro', 'shingoki-intro', 'balance-intro', 'entryexit-intro', 'doubleback-intro', 'detour-intro', 'uchisoto-intro', 'dotchi-intro', 'waterwalk-intro', 'vslither-intro', 'mukkonn-intro', 'maxiloop-intro', 'switchback-intro', 'innieoutie-intro', 'turncoat-intro', 'corridorelbow-intro',
+    'intro-masyu', 'intro-slither', 'intro-midloop', 'intro-castle', 'intro-corral', 'intro-simple', 'geradeweg-intro', 'shingoki-intro', 'balance-intro',
     'masyu-8x8-beginner', 'masyu-8x8-medium', 'masyu-12x12-beginner', 'masyu-12x12-medium',
     'masyu-12x20-beginner', 'masyu-12x20-medium',
     'masyu-16x24-beginner', 'masyu-16x24-medium',
@@ -127,7 +148,7 @@ test('following hints from an empty board solves shipped Beginner and Medium puz
     'slither-16x24-beginner', 'slither-16x24-medium',
     'hybrid-slither-masyu',
     'hybrid-slither-simple',
-    'simple-sym-8x8',
+    'simple-mixed-8x8', 'simple-sym-8x8', 'simple-uchisoto-8x8', 'entryexit-8x8', 'doubleback-8x8', 'detour-8x8',
     'slither-swiss-10x10', 'slither-sym-9x9', 'slither-all3-8x8', 'slither-no3-7x7', 'slither-odd-7x7', 'slither-patterns', 'slither-sheep-7x7', 'slither-sheep-10x10', 'slither-sheep-10x16',
     'blockslither-intro', 'blockslither-jigsaw-8x8', 'blockslither-jigsaw-10x10', 'blockslither-pentomino', 'blockslither-center-8x8', 'blockslither-quad-12x12',
     'midloop-7x7-beginner', 'midloop-7x7-medium',
@@ -152,7 +173,8 @@ test('following hints from an empty board solves shipped Beginner and Medium puz
     'hybrid-geradeweg-masyu', 'hybrid-geradeweg-slither', 'hybrid-geradeweg-midloop', 'hybrid-geradeweg-castle', 'hybrid-geradeweg-corral', 'hybrid-geradeweg-simple',
     'hybrid-shingoki-masyu', 'hybrid-shingoki-slither', 'hybrid-shingoki-midloop', 'hybrid-shingoki-castle', 'hybrid-shingoki-corral', 'hybrid-shingoki-simple', 'hybrid-geradeweg-shingoki',
     'hybrid-balance-masyu', 'hybrid-balance-slither', 'hybrid-balance-midloop', 'hybrid-balance-castle', 'hybrid-balance-corral', 'hybrid-balance-simple', 'hybrid-geradeweg-balance', 'hybrid-shingoki-balance',
-    'myopia-8x8',
+    'myopia-8x8', 'dotchi-8x8', 'waterwalk-8x8', 'vslither-7x7', 'mukkonn-8x8', 'maxiloop-8x8',
+    'switchback-8x8', 'innieoutie-8x8', 'turncoat-8x8', 'corridorelbow-8x8',
     'masyu-gray', 'masyu-swiss-10x10', 'hybrid-masyu-simple',
   ];
   for (const id of bookIds) {
@@ -328,6 +350,7 @@ test('tools/catalog.mjs BOOK_RECIPES and POOL_JOBS match manifest.json with zero
   const recipePools = new Set();
   for (const r of BOOK_RECIPES) {
     for (const p of r.glob.split(',')) recipePools.add(p);
+    if (r.warmupGlob) for (const p of r.warmupGlob.split(',')) recipePools.add(p);
     if (r.bonusGlob) for (const p of r.bonusGlob.split(',')) recipePools.add(p);
   }
   const jobPools = new Set();

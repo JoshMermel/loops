@@ -215,7 +215,6 @@ const EMPTY_BUILDER_ELEMENTS = {
   castle: 'none',
   uchisoto: false,
   myopia: 'none',
-  regions: 'none',
   fullBoard: false,
   givens: 'none',
   swiss: false,
@@ -251,14 +250,10 @@ export function builderPresetForPath(path) {
   if (g === 'Labs') {
     if (sub === 'Myopia') return { ...EMPTY_BUILDER_ELEMENTS, myopia: 'standard' };
     if (sub === 'Vertex Slitherlink') return { ...EMPTY_BUILDER_ELEMENTS, vslither: true };
-    if (sub === 'Maxi Loop') return { ...EMPTY_BUILDER_ELEMENTS, regions: 'maxiloop' };
     return null;
   }
   if (g === 'Simple Loop') {
     if (sub === 'Uchisoto') return { ...EMPTY_BUILDER_ELEMENTS, uchisoto: true, fullBoard: true };
-    if (sub === 'Entry-Exit') return { ...EMPTY_BUILDER_ELEMENTS, regions: 'entry-exit' };
-    if (sub === 'Double Back') return { ...EMPTY_BUILDER_ELEMENTS, regions: 'double-back' };
-    if (sub === 'Detour') return { ...EMPTY_BUILDER_ELEMENTS, regions: 'detour' };
   }
   if (g === 'Slitherlink' && sub === 'Sheep & Wolves') {
     return { ...EMPTY_BUILDER_ELEMENTS, slither: 'standard', uchisoto: true };
@@ -463,26 +458,74 @@ export function renderBookPickerDom({
 
 const TIER_ORDER = ['Beginner', 'Medium', 'Hard', 'Expert', 'Expert+ (beyond hints)'];
 
+const usesSquareDimsAny = (P) => {
+  if (!P) return false;
+  const has = (flag, field) => Boolean(P[flag] ?? (P[field] && P[field].length));
+  return Boolean(
+    (has('hasSlither', 'slither') || has('hasCorral', 'corral') || has('hasVslither', 'vslither'))
+    && !(P.clueCells ? P.clueCells.length : (P.clues && P.clues.length))
+    && !P.fullBoard && !has('hasVoids', 'voids')
+    && !has('hasMidloop', 'midloop') && !has('hasCastle', 'castle')
+    && !has('hasGeradeweg', 'geradeweg') && !has('hasShingoki', 'shingoki') && !has('hasBalance', 'balance')
+    && !has('hasMyopia', 'myopia') && !has('hasInout', 'inout') && !has('hasBlockSlither', 'blocks')
+    && !has('hasRegions', 'regions') && !has('hasWaterwalk', 'waterwalk')
+    && !has('hasSwitchback', 'switchback') && !has('hasInnieOutie', 'innieoutie') && !has('hasTurncoat', 'turncoat')
+    && !has('hasCorridorElbow', 'corridorelbow') && !has('hasMukkonn', 'mukkonn') && !has('hasDotchi', 'dotchi'),
+  );
+};
+
+const dimsLabelOf = (P) => {
+  const sq = usesSquareDimsAny(P);
+  return `${sq ? P.cols - 1 : P.cols}×${sq ? P.rows - 1 : P.rows}`;
+};
+
 /** Pure section classifier for Browse grid headers and jump-pill intervals. */
 export function classifyBrowseSections(puzzles) {
   const tierLabel = (P) => (beyondHints(P) ? 'Expert+ (beyond hints)' : P.tier);
   const inOrder = (vals) => new Set(vals).size > 1 && vals.every((v, i) => i === 0 || v >= vals[i - 1]);
-  const mainArea = puzzles.length ? puzzles[0].rows * puzzles[0].cols : 0;
-  const mainPuzzles = puzzles.filter((P) => P.rows * P.cols === mainArea);
-  const tailPuzzles = puzzles.slice(mainPuzzles.length);
-  const hasOversizedTail = mainPuzzles.length > 0 && tailPuzzles.length > 0
-    && mainPuzzles.every((P, idx) => puzzles[idx] === P)
+  const firstNonBeg = puzzles.find((P) => P.tier && P.tier !== 'Beginner');
+  const mainArea = firstNonBeg
+    ? firstNonBeg.rows * firstNonBeg.cols
+    : (puzzles.length ? puzzles[0].rows * puzzles[0].cols : 0);
+
+  let warmEnd = 0;
+  if (firstNonBeg) {
+    while (warmEnd < puzzles.length) {
+      const P = puzzles[warmEnd];
+      const a = P.rows * P.cols;
+      if (a >= mainArea || P.tier !== 'Beginner') break;
+      if (warmEnd > 0 && a < puzzles[warmEnd - 1].rows * puzzles[warmEnd - 1].cols) break;
+      warmEnd++;
+    }
+  }
+  let mainEnd = warmEnd;
+  while (mainEnd < puzzles.length && puzzles[mainEnd].rows * puzzles[mainEnd].cols === mainArea) mainEnd++;
+
+  const warmupPuzzles = puzzles.slice(0, warmEnd);
+  const mainPuzzles = puzzles.slice(warmEnd, mainEnd);
+  const tailPuzzles = puzzles.slice(mainEnd);
+  const hasWarmup = warmupPuzzles.length > 0;
+  const hasTail = tailPuzzles.length > 0
     && tailPuzzles.every((P) => P.rows * P.cols > mainArea)
-    && !tailPuzzles.every(beyondHints)
+    && !tailPuzzles.every(beyondHints);
+  const validBounds = (hasWarmup || hasTail)
+    && mainPuzzles.length > 0
+    && (hasTail || tailPuzzles.length === 0)
     && mainPuzzles.every((P) => P.tier)
     && inOrder(mainPuzzles.map((P) => TIER_ORDER.indexOf(tierLabel(P))));
-  const byTier = !hasOversizedTail && puzzles.every((P) => P.tier) && inOrder(puzzles.map((P) => TIER_ORDER.indexOf(tierLabel(P))));
-  const bySize = !hasOversizedTail && !byTier && inOrder(puzzles.map((P) => P.rows * P.cols));
+
+  const hasOversizedTail = validBounds && hasTail;
+  const hasWarmupPrefix = validBounds && hasWarmup;
+  const byTier = !validBounds && puzzles.every((P) => P.tier) && inOrder(puzzles.map((P) => TIER_ORDER.indexOf(tierLabel(P))));
+  const bySize = !validBounds && !byTier && inOrder(puzzles.map((P) => P.rows * P.cols));
 
   const sectionOf = (P) => (
-    hasOversizedTail ? (P.rows * P.cols > mainArea ? `Bonus · ${P.cols}×${P.rows}` : tierLabel(P))
+    validBounds
+      ? (P.rows * P.cols < mainArea ? `Warm-up · ${dimsLabelOf(P)}`
+        : P.rows * P.cols > mainArea ? `Bonus · ${dimsLabelOf(P)}`
+        : tierLabel(P))
       : byTier ? tierLabel(P)
-      : bySize ? `${P.cols}×${P.rows}`
+      : bySize ? dimsLabelOf(P)
       : null
   );
 
@@ -496,16 +539,28 @@ export function classifyBrowseSections(puzzles) {
     }
   }
 
+  const warmupSections = sections.filter((s) => s.label.startsWith('Warm-up · ')).length;
   let jumps = [];
   if (sections.length > 1 && puzzles.length > 60) {
-    jumps = sections.map((s) => ({ label: s.label.replace(' (beyond hints)', ''), targetKind: 'section', index: s.index }));
+    jumps = sections.map((s) => ({
+      label: warmupSections === 1 && s.label.startsWith('Warm-up · ')
+        ? 'Warm-up'
+        : s.label.replace(' (beyond hints)', ''),
+      targetKind: 'section',
+      index: s.index,
+    }));
   } else if (puzzles.length > 100) {
     const step = puzzles.length > 600 ? 200 : 100;
     for (let k = 0; k < puzzles.length; k += step) {
       jumps.push({ label: `${k + 1}–${Math.min(puzzles.length, k + step)}`, targetKind: 'tile', index: k });
     }
   }
-  return { mode: hasOversizedTail ? 'oversizedTail' : byTier ? 'tier' : bySize ? 'size' : 'flat', sectionOf, sections, jumps };
+  const mode = hasOversizedTail ? 'oversizedTail'
+    : hasWarmupPrefix ? 'warmupPrefix'
+    : byTier ? 'tier'
+    : bySize ? 'size'
+    : 'flat';
+  return { mode, sectionOf, sections, jumps };
 }
 
 /** Group Armory rule examples into ordered puzzle-family sections for Browse. */
@@ -652,7 +707,7 @@ export function renderBrowseDom({
     b.type = 'button';
     b.className = 'browse-tile' + (done ? ' bt-solved' : started ? ' bt-in-progress' : '') + (i === currentIdx ? ' bt-current' : '');
     b.textContent = i + 1;
-    const what = `${P.name} · ${P.cols}×${P.rows}${P.tier ? ' · ' + P.tier : ''}`;
+    const what = `${P.name} · ${dimsLabelOf(P)}${P.tier ? ' · ' + P.tier : ''}`;
     b.title = what;
     b.setAttribute('aria-label', `Puzzle ${i + 1}, ${what}${done ? ' (solved)' : started ? ' (in progress)' : ''}`);
     b.addEventListener('click', () => onPick(i));

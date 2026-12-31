@@ -26,10 +26,6 @@ import { allowedInnieOutie } from './innieoutie.js';
 import { allowedTurncoat } from './turncoat.js';
 import { allowedCorridorElbow } from './corridorelbow.js';
 import { allVslitherClues } from './vslither.js';
-import {
-  extractCycleOrder, randomOrganicRegions, randomEntryExitPartition,
-  buildRegionVisitsClues, buildDetourClues, buildMaxiloopClues,
-} from './regions.js';
 import { generatePuzzle } from '../generator.js';
 import { facesFromSolvedLoop } from '../marks.js';
 
@@ -53,7 +49,6 @@ export const BUILDER_DEFAULTS = {
   castle: 'none',       // 'none' | 'mixed' | 'gray' | 'white' | 'black'
   uchisoto: false,
   myopia: 'none',       // 'none' | 'standard' | 'ties'
-  regions: 'none',      // 'none' | 'entry-exit' | 'double-back' | 'detour' | 'maxiloop'
   fullBoard: false,
   givens: 'none',       // 'none' | 'both' | 'segments' | 'crosses'
   symmetry: 'none',     // 'none' | 'any' | 'rot180' | 'mirror' | 'transpose'
@@ -76,12 +71,8 @@ export const ELEMENT_LABELS = {
   corridorelbow: 'Corridor & Elbow',
   corral: 'Corral',
   castle: 'Castle Wall',
-  uchisoto: 'Uchisoto',
+  uchisoto: 'Sheep & Wolves',
   myopia: 'Myopia',
-  'entry-exit': 'Entry-Exit',
-  'double-back': 'Double Back',
-  detour: 'Detour',
-  maxiloop: 'Maxi Loop',
   givens: 'Pre-filled marks',
 };
 
@@ -91,7 +82,6 @@ const VALID_BALANCE_SUBS = ['none', 'wb', 'unnumbered', 'white', 'black'];
 const VALID_MIDLOOP_SUBS = ['none', 'both', 'even', 'odd'];
 const VALID_SLITHER_SUBS = ['none', 'standard', 'all3', 'odd', 'no3'];
 const VALID_CORRAL_SUBS = ['none', 'in', 'out', 'inout', 'inout-gray', 'gray'];
-const VALID_REGION_SUBS = ['none', 'entry-exit', 'double-back', 'detour', 'maxiloop'];
 
 export const MAX_BUILDER_DIM = 20;
 
@@ -122,6 +112,7 @@ export function normalizeRecipe(raw = {}) {
   }
   delete r.circle;
   delete r.circleSub;
+  delete r.regions;
   r.rows = Math.max(5, Math.min(MAX_BUILDER_DIM, Math.trunc(Number(r.rows) || 8)));
   r.cols = Math.max(5, Math.min(MAX_BUILDER_DIM, Math.trunc(Number(r.cols) || 8)));
   if (!['Any', 'Beginner', 'Medium', 'Hard', 'Expert'].includes(r.targetTier)) r.targetTier = 'Medium';
@@ -144,7 +135,6 @@ export function normalizeRecipe(raw = {}) {
   if (!['none', 'mixed', 'gray', 'white', 'black'].includes(r.castle)) r.castle = 'none';
   r.uchisoto = Boolean(r.uchisoto);
   if (!['none', 'standard', 'ties'].includes(r.myopia)) r.myopia = 'none';
-  if (!VALID_REGION_SUBS.includes(r.regions)) r.regions = 'none';
   if (!['none', 'both', 'segments', 'crosses'].includes(r.givens)) r.givens = 'none';
   if (!['none', 'any', 'rot180', 'mirror', 'transpose'].includes(r.symmetry)) r.symmetry = 'none';
   r.fullBoard = Boolean(r.fullBoard);
@@ -155,17 +145,10 @@ export function normalizeRecipe(raw = {}) {
   // Structural compatibility constraints
   const caps = sizeCapsFor(r.rows, r.cols);
   if (caps.isLarge) {
-    r.regions = 'none';
     r.fullBoard = false;
     if (r.targetTier !== 'Any' && TIERS.indexOf(r.targetTier) > TIERS.indexOf(caps.maxTier)) {
       r.targetTier = caps.maxTier;
     }
-  }
-  if (r.regions !== 'none') {
-    r.fullBoard = true;
-    r.symmetry = 'none';
-    r.swiss = false;
-    r.castle = 'none';
   }
   if (r.castle !== 'none') {
     r.swiss = false;
@@ -194,7 +177,6 @@ export function activeElementsOf(recipe) {
   if (recipe.castle !== 'none') out.push('castle');
   if (recipe.uchisoto) out.push('uchisoto');
   if (recipe.myopia !== 'none') out.push('myopia');
-  if (recipe.regions !== 'none') out.push(recipe.regions);
   if (recipe.givens !== 'none') out.push('givens');
   return out;
 }
@@ -246,15 +228,17 @@ export function describeRecipe(rawRecipe) {
     const cs = { mixed: '', gray: ' (All Gray)', white: ' (All White)', black: ' (All Black)' }[recipe.castle] || '';
     parts.push(`Castle Wall${cs}`);
   }
-  if (recipe.uchisoto) parts.push('Uchisoto');
+  if (recipe.uchisoto) {
+    const pureUchisoto = recipe.fullBoard && activeElementsOf(recipe).length === 1;
+    parts.push(pureUchisoto ? 'Uchisoto' : 'Sheep & Wolves');
+  }
   if (recipe.myopia !== 'none') parts.push(recipe.myopia === 'ties' ? 'Myopia (Ties)' : 'Myopia');
-  if (recipe.regions !== 'none') parts.push(ELEMENT_LABELS[recipe.regions]);
   if (recipe.givens !== 'none') {
     const gs = { both: 'Segments & ×', segments: 'Segments', crosses: '× marks' }[recipe.givens];
     parts.push(gs);
   }
   const mods = [];
-  if (recipe.fullBoard && recipe.regions === 'none') mods.push('Full board');
+  if (recipe.fullBoard) mods.push('Full board');
   if (recipe.symmetry !== 'none') {
     const symLbl = { any: 'Symmetric', rot180: '180° sym', mirror: 'Mirror sym', transpose: 'Diagonal sym' }[recipe.symmetry] || recipe.symmetry;
     mods.push(symLbl);
@@ -363,10 +347,6 @@ function matchBuiltinStyle(recipe, symLayout) {
     if (el === 'myopia' && !recipe.fullBoard && !recipe.swiss && symLayout !== 'transpose') {
       return { style: recipe.myopia === 'ties' ? 'myopia-ties' : 'myopia', layout: symLayout, targetMix: null };
     }
-    if (el === 'entry-exit') return { style: 'entry-exit', layout: 'none', targetMix: null };
-    if (el === 'double-back') return { style: 'double-back', layout: 'none', targetMix: null };
-    if (el === 'detour') return { style: 'detour', layout: 'none', targetMix: null };
-    if (el === 'maxiloop') return { style: 'maxiloop', layout: 'none', targetMix: null };
     if (el === 'givens' && recipe.fullBoard) {
       if (recipe.swiss && symLayout === 'none' && recipe.givens === 'both') return { style: 'full-swiss', layout: 'none', targetMix: null };
       if (recipe.swiss || symLayout === 'transpose') return null;
@@ -378,7 +358,7 @@ function matchBuiltinStyle(recipe, symLayout) {
 }
 
 /** Assemble a `compile()`-ready raw puzzle object from a subset of composable units. */
-function assembleFromUnits(recipe, name, units, { baseVoids = [], regions = null, regionVisits = null, detour = null, maxiloop = null } = {}) {
+function assembleFromUnits(recipe, name, units, { baseVoids = [] } = {}) {
   const clues = [];
   const geradeweg = [];
   const shingoki = [];
@@ -395,8 +375,6 @@ function assembleFromUnits(recipe, name, units, { baseVoids = [], regions = null
   const inout = [];
   const myopia = [];
   const givens = [];
-  const detourUnits = [];
-  const maxiloopUnits = [];
 
   for (let u = 0; u < units.length; u++) {
     const items = units[u].items;
@@ -419,15 +397,11 @@ function assembleFromUnits(recipe, name, units, { baseVoids = [], regions = null
         case 'inout': inout.push(it.data); break;
         case 'myopia': myopia.push(it.data); break;
         case 'given': givens.push(it.data); break;
-        case 'detour': detourUnits.push(it.data); break;
-        case 'maxiloop': maxiloopUnits.push(it.data); break;
       }
     }
   }
 
   const voids = [...baseVoids];
-  const finalDetour = detourUnits.length ? detourUnits : detour;
-  const finalMaxiloop = maxiloopUnits.length ? maxiloopUnits : maxiloop;
 
   return {
     name,
@@ -451,10 +425,6 @@ function assembleFromUnits(recipe, name, units, { baseVoids = [], regions = null
     ...(givens.length ? { givens } : {}),
     ...(voids.length ? { voids } : {}),
     ...(recipe.fullBoard ? { fullBoard: true } : {}),
-    ...(regions ? { regions } : {}),
-    ...(regionVisits ? { regionVisits } : {}),
-    ...(finalDetour && finalDetour.length ? { detour: finalDetour } : {}),
-    ...(finalMaxiloop && finalMaxiloop.length ? { maxiloop: finalMaxiloop } : {}),
   };
 }
 
@@ -551,19 +521,6 @@ function sampleLoopForRecipe(recipe, symLayout, rand) {
   const N = rows * cols;
   const fr = rows - 1, fc = cols - 1;
   const minLoopCells = fullBoard ? N : Math.max(8, Math.floor(N * 0.50));
-
-  // Case 0: Double Back regions (sample regions first so the loop satisfies 2 visits per region!)
-  if (recipe.regions === 'double-back') {
-    const numRegions = Math.max(4, Math.round(N / 5));
-    const regions = randomOrganicRegions(rows, cols, rand, { numRegions, minSize: 2 });
-    if (!regions) return null;
-    const regionVisits = buildRegionVisitsClues(rows, cols, regions, 2);
-    const dbEmpty = compile({ name: 'c_db', rows, cols, clues: [], fullBoard: true, regions, regionVisits });
-    const solRes = solve(dbEmpty, { limit: 1, maxNodes: 8000, rng: rand });
-    if (!solRes.count) return null;
-    const empty = compile({ name: 'c_rect', rows, cols, clues: [], fullBoard: true });
-    return { empty, edges: solRes.solutions[0].e, baseVoids: [], castleInit: null, preRegions: regions, preRegionVisits: regionVisits };
-  }
 
   // Case 1: Castle Wall active (uses voided tile vertices)
   if (castle !== 'none') {
@@ -680,7 +637,7 @@ function sampleLoopForRecipe(recipe, symLayout, rand) {
 }
 
 /** Build symmetry-grouped composable clue units for all active elements in `recipe`. */
-function extractComposableUnits(recipe, empty, edges, symLayout, castleInit, rand, sampled = null) {
+function extractComposableUnits(recipe, empty, edges, symLayout, castleInit, rand) {
   const { rows, cols } = recipe;
   const fr = rows - 1, fc = cols - 1;
   const units = [];
@@ -981,40 +938,7 @@ function extractComposableUnits(recipe, empty, edges, symLayout, castleInit, ran
     }
   }
 
-  // 6. Regions (Entry-Exit / Double Back / Detour / Maxi Loop)
-  let regions = null, regionVisits = null;
-  const detour = null;
-  const maxiloop = null;
-  if (recipe.regions !== 'none') {
-    const N = rows * cols;
-    const numRegions = Math.max(4, Math.round(N / (recipe.regions === 'entry-exit' ? 5.5 : 5)));
-    if (recipe.regions === 'entry-exit') {
-      const cyc = extractCycleOrder(empty, edges);
-      if (!cyc) return null;
-      const part = randomEntryExitPartition(rows, cols, cyc, rand, { numRegions, minSize: 2, maxSize: 8 });
-      if (!part || !part.regions) return null;
-      regions = part.regions;
-      regionVisits = buildRegionVisitsClues(rows, cols, regions, 1);
-    } else if (recipe.regions === 'double-back') {
-      regions = sampled && sampled.preRegions ? sampled.preRegions : randomOrganicRegions(rows, cols, rand, { numRegions, minSize: 2 });
-      if (!regions) return null;
-      regionVisits = sampled && sampled.preRegionVisits ? sampled.preRegionVisits : buildRegionVisitsClues(rows, cols, regions, 2);
-      const testP = compile({ name: 'rv_chk', rows, cols, clues: [], fullBoard: true, regions, regionVisits });
-      if (!isSolved(testP, edges)) return null;
-    } else if (recipe.regions === 'detour') {
-      regions = randomOrganicRegions(rows, cols, rand, { numRegions, minSize: 2 });
-      if (!regions) return null;
-      const rawDet = buildDetourClues(empty, regions, edges);
-      for (const d of rawDet) units.push({ family: 'detour', subKey: 'detour', items: [{ kind: 'detour', data: d }] });
-    } else if (recipe.regions === 'maxiloop') {
-      regions = randomOrganicRegions(rows, cols, rand, { numRegions, minSize: 2 });
-      if (!regions) return null;
-      const rawMx = buildMaxiloopClues(empty, regions, edges);
-      for (const mx of rawMx) units.push({ family: 'maxiloop', subKey: 'maxiloop', items: [{ kind: 'maxiloop', data: mx }] });
-    }
-  }
-
-  return { units, regions, regionVisits, detour, maxiloop };
+  return { units };
 }
 
 /** Sub-keys that must have at least one surviving unit in the finished puzzle for this recipe. */
@@ -1135,7 +1059,7 @@ export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed =
   const wantTier = recipe.targetTier === 'Any' ? null : recipe.targetTier;
   const wantIdx = wantTier ? TIERS.indexOf(wantTier) : -1;
   const active = activeElementsOf(recipe);
-  const needsHybridCheck = active.length >= 2 || (recipe.fullBoard && active.length === 1 && recipe.regions === 'none');
+  const needsHybridCheck = active.length >= 2 || (recipe.fullBoard && active.length === 1);
   const namePrefix = `CUSTOM-${recipe.cols}X${recipe.rows}`;
 
   let bestFallback = null;
@@ -1236,11 +1160,10 @@ export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed =
   const effectiveMaxTier = maxTierIdx;
   const isWithin = (r) => r.solved && TIERS.indexOf(r.tier) <= effectiveMaxTier;
 
-  // Normalized target weights map (sums to 1.0) for orderUnitsByMix (exclude non-prunable region partitions)
+  // Normalized target weights map (sums to 1.0) for orderUnitsByMix
   const rawWeights = {};
   let totalW = 0;
   for (const el of active) {
-    if (el === 'entry-exit' || el === 'double-back') continue;
     const w = Math.max(0.2, Number(recipe.weights[el] ?? 3));
     if (el === 'masyu' && recipe.masyu === 'gray') {
       rawWeights['masyu:G'] = w * 0.35;
@@ -1286,18 +1209,14 @@ export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed =
     const sampled = sampleLoopForRecipe(recipe, symLayout, rand);
     if (!sampled) continue;
 
-    const extracted = extractComposableUnits(recipe, sampled.empty, sampled.edges, symLayout, sampled.castleInit, rand, sampled);
+    const extracted = extractComposableUnits(recipe, sampled.empty, sampled.edges, symLayout, sampled.castleInit, rand);
     if (!extracted) continue;
-    const { units, regions, regionVisits, detour, maxiloop } = extracted;
-    if (!units.length && !regions) continue;
+    const { units } = extracted;
+    if (!units.length) continue;
 
     const ordered = orderUnitsByMix(units, (u) => u.subKey, targetWeights, rand);
     const makeRaw = (subUnits) => assembleFromUnits(recipe, `${namePrefix}-${baseSeed % 10000}`, subUnits, {
       baseVoids: sampled.baseVoids,
-      regions,
-      regionVisits,
-      detour,
-      maxiloop,
     });
 
     const P0 = compile(makeRaw(ordered));
@@ -1425,7 +1344,6 @@ export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed =
 
     // Verify all selected elements and requested sub-options survived pruning
     const present = new Set(finalUnits.map((u) => u.family));
-    if (regions) present.add(recipe.regions);
     const allPresent = active.every((el) => present.has(el)) && recipeMatchesPuzzle(recipe, P);
     if (!allPresent) continue;
 

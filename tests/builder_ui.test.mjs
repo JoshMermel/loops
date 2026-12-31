@@ -253,25 +253,26 @@ test('wireBuilderUI synchronizes recipe controls, handles exact/fallback/cancel/
 
     const findBtn = (root, label) => root.querySelectorAll('button').find((b) => b.textContent === label);
 
-    // 1. Selecting 16×16 updates recipe, persists to store, and disables Regions / Full board
+    // 1. Selecting 16×16 updates recipe, persists to store, and disables Full board
     findBtn(bodyEl, '16×16').click();
     assert.equal(ui.getRecipe().rows, 16);
     assert.equal(ui.getRecipe().cols, 16);
     assert.equal(JSON.parse(store.get(KEY_BUILDER_RECIPE)).rows, 16);
-    assert.equal(findBtn(bodyEl, 'Entry-Exit').disabled, true);
+    assert.equal(findBtn(bodyEl, 'Entry-Exit'), undefined, 'Regions sub-genres should be removed from Builder');
     assert.equal(findBtn(bodyEl, 'Visit every dot').disabled, true);
 
-    // 2. Selecting 8×8 then Entry-Exit forces fullBoard and disables Symmetry / Swiss cheese
+    // 2. Selecting 8×8 then Castle Wall disables Swiss cheese holes; Sheep & Wolves pill works cleanly
     findBtn(bodyEl, '8×8').click();
-    findBtn(bodyEl, 'Entry-Exit').click();
-    assert.equal(ui.getRecipe().regions, 'entry-exit');
-    assert.equal(ui.getRecipe().fullBoard, true);
+    findBtn(bodyEl, 'Castle Wall').click();
+    assert.equal(ui.getRecipe().castle, 'mixed');
     assert.equal(findBtn(bodyEl, 'Swiss cheese holes').disabled, true);
-    assert.equal(findBtn(bodyEl, '180°').disabled, true);
+    findBtn(bodyEl, 'Sheep & Wolves 🐑').click();
+    assert.equal(ui.getRecipe().uchisoto, true);
 
     // 3. Reset restores defaults; time-limit row is hidden and new twists work
     findBtn(footerEl, 'Reset').click();
-    assert.equal(ui.getRecipe().regions, 'none');
+    assert.equal(ui.getRecipe().castle, 'none');
+    assert.equal(ui.getRecipe().uchisoto, false);
     assert.equal(ui.getRecipe().fullBoard, false);
     assert.equal(findBtn(bodyEl, '5s'), undefined, 'dev-facing Time limit pills should be omitted');
     findBtn(bodyEl, 'Slitherlink').click();
@@ -279,8 +280,6 @@ test('wireBuilderUI synchronizes recipe controls, handles exact/fallback/cancel/
     assert.equal(ui.getRecipe().slither, 'odd');
     findBtn(bodyEl, 'Vertex Slitherlink').click();
     assert.equal(ui.getRecipe().vslither, true);
-    findBtn(bodyEl, 'Maxi Loop').click();
-    assert.equal(ui.getRecipe().regions, 'maxiloop');
     findBtn(bodyEl, 'Switchback ⚡').click();
     assert.equal(ui.getRecipe().switchback, true);
     findBtn(footerEl, 'Reset').click();

@@ -17,19 +17,16 @@ import { runGenTask } from '../js/genworker.js';
 import { makeGenRunner } from '../js/genrunner.js';
 import { hasSecondSolution, makeRng } from '../js/gen/core.js';
 
-test('normalizeRecipe enforces mutual exclusions, large-board caps, and bounds', () => {
+test('normalizeRecipe enforces mutual exclusions, large-board caps, legacy cleanup, and bounds', () => {
   const r1 = normalizeRecipe({ rows: 10, cols: 2, regions: 'detour', symmetry: 'rot180', swiss: true, castle: 'mixed', fullBoard: false });
   assert.equal(r1.rows, 10);
   assert.equal(r1.cols, 5);
-  assert.equal(r1.fullBoard, true, 'Regions lock fullBoard ON');
-  assert.equal(r1.symmetry, 'none', 'Regions disable symmetry');
-  assert.equal(r1.swiss, false, 'Regions disable swiss');
-  assert.equal(r1.castle, 'none', 'Regions disable castle');
+  assert.equal(r1.regions, undefined, 'Legacy regions field is dropped cleanly');
+  assert.equal(r1.swiss, false, 'Castle Wall disables swiss');
 
-  const rBig = normalizeRecipe({ rows: 99, cols: 16, regions: 'detour', fullBoard: true, targetTier: 'Expert' });
+  const rBig = normalizeRecipe({ rows: 99, cols: 16, fullBoard: true, targetTier: 'Expert' });
   assert.equal(rBig.rows, MAX_BUILDER_DIM);
   assert.equal(rBig.cols, 16);
-  assert.equal(rBig.regions, 'none', 'Large boards disable regions');
   assert.equal(rBig.fullBoard, false, 'Large boards disable fullBoard');
   assert.equal(rBig.targetTier, 'Medium', 'Boards > 16x16 cap difficulty to Medium');
 
@@ -79,14 +76,15 @@ test('activeElementsOf and describeRecipe summarize recipes cleanly', () => {
   assert.match(desc, /Shingoki/);
   assert.match(desc, /Slitherlink/);
   assert.match(desc, /Symmetric/);
+  assert.match(describeRecipe({ rows: 6, cols: 6, masyu: 'wb', uchisoto: true }), /Sheep & Wolves/);
+  assert.match(describeRecipe({ rows: 6, cols: 6, masyu: 'none', uchisoto: true, fullBoard: true }), /Uchisoto/);
 });
 
 test('generateCustomPuzzle produces unique rated puzzles for novel multi-element combos', () => {
   const combos = [
     { rows: 7, cols: 7, circle: 'shingoki', slither: true, targetTier: 'Medium', budgetMs: 5000 },
     { rows: 7, cols: 7, circle: 'geradeweg', corral: 'in', targetTier: 'Any', budgetMs: 5000 },
-    { rows: 6, cols: 6, circle: 'masyu', regions: 'detour', targetTier: 'Any', budgetMs: 5000 },
-    { rows: 6, cols: 6, circle: 'geradeweg', regions: 'entry-exit', targetTier: 'Any', budgetMs: 5000 },
+    { rows: 6, cols: 6, circle: 'masyu', uchisoto: true, targetTier: 'Any', budgetMs: 5000 },
     { rows: 7, cols: 7, circle: 'none', slither: true, myopia: 'ties', targetTier: 'Any', budgetMs: 5000 },
     { rows: 6, cols: 6, circle: 'none', fullBoard: true, givens: 'both', symmetry: 'any', targetTier: 'Any', budgetMs: 5000 },
     { rows: 6, cols: 6, circle: 'geradeweg', swiss: true, symmetry: 'rot180', targetTier: 'Any', budgetMs: 5000 },
@@ -110,14 +108,7 @@ test('generateCustomPuzzle produces unique rated puzzles for novel multi-element
     if (combos[i].geradeweg) assert.ok(res.puzzle.geradeweg.length > 0, `combo #${i} keeps Geradeweg`);
     if (combos[i].shingoki && combos[i].shingoki !== 'none') assert.ok(res.puzzle.shingoki.length > 0, `combo #${i} keeps Shingoki`);
     if (combos[i].balance && combos[i].balance !== 'none') assert.ok(res.puzzle.balance.length > 0, `combo #${i} keeps Balance Loop`);
-    if (combos[i].regions === 'entry-exit') {
-      assert.equal(res.puzzle.hasRegions, true, `combo #${i} must keep regions`);
-      assert.equal(res.puzzle.hasRegionVisits, true, `combo #${i} must keep Entry-Exit regionVisits`);
-    }
-    if (combos[i].regions === 'detour') {
-      assert.equal(res.puzzle.hasRegions, true, `combo #${i} must keep regions`);
-      assert.equal(res.puzzle.hasDetour, true, `combo #${i} must keep Detour clues`);
-    }
+    if (combos[i].uchisoto) assert.ok(res.puzzle.inout && res.puzzle.inout.length > 0, `combo #${i} keeps Sheep & Wolves`);
     if (combos[i].swiss) {
       assert.ok(res.puzzle.voids && res.puzzle.voids.length >= 2, `combo #${i} swiss has voids`);
       for (const v of res.puzzle.voids) {
@@ -232,7 +223,7 @@ test('generateCustomPuzzle preserves requested sub-options in mixed recipes and 
   assert.ok(cw.puzzle.castle.length > 0 && cw.puzzle.castle.every((c) => c.wall === 'W'));
 });
 
-test('custom generator supports new sub-styles (Slitherlink Odd/No 3s, Shingoki Gray, Corral Gray Mixed, Mid-loop Even/Odd, Vertex Slitherlink, Maxi Loop)', () => {
+test('custom generator supports new sub-styles (Slitherlink Odd/No 3s, Shingoki Gray, Corral Gray Mixed, Mid-loop Even/Odd, Vertex Slitherlink)', () => {
   // Backward-compat booleans normalize cleanly
   assert.equal(normalizeRecipe({ slither: true }).slither, 'standard');
   assert.equal(normalizeRecipe({ slither: false }).slither, 'none');
@@ -246,7 +237,6 @@ test('custom generator supports new sub-styles (Slitherlink Odd/No 3s, Shingoki 
     { rows: 7, cols: 7, masyu: 'none', corral: 'inout-gray', targetTier: 'Any', budgetMs: 5000 },
     { rows: 7, cols: 7, masyu: 'none', midloop: 'even', targetTier: 'Any', budgetMs: 5000 },
     { rows: 7, cols: 7, masyu: 'none', vslither: true, targetTier: 'Any', budgetMs: 5000 },
-    { rows: 6, cols: 6, masyu: 'none', regions: 'maxiloop', targetTier: 'Any', budgetMs: 5000 },
     { rows: 7, cols: 7, masyu: 'none', switchback: true, targetTier: 'Any', budgetMs: 5000 },
     { rows: 7, cols: 7, masyu: 'none', turncoat: true, targetTier: 'Any', budgetMs: 5000 },
     { rows: 7, cols: 7, masyu: 'wb', vslither: true, targetTier: 'Any', budgetMs: 5000 },

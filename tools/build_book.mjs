@@ -133,10 +133,10 @@ export function pickStratifiedMix(list, n, mixTargets = null) {
 }
 
 /**
- * Apportion `target` evenly across `groups` using largest-remainder + level-fill backfill
- * (same pattern as multiverse-star-battle/tools/build_books.py).
+ * Apportion `target` across `groups` (evenly by default, or proportionally when `groupWeights`
+ * is provided) using Sainte-Laguë / level-fill apportionment with automatic backfill.
  */
-function pickBalancedAcrossGroups(poolList, target, groups, existingCounts = null) {
+function pickBalancedAcrossGroups(poolList, target, groups, existingCounts = null, groupWeights = null) {
   const byG = new Map(groups.map((g) => [g, []]));
   for (const p of poolList) {
     const g = byG.has(p._group) ? p._group : groups[0];
@@ -146,15 +146,20 @@ function pickBalancedAcrossGroups(poolList, target, groups, existingCounts = nul
   const totalAvail = [...avail.values()].reduce((a, b) => a + b, 0);
   const want = Math.min(target, totalAvail);
   const alloc = new Map(groups.map((g) => [g, 0]));
+  const weightOf = (g) => {
+    const w = groupWeights instanceof Map ? groupWeights.get(g) : groupWeights?.[g];
+    return Number.isFinite(w) && w > 0 ? w : 1;
+  };
 
-  // Level-fill: repeatedly bump whichever available group currently has the smallest total (existing + alloc)
+  // Sainte-Laguë level-fill: repeatedly bump whichever available group has the smallest (tot + 0.5) / weight
   let assigned = 0;
   while (assigned < want) {
-    let bestG = null, bestTotal = Infinity;
+    let bestG = null, bestScore = Infinity;
     for (const g of groups) {
       if (alloc.get(g) >= avail.get(g)) continue;
       const tot = (existingCounts ? (existingCounts.get(g) || 0) : 0) + alloc.get(g);
-      if (tot < bestTotal) { bestTotal = tot; bestG = g; }
+      const sc = (tot + 0.5) / weightOf(g);
+      if (sc < bestScore) { bestScore = sc; bestG = g; }
     }
     if (!bestG) break;
     alloc.set(bestG, alloc.get(bestG) + 1);
@@ -329,14 +334,21 @@ export function expectedBookRange(opts) {
   const baseTarget = tierShares
     ? tierShares.reduce((a, b) => a + (Number.isFinite(b) ? b : 0), 0)
     : (limit > 0 ? limit : 0);
+  const warmupPrefixes = opts.warmupGlob
+    ? (Array.isArray(opts.warmupGlob) ? opts.warmupGlob : String(opts.warmupGlob).split(',').filter(Boolean))
+    : [];
+  const warmupTarget = warmupPrefixes.length ? Math.max(0, +(opts.warmupCount || 0)) : 0;
   const bonusPrefixes = opts.bonusGlob
     ? (Array.isArray(opts.bonusGlob) ? opts.bonusGlob : String(opts.bonusGlob).split(',').filter(Boolean))
     : [];
-  const bonusTarget = bonusPrefixes.length ? Math.max(0, +(opts.bonusCount || 0)) : 0;
+  const bonusCounts = Array.isArray(opts.bonusCounts) ? opts.bonusCounts.map((n) => Math.max(0, +n || 0)) : null;
+  const bonusTarget = bonusPrefixes.length
+    ? (bonusCounts ? bonusCounts.reduce((a, b) => a + b, 0) : Math.max(0, +(opts.bonusCount || 0)))
+    : 0;
   const expertPlusCap = Math.max(0, +(opts.expertPlus || 0));
-  const minCount = baseTarget + bonusTarget > 0 ? baseTarget + bonusTarget : 1;
-  const maxCount = baseTarget > 0 ? baseTarget + bonusTarget + expertPlusCap : Infinity;
-  return { baseTarget, bonusTarget, expertPlusCap, minCount, maxCount };
+  const minCount = warmupTarget + baseTarget + bonusTarget > 0 ? warmupTarget + baseTarget + bonusTarget : 1;
+  const maxCount = baseTarget > 0 ? warmupTarget + baseTarget + bonusTarget + expertPlusCap : Infinity;
+  return { warmupTarget, baseTarget, bonusTarget, expertPlusCap, minCount, maxCount };
 }
 
 /**
@@ -364,10 +376,15 @@ export function buildBook(opts, ctx = {}) {
   const minScore = opts.minScore !== undefined && opts.minScore !== null ? +opts.minScore : null;
   const maxScore = opts.maxScore !== undefined && opts.maxScore !== null ? +opts.maxScore : null;
   const expertPlus = +(opts.expertPlus || 0);
+  const warmupPrefixes = opts.warmupGlob
+    ? (Array.isArray(opts.warmupGlob) ? opts.warmupGlob : String(opts.warmupGlob).split(',').filter(Boolean))
+    : [];
+  const warmupCount = +(opts.warmupCount || 0);
   const bonusPrefixes = opts.bonusGlob
     ? (Array.isArray(opts.bonusGlob) ? opts.bonusGlob : String(opts.bonusGlob).split(',').filter(Boolean))
     : [];
-  const bonusCount = +(opts.bonusCount || 0);
+  const bonusCounts = Array.isArray(opts.bonusCounts) ? opts.bonusCounts.map((n) => Math.max(0, +n || 0)) : null;
+  const bonusCount = bonusCounts ? bonusCounts.reduce((a, b) => a + b, 0) : +(opts.bonusCount || 0);
   const tierBands = typeof opts.tierBands === 'string' ? parseBands(opts.tierBands) : (opts.tierBands || null);
   const group = opts.group ?? null;
   const sub = opts.sub ?? null;
@@ -377,6 +394,11 @@ export function buildBook(opts, ctx = {}) {
   const hidden = Boolean(opts.hidden);
   const preserveExisting = Boolean(opts.preserveExisting);
   const balanceGroups = Boolean(opts.balanceGroups);
+  const groupWeights = opts.groupWeights
+    ? (Array.isArray(opts.groupWeights)
+      ? new Map(prefixes.map((g, i) => [g, +opts.groupWeights[i] || 1]))
+      : new Map(Object.entries(opts.groupWeights).map(([k, v]) => [k, +v || 1])))
+    : null;
   const interleaveGroups = Boolean(opts.interleaveGroups);
   const sortByGroup = Boolean(opts.sortByGroup);
   const maxRun = Math.max(1, +(opts.maxRun || 3));
@@ -423,8 +445,19 @@ export function buildBook(opts, ctx = {}) {
   const usedSolKeys = new Set();
   const locked = [];
   const lockedExpertPlus = [];
+  const lockedWarmup = [];
   const lockedBonus = [];
   const lockedBySk = new Map();
+  const warmupKeyToGrp = new Map();
+  if (preserveExisting && warmupPrefixes.length && warmupCount > 0 && dirFiles.length) {
+    const wFiles = dirFiles.filter((f) => warmupPrefixes.some((pre) => f.startsWith(pre)));
+    for (const f of wFiles) {
+      const grp = warmupPrefixes.find((pre) => f.startsWith(pre)) || f;
+      for (const { sk } of readPool(path.join(dir, f))) {
+        if (!warmupKeyToGrp.has(sk)) warmupKeyToGrp.set(sk, grp);
+      }
+    }
+  }
   const bonusKeyToGrp = new Map();
   if (preserveExisting && bonusPrefixes.length && bonusCount > 0 && dirFiles.length) {
     const bFiles = dirFiles.filter((f) => bonusPrefixes.some((pre) => f.startsWith(pre)));
@@ -446,6 +479,13 @@ export function buildBook(opts, ctx = {}) {
       const p = { ...raw, _solKey: solutionSymmetryKey(raw) };
       const sk = symmetryKey(p);
       if (seen.has(sk)) continue;
+      if (warmupKeyToGrp.has(sk)) {
+        seen.add(sk);
+        if (p._solKey) usedSolKeys.add(p._solKey);
+        p._group = warmupKeyToGrp.get(sk);
+        lockedWarmup.push(p);
+        continue;
+      }
       if (bonusKeyToGrp.has(sk)) {
         seen.add(sk);
         if (p._solKey) usedSolKeys.add(p._solKey);
@@ -568,7 +608,7 @@ export function buildBook(opts, ctx = {}) {
         existingCounts.set(g, existingCounts.get(g) + 1);
       }
       const picked = pickDistinctSolutions(poolList, need, (arr, k) => {
-        const res = pickBalancedAcrossGroups(arr, k, prefixes, existingCounts).picked;
+        const res = pickBalancedAcrossGroups(arr, k, prefixes, existingCounts, groupWeights).picked;
         for (const p of res) {
           const g = existingCounts.has(p._group) ? p._group : prefixes[0];
           existingCounts.set(g, existingCounts.get(g) + 1);
@@ -666,6 +706,34 @@ export function buildBook(opts, ctx = {}) {
     puzzles.sort((a, b) => gIdx(a._group) - gIdx(b._group) || byOrder(a, b));
   }
 
+  let warmupPickedCount = 0;
+  if (warmupPrefixes.length && warmupCount > 0 && dirFiles.length) {
+    const warmupPool = [];
+    const warmupFiles = dirFiles.filter((f) => warmupPrefixes.some((pre) => f.startsWith(pre)));
+    for (const f of warmupFiles) {
+      const grp = warmupPrefixes.find((pre) => f.startsWith(pre)) || f;
+      for (const { p: src, sk, solKey } of readPool(path.join(dir, f))) {
+        if (src.rules === 'unsolved' || src.tier !== 'Beginner') continue;
+        if (seen.has(sk)) continue;
+        seen.add(sk);
+        warmupPool.push({ ...src, _group: grp, _sk: sk, _solKey: solKey });
+      }
+    }
+    warmupPool.sort(byOrder);
+    const needWarmup = Math.max(0, warmupCount - lockedWarmup.length);
+    // Warm-ups intentionally pick the easiest Beginner puzzles first for a gentle onboarding ramp
+    const extraWarmup = needWarmup > 0
+      ? pickDistinctSolutions(warmupPool, needWarmup, (arr, k) => (
+        warmupPrefixes.length > 1
+          ? pickBalancedAcrossGroups(arr, k, warmupPrefixes).picked
+          : arr.slice(0, k)
+      ))
+      : [];
+    const rawWarmup = [...lockedWarmup.slice(0, warmupCount), ...extraWarmup].sort(byOrder);
+    warmupPickedCount = rawWarmup.length;
+    puzzles = [...rawWarmup, ...puzzles];
+  }
+
   let bonusPickedCount = 0;
   if (bonusPrefixes.length && bonusCount > 0 && dirFiles.length) {
     const bonusPool = [];
@@ -680,16 +748,31 @@ export function buildBook(opts, ctx = {}) {
       }
     }
     bonusPool.sort(byOrder);
-    const needBonus = Math.max(0, bonusCount - lockedBonus.length);
-    const extraBonus = needBonus > 0
-      ? pickDistinctSolutions(bonusPool, needBonus, (arr, k) => (
-        (balanceGroups && bonusPrefixes.length > 1)
-          ? pickBalancedAcrossGroups(arr, k, bonusPrefixes).picked
-          : pickEvenly(arr, k)
-      ))
-      : [];
-    const rawBonus = [...lockedBonus.slice(0, bonusCount), ...extraBonus];
-    const pickedBonus = (interleaveGroups && bonusPrefixes.length > 1)
+    let rawBonus;
+    if (bonusCounts && bonusCounts.length === bonusPrefixes.length) {
+      rawBonus = [];
+      for (let bi = 0; bi < bonusPrefixes.length; bi++) {
+        const grp = bonusPrefixes[bi];
+        const cap = bonusCounts[bi];
+        if (cap <= 0) continue;
+        const lockedG = lockedBonus.filter((p) => p._group === grp).slice(0, cap);
+        const needG = Math.max(0, cap - lockedG.length);
+        const poolG = bonusPool.filter((p) => p._group === grp);
+        const extraG = needG > 0 ? pickDistinctSolutions(poolG, needG, pickEvenly) : [];
+        rawBonus.push(...lockedG, ...extraG);
+      }
+    } else {
+      const needBonus = Math.max(0, bonusCount - lockedBonus.length);
+      const extraBonus = needBonus > 0
+        ? pickDistinctSolutions(bonusPool, needBonus, (arr, k) => (
+          (balanceGroups && bonusPrefixes.length > 1)
+            ? pickBalancedAcrossGroups(arr, k, bonusPrefixes, null, groupWeights).picked
+            : pickEvenly(arr, k)
+        ))
+        : [];
+      rawBonus = [...lockedBonus.slice(0, bonusCount), ...extraBonus];
+    }
+    const pickedBonus = (interleaveGroups && bonusPrefixes.length > 1 && !bonusCounts)
       ? interleaveByGroup(rawBonus, bonusPrefixes, { limitRun: maxRun, seed: `${id}:bonus`, carry: runCarry })
         .sort((a, b) => (a.rows * a.cols) - (b.rows * b.cols))
       : rawBonus.sort(byOrder);
@@ -698,7 +781,7 @@ export function buildBook(opts, ctx = {}) {
   }
 
   // If a pool was too small to avoid repeated solution loops on non-tiny boards, keep repeats >= 100 puzzles apart
-  if (!sortByGroup && puzzles.length >= 40 && puzzles[0].rows * puzzles[0].cols > 36) {
+  if (!sortByGroup && puzzles.length >= 40 && puzzles.some((p) => p.rows * p.cols > 36)) {
     puzzles = spaceRepeatedSolutions(puzzles, 100);
   }
 
@@ -725,12 +808,15 @@ export function buildBook(opts, ctx = {}) {
     }
   }
 
-  const { baseTarget, bonusTarget } = expectedBookRange(opts);
+  const { warmupTarget, baseTarget, bonusTarget } = expectedBookRange(opts);
   const builtPlusCount = puzzles.filter((p) => p.rules === 'unsolved').length;
-  const builtBaseCount = puzzles.length - builtPlusCount - bonusPickedCount;
+  const builtBaseCount = puzzles.length - builtPlusCount - bonusPickedCount - warmupPickedCount;
   if (!allowShort) {
     if (puzzles.length === 0) {
       throw new Error(`Refusing to write empty book "${id}" (0 puzzles matched in ${dir}; pass --allow-short to override).`);
+    }
+    if (warmupTarget > 0 && warmupPickedCount < warmupTarget) {
+      throw new Error(`Refusing to write short book "${id}": built ${warmupPickedCount}/${warmupTarget} warm-up puzzles (pass --allow-short to override).`);
     }
     if (baseTarget > 0 && builtBaseCount < baseTarget) {
       throw new Error(`Refusing to write short book "${id}": built ${builtBaseCount}/${baseTarget} base puzzles (pass --allow-short to override).`);
@@ -738,8 +824,8 @@ export function buildBook(opts, ctx = {}) {
     if (bonusTarget > 0 && bonusPickedCount < bonusTarget) {
       throw new Error(`Refusing to write short book "${id}": built ${bonusPickedCount}/${bonusTarget} bonus puzzles (pass --allow-short to override).`);
     }
-    if (prevNonPlusCount > 0 && (builtBaseCount + bonusPickedCount) < prevNonPlusCount) {
-      throw new Error(`Refusing to shrink existing book "${id}" from ${prevNonPlusCount} to ${builtBaseCount + bonusPickedCount} non-Expert+ puzzles (pass --allow-short to override).`);
+    if (prevNonPlusCount > 0 && (warmupPickedCount + builtBaseCount + bonusPickedCount) < prevNonPlusCount) {
+      throw new Error(`Refusing to shrink existing book "${id}" from ${prevNonPlusCount} to ${warmupPickedCount + builtBaseCount + bonusPickedCount} non-Expert+ puzzles (pass --allow-short to override).`);
     }
   }
 

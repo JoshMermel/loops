@@ -6,7 +6,7 @@ import {
 } from '../js/logic.js';
 import { rate, nextStep } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
-import { inoutStates, isSheepWolvesMode, inoutVariant } from '../js/variants/inout.js';
+import { inoutStates, isSheepWolvesMode, isUchisotoMode, inoutVariant } from '../js/variants/inout.js';
 import { findInoutEdge } from '../js/variants/inout_rules.js';
 import { autoXForced, autoShadeCompute, faceGroupOf } from '../js/marks.js';
 import { hitTestCoords } from '../js/board.js';
@@ -208,7 +208,7 @@ test('merged 2x2 and 3x3 void-backed Uchisoto square rooms match brute-force ref
       { r: 0, c: 2, side: 'I' }, // adjacent 1x1 stays separate, NOT merged onto the 2x2 square!
       { r: 2, c: 2, side: 'O' },
     ],
-    fullBoard: false,
+    fullBoard: true,
   };
   const P = compile(raw);
   const fast = solve(P, { limit: 100 });
@@ -317,6 +317,40 @@ test('Sheep & Wolves mode renders full-body sheep/wolf SVG icons, Help card, Pri
     inout: [{ r: 0, c: 0, side: 'I' }, { r: 0, c: 1, side: 'O' }],
   });
   assert.equal(isSheepWolvesMode(swP), true);
+  assert.equal(isUchisotoMode(swP), false);
+
+  // Non-Slitherlink hybrids (e.g. Masyu + inout) also default to Sheep & Wolves; only pure fullBoard + inout is Uchisoto
+  const masyuSw = compile({
+    name: 'masyu_sw',
+    rows: 5,
+    cols: 5,
+    clues: [{ r: 1, c: 1, t: 'W' }],
+    inout: [{ r: 0, c: 0, side: 'I' }],
+  });
+  assert.equal(isSheepWolvesMode(masyuSw), true);
+  assert.equal(isUchisotoMode(masyuSw), false);
+
+  const masyuFullSw = compile({
+    name: 'masyu_full_sw',
+    rows: 4,
+    cols: 4,
+    clues: [{ r: 1, c: 1, t: 'W' }],
+    inout: [{ r: 0, c: 0, side: 'I' }],
+    fullBoard: true,
+  });
+  assert.equal(isSheepWolvesMode(masyuFullSw), true);
+  assert.equal(isUchisotoMode(masyuFullSw), false);
+
+  const pureUchi = compile({
+    name: 'pure_uchi',
+    rows: 4,
+    cols: 4,
+    clues: [],
+    inout: [{ r: 0, c: 0, side: 'I' }],
+    fullBoard: true,
+  });
+  assert.equal(isUchisotoMode(pureUchi), true);
+  assert.equal(isSheepWolvesMode(pureUchi), false);
 
   // Board SVG emits sheep & wolf groups (and .bad class when violated), not IN/OUT badges
   const bSvg = inoutVariant.renderBoard(swP, {

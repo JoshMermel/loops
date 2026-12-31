@@ -18,24 +18,33 @@ import {
 const ioDsu = createParityDSU();
 let ioUnk = new Int32Array(0);
 
-/** True when a compiled or raw puzzle is pure Slitherlink + Inside/Outside (Sheep & Wolves). */
-export function isSheepWolvesMode(P) {
+/** True when a compiled or raw puzzle is pure Uchisoto (full-board Simple Loop + Inside/Outside clues only). */
+export function isUchisotoMode(P) {
   if (!P) return false;
   const hasInout = P.hasInout ?? Boolean(P.inout && P.inout.length);
-  const hasSlither = P.hasSlither ?? Boolean(P.slither && P.slither.length);
-  if (!hasInout || !hasSlither || P.fullBoard) return false;
+  if (!hasInout || !P.fullBoard) return false;
   if (P.clues && P.clues.length) return false;
   const others = [
-    ['hasCorral', 'corral'], ['hasCastle', 'castle'], ['hasMidloop', 'midloop'],
-    ['hasMyopia', 'myopia'], ['hasGeradeweg', 'geradeweg'], ['hasShingoki', 'shingoki'],
-    ['hasBalance', 'balance'], ['hasRegionVisits', 'regionVisits'], ['hasDetour', 'detour'],
-    ['hasBlockSlither', 'blocks'], ['hasDotchi', 'dotchi'],
+    ['hasSlither', 'slither'], ['hasVslither', 'vslither'], ['hasCorral', 'corral'],
+    ['hasCastle', 'castle'], ['hasMidloop', 'midloop'], ['hasMyopia', 'myopia'],
+    ['hasGeradeweg', 'geradeweg'], ['hasShingoki', 'shingoki'], ['hasBalance', 'balance'],
+    ['hasSwitchback', 'switchback'], ['hasInnieOutie', 'innieoutie'], ['hasTurncoat', 'turncoat'],
+    ['hasCorridorElbow', 'corridorelbow'], ['hasWaterWalk', 'waterwalk'], ['hasMukkonn', 'mukkonn'],
+    ['hasRegionVisits', 'regionVisits'], ['hasDetour', 'detour'], ['hasMaxiLoop', 'maxiloop'],
+    ['hasBlockSlither', 'blocks'], ['hasDotchi', 'dotchi'], ['hasGivens', 'givens'],
   ];
   for (let i = 0; i < others.length; i++) {
     const [flag, field] = others[i];
     if (P[flag] ?? Boolean(P[field] && P[field].length)) return false;
   }
   return true;
+}
+
+/** True when a compiled or raw puzzle uses Sheep & Wolves (default for all Inside/Outside clues except pure Uchisoto). */
+export function isSheepWolvesMode(P) {
+  if (!P) return false;
+  const hasInout = P.hasInout ?? Boolean(P.inout && P.inout.length);
+  return Boolean(hasInout && !isUchisotoMode(P));
 }
 
 /**

@@ -506,6 +506,52 @@ test('js/bookpicker.js resolves nested hierarchy, single-child unwrapping, and b
   assert.equal(tailPlan.mode, 'oversizedTail');
   assert.deepEqual(tailPlan.sections.map((s) => s.label), ['Beginner', 'Hard', 'Bonus · 10×10']);
 
+  // Unified book with smaller warm-up prefix + main tiers + oversized bonus tail
+  const warmTailPlan = classifyBrowseSections([
+    ...Array.from({ length: 25 }, () => mk(6, 6, 'Beginner')),
+    ...Array.from({ length: 25 }, () => mk(8, 8, 'Beginner')),
+    ...Array.from({ length: 20 }, () => mk(8, 8, 'Medium')),
+    ...Array.from({ length: 10 }, () => mk(8, 8, 'Hard')),
+    ...Array.from({ length: 10 }, () => mk(8, 8, 'Expert')),
+    ...Array.from({ length: 5 }, () => mk(12, 10, 'Expert')),
+  ]);
+  assert.equal(warmTailPlan.mode, 'oversizedTail');
+  assert.deepEqual(warmTailPlan.sections.map((s) => s.label), [
+    'Warm-up · 6×6', 'Beginner', 'Medium', 'Hard', 'Expert', 'Bonus · 10×12',
+  ]);
+  assert.deepEqual(warmTailPlan.jumps.map((j) => j.label), [
+    'Warm-up', 'Beginner', 'Medium', 'Hard', 'Expert', 'Bonus · 10×12',
+  ]);
+
+  // Unified book with smaller warm-up prefix and NO oversized tail (e.g. tasting book)
+  const warmOnlyPlan = classifyBrowseSections([
+    mk(6, 6, 'Beginner'), mk(8, 8, 'Beginner'), mk(8, 8, 'Medium'), mk(8, 8, 'Hard'), mk(8, 8, 'Expert'),
+  ]);
+  assert.equal(warmOnlyPlan.mode, 'warmupPrefix');
+  assert.deepEqual(warmOnlyPlan.sections.map((s) => s.label), [
+    'Warm-up · 6×6', 'Beginner', 'Medium', 'Hard', 'Expert',
+  ]);
+
+  // Square-dim puzzle (Vertex Slitherlink) labels warm-up and oversized bonus in square dimensions (5×5 / 10×10)
+  const mkVs = (rows, cols, tier) => ({ rows, cols, tier, rules: 'vslitherLocal', vslither: [{ r: 0, c: 0, n: 2 }] });
+  const vsPlan = classifyBrowseSections([
+    mkVs(6, 6, 'Beginner'), mkVs(8, 8, 'Beginner'), mkVs(8, 8, 'Medium'), mkVs(11, 11, 'Expert'),
+  ]);
+  assert.equal(vsPlan.mode, 'oversizedTail');
+  assert.deepEqual(vsPlan.sections.map((s) => s.label), [
+    'Warm-up · 5×5', 'Beginner', 'Medium', 'Bonus · 10×10',
+  ]);
+
+  // Multiple oversized bonus sizes (e.g. Switchback 10×10 + 10×16) get distinct sequential bonus sections
+  const multiTailPlan = classifyBrowseSections([
+    mk(6, 6, 'Beginner'), mk(8, 8, 'Beginner'), mk(8, 8, 'Expert'),
+    mk(10, 10, 'Expert'), mk(16, 10, 'Hard'),
+  ]);
+  assert.equal(multiTailPlan.mode, 'oversizedTail');
+  assert.deepEqual(multiTailPlan.sections.map((s) => s.label), [
+    'Warm-up · 6×6', 'Beginner', 'Expert', 'Bonus · 10×10', 'Bonus · 10×16',
+  ]);
+
   // Mixed-size Expert + Expert+ (beyond hints) books must still section cleanly by tier (even when Expert+ spans both base and larger boards)
   const stuckPlan = classifyBrowseSections([
     mk(8, 8, 'Expert', 'imagineChain'), mk(8, 8, 'Expert', 'tryEdge'),
@@ -971,7 +1017,7 @@ test('renderBookPickerDom binds onPrefetch on book rows and single-book cards wh
     assert.equal(builderPresetForPath(['Labs', 'Stuck Endgames']), null);
     assert.equal(builderPresetForPath(['Labs', 'Water Walk']), null);
     assert.equal(builderPresetForPath(['Labs', 'Vertex Slitherlink']).vslither, true);
-    assert.equal(builderPresetForPath(['Labs', 'Maxi Loop']).regions, 'maxiloop');
+    assert.equal(builderPresetForPath(['Labs', 'Maxi Loop']), null);
     assert.equal(builderPresetForPath(['Loops Originals', 'Switchback']).switchback, true);
     assert.equal(builderPresetForPath(['Loops Originals', 'Innie & Outie']).innieoutie, true);
     assert.equal(builderPresetForPath(['Loops Originals', 'Turncoat']).turncoat, true);
@@ -979,7 +1025,8 @@ test('renderBookPickerDom binds onPrefetch on book rows and single-book cards wh
     assert.equal(cePreset.corridorelbow, true);
     assert.equal(cePreset.fullBoard, true);
     assert.equal(builderPresetForPath(['Loops Originals']), null);
-    assert.equal(builderPresetForPath(['Simple Loop', 'Detour']).regions, 'detour');
+    assert.equal(builderPresetForPath(['Simple Loop']).fullBoard, true);
+    assert.equal(builderPresetForPath(['Simple Loop', 'Uchisoto']).uchisoto, true);
     assert.equal(builderPresetForPath(['Slitherlink', 'Sheep & Wolves']).uchisoto, true);
     const hyb = builderPresetForPath(['Corral', 'Hybrids', 'Slitherlink']);
     assert.equal(hyb.corral, 'in');
