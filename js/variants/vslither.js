@@ -38,6 +38,10 @@ export function compileVslither(P, raw) {
     P.vsForceLoop = null;
     P.vsVertexOff = null;
     P.vsVertexData = null;
+    P.vsNbOff = null;
+    P.vsNbData = null;
+    P.vsNbMask1 = null;
+    P.vsNbMask2 = null;
     P._evsOff = null;
     P._evsData = null;
     P.vsImpossible = false;
@@ -144,6 +148,44 @@ export function compileVslither(P, raw) {
   }
   evsOff[numEdges] = tmp.length;
 
+  // Clue -> neighboring clues CSR + static 4-bit shared-corner masks (exact neighborClues order)
+  const vsNbOff = new Int32Array(K + 1);
+  const nbDataTmp = [];
+  const nbM1Tmp = [];
+  const nbM2Tmp = [];
+  const nbSeen = new Int16Array(16);
+  for (let k1 = 0; k1 < K; k1++) {
+    vsNbOff[k1] = nbDataTmp.length;
+    const k14 = k1 * 4;
+    let nSeen = 0;
+    for (let ci = 0; ci < 4; ci++) {
+      const u = vsCorners[k14 + ci];
+      for (let j = vsVertexOff[u], end = vsVertexOff[u + 1]; j < end; j++) {
+        const k2 = vsVertexData[j];
+        if (k2 === k1) continue;
+        let dup = false;
+        for (let s = 0; s < nSeen; s++) if (nbSeen[s] === k2) { dup = true; break; }
+        if (dup) continue;
+        nbSeen[nSeen++] = k2;
+        const k24 = k2 * 4;
+        let m1 = 0, m2 = 0;
+        for (let a = 0; a < 4; a++) {
+          const ca = vsCorners[k14 + a];
+          for (let b = 0; b < 4; b++) {
+            if (vsCorners[k24 + b] === ca) {
+              m1 |= (1 << a);
+              m2 |= (1 << b);
+            }
+          }
+        }
+        nbDataTmp.push(k2);
+        nbM1Tmp.push(m1);
+        nbM2Tmp.push(m2);
+      }
+    }
+  }
+  vsNbOff[K] = nbDataTmp.length;
+
   P.vslither = list;
   P.hasVslither = true;
   P.vsNum = vsNum;
@@ -153,6 +195,10 @@ export function compileVslither(P, raw) {
   P.vsForceLoop = vsForceLoop;
   P.vsVertexOff = vsVertexOff;
   P.vsVertexData = vsVertexData;
+  P.vsNbOff = vsNbOff;
+  P.vsNbData = Int16Array.from(nbDataTmp);
+  P.vsNbMask1 = Uint8Array.from(nbM1Tmp);
+  P.vsNbMask2 = Uint8Array.from(nbM2Tmp);
   P._evsOff = evsOff;
   P._evsData = Int16Array.from(tmp);
   P.vsImpossible = false;

@@ -103,6 +103,7 @@ let bfsQueue = new Int32Array(0);
 let scV = 0, scE = 0;
 let scCol, scHead, scCHead, scSeenW, scIsTarget, scDisc, scLow, scTCnt;
 let scStackU, scStackE, scStackPE, scParentEdge, scIsArtic, scVis, scVis2, scPureVisIn, scPureVisOut, scPktSeen, scQ;
+let scBaseVisExt, scArticExt, scBaseVisIn, scArticIn;
 let scTo, scEdgeX, scNext, scCTo, scCEdgeX, scCNext, scBridgeEdge, scUnkX, scUnkU, scUnkV;
 
 function ensureScScratch(V, numEdges) {
@@ -127,6 +128,10 @@ function ensureScScratch(V, numEdges) {
     scPureVisOut = new Uint8Array(V);
     scPktSeen = new Uint8Array(V);
     scQ = new Int32Array(V);
+    scBaseVisExt = new Uint8Array(V);
+    scArticExt = new Uint8Array(V);
+    scBaseVisIn = new Uint8Array(V);
+    scArticIn = new Uint8Array(V);
   }
   if (numEdges > scE) {
     scE = numEdges;
@@ -1824,6 +1829,51 @@ function buildPocketCandidate(st, ctx, nodes, wantSide, fast, extraInfo = null) 
   };
 }
 
+/** Iterative O(V + E) Tarjan DFS from `root` avoiding `forbidColor` and `-2`, recording reachability and non-root articulation points. */
+function markDualArtic(V, head, next, to, col, root, forbidColor, outVis, outArtic) {
+  outVis.fill(0, 0, V);
+  outArtic.fill(0, 0, V);
+  if (col[root] === forbidColor || col[root] === -2) return;
+  const disc = scDisc, low = scLow, stackU = scStackU, stackE = scStackE, stackPE = scStackPE;
+  disc.fill(0, 0, V);
+  let timer = 0;
+  disc[root] = low[root] = ++timer;
+  outVis[root] = 1;
+  stackU[0] = root;
+  stackE[0] = head[root];
+  stackPE[0] = -1;
+  let top = 1;
+  while (top > 0) {
+    const idx = top - 1;
+    const u = stackU[idx];
+    const he = stackE[idx];
+    if (he !== -1) {
+      stackE[idx] = next[he];
+      if (he === (stackPE[idx] ^ 1)) continue;
+      const v = to[he];
+      const c = col[v];
+      if (c === forbidColor || c === -2) continue;
+      if (disc[v] === 0) {
+        disc[v] = low[v] = ++timer;
+        outVis[v] = 1;
+        stackU[top] = v;
+        stackE[top] = head[v];
+        stackPE[top] = he;
+        top++;
+      } else if (disc[v] < low[u]) {
+        low[u] = disc[v];
+      }
+    } else {
+      top--;
+      if (top > 0) {
+        const p = stackU[top - 1];
+        if (low[u] < low[p]) low[p] = low[u];
+        if (p !== root && low[u] >= disc[p]) outArtic[p] = 1;
+      }
+    }
+  }
+}
+
 /** Pass 1 of advanced `shadeConnectClue`: anchor unanchored relative parity groups whose one side is trapped or splits Inside. */
 function scanRelativeAnchors(st, ctx, relGroups, fast, out) {
   const { F, V, EXT, col, head, next, to, edgeX, vis, vis2, q, compress, diff, faceHoleId, holeList, inNodes } = ctx;
@@ -1831,13 +1881,31 @@ function scanRelativeAnchors(st, ctx, relGroups, fast, out) {
   const expandNode = (u, dst) => expandFaceNode(u, EXT, faceHoleId, holeList, dst);
   const bfsSeeds = (seeds, forbidColor, outVis) => bfsDualSeeds(V, head, next, to, edgeX, e, col, q, seeds, forbidColor, outVis, false);
 
+  let anyCandidate = false;
+  for (const g of relGroups.values()) {
+    if (g.c0.length && g.c1.length) { anyCandidate = true; break; }
+  }
+  if (!anyCandidate) return fast ? null : new Set();
+
+  // Precompute reachability + articulation points once for EXT and once for inNodes[0].
+  // Any single-node blocker `w` that is not an articulation point can never disconnect any reachable vertex.
+  const baseVisExt = scBaseVisExt, articExt = scArticExt;
+  markDualArtic(V, head, next, to, col, EXT, 1, baseVisExt, articExt);
+
   const extSeed = [EXT];
   let inConnected = false;
-  if (inNodes.length >= 2) {
-    bfsSeeds([inNodes[0]], 0, vis2);
-    inConnected = true;
-    for (let i = 1; i < inNodes.length; i++) {
-      if (!vis2[inNodes[i]]) { inConnected = false; break; }
+  let inSingleComp = false;
+  const baseVisIn = scBaseVisIn, articIn = scArticIn;
+  if (inNodes.length > 0) {
+    markDualArtic(V, head, next, to, col, inNodes[0], 0, baseVisIn, articIn);
+    if (inNodes.length === 1) {
+      inSingleComp = true;
+    } else {
+      inConnected = true;
+      for (let i = 1; i < inNodes.length; i++) {
+        if (!baseVisIn[inNodes[i]]) { inConnected = false; break; }
+      }
+      inSingleComp = inConnected;
     }
   }
 
@@ -1867,44 +1935,83 @@ function scanRelativeAnchors(st, ctx, relGroups, fast, out) {
   };
 
   const checkAnchor = (sideNodes, oppNodes) => {
-    for (let i = 0; i < oppNodes.length; i++) col[oppNodes[i]] = 1;
-    bfsSeeds(extSeed, 1, vis);
-    for (let i = 0; i < oppNodes.length; i++) col[oppNodes[i]] = -1;
-    let trapExt = -1;
+    // Test 1: anchorOutTrap (can blocking oppNodes disconnect any sideNode from EXT?)
+    let needExtBfs = false;
     for (let i = 0; i < sideNodes.length; i++) {
-      if (!vis[sideNodes[i]]) { trapExt = sideNodes[i]; break; }
+      if (!baseVisExt[sideNodes[i]]) { needExtBfs = true; break; }
     }
-    if (trapExt >= 0) {
-      const trappedNodes = [];
-      const trapped = [];
-      for (let i = 0; i < sideNodes.length; i++) {
-        if (!vis[sideNodes[i]]) { trappedNodes.push(sideNodes[i]); expandNode(sideNodes[i], trapped); }
+    if (!needExtBfs) {
+      if (oppNodes.length === 1) {
+        const w = oppNodes[0];
+        needExtBfs = baseVisExt[w] === 1 && articExt[w] === 1;
+      } else {
+        for (let i = 0; i < oppNodes.length; i++) {
+          if (baseVisExt[oppNodes[i]]) { needExtBfs = true; break; }
+        }
       }
-      const wallOppFaces = fast ? [] : collectTrapWall(trappedNodes, oppNodes, 1);
-      return { kind: 'anchorOutTrap', sideMustBe: 1, trappedFace: trapExt, trapped, wallOppFaces };
     }
-    if (inNodes.length > 0) {
-      for (let i = 0; i < oppNodes.length; i++) col[oppNodes[i]] = 0;
-      bfsSeeds(inNodes, 0, vis2);
-      let trapIn = -1;
+    if (needExtBfs) {
+      for (let i = 0; i < oppNodes.length; i++) col[oppNodes[i]] = 1;
+      bfsSeeds(extSeed, 1, vis);
+      for (let i = 0; i < oppNodes.length; i++) col[oppNodes[i]] = -1;
+      let trapExt = -1;
       for (let i = 0; i < sideNodes.length; i++) {
-        if (!vis2[sideNodes[i]]) { trapIn = sideNodes[i]; break; }
+        if (!vis[sideNodes[i]]) { trapExt = sideNodes[i]; break; }
       }
-      if (trapIn >= 0) {
-        for (let i = 0; i < oppNodes.length; i++) col[oppNodes[i]] = -1;
+      if (trapExt >= 0) {
         const trappedNodes = [];
         const trapped = [];
         for (let i = 0; i < sideNodes.length; i++) {
-          if (!vis2[sideNodes[i]]) { trappedNodes.push(sideNodes[i]); expandNode(sideNodes[i], trapped); }
+          if (!vis[sideNodes[i]]) { trappedNodes.push(sideNodes[i]); expandNode(sideNodes[i], trapped); }
         }
-        const wallOppFaces = fast ? [] : collectTrapWall(trappedNodes, oppNodes, 0);
-        return { kind: 'anchorInTrap', sideMustBe: 0, trappedFace: trapIn, trapped, wallOppFaces };
+        const wallOppFaces = fast ? [] : collectTrapWall(trappedNodes, oppNodes, 1);
+        return { kind: 'anchorOutTrap', sideMustBe: 1, trappedFace: trapExt, trapped, wallOppFaces };
       }
+    }
+
+    // Test 2 & 3: anchorInTrap & anchorInSplit (when Inside nodes exist)
+    if (inNodes.length > 0) {
+      let needInBfs = !inSingleComp;
+      if (!needInBfs) {
+        for (let i = 0; i < sideNodes.length; i++) {
+          if (!baseVisIn[sideNodes[i]]) { needInBfs = true; break; }
+        }
+        if (!needInBfs) {
+          if (oppNodes.length === 1) {
+            const w = oppNodes[0];
+            needInBfs = baseVisIn[w] === 1 && articIn[w] === 1;
+          } else {
+            for (let i = 0; i < oppNodes.length; i++) {
+              if (baseVisIn[oppNodes[i]]) { needInBfs = true; break; }
+            }
+          }
+        }
+      }
+      if (!needInBfs) return null;
+
+      for (let i = 0; i < oppNodes.length; i++) col[oppNodes[i]] = 0;
       if (inConnected) {
+        // Run single-seed BFS from inNodes[0] first: when !splitIn (99.9%), it equals bfsSeeds(inNodes)
+        // and answers both anchorInTrap and anchorInSplit in one BFS instead of two!
         bfsSeeds([inNodes[0]], 0, vis2);
         let splitIn = false;
         for (let i = 1; i < inNodes.length; i++) {
           if (!vis2[inNodes[i]]) { splitIn = true; break; }
+        }
+        const reachAll = splitIn ? (bfsSeeds(inNodes, 0, vis), vis) : vis2;
+        let trapIn = -1;
+        for (let i = 0; i < sideNodes.length; i++) {
+          if (!reachAll[sideNodes[i]]) { trapIn = sideNodes[i]; break; }
+        }
+        if (trapIn >= 0) {
+          for (let i = 0; i < oppNodes.length; i++) col[oppNodes[i]] = -1;
+          const trappedNodes = [];
+          const trapped = [];
+          for (let i = 0; i < sideNodes.length; i++) {
+            if (!reachAll[sideNodes[i]]) { trappedNodes.push(sideNodes[i]); expandNode(sideNodes[i], trapped); }
+          }
+          const wallOppFaces = fast ? [] : collectTrapWall(trappedNodes, oppNodes, 0);
+          return { kind: 'anchorInTrap', sideMustBe: 0, trappedFace: trapIn, trapped, wallOppFaces };
         }
         if (splitIn) {
           const visIn = [], unvisIn = [];
@@ -1925,6 +2032,22 @@ function scanRelativeAnchors(st, ctx, relGroups, fast, out) {
           for (let i = 0; i < trappedNodes.length; i++) expandNode(trappedNodes[i], trapped);
           const wallOppFaces = fast ? [] : collectTrapWall(trappedNodes, oppNodes, 0);
           return { kind: 'anchorInSplit', sideMustBe: 0, trappedFace: trappedNodes[0], trapped, wallOppFaces };
+        }
+      } else {
+        bfsSeeds(inNodes, 0, vis2);
+        let trapIn = -1;
+        for (let i = 0; i < sideNodes.length; i++) {
+          if (!vis2[sideNodes[i]]) { trapIn = sideNodes[i]; break; }
+        }
+        if (trapIn >= 0) {
+          for (let i = 0; i < oppNodes.length; i++) col[oppNodes[i]] = -1;
+          const trappedNodes = [];
+          const trapped = [];
+          for (let i = 0; i < sideNodes.length; i++) {
+            if (!vis2[sideNodes[i]]) { trappedNodes.push(sideNodes[i]); expandNode(sideNodes[i], trapped); }
+          }
+          const wallOppFaces = fast ? [] : collectTrapWall(trappedNodes, oppNodes, 0);
+          return { kind: 'anchorInTrap', sideMustBe: 0, trappedFace: trapIn, trapped, wallOppFaces };
         }
       }
       for (let i = 0; i < oppNodes.length; i++) col[oppNodes[i]] = -1;

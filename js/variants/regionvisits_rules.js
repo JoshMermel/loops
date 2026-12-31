@@ -389,40 +389,89 @@ function applyRegionEndDeg2(P, e, x, val, saved) {
   return true;
 }
 
-/** Collect immediate single-room saturation moves (`regionCrossCount` / `regionBorderCap` / `regionBorderFloor`) for `rv`. */
+// Reusable scratch buffers for Region Visits rules (zero per-trial allocations on miss)
+const rvSaved = [];
+let rvBaseMinB = new Uint8Array(0);
+let rvWaveStamp = new Int32Array(0);
+let rvWaveVal = new Int8Array(0);
+let rvWaveGen = 0;
+const rvWaveEdges = [];
+let rvTouchStamp = new Int32Array(0);
+let rvTouchGen = 0;
+const rvTouched = [];
+let rvRegStamp = new Int32Array(0);
+let rvRegGen = 0;
+
+/** Collect immediate single-room saturation moves (`regionCrossCount` / `regionBorderCap` / `regionBorderFloor`) for `rv` into `rvWaveEdges` / `rvWaveVal`. */
 function collectSingleRegionSaturation(P, e, rv) {
   const { ed, nb, regionOf } = P;
   const need = 2 * rv.k;
   const be = rv.borderEdges;
   let onB = 0, unkB = 0;
   for (let i = 0; i < be.length; i++) {
-    if (e[be[i]] === E_ON) onB++;
-    else if (e[be[i]] === E_UNKNOWN) unkB++;
+    const v = e[be[i]];
+    if (v === E_ON) onB++;
+    else if (v === E_UNKNOWN) unkB++;
   }
-  const sets = [];
-  const seen = new Map();
+  // Single fused pass over rv.cells for both border cap and border floor
+  let totalCap = 0, totalFloor = 0, overCap = false;
+  const cells = rv.cells;
+  for (let i = 0; i < cells.length; i++) {
+    const u = cells[i], u4 = u * 4;
+    let degOn = 0, unkIn = 0, unkOut = 0;
+    for (let d = 0; d < 4; d++) {
+      const x = ed[u4 + d];
+      if (x < 0) continue;
+      const v = e[x];
+      if (v === E_ON) degOn++;
+      else if (v === E_UNKNOWN) {
+        if (regionOf[nb[u4 + d]] === rv.regId) unkIn++;
+        else unkOut++;
+      }
+    }
+    const rem = 2 - degOn;
+    if (rem < 0 || rem > unkIn + unkOut) { overCap = true; break; }
+    totalCap += rem < unkOut ? rem : unkOut;
+    if (rem > unkIn) totalFloor += rem - unkIn;
+  }
+
+  const doCrossFull = unkB > 0 && onB === need;
+  const doCrossNeed = !doCrossFull && unkB > 0 && onB + unkB === need;
+  const doCap = !overCap && totalCap > 0 && onB + totalCap === need;
+  const doFloor = !overCap && totalFloor > 0 && onB + totalFloor === need;
+  if (!doCrossFull && !doCrossNeed && !doCap && !doFloor) {
+    rvWaveEdges.length = 0;
+    return { conflict: false, waveKind: null };
+  }
+
+  if (rvWaveStamp.length < P.numEdges) {
+    rvWaveStamp = new Int32Array(P.numEdges);
+    rvWaveVal = new Int8Array(P.numEdges);
+  }
+  if (++rvWaveGen === 0x7fffffff) { rvWaveStamp.fill(0); rvWaveGen = 1; }
+  const wGen = rvWaveGen;
+  rvWaveEdges.length = 0;
   const add = (x, val) => {
-    const prev = seen.get(x);
-    if (prev !== undefined) return prev === val;
-    seen.set(x, val);
-    sets.push([x, val]);
+    if (rvWaveStamp[x] === wGen) return rvWaveVal[x] === val;
+    rvWaveStamp[x] = wGen;
+    rvWaveVal[x] = val;
+    rvWaveEdges.push(x);
     return true;
   };
   let waveKind = null;
 
-  if (unkB > 0 && onB === need) {
+  if (doCrossFull) {
     waveKind = 'crossFull';
-    for (let i = 0; i < be.length; i++) if (e[be[i]] === E_UNKNOWN && !add(be[i], E_OFF)) return { conflict: true, sets, waveKind };
-  } else if (unkB > 0 && onB + unkB === need) {
+    for (let i = 0; i < be.length; i++) if (e[be[i]] === E_UNKNOWN && !add(be[i], E_OFF)) return { conflict: true, waveKind };
+  } else if (doCrossNeed) {
     waveKind = 'crossNeed';
-    for (let i = 0; i < be.length; i++) if (e[be[i]] === E_UNKNOWN && !add(be[i], E_ON)) return { conflict: true, sets, waveKind };
+    for (let i = 0; i < be.length; i++) if (e[be[i]] === E_UNKNOWN && !add(be[i], E_ON)) return { conflict: true, waveKind };
   }
 
-  const capInfo = computeRegionBorderCap(P, e, rv);
-  if (!capInfo.overCap && capInfo.totalCap > 0 && capInfo.onB + capInfo.totalCap === need) {
+  if (doCap) {
     if (!waveKind) waveKind = 'borderCap';
-    for (let i = 0; i < rv.cells.length; i++) {
-      const u = rv.cells[i], u4 = u * 4;
+    for (let i = 0; i < cells.length; i++) {
+      const u = cells[i], u4 = u * 4;
       let degOn = 0, uB = 0;
       for (let d = 0; d < 4; d++) {
         const x = ed[u4 + d];
@@ -436,23 +485,22 @@ function collectSingleRegionSaturation(P, e, rv) {
       if (cap === uB) {
         for (let d = 0; d < 4; d++) {
           const x = ed[u4 + d];
-          if (x >= 0 && e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] !== rv.regId && !add(x, E_ON)) return { conflict: true, sets, waveKind };
+          if (x >= 0 && e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] !== rv.regId && !add(x, E_ON)) return { conflict: true, waveKind };
         }
       }
       if (cap === remDeg) {
         for (let d = 0; d < 4; d++) {
           const x = ed[u4 + d];
-          if (x >= 0 && e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] === rv.regId && !add(x, E_OFF)) return { conflict: true, sets, waveKind };
+          if (x >= 0 && e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] === rv.regId && !add(x, E_OFF)) return { conflict: true, waveKind };
         }
       }
     }
   }
 
-  const fl = computeRegionBorderFloor(P, e, rv);
-  if (!fl.overCap && fl.totalFloor > 0 && fl.onB + fl.totalFloor === need) {
+  if (doFloor) {
     if (!waveKind) waveKind = 'borderFloor';
-    for (let i = 0; i < rv.cells.length; i++) {
-      const u = rv.cells[i], u4 = u * 4;
+    for (let i = 0; i < cells.length; i++) {
+      const u = cells[i], u4 = u * 4;
       let degOn = 0, unkIn = 0, unkOut = 0;
       for (let d = 0; d < 4; d++) {
         const x = ed[u4 + d];
@@ -468,24 +516,24 @@ function collectSingleRegionSaturation(P, e, rv) {
       if (minB === 0) {
         for (let d = 0; d < 4; d++) {
           const x = ed[u4 + d];
-          if (x >= 0 && e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] !== rv.regId && !add(x, E_OFF)) return { conflict: true, sets, waveKind };
+          if (x >= 0 && e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] !== rv.regId && !add(x, E_OFF)) return { conflict: true, waveKind };
         }
       } else {
         for (let d = 0; d < 4; d++) {
           const x = ed[u4 + d];
-          if (x >= 0 && e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] === rv.regId && !add(x, E_ON)) return { conflict: true, sets, waveKind };
+          if (x >= 0 && e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] === rv.regId && !add(x, E_ON)) return { conflict: true, waveKind };
         }
         if (minB === unkOut) {
           for (let d = 0; d < 4; d++) {
             const x = ed[u4 + d];
-            if (x >= 0 && e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] !== rv.regId && !add(x, E_ON)) return { conflict: true, sets, waveKind };
+            if (x >= 0 && e[x] === E_UNKNOWN && regionOf[nb[u4 + d]] !== rv.regId && !add(x, E_ON)) return { conflict: true, waveKind };
           }
         }
       }
     }
   }
 
-  return { conflict: false, sets, waveKind };
+  return { conflict: false, waveKind };
 }
 
 /**
@@ -494,21 +542,21 @@ function collectSingleRegionSaturation(P, e, rv) {
  * pushes required border crossings above 2k (`tooMany`), drops border capacity below 2k (`tooFew`),
  * or breaks the region's visit/strand feasibility (`strands`).
  */
-export function findRegionBorderCouple(P, st) {
+export function findRegionBorderCouple(P, st, opts = null) {
   if (!P.hasRegionVisits || !P.fullBoard) return [];
   const { ed, nb, edgeA, edgeB, regionOf } = P;
   const e = st.e;
+  const emit = opts && opts.emit;
   const out = [];
 
   const testEdgeVal = (rv, need, baseMinB, x, val) => {
-    const saved = [];
-    const okDeg = applyRegionEndDeg2(P, e, x, val, saved);
+    rvSaved.length = 0;
+    const okDeg = applyRegionEndDeg2(P, e, x, val, rvSaved);
     let res = null;
     if (okDeg) {
       let onB = 0;
       for (let i = 0; i < rv.borderEdges.length; i++) if (e[rv.borderEdges[i]] === E_ON) onB++;
       let totalFloor = 0, totalCap = 0, dead = false;
-      const starved = [];
       for (let i = 0; i < rv.cells.length; i++) {
         const u = rv.cells[i], u4 = u * 4;
         let degOn = 0, unkIn = 0, unkOut = 0;
@@ -524,25 +572,50 @@ export function findRegionBorderCouple(P, st) {
         }
         const rem = 2 - degOn;
         if (rem < 0 || rem > unkIn + unkOut) { dead = true; break; }
-        const minB = rem > unkIn ? rem - unkIn : 0;
-        totalFloor += minB;
-        if (minB > baseMinB[i]) starved.push(u);
+        totalFloor += rem > unkIn ? rem - unkIn : 0;
         totalCap += rem < unkOut ? rem : unkOut;
       }
       if (!dead) {
-        if (onB + totalFloor > need) res = { reason: 'tooMany', got: onB + totalFloor, starved };
-        else if (onB + totalCap < need) res = { reason: 'tooFew', got: onB + totalCap, starved: [] };
-        else {
-          const a = analyzeRegionStrands(P, e, rv);
-          const remStrands = rv.k - a.compStrands;
-          const remCells = rv.cells.length - a.compCells;
-          if (a.hasInternalCycle || remStrands < 0 || (remStrands === 0 && remCells > 0) || remStrands > remCells) {
-            res = { reason: 'strands', got: 0, starved: [] };
+        if (onB + totalFloor > need) {
+          const starved = [];
+          for (let i = 0; i < rv.cells.length; i++) {
+            const u = rv.cells[i], u4 = u * 4;
+            let degOn = 0, unkIn = 0;
+            for (let d = 0; d < 4; d++) {
+              const ex = ed[u4 + d];
+              if (ex < 0) continue;
+              const ev = e[ex];
+              if (ev === E_ON) degOn++;
+              else if (ev === E_UNKNOWN && regionOf[nb[u4 + d]] === rv.regId) unkIn++;
+            }
+            const rem = 2 - degOn;
+            const minB = rem > unkIn ? rem - unkIn : 0;
+            if (minB > baseMinB[i]) starved.push(u);
+          }
+          res = { reason: 'tooMany', got: onB + totalFloor, starved };
+        } else if (onB + totalCap < need) {
+          res = { reason: 'tooFew', got: onB + totalCap, starved: [] };
+        } else {
+          let anyOnInRv = false;
+          for (let j = 0; j < rvSaved.length; j++) {
+            const ex = rvSaved[j];
+            if (e[ex] === E_ON && (regionOf[edgeA[ex]] === rv.regId || regionOf[edgeB[ex]] === rv.regId)) {
+              anyOnInRv = true;
+              break;
+            }
+          }
+          if (anyOnInRv) {
+            const a = analyzeRegionStrands(P, e, rv);
+            const remStrands = rv.k - a.compStrands;
+            const remCells = rv.cells.length - a.compCells;
+            if (a.hasInternalCycle || remStrands < 0 || (remStrands === 0 && remCells > 0) || remStrands > remCells) {
+              res = { reason: 'strands', got: 0, starved: [] };
+            }
           }
         }
       }
     }
-    for (let j = saved.length - 1; j >= 0; j--) e[saved[j]] = E_UNKNOWN;
+    for (let j = rvSaved.length - 1; j >= 0; j--) e[rvSaved[j]] = E_UNKNOWN;
     return res;
   };
 
@@ -552,7 +625,7 @@ export function findRegionBorderCouple(P, st) {
     let onB = 0;
     for (let i = 0; i < rv.borderEdges.length; i++) if (e[rv.borderEdges[i]] === E_ON) onB++;
     let totalFloor = 0, totalCap = 0, bad = false;
-    const baseMinB = new Uint8Array(rv.cells.length);
+    if (rvBaseMinB.length < rv.cells.length) rvBaseMinB = new Uint8Array(rv.cells.length);
     for (let i = 0; i < rv.cells.length; i++) {
       const u = rv.cells[i], u4 = u * 4;
       let degOn = 0, unkIn = 0, unkOut = 0;
@@ -569,12 +642,16 @@ export function findRegionBorderCouple(P, st) {
       const rem = 2 - degOn;
       if (rem < 0 || rem > unkIn + unkOut) { bad = true; break; }
       const minB = rem > unkIn ? rem - unkIn : 0;
-      baseMinB[i] = minB;
+      rvBaseMinB[i] = minB;
       totalFloor += minB;
       totalCap += rem < unkOut ? rem : unkOut;
     }
     if (bad) continue;
     if (need - (onB + totalFloor) < 0 || (onB + totalCap) - need < 0) continue;
+    const baseStr = analyzeRegionStrands(P, e, rv);
+    const baseRemS = rv.k - baseStr.compStrands;
+    const baseRemC = rv.cells.length - baseStr.compCells;
+    if (baseStr.hasInternalCycle || baseRemS < 0 || (baseRemS === 0 && baseRemC > 0) || baseRemS > baseRemC) continue;
 
     for (let pass = 0; pass < 2; pass++) {
       const list = pass === 0 ? rv.borderEdges : rv.innerEdges;
@@ -582,35 +659,43 @@ export function findRegionBorderCouple(P, st) {
       for (let i = 0; i < list.length; i++) {
         const x = list[i];
         if (e[x] !== E_UNKNOWN) continue;
-        const badOn = testEdgeVal(rv, need, baseMinB, x, E_ON);
-        const badOff = testEdgeVal(rv, need, baseMinB, x, E_OFF);
+        const badOn = testEdgeVal(rv, need, rvBaseMinB, x, E_ON);
+        const badOff = testEdgeVal(rv, need, rvBaseMinB, x, E_OFF);
         if (badOn && !badOff) {
           const u = regionOf[edgeA[x]] === rv.regId ? edgeA[x] : edgeB[x];
-          out.push({
-            sets: [['e', x, E_OFF]],
-            info: {
-              rvIdx: k, regId: rv.regId, k: rv.k, edge: x, edgeKind,
-              a: edgeA[x], b: edgeB[x], cell: u, anchor: rv.cells[0],
-              reason: badOn.reason, got: badOn.got, starved: badOn.starved,
-              forcedVal: E_OFF, area: Array.from(rv.cells),
-            },
-          });
+          const sets = [['e', x, E_OFF]];
+          const info = {
+            rvIdx: k, regId: rv.regId, k: rv.k, edge: x, edgeKind,
+            a: edgeA[x], b: edgeB[x], cell: u, anchor: rv.cells[0],
+            reason: badOn.reason, got: badOn.got, starved: badOn.starved,
+            forcedVal: E_OFF, area: Array.from(rv.cells),
+          };
+          if (emit) {
+            const step = emit('regionBorderCouple', sets, info);
+            if (step) return step;
+          } else {
+            out.push({ sets, info });
+          }
         } else if (badOff && !badOn) {
           const u = regionOf[edgeA[x]] === rv.regId ? edgeA[x] : edgeB[x];
-          out.push({
-            sets: [['e', x, E_ON]],
-            info: {
-              rvIdx: k, regId: rv.regId, k: rv.k, edge: x, edgeKind,
-              a: edgeA[x], b: edgeB[x], cell: u, anchor: rv.cells[0],
-              reason: badOff.reason, got: badOff.got, starved: badOff.starved,
-              forcedVal: E_ON, area: Array.from(rv.cells),
-            },
-          });
+          const sets = [['e', x, E_ON]];
+          const info = {
+            rvIdx: k, regId: rv.regId, k: rv.k, edge: x, edgeKind,
+            a: edgeA[x], b: edgeB[x], cell: u, anchor: rv.cells[0],
+            reason: badOff.reason, got: badOff.got, starved: badOff.starved,
+            forcedVal: E_ON, area: Array.from(rv.cells),
+          };
+          if (emit) {
+            const step = emit('regionBorderCouple', sets, info);
+            if (step) return step;
+          } else {
+            out.push({ sets, info });
+          }
         }
       }
     }
   }
-  return out;
+  return emit ? null : out;
 }
 
 /**
@@ -624,28 +709,34 @@ export function findRegionQuotaConflict(P, st) {
   const { ed, edgeA, edgeB, regionOf, regionVisitIdxByReg } = P;
   const e = st.e;
   const out = [];
+  if (rvTouchStamp.length < P.N) rvTouchStamp = new Int32Array(P.N);
+  if (rvRegStamp.length < P.numRegions) rvRegStamp = new Int32Array(P.numRegions);
 
   const testEdgeQuota = (rv, x, val) => {
-    const saved = [];
-    const restore = () => { for (let j = saved.length - 1; j >= 0; j--) e[saved[j]] = E_UNKNOWN; };
-    if (!applyRegionEndDeg2(P, e, x, val, saved)) { restore(); return null; }
+    rvSaved.length = 0;
+    const restore = () => { for (let j = rvSaved.length - 1; j >= 0; j--) e[rvSaved[j]] = E_UNKNOWN; };
+    if (!applyRegionEndDeg2(P, e, x, val, rvSaved)) { restore(); return null; }
     if (isRegionVisitBroken(P, e, rv)) { restore(); return null; } // handled by regionBorderCouple
 
     const wave = collectSingleRegionSaturation(P, e, rv);
-    if (!wave.waveKind || (!wave.sets.length && !wave.conflict)) { restore(); return null; }
+    if (!wave.waveKind || (!rvWaveEdges.length && !wave.conflict)) { restore(); return null; }
 
-    const touched = new Set();
+    if (++rvTouchGen === 0x7fffffff) { rvTouchStamp.fill(0); rvTouchGen = 1; }
+    const tGen = rvTouchGen;
+    rvTouched.length = 0;
     let fail = null;
     if (wave.conflict) {
       fail = { failKind: 'conflict', failCell: rv.cells[0], waveKind: wave.waveKind };
     } else {
-      for (let i = 0; i < wave.sets.length; i++) {
-        const [ex, ev] = wave.sets[i];
+      for (let i = 0; i < rvWaveEdges.length; i++) {
+        const ex = rvWaveEdges[i];
+        const ev = rvWaveVal[ex];
         if (e[ex] === E_UNKNOWN) {
-          saved.push(ex);
+          rvSaved.push(ex);
           e[ex] = ev;
-          touched.add(edgeA[ex]);
-          touched.add(edgeB[ex]);
+          const ea = edgeA[ex], eb = edgeB[ex];
+          if (rvTouchStamp[ea] !== tGen) { rvTouchStamp[ea] = tGen; rvTouched.push(ea); }
+          if (rvTouchStamp[eb] !== tGen) { rvTouchStamp[eb] = tGen; rvTouched.push(eb); }
         } else if (e[ex] !== ev) {
           fail = { failKind: 'conflict', failCell: edgeA[ex], waveKind: wave.waveKind };
           break;
@@ -653,7 +744,8 @@ export function findRegionQuotaConflict(P, st) {
       }
     }
     if (!fail) {
-      for (const w of touched) {
+      for (let i = 0; i < rvTouched.length; i++) {
+        const w = rvTouched[i];
         const w4 = w * 4;
         let on = 0, unk = 0;
         for (let d = 0; d < 4; d++) {
@@ -667,11 +759,12 @@ export function findRegionQuotaConflict(P, st) {
       }
     }
     if (!fail) {
-      const checkedRegs = new Set();
-      for (const w of touched) {
-        const rid = regionOf[w];
-        if (rid < 0 || checkedRegs.has(rid)) continue;
-        checkedRegs.add(rid);
+      if (++rvRegGen === 0x7fffffff) { rvRegStamp.fill(0); rvRegGen = 1; }
+      const rGen = rvRegGen;
+      for (let i = 0; i < rvTouched.length; i++) {
+        const rid = regionOf[rvTouched[i]];
+        if (rid < 0 || rvRegStamp[rid] === rGen) continue;
+        rvRegStamp[rid] = rGen;
         const nbIdx = regionVisitIdxByReg[rid];
         if (nbIdx < 0) continue;
         const nbRv = P.regionVisits[nbIdx];
@@ -759,11 +852,7 @@ export function findMediumRegionVisitStep(P, st, tryEmit) {
     const step = tryEmit('regionNoEarlyExit', h.sets, h.info);
     if (step) return step;
   }
-  for (const h of findRegionBorderCouple(P, st)) {
-    const step = tryEmit('regionBorderCouple', h.sets, h.info);
-    if (step) return step;
-  }
-  return null;
+  return findRegionBorderCouple(P, st, { emit: tryEmit });
 }
 
 const REGION_VISITS_RULES = [

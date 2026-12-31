@@ -222,11 +222,16 @@ function rotateDotchiCW(P) {
 
 // ------------------------------------------------------------ Mode analysis & simulation
 
+// Reusable scratch buffers for zero-allocation region mode simulation
+const simTouchQueue = [];
+const simNewOn = [];
+const simSavedTmp = [];
+
 /**
  * Inspect direct single-circle straight/turn feasibility across `dr.whites`.
  * Returns `{ canStraight, canTurn, dead, straightPivot, turnPivot, straightPivotReason, turnPivotReason }`.
  */
-export function analyzeDotchiRegionDirect(P, e, dr) {
+export function analyzeDotchiRegionDirect(P, e, dr, { needPivot = true } = {}) {
   const whites = dr.whites;
   const ed = P.ed;
   let canStraight = true, canTurn = true, dead = false;
@@ -241,7 +246,7 @@ export function analyzeDotchiRegionDirect(P, e, dr) {
     const ct = (pm & TURN_BITS) !== 0;
     if (!ct) {
       canTurn = false;
-      if (straightPivot < 0) {
+      if (needPivot && straightPivot < 0) {
         straightPivot = u;
         let on = 0;
         const u4 = u * 4;
@@ -251,7 +256,7 @@ export function analyzeDotchiRegionDirect(P, e, dr) {
     }
     if (!cs) {
       canStraight = false;
-      if (turnPivot < 0) {
+      if (needPivot && turnPivot < 0) {
         turnPivot = u;
         let on = 0;
         const u4 = u * 4;
@@ -259,6 +264,7 @@ export function analyzeDotchiRegionDirect(P, e, dr) {
         turnPivotReason = on === 2 ? 'drawn' : 'blocked';
       }
     }
+    if (!needPivot && !canStraight && !canTurn) break;
   }
   return { canStraight, canTurn, dead, straightPivot, turnPivot, straightPivotReason, turnPivotReason };
 }
@@ -268,6 +274,7 @@ function hasEarlyCycleThrough(P, e, cellState, onEdges) {
   const { N, ed, nb, edgeA, edgeB } = P;
   const whites = P.dotchiWhites;
   const totalWhites = whites.length;
+  let reqLoop = -1;
   for (let k = 0; k < onEdges.length; k++) {
     const x = onEdges[k];
     const a = edgeA[x], b = edgeB[x];
@@ -297,8 +304,10 @@ function hasEarlyCycleThrough(P, e, cellState, onEdges) {
     if (!closed) continue;
     if (seenWhites < totalWhites) return true;
     if (cellState) {
-      let reqLoop = 0;
-      for (let i = 0; i < N; i++) if (cellState[i] === LOOP) reqLoop++;
+      if (reqLoop < 0) {
+        reqLoop = 0;
+        for (let i = 0; i < N; i++) if (cellState[i] === LOOP) reqLoop++;
+      }
       if (hops < reqLoop) return true;
     }
   }
@@ -311,22 +320,23 @@ function hasEarlyCycleThrough(P, e, cellState, onEdges) {
  *   `{ ok, forced: Array<[edge, val]>, conflictKind, conflictCell }`.
  * Sound on multi-solution boards (uses only necessary degree-2, mode-mask, and no-early-loop laws).
  */
-export function simulateRegionMode(P, e, cellState, dr, wantTurn, { keepMutated = false, savedOut = null } = {}) {
+export function simulateRegionMode(P, e, cellState, dr, wantTurn, { keepMutated = false, savedOut = null, needForced = true } = {}) {
   const { ed, edgeA, edgeB, dotchiType } = P;
   const whites = dr.whites;
   const reqMask = wantTurn ? TURN_BITS : STRAIGHT_BITS;
   const pLo = wantTurn ? 2 : 0;
   const pHi = wantTurn ? 6 : 2;
-  const saved = savedOut || [];
-  const forced = [];
-  const newOn = [];
+  const saved = savedOut || simSavedTmp;
+  if (!savedOut) saved.length = 0;
+  const forced = needForced ? [] : null;
+  simNewOn.length = 0;
+  simTouchQueue.length = 0;
   let ok = true;
   let conflictKind = '';
   let conflictCell = -1;
 
-  const touchQueue = [];
   const pushTouch = (w) => {
-    if (w >= 0) touchQueue.push(w);
+    if (w >= 0) simTouchQueue.push(w);
   };
 
   const setLocalEdge = (x, v) => {
@@ -341,8 +351,8 @@ export function simulateRegionMode(P, e, cellState, dr, wantTurn, { keepMutated 
     }
     e[x] = v;
     saved.push(x);
-    forced.push([x, v]);
-    if (v === E_ON) newOn.push(x);
+    if (forced) forced.push([x, v]);
+    if (v === E_ON) simNewOn.push(x);
     pushTouch(edgeA[x]);
     pushTouch(edgeB[x]);
     return true;
@@ -404,17 +414,17 @@ export function simulateRegionMode(P, e, cellState, dr, wantTurn, { keepMutated 
         break;
       }
     }
-    while (ok && touchQueue.length) {
-      const w = touchQueue.pop();
+    while (ok && simTouchQueue.length) {
+      const w = simTouchQueue.pop();
       if (!checkVertex(w)) break;
     }
     if (ok && saved.length > before) progress = true;
   }
 
-  if (ok && newOn.length > 0 && hasEarlyCycleThrough(P, e, cellState, newOn)) {
+  if (ok && simNewOn.length > 0 && hasEarlyCycleThrough(P, e, cellState, simNewOn)) {
     ok = false;
     conflictKind = 'earlyClose';
-    conflictCell = edgeA[newOn[0]];
+    conflictCell = edgeA[simNewOn[0]];
   }
 
   if (!keepMutated) {

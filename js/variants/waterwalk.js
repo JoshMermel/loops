@@ -14,6 +14,10 @@ let wwChainId = new Int16Array(0);
 let wwChainLen = new Int16Array(0);
 let wwChainTarget = new Int16Array(0);
 let wwChainCap = new Uint8Array(0);
+let wwChainEndA = new Int16Array(0);
+let wwChainEndB = new Int16Array(0);
+let wwChainCapA = new Uint8Array(0);
+let wwChainCapB = new Uint8Array(0);
 let wwBfsStamp = new Int32Array(0);
 let wwBfsCurStamp = 0;
 let wwBfsQ = new Int16Array(0);
@@ -28,6 +32,10 @@ function ensureWwScratch(N) {
     wwChainLen = new Int16Array(N);
     wwChainTarget = new Int16Array(N);
     wwChainCap = new Uint8Array(N);
+    wwChainEndA = new Int16Array(N);
+    wwChainEndB = new Int16Array(N);
+    wwChainCapA = new Uint8Array(N);
+    wwChainCapB = new Uint8Array(N);
     wwBfsStamp = new Int32Array(N);
     wwBfsCurStamp = 0;
     wwBfsQ = new Int16Array(N);
@@ -327,7 +335,7 @@ export function firstUnsatisfiedWaterwalkOnClose(P, st, closeEdge) {
  *      cross-chain merge filtering, and bounded land-component reachability upper bound.
  * Returns false on immediate contradiction.
  */
-export function propagateWaterwalk(P, st, setEdge, setCell) {
+export function propagateWaterwalk(P, st, setEdge, setCell, solveMode = false) {
   if (!P.hasWaterwalk) return true;
   if (P.wwImpossible) return false;
   const { N, ed, nb, wwIsWater, wwNum, wwWaters } = P;
@@ -341,6 +349,7 @@ export function propagateWaterwalk(P, st, setEdge, setCell) {
     let wwOn = 0;
     let wwOnDir = -1;
     let landOpen = 0;
+    let lastLandE = -1;
     for (let d = 0; d < 4; d++) {
       const x = ed[u4 + d];
       if (x < 0 || e[x] === E_OFF) continue;
@@ -349,6 +358,7 @@ export function propagateWaterwalk(P, st, setEdge, setCell) {
         if (e[x] === E_ON) { wwOn++; wwOnDir = d; }
       } else {
         landOpen++;
+        lastLandE = x;
       }
     }
     if (wwOn >= 2) return false;
@@ -361,10 +371,14 @@ export function propagateWaterwalk(P, st, setEdge, setCell) {
           if (!setEdge(x, E_OFF)) return false;
         }
       }
+      if (solveMode && landOpen === 1 && e[lastLandE] === E_UNKNOWN && !setEdge(lastLandE, E_ON)) return false;
     } else if (landOpen === 0) {
       // A water cell with 0 open land neighbors can NEVER be visited (it would need 2 water edges = 3 consecutive water!)
       if (cell[u] === LOOP) return false;
       if (cell[u] === UNKNOWN && !setCell(u, OFF)) return false;
+    } else if (solveMode && landOpen === 1 && cell[u] === LOOP && e[lastLandE] === E_UNKNOWN) {
+      // Any visited water cell needs at least 1 land exit (cannot take 2 water edges)
+      if (!setEdge(lastLandE, E_ON)) return false;
     }
   }
 
@@ -435,6 +449,10 @@ export function propagateWaterwalk(P, st, setEdge, setCell) {
     wwChainLen[cid] = len;
     wwChainTarget[cid] = target;
     wwChainCap[cid] = totalCaps;
+    wwChainEndA[cid] = endA;
+    wwChainEndB[cid] = endB;
+    wwChainCapA[cid] = capA;
+    wwChainCapB[cid] = capB;
 
     if (target > 0) {
       if (len > target) return false;
@@ -631,13 +649,50 @@ export function propagateWaterwalk(P, st, setEdge, setCell) {
       }
       const target = ta || tb;
       if (target > 0) {
-        if (la + lb > target) {
+        const sum = la + lb;
+        if (sum > target) {
           if (!setEdge(x, E_OFF)) return false;
           continue;
         }
         const caps = (ca >= 0 ? wwChainCap[ca] : 0) + (cb >= 0 ? wwChainCap[cb] : 0);
-        if (caps >= 2 && la + lb < target) {
+        if (caps >= 2 && sum < target) {
           if (!setEdge(x, E_OFF)) return false;
+          continue;
+        }
+        // Exact-length merge escape check: once merged to length `target`, each uncapped far endpoint
+        // must have an open water neighbor (or the two uncapped ends can close an all-land loop of length >= 4).
+        if (solveMode && sum === target) {
+          const end1 = ca < 0 ? a : (la === 1 ? a : (wwChainEndA[ca] === a ? wwChainEndB[ca] : wwChainEndA[ca]));
+          const cap1 = ca < 0 ? 0 : (la === 1 ? wwChainCapA[ca] : (wwChainEndA[ca] === a ? wwChainCapB[ca] : wwChainCapA[ca]));
+          const end2 = cb < 0 ? b : (lb === 1 ? b : (wwChainEndA[cb] === b ? wwChainEndB[cb] : wwChainEndA[cb]));
+          const cap2 = cb < 0 ? 0 : (lb === 1 ? wwChainCapA[cb] : (wwChainEndA[cb] === b ? wwChainCapB[cb] : wwChainCapA[cb]));
+          let bad1 = cap1 === 0;
+          if (bad1) {
+            const u4 = end1 * 4;
+            for (let d = 0; d < 4; d++) {
+              const ex = ed[u4 + d];
+              if (ex >= 0 && e[ex] === E_UNKNOWN && wwIsWater[nb[u4 + d]]) { bad1 = false; break; }
+            }
+          }
+          let bad2 = cap2 === 0;
+          if (bad2) {
+            const u4 = end2 * 4;
+            for (let d = 0; d < 4; d++) {
+              const ex = ed[u4 + d];
+              if (ex >= 0 && e[ex] === E_UNKNOWN && wwIsWater[nb[u4 + d]]) { bad2 = false; break; }
+            }
+          }
+          if (bad1 || bad2) {
+            let canSelfClose = false;
+            if (target >= 4 && cap1 === 0 && cap2 === 0) {
+              const u4 = end1 * 4;
+              for (let d = 0; d < 4; d++) {
+                const ex = ed[u4 + d];
+                if (ex >= 0 && e[ex] === E_UNKNOWN && nb[u4 + d] === end2) { canSelfClose = true; break; }
+              }
+            }
+            if (!canSelfClose && !setEdge(x, E_OFF)) return false;
+          }
         }
       }
     }

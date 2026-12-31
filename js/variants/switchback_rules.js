@@ -43,17 +43,16 @@ function isBlockedExit(P, st, u, d) {
  */
 export function findSbBorderHairpin(P, st) {
   if (!P.hasSwitchback) return [];
-  const { switchback } = P;
+  const { switchback, sbBorderIndices } = P;
+  if (!sbBorderIndices || !sbBorderIndices.length) return [];
   const e = st.e;
   const out = [];
-  for (let k = 0; k < switchback.length; k++) {
+  for (let bi = 0; bi < sbBorderIndices.length; bi++) {
+    const k = sbBorderIndices[bi];
     const sw = switchback[k];
-    const hasV = sw.rayE[0].length > 0 && sw.rayE[2].length > 0;
-    const hasH = sw.rayE[1].length > 0 && sw.rayE[3].length > 0;
-    if (hasV === hasH) continue;
-    const isVert = hasV;
-    const [d1, d2] = isVert ? [0, 2] : [1, 3];
-    const [p0, p1] = isVert ? [1, 3] : [0, 2];
+    const isVert = sw.rayE[0].length > 0 && sw.rayE[2].length > 0;
+    const d1 = isVert ? 0 : 1, d2 = isVert ? 2 : 3;
+    const p0 = isVert ? 1 : 0, p1 = isVert ? 3 : 2;
     const sets = [];
     pushUniqueSet(sets, e, sw.rayE[d1][0], E_ON);
     pushUniqueSet(sets, e, sw.rayE[d2][0], E_ON);
@@ -72,42 +71,35 @@ export function findSbBorderHairpin(P, st) {
  */
 export function findSbAdjOpposite(P, st) {
   if (!P.hasSwitchback) return [];
-  const { ed, nb, switchback, switchbackAtCell } = P;
+  const { ed, switchback, sbAdjOppositePairs } = P;
+  if (!sbAdjOppositePairs || !sbAdjOppositePairs.length) return [];
   const e = st.e;
   const out = [];
-  for (let k = 0; k < switchback.length; k++) {
+  for (let pi = 0; pi < sbAdjOppositePairs.length; pi++) {
+    const { k, ok2, d, x } = sbAdjOppositePairs[pi];
+    if (e[x] === E_ON) continue;
     const sw = switchback[k];
-    // Scan only Right (1) and Down (2) so each adjacent pair is visited once
-    for (const d of [1, 2]) {
-      const x = ed[sw.cell * 4 + d];
-      if (x < 0 || e[x] === E_ON) continue;
-      const otherCell = nb[sw.cell * 4 + d];
-      const ok2 = switchbackAtCell[otherCell];
-      if (ok2 < 0) continue;
-      const other = switchback[ok2];
-      if (other.t === sw.t) continue;
-      const [p0, p1] = PERP_DIRS[d];
-      const opp = d ^ 2;
-      const sets = [];
-      pushUniqueSet(sets, e, x, E_OFF);
-      // Both badges are now blocked on axis `d`, so both must run straight along `[p0, p1]`
-      for (const b of [sw, other]) {
-        const b4 = b.cell * 4;
-        pushUniqueSet(sets, e, ed[b4 + p0], E_ON);
-        pushUniqueSet(sets, e, ed[b4 + p1], E_ON);
-        pushUniqueSet(sets, e, ed[b4 + d], E_OFF);
-        pushUniqueSet(sets, e, ed[b4 + opp], E_OFF);
-      }
-      if (sets.length) {
-        out.push({
-          sets,
-          info: {
-            sbIdx: k, cell: sw.cell, t: sw.t,
-            otherIdx: ok2, otherCell: other.cell, otherT: other.t,
-            edge: x, perpVert: d === 1,
-          },
-        });
-      }
+    const other = switchback[ok2];
+    const [p0, p1] = PERP_DIRS[d];
+    const opp = d ^ 2;
+    const sets = [];
+    pushUniqueSet(sets, e, x, E_OFF);
+    for (let bi = 0; bi < 2; bi++) {
+      const b4 = (bi === 0 ? sw.cell : other.cell) * 4;
+      pushUniqueSet(sets, e, ed[b4 + p0], E_ON);
+      pushUniqueSet(sets, e, ed[b4 + p1], E_ON);
+      pushUniqueSet(sets, e, ed[b4 + d], E_OFF);
+      pushUniqueSet(sets, e, ed[b4 + opp], E_OFF);
+    }
+    if (sets.length) {
+      out.push({
+        sets,
+        info: {
+          sbIdx: k, cell: sw.cell, t: sw.t,
+          otherIdx: ok2, otherCell: other.cell, otherT: other.t,
+          edge: x, perpVert: d === 1,
+        },
+      });
     }
   }
   return out;
@@ -452,18 +444,12 @@ export function findSbReachIntersect(P, st) {
       nF++;
       if (pl.kind === 'V') hasV = true; else hasH = true;
       const on = pl.onEdges;
-      for (let i = 0; i < on.length; i++) sbRuleOnHits[on[i]]++;
+      for (let i = 0; i < on.length; i++) if (e[on[i]] === E_UNKNOWN) sbRuleOnHits[on[i]]++;
       const off = pl.offEdges;
-      for (let i = 0; i < off.length; i++) sbRuleOffHits[off[i]]++;
+      for (let i = 0; i < off.length; i++) if (e[off[i]] === E_UNKNOWN) sbRuleOffHits[off[i]]++;
     }
+    if (nF === 0) continue;
     const watch = sw.watchEdges;
-    if (nF === 0) {
-      for (let i = 0; i < watch.length; i++) {
-        sbRuleOnHits[watch[i]] = 0;
-        sbRuleOffHits[watch[i]] = 0;
-      }
-      continue;
-    }
 
     const sets = [];
     for (let i = 0; i < watch.length; i++) {
@@ -492,13 +478,22 @@ export function findSbReachIntersect(P, st) {
 
 // ------------------------------------------------------------ Lookahead helpers (`js/imagine.js`)
 
+const EASY_SB_RULES = [
+  ['sbBorderHairpin', findSbBorderHairpin],
+  ['sbAdjOpposite', findSbAdjOpposite],
+  ['sbStraight', findSbStraight],
+  ['sbOppositeBlocker', findSbOppositeBlocker],
+];
+
+const MED_SB_RULES = [
+  ['sbFarEndTurn', findSbFarEndTurn],
+  ['sbOneSidedAxis', findSbOneSidedAxis],
+  ['sbForcedEndSide', findSbForcedEndSide],
+];
+
 export function findEasySwitchbackStep(P, st, tryEmit) {
-  for (const [rule, fn] of [
-    ['sbBorderHairpin', findSbBorderHairpin],
-    ['sbAdjOpposite', findSbAdjOpposite],
-    ['sbStraight', findSbStraight],
-    ['sbOppositeBlocker', findSbOppositeBlocker],
-  ]) {
+  for (let r = 0; r < EASY_SB_RULES.length; r++) {
+    const [rule, fn] = EASY_SB_RULES[r];
     const hits = fn(P, st);
     for (let i = 0; i < hits.length; i++) {
       const step = tryEmit(rule, hits[i].sets, hits[i].info);
@@ -509,11 +504,8 @@ export function findEasySwitchbackStep(P, st, tryEmit) {
 }
 
 export function findMediumSwitchbackStep(P, st, tryEmit) {
-  for (const [rule, fn] of [
-    ['sbFarEndTurn', findSbFarEndTurn],
-    ['sbOneSidedAxis', findSbOneSidedAxis],
-    ['sbForcedEndSide', findSbForcedEndSide],
-  ]) {
+  for (let r = 0; r < MED_SB_RULES.length; r++) {
+    const [rule, fn] = MED_SB_RULES[r];
     const hits = fn(P, st);
     for (let i = 0; i < hits.length; i++) {
       const step = tryEmit(rule, hits[i].sets, hits[i].info);

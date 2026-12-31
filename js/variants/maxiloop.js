@@ -48,12 +48,28 @@ export function compileMaxiloop(compiled, raw) {
     const localOf = new Map();
     for (let u = 0; u < sz; u++) localOf.set(reg.cells[u], u);
     const intAdj = Array.from({ length: sz }, () => []);
+    const innerLocalA = new Uint8Array(reg.innerEdges.length);
+    const innerLocalB = new Uint8Array(reg.innerEdges.length);
     for (let j = 0; j < reg.innerEdges.length; j++) {
       const x = reg.innerEdges[j];
       const a = localOf.get(edgeA[x]);
       const b = localOf.get(edgeB[x]);
+      innerLocalA[j] = a;
+      innerLocalB[j] = b;
       intAdj[a].push([b, x]);
       intAdj[b].push([a, x]);
+    }
+    const adjOff = new Uint8Array(sz + 1);
+    for (let u = 0; u < sz; u++) adjOff[u + 1] = adjOff[u] + intAdj[u].length;
+    const adjNb = new Uint8Array(adjOff[sz]);
+    const adjEdge = new Int32Array(adjOff[sz]);
+    for (let u = 0; u < sz; u++) {
+      const base = adjOff[u];
+      const adj = intAdj[u];
+      for (let j = 0; j < adj.length; j++) {
+        adjNb[base + j] = adj[j][0];
+        adjEdge[base + j] = adj[j][1];
+      }
     }
     const bdrOf = Array.from({ length: sz }, () => []);
     for (let j = 0; j < reg.borderEdges.length; j++) {
@@ -61,6 +77,14 @@ export function compileMaxiloop(compiled, raw) {
       const a = edgeA[x], b = edgeB[x];
       const lu = regionOf[a] === regId ? localOf.get(a) : localOf.get(b);
       bdrOf[lu].push(x);
+    }
+    const bdrOff = new Uint8Array(sz + 1);
+    for (let u = 0; u < sz; u++) bdrOff[u + 1] = bdrOff[u] + bdrOf[u].length;
+    const bdrEdge = new Int32Array(bdrOff[sz]);
+    for (let u = 0; u < sz; u++) {
+      const base = bdrOff[u];
+      const bo = bdrOf[u];
+      for (let j = 0; j < bo.length; j++) bdrEdge[base + j] = bo[j];
     }
     const minVisits = Math.ceil(sz / Math.max(1, n));
     const maxVisits = 1 + Math.max(0, sz - n);
@@ -81,8 +105,15 @@ export function compileMaxiloop(compiled, raw) {
       cells: reg.cells,
       borderEdges: reg.borderEdges,
       innerEdges: reg.innerEdges,
+      innerLocalA,
+      innerLocalB,
       intAdj,
       bdrOf,
+      adjOff,
+      adjNb,
+      adjEdge,
+      bdrOff,
+      bdrEdge,
       minVisits,
       maxVisits,
     });
@@ -117,36 +148,73 @@ function rotateMaxiloopCW(P) {
 
 // ------------------------------------------------------------ Component & length-n visit analysis
 
-/**
- * Analyze current internal `E_ON` components and border counts for Maxi Loop region `mx`.
- * Returns `{ dead, hasCycle, maxComp, hasClosedN, compId, compSize, bdrOn, bdrUnk, intDeg, bdrOnCell, bdrAvailCell }`.
- */
-export function analyzeMaxiRegion(e, mx) {
-  const { sz, intAdj, bdrOf, borderEdges, n } = mx;
-  const intDeg = new Uint8Array(sz);
-  const bdrOnCell = new Uint8Array(sz);
-  const bdrAvailCell = new Uint8Array(sz);
+// Two zero-GC scratch slots so `hasValidMaxiLengthNVisit(e, mx)` (slot 1) never aliases an outer
+// `analyzeMaxiRegion(e, mx)` call (slot 0).
+function makeMaxiSlot() {
+  return {
+    cap: 0,
+    intDeg: new Uint8Array(0),
+    bdrOnCell: new Uint8Array(0),
+    bdrAvailCell: new Uint8Array(0),
+    compId: new Int16Array(0),
+    compSize: new Int16Array(0),
+    res: {
+      dead: false, hasCycle: false, maxComp: 0, hasClosedN: false,
+      compId: null, compSize: null, bdrOn: 0, bdrUnk: 0,
+      intDeg: null, bdrOnCell: null, bdrAvailCell: null,
+    },
+  };
+}
+const mxSlots = [makeMaxiSlot(), makeMaxiSlot()];
+let mxVis = new Uint8Array(0);
+let mxBudget = 0;
+
+function ensureMaxiSlot(slot, sz) {
+  if (slot.cap < sz) {
+    const cap = Math.max(sz, slot.cap * 2, 32);
+    slot.cap = cap;
+    slot.intDeg = new Uint8Array(cap);
+    slot.bdrOnCell = new Uint8Array(cap);
+    slot.bdrAvailCell = new Uint8Array(cap);
+    slot.compId = new Int16Array(cap);
+    slot.compSize = new Int16Array(cap);
+    slot.res.intDeg = slot.intDeg;
+    slot.res.bdrOnCell = slot.bdrOnCell;
+    slot.res.bdrAvailCell = slot.bdrAvailCell;
+    slot.res.compId = slot.compId;
+    slot.res.compSize = slot.compSize;
+  }
+}
+
+function analyzeMaxiRegionInto(e, mx, slotIdx) {
+  const { sz, adjOff, adjNb, adjEdge, bdrOff, bdrEdge, borderEdges, n } = mx;
+  const slot = mxSlots[slotIdx];
+  ensureMaxiSlot(slot, sz);
+  const intDeg = slot.intDeg;
+  const bdrOnCell = slot.bdrOnCell;
+  const bdrAvailCell = slot.bdrAvailCell;
+  const compId = slot.compId;
+  const compSize = slot.compSize;
   let dead = false;
 
   for (let u = 0; u < sz; u++) {
-    const adj = intAdj[u];
     let deg = 0, avail = 0;
-    for (let j = 0; j < adj.length; j++) {
-      const v = e[adj[j][1]];
+    for (let j = adjOff[u], end = adjOff[u + 1]; j < end; j++) {
+      const v = e[adjEdge[j]];
       if (v === E_ON) { deg++; avail++; }
       else if (v === E_UNKNOWN) avail++;
     }
     intDeg[u] = deg;
-    const bo = bdrOf[u];
     let bon = 0, bav = 0;
-    for (let j = 0; j < bo.length; j++) {
-      const v = e[bo[j]];
+    for (let j = bdrOff[u], end = bdrOff[u + 1]; j < end; j++) {
+      const v = e[bdrEdge[j]];
       if (v === E_ON) { bon++; bav++; }
       else if (v === E_UNKNOWN) bav++;
     }
     bdrOnCell[u] = bon;
     bdrAvailCell[u] = bav;
     if (deg + bon > 2 || avail + bav < 2) dead = true;
+    compId[u] = -1;
   }
 
   let bdrOn = 0, bdrUnk = 0;
@@ -156,8 +224,7 @@ export function analyzeMaxiRegion(e, mx) {
     else if (v === E_UNKNOWN) bdrUnk++;
   }
 
-  const compId = new Int16Array(sz).fill(-1);
-  const compSize = [];
+  let numComps = 0;
   let maxComp = 0;
   let hasCycle = false;
   let hasClosedN = false;
@@ -165,29 +232,28 @@ export function analyzeMaxiRegion(e, mx) {
   for (let u = 0; u < sz; u++) {
     if (compId[u] >= 0) continue;
     if (intDeg[u] === 0) {
-      const cid = compSize.length;
+      const cid = numComps++;
       compId[u] = cid;
-      compSize.push(1);
+      compSize[cid] = 1;
       if (1 > maxComp) maxComp = 1;
       if (n === 1 && bdrOnCell[u] === 2) hasClosedN = true;
       continue;
     }
     if (intDeg[u] === 2) continue; // interior of path or cycle; handle in second pass
     // Open path starting at endpoint u (intDeg === 1)
-    const cid = compSize.length;
+    const cid = numComps++;
     let prev = -1, cur = u, len = 0;
     while (cur >= 0 && compId[cur] < 0) {
       compId[cur] = cid;
       len++;
-      const adj = intAdj[cur];
       let nxt = -1;
-      for (let j = 0; j < adj.length; j++) {
-        if (e[adj[j][1]] === E_ON && adj[j][0] !== prev) { nxt = adj[j][0]; break; }
+      for (let j = adjOff[cur], end = adjOff[cur + 1]; j < end; j++) {
+        if (e[adjEdge[j]] === E_ON && adjNb[j] !== prev) { nxt = adjNb[j]; break; }
       }
       prev = cur;
       cur = nxt;
     }
-    compSize.push(len);
+    compSize[cid] = len;
     if (len > maxComp) maxComp = len;
     if (len === n && bdrOnCell[u] >= 1 && bdrOnCell[prev] >= 1) hasClosedN = true;
   }
@@ -196,20 +262,19 @@ export function analyzeMaxiRegion(e, mx) {
   for (let u = 0; u < sz; u++) {
     if (compId[u] >= 0) continue;
     hasCycle = true;
-    const cid = compSize.length;
+    const cid = numComps++;
     let prev = -1, cur = u, len = 0;
     while (cur >= 0 && compId[cur] < 0) {
       compId[cur] = cid;
       len++;
-      const adj = intAdj[cur];
       let nxt = -1;
-      for (let j = 0; j < adj.length; j++) {
-        if (e[adj[j][1]] === E_ON && adj[j][0] !== prev) { nxt = adj[j][0]; break; }
+      for (let j = adjOff[cur], end = adjOff[cur + 1]; j < end; j++) {
+        if (e[adjEdge[j]] === E_ON && adjNb[j] !== prev) { nxt = adjNb[j]; break; }
       }
       prev = cur;
       cur = nxt;
     }
-    compSize.push(len);
+    compSize[cid] = len;
     if (len > maxComp) maxComp = len;
   }
 
@@ -221,73 +286,86 @@ export function analyzeMaxiRegion(e, mx) {
     dead = true;
   }
 
-  return { dead, hasCycle, maxComp, hasClosedN, compId, compSize, bdrOn, bdrUnk, intDeg, bdrOnCell, bdrAvailCell };
+  const res = slot.res;
+  res.dead = dead;
+  res.hasCycle = hasCycle;
+  res.maxComp = maxComp;
+  res.hasClosedN = hasClosedN;
+  res.bdrOn = bdrOn;
+  res.bdrUnk = bdrUnk;
+  return res;
+}
+
+/**
+ * Analyze current internal `E_ON` components and border counts for Maxi Loop region `mx`.
+ * Returns a reused scratch descriptor `{ dead, hasCycle, maxComp, hasClosedN, compId, compSize, bdrOn, bdrUnk, intDeg, bdrOnCell, bdrAvailCell }`.
+ */
+export function analyzeMaxiRegion(e, mx) {
+  return analyzeMaxiRegionInto(e, mx, 0);
+}
+
+function maxiLenDfs(e, n, adjOff, adjNb, adjEdge, intDeg, bdrOnCell, bdrAvailCell, u, depth, inEdgeWasOn) {
+  if (--mxBudget <= 0) return true; // conservative bailout on huge regions (never false contradiction)
+  if (depth === n) {
+    if (bdrAvailCell[u] < 1 || bdrOnCell[u] > 1) return false;
+    return intDeg[u] === (inEdgeWasOn ? 1 : 0);
+  }
+  if (depth > 1 && bdrOnCell[u] > 0) return false;
+  const degU = intDeg[u];
+  const inOn = inEdgeWasOn ? 1 : 0;
+  for (let j = adjOff[u], end = adjOff[u + 1]; j < end; j++) {
+    const nxt = adjNb[j];
+    if (mxVis[nxt]) continue;
+    const ev = e[adjEdge[j]];
+    if (ev === E_OFF) continue;
+    const outOn = ev === E_ON ? 1 : 0;
+    if (depth === 1) {
+      if (degU !== outOn) continue;
+    } else if (degU !== inOn + outOn) {
+      continue;
+    }
+    mxVis[nxt] = 1;
+    if (maxiLenDfs(e, n, adjOff, adjNb, adjEdge, intDeg, bdrOnCell, bdrAvailCell, nxt, depth + 1, outOn === 1)) {
+      mxVis[nxt] = 0;
+      return true;
+    }
+    mxVis[nxt] = 0;
+  }
+  return false;
 }
 
 /**
  * Exact bounded DFS checking whether at least one valid unbroken length-`n` visit
  * `(v_0, v_1, ..., v_{n-1})` still fits inside region `mx` under edge state `e`.
- * Returns `true` if a valid length-`n` visit exists (or if `sz > 14` conservative cap is hit).
+ * Returns `true` if a valid length-`n` visit exists (or if conservative budget is hit).
  */
 export function hasValidMaxiLengthNVisit(e, mx, pre = null) {
-  const { sz, n, intAdj, borderEdges } = mx;
+  const { sz, n, adjOff, adjNb, adjEdge, borderEdges } = mx;
   if (borderEdges.length === 0) return sz === n;
+  const a = pre || analyzeMaxiRegionInto(e, mx, 1);
   if (n === 1) {
-    // Valid iff at least one dot can take 2 border edges and 0 internal edges
-    const a = pre || analyzeMaxiRegion(e, mx);
+    const { intDeg, bdrAvailCell } = a;
     for (let u = 0; u < sz; u++) {
-      if (a.intDeg[u] === 0 && a.bdrAvailCell[u] >= 2) return true;
+      if (intDeg[u] === 0 && bdrAvailCell[u] >= 2) return true;
     }
     return false;
   }
-  const a = pre || analyzeMaxiRegion(e, mx);
   if (a.hasClosedN) return true;
   if (a.dead) return false;
 
   const { intDeg, bdrOnCell, bdrAvailCell } = a;
-  const vis = new Uint8Array(sz);
-  let budget = 2500; // generous node budget; for sz <= 10 this exhausts completely in microseconds
-
-  const dfs = (u, depth, prevEdge, inEdgeWasOn) => {
-    if (--budget <= 0) return true; // conservative bailout on huge regions (never false contradiction)
-    if (depth === n) {
-      // u is the far endpoint (v_{n-1}): needs >=1 open border exit, <=1 drawn border exit,
-      // and NO drawn internal edge other than prevEdge!
-      if (bdrAvailCell[u] < 1 || bdrOnCell[u] > 1) return false;
-      const expectedIntOn = inEdgeWasOn ? 1 : 0;
-      return intDeg[u] === expectedIntOn;
-    }
-    // u is strictly interior (depth >= 2) or start endpoint (depth === 1)
-    const adj = intAdj[u];
-    const degU = intDeg[u];
-    if (depth > 1 && bdrOnCell[u] > 0) return false;
-    for (let j = 0; j < adj.length; j++) {
-      const nxt = adj[j][0];
-      const ex = adj[j][1];
-      if (vis[nxt]) continue;
-      const ev = e[ex];
-      if (ev === E_OFF) continue;
-      const outOn = ev === E_ON ? 1 : 0;
-      if (depth === 1) {
-        // Start endpoint u: only allowed internal E_ON edge is ex itself
-        if (degU !== outOn) continue;
-      } else {
-        // Interior vertex u: all internal E_ON edges at u must be prevEdge and/or ex
-        if (degU !== (inEdgeWasOn ? 1 : 0) + outOn) continue;
-      }
-      vis[nxt] = 1;
-      if (dfs(nxt, depth + 1, ex, outOn === 1)) return true;
-      vis[nxt] = 0;
-    }
-    return false;
-  };
+  if (mxVis.length < sz) mxVis = new Uint8Array(Math.max(sz, 32));
+  mxVis.fill(0, 0, sz);
+  mxBudget = 2500;
 
   for (let start = 0; start < sz; start++) {
-    // Valid start endpoint v_0: needs >=1 available border exit, <=1 drawn border exit, and intDeg <= 1
     if (bdrAvailCell[start] < 1 || bdrOnCell[start] > 1 || intDeg[start] > 1) continue;
-    vis[start] = 1;
-    if (dfs(start, 1, -1, false)) return true;
-    vis[start] = 0;
+    mxVis[start] = 1;
+    if (maxiLenDfs(e, n, adjOff, adjNb, adjEdge, intDeg, bdrOnCell, bdrAvailCell, start, 1, false)) {
+      mxVis[start] = 0;
+      return true;
+    }
+    mxVis[start] = 0;
   }
   return false;
 }
@@ -313,18 +391,11 @@ export function propagateMaxiloopClue(P, st, kIdx, setEdge) {
   if (borderEdges.length === 0) return true;
 
   // Case 2: exact cap (compSize === n) & merge overflow (compSize[u] + compSize[v] > n)
+  const { innerLocalA, innerLocalB } = mx;
   for (let i = 0; i < innerEdges.length; i++) {
     const x = innerEdges[i];
     if (e[x] !== E_UNKNOWN) continue;
-    const adjA = P.edgeA[x], adjB = P.edgeB[x];
-    // Map global vertices back via intAdj? Faster: find local indices via mx.cells
-    let lu = -1, lv = -1;
-    for (let u = 0; u < sz; u++) {
-      const c = mx.cells[u];
-      if (c === adjA) lu = u;
-      else if (c === adjB) lv = u;
-    }
-    const cu = a.compId[lu], cv = a.compId[lv];
+    const cu = a.compId[innerLocalA[i]], cv = a.compId[innerLocalB[i]];
     if (cu === cv) {
       // Would close an internal cycle inside the region!
       if (!setEdge(x, E_OFF)) return false;

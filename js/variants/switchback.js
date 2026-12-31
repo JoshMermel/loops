@@ -183,8 +183,21 @@ export function compileSwitchback(compiled, raw) {
   compiled.switchbackAtCell = switchbackAtCell;
 
   let impossible = false;
+  const sbBorderIndices = [];
+  const sbAdjOppositePairs = [];
   for (let k = 0; k < list.length; k++) {
     const sw = list[k];
+    const hasV = sw.rayE[0].length > 0 && sw.rayE[2].length > 0;
+    const hasH = sw.rayE[1].length > 0 && sw.rayE[3].length > 0;
+    if (hasV !== hasH) sbBorderIndices.push(k);
+    for (let di = 0; di < 2; di++) {
+      const d = di === 0 ? 1 : 2;
+      const x = compiled.ed[sw.cell * 4 + d];
+      if (x < 0) continue;
+      const otherCell = compiled.nb[sw.cell * 4 + d];
+      const ok2 = switchbackAtCell[otherCell];
+      if (ok2 >= 0 && list[ok2].t !== sw.t) sbAdjOppositePairs.push({ k, ok2, d, x });
+    }
     sw.placements = buildSwitchbackPlacements(compiled, sw);
     let vCount = 0;
     while (vCount < sw.placements.length && sw.placements[vCount].kind === 'V') vCount++;
@@ -201,6 +214,8 @@ export function compileSwitchback(compiled, raw) {
     }
     sw.watchEdges = Int32Array.from(watchSet);
   }
+  compiled.sbBorderIndices = Int16Array.from(sbBorderIndices);
+  compiled.sbAdjOppositePairs = sbAdjOppositePairs;
   compiled.switchbackImpossible = impossible;
 
   if (list.length > 0) {
@@ -343,18 +358,12 @@ export function propagateSwitchbackClue(P, st, k, setEdge) {
     if (!switchbackPlacementFeasible(st, pl)) continue;
     feasCount++;
     const on = pl.onEdges;
-    for (let i = 0; i < on.length; i++) sbOnHits[on[i]]++;
+    for (let i = 0; i < on.length; i++) if (e[on[i]] === E_UNKNOWN) sbOnHits[on[i]]++;
     const off = pl.offEdges;
-    for (let i = 0; i < off.length; i++) sbOffHits[off[i]]++;
+    for (let i = 0; i < off.length; i++) if (e[off[i]] === E_UNKNOWN) sbOffHits[off[i]]++;
   }
+  if (feasCount === 0) return false;
   const watch = sw.watchEdges;
-  if (feasCount === 0) {
-    for (let i = 0; i < watch.length; i++) {
-      sbOnHits[watch[i]] = 0;
-      sbOffHits[watch[i]] = 0;
-    }
-    return false;
-  }
   let ok = true;
   for (let i = 0; i < watch.length; i++) {
     const x = watch[i];

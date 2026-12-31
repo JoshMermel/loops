@@ -139,6 +139,8 @@ let scratchDfsD = new Uint8Array(0);
 let scratchDfsChildLoop = new Int32Array(0);
 let scratchDfsSmallArea = new Int32Array(0);
 let scratchBridge = new Uint8Array(0);
+let scratchArtic = new Uint8Array(0);
+let scratchComp = new Int32Array(0);
 
 function ensureTopoScratch(N, numEdges = 0) {
   if (scratchOnc.length < N) {
@@ -157,6 +159,8 @@ function ensureTopoScratch(N, numEdges = 0) {
     scratchDfsD = new Uint8Array(N);
     scratchDfsChildLoop = new Int32Array(N);
     scratchDfsSmallArea = new Int32Array(N);
+    scratchArtic = new Uint8Array(N);
+    scratchComp = new Int32Array(N);
   }
   if (numEdges > 0 && scratchBridge.length < numEdges) {
     scratchBridge = new Uint8Array(numEdges);
@@ -202,12 +206,46 @@ export function openEndGroups(P, st) {
   return groups;
 }
 
-/** Smallest group with an odd number of open ends, or null if every group is even. */
+/** Smallest group with an odd number of open ends, or null if every group is even (zero alloc on miss). */
 export function oddOpenEnds(P, st) {
+  const { N, ed, nb, edgeA, edgeB, numEdges } = P;
+  const e = st.e, cell = st.cell;
+  ensureTopoScratch(N);
+  const onc = scratchOnc, seen = scratchSeen, stack = scratchStack, comp = scratchComp;
+  onc.fill(0, 0, N);
+  seen.fill(0, 0, N);
+  for (let x = 0; x < numEdges; x++) if (e[x] === E_ON) { onc[edgeA[x]]++; onc[edgeB[x]]++; }
   let best = null;
-  for (const g of openEndGroups(P, st)) {
-    if ((g.ends.length & 1) === 1) {
-      if (!best || g.cells.length < best.cells.length) best = g;
+  let bestLen = N + 1;
+  for (let i = 0; i < N; i++) {
+    if (seen[i] || cell[i] === OFF || onc[i] >= 2) continue;
+    seen[i] = 1;
+    let sp = 0, cn = 0, endsCnt = 0;
+    stack[sp++] = i;
+    while (sp > 0) {
+      const u = stack[--sp];
+      comp[cn++] = u;
+      if (onc[u] === 1) endsCnt++;
+      const u4 = u * 4;
+      for (let d = 0; d < 4; d++) {
+        const x = ed[u4 + d];
+        if (x < 0 || e[x] !== E_UNKNOWN) continue;
+        const v = nb[u4 + d];
+        if (seen[v] || cell[v] === OFF || onc[v] >= 2) continue;
+        seen[v] = 1;
+        stack[sp++] = v;
+      }
+    }
+    if ((endsCnt & 1) === 1 && cn < bestLen) {
+      bestLen = cn;
+      const cells = new Array(cn);
+      const ends = [];
+      for (let k = 0; k < cn; k++) {
+        const u = comp[k];
+        cells[k] = u;
+        if (onc[u] === 1) ends.push(u);
+      }
+      best = { cells, ends };
     }
   }
   return best;
@@ -217,26 +255,50 @@ export function oddOpenEnds(P, st) {
  * Full-board checkerboard (bipartite) parity check: in any connected component of needy cells,
  * every future segment links one light cell ((r+c)%2===0) to one dark cell ((r+c)%2===1),
  * so total needed segment ends on light cells must equal total needed segment ends on dark cells.
- * Returns the smallest imbalanced component or null.
+ * Returns the smallest imbalanced component or null (zero allocations on miss).
  */
 export function checkerImbalance(P, st) {
   if (!P.fullBoard) return null;
-  const { cols } = P;
-  const groups = openEndGroups(P, st);
-  const onc = scratchOnc;
+  const { N, cols, ed, nb, edgeA, edgeB, numEdges } = P;
+  const e = st.e, cell = st.cell;
+  ensureTopoScratch(N);
+  const onc = scratchOnc, seen = scratchSeen, stack = scratchStack, comp = scratchComp;
+  onc.fill(0, 0, N);
+  seen.fill(0, 0, N);
+  for (let x = 0; x < numEdges; x++) if (e[x] === E_ON) { onc[edgeA[x]]++; onc[edgeB[x]]++; }
   let best = null;
-  for (const g of groups) {
-    let needLight = 0, needDark = 0;
-    for (let k = 0; k < g.cells.length; k++) {
-      const u = g.cells[k];
+  let bestLen = N + 1;
+  for (let i = 0; i < N; i++) {
+    if (seen[i] || cell[i] === OFF || onc[i] >= 2) continue;
+    seen[i] = 1;
+    let sp = 0, cn = 0, needLight = 0, needDark = 0;
+    stack[sp++] = i;
+    while (sp > 0) {
+      const u = stack[--sp];
+      comp[cn++] = u;
       const need = 2 - onc[u];
       if (((((u / cols) | 0) + (u % cols)) & 1) === 0) needLight += need;
       else needDark += need;
-    }
-    if (needLight !== needDark) {
-      if (!best || g.cells.length < best.cells.length) {
-        best = { cells: g.cells, ends: g.ends, needLight, needDark };
+      const u4 = u * 4;
+      for (let d = 0; d < 4; d++) {
+        const x = ed[u4 + d];
+        if (x < 0 || e[x] !== E_UNKNOWN) continue;
+        const v = nb[u4 + d];
+        if (seen[v] || cell[v] === OFF || onc[v] >= 2) continue;
+        seen[v] = 1;
+        stack[sp++] = v;
       }
+    }
+    if (needLight !== needDark && cn < bestLen) {
+      bestLen = cn;
+      const cells = new Array(cn);
+      const ends = [];
+      for (let k = 0; k < cn; k++) {
+        const u = comp[k];
+        cells[k] = u;
+        if (onc[u] === 1) ends.push(u);
+      }
+      best = { cells, ends, needLight, needDark };
     }
   }
   return best;
@@ -514,16 +576,22 @@ export function chokepointCheck(P, st, boolOnly = false, precomp = null) {
  *   - Setting E_ON on a non-bridge edge whose endpoints both have onc===0 keeps both endpoints needy
  *     and adds +2 open ends to the same component, so parity cannot change.
  */
-export function markUnknownBridges(P, st, onc) {
+/**
+ * Mark both bridges (`bridge[x] = 1`) and articulation points (`artic[u] = 1`) in the active
+ * E_UNKNOWN graph (`cell !== OFF && onc < 2`) in one Tarjan DFS pass.
+ */
+export function markUnknownBridgesAndArtic(P, st, onc) {
   const { N, numEdges, ed, nb } = P;
   ensureTopoScratch(N, numEdges);
-  const tin = scratchTin, low = scratchLow, bridge = scratchBridge;
+  const tin = scratchTin, low = scratchLow, bridge = scratchBridge, artic = scratchArtic;
   tin.fill(-1, 0, N);
   bridge.fill(0, 0, numEdges);
+  artic.fill(0, 0, N);
   let timer = 0;
   const dfs = (u, parentEdge) => {
     tin[u] = low[u] = timer++;
     const u4 = u * 4;
+    let children = 0;
     for (let d = 0; d < 4; d++) {
       const x = ed[u4 + d];
       if (x < 0 || x === parentEdge || st.e[x] !== E_UNKNOWN) continue;
@@ -532,16 +600,23 @@ export function markUnknownBridges(P, st, onc) {
       if (tin[v] >= 0) {
         if (tin[v] < low[u]) low[u] = tin[v];
       } else {
+        children++;
         dfs(v, x);
         if (low[v] < low[u]) low[u] = low[v];
         if (low[v] > tin[u]) bridge[x] = 1;
+        if (parentEdge >= 0 && low[v] >= tin[u]) artic[u] = 1;
       }
     }
+    if (parentEdge < 0 && children > 1) artic[u] = 1;
   };
   for (let i = 0; i < N; i++) {
     if (tin[i] < 0 && st.cell[i] !== OFF && onc[i] < 2) dfs(i, -1);
   }
-  return bridge;
+  return { bridge, artic };
+}
+
+export function markUnknownBridges(P, st, onc) {
+  return markUnknownBridgesAndArtic(P, st, onc).bridge;
 }
 
 /**

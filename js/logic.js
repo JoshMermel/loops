@@ -871,7 +871,7 @@ function getEdgeClues(P) {
  * Optional `seedEdge` / `seedCell` restricts the initial worklist to the local neighborhood
  * of a single newly assigned edge/cell (used by `solve()` after a prior fixed point).
  */
-export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity = false) {
+export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity = false, solveMode = false) {
   const { N, cols, nb, ed, ed2, edgeA, edgeB, whites, blacks, grays } = P;
   if (P.fullBoard && P.activeLight !== P.activeDark) return false;
   const cell = st.cell, e = st.e;
@@ -1729,7 +1729,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
     if (hasWaterwalk && !st.cycle && changes !== lastWwChanges) {
       lastWwChanges = changes;
       const beforeWw = changes;
-      if (!propagateWaterwalk(P, st, setEdgeOk, setCellOk)) { ok = false; break; }
+      if (!propagateWaterwalk(P, st, setEdgeOk, setCellOk, solveMode)) { ok = false; break; }
       if (changes > beforeWw) continue;
     }
     const parityAllowed = !st.cycle && (seedEdge >= 0 || seedCell < 0 || changes > 0);
@@ -1975,7 +1975,7 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
   const dfs = (st, seedEdge, seedCell) => {
     if (solutions.length >= limit || exceeded) return;
     if (++nodes > maxNodes) { exceeded = true; return; }
-    if (!propagate(P, st, seedEdge, seedCell, P.hasSlither || P.hasMidloop)) return;
+    if (!propagate(P, st, seedEdge, seedCell, P.hasSlither || P.hasMidloop, true)) return;
 
     const cell = st.cell, e = st.e;
     // Pick a LOOP cell that still has undecided edges:
@@ -1992,6 +1992,7 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
     const hasSb = P.hasSwitchback, sbAtCell = P.switchbackAtCell;
     const hasIio = P.hasInnieOutie, iioAtC = P.innieoutieAtCell;
     const hasTc = P.hasTurncoat, tcAtCell = P.turncoatAtCell;
+    const hasWw = P.hasWaterwalk, wwNum = P.wwNum;
     for (let i = 0; i < N; i++) {
       if (cell[i] !== LOOP) continue;
       const i4 = i * 4;
@@ -2003,7 +2004,7 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
       if (x3 >= 0) { const v = e[x3]; if (v === E_ON) on++; else if (v === E_UNKNOWN) unk++; }
       if (unk === 0) continue;
       const isClue = (isSlV && isSlV[i] === 2) ? 2
-        : (clue[i] !== NONE || (isSlV && isSlV[i]) || (hasMid && midAtCell[i] >= 0) || (hasGw && gwAtCell[i] >= 0) || (hasSh && shAtCell[i] >= 0) || (hasBl && blAtCell[i] >= 0) || (hasVs && vsVOff[i] < vsVOff[i + 1]) || (hasMk && mkAtCell[i] >= 0) || (hasSb && sbAtCell[i] >= 0) || (hasIio && iioAtC[i] >= 0) || (hasTc && tcAtCell[i] >= 0)) ? 1 : 0;
+        : (clue[i] !== NONE || (isSlV && isSlV[i]) || (hasMid && midAtCell[i] >= 0) || (hasGw && gwAtCell[i] >= 0) || (hasSh && shAtCell[i] >= 0) || (hasBl && blAtCell[i] >= 0) || (hasVs && vsVOff[i] < vsVOff[i + 1]) || (hasMk && mkAtCell[i] >= 0) || (hasSb && sbAtCell[i] >= 0) || (hasIio && iioAtC[i] >= 0) || (hasTc && tcAtCell[i] >= 0) || (hasWw && wwNum[i] > 0)) ? 1 : 0;
       const key = on * 100 + isClue * 10 + (4 - unk);
       if (ties) {
         if (key > bestKey) { bestKey = key; ties.length = 0; }

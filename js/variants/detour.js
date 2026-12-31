@@ -24,6 +24,33 @@ const PAIR_MASK = [
   (1 << 3) | (1 << 0),
 ];
 
+// Precomputed 256-entry LUT: (onMask << 4) | availMask -> 6-bit feasible degree-2 pair mask
+const PAIR_MASK_LUT = new Uint8Array(256);
+for (let onMask = 0; onMask < 16; onMask++) {
+  for (let availMask = 0; availMask < 16; availMask++) {
+    let mask = 0;
+    for (let p = 0; p < 6; p++) {
+      const pm = PAIR_MASK[p];
+      if ((pm & availMask) === pm && (onMask & ~pm) === 0) mask |= (1 << p);
+    }
+    PAIR_MASK_LUT[(onMask << 4) | availMask] = mask;
+  }
+}
+
+// Precomputed 64-entry LUTs for forced ON (allAnd) and allowed (anyOr) directions per 6-bit subMask
+const SUBMASK_ALL_AND = new Uint8Array(64);
+const SUBMASK_ANY_OR = new Uint8Array(64);
+for (let sub = 0; sub < 64; sub++) {
+  let allAnd = 0xF, anyOr = 0;
+  for (let p = 0; p < 6; p++) {
+    if ((sub & (1 << p)) === 0) continue;
+    allAnd &= PAIR_MASK[p];
+    anyOr |= PAIR_MASK[p];
+  }
+  SUBMASK_ALL_AND[sub] = allAnd;
+  SUBMASK_ANY_OR[sub] = anyOr;
+}
+
 /**
  * Compute 6-bit feasible degree-2 pair mask for cell `i` under edge state `e`.
  * Bits 0..1 = straight pairs, bits 2..5 = turn pairs.
@@ -33,21 +60,15 @@ export function cellPairMask(P, e, i) {
   const ed = P.ed;
   const i4 = i * 4;
   let onMask = 0, availMask = 0;
-  for (let d = 0; d < 4; d++) {
-    const x = ed[i4 + d];
-    if (x < 0) continue;
-    const v = e[x];
-    if (v === E_ON) { onMask |= (1 << d); availMask |= (1 << d); }
-    else if (v === E_UNKNOWN) availMask |= (1 << d);
-  }
-  let mask = 0;
-  for (let p = 0; p < 6; p++) {
-    const pm = PAIR_MASK[p];
-    if ((pm & availMask) === pm && (onMask & ~pm) === 0) {
-      mask |= (1 << p);
-    }
-  }
-  return mask;
+  let x = ed[i4];
+  if (x >= 0) { const v = e[x]; if (v === E_ON) { onMask |= 1; availMask |= 1; } else if (v === E_UNKNOWN) availMask |= 1; }
+  x = ed[i4 + 1];
+  if (x >= 0) { const v = e[x]; if (v === E_ON) { onMask |= 2; availMask |= 2; } else if (v === E_UNKNOWN) availMask |= 2; }
+  x = ed[i4 + 2];
+  if (x >= 0) { const v = e[x]; if (v === E_ON) { onMask |= 4; availMask |= 4; } else if (v === E_UNKNOWN) availMask |= 4; }
+  x = ed[i4 + 3];
+  if (x >= 0) { const v = e[x]; if (v === E_ON) { onMask |= 8; availMask |= 8; } else if (v === E_UNKNOWN) availMask |= 8; }
+  return PAIR_MASK_LUT[(onMask << 4) | availMask];
 }
 
 /**
@@ -58,12 +79,8 @@ export function cellPairMask(P, e, i) {
 export function forcedEdgesForMask(P, e, i, subMask, outSets) {
   const ed = P.ed;
   const i4 = i * 4;
-  let allAnd = 0xF, anyOr = 0;
-  for (let p = 0; p < 6; p++) {
-    if ((subMask & (1 << p)) === 0) continue;
-    allAnd &= PAIR_MASK[p];
-    anyOr |= PAIR_MASK[p];
-  }
+  const allAnd = SUBMASK_ALL_AND[subMask];
+  const anyOr = SUBMASK_ANY_OR[subMask];
   let changed = false;
   for (let d = 0; d < 4; d++) {
     const x = ed[i4 + d];
@@ -209,14 +226,10 @@ function rotateDetourCW(P) {
 
 // ------------------------------------------------------------ Exact propagation
 
-/** Apply forced ON/OFF edges for non-empty subset `subMask` (pairs `pLo..pHi-1`) at `cell`. */
-function propagateMaskAtCell(ed, e, cell, subMask, pLo, pHi, setEdge) {
-  let allAnd = 0xF, anyOr = 0;
-  for (let p = pLo; p < pHi; p++) {
-    if ((subMask & (1 << p)) === 0) continue;
-    allAnd &= PAIR_MASK[p];
-    anyOr |= PAIR_MASK[p];
-  }
+/** Apply forced ON/OFF edges for non-empty subset `subMask` at `cell`. */
+function propagateMaskAtCell(ed, e, cell, subMask, setEdge) {
+  const allAnd = SUBMASK_ALL_AND[subMask];
+  const anyOr = SUBMASK_ANY_OR[subMask];
   const c4 = cell * 4;
   for (let d = 0; d < 4; d++) {
     const x = ed[c4 + d];
@@ -257,7 +270,7 @@ export function propagateDetourClue(P, st, kIdx, setEdge) {
         continue;
       }
       if ((pm & 0x3C) === 0) continue;
-      if (!propagateMaskAtCell(ed, e, cell, sm, 0, 2, setEdge)) return false;
+      if (!propagateMaskAtCell(ed, e, cell, sm, setEdge)) return false;
     }
     return true;
   }
@@ -269,7 +282,7 @@ export function propagateDetourClue(P, st, kIdx, setEdge) {
       const pm = cellPairMask(P, e, cell);
       const tm = pm & 0x3C;
       if ((pm & 0x03) === 0 || tm === 0) continue;
-      if (!propagateMaskAtCell(ed, e, cell, tm, 2, 6, setEdge)) return false;
+      if (!propagateMaskAtCell(ed, e, cell, tm, setEdge)) return false;
     }
     return true;
   }
@@ -289,7 +302,7 @@ export function propagateDetourClue(P, st, kIdx, setEdge) {
         const pm = cellPairMask(P, e, u0);
         const sub = wantTurn ? (pm & 0x3C) : (pm & 0x03);
         if (sub === 0) return false;
-        if (!propagateMaskAtCell(ed, e, u0, sub, wantTurn ? 2 : 0, wantTurn ? 6 : 2, setEdge)) return false;
+        if (!propagateMaskAtCell(ed, e, u0, sub, setEdge)) return false;
       }
     }
     if (bp.vUnk === 1) {
@@ -301,7 +314,7 @@ export function propagateDetourClue(P, st, kIdx, setEdge) {
         const pm = cellPairMask(P, e, u0);
         const sub = wantTurn ? (pm & 0x3C) : (pm & 0x03);
         if (sub === 0) return false;
-        if (!propagateMaskAtCell(ed, e, u0, sub, wantTurn ? 2 : 0, wantTurn ? 6 : 2, setEdge)) return false;
+        if (!propagateMaskAtCell(ed, e, u0, sub, setEdge)) return false;
       }
     }
   }
@@ -395,38 +408,70 @@ export function firstUnsatisfiedDetourOnClose(P, st, closingEdge) {
   return bad;
 }
 
-/** Contradiction check for `js/imagine.js` lookahead. */
+/** Contradiction check for `js/imagine.js` lookahead (zero allocations on miss). */
 export function detourContradiction(P, st) {
   if (!P.hasDetour) return null;
   const e = st.e;
-  for (let k = 0; k < P.detour.length; k++) {
-    const dt = P.detour[k];
-    const a = analyzeDetourRegion(P, e, dt);
-    if (a.dead || a.forcedTurns > dt.n || a.forcedTurns + a.undecided < dt.n) {
-      return { kind: 'detour', dtIdx: k, regId: dt.regId, n: dt.n, cells: Array.from(dt.cells) };
+  const list = P.detour;
+  for (let k = 0; k < list.length; k++) {
+    const dt = list[k];
+    const cells = dt.cells;
+    let forcedTurns = 0, undecided = 0, dead = false;
+    for (let idx = 0; idx < cells.length; idx++) {
+      const pm = cellPairMask(P, e, cells[idx]);
+      if (pm === 0) { dead = true; break; }
+      if ((pm & 0x03) === 0) forcedTurns++;
+      else if ((pm & 0x3C) !== 0) undecided++;
     }
-    const bp = analyzeDetourBorderParity(e, dt);
+    if (dead || forcedTurns > dt.n || forcedTurns + undecided < dt.n) {
+      return { kind: 'detour', dtIdx: k, regId: dt.regId, n: dt.n, cells: Array.from(cells) };
+    }
     const nPar = dt.n & 1;
-    if ((bp.hUnk === 0 && (bp.hOn & 1) !== nPar) || (bp.vUnk === 0 && (bp.vOn & 1) !== nPar)) {
-      return { kind: 'detour', dtIdx: k, regId: dt.regId, n: dt.n, cells: Array.from(dt.cells), parity: true };
+    let hOn = 0, hUnk = 0, hU0 = -1, hU1 = -1;
+    const bh = dt.borderH;
+    for (let i = 0; i < bh.length; i++) {
+      const x = bh[i], v = e[x];
+      if (v === E_ON) hOn++;
+      else if (v === E_UNKNOWN) {
+        if (hUnk === 0) hU0 = x;
+        else if (hUnk === 1) hU1 = x;
+        hUnk++;
+      }
     }
-    if (bp.hUnk === 2) {
-      const u0 = borderInnerCell(P, dt.regId, bp.hU0);
-      if (u0 === borderInnerCell(P, dt.regId, bp.hU1)) {
-        const wantTurn = (bp.hOn & 1) !== nPar;
+    if (hUnk === 0 && (hOn & 1) !== nPar) {
+      return { kind: 'detour', dtIdx: k, regId: dt.regId, n: dt.n, cells: Array.from(cells), parity: true };
+    }
+    if (hUnk === 2) {
+      const u0 = borderInnerCell(P, dt.regId, hU0);
+      if (u0 === borderInnerCell(P, dt.regId, hU1)) {
+        const wantTurn = (hOn & 1) !== nPar;
         const pm = cellPairMask(P, e, u0);
         if ((wantTurn ? (pm & 0x3C) : (pm & 0x03)) === 0) {
-          return { kind: 'detour', dtIdx: k, regId: dt.regId, n: dt.n, cells: Array.from(dt.cells), parity: true };
+          return { kind: 'detour', dtIdx: k, regId: dt.regId, n: dt.n, cells: Array.from(cells), parity: true };
         }
       }
     }
-    if (bp.vUnk === 2) {
-      const u0 = borderInnerCell(P, dt.regId, bp.vU0);
-      if (u0 === borderInnerCell(P, dt.regId, bp.vU1)) {
-        const wantTurn = (bp.vOn & 1) !== nPar;
+    let vOn = 0, vUnk = 0, vU0 = -1, vU1 = -1;
+    const bv = dt.borderV;
+    for (let i = 0; i < bv.length; i++) {
+      const x = bv[i], v = e[x];
+      if (v === E_ON) vOn++;
+      else if (v === E_UNKNOWN) {
+        if (vUnk === 0) vU0 = x;
+        else if (vUnk === 1) vU1 = x;
+        vUnk++;
+      }
+    }
+    if (vUnk === 0 && (vOn & 1) !== nPar) {
+      return { kind: 'detour', dtIdx: k, regId: dt.regId, n: dt.n, cells: Array.from(cells), parity: true };
+    }
+    if (vUnk === 2) {
+      const u0 = borderInnerCell(P, dt.regId, vU0);
+      if (u0 === borderInnerCell(P, dt.regId, vU1)) {
+        const wantTurn = (vOn & 1) !== nPar;
         const pm = cellPairMask(P, e, u0);
         if ((wantTurn ? (pm & 0x3C) : (pm & 0x03)) === 0) {
-          return { kind: 'detour', dtIdx: k, regId: dt.regId, n: dt.n, cells: Array.from(dt.cells), parity: true };
+          return { kind: 'detour', dtIdx: k, regId: dt.regId, n: dt.n, cells: Array.from(cells), parity: true };
         }
       }
     }

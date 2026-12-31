@@ -208,6 +208,31 @@ export function compileInout(P, raw) {
     groups.push({ id: gid, side: io.side, faces: [io.f], indices: [k], cx: io.c + 0.5, cy: io.r + 0.5 });
   }
 
+  // Precompute static border and adjacent IN/OUT edge relations once for zero-allocation hot-loop scans
+  const inoutRelations = [];
+  for (let k = 0; k < list.length; k++) {
+    const io = list[k];
+    const f4 = io.f * 4;
+    for (let d = 0; d < 4; d++) {
+      const x = fe[f4 + d];
+      if (x < 0) continue;
+      const nr = io.r + DR[d], nc = io.c + DC[d];
+      const isExt = nr < 0 || nr >= fr || nc < 0 || nc >= fc || (faceExt && faceExt[nr * fc + nc]);
+      if (isExt) {
+        const val = io.side === 'I' ? E_ON : E_OFF;
+        inoutRelations.push({ mode: 'border', edge: x, face: io.f, side: io.side, val });
+      } else {
+        const nf = nr * fc + nc;
+        if (nf < io.f) continue; // visit each adjacent pair once
+        const ni = inoutAt[nf];
+        if (ni < 0) continue;
+        const io2 = list[ni];
+        const val = io.side === io2.side ? E_OFF : E_ON;
+        inoutRelations.push({ mode: 'adj', edge: x, face: io.f, face2: nf, side: io.side, side2: io2.side, val });
+      }
+    }
+  }
+
   P.inout = list;
   P.hasInout = list.length > 0;
   P.inoutAt = inoutAt;
@@ -216,6 +241,7 @@ export function compileInout(P, raw) {
   P.inoutVoidMask = inoutVoidMask;
   P.inoutGroups = groups;
   P.inoutGroupOf = inoutGroupOf;
+  P.inoutRelations = inoutRelations;
   P.inoutImpossible = impossible;
 }
 
@@ -370,61 +396,24 @@ export function inoutStates(P, marks, { checkClosedLoop = true } = {}) {
 /** Auto-X helper: cross out outer border edges of OUT squares and shared edges between adjacent same-side squares. */
 function autoXInout(P, w, add) {
   if (!P.hasInout) return;
-  const fr = P.rows - 1, fc = P.cols - 1;
-  const fe = P.faceEdges;
-  const faceExt = P.faceExterior;
-  const list = P.inout;
-  for (let k = 0; k < list.length; k++) {
-    const io = list[k];
-    const f4 = io.f * 4;
-    for (let d = 0; d < 4; d++) {
-      const x = fe[f4 + d];
-      if (x < 0 || w[x] === 1) continue;
-      const nr = io.r + DR[d], nc = io.c + DC[d];
-      const isExt = nr < 0 || nr >= fr || nc < 0 || nc >= fc || (faceExt && faceExt[nr * fc + nc]);
-      if (isExt) {
-        if (io.side === 'O') add(x);
-      } else {
-        const nf = nr * fc + nc;
-        const ni = P.inoutAt[nf];
-        if (ni >= 0 && list[ni].side === io.side) add(x);
-      }
-    }
+  const rels = P.inoutRelations;
+  for (let i = 0; i < rels.length; i++) {
+    const rel = rels[i];
+    if (rel.val === E_OFF && w[rel.edge] !== 1) add(rel.edge);
   }
 }
 
 /**
- * Iterate every border/adjacent IN/OUT edge constraint.
+ * Iterate every precomputed border/adjacent IN/OUT edge constraint (zero per-call allocations).
  * Calls `cb(x, want, info)` and stops early if `cb` returns a truthy value (returning that value).
  */
 export function scanInoutRelations(P, cb) {
-  const fr = P.rows - 1, fc = P.cols - 1;
-  const fe = P.faceEdges;
-  const faceExt = P.faceExterior;
-  const list = P.inout;
-  for (let k = 0; k < list.length; k++) {
-    const io = list[k];
-    const f4 = io.f * 4;
-    for (let d = 0; d < 4; d++) {
-      const x = fe[f4 + d];
-      if (x < 0) continue;
-      const nr = io.r + DR[d], nc = io.c + DC[d];
-      const isExt = nr < 0 || nr >= fr || nc < 0 || nc >= fc || (faceExt && faceExt[nr * fc + nc]);
-      if (isExt) {
-        const val = io.side === 'I' ? E_ON : E_OFF;
-        const res = cb(x, val, { mode: 'border', edge: x, face: io.f, side: io.side, val });
-        if (res) return res;
-      } else {
-        const nf = nr * fc + nc;
-        if (nf < io.f) continue; // visit each adjacent pair once
-        const ni = P.inoutAt[nf];
-        if (ni < 0) continue;
-        const io2 = list[ni];
-        const val = io.side === io2.side ? E_OFF : E_ON;
-        const res = cb(x, val, { mode: 'adj', edge: x, face: io.f, face2: nf, side: io.side, side2: io2.side, val });
-        if (res) return res;
-      }
-    }
+  const rels = P.inoutRelations;
+  if (!rels) return null;
+  for (let i = 0; i < rels.length; i++) {
+    const rel = rels[i];
+    const res = cb(rel.edge, rel.val, rel);
+    if (res) return res;
   }
   return null;
 }

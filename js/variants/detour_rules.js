@@ -5,58 +5,110 @@ import {
   cellPairMask, forcedEdgesForMask, analyzeDetourRegion, analyzeDetourBorderParity, borderInnerCell,
 } from './detour.js';
 
+// Reusable scratch buffers for Detour rules (zero per-trial allocations on miss)
+const dtSaved = [];
+let dtBaseState = new Uint8Array(0);
+let dtTouchStamp = new Int32Array(0);
+let dtTouchGen = 0;
+const dtTouched = [];
+const dtSetsTmp = [];
+
+/** Zero-allocation check for H/V border-crossing parity failure on Detour region `dt`. */
+function detourBorderParityFail(e, dt) {
+  const nPar = dt.n & 1;
+  const bh = dt.borderH;
+  let hOn = 0, hUnk = 0;
+  for (let i = 0; i < bh.length; i++) {
+    const v = e[bh[i]];
+    if (v === E_ON) hOn++;
+    else if (v === E_UNKNOWN) { hUnk = 1; break; }
+  }
+  if (!hUnk && (hOn & 1) !== nPar) return 'horizontal';
+  const bv = dt.borderV;
+  let vOn = 0, vUnk = 0;
+  for (let i = 0; i < bv.length; i++) {
+    const v = e[bv[i]];
+    if (v === E_ON) vOn++;
+    else if (v === E_UNKNOWN) { vUnk = 1; break; }
+  }
+  if (!vUnk && (vOn & 1) !== nPar) return 'vertical';
+  return null;
+}
+
 // ------------------------------------------------------------ Human-style Detour rules
 
 /** Beginner (weight 3): Region already has all `n` turns -> remaining undecided dots must go straight. */
-export function findDetourStraight(P, st) {
+export function findDetourStraight(P, st, opts = null) {
   if (!P.hasDetour) return [];
   const e = st.e;
+  const emit = opts && opts.emit;
   const out = [];
   for (let k = 0; k < P.detour.length; k++) {
     const dt = P.detour[k];
-    const a = analyzeDetourRegion(P, e, dt);
-    if (a.dead || a.forcedTurns !== dt.n || a.undecided === 0) continue;
-    for (let idx = 0; idx < dt.cells.length; idx++) {
-      const cell = dt.cells[idx];
+    const cells = dt.cells;
+    let forcedTurns = 0, undecided = 0, dead = false;
+    for (let idx = 0; idx < cells.length; idx++) {
+      const pm = cellPairMask(P, e, cells[idx]);
+      if (pm === 0) { dead = true; break; }
+      if ((pm & 0x03) === 0) forcedTurns++;
+      else if ((pm & 0x3C) !== 0) undecided++;
+    }
+    if (dead || forcedTurns !== dt.n || undecided === 0) continue;
+    for (let idx = 0; idx < cells.length; idx++) {
+      const cell = cells[idx];
       const pm = cellPairMask(P, e, cell);
       const sm = pm & 0x03;
       if (sm === 0 || (pm & 0x3C) === 0) continue;
       const sets = [];
       if (forcedEdgesForMask(P, e, cell, sm, sets)) {
-        out.push({
-          sets,
-          info: { dtIdx: k, regId: dt.regId, n: dt.n, cell, anchor: dt.cells[0], area: Array.from(dt.cells) },
-        });
+        const info = { dtIdx: k, regId: dt.regId, n: dt.n, cell, anchor: cells[0], area: Array.from(cells) };
+        if (emit) {
+          const step = emit('detourStraight', sets, info);
+          if (step) return step;
+        } else {
+          out.push({ sets, info });
+        }
       }
     }
   }
-  return out;
+  return emit ? null : out;
 }
 
 /** Beginner (weight 3): Region needs every remaining undecided dot to turn 90°. */
-export function findDetourAllTurn(P, st) {
+export function findDetourAllTurn(P, st, opts = null) {
   if (!P.hasDetour) return [];
   const e = st.e;
+  const emit = opts && opts.emit;
   const out = [];
   for (let k = 0; k < P.detour.length; k++) {
     const dt = P.detour[k];
-    const a = analyzeDetourRegion(P, e, dt);
-    if (a.dead || a.forcedTurns + a.undecided !== dt.n || a.undecided === 0) continue;
-    for (let idx = 0; idx < dt.cells.length; idx++) {
-      const cell = dt.cells[idx];
+    const cells = dt.cells;
+    let forcedTurns = 0, undecided = 0, dead = false;
+    for (let idx = 0; idx < cells.length; idx++) {
+      const pm = cellPairMask(P, e, cells[idx]);
+      if (pm === 0) { dead = true; break; }
+      if ((pm & 0x03) === 0) forcedTurns++;
+      else if ((pm & 0x3C) !== 0) undecided++;
+    }
+    if (dead || forcedTurns + undecided !== dt.n || undecided === 0) continue;
+    for (let idx = 0; idx < cells.length; idx++) {
+      const cell = cells[idx];
       const pm = cellPairMask(P, e, cell);
       const tm = pm & 0x3C;
       if ((pm & 0x03) === 0 || tm === 0) continue;
       const sets = [];
       if (forcedEdgesForMask(P, e, cell, tm, sets)) {
-        out.push({
-          sets,
-          info: { dtIdx: k, regId: dt.regId, n: dt.n, cell, anchor: dt.cells[0], area: Array.from(dt.cells) },
-        });
+        const info = { dtIdx: k, regId: dt.regId, n: dt.n, cell, anchor: cells[0], area: Array.from(cells) };
+        if (emit) {
+          const step = emit('detourAllTurn', sets, info);
+          if (step) return step;
+        } else {
+          out.push({ sets, info });
+        }
       }
     }
   }
-  return out;
+  return emit ? null : out;
 }
 
 /** Apply `e[x] = val` plus 1-step degree-2 completion (fullCell / forcedExits) on `x`'s endpoints. */
@@ -120,105 +172,144 @@ function findStrandedCell(P, e, cells) {
  * if doing so — including immediate degree-2 completion (fullCell / forcedExits) on its endpoint(s) — forces
  * too many turns (exceeding n), too many straight dots (leaving too few turns), or an invalid H/V border parity.
  */
-export function findDetourEdgeCount(P, st) {
+export function findDetourEdgeCount(P, st, opts = null) {
   if (!P.hasDetour) return [];
   const { edgeA, edgeB, regionOf } = P;
   const e = st.e;
+  const emit = opts && opts.emit;
   const out = [];
-  const testEdgeVal = (dt, baseUndecided, x, val) => {
-    const saved = [];
-    const okDeg = applyEndpointDegree2(P, e, x, val, saved);
-    let forcedTurns = 0, undecided = 0, dead = !okDeg;
-    const turned = [], straight = [];
+  if (dtBaseState.length < P.N) dtBaseState = new Uint8Array(P.N);
+  if (dtTouchStamp.length < P.N) dtTouchStamp = new Int32Array(P.N);
+
+  const testEdgeVal = (dt, baseFT, baseUndec, baseHUnk, baseVUnk, x, val) => {
+    dtSaved.length = 0;
+    const okDeg = applyEndpointDegree2(P, e, x, val, dtSaved);
+    let dead = !okDeg;
+    let forcedTurns = baseFT;
+    let undecided = baseUndec;
+    const regId = dt.regId;
     if (!dead) {
-      for (let idx = 0; idx < dt.cells.length; idx++) {
-        const c = dt.cells[idx];
-        const pm = cellPairMask(P, e, c);
-        if (pm === 0) { dead = true; break; }
-        const canStr = (pm & 0x03) !== 0;
-        const canTurn = (pm & 0x3C) !== 0;
-        if (!canStr) {
-          forcedTurns++;
-          if (baseUndecided[idx]) turned.push(c);
-        } else if (canTurn) {
-          undecided++;
-        } else if (baseUndecided[idx]) {
-          straight.push(c);
+      if (++dtTouchGen === 0x7fffffff) { dtTouchStamp.fill(0); dtTouchGen = 1; }
+      const tGen = dtTouchGen;
+      for (let j = 0; j < dtSaved.length; j++) {
+        const ex = dtSaved[j];
+        for (let t = 0; t < 2; t++) {
+          const w = t === 0 ? edgeA[ex] : edgeB[ex];
+          if (regionOf[w] !== regId || dtTouchStamp[w] === tGen) continue;
+          dtTouchStamp[w] = tGen;
+          const pm = cellPairMask(P, e, w);
+          if (pm === 0) { dead = true; break; }
+          const oldSt = dtBaseState[w];
+          const newSt = (pm & 0x03) === 0 ? 2 : ((pm & 0x3C) !== 0 ? 1 : 0);
+          if (newSt !== oldSt) {
+            if (oldSt === 2) forcedTurns--;
+            else if (oldSt === 1) undecided--;
+            if (newSt === 2) forcedTurns++;
+            else if (newSt === 1) undecided++;
+          }
+        }
+        if (dead) break;
+      }
+    }
+    let hit = null;
+    if (!dead) {
+      const cells = dt.cells;
+      if (forcedTurns > dt.n) {
+        const turned = [];
+        for (let idx = 0; idx < cells.length; idx++) {
+          const c = cells[idx];
+          if (dtBaseState[c] === 1 && (cellPairMask(P, e, c) & 0x03) === 0) turned.push(c);
+        }
+        hit = { reason: 'tooManyTurns', affected: turned };
+      } else if (forcedTurns + undecided < dt.n) {
+        const straight = [];
+        for (let idx = 0; idx < cells.length; idx++) {
+          const c = cells[idx];
+          if (dtBaseState[c] === 1 && (cellPairMask(P, e, c) & 0x3C) === 0) straight.push(c);
+        }
+        hit = { reason: 'tooFewTurns', affected: straight };
+      } else if (baseHUnk <= dtSaved.length || baseVUnk <= dtSaved.length) {
+        const parityAxis = detourBorderParityFail(e, dt);
+        if (parityAxis) {
+          const u = regionOf[edgeA[x]] === regId ? edgeA[x] : edgeB[x];
+          hit = { reason: 'parity', axis: parityAxis, affected: [u] };
         }
       }
     }
-    let parityAxis = null;
-    if (!dead && forcedTurns <= dt.n && forcedTurns + undecided >= dt.n) {
-      const bp = analyzeDetourBorderParity(e, dt);
-      const nPar = dt.n & 1;
-      if (bp.hUnk === 0 && (bp.hOn & 1) !== nPar) parityAxis = 'horizontal';
-      else if (bp.vUnk === 0 && (bp.vOn & 1) !== nPar) parityAxis = 'vertical';
-    }
-    for (let j = saved.length - 1; j >= 0; j--) e[saved[j]] = E_UNKNOWN;
-    if (dead) return null;
-    if (forcedTurns > dt.n) return { reason: 'tooManyTurns', affected: turned };
-    if (forcedTurns + undecided < dt.n) return { reason: 'tooFewTurns', affected: straight };
-    if (parityAxis) {
-      const u = regionOf[edgeA[x]] === dt.regId ? edgeA[x] : edgeB[x];
-      return { reason: 'parity', axis: parityAxis, affected: [u] };
-    }
-    return null;
+    for (let j = dtSaved.length - 1; j >= 0; j--) e[dtSaved[j]] = E_UNKNOWN;
+    return hit;
   };
 
   for (let k = 0; k < P.detour.length; k++) {
     const dt = P.detour[k];
     const cells = dt.cells;
     let forcedTurns = 0, undecided = 0, dead = false;
-    const baseUndecided = new Uint8Array(cells.length);
     for (let idx = 0; idx < cells.length; idx++) {
-      const pm = cellPairMask(P, e, cells[idx]);
+      const c = cells[idx];
+      const pm = cellPairMask(P, e, c);
       if (pm === 0) { dead = true; break; }
       const canStr = (pm & 0x03) !== 0;
       const canTurn = (pm & 0x3C) !== 0;
-      if (!canStr) forcedTurns++;
-      else if (canTurn) { undecided++; baseUndecided[idx] = 1; }
+      if (!canStr) { forcedTurns++; dtBaseState[c] = 2; }
+      else if (canTurn) { undecided++; dtBaseState[c] = 1; }
+      else dtBaseState[c] = 0;
     }
     if (dead) continue;
     const remTurns = dt.n - forcedTurns;
     const remStraights = forcedTurns + undecided - dt.n;
     if (remTurns < 0 || remStraights < 0) continue;
 
+    let baseHUnk = 0;
+    const bh = dt.borderH;
+    for (let i = 0; i < bh.length; i++) if (e[bh[i]] === E_UNKNOWN) baseHUnk++;
+    let baseVUnk = 0;
+    const bv = dt.borderV;
+    for (let i = 0; i < bv.length; i++) if (e[bv[i]] === E_UNKNOWN) baseVUnk++;
+
     for (let pass = 0; pass < 2; pass++) {
       const list = pass === 0 ? dt.innerEdges : dt.borderEdges;
       for (let i = 0; i < list.length; i++) {
         const x = list[i];
         if (e[x] !== E_UNKNOWN) continue;
-        const badOn = testEdgeVal(dt, baseUndecided, x, E_ON);
-        const badOff = testEdgeVal(dt, baseUndecided, x, E_OFF);
+        const badOn = testEdgeVal(dt, forcedTurns, undecided, baseHUnk, baseVUnk, x, E_ON);
+        const badOff = testEdgeVal(dt, forcedTurns, undecided, baseHUnk, baseVUnk, x, E_OFF);
         if (badOn && !badOff) {
           const aff = badOn.affected;
-          out.push({
-            sets: [['e', x, E_OFF]],
-            info: {
-              dtIdx: k, regId: dt.regId, n: dt.n, edge: x,
-              a: aff[0] ?? edgeA[x], b: aff[1] ?? edgeB[x], affected: aff,
-              cell: aff[0] ?? (regionOf[edgeA[x]] === dt.regId ? edgeA[x] : edgeB[x]),
-              anchor: dt.cells[0], reason: badOn.reason, axis: badOn.axis, forcedVal: E_OFF,
-              area: Array.from(dt.cells),
-            },
-          });
+          const sets = [['e', x, E_OFF]];
+          const info = {
+            dtIdx: k, regId: dt.regId, n: dt.n, edge: x,
+            a: aff[0] ?? edgeA[x], b: aff[1] ?? edgeB[x], affected: aff,
+            cell: aff[0] ?? (regionOf[edgeA[x]] === dt.regId ? edgeA[x] : edgeB[x]),
+            anchor: dt.cells[0], reason: badOn.reason, axis: badOn.axis, forcedVal: E_OFF,
+            area: Array.from(dt.cells),
+          };
+          if (emit) {
+            const step = emit('detourEdgeCount', sets, info);
+            if (step) return step;
+          } else {
+            out.push({ sets, info });
+          }
         } else if (badOff && !badOn) {
           const aff = badOff.affected;
-          out.push({
-            sets: [['e', x, E_ON]],
-            info: {
-              dtIdx: k, regId: dt.regId, n: dt.n, edge: x,
-              a: aff[0] ?? edgeA[x], b: aff[1] ?? edgeB[x], affected: aff,
-              cell: aff[0] ?? (regionOf[edgeA[x]] === dt.regId ? edgeA[x] : edgeB[x]),
-              anchor: dt.cells[0], reason: badOff.reason, axis: badOff.axis, forcedVal: E_ON,
-              area: Array.from(dt.cells),
-            },
-          });
+          const sets = [['e', x, E_ON]];
+          const info = {
+            dtIdx: k, regId: dt.regId, n: dt.n, edge: x,
+            a: aff[0] ?? edgeA[x], b: aff[1] ?? edgeB[x], affected: aff,
+            cell: aff[0] ?? (regionOf[edgeA[x]] === dt.regId ? edgeA[x] : edgeB[x]),
+            anchor: dt.cells[0], reason: badOff.reason, axis: badOff.axis, forcedVal: E_ON,
+            area: Array.from(dt.cells),
+          };
+          if (emit) {
+            const step = emit('detourEdgeCount', sets, info);
+            if (step) return step;
+          } else {
+            out.push({ sets, info });
+          }
         }
       }
     }
   }
-  return out;
+  return emit ? null : out;
 }
 
 /**
@@ -232,41 +323,52 @@ export function findDetourQuotaConflict(P, st) {
   const { edgeA, edgeB, regionOf } = P;
   const e = st.e;
   const out = [];
+  if (dtTouchStamp.length < P.N) dtTouchStamp = new Int32Array(P.N);
 
   const testEdgeQuota = (dt, x, val) => {
-    const saved = [];
-    const restore = () => { for (let j = saved.length - 1; j >= 0; j--) e[saved[j]] = E_UNKNOWN; };
-    if (!applyEndpointDegree2(P, e, x, val, saved)) { restore(); return null; }
+    dtSaved.length = 0;
+    const restore = () => { for (let j = dtSaved.length - 1; j >= 0; j--) e[dtSaved[j]] = E_UNKNOWN; };
+    if (!applyEndpointDegree2(P, e, x, val, dtSaved)) { restore(); return null; }
 
-    const a = analyzeDetourRegion(P, e, dt);
-    if (a.dead || a.forcedTurns > dt.n || a.forcedTurns + a.undecided < dt.n || a.undecided === 0) {
+    const cells = dt.cells;
+    let forcedTurns = 0, undecided = 0, dead = false;
+    for (let idx = 0; idx < cells.length; idx++) {
+      const pm = cellPairMask(P, e, cells[idx]);
+      if (pm === 0) { dead = true; break; }
+      if ((pm & 0x03) === 0) forcedTurns++;
+      else if ((pm & 0x3C) !== 0) undecided++;
+    }
+    if (dead || forcedTurns > dt.n || forcedTurns + undecided < dt.n || undecided === 0) {
       restore();
       return null;
     }
-    const forceStraight = a.forcedTurns === dt.n;
-    const forceTurn = a.forcedTurns + a.undecided === dt.n;
+    const forceStraight = forcedTurns === dt.n;
+    const forceTurn = forcedTurns + undecided === dt.n;
     if (!forceStraight && !forceTurn) { restore(); return null; }
 
     const forcedCells = [];
-    const touched = new Set();
+    if (++dtTouchGen === 0x7fffffff) { dtTouchStamp.fill(0); dtTouchGen = 1; }
+    const tGen = dtTouchGen;
+    dtTouched.length = 0;
     let conflict = false;
-    for (let idx = 0; idx < dt.cells.length; idx++) {
-      const c = dt.cells[idx];
+    for (let idx = 0; idx < cells.length; idx++) {
+      const c = cells[idx];
       const pm = cellPairMask(P, e, c);
       if (pm === 0) { conflict = true; break; }
       const sub = forceStraight ? (pm & 0x03) : (pm & 0x3C);
       const other = forceStraight ? (pm & 0x3C) : (pm & 0x03);
       if (sub === 0 || other === 0) continue;
-      const sets = [];
-      if (forcedEdgesForMask(P, e, c, sub, sets)) {
+      dtSetsTmp.length = 0;
+      if (forcedEdgesForMask(P, e, c, sub, dtSetsTmp)) {
         forcedCells.push(c);
-        for (let si = 0; si < sets.length; si++) {
-          const [, ex, ev] = sets[si];
+        for (let si = 0; si < dtSetsTmp.length; si++) {
+          const ex = dtSetsTmp[si][1], ev = dtSetsTmp[si][2];
           if (e[ex] === E_UNKNOWN) {
-            saved.push(ex);
+            dtSaved.push(ex);
             e[ex] = ev;
-            touched.add(edgeA[ex]);
-            touched.add(edgeB[ex]);
+            const ea = edgeA[ex], eb = edgeB[ex];
+            if (dtTouchStamp[ea] !== tGen) { dtTouchStamp[ea] = tGen; dtTouched.push(ea); }
+            if (dtTouchStamp[eb] !== tGen) { dtTouchStamp[eb] = tGen; dtTouched.push(eb); }
           } else if (e[ex] !== ev) {
             conflict = true;
             break;
@@ -281,19 +383,21 @@ export function findDetourQuotaConflict(P, st) {
     if (conflict) {
       fail = { failKind: 'count', forcedCells };
     } else {
-      const strand = findStrandedCell(P, e, Array.from(touched));
+      const strand = findStrandedCell(P, e, dtTouched);
       if (strand >= 0) {
         fail = { failKind: 'strand', strandCell: strand, forcedCells };
       } else {
-        const a2 = analyzeDetourRegion(P, e, dt);
-        if (a2.dead || a2.forcedTurns > dt.n || a2.forcedTurns + a2.undecided < dt.n) {
+        let ft2 = 0, u2 = 0, d2 = false;
+        for (let idx = 0; idx < cells.length; idx++) {
+          const pm = cellPairMask(P, e, cells[idx]);
+          if (pm === 0) { d2 = true; break; }
+          if ((pm & 0x03) === 0) ft2++;
+          else if ((pm & 0x3C) !== 0) u2++;
+        }
+        if (d2 || ft2 > dt.n || ft2 + u2 < dt.n) {
           fail = { failKind: 'count', forcedCells };
-        } else {
-          const bp = analyzeDetourBorderParity(e, dt);
-          const nPar = dt.n & 1;
-          if ((bp.hUnk === 0 && (bp.hOn & 1) !== nPar) || (bp.vUnk === 0 && (bp.vOn & 1) !== nPar)) {
-            fail = { failKind: 'parity', forcedCells };
-          }
+        } else if (detourBorderParityFail(e, dt)) {
+          fail = { failKind: 'parity', forcedCells };
         }
       }
     }
@@ -303,10 +407,17 @@ export function findDetourQuotaConflict(P, st) {
 
   for (let k = 0; k < P.detour.length; k++) {
     const dt = P.detour[k];
-    const base = analyzeDetourRegion(P, e, dt);
-    if (base.dead) continue;
-    const remTurns = dt.n - base.forcedTurns;
-    const remStraights = base.forcedTurns + base.undecided - dt.n;
+    const cells = dt.cells;
+    let baseFT = 0, baseUndec = 0, baseDead = false;
+    for (let idx = 0; idx < cells.length; idx++) {
+      const pm = cellPairMask(P, e, cells[idx]);
+      if (pm === 0) { baseDead = true; break; }
+      if ((pm & 0x03) === 0) baseFT++;
+      else if ((pm & 0x3C) !== 0) baseUndec++;
+    }
+    if (baseDead) continue;
+    const remTurns = dt.n - baseFT;
+    const remStraights = baseFT + baseUndec - dt.n;
     if (remTurns !== 1 && remStraights !== 1) continue;
 
     for (let pass = 0; pass < 2; pass++) {
@@ -425,22 +536,14 @@ export function findDetourTurnParity(P, st) {
 }
 
 export function findEasyDetourStep(P, st, tryEmit) {
-  for (const h of findDetourStraight(P, st)) {
-    const step = tryEmit('detourStraight', h.sets, h.info);
-    if (step) return step;
-  }
-  for (const h of findDetourAllTurn(P, st)) {
-    const step = tryEmit('detourAllTurn', h.sets, h.info);
-    if (step) return step;
-  }
-  return null;
+  const s1 = findDetourStraight(P, st, { emit: tryEmit });
+  if (s1) return s1;
+  return findDetourAllTurn(P, st, { emit: tryEmit });
 }
 
 export function findMediumDetourStep(P, st, tryEmit) {
-  for (const h of findDetourEdgeCount(P, st)) {
-    const step = tryEmit('detourEdgeCount', h.sets, h.info);
-    if (step) return step;
-  }
+  const s1 = findDetourEdgeCount(P, st, { emit: tryEmit });
+  if (s1) return s1;
   for (const h of findDetourTurnParity(P, st)) {
     const step = tryEmit('detourTurnParity', h.sets, h.info);
     if (step) return step;

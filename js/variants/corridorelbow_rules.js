@@ -365,6 +365,17 @@ export function findCeElbowCorner(P, st) {
 // Corner offsets from face (r, c) to diagonal neighbor face touching corner `ci` (0=NW, 1=NE, 2=SE, 3=SW)
 const DIAG_FACE_DR = [-1, -1, 1, 1];
 const DIAG_FACE_DC = [-1, 1, 1, -1];
+const DIAG_MASKS_0 = Object.freeze([0b0011, 0b1100]);
+const DIAG_MASKS_1 = Object.freeze([0b1001, 0b0110]);
+
+// Module-level reusable scratch buffers (zero per-call typed-array/Set allocations)
+let ceChainStamp = new Int32Array(0);
+let ceChainGen = 0;
+const ceDiagValid = new Uint8Array(2);
+let ceVisBuf = new Uint8Array(0);
+const ceSaved4 = new Int8Array(4);
+const ceBaseValid4 = new Uint8Array(4);
+const ceSurv4 = new Uint8Array(4);
 
 /**
  * Hard (weight 17): Diagonal Corridor-Elbow 1-of-2 chain.
@@ -390,7 +401,7 @@ export function findCeDiagChain(P, st) {
   // Two surviving Elbow masks when corner `ci` receives exactly 1 edge from the Elbow:
   // ci=0 (NW) or ci=2 (SE): NE (0b0011) or SW (0b1100)
   // ci=1 (NE) or ci=3 (SW): NW (0b1001) or SE (0b0110)
-  const diagMasksForCorner = (ci) => ((ci & 1) === 0 ? [0b0011, 0b1100] : [0b1001, 0b0110]);
+  if (ceChainStamp.length < list.length) ceChainStamp = new Int32Array(list.length);
 
   // Seed every Corridor's 4 diagonal exits, plus any Elbow corner whose 2 outer edges are already 1 ON + 1 OFF
   const seeds = [];
@@ -429,15 +440,16 @@ export function findCeDiagChain(P, st) {
     const chainVerts = [sd.viaVert];
     let curIdx = sd.startIdx;
     let inCorner = sd.enterCorner;
-    const visited = new Set();
+    if (++ceChainGen === 0x7fffffff) { ceChainStamp.fill(0); ceChainGen = 1; }
+    const gen = ceChainGen;
 
-    while (curIdx >= 0 && !visited.has(curIdx)) {
-      visited.add(curIdx);
+    while (curIdx >= 0 && ceChainStamp[curIdx] !== gen) {
+      ceChainStamp[curIdx] = gen;
       const cl = list[curIdx];
       chainFaces.push(cl.f);
       const f4 = cl.f * 4;
       const outCorner = inCorner ^ 2;
-      const masks2 = diagMasksForCorner(inCorner);
+      const masks2 = (inCorner & 1) === 0 ? DIAG_MASKS_0 : DIAG_MASKS_1;
 
       let onM = 0, offM = 0;
       for (let d = 0; d < 4; d++) {
@@ -447,7 +459,7 @@ export function findCeDiagChain(P, st) {
       }
 
       // Intersect masks2 with known edges AND all 4 corner degree feasibility constraints
-      const valid = [];
+      let nValid = 0;
       for (let mi = 0; mi < 2; mi++) {
         const m = masks2[mi];
         if ((m & onM) !== onM || (m & offM) !== 0) continue;
@@ -471,13 +483,13 @@ export function findCeDiagChain(P, st) {
             ok = false; break;
           }
         }
-        if (ok) valid.push(m);
+        if (ok) ceDiagValid[nValid++] = m;
       }
-      if (!valid.length) break;
+      if (!nValid) break;
 
       const sets = [];
       let fOn = 15, fOff = 15;
-      for (let i = 0; i < valid.length; i++) { fOn &= valid[i]; fOff &= (~valid[i] & 15); }
+      for (let i = 0; i < nValid; i++) { fOn &= ceDiagValid[i]; fOff &= (~ceDiagValid[i] & 15); }
       for (let d = 0; d < 4; d++) {
         const x = fe[f4 + d];
         if (x < 0 || e[x] !== E_UNKNOWN) continue;
@@ -500,8 +512,8 @@ export function findCeDiagChain(P, st) {
         const b0Min = s0 === E_ON ? 1 : 0, b0Max = s0 === E_OFF ? 0 : 1;
         const b1Min = s1 === E_ON ? 1 : 0, b1Max = s1 === E_OFF ? 0 : 1;
         let o0On = true, o0Off = true, o1On = true, o1Off = true;
-        for (let i = 0; i < valid.length; i++) {
-          const m = valid[i];
+        for (let i = 0; i < nValid; i++) {
+          const m = ceDiagValid[i];
           const inOn = ((m >> sp[2]) & 1) + ((m >> sp[3]) & 1);
           for (let b0 = b0Min; b0 <= b0Max; b0++) {
             for (let b1 = b1Min; b1 <= b1Max; b1++) {
@@ -577,8 +589,8 @@ export function findCeNoSmallLoop(P, st) {
   for (let i = 0; i < N; i++) if (cell[i] === LOOP) reqLoop++;
   if (reqLoop <= 4) return [];
 
-  const degBuf = new Uint8Array(N);
-  const visBuf = new Uint8Array(N);
+  if (ceVisBuf.length < N) ceVisBuf = new Uint8Array(N);
+  const visBuf = ceVisBuf;
 
   for (let k = 0; k < corridorelbow.length; k++) {
     const cl = corridorelbow[k];
@@ -593,24 +605,23 @@ export function findCeNoSmallLoop(P, st) {
     if (unkCnt === 0) continue;
 
     const masks = ceMasksFor(cl.t);
-    const baseValid = [];
+    let nBase = 0;
     for (let mi = 0; mi < masks.length; mi++) {
       const m = masks[mi];
-      if ((m & onM) === onM && (m & offM) === 0) baseValid.push(m);
+      if ((m & onM) === onM && (m & offM) === 0) ceBaseValid4[nBase++] = m;
     }
-    if (baseValid.length <= 1) continue;
+    if (nBase <= 1) continue;
 
-    const survivors = [];
+    let nSurv = 0;
     let eliminated = 0;
     let loopEliminated = 0;
-    for (let mi = 0; mi < baseValid.length; mi++) {
-      const m = baseValid[mi];
+    for (let mi = 0; mi < nBase; mi++) {
+      const m = ceBaseValid4[mi];
       // Temporarily apply m's ON/OFF edges to e, check if any degree > 2 or premature closed cycle occurs
-      const saved = [0, 0, 0, 0];
       for (let d = 0; d < 4; d++) {
         const x = faceEdges[f4 + d];
         if (x >= 0) {
-          saved[d] = e[x];
+          ceSaved4[d] = e[x];
           e[x] = ((m >> d) & 1) ? E_ON : E_OFF;
         }
       }
@@ -676,7 +687,6 @@ export function findCeNoSmallLoop(P, st) {
               if (firstUnsatisfiedCorridorElbow(P, e) >= 0) { bad = true; badByLoop = true; }
               // And no extra ON edges outside the cycle
               if (!bad) {
-                degBuf.fill(0);
                 let totalOn = 0;
                 for (let x = 0; x < P.numEdges; x++) {
                   if (P.edgeA[x] >= 0 && e[x] === E_ON) totalOn++;
@@ -690,19 +700,19 @@ export function findCeNoSmallLoop(P, st) {
 
       for (let d = 0; d < 4; d++) {
         const x = faceEdges[f4 + d];
-        if (x >= 0) e[x] = saved[d];
+        if (x >= 0) e[x] = ceSaved4[d];
       }
       if (bad) {
         eliminated++;
         if (badByLoop) loopEliminated++;
       } else {
-        survivors.push(m);
+        ceSurv4[nSurv++] = m;
       }
     }
 
-    if (loopEliminated === 0 || survivors.length === 0) continue;
+    if (loopEliminated === 0 || nSurv === 0) continue;
     let fOn = 15, fOff = 15;
-    for (let i = 0; i < survivors.length; i++) { fOn &= survivors[i]; fOff &= (~survivors[i] & 15); }
+    for (let i = 0; i < nSurv; i++) { fOn &= ceSurv4[i]; fOff &= (~ceSurv4[i] & 15); }
     const sets = [];
     for (let d = 0; d < 4; d++) {
       const x = faceEdges[f4 + d];
@@ -711,7 +721,7 @@ export function findCeNoSmallLoop(P, st) {
       else if (fOff & (1 << d)) pushUnique(sets, 'e', x, E_OFF);
     }
     if (sets.length) {
-      out.push({ sets, info: { ceIdx: k, face: cl.f, t: cl.t, eliminated, left: survivors.length } });
+      out.push({ sets, info: { ceIdx: k, face: cl.f, t: cl.t, eliminated, left: nSurv } });
     }
   }
   return out;

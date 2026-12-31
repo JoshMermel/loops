@@ -9,26 +9,94 @@ export function isVslitherEdge(P, x) {
   return P._evsOff[x] < P._evsOff[x + 1];
 }
 
+// Reusable zero-GC scratch buffers & generation-guarded step cache for Vertex Slitherlink rules
+let vsCapK = 0;
+let vsVis = new Uint8Array(0);
+let vsOff = new Uint8Array(0);
+let vsUnk = new Uint8Array(0);
+let vsStat = new Uint8Array(0);
+let vsVertStamp = new Int32Array(0);
+let vsVertStat = new Uint8Array(0);
+let vsVertGen = 0;
+let vsGen = 0;
+let vsEdgeStamp = new Int32Array(0);
+let vsEdgeGen = 0;
+let vsForcedStamp = new Int32Array(0);
+let vsForcedClue = new Int16Array(0);
+let vsForcedGen = 0;
+const vsDegTmp = new Uint8Array(4);
+
+function nextVsEdgeGen(numEdges) {
+  if (vsEdgeStamp.length < numEdges) vsEdgeStamp = new Int32Array(numEdges);
+  if (++vsEdgeGen === 0x7fffffff) { vsEdgeStamp.fill(0); vsEdgeGen = 1; }
+  return vsEdgeGen;
+}
+
 /**
- * Determine corner status of vertex `u` from `st`:
- *   2 = visited (`LOOP`, via `st.cell[u] === LOOP` or any `E_ON` incident edge)
- *   1 = dead (`OFF`, via `st.cell[u] === OFF` or `< 2` open incident edges)
- *   0 = unknown (at least 2 open incident edges, 0 `E_ON` edges)
+ * Populate flat `vsVis`, `vsOff`, `vsUnk`, `vsStat` arrays for all clues in `P.vslither`.
+ * Shares work across all Vertex Slitherlink rules within one `nextSteps`/`closure` step via `stepCache.vsGen === vsGen`,
+ * while automatically invalidating if any nested `imagine`/`tryEdge` call overwrites the buffers.
  */
-function cornerStatus(P, st, u) {
-  if (st.cell[u] === LOOP) return LOOP;
-  if (st.cell[u] === OFF) return OFF;
-  const ed = P.ed, nb = P.nb, e = st.e, cell = st.cell;
-  const u4 = u * 4;
-  let open = 0;
-  for (let d = 0; d < 4; d++) {
-    const x = ed[u4 + d];
-    if (x < 0 || e[x] === E_OFF) continue;
-    if (e[x] === E_ON) return LOOP;
-    const w = nb[u4 + d];
-    if (w >= 0 && cell[w] !== OFF) open++;
+function ensureVsStats(P, st, opts) {
+  const sc = opts && opts.stepCache;
+  if (sc && sc.vsGen === vsGen) return;
+  const K = P.vslither.length;
+  const N = P.N;
+  if (vsCapK < K) {
+    vsCapK = Math.max(K, vsCapK * 2, 32);
+    vsVis = new Uint8Array(vsCapK);
+    vsOff = new Uint8Array(vsCapK);
+    vsUnk = new Uint8Array(vsCapK);
+    vsStat = new Uint8Array(vsCapK * 4);
   }
-  return open < 2 ? OFF : UNKNOWN;
+  if (vsVertStamp.length < N) {
+    vsVertStamp = new Int32Array(N);
+    vsVertStat = new Uint8Array(N);
+  }
+  if (++vsVertGen === 0x7fffffff) { vsVertStamp.fill(0); vsVertGen = 1; }
+  const vGen = vsVertGen;
+  const vc = P.vsCorners;
+  const ed = P.ed, nb = P.nb, e = st.e, cell = st.cell;
+
+  for (let k = 0; k < K; k++) {
+    const k4 = k * 4;
+    let vis = 0, off = 0, unk = 0;
+    for (let ci = 0; ci < 4; ci++) {
+      const u = vc[k4 + ci];
+      let s;
+      if (vsVertStamp[u] === vGen) {
+        s = vsVertStat[u];
+      } else {
+        const cu = cell[u];
+        if (cu === LOOP || cu === OFF) {
+          s = cu;
+        } else {
+          const u4 = u * 4;
+          let open = 0;
+          s = UNKNOWN;
+          for (let d = 0; d < 4; d++) {
+            const x = ed[u4 + d];
+            if (x < 0 || e[x] === E_OFF) continue;
+            if (e[x] === E_ON) { s = LOOP; break; }
+            const w = nb[u4 + d];
+            if (w >= 0 && cell[w] !== OFF) open++;
+          }
+          if (s !== LOOP && open < 2) s = OFF;
+        }
+        vsVertStamp[u] = vGen;
+        vsVertStat[u] = s;
+      }
+      vsStat[k4 + ci] = s;
+      if (s === LOOP) vis++;
+      else if (s === OFF) off++;
+      else unk++;
+    }
+    vsVis[k] = vis;
+    vsOff[k] = off;
+    vsUnk[k] = unk;
+  }
+  if (++vsGen === 0x7fffffff) vsGen = 1;
+  if (sc) sc.vsGen = vsGen;
 }
 
 /** Count total open (non-OFF, non-OFF-neighbor) incident edges of vertex `u`. */
@@ -46,14 +114,14 @@ function openDeg(P, st, u) {
 }
 
 /** Push `E_OFF` for every open incident edge of `u` (and `['c', u, OFF]` if `u` is UNKNOWN). */
-function pushCellOffSets(P, st, u, sets, seenEdge) {
+function pushCellOffSets(P, st, u, sets, eGen) {
   const ed = P.ed, e = st.e, u4 = u * 4;
   let added = 0;
   for (let d = 0; d < 4; d++) {
     const x = ed[u4 + d];
     if (x < 0 || e[x] !== E_UNKNOWN) continue;
-    if (seenEdge && seenEdge.has(x)) continue;
-    if (seenEdge) seenEdge.add(x);
+    if (eGen && vsEdgeStamp[x] === eGen) continue;
+    if (eGen) vsEdgeStamp[x] = eGen;
     sets.push(['e', x, E_OFF]);
     added++;
   }
@@ -62,57 +130,41 @@ function pushCellOffSets(P, st, u, sets, seenEdge) {
 }
 
 /** Push `E_ON` for all open incident edges of `u` when `u` has exactly 2 total open edges (and >= 1 UNKNOWN). */
-function pushDeg2OnSets(P, st, u, sets, seenEdge) {
+function pushDeg2OnSets(P, st, u, sets, eGen) {
   const ed = P.ed, nb = P.nb, e = st.e, cell = st.cell, u4 = u * 4;
-  let open = 0, unk = 0;
-  const unkEdges = [];
+  let open = 0, unk = 0, u0 = -1, u1 = -1;
   for (let d = 0; d < 4; d++) {
     const x = ed[u4 + d];
     if (x < 0 || e[x] === E_OFF) continue;
     const w = nb[u4 + d];
     if (w >= 0 && cell[w] === OFF) continue;
     open++;
-    if (e[x] === E_UNKNOWN) { unk++; unkEdges.push(x); }
+    if (e[x] === E_UNKNOWN) {
+      if (unk === 0) u0 = x;
+      else u1 = x;
+      unk++;
+    }
   }
   if (open !== 2 || unk === 0) return 0;
   let added = 0;
-  for (let i = 0; i < unkEdges.length; i++) {
-    const x = unkEdges[i];
-    if (seenEdge && seenEdge.has(x)) continue;
-    if (seenEdge) seenEdge.add(x);
-    sets.push(['e', x, E_ON]);
+  if (!eGen || vsEdgeStamp[u0] !== eGen) {
+    if (eGen) vsEdgeStamp[u0] = eGen;
+    sets.push(['e', u0, E_ON]);
+    added++;
+  }
+  if (unk === 2 && (!eGen || vsEdgeStamp[u1] !== eGen)) {
+    if (eGen) vsEdgeStamp[u1] = eGen;
+    sets.push(['e', u1, E_ON]);
     added++;
   }
   return added;
 }
 
-/** Summarize clue `k` corner statuses `{ vis, off, unk, c0..c3, s0..s3 }`. */
-function clueStats(P, st, k) {
-  const vc = P.vsCorners, k4 = k * 4;
-  const c0 = vc[k4], c1 = vc[k4 + 1], c2 = vc[k4 + 2], c3 = vc[k4 + 3];
-  const s0 = cornerStatus(P, st, c0);
-  const s1 = cornerStatus(P, st, c1);
-  const s2 = cornerStatus(P, st, c2);
-  const s3 = cornerStatus(P, st, c3);
-  let vis = 0, unk = 0, off = 0;
-  if (s0 === LOOP) vis++; else if (s0 === OFF) off++; else unk++;
-  if (s1 === LOOP) vis++; else if (s1 === OFF) off++; else unk++;
-  if (s2 === LOOP) vis++; else if (s2 === OFF) off++; else unk++;
-  if (s3 === LOOP) vis++; else if (s3 === OFF) off++; else unk++;
-  return {
-    vis, off, unk,
-    corners: [c0, c1, c2, c3],
-    stat: [s0, s1, s2, s3],
-  };
-}
-
 /**
- * Compute corner overflow `needNew` for an UNKNOWN corner `ci` of clue `k`.
- * Optionally treat corners in `extraVisMask` (4-bit mask) as already visited.
- * Returns `{ outOpen, visSideOpen, needNew, totalOpen }`.
+ * Compute corner overflow `needNew` for an UNKNOWN corner `ci` of clue `k` (zero-alloc).
+ * Returns `-1` if `totalOpen < 2` (dead), else `Math.max(0, 2 - outOpen - visSideOpen)`.
  */
-function cornerOverflowInfo(P, st, k, ci, stat, extraVisMask = 0) {
-  const k4 = k * 4;
+function cornerOverflowNeedNew(P, st, k4, ci, extraVisMask = 0) {
   const vc = P.vsCorners, ve = P.vsEdges;
   const u = vc[k4 + ci];
   const sA = ve[k4 + ci];
@@ -128,37 +180,34 @@ function cornerOverflowInfo(P, st, k, ci, stat, extraVisMask = 0) {
     if (w < 0 || cell[w] === OFF) continue;
     totalOpen++;
     if (x === sA) {
-      if (stat[ciA] === LOOP || (extraVisMask & (1 << ciA))) visSideOpen++;
+      if (vsStat[k4 + ciA] === LOOP || (extraVisMask & (1 << ciA))) visSideOpen++;
     } else if (x === sB) {
-      if (stat[ciB] === LOOP || (extraVisMask & (1 << ciB))) visSideOpen++;
+      if (vsStat[k4 + ciB] === LOOP || (extraVisMask & (1 << ciB))) visSideOpen++;
     } else {
       outOpen++;
     }
   }
-  const needNew = Math.max(0, 2 - outOpen - visSideOpen);
-  return { outOpen, visSideOpen, needNew, totalOpen };
+  if (totalOpen < 2) return -1;
+  const needNew = 2 - outOpen - visSideOpen;
+  return needNew > 0 ? needNew : 0;
 }
 
 /**
- * Simulate making corner `ci` OFF on clue `k`: return `{ killed, deadMask, victims }`
- * counting all UNKNOWN corners of `k` that cascade to `< 2` open edges.
+ * Simulate making corner `ci` OFF on clue `k`: return `(killed << 4) | deadMask` (zero-alloc).
  */
-function cornerKillCascade(P, st, k, ci, stat) {
-  const k4 = k * 4;
+function cornerKillCascadeBits(P, st, k4, ci) {
   const vc = P.vsCorners, ve = P.vsEdges, e = st.e;
-  const deg = [0, 0, 0, 0];
   for (let cj = 0; cj < 4; cj++) {
-    if (stat[cj] === UNKNOWN) deg[cj] = openDeg(P, st, vc[k4 + cj]);
+    vsDegTmp[cj] = vsStat[k4 + cj] === UNKNOWN ? openDeg(P, st, vc[k4 + cj]) : 0;
   }
   let deadMask = 1 << ci;
   let killed = 1;
-  const victims = [];
   let grew = true;
   while (grew) {
     grew = false;
     for (let cj = 0; cj < 4; cj++) {
-      if ((deadMask & (1 << cj)) || stat[cj] !== UNKNOWN) continue;
-      let remDeg = deg[cj];
+      if ((deadMask & (1 << cj)) || vsStat[k4 + cj] !== UNKNOWN) continue;
+      let remDeg = vsDegTmp[cj];
       const sNext = ve[k4 + cj];
       if (sNext >= 0 && e[sNext] !== E_OFF && (deadMask & (1 << ((cj + 1) & 3)))) remDeg--;
       const sPrev = ve[k4 + ((cj + 3) & 3)];
@@ -166,70 +215,65 @@ function cornerKillCascade(P, st, k, ci, stat) {
       if (remDeg < 2) {
         deadMask |= (1 << cj);
         killed++;
-        victims.push(vc[k4 + cj]);
         grew = true;
       }
     }
   }
-  return { killed, deadMask, victims };
+  return (killed << 4) | deadMask;
 }
 
-/** Return unique neighboring vslither clue indices `k2 !== k1` sharing >= 1 corner with `k1`. */
-function neighborClues(P, k1) {
-  const vc = P.vsCorners, k4 = k1 * 4;
-  const vOff = P.vsVertexOff, vData = P.vsVertexData;
-  const out = [];
-  for (let ci = 0; ci < 4; ci++) {
-    const u = vc[k4 + ci];
-    for (let j = vOff[u], end = vOff[u + 1]; j < end; j++) {
-      const k2 = vData[j];
-      if (k2 !== k1 && !out.includes(k2)) out.push(k2);
-    }
+function victimsFromDeadMask(vc, k4, ci, deadMask) {
+  const victims = [];
+  for (let cj = 0; cj < 4; cj++) {
+    if (cj !== ci && (deadMask & (1 << cj))) victims.push(vc[k4 + cj]);
   }
-  return out;
+  return victims;
 }
 
 // ------------------------------------------------------------ Contradiction check
 
-/** Fast contradiction check for `imagine.js` and `rating.js`. */
+/** Fast contradiction check for `imagine.js` and `rating.js` (zero allocations on miss). */
 export function vslitherContradiction(P, st) {
   if (!P.hasVslither) return null;
+  ensureVsStats(P, st, null);
   const list = P.vslither;
   const K = list.length;
-  const stats = new Array(K);
   for (let k = 0; k < K; k++) {
     const vs = list[k];
-    const cs = clueStats(P, st, k);
-    stats[k] = cs;
-    if (cs.vis > vs.n) return { kind: 'vslitherBroken', face: vs.f, n: vs.n, over: true, got: cs.vis };
-    if (cs.vis + cs.unk < vs.n) return { kind: 'vslitherBroken', face: vs.f, n: vs.n, over: false, avail: cs.vis + cs.unk };
-    // Check if corner overflow kills too many unknown corners
-    if (cs.vis < vs.n && cs.unk > 0) {
+    const vis = vsVis[k], unk = vsUnk[k], n = vs.n;
+    if (vis > n) return { kind: 'vslitherBroken', face: vs.f, n, over: true, got: vis };
+    if (vis + unk < n) return { kind: 'vslitherBroken', face: vs.f, n, over: false, avail: vis + unk };
+    if (vis < n && unk > 0) {
+      const k4 = k * 4;
       let usable = 0;
       for (let ci = 0; ci < 4; ci++) {
-        if (cs.stat[ci] !== UNKNOWN) continue;
-        const ov = cornerOverflowInfo(P, st, k, ci, cs.stat);
-        if (ov.totalOpen >= 2 && cs.vis + 1 + ov.needNew <= vs.n) usable++;
+        if (vsStat[k4 + ci] !== UNKNOWN) continue;
+        const needNew = cornerOverflowNeedNew(P, st, k4, ci, 0);
+        if (needNew >= 0 && vis + 1 + needNew <= n) usable++;
       }
-      if (cs.vis + usable < vs.n) {
-        return { kind: 'vslitherBroken', face: vs.f, n: vs.n, over: false, avail: cs.vis + usable };
+      if (vis + usable < n) {
+        return { kind: 'vslitherBroken', face: vs.f, n, over: false, avail: vis + usable };
       }
     }
   }
   // Adjacent pair difference bound: rem1 - rem2 cannot exceed |U_only1|
+  const nbOff = P.vsNbOff, nbData = P.vsNbData, nbM1 = P.vsNbMask1, nbM2 = P.vsNbMask2;
   for (let k1 = 0; k1 < K; k1++) {
-    const nbs = neighborClues(P, k1);
-    const s1 = stats[k1], vs1 = list[k1];
-    const rem1 = vs1.n - s1.vis;
-    for (let j = 0; j < nbs.length; j++) {
-      const k2 = nbs[j];
+    const vs1 = list[k1];
+    const rem1 = vs1.n - vsVis[k1];
+    const k14 = k1 * 4;
+    for (let j = nbOff[k1], end = nbOff[k1 + 1]; j < end; j++) {
+      const k2 = nbData[j];
       if (k2 <= k1) continue;
-      const s2 = stats[k2], vs2 = list[k2];
-      const rem2 = vs2.n - s2.vis;
+      const vs2 = list[k2];
+      const rem2 = vs2.n - vsVis[k2];
+      const m1 = nbM1[j], m2 = nbM2[j];
+      const k24 = k2 * 4;
       let only1 = 0, only2 = 0;
       for (let ci = 0; ci < 4; ci++) {
-        if (s1.stat[ci] === UNKNOWN && !s2.corners.includes(s1.corners[ci])) only1++;
-        if (s2.stat[ci] === UNKNOWN && !s1.corners.includes(s2.corners[ci])) only2++;
+        const bit = 1 << ci;
+        if (!(m1 & bit) && vsStat[k14 + ci] === UNKNOWN) only1++;
+        if (!(m2 & bit) && vsStat[k24 + ci] === UNKNOWN) only2++;
       }
       if (rem1 - rem2 > only1) {
         return { kind: 'vslitherBroken', face: vs1.f, face2: vs2.f, n: vs1.n, n2: vs2.n, over: false, mode: 'pairDiff' };
@@ -254,8 +298,8 @@ function findVslitherZero(P, st) {
     if (vs.n !== 0) continue;
     const k4 = k * 4;
     const sets = [];
-    const seen = new Set();
-    for (let ci = 0; ci < 4; ci++) pushCellOffSets(P, st, vc[k4 + ci], sets, seen);
+    const eGen = nextVsEdgeGen(P.numEdges);
+    for (let ci = 0; ci < 4; ci++) pushCellOffSets(P, st, vc[k4 + ci], sets, eGen);
     if (sets.length) out.push({ sets, info: { face: vs.f, n: 0 } });
   }
   return out;
@@ -266,27 +310,25 @@ function findVslitherZero(P, st) {
  * When only 1 more corner can be visited (`n - vis === 1`), any side of the square connecting two
  * still-UNKNOWN corners cannot be drawn (it would visit both endpoints, overshooting `n`).
  */
-function findVslitherOneSides(P, st) {
+function findVslitherOneSides(P, st, opts) {
   if (!P.hasVslither) return [];
+  ensureVsStats(P, st, opts);
   const out = [];
   const list = P.vslither, ve = P.vsEdges, e = st.e;
   for (let k = 0; k < list.length; k++) {
     const vs = list[k];
-    if (vs.n === 0) continue;
-    const cs = clueStats(P, st, k);
-    if (vs.n - cs.vis !== 1) continue;
+    if (vs.n === 0 || vs.n - vsVis[k] !== 1) continue;
     const k4 = k * 4;
-    const sets = [];
+    let sets = null;
     for (let d = 0; d < 4; d++) {
       const sx = ve[k4 + d];
       if (sx < 0 || e[sx] !== E_UNKNOWN) continue;
-      if (cs.stat[d] === UNKNOWN && cs.stat[(d + 1) & 3] === UNKNOWN) {
+      if (vsStat[k4 + d] === UNKNOWN && vsStat[k4 + ((d + 1) & 3)] === UNKNOWN) {
+        if (!sets) sets = [];
         sets.push(['e', sx, E_OFF]);
       }
     }
-    if (sets.length) {
-      out.push({ sets, info: { face: vs.f, n: vs.n, vis: cs.vis } });
-    }
+    if (sets) out.push({ sets, info: { face: vs.f, n: vs.n, vis: vsVis[k] } });
   }
   return out;
 }
@@ -296,21 +338,22 @@ function findVslitherOneSides(P, st) {
  * When a clue `n >= 1` already has `n` visited corners, every remaining corner must be unvisited,
  * so cross out all open edges incident to those remaining corners.
  */
-function findVslitherSatisfied(P, st) {
+function findVslitherSatisfied(P, st, opts) {
   if (!P.hasVslither) return [];
+  ensureVsStats(P, st, opts);
   const out = [];
-  const list = P.vslither;
+  const list = P.vslither, vc = P.vsCorners;
   for (let k = 0; k < list.length; k++) {
     const vs = list[k];
-    if (vs.n === 0) continue;
-    const cs = clueStats(P, st, k);
-    if (cs.vis !== vs.n || cs.unk === 0) continue;
+    if (vs.n === 0 || vsVis[k] !== vs.n || vsUnk[k] === 0) continue;
+    const k4 = k * 4;
     const sets = [];
-    const seen = new Set();
+    const eGen = nextVsEdgeGen(P.numEdges);
     const closedCorners = [];
     for (let ci = 0; ci < 4; ci++) {
-      if (cs.stat[ci] === UNKNOWN) {
-        if (pushCellOffSets(P, st, cs.corners[ci], sets, seen) > 0) closedCorners.push(cs.corners[ci]);
+      if (vsStat[k4 + ci] === UNKNOWN) {
+        const u = vc[k4 + ci];
+        if (pushCellOffSets(P, st, u, sets, eGen) > 0) closedCorners.push(u);
       }
     }
     if (sets.length) out.push({ sets, info: { face: vs.f, n: vs.n, corners: closedCorners } });
@@ -323,25 +366,26 @@ function findVslitherSatisfied(P, st) {
  * When `vis + unk === n` (every remaining unvisited corner must be visited — e.g. a 4, or a 3 with 1 dead corner),
  * any required corner with only 2 open edges left must draw both edges.
  */
-function findVslitherCornerComplete(P, st) {
+function findVslitherCornerComplete(P, st, opts) {
   if (!P.hasVslither) return [];
+  ensureVsStats(P, st, opts);
   const out = [];
-  const list = P.vslither;
+  const list = P.vslither, vc = P.vsCorners;
   for (let k = 0; k < list.length; k++) {
     const vs = list[k];
-    if (vs.n === 0) continue;
-    const cs = clueStats(P, st, k);
-    if (cs.unk === 0 || cs.vis + cs.unk !== vs.n) continue;
+    if (vs.n === 0 || vsUnk[k] === 0 || vsVis[k] + vsUnk[k] !== vs.n) continue;
+    const k4 = k * 4;
     const sets = [];
-    const seen = new Set();
+    const eGen = nextVsEdgeGen(P.numEdges);
     const forcedCorners = [];
     for (let ci = 0; ci < 4; ci++) {
-      if (cs.stat[ci] === UNKNOWN) {
-        if (pushDeg2OnSets(P, st, cs.corners[ci], sets, seen) > 0) forcedCorners.push(cs.corners[ci]);
+      if (vsStat[k4 + ci] === UNKNOWN) {
+        const u = vc[k4 + ci];
+        if (pushDeg2OnSets(P, st, u, sets, eGen) > 0) forcedCorners.push(u);
       }
     }
     if (sets.length) {
-      out.push({ sets, info: { face: vs.f, n: vs.n, off: cs.off, corners: forcedCorners } });
+      out.push({ sets, info: { face: vs.f, n: vs.n, off: vsOff[k], corners: forcedCorners } });
     }
   }
   return out;
@@ -353,26 +397,26 @@ function findVslitherCornerComplete(P, st) {
  * that visiting `u` would force `vis + 1 + needNew > n` corners of the square onto the loop
  * (e.g. a 2 in a board corner -> visiting the corner forces 3 corners). Cross out all open edges of `u`.
  */
-function findVslitherCornerOverflow(P, st) {
+function findVslitherCornerOverflow(P, st, opts) {
   if (!P.hasVslither) return [];
+  ensureVsStats(P, st, opts);
   const out = [];
-  const list = P.vslither;
+  const list = P.vslither, vc = P.vsCorners;
   for (let k = 0; k < list.length; k++) {
     const vs = list[k];
-    if (vs.n === 0 || vs.n === 4) continue;
-    const cs = clueStats(P, st, k);
-    if (cs.vis >= vs.n || cs.unk === 0) continue;
+    const vis = vsVis[k];
+    if (vs.n === 0 || vs.n === 4 || vis >= vs.n || vsUnk[k] === 0) continue;
+    const k4 = k * 4;
     for (let ci = 0; ci < 4; ci++) {
-      if (cs.stat[ci] !== UNKNOWN) continue;
-      const ov = cornerOverflowInfo(P, st, k, ci, cs.stat);
-      if (ov.totalOpen < 2 || ov.needNew <= 0) continue;
-      if (cs.vis + 1 + ov.needNew <= vs.n) continue;
+      if (vsStat[k4 + ci] !== UNKNOWN) continue;
+      const needNew = cornerOverflowNeedNew(P, st, k4, ci, 0);
+      if (needNew <= 0 || vis + 1 + needNew <= vs.n) continue;
       const sets = [];
-      const u = cs.corners[ci];
-      if (pushCellOffSets(P, st, u, sets, null) > 0) {
+      const u = vc[k4 + ci];
+      if (pushCellOffSets(P, st, u, sets, 0) > 0) {
         out.push({
           sets,
-          info: { face: vs.f, n: vs.n, cell: u, vis: cs.vis, forced: cs.vis + 1 + ov.needNew },
+          info: { face: vs.f, n: vs.n, cell: u, vis, forced: vis + 1 + needNew },
         });
       }
     }
@@ -388,65 +432,65 @@ function findVslitherCornerOverflow(P, st) {
  *  - `n2 - vis2_eff === 1` -> cross out any side of `f2` between two remaining unforced unknown corners (`4` next to `3`).
  *  - corner overflow on `f2` given `vis2_eff` -> cross out the overflowing unforced corner.
  */
-function findVslitherForcedShare(P, st) {
+function findVslitherForcedShare(P, st, opts) {
   if (!P.hasVslither) return [];
+  ensureVsStats(P, st, opts);
   const out = [];
-  const list = P.vslither, ve = P.vsEdges, e = st.e;
+  const list = P.vslither, vc = P.vsCorners, ve = P.vsEdges, e = st.e;
+  const nbOff = P.vsNbOff, nbData = P.vsNbData, nbM2 = P.vsNbMask2;
   const K = list.length;
-  const stats = new Array(K);
-  for (let k = 0; k < K; k++) stats[k] = clueStats(P, st, k);
 
   for (let k1 = 0; k1 < K; k1++) {
-    const vs1 = list[k1], s1 = stats[k1];
-    if (vs1.n === 0 || s1.unk === 0 || s1.vis + s1.unk !== vs1.n) continue;
-    const forcedSet = new Set();
-    for (let ci = 0; ci < 4; ci++) if (s1.stat[ci] === UNKNOWN) forcedSet.add(s1.corners[ci]);
-
-    const nbs = neighborClues(P, k1);
-    for (let j = 0; j < nbs.length; j++) {
-      const k2 = nbs[j];
-      const vs2 = list[k2], s2 = stats[k2];
-      if (vs2.n === 0 || s2.unk === 0) continue;
+    const vs1 = list[k1];
+    if (vs1.n === 0 || vsUnk[k1] === 0 || vsVis[k1] + vsUnk[k1] !== vs1.n) continue;
+    for (let j = nbOff[k1], end = nbOff[k1 + 1]; j < end; j++) {
+      const k2 = nbData[j];
+      const vs2 = list[k2];
+      if (vs2.n === 0 || vsUnk[k2] === 0) continue;
+      const k24 = k2 * 4;
+      const m2 = nbM2[j];
       let sharedCount = 0;
       let sharedMask = 0;
-      const sharedCells = [];
       for (let ci = 0; ci < 4; ci++) {
-        if (s2.stat[ci] === UNKNOWN && forcedSet.has(s2.corners[ci])) {
+        if ((m2 & (1 << ci)) && vsStat[k24 + ci] === UNKNOWN) {
           sharedCount++;
           sharedMask |= (1 << ci);
-          sharedCells.push(s2.corners[ci]);
         }
       }
       if (sharedCount === 0) continue;
-      const visEff = s2.vis + sharedCount;
+      const visEff = vsVis[k2] + sharedCount;
 
       if (visEff === vs2.n) {
         const sets = [];
-        const seen = new Set();
+        const eGen = nextVsEdgeGen(P.numEdges);
         for (let ci = 0; ci < 4; ci++) {
-          if (s2.stat[ci] === UNKNOWN && !(sharedMask & (1 << ci))) {
-            pushCellOffSets(P, st, s2.corners[ci], sets, seen);
+          if (vsStat[k24 + ci] === UNKNOWN && !(sharedMask & (1 << ci))) {
+            pushCellOffSets(P, st, vc[k24 + ci], sets, eGen);
           }
         }
         if (sets.length) {
+          const sharedCells = [];
+          for (let ci = 0; ci < 4; ci++) if (sharedMask & (1 << ci)) sharedCells.push(vc[k24 + ci]);
           out.push({
             sets,
             info: { face: vs1.f, n: vs1.n, face2: vs2.f, n2: vs2.n, shared: sharedCells, mode: 'satisfy' },
           });
         }
       } else if (vs2.n - visEff === 1) {
-        const k24 = k2 * 4;
-        const sets = [];
+        let sets = null;
         for (let d = 0; d < 4; d++) {
           const sx = ve[k24 + d];
           if (sx < 0 || e[sx] !== E_UNKNOWN) continue;
           const d2 = (d + 1) & 3;
-          if (s2.stat[d] === UNKNOWN && s2.stat[d2] === UNKNOWN
+          if (vsStat[k24 + d] === UNKNOWN && vsStat[k24 + d2] === UNKNOWN
             && !(sharedMask & (1 << d)) && !(sharedMask & (1 << d2))) {
+            if (!sets) sets = [];
             sets.push(['e', sx, E_OFF]);
           }
         }
-        if (sets.length) {
+        if (sets) {
+          const sharedCells = [];
+          for (let ci = 0; ci < 4; ci++) if (sharedMask & (1 << ci)) sharedCells.push(vc[k24 + ci]);
           out.push({
             sets,
             info: { face: vs1.f, n: vs1.n, face2: vs2.f, n2: vs2.n, shared: sharedCells, mode: 'oneSide' },
@@ -454,15 +498,17 @@ function findVslitherForcedShare(P, st) {
         }
       } else if (visEff < vs2.n) {
         for (let ci = 0; ci < 4; ci++) {
-          if (s2.stat[ci] !== UNKNOWN || (sharedMask & (1 << ci))) continue;
-          const ov = cornerOverflowInfo(P, st, k2, ci, s2.stat, sharedMask);
-          if (ov.totalOpen >= 2 && ov.needNew > 0 && visEff + 1 + ov.needNew > vs2.n) {
+          if (vsStat[k24 + ci] !== UNKNOWN || (sharedMask & (1 << ci))) continue;
+          const needNew = cornerOverflowNeedNew(P, st, k24, ci, sharedMask);
+          if (needNew > 0 && visEff + 1 + needNew > vs2.n) {
             const sets = [];
-            const u = s2.corners[ci];
-            if (pushCellOffSets(P, st, u, sets, null) > 0) {
+            const u = vc[k24 + ci];
+            if (pushCellOffSets(P, st, u, sets, 0) > 0) {
+              const sharedCells = [];
+              for (let cj = 0; cj < 4; cj++) if (sharedMask & (1 << cj)) sharedCells.push(vc[k24 + cj]);
               out.push({
                 sets,
-                info: { face: vs1.f, n: vs1.n, face2: vs2.f, n2: vs2.n, shared: sharedCells, cell: u, forced: visEff + 1 + ov.needNew, mode: 'overflow' },
+                info: { face: vs1.f, n: vs1.n, face2: vs2.f, n2: vs2.n, shared: sharedCells, cell: u, forced: visEff + 1 + needNew, mode: 'overflow' },
               });
             }
           }
@@ -482,20 +528,28 @@ function findVslitherForcedShare(P, st) {
  * (including any degree-2 cascade through `uA` or `uB` onto the 4th corner — e.g. a `3` in a board corner!),
  * then `u` cannot skip `e_out`, so `e_out` MUST be `E_ON`.
  */
-function findVslitherCornerExit(P, st) {
+function findVslitherCornerExit(P, st, opts) {
   if (!P.hasVslither) return [];
+  ensureVsStats(P, st, opts);
   const out = [];
-  const list = P.vslither, ve = P.vsEdges, ed = P.ed, nb = P.nb, e = st.e, cell = st.cell;
+  const list = P.vslither, vc = P.vsCorners, ve = P.vsEdges, ed = P.ed, nb = P.nb, e = st.e, cell = st.cell;
   const K = list.length;
-  const stats = new Array(K);
-  const forcedByClue = new Map(); // vertex -> clue index forcing it visited via vis+unk===n
+  if (vsForcedStamp.length < P.N) {
+    vsForcedStamp = new Int32Array(P.N);
+    vsForcedClue = new Int16Array(P.N);
+  }
+  if (++vsForcedGen === 0x7fffffff) { vsForcedStamp.fill(0); vsForcedGen = 1; }
+  const fGen = vsForcedGen;
   for (let k = 0; k < K; k++) {
-    const cs = clueStats(P, st, k);
-    stats[k] = cs;
-    if (list[k].n > 0 && cs.unk > 0 && cs.vis + cs.unk === list[k].n) {
+    if (list[k].n > 0 && vsUnk[k] > 0 && vsVis[k] + vsUnk[k] === list[k].n) {
+      const k4 = k * 4;
       for (let ci = 0; ci < 4; ci++) {
-        if (cs.stat[ci] === UNKNOWN && !forcedByClue.has(cs.corners[ci])) {
-          forcedByClue.set(cs.corners[ci], k);
+        if (vsStat[k4 + ci] === UNKNOWN) {
+          const u = vc[k4 + ci];
+          if (vsForcedStamp[u] !== fGen) {
+            vsForcedStamp[u] = fGen;
+            vsForcedClue[u] = k;
+          }
         }
       }
     }
@@ -504,21 +558,20 @@ function findVslitherCornerExit(P, st) {
   for (let k = 0; k < K; k++) {
     const vs = list[k];
     if (vs.n !== 2 && vs.n !== 3) continue;
-    const cs = stats[k];
-    if (cs.vis >= vs.n) continue;
+    const vis = vsVis[k];
+    if (vis >= vs.n) continue;
     const k4 = k * 4;
 
     for (let ci = 0; ci < 4; ci++) {
-      const u = cs.corners[ci];
-      if (cs.stat[ci] === OFF) continue;
-      // Check if u has 0 ON edges (or 1 ON edge? If 1 ON edge and 3 open total, wait: if 1 ON edge is outside, e_out is already ON; handle 0 ON edges)
+      const u = vc[k4 + ci];
+      const stCi = vsStat[k4 + ci];
+      if (stCi === OFF) continue;
       const sA = ve[k4 + ci];
       const sB = ve[k4 + ((ci + 3) & 3)];
       if (sA < 0 || sB < 0 || e[sA] !== E_UNKNOWN || e[sB] !== E_UNKNOWN) continue;
       const ciA = (ci + 1) & 3, ciB = (ci + 3) & 3, ciOpp = (ci + 2) & 3;
-      if (cs.stat[ciA] === OFF || cs.stat[ciB] === OFF) continue;
+      if (vsStat[k4 + ciA] === OFF || vsStat[k4 + ciB] === OFF) continue;
 
-      // Count open edges of u: need sA, sB, and exactly ONE outer edge eOut (E_UNKNOWN)
       const u4 = u * 4;
       let eOut = -1, outCnt = 0, onCnt = 0;
       for (let d = 0; d < 4; d++) {
@@ -531,38 +584,39 @@ function findVslitherCornerExit(P, st) {
       }
       if (onCnt > 0 || outCnt !== 1 || eOut < 0 || e[eOut] !== E_UNKNOWN) continue;
 
-      // Check whether taking BOTH sA and sB forces > vs.n corners of `vs` onto the loop
       let visMask = 0;
-      for (let cj = 0; cj < 4; cj++) if (cs.stat[cj] === LOOP) visMask |= (1 << cj);
+      for (let cj = 0; cj < 4; cj++) if (vsStat[k4 + cj] === LOOP) visMask |= (1 << cj);
       visMask |= (1 << ci) | (1 << ciA) | (1 << ciB);
-      // If uA or uB has only 2 open edges and BOTH are sides of `vs`, visiting uA/uB forces the opposite corner ciOpp too!
-      if (!(visMask & (1 << ciOpp)) && cs.stat[ciOpp] !== OFF) {
+      if (!(visMask & (1 << ciOpp)) && vsStat[k4 + ciOpp] !== OFF) {
         const sAOpp = ve[k4 + ciA];
         const sBOpp = ve[k4 + ciOpp];
-        if ((cs.stat[ciA] === UNKNOWN && openDeg(P, st, cs.corners[ciA]) === 2 && sAOpp >= 0 && e[sAOpp] !== E_OFF)
-          || (cs.stat[ciB] === UNKNOWN && openDeg(P, st, cs.corners[ciB]) === 2 && sBOpp >= 0 && e[sBOpp] !== E_OFF)) {
+        if ((vsStat[k4 + ciA] === UNKNOWN && openDeg(P, st, vc[k4 + ciA]) === 2 && sAOpp >= 0 && e[sAOpp] !== E_OFF)
+          || (vsStat[k4 + ciB] === UNKNOWN && openDeg(P, st, vc[k4 + ciB]) === 2 && sBOpp >= 0 && e[sBOpp] !== E_OFF)) {
           visMask |= (1 << ciOpp);
         }
       }
       const forcedCnt = ((visMask & 1) + ((visMask >> 1) & 1) + ((visMask >> 2) & 1) + ((visMask >> 3) & 1));
       if (forcedCnt <= vs.n) continue;
 
-      // Verify why `u` MUST be visited
       let why = null, srcFace = -1, srcN = 0, victim = -1;
-      if (cs.stat[ci] === LOOP) {
+      if (stCi === LOOP) {
         why = 'alreadyLoop';
-      } else if (cs.vis + cs.unk === vs.n) {
+      } else if (vis + vsUnk[k] === vs.n) {
         why = 'selfNeed';
-      } else if (forcedByClue.has(u)) {
-        const srcK = forcedByClue.get(u);
+      } else if (vsForcedStamp[u] === fGen) {
+        const srcK = vsForcedClue[u];
         why = 'neighborNeed';
         srcFace = list[srcK].f;
         srcN = list[srcK].n;
       } else {
-        const casc = cornerKillCascade(P, st, k, ci, cs.stat);
-        if (cs.vis + cs.unk - casc.killed < vs.n) {
+        const bits = cornerKillCascadeBits(P, st, k4, ci);
+        const killed = bits >> 4;
+        if (vis + vsUnk[k] - killed < vs.n) {
           why = 'protect';
-          victim = casc.victims[0] ?? -1;
+          const deadMask = bits & 0xF;
+          for (let cj = 0; cj < 4; cj++) {
+            if (cj !== ci && (deadMask & (1 << cj))) { victim = vc[k4 + cj]; break; }
+          }
         }
       }
       if (!why) continue;
@@ -583,45 +637,55 @@ function findVslitherCornerExit(P, st) {
  * every corner in `U_only2` must be OFF (cross out all open edges) and every corner in `U_only1` must be LOOP
  * (draw both open edges if degree 2). Classic example: adjacent `3` and `1` kills both far corners of the `1`.
  */
-function findVslitherAdjDiff(P, st) {
+function findVslitherAdjDiff(P, st, opts) {
   if (!P.hasVslither) return [];
+  ensureVsStats(P, st, opts);
   const out = [];
-  const list = P.vslither;
+  const list = P.vslither, vc = P.vsCorners;
+  const nbOff = P.vsNbOff, nbData = P.vsNbData, nbM1 = P.vsNbMask1, nbM2 = P.vsNbMask2;
   const K = list.length;
-  const stats = new Array(K);
-  for (let k = 0; k < K; k++) stats[k] = clueStats(P, st, k);
 
   for (let k1 = 0; k1 < K; k1++) {
-    const vs1 = list[k1], s1 = stats[k1];
-    const rem1 = vs1.n - s1.vis;
-    if (rem1 <= 0 || s1.unk === 0 || s1.vis + s1.unk === vs1.n) continue;
-    const nbs = neighborClues(P, k1);
-    for (let j = 0; j < nbs.length; j++) {
-      const k2 = nbs[j];
-      const vs2 = list[k2], s2 = stats[k2];
-      const rem2 = vs2.n - s2.vis;
-      if (rem2 <= 0 || s2.unk === 0 || s2.vis + s2.unk === vs2.n) continue;
+    const vs1 = list[k1];
+    const rem1 = vs1.n - vsVis[k1];
+    if (rem1 <= 0 || vsUnk[k1] === 0 || vsVis[k1] + vsUnk[k1] === vs1.n) continue;
+    const k14 = k1 * 4;
+    for (let j = nbOff[k1], end = nbOff[k1 + 1]; j < end; j++) {
+      const k2 = nbData[j];
+      const vs2 = list[k2];
+      const rem2 = vs2.n - vsVis[k2];
+      if (rem2 <= 0 || vsUnk[k2] === 0 || vsVis[k2] + vsUnk[k2] === vs2.n) continue;
       if (rem1 <= rem2) continue;
 
+      const m1 = nbM1[j], m2 = nbM2[j];
+      let sharedCnt = 0, only1Cnt = 0;
+      for (let ci = 0; ci < 4; ci++) {
+        if (vsStat[k14 + ci] !== UNKNOWN) continue;
+        if (m1 & (1 << ci)) sharedCnt++;
+        else only1Cnt++;
+      }
+      if (sharedCnt === 0 || rem1 - rem2 !== only1Cnt) continue;
+
+      const k24 = k2 * 4;
+      const sets = [];
+      const eGen = nextVsEdgeGen(P.numEdges);
       const only1 = [], only2 = [], shared = [];
       for (let ci = 0; ci < 4; ci++) {
-        const u = s1.corners[ci];
-        if (s1.stat[ci] !== UNKNOWN) continue;
-        if (s2.corners.includes(u)) shared.push(u);
-        else only1.push(u);
+        if (vsStat[k24 + ci] === UNKNOWN && !(m2 & (1 << ci))) {
+          const u = vc[k24 + ci];
+          only2.push(u);
+          pushCellOffSets(P, st, u, sets, eGen);
+        }
       }
-      if (shared.length === 0) continue;
       for (let ci = 0; ci < 4; ci++) {
-        const u = s2.corners[ci];
-        if (s2.stat[ci] !== UNKNOWN) continue;
-        if (!s1.corners.includes(u)) only2.push(u);
+        if (vsStat[k14 + ci] !== UNKNOWN) continue;
+        const u = vc[k14 + ci];
+        if (m1 & (1 << ci)) shared.push(u);
+        else {
+          only1.push(u);
+          pushDeg2OnSets(P, st, u, sets, eGen);
+        }
       }
-      if (rem1 - rem2 !== only1.length) continue;
-
-      const sets = [];
-      const seen = new Set();
-      for (let i = 0; i < only2.length; i++) pushCellOffSets(P, st, only2[i], sets, seen);
-      for (let i = 0; i < only1.length; i++) pushDeg2OnSets(P, st, only1[i], sets, seen);
       if (sets.length) {
         out.push({
           sets,
@@ -644,52 +708,50 @@ function findVslitherAdjDiff(P, st) {
  * then `f2`'s two far unknown corners `U_only2 = {w1, w2}` can have at most `p2Max = rem2 - sMin` visited.
  * When `p2Max === 1`, the far side `w1-w2` of `f2` cannot be `E_ON` (e.g. adjacent `3` and `2` -> far side of `2` is OFF!).
  */
-function findVslitherAdjCap(P, st) {
+function findVslitherAdjCap(P, st, opts) {
   if (!P.hasVslither) return [];
+  ensureVsStats(P, st, opts);
   const out = [];
   const list = P.vslither, ve = P.vsEdges, e = st.e;
+  const nbOff = P.vsNbOff, nbData = P.vsNbData, nbM1 = P.vsNbMask1, nbM2 = P.vsNbMask2;
   const K = list.length;
-  const stats = new Array(K);
-  for (let k = 0; k < K; k++) stats[k] = clueStats(P, st, k);
 
   for (let k1 = 0; k1 < K; k1++) {
-    const vs1 = list[k1], s1 = stats[k1];
-    const rem1 = vs1.n - s1.vis;
-    if (rem1 <= 0 || s1.unk === 0 || s1.vis + s1.unk === vs1.n) continue;
-    const nbs = neighborClues(P, k1);
-    for (let j = 0; j < nbs.length; j++) {
-      const k2 = nbs[j];
-      const vs2 = list[k2], s2 = stats[k2];
-      const rem2 = vs2.n - s2.vis;
-      if (rem2 <= 1 || s2.unk === 0 || s2.vis + s2.unk === vs2.n) continue;
+    const vs1 = list[k1];
+    const rem1 = vs1.n - vsVis[k1];
+    if (rem1 <= 0 || vsUnk[k1] === 0 || vsVis[k1] + vsUnk[k1] === vs1.n) continue;
+    const k14 = k1 * 4;
+    for (let j = nbOff[k1], end = nbOff[k1 + 1]; j < end; j++) {
+      const k2 = nbData[j];
+      const vs2 = list[k2];
+      const rem2 = vs2.n - vsVis[k2];
+      if (rem2 <= 1 || vsUnk[k2] === 0 || vsVis[k2] + vsUnk[k2] === vs2.n) continue;
 
+      const m1 = nbM1[j], m2 = nbM2[j];
       let only1Cnt = 0, sharedCnt = 0;
-      const sharedMask2 = [false, false, false, false];
       for (let ci = 0; ci < 4; ci++) {
-        const u = s1.corners[ci];
-        if (s1.stat[ci] !== UNKNOWN) continue;
-        const idx2 = s2.corners.indexOf(u);
-        if (idx2 >= 0) { sharedCnt++; sharedMask2[idx2] = true; }
+        if (vsStat[k14 + ci] !== UNKNOWN) continue;
+        if (m1 & (1 << ci)) sharedCnt++;
         else only1Cnt++;
       }
       if (sharedCnt < 2) continue;
       const sMin = rem1 - only1Cnt;
-      if (sMin < 1) continue;
-      const p2Max = rem2 - sMin;
-      if (p2Max !== 1) continue;
+      if (sMin < 1 || rem2 - sMin !== 1) continue;
 
       // Cross out any side of f2 connecting two non-shared UNKNOWN corners
       const k24 = k2 * 4;
-      const sets = [];
+      let sets = null;
       for (let d = 0; d < 4; d++) {
         const sx = ve[k24 + d];
         if (sx < 0 || e[sx] !== E_UNKNOWN) continue;
         const d2 = (d + 1) & 3;
-        if (s2.stat[d] === UNKNOWN && s2.stat[d2] === UNKNOWN && !sharedMask2[d] && !sharedMask2[d2]) {
+        if (vsStat[k24 + d] === UNKNOWN && vsStat[k24 + d2] === UNKNOWN
+          && !(m2 & (1 << d)) && !(m2 & (1 << d2))) {
+          if (!sets) sets = [];
           sets.push(['e', sx, E_OFF]);
         }
       }
-      if (sets.length) {
+      if (sets) {
         out.push({
           sets,
           info: { face: vs1.f, n: vs1.n, face2: vs2.f, n2: vs2.n, sMin },
@@ -709,71 +771,75 @@ function findVslitherAdjCap(P, st) {
  *    or reduces `f2` to `rem = 1` (`n2 - (vis2 + 1) === 1`), emit the forced `E_OFF` edges on `f2`!
  *    (Classic: `2` in a board corner with `NW` dead -> `SE` is forced visited -> satisfies a diagonal `1`!)
  */
-function findVslitherCornerProtect(P, st) {
+function findVslitherCornerProtect(P, st, opts) {
   if (!P.hasVslither) return [];
+  ensureVsStats(P, st, opts);
   const out = [];
-  const list = P.vslither, ve = P.vsEdges, e = st.e;
+  const list = P.vslither, vc = P.vsCorners, ve = P.vsEdges, e = st.e;
+  const vOff = P.vsVertexOff, vData = P.vsVertexData;
   const K = list.length;
-  const stats = new Array(K);
-  for (let k = 0; k < K; k++) stats[k] = clueStats(P, st, k);
 
   for (let k = 0; k < K; k++) {
-    const vs = list[k], cs = stats[k];
-    if (vs.n === 0 || cs.unk === 0 || cs.vis >= vs.n || cs.vis + cs.unk === vs.n) continue;
+    const vs = list[k];
+    const vis = vsVis[k], unk = vsUnk[k];
+    if (vs.n === 0 || unk === 0 || vis >= vs.n || vis + unk === vs.n) continue;
+    const k4 = k * 4;
     for (let ci = 0; ci < 4; ci++) {
-      if (cs.stat[ci] !== UNKNOWN) continue;
-      const casc = cornerKillCascade(P, st, k, ci, cs.stat);
-      if (casc.killed < 2 || cs.vis + cs.unk - casc.killed >= vs.n) continue;
-      const u = cs.corners[ci];
+      if (vsStat[k4 + ci] !== UNKNOWN) continue;
+      const bits = cornerKillCascadeBits(P, st, k4, ci);
+      const killed = bits >> 4;
+      if (killed < 2 || vis + unk - killed >= vs.n) continue;
+      const u = vc[k4 + ci];
+      const deadMask = bits & 0xF;
 
       // Mode A: u itself has degree 2 -> draw both open edges
       const deg2Sets = [];
-      if (pushDeg2OnSets(P, st, u, deg2Sets, null) > 0) {
+      if (pushDeg2OnSets(P, st, u, deg2Sets, 0) > 0) {
         out.push({
           sets: deg2Sets,
-          info: { face: vs.f, n: vs.n, cell: u, victims: casc.victims, mode: 'deg2' },
+          info: { face: vs.f, n: vs.n, cell: u, victims: victimsFromDeadMask(vc, k4, ci, deadMask), mode: 'deg2' },
         });
         continue;
       }
 
       // Mode B: u is shared with a neighboring clue f2
-      const vOff = P.vsVertexOff, vData = P.vsVertexData;
       for (let j = vOff[u], end = vOff[u + 1]; j < end; j++) {
         const k2 = vData[j];
         if (k2 === k) continue;
-        const vs2 = list[k2], s2 = stats[k2];
-        if (vs2.n === 0 || s2.unk === 0) continue;
-        const vis2Eff = s2.vis + 1;
+        const vs2 = list[k2];
+        if (vs2.n === 0 || vsUnk[k2] === 0) continue;
+        const vis2Eff = vsVis[k2] + 1;
+        const k24 = k2 * 4;
         if (vis2Eff === vs2.n) {
           const sets = [];
-          const seen = new Set();
+          const eGen = nextVsEdgeGen(P.numEdges);
           for (let cj = 0; cj < 4; cj++) {
-            if (s2.stat[cj] === UNKNOWN && s2.corners[cj] !== u) {
-              pushCellOffSets(P, st, s2.corners[cj], sets, seen);
+            if (vsStat[k24 + cj] === UNKNOWN && vc[k24 + cj] !== u) {
+              pushCellOffSets(P, st, vc[k24 + cj], sets, eGen);
             }
           }
           if (sets.length) {
             out.push({
               sets,
-              info: { face: vs.f, n: vs.n, face2: vs2.f, n2: vs2.n, cell: u, victims: casc.victims, mode: 'satisfyNeighbor' },
+              info: { face: vs.f, n: vs.n, face2: vs2.f, n2: vs2.n, cell: u, victims: victimsFromDeadMask(vc, k4, ci, deadMask), mode: 'satisfyNeighbor' },
             });
           }
         } else if (vs2.n - vis2Eff === 1) {
-          const k24 = k2 * 4;
-          const sets = [];
+          let sets = null;
           for (let d = 0; d < 4; d++) {
             const sx = ve[k24 + d];
             if (sx < 0 || e[sx] !== E_UNKNOWN) continue;
             const d2 = (d + 1) & 3;
-            if (s2.stat[d] === UNKNOWN && s2.stat[d2] === UNKNOWN
-              && s2.corners[d] !== u && s2.corners[d2] !== u) {
+            if (vsStat[k24 + d] === UNKNOWN && vsStat[k24 + d2] === UNKNOWN
+              && vc[k24 + d] !== u && vc[k24 + d2] !== u) {
+              if (!sets) sets = [];
               sets.push(['e', sx, E_OFF]);
             }
           }
-          if (sets.length) {
+          if (sets) {
             out.push({
               sets,
-              info: { face: vs.f, n: vs.n, face2: vs2.f, n2: vs2.n, cell: u, victims: casc.victims, mode: 'oneSideNeighbor' },
+              info: { face: vs.f, n: vs.n, face2: vs2.f, n2: vs2.n, cell: u, victims: victimsFromDeadMask(vc, k4, ci, deadMask), mode: 'oneSideNeighbor' },
             });
           }
         }
@@ -810,11 +876,14 @@ const MED_VS_RULES = [
   ['vslitherAdjDiff', findVslitherAdjDiff],
 ];
 
+const vsStepCacheOpts = { stepCache: { vsGen: -1 } };
+
 /** Fast easy-rule hook for `imagineTrace` / `imagineChain`. */
 export function findEasyVslitherStep(P, st, tryEmit) {
+  vsStepCacheOpts.stepCache.vsGen = -1;
   for (let r = 0; r < EASY_VS_RULES.length; r++) {
     const [id, fn] = EASY_VS_RULES[r];
-    const hits = fn(P, st);
+    const hits = fn(P, st, vsStepCacheOpts);
     for (let i = 0; i < hits.length; i++) {
       const em = tryEmit(id, hits[i].sets, hits[i].info);
       if (em) return em;
@@ -825,9 +894,10 @@ export function findEasyVslitherStep(P, st, tryEmit) {
 
 /** Medium-rule hook allowed inside Expert `imagineChain`. */
 export function findMediumVslitherStep(P, st, tryEmit) {
+  vsStepCacheOpts.stepCache.vsGen = -1;
   for (let r = 0; r < MED_VS_RULES.length; r++) {
     const [id, fn] = MED_VS_RULES[r];
-    const hits = fn(P, st);
+    const hits = fn(P, st, vsStepCacheOpts);
     for (let i = 0; i < hits.length; i++) {
       const em = tryEmit(id, hits[i].sets, hits[i].info);
       if (em) return em;

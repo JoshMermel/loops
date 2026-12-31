@@ -11,7 +11,7 @@ import {
 import { bestImagine, easyContradiction, isFoldedAtomicStep0, LOCAL_MAX, HARD_MAX } from './imagine.js';
 import {
   onCount, availCount, availAtLeast2, applySets, onComponents, openEndGroups,
-  oddOpenEnds, checkerImbalance, chokepointCheck, classifyCutTrap, markUnknownBridges, areaContradiction,
+  oddOpenEnds, checkerImbalance, chokepointCheck, classifyCutTrap, markUnknownBridgesAndArtic, areaContradiction,
 } from './topology.js';
 import { getDualEdges } from './dual.js';
 import {
@@ -1429,37 +1429,64 @@ function findChokepoint(smallOnly) {
   };
 }
 
+// Reusable scratch buffers for computeAllParities / computeAllChecker
+let chkOnc = new Int8Array(0);
+let chkPrefNL = new Int16Array(0), chkPrefND = new Int16Array(0);
+let chkTopL = new Int16Array(0), chkTopD = new Int16Array(0);
+let chkBotL = new Int16Array(0), chkBotD = new Int16Array(0);
+let chkLeftL = new Int16Array(0), chkLeftD = new Int16Array(0);
+let chkRightL = new Int16Array(0), chkRightD = new Int16Array(0);
+
+function ensureCheckerScratch(rows, cols) {
+  const N = rows * cols;
+  const rc1 = (rows + 1) * (cols + 1);
+  const rcR = rows * (cols + 1);
+  const rcC = cols * (rows + 1);
+  if (chkOnc.length < N) chkOnc = new Int8Array(N);
+  if (chkPrefNL.length < rc1) { chkPrefNL = new Int16Array(rc1); chkPrefND = new Int16Array(rc1); }
+  if (chkTopL.length < rcR) {
+    chkTopL = new Int16Array(rcR); chkTopD = new Int16Array(rcR);
+    chkBotL = new Int16Array(rcR); chkBotD = new Int16Array(rcR);
+  }
+  if (chkLeftL.length < rcC) {
+    chkLeftL = new Int16Array(rcC); chkLeftD = new Int16Array(rcC);
+    chkRightL = new Int16Array(rcC); chkRightD = new Int16Array(rcC);
+  }
+}
+
 function computeAllParities(P, st) {
   const { N, numEdges, edgeA, edgeB } = P;
   const out = [];
-  const onc = new Int8Array(N);
+  if (chkOnc.length < N) chkOnc = new Int8Array(N);
+  const onc = chkOnc;
+  onc.fill(0, 0, N);
   for (let x = 0; x < numEdges; x++) if (st.e[x] === E_ON) { onc[edgeA[x]]++; onc[edgeB[x]]++; }
   if (oddOpenEnds(P, st) !== null) return out;
-  const bridge = markUnknownBridges(P, st, onc);
-  const s2 = cloneState(st);
+  const { bridge, artic } = markUnknownBridgesAndArtic(P, st, onc);
   for (let x = 0; x < numEdges; x++) {
     if (st.e[x] !== E_UNKNOWN) continue;
     const a = edgeA[x];
     if (a < 0) continue;
     const b = edgeB[x];
-    if (st.cell[a] === OFF || st.cell[b] === OFF) continue;
+    if (st.cell[a] === OFF || st.cell[b] === OFF || onc[a] >= 2 || onc[b] >= 2) continue;
     const isB = bridge[x] === 1;
-    const tryOn = isB || onc[a] >= 1 || onc[b] >= 1;
+    // Drawing x changes open-end count by an even delta (-2, 0, or +2), so parity can only break if the component splits
+    const tryOn = isB || (onc[a] === 1 && artic[a] === 1) || (onc[b] === 1 && artic[b] === 1) || (onc[a] === 1 && onc[b] === 1);
     const tryOff = isB;
     if (tryOn) {
-      s2.e[x] = E_ON;
-      const odd = oddOpenEnds(P, s2);
-      const valid = odd && !easyContradiction(P, s2);
-      s2.e[x] = E_UNKNOWN;
+      st.e[x] = E_ON;
+      const odd = oddOpenEnds(P, st);
+      const valid = odd && !easyContradiction(P, st);
+      st.e[x] = E_UNKNOWN;
       if (valid) {
         out.push({ sets: [['e', x, E_OFF]], info: { edge: x, hyp: E_ON, ends: odd.ends, area: odd.cells } });
       }
     }
     if (tryOff) {
-      s2.e[x] = E_OFF;
-      const odd = oddOpenEnds(P, s2);
-      const valid = odd && !easyContradiction(P, s2);
-      s2.e[x] = E_UNKNOWN;
+      st.e[x] = E_OFF;
+      const odd = oddOpenEnds(P, st);
+      const valid = odd && !easyContradiction(P, st);
+      st.e[x] = E_UNKNOWN;
       if (valid) {
         out.push({ sets: [['e', x, E_ON]], info: { edge: x, hyp: E_OFF, ends: odd.ends, area: odd.cells } });
       }
@@ -1488,7 +1515,9 @@ function computeAllChecker(P, st) {
   if (!P.fullBoard) return [];
   const { rows, cols, N, numEdges, ed, nb, edgeA, edgeB } = P;
   if (checkerImbalance(P, st) !== null) return [];
-  const onc = new Int8Array(N);
+  ensureCheckerScratch(rows, cols);
+  const onc = chkOnc;
+  onc.fill(0, 0, N);
   for (let x = 0; x < numEdges; x++) if (st.e[x] === E_ON) { onc[edgeA[x]]++; onc[edgeB[x]]++; }
   for (let i = 0; i < N; i++) if (onc[i] > 2) return [];
 
@@ -1501,9 +1530,8 @@ function computeAllChecker(P, st) {
     out.push({ sets, info });
   };
 
-  // 1. Single-edge seal (mirrors computeAllParities using Tarjan bridges + degree-1 endpoints)
-  const bridge = markUnknownBridges(P, st, onc);
-  const s2 = cloneState(st);
+  // 1. Single-edge seal (mirrors computeAllParities using Tarjan bridges + articulation points)
+  const { bridge, artic } = markUnknownBridgesAndArtic(P, st, onc);
   for (let x = 0; x < numEdges; x++) {
     if (st.e[x] !== E_UNKNOWN) continue;
     const a = edgeA[x];
@@ -1511,11 +1539,12 @@ function computeAllChecker(P, st) {
     const b = edgeB[x];
     if (onc[a] >= 2 || onc[b] >= 2) continue;
     const isB = bridge[x] === 1;
-    if (isB || onc[a] >= 1 || onc[b] >= 1) {
-      s2.e[x] = E_ON;
-      const imb = checkerImbalance(P, s2);
-      const valid = imb && !easyContradiction(P, s2);
-      s2.e[x] = E_UNKNOWN;
+    // Drawing x removes 1 light + 1 dark needed end, so imbalance can only appear if the active component splits
+    if (isB || (onc[a] === 1 && artic[a] === 1) || (onc[b] === 1 && artic[b] === 1) || (onc[a] === 1 && onc[b] === 1)) {
+      st.e[x] = E_ON;
+      const imb = checkerImbalance(P, st);
+      const valid = imb && !easyContradiction(P, st);
+      st.e[x] = E_UNKNOWN;
       if (valid) {
         pushUnique([['e', x, E_OFF]], {
           mode: 'hyp', edge: x, hyp: E_ON, area: imb.cells,
@@ -1524,10 +1553,10 @@ function computeAllChecker(P, st) {
       }
     }
     if (isB) {
-      s2.e[x] = E_OFF;
-      const imb = checkerImbalance(P, s2);
-      const valid = imb && !easyContradiction(P, s2);
-      s2.e[x] = E_UNKNOWN;
+      st.e[x] = E_OFF;
+      const imb = checkerImbalance(P, st);
+      const valid = imb && !easyContradiction(P, st);
+      st.e[x] = E_UNKNOWN;
       if (valid) {
         pushUnique([['e', x, E_ON]], {
           mode: 'hyp', edge: x, hyp: E_OFF, area: imb.cells,
@@ -1538,17 +1567,19 @@ function computeAllChecker(P, st) {
   }
 
   // 2. Multi-exit rectangle / band saturation (row cuts, col cuts, corner quadrants, small rects <= 4x4)
-  // Precompute O(N) 2D prefix sums for needLight/needDark and 1D boundary exit prefix sums so checkRect is O(1) on misses.
+  // Precompute O(N) 2D prefix sums for needLight/needDark and 1D boundary exit prefix sums in reused scratch buffers.
   const cw = cols + 1;
-  const prefNL = new Int16Array((rows + 1) * cw);
-  const prefND = new Int16Array((rows + 1) * cw);
-  // 1D prefix sums along each row (top/bot exits) and each col (left/right exits)
-  const topL = new Int16Array(rows * cw), topD = new Int16Array(rows * cw);
-  const botL = new Int16Array(rows * cw), botD = new Int16Array(rows * cw);
   const rh = rows + 1;
-  const leftL = new Int16Array(cols * rh), leftD = new Int16Array(cols * rh);
-  const rightL = new Int16Array(cols * rh), rightD = new Int16Array(cols * rh);
+  const prefNL = chkPrefNL, prefND = chkPrefND;
+  const topL = chkTopL, topD = chkTopD, botL = chkBotL, botD = chkBotD;
+  const leftL = chkLeftL, leftD = chkLeftD, rightL = chkRightL, rightD = chkRightD;
+  prefNL.fill(0, 0, cw);
+  prefND.fill(0, 0, cw);
   for (let r = 0; r < rows; r++) {
+    prefNL[(r + 1) * cw] = 0;
+    prefND[(r + 1) * cw] = 0;
+    topL[r * cw] = 0; topD[r * cw] = 0;
+    botL[r * cw] = 0; botD[r * cw] = 0;
     let rNL = 0, rND = 0, rTL = 0, rTD = 0, rBL = 0, rBD = 0;
     for (let c = 0; c < cols; c++) {
       const u = r * cols + c;
@@ -1574,6 +1605,8 @@ function computeAllChecker(P, st) {
     }
   }
   for (let c = 0; c < cols; c++) {
+    leftL[c * rh] = 0; leftD[c * rh] = 0;
+    rightL[c * rh] = 0; rightD[c * rh] = 0;
     let cLL = 0, cLD = 0, cRL = 0, cRD = 0;
     for (let r = 0; r < rows; r++) {
       const u = r * cols + c;

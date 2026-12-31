@@ -5,6 +5,13 @@ import {
   STRAIGHT_BITS, TURN_BITS, cellPairMask, forcedEdgesForMask, analyzeDotchiRegionDirect, simulateRegionMode,
 } from './dotchi.js';
 
+const NO_PIVOT = { needPivot: false };
+const NO_FORCED = { needForced: false };
+let dotchiEdgeStamp = new Int32Array(0);
+let dotchiEdgeGen = 0;
+let dotchiCandStamp = new Int32Array(0);
+let dotchiCandGen = 0;
+
 // ------------------------------------------------------------ Human-style Dotchi-Loop rules
 
 /** Beginner (weight 6): A white circle in the region is forced straight -> other white circles in that region must go straight. */
@@ -87,7 +94,7 @@ export function findDotchiModeConflict(P, st) {
   for (let k = 0; k < P.dotchiRegions.length; k++) {
     const dr = P.dotchiRegions[k];
     if (dr.whites.length < 2) continue;
-    const a = analyzeDotchiRegionDirect(P, e, dr);
+    const a = analyzeDotchiRegionDirect(P, e, dr, NO_PIVOT);
     if (a.dead || !a.canStraight || !a.canTurn) continue;
     const simS = simulateRegionMode(P, e, st.cell, dr, false);
     const simT = simulateRegionMode(P, e, st.cell, dr, true);
@@ -153,7 +160,7 @@ export function findDotchiBothModes(P, st) {
   for (let k = 0; k < P.dotchiRegions.length; k++) {
     const dr = P.dotchiRegions[k];
     if (dr.whites.length < 2) continue;
-    const a = analyzeDotchiRegionDirect(P, e, dr);
+    const a = analyzeDotchiRegionDirect(P, e, dr, NO_PIVOT);
     if (a.dead || !a.canStraight || !a.canTurn) continue;
     const simS = simulateRegionMode(P, e, st.cell, dr, false);
     if (!simS.ok || !simS.forced.length) continue;
@@ -193,41 +200,49 @@ export function findDotchiEdgeConflict(P, st) {
   const { ed, edgeA, edgeB } = P;
   const e = st.e;
   const out = [];
-  const seen = new Set();
+  if (dotchiEdgeStamp.length < P.numEdges) dotchiEdgeStamp = new Int32Array(P.numEdges);
+  if (dotchiCandStamp.length < P.numEdges) dotchiCandStamp = new Int32Array(P.numEdges);
+  if (++dotchiEdgeGen === 0x7fffffff) { dotchiEdgeStamp.fill(0); dotchiEdgeGen = 1; }
+  const sGen = dotchiEdgeGen;
 
   for (let k = 0; k < P.dotchiRegions.length; k++) {
     const dr = P.dotchiRegions[k];
     if (dr.whites.length < 2) continue;
-    const a0 = analyzeDotchiRegionDirect(P, e, dr);
+    const a0 = analyzeDotchiRegionDirect(P, e, dr, NO_PIVOT);
     if (a0.dead || !a0.canStraight || !a0.canTurn) continue;
 
     // Collect distinct unknown edges touching any white circle in `dr`
+    if (++dotchiCandGen === 0x7fffffff) { dotchiCandStamp.fill(0); dotchiCandGen = 1; }
+    const cGen = dotchiCandGen;
     const candEdges = [];
     for (let i = 0; i < dr.whites.length; i++) {
       const u4 = dr.whites[i] * 4;
       for (let d = 0; d < 4; d++) {
         const x = ed[u4 + d];
-        if (x >= 0 && e[x] === E_UNKNOWN && !candEdges.includes(x)) candEdges.push(x);
+        if (x >= 0 && e[x] === E_UNKNOWN && dotchiCandStamp[x] !== cGen) {
+          dotchiCandStamp[x] = cGen;
+          candEdges.push(x);
+        }
       }
     }
 
     for (let ci = 0; ci < candEdges.length; ci++) {
       const x = candEdges[ci];
-      if (seen.has(x)) continue;
+      if (dotchiEdgeStamp[x] === sGen) continue;
       for (let t = 0; t < 2; t++) {
         const tryVal = t === 0 ? E_ON : E_OFF;
         const oppVal = tryVal === E_ON ? E_OFF : E_ON;
         e[x] = tryVal;
-        const simS = simulateRegionMode(P, e, st.cell, dr, false);
+        const simS = simulateRegionMode(P, e, st.cell, dr, false, NO_FORCED);
         let brokeBoth = false;
         let simT = null;
         if (!simS.ok) {
-          simT = simulateRegionMode(P, e, st.cell, dr, true);
+          simT = simulateRegionMode(P, e, st.cell, dr, true, NO_FORCED);
           if (!simT.ok) brokeBoth = true;
         }
         e[x] = E_UNKNOWN;
         if (brokeBoth) {
-          seen.add(x);
+          dotchiEdgeStamp[x] = sGen;
           out.push({
             sets: [['e', x, oppVal]],
             info: {
@@ -265,7 +280,7 @@ export function findDotchiRegionPair(P, st) {
   for (let k = 0; k < P.dotchiRegions.length; k++) {
     const dr1 = P.dotchiRegions[k];
     if (dr1.whites.length < 2) continue;
-    const a1 = analyzeDotchiRegionDirect(P, e, dr1);
+    const a1 = analyzeDotchiRegionDirect(P, e, dr1, NO_PIVOT);
     if (a1.dead || !a1.canStraight || !a1.canTurn) continue;
 
     for (let m = 0; m < 2; m++) {
@@ -290,9 +305,9 @@ export function findDotchiRegionPair(P, st) {
           const oIdx = touchedRegs[ti];
           const dr2 = P.dotchiRegions[oIdx];
           if (dr2.whites.length < 2) continue;
-          const s2S = simulateRegionMode(P, e, st.cell, dr2, false);
+          const s2S = simulateRegionMode(P, e, st.cell, dr2, false, NO_FORCED);
           if (!s2S.ok) {
-            const s2T = simulateRegionMode(P, e, st.cell, dr2, true);
+            const s2T = simulateRegionMode(P, e, st.cell, dr2, true, NO_FORCED);
             if (!s2T.ok) {
               brokeOther = oIdx;
               otherConflictCell = s2S.conflictCell >= 0 ? s2S.conflictCell : s2T.conflictCell;
@@ -370,7 +385,7 @@ export function findEasyDotchiStep(P, st, tryEmit) {
   for (let k = 0; k < P.dotchiRegions.length; k++) {
     const dr = P.dotchiRegions[k];
     if (dr.whites.length < 2) continue;
-    const a = analyzeDotchiRegionDirect(P, e, dr);
+    const a = analyzeDotchiRegionDirect(P, e, dr, NO_PIVOT);
     if (a.dead || a.canStraight === a.canTurn) continue;
     const reqMask = a.canTurn ? TURN_BITS : STRAIGHT_BITS;
     const ruleId = a.canTurn ? 'dotchiRegionTurn' : 'dotchiRegionStraight';
@@ -579,7 +594,7 @@ export const dotchiRules = {
     for (let k = 0; k < P.dotchiRegions.length; k++) {
       const dr = P.dotchiRegions[k];
       if (dr.whites.length < 2) continue;
-      const a = analyzeDotchiRegionDirect(P, e, dr);
+      const a = analyzeDotchiRegionDirect(P, e, dr, NO_PIVOT);
       if (a.dead || a.canStraight === a.canTurn) continue;
       if (!a.canTurn) {
         for (let i = 0; i < dr.whites.length; i++) {

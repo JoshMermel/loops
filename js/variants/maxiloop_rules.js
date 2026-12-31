@@ -36,13 +36,19 @@ function applyEndpointDeg2(P, e, x, val, saved) {
   return true;
 }
 
-function undoSaved(e, saved) {
-  for (let i = saved.length - 1; i >= 0; i--) e[saved[i]] = E_UNKNOWN;
+// Reusable zero-GC scratch buffers for Maxi Loop rules
+const mxSaved = [];
+let mxSeenStamp = new Int32Array(0);
+let mxSeenGen = 0;
+
+function ensureMxSeen(numEdges) {
+  if (mxSeenStamp.length < numEdges) mxSeenStamp = new Int32Array(numEdges);
+  if (++mxSeenGen === 0x7fffffff) { mxSeenStamp.fill(0); mxSeenGen = 1; }
+  return mxSeenGen;
 }
 
-function localIdxOf(mx, cell) {
-  for (let u = 0; u < mx.sz; u++) if (mx.cells[u] === cell) return u;
-  return -1;
+function undoSaved(e, saved) {
+  for (let i = saved.length - 1; i >= 0; i--) e[saved[i]] = E_UNKNOWN;
 }
 
 // ------------------------------------------------------------ Human-style Maxi Loop rules
@@ -81,15 +87,15 @@ export function findMaxiCap(P, st) {
     const a = analyzeMaxiRegion(e, mx);
     if (a.dead || a.maxComp < mx.n) continue;
     const sets = [];
-    const seen = new Set();
+    const gen = ensureMxSeen(P.numEdges);
     const endpoints = [];
+    const { adjOff, adjEdge } = mx;
     for (let u = 0; u < mx.sz; u++) {
       if (a.compSize[a.compId[u]] !== mx.n || a.intDeg[u] !== 1) continue;
-      const adj = mx.intAdj[u];
-      for (let j = 0; j < adj.length; j++) {
-        const x = adj[j][1];
-        if (e[x] === E_UNKNOWN && !seen.has(x)) {
-          seen.add(x);
+      for (let j = adjOff[u], end = adjOff[u + 1]; j < end; j++) {
+        const x = adjEdge[j];
+        if (e[x] === E_UNKNOWN && mxSeenStamp[x] !== gen) {
+          mxSeenStamp[x] = gen;
           sets.push(['e', x, E_OFF]);
           endpoints.push(mx.cells[u]);
         }
@@ -116,12 +122,11 @@ export function findMaxiNoMerge(P, st, opts = null) {
     if (mx.n < 2) continue;
     const a = analyzeMaxiRegion(e, mx);
     if (a.dead) continue;
-    for (let i = 0; i < mx.innerEdges.length; i++) {
-      const x = mx.innerEdges[i];
+    const { innerEdges, innerLocalA, innerLocalB } = mx;
+    for (let i = 0; i < innerEdges.length; i++) {
+      const x = innerEdges[i];
       if (e[x] !== E_UNKNOWN) continue;
-      const lu = localIdxOf(mx, P.edgeA[x]);
-      const lv = localIdxOf(mx, P.edgeB[x]);
-      const cu = a.compId[lu], cv = a.compId[lv];
+      const cu = a.compId[innerLocalA[i]], cv = a.compId[innerLocalB[i]];
       if (cu === cv) continue;
       const su = a.compSize[cu], sv = a.compSize[cv];
       if (su + sv > mx.n && su < mx.n && sv < mx.n) {
@@ -185,18 +190,19 @@ export function findMaxiFullVisit(P, st) {
     // Every dot in an n === |R| (>= 2) region must have >= 1 internal segment
     if (mx.sz >= 2) {
       const sets = [];
-      const seen = new Set();
+      const gen = ensureMxSeen(P.numEdges);
       const focus = [];
+      const { adjOff, adjEdge } = mx;
       for (let u = 0; u < mx.sz; u++) {
-        const adj = mx.intAdj[u];
         let on = 0, unk = 0, lastUnk = -1;
-        for (let j = 0; j < adj.length; j++) {
-          const ev = e[adj[j][1]];
+        for (let j = adjOff[u], end = adjOff[u + 1]; j < end; j++) {
+          const ex = adjEdge[j];
+          const ev = e[ex];
           if (ev === E_ON) on++;
-          else if (ev === E_UNKNOWN) { unk++; lastUnk = adj[j][1]; }
+          else if (ev === E_UNKNOWN) { unk++; lastUnk = ex; }
         }
-        if (on === 0 && unk === 1 && !seen.has(lastUnk)) {
-          seen.add(lastUnk);
+        if (on === 0 && unk === 1 && mxSeenStamp[lastUnk] !== gen) {
+          mxSeenStamp[lastUnk] = gen;
           sets.push(['e', lastUnk, E_ON]);
           focus.push(mx.cells[u]);
         }
@@ -426,13 +432,12 @@ export function findMaxiEdgeConflict(P, st, opts = null) {
   const e = st.e;
   const fast = Boolean(opts && opts.fast);
   const out = [];
-  const saved = [];
 
   const testVal = (mx, x, val) => {
-    saved.length = 0;
-    const okDeg = applyEndpointDeg2(P, e, x, val, saved);
+    mxSaved.length = 0;
+    const okDeg = applyEndpointDeg2(P, e, x, val, mxSaved);
     let reason = null;
-    if (okDeg && saved.length > 1) {
+    if (okDeg && mxSaved.length > 1) {
       const a = analyzeMaxiRegion(e, mx);
       if (a.maxComp > mx.n) reason = 'overshoot';
       else if (a.hasCycle) reason = 'cycle';
@@ -442,7 +447,7 @@ export function findMaxiEdgeConflict(P, st, opts = null) {
         reason = 'noMax';
       }
     }
-    undoSaved(e, saved);
+    undoSaved(e, mxSaved);
     return reason;
   };
 
@@ -491,8 +496,7 @@ export function findMaxiRegionPair(P, st, opts = null) {
   const e = st.e;
   const fast = Boolean(opts && opts.fast);
   const out = [];
-  const seen = new Set();
-  const saved = [];
+  const gen = ensureMxSeen(P.numEdges);
 
   const propagateLight = (mxA) => {
     const a = analyzeMaxiRegion(e, mxA);
@@ -502,14 +506,14 @@ export function findMaxiRegionPair(P, st, opts = null) {
       for (let i = 0; i < mxA.borderEdges.length; i++) {
         const y = mxA.borderEdges[i];
         if (e[y] === E_UNKNOWN) {
-          if (!applyEndpointDeg2(P, e, y, E_OFF, saved)) return false;
+          if (!applyEndpointDeg2(P, e, y, E_OFF, mxSaved)) return false;
         }
       }
     } else if (a.bdrOn + a.bdrUnk === 2 * mxA.minVisits && a.bdrUnk > 0) {
       for (let i = 0; i < mxA.borderEdges.length; i++) {
         const y = mxA.borderEdges[i];
         if (e[y] === E_UNKNOWN) {
-          if (!applyEndpointDeg2(P, e, y, E_ON, saved)) return false;
+          if (!applyEndpointDeg2(P, e, y, E_ON, mxSaved)) return false;
         }
       }
     }
@@ -520,7 +524,7 @@ export function findMaxiRegionPair(P, st, opts = null) {
     const mxA = P.maxiloop[kA];
     for (let i = 0; i < mxA.borderEdges.length; i++) {
       const x = mxA.borderEdges[i];
-      if (e[x] !== E_UNKNOWN || seen.has(x)) continue;
+      if (e[x] !== E_UNKNOWN || mxSeenStamp[x] === gen) continue;
       const rA = regionOf[edgeA[x]], rB = regionOf[edgeB[x]];
       const otherReg = rA === mxA.regId ? rB : rA;
       const kB = otherReg >= 0 ? maxiloopIdxByReg[otherReg] : -1;
@@ -530,17 +534,17 @@ export function findMaxiRegionPair(P, st, opts = null) {
       for (let m = 0; m < 2; m++) {
         const tryVal = m === 0 ? E_ON : E_OFF;
         const forceVal = m === 0 ? E_OFF : E_ON;
-        saved.length = 0;
-        let ok = applyEndpointDeg2(P, e, x, tryVal, saved);
+        mxSaved.length = 0;
+        let ok = applyEndpointDeg2(P, e, x, tryVal, mxSaved);
         if (ok) ok = propagateLight(mxA);
         let brokeB = false;
-        if (ok && saved.length > 1) {
+        if (ok && mxSaved.length > 1) {
           const bSt = analyzeMaxiRegion(e, mxB);
           if (bSt.dead || !hasValidMaxiLengthNVisit(e, mxB, bSt)) brokeB = true;
         }
-        undoSaved(e, saved);
+        undoSaved(e, mxSaved);
         if (brokeB) {
-          seen.add(x);
+          mxSeenStamp[x] = gen;
           out.push({
             sets: [['e', x, forceVal]],
             info: {

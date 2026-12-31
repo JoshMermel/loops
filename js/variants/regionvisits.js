@@ -487,23 +487,54 @@ export function firstUnsatisfiedRegionVisitOnClose(P, st, closingEdge) {
   return bad;
 }
 
-/** True if region `rv` is currently impossible under edge state `e`. */
+/** True if region `rv` is currently impossible under edge state `e` (fused zero-alloc check before BFS). */
 export function isRegionVisitBroken(P, e, rv) {
   const need = 2 * rv.k;
-  const a = analyzeRegionStrands(P, e, rv);
-  if (a.onB > need || a.onB + a.unkB < need) return true;
-  if (P.fullBoard) {
+  const be = rv.borderEdges;
+  let onB = 0, unkB = 0;
+  for (let i = 0; i < be.length; i++) {
+    const v = e[be[i]];
+    if (v === E_ON) onB++;
+    else if (v === E_UNKNOWN) unkB++;
+  }
+  if (onB > need || onB + unkB < need) return true;
+
+  // Single fused cell pass for both border capacity and (on fullBoard) border floor
+  const { ed, nb, regionOf, fullBoard } = P;
+  const regId = rv.regId;
+  const cells = rv.cells;
+  let totalCap = 0, totalFloor = 0;
+  for (let i = 0; i < cells.length; i++) {
+    const u = cells[i], u4 = u * 4;
+    let degOn = 0, unkIn = 0, unkOut = 0;
+    for (let d = 0; d < 4; d++) {
+      const x = ed[u4 + d];
+      if (x < 0) continue;
+      const v = e[x];
+      if (v === E_ON) degOn++;
+      else if (v === E_UNKNOWN) {
+        if (regionOf[nb[u4 + d]] === regId) unkIn++;
+        else unkOut++;
+      }
+    }
+    const remDeg = 2 - degOn;
+    if (remDeg < 0) {
+      if (fullBoard) return true;
+      continue;
+    }
+    totalCap += remDeg < unkOut ? remDeg : unkOut;
+    if (fullBoard && remDeg > unkIn) totalFloor += remDeg - unkIn;
+  }
+  if (onB + totalCap < need) return true;
+  if (fullBoard && onB + totalFloor > need) return true;
+
+  if (fullBoard) {
+    const a = analyzeRegionStrands(P, e, rv);
     const remStrands = rv.k - a.compStrands;
-    const remCells = rv.cells.length - a.compCells;
+    const remCells = cells.length - a.compCells;
     if (a.hasInternalCycle || remStrands < 0 || (remStrands === 0 && remCells > 0) || remStrands > remCells) {
       return true;
     }
-  }
-  const capInfo = computeRegionBorderCap(P, e, rv);
-  if (capInfo.onB + capInfo.totalCap < need) return true;
-  if (P.fullBoard) {
-    const fl = computeRegionBorderFloor(P, e, rv);
-    if (fl.overCap || fl.onB + fl.totalFloor > need) return true;
   }
   return false;
 }

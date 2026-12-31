@@ -7,6 +7,9 @@ import {
 import { mukkonnDirViable } from './mukkonn.js';
 
 const OPP_DIR = [2, 3, 0, 1];
+const mkSaved = [];
+let mkSeenStamp = new Int32Array(0);
+let mkSeenGen = 0;
 
 // ------------------------------------------------------------ Shared local simulation helpers
 
@@ -310,7 +313,7 @@ export function findMukkonnLoopClose(P, st, opts = null) {
   const fast = Boolean(opts && opts.fast);
   const targetLen = P.fullBoard ? P.activeCount : 0;
   const out = [];
-  const saved = [];
+  const saved = mkSaved;
 
   for (let k = 0; k < mukkonn.length; k++) {
     const cl = mukkonn[k];
@@ -389,7 +392,7 @@ export function findMukkonnTrappedDot(P, st, opts = null) {
   const e = st.e;
   const fast = Boolean(opts && opts.fast);
   const out = [];
-  const saved = [];
+  const saved = mkSaved;
 
   const findStrandedAfterSaved = (startIdx) => {
     for (let si = startIdx; si < saved.length; si++) {
@@ -509,19 +512,22 @@ export function findMukkonnProtectExit(P, st, opts = null) {
   const e = st.e;
   const fast = Boolean(opts && opts.fast);
   const out = [];
-  const seen = new Set();
-  const saved = [];
+  if (mkSeenStamp.length < P.numEdges) mkSeenStamp = new Int32Array(P.numEdges);
+  if (++mkSeenGen === 0x7fffffff) { mkSeenStamp.fill(0); mkSeenGen = 1; }
+  const gen = mkSeenGen;
+  const saved = mkSaved;
 
   for (let k = 0; k < mukkonn.length; k++) {
     const cl = mukkonn[k];
     const c4 = cl.cell * 4;
     if (!clueStillViable(P, st, cl)) continue;
+    const e0 = ed[c4], e1 = ed[c4 + 1], e2 = ed[c4 + 2], e3 = ed[c4 + 3];
     const we = cl.watchEdges;
     for (let i = 0; i < we.length; i++) {
       const x = we[i];
-      if (e[x] !== E_UNKNOWN || seen.has(x)) continue;
+      if (e[x] !== E_UNKNOWN || mkSeenStamp[x] === gen) continue;
       // Skip immediate incident exits of cl (handled by Beginner/Medium rules)
-      if (x === ed[c4] || x === ed[c4 + 1] || x === ed[c4 + 2] || x === ed[c4 + 3]) continue;
+      if (x === e0 || x === e1 || x === e2 || x === e3) continue;
 
       let okOn = true, okOff = true;
       saved.length = 0;
@@ -542,7 +548,7 @@ export function findMukkonnProtectExit(P, st, opts = null) {
 
       if (okOn !== okOff) {
         const forceVal = okOn ? E_ON : E_OFF;
-        seen.add(x);
+        mkSeenStamp[x] = gen;
         out.push({
           sets: [['e', x, forceVal]],
           info: { mkIdx: k, cell: cl.cell, edge: x, forceVal },

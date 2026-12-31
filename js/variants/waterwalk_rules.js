@@ -9,6 +9,15 @@ let wwrReachStamp = new Int32Array(0);
 let wwrReachCur = 0;
 let wwrReachQ = new Int16Array(0);
 let wwrScratchChainOf = new Int16Array(0);
+let wwrEdgeStamp = new Int32Array(0);
+let wwrEdgeGen = 0;
+let wwrExtraEdgeStamp = new Int32Array(0);
+let wwrExtraEdgeGen = 0;
+let wwrVertStamp = new Int32Array(0);
+let wwrVertGen = 0;
+const wwrSaved = [];
+const wwrTouchedVerts = [];
+const wwrExtraOn = [];
 
 function ensureWwrScratch(N) {
   if (wwrCap < N) {
@@ -19,7 +28,27 @@ function ensureWwrScratch(N) {
     wwrReachCur = 0;
     wwrReachQ = new Int16Array(wwrCap);
     wwrScratchChainOf = new Int16Array(wwrCap);
+    wwrVertStamp = new Int32Array(wwrCap);
+    wwrVertGen = 0;
   }
+}
+
+function nextWwrEdgeGen(numEdges) {
+  if (wwrEdgeStamp.length < numEdges) wwrEdgeStamp = new Int32Array(numEdges);
+  if (++wwrEdgeGen === 0x7fffffff) { wwrEdgeStamp.fill(0); wwrEdgeGen = 1; }
+  return wwrEdgeGen;
+}
+
+function nextWwrExtraEdgeGen(numEdges) {
+  if (wwrExtraEdgeStamp.length < numEdges) wwrExtraEdgeStamp = new Int32Array(numEdges);
+  if (++wwrExtraEdgeGen === 0x7fffffff) { wwrExtraEdgeStamp.fill(0); wwrExtraEdgeGen = 1; }
+  return wwrExtraEdgeGen;
+}
+
+function nextWwrVertGen(N) {
+  ensureWwrScratch(N);
+  if (++wwrVertGen === 0x7fffffff) { wwrVertStamp.fill(0); wwrVertGen = 1; }
+  return wwrVertGen;
 }
 
 function nextVisStamp() {
@@ -722,7 +751,8 @@ export function findWwReachForce(P, st, opts = null) {
   return out;
 }
 
-// Local degree-2 helper for Hard Water Walk rules (reversible via `saved` edge stack)
+// Local degree-2 helper for Hard Water Walk rules (reversible via `saved` edge stack).
+// Returns 0 on ok, `-(u + 1)` if `on > 2`, or `+(u + 1)` if stranded (`mustVisit && on + unk < 2`).
 function closeWwDeg2(P, st, u, saved) {
   const { ed } = P;
   const e = st.e;
@@ -735,7 +765,8 @@ function closeWwDeg2(P, st, u, saved) {
     else if (e[x] === E_UNKNOWN) unk++;
   }
   const mustVisit = P.fullBoard || on > 0 || (st.cell && st.cell[u] === LOOP);
-  if (on > 2 || (mustVisit && on + unk < 2)) return { ok: false, stranded: u, over: on > 2 };
+  if (on > 2) return -(u + 1);
+  if (mustVisit && on + unk < 2) return u + 1;
   if (on === 2 && unk > 0) {
     for (let d = 0; d < 4; d++) {
       const x = ed[u4 + d];
@@ -747,7 +778,7 @@ function closeWwDeg2(P, st, u, saved) {
       if (x >= 0 && e[x] === E_UNKNOWN) { e[x] = E_ON; saved.push(x); }
     }
   }
-  return { ok: true };
+  return 0;
 }
 
 function anySavedOverDeg2(P, e, saved) {
@@ -826,39 +857,45 @@ export function findWwForcedPair(P, st, opts = null) {
   const fast = Boolean(opts && opts.fast);
   const { chains, chainOf } = analyzeLandChains(P, st, opts);
   const out = [];
-  const seen = new Set();
-  const saved = [];
-  const undo = () => { while (saved.length) e[saved.pop()] = E_UNKNOWN; };
+  const eGen = nextWwrEdgeGen(P.numEdges);
+  const vGen = nextWwrVertGen(P.N);
+  const undo = () => { while (wwrSaved.length) e[wwrSaved.pop()] = E_UNKNOWN; };
 
-  const testedU = new Set();
-  for (const ch of chains) {
+  for (let ci = 0; ci < chains.length; ci++) {
+    const ch = chains[ci];
     if (ch.target < 2 || ch.len >= ch.target || ch.caps >= 2) continue;
-    const ends = ch.len === 1 ? [ch.endA] : [ch.endA, ch.endB];
-    for (const u of ends) {
-      if (testedU.has(u)) continue;
-      testedU.add(u);
+    const nEnds = ch.len === 1 ? 1 : 2;
+    for (let ei = 0; ei < nEnds; ei++) {
+      const u = ei === 0 ? ch.endA : ch.endB;
+      if (wwrVertStamp[u] === vGen) continue;
+      wwrVertStamp[u] = vGen;
       const u4 = u * 4;
-      let onCnt = 0;
-      const unkEdges = [];
+      let onCnt = 0, unkCnt = 0;
+      let u0 = -1, u1 = -1, u2 = -1;
       for (let d = 0; d < 4; d++) {
         const x = ed[u4 + d];
         if (x < 0) continue;
         if (e[x] === E_ON) onCnt++;
-        else if (e[x] === E_UNKNOWN) unkEdges.push(x);
+        else if (e[x] === E_UNKNOWN) {
+          if (unkCnt === 0) u0 = x;
+          else if (unkCnt === 1) u1 = x;
+          else if (unkCnt === 2) u2 = x;
+          unkCnt++;
+        }
       }
-      if (onCnt + unkEdges.length !== 3) continue;
-      for (let i = 0; i < unkEdges.length; i++) {
-        const x = unkEdges[i];
-        if (seen.has(x)) continue;
-        saved.length = 0;
+      if (onCnt + unkCnt !== 3) continue;
+      for (let i = 0; i < unkCnt; i++) {
+        const x = i === 0 ? u0 : (i === 1 ? u1 : u2);
+        if (wwrEdgeStamp[x] === eGen) continue;
+        wwrSaved.length = 0;
         e[x] = E_OFF;
-        saved.push(x);
-        const r = closeWwDeg2(P, st, u, saved);
-        const overV = r.ok ? anySavedOverDeg2(P, e, saved) : -1;
-        const broke = (r.ok && overV < 0) ? waterwalkContradiction(P, st) : null;
+        wwrSaved.push(x);
+        const rc = closeWwDeg2(P, st, u, wwrSaved);
+        const overV = rc === 0 ? anySavedOverDeg2(P, e, wwrSaved) : -1;
+        const broke = (rc === 0 && overV < 0) ? waterwalkContradiction(P, st) : null;
         undo();
         if (broke && broke.kind === 'waterwalk') {
-          seen.add(x);
+          wwrEdgeStamp[x] = eGen;
           out.push({
             sets: [['e', x, E_ON]],
             info: {
@@ -881,37 +918,38 @@ export function findWwForcedPair(P, st, opts = null) {
     const v = wwLandCells[li];
     if (st.cell[v] === OFF || st.cell[v] === LOOP) continue;
     const v4 = v * 4;
-    let onCnt = 0;
-    const unk = [];
+    let onCnt = 0, unkCnt = 0, u0 = -1, u1 = -1;
     let touchesNum = false;
     for (let d = 0; d < 4; d++) {
       const x = ed[v4 + d];
       if (x < 0) continue;
-      if (e[x] === E_ON) onCnt++;
-      else if (e[x] === E_UNKNOWN) {
-        unk.push(x);
+      if (e[x] === E_ON) { onCnt++; break; }
+      if (e[x] === E_UNKNOWN) {
+        if (unkCnt === 0) u0 = x;
+        else if (unkCnt === 1) u1 = x;
+        unkCnt++;
         const nbv = nb[v4 + d];
         if (!wwIsWater[nbv] && chainOf[nbv] >= 0 && chains[chainOf[nbv]].target > 0) touchesNum = true;
       }
     }
-    if (onCnt !== 0 || unk.length !== 2 || !touchesNum) continue;
-    if (seen.has(unk[0]) && seen.has(unk[1])) continue;
-    saved.length = 0;
-    e[unk[0]] = E_ON; saved.push(unk[0]);
-    e[unk[1]] = E_ON; saved.push(unk[1]);
-    const overV = anySavedOverDeg2(P, e, saved);
+    if (onCnt !== 0 || unkCnt !== 2 || !touchesNum) continue;
+    if (wwrEdgeStamp[u0] === eGen && wwrEdgeStamp[u1] === eGen) continue;
+    wwrSaved.length = 0;
+    e[u0] = E_ON; wwrSaved.push(u0);
+    e[u1] = E_ON; wwrSaved.push(u1);
+    const overV = anySavedOverDeg2(P, e, wwrSaved);
     const broke = overV < 0 ? waterwalkContradiction(P, st) : null;
     undo();
     if (broke && broke.kind === 'waterwalk') {
-      seen.add(unk[0]); seen.add(unk[1]);
+      wwrEdgeStamp[u0] = eGen; wwrEdgeStamp[u1] = eGen;
       out.push({
-        sets: [['e', unk[0], E_OFF], ['e', unk[1], E_OFF]],
+        sets: [['e', u0, E_OFF], ['e', u1, E_OFF]],
         info: {
           mode: 'passThrough',
           cell: broke.cell,
           passCell: v,
           n: broke.n,
-          edges: unk,
+          edges: [u0, u1],
           broke,
         },
       });
@@ -930,105 +968,200 @@ export function findWwForcedPair(P, st, opts = null) {
  */
 export function findWwExactTrap(P, st, opts = null) {
   if (!P.hasWaterwalk) return [];
-  const { ed, nb, wwIsWater } = P;
+  const { ed, nb, wwIsWater, wwNum, wwLandCells } = P;
   const e = st.e;
+  const cell = st.cell;
   const fast = Boolean(opts && opts.fast);
-  const { chains } = analyzeLandChains(P, st, opts);
+  const { chains, chainOf } = analyzeLandChains(P, st, opts);
   const out = [];
-  const seen = new Set();
-  const saved = [];
-  const undo = () => { while (saved.length) e[saved.pop()] = E_UNKNOWN; };
+  const eGen = nextWwrEdgeGen(P.numEdges);
+  const undo = () => { while (wwrSaved.length) e[wwrSaved.pop()] = E_UNKNOWN; };
+
+  // Check once whether any chain in the base state is already at exact length n with an uncapped open land edge
+  let hasBaseUncappedExact = false;
+  for (let ci = 0; ci < chains.length; ci++) {
+    const c = chains[ci];
+    if (c.target < 2 || c.len !== c.target) continue;
+    const canSelfClose = c.len >= 4 && c.capA === 0 && c.capB === 0;
+    for (let ei = 0; ei < 2 && !hasBaseUncappedExact; ei++) {
+      const u = ei === 0 ? c.endA : c.endB;
+      const other = ei === 0 ? c.endB : c.endA;
+      if ((ei === 0 ? c.capA : c.capB) > 0) continue;
+      const u4 = u * 4;
+      for (let d = 0; d < 4; d++) {
+        const x = ed[u4 + d];
+        if (x >= 0 && e[x] === E_UNKNOWN && !wwIsWater[nb[u4 + d]]) {
+          if (canSelfClose && nb[u4 + d] === other) continue;
+          hasBaseUncappedExact = true;
+          break;
+        }
+      }
+    }
+    if (hasBaseUncappedExact) break;
+  }
 
   const applyExactCapAndCheck = () => {
-    const { chains: curChains } = analyzeLandChains(P, st, { skipChainOf: true });
+    // Zero-alloc trace of open land chains; cap any chain with target >= 2 && len === target
+    const stamp = nextVisStamp();
+    const tvGen = nextWwrVertGen(P.N);
+    wwrTouchedVerts.length = 0;
     let cappedAny = false;
-    const touchedVerts = new Set();
-    for (let ci = 0; ci < curChains.length; ci++) {
-      const c = curChains[ci];
-      if (c.target < 2 || c.len !== c.target) continue;
-      const canSelfClose = c.len >= 4 && c.capA === 0 && c.capB === 0;
-      const ends = [[c.endA, c.capA, c.endB], [c.endB, c.capB, c.endA]];
+
+    for (let li = 0; li < wwLandCells.length; li++) {
+      const i = wwLandCells[li];
+      if (wwrVisStamp[i] === stamp || cell[i] === OFF) continue;
+      const i4 = i * 4;
+      let landOn = 0, waterOn = 0;
+      for (let d = 0; d < 4; d++) {
+        const x = ed[i4 + d];
+        if (x >= 0 && e[x] === E_ON) {
+          if (wwIsWater[nb[i4 + d]]) waterOn++;
+          else landOn++;
+        }
+      }
+      if (landOn > 1 || (landOn === 0 && waterOn === 0 && wwNum[i] === 0)) continue;
+
+      let cur = i, prev = -1, len = 0, target = 0, conflict = false;
+      let capA = 0, capB = 0, endB = i;
+      while (cur >= 0) {
+        wwrVisStamp[cur] = stamp;
+        len++;
+        const n = wwNum[cur];
+        if (n > 0) {
+          if (target > 0 && target !== n) conflict = true;
+          target = n;
+        }
+        const c4 = cur * 4;
+        let nxt = -1, wOnHere = 0;
+        for (let d = 0; d < 4; d++) {
+          const x = ed[c4 + d];
+          if (x < 0 || e[x] !== E_ON) continue;
+          const v = nb[c4 + d];
+          if (wwIsWater[v]) wOnHere++;
+          else if (v !== prev && wwrVisStamp[v] !== stamp) nxt = v;
+        }
+        if (len === 1) capA = wOnHere;
+        endB = cur;
+        if (nxt < 0) { if (len > 1) capB = wOnHere; break; }
+        prev = cur;
+        cur = nxt;
+      }
+      if (conflict || target < 2 || len !== target) continue;
+
+      const canSelfClose = len >= 4 && capA === 0 && capB === 0;
       for (let ei = 0; ei < 2; ei++) {
-        const u = ends[ei][0], capU = ends[ei][1], other = ends[ei][2];
-        if (capU > 0) continue;
+        const u = ei === 0 ? i : endB;
+        const other = ei === 0 ? endB : i;
+        if ((ei === 0 ? capA : capB) > 0) continue;
         const u4 = u * 4;
         for (let d = 0; d < 4; d++) {
           const x = ed[u4 + d];
           if (x >= 0 && e[x] === E_UNKNOWN && !wwIsWater[nb[u4 + d]]) {
-            if (canSelfClose && nb[u4 + d] === other) continue;
+            const v = nb[u4 + d];
+            if (canSelfClose && v === other) continue;
             e[x] = E_OFF;
-            saved.push(x);
+            wwrSaved.push(x);
             cappedAny = true;
-            touchedVerts.add(u);
-            touchedVerts.add(nb[u4 + d]);
+            if (wwrVertStamp[u] !== tvGen) { wwrVertStamp[u] = tvGen; wwrTouchedVerts.push(u); }
+            if (wwrVertStamp[v] !== tvGen) { wwrVertStamp[v] = tvGen; wwrTouchedVerts.push(v); }
           }
         }
       }
     }
     if (!cappedAny) return null;
 
-    const extraOn = [];
-    const seenExtra = new Set();
-    for (const v of touchedVerts) {
-      const before = saved.length;
-      const r = closeWwDeg2(P, st, v, saved);
-      if (!r.ok) return { kind: r.over ? 'threeLines' : 'stranded', cell: r.stranded };
-      for (let i = before; i < saved.length; i++) {
-        const sx = saved[i];
-        if (e[sx] === E_ON && !seenExtra.has(sx)) { seenExtra.add(sx); extraOn.push(sx); }
-      }
-    }
-    for (let ei = 0; ei < extraOn.length && ei < 12; ei++) {
-      const ex = extraOn[ei];
-      const ends = [P.edgeA[ex], P.edgeB[ex]];
-      for (let t = 0; t < 2; t++) {
-        const before = saved.length;
-        const r = closeWwDeg2(P, st, ends[t], saved);
-        if (!r.ok) return { kind: r.over ? 'threeLines' : 'stranded', cell: r.stranded };
-        for (let i = before; i < saved.length; i++) {
-          const sx = saved[i];
-          if (e[sx] === E_ON && !seenExtra.has(sx)) { seenExtra.add(sx); extraOn.push(sx); }
+    wwrExtraOn.length = 0;
+    const exGen = nextWwrExtraEdgeGen(P.numEdges);
+    for (let vi = 0; vi < wwrTouchedVerts.length; vi++) {
+      const before = wwrSaved.length;
+      const rc = closeWwDeg2(P, st, wwrTouchedVerts[vi], wwrSaved);
+      if (rc !== 0) return { kind: rc < 0 ? 'threeLines' : 'stranded', cell: Math.abs(rc) - 1 };
+      for (let i = before; i < wwrSaved.length; i++) {
+        const sx = wwrSaved[i];
+        if (e[sx] === E_ON && wwrExtraEdgeStamp[sx] !== exGen) {
+          wwrExtraEdgeStamp[sx] = exGen;
+          wwrExtraOn.push(sx);
         }
       }
     }
-    const overV = anySavedOverDeg2(P, e, saved);
+    for (let ei = 0; ei < wwrExtraOn.length && ei < 12; ei++) {
+      const ex = wwrExtraOn[ei];
+      for (let t = 0; t < 2; t++) {
+        const w = t === 0 ? P.edgeA[ex] : P.edgeB[ex];
+        const before = wwrSaved.length;
+        const rc = closeWwDeg2(P, st, w, wwrSaved);
+        if (rc !== 0) return { kind: rc < 0 ? 'threeLines' : 'stranded', cell: Math.abs(rc) - 1 };
+        for (let i = before; i < wwrSaved.length; i++) {
+          const sx = wwrSaved[i];
+          if (e[sx] === E_ON && wwrExtraEdgeStamp[sx] !== exGen) {
+            wwrExtraEdgeStamp[sx] = exGen;
+            wwrExtraOn.push(sx);
+          }
+        }
+      }
+    }
+    const overV = anySavedOverDeg2(P, e, wwrSaved);
     if (overV >= 0) return { kind: 'threeLines', cell: overV };
     const wwBroke = waterwalkContradiction(P, st);
     if (wwBroke) return wwBroke;
-    for (let i = 0; i < saved.length; i++) {
-      const sx = saved[i];
+    for (let i = 0; i < wwrSaved.length; i++) {
+      const sx = wwrSaved[i];
       if (e[sx] === E_ON && hasWwPrematureLoop(P, e, sx)) return { kind: 'earlyClose', edge: sx };
     }
     return null;
   };
 
-  for (const ch of chains) {
+  const unkEdges = new Int32Array(4);
+  const unkVerts = new Int32Array(4);
+  for (let ci = 0; ci < chains.length; ci++) {
+    const ch = chains[ci];
     if (ch.target < 2 || ch.len >= ch.target || ch.caps >= 2) continue;
-    const ends = ch.len === 1 ? [ch.endA] : [ch.endA, ch.endB];
-    for (const u of ends) {
+    const nEnds = ch.len === 1 ? 1 : 2;
+    for (let ei = 0; ei < nEnds; ei++) {
+      const u = ei === 0 ? ch.endA : ch.endB;
       const u4 = u * 4;
-      let onCnt = 0;
-      const unkEdges = [];
+      let onCnt = 0, unkCnt = 0;
       for (let d = 0; d < 4; d++) {
         const x = ed[u4 + d];
         if (x < 0) continue;
         if (e[x] === E_ON) onCnt++;
-        else if (e[x] === E_UNKNOWN) unkEdges.push({ x, v: nb[u4 + d] });
+        else if (e[x] === E_UNKNOWN) {
+          unkEdges[unkCnt] = x;
+          unkVerts[unkCnt] = nb[u4 + d];
+          unkCnt++;
+        }
       }
 
       // Mode A: taking land edge x completes length n -> exact-cap trap
-      for (let i = 0; i < unkEdges.length; i++) {
-        const { x, v } = unkEdges[i];
-        if (wwIsWater[v] || seen.has(x)) continue;
-        saved.length = 0;
+      for (let i = 0; i < unkCnt; i++) {
+        const x = unkEdges[i], v = unkVerts[i];
+        if (wwIsWater[v] || wwrEdgeStamp[x] === eGen) continue;
+        wwrSaved.length = 0;
         e[x] = E_ON;
-        saved.push(x);
-        const r1 = closeWwDeg2(P, st, u, saved);
-        const r2 = r1.ok ? closeWwDeg2(P, st, v, saved) : r1;
-        const broke = (r2.ok && anySavedOverDeg2(P, e, saved) < 0) ? applyExactCapAndCheck() : null;
+        wwrSaved.push(x);
+        const rc1 = closeWwDeg2(P, st, u, wwrSaved);
+        const rc2 = rc1 === 0 ? closeWwDeg2(P, st, v, wwrSaved) : rc1;
+        let broke = null;
+        if (rc2 === 0 && anySavedOverDeg2(P, e, wwrSaved) < 0) {
+          // O(1) exact skip when no base chain is uncapped-exact and no extra E_ON edges were added
+          let skip = false;
+          if (!hasBaseUncappedExact) {
+            let extraOn = false;
+            for (let si = 1; si < wwrSaved.length; si++) {
+              if (e[wwrSaved[si]] === E_ON) { extraOn = true; break; }
+            }
+            if (!extraOn) {
+              const cv = chainOf[v];
+              if (cv === ch.id) skip = true;
+              else if (cv >= 0 && chains[cv].target > 0 && chains[cv].target !== ch.target) skip = true;
+              else if (ch.len + (cv >= 0 ? chains[cv].len : 1) !== ch.target) skip = true;
+            }
+          }
+          if (!skip) broke = applyExactCapAndCheck();
+        }
         undo();
         if (broke) {
-          seen.add(x);
+          wwrEdgeStamp[x] = eGen;
           out.push({
             sets: [['e', x, E_OFF]],
             info: {
@@ -1047,27 +1180,26 @@ export function findWwExactTrap(P, st, opts = null) {
       }
 
       // Mode B: skipping x at a 3-exit end forces its other 2 exits ON, completing length n -> exact-cap trap
-      if (onCnt + unkEdges.length === 3) {
-        for (let i = 0; i < unkEdges.length; i++) {
-          const { x } = unkEdges[i];
-          if (seen.has(x)) continue;
-          saved.length = 0;
+      if (onCnt + unkCnt === 3) {
+        for (let i = 0; i < unkCnt; i++) {
+          const x = unkEdges[i];
+          if (wwrEdgeStamp[x] === eGen) continue;
+          wwrSaved.length = 0;
           e[x] = E_OFF;
-          saved.push(x);
-          const r = closeWwDeg2(P, st, u, saved);
-          let ok = r.ok;
+          wwrSaved.push(x);
+          let ok = closeWwDeg2(P, st, u, wwrSaved) === 0;
           if (ok) {
-            const baseLen = saved.length;
+            const baseLen = wwrSaved.length;
             for (let si = 0; si < baseLen && ok; si++) {
-              const sx = saved[si];
+              const sx = wwrSaved[si];
               if (e[sx] !== E_ON) continue;
-              if (!closeWwDeg2(P, st, P.edgeA[sx], saved).ok || !closeWwDeg2(P, st, P.edgeB[sx], saved).ok) ok = false;
+              if (closeWwDeg2(P, st, P.edgeA[sx], wwrSaved) !== 0 || closeWwDeg2(P, st, P.edgeB[sx], wwrSaved) !== 0) ok = false;
             }
           }
-          const broke = (ok && anySavedOverDeg2(P, e, saved) < 0) ? applyExactCapAndCheck() : null;
+          const broke = (ok && anySavedOverDeg2(P, e, wwrSaved) < 0) ? applyExactCapAndCheck() : null;
           undo();
           if (broke) {
-            seen.add(x);
+            wwrEdgeStamp[x] = eGen;
             out.push({
               sets: [['e', x, E_ON]],
               info: {
