@@ -84,13 +84,12 @@ function buildSwitchbackPlacements(P, sw) {
           const [t1, t2, eTurn1, eOpp1, eTurn2, eOpp2] = pairs[pi];
           if (eTurn1 < 0 || eTurn2 < 0) continue;
 
-          const onEdges = [];
+          const onEdges = [eTurn1, eTurn2];
           const offSet = new Set();
           const midCells = [];
 
           for (let s = 0; s < a1.len; s++) onEdges.push(re1[s]);
           for (let s = 0; s < a2.len; s++) onEdges.push(re2[s]);
-          onEdges.push(eTurn1, eTurn2);
 
           if (cluePerp0 >= 0) offSet.add(cluePerp0);
           if (cluePerp1 >= 0) offSet.add(cluePerp1);
@@ -187,6 +186,9 @@ export function compileSwitchback(compiled, raw) {
   for (let k = 0; k < list.length; k++) {
     const sw = list[k];
     sw.placements = buildSwitchbackPlacements(compiled, sw);
+    let vCount = 0;
+    while (vCount < sw.placements.length && sw.placements[vCount].kind === 'V') vCount++;
+    sw.vCount = vCount;
     if (sw.placements.length === 0) impossible = true;
     const watchSet = new Set();
     for (let pi = 0; pi < sw.placements.length; pi++) {
@@ -309,17 +311,34 @@ export function firstUnsatisfiedSwitchbackOnClose(P, st, closingEdge) {
 let sbOnHits = new Int16Array(0);
 let sbOffHits = new Int16Array(0);
 
+/** O(1) local axis filter for Switchback clue `sw`: returns `(vOk ? 1 : 0) | (hOk ? 2 : 0)`. */
+export function switchbackLiveAxes(P, e, sw) {
+  const ed = P.ed;
+  const c4 = sw.cell * 4;
+  const e0 = ed[c4], e1 = ed[c4 + 1], e2 = ed[c4 + 2], e3 = ed[c4 + 3];
+  const vOk = sw.vCount > 0 && e0 >= 0 && e2 >= 0 && e[e0] !== E_OFF && e[e2] !== E_OFF
+    && (e1 < 0 || e[e1] !== E_ON) && (e3 < 0 || e[e3] !== E_ON);
+  const hOk = sw.vCount < sw.placements.length && e1 >= 0 && e3 >= 0 && e[e1] !== E_OFF && e[e3] !== E_OFF
+    && (e0 < 0 || e[e0] !== E_ON) && (e2 < 0 || e[e2] !== E_ON);
+  return (vOk ? 1 : 0) | (hOk ? 2 : 0);
+}
+
 /** Exact placement-intersection propagator for Switchback clue `k`. */
 export function propagateSwitchbackClue(P, st, k, setEdge) {
   const sw = P.switchback[k];
+  const e = st.e;
+  const axes = switchbackLiveAxes(P, e, sw);
+  if (axes === 0) return false;
   const pls = sw.placements;
+  const piStart = axes === 2 ? sw.vCount : 0;
+  const piEnd = axes === 1 ? sw.vCount : pls.length;
   const nE = P.numEdges;
   if (sbOnHits.length < nE) {
     sbOnHits = new Int16Array(nE);
     sbOffHits = new Int16Array(nE);
   }
   let feasCount = 0;
-  for (let pi = 0; pi < pls.length; pi++) {
+  for (let pi = piStart; pi < piEnd; pi++) {
     const pl = pls[pi];
     if (!switchbackPlacementFeasible(st, pl)) continue;
     feasCount++;
@@ -337,7 +356,6 @@ export function propagateSwitchbackClue(P, st, k, setEdge) {
     return false;
   }
   let ok = true;
-  const e = st.e;
   for (let i = 0; i < watch.length; i++) {
     const x = watch[i];
     const onH = sbOnHits[x];
@@ -358,11 +376,17 @@ export function propagateSwitchbackClue(P, st, k, setEdge) {
 export function switchbackContradiction(P, st) {
   if (!P.hasSwitchback) return null;
   const { switchback } = P;
+  const e = st.e;
   for (let k = 0; k < switchback.length; k++) {
     const sw = switchback[k];
+    const axes = switchbackLiveAxes(P, e, sw);
+    if (axes === 0) return { kind: 'switchback', sbIdx: k, cell: sw.cell, t: sw.t };
+    const pls = sw.placements;
+    const piStart = axes === 2 ? sw.vCount : 0;
+    const piEnd = axes === 1 ? sw.vCount : pls.length;
     let any = false;
-    for (let pi = 0; pi < sw.placements.length; pi++) {
-      if (switchbackPlacementFeasible(st, sw.placements[pi])) { any = true; break; }
+    for (let pi = piStart; pi < piEnd; pi++) {
+      if (switchbackPlacementFeasible(st, pls[pi])) { any = true; break; }
     }
     if (!any) return { kind: 'switchback', sbIdx: k, cell: sw.cell, t: sw.t };
   }
@@ -392,9 +416,14 @@ export function switchbackStates(P, marks) {
       else if (e[x] === E_UNKNOWN) openCnt++;
     }
     if (onCnt > 2 || openCnt < 2) return 'bad';
+    const axes = switchbackLiveAxes(P, e, sw);
+    if (axes === 0) return 'bad';
+    const pls = sw.placements;
+    const piStart = axes === 2 ? sw.vCount : 0;
+    const piEnd = axes === 1 ? sw.vCount : pls.length;
     let any = false;
-    for (let pi = 0; pi < sw.placements.length; pi++) {
-      if (switchbackPlacementFeasible(fakeSt, sw.placements[pi])) { any = true; break; }
+    for (let pi = piStart; pi < piEnd; pi++) {
+      if (switchbackPlacementFeasible(fakeSt, pls[pi])) { any = true; break; }
     }
     if (!any) return 'bad';
     if (isSingleSwitchbackSatisfied(P, e, sw)) return 'done';

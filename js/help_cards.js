@@ -915,15 +915,15 @@ export const HELP_CARDS_HTML = `
           </div>
           <div class="help-rule-card" id="help-card-innieoutie-innie" hidden>
             <div class="help-rule-title">Innie Corner</div>
-            <p class="help-rule-desc">Make a <b>90° turn</b> at the solid badge with <b>3 Inside squares and 1 Outside square</b> around it (off-board counts as Outside).</p>
+            <p class="help-rule-desc">Make a <b>90° turn</b> at the solid badge with <b>3 <span class="hr-swatch hr-swatch-in" aria-hidden="true"></span>Inside</b> squares and <b>1 <span class="hr-swatch hr-swatch-out" aria-hidden="true"></span>Outside</b> square around it.</p>
             <div class="help-diagrams">
               <figure class="help-fig">
                 <svg viewBox="0 0 112 88" aria-label="Valid Innie corner: 90 degree turn surrounded by 3 Inside squares and 1 Outside square">
                   <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
-                  <rect x="23" y="22" width="22" height="22" fill="var(--face-in)"/>
-                  <rect x="23" y="44" width="22" height="22" fill="var(--face-in)"/>
-                  <rect x="45" y="44" width="22" height="22" fill="var(--face-in)"/>
-                  <rect x="45" y="22" width="22" height="22" fill="var(--face-out)"/>
+                  <rect class="face-in" x="23" y="22" width="22" height="22"/>
+                  <rect class="face-in" x="23" y="44" width="22" height="22"/>
+                  <rect class="face-in" x="45" y="44" width="22" height="22"/>
+                  <rect class="face-out" x="45" y="22" width="22" height="22"/>
                   <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
                   <g class="hr-dot"><circle cx="23" cy="22" r="1.5"/><circle cx="45" cy="22" r="1.5"/><circle cx="67" cy="22" r="1.5"/><circle cx="89" cy="22" r="1.5"/><circle cx="23" cy="44" r="1.5"/><circle cx="67" cy="44" r="1.5"/><circle cx="89" cy="44" r="1.5"/><circle cx="23" cy="66" r="1.5"/><circle cx="45" cy="66" r="1.5"/><circle cx="67" cy="66" r="1.5"/><circle cx="89" cy="66" r="1.5"/></g>
                   <path class="hr-line" d="M23 22H45V44H67V66H23Z"/>
@@ -938,10 +938,10 @@ export const HELP_CARDS_HTML = `
               <figure class="help-fig">
                 <svg viewBox="0 0 112 88" aria-label="Invalid Innie corner: only 1 Inside square and 3 Outside squares">
                   <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
-                  <rect x="23" y="22" width="22" height="22" fill="var(--face-out)"/>
-                  <rect x="45" y="22" width="22" height="22" fill="var(--face-out)"/>
-                  <rect x="23" y="44" width="22" height="22" fill="var(--face-out)"/>
-                  <rect x="45" y="44" width="44" height="22" fill="var(--face-in)"/>
+                  <rect class="face-out" x="23" y="22" width="22" height="22"/>
+                  <rect class="face-out" x="45" y="22" width="22" height="22"/>
+                  <rect class="face-out" x="23" y="44" width="22" height="22"/>
+                  <rect class="face-in" x="45" y="44" width="44" height="22"/>
                   <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
                   <g class="hr-dot"><circle cx="23" cy="22" r="1.5"/><circle cx="45" cy="22" r="1.5"/><circle cx="67" cy="22" r="1.5"/><circle cx="89" cy="22" r="1.5"/><circle cx="23" cy="44" r="1.5"/><circle cx="67" cy="44" r="1.5"/><circle cx="89" cy="44" r="1.5"/><circle cx="23" cy="66" r="1.5"/><circle cx="45" cy="66" r="1.5"/><circle cx="67" cy="66" r="1.5"/><circle cx="89" cy="66" r="1.5"/></g>
                   <path class="hr-line-bad" d="M45 44H89V66H45Z"/>
@@ -957,15 +957,15 @@ export const HELP_CARDS_HTML = `
           </div>
           <div class="help-rule-card" id="help-card-innieoutie-outie" hidden>
             <div class="help-rule-title">Outie Corner</div>
-            <p class="help-rule-desc">Make a <b>90° turn</b> at the hollow ring with <b>3 Outside squares and 1 Inside square</b> around it (off-board counts as Outside).</p>
+            <p class="help-rule-desc">Make a <b>90° turn</b> at the hollow ring with <b>3 <span class="hr-swatch hr-swatch-out" aria-hidden="true"></span>Outside</b> squares and <b>1 <span class="hr-swatch hr-swatch-in" aria-hidden="true"></span>Inside</b> square around it.</p>
             <div class="help-diagrams">
               <figure class="help-fig">
                 <svg viewBox="0 0 112 88" aria-label="Valid Outie corner: 90 degree turn surrounded by 3 Outside squares and 1 Inside square">
                   <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
-                  <rect x="23" y="22" width="22" height="22" fill="var(--face-out)"/>
-                  <rect x="45" y="22" width="22" height="22" fill="var(--face-out)"/>
-                  <rect x="23" y="44" width="22" height="22" fill="var(--face-out)"/>
-                  <rect x="45" y="44" width="44" height="22" fill="var(--face-in)"/>
+                  <rect class="face-out" x="23" y="22" width="22" height="22"/>
+                  <rect class="face-out" x="45" y="22" width="22" height="22"/>
+                  <rect class="face-out" x="23" y="44" width="22" height="22"/>
+                  <rect class="face-in" x="45" y="44" width="44" height="22"/>
                   <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
                   <g class="hr-dot"><circle cx="23" cy="22" r="1.5"/><circle cx="45" cy="22" r="1.5"/><circle cx="67" cy="22" r="1.5"/><circle cx="89" cy="22" r="1.5"/><circle cx="23" cy="44" r="1.5"/><circle cx="67" cy="44" r="1.5"/><circle cx="89" cy="44" r="1.5"/><circle cx="23" cy="66" r="1.5"/><circle cx="45" cy="66" r="1.5"/><circle cx="67" cy="66" r="1.5"/><circle cx="89" cy="66" r="1.5"/></g>
                   <path class="hr-line" d="M45 44H89V66H45Z"/>
@@ -979,10 +979,10 @@ export const HELP_CARDS_HTML = `
               <figure class="help-fig">
                 <svg viewBox="0 0 112 88" aria-label="Invalid Outie corner: 3 Inside squares and 1 Outside square">
                   <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
-                  <rect x="23" y="22" width="22" height="22" fill="var(--face-in)"/>
-                  <rect x="23" y="44" width="22" height="22" fill="var(--face-in)"/>
-                  <rect x="45" y="44" width="22" height="22" fill="var(--face-in)"/>
-                  <rect x="45" y="22" width="22" height="22" fill="var(--face-out)"/>
+                  <rect class="face-in" x="23" y="22" width="22" height="22"/>
+                  <rect class="face-in" x="23" y="44" width="22" height="22"/>
+                  <rect class="face-in" x="45" y="44" width="22" height="22"/>
+                  <rect class="face-out" x="45" y="22" width="22" height="22"/>
                   <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
                   <g class="hr-dot"><circle cx="23" cy="22" r="1.5"/><circle cx="45" cy="22" r="1.5"/><circle cx="67" cy="22" r="1.5"/><circle cx="89" cy="22" r="1.5"/><circle cx="23" cy="44" r="1.5"/><circle cx="67" cy="44" r="1.5"/><circle cx="89" cy="44" r="1.5"/><circle cx="23" cy="66" r="1.5"/><circle cx="45" cy="66" r="1.5"/><circle cx="67" cy="66" r="1.5"/><circle cx="89" cy="66" r="1.5"/></g>
                   <path class="hr-line-bad" d="M23 22H45V44H67V66H23Z"/>
@@ -992,6 +992,83 @@ export const HELP_CARDS_HTML = `
                   </g>
                 </svg>
                 <figcaption class="bad-text">✕ 3 Inside squares</figcaption>
+              </figure>
+            </div>
+          </div>
+          <div class="help-rule-card" id="help-card-innieoutie-border" hidden>
+            <div class="help-rule-title">Board Edges &amp; Corners</div>
+            <p class="help-rule-desc">The soft shaded rim around the grid is <b><span class="hr-swatch hr-swatch-out" aria-hidden="true"></span>Outside</b> — squares off the board always count as Outside. A <b>corner Outie</b> already touches 3 off-board Outside squares (so its 1 grid square must be <b><span class="hr-swatch hr-swatch-in" aria-hidden="true"></span>Inside</b>), and a <b>border Outie</b> touches 2 off-board Outside squares (so it must turn inward, with 1 Inside and 1 Outside grid square).</p>
+            <div class="help-diagrams">
+              <figure class="help-fig">
+                <svg viewBox="0 0 112 88" aria-label="Valid border and corner Outies: off-board rim counts as Outside, so corner Outie encloses its 1 grid square and border Outie turns inward">
+                  <defs>
+                    <linearGradient id="hr-iio-mt1" x1="0" y1="1" x2="0" y2="0"><stop class="iio-moat-stop" offset="0%" stop-opacity="1"/><stop class="iio-moat-stop" offset="100%" stop-opacity="0"/></linearGradient>
+                    <linearGradient id="hr-iio-mb1" x1="0" y1="0" x2="0" y2="1"><stop class="iio-moat-stop" offset="0%" stop-opacity="1"/><stop class="iio-moat-stop" offset="100%" stop-opacity="0"/></linearGradient>
+                    <linearGradient id="hr-iio-ml1" x1="1" y1="0" x2="0" y2="0"><stop class="iio-moat-stop" offset="0%" stop-opacity="1"/><stop class="iio-moat-stop" offset="100%" stop-opacity="0"/></linearGradient>
+                    <linearGradient id="hr-iio-mr1" x1="0" y1="0" x2="1" y2="0"><stop class="iio-moat-stop" offset="0%" stop-opacity="1"/><stop class="iio-moat-stop" offset="100%" stop-opacity="0"/></linearGradient>
+                    <radialGradient id="hr-iio-mtl1" cx="1" cy="1" r="1"><stop class="iio-moat-stop" offset="0%" stop-opacity="1"/><stop class="iio-moat-stop" offset="100%" stop-opacity="0"/></radialGradient>
+                    <radialGradient id="hr-iio-mtr1" cx="0" cy="1" r="1"><stop class="iio-moat-stop" offset="0%" stop-opacity="1"/><stop class="iio-moat-stop" offset="100%" stop-opacity="0"/></radialGradient>
+                    <radialGradient id="hr-iio-mbl1" cx="1" cy="0" r="1"><stop class="iio-moat-stop" offset="0%" stop-opacity="1"/><stop class="iio-moat-stop" offset="100%" stop-opacity="0"/></radialGradient>
+                    <radialGradient id="hr-iio-mbr1" cx="0" cy="0" r="1"><stop class="iio-moat-stop" offset="0%" stop-opacity="1"/><stop class="iio-moat-stop" offset="100%" stop-opacity="0"/></radialGradient>
+                  </defs>
+                  <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
+                  <rect x="23" y="8" width="66" height="14" fill="url(#hr-iio-mt1)"/>
+                  <rect x="23" y="66" width="66" height="14" fill="url(#hr-iio-mb1)"/>
+                  <rect x="9" y="22" width="14" height="44" fill="url(#hr-iio-ml1)"/>
+                  <rect x="89" y="22" width="14" height="44" fill="url(#hr-iio-mr1)"/>
+                  <rect x="9" y="8" width="14" height="14" fill="url(#hr-iio-mtl1)"/>
+                  <rect x="89" y="8" width="14" height="14" fill="url(#hr-iio-mtr1)"/>
+                  <rect x="9" y="66" width="14" height="14" fill="url(#hr-iio-mbl1)"/>
+                  <rect x="89" y="66" width="14" height="14" fill="url(#hr-iio-mbr1)"/>
+                  <rect class="face-in" x="23" y="22" width="22" height="22"/>
+                  <rect class="face-out" x="45" y="22" width="22" height="22"/>
+                  <rect class="face-in" x="67" y="22" width="22" height="22"/>
+                  <rect class="face-in" x="23" y="44" width="66" height="22"/>
+                  <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
+                  <g class="hr-dot"><circle cx="45" cy="22" r="1.5"/><circle cx="89" cy="22" r="1.5"/><circle cx="23" cy="44" r="1.5"/><circle cx="45" cy="44" r="1.5"/><circle cx="67" cy="44" r="1.5"/><circle cx="89" cy="44" r="1.5"/><circle cx="23" cy="66" r="1.5"/><circle cx="45" cy="66" r="1.5"/><circle cx="67" cy="66" r="1.5"/><circle cx="89" cy="66" r="1.5"/></g>
+                  <path class="hr-line" d="M23 22H45V44H67V22H89V66H23Z"/>
+                  <g class="iio-badge iio-out" transform="translate(23,22)">
+                    <circle class="iio-halo" r="7.4"/>
+                    <circle class="iio-ring" r="6.3"/>
+                  </g>
+                  <g class="iio-badge iio-out" transform="translate(67,22)">
+                    <circle class="iio-halo" r="7.4"/>
+                    <circle class="iio-ring" r="6.3"/>
+                  </g>
+                </svg>
+                <figcaption class="ok-text">✓ Off-board counts as Outside</figcaption>
+              </figure>
+              <figure class="help-fig">
+                <svg viewBox="0 0 112 88" aria-label="Invalid border Outie: going straight along the top edge leaves 2 Inside squares and only 2 off-board Outside squares">
+                  <defs>
+                    <linearGradient id="hr-iio-mt2" x1="0" y1="1" x2="0" y2="0"><stop class="iio-moat-stop" offset="0%" stop-opacity="1"/><stop class="iio-moat-stop" offset="100%" stop-opacity="0"/></linearGradient>
+                    <linearGradient id="hr-iio-mb2" x1="0" y1="0" x2="0" y2="1"><stop class="iio-moat-stop" offset="0%" stop-opacity="1"/><stop class="iio-moat-stop" offset="100%" stop-opacity="0"/></linearGradient>
+                    <linearGradient id="hr-iio-ml2" x1="1" y1="0" x2="0" y2="0"><stop class="iio-moat-stop" offset="0%" stop-opacity="1"/><stop class="iio-moat-stop" offset="100%" stop-opacity="0"/></linearGradient>
+                    <linearGradient id="hr-iio-mr2" x1="0" y1="0" x2="1" y2="0"><stop class="iio-moat-stop" offset="0%" stop-opacity="1"/><stop class="iio-moat-stop" offset="100%" stop-opacity="0"/></linearGradient>
+                    <radialGradient id="hr-iio-mtl2" cx="1" cy="1" r="1"><stop class="iio-moat-stop" offset="0%" stop-opacity="1"/><stop class="iio-moat-stop" offset="100%" stop-opacity="0"/></radialGradient>
+                    <radialGradient id="hr-iio-mtr2" cx="0" cy="1" r="1"><stop class="iio-moat-stop" offset="0%" stop-opacity="1"/><stop class="iio-moat-stop" offset="100%" stop-opacity="0"/></radialGradient>
+                    <radialGradient id="hr-iio-mbl2" cx="1" cy="0" r="1"><stop class="iio-moat-stop" offset="0%" stop-opacity="1"/><stop class="iio-moat-stop" offset="100%" stop-opacity="0"/></radialGradient>
+                    <radialGradient id="hr-iio-mbr2" cx="0" cy="0" r="1"><stop class="iio-moat-stop" offset="0%" stop-opacity="1"/><stop class="iio-moat-stop" offset="100%" stop-opacity="0"/></radialGradient>
+                  </defs>
+                  <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
+                  <rect x="23" y="8" width="66" height="14" fill="url(#hr-iio-mt2)"/>
+                  <rect x="23" y="66" width="66" height="14" fill="url(#hr-iio-mb2)"/>
+                  <rect x="9" y="22" width="14" height="44" fill="url(#hr-iio-ml2)"/>
+                  <rect x="89" y="22" width="14" height="44" fill="url(#hr-iio-mr2)"/>
+                  <rect x="9" y="8" width="14" height="14" fill="url(#hr-iio-mtl2)"/>
+                  <rect x="89" y="8" width="14" height="14" fill="url(#hr-iio-mtr2)"/>
+                  <rect x="9" y="66" width="14" height="14" fill="url(#hr-iio-mbl2)"/>
+                  <rect x="89" y="66" width="14" height="14" fill="url(#hr-iio-mbr2)"/>
+                  <rect class="face-in" x="23" y="22" width="66" height="44"/>
+                  <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
+                  <g class="hr-dot"><circle cx="23" cy="22" r="1.5"/><circle cx="45" cy="22" r="1.5"/><circle cx="89" cy="22" r="1.5"/><circle cx="23" cy="44" r="1.5"/><circle cx="45" cy="44" r="1.5"/><circle cx="67" cy="44" r="1.5"/><circle cx="89" cy="44" r="1.5"/><circle cx="23" cy="66" r="1.5"/><circle cx="45" cy="66" r="1.5"/><circle cx="67" cy="66" r="1.5"/><circle cx="89" cy="66" r="1.5"/></g>
+                  <path class="hr-line-bad" d="M23 22H89V66H23Z"/>
+                  <g class="iio-badge iio-out bad" transform="translate(67,22)">
+                    <circle class="iio-halo" r="7.4"/>
+                    <circle class="iio-ring" r="6.3"/>
+                  </g>
+                </svg>
+                <figcaption class="bad-text">✕ Only 2 Outside (straight)</figcaption>
               </figure>
             </div>
           </div>

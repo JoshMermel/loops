@@ -34,17 +34,39 @@ function isBlockedExit(P, st, u, d) {
   return false;
 }
 
+let tcRuleDegBuf = new Uint8Array(0);
+let tcVisStampBuf = new Int32Array(0);
+let tcVisStamp = 0;
+let tcBfsQBuf = new Int32Array(0);
+let tcBfsParentBuf = new Int32Array(0);
+let tcBfsParentEdgeBuf = new Int32Array(0);
+
+function ensureTcRuleScratch(N) {
+  if (tcRuleDegBuf.length < N) {
+    tcRuleDegBuf = new Uint8Array(N);
+    tcVisStampBuf = new Int32Array(N);
+    tcBfsQBuf = new Int32Array(N);
+    tcBfsParentBuf = new Int32Array(N);
+    tcBfsParentEdgeBuf = new Int32Array(N);
+  }
+}
+
+function nextVisStamp(N) {
+  ensureTcRuleScratch(N);
+  if (++tcVisStamp === 0x7fffffff) { tcVisStampBuf.fill(0); tcVisStamp = 1; }
+  return tcVisStamp;
+}
+
 function computeDegOn(P, e) {
-  const { N, ed } = P;
-  const deg = new Uint8Array(N);
-  for (let u = 0; u < N; u++) {
-    const u4 = u * 4;
-    let d = 0;
-    if (ed[u4] >= 0 && e[ed[u4]] === E_ON) d++;
-    if (ed[u4 + 1] >= 0 && e[ed[u4 + 1]] === E_ON) d++;
-    if (ed[u4 + 2] >= 0 && e[ed[u4 + 2]] === E_ON) d++;
-    if (ed[u4 + 3] >= 0 && e[ed[u4 + 3]] === E_ON) d++;
-    deg[u] = d;
+  const { N, numEdges, edgeA, edgeB } = P;
+  ensureTcRuleScratch(N);
+  const deg = tcRuleDegBuf;
+  deg.fill(0, 0, N);
+  for (let x = 0; x < numEdges; x++) {
+    if (e[x] === E_ON) {
+      deg[edgeA[x]]++;
+      deg[edgeB[x]]++;
+    }
   }
   return deg;
 }
@@ -525,7 +547,9 @@ export function findTcColorCorridor(P, st) {
     let curDir = d0;
     let turned = initTurned;
     let steps = 1;
-    const visited = new Set([u]);
+    const stamp = nextVisStamp(N);
+    const vis = tcVisStampBuf;
+    vis[u] = stamp;
 
     while (steps <= N) {
       if (cur === u) {
@@ -538,8 +562,8 @@ export function findTcColorCorridor(P, st) {
         }
         return null;
       }
-      if (visited.has(cur)) return null;
-      visited.add(cur);
+      if (vis[cur] === stamp) return null;
+      vis[cur] = stamp;
 
       const ck = turncoatAtCell[cur];
       if (ck >= 0) {
@@ -697,9 +721,11 @@ export function findTcAxisColorReach(P, st) {
   const sideCanReachOpp = (tc, dir, perpE1, perpE2) => {
     const T = tc.t;
     const oppT = T === 'A' ? 'B' : 'A';
-    const vis = new Uint8Array(N);
-    vis[tc.cell] = 1;
-    const q = [];
+    const stamp = nextVisStamp(N);
+    const vis = tcVisStampBuf;
+    const q = tcBfsQBuf;
+    vis[tc.cell] = stamp;
+    let qTail = 0;
 
     const tryTarget = (w) => {
       const wk = turncoatAtCell[w];
@@ -740,10 +766,10 @@ export function findTcAxisColorReach(P, st) {
           break; // same-type after turn
         }
         // Unclued open path: can emerge at its far tip in the post-turn graph
-        if (!vis[vep.otherCell] && !isBarrier(vep.otherCell)) {
+        if (vis[vep.otherCell] !== stamp && !isBarrier(vep.otherCell)) {
           if (tryTarget(vep.otherCell)) return true;
-          vis[vep.otherCell] = 1;
-          q.push(vep.otherCell);
+          vis[vep.otherCell] = stamp;
+          q[qTail++] = vep.otherCell;
         }
       }
 
@@ -752,17 +778,17 @@ export function findTcAxisColorReach(P, st) {
           const px = ed[v * 4 + pd];
           if (px < 0 || px === perpE1 || px === perpE2 || e[px] !== E_UNKNOWN) continue;
           const w = nb[v * 4 + pd];
-          if (vis[w]) continue;
+          if (vis[w] === stamp) continue;
           if (tryTarget(w)) return true;
           if (isBarrier(w)) continue;
-          vis[w] = 1;
-          q.push(w);
+          vis[w] = stamp;
+          q[qTail++] = w;
           const wEp = info.endpoints.get(w);
-          if (wEp && !wEp.lastType && !vis[wEp.otherCell]) {
+          if (wEp && !wEp.lastType && vis[wEp.otherCell] !== stamp) {
             if (tryTarget(wEp.otherCell)) return true;
             if (!isBarrier(wEp.otherCell)) {
-              vis[wEp.otherCell] = 1;
-              q.push(wEp.otherCell);
+              vis[wEp.otherCell] = stamp;
+              q[qTail++] = wEp.otherCell;
             }
           }
         }
@@ -772,24 +798,24 @@ export function findTcAxisColorReach(P, st) {
     }
 
     let qi = 0;
-    while (qi < q.length) {
+    while (qi < qTail) {
       const u = q[qi++];
       const u4 = u * 4;
       for (let d = 0; d < 4; d++) {
         const x = ed[u4 + d];
         if (x < 0 || x === perpE1 || x === perpE2 || e[x] !== E_UNKNOWN) continue;
         const w = nb[u4 + d];
-        if (vis[w]) continue;
+        if (vis[w] === stamp) continue;
         if (tryTarget(w)) return true;
         if (isBarrier(w)) continue;
-        vis[w] = 1;
-        q.push(w);
+        vis[w] = stamp;
+        q[qTail++] = w;
         const wEp = info.endpoints.get(w);
-        if (wEp && !wEp.lastType && !vis[wEp.otherCell]) {
+        if (wEp && !wEp.lastType && vis[wEp.otherCell] !== stamp) {
           if (tryTarget(wEp.otherCell)) return true;
           if (!isBarrier(wEp.otherCell)) {
-            vis[wEp.otherCell] = 1;
-            q.push(wEp.otherCell);
+            vis[wEp.otherCell] = stamp;
+            q[qTail++] = wEp.otherCell;
           }
         }
       }
@@ -848,11 +874,13 @@ export function findTcColorReach(P, st) {
   // without passing through `forbidCell` or `forbidEdge`, and optionally record the BFS edge set used.
   const canReachOpp = (startCell, T, epPathId, epSegCount, forbidCell, forbidEdge, recordPathEdges) => {
     const oppT = T === 'A' ? 'B' : 'A';
-    const vis = new Uint8Array(N);
-    const parent = recordPathEdges ? new Int32Array(N).fill(-1) : null;
-    const parentEdge = recordPathEdges ? new Int32Array(N).fill(-1) : null;
-    const q = [];
-    if (forbidCell >= 0) vis[forbidCell] = 1;
+    const stamp = nextVisStamp(N);
+    const vis = tcVisStampBuf;
+    const parent = recordPathEdges ? tcBfsParentBuf : null;
+    const parentEdge = recordPathEdges ? tcBfsParentEdgeBuf : null;
+    const q = tcBfsQBuf;
+    let qTail = 0;
+    if (forbidCell >= 0) vis[forbidCell] = stamp;
 
     const tryTarget = (w) => {
       const wk = turncoatAtCell[w];
@@ -880,26 +908,28 @@ export function findTcColorReach(P, st) {
       if (isBarrier(startCell)) return false;
     }
 
-    vis[startCell] = 1;
-    q.push(startCell);
+    vis[startCell] = stamp;
+    if (parent) { parent[startCell] = -1; parentEdge[startCell] = -1; }
+    q[qTail++] = startCell;
     // If startCell is an unclued open-path tip (not forbidCell), we can emerge at its far tip too
     if (forbidCell >= 0 && startCell !== forbidCell) {
       const stEp = info.endpoints.get(startCell);
-      if (stEp && !stEp.lastType && !vis[stEp.otherCell]) {
-        vis[stEp.otherCell] = 1;
-        q.push(stEp.otherCell);
+      if (stEp && !stEp.lastType && vis[stEp.otherCell] !== stamp) {
+        vis[stEp.otherCell] = stamp;
+        if (parent) { parent[stEp.otherCell] = startCell; parentEdge[stEp.otherCell] = -1; }
+        q[qTail++] = stEp.otherCell;
       }
     }
 
     let qi = 0;
-    while (qi < q.length) {
+    while (qi < qTail) {
       const u = q[qi++];
       const u4 = u * 4;
       for (let d = 0; d < 4; d++) {
         const x = ed[u4 + d];
         if (x < 0 || x === forbidEdge || e[x] !== E_UNKNOWN) continue;
         const w = nb[u4 + d];
-        if (vis[w]) continue;
+        if (vis[w] === stamp) continue;
         if (tryTarget(w)) {
           if (recordPathEdges) {
             recordPathEdges.push(x);
@@ -912,14 +942,14 @@ export function findTcColorReach(P, st) {
           return true;
         }
         if (isBarrier(w)) continue;
-        vis[w] = 1;
+        vis[w] = stamp;
         if (parent) { parent[w] = u; parentEdge[w] = x; }
-        q.push(w);
+        q[qTail++] = w;
         const wEp = info.endpoints.get(w);
-        if (wEp && !wEp.lastType && !vis[wEp.otherCell]) {
-          vis[wEp.otherCell] = 1;
+        if (wEp && !wEp.lastType && vis[wEp.otherCell] !== stamp) {
+          vis[wEp.otherCell] = stamp;
           if (parent) { parent[wEp.otherCell] = w; parentEdge[wEp.otherCell] = -1; }
-          q.push(wEp.otherCell);
+          q[qTail++] = wEp.otherCell;
         }
       }
     }

@@ -136,20 +136,291 @@ function rotateTurncoatCW(P) {
   return (P.turncoat || []).map((s) => ({ r: s.c, c: R - 1 - s.r, t: s.t }));
 }
 
+// Reusable scratch buffers for zero-allocation Turncoat path/cycle scanning inside `solve()` / `imagine.js`.
+let tcDegBuf = new Uint8Array(0);
+let tcVisEBuf = new Uint8Array(0);
+let tcEpStampBuf = new Int32Array(0);
+let tcEpStamp = 0;
+let tcEpTypeBuf = new Uint8Array(0);     // 0 = none, 1 = 'A', 2 = 'B'
+let tcEpTurnedBuf = new Uint8Array(0);   // 0 | 1
+let tcEpInDirBuf = new Int8Array(0);
+let tcEpPathIdBuf = new Int32Array(0);
+let tcEpSegCntBuf = new Int16Array(0);
+let tcEpLastIdxBuf = new Int32Array(0);
+let tcEpLastCellBuf = new Int32Array(0);
+let tcEpOtherCellBuf = new Int32Array(0);
+let tcEpListBuf = new Int32Array(0);
+
+function ensureTcScanScratch(N, numEdges) {
+  if (tcDegBuf.length < N) {
+    tcDegBuf = new Uint8Array(N);
+    tcEpStampBuf = new Int32Array(N);
+    tcEpTypeBuf = new Uint8Array(N);
+    tcEpTurnedBuf = new Uint8Array(N);
+    tcEpInDirBuf = new Int8Array(N);
+    tcEpPathIdBuf = new Int32Array(N);
+    tcEpSegCntBuf = new Int16Array(N);
+    tcEpLastIdxBuf = new Int32Array(N);
+    tcEpLastCellBuf = new Int32Array(N);
+    tcEpOtherCellBuf = new Int32Array(N);
+    tcEpListBuf = new Int32Array(N);
+  }
+  if (tcVisEBuf.length < numEdges) tcVisEBuf = new Uint8Array(numEdges);
+}
+
 /**
- * Trace all drawn E_ON open paths and closed cycles on `P` to inspect Turncoat shafts & alternation.
- * Returns:
- *   - `conflict`: first Turncoat contradiction `{ kind, tcIdx, otherIdx, cell, otherCell, t }` or `null`
- *   - `badSet`: Set of Turncoat clue indices involved in any drawn conflict
- *   - `satisfiedSet`: Set of Turncoat clue indices whose shaft is straight AND flanked by opposite-type shafts on BOTH sides
- *   - `endpoints`: Map<cell, { cell, inDir, lastType, lastTcIdx, lastCell, turned, pathId, segCount }>
- *   - `cycles`: Array of `{ cluedSegs, visitedClues, edgeCount }`
+ * Zero-allocation fast Turncoat path/cycle scanner for `propagateTurncoatGlobal`, `turncoatContradiction`,
+ * and `firstUnsatisfiedTurncoat`.
+ * Writes active deg-1 endpoint records into module-level `tcEp*Buf` arrays keyed by `tcEpStamp`.
+ */
+function scanTurncoatFast(P, e, needEndpoints = true) {
+  const { N, numEdges, ed, nb, edgeA, edgeB, turncoat, turncoatAtCell } = P;
+  ensureTcScanScratch(N, numEdges);
+  const deg = tcDegBuf;
+  const visE = tcVisEBuf;
+  deg.fill(0, 0, N);
+  visE.fill(0, 0, numEdges);
+
+  // Compute vertex ON-degree in one sparse edge scan
+  for (let x = 0; x < numEdges; x++) {
+    if (e[x] === E_ON) {
+      deg[edgeA[x]]++;
+      deg[edgeB[x]]++;
+    }
+  }
+
+  // 1. Local straight-through validity at every clue
+  const tcLen = turncoat.length;
+  for (let k = 0; k < tcLen; k++) {
+    const tc = turncoat[k];
+    const u = tc.cell;
+    const dOn = deg[u];
+    if (dOn > 2) {
+      return { conflict: { kind: 'turnOnClue', tcIdx: k, otherIdx: -1, cell: u, otherCell: -1, t: tc.t }, epCount: 0, cycleCount: 0, cycleClues: 0 };
+    }
+    if (dOn === 2) {
+      const c4 = u * 4;
+      const on0 = ed[c4] >= 0 && e[ed[c4]] === E_ON;
+      const on2 = ed[c4 + 2] >= 0 && e[ed[c4 + 2]] === E_ON;
+      const on1 = ed[c4 + 1] >= 0 && e[ed[c4 + 1]] === E_ON;
+      const on3 = ed[c4 + 3] >= 0 && e[ed[c4 + 3]] === E_ON;
+      if (!((on0 && on2) || (on1 && on3))) {
+        return { conflict: { kind: 'turnOnClue', tcIdx: k, otherIdx: -1, cell: u, otherCell: -1, t: tc.t }, epCount: 0, cycleCount: 0, cycleClues: 0 };
+      }
+    }
+  }
+
+  if (++tcEpStamp === 0x7fffffff) { tcEpStampBuf.fill(0); tcEpStamp = 1; }
+  const stamp = tcEpStamp;
+  let epCount = 0;
+  let nextPathId = 0;
+  let cycleCount = 0;
+  let cycleClues = 0;
+
+  const traceComponent = (startU, startD, isCycle) => {
+    let cur = startU;
+    let dir = startD;
+    let segIdx = 0;
+    let segType = 0;       // 0 = none, 1 = 'A', 2 = 'B'
+    let segFirstIdx = -1;
+    let segLastIdx = -1;
+    let firstCluedType = 0;
+    let firstCluedSegIdx = -1;
+    let firstCluedFirstIdx = -1;
+    let lastCluedType = 0;
+    let lastCluedSegIdx = -1;
+    let lastCluedLastIdx = -1;
+    let cluedSegCount = 0;
+    let cluesInComp = 0;
+
+    const addClue = (u) => {
+      const k = turncoatAtCell[u];
+      if (k < 0 || k === segLastIdx) return null;
+      const tCode = turncoat[k].t === 'A' ? 1 : 2;
+      if (segType !== 0 && segType !== tCode) {
+        return {
+          kind: 'mixedShaft',
+          tcIdx: segFirstIdx,
+          otherIdx: k,
+          cell: turncoat[segFirstIdx].cell,
+          otherCell: u,
+          t: segType === 1 ? 'A' : 'B',
+        };
+      }
+      if (segType === 0) {
+        segType = tCode;
+        segFirstIdx = k;
+      }
+      segLastIdx = k;
+      cluesInComp++;
+      return null;
+    };
+
+    const finishSeg = () => {
+      if (segType !== 0) {
+        if (lastCluedType !== 0 && lastCluedType === segType) {
+          return {
+            kind: 'sameTurn',
+            tcIdx: lastCluedLastIdx,
+            otherIdx: segFirstIdx,
+            cell: turncoat[lastCluedLastIdx].cell,
+            otherCell: turncoat[segFirstIdx].cell,
+            t: segType === 1 ? 'A' : 'B',
+          };
+        }
+        if (firstCluedType === 0) {
+          firstCluedType = segType;
+          firstCluedSegIdx = segIdx;
+          firstCluedFirstIdx = segFirstIdx;
+        }
+        lastCluedType = segType;
+        lastCluedSegIdx = segIdx;
+        lastCluedLastIdx = segLastIdx;
+        cluedSegCount++;
+      }
+      return null;
+    };
+
+    if (!isCycle) {
+      const c = addClue(cur);
+      if (c) return c;
+    }
+
+    while (true) {
+      const x = ed[cur * 4 + dir];
+      if (x < 0 || e[x] !== E_ON || visE[x]) break;
+      visE[x] = 1;
+      cur = nb[cur * 4 + dir];
+      const c = addClue(cur);
+      if (c) return c;
+
+      if (deg[cur] !== 2) {
+        const fc = finishSeg();
+        if (fc) return fc;
+        break;
+      }
+      const xFwd = ed[cur * 4 + dir];
+      if (xFwd >= 0 && e[xFwd] === E_ON) {
+        if (isCycle && cur === startU) {
+          const fc = finishSeg();
+          if (fc) return fc;
+          break;
+        }
+        continue;
+      }
+      // 90° turn at cur
+      const fc = finishSeg();
+      if (fc) return fc;
+      if (isCycle && cur === startU) break;
+      const p0 = (dir + 1) & 3, p1 = (dir + 3) & 3;
+      const c4 = cur * 4;
+      if (ed[c4 + p0] >= 0 && e[ed[c4 + p0]] === E_ON) dir = p0;
+      else if (ed[c4 + p1] >= 0 && e[ed[c4 + p1]] === E_ON) dir = p1;
+      else break;
+      segIdx++;
+      segType = 0;
+      segFirstIdx = -1;
+      segLastIdx = -1;
+    }
+
+    if (isCycle) {
+      if (cluedSegCount >= 2 && firstCluedType === lastCluedType) {
+        return {
+          kind: 'sameTurn',
+          tcIdx: lastCluedLastIdx,
+          otherIdx: firstCluedFirstIdx,
+          cell: turncoat[lastCluedLastIdx].cell,
+          otherCell: turncoat[firstCluedFirstIdx].cell,
+          t: firstCluedType === 1 ? 'A' : 'B',
+        };
+      }
+      cycleCount++;
+      cycleClues = cluesInComp;
+      return null;
+    }
+
+    if (needEndpoints) {
+      const pathId = nextPathId++;
+      if (deg[startU] === 1) {
+        tcEpStampBuf[startU] = stamp;
+        tcEpTypeBuf[startU] = firstCluedType;
+        tcEpTurnedBuf[startU] = firstCluedType !== 0 && firstCluedSegIdx > 0 ? 1 : 0;
+        tcEpInDirBuf[startU] = startD ^ 2;
+        tcEpPathIdBuf[startU] = pathId;
+        tcEpSegCntBuf[startU] = cluedSegCount;
+        tcEpLastIdxBuf[startU] = firstCluedFirstIdx;
+        tcEpLastCellBuf[startU] = firstCluedFirstIdx >= 0 ? turncoat[firstCluedFirstIdx].cell : -1;
+        tcEpOtherCellBuf[startU] = cur;
+        tcEpListBuf[epCount++] = startU;
+      }
+      if (deg[cur] === 1) {
+        tcEpStampBuf[cur] = stamp;
+        tcEpTypeBuf[cur] = lastCluedType;
+        tcEpTurnedBuf[cur] = lastCluedType !== 0 && lastCluedSegIdx < segIdx ? 1 : 0;
+        tcEpInDirBuf[cur] = dir;
+        tcEpPathIdBuf[cur] = pathId;
+        tcEpSegCntBuf[cur] = cluedSegCount;
+        tcEpLastIdxBuf[cur] = lastCluedLastIdx;
+        tcEpLastCellBuf[cur] = lastCluedLastIdx >= 0 ? turncoat[lastCluedLastIdx].cell : -1;
+        tcEpOtherCellBuf[cur] = startU;
+        tcEpListBuf[epCount++] = cur;
+      }
+    }
+    return null;
+  };
+
+  // Trace all open paths (starting at deg !== 2 vertices)
+  for (let u = 0; u < N; u++) {
+    const du = deg[u];
+    if (du === 0 || du === 2) continue;
+    const u4 = u * 4;
+    for (let d = 0; d < 4; d++) {
+      const x = ed[u4 + d];
+      if (x >= 0 && e[x] === E_ON && !visE[x]) {
+        const c = traceComponent(u, d, false);
+        if (c) return { conflict: c, epCount: 0, cycleCount, cycleClues };
+      }
+    }
+  }
+  // Trace all closed cycles starting at a 90° corner
+  for (let u = 0; u < N; u++) {
+    if (deg[u] !== 2) continue;
+    const u4 = u * 4;
+    let d0 = -1, d1 = -1;
+    for (let d = 0; d < 4; d++) {
+      const x = ed[u4 + d];
+      if (x >= 0 && e[x] === E_ON) { if (d0 < 0) d0 = d; else d1 = d; }
+    }
+    if (d0 < 0 || d1 < 0 || (d0 ^ 2) === d1) continue;
+    if (!visE[ed[u4 + d0]]) {
+      const c = traceComponent(u, d0, true);
+      if (c) return { conflict: c, epCount: 0, cycleCount, cycleClues };
+    }
+  }
+
+  return { conflict: null, epCount, cycleCount, cycleClues };
+}
+
+/**
+ * Trace all drawn E_ON open paths and closed cycles on `P` to inspect Turncoat shafts & alternation
+ * (used by live UI `turncoatStates` and worker rules in `turncoat_rules.js`).
  */
 export function analyzeTurncoatPaths(P, e) {
-  const { N, numEdges, ed, nb, turncoat, turncoatAtCell } = P;
+  const { N, numEdges, ed, nb, edgeA, edgeB, turncoat, turncoatAtCell } = P;
+  ensureTcScanScratch(N, numEdges);
+  const deg = tcDegBuf;
+  const visE = tcVisEBuf;
+  deg.fill(0, 0, N);
+  visE.fill(0, 0, numEdges);
+  for (let x = 0; x < numEdges; x++) {
+    if (e[x] === E_ON) {
+      deg[edgeA[x]]++;
+      deg[edgeB[x]]++;
+    }
+  }
+
   let conflict = null;
   const badSet = new Set();
-  const satisfiedSet = new Set();
   const endpoints = new Map();
   const cycles = [];
 
@@ -162,210 +433,180 @@ export function analyzeTurncoatPaths(P, e) {
   // 1. Check local straight-through validity at every clue
   for (let k = 0; k < turncoat.length; k++) {
     const tc = turncoat[k];
-    const c4 = tc.cell * 4;
-    let onCnt = 0;
-    const onDirs = [];
-    for (let d = 0; d < 4; d++) {
-      const x = ed[c4 + d];
-      if (x >= 0 && e[x] === E_ON) { onCnt++; onDirs.push(d); }
-    }
-    if (onCnt > 2 || (onCnt === 2 && (onDirs[0] ^ 2) !== onDirs[1])) {
-      noteConflict({ kind: 'turnOnClue', tcIdx: k, otherIdx: -1, cell: tc.cell, otherCell: -1, t: tc.t });
+    const u = tc.cell;
+    const dOn = deg[u];
+    if (dOn > 2) {
+      noteConflict({ kind: 'turnOnClue', tcIdx: k, otherIdx: -1, cell: u, otherCell: -1, t: tc.t });
+    } else if (dOn === 2) {
+      const c4 = u * 4;
+      const on0 = ed[c4] >= 0 && e[ed[c4]] === E_ON;
+      const on2 = ed[c4 + 2] >= 0 && e[ed[c4 + 2]] === E_ON;
+      const on1 = ed[c4 + 1] >= 0 && e[ed[c4 + 1]] === E_ON;
+      const on3 = ed[c4 + 3] >= 0 && e[ed[c4 + 3]] === E_ON;
+      if (!((on0 && on2) || (on1 && on3))) {
+        noteConflict({ kind: 'turnOnClue', tcIdx: k, otherIdx: -1, cell: u, otherCell: -1, t: tc.t });
+      }
     }
   }
 
-  // Compute vertex ON-degree for fast path/cycle decomposition
-  const deg = new Uint8Array(N);
-  for (let u = 0; u < N; u++) {
-    const u4 = u * 4;
-    let dOn = 0;
-    if (ed[u4] >= 0 && e[ed[u4]] === E_ON) dOn++;
-    if (ed[u4 + 1] >= 0 && e[ed[u4 + 1]] === E_ON) dOn++;
-    if (ed[u4 + 2] >= 0 && e[ed[u4 + 2]] === E_ON) dOn++;
-    if (ed[u4 + 3] >= 0 && e[ed[u4 + 3]] === E_ON) dOn++;
-    deg[u] = dOn;
-  }
-
-  const visE = new Uint8Array(numEdges);
   let nextPathId = 0;
 
   const traceComponent = (startU, startD, isCycle) => {
-    const segs = []; // { start, end, dir, clues: [tcIdx...], type: ''|'A'|'B' }
     let cur = startU;
     let dir = startD;
-    let curSeg = { start: cur, end: cur, dir, clues: [], type: '' };
+    let segIdx = 0;
+    let segType = '';
+    let segFirstIdx = -1;
+    let segLastIdx = -1;
+    let firstCluedType = '';
+    let firstCluedSegIdx = -1;
+    let firstCluedFirstIdx = -1;
+    let lastCluedType = '';
+    let lastCluedSegIdx = -1;
+    let lastCluedLastIdx = -1;
+    let cluedSegCount = 0;
+    let edgeCount = 0;
+    const visitedClues = isCycle ? new Set() : null;
 
     const addClue = (u) => {
       const k = turncoatAtCell[u];
-      if (k < 0) return;
+      if (k < 0 || k === segLastIdx) return;
       const t = turncoat[k].t;
-      if (curSeg.clues.length && curSeg.clues[curSeg.clues.length - 1] === k) return;
-      if (curSeg.type && curSeg.type !== t) {
-        const prevK = curSeg.clues[0];
+      if (visitedClues) visitedClues.add(k);
+      if (segType && segType !== t) {
         noteConflict({
           kind: 'mixedShaft',
-          tcIdx: prevK,
+          tcIdx: segFirstIdx,
           otherIdx: k,
-          cell: turncoat[prevK].cell,
+          cell: turncoat[segFirstIdx].cell,
           otherCell: u,
-          t: curSeg.type,
+          t: segType,
         });
-      } else if (!curSeg.type) {
-        curSeg.type = t;
+      } else if (!segType) {
+        segType = t;
+        segFirstIdx = k;
       }
-      curSeg.clues.push(k);
+      segLastIdx = k;
+    };
+
+    const finishSeg = () => {
+      if (segType) {
+        if (lastCluedType && lastCluedType === segType) {
+          noteConflict({
+            kind: 'sameTurn',
+            tcIdx: lastCluedLastIdx,
+            otherIdx: segFirstIdx,
+            cell: turncoat[lastCluedLastIdx].cell,
+            otherCell: turncoat[segFirstIdx].cell,
+            t: segType,
+          });
+        }
+        if (!firstCluedType) {
+          firstCluedType = segType;
+          firstCluedSegIdx = segIdx;
+          firstCluedFirstIdx = segFirstIdx;
+        }
+        lastCluedType = segType;
+        lastCluedSegIdx = segIdx;
+        lastCluedLastIdx = segLastIdx;
+        cluedSegCount++;
+      }
     };
 
     if (!isCycle) addClue(cur);
-    let edgeCount = 0;
     while (true) {
       const x = ed[cur * 4 + dir];
       if (x < 0 || e[x] !== E_ON || visE[x]) break;
       visE[x] = 1;
       edgeCount++;
       cur = nb[cur * 4 + dir];
-      curSeg.end = cur;
       addClue(cur);
 
-      // Branch vertex (deg > 2): stop cleanly without chasing branches
-      if (deg[cur] !== 2) {
-        segs.push(curSeg);
-        break;
-      }
+      if (deg[cur] !== 2) { finishSeg(); break; }
       const xFwd = ed[cur * 4 + dir];
       if (xFwd >= 0 && e[xFwd] === E_ON) {
-        if (isCycle && cur === startU) { segs.push(curSeg); break; }
+        if (isCycle && cur === startU) { finishSeg(); break; }
         continue;
       }
-      // 90° turn at cur
-      segs.push(curSeg);
+      finishSeg();
       if (isCycle && cur === startU) break;
-      let nd = -1;
       const p0 = (dir + 1) & 3, p1 = (dir + 3) & 3;
-      if (ed[cur * 4 + p0] >= 0 && e[ed[cur * 4 + p0]] === E_ON) nd = p0;
-      else if (ed[cur * 4 + p1] >= 0 && e[ed[cur * 4 + p1]] === E_ON) nd = p1;
-      if (nd < 0) break;
-      dir = nd;
-      curSeg = { start: cur, end: cur, dir, clues: [], type: '' };
-    }
-
-    const cluedSegs = [];
-    for (let i = 0; i < segs.length; i++) {
-      if (segs[i].clues.length > 0) cluedSegs.push({ segIdx: i, ...segs[i] });
-    }
-
-    // Check consecutive clued segments along the path/cycle
-    for (let i = 0; i + 1 < cluedSegs.length; i++) {
-      if (cluedSegs[i].type === cluedSegs[i + 1].type) {
-        const k1 = cluedSegs[i].clues[cluedSegs[i].clues.length - 1];
-        const k2 = cluedSegs[i + 1].clues[0];
-        noteConflict({
-          kind: 'sameTurn',
-          tcIdx: k1,
-          otherIdx: k2,
-          cell: turncoat[k1].cell,
-          otherCell: turncoat[k2].cell,
-          t: cluedSegs[i].type,
-        });
-      }
-    }
-    if (isCycle && cluedSegs.length >= 2 && cluedSegs[0].type === cluedSegs[cluedSegs.length - 1].type) {
-      const k1 = cluedSegs[cluedSegs.length - 1].clues[cluedSegs[cluedSegs.length - 1].clues.length - 1];
-      const k2 = cluedSegs[0].clues[0];
-      noteConflict({
-        kind: 'sameTurn',
-        tcIdx: k1,
-        otherIdx: k2,
-        cell: turncoat[k1].cell,
-        otherCell: turncoat[k2].cell,
-        t: cluedSegs[0].type,
-      });
-    }
-
-    // Mark satisfied clues: straight-through clues flanked by opposite-type clued segments on BOTH sides
-    for (let i = 0; i < cluedSegs.length; i++) {
-      const hasPrev = i > 0 || (isCycle && cluedSegs.length >= 2);
-      const hasNext = i + 1 < cluedSegs.length || (isCycle && cluedSegs.length >= 2);
-      if (!hasPrev || !hasNext) continue;
-      const prevType = cluedSegs[(i - 1 + cluedSegs.length) % cluedSegs.length].type;
-      const nextType = cluedSegs[(i + 1) % cluedSegs.length].type;
-      if (prevType !== cluedSegs[i].type && nextType !== cluedSegs[i].type) {
-        for (const k of cluedSegs[i].clues) {
-          if (!badSet.has(k)) satisfiedSet.add(k);
-        }
-      }
+      const c4 = cur * 4;
+      if (ed[c4 + p0] >= 0 && e[ed[c4 + p0]] === E_ON) dir = p0;
+      else if (ed[c4 + p1] >= 0 && e[ed[c4 + p1]] === E_ON) dir = p1;
+      else break;
+      segIdx++;
+      segType = '';
+      segFirstIdx = -1;
+      segLastIdx = -1;
     }
 
     if (isCycle) {
-      const visitedClues = new Set();
-      for (const cs of cluedSegs) for (const k of cs.clues) visitedClues.add(k);
-      cycles.push({ cluedSegs, visitedClues, edgeCount });
+      if (cluedSegCount >= 2 && firstCluedType === lastCluedType) {
+        noteConflict({
+          kind: 'sameTurn',
+          tcIdx: lastCluedLastIdx,
+          otherIdx: firstCluedFirstIdx,
+          cell: turncoat[lastCluedLastIdx].cell,
+          otherCell: turncoat[firstCluedFirstIdx].cell,
+          t: firstCluedType,
+        });
+      }
+      cycles.push({ visitedClues, edgeCount });
       return;
     }
 
-    // Record open-path endpoints (only for clean deg-1 endpoints)
     const pathId = nextPathId++;
-    if (deg[startU] === 1 && segs.length > 0) {
-      const firstClued = cluedSegs.length ? cluedSegs[0] : null;
+    if (deg[startU] === 1) {
       endpoints.set(startU, {
         cell: startU,
         otherCell: cur,
-        inDir: startD ^ 2, // straight-ahead continuation OUT of startU
-        lastType: firstClued ? firstClued.type : '',
-        lastTcIdx: firstClued ? firstClued.clues[0] : -1,
-        lastCell: firstClued ? turncoat[firstClued.clues[0]].cell : -1,
-        turned: firstClued ? firstClued.segIdx > 0 : false,
+        inDir: startD ^ 2,
+        lastType: firstCluedType,
+        lastTcIdx: firstCluedFirstIdx,
+        lastCell: firstCluedFirstIdx >= 0 ? turncoat[firstCluedFirstIdx].cell : -1,
+        turned: Boolean(firstCluedType && firstCluedSegIdx > 0),
         pathId,
-        cluedSegCount: cluedSegs.length,
-        hasBothTypes: cluedSegs.length >= 2,
+        cluedSegCount,
       });
     }
-    if (deg[cur] === 1 && segs.length > 0) {
-      const lastClued = cluedSegs.length ? cluedSegs[cluedSegs.length - 1] : null;
+    if (deg[cur] === 1) {
       endpoints.set(cur, {
         cell: cur,
         otherCell: startU,
-        inDir: segs[segs.length - 1].dir, // straight-ahead continuation OUT of cur
-        lastType: lastClued ? lastClued.type : '',
-        lastTcIdx: lastClued ? lastClued.clues[lastClued.clues.length - 1] : -1,
-        lastCell: lastClued ? turncoat[lastClued.clues[lastClued.clues.length - 1]].cell : -1,
-        turned: lastClued ? lastClued.segIdx < segs.length - 1 : false,
+        inDir: dir,
+        lastType: lastCluedType,
+        lastTcIdx: lastCluedLastIdx,
+        lastCell: lastCluedLastIdx >= 0 ? turncoat[lastCluedLastIdx].cell : -1,
+        turned: Boolean(lastCluedType && lastCluedSegIdx < segIdx),
         pathId,
-        cluedSegCount: cluedSegs.length,
-        hasBothTypes: cluedSegs.length >= 2,
+        cluedSegCount,
       });
     }
   };
 
-  // Trace all open paths (starting at deg !== 2 vertices, preferring deg === 1)
   for (let u = 0; u < N; u++) {
-    if (deg[u] === 0 || deg[u] === 2) continue;
+    const du = deg[u];
+    if (du === 0 || du === 2) continue;
+    const u4 = u * 4;
     for (let d = 0; d < 4; d++) {
-      const x = ed[u * 4 + d];
+      const x = ed[u4 + d];
       if (x >= 0 && e[x] === E_ON && !visE[x]) traceComponent(u, d, false);
     }
   }
-  // Trace all closed cycles (prefer starting at a 90° corner so maximal straight segments never split across startU)
   for (let u = 0; u < N; u++) {
     if (deg[u] !== 2) continue;
+    const u4 = u * 4;
     let d0 = -1, d1 = -1;
     for (let d = 0; d < 4; d++) {
-      const x = ed[u * 4 + d];
+      const x = ed[u4 + d];
       if (x >= 0 && e[x] === E_ON) { if (d0 < 0) d0 = d; else d1 = d; }
     }
     if (d0 < 0 || d1 < 0 || (d0 ^ 2) === d1) continue;
-    if (!visE[ed[u * 4 + d0]]) traceComponent(u, d0, true);
-  }
-  // Safety fallback for any pure-straight cycle (impossible on finite grid, harmless guard)
-  for (let u = 0; u < N; u++) {
-    if (deg[u] !== 2) continue;
-    for (let d = 0; d < 4; d++) {
-      const x = ed[u * 4 + d];
-      if (x >= 0 && e[x] === E_ON && !visE[x]) traceComponent(u, d, true);
-    }
+    if (!visE[ed[u4 + d0]]) traceComponent(u, d0, true);
   }
 
-  return { conflict, badSet, satisfiedSet, endpoints, cycles };
+  return { conflict, badSet, endpoints, cycles };
 }
 
 /** Return index of first Turncoat clue NOT satisfied by closed loop `e`, or -1 if all satisfied. */
@@ -382,13 +623,9 @@ export function firstUnsatisfiedTurncoat(P, e) {
     const straight = (on0 && on2 && !on1 && !on3) || (on1 && on3 && !on0 && !on2);
     if (!straight) return k;
   }
-  const info = analyzeTurncoatPaths(P, e);
-  if (info.conflict) return info.conflict.tcIdx >= 0 ? info.conflict.tcIdx : 0;
-  if (info.cycles.length !== 1) return 0;
-  const visited = info.cycles[0].visitedClues;
-  for (let k = 0; k < turncoat.length; k++) {
-    if (!visited.has(k)) return k;
-  }
+  const fast = scanTurncoatFast(P, e, false);
+  if (fast.conflict) return fast.conflict.tcIdx >= 0 ? fast.conflict.tcIdx : 0;
+  if (fast.cycleCount !== 1 || fast.cycleClues < turncoat.length) return 0;
   return -1;
 }
 
@@ -476,42 +713,46 @@ export function propagateTurncoatClue(P, st, k, setEdge) {
 export function propagateTurncoatGlobal(P, st, setEdge) {
   const { ed, nb, turncoat, turncoatAtCell } = P;
   const e = st.e;
-  const info = analyzeTurncoatPaths(P, e);
-  if (info.conflict) return false;
+  const fast = scanTurncoatFast(P, e, true);
+  if (fast.conflict) return false;
 
-  for (const ep of info.endpoints.values()) {
-    if (!ep.lastType) continue;
-    const u = ep.cell;
+  const stamp = tcEpStamp;
+  const epCount = fast.epCount;
+  for (let ei = 0; ei < epCount; ei++) {
+    const u = tcEpListBuf[ei];
+    const lastType = tcEpTypeBuf[u];
+    if (lastType === 0) continue;
+    const epInDir = tcEpInDirBuf[u];
+    const epTurned = tcEpTurnedBuf[u] !== 0;
+    const epPathId = tcEpPathIdBuf[u];
+    const epSegCnt = tcEpSegCntBuf[u];
     const u4 = u * 4;
     for (let d = 0; d < 4; d++) {
       const x = ed[u4 + d];
       if (x < 0 || e[x] !== E_UNKNOWN) continue;
       const w = nb[u4 + d];
-      const turnsHere = d !== ep.inDir;
-      const afterTurn = ep.turned || turnsHere;
+      const afterTurn = epTurned || d !== epInDir;
       const wk = turncoatAtCell[w];
 
       if (!afterTurn) {
-        // Continuing straight along ep.lastType's shaft
-        if (wk >= 0 && turncoat[wk].t !== ep.lastType) {
+        if (wk >= 0 && (turncoat[wk].t === 'A' ? 1 : 2) !== lastType) {
           if (!setEdge(x, E_OFF)) return false;
           continue;
         }
-        const other = info.endpoints.get(w);
-        if (other && other.lastType && other.lastType !== ep.lastType
-          && !other.turned && other.inDir === (d ^ 2)) {
-          if (!setEdge(x, E_OFF)) return false;
-          continue;
+        if (tcEpStampBuf[w] === stamp) {
+          const oType = tcEpTypeBuf[w];
+          if (oType !== 0 && oType !== lastType && tcEpTurnedBuf[w] === 0 && tcEpInDirBuf[w] === (d ^ 2)) {
+            if (!setEdge(x, E_OFF)) return false;
+            continue;
+          }
         }
       } else {
-        // Turned >= 1 time since ep.lastType: cannot enter a same-type badge or merge with a same-type endpoint
-        if (wk >= 0 && turncoat[wk].t === ep.lastType) {
+        if (wk >= 0 && (turncoat[wk].t === 'A' ? 1 : 2) === lastType) {
           if (!setEdge(x, E_OFF)) return false;
           continue;
         }
-        const other = info.endpoints.get(w);
-        if (other && other.lastType === ep.lastType) {
-          if (other.pathId !== ep.pathId || ep.cluedSegCount >= 2) {
+        if (tcEpStampBuf[w] === stamp && tcEpTypeBuf[w] === lastType) {
+          if (tcEpPathIdBuf[w] !== epPathId || epSegCnt >= 2) {
             if (!setEdge(x, E_OFF)) return false;
             continue;
           }
@@ -537,16 +778,16 @@ export function turncoatContradiction(P, st) {
       && (e0 < 0 || e[e0] !== E_ON) && (e2 < 0 || e[e2] !== E_ON);
     if (!vOk && !hOk) return { kind: 'turncoat', tcIdx: k, cell: tc.cell, t: tc.t, reason: 'blocked' };
   }
-  const info = analyzeTurncoatPaths(P, e);
-  if (info.conflict) {
+  const fast = scanTurncoatFast(P, e, false);
+  if (fast.conflict) {
     return {
       kind: 'turncoat',
-      tcIdx: info.conflict.tcIdx,
-      otherIdx: info.conflict.otherIdx,
-      cell: info.conflict.cell,
-      otherCell: info.conflict.otherCell,
-      t: info.conflict.t,
-      reason: info.conflict.kind,
+      tcIdx: fast.conflict.tcIdx,
+      otherIdx: fast.conflict.otherIdx,
+      cell: fast.conflict.cell,
+      otherCell: fast.conflict.otherCell,
+      t: fast.conflict.t,
+      reason: fast.conflict.kind,
     };
   }
   return null;

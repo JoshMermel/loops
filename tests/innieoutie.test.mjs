@@ -90,6 +90,13 @@ test('Innie & Outie CSV round-trip, dihedral symmetryKey invariance, 90° CW rot
   m.edges[eW] = 1; m.edges[eE] = 1;
   assert.equal(innieOutieStates(P, m)[1], 'bad', 'straight-through Outie must flag bad');
 
+  // Satisfied corner Outie stays bright (never dims to 'done')
+  const mSat = emptyMarks(P);
+  mSat.edges[P.ed[0 * 4 + 1]] = 1; // E
+  mSat.edges[P.ed[0 * 4 + 2]] = 1; // S
+  mSat.faces[0] = 1; // Inside
+  assert.equal(innieOutieStates(P, mSat)[0], '', 'satisfied Innie & Outie badge must stay bright');
+
   // Auto-X: drawing one edge at (1, 2) Innie crosses out the opposite edge on the same axis
   const m2 = emptyMarks(P);
   const v12 = 1 * 5 + 2;

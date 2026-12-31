@@ -869,9 +869,33 @@ export class Board {
     // Initial full mount for puzzle P (builds static layers once; also emits full SVG for non-DOM test mocks)
     const boardW = (P.cols - 1) * S + 2 * PAD;
     const boardH = (P.rows - 1) * S + 2 * PAD;
-    const bgHtml = (shape && shape.boardPath)
+    let bgHtml = (shape && shape.boardPath)
       ? `<path class="board-bg" fill-rule="evenodd" d="${shape.boardPath}"/>`
       : `<rect class="board-bg" x="1.5" y="1.5" width="${boardW - 3}" height="${boardH - 3}" rx="8"/>`;
+    let iioMoatDefs = '';
+    if (P.hasInnieOutie && !(shape && shape.boardPath)) {
+      const gw = (P.cols - 1) * S;
+      const gh = (P.rows - 1) * S;
+      const rim = Math.min(PAD - 4, 18);
+      iioMoatDefs = '<linearGradient id="iio-moat-t" x1="0" y1="1" x2="0" y2="0"><stop class="iio-moat-stop" offset="0%" stop-opacity="1"/><stop class="iio-moat-stop" offset="100%" stop-opacity="0"/></linearGradient>'
+        + '<linearGradient id="iio-moat-b" x1="0" y1="0" x2="0" y2="1"><stop class="iio-moat-stop" offset="0%" stop-opacity="1"/><stop class="iio-moat-stop" offset="100%" stop-opacity="0"/></linearGradient>'
+        + '<linearGradient id="iio-moat-l" x1="1" y1="0" x2="0" y2="0"><stop class="iio-moat-stop" offset="0%" stop-opacity="1"/><stop class="iio-moat-stop" offset="100%" stop-opacity="0"/></linearGradient>'
+        + '<linearGradient id="iio-moat-r" x1="0" y1="0" x2="1" y2="0"><stop class="iio-moat-stop" offset="0%" stop-opacity="1"/><stop class="iio-moat-stop" offset="100%" stop-opacity="0"/></linearGradient>'
+        + '<radialGradient id="iio-moat-tl" cx="1" cy="1" r="1"><stop class="iio-moat-stop" offset="0%" stop-opacity="1"/><stop class="iio-moat-stop" offset="100%" stop-opacity="0"/></radialGradient>'
+        + '<radialGradient id="iio-moat-tr" cx="0" cy="1" r="1"><stop class="iio-moat-stop" offset="0%" stop-opacity="1"/><stop class="iio-moat-stop" offset="100%" stop-opacity="0"/></radialGradient>'
+        + '<radialGradient id="iio-moat-bl" cx="1" cy="0" r="1"><stop class="iio-moat-stop" offset="0%" stop-opacity="1"/><stop class="iio-moat-stop" offset="100%" stop-opacity="0"/></radialGradient>'
+        + '<radialGradient id="iio-moat-br" cx="0" cy="0" r="1"><stop class="iio-moat-stop" offset="0%" stop-opacity="1"/><stop class="iio-moat-stop" offset="100%" stop-opacity="0"/></radialGradient>';
+      bgHtml += '<g class="iio-moat">'
+        + `<rect x="${PAD}" y="${PAD - rim}" width="${gw}" height="${rim}" fill="url(#iio-moat-t)"/>`
+        + `<rect x="${PAD}" y="${PAD + gh}" width="${gw}" height="${rim}" fill="url(#iio-moat-b)"/>`
+        + `<rect x="${PAD - rim}" y="${PAD}" width="${rim}" height="${gh}" fill="url(#iio-moat-l)"/>`
+        + `<rect x="${PAD + gw}" y="${PAD}" width="${rim}" height="${gh}" fill="url(#iio-moat-r)"/>`
+        + `<rect x="${PAD - rim}" y="${PAD - rim}" width="${rim}" height="${rim}" fill="url(#iio-moat-tl)"/>`
+        + `<rect x="${PAD + gw}" y="${PAD - rim}" width="${rim}" height="${rim}" fill="url(#iio-moat-tr)"/>`
+        + `<rect x="${PAD - rim}" y="${PAD + gh}" width="${rim}" height="${rim}" fill="url(#iio-moat-bl)"/>`
+        + `<rect x="${PAD + gw}" y="${PAD + gh}" width="${rim}" height="${rim}" fill="url(#iio-moat-br)"/>`
+        + '</g>';
+    }
 
     let gridStaticHtml = '';
     if (shape && shape.voidHatchPath) {
@@ -915,6 +939,7 @@ export class Board {
       + '<pattern id="void-hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="void-hatch-line" x1="0" y1="0" x2="0" y2="10" stroke-width="1.2"/></pattern>'
       + '<marker id="sf-arr-flip" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="5.5" markerHeight="5.5" orient="auto"><path class="sf-arrow-head flip" d="M0.8 1L7 4L0.8 7Z"/></marker>'
       + '<marker id="sf-arr-same" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="5.5" markerHeight="5.5" orient="auto"><path class="sf-arrow-head same" d="M0.8 1L7 4L0.8 7Z"/></marker>'
+      + iioMoatDefs
       + '</defs>';
     const g = `<g data-layer="board-bg">${bgHtml}</g>`
       + `<g data-layer="faces">${facesHtml}</g>`

@@ -2,8 +2,11 @@
 import { E_UNKNOWN, E_ON, E_OFF, OFF as CELL_OFF } from '../constants.js';
 import { DIR_WORD, PERP_DIRS } from './_segment_rays.js';
 import {
-  switchbackPlacementFeasible, inspectDrawnSwitchbackRun,
+  switchbackPlacementFeasible, switchbackLiveAxes, inspectDrawnSwitchbackRun,
 } from './switchback.js';
+
+let sbRuleOnHits = new Int16Array(0);
+let sbRuleOffHits = new Int16Array(0);
 
 function sbLabel(t) {
   return t === 'U' ? 'U' : 'Z';
@@ -314,14 +317,18 @@ export function findSbOneSidedAxis(P, st) {
     for (let d = 0; d < 4; d++) if (ed[c4 + d] >= 0 && e[ed[c4 + d]] === E_ON) anyOn = true;
     if (anyOn) continue;
 
+    const axes = switchbackLiveAxes(P, e, sw);
     let hasV = false, hasH = false;
     const pls = sw.placements;
-    for (let pi = 0; pi < pls.length; pi++) {
-      const pl = pls[pi];
-      if (!switchbackPlacementFeasible(st, pl)) continue;
-      if (pl.kind === 'V') hasV = true;
-      else hasH = true;
-      if (hasV && hasH) break;
+    if (axes & 1) {
+      for (let pi = 0; pi < sw.vCount; pi++) {
+        if (switchbackPlacementFeasible(st, pls[pi])) { hasV = true; break; }
+      }
+    }
+    if (axes & 2) {
+      for (let pi = sw.vCount; pi < pls.length; pi++) {
+        if (switchbackPlacementFeasible(st, pls[pi])) { hasH = true; break; }
+      }
     }
     if (hasV === hasH) continue;
 
@@ -363,8 +370,12 @@ export function findSbForcedEndSide(P, st) {
 
     let t1Seen = -1, t2Seen = -1, multi = false, count = 0;
     const pls = sw.placements;
-    for (let pi = 0; pi < pls.length; pi++) {
+    const isVert = run.d1 === 0;
+    const piStart = isVert ? 0 : sw.vCount;
+    const piEnd = isVert ? sw.vCount : pls.length;
+    for (let pi = piStart; pi < piEnd; pi++) {
       const pl = pls[pi];
+      if (pl.len1 < run.len1 || pl.len2 < run.len2) continue;
       if (!switchbackPlacementFeasible(st, pl)) continue;
       count++;
       if (t1Seen < 0) { t1Seen = pl.t1; t2Seen = pl.t2; }
@@ -419,48 +430,58 @@ export function findSbForcedEndSide(P, st) {
  */
 export function findSbReachIntersect(P, st) {
   if (!P.hasSwitchback) return [];
-  const { switchback } = P;
+  const { switchback, numEdges } = P;
   const e = st.e;
+  if (sbRuleOnHits.length < numEdges) {
+    sbRuleOnHits = new Int16Array(numEdges);
+    sbRuleOffHits = new Int16Array(numEdges);
+  }
   const out = [];
 
   for (let k = 0; k < switchback.length; k++) {
     const sw = switchback[k];
+    const axes = switchbackLiveAxes(P, e, sw);
+    if (axes === 0) continue;
     const pls = sw.placements;
-    const feas = [];
-    for (let pi = 0; pi < pls.length; pi++) {
-      if (switchbackPlacementFeasible(st, pls[pi])) feas.push(pls[pi]);
+    const piStart = axes === 2 ? sw.vCount : 0;
+    const piEnd = axes === 1 ? sw.vCount : pls.length;
+    let nF = 0, hasV = false, hasH = false;
+    for (let pi = piStart; pi < piEnd; pi++) {
+      const pl = pls[pi];
+      if (!switchbackPlacementFeasible(st, pl)) continue;
+      nF++;
+      if (pl.kind === 'V') hasV = true; else hasH = true;
+      const on = pl.onEdges;
+      for (let i = 0; i < on.length; i++) sbRuleOnHits[on[i]]++;
+      const off = pl.offEdges;
+      for (let i = 0; i < off.length; i++) sbRuleOffHits[off[i]]++;
     }
-    if (!feas.length) continue;
-
-    // Intersect onEdges and offEdges across surviving placements
-    const onHits = new Map();
-    const offHits = new Map();
-    for (let fi = 0; fi < feas.length; fi++) {
-      const pl = feas[fi];
-      for (let i = 0; i < pl.onEdges.length; i++) {
-        const x = pl.onEdges[i];
-        onHits.set(x, (onHits.get(x) || 0) + 1);
+    const watch = sw.watchEdges;
+    if (nF === 0) {
+      for (let i = 0; i < watch.length; i++) {
+        sbRuleOnHits[watch[i]] = 0;
+        sbRuleOffHits[watch[i]] = 0;
       }
-      for (let i = 0; i < pl.offEdges.length; i++) {
-        const x = pl.offEdges[i];
-        offHits.set(x, (offHits.get(x) || 0) + 1);
-      }
+      continue;
     }
 
     const sets = [];
-    const nF = feas.length;
-    for (const [x, cnt] of onHits) {
-      if (cnt === nF && e[x] === E_UNKNOWN) sets.push(['e', x, E_ON]);
-    }
-    for (const [x, cnt] of offHits) {
-      if (cnt === nF && e[x] === E_UNKNOWN) sets.push(['e', x, E_OFF]);
+    for (let i = 0; i < watch.length; i++) {
+      const x = watch[i];
+      const onH = sbRuleOnHits[x];
+      const offH = sbRuleOffHits[x];
+      sbRuleOnHits[x] = 0;
+      sbRuleOffHits[x] = 0;
+      if (e[x] !== E_UNKNOWN) continue;
+      if (onH === nF) sets.push(['e', x, E_ON]);
+      else if (offH === nF) sets.push(['e', x, E_OFF]);
     }
     if (sets.length) {
       out.push({
         sets,
         info: {
           sbIdx: k, cell: sw.cell, t: sw.t,
-          isVert: feas.every((pl) => pl.kind === 'V') ? true : (feas.every((pl) => pl.kind === 'H') ? false : null),
+          isVert: hasV && !hasH ? true : (hasH && !hasV ? false : null),
           feasCount: nF,
         },
       });

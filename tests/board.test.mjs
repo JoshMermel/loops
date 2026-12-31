@@ -1563,3 +1563,28 @@ test('Board.render skips anchored hint-face-in/out overlays on faces already sha
   assert.equal((relHtml.match(/class="hint-face-a"/g) || []).length, 2, 'relative Side A overlays must not be filtered by marks.faces');
   assert.equal((relHtml.match(/class="hint-face-b"/g) || []).length, 2, 'relative Side B overlays must not be filtered by marks.faces');
 });
+
+test('Board.render mounts the soft Outside perimeter rim on Innie & Outie boards only', () => {
+  let html = '';
+  const mockEl = {
+    addEventListener() {},
+    removeEventListener() {},
+    get innerHTML() { return html; },
+    set innerHTML(v) { html = v; },
+    get firstElementChild() { return null; },
+  };
+  const board = new Board(mockEl, { onEdge() {}, onFace() {} });
+
+  const pIio = compile({ name: 'iio_rim', rows: 4, cols: 4, clues: [], innieoutie: [{ r: 0, c: 0, t: 'O' }, { r: 1, c: 1, t: 'I' }] });
+  const mIio = emptyMarks(pIio);
+  board.setPuzzle(pIio);
+  board.render(mIio, analyseBoard(pIio, mIio, { solved: false }), null);
+  assert.ok(html.includes('class="iio-moat"'), 'Innie & Outie board must render soft Outside perimeter rim');
+  assert.ok(html.includes('id="iio-moat-t"'), 'Innie & Outie board must include soft moat gradient defs');
+
+  const pMasyu = compile({ name: 'masyu_no_rim', rows: 4, cols: 4, clues: [{ r: 1, c: 1, t: 'W' }] });
+  const mMasyu = emptyMarks(pMasyu);
+  board.setPuzzle(pMasyu);
+  board.render(mMasyu, analyseBoard(pMasyu, mMasyu, { solved: false }), null);
+  assert.equal(html.includes('class="iio-moat"'), false, 'non-Innie & Outie board must not render Outside moat');
+});

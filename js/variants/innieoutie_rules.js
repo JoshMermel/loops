@@ -40,6 +40,19 @@ function cannotBeUnitLoopAround(P, st, f, face) {
   return false;
 }
 
+// Quadrant geometry metadata for `findIioMinorityEscape` (0=NW, 1=NE, 2=SE, 3=SW):
+// face coord is (r + dr, c + dc); outer neighbor offsets are o1 (vert) and o2 (horiz).
+const Q_META = [
+  { dr: -1, dc: -1, o1: [-1, 0], o2: [0, -1] },
+  { dr: -1, dc: 0, o1: [-1, 0], o2: [0, 1] },
+  { dr: 0, dc: 0, o1: [1, 0], o2: [0, 1] },
+  { dr: 0, dc: -1, o1: [1, 0], o2: [0, -1] },
+];
+
+function quadsHas(qs, fi) {
+  return qs[0] === fi || qs[1] === fi || qs[2] === fi || qs[3] === fi;
+}
+
 /** Push a unique face or edge set into `sets`. */
 function pushUnique(sets, kind, idx, val) {
   for (let i = 0; i < sets.length; i++) {
@@ -206,16 +219,12 @@ export function findIioAdjOpposite(P, st) {
       const sets = [];
       if (e[x] === E_UNKNOWN) pushUnique(sets, 'e', x, E_ON);
       if (st.face && face) {
-        const shSet = new Set();
+        const iq = innie.quads, oq = outie.quads;
         for (let q = 0; q < 4; q++) {
-          const fq = innie.quads[q];
-          if (fq >= 0 && outie.quads.includes(fq)) shSet.add(fq);
-        }
-        for (let q = 0; q < 4; q++) {
-          const fi = innie.quads[q];
-          if (fi >= 0 && !shSet.has(fi) && face[fi] === 0) pushUnique(sets, 'f', fi, FACE_IN);
-          const fo = outie.quads[q];
-          if (fo >= 0 && !shSet.has(fo) && face[fo] === 0) pushUnique(sets, 'f', fo, FACE_OUT);
+          const fi = iq[q];
+          if (fi >= 0 && !quadsHas(oq, fi) && face[fi] === 0) pushUnique(sets, 'f', fi, FACE_IN);
+          const fo = oq[q];
+          if (fo >= 0 && !quadsHas(iq, fo) && face[fo] === 0) pushUnique(sets, 'f', fo, FACE_OUT);
         }
       }
       if (sets.length) {
@@ -336,25 +345,35 @@ export function findIioAdjTransfer(P, st) {
       if (k2 < 0) continue;
       const b = P.innieoutie[k2];
       if (b.t !== a.t) continue;
-      const shSet = new Set();
+      const aq = a.quads, bq = b.quads;
+      let sh0 = -1, sh1 = -1, shCnt = 0;
       for (let q = 0; q < 4; q++) {
-        const fq = a.quads[q];
-        if (fq >= 0 && b.quads.includes(fq)) shSet.add(fq);
+        const fq = aq[q];
+        if (fq >= 0 && quadsHas(bq, fq) && fq !== sh0 && fq !== sh1) {
+          if (shCnt === 0) sh0 = fq;
+          else if (shCnt === 1) sh1 = fq;
+          shCnt++;
+        }
       }
-      if (shSet.size !== 2) continue;
-      const aOnly = [], bOnly = [];
+      if (shCnt !== 2) continue;
+      let aAllMaj = true;
       for (let q = 0; q < 4; q++) {
-        if (!shSet.has(a.quads[q])) aOnly.push(a.quads[q]);
-        if (!shSet.has(b.quads[q])) bOnly.push(b.quads[q]);
+        const fq = aq[q];
+        if (fq !== sh0 && fq !== sh1 && faceValOf(face, fq) !== maj) { aAllMaj = false; break; }
       }
-      if (!aOnly.every((fi) => faceValOf(face, fi) === maj)) continue;
+      if (!aAllMaj) continue;
       const sets = [];
       if (e[x] === E_UNKNOWN) pushUnique(sets, 'e', x, E_ON);
-      for (let i = 0; i < bOnly.length; i++) {
-        const fi = bOnly[i];
-        if (fi >= 0 && face[fi] === 0) pushUnique(sets, 'f', fi, maj);
+      for (let q = 0; q < 4; q++) {
+        const fi = bq[q];
+        if (fi >= 0 && fi !== sh0 && fi !== sh1 && face[fi] === 0) pushUnique(sets, 'f', fi, maj);
       }
       if (sets.length) {
+        const aOnly = [];
+        for (let q = 0; q < 4; q++) {
+          const fq = aq[q];
+          if (fq >= 0 && fq !== sh0 && fq !== sh1) aOnly.push(fq);
+        }
         out.push({
           sets,
           info: {
@@ -363,8 +382,8 @@ export function findIioAdjTransfer(P, st) {
             otherCell: b.cell,
             t: a.t,
             edge: x,
-            shared: [...shSet],
-            aOnly: aOnly.filter((fi) => fi >= 0),
+            shared: [sh0, sh1],
+            aOnly,
             want: maj,
           },
         });
@@ -388,15 +407,6 @@ export function findIioMinorityEscape(P, st) {
   const ed = P.ed;
   const fr = P.rows - 1, fc = P.cols - 1, cols = P.cols;
   const out = [];
-
-  // For quadrant index q (0=NW, 1=NE, 2=SE, 3=SW) of vertex (r,c):
-  // face coord is (r + qDr, c + qDc); outer neighbor offsets are [dr1, dc1] (vert) and [dr2, dc2] (horiz).
-  const Q_META = [
-    { dr: -1, dc: -1, o1: [-1, 0], o2: [0, -1] }, // NW: outer = N, W
-    { dr: -1, dc: 0, o1: [-1, 0], o2: [0, 1] },   // NE: outer = N, E
-    { dr: 0, dc: 0, o1: [1, 0], o2: [0, 1] },     // SE: outer = S, E
-    { dr: 0, dc: -1, o1: [1, 0], o2: [0, -1] },   // SW: outer = S, W
-  ];
 
   const isOuterBlocked = (rF, cF, dR, dC, isInnie) => {
     const nr = rF + dR, nc = cF + dC;

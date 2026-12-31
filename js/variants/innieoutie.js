@@ -12,7 +12,7 @@
 //   - Consequently, no Innie may sit on a grid border or corner (≥ 2 exterior quadrants).
 //   - Unclued intersections may be straight, turned, or unvisited.
 
-import { E_UNKNOWN, E_ON, E_OFF, FACE_IN, FACE_OUT } from '../constants.js';
+import { E_UNKNOWN, E_ON, E_OFF, FACE_IN, FACE_OUT, WHITE } from '../constants.js';
 import { getDualEdges, canonFaceOf, createParityDSU, linkKnownDualEdges, solveLiveParity } from '../dual.js';
 
 /** True if edge `x` is directly incident to an Innie & Outie clue intersection. */
@@ -70,6 +70,7 @@ export function compileInnieOutie(compiled, raw) {
     const hasH = (compiled.ed[c4 + 1] >= 0 && !isVoid[compiled.nb[c4 + 1]])
       || (compiled.ed[c4 + 3] >= 0 && !isVoid[compiled.nb[c4 + 3]]);
     if (!hasV || !hasH) impossible = true;
+    if (compiled.clue && compiled.clue[cell] === WHITE) impossible = true;
 
     atCell[cell] = list.length;
     list.push({
@@ -117,18 +118,30 @@ function rotateInnieOutieCW(P) {
   return (P.innieoutie || []).map((s) => ({ r: s.c, c: R - 1 - s.r, t: s.t }));
 }
 
+// Reusable scratch buffers for zero-allocation Innie & Outie parity & closed-loop checks.
+const ioDsu = createParityDSU();
+let ioUnk = new Int32Array(0);
+let ioSidesBuf = new Uint8Array(0);
+let ioDegBuf = new Uint8Array(0);
+const ioUnkNodes = new Int32Array(4);
+const ioUnkRoots = new Int32Array(4);
+const ioUnkPars = new Uint8Array(4);
+
 /**
- * Compute exact Inside (`1`) / Outside (`0`) face parity for a closed loop `e` (E_ON edges).
+ * Compute exact Inside (`1`) / Outside (`0`) face parity for a closed loop `e` (E_ON edges)
+ * into reusable `ioSidesBuf`.
  */
-function faceSidesFromLoop(P, e) {
+function faceSidesFromLoop(P, e, extraEdge = -1) {
   const fr = P.rows - 1, fc = P.cols - 1;
-  const sides = new Uint8Array(Math.max(0, fr * fc));
+  const F = Math.max(0, fr * fc);
+  if (ioSidesBuf.length < F) ioSidesBuf = new Uint8Array(F);
+  const sides = ioSidesBuf;
   const ed = P.ed, cols = P.cols;
   for (let r = 0; r < fr; r++) {
     let inside = 0;
     for (let c = 0; c < fc; c++) {
       const x = ed[(r * cols + c) * 4 + 2]; // vertical edge between (r,c) and (r+1,c)
-      if (x >= 0 && e[x] === E_ON) inside ^= 1;
+      if (x >= 0 && (x === extraEdge || e[x] === E_ON)) inside ^= 1;
       sides[r * fc + c] = inside;
     }
   }
@@ -178,16 +191,7 @@ export function firstUnsatisfiedInnieOutieOnClose(P, st, closingEdge) {
     if (vOn !== 1 || hOn !== 1) return k;
   }
   // Exact ray-parity Inside/Outside check with closingEdge ON and all other unknowns OFF
-  const fr = P.rows - 1, fc = P.cols - 1, cols = P.cols;
-  const sides = new Uint8Array(Math.max(0, fr * fc));
-  for (let r = 0; r < fr; r++) {
-    let inside = 0;
-    for (let c = 0; c < fc; c++) {
-      const x = ed[(r * cols + c) * 4 + 2];
-      if (x >= 0 && (x === closingEdge || e[x] === E_ON)) inside ^= 1;
-      sides[r * fc + c] = inside;
-    }
-  }
+  const sides = faceSidesFromLoop(P, e, closingEdge);
   for (let k = 0; k < list.length; k++) {
     const cl = list[k];
     let inCnt = 0;
@@ -225,10 +229,6 @@ export function propagateInnieOutieClue(P, st, k, setEdge) {
   }
   return true;
 }
-
-// Reusable scratch buffers for dual-face parity propagation inside `solve()` / `propagate()`.
-const ioDsu = createParityDSU();
-let ioUnk = new Int32Array(0);
 
 /**
  * Dual-face parity propagation for Innie & Outie inside exact `solve()` / `propagate()`.
@@ -268,14 +268,10 @@ export function propagateInnieOutieParity(P, st, setEdge) {
     for (let k = 0; k < list.length; k++) {
       const cl = list[k];
       const qs = cl.quads;
-      const isInnie = cl.t === 'I';
-      const majPar = isInnie ? 1 : 0; // Innie: 3 In (maj=1), 1 Out (min=0); Outie: 3 Out (maj=0), 1 In (min=1)
+      const majPar = cl.t === 'I' ? 1 : 0; // Innie: 3 In (maj=1), 1 Out (min=0); Outie: 3 Out (maj=0), 1 In (min=1)
       const minPar = 1 - majPar;
 
-      let majCnt = 0, minCnt = 0;
-      const unkNodes = [];
-      const unkRoots = [];
-      const unkPars = [];
+      let majCnt = 0, minCnt = 0, unkLen = 0;
 
       for (let q = 0; q < 4; q++) {
         const node = qs[q] < 0 ? EXT : qs[q];
@@ -285,9 +281,10 @@ export function propagateInnieOutieParity(P, st, setEdge) {
           if (side === majPar) majCnt++;
           else minCnt++;
         } else {
-          unkNodes.push(node);
-          unkRoots.push(r);
-          unkPars.push(diff[node]);
+          ioUnkNodes[unkLen] = node;
+          ioUnkRoots[unkLen] = r;
+          ioUnkPars[unkLen] = diff[node];
+          unkLen++;
         }
       }
 
@@ -295,12 +292,12 @@ export function propagateInnieOutieParity(P, st, setEdge) {
 
       // Any two quadrants in the same floating parity component with the SAME parity cannot both be minority
       // (only 1 minority quadrant exists!), so both must be majority!
-      if (unkNodes.length >= 2) {
+      if (unkLen >= 2) {
         let anchoredPair = false;
-        for (let a = 0; a < unkNodes.length && !anchoredPair; a++) {
-          for (let b = a + 1; b < unkNodes.length; b++) {
-            if (unkRoots[a] === unkRoots[b] && unkPars[a] === unkPars[b]) {
-              if (!ioDsu.link(EXT, unkNodes[a], majPar)) return false;
+        for (let a = 0; a < unkLen && !anchoredPair; a++) {
+          for (let b = a + 1; b < unkLen; b++) {
+            if (ioUnkRoots[a] === ioUnkRoots[b] && ioUnkPars[a] === ioUnkPars[b]) {
+              if (!ioDsu.link(EXT, ioUnkNodes[a], majPar)) return false;
               linked = true;
               anchoredPair = true;
               break;
@@ -310,16 +307,14 @@ export function propagateInnieOutieParity(P, st, setEdge) {
         if (anchoredPair) continue;
       }
 
-      if (unkNodes.length > 0) {
+      if (unkLen > 0) {
         if (minCnt === 1) {
-          // Minority already placed -> every remaining unknown quadrant is majority
-          for (let u = 0; u < unkNodes.length; u++) {
-            if (!ioDsu.link(EXT, unkNodes[u], majPar)) return false;
+          for (let u = 0; u < unkLen; u++) {
+            if (!ioDsu.link(EXT, ioUnkNodes[u], majPar)) return false;
           }
           linked = true;
         } else if (majCnt === 3) {
-          // All 3 majority placed -> remaining unknown quadrant is minority
-          if (!ioDsu.link(EXT, unkNodes[0], minPar)) return false;
+          if (!ioDsu.link(EXT, ioUnkNodes[0], minPar)) return false;
           linked = true;
         }
       }
@@ -417,7 +412,9 @@ export function innieOutieStates(P, marks, { checkClosedLoop = true } = {}) {
   let closedSides = null;
   if (checkClosedLoop) {
     let totalOn = 0, allDeg2 = true, startV = -1;
-    const deg = new Uint8Array(P.N);
+    if (ioDegBuf.length < P.N) ioDegBuf = new Uint8Array(P.N);
+    const deg = ioDegBuf;
+    deg.fill(0, 0, P.N);
     for (let x = 0; x < P.numEdges; x++) {
       if (me[x] === 1) {
         totalOn++;
@@ -444,9 +441,7 @@ export function innieOutieStates(P, marks, { checkClosedLoop = true } = {}) {
           prev = cur; cur = nxt; steps++;
         } while (cur >= 0 && cur !== startV && steps <= totalOn + 1);
         if (cur === startV && steps === totalOn) {
-          const eTmp = new Int8Array(P.numEdges);
-          for (let x = 0; x < P.numEdges; x++) if (me[x] === 1) eTmp[x] = E_ON;
-          closedSides = faceSidesFromLoop(P, eTmp);
+          closedSides = faceSidesFromLoop(P, me);
         }
       }
     }
@@ -479,21 +474,19 @@ export function innieOutieStates(P, marks, { checkClosedLoop = true } = {}) {
         const fi = cl.quads[q];
         if (fi >= 0 && closedSides[fi] === 1) inCnt++;
       }
-      states[k] = inCnt === wantIn ? 'done' : 'bad';
+      states[k] = inCnt === wantIn ? '' : 'bad';
       continue;
     }
 
     // Check anchored live parity counts from player edge marks
-    let majCnt = 0, minCnt = 0, knownCnt = 0;
+    let majCnt = 0, minCnt = 0;
     for (let q = 0; q < 4; q++) {
       const fi = cl.quads[q];
       if (fi < 0) {
-        knownCnt++;
         if (majPar === 0) majCnt++; else minCnt++;
       } else {
         const cid = compId[fi];
         if (!compBad[cid] && cid === extCid) {
-          knownCnt++;
           const side = compCol[fi] ^ extColor;
           if (side === majPar) majCnt++; else minCnt++;
         }
@@ -504,9 +497,9 @@ export function innieOutieStates(P, marks, { checkClosedLoop = true } = {}) {
       continue;
     }
 
-    // Check player-shaded faces (mf) only for local contradiction or satisfied dimming
-    let fMaj = 0, fMin = 0;
+    // Check player-shaded faces (mf) only for local contradiction
     if (mf) {
+      let fMaj = 0, fMin = 0;
       for (let q = 0; q < 4; q++) {
         const fi = cl.quads[q];
         if (fi < 0) { if (majPar === 0) fMaj++; else fMin++; }
@@ -516,14 +509,6 @@ export function innieOutieStates(P, marks, { checkClosedLoop = true } = {}) {
       if (fMin > 1 || fMaj > 3) {
         states[k] = 'bad';
         continue;
-      }
-    }
-
-    // Dim satisfied once the 90° turn is drawn AND side is confirmed (anchored parity or shaded elbow)
-    if (onV === 1 && onH === 1) {
-      if ((knownCnt === 4 && minCnt === 1 && majCnt === 3)
-        || (mf && fMin === 1 && fMaj === 3)) {
-        states[k] = 'done';
       }
     }
   }
@@ -558,7 +543,7 @@ export const innieOutieVariant = {
   active: (P) => Boolean(P && P.hasInnieOutie),
   stateKey: 'innieoutieState',
   helpCardId: 'help-card-innieoutie-innie',
-  helpCardIds: ['help-card-innieoutie-innie', 'help-card-innieoutie-outie'],
+  helpCardIds: ['help-card-innieoutie-innie', 'help-card-innieoutie-outie', 'help-card-innieoutie-border'],
   helpClause: 'turning 90° at every Innie & Outie badge with 3 Inside (Innie) or 3 Outside (Outie) squares around it',
   guideAnchor: '#variant-innieoutie',
   hintClueLabel: 'the Innie & Outie badge',
@@ -662,7 +647,7 @@ export const innieOutieVariant = {
       const cl = P.innieoutie[k];
       const cx = vx(cl.c).toFixed(1), cy = vy(cl.r).toFixed(1);
       const kind = cl.t === 'I' ? 'in' : 'out';
-      const st = states[k] === 'bad' && show.has(`iio${k}`) ? ' bad' : (states[k] === 'done' ? ' done' : '');
+      const st = states[k] === 'bad' && show.has(`iio${k}`) ? ' bad' : '';
       g += `<g class="iio-badge iio-${kind}${st}" transform="translate(${cx},${cy})">`;
       g += `<circle class="iio-halo" r="${rHalo}"/>`;
       g += `<circle class="iio-ring" r="${rOuter}"/>`;
