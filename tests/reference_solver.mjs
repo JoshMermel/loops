@@ -17,7 +17,7 @@ function isTurn(a, b, c, cols) {
  * Enumerates every undirected simple cycle on the grid and checks all active clue rules directly on the cycle's vertices.
  */
 export function referenceCount(p) {
-  const { rows, cols, clues = [], slither = [], vslither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], balance = [], switchback = [], innieoutie = [], turncoat = [], regions = null, regionVisits = [], detour = [], blocks = [], dotchi = [], waterwalk = [], mukkonn = [], maxiloop = [], fullBoard = false, givens = [], voids = [] } = p;
+  const { rows, cols, clues = [], slither = [], vslither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], balance = [], switchback = [], innieoutie = [], turncoat = [], corridorelbow = [], regions = null, regionVisits = [], detour = [], blocks = [], dotchi = [], waterwalk = [], mukkonn = [], maxiloop = [], fullBoard = false, givens = [], voids = [] } = p;
   const N = rows * cols;
   const voidSet = new Set([
     ...voids.map((v) => v.r * cols + v.c),
@@ -158,7 +158,7 @@ export function referenceCount(p) {
     for (const di of dotchiWhites) if (!visited[di]) return false;
     // Must include every required given edge (and Mid-loop edge dot)
     let cycEdges = null;
-    if (reqEdges.size > 0 || slither.length > 0 || castle.length > 0 || corral.length > 0 || inout.length > 0 || myopia.length > 0 || bsBlocks.length > 0 || innieoutieMap.size > 0) {
+    if (reqEdges.size > 0 || slither.length > 0 || castle.length > 0 || corral.length > 0 || inout.length > 0 || myopia.length > 0 || bsBlocks.length > 0 || innieoutieMap.size > 0 || corridorelbow.length > 0) {
       cycEdges = new Set();
       for (let k = 0; k < L; k++) cycEdges.add(edgeKey(path[k], path[(k + 1) % L]));
       if (reqEdges.size > 0) {
@@ -337,6 +337,22 @@ export function referenceCount(p) {
       if (segCols.length >= 2) {
         for (let k = 0; k < segCols.length; k++) {
           if (segCols[k] === segCols[(k + 1) % segCols.length]) return false;
+        }
+      }
+    }
+    // Check Corridor & Elbow clues independently: C = 2 opposite edges (N+S or E+W), E = 2 adjacent edges (NE/ES/SW/WN)
+    if (corridorelbow.length > 0) {
+      for (const ce of corridorelbow) {
+        const tl = ce.r * cols + ce.c;
+        const nOn = cycEdges.has(edgeKey(tl, tl + 1)) ? 1 : 0;
+        const eOn = cycEdges.has(edgeKey(tl + 1, tl + cols + 1)) ? 1 : 0;
+        const sOn = cycEdges.has(edgeKey(tl + cols, tl + cols + 1)) ? 1 : 0;
+        const wOn = cycEdges.has(edgeKey(tl, tl + cols)) ? 1 : 0;
+        const mask = nOn | (eOn << 1) | (sOn << 2) | (wOn << 3);
+        if (ce.t === 'C') {
+          if (mask !== 0b0101 && mask !== 0b1010) return false;
+        } else if (mask !== 0b0011 && mask !== 0b0110 && mask !== 0b1100 && mask !== 0b1001) {
+          return false;
         }
       }
     }

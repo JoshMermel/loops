@@ -19,6 +19,7 @@ import { WHITE, BLACK, GRAY, OFF, E_UNKNOWN, E_ON, E_OFF, FACE_IN, FACE_OUT } fr
 import { getDualEdges, canonFaceOf, createParityDSU, buildOffBlankSuperNodes, getAnchoredFaceState, checkFaceSplit } from './dual.js';
 import { applySlitherParity } from './variants/slitherlink.js';
 import { applyBlockSlitherParity } from './variants/blockslither_rules.js';
+import { applyCorridorElbowParity } from './variants/corridorelbow.js';
 import { VARIANTS_WITH_RULES as VARIANTS_CANONICAL } from './variants/rules_index.js';
 
 /** Local 2-step Black-leg feasibility check for an unresolved Gray Masyu circle (acyclic copy of rating.js helper). */
@@ -317,6 +318,7 @@ export function buildFaceParity(P, st, { buildGraph = true, useClues = true, use
   const grays = useClues && st.hasGray ? P.grays.filter((i) => clue[i] === GRAY) : [];
   const runSlither = Boolean(useSlither && P.hasSlither);
   const runBlockSlither = Boolean(useSlither && P.hasBlockSlither);
+  const runCorridorElbow = Boolean(useClues && P.hasCorridorElbow);
   const variantStraight = [];
   const variantTurn = [];
   const variantDiagPairs = [];
@@ -392,7 +394,7 @@ export function buildFaceParity(P, st, { buildGraph = true, useClues = true, use
     }
   }
 
-  if (blacks.length > 0 || runSlither || runBlockSlither || variantTurn.length > 0) {
+  if (blacks.length > 0 || runSlither || runBlockSlither || runCorridorElbow || variantTurn.length > 0) {
     // 3. Black circles + Slitherlink face parity: iterate to fixed point so clues cross-pollinate on hybrids
     const forceBlackLeg = (bi, d) => {
       let changed = false;
@@ -410,7 +412,7 @@ export function buildFaceParity(P, st, { buildGraph = true, useClues = true, use
       return changed;
     };
 
-    const slitherCtx = (runSlither || runBlockSlither) ? {
+    const slitherCtx = (runSlither || runBlockSlither || runCorridorElbow) ? {
       EXT,
       canonFace,
       buildGraph,
@@ -426,6 +428,7 @@ export function buildFaceParity(P, st, { buildGraph = true, useClues = true, use
       progress = false;
       if (runSlither && applySlitherParity(P, st, slitherCtx)) progress = true;
       if (!conflict && runBlockSlither && applyBlockSlitherParity(P, st, slitherCtx)) progress = true;
+      if (!conflict && runCorridorElbow && applyCorridorElbowParity(P, st, slitherCtx)) progress = true;
       if (conflict) break;
       for (let k = 0; k < variantTurn.length; k++) {
         const vt = variantTurn[k];

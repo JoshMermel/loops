@@ -180,7 +180,7 @@ const familyQuota = {
   masyuHard: 120,
   slither: 200, slitherHard: 80, slitherExpert: 80, midloop: 150, castle: 180, castleHard: 120, castleExpert: 60, corral: 180, corralHard: 120,
   geradeweg: 150, shingoki: 150, shingokiGray: 60, balance: 150,
-  inout: 60, myopia: 150, myopiaHard: 120, blockslither: 120, dotchi: 60, waterwalk: 80, vslither: 80, mukkonn: 80, maxiloop: 80, switchback: 80, innieoutie: 80, turncoat: 80,
+  inout: 60, myopia: 150, myopiaHard: 120, blockslither: 120, dotchi: 60, waterwalk: 80, vslither: 80, mukkonn: 80, maxiloop: 80, switchback: 80, innieoutie: 80, turncoat: 80, corridorelbow: 80,
   full: 120, voids: 80, gray: 120,
   hybridSlitherMasyu: 60, hybridSlitherFull: 60, hybridFullMasyu: 60, hybridMidloop: 60,
   hybridCastle: 60, hybridCorral: 60, hybridCorralSlither: 100, hybridMyopia: 60,
@@ -228,6 +228,7 @@ for (const p of candidates) {
   else if (p.switchback && p.switchback.length && familyQuota.switchback > 0 && addCand(p)) familyQuota.switchback--;
   else if (p.innieoutie && p.innieoutie.length && familyQuota.innieoutie > 0 && addCand(p)) familyQuota.innieoutie--;
   else if (p.turncoat && p.turncoat.length && familyQuota.turncoat > 0 && addCand(p)) familyQuota.turncoat--;
+  else if (p.corridorelbow && p.corridorelbow.length && familyQuota.corridorelbow > 0 && addCand(p)) familyQuota.corridorelbow--;
   else if (p.inout && p.inout.length && familyQuota.inout > 0 && addCand(p)) familyQuota.inout--;
   else if (p.fullBoard && familyQuota.full > 0 && addCand(p)) familyQuota.full--;
   else if (p.voids && p.voids.length && familyQuota.voids > 0 && addCand(p)) familyQuota.voids--;

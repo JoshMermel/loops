@@ -975,6 +975,9 @@ test('renderBookPickerDom binds onPrefetch on book rows and single-book cards wh
     assert.equal(builderPresetForPath(['Loops Originals', 'Switchback']).switchback, true);
     assert.equal(builderPresetForPath(['Loops Originals', 'Innie & Outie']).innieoutie, true);
     assert.equal(builderPresetForPath(['Loops Originals', 'Turncoat']).turncoat, true);
+    const cePreset = builderPresetForPath(['Loops Originals', 'Corridor & Elbow']);
+    assert.equal(cePreset.corridorelbow, true);
+    assert.equal(cePreset.fullBoard, true);
     assert.equal(builderPresetForPath(['Loops Originals']), null);
     assert.equal(builderPresetForPath(['Simple Loop', 'Detour']).regions, 'detour');
     assert.equal(builderPresetForPath(['Slitherlink', 'Sheep & Wolves']).uchisoto, true);

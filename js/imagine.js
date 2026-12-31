@@ -137,6 +137,12 @@ import {
 import {
   findEasyTurncoatStep, findMediumTurncoatStep,
 } from './variants/turncoat_rules.js';
+import {
+  isCorridorElbowEdge, firstUnsatisfiedCorridorElbow, firstUnsatisfiedCorridorElbowOnClose,
+} from './variants/corridorelbow.js';
+import {
+  corridorElbowContradiction, findEasyCorridorElbowStep, findMediumCorridorElbowStep,
+} from './variants/corridorelbow_rules.js';
 
 // Explicit per-variant fast path (mirrors js/logic.js propagate()) to avoid virtual dispatch in lookahead.
 export const isFrontierEdge = (P, st, x) => (
@@ -160,6 +166,7 @@ export const isFrontierEdge = (P, st, x) => (
   || isSwitchbackEdge(P, x)
   || isInnieOutieEdge(P, x)
   || isTurncoatEdge(P, x)
+  || isCorridorElbowEdge(P, x)
 );
 
 export const LOCAL_MAX = 63;  // imagineLocal (60..63) sits in Hard after direct named Hard rules (<= 58)
@@ -186,6 +193,7 @@ const MEDIUM_INNER_RULES = new Set([
   'iioDiagSame', 'iioEdgeMajority', 'iioAdjTransfer', 'iioMinorityEscape',
   'sbFarEndTurn', 'sbOneSidedAxis', 'sbForcedEndSide',
   'tcNoSameTurn', 'tcSameAdjBridge', 'tcOneSidedAxis',
+  'ceCorridorCorner', 'ceElbowCorner',
 ]);
 
 /** True when an area/topological contradiction is compact & easy for a human to spot (Hard with an atomic/channel hypothetical). */
@@ -837,6 +845,12 @@ export function easyContradiction(P, st, scope = null) {
     if (tcc) return tcc;
   }
 
+  // 3w. Corridor & Elbow valid-mask contradiction
+  if (P.hasCorridorElbow) {
+    const cec = corridorElbowContradiction(P, st);
+    if (cec) return cec;
+  }
+
   // 4. Early closed loop (or 2 cycles) — skip when no E_ON edge was added in the hypothesis
   if (scope) {
     if (!scope.checkCycle) return null;
@@ -1032,6 +1046,13 @@ export function easyContradiction(P, st, scope = null) {
       if (badTc >= 0) {
         const tcc = turncoatContradiction(P, st);
         return tcc || { kind: 'earlyClose', tcIdx: badTc };
+      }
+    }
+    if (P.hasCorridorElbow) {
+      const badCe = firstUnsatisfiedCorridorElbow(P, e);
+      if (badCe >= 0) {
+        const cec = corridorElbowContradiction(P, st);
+        return cec || { kind: 'earlyClose', ceIdx: badCe };
       }
     }
   }
@@ -1274,6 +1295,10 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
   }
   if (P.hasTurncoat) {
     const emitted = findEasyTurncoatStep(P, st, tryEmit);
+    if (emitted) return emitted;
+  }
+  if (P.hasCorridorElbow) {
+    const emitted = findEasyCorridorElbowStep(P, st, tryEmit);
     if (emitted) return emitted;
   }
 
@@ -1548,6 +1573,10 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
       const emitted = findMediumTurncoatStep(P, st, tryEmit);
       if (emitted) return emitted;
     }
+    if (P.hasCorridorElbow) {
+      const emitted = findMediumCorridorElbowStep(P, st, tryEmit);
+      if (emitted) return emitted;
+    }
   }
 
   // 8. noEarlyClose (skip when no E_ON / LOOP cell has been added in this hypothesis)
@@ -1611,7 +1640,8 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
     const sbIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || blockIdx >= 0 || drIdx >= 0 || wwIdx >= 0 || vsIdx >= 0 || mkIdx >= 0 || mxIdx >= 0) ? -1 : firstUnsatisfiedSwitchbackOnClose(P, st, x);
     const iioIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || blockIdx >= 0 || drIdx >= 0 || wwIdx >= 0 || vsIdx >= 0 || mkIdx >= 0 || mxIdx >= 0 || sbIdx >= 0) ? -1 : firstUnsatisfiedInnieOutieOnClose(P, st, x);
     const tcIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || blockIdx >= 0 || drIdx >= 0 || wwIdx >= 0 || vsIdx >= 0 || mkIdx >= 0 || mxIdx >= 0 || sbIdx >= 0 || iioIdx >= 0) ? -1 : firstUnsatisfiedTurncoatOnClose(P, st, x);
-    if (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || blockIdx >= 0 || drIdx >= 0 || wwIdx >= 0 || vsIdx >= 0 || mkIdx >= 0 || mxIdx >= 0 || sbIdx >= 0 || iioIdx >= 0 || tcIdx >= 0) {
+    const ceIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || blockIdx >= 0 || drIdx >= 0 || wwIdx >= 0 || vsIdx >= 0 || mkIdx >= 0 || mxIdx >= 0 || sbIdx >= 0 || iioIdx >= 0 || tcIdx >= 0) ? -1 : firstUnsatisfiedCorridorElbowOnClose(P, st, x);
+    if (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || blockIdx >= 0 || drIdx >= 0 || wwIdx >= 0 || vsIdx >= 0 || mkIdx >= 0 || mxIdx >= 0 || sbIdx >= 0 || iioIdx >= 0 || tcIdx >= 0 || ceIdx >= 0) {
       const info = slFace >= 0 ? { edge: x, a, b, slitherFace: slFace }
         : midIdx >= 0 ? { edge: x, a, b, midIdx }
         : castleIdx >= 0 ? { edge: x, a, b, castleIdx }
@@ -1632,6 +1662,7 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
         : sbIdx >= 0 ? { edge: x, a, b, sbIdx }
         : iioIdx >= 0 ? { edge: x, a, b, iioIdx }
         : tcIdx >= 0 ? { edge: x, a, b, tcIdx }
+        : ceIdx >= 0 ? { edge: x, a, b, ceIdx }
         : { edge: x, a, b };
       const step = tryEmit('noEarlyClose', [['e', x, E_OFF]], info);
       if (step) return step;
@@ -2246,6 +2277,13 @@ function candidateEdges(P, st, frontierOnly = false) {
         const x = we[s];
         if (x >= 0 && edgeA[x] >= 0) { near[edgeA[x]] = 1; near[edgeB[x]] = 1; }
       }
+    }
+  }
+  if (P.hasCorridorElbow) {
+    for (let k = 0; k < P.corridorelbow.length; k++) {
+      const cl = P.corridorelbow[k];
+      const tl = cl.r * P.cols + cl.c;
+      near[tl] = 1; near[tl + 1] = 1; near[tl + P.cols] = 1; near[tl + P.cols + 1] = 1;
     }
   }
   if (P.hasRegionVisits) {

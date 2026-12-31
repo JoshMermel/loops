@@ -4,7 +4,7 @@ import {
 } from './offline.js';
 
 // Stamped automatically by `node tools/stamp_sw.mjs` (never edit by hand).
-export const OFFLINE_SIZE_LABEL = '~9.5 MB download, ~41 MB stored';
+export const OFFLINE_SIZE_LABEL = '~10 MB download, ~41 MB stored';
 
 export function createOfflineUI({
   toggle,

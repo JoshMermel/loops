@@ -669,6 +669,24 @@ button.ghost { background: transparent; }
 :root[data-theme="dark"] :is(#board, .help-fig) .tc-badge.bad .tc-halo { fill: rgba(239, 83, 80, 0.34); stroke: var(--clue-bad); stroke-opacity: 0.6; }
 :root[data-theme="dark"] :is(#board, .help-fig) .tc-badge.bad .tc-outer { fill: #4a151b; stroke: var(--clue-bad); }
 :root[data-theme="dark"] :is(#board, .help-fig) .tc-badge.bad .tc-core { fill: #ff9494; }
+
+/* Corridor (teal parallel bars) & Elbow (amber right-angle chevron) square badges */
+:is(#board, .help-fig) .ce-badge { pointer-events: none; }
+:is(#board, .help-fig) .ce-halo { fill: transparent; stroke: none; }
+:is(#board, .help-fig) .ce-c .ce-box { fill: #ccfbf1; stroke: #0f766e; stroke-width: 1.5; }
+:is(#board, .help-fig) .ce-c .ce-glyph { fill: none; stroke: #0f766e; stroke-width: 2.6; stroke-linecap: round; }
+:is(#board, .help-fig) .ce-e .ce-box { fill: #fef3c7; stroke: #b45309; stroke-width: 1.5; }
+:is(#board, .help-fig) .ce-e .ce-glyph { fill: none; stroke: #b45309; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+:root[data-theme="dark"] :is(#board, .help-fig) .ce-c .ce-box { fill: #123836; stroke: #2dd4bf; }
+:root[data-theme="dark"] :is(#board, .help-fig) .ce-c .ce-glyph { stroke: #2dd4bf; }
+:root[data-theme="dark"] :is(#board, .help-fig) .ce-e .ce-box { fill: #3b260b; stroke: #fbbf24; }
+:root[data-theme="dark"] :is(#board, .help-fig) .ce-e .ce-glyph { stroke: #fbbf24; }
+:is(#board, .help-fig) .ce-badge.bad .ce-halo { fill: rgba(198, 40, 40, 0.24); stroke: var(--clue-bad); stroke-width: 1.3; stroke-opacity: 0.45; }
+:is(#board, .help-fig) .ce-badge.bad .ce-box { fill: #fde8e8; stroke: var(--clue-bad); stroke-width: 2.4; }
+:is(#board, .help-fig) .ce-badge.bad .ce-glyph { stroke: var(--clue-bad); }
+:root[data-theme="dark"] :is(#board, .help-fig) .ce-badge.bad .ce-halo { fill: rgba(239, 83, 80, 0.34); stroke: var(--clue-bad); stroke-opacity: 0.6; }
+:root[data-theme="dark"] :is(#board, .help-fig) .ce-badge.bad .ce-box { fill: #4a151b; stroke: var(--clue-bad); }
+:root[data-theme="dark"] :is(#board, .help-fig) .ce-badge.bad .ce-glyph { stroke: #ff9494; }
 svg [hidden] { display: none; }
 .help-fig .hr-num {
   fill: var(--clue-ink); font-size: 13px; font-weight: 700;
@@ -1391,6 +1409,13 @@ svg [hidden] { display: none; }
 :root #print-root .print-rule-card .help-fig .tc-badge.bad .tc-halo { fill: #fff; stroke: none; }
 :root #print-root .print-rule-card .help-fig .tc-badge.bad .tc-outer { fill: #fff; stroke: #555; stroke-dasharray: 3 2; }
 :root #print-root .print-rule-card .help-fig .tc-badge.bad .tc-core { fill: #555; }
+:root #print-root .print-rule-card .help-fig .ce-badge { pointer-events: none; }
+:root #print-root .print-rule-card .help-fig .ce-halo { fill: transparent; stroke: none; }
+:root #print-root .print-rule-card .help-fig .ce-box { fill: #fff; stroke: #111; stroke-width: 1.4; }
+:root #print-root .print-rule-card .help-fig .ce-glyph { fill: none; stroke: #111; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+:root #print-root .print-rule-card .help-fig .ce-badge.bad .ce-halo { fill: transparent; stroke: none; }
+:root #print-root .print-rule-card .help-fig .ce-badge.bad .ce-box { fill: #fff; stroke: #555; stroke-dasharray: 3 2; }
+:root #print-root .print-rule-card .help-fig .ce-badge.bad .ce-glyph { stroke: #555; }
 :root #print-root .print-rule-card .help-fig .region-borders { fill: none; stroke: #111; stroke-width: 3; stroke-linecap: square; stroke-linejoin: miter; }
 :root #print-root .print-rule-card .help-fig .region-bad { fill: rgba(0, 0, 0, 0.08); stroke: #555; stroke-width: 2.4; stroke-dasharray: 4 3; stroke-linejoin: round; }
 :root #print-root .print-rule-card .help-fig .detour-num { fill: #111; stroke: #fff; font-weight: 700; text-anchor: middle; dominant-baseline: central; }

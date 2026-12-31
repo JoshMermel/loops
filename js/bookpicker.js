@@ -210,6 +210,7 @@ const EMPTY_BUILDER_ELEMENTS = {
   midloop: 'none',
   slither: 'none',
   vslither: false,
+  corridorelbow: false,
   corral: 'none',
   castle: 'none',
   uchisoto: false,
@@ -244,6 +245,7 @@ export function builderPresetForPath(path) {
     if (sub === 'Switchback') return { ...EMPTY_BUILDER_ELEMENTS, switchback: true };
     if (sub === 'Innie & Outie') return { ...EMPTY_BUILDER_ELEMENTS, innieoutie: true };
     if (sub === 'Turncoat') return { ...EMPTY_BUILDER_ELEMENTS, turncoat: true };
+    if (sub === 'Corridor & Elbow') return { ...EMPTY_BUILDER_ELEMENTS, corridorelbow: true, fullBoard: true };
     return null;
   }
   if (g === 'Labs') {

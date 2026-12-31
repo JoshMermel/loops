@@ -702,7 +702,7 @@
     {
       "name": "Loops Originals",
       "icon": "✨",
-      "blurb": "Original single-loop puzzle genres invented for Loops — Switchback, Innie & Outie, and Turncoat.",
+      "blurb": "Original single-loop puzzle genres invented for Loops — Switchback, Innie & Outie, Turncoat, and Corridor & Elbow.",
       "subs": {
         "Switchback": {
           "icon": "⚡",
@@ -715,6 +715,10 @@
         "Turncoat": {
           "icon": "●◆",
           "blurb": "Go straight through every badge — same type shares one straight segment; opposite types alternate across turns."
+        },
+        "Corridor & Elbow": {
+          "icon": "⫽",
+          "blurb": "Visit every dot in a single loop — Corridor squares touch 2 opposite edges and Elbow squares touch 2 adjacent edges."
         }
       }
     },
@@ -4696,17 +4700,17 @@
       "name": "Innie & Outie (8×8)",
       "label": "◐ Innie & Outie (8×8)",
       "file": "data/innieoutie-8x8.csv",
-      "count": 24,
-      "v": "83a125bae0",
+      "count": 500,
+      "v": "1d48849529",
       "tiers": {
-        "Beginner": 4,
-        "Medium": 8,
-        "Hard": 8,
-        "Expert": 4
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 50
       },
       "group": "Loops Originals",
       "sub": "Innie & Outie",
-      "blurb": "24 Innie & Outie tasting puzzles (8×8) across Beginner through Expert — turn 90° at every badge with 3 Inside (solid Innie) or 3 Outside (hollow Outie) squares around it."
+      "blurb": "500 Innie & Outie puzzles (8×8) across Beginner through Expert — turn 90° at every badge with 3 Inside (solid Innie) or 3 Outside (hollow Outie) squares around it."
     },
     {
       "id": "turncoat-intro",
@@ -4727,17 +4731,48 @@
       "name": "Turncoat (8×8)",
       "label": "●◆ Turncoat (8×8 + 10×12)",
       "file": "data/turncoat-8x8.csv",
-      "count": 28,
-      "v": "bc8faa0a5b",
+      "count": 504,
+      "v": "b695d93507",
       "tiers": {
-        "Beginner": 4,
-        "Medium": 8,
-        "Hard": 11,
-        "Expert": 5
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 203,
+        "Expert": 51
       },
       "group": "Loops Originals",
       "sub": "Turncoat",
-      "blurb": "24 Turncoat tasting puzzles (8×8) across Beginner through Expert, plus 4 big 10×12 desktop bonus boards — go straight through every badge, alternating circle and diamond shafts around the loop."
+      "blurb": "500 Turncoat puzzles (8×8) across Beginner through Expert, plus 4 big 10×12 desktop bonus boards — go straight through every badge, alternating circle and diamond shafts around the loop."
+    },
+    {
+      "id": "corridorelbow-intro",
+      "name": "Corridor & Elbow intro",
+      "label": "🌱 Intro (6×6)",
+      "file": "data/corridorelbow-intro.csv",
+      "count": 24,
+      "v": "06dd832e3b",
+      "tiers": {
+        "Beginner": 24
+      },
+      "group": "Loops Originals",
+      "sub": "Corridor & Elbow",
+      "blurb": "Small 6×6 Beginner Corridor & Elbow warm-ups, easiest first."
+    },
+    {
+      "id": "corridorelbow-8x8",
+      "name": "Corridor & Elbow (8×8)",
+      "label": "⫽ Corridor & Elbow (8×8)",
+      "file": "data/corridorelbow-8x8.csv",
+      "count": 24,
+      "v": "be14a2297d",
+      "tiers": {
+        "Beginner": 4,
+        "Medium": 8,
+        "Hard": 8,
+        "Expert": 4
+      },
+      "group": "Loops Originals",
+      "sub": "Corridor & Elbow",
+      "blurb": "24 Corridor & Elbow tasting puzzles (8×8) across Beginner through Expert — visit every dot while giving every Corridor 2 opposite edges and every Elbow 2 adjacent edges."
     },
     {
       "id": "armory",
@@ -4745,9 +4780,9 @@
       "label": "Armory",
       "group": "Hidden",
       "file": "data/armory.csv",
-      "count": 222,
+      "count": 226,
       "hidden": true,
-      "v": "0bfcf16f20"
+      "v": "657801a038"
     }
   ]
 }

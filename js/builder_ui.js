@@ -458,6 +458,18 @@ export function wireBuilderUI({
         onClick: () => setRecipe({ vslither: !norm.vslither }),
       }),
       makePill({
+        label: 'Corridor & Elbow ⫽',
+        active: norm.corridorelbow,
+        disabled: searching,
+        onClick: () => {
+          const next = !norm.corridorelbow;
+          const patch = { corridorelbow: next };
+          // Standalone Corridor & Elbow needs visit-every-dot (fullBoard)
+          if (next && !norm.fullBoard) patch.fullBoard = true;
+          setRecipe(patch);
+        },
+      }),
+      makePill({
         label: 'Corral',
         active: norm.corral !== 'none',
         disabled: searching,

@@ -76,6 +76,9 @@ import {
 import {
   compileTurncoat, propagateTurncoatClue, propagateTurncoatGlobal, firstUnsatisfiedTurncoatOnClose,
 } from './variants/turncoat.js';
+import {
+  compileCorridorElbow, propagateCorridorElbowFace, propagateCorridorElbowParity, firstUnsatisfiedCorridorElbowOnClose,
+} from './variants/corridorelbow.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 
 import {
@@ -359,6 +362,7 @@ export function compile(p) {
   compileSwitchback(compiled, p);
   compileInnieOutie(compiled, p);
   compileTurncoat(compiled, p);
+  compileCorridorElbow(compiled, p);
   let plainVoidMask = null;
   let hasPlainVoids = false;
   if (hasVoids) {
@@ -484,6 +488,17 @@ export function initialState(P) {
     if (P.hasTurncoat) {
       for (let k = 0; k < P.turncoat.length; k++) cell[P.turncoat[k].cell] = LOOP;
     }
+    if (P.hasCorridorElbow) {
+      for (let k = 0; k < P.corridorelbow.length; k++) {
+        const cl = P.corridorelbow[k];
+        if (cl.t !== 'C') continue;
+        const tl = cl.r * P.cols + cl.c;
+        cell[tl] = LOOP;
+        cell[tl + 1] = LOOP;
+        cell[tl + P.cols] = LOOP;
+        cell[tl + P.cols + 1] = LOOP;
+      }
+    }
     if (P.hasDotchi) {
       for (let k = 0; k < P.dotchiWhites.length; k++) cell[P.dotchiWhites[k]] = LOOP;
     }
@@ -608,6 +623,9 @@ let scratchIioCap = 0;
 let scratchTcQ = new Int16Array(0);
 let scratchInTcQ = new Uint8Array(0);
 let scratchTcCap = 0;
+let scratchCeQ = new Int16Array(0);
+let scratchInCeQ = new Uint8Array(0);
+let scratchCeCap = 0;
 let scratchQCap = 0;
 
 /** Number of edge assignments or cell=OFF deductions made by the most recent propagate() call. */
@@ -786,6 +804,16 @@ function ensureTcScratch(K) {
     while (cap <= K) cap <<= 1;
     scratchTcCap = cap;
     scratchTcQ = new Int16Array(cap);
+  }
+}
+
+function ensureCeScratch(K) {
+  if (scratchInCeQ.length < K) scratchInCeQ = new Uint8Array(K);
+  if (scratchCeCap <= K) {
+    let cap = 32;
+    while (cap <= K) cap <<= 1;
+    scratchCeCap = cap;
+    scratchCeQ = new Int16Array(cap);
   }
 }
 
@@ -1086,6 +1114,25 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       tcTail = (tcTail + 1) & tcMask;
     }
   };
+  const hasCorridorElbow = Boolean(P.hasCorridorElbow);
+  if (hasCorridorElbow && P.ceImpossible) return false;
+  const ceOff = P._ceOff, ceData = P._ceData;
+  const ceVOff = P._ceVOff, ceVData = P._ceVData;
+  const ceLen = hasCorridorElbow ? P.corridorelbow.length : 0;
+  if (hasCorridorElbow) ensureCeScratch(ceLen);
+  const qCe = scratchCeQ, inCeQ = scratchInCeQ;
+  const ceMask = scratchCeCap - 1;
+  let ceHead = 0, ceTail = 0;
+  const pushCe = (k) => {
+    if (!inCeQ[k]) {
+      inCeQ[k] = 1;
+      qCe[ceTail] = k;
+      ceTail = (ceTail + 1) & ceMask;
+    }
+  };
+  const pushVertexCe = (v) => {
+    for (let j = ceVOff[v], end = ceVOff[v + 1]; j < end; j++) pushCe(ceVData[j]);
+  };
   const dlByReg = P.dotchiRegIdxByReg;
   const dlLen = hasDotchi ? P.dotchiRegions.length : 0;
   if (hasDotchi) ensureDlScratch(dlLen);
@@ -1283,6 +1330,10 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       const tcEnd = etcOff[x + 1];
       for (let k = etcOff[x]; k < tcEnd; k++) pushTc(etcData[k]);
     }
+    if (hasCorridorElbow) {
+      const ceEnd = ceOff[x + 1];
+      for (let k = ceOff[x]; k < ceEnd; k++) pushCe(ceData[k]);
+    }
   };
 
   const setCell = (i, v) => {
@@ -1296,6 +1347,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       if (hasMidloop) pushVertexMid(i);
     }
     if (hasVslither) pushVertexVs(i);
+    if (hasCorridorElbow) pushVertexCe(i);
     pushCell(i);
   };
   const setEdge = (x, v) => {
@@ -1332,6 +1384,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
     pushCell(seedCell);
     if (hasMidloop) pushVertexMid(seedCell);
     if (hasVslither) pushVertexVs(seedCell);
+    if (hasCorridorElbow) pushVertexCe(seedCell);
   } else {
     needLoopCheck = true;
     for (let i = 0; i < N; i++) pushCell(i);
@@ -1356,12 +1409,13 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
     if (hasSwitchback) for (let ki = 0; ki < sbLen; ki++) pushSb(ki);
     if (hasInnieOutie) for (let ki = 0; ki < iioLen; ki++) pushIio(ki);
     if (hasTurncoat) for (let ki = 0; ki < tcLen; ki++) pushTc(ki);
+    if (hasCorridorElbow) for (let ki = 0; ki < ceLen; ki++) pushCe(ki);
   }
 
-  let lastSlChanges = -1, lastMlChanges = -1, lastKrChanges = -1, lastIoChanges = -1, lastIioChanges = -1, lastCwParityChanges = -1, lastWwChanges = -1, lastTcChanges = -1;
+  let lastSlChanges = -1, lastMlChanges = -1, lastKrChanges = -1, lastIoChanges = -1, lastIioChanges = -1, lastCwParityChanges = -1, lastWwChanges = -1, lastTcChanges = -1, lastCeChanges = -1;
   while (ok) {
     // Inner local fixed-point worklist (Steps 1-4): only revisits cells/clues/faces/midloop/castle/corral/myopia/geradeweg/shingoki clues whose neighborhood changed.
-    while (ok && (cHead !== cTail || kHead !== kTail || fHead !== fTail || mHead !== mTail || cwHead !== cwTail || krHead !== krTail || myoHead !== myoTail || gwHead !== gwTail || shHead !== shTail || blHead !== blTail || rvHead !== rvTail || dtHead !== dtTail || bsHead !== bsTail || dlHead !== dlTail || vsHead !== vsTail || mkHead !== mkTail || mxHead !== mxTail || sbHead !== sbTail || iioHead !== iioTail || tcHead !== tcTail)) {
+    while (ok && (cHead !== cTail || kHead !== kTail || fHead !== fTail || mHead !== mTail || cwHead !== cwTail || krHead !== krTail || myoHead !== myoTail || gwHead !== gwTail || shHead !== shTail || blHead !== blTail || rvHead !== rvTail || dtHead !== dtTail || bsHead !== bsTail || dlHead !== dlTail || vsHead !== vsTail || mkHead !== mkTail || mxHead !== mxTail || sbHead !== sbTail || iioHead !== iioTail || tcHead !== tcTail || ceHead !== ceTail)) {
       while (ok && cHead !== cTail) {
         const i = qCell[cHead];
         cHead = (cHead + 1) & qMask;
@@ -1658,6 +1712,12 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
         inTcQ[ki] = 0;
         if (!propagateTurncoatClue(P, st, ki, setEdgeOk)) ok = false;
       }
+      while (ok && ceHead !== ceTail) {
+        const ki = qCe[ceHead];
+        ceHead = (ceHead + 1) & ceMask;
+        inCeQ[ki] = 0;
+        if (!propagateCorridorElbowFace(P, st, ki, setEdgeOk, setCellOk)) ok = false;
+      }
     }
     if (!ok) break;
     if (hasTurncoat && !st.cycle && changes !== lastTcChanges) {
@@ -1702,6 +1762,12 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       const beforeIio = changes;
       if (!propagateInnieOutieParity(P, st, setEdgeOk)) { ok = false; break; }
       if (changes > beforeIio) continue;
+    }
+    if (hasCorridorElbow && parityAllowed && changes !== lastCeChanges) {
+      lastCeChanges = changes;
+      const beforeCe = changes;
+      if (!propagateCorridorElbowParity(P, st, setEdgeOk)) { ok = false; break; }
+      if (changes > beforeCe) continue;
     }
     if (hasCastle && parityAllowed) {
       const before = changes;
@@ -1796,6 +1862,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
                 if (!forbid && hasSwitchback) forbid = firstUnsatisfiedSwitchbackOnClose(P, st, ex) >= 0;
                 if (!forbid && hasInnieOutie) forbid = firstUnsatisfiedInnieOutieOnClose(P, st, ex) >= 0;
                 if (!forbid && hasTurncoat) forbid = firstUnsatisfiedTurncoatOnClose(P, st, ex) >= 0;
+                if (!forbid && hasCorridorElbow) forbid = firstUnsatisfiedCorridorElbowOnClose(P, st, ex) >= 0;
                 if (forbid) setEdge(ex, E_OFF);
               }
               break;
@@ -1839,7 +1906,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
       for (let i = 0; i < N; i++) {
         if (cell[i] === UNKNOWN) setCell(i, OFF);
       }
-      if (hasSlither || hasMidloop || hasCastle || hasCorral || hasInout || hasMyopia || hasGeradeweg || hasShingoki || hasBalance || hasRegionVisits || hasDetour || hasBlockSlither || hasDotchi || hasWaterwalk || hasVslither || hasMukkonn || hasMaxiloop || hasSwitchback || hasInnieOutie || hasTurncoat) {
+      if (hasSlither || hasMidloop || hasCastle || hasCorral || hasInout || hasMyopia || hasGeradeweg || hasShingoki || hasBalance || hasRegionVisits || hasDetour || hasBlockSlither || hasDotchi || hasWaterwalk || hasVslither || hasMukkonn || hasMaxiloop || hasSwitchback || hasInnieOutie || hasTurncoat || hasCorridorElbow) {
         for (let x = 0; x < P.numEdges; x++) {
           if (edgeA[x] >= 0 && e[x] === E_UNKNOWN) setEdge(x, E_OFF);
         }
@@ -1853,7 +1920,7 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
     } else {
       st.cycle = false;
     }
-    if (cHead === cTail && kHead === kTail && fHead === fTail && mHead === mTail && cwHead === cwTail && krHead === krTail && myoHead === myoTail && gwHead === gwTail && shHead === shTail && blHead === blTail && rvHead === rvTail && dtHead === dtTail && bsHead === bsTail && dlHead === dlTail && vsHead === vsTail && mkHead === mkTail && mxHead === mxTail && sbHead === sbTail && iioHead === iioTail) break;
+    if (cHead === cTail && kHead === kTail && fHead === fTail && mHead === mTail && cwHead === cwTail && krHead === krTail && myoHead === myoTail && gwHead === gwTail && shHead === shTail && blHead === blTail && rvHead === rvTail && dtHead === dtTail && bsHead === bsTail && dlHead === dlTail && vsHead === vsTail && mkHead === mkTail && mxHead === mxTail && sbHead === sbTail && iioHead === iioTail && tcHead === tcTail && ceHead === ceTail) break;
   }
 
   // O(touched) cleanup of queued flags on early contradiction exit
@@ -1876,6 +1943,8 @@ export function propagate(P, st, seedEdge = -1, seedCell = -1, useSlitherParity 
   while (mxHead !== mxTail) { inMxQ[qMx[mxHead]] = 0; mxHead = (mxHead + 1) & mxMask; }
   while (sbHead !== sbTail) { inSbQ[qSb[sbHead]] = 0; sbHead = (sbHead + 1) & sbMask; }
   while (iioHead !== iioTail) { inIioQ[qIio[iioHead]] = 0; iioHead = (iioHead + 1) & iioMask; }
+  while (tcHead !== tcTail) { inTcQ[qTc[tcHead]] = 0; tcHead = (tcHead + 1) & tcMask; }
+  while (ceHead !== ceTail) { inCeQ[qCe[ceHead]] = 0; ceHead = (ceHead + 1) & ceMask; }
   for (let i = 0; i < cwDirtyLen; i++) cwDirty[cwDirtyList[i]] = 0;
   lastPropChanges = changes;
   return ok;
@@ -2195,6 +2264,32 @@ export function solve(P, { limit = 2, state = null, maxNodes = Infinity, rng = n
         dfs(st, -1, bestCell);
         return;
       }
+    }
+
+    // On a Corridor & Elbow board with no undecided LOOP edge yet, branch on an undecided edge of a Corridor (1 edge locks all 4) or Elbow
+    if (P.hasCorridorElbow) {
+      let bestEdge = -1, bestPri = -1e9;
+      const ceTies = rng ? [] : null;
+      const fe = P.faceEdges;
+      for (let ki = 0; ki < P.corridorelbow.length; ki++) {
+        const cl = P.corridorelbow[ki];
+        const f4 = cl.f * 4;
+        let unk = 0, firstUnk = -1;
+        for (let d = 0; d < 4; d++) {
+          const x = fe[f4 + d];
+          if (x >= 0 && e[x] === E_UNKNOWN) { unk++; if (firstUnk < 0) firstUnk = x; }
+        }
+        if (unk === 0) continue;
+        const pri = (cl.t === 'C' ? 50 : 25) - unk * 4;
+        if (ceTies) {
+          if (pri > bestPri) { bestPri = pri; ceTies.length = 0; }
+          if (pri === bestPri) {
+            for (let d = 0; d < 4; d++) { const x = fe[f4 + d]; if (x >= 0 && e[x] === E_UNKNOWN) ceTies.push(x); }
+          }
+        } else if (pri > bestPri) { bestPri = pri; bestEdge = firstUnk; }
+      }
+      if (ceTies && ceTies.length) bestEdge = ceTies[(rng() * ceTies.length) | 0];
+      if (bestEdge >= 0) { branchEdge(st, bestEdge); return; }
     }
 
     // Only reachable if there are 0 LOOP cells (e.g., a puzzle with no circles/numbers at all):

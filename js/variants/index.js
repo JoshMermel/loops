@@ -82,6 +82,7 @@ import { maxiloopVariant } from './maxiloop.js';
 import { switchbackVariant } from './switchback.js';
 import { innieOutieVariant } from './innieoutie.js';
 import { turncoatVariant } from './turncoat.js';
+import { corridorElbowVariant } from './corridorelbow.js';
 
 export const VARIANTS = Object.freeze([
   corralVariant,
@@ -104,6 +105,7 @@ export const VARIANTS = Object.freeze([
   switchbackVariant,
   innieOutieVariant,
   turncoatVariant,
+  corridorElbowVariant,
 ]);
 
 /** Canonical CSV / symmetryKey / RULES registration order (preserves exact hashes & rule tie-breaks). */
@@ -128,6 +130,7 @@ export const VARIANTS_CANONICAL = Object.freeze([
   switchbackVariant,
   innieOutieVariant,
   turncoatVariant,
+  corridorElbowVariant,
 ]);
 
 /** Return the ordered list of variant descriptors active on puzzle `P`. */

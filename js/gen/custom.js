@@ -24,6 +24,7 @@ import { allowedBalance } from './balance.js';
 import { allowedSwitchback } from './switchback.js';
 import { allowedInnieOutie } from './innieoutie.js';
 import { allowedTurncoat } from './turncoat.js';
+import { allowedCorridorElbow } from './corridorelbow.js';
 import { allVslitherClues } from './vslither.js';
 import {
   extractCycleOrder, randomOrganicRegions, randomEntryExitPartition,
@@ -47,6 +48,7 @@ export const BUILDER_DEFAULTS = {
   midloop: 'none',      // 'none' | 'both' | 'even' | 'odd'
   slither: 'none',      // 'none' | 'standard' | 'all3' | 'odd' | 'no3'
   vslither: false,
+  corridorelbow: false,
   corral: 'none',       // 'none' | 'in' | 'out' | 'inout' | 'inout-gray' | 'gray'
   castle: 'none',       // 'none' | 'mixed' | 'gray' | 'white' | 'black'
   uchisoto: false,
@@ -71,6 +73,7 @@ export const ELEMENT_LABELS = {
   midloop: 'Mid-loop',
   slither: 'Slitherlink',
   vslither: 'Vertex Slitherlink',
+  corridorelbow: 'Corridor & Elbow',
   corral: 'Corral',
   castle: 'Castle Wall',
   uchisoto: 'Uchisoto',
@@ -136,6 +139,7 @@ export function normalizeRecipe(raw = {}) {
   if (r.slither === true) r.slither = 'standard';
   else if (r.slither === false || !VALID_SLITHER_SUBS.includes(r.slither)) r.slither = 'none';
   r.vslither = Boolean(r.vslither);
+  r.corridorelbow = Boolean(r.corridorelbow);
   if (!VALID_CORRAL_SUBS.includes(r.corral)) r.corral = 'none';
   if (!['none', 'mixed', 'gray', 'white', 'black'].includes(r.castle)) r.castle = 'none';
   r.uchisoto = Boolean(r.uchisoto);
@@ -185,6 +189,7 @@ export function activeElementsOf(recipe) {
   if (recipe.midloop !== 'none') out.push('midloop');
   if (recipe.slither !== 'none') out.push('slither');
   if (recipe.vslither) out.push('vslither');
+  if (recipe.corridorelbow) out.push('corridorelbow');
   if (recipe.corral !== 'none') out.push('corral');
   if (recipe.castle !== 'none') out.push('castle');
   if (recipe.uchisoto) out.push('uchisoto');
@@ -232,6 +237,7 @@ export function describeRecipe(rawRecipe) {
     parts.push(`Slitherlink${ss}`);
   }
   if (recipe.vslither) parts.push('Vertex Slitherlink');
+  if (recipe.corridorelbow) parts.push('Corridor & Elbow');
   if (recipe.corral !== 'none') {
     const cs = { in: '', out: ' (Outside)', inout: ' (In & Out)', 'inout-gray': ' (Gray Mixed)', gray: ' (All Gray)' }[recipe.corral] || '';
     parts.push(`Corral${cs}`);
@@ -336,6 +342,9 @@ function matchBuiltinStyle(recipe, symLayout) {
     if (el === 'vslither' && !recipe.fullBoard && !recipe.swiss && symLayout === 'none') {
       return { style: 'vslither', layout: 'none', targetMix: null };
     }
+    if (el === 'corridorelbow' && recipe.fullBoard && !recipe.swiss && symLayout !== 'transpose') {
+      return { style: 'corridorelbow', layout: symLayout, targetMix: null };
+    }
     if (el === 'corral') {
       if (recipe.fullBoard && !recipe.swiss && symLayout === 'none' && recipe.corral === 'in') return { style: 'corral-full', layout: 'none', targetMix: null };
       if (recipe.fullBoard || recipe.swiss) return null;
@@ -380,6 +389,7 @@ function assembleFromUnits(recipe, name, units, { baseVoids = [], regions = null
   const midloop = [];
   const slither = [];
   const vslither = [];
+  const corridorelbow = [];
   const corral = [];
   const castle = [];
   const inout = [];
@@ -403,6 +413,7 @@ function assembleFromUnits(recipe, name, units, { baseVoids = [], regions = null
         case 'midloop': midloop.push(it.data); break;
         case 'slither': slither.push(it.data); break;
         case 'vslither': vslither.push(it.data); break;
+        case 'corridorelbow': corridorelbow.push(it.data); break;
         case 'corral': corral.push(it.data); break;
         case 'castle': castle.push(it.data); break;
         case 'inout': inout.push(it.data); break;
@@ -432,6 +443,7 @@ function assembleFromUnits(recipe, name, units, { baseVoids = [], regions = null
     ...(midloop.length ? { midloop } : {}),
     ...(slither.length ? { slither } : {}),
     ...(vslither.length ? { vslither } : {}),
+    ...(corridorelbow.length ? { corridorelbow } : {}),
     ...(corral.length ? { corral } : {}),
     ...(castle.length ? { castle } : {}),
     ...(inout.length ? { inout } : {}),
@@ -856,6 +868,7 @@ function extractComposableUnits(recipe, empty, edges, symLayout, castleInit, ran
   const faceFamilies = [];
   if (recipe.slither !== 'none') faceFamilies.push('slither');
   if (recipe.vslither) faceFamilies.push('vslither');
+  if (recipe.corridorelbow) faceFamilies.push('corridorelbow');
   if (recipe.corral !== 'none') faceFamilies.push('corral');
   if (recipe.uchisoto) faceFamilies.push('uchisoto');
   if (recipe.myopia !== 'none') faceFamilies.push('myopia');
@@ -876,6 +889,10 @@ function extractComposableUnits(recipe, empty, edges, symLayout, castleInit, ran
         return !empty.isVoid[a] && !empty.isVoid[a + 1] && !empty.isVoid[a + cols] && !empty.isVoid[a + cols + 1];
       });
       poolsByFam.set('vslither', new Map(rawVs.map((s) => [fKey(s.r, s.c), { kind: 'vslither', data: s }])));
+    }
+    if (recipe.corridorelbow) {
+      const rawCe = allowedCorridorElbow(rows, cols, edges, empty);
+      poolsByFam.set('corridorelbow', new Map(rawCe.map((s) => [fKey(s.r, s.c), { kind: 'corridorelbow', data: s }])));
     }
     if (recipe.corral !== 'none') {
       const corOpts = recipe.corral === 'out' ? { includeInside: false, includeOutside: true, clueSide: 'auto' }
@@ -934,6 +951,7 @@ function extractComposableUnits(recipe, empty, edges, symLayout, castleInit, ran
     const fSubKeyOf = {
       corral: (it) => `corral:${it.data.side || 'I'}`,
       uchisoto: (it) => `uchisoto:${it.data.side}`,
+      corridorelbow: (it) => `corridorelbow:${it.data.t}`,
     };
     for (const fam of faceFamilies) {
       groupByFaceOrbit(fam, famItems.get(fam), fSubKeyOf[fam] || null);
@@ -1010,6 +1028,7 @@ export function requiredSubKeysOf(recipe) {
   if (recipe.switchback) req.push('switchback:U', 'switchback:S');
   if (recipe.innieoutie) req.push('innieoutie:I', 'innieoutie:O');
   if (recipe.turncoat) req.push('turncoat:A', 'turncoat:B');
+  if (recipe.corridorelbow) req.push('corridorelbow:C', 'corridorelbow:E');
   if (recipe.corral === 'inout') req.push('corral:I', 'corral:O');
   else if (recipe.corral === 'inout-gray') req.push('corral:G');
   if (recipe.castle === 'mixed') req.push('castle:W', 'castle:B');
@@ -1073,6 +1092,10 @@ export function recipeMatchesPuzzle(recipe, P) {
     if (recipe.slither === 'no3' && !sl.every((s) => s.n !== 3)) return false;
   }
   if (recipe.vslither && !(P.vslither && P.vslither.length)) return false;
+  if (recipe.corridorelbow) {
+    const ce = P.corridorelbow || [];
+    if (!ce.length || !ce.some((c) => c.t === 'C') || !ce.some((c) => c.t === 'E')) return false;
+  }
   if (recipe.corral !== 'none') {
     const kr = P.corral || [];
     if (!kr.length) return false;

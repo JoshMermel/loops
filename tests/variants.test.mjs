@@ -363,6 +363,7 @@ test('wiring conformance: every VARIANTS_CANONICAL entry maps to a generator sty
     switchback: 'switchback',
     innieoutie: 'innieoutie',
     turncoat: 'turncoat',
+    corridorelbow: 'corridorelbow',
   };
 
   // Minimal puzzle per variant where only that variant's propagator forces an edge from an empty state.
@@ -424,6 +425,10 @@ test('wiring conformance: every VARIANTS_CANONICAL entry maps to a generator sty
       name: 'w_tc', rows: 4, cols: 4, clues: [],
       turncoat: [{ r: 0, c: 1, t: 'A' }],
     },
+    corridorelbow: {
+      name: 'w_ce', rows: 6, cols: 6, clues: [], fullBoard: true,
+      corridorelbow: [{ r: 0, c: 1, t: 'E' }],
+    },
   };
 
   for (const v of VARIANTS_CANONICAL) {
@@ -478,7 +483,7 @@ test('propagate() worklist, early-close, and closed-loop cleanup stay in sync ac
   // 2. Every variant's has* flag must appear in BOTH the early-close check and the closed-loop cleanup
   const variantFlags = [
     'hasSlither', 'hasMidloop', 'hasCastle', 'hasCorral', 'hasInout', 'hasMyopia',
-    'hasGeradeweg', 'hasShingoki', 'hasBalance', 'hasRegionVisits', 'hasDetour', 'hasBlockSlither', 'hasDotchi', 'hasWaterwalk', 'hasVslither', 'hasMukkonn', 'hasMaxiloop', 'hasSwitchback', 'hasInnieOutie', 'hasTurncoat',
+    'hasGeradeweg', 'hasShingoki', 'hasBalance', 'hasRegionVisits', 'hasDetour', 'hasBlockSlither', 'hasDotchi', 'hasWaterwalk', 'hasVslither', 'hasMukkonn', 'hasMaxiloop', 'hasSwitchback', 'hasInnieOutie', 'hasTurncoat', 'hasCorridorElbow',
   ];
   assert.equal(variantFlags.length, VARIANTS_CANONICAL.length, 'update variantFlags when adding/removing a variant');
   const closeCleanup = propSrc.match(/if \((hasSlither \|\| [^)]+)\) \{/)?.[1] || '';

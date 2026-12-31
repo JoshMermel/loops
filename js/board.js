@@ -705,7 +705,8 @@ export class Board {
             || (P.hasCorral && P.corralAt[f] >= 0)
             || (P.hasInout && P.inoutAt[f] >= 0)
             || (P.hasMyopia && P.myopiaAt[f] >= 0)
-            || (P.hasVslither && P.vsAt[f] >= 0)) return true;
+            || (P.hasVslither && P.vsAt[f] >= 0)
+            || (P.hasCorridorElbow && P.ceAt[f] >= 0)) return true;
           if (P.hasBlockSlither && P.bsBlockAt[f] >= 0) {
             const blk = P.bsBlocks[P.bsBlockAt[f]];
             const r = (f / fc) | 0, c = f % fc;

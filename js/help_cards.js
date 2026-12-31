@@ -1130,4 +1130,56 @@ export const HELP_CARDS_HTML = `
               </figure>
             </div>
           </div>
+          <div class="help-rule-card" id="help-card-corridorelbow-corridor" hidden>
+            <div class="help-rule-title">Corridor Square</div>
+            <p class="help-rule-desc">A square with <b>parallel bars</b> must touch <b>2 opposite loop edges</b> — either top &amp; bottom or left &amp; right. Blank squares can touch any number of loop edges.</p>
+            <div class="help-diagrams">
+              <figure class="help-fig">
+                <svg viewBox="0 0 112 88" aria-label="Valid Corridor square: full-board loop touches top and bottom opposite edges of the square">
+                  <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
+                  <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
+                  <g class="hr-dot"><circle cx="23" cy="22" r="2.0"/><circle cx="45" cy="22" r="2.0"/><circle cx="67" cy="22" r="2.0"/><circle cx="89" cy="22" r="2.0"/><circle cx="23" cy="44" r="2.0"/><circle cx="45" cy="44" r="2.0"/><circle cx="67" cy="44" r="2.0"/><circle cx="89" cy="44" r="2.0"/><circle cx="23" cy="66" r="2.0"/><circle cx="45" cy="66" r="2.0"/><circle cx="67" cy="66" r="2.0"/><circle cx="89" cy="66" r="2.0"/></g>
+                  <path class="hr-line" d="M23 22H89V66H67V44H45V66H23Z"/>
+                  <g class="ce-badge ce-c" transform="translate(56,33)"><rect class="ce-halo" x="-8.2" y="-8.2" width="16.4" height="16.4" rx="4.2"/><rect class="ce-box" x="-6.6" y="-6.6" width="13.2" height="13.2" rx="3.2"/><line class="ce-glyph" x1="-4.9" y1="1.2" x2="1.2" y2="-4.9" stroke-width="2.0"/><line class="ce-glyph" x1="-1.2" y1="4.9" x2="4.9" y2="-1.2" stroke-width="2.0"/></g>
+                </svg>
+                <figcaption class="ok-text">✓ 2 opposite edges</figcaption>
+              </figure>
+              <figure class="help-fig">
+                <svg viewBox="0 0 112 88" aria-label="Invalid Corridor square: loop touches top and right adjacent edges instead of opposite edges">
+                  <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
+                  <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
+                  <g class="hr-dot"><circle cx="23" cy="22" r="2.0"/><circle cx="45" cy="22" r="2.0"/><circle cx="67" cy="22" r="2.0"/><circle cx="89" cy="22" r="2.0"/><circle cx="23" cy="44" r="2.0"/><circle cx="45" cy="44" r="2.0"/><circle cx="67" cy="44" r="2.0"/><circle cx="89" cy="44" r="2.0"/><circle cx="23" cy="66" r="2.0"/><circle cx="45" cy="66" r="2.0"/><circle cx="67" cy="66" r="2.0"/><circle cx="89" cy="66" r="2.0"/></g>
+                  <path class="hr-line-bad" d="M23 22H89V66H67V44H45V66H23Z"/>
+                  <g class="ce-badge ce-c bad" transform="translate(78,33)"><rect class="ce-halo" x="-8.2" y="-8.2" width="16.4" height="16.4" rx="4.2"/><rect class="ce-box" x="-6.6" y="-6.6" width="13.2" height="13.2" rx="3.2"/><line class="ce-glyph" x1="-4.9" y1="1.2" x2="1.2" y2="-4.9" stroke-width="2.0"/><line class="ce-glyph" x1="-1.2" y1="4.9" x2="4.9" y2="-1.2" stroke-width="2.0"/></g>
+                </svg>
+                <figcaption class="bad-text">✕ Adjacent edges (Elbow)</figcaption>
+              </figure>
+            </div>
+          </div>
+          <div class="help-rule-card" id="help-card-corridorelbow-elbow" hidden>
+            <div class="help-rule-title">Elbow Square</div>
+            <p class="help-rule-desc">A square with a <b>chevron</b> must touch <b>2 adjacent loop edges</b> (meeting at one corner of the square). Opposite sides always differ: one line and one blank.</p>
+            <div class="help-diagrams">
+              <figure class="help-fig">
+                <svg viewBox="0 0 112 88" aria-label="Valid Elbow square: full-board loop touches top and right adjacent edges of the square">
+                  <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
+                  <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
+                  <g class="hr-dot"><circle cx="23" cy="22" r="2.0"/><circle cx="45" cy="22" r="2.0"/><circle cx="67" cy="22" r="2.0"/><circle cx="89" cy="22" r="2.0"/><circle cx="23" cy="44" r="2.0"/><circle cx="45" cy="44" r="2.0"/><circle cx="67" cy="44" r="2.0"/><circle cx="89" cy="44" r="2.0"/><circle cx="23" cy="66" r="2.0"/><circle cx="45" cy="66" r="2.0"/><circle cx="67" cy="66" r="2.0"/><circle cx="89" cy="66" r="2.0"/></g>
+                  <path class="hr-line" d="M23 22H89V66H67V44H45V66H23Z"/>
+                  <g class="ce-badge ce-e" transform="translate(78,33)"><rect class="ce-halo" x="-8.2" y="-8.2" width="16.4" height="16.4" rx="4.2"/><rect class="ce-box" x="-6.6" y="-6.6" width="13.2" height="13.2" rx="3.2"/><polyline class="ce-glyph" points="-3.7,2.1 0,-2.4 3.7,2.1" stroke-width="2.0"/></g>
+                </svg>
+                <figcaption class="ok-text">✓ 2 adjacent edges</figcaption>
+              </figure>
+              <figure class="help-fig">
+                <svg viewBox="0 0 112 88" aria-label="Invalid Elbow square: loop touches top and bottom opposite edges instead of adjacent edges">
+                  <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
+                  <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
+                  <g class="hr-dot"><circle cx="23" cy="22" r="2.0"/><circle cx="45" cy="22" r="2.0"/><circle cx="67" cy="22" r="2.0"/><circle cx="89" cy="22" r="2.0"/><circle cx="23" cy="44" r="2.0"/><circle cx="45" cy="44" r="2.0"/><circle cx="67" cy="44" r="2.0"/><circle cx="89" cy="44" r="2.0"/><circle cx="23" cy="66" r="2.0"/><circle cx="45" cy="66" r="2.0"/><circle cx="67" cy="66" r="2.0"/><circle cx="89" cy="66" r="2.0"/></g>
+                  <path class="hr-line-bad" d="M23 22H89V66H67V44H45V66H23Z"/>
+                  <g class="ce-badge ce-e bad" transform="translate(56,33)"><rect class="ce-halo" x="-8.2" y="-8.2" width="16.4" height="16.4" rx="4.2"/><rect class="ce-box" x="-6.6" y="-6.6" width="13.2" height="13.2" rx="3.2"/><polyline class="ce-glyph" points="-3.7,2.1 0,-2.4 3.7,2.1" stroke-width="2.0"/></g>
+                </svg>
+                <figcaption class="bad-text">✕ Opposite edges (Corridor)</figcaption>
+              </figure>
+            </div>
+          </div>
 `;

@@ -310,6 +310,15 @@ export const RULE_NAMES = {
   iioAdjTransfer: 'Adjacent corner transfer',
   iioMinorityEscape: 'Corner escape',
 
+  // ---- Corridor & Elbow
+  ceLocal: 'Corridor & Elbow sides',
+  ceBorder: 'Border Corridor / Elbow',
+  ceShade: 'Corridor & Elbow shading',
+  ceCorridorCorner: 'Corridor corner pair',
+  ceElbowCorner: 'Elbow corner pair',
+  ceDiagChain: 'Diagonal Corridor–Elbow chain',
+  ceNoSmallLoop: 'Corridor / Elbow avoids early loop',
+
   // ---- Cross-genre Hybrids
   corralThroughSlither3: 'Corral ray meets Slitherlink 3',
   slitherBlackCorner: 'Black circle on Slitherlink 2',
