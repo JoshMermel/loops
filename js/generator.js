@@ -32,6 +32,7 @@ import { MUKKONN_STYLES, generateMukkonnPuzzle } from './gen/mukkonn.js';
 import { MAXILOOP_STYLES, generateMaxiloopPuzzle } from './gen/maxiloop.js';
 import { SWITCHBACK_STYLES, generateSwitchbackPuzzle } from './gen/switchback.js';
 import { INNIEOUTIE_STYLES, generateInnieOutiePuzzle } from './gen/innieoutie.js';
+import { TURNCOAT_STYLES, generateTurncoatPuzzle } from './gen/turncoat.js';
 import { VERTEX_HYBRID_STYLES, generateVertexHybridPuzzle } from './gen/vertex_hybrids.js';
 
 export {
@@ -46,6 +47,7 @@ export { allowedShingoki } from './gen/shingoki.js';
 export { allowedBalance } from './gen/balance.js';
 export { allowedSwitchback } from './gen/switchback.js';
 export { allowedInnieOutie } from './gen/innieoutie.js';
+export { allowedTurncoat } from './gen/turncoat.js';
 
 const STYLE_DISPATCH = [
   { styles: FULL_STYLES, run: generateFullBoardPuzzle },
@@ -67,6 +69,7 @@ const STYLE_DISPATCH = [
   { styles: MAXILOOP_STYLES, run: generateMaxiloopPuzzle },
   { styles: SWITCHBACK_STYLES, run: generateSwitchbackPuzzle },
   { styles: INNIEOUTIE_STYLES, run: generateInnieOutiePuzzle },
+  { styles: TURNCOAT_STYLES, run: generateTurncoatPuzzle },
   { styles: VERTEX_HYBRID_STYLES, run: generateVertexHybridPuzzle },
 ];
 

@@ -17,7 +17,7 @@ function isTurn(a, b, c, cols) {
  * Enumerates every undirected simple cycle on the grid and checks all active clue rules directly on the cycle's vertices.
  */
 export function referenceCount(p) {
-  const { rows, cols, clues = [], slither = [], vslither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], balance = [], switchback = [], innieoutie = [], regions = null, regionVisits = [], detour = [], blocks = [], dotchi = [], waterwalk = [], mukkonn = [], maxiloop = [], fullBoard = false, givens = [], voids = [] } = p;
+  const { rows, cols, clues = [], slither = [], vslither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], balance = [], switchback = [], innieoutie = [], turncoat = [], regions = null, regionVisits = [], detour = [], blocks = [], dotchi = [], waterwalk = [], mukkonn = [], maxiloop = [], fullBoard = false, givens = [], voids = [] } = p;
   const N = rows * cols;
   const voidSet = new Set([
     ...voids.map((v) => v.r * cols + v.c),
@@ -62,6 +62,9 @@ export function referenceCount(p) {
 
   const innieoutieMap = new Map();
   for (const io of innieoutie) innieoutieMap.set(io.r * cols + io.c, io.t);
+
+  const turncoatMap = new Map();
+  for (const tc of turncoat) turncoatMap.set(tc.r * cols + tc.c, tc.t);
 
   const mukkonnMap = new Map();
   for (const mk of mukkonn) mukkonnMap.set(mk.r * cols + mk.c, mk.dirs);
@@ -130,6 +133,7 @@ export function referenceCount(p) {
     for (const i of shingokiMap.keys()) if (i < maxStart) maxStart = i;
     for (const i of balanceMap.keys()) if (i < maxStart) maxStart = i;
     for (const i of switchbackMap.keys()) if (i < maxStart) maxStart = i;
+    for (const i of turncoatMap.keys()) if (i < maxStart) maxStart = i;
     for (const i of dotchiWhites) if (i < maxStart) maxStart = i;
     for (const i of wwNums.keys()) if (i < maxStart) maxStart = i;
   }
@@ -150,6 +154,7 @@ export function referenceCount(p) {
     for (const bi of balanceMap.keys()) if (!visited[bi]) return false;
     for (const sbi of switchbackMap.keys()) if (!visited[sbi]) return false;
     for (const iio of innieoutieMap.keys()) if (!visited[iio]) return false;
+    for (const tci of turncoatMap.keys()) if (!visited[tci]) return false;
     for (const di of dotchiWhites) if (!visited[di]) return false;
     // Must include every required given edge (and Mid-loop edge dot)
     let cycEdges = null;
@@ -303,6 +308,36 @@ export function referenceCount(p) {
         const cnt = faceIn(io.r - 1, io.c - 1) + faceIn(io.r - 1, io.c) + faceIn(io.r, io.c) + faceIn(io.r, io.c - 1);
         const want = io.t === 'I' ? 3 : 1;
         if (cnt !== want) return false;
+      }
+    }
+    // Check Turncoat clues independently: must sit strictly inside a straight run (never at a turn),
+    // every maximal straight segment is monochrome, and consecutive clued segments alternate A <-> B.
+    if (turncoatMap.size > 0) {
+      const turnIdx = [];
+      for (let k = 0; k < L; k++) {
+        if (isTurn(path[(k - 1 + L) % L], path[k], path[(k + 1) % L], cols)) turnIdx.push(k);
+      }
+      const nT = turnIdx.length;
+      const segCols = [];
+      for (let ti = 0; ti < nT; ti++) {
+        const s = turnIdx[ti];
+        const e = turnIdx[(ti + 1) % nT];
+        if (turncoatMap.has(path[s])) return false;
+        const runLen = (e - s + L) % L;
+        let segT = '';
+        for (let step = 1; step < runLen; step++) {
+          const t = turncoatMap.get(path[(s + step) % L]);
+          if (t) {
+            if (segT && segT !== t) return false;
+            segT = t;
+          }
+        }
+        if (segT) segCols.push(segT);
+      }
+      if (segCols.length >= 2) {
+        for (let k = 0; k < segCols.length; k++) {
+          if (segCols[k] === segCols[(k + 1) % segCols.length]) return false;
+        }
       }
     }
     // Check Region Visits (Entry-Exit / Double Back) independently by counting cycle entries into each region

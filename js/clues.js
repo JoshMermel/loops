@@ -20,6 +20,7 @@ export { mukkonnStates } from './variants/mukkonn.js';
 export { maxiloopStates } from './variants/maxiloop.js';
 export { switchbackStates } from './variants/switchback.js';
 export { innieOutieStates } from './variants/innieoutie.js';
+export { turncoatStates } from './variants/turncoat.js';
 
 export function clueStates(P, marks) {
   const { ed, ed2, nb } = P;

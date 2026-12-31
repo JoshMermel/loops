@@ -248,6 +248,7 @@ test('custom generator supports new sub-styles (Slitherlink Odd/No 3s, Shingoki 
     { rows: 7, cols: 7, masyu: 'none', vslither: true, targetTier: 'Any', budgetMs: 5000 },
     { rows: 6, cols: 6, masyu: 'none', regions: 'maxiloop', targetTier: 'Any', budgetMs: 5000 },
     { rows: 7, cols: 7, masyu: 'none', switchback: true, targetTier: 'Any', budgetMs: 5000 },
+    { rows: 7, cols: 7, masyu: 'none', turncoat: true, targetTier: 'Any', budgetMs: 5000 },
     { rows: 7, cols: 7, masyu: 'wb', vslither: true, targetTier: 'Any', budgetMs: 5000 },
   ];
   for (let i = 0; i < cases.length; i++) {

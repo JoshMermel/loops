@@ -310,6 +310,22 @@ const GOLDEN = [
     sym: '5x5||SB:0:2:U;1:1:S;2:3:S;3:2:U',
   },
   {
+    label: 'turncoat',
+    raw: {
+      rows: 5,
+      cols: 5,
+      clues: [],
+      turncoat: [
+        { r: 0, c: 2, t: 'A' },
+        { r: 1, c: 1, t: 'B' },
+        { r: 2, c: 3, t: 'B' },
+        { r: 3, c: 2, t: 'A' },
+      ],
+    },
+    hash: '14ja16g0rw9nga',
+    sym: '5x5||TC:0:2:A;1:1:B;2:3:B;3:2:A',
+  },
+  {
     label: 'hybrid-multi',
     raw: {
       rows: 5,

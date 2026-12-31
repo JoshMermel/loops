@@ -702,7 +702,7 @@
     {
       "name": "Loops Originals",
       "icon": "✨",
-      "blurb": "Original single-loop puzzle genres invented for Loops — Switchback and Innie & Outie.",
+      "blurb": "Original single-loop puzzle genres invented for Loops — Switchback, Innie & Outie, and Turncoat.",
       "subs": {
         "Switchback": {
           "icon": "⚡",
@@ -711,6 +711,10 @@
         "Innie & Outie": {
           "icon": "◐",
           "blurb": "Turn 90° at every badge — solid Innie badges are surrounded by 3 Inside squares and 1 Outside; hollow Outie rings by 3 Outside squares and 1 Inside."
+        },
+        "Turncoat": {
+          "icon": "●◆",
+          "blurb": "Go straight through every badge — same type shares one straight segment; opposite types alternate across turns."
         }
       }
     },
@@ -4705,14 +4709,45 @@
       "blurb": "24 Innie & Outie tasting puzzles (8×8) across Beginner through Expert — turn 90° at every badge with 3 Inside (solid Innie) or 3 Outside (hollow Outie) squares around it."
     },
     {
+      "id": "turncoat-intro",
+      "name": "Turncoat intro",
+      "label": "🌱 Intro (6×6)",
+      "file": "data/turncoat-intro.csv",
+      "count": 24,
+      "v": "ccb337dc4c",
+      "tiers": {
+        "Beginner": 24
+      },
+      "group": "Loops Originals",
+      "sub": "Turncoat",
+      "blurb": "Small 6×6 Beginner Turncoat warm-ups, easiest first."
+    },
+    {
+      "id": "turncoat-8x8",
+      "name": "Turncoat (8×8)",
+      "label": "●◆ Turncoat (8×8 + 10×12)",
+      "file": "data/turncoat-8x8.csv",
+      "count": 28,
+      "v": "bc8faa0a5b",
+      "tiers": {
+        "Beginner": 4,
+        "Medium": 8,
+        "Hard": 11,
+        "Expert": 5
+      },
+      "group": "Loops Originals",
+      "sub": "Turncoat",
+      "blurb": "24 Turncoat tasting puzzles (8×8) across Beginner through Expert, plus 4 big 10×12 desktop bonus boards — go straight through every badge, alternating circle and diamond shafts around the loop."
+    },
+    {
       "id": "armory",
       "name": "Armory (How-to-solve examples)",
       "label": "Armory",
       "group": "Hidden",
       "file": "data/armory.csv",
-      "count": 212,
+      "count": 222,
       "hidden": true,
-      "v": "0f765e12ae"
+      "v": "0bfcf16f20"
     }
   ]
 }

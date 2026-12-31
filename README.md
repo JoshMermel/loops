@@ -2,7 +2,7 @@
 
 **Play online:** <https://joshmermelstein.com/loops/> · **[How to solve (illustrated guide)](https://joshmermelstein.com/loops/docs/how_to_solve.html)**
 
-A zero-build browser game and puzzle toolkit for **single-loop logic puzzles** — built around an exact uniqueness solver cross-checked against a brute-force reference, a human-style rule scorer, self-explaining progressive hints, a solution-first generator (CLI + in-browser Puzzle Builder), and **234 audited books (94,082 audited puzzles)**.
+A zero-build browser game and puzzle toolkit for **single-loop logic puzzles** — built around an exact uniqueness solver cross-checked against a brute-force reference, a human-style rule scorer, self-explaining progressive hints, a solution-first generator (CLI + in-browser Puzzle Builder), and **236 audited books (94,134 audited puzzles)**.
 
 ## Puzzle families
 
@@ -26,7 +26,7 @@ Every puzzle shares one core rule: draw **one single closed loop** orthogonally 
 
 ## Highlights
 
-- **234 books (94,082 audited puzzles):** Beginner intros in **Start here**, 3 Classic sizes per core family (plus giant `16×24` on Masyu and Slitherlink) across Beginner / Medium / Hard / Expert, curated Bonus themes, **Loops Originals**, 36 Hybrids, and Labs.
+- **236 books (94,134 audited puzzles):** Beginner intros in **Start here**, 3 Classic sizes per core family (plus giant `16×24` on Masyu and Slitherlink) across Beginner / Medium / Hard / Expert, curated Bonus themes, **Loops Originals**, 36 Hybrids, and Labs.
 - **Self-explaining hints:** two-press progressive hints (first press highlights where to look; second press shows the full deduction, ghost marks, and step-by-step imagined chains) backed by the [illustrated Solving Guide](https://joshmermelstein.com/loops/docs/how_to_solve.html).
 - **In-browser Puzzle Builder:** compose arbitrary sizes, difficulties, twists, symmetries, Swiss cheese holes, and multi-genre hybrids on demand in a Web Worker.
 - **Play comfort:** drag/tap edge drawing, square shading, auto-rotation + manual `↻ Turn`, optional **Auto-X**, **Auto-Shade**, multi-color separate lines, dark mode, solve timer, printable B&W booklets (A4 / Letter with answer keys), and opt-in **Offline play** (`sw.js`).

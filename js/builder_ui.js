@@ -375,6 +375,12 @@ export function wireBuilderUI({
         disabled: searching,
         onClick: () => setRecipe({ innieoutie: !norm.innieoutie }),
       }),
+      makePill({
+        label: 'Turncoat ●◆',
+        active: norm.turncoat,
+        disabled: searching,
+        onClick: () => setRecipe({ turncoat: !norm.turncoat }),
+      }),
     );
     vertGrp.append(vertHead, vertPills);
     if (norm.masyu !== 'none') {

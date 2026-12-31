@@ -23,6 +23,7 @@ import { allowedShingoki } from './shingoki.js';
 import { allowedBalance } from './balance.js';
 import { allowedSwitchback } from './switchback.js';
 import { allowedInnieOutie } from './innieoutie.js';
+import { allowedTurncoat } from './turncoat.js';
 import { allVslitherClues } from './vslither.js';
 import {
   extractCycleOrder, randomOrganicRegions, randomEntryExitPartition,
@@ -41,6 +42,7 @@ export const BUILDER_DEFAULTS = {
   balance: 'none',      // 'none' | 'wb' | 'unnumbered' | 'white' | 'black'
   switchback: false,
   innieoutie: false,
+  turncoat: false,
   circleMix: 0.5,       // Black/Dark fraction (0.15..0.85) when any W/B vertex genre is in 'wb' mode
   midloop: 'none',      // 'none' | 'both' | 'even' | 'odd'
   slither: 'none',      // 'none' | 'standard' | 'all3' | 'odd' | 'no3'
@@ -65,6 +67,7 @@ export const ELEMENT_LABELS = {
   balance: 'Balance Loop',
   switchback: 'Switchback',
   innieoutie: 'Innie & Outie',
+  turncoat: 'Turncoat',
   midloop: 'Mid-loop',
   slither: 'Slitherlink',
   vslither: 'Vertex Slitherlink',
@@ -125,6 +128,7 @@ export function normalizeRecipe(raw = {}) {
   if (!VALID_BALANCE_SUBS.includes(r.balance)) r.balance = 'none';
   r.switchback = Boolean(r.switchback);
   r.innieoutie = Boolean(r.innieoutie);
+  r.turncoat = Boolean(r.turncoat);
   const mixN = Number(r.circleMix);
   r.circleMix = Number.isFinite(mixN) ? Math.max(0.15, Math.min(0.85, mixN)) : 0.5;
   if (r.midloop === true) r.midloop = 'both';
@@ -177,6 +181,7 @@ export function activeElementsOf(recipe) {
   if (recipe.balance !== 'none') out.push('balance');
   if (recipe.switchback) out.push('switchback');
   if (recipe.innieoutie) out.push('innieoutie');
+  if (recipe.turncoat) out.push('turncoat');
   if (recipe.midloop !== 'none') out.push('midloop');
   if (recipe.slither !== 'none') out.push('slither');
   if (recipe.vslither) out.push('vslither');
@@ -217,6 +222,7 @@ export function describeRecipe(rawRecipe) {
   if (recipe.balance !== 'none') parts.push(`Balance Loop${subMap[recipe.balance] || ''}`);
   if (recipe.switchback) parts.push('Switchback');
   if (recipe.innieoutie) parts.push('Innie & Outie');
+  if (recipe.turncoat) parts.push('Turncoat');
   if (recipe.midloop !== 'none') {
     const ms = { both: '', even: ' (All Even)', odd: ' (All Odd)' }[recipe.midloop] || '';
     parts.push(`Mid-loop${ms}`);
@@ -304,6 +310,9 @@ function matchBuiltinStyle(recipe, symLayout) {
     if (el === 'innieoutie' && !recipe.fullBoard && !recipe.swiss) {
       return { style: 'innieoutie', layout: symLayout, targetMix: null };
     }
+    if (el === 'turncoat' && !recipe.fullBoard && !recipe.swiss) {
+      return { style: 'turncoat', layout: symLayout, targetMix: null };
+    }
     if (el === 'midloop') {
       if (recipe.midloop === 'even' && !recipe.fullBoard && !recipe.swiss && symLayout === 'none') return { style: 'midloop-even', layout: 'none', targetMix: null };
       if (recipe.midloop === 'odd' && !recipe.fullBoard && !recipe.swiss && symLayout === 'none') return { style: 'midloop-odd', layout: 'none', targetMix: null };
@@ -367,6 +376,7 @@ function assembleFromUnits(recipe, name, units, { baseVoids = [], regions = null
   const balance = [];
   const switchback = [];
   const innieoutie = [];
+  const turncoat = [];
   const midloop = [];
   const slither = [];
   const vslither = [];
@@ -389,6 +399,7 @@ function assembleFromUnits(recipe, name, units, { baseVoids = [], regions = null
         case 'balance': balance.push(it.data); break;
         case 'switchback': switchback.push(it.data); break;
         case 'innieoutie': innieoutie.push(it.data); break;
+        case 'turncoat': turncoat.push(it.data); break;
         case 'midloop': midloop.push(it.data); break;
         case 'slither': slither.push(it.data); break;
         case 'vslither': vslither.push(it.data); break;
@@ -417,6 +428,7 @@ function assembleFromUnits(recipe, name, units, { baseVoids = [], regions = null
     ...(balance.length ? { balance } : {}),
     ...(switchback.length ? { switchback } : {}),
     ...(innieoutie.length ? { innieoutie } : {}),
+    ...(turncoat.length ? { turncoat } : {}),
     ...(midloop.length ? { midloop } : {}),
     ...(slither.length ? { slither } : {}),
     ...(vslither.length ? { vslither } : {}),
@@ -762,6 +774,12 @@ function extractComposableUnits(recipe, empty, edges, symLayout, castleInit, ran
     vPoolsByFam.set('innieoutie', new Map(raw.map((data) => [vKey(data.r, data.c), { kind: 'innieoutie', data }])));
     vSubKeyOf.set('innieoutie', (it) => `innieoutie:${it.data.t}`);
   }
+  if (recipe.turncoat) {
+    const raw = allowedTurncoat(rows, cols, edges).filter((cl) => !usedVertex.has(vKey(cl.r, cl.c)));
+    vertexFamilies.push('turncoat');
+    vPoolsByFam.set('turncoat', new Map(raw.map((data) => [vKey(data.r, data.c), { kind: 'turncoat', data }])));
+    vSubKeyOf.set('turncoat', (it) => `turncoat:${it.data.t}`);
+  }
 
   if (vertexFamilies.length === 1) {
     const fam = vertexFamilies[0];
@@ -991,6 +1009,7 @@ export function requiredSubKeysOf(recipe) {
   if (recipe.balance === 'wb' || recipe.balance === 'unnumbered') req.push('balance:W', 'balance:B');
   if (recipe.switchback) req.push('switchback:U', 'switchback:S');
   if (recipe.innieoutie) req.push('innieoutie:I', 'innieoutie:O');
+  if (recipe.turncoat) req.push('turncoat:A', 'turncoat:B');
   if (recipe.corral === 'inout') req.push('corral:I', 'corral:O');
   else if (recipe.corral === 'inout-gray') req.push('corral:G');
   if (recipe.castle === 'mixed') req.push('castle:W', 'castle:B');
@@ -1035,6 +1054,10 @@ export function recipeMatchesPuzzle(recipe, P) {
   if (recipe.innieoutie) {
     const io = P.innieoutie || [];
     if (!io.length || !io.some((c) => c.t === 'I') || !io.some((c) => c.t === 'O')) return false;
+  }
+  if (recipe.turncoat) {
+    const tc = P.turncoat || [];
+    if (!tc.length || !tc.some((c) => c.t === 'A') || !tc.some((c) => c.t === 'B')) return false;
   }
   if (recipe.midloop !== 'none') {
     const ml = P.midloop || [];

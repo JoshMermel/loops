@@ -206,6 +206,7 @@ const EMPTY_BUILDER_ELEMENTS = {
   balance: 'none',
   switchback: false,
   innieoutie: false,
+  turncoat: false,
   midloop: 'none',
   slither: 'none',
   vslither: false,
@@ -242,6 +243,7 @@ export function builderPresetForPath(path) {
   if (g === 'Loops Originals') {
     if (sub === 'Switchback') return { ...EMPTY_BUILDER_ELEMENTS, switchback: true };
     if (sub === 'Innie & Outie') return { ...EMPTY_BUILDER_ELEMENTS, innieoutie: true };
+    if (sub === 'Turncoat') return { ...EMPTY_BUILDER_ELEMENTS, turncoat: true };
     return null;
   }
   if (g === 'Labs') {

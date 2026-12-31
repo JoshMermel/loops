@@ -22,6 +22,7 @@ import { mukkonnRules } from './mukkonn_rules.js';
 import { maxiloopRules } from './maxiloop_rules.js';
 import { switchbackRules } from './switchback_rules.js';
 import { innieOutieRules } from './innieoutie_rules.js';
+import { turncoatRules } from './turncoat_rules.js';
 
 const RULE_BUNDLES = new Map([
   ['slitherlink', slitherlinkRules],
@@ -43,6 +44,7 @@ const RULE_BUNDLES = new Map([
   ['maxiloop', maxiloopRules],
   ['switchback', switchbackRules],
   ['innieoutie', innieOutieRules],
+  ['turncoat', turncoatRules],
 ]);
 
 /** Canonical variant descriptors with full worker-only rule & explainer hooks attached. */

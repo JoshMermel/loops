@@ -267,7 +267,7 @@ export const MANIFEST_META = {
     {
       name: 'Loops Originals',
       icon: '✨',
-      blurb: 'Original single-loop puzzle genres invented for Loops — Switchback and Innie & Outie.',
+      blurb: 'Original single-loop puzzle genres invented for Loops — Switchback, Innie & Outie, and Turncoat.',
       subs: {
         Switchback: {
           icon: '⚡',
@@ -276,6 +276,10 @@ export const MANIFEST_META = {
         'Innie & Outie': {
           icon: '◐',
           blurb: 'Turn 90° at every badge — solid Innie badges are surrounded by 3 Inside squares and 1 Outside; hollow Outie rings by 3 Outside squares and 1 Inside.',
+        },
+        Turncoat: {
+          icon: '●◆',
+          blurb: 'Go straight through every badge — same type shares one straight segment; opposite types alternate across turns.',
         },
       },
     },
@@ -1871,6 +1875,34 @@ addMultiTierBook({
   tiers: '4,8,8,4',
   blurb: '24 Innie & Outie tasting puzzles (8×8) across Beginner through Expert — turn 90° at every badge with 3 Inside (solid Innie) or 3 Outside (hollow Outie) squares around it.',
   pools: [{ group: 'labs-innieoutie', pool: 'innieoutie_8x8', cols: 8, rows: 8, style: 'innieoutie', needs: [6, 12, 12, 6], budgetSec: 120, perPuzzleMs: 8000 }],
+});
+
+BOOK_RECIPES.push({
+  id: 'turncoat-intro',
+  name: 'Turncoat intro',
+  label: '🌱 Intro (6×6)',
+  group: 'Loops Originals',
+  sub: 'Turncoat',
+  glob: 'intro_turncoat_6x6',
+  limit: 24,
+  onlyTier: 'Beginner',
+  blurb: 'Small 6×6 Beginner Turncoat warm-ups, easiest first.',
+});
+POOL_JOBS.push(
+  makePoolJob({ group: 'labs-turncoat', pool: 'intro_turncoat_6x6', cols: 6, rows: 6, style: 'turncoat', tier: 'Beginner', total: 30, budgetSec: 60, perPuzzleMs: 6000 }),
+);
+
+addMultiTierBook({
+  id: 'turncoat-8x8',
+  name: 'Turncoat (8×8)',
+  label: '●◆ Turncoat (8×8 + 10×12)',
+  group: 'Loops Originals',
+  sub: 'Turncoat',
+  tiers: '4,8,8,4',
+  bonusCount: 4,
+  blurb: '24 Turncoat tasting puzzles (8×8) across Beginner through Expert, plus 4 big 10×12 desktop bonus boards — go straight through every badge, alternating circle and diamond shafts around the loop.',
+  pools: [{ group: 'labs-turncoat', pool: 'turncoat_8x8', cols: 8, rows: 8, style: 'turncoat', needs: [6, 12, 12, 6], budgetSec: 180, perPuzzleMs: 8000 }],
+  bonusPools: [{ group: 'labs-turncoat', pool: 'turncoat_10x12', cols: 10, rows: 12, style: 'turncoat', total: 6, budgetSec: 240, perPuzzleMs: 25000 }],
 });
 
 

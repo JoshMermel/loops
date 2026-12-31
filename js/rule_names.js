@@ -288,6 +288,18 @@ export const RULE_NAMES = {
   sbForcedEndSide: 'Forced bend side',
   sbReachIntersect: 'Switchback reachability',
 
+  // ---- Turncoat
+  tcBorder: 'Border Turncoat',
+  tcAdjOpposite: 'Adjacent opposite Turncoat',
+  tcStraight: 'Turncoat straight-through',
+  tcOppositeBlocker: 'Turncoat straight blocker',
+  tcNoSameTurn: 'Turncoat turn switch',
+  tcSameAdjBridge: 'Adjacent same-type shaft',
+  tcOneSidedAxis: 'Turncoat one-sided axis',
+  tcColorCorridor: 'Turncoat corridor block',
+  tcAxisColorReach: 'Turncoat axis reachability',
+  tcColorReach: 'Turncoat color reachability',
+
   // ---- Innie & Outie
   iioBorderOutie: 'Border Outie',
   iioTurnAxis: 'Innie & Outie 90° turn',
