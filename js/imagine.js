@@ -125,6 +125,12 @@ import {
 import {
   findEasySwitchbackStep, findMediumSwitchbackStep,
 } from './variants/switchback_rules.js';
+import {
+  isInnieOutieEdge, innieOutieContradiction, firstUnsatisfiedInnieOutie, firstUnsatisfiedInnieOutieOnClose,
+} from './variants/innieoutie.js';
+import {
+  findEasyInnieOutieStep, findMediumInnieOutieStep,
+} from './variants/innieoutie_rules.js';
 
 // Explicit per-variant fast path (mirrors js/logic.js propagate()) to avoid virtual dispatch in lookahead.
 export const isFrontierEdge = (P, st, x) => (
@@ -146,6 +152,7 @@ export const isFrontierEdge = (P, st, x) => (
   || isMukkonnEdge(P, x)
   || isMaxiloopEdge(P, x)
   || isSwitchbackEdge(P, x)
+  || isInnieOutieEdge(P, x)
 );
 
 export const LOCAL_MAX = 63;  // imagineLocal (60..63) sits in Hard after direct named Hard rules (<= 58)
@@ -169,6 +176,7 @@ const MEDIUM_INNER_RULES = new Set([
   'vslitherCornerOverflow', 'vslitherForcedShare', 'vslitherCornerExit', 'vslitherAdjDiff',
   'mukkonnClueClash', 'mukkonnLoopClose', 'mukkonnTrappedDot',
   'maxiBorderBound', 'maxiNoEarlyExit', 'maxiMustSpan', 'maxiBlockMax',
+  'iioDiagSame', 'iioEdgeMajority', 'iioAdjTransfer', 'iioMinorityEscape',
   'sbFarEndTurn', 'sbOneSidedAxis', 'sbForcedEndSide',
 ]);
 
@@ -809,6 +817,12 @@ export function easyContradiction(P, st, scope = null) {
     if (sbc) return sbc;
   }
 
+  // 3u. Innie & Outie 90°-turn or quadrant shade-count contradiction
+  if (P.hasInnieOutie) {
+    const iioc = innieOutieContradiction(P, st);
+    if (iioc) return iioc;
+  }
+
   // 4. Early closed loop (or 2 cycles) — skip when no E_ON edge was added in the hypothesis
   if (scope) {
     if (!scope.checkCycle) return null;
@@ -990,6 +1004,13 @@ export function easyContradiction(P, st, scope = null) {
       if (badSb >= 0) {
         const sbc = switchbackContradiction(P, st);
         return sbc || { kind: 'earlyClose', sbIdx: badSb };
+      }
+    }
+    if (P.hasInnieOutie) {
+      const badIio = firstUnsatisfiedInnieOutie(P, e);
+      if (badIio >= 0) {
+        const iioc = innieOutieContradiction(P, st);
+        return iioc || { kind: 'earlyClose', iioIdx: badIio };
       }
     }
   }
@@ -1224,6 +1245,10 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
   }
   if (P.hasSwitchback) {
     const emitted = findEasySwitchbackStep(P, st, tryEmit);
+    if (emitted) return emitted;
+  }
+  if (P.hasInnieOutie) {
+    const emitted = findEasyInnieOutieStep(P, st, tryEmit);
     if (emitted) return emitted;
   }
 
@@ -1490,6 +1515,10 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
       const emitted = findMediumSwitchbackStep(P, st, tryEmit);
       if (emitted) return emitted;
     }
+    if (P.hasInnieOutie) {
+      const emitted = findMediumInnieOutieStep(P, st, tryEmit);
+      if (emitted) return emitted;
+    }
   }
 
   // 8. noEarlyClose (skip when no E_ON / LOOP cell has been added in this hypothesis)
@@ -1551,7 +1580,8 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
     const mkIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || blockIdx >= 0 || drIdx >= 0 || wwIdx >= 0 || vsIdx >= 0) ? -1 : firstUnsatisfiedMukkonnOnClose(P, st, x);
     const mxIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || blockIdx >= 0 || drIdx >= 0 || wwIdx >= 0 || vsIdx >= 0 || mkIdx >= 0) ? -1 : firstUnsatisfiedMaxiloopOnClose(P, st, x);
     const sbIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || blockIdx >= 0 || drIdx >= 0 || wwIdx >= 0 || vsIdx >= 0 || mkIdx >= 0 || mxIdx >= 0) ? -1 : firstUnsatisfiedSwitchbackOnClose(P, st, x);
-    if (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || blockIdx >= 0 || drIdx >= 0 || wwIdx >= 0 || vsIdx >= 0 || mkIdx >= 0 || mxIdx >= 0 || sbIdx >= 0) {
+    const iioIdx = (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || blockIdx >= 0 || drIdx >= 0 || wwIdx >= 0 || vsIdx >= 0 || mkIdx >= 0 || mxIdx >= 0 || sbIdx >= 0) ? -1 : firstUnsatisfiedInnieOutieOnClose(P, st, x);
+    if (pathVerts < loopCount || slFace >= 0 || midIdx >= 0 || castleIdx >= 0 || corralIdx >= 0 || inoutIdx >= 0 || myopiaIdx >= 0 || gwIdx >= 0 || shIdx >= 0 || blIdx >= 0 || rvIdx >= 0 || dtIdx >= 0 || blockIdx >= 0 || drIdx >= 0 || wwIdx >= 0 || vsIdx >= 0 || mkIdx >= 0 || mxIdx >= 0 || sbIdx >= 0 || iioIdx >= 0) {
       const info = slFace >= 0 ? { edge: x, a, b, slitherFace: slFace }
         : midIdx >= 0 ? { edge: x, a, b, midIdx }
         : castleIdx >= 0 ? { edge: x, a, b, castleIdx }
@@ -1570,6 +1600,7 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
         : mkIdx >= 0 ? { edge: x, a, b, mkIdx }
         : mxIdx >= 0 ? { edge: x, a, b, mxIdx }
         : sbIdx >= 0 ? { edge: x, a, b, sbIdx }
+        : iioIdx >= 0 ? { edge: x, a, b, iioIdx }
         : { edge: x, a, b };
       const step = tryEmit('noEarlyClose', [['e', x, E_OFF]], info);
       if (step) return step;
@@ -2173,6 +2204,9 @@ function candidateEdges(P, st, frontierOnly = false) {
         if (x >= 0 && edgeA[x] >= 0) { near[edgeA[x]] = 1; near[edgeB[x]] = 1; }
       }
     }
+  }
+  if (P.hasInnieOutie) {
+    for (let k = 0; k < P.innieoutie.length; k++) near[P.innieoutie[k].cell] = 1;
   }
   if (P.hasRegionVisits) {
     for (let k = 0; k < P.regionVisits.length; k++) {

@@ -205,6 +205,7 @@ const EMPTY_BUILDER_ELEMENTS = {
   shingoki: 'none',
   balance: 'none',
   switchback: false,
+  innieoutie: false,
   midloop: 'none',
   slither: 'none',
   vslither: false,
@@ -238,11 +239,15 @@ const FAMILY_PRESET = {
 export function builderPresetForPath(path) {
   if (!Array.isArray(path) || !path.length) return null;
   const [g, sub, sub2] = path;
+  if (g === 'Loops Originals') {
+    if (sub === 'Switchback') return { ...EMPTY_BUILDER_ELEMENTS, switchback: true };
+    if (sub === 'Innie & Outie') return { ...EMPTY_BUILDER_ELEMENTS, innieoutie: true };
+    return null;
+  }
   if (g === 'Labs') {
     if (sub === 'Myopia') return { ...EMPTY_BUILDER_ELEMENTS, myopia: 'standard' };
     if (sub === 'Vertex Slitherlink') return { ...EMPTY_BUILDER_ELEMENTS, vslither: true };
     if (sub === 'Maxi Loop') return { ...EMPTY_BUILDER_ELEMENTS, regions: 'maxiloop' };
-    if (sub === 'Switchback') return { ...EMPTY_BUILDER_ELEMENTS, switchback: true };
     return null;
   }
   if (g === 'Simple Loop') {

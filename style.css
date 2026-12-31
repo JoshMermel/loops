@@ -624,6 +624,23 @@ button.ghost { background: transparent; }
 :root[data-theme="dark"] :is(#board, .help-fig) .sb-badge.bad .sb-glyph { stroke: #ff9494; }
 #board .sb-badge.done :is(.sb-ring, .sb-glyph),
 #board.solved .sb-badge :is(.sb-ring, .sb-glyph) { stroke-opacity: 0.36; }
+
+/* Innie & Outie majority-color 90° corner badges — synced to Inside/Outside shading tokens in light & dark mode */
+:is(#board, .help-fig) .iio-badge { pointer-events: none; }
+:is(#board, .help-fig) .iio-halo { fill: var(--cell-bg); }
+:is(#board, .help-fig) .iio-in .iio-ring { fill: #149688; stroke: #0f766e; stroke-width: 1.8; }
+:is(#board, .help-fig) .iio-in .iio-pip { fill: #ffffff; opacity: 0.92; }
+:is(#board, .help-fig) .iio-out .iio-ring { fill: #fff5e6; stroke: #d97706; stroke-width: 2.6; }
+:root[data-theme="dark"] :is(#board, .help-fig) .iio-in .iio-ring { fill: #2bb886; stroke: #34d399; }
+:root[data-theme="dark"] :is(#board, .help-fig) .iio-in .iio-pip { fill: #072219; }
+:root[data-theme="dark"] :is(#board, .help-fig) .iio-out .iio-ring { fill: #2c1a36; stroke: #e09bf5; }
+:is(#board, .help-fig) .iio-badge.bad .iio-ring { fill: #fde8e8; stroke: var(--clue-bad); stroke-width: 2.8; }
+:is(#board, .help-fig) .iio-badge.bad .iio-pip { fill: var(--clue-bad); }
+:root[data-theme="dark"] :is(#board, .help-fig) .iio-badge.bad .iio-ring { fill: #4a151b; stroke: var(--clue-bad); }
+:root[data-theme="dark"] :is(#board, .help-fig) .iio-badge.bad .iio-pip { fill: #ff9494; }
+#board .iio-badge.done,
+#board.solved .iio-badge { opacity: 0.42; }
+
 svg [hidden] { display: none; }
 .help-fig .hr-num {
   fill: var(--clue-ink); font-size: 13px; font-weight: 700;
@@ -1328,6 +1345,13 @@ svg [hidden] { display: none; }
 :root #print-root .print-rule-card .help-fig .sb-glyph { fill: none; stroke: #111; stroke-linecap: round; stroke-linejoin: round; }
 :root #print-root .print-rule-card .help-fig .sb-badge.bad .sb-ring { fill: #fff; stroke: #555; stroke-dasharray: 3 2; }
 :root #print-root .print-rule-card .help-fig .sb-badge.bad .sb-glyph { stroke: #555; }
+:root #print-root .print-rule-card .help-fig .iio-badge { pointer-events: none; }
+:root #print-root .print-rule-card .help-fig .iio-halo { fill: #fff; }
+:root #print-root .print-rule-card .help-fig .iio-in .iio-ring { fill: #111; stroke: #111; stroke-width: 1.5; }
+:root #print-root .print-rule-card .help-fig .iio-in .iio-pip { fill: #fff; }
+:root #print-root .print-rule-card .help-fig .iio-out .iio-ring { fill: #fff; stroke: #111; stroke-width: 2.3; }
+:root #print-root .print-rule-card .help-fig .iio-badge.bad .iio-ring { fill: #fff; stroke: #555; stroke-dasharray: 3 2; }
+:root #print-root .print-rule-card .help-fig .iio-badge.bad .iio-pip { fill: #555; }
 :root #print-root .print-rule-card .help-fig .region-borders { fill: none; stroke: #111; stroke-width: 3; stroke-linecap: square; stroke-linejoin: miter; }
 :root #print-root .print-rule-card .help-fig .region-bad { fill: rgba(0, 0, 0, 0.08); stroke: #555; stroke-width: 2.4; stroke-dasharray: 4 3; stroke-linejoin: round; }
 :root #print-root .print-rule-card .help-fig .detour-num { fill: #111; stroke: #fff; font-weight: 700; text-anchor: middle; dominant-baseline: central; }

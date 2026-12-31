@@ -700,6 +700,21 @@
       }
     },
     {
+      "name": "Loops Originals",
+      "icon": "✨",
+      "blurb": "Original single-loop puzzle genres invented for Loops — Switchback and Innie & Outie.",
+      "subs": {
+        "Switchback": {
+          "icon": "⚡",
+          "blurb": "Go straight through every badge — U means both ends of that straight segment bend to the same side; Z means opposite sides."
+        },
+        "Innie & Outie": {
+          "icon": "◐",
+          "blurb": "Turn 90° at every badge — solid Innie badges are surrounded by 3 Inside squares and 1 Outside; hollow Outie rings by 3 Outside squares and 1 Inside."
+        }
+      }
+    },
+    {
       "name": "Labs",
       "icon": "🧪",
       "blurb": "Experimental loop genres and Stuck Endgames — solver-stall workshops and new ideas.",
@@ -727,10 +742,6 @@
         "Maxi Loop": {
           "icon": "📏",
           "blurb": "Visit every dot across bordered rooms — each corner number tells the exact longest unbroken stay (consecutive dots, turns allowed) inside that room."
-        },
-        "Switchback": {
-          "icon": "⚡",
-          "blurb": "Go straight through every badge — U means both ends of that straight segment bend to the same side; Z means opposite sides."
         },
         "Stuck Endgames": {
           "icon": "🔍",
@@ -4624,7 +4635,7 @@
       "tiers": {
         "Beginner": 24
       },
-      "group": "Labs",
+      "group": "Loops Originals",
       "sub": "Switchback",
       "blurb": "Small 6×6 Beginner Switchback warm-ups, easiest first."
     },
@@ -4641,7 +4652,7 @@
         "Hard": 200,
         "Expert": 60
       },
-      "group": "Labs",
+      "group": "Loops Originals",
       "sub": "Switchback",
       "blurb": "500 Switchback puzzles (8×8) across Beginner through Expert, plus 10 larger 10×10 bonus boards — go straight through every badge with matching (U) or opposite (Z) segment ends."
     },
@@ -4658,9 +4669,40 @@
         "Hard": 13,
         "Expert": 6
       },
-      "group": "Labs",
+      "group": "Loops Originals",
       "sub": "Switchback",
       "blurb": "24 big-board 10×16 Switchback puzzles (Beginner through Expert, leaning Hard & Expert) — built for desktop play with long straight shafts and cross-board parity."
+    },
+    {
+      "id": "innieoutie-intro",
+      "name": "Innie & Outie intro",
+      "label": "🌱 Intro (6×6)",
+      "file": "data/innieoutie-intro.csv",
+      "count": 24,
+      "v": "4c1039b061",
+      "tiers": {
+        "Beginner": 24
+      },
+      "group": "Loops Originals",
+      "sub": "Innie & Outie",
+      "blurb": "Small 6×6 Beginner Innie & Outie warm-ups, easiest first."
+    },
+    {
+      "id": "innieoutie-8x8",
+      "name": "Innie & Outie (8×8)",
+      "label": "◐ Innie & Outie (8×8)",
+      "file": "data/innieoutie-8x8.csv",
+      "count": 24,
+      "v": "83a125bae0",
+      "tiers": {
+        "Beginner": 4,
+        "Medium": 8,
+        "Hard": 8,
+        "Expert": 4
+      },
+      "group": "Loops Originals",
+      "sub": "Innie & Outie",
+      "blurb": "24 Innie & Outie tasting puzzles (8×8) across Beginner through Expert — turn 90° at every badge with 3 Inside (solid Innie) or 3 Outside (hollow Outie) squares around it."
     },
     {
       "id": "armory",
@@ -4668,9 +4710,9 @@
       "label": "Armory",
       "group": "Hidden",
       "file": "data/armory.csv",
-      "count": 206,
+      "count": 212,
       "hidden": true,
-      "v": "9b41338a3d"
+      "v": "0f765e12ae"
     }
   ]
 }

@@ -522,16 +522,18 @@ test('js/bookpicker.js resolves nested hierarchy, single-child unwrapping, and b
   assert.equal(flatPlan.mode, 'flat');
   assert.deepEqual(flatPlan.jumps.map((j) => j.label), ['1–100', '101–150']);
 
-  // Scoped Random puzzle selection helpers: root excludes Labs & files, sub-paths scope accurately, prefers unsolved
+  // Scoped Random puzzle selection helpers: root includes Loops Originals, excludes Labs & files, sub-paths scope accurately, prefers unsolved
   const randBooks = [
     { id: 'm1', group: 'Masyu', sub: 'Classic', count: 10 },
     { id: 's1', group: 'Slitherlink', sub: 'Classic', count: 10 },
+    { id: 'orig1', group: 'Loops Originals', sub: 'Switchback', count: 24 },
     { id: 'lab1', group: 'Labs', count: 24 },
     { id: 'file:custom', group: 'Puzzle Builder', count: 5 },
     { id: 'armory', group: 'Hidden', hidden: true, count: 50 },
   ];
-  assert.deepEqual(booksUnderPickerPath(randBooks, []).map((b) => b.id), ['m1', 's1']);
+  assert.deepEqual(booksUnderPickerPath(randBooks, []).map((b) => b.id), ['m1', 's1', 'orig1']);
   assert.deepEqual(booksUnderPickerPath(randBooks, ['Slitherlink']).map((b) => b.id), ['s1']);
+  assert.deepEqual(booksUnderPickerPath(randBooks, ['Loops Originals']).map((b) => b.id), ['orig1']);
   assert.deepEqual(booksUnderPickerPath(randBooks, ['Labs']).map((b) => b.id), ['lab1']);
   // pickRandomBook prefers books with unsolved puzzles remaining, falling back when all are solved
   assert.equal(pickRandomBook([randBooks[0], randBooks[1]], { m1: 10, s1: 3 }, () => 0).id, 's1');
@@ -970,7 +972,9 @@ test('renderBookPickerDom binds onPrefetch on book rows and single-book cards wh
     assert.equal(builderPresetForPath(['Labs', 'Water Walk']), null);
     assert.equal(builderPresetForPath(['Labs', 'Vertex Slitherlink']).vslither, true);
     assert.equal(builderPresetForPath(['Labs', 'Maxi Loop']).regions, 'maxiloop');
-    assert.equal(builderPresetForPath(['Labs', 'Switchback']).switchback, true);
+    assert.equal(builderPresetForPath(['Loops Originals', 'Switchback']).switchback, true);
+    assert.equal(builderPresetForPath(['Loops Originals', 'Innie & Outie']).innieoutie, true);
+    assert.equal(builderPresetForPath(['Loops Originals']), null);
     assert.equal(builderPresetForPath(['Simple Loop', 'Detour']).regions, 'detour');
     assert.equal(builderPresetForPath(['Slitherlink', 'Sheep & Wolves']).uchisoto, true);
     const hyb = builderPresetForPath(['Corral', 'Hybrids', 'Slitherlink']);

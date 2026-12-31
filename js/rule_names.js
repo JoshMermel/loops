@@ -288,6 +288,16 @@ export const RULE_NAMES = {
   sbForcedEndSide: 'Forced bend side',
   sbReachIntersect: 'Switchback reachability',
 
+  // ---- Innie & Outie
+  iioBorderOutie: 'Border Outie',
+  iioTurnAxis: 'Innie & Outie 90° turn',
+  iioQuadComplete: 'Corner shade count',
+  iioAdjOpposite: 'Adjacent Innie & Outie',
+  iioDiagSame: 'Diagonal same-type corners',
+  iioEdgeMajority: 'Crossed edge majority',
+  iioAdjTransfer: 'Adjacent corner transfer',
+  iioMinorityEscape: 'Corner escape',
+
   // ---- Cross-genre Hybrids
   corralThroughSlither3: 'Corral ray meets Slitherlink 3',
   slitherBlackCorner: 'Black circle on Slitherlink 2',

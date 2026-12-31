@@ -22,6 +22,7 @@ import { allowedGeradeweg } from './geradeweg.js';
 import { allowedShingoki } from './shingoki.js';
 import { allowedBalance } from './balance.js';
 import { allowedSwitchback } from './switchback.js';
+import { allowedInnieOutie } from './innieoutie.js';
 import { allVslitherClues } from './vslither.js';
 import {
   extractCycleOrder, randomOrganicRegions, randomEntryExitPartition,
@@ -39,6 +40,7 @@ export const BUILDER_DEFAULTS = {
   shingoki: 'none',     // 'none' | 'wb' | 'gray' | 'allgray' | 'white' | 'black'
   balance: 'none',      // 'none' | 'wb' | 'unnumbered' | 'white' | 'black'
   switchback: false,
+  innieoutie: false,
   circleMix: 0.5,       // Black/Dark fraction (0.15..0.85) when any W/B vertex genre is in 'wb' mode
   midloop: 'none',      // 'none' | 'both' | 'even' | 'odd'
   slither: 'none',      // 'none' | 'standard' | 'all3' | 'odd' | 'no3'
@@ -62,6 +64,7 @@ export const ELEMENT_LABELS = {
   shingoki: 'Shingoki',
   balance: 'Balance Loop',
   switchback: 'Switchback',
+  innieoutie: 'Innie & Outie',
   midloop: 'Mid-loop',
   slither: 'Slitherlink',
   vslither: 'Vertex Slitherlink',
@@ -121,6 +124,7 @@ export function normalizeRecipe(raw = {}) {
   if (!VALID_SHINGOKI_SUBS.includes(r.shingoki)) r.shingoki = 'none';
   if (!VALID_BALANCE_SUBS.includes(r.balance)) r.balance = 'none';
   r.switchback = Boolean(r.switchback);
+  r.innieoutie = Boolean(r.innieoutie);
   const mixN = Number(r.circleMix);
   r.circleMix = Number.isFinite(mixN) ? Math.max(0.15, Math.min(0.85, mixN)) : 0.5;
   if (r.midloop === true) r.midloop = 'both';
@@ -172,6 +176,7 @@ export function activeElementsOf(recipe) {
   if (recipe.shingoki !== 'none') out.push('shingoki');
   if (recipe.balance !== 'none') out.push('balance');
   if (recipe.switchback) out.push('switchback');
+  if (recipe.innieoutie) out.push('innieoutie');
   if (recipe.midloop !== 'none') out.push('midloop');
   if (recipe.slither !== 'none') out.push('slither');
   if (recipe.vslither) out.push('vslither');
@@ -211,6 +216,7 @@ export function describeRecipe(rawRecipe) {
   if (recipe.shingoki !== 'none') parts.push(`Shingoki${subMap[recipe.shingoki] || ''}`);
   if (recipe.balance !== 'none') parts.push(`Balance Loop${subMap[recipe.balance] || ''}`);
   if (recipe.switchback) parts.push('Switchback');
+  if (recipe.innieoutie) parts.push('Innie & Outie');
   if (recipe.midloop !== 'none') {
     const ms = { both: '', even: ' (All Even)', odd: ' (All Odd)' }[recipe.midloop] || '';
     parts.push(`Mid-loop${ms}`);
@@ -295,6 +301,9 @@ function matchBuiltinStyle(recipe, symLayout) {
     if (el === 'switchback' && !recipe.fullBoard && !recipe.swiss) {
       return { style: 'switchback', layout: symLayout, targetMix: null };
     }
+    if (el === 'innieoutie' && !recipe.fullBoard && !recipe.swiss) {
+      return { style: 'innieoutie', layout: symLayout, targetMix: null };
+    }
     if (el === 'midloop') {
       if (recipe.midloop === 'even' && !recipe.fullBoard && !recipe.swiss && symLayout === 'none') return { style: 'midloop-even', layout: 'none', targetMix: null };
       if (recipe.midloop === 'odd' && !recipe.fullBoard && !recipe.swiss && symLayout === 'none') return { style: 'midloop-odd', layout: 'none', targetMix: null };
@@ -357,6 +366,7 @@ function assembleFromUnits(recipe, name, units, { baseVoids = [], regions = null
   const shingoki = [];
   const balance = [];
   const switchback = [];
+  const innieoutie = [];
   const midloop = [];
   const slither = [];
   const vslither = [];
@@ -378,6 +388,7 @@ function assembleFromUnits(recipe, name, units, { baseVoids = [], regions = null
         case 'shingoki': shingoki.push(it.data); break;
         case 'balance': balance.push(it.data); break;
         case 'switchback': switchback.push(it.data); break;
+        case 'innieoutie': innieoutie.push(it.data); break;
         case 'midloop': midloop.push(it.data); break;
         case 'slither': slither.push(it.data); break;
         case 'vslither': vslither.push(it.data); break;
@@ -405,6 +416,7 @@ function assembleFromUnits(recipe, name, units, { baseVoids = [], regions = null
     ...(shingoki.length ? { shingoki } : {}),
     ...(balance.length ? { balance } : {}),
     ...(switchback.length ? { switchback } : {}),
+    ...(innieoutie.length ? { innieoutie } : {}),
     ...(midloop.length ? { midloop } : {}),
     ...(slither.length ? { slither } : {}),
     ...(vslither.length ? { vslither } : {}),
@@ -744,6 +756,12 @@ function extractComposableUnits(recipe, empty, edges, symLayout, castleInit, ran
     vPoolsByFam.set('switchback', new Map(raw.map((data) => [vKey(data.r, data.c), { kind: 'switchback', data }])));
     vSubKeyOf.set('switchback', (it) => `switchback:${it.data.t}`);
   }
+  if (recipe.innieoutie) {
+    const raw = allowedInnieOutie(rows, cols, edges).filter((cl) => !usedVertex.has(vKey(cl.r, cl.c)));
+    vertexFamilies.push('innieoutie');
+    vPoolsByFam.set('innieoutie', new Map(raw.map((data) => [vKey(data.r, data.c), { kind: 'innieoutie', data }])));
+    vSubKeyOf.set('innieoutie', (it) => `innieoutie:${it.data.t}`);
+  }
 
   if (vertexFamilies.length === 1) {
     const fam = vertexFamilies[0];
@@ -972,6 +990,7 @@ export function requiredSubKeysOf(recipe) {
   else if (recipe.shingoki === 'gray') req.push('shingoki:G');
   if (recipe.balance === 'wb' || recipe.balance === 'unnumbered') req.push('balance:W', 'balance:B');
   if (recipe.switchback) req.push('switchback:U', 'switchback:S');
+  if (recipe.innieoutie) req.push('innieoutie:I', 'innieoutie:O');
   if (recipe.corral === 'inout') req.push('corral:I', 'corral:O');
   else if (recipe.corral === 'inout-gray') req.push('corral:G');
   if (recipe.castle === 'mixed') req.push('castle:W', 'castle:B');
@@ -1012,6 +1031,10 @@ export function recipeMatchesPuzzle(recipe, P) {
   if (recipe.switchback) {
     const sb = P.switchback || [];
     if (!sb.length || !sb.some((c) => c.t === 'U') || !sb.some((c) => c.t === 'S')) return false;
+  }
+  if (recipe.innieoutie) {
+    const io = P.innieoutie || [];
+    if (!io.length || !io.some((c) => c.t === 'I') || !io.some((c) => c.t === 'O')) return false;
   }
   if (recipe.midloop !== 'none') {
     const ml = P.midloop || [];

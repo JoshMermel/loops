@@ -2,7 +2,7 @@
 
 **Play online:** <https://joshmermelstein.com/loops/> · **[How to solve (illustrated guide)](https://joshmermelstein.com/loops/docs/how_to_solve.html)**
 
-A zero-build browser game and puzzle toolkit for **single-loop logic puzzles** — built around an exact uniqueness solver cross-checked against a brute-force reference, a human-style rule scorer, self-explaining progressive hints, a solution-first generator (CLI + in-browser Puzzle Builder), and **232 audited books (94,034 audited puzzles)**.
+A zero-build browser game and puzzle toolkit for **single-loop logic puzzles** — built around an exact uniqueness solver cross-checked against a brute-force reference, a human-style rule scorer, self-explaining progressive hints, a solution-first generator (CLI + in-browser Puzzle Builder), and **234 audited books (94,082 audited puzzles)**.
 
 ## Puzzle families
 
@@ -19,13 +19,14 @@ Every puzzle shares one core rule: draw **one single closed loop** orthogonally 
 - **Balance Loop:** visit every hexagon with **equal** straight arms at **white** hexagons and **unequal** arms at **dark** hexagons; numbers give the sum of both arms.
 - **Simple Loop:** visit **every** active dot on the grid — guided by given segments/walls, **Uchisoto** (Inside/Outside rooms by Naoki Inaba), or region-bordered sub-genres (**Entry-Exit**, **Double Back**, **Detour**).
 
-### Hybrids & Labs
+### Loops Originals, Hybrids & Labs
+- **Loops Originals:** original single-loop genres invented for Loops — **Switchback** (go straight through `U`/`Z` badges whose segment ends bend to the same or opposite side) and **Innie & Outie** (turn 90° at solid Innie / hollow Outie badges surrounded by 3 Inside / 1 Outside or 3 Outside / 1 Inside squares).
 - **Hybrids (36 books):** every pairwise combination of the 9 core families sharing one single loop, necessity-verified so every puzzle genuinely requires both rule sets.
 - **Labs:** experimental genres (`Myopia`, `Dotchi-Loop`, `Water Walk`, `Vertex Slitherlink`, `Mukkonn Enn`, `Maxi Loop`) plus **Stuck Endgames** (pre-filled solver-stall challenges across all 9 core families).
 
 ## Highlights
 
-- **232 books (94,034 audited puzzles):** Beginner intros in **Start here**, 3 Classic sizes per core family (plus giant `16×24` on Masyu and Slitherlink) across Beginner / Medium / Hard / Expert, curated Bonus themes, 36 Hybrids, and Labs.
+- **234 books (94,082 audited puzzles):** Beginner intros in **Start here**, 3 Classic sizes per core family (plus giant `16×24` on Masyu and Slitherlink) across Beginner / Medium / Hard / Expert, curated Bonus themes, **Loops Originals**, 36 Hybrids, and Labs.
 - **Self-explaining hints:** two-press progressive hints (first press highlights where to look; second press shows the full deduction, ghost marks, and step-by-step imagined chains) backed by the [illustrated Solving Guide](https://joshmermelstein.com/loops/docs/how_to_solve.html).
 - **In-browser Puzzle Builder:** compose arbitrary sizes, difficulties, twists, symmetries, Swiss cheese holes, and multi-genre hybrids on demand in a Web Worker.
 - **Play comfort:** drag/tap edge drawing, square shading, auto-rotation + manual `↻ Turn`, optional **Auto-X**, **Auto-Shade**, multi-color separate lines, dark mode, solve timer, printable B&W booklets (A4 / Letter with answer keys), and opt-in **Offline play** (`sw.js`).

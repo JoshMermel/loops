@@ -369,6 +369,12 @@ export function wireBuilderUI({
         disabled: searching,
         onClick: () => setRecipe({ switchback: !norm.switchback }),
       }),
+      makePill({
+        label: 'Innie & Outie ◐',
+        active: norm.innieoutie,
+        disabled: searching,
+        onClick: () => setRecipe({ innieoutie: !norm.innieoutie }),
+      }),
     );
     vertGrp.append(vertHead, vertPills);
     if (norm.masyu !== 'none') {

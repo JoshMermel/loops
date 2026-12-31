@@ -80,6 +80,7 @@ import { vslitherVariant } from './vslither.js';
 import { mukkonnVariant } from './mukkonn.js';
 import { maxiloopVariant } from './maxiloop.js';
 import { switchbackVariant } from './switchback.js';
+import { innieOutieVariant } from './innieoutie.js';
 
 export const VARIANTS = Object.freeze([
   corralVariant,
@@ -100,6 +101,7 @@ export const VARIANTS = Object.freeze([
   mukkonnVariant,
   maxiloopVariant,
   switchbackVariant,
+  innieOutieVariant,
 ]);
 
 /** Canonical CSV / symmetryKey / RULES registration order (preserves exact hashes & rule tie-breaks). */
@@ -122,6 +124,7 @@ export const VARIANTS_CANONICAL = Object.freeze([
   mukkonnVariant,
   maxiloopVariant,
   switchbackVariant,
+  innieOutieVariant,
 ]);
 
 /** Return the ordered list of variant descriptors active on puzzle `P`. */

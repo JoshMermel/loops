@@ -913,4 +913,86 @@ export const HELP_CARDS_HTML = `
               </figure>
             </div>
           </div>
+          <div class="help-rule-card" id="help-card-innieoutie-innie" hidden>
+            <div class="help-rule-title">Innie Corner</div>
+            <p class="help-rule-desc">Make a <b>90° turn</b> at the solid badge with <b>3 Inside squares and 1 Outside square</b> around it (off-board counts as Outside).</p>
+            <div class="help-diagrams">
+              <figure class="help-fig">
+                <svg viewBox="0 0 112 88" aria-label="Valid Innie corner: 90 degree turn surrounded by 3 Inside squares and 1 Outside square">
+                  <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
+                  <rect x="23" y="22" width="22" height="22" fill="var(--face-in)"/>
+                  <rect x="23" y="44" width="22" height="22" fill="var(--face-in)"/>
+                  <rect x="45" y="44" width="22" height="22" fill="var(--face-in)"/>
+                  <rect x="45" y="22" width="22" height="22" fill="var(--face-out)"/>
+                  <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
+                  <g class="hr-dot"><circle cx="23" cy="22" r="1.5"/><circle cx="45" cy="22" r="1.5"/><circle cx="67" cy="22" r="1.5"/><circle cx="89" cy="22" r="1.5"/><circle cx="23" cy="44" r="1.5"/><circle cx="67" cy="44" r="1.5"/><circle cx="89" cy="44" r="1.5"/><circle cx="23" cy="66" r="1.5"/><circle cx="45" cy="66" r="1.5"/><circle cx="67" cy="66" r="1.5"/><circle cx="89" cy="66" r="1.5"/></g>
+                  <path class="hr-line" d="M23 22H45V44H67V66H23Z"/>
+                  <g class="iio-badge iio-in" transform="translate(45,44)">
+                    <circle class="iio-halo" r="7.4"/>
+                    <circle class="iio-ring" r="6.4"/>
+                    <circle class="iio-pip" r="2.2"/>
+                  </g>
+                </svg>
+                <figcaption class="ok-text">✓ 3 Inside, 1 Outside</figcaption>
+              </figure>
+              <figure class="help-fig">
+                <svg viewBox="0 0 112 88" aria-label="Invalid Innie corner: only 1 Inside square and 3 Outside squares">
+                  <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
+                  <rect x="23" y="22" width="22" height="22" fill="var(--face-out)"/>
+                  <rect x="45" y="22" width="22" height="22" fill="var(--face-out)"/>
+                  <rect x="23" y="44" width="22" height="22" fill="var(--face-out)"/>
+                  <rect x="45" y="44" width="44" height="22" fill="var(--face-in)"/>
+                  <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
+                  <g class="hr-dot"><circle cx="23" cy="22" r="1.5"/><circle cx="45" cy="22" r="1.5"/><circle cx="67" cy="22" r="1.5"/><circle cx="89" cy="22" r="1.5"/><circle cx="23" cy="44" r="1.5"/><circle cx="67" cy="44" r="1.5"/><circle cx="89" cy="44" r="1.5"/><circle cx="23" cy="66" r="1.5"/><circle cx="45" cy="66" r="1.5"/><circle cx="67" cy="66" r="1.5"/><circle cx="89" cy="66" r="1.5"/></g>
+                  <path class="hr-line-bad" d="M45 44H89V66H45Z"/>
+                  <g class="iio-badge iio-in bad" transform="translate(45,44)">
+                    <circle class="iio-halo" r="7.4"/>
+                    <circle class="iio-ring" r="6.4"/>
+                    <circle class="iio-pip" r="2.2"/>
+                  </g>
+                </svg>
+                <figcaption class="bad-text">✕ Only 1 Inside square</figcaption>
+              </figure>
+            </div>
+          </div>
+          <div class="help-rule-card" id="help-card-innieoutie-outie" hidden>
+            <div class="help-rule-title">Outie Corner</div>
+            <p class="help-rule-desc">Make a <b>90° turn</b> at the hollow ring with <b>3 Outside squares and 1 Inside square</b> around it (off-board counts as Outside).</p>
+            <div class="help-diagrams">
+              <figure class="help-fig">
+                <svg viewBox="0 0 112 88" aria-label="Valid Outie corner: 90 degree turn surrounded by 3 Outside squares and 1 Inside square">
+                  <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
+                  <rect x="23" y="22" width="22" height="22" fill="var(--face-out)"/>
+                  <rect x="45" y="22" width="22" height="22" fill="var(--face-out)"/>
+                  <rect x="23" y="44" width="22" height="22" fill="var(--face-out)"/>
+                  <rect x="45" y="44" width="44" height="22" fill="var(--face-in)"/>
+                  <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
+                  <g class="hr-dot"><circle cx="23" cy="22" r="1.5"/><circle cx="45" cy="22" r="1.5"/><circle cx="67" cy="22" r="1.5"/><circle cx="89" cy="22" r="1.5"/><circle cx="23" cy="44" r="1.5"/><circle cx="67" cy="44" r="1.5"/><circle cx="89" cy="44" r="1.5"/><circle cx="23" cy="66" r="1.5"/><circle cx="45" cy="66" r="1.5"/><circle cx="67" cy="66" r="1.5"/><circle cx="89" cy="66" r="1.5"/></g>
+                  <path class="hr-line" d="M45 44H89V66H45Z"/>
+                  <g class="iio-badge iio-out" transform="translate(45,44)">
+                    <circle class="iio-halo" r="7.4"/>
+                    <circle class="iio-ring" r="6.3"/>
+                  </g>
+                </svg>
+                <figcaption class="ok-text">✓ 3 Outside, 1 Inside</figcaption>
+              </figure>
+              <figure class="help-fig">
+                <svg viewBox="0 0 112 88" aria-label="Invalid Outie corner: 3 Inside squares and 1 Outside square">
+                  <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
+                  <rect x="23" y="22" width="22" height="22" fill="var(--face-in)"/>
+                  <rect x="23" y="44" width="22" height="22" fill="var(--face-in)"/>
+                  <rect x="45" y="44" width="22" height="22" fill="var(--face-in)"/>
+                  <rect x="45" y="22" width="22" height="22" fill="var(--face-out)"/>
+                  <path class="hr-grid" d="M23 22H89M23 44H89M23 66H89M23 22V66M45 22V66M67 22V66M89 22V66"/>
+                  <g class="hr-dot"><circle cx="23" cy="22" r="1.5"/><circle cx="45" cy="22" r="1.5"/><circle cx="67" cy="22" r="1.5"/><circle cx="89" cy="22" r="1.5"/><circle cx="23" cy="44" r="1.5"/><circle cx="67" cy="44" r="1.5"/><circle cx="89" cy="44" r="1.5"/><circle cx="23" cy="66" r="1.5"/><circle cx="45" cy="66" r="1.5"/><circle cx="67" cy="66" r="1.5"/><circle cx="89" cy="66" r="1.5"/></g>
+                  <path class="hr-line-bad" d="M23 22H45V44H67V66H23Z"/>
+                  <g class="iio-badge iio-out bad" transform="translate(45,44)">
+                    <circle class="iio-halo" r="7.4"/>
+                    <circle class="iio-ring" r="6.3"/>
+                  </g>
+                </svg>
+                <figcaption class="bad-text">✕ 3 Inside squares</figcaption>
+              </figure>
+            </div>
+          </div>
 `;

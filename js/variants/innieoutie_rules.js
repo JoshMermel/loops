@@ -1,0 +1,653 @@
+// Innie & Outie human-style solving rules, explainers, and lookahead helpers (worker/solver only).
+import { E_UNKNOWN, E_ON, E_OFF, FACE_IN, FACE_OUT, LOOP } from '../constants.js';
+import { canonFaceOf } from '../dual.js';
+
+function iioLabel(t) {
+  return t === 'I' ? 'Innie' : 'Outie';
+}
+
+function sideWord(fv) {
+  return fv === FACE_IN ? 'Inside' : 'Outside';
+}
+
+function faceValOf(face, fi) {
+  if (fi < 0) return FACE_OUT;
+  return face ? face[fi] : 0;
+}
+
+/**
+ * True if a 1x1 closed loop strictly around dual face `f` is impossible on `P`/`st`
+ * (either another required LOOP vertex exists outside `f`'s 4 corners, or another face is already Inside).
+ */
+function cannotBeUnitLoopAround(P, st, f, face) {
+  const fc = P.cols - 1;
+  const r = (f / fc) | 0, c = f % fc;
+  const cols = P.cols;
+  const c0 = r * cols + c;
+  const c1 = c0 + 1;
+  const c2 = c0 + cols;
+  const c3 = c2 + 1;
+  for (let i = 0; i < P.N; i++) {
+    if (i === c0 || i === c1 || i === c2 || i === c3) continue;
+    if (st.cell[i] === LOOP) return true;
+  }
+  if (face) {
+    const F = (P.rows - 1) * fc;
+    for (let g = 0; g < F; g++) {
+      if (g !== f && face[g] === FACE_IN) return true;
+    }
+  }
+  return false;
+}
+
+/** Push a unique face or edge set into `sets`. */
+function pushUnique(sets, kind, idx, val) {
+  for (let i = 0; i < sets.length; i++) {
+    if (sets[i][0] === kind && sets[i][1] === idx) return;
+  }
+  sets.push([kind, idx, val]);
+}
+
+// ------------------------------------------------------------ Beginner rules
+
+/**
+ * Beginner (weight 3): Outie on a board/void corner (both edges ON + interior square Inside)
+ * or non-corner board border (perpendicular inward edge ON, since its 2 interior squares are 1 In / 1 Out).
+ */
+export function findIioBorderOutie(P, st) {
+  if (!P.hasInnieOutie) return [];
+  const e = st.e;
+  const ed = P.ed;
+  const face = st.face || null;
+  const out = [];
+
+  for (let k = 0; k < P.innieoutie.length; k++) {
+    const cl = P.innieoutie[k];
+    if (cl.t !== 'O' || cl.extCnt < 2) continue;
+    const c4 = cl.cell * 4;
+    const sets = [];
+    let mode = null;
+    let inFace = -1;
+
+    if (cl.extCnt === 3) {
+      mode = 'corner';
+      for (let d = 0; d < 4; d++) {
+        const x = ed[c4 + d];
+        if (x >= 0 && e[x] === E_UNKNOWN) pushUnique(sets, 'e', x, E_ON);
+      }
+      for (let q = 0; q < 4; q++) {
+        if (cl.quads[q] >= 0) {
+          inFace = cl.quads[q];
+          if (st.face && face && face[inFace] === 0) pushUnique(sets, 'f', inFace, FACE_IN);
+        }
+      }
+    } else if (cl.extCnt === 2) {
+      // Find the axis that has one missing/exterior edge and one in-grid edge
+      for (let axis = 0; axis < 2; axis++) {
+        const x1 = ed[c4 + axis], x2 = ed[c4 + axis + 2];
+        if (x1 < 0 && x2 >= 0 && e[x2] === E_UNKNOWN) {
+          mode = 'border';
+          pushUnique(sets, 'e', x2, E_ON);
+        } else if (x2 < 0 && x1 >= 0 && e[x1] === E_UNKNOWN) {
+          mode = 'border';
+          pushUnique(sets, 'e', x1, E_ON);
+        }
+      }
+    }
+    if (sets.length) {
+      out.push({ sets, info: { iioIdx: k, cell: cl.cell, t: cl.t, mode, inFace } });
+    }
+  }
+  return out;
+}
+
+/**
+ * Beginner (weight 4): Every Innie & Outie badge makes a 90° turn —
+ * one drawn or blocked edge on an axis forces the opposite edge on that same axis.
+ */
+export function findIioTurnAxis(P, st) {
+  if (!P.hasInnieOutie) return [];
+  const e = st.e;
+  const ed = P.ed;
+  const out = [];
+
+  for (let k = 0; k < P.innieoutie.length; k++) {
+    const cl = P.innieoutie[k];
+    const c4 = cl.cell * 4;
+    const sets = [];
+    let hasOn = false, hasOff = false;
+    for (let axis = 0; axis < 2; axis++) {
+      const x1 = ed[c4 + axis], x2 = ed[c4 + axis + 2];
+      // Skip border-inward edge handled by iioBorderOutie when Outie sits on border
+      if (cl.t === 'O' && cl.extCnt >= 2 && (x1 < 0 || x2 < 0)) continue;
+      const v1 = x1 >= 0 ? e[x1] : E_OFF;
+      const v2 = x2 >= 0 ? e[x2] : E_OFF;
+      if (v1 === E_ON && x2 >= 0 && v2 === E_UNKNOWN) { pushUnique(sets, 'e', x2, E_OFF); hasOff = true; }
+      else if (v2 === E_ON && x1 >= 0 && v1 === E_UNKNOWN) { pushUnique(sets, 'e', x1, E_OFF); hasOff = true; }
+      else if (v1 === E_OFF && x2 >= 0 && v2 === E_UNKNOWN) { pushUnique(sets, 'e', x2, E_ON); hasOn = true; }
+      else if (v2 === E_OFF && x1 >= 0 && v1 === E_UNKNOWN) { pushUnique(sets, 'e', x1, E_ON); hasOn = true; }
+    }
+    if (sets.length) {
+      out.push({ sets, info: { iioIdx: k, cell: cl.cell, t: cl.t, hasOn, hasOff } });
+    }
+  }
+  return out;
+}
+
+/**
+ * Beginner (weight 5): Single-badge quadrant completion from known shading.
+ * Once the 1 minority quadrant is known, the remaining quadrants are majority;
+ * once 3 majority quadrants are known, the 4th is minority.
+ */
+export function findIioQuadComplete(P, st) {
+  if (!P.hasInnieOutie || !st.face) return [];
+  const face = st.face;
+  const out = [];
+
+  for (let k = 0; k < P.innieoutie.length; k++) {
+    const cl = P.innieoutie[k];
+    const maj = cl.t === 'I' ? FACE_IN : FACE_OUT;
+    const min = cl.t === 'I' ? FACE_OUT : FACE_IN;
+    let majCnt = 0, minCnt = 0;
+    const unks = [];
+    const knownMaj = [];
+    const knownMin = [];
+    for (let q = 0; q < 4; q++) {
+      const fi = cl.quads[q];
+      const v = faceValOf(face, fi);
+      if (v === maj) { majCnt++; if (fi >= 0) knownMaj.push(fi); }
+      else if (v === min) { minCnt++; if (fi >= 0) knownMin.push(fi); }
+      else if (fi >= 0) unks.push(fi);
+    }
+    if (!unks.length) continue;
+    if (minCnt === 1) {
+      const sets = [];
+      for (let i = 0; i < unks.length; i++) pushUnique(sets, 'f', unks[i], maj);
+      out.push({
+        sets,
+        info: { iioIdx: k, cell: cl.cell, t: cl.t, mode: 'fillMaj', want: maj, knownMaj, knownMin },
+      });
+    } else if (majCnt === 3 && unks.length === 1) {
+      out.push({
+        sets: [['f', unks[0], min]],
+        info: { iioIdx: k, cell: cl.cell, t: cl.t, mode: 'fillMin', want: min, knownMaj, knownMin },
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * Beginner (weight 6): Adjacent Innie & Outie.
+ * Their 2 shared squares cannot both be Inside (Outie allows <=1) or both Outside (Innie allows <=1),
+ * so the shared edge is always drawn, the Outie's 2 outer squares are Outside, and the Innie's 2 outer squares are Inside.
+ */
+export function findIioAdjOpposite(P, st) {
+  if (!P.hasInnieOutie) return [];
+  const e = st.e;
+  const ed = P.ed;
+  const nb = P.nb;
+  const atCell = P.innieoutieAtCell;
+  const face = st.face || null;
+  const out = [];
+
+  for (let k = 0; k < P.innieoutie.length; k++) {
+    const a = P.innieoutie[k];
+    for (let d = 1; d <= 2; d++) { // E and S only so each unordered pair is visited once
+      const x = ed[a.cell * 4 + d];
+      if (x < 0) continue;
+      const j = nb[a.cell * 4 + d];
+      const k2 = j >= 0 ? atCell[j] : -1;
+      if (k2 < 0) continue;
+      const b = P.innieoutie[k2];
+      if (a.t === b.t) continue;
+      const innie = a.t === 'I' ? a : b;
+      const outie = a.t === 'O' ? a : b;
+      const sets = [];
+      if (e[x] === E_UNKNOWN) pushUnique(sets, 'e', x, E_ON);
+      if (st.face && face) {
+        const shSet = new Set();
+        for (let q = 0; q < 4; q++) {
+          const fq = innie.quads[q];
+          if (fq >= 0 && outie.quads.includes(fq)) shSet.add(fq);
+        }
+        for (let q = 0; q < 4; q++) {
+          const fi = innie.quads[q];
+          if (fi >= 0 && !shSet.has(fi) && face[fi] === 0) pushUnique(sets, 'f', fi, FACE_IN);
+          const fo = outie.quads[q];
+          if (fo >= 0 && !shSet.has(fo) && face[fo] === 0) pushUnique(sets, 'f', fo, FACE_OUT);
+        }
+      }
+      if (sets.length) {
+        out.push({
+          sets,
+          info: {
+            iioIdx: k,
+            cell: innie.cell,
+            otherCell: outie.cell,
+            t: 'I',
+            edge: x,
+          },
+        });
+      }
+    }
+  }
+  return out;
+}
+
+// ------------------------------------------------------------ Medium rules
+
+/**
+ * Medium (weight 9): Diagonal same-type pair.
+ *   - Two diagonal Innies sharing face `f`: `f` cannot be Outside (would form a trapped 1x1 Outside hole) -> shade Inside.
+ *   - Two diagonal Outies sharing face `f`: `f` cannot be Inside when a 1x1 loop around `f` is impossible -> shade Outside.
+ */
+export function findIioDiagSame(P, st) {
+  if (!P.hasInnieOutie || !st.face) return [];
+  const face = st.face;
+  const { rows, cols, innieoutieAtCell: atCell } = P;
+  const out = [];
+
+  for (let k = 0; k < P.innieoutie.length; k++) {
+    const a = P.innieoutie[k];
+    for (const dc of [1, -1]) {
+      const nr = a.r + 1, nc = a.c + dc;
+      if (nr >= rows || nc < 0 || nc >= cols) continue;
+      const k2 = atCell[nr * cols + nc];
+      if (k2 < 0) continue;
+      const b = P.innieoutie[k2];
+      if (a.t !== b.t) continue;
+      const fr = a.r, fc = dc === 1 ? a.c : a.c - 1;
+      const rawF = fr * (cols - 1) + fc;
+      if (P.hasVoids && P.faceExterior[rawF]) continue;
+      const sh = canonFaceOf(P, rawF);
+      if (face[sh] !== 0) continue;
+      if (a.t === 'O' && !cannotBeUnitLoopAround(P, st, sh, face)) continue;
+      const want = a.t === 'I' ? FACE_IN : FACE_OUT;
+      out.push({
+        sets: [['f', sh, want]],
+        info: { iioIdx: k, cell: a.cell, otherCell: b.cell, t: a.t, face: sh, want },
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * Medium (weight 10): Crossed-out edge at an Innie or Outie forces both flanking squares
+ * to the badge's majority color (they share the same side, and the badge has only 1 minority square).
+ */
+export function findIioEdgeMajority(P, st) {
+  if (!P.hasInnieOutie || !st.face) return [];
+  const face = st.face;
+  const e = st.e;
+  const ed = P.ed;
+  const out = [];
+
+  for (let k = 0; k < P.innieoutie.length; k++) {
+    const cl = P.innieoutie[k];
+    const c4 = cl.cell * 4;
+    const maj = cl.t === 'I' ? FACE_IN : FACE_OUT;
+    for (let d = 0; d < 4; d++) {
+      const x = ed[c4 + d];
+      if (x < 0 || e[x] !== E_OFF) continue;
+      // Edge d separates quads[d] and quads[(d + 1) & 3]
+      const qA = cl.quads[d];
+      const qB = cl.quads[(d + 1) & 3];
+      const sets = [];
+      if (qA >= 0 && face[qA] === 0) pushUnique(sets, 'f', qA, maj);
+      if (qB >= 0 && face[qB] === 0) pushUnique(sets, 'f', qB, maj);
+      if (sets.length) {
+        out.push({
+          sets,
+          info: { iioIdx: k, cell: cl.cell, t: cl.t, edge: x, qA, qB, want: maj },
+        });
+      }
+    }
+  }
+  return out;
+}
+
+// ------------------------------------------------------------ Hard rules
+
+/**
+ * Hard (weight 15): Adjacent same-type transfer.
+ * If two adjacent Outies (or two adjacent Innies) share 2 squares and badge A's 2 non-shared
+ * squares are already both majority, A's single minority square must lie in the 2 shared squares —
+ * forcing the shared edge ON and badge B's 2 non-shared squares to also be majority.
+ */
+export function findIioAdjTransfer(P, st) {
+  if (!P.hasInnieOutie || !st.face) return [];
+  const face = st.face;
+  const e = st.e;
+  const ed = P.ed;
+  const nb = P.nb;
+  const atCell = P.innieoutieAtCell;
+  const out = [];
+
+  for (let k = 0; k < P.innieoutie.length; k++) {
+    const a = P.innieoutie[k];
+    const maj = a.t === 'I' ? FACE_IN : FACE_OUT;
+    for (let d = 0; d < 4; d++) {
+      const x = ed[a.cell * 4 + d];
+      if (x < 0) continue;
+      const j = nb[a.cell * 4 + d];
+      const k2 = j >= 0 ? atCell[j] : -1;
+      if (k2 < 0) continue;
+      const b = P.innieoutie[k2];
+      if (b.t !== a.t) continue;
+      const shSet = new Set();
+      for (let q = 0; q < 4; q++) {
+        const fq = a.quads[q];
+        if (fq >= 0 && b.quads.includes(fq)) shSet.add(fq);
+      }
+      if (shSet.size !== 2) continue;
+      const aOnly = [], bOnly = [];
+      for (let q = 0; q < 4; q++) {
+        if (!shSet.has(a.quads[q])) aOnly.push(a.quads[q]);
+        if (!shSet.has(b.quads[q])) bOnly.push(b.quads[q]);
+      }
+      if (!aOnly.every((fi) => faceValOf(face, fi) === maj)) continue;
+      const sets = [];
+      if (e[x] === E_UNKNOWN) pushUnique(sets, 'e', x, E_ON);
+      for (let i = 0; i < bOnly.length; i++) {
+        const fi = bOnly[i];
+        if (fi >= 0 && face[fi] === 0) pushUnique(sets, 'f', fi, maj);
+      }
+      if (sets.length) {
+        out.push({
+          sets,
+          info: {
+            iioIdx: k,
+            cell: a.cell,
+            otherCell: b.cell,
+            t: a.t,
+            edge: x,
+            shared: [...shSet],
+            aOnly: aOnly.filter((fi) => fi >= 0),
+            want: maj,
+          },
+        });
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Hard (weight 17): Corner escape (no pinched 1x1 minority square).
+ * If unknown quadrant `q` of an Outie (or Innie) were its single minority square, the badge would
+ * seal off the 2 sides of `q` touching the badge with majority shade. If the other 2 outer sides of `q`
+ * are already sealed off from the minority region (by majority shade, board edge for Outie, or drawn edges),
+ * `q` would be trapped as a 1x1 island/hole — so `q` must take the badge's majority shade instead.
+ */
+export function findIioMinorityEscape(P, st) {
+  if (!P.hasInnieOutie || !st.face) return [];
+  const face = st.face;
+  const e = st.e;
+  const ed = P.ed;
+  const fr = P.rows - 1, fc = P.cols - 1, cols = P.cols;
+  const out = [];
+
+  // For quadrant index q (0=NW, 1=NE, 2=SE, 3=SW) of vertex (r,c):
+  // face coord is (r + qDr, c + qDc); outer neighbor offsets are [dr1, dc1] (vert) and [dr2, dc2] (horiz).
+  const Q_META = [
+    { dr: -1, dc: -1, o1: [-1, 0], o2: [0, -1] }, // NW: outer = N, W
+    { dr: -1, dc: 0, o1: [-1, 0], o2: [0, 1] },   // NE: outer = N, E
+    { dr: 0, dc: 0, o1: [1, 0], o2: [0, 1] },     // SE: outer = S, E
+    { dr: 0, dc: -1, o1: [1, 0], o2: [0, -1] },   // SW: outer = S, W
+  ];
+
+  const isOuterBlocked = (rF, cF, dR, dC, isInnie) => {
+    const nr = rF + dR, nc = cF + dC;
+    // Check shared edge between face (rF, cF) and (nr, nc)
+    let x = -1;
+    if (dR === -1) x = ed[(rF * cols + cF) * 4 + 1];          // top edge of face (rF,cF)
+    else if (dR === 1) x = ed[((rF + 1) * cols + cF) * 4 + 1]; // bottom edge
+    else if (dC === -1) x = ed[(rF * cols + cF) * 4 + 2];      // left edge
+    else if (dC === 1) x = ed[(rF * cols + cF + 1) * 4 + 2];   // right edge
+    if (x >= 0 && e[x] === E_ON) return true;
+    const outOfBounds = nr < 0 || nr >= fr || nc < 0 || nc >= fc
+      || (P.hasVoids && P.faceExterior[nr * fc + nc]);
+    if (outOfBounds) {
+      // Off-board is Outside: blocks an Inside island (Outie), but is an ESCAPE for an Outside hole (Innie)!
+      return !isInnie;
+    }
+    const nf = canonFaceOf(P, nr * fc + nc);
+    const maj = isInnie ? FACE_IN : FACE_OUT;
+    return face[nf] === maj;
+  };
+
+  for (let k = 0; k < P.innieoutie.length; k++) {
+    const cl = P.innieoutie[k];
+    const isInnie = cl.t === 'I';
+    const maj = isInnie ? FACE_IN : FACE_OUT;
+    for (let q = 0; q < 4; q++) {
+      const fi = cl.quads[q];
+      if (fi < 0 || face[fi] !== 0) continue;
+      const m = Q_META[q];
+      const rF = cl.r + m.dr, cF = cl.c + m.dc;
+      if (!isOuterBlocked(rF, cF, m.o1[0], m.o1[1], isInnie)) continue;
+      if (!isOuterBlocked(rF, cF, m.o2[0], m.o2[1], isInnie)) continue;
+      if (!isInnie && !cannotBeUnitLoopAround(P, st, fi, face)) continue;
+      out.push({
+        sets: [['f', fi, maj]],
+        info: { iioIdx: k, cell: cl.cell, t: cl.t, face: fi, want: maj },
+      });
+    }
+  }
+  return out;
+}
+
+// ------------------------------------------------------------ Lookahead hooks for js/imagine.js
+
+export function findEasyInnieOutieStep(P, st, tryEmit) {
+  if (!P.hasInnieOutie) return null;
+  for (const [id, fn] of [
+    ['iioBorderOutie', findIioBorderOutie],
+    ['iioTurnAxis', findIioTurnAxis],
+    ['iioQuadComplete', findIioQuadComplete],
+    ['iioAdjOpposite', findIioAdjOpposite],
+  ]) {
+    const hits = fn(P, st);
+    for (let i = 0; i < hits.length; i++) {
+      const r = tryEmit(id, hits[i].sets, hits[i].info);
+      if (r) return r;
+    }
+  }
+  return null;
+}
+
+export function findMediumInnieOutieStep(P, st, tryEmit) {
+  if (!P.hasInnieOutie) return null;
+  for (const [id, fn] of [
+    ['iioDiagSame', findIioDiagSame],
+    ['iioEdgeMajority', findIioEdgeMajority],
+    ['iioAdjTransfer', findIioAdjTransfer],
+    ['iioMinorityEscape', findIioMinorityEscape],
+  ]) {
+    const hits = fn(P, st);
+    for (let i = 0; i < hits.length; i++) {
+      const r = tryEmit(id, hits[i].sets, hits[i].info);
+      if (r) return r;
+    }
+  }
+  return null;
+}
+
+// ------------------------------------------------------------ Rule table
+
+export const INNIEOUTIE_RULES = [
+  { id: 'iioBorderOutie', tier: 'Beginner', weight: 3, innieoutieOnly: true, label: 'an Outie on a board corner or edge forces its corner legs or inward leg ON', find: findIioBorderOutie },
+  { id: 'iioTurnAxis', tier: 'Beginner', weight: 4, innieoutieOnly: true, label: 'every Innie or Outie badge turns 90°, so one drawn or blocked edge on an axis decides the opposite edge', find: findIioTurnAxis },
+  { id: 'iioQuadComplete', tier: 'Beginner', weight: 5, innieoutieOnly: true, label: 'once an Innie or Outie has its minority square or all 3 majority squares shaded, its remaining squares are forced', find: findIioQuadComplete },
+  { id: 'iioAdjOpposite', tier: 'Beginner', weight: 6, innieoutieOnly: true, label: 'an adjacent Innie and Outie always connect across their shared edge and shade their outer squares to their majority sides', find: findIioAdjOpposite },
+  { id: 'iioDiagSame', tier: 'Medium', weight: 9, innieoutieOnly: true, label: 'two diagonally adjacent Innies force their shared square Inside; two diagonal Outies force it Outside', find: findIioDiagSame },
+  { id: 'iioEdgeMajority', tier: 'Medium', weight: 10, innieoutieOnly: true, label: 'a crossed-out edge touching an Innie or Outie forces both flanking squares to the badge’s majority side', find: findIioEdgeMajority },
+  { id: 'iioAdjTransfer', tier: 'Hard', weight: 15, innieoutieOnly: true, noDoc: 'rare interior same-type pair transfer; kept for Hard/custom boards', label: 'when one of two adjacent same-type badges has both outer squares shaded to its majority side, the other badge’s outer squares follow and their shared edge is drawn', find: findIioAdjTransfer },
+  { id: 'iioMinorityEscape', tier: 'Hard', weight: 17, innieoutieOnly: true, label: 'a corner square of an Innie or Outie whose outer sides are already sealed cannot be its lone minority square', find: findIioMinorityEscape },
+];
+
+// ------------------------------------------------------------ Chain step descriptions & Hint explainers
+
+function describeInnieOutieChainStep(P, step, { cellName, faceName }) {
+  const { rule, info } = step;
+  if (!info || info.cell === undefined) return null;
+  const loc = cellName(P, info.cell);
+  const lbl = iioLabel(info.t);
+  switch (rule) {
+    case 'iioBorderOutie':
+      return `the border Outie at ${loc} forces its ${info.mode === 'corner' ? 'corner edges' : 'inward edge'}`;
+    case 'iioTurnAxis':
+      return `the ${lbl} at ${loc} must turn 90°`;
+    case 'iioQuadComplete':
+      return `the ${lbl} at ${loc} completes its remaining ${sideWord(info.want)} square(s)`;
+    case 'iioAdjOpposite':
+      return `adjacent Innie ${loc} and Outie ${cellName(P, info.otherCell)} connect and shade their outer squares`;
+    case 'iioDiagSame':
+      return `diagonal ${lbl}s ${loc} and ${cellName(P, info.otherCell)} shade ${faceName(P, info.face)} ${sideWord(info.want)}`;
+    case 'iioEdgeMajority':
+      return `the crossed-out edge at ${lbl} ${loc} shades its flanking square(s) ${sideWord(info.want)}`;
+    case 'iioAdjTransfer':
+      return `adjacent ${lbl}s ${loc} and ${cellName(P, info.otherCell)} transfer their ${sideWord(info.want)} count`;
+    case 'iioMinorityEscape':
+      return `${faceName(P, info.face)} beside ${lbl} ${loc} cannot be trapped alone, so it is ${sideWord(info.want)}`;
+    default:
+      return null;
+  }
+}
+
+function explainInnieOutieStep(P, { rule, info, targets }, { cellName, edgeName, faceName, describeMarks, roles, nudgeRoles }) {
+  if (!info || info.cell === undefined) return null;
+  const loc = cellName(P, info.cell);
+  const lbl = iioLabel(info.t);
+  if (roles) roles.clue.push(info.cell);
+  if (nudgeRoles) nudgeRoles.clue.push(info.cell);
+
+  switch (rule) {
+    case 'iioBorderOutie': {
+      const faces = info.inFace >= 0
+        ? { in: [], out: [], clue: [], focus: [], anchored: true }
+        : undefined;
+      if (info.mode === 'corner') {
+        return {
+          nudge: `Look at the corner Outie at ${loc}.`,
+          text: `The Outie at ${loc} sits on a board corner (3 sides off the grid), so the loop must turn tightly around the corner square: ${describeMarks(P, targets)}.`,
+          faces,
+        };
+      }
+      return {
+        nudge: `Look at the border Outie at ${loc}.`,
+        text: `The Outie at ${loc} sits on the board edge (2 Outside squares off the grid), so its two inside-grid squares must be 1 Inside and 1 Outside — forcing the inward leg: ${describeMarks(P, targets)}.`,
+      };
+    }
+    case 'iioTurnAxis': {
+      const why = info.hasOn && info.hasOff
+        ? 'must turn 90° (one vertical edge and one horizontal edge)'
+        : (info.hasOff
+          ? 'already has one edge on that axis drawn, so it cannot go straight'
+          : 'has one side of an axis blocked, so it must take the opposite edge to make a 90° turn');
+      return {
+        nudge: `Look at the 90° turn at the ${lbl} at ${loc}.`,
+        text: `The ${lbl} at ${loc} ${why}: ${describeMarks(P, targets)}.`,
+      };
+    }
+    case 'iioQuadComplete': {
+      const facesIn = info.t === 'I' ? info.knownMaj : info.knownMin;
+      const facesOut = info.t === 'I' ? info.knownMin : info.knownMaj;
+      const why = info.mode === 'fillMaj'
+        ? (info.t === 'I'
+          ? 'already touches its 1 Outside square, so its remaining squares must be Inside'
+          : 'already touches its 1 Inside square, so its remaining squares must be Outside')
+        : (info.t === 'I'
+          ? 'already touches 3 Inside squares, so its last square must be Outside'
+          : 'already touches 3 Outside squares, so its last square must be Inside');
+      return {
+        nudge: `Count the Inside and Outside squares around the ${lbl} at ${loc}.`,
+        text: `The ${lbl} at ${loc} ${why}: ${describeMarks(P, targets)}.`,
+        faces: { in: facesIn, out: facesOut, clue: [], focus: [], anchored: true },
+      };
+    }
+    case 'iioAdjOpposite': {
+      const otherLoc = cellName(P, info.otherCell);
+      if (roles) roles.clue.push(info.otherCell);
+      if (nudgeRoles) nudgeRoles.clue.push(info.otherCell);
+      return {
+        nudge: `Look at the adjacent Innie at ${loc} and Outie at ${otherLoc}.`,
+        text: `Adjacent Innie ${loc} (at most 1 Outside) and Outie ${otherLoc} (at most 1 Inside) must split their two shared squares as 1 Inside and 1 Outside — drawing ${edgeName(P, info.edge)}, shading the Outie's outer squares Outside, and shading the Innie's outer squares Inside: ${describeMarks(P, targets)}.`,
+        faces: { in: [], out: [], clue: [], focus: [], anchored: true },
+      };
+    }
+    case 'iioDiagSame': {
+      const otherLoc = cellName(P, info.otherCell);
+      if (roles) roles.clue.push(info.otherCell);
+      if (nudgeRoles) nudgeRoles.clue.push(info.otherCell);
+      const why = info.t === 'I'
+        ? `if ${faceName(P, info.face)} were Outside, both Innies would surround it with Inside squares, trapping an isolated Outside hole`
+        : `if ${faceName(P, info.face)} were Inside, both Outies would surround it with Outside squares, closing a 1×1 mini-loop`;
+      return {
+        nudge: `Look at the square between the diagonal ${lbl}s at ${loc} and ${otherLoc}.`,
+        text: `Between diagonal ${lbl}s ${loc} and ${otherLoc}, ${why}: ${describeMarks(P, targets)}.`,
+        faces: { in: [], out: [], clue: [], focus: [info.face], anchored: true },
+      };
+    }
+    case 'iioEdgeMajority': {
+      const minWord = info.t === 'I' ? 'Outside' : 'Inside';
+      const majWord = sideWord(info.want);
+      return {
+        nudge: `Look at the crossed-out edge ${edgeName(P, info.edge)} touching the ${lbl} at ${loc}.`,
+        text: `Because ${edgeName(P, info.edge)} is crossed out, the two squares beside it share the same shade; the ${lbl} at ${loc} allows only 1 ${minWord} square, so both must be ${majWord}: ${describeMarks(P, targets)}.`,
+        faces: { in: [], out: [], clue: [], focus: [], anchored: true },
+      };
+    }
+    case 'iioAdjTransfer': {
+      const otherLoc = cellName(P, info.otherCell);
+      if (roles) roles.clue.push(info.otherCell);
+      if (nudgeRoles) nudgeRoles.clue.push(info.otherCell);
+      const minWord = info.t === 'I' ? 'Outside' : 'Inside';
+      const majWord = sideWord(info.want);
+      const facesIn = info.want === FACE_IN ? info.aOnly : [];
+      const facesOut = info.want === FACE_OUT ? info.aOnly : [];
+      return {
+        nudge: `Compare the adjacent ${lbl}s at ${loc} and ${otherLoc}.`,
+        text: `Both outer squares of ${lbl} ${loc} are already ${majWord}, so its lone ${minWord} square must sit in the two squares shared with ${lbl} ${otherLoc} — using up ${otherLoc}'s ${minWord} square too: ${describeMarks(P, targets)}.`,
+        faces: { in: facesIn, out: facesOut, clue: [], focus: info.shared, anchored: true },
+      };
+    }
+    case 'iioMinorityEscape': {
+      const minWord = info.t === 'I' ? 'Outside' : 'Inside';
+      const majWord = sideWord(info.want);
+      const trapWord = info.t === 'I' ? 'a trapped 1×1 Outside hole' : 'an isolated 1×1 Inside square';
+      return {
+        nudge: `Check whether ${faceName(P, info.face)} beside ${lbl} ${loc} could be ${minWord}.`,
+        text: `If ${faceName(P, info.face)} were the lone ${minWord} square of ${lbl} ${loc}, the badge would seal off two of its sides as ${majWord} and its outer sides are already blocked — leaving ${trapWord}: ${describeMarks(P, targets)}.`,
+        faces: { in: [], out: [], clue: [], focus: [info.face], anchored: true },
+      };
+    }
+    default:
+      return null;
+  }
+}
+
+export const innieOutieRules = {
+  rules: INNIEOUTIE_RULES,
+  explain: explainInnieOutieStep,
+  describeChainStep: describeInnieOutieChainStep,
+  describeCloseTarget(P, info, { cellName }) {
+    const cl = info.iioIdx !== undefined && info.iioIdx >= 0 && P.innieoutie ? P.innieoutie[info.iioIdx] : null;
+    if (!cl) return null;
+    return { label: `the ${iioLabel(cl.t)} at ${cellName(P, cl.cell)}`, cells: [cl.cell] };
+  },
+  describeBroke(P, broke, { cellName }) {
+    if (broke.kind !== 'innieoutie') return null;
+    const cl = P.innieoutie && P.innieoutie[broke.iioIdx];
+    const cell = cl ? cl.cell : broke.cell;
+    const t = cl ? cl.t : broke.t;
+    const counts = t === 'I' ? '3 Inside and 1 Outside' : '3 Outside and 1 Inside';
+    return {
+      text: `the ${iioLabel(t)} at ${cellName(P, cell)} cannot turn 90° with ${counts} squares around it`,
+      cells: [cell],
+      area: [],
+    };
+  },
+};

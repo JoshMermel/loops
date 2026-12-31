@@ -17,7 +17,7 @@ function isTurn(a, b, c, cols) {
  * Enumerates every undirected simple cycle on the grid and checks all active clue rules directly on the cycle's vertices.
  */
 export function referenceCount(p) {
-  const { rows, cols, clues = [], slither = [], vslither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], balance = [], switchback = [], regions = null, regionVisits = [], detour = [], blocks = [], dotchi = [], waterwalk = [], mukkonn = [], maxiloop = [], fullBoard = false, givens = [], voids = [] } = p;
+  const { rows, cols, clues = [], slither = [], vslither = [], midloop = [], castle = [], corral = [], inout = [], myopia = [], geradeweg = [], shingoki = [], balance = [], switchback = [], innieoutie = [], regions = null, regionVisits = [], detour = [], blocks = [], dotchi = [], waterwalk = [], mukkonn = [], maxiloop = [], fullBoard = false, givens = [], voids = [] } = p;
   const N = rows * cols;
   const voidSet = new Set([
     ...voids.map((v) => v.r * cols + v.c),
@@ -59,6 +59,9 @@ export function referenceCount(p) {
 
   const switchbackMap = new Map();
   for (const sb of switchback) switchbackMap.set(sb.r * cols + sb.c, sb.t);
+
+  const innieoutieMap = new Map();
+  for (const io of innieoutie) innieoutieMap.set(io.r * cols + io.c, io.t);
 
   const mukkonnMap = new Map();
   for (const mk of mukkonn) mukkonnMap.set(mk.r * cols + mk.c, mk.dirs);
@@ -146,10 +149,11 @@ export function referenceCount(p) {
     for (const si of shingokiMap.keys()) if (!visited[si]) return false;
     for (const bi of balanceMap.keys()) if (!visited[bi]) return false;
     for (const sbi of switchbackMap.keys()) if (!visited[sbi]) return false;
+    for (const iio of innieoutieMap.keys()) if (!visited[iio]) return false;
     for (const di of dotchiWhites) if (!visited[di]) return false;
     // Must include every required given edge (and Mid-loop edge dot)
     let cycEdges = null;
-    if (reqEdges.size > 0 || slither.length > 0 || castle.length > 0 || corral.length > 0 || inout.length > 0 || myopia.length > 0 || bsBlocks.length > 0) {
+    if (reqEdges.size > 0 || slither.length > 0 || castle.length > 0 || corral.length > 0 || inout.length > 0 || myopia.length > 0 || bsBlocks.length > 0 || innieoutieMap.size > 0) {
       cycEdges = new Set();
       for (let k = 0; k < L; k++) cycEdges.add(edgeKey(path[k], path[(k + 1) % L]));
       if (reqEdges.size > 0) {
@@ -282,6 +286,23 @@ export function referenceCount(p) {
           const t = switchbackMap.get(path[(s + step) % L]);
           if (t && t !== expected) return false;
         }
+      }
+    }
+    // Check Innie & Outie clues independently via Jordan-curve ray-casting on each of the 4 surrounding dual quadrants
+    if (innieoutieMap.size > 0) {
+      const fr = rows - 1, fc = cols - 1;
+      const faceIn = (r, c) => {
+        if (r < 0 || r >= fr || c < 0 || c >= fc) return 0;
+        let crossings = 0;
+        for (let cc = c + 1; cc < cols; cc++) {
+          if (cycEdges.has(edgeKey(r * cols + cc, (r + 1) * cols + cc))) crossings++;
+        }
+        return crossings & 1;
+      };
+      for (const io of innieoutie) {
+        const cnt = faceIn(io.r - 1, io.c - 1) + faceIn(io.r - 1, io.c) + faceIn(io.r, io.c) + faceIn(io.r, io.c - 1);
+        const want = io.t === 'I' ? 3 : 1;
+        if (cnt !== want) return false;
       }
     }
     // Check Region Visits (Entry-Exit / Double Back) independently by counting cycle entries into each region

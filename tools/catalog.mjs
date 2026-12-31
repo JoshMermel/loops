@@ -265,6 +265,21 @@ export const MANIFEST_META = {
       },
     },
     {
+      name: 'Loops Originals',
+      icon: '✨',
+      blurb: 'Original single-loop puzzle genres invented for Loops — Switchback and Innie & Outie.',
+      subs: {
+        Switchback: {
+          icon: '⚡',
+          blurb: 'Go straight through every badge — U means both ends of that straight segment bend to the same side; Z means opposite sides.',
+        },
+        'Innie & Outie': {
+          icon: '◐',
+          blurb: 'Turn 90° at every badge — solid Innie badges are surrounded by 3 Inside squares and 1 Outside; hollow Outie rings by 3 Outside squares and 1 Inside.',
+        },
+      },
+    },
+    {
       name: 'Labs',
       icon: '🧪',
       blurb: 'Experimental loop genres and Stuck Endgames — solver-stall workshops and new ideas.',
@@ -292,10 +307,6 @@ export const MANIFEST_META = {
         'Maxi Loop': {
           icon: '📏',
           blurb: 'Visit every dot across bordered rooms — each corner number tells the exact longest unbroken stay (consecutive dots, turns allowed) inside that room.',
-        },
-        Switchback: {
-          icon: '⚡',
-          blurb: 'Go straight through every badge — U means both ends of that straight segment bend to the same side; Z means opposite sides.',
         },
         'Stuck Endgames': {
           icon: '🔍',
@@ -1796,11 +1807,12 @@ addMultiTierBook({
   pools: [{ group: 'labs-maxiloop', pool: 'maxiloop_8x8', cols: 8, rows: 8, style: 'maxiloop', needs: [6, 12, 12, 6], budgetSec: 180, perPuzzleMs: 12000 }],
 });
 
+// ============================================================ Loops Originals (Original In-House Genres)
 BOOK_RECIPES.push({
   id: 'switchback-intro',
   name: 'Switchback intro',
   label: '🌱 Intro (6×6)',
-  group: 'Labs',
+  group: 'Loops Originals',
   sub: 'Switchback',
   glob: 'intro_switchback_6x6',
   limit: 24,
@@ -1815,7 +1827,7 @@ addMultiTierBook({
   id: 'switchback-8x8',
   name: 'Switchback (8×8)',
   label: '⚡ Switchback (8×8 + 10×10)',
-  group: 'Labs',
+  group: 'Loops Originals',
   sub: 'Switchback',
   tiers: '50,200,200,50',
   bonusCount: 10,
@@ -1828,11 +1840,37 @@ addMultiTierBook({
   id: 'switchback-10x16',
   name: 'Switchback (10×16)',
   label: '🖥️ Large (10×16)',
-  group: 'Labs',
+  group: 'Loops Originals',
   sub: 'Switchback',
   tiers: '3,2,13,6',
   blurb: '24 big-board 10×16 Switchback puzzles (Beginner through Expert, leaning Hard & Expert) — built for desktop play with long straight shafts and cross-board parity.',
   pools: [{ group: 'labs-switchback-large', pool: 'switchback_10x16', cols: 10, rows: 16, style: 'switchback', needs: [3, 2, 13, 6], budgetSec: 420, perPuzzleMs: 25000 }],
+});
+
+BOOK_RECIPES.push({
+  id: 'innieoutie-intro',
+  name: 'Innie & Outie intro',
+  label: '🌱 Intro (6×6)',
+  group: 'Loops Originals',
+  sub: 'Innie & Outie',
+  glob: 'intro_innieoutie_6x6',
+  limit: 24,
+  onlyTier: 'Beginner',
+  blurb: 'Small 6×6 Beginner Innie & Outie warm-ups, easiest first.',
+});
+POOL_JOBS.push(
+  makePoolJob({ group: 'labs-innieoutie', pool: 'intro_innieoutie_6x6', cols: 6, rows: 6, style: 'innieoutie', tier: 'Beginner', total: 30, budgetSec: 60, perPuzzleMs: 6000 }),
+);
+
+addMultiTierBook({
+  id: 'innieoutie-8x8',
+  name: 'Innie & Outie (8×8)',
+  label: '◐ Innie & Outie (8×8)',
+  group: 'Loops Originals',
+  sub: 'Innie & Outie',
+  tiers: '4,8,8,4',
+  blurb: '24 Innie & Outie tasting puzzles (8×8) across Beginner through Expert — turn 90° at every badge with 3 Inside (solid Innie) or 3 Outside (hollow Outie) squares around it.',
+  pools: [{ group: 'labs-innieoutie', pool: 'innieoutie_8x8', cols: 8, rows: 8, style: 'innieoutie', needs: [6, 12, 12, 6], budgetSec: 120, perPuzzleMs: 8000 }],
 });
 
 
