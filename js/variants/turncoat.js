@@ -4,7 +4,7 @@
 //   - Single non-crossing closed loop along grid lines.
 //   - Each clue sits on a grid intersection `(r, c)`:
 //       * Circle (`t: 'A'`, CSV `r:c:TCA`) — indigo circle badge
-//       * Diamond (`t: 'B'`, CSV `r:c:TCB`) — crimson diamond badge
+//       * Diamond (`t: 'B'`, CSV `r:c:TCB`) — amber/gold diamond badge
 //   - The loop must visit every Turncoat badge and pass STRAIGHT through it (N–S or E–W;
 //     never turning at the badge and never skipping it).
 //   - Following the closed loop from one badge to the next:
@@ -999,8 +999,8 @@ export const turncoatVariant = {
         g += `<circle r="${(r * 0.36).toFixed(2)}" fill="#ffffff"/>`;
       } else {
         g += `<path d="${dHalo}" fill="#ffffff"/>`;
-        g += `<path d="${dMain}" fill="#fff1f2" stroke="#be123c" stroke-width="2.2" stroke-linejoin="round"/>`;
-        g += `<path d="${dIn}" fill="#e11d48"/>`;
+        g += `<path d="${dMain}" fill="#fef3c7" stroke="#b45309" stroke-width="2.2" stroke-linejoin="round"/>`;
+        g += `<path d="${dIn}" fill="#b45309"/>`;
       }
       g += '</g>';
     }

@@ -1,5 +1,5 @@
 // Turncoat puzzle generator (pure Node/worker solution-first generator).
-// Produces verified, human-rated Turncoat puzzles with Indigo Circle ('A') and Crimson Diamond ('B') badges.
+// Produces verified, human-rated Turncoat puzzles with Indigo Circle ('A') and Amber Diamond ('B') badges.
 // Every maximal straight segment on the loop is monochrome, and consecutive clued segments strictly alternate A-B-A-B.
 import { compile, E_ON } from '../logic.js';
 import { rate, FIRST_LOOKAHEAD, TIERS } from '../rating.js';

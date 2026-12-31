@@ -30,3 +30,14 @@ test('palettes validId, resolvePalette, and alikeMatrix work across presets and 
   assert.equal(m[0][1], 1);
   assert.equal(m[0][2], 0);
 });
+
+test('default line palette stays well clear of error red in both light and dark themes', () => {
+  for (const hex of resolvePalette(DEFAULT_PRESET, 'light')) {
+    const d = distance(hex, '#c62828', 'normal');
+    assert.ok(d >= 35, `default light color ${hex} is too close to error red #c62828 (Lab d=${d.toFixed(1)})`);
+  }
+  for (const hex of resolvePalette(DEFAULT_PRESET, 'dark')) {
+    const d = distance(hex, '#ef5350', 'normal');
+    assert.ok(d >= 35, `default dark color ${hex} is too close to error red #ef5350 (Lab d=${d.toFixed(1)})`);
+  }
+});

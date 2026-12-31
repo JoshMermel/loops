@@ -4,8 +4,8 @@ export const PRESETS = [
     id: 'default', name: 'Default',
     eyes: ['normal'],
     desc: 'Colors that stay clearly apart however many lines you have, easy to tell apart for most eyes',
-    light: ['#0060d8', '#b4a800', '#e43060', '#00b4b4', '#007818', '#c048b4', '#e49060', '#a89ce4', '#9c486c', '#b4300c', '#84843c', '#0084c0', '#fc78b4', '#489c6c', '#b484fc', '#9c483c', '#c07800', '#84549c', '#789c24', '#f07878', '#00b454', '#9c6024', '#b40c78', '#c09c3c'],
-    dark: ['#f0cc3c', '#9c84fc', '#00e4e4', '#fc6078', '#78d86c', '#54a8e4', '#fc843c', '#f060c0', '#c09054', '#54a878', '#fc9cc0', '#c0d890', '#90a830', '#e4b4fc', '#00d89c', '#24ccf0', '#cc78d8', '#fcb454', '#fc9090', '#90a8fc', '#84e4b4', '#00a89c', '#fc609c', '#e4cc78'],
+    light: ['#0060d8', '#b4a800', '#d87800', '#00b4b4', '#007818', '#c048b4', '#e49060', '#a89ce4', '#9c486c', '#6c3cb0', '#84843c', '#0084c0', '#fc78b4', '#489c6c', '#b484fc', '#6c7c9c', '#cc84c0', '#84549c', '#789c24', '#009cfc', '#00b454', '#9c6024', '#b40c78', '#c09c3c'],
+    dark: ['#f0cc3c', '#9c84fc', '#00e4e4', '#fc9c30', '#78d86c', '#54a8e4', '#f060c0', '#c09054', '#54a878', '#fc9cc0', '#c0d890', '#90a830', '#e4b4fc', '#00d89c', '#24ccf0', '#cc78d8', '#fcb454', '#84a860', '#b49c24', '#90a8fc', '#84e4b4', '#00a89c', '#fc609c', '#e4cc78'],
   },
   {
     id: 'redgreen', name: 'Red-green color blindness',
