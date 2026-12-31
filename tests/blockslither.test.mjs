@@ -452,9 +452,10 @@ test('Block Slitherlink preservesSymmetry checks clue values, and Monolith 4x4 &
 
 test('Block Slitherlink variant descriptor exposes valid guideAnchor, hasHintClue, and string hintClueLabel', async () => {
   const { blockSlitherVariant } = await import('../js/variants/blockslither.js');
+  const { blockSlitherRules } = await import('../js/variants/blockslither_rules.js');
   const { hintClueLabel } = await import('../js/helptext.js');
   const P = compile({ name: 'bs-meta', rows: 4, cols: 4, clues: [], blocks: [{ cells: [[0, 0], [0, 1]], n: 3 }] });
-  assert.equal(blockSlitherVariant.guideAnchor, `#${blockSlitherVariant.docSection.id}`);
+  assert.equal(blockSlitherVariant.guideAnchor, `#${blockSlitherRules.docSection.id}`);
   assert.equal(typeof blockSlitherVariant.hintClueLabel, 'string');
   assert.equal(blockSlitherVariant.hasHintClue(P, 'blockCount', { clue: [] }), true);
   assert.equal(typeof hintClueLabel(P, 'blockCount', { clue: [] }, { clue: [0] }), 'string');

@@ -276,13 +276,6 @@ export const geradewegVariant = {
     P && P.hasGeradeweg
     && (rule.startsWith('gerade') || (roles && roles.clue && roles.clue.some((i) => P.geradeAtCell[i] >= 0))),
   ),
-  docSection: {
-    id: 'variant-geradeweg',
-    title: 'Geradeweg',
-    icon: '📏',
-    summaryMd: 'Every numbered square sits on an intersection that the single closed loop must visit. If the loop goes **straight through** a numbered `n`, that straight segment must have total length `n`. If the loop **turns 90°** at a numbered `n`, **both** orthogonal arms meeting at that corner must each have length `n` (so a `1` must always turn with two length-1 arms, giving it the same 3-to-1 Inside/Outside corner shading rule as a black circle).',
-    summaryHtml: 'Every numbered square sits on an intersection that the single closed loop must visit. If the loop goes <b>straight through</b> a numbered <code>n</code>, that straight segment must have total length <code>n</code>. If the loop <b>turns 90°</b> at a numbered <code>n</code>, <b>both</b> orthogonal arms meeting at that corner must each have length <code>n</code> (so a <code>1</code> must always turn with two length-1 arms, giving it the same 3-to-1 Inside/Outside corner shading rule as a black circle).',
-  },
   compile: compileGeradeweg,
   serialize: serializeGeradeweg,
   parseToken: parseGeradewegToken,
@@ -311,24 +304,6 @@ export const geradewegVariant = {
     }
     return true;
   },
-  auditLabel: 'Geradeweg circles',
-  auditSeed: 67897,
-  auditRaw(raw, { allVoids, seenCircles }) {
-    const seenG = new Set();
-    const maxLen = Math.max(raw.rows, raw.cols) - 1;
-    for (const g of raw.geradeweg || []) {
-      if (!Number.isInteger(g.r) || !Number.isInteger(g.c) || g.r < 0 || g.r >= raw.rows || g.c < 0 || g.c >= raw.cols) {
-        return 'geradeweg clue outside the board';
-      }
-      if (!Number.isInteger(g.n) || g.n < 1 || g.n > maxLen) return `bad geradeweg number ${g.n}`;
-      const idx = g.r * raw.cols + g.c;
-      if (seenG.has(idx)) return 'duplicate geradeweg clue';
-      seenG.add(idx);
-      if (allVoids.has(idx)) return 'geradeweg clue on void/castle cell';
-      if (seenCircles.has(idx)) return 'geradeweg clue collides with circle clue';
-    }
-    return null;
-  },
   badKeyPrefix: 'gw',
   renderLayer: 'overlay',
   renderBoard(P, { S, vx, vy, states, show }) {
@@ -352,18 +327,6 @@ export const geradewegVariant = {
       const fs = cl.n >= 10 ? 0.34 : 0.40;
       g += `<rect class="gerade-circle" x="${(cl.c - h).toFixed(3)}" y="${(cl.r - h).toFixed(3)}" width="${(2 * h).toFixed(3)}" height="${(2 * h).toFixed(3)}" rx="0.085" fill="#fff" stroke="${INK}" stroke-width="0.065"/>`;
       g += `<text class="gerade-text" x="${cl.c}" y="${cl.r}" font-size="${fs}" font-weight="700" fill="${INK}" text-anchor="middle" dominant-baseline="central">${cl.n}</text>`;
-    }
-    return g;
-  },
-  renderDoc(P, { S, vx, vy }) {
-    let g = '';
-    const h = S * 0.275;
-    const rx = (S * 0.085).toFixed(2);
-    for (const cl of P.geradeweg) {
-      const cx = vx(cl.c), cy = vy(cl.r);
-      const fs = (S * (cl.n >= 10 ? 0.30 : 0.36)).toFixed(1);
-      g += `<rect x="${cx - h}" y="${cy - h}" width="${2 * h}" height="${2 * h}" rx="${rx}" fill="#fffbeb" stroke="#b45309" stroke-width="2"/>`;
-      g += `<text x="${cx}" y="${cy}" font-size="${fs}" font-weight="700" fill="#78350f" text-anchor="middle" dominant-baseline="central" font-family="system-ui,sans-serif">${cl.n}</text>`;
     }
     return g;
   },

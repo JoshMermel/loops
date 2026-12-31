@@ -332,13 +332,6 @@ export const innieOutieVariant = {
     P && P.hasInnieOutie
     && (rule.startsWith('iio') || (roles && roles.clue && roles.clue.some((i) => P.innieoutieAtCell[i] >= 0))),
   ),
-  docSection: {
-    id: 'variant-innieoutie',
-    title: 'Innie & Outie',
-    icon: '◐',
-    summaryMd: 'Every badge sits on an intersection where the single closed loop must make a **90° turn**. Each badge matches its majority surrounding shade: an **Innie** (solid Inside-colored badge) is surrounded by **3 Inside squares and 1 Outside square**; an **Outie** (hollow Outside-colored ring) is surrounded by **3 Outside squares and 1 Inside square** (squares off the board count as Outside).',
-    summaryHtml: 'Every badge sits on an intersection where the single closed loop must make a <b>90° turn</b>. Each badge matches its majority surrounding shade: an <b>Innie</b> (solid Inside-colored badge) is surrounded by <b>3 Inside squares and 1 Outside square</b>; an <b>Outie</b> (hollow Outside-colored ring) is surrounded by <b>3 Outside squares and 1 Inside square</b> (squares off the board count as Outside).',
-  },
   compile: compileInnieOutie,
   serialize: serializeInnieOutie,
   parseToken: parseInnieOutieToken,
@@ -394,26 +387,6 @@ export const innieOutieVariant = {
     }
     return true;
   },
-  auditLabel: 'Innie & Outie badges',
-  auditSeed: 95117,
-  auditRaw(raw, { allVoids, seenCircles }) {
-    const seen = new Set();
-    for (const s of raw.innieoutie || []) {
-      if (s.t !== 'I' && s.t !== 'O') return `bad innieoutie type "${s.t}"`;
-      if (!Number.isInteger(s.r) || !Number.isInteger(s.c) || s.r < 0 || s.r >= raw.rows || s.c < 0 || s.c >= raw.cols) {
-        return 'innieoutie clue outside the board';
-      }
-      const onR = s.r === 0 || s.r === raw.rows - 1;
-      const onC = s.c === 0 || s.c === raw.cols - 1;
-      if (s.t === 'I' && (onR || onC)) return 'Innie clue on board border';
-      const idx = s.r * raw.cols + s.c;
-      if (seen.has(idx)) return 'duplicate innieoutie clue';
-      seen.add(idx);
-      if (allVoids.has(idx)) return 'innieoutie clue on void/castle cell';
-      if (seenCircles.has(idx)) return 'innieoutie clue collides with circle clue';
-    }
-    return null;
-  },
   badKeyPrefix: 'iio',
   renderLayer: 'overlay',
   renderBoard(P, { S, vx, vy, states, show }) {
@@ -449,25 +422,6 @@ export const innieOutieVariant = {
         g += `<circle r="0.255" fill="#fff" stroke="${INK}" stroke-width="0.095"/>`;
         g += '</g>';
       }
-    }
-    return g;
-  },
-  renderDoc(P, { S, vx, vy }) {
-    let g = '';
-    const rOuter = (S * 0.285).toFixed(2);
-    const rHalo = (S * 0.325).toFixed(2);
-    const rDot = (S * 0.095).toFixed(2);
-    for (const cl of P.innieoutie) {
-      const cx = vx(cl.c).toFixed(1), cy = vy(cl.r).toFixed(1);
-      g += `<g transform="translate(${cx},${cy})">`;
-      g += `<circle r="${rHalo}" fill="#ffffff"/>`;
-      if (cl.t === 'I') {
-        g += `<circle r="${rOuter}" fill="#149688" stroke="#0f766e" stroke-width="1.8"/>`;
-        g += `<circle r="${rDot}" fill="#ffffff"/>`;
-      } else {
-        g += `<circle r="${rOuter}" fill="#fff5e6" stroke="#d97706" stroke-width="2.6"/>`;
-      }
-      g += '</g>';
     }
     return g;
   },

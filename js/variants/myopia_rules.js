@@ -1,6 +1,6 @@
 // Myopia human-style solving rules, explainers, and lookahead helpers (worker/solver only).
 import { E_UNKNOWN, E_ON, E_OFF, DIR_WORD } from '../constants.js';
-import { myopiaRangePacked, scanMyopiaRaySteps, firstUnsatisfiedMyopia } from './myopia.js';
+import { myopiaRangePacked, scanMyopiaRaySteps, firstUnsatisfiedMyopia, arrowPaths } from './myopia.js';
 
 // ------------------------------------------------------------ Exact solver propagation
 
@@ -526,6 +526,27 @@ function describeMyopiaChainStep(P, step, helpers) {
 }
 
 export const myopiaRules = {
+  docSection: {
+    id: 'variant-myopia',
+    title: 'Myopia',
+    icon: '↔️',
+    summaryMd: 'Arrows inside a square point in **all** orthogonal directions that tie for the **nearest** loop segment from that square. Every non-arrow direction must either hit the loop strictly farther away or not hit it at all. Arrow squares may lie inside or outside the loop.',
+    summaryHtml: 'Arrows inside a square point in <b>all</b> orthogonal directions that tie for the <b>nearest</b> loop segment from that square. Every non-arrow direction must either hit the loop strictly farther away or not hit it at all. Arrow squares may lie inside or outside the loop.',
+  },
+  auditLabel: 'Myopia arrows',
+  auditSeed: 89012,
+  auditCompiled(P) {
+    return P.myopiaImpossible ? 'invalid Myopia clue mask or void overlap' : null;
+  },
+  renderDoc(P, { S, vx, vy }) {
+    let g = '';
+    for (const my of P.myopia) {
+      const cx = vx(my.c) + S / 2, cy = vy(my.r) + S / 2;
+      g += `<circle cx="${cx}" cy="${cy}" r="${S * 0.055}" fill="#5e35b1"/>`;
+      g += `<path d="${arrowPaths(cx, cy, S, my.mask)}" fill="none" stroke="#5e35b1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`;
+    }
+    return g;
+  },
   rules: MYOPIA_RULES,
   firstUnsatisfiedOnClose: firstUnsatisfiedMyopiaOnClose,
   explain: explainMyopiaStep,

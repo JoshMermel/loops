@@ -33,14 +33,14 @@
  * @property {(P: CompiledPuzzle, info: Object, ctx: Object) => ?{ label: string, shortLabel?: string, cells?: number[], faces?: Object }} describeCloseTarget - Worker-only (`*_rules.js`).
  * @property {(P: CompiledPuzzle, info: Object, ctx: Object) => ?string} describeBroke - Worker-only (`*_rules.js`).
  * @property {(P: CompiledPuzzle) => boolean} preservesSymmetry
- * @property {{ id: string, title: string }} docSection
+ * @property {{ id: string, title: string }} docSection - Worker/CLI-only (`*_rules.js`).
  * @property {string} badKeyPrefix
  * @property {'face'|'overlay'} renderLayer
  * @property {Function} renderBoard
  * @property {Function} renderPrint
- * @property {Function} renderDoc
- * @property {string} auditLabel
- * @property {number} auditSeed
+ * @property {Function} renderDoc - Worker/CLI-only (`*_rules.js`).
+ * @property {string} auditLabel - Worker/CLI-only (`*_rules.js`).
+ * @property {number} auditSeed - Worker/CLI-only (`*_rules.js`).
  * @property {string} stateKey
  * @property {string} helpCardId
  * @property {string} helpClause

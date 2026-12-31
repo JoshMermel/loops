@@ -76,14 +76,14 @@ test('VARIANTS registry has complete, unique descriptors in priority and canonic
     assert.equal(typeof vr.describeCloseTarget, 'function');
     assert.equal(typeof vr.describeBroke, 'function');
     assert.equal(typeof v.preservesSymmetry, 'function');
-    assert.ok(v.docSection && typeof v.docSection.id === 'string' && typeof v.docSection.title === 'string');
+    assert.ok(vr.docSection && typeof vr.docSection.id === 'string' && typeof vr.docSection.title === 'string');
     assert.equal(typeof v.badKeyPrefix, 'string');
     assert.ok(v.renderLayer === 'face' || v.renderLayer === 'overlay');
     assert.equal(typeof v.renderBoard, 'function');
     assert.equal(typeof v.renderPrint, 'function');
-    assert.equal(typeof v.renderDoc, 'function');
-    assert.equal(typeof v.auditLabel, 'string');
-    assert.equal(typeof v.auditSeed, 'number');
+    assert.equal(typeof vr.renderDoc, 'function');
+    assert.equal(typeof vr.auditLabel, 'string');
+    assert.equal(typeof vr.auditSeed, 'number');
 
     assert.equal(typeof v.stateKey, 'string');
     assert.equal(seenState.has(v.stateKey), false, `duplicate stateKey ${v.stateKey}`);
@@ -110,11 +110,18 @@ test('VARIANTS registry has complete, unique descriptors in priority and canonic
     'rules', 'explain', 'describeChainStep', 'vertexParity',
     'describeParityLink', 'faceParityCopy', 'describeCloseTarget', 'describeBroke',
     'firstUnsatisfiedOnClose',
+    'docSection', 'renderDoc', 'auditLabel', 'auditSeed',
+    'auditPreVoid', 'auditRaw', 'auditCompiled', 'auditDropClues',
   ]);
+  const forbiddenCoreKeys = [
+    'firstUnsatisfiedOnClose', 'propagateClue', 'propagateParity', 'propagateFace', 'applyFaceParity',
+    'docSection', 'renderDoc', 'auditLabel', 'auditSeed',
+    'auditPreVoid', 'auditRaw', 'auditCompiled', 'auditDropClues',
+  ];
   for (let i = 0; i < VARIANTS_CANONICAL.length; i++) {
     const core = VARIANTS_CANONICAL[i];
     const full = VARIANTS_WITH_RULES[i];
-    for (const wk of ['firstUnsatisfiedOnClose', 'propagateClue', 'propagateParity', 'propagateFace', 'applyFaceParity']) {
+    for (const wk of forbiddenCoreKeys) {
       assert.equal(wk in core, false, `core descriptor ${core.id} must not hold worker-only hook "${wk}" (move to *_rules.js)`);
     }
     for (const k of Object.keys(full)) {
@@ -158,7 +165,7 @@ test('startup static import graph from js/main.js excludes worker-only rules and
   }
   let totalBytes = 0;
   for (const mod of seen) totalBytes += fs.statSync(path.join(root, mod)).size;
-  assert.ok(totalBytes <= 945 * 1024, `startup JS weight regression: ${(totalBytes / 1024).toFixed(1)} KB exceeds 945 KB ceiling`);
+  assert.ok(totalBytes <= 890 * 1024, `startup JS weight regression: ${(totalBytes / 1024).toFixed(1)} KB exceeds 890 KB ceiling`);
 });
 
 test('RULE_NAMES covers every non-free rule in RULES with unique player-friendly names and no orphans', async () => {

@@ -22,7 +22,7 @@ import { rate, nextSteps } from '../js/rating.js';
 import { emptyMarks } from '../js/session.js';
 import { reconcileAutoX } from '../js/marks.js';
 import { computeHint } from '../js/hintstep.js';
-import { VARIANTS_CANONICAL } from '../js/variants/index.js';
+import { VARIANTS_WITH_RULES as VARIANTS_CANONICAL } from '../js/variants/rules_index.js';
 import { checkHybridNecessity, makeRng } from '../js/gen/core.js';
 import { repoRoot, arg, writeFileAtomic, verifyRawAndCompile, assertKnownFlags } from './_cli.mjs';
 

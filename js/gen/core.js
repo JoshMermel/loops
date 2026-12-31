@@ -3,7 +3,7 @@
 import {
   compile, propagate, initialState, cloneState, solve, isSolved, encodeSolution, WHITE, BLACK, GRAY, E_ON, E_OFF, E_UNKNOWN,
 } from '../logic.js';
-import { VARIANTS_CANONICAL } from '../variants/index.js';
+import { VARIANTS_WITH_RULES as VARIANTS_CANONICAL } from '../variants/rules_index.js';
 import { RULES, TIERS, rate, solvedByRules } from '../rating.js';
 
 /** Deterministic PRNG (Mulberry32). */

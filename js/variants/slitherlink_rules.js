@@ -2224,6 +2224,37 @@ export function findEasySlitherStep(P, st, tryEmit, scopedFaces = null) {
 }
 
 export const slitherlinkRules = {
+  docSection: {
+    id: 'variant-slitherlink',
+    title: 'Slitherlink',
+    icon: '🔢',
+    summaryMd: 'Each number **0–3** sits inside a grid square and tells how many of that square’s four sides belong to the single closed loop (blank squares can have any number of sides).',
+    summaryHtml: 'Each number <b>0–3</b> sits inside a grid square and tells how many of that square’s four sides belong to the single closed loop (blank squares can have any number of sides).',
+  },
+  auditLabel: 'Slitherlink numbers',
+  auditSeed: 34567,
+  auditRaw(raw, { allVoids }) {
+    const seenS = new Set();
+    for (const sc of raw.slither || []) {
+      if (sc.r < 0 || sc.c < 0 || sc.r >= raw.rows - 1 || sc.c >= raw.cols - 1) return 'slither clue outside the board';
+      if (sc.n !== 0 && sc.n !== 1 && sc.n !== 2 && sc.n !== 3) return `bad slither value "${sc.n}"`;
+      const fk = sc.r * (raw.cols - 1) + sc.c;
+      if (seenS.has(fk)) return 'duplicate slither clue on one square';
+      seenS.add(fk);
+      if (allVoids.has(sc.r * raw.cols + sc.c) || allVoids.has(sc.r * raw.cols + sc.c + 1)
+        || allVoids.has((sc.r + 1) * raw.cols + sc.c) || allVoids.has((sc.r + 1) * raw.cols + sc.c + 1)) {
+        return 'slither clue touches a void/castle cell';
+      }
+    }
+    return null;
+  },
+  renderDoc(P, { S, vx, vy }) {
+    let g = '';
+    for (const sc of P.slither) {
+      g += `<text x="${vx(sc.c) + S / 2}" y="${vy(sc.r) + S / 2}" font-size="${S * 0.48}" font-weight="700" font-family="system-ui, sans-serif" text-anchor="middle" dominant-baseline="central" fill="#111111">${sc.n}</text>`;
+    }
+    return g;
+  },
   rules: SLITHER_RULES,
   firstUnsatisfiedOnClose: firstUnsatisfiedSlitherOnClose,
   explain: explainSlitherStep,

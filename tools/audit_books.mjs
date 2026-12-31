@@ -21,7 +21,7 @@ import { spawn } from 'node:child_process';
 import {
   parseCsv, compile, solve, decodeSolution, encodeSolution, isSolved, symmetryKey, solutionSymmetryKey,
 } from '../js/logic.js';
-import { VARIANTS_CANONICAL } from '../js/variants/index.js';
+import { VARIANTS_WITH_RULES as VARIANTS_CANONICAL } from '../js/variants/rules_index.js';
 import { hasSwastika2x2Puzzle } from '../js/variants/_regions.js';
 import { rate } from '../js/rating.js';
 import { makeRng } from '../js/generator.js';

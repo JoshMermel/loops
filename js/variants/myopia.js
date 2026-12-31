@@ -378,7 +378,7 @@ export function scanMyopiaRaySteps(P, st, emit) {
 }
 
 /** Build crisp SVG arrow paths radiating from (cx, cy) with unit cell size `S`. */
-function arrowPaths(cx, cy, S, mask) {
+export function arrowPaths(cx, cy, S, mask) {
   const r0 = S * 0.04;
   const tip = S * 0.34;
   const head = S * 0.11;
@@ -416,13 +416,6 @@ export const myopiaVariant = {
   guideAnchor: '#variant-myopia',
   hintClueLabel: null,
   hasHintClue: null,
-  docSection: {
-    id: 'variant-myopia',
-    title: 'Myopia',
-    icon: '↔️',
-    summaryMd: 'Arrows inside a square point in **all** orthogonal directions that tie for the **nearest** loop segment from that square. Every non-arrow direction must either hit the loop strictly farther away or not hit it at all. Arrow squares may lie inside or outside the loop.',
-    summaryHtml: 'Arrows inside a square point in <b>all</b> orthogonal directions that tie for the <b>nearest</b> loop segment from that square. Every non-arrow direction must either hit the loop strictly farther away or not hit it at all. Arrow squares may lie inside or outside the loop.',
-  },
   compile: compileMyopia,
   serialize: serializeMyopia,
   parseToken: parseMyopiaToken,
@@ -456,11 +449,6 @@ export const myopiaVariant = {
     }
     return true;
   },
-  auditLabel: 'Myopia arrows',
-  auditSeed: 89012,
-  auditCompiled(P) {
-    return P.myopiaImpossible ? 'invalid Myopia clue mask or void overlap' : null;
-  },
   badKeyPrefix: 'my',
   renderLayer: 'face',
   renderBoard(P, { S, vx, vy, states, show }) {
@@ -481,15 +469,6 @@ export const myopiaVariant = {
       const cx = my.c + 0.5, cy = my.r + 0.5;
       g += `<circle class="myopia-print-hub" cx="${cx}" cy="${cy}" r="0.055" fill="${INK}"/>`;
       g += `<path class="myopia-print-arrow" d="${arrowPaths(cx, cy, 1, my.mask)}" fill="none" stroke="${INK}" stroke-width="0.065" stroke-linecap="round" stroke-linejoin="round"/>`;
-    }
-    return g;
-  },
-  renderDoc(P, { S, vx, vy }) {
-    let g = '';
-    for (const my of P.myopia) {
-      const cx = vx(my.c) + S / 2, cy = vy(my.r) + S / 2;
-      g += `<circle cx="${cx}" cy="${cy}" r="${S * 0.055}" fill="#5e35b1"/>`;
-      g += `<path d="${arrowPaths(cx, cy, S, my.mask)}" fill="none" stroke="#5e35b1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`;
     }
     return g;
   },

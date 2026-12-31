@@ -1242,6 +1242,58 @@ function explainCorridorElbowStep(P, { rule, info, targets }, { cellName, edgeNa
 }
 
 export const corridorElbowRules = {
+  docSection: {
+    id: 'variant-corridorelbow',
+    title: 'Corridor & Elbow',
+    icon: '⫽',
+    summaryMd: 'Draw a single closed loop visiting every dot. Every clued square touches **exactly 2 loop edges**: a **Corridor** (teal parallel bars) touches **2 opposite edges** (top & bottom, or left & right); an **Elbow** (amber chevron) touches **2 adjacent edges** (forming a corner of the square). Blank squares may touch any number of loop edges.',
+    summaryHtml: 'Draw a single closed loop visiting every dot. Every clued square touches <b>exactly 2 loop edges</b>: a <b>Corridor</b> (teal parallel bars) touches <b>2 opposite edges</b> (top &amp; bottom, or left &amp; right); an <b>Elbow</b> (amber chevron) touches <b>2 adjacent edges</b> (forming a corner of the square). Blank squares may touch any number of loop edges.',
+  },
+  auditLabel: 'Corridor & Elbow badges',
+  auditSeed: 97331,
+  auditRaw(raw, { allVoids }) {
+    const seen = new Set();
+    const fr = raw.rows - 1, fc = raw.cols - 1;
+    for (const cl of raw.corridorelbow || []) {
+      if (cl.t !== 'C' && cl.t !== 'E') return `bad corridorelbow type "${cl.t}"`;
+      if (!Number.isInteger(cl.r) || !Number.isInteger(cl.c) || cl.r < 0 || cl.c < 0 || cl.r >= fr || cl.c >= fc) {
+        return 'corridorelbow clue outside the board';
+      }
+      const fk = cl.r * fc + cl.c;
+      if (seen.has(fk)) return 'duplicate corridorelbow clue on one square';
+      seen.add(fk);
+      if (allVoids.has(cl.r * raw.cols + cl.c) || allVoids.has(cl.r * raw.cols + cl.c + 1)
+        || allVoids.has((cl.r + 1) * raw.cols + cl.c) || allVoids.has((cl.r + 1) * raw.cols + cl.c + 1)) {
+        return 'corridorelbow clue touches a void/castle cell';
+      }
+    }
+    return null;
+  },
+  renderDoc(P, { S, vx, vy }) {
+    let g = '';
+    const box = S * 0.56;
+    const half = box / 2;
+    const rx = (S * 0.14).toFixed(2);
+    const d = box * 0.23;
+    const s = box * 0.14;
+    const ew = box * 0.28;
+    const eh = box * 0.16;
+    for (const cl of P.corridorelbow) {
+      const cx = (vx(cl.c) + S / 2).toFixed(1);
+      const cy = (vy(cl.r) + S / 2).toFixed(1);
+      g += `<g transform="translate(${cx},${cy})">`;
+      if (cl.t === 'C') {
+        g += `<rect x="${(-half).toFixed(2)}" y="${(-half).toFixed(2)}" width="${box.toFixed(2)}" height="${box.toFixed(2)}" rx="${rx}" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>`;
+        g += `<line x1="${(-d - s).toFixed(2)}" y1="${(d - s).toFixed(2)}" x2="${(d - s).toFixed(2)}" y2="${(-d - s).toFixed(2)}" stroke="#0f766e" stroke-width="2.6" stroke-linecap="round"/>`;
+        g += `<line x1="${(-d + s).toFixed(2)}" y1="${(d + s).toFixed(2)}" x2="${(d + s).toFixed(2)}" y2="${(-d + s).toFixed(2)}" stroke="#0f766e" stroke-width="2.6" stroke-linecap="round"/>`;
+      } else {
+        g += `<rect x="${(-half).toFixed(2)}" y="${(-half).toFixed(2)}" width="${box.toFixed(2)}" height="${box.toFixed(2)}" rx="${rx}" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>`;
+        g += `<polyline points="${(-ew).toFixed(2)},${eh.toFixed(2)} 0,${(-eh * 1.15).toFixed(2)} ${ew.toFixed(2)},${eh.toFixed(2)}" fill="none" stroke="#b45309" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+      }
+      g += '</g>';
+    }
+    return g;
+  },
   rules: CORRIDOR_ELBOW_RULES,
   firstUnsatisfiedOnClose: firstUnsatisfiedCorridorElbowOnClose,
   explain: explainCorridorElbowStep,

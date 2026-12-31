@@ -1365,6 +1365,50 @@ function explainShingokiStep(P, { rule, info, targets }, { cellName, edgeName, d
 }
 
 export const shingokiRules = {
+  docSection: {
+    id: 'variant-shingoki',
+    title: 'Shingoki',
+    icon: '🚦',
+    summaryMd: 'Every numbered diamond sits on an intersection that the single closed loop must visit. **White diamonds** must go **straight through**; **dark diamonds** must **turn 90°**. In both cases, the number gives the **sum of the two straight segment lengths** leaving the diamond. White diamonds also carry diagonal opposite Inside/Outside parity and dark diamonds carry 3-to-1 corner parity (`faceClue`).',
+    summaryHtml: 'Every numbered diamond sits on an intersection that the single closed loop must visit. <b>White diamonds</b> must go <b>straight through</b>; <b>dark diamonds</b> must <b>turn 90°</b>. In both cases, the number gives the <b>sum of the two straight segment lengths</b> leaving the diamond. White diamonds also carry diagonal opposite Inside/Outside parity and dark diamonds carry 3-to-1 corner parity (<a href="#faceClue"><code>faceClue</code></a>).',
+  },
+  auditLabel: 'Shingoki circles',
+  auditSeed: 78912,
+  auditRaw(raw, { allVoids, seenCircles }) {
+    const seenS = new Set();
+    const maxW = Math.max(raw.rows, raw.cols) - 1;
+    const maxB = (raw.rows - 1) + (raw.cols - 1);
+    for (const sh of raw.shingoki || []) {
+      if (sh.t !== 'W' && sh.t !== 'B' && sh.t !== 'G') return `bad shingoki type "${sh.t}"`;
+      if (!Number.isInteger(sh.r) || !Number.isInteger(sh.c) || sh.r < 0 || sh.r >= raw.rows || sh.c < 0 || sh.c >= raw.cols) {
+        return 'shingoki clue outside the board';
+      }
+      const maxN = sh.t === 'W' ? maxW : maxB;
+      if (!Number.isInteger(sh.n) || sh.n < 2 || sh.n > maxN) return `bad shingoki number ${sh.t}${sh.n}`;
+      const idx = sh.r * raw.cols + sh.c;
+      if (seenS.has(idx)) return 'duplicate shingoki clue';
+      seenS.add(idx);
+      if (allVoids.has(idx)) return 'shingoki clue on void/castle cell';
+      if (seenCircles.has(idx)) return 'shingoki clue collides with circle clue';
+    }
+    return null;
+  },
+  renderDoc(P, { S, vx, vy }) {
+    let g = '';
+    const r = S * 0.365;
+    for (const cl of P.shingoki) {
+      const cx = vx(cl.c), cy = vy(cl.r);
+      const fs = (S * (cl.n >= 10 ? 0.27 : 0.33)).toFixed(1);
+      const fill = cl.t === 'W' ? '#ffffff' : cl.t === 'B' ? '#180a24' : '#b4bcc8';
+      const stroke = cl.t === 'B' ? '#180a24' : cl.t === 'G' ? '#475569' : '#7e22ce';
+      const dash = cl.t === 'G' ? ' stroke-dasharray="4 2.5"' : '';
+      const textFill = cl.t === 'B' ? '#ffffff' : cl.t === 'G' ? '#111827' : '#1a0b2e';
+      const pts = `${cx},${cy - r} ${cx + r},${cy} ${cx},${cy + r} ${cx - r},${cy}`;
+      g += `<polygon points="${pts}" fill="${fill}" stroke="${stroke}" stroke-width="2"${dash} stroke-linejoin="round"/>`;
+      g += `<text x="${cx}" y="${cy}" font-size="${fs}" font-weight="700" fill="${textFill}" text-anchor="middle" dominant-baseline="central" font-family="system-ui,sans-serif">${cl.n}</text>`;
+    }
+    return g;
+  },
   rules: SHINGOKI_RULES,
   firstUnsatisfiedOnClose: firstUnsatisfiedShingokiOnClose,
   explain: explainShingokiStep,

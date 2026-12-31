@@ -1,7 +1,7 @@
 // Vertex Slitherlink human-style solving rules, explainers, and lookahead helpers (worker/solver only).
 import { UNKNOWN, LOOP, OFF, E_UNKNOWN, E_ON, E_OFF } from '../constants.js';
 import { createStampSet, createGenGuard } from './_scratch.js';
-import { vertexHasOn } from './vslither.js';
+import { vertexHasOn, cornerTicksPath } from './vslither.js';
 
 // ------------------------------------------------------------ Exact solver propagation
 
@@ -1201,6 +1201,39 @@ function describeVslitherChainStep(P, s, { faceName, cellName }) {
 }
 
 export const vslitherRules = {
+  docSection: {
+    id: 'variant-vslither',
+    title: 'Vertex Slitherlink',
+    icon: '📐',
+    summaryMd: 'Each bracketed number **0–4** sits inside a grid square and tells how many of that square’s **four corners (dots)** the single closed loop visits (blank squares can have any number of visited corners).',
+    summaryHtml: 'Each bracketed number <b>0–4</b> sits inside a grid square and tells how many of that square’s <b>four corners (dots)</b> the single closed loop visits (blank squares can have any number of visited corners).',
+  },
+  auditLabel: 'Vertex Slitherlink numbers',
+  auditSeed: 96241,
+  auditRaw(raw, { allVoids }) {
+    const seen = new Set();
+    for (const vs of raw.vslither || []) {
+      if (vs.r < 0 || vs.c < 0 || vs.r >= raw.rows - 1 || vs.c >= raw.cols - 1) return 'vslither clue outside the board';
+      if (!Number.isInteger(vs.n) || vs.n < 0 || vs.n > 4) return `bad vslither value "${vs.n}"`;
+      const fk = vs.r * (raw.cols - 1) + vs.c;
+      if (seen.has(fk)) return 'duplicate vslither clue on one square';
+      seen.add(fk);
+      if (allVoids.has(vs.r * raw.cols + vs.c) || allVoids.has(vs.r * raw.cols + vs.c + 1)
+        || allVoids.has((vs.r + 1) * raw.cols + vs.c) || allVoids.has((vs.r + 1) * raw.cols + vs.c + 1)) {
+        return 'vslither clue touches a void/castle cell';
+      }
+    }
+    return null;
+  },
+  renderDoc(P, { S, vx, vy }) {
+    let g = '';
+    for (const vs of P.vslither) {
+      const x0 = vx(vs.c), y0 = vy(vs.r);
+      g += `<path d="${cornerTicksPath(x0, y0, S)}" fill="none" stroke="#64748b" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>`;
+      g += `<text x="${x0 + S / 2}" y="${y0 + S / 2}" font-size="${S * 0.45}" font-weight="700" font-family="system-ui, sans-serif" text-anchor="middle" dominant-baseline="central" fill="#111111">${vs.n}</text>`;
+    }
+    return g;
+  },
   rules: VSLITHER_RULES,
   firstUnsatisfiedOnClose: firstUnsatisfiedVslitherOnClose,
   explain: explainVslitherStep,

@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { compile, parseCsv, colName, edgeCells } from '../js/logic.js';
-import { VARIANTS_CANONICAL } from '../js/variants/index.js';
+import { VARIANTS_WITH_RULES as VARIANTS_CANONICAL } from '../js/variants/rules_index.js';
 import { regionBordersPath } from '../js/variants/_regions.js';
 import { isPlainVoidCell, hasPlainVoids as hasPlainVoidsOf } from '../js/constants.js';
 import { tilesOutlinePath, getBlockTileInsetPaths } from '../js/board_geom.js';

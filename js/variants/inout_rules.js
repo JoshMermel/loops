@@ -2,7 +2,7 @@
 import { E_UNKNOWN, E_ON, E_OFF } from '../constants.js';
 import { getDualEdges, canonFaceOf, createParityDSU } from '../dual.js';
 import { linkKnownDualEdges } from '../dual_solver.js';
-import { scanInoutRelations, isSheepWolvesMode, firstUnsatisfiedInout } from './inout.js';
+import { scanInoutRelations, isSheepWolvesMode, firstUnsatisfiedInout, renderSheepWolfSvg } from './inout.js';
 
 // ------------------------------------------------------------ Exact solver propagation
 
@@ -152,6 +152,39 @@ function describeInoutChainStep(P, step, helpers) {
 }
 
 export const inoutRules = {
+  docSection: {
+    id: 'variant-inout',
+    title: 'Uchisoto (Inside / Outside)',
+    icon: '◐',
+    summaryMd: 'Squares marked **IN** must lie strictly **Inside** the single closed loop, and squares marked **OUT** must lie strictly **Outside**. Every labeled square automatically anchors Inside/Outside shading (`faceShade`).',
+    summaryHtml: 'Squares marked <b>IN</b> must lie strictly <b>Inside</b> the single closed loop, and squares marked <b>OUT</b> must lie strictly <b>Outside</b>. Every labeled square automatically anchors Inside/Outside shading (<a href="#faceShade"><code>faceShade</code></a>).',
+  },
+  auditLabel: 'IN/OUT squares',
+  auditSeed: 78901,
+  auditCompiled(P) {
+    return P.inoutImpossible ? 'impossible IN/OUT clue overlap or void' : null;
+  },
+  renderDoc(P, { S, vx, vy }) {
+    let g = '';
+    const x0 = vx(0), y0 = vy(0);
+    const swMode = isSheepWolvesMode(P);
+    for (const grp of P.inoutGroups) {
+      const isIn = grp.side === 'I';
+      const scale = grp.faces.length >= 2 ? 1.12 : 1;
+      const cx = x0 + grp.cx * S, cy = y0 + grp.cy * S;
+      if (swMode) {
+        g += renderSheepWolfSvg(grp.side, { cx, cy, scale: (S * 0.78 * scale) / 26, styleMode: 'doc' });
+        continue;
+      }
+      const bw = S * (isIn ? 0.50 : 0.62) * scale, h = S * 0.36 * scale, rx = S * 0.10 * scale, fs = S * 0.24 * scale;
+      const fill = isIn ? '#3d6399' : '#f7f3eb';
+      const stroke = isIn ? '#24426b' : '#7c6f60';
+      const textFill = isIn ? '#fff' : '#4a4035';
+      g += `<rect x="${cx - bw / 2}" y="${cy - h / 2}" width="${bw}" height="${h}" rx="${rx}" fill="${fill}" stroke="${stroke}" stroke-width="1.4"/>`;
+      g += `<text x="${cx}" y="${cy}" font-size="${fs}" font-weight="700" font-family="system-ui, sans-serif" text-anchor="middle" dominant-baseline="central" fill="${textFill}">${isIn ? 'IN' : 'OUT'}</text>`;
+    }
+    return g;
+  },
   rules: INOUT_RULES,
   firstUnsatisfiedOnClose: firstUnsatisfiedInoutOnClose,
   explain: explainInoutStep,

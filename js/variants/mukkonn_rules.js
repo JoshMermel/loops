@@ -4,7 +4,7 @@ import {
   DIR_WORD, PERP_DIRS,
   legFitsFast, legFailureReason, formatChainEdgeSets,
 } from './_segment_rays_rules.js';
-import { firstUnsatisfiedMukkonn, mukkonnDirViable } from './mukkonn.js';
+import { DIR_OFF, firstUnsatisfiedMukkonn, mukkonnDirViable } from './mukkonn.js';
 
 /** Exact solver propagator for Mukkonn Enn clue index `k` (called from `js/logic.js` `propagate()`). */
 export function propagateMukkonnClue(P, st, k, setEdge) {
@@ -1046,6 +1046,57 @@ function describeMukkonnBroke(P, broke, { cellName }) {
 }
 
 export const mukkonnRules = {
+  docSection: {
+    id: 'variant-mukkonn',
+    title: 'Mukkonn Enn',
+    icon: '🧭',
+    summaryMd: 'The single closed loop visits **every dot** (Simple Loop). A Mukkonn Enn clue tile shows 1–4 directional numbers (top/right/bottom/left). Whenever the loop leaves that dot in a numbered direction, it must go straight in that direction for **exactly that many segments** before turning 90°. Numbers in directions the loop does **not** leave are ignored.',
+    summaryHtml: 'The single closed loop visits <b>every dot</b> (Simple Loop). A Mukkonn Enn clue tile shows 1–4 directional numbers (top/right/bottom/left). Whenever the loop leaves that dot in a numbered direction, it must go straight in that direction for <b>exactly that many segments</b> before turning 90°. Numbers in directions the loop does <b>not</b> leave are ignored.',
+  },
+  auditLabel: 'Mukkonn Enn clues',
+  auditSeed: 73451,
+  auditRaw(raw, { allVoids, seenCircles }) {
+    const seen = new Set();
+    const maxLen = Math.max(raw.rows, raw.cols) - 1;
+    for (const cl of raw.mukkonn || []) {
+      if (!Number.isInteger(cl.r) || !Number.isInteger(cl.c) || cl.r < 0 || cl.r >= raw.rows || cl.c < 0 || cl.c >= raw.cols) {
+        return 'mukkonn clue outside the board';
+      }
+      if (!Array.isArray(cl.dirs) || cl.dirs.length !== 4) return 'bad mukkonn dirs';
+      let any = false;
+      for (let d = 0; d < 4; d++) {
+        const n = cl.dirs[d];
+        if (!Number.isInteger(n) || n < 0 || n > maxLen) return `bad mukkonn number ${n}`;
+        if (n > 0) any = true;
+      }
+      if (!any) return 'empty mukkonn clue';
+      const idx = cl.r * raw.cols + cl.c;
+      if (seen.has(idx)) return 'duplicate mukkonn clue';
+      seen.add(idx);
+      if (allVoids.has(idx)) return 'mukkonn clue on void/castle cell';
+      if (seenCircles.has(idx)) return 'mukkonn clue collides with circle clue';
+    }
+    return null;
+  },
+  renderDoc(P, { S, vx, vy }) {
+    let g = '';
+    const h = S * 0.37;
+    const rx = (S * 0.08).toFixed(2);
+    const off = S * 0.215;
+    const dIn = h * 0.86;
+    for (const cl of P.mukkonn) {
+      const cx = vx(cl.c), cy = vy(cl.r);
+      g += `<rect x="${(cx - h).toFixed(1)}" y="${(cy - h).toFixed(1)}" width="${(2 * h).toFixed(1)}" height="${(2 * h).toFixed(1)}" rx="${rx}" fill="#f0fdf4" stroke="#15803d" stroke-width="1.8"/>`;
+      g += `<path d="M${(cx - dIn).toFixed(1)} ${(cy - dIn).toFixed(1)}L${(cx + dIn).toFixed(1)} ${(cy + dIn).toFixed(1)}M${(cx + dIn).toFixed(1)} ${(cy - dIn).toFixed(1)}L${(cx - dIn).toFixed(1)} ${(cy + dIn).toFixed(1)}" stroke="#15803d" stroke-opacity="0.28" stroke-width="1"/>`;
+      for (let d = 0; d < 4; d++) {
+        const n = cl.dirs[d];
+        if (n === 0) continue;
+        const fs = (S * (n >= 10 ? 0.21 : 0.255)).toFixed(1);
+        g += `<text x="${(cx + DIR_OFF[d][0] * off).toFixed(1)}" y="${(cy + DIR_OFF[d][1] * off).toFixed(1)}" font-size="${fs}" font-weight="700" fill="#14532d" text-anchor="middle" dominant-baseline="central" font-family="system-ui,sans-serif">${n}</text>`;
+      }
+    }
+    return g;
+  },
   rules: MUKKONN_RULES,
   firstUnsatisfiedOnClose: firstUnsatisfiedMukkonnOnClose,
   explain: explainMukkonn,

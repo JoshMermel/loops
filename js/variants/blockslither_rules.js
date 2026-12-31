@@ -2,7 +2,7 @@
 import { E_UNKNOWN, E_ON, E_OFF, FACE_IN, FACE_OUT } from '../constants.js';
 import { getDualEdges } from '../dual.js';
 import { formatChainEdgeSets } from './_segment_rays_rules.js';
-import { subsetSumHas } from './blockslither.js';
+import { subsetSumHas, blockOutlinePath } from './blockslither.js';
 
 // ------------------------------------------------------------ Exact solver propagation & analysis
 
@@ -1961,7 +1961,52 @@ function describeBlockSlitherChainStep(P, s, { edgeName, joinList }) {
   return `${n}-block ${segs}`;
 }
 
+function renderBlockSlitherDoc(P, { S, vx, vy }) {
+  const fc = P.cols - 1;
+  const ox = vx(0), oy = vy(0);
+  let g = '';
+  const blanks = P.bsBlanks || [];
+  for (let i = 0; i < blanks.length; i++) {
+    const tile = blanks[i];
+    for (let k = 0; k < tile.faces.length; k++) {
+      const f = tile.faces[k];
+      const r = (f / fc) | 0, c = f % fc;
+      g += `<rect x="${ox + c * S}" y="${oy + r * S}" width="${S}" height="${S}" fill="#e2e8f0" fill-opacity="0.45"/>`;
+    }
+    const outD = blockOutlinePath(tile, fc, ox, oy, S);
+    g += `<path d="${outD}" fill="none" stroke="#64748b" stroke-width="1.6" stroke-dasharray="4 3"/>`;
+  }
+  for (let b = 0; b < P.bsBlocks.length; b++) {
+    const block = P.bsBlocks[b];
+    if (block.area > 1) {
+      for (let i = 0; i < block.faces.length; i++) {
+        const f = block.faces[i];
+        const r = (f / fc) | 0, c = f % fc;
+        g += `<rect x="${ox + c * S}" y="${oy + r * S}" width="${S}" height="${S}" fill="#e2e8f0" fill-opacity="0.45"/>`;
+      }
+      const outD = blockOutlinePath(block, fc, ox, oy, S);
+      g += `<path d="${outD}" fill="none" stroke="#64748b" stroke-width="1.6" stroke-dasharray="4 3"/>`;
+    }
+    const fs = (block.isRect && block.area >= 9) ? S * 0.86
+      : (!block.isRect && block.n >= 10) ? S * 0.45
+      : block.area > 1 ? S * 0.56 : S * 0.52;
+    g += `<text x="${ox + block.lx * S}" y="${oy + block.ly * S}" font-size="${fs}" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#111827">${block.n}</text>`;
+  }
+  return g;
+}
+
+
 export const blockSlitherRules = {
+  docSection: {
+    id: 'variant-blockslither',
+    title: 'Block Slitherlink',
+    icon: '🧩',
+    summaryMd: 'Slitherlink on **merged polyomino tiles** (Jigsaw, Pentominoes, and Monoliths). The loop cannot cut through a merged tile; each numbered tile counts how many unit border segments around it belong to the loop, while blank tiles have no edge-count rule.',
+    summaryHtml: 'Slitherlink on <b>merged polyomino tiles</b> (Jigsaw, Pentominoes, and Monoliths). The loop cannot cut through a merged tile; each numbered tile counts how many unit border segments around it belong to the loop, while blank tiles have no edge-count rule.',
+  },
+  auditLabel: 'Block Slitherlink',
+  auditSeed: 223,
+  renderDoc: renderBlockSlitherDoc,
   rules: BLOCK_SLITHER_RULES,
   firstUnsatisfiedOnClose: firstUnsatisfiedBlockSlitherOnClose,
   explain: explainBlockSlitherStep,

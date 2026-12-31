@@ -457,13 +457,6 @@ export const maxiloopVariant = {
   guideAnchor: '#variant-maxiloop',
   hintClueLabel: 'the Maxi Loop region',
   hasHintClue: (P, rule) => Boolean(P && P.hasMaxiloop && rule.startsWith('maxi')),
-  docSection: {
-    id: 'variant-maxiloop',
-    title: 'Maxi Loop',
-    icon: '📏',
-    summaryMd: 'The grid is partitioned into rooms by thick region borders, and the single closed loop must visit **every dot** (Simple Loop). A corner number `n` in a region tells the **exact maximum number of consecutive dots** (turns allowed) the loop visits in a single unbroken stay inside that region without exiting: no visit may exceed `n` dots, and at least one visit must have length `n` (unnumbered regions have no limit).',
-    summaryHtml: 'The grid is partitioned into rooms by thick region borders, and the single closed loop must visit <b>every dot</b> (Simple Loop). A corner number <code>n</code> in a region tells the <b>exact maximum number of consecutive dots</b> (turns allowed) the loop visits in a single unbroken stay inside that region without exiting: no visit may exceed <code>n</code> dots, and at least one visit must have length <code>n</code> (unnumbered regions have no limit).',
-  },
   compile: compileMaxiloop,
   serialize: serializeMaxiloop,
   parseToken: parseMaxiloopToken,
@@ -485,27 +478,6 @@ export const maxiloopVariant = {
   preservesSymmetry(P, def, cellMap) {
     if (!P.hasMaxiloop) return true;
     return preservesRegionClueSymmetry(P, cellMap, (r) => (P.maxiloopIdxByReg[r] >= 0 ? P.maxiloop[P.maxiloopIdxByReg[r]].n : -1));
-  },
-  auditLabel: 'Maxi Loop regions',
-  auditSeed: 94513,
-  auditRaw(raw) {
-    if (!raw.maxiloop || !raw.maxiloop.length) return null;
-    if (!raw.regions || raw.regions.length !== raw.rows * raw.cols) return 'maxiloop requires valid regions partition';
-    const counts = new Map();
-    for (const rid of raw.regions) if (rid >= 0) counts.set(rid, (counts.get(rid) || 0) + 1);
-    const seenReg = new Set();
-    for (const mx of raw.maxiloop) {
-      if (!Number.isInteger(mx.r) || !Number.isInteger(mx.c) || mx.r < 0 || mx.r >= raw.rows || mx.c < 0 || mx.c >= raw.cols) {
-        return 'maxiloop clue outside board';
-      }
-      const rid = raw.regions[mx.r * raw.cols + mx.c];
-      if (rid < 0) return 'maxiloop clue on void cell';
-      if (seenReg.has(rid)) return 'duplicate maxiloop clue on same region';
-      seenReg.add(rid);
-      const sz = counts.get(rid) || 0;
-      if (!Number.isInteger(mx.n) || mx.n < 1 || mx.n > sz) return `bad maxiloop number ${mx.n} for region size ${sz}`;
-    }
-    return null;
   },
   badKeyPrefix: 'mx',
   renderLayer: 'face',
@@ -534,16 +506,6 @@ export const maxiloopVariant = {
       const ty = (mx.r - 0.30).toFixed(3);
       const fs = mx.n >= 10 ? 0.27 : 0.32;
       g += `<text class="maxiloop-num" x="${tx}" y="${ty}" font-size="${fs}" font-weight="700" fill="${INK}" text-anchor="middle" dominant-baseline="central">${mx.n}</text>`;
-    }
-    return g;
-  },
-  renderDoc(P, { S, vx, vy }) {
-    let g = '';
-    for (const mx of P.maxiloop) {
-      const tx = (vx(mx.c) - S * 0.31).toFixed(1);
-      const ty = (vy(mx.r) - S * 0.30).toFixed(1);
-      const fs = (S * (mx.n >= 10 ? 0.25 : 0.29)).toFixed(1);
-      g += `<text x="${tx}" y="${ty}" font-size="${fs}" font-weight="700" fill="#0f766e" text-anchor="middle" dominant-baseline="central" font-family="system-ui,sans-serif">${mx.n}</text>`;
     }
     return g;
   },

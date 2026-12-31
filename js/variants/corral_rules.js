@@ -4399,6 +4399,34 @@ function explainCorralStep(P, step, helpers) {
 }
 
 export const corralRules = {
+  docSection: {
+    id: 'variant-corral',
+    title: 'Corral',
+    icon: '🐄',
+    summaryMd: 'Also known as **Bag** or **Cave**. Every circled number sits strictly **Inside** the single closed loop and counts the total number of **Inside** squares orthogonally visible from that square in all four directions (up, down, left, right), **including itself**, stopping in each direction at the loop fence or board edge. Every Corral square automatically anchors Inside/Outside shading (`faceShade`).',
+    summaryHtml: 'Also known as <b>Bag</b> or <b>Cave</b>. Every circled number sits strictly <b>Inside</b> the single closed loop and counts the total number of <b>Inside</b> squares orthogonally visible from that square in all four directions (up, down, left, right), <b>including itself</b>, stopping in each direction at the loop fence or board edge. Every Corral square automatically anchors Inside/Outside shading (<a href="#faceShade"><code>faceShade</code></a>).',
+  },
+  auditLabel: 'Corral numbers',
+  auditSeed: 67891,
+  auditCompiled(P) {
+    for (const kr of P.corral) {
+      if (kr.n < 2 || kr.n > kr.maxPossible) return `invalid corral count ${kr.n}/${kr.maxPossible}`;
+    }
+    return null;
+  },
+  renderDoc(P, { S, vx, vy }) {
+    let g = '';
+    for (const kr of P.corral) {
+      const cx = vx(kr.c) + S / 2, cy = vy(kr.r) + S / 2;
+      const fs = kr.n >= 10 ? S * 0.36 : S * 0.44;
+      const fill = kr.side === 'O' ? '#1b4332' : (kr.side === 'G' ? '#d4d8df' : '#eef7f0');
+      const stroke = kr.side === 'G' ? '#52606d' : '#2e7d32';
+      const textFill = kr.side === 'O' ? '#ffffff' : (kr.side === 'G' ? '#1f2933' : '#1b5e20');
+      g += `<circle cx="${cx}" cy="${cy}" r="${S * 0.34}" fill="${fill}" stroke="${stroke}" stroke-width="1.8"/>`;
+      g += `<text x="${cx}" y="${cy}" font-size="${fs}" font-weight="700" font-family="system-ui, sans-serif" text-anchor="middle" dominant-baseline="central" fill="${textFill}">${kr.n}</text>`;
+    }
+    return g;
+  },
   rules: CORRAL_RULES,
   firstUnsatisfiedOnClose: firstUnsatisfiedCorralOnClose,
   explain: explainCorralStep,

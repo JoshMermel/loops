@@ -346,7 +346,7 @@ function autoXVslither(P, w, add) {
 }
 
 /** Build SVG path `d` for 4 subtle inner corner ticks framing a square `[x0..x0+S] x [y0..y0+S]`. */
-function cornerTicksPath(x0, y0, S) {
+export function cornerTicksPath(x0, y0, S) {
   const ins = S * 0.165;
   const arm = S * 0.105;
   const x1 = x0 + S, y1 = y0 + S;
@@ -370,13 +370,6 @@ export const vslitherVariant = {
   guideAnchor: '#variant-vslither',
   hintClueLabel: 'the Vertex Slitherlink clue',
   hasHintClue: (P, rule) => Boolean(P && P.hasVslither && rule.startsWith('vslither')),
-  docSection: {
-    id: 'variant-vslither',
-    title: 'Vertex Slitherlink',
-    icon: '📐',
-    summaryMd: 'Each bracketed number **0–4** sits inside a grid square and tells how many of that square’s **four corners (dots)** the single closed loop visits (blank squares can have any number of visited corners).',
-    summaryHtml: 'Each bracketed number <b>0–4</b> sits inside a grid square and tells how many of that square’s <b>four corners (dots)</b> the single closed loop visits (blank squares can have any number of visited corners).',
-  },
   compile: compileVslither,
   serialize: serializeVslither,
   parseToken: parseVslitherToken,
@@ -406,23 +399,6 @@ export const vslitherVariant = {
     }
     return true;
   },
-  auditLabel: 'Vertex Slitherlink numbers',
-  auditSeed: 96241,
-  auditRaw(raw, { allVoids }) {
-    const seen = new Set();
-    for (const vs of raw.vslither || []) {
-      if (vs.r < 0 || vs.c < 0 || vs.r >= raw.rows - 1 || vs.c >= raw.cols - 1) return 'vslither clue outside the board';
-      if (!Number.isInteger(vs.n) || vs.n < 0 || vs.n > 4) return `bad vslither value "${vs.n}"`;
-      const fk = vs.r * (raw.cols - 1) + vs.c;
-      if (seen.has(fk)) return 'duplicate vslither clue on one square';
-      seen.add(fk);
-      if (allVoids.has(vs.r * raw.cols + vs.c) || allVoids.has(vs.r * raw.cols + vs.c + 1)
-        || allVoids.has((vs.r + 1) * raw.cols + vs.c) || allVoids.has((vs.r + 1) * raw.cols + vs.c + 1)) {
-        return 'vslither clue touches a void/castle cell';
-      }
-    }
-    return null;
-  },
   badKeyPrefix: 'vs',
   renderLayer: 'face',
   renderBoard(P, { S, vx, vy, states, show }) {
@@ -443,15 +419,6 @@ export const vslitherVariant = {
       const d = cornerTicksPath(x0, y0, 1);
       g += `<path class="vslither-corners" d="${d}" fill="none" stroke="#777" stroke-width="0.055" stroke-linecap="round" stroke-linejoin="round"/>`;
       g += `<text class="vslither-num" x="${x0 + 0.5}" y="${y0 + 0.5}" font-size="0.48" font-weight="700" font-family="system-ui, sans-serif" text-anchor="middle" dominant-baseline="central" fill="${INK}">${vs.n}</text>`;
-    }
-    return g;
-  },
-  renderDoc(P, { S, vx, vy }) {
-    let g = '';
-    for (const vs of P.vslither) {
-      const x0 = vx(vs.c), y0 = vy(vs.r);
-      g += `<path d="${cornerTicksPath(x0, y0, S)}" fill="none" stroke="#64748b" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>`;
-      g += `<text x="${x0 + S / 2}" y="${y0 + S / 2}" font-size="${S * 0.45}" font-weight="700" font-family="system-ui, sans-serif" text-anchor="middle" dominant-baseline="central" fill="#111111">${vs.n}</text>`;
     }
     return g;
   },

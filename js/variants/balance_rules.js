@@ -1139,6 +1139,56 @@ function explainBalanceStep(P, { rule, info, targets }, { cellName, edgeName, de
 }
 
 export const balanceRules = {
+  docSection: {
+    id: 'variant-balance',
+    title: 'Balance Loop',
+    icon: '⚖️',
+    summaryMd: 'Every hexagon sits on an intersection that the single closed loop must visit (going straight through **or** turning 90°). At **white hexagons**, the two straight loop arms leaving the hexagon up to their first turns must have **equal length**; at **dark hexagons**, those two arms must have **unequal length**. A number inside a hexagon gives the **sum of both arm lengths** (blank hexagons allow any valid lengths).',
+    summaryHtml: 'Every hexagon sits on an intersection that the single closed loop must visit (going straight through <b>or</b> turning 90°). At <b>white hexagons</b>, the two straight loop arms leaving the hexagon up to their first turns must have <b>equal length</b>; at <b>dark hexagons</b>, those two arms must have <b>unequal length</b>. A number inside a hexagon gives the <b>sum of both arm lengths</b> (blank hexagons allow any valid lengths).',
+  },
+  auditLabel: 'Balance Loop circles',
+  auditSeed: 89123,
+  auditRaw(raw, { allVoids, seenCircles }) {
+    const seen = new Set();
+    const maxSum = (raw.rows - 1) + (raw.cols - 1);
+    for (const bl of raw.balance || []) {
+      if (bl.t !== 'W' && bl.t !== 'B') return `bad balance type "${bl.t}"`;
+      if (!Number.isInteger(bl.r) || !Number.isInteger(bl.c) || bl.r < 0 || bl.r >= raw.rows || bl.c < 0 || bl.c >= raw.cols) {
+        return 'balance clue outside the board';
+      }
+      const n = bl.n || 0;
+      if (!Number.isInteger(n) || n < 0 || n > maxSum) return `bad balance number ${bl.t}${n}`;
+      if (n > 0) {
+        if (bl.t === 'W' && (n < 2 || (n & 1) !== 0)) return `white balance number must be even >= 2, got ${n}`;
+        if (bl.t === 'B' && n < 3) return `black balance number must be >= 3, got ${n}`;
+      }
+      const idx = bl.r * raw.cols + bl.c;
+      if (seen.has(idx)) return 'duplicate balance clue';
+      seen.add(idx);
+      if (allVoids.has(idx)) return 'balance clue on void/castle cell';
+      if (seenCircles.has(idx)) return 'balance clue collides with circle clue';
+    }
+    return null;
+  },
+  renderDoc(P, { S, vx, vy }) {
+    let g = '';
+    const rx = S * 0.325;
+    const hx = rx * 0.5;
+    const ry = rx * 0.866;
+    for (const cl of P.balance) {
+      const cx = vx(cl.c), cy = vy(cl.r);
+      const fill = cl.t === 'W' ? '#eef2ff' : '#172554';
+      const stroke = cl.t === 'W' ? '#1e3a8a' : '#172554';
+      const textFill = cl.t === 'W' ? '#1e3a8a' : '#ffffff';
+      const pts = `${(cx - rx).toFixed(1)},${cy.toFixed(1)} ${(cx - hx).toFixed(1)},${(cy - ry).toFixed(1)} ${(cx + hx).toFixed(1)},${(cy - ry).toFixed(1)} ${(cx + rx).toFixed(1)},${cy.toFixed(1)} ${(cx + hx).toFixed(1)},${(cy + ry).toFixed(1)} ${(cx - hx).toFixed(1)},${(cy + ry).toFixed(1)}`;
+      g += `<polygon points="${pts}" fill="${fill}" stroke="${stroke}" stroke-width="2" stroke-linejoin="round"/>`;
+      if (cl.n > 0) {
+        const fs = (S * (cl.n >= 10 ? 0.30 : 0.36)).toFixed(1);
+        g += `<text x="${cx}" y="${cy}" font-size="${fs}" font-weight="700" fill="${textFill}" text-anchor="middle" dominant-baseline="central" font-family="system-ui,sans-serif">${cl.n}</text>`;
+      }
+    }
+    return g;
+  },
   rules: BALANCE_RULES,
   firstUnsatisfiedOnClose: firstUnsatisfiedBalanceOnClose,
   explain: explainBalanceStep,

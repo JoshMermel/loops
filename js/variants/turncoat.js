@@ -445,7 +445,7 @@ function autoXTurncoat(P, w, add) {
 }
 
 // Diamond path helper centered at (0, 0) with half-diagonal `d`
-function diamondPath(d) {
+export function diamondPath(d) {
   const s = d.toFixed(2);
   return `M 0 -${s} L ${s} 0 L 0 ${s} L -${s} 0 Z`;
 }
@@ -468,13 +468,6 @@ export const turncoatVariant = {
     P && P.hasTurncoat
     && (rule.startsWith('tc') || (roles && roles.clue && roles.clue.some((i) => P.turncoatAtCell[i] >= 0))),
   ),
-  docSection: {
-    id: 'variant-turncoat',
-    title: 'Turncoat',
-    icon: '🎭',
-    summaryMd: 'Every circle and diamond sits on an intersection that the single closed loop must pass **straight through** (never turning on a badge or skipping one). A single straight segment may pass through **multiple badges of the same type**, but never both types. Whenever the loop turns off a clued straight segment, the **next** badge it visits must be the **opposite type** — cycling circle → diamond → circle → diamond around the whole loop (**empty turns and unclued segments** in between, one or more turns, are allowed).',
-    summaryHtml: 'Every circle and diamond sits on an intersection that the single closed loop must pass <b>straight through</b> (never turning on a badge or skipping one). A single straight segment may pass through <b>multiple badges of the same type</b>, but never both types. Whenever the loop turns off a clued straight segment, the <b>next</b> badge it visits must be the <b>opposite type</b> — cycling circle → diamond → circle → diamond around the whole loop (<b>empty turns and unclued segments</b> in between, one or more turns, are allowed).',
-  },
   compile: compileTurncoat,
   serialize: serializeTurncoat,
   parseToken: parseTurncoatToken,
@@ -511,26 +504,6 @@ export const turncoatVariant = {
       if (k1 >= 0 && P.turncoat[k1].t !== P.turncoat[k2].t) return false;
     }
     return true;
-  },
-  auditLabel: 'Turncoat badges',
-  auditSeed: 93419,
-  auditRaw(raw, { allVoids, seenCircles }) {
-    const seen = new Set();
-    for (const s of raw.turncoat || []) {
-      if (s.t !== 'A' && s.t !== 'B') return `bad turncoat type "${s.t}"`;
-      if (!Number.isInteger(s.r) || !Number.isInteger(s.c) || s.r < 0 || s.r >= raw.rows || s.c < 0 || s.c >= raw.cols) {
-        return 'turncoat clue outside the board';
-      }
-      const onR = s.r === 0 || s.r === raw.rows - 1;
-      const onC = s.c === 0 || s.c === raw.cols - 1;
-      if (onR && onC) return 'turncoat clue on board corner';
-      const idx = s.r * raw.cols + s.c;
-      if (seen.has(idx)) return 'duplicate turncoat clue';
-      seen.add(idx);
-      if (allVoids.has(idx)) return 'turncoat clue on void/castle cell';
-      if (seenCircles.has(idx)) return 'turncoat clue collides with circle clue';
-    }
-    return null;
   },
   badKeyPrefix: 'tc',
   renderLayer: 'overlay',
@@ -576,29 +549,6 @@ export const turncoatVariant = {
       } else {
         g += `<path d="${dMain}" fill="#fff" stroke="${INK}" stroke-width="0.072" stroke-linejoin="round"/>`;
         g += `<path d="${dIn}" fill="${INK}"/>`;
-      }
-      g += '</g>';
-    }
-    return g;
-  },
-  renderDoc(P, { S, vx, vy }) {
-    let g = '';
-    const r = S * 0.255;
-    const dOut = r * 1.18;
-    const dHalo = diamondPath(dOut + 2.0);
-    const dMain = diamondPath(dOut);
-    const dIn = diamondPath(dOut * 0.44);
-    for (const cl of P.turncoat) {
-      const cx = vx(cl.c), cy = vy(cl.r);
-      g += `<g transform="translate(${cx.toFixed(1)},${cy.toFixed(1)})">`;
-      if (cl.t === 'A') {
-        g += `<circle r="${(r + 1.8).toFixed(2)}" fill="#ffffff"/>`;
-        g += `<circle r="${r.toFixed(2)}" fill="#4f46e5" stroke="#3730a3" stroke-width="1.6"/>`;
-        g += `<circle r="${(r * 0.36).toFixed(2)}" fill="#ffffff"/>`;
-      } else {
-        g += `<path d="${dHalo}" fill="#ffffff"/>`;
-        g += `<path d="${dMain}" fill="#fef3c7" stroke="#b45309" stroke-width="2.2" stroke-linejoin="round"/>`;
-        g += `<path d="${dIn}" fill="#b45309"/>`;
       }
       g += '</g>';
     }

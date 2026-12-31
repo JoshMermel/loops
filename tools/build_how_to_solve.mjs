@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { RULES, TIERS, TIER_INFO, HUMAN_ORDER } from '../js/rating.js';
 import { ruleDisplayName } from '../js/rule_names.js';
-import { VARIANTS_CANONICAL } from '../js/variants/index.js';
+import { VARIANTS_WITH_RULES as VARIANTS_CANONICAL } from '../js/variants/rules_index.js';
 import { LOCAL_MAX, HARD_MAX } from '../js/imagine.js';
 import { repoRoot, writeFileAtomic } from './_cli.mjs';
 

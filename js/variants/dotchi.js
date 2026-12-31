@@ -316,13 +316,6 @@ export const dotchiVariant = {
   hasHintClue: (P, rule) => Boolean(P && P.hasDotchi && rule.startsWith('dotchi')),
   hasVertexClueAt: (P, i) => Boolean(P.hasDotchi && P.dotchiType[i] !== 0),
   occupiesVoidCell: (P, u) => Boolean(P.hasDotchi && P.dotchiType[u] === 2),
-  docSection: {
-    id: 'variant-dotchi',
-    title: 'Dotchi-Loop',
-    icon: '⚪',
-    summaryMd: 'The grid is partitioned into rooms by thick borders. The single closed loop must visit every **white circle** and avoid every **black circle** (empty dots are optional). Within each room, the loop must either go **straight** through every white circle or **turn 90°** at every white circle (different rooms choose independently).',
-    summaryHtml: 'The grid is partitioned into rooms by thick borders. The single closed loop must visit every <b>white circle</b> and avoid every <b>black circle</b> (empty dots are optional). Within each room, the loop must either go <b>straight</b> through every white circle or <b>turn 90°</b> at every white circle (different rooms choose independently).',
-  },
   compile: compileDotchi,
   serialize: serializeDotchi,
   parseToken: parseDotchiToken,
@@ -348,27 +341,6 @@ export const dotchiVariant = {
       if (dotchiType[i] !== dotchiType[cellMap[i]]) return false;
     }
     return true;
-  },
-  auditLabel: 'Dotchi-Loop rooms',
-  auditSeed: 93456,
-  auditRaw(raw) {
-    if (!raw.dotchi || !raw.dotchi.length) return null;
-    if (!raw.regions || raw.regions.length !== raw.rows * raw.cols) return 'dotchi requires valid regions partition';
-    const seen = new Set();
-    let whites = 0;
-    for (const dc of raw.dotchi) {
-      if (!Number.isInteger(dc.r) || !Number.isInteger(dc.c) || dc.r < 0 || dc.r >= raw.rows || dc.c < 0 || dc.c >= raw.cols) {
-        return 'dotchi clue outside board';
-      }
-      if (dc.t !== 'W' && dc.t !== 'B') return `bad dotchi clue type ${dc.t}`;
-      const cell = dc.r * raw.cols + dc.c;
-      if (seen.has(cell)) return 'duplicate dotchi clue';
-      seen.add(cell);
-      if (raw.regions[cell] < 0) return 'dotchi clue outside region';
-      if (dc.t === 'W') whites++;
-    }
-    if (whites < 1) return 'dotchi requires at least one white circle';
-    return null;
   },
   badKeyPrefix: 'dl',
   renderLayer: 'overlay',
@@ -409,20 +381,6 @@ export const dotchiVariant = {
         g += `<circle cx="${dc.c}" cy="${dc.r}" r="0.25" fill="${INK}" stroke="${INK}" stroke-width="0.06"/>`;
       } else {
         g += `<circle cx="${dc.c}" cy="${dc.r}" r="0.26" fill="#fff" stroke="${INK}" stroke-width="0.075"/>`;
-      }
-    }
-    return g;
-  },
-  renderDoc(P, { S, vx, vy }) {
-    let g = '';
-    const rW = (S * 0.255).toFixed(1);
-    const rB = (S * 0.245).toFixed(1);
-    for (const dc of P.dotchi) {
-      const cx = vx(dc.c).toFixed(1), cy = vy(dc.r).toFixed(1);
-      if (dc.t === 'B') {
-        g += `<circle cx="${cx}" cy="${cy}" r="${rB}" fill="#111827"/>`;
-      } else {
-        g += `<circle cx="${cx}" cy="${cy}" r="${rW}" fill="#ffffff" stroke="#111827" stroke-width="2.2"/>`;
       }
     }
     return g;

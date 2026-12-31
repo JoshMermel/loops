@@ -366,13 +366,6 @@ export const detourVariant = {
   guideAnchor: '#variant-detour',
   hintClueLabel: 'the Detour region',
   hasHintClue: (P, rule) => Boolean(P && P.hasDetour && rule.startsWith('detour')),
-  docSection: {
-    id: 'variant-detour',
-    title: 'Detour',
-    icon: '↪️',
-    summaryMd: 'The grid is partitioned into rooms by thick region borders, and the single closed loop must visit **every dot** (Simple Loop). A corner number in a region tells the exact number of **90° turns** the loop makes at dots inside that region (unnumbered regions can have any number of turns).',
-    summaryHtml: 'The grid is partitioned into rooms by thick region borders, and the single closed loop must visit <b>every dot</b> (Simple Loop). A corner number in a region tells the exact number of <b>90° turns</b> the loop makes at dots inside that region (unnumbered regions can have any number of turns).',
-  },
   compile: compileDetour,
   serialize: serializeDetour,
   parseToken: parseDetourToken,
@@ -394,27 +387,6 @@ export const detourVariant = {
   preservesSymmetry(P, def, cellMap) {
     if (!P.hasDetour) return true;
     return preservesRegionClueSymmetry(P, cellMap, (r) => (P.detourIdxByReg[r] >= 0 ? P.detour[P.detourIdxByReg[r]].n : -1));
-  },
-  auditLabel: 'Detour regions',
-  auditSeed: 92345,
-  auditRaw(raw) {
-    if (!raw.detour || !raw.detour.length) return null;
-    if (!raw.regions || raw.regions.length !== raw.rows * raw.cols) return 'detour requires valid regions partition';
-    const counts = new Map();
-    for (const rid of raw.regions) if (rid >= 0) counts.set(rid, (counts.get(rid) || 0) + 1);
-    const seenReg = new Set();
-    for (const dt of raw.detour) {
-      if (!Number.isInteger(dt.r) || !Number.isInteger(dt.c) || dt.r < 0 || dt.r >= raw.rows || dt.c < 0 || dt.c >= raw.cols) {
-        return 'detour clue outside board';
-      }
-      const rid = raw.regions[dt.r * raw.cols + dt.c];
-      if (rid < 0) return 'detour clue on void cell';
-      if (seenReg.has(rid)) return 'duplicate detour clue on same region';
-      seenReg.add(rid);
-      const sz = counts.get(rid) || 0;
-      if (!Number.isInteger(dt.n) || dt.n < 0 || dt.n > sz) return `bad detour number ${dt.n} for region size ${sz}`;
-    }
-    return null;
   },
   badKeyPrefix: 'dt',
   renderLayer: 'face',
@@ -443,16 +415,6 @@ export const detourVariant = {
       const ty = (dt.r - 0.30).toFixed(3);
       const fs = dt.n >= 10 ? 0.27 : 0.32;
       g += `<text class="detour-num" x="${tx}" y="${ty}" font-size="${fs}" font-weight="700" fill="${INK}" text-anchor="middle" dominant-baseline="central">${dt.n}</text>`;
-    }
-    return g;
-  },
-  renderDoc(P, { S, vx, vy }) {
-    let g = '';
-    for (const dt of P.detour) {
-      const tx = (vx(dt.c) - S * 0.31).toFixed(1);
-      const ty = (vy(dt.r) - S * 0.30).toFixed(1);
-      const fs = (S * (dt.n >= 10 ? 0.25 : 0.29)).toFixed(1);
-      g += `<text x="${tx}" y="${ty}" font-size="${fs}" font-weight="700" fill="#0f172a" text-anchor="middle" dominant-baseline="central" font-family="system-ui,sans-serif">${dt.n}</text>`;
     }
     return g;
   },

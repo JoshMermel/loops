@@ -1925,7 +1925,59 @@ function describeWaterwalkChainStep(P, s, { cellName }) {
   }
 }
 
+function renderWaterwalkDoc(P, { S, vx, vy }) {
+  let g = '';
+  const half = S * 0.37, rx = S * 0.14, wd = S * 0.19, wy = S * 0.045;
+  for (let k = 0; k < P.waterwalk.length; k++) {
+    const w = P.waterwalk[k];
+    if (w.n !== 0) continue;
+    const cx = vx(w.c), cy = vy(w.r);
+    g += `<rect x="${cx - half}" y="${cy - half}" width="${half * 2}" height="${half * 2}" rx="${rx}" fill="#d8eeff" stroke="#5aa9e6" stroke-width="1.3"/>`;
+    const y1 = cy - S * 0.11, y2 = cy + S * 0.11;
+    g += `<path d="M${cx - wd} ${y1}Q${cx - wd / 2} ${y1 - wy} ${cx} ${y1}T${cx + wd} ${y1}M${cx - wd} ${y2}Q${cx - wd / 2} ${y2 - wy} ${cx} ${y2}T${cx + wd} ${y2}" fill="none" stroke="#3b82c4" stroke-width="1.2" stroke-linecap="round"/>`;
+  }
+  const r = S * 0.255;
+  for (let k = 0; k < P.waterwalk.length; k++) {
+    const w = P.waterwalk[k];
+    if (w.n === 0) continue;
+    const cx = vx(w.c), cy = vy(w.r);
+    const fs = w.n >= 10 ? S * 0.29 : S * 0.34;
+    g += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#fff" stroke="#111" stroke-width="1.8"/>`;
+    g += `<text x="${cx}" y="${cy}" font-family="system-ui,-apple-system,sans-serif" font-size="${fs}" font-weight="800" fill="#111" text-anchor="middle" dominant-baseline="central">${w.n}</text>`;
+  }
+  return g;
+}
+
+
 export const waterwalkRules = {
+  docSection: {
+    id: 'variant-waterwalk',
+    title: 'Water Walk',
+    icon: '🌊',
+    summaryMd: 'Blue wave tiles mark **Water** intersections and numbered circles mark **Land** clues. The single closed loop must visit every numbered circle (empty dots and water tiles are optional), may cross at most **2 consecutive Water tiles** in a row, and each number equals the exact count of consecutive **Land dots** (turns allowed) in the uninterrupted land stretch containing it.',
+    summaryHtml: 'Blue wave tiles mark <b>Water</b> intersections and numbered circles mark <b>Land</b> clues. The single closed loop must visit every numbered circle (empty dots and water tiles are optional), may cross at most <b>2 consecutive Water tiles</b> in a row, and each number equals the exact count of consecutive <b>Land dots</b> (turns allowed) in the uninterrupted land stretch containing it.',
+  },
+  auditLabel: 'Water Walk clues',
+  auditSeed: 95123,
+  auditRaw(raw, { allVoids }) {
+    if (!raw.waterwalk || !raw.waterwalk.length) return null;
+    const seen = new Set();
+    let numCount = 0;
+    for (const w of raw.waterwalk) {
+      if (w.r < 0 || w.r >= raw.rows || w.c < 0 || w.c >= raw.cols) return `waterwalk out of bounds at ${w.r},${w.c}`;
+      const cell = w.r * raw.cols + w.c;
+      if (seen.has(cell)) return `duplicate waterwalk at ${w.r},${w.c}`;
+      seen.add(cell);
+      if (w.n < 0 || !Number.isInteger(w.n)) return `invalid waterwalk value ${w.n}`;
+      if (w.n >= 1) {
+        if (allVoids.has(cell)) return `numbered waterwalk on void at ${w.r},${w.c}`;
+        numCount++;
+      }
+    }
+    if (numCount === 0) return 'waterwalk requires at least one numbered land clue';
+    return null;
+  },
+  renderDoc: renderWaterwalkDoc,
   rules: WATERWALK_RULES,
   firstUnsatisfiedOnClose: firstUnsatisfiedWaterwalkOnClose,
   explain: explainWaterwalkStep,

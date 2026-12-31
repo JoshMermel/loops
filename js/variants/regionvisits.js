@@ -306,13 +306,6 @@ export const regionVisitsVariant = {
   guideAnchor: '#variant-regionvisits',
   hintClueLabel: 'the highlighted region',
   hasHintClue: (P, rule) => Boolean(P && P.hasRegionVisits && rule.startsWith('region')),
-  docSection: {
-    id: 'variant-regionvisits',
-    title: 'Entry-Exit & Double Back',
-    icon: '🚪',
-    summaryMd: 'The grid is partitioned into rooms by thick region borders, and the single closed loop must visit **every dot** (Simple Loop). In **Entry-Exit**, the loop enters and exits each room **exactly once** (2 border crossings). In **Double Back**, the loop enters and exits each room **exactly twice** (4 border crossings).',
-    summaryHtml: 'The grid is partitioned into rooms by thick region borders, and the single closed loop must visit <b>every dot</b> (Simple Loop). In <b>Entry-Exit</b>, the loop enters and exits each room <b>exactly once</b> (2 border crossings). In <b>Double Back</b>, the loop enters and exits each room <b>exactly twice</b> (4 border crossings).',
-  },
   compile: compileRegionVisits,
   serialize: serializeRegionVisits,
   parseToken: parseRegionVisitsToken,
@@ -348,24 +341,6 @@ export const regionVisitsVariant = {
     if (!P.hasRegionVisits) return true;
     return preservesRegionClueSymmetry(P, cellMap, (r) => (P.regionVisitIdxByReg[r] >= 0 ? P.regionVisits[P.regionVisitIdxByReg[r]].k : 0));
   },
-  auditLabel: 'Region Visits',
-  auditSeed: 91234,
-  auditRaw(raw) {
-    if (!raw.regionVisits || !raw.regionVisits.length) return null;
-    if (!raw.regions || raw.regions.length !== raw.rows * raw.cols) return 'regionVisits requires valid regions partition';
-    const seenReg = new Set();
-    for (const rv of raw.regionVisits) {
-      if (!Number.isInteger(rv.r) || !Number.isInteger(rv.c) || rv.r < 0 || rv.r >= raw.rows || rv.c < 0 || rv.c >= raw.cols) {
-        return 'regionVisits clue outside board';
-      }
-      if (!Number.isInteger(rv.k) || rv.k < 1 || rv.k > 3) return `bad regionVisits k=${rv.k}`;
-      const rid = raw.regions[rv.r * raw.cols + rv.c];
-      if (rid < 0) return 'regionVisits on void cell';
-      if (seenReg.has(rid)) return 'duplicate regionVisits on same region';
-      seenReg.add(rid);
-    }
-    return null;
-  },
   badKeyPrefix: 'rv',
   renderLayer: 'face',
   renderBoard(P, { S, vx, vy, states, show }) {
@@ -380,5 +355,4 @@ export const regionVisitsVariant = {
     return g;
   },
   renderPrint() { return ''; },
-  renderDoc() { return ''; },
 };

@@ -1,12 +1,7 @@
 // Castle Wall human-style solving rules, explainers, and lookahead helpers (worker/solver only).
 import { E_UNKNOWN, E_ON, E_OFF, DIR_WORD, DIR_ARROW } from '../constants.js';
 import { checkFaceSplit } from '../dual_solver.js';
-import {
-  firstUnsatisfiedCastle, GRP_SINGLE, GRP_RUN, GRP_EXACT1, GRP_MAX1,
-  GRP_CROSS_MAX1, GRP_CROSS_MIN1,
-  cwIsBlk, cwIsOn, cwSharedVert, partitionCastleRay, rayNeedsDP, evalCastleRayDP,
-  getRbScratch, checkCastleRayBoundOne,
-} from './castlewall.js';
+import { firstUnsatisfiedCastle, GRP_SINGLE, GRP_RUN, GRP_EXACT1, GRP_MAX1, GRP_CROSS_MAX1, GRP_CROSS_MIN1, cwIsBlk, cwIsOn, cwSharedVert, partitionCastleRay, rayNeedsDP, evalCastleRayDP, getRbScratch, checkCastleRayBoundOne, emitCastleArrow } from './castlewall.js';
 
 // ------------------------------------------------------------ Exact solver propagation & ray bounds
 
@@ -1319,6 +1314,71 @@ function explainCastleStep(P, step, helpers) {
 }
 
 export const castlewallRules = {
+  docSection: {
+    id: 'variant-castlewall',
+    title: 'Castle Wall',
+    icon: '🏰',
+    summaryMd: 'Blocked wall tiles cannot be entered by the loop. **White walls** must lie **Inside** the loop, **black walls** must lie **Outside** the loop, and **gray walls** may lie on either side. Each numbered arrow counts the total number of loop segments running **parallel** to the arrow from that tile all the way to the board edge (looking past any other wall tiles). White and black walls automatically anchor Inside/Outside shading (`faceShade`).',
+    summaryHtml: 'Blocked wall tiles cannot be entered by the loop. <b>White walls</b> must lie <b>Inside</b> the loop, <b>black walls</b> must lie <b>Outside</b> the loop, and <b>gray walls</b> may lie on either side. Each numbered arrow counts the total number of loop segments running <b>parallel</b> to the arrow from that tile all the way to the board edge (looking past any other wall tiles). White and black walls automatically anchor Inside/Outside shading (<a href="#faceShade"><code>faceShade</code></a>).',
+  },
+  auditLabel: 'Castle Wall clues',
+  auditSeed: 56789,
+  auditPreVoid(raw, seenV) {
+    const cells = new Set();
+    for (const cw of raw.castle || []) {
+      if (!Number.isInteger(cw.r) || !Number.isInteger(cw.c) || cw.r < 0 || cw.c < 0 || cw.r >= raw.rows || cw.c >= raw.cols) {
+        return { err: 'castle wall tile outside the board', cells };
+      }
+      if (cw.wall !== 'W' && cw.wall !== 'B' && cw.wall !== 'G') return { err: `bad castle wall color "${cw.wall}"`, cells };
+      if (cw.dir && cw.dir !== 'U' && cw.dir !== 'R' && cw.dir !== 'D' && cw.dir !== 'L') return { err: `bad castle dir "${cw.dir}"`, cells };
+      if (cw.dir && (!Number.isInteger(cw.n) || cw.n < 0)) return { err: `bad castle count "${cw.n}"`, cells };
+      if (cw.wall === 'G' && !cw.dir) return { err: 'unnumbered gray castle wall tile', cells };
+      const idx = cw.r * raw.cols + cw.c;
+      if (cells.has(idx)) return { err: 'duplicate castle wall tile on one cell', cells };
+      if (seenV.has(idx)) return { err: 'castle wall tile collides with plain void', cells };
+      cells.add(idx);
+    }
+    return { err: null, cells };
+  },
+  auditCompiled(P) {
+    for (const cw of P.castle) {
+      if (cw.wall === 'W' && cw.isExterior) return 'white castle wall tile on exterior/border';
+      if (cw.wall === 'B' && !cw.dir && cw.isExterior) return 'meaningless unnumbered exterior black castle wall tile';
+      if (cw.wall === 'G' && cw.isExterior) return 'meaningless exterior gray castle wall tile';
+      if (cw.dir && (cw.edges.length === 0 || cw.n > cw.edges.length)) return `invalid castle arrow ray count ${cw.n}/${cw.edges.length}`;
+    }
+    return null;
+  },
+  auditDropClues(raw, opts) {
+    opts.voids = [...(raw.voids || []), ...(raw.castle || []).map(({ r, c }) => ({ r, c }))];
+  },
+  renderDoc(P, { S, vx, vy, ix, iy, roles }) {
+    let g = '';
+    const tileSz = S - 4, half = tileSz / 2;
+    for (const cw of P.castle) {
+      const cx = vx(cw.c), cy = vy(cw.r);
+      const fill = cw.wall === 'W' ? '#ffffff' : cw.wall === 'B' ? '#1f2429' : '#c4cbd3';
+      const stroke = cw.wall === 'G' ? '#4b5563' : '#1f2429';
+      const ink = cw.wall === 'B' ? '#ffffff' : '#111111';
+      g += `<rect x="${cx - half}" y="${cy - half}" width="${tileSz}" height="${tileSz}" rx="5" fill="${fill}" stroke="${stroke}" stroke-width="2.2"/>`;
+      if (cw.dir) {
+        const attrs = `font-weight="700" font-family="system-ui, sans-serif" text-anchor="middle" dominant-baseline="central" fill="${ink}"`;
+        g += emitCastleArrow(cw, cx, cy, S, '', attrs);
+      }
+    }
+    // Outer highlight frames above Castle Wall tiles so clue/focus/problem highlights are clearly visible
+    const fHalf = half + 1.5, fSz = fHalf * 2;
+    const emitCwFrame = (list, strokeCol, dash = '') => {
+      for (const i of list || []) {
+        if (P.castleAtCell[i] < 0) continue;
+        g += `<rect x="${ix(i) - fHalf}" y="${iy(i) - fHalf}" width="${fSz}" height="${fSz}" rx="6.5" fill="none" stroke="${strokeCol}" stroke-width="3.2"${dash}/>`;
+      }
+    };
+    emitCwFrame(roles.clue, '#1976d2');
+    emitCwFrame(roles.focus, '#8a6d00');
+    emitCwFrame(roles.problem, '#d55e00', ' stroke-dasharray="5 3"');
+    return g;
+  },
   rules: CASTLE_RULES,
   firstUnsatisfiedOnClose: firstUnsatisfiedCastleOnClose,
   explain: explainCastleStep,

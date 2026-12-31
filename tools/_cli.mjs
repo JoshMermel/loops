@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { compile, solve, isSolved, decodeSolution, encodeSolution } from '../js/logic.js';
-import { VARIANTS_CANONICAL } from '../js/variants/index.js';
+import { VARIANTS_WITH_RULES as VARIANTS_CANONICAL } from '../js/variants/rules_index.js';
 import { rate, TIERS } from '../js/rating.js';
 
 /** Absolute path to repository root from any script directly inside `tools/`. */

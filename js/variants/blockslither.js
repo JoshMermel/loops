@@ -719,7 +719,7 @@ function autoXBlockSlither(P, w, add) {
 // ------------------------------------------------------------ SVG Rendering (Board, Print, Doc)
 
 /** Build SVG path for the crisp outer perimeter of a multi-square block (offset slightly inward so loop lines stay clear). */
-function blockOutlinePath(block, fc, ox, oy, S) {
+export function blockOutlinePath(block, fc, ox, oy, S) {
   let d = '';
   const fset = block.faceSet;
   for (let i = 0; i < block.faces.length; i++) {
@@ -809,40 +809,6 @@ function renderBlockSlitherPrint(P) {
   return g;
 }
 
-function renderBlockSlitherDoc(P, { S, vx, vy }) {
-  const fc = P.cols - 1;
-  const ox = vx(0), oy = vy(0);
-  let g = '';
-  const blanks = P.bsBlanks || [];
-  for (let i = 0; i < blanks.length; i++) {
-    const tile = blanks[i];
-    for (let k = 0; k < tile.faces.length; k++) {
-      const f = tile.faces[k];
-      const r = (f / fc) | 0, c = f % fc;
-      g += `<rect x="${ox + c * S}" y="${oy + r * S}" width="${S}" height="${S}" fill="#e2e8f0" fill-opacity="0.45"/>`;
-    }
-    const outD = blockOutlinePath(tile, fc, ox, oy, S);
-    g += `<path d="${outD}" fill="none" stroke="#64748b" stroke-width="1.6" stroke-dasharray="4 3"/>`;
-  }
-  for (let b = 0; b < P.bsBlocks.length; b++) {
-    const block = P.bsBlocks[b];
-    if (block.area > 1) {
-      for (let i = 0; i < block.faces.length; i++) {
-        const f = block.faces[i];
-        const r = (f / fc) | 0, c = f % fc;
-        g += `<rect x="${ox + c * S}" y="${oy + r * S}" width="${S}" height="${S}" fill="#e2e8f0" fill-opacity="0.45"/>`;
-      }
-      const outD = blockOutlinePath(block, fc, ox, oy, S);
-      g += `<path d="${outD}" fill="none" stroke="#64748b" stroke-width="1.6" stroke-dasharray="4 3"/>`;
-    }
-    const fs = (block.isRect && block.area >= 9) ? S * 0.86
-      : (!block.isRect && block.n >= 10) ? S * 0.45
-      : block.area > 1 ? S * 0.56 : S * 0.52;
-    g += `<text x="${ox + block.lx * S}" y="${oy + block.ly * S}" font-size="${fs}" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#111827">${block.n}</text>`;
-  }
-  return g;
-}
-
 // ------------------------------------------------------------ Variant descriptor
 
 export const blockSlitherVariant = {
@@ -886,18 +852,10 @@ export const blockSlitherVariant = {
     }
     return true;
   },
-  docSection: {
-    id: 'variant-blockslither',
-    title: 'Block Slitherlink',
-    icon: '🧩',
-    summaryMd: 'Slitherlink on **merged polyomino tiles** (Jigsaw, Pentominoes, and Monoliths). The loop cannot cut through a merged tile; each numbered tile counts how many unit border segments around it belong to the loop, while blank tiles have no edge-count rule.',
-    summaryHtml: 'Slitherlink on <b>merged polyomino tiles</b> (Jigsaw, Pentominoes, and Monoliths). The loop cannot cut through a merged tile; each numbered tile counts how many unit border segments around it belong to the loop, while blank tiles have no edge-count rule.',
-  },
   badKeyPrefix: 'bs',
   renderLayer: 'face',
   renderBoard: renderBlockSlitherBoard,
   renderPrint: renderBlockSlitherPrint,
-  renderDoc: renderBlockSlitherDoc,
   printLegend(puzzles, icon) {
     if (!puzzles.some((p) => p && (p.hasBlockSlither || p.blocks?.length))) return null;
     return {
@@ -907,8 +865,6 @@ export const blockSlitherVariant = {
       text: 'Loop edges around each merged block (never cutting through)',
     };
   },
-  auditLabel: 'Block Slitherlink',
-  auditSeed: 223,
   stateKey: 'bsState',
   helpCardId: 'help-card-blockslither',
   helpClause: 'draw a loop around merged polyomino blocks (never through them) matching each block’s border count',

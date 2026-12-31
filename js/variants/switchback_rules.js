@@ -1,9 +1,7 @@
 // Switchback human-style solving rules, explainers, and lookahead helpers (worker/solver only).
 import { E_UNKNOWN, E_ON, E_OFF, OFF as CELL_OFF } from '../constants.js';
 import { DIR_WORD, PERP_DIRS } from './_segment_rays.js';
-import {
-  switchbackPlacementFeasible, switchbackLiveAxes, inspectDrawnSwitchbackRun, firstUnsatisfiedSwitchback,
-} from './switchback.js';
+import { switchbackPlacementFeasible, switchbackLiveAxes, inspectDrawnSwitchbackRun, firstUnsatisfiedSwitchback, hairpinPath, chicanePath } from './switchback.js';
 
 // ------------------------------------------------------------ Exact solver propagation
 
@@ -759,6 +757,51 @@ function explainSwitchbackStep(P, { rule, info, targets }, { cellName, describeM
 }
 
 export const switchbackRules = {
+  docSection: {
+    id: 'variant-switchback',
+    title: 'Switchback',
+    icon: '⚡',
+    summaryMd: 'Every badge sits on an intersection that the single closed loop must pass **straight through** (horizontally or vertically, never turning on the badge). Follow that straight segment to its two 90° turning ends: a **U** badge means both ends bend toward the **same side** (any orientation); a **Z** badge means the two ends bend toward **opposite sides** (any orientation).',
+    summaryHtml: 'Every badge sits on an intersection that the single closed loop must pass <b>straight through</b> (horizontally or vertically, never turning on the badge). Follow that straight segment to its two 90° turning ends: a <b>U</b> badge means both ends bend toward the <b>same side</b> (any orientation); a <b>Z</b> badge means the two ends bend toward <b>opposite sides</b> (any orientation).',
+  },
+  auditLabel: 'Switchback badges',
+  auditSeed: 91733,
+  auditRaw(raw, { allVoids, seenCircles }) {
+    const seen = new Set();
+    for (const s of raw.switchback || []) {
+      if (s.t !== 'U' && s.t !== 'S') return `bad switchback type "${s.t}"`;
+      if (!Number.isInteger(s.r) || !Number.isInteger(s.c) || s.r < 0 || s.r >= raw.rows || s.c < 0 || s.c >= raw.cols) {
+        return 'switchback clue outside the board';
+      }
+      const onR = s.r === 0 || s.r === raw.rows - 1;
+      const onC = s.c === 0 || s.c === raw.cols - 1;
+      if (onR && onC) return 'switchback clue on board corner';
+      if (s.t === 'S' && (onR || onC)) return 'Z clue on board border';
+      const idx = s.r * raw.cols + s.c;
+      if (seen.has(idx)) return 'duplicate switchback clue';
+      seen.add(idx);
+      if (allVoids.has(idx)) return 'switchback clue on void/castle cell';
+      if (seenCircles.has(idx)) return 'switchback clue collides with circle clue';
+    }
+    return null;
+  },
+  renderDoc(P, { S, vx, vy }) {
+    let g = '';
+    const r = S * 0.305;
+    const sw = (S * 0.055).toFixed(2);
+    const pathU = hairpinPath(r);
+    const pathS = chicanePath(r);
+    for (const cl of P.switchback) {
+      const cx = vx(cl.c), cy = vy(cl.r);
+      const stroke = cl.t === 'U' ? '#3730a3' : '#b45309';
+      const d = cl.t === 'U' ? pathU : pathS;
+      g += `<g transform="translate(${cx.toFixed(1)},${cy.toFixed(1)}) rotate(-45)">`;
+      g += `<circle r="${r.toFixed(2)}" fill="#ffffff" stroke="${stroke}" stroke-width="2"/>`;
+      g += `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`;
+      g += '</g>';
+    }
+    return g;
+  },
   rules: SWITCHBACK_RULES,
   firstUnsatisfiedOnClose: firstUnsatisfiedSwitchbackOnClose,
   explain: explainSwitchbackStep,
