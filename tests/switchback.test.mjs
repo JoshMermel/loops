@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import {
   compile, solve, initialState,
   toCsv, parseCsv, symmetryKey,
-  E_ON,
+  E_ON, E_OFF, FACE_IN, FACE_OUT,
 } from '../js/logic.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
-import { autoXForced } from '../js/marks.js';
+import { autoXForced, facesFromSolvedLoop } from '../js/marks.js';
 import { switchbackVariant } from '../js/variants/switchback.js';
-import { SWITCHBACK_RULES } from '../js/variants/switchback_rules.js';
+import { SWITCHBACK_RULES, findSbEndCaps, findSbOneSidedAxis, findSbReachIntersect } from '../js/variants/switchback_rules.js';
 import { explainStep } from '../js/explain.js';
 import { generatePuzzle } from '../js/generator.js';
 import { rate } from '../js/rating.js';
@@ -84,8 +84,61 @@ test('Switchback CSV round-trip, symmetryKey invariance, 90° CW rotation, and p
   const P = compile(raw);
   const svg = switchbackVariant.renderPrint(P, { INK: '#111' });
   assert.ok(svg.includes('sb-print'));
+  assert.ok(svg.includes('fill="#111"'), 'U renders as filled disc in print');
+  assert.ok(svg.includes('fill="#fff"'), 'Z renders as open ring in print');
   const leg = switchbackVariant.printLegend([raw], (s) => `<svg>${s}</svg>`);
   assert.equal(leg.length, 2);
+});
+
+test('Switchback exact solver matches brute-force referenceCount on boards with border cutouts and interior holes', () => {
+  const rng = makeRng(20270101);
+  // Test 60 boards: 30 with exterior border/corner cutouts and 30 with interior void holes (e.g. (2,2) on 5x5)
+  for (let t = 0; t < 60; t++) {
+    const rows = 5, cols = 5;
+    const voids = [];
+    const voidSet = new Set();
+    if (t < 30) {
+      // Exterior cutouts (border/corner)
+      const candidates = [[0, 0], [0, 4], [4, 0], [4, 4], [0, 2], [2, 0], [4, 2], [2, 4]];
+      const nV = 1 + (t % 3);
+      for (let k = 0; k < nV; k++) {
+        const [vr, vc] = candidates[Math.floor(rng() * candidates.length)];
+        const idx = vr * cols + vc;
+        if (!voidSet.has(idx)) { voidSet.add(idx); voids.push({ r: vr, c: vc }); }
+      }
+    } else {
+      // Interior hole (strictly inside the 5x5 grid so it is NOT exterior EXT)
+      const hole = [[2, 2], [2, 1], [1, 2], [2, 3], [3, 2]][t % 5];
+      voidSet.add(hole[0] * cols + hole[1]);
+      voids.push({ r: hole[0], c: hole[1] });
+      // Occasionally combine interior hole with an exterior corner cutout
+      if (t % 3 === 0) {
+        voidSet.add(0);
+        voids.push({ r: 0, c: 0 });
+      }
+    }
+    const switchback = [];
+    const seen = new Set(voidSet);
+    const nClues = 2 + Math.floor(rng() * 4);
+    for (let k = 0; k < nClues * 4 && switchback.length < nClues; k++) {
+      const r = Math.floor(rng() * rows);
+      const c = Math.floor(rng() * cols);
+      const idx = r * cols + c;
+      if (seen.has(idx)) continue;
+      seen.add(idx);
+      switchback.push({ r, c, t: rng() < 0.5 ? 'U' : 'S' });
+    }
+    const raw = { name: `SB-VOID-${t}`, rows, cols, clues: [], voids, switchback };
+    const P = compile(raw);
+    const exact = solve(P, { limit: 10000 });
+    assert.equal(exact.exceeded, false);
+    const ref = referenceCount(raw);
+    assert.equal(
+      exact.count,
+      ref,
+      `Void/hole mismatch on board ${t}: exact=${exact.count} ref=${ref} voids=${JSON.stringify(voids)} sb=${JSON.stringify(switchback)}`,
+    );
+  }
 });
 
 test('Switchback live clueStates (zero false positives) and Auto-X bookkeeping', () => {
@@ -125,12 +178,29 @@ test('Switchback live clueStates (zero false positives) and Auto-X bookkeeping',
   assert.deepEqual(switchbackVariant.clueStates(P, marks), ['done', '']);
 });
 
-test('all 8 SWITCHBACK_RULES are 100% sound on 150 random multi-solution boards and produce clean explanations', () => {
+test('all 9 SWITCHBACK_RULES are 100% sound on 250 random multi-solution boards (edges + faces, with negative control)', () => {
   const rng = makeRng(777333);
   const firedCounts = Object.fromEntries(SWITCHBACK_RULES.map((r) => [r.id, 0]));
 
-  for (let t = 0; t < 150; t++) {
-    const rows = t < 90 ? 5 : 6;
+  const checkHitsSound = (P, hits, matchingSols, matchingFaces) => {
+    for (const hit of hits) {
+      for (const [kind, idx, val] of hit.sets) {
+        for (let mi = 0; mi < matchingSols.length; mi++) {
+          const actual = kind === 'e' ? matchingSols[mi].e[idx] : matchingFaces[mi][idx];
+          if (actual !== val) {
+            return { kind, idx, val, actual };
+          }
+        }
+      }
+    }
+    return null;
+  };
+
+  let multiSolStates = 0;
+  let negControlCaught = 0;
+
+  for (let t = 0; t < 250; t++) {
+    const rows = t < 150 ? 5 : 6;
     const cols = rows;
     const switchback = [];
     const seen = new Set();
@@ -148,58 +218,184 @@ test('all 8 SWITCHBACK_RULES are 100% sound on 150 random multi-solution boards 
       switchback.push({ r, c, t: type });
     }
     const P = compile({ name: `SB-FUZZ-${t}`, rows, cols, clues: [], switchback });
-    const solRes = solve(P, { limit: 12, maxNodes: 8000 });
-    if (solRes.exceeded || solRes.count === 0) continue;
+    const solRes = solve(P, { limit: 30, maxNodes: 8000 });
+    if (solRes.exceeded || solRes.count < 2) continue;
 
-    // Test both empty initial state and a partially-filled state taken from solution 0
-    const statesToTest = [initialState(P)];
-    const partial = initialState(P);
-    const s0 = solRes.solutions[0];
-    for (let x = 0; x < P.numEdges; x++) {
-      if (P.edgeA[x] < 0) continue;
-      if (rng() < 0.32) partial.e[x] = s0.e[x];
+    const F = (rows - 1) * (cols - 1);
+    const solFaces = solRes.solutions.map((s) => facesFromSolvedLoop(P, s.e));
+
+    // Test empty state + two partial states (with both known edges and known face shading)
+    const statesToTest = [];
+    const emptySt = initialState(P);
+    emptySt.face = new Uint8Array(F);
+    statesToTest.push(emptySt);
+
+    for (let si = 0; si < 2; si++) {
+      const partial = initialState(P);
+      partial.face = new Uint8Array(F);
+      const s0 = solRes.solutions[0];
+      const f0 = solFaces[0];
+      const pE = si === 0 ? 0.28 : 0.48;
+      const pF = si === 0 ? 0.15 : 0.30;
+      for (let x = 0; x < P.numEdges; x++) {
+        if (P.edgeA[x] >= 0 && rng() < pE) partial.e[x] = s0.e[x];
+      }
+      for (let f = 0; f < F; f++) {
+        if (rng() < pF) partial.face[f] = f0[f];
+      }
+      statesToTest.push(partial);
     }
-    statesToTest.push(partial);
 
     for (const st of statesToTest) {
-      // Find all solutions matching `st`
-      const matchingSols = solRes.solutions.filter((sol) => {
+      const matchingSols = [];
+      const matchingFaces = [];
+      for (let mi = 0; mi < solRes.solutions.length; mi++) {
+        const sol = solRes.solutions[mi];
+        const sf = solFaces[mi];
+        let ok = true;
         for (let x = 0; x < P.numEdges; x++) {
-          if (st.e[x] !== 0 && sol.e[x] !== st.e[x]) return false;
+          if (st.e[x] !== 0 && sol.e[x] !== st.e[x]) { ok = false; break; }
         }
-        return true;
-      });
-      if (!matchingSols.length) continue;
+        if (ok) {
+          for (let f = 0; f < F; f++) {
+            if (st.face[f] !== 0 && sf[f] !== st.face[f]) { ok = false; break; }
+          }
+        }
+        if (ok) {
+          matchingSols.push(sol);
+          matchingFaces.push(sf);
+        }
+      }
+      if (matchingSols.length < 2) continue;
+      multiSolStates++;
 
       for (const rule of SWITCHBACK_RULES) {
         const hits = rule.find(P, st);
+        const bad = checkHitsSound(P, hits, matchingSols, matchingFaces);
+        assert.equal(
+          bad,
+          null,
+          `Unsound ${rule.id} on fuzz board ${t}: ${JSON.stringify(bad)}`,
+        );
         for (const hit of hits) {
           firedCounts[rule.id]++;
-          // Soundness: every matching solution MUST agree with every emitted edge mark!
-          for (const [kind, idx, val] of hit.sets) {
-            assert.equal(kind, 'e');
-            for (const sol of matchingSols) {
-              assert.equal(
-                sol.e[idx],
-                val,
-                `Unsound ${rule.id} on fuzz board ${t}: predicted edge ${idx}=${val} but solution has ${sol.e[idx]}`,
-              );
-            }
+          // Negative control: inverting a deduced mark must be caught by checkHitsSound
+          if (negControlCaught < 5) {
+            const [k0, i0, v0] = hit.sets[0];
+            const wrongVal = k0 === 'e' ? (v0 === E_ON ? E_OFF : E_ON) : (v0 === FACE_IN ? FACE_OUT : FACE_IN);
+            const caught = checkHitsSound(P, [{ sets: [[k0, i0, wrongVal]] }], matchingSols, matchingFaces);
+            if (caught) negControlCaught++;
           }
-          // Explainer check: produces non-empty nudge & text, never uses "obvious"
+          // Explainer check: produces non-empty nudge & text, never uses "obvious" or tautology
           const exp = explainStep(P, { rule: rule.id, sets: hit.sets, info: hit.info }, st);
           assert.ok(exp && exp.text && exp.nudge, `Missing explanation for ${rule.id}`);
           assert.equal(/\bobvious\b/i.test(`${exp.nudge} ${exp.text}`), false, `Forbidden word in ${rule.id}`);
+          assert.equal(/all placements agree/i.test(`${exp.nudge} ${exp.text}`), false, `Tautology in ${rule.id}`);
         }
       }
     }
   }
+  assert.ok(multiSolStates >= 50, `expected >= 50 multi-solution states, got ${multiSolStates}`);
+  assert.ok(negControlCaught >= 5, `negative control must catch inverted deductions, caught ${negControlCaught}`);
   // Confirm core rules actually exercised in fuzz
   assert.ok(firedCounts.sbBorderHairpin > 0, 'sbBorderHairpin fired');
   assert.ok(firedCounts.sbAdjOpposite > 0, 'sbAdjOpposite fired');
   assert.ok(firedCounts.sbStraight > 0, 'sbStraight fired');
   assert.ok(firedCounts.sbFarEndTurn > 0, 'sbFarEndTurn fired');
   assert.ok(firedCounts.sbOneSidedAxis > 0, 'sbOneSidedAxis fired');
+  assert.ok(firedCounts.sbReachIntersect > 0, 'sbReachIntersect fired');
+});
+
+test('sbEndCaps fires strictly when both ends are fixed and shades opposite/matching caps cleanly', () => {
+  // 5x5 board with Z at (1,1) running horizontally from left wall (1,0) to (1,2)
+  const rawZ = { name: 'SB-CAP-Z', rows: 5, cols: 5, clues: [], switchback: [{ r: 1, c: 1, t: 'S' }] };
+  const PZ = compile(rawZ);
+  const st = initialState(PZ);
+  st.face = new Uint8Array(16);
+  // Draw horizontal segment (1,0)-(1,1)-(1,2); right end (1,2) is NOT yet blocked -> sbEndCaps must NOT fire
+  st.e[PZ.ed[(1 * 5 + 0) * 4 + 1]] = E_ON;
+  st.e[PZ.ed[(1 * 5 + 1) * 4 + 1]] = E_ON;
+  assert.equal(findSbEndCaps(PZ, st).length, 0, 'must not fire while right end can still extend');
+
+  // Block continuing straight past (1,2): now both ends are fixed (left wall + right X)
+  st.e[PZ.ed[(1 * 5 + 2) * 4 + 1]] = E_OFF;
+  const hitsZ = findSbEndCaps(PZ, st);
+  assert.equal(hitsZ.length, 1);
+  // Right cap squares past (1,2) are (0,2)=f2 and (1,2)=f6 -> both must be FACE_IN for Z
+  assert.deepEqual(
+    hitsZ[0].sets.slice().sort((a, b) => a[1] - b[1]),
+    [['f', 2, FACE_IN], ['f', 6, FACE_IN]],
+  );
+  const expZ = explainStep(PZ, { rule: 'sbEndCaps', sets: hitsZ[0].sets, info: hitsZ[0].info }, st);
+  assert.ok(expZ.text.includes('left wall') && expZ.text.includes('Inside'), expZ.text);
+
+  // Same setup with U at (1,1) -> right cap squares must be FACE_OUT
+  const rawU = { name: 'SB-CAP-U', rows: 5, cols: 5, clues: [], switchback: [{ r: 1, c: 1, t: 'U' }] };
+  const PU = compile(rawU);
+  const stU = initialState(PU);
+  stU.face = new Uint8Array(16);
+  stU.e[PU.ed[(1 * 5 + 0) * 4 + 1]] = E_ON;
+  stU.e[PU.ed[(1 * 5 + 1) * 4 + 1]] = E_ON;
+  stU.e[PU.ed[(1 * 5 + 2) * 4 + 1]] = E_OFF;
+  const hitsU = findSbEndCaps(PU, stU);
+  assert.equal(hitsU.length, 1);
+  assert.deepEqual(
+    hitsU[0].sets.slice().sort((a, b) => a[1] - b[1]),
+    [['f', 2, FACE_OUT], ['f', 6, FACE_OUT]],
+  );
+  const expU = explainStep(PU, { rule: 'sbEndCaps', sets: hitsU[0].sets, info: hitsU[0].info }, stU);
+  assert.ok(expU.text.includes('left wall') && expU.text.includes('Outside'), expU.text);
+});
+
+test('wall-to-wall Z filter triggers wall-to-wall explanation in sbOneSidedAxis and sbReachIntersect', () => {
+  // 5x3 grid: Z at (2,1) has horizontal length only 2 (left wall (2,0) to right wall (2,2)),
+  // so running horizontally is purely eliminated by wall-to-wall Z -> forced vertical!
+  const raw = { name: 'SB-W2W', rows: 5, cols: 3, clues: [], switchback: [{ r: 2, c: 1, t: 'S' }] };
+  const P = compile(raw);
+  assert.ok(P.switchback[0].droppedWallToWall & 2, 'horizontal wall-to-wall Z dropped');
+  const st = initialState(P);
+  st.face = new Uint8Array(8);
+  const hits = findSbOneSidedAxis(P, st);
+  assert.equal(hits.length, 1);
+  const exp = explainStep(P, { rule: 'sbOneSidedAxis', sets: hits[0].sets, info: hits[0].info }, st);
+  assert.ok(/wall to wall/i.test(exp.text), `expected wall-to-wall explanation, got: ${exp.text}`);
+
+  // 5x4 grid: Z at (2,1) already running horizontally to left wall (2,0) cannot extend to right wall (2,3)
+  const raw2 = { name: 'SB-W2W-REACH', rows: 5, cols: 4, clues: [], switchback: [{ r: 2, c: 1, t: 'S' }] };
+  const P2 = compile(raw2);
+  const st2 = initialState(P2);
+  st2.face = new Uint8Array(12);
+  st2.e[P2.ed[(2 * 4 + 0) * 4 + 1]] = E_ON; // (2,0)-(2,1)
+  st2.e[P2.ed[(2 * 4 + 1) * 4 + 1]] = E_ON; // (2,1)-(2,2)
+  const rHits = findSbReachIntersect(P2, st2);
+  assert.equal(rHits.length, 1);
+  const eWall = P2.ed[(2 * 4 + 2) * 4 + 1]; // (2,2)-(2,3) reaching right wall
+  assert.ok(rHits[0].sets.some(([k, x, v]) => k === 'e' && x === eWall && v === E_OFF), 'forbids reaching opposite wall');
+  const exp2 = explainStep(P2, { rule: 'sbReachIntersect', sets: rHits[0].sets, info: rHits[0].info }, st2);
+  assert.ok(/wall/i.test(exp2.text), `expected wall explanation, got: ${exp2.text}`);
+});
+
+test('generatePuzzle switchback Medium polish caps 8x8 density (<= 18) and leaves no single removable same-tier clue', () => {
+  const p = generatePuzzle({ rows: 8, cols: 8, style: 'switchback', targetTier: 'Medium', maxAttempts: 2500, seed: 42 });
+  assert.ok(p, 'generated Medium 8x8 switchback');
+  assert.equal(p.tier, 'Medium');
+  const sb = p.switchback;
+  assert.ok(sb.length <= 18, `expected <= 18 badges for 8x8 Medium, got ${sb.length}`);
+  const nU = sb.filter((c) => c.t === 'U').length;
+  const nS = sb.filter((c) => c.t === 'S').length;
+  assert.ok(nU >= 3 && nS >= 3);
+  for (let i = 0; i < sb.length; i++) {
+    const remU = nU - (sb[i].t === 'U' ? 1 : 0);
+    const remS = nS - (sb[i].t === 'S' ? 1 : 0);
+    if (remU < 3 || remS < 3) continue;
+    const sub = sb.filter((_, j) => j !== i).map(({ r, c, t }) => ({ r, c, t }));
+    const Psub = compile({ name: 'sub', rows: 8, cols: 8, clues: [], switchback: sub });
+    const res = solve(Psub, { limit: 2, maxNodes: 12000 });
+    if (!res.exceeded && res.count === 1) {
+      const rt = rate(Psub);
+      assert.notEqual(rt.solved && rt.tier, 'Medium', `clue ${i} was removable while staying Medium`);
+    }
+  }
 });
 
 test('generatePuzzle switchback Hard polish leaves no single removable same-tier clue', () => {

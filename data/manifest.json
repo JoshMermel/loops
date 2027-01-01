@@ -4465,12 +4465,12 @@
       "label": "⚡ Switchback",
       "file": "data/switchback-8x8.csv",
       "count": 544,
-      "v": "8f81a0a234",
+      "v": "5f473d0f41",
       "tiers": {
         "Beginner": 53,
         "Medium": 202,
-        "Hard": 213,
-        "Expert": 76
+        "Hard": 214,
+        "Expert": 75
       },
       "group": "Loops Originals",
       "sub": "Switchback",
@@ -4550,9 +4550,9 @@
       "label": "Armory",
       "group": "Hidden",
       "file": "data/armory.csv",
-      "count": 234,
+      "count": 235,
       "hidden": true,
-      "v": "8a25adbf15"
+      "v": "e8d0f8bf5d"
     }
   ]
 }

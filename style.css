@@ -610,20 +610,36 @@ button.ghost { background: transparent; }
 #board :is(.shingoki-text-w, .shingoki-text-b, .shingoki-text-g, .balance-text-w, .balance-text-b).done,
 #board.solved :is(.shingoki-text-w, .shingoki-text-b, .shingoki-text-g, .balance-text-w, .balance-text-b) { opacity: 0.45; }
 
-/* Switchback diagonal Hairpin (indigo) & Chicane bolt (amber) badges — opaque cell-bg fill isolates from face shading */
+/* Switchback diagonal Hairpin (filled indigo disc + light U) & Chicane bolt (open amber ring + Z) */
 :is(#board, .help-fig) .sb-badge { pointer-events: none; }
-:is(#board, .help-fig) .sb-ring { fill: var(--cell-bg); stroke-width: 2; }
+:is(#board, .help-fig) .sb-ring { stroke-width: 2.8; }
 :is(#board, .help-fig) .sb-glyph { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-:is(#board, .help-fig) .sb-u :is(.sb-ring, .sb-glyph) { stroke: #3730a3; }
-:is(#board, .help-fig) .sb-s :is(.sb-ring, .sb-glyph) { stroke: #b45309; }
-:root[data-theme="dark"] :is(#board, .help-fig) .sb-u :is(.sb-ring, .sb-glyph) { stroke: #818cf8; }
-:root[data-theme="dark"] :is(#board, .help-fig) .sb-s :is(.sb-ring, .sb-glyph) { stroke: #fbbf24; }
-:is(#board, .help-fig) .sb-badge.bad .sb-ring { fill: #fde8e8; stroke: var(--clue-bad); stroke-width: 2.6; }
-:is(#board, .help-fig) .sb-badge.bad .sb-glyph { stroke: var(--clue-bad); }
-:root[data-theme="dark"] :is(#board, .help-fig) .sb-badge.bad .sb-ring { fill: #4a151b; stroke: var(--clue-bad); }
-:root[data-theme="dark"] :is(#board, .help-fig) .sb-badge.bad .sb-glyph { stroke: #ff9494; }
-#board .sb-badge.done :is(.sb-ring, .sb-glyph),
-#board.solved .sb-badge :is(.sb-ring, .sb-glyph) { stroke-opacity: 0.36; }
+:is(#board, .help-fig) .sb-u .sb-ring { fill: #3730a3; stroke: #3730a3; }
+:is(#board, .help-fig) .sb-u .sb-glyph { stroke: #ffffff; }
+:is(#board, .help-fig) .sb-s .sb-ring { fill: var(--cell-bg); stroke: #b45309; }
+:is(#board, .help-fig) .sb-s .sb-glyph { stroke: #b45309; }
+:root[data-theme="dark"] :is(#board, .help-fig) .sb-u .sb-ring { fill: #5b54e8; stroke: #5b54e8; }
+:root[data-theme="dark"] :is(#board, .help-fig) .sb-u .sb-glyph { stroke: #ffffff; }
+:root[data-theme="dark"] :is(#board, .help-fig) .sb-s .sb-ring { fill: var(--cell-bg); stroke: #fbbf24; }
+:root[data-theme="dark"] :is(#board, .help-fig) .sb-s .sb-glyph { stroke: #fbbf24; }
+:is(#board, .help-fig) .sb-u.bad .sb-ring { fill: var(--clue-bad); stroke: var(--clue-bad); stroke-width: 3.1; }
+:is(#board, .help-fig) .sb-u.bad .sb-glyph { stroke: #ffffff; }
+:is(#board, .help-fig) .sb-s.bad .sb-ring { fill: #fde8e8; stroke: var(--clue-bad); stroke-width: 3.1; }
+:is(#board, .help-fig) .sb-s.bad .sb-glyph { stroke: var(--clue-bad); }
+:root[data-theme="dark"] :is(#board, .help-fig) .sb-u.bad .sb-ring { fill: #dc2626; stroke: #dc2626; stroke-width: 3.1; }
+:root[data-theme="dark"] :is(#board, .help-fig) .sb-u.bad .sb-glyph { stroke: #ffffff; }
+:root[data-theme="dark"] :is(#board, .help-fig) .sb-s.bad .sb-ring { fill: #4a151b; stroke: var(--clue-bad); stroke-width: 3.1; }
+:root[data-theme="dark"] :is(#board, .help-fig) .sb-s.bad .sb-glyph { stroke: #ff9494; }
+#board .sb-u.done .sb-ring,
+#board.solved .sb-u .sb-ring { fill: #9fa4ce; stroke: #9fa4ce; }
+#board .sb-u.done .sb-glyph,
+#board.solved .sb-u .sb-glyph { stroke: #f5f6fb; }
+:root[data-theme="dark"] #board .sb-u.done .sb-ring,
+:root[data-theme="dark"] #board.solved .sb-u .sb-ring { fill: #353864; stroke: #353864; }
+:root[data-theme="dark"] #board .sb-u.done .sb-glyph,
+:root[data-theme="dark"] #board.solved .sb-u .sb-glyph { stroke: #a5b4fc; stroke-opacity: 0.62; }
+#board .sb-s.done :is(.sb-ring, .sb-glyph),
+#board.solved .sb-s :is(.sb-ring, .sb-glyph) { stroke-opacity: 0.36; }
 
 /* Innie & Outie majority-color 90° corner badges — synced to Inside/Outside shading tokens in light & dark mode */
 #board .iio-moat { pointer-events: none; }
@@ -1400,10 +1416,17 @@ svg [hidden] { display: none; }
 :root #print-root .print-rule-card .help-fig :is(.shingoki-text-b, .balance-text-b) { fill: #fff; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
 :root #print-root .print-rule-card .help-fig :is(.shingoki-text-w, .shingoki-text-g, .balance-text-w).bad { fill: #555; }
 :root #print-root .print-rule-card .help-fig :is(.shingoki-text-b, .balance-text-b).bad { fill: #fff; }
-:root #print-root .print-rule-card .help-fig .sb-ring { fill: #fff; stroke: #111; stroke-width: 1.7; }
-:root #print-root .print-rule-card .help-fig .sb-glyph { fill: none; stroke: #111; stroke-linecap: round; stroke-linejoin: round; }
-:root #print-root .print-rule-card .help-fig .sb-badge.bad .sb-ring { fill: #fff; stroke: #555; stroke-dasharray: 3 2; }
-:root #print-root .print-rule-card .help-fig .sb-badge.bad .sb-glyph { stroke: #555; }
+:root #print-root .print-rule-card .help-fig .sb-badge { pointer-events: none; }
+:root #print-root .print-rule-card .help-fig .sb-ring { stroke-width: 2.4; }
+:root #print-root .print-rule-card .help-fig .sb-glyph { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+:root #print-root .print-rule-card .help-fig .sb-u .sb-ring { fill: #111; stroke: #111; }
+:root #print-root .print-rule-card .help-fig .sb-u .sb-glyph { stroke: #fff; }
+:root #print-root .print-rule-card .help-fig .sb-s .sb-ring { fill: #fff; stroke: #111; }
+:root #print-root .print-rule-card .help-fig .sb-s .sb-glyph { stroke: #111; }
+:root #print-root .print-rule-card .help-fig .sb-badge.bad.sb-u .sb-ring { fill: #555; stroke: #555; }
+:root #print-root .print-rule-card .help-fig .sb-badge.bad.sb-u .sb-glyph { stroke: #fff; }
+:root #print-root .print-rule-card .help-fig .sb-badge.bad.sb-s .sb-ring { fill: #fff; stroke: #555; stroke-dasharray: 3 2; }
+:root #print-root .print-rule-card .help-fig .sb-badge.bad.sb-s .sb-glyph { stroke: #555; }
 :root #print-root .print-rule-card .hr-swatch { display: none; }
 :root #print-root .print-rule-card .help-fig .iio-moat-stop { stop-color: #ffffff; }
 :root #print-root .print-rule-card .help-fig .iio-badge { pointer-events: none; }

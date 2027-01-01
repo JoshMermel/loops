@@ -491,3 +491,133 @@ export function buildOffBlankSuperNodes(V, F, dual, e, col, blankVal, canMerge =
   }
   return { rep, size, anyMerged };
 }
+
+const afDsu = createParityDSU();
+
+/**
+ * Compute Auto-Shade face colors (`0` blank, `FACE_IN`, `FACE_OUT`) into `dst` (either `st.face`
+ * in-place or a read-only copy) using zero-allocation `createParityDSU`.
+ */
+function computeAutoFaceInto(P, st, dst) {
+  const fr = P.rows - 1, fc = P.cols - 1;
+  if (fr <= 0 || fc <= 0) return false;
+  const F = fr * fc, EXT = F, V = F + 1;
+  const faceExt = P.hasVoids ? P.faceExterior : null;
+  const faceRep = P.faceRep || null;
+  const srcFace = st.face;
+  const e = st.e;
+
+  afDsu.reset(V);
+  let conflict = false;
+
+  // 0. Static anchors (Castle Wall W/B, Corral I/O, Inside/Outside)
+  if (P.hasCastleWalls) {
+    const castle = P.castle;
+    for (let k = 0; k < castle.length; k++) {
+      const cw = castle[k];
+      if (cw.wall === 'G') continue;
+      if (cw.isExterior || cw.face < 0) {
+        if (cw.wall === 'W') { conflict = true; break; }
+        continue;
+      }
+      const cf = faceExt && faceExt[cw.face] ? EXT : (faceRep ? faceRep[cw.face] : cw.face);
+      if (!afDsu.link(EXT, cf, cw.wall === 'W' ? 1 : 0)) { conflict = true; break; }
+    }
+  }
+  if (!conflict && P.hasCorral) {
+    const corral = P.corral;
+    for (let k = 0; k < corral.length; k++) {
+      const kr = corral[k];
+      if (kr.side === 'G') continue;
+      const cf = faceExt && faceExt[kr.f] ? EXT : (faceRep ? faceRep[kr.f] : kr.f);
+      if (!afDsu.link(EXT, cf, kr.side === 'O' ? 0 : 1)) { conflict = true; break; }
+    }
+  }
+  if (!conflict && P.hasInout) {
+    const inout = P.inout;
+    for (let k = 0; k < inout.length; k++) {
+      const io = inout[k];
+      const cf = faceExt && faceExt[io.f] ? EXT : (faceRep ? faceRep[io.f] : io.f);
+      if (!afDsu.link(EXT, cf, io.side === 'I' ? 1 : 0)) { conflict = true; break; }
+    }
+  }
+
+  // 1. Existing known st.face colors
+  if (!conflict && srcFace) {
+    for (let f = 0; f < F; f++) {
+      const fv = srcFace[f];
+      if (fv !== FACE_IN && fv !== FACE_OUT) continue;
+      if (faceExt && faceExt[f]) continue;
+      const cf = faceRep ? faceRep[f] : f;
+      if (!afDsu.link(EXT, cf, fv === FACE_IN ? 1 : 0)) { conflict = true; break; }
+    }
+  }
+
+  // 2. Known E_ON / E_OFF edges
+  if (!conflict) {
+    const dual = getDualEdges(P);
+    const { ex, fa, fb, n } = dual;
+    for (let i = 0; i < n; i++) {
+      const ev = e[ex[i]];
+      if (ev !== E_ON && ev !== E_OFF) continue;
+      if (!afDsu.link(fa[i], fb[i], ev === E_ON ? 1 : 0)) { conflict = true; break; }
+    }
+  }
+
+  if (conflict) return true;
+
+  if (dst !== srcFace) {
+    if (srcFace) dst.set(srcFace.length > F ? srcFace.subarray(0, F) : srcFace);
+    else dst.fill(0);
+  }
+  const find = afDsu.find;
+  const diff = afDsu.diff;
+  if (faceExt || faceRep) {
+    for (let f = 0; f < F; f++) {
+      if (dst[f] !== 0 || (faceExt && faceExt[f])) continue;
+      const cf = faceRep ? faceRep[f] : f;
+      if (find(cf) === EXT) dst[f] = diff[cf] === 1 ? FACE_IN : FACE_OUT;
+    }
+  } else {
+    for (let f = 0; f < F; f++) {
+      if (dst[f] !== 0) continue;
+      if (find(f) === EXT) dst[f] = diff[f] === 1 ? FACE_IN : FACE_OUT;
+    }
+  }
+  return false;
+}
+
+/**
+ * Propagate free Auto-Shade face colors in-place into `st.face` (border + variant anchors +
+ * existing `st.face` across known `E_ON` / `E_OFF` edges and interior void holes).
+ */
+export function syncAutoFace(P, st, opts = null) {
+  if (!st.face) return { conflict: false };
+  const sc = opts && opts.stepCache;
+  if (sc && sc.autoFaceSynced) return { conflict: Boolean(sc.autoFaceConflict) };
+  const conflict = computeAutoFaceInto(P, st, st.face);
+  if (sc) {
+    sc.autoFaceSynced = true;
+    sc.autoFaceConflict = conflict;
+  }
+  return { conflict };
+}
+
+/**
+ * Read-only Auto-Shade view for rule finders (`findFaceParityCore`, `findClueShade`, Switchback).
+ * Never mutates `st.face`; reuses `st.face` in O(1) when already synced via `runFreeBookkeeping`.
+ */
+export function getAutoFaceView(P, st, opts = null) {
+  const sc = opts && opts.stepCache;
+  if (sc && sc.autoFaceSynced && st.face) {
+    return { conflict: Boolean(sc.autoFaceConflict), face: sc.autoFaceConflict ? null : st.face };
+  }
+  if (sc && sc._autoFaceView) return sc._autoFaceView;
+  const F = Math.max(0, (P.rows - 1) * (P.cols - 1));
+  if (F === 0) return { conflict: false, face: null };
+  const dst = new Uint8Array(F);
+  const conflict = computeAutoFaceInto(P, st, dst);
+  const res = { conflict, face: conflict ? null : dst };
+  if (sc) sc._autoFaceView = res;
+  return res;
+}

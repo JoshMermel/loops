@@ -14,6 +14,7 @@
 //     no Switchback clue may sit at a turning endpoint of a segment.
 
 import { E_UNKNOWN, E_ON, E_OFF, OFF, WHITE, BLACK } from '../constants.js';
+import { canonFaceOf } from '../dual.js';
 import {
   PERP_DIRS, buildVertexRays, drawnArmLen, buildEdgeWakeCSR,
 } from './_segment_rays.js';
@@ -28,9 +29,30 @@ export function isSwitchbackEdge(P, x) {
   return Boolean(P.hasSwitchback && P._esbOff && P._esbOff[x] < P._esbOff[x + 1]);
 }
 
+/**
+ * Return the canonical dual faces `[f0, f1]` (or `EXT = (rows-1)*(cols-1)`) of the two squares
+ * just past endpoint vertex `endCell` along outward straight direction `dir`.
+ * Ordered `(p0-side, p1-side)` where for V (`dir` 0/2): `p0 = RIGHT`, `p1 = LEFT`;
+ * for H (`dir` 1/3): `p0 = UP`, `p1 = DOWN`.
+ */
+export function capFacesOf(P, endCell, dir) {
+  const { rows, cols } = P;
+  const fr = rows - 1, fc = cols - 1, EXT = Math.max(0, fr * fc);
+  if (fr <= 0 || fc <= 0) return [EXT, EXT];
+  const r = (endCell / cols) | 0, c = endCell % cols;
+  const at = (sr, sc) => (sr >= 0 && sr < fr && sc >= 0 && sc < fc ? canonFaceOf(P, sr * fc + sc) : EXT);
+  if (dir === 0) return [at(r - 1, c), at(r - 1, c - 1)];
+  if (dir === 2) return [at(r, c), at(r, c - 1)];
+  if (dir === 1) return [at(r - 1, c), at(r, c)];
+  return [at(r - 1, c - 1), at(r, c - 1)];
+}
+
 function buildSwitchbackPlacements(P, sw) {
-  const { ed, nb, isVoid, clue, switchback, switchbackAtCell } = P;
+  const { rows, cols, ed, nb, isVoid, clue, switchback, switchbackAtCell } = P;
+  const fr = rows - 1, fc = cols - 1, EXT = Math.max(0, fr * fc);
+  const at = (sr, sc) => (sr >= 0 && sr < fr && sc >= 0 && sc < fc ? canonFaceOf(P, sr * fc + sc) : EXT);
   const placements = [];
+  let droppedWallToWall = 0;
 
   for (let ai = 0; ai < 2; ai++) {
     const { kind, d1, d2, p0, p1 } = AXES[ai];
@@ -114,6 +136,45 @@ function buildSwitchbackPlacements(P, sw) {
           }
           midCells.push(a1.end, a2.end, nb[a1.end * 4 + t1], nb[a2.end * 4 + t2]);
 
+          // Build the two opposite-parity face groups for this placement:
+          // Group A = side p0 (+ any cap whose end turns toward p1)
+          // Group B = side p1 (+ any cap whose end turns toward p0)
+          const setA = new Set();
+          const setB = new Set();
+          let aExt = false, bExt = false;
+          const addA = (f) => { if (f === EXT) aExt = true; else setA.add(f); };
+          const addB = (f) => { if (f === EXT) bExt = true; else setB.add(f); };
+          if (fr > 0 && fc > 0) {
+            if (kind === 'V') {
+              const rTop = sw.r - a1.len, rBot = sw.r + a2.len, sc = sw.c;
+              for (let sr = rTop; sr < rBot; sr++) {
+                addA(at(sr, sc));
+                addB(at(sr, sc - 1));
+              }
+            } else {
+              const cLeft = sw.c - a2.len, cRight = sw.c + a1.len, sr = sw.r;
+              for (let sc = cLeft; sc < cRight; sc++) {
+                addA(at(sr - 1, sc));
+                addB(at(sr, sc));
+              }
+            }
+            const [c1a, c1b] = capFacesOf(P, a1.end, d1);
+            if (t1 === p0) { addB(c1a); addB(c1b); } else { addA(c1a); addA(c1b); }
+            const [c2a, c2b] = capFacesOf(P, a2.end, d2);
+            if (t2 === p0) { addB(c2a); addB(c2b); } else { addA(c2a); addA(c2b); }
+          }
+          // Reject placements where opposite parity groups both contain EXT (e.g. wall-to-wall Z)
+          // or share the same interior void hole canonical face.
+          if (aExt && bExt) {
+            droppedWallToWall |= (kind === 'V' ? 1 : 2);
+            continue;
+          }
+          let sameHoleClash = false;
+          for (const f of setA) {
+            if (setB.has(f)) { sameHoleClash = true; break; }
+          }
+          if (sameHoleClash) continue;
+
           placements.push({
             kind,
             d1, len1: a1.len, t1, end1: a1.end, eTurn1,
@@ -121,12 +182,17 @@ function buildSwitchbackPlacements(P, sw) {
             onEdges: Int32Array.from(onEdges),
             offEdges: Int32Array.from(offSet),
             midCells: Int32Array.from(midCells),
+            groupAFaces: Int32Array.from(setA),
+            groupBFaces: Int32Array.from(setB),
+            groupAHasExt: aExt,
+            groupBHasExt: bExt,
           });
         }
       }
     }
   }
 
+  sw.droppedWallToWall = droppedWallToWall;
   return placements;
 }
 
@@ -175,6 +241,8 @@ export function compileSwitchback(compiled, raw) {
       rayV,
       placements: [],
       watchEdges: [],
+      watchFaces: [],
+      droppedWallToWall: 0,
     });
   }
 
@@ -204,15 +272,19 @@ export function compileSwitchback(compiled, raw) {
     sw.vCount = vCount;
     if (sw.placements.length === 0) impossible = true;
     const watchSet = new Set();
+    const watchFaceSet = new Set();
     for (let pi = 0; pi < sw.placements.length; pi++) {
       const pl = sw.placements[pi];
       for (let j = 0; j < pl.onEdges.length; j++) watchSet.add(pl.onEdges[j]);
       for (let j = 0; j < pl.offEdges.length; j++) watchSet.add(pl.offEdges[j]);
+      for (let j = 0; j < pl.groupAFaces.length; j++) watchFaceSet.add(pl.groupAFaces[j]);
+      for (let j = 0; j < pl.groupBFaces.length; j++) watchFaceSet.add(pl.groupBFaces[j]);
     }
     for (let d = 0; d < 4; d++) {
       if (sw.rayE[d].length > 0) watchSet.add(sw.rayE[d][0]);
     }
     sw.watchEdges = Int32Array.from(watchSet);
+    sw.watchFaces = Int32Array.from(watchFaceSet);
   }
   compiled.sbBorderIndices = Int16Array.from(sbBorderIndices);
   compiled.sbAdjOppositePairs = sbAdjOppositePairs;
@@ -394,9 +466,9 @@ export function hairpinPath(r) {
   return `M -${w} ${top} L -${w} ${mid} A ${w} ${w} 0 0 0 ${w} ${mid} L ${w} ${top}`;
 }
 export function chicanePath(r) {
-  const x1 = (r * 0.50).toFixed(2);
+  const x1 = (r * 0.48).toFixed(2);
   const x2 = (r * 0.04).toFixed(2);
-  const y = (r * 0.36).toFixed(2);
+  const y = (r * 0.38).toFixed(2);
   return `M -${x1} -${y} L ${x2} -${y} L -${x2} ${y} L ${x1} ${y}`;
 }
 
@@ -436,7 +508,7 @@ export const switchbackVariant = {
       out.push({
         id: 'switchback-hairpin',
         cardId: 'help-card-switchback-hairpin',
-        icon: icon(`<g transform="translate(8,8) rotate(-45)"><circle r="6.3" fill="#fff" stroke="#111" stroke-width="1.3"/><path d="${hairpinPath(5.6)}" fill="none" stroke="#111" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></g>`),
+        icon: icon(`<g transform="translate(8,8) rotate(-45)"><circle r="6.4" fill="#111" stroke="#111" stroke-width="1.8"/><path d="${hairpinPath(5.9)}" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></g>`),
         text: 'U: go straight; both segment ends turn to the same side',
       });
     }
@@ -444,7 +516,7 @@ export const switchbackVariant = {
       out.push({
         id: 'switchback-chicane',
         cardId: 'help-card-switchback-chicane',
-        icon: icon(`<g transform="translate(8,8) rotate(-45)"><circle r="6.3" fill="#fff" stroke="#111" stroke-width="1.3"/><path d="${chicanePath(5.6)}" fill="none" stroke="#111" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></g>`),
+        icon: icon(`<g transform="translate(8,8) rotate(-45)"><circle r="6.4" fill="#fff" stroke="#111" stroke-width="1.8"/><path d="${chicanePath(5.9)}" fill="none" stroke="#111" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></g>`),
         text: 'Z: go straight; the two segment ends turn to opposite sides',
       });
     }
@@ -463,8 +535,8 @@ export const switchbackVariant = {
   renderLayer: 'overlay',
   renderBoard(P, { S, vx, vy, states, show }) {
     let g = '';
-    const r = S * 0.305;
-    const sw = (S * 0.052).toFixed(2);
+    const r = S * 0.32;
+    const sw = (S * 0.073).toFixed(2);
     const rStr = r.toFixed(2);
     const pathU = hairpinPath(r);
     const pathS = chicanePath(r);
@@ -483,14 +555,17 @@ export const switchbackVariant = {
   },
   renderPrint(P, { INK }) {
     let g = '';
-    const r = 0.305;
+    const r = 0.32;
     const pathU = hairpinPath(r);
     const pathS = chicanePath(r);
     for (const cl of P.switchback) {
-      const d = cl.t === 'U' ? pathU : pathS;
+      const isU = cl.t === 'U';
+      const d = isU ? pathU : pathS;
+      const fill = isU ? INK : '#fff';
+      const glyphStroke = isU ? '#fff' : INK;
       g += `<g class="sb-print" transform="translate(${cl.c},${cl.r}) rotate(-45)">`;
-      g += `<circle r="${r}" fill="#fff" stroke="${INK}" stroke-width="0.062"/>`;
-      g += `<path d="${d}" fill="none" stroke="${INK}" stroke-width="0.082" stroke-linecap="round" stroke-linejoin="round"/>`;
+      g += `<circle r="${r}" fill="${fill}" stroke="${INK}" stroke-width="0.087"/>`;
+      g += `<path d="${d}" fill="none" stroke="${glyphStroke}" stroke-width="0.115" stroke-linecap="round" stroke-linejoin="round"/>`;
       g += '</g>';
     }
     return g;

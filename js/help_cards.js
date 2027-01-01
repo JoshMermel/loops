@@ -860,8 +860,8 @@ export const HELP_CARDS_HTML = `
                   <g class="hr-dot"><circle cx="23" cy="22" r="1.5"/><circle cx="45" cy="22" r="1.5"/><circle cx="67" cy="22" r="1.5"/><circle cx="89" cy="22" r="1.5"/><circle cx="23" cy="44" r="1.5"/><circle cx="67" cy="44" r="1.5"/><circle cx="89" cy="44" r="1.5"/><circle cx="23" cy="66" r="1.5"/><circle cx="45" cy="66" r="1.5"/><circle cx="67" cy="66" r="1.5"/><circle cx="89" cy="66" r="1.5"/></g>
                   <path class="hr-line" d="M23 22V44H89V22"/>
                   <g class="sb-badge sb-u" transform="translate(45,44) rotate(-45)">
-                    <circle class="sb-ring" r="7.6"/>
-                    <path class="sb-glyph" d="M -3.1 -3.1 L -3.1 0.6 A 3.1 3.1 0 0 0 3.1 0.6 L 3.1 -3.1" stroke-width="1.8"/>
+                    <circle class="sb-ring" r="8.0"/>
+                    <path class="sb-glyph" d="M -3.36 -3.36 L -3.36 0.64 A 3.36 3.36 0 0 0 3.36 0.64 L 3.36 -3.36" stroke-width="2.5"/>
                   </g>
                 </svg>
                 <figcaption class="ok-text">✓ Both ends turn same side</figcaption>
@@ -873,8 +873,8 @@ export const HELP_CARDS_HTML = `
                   <g class="hr-dot"><circle cx="23" cy="22" r="1.5"/><circle cx="45" cy="22" r="1.5"/><circle cx="67" cy="22" r="1.5"/><circle cx="89" cy="22" r="1.5"/><circle cx="23" cy="44" r="1.5"/><circle cx="67" cy="44" r="1.5"/><circle cx="89" cy="44" r="1.5"/><circle cx="23" cy="66" r="1.5"/><circle cx="45" cy="66" r="1.5"/><circle cx="67" cy="66" r="1.5"/><circle cx="89" cy="66" r="1.5"/></g>
                   <path class="hr-line-bad" d="M23 22V44H67V66"/>
                   <g class="sb-badge sb-u bad" transform="translate(45,44) rotate(-45)">
-                    <circle class="sb-ring" r="7.6"/>
-                    <path class="sb-glyph" d="M -3.1 -3.1 L -3.1 0.6 A 3.1 3.1 0 0 0 3.1 0.6 L 3.1 -3.1" stroke-width="1.8"/>
+                    <circle class="sb-ring" r="8.0"/>
+                    <path class="sb-glyph" d="M -3.36 -3.36 L -3.36 0.64 A 3.36 3.36 0 0 0 3.36 0.64 L 3.36 -3.36" stroke-width="2.5"/>
                   </g>
                 </svg>
                 <figcaption class="bad-text">✕ Ends turn opposite sides</figcaption>
@@ -892,8 +892,8 @@ export const HELP_CARDS_HTML = `
                   <g class="hr-dot"><circle cx="23" cy="22" r="1.5"/><circle cx="45" cy="22" r="1.5"/><circle cx="67" cy="22" r="1.5"/><circle cx="89" cy="22" r="1.5"/><circle cx="23" cy="44" r="1.5"/><circle cx="67" cy="44" r="1.5"/><circle cx="89" cy="44" r="1.5"/><circle cx="23" cy="66" r="1.5"/><circle cx="45" cy="66" r="1.5"/><circle cx="67" cy="66" r="1.5"/><circle cx="89" cy="66" r="1.5"/></g>
                   <path class="hr-line" d="M23 22V44H67V66"/>
                   <g class="sb-badge sb-s" transform="translate(45,44) rotate(-45)">
-                    <circle class="sb-ring" r="7.6"/>
-                    <path class="sb-glyph" d="M -3.7 -2.6 L 0.3 -2.6 L -0.3 2.6 L 3.7 2.6" stroke-width="1.8"/>
+                    <circle class="sb-ring" r="8.0"/>
+                    <path class="sb-glyph" d="M -3.84 -3.04 L 0.32 -3.04 L -0.32 3.04 L 3.84 3.04" stroke-width="2.5"/>
                   </g>
                 </svg>
                 <figcaption class="ok-text">✓ Ends turn opposite sides</figcaption>
@@ -905,8 +905,8 @@ export const HELP_CARDS_HTML = `
                   <g class="hr-dot"><circle cx="23" cy="22" r="1.5"/><circle cx="45" cy="22" r="1.5"/><circle cx="67" cy="22" r="1.5"/><circle cx="89" cy="22" r="1.5"/><circle cx="23" cy="44" r="1.5"/><circle cx="67" cy="44" r="1.5"/><circle cx="89" cy="44" r="1.5"/><circle cx="23" cy="66" r="1.5"/><circle cx="45" cy="66" r="1.5"/><circle cx="67" cy="66" r="1.5"/><circle cx="89" cy="66" r="1.5"/></g>
                   <path class="hr-line-bad" d="M23 22V44H89V22"/>
                   <g class="sb-badge sb-s bad" transform="translate(45,44) rotate(-45)">
-                    <circle class="sb-ring" r="7.6"/>
-                    <path class="sb-glyph" d="M -3.7 -2.6 L 0.3 -2.6 L -0.3 2.6 L 3.7 2.6" stroke-width="1.8"/>
+                    <circle class="sb-ring" r="8.0"/>
+                    <path class="sb-glyph" d="M -3.84 -3.04 L 0.32 -3.04 L -0.32 3.04 L 3.84 3.04" stroke-width="2.5"/>
                   </g>
                 </svg>
                 <figcaption class="bad-text">✕ Both ends turn same side</figcaption>

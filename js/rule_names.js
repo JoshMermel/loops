@@ -285,6 +285,7 @@ export const RULE_NAMES = {
   sbOppositeBlocker: 'Opposite badge blocker',
   sbFarEndTurn: 'Far-end turn direction',
   sbOneSidedAxis: 'One-sided axis',
+  sbEndCaps: 'Switchback end caps',
   sbForcedEndSide: 'Forced bend side',
   sbReachIntersect: 'Switchback reachability',
 
