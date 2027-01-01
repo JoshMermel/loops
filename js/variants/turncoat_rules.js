@@ -1995,36 +1995,51 @@ export function findTcGrayColorReach(P, st, opts = null) {
     }
     if (totalMask === 1 || totalMask === 2) {
       const deduceCode = totalMask === 1 ? 1 : 2;
-      // Lazily collect reached badges only when emitting a hit (zero hot-path allocation)
-      const hits = [];
-      const addForSide = (dir, p1, p2) => {
+      const deduceType = codeToType(deduceCode);
+      // Lazily collect per-side reached badges only when emitting a hit (zero hot-path allocation).
+      // Record the exact exit direction(s) that force `deduceCode` so the hint never overstates which end applies.
+      const collectSide = (dir, p1, p2) => {
         const sh = [];
         sideAllowedMask(tc, dir, p1, p2, sh);
+        const filtered = [];
         for (let i = 0; i < sh.length; i++) {
           const item = sh[i];
-          const ok = item.straight ? (item.t === codeToType(deduceCode)) : (item.t !== codeToType(deduceCode));
+          const ok = item.straight ? (item.t === deduceType) : (item.t !== deduceType);
           if (!ok) continue;
-          if (!hits.some((h) => h.cell === item.cell && h.straight === item.straight)) hits.push(item);
+          if (!filtered.some((h) => h.cell === item.cell && h.straight === item.straight)) filtered.push(item);
         }
+        return { dir, hits: filtered };
       };
-      if (vViable && (m0 & m2) === totalMask) {
-        if (m0 === totalMask) addForSide(0, e1, e3);
-        if (m2 === totalMask) addForSide(2, e1, e3);
-      }
-      if (hViable && (m1 & m3) === totalMask) {
-        if (m1 === totalMask) addForSide(1, e0, e2);
-        if (m3 === totalMask) addForSide(3, e0, e2);
-      }
+      const pickAxisProof = (dA, mA, dB, mB, p1, p2) => {
+        if (mA === totalMask && mB === totalMask) {
+          const a = collectSide(dA, p1, p2);
+          const b = collectSide(dB, p1, p2);
+          return b.hits.length < a.hits.length ? b : a;
+        }
+        if (mA === totalMask) return collectSide(dA, p1, p2);
+        return collectSide(dB, p1, p2);
+      };
+      const vMask = vViable ? (m0 & m2) : -1;
+      const hMask = hViable ? (m1 & m3) : -1;
+      const vProof = vMask === totalMask ? pickAxisProof(0, m0, 2, m2, e1, e3) : null;
+      const hProof = hMask === totalMask ? pickAxisProof(1, m1, 3, m3, e0, e2) : null;
+      const deadAxis = vMask === 0
+        ? { isVert: true, deadDir: m0 === 0 ? 0 : (m2 === 0 ? 2 : -1) }
+        : hMask === 0
+          ? { isVert: false, deadDir: m1 === 0 ? 1 : (m3 === 0 ? 3 : -1) }
+          : null;
       out.push({
         sets: [['tcg', tc.cell, codeToColorVal(deduceCode)]],
         info: {
           tcIdx: k,
           cell: tc.cell,
-          t: codeToType(deduceCode),
+          t: deduceType,
           oppT: codeToType(3 - deduceCode),
           oriented: vViable !== hViable,
           isVert: vViable && !hViable,
-          hits,
+          vProof,
+          hProof,
+          deadAxis,
         },
       });
     }
@@ -3048,23 +3063,16 @@ function explainTurncoatStep(P, { rule, info, targets }, { cellName, describeMar
       };
     }
     case 'tcGrayColorReach': {
-      const axisPhrase = info.oriented
-        ? `running ${axisWord(info.isVert)}`
-        : `on either straight axis`;
-      const hits = Array.isArray(info.hits) ? info.hits : [];
-      if (roles && hits.length) {
-        for (let i = 0; i < hits.length && i < 4; i++) {
-          roles.focus.push(hits[i].cell);
-          if (nudgeRoles) nudgeRoles.focus.push(hits[i].cell);
-        }
-      }
-      let reachClause = `every reachable route to the next badge forces it to be a ${lbl} (never a ${opp})`;
-      if (hits.length) {
-        const fmtList = (arr) => (arr.length === 1
-          ? arr[0]
-          : arr.length === 2
-            ? `${arr[0]} or ${arr[1]}`
-            : `${arr.slice(0, -1).join(', ')}, or ${arr[arr.length - 1]}`);
+      const dirWord = (d) => (d === 0 ? 'up' : d === 1 ? 'right' : d === 2 ? 'down' : 'left');
+      const fmtList = (arr) => (arr.length === 1
+        ? arr[0]
+        : arr.length === 2
+          ? `${arr[0]} or ${arr[1]}`
+          : `${arr.slice(0, -1).join(', ')}, or ${arr[arr.length - 1]}`);
+      const describeProof = (proof) => {
+        const dirPhrase = `leaving ${dirWord(proof.dir)}`;
+        const hits = Array.isArray(proof.hits) ? proof.hits : [];
+        if (!hits.length) return `${dirPhrase}, every route forces it to be a ${lbl}`;
         const shown = hits.slice(0, 3);
         const allTurned = shown.every((h) => !h.straight);
         const allStraight = shown.every((h) => h.straight);
@@ -3072,23 +3080,61 @@ function explainTurncoatStep(P, { rule, info, targets }, { cellName, describeMar
         if (allTurned) {
           const locs = fmtList(shown.map((h) => cellName(P, h.cell)));
           const noun = shown.length === 1 ? `the ${tcLabel(shown[0].t)} at ${locs}` : `the ${tcLabel(shown[0].t)}s at ${locs}`;
-          reachClause = `every route after turning leads to ${noun}${suffix}, forcing it to be a ${lbl}`;
-        } else if (allStraight) {
+          return `${dirPhrase}, every route after turning leads to ${noun}${suffix}`;
+        }
+        if (allStraight) {
           const locs = fmtList(shown.map((h) => cellName(P, h.cell)));
           const noun = shown.length === 1 ? `the ${tcLabel(shown[0].t)} at ${locs}` : `the ${tcLabel(shown[0].t)}s at ${locs}`;
-          reachClause = `every route meets ${noun}${suffix} straight ahead, forcing it to be a ${lbl}`;
+          return `${dirPhrase}, every route meets ${noun}${suffix} straight ahead`;
+        }
+        const items = shown.map((h) => {
+          const hLoc = cellName(P, h.cell);
+          const hLbl = tcLabel(h.t);
+          return h.straight ? `the ${hLbl} at ${hLoc} straight ahead` : `the ${hLbl} at ${hLoc} after a turn`;
+        });
+        return `${dirPhrase}, every reachable route leads to ${fmtList(items)}${suffix}`;
+      };
+
+      const vProof = info.vProof || null;
+      const hProof = info.hProof || null;
+      const deadAxis = info.deadAxis || null;
+      if (roles) {
+        const focusSeen = new Set();
+        const addFocus = (proof) => {
+          if (!proof || !Array.isArray(proof.hits)) return;
+          for (let i = 0; i < proof.hits.length && focusSeen.size < 4; i++) {
+            const c = proof.hits[i].cell;
+            if (focusSeen.has(c)) continue;
+            focusSeen.add(c);
+            roles.focus.push(c);
+            if (nudgeRoles) nudgeRoles.focus.push(c);
+          }
+        };
+        addFocus(vProof);
+        addFocus(hProof);
+      }
+
+      let body;
+      if (vProof && hProof) {
+        body = `vertically ${describeProof(vProof)}, and horizontally ${describeProof(hProof)}, forcing it to be a ${lbl}`;
+      } else {
+        const activeProof = vProof || hProof;
+        const activeVert = Boolean(vProof);
+        if (activeProof && deadAxis) {
+          const deadPhrase = deadAxis.deadDir >= 0
+            ? `running ${axisWord(deadAxis.isVert)} hits a dead end leaving ${dirWord(deadAxis.deadDir)}`
+            : `running ${axisWord(deadAxis.isVert)} clashes between its two ends`;
+          body = `${deadPhrase}, and running ${axisWord(activeVert)} ${describeProof(activeProof)}, forcing it to be a ${lbl}`;
+        } else if (activeProof) {
+          body = `running ${axisWord(activeVert)}, ${describeProof(activeProof)}, forcing it to be a ${lbl}`;
         } else {
-          const items = shown.map((h) => {
-            const hLoc = cellName(P, h.cell);
-            const hLbl = tcLabel(h.t);
-            return h.straight ? `the ${hLbl} at ${hLoc} straight ahead` : `the ${hLbl} at ${hLoc} after a turn`;
-          });
-          reachClause = `every reachable route leads to ${fmtList(items)}${suffix}, forcing it to be a ${lbl}`;
+          const axisPhrase = info.oriented ? `running ${axisWord(info.isVert)}` : `on either straight axis`;
+          body = `${axisPhrase}, every reachable route forces it to be a ${lbl} (never a ${opp})`;
         }
       }
       return {
         nudge: `Check which colored badges the gray badge at ${loc} can reach next without crossing another badge.`,
-        text: `At the gray badge at ${loc}, ${axisPhrase}, ${reachClause}: ${describeMarks(P, targets)}.`,
+        text: `At the gray badge at ${loc}, ${body}: ${describeMarks(P, targets)}.`,
       };
     }
     case 'tcBorder':

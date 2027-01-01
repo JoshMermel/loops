@@ -674,6 +674,33 @@ test('tcAxisColorReach and tcGrayColorReach stay sound across straight unclued d
     assert.equal(hits.length, 0, `tcGrayColorReach must not falsely deduce G when near end v=(2,3) reaches B=(1,3): ${JSON.stringify(hits)}`);
   }
 
+  // Cause 1 (tcAxisColorReach): Straight walk down from G3/G4 hits unclued drawn pieces G5-H5 and G6-H6;
+  // queueing near end `v` as well as far end `oc` is required so routes arriving from the other side aren't cut off.
+  {
+    const rawClues = '0:1:TCB;0:2:TCB;0:6:TCB;1:4:TCA;2:1:TCA;2:2:TCA;2:4:TCA;2:6:TCA;3:4:TCB;3:6:TCA;4:1:TCA;4:2:TCA;5:2:TCB;5:5:TCA;6:0:TCB;6:1:TCA;6:3:TCA;6:4:TCB;6:5:TCA;6:6:TCB';
+    const turncoat = rawClues.split(';').map((s) => {
+      const [r, c, tag] = s.split(':');
+      return { r: Number(r), c: Number(c), t: tag.slice(2) };
+    });
+    const P1a = compile({ name: 'tc-cause1-axis', rows: 8, cols: 8, clues: [], turncoat });
+    const st = initialState(P1a);
+    const e8 = (r1, c1, r2, c2) => {
+      const u = r1 * 8 + c1, v = r2 * 8 + c2;
+      for (let d = 0; d < 4; d++) if (P1a.nb[u * 4 + d] === v) return P1a.ed[u * 4 + d];
+      return -1;
+    };
+    // G5-H5 and G6-H6 drawn; H3-H4 and H6-H7 crossed (columns A-H = 0-7, rows 1-8 = 0-7)
+    st.e[e8(4, 6, 4, 7)] = E_ON;
+    st.e[e8(5, 6, 5, 7)] = E_ON;
+    st.e[e8(2, 7, 3, 7)] = E_OFF;
+    st.e[e8(5, 7, 6, 7)] = E_OFF;
+    const hits = findTcAxisColorReach(P1a, st);
+    const g3Cell = 2 * 8 + 6;
+    const g4Cell = 3 * 8 + 6;
+    const bad = hits.filter((h) => (h.info.cell === g3Cell || h.info.cell === g4Cell) && !h.info.liveVert);
+    assert.deepEqual(bad, [], `tcAxisColorReach must not force G3 or G4 horizontally: ${JSON.stringify(bad)}`);
+  }
+
   // Cause 2: tcAxisColorReach straight walk from A=(2,1) hits drawn straight segment (2,2)-(2,3)-(2,4)
   // (deg[(2,3)] === 2) followed by same-type A=(2,5) and turn at (2,6)->(1,6:B).
   // Horizontal axis IS viable; tcAxisColorReach must NOT force vertical!
@@ -783,7 +810,34 @@ test('tcGrayOneColor and tcGrayColorReach hints cite concrete badges or blockers
         seenReach++;
         const exp = explainStep(P, s);
         assert.ok(!exp.text.includes('every reachable route to the next badge'), `vague tcGrayColorReach text: ${exp.text}`);
+        assert.match(exp.text, /leaving (up|right|down|left)/, `tcGrayColorReach must name which end: ${exp.text}`);
         assert.match(exp.text, /(circle|diamond)s? at [A-H][1-8]/);
+        // Verify the named exit direction on the true solution axis actually leads to one of the proof's listed badges
+        const sol = decodeSolution(P, row.solution);
+        const cell = s.info.cell;
+        const isSolVert = P.ed[cell * 4 + 0] >= 0 && sol.e[P.ed[cell * 4 + 0]] === E_ON;
+        const proof = isSolVert ? s.info.vProof : s.info.hProof;
+        assert.ok(proof && proof.hits.length > 0, 'tcGrayColorReach must carry a proof for the true solution axis');
+        let cur = cell;
+        let curDir = proof.dir;
+        let hitCell = -1;
+        for (let guard = 0; guard < P.N; guard++) {
+          const x = P.ed[cur * 4 + curDir];
+          assert.ok(x >= 0 && sol.e[x] === E_ON, 'solution must leave badge in proof.dir');
+          cur = P.nb[cur * 4 + curDir];
+          if (P.turncoatAtCell[cur] >= 0) { hitCell = cur; break; }
+          let nd = -1;
+          for (let d = 0; d < 4; d++) {
+            if (d === (curDir ^ 2)) continue;
+            const y = P.ed[cur * 4 + d];
+            if (y >= 0 && sol.e[y] === E_ON) { nd = d; break; }
+          }
+          curDir = nd;
+        }
+        assert.ok(
+          proof.hits.some((h) => h.cell === hitCell),
+          `solution next badge ${hitCell} leaving dir ${proof.dir} not in proof.hits`,
+        );
       }
     }
   }
