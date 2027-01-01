@@ -1,15 +1,15 @@
 // Switchback puzzle generator (pure Node/worker solution-first generator).
 // Produces verified, human-rated Switchback puzzles with diagonal Hairpin ('U') and Chicane ('S') badges.
-import { compile, E_ON } from '../logic.js';
+import { compile, solve, E_ON } from '../logic.js';
 import { rate, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
 import {
-  randomLoop, randomSymmetricLoop, clueOrbitKeys, tightLoop,
+  randomLoop, randomSymmetricLoop, clueOrbitKeys, tightLoop, shuffle,
   BEGINNER_UPTO, MEDIUM_UPTO,
   checkFullPoolSolvable, pruneRulePass, pruneExactWithRollback,
   rateMatchesTarget, verifyUniqueSolution, attachPuzzleMeta,
 } from './core.js';
 
-export const SWITCHBACK_STYLES = new Set(['switchback']);
+export const SWITCHBACK_STYLES = new Set(['switchback', 'switchback-skew']);
 
 /**
  * Compute every valid Switchback clue `{ r, c, t: 'U' | 'S' }` on all strictly straight vertices
@@ -77,18 +77,230 @@ const SB_PARITY_RULES = [
   'sbOneSidedAxis', 'sbForcedEndSide', 'sbReachIntersect',
 ];
 
+function hasParityFires(rated) {
+  const counts = rated.counts || {};
+  for (let i = 0; i < SB_PARITY_RULES.length; i++) {
+    if ((counts[SB_PARITY_RULES[i]] || 0) > 0) return true;
+  }
+  return false;
+}
+
 /**
- * Generate one verified, human-rated pure Switchback puzzle (`style: 'switchback'`;
- * supports `layout`: `'rot180'|'mirror'|'transpose'`).
+ * Post-rollback greedy polish for Hard Switchback puzzles:
+ * `pruneExactWithRollback` rolls back a whole suffix when a single removal jumps Hard -> Expert,
+ * which can restore clues that were individually safe to drop while staying Hard. Try each
+ * remaining removable candidate once more while preserving exact uniqueness and `tier === 'Hard'`.
+ */
+function polishHardSwitchback({
+  candidates, canAct, applyAct, compileCurrent, pruneNodeCap, deadline, initRated,
+}) {
+  let bestRated = initRated;
+  for (const a of candidates) {
+    if (Date.now() >= deadline) break;
+    if (!canAct(a)) continue;
+    const undo = applyAct(a);
+    const P = compileCurrent();
+    const exact = solve(P, { limit: 2, maxNodes: pruneNodeCap });
+    if (exact.exceeded || exact.count !== 1) { undo(); continue; }
+    const nextRated = rate(P);
+    if (nextRated.solved && nextRated.tier === 'Hard') {
+      bestRated = nextRated;
+    } else {
+      undo();
+    }
+  }
+  return bestRated;
+}
+
+/**
+ * Generate one verified, human-rated skewed Switchback puzzle (`style: 'switchback-skew'`).
+ * Produces boards with `>= 2.5x` symbol skew (50/50 U-heavy vs Z-heavy) while keeping at least
+ * `minMinority` clues of the minority type (`2` on 8x8+, `1` on smaller grids).
+ */
+function generateSkewedSwitchbackPuzzle({
+  rows, cols, rand, deadline, maxAttempts,
+  maxTierIdx, effectiveMaxTier, targetTier,
+  wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name,
+}) {
+  const N = rows * cols;
+  const fr = rows - 1, fc = cols - 1;
+  const pruneNodeCap = N >= 100 ? 18000 : 12000;
+  const isWithin = (r) => (allowUnsolved && !r.solved) || (r.solved && TIERS.indexOf(r.tier) <= effectiveMaxTier);
+  const fastUpto = beginnerOnly ? BEGINNER_UPTO : mediumOnly ? MEDIUM_UPTO : FIRST_LOOKAHEAD;
+  const deepStrip = stripMode === 'deep' || wantUnsolved || targetTier === 'Expert' || targetTier === 'Hard';
+  const minClues = N >= 64 ? 6 : 4;
+  const minMinority = N >= 64 ? 2 : 1;
+  const minRatio = 2.5;
+  const minInitMaj = N >= 64 ? 10 : 5;
+  const maxClues = beginnerOnly ? Math.floor(N * 0.38) : mediumOnly ? Math.floor(N * 0.36) : Math.floor(N * 0.32);
+
+  // Commit to U-heavy or Z-heavy per call so the output pool stays ~50/50 balanced
+  // even though U-heavy attempts succeed slightly faster (border clues are always U).
+  const majType = rand() < 0.5 ? 'U' : 'S';
+  const minType = majType === 'U' ? 'S' : 'U';
+
+  const emptyGrid = compile({ name: 'tmp', rows, cols, clues: [] });
+  const sortCell = (list) => (list.length > 1 ? list.slice().sort((a, b) => (a.r * cols + a.c) - (b.r * cols + b.c)) : list);
+  const compileSB = (switchback) => compile({ name, rows, cols, clues: [], switchback });
+
+  for (let attempt = 0; attempt < maxAttempts && Date.now() < deadline; attempt++) {
+    const loopOpts = {
+      targetFill: 0.40 + 0.28 * rand(),
+      steps: Math.max(200, fr * fc * 28),
+    };
+    const tightProb = N >= 100 ? 1.0 : N >= 81 ? 0.85 : 0.60;
+    const loop = rand() < tightProb ? tightLoop(rows, cols, rand) : randomLoop(rows, cols, rand, loopOpts);
+    if (!loop || loop.loopCells < Math.max(14, Math.floor(N * 0.55)) || loop.emptyBorders > 0) continue;
+
+    const sbInit = allowedSwitchback(rows, cols, loop.edges, emptyGrid);
+    if (sbInit.length < minClues) continue;
+
+    let curMaj = 0, curMin = 0;
+    for (const s of sbInit) if (s.t === majType) curMaj++; else curMin++;
+    if (curMin < minMinority || curMaj < minInitMaj) continue;
+
+    const p0 = checkFullPoolSolvable(compileSB(sortCell(sbInit)), {
+      beginnerOnly, mediumOnly, fastUpto, pruneNodeCap, skipPropagateForBeginner: true,
+    });
+    if (!p0.ok) continue;
+
+    const active = new Uint8Array(sbInit.length).fill(1);
+    let activeCount = sbInit.length;
+    const compileCurrent = () => {
+      const cur = [];
+      for (let i = 0; i < sbInit.length; i++) if (active[i]) cur.push(sbInit[i]);
+      return compileSB(sortCell(cur));
+    };
+    const applyDrop = (i) => {
+      const isMaj = sbInit[i].t === majType;
+      active[i] = 0;
+      activeCount--;
+      if (isMaj) curMaj--; else curMin--;
+      return () => {
+        active[i] = 1;
+        activeCount++;
+        if (isMaj) curMaj++; else curMin++;
+      };
+    };
+    const canDropMin = (i) => active[i] === 1 && sbInit[i].t === minType && activeCount - 1 >= minClues && curMin - 1 >= minMinority;
+    const canDropMaj = (i) => active[i] === 1 && sbInit[i].t === majType && activeCount - 1 >= minClues && curMaj - 1 >= curMin * minRatio;
+    const canDropAny = (i) => (sbInit[i].t === majType ? canDropMaj(i) : canDropMin(i));
+
+    // Phase 1: Prune minority clues aggressively down toward minMinority.
+    const minIdxs = [];
+    for (let i = 0; i < sbInit.length; i++) if (sbInit[i].t === minType) minIdxs.push(i);
+    shuffle(minIdxs, rand);
+    if (beginnerOnly || mediumOnly) {
+      pruneRulePass(minIdxs, {
+        deadline, canAct: canDropMin, applyAct: applyDrop, compileCurrent, mode: 'rules', fastUpto,
+      });
+    } else {
+      for (const i of minIdxs) {
+        if (Date.now() >= deadline || curMin <= minMinority) break;
+        if (!canDropMin(i)) continue;
+        const undo = applyDrop(i);
+        const exact = solve(compileCurrent(), { limit: 2, maxNodes: pruneNodeCap });
+        if (exact.exceeded || exact.count !== 1) undo();
+      }
+    }
+    if (Date.now() >= deadline) break;
+    if (curMaj < curMin * minRatio) continue;
+
+    // Phase 2: Prune majority clues while maintaining >= minRatio skew.
+    const buildActiveMaj = () => {
+      const rem = [];
+      for (let i = 0; i < sbInit.length; i++) {
+        if (!active[i] || sbInit[i].t !== majType) continue;
+        const s = sbInit[i];
+        const onBorder = s.r === 0 || s.r === rows - 1 || s.c === 0 || s.c === cols - 1;
+        rem.push({ i, key: rand() * 0.55 + (onBorder ? 0.16 : 0) });
+      }
+      rem.sort((a, b) => b.key - a.key);
+      return rem.map((x) => x.i);
+    };
+
+    if (p0.baseTight) {
+      pruneRulePass(buildActiveMaj(), {
+        deadline, canAct: canDropMaj, applyAct: applyDrop, compileCurrent, mode: 'propagate',
+      });
+    }
+    pruneRulePass(buildActiveMaj(), {
+      deadline, canAct: canDropMaj, applyAct: applyDrop, compileCurrent, mode: 'rules', fastUpto,
+    });
+
+    const { cachedRated } = pruneExactWithRollback({
+      buildPass2Actions: buildActiveMaj,
+      deadline,
+      canAct: canDropMaj,
+      applyAct: applyDrop,
+      compileCurrent,
+      pruneNodeCap,
+      maxStrips: (rem) => (deepStrip ? rem.length : Math.max(2, Math.min(8, Math.ceil(rem.length * 0.45)))),
+      wantUnsolved,
+      isWithin,
+      beginnerOnly,
+      mediumOnly,
+      effectiveMaxTier,
+      mediumPolicy: 'skipGe1',
+    });
+
+    if (Date.now() >= deadline) break;
+    let curRated = cachedRated || rate(compileCurrent());
+    if (
+      !wantUnsolved && !beginnerOnly && !mediumOnly
+      && curRated.solved && curRated.tier === 'Hard'
+      && (!targetTier || targetTier === 'Hard')
+      && Date.now() < deadline
+    ) {
+      const remAll = [];
+      for (let i = 0; i < sbInit.length; i++) if (active[i]) remAll.push(i);
+      shuffle(remAll, rand);
+      curRated = polishHardSwitchback({
+        candidates: remAll,
+        canAct: canDropAny,
+        applyAct: applyDrop,
+        compileCurrent,
+        pruneNodeCap,
+        deadline,
+        initRated: curRated,
+      });
+    }
+
+    if (Date.now() >= deadline) break;
+    if (activeCount < minClues || activeCount > maxClues || curMin < minMinority || curMaj < curMin * minRatio) continue;
+    if (!rateMatchesTarget(curRated, { wantUnsolved, allowUnsolved, maxTierIdx, targetTier })) continue;
+    if (!wantUnsolved && !hasParityFires(curRated)) continue;
+
+    const P = compileCurrent();
+    const sol = verifyUniqueSolution(P, verifyMaxNodes);
+    if (!sol) continue;
+
+    return attachPuzzleMeta(P, sol, curRated);
+  }
+  return null;
+}
+
+/**
+ * Generate one verified, human-rated pure Switchback puzzle (`style: 'switchback' | 'switchback-skew'`;
+ * supports `layout`: `'rot180'|'mirror'|'transpose'` for `'switchback'`).
  */
 export function generateSwitchbackPuzzle({
-  rows, cols, layout = 'none', rand, deadline, maxAttempts = Infinity,
+  rows, cols, style = 'switchback', layout = 'none', rand, deadline, maxAttempts = Infinity,
   maxTierIdx, effectiveMaxTier, targetTier,
   wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name,
 }) {
   const symLayout = (layout === 'rot180' || layout === 'mirror' || layout === 'transpose') ? layout : null;
   if (layout && layout !== 'none' && !symLayout) return null;
   if (symLayout === 'transpose' && rows !== cols) return null;
+
+  if (style === 'switchback-skew') {
+    if (symLayout) return null;
+    return generateSkewedSwitchbackPuzzle({
+      rows, cols, rand, deadline, maxAttempts,
+      maxTierIdx, effectiveMaxTier, targetTier,
+      wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, stripMode, verifyMaxNodes, name,
+    });
+  }
 
   const N = rows * cols;
   const fr = rows - 1, fc = cols - 1;
@@ -204,32 +416,70 @@ export function generateSwitchbackPuzzle({
     });
 
     if (Date.now() >= deadline) break;
-    const fin = [];
+    let curRated = cachedRated;
     let uCount = 0, sCount = 0;
     for (let ui = 0; ui < units.length; ui++) {
       if (!activeU[ui]) continue;
       for (const idx of units[ui].idxs) {
-        const it = sbInit[idx];
-        if (it.t === 'U') uCount++; else sCount++;
-        fin.push(it);
+        if (sbInit[idx].t === 'U') uCount++; else sCount++;
       }
+    }
+    if (uCount < minEach || sCount < minEach) continue;
+
+    if (!curRated) curRated = rate(compileCurrent());
+    if (
+      !wantUnsolved && !beginnerOnly && !mediumOnly
+      && curRated.solved && curRated.tier === 'Hard'
+      && (!targetTier || targetTier === 'Hard')
+      && Date.now() < deadline
+    ) {
+      const canDropUnitBalanced = (ui) => {
+        if (!canDropUnit(ui)) return false;
+        let dU = 0, dS = 0;
+        for (const idx of units[ui].idxs) {
+          if (sbInit[idx].t === 'U') dU++; else dS++;
+        }
+        return uCount - dU >= minEach && sCount - dS >= minEach;
+      };
+      const applyDropUnitBalanced = (ui) => {
+        let dU = 0, dS = 0;
+        for (const idx of units[ui].idxs) {
+          if (sbInit[idx].t === 'U') dU++; else dS++;
+        }
+        uCount -= dU;
+        sCount -= dS;
+        const undo = applyDropUnit(ui);
+        return () => { uCount += dU; sCount += dS; undo(); };
+      };
+      curRated = polishHardSwitchback({
+        candidates: buildActiveUnits(true),
+        canAct: canDropUnitBalanced,
+        applyAct: applyDropUnitBalanced,
+        compileCurrent,
+        pruneNodeCap,
+        deadline,
+        initRated: curRated,
+      });
+    }
+
+    if (Date.now() >= deadline) break;
+    const fin = [];
+    for (let ui = 0; ui < units.length; ui++) {
+      if (!activeU[ui]) continue;
+      for (const idx of units[ui].idxs) fin.push(sbInit[idx]);
     }
     if (fin.length < minClues || fin.length > maxClues || uCount < minEach || sCount < minEach) continue;
 
     const P = compileSB(sortCell(fin));
-    const rated = cachedRated || rate(P);
-    if (!rateMatchesTarget(rated, { wantUnsolved, allowUnsolved, maxTierIdx, targetTier })) continue;
+    if (!rateMatchesTarget(curRated, { wantUnsolved, allowUnsolved, maxTierIdx, targetTier })) continue;
 
     // Anti-degenerate guard: ensure Switchback's Hairpin/Chicane turn-parity mechanic actually fired
-    const counts = rated.counts || {};
-    let parityFires = 0;
-    for (let i = 0; i < SB_PARITY_RULES.length; i++) parityFires += counts[SB_PARITY_RULES[i]] || 0;
-    if (parityFires === 0 && !wantUnsolved) continue;
+    if (!wantUnsolved && !hasParityFires(curRated)) continue;
 
     const sol = verifyUniqueSolution(P, verifyMaxNodes);
     if (!sol) continue;
 
-    return attachPuzzleMeta(P, sol, rated);
+    return attachPuzzleMeta(P, sol, curRated);
   }
   return null;
 }

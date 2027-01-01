@@ -88,6 +88,10 @@ export function mixRatioOf(p) {
     const w = p.shingoki.filter((s) => s.t === 'W').length;
     return w / p.shingoki.length;
   }
+  if (p.switchback && p.switchback.length) {
+    const u = p.switchback.filter((s) => s.t === 'U').length;
+    return u / p.switchback.length;
+  }
   if (p.givens && p.givens.length) {
     const on = p.givens.filter((g) => g.v).length;
     return on / p.givens.length;

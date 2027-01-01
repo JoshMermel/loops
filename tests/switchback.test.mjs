@@ -10,6 +10,8 @@ import { autoXForced } from '../js/marks.js';
 import { switchbackVariant } from '../js/variants/switchback.js';
 import { SWITCHBACK_RULES } from '../js/variants/switchback_rules.js';
 import { explainStep } from '../js/explain.js';
+import { generatePuzzle } from '../js/generator.js';
+import { rate } from '../js/rating.js';
 import { referenceCount } from './reference_solver.mjs';
 
 function makeRng(seed) {
@@ -198,4 +200,42 @@ test('all 8 SWITCHBACK_RULES are 100% sound on 150 random multi-solution boards 
   assert.ok(firedCounts.sbStraight > 0, 'sbStraight fired');
   assert.ok(firedCounts.sbFarEndTurn > 0, 'sbFarEndTurn fired');
   assert.ok(firedCounts.sbOneSidedAxis > 0, 'sbOneSidedAxis fired');
+});
+
+test('generatePuzzle switchback Hard polish leaves no single removable same-tier clue', () => {
+  const p = generatePuzzle({ rows: 8, cols: 8, style: 'switchback', targetTier: 'Hard', maxAttempts: 800, seed: 42 });
+  assert.ok(p, 'generated Hard 8x8 switchback');
+  assert.equal(p.tier, 'Hard');
+  const sb = p.switchback;
+  const nU = sb.filter((c) => c.t === 'U').length;
+  const nS = sb.filter((c) => c.t === 'S').length;
+  assert.ok(nU >= 3 && nS >= 3);
+  for (let i = 0; i < sb.length; i++) {
+    const remU = nU - (sb[i].t === 'U' ? 1 : 0);
+    const remS = nS - (sb[i].t === 'S' ? 1 : 0);
+    if (remU < 3 || remS < 3) continue;
+    const sub = sb.filter((_, j) => j !== i).map(({ r, c, t }) => ({ r, c, t }));
+    const Psub = compile({ name: 'sub', rows: 8, cols: 8, clues: [], switchback: sub });
+    const res = solve(Psub, { limit: 2, maxNodes: 12000 });
+    if (!res.exceeded && res.count === 1) {
+      const rt = rate(Psub);
+      assert.notEqual(rt.solved && rt.tier, 'Hard', `clue ${i} was removable while staying Hard`);
+    }
+  }
+});
+
+test('generatePuzzle switchback-skew produces unique, >= 2.5x skewed 8x8 puzzles', () => {
+  const p = generatePuzzle({ rows: 8, cols: 8, style: 'switchback-skew', targetTier: 'Hard', maxAttempts: 2000, seed: 105 });
+  assert.ok(p, 'generated Hard 8x8 switchback-skew');
+  assert.equal(p.tier, 'Hard');
+  const sb = p.switchback;
+  const nU = sb.filter((c) => c.t === 'U').length;
+  const nS = sb.filter((c) => c.t === 'S').length;
+  const lo = Math.min(nU, nS);
+  const hi = Math.max(nU, nS);
+  assert.ok(lo >= 2, `expected >= 2 minority clues, got U=${nU} S=${nS}`);
+  assert.ok(hi >= lo * 2.5, `expected >= 2.5x skew, got U=${nU} S=${nS}`);
+  const exact = solve(compile({ name: p.name, rows: 8, cols: 8, clues: [], switchback: sb.map(({ r, c, t }) => ({ r, c, t })) }), { limit: 2 });
+  assert.equal(exact.exceeded, false);
+  assert.equal(exact.count, 1);
 });
