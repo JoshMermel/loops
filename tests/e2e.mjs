@@ -394,6 +394,37 @@ async function run() {
     await evalVal(cdp, 'document.getElementById("redo-btn").click()');
     await waitFor(cdp, 'document.getElementById("storage-notice").hidden === true', 2000, 'notice stays hidden after successful save');
 
+    // 10. Reset -> tap -> Undo twice back to solved must not overwrite best solve time with 00:01
+    await cdp.send('Page.navigate', { url: `${baseUrl}/index.html?book=intro-masyu&puzzle=5` });
+    await waitFor(cdp, 'window.__loopsReady === true && document.getElementById("puz-num").value === "5"', 8000, 'puzzle 5 for undo-best-time');
+    const p5Hash = await evalVal(cdp, `(async () => {
+      const { puzzleHash } = await import('./js/core.js');
+      const h = puzzleHash(window.__loops.state.baseP);
+      const solved = JSON.parse(localStorage.getItem('loops_solved') || '[]');
+      if (!solved.includes(h)) solved.push(h);
+      localStorage.setItem('loops_solved', JSON.stringify(solved));
+      const times = JSON.parse(localStorage.getItem('loops_solve_times') || '{}');
+      times[h] = 301;
+      localStorage.setItem('loops_solve_times', JSON.stringify(times));
+      localStorage.removeItem('loops_save_' + h);
+      return h;
+    })()`);
+    await cdp.send('Page.navigate', { url: `${baseUrl}/index.html?book=intro-masyu&puzzle=5` });
+    await waitFor(cdp, 'window.__loopsReady === true && window.__loops.state.solved === true', 8000, 'puzzle 5 loaded solved with 5:01 best time');
+    await evalVal(cdp, 'document.getElementById("reset-btn").click()');
+    await waitFor(cdp, 'window.__loops.state.solved === false', 3000, 'puzzle 5 reset');
+    // Make one move via hint apply, then undo twice to restore the solved board
+    await evalVal(cdp, 'document.getElementById("hint-btn").click()');
+    await waitFor(cdp, '!document.getElementById("hint-box").hidden', 8000, 'p5 hint');
+    await evalVal(cdp, 'document.querySelector("#hint-box .hint-toggle--apply") ? null : document.getElementById("hint-btn").click()');
+    await waitFor(cdp, '!!document.querySelector("#hint-box .hint-toggle--apply")', 5000, 'p5 apply btn');
+    await evalVal(cdp, 'document.querySelector("#hint-box .hint-toggle--apply").click()');
+    await evalVal(cdp, 'document.getElementById("undo-btn").click()');
+    await evalVal(cdp, 'document.getElementById("undo-btn").click()');
+    await waitFor(cdp, 'window.__loops.state.solved === true', 3000, 'puzzle 5 restored solved via undo');
+    const bestAfterUndo = await evalVal(cdp, `JSON.parse(localStorage.getItem('loops_solve_times') || '{}')[${JSON.stringify(p5Hash)}]`);
+    assert.equal(bestAfterUndo, 301, `expected best solve time to remain 301s after reset+tap+undo, got: ${bestAfterUndo}`);
+
     assert.deepEqual(pageErrors, [], `unexpected page errors: ${pageErrors.join('; ')}`);
     assert.deepEqual(consoleErrors, [], `unexpected console errors: ${consoleErrors.join('; ')}`);
     console.log(`E2E smoke test PASSED in ${((Date.now() - t0) / 1000).toFixed(2)}s (boot, hint worker + apply/undo, modals, dark theme, Puzzle Builder, vslither 7×7, share hash, 2-tab sync + custom merge, background timer pause, storage-full banner, 0 console/page errors).`);

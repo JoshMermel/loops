@@ -187,7 +187,7 @@ const gestures = createGestureController({
   getBoardInfo: () => (board ? board.info : null),
   getInitialMarks: getPreloadedInitialMarks,
   save: () => save(),
-  refresh: () => refresh(),
+  refresh: (opts) => refresh(opts),
   updateButtons: () => updateButtons(),
   onMove: () => solveTimer.startIfNeeded(),
   onFirstMove: () => {
@@ -345,7 +345,7 @@ function toggleTurn() {
   fitBoard();
 }
 
-function refresh() {
+function refresh({ fromUndoRedo = false } = {}) {
   state.hint = null;
   cancelHint();
   hideToast();
@@ -358,7 +358,7 @@ function refresh() {
     if (settings.autoShade) paintSolvedFaces(state.P, state.marks);
     if (freshSolve && !board.gesture) {
       progress.markSolved(state.P, state.book);
-      solveTimer.onSolved();
+      solveTimer.onSolved({ record: !fromUndoRedo });
     }
   }
   state.solved = solved;

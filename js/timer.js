@@ -188,17 +188,19 @@ export function createSolveTimer({
     return true;
   };
 
-  /** Freeze, lock, and record best solve time when the current puzzle transitions to solved. */
-  const onSolved = () => {
+  /** Freeze, lock, and (unless restored via undo/redo) record best solve time when the puzzle transitions to solved. */
+  const onSolved = ({ record = true } = {}) => {
     if (!currentHash || locked) return null;
     const raw = currentElapsed();
     // A real solve completed in < 1s still records 1s so it isn't indistinguishable from "unrecorded (0)".
-    const finalSec = started ? Math.max(1, raw) : raw;
+    const finalSec = record
+      ? (started ? Math.max(1, raw) : raw)
+      : (getSolveTime(currentHash) ?? raw);
     elapsedSec = finalSec;
     startMs = null;
     stopTick();
     locked = true;
-    if (finalSec > 0) saveSolveTime(currentHash, finalSec);
+    if (record && finalSec > 0) saveSolveTime(currentHash, finalSec);
     clearElapsedTime(currentHash);
     emitDisplay();
     return finalSec;

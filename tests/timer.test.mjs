@@ -224,3 +224,34 @@ test('exportProgress and importProgress preserve and merge local solveTimes and 
   importProgress(dst, { app: 'loops', version: 1, solved: ['h5'], saves: {} }, { mode: 'merge' });
   assert.deepEqual(JSON.parse(dst.get(KEY_SOLVE_TIMES)), { h1: 50, h2: 120 });
 });
+
+test('onSolved({ record: false }) locks timer without overwriting best time after reset + tap + undo', () => {
+  const store = memStore();
+  const clock = makeFakeClock();
+  const displays = [];
+  const timer = createSolveTimer({
+    store,
+    persistProgress: (k, v) => store.set(k, v),
+    visible: true,
+    now: clock.now,
+    setIntervalFn: clock.setIntervalFn,
+    clearIntervalFn: clock.clearIntervalFn,
+    onDisplay: (d) => displays.push(d),
+  });
+
+  timer.openPuzzle('pUndo', { solved: false });
+  timer.startIfNeeded();
+  clock.advance(301_000);
+  assert.equal(timer.onSolved(), 301);
+  assert.equal(timer.getSolveTime('pUndo'), 301);
+
+  // Player resets, makes one tap (1s elapses), then undoes twice back to solved state
+  timer.reset();
+  timer.startIfNeeded();
+  clock.advance(1000);
+  timer.onSolved({ record: false });
+  assert.equal(timer.isLocked(), true);
+  assert.equal(timer.getSolveTime('pUndo'), 301, 'undoing back to solved must not overwrite 5:01 best time with 0:01');
+  assert.equal(displays.at(-1).text, '05:01');
+  timer.dispose();
+});
