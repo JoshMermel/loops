@@ -20,9 +20,9 @@ Every puzzle shares one core rule: draw **one single closed loop** orthogonally 
 - **Simple Loop:** visit **every** active dot on the grid — guided by given segments/walls, **Uchisoto** (Inside/Outside rooms by Naoki Inaba), or region-bordered sub-genres (**Entry-Exit**, **Double Back**, **Detour**).
 
 ### Loops Originals, Hybrids & Labs
-- **Loops Originals:** original single-loop genres invented for Loops — **Switchback** (go straight through `U`/`Z` badges whose segment ends bend to the same or opposite side) and **Innie & Outie** (turn 90° at solid Innie / hollow Outie badges surrounded by 3 Inside / 1 Outside or 3 Outside / 1 Inside squares).
+- **Loops Originals:** experimental single-loop genres invented for Loops — **Switchback** (go straight through `U`/`Z` badges whose segment ends bend to the same or opposite side), **Turncoat** (go straight through monochrome shafts that alternate circles and diamonds across turns), and **Corridor & Elbow** (full-board loop where squares touch 2 opposite or 2 adjacent edges).
 - **Hybrids (36 books):** every pairwise combination of the 9 core families sharing one single loop, necessity-verified so every puzzle genuinely requires both rule sets.
-- **Labs:** experimental genres (`Myopia`, `Dotchi-Loop`, `Water Walk`, `Vertex Slitherlink`, `Mukkonn Enn`, `Maxi Loop`) plus **Stuck Endgames** (pre-filled solver-stall challenges across all 9 core families).
+- **Labs:** experimental genres (**Cape & Cove** — closely related to *Inturnal* and *Elbschiffer Loop*, `Myopia`, `Dotchi-Loop`, `Water Walk`, `Vertex Slitherlink`, `Mukkonn Enn`, `Maxi Loop`) plus **Stuck Endgames** (pre-filled solver-stall challenges across all 9 core families).
 
 ## Highlights
 

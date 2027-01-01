@@ -914,11 +914,11 @@ export const HELP_CARDS_HTML = `
             </div>
           </div>
           <div class="help-rule-card" id="help-card-innieoutie-innie" hidden>
-            <div class="help-rule-title">Innie Corner</div>
+            <div class="help-rule-title">Cove Corner</div>
             <p class="help-rule-desc">Make a <b>90° turn</b> at the solid badge with <b>3 <span class="hr-swatch hr-swatch-in" aria-hidden="true"></span>Inside</b> squares and <b>1 <span class="hr-swatch hr-swatch-out" aria-hidden="true"></span>Outside</b> square around it.</p>
             <div class="help-diagrams">
               <figure class="help-fig">
-                <svg viewBox="0 0 112 88" aria-label="Valid Innie corner: 90 degree turn surrounded by 3 Inside squares and 1 Outside square">
+                <svg viewBox="0 0 112 88" aria-label="Valid Cove corner: 90 degree turn surrounded by 3 Inside squares and 1 Outside square">
                   <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
                   <rect class="face-in" x="23" y="22" width="22" height="22"/>
                   <rect class="face-in" x="23" y="44" width="22" height="22"/>
@@ -936,7 +936,7 @@ export const HELP_CARDS_HTML = `
                 <figcaption class="ok-text">✓ 3 Inside, 1 Outside</figcaption>
               </figure>
               <figure class="help-fig">
-                <svg viewBox="0 0 112 88" aria-label="Invalid Innie corner: only 1 Inside square and 3 Outside squares">
+                <svg viewBox="0 0 112 88" aria-label="Invalid Cove corner: only 1 Inside square and 3 Outside squares">
                   <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
                   <rect class="face-out" x="23" y="22" width="22" height="22"/>
                   <rect class="face-out" x="45" y="22" width="22" height="22"/>
@@ -956,11 +956,11 @@ export const HELP_CARDS_HTML = `
             </div>
           </div>
           <div class="help-rule-card" id="help-card-innieoutie-outie" hidden>
-            <div class="help-rule-title">Outie Corner</div>
+            <div class="help-rule-title">Cape Corner</div>
             <p class="help-rule-desc">Make a <b>90° turn</b> at the hollow ring with <b>3 <span class="hr-swatch hr-swatch-out" aria-hidden="true"></span>Outside</b> squares and <b>1 <span class="hr-swatch hr-swatch-in" aria-hidden="true"></span>Inside</b> square around it.</p>
             <div class="help-diagrams">
               <figure class="help-fig">
-                <svg viewBox="0 0 112 88" aria-label="Valid Outie corner: 90 degree turn surrounded by 3 Outside squares and 1 Inside square">
+                <svg viewBox="0 0 112 88" aria-label="Valid Cape corner: 90 degree turn surrounded by 3 Outside squares and 1 Inside square">
                   <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
                   <rect class="face-out" x="23" y="22" width="22" height="22"/>
                   <rect class="face-out" x="45" y="22" width="22" height="22"/>
@@ -977,7 +977,7 @@ export const HELP_CARDS_HTML = `
                 <figcaption class="ok-text">✓ 3 Outside, 1 Inside</figcaption>
               </figure>
               <figure class="help-fig">
-                <svg viewBox="0 0 112 88" aria-label="Invalid Outie corner: 3 Inside squares and 1 Outside square">
+                <svg viewBox="0 0 112 88" aria-label="Invalid Cape corner: 3 Inside squares and 1 Outside square">
                   <rect class="hr-bg" x="1" y="1" width="110" height="86" rx="6"/>
                   <rect class="face-in" x="23" y="22" width="22" height="22"/>
                   <rect class="face-in" x="23" y="44" width="22" height="22"/>
@@ -997,10 +997,10 @@ export const HELP_CARDS_HTML = `
           </div>
           <div class="help-rule-card" id="help-card-innieoutie-border" hidden>
             <div class="help-rule-title">Board Edges &amp; Corners</div>
-            <p class="help-rule-desc">The soft shaded rim around the grid is <b><span class="hr-swatch hr-swatch-out" aria-hidden="true"></span>Outside</b> — squares off the board always count as Outside. A <b>corner Outie</b> already touches 3 off-board Outside squares (so its 1 grid square must be <b><span class="hr-swatch hr-swatch-in" aria-hidden="true"></span>Inside</b>), and a <b>border Outie</b> touches 2 off-board Outside squares (so it must turn inward, with 1 Inside and 1 Outside grid square).</p>
+            <p class="help-rule-desc">The soft shaded rim around the grid is <b><span class="hr-swatch hr-swatch-out" aria-hidden="true"></span>Outside</b> — squares off the board always count as Outside. A <b>corner Cape</b> already touches 3 off-board Outside squares (so its 1 grid square must be <b><span class="hr-swatch hr-swatch-in" aria-hidden="true"></span>Inside</b>), and a <b>border Cape</b> touches 2 off-board Outside squares (so it must turn inward, with 1 Inside and 1 Outside grid square).</p>
             <div class="help-diagrams">
               <figure class="help-fig">
-                <svg viewBox="0 0 112 88" aria-label="Valid border and corner Outies: off-board rim counts as Outside, so corner Outie encloses its 1 grid square and border Outie turns inward">
+                <svg viewBox="0 0 112 88" aria-label="Valid border and corner Capes: off-board rim counts as Outside, so corner Cape encloses its 1 grid square and border Cape turns inward">
                   <defs>
                     <linearGradient id="hr-iio-mt1" x1="0" y1="1" x2="0" y2="0"><stop class="iio-moat-stop" offset="0%" stop-opacity="1"/><stop class="iio-moat-stop" offset="100%" stop-opacity="0"/></linearGradient>
                     <linearGradient id="hr-iio-mb1" x1="0" y1="0" x2="0" y2="1"><stop class="iio-moat-stop" offset="0%" stop-opacity="1"/><stop class="iio-moat-stop" offset="100%" stop-opacity="0"/></linearGradient>
@@ -1039,7 +1039,7 @@ export const HELP_CARDS_HTML = `
                 <figcaption class="ok-text">✓ Off-board counts as Outside</figcaption>
               </figure>
               <figure class="help-fig">
-                <svg viewBox="0 0 112 88" aria-label="Invalid border Outie: going straight along the top edge leaves 2 Inside squares and only 2 off-board Outside squares">
+                <svg viewBox="0 0 112 88" aria-label="Invalid border Cape: going straight along the top edge leaves 2 Inside squares and only 2 off-board Outside squares">
                   <defs>
                     <linearGradient id="hr-iio-mt2" x1="0" y1="1" x2="0" y2="0"><stop class="iio-moat-stop" offset="0%" stop-opacity="1"/><stop class="iio-moat-stop" offset="100%" stop-opacity="0"/></linearGradient>
                     <linearGradient id="hr-iio-mb2" x1="0" y1="0" x2="0" y2="1"><stop class="iio-moat-stop" offset="0%" stop-opacity="1"/><stop class="iio-moat-stop" offset="100%" stop-opacity="0"/></linearGradient>

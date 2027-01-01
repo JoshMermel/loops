@@ -242,12 +242,12 @@ export function builderPresetForPath(path) {
   const [g, sub, sub2] = path;
   if (g === 'Loops Originals') {
     if (sub === 'Switchback') return { ...EMPTY_BUILDER_ELEMENTS, switchback: true };
-    if (sub === 'Innie & Outie') return { ...EMPTY_BUILDER_ELEMENTS, innieoutie: true };
     if (sub === 'Turncoat') return { ...EMPTY_BUILDER_ELEMENTS, turncoat: true };
     if (sub === 'Corridor & Elbow') return { ...EMPTY_BUILDER_ELEMENTS, corridorelbow: true, fullBoard: true };
     return null;
   }
   if (g === 'Labs') {
+    if (sub === 'Cape & Cove') return { ...EMPTY_BUILDER_ELEMENTS, innieoutie: true };
     if (sub === 'Myopia') return { ...EMPTY_BUILDER_ELEMENTS, myopia: 'standard' };
     if (sub === 'Vertex Slitherlink') return { ...EMPTY_BUILDER_ELEMENTS, vslither: true };
     return null;

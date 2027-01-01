@@ -361,7 +361,7 @@ export function wireBuilderUI({
         onClick: () => setRecipe({ switchback: !norm.switchback }),
       }),
       makePill({
-        label: 'Innie & Outie ◐',
+        label: 'Cape & Cove ◐',
         active: norm.innieoutie,
         disabled: searching,
         onClick: () => setRecipe({ innieoutie: !norm.innieoutie }),

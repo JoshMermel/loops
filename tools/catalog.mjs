@@ -267,15 +267,11 @@ export const MANIFEST_META = {
     {
       name: 'Loops Originals',
       icon: '✨',
-      blurb: 'Original single-loop puzzle genres invented for Loops — Switchback, Innie & Outie, Turncoat, and Corridor & Elbow.',
+      blurb: 'Original single-loop puzzle genres invented for Loops — Switchback, Turncoat, and Corridor & Elbow.',
       subs: {
         Switchback: {
           icon: '⚡',
           blurb: 'Go straight through every badge — U means both ends of that straight segment bend to the same side; Z means opposite sides.',
-        },
-        'Innie & Outie': {
-          icon: '◐',
-          blurb: 'Turn 90° at every badge — solid Innie badges are surrounded by 3 Inside squares and 1 Outside; hollow Outie rings by 3 Outside squares and 1 Inside.',
         },
         Turncoat: {
           icon: '●◆',
@@ -292,6 +288,10 @@ export const MANIFEST_META = {
       icon: '🧪',
       blurb: 'Experimental loop genres and Stuck Endgames — solver-stall workshops and new ideas.',
       subs: {
+        'Cape & Cove': {
+          icon: '◐',
+          blurb: 'Turn 90° at every badge — solid Cove badges curve inward (3 Inside, 1 Outside) and hollow Cape rings jut outward (3 Outside, 1 Inside). Closely related to Inturnal (Alan Fetters, WPC 2023) and Elbschiffer Loop (Gabi Penn-Karras, WPC 2019).',
+        },
         Myopia: {
           icon: '↔️',
           blurb: 'Arrows inside squares point toward the closest orthogonal loop segment(s).',
@@ -1695,9 +1695,14 @@ addMultiTierBook({
   warmupCount: 25,
   expertPlus: 10,
   bonusCounts: [10, 24],
+  balanceGroups: true,
+  groupWeights: { switchback_8x8: 9, switchback_skew_8x8: 2 },
   blurb: '25 gentle 6×6 warm-ups followed by 475 8×8 Switchback puzzles (Beginner through Expert), plus Expert+ and 10×10 / 10×16 bonus finales.',
   warmupPools: [{ group: 'labs-switchback', pool: 'intro_switchback_6x6', cols: 6, rows: 6, style: 'switchback', tier: 'Beginner', total: 30, budgetSec: 60, perPuzzleMs: 6000 }],
-  pools: [{ group: 'labs-switchback', pool: 'switchback_8x8', cols: 8, rows: 8, style: 'switchback', needs: [65, 250, 250, 65], budgetSec: 900, perPuzzleMs: 10000 }],
+  pools: [
+    { group: 'labs-switchback', pool: 'switchback_8x8', cols: 8, rows: 8, style: 'switchback', needs: [65, 250, 250, 65], budgetSec: 900, perPuzzleMs: 10000 },
+    { group: 'labs-switchback', pool: 'switchback_skew_8x8', cols: 8, rows: 8, style: 'switchback-skew', needs: [12, 48, 48, 16], budgetSec: 600, perPuzzleMs: 12000 },
+  ],
   expertPlusPools: [{ group: 'labs-switchback', pool: 'switchback_8x8', cols: 8, rows: 8, style: 'switchback', tier: 'Expert+', totalTier: 12, budgetSec: 60, perPuzzleMs: 15000 }],
   bonusPools: [
     { group: 'labs-switchback', pool: 'switchback_10x10', cols: 10, rows: 10, style: 'switchback', total: 14, budgetSec: 300, perPuzzleMs: 15000 },
@@ -1707,14 +1712,14 @@ addMultiTierBook({
 
 addMultiTierBook({
   id: 'innieoutie-8x8',
-  name: 'Innie & Outie',
-  label: '◐ Innie & Outie',
-  group: 'Loops Originals',
-  sub: 'Innie & Outie',
+  name: 'Cape & Cove',
+  label: '◐ Cape & Cove',
+  group: 'Labs',
+  sub: 'Cape & Cove',
   tiers: '25,200,200,50',
   warmupCount: 25,
   expertPlus: 10,
-  blurb: '25 gentle 6×6 warm-ups followed by 475 8×8 Innie & Outie puzzles (Beginner through Expert), plus Expert+ and oversized 10×10 bonus finales.',
+  blurb: '25 gentle 6×6 warm-ups followed by 475 8×8 Cape & Cove puzzles (Beginner through Expert), plus Expert+ and oversized 10×10 bonus finales. Closely related to Inturnal (Alan Fetters, WPC 2023) and Elbschiffer Loop (Gabi Penn-Karras, WPC 2019).',
   warmupPools: [{ group: 'labs-innieoutie', pool: 'intro_innieoutie_6x6', cols: 6, rows: 6, style: 'innieoutie', tier: 'Beginner', total: 30, budgetSec: 60, perPuzzleMs: 6000 }],
   pools: [{ group: 'labs-innieoutie', pool: 'innieoutie_8x8', cols: 8, rows: 8, style: 'innieoutie', needs: [65, 250, 250, 65], budgetSec: 900, perPuzzleMs: 10000 }],
   expertPlusPools: [{ group: 'labs-innieoutie', pool: 'innieoutie_8x8', cols: 8, rows: 8, style: 'innieoutie', tier: 'Expert+', totalTier: 12, budgetSec: 60, perPuzzleMs: 15000 }],

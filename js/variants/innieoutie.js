@@ -316,7 +316,7 @@ export function autoXInnieOutie(P, w, add) {
 
 export const innieOutieVariant = {
   id: 'innieoutie',
-  name: 'Innie & Outie',
+  name: 'Cape & Cove',
   field: 'innieoutie',
   ruleFlag: 'innieoutieOnly',
   closeInfoKey: 'iioIdx',
@@ -324,9 +324,9 @@ export const innieOutieVariant = {
   stateKey: 'innieoutieState',
   helpCardId: 'help-card-innieoutie-innie',
   helpCardIds: ['help-card-innieoutie-innie', 'help-card-innieoutie-outie', 'help-card-innieoutie-border'],
-  helpClause: 'turning 90° at every Innie & Outie badge with 3 Inside (Innie) or 3 Outside (Outie) squares around it',
+  helpClause: 'turning 90° at every Cape & Cove badge with 3 Inside (Cove) or 3 Outside (Cape) squares around it',
   guideAnchor: '#variant-innieoutie',
-  hintClueLabel: 'the Innie & Outie badge',
+  hintClueLabel: 'the Cape & Cove badge',
   hasVertexClueAt: (P, i) => Boolean(P.hasInnieOutie && P.innieoutieAtCell[i] >= 0),
   hasHintClue: (P, rule, roles) => Boolean(
     P && P.hasInnieOutie
@@ -365,7 +365,7 @@ export const innieOutieVariant = {
         id: 'innieoutie-innie',
         cardId: 'help-card-innieoutie-innie',
         icon: icon('<circle cx="8" cy="8" r="5.6" fill="#111" stroke="#111" stroke-width="1.2"/><circle cx="8" cy="8" r="2.0" fill="#fff"/>'),
-        text: 'Innie: turn 90° with 3 Inside squares and 1 Outside square around it',
+        text: 'Cove: turn 90° with 3 Inside squares and 1 Outside square around it',
       });
     }
     if (hasO) {
@@ -373,7 +373,7 @@ export const innieOutieVariant = {
         id: 'innieoutie-outie',
         cardId: 'help-card-innieoutie-outie',
         icon: icon('<circle cx="8" cy="8" r="5.4" fill="#fff" stroke="#111" stroke-width="2.1"/>'),
-        text: 'Outie: turn 90° with 3 Outside squares and 1 Inside square around it',
+        text: 'Cape: turn 90° with 3 Outside squares and 1 Inside square around it',
       });
     }
     return out;

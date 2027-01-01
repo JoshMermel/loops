@@ -63,7 +63,7 @@ export const ELEMENT_LABELS = {
   shingoki: 'Shingoki',
   balance: 'Balance Loop',
   switchback: 'Switchback',
-  innieoutie: 'Innie & Outie',
+  innieoutie: 'Cape & Cove',
   turncoat: 'Turncoat',
   midloop: 'Mid-loop',
   slither: 'Slitherlink',
@@ -208,7 +208,7 @@ export function describeRecipe(rawRecipe) {
   if (recipe.shingoki !== 'none') parts.push(`Shingoki${subMap[recipe.shingoki] || ''}`);
   if (recipe.balance !== 'none') parts.push(`Balance Loop${subMap[recipe.balance] || ''}`);
   if (recipe.switchback) parts.push('Switchback');
-  if (recipe.innieoutie) parts.push('Innie & Outie');
+  if (recipe.innieoutie) parts.push('Cape & Cove');
   if (recipe.turncoat) parts.push('Turncoat');
   if (recipe.midloop !== 'none') {
     const ms = { both: '', even: ' (All Even)', odd: ' (All Odd)' }[recipe.midloop] || '';

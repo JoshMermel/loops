@@ -231,7 +231,7 @@ export function innieOutieContradiction(P, st) {
 }
 
 function iioLabel(t) {
-  return t === 'I' ? 'Innie' : 'Outie';
+  return t === 'I' ? 'Cove' : 'Cape';
 }
 
 function sideWord(fv) {
@@ -716,14 +716,14 @@ export function findMediumInnieOutieStep(P, st, tryEmit) {
 // ------------------------------------------------------------ Rule table
 
 export const INNIEOUTIE_RULES = [
-  { id: 'iioBorderOutie', tier: 'Beginner', weight: 3, innieoutieOnly: true, label: 'an Outie on a board corner or edge forces its corner legs or inward leg ON', find: findIioBorderOutie },
-  { id: 'iioTurnAxis', tier: 'Beginner', weight: 4, innieoutieOnly: true, label: 'every Innie or Outie badge turns 90°, so one drawn or blocked edge on an axis decides the opposite edge', find: findIioTurnAxis },
-  { id: 'iioQuadComplete', tier: 'Beginner', weight: 5, innieoutieOnly: true, label: 'once an Innie or Outie has its minority square or all 3 majority squares shaded, its remaining squares are forced', find: findIioQuadComplete },
-  { id: 'iioAdjOpposite', tier: 'Beginner', weight: 6, innieoutieOnly: true, label: 'an adjacent Innie and Outie always connect across their shared edge and shade their outer squares to their majority sides', find: findIioAdjOpposite },
-  { id: 'iioDiagSame', tier: 'Medium', weight: 9, innieoutieOnly: true, label: 'two diagonally adjacent Innies force their shared square Inside; two diagonal Outies force it Outside', find: findIioDiagSame },
-  { id: 'iioEdgeMajority', tier: 'Medium', weight: 10, innieoutieOnly: true, label: 'a crossed-out edge touching an Innie or Outie forces both flanking squares to the badge’s majority side', find: findIioEdgeMajority },
+  { id: 'iioBorderOutie', tier: 'Beginner', weight: 3, innieoutieOnly: true, label: 'a Cape on a board corner or edge forces its corner legs or inward leg ON', find: findIioBorderOutie },
+  { id: 'iioTurnAxis', tier: 'Beginner', weight: 4, innieoutieOnly: true, label: 'every Cape or Cove badge turns 90°, so one drawn or blocked edge on an axis decides the opposite edge', find: findIioTurnAxis },
+  { id: 'iioQuadComplete', tier: 'Beginner', weight: 5, innieoutieOnly: true, label: 'once a Cape or Cove has its minority square or all 3 majority squares shaded, its remaining squares are forced', find: findIioQuadComplete },
+  { id: 'iioAdjOpposite', tier: 'Beginner', weight: 6, innieoutieOnly: true, label: 'an adjacent Cove and Cape always connect across their shared edge and shade their outer squares to their majority sides', find: findIioAdjOpposite },
+  { id: 'iioDiagSame', tier: 'Medium', weight: 9, innieoutieOnly: true, label: 'two diagonally adjacent Coves force their shared square Inside; two diagonal Capes force it Outside', find: findIioDiagSame },
+  { id: 'iioEdgeMajority', tier: 'Medium', weight: 10, innieoutieOnly: true, label: 'a crossed-out edge touching a Cape or Cove forces both flanking squares to the badge’s majority side', find: findIioEdgeMajority },
   { id: 'iioAdjTransfer', tier: 'Hard', weight: 15, innieoutieOnly: true, noDoc: 'rare interior same-type pair transfer; kept for Hard/custom boards', label: 'when one of two adjacent same-type badges has both outer squares shaded to its majority side, the other badge’s outer squares follow and their shared edge is drawn', find: findIioAdjTransfer },
-  { id: 'iioMinorityEscape', tier: 'Hard', weight: 17, innieoutieOnly: true, label: 'a corner square of an Innie or Outie whose outer sides are already sealed cannot be its lone minority square', find: findIioMinorityEscape },
+  { id: 'iioMinorityEscape', tier: 'Hard', weight: 17, innieoutieOnly: true, label: 'a corner square of a Cape or Cove whose outer sides are already sealed cannot be its lone minority square', find: findIioMinorityEscape },
 ];
 
 // ------------------------------------------------------------ Chain step descriptions & Hint explainers
@@ -735,13 +735,13 @@ function describeInnieOutieChainStep(P, step, { cellName, faceName }) {
   const lbl = iioLabel(info.t);
   switch (rule) {
     case 'iioBorderOutie':
-      return `the border Outie at ${loc} forces its ${info.mode === 'corner' ? 'corner edges' : 'inward edge'}`;
+      return `the border Cape at ${loc} forces its ${info.mode === 'corner' ? 'corner edges' : 'inward edge'}`;
     case 'iioTurnAxis':
       return `the ${lbl} at ${loc} must turn 90°`;
     case 'iioQuadComplete':
       return `the ${lbl} at ${loc} completes its remaining ${sideWord(info.want)} square(s)`;
     case 'iioAdjOpposite':
-      return `adjacent Innie ${loc} and Outie ${cellName(P, info.otherCell)} connect and shade their outer squares`;
+      return `adjacent Cove ${loc} and Cape ${cellName(P, info.otherCell)} connect and shade their outer squares`;
     case 'iioDiagSame':
       return `diagonal ${lbl}s ${loc} and ${cellName(P, info.otherCell)} shade ${faceName(P, info.face)} ${sideWord(info.want)}`;
     case 'iioEdgeMajority':
@@ -769,14 +769,14 @@ function explainInnieOutieStep(P, { rule, info, targets }, { cellName, edgeName,
         : undefined;
       if (info.mode === 'corner') {
         return {
-          nudge: `Look at the corner Outie at ${loc}.`,
-          text: `The Outie at ${loc} sits on a board corner (3 sides off the grid), so the loop must turn tightly around the corner square: ${describeMarks(P, targets)}.`,
+          nudge: `Look at the corner Cape at ${loc}.`,
+          text: `The Cape at ${loc} sits on a board corner (3 sides off the grid), so the loop must turn tightly around the corner square: ${describeMarks(P, targets)}.`,
           faces,
         };
       }
       return {
-        nudge: `Look at the border Outie at ${loc}.`,
-        text: `The Outie at ${loc} sits on the board edge (2 Outside squares off the grid), so its two inside-grid squares must be 1 Inside and 1 Outside — forcing the inward leg: ${describeMarks(P, targets)}.`,
+        nudge: `Look at the border Cape at ${loc}.`,
+        text: `The Cape at ${loc} sits on the board edge (2 Outside squares off the grid), so its two inside-grid squares must be 1 Inside and 1 Outside — forcing the inward leg: ${describeMarks(P, targets)}.`,
       };
     }
     case 'iioTurnAxis': {
@@ -811,8 +811,8 @@ function explainInnieOutieStep(P, { rule, info, targets }, { cellName, edgeName,
       if (roles) roles.clue.push(info.otherCell);
       if (nudgeRoles) nudgeRoles.clue.push(info.otherCell);
       return {
-        nudge: `Look at the adjacent Innie at ${loc} and Outie at ${otherLoc}.`,
-        text: `Adjacent Innie ${loc} (at most 1 Outside) and Outie ${otherLoc} (at most 1 Inside) must split their two shared squares as 1 Inside and 1 Outside — drawing ${edgeName(P, info.edge)}, shading the Outie's outer squares Outside, and shading the Innie's outer squares Inside: ${describeMarks(P, targets)}.`,
+        nudge: `Look at the adjacent Cove at ${loc} and Cape at ${otherLoc}.`,
+        text: `Adjacent Cove ${loc} (at most 1 Outside) and Cape ${otherLoc} (at most 1 Inside) must split their two shared squares as 1 Inside and 1 Outside — drawing ${edgeName(P, info.edge)}, shading the Cape's outer squares Outside, and shading the Cove's outer squares Inside: ${describeMarks(P, targets)}.`,
         faces: { in: [], out: [], clue: [], focus: [], anchored: true },
       };
     }
@@ -821,8 +821,8 @@ function explainInnieOutieStep(P, { rule, info, targets }, { cellName, edgeName,
       if (roles) roles.clue.push(info.otherCell);
       if (nudgeRoles) nudgeRoles.clue.push(info.otherCell);
       const why = info.t === 'I'
-        ? `if ${faceName(P, info.face)} were Outside, both Innies would surround it with Inside squares, trapping an isolated Outside hole`
-        : `if ${faceName(P, info.face)} were Inside, both Outies would surround it with Outside squares, closing a 1×1 mini-loop`;
+        ? `if ${faceName(P, info.face)} were Outside, both Coves would surround it with Inside squares, trapping an isolated Outside hole`
+        : `if ${faceName(P, info.face)} were Inside, both Capes would surround it with Outside squares, closing a 1×1 mini-loop`;
       return {
         nudge: `Look at the square between the diagonal ${lbl}s at ${loc} and ${otherLoc}.`,
         text: `Between diagonal ${lbl}s ${loc} and ${otherLoc}, ${why}: ${describeMarks(P, targets)}.`,
@@ -870,12 +870,12 @@ function explainInnieOutieStep(P, { rule, info, targets }, { cellName, edgeName,
 export const innieOutieRules = {
   docSection: {
     id: 'variant-innieoutie',
-    title: 'Innie & Outie',
+    title: 'Cape & Cove',
     icon: '◐',
-    summaryMd: 'Every badge sits on an intersection where the single closed loop must make a **90° turn**. Each badge matches its majority surrounding shade: an **Innie** (solid Inside-colored badge) is surrounded by **3 Inside squares and 1 Outside square**; an **Outie** (hollow Outside-colored ring) is surrounded by **3 Outside squares and 1 Inside square** (squares off the board count as Outside).',
-    summaryHtml: 'Every badge sits on an intersection where the single closed loop must make a <b>90° turn</b>. Each badge matches its majority surrounding shade: an <b>Innie</b> (solid Inside-colored badge) is surrounded by <b>3 Inside squares and 1 Outside square</b>; an <b>Outie</b> (hollow Outside-colored ring) is surrounded by <b>3 Outside squares and 1 Inside square</b> (squares off the board count as Outside).',
+    summaryMd: 'Every badge sits on an intersection where the single closed loop must make a **90° turn**. Each badge matches its majority surrounding shade: a **Cove** (solid Inside-colored badge) curves inward with **3 Inside squares and 1 Outside square**; a **Cape** (hollow Outside-colored ring) juts outward with **3 Outside squares and 1 Inside square** (squares off the board count as Outside). *(Closely related to Alan Fetters’s Inturnal from WPC 2023 and Gabi Penn-Karras’s Elbschiffer Loop from WPC 2019.)*',
+    summaryHtml: 'Every badge sits on an intersection where the single closed loop must make a <b>90° turn</b>. Each badge matches its majority surrounding shade: a <b>Cove</b> (solid Inside-colored badge) curves inward with <b>3 Inside squares and 1 Outside square</b>; a <b>Cape</b> (hollow Outside-colored ring) juts outward with <b>3 Outside squares and 1 Inside square</b> (squares off the board count as Outside). <i>(Closely related to Alan Fetters’s Inturnal from WPC 2023 and Gabi Penn-Karras’s Elbschiffer Loop from WPC 2019.)</i>',
   },
-  auditLabel: 'Innie & Outie badges',
+  auditLabel: 'Cape & Cove badges',
   auditSeed: 95117,
   auditRaw(raw, { allVoids, seenCircles }) {
     const seen = new Set();

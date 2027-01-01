@@ -301,11 +301,11 @@ export const RULE_NAMES = {
   tcColorReach: 'Turncoat color reachability',
   tcShaftBudget: 'Turncoat line count',
 
-  // ---- Innie & Outie
-  iioBorderOutie: 'Border Outie',
-  iioTurnAxis: 'Innie & Outie 90° turn',
+  // ---- Cape & Cove
+  iioBorderOutie: 'Border Cape',
+  iioTurnAxis: 'Cape & Cove 90° turn',
   iioQuadComplete: 'Corner shade count',
-  iioAdjOpposite: 'Adjacent Innie & Outie',
+  iioAdjOpposite: 'Adjacent Cape & Cove',
   iioDiagSame: 'Diagonal same-type corners',
   iioEdgeMajority: 'Crossed edge majority',
   iioAdjTransfer: 'Adjacent corner transfer',
