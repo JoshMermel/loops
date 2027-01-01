@@ -310,6 +310,7 @@ export function renderBookPickerDom({
         const preset = builderPresetForPath(path);
         const build = el('button', 'bp-builder-btn', view.backPath ? '🛠 Build' : '🛠 Build custom');
         build.type = 'button';
+        build.setAttribute('data-action', 'open-builder');
         build.title = preset ? `Build a custom ${path.filter((p) => p !== 'Hybrids').join(' · ')} puzzle` : 'Build a custom puzzle';
         build.setAttribute('aria-label', build.title);
         build.addEventListener('click', () => onOpenBuilder(path, preset));
