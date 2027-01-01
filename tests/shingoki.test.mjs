@@ -612,7 +612,7 @@ test('shingokiPair checks shared watch-edges (L6) and explains cleanly', () => {
 
 test('generatePuzzle shingoki preserves exact clue and loop symmetry for rot180, mirror, and transpose', () => {
   for (const [layout, symId] of [['rot180', 'rot180'], ['mirror', 'flipH'], ['transpose', 'transpose']]) {
-    const p = generatePuzzle({ rows: 7, cols: 7, style: 'shingoki', layout, seed: 42, budgetMs: 6000 });
+    const p = generatePuzzle({ rows: 7, cols: 7, style: 'shingoki', layout, seed: 42, maxAttempts: 200 });
     assert.ok(p, `expected symmetric shingoki puzzle for ${layout}`);
     const P = compile(p);
     assert.ok(detectSymmetries(P).some((s) => s.id === symId), `missing ${symId} symmetry on ${layout}`);

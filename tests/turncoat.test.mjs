@@ -275,7 +275,7 @@ test('tcShaftBudget detects orient, bridge, and splitOpp pigeonhole deductions c
 });
 
 test('generatePuzzle turncoat produces unique, rated puzzles with both circles and diamonds', () => {
-  const p = generatePuzzle({ rows: 6, cols: 6, style: 'turncoat', targetTier: 'Beginner', budgetMs: 6000, seed: 4242 });
+  const p = generatePuzzle({ rows: 6, cols: 6, style: 'turncoat', targetTier: 'Beginner', maxAttempts: 200, seed: 4242 });
   assert.ok(p && p.turncoat && p.turncoat.length >= 4, 'should generate a valid 6x6 Turncoat puzzle');
   assert.ok(p.turncoat.some((c) => c.t === 'A') && p.turncoat.some((c) => c.t === 'B'), 'must include both Circle and Diamond');
   const exact = solve(p, { limit: 2, maxNodes: 50000 });
@@ -283,7 +283,7 @@ test('generatePuzzle turncoat produces unique, rated puzzles with both circles a
 });
 
 test('generatePuzzle turncoat-skew produces unique, clue-capped, >= 2x skewed 8x8 puzzles', () => {
-  const p = generatePuzzle({ rows: 8, cols: 8, style: 'turncoat-skew', targetTier: 'Hard', budgetMs: 8000, seed: 105 });
+  const p = generatePuzzle({ rows: 8, cols: 8, style: 'turncoat-skew', targetTier: 'Hard', maxAttempts: 2000, seed: 105 });
   assert.ok(p && p.turncoat && p.turncoat.length <= 22, 'should generate a valid <= 22-clue skewed 8x8 Turncoat puzzle');
   const nA = p.turncoat.filter((c) => c.t === 'A').length;
   const nB = p.turncoat.filter((c) => c.t === 'B').length;

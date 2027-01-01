@@ -697,7 +697,7 @@ test('Inside/Outside/Gray Corral CSV round-trip, rotation, Auto-Shade, print SVG
   assert.equal(faces[2 * 4 + 2], FACE_IN);  // K  -> Inside
   assert.ok(boardSvg(P, null, { showSolution: false }).includes('corral-print-badge'));
 
-  const gen = generatePuzzle({ rows: 7, cols: 7, style: 'corral-gray', seed: 777, budgetMs: 10000 });
+  const gen = generatePuzzle({ rows: 7, cols: 7, style: 'corral-gray', seed: 777, maxAttempts: 200 });
   assert.ok(gen, 'expected corral-gray generator to produce a puzzle on 7x7');
   assert.ok(gen.corral.every((kr) => kr.side === 'G'));
   assert.equal(solve(compile(gen), { limit: 2 }).count, 1);

@@ -322,13 +322,13 @@ test('Dotchi-Loop live error highlights, satisfied dimming, Auto-X, and human ru
 });
 
 test('generatePuzzle dotchi produces unique, rated puzzles with both straight & turn rooms and black circles', () => {
-  const pB = generatePuzzle({ rows: 6, cols: 6, style: 'dotchi', targetTier: 'Beginner', seed: 101, budgetMs: 8000 });
+  const pB = generatePuzzle({ rows: 6, cols: 6, style: 'dotchi', targetTier: 'Beginner', seed: 101, maxAttempts: 200 });
   assert.ok(pB, 'expected 6x6 Beginner Dotchi-Loop puzzle');
   assert.equal(pB.tier, 'Beginner');
   assert.equal(solve(pB, { limit: 2 }).count, 1);
   assert.ok(pB.dotchi.some((d) => d.t === 'W') && pB.dotchi.some((d) => d.t === 'B'));
 
-  const pM = generatePuzzle({ rows: 8, cols: 8, style: 'dotchi', targetTier: 'Medium', seed: 202, budgetMs: 8000 });
+  const pM = generatePuzzle({ rows: 8, cols: 8, style: 'dotchi', targetTier: 'Medium', seed: 202, maxAttempts: 200 });
   assert.ok(pM, 'expected 8x8 Medium Dotchi-Loop puzzle');
   assert.equal(pM.tier, 'Medium');
   assert.equal(solve(pM, { limit: 2 }).count, 1);

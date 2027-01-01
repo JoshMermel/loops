@@ -198,7 +198,7 @@ test('Corridor & Elbow human rules are 100% sound across 100 multi-solution part
 });
 
 test('generatePuzzle corridorelbow produces unique, rated full-board puzzles with clear explanations', () => {
-  const p = generatePuzzle({ rows: 6, cols: 6, style: 'corridorelbow', targetTier: 'Beginner', budgetMs: 6000, seed: 4242 });
+  const p = generatePuzzle({ rows: 6, cols: 6, style: 'corridorelbow', targetTier: 'Beginner', maxAttempts: 200, seed: 4242 });
   assert.ok(p && p.fullBoard && p.corridorelbow && p.corridorelbow.length >= 4);
   assert.equal(p.tier, 'Beginner');
   assert.ok(Number.isFinite(p.score) && p.solution && p.solution.length === 36);

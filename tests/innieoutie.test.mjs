@@ -213,7 +213,7 @@ test('all 8 INNIEOUTIE_RULES are 100% sound on 150 random multi-solution boards 
 });
 
 test('generatePuzzle innieoutie produces unique, rated puzzles with both Innie and Outie clues', () => {
-  const p = generatePuzzle({ rows: 6, cols: 6, style: 'innieoutie', targetTier: 'Beginner', budgetMs: 6000, seed: 4242 });
+  const p = generatePuzzle({ rows: 6, cols: 6, style: 'innieoutie', targetTier: 'Beginner', maxAttempts: 200, seed: 4242 });
   assert.ok(p && p.innieoutie && p.innieoutie.length >= 5, 'should generate a valid 6x6 Innie & Outie puzzle');
   assert.ok(p.innieoutie.some((c) => c.t === 'I') && p.innieoutie.some((c) => c.t === 'O'), 'must include both Innie and Outie');
   const sol = solve(compile(p), { limit: 2 });

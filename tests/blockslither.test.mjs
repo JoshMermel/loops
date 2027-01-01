@@ -203,7 +203,7 @@ test('Block Slitherlink live states (zero false positives), Auto-X, Auto-Shade, 
 });
 
 test('Block Slitherlink generator produces unique, rated puzzles with non-zero merged blocks', () => {
-  const p = generatePuzzle({ style: 'blockslither', rows: 7, cols: 7, targetTier: 'Medium', seed: 303, budgetMs: 3000 });
+  const p = generatePuzzle({ style: 'blockslither', rows: 7, cols: 7, targetTier: 'Medium', seed: 303, maxAttempts: 200 });
   assert.ok(p && p.blocks && p.blocks.length >= 4, 'expected generated Block Slitherlink puzzle');
   const P = compile(p);
   const merged = P.bsBlocks.filter((b) => b.area > 1);
@@ -307,7 +307,7 @@ test('Jigsaw Block Slitherlink (unnumbered merged tiles & merged 0s) matches ref
   let sawBlankTile = false;
   for (let s = 1; s <= 50; s++) {
     const sz = s <= 25 ? 4 : 5;
-    const p = generatePuzzle({ style: 'blockslither-jigsaw', rows: sz, cols: sz, seed: 9100 + s, budgetMs: 1500 });
+    const p = generatePuzzle({ style: 'blockslither-jigsaw', rows: sz, cols: sz, seed: 9100 + s, maxAttempts: 40 });
     if (!p) continue;
     const P = compile(p);
     assert.equal(solve(P, { limit: 5000 }).count, referenceCount(p));
@@ -360,7 +360,7 @@ test('Block Slitherlink preservesSymmetry checks clue values, and Monolith 4x4 &
   assert.deepEqual(detectSymmetries(sym).map((s) => s.id), ['flipH']);
 
   // Monolith 3x3 generator (8x8 dots = 7x7 faces)
-  const mono = generatePuzzle({ style: 'blockslither-center', rows: 8, cols: 8, seed: 4242, budgetMs: 4000 });
+  const mono = generatePuzzle({ style: 'blockslither-center', rows: 8, cols: 8, seed: 4242, maxAttempts: 200 });
   assert.ok(mono, 'expected a Monolith 3x3 puzzle');
   const Pm = compile(mono);
   const big = Pm.bsBlocks.find((b) => b.area === 9);
@@ -368,7 +368,7 @@ test('Block Slitherlink preservesSymmetry checks clue values, and Monolith 4x4 &
   assert.equal(solve(Pm, { limit: 2 }).count, 1);
 
   // Pentomino generator (6x10 -> 7x11 vertices)
-  const pent = generatePuzzle({ style: 'blockslither-pentomino', rows: 7, cols: 11, seed: 5151, budgetMs: 4000 });
+  const pent = generatePuzzle({ style: 'blockslither-pentomino', rows: 7, cols: 11, seed: 5151, maxAttempts: 200 });
   assert.ok(pent, 'expected a 6x10 Pentomino puzzle');
   const Pp = compile(pent);
   const allTiles = [...Pp.bsBlocks, ...Pp.bsBlanks];
@@ -463,7 +463,7 @@ test('Block Slitherlink variant descriptor exposes valid guideAnchor, hasHintClu
 });
 
 test('Quad Monolith Block Slitherlink (12x12 squares) generates valid 4-pillar puzzles with exact 2-square lanes', () => {
-  const p = generatePuzzle({ style: 'blockslither-quad', rows: 13, cols: 13, targetTier: 'Medium', seed: 4242, budgetMs: 6000 });
+  const p = generatePuzzle({ style: 'blockslither-quad', rows: 13, cols: 13, targetTier: 'Medium', seed: 4242, maxAttempts: 200 });
   assert.ok(p && p.blocks && p.blocks.length >= 4, 'expected generated Quad Monolith puzzle');
   const P = compile(p);
   const monoliths = P.bsBlocks.filter((b) => b.area === 9);

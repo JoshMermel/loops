@@ -422,7 +422,7 @@ test('generatePuzzle entry-exit and double-back produce unique, sound, hint-solv
   for (const style of ['entry-exit', 'double-back']) {
     const gen = generatePuzzle({
       rows: 6, cols: 6, seed: 42, style,
-      maxAttempts: 200, budgetMs: 8000,
+      maxAttempts: 200,
     });
     assert.ok(gen, `failed to generate 6x6 ${style}`);
     const P = compile(gen);

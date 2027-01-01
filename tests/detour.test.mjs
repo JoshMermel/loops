@@ -357,7 +357,7 @@ test('Detour live errors (zero false positives), .done dimming, Auto-X, human ru
 test('generatePuzzle detour produces unique, sound, hint-solvable puzzles with explanations', () => {
   const gen = generatePuzzle({
     rows: 6, cols: 6, seed: 19, style: 'detour',
-    maxAttempts: 80, budgetMs: 8000,
+    maxAttempts: 80,
   });
   assert.ok(gen, 'failed to generate 6x6 detour');
   const P = compile(gen);

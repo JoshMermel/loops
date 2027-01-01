@@ -400,7 +400,7 @@ test('orderUnitsByMix, mixRatioOf, pickStratifiedMix, and targetMix across gener
     { rows: 8, cols: 8, style: 'shingoki-balance', targetMix: { A: 0.70, B: 0.30 }, seed: 110 },
   ];
   for (const cfg of cases) {
-    const p = generatePuzzle({ ...cfg, budgetMs: 8000 });
+    const p = generatePuzzle({ ...cfg, maxAttempts: 200 });
     assert.ok(p, `expected ${cfg.style} with targetMix to generate a valid puzzle`);
   }
 });
