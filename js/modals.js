@@ -86,6 +86,34 @@ export function createModalManager(containerEl, getById = (id) => document.getEl
   return { setupModal, registerModal, isOpen, closeTop, syncInert };
 }
 
+export function createStorageNotice({ el, dismissBtn } = {}) {
+  let active = false;
+  let dismissed = false;
+  const sync = () => {
+    if (el) el.hidden = !active || dismissed;
+  };
+  const show = () => {
+    active = true;
+    sync();
+  };
+  const clear = () => {
+    active = false;
+    dismissed = false;
+    sync();
+  };
+  const dismiss = () => {
+    dismissed = true;
+    sync();
+  };
+  dismissBtn?.addEventListener('click', dismiss);
+  return {
+    show,
+    clear,
+    dismiss,
+    isVisible: () => Boolean(active && !dismissed),
+  };
+}
+
 export function formatImportSummary(res) {
   const parts = [];
   if (res.solvedAdded) parts.push(`+${res.solvedAdded} solved`);

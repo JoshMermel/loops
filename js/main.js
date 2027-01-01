@@ -49,20 +49,22 @@ import {
   renderBookPickerDom, renderBrowseDom, pickRandomBook, pickRandomPuzzleIndex,
 } from './bookpicker.js';
 import { createOfflineUI } from './offline_ui.js';
-import { createModalManager, wirePrintModal, wireBackupButtons } from './modals.js';
+import { createModalManager, createStorageNotice, wirePrintModal, wireBackupButtons } from './modals.js';
 import { createCloudSync, loadFirebaseSdk, shouldAutoLoadFirebase } from './sync.js';
 
 const $ = (id) => document.getElementById(id);
 const MAX_HISTORY_PUZZLES = 30;
-let saveWarningShown = false;
 const store = createStore();
-const onStorageFull = () => {
-  if (!saveWarningShown) {
-    saveWarningShown = true;
-    toast('Could not save progress — browser storage is full.');
-  }
+const storageNotice = createStorageNotice({
+  el: $('storage-notice'),
+  dismissBtn: $('storage-notice-dismiss'),
+});
+const onStorageFull = () => { storageNotice.show(); };
+const persistProgress = (k, v) => {
+  const ok = persistProgressTo(store, k, v, onStorageFull);
+  if (ok) storageNotice.clear();
+  return ok;
 };
-const persistProgress = (k, v) => persistProgressTo(store, k, v, onStorageFull);
 let cloudSync = null;
 const progress = createProgressTracker(store, persistProgress, {
   onSolved: (hash) => cloudSync?.pushSolved(hash),

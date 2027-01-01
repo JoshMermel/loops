@@ -1039,3 +1039,37 @@ test('renderBookPickerDom binds onPrefetch on book rows and single-book cards wh
     globalThis.document = prevDoc;
   }
 });
+
+test('createStorageNotice stays visible across toast hides, clears on successful save, and respects dismiss', async () => {
+  const { createStorageNotice } = await import('../js/modals.js');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /id="storage-notice"/, 'index.html must include dedicated #storage-notice banner');
+  assert.match(html, /id="storage-notice-dismiss"/, 'index.html must include dismiss button for storage notice');
+
+  const el = makeFakeElement('div', 'storage-notice');
+  el.hidden = true;
+  const dismissBtn = makeFakeElement('button', 'storage-notice-dismiss');
+  const notice = createStorageNotice({ el, dismissBtn });
+
+  assert.equal(notice.isVisible(), false);
+  notice.show();
+  assert.equal(el.hidden, false);
+  assert.equal(notice.isVisible(), true);
+
+  // Dismiss keeps it hidden across subsequent failures until a save succeeds
+  dismissBtn.dispatch('click');
+  assert.equal(el.hidden, true);
+  notice.show();
+  assert.equal(el.hidden, true, 'dismissed notice should not re-nag on every failed save');
+
+  // Once a save succeeds, clear() resets dismissed state so future failures warn again
+  notice.clear();
+  assert.equal(el.hidden, true);
+  notice.show();
+  assert.equal(el.hidden, false, 'notice should appear again after a prior recovery');
+
+  // Clearing while visible hides it immediately
+  notice.clear();
+  assert.equal(el.hidden, true);
+  assert.equal(notice.isVisible(), false);
+});
