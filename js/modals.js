@@ -91,9 +91,13 @@ export function formatImportSummary(res) {
   if (res.solvedAdded) parts.push(`+${res.solvedAdded} solved`);
   const savesChanged = res.savesAdded + res.savesUpdated;
   if (savesChanged) parts.push(`${savesChanged} save${savesChanged === 1 ? '' : 's'}`);
+  if (res.customAdded) parts.push(`+${res.customAdded} custom`);
   const skipped = res.savesSkipped || 0;
   const skippedNote = skipped
     ? `Kept your current progress on ${skipped} puzzle${skipped === 1 ? '' : 's'} that differ from the backup.`
+    : '';
+  const droppedNote = res.customDropped
+    ? `Dropped ${res.customDropped} oldest custom puzzle${res.customDropped === 1 ? '' : 's'} to stay within the 80-puzzle limit.`
     : '';
   let summary;
   if (parts.length) {
@@ -103,6 +107,7 @@ export function formatImportSummary(res) {
   } else {
     summary = 'Backup imported — everything was already up to date.';
   }
+  if (droppedNote) summary = `${summary} ${droppedNote}`;
   return res.failed ? `${summary} Some saves could not fit in browser storage.` : summary;
 }
 

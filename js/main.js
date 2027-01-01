@@ -30,7 +30,7 @@ import {
 } from './storage.js';
 import {
   KEY_SEEN_HELP, KEY_DARK, KEY_SOLVED, KEY_SOLVE_TIMES, KEY_ELAPSED_TIMES,
-  KEY_COLOR_LINES, KEY_PATH_PALETTE, KEY_AUTO_X, KEY_AUTO_SHADE,
+  KEY_CUSTOM_BOOK, KEY_COLOR_LINES, KEY_PATH_PALETTE, KEY_AUTO_X, KEY_AUTO_SHADE,
   KEY_INCREMENTAL_HINTS, KEY_SHOW_TIMER,
 } from './storage_keys.js';
 import { createSolveTimer } from './timer.js';
@@ -309,7 +309,14 @@ window.addEventListener('pagehide', () => {
   solveTimer.pauseForBackground();
 });
 window.addEventListener('storage', (e) => {
-  if (!e || !state.baseP) return;
+  if (!e) return;
+  if (e.key === KEY_CUSTOM_BOOK || e.key === null) {
+    syncCustomBookFromStorage();
+    if (browseModal?.isOpen?.()) renderBrowse();
+    if (bookModal?.isOpen?.()) renderBookPicker([]);
+    if (e.key === KEY_CUSTOM_BOOK) return;
+  }
+  if (!state.baseP) return;
   if (e.key === saveKey(state.baseP)) {
     syncCurrentPuzzleFromStorage();
   } else if (e.key === KEY_SOLVE_TIMES || e.key === KEY_ELAPSED_TIMES) {
@@ -674,10 +681,19 @@ const nav = createNavigator({
   },
   onBookLoaded: () => syncBookButton(),
   onBooksChanged: () => renderBookPicker([]),
+  onCustomBookSynced: () => {
+    if (!state.book || state.book.id !== CUSTOM_BOOK_ID) return;
+    $('puz-num').value = state.idx + 1;
+    $('puz-num').max = state.book.puzzles.length;
+    $('puz-total').textContent = state.book.puzzles.length;
+    $('prev-puz').disabled = state.idx === 0;
+    $('next-puz').disabled = state.idx === state.book.puzzles.length - 1;
+    if (browseModal?.isOpen?.()) renderBrowse();
+  },
 });
 const {
   prefetchBook, openPuzzle, openBook, openRandomFrom, savedBookPos, restoreFileBook,
-  appendCustomPuzzle, deleteCurrentCustomPuzzle, removeFileBook, openSharedCustomPuzzle,
+  appendCustomPuzzle, deleteCurrentCustomPuzzle, syncCustomBookFromStorage, removeFileBook, openSharedCustomPuzzle,
 } = nav;
 
 async function init() {
@@ -1344,6 +1360,7 @@ wireBackupButtons({
   onFull: onStorageFull,
   onImported: () => {
     autoGrace.cancel();
+    syncCustomBookFromStorage({ silent: true });
     solveTimer.reloadFromStorage({ solved: state.solved, resetActive: true });
     recomputeLoadedBookCounts();
     sessionHistory.clear();

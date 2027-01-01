@@ -579,3 +579,101 @@ test('createNavigator prefetchBook deduplicates in-flight fetches, respects save
   assert.equal(rndRes.ok, true);
   assert.equal(stuckEnsured, 2, 'openRandomFrom must ensure stuck states are loaded before opening a *-stuck puzzle');
 });
+
+test('custom puzzle upsert/delete merges across tabs, syncs via storage, and warns when dropping past 80', async () => {
+  const sharedMem = makeMemoryStorage();
+  const store = createStore(sharedMem);
+  const makeNav = () => {
+    const toasts = [];
+    const navState = {
+      books: [{ id: 'reg', name: 'Regular', file: 'data/reg.csv', count: 1 }],
+      loaded: new Map(),
+      book: null,
+      idx: 0,
+      baseP: null,
+      rotP: null,
+      rotated: false,
+      rotOverride: null,
+      P: null,
+      marks: null,
+      undo: [],
+      redo: [],
+      hint: null,
+      lastCell: -1,
+      solved: false,
+    };
+    const progress = createProgressTracker(store, (k, v) => store.set(k, v));
+    const history = createSessionHistory(5);
+    const regPuz = compile({ name: 'REG-1', rows: 4, cols: 4, clues: [{ r: 0, c: 0, t: 'B' }] });
+    const nav = createNavigator({
+      state: navState,
+      store,
+      progress,
+      sessionHistory: history,
+      fetchText: async () => toCsv([regPuz]),
+      persistProgress: (k, v) => store.set(k, v),
+      toast: (m) => toasts.push(m),
+      loadMarks: (puz) => progress.loadMarks(puz),
+      getViewportSpace: () => ({ availW: 600, availH: 600 }),
+    });
+    return { nav, state: navState, toasts };
+  };
+
+  // Build distinct puzzles by varying 2 clue positions uniquely
+  const makeDistinct = (n) => {
+    const out = [];
+    const seen = new Set();
+    for (let a = 0; a < 16 && out.length < n; a++) {
+      for (let b = a + 1; b < 16 && out.length < n; b++) {
+        const p = compile({
+          name: `CUST-${out.length + 1}`,
+          rows: 4,
+          cols: 4,
+          clues: [
+            { r: Math.floor(a / 4), c: a % 4, t: 'W' },
+            { r: Math.floor(b / 4), c: b % 4, t: 'B' },
+          ],
+        });
+        const h = puzzleHash(p);
+        if (!seen.has(h)) { seen.add(h); out.push(p); }
+      }
+    }
+    return out;
+  };
+  const [p1, p2, p3, ...rest] = makeDistinct(82);
+
+  // Two open tabs: Tab A opens shared puzzle 1, Tab B opens shared puzzle 2, Tab A adds puzzle 3
+  const tabA = makeNav();
+  const tabB = makeNav();
+  await tabA.nav.openSharedCustomPuzzle(p1);
+  await tabB.nav.openSharedCustomPuzzle(p2);
+  await tabA.nav.appendCustomPuzzle({ csv: toCsv([p3]) });
+
+  const storedAfterAdd = parseCsv(store.get('loops_custom_book'));
+  const storedHashes = storedAfterAdd.map((p) => puzzleHash(p));
+  assert.equal(storedAfterAdd.length, 3, 'all 3 custom puzzles must survive concurrent two-tab writes');
+  assert.ok(storedHashes.includes(puzzleHash(p1)), 'p1 kept');
+  assert.ok(storedHashes.includes(puzzleHash(p2)), 'p2 from tab B must not be deleted by tab A');
+  assert.ok(storedHashes.includes(puzzleHash(p3)), 'p3 kept');
+
+  // Deleting p1 in Tab A must keep p2 and p3 (re-read + delete by hash only)
+  const p1Idx = tabA.state.book.puzzles.findIndex((p) => puzzleHash(p) === puzzleHash(p1));
+  tabA.nav.openPuzzle(p1Idx);
+  await tabA.nav.deleteCurrentCustomPuzzle();
+  const storedAfterDel = parseCsv(store.get('loops_custom_book')).map((p) => puzzleHash(p));
+  assert.deepEqual(storedAfterDel, [puzzleHash(p2), puzzleHash(p3)]);
+
+  // Tab B refreshes on storage event via syncCustomBookFromStorage()
+  await tabB.nav.syncCustomBookFromStorage();
+  const tabBBook = tabB.state.books.find((b) => b.id === CUSTOM_BOOK_ID);
+  assert.equal(tabBBook.puzzles.length, 2);
+  assert.equal(puzzleHash(tabB.state.baseP), puzzleHash(p2));
+
+  // Exceeding 80 custom puzzles tells the player instead of dropping silently
+  store.set('loops_custom_book', toCsv([p1, p2, p3, ...rest.slice(0, 77)]));
+  tabA.toasts.length = 0;
+  await tabA.nav.appendCustomPuzzle({ csv: toCsv([rest[77]]) });
+  const capped = parseCsv(store.get('loops_custom_book'));
+  assert.equal(capped.length, 80);
+  assert.ok(tabA.toasts.some((m) => /80/i.test(m) && /oldest|drop|limit/i.test(m)), `expected 80-limit notice, got: ${JSON.stringify(tabA.toasts)}`);
+});

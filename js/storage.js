@@ -3,9 +3,10 @@
 
 import {
   SAVE_PREFIX, KEY_SOLVED, KEY_BOOK_SOLVED, KEY_SOLVE_TIMES, KEY_ELAPSED_TIMES,
-  KEY_LAST,
+  KEY_LAST, KEY_CUSTOM_BOOK, MAX_CUSTOM_PUZZLES,
   readJsonList, readJsonObject, parseBookCountEntry, readBookCountsRaw,
 } from './storage_keys.js';
+import { parseCsv, toCsv, puzzleHash } from './core.js';
 import { sanitizeTimeMap, mergeSolveTimeMaps } from './timer.js';
 
 export { SAVE_PREFIX };
@@ -135,6 +136,13 @@ export function exportProgress(store, now = new Date()) {
   const solveTimes = sanitizeTimeMap(readJsonObject(store, KEY_SOLVE_TIMES), { positiveOnly: true });
   const elapsedTimes = sanitizeTimeMap(readJsonObject(store, KEY_ELAPSED_TIMES), { positiveOnly: false });
 
+  let customBook = '';
+  try {
+    const rawCustom = store.get(KEY_CUSTOM_BOOK);
+    const parsedCustom = rawCustom ? parseCsv(rawCustom) : [];
+    if (parsedCustom.length) customBook = toCsv(parsedCustom);
+  } catch { /* ignore corrupt custom book */ }
+
   return {
     app: 'loops',
     version: BACKUP_VERSION,
@@ -142,6 +150,7 @@ export function exportProgress(store, now = new Date()) {
     solved,
     bookSolved,
     saves,
+    ...(customBook ? { customBook } : {}),
     ...(Object.keys(solveTimes).length ? { solveTimes } : {}),
     ...(Object.keys(elapsedTimes).length ? { elapsedTimes } : {}),
     last,
@@ -179,6 +188,9 @@ export function importProgress(store, input, {
   }
   if (data.saves !== undefined && (!data.saves || typeof data.saves !== 'object' || Array.isArray(data.saves))) {
     throw new Error('Invalid backup format: "saves" must be an object.');
+  }
+  if (data.customBook !== undefined && typeof data.customBook !== 'string') {
+    throw new Error('Invalid backup format: "customBook" must be a string.');
   }
 
   const incomingSolved = new Set(
@@ -320,12 +332,63 @@ export function importProgress(store, input, {
     store.set(KEY_LAST, JSON.stringify(cleanLast));
   }
 
+  let customAdded = 0;
+  let customDropped = 0;
+  let incomingCustom = [];
+  if (typeof data.customBook === 'string' && data.customBook.trim()) {
+    try { incomingCustom = parseCsv(data.customBook); } catch { incomingCustom = []; }
+  }
+  if (mode === 'replace') {
+    if (!incomingCustom.length) {
+      store.del(KEY_CUSTOM_BOOK);
+    } else {
+      const deduped = [];
+      const seen = new Set();
+      for (const p of incomingCustom) {
+        const h = puzzleHash(p);
+        if (seen.has(h)) continue;
+        seen.add(h);
+        deduped.push(p);
+      }
+      while (deduped.length > MAX_CUSTOM_PUZZLES) { deduped.shift(); customDropped++; }
+      customAdded = deduped.length;
+      if (!persistProgress(store, KEY_CUSTOM_BOOK, toCsv(deduped), onFull)) failed++;
+    }
+  } else if (incomingCustom.length) {
+    let existingCustom = [];
+    try {
+      const rawExisting = store.get(KEY_CUSTOM_BOOK);
+      if (rawExisting) existingCustom = parseCsv(rawExisting);
+    } catch { existingCustom = []; }
+    const mergedCustom = [];
+    const seen = new Set();
+    for (const p of existingCustom) {
+      const h = puzzleHash(p);
+      if (seen.has(h)) continue;
+      seen.add(h);
+      mergedCustom.push(p);
+    }
+    for (const p of incomingCustom) {
+      const h = puzzleHash(p);
+      if (seen.has(h)) continue;
+      seen.add(h);
+      mergedCustom.push(p);
+      customAdded++;
+    }
+    while (mergedCustom.length > MAX_CUSTOM_PUZZLES) { mergedCustom.shift(); customDropped++; }
+    if (customAdded > 0 || customDropped > 0) {
+      if (!persistProgress(store, KEY_CUSTOM_BOOK, toCsv(mergedCustom), onFull)) failed++;
+    }
+  }
+
   return {
     solvedAdded,
     solvedTotal: mergedSolved.size,
     savesAdded,
     savesUpdated,
     savesSkipped,
+    customAdded,
+    customDropped,
     failed,
   };
 }

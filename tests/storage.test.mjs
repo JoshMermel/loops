@@ -216,3 +216,27 @@ test('importProgress ignores non-string solved entries and strips orphaned auto-
   assert.equal(paired.sg, '21');
   assert.equal(paired.asg, '01');
 });
+
+test('exportProgress and importProgress include and merge custom puzzles by hash', async () => {
+  const { compile, parseCsv, toCsv, puzzleHash } = await import('../js/core.js');
+  const p1 = compile({ name: 'C1', rows: 4, cols: 4, clues: [{ r: 0, c: 0, t: 'W' }] });
+  const p2 = compile({ name: 'C2', rows: 4, cols: 4, clues: [{ r: 0, c: 1, t: 'B' }] });
+  const p3 = compile({ name: 'C3', rows: 4, cols: 4, clues: [{ r: 1, c: 0, t: 'W' }] });
+
+  const src = createStore(makeMemoryStorage());
+  src.set('loops_custom_book', toCsv([p1, p2]));
+  const backup = exportProgress(src, new Date('2027-01-01T00:00:00.000Z'));
+  assert.equal(typeof backup.customBook, 'string', 'exportProgress should include customBook CSV');
+  assert.equal(parseCsv(backup.customBook).length, 2);
+
+  // Merge into a destination that already has p2 and p3 -> keeps p2, p3, adds p1 (deduped)
+  const dst = createStore(makeMemoryStorage());
+  dst.set('loops_custom_book', toCsv([p2, p3]));
+  const res = importProgress(dst, backup, { mode: 'merge' });
+  assert.equal(res.customAdded, 1);
+  const mergedHashes = parseCsv(dst.get('loops_custom_book')).map((p) => puzzleHash(p));
+  assert.equal(mergedHashes.length, 3);
+  assert.ok(mergedHashes.includes(puzzleHash(p1)));
+  assert.ok(mergedHashes.includes(puzzleHash(p2)));
+  assert.ok(mergedHashes.includes(puzzleHash(p3)));
+});
