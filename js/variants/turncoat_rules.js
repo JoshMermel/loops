@@ -3123,8 +3123,8 @@ function explainTurncoatStep(P, { rule, info, targets }, { cellName, describeMar
         if (activeProof && deadAxis) {
           const deadPhrase = deadAxis.deadDir >= 0
             ? `running ${axisWord(deadAxis.isVert)} hits a dead end leaving ${dirWord(deadAxis.deadDir)}`
-            : `running ${axisWord(deadAxis.isVert)} clashes between its two ends`;
-          body = `${deadPhrase}, and running ${axisWord(activeVert)} ${describeProof(activeProof)}, forcing it to be a ${lbl}`;
+            : `running ${axisWord(deadAxis.isVert)} makes its two ends disagree`;
+          body = `${deadPhrase}, so it must run ${axisWord(activeVert)}; ${describeProof(activeProof)}, forcing it to be a ${lbl}`;
         } else if (activeProof) {
           body = `running ${axisWord(activeVert)}, ${describeProof(activeProof)}, forcing it to be a ${lbl}`;
         } else {
