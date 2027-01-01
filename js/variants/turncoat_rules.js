@@ -1065,8 +1065,12 @@ export function findTcGrayOneColor(P, st, opts = null) {
         cell: tc.cell,
         t: codeToType(deduceCode),
         elimT: codeToType(3 - deduceCode),
+        vReason: fV.reason,
+        hReason: fH.reason,
         vOther: fV.otherCell ?? -1,
         hOther: fH.otherCell ?? -1,
+        vOtherT: fV.otherT || null,
+        hOtherT: fH.otherT || null,
         vPivot: fV.pivot ?? -1,
         hPivot: fH.pivot ?? -1,
       },
@@ -1770,19 +1774,27 @@ export function findTcGrayColorReach(P, st, opts = null) {
   const e = st.e;
   const scan = ensureTcScan(P, st, opts);
   if (scan.conflict) return [];
-  const { deg, stamp, epStamp, epType, epTurned, epInDir, epSegCnt, epOtherCell } = scan;
+  const { deg, stamp, epStamp, epType, epTurned, epInDir, epSegCnt, epLastCell, epOtherCell } = scan;
   ensureTcBfsScratch(N);
   const out = [];
 
   // Return bitmask of allowed types for gray badge `tc` leaving in direction `dir`:
   // bit 1 = allows 'A' (Circle), bit 2 = allows 'B' (Diamond).
-  const sideAllowedMask = (tc, dir, perpE1, perpE2) => {
+  // When `hitsOut` is provided (lazy explain-time pass only), records reached badge targets `{ cell, t, straight }`.
+  const sideAllowedMask = (tc, dir, perpE1, perpE2, hitsOut = null) => {
     const vStamp = tcVisSet.next(N);
     const vis = tcVisSet.raw;
     const q = tcBfsQBuf;
     vis[tc.cell] = vStamp;
     let qTail = 0;
     let mask = 0;
+    const recordHit = (cell, code, straight) => {
+      if (!hitsOut || cell < 0 || code === 0) return;
+      for (let i = 0; i < hitsOut.length; i++) {
+        if (hitsOut[i].cell === cell && hitsOut[i].straight === straight) return;
+      }
+      hitsOut.push({ cell, t: codeToType(code), straight });
+    };
 
     // A target reached AFTER turning off tc's straight segment:
     // hitting known A -> allows tc=B (bit 2); hitting known B -> allows tc=A (bit 1); hitting gray -> allows both (3).
@@ -1791,13 +1803,13 @@ export function findTcGrayColorReach(P, st, opts = null) {
       if (wk >= 0 && deg[w] < 2) {
         const wc = effTcCode(st, turncoat[wk]);
         if (wc === 0) mask |= 3;
-        else mask |= (wc === 1 ? 2 : 1);
+        else { mask |= (wc === 1 ? 2 : 1); recordHit(w, wc, false); }
         return true;
       }
       if (epStamp[w] === stamp && epSegCnt[w] > 0) {
         const wt = epType[w];
         if (wt === 0) mask |= 3;
-        else mask |= (wt === 1 ? 2 : 1);
+        else { mask |= (wt === 1 ? 2 : 1); recordHit(epLastCell[w], wt, false); }
         return true;
       }
       return false;
@@ -1834,6 +1846,7 @@ export function findTcGrayColorReach(P, st, opts = null) {
       if (vk >= 0) {
         const vc = effTcCode(st, turncoat[vk]);
         if (vc === 0) return 3;
+        recordHit(v, vc, !turned);
         if (!turned) return vc === 1 ? 1 : 2;
         return vc === 1 ? 2 : 1;
       }
@@ -1864,7 +1877,7 @@ export function findTcGrayColorReach(P, st, opts = null) {
         const px = ed[c4 + d];
         if (px < 0 || px === perpE1 || px === perpE2 || e[px] !== E_UNKNOWN) continue;
         enqueue(nb[c4 + d]);
-        if (mask === 3) return 3;
+        if (mask === 3 && !hitsOut) return 3;
       }
     } else {
       // Still straight at `cur`: can either turn off `cur` (if cur !== tc.cell) or continue straight along `curDir`
@@ -1875,7 +1888,7 @@ export function findTcGrayColorReach(P, st, opts = null) {
           const px = ed[c4 + pd];
           if (px < 0 || px === perpE1 || px === perpE2 || e[px] !== E_UNKNOWN) continue;
           enqueue(nb[c4 + pd]);
-          if (mask === 3) return 3;
+          if (mask === 3 && !hitsOut) return 3;
         }
       }
       let rayCur = cur;
@@ -1890,7 +1903,8 @@ export function findTcGrayColorReach(P, st, opts = null) {
           const vc = effTcCode(st, turncoat[vk]);
           if (vc === 0) return 3;
           mask |= (vc === 1 ? 1 : 2);
-          if (mask === 3) return 3;
+          recordHit(v, vc, true);
+          if (mask === 3 && !hitsOut) return 3;
           // Cannot turn at a badge, and cannot continue past a known badge without already matching it
           break;
         }
@@ -1900,12 +1914,11 @@ export function findTcGrayColorReach(P, st, opts = null) {
             if (vt === 0) return 3;
             const straightInto = epTurned[v] === 0 && epInDir[v] === (curDir ^ 2);
             mask |= straightInto ? (vt === 1 ? 1 : 2) : (vt === 1 ? 2 : 1);
-            if (mask === 3) return 3;
+            recordHit(epLastCell[v], vt, straightInto);
+            if (mask === 3 && !hitsOut) return 3;
             break;
           }
-          // Unclued open path endpoint: conservatively check both straight & turned continuations by enqueueing otherEnd
-          // (Wait: if the unclued path is completely straight collinearly, it could continue straight into a same-type badge!)
-          // To stay 100% sound, trace whether the unclued path is strictly collinear with curDir!
+          // Unclued open path endpoint: check whether the unclued path is strictly collinear with curDir
           let pCur = v;
           const pDir = epInDir[v] ^ 2;
           let pStraight = (pDir === curDir);
@@ -1919,21 +1932,14 @@ export function findTcGrayColorReach(P, st, opts = null) {
           }
           if (!pStraight) {
             enqueue(epOtherCell[v]);
-            if (mask === 3) return 3;
+            if (mask === 3 && !hitsOut) return 3;
             break;
           }
-          // Strictly straight unclued segment: jump to its far end and keep scanning straight (plus turns off far end)
+          // Strictly straight unclued segment: enqueue near end `v` (which also enqueues far end `oc`)
+          // so BFS never stops short at `v`, then jump straight to `oc` to continue the ray.
           const oc = epOtherCell[v];
-          vis[v] = vStamp;
-          vis[oc] = vStamp;
-          const oc4 = oc * 4;
-          for (let pi = 0; pi < 2; pi++) {
-            const pd = pi === 0 ? ((curDir + 1) & 3) : ((curDir + 3) & 3);
-            const px = ed[oc4 + pd];
-            if (px < 0 || px === perpE1 || px === perpE2 || e[px] !== E_UNKNOWN) continue;
-            enqueue(nb[oc4 + pd]);
-            if (mask === 3) return 3;
-          }
+          enqueue(v);
+          if (mask === 3 && !hitsOut) return 3;
           rayCur = oc;
           continue;
         }
@@ -1944,21 +1950,21 @@ export function findTcGrayColorReach(P, st, opts = null) {
           const px = ed[v4 + pd];
           if (px < 0 || px === perpE1 || px === perpE2 || e[px] !== E_UNKNOWN) continue;
           enqueue(nb[v4 + pd]);
-          if (mask === 3) return 3;
+          if (mask === 3 && !hitsOut) return 3;
         }
         rayCur = v;
       }
     }
 
     let qi = 0;
-    while (qi < qTail && mask !== 3) {
+    while (qi < qTail && (mask !== 3 || hitsOut)) {
       const u = q[qi++];
       const u4 = u * 4;
       for (let d = 0; d < 4; d++) {
         const x = ed[u4 + d];
         if (x < 0 || x === perpE1 || x === perpE2 || e[x] !== E_UNKNOWN) continue;
         enqueue(nb[u4 + d]);
-        if (mask === 3) return 3;
+        if (mask === 3 && !hitsOut) return 3;
       }
     }
     return mask;
@@ -1976,18 +1982,39 @@ export function findTcGrayColorReach(P, st, opts = null) {
     if (!vViable && !hViable) continue;
 
     let totalMask = 0;
+    let m0 = 0, m2 = 0, m1 = 0, m3 = 0;
     if (vViable) {
-      const m0 = sideAllowedMask(tc, 0, e1, e3);
-      const m2 = m0 ? sideAllowedMask(tc, 2, e1, e3) : 0;
+      m0 = sideAllowedMask(tc, 0, e1, e3);
+      m2 = m0 ? sideAllowedMask(tc, 2, e1, e3) : 0;
       totalMask |= (m0 & m2);
     }
     if (totalMask !== 3 && hViable) {
-      const m1 = sideAllowedMask(tc, 1, e0, e2);
-      const m3 = m1 ? sideAllowedMask(tc, 3, e0, e2) : 0;
+      m1 = sideAllowedMask(tc, 1, e0, e2);
+      m3 = m1 ? sideAllowedMask(tc, 3, e0, e2) : 0;
       totalMask |= (m1 & m3);
     }
     if (totalMask === 1 || totalMask === 2) {
       const deduceCode = totalMask === 1 ? 1 : 2;
+      // Lazily collect reached badges only when emitting a hit (zero hot-path allocation)
+      const hits = [];
+      const addForSide = (dir, p1, p2) => {
+        const sh = [];
+        sideAllowedMask(tc, dir, p1, p2, sh);
+        for (let i = 0; i < sh.length; i++) {
+          const item = sh[i];
+          const ok = item.straight ? (item.t === codeToType(deduceCode)) : (item.t !== codeToType(deduceCode));
+          if (!ok) continue;
+          if (!hits.some((h) => h.cell === item.cell && h.straight === item.straight)) hits.push(item);
+        }
+      };
+      if (vViable && (m0 & m2) === totalMask) {
+        if (m0 === totalMask) addForSide(0, e1, e3);
+        if (m2 === totalMask) addForSide(2, e1, e3);
+      }
+      if (hViable && (m1 & m3) === totalMask) {
+        if (m1 === totalMask) addForSide(1, e0, e2);
+        if (m3 === totalMask) addForSide(3, e0, e2);
+      }
       out.push({
         sets: [['tcg', tc.cell, codeToColorVal(deduceCode)]],
         info: {
@@ -1997,6 +2024,7 @@ export function findTcGrayColorReach(P, st, opts = null) {
           oppT: codeToType(3 - deduceCode),
           oriented: vViable !== hViable,
           isVert: vViable && !hViable,
+          hits,
         },
       });
     }
@@ -2054,9 +2082,19 @@ export function findTcAxisColorReach(P, st, opts = null) {
       const x = ed[cur * 4 + dir];
       if (x < 0 || e[x] === E_OFF) break;
       const v = nb[cur * 4 + dir];
-      if (v === tc.cell || (st.cell && st.cell[v] === CELL_OFF) || deg[v] >= 2) break;
+      if (v === tc.cell || (st.cell && st.cell[v] === CELL_OFF)) break;
       const vk = turncoatAtCell[v];
       if (vk >= 0 && effTcCode(st, turncoat[vk]) === oppCode) break;
+
+      if (deg[v] >= 2) {
+        // If walking along an already-drawn line that continues straight through `v`, keep walking!
+        const xFwd = ed[v * 4 + dir];
+        if (e[x] === E_ON && deg[v] === 2 && xFwd >= 0 && e[xFwd] === E_ON) {
+          cur = v;
+          continue;
+        }
+        break;
+      }
 
       if (epStamp[v] === stamp) {
         const vt = epType[v];
@@ -2069,6 +2107,12 @@ export function findTcAxisColorReach(P, st, opts = null) {
           break;
         }
         if (epSegCnt[v] > 0) return true; // all-gray clued path could be oppCode or same-shaft
+        // Queue BOTH near end `v` and far end `oc` so routes arriving from another direction aren't cut off.
+        if (vis[v] !== vStamp && !isBarrier(v)) {
+          if (tryTarget(v)) return true;
+          vis[v] = vStamp;
+          q[qTail++] = v;
+        }
         const oc = epOtherCell[v];
         if (vis[oc] !== vStamp && !isBarrier(oc)) {
           if (tryTarget(oc)) return true;
@@ -2981,18 +3025,70 @@ function explainTurncoatStep(P, { rule, info, targets }, { cellName, describeMar
           if (info.hOther >= 0) nudgeRoles.focus.push(info.hOther);
         }
       }
+      const describeAxisFail = (reason, otherCell, otherT) => {
+        const oLoc = otherCell >= 0 ? cellName(P, otherCell) : null;
+        const oLbl = otherT ? tcLabel(otherT) : 'badge';
+        switch (reason) {
+          case 'blocked': return 'is blocked';
+          case 'deadNeighbor': return oLoc ? `hits a dead end at ${oLoc}` : 'hits a dead end';
+          case 'branch': return oLoc ? `would branch at ${oLoc}` : 'would branch';
+          case 'hitOpp': return oLoc ? `hits the ${oLbl} at ${oLoc}` : `hits an opposite ${oLbl}`;
+          case 'hitOppShaft': return oLoc ? `runs straight into the ${oLbl} segment from ${oLoc}` : `runs into an opposite segment`;
+          case 'hitSameTurn': return oLoc ? `turns into the ${oLbl} segment from ${oLoc}` : `turns into a same-type segment`;
+          case 'forcedOpp': return oLoc ? `is forced straight into the ${oLbl} at ${oLoc}` : `is forced into an opposite ${oLbl}`;
+          case 'forcedSameTurn': return oLoc ? `is forced to turn into the ${oLbl} at ${oLoc}` : `is forced to turn into a same-type ${oLbl}`;
+          default: return oLoc ? `clashes at ${oLoc}` : 'is blocked';
+        }
+      };
+      const vWhy = describeAxisFail(info.vReason, info.vOther, info.vOtherT);
+      const hWhy = describeAxisFail(info.hReason, info.hOther, info.hOtherT);
       return {
-        nudge: `Test whether the gray badge at ${loc} could be a ${elim} on either straight axis.`,
-        text: `If the gray badge at ${loc} were a ${elim}, both its vertical and horizontal axes would immediately hit a conflict (blocked or clashing with a nearby badge), so it must be a ${lbl}: ${describeMarks(P, targets)}.`,
+        nudge: `Test whether the gray badge at ${loc} could be a ${elim} vertically or horizontally.`,
+        text: `If the gray badge at ${loc} were a ${elim}, vertically it ${vWhy} and horizontally it ${hWhy}, so it must be a ${lbl}: ${describeMarks(P, targets)}.`,
       };
     }
     case 'tcGrayColorReach': {
       const axisPhrase = info.oriented
         ? `running ${axisWord(info.isVert)}`
         : `on either straight axis`;
+      const hits = Array.isArray(info.hits) ? info.hits : [];
+      if (roles && hits.length) {
+        for (let i = 0; i < hits.length && i < 4; i++) {
+          roles.focus.push(hits[i].cell);
+          if (nudgeRoles) nudgeRoles.focus.push(hits[i].cell);
+        }
+      }
+      let reachClause = `every reachable route to the next badge forces it to be a ${lbl} (never a ${opp})`;
+      if (hits.length) {
+        const fmtList = (arr) => (arr.length === 1
+          ? arr[0]
+          : arr.length === 2
+            ? `${arr[0]} or ${arr[1]}`
+            : `${arr.slice(0, -1).join(', ')}, or ${arr[arr.length - 1]}`);
+        const shown = hits.slice(0, 3);
+        const allTurned = shown.every((h) => !h.straight);
+        const allStraight = shown.every((h) => h.straight);
+        const suffix = hits.length > 3 ? ` (among ${hits.length} badges)` : '';
+        if (allTurned) {
+          const locs = fmtList(shown.map((h) => cellName(P, h.cell)));
+          const noun = shown.length === 1 ? `the ${tcLabel(shown[0].t)} at ${locs}` : `the ${tcLabel(shown[0].t)}s at ${locs}`;
+          reachClause = `every route after turning leads to ${noun}${suffix}, forcing it to be a ${lbl}`;
+        } else if (allStraight) {
+          const locs = fmtList(shown.map((h) => cellName(P, h.cell)));
+          const noun = shown.length === 1 ? `the ${tcLabel(shown[0].t)} at ${locs}` : `the ${tcLabel(shown[0].t)}s at ${locs}`;
+          reachClause = `every route meets ${noun}${suffix} straight ahead, forcing it to be a ${lbl}`;
+        } else {
+          const items = shown.map((h) => {
+            const hLoc = cellName(P, h.cell);
+            const hLbl = tcLabel(h.t);
+            return h.straight ? `the ${hLbl} at ${hLoc} straight ahead` : `the ${hLbl} at ${hLoc} after a turn`;
+          });
+          reachClause = `every reachable route leads to ${fmtList(items)}${suffix}, forcing it to be a ${lbl}`;
+        }
+      }
       return {
         nudge: `Check which colored badges the gray badge at ${loc} can reach next without crossing another badge.`,
-        text: `At the gray badge at ${loc}, ${axisPhrase}, every reachable route to the next badge forces it to be a ${lbl} (never a ${opp}): ${describeMarks(P, targets)}.`,
+        text: `At the gray badge at ${loc}, ${axisPhrase}, ${reachClause}: ${describeMarks(P, targets)}.`,
       };
     }
     case 'tcBorder':

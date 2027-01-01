@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   compile, solve, initialState, decodeSolution,
   toCsv, parseCsv, symmetryKey,
@@ -14,7 +17,9 @@ import { buildHelpModel } from '../js/helptext.js';
 import { bestImagine } from '../js/imagine.js';
 import { rate } from '../js/rating.js';
 import { turncoatVariant, resolveTurncoatColorsFromLoop } from '../js/variants/turncoat.js';
-import { TURNCOAT_RULES, findTcColorReach, turncoatContradiction } from '../js/variants/turncoat_rules.js';
+import {
+  TURNCOAT_RULES, findTcAxisColorReach, findTcGrayColorReach, findTcColorReach, turncoatContradiction,
+} from '../js/variants/turncoat_rules.js';
 import { explainStep } from '../js/explain.js';
 import { generatePuzzle } from '../js/generator.js';
 import { randomLoop } from '../js/gen/core.js';
@@ -629,4 +634,159 @@ test('ensureTcScan invalidates stepCache when scanTurncoatFast runs on a cloned 
   assert.deepEqual(after, before);
   // And ensure a fresh uncached call matches too
   assert.deepEqual(after, findTcColorReach(P, stOuter));
+});
+
+test('tcAxisColorReach and tcGrayColorReach stay sound across straight unclued drawn pieces (Causes 1 & 2)', () => {
+  // Cause 1: Straight walk hits unclued drawn piece v=(2,3)--oc=(2,4); only route to B=(1,3)
+  // loops under (2,2)->(3,2)->(3,3)->(2,3) and exits up from near end v=(2,3) to (1,3).
+  // Both tcGrayColorReach (G at (2,1)) and tcAxisColorReach (A at (2,1)) must see that route!
+  {
+    const P1b = compile({
+      name: 'tc-cause1-gray-min',
+      rows: 5,
+      cols: 6,
+      clues: [],
+      turncoat: [
+        { r: 2, c: 1, t: 'G' },
+        { r: 0, c: 0, t: 'B' },
+        { r: 4, c: 0, t: 'A' },
+        { r: 1, c: 3, t: 'B' }, // reached from right side ONLY via (2,2)->(3,2)->(3,3)->(2,3)->(1,3) -> allows A!
+        { r: 4, c: 2, t: 'A' }, // reached from right side directly -> allows B!
+      ],
+    });
+    const st1 = initialState(P1b);
+    const e1 = (r1, c1, r2, c2) => {
+      const u = r1 * 6 + c1, v = r2 * 6 + c2;
+      for (let d = 0; d < 4; d++) if (P1b.nb[u * 4 + d] === v) return P1b.ed[u * 4 + d];
+      return -1;
+    };
+    st1.e[e1(2, 1, 1, 1)] = E_OFF;
+    st1.e[e1(2, 1, 3, 1)] = E_OFF;
+    for (let r = 0; r < 5; r++) if (r !== 2) st1.e[e1(r, 1, r, 2)] = E_OFF;
+    st1.e[e1(2, 2, 1, 2)] = E_OFF;
+    st1.e[e1(2, 4, 1, 4)] = E_OFF;
+    st1.e[e1(2, 4, 3, 4)] = E_OFF;
+    st1.e[e1(2, 4, 2, 5)] = E_OFF;
+    st1.e[e1(3, 3, 3, 4)] = E_OFF;
+    st1.e[e1(4, 3, 4, 4)] = E_OFF;
+    st1.e[e1(2, 3, 2, 4)] = E_ON;
+    const hits = findTcGrayColorReach(P1b, st1);
+    assert.equal(hits.length, 0, `tcGrayColorReach must not falsely deduce G when near end v=(2,3) reaches B=(1,3): ${JSON.stringify(hits)}`);
+  }
+
+  // Cause 2: tcAxisColorReach straight walk from A=(2,1) hits drawn straight segment (2,2)-(2,3)-(2,4)
+  // (deg[(2,3)] === 2) followed by same-type A=(2,5) and turn at (2,6)->(1,6:B).
+  // Horizontal axis IS viable; tcAxisColorReach must NOT force vertical!
+  {
+    const P2 = compile({
+      name: 'tc-cause2-axis',
+      rows: 5,
+      cols: 7,
+      clues: [],
+      turncoat: [
+        { r: 2, c: 1, t: 'A' },
+        { r: 2, c: 5, t: 'A' },
+        { r: 1, c: 6, t: 'B' },
+        { r: 0, c: 1, t: 'B' },
+        { r: 4, c: 1, t: 'B' },
+      ],
+    });
+    const st = initialState(P2);
+    const edgeBetween = (r1, c1, r2, c2) => {
+      const u = r1 * 7 + c1, v = r2 * 7 + c2;
+      for (let d = 0; d < 4; d++) if (P2.nb[u * 4 + d] === v) return P2.ed[u * 4 + d];
+      return -1;
+    };
+    // Drawn straight unclued segment (2,2)-(2,3)-(2,4) so deg[(2,3)] === 2
+    st.e[edgeBetween(2, 2, 2, 3)] = E_ON;
+    st.e[edgeBetween(2, 3, 2, 4)] = E_ON;
+    // Block perpendicular exits off (2,2), (2,3), (2,4) so BFS from (2,4) hits barrier A=(2,5)
+    for (const c of [2, 3, 4]) {
+      st.e[edgeBetween(2, c, 1, c)] = E_OFF;
+      st.e[edgeBetween(2, c, 3, c)] = E_OFF;
+    }
+    const hits = findTcAxisColorReach(P2, st);
+    const badHit = hits.find((h) => h.info.cell === 2 * 7 + 1);
+    assert.equal(badHit, undefined, `tcAxisColorReach must walk through straight deg-2 piece (2,2)-(2,3)-(2,4) past A=(2,5) to B=(1,6): ${JSON.stringify(badHit)}`);
+  }
+});
+
+test('all TURNCOAT_RULES agree with exact solutions on random partial states of real Turncoat books', () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const rand = makeRng(20270101);
+  const books = ['data/turncoat-8x8.csv', 'data/turncoat-gray-8x8.csv'];
+  let checkedStates = 0;
+  let totalDeductions = 0;
+
+  for (const rel of books) {
+    const rows = parseCsv(fs.readFileSync(path.join(root, rel), 'utf8'));
+    // Sample dynamically across the book (no hardcoded row names/indices)
+    const stride = Math.max(1, Math.floor(rows.length / 80));
+    for (let i = 0; i < rows.length; i += stride) {
+      const row = rows[i];
+      const P = compile(row);
+      const sol = decodeSolution(P, row.solution);
+      const solColor = P.hasGrayTurncoat ? new Uint8Array(P.N) : null;
+      if (solColor) resolveTurncoatColorsFromLoop(P, sol.e, solColor);
+      const trials = P.hasGrayTurncoat ? 40 : 60;
+      for (let t = 0; t < trials; t++) {
+        const st = initialState(P);
+        const pOn = 0.25 + rand() * 0.6;
+        const pOff = 0.35 + rand() * 0.55;
+        for (let x = 0; x < P.numEdges; x++) {
+          if (P.edgeA[x] < 0) continue;
+          if (sol.e[x] === E_ON && rand() < pOn) st.e[x] = E_ON;
+          else if (sol.e[x] !== E_ON && rand() < pOff) st.e[x] = E_OFF;
+        }
+        checkedStates++;
+        const sc = {};
+        for (const rule of TURNCOAT_RULES) {
+          if (rule.grayTurncoatOnly && !P.hasGrayTurncoat) continue;
+          const hits = rule.find(P, st, { stepCache: sc });
+          for (const h of hits) {
+            for (const [k, idx, val] of h.sets) {
+              totalDeductions++;
+              if (k === 'e') {
+                if (val === E_ON) {
+                  assert.equal(sol.e[idx], E_ON, `[${rule.id}] ${rel} #${i + 1} (${row.name}) falsely forced e[${idx}]=ON`);
+                } else if (val === E_OFF) {
+                  assert.notEqual(sol.e[idx], E_ON, `[${rule.id}] ${rel} #${i + 1} (${row.name}) falsely forced e[${idx}]=OFF`);
+                }
+              } else if (k === 'tcg' && solColor && solColor[idx]) {
+                assert.equal(val, solColor[idx], `[${rule.id}] ${rel} #${i + 1} (${row.name}) falsely deduced tcg[${idx}]=${val} (sol=${solColor[idx]})`);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  assert.ok(checkedStates >= 5000, `expected >= 5000 partial states, got ${checkedStates}`);
+  assert.ok(totalDeductions >= 5000, `expected >= 5000 checked deductions, got ${totalDeductions}`);
+});
+
+test('tcGrayOneColor and tcGrayColorReach hints cite concrete badges or blockers', () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const rows = parseCsv(fs.readFileSync(path.join(root, 'data/turncoat-gray-8x8.csv'), 'utf8'));
+  let seenOne = 0;
+  let seenReach = 0;
+  for (const row of rows) {
+    const P = compile(row);
+    const rated = rate(P);
+    for (const s of rated.steps) {
+      if (s.rule === 'tcGrayOneColor') {
+        seenOne++;
+        const exp = explainStep(P, s);
+        assert.ok(!exp.text.includes('immediately hit a conflict'), `vague tcGrayOneColor text: ${exp.text}`);
+        assert.match(exp.text, /vertically it .* and horizontally it /);
+      } else if (s.rule === 'tcGrayColorReach') {
+        seenReach++;
+        const exp = explainStep(P, s);
+        assert.ok(!exp.text.includes('every reachable route to the next badge'), `vague tcGrayColorReach text: ${exp.text}`);
+        assert.match(exp.text, /(circle|diamond)s? at [A-H][1-8]/);
+      }
+    }
+  }
+  assert.ok(seenOne >= 1, `expected >= 1 tcGrayOneColor hint, got ${seenOne}`);
+  assert.ok(seenReach >= 1, `expected >= 1 tcGrayColorReach hint, got ${seenReach}`);
 });
