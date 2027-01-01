@@ -8,6 +8,7 @@
 import { NONE, WHITE, BLACK, E_OFF } from './constants.js';
 import { getDualEdges, parityConflictFaces } from './dual.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
+import { autoTurncoatGrays } from './variants/turncoat.js';
 
 export const FACE_BLANK = 0, FACE_IN = 1, FACE_OUT = 2;
 
@@ -77,6 +78,23 @@ export function reconcileAutoGray(P, cur) {
   };
   syncList(P.grays, 'grays', 'autoG');
   syncList(P.shGrays, 'shGrays', 'autoSG');
+  if (P.hasGrayTurncoat && P.tcGrays && P.tcGrays.length) {
+    const n = P.tcGrays.length;
+    if (!cur.tcGrays || cur.tcGrays.length !== n) cur.tcGrays = new Uint8Array(n);
+    if (!cur.autoTCG || cur.autoTCG.length !== n) cur.autoTCG = new Uint8Array(n);
+    const forcedArr = autoTurncoatGrays(P, cur);
+    const lbls = cur.tcGrays;
+    const autos = cur.autoTCG;
+    for (let k = 0; k < n; k++) {
+      const forced = forcedArr ? forcedArr[k] : 0;
+      if (lbls[k] !== 0 && autos[k]) {
+        if (!forced) { lbls[k] = 0; autos[k] = 0; }
+        else lbls[k] = forced;
+      } else if (lbls[k] === 0 && forced) {
+        lbls[k] = forced; autos[k] = 1;
+      }
+    }
+  }
 }
 
 // ------------------------------------------------------------ Auto-X mode

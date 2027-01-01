@@ -9,7 +9,7 @@ import {
   E_ON, E_OFF, WHITE, BLACK, GRAY,
 } from '../js/logic.js';
 import { rotatePuzzleCW, rotateMarksCW, unrotateMarksCW } from '../js/rotate.js';
-import { autoXForced } from '../js/marks.js';
+import { autoXForced, reconcileAutoGray } from '../js/marks.js';
 import { emptyMarks, serializeMarks, deserializeMarks, applyHintTargets } from '../js/session.js';
 import { checkMarksAgainstSolution, describeMarks } from '../js/hintcheck.js';
 import { computeHint } from '../js/hintstep.js';
@@ -843,4 +843,91 @@ test('tcGrayOneColor and tcGrayColorReach hints cite concrete badges or blockers
   }
   assert.ok(seenOne >= 1, `expected >= 1 tcGrayOneColor hint, got ${seenOne}`);
   assert.ok(seenReach >= 1, `expected >= 1 tcGrayColorReach hint, got ${seenReach}`);
+});
+
+test('reconcileAutoGray auto-detects Turncoat gray badges from drawn paths, unwinds cleanly, respects manual labels, and renders distinct auto plate', () => {
+  // 4x4 board: A at (0,1), G0 at (0,2), G1 at (1,3), G2 at (3,3)
+  const P = compile({
+    name: 'tc-auto-gray',
+    rows: 4,
+    cols: 4,
+    clues: [],
+    turncoat: [
+      { r: 0, c: 1, t: 'A' },
+      { r: 0, c: 2, t: 'G' }, // gk=0
+      { r: 1, c: 3, t: 'G' }, // gk=1
+      { r: 3, c: 3, t: 'G' }, // gk=2
+    ],
+  });
+  const e4 = (r1, c1, r2, c2) => {
+    const u = r1 * 4 + c1, v = r2 * 4 + c2;
+    for (let d = 0; d < 4; d++) if (P.nb[u * 4 + d] === v) return P.ed[u * 4 + d];
+    return -1;
+  };
+  const m = emptyMarks(P);
+
+  // 1. Same straight segment: A=(0,1) -- G0=(0,2) -> auto-detects G0 as Circle (WHITE, autoTCG=1)
+  m.edges[e4(0, 1, 0, 2)] = 1;
+  reconcileAutoGray(P, m);
+  assert.equal(m.tcGrays[0], WHITE);
+  assert.equal(m.autoTCG[0], 1);
+  assert.equal(m.tcGrays[1], 0);
+
+  // 2. Continue straight to (0,3) and turn down to G1=(1,3) -> auto-detects G1 as Diamond (BLACK, autoTCG=1)
+  m.edges[e4(0, 2, 0, 3)] = 1;
+  m.edges[e4(0, 3, 1, 3)] = 1;
+  reconcileAutoGray(P, m);
+  assert.equal(m.tcGrays[0], WHITE);
+  assert.equal(m.tcGrays[1], BLACK);
+  assert.equal(m.autoTCG[1], 1);
+
+  // 3. Render check: auto-detected badges use tc-auto + tc-auto-plate (distinct from manual tc-gray-frame and regular badges)
+  const svgAuto = turncoatVariant.renderBoard(P, {
+    S: 44, vx: (c) => 20 + c * 44, vy: (r) => 20 + r * 44,
+    states: ['', '', '', ''], show: new Set(), marks: m,
+  });
+  assert.ok(svgAuto.includes('tc-a tc-labeled tc-auto'), 'auto Circle uses tc-auto class');
+  assert.ok(svgAuto.includes('tc-b tc-labeled tc-auto'), 'auto Diamond uses tc-auto class');
+  assert.ok(svgAuto.includes('tc-auto-plate'), 'auto-detected badge renders gray square plate');
+
+  // 4. Erasing the link (0,1)-(0,2) cleanly unwinds both G0 and G1 back to unlabeled
+  m.edges[e4(0, 1, 0, 2)] = 0;
+  reconcileAutoGray(P, m);
+  assert.equal(m.tcGrays[0], 0);
+  assert.equal(m.autoTCG[0], 0);
+  assert.equal(m.tcGrays[1], 0);
+  assert.equal(m.autoTCG[1], 0);
+
+  // 5. Manual label on G0 propagates across turn to G1 (autoTCG=1), flips when G0 flips, and unwinds when G0 clears
+  m.tcGrays[0] = BLACK;
+  m.autoTCG[0] = 0;
+  reconcileAutoGray(P, m);
+  assert.equal(m.tcGrays[0], BLACK);
+  assert.equal(m.autoTCG[0], 0);
+  assert.equal(m.tcGrays[1], WHITE);
+  assert.equal(m.autoTCG[1], 1);
+
+  // Flip G0 manually to WHITE -> G1 auto-flips to BLACK
+  m.tcGrays[0] = WHITE;
+  reconcileAutoGray(P, m);
+  assert.equal(m.tcGrays[1], BLACK);
+  assert.equal(m.autoTCG[1], 1);
+
+  // Manual label is NEVER overwritten even if connected to a conflicting regular clue
+  m.tcGrays[0] = BLACK;
+  m.autoTCG[0] = 0;
+  m.edges[e4(0, 1, 0, 2)] = 1; // conflicts with A=(0,1)
+  reconcileAutoGray(P, m);
+  assert.equal(m.tcGrays[0], BLACK, 'manual label must not be overwritten');
+  assert.equal(m.autoTCG[0], 0);
+  assert.equal(m.tcGrays[1], 0, 'conflicted component must not auto-label downstream gray badges');
+  assert.equal(m.autoTCG[1], 0);
+
+  // 6. Invalid turn on a badge suppresses auto-detection on that component
+  m.tcGrays[0] = 0;
+  m.autoTCG[0] = 0;
+  m.edges[e4(0, 2, 1, 2)] = 1; // turns/branches at G0=(0,2)
+  reconcileAutoGray(P, m);
+  assert.equal(m.tcGrays[0], 0);
+  assert.equal(m.tcGrays[1], 0);
 });

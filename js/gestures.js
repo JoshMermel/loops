@@ -121,7 +121,7 @@ export function createGestureController({
       const next = reverse ? cycleGrayLabelReverse(prev) : cycleGrayLabel(prev);
       arr[idx] = next;
       if (autoArr) autoArr[idx] = 0;
-      const defer = !reverse && prev === 0 && next === WHITE && settings.autoX;
+      const defer = !reverse && prev === 0 && next === WHITE && (settings.autoX || P.hasGrayTurncoat);
       if (defer) {
         autoGrace.schedule(key, commitAutoGrace);
       } else {
@@ -152,7 +152,7 @@ export function createGestureController({
     // Brief grace period on empty -> line so double-tapping to place an X doesn't flash Auto-X / Auto-Shade / .done dimming
     const isTapToLine = prev === 0 && next === 1 && !isSolved(P, m.edges);
     if (isTapToLine && onDeferDone) onDeferDone();
-    const defer = isTapToLine && (settings.autoX || settings.autoShade);
+    const defer = isTapToLine && (settings.autoX || settings.autoShade || P.hasGrayTurncoat);
     if (defer) {
       autoGrace.schedule(key, commitAutoGrace);
     } else {

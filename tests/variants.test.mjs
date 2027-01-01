@@ -165,7 +165,7 @@ test('startup static import graph from js/main.js excludes worker-only rules and
   }
   let totalBytes = 0;
   for (const mod of seen) totalBytes += fs.statSync(path.join(root, mod)).size;
-  assert.ok(totalBytes <= 890 * 1024, `startup JS weight regression: ${(totalBytes / 1024).toFixed(1)} KB exceeds 890 KB ceiling`);
+  assert.ok(totalBytes <= 900 * 1024, `startup JS weight regression: ${(totalBytes / 1024).toFixed(1)} KB exceeds 900 KB ceiling`);
 });
 
 test('RULE_NAMES covers every non-free rule in RULES with unique player-friendly names and no orphans', async () => {

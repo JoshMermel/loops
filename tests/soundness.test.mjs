@@ -180,6 +180,13 @@ test('cross-genre soundness: Auto-X/Auto-Shade, live clueStates, and multi-solut
             }
           }
         }
+        if (P.hasGrayTurncoat && sd.tcColor && m.tcGrays) {
+          for (let k = 0; k < P.tcGrays.length; k++) {
+            if (m.tcGrays[k]) {
+              assert.equal(m.tcGrays[k], sd.tcColor[P.tcGrays[k]], `[AutoGray-Turncoat] ${relFile} ${raw.name} wrong autoTCG at k=${k}`);
+            }
+          }
+        }
         assert.equal(clueStates(P, m).includes('bad'), false, `[clueStates-Masyu] ${relFile} ${raw.name} false bad`);
         const allDrawn = onEdges.every((x) => m.edges[x] === 1);
         if (!allDrawn) {

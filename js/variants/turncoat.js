@@ -216,6 +216,7 @@ export function analyzeTurncoatPaths(P, e, tcColor = null) {
   const badSet = new Set();
   const endpoints = new Map();
   const cycles = [];
+  const components = [];
 
   const getType = (k) => {
     const tc = turncoat[k];
@@ -255,6 +256,7 @@ export function analyzeTurncoatPaths(P, e, tcColor = null) {
   const traceComponent = (startU, startD, isCycle) => {
     let cur = startU;
     let dir = startD;
+    let compBad = !isCycle && deg[startU] > 2;
     let segIdx = 0;
     let segHasClue = false;
     let segType = '';
@@ -277,6 +279,7 @@ export function analyzeTurncoatPaths(P, e, tcColor = null) {
     const addClue = (u) => {
       const k = turncoatAtCell[u];
       if (k < 0 || k === segLastIdx) return;
+      if (badSet.has(k)) compBad = true;
       const t = getType(k);
       if (visitedClues) visitedClues.add(k);
       compClues.push(k, cluedSegCount);
@@ -286,6 +289,7 @@ export function analyzeTurncoatPaths(P, e, tcColor = null) {
       }
       if (t) {
         if (segType && segType !== t) {
+          compBad = true;
           noteConflict({
             kind: 'mixedShaft',
             tcIdx: segFirstKnownIdx,
@@ -311,6 +315,7 @@ export function analyzeTurncoatPaths(P, e, tcColor = null) {
           if (compParity < 0) {
             compParity = p;
           } else if (compParity !== p) {
+            compBad = true;
             noteConflict({
               kind: 'sameTurn',
               tcIdx: lastKnownIdx,
@@ -341,7 +346,7 @@ export function analyzeTurncoatPaths(P, e, tcColor = null) {
       cur = nb[cur * 4 + dir];
       addClue(cur);
 
-      if (deg[cur] !== 2) { finishSeg(); break; }
+      if (deg[cur] !== 2) { if (deg[cur] > 2) compBad = true; finishSeg(); break; }
       const xFwd = ed[cur * 4 + dir];
       if (xFwd >= 0 && e[xFwd] === E_ON) {
         if (isCycle && cur === startU) { finishSeg(); break; }
@@ -353,7 +358,7 @@ export function analyzeTurncoatPaths(P, e, tcColor = null) {
       const c4 = cur * 4;
       if (ed[c4 + p0] >= 0 && e[ed[c4 + p0]] === E_ON) dir = p0;
       else if (ed[c4 + p1] >= 0 && e[ed[c4 + p1]] === E_ON) dir = p1;
-      else break;
+      else { compBad = true; break; }
       segIdx++;
       segHasClue = false;
       segType = '';
@@ -365,6 +370,7 @@ export function analyzeTurncoatPaths(P, e, tcColor = null) {
 
     if (isCycle) {
       if (cluedSegCount >= 2 && (cluedSegCount & 1) === 1) {
+        compBad = true;
         noteConflict({
           kind: 'oddCycle',
           tcIdx: lastCluedLastIdx,
@@ -375,8 +381,10 @@ export function analyzeTurncoatPaths(P, e, tcColor = null) {
         });
       }
       cycles.push({ visitedClues, edgeCount, cluedSegCount, compParity, compClues });
+      if (compClues.length) components.push({ compParity, compClues, compBad });
       return;
     }
+    if (compClues.length) components.push({ compParity, compClues, compBad });
 
     const effFirstType = compParity >= 0 ? (compParity === 0 ? 'A' : 'B') : '';
     const effLastType = compParity >= 0 ? (((compParity ^ ((cluedSegCount - 1) & 1)) === 0) ? 'A' : 'B') : '';
@@ -430,7 +438,44 @@ export function analyzeTurncoatPaths(P, e, tcColor = null) {
     if (!visE[ed[u4 + d0]]) traceComponent(u, d0, true);
   }
 
-  return { conflict, badSet, endpoints, cycles };
+  return { conflict, badSet, endpoints, cycles, components };
+}
+
+/**
+ * Zero-spoiler auto-detected gray Turncoat labels from drawn loop segments (`cur.edges === 1`)
+ * and manual gray labels (`autoTCG === 0`), reusing `analyzeTurncoatPaths`.
+ */
+export function autoTurncoatGrays(P, cur) {
+  if (!P || !P.hasGrayTurncoat || !P.tcGrays || !P.tcGrays.length) return null;
+  const { N, turncoat, tcGrays, tcGrayAt } = P;
+  const nG = tcGrays.length;
+  const out = new Uint8Array(nG);
+  if (!cur.edges) return out;
+  let manualColor = null;
+  if (cur.tcGrays) {
+    const autos = cur.autoTCG;
+    for (let k = 0; k < nG; k++) {
+      const lbl = cur.tcGrays[k];
+      if ((lbl === WHITE || lbl === BLACK) && !(autos && autos[k])) {
+        if (!manualColor) manualColor = new Uint8Array(N);
+        manualColor[tcGrays[k]] = lbl;
+      }
+    }
+  }
+  const { components } = analyzeTurncoatPaths(P, cur.edges, manualColor);
+  const mask = new Uint8Array(nG);
+  for (let ci = 0; ci < components.length; ci++) {
+    const { compParity, compClues, compBad } = components[ci];
+    if (compBad || compParity < 0) continue;
+    for (let i = 0; i < compClues.length; i += 2) {
+      const tc = turncoat[compClues[i]];
+      if (tc.t !== 'G') continue;
+      const gk = tcGrayAt[tc.cell];
+      if (gk >= 0) mask[gk] |= ((compParity ^ (compClues[i + 1] & 1)) === 0) ? WHITE : BLACK;
+    }
+  }
+  for (let k = 0; k < nG; k++) if (mask[k] === WHITE || mask[k] === BLACK) out[k] = mask[k];
+  return out;
 }
 
 /**
@@ -636,11 +681,18 @@ export const turncoatVariant = {
     const dMain = diamondPath(dOut);
     const dIn = diamondPath(dOut * 0.44);
     const sqH = r * 0.98;
-    const sqHaloH = sqH + 1.8;
     const sqRx = (r * 0.22).toFixed(2);
-    const sqFrameH = r * 1.26;
+    const rectTag = (cls, h, rx = sqRx) => `<rect class="${cls}" x="${(-h).toFixed(2)}" y="${(-h).toFixed(2)}" width="${(h * 2).toFixed(2)}" height="${(h * 2).toFixed(2)}" rx="${rx}"/>`;
+    const sqFrame = rectTag('tc-gray-frame', r * 1.26);
+    const sqAutoHalo = rectTag('tc-halo', r * 1.18 + 1.6, (r * 0.32).toFixed(2));
+    const sqAutoPlate = rectTag('tc-auto-plate', r * 1.18);
+    const rAuto = (r * 0.78).toFixed(2);
+    const rAutoCore = (r * 0.28).toFixed(2);
+    const dAutoMain = diamondPath(dOut * 0.80);
+    const dAutoIn = diamondPath(dOut * 0.80 * 0.44);
     const qFs = (S * 0.33).toFixed(1);
     const tcGrays = marks && marks.tcGrays ? marks.tcGrays : null;
+    const autoTCG = marks && marks.autoTCG ? marks.autoTCG : null;
     const tcGrayAt = P.tcGrayAt || null;
 
     for (let k = 0; k < P.turncoat.length; k++) {
@@ -648,33 +700,29 @@ export const turncoatVariant = {
       const cx = vx(cl.c), cy = vy(cl.r);
       let effT = cl.t;
       let labeled = '';
+      let isAuto = false;
       if (cl.t === 'G' && tcGrays && tcGrayAt) {
         const gk = tcGrayAt[cl.cell];
         const lbl = gk >= 0 ? tcGrays[gk] : 0;
-        if (lbl === WHITE) { effT = 'A'; labeled = ' tc-labeled'; }
-        else if (lbl === BLACK) { effT = 'B'; labeled = ' tc-labeled'; }
+        if (lbl === WHITE || lbl === BLACK) {
+          effT = lbl === WHITE ? 'A' : 'B';
+          isAuto = Boolean(autoTCG && autoTCG[gk]);
+          labeled = isAuto ? ' tc-labeled tc-auto' : ' tc-labeled';
+        }
       }
       const kind = effT === 'A' ? 'a' : effT === 'B' ? 'b' : 'g';
       const st = states[k] === 'bad' && show.has(`tc${k}`) ? ' bad' : '';
       g += `<g class="tc-badge tc-${kind}${labeled}${st}" transform="translate(${cx.toFixed(1)},${cy.toFixed(1)})">`;
       if (effT === 'A') {
-        g += `<circle class="tc-halo" r="${rHalo}"/>`;
-        if (labeled) {
-          g += `<rect class="tc-gray-frame" x="${(-sqFrameH).toFixed(2)}" y="${(-sqFrameH).toFixed(2)}" width="${(sqFrameH * 2).toFixed(2)}" height="${(sqFrameH * 2).toFixed(2)}" rx="${sqRx}"/>`;
-        }
-        g += `<circle class="tc-outer" r="${rStr}"/>`;
-        g += `<circle class="tc-core" r="${rCore}"/>`;
+        g += isAuto
+          ? `${sqAutoHalo}${sqAutoPlate}<circle class="tc-outer" r="${rAuto}"/><circle class="tc-core" r="${rAutoCore}"/>`
+          : `<circle class="tc-halo" r="${rHalo}"/>${labeled ? sqFrame : ''}<circle class="tc-outer" r="${rStr}"/><circle class="tc-core" r="${rCore}"/>`;
       } else if (effT === 'B') {
-        g += `<path class="tc-halo" d="${dHalo}"/>`;
-        if (labeled) {
-          g += `<rect class="tc-gray-frame" x="${(-sqFrameH).toFixed(2)}" y="${(-sqFrameH).toFixed(2)}" width="${(sqFrameH * 2).toFixed(2)}" height="${(sqFrameH * 2).toFixed(2)}" rx="${sqRx}"/>`;
-        }
-        g += `<path class="tc-outer" d="${dMain}"/>`;
-        g += `<path class="tc-core" d="${dIn}"/>`;
+        g += isAuto
+          ? `${sqAutoHalo}${sqAutoPlate}<path class="tc-outer" d="${dAutoMain}"/><path class="tc-core" d="${dAutoIn}"/>`
+          : `<path class="tc-halo" d="${dHalo}"/>${labeled ? sqFrame : ''}<path class="tc-outer" d="${dMain}"/><path class="tc-core" d="${dIn}"/>`;
       } else {
-        g += `<rect class="tc-halo" x="${(-sqHaloH).toFixed(2)}" y="${(-sqHaloH).toFixed(2)}" width="${(sqHaloH * 2).toFixed(2)}" height="${(sqHaloH * 2).toFixed(2)}" rx="${(r * 0.28).toFixed(2)}"/>`;
-        g += `<rect class="tc-outer" x="${(-sqH).toFixed(2)}" y="${(-sqH).toFixed(2)}" width="${(sqH * 2).toFixed(2)}" height="${(sqH * 2).toFixed(2)}" rx="${sqRx}"/>`;
-        g += `<text class="tc-q" x="0" y="0.5" font-size="${qFs}">?</text>`;
+        g += `${rectTag('tc-halo', sqH + 1.8, (r * 0.28).toFixed(2))}${rectTag('tc-outer', sqH)}<text class="tc-q" x="0" y="0.5" font-size="${qFs}">?</text>`;
       }
       g += '</g>';
     }
