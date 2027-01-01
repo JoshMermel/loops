@@ -277,7 +277,7 @@ function generateSkewedSwitchbackPuzzle({
     }
 
     if (Date.now() >= deadline) break;
-    const effMaxClues = (curRated.solved && curRated.tier === 'Medium' && N >= 64)
+    const effMaxClues = (curRated.solved && (curRated.tier === 'Medium' || curRated.tier === 'Hard') && N >= 64)
       ? Math.min(maxClues, Math.floor(N * 0.285))
       : maxClues;
     if (activeCount < minClues || activeCount > effMaxClues || curMin < minMinority || curMaj < curMin * minRatio) continue;
@@ -483,8 +483,10 @@ export function generateSwitchbackPuzzle({
       if (!activeU[ui]) continue;
       for (const idx of units[ui].idxs) fin.push(sbInit[idx]);
     }
-    const effMaxClues = (curRated.solved && curRated.tier === 'Medium' && N >= 64)
-      ? Math.min(maxClues, Math.floor(N * 0.285))
+    const effMaxClues = (curRated.solved && N >= 64)
+      ? (curRated.tier === 'Hard'
+        ? Math.min(maxClues, Math.floor(N * 0.27))
+        : (curRated.tier === 'Medium' ? Math.min(maxClues, Math.floor(N * 0.285)) : maxClues))
       : maxClues;
     if (fin.length < minClues || fin.length > effMaxClues || uCount < minEach || sCount < minEach) continue;
 

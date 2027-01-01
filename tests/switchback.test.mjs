@@ -403,6 +403,7 @@ test('generatePuzzle switchback Hard polish leaves no single removable same-tier
   assert.ok(p, 'generated Hard 8x8 switchback');
   assert.equal(p.tier, 'Hard');
   const sb = p.switchback;
+  assert.ok(sb.length <= 17, `expected <= 17 badges for 8x8 Hard, got ${sb.length}`);
   const nU = sb.filter((c) => c.t === 'U').length;
   const nS = sb.filter((c) => c.t === 'S').length;
   assert.ok(nU >= 3 && nS >= 3);
