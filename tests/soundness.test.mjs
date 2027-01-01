@@ -80,7 +80,7 @@ function ruleAppliesTo(rule, P, st) {
   if (rule.free || rule.usesUniqueness) return false;
   if (rule.grayOnly && !st.hasGray) return false;
   if (rule.active && !rule.active(P, st)) return false;
-  return ruleApplies(P, rule);
+  return ruleApplies(rule, P, st);
 }
 
 function checkSetAgainstSols(P, sols, [kind, idx, val]) {
@@ -118,7 +118,7 @@ const SAMPLE_BOOK_IDS = [
   'balance-8x8-hard', 'balance-unnumbered-8x8',
   'blockslither-jigsaw-8x8', 'blockslither-jigsaw-10x10', 'blockslither-pentomino', 'blockslither-quad-12x12',
   'myopia-8x8', 'simple-uchisoto-8x8',
-  'entryexit-8x8', 'doubleback-8x8', 'detour-8x8', 'dotchi-8x8', 'waterwalk-8x8', 'vslither-7x7', 'mukkonn-8x8', 'maxiloop-8x8', 'switchback-8x8', 'turncoat-8x8', 'turncoat-gray-8x8',
+  'entryexit-8x8', 'doubleback-8x8', 'detour-8x8', 'dotchi-8x8', 'waterwalk-8x8', 'vslither-7x7', 'mukkonn-8x8', 'maxiloop-8x8', 'switchback-8x8', 'innieoutie-8x8', 'turncoat-8x8', 'turncoat-gray-8x8', 'corridorelbow-8x8',
   'hybrid-corral-slither', 'hybrid-castle-masyu',
 ];
 
@@ -134,6 +134,7 @@ test('cross-genre soundness: Auto-X/Auto-Shade, live clueStates, and multi-solut
 
   let multiBoards = 0;
   let ruleChecks = 0;
+  let imagineChecks = 0;
   let autoChecks = 0;
   let cascadeDeductions = 0;
   const rulesExercised = new Set();
@@ -240,12 +241,17 @@ test('cross-genre soundness: Auto-X/Auto-Shade, live clueStates, and multi-solut
             }
           }
           const img = bestImagine(P, work, { costCap: 90, stepCache });
-          if (img && img.sets) {
+          if (img) {
+            imagineChecks++;
             rulesExercised.add(img.rule);
-            for (const s of img.sets) {
-              const bad = checkSetAgainstSols(P, sols, s);
-              assert.equal(bad, null, `[IMAGINE ${img.rule}] ${relFile} ${raw.name} (${tag}, ${sols.length} sols): ${bad}`);
-            }
+            const isGray = img.grayCell !== undefined && img.grayCell >= 0;
+            const isShGray = isGray && P.hasGrayShingoki && P.shGrayAt[img.grayCell] >= 0;
+            const isTcGray = isGray && !isShGray && P.hasGrayTurncoat && P.tcGrayAt[img.grayCell] >= 0;
+            const imgSet = isGray
+              ? [isTcGray ? 'tcg' : isShGray ? 'sg' : 'g', img.grayCell, img.deduce]
+              : ['e', img.edge, img.deduce];
+            const bad = checkSetAgainstSols(P, sols, imgSet);
+            assert.equal(bad, null, `[IMAGINE ${img.rule}] ${relFile} ${raw.name} (${tag}, ${sols.length} sols): ${bad}`);
           }
         }
 
@@ -267,6 +273,7 @@ test('cross-genre soundness: Auto-X/Auto-Shade, live clueStates, and multi-solut
 
   assert.ok(multiBoards >= 20, `expected >= 20 multi-solution boards checked, got ${multiBoards}`);
   assert.ok(ruleChecks >= 500, `expected >= 500 rule checks, got ${ruleChecks}`);
+  assert.ok(imagineChecks > 0, `expected > 0 lookahead checks, got ${imagineChecks}`);
   assert.ok(cascadeDeductions >= 300, `expected >= 300 cascaded multi-solution deductions, got ${cascadeDeductions}`);
   assert.ok(rulesExercised.size >= 35, `expected >= 35 distinct rules exercised, got ${rulesExercised.size}`);
   assert.ok(autoChecks >= 150, `expected >= 150 autoX/clueState checks, got ${autoChecks}`);
