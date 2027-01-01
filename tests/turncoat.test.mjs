@@ -21,6 +21,7 @@ import {
   TURNCOAT_RULES, findTcAxisColorReach, findTcGrayColorReach, findTcColorReach, turncoatContradiction,
 } from '../js/variants/turncoat_rules.js';
 import { explainStep } from '../js/explain.js';
+import { findSymmetry } from '../js/symmetry.js';
 import { generatePuzzle } from '../js/generator.js';
 import { randomLoop } from '../js/gen/core.js';
 import { allowedTurncoat } from '../js/gen/turncoat.js';
@@ -930,4 +931,62 @@ test('reconcileAutoGray auto-detects Turncoat gray badges from drawn paths, unwi
   reconcileAutoGray(P, m);
   assert.equal(m.tcGrays[0], 0);
   assert.equal(m.tcGrays[1], 0);
+});
+
+test('findSymmetry guards gray Turncoat color copy on all-gray boards and separates seenTcGray from seenShGray', () => {
+  // 1. All-gray 5x5 rot180-symmetric board with a unique 6-segment loop:
+  //    (0,1) and its rot180 partner (4,3) sit 3 clued segments apart and MUST have opposite colors.
+  //    Without any colored badge to pin global A/B parity, findSymmetry must NOT copy tcColor.
+  const allGray = compile({
+    name: 'TCG-SYM-ALLGRAY',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    voids: [{ r: 0, c: 3 }, { r: 0, c: 4 }, { r: 4, c: 0 }, { r: 4, c: 1 }],
+    turncoat: [
+      { r: 0, c: 1, t: 'G' },
+      { r: 1, c: 3, t: 'G' },
+      { r: 2, c: 0, t: 'G' },
+      { r: 2, c: 4, t: 'G' },
+      { r: 3, c: 1, t: 'G' },
+      { r: 4, c: 3, t: 'G' },
+    ],
+  });
+  assert.equal(solve(allGray, { limit: 5 }).count, 1);
+  const stAll = initialState(allGray);
+  stAll.tcColor[0 * 5 + 1] = WHITE;
+  const allHits = findSymmetry(allGray, stAll);
+  const badCopy = allHits.some((h) => h.sets.some(([k, idx]) => k === 'tcg' && idx === 4 * 5 + 3));
+  assert.equal(badCopy, false, 'findSymmetry must not copy tcColor when all Turncoat badges are gray');
+
+  // 2. When at least one colored badge pins parity under symmetry, gray Turncoat copy IS allowed,
+  //    and sharing a cell with a gray Shingoki circle must not suppress the Turncoat copy.
+  const hybridSym = compile({
+    name: 'TCG-SYM-HYBRID',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    turncoat: [
+      { r: 0, c: 2, t: 'A' },
+      { r: 4, c: 2, t: 'A' },
+      { r: 2, c: 0, t: 'G' },
+      { r: 2, c: 4, t: 'G' },
+    ],
+    shingoki: [
+      { r: 2, c: 0, t: 'G', n: 4 },
+      { r: 2, c: 4, t: 'G', n: 4 },
+    ],
+  });
+  const stHyb = initialState(hybridSym);
+  stHyb.shColor[2 * 5 + 0] = WHITE;
+  stHyb.tcColor[2 * 5 + 0] = BLACK;
+  const hybHits = findSymmetry(hybridSym, stHyb);
+  assert.ok(
+    hybHits.some((h) => h.sets.some(([k, idx, v]) => k === 'sg' && idx === 2 * 5 + 4 && v === WHITE)),
+    'expected Shingoki gray symmetry copy at (2,4)',
+  );
+  assert.ok(
+    hybHits.some((h) => h.sets.some(([k, idx, v]) => k === 'tcg' && idx === 2 * 5 + 4 && v === BLACK)),
+    'expected Turncoat gray symmetry copy at (2,4) even when Shingoki gray also copied there',
+  );
 });

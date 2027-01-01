@@ -85,6 +85,7 @@ export function findSymmetry(P, st, opts) {
   const seenEdge = new Set();
   const seenGray = new Set();
   const seenShGray = new Set();
+  const seenTcGray = new Set();
 
   // 1. Direct mirror/rotation copy of known edges and resolved gray circles
   for (const sym of syms) {
@@ -130,13 +131,13 @@ export function findSymmetry(P, st, opts) {
         }
       }
     }
-    if (st.hasGrayTurncoat && st.tcColor) {
+    if (st.hasGrayTurncoat && st.tcColor && P.turncoat.length > P.tcGrays.length) {
       for (const i of P.tcGrays) {
         const cv = st.tcColor[i];
         if (cv !== WHITE && cv !== BLACK) continue;
         const ti = cellMap[i];
-        if (ti !== i && st.tcColor[ti] === GRAY && !seenShGray.has(ti)) {
-          seenShGray.add(ti);
+        if (ti !== i && st.tcColor[ti] === GRAY && !seenTcGray.has(ti)) {
+          seenTcGray.add(ti);
           out.push({
             sets: [['tcg', ti, cv]],
             info: { kind: 'copy', sym: sym.id, srcCell: i, dstCell: ti, grayVal: cv },

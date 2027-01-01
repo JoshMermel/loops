@@ -2384,7 +2384,10 @@ function runFreeBookkeeping(P, st, bookkeeping = null, limit = NUM_FREE, seedCel
       const face = st.face;
       const syncOpts = stepCache ? { stepCache } : null;
       for (let pass = 0; pass < 64; pass++) {
-        if (stepCache) stepCache.autoFaceSynced = false;
+        if (stepCache) {
+          stepCache.autoFaceSynced = false;
+          stepCache._autoFaceView = null;
+        }
         syncAutoFace(P, st, syncOpts);
         let faceEdgeOff = false;
         for (let i = 0; i < nDual; i++) {
@@ -2403,7 +2406,10 @@ function runFreeBookkeeping(P, st, bookkeeping = null, limit = NUM_FREE, seedCel
         }
         if (faceEdgeOff) {
           if (bookkeeping) bookkeeping.faceSameOff = true;
-          if (stepCache) stepCache.autoFaceSynced = false;
+          if (stepCache) {
+            stepCache.autoFaceSynced = false;
+            stepCache._autoFaceView = null;
+          }
           drainQ();
         } else {
           break;

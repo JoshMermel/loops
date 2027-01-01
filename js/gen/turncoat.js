@@ -191,7 +191,7 @@ function generateGrayTurncoatPuzzle({
       baseEffMax = baseMed ? 1 : 2;
     }
 
-    const baseDeadline = Math.min(deadline, Date.now() + 2500);
+    const baseDeadline = Number.isFinite(deadline) ? Math.min(deadline, Date.now() + 2500) : Infinity;
     const base = generateTurncoatPuzzle({
       rows, cols, style: useSkew ? 'turncoat-skew' : 'turncoat', layout: 'none', rand,
       deadline: baseDeadline, maxAttempts: 45,

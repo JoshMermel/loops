@@ -599,6 +599,7 @@ export function syncAutoFace(P, st, opts = null) {
   if (sc) {
     sc.autoFaceSynced = true;
     sc.autoFaceConflict = conflict;
+    sc._autoFaceView = null;
   }
   return { conflict };
 }

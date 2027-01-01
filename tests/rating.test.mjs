@@ -2112,3 +2112,28 @@ test('straightFaceCut (w=54) resolves straight-through clues across Masyu, Mid-l
   const expS = explainStep(Ps, { rule: 'straightFaceCut', sets: hS[0].sets, info: hS[0].info }, stS);
   assert.ok(expS.text.includes('Imagine the white Shingoki 2 at C3 goes vertically'), expS.text);
 });
+
+test('syncAutoFace clears stale stepCache._autoFaceView cached before sync', async () => {
+  const { syncAutoFace, getAutoFaceView } = await import('../js/dual_solver.js');
+  const P = compile({ name: 'afv_stale', rows: 4, cols: 4, clues: [] });
+  const st = initialState(P);
+  st.face = new Uint8Array(9);
+  const stepCache = {};
+  const opts = { stepCache };
+
+  // Populate read-only _autoFaceView before any edges are drawn
+  const before = getAutoFaceView(P, st, opts);
+  assert.equal(before.face[0], 0);
+  assert.ok(stepCache._autoFaceView, 'expected getAutoFaceView to populate _autoFaceView');
+
+  // Mutate board and syncAutoFace — must invalidate _autoFaceView so future cache resets never read stale face
+  st.e[P.ed[0 * 4 + 1]] = E_ON; // top border edge of face (0,0) -> face (0,0) becomes FACE_IN
+  syncAutoFace(P, st, opts);
+  assert.equal(stepCache._autoFaceView, null, 'syncAutoFace must clear stale _autoFaceView');
+  assert.equal(st.face[0], FACE_IN);
+
+  // Even if autoFaceSynced is later cleared, getAutoFaceView must recompute from updated state
+  stepCache.autoFaceSynced = false;
+  const after = getAutoFaceView(P, st, opts);
+  assert.equal(after.face[0], FACE_IN);
+});
