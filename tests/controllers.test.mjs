@@ -677,3 +677,103 @@ test('custom puzzle upsert/delete merges across tabs, syncs via storage, and war
   assert.equal(capped.length, 80);
   assert.ok(tabA.toasts.some((m) => /80/i.test(m) && /oldest|drop|limit/i.test(m)), `expected 80-limit notice, got: ${JSON.stringify(tabA.toasts)}`);
 });
+
+test('undo history on a turned (rotated) board survives leaving the puzzle and returning in rotated or canonical orientation', async () => {
+  const store = createStore(makeMemoryStorage());
+  const progress = createProgressTracker(store, (k, v) => store.set(k, v));
+  const sessionHistory = createSessionHistory(5);
+  const tall1 = compile({ name: 'TALL-1', rows: 6, cols: 4, clues: [{ r: 0, c: 0, t: 'B' }] });
+  const tall2 = compile({ name: 'TALL-2', rows: 6, cols: 4, clues: [{ r: 1, c: 1, t: 'W' }] });
+
+  const navState = {
+    books: [{ id: 'tall', name: 'Tall', puzzles: [tall1, tall2], count: 2 }],
+    loaded: new Map(),
+    book: null,
+    idx: 0,
+    baseP: null,
+    rotP: null,
+    rotated: false,
+    rotOverride: true, // force rotated 90° CW
+    P: null,
+    marks: null,
+    undo: [],
+    redo: [],
+    pending: null,
+    dragStack: [],
+    drawMode: null,
+    facePaintVal: null,
+    lastCell: -1,
+    solved: false,
+    hint: null,
+  };
+  const settings = { autoX: false, autoShade: false };
+  const grace = makeManualGrace();
+  const gc = createGestureController({
+    state: navState,
+    settings,
+    autoGrace: grace,
+    isBoardGesturing: () => false,
+    getBoardInfo: () => null,
+    save: () => progress.saveMarks(navState.baseP, navState.rotP, navState.rotated, navState.marks),
+    refresh: () => {},
+    updateButtons: () => {},
+  });
+  const nav = createNavigator({
+    state: navState,
+    store,
+    progress,
+    sessionHistory,
+    fetchText: async () => '',
+    persistProgress: (k, v) => store.set(k, v),
+    toast: () => {},
+    loadMarks: (puz) => progress.loadMarks(puz, { autoX: false, autoShade: false }),
+    getViewportSpace: () => ({ availW: 900, availH: 400 }),
+  });
+
+  await nav.openBook('tall', 0);
+  navState.rotOverride = true;
+  nav.openPuzzle(0);
+  assert.equal(navState.rotated, true, 'tall puzzle should open rotated when rotOverride=true');
+  assert.equal(navState.P.rows, 4);
+  assert.equal(navState.P.cols, 6);
+
+  // Make two moves on the rotated board: edge (0,0)-(0,1) and edge (0,1)-(0,2) in rotated coordinates
+  const eA = navState.P.ed[(0 * 6 + 0) * 4 + 1];
+  const eB = navState.P.ed[(0 * 6 + 1) * 4 + 1];
+  gc.startGesture();
+  gc.cycleEdge(eA);
+  gc.endGesture(false);
+  gc.startGesture();
+  gc.cycleEdge(eB);
+  gc.endGesture(false);
+  assert.equal(navState.marks.edges[eA], 1);
+  assert.equal(navState.marks.edges[eB], 1);
+  assert.equal(navState.undo.length, 2);
+
+  // Leave puzzle 0 for puzzle 1 (stashes rotated undo stack into canonical orientation)
+  nav.openPuzzle(1);
+  assert.equal(navState.idx, 1);
+
+  // Return to puzzle 0 STILL rotated -> undo must revert eB first, then eA
+  nav.openPuzzle(0);
+  assert.equal(navState.rotated, true);
+  assert.equal(navState.undo.length, 2);
+  assert.equal(navState.marks.edges[eA], 1);
+  assert.equal(navState.marks.edges[eB], 1);
+
+  gc.undo();
+  assert.equal(navState.marks.edges[eB], 0, 'first undo on returned rotated board must clear second move eB');
+  assert.equal(navState.marks.edges[eA], 1, 'first undo must keep first move eA');
+
+  // Leave again and return UNROTATED (canonical): remaining eA in rotated coords is vertical edge (0,3)-(1,3) in canonical 6x4!
+  // Wait: CW rotation maps canonical (r, c) -> rotated (c, R-1-r); inverse maps rotated (0,0)->(5,0) and (0,1)->(4,0).
+  const canonEA = tall1.ed[(4 * 4 + 0) * 4 + 2]; // vertical edge (4,0)-(5,0)
+  nav.openPuzzle(1);
+  navState.rotOverride = false;
+  nav.openPuzzle(0);
+  assert.equal(navState.rotated, false);
+  assert.equal(navState.marks.edges[canonEA], 1, 'canonical view must show first move on corresponding canonical edge');
+  gc.undo();
+  assert.equal(navState.marks.edges[canonEA], 0, 'undo in canonical view after stashing rotated history must clear canonEA');
+  assert.equal(navState.marks.edges.every((v) => v === 0), true, 'board must be pristine after undoing all moves');
+});
