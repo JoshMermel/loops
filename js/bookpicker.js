@@ -1,6 +1,7 @@
 // Pure Book Picker hierarchy & Browse Grid section models + thin DOM renderers.
 import { beyondHints } from './constants.js';
 import { isPuzzleSolved } from './session.js';
+import { usesSquareDims } from './navigation.js';
 
 export function bookPathOf(b) {
   const p = [b.group || 'Your files'];
@@ -310,6 +311,7 @@ export function renderBookPickerDom({
         const preset = builderPresetForPath(path);
         const build = el('button', 'bp-builder-btn', view.backPath ? '🛠 Build' : '🛠 Build custom');
         build.type = 'button';
+        build.setAttribute('data-action', 'open-builder');
         build.title = preset ? `Build a custom ${path.filter((p) => p !== 'Hybrids').join(' · ')} puzzle` : 'Build a custom puzzle';
         build.setAttribute('aria-label', build.title);
         build.addEventListener('click', () => onOpenBuilder(path, preset));
@@ -458,24 +460,8 @@ export function renderBookPickerDom({
 
 const TIER_ORDER = ['Beginner', 'Medium', 'Hard', 'Expert', 'Expert+ (beyond hints)'];
 
-const usesSquareDimsAny = (P) => {
-  if (!P) return false;
-  const has = (flag, field) => Boolean(P[flag] ?? (P[field] && P[field].length));
-  return Boolean(
-    (has('hasSlither', 'slither') || has('hasCorral', 'corral') || has('hasVslither', 'vslither'))
-    && !(P.clueCells ? P.clueCells.length : (P.clues && P.clues.length))
-    && !P.fullBoard && !has('hasVoids', 'voids')
-    && !has('hasMidloop', 'midloop') && !has('hasCastle', 'castle')
-    && !has('hasGeradeweg', 'geradeweg') && !has('hasShingoki', 'shingoki') && !has('hasBalance', 'balance')
-    && !has('hasMyopia', 'myopia') && !has('hasInout', 'inout') && !has('hasBlockSlither', 'blocks')
-    && !has('hasRegions', 'regions') && !has('hasWaterwalk', 'waterwalk')
-    && !has('hasSwitchback', 'switchback') && !has('hasInnieOutie', 'innieoutie') && !has('hasTurncoat', 'turncoat')
-    && !has('hasCorridorElbow', 'corridorelbow') && !has('hasMukkonn', 'mukkonn') && !has('hasDotchi', 'dotchi'),
-  );
-};
-
 const dimsLabelOf = (P) => {
-  const sq = usesSquareDimsAny(P);
+  const sq = usesSquareDims(P);
   return `${sq ? P.cols - 1 : P.cols}×${sq ? P.rows - 1 : P.rows}`;
 };
 

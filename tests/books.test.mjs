@@ -541,3 +541,39 @@ test('solutionSymmetryKey, buildBook solution-loop dedup/spacing, and measureOrd
   assert.equal(drift.pct, 50);
   assert.equal(drift.tierInversions, 1);
 });
+
+test('header dimensions via usesSquareDims match the grid size in every sized book title', async () => {
+  const { usesSquareDims } = await import('../js/navigation.js');
+  const manifest = JSON.parse(fs.readFileSync(new URL('../data/manifest.json', import.meta.url), 'utf8'));
+  let checked = 0;
+  for (const b of manifest.books) {
+    if (!b.file || b.id === 'armory' || b.id.endsWith('-stuck')) continue;
+    // Match parenthesized book size like "(7×7)" or "(10×16)", or standalone size at end of title
+    const mParen = b.name.match(/\((\d+)[×x](\d+)\)\s*$/);
+    const mBare = !mParen ? b.name.match(/\b(\d+)[×x](\d+)\b/) : null;
+    const m = mParen || mBare;
+    if (!m) continue;
+    checked++;
+    const expA = `${m[1]}×${m[2]}`;
+    const expB = `${m[2]}×${m[1]}`;
+    const rows = parseCsv(fs.readFileSync(new URL(`../${b.file}`, import.meta.url), 'utf8'));
+    const seen = new Set();
+    const compiledSizes = new Set();
+    for (const raw of rows) {
+      const sqRaw = usesSquareDims(raw);
+      const sizeKey = `${raw.cols}x${raw.rows}`;
+      if (!compiledSizes.has(sizeKey)) {
+        compiledSizes.add(sizeKey);
+        assert.equal(sqRaw, usesSquareDims(compile(raw)), `usesSquareDims mismatch raw vs compiled in ${b.id}`);
+      }
+      const w = sqRaw ? raw.cols - 1 : raw.cols;
+      const h = sqRaw ? raw.rows - 1 : raw.rows;
+      seen.add(`${w}×${h}`);
+    }
+    assert.ok(
+      seen.has(expA) || seen.has(expB),
+      `Book "${b.name}" (${b.id}) expects ${expA} in header, got: ${[...seen].join(', ')}`,
+    );
+  }
+  assert.ok(checked >= 100, `expected >= 100 sized books checked, got ${checked}`);
+});

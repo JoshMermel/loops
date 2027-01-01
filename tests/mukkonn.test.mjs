@@ -167,6 +167,7 @@ test('all 8 MUKKONN_RULES + imagineLocal are 100% sound on 150 random multi-solu
   const rand = makeRng(202612302);
   let multiBoards = 0;
   let totalDeductions = 0;
+  let imagineChecks = 0;
   const firedRules = new Map();
 
   for (let attempt = 0; attempt < 2500 && multiBoards < 150; attempt++) {
@@ -221,15 +222,13 @@ test('all 8 MUKKONN_RULES + imagineLocal are 100% sound on 150 random multi-solu
         }
       }
       const img = bestImagine(P, work, { costCap: 63, stepCache });
-      if (img && img.sets) {
+      if (img && img.edge >= 0) {
+        imagineChecks++;
         firedRules.set(img.rule, (firedRules.get(img.rule) || 0) + 1);
-        for (const [kind, idx, val] of img.sets) {
-          totalDeductions++;
-          if (kind !== 'e') continue;
-          for (let si = 0; si < sols.length; si++) {
-            if (val === E_ON) assert.equal(sols[si].e[idx], E_ON, `[${img.rule}] ${tag} e[${idx}]=ON disagreed`);
-            if (val === E_OFF) assert.notEqual(sols[si].e[idx], E_ON, `[${img.rule}] ${tag} e[${idx}]=OFF disagreed`);
-          }
+        totalDeductions++;
+        for (let si = 0; si < sols.length; si++) {
+          if (img.deduce === E_ON) assert.equal(sols[si].e[img.edge], E_ON, `[${img.rule}] ${tag} e[${img.edge}]=ON disagreed`);
+          if (img.deduce === E_OFF) assert.notEqual(sols[si].e[img.edge], E_ON, `[${img.rule}] ${tag} e[${img.edge}]=OFF disagreed`);
         }
       }
     }
@@ -237,6 +236,7 @@ test('all 8 MUKKONN_RULES + imagineLocal are 100% sound on 150 random multi-solu
 
   assert.ok(multiBoards >= 150, `expected >= 150 multi-solution boards, got ${multiBoards}`);
   assert.ok(totalDeductions >= 300, `expected >= 300 sound deductions, got ${totalDeductions}`);
+  assert.ok(imagineChecks > 0, `expected > 0 lookahead checks, got ${imagineChecks}`);
   assert.ok(firedRules.size >= 6, `expected >= 6 distinct rules exercised, got ${[...firedRules.keys()].join(', ')}`);
 });
 

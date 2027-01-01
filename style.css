@@ -888,6 +888,22 @@ svg [hidden] { display: none; }
   background: var(--text-primary); color: var(--bg-white); padding: 8px 14px; border-radius: 8px; cursor: pointer; z-index: 2500;
 }
 .toast[hidden] { display: none; }
+.storage-notice {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin: 0 auto 10px; padding: 8px 12px; max-width: 560px; border-radius: 8px;
+  font-size: 0.85rem; line-height: 1.35;
+  background: #fef3c7; color: #78350f; border: 1px solid #f59e0b;
+}
+.storage-notice[hidden] { display: none; }
+.storage-notice-text { flex: 1 1 auto; }
+.storage-notice-close {
+  flex: 0 0 auto; appearance: none; border: none; background: transparent; color: inherit;
+  font: inherit; font-weight: 700; line-height: 1; padding: 4px 6px; border-radius: 6px; cursor: pointer;
+}
+.storage-notice-close:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+:root[data-theme="dark"] .storage-notice {
+  background: #422006; color: #fde68a; border-color: #b45309;
+}
 .hint-slot { margin: 12px auto 0; width: min(560px, 94vw); overflow-anchor: none; }
 .toast.hint { text-align: left; width: min(560px, 94vw); line-height: 1.45; padding: 10px 14px; }
 .toast.below { position: static; transform: none; margin: 0; width: 100%; max-width: none; overflow-anchor: none; }

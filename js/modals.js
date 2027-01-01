@@ -86,14 +86,59 @@ export function createModalManager(containerEl, getById = (id) => document.getEl
   return { setupModal, registerModal, isOpen, closeTop, syncInert };
 }
 
+export function createStorageNotice({ el, dismissBtn } = {}) {
+  let active = false;
+  let dismissed = false;
+  const failedKeys = new Set();
+  const sync = () => {
+    if (el) el.hidden = !active || dismissed;
+  };
+  const show = () => {
+    active = true;
+    sync();
+  };
+  const clear = () => {
+    active = false;
+    dismissed = false;
+    failedKeys.clear();
+    sync();
+  };
+  const noteFailure = (key) => {
+    failedKeys.add(typeof key === 'string' && key ? key : '__storage__');
+    show();
+  };
+  const noteSuccess = (key) => {
+    if (!active) return;
+    if (typeof key === 'string' && key) failedKeys.delete(key);
+    if (failedKeys.size === 0) clear();
+  };
+  const dismiss = () => {
+    dismissed = true;
+    sync();
+  };
+  dismissBtn?.addEventListener('click', dismiss);
+  return {
+    show,
+    clear,
+    noteFailure,
+    noteSuccess,
+    dismiss,
+    isVisible: () => Boolean(active && !dismissed),
+  };
+}
+
 export function formatImportSummary(res) {
   const parts = [];
   if (res.solvedAdded) parts.push(`+${res.solvedAdded} solved`);
   const savesChanged = res.savesAdded + res.savesUpdated;
   if (savesChanged) parts.push(`${savesChanged} save${savesChanged === 1 ? '' : 's'}`);
+  if (res.customAdded) parts.push(`+${res.customAdded} custom`);
   const skipped = res.savesSkipped || 0;
   const skippedNote = skipped
     ? `Kept your current progress on ${skipped} puzzle${skipped === 1 ? '' : 's'} that differ from the backup.`
+    : '';
+  const droppedNote = res.customDropped
+    ? `Dropped ${res.customDropped} oldest custom puzzle${res.customDropped === 1 ? '' : 's'} to stay within the 80-puzzle limit.`
     : '';
   let summary;
   if (parts.length) {
@@ -103,6 +148,7 @@ export function formatImportSummary(res) {
   } else {
     summary = 'Backup imported — everything was already up to date.';
   }
+  if (droppedNote) summary = `${summary} ${droppedNote}`;
   return res.failed ? `${summary} Some saves could not fit in browser storage.` : summary;
 }
 

@@ -1,6 +1,6 @@
 // App controller: coordinates DOM wiring, hints, and extracted gestures/navigation/session/bookpicker/offline/modal modules.
 import {
-  isSolved, puzzleHash,
+  isSolved, puzzleHash, bookContentVersion,
 } from './core.js';
 import { TIER_INFO, beyondHints } from './constants.js';
 import {
@@ -30,7 +30,7 @@ import {
 } from './storage.js';
 import {
   KEY_SEEN_HELP, KEY_DARK, KEY_SOLVED, KEY_SOLVE_TIMES, KEY_ELAPSED_TIMES,
-  KEY_COLOR_LINES, KEY_PATH_PALETTE, KEY_AUTO_X, KEY_AUTO_SHADE,
+  KEY_CUSTOM_BOOK, KEY_COLOR_LINES, KEY_PATH_PALETTE, KEY_AUTO_X, KEY_AUTO_SHADE,
   KEY_INCREMENTAL_HINTS, KEY_SHOW_TIMER,
 } from './storage_keys.js';
 import { createSolveTimer } from './timer.js';
@@ -49,20 +49,22 @@ import {
   renderBookPickerDom, renderBrowseDom, pickRandomBook, pickRandomPuzzleIndex,
 } from './bookpicker.js';
 import { createOfflineUI } from './offline_ui.js';
-import { createModalManager, wirePrintModal, wireBackupButtons } from './modals.js';
+import { createModalManager, createStorageNotice, wirePrintModal, wireBackupButtons } from './modals.js';
 import { createCloudSync, loadFirebaseSdk, shouldAutoLoadFirebase } from './sync.js';
 
 const $ = (id) => document.getElementById(id);
 const MAX_HISTORY_PUZZLES = 30;
-let saveWarningShown = false;
 const store = createStore();
-const onStorageFull = () => {
-  if (!saveWarningShown) {
-    saveWarningShown = true;
-    toast('Could not save progress — browser storage is full.');
-  }
+const storageNotice = createStorageNotice({
+  el: $('storage-notice'),
+  dismissBtn: $('storage-notice-dismiss'),
+});
+const onStorageFull = (k) => { storageNotice.noteFailure(k); };
+const persistProgress = (k, v) => {
+  const ok = persistProgressTo(store, k, v, onStorageFull);
+  if (ok) storageNotice.noteSuccess(k);
+  return ok;
 };
-const persistProgress = (k, v) => persistProgressTo(store, k, v, onStorageFull);
 let cloudSync = null;
 const progress = createProgressTracker(store, persistProgress, {
   onSolved: (hash) => cloudSync?.pushSolved(hash),
@@ -185,7 +187,7 @@ const gestures = createGestureController({
   getBoardInfo: () => (board ? board.info : null),
   getInitialMarks: getPreloadedInitialMarks,
   save: () => save(),
-  refresh: () => refresh(),
+  refresh: (opts) => refresh(opts),
   updateButtons: () => updateButtons(),
   onMove: () => solveTimer.startIfNeeded(),
   onFirstMove: () => {
@@ -243,10 +245,14 @@ function syncCurrentPuzzleFromStorage() {
   const canonMarks = load(state.baseP);
   const nextMarks = state.rotated ? rotateMarksCW(state.baseP, state.rotP, canonMarks) : canonMarks;
   if (state.marks && sameMarks(state.marks, nextMarks)) return;
+  const wasSolved = state.solved;
   state.marks = nextMarks;
   state.undo = [];
   state.redo = [];
   state.solved = isSolved(state.P, state.marks.edges);
+  if (wasSolved !== state.solved) {
+    solveTimer.reloadFromStorage({ solved: state.solved, resetActive: true });
+  }
   refresh();
   toast('Updated board with changes from another tab.');
 }
@@ -309,7 +315,14 @@ window.addEventListener('pagehide', () => {
   solveTimer.pauseForBackground();
 });
 window.addEventListener('storage', (e) => {
-  if (!e || !state.baseP) return;
+  if (!e) return;
+  if (e.key === KEY_CUSTOM_BOOK || e.key === null) {
+    syncCustomBookFromStorage();
+    if (browseModal?.isOpen?.()) renderBrowse();
+    if (bookModal?.isOpen?.()) renderBookPicker([]);
+    if (e.key === KEY_CUSTOM_BOOK) return;
+  }
+  if (!state.baseP) return;
   if (e.key === saveKey(state.baseP)) {
     syncCurrentPuzzleFromStorage();
   } else if (e.key === KEY_SOLVE_TIMES || e.key === KEY_ELAPSED_TIMES) {
@@ -336,7 +349,7 @@ function toggleTurn() {
   fitBoard();
 }
 
-function refresh() {
+function refresh({ fromUndoRedo = false } = {}) {
   state.hint = null;
   cancelHint();
   hideToast();
@@ -349,7 +362,7 @@ function refresh() {
     if (settings.autoShade) paintSolvedFaces(state.P, state.marks);
     if (freshSolve && !board.gesture) {
       progress.markSolved(state.P, state.book);
-      solveTimer.onSolved();
+      solveTimer.onSolved({ record: !fromUndoRedo });
     }
   }
   state.solved = solved;
@@ -674,10 +687,19 @@ const nav = createNavigator({
   },
   onBookLoaded: () => syncBookButton(),
   onBooksChanged: () => renderBookPicker([]),
+  onCustomBookSynced: () => {
+    if (!state.book || state.book.id !== CUSTOM_BOOK_ID) return;
+    $('puz-num').value = state.idx + 1;
+    $('puz-num').max = state.book.puzzles.length;
+    $('puz-total').textContent = state.book.puzzles.length;
+    $('prev-puz').disabled = state.idx === 0;
+    $('next-puz').disabled = state.idx === state.book.puzzles.length - 1;
+    if (browseModal?.isOpen?.()) renderBrowse();
+  },
 });
 const {
   prefetchBook, openPuzzle, openBook, openRandomFrom, savedBookPos, restoreFileBook,
-  appendCustomPuzzle, deleteCurrentCustomPuzzle, removeFileBook, openSharedCustomPuzzle,
+  appendCustomPuzzle, deleteCurrentCustomPuzzle, syncCustomBookFromStorage, removeFileBook, openSharedCustomPuzzle,
 } = nav;
 
 async function init() {
@@ -1012,10 +1034,24 @@ accountModal.addEventListener('click', (e) => {
   if (e.target === accountModal) answerAccount('cancel');
 });
 
+const verifiedLoadedBookCounts = (solvedList) => {
+  const solved = new Set(solvedList);
+  const out = {};
+  const countRows = (id, puzzles) => {
+    if (!id || id.startsWith('file:') || !puzzles || !puzzles.length) return;
+    out[id] = {
+      n: puzzles.filter((p) => isPuzzleSolved(p, solved)).length,
+      v: bookContentVersion(puzzles),
+    };
+  };
+  for (const [id, puzzles] of state.loaded.entries()) countRows(id, puzzles);
+  if (state.book && !state.loaded.has(state.book.id)) countRows(state.book.id, state.book.puzzles);
+  return out;
+};
+
 const recomputeLoadedBookCounts = () => {
-  const byId = new Map(state.books.map((b) => [b.id, b]));
   for (const [id, puzzles] of state.loaded.entries()) {
-    progress.recordBookSolved({ id, v: byId.get(id)?.v || '', puzzles });
+    progress.recordBookSolved({ id, puzzles });
   }
   if (state.book && !state.loaded.has(state.book.id)) progress.recordBookSolved(state.book);
 };
@@ -1052,6 +1088,7 @@ const recomputeLoadedBookCounts = () => {
     store,
     persistProgress,
     getBookVersions: currentBookVersions,
+    getVerifiedBookCounts: verifiedLoadedBookCounts,
     onAuthChange: () => {
       answerAccount('cancel');
       syncAuthUi(Boolean(cloudSync?.isAvailable()));
@@ -1326,6 +1363,7 @@ clearBtn.addEventListener('click', () => {
   }
   autoGrace.cancel();
   cloudSync.clearAllAndSync();
+  storageNotice.clear();
   solveTimer.reloadFromStorage({ solved: false, resetActive: true });
   sessionHistory.clear();
   state.undo = [];
@@ -1344,6 +1382,7 @@ wireBackupButtons({
   onFull: onStorageFull,
   onImported: () => {
     autoGrace.cancel();
+    syncCustomBookFromStorage({ silent: true });
     solveTimer.reloadFromStorage({ solved: state.solved, resetActive: true });
     recomputeLoadedBookCounts();
     sessionHistory.clear();

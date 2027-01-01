@@ -587,3 +587,21 @@ test('web rule cards stay pure puzzle rules without UI control instructions', as
   const controlsBlock = html.match(/<ul class="help-controls">[\s\S]*?<\/ul>/)?.[0] || '';
   assert.ok(controlsBlock.includes('including numbered or clue squares'), 'Controls shading bullet should mention numbered/clue squares');
 });
+
+test('docs/architecture.md stays in sync with VARIANTS, VARIANTS_CANONICAL, and pinned Firebase SDK version', async () => {
+  const arch = fs.readFileSync(path.join(root, 'docs', 'architecture.md'), 'utf8');
+  const { FIREBASE_SDK_SCRIPTS } = await import('../js/sync.js');
+
+  const extractList = (label) => {
+    const re = new RegExp(`\\*\\*\`${label}\`\\*\\* \\([^:]+: ([^)]+)\\)`);
+    const m = arch.match(re);
+    assert.ok(m, `docs/architecture.md missing ${label} list`);
+    return [...m[1].matchAll(/`([^`]+)`/g)].map((x) => x[1]);
+  };
+  assert.deepEqual(extractList('VARIANTS'), VARIANTS.map((v) => v.id), 'docs/architecture.md VARIANTS list drifted from js/variants/index.js');
+  assert.deepEqual(extractList('VARIANTS_CANONICAL'), VARIANTS_CANONICAL.map((v) => v.id), 'docs/architecture.md VARIANTS_CANONICAL list drifted from js/variants/index.js');
+
+  const sdkVer = FIREBASE_SDK_SCRIPTS[0].src.match(/firebasejs\/([^/]+)\//)?.[1];
+  assert.ok(sdkVer, 'could not parse Firebase SDK version from js/sync.js');
+  assert.ok(arch.includes(`SDK \`${sdkVer}\``), `docs/architecture.md should reference Firebase SDK \`${sdkVer}\``);
+});

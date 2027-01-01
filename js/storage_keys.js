@@ -9,6 +9,7 @@ export const KEY_ELAPSED_TIMES = 'loops_elapsed_times';
 export const KEY_LAST = 'loops_last';
 export const KEY_BOOK_IDX = 'loops_book_idx';
 export const KEY_CUSTOM_BOOK = 'loops_custom_book';
+export const MAX_CUSTOM_PUZZLES = 80;
 export const KEY_BUILDER_RECIPE = 'loops_builder_recipe';
 
 export const KEY_OWNER = 'loops_owner';

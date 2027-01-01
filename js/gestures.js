@@ -338,7 +338,7 @@ export function createGestureController({
     state.marks = state.undo.pop();
     reconcileAuto(state.P, state.marks);
     save();
-    refresh();
+    refresh({ fromUndoRedo: true });
   }
 
   function redo() {
@@ -348,7 +348,7 @@ export function createGestureController({
     state.marks = state.redo.pop();
     reconcileAuto(state.P, state.marks);
     save();
-    refresh();
+    refresh({ fromUndoRedo: true });
   }
 
   function reset() {

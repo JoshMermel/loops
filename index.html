@@ -83,6 +83,11 @@
       </div>
     </div>
 
+    <div id="storage-notice" class="storage-notice" role="alert" hidden>
+      <span class="storage-notice-text">Could not save progress — browser storage is full. Moves won’t be saved until space is freed.</span>
+      <button id="storage-notice-dismiss" type="button" class="storage-notice-close" aria-label="Dismiss storage warning">✕</button>
+    </div>
+
     <div class="board-wrap">
       <noscript><p class="boot-fallback">Loops needs JavaScript enabled to play.</p></noscript>
       <div id="board" role="region" aria-label="Puzzle board"></div>

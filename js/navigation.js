@@ -2,20 +2,25 @@
 // puzzle compilation/rotation/history restore, custom & file-book management, and deep-link routing.
 import { compile, parseCsv, toCsv, isSolved, puzzleHash } from './core.js';
 import { rotatePuzzleCW, rotateMarksCW, chooseLayout } from './rotate.js';
-import { KEY_LAST, KEY_BOOK_IDX, KEY_CUSTOM_BOOK, readJsonObject } from './storage_keys.js';
+import { KEY_LAST, KEY_BOOK_IDX, KEY_CUSTOM_BOOK, MAX_CUSTOM_PUZZLES, readJsonObject } from './storage_keys.js';
 import { parseBookPos, resolveBookPosition, saveKey } from './session.js';
 
 export const CUSTOM_BOOK_ID = 'file:custom-builder';
 const CUSTOM_BOOK_NAME = 'Custom Builder';
 const CUSTOM_BOOK_GROUP = 'Puzzle Builder';
-const MAX_CUSTOM_PUZZLES = 80;
 
 export function usesSquareDims(P) {
+  if (!P) return false;
+  const has = (flag, field) => Boolean(P[flag] ?? (P[field] && P[field].length));
   return Boolean(
-    (P.hasSlither || P.hasCorral || P.hasVslither)
-    && !P.clueCells.length && !P.fullBoard && !P.hasVoids
-    && !P.hasMidloop && !P.hasCastle && !P.hasGeradeweg && !P.hasShingoki && !P.hasBalance
-    && !P.hasMyopia && !P.hasInout && !P.hasBlockSlither && !P.hasRegions && !P.hasWaterwalk,
+    (has('hasSlither', 'slither') || has('hasCorral', 'corral') || has('hasVslither', 'vslither') || has('hasBlockSlither', 'blocks'))
+    && !(P.clueCells ? P.clueCells.length : (P.clues && P.clues.length))
+    && !P.fullBoard && !has('hasVoids', 'voids')
+    && !has('hasMidloop', 'midloop') && !has('hasCastle', 'castle')
+    && !has('hasGeradeweg', 'geradeweg') && !has('hasShingoki', 'shingoki') && !has('hasBalance', 'balance')
+    && !has('hasMyopia', 'myopia') && !has('hasRegions', 'regions') && !has('hasWaterwalk', 'waterwalk')
+    && !has('hasSwitchback', 'switchback') && !has('hasInnieOutie', 'innieoutie') && !has('hasTurncoat', 'turncoat')
+    && !has('hasCorridorElbow', 'corridorelbow') && !has('hasMukkonn', 'mukkonn') && !has('hasDotchi', 'dotchi'),
   );
 }
 
@@ -39,11 +44,13 @@ export function createNavigator({
   onAfterOpenPuzzle,
   onBookLoaded,
   onBooksChanged,
+  onCustomBookSynced = null,
   onLastSaveRaw,
 }) {
   let openBookSeq = 0;
   let defaultBookId = null;
   let prevRegularBookId = null;
+  let customPersistFailed = false;
   const inFlight = new Map();
   let prefetchActive = 0;
   const MAX_PREFETCH = 2;
@@ -207,35 +214,87 @@ export function createNavigator({
     return reg ? reg.id : (state.books[0]?.id || null);
   }
 
-  async function restoreFileBook() {
+  function readStoredCustomPuzzles(reuseList = null) {
     try {
       const raw = store.get(KEY_CUSTOM_BOOK);
-      const puzzles = raw && parseCsv(raw);
-      if (puzzles && puzzles.length) {
-        state.books.push({ id: CUSTOM_BOOK_ID, name: CUSTOM_BOOK_NAME, group: CUSTOM_BOOK_GROUP, puzzles, count: puzzles.length });
+      const parsed = raw ? parseCsv(raw) : [];
+      if (!parsed || !parsed.length) return [];
+      const byHash = new Map();
+      if (reuseList) {
+        for (const p of reuseList) byHash.set(puzzleHash(p), p);
       }
-    } catch { /* ignore */ }
+      const out = [];
+      const seen = new Set();
+      for (const p of parsed) {
+        const h = puzzleHash(p);
+        if (seen.has(h)) continue;
+        seen.add(h);
+        out.push(byHash.get(h) || p);
+      }
+      return out;
+    } catch {
+      return [];
+    }
+  }
+
+  function mergeCustomByHash(baseList, extraList) {
+    const out = baseList.slice();
+    const seen = new Set(out.map((p) => puzzleHash(p)));
+    for (const p of extraList || []) {
+      const h = puzzleHash(p);
+      if (seen.has(h)) continue;
+      seen.add(h);
+      out.push(p);
+    }
+    return out;
+  }
+
+  async function restoreFileBook() {
+    const puzzles = readStoredCustomPuzzles();
+    if (puzzles.length) {
+      state.books.push({ id: CUSTOM_BOOK_ID, name: CUSTOM_BOOK_NAME, group: CUSTOM_BOOK_GROUP, puzzles, count: puzzles.length });
+    }
   }
 
   function upsertCustomPuzzle(compiled, { dedupe = false, fullMsg } = {}) {
     let entry = state.books.find((b) => b.id === CUSTOM_BOOK_ID);
-    if (entry && dedupe) {
-      const targetHash = puzzleHash(compiled);
-      const existingIdx = entry.puzzles.findIndex((p) => puzzleHash(p) === targetHash);
-      if (existingIdx >= 0) return openBook(CUSTOM_BOOK_ID, existingIdx);
-    }
+    const stored = readStoredCustomPuzzles(entry?.puzzles);
+    const list = (customPersistFailed && entry)
+      ? mergeCustomByHash(stored, entry.puzzles)
+      : stored.slice();
+    const targetHash = puzzleHash(compiled);
+    const existingIdx = list.findIndex((p) => puzzleHash(p) === targetHash);
+
     if (!entry) {
       entry = { id: CUSTOM_BOOK_ID, name: CUSTOM_BOOK_NAME, group: CUSTOM_BOOK_GROUP, puzzles: [], count: 0 };
       state.books.push(entry);
     }
-    const list = entry.puzzles.slice();
+    if (dedupe && existingIdx >= 0) {
+      entry.puzzles = list;
+      entry.count = list.length;
+      return openBook(CUSTOM_BOOK_ID, existingIdx);
+    }
+
+    if (existingIdx >= 0) {
+      list.splice(existingIdx, 1);
+    }
     list.push(compiled);
-    while (list.length > MAX_CUSTOM_PUZZLES) list.shift();
+    let dropped = 0;
+    while (list.length > MAX_CUSTOM_PUZZLES) {
+      list.shift();
+      dropped++;
+    }
     entry.puzzles = list;
     entry.count = list.length;
     const saved = persistProgress(KEY_CUSTOM_BOOK, toCsv(list));
+    customPersistFailed = !saved;
     return openBook(CUSTOM_BOOK_ID, list.length - 1).then((ok) => {
       if (!saved && fullMsg) toast(fullMsg);
+      else if (dropped > 0) {
+        toast(dropped === 1
+          ? `Reached the ${MAX_CUSTOM_PUZZLES}-puzzle custom limit — dropped the oldest custom puzzle.`
+          : `Reached the ${MAX_CUSTOM_PUZZLES}-puzzle custom limit — dropped the ${dropped} oldest custom puzzles.`);
+      }
       return ok;
     });
   }
@@ -252,11 +311,17 @@ export function createNavigator({
     if (!state.book || state.book.id !== CUSTOM_BOOK_ID) return;
     const entry = state.books.find((b) => b.id === CUSTOM_BOOK_ID);
     if (!entry || !entry.puzzles.length) return;
-    const list = entry.puzzles.slice();
     const delIdx = state.idx;
-    list.splice(delIdx, 1);
+    const target = state.baseP || entry.puzzles[delIdx];
+    const targetHash = target ? puzzleHash(target) : '';
+    const stored = readStoredCustomPuzzles(entry.puzzles);
+    const base = stored.length ? stored : entry.puzzles.slice();
+    const list = targetHash
+      ? base.filter((p) => puzzleHash(p) !== targetHash)
+      : base.filter((_, i) => i !== delIdx);
     if (!list.length) {
       store.del(KEY_CUSTOM_BOOK);
+      customPersistFailed = false;
       state.books = state.books.filter((b) => b.id !== CUSTOM_BOOK_ID);
       const nextId = fallbackBookId();
       const ok = nextId ? await openBook(nextId, savedBookPos(nextId)) : true;
@@ -266,9 +331,52 @@ export function createNavigator({
     }
     entry.puzzles = list;
     entry.count = list.length;
-    persistProgress(KEY_CUSTOM_BOOK, toCsv(list));
+    const saved = persistProgress(KEY_CUSTOM_BOOK, toCsv(list));
+    customPersistFailed = !saved;
     await openBook(CUSTOM_BOOK_ID, Math.min(delIdx, list.length - 1));
+    if (onBooksChanged) onBooksChanged();
     toast('Deleted puzzle.');
+  }
+
+  async function syncCustomBookFromStorage({ silent = false } = {}) {
+    const entry = state.books.find((b) => b.id === CUSTOM_BOOK_ID);
+    const stored = readStoredCustomPuzzles(entry?.puzzles);
+    if (!stored.length) {
+      if (entry) state.books = state.books.filter((b) => b.id !== CUSTOM_BOOK_ID);
+      if (state.book && state.book.id === CUSTOM_BOOK_ID) {
+        const nextId = fallbackBookId();
+        if (nextId) await openBook(nextId, savedBookPos(nextId));
+        if (!silent) toast('Custom puzzles were cleared in another tab.');
+      }
+      if (onBooksChanged) onBooksChanged();
+      return;
+    }
+    if (!entry) {
+      state.books.push({
+        id: CUSTOM_BOOK_ID,
+        name: CUSTOM_BOOK_NAME,
+        group: CUSTOM_BOOK_GROUP,
+        puzzles: stored,
+        count: stored.length,
+      });
+    } else {
+      entry.puzzles = stored;
+      entry.count = stored.length;
+    }
+    if (state.book && state.book.id === CUSTOM_BOOK_ID) {
+      state.book.puzzles = stored;
+      const curHash = state.baseP ? puzzleHash(state.baseP) : '';
+      const nextIdx = curHash ? stored.findIndex((p) => puzzleHash(p) === curHash) : -1;
+      if (nextIdx >= 0) {
+        state.idx = nextIdx;
+        writeBookIdx(CUSTOM_BOOK_ID, nextIdx, curHash);
+        if (onCustomBookSynced) onCustomBookSynced({ deletedCurrent: false });
+      } else {
+        await openBook(CUSTOM_BOOK_ID, Math.min(state.idx, stored.length - 1));
+        if (!silent) toast('That custom puzzle was deleted in another tab.');
+      }
+    }
+    if (onBooksChanged) onBooksChanged();
   }
 
   async function removeFileBook(b) {
@@ -330,6 +438,7 @@ export function createNavigator({
     restoreFileBook,
     appendCustomPuzzle,
     deleteCurrentCustomPuzzle,
+    syncCustomBookFromStorage,
     removeFileBook,
     openSharedCustomPuzzle,
     resolveInitialTarget,
