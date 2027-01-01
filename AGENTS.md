@@ -2,12 +2,12 @@
 
 ## Working Preferences & Guardrails
 
-- **Git:** Never run `git push` without explicit user approval. Check `git status` first, never revert or reformat changes you didn't make, stage files by name (never `git add -A`), and write self-contained commit messages (never reference untracked local TODO or review item numbers).
+- **Git:** Never run `git push` without explicit user approval. Check `git status` first, never revert or reformat changes you didn't make, stage files by name (never `git add -A`), run `git add` and `git commit` as separate commands (not chained with `&&`, so prefix auto-approval works cleanly), write self-contained commit messages (never reference untracked local TODO or review item numbers), and prefer separate `git worktree` checkouts for concurrent work to avoid cross-talk on generated files (`manifest.json`, `armory.csv`, `sw.js`).
 - **Local planning:** Keep `TODO.md` untracked and gitignored (local planning only). Check `TODO.md` for current priorities and playtest books. When finishing a tracked review item, tick it with its commit hash (or note why it was skipped).
 - **Changelog discipline:** Reserve `changelog.md` ("What's New") for major shipped milestones — do **not** add entries while iterating on early Labs experiments.
 - **Tasting books before full books:** For any new gimmick or variant, build a **24-puzzle tasting book** (`4 / 8 / 8 / 4` across Beginner / Medium / Hard / Expert) first for playtesting and track it in `TODO.md` before growing to 500. Standard 500-puzzle books use `50 / 200 / 200 / 50` (Beginner / Medium / Hard / Expert), plus a few harder-than-Expert (`Expert+`) bonus puzzles where applicable.
 - **Mandatory verification:** Always verify changes with:
-  - `npm test` (`node --test "tests/*.test.mjs"`), `npm run lint`, and `node tools/stamp_sw.mjs --check`
+  - `npm test` (`node --test "tests/*.test.mjs"`), `npm run lint`, and `node tools/stamp_sw.mjs --check` (or the one-shot `npm run verify` to stamp, lint, test, and check `sw.js`; use `npm run manifest` for metadata-only `manifest.json` syncs and `npm run docs` for sticky example/SVG/guide updates — pass `--refresh` or `--only <rule>` to `tools/how_to_examples.mjs` only when intentionally re-picking examples)
   - `node tools/audit_books.mjs --book <changed> --rate` for newly generated/rebuilt books (proves uniqueness via exact `solve()`, verifies full-board/hybrid necessity, and checks zero rating drift), OR `node tools/rescore.mjs --verify [--for-rule <id>] [--min-tier <tier>] data/*.csv` when rescoring unchanged clues after a solver/rule change (proves exact `solve()` uniqueness, cross-book duplicates, and manifest counts before writing). Exact `solve()` proves uniqueness; `rate()` never does.
 
 ## Protecting Players

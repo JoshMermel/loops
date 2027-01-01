@@ -12,6 +12,9 @@
     "audit": "node tools/audit_books.mjs --jobs 4 --rate --book intro-masyu,intro-slither,castle-7x7-beginner,corral-7x7-beginner,geradeweg-8x8-beginner,shingoki-gray-8x8,armory",
     "stamp-sw": "node tools/stamp_sw.mjs",
     "stamp-sw:check": "node tools/stamp_sw.mjs --check",
+    "manifest": "node tools/build_all_books.mjs --manifest-only",
+    "docs": "node tools/how_to_examples.mjs && node tools/render_how_to_images.mjs && node tools/build_how_to_solve.mjs",
+    "verify": "npm run stamp-sw && npm run lint && npm test && npm run stamp-sw:check",
     "backup-pools": "node tools/backup_pools.mjs"
   },
   "devDependencies": {

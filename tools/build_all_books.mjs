@@ -6,13 +6,14 @@ import path from 'node:path';
 import { parseCsv, symmetryKey } from '../js/logic.js';
 import { buildBook } from './build_book.mjs';
 import { MANIFEST_META, BOOK_RECIPES } from './catalog.mjs';
-import { repoRoot, writeFileAtomic, assertKnownFlags } from './_cli.mjs';
+import { repoRoot, writeFileIfChanged, assertKnownFlags } from './_cli.mjs';
 
-assertKnownFlags(['only', 'allow-short']);
+assertKnownFlags(['only', 'allow-short', 'manifest-only']);
 
 const root = repoRoot(import.meta.url);
 const manifestPath = path.join(root, 'data', 'manifest.json');
 const allowShort = process.argv.includes('--allow-short');
+const manifestOnly = process.argv.includes('--manifest-only');
 
 fs.mkdirSync(path.join(root, 'data'), { recursive: true });
 
@@ -36,46 +37,48 @@ const finalManifest = fs.existsSync(manifestPath)
   : { groups: [], books: [] };
 finalManifest.books = finalManifest.books || [];
 
-const libDir = path.join(root, 'tools', 'library');
-if (!fs.existsSync(libDir)) {
-  console.error(`Pool directory not found: ${libDir} (tools/library/ is gitignored). Aborting before modifying data/.`);
-  process.exit(1);
-}
-const dirFiles = fs.readdirSync(libDir).filter((f) => f.endsWith('.csv')).sort();
-if (!dirFiles.length) {
-  console.error(`Pool directory ${libDir} contains no CSV files. Aborting before modifying data/.`);
-  process.exit(1);
-}
-const poolCache = new Map();
-const excludedKeys = new Set();
+if (!manifestOnly) {
+  const libDir = path.join(root, 'tools', 'library');
+  if (!fs.existsSync(libDir)) {
+    console.error(`Pool directory not found: ${libDir} (tools/library/ is gitignored). Aborting before modifying data/.`);
+    process.exit(1);
+  }
+  const dirFiles = fs.readdirSync(libDir).filter((f) => f.endsWith('.csv')).sort();
+  if (!dirFiles.length) {
+    console.error(`Pool directory ${libDir} contains no CSV files. Aborting before modifying data/.`);
+    process.exit(1);
+  }
+  const poolCache = new Map();
+  const excludedKeys = new Set();
 
-if (onlySet) {
-  for (const r of recipes) {
-    const csvPath = path.join(root, 'data', `${r.id}.csv`);
-    if (!onlySet.has(r.id) && fs.existsSync(csvPath)) {
-      for (const p of parseCsv(fs.readFileSync(csvPath, 'utf8'))) excludedKeys.add(symmetryKey(p));
+  if (onlySet) {
+    for (const r of recipes) {
+      const csvPath = path.join(root, 'data', `${r.id}.csv`);
+      if (!onlySet.has(r.id) && fs.existsSync(csvPath)) {
+        for (const p of parseCsv(fs.readFileSync(csvPath, 'utf8'))) excludedKeys.add(symmetryKey(p));
+      }
     }
   }
-}
 
-const buildCtx = {
-  root,
-  excludedKeys,
-  poolCache,
-  dirFiles,
-  manifest: finalManifest,
-  writeManifest: false,
-  allowShort,
-};
+  const buildCtx = {
+    root,
+    excludedKeys,
+    poolCache,
+    dirFiles,
+    manifest: finalManifest,
+    writeManifest: false,
+    allowShort,
+  };
 
-for (const r of recipes) {
-  if (onlySet && !onlySet.has(r.id)) continue;
-  buildBook({
-    ...r,
-    sub: r.sub || '',
-    sub2: r.sub2 || '',
-    alsoIn: r.alsoIn || [],
-  }, buildCtx);
+  for (const r of recipes) {
+    if (onlySet && !onlySet.has(r.id)) continue;
+    buildBook({
+      ...r,
+      sub: r.sub || '',
+      sub2: r.sub2 || '',
+      alsoIn: r.alsoIn || [],
+    }, buildCtx);
+  }
 }
 
 // Re-order manifest.books so non-hidden books appear in recipe order, hidden at the end,
@@ -101,5 +104,5 @@ finalManifest.books = [
   ...recipes.map((r) => byId.get(r.id)).filter(Boolean),
   ...finalManifest.books.filter((b) => b.hidden),
 ];
-writeFileAtomic(manifestPath, JSON.stringify(finalManifest, null, 2) + '\n');
-console.log('\nUpdated data/manifest.json with', finalManifest.books.length, 'books.');
+const wroteManifest = writeFileIfChanged(manifestPath, JSON.stringify(finalManifest, null, 2) + '\n');
+console.log(`\n${wroteManifest ? 'Updated' : 'Unchanged'} data/manifest.json with ${finalManifest.books.length} books.`);

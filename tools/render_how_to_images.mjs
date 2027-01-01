@@ -9,7 +9,7 @@ import { regionBordersPath } from '../js/variants/_regions.js';
 import { isPlainVoidCell, hasPlainVoids as hasPlainVoidsOf } from '../js/constants.js';
 import { tilesOutlinePath, getBlockTileInsetPaths } from '../js/board_geom.js';
 import { describeMarks } from '../js/explain.js';
-import { repoRoot } from './_cli.mjs';
+import { repoRoot, writeFileIfChanged } from './_cli.mjs';
 
 const root = repoRoot(import.meta.url);
 const examples = JSON.parse(fs.readFileSync(path.join(root, 'docs', 'examples', 'examples.json'), 'utf8'));
@@ -36,6 +36,7 @@ function wrapText(text, maxChars) {
   return lines;
 }
 
+let updatedCount = 0;
 for (const ex of examples) {
   const P = compile({ ...armory[ex.puzzle - 1] });
   const edges = Uint8Array.from(ex.edges, Number);
@@ -294,14 +295,16 @@ for (const ex of examples) {
     + toastSvg
     + `</svg>\n`;
 
-  fs.writeFileSync(path.join(outDir, `${ex.rule}.svg`), svg, 'utf8');
+  if (writeFileIfChanged(path.join(outDir, `${ex.rule}.svg`), svg, 'utf8')) updatedCount++;
 }
 
 const activeSvgs = new Set(examples.map((ex) => `${ex.rule}.svg`));
+let removedCount = 0;
 for (const file of fs.readdirSync(outDir)) {
   if (file.endsWith('.svg') && !activeSvgs.has(file)) {
     fs.unlinkSync(path.join(outDir, file));
+    removedCount++;
   }
 }
 
-console.log(`Rendered ${examples.length} hint illustrations into docs/images/*.svg`);
+console.log(`Rendered ${examples.length} hint illustrations into docs/images/*.svg (${updatedCount} updated, ${examples.length - updatedCount} unchanged${removedCount ? `, ${removedCount} removed` : ''})`);

@@ -15,6 +15,13 @@ export function writeFileAtomic(filePath, content, encoding = 'utf8') {
   fs.renameSync(tmp, filePath);
 }
 
+/** Atomically write `content` only if `filePath` does not already match byte-for-byte. Returns true iff written. */
+export function writeFileIfChanged(filePath, content, encoding = 'utf8') {
+  if (fs.existsSync(filePath) && fs.readFileSync(filePath, encoding) === content) return false;
+  writeFileAtomic(filePath, content, encoding);
+  return true;
+}
+
 /** Reject unknown `--flag` arguments so CLI typos (e.g. `--ratee`) fail fast instead of silently doing nothing. */
 export function assertKnownFlags(allowed, argv = process.argv) {
   const ok = new Set(allowed);

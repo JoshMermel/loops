@@ -8,7 +8,7 @@ import { RULES, TIERS, TIER_INFO, HUMAN_ORDER } from '../js/rating.js';
 import { ruleDisplayName } from '../js/rule_names.js';
 import { VARIANTS_WITH_RULES as VARIANTS_CANONICAL } from '../js/variants/rules_index.js';
 import { LOCAL_MAX, HARD_MAX } from '../js/imagine.js';
-import { repoRoot, writeFileAtomic } from './_cli.mjs';
+import { repoRoot, writeFileIfChanged } from './_cli.mjs';
 
 const imagineCostLabel = (r) => (
   r.id === 'imagineLocal' ? `cost 60–${LOCAL_MAX} (dynamic)`
@@ -412,5 +412,5 @@ htmlParts.push(`
 </html>
 `);
 
-writeFileAtomic(path.join(root, 'docs', 'how_to_solve.html'), htmlParts.join('\n'));
-console.log(`Generated docs/how_to_solve.html (${examples.length} illustrated rules across ${RULES.length} total rules).`);
+const wroteHtml = writeFileIfChanged(path.join(root, 'docs', 'how_to_solve.html'), htmlParts.join('\n'));
+console.log(`${wroteHtml ? 'Generated' : 'Unchanged'} docs/how_to_solve.html (${examples.length} illustrated rules across ${RULES.length} total rules).`);
