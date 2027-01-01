@@ -245,10 +245,14 @@ function syncCurrentPuzzleFromStorage() {
   const canonMarks = load(state.baseP);
   const nextMarks = state.rotated ? rotateMarksCW(state.baseP, state.rotP, canonMarks) : canonMarks;
   if (state.marks && sameMarks(state.marks, nextMarks)) return;
+  const wasSolved = state.solved;
   state.marks = nextMarks;
   state.undo = [];
   state.redo = [];
   state.solved = isSolved(state.P, state.marks.edges);
+  if (wasSolved !== state.solved) {
+    solveTimer.reloadFromStorage({ solved: state.solved, resetActive: true });
+  }
   refresh();
   toast('Updated board with changes from another tab.');
 }

@@ -425,6 +425,24 @@ async function run() {
     const bestAfterUndo = await evalVal(cdp, `JSON.parse(localStorage.getItem('loops_solve_times') || '{}')[${JSON.stringify(p5Hash)}]`);
     assert.equal(bestAfterUndo, 301, `expected best solve time to remain 301s after reset+tap+undo, got: ${bestAfterUndo}`);
 
+    // 11. Resetting a solved puzzle in Tab A unlocks the timer in Tab B
+    const { targetId: tabResetId } = await browserCdp.send('Target.createTarget', { url: `${baseUrl}/index.html?book=intro-masyu&puzzle=5` });
+    const resetTargets = await fetch(`http://127.0.0.1:${debugPort}/json/list`).then((r) => r.json());
+    const tabResetTarget = resetTargets.find((t) => t.id === tabResetId);
+    assert.ok(tabResetTarget?.webSocketDebuggerUrl, 'expected second tab for timer reset sync');
+    cdpB = await connectCdp(tabResetTarget.webSocketDebuggerUrl);
+    await cdpB.send('Page.enable');
+    await cdpB.send('Runtime.enable');
+    attachErrorCollectors(cdpB, 'tabResetB');
+    await waitFor(cdpB, 'window.__loopsReady === true && window.__loops.state.solved === true && document.getElementById("timer-display").classList.contains("solved")', 8000, 'tabB loaded solved with locked timer');
+    await evalVal(cdp, 'document.getElementById("reset-btn").click()');
+    await waitFor(cdpB, 'window.__loops.state.solved === false', 5000, 'tabB synced reset from tabA');
+    assert.equal(await evalVal(cdpB, 'document.getElementById("timer-display").classList.contains("solved")'), false, 'tabB timer must unlock after tabA resets solved puzzle');
+    assert.equal(await evalVal(cdpB, 'document.getElementById("timer-display").textContent'), '00:00', 'tabB timer must reset to 00:00 after tabA resets');
+    cdpB.close();
+    cdpB = null;
+    await browserCdp.send('Target.closeTarget', { targetId: tabResetId });
+
     assert.deepEqual(pageErrors, [], `unexpected page errors: ${pageErrors.join('; ')}`);
     assert.deepEqual(consoleErrors, [], `unexpected console errors: ${consoleErrors.join('; ')}`);
     console.log(`E2E smoke test PASSED in ${((Date.now() - t0) / 1000).toFixed(2)}s (boot, hint worker + apply/undo, modals, dark theme, Puzzle Builder, vslither 7×7, share hash, 2-tab sync + custom merge, background timer pause, storage-full banner, 0 console/page errors).`);
