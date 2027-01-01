@@ -283,6 +283,7 @@ export const RULE_NAMES = {
   sbAdjOpposite: 'Adjacent opposite badges',
   sbStraight: 'Switchback straight-through',
   sbOppositeBlocker: 'Opposite badge blocker',
+  sbOppositeRuns: 'Opposite runs cannot join',
   sbFarEndTurn: 'Far-end turn direction',
   sbOneSidedAxis: 'One-sided axis',
   sbEndCaps: 'Switchback end caps',

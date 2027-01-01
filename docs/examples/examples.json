@@ -2323,6 +2323,41 @@
     "faces": null
   },
   {
+    "rule": "sbOppositeRuns",
+    "tier": "Beginner",
+    "weight": 7,
+    "puzzle": 236,
+    "name": "ARMORY-236",
+    "rows": 8,
+    "cols": 8,
+    "hints": 15,
+    "edges": "00000000000000000000000000000000000100020202000020211012121200000100000101000000210120212102000021210000101200001000001010100000",
+    "text": "The straight U run through B4 and the Z run through B7 cannot join into one straight segment: cross out B5–B6.",
+    "roles": {
+      "clue": [
+        25,
+        49
+      ],
+      "area": [],
+      "focus": [],
+      "problem": [],
+      "exit": [],
+      "path": []
+    },
+    "targets": {
+      "segOn": [],
+      "segOff": [
+        67
+      ],
+      "grayWhite": [],
+      "grayBlack": [],
+      "faceIn": [],
+      "faceOut": []
+    },
+    "chain": [],
+    "faces": null
+  },
+  {
     "rule": "iioBorderOutie",
     "tier": "Beginner",
     "weight": 3,

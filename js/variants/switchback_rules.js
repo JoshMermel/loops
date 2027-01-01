@@ -2,6 +2,7 @@
 import { E_UNKNOWN, E_ON, E_OFF, OFF as CELL_OFF, FACE_IN, FACE_OUT } from '../constants.js';
 import { getAutoFaceView } from '../dual_solver.js';
 import { DIR_WORD, PERP_DIRS } from './_segment_rays.js';
+import { createStampSet } from './_scratch.js';
 import {
   switchbackPlacementFeasible, switchbackLiveAxes, inspectDrawnSwitchbackRun,
   firstUnsatisfiedSwitchback, capFacesOf, hairpinPath, chicanePath,
@@ -298,6 +299,62 @@ export function findSbOppositeBlocker(P, st) {
           endCell: end, edge: x, dir,
         },
       });
+    }
+  }
+  return out;
+}
+
+const sbRunsEdgeSeen = createStampSet();
+
+/**
+ * Beginner (weight 7): Two active straight runs through opposite Switchback badges (`U` and `Z`)
+ * separated by a single unknown edge along the same line cannot join into one straight segment —
+ * cross out the unknown edge between them.
+ */
+export function findSbOppositeRuns(P, st) {
+  if (!P.hasSwitchback) return [];
+  const { ed, nb, switchback, switchbackAtCell } = P;
+  const e = st.e;
+  const out = [];
+  sbRunsEdgeSeen.next(P.numEdges);
+  for (let k = 0; k < switchback.length; k++) {
+    const sw = switchback[k];
+    const run = inspectDrawnSwitchbackRun(P, e, sw);
+    if (!run) continue;
+    for (let ti = 0; ti < 2; ti++) {
+      const end = ti === 0 ? run.end1 : run.end2;
+      const dir = ti === 0 ? run.d1 : run.d2;
+      const turn = ti === 0 ? run.turn1 : run.turn2;
+      if (turn !== -1) continue;
+      const x = ed[end * 4 + dir];
+      if (x < 0 || e[x] !== E_UNKNOWN || sbRunsEdgeSeen.has(x)) continue;
+      const nxt = nb[end * 4 + dir];
+      // Direct opposite badge immediately across `x` is handled by `sbOppositeBlocker` (w=5)
+      if (switchbackAtCell[nxt] >= 0) continue;
+      const [p0, p1] = PERP_DIRS[dir];
+      let cur = nxt;
+      while (cur >= 0) {
+        const ep0 = ed[cur * 4 + p0], ep1 = ed[cur * 4 + p1];
+        if ((ep0 >= 0 && e[ep0] === E_ON) || (ep1 >= 0 && e[ep1] === E_ON)) break;
+        const nx = ed[cur * 4 + dir];
+        if (nx < 0 || e[nx] !== E_ON) break;
+        cur = nb[cur * 4 + dir];
+        const ok2 = switchbackAtCell[cur];
+        if (ok2 >= 0) {
+          if (switchback[ok2].t !== sw.t) {
+            sbRunsEdgeSeen.add(x);
+            out.push({
+              sets: [['e', x, E_OFF]],
+              info: {
+                sbIdx: k, cell: sw.cell, t: sw.t,
+                otherIdx: ok2, otherCell: cur, otherT: switchback[ok2].t,
+                endCell: end, otherEnd: nxt, edge: x, dir,
+              },
+            });
+          }
+          break;
+        }
+      }
     }
   }
   return out;
@@ -766,6 +823,7 @@ const EASY_SB_RULES = [
   ['sbAdjOpposite', findSbAdjOpposite],
   ['sbStraight', findSbStraight],
   ['sbOppositeBlocker', findSbOppositeBlocker],
+  ['sbOppositeRuns', findSbOppositeRuns],
 ];
 
 const MED_SB_RULES = [
@@ -805,6 +863,7 @@ export const SWITCHBACK_RULES = [
   { id: 'sbAdjOpposite', tier: 'Beginner', weight: 4, switchbackOnly: true, label: 'adjacent U and Z badges cannot share a straight segment, forcing both perpendicular', find: findSbAdjOpposite },
   { id: 'sbStraight', tier: 'Beginner', weight: 4, switchbackOnly: true, label: 'a Switchback badge with one edge drawn or one axis blocked must go straight along the open axis', find: findSbStraight },
   { id: 'sbOppositeBlocker', tier: 'Beginner', weight: 5, switchbackOnly: true, label: 'an active Switchback run cannot extend straight into an opposite badge directly ahead', find: findSbOppositeBlocker },
+  { id: 'sbOppositeRuns', tier: 'Beginner', weight: 7, switchbackOnly: true, label: 'two active straight runs through opposite U and Z badges cannot join across a one-edge gap', find: findSbOppositeRuns },
   { id: 'sbFarEndTurn', tier: 'Medium', weight: 9, switchbackOnly: true, label: 'once one end of a Switchback run turns 90°, the far end cannot turn the forbidden way and extends past blocked turns', find: findSbFarEndTurn },
   { id: 'sbOneSidedAxis', tier: 'Medium', weight: 12, switchbackOnly: true, label: 'a Switchback badge whose horizontal or vertical axis leaves no valid end-turn pair must run along the other axis', find: findSbOneSidedAxis },
   { id: 'sbEndCaps', tier: 'Medium', weight: 15, switchbackOnly: true, label: 'a fixed Switchback run has matching end-cap shades for U and opposite end-cap shades for Z (board edges count as Outside)', find: findSbEndCaps },
@@ -828,6 +887,8 @@ function describeSwitchbackChainStep(P, step, { cellName, edgeName }) {
       return `the ${lbl} at ${loc} continues straight ${axisWord(info.isVert)}`;
     case 'sbOppositeBlocker':
       return `the ${lbl} run from ${loc} stops before ${sbLabel(info.otherT)} ${cellName(P, info.otherCell)}`;
+    case 'sbOppositeRuns':
+      return `the ${lbl} run through ${loc} and the ${sbLabel(info.otherT)} run through ${cellName(P, info.otherCell)} cannot join`;
     case 'sbFarEndTurn':
       return `the ${lbl} at ${loc} forces its far end at ${cellName(P, info.farEnd)} to ${info.mode === 'extend' ? `continue ${DIR_WORD[info.farDir]}` : `turn ${DIR_WORD[info.req]}`}`;
     case 'sbOneSidedAxis':
@@ -968,6 +1029,15 @@ function explainSwitchbackStep(P, { rule, info, targets }, { cellName, describeM
       return {
         nudge: `Trace the straight run from ${loc} toward the ${sbLabel(info.otherT)} at ${otherLoc}.`,
         text: `The straight run through the ${lbl} at ${loc} cannot enter the opposite ${sbLabel(info.otherT)} at ${otherLoc}: ${describeMarks(P, targets)}.`,
+      };
+    }
+    case 'sbOppositeRuns': {
+      const otherLoc = cellName(P, info.otherCell);
+      if (roles) roles.clue.push(info.otherCell);
+      if (nudgeRoles) nudgeRoles.clue.push(info.otherCell);
+      return {
+        nudge: `Look at the straight ${lbl} run through ${loc} and the ${sbLabel(info.otherT)} run through ${otherLoc}.`,
+        text: `The straight ${lbl} run through ${loc} and the ${sbLabel(info.otherT)} run through ${otherLoc} cannot join into one straight segment: ${describeMarks(P, targets)}.`,
       };
     }
     case 'sbFarEndTurn': {

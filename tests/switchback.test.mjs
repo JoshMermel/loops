@@ -8,7 +8,9 @@ import {
 import { rotatePuzzleCW } from '../js/rotate.js';
 import { autoXForced, facesFromSolvedLoop } from '../js/marks.js';
 import { switchbackVariant } from '../js/variants/switchback.js';
-import { SWITCHBACK_RULES, findSbEndCaps, findSbOneSidedAxis, findSbReachIntersect } from '../js/variants/switchback_rules.js';
+import {
+  SWITCHBACK_RULES, findSbOppositeBlocker, findSbOppositeRuns, findSbEndCaps, findSbOneSidedAxis, findSbReachIntersect,
+} from '../js/variants/switchback_rules.js';
 import { explainStep } from '../js/explain.js';
 import { generatePuzzle } from '../js/generator.js';
 import { rate } from '../js/rating.js';
@@ -178,7 +180,7 @@ test('Switchback live clueStates (zero false positives) and Auto-X bookkeeping',
   assert.deepEqual(switchbackVariant.clueStates(P, marks), ['done', '']);
 });
 
-test('all 9 SWITCHBACK_RULES are 100% sound on 250 random multi-solution boards (edges + faces, with negative control)', () => {
+test('all 10 SWITCHBACK_RULES are 100% sound on 250 random multi-solution boards (edges + faces, with negative control)', () => {
   const rng = makeRng(777333);
   const firedCounts = Object.fromEntries(SWITCHBACK_RULES.map((r) => [r.id, 0]));
 
@@ -435,4 +437,43 @@ test('generatePuzzle switchback-skew produces unique, >= 2.5x skewed 8x8 puzzles
   const exact = solve(compile({ name: p.name, rows: 8, cols: 8, clues: [], switchback: sb.map(({ r, c, t }) => ({ r, c, t })) }), { limit: 2 });
   assert.equal(exact.exceeded, false);
   assert.equal(exact.count, 1);
+});
+
+test('sbOppositeRuns crosses out a 1-edge gap between collinear opposite Switchback runs without duplicating or overlapping sbOppositeBlocker', () => {
+  // 5x6 grid: Z at B3=(2,1) and U at E3=(2,4) with horizontal runs A3-B3-C3 and D3-E3-F3
+  const P = compile({
+    name: 'SB-OPP-RUNS',
+    rows: 5,
+    cols: 6,
+    clues: [],
+    switchback: [
+      { r: 2, c: 1, t: 'S' },
+      { r: 2, c: 4, t: 'U' },
+    ],
+  });
+  const st = initialState(P);
+  st.e[P.ed[(2 * 6 + 0) * 4 + 1]] = E_ON; // A3-B3
+  st.e[P.ed[(2 * 6 + 1) * 4 + 1]] = E_ON; // B3-C3
+  st.e[P.ed[(2 * 6 + 3) * 4 + 1]] = E_ON; // D3-E3
+  st.e[P.ed[(2 * 6 + 4) * 4 + 1]] = E_ON; // E3-F3
+  const gapEdge = P.ed[(2 * 6 + 2) * 4 + 1]; // C3-D3
+
+  // Direct sbOppositeBlocker must NOT fire (neither C3 nor D3 holds a badge)
+  assert.equal(findSbOppositeBlocker(P, st).length, 0);
+  // sbOppositeRuns must fire exactly once (deduplicated from both ends) on C3-D3
+  const hits = findSbOppositeRuns(P, st);
+  assert.equal(hits.length, 1);
+  assert.deepEqual(hits[0].sets, [['e', gapEdge, E_OFF]]);
+  const exp = explainStep(P, { rule: 'sbOppositeRuns', sets: hits[0].sets, info: hits[0].info }, st);
+  assert.ok(exp.text.includes('Z run through B3') && exp.text.includes('U run through E3'), exp.text);
+  assert.ok(exp.roles.clue.includes(2 * 6 + 1) && exp.roles.clue.includes(2 * 6 + 4));
+
+  // If the gap is 2 edges wide (D3-E3 not drawn), sbOppositeRuns must NOT fire
+  st.e[P.ed[(2 * 6 + 3) * 4 + 1]] = 0;
+  assert.equal(findSbOppositeRuns(P, st).length, 0);
+
+  // Restore D3-E3, but turn up at D3 (D3-D2 ON) -> D3 is already a corner, sbOppositeRuns must NOT fire
+  st.e[P.ed[(2 * 6 + 3) * 4 + 1]] = E_ON;
+  st.e[P.ed[(2 * 6 + 3) * 4 + 0]] = E_ON;
+  assert.equal(findSbOppositeRuns(P, st).length, 0);
 });

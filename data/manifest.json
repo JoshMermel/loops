@@ -4465,7 +4465,7 @@
       "label": "⚡ Switchback",
       "file": "data/switchback-8x8.csv",
       "count": 544,
-      "v": "20916010d0",
+      "v": "8bffcb4269",
       "tiers": {
         "Beginner": 53,
         "Medium": 202,
@@ -4550,9 +4550,9 @@
       "label": "Armory",
       "group": "Hidden",
       "file": "data/armory.csv",
-      "count": 235,
+      "count": 236,
       "hidden": true,
-      "v": "e8d0f8bf5d"
+      "v": "71e3f1a71a"
     }
   ]
 }
