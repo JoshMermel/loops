@@ -17,7 +17,7 @@
 
 ## 2026-12-31 — Loops Originals, streamlined shelves & Patterns
 
-- **New ✨ Loops Originals section**: Four experimental single-loop genres invented for Loops — **⚡ Switchback**, **◐ Innie & Outie**, **●◆ Turncoat**, and **⫽ Corridor & Elbow** — each with a full **500+ puzzle** book spanning gentle `6×6` warm-ups through **Expert**, **Expert+**, and oversized bonus finales.
+- **New ✨ Loops Originals section & Cape & Cove**: Three experimental single-loop genres invented for Loops — **⚡ Switchback**, **●◆ Turncoat**, and **⫽ Corridor & Elbow** — plus **◐ Cape & Cove** in **🧪 Labs** (closely related to Inturnal and Elbschiffer Loop), each with a full **500+ puzzle** book spanning gentle `6×6` warm-ups through **Expert**, **Expert+**, and oversized bonus finales.
 - **Streamlined shelves & built-in warm-ups**: Simplified **Simple Loop** (combining Classic givens into one book and promoting **🪞 Symmetry** to a top-level card) and folded separate **Intro** books into the front of each **Simple Loop**, **Originals**, and **Labs** book, with a new **Warm-up** jump chip in **Browse**. *(Solved checkmarks carry over automatically for kept puzzles.)*
 - **🔍 Stuck Endgames in Labs**: Grouped all 9 **Stuck Endgames** workshops together under **🧪 Labs** alongside new experimental genres (**Water Walk**, **Vertex Slitherlink**, **Mukkonn Enn**, and **Maxi Loop**).
 - **💠 Patterns bonus books**: Added curated geometric-motif **Patterns** tasting books under **Bonus** for Slitherlink, Corral, Castle Wall, Geradeweg, Shingoki, and Balance Loop, alongside a refreshed **Masyu Patterns** book.

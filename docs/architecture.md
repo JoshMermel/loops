@@ -50,8 +50,8 @@ CSV / raw puzzle
 ## 3. Variant Registry & Where Variants Wire In
 
 [`js/variants/index.js`](../js/variants/index.js) exports two frozen arrays:
-- **`VARIANTS`** (priority order: `corral`, `castlewall`, `midloop`, `slitherlink`, `inout`, `myopia`, `geradeweg`, `shingoki`, `balance`, `regionvisits`, `detour`, `blockslither`, `dotchi`): used for solving-guide links and hint clue-label precedence.
-- **`VARIANTS_CANONICAL`** (canonical order: `slitherlink`, `midloop`, `castlewall`, `corral`, `inout`, `myopia`, `geradeweg`, `shingoki`, `balance`, `regionvisits`, `detour`, `blockslither`, `dotchi`): used for CSV serialization, `symmetryKey`, `RULES` registration tie-breaks, and `tools/audit_books.mjs`.
+- **`VARIANTS`** (priority order: `corral`, `castlewall`, `midloop`, `slitherlink`, `vslither`, `inout`, `myopia`, `geradeweg`, `shingoki`, `balance`, `regionVisits`, `detour`, `blockslither`, `dotchi`, `waterwalk`, `mukkonn`, `maxiloop`, `switchback`, `innieoutie`, `turncoat`, `corridorelbow`): used for solving-guide links and hint clue-label precedence.
+- **`VARIANTS_CANONICAL`** (canonical order: `slitherlink`, `midloop`, `castlewall`, `corral`, `inout`, `myopia`, `geradeweg`, `shingoki`, `balance`, `regionVisits`, `detour`, `blockslither`, `dotchi`, `waterwalk`, `vslither`, `mukkonn`, `maxiloop`, `switchback`, `innieoutie`, `turncoat`, `corridorelbow`): used for CSV serialization, `symmetryKey`, `RULES` registration tie-breaks, and `tools/audit_books.mjs`.
 
 Every variant separates startup core/display/propagation (`js/variants/<id>.js`) from worker-only human rules, explainers, parity copy, and lookahead helpers (`js/variants/<id>_rules.js`), merged via [`js/variants/rules_index.js`](../js/variants/rules_index.js) (`VARIANTS_WITH_RULES`) so initial page load never fetches or parses solver/explainer code (guarded by `tests/variants.test.mjs`).
 
@@ -71,7 +71,7 @@ Registering a descriptor in [`js/variants/index.js`](../js/variants/index.js) an
 2. **Canonical vs screen orientation:** [`js/rotate.js`](../js/rotate.js) rotates tall boards 90° CW on landscape screens (`chooseLayout`, `rotatePuzzleCW`). [`js/session.js`](../js/session.js) always persists marks in **canonical (unrotated) orientation** keyed by `puzzleHash`, rotating them on load/save.
 3. **Input → Auto-marks → Render:** `Board` delegates hit-testing to [`js/board_geom.js`](../js/board_geom.js) and pointer drags to [`js/drag.js`](../js/drag.js), emitting callbacks to `main.js`. `main.js` mutates `state.marks`, runs `reconcileAuto()` ([`js/marks.js`](../js/marks.js)), schedules the red-error grace timer ([`js/grace.js`](../js/grace.js)), saves via `session.js`, and calls `analyseBoard()` (`clues.js` + `earlyLoopEdges` + `trappedFullCells`) → `board.render()`.
 4. **Offline cache:** [`sw.js`](../sw.js) is opt-in (toggled in Settings via `offline_ui.js`), using an atomic content-hashed `APP_CACHE` (`tools/stamp_sw.mjs`) for app shell assets and stale-while-revalidate `BOOK_CACHE` for `data/*.csv`.
-5. **Optional cloud sync:** [`js/sync.js`](../js/sync.js) uses Firebase Auth (Google) + Firestore (`loops_users/{uid}`, project `multiverse-star-battle`) pinned to SDK `10.8.0` with SRI hashes. The SDK is lazy-loaded only on Sign-in click or when `loops_owner` shows a returning signed-in browser (zero third-party requests for signed-out visitors). Only solved puzzle hashes, version-tagged book counts, and `clearedAt` sync — in-progress marks stay local.
+5. **Optional cloud sync:** [`js/sync.js`](../js/sync.js) uses Firebase Auth (Google) + Firestore (`loops_users/{uid}`, project `multiverse-star-battle`) pinned to SDK `13.5.1` with SRI hashes. The SDK is lazy-loaded only on Sign-in click or when `loops_owner` shows a returning signed-in browser (zero third-party requests for signed-out visitors). Only solved puzzle hashes, version-tagged book counts, and `clearedAt` sync — in-progress marks stay local.
 
 ---
 
