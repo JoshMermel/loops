@@ -165,7 +165,7 @@ function computeImagineProofBounds(P, info, rawSteps, chain, finalState) {
       for (let k = 0; k < s.sets.length; k++) {
         const [kind, idx] = s.sets[k];
         if (kind === 'e') addEdge(idx);
-        else if (kind === 'c' || kind === 'g' || kind === 'sg') addCell(idx);
+        else if (kind === 'c' || kind === 'g' || kind === 'sg' || kind === 'tcg') addCell(idx);
         else if (kind === 'f') addFace(idx);
       }
     }
@@ -239,15 +239,21 @@ export function explainImagineStep(P, { rule, info, targets, roles, nudgeRoles, 
       let hypStr, verdict;
       if (isGray) {
         const isSh = P.hasGrayShingoki && P.shGrayAt[info.grayCell] >= 0;
+        const isTc = !isSh && P.hasGrayTurncoat && P.tcGrayAt[info.grayCell] >= 0;
         const shN = isSh ? P.shingoki[P.shingokiAtCell[info.grayCell]].n : 0;
-        const noun = isSh ? `gray Shingoki ${shN}` : 'gray circle';
-        const darkWord = isSh ? 'dark' : 'black';
-        const shapeWord = isSh ? 'diamond' : 'circle';
+        const noun = isTc ? 'gray badge' : isSh ? `gray Shingoki ${shN}` : 'gray circle';
         roles.clue.push(info.grayCell);
         nudgeRoles.clue.push(info.grayCell);
         nudge = `Look at the ${noun} at ${cellName(P, info.grayCell)} and follow the forced moves.`;
-        hypStr = `the ${noun} at ${cellName(P, info.grayCell)} is ${info.hyp === WHITE ? 'white' : darkWord}`;
-        verdict = `label ${cellName(P, info.grayCell)} as a ${info.deduce === WHITE ? 'white' : darkWord} ${shapeWord}`;
+        if (isTc) {
+          hypStr = `the gray badge at ${cellName(P, info.grayCell)} is a ${info.hyp === WHITE ? 'circle' : 'diamond'}`;
+          verdict = `label ${cellName(P, info.grayCell)} as a ${info.deduce === WHITE ? 'circle' : 'diamond'}`;
+        } else {
+          const darkWord = isSh ? 'dark' : 'black';
+          const shapeWord = isSh ? 'diamond' : 'circle';
+          hypStr = `the ${noun} at ${cellName(P, info.grayCell)} is ${info.hyp === WHITE ? 'white' : darkWord}`;
+          verdict = `label ${cellName(P, info.grayCell)} as a ${info.deduce === WHITE ? 'white' : darkWord} ${shapeWord}`;
+        }
       } else {
         const [a, b] = edgeCells(P, info.edge);
         const s0 = rawSteps[0];
@@ -578,15 +584,21 @@ export function explainImagineStep(P, { rule, info, targets, roles, nudgeRoles, 
       let hypStr, verdict;
       if (isGray) {
         const isSh = P.hasGrayShingoki && P.shGrayAt[info.grayCell] >= 0;
+        const isTc = !isSh && P.hasGrayTurncoat && P.tcGrayAt[info.grayCell] >= 0;
         const shN = isSh ? P.shingoki[P.shingokiAtCell[info.grayCell]].n : 0;
-        const noun = isSh ? `gray Shingoki ${shN}` : 'gray circle';
-        const darkWord = isSh ? 'dark' : 'black';
-        const shapeWord = isSh ? 'diamond' : 'circle';
+        const noun = isTc ? 'gray badge' : isSh ? `gray Shingoki ${shN}` : 'gray circle';
         roles.clue.push(info.grayCell);
         nudgeRoles.clue.push(info.grayCell);
         nudge = `Look at the ${noun} at ${cellName(P, info.grayCell)} and follow the forced moves.`;
-        hypStr = `the ${noun} at ${cellName(P, info.grayCell)} is ${info.hyp === WHITE ? 'white' : darkWord}`;
-        verdict = `label ${cellName(P, info.grayCell)} as a ${info.hyp === WHITE ? darkWord : 'white'} ${shapeWord}`;
+        if (isTc) {
+          hypStr = `the gray badge at ${cellName(P, info.grayCell)} is a ${info.hyp === WHITE ? 'circle' : 'diamond'}`;
+          verdict = `label ${cellName(P, info.grayCell)} as a ${info.hyp === WHITE ? 'diamond' : 'circle'}`;
+        } else {
+          const darkWord = isSh ? 'dark' : 'black';
+          const shapeWord = isSh ? 'diamond' : 'circle';
+          hypStr = `the ${noun} at ${cellName(P, info.grayCell)} is ${info.hyp === WHITE ? 'white' : darkWord}`;
+          verdict = `label ${cellName(P, info.grayCell)} as a ${info.hyp === WHITE ? darkWord : 'white'} ${shapeWord}`;
+        }
       } else if (isFace) {
         const fn = faceName(P, info.face);
         faces = { in: [], out: [], clue: [], focus: [info.face], nudgeFocus: [info.face], anchored: true };

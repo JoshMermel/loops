@@ -249,7 +249,7 @@ test('buildHelpModel locks cards, controls, guideHref priority, and intro clause
     assert.equal(m.cards['help-card-voids'], hasPlainVoids, `${key} voids card`);
 
     // Controls visibility
-    assert.equal(m.controls['help-ctrl-gray'], hasGray || Boolean(P.hasGrayShingoki), `${key} gray control`);
+    assert.equal(m.controls['help-ctrl-gray'], hasGray || Boolean(P.hasGrayShingoki) || Boolean(P.hasGrayTurncoat), `${key} gray control`);
     assert.equal(m.controls['help-ctrl-voids'], hasPlainVoids, `${key} voids control`);
 
     // Exact guide link priority follows VARIANTS order, then Gray -> Full -> Swiss -> Masyu -> ''

@@ -85,6 +85,8 @@ function sanitizeSavePayload(raw) {
   if (isDigitString(raw.ag) && out.g && raw.ag.length === out.g.length) out.ag = raw.ag;
   if (isDigitString(raw.sg)) out.sg = raw.sg;
   if (isDigitString(raw.asg) && out.sg && raw.asg.length === out.sg.length) out.asg = raw.asg;
+  if (isDigitString(raw.tcg)) out.tcg = raw.tcg;
+  if (isDigitString(raw.atcg) && out.tcg && raw.atcg.length === out.tcg.length) out.atcg = raw.atcg;
   if (isDigitString(raw.ms)) out.ms = raw.ms;
   if (isDigitString(raw.ams) && out.ms && raw.ams.length === out.ms.length) out.ams = raw.ams;
   if (isDigitString(raw.c)) out.c = raw.c;
@@ -92,7 +94,7 @@ function sanitizeSavePayload(raw) {
   return out;
 }
 
-const SAVE_MARK_KEYS = ['e', 'ae', 'f', 'af', 'g', 'ag', 'sg', 'asg', 'ms', 'ams', 'c'];
+const SAVE_MARK_KEYS = ['e', 'ae', 'f', 'af', 'g', 'ag', 'sg', 'asg', 'tcg', 'atcg', 'ms', 'ams', 'c'];
 function sameSaveMarks(a, b) {
   for (const k of SAVE_MARK_KEYS) {
     if ((a[k] || '') !== (b[k] || '')) return false;

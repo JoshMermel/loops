@@ -447,7 +447,7 @@ export function classifyImagine(P, baseState, edge, steps, broke, area, grayCell
     for (let k = 0; k < sets.length; k++) {
       const stSet = sets[k];
       const kind = stSet[0], idx = stSet[1];
-      if (kind === 'c' || kind === 'g' || kind === 'sg') {
+      if (kind === 'c' || kind === 'g' || kind === 'sg' || kind === 'tcg') {
         if (clsCurStamp[idx] !== curStamp) { clsCurStamp[idx] = curStamp; clsCurList[curLen++] = idx; }
       } else if (kind === 'e') {
         const ea = edgeA[idx], eb = edgeB[idx];
@@ -576,6 +576,7 @@ let propCellBuf = new Int8Array(0);
 let propEdgeBuf = new Int8Array(0);
 let propClueBuf = new Uint8Array(0);
 let propShColorBuf = new Uint8Array(0);
+let propTcColorBuf = new Uint8Array(0);
 let dirtyFlag = new Uint8Array(0);
 let dirtyFaceFlag = new Uint8Array(0);
 let dirtyMidFlag = new Uint8Array(0);
@@ -1174,6 +1175,7 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
       const k = s0[0], idx = s0[1];
       const ok = k === 'g' ? clue[idx] === GRAY
         : k === 'sg' ? Boolean(st.shColor && st.shColor[idx] === GRAY)
+        : k === 'tcg' ? Boolean(st.tcColor && st.tcColor[idx] === GRAY)
         : (k === 'c' ? cell[idx] : e[idx]) === 0;
       if (!ok) return null;
       const sig = `${rule}:${k}${idx}=${s0[2]}`;
@@ -1186,6 +1188,7 @@ function findEasyStep(P, st, forbid, scope = null, allowMedium = false) {
       const k = s[0], idx = s[1];
       const ok = k === 'g' ? clue[idx] === GRAY
         : k === 'sg' ? Boolean(st.shColor && st.shColor[idx] === GRAY)
+        : k === 'tcg' ? Boolean(st.tcColor && st.tcColor[idx] === GRAY)
         : (k === 'c' ? cell[idx] : e[idx]) === 0;
       if (ok) {
         if (!fresh) fresh = [s];
@@ -1688,6 +1691,7 @@ let hypCellBuf = new Int8Array(0);
 let hypEBuf = new Int8Array(0);
 let hypClueBuf = new Int8Array(0);
 let hypShBuf = new Int8Array(0);
+let hypTcBuf = new Uint8Array(0);
 const hypSt = {
   cell: hypCellBuf,
   e: hypEBuf,
@@ -1695,6 +1699,8 @@ const hypSt = {
   hasGray: false,
   shColor: null,
   hasGrayShingoki: false,
+  tcColor: null,
+  hasGrayTurncoat: false,
   face: null,
   cycle: false,
 };
@@ -1732,6 +1738,14 @@ function resetHypState(baseState) {
     hypSt.shColor = hypShBuf;
   } else {
     hypSt.shColor = null;
+  }
+  hypSt.hasGrayTurncoat = Boolean(baseState.hasGrayTurncoat);
+  if (hypSt.hasGrayTurncoat && baseState.tcColor) {
+    if (hypTcBuf.length !== baseState.tcColor.length) hypTcBuf = new Uint8Array(baseState.tcColor.length);
+    hypTcBuf.set(baseState.tcColor);
+    hypSt.tcColor = hypTcBuf;
+  } else {
+    hypSt.tcColor = null;
   }
   // Pass `baseState.face` read-only so face-aware hooks (e.g. Corral ray bounds) respect
   // already-known shading without mutating `baseState.face`.
@@ -1900,12 +1914,13 @@ function runHypothesis(P, baseState, edge, val, {
   const st = resetHypState(baseState);
   if (grayCell >= 0) {
     if (P.hasGrayShingoki && P.shGrayAt[grayCell] >= 0) st.shColor[grayCell] = val;
+    else if (P.hasGrayTurncoat && P.tcGrayAt[grayCell] >= 0) st.tcColor[grayCell] = val;
     else st.clue[grayCell] = val;
   } else {
     st.e[edge] = val;
   }
   // On gray puzzles (small N), run unscoped so mid-chain gray->W/B promotions never miss dirty-cone wakeups
-  if (st.hasGray || st.hasGrayShingoki) scoped = false;
+  if (st.hasGray || st.hasGrayShingoki || st.hasGrayTurncoat) scoped = false;
 
   let scope = null;
   if (scoped) {
@@ -1969,7 +1984,7 @@ function runHypothesis(P, baseState, edge, val, {
         if (scope) { scope.checkCycle = false; scope.newOn.length = 0; }
         for (let k = 0; k < step.sets.length; k++) {
           const [kind, idx, v] = step.sets[k];
-          if (kind === 'g' || kind === 'sg') {
+          if (kind === 'g' || kind === 'sg' || kind === 'tcg') {
             touched.push(idx);
           } else if (kind === 'c') {
             touched.push(idx);
@@ -2005,7 +2020,7 @@ function runHypothesis(P, baseState, edge, val, {
       if (scope) { scope.checkCycle = false; scope.newOn.length = 0; }
       for (let k = 0; k < step.sets.length; k++) {
         const [kind, idx, v] = step.sets[k];
-        if (kind === 'g' || kind === 'sg') {
+        if (kind === 'g' || kind === 'sg' || kind === 'tcg') {
           touched.push(idx);
         } else if (kind === 'c') {
           touched.push(idx);
@@ -2355,10 +2370,12 @@ function bestImagineCore(P, st, {
   const frontierOnly = costCap <= 84;
   const unresolvedGrays = st.hasGray ? P.grays.filter((i) => st.clue[i] === GRAY) : [];
   const unresolvedShGrays = st.hasGrayShingoki && st.shColor ? P.shGrays.filter((i) => st.shColor[i] === GRAY) : [];
+  const unresolvedTcGrays = st.hasGrayTurncoat && st.tcColor ? P.tcGrays.filter((i) => st.tcColor[i] === GRAY) : [];
   if (propCellBuf.length < P.N) propCellBuf = new Int8Array(P.N);
   if (propEdgeBuf.length < P.numEdges) propEdgeBuf = new Int8Array(P.numEdges);
   if (st.hasGray && propClueBuf.length < P.N) propClueBuf = new Uint8Array(P.N);
   if (st.hasGrayShingoki && propShColorBuf.length < P.N) propShColorBuf = new Uint8Array(P.N);
+  if (st.hasGrayTurncoat && propTcColorBuf.length < P.N) propTcColorBuf = new Uint8Array(P.N);
   const stProp = {
     cell: propCellBuf.subarray(0, P.N),
     e: propEdgeBuf.subarray(0, P.numEdges),
@@ -2366,6 +2383,8 @@ function bestImagineCore(P, st, {
     hasGray: Boolean(st.hasGray),
     shColor: st.hasGrayShingoki ? propShColorBuf.subarray(0, P.N) : null,
     hasGrayShingoki: Boolean(st.hasGrayShingoki),
+    tcColor: st.hasGrayTurncoat ? propTcColorBuf.subarray(0, P.N) : null,
+    hasGrayTurncoat: Boolean(st.hasGrayTurncoat),
     face: st.face || null,
     cycle: false,
   };
@@ -2380,8 +2399,9 @@ function bestImagineCore(P, st, {
     stProp.e.set(st.e);
     if (st.hasGray) stProp.clue.set(st.clue);
     if (st.hasGrayShingoki) stProp.shColor.set(st.shColor);
+    if (st.hasGrayTurncoat) stProp.tcColor.set(st.tcColor);
     stProp.cycle = st.cycle;
-    const baseOk = !st.hasGray && !st.hasGrayShingoki && propagate(P, stProp);
+    const baseOk = !st.hasGray && !st.hasGrayShingoki && !st.hasGrayTurncoat && propagate(P, stProp);
     let baseFixed = baseOk && lastPropChanges === 0;
     if (baseFixed) {
       for (let i = 0; i < P.N; i++) {
@@ -2464,6 +2484,7 @@ function bestImagineCore(P, st, {
           stProp.e.set(baseOk ? baseE : st.e);
           if (st.hasGray) stProp.clue.set(st.clue);
           if (st.hasGrayShingoki) stProp.shColor.set(st.shColor);
+          if (st.hasGrayTurncoat) stProp.tcColor.set(st.tcColor);
           stProp.cycle = baseOk ? baseCycle : st.cycle;
           stProp.e[x] = val;
           propOk = propTrial(x);
@@ -2500,6 +2521,7 @@ function bestImagineCore(P, st, {
         stProp.e.set(st.e);
         stProp.clue.set(st.clue);
         if (st.hasGrayShingoki) stProp.shColor.set(st.shColor);
+        if (st.hasGrayTurncoat) stProp.tcColor.set(st.tcColor);
         stProp.cycle = st.cycle;
         stProp.clue[gc] = hypColor;
         if (!propagate(P, stProp)) {
@@ -2517,8 +2539,27 @@ function bestImagineCore(P, st, {
         stProp.e.set(st.e);
         if (st.hasGray) stProp.clue.set(st.clue);
         stProp.shColor.set(st.shColor);
+        if (st.hasGrayTurncoat) stProp.tcColor.set(st.tcColor);
         stProp.cycle = st.cycle;
         stProp.shColor[gc] = hypColor;
+        if (!propagate(P, stProp)) {
+          const r = runHypothesis(P, st, -1, hypColor, { maxSteps: MAX_STEPS, checkArea: false, grayCell: gc, allowMedium });
+          if (r.broke) {
+            ic.easyHits.push({ edge: -1, grayCell: gc, hyp: hypColor, rawSteps: r.steps, rawBroke: r.broke, area: false, isFront: true });
+          }
+        }
+      }
+    }
+    for (let gi = 0; gi < unresolvedTcGrays.length; gi++) {
+      const gc = unresolvedTcGrays[gi];
+      for (const hypColor of [WHITE, BLACK]) {
+        stProp.cell.set(st.cell);
+        stProp.e.set(st.e);
+        if (st.hasGray) stProp.clue.set(st.clue);
+        if (st.hasGrayShingoki) stProp.shColor.set(st.shColor);
+        stProp.tcColor.set(st.tcColor);
+        stProp.cycle = st.cycle;
+        stProp.tcColor[gc] = hypColor;
         if (!propagate(P, stProp)) {
           const r = runHypothesis(P, st, -1, hypColor, { maxSteps: MAX_STEPS, checkArea: false, grayCell: gc, allowMedium });
           if (r.broke) {
@@ -2614,6 +2655,7 @@ function bestImagineCore(P, st, {
           stProp.e.set(baseOk ? baseE : st.e);
           if (st.hasGray) stProp.clue.set(st.clue);
           if (st.hasGrayShingoki) stProp.shColor.set(st.shColor);
+          if (st.hasGrayTurncoat) stProp.tcColor.set(st.tcColor);
           stProp.cycle = baseOk ? baseCycle : st.cycle;
           stProp.e[x] = val;
           // skipEasy=true when propagate succeeded (already guaranteed no easy contradiction);
@@ -2642,6 +2684,7 @@ function bestImagineCore(P, st, {
         stProp.e.set(st.e);
         stProp.clue.set(st.clue);
         if (st.hasGrayShingoki) stProp.shColor.set(st.shColor);
+        if (st.hasGrayTurncoat) stProp.tcColor.set(st.tcColor);
         stProp.cycle = st.cycle;
         stProp.clue[gc] = hypColor;
         if (!propagate(P, stProp) || areaContradiction(P, stProp, st.face)) {
@@ -2663,8 +2706,31 @@ function bestImagineCore(P, st, {
         stProp.e.set(st.e);
         if (st.hasGray) stProp.clue.set(st.clue);
         stProp.shColor.set(st.shColor);
+        if (st.hasGrayTurncoat) stProp.tcColor.set(st.tcColor);
         stProp.cycle = st.cycle;
         stProp.shColor[gc] = hypColor;
+        if (!propagate(P, stProp) || areaContradiction(P, stProp, st.face)) {
+          const r = runHypothesis(P, st, -1, hypColor, { maxSteps: AREA_STEPS, checkArea: true, grayCell: gc, allowMedium });
+          if (r.broke && r.area) {
+            areaHits.push({
+              edge: -1, grayCell: gc, hyp: hypColor, rawSteps: r.steps, rawBroke: r.broke, area: true,
+              isFront: true,
+              hScore: hypScore(-1, hypColor, gc),
+            });
+          }
+        }
+      }
+    }
+    for (let gi = 0; gi < unresolvedTcGrays.length; gi++) {
+      const gc = unresolvedTcGrays[gi];
+      for (const hypColor of [WHITE, BLACK]) {
+        stProp.cell.set(st.cell);
+        stProp.e.set(st.e);
+        if (st.hasGray) stProp.clue.set(st.clue);
+        if (st.hasGrayShingoki) stProp.shColor.set(st.shColor);
+        stProp.tcColor.set(st.tcColor);
+        stProp.cycle = st.cycle;
+        stProp.tcColor[gc] = hypColor;
         if (!propagate(P, stProp) || areaContradiction(P, stProp, st.face)) {
           const r = runHypothesis(P, st, -1, hypColor, { maxSteps: AREA_STEPS, checkArea: true, grayCell: gc, allowMedium });
           if (r.broke && r.area) {

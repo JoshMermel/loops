@@ -25,7 +25,7 @@ import { compileMukkonn } from './variants/mukkonn.js';
 import { compileMaxiloop } from './variants/maxiloop.js';
 import { compileSwitchback } from './variants/switchback.js';
 import { compileInnieOutie } from './variants/innieoutie.js';
-import { compileTurncoat } from './variants/turncoat.js';
+import { compileTurncoat, resolveTurncoatColorsFromLoop } from './variants/turncoat.js';
 import { compileCorridorElbow } from './variants/corridorelbow.js';
 import { VARIANTS_CANONICAL } from './variants/index.js';
 
@@ -486,7 +486,16 @@ export function initialState(P) {
       shColor[sh.cell] = sh.t === 'W' ? WHITE : sh.t === 'B' ? BLACK : GRAY;
     }
   }
-  return { cell, e, clue, hasGray, shColor, hasGrayShingoki, face: null, cycle: false };
+  const hasGrayTurncoat = Boolean(P.hasGrayTurncoat);
+  let tcColor = null;
+  if (hasGrayTurncoat) {
+    tcColor = new Uint8Array(P.N);
+    for (let k = 0; k < P.turncoat.length; k++) {
+      const tc = P.turncoat[k];
+      tcColor[tc.cell] = tc.t === 'A' ? WHITE : tc.t === 'B' ? BLACK : GRAY;
+    }
+  }
+  return { cell, e, clue, hasGray, shColor, hasGrayShingoki, tcColor, hasGrayTurncoat, face: null, cycle: false };
 }
 
 export function cloneState(st) {
@@ -497,6 +506,8 @@ export function cloneState(st) {
     hasGray: Boolean(st.hasGray),
     shColor: st.hasGrayShingoki && st.shColor ? st.shColor.slice() : null,
     hasGrayShingoki: Boolean(st.hasGrayShingoki),
+    tcColor: st.hasGrayTurncoat && st.tcColor ? st.tcColor.slice() : null,
+    hasGrayTurncoat: Boolean(st.hasGrayTurncoat),
     face: st.face ? st.face.slice() : null,
     cycle: st.cycle,
   };
@@ -559,6 +570,9 @@ export function decodeSolution(P, str) {
         || (r >= 0 && l >= 0 && st.e[r] === E_ON && st.e[l] === E_ON);
       st.shColor[i] = straight ? WHITE : BLACK;
     }
+  }
+  if (st.hasGrayTurncoat) {
+    resolveTurncoatColorsFromLoop(P, st.e, st.tcColor);
   }
   st.cycle = true;
   return st;

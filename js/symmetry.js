@@ -130,6 +130,20 @@ export function findSymmetry(P, st, opts) {
         }
       }
     }
+    if (st.hasGrayTurncoat && st.tcColor) {
+      for (const i of P.tcGrays) {
+        const cv = st.tcColor[i];
+        if (cv !== WHITE && cv !== BLACK) continue;
+        const ti = cellMap[i];
+        if (ti !== i && st.tcColor[ti] === GRAY && !seenShGray.has(ti)) {
+          seenShGray.add(ti);
+          out.push({
+            sets: [['tcg', ti, cv]],
+            info: { kind: 'copy', sym: sym.id, srcCell: i, dstCell: ti, grayVal: cv },
+          });
+        }
+      }
+    }
   }
   if (out.length) return out;
 

@@ -66,7 +66,7 @@ export function availAtLeast2(P, st, i) {
   return false;
 }
 
-/** Apply [['c'|'e'|'g'|'sg'|'f', idx, val], ...]. Returns false on conflict. */
+/** Apply [['c'|'e'|'g'|'sg'|'tcg'|'f', idx, val], ...]. Returns false on conflict. */
 export function applySets(st, sets) {
   for (const [kind, idx, v] of sets) {
     if (kind === 'g') {
@@ -82,6 +82,14 @@ export function applySets(st, sets) {
       if (cur === v) continue;
       if (cur !== GRAY) return false;
       st.shColor[idx] = v;
+      continue;
+    }
+    if (kind === 'tcg') {
+      if (!st.tcColor) return false;
+      const cur = st.tcColor[idx];
+      if (cur === v) continue;
+      if (cur !== GRAY) return false;
+      st.tcColor[idx] = v;
       continue;
     }
     if (kind === 'f') {

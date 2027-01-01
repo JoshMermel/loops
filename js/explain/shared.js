@@ -110,7 +110,7 @@ export function targetsOf(sets) {
     if (kind === 'e') {
       if (v === E_ON && !seenOn.has(idx)) { seenOn.add(idx); segOn.push(idx); }
       else if (v === E_OFF && !seenOff.has(idx)) { seenOff.add(idx); segOff.push(idx); }
-    } else if (kind === 'g' || kind === 'sg') {
+    } else if (kind === 'g' || kind === 'sg' || kind === 'tcg') {
       if (v === WHITE && !seenGW.has(idx)) { seenGW.add(idx); grayWhite.push(idx); }
       else if (v === BLACK && !seenGB.has(idx)) { seenGB.add(idx); grayBlack.push(idx); }
     } else if (kind === 'f') {

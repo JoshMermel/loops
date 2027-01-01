@@ -51,6 +51,11 @@ function hasManualPlayerMark(P, marks) {
       if (marks.shGrays[k] && !(marks.autoSG && marks.autoSG[k])) return true;
     }
   }
+  if (marks.tcGrays) {
+    for (let k = 0; k < marks.tcGrays.length; k++) {
+      if (marks.tcGrays[k] && !(marks.autoTCG && marks.autoTCG[k])) return true;
+    }
+  }
   return false;
 }
 
@@ -308,6 +313,12 @@ export function stateFromMarks(P, marks) {
     for (let k = 0; k < P.shGrays.length; k++) {
       const lbl = marks.shGrays[k];
       if (lbl === WHITE || lbl === BLACK) st.shColor[P.shGrays[k]] = lbl;
+    }
+  }
+  if (st.hasGrayTurncoat && marks.tcGrays) {
+    for (let k = 0; k < P.tcGrays.length; k++) {
+      const lbl = marks.tcGrays[k];
+      if (lbl === WHITE || lbl === BLACK) st.tcColor[P.tcGrays[k]] = lbl;
     }
   }
   const F = Math.max(0, (P.rows - 1) * (P.cols - 1));

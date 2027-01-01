@@ -1822,6 +1822,8 @@ function resetTrialState(dst, src) {
   if (dst.clue && src.clue) dst.clue.set(src.clue);
   dst.hasGrayShingoki = src.hasGrayShingoki;
   if (dst.shColor && src.shColor) dst.shColor.set(src.shColor);
+  dst.hasGrayTurncoat = src.hasGrayTurncoat;
+  if (dst.tcColor && src.tcColor) dst.tcColor.set(src.tcColor);
   if (dst.face && src.face) dst.face.set(src.face);
 }
 
@@ -1903,6 +1905,26 @@ function findTryEdge(P, st, { upto }) {
       }
     }
   }
+  if (st.hasGrayTurncoat) {
+    for (let k = 0; k < P.tcGrays.length; k++) {
+      const i = P.tcGrays[k];
+      if (st.tcColor[i] !== GRAY) continue;
+      seedOne[0] = i;
+      for (const val of [WHITE, BLACK]) {
+        resetTrialState(s2, st);
+        s2.tcColor[i] = val;
+        const r = closure(P, s2, upto, best ? best.info.steps - 1 : Infinity, true, seedOne);
+        if (r.contradiction) {
+          const cand = {
+            sets: [['tcg', i, val === WHITE ? BLACK : WHITE]],
+            info: { grayCell: i, hyp: val, steps: r.steps, trace: r.trace },
+          };
+          if (!best || r.steps < best.info.steps) best = cand;
+          if (r.steps <= 2) return [best];
+        }
+      }
+    }
+  }
   // Keelin's face-trial fallback: only runs if all edge & gray trials failed (zero cost on 99.8% of puzzles).
   // Tests shading an unshaded canonical face Inside/Outside (preferring X-linked unshaded pairs first).
   if (!best && st.face && P.rows > 1 && P.cols > 1) {
@@ -1964,7 +1986,8 @@ function imagineFind(P, st) {
 function imagineFiring(f, P = null, st = null) {
   const isGray = f.grayCell !== undefined && f.grayCell >= 0;
   const isShGray = isGray && P && P.hasGrayShingoki && P.shGrayAt[f.grayCell] >= 0;
-  const sets = isGray ? [[isShGray ? 'sg' : 'g', f.grayCell, f.deduce]] : [['e', f.edge, f.deduce]];
+  const isTcGray = isGray && !isShGray && P && P.hasGrayTurncoat && P.tcGrayAt[f.grayCell] >= 0;
+  const sets = isGray ? [[isTcGray ? 'tcg' : isShGray ? 'sg' : 'g', f.grayCell, f.deduce]] : [['e', f.edge, f.deduce]];
   // When refuting an atomic symmetric hypothesis (whiteStraight or midSymExtend), also emit the symmetric partner X
   // so both sides of the white circle / Mid-loop dot receive clean symmetric ghost X's.
   if (!isGray && P && st && f.hyp === E_ON && f.deduce === E_OFF && f.steps && f.steps.length) {
@@ -2187,7 +2210,7 @@ export function closure(P, st, upto = FIRST_LOOKAHEAD, maxSteps = Infinity, chec
   ensureFaceState(P, st);
   const allowed = Array.isArray(upto) ? new Set(upto) : null;
   const limit = allowed ? RULES.length : upto;
-  const hasGrayToggle = Boolean(st.hasGray || st.hasGrayShingoki);
+  const hasGrayToggle = Boolean(st.hasGray || st.hasGrayShingoki || st.hasGrayTurncoat);
   let activeRules;
   if (!allowed && limit === FIRST_LOOKAHEAD) {
     activeRules = closureRulesFor(P);
@@ -2216,7 +2239,7 @@ export function closure(P, st, upto = FIRST_LOOKAHEAD, maxSteps = Infinity, chec
     for (let ai = 0; ai < activeRules.length; ai++) {
       const [r, rule] = activeRules[ai];
       if ((rule.grayOnly && !st.hasGray) || (rule.active && rule.active.length > 1 && !ruleApplies(rule, P, st))) continue;
-      if (hasGrayToggle && (rule.grayOnly || rule.grayShingokiOnly) && !ruleApplies(rule, P, st)) continue;
+      if (hasGrayToggle && (rule.grayOnly || rule.grayShingokiOnly || rule.grayTurncoatOnly) && !ruleApplies(rule, P, st)) continue;
       const fs = rule.find(P, st, { upto: r, fast: true, stepCache });
       if (!fs.length) continue;
       dirtyBuf.length = 0;
@@ -2229,7 +2252,7 @@ export function closure(P, st, upto = FIRST_LOOKAHEAD, maxSteps = Infinity, chec
           const s = f.sets[si];
           const kind = s[0], idx = s[1];
           if (kind === 'e') dirtyBuf.push(P.edgeA[idx], P.edgeB[idx]);
-          else if (kind === 'c' || kind === 'g' || kind === 'sg') dirtyBuf.push(idx);
+          else if (kind === 'c' || kind === 'g' || kind === 'sg' || kind === 'tcg') dirtyBuf.push(idx);
           else if (kind === 'f') anyFace = true;
         }
       }
@@ -2505,7 +2528,7 @@ export function rate(P, { without = null } = {}) {
       if (kind === 'e') {
         dirtyBuf.push(P.edgeA[idx], P.edgeB[idx]);
         if (s[2] === E_ON) maybeSolved = true;
-      } else if (kind === 'c' || kind === 'g' || kind === 'sg') {
+      } else if (kind === 'c' || kind === 'g' || kind === 'sg' || kind === 'tcg') {
         dirtyBuf.push(idx);
       }
     }

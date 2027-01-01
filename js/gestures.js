@@ -134,7 +134,9 @@ export function createGestureController({
     const k = P.grayAt ? P.grayAt[cell] : -1;
     if (k >= 0) { applyCycle(m.grays, m.autoG, k); return; }
     const sk = P.shGrayAt ? P.shGrayAt[cell] : -1;
-    if (sk >= 0 && m.shGrays) applyCycle(m.shGrays, m.autoSG, sk);
+    if (sk >= 0 && m.shGrays) { applyCycle(m.shGrays, m.autoSG, sk); return; }
+    const tk = P.tcGrayAt ? P.tcGrayAt[cell] : -1;
+    if (tk >= 0 && m.tcGrays) applyCycle(m.tcGrays, m.autoTCG, tk);
   }
 
   function cycleEdge(x) {

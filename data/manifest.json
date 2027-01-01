@@ -4511,6 +4511,23 @@
       "blurb": "25 gentle 6×6 warm-ups followed by 475 8×8 Turncoat puzzles (Beginner through Expert), plus Expert+ and oversized 10×12 bonus finales."
     },
     {
+      "id": "turncoat-gray-8x8",
+      "name": "Gray Turncoat (8×8)",
+      "label": "◻️ Gray Double Agents (8×8)",
+      "file": "data/turncoat-gray-8x8.csv",
+      "count": 24,
+      "v": "e7abc63f52",
+      "tiers": {
+        "Beginner": 4,
+        "Medium": 8,
+        "Hard": 8,
+        "Expert": 4
+      },
+      "group": "Loops Originals",
+      "sub": "Turncoat",
+      "blurb": "24 tasting Turncoat puzzles with gray double-agent badges (Beginner through Expert) — every gray square is secretly a circle or diamond following normal Turncoat rules."
+    },
+    {
       "id": "corridorelbow-8x8",
       "name": "Corridor & Elbow",
       "label": "⫽ Corridor & Elbow",

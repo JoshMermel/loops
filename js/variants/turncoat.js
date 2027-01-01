@@ -5,6 +5,8 @@
 //   - Each clue sits on a grid intersection `(r, c)`:
 //       * Circle (`t: 'A'`, CSV `r:c:TCA`) — indigo circle badge
 //       * Diamond (`t: 'B'`, CSV `r:c:TCB`) — amber/gold diamond badge
+//       * Gray double-agent (`t: 'G'`, CSV `r:c:TCG`) — secretly a circle or diamond; the normal
+//         rules apply to its true type.
 //   - The loop must visit every Turncoat badge and pass STRAIGHT through it (N–S or E–W;
 //     never turning at the badge and never skipping it).
 //   - Following the closed loop from one badge to the next:
@@ -15,13 +17,29 @@
 //   - Equivalently: every maximal straight segment is monochrome (contains at most one type),
 //     and consecutive clued maximal straight segments along the loop strictly alternate A -> B -> A -> B...
 //     (unclued turns and unclued straight segments in between are allowed).
-//   - Both Circle and Diamond badges may sit on non-corner board edges (must run straight along the border).
+//   - Both Circle and Diamond (and Gray) badges may sit on non-corner board edges (must run straight along the border).
 //   - No Turncoat badge may sit on a board corner or void cell.
 
-import { E_ON, E_OFF, BLACK } from '../constants.js';
+import { E_ON, E_OFF, WHITE, BLACK, GRAY } from '../constants.js';
 import {
   PERP_DIRS, buildVertexRays, buildEdgeWakeCSR,
 } from './_segment_rays.js';
+
+/** Effective Turncoat type ('A' | 'B' | 'G'), respecting dynamically resolved gray types in `st.tcColor`. */
+export function effTcType(st, tc) {
+  if (tc.t !== 'G' || !st || !st.tcColor) return tc.t;
+  const v = st.tcColor[tc.cell];
+  return v === WHITE ? 'A' : v === BLACK ? 'B' : 'G';
+}
+
+/** Effective Turncoat code: 1 = Circle ('A'), 2 = Diamond ('B'), 0 = unknown Gray ('G'). */
+export function effTcCode(st, tc) {
+  if (tc.t === 'A') return 1;
+  if (tc.t === 'B') return 2;
+  if (!st || !st.tcColor) return 0;
+  const v = st.tcColor[tc.cell];
+  return v === WHITE ? 1 : v === BLACK ? 2 : 0;
+}
 
 /** True if edge `x` is in any Turncoat clue's local watch neighborhood (used for lookahead frontier). */
 export function isTurncoatEdge(P, x) {
@@ -33,6 +51,8 @@ export function compileTurncoat(compiled, raw) {
   const { N, rows, cols, numEdges, isVoid } = compiled;
   const rawList = raw.turncoat || [];
   const list = [];
+  const tcGrays = [];
+  let tcGrayAt = null;
   const atCell = new Int32Array(N).fill(-1);
   const maxSteps = Math.max(rows, cols);
   let impossible = false;
@@ -42,7 +62,7 @@ export function compileTurncoat(compiled, raw) {
     if (item.r < 0 || item.r >= rows || item.c < 0 || item.c >= cols) {
       throw new Error(`Turncoat clue out of bounds at (${item.r},${item.c})`);
     }
-    if (item.t !== 'A' && item.t !== 'B') {
+    if (item.t !== 'A' && item.t !== 'B' && item.t !== 'G') {
       throw new Error(`Invalid Turncoat type "${item.t}" at (${item.r},${item.c})`);
     }
     const cell = item.r * cols + item.c;
@@ -56,6 +76,11 @@ export function compileTurncoat(compiled, raw) {
     if (compiled.clue && compiled.clue[cell] === BLACK) impossible = true;
 
     atCell[cell] = list.length;
+    if (item.t === 'G') {
+      if (!tcGrayAt) tcGrayAt = new Int16Array(N).fill(-1);
+      tcGrayAt[cell] = tcGrays.length;
+      tcGrays.push(cell);
+    }
     list.push({
       r: item.r,
       c: item.c,
@@ -70,10 +95,14 @@ export function compileTurncoat(compiled, raw) {
   compiled.turncoat = list;
   compiled.hasTurncoat = list.length > 0;
   compiled.turncoatAtCell = atCell;
+  compiled.tcGrays = tcGrays;
+  compiled.tcGrayAt = tcGrayAt;
+  compiled.hasGrayTurncoat = tcGrays.length > 0;
 
   const tcBorderIndices = [];
   const tcAdjOppositePairs = [];
   const tcAdjSamePairs = [];
+  const tcAdjPairs = [];
   for (let k = 0; k < list.length; k++) {
     const tc = list[k];
     const hasV = tc.rayE[0].length > 0 && tc.rayE[2].length > 0;
@@ -86,8 +115,11 @@ export function compileTurncoat(compiled, raw) {
       const bCell = compiled.nb[tc.cell * 4 + dir];
       const kb = atCell[bCell];
       if (kb < 0) continue;
-      if (list[kb].t !== tc.t) tcAdjOppositePairs.push({ k, kb, dir, xBetween });
-      else tcAdjSamePairs.push({ k, kb, dir, xBetween });
+      tcAdjPairs.push({ k, kb, dir, xBetween });
+      if (tc.t !== 'G' && list[kb].t !== 'G') {
+        if (list[kb].t !== tc.t) tcAdjOppositePairs.push({ k, kb, dir, xBetween });
+        else tcAdjSamePairs.push({ k, kb, dir, xBetween });
+      }
     }
     const watchSet = new Set();
     for (let d = 0; d < 4; d++) {
@@ -96,7 +128,7 @@ export function compileTurncoat(compiled, raw) {
         watchSet.add(re[s]);
         const nxt = rv[s + 1];
         const nk = atCell[nxt];
-        if (nk >= 0 && list[nk].t !== tc.t) break;
+        if (nk >= 0 && tc.t !== 'G' && list[nk].t !== 'G' && list[nk].t !== tc.t) break;
       }
     }
     // Also watch edges immediately adjacent to the 4 neighbors of the badge
@@ -114,6 +146,7 @@ export function compileTurncoat(compiled, raw) {
   compiled.tcBorderIndices = Int16Array.from(tcBorderIndices);
   compiled.tcAdjOppositePairs = tcAdjOppositePairs;
   compiled.tcAdjSamePairs = tcAdjSamePairs;
+  compiled.tcAdjPairs = tcAdjPairs;
 
   compiled.turncoatImpossible = impossible;
   if (list.length > 0) {
@@ -131,7 +164,7 @@ function serializeTurncoat(p, parts) {
 }
 
 function parseTurncoatToken(r, c, tag, acc) {
-  if (tag !== 'TCA' && tag !== 'TCB') return false;
+  if (tag !== 'TCA' && tag !== 'TCB' && tag !== 'TCG') return false;
   acc.turncoat.push({ r, c, t: tag[2] });
   return true;
 }
@@ -161,9 +194,10 @@ let tcUiVisE = new Uint8Array(0);
 
 /**
  * Trace all drawn E_ON open paths and closed cycles on `P` to inspect Turncoat shafts & alternation
- * (used by live UI `turncoatStates`).
+ * (used by live UI `turncoatStates` and `firstUnsatisfiedTurncoat`).
+ * When `tcColor` (Uint8Array indexed by cell: 1=A, 2=B, 3=G) is passed, manual gray labels are respected.
  */
-export function analyzeTurncoatPaths(P, e) {
+export function analyzeTurncoatPaths(P, e, tcColor = null) {
   const { N, numEdges, ed, nb, edgeA, edgeB, turncoat, turncoatAtCell } = P;
   if (tcUiDeg.length < N) tcUiDeg = new Uint8Array(N);
   if (tcUiVisE.length < numEdges) tcUiVisE = new Uint8Array(numEdges);
@@ -183,6 +217,14 @@ export function analyzeTurncoatPaths(P, e) {
   const endpoints = new Map();
   const cycles = [];
 
+  const getType = (k) => {
+    const tc = turncoat[k];
+    if (tc.t !== 'G') return tc.t;
+    if (!tcColor) return '';
+    const v = tcColor[tc.cell];
+    return v === WHITE ? 'A' : v === BLACK ? 'B' : '';
+  };
+
   const noteConflict = (c) => {
     if (!conflict) conflict = c;
     if (c.tcIdx >= 0) badSet.add(c.tcIdx);
@@ -195,7 +237,7 @@ export function analyzeTurncoatPaths(P, e) {
     const u = tc.cell;
     const dOn = deg[u];
     if (dOn > 2) {
-      noteConflict({ kind: 'turnOnClue', tcIdx: k, otherIdx: -1, cell: u, otherCell: -1, t: tc.t });
+      noteConflict({ kind: 'turnOnClue', tcIdx: k, otherIdx: -1, cell: u, otherCell: -1, t: getType(k) || tc.t });
     } else if (dOn === 2) {
       const c4 = u * 4;
       const on0 = ed[c4] >= 0 && e[ed[c4]] === E_ON;
@@ -203,7 +245,7 @@ export function analyzeTurncoatPaths(P, e) {
       const on1 = ed[c4 + 1] >= 0 && e[ed[c4 + 1]] === E_ON;
       const on3 = ed[c4 + 3] >= 0 && e[ed[c4 + 3]] === E_ON;
       if (!((on0 && on2) || (on1 && on3))) {
-        noteConflict({ kind: 'turnOnClue', tcIdx: k, otherIdx: -1, cell: u, otherCell: -1, t: tc.t });
+        noteConflict({ kind: 'turnOnClue', tcIdx: k, otherIdx: -1, cell: u, otherCell: -1, t: getType(k) || tc.t });
       }
     }
   }
@@ -214,58 +256,76 @@ export function analyzeTurncoatPaths(P, e) {
     let cur = startU;
     let dir = startD;
     let segIdx = 0;
+    let segHasClue = false;
     let segType = '';
     let segFirstIdx = -1;
+    let segFirstKnownIdx = -1;
     let segLastIdx = -1;
-    let firstCluedType = '';
+    let segLastKnownIdx = -1;
+
     let firstCluedSegIdx = -1;
     let firstCluedFirstIdx = -1;
-    let lastCluedType = '';
     let lastCluedSegIdx = -1;
     let lastCluedLastIdx = -1;
+    let compParity = -1;
+    let lastKnownIdx = -1;
     let cluedSegCount = 0;
     let edgeCount = 0;
     const visitedClues = isCycle ? new Set() : null;
+    const compClues = []; // [k, cluedSegIndex]
 
     const addClue = (u) => {
       const k = turncoatAtCell[u];
       if (k < 0 || k === segLastIdx) return;
-      const t = turncoat[k].t;
+      const t = getType(k);
       if (visitedClues) visitedClues.add(k);
-      if (segType && segType !== t) {
-        noteConflict({
-          kind: 'mixedShaft',
-          tcIdx: segFirstIdx,
-          otherIdx: k,
-          cell: turncoat[segFirstIdx].cell,
-          otherCell: u,
-          t: segType,
-        });
-      } else if (!segType) {
-        segType = t;
+      compClues.push(k, cluedSegCount);
+      if (!segHasClue) {
+        segHasClue = true;
         segFirstIdx = k;
+      }
+      if (t) {
+        if (segType && segType !== t) {
+          noteConflict({
+            kind: 'mixedShaft',
+            tcIdx: segFirstKnownIdx,
+            otherIdx: k,
+            cell: turncoat[segFirstKnownIdx].cell,
+            otherCell: u,
+            t: segType,
+          });
+        } else if (!segType) {
+          segType = t;
+          segFirstKnownIdx = k;
+        }
+        segLastKnownIdx = k;
       }
       segLastIdx = k;
     };
 
     const finishSeg = () => {
-      if (segType) {
-        if (lastCluedType && lastCluedType === segType) {
-          noteConflict({
-            kind: 'sameTurn',
-            tcIdx: lastCluedLastIdx,
-            otherIdx: segFirstIdx,
-            cell: turncoat[lastCluedLastIdx].cell,
-            otherCell: turncoat[segFirstIdx].cell,
-            t: segType,
-          });
+      if (segHasClue) {
+        const c = cluedSegCount;
+        if (segType) {
+          const p = (segType === 'A' ? 0 : 1) ^ (c & 1);
+          if (compParity < 0) {
+            compParity = p;
+          } else if (compParity !== p) {
+            noteConflict({
+              kind: 'sameTurn',
+              tcIdx: lastKnownIdx,
+              otherIdx: segFirstKnownIdx,
+              cell: turncoat[lastKnownIdx].cell,
+              otherCell: turncoat[segFirstKnownIdx].cell,
+              t: segType,
+            });
+          }
+          lastKnownIdx = segLastKnownIdx;
         }
-        if (!firstCluedType) {
-          firstCluedType = segType;
+        if (cluedSegCount === 0) {
           firstCluedSegIdx = segIdx;
           firstCluedFirstIdx = segFirstIdx;
         }
-        lastCluedType = segType;
         lastCluedSegIdx = segIdx;
         lastCluedLastIdx = segLastIdx;
         cluedSegCount++;
@@ -295,36 +355,41 @@ export function analyzeTurncoatPaths(P, e) {
       else if (ed[c4 + p1] >= 0 && e[ed[c4 + p1]] === E_ON) dir = p1;
       else break;
       segIdx++;
+      segHasClue = false;
       segType = '';
       segFirstIdx = -1;
+      segFirstKnownIdx = -1;
       segLastIdx = -1;
+      segLastKnownIdx = -1;
     }
 
     if (isCycle) {
-      if (cluedSegCount >= 2 && firstCluedType === lastCluedType) {
+      if (cluedSegCount >= 2 && (cluedSegCount & 1) === 1) {
         noteConflict({
-          kind: 'sameTurn',
+          kind: 'oddCycle',
           tcIdx: lastCluedLastIdx,
           otherIdx: firstCluedFirstIdx,
           cell: turncoat[lastCluedLastIdx].cell,
           otherCell: turncoat[firstCluedFirstIdx].cell,
-          t: firstCluedType,
+          t: getType(firstCluedFirstIdx) || 'G',
         });
       }
-      cycles.push({ visitedClues, edgeCount });
+      cycles.push({ visitedClues, edgeCount, cluedSegCount, compParity, compClues });
       return;
     }
 
+    const effFirstType = compParity >= 0 ? (compParity === 0 ? 'A' : 'B') : '';
+    const effLastType = compParity >= 0 ? (((compParity ^ ((cluedSegCount - 1) & 1)) === 0) ? 'A' : 'B') : '';
     const pathId = nextPathId++;
     if (deg[startU] === 1) {
       endpoints.set(startU, {
         cell: startU,
         otherCell: cur,
         inDir: startD ^ 2,
-        lastType: firstCluedType,
+        lastType: effFirstType,
         lastTcIdx: firstCluedFirstIdx,
         lastCell: firstCluedFirstIdx >= 0 ? turncoat[firstCluedFirstIdx].cell : -1,
-        turned: Boolean(firstCluedType && firstCluedSegIdx > 0),
+        turned: Boolean(cluedSegCount > 0 && firstCluedSegIdx > 0),
         pathId,
         cluedSegCount,
       });
@@ -334,10 +399,10 @@ export function analyzeTurncoatPaths(P, e) {
         cell: cur,
         otherCell: startU,
         inDir: dir,
-        lastType: lastCluedType,
+        lastType: effLastType,
         lastTcIdx: lastCluedLastIdx,
         lastCell: lastCluedLastIdx >= 0 ? turncoat[lastCluedLastIdx].cell : -1,
-        turned: Boolean(lastCluedType && lastCluedSegIdx < segIdx),
+        turned: Boolean(cluedSegCount > 0 && lastCluedSegIdx < segIdx),
         pathId,
         cluedSegCount,
       });
@@ -366,6 +431,27 @@ export function analyzeTurncoatPaths(P, e) {
   }
 
   return { conflict, badSet, endpoints, cycles };
+}
+
+/**
+ * Given a complete valid closed loop `e` on a Turncoat puzzle with gray badges,
+ * fill `tcColor[cell]` (WHITE=Circle/'A', BLACK=Diamond/'B') for every gray badge
+ * uniquely determined by the board's colored badges (used by `decodeSolution()`).
+ */
+export function resolveTurncoatColorsFromLoop(P, e, tcColor) {
+  if (!P.hasTurncoat || !P.hasGrayTurncoat || !tcColor) return;
+  const info = analyzeTurncoatPaths(P, e, null);
+  if (info.conflict || info.cycles.length !== 1) return;
+  const cyc = info.cycles[0];
+  if (cyc.compParity < 0) return;
+  const { turncoat } = P;
+  const cc = cyc.compClues;
+  for (let i = 0; i < cc.length; i += 2) {
+    const k = cc[i];
+    const segC = cc[i + 1];
+    const forced = ((cyc.compParity ^ (segC & 1)) === 0) ? WHITE : BLACK;
+    tcColor[turncoat[k].cell] = forced;
+  }
 }
 
 /** Return index of first Turncoat clue NOT satisfied by closed loop `e`, or -1 if all satisfied. */
@@ -403,7 +489,15 @@ export function turncoatStates(P, marks, { checkClosedLoop = false } = {}) {
   if (!P.hasTurncoat) return [];
   const { ed, turncoat } = P;
   const e = marks.edges;
-  const info = analyzeTurncoatPaths(P, e);
+  let tcColor = null;
+  if (P.hasGrayTurncoat && marks.tcGrays) {
+    tcColor = new Uint8Array(P.N);
+    for (let k = 0; k < P.tcGrays.length; k++) {
+      const lbl = marks.tcGrays[k];
+      tcColor[P.tcGrays[k]] = lbl === WHITE ? WHITE : lbl === BLACK ? BLACK : GRAY;
+    }
+  }
+  const info = analyzeTurncoatPaths(P, e, tcColor);
   const visitedOnClosed = checkClosedLoop && info.cycles.length === 1 ? info.cycles[0].visitedClues : null;
 
   return turncoat.map((tc, k) => {
@@ -459,7 +553,21 @@ export const turncoatVariant = {
   active: (P) => Boolean(P && P.hasTurncoat),
   stateKey: 'turncoatState',
   helpCardId: 'help-card-turncoat-straight',
-  helpCardIds: ['help-card-turncoat-straight', 'help-card-turncoat-alternate'],
+  helpCardIds: ['help-card-turncoat-straight', 'help-card-turncoat-alternate', 'help-card-turncoat-gray'],
+  helpCardsFor(P) {
+    if (!P || !P.hasTurncoat) {
+      return {
+        'help-card-turncoat-straight': false,
+        'help-card-turncoat-alternate': false,
+        'help-card-turncoat-gray': false,
+      };
+    }
+    return {
+      'help-card-turncoat-straight': true,
+      'help-card-turncoat-alternate': true,
+      'help-card-turncoat-gray': Boolean(P.hasGrayTurncoat),
+    };
+  },
   helpClause: 'going straight through every Turncoat badge, keeping each straight segment monochrome, and alternating circle and diamond segments after turns',
   guideAnchor: '#variant-turncoat',
   hintClueLabel: 'the Turncoat badge',
@@ -480,13 +588,14 @@ export const turncoatVariant = {
   printLegend(puzzles, icon) {
     const hasA = puzzles.some((p) => p && p.turncoat?.some((s) => s.t === 'A'));
     const hasB = puzzles.some((p) => p && p.turncoat?.some((s) => s.t === 'B'));
-    if (!hasA && !hasB) return null;
-    return [
+    const hasG = puzzles.some((p) => p && p.turncoat?.some((s) => s.t === 'G'));
+    if (!hasA && !hasB && !hasG) return null;
+    const out = [
       {
         id: 'turncoat-straight',
         cardId: 'help-card-turncoat-straight',
         icon: icon(`<g transform="translate(8,8)"><circle r="4.2" fill="#111"/><circle r="1.5" fill="#fff"/></g>`),
-        text: 'Turncoat badges: go straight through every circle & diamond; one straight run may hit multiple of the same type, never both',
+        text: 'Turncoat badges: go straight through every badge; one straight run may hit multiple of the same type, never both',
       },
       {
         id: 'turncoat-alternate',
@@ -495,6 +604,15 @@ export const turncoatVariant = {
         text: 'Turncoat turns: after turning off a clued straight run, the next badge must be the opposite type (empty turns allowed)',
       },
     ];
+    if (hasG) {
+      out.push({
+        id: 'turncoat-gray',
+        cardId: 'help-card-turncoat-gray',
+        icon: icon('<g transform="translate(8,8)"><rect x="-4.1" y="-4.1" width="8.2" height="8.2" rx="1.1" fill="#d4d4d4" stroke="#111" stroke-width="1.25" stroke-dasharray="2.1 1.2"/><text x="0" y="0.4" font-size="6.2" font-weight="700" fill="#111" text-anchor="middle" dominant-baseline="central">?</text></g>'),
+        text: 'Gray double agent: go straight through; secretly a circle or a diamond, following all Turncoat rules for its true type',
+      });
+    }
+    return out;
   },
   preservesSymmetry(P, def, cellMap) {
     for (let i = 0; i < P.N; i++) {
@@ -507,7 +625,7 @@ export const turncoatVariant = {
   },
   badKeyPrefix: 'tc',
   renderLayer: 'overlay',
-  renderBoard(P, { S, vx, vy, states, show }) {
+  renderBoard(P, { S, vx, vy, states, show, marks }) {
     let g = '';
     const r = S * 0.255;
     const rHalo = (r + 1.8).toFixed(2);
@@ -517,20 +635,46 @@ export const turncoatVariant = {
     const dHalo = diamondPath(dOut + 2.0);
     const dMain = diamondPath(dOut);
     const dIn = diamondPath(dOut * 0.44);
+    const sqH = r * 0.98;
+    const sqHaloH = sqH + 1.8;
+    const sqRx = (r * 0.22).toFixed(2);
+    const sqFrameH = r * 1.26;
+    const qFs = (S * 0.33).toFixed(1);
+    const tcGrays = marks && marks.tcGrays ? marks.tcGrays : null;
+    const tcGrayAt = P.tcGrayAt || null;
+
     for (let k = 0; k < P.turncoat.length; k++) {
       const cl = P.turncoat[k];
       const cx = vx(cl.c), cy = vy(cl.r);
-      const kind = cl.t === 'A' ? 'a' : 'b';
+      let effT = cl.t;
+      let labeled = '';
+      if (cl.t === 'G' && tcGrays && tcGrayAt) {
+        const gk = tcGrayAt[cl.cell];
+        const lbl = gk >= 0 ? tcGrays[gk] : 0;
+        if (lbl === WHITE) { effT = 'A'; labeled = ' tc-labeled'; }
+        else if (lbl === BLACK) { effT = 'B'; labeled = ' tc-labeled'; }
+      }
+      const kind = effT === 'A' ? 'a' : effT === 'B' ? 'b' : 'g';
       const st = states[k] === 'bad' && show.has(`tc${k}`) ? ' bad' : '';
-      g += `<g class="tc-badge tc-${kind}${st}" transform="translate(${cx.toFixed(1)},${cy.toFixed(1)})">`;
-      if (cl.t === 'A') {
+      g += `<g class="tc-badge tc-${kind}${labeled}${st}" transform="translate(${cx.toFixed(1)},${cy.toFixed(1)})">`;
+      if (effT === 'A') {
         g += `<circle class="tc-halo" r="${rHalo}"/>`;
+        if (labeled) {
+          g += `<rect class="tc-gray-frame" x="${(-sqFrameH).toFixed(2)}" y="${(-sqFrameH).toFixed(2)}" width="${(sqFrameH * 2).toFixed(2)}" height="${(sqFrameH * 2).toFixed(2)}" rx="${sqRx}"/>`;
+        }
         g += `<circle class="tc-outer" r="${rStr}"/>`;
         g += `<circle class="tc-core" r="${rCore}"/>`;
-      } else {
+      } else if (effT === 'B') {
         g += `<path class="tc-halo" d="${dHalo}"/>`;
+        if (labeled) {
+          g += `<rect class="tc-gray-frame" x="${(-sqFrameH).toFixed(2)}" y="${(-sqFrameH).toFixed(2)}" width="${(sqFrameH * 2).toFixed(2)}" height="${(sqFrameH * 2).toFixed(2)}" rx="${sqRx}"/>`;
+        }
         g += `<path class="tc-outer" d="${dMain}"/>`;
         g += `<path class="tc-core" d="${dIn}"/>`;
+      } else {
+        g += `<rect class="tc-halo" x="${(-sqHaloH).toFixed(2)}" y="${(-sqHaloH).toFixed(2)}" width="${(sqHaloH * 2).toFixed(2)}" height="${(sqHaloH * 2).toFixed(2)}" rx="${(r * 0.28).toFixed(2)}"/>`;
+        g += `<rect class="tc-outer" x="${(-sqH).toFixed(2)}" y="${(-sqH).toFixed(2)}" width="${(sqH * 2).toFixed(2)}" height="${(sqH * 2).toFixed(2)}" rx="${sqRx}"/>`;
+        g += `<text class="tc-q" x="0" y="0.5" font-size="${qFs}">?</text>`;
       }
       g += '</g>';
     }
@@ -541,14 +685,18 @@ export const turncoatVariant = {
     const r = 0.255;
     const dMain = diamondPath(r * 1.18);
     const dIn = diamondPath(r * 1.18 * 0.44);
+    const sqH = r * 0.98;
     for (const cl of P.turncoat) {
       g += `<g class="tc-print" transform="translate(${cl.c},${cl.r})">`;
       if (cl.t === 'A') {
         g += `<circle r="${r}" fill="${INK}" stroke="#fff" stroke-width="0.045"/>`;
         g += `<circle r="${(r * 0.36).toFixed(3)}" fill="#fff"/>`;
-      } else {
+      } else if (cl.t === 'B') {
         g += `<path d="${dMain}" fill="#fff" stroke="${INK}" stroke-width="0.072" stroke-linejoin="round"/>`;
         g += `<path d="${dIn}" fill="${INK}"/>`;
+      } else {
+        g += `<rect x="${(-sqH).toFixed(3)}" y="${(-sqH).toFixed(3)}" width="${(sqH * 2).toFixed(3)}" height="${(sqH * 2).toFixed(3)}" rx="${(r * 0.22).toFixed(3)}" fill="#d4d4d4" stroke="${INK}" stroke-width="0.062" stroke-dasharray="0.13 0.08"/>`;
+        g += `<text x="0" y="0.02" font-size="0.35" font-weight="700" fill="${INK}" text-anchor="middle" dominant-baseline="central">?</text>`;
       }
       g += '</g>';
     }

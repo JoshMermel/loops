@@ -312,6 +312,8 @@ export function referenceCount(p) {
     }
     // Check Turncoat clues independently: must sit strictly inside a straight run (never at a turn),
     // every maximal straight segment is monochrome, and consecutive clued segments alternate A <-> B.
+    // Gray ('G') badges secretly take type 'A' or 'B' so all colored segments must agree on parity
+    // and cycles with >= 2 badged segments must have an even number of badged segments.
     if (turncoatMap.size > 0) {
       const turnIdx = [];
       for (let k = 0; k < L; k++) {
@@ -324,19 +326,28 @@ export function referenceCount(p) {
         const e = turnIdx[(ti + 1) % nT];
         if (turncoatMap.has(path[s])) return false;
         const runLen = (e - s + L) % L;
+        let hasBadge = false;
         let segT = '';
         for (let step = 1; step < runLen; step++) {
           const t = turncoatMap.get(path[(s + step) % L]);
           if (t) {
-            if (segT && segT !== t) return false;
-            segT = t;
+            hasBadge = true;
+            if (t !== 'G') {
+              if (segT && segT !== t) return false;
+              segT = t;
+            }
           }
         }
-        if (segT) segCols.push(segT);
+        if (hasBadge) segCols.push(segT);
       }
       if (segCols.length >= 2) {
+        if ((segCols.length & 1) === 1) return false;
+        let parity = -1;
         for (let k = 0; k < segCols.length; k++) {
-          if (segCols[k] === segCols[(k + 1) % segCols.length]) return false;
+          if (!segCols[k]) continue;
+          const p = (segCols[k] === 'A' ? 0 : 1) ^ (k & 1);
+          if (parity < 0) parity = p;
+          else if (parity !== p) return false;
         }
       }
     }

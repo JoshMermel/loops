@@ -1,16 +1,16 @@
 // Turncoat human-style solving rules, explainers, and lookahead helpers (worker/solver only).
-import { E_UNKNOWN, E_ON, E_OFF, OFF as CELL_OFF } from '../constants.js';
+import { E_UNKNOWN, E_ON, E_OFF, OFF as CELL_OFF, WHITE, BLACK, GRAY } from '../constants.js';
 import { PERP_DIRS } from './_segment_rays.js';
 import { createStampSet, createGenGuard } from './_scratch.js';
 // ------------------------------------------------------------ Exact solver scan & propagation
-import { diamondPath } from './turncoat.js';
+import { diamondPath, effTcType, effTcCode } from './turncoat.js';
 
 // Reusable scratch buffers for zero-allocation Turncoat path/cycle scanning inside `solve()` / `imagine.js`.
 let tcDegBuf = new Uint8Array(0);
 let tcVisEBuf = new Uint8Array(0);
 let tcEpStampBuf = new Int32Array(0);
 let tcEpStamp = 0;
-let tcEpTypeBuf = new Uint8Array(0);     // 0 = none, 1 = 'A', 2 = 'B'
+let tcEpTypeBuf = new Uint8Array(0);     // 0 = none/unknown, 1 = 'A', 2 = 'B'
 let tcEpTurnedBuf = new Uint8Array(0);   // 0 | 1
 let tcEpInDirBuf = new Int8Array(0);
 let tcEpPathIdBuf = new Int32Array(0);
@@ -19,8 +19,11 @@ let tcEpLastIdxBuf = new Int32Array(0);
 let tcEpLastCellBuf = new Int32Array(0);
 let tcEpOtherCellBuf = new Int32Array(0);
 let tcEpListBuf = new Int32Array(0);
+let tcCompClueIdxBuf = new Int32Array(0);
+let tcCompClueSegBuf = new Int32Array(0);
+let tcChangedClueBuf = new Int32Array(0);
 
-function ensureTcScanScratch(N, numEdges) {
+function ensureTcScanScratch(N, numEdges, tcLen = 0) {
   if (tcDegBuf.length < N) {
     tcDegBuf = new Uint8Array(N);
     tcEpStampBuf = new Int32Array(N);
@@ -35,16 +38,23 @@ function ensureTcScanScratch(N, numEdges) {
     tcEpListBuf = new Int32Array(N);
   }
   if (tcVisEBuf.length < numEdges) tcVisEBuf = new Uint8Array(numEdges);
+  if (tcLen > tcCompClueIdxBuf.length) {
+    const cap = Math.max(32, tcLen);
+    tcCompClueIdxBuf = new Int32Array(cap);
+    tcCompClueSegBuf = new Int32Array(cap);
+    tcChangedClueBuf = new Int32Array(cap);
+  }
 }
 
 /**
  * Zero-allocation fast Turncoat path/cycle scanner for `propagateTurncoatGlobal`, `turncoatContradiction`,
- * and `firstUnsatisfiedTurncoat`.
+ * and `firstUnsatisfiedTurncoatOnClose`.
  * Writes active deg-1 endpoint records into module-level `tcEp*Buf` arrays keyed by `tcEpStamp`.
  */
-function scanTurncoatFast(P, e, needEndpoints = true) {
+function scanTurncoatFast(P, e, needEndpoints = true, tcColor = null, deduceColors = false, inferAcrossGray = true) {
   const { N, numEdges, ed, nb, edgeA, edgeB, turncoat, turncoatAtCell } = P;
-  ensureTcScanScratch(N, numEdges);
+  const tcLen = turncoat.length;
+  ensureTcScanScratch(N, numEdges, tcLen);
   const deg = tcDegBuf;
   const visE = tcVisEBuf;
   deg.fill(0, 0, N);
@@ -58,14 +68,24 @@ function scanTurncoatFast(P, e, needEndpoints = true) {
     }
   }
 
+  const getCode = (k) => {
+    const tc = turncoat[k];
+    if (tc.t === 'A') return 1;
+    if (tc.t === 'B') return 2;
+    if (!tcColor) return 0;
+    const v = tcColor[tc.cell];
+    return v === WHITE ? 1 : v === BLACK ? 2 : 0;
+  };
+
   // 1. Local straight-through validity at every clue
-  const tcLen = turncoat.length;
   for (let k = 0; k < tcLen; k++) {
     const tc = turncoat[k];
     const u = tc.cell;
     const dOn = deg[u];
+    const kc = getCode(k);
+    const tStr = kc === 1 ? 'A' : kc === 2 ? 'B' : 'G';
     if (dOn > 2) {
-      return { conflict: { kind: 'turnOnClue', tcIdx: k, otherIdx: -1, cell: u, otherCell: -1, t: tc.t }, epCount: 0, cycleCount: 0, cycleClues: 0 };
+      return { conflict: { kind: 'turnOnClue', tcIdx: k, otherIdx: -1, cell: u, otherCell: -1, t: tStr }, epCount: 0, cycleCount: 0, cycleClues: 0, colorsChanged: 0 };
     }
     if (dOn === 2) {
       const c4 = u * 4;
@@ -74,7 +94,7 @@ function scanTurncoatFast(P, e, needEndpoints = true) {
       const on1 = ed[c4 + 1] >= 0 && e[ed[c4 + 1]] === E_ON;
       const on3 = ed[c4 + 3] >= 0 && e[ed[c4 + 3]] === E_ON;
       if (!((on0 && on2) || (on1 && on3))) {
-        return { conflict: { kind: 'turnOnClue', tcIdx: k, otherIdx: -1, cell: u, otherCell: -1, t: tc.t }, epCount: 0, cycleCount: 0, cycleClues: 0 };
+        return { conflict: { kind: 'turnOnClue', tcIdx: k, otherIdx: -1, cell: u, otherCell: -1, t: tStr }, epCount: 0, cycleCount: 0, cycleClues: 0, colorsChanged: 0 };
       }
     }
   }
@@ -85,40 +105,60 @@ function scanTurncoatFast(P, e, needEndpoints = true) {
   let nextPathId = 0;
   let cycleCount = 0;
   let cycleClues = 0;
+  let colorsChanged = 0;
 
   const traceComponent = (startU, startD, isCycle) => {
     let cur = startU;
     let dir = startD;
     let segIdx = 0;
-    let segType = 0;       // 0 = none, 1 = 'A', 2 = 'B'
+    let segHasClue = false;
+    let segType = 0;       // 0 = none/all-gray, 1 = 'A', 2 = 'B'
     let segFirstIdx = -1;
+    let segFirstKnownIdx = -1;
     let segLastIdx = -1;
-    let firstCluedType = 0;
+    let segLastKnownIdx = -1;
+
     let firstCluedSegIdx = -1;
     let firstCluedFirstIdx = -1;
-    let lastCluedType = 0;
+    let firstCluedRawType = 0;
     let lastCluedSegIdx = -1;
     let lastCluedLastIdx = -1;
+    let lastCluedRawType = 0;
+    let compParity = -1;
+    let lastKnownIdx = -1;
     let cluedSegCount = 0;
     let cluesInComp = 0;
+    let compClueLen = 0;
 
     const addClue = (u) => {
       const k = turncoatAtCell[u];
       if (k < 0 || k === segLastIdx) return null;
-      const tCode = turncoat[k].t === 'A' ? 1 : 2;
-      if (segType !== 0 && segType !== tCode) {
-        return {
-          kind: 'mixedShaft',
-          tcIdx: segFirstIdx,
-          otherIdx: k,
-          cell: turncoat[segFirstIdx].cell,
-          otherCell: u,
-          t: segType === 1 ? 'A' : 'B',
-        };
+      const tCode = getCode(k);
+      if (deduceColors && tcColor) {
+        tcCompClueIdxBuf[compClueLen] = k;
+        tcCompClueSegBuf[compClueLen] = cluedSegCount;
+        compClueLen++;
       }
-      if (segType === 0) {
-        segType = tCode;
+      if (!segHasClue) {
+        segHasClue = true;
         segFirstIdx = k;
+      }
+      if (tCode !== 0) {
+        if (segType !== 0 && segType !== tCode) {
+          return {
+            kind: 'mixedShaft',
+            tcIdx: segFirstKnownIdx,
+            otherIdx: k,
+            cell: turncoat[segFirstKnownIdx].cell,
+            otherCell: u,
+            t: segType === 1 ? 'A' : 'B',
+          };
+        }
+        if (segType === 0) {
+          segType = tCode;
+          segFirstKnownIdx = k;
+        }
+        segLastKnownIdx = k;
       }
       segLastIdx = k;
       cluesInComp++;
@@ -126,25 +166,32 @@ function scanTurncoatFast(P, e, needEndpoints = true) {
     };
 
     const finishSeg = () => {
-      if (segType !== 0) {
-        if (lastCluedType !== 0 && lastCluedType === segType) {
-          return {
-            kind: 'sameTurn',
-            tcIdx: lastCluedLastIdx,
-            otherIdx: segFirstIdx,
-            cell: turncoat[lastCluedLastIdx].cell,
-            otherCell: turncoat[segFirstIdx].cell,
-            t: segType === 1 ? 'A' : 'B',
-          };
+      if (segHasClue) {
+        const c = cluedSegCount;
+        if (segType !== 0) {
+          const p = (segType - 1) ^ (c & 1);
+          if (compParity < 0) {
+            compParity = p;
+          } else if (compParity !== p) {
+            return {
+              kind: 'sameTurn',
+              tcIdx: lastKnownIdx,
+              otherIdx: segFirstKnownIdx,
+              cell: turncoat[lastKnownIdx].cell,
+              otherCell: turncoat[segFirstKnownIdx].cell,
+              t: segType === 1 ? 'A' : 'B',
+            };
+          }
+          lastKnownIdx = segLastKnownIdx;
         }
-        if (firstCluedType === 0) {
-          firstCluedType = segType;
+        if (cluedSegCount === 0) {
           firstCluedSegIdx = segIdx;
           firstCluedFirstIdx = segFirstIdx;
+          firstCluedRawType = segType;
         }
-        lastCluedType = segType;
         lastCluedSegIdx = segIdx;
         lastCluedLastIdx = segLastIdx;
+        lastCluedRawType = segType;
         cluedSegCount++;
       }
       return null;
@@ -187,33 +234,65 @@ function scanTurncoatFast(P, e, needEndpoints = true) {
       else if (ed[c4 + p1] >= 0 && e[ed[c4 + p1]] === E_ON) dir = p1;
       else break;
       segIdx++;
+      segHasClue = false;
       segType = 0;
       segFirstIdx = -1;
+      segFirstKnownIdx = -1;
       segLastIdx = -1;
+      segLastKnownIdx = -1;
     }
 
     if (isCycle) {
-      if (cluedSegCount >= 2 && firstCluedType === lastCluedType) {
+      if (cluedSegCount >= 2 && (cluedSegCount & 1) === 1) {
+        const fk = firstCluedFirstIdx;
+        const fc = fk >= 0 ? getCode(fk) : 0;
         return {
-          kind: 'sameTurn',
+          kind: 'oddCycle',
           tcIdx: lastCluedLastIdx,
-          otherIdx: firstCluedFirstIdx,
+          otherIdx: fk,
           cell: turncoat[lastCluedLastIdx].cell,
-          otherCell: turncoat[firstCluedFirstIdx].cell,
-          t: firstCluedType === 1 ? 'A' : 'B',
+          otherCell: turncoat[fk].cell,
+          t: fc === 1 ? 'A' : fc === 2 ? 'B' : 'G',
         };
+      }
+      if (deduceColors && tcColor && compParity >= 0) {
+        for (let ci = 0; ci < compClueLen; ci++) {
+          const k = tcCompClueIdxBuf[ci];
+          const u = turncoat[k].cell;
+          if (tcColor[u] === GRAY) {
+            tcColor[u] = ((compParity ^ (tcCompClueSegBuf[ci] & 1)) === 0) ? WHITE : BLACK;
+            tcChangedClueBuf[colorsChanged++] = k;
+          }
+        }
       }
       cycleCount++;
       cycleClues = cluesInComp;
       return null;
     }
 
+    if (deduceColors && tcColor && compParity >= 0) {
+      for (let ci = 0; ci < compClueLen; ci++) {
+        const k = tcCompClueIdxBuf[ci];
+        const u = turncoat[k].cell;
+        if (tcColor[u] === GRAY) {
+          tcColor[u] = ((compParity ^ (tcCompClueSegBuf[ci] & 1)) === 0) ? WHITE : BLACK;
+          tcChangedClueBuf[colorsChanged++] = k;
+        }
+      }
+    }
+
     if (needEndpoints) {
+      const effFirstType = (inferAcrossGray && compParity >= 0)
+        ? (compParity === 0 ? 1 : 2)
+        : firstCluedRawType;
+      const effLastType = (inferAcrossGray && compParity >= 0)
+        ? (((compParity ^ ((cluedSegCount - 1) & 1)) === 0) ? 1 : 2)
+        : lastCluedRawType;
       const pathId = nextPathId++;
       if (deg[startU] === 1) {
         tcEpStampBuf[startU] = stamp;
-        tcEpTypeBuf[startU] = firstCluedType;
-        tcEpTurnedBuf[startU] = firstCluedType !== 0 && firstCluedSegIdx > 0 ? 1 : 0;
+        tcEpTypeBuf[startU] = effFirstType;
+        tcEpTurnedBuf[startU] = cluedSegCount > 0 && firstCluedSegIdx > 0 ? 1 : 0;
         tcEpInDirBuf[startU] = startD ^ 2;
         tcEpPathIdBuf[startU] = pathId;
         tcEpSegCntBuf[startU] = cluedSegCount;
@@ -224,8 +303,8 @@ function scanTurncoatFast(P, e, needEndpoints = true) {
       }
       if (deg[cur] === 1) {
         tcEpStampBuf[cur] = stamp;
-        tcEpTypeBuf[cur] = lastCluedType;
-        tcEpTurnedBuf[cur] = lastCluedType !== 0 && lastCluedSegIdx < segIdx ? 1 : 0;
+        tcEpTypeBuf[cur] = effLastType;
+        tcEpTurnedBuf[cur] = cluedSegCount > 0 && lastCluedSegIdx < segIdx ? 1 : 0;
         tcEpInDirBuf[cur] = dir;
         tcEpPathIdBuf[cur] = pathId;
         tcEpSegCntBuf[cur] = cluedSegCount;
@@ -247,7 +326,7 @@ function scanTurncoatFast(P, e, needEndpoints = true) {
       const x = ed[u4 + d];
       if (x >= 0 && e[x] === E_ON && !visE[x]) {
         const c = traceComponent(u, d, false);
-        if (c) return { conflict: c, epCount: 0, cycleCount, cycleClues };
+        if (c) return { conflict: c, epCount: 0, cycleCount, cycleClues, colorsChanged };
       }
     }
   }
@@ -263,11 +342,11 @@ function scanTurncoatFast(P, e, needEndpoints = true) {
     if (d0 < 0 || d1 < 0 || (d0 ^ 2) === d1) continue;
     if (!visE[ed[u4 + d0]]) {
       const c = traceComponent(u, d0, true);
-      if (c) return { conflict: c, epCount: 0, cycleCount, cycleClues };
+      if (c) return { conflict: c, epCount: 0, cycleCount, cycleClues, colorsChanged };
     }
   }
 
-  return { conflict: null, epCount, cycleCount, cycleClues };
+  return { conflict: null, epCount, cycleCount, cycleClues, colorsChanged };
 }
 
 const tcRuleScanRes = {
@@ -288,8 +367,8 @@ const tcRuleScanRes = {
 };
 
 /** Zero-allocation Turncoat path/degree scan exported for worker rules in `turncoat_rules.js`. */
-export function scanTurncoatForRules(P, e) {
-  const res = scanTurncoatFast(P, e, true);
+export function scanTurncoatForRules(P, e, tcColor = null) {
+  const res = scanTurncoatFast(P, e, true, tcColor, false, false);
   tcRuleScanRes.conflict = res.conflict;
   tcRuleScanRes.epCount = res.epCount;
   tcRuleScanRes.stamp = tcEpStamp;
@@ -324,7 +403,7 @@ export function firstUnsatisfiedTurncoatOnClose(P, st, closingEdge) {
     if (!((on0 && on2 && !on1 && !on3) || (on1 && on3 && !on0 && !on2))) { bad = k; break; }
   }
   if (bad < 0) {
-    const fast = scanTurncoatFast(P, e, false);
+    const fast = scanTurncoatFast(P, e, false, st.tcColor || null, false, true);
     if (fast.conflict) bad = fast.conflict.tcIdx >= 0 ? fast.conflict.tcIdx : 0;
     else if (fast.cycleCount !== 1 || fast.cycleClues < turncoat.length) bad = 0;
   }
@@ -338,13 +417,17 @@ export function propagateTurncoatClue(P, st, k, setEdge) {
   const tc = turncoat[k];
   const e = st.e;
   const c4 = tc.cell * 4;
+  const tcCode = effTcCode(st, tc);
   // Immediate adjacent opposite-type badge cannot share a straight segment
-  for (let d = 0; d < 4; d++) {
-    const x = ed[c4 + d];
-    if (x < 0 || e[x] === E_OFF) continue;
-    const nk = turncoatAtCell[nb[c4 + d]];
-    if (nk >= 0 && turncoat[nk].t !== tc.t) {
-      if (!setEdge(x, E_OFF)) return false;
+  if (tcCode !== 0) {
+    const oppCode = 3 - tcCode;
+    for (let d = 0; d < 4; d++) {
+      const x = ed[c4 + d];
+      if (x < 0 || e[x] === E_OFF) continue;
+      const nk = turncoatAtCell[nb[c4 + d]];
+      if (nk >= 0 && effTcCode(st, turncoat[nk]) === oppCode) {
+        if (!setEdge(x, E_OFF)) return false;
+      }
     }
   }
   const e0 = ed[c4], e1 = ed[c4 + 1], e2 = ed[c4 + 2], e3 = ed[c4 + 3];
@@ -366,26 +449,29 @@ export function propagateTurncoatClue(P, st, k, setEdge) {
   }
 
   // Active straight run check: cannot enter opposite badge directly ahead
-  let dirs = null;
-  if (e0 >= 0 && e2 >= 0 && e[e0] === E_ON && e[e2] === E_ON) dirs = [0, 2];
-  else if (e1 >= 0 && e3 >= 0 && e[e1] === E_ON && e[e3] === E_ON) dirs = [1, 3];
-  if (dirs) {
-    for (let di = 0; di < 2; di++) {
-      const d = dirs[di];
-      let cur = tc.cell;
-      while (true) {
-        const x = ed[cur * 4 + d];
-        if (x < 0 || e[x] === E_OFF) break;
-        const nxt = nb[cur * 4 + d];
-        const nk = turncoatAtCell[nxt];
-        if (e[x] === E_ON) {
-          if (nk >= 0 && turncoat[nk].t !== tc.t) return false;
-          cur = nxt;
-        } else {
-          if (nk >= 0 && turncoat[nk].t !== tc.t) {
-            if (!setEdge(x, E_OFF)) return false;
+  if (tcCode !== 0) {
+    const oppCode = 3 - tcCode;
+    let dirs = null;
+    if (e0 >= 0 && e2 >= 0 && e[e0] === E_ON && e[e2] === E_ON) dirs = [0, 2];
+    else if (e1 >= 0 && e3 >= 0 && e[e1] === E_ON && e[e3] === E_ON) dirs = [1, 3];
+    if (dirs) {
+      for (let di = 0; di < 2; di++) {
+        const d = dirs[di];
+        let cur = tc.cell;
+        while (true) {
+          const x = ed[cur * 4 + d];
+          if (x < 0 || e[x] === E_OFF) break;
+          const nxt = nb[cur * 4 + d];
+          const nk = turncoatAtCell[nxt];
+          if (e[x] === E_ON) {
+            if (nk >= 0 && effTcCode(st, turncoat[nk]) === oppCode) return false;
+            cur = nxt;
+          } else {
+            if (nk >= 0 && effTcCode(st, turncoat[nk]) === oppCode) {
+              if (!setEdge(x, E_OFF)) return false;
+            }
+            break;
           }
-          break;
         }
       }
     }
@@ -395,26 +481,37 @@ export function propagateTurncoatClue(P, st, k, setEdge) {
 
 /**
  * Global Turncoat path propagator for exact search (`js/logic.js`):
- *   - Rejects any mixed straight shaft or consecutive same-type clued shafts around >= 1 turn.
+ *   - Rejects any mixed straight shaft, consecutive same-type clued shafts around >= 1 turn,
+ *     or closed cycle with an odd number >= 3 of clued shafts.
+ *   - Deduces gray badge types (`st.tcColor`) along any drawn path containing a colored badge.
  *   - Forbids any unknown edge that would immediately merge two same-type endpoints around a turn,
- *     enter a same-type badge after turning, or extend a straight shaft directly into an opposite badge/shaft.
+ *     enter a same-type badge after turning, extend a straight shaft directly into an opposite badge/shaft,
+ *     or close an all-gray path into an odd-clued-segment cycle.
  */
 export function propagateTurncoatGlobal(P, st, setEdge) {
   const { ed, nb, turncoat, turncoatAtCell } = P;
   const e = st.e;
-  const fast = scanTurncoatFast(P, e, true);
+  const tcColor = st.tcColor || null;
+  const fast = scanTurncoatFast(P, e, true, tcColor, Boolean(tcColor), true);
   if (fast.conflict) return false;
+
+  // If any gray badges just learned their forced color from drawn paths, propagate their local constraints
+  if (fast.colorsChanged > 0) {
+    for (let ci = 0; ci < fast.colorsChanged; ci++) {
+      if (!propagateTurncoatClue(P, st, tcChangedClueBuf[ci], setEdge)) return false;
+    }
+  }
 
   const stamp = tcEpStamp;
   const epCount = fast.epCount;
   for (let ei = 0; ei < epCount; ei++) {
     const u = tcEpListBuf[ei];
     const lastType = tcEpTypeBuf[u];
-    if (lastType === 0) continue;
+    const epSegCnt = tcEpSegCntBuf[u];
+    if (lastType === 0 && epSegCnt === 0) continue;
     const epInDir = tcEpInDirBuf[u];
     const epTurned = tcEpTurnedBuf[u] !== 0;
     const epPathId = tcEpPathIdBuf[u];
-    const epSegCnt = tcEpSegCntBuf[u];
     const u4 = u * 4;
     for (let d = 0; d < 4; d++) {
       const x = ed[u4 + d];
@@ -422,9 +519,22 @@ export function propagateTurncoatGlobal(P, st, setEdge) {
       const w = nb[u4 + d];
       const afterTurn = epTurned || d !== epInDir;
       const wk = turncoatAtCell[w];
+      const wCode = wk >= 0 ? effTcCode(st, turncoat[wk]) : 0;
+
+      if (lastType === 0) {
+        // All-gray clued path: cannot close onto itself with an odd number >= 3 of clued segments
+        if (tcEpStampBuf[w] === stamp && tcEpPathIdBuf[w] === epPathId) {
+          const mergeStraight = !afterTurn && tcEpTurnedBuf[w] === 0 && tcEpInDirBuf[w] === (d ^ 2);
+          const finalSegs = mergeStraight ? epSegCnt - 1 : epSegCnt;
+          if (finalSegs >= 3 && (finalSegs & 1) === 1) {
+            if (!setEdge(x, E_OFF)) return false;
+          }
+        }
+        continue;
+      }
 
       if (!afterTurn) {
-        if (wk >= 0 && (turncoat[wk].t === 'A' ? 1 : 2) !== lastType) {
+        if (wCode !== 0 && wCode !== lastType) {
           if (!setEdge(x, E_OFF)) return false;
           continue;
         }
@@ -436,7 +546,7 @@ export function propagateTurncoatGlobal(P, st, setEdge) {
           }
         }
       } else {
-        if (wk >= 0 && (turncoat[wk].t === 'A' ? 1 : 2) === lastType) {
+        if (wCode === lastType) {
           if (!setEdge(x, E_OFF)) return false;
           continue;
         }
@@ -467,7 +577,7 @@ export function turncoatContradiction(P, st) {
       && (e0 < 0 || e[e0] !== E_ON) && (e2 < 0 || e[e2] !== E_ON);
     if (!vOk && !hOk) return { kind: 'turncoat', tcIdx: k, cell: tc.cell, t: tc.t, reason: 'blocked' };
   }
-  const fast = scanTurncoatFast(P, e, false);
+  const fast = scanTurncoatFast(P, e, false, st.tcColor || null, false, true);
   if (fast.conflict) {
     return {
       kind: 'turncoat',
@@ -483,7 +593,7 @@ export function turncoatContradiction(P, st) {
 }
 
 function tcLabel(t) {
-  return t === 'A' ? 'circle' : 'diamond';
+  return t === 'A' ? 'circle' : t === 'B' ? 'diamond' : 'gray badge';
 }
 
 function tcOppLabel(t) {
@@ -533,17 +643,437 @@ function ensureTcBfsScratch(N) {
  * Populate or reuse the zero-allocation Turncoat path/degree scan for this step.
  * Guarded by `tcScanGuard` so nested `imagine`/`tryEdge` calls automatically invalidate outer `stepCache`.
  */
-function ensureTcScan(P, e, opts) {
+function ensureTcScan(P, st, opts) {
   const sc = opts && opts.stepCache;
   if (sc && sc.tcGen === tcScanGuard.current && tcLastScan) return tcLastScan;
-  tcLastScan = scanTurncoatForRules(P, e);
+  tcLastScan = scanTurncoatForRules(P, st.e, st.tcColor || null);
   const g = tcScanGuard.bump();
   if (sc) sc.tcGen = g;
   return tcLastScan;
 }
 
 const codeToType = (code) => (code === 1 ? 'A' : (code === 2 ? 'B' : null));
-const typeToCode = (t) => (t === 'A' ? 1 : 2);
+const codeToColorVal = (code) => (code === 1 ? WHITE : BLACK);
+
+// ------------------------------------------------------------ Gray type-deduction rules
+
+/**
+ * Beginner (weight 2): An unresolved gray badge sharing a drawn straight E_ON segment with
+ * a known circle or diamond must share its type.
+ */
+export function findTcGraySameSeg(P, st) {
+  if (!st.hasGrayTurncoat || !st.tcColor) return [];
+  const { ed, nb, turncoat, turncoatAtCell } = P;
+  const e = st.e;
+  const out = [];
+  const seen = new Uint8Array(turncoat.length);
+
+  for (let k = 0; k < turncoat.length; k++) {
+    const tc = turncoat[k];
+    if (effTcCode(st, tc) !== 0 || seen[k]) continue;
+    const c4 = tc.cell * 4;
+    let axisDirs = null;
+    if ((ed[c4] >= 0 && e[ed[c4]] === E_ON) || (ed[c4 + 2] >= 0 && e[ed[c4 + 2]] === E_ON)) axisDirs = [0, 2];
+    else if ((ed[c4 + 1] >= 0 && e[ed[c4 + 1]] === E_ON) || (ed[c4 + 3] >= 0 && e[ed[c4 + 3]] === E_ON)) axisDirs = [1, 3];
+    if (!axisDirs) continue;
+
+    let knownIdx = -1;
+    let knownCode = 0;
+    const grayIdxs = [k];
+    for (let di = 0; di < 2; di++) {
+      const d = axisDirs[di];
+      let u = tc.cell;
+      while (true) {
+        const x = ed[u * 4 + d];
+        if (x < 0 || e[x] !== E_ON) break;
+        u = nb[u * 4 + d];
+        const ku = turncoatAtCell[u];
+        if (ku >= 0) {
+          const kc = effTcCode(st, turncoat[ku]);
+          if (kc !== 0) {
+            if (knownCode === 0) { knownCode = kc; knownIdx = ku; }
+            else if (knownCode !== kc) return []; // contradictory board
+          } else if (!seen[ku]) {
+            grayIdxs.push(ku);
+          }
+        }
+      }
+    }
+    if (knownCode !== 0) {
+      const colVal = codeToColorVal(knownCode);
+      const sets = [];
+      for (let gi = 0; gi < grayIdxs.length; gi++) {
+        const gk = grayIdxs[gi];
+        seen[gk] = 1;
+        sets.push(['tcg', turncoat[gk].cell, colVal]);
+      }
+      out.push({
+        sets,
+        info: {
+          tcIdx: knownIdx,
+          cell: turncoat[knownIdx].cell,
+          t: codeToType(knownCode),
+          grayCell: tc.cell,
+          grayCount: grayIdxs.length,
+        },
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * Beginner (weight 4): Along a drawn E_ON open path or closed loop, the next badged straight
+ * segment after one or more turns from a known circle/diamond segment must be the opposite type.
+ */
+export function findTcGrayPathTurn(P, st) {
+  if (!st.hasGrayTurncoat || !st.tcColor) return [];
+  const { N, numEdges, ed, nb, edgeA, edgeB, turncoat, turncoatAtCell } = P;
+  const e = st.e;
+  const deg = new Uint8Array(N);
+  const visE = new Uint8Array(numEdges);
+  for (let x = 0; x < numEdges; x++) {
+    if (e[x] === E_ON) { deg[edgeA[x]]++; deg[edgeB[x]]++; }
+  }
+  const out = [];
+  const emitted = new Uint8Array(turncoat.length);
+
+  const trace = (startU, startD, isCycle) => {
+    const segs = []; // { code, anchorIdx, grays: [k, ...] }
+    let cur = startU;
+    let dir = startD;
+    let segHas = false;
+    let segCode = 0;
+    let segAnchor = -1;
+    let segGrays = [];
+
+    const addU = (u) => {
+      const k = turncoatAtCell[u];
+      if (k < 0) return true;
+      segHas = true;
+      const kc = effTcCode(st, turncoat[k]);
+      if (kc !== 0) {
+        if (segCode !== 0 && segCode !== kc) return false;
+        if (segCode === 0) { segCode = kc; segAnchor = k; }
+      } else {
+        segGrays.push(k);
+      }
+      return true;
+    };
+
+    const flushSeg = () => {
+      if (segHas) {
+        segs.push({ code: segCode, anchorIdx: segAnchor, grays: segGrays });
+        segHas = false;
+        segCode = 0;
+        segAnchor = -1;
+        segGrays = [];
+      }
+    };
+
+    if (!isCycle && !addU(cur)) return;
+    while (true) {
+      const x = ed[cur * 4 + dir];
+      if (x < 0 || e[x] !== E_ON || visE[x]) break;
+      visE[x] = 1;
+      cur = nb[cur * 4 + dir];
+      if (!addU(cur)) return;
+      if (deg[cur] !== 2) { flushSeg(); break; }
+      const xFwd = ed[cur * 4 + dir];
+      if (xFwd >= 0 && e[xFwd] === E_ON) {
+        if (isCycle && cur === startU) { flushSeg(); break; }
+        continue;
+      }
+      flushSeg();
+      if (isCycle && cur === startU) break;
+      const p0 = (dir + 1) & 3, p1 = (dir + 3) & 3;
+      const c4 = cur * 4;
+      if (ed[c4 + p0] >= 0 && e[ed[c4 + p0]] === E_ON) dir = p0;
+      else if (ed[c4 + p1] >= 0 && e[ed[c4 + p1]] === E_ON) dir = p1;
+      else break;
+    }
+
+    const m = segs.length;
+    if (m < 2) return;
+    const checkPair = (knownSeg, targetSeg) => {
+      if (knownSeg.code === 0 || targetSeg.code !== 0 || !targetSeg.grays.length) return;
+      const oppCode = 3 - knownSeg.code;
+      const oppVal = codeToColorVal(oppCode);
+      const sets = [];
+      let firstGray = -1;
+      for (let i = 0; i < targetSeg.grays.length; i++) {
+        const gk = targetSeg.grays[i];
+        if (emitted[gk]) continue;
+        emitted[gk] = 1;
+        if (firstGray < 0) firstGray = gk;
+        sets.push(['tcg', turncoat[gk].cell, oppVal]);
+      }
+      if (sets.length) {
+        out.push({
+          sets,
+          info: {
+            tcIdx: knownSeg.anchorIdx,
+            cell: turncoat[knownSeg.anchorIdx].cell,
+            t: codeToType(knownSeg.code),
+            grayCell: turncoat[firstGray].cell,
+            deduceT: codeToType(oppCode),
+            grayCount: sets.length,
+          },
+        });
+      }
+    };
+
+    for (let i = 0; i + 1 < m; i++) {
+      checkPair(segs[i], segs[i + 1]);
+      checkPair(segs[i + 1], segs[i]);
+    }
+    if (isCycle && m >= 2) {
+      checkPair(segs[m - 1], segs[0]);
+      checkPair(segs[0], segs[m - 1]);
+    }
+  };
+
+  for (let u = 0; u < N; u++) {
+    const du = deg[u];
+    if (du === 0 || du === 2) continue;
+    const u4 = u * 4;
+    for (let d = 0; d < 4; d++) {
+      const x = ed[u4 + d];
+      if (x >= 0 && e[x] === E_ON && !visE[x]) trace(u, d, false);
+    }
+  }
+  for (let u = 0; u < N; u++) {
+    if (deg[u] !== 2) continue;
+    const u4 = u * 4;
+    let d0 = -1, d1 = -1;
+    for (let d = 0; d < 4; d++) {
+      const x = ed[u4 + d];
+      if (x >= 0 && e[x] === E_ON) { if (d0 < 0) d0 = d; else d1 = d; }
+    }
+    if (d0 < 0 || d1 < 0 || (d0 ^ 2) === d1) continue;
+    if (!visE[ed[u4 + d0]]) trace(u, d0, true);
+  }
+  return out;
+}
+
+/**
+ * Medium (weight 7): Gray badge touching a colored badge/shaft in line — on every viable straight
+ * axis of an unresolved gray badge, if its immediate straight step enters a known badge/shaft (or
+ * turns into a known endpoint), and all viable axes force the same type T, the gray badge must be T.
+ */
+export function findTcGrayAdjAxis(P, st, opts = null) {
+  if (!st.hasGrayTurncoat || !st.tcColor) return [];
+  const { ed, nb, turncoat, turncoatAtCell } = P;
+  const e = st.e;
+  const scan = ensureTcScan(P, st, opts);
+  if (scan.conflict) return [];
+  const { deg, stamp, epStamp, epType, epTurned, epInDir, epLastCell } = scan;
+  const out = [];
+
+  const axisForcedColor = (tc, isVert) => {
+    const d1 = isVert ? 0 : 1, d2 = isVert ? 2 : 3;
+    const p0 = isVert ? 1 : 0, p1 = isVert ? 3 : 2;
+    const c4 = tc.cell * 4;
+    const x1 = ed[c4 + d1], x2 = ed[c4 + d2];
+    if (x1 < 0 || x2 < 0 || e[x1] === E_OFF || e[x2] === E_OFF) return { viable: false };
+    const xp0 = ed[c4 + p0], xp1 = ed[c4 + p1];
+    if ((xp0 >= 0 && e[xp0] === E_ON) || (xp1 >= 0 && e[xp1] === E_ON)) return { viable: false };
+
+    let forced = 0; // 0 = undecided, 1 = A, 2 = B, -1 = conflict
+    let srcCell = -1;
+    let srcT = '';
+    let viaTurn = false;
+
+    const noteForce = (code, sCell, sT, turned) => {
+      if (forced === -1) return;
+      if (forced === 0) { forced = code; srcCell = sCell; srcT = sT; viaTurn = turned; }
+      else if (forced !== code) forced = -1;
+    };
+
+    for (let di = 0; di < 2; di++) {
+      const d = di === 0 ? d1 : d2;
+      const n = nb[c4 + d];
+      if (st.cell && st.cell[n] === CELL_OFF) return { viable: false };
+      if (deg[n] >= 2 && e[ed[c4 + d]] !== E_ON) return { viable: false };
+      const nk = turncoatAtCell[n];
+      if (nk >= 0) {
+        const nCode = effTcCode(st, turncoat[nk]);
+        if (nCode !== 0) noteForce(nCode, n, codeToType(nCode), false);
+      } else if (e[ed[c4 + d]] === E_UNKNOWN && epStamp[n] === stamp && epType[n] !== 0) {
+        const nCode = epType[n];
+        const oppD = d ^ 2;
+        if (epInDir[n] === oppD && epTurned[n] === 0) {
+          noteForce(nCode, epLastCell[n], codeToType(nCode), false);
+        } else {
+          noteForce(3 - nCode, epLastCell[n], codeToType(nCode), true);
+        }
+      }
+    }
+    if (forced === -1) return { viable: false };
+    return { viable: true, forced, srcCell, srcT, viaTurn };
+  };
+
+  for (let k = 0; k < turncoat.length; k++) {
+    const tc = turncoat[k];
+    if (effTcCode(st, tc) !== 0) continue;
+    const vRes = axisForcedColor(tc, true);
+    const hRes = axisForcedColor(tc, false);
+    if (!vRes.viable && !hRes.viable) continue;
+
+    let deduce = 0;
+    let mode = '';
+    let src1 = -1, src1T = '', src2 = -1, src2T = '', viaTurn = false;
+    if (vRes.viable && !hRes.viable) {
+      if (vRes.forced !== 0) {
+        deduce = vRes.forced; mode = 'oneAxis';
+        src1 = vRes.srcCell; src1T = vRes.srcT; viaTurn = vRes.viaTurn;
+      }
+    } else if (hRes.viable && !vRes.viable) {
+      if (hRes.forced !== 0) {
+        deduce = hRes.forced; mode = 'oneAxis';
+        src1 = hRes.srcCell; src1T = hRes.srcT; viaTurn = hRes.viaTurn;
+      }
+    } else if (vRes.forced !== 0 && vRes.forced === hRes.forced) {
+      deduce = vRes.forced; mode = 'bothAxes';
+      src1 = vRes.srcCell; src1T = vRes.srcT;
+      src2 = hRes.srcCell; src2T = hRes.srcT;
+      viaTurn = vRes.viaTurn || hRes.viaTurn;
+    }
+
+    if (deduce !== 0) {
+      out.push({
+        sets: [['tcg', tc.cell, codeToColorVal(deduce)]],
+        info: {
+          tcIdx: k,
+          cell: tc.cell,
+          t: codeToType(deduce),
+          mode,
+          src1,
+          src1T,
+          src2,
+          src2T,
+          viaTurn,
+        },
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * Medium (weight 11): Gray badge 1-step type elimination — if assuming a gray badge is one type
+ * (circle or diamond) immediately creates a local straight-shaft or 1-step forced-turn conflict on
+ * BOTH horizontal and vertical axes, the gray badge must be the other type.
+ */
+export function findTcGrayOneColor(P, st, opts = null) {
+  if (!st.hasGrayTurncoat || !st.tcColor) return [];
+  const { ed, nb, turncoat, turncoatAtCell } = P;
+  const e = st.e;
+  const scan = ensureTcScan(P, st, opts);
+  if (scan.conflict) return [];
+  const { deg, stamp, epStamp, epType, epTurned, epInDir, epLastCell } = scan;
+  const out = [];
+
+  const axisFail = (tc, tCode, isVert) => {
+    const d1 = isVert ? 0 : 1, d2 = isVert ? 2 : 3;
+    const p0 = isVert ? 1 : 0, p1 = isVert ? 3 : 2;
+    const c4 = tc.cell * 4;
+    const x1 = ed[c4 + d1], x2 = ed[c4 + d2];
+    if (x1 < 0 || x2 < 0 || e[x1] === E_OFF || e[x2] === E_OFF) return { reason: 'blocked', otherCell: -1 };
+    const xp0 = ed[c4 + p0], xp1 = ed[c4 + p1];
+    if ((xp0 >= 0 && e[xp0] === E_ON) || (xp1 >= 0 && e[xp1] === E_ON)) return { reason: 'blocked', otherCell: -1 };
+
+    for (let di = 0; di < 2; di++) {
+      const d = di === 0 ? d1 : d2;
+      const x = ed[c4 + d];
+      const n = nb[c4 + d];
+      if (st.cell && st.cell[n] === CELL_OFF) return { reason: 'blocked', otherCell: -1 };
+      const nk = turncoatAtCell[n];
+      const nCode = nk >= 0 ? effTcCode(st, turncoat[nk]) : 0;
+      if (nCode !== 0 && nCode !== tCode) return { reason: 'hitOpp', otherCell: n, otherT: codeToType(nCode) };
+
+      if (e[x] === E_UNKNOWN) {
+        if (deg[n] >= 2) return { reason: 'branch', otherCell: n };
+        if (epStamp[n] === stamp && epType[n] !== 0) {
+          const oppD = d ^ 2;
+          const nt = epType[n];
+          if (epInDir[n] === oppD) {
+            if (nt !== tCode && epTurned[n] === 0) return { reason: 'hitOppShaft', otherCell: epLastCell[n], otherT: codeToType(nt), pivot: n };
+            if (nt === tCode && epTurned[n] !== 0) return { reason: 'hitSameTurn', otherCell: epLastCell[n], otherT: codeToType(nt), pivot: n };
+          } else if (nt === tCode) {
+            return { reason: 'hitSameTurn', otherCell: epLastCell[n], otherT: codeToType(nt), pivot: n };
+          }
+        }
+        if (deg[n] === 0 && nk < 0) {
+          const oppD = d ^ 2;
+          let openDir = -1, openCnt = 0;
+          for (let dd = 0; dd < 4; dd++) {
+            if (dd === oppD) continue;
+            if (!isBlockedExit(P, st, n, dd)) { openDir = dd; openCnt++; }
+          }
+          if (openCnt === 0) return { reason: 'deadNeighbor', otherCell: n };
+          if (openCnt === 1) {
+            const w = nb[n * 4 + openDir];
+            const wk = turncoatAtCell[w];
+            const wCode = wk >= 0 ? effTcCode(st, turncoat[wk]) : 0;
+            if (openDir === d) {
+              if (wCode !== 0 && wCode !== tCode) return { reason: 'forcedOpp', otherCell: w, otherT: codeToType(wCode), pivot: n };
+            } else {
+              if (wCode === tCode) return { reason: 'forcedSameTurn', otherCell: w, otherT: codeToType(wCode), pivot: n };
+              if (epStamp[w] === stamp && epType[w] === tCode) return { reason: 'forcedSameTurn', otherCell: epLastCell[w], otherT: codeToType(epType[w]), pivot: n };
+            }
+          }
+        }
+      } else if (e[x] === E_ON && deg[n] === 1 && nk < 0) {
+        const oppD = d ^ 2;
+        let openDir = -1, openCnt = 0;
+        for (let dd = 0; dd < 4; dd++) {
+          if (dd === oppD) continue;
+          if (!isBlockedExit(P, st, n, dd)) { openDir = dd; openCnt++; }
+        }
+        if (openCnt === 1) {
+          const w = nb[n * 4 + openDir];
+          const wk = turncoatAtCell[w];
+          const wCode = wk >= 0 ? effTcCode(st, turncoat[wk]) : 0;
+          if (openDir === d) {
+            if (wCode !== 0 && wCode !== tCode) return { reason: 'forcedOpp', otherCell: w, otherT: codeToType(wCode), pivot: n };
+          } else {
+            if (wCode === tCode) return { reason: 'forcedSameTurn', otherCell: w, otherT: codeToType(wCode), pivot: n };
+            if (epStamp[w] === stamp && epType[w] === tCode) return { reason: 'forcedSameTurn', otherCell: epLastCell[w], otherT: codeToType(epType[w]), pivot: n };
+          }
+        }
+      }
+    }
+    return null;
+  };
+
+  for (let k = 0; k < turncoat.length; k++) {
+    const tc = turncoat[k];
+    if (effTcCode(st, tc) !== 0) continue;
+    const fAV = axisFail(tc, 1, true), fAH = axisFail(tc, 1, false);
+    const fBV = axisFail(tc, 2, true), fBH = axisFail(tc, 2, false);
+    const aDead = Boolean(fAV && fAH);
+    const bDead = Boolean(fBV && fBH);
+    if (aDead === bDead) continue;
+    const deduceCode = aDead ? 2 : 1;
+    const fV = aDead ? fAV : fBV;
+    const fH = aDead ? fAH : fBH;
+    out.push({
+      sets: [['tcg', tc.cell, codeToColorVal(deduceCode)]],
+      info: {
+        tcIdx: k,
+        cell: tc.cell,
+        t: codeToType(deduceCode),
+        elimT: codeToType(3 - deduceCode),
+        vOther: fV.otherCell ?? -1,
+        hOther: fH.otherCell ?? -1,
+        vPivot: fV.pivot ?? -1,
+        hPivot: fH.pivot ?? -1,
+      },
+    });
+  }
+  return out;
+}
 
 // ------------------------------------------------------------ Beginner rules
 
@@ -569,7 +1099,7 @@ export function findTcBorder(P, st) {
     if (tc.rayE[p0].length > 0) pushUniqueSet(sets, e, tc.rayE[p0][0], E_OFF);
     if (tc.rayE[p1].length > 0) pushUniqueSet(sets, e, tc.rayE[p1][0], E_OFF);
     if (sets.length) {
-      out.push({ sets, info: { tcIdx: k, cell: tc.cell, t: tc.t, isVert } });
+      out.push({ sets, info: { tcIdx: k, cell: tc.cell, t: effTcType(st, tc), isVert } });
     }
   }
   return out;
@@ -581,13 +1111,16 @@ export function findTcBorder(P, st) {
  */
 export function findTcAdjOpposite(P, st) {
   if (!P.hasTurncoat) return [];
-  const { ed, turncoat, tcAdjOppositePairs } = P;
-  if (!tcAdjOppositePairs || !tcAdjOppositePairs.length) return [];
+  const { ed, turncoat } = P;
+  const pairs = st.hasGrayTurncoat ? P.tcAdjPairs : P.tcAdjOppositePairs;
+  if (!pairs || !pairs.length) return [];
   const e = st.e;
   const out = [];
-  for (let pi = 0; pi < tcAdjOppositePairs.length; pi++) {
-    const { k, kb, dir, xBetween } = tcAdjOppositePairs[pi];
+  for (let pi = 0; pi < pairs.length; pi++) {
+    const { k, kb, dir, xBetween } = pairs[pi];
     const a = turncoat[k], b = turncoat[kb];
+    const c1 = effTcCode(st, a), c2 = effTcCode(st, b);
+    if (c1 === 0 || c2 === 0 || c1 === c2) continue;
     const [p0, p1] = PERP_DIRS[dir];
     const oppDir = dir ^ 2;
     const sets = [];
@@ -606,7 +1139,10 @@ export function findTcAdjOpposite(P, st) {
       const perpVert = p0 === 0 || p0 === 2;
       out.push({
         sets,
-        info: { tcIdx: k, cell: a.cell, t: a.t, otherIdx: kb, otherCell: b.cell, otherT: b.t, perpVert },
+        info: {
+          tcIdx: k, cell: a.cell, t: codeToType(c1),
+          otherIdx: kb, otherCell: b.cell, otherT: codeToType(c2), perpVert,
+        },
       });
     }
   }
@@ -649,7 +1185,7 @@ export function findTcStraight(P, st) {
     pushUniqueSet(sets, e, ed[c4 + p0], E_OFF);
     pushUniqueSet(sets, e, ed[c4 + p1], E_OFF);
     if (sets.length) {
-      out.push({ sets, info: { tcIdx: k, cell: tc.cell, t: tc.t, isVert, mode } });
+      out.push({ sets, info: { tcIdx: k, cell: tc.cell, t: effTcType(st, tc), isVert, mode } });
     }
   }
   return out;
@@ -667,6 +1203,9 @@ export function findTcOppositeBlocker(P, st) {
   tcEdgeSeen.next(P.numEdges);
   for (let k = 0; k < turncoat.length; k++) {
     const tc = turncoat[k];
+    const tCode = effTcCode(st, tc);
+    if (tCode === 0) continue;
+    const oppCode = 3 - tCode;
     const c4 = tc.cell * 4;
     const isV = ed[c4] >= 0 && ed[c4 + 2] >= 0 && e[ed[c4]] === E_ON && e[ed[c4 + 2]] === E_ON;
     const isH = ed[c4 + 1] >= 0 && ed[c4 + 3] >= 0 && e[ed[c4 + 1]] === E_ON && e[ed[c4 + 3]] === E_ON;
@@ -680,10 +1219,13 @@ export function findTcOppositeBlocker(P, st) {
         const nxt = nb[cur * 4 + d];
         if (e[x] === E_ON) { cur = nxt; continue; }
         const nk = turncoatAtCell[nxt];
-        if (nk >= 0 && turncoat[nk].t !== tc.t && !tcEdgeSeen.testAndAdd(x)) {
+        if (nk >= 0 && effTcCode(st, turncoat[nk]) === oppCode && !tcEdgeSeen.testAndAdd(x)) {
           out.push({
             sets: [['e', x, E_OFF]],
-            info: { tcIdx: k, cell: tc.cell, t: tc.t, otherIdx: nk, otherCell: nxt, otherT: turncoat[nk].t, edge: x },
+            info: {
+              tcIdx: k, cell: tc.cell, t: codeToType(tCode),
+              otherIdx: nk, otherCell: nxt, otherT: codeToType(oppCode), edge: x,
+            },
           });
         }
         break;
@@ -705,7 +1247,7 @@ export function findTcNoSameTurn(P, st, opts = null) {
   if (!P.hasTurncoat) return [];
   const { ed, nb, turncoat, turncoatAtCell } = P;
   const e = st.e;
-  const scan = ensureTcScan(P, e, opts);
+  const scan = ensureTcScan(P, st, opts);
   if (scan.conflict || scan.epCount === 0) return [];
   const {
     epCount, stamp, epStamp, epType, epTurned, epInDir,
@@ -755,7 +1297,7 @@ export function findTcNoSameTurn(P, st, opts = null) {
         continue;
       }
 
-      if (wk >= 0 && turncoat[wk].t === tStr) {
+      if (wk >= 0 && effTcCode(st, turncoat[wk]) === tCode) {
         tcEdgeSeen.add(x);
         out.push({
           sets: [['e', x, E_OFF]],
@@ -766,7 +1308,7 @@ export function findTcNoSameTurn(P, st, opts = null) {
             t: tStr,
             otherIdx: wk,
             otherCell: w,
-            otherT: turncoat[wk].t,
+            otherT: tStr,
             pivot: u,
             edge: x,
           },
@@ -807,10 +1349,11 @@ export function findTcNoSameTurn(P, st, opts = null) {
  */
 export function findTcSameAdjBridge(P, st, opts = null) {
   if (!P.hasTurncoat) return [];
-  const { ed, nb, turncoat, turncoatAtCell, tcAdjSamePairs } = P;
-  if (!tcAdjSamePairs || !tcAdjSamePairs.length) return [];
+  const { ed, nb, turncoat, turncoatAtCell } = P;
+  const pairs = st.hasGrayTurncoat ? P.tcAdjPairs : P.tcAdjSamePairs;
+  if (!pairs || !pairs.length) return [];
   const e = st.e;
-  const deg = ensureTcScan(P, e, opts).deg;
+  const deg = ensureTcScan(P, st, opts).deg;
   const out = [];
   tcEdgeSeen.next(P.numEdges);
 
@@ -823,10 +1366,12 @@ export function findTcSameAdjBridge(P, st, opts = null) {
     return cnt;
   };
 
-  for (let pi = 0; pi < tcAdjSamePairs.length; pi++) {
-    const { k, kb: vk, dir: dirUV, xBetween: x } = tcAdjSamePairs[pi];
+  for (let pi = 0; pi < pairs.length; pi++) {
+    const { k, kb: vk, dir: dirUV, xBetween: x } = pairs[pi];
     if (e[x] !== E_UNKNOWN || tcEdgeSeen.has(x)) continue;
     const tc = turncoat[k];
+    const c1 = effTcCode(st, tc), c2 = effTcCode(st, turncoat[vk]);
+    if (c1 === 0 || c1 !== c2) continue;
     const v = turncoat[vk].cell;
     if (deg[tc.cell] !== 0 || deg[v] !== 0) continue;
 
@@ -852,10 +1397,10 @@ export function findTcSameAdjBridge(P, st, opts = null) {
           info: {
             tcIdx: k,
             cell: tc.cell,
-            t: tc.t,
+            t: codeToType(c1),
             otherIdx: vk,
             otherCell: v,
-            otherT: turncoat[vk].t,
+            otherT: codeToType(c2),
             pivot: u1Forced ? u1 : v1Forced ? v1 : u1,
             pivot2: v1,
             perpVert: (d === 0 || d === 2),
@@ -873,12 +1418,13 @@ export function findTcSameAdjBridge(P, st, opts = null) {
  * Medium (weight 12): One-sided axis — an unresolved Turncoat badge cannot run along an axis
  * if drawing its two incident edges on that axis immediately creates a mixed straight shaft
  * or a same-type turn violation (including via an immediate forced 1-exit turn at its neighbor).
+ * Also catches an unresolved gray badge sandwiched between an adjacent circle and diamond on one axis.
  */
 export function findTcOneSidedAxis(P, st, opts = null) {
   if (!P.hasTurncoat) return [];
   const { ed, nb, turncoat, turncoatAtCell } = P;
   const e = st.e;
-  const scan = ensureTcScan(P, e, opts);
+  const scan = ensureTcScan(P, st, opts);
   if (scan.conflict) return [];
   const { deg, stamp, epStamp, epType, epTurned, epInDir, epLastIdx, epLastCell } = scan;
   const out = [];
@@ -892,16 +1438,50 @@ export function findTcOneSidedAxis(P, st, opts = null) {
     const xp0 = ed[c4 + p0], xp1 = ed[c4 + p1];
     if ((xp0 >= 0 && e[xp0] === E_ON) || (xp1 >= 0 && e[xp1] === E_ON)) return { reason: 'blocked' };
 
+    let graySeenCode = 0;
+    let graySeenCell = -1;
+    let graySeenT = '';
+
     for (let di = 0; di < 2; di++) {
       const d = di === 0 ? d1 : d2;
       const n = nb[c4 + d];
       if (st.cell && st.cell[n] === CELL_OFF) return { reason: 'blocked' };
       const nk = turncoatAtCell[n];
-      if (nk >= 0 && turncoat[nk].t !== tc.t) {
-        return { reason: 'hitOpp', otherIdx: nk, otherCell: n, otherT: turncoat[nk].t };
+      const nCode = nk >= 0 ? effTcCode(st, turncoat[nk]) : 0;
+      if (tCode !== 0 && nCode !== 0 && nCode !== tCode) {
+        return { reason: 'hitOpp', otherIdx: nk, otherCell: n, otherT: codeToType(nCode) };
       }
       if (deg[n] >= 2) return { reason: 'branch', pivot: n };
-      if (epStamp[n] === stamp) {
+
+      if (tCode === 0) {
+        let reqCode = 0, reqCell = -1, reqIdx = -1, reqT = '';
+        if (nCode !== 0) {
+          reqCode = nCode; reqCell = n; reqIdx = nk; reqT = codeToType(nCode);
+        } else if (epStamp[n] === stamp && epType[n] !== 0) {
+          const oppD = d ^ 2;
+          const nt = epType[n];
+          if (epInDir[n] === oppD && epTurned[n] === 0) {
+            reqCode = nt; reqCell = epLastCell[n]; reqIdx = epLastIdx[n]; reqT = codeToType(nt);
+          } else {
+            reqCode = 3 - nt; reqCell = epLastCell[n]; reqIdx = epLastIdx[n]; reqT = codeToType(nt);
+          }
+        }
+        if (reqCode !== 0) {
+          if (graySeenCode !== 0 && graySeenCode !== reqCode) {
+            return {
+              reason: 'grayMixedAxis',
+              otherIdx: reqIdx,
+              otherCell: reqCell,
+              otherT: reqT,
+              pivot: graySeenCell,
+              pivotT: graySeenT,
+            };
+          }
+          graySeenCode = reqCode;
+          graySeenCell = reqCell;
+          graySeenT = reqT;
+        }
+      } else if (epStamp[n] === stamp) {
         const oppD = d ^ 2;
         const nType = epType[n];
         if (epInDir[n] === oppD) {
@@ -923,16 +1503,17 @@ export function findTcOneSidedAxis(P, st, opts = null) {
           if (!isBlockedExit(P, st, n, dd)) { openDir = dd; openCnt++; }
         }
         if (openCnt === 0) return { reason: 'deadNeighbor', pivot: n };
-        if (openCnt === 1) {
+        if (openCnt === 1 && tCode !== 0) {
           const w = nb[n * 4 + openDir];
           const wk = turncoatAtCell[w];
+          const wCode = wk >= 0 ? effTcCode(st, turncoat[wk]) : 0;
           if (openDir === d) {
-            if (wk >= 0 && turncoat[wk].t !== tc.t) {
-              return { reason: 'forcedOpp', otherIdx: wk, otherCell: w, otherT: turncoat[wk].t, pivot: n };
+            if (wCode !== 0 && wCode !== tCode) {
+              return { reason: 'forcedOpp', otherIdx: wk, otherCell: w, otherT: codeToType(wCode), pivot: n };
             }
           } else {
-            if (wk >= 0 && turncoat[wk].t === tc.t) {
-              return { reason: 'forcedSameTurn', otherIdx: wk, otherCell: w, otherT: turncoat[wk].t, pivot: n };
+            if (wCode === tCode) {
+              return { reason: 'forcedSameTurn', otherIdx: wk, otherCell: w, otherT: codeToType(wCode), pivot: n };
             }
             if (epStamp[w] === stamp && epType[w] === tCode) {
               return { reason: 'forcedSameTurn', otherIdx: epLastIdx[w], otherCell: epLastCell[w], otherT: codeToType(epType[w]), pivot: n };
@@ -947,7 +1528,7 @@ export function findTcOneSidedAxis(P, st, opts = null) {
   for (let k = 0; k < turncoat.length; k++) {
     const tc = turncoat[k];
     if (deg[tc.cell] !== 0) continue;
-    const tCode = typeToCode(tc.t);
+    const tCode = effTcCode(st, tc);
     const failV = axisFailure(tc, tCode, true);
     const failH = axisFailure(tc, tCode, false);
     if (Boolean(failV) === Boolean(failH)) continue;
@@ -969,7 +1550,7 @@ export function findTcOneSidedAxis(P, st, opts = null) {
         info: {
           tcIdx: k,
           cell: tc.cell,
-          t: tc.t,
+          t: effTcType(st, tc),
           liveVert,
           deadVert: !liveVert,
           ...fail,
@@ -992,7 +1573,7 @@ export function findTcColorCorridor(P, st, opts = null) {
   if (!P.hasTurncoat) return [];
   const { N, ed, nb, turncoat, turncoatAtCell } = P;
   const e = st.e;
-  const scan = ensureTcScan(P, e, opts);
+  const scan = ensureTcScan(P, st, opts);
   if (scan.conflict) return [];
   const {
     epCount, stamp, deg, epStamp, epType, epTurned, epInDir,
@@ -1026,14 +1607,20 @@ export function findTcColorCorridor(P, st, opts = null) {
 
       const ck = turncoatAtCell[cur];
       if (ck >= 0) {
-        const ct = turncoat[ck].t;
-        if (!turned && ct !== startType) {
-          return { kind: 'corridorOpp', otherIdx: ck, otherCell: cur, otherT: ct, steps };
+        const cCode = effTcCode(st, turncoat[ck]);
+        const ct = effTcType(st, turncoat[ck]);
+        if (cCode !== 0) {
+          if (!turned && cCode !== startCode) {
+            return { kind: 'corridorOpp', otherIdx: ck, otherCell: cur, otherT: ct, steps };
+          }
+          if (turned && cCode === startCode) {
+            return { kind: 'corridorSame', otherIdx: ck, otherCell: cur, otherT: ct, steps };
+          }
+          if (turned && cCode !== startCode) return null;
+        } else if (turned) {
+          // Unresolved gray badge after turning can adopt opp(startCode), ending the corridor safely
+          return null;
         }
-        if (turned && ct === startType) {
-          return { kind: 'corridorSame', otherIdx: ck, otherCell: cur, otherT: ct, steps };
-        }
-        if (turned && ct !== startType) return null;
         if (deg[cur] >= 1) {
           const p0 = ed[cur * 4 + ((curDir + 1) & 3)];
           const p1 = ed[cur * 4 + ((curDir + 3) & 3)];
@@ -1139,7 +1726,9 @@ export function findTcColorCorridor(P, st, opts = null) {
   for (let k = 0; k < turncoat.length; k++) {
     const tc = turncoat[k];
     if (deg[tc.cell] !== 0) continue;
-    const tCode = typeToCode(tc.t);
+    const tCode = effTcCode(st, tc);
+    if (tCode === 0) continue;
+    const tStr = codeToType(tCode);
     const c4 = tc.cell * 4;
     for (let d0 = 0; d0 < 4; d0++) {
       const x0 = ed[c4 + d0];
@@ -1147,7 +1736,7 @@ export function findTcColorCorridor(P, st, opts = null) {
       const perp1 = ed[c4 + ((d0 + 1) & 3)];
       const perp2 = ed[c4 + ((d0 + 3) & 3)];
       const conflict = traceCorridor(
-        tc.cell, d0, tCode, tc.t, k,
+        tc.cell, d0, tCode, tStr, k,
         false, -1, 0, perp1, perp2,
       );
       if (conflict && conflict.steps >= 2) {
@@ -1157,13 +1746,259 @@ export function findTcColorCorridor(P, st, opts = null) {
           info: {
             tcIdx: k,
             cell: tc.cell,
-            t: tc.t,
+            t: tStr,
             pivot: tc.cell,
             edge: x0,
             ...conflict,
           },
         });
       }
+    }
+  }
+  return out;
+}
+
+/**
+ * Hard (weight 18): Gray badge color reachability — if every reachable first-hit badge/endpoint
+ * on one side of a gray badge (going straight to match or turning to alternate) only permits one
+ * type across all viable axes, the gray badge must be that type.
+ */
+export function findTcGrayColorReach(P, st, opts = null) {
+  if (!st.hasGrayTurncoat || !st.tcColor) return [];
+  const { N, ed, nb, turncoat, turncoatAtCell } = P;
+  if (turncoat.length < 2) return [];
+  const e = st.e;
+  const scan = ensureTcScan(P, st, opts);
+  if (scan.conflict) return [];
+  const { deg, stamp, epStamp, epType, epTurned, epInDir, epSegCnt, epOtherCell } = scan;
+  ensureTcBfsScratch(N);
+  const out = [];
+
+  // Return bitmask of allowed types for gray badge `tc` leaving in direction `dir`:
+  // bit 1 = allows 'A' (Circle), bit 2 = allows 'B' (Diamond).
+  const sideAllowedMask = (tc, dir, perpE1, perpE2) => {
+    const vStamp = tcVisSet.next(N);
+    const vis = tcVisSet.raw;
+    const q = tcBfsQBuf;
+    vis[tc.cell] = vStamp;
+    let qTail = 0;
+    let mask = 0;
+
+    // A target reached AFTER turning off tc's straight segment:
+    // hitting known A -> allows tc=B (bit 2); hitting known B -> allows tc=A (bit 1); hitting gray -> allows both (3).
+    const checkPostTurnTarget = (w) => {
+      const wk = turncoatAtCell[w];
+      if (wk >= 0 && deg[w] < 2) {
+        const wc = effTcCode(st, turncoat[wk]);
+        if (wc === 0) mask |= 3;
+        else mask |= (wc === 1 ? 2 : 1);
+        return true;
+      }
+      if (epStamp[w] === stamp && epSegCnt[w] > 0) {
+        const wt = epType[w];
+        if (wt === 0) mask |= 3;
+        else mask |= (wt === 1 ? 2 : 1);
+        return true;
+      }
+      return false;
+    };
+
+    const enqueue = (w) => {
+      if (vis[w] === vStamp) return;
+      if (checkPostTurnTarget(w)) return;
+      if ((st.cell && st.cell[w] === CELL_OFF) || deg[w] >= 2 || turncoatAtCell[w] >= 0) return;
+      vis[w] = vStamp;
+      q[qTail++] = w;
+      if (epStamp[w] === stamp && epSegCnt[w] === 0) {
+        const oc = epOtherCell[w];
+        if (vis[oc] !== vStamp) {
+          if (!checkPostTurnTarget(oc) && !(st.cell && st.cell[oc] === CELL_OFF) && deg[oc] < 2 && turncoatAtCell[oc] < 0) {
+            vis[oc] = vStamp;
+            q[qTail++] = oc;
+          }
+        }
+      }
+    };
+
+    // Walk along the drawn E_ON continuation first (if any), then straight unknown ray from its tip
+    let cur = tc.cell;
+    let curDir = dir;
+    let turned = false;
+    while (true) {
+      const x = ed[cur * 4 + curDir];
+      if (x < 0 || e[x] !== E_ON) break;
+      const v = nb[cur * 4 + curDir];
+      if (v === tc.cell) return 3; // already closed back to tc
+      vis[v] = vStamp;
+      const vk = turncoatAtCell[v];
+      if (vk >= 0) {
+        const vc = effTcCode(st, turncoat[vk]);
+        if (vc === 0) return 3;
+        if (!turned) return vc === 1 ? 1 : 2;
+        return vc === 1 ? 2 : 1;
+      }
+      if (deg[v] === 1) {
+        cur = v;
+        break;
+      }
+      if (deg[v] !== 2) return 3;
+      const xFwd = ed[v * 4 + curDir];
+      if (xFwd >= 0 && e[xFwd] === E_ON) {
+        cur = v;
+        continue;
+      }
+      // 90° turn on drawn E_ON path
+      turned = true;
+      const p0 = (curDir + 1) & 3, p1 = (curDir + 3) & 3;
+      const v4 = v * 4;
+      if (ed[v4 + p0] >= 0 && e[ed[v4 + p0]] === E_ON) curDir = p0;
+      else if (ed[v4 + p1] >= 0 && e[ed[v4 + p1]] === E_ON) curDir = p1;
+      else return 3;
+      cur = v;
+    }
+
+    if (turned) {
+      // Already turned on drawn edges and reached deg-1 endpoint `cur`: BFS over E_UNKNOWN from `cur`
+      const c4 = cur * 4;
+      for (let d = 0; d < 4; d++) {
+        const px = ed[c4 + d];
+        if (px < 0 || px === perpE1 || px === perpE2 || e[px] !== E_UNKNOWN) continue;
+        enqueue(nb[c4 + d]);
+        if (mask === 3) return 3;
+      }
+    } else {
+      // Still straight at `cur`: can either turn off `cur` (if cur !== tc.cell) or continue straight along `curDir`
+      if (cur !== tc.cell) {
+        const c4 = cur * 4;
+        for (let pi = 0; pi < 2; pi++) {
+          const pd = pi === 0 ? ((curDir + 1) & 3) : ((curDir + 3) & 3);
+          const px = ed[c4 + pd];
+          if (px < 0 || px === perpE1 || px === perpE2 || e[px] !== E_UNKNOWN) continue;
+          enqueue(nb[c4 + pd]);
+          if (mask === 3) return 3;
+        }
+      }
+      let rayCur = cur;
+      while (true) {
+        const x = ed[rayCur * 4 + curDir];
+        if (x < 0 || x === perpE1 || x === perpE2 || e[x] !== E_UNKNOWN) break;
+        const v = nb[rayCur * 4 + curDir];
+        if (v === tc.cell || (st.cell && st.cell[v] === CELL_OFF) || deg[v] >= 2) break;
+        const vk = turncoatAtCell[v];
+        if (vk >= 0) {
+          // Entering badge `vk` straight ahead shares tc's type
+          const vc = effTcCode(st, turncoat[vk]);
+          if (vc === 0) return 3;
+          mask |= (vc === 1 ? 1 : 2);
+          if (mask === 3) return 3;
+          // Cannot turn at a badge, and cannot continue past a known badge without already matching it
+          break;
+        }
+        if (epStamp[v] === stamp) {
+          if (epSegCnt[v] > 0) {
+            const vt = epType[v];
+            if (vt === 0) return 3;
+            const straightInto = epTurned[v] === 0 && epInDir[v] === (curDir ^ 2);
+            mask |= straightInto ? (vt === 1 ? 1 : 2) : (vt === 1 ? 2 : 1);
+            if (mask === 3) return 3;
+            break;
+          }
+          // Unclued open path endpoint: conservatively check both straight & turned continuations by enqueueing otherEnd
+          // (Wait: if the unclued path is completely straight collinearly, it could continue straight into a same-type badge!)
+          // To stay 100% sound, trace whether the unclued path is strictly collinear with curDir!
+          let pCur = v;
+          const pDir = epInDir[v] ^ 2;
+          let pStraight = (pDir === curDir);
+          while (pCur !== epOtherCell[v]) {
+            const px = ed[pCur * 4 + pDir];
+            if (px < 0 || e[px] !== E_ON) { pStraight = false; break; }
+            pCur = nb[pCur * 4 + pDir];
+            if (pCur === epOtherCell[v]) break;
+            const pFwd = ed[pCur * 4 + pDir];
+            if (pFwd < 0 || e[pFwd] !== E_ON) { pStraight = false; break; }
+          }
+          if (!pStraight) {
+            enqueue(epOtherCell[v]);
+            if (mask === 3) return 3;
+            break;
+          }
+          // Strictly straight unclued segment: jump to its far end and keep scanning straight (plus turns off far end)
+          const oc = epOtherCell[v];
+          vis[v] = vStamp;
+          vis[oc] = vStamp;
+          const oc4 = oc * 4;
+          for (let pi = 0; pi < 2; pi++) {
+            const pd = pi === 0 ? ((curDir + 1) & 3) : ((curDir + 3) & 3);
+            const px = ed[oc4 + pd];
+            if (px < 0 || px === perpE1 || px === perpE2 || e[px] !== E_UNKNOWN) continue;
+            enqueue(nb[oc4 + pd]);
+            if (mask === 3) return 3;
+          }
+          rayCur = oc;
+          continue;
+        }
+        // Empty vertex `v` (deg === 0, not a badge): can turn 90° off the straight ray here
+        const v4 = v * 4;
+        for (let pi = 0; pi < 2; pi++) {
+          const pd = pi === 0 ? ((curDir + 1) & 3) : ((curDir + 3) & 3);
+          const px = ed[v4 + pd];
+          if (px < 0 || px === perpE1 || px === perpE2 || e[px] !== E_UNKNOWN) continue;
+          enqueue(nb[v4 + pd]);
+          if (mask === 3) return 3;
+        }
+        rayCur = v;
+      }
+    }
+
+    let qi = 0;
+    while (qi < qTail && mask !== 3) {
+      const u = q[qi++];
+      const u4 = u * 4;
+      for (let d = 0; d < 4; d++) {
+        const x = ed[u4 + d];
+        if (x < 0 || x === perpE1 || x === perpE2 || e[x] !== E_UNKNOWN) continue;
+        enqueue(nb[u4 + d]);
+        if (mask === 3) return 3;
+      }
+    }
+    return mask;
+  };
+
+  for (let k = 0; k < turncoat.length; k++) {
+    const tc = turncoat[k];
+    if (effTcCode(st, tc) !== 0) continue;
+    const c4 = tc.cell * 4;
+    const e0 = ed[c4], e1 = ed[c4 + 1], e2 = ed[c4 + 2], e3 = ed[c4 + 3];
+    const vViable = e0 >= 0 && e2 >= 0 && e[e0] !== E_OFF && e[e2] !== E_OFF
+      && (e1 < 0 || e[e1] !== E_ON) && (e3 < 0 || e[e3] !== E_ON);
+    const hViable = e1 >= 0 && e3 >= 0 && e[e1] !== E_OFF && e[e3] !== E_OFF
+      && (e0 < 0 || e[e0] !== E_ON) && (e2 < 0 || e[e2] !== E_ON);
+    if (!vViable && !hViable) continue;
+
+    let totalMask = 0;
+    if (vViable) {
+      const m0 = sideAllowedMask(tc, 0, e1, e3);
+      const m2 = m0 ? sideAllowedMask(tc, 2, e1, e3) : 0;
+      totalMask |= (m0 & m2);
+    }
+    if (totalMask !== 3 && hViable) {
+      const m1 = sideAllowedMask(tc, 1, e0, e2);
+      const m3 = m1 ? sideAllowedMask(tc, 3, e0, e2) : 0;
+      totalMask |= (m1 & m3);
+    }
+    if (totalMask === 1 || totalMask === 2) {
+      const deduceCode = totalMask === 1 ? 1 : 2;
+      out.push({
+        sets: [['tcg', tc.cell, codeToColorVal(deduceCode)]],
+        info: {
+          tcIdx: k,
+          cell: tc.cell,
+          t: codeToType(deduceCode),
+          oppT: codeToType(3 - deduceCode),
+          oriented: vViable !== hViable,
+          isVert: vViable && !hViable,
+        },
+      });
     }
   }
   return out;
@@ -1179,17 +2014,14 @@ export function findTcAxisColorReach(P, st, opts = null) {
   if (!P.hasTurncoat) return [];
   const { N, ed, nb, turncoat, turncoatAtCell } = P;
   const e = st.e;
-  const scan = ensureTcScan(P, e, opts);
+  const scan = ensureTcScan(P, st, opts);
   if (scan.conflict) return [];
-  const { deg, stamp, epStamp, epType, epTurned, epInDir, epOtherCell } = scan;
+  const { deg, stamp, epStamp, epType, epTurned, epInDir, epSegCnt, epOtherCell } = scan;
   ensureTcBfsScratch(N);
   const out = [];
 
-  const sideCanReachOpp = (tc, dir, perpE1, perpE2) => {
-    const T = tc.t;
-    const tCode = typeToCode(T);
-    const oppCode = tCode === 1 ? 2 : 1;
-    const oppT = T === 'A' ? 'B' : 'A';
+  const sideCanReachOpp = (tc, tCode, dir, perpE1, perpE2) => {
+    const oppCode = 3 - tCode;
     const vStamp = tcVisSet.next(N);
     const vis = tcVisSet.raw;
     const q = tcBfsQBuf;
@@ -1198,14 +2030,21 @@ export function findTcAxisColorReach(P, st, opts = null) {
 
     const tryTarget = (w) => {
       const wk = turncoatAtCell[w];
-      if (wk >= 0 && turncoat[wk].t === oppT && deg[w] < 2) return true;
-      return epStamp[w] === stamp && epType[w] === oppCode;
+      if (wk >= 0 && deg[w] < 2) {
+        const wc = effTcCode(st, turncoat[wk]);
+        if (wc === oppCode || wc === 0) return true;
+      }
+      if (epStamp[w] === stamp && epSegCnt[w] > 0) {
+        const wt = epType[w];
+        if (wt === oppCode || wt === 0) return true;
+      }
+      return false;
     };
 
     const isBarrier = (w) => {
       if (st.cell && st.cell[w] === CELL_OFF) return true;
       const wk = turncoatAtCell[w];
-      if (wk >= 0 && turncoat[wk].t === T) return true;
+      if (wk >= 0 && effTcCode(st, turncoat[wk]) === tCode) return true;
       if (deg[w] >= 2) return true;
       return epStamp[w] === stamp && epType[w] === tCode;
     };
@@ -1217,7 +2056,7 @@ export function findTcAxisColorReach(P, st, opts = null) {
       const v = nb[cur * 4 + dir];
       if (v === tc.cell || (st.cell && st.cell[v] === CELL_OFF) || deg[v] >= 2) break;
       const vk = turncoatAtCell[v];
-      if (vk >= 0 && turncoat[vk].t !== T) break;
+      if (vk >= 0 && effTcCode(st, turncoat[vk]) === oppCode) break;
 
       if (epStamp[v] === stamp) {
         const vt = epType[v];
@@ -1229,6 +2068,7 @@ export function findTcAxisColorReach(P, st, opts = null) {
           if (epTurned[v] === 0 && epInDir[v] === (dir ^ 2)) return true;
           break;
         }
+        if (epSegCnt[v] > 0) return true; // all-gray clued path could be oppCode or same-shaft
         const oc = epOtherCell[v];
         if (vis[oc] !== vStamp && !isBarrier(oc)) {
           if (tryTarget(oc)) return true;
@@ -1249,7 +2089,7 @@ export function findTcAxisColorReach(P, st, opts = null) {
           if (isBarrier(w)) continue;
           vis[w] = vStamp;
           q[qTail++] = w;
-          if (epStamp[w] === stamp && epType[w] === 0) {
+          if (epStamp[w] === stamp && epSegCnt[w] === 0) {
             const oc = epOtherCell[w];
             if (vis[oc] !== vStamp) {
               if (tryTarget(oc)) return true;
@@ -1278,7 +2118,7 @@ export function findTcAxisColorReach(P, st, opts = null) {
         if (isBarrier(w)) continue;
         vis[w] = vStamp;
         q[qTail++] = w;
-        if (epStamp[w] === stamp && epType[w] === 0) {
+        if (epStamp[w] === stamp && epSegCnt[w] === 0) {
           const oc = epOtherCell[w];
           if (vis[oc] !== vStamp) {
             if (tryTarget(oc)) return true;
@@ -1296,13 +2136,15 @@ export function findTcAxisColorReach(P, st, opts = null) {
   for (let k = 0; k < turncoat.length; k++) {
     const tc = turncoat[k];
     if (deg[tc.cell] !== 0) continue;
+    const tCode = effTcCode(st, tc);
+    if (tCode === 0) continue;
     const c4 = tc.cell * 4;
     const e0 = ed[c4], e1 = ed[c4 + 1], e2 = ed[c4 + 2], e3 = ed[c4 + 3];
     if (e0 < 0 || e1 < 0 || e2 < 0 || e3 < 0) continue;
     if (e[e0] === E_OFF || e[e1] === E_OFF || e[e2] === E_OFF || e[e3] === E_OFF) continue;
 
-    const vOk = sideCanReachOpp(tc, 0, e1, e3) && sideCanReachOpp(tc, 2, e1, e3);
-    const hOk = sideCanReachOpp(tc, 1, e0, e2) && sideCanReachOpp(tc, 3, e0, e2);
+    const vOk = sideCanReachOpp(tc, tCode, 0, e1, e3) && sideCanReachOpp(tc, tCode, 2, e1, e3);
+    const hOk = sideCanReachOpp(tc, tCode, 1, e0, e2) && sideCanReachOpp(tc, tCode, 3, e0, e2);
     if (vOk === hOk) continue;
 
     const liveVert = vOk;
@@ -1316,7 +2158,7 @@ export function findTcAxisColorReach(P, st, opts = null) {
     if (sets.length) {
       out.push({
         sets,
-        info: { tcIdx: k, cell: tc.cell, t: tc.t, liveVert, deadVert: !liveVert },
+        info: { tcIdx: k, cell: tc.cell, t: codeToType(tCode), liveVert, deadVert: !liveVert },
       });
     }
   }
@@ -1334,7 +2176,7 @@ export function findTcColorReach(P, st, opts = null) {
   if (!P.hasTurncoat) return [];
   const { N, numEdges, ed, nb, turncoat, turncoatAtCell } = P;
   const e = st.e;
-  const scan = ensureTcScan(P, e, opts);
+  const scan = ensureTcScan(P, st, opts);
   if (scan.conflict || scan.epCount === 0) return [];
   const {
     epCount, stamp, deg, epStamp, epType, epTurned, epInDir,
@@ -1344,9 +2186,8 @@ export function findTcColorReach(P, st, opts = null) {
   const out = [];
   tcEdgeSeen.next(numEdges);
 
-  const canReachOpp = (startCell, tCode, T, epPathIdU, epSegCountU, forbidCell, forbidEdge, recordPathEdges) => {
-    const oppCode = tCode === 1 ? 2 : 1;
-    const oppT = T === 'A' ? 'B' : 'A';
+  const canReachOpp = (startCell, tCode, epPathIdU, epSegCountU, forbidCell, forbidEdge, recordPathEdges) => {
+    const oppCode = 3 - tCode;
     const vStamp = tcVisSet.next(N);
     const vis = tcVisSet.raw;
     const parent = recordPathEdges ? tcBfsParentBuf : null;
@@ -1357,9 +2198,13 @@ export function findTcColorReach(P, st, opts = null) {
 
     const tryTarget = (w) => {
       const wk = turncoatAtCell[w];
-      if (wk >= 0 && turncoat[wk].t === oppT && deg[w] < 2) return true;
-      if (epStamp[w] === stamp && epType[w] === oppCode) {
-        if (epPathId[w] !== epPathIdU || epSegCountU >= 2) return true;
+      if (wk >= 0 && deg[w] < 2) {
+        const wc = effTcCode(st, turncoat[wk]);
+        if (wc === oppCode || wc === 0) return true;
+      }
+      if (epStamp[w] === stamp && epSegCnt[w] > 0) {
+        const wt = epType[w];
+        if ((wt === oppCode || wt === 0) && (epPathId[w] !== epPathIdU || epSegCountU >= 2)) return true;
       }
       return false;
     };
@@ -1367,7 +2212,7 @@ export function findTcColorReach(P, st, opts = null) {
     const isBarrier = (w) => {
       if (st.cell && st.cell[w] === CELL_OFF) return true;
       const wk = turncoatAtCell[w];
-      if (wk >= 0 && turncoat[wk].t === T) return true;
+      if (wk >= 0 && effTcCode(st, turncoat[wk]) === tCode) return true;
       if (deg[w] >= 2) return true;
       return epStamp[w] === stamp && epType[w] === tCode;
     };
@@ -1381,7 +2226,7 @@ export function findTcColorReach(P, st, opts = null) {
     if (parent) { parent[startCell] = -1; parentEdge[startCell] = -1; }
     q[qTail++] = startCell;
     if (forbidCell >= 0 && startCell !== forbidCell) {
-      if (epStamp[startCell] === stamp && epType[startCell] === 0) {
+      if (epStamp[startCell] === stamp && epSegCnt[startCell] === 0) {
         const oc = epOtherCell[startCell];
         if (vis[oc] !== vStamp) {
           vis[oc] = vStamp;
@@ -1415,7 +2260,7 @@ export function findTcColorReach(P, st, opts = null) {
         vis[w] = vStamp;
         if (parent) { parent[w] = u; parentEdge[w] = x; }
         q[qTail++] = w;
-        if (epStamp[w] === stamp && epType[w] === 0) {
+        if (epStamp[w] === stamp && epSegCnt[w] === 0) {
           const oc = epOtherCell[w];
           if (vis[oc] !== vStamp) {
             vis[oc] = vStamp;
@@ -1448,9 +2293,9 @@ export function findTcColorReach(P, st, opts = null) {
       const w = nb[u4 + d];
       if (st.cell && st.cell[w] === CELL_OFF) continue;
       const wk = turncoatAtCell[w];
-      if (wk >= 0 && turncoat[wk].t === T) continue;
+      if (wk >= 0 && effTcCode(st, turncoat[wk]) === tCode) continue;
       if (epStamp[w] === stamp && epType[w] === tCode) continue;
-      if (!canReachOpp(w, tCode, T, pathIdU, segCntU, u, -1, null)) {
+      if (!canReachOpp(w, tCode, pathIdU, segCntU, u, -1, null)) {
         tcEdgeSeen.add(x);
         out.push({
           sets: [['e', x, E_OFF]],
@@ -1461,11 +2306,11 @@ export function findTcColorReach(P, st, opts = null) {
 
     if (turnedU) {
       const pathEdges = [];
-      if (canReachOpp(u, tCode, T, pathIdU, segCntU, -1, -1, pathEdges)) {
+      if (canReachOpp(u, tCode, pathIdU, segCntU, -1, -1, pathEdges)) {
         for (let pi = 0; pi < pathEdges.length; pi++) {
           const bx = pathEdges[pi];
           if (bx < 0 || bx >= numEdges || e[bx] !== E_UNKNOWN || tcEdgeSeen.has(bx)) continue;
-          if (!canReachOpp(u, tCode, T, pathIdU, segCntU, -1, bx, null)) {
+          if (!canReachOpp(u, tCode, pathIdU, segCntU, -1, bx, null)) {
             tcEdgeSeen.add(bx);
             out.push({
               sets: [['e', bx, E_ON]],
@@ -1526,8 +2371,9 @@ function ensureShaftBudgetScratch(nBadges, N) {
  * `(splitA, splitB)` from sharing a single straight run.
  * Returns `-1` if any `T` badge has no valid straight axis left.
  */
-function tcMinLineCover(P, st, type, nT, forceIdx, forceAxis, splitA, splitB) {
+function tcMinLineCover(P, st, tCode, nT, forceIdx, forceAxis, splitA, splitB) {
   const { rows, cols, ed, turncoat, turncoatAtCell } = P;
+  const oppCode = 3 - tCode;
   const e = st.e;
   const cell = st.cell;
   const isClearH = (r, c0, c1) => {
@@ -1538,7 +2384,7 @@ function tcMinLineCover(P, st, type, nT, forceIdx, forceAxis, splitA, splitB) {
       if (c > c0) {
         if (cell && cell[u] === CELL_OFF) return false;
         const k2 = turncoatAtCell[u];
-        if (k2 >= 0 && turncoat[k2].t !== type) return false;
+        if (k2 >= 0 && effTcCode(st, turncoat[k2]) === oppCode) return false;
         const up = ed[u * 4 + 0], dn = ed[u * 4 + 2];
         if ((up >= 0 && e[up] === E_ON) || (dn >= 0 && e[dn] === E_ON)) return false;
       }
@@ -1553,7 +2399,7 @@ function tcMinLineCover(P, st, type, nT, forceIdx, forceAxis, splitA, splitB) {
       if (r > r0) {
         if (cell && cell[u] === CELL_OFF) return false;
         const k2 = turncoatAtCell[u];
-        if (k2 >= 0 && turncoat[k2].t !== type) return false;
+        if (k2 >= 0 && effTcCode(st, turncoat[k2]) === oppCode) return false;
         const rt = ed[u * 4 + 1], lf = ed[u * 4 + 3];
         if ((rt >= 0 && e[rt] === E_ON) || (lf >= 0 && e[lf] === E_ON)) return false;
       }
@@ -1607,7 +2453,7 @@ function tcMinLineCover(P, st, type, nT, forceIdx, forceAxis, splitA, splitB) {
     for (let r = 0; r < rows; r++) {
       const u = r * cols + c;
       const k = turncoatAtCell[u];
-      if (k < 0 || turncoat[k].t !== type) continue;
+      if (k < 0 || effTcCode(st, turncoat[k]) !== tCode) continue;
       const i = sbPosByCell[u];
       if (!sbCanV[i]) { curRun = -1; prevR = -1; prevK = -1; continue; }
       if (curRun < 0 || (prevK === splitA && k === splitB) || !isClearV(c, prevR, r)) {
@@ -1696,24 +2542,27 @@ export function findTcShaftBudget(P, st, opts = null) {
   const tcLen = turncoat.length;
   if (tcLen < 4) return [];
   const e = st.e;
-  const scan = ensureTcScan(P, e, opts);
+  const scan = ensureTcScan(P, st, opts);
   if (scan.conflict) return [];
 
   ensureShaftBudgetScratch(tcLen, N);
   const out = [];
   tcEdgeSeen.next(numEdges);
 
-  const countMaxOppSegs = (oppType) => {
+  const countMaxOppSegs = (tCode) => {
     let nO = 0;
+    let nG = 0;
     for (let k = 0; k < tcLen; k++) {
-      if (turncoat[k].t === oppType) {
+      const c = effTcCode(st, turncoat[k]);
+      if (c !== tCode) {
         sbPosByCell[turncoat[k].cell] = nO;
         sbOIdx[nO] = k;
         sbOPar[nO] = nO;
         nO++;
+        if (c === 0) nG++;
       }
     }
-    if (nO === 0) return 0;
+    if (nO === 0) return { comps: 0, nG: 0 };
     const find = (u) => {
       while (sbOPar[u] !== u) { sbOPar[u] = sbOPar[sbOPar[u]]; u = sbOPar[u]; }
       return u;
@@ -1729,34 +2578,66 @@ export function findTcShaftBudget(P, st, opts = null) {
           if (x < 0 || e[x] !== E_ON) break;
           u = nb[u * 4 + d];
           const k2 = turncoatAtCell[u];
-          if (k2 >= 0 && turncoat[k2].t === oppType) {
+          if (k2 >= 0 && effTcCode(st, turncoat[k2]) !== tCode) {
             const ra = find(i), rb = find(sbPosByCell[u]);
             if (ra !== rb) { sbOPar[ra] = rb; comps--; }
           }
         }
       }
     }
-    return comps;
+    return { comps, nG };
   };
 
   for (let side = 0; side < 2; side++) {
-    const T = side === 0 ? 'A' : 'B';
-    const O = side === 0 ? 'B' : 'A';
-    const maxO = countMaxOppSegs(O);
+    const tCode = side === 0 ? 1 : 2;
+    const oppCode = 3 - tCode;
+    const T = codeToType(tCode);
+    const O = codeToType(oppCode);
+    const { comps: maxO, nG } = countMaxOppSegs(tCode);
     if (maxO === 0) continue;
 
     let nT = 0;
     for (let k = 0; k < tcLen; k++) {
-      if (turncoat[k].t === T) {
+      if (effTcCode(st, turncoat[k]) === tCode) {
         sbPosByCell[turncoat[k].cell] = nT;
         sbTIdx[nT++] = k;
       }
     }
-    // Pigeonhole can only bind when nT > maxO (for orient/bridge) or nT >= maxO (for splitOpp)
+    // Pigeonhole can only bind when nT > maxO (for orient/bridge) or nT >= maxO (for splitOpp/colorGray)
     if (nT < maxO) continue;
 
-    const baseMin = tcMinLineCover(P, st, T, nT, -1, -1, -1, -1);
+    const baseMin = tcMinLineCover(P, st, tCode, nT, -1, -1, -1, -1);
     if (baseMin <= 0 || baseMin > maxO) continue;
+
+    // 0. Zero-slack gray color forcing: when baseMin === maxO and unresolved gray badges remain,
+    //    every unresolved gray badge must be O (flipping any to T drops maxO below baseMin).
+    if (nG > 0 && baseMin === maxO) {
+      const sets = [];
+      let firstGrayIdx = -1;
+      const colVal = codeToColorVal(oppCode);
+      for (let k = 0; k < tcLen; k++) {
+        if (effTcCode(st, turncoat[k]) === 0) {
+          if (firstGrayIdx < 0) firstGrayIdx = k;
+          sets.push(['tcg', turncoat[k].cell, colVal]);
+        }
+      }
+      if (sets.length) {
+        out.push({
+          sets,
+          info: {
+            mode: 'colorGray',
+            tcIdx: firstGrayIdx,
+            cell: turncoat[firstGrayIdx].cell,
+            t: O,
+            oppT: T,
+            nT,
+            maxO,
+            baseMin,
+            grayCount: sets.length,
+          },
+        });
+      }
+    }
 
     // 1. Forced orientation on an undecided T badge (only possible when nT > maxO)
     if (nT > maxO) {
@@ -1771,8 +2652,8 @@ export function findTcShaftBudget(P, st, opts = null) {
           && (e0 < 0 || e[e0] !== E_ON) && (e2 < 0 || e[e2] !== E_ON);
         if (!(hasV && hasH)) continue;
 
-        const covIfV = tcMinLineCover(P, st, T, nT, k, 0, -1, -1);
-        const covIfH = tcMinLineCover(P, st, T, nT, k, 1, -1, -1);
+        const covIfV = tcMinLineCover(P, st, tCode, nT, k, 0, -1, -1);
+        const covIfH = tcMinLineCover(P, st, tCode, nT, k, 1, -1, -1);
         const vBad = covIfV < 0 || covIfV > maxO;
         const hBad = covIfH < 0 || covIfH > maxO;
         if (vBad === hBad) continue;
@@ -1818,14 +2699,14 @@ export function findTcShaftBudget(P, st, opts = null) {
           if (u !== b.cell) {
             if (st.cell && st.cell[u] === CELL_OFF) return;
             const ku = turncoatAtCell[u];
-            if (ku >= 0 && turncoat[ku].t !== T) return;
+            if (ku >= 0 && effTcCode(st, turncoat[ku]) === oppCode) return;
             const [p0, p1] = PERP_DIRS[dir];
             const ep0 = ed[u * 4 + p0], ep1 = ed[u * 4 + p1];
             if ((ep0 >= 0 && e[ep0] === E_ON) || (ep1 >= 0 && e[ep1] === E_ON)) return;
           }
         }
         if (firstUnk < 0 || tcEdgeSeen.has(firstUnk)) return;
-        const covIfSplit = tcMinLineCover(P, st, T, nT, -1, -1, k1, k2);
+        const covIfSplit = tcMinLineCover(P, st, tCode, nT, -1, -1, k1, k2);
         if (covIfSplit >= 0 && covIfSplit <= maxO) return;
 
         // Every edge along a..b must be E_ON, plus outer axis exits and perpendicular E_OFFs at a and b
@@ -1875,7 +2756,7 @@ export function findTcShaftBudget(P, st, opts = null) {
         let prevK = -1;
         for (let r = 0; r < rows; r++) {
           const k = turncoatAtCell[r * cols + c];
-          if (k < 0 || turncoat[k].t !== T) continue;
+          if (k < 0 || effTcCode(st, turncoat[k]) !== tCode) continue;
           if (prevK >= 0) tryCollinearBridge(prevK, k, true);
           prevK = k;
         }
@@ -1884,11 +2765,12 @@ export function findTcShaftBudget(P, st, opts = null) {
 
     // 3. Zero-slack opposite-color separation: when baseMin === maxO, two adjacent O badges
     //    cannot share a straight segment (merging them would drop maxO below baseMin).
-    if (baseMin === maxO && P.tcAdjSamePairs) {
-      const pairs = P.tcAdjSamePairs;
-      for (let pi = 0; pi < pairs.length; pi++) {
-        const { k: k1, kb: k2, dir, xBetween: x } = pairs[pi];
-        if (turncoat[k1].t !== O || e[x] !== E_UNKNOWN || tcEdgeSeen.has(x)) continue;
+    const adjPairs = st.hasGrayTurncoat ? P.tcAdjPairs : P.tcAdjSamePairs;
+    if (baseMin === maxO && adjPairs) {
+      for (let pi = 0; pi < adjPairs.length; pi++) {
+        const { k: k1, kb: k2, dir, xBetween: x } = adjPairs[pi];
+        if (effTcCode(st, turncoat[k1]) !== oppCode || effTcCode(st, turncoat[k2]) !== oppCode) continue;
+        if (e[x] !== E_UNKNOWN || tcEdgeSeen.has(x)) continue;
         tcEdgeSeen.add(x);
         const isVert = dir === 2;
         out.push({
@@ -1916,15 +2798,19 @@ export function findTcShaftBudget(P, st, opts = null) {
 // ------------------------------------------------------------ Fast lookahead helpers for js/imagine.js
 
 const EASY_TC_RULES = [
+  ['tcGraySameSeg', findTcGraySameSeg],
   ['tcBorder', findTcBorder],
   ['tcAdjOpposite', findTcAdjOpposite],
   ['tcStraight', findTcStraight],
+  ['tcGrayPathTurn', findTcGrayPathTurn],
   ['tcOppositeBlocker', findTcOppositeBlocker],
 ];
 
 const MED_TC_RULES = [
+  ['tcGrayAdjAxis', findTcGrayAdjAxis],
   ['tcNoSameTurn', findTcNoSameTurn],
   ['tcSameAdjBridge', findTcSameAdjBridge],
+  ['tcGrayOneColor', findTcGrayOneColor],
   ['tcOneSidedAxis', findTcOneSidedAxis],
 ];
 
@@ -1957,15 +2843,24 @@ export function findMediumTurncoatStep(P, st, tryEmit) {
 
 // ------------------------------------------------------------ Rule table
 
+const grayTcActive = (P, st) => Boolean(st ? st.hasGrayTurncoat : P.hasGrayTurncoat);
+
+const grayTcNoDoc = 'experimental gray Turncoat tasting rule (prototype)';
+
 export const TURNCOAT_RULES = [
+  { id: 'tcGraySameSeg', tier: 'Beginner', weight: 2, turncoatOnly: true, grayTurncoatOnly: true, active: grayTcActive, noDoc: grayTcNoDoc, label: 'a gray badge on the same drawn straight segment as a circle or diamond must share its type', find: findTcGraySameSeg },
   { id: 'tcBorder', tier: 'Beginner', weight: 3, turncoatOnly: true, label: 'a Turncoat badge on the board edge must run straight along the border', find: findTcBorder },
   { id: 'tcAdjOpposite', tier: 'Beginner', weight: 4, turncoatOnly: true, label: 'adjacent circle and diamond badges cannot share a straight segment, forcing both perpendicular', find: findTcAdjOpposite },
   { id: 'tcStraight', tier: 'Beginner', weight: 4, turncoatOnly: true, label: 'a Turncoat badge with one edge drawn or one axis blocked must go straight along the open axis', find: findTcStraight },
+  { id: 'tcGrayPathTurn', tier: 'Beginner', weight: 4, turncoatOnly: true, grayTurncoatOnly: true, active: grayTcActive, noDoc: grayTcNoDoc, label: 'along a drawn path, the next badged segment after a turn from a circle or diamond must be the opposite type', find: findTcGrayPathTurn },
   { id: 'tcOppositeBlocker', tier: 'Beginner', weight: 5, turncoatOnly: true, label: 'an active straight run through a Turncoat badge cannot extend straight into an opposite badge ahead', find: findTcOppositeBlocker },
+  { id: 'tcGrayAdjAxis', tier: 'Medium', weight: 7, turncoatOnly: true, grayTurncoatOnly: true, active: grayTcActive, noDoc: grayTcNoDoc, label: 'a gray badge forced to meet a colored badge or shaft along every viable axis must adopt the matching or alternating type', find: findTcGrayAdjAxis },
   { id: 'tcNoSameTurn', tier: 'Medium', weight: 9, turncoatOnly: true, label: 'after turning off a Turncoat segment, the path cannot enter a same-type badge or same-type open end without passing the other type first', find: findTcNoSameTurn },
   { id: 'tcSameAdjBridge', tier: 'Medium', weight: 10, turncoatOnly: true, label: 'adjacent same-type badges must share a straight segment when running parallel would force an immediate U-turn between them', find: findTcSameAdjBridge },
+  { id: 'tcGrayOneColor', tier: 'Medium', weight: 11, turncoatOnly: true, grayTurncoatOnly: true, active: grayTcActive, noDoc: grayTcNoDoc, label: 'a gray badge that hits a local Turncoat conflict on both axes as one type must be the other type', find: findTcGrayOneColor },
   { id: 'tcOneSidedAxis', tier: 'Medium', weight: 12, turncoatOnly: true, label: 'a Turncoat badge whose horizontal or vertical axis immediately hits a mixed shaft or same-type turn must run along the other axis', find: findTcOneSidedAxis },
   { id: 'tcColorCorridor', tier: 'Hard', weight: 15, turncoatOnly: true, label: 'a forced corridor leaving a Turncoat badge or segment cannot dead-end into a same-type badge after turning or an opposite badge straight ahead', find: findTcColorCorridor },
+  { id: 'tcGrayColorReach', tier: 'Hard', weight: 18, turncoatOnly: true, grayTurncoatOnly: true, active: grayTcActive, noDoc: grayTcNoDoc, label: 'a gray badge whose reachable neighbor badges only permit one type across all viable axes must be that type', find: findTcGrayColorReach },
   { id: 'tcAxisColorReach', tier: 'Hard', weight: 19, turncoatOnly: true, label: 'an unoriented Turncoat badge cannot run along an axis whose straight run is sealed off from every opposite-type badge', find: findTcAxisColorReach },
   { id: 'tcColorReach', tier: 'Hard', weight: 20, turncoatOnly: true, label: 'a path that has turned off a Turncoat badge must be able to reach an opposite-type badge before hitting another badge of the same type', find: findTcColorReach },
   { id: 'tcShaftBudget', tier: 'Hard', weight: 22, turncoatOnly: true, label: 'circles and diamonds must form the same number of straight segments, forcing crowded badges to share lines', find: findTcShaftBudget },
@@ -1979,6 +2874,16 @@ function describeTurncoatChainStep(P, step, { cellName, edgeName }) {
   const loc = cellName(P, info.cell);
   const lbl = tcLabel(info.t);
   switch (rule) {
+    case 'tcGraySameSeg':
+      return `the gray badge at ${cellName(P, info.grayCell)} shares a straight segment with ${lbl} ${loc}, so it is a ${lbl}`;
+    case 'tcGrayPathTurn':
+      return `after turning off ${lbl} ${loc}, the gray badge at ${cellName(P, info.grayCell)} must be a ${tcLabel(info.deduceT)}`;
+    case 'tcGrayAdjAxis':
+      return `the gray badge at ${loc} must be a ${lbl}`;
+    case 'tcGrayOneColor':
+      return `the gray badge at ${loc} cannot be a ${tcLabel(info.elimT)} on either axis, so it is a ${lbl}`;
+    case 'tcGrayColorReach':
+      return `the gray badge at ${loc} can only match or alternate as a ${lbl}`;
     case 'tcBorder':
       return `the border ${lbl} at ${loc} runs ${axisWord(info.isVert)}`;
     case 'tcAdjOpposite':
@@ -2000,6 +2905,9 @@ function describeTurncoatChainStep(P, step, { cellName, edgeName }) {
     case 'tcColorReach':
       return `the path from ${lbl} ${loc} needs a ${tcOppLabel(info.t)}, forcing ${edgeName(P, info.edge)}`;
     case 'tcShaftBudget':
+      if (info.mode === 'colorGray') {
+        return `every remaining gray badge must be a ${lbl} so ${lbl} segments match the ${info.baseMin} ${tcOppLabel(info.t)} segments`;
+      }
       if (info.mode === 'splitOpp') {
         return `merging ${lbl}s ${loc} and ${cellName(P, info.otherCell)} leaves too few ${lbl} segments for the ${tcOppLabel(info.t)}s`;
       }
@@ -2021,6 +2929,72 @@ function explainTurncoatStep(P, { rule, info, targets }, { cellName, describeMar
   if (nudgeRoles) nudgeRoles.clue.push(info.cell);
 
   switch (rule) {
+    case 'tcGraySameSeg': {
+      const gLoc = cellName(P, info.grayCell);
+      if (roles) { roles.focus.push(info.grayCell); nudgeRoles?.focus.push(info.grayCell); }
+      return {
+        nudge: `Trace the straight segment from the ${lbl} at ${loc} to the gray badge at ${gLoc}.`,
+        text: `The gray badge at ${gLoc} lies on the same drawn straight segment as the ${lbl} at ${loc}, so it must match: ${describeMarks(P, targets)}.`,
+      };
+    }
+    case 'tcGrayPathTurn': {
+      const gLoc = cellName(P, info.grayCell);
+      const dedLbl = tcLabel(info.deduceT);
+      if (roles) { roles.focus.push(info.grayCell); nudgeRoles?.focus.push(info.grayCell); }
+      return {
+        nudge: `Follow the drawn path from the ${lbl} at ${loc} around the turn to the gray badge at ${gLoc}.`,
+        text: `After turning off the ${lbl} segment at ${loc}, the next badge along the path at ${gLoc} must be the opposite type (${dedLbl}): ${describeMarks(P, targets)}.`,
+      };
+    }
+    case 'tcGrayAdjAxis': {
+      if (roles) {
+        if (info.src1 >= 0) roles.focus.push(info.src1);
+        if (info.src2 >= 0) roles.focus.push(info.src2);
+        if (nudgeRoles && info.src1 >= 0) nudgeRoles.focus.push(info.src1);
+        if (nudgeRoles && info.src2 >= 0) nudgeRoles.focus.push(info.src2);
+      }
+      if (info.mode === 'bothAxes') {
+        const s1 = cellName(P, info.src1), s2 = cellName(P, info.src2);
+        return {
+          nudge: `Check both straight axes through the gray badge at ${loc} against ${s1} and ${s2}.`,
+          text: `Whether the gray badge at ${loc} runs vertically or horizontally, it meets ${tcLabel(info.src1T)} ${s1} or ${tcLabel(info.src2T)} ${s2} in a way that forces it to be a ${lbl}: ${describeMarks(P, targets)}.`,
+        };
+      }
+      const s1 = cellName(P, info.src1);
+      const rel = info.viaTurn
+        ? `connects around a turn to the ${tcLabel(info.src1T)} at ${s1}`
+        : `shares a straight segment with the ${tcLabel(info.src1T)} at ${s1}`;
+      return {
+        nudge: `Look at the gray badge at ${loc} along its only open axis toward ${s1}.`,
+        text: `Along its only open axis, the gray badge at ${loc} ${rel}, forcing it to be a ${lbl}: ${describeMarks(P, targets)}.`,
+      };
+    }
+    case 'tcGrayOneColor': {
+      const elim = tcLabel(info.elimT);
+      if (roles) {
+        if (info.vOther >= 0) roles.focus.push(info.vOther);
+        if (info.hOther >= 0) roles.focus.push(info.hOther);
+        if (info.vPivot >= 0) roles.focus.push(info.vPivot);
+        if (info.hPivot >= 0) roles.focus.push(info.hPivot);
+        if (nudgeRoles) {
+          if (info.vOther >= 0) nudgeRoles.focus.push(info.vOther);
+          if (info.hOther >= 0) nudgeRoles.focus.push(info.hOther);
+        }
+      }
+      return {
+        nudge: `Test whether the gray badge at ${loc} could be a ${elim} on either straight axis.`,
+        text: `If the gray badge at ${loc} were a ${elim}, both its vertical and horizontal axes would immediately hit a conflict (blocked or clashing with a nearby badge), so it must be a ${lbl}: ${describeMarks(P, targets)}.`,
+      };
+    }
+    case 'tcGrayColorReach': {
+      const axisPhrase = info.oriented
+        ? `running ${axisWord(info.isVert)}`
+        : `on either straight axis`;
+      return {
+        nudge: `Check which colored badges the gray badge at ${loc} can reach next without crossing another badge.`,
+        text: `At the gray badge at ${loc}, ${axisPhrase}, every reachable route to the next badge forces it to be a ${lbl} (never a ${opp}): ${describeMarks(P, targets)}.`,
+      };
+    }
     case 'tcBorder':
       return {
         nudge: `Look at the border ${lbl} at ${loc}.`,
@@ -2099,7 +3073,9 @@ function explainTurncoatStep(P, { rule, info, targets }, { cellName, describeMar
         if (nudgeRoles && info.otherCell >= 0) nudgeRoles.focus.push(info.otherCell);
       }
       let why;
-      if (info.reason === 'hitOpp' || info.reason === 'hitOppShaft' || info.reason === 'forcedOpp') {
+      if (info.reason === 'grayMixedAxis') {
+        why = `running ${axisWord(info.deadVert)} forces conflicting types from ${tcLabel(info.pivotT)} ${cellName(P, info.pivot)} and ${tcLabel(info.otherT)} ${cellName(P, info.otherCell)}`;
+      } else if (info.reason === 'hitOpp' || info.reason === 'hitOppShaft' || info.reason === 'forcedOpp') {
         why = `running ${axisWord(info.deadVert)} forces it straight into the opposite ${tcLabel(info.otherT)} at ${cellName(P, info.otherCell)}`;
       } else if (info.reason === 'hitSameTurn' || info.reason === 'forcedSameTurn') {
         why = `running ${axisWord(info.deadVert)} connects around a turn directly to ${lbl} ${cellName(P, info.otherCell)} with no ${opp} in between`;
@@ -2160,6 +3136,13 @@ function explainTurncoatStep(P, { rule, info, targets }, { cellName, describeMar
     }
     case 'tcShaftBudget': {
       const segWord = (n) => (n === 1 ? 'straight segment' : 'straight segments');
+      if (info.mode === 'colorGray') {
+        const gWord = info.grayCount === 1 ? 'remaining gray badge' : `${info.grayCount} remaining gray badges`;
+        return {
+          nudge: `Count the minimum ${opp} straight segments against the remaining ${lbl} and gray badges.`,
+          text: `The ${info.nT} ${opp}s require at least ${info.baseMin} ${segWord(info.baseMin)}, and even using every ${gWord} as a ${lbl} gives at most ${info.maxO} ${lbl} ${segWord(info.maxO)}: ${describeMarks(P, targets)}.`,
+        };
+      }
       if (info.mode === 'splitOpp') {
         const otherLoc = cellName(P, info.otherCell);
         if (roles) {
@@ -2214,7 +3197,7 @@ export const turncoatRules = {
   auditRaw(raw, { allVoids, seenCircles }) {
     const seen = new Set();
     for (const s of raw.turncoat || []) {
-      if (s.t !== 'A' && s.t !== 'B') return `bad turncoat type "${s.t}"`;
+      if (s.t !== 'A' && s.t !== 'B' && s.t !== 'G') return `bad turncoat type "${s.t}"`;
       if (!Number.isInteger(s.r) || !Number.isInteger(s.c) || s.r < 0 || s.r >= raw.rows || s.c < 0 || s.c >= raw.cols) {
         return 'turncoat clue outside the board';
       }
@@ -2243,10 +3226,16 @@ export const turncoatRules = {
         g += `<circle r="${(r + 1.8).toFixed(2)}" fill="#ffffff"/>`;
         g += `<circle r="${r.toFixed(2)}" fill="#4f46e5" stroke="#3730a3" stroke-width="1.6"/>`;
         g += `<circle r="${(r * 0.36).toFixed(2)}" fill="#ffffff"/>`;
-      } else {
+      } else if (cl.t === 'B') {
         g += `<path d="${dHalo}" fill="#ffffff"/>`;
         g += `<path d="${dMain}" fill="#fef3c7" stroke="#b45309" stroke-width="2.2" stroke-linejoin="round"/>`;
         g += `<path d="${dIn}" fill="#b45309"/>`;
+      } else {
+        const sqH = r * 0.98;
+        const sqHaloH = sqH + 1.8;
+        g += `<rect x="${(-sqHaloH).toFixed(2)}" y="${(-sqHaloH).toFixed(2)}" width="${(sqHaloH * 2).toFixed(2)}" height="${(sqHaloH * 2).toFixed(2)}" rx="${(r * 0.28).toFixed(2)}" fill="#ffffff"/>`;
+        g += `<rect x="${(-sqH).toFixed(2)}" y="${(-sqH).toFixed(2)}" width="${(sqH * 2).toFixed(2)}" height="${(sqH * 2).toFixed(2)}" rx="${(r * 0.22).toFixed(2)}" fill="#cbd5e1" stroke="#475569" stroke-width="1.9" stroke-dasharray="3.4 2.1"/>`;
+        g += `<text x="0" y="0.5" font-size="${(S * 0.33).toFixed(1)}" font-weight="800" fill="#334155" text-anchor="middle" dominant-baseline="central">?</text>`;
       }
       g += '</g>';
     }
@@ -2294,6 +3283,13 @@ export const turncoatRules = {
       return {
         text: `the ${lbl} at ${cellName(P, cell)} and ${tcOppLabel(t)} at ${cellName(P, broke.otherCell)} end up on the same straight segment`,
         cells: [cell, broke.otherCell],
+        area: [],
+      };
+    }
+    if (broke.reason === 'oddCycle') {
+      return {
+        text: `closing the loop through ${cellName(P, cell)} creates an odd number of badged segments that cannot alternate`,
+        cells: [cell, broke.otherCell].filter((c) => c >= 0),
         area: [],
       };
     }

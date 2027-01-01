@@ -659,16 +659,24 @@ button.ghost { background: transparent; }
 :is(#board, .help-fig) .tc-a .tc-core { fill: #ffffff; }
 :is(#board, .help-fig) .tc-b .tc-outer { fill: #fef3c7; stroke: #b45309; stroke-width: 2.1; stroke-linejoin: round; }
 :is(#board, .help-fig) .tc-b .tc-core { fill: #b45309; }
+:is(#board, .help-fig) .tc-g .tc-outer { fill: #cbd5e1; stroke: #475569; stroke-width: 1.9; stroke-dasharray: 3.4 2.1; stroke-linejoin: round; }
+:is(#board, .help-fig) .tc-g .tc-q { fill: #334155; font-weight: 800; text-anchor: middle; dominant-baseline: central; pointer-events: none; user-select: none; }
+:is(#board, .help-fig) .tc-gray-frame { fill: none; stroke: #64748b; stroke-width: 1.5; stroke-dasharray: 3 2; pointer-events: none; }
 :root[data-theme="dark"] :is(#board, .help-fig) .tc-a .tc-outer { fill: #6366f1; stroke: #a5b4fc; }
 :root[data-theme="dark"] :is(#board, .help-fig) .tc-a .tc-core { fill: #0f172a; }
 :root[data-theme="dark"] :is(#board, .help-fig) .tc-b .tc-outer { fill: #332208; stroke: #fbbf24; }
 :root[data-theme="dark"] :is(#board, .help-fig) .tc-b .tc-core { fill: #fcd34d; }
+:root[data-theme="dark"] :is(#board, .help-fig) .tc-g .tc-outer { fill: #556172; stroke: #cbd5e1; }
+:root[data-theme="dark"] :is(#board, .help-fig) .tc-g .tc-q { fill: #f1f5f9; }
+:root[data-theme="dark"] :is(#board, .help-fig) .tc-gray-frame { stroke: #cbd5e1; }
 :is(#board, .help-fig) .tc-badge.bad .tc-halo { fill: rgba(198, 40, 40, 0.24); stroke: var(--clue-bad); stroke-width: 1.3; stroke-opacity: 0.45; }
 :is(#board, .help-fig) .tc-badge.bad .tc-outer { fill: #fde8e8; stroke: var(--clue-bad); stroke-width: 2.6; }
 :is(#board, .help-fig) .tc-badge.bad .tc-core { fill: var(--clue-bad); }
+:is(#board, .help-fig) .tc-badge.bad .tc-q { fill: var(--clue-bad); }
 :root[data-theme="dark"] :is(#board, .help-fig) .tc-badge.bad .tc-halo { fill: rgba(239, 83, 80, 0.34); stroke: var(--clue-bad); stroke-opacity: 0.6; }
 :root[data-theme="dark"] :is(#board, .help-fig) .tc-badge.bad .tc-outer { fill: #4a151b; stroke: var(--clue-bad); }
 :root[data-theme="dark"] :is(#board, .help-fig) .tc-badge.bad .tc-core { fill: #ff9494; }
+:root[data-theme="dark"] :is(#board, .help-fig) .tc-badge.bad .tc-q { fill: #ff9494; }
 
 /* Corridor (teal parallel bars) & Elbow (amber right-angle chevron) square badges */
 :is(#board, .help-fig) .ce-badge { pointer-events: none; }
@@ -755,6 +763,7 @@ svg [hidden] { display: none; }
 #board .edge-hover { fill: var(--edge-hover); pointer-events: none; }
 #board .circle-hover { fill: none; stroke: var(--primary-blue); stroke-width: 2; opacity: 0.55; pointer-events: none; }
 #board .shingoki-hover { fill: none; stroke: var(--primary-blue); stroke-width: 2.2; stroke-linejoin: round; opacity: 0.65; pointer-events: none; }
+#board .tc-hover { fill: none; stroke: var(--primary-blue); stroke-width: 2.2; stroke-linejoin: round; opacity: 0.65; pointer-events: none; }
 #board .over { fill: none; stroke: var(--color-error); stroke-width: 3; pointer-events: none; }
 #board .axis-label { fill: var(--axis); font-size: 12px; font-weight: 500; text-anchor: middle; dominant-baseline: auto; pointer-events: none; }
 #board .axis-label.side { text-anchor: end; dominant-baseline: central; }
@@ -822,6 +831,10 @@ svg [hidden] { display: none; }
 #board .ghost-gray-black { fill: #111; stroke: var(--hint-ink); stroke-width: 2.2; stroke-dasharray: 4 2.5; pointer-events: none; }
 #board .ghost-shingoki-white { fill: #ffffff; stroke: var(--hint-ink); stroke-width: 2; stroke-linejoin: round; pointer-events: none; }
 #board .ghost-shingoki-black { fill: #180a24; stroke: var(--hint-ink); stroke-width: 2; stroke-linejoin: round; pointer-events: none; }
+#board .ghost-tc-a { fill: #4f46e5; stroke: var(--hint-ink); stroke-width: 2.2; stroke-dasharray: 4 2.2; pointer-events: none; }
+#board .ghost-tc-a-core { fill: #ffffff; pointer-events: none; }
+#board .ghost-tc-b { fill: #fef3c7; stroke: var(--hint-ink); stroke-width: 2.2; stroke-dasharray: 4 2.2; stroke-linejoin: round; pointer-events: none; }
+#board .ghost-tc-b-core { fill: #b45309; pointer-events: none; }
 #board .wrong-seg-halo-group { opacity: 0.36; pointer-events: none; }
 #board .wrong-seg-halo { stroke: var(--color-error); stroke-linecap: round; fill: none; pointer-events: none; }
 #board .wrong-seg { stroke: var(--color-error); stroke-linecap: round; fill: none; opacity: 0.92; pointer-events: none; }
@@ -1406,9 +1419,12 @@ svg [hidden] { display: none; }
 :root #print-root .print-rule-card .help-fig .tc-a .tc-core { fill: #fff; }
 :root #print-root .print-rule-card .help-fig .tc-b .tc-outer { fill: #fff; stroke: #111; stroke-width: 1.9; stroke-linejoin: round; }
 :root #print-root .print-rule-card .help-fig .tc-b .tc-core { fill: #111; }
+:root #print-root .print-rule-card .help-fig .tc-g .tc-outer { fill: #d4d4d4; stroke: #111; stroke-width: 1.5; stroke-dasharray: 2.6 1.6; }
+:root #print-root .print-rule-card .help-fig .tc-g .tc-q { fill: #111; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
 :root #print-root .print-rule-card .help-fig .tc-badge.bad .tc-halo { fill: #fff; stroke: none; }
 :root #print-root .print-rule-card .help-fig .tc-badge.bad .tc-outer { fill: #fff; stroke: #555; stroke-dasharray: 3 2; }
 :root #print-root .print-rule-card .help-fig .tc-badge.bad .tc-core { fill: #555; }
+:root #print-root .print-rule-card .help-fig .tc-badge.bad .tc-q { fill: #555; }
 :root #print-root .print-rule-card .help-fig .ce-badge { pointer-events: none; }
 :root #print-root .print-rule-card .help-fig .ce-halo { fill: transparent; stroke: none; }
 :root #print-root .print-rule-card .help-fig .ce-box { fill: #fff; stroke: #111; stroke-width: 1.4; }

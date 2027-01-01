@@ -49,6 +49,8 @@ export function emptyMarks(P) {
     autoG: new Uint8Array(P.grays ? P.grays.length : 0),
     shGrays: new Uint8Array(P.shGrays ? P.shGrays.length : 0),
     autoSG: new Uint8Array(P.shGrays ? P.shGrays.length : 0),
+    tcGrays: new Uint8Array(P.tcGrays ? P.tcGrays.length : 0),
+    autoTCG: new Uint8Array(P.tcGrays ? P.tcGrays.length : 0),
   };
 }
 
@@ -61,6 +63,8 @@ export const cloneMarks = (m) => ({
   autoG: m.autoG.slice(),
   shGrays: m.shGrays ? m.shGrays.slice() : new Uint8Array(0),
   autoSG: m.autoSG ? m.autoSG.slice() : new Uint8Array(0),
+  tcGrays: m.tcGrays ? m.tcGrays.slice() : new Uint8Array(0),
+  autoTCG: m.autoTCG ? m.autoTCG.slice() : new Uint8Array(0),
 });
 
 export const sameMarks = (a, b) => (
@@ -72,6 +76,8 @@ export const sameMarks = (a, b) => (
   && a.autoG.every((v, i) => v === b.autoG[i])
   && (a.shGrays ? a.shGrays.every((v, i) => v === (b.shGrays ? b.shGrays[i] : 0)) : !(b.shGrays && b.shGrays.some(Boolean)))
   && (a.autoSG ? a.autoSG.every((v, i) => v === (b.autoSG ? b.autoSG[i] : 0)) : !(b.autoSG && b.autoSG.some(Boolean)))
+  && (a.tcGrays ? a.tcGrays.every((v, i) => v === (b.tcGrays ? b.tcGrays[i] : 0)) : !(b.tcGrays && b.tcGrays.some(Boolean)))
+  && (a.autoTCG ? a.autoTCG.every((v, i) => v === (b.autoTCG ? b.autoTCG[i] : 0)) : !(b.autoTCG && b.autoTCG.some(Boolean)))
 );
 
 export const isPristine = (m, P) => (
@@ -79,6 +85,7 @@ export const isPristine = (m, P) => (
   && m.faces.every((v, f) => v === 0 || m.autoF[f])
   && m.grays.every((v, k) => v === 0 || m.autoG[k])
   && (!m.shGrays || m.shGrays.every((v, k) => v === 0 || (m.autoSG && m.autoSG[k])))
+  && (!m.tcGrays || m.tcGrays.every((v, k) => v === 0 || (m.autoTCG && m.autoTCG[k])))
 );
 
 export function edgeBetween(P, a, b) {
@@ -213,6 +220,10 @@ export function serializeMarks(canon, now = Date.now()) {
     payload.sg = Array.from(canon.shGrays).join('');
     payload.asg = Array.from(canon.autoSG).join('');
   }
+  if (canon.tcGrays && canon.tcGrays.length) {
+    payload.tcg = Array.from(canon.tcGrays).join('');
+    payload.atcg = Array.from(canon.autoTCG).join('');
+  }
   if (Number.isInteger(now) && now > 0) payload.t = now;
   return JSON.stringify(payload);
 }
@@ -243,6 +254,13 @@ export function deserializeMarks(P, s, { autoX = true, autoShade = true } = {}) 
   }
   if (SG && s.asg && s.asg.length === SG) {
     for (let k = 0; k < SG; k++) m.autoSG[k] = +s.asg[k];
+  }
+  const TCG = m.tcGrays.length;
+  if (TCG && s.tcg && s.tcg.length === TCG) {
+    for (let k = 0; k < TCG; k++) m.tcGrays[k] = +s.tcg[k];
+  }
+  if (TCG && s.atcg && s.atcg.length === TCG) {
+    for (let k = 0; k < TCG; k++) m.autoTCG[k] = +s.atcg[k];
   }
   if (P.hasGivens) {
     for (const gv of P.givens) { m.edges[gv.edge] = gv.v ? 1 : 2; m.autoE[gv.edge] = 0; }
@@ -333,6 +351,12 @@ export function marksFromArmoryState(P, st, { autoX = true, autoShade = true } =
     for (let k = 0; k < m.shGrays.length; k++) {
       const v = +st.sg[k];
       if (v && m.shGrays[k] !== v) { m.shGrays[k] = v; m.autoSG[k] = 0; }
+    }
+  }
+  if (st.tcg && st.tcg.length === m.tcGrays.length) {
+    for (let k = 0; k < m.tcGrays.length; k++) {
+      const v = +st.tcg[k];
+      if (v && m.tcGrays[k] !== v) { m.tcGrays[k] = v; m.autoTCG[k] = 0; }
     }
   }
 
@@ -521,6 +545,11 @@ export function applyHintTargets(P, marks, targets) {
       if (marks.shGrays[sk] !== WHITE || marks.autoSG[sk] !== 0) changed = true;
       marks.shGrays[sk] = WHITE;
       marks.autoSG[sk] = 0;
+    } else if (P.tcGrayAt && P.tcGrayAt[cell] >= 0) {
+      const tk = P.tcGrayAt[cell];
+      if (marks.tcGrays[tk] !== WHITE || marks.autoTCG[tk] !== 0) changed = true;
+      marks.tcGrays[tk] = WHITE;
+      marks.autoTCG[tk] = 0;
     }
   }
   for (const cell of targets.grayBlack || []) {
@@ -534,6 +563,11 @@ export function applyHintTargets(P, marks, targets) {
       if (marks.shGrays[sk] !== BLACK || marks.autoSG[sk] !== 0) changed = true;
       marks.shGrays[sk] = BLACK;
       marks.autoSG[sk] = 0;
+    } else if (P.tcGrayAt && P.tcGrayAt[cell] >= 0) {
+      const tk = P.tcGrayAt[cell];
+      if (marks.tcGrays[tk] !== BLACK || marks.autoTCG[tk] !== 0) changed = true;
+      marks.tcGrays[tk] = BLACK;
+      marks.autoTCG[tk] = 0;
     }
   }
   return { changed, lastCell };

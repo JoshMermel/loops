@@ -174,7 +174,7 @@ test('following hints from an empty board solves shipped Beginner and Medium puz
     'hybrid-shingoki-masyu', 'hybrid-shingoki-slither', 'hybrid-shingoki-midloop', 'hybrid-shingoki-castle', 'hybrid-shingoki-corral', 'hybrid-shingoki-simple', 'hybrid-geradeweg-shingoki',
     'hybrid-balance-masyu', 'hybrid-balance-slither', 'hybrid-balance-midloop', 'hybrid-balance-castle', 'hybrid-balance-corral', 'hybrid-balance-simple', 'hybrid-geradeweg-balance', 'hybrid-shingoki-balance',
     'myopia-8x8', 'dotchi-8x8', 'waterwalk-8x8', 'vslither-7x7', 'mukkonn-8x8', 'maxiloop-8x8',
-    'switchback-8x8', 'innieoutie-8x8', 'turncoat-8x8', 'corridorelbow-8x8',
+    'switchback-8x8', 'innieoutie-8x8', 'turncoat-8x8', 'turncoat-gray-8x8', 'corridorelbow-8x8',
     'masyu-gray', 'masyu-swiss-10x10', 'hybrid-masyu-simple',
   ];
   for (const id of bookIds) {
@@ -192,6 +192,8 @@ test('following hints from an empty board solves shipped Beginner and Medium puz
         autoG: new Uint8Array(P.grays.length),
         shGrays: new Uint8Array(P.shGrays ? P.shGrays.length : 0),
         autoSG: new Uint8Array(P.shGrays ? P.shGrays.length : 0),
+        tcGrays: new Uint8Array(P.tcGrays ? P.tcGrays.length : 0),
+        autoTCG: new Uint8Array(P.tcGrays ? P.tcGrays.length : 0),
         faces: new Uint8Array(Math.max(0, (P.rows - 1) * (P.cols - 1))),
         autoF: new Uint8Array(Math.max(0, (P.rows - 1) * (P.cols - 1))),
       };
@@ -216,12 +218,16 @@ test('following hints from an empty board solves shipped Beginner and Medium puz
           if (k >= 0 && marks.grays[k] !== WHITE) { marks.grays[k] = WHITE; marks.autoG[k] = 0; changed = true; }
           const sk = P.shGrayAt ? P.shGrayAt[cell] : -1;
           if (sk >= 0 && marks.shGrays[sk] !== WHITE) { marks.shGrays[sk] = WHITE; marks.autoSG[sk] = 0; changed = true; }
+          const tk = P.tcGrayAt ? P.tcGrayAt[cell] : -1;
+          if (tk >= 0 && marks.tcGrays[tk] !== WHITE) { marks.tcGrays[tk] = WHITE; marks.autoTCG[tk] = 0; changed = true; }
         }
         for (const cell of t.grayBlack || []) {
           const k = P.grayAt[cell];
           if (k >= 0 && marks.grays[k] !== BLACK) { marks.grays[k] = BLACK; marks.autoG[k] = 0; changed = true; }
           const sk = P.shGrayAt ? P.shGrayAt[cell] : -1;
           if (sk >= 0 && marks.shGrays[sk] !== BLACK) { marks.shGrays[sk] = BLACK; marks.autoSG[sk] = 0; changed = true; }
+          const tk = P.tcGrayAt ? P.tcGrayAt[cell] : -1;
+          if (tk >= 0 && marks.tcGrays[tk] !== BLACK) { marks.tcGrays[tk] = BLACK; marks.autoTCG[tk] = 0; changed = true; }
         }
         reconcileAutoGray(P, marks);
         assert.equal(changed, true);

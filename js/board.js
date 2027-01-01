@@ -647,6 +647,8 @@ export class Board {
         if (P.hasGrayShingoki && P.shGrayAt[i] >= 0) {
           const bx = ix(i) + S * 0.27, by = iy(i) - S * 0.27, br = S * 0.145;
           marksTopHtml += `<polygon class="ghost-shingoki-white" points="${bx},${by - br} ${bx + br},${by} ${bx},${by + br} ${bx - br},${by}"/>`;
+        } else if (P.hasGrayTurncoat && P.tcGrayAt[i] >= 0) {
+          marksTopHtml += `<circle class="ghost-tc-a" cx="${ix(i)}" cy="${iy(i)}" r="${(S * 0.22).toFixed(1)}"/><circle class="ghost-tc-a-core" cx="${ix(i)}" cy="${iy(i)}" r="${(S * 0.08).toFixed(1)}"/>`;
         } else {
           marksTopHtml += `<circle class="ghost-gray-white" cx="${ix(i)}" cy="${iy(i)}" r="${S * 0.165}"/>`;
         }
@@ -655,6 +657,9 @@ export class Board {
         if (P.hasGrayShingoki && P.shGrayAt[i] >= 0) {
           const bx = ix(i) + S * 0.27, by = iy(i) - S * 0.27, br = S * 0.145;
           marksTopHtml += `<polygon class="ghost-shingoki-black" points="${bx},${by - br} ${bx + br},${by} ${bx},${by + br} ${bx - br},${by}"/>`;
+        } else if (P.hasGrayTurncoat && P.tcGrayAt[i] >= 0) {
+          const gx = ix(i), gy = iy(i), gd = S * 0.26, gi = S * 0.11;
+          marksTopHtml += `<polygon class="ghost-tc-b" points="${gx},${gy - gd} ${gx + gd},${gy} ${gx},${gy + gd} ${gx - gd},${gy}"/><polygon class="ghost-tc-b-core" points="${gx},${gy - gi} ${gx + gi},${gy} ${gx},${gy + gi} ${gx - gi},${gy}"/>`;
         } else {
           marksTopHtml += `<circle class="ghost-gray-black" cx="${ix(i)}" cy="${iy(i)}" r="${S * 0.165}"/>`;
         }
@@ -1113,6 +1118,14 @@ export class Board {
               const cx = ix(this.hoverCell), cy = iy(this.hoverCell), hr = S * 0.43;
               nodes.push(svgEl('polygon', { class: 'shingoki-hover', points: `${cx},${cy - hr} ${cx + hr},${cy} ${cx},${cy + hr} ${cx - hr},${cy}` }));
             }
+          } else if (P.hasGrayTurncoat && P.tcGrayAt[this.hoverCell] >= 0) {
+            const tk = P.tcGrayAt[this.hoverCell];
+            const lbl = marks.tcGrays ? marks.tcGrays[tk] : 0;
+            const auto = !!(lbl && marks.autoTCG && marks.autoTCG[tk]);
+            if (!auto) {
+              const cx = ix(this.hoverCell), cy = iy(this.hoverCell), hh = S * 0.34;
+              nodes.push(svgEl('rect', { class: 'tc-hover', x: cx - hh, y: cy - hh, width: hh * 2, height: hh * 2, rx: S * 0.08 }));
+            }
           }
           if (this._lines && this._lines.deg[this.hoverCell] === 1) {
             const far = otherEnd(P, marks.edges, this.hoverCell);
@@ -1265,6 +1278,7 @@ export class Board {
     const isTappableCell = this.P && (
       this.P.clue[g.startHit.cell] === GRAY
       || (this.P.hasGrayShingoki && this.P.shGrayAt[g.startHit.cell] >= 0)
+      || (this.P.hasGrayTurncoat && this.P.tcGrayAt[g.startHit.cell] >= 0)
     );
     if (!g.dragged && g.startHit.kind === 'cell' && isTappableCell) {
       if (g.right) this.h.onCellRight?.(g.startHit.cell);

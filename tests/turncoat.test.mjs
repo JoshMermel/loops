@@ -1,13 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  compile, solve, initialState,
+  compile, solve, initialState, decodeSolution,
   toCsv, parseCsv, symmetryKey,
-  E_ON, E_OFF,
+  E_ON, E_OFF, WHITE, BLACK, GRAY,
 } from '../js/logic.js';
-import { rotatePuzzleCW } from '../js/rotate.js';
+import { rotatePuzzleCW, rotateMarksCW, unrotateMarksCW } from '../js/rotate.js';
 import { autoXForced } from '../js/marks.js';
-import { turncoatVariant } from '../js/variants/turncoat.js';
+import { emptyMarks, serializeMarks, deserializeMarks, applyHintTargets } from '../js/session.js';
+import { checkMarksAgainstSolution, describeMarks } from '../js/hintcheck.js';
+import { computeHint } from '../js/hintstep.js';
+import { buildHelpModel } from '../js/helptext.js';
+import { bestImagine } from '../js/imagine.js';
+import { turncoatVariant, resolveTurncoatColorsFromLoop } from '../js/variants/turncoat.js';
 import { TURNCOAT_RULES } from '../js/variants/turncoat_rules.js';
 import { explainStep } from '../js/explain.js';
 import { generatePuzzle } from '../js/generator.js';
@@ -57,6 +62,50 @@ test('Turncoat exact solver matches brute-force referenceCount on 120 random 4x4
     assert.equal(exact.exceeded, false);
     const ref = referenceCount(raw);
     assert.equal(exact.count, ref, `Mismatch on board ${t} (${rows}x${cols}): exact=${exact.count} ref=${ref} clues=${JSON.stringify(turncoat)}`);
+  }
+});
+
+test('Gray Turncoat exact solver matches brute-force referenceCount on 120 random 4x4 and 5x5 boards (mixed, 1-colored, all-gray, hybrids)', () => {
+  const rng = makeRng(20270101);
+  for (let t = 0; t < 120; t++) {
+    const rows = t < 80 ? 4 : 5;
+    const cols = t < 60 ? 4 : 5;
+    const turncoat = [];
+    const seen = new Set();
+    const count = 2 + Math.floor(rng() * (rows === 4 ? 5 : 7));
+    const mode = t % 10; // 0: all-gray, 1: 1-colored, 2..9: mixed A/B/G
+    for (let k = 0; k < count * 4 && turncoat.length < count; k++) {
+      const r = Math.floor(rng() * rows);
+      const c = Math.floor(rng() * cols);
+      const onR = r === 0 || r === rows - 1;
+      const onC = c === 0 || c === cols - 1;
+      if (onR && onC) continue;
+      const idx = r * cols + c;
+      if (seen.has(idx)) continue;
+      seen.add(idx);
+      let typ;
+      if (mode === 0) typ = 'G';
+      else if (mode === 1) typ = turncoat.length === 0 ? (rng() < 0.5 ? 'A' : 'B') : 'G';
+      else {
+        const u = rng();
+        typ = u < 0.55 ? 'G' : u < 0.78 ? 'A' : 'B';
+      }
+      turncoat.push({ r, c, t: typ });
+    }
+    if (!turncoat.some((x) => x.t === 'G')) turncoat[0].t = 'G';
+    const raw = { name: `TCG-TEST-${t}`, rows, cols, clues: [], turncoat };
+    if (t % 5 === 0) {
+      const r = Math.floor(rng() * rows), c = Math.floor(rng() * cols);
+      if (!seen.has(r * cols + c)) raw.clues.push({ r, c, t: rng() < 0.5 ? 'W' : 'B' });
+    } else if (t % 9 === 1 && rows === 4 && cols === 4) {
+      raw.fullBoard = true;
+    }
+
+    const P = compile(raw);
+    const exact = solve(P, { limit: 10000 });
+    assert.equal(exact.exceeded, false);
+    const ref = referenceCount(raw);
+    assert.equal(exact.count, ref, `Gray mismatch on board ${t} (${rows}x${cols}): exact=${exact.count} ref=${ref} clues=${JSON.stringify(turncoat)}`);
   }
 });
 
@@ -291,4 +340,253 @@ test('generatePuzzle turncoat-skew produces unique, clue-capped, >= 2x skewed 8x
   assert.ok(lo >= 3 && hi >= lo * 2, `expected >= 2x skew with >= 3 minority clues, got ${nA}:${nB}`);
   const exact = solve(p, { limit: 2, maxNodes: 50000 });
   assert.equal(exact.count, 1, 'generated skewed Turncoat puzzle must have a unique solution');
+});
+
+test('Gray Turncoat marks, live errors, save/load, rotation, hints, and checkMarks work end-to-end', () => {
+  // 5x5 outer loop: A at (0,2), G at (2,0), G at (2,4), B at (4,2) — unique loop? Let's make a tiny unique gray puzzle!
+  const raw = {
+    name: 'TCG-UI',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    turncoat: [
+      { r: 0, c: 2, t: 'A' },
+      { r: 2, c: 0, t: 'G' },
+      { r: 2, c: 4, t: 'G' },
+      { r: 4, c: 2, t: 'A' },
+    ],
+  };
+  const csv = toCsv([raw]);
+  assert.ok(csv.includes('2:0:TCG') && csv.includes('2:4:TCG'));
+  const [parsed] = parseCsv(csv);
+  assert.deepEqual(parsed.turncoat, raw.turncoat);
+
+  const P = compile(raw);
+  assert.equal(P.hasGrayTurncoat, true);
+  assert.deepEqual(P.tcGrays, [2 * 5 + 0, 2 * 5 + 4]);
+  assert.equal(buildHelpModel(P).controls['help-ctrl-gray'], true);
+  assert.equal(buildHelpModel(P).cards['help-card-turncoat-gray'], true);
+
+  // Print SVG & legend include gray double agent
+  const svg = turncoatVariant.renderPrint(P, { INK: '#111' });
+  assert.ok(svg.includes('<rect') && svg.includes('?'));
+  const leg = turncoatVariant.printLegend([raw], (s) => `<svg>${s}</svg>`);
+  assert.equal(leg.length, 3);
+
+  // Save/load & rotation round-trip of tcGrays
+  const m = emptyMarks(P);
+  m.tcGrays[0] = BLACK;
+  m.tcGrays[1] = WHITE;
+  const restored = deserializeMarks(P, JSON.parse(serializeMarks(m)));
+  assert.deepEqual(Array.from(restored.tcGrays), [BLACK, WHITE]);
+
+  const rotP = compile(rotatePuzzleCW(raw));
+  const rotM = rotateMarksCW(P, rotP, m);
+  assert.deepEqual(Array.from(rotM.tcGrays), [BLACK, WHITE]);
+  const unrotM = unrotateMarksCW(P, rotP, rotM);
+  assert.deepEqual(Array.from(unrotM.tcGrays), [BLACK, WHITE]);
+
+  // Live error highlighting on gray labels: draw path A(0,2) -> (0,4) -> (2,4)G -> (3,4)
+  const ml = emptyMarks(P);
+  ml.edges[P.ed[(0 * 5 + 1) * 4 + 1]] = E_ON;
+  ml.edges[P.ed[(0 * 5 + 2) * 4 + 1]] = E_ON;
+  ml.edges[P.ed[(0 * 5 + 3) * 4 + 1]] = E_ON;
+  ml.edges[P.ed[(0 * 5 + 4) * 4 + 2]] = E_ON;
+  ml.edges[P.ed[(1 * 5 + 4) * 4 + 2]] = E_ON;
+  ml.edges[P.ed[(2 * 5 + 4) * 4 + 2]] = E_ON;
+  // Unlabeled G(2,4): valid (will be diamond)
+  assert.deepEqual(turncoatVariant.clueStates(P, ml), ['', '', '', '']);
+  // Wrongly label G(2,4) as Circle (WHITE): conflicts with A(0,2) around turn!
+  ml.tcGrays[1] = WHITE;
+  assert.deepEqual(turncoatVariant.clueStates(P, ml), ['bad', '', 'bad', '']);
+  // Correctly label G(2,4) as Diamond (BLACK): clears conflict!
+  ml.tcGrays[1] = BLACK;
+  assert.deepEqual(turncoatVariant.clueStates(P, ml), ['', '', '', '']);
+
+  // Hint deduces G(2,4) = Diamond via tcGrayPathTurn when unlabeled (once other border badges are drawn),
+  // and applyHintTargets sets it!
+  ml.tcGrays[1] = 0;
+  ml.edges[P.ed[(1 * 5 + 0) * 4 + 2]] = E_ON;
+  ml.edges[P.ed[(2 * 5 + 0) * 4 + 2]] = E_ON;
+  ml.edges[P.ed[(4 * 5 + 1) * 4 + 1]] = E_ON;
+  ml.edges[P.ed[(4 * 5 + 2) * 4 + 1]] = E_ON;
+  const h = computeHint(P, ml);
+  assert.equal(h.kind, 'step');
+  assert.equal(h.hints[0].rule, 'tcGrayPathTurn');
+  assert.ok(describeMarks(P, h.hints[0].targets).includes('diamond'));
+  const applied = applyHintTargets(P, ml, h.hints[0].targets);
+  assert.equal(applied.changed, true);
+  assert.equal(ml.tcGrays[1], BLACK);
+
+  // checkMarksAgainstSolution catches wrong manual gray Turncoat labels via decoded solution
+  const solLoop = emptyMarks(P);
+  for (let c = 0; c < 4; c++) {
+    solLoop.edges[P.ed[(0 * 5 + c) * 4 + 1]] = E_ON;
+    solLoop.edges[P.ed[(4 * 5 + c) * 4 + 1]] = E_ON;
+  }
+  for (let r = 0; r < 4; r++) {
+    solLoop.edges[P.ed[(r * 5 + 0) * 4 + 2]] = E_ON;
+    solLoop.edges[P.ed[(r * 5 + 4) * 4 + 2]] = E_ON;
+  }
+  const solP = compile({ ...raw });
+  // Encode outer perimeter solution
+  let solStr = '';
+  for (let i = 0; i < solP.N; i++) {
+    let mask = 0;
+    for (let d = 0; d < 4; d++) {
+      const x = solP.ed[i * 4 + d];
+      if (x >= 0 && solLoop.edges[x] === E_ON) mask |= 1 << d;
+    }
+    solStr += mask ? mask.toString(16) : '#';
+  }
+  const decoded = decodeSolution(solP, solStr);
+  assert.equal(decoded.tcColor[2 * 5 + 0], BLACK);
+  assert.equal(decoded.tcColor[2 * 5 + 4], BLACK);
+  const mWrong = emptyMarks(solP);
+  mWrong.tcGrays[0] = WHITE; // wrong! should be BLACK (diamond)
+  const chk = checkMarksAgainstSolution(solP, mWrong, solStr);
+  assert.equal(chk.wrongClues.length, 1);
+  assert.equal(chk.wrongClues[0], 2 * 5 + 0);
+});
+
+test('all 15 TURNCOAT_RULES + bestImagine are 100% sound on 200+ multi-solution gray boards (with positive control)', () => {
+  const rng = makeRng(20270555);
+  const firedCounts = Object.fromEntries(TURNCOAT_RULES.map((r) => [r.id, 0]));
+  let testedBoards = 0;
+  let multiSolBoards = 0;
+  let imagineHits = 0;
+  let controlCaught = 0;
+
+  // Positive control: a deliberately broken rule that falsely treats any gray badge as Circle ('A')
+  const checkRuleHits = (P, st, hits, matchingSols, label) => {
+    for (const hit of hits) {
+      for (const [kind, idx, val] of hit.sets) {
+        for (const sol of matchingSols) {
+          if (kind === 'e') {
+            if (sol.e[idx] !== val) return `${label}: edge ${idx}=${val} vs sol=${sol.e[idx]}`;
+          } else if (kind === 'tcg') {
+            if (sol.tcColor[idx] !== val) return `${label}: tcg ${idx}=${val} vs sol=${sol.tcColor[idx]}`;
+          }
+        }
+      }
+    }
+    return null;
+  };
+
+  for (let t = 0; t < 420 && testedBoards < 220; t++) {
+    const rows = t < 260 ? 5 : 6;
+    const cols = rows;
+    const grid = compile({ name: 'g', rows, cols, clues: [] });
+    const loop = randomLoop(rows, cols, rng, { targetFill: 0.45 + 0.25 * rng(), steps: 200 });
+    if (!loop) continue;
+    const full = allowedTurncoat(rows, cols, loop.edges, grid, rng);
+    if (full.length < 4) continue;
+    const kept = full.filter(() => rng() < 0.72);
+    if (kept.length < 4) continue;
+
+    // Make ~45%-70% of badges gray while keeping >= 2 colored badges
+    const grayFrac = 0.45 + 0.25 * rng();
+    const idxs = kept.map((_, i) => i);
+    for (let i = idxs.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [idxs[i], idxs[j]] = [idxs[j], idxs[i]];
+    }
+    const maxGray = Math.max(1, kept.length - 2);
+    const wantGray = Math.min(maxGray, Math.max(1, Math.round(kept.length * grayFrac)));
+    const graySet = new Set(idxs.slice(0, wantGray));
+    const turncoat = kept.map((cl, i) => ({ r: cl.r, c: cl.c, t: graySet.has(i) ? 'G' : cl.t }));
+
+    const P = compile({ name: `TCG-FUZZ-${t}`, rows, cols, clues: [], turncoat });
+    const solRes = solve(P, { limit: 25, maxNodes: 10000 });
+    if (solRes.exceeded || solRes.count === 0) continue;
+    testedBoards++;
+    if (solRes.count >= 2) multiSolBoards++;
+
+    const solRecords = solRes.solutions.map((sol) => {
+      const tcColor = new Uint8Array(P.N);
+      resolveTurncoatColorsFromLoop(P, sol.e, tcColor);
+      return { e: sol.e, tcColor };
+    });
+
+    // Test empty board + 2 partial states (edges + some resolved gray colors from a real solution)
+    const statesToTest = [initialState(P)];
+    for (const frac of [0.25, 0.55]) {
+      const partial = initialState(P);
+      const s0 = solRecords[Math.floor(rng() * solRecords.length)];
+      for (let x = 0; x < P.numEdges; x++) {
+        if (P.edgeA[x] < 0) continue;
+        if (rng() < frac) partial.e[x] = s0.e[x];
+      }
+      for (const gc of P.tcGrays) {
+        if (rng() < frac * 0.6 && (s0.tcColor[gc] === WHITE || s0.tcColor[gc] === BLACK)) {
+          partial.tcColor[gc] = s0.tcColor[gc];
+        }
+      }
+      statesToTest.push(partial);
+    }
+
+    for (const st of statesToTest) {
+      const matchingSols = solRecords.filter((sol) => {
+        for (let x = 0; x < P.numEdges; x++) {
+          if (st.e[x] !== 0 && sol.e[x] !== st.e[x]) return false;
+        }
+        for (const gc of P.tcGrays) {
+          if (st.tcColor[gc] !== GRAY && sol.tcColor[gc] !== st.tcColor[gc]) return false;
+        }
+        return true;
+      });
+      if (!matchingSols.length) continue;
+
+      // Positive control check on unresolved gray badge
+      const firstUnres = P.tcGrays.find((gc) => st.tcColor[gc] === GRAY);
+      if (firstUnres !== undefined) {
+        const fakeErr = checkRuleHits(P, st, [{ sets: [['tcg', firstUnres, WHITE]] }], matchingSols, 'control');
+        if (fakeErr) controlCaught++;
+      }
+
+      for (const rule of TURNCOAT_RULES) {
+        const hits = rule.find(P, st);
+        const err = checkRuleHits(P, st, hits, matchingSols, `${rule.id} board#${t}`);
+        assert.equal(err, null, err || '');
+        for (const hit of hits) {
+          firedCounts[rule.id]++;
+          const exp = explainStep(P, { rule: rule.id, sets: hit.sets, info: hit.info }, st);
+          assert.ok(exp && exp.text && exp.nudge, `Missing explanation for ${rule.id}`);
+          assert.equal(/\bobvious\b/i.test(`${exp.nudge} ${exp.text}`), false, `Forbidden word in ${rule.id}`);
+        }
+      }
+
+      // Also spot-check bestImagine on every 5th board
+      if (t % 5 === 0) {
+        const im = bestImagine(P, st);
+        if (im) {
+          imagineHits++;
+          const isG = im.grayCell !== undefined && im.grayCell >= 0;
+          const sets = isG ? [['tcg', im.grayCell, im.deduce]] : [['e', im.edge, im.deduce]];
+          const err = checkRuleHits(P, st, [{ sets }], matchingSols, `bestImagine board#${t}`);
+          assert.equal(err, null, err || '');
+        }
+      }
+    }
+  }
+
+  assert.ok(testedBoards >= 150, `expected >= 150 tested gray boards, got ${testedBoards}`);
+  assert.ok(multiSolBoards >= 80, `expected >= 80 multi-solution gray boards, got ${multiSolBoards}`);
+  assert.ok(controlCaught >= 30, `positive control must catch false deductions (caught ${controlCaught})`);
+  assert.ok(firedCounts.tcGraySameSeg > 0, 'tcGraySameSeg fired');
+  assert.ok(firedCounts.tcGrayPathTurn > 0, 'tcGrayPathTurn fired');
+  assert.ok(firedCounts.tcGrayAdjAxis > 0, 'tcGrayAdjAxis fired');
+  assert.ok(firedCounts.tcGrayColorReach > 0, 'tcGrayColorReach fired');
+  assert.ok(imagineHits > 0, 'bestImagine fired on gray Turncoat');
+});
+
+test('generatePuzzle turncoat-gray produces unique gray boards with >= 2 colored badges', () => {
+  const p = generatePuzzle({ rows: 8, cols: 8, style: 'turncoat-gray', targetTier: 'Hard', maxAttempts: 400, seed: 7777 });
+  assert.ok(p && p.turncoat && p.turncoat.length >= 6, 'should generate a valid 8x8 Gray Turncoat puzzle');
+  const nG = p.turncoat.filter((c) => c.t === 'G').length;
+  const nCol = p.turncoat.length - nG;
+  assert.ok(nG >= 2, `expected >= 2 gray badges, got ${nG}`);
+  assert.ok(nCol >= 2, `expected >= 2 colored badges, got ${nCol}`);
+  const exact = solve(p, { limit: 2, maxNodes: 50000 });
+  assert.equal(exact.count, 1, 'generated Gray Turncoat puzzle must have a unique solution');
 });

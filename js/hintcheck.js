@@ -37,11 +37,13 @@ export const faceName = (P, f) => {
 export function describeMarks(P, targets) {
   const parts = [];
   if (targets.grayWhite && targets.grayWhite.length) {
-    parts.push(`label ${joinList(targets.grayWhite.map((i) => cellName(P, i)))} white`);
+    const allTc = P.hasGrayTurncoat && P.tcGrayAt && targets.grayWhite.every((i) => P.tcGrayAt[i] >= 0);
+    parts.push(`label ${joinList(targets.grayWhite.map((i) => cellName(P, i)))} ${allTc ? 'circle' : 'white'}`);
   }
   if (targets.grayBlack && targets.grayBlack.length) {
     const allSh = P.hasGrayShingoki && P.shGrayAt && targets.grayBlack.every((i) => P.shGrayAt[i] >= 0);
-    parts.push(`label ${joinList(targets.grayBlack.map((i) => cellName(P, i)))} ${allSh ? 'dark' : 'black'}`);
+    const allTc = P.hasGrayTurncoat && P.tcGrayAt && targets.grayBlack.every((i) => P.tcGrayAt[i] >= 0);
+    parts.push(`label ${joinList(targets.grayBlack.map((i) => cellName(P, i)))} ${allTc ? 'diamond' : allSh ? 'dark' : 'black'}`);
   }
   if (targets.faceIn && targets.faceIn.length) {
     parts.push(targets.faceIn.length <= 3
@@ -106,6 +108,18 @@ export function diffMarksAgainstSolution(P, marks, sol) {
         const i = P.shGrays[k];
         if (sol.shColor[i] !== lbl) {
           if (marks.autoSG && marks.autoSG[k]) wrongAutoClues.push(i);
+          else wrongClues.push(i);
+        }
+      }
+    }
+  }
+  if (P.hasGrayTurncoat && marks.tcGrays && sol.tcColor) {
+    for (let k = 0; k < P.tcGrays.length; k++) {
+      const lbl = marks.tcGrays[k];
+      if (lbl === WHITE || lbl === BLACK) {
+        const i = P.tcGrays[k];
+        if ((sol.tcColor[i] === WHITE || sol.tcColor[i] === BLACK) && sol.tcColor[i] !== lbl) {
+          if (marks.autoTCG && marks.autoTCG[k]) wrongAutoClues.push(i);
           else wrongClues.push(i);
         }
       }
@@ -236,5 +250,7 @@ export function cloneMarksForWorker(m) {
     autoG: m.autoG ? new Uint8Array(m.autoG) : null,
     shGrays: m.shGrays ? new Uint8Array(m.shGrays) : null,
     autoSG: m.autoSG ? new Uint8Array(m.autoSG) : null,
+    tcGrays: m.tcGrays ? new Uint8Array(m.tcGrays) : null,
+    autoTCG: m.autoTCG ? new Uint8Array(m.autoTCG) : null,
   };
 }

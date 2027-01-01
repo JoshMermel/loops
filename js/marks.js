@@ -508,6 +508,7 @@ export function impliedAutoMarks(P, cur, { autoX = true, autoShade = true } = {}
   const F = numFacesOf(P);
   const G = P.grays ? P.grays.length : 0;
   const SG = P.shGrays ? P.shGrays.length : 0;
+  const TCG = P.tcGrays ? P.tcGrays.length : 0;
   const base = {
     edges,
     autoE: new Uint8Array(P.numEdges),
@@ -517,6 +518,8 @@ export function impliedAutoMarks(P, cur, { autoX = true, autoShade = true } = {}
     autoG: cur.autoG || new Uint8Array(G),
     shGrays: cur.shGrays || new Uint8Array(SG),
     autoSG: cur.autoSG || new Uint8Array(SG),
+    tcGrays: cur.tcGrays || new Uint8Array(TCG),
+    autoTCG: cur.autoTCG || new Uint8Array(TCG),
   };
   let impliedX = null;
   let impliedShade = null;

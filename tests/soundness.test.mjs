@@ -14,6 +14,7 @@ import { emptyMarks } from '../js/session.js';
 import { reconcileAutoX, reconcileAutoShade, reconcileAutoGray } from '../js/marks.js';
 import { clueStates, earlyLoopEdges } from '../js/clues.js';
 import { VARIANTS, VARIANTS_CANONICAL } from '../js/variants/index.js';
+import { resolveTurncoatColorsFromLoop } from '../js/variants/turncoat.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -67,7 +68,12 @@ function solDetails(P, sol) {
     const l = P.ed[i4 + 3] >= 0 && sol.e[P.ed[i4 + 3]] === E_ON;
     return !((u && d) || (r && l));
   };
-  return { e: sol.e, on, face, isTurnCell };
+  let tcColor = null;
+  if (P.hasGrayTurncoat) {
+    tcColor = new Uint8Array(P.N);
+    resolveTurncoatColorsFromLoop(P, sol.e, tcColor);
+  }
+  return { e: sol.e, on, face, isTurnCell, tcColor };
 }
 
 function ruleAppliesTo(rule, P, st) {
@@ -92,6 +98,10 @@ function checkSetAgainstSols(P, sols, [kind, idx, val]) {
       const turn = s.isTurnCell(idx);
       if (val === WHITE && turn) return `${kind}[${idx}]=WHITE disagreed (turn)`;
       if (val === BLACK && !turn) return `${kind}[${idx}]=BLACK disagreed (straight)`;
+    } else if (kind === 'tcg') {
+      if (s.tcColor && (s.tcColor[idx] === WHITE || s.tcColor[idx] === BLACK) && s.tcColor[idx] !== val) {
+        return `tcg[${idx}]=${val} disagreed with sol#${si} (${s.tcColor[idx]})`;
+      }
     }
   }
   return null;
@@ -108,7 +118,7 @@ const SAMPLE_BOOK_IDS = [
   'balance-8x8-hard', 'balance-unnumbered-8x8',
   'blockslither-jigsaw-8x8', 'blockslither-jigsaw-10x10', 'blockslither-pentomino', 'blockslither-quad-12x12',
   'myopia-8x8', 'simple-uchisoto-8x8',
-  'entryexit-8x8', 'doubleback-8x8', 'detour-8x8', 'dotchi-8x8', 'waterwalk-8x8', 'vslither-7x7', 'mukkonn-8x8', 'maxiloop-8x8', 'switchback-8x8', 'turncoat-8x8',
+  'entryexit-8x8', 'doubleback-8x8', 'detour-8x8', 'dotchi-8x8', 'waterwalk-8x8', 'vslither-7x7', 'mukkonn-8x8', 'maxiloop-8x8', 'switchback-8x8', 'turncoat-8x8', 'turncoat-gray-8x8',
   'hybrid-corral-slither', 'hybrid-castle-masyu',
 ];
 

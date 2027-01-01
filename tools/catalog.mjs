@@ -1749,6 +1749,17 @@ addMultiTierBook({
 });
 
 addMultiTierBook({
+  id: 'turncoat-gray-8x8',
+  name: 'Gray Turncoat (8×8)',
+  label: '◻️ Gray Double Agents (8×8)',
+  group: 'Loops Originals',
+  sub: 'Turncoat',
+  tiers: '4,8,8,4',
+  blurb: '24 tasting Turncoat puzzles with gray double-agent badges (Beginner through Expert) — every gray square is secretly a circle or diamond following normal Turncoat rules.',
+  pools: [{ group: 'labs-turncoat-gray', pool: 'turncoat_gray_8x8', cols: 8, rows: 8, style: 'turncoat-gray', needs: [6, 10, 10, 6], budgetSec: 240, perPuzzleMs: 15000 }],
+});
+
+addMultiTierBook({
   id: 'corridorelbow-8x8',
   name: 'Corridor & Elbow',
   label: '⫽ Corridor & Elbow',

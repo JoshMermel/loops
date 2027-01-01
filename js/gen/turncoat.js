@@ -10,7 +10,7 @@ import {
   rateMatchesTarget, verifyUniqueSolution, attachPuzzleMeta,
 } from './core.js';
 
-export const TURNCOAT_STYLES = new Set(['turncoat', 'turncoat-skew']);
+export const TURNCOAT_STYLES = new Set(['turncoat', 'turncoat-skew', 'turncoat-gray', 'turncoat-gray-heavy']);
 
 const OPP = [2, 3, 0, 1];
 
@@ -112,6 +112,104 @@ const TC_CORE_RULES = [
   'tcColorCorridor', 'tcAxisColorReach', 'tcColorReach',
   'tcShaftBudget',
 ];
+
+const TC_GRAY_TYPE_RULES = [
+  'tcGraySameSeg', 'tcGrayPathTurn', 'tcGrayAdjAxis', 'tcGrayOneColor', 'tcGrayColorReach',
+];
+
+/**
+ * Generate one verified, human-rated Gray Turncoat puzzle (`style: 'turncoat-gray'` ~1/3 gray,
+ * or `'turncoat-gray-heavy'` ~2/3 gray):
+ * starts from a freshly generated normal Turncoat board, turns badges gray while keeping the
+ * loop solution unique (preserving >= 2 colored badges), then rates and verifies it.
+ */
+function generateGrayTurncoatPuzzle({
+  rows, cols, style, rand, deadline, maxAttempts,
+  maxTierIdx, targetTier,
+  wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, verifyMaxNodes, name,
+}) {
+  const isHeavy = style === 'turncoat-gray-heavy';
+  const targetFrac = isHeavy ? 0.67 : 0.34;
+  const N = rows * cols;
+  const pruneNodeCap = N >= 120 ? 22000 : N >= 80 ? 15000 : 14000;
+  const sortCell = (list) => (list.length > 1 ? list.slice().sort((a, b) => (a.r * cols + a.c) - (b.r * cols + b.c)) : list);
+  const compileTC = (turncoat) => compile({ name, rows, cols, clues: [], turncoat });
+
+  const hasGrayTypeFires = (rated) => {
+    if (wantUnsolved) return true;
+    const counts = rated.counts || {};
+    for (let i = 0; i < TC_GRAY_TYPE_RULES.length; i++) {
+      if (counts[TC_GRAY_TYPE_RULES[i]] > 0) return true;
+    }
+    return false;
+  };
+
+  for (let attempt = 0; attempt < maxAttempts && Date.now() < deadline; attempt++) {
+    // Pick a base colored tier slightly easier than targetTier since hiding colors shifts puzzles up ~1 tier
+    let baseTarget = null;
+    let baseBeg = false, baseMed = false, baseEffMax = 2;
+    if (beginnerOnly || targetTier === 'Beginner') {
+      baseTarget = 'Beginner'; baseBeg = true; baseEffMax = 0;
+    } else if (mediumOnly || targetTier === 'Medium') {
+      baseTarget = rand() < 0.65 ? 'Beginner' : 'Medium';
+      baseBeg = baseTarget === 'Beginner';
+      baseMed = baseTarget === 'Medium';
+      baseEffMax = baseBeg ? 0 : 1;
+    } else if (targetTier === 'Hard') {
+      const u = rand();
+      baseTarget = u < 0.35 ? 'Beginner' : u < 0.85 ? 'Medium' : 'Hard';
+      baseBeg = baseTarget === 'Beginner';
+      baseMed = baseTarget === 'Medium';
+      baseEffMax = baseBeg ? 0 : baseMed ? 1 : 2;
+    } else {
+      const u = rand();
+      baseTarget = u < 0.5 ? 'Medium' : 'Hard';
+      baseMed = baseTarget === 'Medium';
+      baseEffMax = baseMed ? 1 : 2;
+    }
+
+    const baseDeadline = Math.min(deadline, Date.now() + 2500);
+    const base = generateTurncoatPuzzle({
+      rows, cols, style: 'turncoat', layout: 'none', rand,
+      deadline: baseDeadline, maxAttempts: 40,
+      maxTierIdx: baseEffMax, effectiveMaxTier: baseEffMax, targetTier: baseTarget,
+      wantUnsolved: false, allowUnsolved: false,
+      beginnerOnly: baseBeg, mediumOnly: baseMed,
+      stripMode: 'normal', verifyMaxNodes, name,
+    });
+    if (!base || !base.turncoat || base.turncoat.length < 4) continue;
+
+    // Turn badges gray while keeping the loop unique and retaining >= 2 colored badges
+    const tc = base.turncoat.map((c) => ({ r: c.r, c: c.c, t: c.t }));
+    const maxGray = Math.max(0, tc.length - 2);
+    const wantGray = Math.min(maxGray, Math.max(2, Math.round(tc.length * targetFrac)));
+    const minGray = Math.min(maxGray, Math.max(2, Math.floor(tc.length * targetFrac * 0.72)));
+    if (wantGray < 2) continue;
+
+    const order = tc.map((_, i) => i);
+    shuffle(order, rand);
+    let gCount = 0;
+    for (let oi = 0; oi < order.length && gCount < wantGray && Date.now() < deadline; oi++) {
+      const idx = order[oi];
+      const prev = tc[idx].t;
+      tc[idx].t = 'G';
+      const exact = solve(compileTC(sortCell(tc)), { limit: 2, maxNodes: pruneNodeCap });
+      if (!exact.exceeded && exact.count === 1) gCount++;
+      else tc[idx].t = prev;
+    }
+    if (gCount < minGray || Date.now() >= deadline) continue;
+
+    const P = compileTC(sortCell(tc));
+    const rated = rate(P);
+    if (!rateMatchesTarget(rated, { wantUnsolved, allowUnsolved, maxTierIdx, targetTier })) continue;
+    if (!hasGrayTypeFires(rated)) continue;
+
+    const sol = verifyUniqueSolution(P, verifyMaxNodes);
+    if (!sol) continue;
+    return attachPuzzleMeta(P, sol, rated);
+  }
+  return null;
+}
 
 /**
  * Generate one verified, human-rated skewed Turncoat puzzle (`style: 'turncoat-skew'`).
@@ -371,6 +469,14 @@ export function generateTurncoatPuzzle({
     if (symLayout) return null;
     return generateSkewedTurncoatPuzzle({
       rows, cols, rand, deadline, maxAttempts,
+      maxTierIdx, effectiveMaxTier, targetTier,
+      wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, verifyMaxNodes, name,
+    });
+  }
+  if (style === 'turncoat-gray' || style === 'turncoat-gray-heavy') {
+    if (symLayout) return null;
+    return generateGrayTurncoatPuzzle({
+      rows, cols, style, rand, deadline, maxAttempts,
       maxTierIdx, effectiveMaxTier, targetTier,
       wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, verifyMaxNodes, name,
     });
