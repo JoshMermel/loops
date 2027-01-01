@@ -89,6 +89,7 @@ export function createModalManager(containerEl, getById = (id) => document.getEl
 export function createStorageNotice({ el, dismissBtn } = {}) {
   let active = false;
   let dismissed = false;
+  const failedKeys = new Set();
   const sync = () => {
     if (el) el.hidden = !active || dismissed;
   };
@@ -99,7 +100,17 @@ export function createStorageNotice({ el, dismissBtn } = {}) {
   const clear = () => {
     active = false;
     dismissed = false;
+    failedKeys.clear();
     sync();
+  };
+  const noteFailure = (key) => {
+    failedKeys.add(typeof key === 'string' && key ? key : '__storage__');
+    show();
+  };
+  const noteSuccess = (key) => {
+    if (!active) return;
+    if (typeof key === 'string' && key) failedKeys.delete(key);
+    if (failedKeys.size === 0) clear();
   };
   const dismiss = () => {
     dismissed = true;
@@ -109,6 +120,8 @@ export function createStorageNotice({ el, dismissBtn } = {}) {
   return {
     show,
     clear,
+    noteFailure,
+    noteSuccess,
     dismiss,
     isVisible: () => Boolean(active && !dismissed),
   };

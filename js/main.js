@@ -59,10 +59,10 @@ const storageNotice = createStorageNotice({
   el: $('storage-notice'),
   dismissBtn: $('storage-notice-dismiss'),
 });
-const onStorageFull = () => { storageNotice.show(); };
+const onStorageFull = (k) => { storageNotice.noteFailure(k); };
 const persistProgress = (k, v) => {
   const ok = persistProgressTo(store, k, v, onStorageFull);
-  if (ok) storageNotice.clear();
+  if (ok) storageNotice.noteSuccess(k);
   return ok;
 };
 let cloudSync = null;
@@ -1363,6 +1363,7 @@ clearBtn.addEventListener('click', () => {
   }
   autoGrace.cancel();
   cloudSync.clearAllAndSync();
+  storageNotice.clear();
   solveTimer.reloadFromStorage({ solved: false, resetActive: true });
   sessionHistory.clear();
   state.undo = [];

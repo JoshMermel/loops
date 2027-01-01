@@ -394,6 +394,70 @@ async function run() {
     await evalVal(cdp, 'document.getElementById("redo-btn").click()');
     await waitFor(cdp, 'document.getElementById("storage-notice").hidden === true', 2000, 'notice stays hidden after successful save');
 
+    // 9b. Realistic partial quota (~90 chars free): board save (~400 chars) fails while small timer save (~20 chars) succeeds;
+    // banner must NOT flash off on subsequent taps or when switching puzzles until the failed key actually saves.
+    await cdp.send('Page.navigate', { url: `${baseUrl}/index.html?book=intro-masyu&puzzle=6` });
+    await waitFor(cdp, 'window.__loopsReady === true && document.getElementById("puz-num").value === "6"', 8000, 'puzzle 6 for partial quota');
+    await evalVal(cdp, `(() => {
+      const usedChars = () => {
+        let total = 0;
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          total += k.length + (localStorage.getItem(k) || '').length;
+        }
+        return total;
+      };
+      const maxChars = usedChars() + 90;
+      window.__origSetItem2 = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (k, v) {
+        const ks = String(k), vs = String(v);
+        const prev = this.getItem(ks);
+        const delta = prev !== null ? vs.length - prev.length : ks.length + vs.length;
+        if (usedChars() + delta > maxChars) {
+          const err = new Error('QuotaExceededError');
+          err.name = 'QuotaExceededError';
+          throw err;
+        }
+        return window.__origSetItem2.call(this, ks, vs);
+      };
+    })()`);
+    const tapTopEdge = async (colIdx = 0) => {
+      const pt = await evalVal(cdp, `(async () => {
+        const { CELL_SIZE, PAD, LABEL } = await import('./js/board_geom.js');
+        const svg = document.querySelector('#board svg');
+        const rect = svg.getBoundingClientRect();
+        const vb = svg.viewBox.baseVal;
+        const sx = rect.width / vb.width;
+        const sy = rect.height / vb.height;
+        return {
+          x: rect.left + (LABEL + PAD + CELL_SIZE * (${colIdx} + 0.5) - vb.x) * sx,
+          y: rect.top + (LABEL + PAD - vb.y) * sy,
+        };
+      })()`);
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: pt.x, y: pt.y, button: 'left', clickCount: 1 });
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: pt.x, y: pt.y, button: 'left', clickCount: 1 });
+    };
+    // First tap starts timer + attempts board save (fails); wait > 1.1s so elapsed_times write (~20 chars) succeeds on second tap
+    await tapTopEdge(0);
+    await new Promise((r) => setTimeout(r, 1150));
+    assert.equal(await evalVal(cdp, 'window.__loops.state.marks.edges.some((v) => v > 0)'), true, 'first partial-quota tap should draw an edge');
+    assert.equal(await evalVal(cdp, 'document.getElementById("storage-notice").hidden'), false, 'partial-quota notice must be visible after first tap');
+    // Second tap: board save fails again, while solveTimer.persistProgress() succeeds with ~20 chars -> notice MUST stay visible!
+    await tapTopEdge(1);
+    await new Promise((r) => setTimeout(r, 320));
+    assert.equal(await evalVal(cdp, 'document.getElementById("storage-notice").hidden'), false, 'small elapsed-time save must NOT hide storage-full notice while board save still fails');
+    // Moving to next puzzle triggers small timer/nav writes -> notice MUST still stay visible!
+    await evalVal(cdp, 'document.getElementById("next-puz").click()');
+    await waitFor(cdp, 'document.getElementById("puz-num").value === "7"', 5000, 'moved to puzzle 7');
+    await new Promise((r) => setTimeout(r, 200));
+    assert.equal(await evalVal(cdp, 'document.getElementById("storage-notice").hidden'), false, 'switching puzzles must NOT hide storage-full notice while prior board save failed');
+    // Restore storage, return to puzzle 6, draw an edge so the failed board save key succeeds -> notice clears cleanly
+    await evalVal(cdp, 'Storage.prototype.setItem = window.__origSetItem2;');
+    await evalVal(cdp, 'document.getElementById("prev-puz").click()');
+    await waitFor(cdp, 'document.getElementById("puz-num").value === "6"', 5000, 'returned to puzzle 6');
+    await tapTopEdge(0);
+    await waitFor(cdp, 'document.getElementById("storage-notice").hidden === true', 3000, 'notice clears once failed board save key succeeds');
+
     // 10. Reset -> tap -> Undo twice back to solved must not overwrite best solve time with 00:01
     await cdp.send('Page.navigate', { url: `${baseUrl}/index.html?book=intro-masyu&puzzle=5` });
     await waitFor(cdp, 'window.__loopsReady === true && document.getElementById("puz-num").value === "5"', 8000, 'puzzle 5 for undo-best-time');

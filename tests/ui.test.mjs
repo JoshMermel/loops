@@ -1072,4 +1072,22 @@ test('createStorageNotice stays visible across toast hides, clears on successful
   notice.clear();
   assert.equal(el.hidden, true);
   assert.equal(notice.isVisible(), false);
+
+  // Key-scoped tracking: a smaller unrelated key succeeding must NOT clear a failed board save or reset dismissal
+  notice.noteFailure('loops_save_p1');
+  assert.equal(el.hidden, false);
+  notice.noteSuccess('loops_elapsed_times');
+  assert.equal(el.hidden, false, 'unrelated small save must not hide notice while loops_save_p1 failed');
+
+  dismissBtn.dispatch('click');
+  assert.equal(el.hidden, true);
+  notice.noteSuccess('loops_elapsed_times');
+  notice.noteFailure('loops_save_p1');
+  assert.equal(el.hidden, true, 'unrelated small save must not reset player dismissal');
+
+  // Once the failed key itself succeeds, notice clears and dismissal resets
+  notice.noteSuccess('loops_save_p1');
+  assert.equal(el.hidden, true);
+  notice.noteFailure('loops_save_p2');
+  assert.equal(el.hidden, false, 'after failed key recovers, a later failure should warn again');
 });

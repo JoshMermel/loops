@@ -69,7 +69,7 @@ export function persistProgress(store, k, v, onFull) {
     store.del(candidates[i].key);
     if (store.set(k, v)) return true;
   }
-  onFull?.();
+  onFull?.(k);
   return false;
 }
 
