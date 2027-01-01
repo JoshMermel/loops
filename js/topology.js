@@ -623,10 +623,6 @@ export function markUnknownBridgesAndArtic(P, st, onc) {
   return { bridge, artic };
 }
 
-export function markUnknownBridges(P, st, onc) {
-  return markUnknownBridgesAndArtic(P, st, onc).bridge;
-}
-
 /**
  * Check whether a `cutVertex` chokepoint actually traps a single open path inside `ck.area`
  * so its open end(s) are forced to close the loop early:
