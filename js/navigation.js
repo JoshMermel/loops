@@ -10,11 +10,17 @@ const CUSTOM_BOOK_NAME = 'Custom Builder';
 const CUSTOM_BOOK_GROUP = 'Puzzle Builder';
 
 export function usesSquareDims(P) {
+  if (!P) return false;
+  const has = (flag, field) => Boolean(P[flag] ?? (P[field] && P[field].length));
   return Boolean(
-    (P.hasSlither || P.hasCorral || P.hasVslither)
-    && !P.clueCells.length && !P.fullBoard && !P.hasVoids
-    && !P.hasMidloop && !P.hasCastle && !P.hasGeradeweg && !P.hasShingoki && !P.hasBalance
-    && !P.hasMyopia && !P.hasInout && !P.hasBlockSlither && !P.hasRegions && !P.hasWaterwalk,
+    (has('hasSlither', 'slither') || has('hasCorral', 'corral') || has('hasVslither', 'vslither') || has('hasBlockSlither', 'blocks'))
+    && !(P.clueCells ? P.clueCells.length : (P.clues && P.clues.length))
+    && !P.fullBoard && !has('hasVoids', 'voids')
+    && !has('hasMidloop', 'midloop') && !has('hasCastle', 'castle')
+    && !has('hasGeradeweg', 'geradeweg') && !has('hasShingoki', 'shingoki') && !has('hasBalance', 'balance')
+    && !has('hasMyopia', 'myopia') && !has('hasRegions', 'regions') && !has('hasWaterwalk', 'waterwalk')
+    && !has('hasSwitchback', 'switchback') && !has('hasInnieOutie', 'innieoutie') && !has('hasTurncoat', 'turncoat')
+    && !has('hasCorridorElbow', 'corridorelbow') && !has('hasMukkonn', 'mukkonn') && !has('hasDotchi', 'dotchi'),
   );
 }
 
