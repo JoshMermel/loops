@@ -1,6 +1,6 @@
 // App controller: coordinates DOM wiring, hints, and extracted gestures/navigation/session/bookpicker/offline/modal modules.
 import {
-  isSolved, puzzleHash,
+  isSolved, puzzleHash, bookContentVersion,
 } from './core.js';
 import { TIER_INFO, beyondHints } from './constants.js';
 import {
@@ -1030,10 +1030,24 @@ accountModal.addEventListener('click', (e) => {
   if (e.target === accountModal) answerAccount('cancel');
 });
 
+const verifiedLoadedBookCounts = (solvedList) => {
+  const solved = new Set(solvedList);
+  const out = {};
+  const countRows = (id, puzzles) => {
+    if (!id || id.startsWith('file:') || !puzzles || !puzzles.length) return;
+    out[id] = {
+      n: puzzles.filter((p) => isPuzzleSolved(p, solved)).length,
+      v: bookContentVersion(puzzles),
+    };
+  };
+  for (const [id, puzzles] of state.loaded.entries()) countRows(id, puzzles);
+  if (state.book && !state.loaded.has(state.book.id)) countRows(state.book.id, state.book.puzzles);
+  return out;
+};
+
 const recomputeLoadedBookCounts = () => {
-  const byId = new Map(state.books.map((b) => [b.id, b]));
   for (const [id, puzzles] of state.loaded.entries()) {
-    progress.recordBookSolved({ id, v: byId.get(id)?.v || '', puzzles });
+    progress.recordBookSolved({ id, puzzles });
   }
   if (state.book && !state.loaded.has(state.book.id)) progress.recordBookSolved(state.book);
 };
@@ -1070,6 +1084,7 @@ const recomputeLoadedBookCounts = () => {
     store,
     persistProgress,
     getBookVersions: currentBookVersions,
+    getVerifiedBookCounts: verifiedLoadedBookCounts,
     onAuthChange: () => {
       answerAccount('cancel');
       syncAuthUi(Boolean(cloudSync?.isAvailable()));

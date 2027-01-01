@@ -584,7 +584,7 @@ export function createProgressTracker(store, persistProgress, { onSolved } = {})
     if (!book || !book.puzzles) return;
     const solved = solvedSet();
     const n = book.puzzles.filter((p) => isPuzzleSolved(p, solved)).length;
-    const v = typeof book.v === 'string' && book.v ? book.v : bookContentVersion(book.puzzles);
+    const v = bookContentVersion(book.puzzles);
     const map = readBookCountsRaw(store);
     map[book.id] = { n, v };
     persistProgress(KEY_BOOK_SOLVED, JSON.stringify(map));

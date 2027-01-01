@@ -206,6 +206,7 @@ export function createCloudSync({
   firebaseAdapter = defaultFirebaseAdapter(),
   win = typeof window !== 'undefined' ? window : null,
   getBookVersions = null,
+  getVerifiedBookCounts = null,
   onAuthChange,
   onSdkReady,
   onCloudDataLoaded,
@@ -333,6 +334,22 @@ export function createCloudSync({
           countsChanged = true;
         }
       }
+      // Counts recomputed directly from real loaded book rows are ground truth and can replace
+      // an inflated cloud count for the same version (e.g. after a stale offline cache poisoned it).
+      const verifiedIds = new Set();
+      const verifiedRaw = getVerifiedBookCounts ? (getVerifiedBookCounts(merged) || {}) : {};
+      for (const [id, raw] of Object.entries(verifiedRaw)) {
+        const ver = parseBookCountEntry(raw);
+        if (!ver || !ver.v) continue;
+        const expV = bookVersions && typeof bookVersions[id] === 'string' ? bookVersions[id] : '';
+        if (expV && ver.v !== expV) continue;
+        verifiedIds.add(id);
+        const loc = localCounts[id];
+        if (!loc || loc.v !== ver.v || loc.n !== ver.n) {
+          localCounts[id] = ver;
+          countsChanged = true;
+        }
+      }
       if (countsChanged) {
         persistProgress(KEY_BOOK_SOLVED, JSON.stringify(localCounts));
       }
@@ -347,7 +364,7 @@ export function createCloudSync({
       const localCountsNewer = Object.entries(localCounts).some(([id, loc]) => {
         if (!loc.v) return false;
         const c = parseBookCountEntry(cloudCountsRaw[id]);
-        return !c || c.v !== loc.v || loc.n > c.n;
+        return !c || c.v !== loc.v || (verifiedIds.has(id) ? loc.n !== c.n : loc.n > c.n);
       });
       if (merged.length > cloudSolved.length || localCountsNewer) {
         await syncToCloud();

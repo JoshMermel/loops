@@ -515,3 +515,51 @@ test('offline clearAllAndSync preserves owner so a different account signing in 
   assert.deepEqual(docs.get('bob').solved.sort(), ['b1', 'b2'], 'Bob cloud solves must remain intact');
   assert.deepEqual(JSON.parse(store.get('loops_solved') || '[]').sort(), ['b1', 'b2']);
 });
+
+test('recordBookSolved tags counts with actual rows version, and verified local counts override inflated cloud counts', async () => {
+  const { compile, puzzleHash, bookContentVersion } = await import('../js/core.js');
+  const { createProgressTracker } = await import('../js/session.js');
+
+  const oldRows = [compile({ name: 'OLD-1', rows: 4, cols: 4, clues: [{ r: 0, c: 0, t: 'W' }] })];
+  const newRows = [compile({ name: 'NEW-1', rows: 4, cols: 4, clues: [{ r: 0, c: 1, t: 'B' }] })];
+  const oldV = bookContentVersion(oldRows);
+  const newV = bookContentVersion(newRows);
+  assert.notEqual(oldV, newV);
+
+  const oldHash = puzzleHash(oldRows[0]);
+  const backend = memoryBackend({
+    [OWNER_KEY]: 'alice',
+    loops_solved: JSON.stringify([oldHash]),
+  });
+  const store = createStore(backend);
+  const tracker = createProgressTracker(store, (k, v) => store.set(k, v));
+
+  // Manifest says newV, but offline cache served oldRows -> must NOT store count=1 under newV!
+  tracker.recordBookSolved({ id: 'book-x', v: newV, puzzles: oldRows });
+  const rawCounts = JSON.parse(store.get('loops_book_solved') || '{}');
+  assert.notEqual(rawCounts['book-x']?.v, newV, 'stale cached rows must not poison new manifest version');
+  assert.equal(tracker.bookSolvedMap({ 'book-x': newV })['book-x'], undefined, 'new version should not show stale old count');
+
+  // Now cloud already holds an inflated count (1) under newV, while local has loaded real newRows (true count = 0)
+  const { adapter, docs, triggerAuth } = makeFakeFirebase({
+    alice: {
+      solved: [oldHash],
+      bookCounts: { 'book-x': { n: 1, v: newV } },
+    },
+  });
+  createCloudSync({
+    store,
+    firebaseAdapter: adapter,
+    win: null,
+    getBookVersions: () => ({ 'book-x': newV }),
+    getVerifiedBookCounts: (solvedArr) => {
+      const set = new Set(solvedArr);
+      const n = newRows.filter((p) => set.has(puzzleHash(p))).length;
+      return { 'book-x': { n, v: bookContentVersion(newRows) } };
+    },
+  });
+  await triggerAuth({ uid: 'alice', email: 'alice@example.com' });
+
+  assert.deepEqual(JSON.parse(store.get('loops_book_solved'))['book-x'], { n: 0, v: newV }, 'local verified count 0 must replace inflated cloud count 1');
+  assert.deepEqual(docs.get('alice').bookCounts['book-x'], { n: 0, v: newV }, 'corrected count 0 must be written back to cloud');
+});
