@@ -12,8 +12,9 @@ import { checkMarksAgainstSolution, describeMarks } from '../js/hintcheck.js';
 import { computeHint } from '../js/hintstep.js';
 import { buildHelpModel } from '../js/helptext.js';
 import { bestImagine } from '../js/imagine.js';
+import { rate } from '../js/rating.js';
 import { turncoatVariant, resolveTurncoatColorsFromLoop } from '../js/variants/turncoat.js';
-import { TURNCOAT_RULES } from '../js/variants/turncoat_rules.js';
+import { TURNCOAT_RULES, findTcColorReach, turncoatContradiction } from '../js/variants/turncoat_rules.js';
 import { explainStep } from '../js/explain.js';
 import { generatePuzzle } from '../js/generator.js';
 import { randomLoop } from '../js/gen/core.js';
@@ -580,7 +581,7 @@ test('all 15 TURNCOAT_RULES + bestImagine are 100% sound on 200+ multi-solution 
   assert.ok(imagineHits > 0, 'bestImagine fired on gray Turncoat');
 });
 
-test('generatePuzzle turncoat-gray produces unique gray boards with >= 2 colored badges', () => {
+test('generatePuzzle turncoat-gray produces unique gray boards with >= 2 colored badges and >= 2 Med+ gray deductions on Hard', () => {
   const p = generatePuzzle({ rows: 8, cols: 8, style: 'turncoat-gray', targetTier: 'Hard', maxAttempts: 400, seed: 7777 });
   assert.ok(p && p.turncoat && p.turncoat.length >= 6, 'should generate a valid 8x8 Gray Turncoat puzzle');
   const nG = p.turncoat.filter((c) => c.t === 'G').length;
@@ -589,4 +590,43 @@ test('generatePuzzle turncoat-gray produces unique gray boards with >= 2 colored
   assert.ok(nCol >= 2, `expected >= 2 colored badges, got ${nCol}`);
   const exact = solve(p, { limit: 2, maxNodes: 50000 });
   assert.equal(exact.count, 1, 'generated Gray Turncoat puzzle must have a unique solution');
+  const rated = rate(p);
+  assert.equal(rated.tier, 'Hard');
+  const c = rated.counts || {};
+  const medG = (c.tcGrayAdjAxis || 0) + (c.tcGrayOneColor || 0) + (c.tcGrayColorReach || 0);
+  assert.ok(medG >= 2, `expected >= 2 Medium+ gray type deductions on Hard, got ${medG}`);
+});
+
+test('ensureTcScan invalidates stepCache when scanTurncoatFast runs on a cloned state', () => {
+  const P = compile({
+    name: 'tc-guard-reg',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    turncoat: [
+      { r: 0, c: 2, t: 'A' },
+      { r: 2, c: 4, t: 'B' },
+      { r: 4, c: 2, t: 'A' },
+      { r: 2, c: 0, t: 'B' },
+    ],
+  });
+  const stOuter = initialState(P);
+  stOuter.e[P.ed[2 * 4 + 1]] = E_ON; // (0,2)-(0,3)
+  stOuter.e[P.ed[2 * 4 + 3]] = E_ON; // (0,1)-(0,2)
+  const stepCache = {};
+  const before = findTcColorReach(P, stOuter, { stepCache });
+
+  // Simulate nested imagine/tryEdge probing a different cloned state that mutates module-level scan buffers
+  const stTrial = initialState(P);
+  stTrial.e[P.ed[10 * 4 + 0]] = E_ON;
+  stTrial.e[P.ed[10 * 4 + 2]] = E_ON;
+  stTrial.e[P.ed[14 * 4 + 0]] = E_ON;
+  stTrial.e[P.ed[14 * 4 + 2]] = E_ON;
+  turncoatContradiction(P, stTrial);
+
+  // Outer call sharing stepCache must rescan stOuter rather than reading stTrial's buffers
+  const after = findTcColorReach(P, stOuter, { stepCache });
+  assert.deepEqual(after, before);
+  // And ensure a fresh uncached call matches too
+  assert.deepEqual(after, findTcColorReach(P, stOuter));
 });

@@ -22,6 +22,7 @@ let tcEpListBuf = new Int32Array(0);
 let tcCompClueIdxBuf = new Int32Array(0);
 let tcCompClueSegBuf = new Int32Array(0);
 let tcChangedClueBuf = new Int32Array(0);
+const tcScanGuard = createGenGuard();
 
 function ensureTcScanScratch(N, numEdges, tcLen = 0) {
   if (tcDegBuf.length < N) {
@@ -52,6 +53,7 @@ function ensureTcScanScratch(N, numEdges, tcLen = 0) {
  * Writes active deg-1 endpoint records into module-level `tcEp*Buf` arrays keyed by `tcEpStamp`.
  */
 function scanTurncoatFast(P, e, needEndpoints = true, tcColor = null, deduceColors = false, inferAcrossGray = true) {
+  tcScanGuard.bump();
   const { N, numEdges, ed, nb, edgeA, edgeB, turncoat, turncoatAtCell } = P;
   const tcLen = turncoat.length;
   ensureTcScanScratch(N, numEdges, tcLen);
@@ -625,7 +627,6 @@ function isBlockedExit(P, st, u, d) {
 
 const tcEdgeSeen = createStampSet();
 const tcVisSet = createStampSet();
-const tcScanGuard = createGenGuard();
 let tcLastScan = null;
 let tcBfsQBuf = new Int32Array(0);
 let tcBfsParentBuf = new Int32Array(0);
@@ -647,8 +648,7 @@ function ensureTcScan(P, st, opts) {
   const sc = opts && opts.stepCache;
   if (sc && sc.tcGen === tcScanGuard.current && tcLastScan) return tcLastScan;
   tcLastScan = scanTurncoatForRules(P, st.e, st.tcColor || null);
-  const g = tcScanGuard.bump();
-  if (sc) sc.tcGen = g;
+  if (sc) sc.tcGen = tcScanGuard.current;
   return tcLastScan;
 }
 

@@ -10,7 +10,7 @@ import {
   rateMatchesTarget, verifyUniqueSolution, attachPuzzleMeta,
 } from './core.js';
 
-export const TURNCOAT_STYLES = new Set(['turncoat', 'turncoat-skew', 'turncoat-gray', 'turncoat-gray-heavy']);
+export const TURNCOAT_STYLES = new Set(['turncoat', 'turncoat-skew', 'turncoat-gray']);
 
 const OPP = [2, 3, 0, 1];
 
@@ -117,27 +117,47 @@ const TC_GRAY_TYPE_RULES = [
   'tcGraySameSeg', 'tcGrayPathTurn', 'tcGrayAdjAxis', 'tcGrayOneColor', 'tcGrayColorReach',
 ];
 
+const TC_GRAY_MED_PLUS_RULES = [
+  'tcGrayAdjAxis', 'tcGrayOneColor', 'tcGrayColorReach',
+];
+
 /**
- * Generate one verified, human-rated Gray Turncoat puzzle (`style: 'turncoat-gray'` ~1/3 gray,
- * or `'turncoat-gray-heavy'` ~2/3 gray):
- * starts from a freshly generated normal Turncoat board, turns badges gray while keeping the
- * loop solution unique (preserving >= 2 colored badges), then rates and verifies it.
+ * Generate one verified, human-rated Gray Turncoat puzzle (`style: 'turncoat-gray'`, ~1/3 gray):
+ * starts from a freshly generated regular or skewed Turncoat base (preferring leaner badge counts),
+ * turns ~1/3 of badges gray while keeping the loop solution unique (preserving >= 2 colored badges),
+ * then rates and verifies it (requiring >= 2 Medium+ gray type deductions on Hard/Expert).
  */
 function generateGrayTurncoatPuzzle({
-  rows, cols, style, rand, deadline, maxAttempts,
+  rows, cols, rand, deadline, maxAttempts,
   maxTierIdx, targetTier,
   wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, verifyMaxNodes, name,
 }) {
-  const isHeavy = style === 'turncoat-gray-heavy';
-  const targetFrac = isHeavy ? 0.67 : 0.34;
+  const targetFrac = 0.34;
   const N = rows * cols;
   const pruneNodeCap = N >= 120 ? 22000 : N >= 80 ? 15000 : 14000;
   const sortCell = (list) => (list.length > 1 ? list.slice().sort((a, b) => (a.r * cols + a.c) - (b.r * cols + b.c)) : list);
   const compileTC = (turncoat) => compile({ name, rows, cols, clues: [], turncoat });
+  const isEasyTarget = beginnerOnly || targetTier === 'Beginner';
+  const isMedTarget = mediumOnly || targetTier === 'Medium';
+  // Prefer fewer badges on regular bases (and trim the densest skewed boards on >= 8x8)
+  const regBadgeCap = N >= 64
+    ? (isEasyTarget ? Math.round(N * 0.34) : isMedTarget ? Math.round(N * 0.30) : Math.round(N * 0.285))
+    : Infinity;
+  const skewBadgeCap = N >= 64 ? Math.round(N * 0.33) : Infinity;
 
   const hasGrayTypeFires = (rated) => {
     if (wantUnsolved) return true;
     const counts = rated.counts || {};
+    if (rated.tier === 'Hard' && ((counts.imagineLocal || 0) + (counts.imagineTrace || 0) > 0)) {
+      return false;
+    }
+    if (rated.tier === 'Hard' || rated.tier === 'Expert') {
+      let medG = 0;
+      for (let i = 0; i < TC_GRAY_MED_PLUS_RULES.length; i++) {
+        medG += counts[TC_GRAY_MED_PLUS_RULES[i]] || 0;
+      }
+      return medG >= 2;
+    }
     for (let i = 0; i < TC_GRAY_TYPE_RULES.length; i++) {
       if (counts[TC_GRAY_TYPE_RULES[i]] > 0) return true;
     }
@@ -145,19 +165,22 @@ function generateGrayTurncoatPuzzle({
   };
 
   for (let attempt = 0; attempt < maxAttempts && Date.now() < deadline; attempt++) {
+    // Mix skewed and regular bases on >= 8x8 (skewed bases boost color-alternation tension)
+    const useSkew = N >= 64 && !isEasyTarget && rand() < (isMedTarget ? 0.35 : 0.45);
+
     // Pick a base colored tier slightly easier than targetTier since hiding colors shifts puzzles up ~1 tier
     let baseTarget = null;
     let baseBeg = false, baseMed = false, baseEffMax = 2;
-    if (beginnerOnly || targetTier === 'Beginner') {
+    if (isEasyTarget) {
       baseTarget = 'Beginner'; baseBeg = true; baseEffMax = 0;
-    } else if (mediumOnly || targetTier === 'Medium') {
+    } else if (isMedTarget) {
       baseTarget = rand() < 0.65 ? 'Beginner' : 'Medium';
       baseBeg = baseTarget === 'Beginner';
       baseMed = baseTarget === 'Medium';
       baseEffMax = baseBeg ? 0 : 1;
     } else if (targetTier === 'Hard') {
       const u = rand();
-      baseTarget = u < 0.35 ? 'Beginner' : u < 0.85 ? 'Medium' : 'Hard';
+      baseTarget = u < 0.30 ? 'Beginner' : u < 0.80 ? 'Medium' : 'Hard';
       baseBeg = baseTarget === 'Beginner';
       baseMed = baseTarget === 'Medium';
       baseEffMax = baseBeg ? 0 : baseMed ? 1 : 2;
@@ -170,14 +193,17 @@ function generateGrayTurncoatPuzzle({
 
     const baseDeadline = Math.min(deadline, Date.now() + 2500);
     const base = generateTurncoatPuzzle({
-      rows, cols, style: 'turncoat', layout: 'none', rand,
-      deadline: baseDeadline, maxAttempts: 40,
+      rows, cols, style: useSkew ? 'turncoat-skew' : 'turncoat', layout: 'none', rand,
+      deadline: baseDeadline, maxAttempts: 45,
       maxTierIdx: baseEffMax, effectiveMaxTier: baseEffMax, targetTier: baseTarget,
       wantUnsolved: false, allowUnsolved: false,
       beginnerOnly: baseBeg, mediumOnly: baseMed,
-      stripMode: 'normal', verifyMaxNodes, name,
+      stripMode: (!useSkew && !isEasyTarget) ? 'deep' : 'normal',
+      verifyMaxNodes, name,
     });
     if (!base || !base.turncoat || base.turncoat.length < 4) continue;
+    const badgeCap = useSkew ? skewBadgeCap : regBadgeCap;
+    if (base.turncoat.length > badgeCap) continue;
 
     // Turn badges gray while keeping the loop unique and retaining >= 2 colored badges
     const tc = base.turncoat.map((c) => ({ r: c.r, c: c.c, t: c.t }));
@@ -473,11 +499,11 @@ export function generateTurncoatPuzzle({
       wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, verifyMaxNodes, name,
     });
   }
-  if (style === 'turncoat-gray' || style === 'turncoat-gray-heavy') {
+  if (style === 'turncoat-gray') {
     if (symLayout) return null;
     return generateGrayTurncoatPuzzle({
-      rows, cols, style, rand, deadline, maxAttempts,
-      maxTierIdx, effectiveMaxTier, targetTier,
+      rows, cols, rand, deadline, maxAttempts,
+      maxTierIdx, targetTier,
       wantUnsolved, allowUnsolved, beginnerOnly, mediumOnly, verifyMaxNodes, name,
     });
   }
