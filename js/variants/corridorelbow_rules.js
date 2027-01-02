@@ -3,6 +3,7 @@ import { LOOP, OFF, E_UNKNOWN, E_ON, E_OFF, FACE_IN, FACE_OUT } from '../constan
 import { canonFaceOf, getDualEdges, createParityDSU } from '../dual.js';
 import { linkKnownDualEdges } from '../dual_solver.js';
 import { CORNER_SPEC } from './slitherlink.js';
+import { getAutoFaceView } from '../dual_solver.js';
 import { ceMasksFor, firstUnsatisfiedCorridorElbow } from './corridorelbow.js';
 
 // ------------------------------------------------------------ Exact solver propagation & parity
@@ -417,9 +418,10 @@ export function findCeBorder(P, st) {
  *   - Elbow: if any orthogonal neighbor (including board exterior = Outside) has known shading,
  *     its opposite neighbor takes the opposite shade.
  */
-export function findCeShade(P, st) {
+export function findCeShade(P, st, opts = null) {
   if (!P.hasCorridorElbow || !st.face) return [];
-  const face = st.face;
+  const afv = P.rows >= 2 && P.cols >= 2 ? getAutoFaceView(P, st, opts) : null;
+  const face = (afv && !afv.conflict && afv.face) ? afv.face : st.face;
   const list = P.corridorelbow;
   const out = [];
 
@@ -618,6 +620,50 @@ export function findCeElbowCorner(P, st) {
             : (oOn === 0 && oUnk === 0 ? 'bothOuterOff' : 'outerSplit'));
         out.push({ sets, info: { ceIdx: k, face: cl.f, t: 'E', vert: v, mode } });
       }
+    }
+  }
+  return out;
+}
+
+/**
+ * Medium (weight 12): Elbow capped side — on an Elbow square, if BOTH corner endpoints of an
+ * unknown side already have an outer loop segment entering them, drawing that side would cap both
+ * corners at degree 2 and block both adjacent sides of the Elbow. Therefore that side must be
+ * crossed out (`E_OFF`) and its opposite side drawn (`E_ON`).
+ */
+export function findCeElbowSideCap(P, st) {
+  if (!P.hasCorridorElbow) return [];
+  const e = st.e;
+  const fe = P.faceEdges;
+  const ed = P.ed;
+  const cols = P.cols;
+  const list = P.corridorelbow;
+  const out = [];
+
+  for (let k = 0; k < list.length; k++) {
+    const cl = list[k];
+    if (cl.t !== 'E') continue;
+    const f4 = cl.f * 4;
+    for (let d = 0; d < 4; d++) {
+      const sideEdge = fe[f4 + d];
+      if (sideEdge < 0 || e[sideEdge] !== E_UNKNOWN) continue;
+      const spA = CORNER_SPEC[d];
+      const spB = CORNER_SPEC[(d + 1) & 3];
+      const vA = (cl.r + spA[0]) * cols + (cl.c + spA[1]);
+      const vB = (cl.r + spB[0]) * cols + (cl.c + spB[1]);
+      const a0 = ed[vA * 4 + spA[6]], a1 = ed[vA * 4 + spA[7]];
+      const b0 = ed[vB * 4 + spB[6]], b1 = ed[vB * 4 + spB[7]];
+      const hasOuterA = (a0 >= 0 && e[a0] === E_ON) || (a1 >= 0 && e[a1] === E_ON);
+      const hasOuterB = (b0 >= 0 && e[b0] === E_ON) || (b1 >= 0 && e[b1] === E_ON);
+      if (!hasOuterA || !hasOuterB) continue;
+
+      const sets = [['e', sideEdge, E_OFF]];
+      const oppEdge = fe[f4 + (d ^ 2)];
+      if (oppEdge >= 0 && e[oppEdge] === E_UNKNOWN) pushUnique(sets, 'e', oppEdge, E_ON);
+      out.push({
+        sets,
+        info: { ceIdx: k, face: cl.f, t: 'E', sideEdge, oppEdge, vA, vB },
+      });
     }
   }
   return out;
@@ -1046,6 +1092,11 @@ export function findMediumCorridorElbowStep(P, st, tryEmit) {
     const hit = tryEmit('ceElbowCorner', ec[i].sets, ec[i].info);
     if (hit) return hit;
   }
+  const esc = findCeElbowSideCap(P, st);
+  for (let i = 0; i < esc.length; i++) {
+    const hit = tryEmit('ceElbowSideCap', esc[i].sets, esc[i].info);
+    if (hit) return hit;
+  }
   return null;
 }
 
@@ -1089,6 +1140,13 @@ export const CORRIDOR_ELBOW_RULES = [
     label: 'outer edges at a visited corner dot of an Elbow lock whether the Elbow turns at that corner or the opposite corner',
   },
   {
+    id: 'ceElbowSideCap',
+    tier: 'Medium',
+    weight: 12,
+    find: findCeElbowSideCap,
+    label: 'an Elbow side whose two corners both have an outer segment entering them cannot be drawn (it would block both adjacent sides)',
+  },
+  {
     id: 'ceDiagChain',
     tier: 'Hard',
     weight: 17,
@@ -1124,6 +1182,8 @@ function describeCorridorElbowChainStep(P, { rule, info }, { cellName, faceName 
       return `the Corridor at ${sq} forces the outer pair at ${cellName(P, info.vert)}`;
     case 'ceElbowCorner':
       return `the Elbow at ${sq} reacts to its outer edges at ${cellName(P, info.vert)}`;
+    case 'ceElbowSideCap':
+      return `the Elbow at ${sq} crosses out its capped side between ${cellName(P, info.vA)} and ${cellName(P, info.vB)}`;
     case 'ceDiagChain':
       return `diagonal 1-of-2 parity through Elbow ${sq} forces its edges`;
     case 'ceNoSmallLoop':
@@ -1133,7 +1193,7 @@ function describeCorridorElbowChainStep(P, { rule, info }, { cellName, faceName 
   }
 }
 
-function explainCorridorElbowStep(P, { rule, info, targets }, { cellName, edgeName, faceName, describeMarks, roles, nudgeRoles }) {
+function explainCorridorElbowStep(P, { rule, info }, { cellName, edgeName, faceName, roles, nudgeRoles }) {
   if (!info || info.face === undefined) return null;
   const sq = faceName(P, info.face);
   const lbl = ceLabel(info.t);
@@ -1146,7 +1206,7 @@ function explainCorridorElbowStep(P, { rule, info, targets }, { cellName, edgeNa
         : 'touches 2 adjacent edges — so opposite sides always differ (one line, one cross)';
       return {
         nudge: `Look at the ${lbl} in ${sq}.`,
-        text: `The ${lbl} in ${sq} ${why}: ${describeMarks(P, targets)}.`,
+        text: `The ${lbl} in ${sq} ${why}.`,
         faces: { in: [], out: [], clue: clueFaces, focus: [], anchored: true },
       };
     }
@@ -1156,7 +1216,7 @@ function explainCorridorElbowStep(P, { rule, info, targets }, { cellName, edgeNa
       if (info.t === 'C') {
         return {
           nudge: `Look at the border dots touching the Corridor in ${sq}.`,
-          text: `The Corridor in ${sq} supplies exactly 1 edge to each corner dot, so every border dot touching it needs its lone outer border edge to keep the loop going: ${describeMarks(P, targets)}.`,
+          text: `The Corridor in ${sq} supplies exactly 1 edge to each corner dot, so every border dot touching it needs its lone outer border edge to keep the loop going.`,
           faces: { in: [], out: [], clue: clueFaces, focus: [], anchored: true },
         };
       }
@@ -1165,7 +1225,7 @@ function explainCorridorElbowStep(P, { rule, info, targets }, { cellName, edgeNa
         : 'touches two visited border dots — leaving the border edge off would strand one of them with at most 1 edge, so the border edge must be drawn and its opposite inward edge crossed out';
       return {
         nudge: `Look at the ${info.isCorner ? 'corner' : 'border'} Elbow in ${sq}.`,
-        text: `The Elbow in ${sq} ${why}: ${describeMarks(P, targets)}.`,
+        text: `The Elbow in ${sq} ${why}.`,
         faces: { in: [], out: [], clue: clueFaces, focus: [], anchored: true },
       };
     }
@@ -1179,7 +1239,7 @@ function explainCorridorElbowStep(P, { rule, info, targets }, { cellName, edgeNa
           : 'makes opposite neighbors lie on opposite sides of the loop');
       return {
         nudge: `Use Inside/Outside shading across the ${lbl} in ${sq}.`,
-        text: `The ${lbl} in ${sq} ${why}: ${describeMarks(P, targets)}.`,
+        text: `The ${lbl} in ${sq} ${why}.`,
         faces: { in: info.knownIn || [], out: info.knownOut || [], clue: clueFaces, focus: [], anchored: true },
       };
     }
@@ -1188,9 +1248,10 @@ function explainCorridorElbowStep(P, { rule, info, targets }, { cellName, edgeNa
       if (roles) roles.focus.push(info.vert);
       if (nudgeRoles) nudgeRoles.focus.push(info.vert);
       const stateWord = info.knownVal === E_ON ? 'already drawn' : 'crossed out';
+      const oppWord = info.knownVal === E_ON ? 'must be crossed out' : 'must be drawn';
       return {
         nudge: `Check the two outer edges meeting dot ${vLoc} beside the Corridor in ${sq}.`,
-        text: `The Corridor in ${sq} supplies exactly 1 edge to dot ${vLoc}, so its 2 outer edges must be 1 line and 1 cross; since ${edgeName(P, info.knownEdge)} is ${stateWord}: ${describeMarks(P, targets)}.`,
+        text: `The Corridor in ${sq} supplies exactly 1 edge to dot ${vLoc}, so its 2 outer edges must be 1 line and 1 cross — since ${edgeName(P, info.knownEdge)} is ${stateWord}, the other outer edge ${oppWord}.`,
         faces: { in: [], out: [], clue: clueFaces, focus: [], anchored: true },
       };
     }
@@ -1207,7 +1268,18 @@ function explainCorridorElbowStep(P, { rule, info, targets }, { cellName, edgeNa
             : `the outer edges at visited dot ${vLoc} restrict how many edges the Elbow can contribute there`;
       return {
         nudge: `Check the corner dot ${vLoc} of the Elbow in ${sq}.`,
-        text: `For the Elbow in ${sq}, ${why}: ${describeMarks(P, targets)}.`,
+        text: `For the Elbow in ${sq}, ${why}.`,
+        faces: { in: [], out: [], clue: clueFaces, focus: [], anchored: true },
+      };
+    }
+    case 'ceElbowSideCap': {
+      const aLoc = cellName(P, info.vA);
+      const bLoc = cellName(P, info.vB);
+      const eStr = edgeName(P, info.sideEdge);
+      if (roles) roles.focus.push(info.vA, info.vB);
+      return {
+        nudge: `Look at the Elbow in ${sq}.`,
+        text: `Both ${aLoc} and ${bLoc} already have an outer segment entering them — drawing ${eStr} would cap both corners and block both adjacent sides of Elbow ${sq}, so cross out ${eStr} and draw its opposite side.`,
         faces: { in: [], out: [], clue: clueFaces, focus: [], anchored: true },
       };
     }
@@ -1225,14 +1297,14 @@ function explainCorridorElbowStep(P, { rule, info, targets }, { cellName, edgeNa
         : `The outer edges at dot ${cellName(P, info.chainVerts[0])} leave exactly 1 edge for Elbow ${sq}`;
       return {
         nudge: `Follow diagonal 1-of-2 corner parity into the Elbow in ${sq}.`,
-        text: `${startText}, so Elbow ${sq} must also contribute exactly 1 edge there — ruling out turns at that corner and carrying 1-of-2 parity diagonally to dot ${cellName(P, info.exitVert)}: ${describeMarks(P, targets)}.`,
+        text: `${startText}, so Elbow ${sq} must also contribute exactly 1 edge there — ruling out turns at that corner and carrying 1-of-2 parity diagonally to dot ${cellName(P, info.exitVert)}.`,
         faces: { in: [], out: [], clue: allFaces, focus: [], anchored: true },
       };
     }
     case 'ceNoSmallLoop': {
       return {
         nudge: `Check whether any layout of the ${lbl} in ${sq} closes a small loop early.`,
-        text: `Placing the ${lbl} in ${sq} in ${info.eliminated === 1 ? 'one orientation' : `${info.eliminated} orientations`} would immediately close a premature small loop, leaving only ${info.left === 1 ? 'one valid orientation' : `${info.left} valid orientations`}: ${describeMarks(P, targets)}.`,
+        text: `Placing the ${lbl} in ${sq} in ${info.eliminated === 1 ? 'one orientation' : `${info.eliminated} orientations`} would immediately close a premature small loop, leaving only ${info.left === 1 ? 'one valid orientation' : `${info.left} valid orientations`}.`,
         faces: { in: [], out: [], clue: clueFaces, focus: [], anchored: true },
       };
     }

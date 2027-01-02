@@ -447,50 +447,32 @@ test('named Switchback Hard rules (sbFarEndStop, sbForcedAxis, sbShadedAxis, sbC
   assert.deepEqual(cs[0].sets, [['e', P4.ed[(2 * 6 + 3) * 4 + 1], E_ON]]);
 });
 
-test('generatePuzzle switchback Medium polish caps 8x8 density (<= 18) and leaves no single removable same-tier clue', () => {
+test('generatePuzzle switchback Medium respects relaxed 8x8 density cap (<= 23) and unique rating', () => {
   const p = generatePuzzle({ rows: 8, cols: 8, style: 'switchback', targetTier: 'Medium', maxAttempts: 2500, seed: 42 });
   assert.ok(p, 'generated Medium 8x8 switchback');
   assert.equal(p.tier, 'Medium');
   const sb = p.switchback;
-  assert.ok(sb.length <= 18, `expected <= 18 badges for 8x8 Medium, got ${sb.length}`);
+  assert.ok(sb.length <= 23, `expected <= 23 badges for 8x8 Medium, got ${sb.length}`);
   const nU = sb.filter((c) => c.t === 'U').length;
   const nS = sb.filter((c) => c.t === 'S').length;
   assert.ok(nU >= 3 && nS >= 3);
-  for (let i = 0; i < sb.length; i++) {
-    const remU = nU - (sb[i].t === 'U' ? 1 : 0);
-    const remS = nS - (sb[i].t === 'S' ? 1 : 0);
-    if (remU < 3 || remS < 3) continue;
-    const sub = sb.filter((_, j) => j !== i).map(({ r, c, t }) => ({ r, c, t }));
-    const Psub = compile({ name: 'sub', rows: 8, cols: 8, clues: [], switchback: sub });
-    const res = solve(Psub, { limit: 2, maxNodes: 12000 });
-    if (!res.exceeded && res.count === 1) {
-      const rt = rate(Psub);
-      assert.notEqual(rt.solved && rt.tier, 'Medium', `clue ${i} was removable while staying Medium`);
-    }
-  }
+  const P = compile(p);
+  assert.equal(solve(P, { limit: 2 }).count, 1);
+  assert.equal(rate(P).tier, 'Medium');
 });
 
-test('generatePuzzle switchback Hard polish leaves no single removable same-tier clue', () => {
+test('generatePuzzle switchback Hard respects relaxed 8x8 density cap (<= 21) and unique rating', () => {
   const p = generatePuzzle({ rows: 8, cols: 8, style: 'switchback', targetTier: 'Hard', maxAttempts: 800, seed: 42 });
   assert.ok(p, 'generated Hard 8x8 switchback');
   assert.equal(p.tier, 'Hard');
   const sb = p.switchback;
-  assert.ok(sb.length <= 17, `expected <= 17 badges for 8x8 Hard, got ${sb.length}`);
+  assert.ok(sb.length <= 21, `expected <= 21 badges for 8x8 Hard, got ${sb.length}`);
   const nU = sb.filter((c) => c.t === 'U').length;
   const nS = sb.filter((c) => c.t === 'S').length;
   assert.ok(nU >= 3 && nS >= 3);
-  for (let i = 0; i < sb.length; i++) {
-    const remU = nU - (sb[i].t === 'U' ? 1 : 0);
-    const remS = nS - (sb[i].t === 'S' ? 1 : 0);
-    if (remU < 3 || remS < 3) continue;
-    const sub = sb.filter((_, j) => j !== i).map(({ r, c, t }) => ({ r, c, t }));
-    const Psub = compile({ name: 'sub', rows: 8, cols: 8, clues: [], switchback: sub });
-    const res = solve(Psub, { limit: 2, maxNodes: 12000 });
-    if (!res.exceeded && res.count === 1) {
-      const rt = rate(Psub);
-      assert.notEqual(rt.solved && rt.tier, 'Hard', `clue ${i} was removable while staying Hard`);
-    }
-  }
+  const P = compile(p);
+  assert.equal(solve(P, { limit: 2 }).count, 1);
+  assert.equal(rate(P).tier, 'Hard');
 });
 
 test('generatePuzzle switchback-skew produces unique, >= 2.5x skewed 8x8 puzzles', () => {

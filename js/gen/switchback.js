@@ -260,26 +260,30 @@ function generateSkewedSwitchbackPuzzle({
         ? 'Hard'
         : ((curRated.tier === 'Medium' && (!targetTier || targetTier === 'Medium')) ? 'Medium' : null))
       : null;
-    if (skewPolishTier) {
+    if (skewPolishTier && N < 100) {
       const remAll = [];
       for (let i = 0; i < sbInit.length; i++) if (active[i]) remAll.push(i);
       shuffle(remAll, rand);
-      curRated = polishSwitchbackTier({
-        candidates: remAll,
-        canAct: canDropAny,
-        applyAct: applyDrop,
-        compileCurrent,
-        pruneNodeCap,
-        deadline,
-        initRated: curRated,
-        tier: skewPolishTier,
-        maxDrops: Infinity,
-      });
+      // Mix sparse polished boards with naturally denser layouts for variety
+      const maxDrops = rand() < 0.5 ? Infinity : Math.floor(rand() * 4);
+      if (maxDrops > 0) {
+        curRated = polishSwitchbackTier({
+          candidates: remAll,
+          canAct: canDropAny,
+          applyAct: applyDrop,
+          compileCurrent,
+          pruneNodeCap,
+          deadline,
+          initRated: curRated,
+          tier: skewPolishTier,
+          maxDrops,
+        });
+      }
     }
 
     if (Date.now() >= deadline) break;
     const effMaxClues = (curRated.solved && (curRated.tier === 'Medium' || curRated.tier === 'Hard') && N >= 64)
-      ? Math.min(maxClues, Math.floor(N * 0.285))
+      ? Math.min(maxClues, Math.floor(N * (N >= 100 ? 0.38 : 0.35)))
       : maxClues;
     if (activeCount < minClues || activeCount > effMaxClues || curMin < minMinority || curMaj < curMin * minRatio) continue;
     if (!rateMatchesTarget(curRated, { wantUnsolved, allowUnsolved, maxTierIdx, targetTier })) continue;
@@ -324,7 +328,11 @@ export function generateSwitchbackPuzzle({
   const deepStrip = stripMode === 'deep' || wantUnsolved || targetTier === 'Expert' || targetTier === 'Hard';
   const minClues = N >= 64 ? 6 : 4;
   const minEach = N >= 64 ? 3 : 2;
-  const maxClues = beginnerOnly ? Math.floor(N * 0.48) : mediumOnly ? Math.floor(N * 0.42) : Math.floor(N * 0.36);
+  const maxClues = beginnerOnly
+    ? Math.floor(N * (N >= 100 ? 0.55 : 0.48))
+    : mediumOnly
+      ? Math.floor(N * (N >= 100 ? 0.46 : 0.42))
+      : Math.floor(N * (N >= 100 ? 0.40 : 0.38));
 
   const emptyGrid = compile({ name: 'tmp', rows, cols, clues: [] });
   const sortCell = (list) => (list.length > 1 ? list.slice().sort((a, b) => (a.r * cols + a.c) - (b.r * cols + b.c)) : list);
@@ -446,36 +454,39 @@ export function generateSwitchbackPuzzle({
         ? 'Hard'
         : ((curRated.tier === 'Medium' && (!targetTier || targetTier === 'Medium')) ? 'Medium' : null))
       : null;
-    if (polishTier) {
-      const canDropUnitBalanced = (ui) => {
-        if (!canDropUnit(ui)) return false;
-        let dU = 0, dS = 0;
-        for (const idx of units[ui].idxs) {
-          if (sbInit[idx].t === 'U') dU++; else dS++;
-        }
-        return uCount - dU >= minEach && sCount - dS >= minEach;
-      };
-      const applyDropUnitBalanced = (ui) => {
-        let dU = 0, dS = 0;
-        for (const idx of units[ui].idxs) {
-          if (sbInit[idx].t === 'U') dU++; else dS++;
-        }
-        uCount -= dU;
-        sCount -= dS;
-        const undo = applyDropUnit(ui);
-        return () => { uCount += dU; sCount += dS; undo(); };
-      };
-      curRated = polishSwitchbackTier({
-        candidates: buildActiveUnits(true),
-        canAct: canDropUnitBalanced,
-        applyAct: applyDropUnitBalanced,
-        compileCurrent,
-        pruneNodeCap,
-        deadline,
-        initRated: curRated,
-        tier: polishTier,
-        maxDrops: Infinity,
-      });
+    if (polishTier && N < 100) {
+      const maxDrops = rand() < 0.5 ? Infinity : Math.floor(rand() * 4);
+      if (maxDrops > 0) {
+        const canDropUnitBalanced = (ui) => {
+          if (!canDropUnit(ui)) return false;
+          let dU = 0, dS = 0;
+          for (const idx of units[ui].idxs) {
+            if (sbInit[idx].t === 'U') dU++; else dS++;
+          }
+          return uCount - dU >= minEach && sCount - dS >= minEach;
+        };
+        const applyDropUnitBalanced = (ui) => {
+          let dU = 0, dS = 0;
+          for (const idx of units[ui].idxs) {
+            if (sbInit[idx].t === 'U') dU++; else dS++;
+          }
+          uCount -= dU;
+          sCount -= dS;
+          const undo = applyDropUnit(ui);
+          return () => { uCount += dU; sCount += dS; undo(); };
+        };
+        curRated = polishSwitchbackTier({
+          candidates: buildActiveUnits(true),
+          canAct: canDropUnitBalanced,
+          applyAct: applyDropUnitBalanced,
+          compileCurrent,
+          pruneNodeCap,
+          deadline,
+          initRated: curRated,
+          tier: polishTier,
+          maxDrops,
+        });
+      }
     }
 
     if (Date.now() >= deadline) break;
@@ -486,8 +497,8 @@ export function generateSwitchbackPuzzle({
     }
     const effMaxClues = (curRated.solved && N >= 64)
       ? (curRated.tier === 'Hard'
-        ? Math.min(maxClues, Math.floor(N * 0.27))
-        : (curRated.tier === 'Medium' ? Math.min(maxClues, Math.floor(N * 0.285)) : maxClues))
+        ? Math.min(maxClues, Math.floor(N * (N >= 100 ? 0.38 : 0.34)))
+        : (curRated.tier === 'Medium' ? Math.min(maxClues, Math.floor(N * (N >= 100 ? 0.44 : 0.36))) : maxClues))
       : maxClues;
     if (fin.length < minClues || fin.length > effMaxClues || uCount < minEach || sCount < minEach) continue;
 

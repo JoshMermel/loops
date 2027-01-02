@@ -4481,13 +4481,13 @@
       "name": "Cape & Cove",
       "label": "◐ Cape & Cove",
       "file": "data/innieoutie-8x8.csv",
-      "count": 520,
-      "v": "c95fce169d",
+      "count": 517,
+      "v": "82f853347d",
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
         "Hard": 207,
-        "Expert": 63
+        "Expert": 60
       },
       "group": "Labs",
       "sub": "Cape & Cove",
@@ -4532,13 +4532,13 @@
       "name": "Corridor & Elbow",
       "label": "⫽ Corridor & Elbow",
       "file": "data/corridorelbow-8x8.csv",
-      "count": 512,
-      "v": "10d4dd22fd",
+      "count": 514,
+      "v": "725b07c244",
       "tiers": {
         "Beginner": 50,
-        "Medium": 201,
-        "Hard": 205,
-        "Expert": 56
+        "Medium": 203,
+        "Hard": 203,
+        "Expert": 58
       },
       "group": "Loops Originals",
       "sub": "Corridor & Elbow",
@@ -4550,9 +4550,9 @@
       "label": "Armory",
       "group": "Hidden",
       "file": "data/armory.csv",
-      "count": 241,
+      "count": 243,
       "hidden": true,
-      "v": "c66fe5a6af"
+      "v": "6f4147d1bc"
     }
   ]
 }

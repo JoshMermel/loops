@@ -2367,7 +2367,7 @@
     "cols": 6,
     "hints": 0,
     "edges": "000000000000000000000000000000000000000000000000000000000000000000000000",
-    "text": "The Cape at D6 sits on the board edge (2 Outside squares off the grid), so its two inside-grid squares must be 1 Inside and 1 Outside — forcing the inward leg: draw D5–D6.",
+    "text": "The Cape at D6 sits on the board edge (2 Outside squares off the grid), so its two inside-grid squares must be 1 Inside and 1 Outside — forcing the inward leg.",
     "roles": {
       "clue": [
         33
@@ -2401,7 +2401,7 @@
     "cols": 6,
     "hints": 1,
     "edges": "000000010000000000000000000000000000000000000000000000000000000000000000",
-    "text": "The Cape at D2 already has one edge on that axis drawn, so it cannot go straight: cross out D2–D3.",
+    "text": "The Cape at D2 already has one edge on that axis drawn, so it cannot go straight.",
     "roles": {
       "clue": [
         9
@@ -2436,10 +2436,10 @@
     "hints": 2,
     "edges": "110100000000000000000000000000000000000000000000000000000000000000000000",
     "shaded": "1000000000000000000000000",
-    "text": "The Cape at B1 already touches its 1 Inside square, so its remaining squares must be Outside: shade B1–C2 Outside.",
+    "text": "The Cove at C2 already touches its 1 Outside square, so its remaining squares must be Inside.",
     "roles": {
       "clue": [
-        1
+        8
       ],
       "area": [],
       "focus": [],
@@ -2448,21 +2448,29 @@
       "path": []
     },
     "targets": {
-      "segOn": [],
-      "segOff": [],
+      "segOn": [
+        5,
+        14
+      ],
+      "segOff": [
+        16,
+        17
+      ],
       "grayWhite": [],
       "grayBlack": [],
-      "faceIn": [],
-      "faceOut": [
-        1
-      ]
+      "faceIn": [
+        2,
+        7,
+        6
+      ],
+      "faceOut": []
     },
     "chain": [],
     "faces": {
-      "in": [
-        0
+      "in": [],
+      "out": [
+        1
       ],
-      "out": [],
       "clue": [],
       "focus": [],
       "anchored": true
@@ -2478,7 +2486,7 @@
     "cols": 6,
     "hints": 1,
     "edges": "000000000000000000000000000000000000000000000000000000010000000000000000",
-    "text": "Adjacent Cove E2 (at most 1 Outside) and Cape D2 (at most 1 Inside) must split their two shared squares as 1 Inside and 1 Outside — drawing D2–E2, shading the Cape's outer squares Outside, and shading the Cove's outer squares Inside: shade E1–F2 and E2–F3 Inside; shade C1–D2 and C2–D3 Outside; draw D2–E2.",
+    "text": "Adjacent Cove E2 (at most 1 Outside) and Cape D2 (at most 1 Inside) must split their two shared squares as 1 Inside and 1 Outside — drawing D2–E2, shading the Cape's outer squares Outside, and shading the Cove's outer squares Inside.",
     "roles": {
       "clue": [
         10,
@@ -2677,7 +2685,7 @@
     "cols": 6,
     "hints": 1,
     "edges": "110000000000000000000000000000000000000000000000000000000000000000000000",
-    "text": "The Elbow in A1–B2 touches 2 adjacent edges — so opposite sides always differ (one line, one cross): cross out B1–B2 and A2–B2.",
+    "text": "The Elbow in A1–B2 touches 2 adjacent edges — so opposite sides always differ (one line, one cross).",
     "roles": {
       "clue": [],
       "area": [],
@@ -2718,7 +2726,7 @@
     "cols": 6,
     "hints": 4,
     "edges": "110000001001000000000000000000000000000000000000010000000001100000001000",
-    "text": "The Corridor in A3–B4 supplies exactly 1 edge to each corner dot, so every border dot touching it needs its lone outer border edge to keep the loop going: draw A2–A3 and A4–A5.",
+    "text": "The Corridor in A3–B4 supplies exactly 1 edge to each corner dot, so every border dot touching it needs its lone outer border edge to keep the loop going.",
     "roles": {
       "clue": [],
       "area": [],
@@ -6039,10 +6047,10 @@
     "name": "ARMORY-138",
     "rows": 8,
     "cols": 8,
-    "hints": 19,
-    "edges": "00000100000011010000020000100001000000000011120000000000000001000000000000010201000000000010000010000000000000000000000000000000",
-    "shaded": "0000021000011000001220000000000021100002200000000",
-    "text": "Between diagonal Capes C1 and B2, if B1–C2 were Inside, both Capes would surround it with Outside squares, closing a 1×1 mini-loop: shade B1–C2 Outside.",
+    "hints": 13,
+    "edges": "00000100000011010000020000022001000000002011020000000000000001000000000000010201000000002012000010000000000000000000000000000000",
+    "shaded": "0000001000011000001220000000000021100002200000000",
+    "text": "Between diagonal Capes C1 and B2, if B1–C2 were Inside, both Capes would surround it with Outside squares, closing a 1×1 mini-loop — so shade B1–C2 Outside.",
     "roles": {
       "clue": [
         2,
@@ -6083,10 +6091,10 @@
     "name": "ARMORY-139",
     "rows": 8,
     "cols": 8,
-    "hints": 42,
-    "edges": "11011100000000000112200000201000011110000000000001102100000000001001100000000201000000000000110200000000001102020000000010002000",
-    "shaded": "1210000111000012200001120100211101100001120000122",
-    "text": "Because F2–G2 is crossed out, the two squares beside it share the same shade; the Cape at G2 allows only 1 Inside square, so both must be Outside: shade F2–G3 and F1–G2 Outside.",
+    "hints": 31,
+    "edges": "11011100000000000112220000201000211110000000000001102100000000001021120000000201000000000002110200000000201102020000000010002000",
+    "shaded": "1010000111000012200001120100011101100001120000122",
+    "text": "Because F2–G2 is crossed out, the two squares beside it share the same shade; the Cape at G2 allows only 1 Inside square, so both must be Outside.",
     "roles": {
       "clue": [
         14
@@ -6242,7 +6250,7 @@
     "cols": 8,
     "hints": 6,
     "edges": "11000000000010010000000000000000000000000000000100000000000000000000000000000001000000000000000001002000000000011000100000001000",
-    "text": "The Corridor in G4–H5 sits on the board border (Outside) — across a Corridor, opposite neighbors share shading (Outside) and perpendicular neighbors flip (Inside): shade G3–H4 and G5–H6 Inside; shade F4–G5 Outside.",
+    "text": "The Elbow in F3–G4 makes opposite neighbors lie on opposite sides of the loop.",
     "roles": {
       "clue": [],
       "area": [],
@@ -6256,20 +6264,19 @@
       "segOff": [],
       "grayWhite": [],
       "grayBlack": [],
-      "faceIn": [
-        20,
-        34
-      ],
+      "faceIn": [],
       "faceOut": [
-        26
+        18
       ]
     },
     "chain": [],
     "faces": {
-      "in": [],
+      "in": [
+        20
+      ],
       "out": [],
       "clue": [
-        27
+        19
       ],
       "focus": [],
       "anchored": true
@@ -6283,10 +6290,10 @@
     "name": "ARMORY-144",
     "rows": 8,
     "cols": 8,
-    "hints": 10,
-    "edges": "11000010011110010000000000201100000000000000100100000000000000000000000000000000000000000000000001000000000000011000000000001000",
-    "shaded": "0000000000001000000000000000000000000000000000000",
-    "text": "The Corridor in E3–F4 supplies exactly 1 edge to dot F3, so its 2 outer edges must be 1 line and 1 cross; since F3–G3 is crossed out: draw F2–F3.",
+    "hints": 24,
+    "edges": "11000010011110010000000000201100000000000000100100000000001201010000000010211200010000000010100101000000001101011000000010001000",
+    "shaded": "0000000000020000010000000201020202010100000202000",
+    "text": "The Corridor in E3–F4 supplies exactly 1 edge to dot F3, so its 2 outer edges must be 1 line and 1 cross — since F3–G3 is crossed out, the other outer edge must be drawn.",
     "roles": {
       "clue": [],
       "area": [],
@@ -6313,6 +6320,52 @@
       "out": [],
       "clue": [
         18
+      ],
+      "focus": [],
+      "anchored": true
+    }
+  },
+  {
+    "rule": "ceElbowSideCap",
+    "tier": "Medium",
+    "weight": 12,
+    "puzzle": 242,
+    "name": "ARMORY-242",
+    "rows": 8,
+    "cols": 8,
+    "hints": 36,
+    "edges": "11100010100111011000001201100001110210011012210101110200100121010121110000102001212100001001110001000000012110011000001000101000",
+    "shaded": "0000000002000000000000000000000200000100000000000",
+    "text": "Both E6 and E7 already have an outer segment entering them — drawing E6–E7 would cap both corners and block both adjacent sides of Elbow D6–E7, so cross out E6–E7 and draw its opposite side.",
+    "roles": {
+      "clue": [],
+      "area": [],
+      "focus": [
+        44,
+        52
+      ],
+      "problem": [],
+      "exit": [],
+      "path": []
+    },
+    "targets": {
+      "segOn": [
+        87
+      ],
+      "segOff": [
+        89
+      ],
+      "grayWhite": [],
+      "grayBlack": [],
+      "faceIn": [],
+      "faceOut": []
+    },
+    "chain": [],
+    "faces": {
+      "in": [],
+      "out": [],
+      "clue": [
+        38
       ],
       "focus": [],
       "anchored": true
@@ -9652,10 +9705,10 @@
     "name": "ARMORY-206",
     "rows": 8,
     "cols": 8,
-    "hints": 71,
-    "edges": "00000001010100001000010000000000002210211121100011121000010001002111101200010001211201201102110001110011000010011000201010101000",
-    "shaded": "0000000021111022212101011200022221111221121201101",
-    "text": "If A2–B3 were the lone Inside square of Cape A2, the badge would seal off two of its sides as Outside and its outer sides are already blocked — leaving an isolated 1×1 Inside square: shade A2–B3 Outside.",
+    "hints": 55,
+    "edges": "00000001010100001000010002020000002210211121100011121002010001002111121200010201211221201122110021110011220010011000201010101000",
+    "shaded": "0000000020111002010100000000022221111221101001101",
+    "text": "If A2–B3 were the lone Inside square of Cape A2, the badge would seal off two of its sides as Outside and its outer sides are already blocked — leaving an isolated 1×1 Inside square, so shade A2–B3 Outside.",
     "roles": {
       "clue": [
         8
@@ -9840,20 +9893,20 @@
     "rule": "ceDiagChain",
     "tier": "Hard",
     "weight": 17,
-    "puzzle": 144,
-    "name": "ARMORY-144",
+    "puzzle": 243,
+    "name": "ARMORY-243",
     "rows": 8,
     "cols": 8,
-    "hints": 11,
-    "edges": "11000010011110010000000000211100000000000000100100000000000000000000000000000000000000000000000001000000000000011000000000001000",
-    "shaded": "0000000000001000000000000000000000000000000000000",
-    "text": "The Corridor in E3–F4 supplies 1 edge to dot F4, so Elbow F4–G5 must also contribute exactly 1 edge there — ruling out turns at that corner and carrying 1-of-2 parity diagonally to dot G5: draw 4 segments; cross out F5–G5, F4–F5, and G4–H4.",
+    "hints": 24,
+    "edges": "11100010000010011000002100000000110000000000000112120200000000001110000000000000100110000000000011200101000000011010001000001000",
+    "shaded": "0100000202002001000002220000000000000000000000000",
+    "text": "The Corridor in E6–F7 supplies 1 edge to dot E6, so Elbow D5–E6 must also contribute exactly 1 edge there — ruling out turns at that corner and carrying 1-of-2 parity diagonally to dot D5.",
     "roles": {
       "clue": [],
       "area": [],
       "focus": [
-        29,
-        38
+        44,
+        35
       ],
       "problem": [],
       "exit": [],
@@ -9861,15 +9914,15 @@
     },
     "targets": {
       "segOn": [
-        58,
-        61,
-        75,
-        72
+        70,
+        73,
+        87
       ],
       "segOff": [
-        74,
-        59,
-        60
+        86,
+        71,
+        57,
+        72
       ],
       "grayWhite": [],
       "grayBlack": [],
@@ -9881,8 +9934,8 @@
       "in": [],
       "out": [],
       "clue": [
-        18,
-        26
+        39,
+        31
       ],
       "focus": [],
       "anchored": true

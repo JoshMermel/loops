@@ -2,11 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   compile, solve, parseCsv, toCsv, symmetryKey, puzzleHash,
-  initialState, E_ON, FACE_IN, FACE_OUT,
+  initialState, E_ON, E_OFF, FACE_IN, FACE_OUT,
 } from '../js/logic.js';
 import { innieOutieStates } from '../js/variants/innieoutie.js';
 import { autoXForced } from '../js/marks.js';
-import { INNIEOUTIE_RULES } from '../js/variants/innieoutie_rules.js';
+import { INNIEOUTIE_RULES, findIioQuadComplete } from '../js/variants/innieoutie_rules.js';
+import { bestImagine } from '../js/imagine.js';
 import { explainStep } from '../js/explain.js';
 import { generatePuzzle } from '../js/generator.js';
 import { rotatePuzzleCW } from '../js/rotate.js';
@@ -218,4 +219,48 @@ test('generatePuzzle innieoutie produces unique, rated puzzles with both Innie a
   assert.ok(p.innieoutie.some((c) => c.t === 'I') && p.innieoutie.some((c) => c.t === 'O'), 'must include both Innie and Outie');
   const sol = solve(compile(p), { limit: 2 });
   assert.equal(sol.count, 1, 'generated puzzle must have exact unique solution');
+});
+
+test('iioQuadComplete reads Auto-Shade (getAutoFaceView) and emits both forced squares and touching badge edges', () => {
+  // 5x5 board with Cape ('O') at (2,2); border edge (0,2)-(1,2)? Draw top border (0,2)-(0,3) ON so (0,2) is Inside,
+  // and X on (1,2)-(1,3) so (1,2) is also Inside via Auto-Shade (even with st.face completely empty!).
+  const P = compile({
+    name: 'IIO-AUTOSHADE', rows: 5, cols: 5, clues: [],
+    innieoutie: [{ r: 2, c: 2, t: 'O' }],
+  });
+  const st = initialState(P);
+  st.face = new Uint8Array(16); // raw st.face completely empty!
+  st.e[P.ed[(0 * 5 + 2) * 4 + 1]] = E_ON;  // C1-D1 ON -> square (0,2) is Inside via Auto-Shade
+  st.e[P.ed[(1 * 5 + 2) * 4 + 1]] = E_OFF; // C2-D2 X -> square (1,2) (NE of Cape at C3) is Inside via Auto-Shade!
+  const hits = findIioQuadComplete(P, st);
+  assert.equal(hits.length, 1);
+  // Must shade the other 3 quadrants around (2,2) Outside AND draw the 2 edges bordering NE (1,2) + X the other 2!
+  const sets = hits[0].sets;
+  assert.equal(sets.filter(([k, , v]) => k === 'f' && v === FACE_OUT).length, 3);
+  assert.ok(sets.some(([k, x, v]) => k === 'e' && x === P.ed[(2 * 5 + 2) * 4 + 0] && v === E_ON));
+  assert.ok(sets.some(([k, x, v]) => k === 'e' && x === P.ed[(2 * 5 + 2) * 4 + 1] && v === E_ON));
+  assert.ok(sets.some(([k, x, v]) => k === 'e' && x === P.ed[(2 * 5 + 2) * 4 + 2] && v === E_OFF));
+  assert.ok(sets.some(([k, x, v]) => k === 'e' && x === P.ed[(2 * 5 + 2) * 4 + 3] && v === E_OFF));
+});
+
+test('bestImagine never mutates caller st.face when hypothetical rules shade faces', () => {
+  // 5x5 board with Cape at (1,1) and Cove at (1,3) linked across crossed-out column-2 edges:
+  // trying (0,0)-(0,1) ON triggers iioQuadComplete inside runHypothesis, which must not leak into st.face.
+  const P = compile({
+    rows: 5,
+    cols: 5,
+    clues: [],
+    innieoutie: [
+      { r: 1, c: 1, t: 'O' },
+      { r: 1, c: 3, t: 'I' },
+    ],
+  });
+  const st = initialState(P);
+  st.face = new Uint8Array(16);
+  st.e[P.ed[(0 * 5 + 2) * 4 + 2]] = E_OFF;
+  st.e[P.ed[(1 * 5 + 2) * 4 + 2]] = E_OFF;
+  const before = new Uint8Array(st.face);
+  const res = bestImagine(P, st, { costCap: Infinity });
+  assert.ok(res, 'expected bestImagine to find a contradiction');
+  assert.deepEqual(st.face, before, 'bestImagine must never mutate caller st.face');
 });

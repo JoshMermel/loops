@@ -1692,6 +1692,7 @@ let hypEBuf = new Int8Array(0);
 let hypClueBuf = new Int8Array(0);
 let hypShBuf = new Int8Array(0);
 let hypTcBuf = new Uint8Array(0);
+let hypFaceBuf = new Uint8Array(0);
 const hypSt = {
   cell: hypCellBuf,
   e: hypEBuf,
@@ -1747,9 +1748,13 @@ function resetHypState(baseState) {
   } else {
     hypSt.tcColor = null;
   }
-  // Pass `baseState.face` read-only so face-aware hooks (e.g. Corral ray bounds) respect
-  // already-known shading without mutating `baseState.face`.
-  hypSt.face = baseState.face || null;
+  if (baseState.face) {
+    if (hypFaceBuf.length !== baseState.face.length) hypFaceBuf = new Uint8Array(baseState.face.length);
+    hypFaceBuf.set(baseState.face);
+    hypSt.face = hypFaceBuf;
+  } else {
+    hypSt.face = null;
+  }
   hypSt.cycle = baseState.cycle;
   return hypSt;
 }

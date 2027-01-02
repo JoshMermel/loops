@@ -330,6 +330,7 @@ export const RULE_NAMES = {
   ceShade: 'Corridor & Elbow shading',
   ceCorridorCorner: 'Corridor corner pair',
   ceElbowCorner: 'Elbow corner pair',
+  ceElbowSideCap: 'Elbow capped side',
   ceDiagChain: 'Diagonal Corridor–Elbow chain',
   ceNoSmallLoop: 'Corridor / Elbow avoids early loop',
 

@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   compile, solve, initialState, toCsv, parseCsv, symmetryKey,
-  E_ON, FACE_IN, FACE_OUT,
+  E_ON, E_OFF, FACE_IN, FACE_OUT,
 } from '../js/logic.js';
 import { corridorElbowStates, autoXCorridorElbow } from '../js/variants/corridorelbow.js';
+import { findCeElbowSideCap } from '../js/variants/corridorelbow_rules.js';
 import { RULES, rate } from '../js/rating.js';
 import { explainStep } from '../js/explain.js';
 import { generatePuzzle, makeRng } from '../js/generator.js';
@@ -213,4 +214,25 @@ test('generatePuzzle corridorelbow produces unique, rated full-board puzzles wit
     const exp = explainStep(P, step);
     assert.ok(exp && exp.text && !/obvious/i.test(exp.text), `clean explanation for ${step.rule}: ${exp?.text}`);
   }
+});
+
+test('ceElbowSideCap crosses out an Elbow side whose two corners both have outer segments entering them', () => {
+  // 5x5 board with Elbow at face (1,1) (corners B2, C2, C3, B3). Outer segments enter B2 (A2-B2) and B3 (A3-B3).
+  // Drawing B2-B3 (west side) would cap both B2 and B3 and block both north (B2-C2) and south (B3-C3)!
+  const P = compile({
+    name: 'CE-SIDE-CAP', rows: 5, cols: 5, clues: [], fullBoard: true,
+    corridorelbow: [{ r: 1, c: 1, t: 'E' }],
+  });
+  const st = initialState(P);
+  st.e[P.ed[(1 * 5 + 0) * 4 + 1]] = E_ON; // A2-B2
+  st.e[P.ed[(2 * 5 + 0) * 4 + 1]] = E_ON; // A3-B3
+  const hits = findCeElbowSideCap(P, st);
+  assert.equal(hits.length, 1);
+  const f = 1 * 4 + 1;
+  const westEdge = P.faceEdges[f * 4 + 3];
+  const eastEdge = P.faceEdges[f * 4 + 1];
+  assert.ok(hits[0].sets.some(([k, x, v]) => k === 'e' && x === westEdge && v === E_OFF));
+  assert.ok(hits[0].sets.some(([k, x, v]) => k === 'e' && x === eastEdge && v === E_ON));
+  const exp = explainStep(P, { rule: 'ceElbowSideCap', sets: hits[0].sets, info: hits[0].info }, st);
+  assert.ok(exp.text.includes('B2') && exp.text.includes('B3'), exp.text);
 });
