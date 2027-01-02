@@ -62,13 +62,22 @@ test('normalizeRecipe enforces mutual exclusions, large-board caps, legacy clean
   assert.equal(r5.balance, 'unnumbered', 'All 4 vertex clue shapes combine freely, including unnumbered balance + masyu');
 });
 
-test('validateRecipe rejects empty recipes and odd full-board grids', () => {
+test('validateRecipe rejects empty recipes, odd full-board grids, vslither+fullBoard, and solo crosses', () => {
   const emptyErr = validateRecipe({ circle: 'none', midloop: false, slither: false });
   assert.ok(emptyErr && emptyErr.length > 0);
 
   const oddFullErr = validateRecipe({ rows: 7, cols: 7, circle: 'masyu', fullBoard: true });
   assert.ok(oddFullErr && oddFullErr.includes('even'));
 
+  const vslFullErr = validateRecipe({ rows: 8, cols: 8, masyu: 'none', vslither: true, fullBoard: true });
+  assert.ok(vslFullErr && vslFullErr.includes('Vertex Slitherlink'));
+
+  const soloCrossErr = validateRecipe({ rows: 8, cols: 8, masyu: 'none', givens: 'crosses', fullBoard: false });
+  assert.ok(soloCrossErr && soloCrossErr.includes('×-only'));
+
+  // Crosses are valid with fullBoard or alongside another clue element
+  assert.equal(validateRecipe({ rows: 8, cols: 8, masyu: 'none', givens: 'crosses', fullBoard: true }), null);
+  assert.equal(validateRecipe({ rows: 8, cols: 8, masyu: 'wb', givens: 'crosses', fullBoard: false }), null);
   assert.equal(validateRecipe(BUILDER_DEFAULTS), null);
 });
 
@@ -272,5 +281,50 @@ test('custom generator produces unique, balanced Turncoat vertex and face hybrid
     assert.equal(ex.count, 1, `Turncoat hybrid #${i} must be unique`);
     const rt = rate(res.puzzle);
     assert.equal(rt.tier, res.puzzle.tier, `Turncoat hybrid #${i} tier matches live rate()`);
+  }
+});
+
+test('custom generator finishes slow builtins like balance-unnumbered and keeps mixed-size hybrids balanced', () => {
+  // Slow builtin style must not get truncated mid-prune by an overly tight burstMs slice
+  const bal = generateCustomPuzzle(
+    { rows: 8, cols: 8, masyu: 'none', balance: 'unnumbered', targetTier: 'Any', budgetMs: GEN_BUDGET },
+    { seed: 174 },
+  );
+  assert.equal(bal.error, null);
+  assert.ok(bal.puzzle, 'balance:unnumbered should succeed within budget');
+  assert.equal(bal.exact, true);
+  assert.equal(solve(bal.puzzle, { limit: 2, maxNodes: 150000 }).count, 1);
+
+  // Oversized pools (face clues / givens) paired with smaller vertex pools must prune in balance
+  const pairs = [
+    {
+      label: 'geradeweg + vslither',
+      recipe: { rows: 8, cols: 8, masyu: 'none', geradeweg: true, vslither: true, targetTier: 'Medium', budgetMs: GEN_BUDGET },
+      counts: (P) => [P.geradeweg.length, P.vslither.length],
+    },
+    {
+      label: 'balance + uchisoto',
+      recipe: { rows: 8, cols: 8, masyu: 'none', balance: 'wb', uchisoto: true, targetTier: 'Medium', budgetMs: GEN_BUDGET },
+      counts: (P) => [P.balance.length, P.inout.length],
+    },
+    {
+      label: 'shingoki + corral',
+      recipe: { rows: 8, cols: 8, masyu: 'none', shingoki: 'wb', corral: 'in', targetTier: 'Medium', budgetMs: GEN_BUDGET },
+      counts: (P) => [P.shingoki.length, P.corral.length],
+    },
+    {
+      label: 'slither + givens',
+      recipe: { rows: 8, cols: 8, masyu: 'none', slither: 'standard', givens: 'both', targetTier: 'Medium', budgetMs: GEN_BUDGET },
+      counts: (P) => [P.slither.length, P.givens.length],
+    },
+  ];
+  for (let i = 0; i < pairs.length; i++) {
+    const { label, recipe, counts } = pairs[i];
+    const res = generateCustomPuzzle(recipe, { seed: 5150 + i * 29 });
+    assert.equal(res.error, null, `${label} error`);
+    assert.ok(res.puzzle, `${label} should generate a puzzle`);
+    assert.equal(res.exact, true, `${label} should be exact`);
+    const [a, b] = counts(res.puzzle);
+    assert.ok(Math.min(a, b) >= 3, `${label} should stay balanced (got ${a} vs ${b})`);
   }
 });

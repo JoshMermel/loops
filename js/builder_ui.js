@@ -445,7 +445,10 @@ export function wireBuilderUI({
       makePill({
         label: 'Vertex Slitherlink',
         active: norm.vslither,
-        disabled: searching,
+        disabled: searching || (norm.fullBoard && !norm.vslither),
+        title: norm.fullBoard && !norm.vslither
+          ? 'Not available with Full board (every square would be 4)'
+          : '',
         onClick: () => setRecipe({ vslither: !norm.vslither }),
       }),
       makePill({
@@ -456,7 +459,7 @@ export function wireBuilderUI({
           const next = !norm.corridorelbow;
           const patch = { corridorelbow: next };
           // Standalone Corridor & Elbow needs visit-every-dot (fullBoard)
-          if (next && !norm.fullBoard) patch.fullBoard = true;
+          if (next && !norm.fullBoard && !norm.vslither && !caps.isLarge) patch.fullBoard = true;
           setRecipe(patch);
         },
       }),
@@ -540,11 +543,16 @@ export function wireBuilderUI({
     const fullRow = el('div', 'bld-row');
     fullRow.append(el('span', 'bld-label', 'Full board'));
     const fullPills = el('div', 'bld-pills');
+    const fullBlockedByVslither = norm.vslither && !norm.fullBoard;
     fullPills.append(makePill({
       label: 'Visit every dot',
       active: norm.fullBoard,
-      disabled: searching || caps.isLarge,
-      title: caps.isLarge ? 'Full-board loops are available on boards up to 12×12' : '',
+      disabled: searching || caps.isLarge || fullBlockedByVslither,
+      title: caps.isLarge
+        ? 'Full-board loops are available on boards up to 12×12'
+        : fullBlockedByVslither
+          ? 'Not available with Vertex Slitherlink (every square would be 4)'
+          : '',
       onClick: () => setRecipe({ fullBoard: !norm.fullBoard }),
     }));
     fullRow.append(fullPills);

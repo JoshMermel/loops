@@ -280,8 +280,24 @@ test('wireBuilderUI synchronizes recipe controls, handles exact/fallback/cancel/
     assert.equal(ui.getRecipe().slither, 'odd');
     findBtn(bodyEl, 'Vertex Slitherlink').click();
     assert.equal(ui.getRecipe().vslither, true);
+    assert.equal(findBtn(bodyEl, 'Visit every dot').disabled, true, 'Vertex Slitherlink disables Full board');
+    findBtn(bodyEl, 'Corridor & Elbow ⫽').click();
+    assert.equal(ui.getRecipe().corridorelbow, true);
+    assert.equal(ui.getRecipe().fullBoard, false, 'Corridor & Elbow does not force Full board when Vertex Slitherlink is active');
     findBtn(bodyEl, 'Switchback ⚡').click();
     assert.equal(ui.getRecipe().switchback, true);
+    findBtn(footerEl, 'Reset').click();
+
+    // 3b. Full board disables Vertex Slitherlink; solo ×-only shows validation banner until Full board is enabled
+    findBtn(bodyEl, 'Visit every dot').click();
+    assert.equal(findBtn(bodyEl, 'Vertex Slitherlink').disabled, true, 'Full board disables Vertex Slitherlink');
+    findBtn(footerEl, 'Reset').click();
+    findBtn(bodyEl, 'Masyu ○').click(); // turn Masyu off
+    findBtn(bodyEl, '× only').click();
+    assert.equal(findBtn(footerEl, 'Generate puzzle').disabled, true, 'solo ×-only disables Generate puzzle');
+    assert.ok(footerEl.textContent.includes('×-only'), 'solo ×-only shows validation warning');
+    findBtn(bodyEl, 'Visit every dot').click();
+    assert.equal(findBtn(footerEl, 'Generate puzzle').disabled, false, 'Full board + ×-only re-enables Generate puzzle');
     findBtn(footerEl, 'Reset').click();
 
     // 4. Exact-match generation closes modal and calls onPuzzleReady

@@ -186,6 +186,12 @@ export function validateRecipe(rawRecipe) {
   const recipe = normalizeRecipe(rawRecipe);
   const active = activeElementsOf(recipe);
   if (!active.length) return 'Pick at least one puzzle element (or Pre-filled marks).';
+  if (recipe.vslither && recipe.fullBoard) {
+    return 'Vertex Slitherlink cannot be combined with Visit every dot (full board), because every square would trivially be 4.';
+  }
+  if (active.length === 1 && active[0] === 'givens' && recipe.givens === 'crosses' && !recipe.fullBoard) {
+    return '×-only marks need Visit every dot (full board) or another puzzle element.';
+  }
   if (recipe.fullBoard && (recipe.rows * recipe.cols) % 2 === 1 && !recipe.swiss && recipe.castle === 'none') {
     return 'Visit-every-dot (full board) loops require an even number of dots — change rows or cols so rows × cols is even.';
   }
@@ -1181,8 +1187,15 @@ export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed =
   const { maxTier: sizeMaxTier } = sizeCapsFor(recipe.rows, recipe.cols);
   const effectiveCeiling = wantTier || sizeMaxTier;
   if (builtinSingle || isAnySymBuiltin) {
-    // Run short bursts so we can emit live progress & honor cancellation/timeout cleanly
-    const burstMs = Math.min(1800, Math.max(800, Math.floor(recipe.budgetMs / 4)));
+    // Only slice into bursts when rotating symmetry ('any') or targeting a specific tier
+    // (for progress + halfway fallback). For unconstrained single-style runs, pass the full
+    // remaining budget so slower styles (e.g. balance-unnumbered) aren't aborted mid-prune.
+    const burstMs = (!wantTier && !isAnySymBuiltin)
+      ? recipe.budgetMs
+      : Math.min(
+        recipe.budgetMs,
+        Math.min(isAnySymBuiltin ? 3000 : 4500, Math.max(2500, Math.floor(recipe.budgetMs * 0.45))),
+      );
     while (Date.now() < deadline) {
       attempts++;
       const sym = pickSymLayout(recipe, rand);
@@ -1221,7 +1234,7 @@ export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed =
           targetMix: spec.targetMix,
           targetTier: null,
           maxTier: sizeMaxTier,
-          budgetMs: Math.min(1200, Math.max(300, deadline - Date.now())),
+          budgetMs: Math.min(2500, Math.max(300, deadline - Date.now())),
           name: `${namePrefix}-${baseSeed % 10000}`,
         });
         if (fb) {
@@ -1253,34 +1266,60 @@ export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed =
   const effectiveMaxTier = maxTierIdx;
   const isWithin = (r) => r.solved && TIERS.indexOf(r.tier) <= effectiveMaxTier;
 
-  // Normalized target weights map (sums to 1.0) for orderUnitsByMix
+  // Normalized target weights map (sums to 1.0) matching every subKey emitted by extractComposableUnits
   const rawWeights = {};
   let totalW = 0;
   for (const el of active) {
     const w = Math.max(0.2, Number(recipe.weights[el] ?? 3));
-    if (el === 'masyu' && recipe.masyu === 'gray') {
-      rawWeights['masyu:G'] = w * 0.35;
-      rawWeights['masyu:B'] = w * 0.65 * recipe.circleMix;
-      rawWeights['masyu:W'] = w * 0.65 * (1 - recipe.circleMix);
-    } else if (el === 'shingoki' && recipe.shingoki === 'gray') {
-      rawWeights['shingoki:G'] = w * 0.35;
-      rawWeights['shingoki:B'] = w * 0.65 * recipe.circleMix;
-      rawWeights['shingoki:W'] = w * 0.65 * (1 - recipe.circleMix);
-    } else if ((el === 'masyu' && recipe.masyu === 'wb')
-      || (el === 'shingoki' && recipe.shingoki === 'wb')
-      || (el === 'balance' && (recipe.balance === 'wb' || recipe.balance === 'unnumbered'))) {
-      rawWeights[`${el}:B`] = w * recipe.circleMix;
-      rawWeights[`${el}:W`] = w * (1 - recipe.circleMix);
-    } else if (el === 'corral' && recipe.corral === 'inout') {
-      rawWeights['corral:I'] = w * 0.5;
-      rawWeights['corral:O'] = w * 0.5;
-    } else if (el === 'corral' && recipe.corral === 'inout-gray') {
-      rawWeights['corral:G'] = w * 0.35;
-      rawWeights['corral:I'] = w * 0.325;
-      rawWeights['corral:O'] = w * 0.325;
-    } else if (el === 'castle' && recipe.castle === 'mixed') {
-      rawWeights['castle:W'] = w * 0.5;
-      rawWeights['castle:B'] = w * 0.5;
+    if (el === 'masyu') {
+      if (recipe.masyu === 'gray') {
+        rawWeights['masyu:G'] = w * 0.35;
+        rawWeights['masyu:B'] = w * 0.65 * recipe.circleMix;
+        rawWeights['masyu:W'] = w * 0.65 * (1 - recipe.circleMix);
+      } else if (recipe.masyu === 'wb') {
+        rawWeights['masyu:B'] = w * recipe.circleMix;
+        rawWeights['masyu:W'] = w * (1 - recipe.circleMix);
+      } else if (recipe.masyu === 'white') rawWeights['masyu:W'] = w;
+      else if (recipe.masyu === 'black') rawWeights['masyu:B'] = w;
+      else rawWeights['masyu:G'] = w;
+    } else if (el === 'shingoki') {
+      if (recipe.shingoki === 'gray') {
+        rawWeights['shingoki:G'] = w * 0.35;
+        rawWeights['shingoki:B'] = w * 0.65 * recipe.circleMix;
+        rawWeights['shingoki:W'] = w * 0.65 * (1 - recipe.circleMix);
+      } else if (recipe.shingoki === 'wb') {
+        rawWeights['shingoki:B'] = w * recipe.circleMix;
+        rawWeights['shingoki:W'] = w * (1 - recipe.circleMix);
+      } else if (recipe.shingoki === 'white') rawWeights['shingoki:W'] = w;
+      else if (recipe.shingoki === 'black') rawWeights['shingoki:B'] = w;
+      else rawWeights['shingoki:G'] = w;
+    } else if (el === 'balance') {
+      if (recipe.balance === 'wb' || recipe.balance === 'unnumbered') {
+        rawWeights['balance:B'] = w * recipe.circleMix;
+        rawWeights['balance:W'] = w * (1 - recipe.circleMix);
+      } else if (recipe.balance === 'white') rawWeights['balance:W'] = w;
+      else rawWeights['balance:B'] = w;
+    } else if (el === 'corral') {
+      if (recipe.corral === 'inout') {
+        rawWeights['corral:I'] = w * 0.5;
+        rawWeights['corral:O'] = w * 0.5;
+      } else if (recipe.corral === 'inout-gray') {
+        rawWeights['corral:G'] = w * 0.35;
+        rawWeights['corral:I'] = w * 0.325;
+        rawWeights['corral:O'] = w * 0.325;
+      } else if (recipe.corral === 'out') rawWeights['corral:O'] = w;
+      else if (recipe.corral === 'gray') rawWeights['corral:G'] = w;
+      else rawWeights['corral:I'] = w;
+    } else if (el === 'castle') {
+      if (recipe.castle === 'mixed') {
+        rawWeights['castle:W'] = w * 0.5;
+        rawWeights['castle:B'] = w * 0.5;
+      } else if (recipe.castle === 'white') rawWeights['castle:W'] = w;
+      else if (recipe.castle === 'black') rawWeights['castle:B'] = w;
+      else rawWeights['castle:G'] = w;
+    } else if (el === 'uchisoto') {
+      rawWeights['uchisoto:I'] = w * 0.5;
+      rawWeights['uchisoto:O'] = w * 0.5;
     } else if (el === 'turncoat') {
       rawWeights['turncoat:A'] = w * 0.5;
       rawWeights['turncoat:B'] = w * 0.5;
@@ -1293,9 +1332,12 @@ export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed =
     } else if (el === 'corridorelbow') {
       rawWeights['corridorelbow:C'] = w * 0.5;
       rawWeights['corridorelbow:E'] = w * 0.5;
-    } else if (el === 'givens' && recipe.givens === 'both') {
-      rawWeights['givens:1'] = w * 0.5;
-      rawWeights['givens:0'] = w * 0.5;
+    } else if (el === 'givens') {
+      if (recipe.givens === 'both') {
+        rawWeights['givens:1'] = w * 0.5;
+        rawWeights['givens:0'] = w * 0.5;
+      } else if (recipe.givens === 'segments') rawWeights['givens:1'] = w;
+      else rawWeights['givens:0'] = w;
     } else {
       rawWeights[el] = w;
     }
@@ -1485,20 +1527,87 @@ export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed =
       return pairs.map((p) => p.act);
     };
 
+    // Live-surplus generator for Pass 0 / Pass 1: always picks the next untried action from
+    // whichever subKey currently has the largest surplus above its target weight so oversized
+    // pools (face clues, givens) drain down to parity and then prune alongside smaller pools.
+    const iterBalancedActions = function* iterBalancedActions() {
+      const buckets = new Map();
+      const pushBucket = (sk, act) => {
+        let arr = buckets.get(sk);
+        if (!arr) { arr = []; buckets.set(sk, arr); }
+        arr.push(act);
+      };
+      for (const idx of activeIdxs()) pushBucket(ordered[idx].subKey, idx);
+      const pairs = buildTcPairActions();
+      for (let pi = 0; pi < pairs.length; pi++) {
+        pushBucket((pi & 1) === 0 ? 'turncoat:A' : 'turncoat:B', pairs[pi]);
+      }
+      const keys = [...buckets.keys()];
+      for (const sk of keys) shuffle(buckets.get(sk), rand);
+      while (true) {
+        let totalLive = 0;
+        for (const sk in subCounts) totalLive += subCounts[sk];
+        if (totalLive <= 0) break;
+        let bestKey = null;
+        let bestScore = -Infinity;
+        for (let k = 0; k < keys.length; k++) {
+          const sk = keys[k];
+          const arr = buckets.get(sk);
+          if (!arr.length) continue;
+          const score = ((subCounts[sk] || 0) / totalLive) - (targetWeights[sk] ?? 0) + (rand() - 0.5) * 0.04;
+          if (score > bestScore) { bestScore = score; bestKey = sk; }
+        }
+        if (bestKey === null) break;
+        yield buckets.get(bestKey).pop();
+      }
+    };
+
+    // Simulated-drain interleaved ordering for Pass 2 (returns an array with .length for rollback).
     const buildMixedActions = () => {
-      const rem = activeIdxs().map((idx) => ({ act: idx, subKey: ordered[idx].subKey }));
-      const pairs = buildTcPairActions().map((act, pi) => ({ act, subKey: (pi & 1) === 0 ? 'turncoat:A' : 'turncoat:B' }));
-      return orderUnitsByMix(rem.concat(pairs), (u) => u.subKey, targetWeights, rand).map((u) => u.act);
+      const buckets = new Map();
+      const simCount = Object.create(null);
+      let simTotal = 0;
+      const pushBucket = (sk, act) => {
+        let arr = buckets.get(sk);
+        if (!arr) { arr = []; buckets.set(sk, arr); }
+        arr.push(act);
+        simCount[sk] = (simCount[sk] || 0) + 1;
+        simTotal++;
+      };
+      for (const idx of activeIdxs()) pushBucket(ordered[idx].subKey, idx);
+      const pairs = buildTcPairActions();
+      for (let pi = 0; pi < pairs.length; pi++) {
+        pushBucket((pi & 1) === 0 ? 'turncoat:A' : 'turncoat:B', pairs[pi]);
+      }
+      const keys = [...buckets.keys()];
+      for (const sk of keys) shuffle(buckets.get(sk), rand);
+      const out = [];
+      while (simTotal > 0) {
+        let bestKey = null;
+        let bestScore = -Infinity;
+        for (let k = 0; k < keys.length; k++) {
+          const sk = keys[k];
+          const cnt = simCount[sk];
+          if (!cnt) continue;
+          const score = (cnt / simTotal) - (targetWeights[sk] ?? 0) + (rand() - 0.5) * 0.04;
+          if (score > bestScore) { bestScore = score; bestKey = sk; }
+        }
+        if (bestKey === null) break;
+        out.push(buckets.get(bestKey).pop());
+        simCount[bestKey]--;
+        simTotal--;
+      }
+      return out;
     };
 
     let provedSol = p0.provedSol;
     if (p0.baseTight) {
-      const r0 = pruneRulePass(buildMixedActions(), {
+      const r0 = pruneRulePass(iterBalancedActions(), {
         deadline, canAct, applyAct, compileCurrent, mode: 'propagate', initProvedSol: provedSol,
       });
       provedSol = r0.provedSol;
     }
-    const r1 = pruneRulePass(buildMixedActions(), {
+    const r1 = pruneRulePass(iterBalancedActions(), {
       deadline, canAct, applyAct, compileCurrent, mode: 'rules', fastUpto, initProvedSol: provedSol,
     });
     provedSol = r1.provedSol;
