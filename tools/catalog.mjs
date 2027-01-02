@@ -1687,17 +1687,17 @@ addMultiTierBook({
 
 addMultiTierBook({
   id: 'switchback-8x8',
-  name: 'Switchback',
-  label: '⚡ Switchback',
+  name: 'Switchback (8×8)',
+  label: '⚡ Switchback (8×8)',
   group: 'Loops Originals',
   sub: 'Switchback',
   tiers: '25,200,200,50',
   warmupCount: 25,
   expertPlus: 10,
-  bonusCounts: [10, 24],
+  bonusCount: 10,
   balanceGroups: true,
   groupWeights: { switchback_8x8: 9, switchback_skew_8x8: 2 },
-  blurb: '25 gentle 6×6 warm-ups followed by 475 8×8 Switchback puzzles (Beginner through Expert), plus Expert+ and 10×10 / 10×16 bonus finales.',
+  blurb: '25 gentle 6×6 warm-ups followed by 475 8×8 Switchback puzzles (Beginner through Expert), plus Expert+ and oversized 10×10 bonus finales.',
   warmupPools: [{ group: 'labs-switchback', pool: 'intro_switchback_6x6', cols: 6, rows: 6, style: 'switchback', tier: 'Beginner', total: 30, budgetSec: 60, perPuzzleMs: 6000 }],
   pools: [
     { group: 'labs-switchback', pool: 'switchback_8x8', cols: 8, rows: 8, style: 'switchback', needs: [65, 250, 250, 65], budgetSec: 900, perPuzzleMs: 10000 },
@@ -1706,7 +1706,26 @@ addMultiTierBook({
   expertPlusPools: [{ group: 'labs-switchback', pool: 'switchback_8x8', cols: 8, rows: 8, style: 'switchback', tier: 'Expert+', totalTier: 12, budgetSec: 60, perPuzzleMs: 15000 }],
   bonusPools: [
     { group: 'labs-switchback', pool: 'switchback_10x10', cols: 10, rows: 10, style: 'switchback', total: 14, budgetSec: 300, perPuzzleMs: 15000 },
-    { group: 'labs-switchback-large', pool: 'switchback_10x16', cols: 10, rows: 16, style: 'switchback', needs: [3, 2, 13, 6], budgetSec: 420, perPuzzleMs: 25000 },
+  ],
+});
+
+addMultiTierBook({
+  id: 'switchback-10x16',
+  name: 'Switchback (10×16)',
+  label: '⚡ Large (10×16)',
+  group: 'Loops Originals',
+  sub: 'Switchback',
+  tiers: '50,200,200,50',
+  expertPlus: 10,
+  balanceGroups: true,
+  groupWeights: { switchback_10x16: 9, switchback_skew_10x16: 2 },
+  blurb: '500 large 10×16 Switchback puzzles (Beginner through Expert), plus Expert+ bonus finales — mixing balanced and skewed-symbol boards.',
+  pools: [
+    { group: 'labs-switchback-large', pool: 'switchback_10x16', cols: 10, rows: 16, style: 'switchback', needs: [46, 175, 175, 46], budgetSec: 900, perPuzzleMs: 18000 },
+    { group: 'labs-switchback-large', pool: 'switchback_skew_10x16', cols: 10, rows: 16, style: 'switchback-skew', needs: [10, 40, 40, 12], budgetSec: 600, perPuzzleMs: 18000 },
+  ],
+  expertPlusPools: [
+    { group: 'labs-switchback-large', pool: 'switchback_10x16', cols: 10, rows: 16, style: 'switchback', tier: 'Expert+', totalTier: 12, budgetSec: 90, perPuzzleMs: 25000 },
   ],
 });
 

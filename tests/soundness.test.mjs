@@ -118,7 +118,7 @@ const SAMPLE_BOOK_IDS = [
   'balance-8x8-hard', 'balance-unnumbered-8x8',
   'blockslither-jigsaw-8x8', 'blockslither-jigsaw-10x10', 'blockslither-pentomino', 'blockslither-quad-12x12',
   'myopia-8x8', 'simple-uchisoto-8x8',
-  'entryexit-8x8', 'doubleback-8x8', 'detour-8x8', 'dotchi-8x8', 'waterwalk-8x8', 'vslither-7x7', 'mukkonn-8x8', 'maxiloop-8x8', 'switchback-8x8', 'innieoutie-8x8', 'turncoat-8x8', 'turncoat-gray-8x8', 'corridorelbow-8x8',
+  'entryexit-8x8', 'doubleback-8x8', 'detour-8x8', 'dotchi-8x8', 'waterwalk-8x8', 'vslither-7x7', 'mukkonn-8x8', 'maxiloop-8x8', 'switchback-8x8', 'switchback-10x16', 'innieoutie-8x8', 'turncoat-8x8', 'turncoat-gray-8x8', 'corridorelbow-8x8',
   'hybrid-corral-slither', 'hybrid-castle-masyu',
 ];
 

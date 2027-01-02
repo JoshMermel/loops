@@ -4461,20 +4461,37 @@
     },
     {
       "id": "switchback-8x8",
-      "name": "Switchback",
-      "label": "⚡ Switchback",
+      "name": "Switchback (8×8)",
+      "label": "⚡ Switchback (8×8)",
       "file": "data/switchback-8x8.csv",
-      "count": 544,
-      "v": "78e06bddb2",
+      "count": 520,
+      "v": "83e28f850e",
       "tiers": {
-        "Beginner": 53,
-        "Medium": 201,
-        "Hard": 215,
-        "Expert": 75
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 201,
+        "Expert": 69
       },
       "group": "Loops Originals",
       "sub": "Switchback",
-      "blurb": "25 gentle 6×6 warm-ups followed by 475 8×8 Switchback puzzles (Beginner through Expert), plus Expert+ and 10×10 / 10×16 bonus finales."
+      "blurb": "25 gentle 6×6 warm-ups followed by 475 8×8 Switchback puzzles (Beginner through Expert), plus Expert+ and oversized 10×10 bonus finales."
+    },
+    {
+      "id": "switchback-10x16",
+      "name": "Switchback (10×16)",
+      "label": "⚡ Large (10×16)",
+      "file": "data/switchback-10x16.csv",
+      "count": 501,
+      "v": "06d7b6bb8d",
+      "tiers": {
+        "Beginner": 50,
+        "Medium": 200,
+        "Hard": 200,
+        "Expert": 51
+      },
+      "group": "Loops Originals",
+      "sub": "Switchback",
+      "blurb": "500 large 10×16 Switchback puzzles (Beginner through Expert), plus Expert+ bonus finales — mixing balanced and skewed-symbol boards."
     },
     {
       "id": "innieoutie-8x8",

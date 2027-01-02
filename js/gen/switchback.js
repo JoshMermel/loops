@@ -1,9 +1,9 @@
 // Switchback puzzle generator (pure Node/worker solution-first generator).
 // Produces verified, human-rated Switchback puzzles with diagonal Hairpin ('U') and Chicane ('S') badges.
-import { compile, solve, E_ON } from '../logic.js';
+import { compile, solve, initialState, propagate, E_ON, E_UNKNOWN } from '../logic.js';
 import { rate, solvedByRules, FIRST_LOOKAHEAD, TIERS } from '../rating.js';
 import {
-  randomLoop, randomSymmetricLoop, clueOrbitKeys, tightLoop, shuffle,
+  makeDualGrid, randomLoop, randomSymmetricLoop, clueOrbitKeys, tightLoop, shuffle,
   BEGINNER_UPTO, MEDIUM_UPTO,
   checkFullPoolSolvable, pruneRulePass, pruneExactWithRollback,
   rateMatchesTarget, verifyUniqueSolution, attachPuzzleMeta,
@@ -72,6 +72,74 @@ export function allowedSwitchback(rows, cols, edges, grid = null) {
   return out;
 }
 
+/**
+ * Switchback-aware dual-face annealing: optimizes a connected loop directly against
+ * `allowedSwitchback` + Switchback `propagate()` so large grids (e.g. 10x16) achieve
+ * ~100% full-pool uniqueness and cover Beginner through Expert cleanly.
+ */
+function tightSwitchbackLoop(rows, cols, rng, emptyGrid, maxSteps = 380) {
+  const { fr, fc, F, inS, canToggle, toEdges } = makeDualGrid(rows, cols);
+  inS[((rng() * fr) | 0) * fc + ((rng() * fc) | 0)] = 1;
+  let faceCount = 1;
+  const wantFrac = 0.40 + 0.24 * rng();
+  for (let k = 0; k < Math.max(80, F * 12); k++) {
+    const r = (rng() * fr) | 0, c = (rng() * fc) | 0, idx = r * fc + c;
+    const frac = faceCount / F;
+    if (!inS[idx] && frac > wantFrac + 0.14 && rng() < 0.72) continue;
+    if (inS[idx] && frac < wantFrac - 0.14 && rng() < 0.72) continue;
+    if (inS[idx] && faceCount <= 2) continue;
+    if (!canToggle(r, c)) continue;
+    inS[idx] ^= 1;
+    faceCount += inS[idx] ? 1 : -1;
+  }
+  const N = rows * cols;
+  const minLoop = Math.floor(N * 0.58);
+  const reqQuad = rows >= 10 && cols >= 10 ? 0.35 : 0;
+  const evalNow = () => {
+    const res = toEdges();
+    const sb = allowedSwitchback(rows, cols, res.edges, emptyGrid);
+    const P = compile({ name: 'sb_tl', rows, cols, clues: [], switchback: sb });
+    const st = initialState(P);
+    propagate(P, st);
+    const unk = [];
+    for (let x = 0; x < P.numEdges; x++) if (P.edgeA[x] >= 0 && st.e[x] === E_UNKNOWN) unk.push(x);
+    let pen = (res.loopCells < minLoop ? (minLoop - res.loopCells) * 2 : 0) + res.emptyBorders * 8;
+    if (reqQuad > 0 && res.quadFills) {
+      for (let q = 0; q < 4; q++) {
+        if (res.quadFills[q] < reqQuad) pen += Math.ceil((reqQuad - res.quadFills[q]) * res.qTot[q]) * 2;
+      }
+    }
+    return { score: unk.length + pen, unk, P, res };
+  };
+  let cur = evalNow();
+  for (let step = 0; step < maxSteps && cur.score > 0; step++) {
+    let r, c;
+    if (cur.unk.length > 0 && rng() < 0.8) {
+      const x = cur.unk[(rng() * cur.unk.length) | 0];
+      const a = cur.P.edgeA[x];
+      const ar = (a / cols) | 0, ac = a % cols;
+      r = Math.max(0, Math.min(fr - 1, ar - (rng() < 0.5 ? 1 : 0)));
+      c = Math.max(0, Math.min(fc - 1, ac - (rng() < 0.5 ? 1 : 0)));
+    } else {
+      r = (rng() * fr) | 0;
+      c = (rng() * fc) | 0;
+    }
+    const idx = r * fc + c;
+    if (inS[idx] && faceCount <= 2) continue;
+    if (!canToggle(r, c)) continue;
+    inS[idx] ^= 1;
+    faceCount += inS[idx] ? 1 : -1;
+    const nxt = evalNow();
+    if (nxt.score <= cur.score || (nxt.score <= cur.score + 4 && rng() < 0.08)) {
+      cur = nxt;
+    } else {
+      inS[idx] ^= 1;
+      faceCount += inS[idx] ? 1 : -1;
+    }
+  }
+  return cur.res;
+}
+
 const SB_PARITY_RULES = [
   'sbAdjOpposite', 'sbOppositeBlocker', 'sbOppositeRuns', 'sbFarEndTurn',
   'sbFarEndNext', 'sbOneSidedAxis', 'sbEndCaps', 'sbFarEndStop', 'sbForcedEndSide',
@@ -135,7 +203,7 @@ function generateSkewedSwitchbackPuzzle({
   const fr = rows - 1, fc = cols - 1;
   const pruneNodeCap = N >= 100 ? 18000 : 12000;
   const isWithin = (r) => (allowUnsolved && !r.solved) || (r.solved && TIERS.indexOf(r.tier) <= effectiveMaxTier);
-  const fastUpto = beginnerOnly ? BEGINNER_UPTO : mediumOnly ? MEDIUM_UPTO : FIRST_LOOKAHEAD;
+  const fastUpto = beginnerOnly ? BEGINNER_UPTO : (mediumOnly || (N >= 100 && !wantUnsolved)) ? MEDIUM_UPTO : FIRST_LOOKAHEAD;
   const deepStrip = stripMode === 'deep' || wantUnsolved || targetTier === 'Expert' || targetTier === 'Hard';
   const minClues = N >= 64 ? 6 : 4;
   const minMinority = N >= 64 ? 2 : 1;
@@ -158,7 +226,9 @@ function generateSkewedSwitchbackPuzzle({
       steps: Math.max(200, fr * fc * 28),
     };
     const tightProb = N >= 100 ? 1.0 : N >= 81 ? 0.85 : 0.60;
-    const loop = rand() < tightProb ? tightLoop(rows, cols, rand) : randomLoop(rows, cols, rand, loopOpts);
+    const loop = rand() < tightProb
+      ? (N >= 100 ? tightSwitchbackLoop(rows, cols, rand, emptyGrid) : tightLoop(rows, cols, rand))
+      : randomLoop(rows, cols, rand, loopOpts);
     if (!loop || loop.loopCells < Math.max(14, Math.floor(N * 0.55)) || loop.emptyBorders > 0) continue;
 
     const sbInit = allowedSwitchback(rows, cols, loop.edges, emptyGrid);
@@ -244,7 +314,9 @@ function generateSkewedSwitchbackPuzzle({
       applyAct: applyDrop,
       compileCurrent,
       pruneNodeCap,
-      maxStrips: (rem) => (deepStrip ? rem.length : Math.max(2, Math.min(8, Math.ceil(rem.length * 0.45)))),
+      maxStrips: (rem) => (N >= 100
+        ? (deepStrip ? Math.min(rem.length, targetTier === 'Hard' ? 2 : 3) : Math.min(rem.length, 2))
+        : (deepStrip ? rem.length : Math.max(2, Math.min(8, Math.ceil(rem.length * 0.45))))),
       wantUnsolved,
       isWithin,
       beginnerOnly,
@@ -324,7 +396,7 @@ export function generateSwitchbackPuzzle({
   const fr = rows - 1, fc = cols - 1;
   const pruneNodeCap = N >= 100 ? 18000 : 12000;
   const isWithin = (r) => (allowUnsolved && !r.solved) || (r.solved && TIERS.indexOf(r.tier) <= effectiveMaxTier);
-  const fastUpto = beginnerOnly ? BEGINNER_UPTO : mediumOnly ? MEDIUM_UPTO : FIRST_LOOKAHEAD;
+  const fastUpto = beginnerOnly ? BEGINNER_UPTO : (mediumOnly || (N >= 100 && !wantUnsolved)) ? MEDIUM_UPTO : FIRST_LOOKAHEAD;
   const deepStrip = stripMode === 'deep' || wantUnsolved || targetTier === 'Expert' || targetTier === 'Hard';
   const minClues = N >= 64 ? 6 : 4;
   const minEach = N >= 64 ? 3 : 2;
@@ -347,7 +419,9 @@ export function generateSwitchbackPuzzle({
     const tightProb = N >= 100 ? 1.0 : N >= 81 ? 0.85 : 0.55;
     const loop = symLayout
       ? randomSymmetricLoop(rows, cols, rand, symLayout, loopOpts)
-      : (rand() < tightProb ? tightLoop(rows, cols, rand) : randomLoop(rows, cols, rand, loopOpts));
+      : (rand() < tightProb
+        ? (N >= 100 ? tightSwitchbackLoop(rows, cols, rand, emptyGrid) : tightLoop(rows, cols, rand))
+        : randomLoop(rows, cols, rand, loopOpts));
     if (!loop || loop.loopCells < Math.max(14, Math.floor(N * 0.55)) || loop.emptyBorders > 0) continue;
 
     const sbInit = allowedSwitchback(rows, cols, loop.edges, emptyGrid);
@@ -428,7 +502,9 @@ export function generateSwitchbackPuzzle({
       applyAct: applyDropUnit,
       compileCurrent,
       pruneNodeCap,
-      maxStrips: (rem) => (deepStrip ? rem.length : Math.max(2, Math.min(8, Math.ceil(rem.length * 0.45)))),
+      maxStrips: (rem) => (N >= 100
+        ? (deepStrip ? Math.min(rem.length, targetTier === 'Hard' ? 2 : 3) : Math.min(rem.length, 2))
+        : (deepStrip ? rem.length : Math.max(2, Math.min(8, Math.ceil(rem.length * 0.45))))),
       wantUnsolved,
       isWithin,
       beginnerOnly,

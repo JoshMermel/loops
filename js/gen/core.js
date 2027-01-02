@@ -25,7 +25,7 @@ export function shuffle(arr, rng) {
   return arr;
 }
 
-function makeDualGrid(rows, cols) {
+export function makeDualGrid(rows, cols) {
   const fr = rows - 1, fc = cols - 1, F = fr * fc;
   const inS = new Uint8Array(F);
   const at = (r, c) => (r >= 0 && c >= 0 && r < fr && c < fc ? inS[r * fc + c] : 0);
