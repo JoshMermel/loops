@@ -6,7 +6,7 @@ import {
 } from '../logic.js';
 import { TIERS, rate } from '../rating.js';
 import {
-  makeRng, shuffle, randomLoop, randomSymmetricLoop, randomShapedLoop,
+  makeRng, shuffle, randomLoop, tightLoop, randomSymmetricLoop, randomShapedLoop,
   sampleSymmetricFullLoop, swissCheeseVoids,
   BEGINNER_UPTO, MEDIUM_UPTO,
   allowedClues, allowedSlither, allowedMidloop,
@@ -23,7 +23,7 @@ import { allowedShingoki } from './shingoki.js';
 import { allowedBalance } from './balance.js';
 import { allowedSwitchback } from './switchback.js';
 import { allowedInnieOutie } from './innieoutie.js';
-import { allowedTurncoat } from './turncoat.js';
+import { extractTurncoatSegments } from './turncoat.js';
 import { allowedCorridorElbow } from './corridorelbow.js';
 import { allVslitherClues } from './vslither.js';
 import { generatePuzzle } from '../generator.js';
@@ -631,6 +631,14 @@ function sampleLoopForRecipe(recipe, symLayout, rand) {
     if (!res || !res.edges || res.loopCells < minLoopCells) return null;
     return { empty, edges: res.edges, baseVoids: [], castleInit: null };
   }
+  const hasFaceOrEdge = recipe.slither !== 'none' || recipe.vslither || recipe.corridorelbow
+    || recipe.corral !== 'none' || recipe.uchisoto || recipe.myopia !== 'none' || recipe.midloop !== 'none';
+  if ((recipe.turncoat || recipe.switchback) && !hasFaceOrEdge && rand() < 0.78) {
+    const res = tightLoop(rows, cols, rand);
+    if (res && res.loopCells >= minLoopCells && res.emptyBorders === 0) {
+      return { empty, edges: res.edges, baseVoids: [], castleInit: null };
+    }
+  }
   const res = randomLoop(rows, cols, rand, { targetFill: 0.46 + 0.20 * rand(), steps: Math.max(120, fr * fc * 20) });
   if (!res || res.loopCells < minLoopCells) return null;
   return { empty, edges: res.edges, baseVoids: [], castleInit: null };
@@ -743,17 +751,97 @@ function extractComposableUnits(recipe, empty, edges, symLayout, castleInit, ran
     vPoolsByFam.set('innieoutie', new Map(raw.map((data) => [vKey(data.r, data.c), { kind: 'innieoutie', data }])));
     vSubKeyOf.set('innieoutie', (it) => `innieoutie:${it.data.t}`);
   }
+  let tcRawSegs = null;
   if (recipe.turncoat) {
-    const raw = allowedTurncoat(rows, cols, edges).filter((cl) => !usedVertex.has(vKey(cl.r, cl.c)));
+    tcRawSegs = extractTurncoatSegments(rows, cols, edges, empty);
+    const tcPool = new Map();
+    for (let s = 0; s < tcRawSegs.length; s++) {
+      for (const pt of tcRawSegs[s]) {
+        const vk = vKey(pt.r, pt.c);
+        if (!usedVertex.has(vk)) tcPool.set(vk, { kind: 'turncoat', data: { r: pt.r, c: pt.c, t: 'A' } });
+      }
+    }
     vertexFamilies.push('turncoat');
-    vPoolsByFam.set('turncoat', new Map(raw.map((data) => [vKey(data.r, data.c), { kind: 'turncoat', data }])));
+    vPoolsByFam.set('turncoat', tcPool);
     vSubKeyOf.set('turncoat', (it) => `turncoat:${it.data.t}`);
   }
 
+  let tcSegCount = 0;
+  let tcSegColor = null;
+  const finalizeTurncoatItems = (assignedItems, otherFamItems = null) => {
+    const assigned = new Set(assignedItems.map((it) => vKey(it.data.r, it.data.c)));
+    let keptSegs = [];
+    for (let s = 0; s < tcRawSegs.length; s++) {
+      const pts = tcRawSegs[s].filter((pt) => assigned.has(vKey(pt.r, pt.c)));
+      if (pts.length) keptSegs.push(pts);
+    }
+    if (keptSegs.length < 2) return null;
+    if (keptSegs.length % 2 === 1) {
+      let dropIdx = -1;
+      if (symLayout === 'none') {
+        let minLen = Infinity;
+        for (let i = 0; i < keptSegs.length; i++) if (keptSegs[i].length < minLen) minLen = keptSegs[i].length;
+        const cands = [];
+        for (let i = 0; i < keptSegs.length; i++) if (keptSegs[i].length === minLen) cands.push(i);
+        dropIdx = cands[Math.floor(rand() * cands.length)];
+      } else {
+        // Drop a self-symmetric segment (orbit closed within itself) to preserve exact board symmetry
+        const cands = [];
+        for (let i = 0; i < keptSegs.length; i++) {
+          const segKeys = new Set(keptSegs[i].map((pt) => vKey(pt.r, pt.c)));
+          const selfSym = keptSegs[i].every((pt) => clueOrbitKeys(symLayout, rows, cols, pt.r, pt.c).every((ok) => segKeys.has(ok)));
+          if (selfSym) cands.push(i);
+        }
+        if (!cands.length) return null;
+        dropIdx = cands[Math.floor(rand() * cands.length)];
+      }
+      const otherFams = otherFamItems ? vertexFamilies.filter((f) => f !== 'turncoat') : [];
+      for (const pt of keptSegs[dropIdx]) {
+        const vk = vKey(pt.r, pt.c);
+        const elig = otherFams.filter((f) => vPoolsByFam.get(f).has(vk));
+        if (elig.length && symLayout === 'none') {
+          const pickFam = elig[Math.floor(rand() * elig.length)];
+          otherFamItems.get(pickFam).push(vPoolsByFam.get(pickFam).get(vk));
+        } else {
+          usedVertex.delete(vk);
+        }
+      }
+      keptSegs = keptSegs.filter((_, i) => i !== dropIdx);
+    }
+    if (keptSegs.length < 2) return null;
+
+    const flip = rand() < 0.5 ? 1 : 0;
+    tcSegCount = keptSegs.length;
+    tcSegColor = new Uint8Array(tcSegCount);
+    const outItems = [];
+    const colorAt = symLayout !== 'none' ? new Map() : null;
+    for (let s = 0; s < keptSegs.length; s++) {
+      const col = (s + flip) & 1;
+      tcSegColor[s] = col;
+      const t = col === 0 ? 'A' : 'B';
+      for (const pt of keptSegs[s]) {
+        const item = { kind: 'turncoat', data: { r: pt.r, c: pt.c, t }, tcSeg: s };
+        outItems.push(item);
+        if (colorAt) colorAt.set(vKey(pt.r, pt.c), t);
+      }
+    }
+    if (symLayout !== 'none') {
+      for (const it of outItems) {
+        const orb = clueOrbitKeys(symLayout, rows, cols, it.data.r, it.data.c);
+        if (!orb.every((ok) => colorAt.get(ok) === it.data.t)) return null;
+      }
+    }
+    return outItems;
+  };
+
   if (vertexFamilies.length === 1) {
     const fam = vertexFamilies[0];
-    const items = [...vPoolsByFam.get(fam).values()];
+    let items = [...vPoolsByFam.get(fam).values()];
     for (const it of items) usedVertex.add(vKey(it.data.r, it.data.c));
+    if (fam === 'turncoat') {
+      items = finalizeTurncoatItems(items);
+      if (!items) return null;
+    }
     groupByVertexOrbit(fam, items, vSubKeyOf.get(fam));
   } else if (vertexFamilies.length >= 2) {
     // Partition vertex orbits cleanly across all active vertex-clue families weighted by recipe.weights
@@ -782,6 +870,11 @@ function extractComposableUnits(recipe, empty, edges, symLayout, castleInit, ran
         usedVertex.add(k);
         famItems.get(chosen).push(vPoolsByFam.get(chosen).get(k));
       }
+    }
+    if (recipe.turncoat) {
+      const tcItems = finalizeTurncoatItems(famItems.get('turncoat'), famItems);
+      if (!tcItems) return null;
+      famItems.set('turncoat', tcItems);
     }
     for (const fam of vertexFamilies) {
       groupByVertexOrbit(fam, famItems.get(fam), vSubKeyOf.get(fam));
@@ -938,7 +1031,7 @@ function extractComposableUnits(recipe, empty, edges, symLayout, castleInit, ran
     }
   }
 
-  return { units };
+  return { units, tcSegCount, tcSegColor };
 }
 
 /** Sub-keys that must have at least one surviving unit in the finished puzzle for this recipe. */
@@ -1188,6 +1281,18 @@ export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed =
     } else if (el === 'castle' && recipe.castle === 'mixed') {
       rawWeights['castle:W'] = w * 0.5;
       rawWeights['castle:B'] = w * 0.5;
+    } else if (el === 'turncoat') {
+      rawWeights['turncoat:A'] = w * 0.5;
+      rawWeights['turncoat:B'] = w * 0.5;
+    } else if (el === 'switchback') {
+      rawWeights['switchback:U'] = w * 0.5;
+      rawWeights['switchback:S'] = w * 0.5;
+    } else if (el === 'innieoutie') {
+      rawWeights['innieoutie:I'] = w * 0.5;
+      rawWeights['innieoutie:O'] = w * 0.5;
+    } else if (el === 'corridorelbow') {
+      rawWeights['corridorelbow:C'] = w * 0.5;
+      rawWeights['corridorelbow:E'] = w * 0.5;
     } else if (el === 'givens' && recipe.givens === 'both') {
       rawWeights['givens:1'] = w * 0.5;
       rawWeights['givens:0'] = w * 0.5;
@@ -1211,7 +1316,7 @@ export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed =
 
     const extracted = extractComposableUnits(recipe, sampled.empty, sampled.edges, symLayout, sampled.castleInit, rand);
     if (!extracted) continue;
-    const { units } = extracted;
+    const { units, tcSegCount, tcSegColor } = extracted;
     if (!units.length) continue;
 
     const ordered = orderUnitsByMix(units, (u) => u.subKey, targetWeights, rand);
@@ -1224,7 +1329,8 @@ export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed =
 
     // Check full pool solvability (fast reject if even all clues aren't unique)
     const hasNonMasyu = P0.hasSlither || P0.hasVslither || P0.hasMidloop || P0.hasCastle || P0.hasCorral
-      || P0.hasGeradeweg || P0.hasShingoki || P0.hasBalance || P0.hasMyopia || P0.hasInout || P0.hasMaxiloop;
+      || P0.hasGeradeweg || P0.hasShingoki || P0.hasBalance || P0.hasMyopia || P0.hasInout || P0.hasMaxiloop
+      || P0.hasTurncoat || P0.hasSwitchback || P0.hasInnieOutie || P0.hasCorridorElbow;
     const p0 = checkFullPoolSolvable(P0, {
       beginnerOnly,
       mediumOnly,
@@ -1239,12 +1345,29 @@ export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed =
     activeFlags.fill(1);
     const famCounts = Object.create(null);
     const subCounts = Object.create(null);
+    const tcSegActive = tcSegCount > 0 ? new Int16Array(tcSegCount) : null;
     for (let i = 0; i < ordered.length; i++) {
       const f = ordered[i].family;
       const sk = ordered[i].subKey;
       famCounts[f] = (famCounts[f] || 0) + 1;
       subCounts[sk] = (subCounts[sk] || 0) + 1;
+      if (tcSegActive && f === 'turncoat') {
+        for (const it of ordered[i].items) if (it.tcSeg >= 0) tcSegActive[it.tcSeg]++;
+      }
     }
+    const tcAlternationHolds = () => {
+      if (!tcSegActive) return true;
+      let first = -1, prev = -1, count = 0;
+      for (let s = 0; s < tcSegCount; s++) {
+        if (tcSegActive[s] <= 0) continue;
+        const col = tcSegColor[s];
+        if (first < 0) first = col;
+        else if (col === prev) return false;
+        prev = col;
+        count++;
+      }
+      return count >= 2 && first !== prev;
+    };
     // Skip attempts whose full clue pool already lacks a required sub-option (e.g., no outside Corral clues)
     let hasAllRequiredSubs = true;
     for (const rk of requiredSubs) {
@@ -1265,31 +1388,74 @@ export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed =
       for (let i = 0; i < ordered.length; i++) if (activeFlags[i]) sub.push(ordered[i]);
       return compile(makeRaw(sub));
     };
-    // Keep at least 1 unit of every active clue family AND every required sub-option while pruning
-    const canAct = (idx) => {
-      if (!activeFlags[idx]) return false;
-      const f = ordered[idx].family;
-      if (famCounts[f] <= 1) return false;
-      const sk = ordered[idx].subKey;
-      if (requiredSubs.has(sk) && subCounts[sk] <= 1) return false;
-      if (recipe.masyu === 'gray' && (sk === 'masyu:W' || sk === 'masyu:B')
-        && (subCounts['masyu:W'] || 0) + (subCounts['masyu:B'] || 0) <= 1) return false;
-      if (recipe.shingoki === 'gray' && (sk === 'shingoki:W' || sk === 'shingoki:B')
-        && (subCounts['shingoki:W'] || 0) + (subCounts['shingoki:B'] || 0) <= 1) return false;
-      if (recipe.corral === 'inout-gray' && (sk === 'corral:I' || sk === 'corral:O')
-        && (subCounts['corral:I'] || 0) + (subCounts['corral:O'] || 0) <= 1) return false;
-      return true;
-    };
-    const applyAct = (idx) => {
-      activeFlags[idx] = 0;
-      const f = ordered[idx].family;
-      const sk = ordered[idx].subKey;
-      famCounts[f]--;
-      subCounts[sk]--;
-      return () => {
-        activeFlags[idx] = 1;
+    // Keep at least 1 unit of every active clue family AND every required sub-option while pruning;
+    // supports both single-unit actions and adjacent Turncoat segment-pair actions `[u1, u2]`.
+    const canAct = (act) => {
+      const list = Array.isArray(act) ? act : [act];
+      let touchesTc = false;
+      for (let k = 0; k < list.length; k++) {
+        const idx = list[k];
+        if (!activeFlags[idx]) return false;
+        if (ordered[idx].family === 'turncoat') touchesTc = true;
+      }
+      // Temporarily decrement counts to check all invariants cleanly (including pair drops)
+      let ok = true;
+      for (let k = 0; k < list.length; k++) {
+        const idx = list[k];
+        const f = ordered[idx].family;
+        const sk = ordered[idx].subKey;
+        famCounts[f]--;
+        subCounts[sk]--;
+        if (tcSegActive && f === 'turncoat') {
+          for (const it of ordered[idx].items) if (it.tcSeg >= 0) tcSegActive[it.tcSeg]--;
+        }
+        if (famCounts[f] < 1) ok = false;
+        if (requiredSubs.has(sk) && subCounts[sk] < 1) ok = false;
+        if (recipe.masyu === 'gray' && (sk === 'masyu:W' || sk === 'masyu:B')
+          && (subCounts['masyu:W'] || 0) + (subCounts['masyu:B'] || 0) < 1) ok = false;
+        if (recipe.shingoki === 'gray' && (sk === 'shingoki:W' || sk === 'shingoki:B')
+          && (subCounts['shingoki:W'] || 0) + (subCounts['shingoki:B'] || 0) < 1) ok = false;
+        if (recipe.corral === 'inout-gray' && (sk === 'corral:I' || sk === 'corral:O')
+          && (subCounts['corral:I'] || 0) + (subCounts['corral:O'] || 0) < 1) ok = false;
+      }
+      if (ok && touchesTc && !tcAlternationHolds()) ok = false;
+      for (let k = 0; k < list.length; k++) {
+        const idx = list[k];
+        const f = ordered[idx].family;
+        const sk = ordered[idx].subKey;
         famCounts[f]++;
         subCounts[sk]++;
+        if (tcSegActive && f === 'turncoat') {
+          for (const it of ordered[idx].items) if (it.tcSeg >= 0) tcSegActive[it.tcSeg]++;
+        }
+      }
+      return ok;
+    };
+    const applyAct = (act) => {
+      const list = Array.isArray(act) ? act : [act];
+      for (let k = 0; k < list.length; k++) {
+        const idx = list[k];
+        activeFlags[idx] = 0;
+        const f = ordered[idx].family;
+        const sk = ordered[idx].subKey;
+        famCounts[f]--;
+        subCounts[sk]--;
+        if (tcSegActive && f === 'turncoat') {
+          for (const it of ordered[idx].items) if (it.tcSeg >= 0) tcSegActive[it.tcSeg]--;
+        }
+      }
+      return () => {
+        for (let k = 0; k < list.length; k++) {
+          const idx = list[k];
+          activeFlags[idx] = 1;
+          const f = ordered[idx].family;
+          const sk = ordered[idx].subKey;
+          famCounts[f]++;
+          subCounts[sk]++;
+          if (tcSegActive && f === 'turncoat') {
+            for (const it of ordered[idx].items) if (it.tcSeg >= 0) tcSegActive[it.tcSeg]++;
+          }
+        }
       };
     };
     const activeIdxs = () => {
@@ -1297,27 +1463,49 @@ export function generateCustomPuzzle(rawRecipe = {}, { onProgress = null, seed =
       for (let i = 0; i < ordered.length; i++) if (activeFlags[i]) rem.push(i);
       return rem;
     };
+    const buildTcPairActions = () => {
+      if (!tcSegActive || symLayout !== 'none') return [];
+      const singleUnitOfSeg = new Int32Array(tcSegCount).fill(-1);
+      for (let i = 0; i < ordered.length; i++) {
+        if (!activeFlags[i] || ordered[i].family !== 'turncoat' || ordered[i].items.length !== 1) continue;
+        const s = ordered[i].items[0].tcSeg;
+        if (s >= 0 && tcSegActive[s] === 1) singleUnitOfSeg[s] = i;
+      }
+      const activeSegs = [];
+      for (let s = 0; s < tcSegCount; s++) if (tcSegActive[s] > 0) activeSegs.push(s);
+      if (activeSegs.length <= 2) return [];
+      const pairs = [];
+      for (let j = 0; j < activeSegs.length; j++) {
+        const s1 = activeSegs[j], s2 = activeSegs[(j + 1) % activeSegs.length];
+        if (singleUnitOfSeg[s1] >= 0 && singleUnitOfSeg[s2] >= 0) {
+          pairs.push({ act: [singleUnitOfSeg[s1], singleUnitOfSeg[s2]], key: rand() });
+        }
+      }
+      pairs.sort((a, b) => b.key - a.key);
+      return pairs.map((p) => p.act);
+    };
+
+    const buildMixedActions = () => {
+      const rem = activeIdxs().map((idx) => ({ act: idx, subKey: ordered[idx].subKey }));
+      const pairs = buildTcPairActions().map((act, pi) => ({ act, subKey: (pi & 1) === 0 ? 'turncoat:A' : 'turncoat:B' }));
+      return orderUnitsByMix(rem.concat(pairs), (u) => u.subKey, targetWeights, rand).map((u) => u.act);
+    };
 
     let provedSol = p0.provedSol;
     if (p0.baseTight) {
-      const r0 = pruneRulePass(activeIdxs(), {
+      const r0 = pruneRulePass(buildMixedActions(), {
         deadline, canAct, applyAct, compileCurrent, mode: 'propagate', initProvedSol: provedSol,
       });
       provedSol = r0.provedSol;
     }
-    const r1 = pruneRulePass(activeIdxs(), {
+    const r1 = pruneRulePass(buildMixedActions(), {
       deadline, canAct, applyAct, compileCurrent, mode: 'rules', fastUpto, initProvedSol: provedSol,
     });
     provedSol = r1.provedSol;
 
     const deepStrip = !beginnerOnly && !mediumOnly;
     const pass2 = pruneExactWithRollback({
-      buildPass2Actions: () => {
-        // Re-order remaining indices by current surplus so Pass 2 preserves target mix
-        const rem = activeIdxs();
-        const remUnits = rem.map((idx) => ({ idx, subKey: ordered[idx].subKey }));
-        return orderUnitsByMix(remUnits, (u) => u.subKey, targetWeights, rand).map((u) => u.idx);
-      },
+      buildPass2Actions: buildMixedActions,
       deadline,
       canAct,
       applyAct,

@@ -252,3 +252,25 @@ test('custom generator supports new sub-styles (Slitherlink Odd/No 3s, Shingoki 
     assert.equal(recipeMatchesPuzzle(nr, res.puzzle), true, `new builder style #${i} must satisfy recipeMatchesPuzzle`);
   }
 });
+
+test('custom generator produces unique, balanced Turncoat vertex and face hybrids (including symmetry)', () => {
+  const cases = [
+    { rows: 8, cols: 8, masyu: 'wb', turncoat: true, targetTier: 'Medium', budgetMs: GEN_BUDGET },
+    { rows: 8, cols: 8, masyu: 'none', switchback: true, turncoat: true, targetTier: 'Medium', budgetMs: GEN_BUDGET },
+    { rows: 8, cols: 8, masyu: 'none', slither: 'standard', turncoat: true, targetTier: 'Medium', budgetMs: GEN_BUDGET },
+    { rows: 8, cols: 8, masyu: 'wb', turncoat: true, symmetry: 'rot180', targetTier: 'Any', budgetMs: GEN_BUDGET },
+  ];
+  for (let i = 0; i < cases.length; i++) {
+    const nr = normalizeRecipe(cases[i]);
+    const res = generateCustomPuzzle(nr, { seed: 4242 + i * 37 });
+    assert.equal(res.error, null);
+    assert.ok(res.puzzle, `Turncoat hybrid #${i} (${describeRecipe(nr)}) should generate a puzzle`);
+    assert.equal(res.exact, true, `Turncoat hybrid #${i} (${describeRecipe(nr)}) should be exact`);
+    assert.equal(recipeMatchesPuzzle(nr, res.puzzle), true, `Turncoat hybrid #${i} must match recipe`);
+    const ex = solve(res.puzzle, { limit: 2, maxNodes: 150000 });
+    assert.equal(ex.exceeded, false);
+    assert.equal(ex.count, 1, `Turncoat hybrid #${i} must be unique`);
+    const rt = rate(res.puzzle);
+    assert.equal(rt.tier, res.puzzle.tier, `Turncoat hybrid #${i} tier matches live rate()`);
+  }
+});
