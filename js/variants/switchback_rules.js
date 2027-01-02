@@ -1,5 +1,5 @@
 // Switchback human-style solving rules, explainers, and lookahead helpers (worker/solver only).
-import { E_UNKNOWN, E_ON, E_OFF, OFF as CELL_OFF, FACE_IN, FACE_OUT } from '../constants.js';
+import { E_UNKNOWN, E_ON, E_OFF, OFF as CELL_OFF, WHITE, BLACK, FACE_IN, FACE_OUT } from '../constants.js';
 import { getAutoFaceView } from '../dual_solver.js';
 import { DIR_WORD, PERP_DIRS } from './_segment_rays.js';
 import { createStampSet } from './_scratch.js';
@@ -88,11 +88,6 @@ export function switchbackContradiction(P, st) {
   }
   return null;
 }
-
-let sbRuleOnHits = new Int16Array(0);
-let sbRuleOffHits = new Int16Array(0);
-let sbRuleFaceInHits = new Int16Array(0);
-let sbRuleFaceOutHits = new Int16Array(0);
 
 function sbLabel(t) {
   return t === 'U' ? 'U' : 'Z';
@@ -461,56 +456,266 @@ function axisTurnMask(P, st, sw, isVert) {
   return { m1: armSides(d1), m2: armSides(d2), p0, p1 };
 }
 
+function hasWallCap(P, endCell, dir) {
+  const EXT = Math.max(0, (P.rows - 1) * (P.cols - 1));
+  const [f0, f1] = capFacesOf(P, endCell, dir);
+  return f0 === EXT || f1 === EXT;
+}
+
+function capShadeOf(P, faceView, endCell, dir) {
+  const EXT = Math.max(0, (P.rows - 1) * (P.cols - 1));
+  const [f0, f1] = capFacesOf(P, endCell, dir);
+  const v0 = f0 === EXT ? FACE_OUT : (faceView ? faceView[f0] : 0);
+  const v1 = f1 === EXT ? FACE_OUT : (faceView ? faceView[f1] : 0);
+  if (v0 && v1 && v0 !== v1) return { shade: 0, conflict: true, isWall: false, bothSame: false, f0, f1, v0, v1 };
+  const isWall = f0 === EXT || f1 === EXT;
+  const bothSame = Boolean(v0 && v0 === v1 && !isWall);
+  return { shade: v0 || v1, conflict: false, isWall, bothSame, f0, f1, v0, v1 };
+}
+
+function isUnresolvedSb(P, e, cell) {
+  const c4 = cell * 4;
+  for (let d = 0; d < 4; d++) {
+    const x = P.ed[c4 + d];
+    if (x >= 0 && e[x] === E_ON) return false;
+  }
+  return true;
+}
+
+function hasFeasiblePlacementOnAxis(st, sw, isVert) {
+  const pls = sw.placements;
+  const start = isVert ? 0 : sw.vCount;
+  const end = isVert ? sw.vCount : pls.length;
+  for (let pi = start; pi < end; pi++) {
+    if (switchbackPlacementFeasible(st, pls[pi])) return true;
+  }
+  return false;
+}
+
+function hasShadedPlacementOnAxis(st, sw, isVert, faceView) {
+  const pls = sw.placements;
+  const start = isVert ? 0 : sw.vCount;
+  const end = isVert ? sw.vCount : pls.length;
+  for (let pi = start; pi < end; pi++) {
+    const pl = pls[pi];
+    if (!switchbackPlacementFeasible(st, pl)) continue;
+    let c1 = !pl.groupAHasExt;
+    let c2 = !pl.groupBHasExt;
+    if (faceView && (c1 || c2)) {
+      const gA = pl.groupAFaces;
+      for (let i = 0; i < gA.length && (c1 || c2); i++) {
+        const fv = faceView[gA[i]];
+        if (fv === FACE_OUT) c1 = false;
+        else if (fv === FACE_IN) c2 = false;
+      }
+      const gB = pl.groupBFaces;
+      for (let i = 0; i < gB.length && (c1 || c2); i++) {
+        const fv = faceView[gB[i]];
+        if (fv === FACE_IN) c1 = false;
+        else if (fv === FACE_OUT) c2 = false;
+      }
+    }
+    if (c1 || c2) return true;
+  }
+  return false;
+}
+
 /**
- * Medium (weight 12): An undecided Switchback badge whose horizontal or vertical axis has zero
- * feasible placements (e.g. a Chicane whose horizontal ends can only turn the same way, or a
- * Hairpin forced into opposite turns, or a blocked arm with no valid turn stop) must run along
- * the other axis.
+ * Geometric arm analyzer for an unresolved Switchback badge `sw` testing hypothetical axis `deadVert`.
+ * Orders arms cleanly as `armA` (top for V / left for H) and `armB` (bottom for V / right for H),
+ * collects contiguous unresolved same-type neighbors along the tested axis, all reachable turning stops,
+ * and any opposite-type blocker stopping an arm.
  */
-export function findSbOneSidedAxis(P, st) {
-  if (!P.hasSwitchback) return [];
-  const { ed, switchback } = P;
+function scanDeadAxis(P, st, sw, deadVert, faceView = null) {
+  const [dA, dB] = deadVert ? [0, 2] : [3, 1];
+  const [p0, p1] = deadVert ? [1, 3] : [0, 2]; // V: right/left; H: up/down
+  const { ed, switchback, switchbackAtCell, clue } = P;
   const e = st.e;
-  const out = [];
-  for (let k = 0; k < switchback.length; k++) {
-    const sw = switchback[k];
-    const c4 = sw.cell * 4;
-    // Skip if any incident edge is already ON (sbStraight handles it)
-    let anyOn = false;
-    for (let d = 0; d < 4; d++) if (ed[c4 + d] >= 0 && e[ed[c4 + d]] === E_ON) anyOn = true;
-    if (anyOn) continue;
 
-    const axes = switchbackLiveAxes(P, e, sw);
-    let hasV = false, hasH = false;
-    const pls = sw.placements;
-    if (axes & 1) {
-      for (let pi = 0; pi < sw.vCount; pi++) {
-        if (switchbackPlacementFeasible(st, pls[pi])) { hasV = true; break; }
+  const scanArm = (d) => {
+    const re = sw.rayE[d], rv = sw.rayV[d];
+    const unresNeighbors = [];
+    const stops = [];
+    let oppBlocker = -1;
+    let contig = true;
+    for (let len = 1; len <= re.length; len++) {
+      if (e[re[len - 1]] === E_OFF) break;
+      const v = rv[len];
+      if (st.cell && st.cell[v] === CELL_OFF) break;
+      const pk = switchbackAtCell[v];
+      if (pk >= 0) {
+        if (switchback[pk].t !== sw.t) {
+          oppBlocker = v;
+          break;
+        }
+        if (contig && isUnresolvedSb(P, e, v)) unresNeighbors.push(v);
+        else contig = false;
+        continue;
       }
-    }
-    if (axes & 2) {
-      for (let pi = sw.vCount; pi < pls.length; pi++) {
-        if (switchbackPlacementFeasible(st, pls[pi])) { hasH = true; break; }
-      }
-    }
-    if (hasV === hasH) continue;
+      contig = false;
+      if (clue && clue[v] === WHITE) continue;
+      const ep0 = ed[v * 4 + p0], ep1 = ed[v * 4 + p1];
+      const on0 = ep0 >= 0 && e[ep0] === E_ON;
+      const on1 = ep1 >= 0 && e[ep1] === E_ON;
+      const contOn = len < re.length && e[re[len]] === E_ON;
+      const isWall = hasWallCap(P, v, d);
 
-    const liveVert = hasV;
-    const [d1, d2] = liveVert ? [0, 2] : [1, 3];
-    const [p0, p1] = liveVert ? [1, 3] : [0, 2];
-    const sets = [];
+      if (contOn) {
+        if (on0 || on1) break;
+        continue;
+      }
+      let mask = 0;
+      if (on0 && on1) break;
+      else if (on0) mask = 1;
+      else if (on1) mask = 2;
+      else {
+        if (!isBlockedExit(P, st, v, p0)) mask |= 1;
+        if (!isBlockedExit(P, st, v, p1)) mask |= 2;
+      }
+      if (mask !== 0) {
+        const cap = faceView ? capShadeOf(P, faceView, v, d) : null;
+        stops.push({ cell: v, len, mask, isWall, forcedByDraw: on0 || on1, cap });
+        // Same-shade cap pair blocks continuing straight past v
+        if (cap && cap.bothSame) break;
+      }
+      if (on0 || on1) break;
+      if (clue && clue[v] === BLACK) break;
+    }
+    let unionMask = 0;
+    for (let i = 0; i < stops.length; i++) unionMask |= stops[i].mask;
+    return { d, unresNeighbors, stops, oppBlocker, unionMask };
+  };
+
+  const aA = scanArm(dA);
+  const aB = scanArm(dB);
+  const group = [...aA.unresNeighbors.slice().reverse(), sw.cell, ...aB.unresNeighbors];
+  const mA = aA.unionMask, mB = aB.unionMask;
+  const deadEnd = mA === 0 || mB === 0;
+  const badSameZ = sw.t === 'S' && mA === mB && (mA === 1 || mA === 2);
+  const badOppU = sw.t === 'U' && ((mA === 1 && mB === 2) || (mA === 2 && mB === 1));
+  const edgeKilled = deadEnd || badSameZ || badOppU;
+  return { aA, aB, dA, dB, p0, p1, group, mA, mB, deadEnd, badSameZ, badOppU, edgeKilled };
+}
+
+function collectAxisSetsForGroup(P, e, group, liveVert) {
+  const { ed } = P;
+  const [d1, d2] = liveVert ? [0, 2] : [1, 3];
+  const [p0, p1] = liveVert ? [1, 3] : [0, 2];
+  const sets = [];
+  for (let i = 0; i < group.length; i++) {
+    const c4 = group[i] * 4;
     pushUniqueSet(sets, e, ed[c4 + d1], E_ON);
     pushUniqueSet(sets, e, ed[c4 + d2], E_ON);
     pushUniqueSet(sets, e, ed[c4 + p0], E_OFF);
     pushUniqueSet(sets, e, ed[c4 + p1], E_OFF);
-    if (sets.length) {
-      out.push({
-        sets,
-        info: { sbIdx: k, cell: sw.cell, t: sw.t, liveVert, deadVert: !liveVert },
-      });
+  }
+  return sets;
+}
+
+const sbAxisCellSeen = createStampSet();
+
+/** Shared finder for axis-elimination rules (`singleStop`, `multiOrOpp`, `wallToWall`, `shadedAxis`). */
+function findSbAxisElimByMode(P, st, mode, opts = null) {
+  if (!P.hasSwitchback) return [];
+  const isShaded = mode === 'shadedAxis';
+  if (isShaded && ((opts && opts.fast) || !st.face || P.rows < 2 || P.cols < 2)) return [];
+  const { switchback } = P;
+  const e = st.e;
+  const afv = isShaded ? getAutoFaceView(P, st, opts) : null;
+  const faceView = (afv && !afv.conflict && afv.face) ? afv.face : null;
+  if (isShaded && !faceView) return [];
+
+  const out = [];
+  sbAxisCellSeen.next(P.N);
+
+  for (let k = 0; k < switchback.length; k++) {
+    const sw = switchback[k];
+    if (sbAxisCellSeen.has(sw.cell)) continue;
+    if (!isUnresolvedSb(P, e, sw.cell)) continue;
+
+    const vLocal = !isBlockedExit(P, st, sw.cell, 0) && !isBlockedExit(P, st, sw.cell, 2);
+    const hLocal = !isBlockedExit(P, st, sw.cell, 1) && !isBlockedExit(P, st, sw.cell, 3);
+    if (!vLocal || !hLocal) continue; // if 1 axis is locally blocked, sbStraight (w=4) handles it
+
+    const edgeV = hasFeasiblePlacementOnAxis(st, sw, true);
+    const edgeH = hasFeasiblePlacementOnAxis(st, sw, false);
+
+    let liveVert = null;
+    if (!isShaded) {
+      if (edgeV === edgeH) continue;
+      liveVert = edgeV;
+    } else {
+      // Shaded axis only fires when BOTH axes are still edge-feasible, and shading kills exactly one axis
+      if (!edgeV || !edgeH) continue;
+      const shV = hasShadedPlacementOnAxis(st, sw, true, faceView);
+      const shH = hasShadedPlacementOnAxis(st, sw, false, faceView);
+      if (shV === shH) continue;
+      liveVert = shV;
     }
+
+    const deadVert = !liveVert;
+    const scan = scanDeadAxis(P, st, sw, deadVert, faceView);
+    const { aA, aB, group, edgeKilled } = scan;
+
+    if (mode === 'singleStop') {
+      if (!edgeKilled) continue;
+      if (aA.stops.length > 1 || aB.stops.length > 1 || aA.oppBlocker >= 0 || aB.oppBlocker >= 0) continue;
+    } else if (mode === 'multiOrOpp') {
+      if (!edgeKilled) continue;
+      if (aA.stops.length <= 1 && aB.stops.length <= 1 && aA.oppBlocker < 0 && aB.oppBlocker < 0) continue;
+    } else if (mode === 'wallToWall') {
+      if (edgeKilled || sw.t !== 'S') continue;
+    } else if (mode === 'shadedAxis') {
+      // Clean end-cap shade clash: every stop on arm A shares one known cap shade cA,
+      // every stop on arm B shares one known cap shade cB, and (U: cA != cB, Z: cA == cB).
+      if (aA.stops.length === 0 || aB.stops.length === 0) continue;
+      let cA = 0, okA = true;
+      for (let i = 0; i < aA.stops.length; i++) {
+        const sh = aA.stops[i].cap ? aA.stops[i].cap.shade : 0;
+        if (!sh || (cA && cA !== sh)) { okA = false; break; }
+        cA = sh;
+      }
+      if (!okA || !cA) continue;
+      let cB = 0, okB = true;
+      for (let i = 0; i < aB.stops.length; i++) {
+        const sh = aB.stops[i].cap ? aB.stops[i].cap.shade : 0;
+        if (!sh || (cB && cB !== sh)) { okB = false; break; }
+        cB = sh;
+      }
+      if (!okB || !cB) continue;
+      const clashes = sw.t === 'U' ? (cA !== cB) : (cA === cB);
+      if (!clashes) continue;
+    }
+
+    const sets = collectAxisSetsForGroup(P, e, group, liveVert);
+    if (!sets.length) continue;
+    for (let i = 0; i < group.length; i++) sbAxisCellSeen.add(group[i]);
+
+    const info = {
+      sbIdx: k,
+      cell: sw.cell,
+      t: sw.t,
+      liveVert,
+      deadVert,
+      group,
+    };
+    if (mode === 'shadedAxis') {
+      info.cA = aA.stops[0].cap.shade;
+      info.cB = aB.stops[0].cap.shade;
+    }
+    out.push({ sets, info });
   }
   return out;
+}
+
+/**
+ * Medium (weight 12): Single-stop axis — on an unresolved Switchback badge (or contiguous
+ * unresolved same-type line), running along one axis hits a single unique forced stop on each
+ * side (wall, explicit ✕, or drawn turn — no opposite badge, no multi-stop "eventually") whose
+ * bend directions contradict `U`/`Z`.
+ */
+export function findSbOneSidedAxis(P, st) {
+  return findSbAxisElimByMode(P, st, 'singleStop');
 }
 
 /**
@@ -612,8 +817,120 @@ export function findSbEndCaps(P, st, opts = null) {
 
 // ------------------------------------------------------------ Hard rules
 
+const sbFarStopSeen = createStampSet();
+
 /**
- * Hard (weight 16): On an orientation-known straight run where neither end has turned yet,
+ * Shared scanner for `sbFarEndNext` (Medium w=11, 1-step blocked next vertex) and
+ * `sbFarEndStop` (Hard w=16, multi-step full-arm scan).
+ */
+function findSbFarEndStopByDepth(P, st, singleStepOnly) {
+  if (!P.hasSwitchback) return [];
+  const { ed, switchback, switchbackAtCell, clue } = P;
+  const e = st.e;
+  const out = [];
+  sbFarStopSeen.next(P.numEdges);
+
+  for (let k = 0; k < switchback.length; k++) {
+    const sw = switchback[k];
+    const run = inspectDrawnSwitchbackRun(P, e, sw);
+    if (!run) continue;
+    let knownTurn = -1, knownEnd = -1, farEnd = -1, farDir = -1, farLen = 0;
+    if (run.turn1 >= 0 && run.turn2 === -1) {
+      knownTurn = run.turn1; knownEnd = run.end1; farEnd = run.end2; farDir = run.d2; farLen = run.len2;
+    } else if (run.turn2 >= 0 && run.turn1 === -1) {
+      knownTurn = run.turn2; knownEnd = run.end2; farEnd = run.end1; farDir = run.d1; farLen = run.len1;
+    } else {
+      continue;
+    }
+
+    const req = sw.t === 'U' ? knownTurn : (knownTurn ^ 2);
+    const bad = req ^ 2;
+    const eCont = ed[farEnd * 4 + farDir];
+    if (eCont < 0 || e[eCont] !== E_UNKNOWN || sbFarStopSeen.has(eCont)) continue;
+    if (isBlockedExit(P, st, farEnd, req)) continue;
+
+    // Check whether ANY vertex strictly past `farEnd` along `farDir` can still serve as a valid `req`-turning stop
+    const re = sw.rayE[farDir], rv = sw.rayV[farDir];
+    let canTurnLater = false;
+    let openChecked = 0;
+    let nextCell = -1;
+    let nextReason = '';
+    for (let len = farLen + 1; len <= re.length; len++) {
+      if (e[re[len - 1]] === E_OFF) break;
+      const v = rv[len];
+      if (st.cell && st.cell[v] === CELL_OFF) break;
+      const pk = switchbackAtCell[v];
+      if (pk >= 0) {
+        if (switchback[pk].t !== sw.t) break;
+        openChecked++;
+        if (nextCell < 0) nextCell = v;
+        continue;
+      }
+      openChecked++;
+      if (nextCell < 0) nextCell = v;
+      if (clue && clue[v] === WHITE) continue;
+      const eR = ed[v * 4 + req], eB = ed[v * 4 + bad];
+      const onR = eR >= 0 && e[eR] === E_ON;
+      const onB = eB >= 0 && e[eB] === E_ON;
+      const contOn = len < re.length && e[re[len]] === E_ON;
+      if (contOn) {
+        if (onR || onB) break;
+        continue;
+      }
+      if (!onB && !isBlockedExit(P, st, v, req)) {
+        canTurnLater = true;
+        break;
+      }
+      if (len === farLen + 1) {
+        nextReason = onB ? 'drawnBad' : 'blocked';
+      }
+      if (onR || onB) break;
+      if (clue && clue[v] === BLACK) break;
+    }
+    if (canTurnLater) continue;
+
+    const isSingleStep = openChecked === 1 && nextCell >= 0 && switchbackAtCell[nextCell] < 0;
+    if (singleStepOnly !== isSingleStep) continue;
+
+    const sets = [];
+    pushUniqueSet(sets, e, eCont, E_OFF);
+    pushUniqueSet(sets, e, ed[farEnd * 4 + req], E_ON);
+    pushUniqueSet(sets, e, ed[farEnd * 4 + bad], E_OFF);
+    if (sets.length) {
+      sbFarStopSeen.add(eCont);
+      out.push({
+        sets,
+        info: {
+          sbIdx: k, cell: sw.cell, t: sw.t,
+          knownEnd, knownTurn, farEnd, farDir, req, bad,
+          nextCell, nextReason,
+        },
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * Medium (weight 11): Blocked next step — once one end of an active Switchback run turns 90°,
+ * if extending 1 step past the far tip immediately hits a vertex that already turns the wrong way
+ * (or is a dead end unable to continue or turn the required way), the run must turn at the tip.
+ */
+export function findSbFarEndNext(P, st) {
+  return findSbFarEndStopByDepth(P, st, true);
+}
+
+/**
+ * Hard (weight 16): Only valid far-end turn — once one end of an active Switchback run turns 90°,
+ * scanning multiple steps past the far tip reveals no later vertex where the run can turn the
+ * required way, leaving the far tip as the only valid turning spot.
+ */
+export function findSbFarEndStop(P, st) {
+  return findSbFarEndStopByDepth(P, st, false);
+}
+
+/**
+ * Hard (weight 17): On an orientation-known straight run where neither end has turned yet,
  * if every feasible placement forces the same turn side on both ends (e.g. every reachable stop
  * on one arm can only bend right), cross out the forbidden turn at either tip and extend past
  * any tip whose required turn is blocked.
@@ -629,6 +946,7 @@ export function findSbForcedEndSide(P, st) {
     if (!run || run.turn1 !== -1 || run.turn2 !== -1) continue;
 
     let t1Seen = -1, t2Seen = -1, multi = false, count = 0;
+    let maxLen1 = 0, maxLen2 = 0;
     const pls = sw.placements;
     const isVert = run.d1 === 0;
     const piStart = isVert ? 0 : sw.vCount;
@@ -638,6 +956,8 @@ export function findSbForcedEndSide(P, st) {
       if (pl.len1 < run.len1 || pl.len2 < run.len2) continue;
       if (!switchbackPlacementFeasible(st, pl)) continue;
       count++;
+      if (pl.len1 > maxLen1) maxLen1 = pl.len1;
+      if (pl.len2 > maxLen2) maxLen2 = pl.len2;
       if (t1Seen < 0) { t1Seen = pl.t1; t2Seen = pl.t2; }
       else if (pl.t1 !== t1Seen || pl.t2 !== t2Seen) { multi = true; break; }
     }
@@ -645,12 +965,13 @@ export function findSbForcedEndSide(P, st) {
 
     const sets = [];
     const tips = [
-      { end: run.end1, dir: run.d1, req: t1Seen },
-      { end: run.end2, dir: run.d2, req: t2Seen },
+      { end: run.end1, dir: run.d1, len: run.len1, maxLen: maxLen1, req: t1Seen },
+      { end: run.end2, dir: run.d2, len: run.len2, maxLen: maxLen2, req: t2Seen },
     ];
     const affected = [];
+    const stoppedTips = [];
     for (let ti = 0; ti < 2; ti++) {
-      const { end, dir, req } = tips[ti];
+      const { end, dir, len, maxLen, req } = tips[ti];
       const bad = req ^ 2;
       const eBad = ed[end * 4 + bad];
       const eReq = ed[end * 4 + req];
@@ -659,7 +980,12 @@ export function findSbForcedEndSide(P, st) {
       if (eBad >= 0 && e[eBad] === E_UNKNOWN) pushUniqueSet(sets, e, eBad, E_OFF);
       const reqBlocked = isBlockedExit(P, st, end, req);
       const contBlocked = isBlockedExit(P, st, end, dir);
-      if (reqBlocked && !contBlocked && eCont >= 0 && e[eCont] === E_UNKNOWN) {
+      if (maxLen === len && !contBlocked && eCont >= 0 && e[eCont] === E_UNKNOWN) {
+        // No feasible placement extends strictly past `end`, so the run must stop and turn `req` here
+        pushUniqueSet(sets, e, eCont, E_OFF);
+        if (!reqBlocked && eReq >= 0 && e[eReq] === E_UNKNOWN) pushUniqueSet(sets, e, eReq, E_ON);
+        stoppedTips.push({ end, req });
+      } else if (reqBlocked && !contBlocked && eCont >= 0 && e[eCont] === E_UNKNOWN) {
         pushUniqueSet(sets, e, eCont, E_ON);
       } else if (contBlocked && !reqBlocked && eReq >= 0 && e[eReq] === E_UNKNOWN) {
         pushUniqueSet(sets, e, eReq, E_ON);
@@ -675,6 +1001,7 @@ export function findSbForcedEndSide(P, st) {
           t1: t1Seen, t2: t2Seen,
           end1: run.end1, end2: run.end2,
           affected,
+          stoppedTips,
         },
       });
     }
@@ -683,134 +1010,390 @@ export function findSbForcedEndSide(P, st) {
 }
 
 /**
- * Hard (weight 28): Shading-aware single-clue placement reachability intersection for Switchback.
- * For each feasible placement, tests both Inside/Outside 2-colorings of its straight-run sides
- * and end caps against Auto-Shade / `st.face` (with off-board / exterior = Outside). Any edge or
- * blank square on which all surviving (placement, coloring) pairs agree is forced.
+ * Hard (weight 18): Multi-stop / opposite-blocker axis — on an unresolved Switchback badge
+ * (or contiguous unresolved same-type line), running along one axis fails because an arm stops
+ * before an opposite badge or has multiple open stops that must eventually bend the forbidden way.
  */
-export function findSbReachIntersect(P, st, opts = null) {
-  if (!P.hasSwitchback) return [];
-  const { switchback, numEdges, rows, cols } = P;
-  const fr = Math.max(0, rows - 1), fc = Math.max(0, cols - 1), F = fr * fc;
-  const e = st.e;
-  // Option B2: inside closure()/tryEdge (`opts.fast`), stay edge-only so deep shading-reach chains
-  // don't hide inside 1-edge trial summaries; keep full shading-aware reach on the main board.
-  const useShade = !(opts && opts.fast);
-  const afv = (useShade && st.face && F > 0) ? getAutoFaceView(P, st, opts) : null;
-  const faceView = (afv && !afv.conflict && afv.face) ? afv.face : null;
-  const trackFaces = Boolean(useShade && st.face && F > 0);
+export function findSbForcedAxis(P, st) {
+  return findSbAxisElimByMode(P, st, 'multiOrOpp');
+}
 
-  if (sbRuleOnHits.length < numEdges) {
-    sbRuleOnHits = new Int16Array(numEdges);
-    sbRuleOffHits = new Int16Array(numEdges);
-  }
-  if (trackFaces && sbRuleFaceInHits.length < F) {
-    sbRuleFaceInHits = new Int16Array(F);
-    sbRuleFaceOutHits = new Int16Array(F);
-  }
-  const out = [];
+const sbW2WBridgeSeen = createStampSet();
+
+/**
+ * Hard (weight 19): Wall-to-wall Z — a Z segment can never connect opposite board edges (both end
+ * caps would be Outside, matching shades = U). Catches both:
+ *   - Mode A: an unresolved Z whose hypothetical axis forces an edge-to-edge segment.
+ *   - Mode B: an active Z run already touching one board edge where drawing a 1-edge bridge would
+ *     immediately force it straight through drawn segments / badges to the opposite board edge.
+ */
+export function findSbWallToWall(P, st) {
+  if (!P.hasSwitchback) return [];
+  const out = findSbAxisElimByMode(P, st, 'wallToWall');
+  const { ed, nb, switchback, switchbackAtCell } = P;
+  const e = st.e;
+  sbW2WBridgeSeen.next(P.numEdges);
 
   for (let k = 0; k < switchback.length; k++) {
     const sw = switchback[k];
-    const axes = switchbackLiveAxes(P, e, sw);
-    if (axes === 0) continue;
-    const pls = sw.placements;
-    const piStart = axes === 2 ? sw.vCount : 0;
-    const piEnd = axes === 1 ? sw.vCount : pls.length;
-    let nPairs = 0, nPl = 0, hasV = false, hasH = false, shadingElims = 0;
-    for (let pi = piStart; pi < piEnd; pi++) {
-      const pl = pls[pi];
-      if (!switchbackPlacementFeasible(st, pl)) continue;
-      let c1 = useShade ? !pl.groupAHasExt : true;
-      let c2 = useShade ? !pl.groupBHasExt : false;
-      if (faceView && (c1 || c2)) {
-        const gA = pl.groupAFaces;
-        for (let i = 0; i < gA.length && (c1 || c2); i++) {
-          const fv = faceView[gA[i]];
-          if (fv === FACE_OUT) c1 = false;
-          else if (fv === FACE_IN) c2 = false;
-        }
-        const gB = pl.groupBFaces;
-        for (let i = 0; i < gB.length && (c1 || c2); i++) {
-          const fv = faceView[gB[i]];
-          if (fv === FACE_IN) c1 = false;
-          else if (fv === FACE_OUT) c2 = false;
-        }
-      }
-      const nCol = (c1 ? 1 : 0) + (c2 ? 1 : 0);
-      if (nCol === 0) { shadingElims++; continue; }
-      nPairs += nCol;
-      nPl++;
-      if (pl.kind === 'V') hasV = true; else hasH = true;
-      const on = pl.onEdges;
-      for (let i = 0; i < on.length; i++) if (e[on[i]] === E_UNKNOWN) sbRuleOnHits[on[i]] += nCol;
-      const off = pl.offEdges;
-      for (let i = 0; i < off.length; i++) if (e[off[i]] === E_UNKNOWN) sbRuleOffHits[off[i]] += nCol;
-      if (trackFaces) {
-        const gA = pl.groupAFaces;
-        const gB = pl.groupBFaces;
-        if (c1) {
-          for (let i = 0; i < gA.length; i++) {
-            const f = gA[i];
-            if (!faceView || faceView[f] === 0) sbRuleFaceInHits[f]++;
-          }
-          for (let i = 0; i < gB.length; i++) {
-            const f = gB[i];
-            if (!faceView || faceView[f] === 0) sbRuleFaceOutHits[f]++;
-          }
-        }
-        if (c2) {
-          for (let i = 0; i < gA.length; i++) {
-            const f = gA[i];
-            if (!faceView || faceView[f] === 0) sbRuleFaceOutHits[f]++;
-          }
-          for (let i = 0; i < gB.length; i++) {
-            const f = gB[i];
-            if (!faceView || faceView[f] === 0) sbRuleFaceInHits[f]++;
-          }
-        }
-      }
-    }
-    if (nPairs === 0) continue;
+    if (sw.t !== 'S') continue;
+    const run = inspectDrawnSwitchbackRun(P, e, sw);
+    if (!run || run.turn1 === -2 || run.turn2 === -2) continue;
 
-    const watch = sw.watchEdges;
-    const sets = [];
-    for (let i = 0; i < watch.length; i++) {
-      const x = watch[i];
-      const onH = sbRuleOnHits[x];
-      const offH = sbRuleOffHits[x];
-      sbRuleOnHits[x] = 0;
-      sbRuleOffHits[x] = 0;
-      if (e[x] !== E_UNKNOWN) continue;
-      if (onH === nPairs) sets.push(['e', x, E_ON]);
-      else if (offH === nPairs) sets.push(['e', x, E_OFF]);
-    }
-    if (trackFaces) {
-      const watchF = sw.watchFaces;
-      const seenF = new Set();
-      for (let i = 0; i < watchF.length; i++) {
-        const f = watchF[i];
-        const inH = sbRuleFaceInHits[f];
-        const outH = sbRuleFaceOutHits[f];
-        sbRuleFaceInHits[f] = 0;
-        sbRuleFaceOutHits[f] = 0;
-        if (faceView && faceView[f] !== 0) continue;
-        if (inH === nPairs) pushFaceTarget(P, sets, seenF, faceView, f, FACE_IN);
-        else if (outH === nPairs) pushFaceTarget(P, sets, seenF, faceView, f, FACE_OUT);
+    const ends = [
+      { wallEnd: run.end1, wallDir: run.d1, farEnd: run.end2, farDir: run.d2, farTurn: run.turn2 },
+      { wallEnd: run.end2, wallDir: run.d2, farEnd: run.end1, farDir: run.d1, farTurn: run.turn1 },
+    ];
+    for (let ei = 0; ei < 2; ei++) {
+      const { wallEnd, wallDir, farEnd, farDir, farTurn } = ends[ei];
+      if (farTurn !== -1 || !hasWallCap(P, wallEnd, wallDir)) continue;
+      const x = ed[farEnd * 4 + farDir];
+      if (x < 0 || e[x] !== E_UNKNOWN || sbW2WBridgeSeen.has(x)) continue;
+
+      const [p0, p1] = PERP_DIRS[farDir];
+      let cur = nb[farEnd * 4 + farDir];
+      let oppWall = -1;
+      while (cur >= 0) {
+        if (hasWallCap(P, cur, farDir)) {
+          // Reaching the opposite wall (even if cur turns there!) forces an edge-to-edge Z
+          if (switchbackAtCell[cur] < 0) oppWall = cur;
+          break;
+        }
+        const ep0 = ed[cur * 4 + p0], ep1 = ed[cur * 4 + p1];
+        const hasPerp = (ep0 >= 0 && e[ep0] === E_ON) || (ep1 >= 0 && e[ep1] === E_ON);
+        if (hasPerp) break;
+        const nx = ed[cur * 4 + farDir];
+        if (nx < 0) break;
+        if (e[nx] === E_ON || switchbackAtCell[cur] >= 0) {
+          if (e[nx] === E_OFF) break;
+          cur = nb[cur * 4 + farDir];
+        } else {
+          break;
+        }
       }
-    }
-    if (sets.length) {
+      if (oppWall < 0) continue;
+      // Collect all Z badges along the full wall-to-wall span so highlights match the entire line
+      const lineBadges = [];
+      let scanV = wallEnd;
+      while (scanV >= 0) {
+        const pk = switchbackAtCell[scanV];
+        if (pk >= 0 && switchback[pk].t === 'S') lineBadges.push(scanV);
+        if (scanV === oppWall) break;
+        scanV = nb[scanV * 4 + farDir];
+      }
+      sbW2WBridgeSeen.add(x);
       out.push({
-        sets,
+        sets: [['e', x, E_OFF]],
         info: {
-          sbIdx: k,
-          cell: sw.cell,
-          t: sw.t,
-          isVert: hasV && !hasH ? true : (hasH && !hasV ? false : null),
-          feasCount: nPl,
-          shadingElims,
+          sbIdx: k, cell: sw.cell, t: 'S',
+          bridge: true, wallEnd, oppWall, farEnd, edge: x, lineBadges,
         },
       });
+    }
+  }
+  return out;
+}
+
+/**
+ * Hard (weight 20): U hairpin collision — when an active U run has one unturned tip blocked
+ * straight ahead, connecting its other unturned tip perpendicularly to an open path endpoint
+ * forces the U to turn the same way at its blocked tip too. If that parallel path's other
+ * endpoint lies right across from the blocked tip (closing an illegal mini-loop, or forcing a Z
+ * on a 2-clue board into a U), the joining edge is forbidden.
+ */
+const sbUHairpinSeen = createStampSet();
+const sbUHairpinCycleVerts = createStampSet();
+
+export function findSbUHairpin(P, st) {
+  if (!P.hasSwitchback) return [];
+  const { ed, nb, switchback, switchbackAtCell, clue } = P;
+  const e = st.e;
+  const out = [];
+  sbUHairpinSeen.next(P.numEdges);
+
+  let totalOnEdges = -1;
+  const countTotalOn = () => {
+    if (totalOnEdges < 0) {
+      totalOnEdges = 0;
+      for (let x = 0; x < P.numEdges; x++) if (e[x] === E_ON) totalOnEdges++;
+    }
+    return totalOnEdges;
+  };
+
+  for (let k = 0; k < switchback.length; k++) {
+    const swU = switchback[k];
+    if (swU.t !== 'U') continue;
+    const rU = inspectDrawnSwitchbackRun(P, e, swU);
+    if (!rU || rU.turn1 !== -1 || rU.turn2 !== -1) continue;
+
+    const perp = PERP_DIRS[rU.d1];
+    const rEdges = rU.len1 + rU.len2;
+    const pairs = [
+      { linkEnd: rU.end1, farEnd: rU.end2, farDir: rU.d2 },
+      { linkEnd: rU.end2, farEnd: rU.end1, farDir: rU.d1 },
+    ];
+
+    for (let pi = 0; pi < 2; pi++) {
+      const { linkEnd, farEnd, farDir } = pairs[pi];
+      if (switchbackAtCell[linkEnd] >= 0 || switchbackAtCell[farEnd] >= 0) continue;
+      if (!isBlockedExit(P, st, farEnd, farDir)) continue;
+
+      for (let si = 0; si < 2; si++) {
+        const sideDir = perp[si];
+        const eLink = ed[linkEnd * 4 + sideDir];
+        if (eLink < 0 || e[eLink] !== E_UNKNOWN || sbUHairpinSeen.has(eLink)) continue;
+        const eOpp = ed[farEnd * 4 + sideDir];
+        if (eOpp < 0 || e[eOpp] !== E_UNKNOWN) continue;
+
+        const adjLink = nb[linkEnd * 4 + sideDir];
+        const adjOpp = nb[farEnd * 4 + sideDir];
+        if (adjLink < 0 || adjOpp < 0 || switchbackAtCell[adjLink] >= 0) continue;
+
+        let degL = 0, degO = 0;
+        for (let d = 0; d < 4; d++) {
+          const xL = ed[adjLink * 4 + d], xO = ed[adjOpp * 4 + d];
+          if (xL >= 0 && e[xL] === E_ON) degL++;
+          if (xO >= 0 && e[xO] === E_ON) degO++;
+        }
+        if (degL !== 1) continue;
+
+        if (degO >= 2) {
+          sbUHairpinSeen.add(eLink);
+          out.push({
+            sets: [['e', eLink, E_OFF]],
+            info: {
+              sbIdx: k, cell: swU.cell, t: 'U',
+              edge: eLink, sideDir, linkEndU: linkEnd, farEndU: farEnd,
+              adjLink, adjOpp, reason: 'deg3', zCell: -1,
+            },
+          });
+          continue;
+        }
+        if (degO !== 1) continue;
+
+        // Trace the open path starting at adjLink; see if its far open end is adjOpp
+        let cur = adjLink, prev = -1, qEdges = 0, straightZ = -1, allStraightAlongRun = true;
+        sbUHairpinCycleVerts.next(P.N);
+        // Mark vertices of rU
+        let uCur = linkEnd;
+        while (uCur >= 0) {
+          sbUHairpinCycleVerts.add(uCur);
+          if (uCur === farEnd) break;
+          uCur = nb[uCur * 4 + farDir];
+        }
+        let stepGuard = 0;
+        while (cur >= 0 && stepGuard++ <= P.N) {
+          sbUHairpinCycleVerts.add(cur);
+          if (cur === adjOpp) break;
+          let nxt = -1, nxtDir = -1;
+          for (let d = 0; d < 4; d++) {
+            const x = ed[cur * 4 + d];
+            if (x >= 0 && e[x] === E_ON) {
+              const w = nb[cur * 4 + d];
+              if (w !== prev) { nxt = w; nxtDir = d; break; }
+            }
+          }
+          if (nxtDir !== farDir) allStraightAlongRun = false;
+          if (allStraightAlongRun) {
+            const pk = switchbackAtCell[cur];
+            if (pk >= 0 && switchback[pk].t === 'S' && straightZ < 0) straightZ = cur;
+          }
+          if (nxt < 0) { cur = -1; break; }
+          qEdges++;
+          prev = cur;
+          cur = nxt;
+        }
+        if (cur !== adjOpp) continue;
+
+        // Verify closing this cycle is unconditionally illegal (other edges/clues outside, or Z forced to U)
+        let illegalMiniLoop = countTotalOn() > rEdges + qEdges;
+        if (!illegalMiniLoop) {
+          for (let bi = 0; bi < switchback.length; bi++) {
+            if (!sbUHairpinCycleVerts.has(switchback[bi].cell)) { illegalMiniLoop = true; break; }
+          }
+        }
+        if (!illegalMiniLoop && clue) {
+          for (let v = 0; v < P.N; v++) {
+            if (clue[v] && !sbUHairpinCycleVerts.has(v)) { illegalMiniLoop = true; break; }
+          }
+        }
+        const zBroken = allStraightAlongRun && straightZ >= 0;
+        if (!illegalMiniLoop && !zBroken) continue;
+
+        sbUHairpinSeen.add(eLink);
+        out.push({
+          sets: [['e', eLink, E_OFF]],
+          info: {
+            sbIdx: k, cell: swU.cell, t: 'U',
+            edge: eLink, sideDir, linkEndU: linkEnd, farEndU: farEnd,
+            adjLink, adjOpp,
+            reason: illegalMiniLoop ? 'miniLoop' : 'zBroken',
+            zCell: straightZ,
+          },
+        });
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Hard (weight 22): Shaded end-cap axis — on an unresolved Switchback badge (or contiguous
+ * unresolved same-type line), running along one axis puts conflicting known end-cap shades
+ * (wall = Outside or shaded cap square) on its two ends. Emits ONLY the 4 axis edges.
+ */
+export function findSbShadedAxis(P, st, opts = null) {
+  return findSbAxisElimByMode(P, st, 'shadedAxis', opts);
+}
+
+const sbCapStopSeen = createStampSet();
+
+/**
+ * Hard (weight 24): End-cap shade forces extend or stop — on an active straight Switchback run
+ * whose one end is fixed (turned, blocked by wall/✕, or capped by two identically shaded squares)
+ * with a known end-cap shade `cSrc`, the far end requires cap shade `wantCap` (same for U,
+ * opposite for Z):
+ *   - Extend: if the far tip's own cap already has the forbidden shade, the run cannot stop there
+ *     and must continue straight (`E_ON`).
+ *   - Stop: if extending past the far tip leaves no reachable stop with a compatible cap shade,
+ *     the run must stop at the far tip (`E_OFF`).
+ */
+export function findSbCapStop(P, st, opts = null) {
+  if (!P.hasSwitchback || (opts && opts.fast) || !st.face || P.rows < 2 || P.cols < 2) return [];
+  const { ed, switchback, switchbackAtCell, clue } = P;
+  const e = st.e;
+  const afv = getAutoFaceView(P, st, opts);
+  const faceView = (afv && !afv.conflict && afv.face) ? afv.face : null;
+  if (!faceView) return [];
+
+  const EXT = (P.rows - 1) * (P.cols - 1);
+  const out = [];
+  sbCapStopSeen.next(P.numEdges);
+
+  for (let k = 0; k < switchback.length; k++) {
+    const sw = switchback[k];
+    const run = inspectDrawnSwitchbackRun(P, e, sw);
+    if (!run || run.turn1 === -2 || run.turn2 === -2) continue;
+
+    const pairs = [
+      {
+        srcEnd: run.end1, srcDir: run.d1, srcTurn: run.turn1,
+        farEnd: run.end2, farDir: run.d2, farTurn: run.turn2, farLen: run.len2,
+      },
+      {
+        srcEnd: run.end2, srcDir: run.d2, srcTurn: run.turn2,
+        farEnd: run.end1, farDir: run.d1, farTurn: run.turn1, farLen: run.len1,
+      },
+    ];
+
+    for (let pi = 0; pi < 2; pi++) {
+      const { srcEnd, srcDir, srcTurn, farEnd, farDir, farTurn, farLen } = pairs[pi];
+      if (farTurn !== -1) continue;
+      const eCont = ed[farEnd * 4 + farDir];
+      if (eCont < 0 || e[eCont] !== E_UNKNOWN || sbCapStopSeen.has(eCont)) continue;
+      if (switchbackAtCell[srcEnd] >= 0) continue;
+
+      const srcCap = capShadeOf(P, faceView, srcEnd, srcDir);
+      if (srcCap.conflict || !srcCap.shade) continue;
+      const srcFixed = srcTurn >= 0 || isBlockedExit(P, st, srcEnd, srcDir) || srcCap.bothSame;
+      if (!srcFixed) continue;
+
+      const wantCap = sw.t === 'U' ? srcCap.shade : flipShade(srcCap.shade);
+      const badCap = flipShade(wantCap);
+      const srcFaces = [];
+      if (srcCap.f0 !== EXT && srcCap.v0) srcFaces.push(srcCap.f0);
+      if (srcCap.f1 !== EXT && srcCap.f1 !== srcCap.f0 && srcCap.v1) srcFaces.push(srcCap.f1);
+
+      // Mode A (Extend): far tip's own cap is already shaded `badCap` -> cannot stop at `farEnd`, must extend!
+      if (switchbackAtCell[farEnd] < 0) {
+        const farCap = capShadeOf(P, faceView, farEnd, farDir);
+        if (!farCap.conflict && farCap.shade === badCap) {
+          const farFaces = [];
+          if (farCap.f0 !== EXT && farCap.v0) farFaces.push(farCap.f0);
+          if (farCap.f1 !== EXT && farCap.f1 !== farCap.f0 && farCap.v1) farFaces.push(farCap.f1);
+          sbCapStopSeen.add(eCont);
+          out.push({
+            sets: [['e', eCont, E_ON]],
+            info: {
+              sbIdx: k, cell: sw.cell, t: sw.t, mode: 'extend',
+              srcEnd, srcDir, srcShade: srcCap.shade, srcIsWall: srcCap.isWall, srcBothSame: srcCap.bothSame, srcFaces,
+              farEnd, farDir, wantCap, badCap, farFaces,
+            },
+          });
+          continue;
+        }
+      }
+
+      // Mode B (Stop): extending strictly past `farEnd` leaves NO reachable stop whose cap can be `wantCap`
+      const re = sw.rayE[farDir], rv = sw.rayV[farDir];
+      const [p0, p1] = PERP_DIRS[farDir];
+      let canFitLater = false;
+      const badLaterStops = [];
+      const badLaterWalls = [];
+      const badLaterFaces = [];
+      for (let len = farLen + 1; len <= re.length; len++) {
+        if (e[re[len - 1]] === E_OFF) break;
+        const v = rv[len];
+        if (st.cell && st.cell[v] === CELL_OFF) break;
+        const pk = switchbackAtCell[v];
+        if (pk >= 0) {
+          if (switchback[pk].t !== sw.t) break;
+          continue;
+        }
+        if (clue && clue[v] === WHITE) continue;
+        const ep0 = ed[v * 4 + p0], ep1 = ed[v * 4 + p1];
+        const on0 = ep0 >= 0 && e[ep0] === E_ON;
+        const on1 = ep1 >= 0 && e[ep1] === E_ON;
+        const contOn = len < re.length && e[re[len]] === E_ON;
+        if (contOn) {
+          if (on0 || on1) break;
+          continue;
+        }
+        const canTurn = (on0 && !on1) || (on1 && !on0)
+          || (!on0 && !on1 && (!isBlockedExit(P, st, v, p0) || !isBlockedExit(P, st, v, p1)));
+        const vCap = capShadeOf(P, faceView, v, farDir);
+        if (canTurn) {
+          if (!vCap.conflict && vCap.shade !== badCap) {
+            canFitLater = true;
+            break;
+          }
+          if (vCap.shade === badCap) {
+            badLaterStops.push(v);
+            if (vCap.isWall) badLaterWalls.push(v);
+            if (vCap.f0 !== EXT && vCap.v0 && !badLaterFaces.includes(vCap.f0)) badLaterFaces.push(vCap.f0);
+            if (vCap.f1 !== EXT && vCap.v1 && !badLaterFaces.includes(vCap.f1)) badLaterFaces.push(vCap.f1);
+          }
+        }
+        if (vCap.bothSame || on0 || on1) break;
+        if (clue && clue[v] === BLACK) break;
+      }
+
+      // Only claim sbCapStop Mode B when shading actually ruled out >= 1 stop past `farEnd`
+      if (!canFitLater && badLaterStops.length > 0) {
+        sbCapStopSeen.add(eCont);
+        const sets = [['e', eCont, E_OFF]];
+        const capShaded = [];
+        if (switchbackAtCell[farEnd] < 0) {
+          const [fc0, fc1] = capFacesOf(P, farEnd, farDir);
+          const seenF = new Set();
+          if (fc0 !== EXT && faceView[fc0] === 0) {
+            pushFaceTarget(P, sets, seenF, faceView, fc0, wantCap);
+            capShaded.push(fc0);
+          }
+          if (fc1 !== EXT && fc1 !== fc0 && faceView[fc1] === 0) {
+            pushFaceTarget(P, sets, seenF, faceView, fc1, wantCap);
+            capShaded.push(fc1);
+          }
+        }
+        out.push({
+          sets,
+          info: {
+            sbIdx: k, cell: sw.cell, t: sw.t, mode: 'stop',
+            srcEnd, srcDir, srcShade: srcCap.shade, srcIsWall: srcCap.isWall, srcBothSame: srcCap.bothSame, srcFaces,
+            farEnd, farDir, wantCap, badCap, badLaterStops, badLaterWalls, farFaces: badLaterFaces, capShaded,
+          },
+        });
+      }
     }
   }
   return out;
@@ -828,8 +1411,13 @@ const EASY_SB_RULES = [
 
 const MED_SB_RULES = [
   ['sbFarEndTurn', findSbFarEndTurn],
+  ['sbFarEndNext', findSbFarEndNext],
   ['sbOneSidedAxis', findSbOneSidedAxis],
+  ['sbFarEndStop', findSbFarEndStop],
   ['sbForcedEndSide', findSbForcedEndSide],
+  ['sbForcedAxis', findSbForcedAxis],
+  ['sbWallToWall', findSbWallToWall],
+  ['sbUHairpin', findSbUHairpin],
 ];
 
 export function findEasySwitchbackStep(P, st, tryEmit) {
@@ -865,10 +1453,16 @@ export const SWITCHBACK_RULES = [
   { id: 'sbOppositeBlocker', tier: 'Beginner', weight: 5, switchbackOnly: true, label: 'an active Switchback run cannot extend straight into an opposite badge directly ahead', find: findSbOppositeBlocker },
   { id: 'sbOppositeRuns', tier: 'Beginner', weight: 7, switchbackOnly: true, label: 'two active straight runs through opposite U and Z badges cannot join across a one-edge gap', find: findSbOppositeRuns },
   { id: 'sbFarEndTurn', tier: 'Medium', weight: 9, switchbackOnly: true, label: 'once one end of a Switchback run turns 90°, the far end cannot turn the forbidden way and extends past blocked turns', find: findSbFarEndTurn },
-  { id: 'sbOneSidedAxis', tier: 'Medium', weight: 12, switchbackOnly: true, label: 'a Switchback badge whose horizontal or vertical axis leaves no valid end-turn pair must run along the other axis', find: findSbOneSidedAxis },
+  { id: 'sbOneSidedAxis', tier: 'Medium', weight: 12, switchbackOnly: true, label: 'an unresolved Switchback badge whose one axis hits a single forced stop on each side with conflicting turns must run along the other axis', find: findSbOneSidedAxis },
+  { id: 'sbFarEndNext', tier: 'Medium', weight: 14, switchbackOnly: true, label: 'once one end of a Switchback run turns 90°, the far end cannot extend into an adjacent vertex that already turns the wrong way or is a dead end', find: findSbFarEndNext },
   { id: 'sbEndCaps', tier: 'Medium', weight: 15, switchbackOnly: true, label: 'a fixed Switchback run has matching end-cap shades for U and opposite end-cap shades for Z (board edges count as Outside)', find: findSbEndCaps },
-  { id: 'sbForcedEndSide', tier: 'Hard', weight: 16, switchbackOnly: true, label: 'when every reachable stop on one arm of a Switchback run bends the same way, the opposite arm’s bend direction is locked', find: findSbForcedEndSide },
-  { id: 'sbReachIntersect', tier: 'Hard', weight: 28, switchbackOnly: true, label: 'tracing reachable Switchback segments together with Inside/Outside shading forces an edge or square shade', find: findSbReachIntersect },
+  { id: 'sbFarEndStop', tier: 'Hard', weight: 16, switchbackOnly: true, label: 'once one end of a Switchback run turns, if scanning multiple steps past the far tip leaves no valid turn in the required direction, the tip is the only valid turning spot', find: findSbFarEndStop },
+  { id: 'sbForcedEndSide', tier: 'Hard', weight: 17, switchbackOnly: true, label: 'when every reachable stop on one arm of a Switchback run bends the same way, the opposite arm’s bend direction is locked', find: findSbForcedEndSide },
+  { id: 'sbForcedAxis', tier: 'Hard', weight: 18, switchbackOnly: true, label: 'an unresolved Switchback badge whose one axis is killed by an opposite-badge blocker or multi-stop bend forcing must run along the other axis', find: findSbForcedAxis },
+  { id: 'sbWallToWall', tier: 'Hard', weight: 19, switchbackOnly: true, label: 'a Z segment cannot stretch edge-to-edge between opposite walls (both end caps Outside), ruling out an axis or a wall-joining bridge', find: findSbWallToWall },
+  { id: 'sbUHairpin', tier: 'Hard', weight: 20, switchbackOnly: true, label: 'a U run blocked at one end cannot hairpin into an adjacent open path whose far end lies across from the blocked tip, closing a mini-loop or colliding', find: findSbUHairpin },
+  { id: 'sbShadedAxis', tier: 'Hard', weight: 22, switchbackOnly: true, label: 'an unresolved Switchback badge whose one axis forces conflicting shaded end caps must run along the other axis', find: findSbShadedAxis },
+  { id: 'sbCapStop', tier: 'Hard', weight: 24, switchbackOnly: true, label: 'when one end cap of a Switchback run has a known shade, the far end must extend past forbidden-shade caps and stop before arms with no compatible cap', find: findSbCapStop },
 ];
 
 // ------------------------------------------------------------ Chain step descriptions & Hint explainers
@@ -891,108 +1485,191 @@ function describeSwitchbackChainStep(P, step, { cellName, edgeName }) {
       return `the ${lbl} run through ${loc} and the ${sbLabel(info.otherT)} run through ${cellName(P, info.otherCell)} cannot join`;
     case 'sbFarEndTurn':
       return `the ${lbl} at ${loc} forces its far end at ${cellName(P, info.farEnd)} to ${info.mode === 'extend' ? `continue ${DIR_WORD[info.farDir]}` : `turn ${DIR_WORD[info.req]}`}`;
+    case 'sbFarEndNext':
+      return `the ${lbl} run through ${loc} cannot enter ${cellName(P, info.nextCell)}, so it turns ${DIR_WORD[info.req]} at ${cellName(P, info.farEnd)}`;
     case 'sbOneSidedAxis':
+    case 'sbForcedAxis':
+    case 'sbShadedAxis':
       return `the ${lbl} at ${loc} cannot run ${axisWord(info.deadVert)}, so it runs ${axisWord(info.liveVert)}`;
     case 'sbEndCaps':
       return `the ${lbl} run through ${loc} shades its far end cap ${shadeWord(info.dstShade)}`;
+    case 'sbFarEndStop':
+      return `the ${lbl} run through ${loc} can only turn ${DIR_WORD[info.req]} at ${cellName(P, info.farEnd)}`;
     case 'sbForcedEndSide':
       return `the ${lbl} at ${loc} fixes its bend directions (${DIR_WORD[info.t1]}/${DIR_WORD[info.t2]})`;
-    case 'sbReachIntersect': {
-      const [k0, idx0, val0] = step.sets[0];
-      if (k0 === 'f') return `the ${lbl} at ${loc} shades a square ${shadeWord(val0)}`;
-      return `the ${lbl} at ${loc} ${val0 === E_ON ? 'draws' : 'crosses out'} ${edgeName(P, idx0)}`;
-    }
+    case 'sbWallToWall':
+      if (info.bridge) return `crossing out ${edgeName(P, info.edge)} prevents a wall-to-wall Z from ${cellName(P, info.wallEnd)} to ${cellName(P, info.oppWall)}`;
+      return `the Z at ${loc} cannot stretch edge-to-edge ${axisWord(info.deadVert)}, so it runs ${axisWord(info.liveVert)}`;
+    case 'sbUHairpin':
+      return `crossing out ${edgeName(P, info.edge)} prevents the U run through ${loc} from closing a mini-loop`;
+    case 'sbCapStop':
+      return info.mode === 'extend'
+        ? `the ${lbl} run through ${loc} extends past ${cellName(P, info.farEnd)} to avoid a ${shadeWord(info.badCap)} cap`
+        : `the ${lbl} run through ${loc} stops at ${cellName(P, info.farEnd)} for a ${shadeWord(info.wantCap)} cap`;
     default:
       return null;
   }
 }
 
-/** Lazy explain-time diagnostic for `sbReachIntersect`: finds concrete walls, shading blockers, and wall-to-wall Z constraints. */
-function diagnoseSbReach(P, st, sw) {
-  const fr = Math.max(0, P.rows - 1), fc = Math.max(0, P.cols - 1), EXT = fr * fc;
-  const e = st.e;
-  const afv = (st.face && EXT > 0) ? getAutoFaceView(P, st) : null;
+function formatSbGroup(P, cells, cellName) {
+  const names = cells.map((c) => cellName(P, c));
+  if (names.length === 1) return names[0];
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  // Collapse 3+ contiguous collinear cells into a clean range (e.g. B2–B5 or B7–D7)
+  let sameRow = true, sameCol = true, contig = true;
+  const r0 = (cells[0] / P.cols) | 0, c0 = cells[0] % P.cols;
+  for (let i = 1; i < cells.length; i++) {
+    const r = (cells[i] / P.cols) | 0, c = cells[i] % P.cols;
+    const pr = (cells[i - 1] / P.cols) | 0, pc = cells[i - 1] % P.cols;
+    if (r !== r0) sameRow = false;
+    if (c !== c0) sameCol = false;
+    if (Math.abs(r - pr) + Math.abs(c - pc) !== 1) contig = false;
+  }
+  if (contig && (sameRow || sameCol)) return `${names[0]}–${names[names.length - 1]}`;
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+function explainAxisRule(P, { rule, info }, { cellName, roles, nudgeRoles, st }) {
+  const sw = P.switchback[info.sbIdx];
+  const group = info.group && info.group.length ? info.group : [info.cell];
+  const lbl = sbLabel(info.t);
+  const deadW = axisWord(info.deadVert);
+  const liveW = axisWord(info.liveVert);
+  const multi = group.length >= 2;
+  const namesStr = formatSbGroup(P, group, cellName);
+  const subj = multi ? `${namesStr}` : `the ${lbl} at ${namesStr}`;
+  const repeatSubj = group.length >= 3
+    ? `all ${group.length} ${lbl}s`
+    : (multi ? namesStr : cellName(P, info.cell));
+
+  if (roles) {
+    for (const c of group) if (!roles.clue.includes(c)) roles.clue.push(c);
+  }
+  if (nudgeRoles) {
+    for (const c of group) if (!nudgeRoles.clue.includes(c)) nudgeRoles.clue.push(c);
+  }
+
+  const nudge = multi ? `Look at the ${lbl}s at ${namesStr}.` : `Look at the ${lbl} at ${namesStr}.`;
+  const EXT = Math.max(0, (P.rows - 1) * (P.cols - 1));
+  const afv = (rule === 'sbShadedAxis' && st && st.face && EXT > 0) ? getAutoFaceView(P, st) : null;
   const faceView = (afv && !afv.conflict && afv.face) ? afv.face : null;
-  const axes = switchbackLiveAxes(P, e, sw);
-  const pls = sw.placements;
-  const piStart = axes === 2 ? sw.vCount : 0;
-  const piEnd = axes === 1 ? sw.vCount : pls.length;
+  const scan = st ? scanDeadAxis(P, st, sw, info.deadVert, faceView) : null;
 
-  let survCount = 0;
-  let commonWallMask = 15; // bit d: every surviving placement reaches wall in direction d
-  let edgeOnlyV = false, edgeOnlyH = false;
-  let survV = false, survH = false;
-  let commonT1 = -2, commonT2 = -2;
-  const conflictFaceCounts = new Map();
-  const anchorFaceCounts = new Map();
+  if (!scan) {
+    return {
+      nudge,
+      text: `${subj[0].toUpperCase()}${subj.slice(1)} cannot run ${deadW}, so ${repeatSubj} must run ${liveW}.`,
+    };
+  }
 
-  for (let pi = piStart; pi < piEnd; pi++) {
-    const pl = pls[pi];
-    if (!switchbackPlacementFeasible(st, pl)) continue;
-    if (pl.kind === 'V') edgeOnlyV = true; else edgeOnlyH = true;
+  const { aA, aB, p0, p1 } = scan;
+  const endNameA = info.deadVert ? 'top end' : 'left end';
+  const endNameB = info.deadVert ? 'bottom end' : 'right end';
 
-    let c1 = !pl.groupAHasExt;
-    let c2 = !pl.groupBHasExt;
-    const c1Conf = [], c2Conf = [];
-    if (faceView) {
-      for (let i = 0; i < pl.groupAFaces.length; i++) {
-        const f = pl.groupAFaces[i], fv = faceView[f];
-        if (fv === FACE_OUT) { c1 = false; c1Conf.push(f); }
-        else if (fv === FACE_IN) { c2 = false; c2Conf.push(f); }
-      }
-      for (let i = 0; i < pl.groupBFaces.length; i++) {
-        const f = pl.groupBFaces[i], fv = faceView[f];
-        if (fv === FACE_IN) { c1 = false; c1Conf.push(f); }
-        else if (fv === FACE_OUT) { c2 = false; c2Conf.push(f); }
-      }
-    }
-    if (!c1 && !c2) {
-      for (const f of c1Conf) conflictFaceCounts.set(f, (conflictFaceCounts.get(f) || 0) + 1);
-      for (const f of c2Conf) conflictFaceCounts.set(f, (conflictFaceCounts.get(f) || 0) + 1);
-      continue;
-    }
-    // If only one coloring survived, record the known shaded squares that fixed its polarity
-    if (c1 !== c2) {
-      const fixList = c1 ? c2Conf : c1Conf;
-      for (const f of fixList) anchorFaceCounts.set(f, (anchorFaceCounts.get(f) || 0) + 1);
-    }
-    survCount++;
-    if (pl.kind === 'V') survV = true; else survH = true;
-    const [f1a, f1b] = capFacesOf(P, pl.end1, pl.d1);
-    const [f2a, f2b] = capFacesOf(P, pl.end2, pl.d2);
-    let wMask = 0;
-    if (f1a === EXT || f1b === EXT) wMask |= (1 << pl.d1);
-    if (f2a === EXT || f2b === EXT) wMask |= (1 << pl.d2);
-    commonWallMask &= wMask;
-
-    if (commonT1 === -2) { commonT1 = pl.t1; commonT2 = pl.t2; }
-    else {
-      if (pl.t1 !== commonT1) commonT1 = -1;
-      if (pl.t2 !== commonT2) commonT2 = -1;
+  const focus = [];
+  if (rule !== 'sbShadedAxis') {
+    if (aA.oppBlocker >= 0) focus.push(aA.oppBlocker);
+    if (aB.oppBlocker >= 0) focus.push(aB.oppBlocker);
+    for (let i = 0; i < aA.stops.length; i++) focus.push(aA.stops[i].cell);
+    for (let i = 0; i < aB.stops.length; i++) focus.push(aB.stops[i].cell);
+  } else {
+    // Only ring wall stops (interior cap stops are framed via .hint-face-focus without yellow vertex wash)
+    for (let i = 0; i < aA.stops.length; i++) if (aA.stops[i].cap && aA.stops[i].cap.isWall) focus.push(aA.stops[i].cell);
+    for (let i = 0; i < aB.stops.length; i++) if (aB.stops[i].cap && aB.stops[i].cap.isWall) focus.push(aB.stops[i].cell);
+  }
+  if (roles) {
+    for (let i = 0; i < focus.length && i < 5; i++) {
+      if (!roles.focus.includes(focus[i])) roles.focus.push(focus[i]);
     }
   }
 
-  let wallDir = -1;
-  if (survCount > 0 && commonWallMask) {
-    for (let d = 0; d < 4; d++) if (commonWallMask & (1 << d)) { wallDir = d; break; }
+  if (rule === 'sbOneSidedAxis' || rule === 'sbForcedAxis') {
+    const descArm = (arm, endLabel) => {
+      const side = arm.unionMask === 1 ? DIR_WORD[p0] : arm.unionMask === 2 ? DIR_WORD[p1] : null;
+      if (!side || arm.stops.length === 0) return `the ${endLabel} hits a dead end`;
+      const sNames = arm.stops.map((s) => cellName(P, s.cell));
+      if (arm.stops.length === 1) {
+        const s = arm.stops[0];
+        const why = s.forcedByDraw
+          ? 'already drawn'
+          : arm.oppBlocker >= 0
+            ? `blocked by the ${sbLabel(P.switchback[P.switchbackAtCell[arm.oppBlocker]].t)} at ${cellName(P, arm.oppBlocker)}`
+            : s.isWall
+              ? 'board edge'
+              : 'blocked past it';
+        return `the ${endLabel} turns ${side} at ${sNames[0]} (${why})`;
+      }
+      const whyOpp = arm.oppBlocker >= 0
+        ? `, stopping before ${cellName(P, arm.oppBlocker)}`
+        : '';
+      return `the ${endLabel} must eventually turn ${side} (${sNames.join(' or ')}${whyOpp})`;
+    };
+    const partA = descArm(aA, endNameA);
+    const partB = descArm(aB, endNameB);
+    return {
+      nudge,
+      text: `If ${subj} ran ${deadW}, ${partA} and ${partB} — so ${repeatSubj} must run ${liveW}.`,
+    };
   }
-  const topFaces = (m) => [...m.entries()]
-    .sort((a, b) => b[1] - a[1] || a[0] - b[0])
-    .slice(0, 4)
-    .map(([f]) => f);
 
+  if (rule === 'sbWallToWall') {
+    const wA = aA.stops.length ? cellName(P, aA.stops[aA.stops.length - 1].cell) : 'one wall';
+    const wB = aB.stops.length ? cellName(P, aB.stops[aB.stops.length - 1].cell) : 'the opposite wall';
+    const direct = aA.stops.length === 1 && aA.stops[0].isWall && aB.stops.length === 1 && aB.stops[0].isWall;
+    if (direct) {
+      return {
+        nudge,
+        text: `If ${subj} ran ${deadW}, that line would stretch edge-to-edge from ${wA} to ${wB} — a Z cannot connect opposite walls, so ${repeatSubj} must run ${liveW}.`,
+      };
+    }
+    const fixedArm = aA.stops.length === 1 ? { arm: aA, label: endNameA } : { arm: aB, label: endNameB };
+    const flexArm = aA.stops.length === 1 ? aB : aA;
+    const midStops = flexArm.stops.filter((s) => !s.isWall).map((s) => cellName(P, s.cell));
+    const fixedSide = fixedArm.arm.unionMask === 1 ? DIR_WORD[p0] : fixedArm.arm.unionMask === 2 ? DIR_WORD[p1] : null;
+    const wantSide = fixedArm.arm.unionMask === 1 ? DIR_WORD[p1] : DIR_WORD[p0];
+    if (fixedSide && midStops.length) {
+      return {
+        nudge,
+        text: `If ${subj} ran ${deadW}, the ${fixedArm.label} turns ${fixedSide} at ${cellName(P, fixedArm.arm.stops[0].cell)} and ${midStops.join('/')} cannot turn ${wantSide}, forcing an edge-to-edge Z from ${wA} to ${wB} — so ${repeatSubj} must run ${liveW}.`,
+      };
+    }
+    return {
+      nudge,
+      text: `If ${subj} ran ${deadW}, every valid bend forces an edge-to-edge Z from ${wA} to ${wB} — so ${repeatSubj} must run ${liveW}.`,
+    };
+  }
+
+  // sbShadedAxis — lead with the Switchback end-cap shade law!
+  const focusFaces = [];
+  const collectCap = (arm) => {
+    const sh = arm.stops[0]?.cap?.shade || info.cA;
+    for (let i = 0; i < arm.stops.length; i++) {
+      const cap = arm.stops[i].cap;
+      if (!cap) continue;
+      if (cap.f0 !== EXT && cap.v0 && !focusFaces.includes(cap.f0)) focusFaces.push(cap.f0);
+      if (cap.f1 !== EXT && cap.v1 && !focusFaces.includes(cap.f1)) focusFaces.push(cap.f1);
+    }
+    return sh;
+  };
+  const shA = collectCap(aA);
+  const shB = collectCap(aB);
+  const faces = focusFaces.length ? { focus: focusFaces, nudgeFocus: [] } : null;
+  if (info.t === 'S') {
+    const shW = shadeWord(shA);
+    return {
+      nudge,
+      text: `A Z’s two end caps must have opposite shades (one pair of Inside squares, one pair of Outside squares). If ${subj} ran ${deadW}, both ends would have ${shW} caps — so ${repeatSubj} must run ${liveW}.`,
+      faces,
+    };
+  }
   return {
-    survCount, wallDir,
-    conflictFaces: topFaces(conflictFaceCounts),
-    anchorFaces: topFaces(anchorFaceCounts),
-    axisKilledByShade: (edgeOnlyV && !survV) || (edgeOnlyH && !survH),
-    deadVertByShade: edgeOnlyV && !survV,
-    liveVert: survV && !survH ? true : (survH && !survV ? false : null),
-    commonT1, commonT2,
+    nudge,
+    text: `A U’s two end caps must share the same shade (both pairs Inside or both pairs Outside). If ${subj} ran ${deadW}, one end cap would be ${shadeWord(shA)} while the other would be ${shadeWord(shB)} — so ${repeatSubj} must run ${liveW}.`,
+    faces,
   };
 }
 
-function explainSwitchbackStep(P, { rule, info, targets }, { cellName, describeMarks, roles, nudgeRoles, st }) {
+function explainSwitchbackStep(P, { rule, info, targets }, { cellName, edgeName, describeMarks, roles, nudgeRoles, st }) {
   if (!info || info.cell === undefined) return null;
   const loc = cellName(P, info.cell);
   const lbl = sbLabel(info.t);
@@ -1060,27 +1737,53 @@ function explainSwitchbackStep(P, { rule, info, targets }, { cellName, describeM
         text: `The ${lbl} run through ${loc} already turns ${DIR_WORD[info.knownTurn]} at ${kLoc}, so ${ruleBit} — ${actionBit}: ${describeMarks(P, targets)}.`,
       };
     }
-    case 'sbOneSidedAxis': {
-      // Compute diagnostic lazily at explain time
-      const sw = P.switchback[info.sbIdx];
-      const { m1, m2, p0, p1 } = st ? axisTurnMask(P, st, sw, info.deadVert) : { m1: 3, m2: 3, p0: 0, p1: 2 };
-      const deadBit = info.deadVert ? 1 : 2;
-      let why;
-      if (m1 === 0 || m2 === 0) {
-        why = `running ${axisWord(info.deadVert)} hits a dead end with no valid turning stop on one side`;
-      } else if (info.t === 'S' && m1 === m2 && (m1 === 1 || m1 === 2)) {
-        const side = m1 === 1 ? DIR_WORD[p0] : DIR_WORD[p1];
-        why = `running ${axisWord(info.deadVert)} can only turn ${side} at both ends (forming a U instead of a Z)`;
-      } else if (info.t === 'U' && ((m1 === 1 && m2 === 2) || (m1 === 2 && m2 === 1))) {
-        why = `running ${axisWord(info.deadVert)} forces opposite turns at its two ends (forming a Z instead of a U)`;
-      } else if (info.t === 'S' && (sw.droppedWallToWall & deadBit)) {
-        why = `running ${axisWord(info.deadVert)} would force this Z to stretch wall to wall (both end caps Outside)`;
-      } else {
-        why = `no valid ${lbl} segment fits ${axisWord(info.deadVert)}`;
+    case 'sbOneSidedAxis':
+    case 'sbForcedAxis':
+    case 'sbShadedAxis':
+      return explainAxisRule(P, { rule, info, targets }, { cellName, describeMarks, roles, nudgeRoles, st });
+    case 'sbWallToWall': {
+      if (info.bridge) {
+        const eStr = edgeName(P, info.edge);
+        if (roles) {
+          if (info.lineBadges) {
+            for (const c of info.lineBadges) if (!roles.clue.includes(c)) roles.clue.push(c);
+          }
+          roles.focus.push(info.wallEnd, info.oppWall);
+        }
+        if (nudgeRoles && info.lineBadges) {
+          for (const c of info.lineBadges) if (!nudgeRoles.clue.includes(c)) nudgeRoles.clue.push(c);
+        }
+        const badgeRef = info.lineBadges && info.lineBadges.length >= 2
+          ? formatSbGroup(P, info.lineBadges, cellName)
+          : loc;
+        return {
+          nudge: `Look at the Z run through ${badgeRef}.`,
+          text: `Drawing ${eStr} would join the Z run into an edge-to-edge line from ${cellName(P, info.wallEnd)} to ${cellName(P, info.oppWall)} (impossible for a Z) — so cross out ${eStr}.`,
+        };
       }
+      return explainAxisRule(P, { rule, info, targets }, { cellName, describeMarks, roles, nudgeRoles, st });
+    }
+    case 'sbFarEndNext': {
+      const kLoc = cellName(P, info.knownEnd);
+      const fLoc = cellName(P, info.farEnd);
+      const nLoc = cellName(P, info.nextCell);
+      if (roles) roles.focus.push(info.knownEnd, info.farEnd, info.nextCell);
+      const whyNext = info.nextReason === 'drawnBad'
+        ? `${nLoc} already turns ${DIR_WORD[info.bad]}`
+        : `${nLoc} cannot continue straight or turn ${DIR_WORD[info.req]}`;
       return {
-        nudge: `Test whether the ${lbl} at ${loc} can still run ${axisWord(info.deadVert)}.`,
-        text: `At the ${lbl} at ${loc}, ${why}, so the loop must run straight ${axisWord(info.liveVert)}: ${describeMarks(P, targets)}.`,
+        nudge: `Look at the ${lbl} run through ${loc}.`,
+        text: `The ${lbl} run through ${loc} turns ${DIR_WORD[info.knownTurn]} at ${kLoc}, so it cannot extend into ${nLoc} (${whyNext}) — it must turn ${DIR_WORD[info.req]} at ${fLoc}.`,
+      };
+    }
+    case 'sbFarEndStop': {
+      const kLoc = cellName(P, info.knownEnd);
+      const fLoc = cellName(P, info.farEnd);
+      if (roles) roles.focus.push(info.knownEnd, info.farEnd);
+      const farArmWord = ['upper', 'right', 'lower', 'left'][info.farDir];
+      return {
+        nudge: `Look at the ${lbl} run through ${loc}.`,
+        text: `The ${lbl} run through ${loc} turns ${DIR_WORD[info.knownTurn]} at ${kLoc}, so its ${farArmWord} end must eventually turn ${DIR_WORD[info.req]} — ${fLoc} is the only valid spot where it can do so.`,
       };
     }
     case 'sbEndCaps': {
@@ -1097,7 +1800,7 @@ function explainSwitchbackStep(P, { rule, info, targets }, { cellName, describeM
       if (info.srcIsWall) {
         const sameOpp = info.t === 'U' ? `must also be ${dstCol}` : `must be ${dstCol}`;
         return {
-          nudge: `The ${lbl} run through ${loc} ends at the ${WALL_WORD[info.srcDir]} wall — check the shading past its other end.`,
+          nudge: `Look at the ${lbl} run through ${loc}.`,
           text: `This ${lbl} run through ${loc} reaches the ${WALL_WORD[info.srcDir]} wall (Outside), so ${sqWord} past its other end ${sameOpp}: ${describeMarks(P, targets)}.`,
           faces,
         };
@@ -1106,8 +1809,8 @@ function explainSwitchbackStep(P, { rule, info, targets }, { cellName, describeM
         ? `must match (${dstCol})`
         : `must be the opposite shade (${dstCol})`;
       return {
-        nudge: `Compare the shaded squares just past the two ends of the ${lbl} run through ${loc}.`,
-        text: `The cap past the ${WALL_WORD[info.srcDir]} end of the ${lbl} run through ${loc} is ${srcCol}, so ${sqWord} past its other end ${relPhrase}: ${describeMarks(P, targets)}.`,
+        nudge: `Look at the ${lbl} run through ${loc}.`,
+        text: `The cap past ${cellName(P, info.srcEnd)} on the ${lbl} run through ${loc} is ${srcCol}, so ${sqWord} past ${cellName(P, info.dstEnd)} ${relPhrase}: ${describeMarks(P, targets)}.`,
         faces,
       };
     }
@@ -1115,10 +1818,7 @@ function explainSwitchbackStep(P, { rule, info, targets }, { cellName, describeM
       const sw = P.switchback[info.sbIdx];
       const { m1, m2 } = st ? axisTurnMask(P, st, sw, info.isVert) : { m1: 3, m2: 3 };
       const axisBit = info.isVert ? 1 : 2;
-      if (roles) {
-        roles.focus.push(info.end1, info.end2);
-        nudgeRoles?.focus.push(info.end1, info.end2);
-      }
+      if (roles) roles.focus.push(info.end1, info.end2);
       const arm1Word = info.isVert ? 'upper' : 'right';
       const arm2Word = info.isVert ? 'lower' : 'left';
       let why;
@@ -1127,80 +1827,88 @@ function explainSwitchbackStep(P, { rule, info, targets }, { cellName, describeM
       } else if (m2 === 1 || m2 === 2) {
         why = `every reachable stop on the ${arm2Word} arm must turn ${DIR_WORD[info.t2]}, forcing the ${arm1Word} end to turn ${DIR_WORD[info.t1]}`;
       } else if (info.t === 'S' && (sw.droppedWallToWall & axisBit)) {
-        why = `the opposite bend pair would force this Z to stretch wall to wall (both end caps Outside), locking its bends to ${DIR_WORD[info.t1]} (${arm1Word}) and ${DIR_WORD[info.t2]} (${arm2Word})`;
+        why = `the opposite bend pair would stretch edge-to-edge, locking its bends to ${DIR_WORD[info.t1]} (${arm1Word}) and ${DIR_WORD[info.t2]} (${arm2Word})`;
       } else {
         why = `its two ends can only match by turning ${DIR_WORD[info.t1]} (${arm1Word}) and ${DIR_WORD[info.t2]} (${arm2Word})`;
       }
+      let stopBit = '';
+      if (info.stoppedTips && info.stoppedTips.length === 1) {
+        const s0 = info.stoppedTips[0];
+        stopBit = `, and continuing past ${cellName(P, s0.end)} leaves no ${DIR_WORD[s0.req]}-turn`;
+      } else if (info.stoppedTips && info.stoppedTips.length === 2) {
+        const [s0, s1] = info.stoppedTips;
+        stopBit = s0.req === s1.req
+          ? `, and continuing past ${cellName(P, s0.end)} or ${cellName(P, s1.end)} leaves no ${DIR_WORD[s0.req]}-turn`
+          : `, and continuing past ${cellName(P, s0.end)} leaves no ${DIR_WORD[s0.req]}-turn while past ${cellName(P, s1.end)} leaves no ${DIR_WORD[s1.req]}-turn`;
+      }
       return {
-        nudge: `Check which way the two arms of the ${lbl} at ${loc} can turn.`,
-        text: `For the ${lbl} at ${loc}, ${why}: ${describeMarks(P, targets)}.`,
+        nudge: `Look at the ${lbl} run through ${loc}.`,
+        text: `For the ${lbl} at ${loc}, ${why}${stopBit}: ${describeMarks(P, targets)}.`,
       };
     }
-    case 'sbReachIntersect': {
-      const sw = P.switchback[info.sbIdx];
-      const diag = st ? diagnoseSbReach(P, st, sw) : null;
-      const focusFaces = diag
-        ? (diag.conflictFaces.length ? diag.conflictFaces : diag.anchorFaces)
-        : [];
-      const faces = focusFaces.length ? { focus: focusFaces, nudgeFocus: focusFaces } : null;
-      const orientAdj = info.isVert === null ? '' : `${axisAdj(info.isVert)} `;
-      const hasFace = targets.faceIn.length > 0 || targets.faceOut.length > 0;
-      const hasDraw = targets.segOn.length > 0;
-      const hasCross = targets.segOff.length > 0;
-      const axisBit = info.isVert === null ? 3 : (info.isVert ? 1 : 2);
-
-      let nudge;
+    case 'sbUHairpin': {
+      const farLoc = cellName(P, info.farEndU);
+      const oppLoc = cellName(P, info.adjOpp);
+      const eStr = edgeName(P, info.edge);
+      if (roles) roles.focus.push(info.farEndU, info.adjOpp);
       let text;
-      if (diag && diag.axisKilledByShade && diag.liveVert !== null) {
-        nudge = `Check how the highlighted shading affects the ${lbl} at ${loc} running ${axisWord(diag.deadVertByShade)}.`;
-        text = `The highlighted shading blocks the ${lbl} at ${loc} from running ${axisWord(diag.deadVertByShade)}, forcing it ${axisWord(diag.liveVert)}: ${describeMarks(P, targets)}.`;
-      } else if (diag && diag.wallDir >= 0 && hasFace && !hasDraw && !hasCross) {
-        const capCol = targets.faceIn.length && !targets.faceOut.length
-          ? 'Inside'
-          : (targets.faceOut.length && !targets.faceIn.length ? 'Outside' : 'its shade');
-        nudge = `Trace how the ${lbl} at ${loc} reaches the ${WALL_WORD[diag.wallDir]} wall and what that fixes on the far side.`;
-        text = `The ${orientAdj}${lbl} at ${loc} reaches the ${WALL_WORD[diag.wallDir]} wall (Outside), fixing ${capCol} shading past its segment: ${describeMarks(P, targets)}.`;
-      } else if (diag && diag.conflictFaces.length > 0) {
-        nudge = `Combine the ${lbl} at ${loc} with the highlighted Inside/Outside shading.`;
-        if (diag.wallDir >= 0) {
-          text = `The highlighted shading and the ${WALL_WORD[diag.wallDir]} wall rule out every other stop for the ${orientAdj}${lbl} at ${loc}: ${describeMarks(P, targets)}.`;
-        } else if (hasFace && !hasDraw && !hasCross) {
-          text = `The highlighted shading fixes the side and end-cap parity of the ${orientAdj}${lbl} at ${loc}: ${describeMarks(P, targets)}.`;
-        } else {
-          text = `The highlighted shading rules out competing stops and bends for the ${orientAdj}${lbl} at ${loc}: ${describeMarks(P, targets)}.`;
-        }
-      } else if (info.t === 'S' && (sw.droppedWallToWall & axisBit) && hasCross && !hasDraw && !hasFace) {
-        nudge = `Remember that a Z run through ${loc} cannot stretch from wall to wall.`;
-        text = `A Z run through ${loc} cannot stretch wall to wall (both end caps Outside), so it must stop short: ${describeMarks(P, targets)}.`;
-      } else if (diag && diag.wallDir >= 0) {
-        nudge = `Trace the ${lbl} at ${loc} from the ${WALL_WORD[diag.wallDir]} wall to its other turning end.`;
-        text = `The ${orientAdj}${lbl} at ${loc} reaches the ${WALL_WORD[diag.wallDir]} wall (Outside), fixing its remaining bends and shading: ${describeMarks(P, targets)}.`;
-      } else if (diag && diag.anchorFaces.length > 0 && diag.commonT1 >= 0 && diag.commonT2 >= 0) {
-        const bendPhrase = diag.commonT1 === diag.commonT2
-          ? `${DIR_WORD[diag.commonT1]} at both ends`
-          : `${DIR_WORD[diag.commonT1]} and ${DIR_WORD[diag.commonT2]}`;
-        nudge = `Use the highlighted shading to trace how the ${orientAdj}${lbl} at ${loc} can bend.`;
-        text = `With the highlighted shading, the ${orientAdj}${lbl} at ${loc} can only bend ${bendPhrase}: ${describeMarks(P, targets)}.`;
-      } else if (diag && diag.anchorFaces.length > 0) {
-        nudge = `Use the highlighted shading to check which stops stay valid for the ${lbl} at ${loc}.`;
-        text = `With the highlighted shading, the ${orientAdj}${lbl} at ${loc} fixes its segment and side shading: ${describeMarks(P, targets)}.`;
-      } else if (hasDraw && !hasCross && !hasFace) {
-        nudge = `Check how far the ${lbl} at ${loc} must extend to find matching end turns.`;
-        text = `Stopping earlier leaves no matching turn on the other arm of the ${orientAdj}${lbl} at ${loc}: ${describeMarks(P, targets)}.`;
-      } else if (hasCross && !hasDraw && !hasFace) {
-        nudge = `Check whether the marked edges leave matching end turns for the ${lbl} at ${loc}.`;
-        text = `Taking those edges leaves no matching far-end turn for the ${orientAdj}${lbl} at ${loc}: ${describeMarks(P, targets)}.`;
-      } else if (diag && diag.commonT1 >= 0 && diag.commonT2 >= 0) {
-        const bendPhrase = diag.commonT1 === diag.commonT2
-          ? `${DIR_WORD[diag.commonT1]} at both ends`
-          : `${DIR_WORD[diag.commonT1]} and ${DIR_WORD[diag.commonT2]}`;
-        nudge = `Check which bend directions leave matching end turns for the ${orientAdj}${lbl} at ${loc}.`;
-        text = `The ${orientAdj}${lbl} at ${loc} can only bend ${bendPhrase}, locking these marks: ${describeMarks(P, targets)}.`;
+      if (info.reason === 'miniLoop') {
+        text = `If ${eStr} were drawn, the U run through ${loc} would have to turn ${DIR_WORD[info.sideDir]} at ${farLoc} and close the loop early — so cross out ${eStr}.`;
+      } else if (info.reason === 'deg3') {
+        text = `If ${eStr} were drawn, the U run through ${loc} would have to turn ${DIR_WORD[info.sideDir]} at ${farLoc} and collide with the path at ${oppLoc} — so cross out ${eStr}.`;
       } else {
-        nudge = `Check the valid end-turn stops and shading for the ${lbl} at ${loc}.`;
-        text = `Matching end turns and Inside/Outside shading lock these marks for the ${orientAdj}${lbl} at ${loc}: ${describeMarks(P, targets)}.`;
+        text = `If ${eStr} were drawn, the U run through ${loc} would have to turn ${DIR_WORD[info.sideDir]} at ${farLoc}, forcing the Z at ${cellName(P, info.zCell)} to turn ${DIR_WORD[info.sideDir ^ 2]} at both ends — so cross out ${eStr}.`;
       }
-      return { nudge, text, faces };
+      return {
+        nudge: `Look at the U run through ${loc}.`,
+        text,
+      };
+    }
+    case 'sbCapStop': {
+      const srcLoc = cellName(P, info.srcEnd);
+      const farLoc = cellName(P, info.farEnd);
+      if (roles) {
+        // Only ring wall stops; interior cap squares are framed cleanly via .hint-face-focus
+        if (info.srcIsWall) roles.focus.push(info.srcEnd);
+        if (info.badLaterWalls) {
+          for (let i = 0; i < info.badLaterWalls.length && i < 2; i++) {
+            if (!roles.focus.includes(info.badLaterWalls[i])) roles.focus.push(info.badLaterWalls[i]);
+          }
+        }
+      }
+      const focusFaces = [...new Set([...(info.srcFaces || []), ...(info.farFaces || [])])];
+      const faces = focusFaces.length ? { focus: focusFaces, nudgeFocus: [] } : null;
+      const law = info.t === 'U'
+        ? 'A U’s two end caps must share the same shade (both pairs Inside or both pairs Outside).'
+        : 'A Z’s two end caps must have opposite shades (one pair of Inside squares, one pair of Outside squares).';
+      const srcDesc = info.srcIsWall
+        ? `reaches the ${WALL_WORD[info.srcDir]} wall at ${srcLoc} (Outside)`
+        : (info.srcBothSame
+          ? `is capped by ${shadeWord(info.srcShade)} squares past ${srcLoc}`
+          : `has an ${shadeWord(info.srcShade)} cap past ${srcLoc}`);
+      const wantWord = shadeWord(info.wantCap);
+      const badWord = shadeWord(info.badCap);
+      let text;
+      if (info.mode === 'extend') {
+        text = `${law} Since the ${lbl} run through ${loc} ${srcDesc}, its far end cap must be ${wantWord}; stopping at ${farLoc} hits an ${badWord} cap, so it must continue past ${farLoc}.`;
+      } else {
+        const onlyWall = info.badLaterStops && info.badLaterWalls
+          && info.badLaterStops.length === 1 && info.badLaterWalls.length === 1;
+        const capTail = info.capShaded && info.capShaded.length
+          ? ` with ${wantWord} squares past ${farLoc}`
+          : '';
+        if (onlyWall) {
+          const wLoc = cellName(P, info.badLaterWalls[0]);
+          text = `${law} Since the ${lbl} run through ${loc} ${srcDesc}, it cannot reach the ${WALL_WORD[info.farDir]} wall at ${wLoc} (Outside) — it must stop at ${farLoc}${capTail}.`;
+        } else {
+          text = `${law} Since the ${lbl} run through ${loc} ${srcDesc}, extending past ${farLoc} only hits ${badWord} caps — it must stop at ${farLoc}${capTail}.`;
+        }
+      }
+      return {
+        nudge: `Look at the ${lbl} run through ${loc}.`,
+        text,
+        faces,
+      };
     }
     default:
       return null;

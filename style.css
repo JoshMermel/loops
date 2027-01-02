@@ -824,6 +824,8 @@ svg [hidden] { display: none; }
 #board .hint-clue { fill: var(--hint-clue); pointer-events: none; }
 #board .hint-path { fill: var(--hint-path); pointer-events: none; }
 #board .hint-focus { fill: var(--hint-focus); pointer-events: none; }
+#board .hint-face-focus { fill: none; stroke: #c27803; stroke-width: 2.8; stroke-linejoin: round; pointer-events: none; }
+:root[data-theme="dark"] #board .hint-face-focus { stroke: #fbbf24; }
 #board .hint-problem { fill: url(#hatch); pointer-events: none; }
 #board .hatch-bg { fill: transparent; }
 #board .hatch-line { stroke: var(--hint-problem); opacity: 0.6; }

@@ -9,7 +9,9 @@ import { rotatePuzzleCW } from '../js/rotate.js';
 import { autoXForced, facesFromSolvedLoop } from '../js/marks.js';
 import { switchbackVariant } from '../js/variants/switchback.js';
 import {
-  SWITCHBACK_RULES, findSbOppositeBlocker, findSbOppositeRuns, findSbEndCaps, findSbOneSidedAxis, findSbReachIntersect,
+  SWITCHBACK_RULES, findSbOppositeBlocker, findSbOppositeRuns, findSbEndCaps,
+  findSbFarEndNext, findSbOneSidedAxis, findSbFarEndStop, findSbForcedEndSide,
+  findSbForcedAxis, findSbWallToWall, findSbUHairpin, findSbShadedAxis, findSbCapStop,
 } from '../js/variants/switchback_rules.js';
 import { explainStep } from '../js/explain.js';
 import { generatePuzzle } from '../js/generator.js';
@@ -180,7 +182,7 @@ test('Switchback live clueStates (zero false positives) and Auto-X bookkeeping',
   assert.deepEqual(switchbackVariant.clueStates(P, marks), ['done', '']);
 });
 
-test('all 10 SWITCHBACK_RULES are 100% sound on 250 random multi-solution boards (edges + faces, with negative control)', () => {
+test('all 16 SWITCHBACK_RULES are 100% sound on 250 random multi-solution boards (edges + faces, with negative control)', () => {
   const rng = makeRng(777333);
   const firedCounts = Object.fromEntries(SWITCHBACK_RULES.map((r) => [r.id, 0]));
 
@@ -304,8 +306,9 @@ test('all 10 SWITCHBACK_RULES are 100% sound on 250 random multi-solution boards
   assert.ok(firedCounts.sbAdjOpposite > 0, 'sbAdjOpposite fired');
   assert.ok(firedCounts.sbStraight > 0, 'sbStraight fired');
   assert.ok(firedCounts.sbFarEndTurn > 0, 'sbFarEndTurn fired');
-  assert.ok(firedCounts.sbOneSidedAxis > 0, 'sbOneSidedAxis fired');
-  assert.ok(firedCounts.sbReachIntersect > 0, 'sbReachIntersect fired');
+  assert.ok(firedCounts.sbOneSidedAxis > 0 || firedCounts.sbForcedAxis > 0, 'axis elimination fired');
+  assert.ok(firedCounts.sbFarEndNext > 0 || firedCounts.sbFarEndStop > 0 || firedCounts.sbForcedEndSide > 0, 'oriented Hard/Med Switchback rules fired');
+  assert.ok(firedCounts.sbShadedAxis > 0 || firedCounts.sbCapStop > 0, 'shaded Switchback rules fired');
 });
 
 test('sbEndCaps fires strictly when both ends are fixed and shades opposite/matching caps cleanly', () => {
@@ -349,7 +352,7 @@ test('sbEndCaps fires strictly when both ends are fixed and shades opposite/matc
   assert.ok(expU.text.includes('left wall') && expU.text.includes('Outside'), expU.text);
 });
 
-test('wall-to-wall Z filter triggers wall-to-wall explanation in sbOneSidedAxis and sbReachIntersect', () => {
+test('sbWallToWall catches both wall-to-wall Z axes and wall-joining bridges cleanly', () => {
   // 5x3 grid: Z at (2,1) has horizontal length only 2 (left wall (2,0) to right wall (2,2)),
   // so running horizontally is purely eliminated by wall-to-wall Z -> forced vertical!
   const raw = { name: 'SB-W2W', rows: 5, cols: 3, clues: [], switchback: [{ r: 2, c: 1, t: 'S' }] };
@@ -357,24 +360,91 @@ test('wall-to-wall Z filter triggers wall-to-wall explanation in sbOneSidedAxis 
   assert.ok(P.switchback[0].droppedWallToWall & 2, 'horizontal wall-to-wall Z dropped');
   const st = initialState(P);
   st.face = new Uint8Array(8);
-  const hits = findSbOneSidedAxis(P, st);
+  assert.equal(findSbOneSidedAxis(P, st).length, 0, 'wall-to-wall Z belongs in sbWallToWall, not Medium sbOneSidedAxis');
+  const hits = findSbWallToWall(P, st);
   assert.equal(hits.length, 1);
-  const exp = explainStep(P, { rule: 'sbOneSidedAxis', sets: hits[0].sets, info: hits[0].info }, st);
-  assert.ok(/wall to wall/i.test(exp.text), `expected wall-to-wall explanation, got: ${exp.text}`);
+  const exp = explainStep(P, { rule: 'sbWallToWall', sets: hits[0].sets, info: hits[0].info }, st);
+  assert.ok(/edge-to-edge/i.test(exp.text), `expected edge-to-edge explanation, got: ${exp.text}`);
 
   // 5x4 grid: Z at (2,1) already running horizontally to left wall (2,0) cannot extend to right wall (2,3)
-  const raw2 = { name: 'SB-W2W-REACH', rows: 5, cols: 4, clues: [], switchback: [{ r: 2, c: 1, t: 'S' }] };
+  const raw2 = { name: 'SB-W2W-BRIDGE', rows: 5, cols: 4, clues: [], switchback: [{ r: 2, c: 1, t: 'S' }] };
   const P2 = compile(raw2);
   const st2 = initialState(P2);
   st2.face = new Uint8Array(12);
   st2.e[P2.ed[(2 * 4 + 0) * 4 + 1]] = E_ON; // (2,0)-(2,1)
   st2.e[P2.ed[(2 * 4 + 1) * 4 + 1]] = E_ON; // (2,1)-(2,2)
-  const rHits = findSbReachIntersect(P2, st2);
+  const rHits = findSbWallToWall(P2, st2);
   assert.equal(rHits.length, 1);
   const eWall = P2.ed[(2 * 4 + 2) * 4 + 1]; // (2,2)-(2,3) reaching right wall
-  assert.ok(rHits[0].sets.some(([k, x, v]) => k === 'e' && x === eWall && v === E_OFF), 'forbids reaching opposite wall');
-  const exp2 = explainStep(P2, { rule: 'sbReachIntersect', sets: rHits[0].sets, info: rHits[0].info }, st2);
-  assert.ok(/wall/i.test(exp2.text), `expected wall explanation, got: ${exp2.text}`);
+  assert.deepEqual(rHits[0].sets, [['e', eWall, E_OFF]]);
+  const exp2 = explainStep(P2, { rule: 'sbWallToWall', sets: rHits[0].sets, info: rHits[0].info }, st2);
+  assert.ok(/edge-to-edge/i.test(exp2.text), `expected edge-to-edge explanation, got: ${exp2.text}`);
+});
+
+test('named Switchback Hard rules (sbFarEndStop, sbForcedAxis, sbShadedAxis, sbCapStop) fire with minimal moves', () => {
+  // 1. sbFarEndStop: vertical U at (2,2) turned right at (3,2); above (1,2) only (0,2) exists and right exit at (0,2) is X'd
+  const P1 = compile({ name: 'SB-FES', rows: 5, cols: 5, clues: [], switchback: [{ r: 2, c: 2, t: 'U' }] });
+  const st1 = initialState(P1);
+  st1.e[P1.ed[(1 * 5 + 2) * 4 + 2]] = E_ON; // (1,2)-(2,2)
+  st1.e[P1.ed[(2 * 5 + 2) * 4 + 2]] = E_ON; // (2,2)-(3,2)
+  // 1a. sbFarEndNext (Medium 1-step): vertical U at (2,2) turning right at (3,2), top tip (1,2), single step (0,2) blocked right
+  st1.e[P1.ed[(3 * 5 + 2) * 4 + 1]] = E_ON; // turn right at (3,2)
+  st1.e[P1.ed[(0 * 5 + 2) * 4 + 1]] = E_OFF; // block right turn at (0,2)
+  const fen = findSbFarEndNext(P1, st1);
+  assert.equal(fen.length, 1);
+  assert.equal(findSbFarEndStop(P1, st1).length, 0, '1-step case belongs to Medium sbFarEndNext');
+  assert.ok(fen[0].sets.some(([k, x, v]) => k === 'e' && x === P1.ed[(0 * 5 + 2) * 4 + 2] && v === E_OFF));
+  assert.ok(fen[0].sets.some(([k, x, v]) => k === 'e' && x === P1.ed[(1 * 5 + 2) * 4 + 1] && v === E_ON));
+
+  // 1b. sbFarEndStop (Hard multi-step): 6x5 vertical U at (3,2) turning right at (4,2), top tip (2,2), BOTH (1,2) and (0,2) blocked right
+  const P1b = compile({ name: 'SB-FES-MULTI', rows: 6, cols: 5, clues: [], switchback: [{ r: 3, c: 2, t: 'U' }] });
+  const st1b = initialState(P1b);
+  st1b.e[P1b.ed[(2 * 5 + 2) * 4 + 2]] = E_ON;
+  st1b.e[P1b.ed[(3 * 5 + 2) * 4 + 2]] = E_ON;
+  st1b.e[P1b.ed[(4 * 5 + 2) * 4 + 1]] = E_ON; // turn right at (4,2)
+  st1b.e[P1b.ed[(1 * 5 + 2) * 4 + 1]] = E_OFF; // block right at (1,2)
+  st1b.e[P1b.ed[(0 * 5 + 2) * 4 + 1]] = E_OFF; // block right at (0,2)
+  assert.equal(findSbFarEndNext(P1b, st1b).length, 0, 'multi-step case belongs to Hard sbFarEndStop');
+  const fes = findSbFarEndStop(P1b, st1b);
+  assert.equal(fes.length, 1);
+  assert.ok(fes[0].sets.some(([k, x, v]) => k === 'e' && x === P1b.ed[(1 * 5 + 2) * 4 + 2] && v === E_OFF));
+  assert.ok(fes[0].sets.some(([k, x, v]) => k === 'e' && x === P1b.ed[(2 * 5 + 2) * 4 + 1] && v === E_ON));
+
+  // 2. sbForcedAxis: Z at (2,3) with right stop (2,4) drawn UP, left stop (2,2) X'd down, opposite U at (2,1) -> Hard sbForcedAxis (not Medium!)
+  const P2 = compile({
+    name: 'SB-FA', rows: 5, cols: 5, clues: [],
+    switchback: [{ r: 2, c: 3, t: 'S' }, { r: 2, c: 1, t: 'U' }],
+  });
+  const st2 = initialState(P2);
+  st2.e[P2.ed[(1 * 5 + 4) * 4 + 2]] = E_ON; // (1,4)-(2,4) up turn at right stop
+  st2.e[P2.ed[(2 * 5 + 2) * 4 + 2]] = E_OFF; // X down at (2,2)
+  assert.equal(findSbOneSidedAxis(P2, st2).length, 0, 'opposite-badge blocker belongs in Hard sbForcedAxis');
+  const fa = findSbForcedAxis(P2, st2);
+  assert.equal(fa.length, 1);
+  const expFa = explainStep(P2, { rule: 'sbForcedAxis', sets: fa[0].sets, info: fa[0].info }, st2);
+  assert.ok(expFa.text.includes('B3'), expFa.text);
+
+  // 3. sbShadedAxis: Z at (3,2) on 5x5 with top stop (2,2) X'd above and cap face (1,2) Outside + bottom wall (4,2) Outside -> emits ONLY 4 axis edges!
+  const P3 = compile({ name: 'SB-SA', rows: 5, cols: 5, clues: [], switchback: [{ r: 3, c: 2, t: 'S' }] });
+  const st3 = initialState(P3);
+  st3.face = new Uint8Array(16);
+  st3.e[P3.ed[(1 * 5 + 2) * 4 + 2]] = E_OFF; // X above (2,2)
+  st3.face[1 * 4 + 2] = FACE_OUT; // cap above (2,2) is Outside -> matches bottom wall (4,2) Outside!
+  const sa = findSbShadedAxis(P3, st3);
+  assert.equal(sa.length, 1);
+  assert.equal(sa[0].sets.length, 4, 'sbShadedAxis must emit only the 4 axis edges');
+
+  // 4. sbCapStop: horizontal U at (2,2) touching left wall (2,0) (Outside) with right tip (2,3) having Inside cap -> must extend past (2,3)!
+  const P4 = compile({ name: 'SB-CS', rows: 5, cols: 6, clues: [], switchback: [{ r: 2, c: 2, t: 'U' }] });
+  const st4 = initialState(P4);
+  st4.face = new Uint8Array(20);
+  st4.e[P4.ed[(2 * 6 + 0) * 4 + 1]] = E_ON;
+  st4.e[P4.ed[(2 * 6 + 1) * 4 + 1]] = E_ON;
+  st4.e[P4.ed[(2 * 6 + 2) * 4 + 1]] = E_ON;
+  st4.face[1 * 5 + 3] = FACE_IN; // cap square past (2,3) is Inside -> forbidden for U with Outside wall cap!
+  const cs = findSbCapStop(P4, st4);
+  assert.equal(cs.length, 1);
+  assert.deepEqual(cs[0].sets, [['e', P4.ed[(2 * 6 + 3) * 4 + 1], E_ON]]);
 });
 
 test('generatePuzzle switchback Medium polish caps 8x8 density (<= 18) and leaves no single removable same-tier clue', () => {
@@ -512,4 +582,79 @@ test('switchbackStates never flags untouched badges red via remote lookahead, an
   marks.edges[P.ed[(2 * 5 + 2) * 4 + 0]] = E_OFF; // Up X
   marks.edges[P.ed[(2 * 5 + 2) * 4 + 1]] = E_OFF; // Right X
   assert.deepEqual(switchbackVariant.clueStates(P, marks), ['bad', '']);
+});
+
+test('sbUHairpin crosses out a 1-edge hairpin from a blocked U into any parallel path (mini-loop or Z violation)', () => {
+  // 1. Plain parallel drawn path (NO Z badge!) + another badge elsewhere on the board -> illegal mini-loop!
+  const Pplain = compile({
+    name: 'SB-U-HAIRPIN-PLAIN',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    switchback: [
+      { r: 2, c: 2, t: 'U' },
+      { r: 4, c: 2, t: 'U' }, // outside the mini-loop so closing row 1-2 is unconditionally illegal
+    ],
+  });
+  const stP = initialState(Pplain);
+  stP.e[Pplain.ed[(1 * 5 + 1) * 4 + 1]] = E_ON; // B2-C2 (plain path, no badge!)
+  stP.e[Pplain.ed[(1 * 5 + 2) * 4 + 1]] = E_ON; // C2-D2
+  stP.e[Pplain.ed[(2 * 5 + 1) * 4 + 1]] = E_ON; // B3-C3 (U run)
+  stP.e[Pplain.ed[(2 * 5 + 2) * 4 + 1]] = E_ON; // C3-D3
+  // Without blocking B3 left, sbUHairpin must NOT fire
+  assert.equal(findSbUHairpin(Pplain, stP).length, 0);
+
+  stP.e[Pplain.ed[(2 * 5 + 0) * 4 + 1]] = E_OFF; // block B3 left
+  const hitsP = findSbUHairpin(Pplain, stP);
+  assert.equal(hitsP.length, 1);
+  const linkEdge = Pplain.ed[(1 * 5 + 3) * 4 + 2]; // D2-D3
+  assert.deepEqual(hitsP[0].sets, [['e', linkEdge, E_OFF]]);
+  const expP = explainStep(Pplain, { rule: 'sbUHairpin', sets: hitsP[0].sets, info: hitsP[0].info }, stP);
+  assert.ok(expP.text.includes('close the loop early') && expP.text.includes('D2–D3'), expP.text);
+  assert.ok(!expP.nudge.toLowerCase().includes('parallel'), 'nudge must not spoil parallel');
+
+  // 2. Tiny 2-clue U+Z board with NO outside clues: still fires because closing forces Z into a U
+  const Pz = compile({
+    name: 'SB-U-HAIRPIN-Z',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    switchback: [{ r: 1, c: 2, t: 'S' }, { r: 2, c: 2, t: 'U' }],
+  });
+  const stZ = initialState(Pz);
+  stZ.e[Pz.ed[(1 * 5 + 1) * 4 + 1]] = E_ON;
+  stZ.e[Pz.ed[(1 * 5 + 2) * 4 + 1]] = E_ON;
+  stZ.e[Pz.ed[(2 * 5 + 1) * 4 + 1]] = E_ON;
+  stZ.e[Pz.ed[(2 * 5 + 2) * 4 + 1]] = E_ON;
+  stZ.e[Pz.ed[(2 * 5 + 0) * 4 + 1]] = E_OFF;
+  const hitsZ = findSbUHairpin(Pz, stZ);
+  assert.equal(hitsZ.length, 1);
+  assert.equal(hitsZ[0].info.reason, 'zBroken');
+});
+
+test('sbForcedEndSide also stops and turns at a tip when continuing past it leaves no valid turn', () => {
+  // 5x5 board: vertical U at (2,2) running (1,2)-(2,2)-(3,2).
+  // Bottom (3,2) is blocked left (3,1)-(3,2) X and bottom (3,2)-(4,2) X -> bottom can ONLY turn right.
+  // Top (1,2) is open right, and above it (0,2) already turns left (0,1)-(0,2) ON -> continuing up to (0,2) has no right turn!
+  const P = compile({
+    name: 'SB-FES-STOP',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    switchback: [{ r: 2, c: 2, t: 'U' }],
+  });
+  const st = initialState(P);
+  st.e[P.ed[(1 * 5 + 2) * 4 + 2]] = E_ON; // C2-C3
+  st.e[P.ed[(2 * 5 + 2) * 4 + 2]] = E_ON; // C3-C4
+  st.e[P.ed[(3 * 5 + 1) * 4 + 1]] = E_OFF; // B4-C4 X
+  st.e[P.ed[(3 * 5 + 2) * 4 + 2]] = E_OFF; // C4-C5 X
+  st.e[P.ed[(0 * 5 + 1) * 4 + 1]] = E_ON; // B1-C1 ON (forces left at C1)
+  const hits = findSbForcedEndSide(P, st);
+  assert.equal(hits.length, 1);
+  const eUp = P.ed[(0 * 5 + 2) * 4 + 2]; // C1-C2
+  const eRight = P.ed[(1 * 5 + 2) * 4 + 1]; // C2-D2
+  assert.ok(hits[0].sets.some(([k, idx, v]) => k === 'e' && idx === eUp && v === E_OFF));
+  assert.ok(hits[0].sets.some(([k, idx, v]) => k === 'e' && idx === eRight && v === E_ON));
+  const exp = explainStep(P, { rule: 'sbForcedEndSide', sets: hits[0].sets, info: hits[0].info }, st);
+  assert.ok(exp.text.includes('C2') && exp.text.includes('right'), exp.text);
 });

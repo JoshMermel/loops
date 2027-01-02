@@ -354,7 +354,8 @@ export class Board {
               hintUnderHtml += `<path class="${cls}" fill-rule="evenodd" d="${bsTiles.paths[tid]}"/>`;
             } else {
               const r = (f / fc) | 0, c = f % fc;
-              hintUnderHtml += `<rect class="${cls}" x="${vx(c) + 2}" y="${vy(r) + 2}" width="${S - 4}" height="${S - 4}" rx="4"/>`;
+              const pad = cls === 'hint-face-focus' ? 4.5 : 2;
+              hintUnderHtml += `<rect class="${cls}" x="${vx(c) + pad}" y="${vy(r) + pad}" width="${S - 2 * pad}" height="${S - 2 * pad}" rx="4"/>`;
             }
           }
         };
@@ -381,7 +382,7 @@ export class Board {
             emitSideTags(hint.faces.out, 'B', 'hint-side-tag-b');
           }
           emitHintFaces(hint.faces.clue, 'hint-clue');
-          emitHintFaces(hint.faces.focus, 'hint-focus');
+          emitHintFaces(hint.faces.focus, 'hint-face-focus');
           emitHintFaces(hint.faces.problem, 'hint-problem');
         }
         if (hint.targets) {

@@ -74,7 +74,8 @@ export function allowedSwitchback(rows, cols, edges, grid = null) {
 
 const SB_PARITY_RULES = [
   'sbAdjOpposite', 'sbOppositeBlocker', 'sbOppositeRuns', 'sbFarEndTurn',
-  'sbOneSidedAxis', 'sbEndCaps', 'sbForcedEndSide', 'sbReachIntersect',
+  'sbFarEndNext', 'sbOneSidedAxis', 'sbEndCaps', 'sbFarEndStop', 'sbForcedEndSide',
+  'sbForcedAxis', 'sbWallToWall', 'sbUHairpin', 'sbShadedAxis', 'sbCapStop',
 ];
 
 function hasParityFires(rated) {

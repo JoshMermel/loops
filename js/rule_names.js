@@ -285,10 +285,16 @@ export const RULE_NAMES = {
   sbOppositeBlocker: 'Opposite badge blocker',
   sbOppositeRuns: 'Opposite runs cannot join',
   sbFarEndTurn: 'Far-end turn direction',
-  sbOneSidedAxis: 'One-sided axis',
+  sbFarEndNext: 'Blocked next step',
+  sbOneSidedAxis: 'Single-stop axis',
   sbEndCaps: 'Switchback end caps',
+  sbFarEndStop: 'Only valid far-end turn',
   sbForcedEndSide: 'Forced bend side',
-  sbReachIntersect: 'Switchback reachability',
+  sbForcedAxis: 'Multi-stop axis',
+  sbWallToWall: 'Wall-to-wall Z',
+  sbUHairpin: 'U hairpin collision',
+  sbShadedAxis: 'Shaded end-cap axis',
+  sbCapStop: 'End-cap shade stop',
 
   // ---- Turncoat
   tcGraySameSeg: 'Gray badge on same segment',
