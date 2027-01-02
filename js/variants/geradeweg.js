@@ -7,7 +7,7 @@
 //     (so `n = 1` can never go straight through — a straight run always has length >= 2).
 //   * Turning 90° at the circle: BOTH orthogonal straight arms meeting at that corner have length `n`.
 
-import { E_ON } from '../constants.js';
+import { E_ON, E_OFF } from '../constants.js';
 import {
   CORNERS, buildVertexRays, drawnArmLen, buildTwoArmPlacement, twoArmPlacementFeasible,
   collectPlacementWatchEdges, buildEdgeWakeCSR, isArmCapped,
@@ -184,28 +184,49 @@ function isGeradeSatisfied(P, e) {
 // ------------------------------------------------------------ Live error states & Auto-X
 
 /** Zero-false-positive live error & satisfied ('done') states for Geradeweg circles. */
+/** Direct-only live error & satisfied ('done') states for Geradeweg circles (no remote lookahead). */
 export function geradeStates(P, marks) {
   if (!P.hasGeradeweg) return [];
   const e = marks.edges;
   const autoX = marks.autoE;
-  const fakeSt = { e, cell: null };
   const { ed, nb } = P;
   return P.geradeweg.map((g) => {
-    if (!hasValidGeradePlacement(fakeSt, g)) return 'bad';
     const c4 = g.cell * 4;
-    let d1 = -1, d2 = -1, cnt = 0;
+    let d1 = -1, d2 = -1, cnt = 0, openCnt = 0;
     for (let d = 0; d < 4; d++) {
       const x = ed[c4 + d];
-      if (x >= 0 && e[x] === E_ON) {
+      if (x < 0) continue;
+      if (e[x] === E_ON) {
         if (cnt === 0) d1 = d;
         else if (cnt === 1) d2 = d;
         cnt++;
+        openCnt++;
+      } else if (e[x] !== E_OFF) {
+        openCnt++;
       }
     }
-    if (cnt !== 2) return '';
+    if (cnt > 2 || openCnt < 2) return 'bad';
+    if (cnt === 0) return '';
     const l1 = drawnArmLen(ed, nb, e, g.cell, d1);
+    const c1 = isArmCapped(P, e, null, g.rayE, g.rayV, d1, l1);
+    if (cnt === 1) {
+      if (l1 > g.n) return 'bad';
+      const oppX = ed[c4 + (d1 ^ 2)];
+      const mustTurn = oppX < 0 || e[oppX] === E_OFF;
+      if (mustTurn && c1 && l1 < g.n) return 'bad';
+      return '';
+    }
     const l2 = drawnArmLen(ed, nb, e, g.cell, d2);
-    const okLen = (d1 ^ 2) === d2 ? (l1 + l2 === g.n) : (l1 === g.n && l2 === g.n);
+    const c2 = isArmCapped(P, e, null, g.rayE, g.rayV, d2, l2);
+    const isStraight = (d1 ^ 2) === d2;
+    if (isStraight) {
+      if (l1 + l2 > g.n) return 'bad';
+      if (c1 && c2 && l1 + l2 < g.n) return 'bad';
+    } else {
+      if (l1 > g.n || l2 > g.n) return 'bad';
+      if ((c1 && l1 < g.n) || (c2 && l2 < g.n)) return 'bad';
+    }
+    const okLen = isStraight ? (l1 + l2 === g.n) : (l1 === g.n && l2 === g.n);
     if (okLen && isArmCapped(P, e, autoX, g.rayE, g.rayV, d1, l1) && isArmCapped(P, e, autoX, g.rayE, g.rayV, d2, l2)) {
       return 'done';
     }

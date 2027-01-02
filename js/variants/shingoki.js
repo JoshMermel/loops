@@ -9,7 +9,7 @@
 //   * Gray diamond `n`: secretly either white (straight) or dark (90° turn); in either case the sum of
 //     its two straight arms equals `n`.
 
-import { E_ON, WHITE, BLACK, GRAY } from '../constants.js';
+import { E_ON, E_OFF, WHITE, BLACK, GRAY } from '../constants.js';
 import {
   PERP_DIRS, CORNERS, buildVertexRays, drawnArmLen, buildTwoArmPlacement, twoArmPlacementFeasible,
   collectPlacementWatchEdges, buildEdgeWakeCSR, isArmCapped,
@@ -241,6 +241,7 @@ function isShingokiSatisfied(P, e) {
 // ------------------------------------------------------------ Live error states & Auto-X
 
 /** Zero-false-positive live error & satisfied ('done') states for Shingoki circles. */
+/** Direct-only live error & satisfied ('done') states for Shingoki diamonds (no remote lookahead). */
 export function shingokiStates(P, marks) {
   if (!P.hasShingoki) return [];
   const e = marks.edges;
@@ -257,23 +258,53 @@ export function shingokiStates(P, marks) {
   const { ed, nb } = P;
   return P.shingoki.map((sh) => {
     const t = effShType(fakeSt, sh);
-    if (!hasValidShingokiPlacement(fakeSt, sh)) return 'bad';
     const c4 = sh.cell * 4;
-    let d1 = -1, d2 = -1, cnt = 0;
+    let d1 = -1, d2 = -1, cnt = 0, openCnt = 0;
     for (let d = 0; d < 4; d++) {
       const x = ed[c4 + d];
-      if (x >= 0 && e[x] === E_ON) {
+      if (x < 0) continue;
+      if (e[x] === E_ON) {
         if (cnt === 0) d1 = d;
         else if (cnt === 1) d2 = d;
         cnt++;
+        openCnt++;
+      } else if (e[x] !== E_OFF) {
+        openCnt++;
       }
     }
-    if (cnt !== 2) return '';
-    const isStraight = (d1 ^ 2) === d2;
-    if (t === 'W' && !isStraight) return '';
-    if (t === 'B' && isStraight) return '';
+    if (cnt > 2 || openCnt < 2) return 'bad';
+    const e0 = ed[c4], e1 = ed[c4 + 1], e2 = ed[c4 + 2], e3 = ed[c4 + 3];
+    const open0 = e0 >= 0 && e[e0] !== E_OFF;
+    const open1 = e1 >= 0 && e[e1] !== E_OFF;
+    const open2 = e2 >= 0 && e[e2] !== E_OFF;
+    const open3 = e3 >= 0 && e[e3] !== E_OFF;
+    const on0 = e0 >= 0 && e[e0] === E_ON;
+    const on1 = e1 >= 0 && e[e1] === E_ON;
+    const on2 = e2 >= 0 && e[e2] === E_ON;
+    const on3 = e3 >= 0 && e[e3] === E_ON;
+    if (t === 'W') {
+      const vOk = open0 && open2 && !on1 && !on3;
+      const hOk = open1 && open3 && !on0 && !on2;
+      if (!vOk && !hOk) return 'bad';
+    } else if (t === 'B') {
+      const canV = (open0 && !on2) || (open2 && !on0);
+      const canH = (open1 && !on3) || (open3 && !on1);
+      if (!canV || !canH) return 'bad';
+    }
+    if (cnt === 0) return '';
     const l1 = drawnArmLen(ed, nb, e, sh.cell, d1);
+    if (cnt === 1) {
+      if (l1 >= sh.n) return 'bad';
+      return '';
+    }
     const l2 = drawnArmLen(ed, nb, e, sh.cell, d2);
+    if (l1 + l2 > sh.n) return 'bad';
+    const c1 = isArmCapped(P, e, null, sh.rayE, sh.rayV, d1, l1);
+    const c2 = isArmCapped(P, e, null, sh.rayE, sh.rayV, d2, l2);
+    if (c1 && c2 && l1 + l2 < sh.n) return 'bad';
+    const isStraight = (d1 ^ 2) === d2;
+    if (t === 'W' && !isStraight) return 'bad';
+    if (t === 'B' && isStraight) return 'bad';
     if (l1 + l2 === sh.n
       && isArmCapped(P, e, autoX, sh.rayE, sh.rayV, d1, l1)
       && isArmCapped(P, e, autoX, sh.rayE, sh.rayV, d2, l2)) {

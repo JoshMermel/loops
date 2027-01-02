@@ -222,26 +222,32 @@ function isMukkonnSatisfied(P, e) {
 // ------------------------------------------------------------ Live error states & Auto-X
 
 /** Zero-false-positive live error & satisfied ('done') states for Mukkonn Enn clues. */
+/** Direct-only live error & satisfied ('done') states for Mukkonn Enn clues (no remote lookahead). */
 export function mukkonnStates(P, marks) {
   if (!P.hasMukkonn) return [];
   const e = marks.edges;
   const autoX = marks.autoE;
-  const fakeSt = { e, cell: null };
   const { ed, nb } = P;
   return P.mukkonn.map((cl) => {
     const c4 = cl.cell * 4;
-    let on = 0, viable = 0;
+    let on = 0, open = 0;
     const onDirs = [];
     for (let d = 0; d < 4; d++) {
       const x0 = ed[c4 + d];
-      const isOn = x0 >= 0 && e[x0] === E_ON;
-      if (isOn) { on++; onDirs.push(d); }
-      const ok = mukkonnDirViable(P, fakeSt, cl, d);
-      if (isOn && !ok) return 'bad';
-      if (ok) viable++;
+      if (x0 < 0) continue;
+      if (e[x0] === E_ON) { on++; open++; onDirs.push(d); }
+      else if (e[x0] !== E_OFF) open++;
     }
     if (on > 2) return 'bad';
-    if ((P.fullBoard || on > 0) && viable < 2) return 'bad';
+    if ((P.fullBoard || on > 0) && open < 2) return 'bad';
+    for (let i = 0; i < onDirs.length; i++) {
+      const d = onDirs[i];
+      const n = cl.dirs[d];
+      if (n === 0) continue;
+      const len = drawnArmLen(ed, nb, e, cl.cell, d);
+      if (len > n) return 'bad';
+      if (len < n && isArmCapped(P, e, null, cl.rayE, cl.rayV, d, len)) return 'bad';
+    }
     if (on !== 2) return '';
     for (let i = 0; i < 2; i++) {
       const d = onDirs[i];

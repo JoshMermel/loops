@@ -359,9 +359,12 @@ test('Region Visits live errors (zero false positives), Auto-X, human rules, and
   assert.equal(stFl.e[midBorder], E_OFF);
   assert.equal(stFl.e[in1], E_ON);
   assert.equal(stFl.e[in2], E_ON);
-  // Live error: drawing midBorder on top of floor=2 exceeds 2 crossings -> 'bad'
+  // Live error stays quiet on single border edge (no border-floor lookahead spoiler); flags bad once >2 crossings drawn
   const mFlBad = emptyMarks(PFl);
   mFlBad.edges[midBorder] = 1;
+  assert.equal(regionVisitStates(PFl, mFlBad)[0], '');
+  mFlBad.edges[PFl.ed[(0 * 4 + 0) * 4 + 2]] = 1;
+  mFlBad.edges[PFl.ed[(0 * 4 + 2) * 4 + 2]] = 1;
   assert.equal(regionVisitStates(PFl, mFlBad)[0], 'bad');
 
   // Dedicated regionBorderCouple test: interior 2x2 k=1 region {(1,1),(1,2),(2,1),(2,2)} on 5x5 (need 2 crossings):

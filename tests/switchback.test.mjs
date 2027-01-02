@@ -477,3 +477,39 @@ test('sbOppositeRuns crosses out a 1-edge gap between collinear opposite Switchb
   st.e[P.ed[(2 * 6 + 3) * 4 + 0]] = E_ON;
   assert.equal(findSbOppositeRuns(P, st).length, 0);
 });
+
+test('switchbackStates never flags untouched badges red via remote lookahead, and flags direct violations only', () => {
+  // Reproduces SWITCHBACK-8X8-252: untouched U at (2,2), adjacent Z at (2,3),
+  // with (1,2)-(1,3) turning right above and (3,1)-(3,2) turning left below.
+  const P = compile({
+    name: 'SB-LIVE-DIRECT',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    switchback: [
+      { r: 2, c: 2, t: 'U' },
+      { r: 2, c: 3, t: 'S' },
+    ],
+  });
+  const marks = { edges: new Uint8Array(P.numEdges) };
+  marks.edges[P.ed[(1 * 5 + 2) * 4 + 1]] = E_ON; // (1,2)-(1,3) right turn above U
+  marks.edges[P.ed[(3 * 5 + 1) * 4 + 1]] = E_ON; // (3,1)-(3,2) left turn below U
+  // Untouched U at (2,2) must NOT turn red from remote edges not touching it
+  assert.deepEqual(switchbackVariant.clueStates(P, marks), ['', '']);
+
+  // Once the player actually draws the vertical run through U connecting those opposite turns -> U turns bad
+  marks.edges[P.ed[(1 * 5 + 2) * 4 + 2]] = E_ON; // (1,2)-(2,2)
+  marks.edges[P.ed[(2 * 5 + 2) * 4 + 2]] = E_ON; // (2,2)-(3,2)
+  assert.deepEqual(switchbackVariant.clueStates(P, marks), ['bad', '']);
+
+  // Directly joining U (2,2) and Z (2,3) with a drawn edge flags both bad
+  marks.edges.fill(0);
+  marks.edges[P.ed[(2 * 5 + 2) * 4 + 1]] = E_ON; // (2,2)-(2,3)
+  assert.deepEqual(switchbackVariant.clueStates(P, marks), ['bad', 'bad']);
+
+  // Blocking both axes of U (2,2) with explicit X marks flags U bad
+  marks.edges.fill(0);
+  marks.edges[P.ed[(2 * 5 + 2) * 4 + 0]] = E_OFF; // Up X
+  marks.edges[P.ed[(2 * 5 + 2) * 4 + 1]] = E_OFF; // Right X
+  assert.deepEqual(switchbackVariant.clueStates(P, marks), ['bad', '']);
+});

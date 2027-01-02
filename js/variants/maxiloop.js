@@ -401,14 +401,18 @@ function isMaxiloopSatisfied(P, e) {
   return firstUnsatisfiedMaxiloop(P, e) < 0;
 }
 
-/** Zero-false-positive live error & satisfied ('done') states for Maxi Loop regions. */
+/** Direct-only live error & satisfied ('done') states for Maxi Loop regions (no lookahead DFS). */
 export function maxiloopStates(P, marks) {
   if (!P.hasMaxiloop) return [];
   const e = marks.edges;
   return P.maxiloop.map((mx) => {
     const a = analyzeMaxiRegion(e, mx);
-    if (a.dead || !hasValidMaxiLengthNVisit(e, mx, a)) return 'bad';
-    if (isSingleMaxiSatisfied(P, e, mx)) return 'done';
+    if (a.dead) return 'bad';
+    let allDeg2 = true;
+    for (let u = 0; u < mx.sz; u++) {
+      if (a.intDeg[u] + a.bdrOnCell[u] !== 2) { allDeg2 = false; break; }
+    }
+    if (allDeg2) return a.maxComp === mx.n ? 'done' : 'bad';
     return '';
   });
 }

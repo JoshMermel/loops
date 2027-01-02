@@ -7,9 +7,9 @@
 //   * White circle: equal arm lengths (`l1 === l2`). If numbered `n` (even, >= 2), `l1 = l2 = n / 2`.
 //   * Black circle: unequal arm lengths (`l1 !== l2`). If numbered `n` (>= 3), `l1 + l2 === n`.
 
-import { E_ON } from '../constants.js';
+import { E_ON, E_OFF } from '../constants.js';
 import {
-  PERP_DIRS, buildVertexRays, drawnArmLen, buildTwoArmPlacement, twoArmPlacementFeasible,
+  PERP_DIRS, buildVertexRays, drawnArmLen, buildTwoArmPlacement,
   collectPlacementWatchEdges, buildEdgeWakeCSR, isArmCapped,
 } from './_segment_rays.js';
 
@@ -237,12 +237,12 @@ function isBalanceSatisfied(P, edgeArr) {
  *   - `'bad'` when no valid Balance Loop placement remains consistent with the player's marks.
  *   - `'done'` when 2 drawn arms are both capped and satisfy the clue's equal/unequal & sum rule.
  */
+/** Direct-only live error & satisfied ('done') states for Balance Loop circles (no remote lookahead). */
 export function balanceStates(P, marks) {
   if (!P.hasBalance) return [];
   const { ed, nb, balance } = P;
   const e = marks.edges;
   const autoX = marks.autoE;
-  const fakeSt = { e };
 
   return balance.map((bl) => {
     const c4 = bl.cell * 4;
@@ -255,19 +255,38 @@ export function balanceStates(P, marks) {
         else if (onCnt === 1) d2 = d;
         onCnt++;
         openCnt++;
-      } else if (e[x] === 0) {
+      } else if (e[x] !== E_OFF) {
         openCnt++;
       }
     }
     if (onCnt > 2 || openCnt < 2) return 'bad';
-    let any = false;
-    for (let pi = 0; pi < bl.placements.length; pi++) {
-      if (twoArmPlacementFeasible(fakeSt, bl.placements[pi])) { any = true; break; }
-    }
-    if (!any) return 'bad';
-    if (onCnt !== 2) return '';
+    if (onCnt === 0) return '';
     const l1 = drawnArmLen(ed, nb, e, bl.cell, d1);
+    const c1 = isArmCapped(P, e, null, bl.rayE, bl.rayV, d1, l1);
+    if (bl.n > 0) {
+      if (bl.t === 'W') {
+        const half = bl.n >> 1;
+        if (l1 > half || (c1 && l1 < half)) return 'bad';
+      } else if (l1 >= bl.n) {
+        return 'bad';
+      }
+    }
+    if (onCnt !== 2) return '';
     const l2 = drawnArmLen(ed, nb, e, bl.cell, d2);
+    const c2 = isArmCapped(P, e, null, bl.rayE, bl.rayV, d2, l2);
+    if (bl.n > 0) {
+      if (bl.t === 'W') {
+        const half = bl.n >> 1;
+        if (l2 > half || (c2 && l2 < half)) return 'bad';
+      } else if (l2 >= bl.n || l1 + l2 > bl.n || (c1 && c2 && l1 + l2 < bl.n)) {
+        return 'bad';
+      }
+    }
+    if (bl.t === 'W') {
+      if ((c1 && l2 > l1) || (c2 && l1 > l2)) return 'bad';
+    } else if (c1 && c2 && l1 === l2) {
+      return 'bad';
+    }
     if (armsSatisfyBalance(bl, l1, l2)
       && isArmCapped(P, e, autoX, bl.rayE, bl.rayV, d1, l1)
       && isArmCapped(P, e, autoX, bl.rayE, bl.rayV, d2, l2)) {

@@ -285,3 +285,118 @@ test('cross-genre soundness: Auto-X/Auto-Shade, live clueStates, and multi-solut
   assert.ok(rulesExercised.size >= 35, `expected >= 35 distinct rules exercised, got ${rulesExercised.size}`);
   assert.ok(autoChecks >= 150, `expected >= 150 autoX/clueState checks, got ${autoChecks}`);
 });
+
+test('direct-only live clueStates across Group A & B variants never spoil untouched clues via solver lookahead', async () => {
+  const { blockSlitherStates } = await import('../js/variants/blockslither.js');
+  const { maxiloopStates } = await import('../js/variants/maxiloop.js');
+  const { detourStates } = await import('../js/variants/detour.js');
+  const { balanceStates } = await import('../js/variants/balance.js');
+  const { geradeStates } = await import('../js/variants/geradeweg.js');
+  const { shingokiStates } = await import('../js/variants/shingoki.js');
+  const { midloopStates } = await import('../js/variants/midloop.js');
+  const { mukkonnStates } = await import('../js/variants/mukkonn.js');
+  const { canonicalizeRegions } = await import('../js/variants/_regions.js');
+
+  // 1. Block Slitherlink: 2x2 block of value 5 has coupled 2-edge chains on outer sides -> subset-sum fails, must stay 'ok'
+  const Pbs = compile({
+    name: 'bs-no-spoiler',
+    rows: 4,
+    cols: 4,
+    clues: [],
+    blocks: [{ cells: [[0, 0], [0, 1], [1, 0], [1, 1]], n: 5 }],
+  });
+  const mBs = emptyMarks(Pbs);
+  assert.equal(blockSlitherStates(Pbs, mBs)[0], 'ok');
+
+  // 2. Maxi Loop: interior 2x2 region with n=3 where crossing out two internal edges leaves no length-3 path via DFS -> stays ''
+  const regMx = canonicalizeRegions([
+    0, 0, 0, 0,
+    0, 1, 1, 0,
+    0, 1, 1, 0,
+    0, 0, 0, 0,
+  ]);
+  const Pmx = compile({
+    name: 'mx-no-spoiler',
+    rows: 4,
+    cols: 4,
+    clues: [],
+    fullBoard: true,
+    regions: regMx,
+    maxiloop: [{ r: 1, c: 1, n: 3 }],
+  });
+  const mMx = emptyMarks(Pmx);
+  // Cross out (1,1)-(1,2) and (2,1)-(2,2) -> every dot still has 3 open exits and no drawn run > 3,
+  // while the old 2500-node DFS would have flashed 'bad'
+  mMx.edges[Pmx.ed[(1 * 4 + 1) * 4 + 1]] = 2;
+  mMx.edges[Pmx.ed[(2 * 4 + 1) * 4 + 1]] = 2;
+  assert.equal(maxiloopStates(Pmx, mMx)[0], '');
+
+  // 3. Detour: interior 2x2 region with n=1 where all H-border edges are crossed out (parity fails, no cells forced to >1 turn) -> stays ''
+  const regDt = canonicalizeRegions([
+    0, 0, 0, 0,
+    0, 1, 1, 0,
+    0, 1, 1, 0,
+    0, 0, 0, 0,
+  ]);
+  const Pdt = compile({
+    name: 'dt-no-spoiler',
+    rows: 4,
+    cols: 4,
+    clues: [],
+    fullBoard: true,
+    regions: regDt,
+    detour: [{ r: 1, c: 1, n: 1 }],
+  });
+  const mDt = emptyMarks(Pdt);
+  for (const x of Pdt.detour[0].borderH) mDt.edges[x] = 2;
+  assert.equal(detourStates(Pdt, mDt)[0], '');
+
+  // 4. Balance Loop: untouched White 4 at (2,2) boxed in at distance 1 by remote perpendicular edges -> stays ''
+  const Pbl = compile({ name: 'bl-no-spoiler', rows: 5, cols: 5, clues: [], balance: [{ r: 2, c: 2, t: 'W', n: 4 }] });
+  const mBl = emptyMarks(Pbl);
+  mBl.edges[Pbl.ed[(1 * 5 + 2) * 4 + 1]] = 1; // right at (1,2) blocks vertical len=2 up
+  mBl.edges[Pbl.ed[(2 * 5 + 3) * 4 + 0]] = 1; // up at (2,3) blocks horizontal len=2 right
+  assert.equal(balanceStates(Pbl, mBl)[0], '');
+
+  // 5. Geradeweg: untouched 3 at (2,2) boxed in at distance 1 -> stays ''
+  const Pgw = compile({ name: 'gw-no-spoiler', rows: 5, cols: 5, clues: [], geradeweg: [{ r: 2, c: 2, n: 3 }] });
+  const mGw = emptyMarks(Pgw);
+  mGw.edges[Pgw.ed[(1 * 5 + 2) * 4 + 1]] = 1;
+  mGw.edges[Pgw.ed[(3 * 5 + 2) * 4 + 1]] = 1;
+  mGw.edges[Pgw.ed[(2 * 5 + 1) * 4 + 0]] = 1;
+  mGw.edges[Pgw.ed[(2 * 5 + 3) * 4 + 0]] = 1;
+  assert.equal(geradeStates(Pgw, mGw)[0], '');
+
+  // 6. Shingoki: untouched White 4 at (2,2) boxed in at distance 1 -> stays ''
+  const Psh = compile({ name: 'sh-no-spoiler', rows: 5, cols: 5, clues: [], shingoki: [{ r: 2, c: 2, t: 'W', n: 4 }] });
+  const mSh = emptyMarks(Psh);
+  mSh.edges[Psh.ed[(1 * 5 + 2) * 4 + 1]] = 1;
+  mSh.edges[Psh.ed[(3 * 5 + 2) * 4 + 1]] = 1;
+  mSh.edges[Psh.ed[(2 * 5 + 1) * 4 + 0]] = 1;
+  mSh.edges[Psh.ed[(2 * 5 + 3) * 4 + 0]] = 1;
+  assert.equal(shingokiStates(Psh, mSh)[0], '');
+
+  // 7. Mid-loop: untouched vertex dot at (2,2) with remote edges blocking symmetric lengths -> stays ''
+  const Pml = compile({ name: 'ml-no-spoiler', rows: 5, cols: 5, clues: [], midloop: [{ r: 2, c: 2, dir: 'C' }] });
+  const mMl = emptyMarks(Pml);
+  // Make (1,2) continue straight up and (3,2) turn right, and same horizontally -> no valid k, but (2,2) untouched!
+  mMl.edges[Pml.ed[(0 * 5 + 2) * 4 + 2]] = 1; // (0,2)-(1,2)
+  mMl.edges[Pml.ed[(3 * 5 + 2) * 4 + 1]] = 1; // (3,2)-(3,3)
+  mMl.edges[Pml.ed[(2 * 5 + 0) * 4 + 1]] = 1; // (2,0)-(2,1)
+  mMl.edges[Pml.ed[(2 * 5 + 3) * 4 + 2]] = 1; // (2,3)-(3,3)
+  assert.equal(midloopStates(Pml, mMl)[0], '');
+
+  // 8. Mukkonn Enn: untouched full-board clue at (0,0) with R=3, D=3 blocked at distance 1 -> stays ''
+  const Pmk = compile({
+    name: 'mk-no-spoiler',
+    rows: 4,
+    cols: 4,
+    clues: [],
+    fullBoard: true,
+    mukkonn: [{ r: 0, c: 0, dirs: [0, 3, 3, 0] }],
+  });
+  const mMk = emptyMarks(Pmk);
+  mMk.edges[Pmk.ed[(0 * 4 + 1) * 4 + 2]] = 1; // perpendicular at (0,1) blocks R=3
+  mMk.edges[Pmk.ed[(1 * 4 + 0) * 4 + 1]] = 1; // perpendicular at (1,0) blocks D=3
+  assert.equal(mukkonnStates(Pmk, mMk)[0], '');
+});

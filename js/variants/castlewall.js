@@ -442,16 +442,7 @@ export function castleStates(P, marks, { checkClosedLoop = true } = {}) {
     }
   }
 
-  // Effective edge state: blank edges incident to a vertex with deg >= 2 cannot be turned ON
-  const effE = new Int8Array(numEdges);
-  for (let x = 0; x < numEdges; x++) {
-    const v = e[x];
-    if (v === 0 && edgeA[x] >= 0 && (deg[edgeA[x]] >= 2 || deg[edgeB[x]] >= 2)) effE[x] = E_OFF;
-    else effE[x] = v;
-  }
-  const effSt = { e: effE, cell: P.isVoid || new Uint8Array(N) };
-
-  // 2. Numbered arrow checks: direct count, deg-blocked availability, single-closed-loop exact match, and local ray bounds
+  // 2. Numbered arrow checks: direct count from explicit marks & single-closed-loop exact match
   const rayDone = new Uint8Array(castle.length);
   for (let k = 0; k < castle.length; k++) {
     const cw = castle[k];
@@ -459,37 +450,14 @@ export function castleStates(P, marks, { checkClosedLoop = true } = {}) {
     let on = 0, avail = 0;
     const es = cw.edges;
     for (let j = 0; j < es.length; j++) {
-      const x = es[j];
-      const v = e[x];
+      const v = e[es[j]];
       if (v === 1) on++;
-      else if (v === 0 && effE[x] === 0) avail++;
+      else if (v === 0) avail++;
     }
     if (on > cw.n || on + avail < cw.n || (checkClosedLoop && singleClosedLoop && on !== cw.n)) {
       out[k] = 'bad';
-    } else if (checkCastleRayBoundOne(P, effSt, k) < 0) {
-      out[k] = 'bad';
     } else if (cw.n > 0 ? on === cw.n : avail === 0) {
       rayDone[k] = 1;
-    }
-  }
-
-  // 2b. Collinear same-direction ray-diff pairs (gap count directly exceeded or starved)
-  const diffPairs = P._castleRayDiffPairs;
-  if (diffPairs && diffPairs.length) {
-    for (let p = 0; p < diffPairs.length; p++) {
-      const pr = diffPairs[p];
-      const es = pr.edges;
-      let on = 0, avail = 0;
-      for (let j = 0; j < es.length; j++) {
-        const x = es[j];
-        const v = e[x];
-        if (v === 1) on++;
-        else if (v === 0 && effE[x] === 0) avail++;
-      }
-      if (on > pr.diff || on + avail < pr.diff) {
-        out[pr.i] = 'bad';
-        out[pr.j] = 'bad';
-      }
     }
   }
 
@@ -506,7 +474,7 @@ export function castleStates(P, marks, { checkClosedLoop = true } = {}) {
         const wantOn = gr.info.val === E_ON;
         let broken = false;
         for (let j = 0; j < gr.edges.length; j++) {
-          const ev = effE[gr.edges[j]];
+          const ev = e[gr.edges[j]];
           if ((wantOn && ev === 2) || (!wantOn && ev === 1)) { broken = true; break; }
         }
         if (broken) {
@@ -570,7 +538,7 @@ export function castleStates(P, marks, { checkClosedLoop = true } = {}) {
       } else for (const r of closedCompRoots) checkCycle(r);
     }
 
-    // 3c. Parity DSU across drawn lines (1) and X's / deg-2-blocked edges (2)
+    // 3c. Parity DSU across explicit drawn lines (1) and X marks (2) only
     const par = new Int32Array(V);
     const diff = new Uint8Array(V);
     const compBad = new Uint8Array(V);
@@ -598,9 +566,7 @@ export function castleStates(P, marks, { checkClosedLoop = true } = {}) {
     };
     const parMark = (x) => {
       const v = e[x];
-      if (v === 1 || v === 2) return v;
-      if (v === 0 && edgeA[x] >= 0 && (deg[edgeA[x]] === 2 || deg[edgeB[x]] === 2)) return 2;
-      return 0;
+      return (v === 1 || v === 2) ? v : 0;
     };
     for (let i = 0; i < _cwEdgeX.length; i++) {
       const ev = parMark(_cwEdgeX[i]);

@@ -13,7 +13,7 @@
 //   - Multiple clues of the same type may share a straight segment; opposite types cannot;
 //     no Switchback clue may sit at a turning endpoint of a segment.
 
-import { E_UNKNOWN, E_ON, E_OFF, OFF, WHITE, BLACK } from '../constants.js';
+import { E_ON, E_OFF, OFF, WHITE, BLACK } from '../constants.js';
 import { canonFaceOf } from '../dual.js';
 import {
   PERP_DIRS, buildVertexRays, drawnArmLen, buildEdgeWakeCSR,
@@ -397,39 +397,45 @@ export function switchbackLiveAxes(P, e, sw) {
 }
 
 /**
- * Live Switchback clue states from player marks alone (zero false positives):
- *   - `'bad'` when no valid Switchback placement remains consistent with the player's marks
- *     (or the player turned at the clue / drew >2 edges).
- *   - `'done'` when the straight run is drawn with both endpoint turns present and matching `U`/`S`
+ * Live Switchback clue states from direct player marks alone (zero lookahead / zero spoilers):
+ *   - `'bad'` when the badge itself is branched (>2 edges), turned on, or has both straight axes
+ *     blocked at the badge (by walls/voids/✕s), OR when a drawn straight segment through/from the
+ *     badge joins an opposite-type badge, branches at an end, or has both ends turned in a shape
+ *     contradicting `U`/`Z`.
+ *   - `'done'` when the straight run is drawn with both endpoint turns present and matching `U`/`Z`
  *     (works without requiring any `✕` marks).
  */
 export function switchbackStates(P, marks) {
   if (!P.hasSwitchback) return [];
-  const { ed, switchback } = P;
+  const { ed, nb, switchback, switchbackAtCell } = P;
   const e = marks.edges;
-  const fakeSt = { e };
 
   return switchback.map((sw) => {
     const c4 = sw.cell * 4;
-    let onCnt = 0, openCnt = 0;
+    const e0 = ed[c4], e1 = ed[c4 + 1], e2 = ed[c4 + 2], e3 = ed[c4 + 3];
+    const vOk = e0 >= 0 && e2 >= 0 && e[e0] !== E_OFF && e[e2] !== E_OFF
+      && (e1 < 0 || e[e1] !== E_ON) && (e3 < 0 || e[e3] !== E_ON);
+    const hOk = e1 >= 0 && e3 >= 0 && e[e1] !== E_OFF && e[e3] !== E_OFF
+      && (e0 < 0 || e[e0] !== E_ON) && (e2 < 0 || e[e2] !== E_ON);
+    if (!vOk && !hOk) return 'bad';
+
     for (let d = 0; d < 4; d++) {
       const x = ed[c4 + d];
-      if (x < 0) continue;
-      if (e[x] === E_ON) { onCnt++; openCnt++; }
-      else if (e[x] === E_UNKNOWN) openCnt++;
+      if (x < 0 || e[x] !== E_ON) continue;
+      const len = drawnArmLen(ed, nb, e, sw.cell, d);
+      for (let s = 1; s <= len; s++) {
+        const k2 = switchbackAtCell[sw.rayV[d][s]];
+        if (k2 >= 0 && switchback[k2].t !== sw.t) return 'bad';
+      }
     }
-    if (onCnt > 2 || openCnt < 2) return 'bad';
-    const axes = switchbackLiveAxes(P, e, sw);
-    if (axes === 0) return 'bad';
-    const pls = sw.placements;
-    const piStart = axes === 2 ? sw.vCount : 0;
-    const piEnd = axes === 1 ? sw.vCount : pls.length;
-    let any = false;
-    for (let pi = piStart; pi < piEnd; pi++) {
-      if (switchbackPlacementFeasible(fakeSt, pls[pi])) { any = true; break; }
+
+    const run = inspectDrawnSwitchbackRun(P, e, sw);
+    if (!run) return '';
+    if (run.turn1 === -2 || run.turn2 === -2) return 'bad';
+    if (run.turn1 >= 0 && run.turn2 >= 0) {
+      const ok = sw.t === 'U' ? run.turn1 === run.turn2 : run.turn1 !== run.turn2;
+      return ok ? 'done' : 'bad';
     }
-    if (!any) return 'bad';
-    if (isSingleSwitchbackSatisfied(P, e, sw)) return 'done';
     return '';
   });
 }

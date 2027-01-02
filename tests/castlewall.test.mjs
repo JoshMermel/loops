@@ -742,7 +742,7 @@ test('Castle Wall border tiles auto-shade Outside cleanly, render on Board, unwi
   assert.equal(mm.faces[0 * 3 + 2], FACE_OUT, 'on-board face next to border Castle Wall must auto-shade Outside');
 });
 
-test('Castle Wall live error highlights catch closed-loop, deg-blocked, ray-bound, ray-diff, and wall-parity violations with zero false positives', () => {
+test('Castle Wall live error highlights catch closed-loop, direct ray-count, and explicit wall-parity violations without lookahead spoilers', () => {
   // 1. Single closed loop leaving a White tile outside, trapping a Black tile inside, and missing an arrow count (NO X's placed!)
   const pLoop = compile({
     name: 'cw_err_loop',
@@ -811,7 +811,7 @@ test('Castle Wall live error highlights catch closed-loop, deg-blocked, ray-boun
   mSink.edges[pSink.ed[(3 * 5 + 1) * 4 + 1]] = 2;
   assert.equal(castleStates(pSink, mSink)[0], 'bad', 'sink-BFS must catch interior White tile with valid top path + invalid bottom path');
 
-  // 3. Deg-2 blocked ray edges (Auto-X OFF) + local ray-bound impossibility + collinear ray-diff contradiction
+  // 3. Direct-only ray checks: Auto-X-OFF deg-2 / ray-bound DP / collinear ray-diff must NOT spoil arrows early
   const pRay = compile({
     name: 'cw_err_ray',
     rows: 4,
@@ -822,13 +822,14 @@ test('Castle Wall live error highlights catch closed-loop, deg-blocked, ray-boun
     ],
   });
   const mRayDeg = { edges: new Uint8Array(pRay.numEdges) };
-  // Draw vertical segment (0,3)-(1,3) AND (0,4)-(1,4)? Even simpler: give (0,3) deg=2? On top border, (0,3)-(1,3) alone gives max1 on (0,2)-(0,3)-(0,4)!
-  // If we also X out (0,4)-(0,5), only 2 ray edges remain sharing (0,3) with vertical line -> maxTotal=1 < 2!
   mRayDeg.edges[pRay.ed[(0 * 6 + 3) * 4 + 2]] = 1; // vertical down from (0,3)
-  mRayDeg.edges[pRay.ed[(0 * 6 + 4) * 4 + 1]] = 2; // X out (0,4)-(0,5)
-  assert.equal(castleStates(pRay, mRayDeg)[0], 'bad', 'ray-bound maxTotal < rem must immediately flag arrow bad');
+  mRayDeg.edges[pRay.ed[(0 * 6 + 4) * 4 + 1]] = 2; // X out (0,4)-(0,5) -> 2 open ray edges remain
+  assert.equal(castleStates(pRay, mRayDeg)[0], '', 'ray-bound DP must not prematurely flash arrow red while 2 ray edges remain open');
+  // Directly crossing out a second ray edge leaves only 1 open < 2 -> direct 'bad'
+  mRayDeg.edges[pRay.ed[(0 * 6 + 2) * 4 + 1]] = 2;
+  assert.equal(castleStates(pRay, mRayDeg)[0], 'bad', 'explicitly starving ray below n must flag arrow bad');
 
-  // Collinear ray-diff: 3-> at (1,0) and 2-> at (1,4) -> gap diff = 1; drawing 2 edges in gap flags both!
+  // Collinear ray-diff: 3-> at (1,0) and 2-> at (1,4); drawing 2 edges in gap must NOT spoil either arrow via subtraction
   const pDiff = compile({
     name: 'cw_err_diff',
     rows: 4,
@@ -842,7 +843,7 @@ test('Castle Wall live error highlights catch closed-loop, deg-blocked, ray-boun
   const mDiff = { edges: new Uint8Array(pDiff.numEdges) };
   mDiff.edges[pDiff.ed[(1 * 8 + 1) * 4 + 1]] = 1;
   mDiff.edges[pDiff.ed[(1 * 8 + 2) * 4 + 1]] = 1;
-  assert.deepEqual(castleStates(pDiff, mDiff), ['bad', 'bad'], 'collinear ray-diff over-fill must flag both arrows bad');
+  assert.deepEqual(castleStates(pDiff, mDiff), ['', ''], 'collinear ray-diff subtraction must not flash arrows red before direct count is exceeded');
 
   // 4. Board.render emits castle-bad-halo and .bad classes for violated Castle Wall tiles
   const el = { innerHTML: '', addEventListener() {} };

@@ -259,7 +259,7 @@ function isDetourSatisfied(P, e) {
   return firstUnsatisfiedDetour(P, e) < 0;
 }
 
-/** Live Detour clue states from player marks alone (zero false positives). */
+/** Direct-only live Detour clue states from player marks alone (no border-parity lookahead). */
 export function detourStates(P, marks) {
   if (!P.hasDetour) return [];
   const { ed } = P;
@@ -267,9 +267,6 @@ export function detourStates(P, marks) {
   return P.detour.map((dt) => {
     const a = analyzeDetourRegion(P, e, dt);
     if (a.dead || a.forcedTurns > dt.n || a.forcedTurns + a.undecided < dt.n) return 'bad';
-    const bp = analyzeDetourBorderParity(e, dt);
-    const nPar = dt.n & 1;
-    if ((bp.hUnk === 0 && (bp.hOn & 1) !== nPar) || (bp.vUnk === 0 && (bp.vOn & 1) !== nPar)) return 'bad';
     // Check if every cell in the region has 2 drawn edges and exact turn count
     let turns = 0, allDeg2 = true;
     for (let idx = 0; idx < dt.cells.length; idx++) {

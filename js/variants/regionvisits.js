@@ -242,7 +242,7 @@ export function firstUnsatisfiedRegionVisit(P, e) {
 function isRegionVisitsSatisfied(P, e) {
   return firstUnsatisfiedRegionVisit(P, e) < 0;
 }
-/** Live Region Visits error states from player marks alone (zero false positives). */
+/** Direct-only live Region Visits error states from player marks alone (no border-cap/floor lookahead). */
 export function regionVisitStates(P, marks) {
   if (!P.hasRegionVisits) return [];
   const e = marks.edges;
@@ -251,15 +251,9 @@ export function regionVisitStates(P, marks) {
     const a = analyzeRegionStrands(P, e, rv);
     if (a.onB > need || a.onB + a.unkB < need) return 'bad';
     if (P.fullBoard) {
-      const remStrands = rv.k - a.compStrands;
-      const remCells = rv.cells.length - a.compCells;
-      if (a.hasInternalCycle || remStrands < 0 || (remStrands === 0 && remCells > 0) || remStrands > remCells) return 'bad';
-    }
-    const capInfo = computeRegionBorderCap(P, e, rv);
-    if (!capInfo.overCap && capInfo.onB + capInfo.totalCap < need) return 'bad';
-    if (P.fullBoard) {
-      const fl = computeRegionBorderFloor(P, e, rv);
-      if (!fl.overCap && fl.onB + fl.totalFloor > need) return 'bad';
+      if (a.hasInternalCycle || a.compStrands > rv.k || (a.compStrands === rv.k && a.compCells < rv.cells.length)) {
+        return 'bad';
+      }
     }
     return '';
   });

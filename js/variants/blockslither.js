@@ -635,32 +635,6 @@ export function blockSlitherStates(P, marks) {
     }
     if (on > block.needOn || off > block.needOff) { out[b] = 'bad'; continue; }
     if (unk === 0) { out[b] = on === block.needOn ? 'done' : 'bad'; continue; }
-
-    let chainConflict = false;
-    let forcedOn = 0, forcedOff = 0;
-    const openLens = [];
-    for (let ci = 0; ci < block.chains.length; ci++) {
-      const ch = block.chains[ci];
-      let cOn = 0, cOff = 0;
-      for (let j = 0; j < ch.edges.length; j++) {
-        const v = em[ch.edges[j]];
-        if (v === 1) cOn++;
-        else if (v === 2) cOff++;
-      }
-      if (cOn > 0 && cOff > 0) { chainConflict = true; break; }
-      if (cOn > 0) forcedOn += ch.len;
-      else if (cOff > 0) forcedOff += ch.len;
-      else openLens.push(ch.len);
-    }
-    if (chainConflict || forcedOn > block.needOn || forcedOff > block.needOff) {
-      out[b] = 'bad';
-      continue;
-    }
-    const remOn = block.needOn - forcedOn;
-    if (openLens.length <= 16 && !subsetSumHas(openLens, remOn)) {
-      out[b] = 'bad';
-      continue;
-    }
     out[b] = (block.needOn > 0 && on === block.needOn) ? 'done' : 'ok';
   }
   return out;

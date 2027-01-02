@@ -369,18 +369,55 @@ function autoXMidloop(P, w, add) {
 }
 
 /**
- * Live error feedback for Mid-loop dots from player marks alone (never looks at stored solution).
+ * Direct-only live error feedback for Mid-loop dots from explicit player marks (no remote lookahead).
  * Returns array of 'bad' | '' per dot in P.midloop.
  */
 export function midloopStates(P, marks) {
   if (!P.hasMidloop) return [];
-  const fakeSt = { e: marks.edges, cell: null };
+  const { ed, nb } = P;
+  const e = marks.edges;
+  const checkArms = (startNeg, startPos, axis) => {
+    const dNeg = AXIS_NEG[axis], dPos = AXIS_POS[axis];
+    const p0 = AXIS_PERP0[axis], p1 = AXIS_PERP1[axis];
+    const trace = (start, dir) => {
+      let cur = start, len = 0;
+      while (true) {
+        const x = ed[cur * 4 + dir];
+        if (x < 0 || e[x] !== E_ON) break;
+        len++;
+        cur = nb[cur * 4 + dir];
+      }
+      const nextX = ed[cur * 4 + dir];
+      const ep0 = ed[cur * 4 + p0], ep1 = ed[cur * 4 + p1];
+      const t0 = ep0 >= 0 && e[ep0] === E_ON;
+      const t1 = ep1 >= 0 && e[ep1] === E_ON;
+      const branched = t0 && t1;
+      const capped = nextX < 0 || e[nextX] === E_OFF || t0 || t1;
+      return { len, capped, branched };
+    };
+    const neg = trace(startNeg, dNeg);
+    const pos = trace(startPos, dPos);
+    if (neg.branched || pos.branched) return 'bad';
+    if ((neg.capped && pos.len > neg.len) || (pos.capped && neg.len > pos.len)) return 'bad';
+    return '';
+  };
+
   return P.midloop.map((m) => {
     if (m.dir !== 'C') {
-      if (marks.edges[m.edge] === E_OFF) return 'bad';
-      return hasValidMidloopK(P, fakeSt, m, m.axis) ? '' : 'bad';
+      if (e[m.edge] === E_OFF) return 'bad';
+      if (e[m.edge] !== E_ON) return '';
+      return checkArms(m.a, m.b, m.axis);
     }
-    return (hasValidMidloopK(P, fakeSt, m, 0) || hasValidMidloopK(P, fakeSt, m, 1)) ? '' : 'bad';
+    const i4 = m.cell * 4;
+    const e0 = ed[i4], e1 = ed[i4 + 1], e2 = ed[i4 + 2], e3 = ed[i4 + 3];
+    const vOk = e0 >= 0 && e2 >= 0 && e[e0] !== E_OFF && e[e2] !== E_OFF
+      && (e1 < 0 || e[e1] !== E_ON) && (e3 < 0 || e[e3] !== E_ON);
+    const hOk = e1 >= 0 && e3 >= 0 && e[e1] !== E_OFF && e[e3] !== E_OFF
+      && (e0 < 0 || e[e0] !== E_ON) && (e2 < 0 || e[e2] !== E_ON);
+    if (!vOk && !hOk) return 'bad';
+    if (e0 >= 0 && e2 >= 0 && e[e0] === E_ON && e[e2] === E_ON) return checkArms(m.cell, m.cell, 0);
+    if (e1 >= 0 && e3 >= 0 && e[e1] === E_ON && e[e3] === E_ON) return checkArms(m.cell, m.cell, 1);
+    return '';
   });
 }
 
