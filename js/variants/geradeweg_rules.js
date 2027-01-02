@@ -604,7 +604,7 @@ function describeGeradeChainStep(P, s, { cellName, edgeName, joinList }) {
   }
 }
 
-function explainGeradeStep(P, { rule, info, targets }, { cellName, edgeName, describeMarks, joinList, roles, nudgeRoles }) {
+function explainGeradeStep(P, { rule, info }, { cellName, edgeName, joinList, roles, nudgeRoles }) {
   if (!rule.startsWith('gerade')) return null;
   if (roles && info.cell !== undefined) {
     roles.clue.push(info.cell);
@@ -624,28 +624,37 @@ function explainGeradeStep(P, { rule, info, targets }, { cellName, edgeName, des
     case 'geradeOneWall':
       return {
         nudge: `Look at the Geradeweg 1 at ${loc} — a 1 must always turn 90°.`,
-        text: `A Geradeweg 1 cannot go straight through ${loc}, so it must turn with two length-1 arms: ${describeMarks(P, targets)}.`,
+        text: `A Geradeweg 1 cannot go straight through ${loc}, so it must turn with two length-1 arms.`,
       };
     case 'geradeDiffAdj': {
       const other = cellName(P, info.otherCell);
       return {
         nudge: `Look at the neighboring Geradeweg squares at ${loc} and ${other}.`,
-        text: `The Geradeweg ${info.n} at ${loc} and ${info.otherN} at ${other} require different straight-segment lengths, so they cannot share a segment: ${describeMarks(P, targets)}.`,
+        text: `The Geradeweg ${info.n} at ${loc} and ${info.otherN} at ${other} require different straight-segment lengths, so they cannot share a segment.`,
       };
     }
     case 'geradeTurnExtend':
       return {
         nudge: `Look at the Geradeweg ${info.n} at ${loc} — it turns here.`,
-        text: `Because the loop turns at the Geradeweg ${info.n} at ${loc}, each arm leaving it must run straight for exactly ${info.n} segments and then turn: ${describeMarks(P, targets)}.`,
+        text: `Because the loop turns at the Geradeweg ${info.n} at ${loc}, each arm leaving it must run straight for exactly ${info.n} segments and then turn.`,
       };
     case 'geradeStraightSpan': {
       const ax = info.axis === 'v' ? 'vertically' : 'horizontally';
       return {
         nudge: `Look at the Geradeweg ${info.n} at ${loc} — check how far its straight run can reach on each side.`,
-        text: `The Geradeweg ${info.n} at ${loc} runs straight ${ax} with total length ${info.n}, which pins down these segments: ${describeMarks(P, targets)}.`,
+        text: `The Geradeweg ${info.n} at ${loc} runs straight ${ax} with total length ${info.n}, pinning down the highlighted segments.`,
       };
     }
     case 'geradeNoRoom': {
+      const reasons = info.reasons && info.reasons.length
+        ? info.reasons
+        : info.blockedDirs.map((d) => ({ dir: d, why: 'wall' }));
+      if (roles) {
+        for (const r of reasons) {
+          const fc = r.hit !== undefined && r.hit >= 0 ? r.hit : (r.end !== undefined && r.end >= 0 ? r.end : -1);
+          if (fc >= 0 && fc !== info.cell) { roles.focus.push(fc); nudgeRoles?.focus.push(fc); }
+        }
+      }
       const fmtFail = (r) => {
         const dir = DIR_WORD[r.dir];
         switch (r.why) {
@@ -663,14 +672,11 @@ function explainGeradeStep(P, { rule, info, targets }, { cellName, edgeName, des
             return `there aren't ${info.n} open segments going ${dir}`;
         }
       };
-      const reasons = info.reasons && info.reasons.length
-        ? info.reasons
-        : info.blockedDirs.map((d) => ({ dir: d, why: 'wall' }));
       const detail = reasons.map(fmtFail).join(', and ');
       if (info.n === 1) {
         return {
           nudge: `Look at the Geradeweg 1 at ${loc} — check which neighbor lets it turn 90° after 1 segment.`,
-          text: `A Geradeweg 1 at ${loc} must turn after 1 segment, and ${detail}: ${describeMarks(P, targets)}.`,
+          text: `A Geradeweg 1 at ${loc} must turn after 1 segment, and ${detail}.`,
         };
       }
       const axes = new Set(reasons.map((r) => (r.dir & 1)));
@@ -678,7 +684,7 @@ function explainGeradeStep(P, { rule, info, targets }, { cellName, edgeName, des
         : axes.has(1) ? 'straight horizontally' : 'straight vertically';
       return {
         nudge: `Look at the Geradeweg ${info.n} at ${loc} — check which directions can fit a length-${info.n} segment.`,
-        text: `The Geradeweg ${info.n} at ${loc} cannot go ${axisText}, and ${detail}: ${describeMarks(P, targets)}.`,
+        text: `The Geradeweg ${info.n} at ${loc} cannot go ${axisText}, and ${detail}.`,
       };
     }
     case 'geradeMustStraight': {
@@ -686,20 +692,20 @@ function explainGeradeStep(P, { rule, info, targets }, { cellName, edgeName, des
       return {
         nudge: `Look at the Geradeweg ${info.n} at ${loc} — check whether a 90° turn can fit two length-${info.n} arms.`,
         text: info.fromOneArm
-          ? `Turning 90° at the Geradeweg ${info.n} at ${loc} cannot fit a perpendicular length-${info.n} arm, so the loop must continue straight ${ax}: ${describeMarks(P, targets)}.`
-          : `The Geradeweg ${info.n} at ${loc} cannot turn 90° (no corner can fit two length-${info.n} arms), so it must run straight ${ax}: ${describeMarks(P, targets)}.`,
+          ? `Turning 90° at the Geradeweg ${info.n} at ${loc} cannot fit a perpendicular length-${info.n} arm, so the loop must continue straight ${ax}.`
+          : `The Geradeweg ${info.n} at ${loc} cannot turn 90° (no corner can fit two length-${info.n} arms), so it must run straight ${ax}.`,
       };
     }
     case 'geradeMustTurn':
       return {
         nudge: `Look at the Geradeweg ${info.n} at ${loc} — check whether a straight length-${info.n} run can still fit through it.`,
-        text: `The Geradeweg ${info.n} at ${loc} cannot form a valid straight length-${info.n} segment on either axis, so it must turn 90° here: ${describeMarks(P, targets)}.`,
+        text: `The Geradeweg ${info.n} at ${loc} cannot form a valid straight length-${info.n} segment on either axis, so it must turn 90° here.`,
       };
     case 'geradeSharedExit': {
       const ds = (info.dirs || []).map((d) => DIR_WORD[d]).join(' and ');
       return {
         nudge: `Look at the Geradeweg ${info.n} at ${loc} — compare the exits used if it goes straight vs. turns 90°.`,
-        text: `Whether the Geradeweg ${info.n} at ${loc} goes straight or turns 90°, every valid length-${info.n} layout must leave ${ds}: ${describeMarks(P, targets)}.`,
+        text: `Whether the Geradeweg ${info.n} at ${loc} goes straight or turns 90°, every valid length-${info.n} layout must leave ${ds}.`,
       };
     }
     case 'geradeAdj2Wall': {
@@ -708,8 +714,8 @@ function explainGeradeStep(P, { rule, info, targets }, { cellName, edgeName, des
       const oppWord = DIR_WORD[info.oppDir];
       const sideWord = DIR_WORD[info.sideDir];
       return {
-        nudge: `Look at the adjacent Geradeweg 2s at ${loc} and ${other} — they cannot both go straight ${ax}.`,
-        text: `The adjacent Geradeweg 2s at ${loc} and ${other} cannot both run straight ${ax} (that would make a length-3 segment), and neither can exit ${oppWord} — so at least one must turn ${sideWord} for length 2, blocking ${edgeName(P, info.edge)}: ${describeMarks(P, targets)}.`,
+        nudge: `Look at the adjacent Geradeweg 2s at ${loc} and ${other} and their open exits.`,
+        text: `The adjacent Geradeweg 2s at ${loc} and ${other} cannot both run straight ${ax} (that would make a length-3 segment), and neither can exit ${oppWord} — so at least one must turn ${sideWord} for length 2, blocking ${edgeName(P, info.edge)}.`,
       };
     }
     case 'geradePlacements': {
@@ -719,14 +725,14 @@ function explainGeradeStep(P, { rule, info, targets }, { cellName, edgeName, des
       if (info.hasV) modes.push('vertical straight');
       if (info.hasC) modes.push('90° turn');
       const modePhrase = modes.length ? ` (${modes.join(' or ')})` : '';
-      const lead = desc && info.count === 1
-        ? `Only one length-${info.n} fit remains for Geradeweg ${info.n} at ${loc} (${desc})`
+      const body = desc && info.count === 1
+        ? `Only one length-${info.n} fit remains for Geradeweg ${info.n} at ${loc} (${desc}).`
         : desc
-          ? `Only ${info.count} length-${info.n} fits remain for Geradeweg ${info.n} at ${loc} (${desc}), forcing`
-          : `Across the ${info.count} remaining length-${info.n} fits${modePhrase} for Geradeweg ${info.n} at ${loc}, the shared length-${info.n} span forces`;
+          ? `Only ${info.count} length-${info.n} fits remain for Geradeweg ${info.n} at ${loc} (${desc}), pinning the highlighted segments.`
+          : `Across the ${info.count} remaining length-${info.n} fits${modePhrase} for Geradeweg ${info.n} at ${loc}, their shared length-${info.n} span pins the highlighted segments.`;
       return {
         nudge: `Look at the Geradeweg ${info.n} at ${loc} — compare the remaining ways to fit length ${info.n}.`,
-        text: `${lead}: ${describeMarks(P, targets)}.`,
+        text: body,
       };
     }
     case 'geradeEndConflict': {
@@ -740,8 +746,8 @@ function explainGeradeStep(P, { rule, info, targets }, { cellName, edgeName, des
         : 'blocking its other exits';
       const pron = cvs.length > 1 ? 'their' : 'its';
       return {
-        nudge: `Check what drawing ${edgeName(P, info.edge)} does to ${vList} and the Geradeweg ${info.n} at ${loc}.`,
-        text: `Drawing ${edgeName(P, info.edge)} gives ${vList} both of ${pron} segments (${offList}), leaving the Geradeweg ${info.n} at ${loc} with no valid length-${info.n} layout: ${describeMarks(P, targets)}.`,
+        nudge: `Check how completing ${vList} affects the Geradeweg ${info.n} at ${loc}.`,
+        text: `Drawing ${edgeName(P, info.edge)} gives ${vList} both of ${pron} segments (${offList}), leaving the Geradeweg ${info.n} at ${loc} with no valid length-${info.n} layout.`,
       };
     }
     case 'geradePair': {
@@ -754,12 +760,9 @@ function explainGeradeStep(P, { rule, info, targets }, { cellName, edgeName, des
       const breakB = clB.n === 1
         ? 'unable to turn with two length-1 arms'
         : `unable to fit length-${clB.n} straight segments`;
-      const nudge = info.dir >= 0
-        ? `Check how the Geradeweg ${clA.n} at ${loc} and Geradeweg ${clB.n} at ${locB} interact if ${loc} ${info.forceVal === E_ON ? 'avoids going' : 'goes'} ${DIR_WORD[info.dir]}.`
-        : `Check how the Geradeweg ${clA.n} at ${loc} and Geradeweg ${clB.n} at ${locB} interact around ${edgeName(P, info.edge)}.`;
       return {
-        nudge,
-        text: `${hyp} forces the Geradeweg ${clA.n} at ${loc} ${forcedA}, leaving the Geradeweg ${clB.n} at ${locB} ${breakB}: ${describeMarks(P, targets)}.`,
+        nudge: `Check how the Geradeweg ${clA.n} at ${loc} and Geradeweg ${clB.n} at ${locB} constrain each other.`,
+        text: `${hyp} forces the Geradeweg ${clA.n} at ${loc} ${forcedA}, leaving the Geradeweg ${clB.n} at ${locB} ${breakB}.`,
       };
     }
     default:

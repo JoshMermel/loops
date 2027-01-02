@@ -951,11 +951,11 @@ function describeMidloopChainStep(P, s, helpers) {
 }
 
 /** Full explanation + non-spoiling nudge for Mid-loop rules (`js/explain.js`). */
-function explainMidloopStep(P, { rule, info, targets }, helpers) {
+function explainMidloopStep(P, { rule, info }, helpers) {
   if (!P.hasMidloop || !info || info.midIdx === undefined) return null;
   const m = P.midloop[info.midIdx];
   if (!m) return null;
-  const { cellName, describeMarks, roles, nudgeRoles } = helpers;
+  const { cellName, roles, nudgeRoles } = helpers;
   const loc = midDotLoc(P, m, helpers);
   const axisWord = info.axis === 0 ? 'vertically' : 'horizontally';
   const otherAxis = info.axis === 0 ? 'horizontally' : 'vertically';
@@ -978,24 +978,23 @@ function explainMidloopStep(P, { rule, info, targets }, helpers) {
     case 'midSymExtend':
       return {
         nudge: `Look at the Mid-loop dot at ${loc} — compare how far the straight segment extends on each side.`,
-        text: `Because ${loc} must sit at the midpoint of its straight run, extending the matching side forces: ${describeMarks(P, targets)}.`,
+        text: `Because ${loc} must sit at the midpoint of its straight run, the opposite side must extend to match.`,
       };
     case 'midSymCap':
       return info.cap === 0
         ? {
           nudge: `Look at the Mid-loop dot on ${loc} — check the farthest straight run possible on each side.`,
-          text: `One end of the Mid-loop segment ${loc} must end immediately, so the opposite end must also end immediately: ${describeMarks(P, targets)}.`,
+          text: `One end of the Mid-loop segment ${loc} must end immediately, so the opposite end must also end immediately.`,
         }
         : {
           nudge: `Look at the Mid-loop dot at ${loc} — check the farthest straight run possible on each side.`,
-          text: `One side of the Mid-loop dot at ${loc} can extend at most ${segsWord(info.cap)}, so the opposite side must also end after ${segsWord(info.cap)}: ${describeMarks(P, targets)}.`,
+          text: `One side of the Mid-loop dot at ${loc} can extend at most ${segsWord(info.cap)}, so the opposite side must also end after ${segsWord(info.cap)}.`,
         };
     case 'midLengthForce': {
       const dirNeg = info.axis === 0 ? 'up' : 'left';
       const dirPos = info.axis === 0 ? 'down' : 'right';
       const limitSide = info.maxN <= info.maxP ? dirNeg : dirPos;
       const limitStop = info.maxN <= info.maxP ? info.stopN : info.stopP;
-      const acts = describeMarks(P, targets);
       const nudge = `Look at the Mid-loop dot at ${loc} — check which symmetric lengths have a valid 90° exit at both ends.`;
       // Case 1: forced to extend past `drawn` because shorter stop fails
       if (info.shortFail) {
@@ -1009,12 +1008,16 @@ function explainMidloopStep(P, { rule, info, targets }, helpers) {
         const verdict = info.exact
           ? `so both sides must extend to exact length ${info.minK}`
           : `so both sides must extend by at least ${segsWord(info.minK)}`;
-        return { nudge, text: `The Mid-loop dot at ${loc} ${why}, ${verdict}: ${acts}.` };
+        return { nudge, text: `The Mid-loop dot at ${loc} ${why}, ${verdict}.` };
       }
       // Case 2: capped at `minK` because extending to `minK + 1` fails
       if (info.exact && info.longFail) {
         const fc = info.longFail.cell;
         roles.focus.push(fc); nudgeRoles.focus.push(fc);
+        if (info.maxSym === info.minK + 1 && limitStop >= 0 && limitStop !== fc) {
+          roles.focus.push(limitStop);
+          nudgeRoles.focus.push(limitStop);
+        }
         const failDir = info.longFail.side === 'neg' ? dirNeg : dirPos;
         const why = info.longFail.why === 'noTurn'
           ? `extending ${segsWord(info.minK + 1)} ${failDir} to ${cellName(P, fc)} has no 90° exit to end there`
@@ -1023,16 +1026,15 @@ function explainMidloopStep(P, { rule, info, targets }, helpers) {
           ? `can extend at most ${segsWord(info.maxSym)} ${limitSide} (blocked at ${cellName(P, limitStop)}), and ${why}`
           : `can extend at most ${segsWord(info.maxSym)} symmetrically, and ${why}`;
         const verdict = info.minK === 0 ? `so it cannot extend` : `so both sides must end after ${segsWord(info.minK)}`;
-        return { nudge, text: `The Mid-loop dot at ${loc} ${capClause} — ${verdict}: ${acts}.` };
+        return { nudge, text: `The Mid-loop dot at ${loc} ${capClause} — ${verdict}.` };
       }
       const verdict = info.exact
         ? (info.minK === 0 ? `cannot extend symmetrically` : `only fits symmetric extension of ${segsWord(info.minK)}`)
         : `must extend by at least ${segsWord(info.minK)} on both sides`;
-      return { nudge, text: `The Mid-loop dot at ${loc} ${verdict} — ${acts}.` };
+      return { nudge, text: `The Mid-loop dot at ${loc} ${verdict}.` };
     }
     case 'midVertexParity': {
-      const nudge = `Look at the Mid-loop dot at ${loc} — check whether any symmetric straight run fits ${otherAxis}.`;
-      const acts = describeMarks(P, targets);
+      const nudge = `Look at the Mid-loop dot at ${loc} — check which straight axis can fit a valid symmetric run.`;
       if (info.badFail) {
         const fc = info.badFail.cell;
         roles.focus.push(fc); nudgeRoles.focus.push(fc);
@@ -1041,12 +1043,12 @@ function explainMidloopStep(P, { rule, info, targets }, helpers) {
           : `must continue straight past ${cellName(P, fc)} beyond its ${segsWord(info.badMaxSym)} limit`;
         return {
           nudge,
-          text: `Running ${otherAxis} through ${loc} can extend at most ${segsWord(info.badMaxSym)} per side and ${why}, so it must run ${axisWord}: ${acts}.`,
+          text: `Running ${otherAxis} through ${loc} can extend at most ${segsWord(info.badMaxSym)} per side and ${why}, so it must run ${axisWord}.`,
         };
       }
       return {
         nudge,
-        text: `The Mid-loop dot at ${loc} cannot fit any symmetric straight run ${otherAxis}, so it must run ${axisWord}: ${acts}.`,
+        text: `The Mid-loop dot at ${loc} cannot fit any symmetric straight run ${otherAxis}, so it must run ${axisWord}.`,
       };
     }
     case 'midPair': {
@@ -1061,23 +1063,22 @@ function explainMidloopStep(P, { rule, info, targets }, helpers) {
         }
       }
       const locB = mB ? midDotLoc(P, mB, helpers) : 'the highlighted dot';
-      const acts = describeMarks(P, targets);
       if (info.kind === 'axis') {
         const tryWord = info.tryAxis === 0 ? 'vertically' : 'horizontally';
         return {
-          nudge: `Check how the Mid-loop dot at ${loc} and the dot at ${locB} interact if ${loc} runs ${tryWord}.`,
-          text: `If the Mid-loop dot at ${loc} ran ${tryWord}, the dot at ${locB} would have no valid symmetric straight segment — so ${loc} must run ${axisWord}: ${acts}.`,
+          nudge: `Check how the Mid-loop dots at ${loc} and ${locB} constrain each other's straight runs.`,
+          text: `If the Mid-loop dot at ${loc} ran ${tryWord}, the dot at ${locB} would have no valid symmetric straight segment — so ${loc} must run ${axisWord}.`,
         };
       }
       if (info.kind === 'mustExtend') {
         return {
-          nudge: `Check what happens to the Mid-loop dot at ${locB} if the dot at ${loc} ends here.`,
-          text: `Ending the Mid-loop dot at ${loc} here leaves the dot at ${locB} with no valid symmetric straight segment — so ${loc} must extend symmetrically: ${acts}.`,
+          nudge: `Check how the Mid-loop dots at ${loc} and ${locB} interact as ${loc} grows or stops.`,
+          text: `Ending the Mid-loop dot at ${loc} here leaves the dot at ${locB} with no valid symmetric straight segment — so ${loc} must extend symmetrically.`,
         };
       }
       return {
-        nudge: `Check what happens to the Mid-loop dot at ${locB} if the dot at ${loc} extends further.`,
-        text: `Extending the Mid-loop dot at ${loc} further leaves the dot at ${locB} with no valid symmetric straight segment — so ${loc} must end here: ${acts}.`,
+        nudge: `Check how the Mid-loop dots at ${loc} and ${locB} interact as ${loc} grows or stops.`,
+        text: `Extending the Mid-loop dot at ${loc} further leaves the dot at ${locB} with no valid symmetric straight segment — so ${loc} must end here.`,
       };
     }
     default:

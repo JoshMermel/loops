@@ -1099,11 +1099,10 @@ function describeCastleChainStep(P, s, { cellName }) {
 
 /** Explain a Castle Wall human rule step for Hint. Returns { text, nudge } or null if not a Castle rule. */
 function explainCastleStep(P, step, helpers) {
-  const { rule, info = {}, targets } = step;
-  const { cellName, edgeName, joinList, describeMarks, roles, nudgeRoles } = helpers;
+  const { rule, info = {} } = step;
+  const { cellName, edgeName, joinList, roles, nudgeRoles } = helpers;
   const cw = info.castleIdx !== undefined && P.castle ? P.castle[info.castleIdx] : null;
   const cn = cw ? cellName(P, cw.cell) : (info.cell !== undefined ? cellName(P, info.cell) : '');
-  const marks = describeMarks(P, targets);
   const arrow = cw && cw.dir ? `${cw.n}${DIR_ARROW[cw.dir]}` : '';
   const dirWord = cw && cw.d >= 0 ? DIR_WORD[cw.d] : '';
 
@@ -1112,15 +1111,15 @@ function explainCastleStep(P, step, helpers) {
       if (cw) { roles.clue.push(cw.cell); nudgeRoles.clue.push(cw.cell); }
       return {
         nudge: `Look ${dirWord} from the 0 clue at ${cn}.`,
-        text: `The ${arrow} clue at ${cn} allows zero parallel loop segments ${dirWord} from it — ${marks}.`,
+        text: `The ${arrow} clue at ${cn} allows zero parallel loop segments ${dirWord} from it, so every remaining segment along its ray is off.`,
       };
     case 'castleCount':
       if (cw) { roles.clue.push(cw.cell); nudgeRoles.clue.push(cw.cell); }
       return {
         nudge: `Count the remaining segments ${dirWord} from the ${arrow} clue at ${cn}.`,
         text: info.mode === 'fill'
-          ? `The ${arrow} clue at ${cn} needs every remaining open segment ${dirWord} from it to reach ${info.n} — ${marks}.`
-          : `The ${arrow} clue at ${cn} already has ${info.n === 1 ? 'its 1 segment' : `all ${info.n} segments`} ${dirWord} from it, so the rest of its ray is off — ${marks}.`,
+          ? `The ${arrow} clue at ${cn} needs every remaining open segment ${dirWord} from it to reach ${info.n}.`
+          : `The ${arrow} clue at ${cn} already has ${info.n === 1 ? 'its 1 segment' : `all ${info.n} segments`} ${dirWord} from it, so the rest of its ray is off.`,
       };
     case 'castleWallEdge': {
       const cw2 = info.castleIdx2 >= 0 && P.castle ? P.castle[info.castleIdx2] : null;
@@ -1142,15 +1141,15 @@ function explainCastleStep(P, step, helpers) {
         return {
           nudge: `Look between the ${colorWord(cw.wall)} wall at ${n1} and the outer edge of the board.`,
           text: cw.wall === 'W'
-            ? `The white wall${list1.length > 1 ? 's' : ''} at ${n1} must lie inside the loop while the board edge is outside, so the loop must pass between them — ${marks}.`
-            : `Both the black wall${list1.length > 1 ? 's' : ''} at ${n1} and the board edge lie outside the loop, so no loop segment can separate them — ${marks}.`,
+            ? `The white wall${list1.length > 1 ? 's' : ''} at ${n1} must lie inside the loop while the board edge is outside, so the loop must pass between them.`
+            : `Both the black wall${list1.length > 1 ? 's' : ''} at ${n1} and the board edge lie outside the loop, so no loop segment can separate them.`,
         };
       }
       return {
         nudge: `Look between the ${colorWord(cw.wall)} wall at ${n1} and the ${colorWord(cw2.wall)} wall at ${n2}.`,
         text: info.val === E_ON
-          ? `The ${colorWord(cw.wall)} wall at ${n1} and the ${colorWord(cw2.wall)} wall at ${n2} lie on opposite sides of the loop, so the loop must separate them — ${marks}.`
-          : `Both walls at ${n1} and ${n2} lie on the same side of the loop, so no loop segment can separate them — ${marks}.`,
+          ? `The ${colorWord(cw.wall)} wall at ${n1} and the ${colorWord(cw2.wall)} wall at ${n2} lie on opposite sides of the loop, so the loop must separate them.`
+          : `Both walls at ${n1} and ${n2} lie on the same side of the loop, so no loop segment can separate them.`,
       };
     }
     case 'castleRayDiff': {
@@ -1161,12 +1160,11 @@ function explainCastleStep(P, step, helpers) {
       return {
         nudge: `Compare the two ${dirWord}-pointing arrows at ${cn} (${a1}) and ${cellName(P, cw2.cell)} (${a2}).`,
         text: info.diff === 0
-          ? `Both ${a1} at ${cn} and ${a2} at ${cellName(P, cw2.cell)} count the same total ${dirWord}, so there can be zero segments in the gap between them — ${marks}.`
-          : `Comparing ${a1} at ${cn} with ${a2} at ${cellName(P, cw2.cell)} leaves exactly ${info.diff} segment${info.diff === 1 ? '' : 's'} in the gap between them — ${marks}.`,
+          ? `Both ${a1} at ${cn} and ${a2} at ${cellName(P, cw2.cell)} count the same total ${dirWord}, so there are zero segments in the gap between them.`
+          : `Comparing ${a1} at ${cn} with ${a2} at ${cellName(P, cw2.cell)} leaves exactly ${info.diff} segment${info.diff === 1 ? '' : 's'} in the gap between them.`,
       };
     }
     case 'castleTurnPair': {
-      const { joinList } = helpers;
       if (cw) { roles.clue.push(cw.cell); nudgeRoles.clue.push(cw.cell); }
       const pivs = info.pivots || [];
       for (const pv of pivs) { roles.focus.push(pv); nudgeRoles.focus.push(pv); }
@@ -1182,7 +1180,7 @@ function explainCastleStep(P, step, helpers) {
         nudge: pList
           ? `Look at the turn limit${pivs.length > 1 ? 's' : ''} at ${pList} along the ${arrow} ray from ${cn}.`
           : `Count the forced turns and turn limits ${dirWord} from the ${arrow} clue at ${cn}.`,
-        text: `Along ${arrow} from ${cn}, ${why} — ${marks}.`,
+        text: `Along ${arrow} from ${cn}, ${why}.`,
       };
     }
     case 'castleRayDP':
@@ -1194,16 +1192,15 @@ function explainCastleStep(P, step, helpers) {
         }
         const vn = info.vert !== undefined && info.vert >= 0 ? cellName(P, info.vert) : '';
         const why = info.reason === 'turnExit'
-          ? `the loop must turn out at ${vn} (blocking that exit couples turn limits and straight corridors that cannot make ${info.rem} remaining segment${info.rem === 1 ? '' : 's'})`
-          : `turning out at ${vn} couples turn limits and straight corridors that cannot make ${info.rem} remaining segment${info.rem === 1 ? '' : 's'}`;
+          ? `the loop must turn out at ${vn} — blocking that exit couples turn limits and straight corridors so the ray cannot reach ${info.rem} remaining segment${info.rem === 1 ? '' : 's'}`
+          : `turning out at ${vn} couples turn limits and straight corridors so the ray cannot reach ${info.rem} remaining segment${info.rem === 1 ? '' : 's'}`;
         return {
-          nudge: `Look at how turning or going straight at ${vn} interacts with the coupled chain along the ${arrow} ray from ${cn}.`,
-          text: `Along the ${arrow} ray from ${cn}, ${why} — ${marks}.`,
+          nudge: `Look at how ${vn} interacts with the coupled chain along the ${arrow} ray from ${cn}.`,
+          text: `Along the ${arrow} ray from ${cn}, ${why}.`,
         };
       }
       // falls through to coupledChain explanation below
     case 'castleRunBound': {
-      const { joinList } = helpers;
       if (cw) { roles.clue.push(cw.cell); nudgeRoles.clue.push(cw.cell); }
       const pivs = info.pivots || [];
       for (const pv of pivs) { roles.focus.push(pv); nudgeRoles.focus.push(pv); }
@@ -1240,7 +1237,7 @@ function explainCastleStep(P, step, helpers) {
         nudge: pList
           ? `Look at the straight corridor through ${pList} along the ${arrow} ray from ${cn}.`
           : `Look at the coupled straight corridors ${dirWord} from the ${arrow} clue at ${cn}.`,
-        text: `Along ${arrow} from ${cn}, ${why} — ${marks}.`,
+        text: `Along ${arrow} from ${cn}, ${why}.`,
       };
     }
     case 'castleTurnExit': {
@@ -1251,11 +1248,11 @@ function explainCastleStep(P, step, helpers) {
       }
       const vn = info.vert !== undefined && info.vert >= 0 ? cellName(P, info.vert) : '';
       const why = info.reason === 'turnExit'
-        ? `the loop must turn out at ${vn} (blocking that exit would couple a straight run that cannot make ${info.rem} remaining segment${info.rem === 1 ? '' : 's'})`
-        : `turning out at ${vn} would lock an impossible segment count for the ${info.rem} remaining segment${info.rem === 1 ? '' : 's'}`;
+        ? `the loop must turn out at ${vn} — blocking that exit couples a straight run that cannot make ${info.rem} remaining segment${info.rem === 1 ? '' : 's'}`
+        : `turning out at ${vn} locks an impossible count for the ${info.rem} remaining segment${info.rem === 1 ? '' : 's'}`;
       return {
-        nudge: `Look at whether the loop can go straight or must turn at ${vn} along the ${arrow} ray from ${cn}.`,
-        text: `Along the ${arrow} ray from ${cn}, ${why} — ${marks}.`,
+        nudge: `Look at whether the loop goes straight or turns at ${vn} along the ${arrow} ray from ${cn}.`,
+        text: `Along the ${arrow} ray from ${cn}, ${why}.`,
       };
     }
     case 'castleCrossRay': {
@@ -1276,7 +1273,7 @@ function explainCastleStep(P, step, helpers) {
           : `requires at least 1 of the two perpendicular segments meeting at ${vn}`;
       return {
         nudge: `Compare the crossing arrows ${a2} at ${cn2} and ${arrow} at ${cn} where their rays meet at ${vn}.`,
-        text: `The ${a2} clue at ${cn2} ${boundPhrase}; combining that with the ${arrow} ray from ${cn} forces the rest of its count — ${marks}.`,
+        text: `The ${a2} clue at ${cn2} ${boundPhrase}; combining that with the ${arrow} ray from ${cn} forces the rest of its count.`,
       };
     }
     case 'castleRayEscape': {
@@ -1298,13 +1295,13 @@ function explainCastleStep(P, step, helpers) {
       if (info.mode === 'rem1') {
         return {
           nudge: `Check how the remaining open ray segments of the ${arrow} clue at ${cn} affect Inside/Outside shading connectivity.`,
-          text: `Drawing ${failNm} would finish the ${arrow} clue at ${cn} (1 left looking ${dirWord}), crossing the rest of its ray and forcing adjacent shading that ${why} — ${marks}.`,
+          text: `Drawing ${failNm} would finish the ${arrow} clue at ${cn} (1 left looking ${dirWord}), crossing the rest of its ray and forcing adjacent shading that ${why}.`,
           faces,
         };
       }
       return {
         nudge: `Check how the remaining open ray segments of the ${arrow} clue at ${cn} affect Inside/Outside shading connectivity.`,
-        text: `Crossing ${failNm} on the ${arrow} clue at ${cn} (${info.rem} left of ${info.rem + 1} open looking ${dirWord}) would force every other open ray segment drawn, shading adjacent squares so that it ${why} — ${marks}.`,
+        text: `Crossing ${failNm} on the ${arrow} clue at ${cn} (${info.rem} left of ${info.rem + 1} open looking ${dirWord}) would force every other open ray segment drawn, shading adjacent squares so that it ${why}.`,
         faces,
       };
     }

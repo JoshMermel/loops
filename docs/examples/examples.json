@@ -304,7 +304,7 @@
     "cols": 6,
     "hints": 2,
     "edges": "000010120000010000010000000000100001000000000000000000000000000000000000",
-    "text": "Because C1–D1 must sit at the midpoint of its straight run, extending the matching side forces: draw B1–C1.",
+    "text": "Because C1–D1 must sit at the midpoint of its straight run, the opposite side must extend to match.",
     "roles": {
       "clue": [
         2,
@@ -339,7 +339,7 @@
     "cols": 6,
     "hints": 0,
     "edges": "000010000000010000010000000000100001000000000000000000000000000000000000",
-    "text": "One end of the Mid-loop segment D2–D3 must end immediately, so the opposite end must also end immediately: cross out D1–D2.",
+    "text": "One end of the Mid-loop segment D2–D3 must end immediately, so the opposite end must also end immediately.",
     "roles": {
       "clue": [
         9,
@@ -374,7 +374,7 @@
     "cols": 6,
     "hints": 0,
     "edges": "000000000000000000000000000000000000000000000000000000000000000000000000",
-    "text": "The 0↓ clue at D3 allows zero parallel loop segments down from it — cross out D4–D5 and D5–D6.",
+    "text": "The 0↓ clue at D3 allows zero parallel loop segments down from it, so every remaining segment along its ray is off.",
     "roles": {
       "clue": [
         15
@@ -409,7 +409,7 @@
     "cols": 6,
     "hints": 0,
     "edges": "000000000000000000000000000000000000000000000000000000000000000000000000",
-    "text": "The 1→ clue at A2 needs every remaining open segment right from it to reach 1 — draw E2–F2.",
+    "text": "The 1→ clue at A2 needs every remaining open segment right from it to reach 1.",
     "roles": {
       "clue": [
         6
@@ -443,7 +443,7 @@
     "cols": 6,
     "hints": 0,
     "edges": "000000000000000000000000000000000000000000000000000000000000000000000000",
-    "text": "The white wall at C2 must lie inside the loop while the board edge is outside, so the loop must pass between them — draw 5 segments.",
+    "text": "The white wall at C2 must lie inside the loop while the board edge is outside, so the loop must pass between them.",
     "roles": {
       "clue": [
         8
@@ -739,7 +739,7 @@
     "cols": 6,
     "hints": 0,
     "edges": "000000000000000000000000000000000000000000000000000000000000000000000000",
-    "text": "A Geradeweg 1 cannot go straight through F2, so it must turn with two length-1 arms: draw E2–F2; cross out D2–E2.",
+    "text": "A Geradeweg 1 cannot go straight through F2, so it must turn with two length-1 arms.",
     "roles": {
       "clue": [
         11
@@ -775,7 +775,7 @@
     "cols": 6,
     "hints": 0,
     "edges": "000000000000000000000000000000000000000000000000000000000000000000000000",
-    "text": "The Geradeweg 3 at C3 and 2 at C4 require different straight-segment lengths, so they cannot share a segment: cross out C3–C4.",
+    "text": "The Geradeweg 3 at C3 and 2 at C4 require different straight-segment lengths, so they cannot share a segment.",
     "roles": {
       "clue": [
         14,
@@ -810,7 +810,7 @@
     "cols": 6,
     "hints": 3,
     "edges": "000100000000000200000000000000000000002000000000000000000001000000001000",
-    "text": "Because the loop turns at the Geradeweg 5 at F6, each arm leaving it must run straight for exactly 5 segments and then turn: draw 8 segments.",
+    "text": "Because the loop turns at the Geradeweg 5 at F6, each arm leaving it must run straight for exactly 5 segments and then turn.",
     "roles": {
       "clue": [
         35
@@ -851,7 +851,7 @@
     "cols": 6,
     "hints": 3,
     "edges": "000000000000000002000000001012000000000000000000000000000000000000000000",
-    "text": "The Geradeweg 3 at C3 runs straight horizontally with total length 3, which pins down these segments: draw A3–B3; cross out D3–E3.",
+    "text": "The Geradeweg 3 at C3 runs straight horizontally with total length 3, pinning down the highlighted segments.",
     "roles": {
       "clue": [
         14
@@ -887,7 +887,7 @@
     "cols": 6,
     "hints": 1,
     "edges": "000000000000000000000000000002000000000000000000000000000000000000000000",
-    "text": "The Geradeweg 3 at C3 cannot go straight vertically, and there aren't 3 open segments going up: cross out C2–C3.",
+    "text": "The Geradeweg 3 at C3 cannot go straight vertically, and there aren't 3 open segments going up.",
     "roles": {
       "clue": [
         14
@@ -921,7 +921,7 @@
     "cols": 6,
     "hints": 0,
     "edges": "000000000000000000000000000000000000000000000000000000000000000000000000",
-    "text": "The white Shingoki 4 at F3 cannot fit a length-4 straight segment horizontally, so it must run vertically: draw F2–F3 and F3–F4; cross out E3–F3.",
+    "text": "The white Shingoki 4 at F3 cannot fit a length-4 straight segment horizontally, so it must run vertically.",
     "roles": {
       "clue": [
         17
@@ -958,7 +958,7 @@
     "cols": 6,
     "hints": 0,
     "edges": "000000000000000000000000000000000000000000000000000000000000000000000000",
-    "text": "The dark Shingoki 3 at A1 must turn 90° (one vertical arm and one horizontal arm), which forces: draw A1–A2 and A1–B1.",
+    "text": "The dark Shingoki 3 at A1 must turn 90° (one vertical arm and one horizontal arm).",
     "roles": {
       "clue": [
         0
@@ -993,7 +993,7 @@
     "cols": 6,
     "hints": 3,
     "edges": "000000001001000000000001000000002001000000000000000000020000000010100000",
-    "text": "The white Shingoki 4 at F3 can reach at most 2 going up, so going down must reach at least 2: draw F4–F5.",
+    "text": "The white Shingoki 4 at F3 can reach at most 2 going up, so going down must reach at least 2.",
     "roles": {
       "clue": [
         17
@@ -1027,7 +1027,7 @@
     "cols": 6,
     "hints": 8,
     "edges": "110000000000000000000000020000000000110000000000210000000102100000102000",
-    "text": "The dark Shingoki 5 at A1 can reach at most 2 going down, so going right must reach at least 3: draw B1–C1 and C1–D1.",
+    "text": "The dark Shingoki 5 at A1 can reach at most 2 going down, so going right must reach at least 3.",
     "roles": {
       "clue": [
         0
@@ -1063,7 +1063,7 @@
     "hints": 2,
     "edges": "00101200010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
     "shGrays": "000000000000",
-    "text": "The gray Shingoki 3 at D1 cannot extend further without exceeding total length 3: cross out A1–B1.",
+    "text": "The gray Shingoki 3 at D1 cannot extend further without exceeding total length 3.",
     "roles": {
       "clue": [
         3
@@ -1097,7 +1097,7 @@
     "cols": 6,
     "hints": 0,
     "edges": "000000000000000000000000000000000000000000000000000000000000000000000000",
-    "text": "The white Balance Loop 4 at B1 requires two arms of length 2, and there isn’t room going left: cross out A1–B1.",
+    "text": "The white Balance Loop 4 at B1 requires two arms of length 2, and there isn’t room going left.",
     "roles": {
       "clue": [
         1
@@ -1131,7 +1131,7 @@
     "cols": 6,
     "hints": 1,
     "edges": "000000001001000000000000000000000000000000000000000000000000000000000000",
-    "text": "The dark Balance Loop 6 at C5 cannot form unequal arms summing to 6 going down: draw C4–C5; cross out C5–C6.",
+    "text": "The dark Balance Loop 6 at C5 cannot form unequal arms summing to 6 going down.",
     "roles": {
       "clue": [
         26
@@ -1167,7 +1167,7 @@
     "cols": 6,
     "hints": 3,
     "edges": "000002000000000000000000000000000000000000000000101000000000000000000000",
-    "text": "The white Balance Loop hexagon at B5 is capped at length 1 on one arm, so its other arm must also stop at 1: cross out C5–D5.",
+    "text": "The white Balance Loop hexagon at B5 is capped at length 1 on one arm, so its other arm must also stop at 1.",
     "roles": {
       "clue": [
         25
@@ -1201,7 +1201,7 @@
     "cols": 6,
     "hints": 1,
     "edges": "000000000000000000000000000000000000000000000000000000000001000000001000",
-    "text": "The black Balance Loop 9 at F6 can reach at most 5 going left, so going up must reach at least 4: draw 6 segments.",
+    "text": "The dark Balance Loop 9 at F6 can reach at most 5 going left, so going up must reach at least 4.",
     "roles": {
       "clue": [
         35
@@ -3775,14 +3775,15 @@
     "cols": 7,
     "hints": 4,
     "edges": "00000010000000000000000000000012000001000001010200000000000201000000001012000002000000000010100000",
-    "text": "The Mid-loop dot at E7 can extend at most 2 segments right (blocked at G7), and extending 2 segments left to C7 has no 90° exit to end there — so both sides must end after 1 segment: cross out C7–D7 and F7–G7.",
+    "text": "The Mid-loop dot at E7 can extend at most 2 segments right (blocked at G7), and extending 2 segments left to C7 has no 90° exit to end there — so both sides must end after 1 segment.",
     "roles": {
       "clue": [
         46
       ],
       "area": [],
       "focus": [
-        44
+        44,
+        48
       ],
       "problem": [],
       "exit": [],
@@ -3812,7 +3813,7 @@
     "cols": 7,
     "hints": 10,
     "edges": "00201121111201000120002011000000000000000000000000010001000000000001000010000000000000000000100000",
-    "text": "Running vertically through C3 can extend at most 1 segment per side and must continue straight past C2 beyond its 1 segment limit, so it must run horizontally: draw B3–C3 and C3–D3; cross out C2–C3 and C3–C4.",
+    "text": "Running vertically through C3 can extend at most 1 segment per side and must continue straight past C2 beyond its 1 segment limit, so it must run horizontally.",
     "roles": {
       "clue": [
         16
@@ -3852,7 +3853,7 @@
     "cols": 10,
     "hints": 12,
     "edges": "00000000202000101001000000000000010000010000000000000000000100000000000000000001010000020000000000010100002002001020200110000000110000000001002000000110100000010000001000000010100000000000000000000000",
-    "text": "Comparing 2← at I2 with 1← at F2 leaves exactly 1 segment in the gap between them — draw G2–H2.",
+    "text": "Comparing 2← at I2 with 1← at F2 leaves exactly 1 segment in the gap between them.",
     "roles": {
       "clue": [
         18,
@@ -3887,7 +3888,7 @@
     "cols": 7,
     "hints": 5,
     "edges": "00000011100000000010020000010000000200000100000000000000111000000000000100000000000010100000000000",
-    "text": "Along 4↓ from C1, the turn limit at C5 (at most 1 of its pair) leaves zero spare capacity for 4 remaining segments — draw C2–C3, C3–C4, and C6–C7.",
+    "text": "Along 4↓ from C1, the turn limit at C5 (at most 1 of its pair) leaves zero spare capacity for 4 remaining segments.",
     "roles": {
       "clue": [
         2
@@ -3925,7 +3926,7 @@
     "cols": 7,
     "hints": 9,
     "edges": "11100100200000010010010010000000000000000000000200000000202020000000001000001010000000101000002000",
-    "text": "Along 3↓ from B2, the loop cannot turn at B5, and skipping that length-2 straight run leaves too few segments to reach 3 — draw B4–B5 and B5–B6.",
+    "text": "Along 3↓ from B2, the loop cannot turn at B5, and skipping that length-2 straight run leaves too few segments to reach 3.",
     "roles": {
       "clue": [
         8
@@ -3962,7 +3963,7 @@
     "cols": 7,
     "hints": 6,
     "edges": "11100100202200010010010002000000000000000000000000000002000000000000020000000000000000000000000000",
-    "text": "Along the 1↑ ray from B6, the loop must turn out at B4 (blocking that exit would couple a straight run that cannot make 1 remaining segment) — draw A4–B4.",
+    "text": "Along the 1↑ ray from B6, the loop must turn out at B4 — blocking that exit couples a straight run that cannot make 1 remaining segment.",
     "roles": {
       "clue": [
         36
@@ -4169,7 +4170,7 @@
     "cols": 7,
     "hints": 0,
     "edges": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-    "text": "The Geradeweg 4 at D1 cannot turn 90° (no corner can fit two length-4 arms), so it must run straight horizontally: draw D1–E1 and C1–D1; cross out D1–D2.",
+    "text": "The Geradeweg 4 at D1 cannot turn 90° (no corner can fit two length-4 arms), so it must run straight horizontally.",
     "roles": {
       "clue": [
         3
@@ -4206,7 +4207,7 @@
     "cols": 8,
     "hints": 25,
     "edges": "00000002000000000200101200000000221020220000000111021012000020011221000000000000200100000000000011220100000000001010200000000000",
-    "text": "The Geradeweg 2 at C6 cannot form a valid straight length-2 segment on either axis, so it must turn 90° here: draw C6–D6 and D6–E6; cross out D5–D6, D6–D7, and E6–F6.",
+    "text": "The Geradeweg 2 at C6 cannot form a valid straight length-2 segment on either axis, so it must turn 90° here.",
     "roles": {
       "clue": [
         42
@@ -4245,7 +4246,7 @@
     "cols": 7,
     "hints": 3,
     "edges": "00001012000000000000000000000100000000020021000000000000000000000000000000000000000000000000000000",
-    "text": "Whether the Geradeweg 2 at F3 goes straight or turns 90°, every valid length-2 layout must leave left: draw E3–F3.",
+    "text": "Whether the Geradeweg 2 at F3 goes straight or turns 90°, every valid length-2 layout must leave left.",
     "roles": {
       "clue": [
         19
@@ -4279,7 +4280,7 @@
     "cols": 8,
     "hints": 41,
     "edges": "00000000200211010000000021112001000200002012210102010000102101010201000022212101201210210010020111101220111221011010101020001000",
-    "text": "The adjacent Geradeweg 2s at E2 and E3 cannot both run straight vertically (that would make a length-3 segment), and neither can exit right — so at least one must turn left for length 2, blocking D2–D3: cross out D2–D3.",
+    "text": "The adjacent Geradeweg 2s at E2 and E3 cannot both run straight vertically (that would make a length-3 segment), and neither can exit right — so at least one must turn left for length 2, blocking D2–D3.",
     "roles": {
       "clue": [
         12,
@@ -4314,7 +4315,7 @@
     "cols": 8,
     "hints": 48,
     "edges": "11121012212211010122111200112001011100221122200101122102100111020102012022211201122112100020110200000100100200000000000000000000",
-    "text": "Only 2 length-3 fits remain for Geradeweg 3 at F7 (straight right 1 + left 2 or turning left + up), forcing: draw D7–E7; cross out E6–E7 and E7–E8.",
+    "text": "Only 2 length-3 fits remain for Geradeweg 3 at F7 (straight right 1 + left 2 or turning left + up), pinning the highlighted segments.",
     "roles": {
       "clue": [
         53
@@ -4351,7 +4352,7 @@
     "cols": 8,
     "hints": 6,
     "edges": "11000000000100000000000000000000000000000000010000000000100001000000000000000100000000000000020000000002000000000000101000000000",
-    "text": "If the white Shingoki 2 at D4 ran horizontally, it would join the drawn line at E4 (length at least 3, already over 2), so it must run vertically: cross out 4 edges.",
+    "text": "If the white Shingoki 2 at D4 ran horizontally, it would join the drawn line at E4 (length at least 3, already over 2), so it must run vertically.",
     "roles": {
       "clue": [
         27
@@ -4391,7 +4392,7 @@
     "hints": 0,
     "edges": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
     "shGrays": "0000000000000",
-    "text": "The gray Shingoki 6 at B1 cannot fit a valid straight length-6 segment horizontally or vertically, so it must turn 90° (like a dark diamond): label B1 dark.",
+    "text": "The gray Shingoki 6 at B1 cannot fit a valid straight length-6 segment horizontally or vertically, so it must turn 90° — label B1 dark.",
     "roles": {
       "clue": [
         1
@@ -4426,7 +4427,7 @@
     "hints": 2,
     "edges": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001000000000000011000000000001000",
     "shGrays": "0000000022",
-    "text": "The gray Shingoki 6 at A7 cannot reach sum 6 by turning 90°, so it must go straight vertically (like a white diamond): label A7 white.",
+    "text": "The gray Shingoki 6 at A7 cannot reach sum 6 by turning 90°, so it must go straight vertically — label A7 white.",
     "roles": {
       "clue": [
         48
@@ -4461,7 +4462,7 @@
     "hints": 3,
     "edges": "00000000000000000000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000010000000000001000",
     "shGrays": "000000002002",
-    "text": "If the dark Shingoki 6 at A6 went down, it could not pair with any valid perpendicular arm to sum to 6, so cross out B6–C6 and A6–A7.",
+    "text": "If the dark Shingoki 6 at A6 went down, it could not pair with any valid perpendicular arm to sum to 6, blocking that exit and capping its remaining arm.",
     "roles": {
       "clue": [
         40
@@ -4497,7 +4498,7 @@
     "hints": 0,
     "edges": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
     "shGrays": "000000000000000",
-    "text": "If the gray Shingoki 4 at B3 went left, it could not pair with any valid second arm to sum to 4, so cross out A3–B3.",
+    "text": "If the gray Shingoki 4 at B3 went left, it could not pair with any valid second arm to sum to 4.",
     "roles": {
       "clue": [
         17
@@ -4532,7 +4533,7 @@
     "hints": 5,
     "edges": "00000000000010010000000000000000000000000000000000000000000000000000000000000000000000000000000001000000000010001000000000000000",
     "shGrays": "020000000222",
-    "text": "Gray Shingoki 3 at B7 can extend at most 2 up (to keep sum 3 with a valid end turn): cross out B4–B5.",
+    "text": "Gray Shingoki 3 at B7 can extend at most 2 up (to keep sum 3 with a valid end turn).",
     "roles": {
       "clue": [
         49
@@ -4567,7 +4568,7 @@
     "hints": 4,
     "edges": "11000000000010010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010000000000001000",
     "shGrays": "22000000020002",
-    "text": "At dark Shingoki 8 (H1), its perpendicular arm can reach at most 5, so going down must reach at least 3: draw H2–H3 and H3–H4; cross out G2–H2 and G3–H3.",
+    "text": "At dark Shingoki 8 (H1), its perpendicular arm can reach at most 5, so going down must reach at least 3.",
     "roles": {
       "clue": [
         7
@@ -4606,7 +4607,7 @@
     "hints": 6,
     "edges": "00000000000010010000000000000000000000000000000000020000000000000000000000000000000000000000000001000000000010001000000000000000",
     "shGrays": "020000000222",
-    "text": "At gray Shingoki 3 (B7), its other arm can reach at most 1, so going up must reach at least 2: draw B6–B7 and B5–B6; cross out B6–C6 and A6–B6.",
+    "text": "At gray Shingoki 3 (B7), its other arm can reach at most 1, so going up must reach at least 2.",
     "roles": {
       "clue": [
         49
@@ -4644,7 +4645,7 @@
     "cols": 10,
     "hints": 36,
     "edges": "11000000000202000000210000000011210100001200000020211022000100002010201210122001000100000200010020012012201012201200020000012010122000010100000100000000202121000102010000000000020010102000000000000000",
-    "text": "Only 2 arm splits remain for the white Shingoki 5 at J5 (straight up 3 + down 2 or straight up 4 + down 1), forcing: draw J2–J3; cross out I3–J3.",
+    "text": "Only 2 arm splits remain for the white Shingoki 5 at J5 (straight up 3 + down 2 or straight up 4 + down 1), pinning the highlighted segments.",
     "roles": {
       "clue": [
         49
@@ -4680,7 +4681,7 @@
     "cols": 7,
     "hints": 4,
     "edges": "11000000001001000000000000000000000000000000000000000000000000000000000100000000000110000000001000",
-    "text": "If the dark Balance Loop 6 at E1 went right, it could not pair with any valid unequal-arm (sum 6) second arm, so cross out E3–E4 and E1–F1.",
+    "text": "If the dark Balance Loop 6 at E1 went right, it could not pair with any valid unequal-arm (sum 6) second arm, blocking that exit and capping its remaining arm.",
     "roles": {
       "clue": [
         4
@@ -4715,7 +4716,7 @@
     "cols": 8,
     "hints": 3,
     "edges": "00000000000010010000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000010000000000001000",
-    "text": "Dark Balance Loop 4 at B8 cannot form a valid unequal-arm (sum 4) straight split on either axis, so it must turn 90°: draw B7–B8.",
+    "text": "Dark Balance Loop 4 at B8 cannot form a valid unequal-arm (sum 4) straight split on either axis, so it must turn 90°.",
     "roles": {
       "clue": [
         57
@@ -4749,7 +4750,7 @@
     "cols": 7,
     "hints": 9,
     "edges": "11000000101201000000001021010000000000000001000000000000210000000000002100000000000110000000001000",
-    "text": "Dark Balance Loop 3 at E3 can extend at most 2 down while keeping valid unequal-arm (sum 3) arms: cross out E5–E6.",
+    "text": "Dark Balance Loop 3 at E3 can extend at most 2 down while keeping valid unequal-arm (sum 3) arms.",
     "roles": {
       "clue": [
         18
@@ -4783,7 +4784,7 @@
     "cols": 7,
     "hints": 10,
     "edges": "11000000201101000000000000010000000000000100000000000001020000000001011100000010000110101010101000",
-    "text": "Whether the dark Balance Loop 3 at C5 goes straight or turns 90°, every valid unequal-arm (sum 3) layout must leave left: draw B5–C5, A5–B5, and A4–A5; cross out B4–B5 and B5–B6.",
+    "text": "Whether the dark Balance Loop 3 at C5 goes straight or turns 90°, every valid unequal-arm (sum 3) layout must leave left (fixing the highlighted segments).",
     "roles": {
       "clue": [
         30
@@ -4822,7 +4823,7 @@
     "cols": 7,
     "hints": 4,
     "edges": "11000000001001000000000000000000000000000000000000000000000000000000000100000000000110000000001000",
-    "text": "Dark Balance Loop 7 at A7 its partner arm reaches at most 4, so going up must reach at least 3: draw A5–A6 and A4–A5; cross out A6–B6 and A5–B5.",
+    "text": "At the dark Balance Loop 7 at A7, its partner arm reaches at most 4, so going up must reach at least 3.",
     "roles": {
       "clue": [
         42
@@ -7648,7 +7649,7 @@
     "cols": 7,
     "hints": 7,
     "edges": "00001000000000000001000000000101000000000021000001010001000011200020010011021120000000000000000000",
-    "text": "Extending the Mid-loop dot at B3–B4 further leaves the dot at A4 with no valid symmetric straight segment — so B3–B4 must end here: cross out B2–B3 and B4–B5.",
+    "text": "Extending the Mid-loop dot at B3–B4 further leaves the dot at A4 with no valid symmetric straight segment — so B3–B4 must end here.",
     "roles": {
       "clue": [
         15,
@@ -7686,7 +7687,7 @@
     "cols": 7,
     "hints": 16,
     "edges": "22111021020000110000101210010100020002000101001110010001000000000000000200000001000000000000000000",
-    "text": "Along the 2→ ray from B7, turning out at D7 couples turn limits and straight corridors that cannot make 2 remaining segments — cross out D6–D7.",
+    "text": "Along the 2→ ray from B7, turning out at D7 couples turn limits and straight corridors so the ray cannot reach 2 remaining segments.",
     "roles": {
       "clue": [
         43
@@ -7722,7 +7723,7 @@
     "cols": 7,
     "hints": 6,
     "edges": "00101000101001200000000000010000000000000000012000000000110000020000000100000000000010100010100000",
-    "text": "The 3↓ clue at F2 allows at most 1 of the two perpendicular segments meeting at F4; combining that with the 3→ ray from A4 forces the rest of its count — draw B4–C4 and D4–E4.",
+    "text": "The 3↓ clue at F2 allows at most 1 of the two perpendicular segments meeting at F4; combining that with the 3→ ray from A4 forces the rest of its count.",
     "roles": {
       "clue": [
         21,
@@ -8163,7 +8164,7 @@
     "cols": 8,
     "hints": 26,
     "edges": "00202211101210010000010000000000000200010100000020111022210000000001000100000000202120210001020101002012010100011010101000101000",
-    "text": "Drawing E3–F3 gives E3 both of its segments (crossing out E2–E3 and D3–E3), leaving the Geradeweg 2 at F2 with no valid length-2 layout: cross out E3–F3.",
+    "text": "Drawing E3–F3 gives E3 both of its segments (crossing out E2–E3 and D3–E3), leaving the Geradeweg 2 at F2 with no valid length-2 layout.",
     "roles": {
       "clue": [
         13
@@ -8199,7 +8200,7 @@
     "cols": 7,
     "hints": 2,
     "edges": "00000000000000000000000000000000000000000010200000201000000000000000000000000000000000000000000000",
-    "text": "Leaving E5–E6 blank forces the Geradeweg 2 at E6 to go straight horizontally, leaving the Geradeweg 2 at D7 unable to fit length-2 straight segments: draw E5–E6.",
+    "text": "Leaving E5–E6 blank forces the Geradeweg 2 at E6 to go straight horizontally, leaving the Geradeweg 2 at D7 unable to fit length-2 straight segments.",
     "roles": {
       "clue": [
         39
@@ -8235,7 +8236,7 @@
     "cols": 8,
     "hints": 26,
     "edges": "00010000011021020001000001000102000100010000010200010001101022020000000100001001010000010100000021001022210100001000000000000000",
-    "text": "Going right at the dark Shingoki 5 (E1) forces its down arm to extend to length 3 into E4 to reach sum 5, closing an early mini-loop: cross out E1–F1.",
+    "text": "Going right at the dark Shingoki 5 (E1) forces its down arm to extend to length 3 into E4 to reach sum 5, closing an early mini-loop.",
     "roles": {
       "clue": [
         4
@@ -8272,7 +8273,7 @@
     "cols": 8,
     "hints": 8,
     "edges": "11000000000100000000000200000000000000010000010000002021100001000000000200000100000000000000020000000002000000000000101000000000",
-    "text": "Drawing F3–G3 forces the dark Shingoki 4 at F4 to turn down and left, leaving the dark Shingoki 5 at G6 unable to turn with arms summing to 5: cross out F3–G3.",
+    "text": "Drawing F3–G3 forces the dark Shingoki 4 at F4 to turn down and left, leaving the dark Shingoki 5 at G6 unable to turn with arms summing to 5.",
     "roles": {
       "clue": [
         29
@@ -8308,7 +8309,7 @@
     "cols": 7,
     "hints": 4,
     "edges": "11000000001001000000000000000000000000000000000000000000000000000000000100000000000110000000001000",
-    "text": "Both A6 and B7 cannot turn outward, so stopping either arm of the white hexagon at A7 at length 1 forces both inward into B6 and would close a 1×1 mini-loop around B6: cross out B6–B7 and A6–B6.",
+    "text": "Both A6 and B7 cannot turn outward, so stopping either arm of the white hexagon at A7 at length 1 forces both inward into B6 and would close a 1×1 mini-loop around B6.",
     "roles": {
       "clue": [
         42
@@ -8348,7 +8349,7 @@
     "cols": 8,
     "hints": 15,
     "edges": "00000000000000000102020000000000011100020000000001010001000000002121202100000000010120121020000001100000000000001010101010100000",
-    "text": "Going down from the dark Balance Loop 5 at C3 forces a straight length-4 arm (to stay unequal in length) into C7, closing an early mini-loop: cross out C3–C4.",
+    "text": "Going down from the dark Balance Loop 5 at C3 forces a straight length-4 arm (to stay unequal in length) into C7, closing an early mini-loop.",
     "roles": {
       "clue": [
         18
@@ -8385,7 +8386,7 @@
     "cols": 8,
     "hints": 39,
     "edges": "00201110121021020000000011010102000000000121210210200000011202021020001022111001100000210001110200002112100201020020101010102000",
-    "text": "Drawing D5–D6 gives D5 and D6 both of their segments (crossing out D4–D5, C5–D5, and C6–D6), leaving the dark Balance Loop 3 at C6 with no valid unequal-arm (sum 3) layout: cross out D5–D6.",
+    "text": "Drawing D5–D6 gives D5 and D6 both of their segments (crossing out D4–D5, C5–D5, and C6–D6), leaving the dark Balance Loop 3 at C6 with no valid unequal-arm (sum 3) layout.",
     "roles": {
       "clue": [
         42
@@ -8422,7 +8423,7 @@
     "cols": 7,
     "hints": 8,
     "edges": "11000000001001000000000000000000000000000000000000000000010100000000002112000000000110100000001000",
-    "text": "Drawing A5–B5 forces the dark Balance Loop 3 at B6 to block C6–C7, leaving the white Balance Loop hexagon at A7 unable to form two equal arms: cross out A5–B5.",
+    "text": "Drawing A5–B5 forces the dark Balance Loop 3 at B6 to block C6–C7, leaving the white Balance Loop hexagon at A7 unable to form two equal arms.",
     "roles": {
       "clue": [
         36
@@ -10901,7 +10902,7 @@
     "cols": 7,
     "hints": 7,
     "edges": "11100100202200010010010002000000000000000010000000000002000000000000020000000000000000000000000000",
-    "text": "Drawing either E3–F3 or F3–G3 would finish the 1→ clue at C3 (1 left looking right), crossing the rest of its ray and forcing adjacent shading that splits Inside shading into disconnected regions — cross out E3–F3 and F3–G3.",
+    "text": "Drawing either E3–F3 or F3–G3 would finish the 1→ clue at C3 (1 left looking right), crossing the rest of its ray and forcing adjacent shading that splits Inside shading into disconnected regions.",
     "roles": {
       "clue": [
         16

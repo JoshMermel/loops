@@ -1000,7 +1000,7 @@ function describeShingokiChainStep(P, s, { cellName, edgeName, joinList }) {
   }
 }
 
-function explainShingokiStep(P, { rule, info, targets }, { cellName, edgeName, describeMarks, roles, nudgeRoles, st }) {
+function explainShingokiStep(P, { rule, info, targets }, { cellName, edgeName, roles, nudgeRoles, st }) {
   if (!rule.startsWith('shingoki')) return null;
   if (roles && info.cell !== undefined) {
     roles.clue.push(info.cell);
@@ -1013,7 +1013,7 @@ function explainShingokiStep(P, { rule, info, targets }, { cellName, edgeName, d
       const other = info.axis === 'v' ? 'horizontally' : 'vertically';
       return {
         nudge: `Look at the white ${info.n} at ${loc} — check which straight axis can still fit length ${info.n}.`,
-        text: `The white Shingoki ${info.n} at ${loc} cannot fit a length-${info.n} straight segment ${other}, so it must run ${ax}: ${describeMarks(P, targets)}.`,
+        text: `The white Shingoki ${info.n} at ${loc} cannot fit a length-${info.n} straight segment ${other}, so it must run ${ax}.`,
       };
     }
     case 'shingokiBlackWall': {
@@ -1021,25 +1021,25 @@ function explainShingokiStep(P, { rule, info, targets }, { cellName, edgeName, d
         const badStr = info.blockedNoRoom.map((d) => DIR_WORD[d]).join(' or ');
         return {
           nudge: `Look at the dark ${info.n} at ${loc} — check which directions still have enough room to sum to ${info.n}.`,
-          text: `The dark Shingoki ${info.n} at ${loc} cannot reach total length ${info.n} going ${badStr}, which forces: ${describeMarks(P, targets)}.`,
+          text: `The dark Shingoki ${info.n} at ${loc} cannot reach total length ${info.n} going ${badStr}.`,
         };
       }
       return {
         nudge: `Look at the dark ${info.n} at ${loc} — a dark Shingoki diamond must turn 90°.`,
-        text: `The dark Shingoki ${info.n} at ${loc} must turn 90° (one vertical arm and one horizontal arm), which forces: ${describeMarks(P, targets)}.`,
+        text: `The dark Shingoki ${info.n} at ${loc} must turn 90° (one vertical arm and one horizontal arm).`,
       };
     }
     case 'shingokiWhiteSpan': {
       const ax = info.axis === 'v' ? 'vertically' : 'horizontally';
       if (info.reason === 'reach' && info.boundDir >= 0 && info.extDir >= 0) {
         return {
-          nudge: `Look at the white ${info.n} at ${loc} — check how far it can reach going ${DIR_WORD[info.boundDir]}.`,
-          text: `The white Shingoki ${info.n} at ${loc} can reach at most ${info.boundMax} going ${DIR_WORD[info.boundDir]}, so going ${DIR_WORD[info.extDir]} must reach at least ${info.extMin}: ${describeMarks(P, targets)}.`,
+          nudge: `Look at the white ${info.n} at ${loc} — check how far it can reach along its straight axis.`,
+          text: `The white Shingoki ${info.n} at ${loc} can reach at most ${info.boundMax} going ${DIR_WORD[info.boundDir]}, so going ${DIR_WORD[info.extDir]} must reach at least ${info.extMin}.`,
         };
       }
       return {
         nudge: `Look at the white ${info.n} at ${loc} — check whether its length-${info.n} straight run is already full.`,
-        text: `The white Shingoki ${info.n} at ${loc} already reaches its full length ${info.n} ${ax}, so cap its ends: ${describeMarks(P, targets)}.`,
+        text: `The white Shingoki ${info.n} at ${loc} already reaches its full length ${info.n} ${ax}, so cap its ends.`,
       };
     }
     case 'shingokiBlackSpan': {
@@ -1048,8 +1048,8 @@ function explainShingokiStep(P, { rule, info, targets }, { cellName, edgeName, d
           ? `going ${DIR_WORD[info.boundDir]}`
           : ((info.extDir & 1) === 0 ? 'horizontally' : 'vertically');
         return {
-          nudge: `Look at the dark ${info.n} at ${loc} — check how far its other arm can reach ${boundPhrase}.`,
-          text: `The dark Shingoki ${info.n} at ${loc} can reach at most ${info.boundMax} ${boundPhrase}, so going ${DIR_WORD[info.extDir]} must reach at least ${info.extMin}: ${describeMarks(P, targets)}.`,
+          nudge: `Look at the dark ${info.n} at ${loc} — check how far its perpendicular arm can reach.`,
+          text: `The dark Shingoki ${info.n} at ${loc} can reach at most ${info.boundMax} ${boundPhrase}, so going ${DIR_WORD[info.extDir]} must reach at least ${info.extMin}.`,
         };
       }
       const dirPhrase = info.d2 >= 0
@@ -1057,7 +1057,7 @@ function explainShingokiStep(P, { rule, info, targets }, { cellName, edgeName, d
         : `going ${DIR_WORD[info.d1]}`;
       return {
         nudge: `Look at the dark ${info.n} at ${loc} — check whether its arms already hit the length limit for ${info.n}.`,
-        text: `The dark Shingoki ${info.n} at ${loc} (${dirPhrase}) cannot extend further without exceeding total length ${info.n}: ${describeMarks(P, targets)}.`,
+        text: `The dark Shingoki ${info.n} at ${loc} (${dirPhrase}) cannot extend further without exceeding total length ${info.n}.`,
       };
     }
     case 'shingokiWhiteAxisFit': {
@@ -1073,7 +1073,7 @@ function explainShingokiStep(P, { rule, info, targets }, { cellName, edgeName, d
             const cont = hit >= 0 ? drawnArmLen(P.ed, P.nb, st.e, hit, d) : 0;
             if (cont > 0) {
               if (roles) roles.focus.push(hit);
-              text = `If the white Shingoki 2 at ${loc} ran ${badAx}, it would join the drawn line at ${cellName(P, hit)} (length at least ${2 + cont}, already over 2), so it must run ${goodAx}: ${describeMarks(P, targets)}.`;
+              text = `If the white Shingoki 2 at ${loc} ran ${badAx}, it would join the drawn line at ${cellName(P, hit)} (length at least ${2 + cont}, already over 2), so it must run ${goodAx}.`;
               break;
             }
           }
@@ -1083,22 +1083,24 @@ function explainShingokiStep(P, { rule, info, targets }, { cellName, edgeName, d
         const why = info.badReach !== undefined && info.badReach < info.n
           ? `only has ${info.badReach} open segments ${badAx}`
           : `cannot fit a length-${info.n} straight run that turns at both ends ${badAx}`;
-        text = `The white Shingoki ${info.n} at ${loc} ${why}, so it must run ${goodAx}: ${describeMarks(P, targets)}.`;
+        text = `The white Shingoki ${info.n} at ${loc} ${why}, so it must run ${goodAx}.`;
       }
       return {
-        nudge: `Look at the white ${info.n} at ${loc} — check whether a valid length-${info.n} run fits ${badAx}.`,
+        nudge: `Look at the white ${info.n} at ${loc} — check which straight axis can fit a valid length-${info.n} run.`,
         text,
       };
     }
     case 'shingokiBlackExitBlock': {
       const dirs = info.blockedDirs || [];
       const badStr = dirs.map((d) => DIR_WORD[d]).join(' or ');
+      const c4 = info.cell * 4;
+      const blockedSet = new Set(dirs.map((d) => P.ed[c4 + d]).filter((x) => x >= 0));
+      const hasExtraRayCap = Boolean(targets && targets.segOff.some((x) => !blockedSet.has(x)));
       let text = null;
       if (dirs.length === 1 && st && info.shIdx !== undefined && P.shingoki?.[info.shIdx]) {
         const sh = P.shingoki[info.shIdx];
         const d = dirs[0];
         const [p0, p1] = PERP_DIRS[d];
-        const c4 = sh.cell * 4;
         const pDrawn = (P.ed[c4 + p0] >= 0 && st.e[P.ed[c4 + p0]] === E_ON)
           ? drawnArmLen(P.ed, P.nb, st.e, sh.cell, p0)
           : (P.ed[c4 + p1] >= 0 && st.e[P.ed[c4 + p1]] === E_ON)
@@ -1110,11 +1112,11 @@ function explainShingokiStep(P, { rule, info, targets }, { cellName, edgeName, d
         const minRun = 1 + cont;
         const opp = d ^ 2;
         const oppOpen = P.ed[c4 + opp] >= 0 && st.e[P.ed[c4 + opp]] === E_UNKNOWN;
-        const hasOppCap = targets.segOff.some((x) => x !== P.ed[c4 + d] && sh.rayE[opp].includes(x));
+        const hasOppCap = targets && targets.segOff.some((x) => x !== P.ed[c4 + d] && sh.rayE[opp].includes(x));
         const oppStepNote = hasOppCap && maxArm > 0 ? ` (at most ${maxArm} ${maxArm === 1 ? 'step' : 'steps'})` : '';
         const tail = oppOpen
-          ? `, so it must go ${DIR_WORD[opp]}${oppStepNote} — ${describeMarks(P, targets)}`
-          : `, so ${describeMarks(P, targets)}`;
+          ? `, so it must go ${DIR_WORD[opp]}${oppStepNote}`
+          : (hasExtraRayCap ? `, blocking that exit and capping its other arm` : `, so block that exit`);
         if (cont > 0 && minRun > maxArm) {
           if (roles && hit >= 0) roles.focus.push(hit);
           const totalMin = pDrawn > 0 ? minRun + pDrawn : minRun;
@@ -1138,10 +1140,11 @@ function explainShingokiStep(P, { rule, info, targets }, { cellName, edgeName, d
         const reachNote = dirs.length === 1 && info.dirMax !== undefined && info.dirMax + info.perpMax < info.n
           ? `could reach at most ${info.dirMax} ${badStr} and ${info.perpMax} perpendicularly (less than ${info.n})`
           : `could not pair with any valid perpendicular arm to sum to ${info.n}`;
-        text = `If the dark Shingoki ${info.n} at ${loc} went ${badStr}, it ${reachNote}, so ${describeMarks(P, targets)}.`;
+        const capTail = hasExtraRayCap ? ', blocking that exit and capping its remaining arm' : '';
+        text = `If the dark Shingoki ${info.n} at ${loc} went ${badStr}, it ${reachNote}${capTail}.`;
       }
       return {
-        nudge: `Look at the dark ${info.n} at ${loc} — check what happens if it goes ${badStr}.`,
+        nudge: `Look at the dark ${info.n} at ${loc} — check which exit directions can still pair perpendicularly to sum to ${info.n}.`,
         text,
       };
     }
@@ -1149,7 +1152,7 @@ function explainShingokiStep(P, { rule, info, targets }, { cellName, edgeName, d
       if (info.reason === 'twoCap') {
         return {
           nudge: `Look at the gray 2 at ${loc} — both of its arms must have length 1.`,
-          text: `The gray Shingoki 2 at ${loc} must have two length-1 arms (whether straight or turning), so cap its drawn arm after 1 step: ${describeMarks(P, targets)}.`,
+          text: `The gray Shingoki 2 at ${loc} must have two length-1 arms (whether straight or turning), so cap its drawn arm after 1 step.`,
         };
       }
       if (info.reason === 'reach' && info.extDir >= 0) {
@@ -1157,13 +1160,13 @@ function explainShingokiStep(P, { rule, info, targets }, { cellName, edgeName, d
           ? `going ${DIR_WORD[info.boundDir]}`
           : 'in any other direction';
         return {
-          nudge: `Look at the gray ${info.n} at ${loc} — check how far its other arm can reach ${boundPhrase}.`,
-          text: `The gray Shingoki ${info.n} at ${loc} can reach at most ${info.boundMax} ${boundPhrase}, so going ${DIR_WORD[info.extDir]} must reach at least ${info.extMin}: ${describeMarks(P, targets)}.`,
+          nudge: `Look at the gray ${info.n} at ${loc} — check how far its other arm can reach.`,
+          text: `The gray Shingoki ${info.n} at ${loc} can reach at most ${info.boundMax} ${boundPhrase}, so going ${DIR_WORD[info.extDir]} must reach at least ${info.extMin}.`,
         };
       }
       return {
         nudge: `Look at the gray ${info.n} at ${loc} — check whether its arms already hit the length limit for ${info.n}.`,
-        text: `The gray Shingoki ${info.n} at ${loc} cannot extend further without exceeding total length ${info.n}: ${describeMarks(P, targets)}.`,
+        text: `The gray Shingoki ${info.n} at ${loc} cannot extend further without exceeding total length ${info.n}.`,
       };
     }
     case 'shingokiGrayMustTurn': {
@@ -1181,7 +1184,7 @@ function explainShingokiStep(P, { rule, info, targets }, { cellName, edgeName, d
       }
       return {
         nudge: `Look at the gray ${info.n} at ${loc} — check whether it can still go straight with total length ${info.n}.`,
-        text: `The gray Shingoki ${info.n} at ${loc} ${why}, so it must turn 90° (like a dark diamond): ${describeMarks(P, targets)}.`,
+        text: `The gray Shingoki ${info.n} at ${loc} ${why}, so it must turn 90° — label ${loc} dark.`,
       };
     }
     case 'shingokiGrayMustStraight': {
@@ -1191,17 +1194,20 @@ function explainShingokiStep(P, { rule, info, targets }, { cellName, edgeName, d
         : `cannot reach sum ${info.n} by turning 90°`;
       return {
         nudge: `Look at the gray ${info.n} at ${loc} — check whether turning 90° can still reach total length ${info.n}.`,
-        text: `The gray Shingoki ${info.n} at ${loc} ${why}, so it must go straight ${axPhrase} (like a white diamond): ${describeMarks(P, targets)}.`,
+        text: `The gray Shingoki ${info.n} at ${loc} ${why}, so it must go straight ${axPhrase} — label ${loc} white.`,
       };
     }
     case 'shingokiGrayExitBlock': {
       const dirs = info.blockedDirs || [];
       const badStr = dirs.map((d) => DIR_WORD[d]).join(' or ');
+      const c4 = info.cell * 4;
+      const blockedSet = new Set(dirs.map((d) => P.ed[c4 + d]).filter((x) => x >= 0));
+      const hasExtraRayCap = Boolean(targets && targets.segOff.some((x) => !blockedSet.has(x)));
+      const capTail = hasExtraRayCap ? ', blocking that exit and capping its remaining arm' : '';
       let text = null;
       if (dirs.length === 1 && st && info.shIdx !== undefined && P.shingoki?.[info.shIdx]) {
         const sh = P.shingoki[info.shIdx];
         const d = dirs[0];
-        const c4 = sh.cell * 4;
         let drawnOther = 0;
         for (let od = 0; od < 4; od++) {
           if (od !== d && P.ed[c4 + od] >= 0 && st.e[P.ed[c4 + od]] === E_ON) {
@@ -1219,16 +1225,16 @@ function explainShingokiStep(P, { rule, info, targets }, { cellName, edgeName, d
           const overPhrase = drawnOther > 0 && minRun <= sh.n
             ? `giving total length at least ${totalMin} (over ${sh.n})`
             : `giving a segment of length at least ${minRun} (already over ${sh.n})`;
-          text = `If the gray Shingoki ${info.n} at ${loc} went ${badStr}, it would join the drawn line at ${cellName(P, hit)}, ${overPhrase}, so ${describeMarks(P, targets)}.`;
+          text = `If the gray Shingoki ${info.n} at ${loc} went ${badStr}, it would join the drawn line at ${cellName(P, hit)}, ${overPhrase}${capTail}.`;
         } else if (info.dirMax !== undefined && info.dirMax + info.otherMax < info.n) {
-          text = `If the gray Shingoki ${info.n} at ${loc} went ${badStr}, it could reach at most ${info.dirMax} ${badStr} and ${info.otherMax} in any other direction (less than ${info.n}), so ${describeMarks(P, targets)}.`;
+          text = `If the gray Shingoki ${info.n} at ${loc} went ${badStr}, it could reach at most ${info.dirMax} ${badStr} and ${info.otherMax} in any other direction (less than ${info.n})${capTail}.`;
         } else if (maxArm === 1) {
           const fail = legFailureReason(P, st, sh.rayE, sh.rayV, d, 1);
           if (fail && fail.end >= 0 && roles) roles.focus.push(fail.end);
           if (fail && fail.why === 'endDead') {
-            text = `If the gray Shingoki ${info.n} at ${loc} went ${badStr}, it could not turn at ${cellName(P, fail.end)} without exceeding length ${info.n}, so ${describeMarks(P, targets)}.`;
+            text = `If the gray Shingoki ${info.n} at ${loc} went ${badStr}, it could not turn at ${cellName(P, fail.end)} without exceeding length ${info.n}${capTail}.`;
           } else if (fail && fail.why === 'endFull') {
-            text = `If the gray Shingoki ${info.n} at ${loc} went ${badStr}, it would create a 3-way branch at ${cellName(P, fail.end)}, so ${describeMarks(P, targets)}.`;
+            text = `If the gray Shingoki ${info.n} at ${loc} went ${badStr}, it would create a 3-way branch at ${cellName(P, fail.end)}${capTail}.`;
           }
         }
       }
@@ -1236,10 +1242,10 @@ function explainShingokiStep(P, { rule, info, targets }, { cellName, edgeName, d
         const reachNote = dirs.length === 1 && info.dirMax !== undefined && info.dirMax + info.otherMax < info.n
           ? `could reach at most ${info.dirMax} ${badStr} and ${info.otherMax} in any other direction (less than ${info.n})`
           : `could not pair with any valid second arm to sum to ${info.n}`;
-        text = `If the gray Shingoki ${info.n} at ${loc} went ${badStr}, it ${reachNote}, so ${describeMarks(P, targets)}.`;
+        text = `If the gray Shingoki ${info.n} at ${loc} went ${badStr}, it ${reachNote}${capTail}.`;
       }
       return {
-        nudge: `Look at the gray ${info.n} at ${loc} — check what happens if it goes ${badStr}.`,
+        nudge: `Look at the gray ${info.n} at ${loc} — check which exit directions can still pair to sum to ${info.n}.`,
         text,
       };
     }
@@ -1250,8 +1256,8 @@ function explainShingokiStep(P, { rule, info, targets }, { cellName, edgeName, d
         ? `can extend at most ${info.armMax} ${ds} (to keep sum ${info.n} with a valid end turn)`
         : `cannot extend further ${ds} without exceeding length ${info.n} or losing its end turn`;
       return {
-        nudge: `Look at the ${col.toLowerCase()} ${info.n} at ${loc} — check the maximum valid length going ${ds}.`,
-        text: `${col} Shingoki ${info.n} at ${loc} ${detail}: ${describeMarks(P, targets)}.`,
+        nudge: `Look at the ${col.toLowerCase()} ${info.n} at ${loc} — check the maximum valid length along its open arms.`,
+        text: `${col} Shingoki ${info.n} at ${loc} ${detail}.`,
       };
     }
     case 'shingokiBlackReach': {
@@ -1262,7 +1268,7 @@ function explainShingokiStep(P, { rule, info, targets }, { cellName, edgeName, d
         : `its perpendicular reach is bounded, so ${dirPhrase} must extend further to reach sum ${info.n}`;
       return {
         nudge: `Look at the dark ${info.n} at ${loc} — check the longest valid perpendicular arm to see how far it must extend.`,
-        text: `At dark Shingoki ${info.n} (${loc}), ${detail}: ${describeMarks(P, targets)}.`,
+        text: `At dark Shingoki ${info.n} (${loc}), ${detail}.`,
       };
     }
     case 'shingokiGrayReach': {
@@ -1272,8 +1278,8 @@ function explainShingokiStep(P, { rule, info, targets }, { cellName, edgeName, d
           ? `without going ${ds}, the remaining directions can pair to at most ${info.withoutDirMax} (less than ${info.n})`
           : `every remaining way to sum to ${info.n} must leave ${ds}`;
         return {
-          nudge: `Look at the gray ${info.n} at ${loc} — check whether it can sum to ${info.n} without going ${ds}.`,
-          text: `At gray Shingoki ${info.n} (${loc}), ${why}: ${describeMarks(P, targets)}.`,
+          nudge: `Look at the gray ${info.n} at ${loc} — compare the reach of its remaining exits to see which direction is required.`,
+          text: `At gray Shingoki ${info.n} (${loc}), ${why}.`,
         };
       }
       const ds = (info.dirs || []).map((d) => DIR_WORD[d]).join(' and ');
@@ -1283,7 +1289,7 @@ function explainShingokiStep(P, { rule, info, targets }, { cellName, edgeName, d
         : `its other arm reach is bounded, so ${dirPhrase} must extend further to reach sum ${info.n}`;
       return {
         nudge: `Look at the gray ${info.n} at ${loc} — check how far its other arm can reach to see how far it must extend.`,
-        text: `At gray Shingoki ${info.n} (${loc}), ${detail}: ${describeMarks(P, targets)}.`,
+        text: `At gray Shingoki ${info.n} (${loc}), ${detail}.`,
       };
     }
     case 'shingokiPlacements': {
@@ -1294,14 +1300,14 @@ function explainShingokiStep(P, { rule, info, targets }, { cellName, edgeName, d
       if (info.hasV) modes.push('vertical straight');
       if (info.hasC) modes.push('90° turn');
       const modePhrase = modes.length ? ` (${modes.join(' or ')})` : '';
-      const lead = desc && info.count === 1
-        ? `Only one arm split remains for the ${col} Shingoki ${info.n} at ${loc} (${desc})`
+      const body = desc && info.count === 1
+        ? `Only one arm split remains for the ${col} Shingoki ${info.n} at ${loc} (${desc}).`
         : desc
-          ? `Only ${info.count} arm splits remain for the ${col} Shingoki ${info.n} at ${loc} (${desc}), forcing`
-          : `Across the ${info.count} remaining sum-${info.n} splits${modePhrase} for the ${col} Shingoki ${info.n} at ${loc}, their shared span forces`;
+          ? `Only ${info.count} arm splits remain for the ${col} Shingoki ${info.n} at ${loc} (${desc}), pinning the highlighted segments.`
+          : `Across the ${info.count} remaining sum-${info.n} splits${modePhrase} for the ${col} Shingoki ${info.n} at ${loc}, their shared span pins the highlighted segments.`;
       return {
         nudge: `Look at the ${col} ${info.n} at ${loc} — compare the remaining ways to split length ${info.n}.`,
-        text: `${lead}: ${describeMarks(P, targets)}.`,
+        text: body,
       };
     }
     case 'shingokiNoEarlyClose': {
@@ -1313,7 +1319,7 @@ function explainShingokiStep(P, { rule, info, targets }, { cellName, edgeName, d
         }
         const ax = info.axis === 'v' ? 'vertically' : 'horizontally';
         return {
-          nudge: `Look at the gray ${info.n} at ${loc} — what happens if it goes straight ${ax} as a white diamond?`,
+          nudge: `Look at the gray ${info.n} at ${loc} — check whether going straight would close an early mini-loop.`,
           text: `If the gray Shingoki ${info.n} at ${loc} were white, its only straight ${ax} length-${info.n} run joins ${cellName(P, info.end1)} and ${cellName(P, info.end2)} into an early mini-loop — so label ${loc} dark.`,
         };
       }
@@ -1323,13 +1329,13 @@ function explainShingokiStep(P, { rule, info, targets }, { cellName, edgeName, d
       }
       if (info.mode === 'extendDrawn') {
         return {
-          nudge: `Look at the ${col} ${info.n} at ${loc} — what happens if it goes ${DIR_WORD[info.dir]}?`,
-          text: `Going ${DIR_WORD[info.dir]} at the ${col} Shingoki ${info.n} (${loc}) forces its ${DIR_WORD[info.drawnDir]} arm to extend to length ${info.minOn} into ${cellName(P, info.target)} to reach sum ${info.n}, closing an early mini-loop: ${describeMarks(P, targets)}.`,
+          nudge: `Look at the ${col} ${info.n} at ${loc} and the other end of its path at ${cellName(P, info.target)}.`,
+          text: `Going ${DIR_WORD[info.dir]} at the ${col} Shingoki ${info.n} (${loc}) forces its ${DIR_WORD[info.drawnDir]} arm to extend to length ${info.minOn} into ${cellName(P, info.target)} to reach sum ${info.n}, closing an early mini-loop.`,
         };
       }
       return {
-        nudge: `Look at the ${col} ${info.n} at ${loc} and the other end of its path at ${cellName(P, info.target)} — what happens if it goes ${DIR_WORD[info.dir]}?`,
-        text: `Going ${DIR_WORD[info.dir]} from the ${col} Shingoki ${info.n} (${loc}) forces a straight length-${info.minLen} arm (to reach sum ${info.n}) into ${cellName(P, info.target)}, closing an early mini-loop: ${describeMarks(P, targets)}.`,
+        nudge: `Look at the ${col} ${info.n} at ${loc} and the other end of its path at ${cellName(P, info.target)}.`,
+        text: `Going ${DIR_WORD[info.dir]} from the ${col} Shingoki ${info.n} (${loc}) forces a straight length-${info.minLen} arm (to reach sum ${info.n}) into ${cellName(P, info.target)}, closing an early mini-loop.`,
       };
     }
     case 'shingokiPair': {
@@ -1351,12 +1357,9 @@ function explainShingokiStep(P, { rule, info, targets }, { cellName, edgeName, d
         : tB === 'B'
           ? `unable to turn with arms summing to ${clB.n}`
           : `unable to form arms summing to ${clB.n}`;
-      const nudge = info.dir >= 0
-        ? `Check how the ${colA} ${clA.n} at ${loc} and ${colB} ${clB.n} at ${locB} interact if ${loc} ${info.forceVal === E_ON ? 'avoids going' : 'goes'} ${DIR_WORD[info.dir]}.`
-        : `Check how the ${colA} ${clA.n} at ${loc} and ${colB} ${clB.n} at ${locB} interact around ${edgeName(P, info.edge)}.`;
       return {
-        nudge,
-        text: `${hyp} forces the ${colA} Shingoki ${clA.n} at ${loc} ${forcedA}, leaving the ${colB} Shingoki ${clB.n} at ${locB} ${breakB}: ${describeMarks(P, targets)}.`,
+        nudge: `Check how the ${colA} ${clA.n} at ${loc} and ${colB} ${clB.n} at ${locB} constrain each other.`,
+        text: `${hyp} forces the ${colA} Shingoki ${clA.n} at ${loc} ${forcedA}, leaving the ${colB} Shingoki ${clB.n} at ${locB} ${breakB}.`,
       };
     }
     default:

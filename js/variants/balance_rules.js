@@ -879,7 +879,7 @@ function describeBalanceChainStep(P, s, { cellName, edgeName, joinList }) {
   }
 }
 
-function explainBalanceStep(P, { rule, info, targets }, { cellName, edgeName, describeMarks, joinList, roles, nudgeRoles, st }) {
+function explainBalanceStep(P, { rule, info, targets }, { cellName, edgeName, joinList, roles, nudgeRoles, st }) {
   if (!rule.startsWith('balance')) return null;
   if (roles && info.cell !== undefined) {
     roles.clue.push(info.cell);
@@ -892,13 +892,13 @@ function explainBalanceStep(P, { rule, info, targets }, { cellName, edgeName, de
         const ds = info.extDirs.map((d) => DIR_WORD[d]).join(' and ');
         return {
           nudge: `Look at the white ${info.n} at ${loc} — each of its two arms must have exact length ${info.h}.`,
-          text: `The white Balance Loop ${info.n} at ${loc} requires two equal arms of length ${info.h}; extending ${ds} forces: ${describeMarks(P, targets)}.`,
+          text: `The white Balance Loop ${info.n} at ${loc} requires two equal arms of length ${info.h}, forcing the ${ds} arm to finish at length ${info.h}.`,
         };
       }
       const badStr = info.blockedDirs.map((d) => DIR_WORD[d]).join(' or ');
       return {
         nudge: `Look at the white ${info.n} at ${loc} — check which exits have room for length ${info.h}.`,
-        text: `The white Balance Loop ${info.n} at ${loc} requires two arms of length ${info.h}, and there isn’t room going ${badStr}: ${describeMarks(P, targets)}.`,
+        text: `The white Balance Loop ${info.n} at ${loc} requires two arms of length ${info.h}, and there isn’t room going ${badStr}.`,
       };
     }
     case 'balanceNoRoom': {
@@ -910,13 +910,13 @@ function explainBalanceStep(P, { rule, info, targets }, { cellName, edgeName, de
           : 'its other two exits can each reach only length 1 (which would be equal)';
         return {
           nudge: `Look at the ${lbl} at ${loc} — check which pairs of exits can still make unequal arms.`,
-          text: `The ${lbl} at ${loc} must go ${goStr} because ${why}: ${describeMarks(P, targets)}.`,
+          text: `The ${lbl} at ${loc} must go ${goStr} because ${why}.`,
         };
       }
       const badStr = info.blockedDirs.map((d) => DIR_WORD[d]).join(' or ');
       return {
         nudge: `Look at the ${lbl} at ${loc} — check which directions still have enough room for unequal arms${info.n > 0 ? ` summing to ${info.n}` : ''}.`,
-        text: `The ${lbl} at ${loc} cannot form unequal arms${info.n > 0 ? ` summing to ${info.n}` : ''} going ${badStr}: ${describeMarks(P, targets)}.`,
+        text: `The ${lbl} at ${loc} cannot form unequal arms${info.n > 0 ? ` summing to ${info.n}` : ''} going ${badStr}.`,
       };
     }
     case 'balanceWhiteMatch': {
@@ -924,37 +924,37 @@ function explainBalanceStep(P, { rule, info, targets }, { cellName, edgeName, de
         const badStr = info.blockedDirs.map((d) => DIR_WORD[d]).join(' or ');
         return {
           nudge: `Look at the white hexagon at ${loc} — its other arm must match the length-${info.len} arm going ${DIR_WORD[info.d1]}.`,
-          text: `The white Balance Loop hexagon at ${loc} already reaches length ${info.len} going ${DIR_WORD[info.d1]}, and cannot reach ${info.len} going ${badStr}: ${describeMarks(P, targets)}.`,
+          text: `The white Balance Loop hexagon at ${loc} already reaches length ${info.len} going ${DIR_WORD[info.d1]}, and cannot reach ${info.len} going ${badStr}.`,
         };
       }
       if (info.mode === 'extend') {
         return {
           nudge: `Look at the white hexagon at ${loc} — both arms leaving it must have equal length.`,
-          text: `The white Balance Loop hexagon at ${loc} already reaches length ${info.len} going ${DIR_WORD[info.fromDir]}, so going ${DIR_WORD[info.toDir]} must match it: ${describeMarks(P, targets)}.`,
+          text: `The white Balance Loop hexagon at ${loc} already reaches length ${info.len} going ${DIR_WORD[info.fromDir]}, so going ${DIR_WORD[info.toDir]} must match it.`,
         };
       }
       return {
         nudge: `Look at the white hexagon at ${loc} — one arm is already capped at length ${info.len}.`,
-        text: `The white Balance Loop hexagon at ${loc} is capped at length ${info.len} on one arm, so its other arm must also stop at ${info.len}: ${describeMarks(P, targets)}.`,
+        text: `The white Balance Loop hexagon at ${loc} is capped at length ${info.len} on one arm, so its other arm must also stop at ${info.len}.`,
       };
     }
     case 'balanceBlackSpan': {
       if (info.mode === 'unequal') {
         return {
           nudge: `Look at the dark hexagon at ${loc} — its two arms cannot have the same length.`,
-          text: `The dark Balance Loop hexagon at ${loc} is capped at length ${info.len} going ${DIR_WORD[info.cappedDir]}, so going ${DIR_WORD[info.extDir]} must extend past ${info.len}: ${describeMarks(P, targets)}.`,
+          text: `The dark Balance Loop hexagon at ${loc} is capped at length ${info.len} going ${DIR_WORD[info.cappedDir]}, so going ${DIR_WORD[info.extDir]} must extend past ${info.len}.`,
         };
       }
       if (info.mode === 'reach' && info.extDir >= 0) {
         const boundPhrase = info.boundDir >= 0 ? `going ${DIR_WORD[info.boundDir]}` : 'on its other arm';
         return {
-          nudge: `Look at the black ${info.n} at ${loc} — check how far its other arm can reach for unequal arms summing to ${info.n}.`,
-          text: `The black Balance Loop ${info.n} at ${loc} can reach at most ${info.boundMax} ${boundPhrase}, so going ${DIR_WORD[info.extDir]} must reach at least ${info.extMin}: ${describeMarks(P, targets)}.`,
+          nudge: `Look at the dark ${info.n} at ${loc} — check how far its other arm can reach for unequal arms summing to ${info.n}.`,
+          text: `The dark Balance Loop ${info.n} at ${loc} can reach at most ${info.boundMax} ${boundPhrase}, so going ${DIR_WORD[info.extDir]} must reach at least ${info.extMin}.`,
         };
       }
       return {
-        nudge: `Look at the black ${info.n} at ${loc} — check whether its arms already hit total length ${info.n}.`,
-        text: `The black Balance Loop ${info.n} at ${loc} cannot extend further without exceeding total length ${info.n}: ${describeMarks(P, targets)}.`,
+        nudge: `Look at the dark ${info.n} at ${loc} — check whether its arms already hit total length ${info.n}.`,
+        text: `The dark Balance Loop ${info.n} at ${loc} cannot extend further without exceeding total length ${info.n}.`,
       };
     }
     case 'balanceNoPartner': {
@@ -962,6 +962,10 @@ function explainBalanceStep(P, { rule, info, targets }, { cellName, edgeName, de
       const rp = balanceRulePhrase(info.t, info.n);
       const dirs = info.blockedDirs || [];
       const badStr = dirs.map((d) => DIR_WORD[d]).join(' or ');
+      const c4 = info.cell * 4;
+      const blockedSet = new Set(dirs.map((d) => P.ed[c4 + d]).filter((x) => x >= 0));
+      const hasExtraRayCap = Boolean(targets && targets.segOff.some((x) => !blockedSet.has(x)));
+      const capTail = hasExtraRayCap ? ', blocking that exit and capping its remaining arm' : '';
       let text = null;
       if (dirs.length === 1 && st && info.blIdx !== undefined && P.balance?.[info.blIdx]) {
         const bl = P.balance[info.blIdx];
@@ -973,17 +977,17 @@ function explainBalanceStep(P, { rule, info, targets }, { cellName, edgeName, de
         if (cont > 0 && maxAllowed > 0 && minRun > maxAllowed) {
           if (roles && hit >= 0) roles.focus.push(hit);
           const cap = bl.t === 'W' ? `exceeding half-length ${maxAllowed}` : `already over ${bl.n}`;
-          text = `If the ${lbl} at ${loc} went ${badStr}, it would join the drawn line at ${cellName(P, hit)} (length at least ${minRun}, ${cap}), so ${describeMarks(P, targets)}.`;
+          text = `If the ${lbl} at ${loc} went ${badStr}, it would join the drawn line at ${cellName(P, hit)} (length at least ${minRun}, ${cap})${capTail}.`;
         }
       }
       if (!text) {
         const why = info.t === 'W' && info.n > 0
           ? `could not form a valid length-${info.n >> 1} arm`
           : `could not pair with any valid ${rp} second arm`;
-        text = `If the ${lbl} at ${loc} went ${badStr}, it ${why}, so ${describeMarks(P, targets)}.`;
+        text = `If the ${lbl} at ${loc} went ${badStr}, it ${why}${capTail}.`;
       }
       return {
-        nudge: `Look at the ${lbl} at ${loc} — check what happens if it goes ${badStr}.`,
+        nudge: `Look at the ${lbl} at ${loc} — check which exit directions still have a valid ${rp} partner.`,
         text,
       };
     }
@@ -993,7 +997,7 @@ function explainBalanceStep(P, { rule, info, targets }, { cellName, edgeName, de
       const capLbl = lbl.charAt(0).toUpperCase() + lbl.slice(1);
       return {
         nudge: `Look at the ${lbl} at ${loc} — check whether either straight axis can still fit ${rp} arms.`,
-        text: `${capLbl} at ${loc} cannot form a valid ${rp} straight split on either axis, so it must turn 90°: ${describeMarks(P, targets)}.`,
+        text: `${capLbl} at ${loc} cannot form a valid ${rp} straight split on either axis, so it must turn 90°.`,
       };
     }
     case 'balanceArmCap': {
@@ -1009,8 +1013,8 @@ function explainBalanceStep(P, { rule, info, targets }, { cellName, edgeName, de
             : `can extend at most ${info.armMax} ${ds} while keeping valid ${rp} arms`)
           : `cannot extend further ${ds} under its ${rp} rule`;
       return {
-        nudge: `Look at the ${lbl} at ${loc} — check the maximum valid length going ${ds}.`,
-        text: `${capLbl} at ${loc} ${why}: ${describeMarks(P, targets)}.`,
+        nudge: `Look at the ${lbl} at ${loc} — check the maximum valid length along its open arms.`,
+        text: `${capLbl} at ${loc} ${why}.`,
       };
     }
     case 'balanceSharedExit': {
@@ -1021,12 +1025,14 @@ function explainBalanceStep(P, { rule, info, targets }, { cellName, edgeName, de
         const ax = info.axis === 'v' ? 'vertically' : 'horizontally';
         return {
           nudge: `Look at the ${lbl} at ${loc} — check whether a 90° turn can satisfy its ${rp} rule.`,
-          text: `The ${lbl} at ${loc} cannot turn 90° with ${rp} arms, so it must go straight ${ax}: ${describeMarks(P, targets)}.`,
+          text: `The ${lbl} at ${loc} cannot turn 90° with ${rp} arms, so it must go straight ${ax}.`,
         };
       }
+      const extraMarks = targets && (targets.segOn.length + targets.segOff.length) > (info.dirs ? info.dirs.length : 1);
+      const tail = extraMarks ? ' (fixing the highlighted segments)' : '';
       return {
         nudge: `Look at the ${lbl} at ${loc} — compare the exits used across its remaining ${rp} layouts.`,
-        text: `Whether the ${lbl} at ${loc} goes straight or turns 90°, every valid ${rp} layout must leave ${ds}: ${describeMarks(P, targets)}.`,
+        text: `Whether the ${lbl} at ${loc} goes straight or turns 90°, every valid ${rp} layout must leave ${ds}${tail}.`,
       };
     }
     case 'balanceMinSpan': {
@@ -1035,14 +1041,14 @@ function explainBalanceStep(P, { rule, info, targets }, { cellName, edgeName, de
       const ds = (info.dirs || []).map((d) => DIR_WORD[d]).join(' and ');
       const dirPhrase = ds ? `going ${ds}` : 'along its active arm';
       const capLbl = lbl.charAt(0).toUpperCase() + lbl.slice(1);
-      const why = info.dirs?.length === 1 && info.armMin > 0
+      const body = info.dirs?.length === 1 && info.armMin > 0
         ? (info.t === 'B' && info.n > 0 && info.otherMax > 0
-          ? `its partner arm reaches at most ${info.otherMax}, so ${dirPhrase} must reach at least ${info.armMin}`
-          : `${dirPhrase} must reach at least length ${info.armMin} to satisfy its ${rp} rule`)
-        : `must extend further ${dirPhrase} under its ${rp} rule`;
+          ? `At the ${lbl} at ${loc}, its partner arm reaches at most ${info.otherMax}, so ${dirPhrase} must reach at least ${info.armMin}.`
+          : `${capLbl} at ${loc} must reach at least length ${info.armMin} ${dirPhrase} to satisfy its ${rp} rule.`)
+        : `${capLbl} at ${loc} must extend further ${dirPhrase} under its ${rp} rule.`;
       return {
         nudge: `Look at the ${lbl} at ${loc} — check the shortest valid arm length ${dirPhrase}.`,
-        text: `${capLbl} at ${loc} ${why}: ${describeMarks(P, targets)}.`,
+        text: body,
       };
     }
     case 'balanceWhiteNoBox': {
@@ -1057,23 +1063,23 @@ function explainBalanceStep(P, { rule, info, targets }, { cellName, edgeName, de
         : `close a 1×1 mini-loop around ${cNm}`;
       if (info.bothBlocked) {
         return {
-          nudge: `Look at the white hexagon at ${loc} — what happens if its arms stop at length 1 around ${cNm}?`,
-          text: `Both ${cellName(P, info.n1)} and ${cellName(P, info.n2)} cannot turn outward, so stopping either arm of the white hexagon at ${loc} at length 1 forces both inward into ${cNm} and would ${whyEnd}: ${describeMarks(P, targets)}.`,
+          nudge: `Look at the white hexagon at ${loc} and the corner at ${cNm}.`,
+          text: `Both ${cellName(P, info.n1)} and ${cellName(P, info.n2)} cannot turn outward, so stopping either arm of the white hexagon at ${loc} at length 1 forces both inward into ${cNm} and would ${whyEnd}.`,
         };
       }
       const blkNm = cellName(P, info.blockedSide);
       const otherNm = cellName(P, info.blockedSide === info.n1 ? info.n2 : info.n1);
       return {
-        nudge: `Look at the white hexagon at ${loc} and ${blkNm} — what happens if ${otherNm} turns inward toward ${cNm}?`,
-        text: `If ${otherNm} turns inward toward ${cNm}, the white hexagon at ${loc} stops at length 1 on both arms; since ${blkNm} cannot turn outward, it must also turn into ${cNm} and ${whyEnd}: ${describeMarks(P, targets)}.`,
+        nudge: `Look at the white hexagon at ${loc} and the corner around ${cNm}.`,
+        text: `If ${otherNm} turns inward toward ${cNm}, the white hexagon at ${loc} stops at length 1 on both arms; since ${blkNm} cannot turn outward, it must also turn into ${cNm} and ${whyEnd}.`,
       };
     }
     case 'balanceNoEarlyClose': {
       const lbl = balanceLabel(info.t, info.n);
       if (info.mode === 'whiteBoth') {
         return {
-          nudge: `Look at the ${lbl} at ${loc} — what happens if both equal arms extend one step further?`,
-          text: `Extending both equal arms of the ${lbl} at ${loc} one step further would close an early mini-loop: ${describeMarks(P, targets)}.`,
+          nudge: `Look at the ${lbl} at ${loc} — check what happens if both equal arms extend further.`,
+          text: `Extending both equal arms of the ${lbl} at ${loc} one step further would close an early mini-loop.`,
         };
       }
       if (roles && info.target !== undefined) {
@@ -1082,14 +1088,14 @@ function explainBalanceStep(P, { rule, info, targets }, { cellName, edgeName, de
       }
       if (info.mode === 'extendDrawn') {
         return {
-          nudge: `Look at the ${lbl} at ${loc} — what happens if it goes ${DIR_WORD[info.dir]} (length 1)?`,
-          text: `Going ${DIR_WORD[info.dir]} at the ${lbl} at ${loc} caps that arm at length 1, forcing its ${DIR_WORD[info.drawnDir]} arm to extend into ${cellName(P, info.target)} and close an early mini-loop: ${describeMarks(P, targets)}.`,
+          nudge: `Look at the ${lbl} at ${loc} and the other end of its path at ${cellName(P, info.target)}.`,
+          text: `Going ${DIR_WORD[info.dir]} at the ${lbl} at ${loc} caps that arm at length 1, forcing its ${DIR_WORD[info.drawnDir]} arm to extend into ${cellName(P, info.target)} and close an early mini-loop.`,
         };
       }
       const why = info.t === 'W' ? 'match its equal-arm length' : 'stay unequal in length';
       return {
-        nudge: `Look at the ${lbl} at ${loc} and the other end of its path at ${cellName(P, info.target)} — what happens if it extends ${DIR_WORD[info.dir]}?`,
-        text: `Going ${DIR_WORD[info.dir]} from the ${lbl} at ${loc} forces a straight length-${info.minLen} arm (to ${why}) into ${cellName(P, info.target)}, closing an early mini-loop: ${describeMarks(P, targets)}.`,
+        nudge: `Look at the ${lbl} at ${loc} and the other end of its path at ${cellName(P, info.target)}.`,
+        text: `Going ${DIR_WORD[info.dir]} from the ${lbl} at ${loc} forces a straight length-${info.minLen} arm (to ${why}) into ${cellName(P, info.target)}, closing an early mini-loop.`,
       };
     }
     case 'balanceEndConflict': {
@@ -1105,8 +1111,8 @@ function explainBalanceStep(P, { rule, info, targets }, { cellName, edgeName, de
         : 'blocking its other exits';
       const pron = cvs.length > 1 ? 'their' : 'its';
       return {
-        nudge: `Check what drawing ${edgeName(P, info.edge)} does to ${vList} and the ${lbl} at ${loc}.`,
-        text: `Drawing ${edgeName(P, info.edge)} gives ${vList} both of ${pron} segments (${offList}), leaving the ${lbl} at ${loc} with no valid ${rp} layout: ${describeMarks(P, targets)}.`,
+        nudge: `Check how completing ${vList} affects the ${lbl} at ${loc}.`,
+        text: `Drawing ${edgeName(P, info.edge)} gives ${vList} both of ${pron} segments (${offList}), leaving the ${lbl} at ${loc} with no valid ${rp} layout.`,
       };
     }
     case 'balancePair': {
@@ -1125,12 +1131,9 @@ function explainBalanceStep(P, { rule, info, targets }, { cellName, edgeName, de
       const breakB = clB.t === 'W'
         ? (clB.n > 0 ? `unable to form two equal length-${clB.n / 2} arms` : 'unable to form two equal arms')
         : (clB.n > 0 ? `unable to form unequal arms summing to ${clB.n}` : 'unable to form unequal arms');
-      const nudge = info.dir >= 0
-        ? `Check how the ${lblA} at ${loc} and ${lblB} at ${locB} interact if ${loc} ${info.forceVal === E_ON ? 'avoids going' : 'goes'} ${DIR_WORD[info.dir]}.`
-        : `Check how the ${lblA} at ${loc} and ${lblB} at ${locB} interact if ${edgeName(P, info.edge)} is ${info.forceVal === E_ON ? 'left blank' : 'drawn'}.`;
       return {
-        nudge,
-        text: `${hyp} forces the ${lblA} at ${loc} ${forcedA}, leaving the ${lblB} at ${locB} ${breakB}: ${describeMarks(P, targets)}.`,
+        nudge: `Check how the ${lblA} at ${loc} and ${lblB} at ${locB} constrain each other.`,
+        text: `${hyp} forces the ${lblA} at ${loc} ${forcedA}, leaving the ${lblB} at ${locB} ${breakB}.`,
       };
     }
     default:
