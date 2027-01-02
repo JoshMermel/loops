@@ -5909,9 +5909,49 @@
     "faces": null
   },
   {
+    "rule": "sbFarEndNext",
+    "tier": "Medium",
+    "weight": 14,
+    "puzzle": 236,
+    "name": "ARMORY-236",
+    "rows": 8,
+    "cols": 8,
+    "hints": 15,
+    "edges": "11121012101212011012122111120000000000000000000000000000000000000100000000010100210000002021210000000000000000000000000000000000",
+    "text": "The U run through F2 turns down at E2, so it cannot extend into H2 (H2 already turns up) — it must turn down at G2.",
+    "roles": {
+      "clue": [
+        13
+      ],
+      "area": [],
+      "focus": [
+        12,
+        14,
+        15
+      ],
+      "problem": [],
+      "exit": [],
+      "path": []
+    },
+    "targets": {
+      "segOn": [
+        29
+      ],
+      "segOff": [
+        28
+      ],
+      "grayWhite": [],
+      "grayBlack": [],
+      "faceIn": [],
+      "faceOut": []
+    },
+    "chain": [],
+    "faces": null
+  },
+  {
     "rule": "sbOneSidedAxis",
     "tier": "Medium",
-    "weight": 12,
+    "weight": 14,
     "puzzle": 235,
     "name": "ARMORY-235",
     "rows": 8,
@@ -5944,46 +5984,6 @@
         104,
         102,
         106
-      ],
-      "grayWhite": [],
-      "grayBlack": [],
-      "faceIn": [],
-      "faceOut": []
-    },
-    "chain": [],
-    "faces": null
-  },
-  {
-    "rule": "sbFarEndNext",
-    "tier": "Medium",
-    "weight": 14,
-    "puzzle": 236,
-    "name": "ARMORY-236",
-    "rows": 8,
-    "cols": 8,
-    "hints": 15,
-    "edges": "11121012101212011012122111120000000000000000000000000000000000000100000000010100210000002021210000000000000000000000000000000000",
-    "text": "The U run through F2 turns down at E2, so it cannot extend into H2 (H2 already turns up) — it must turn down at G2.",
-    "roles": {
-      "clue": [
-        13
-      ],
-      "area": [],
-      "focus": [
-        12,
-        14,
-        15
-      ],
-      "problem": [],
-      "exit": [],
-      "path": []
-    },
-    "targets": {
-      "segOn": [
-        29
-      ],
-      "segOff": [
-        28
       ],
       "grayWhite": [],
       "grayBlack": [],

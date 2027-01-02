@@ -658,3 +658,31 @@ test('sbForcedEndSide also stops and turns at a tip when continuing past it leav
   const exp = explainStep(P, { rule: 'sbForcedEndSide', sets: hits[0].sets, info: hits[0].info }, st);
   assert.ok(exp.text.includes('C2') && exp.text.includes('right'), exp.text);
 });
+
+test('sbFarEndStop guards opposite-badge blockers directly ahead and Masyu white circles at farEnd', () => {
+  // 1. Opposite Z directly ahead of U run tip (openChecked === 0): belongs to sbOppositeBlocker, not sbFarEndStop
+  const P1 = compile({
+    name: 'SB-GUARD-OPP', rows: 5, cols: 5, clues: [],
+    switchback: [{ r: 2, c: 2, t: 'U' }, { r: 0, c: 2, t: 'S' }],
+  });
+  const st1 = initialState(P1);
+  st1.e[P1.ed[(1 * 5 + 2) * 4 + 2]] = E_ON; // C2-C3
+  st1.e[P1.ed[(2 * 5 + 2) * 4 + 2]] = E_ON; // C3-C4
+  st1.e[P1.ed[(3 * 5 + 2) * 4 + 1]] = E_ON; // turn right at C4
+  assert.equal(findSbFarEndStop(P1, st1).length, 0, 'opposite badge immediately ahead must not fire sbFarEndStop');
+  assert.equal(findSbFarEndNext(P1, st1).length, 0, 'opposite badge immediately ahead must not fire sbFarEndNext');
+
+  // 2. Masyu WHITE circle sitting at farEnd (cannot turn there): must NOT emit a 90° turn at farEnd
+  const P2 = compile({
+    name: 'SB-GUARD-WHITE', rows: 5, cols: 5,
+    clues: [{ r: 1, c: 2, t: 'W' }],
+    switchback: [{ r: 2, c: 2, t: 'U' }],
+  });
+  const st2 = initialState(P2);
+  st2.e[P2.ed[(1 * 5 + 2) * 4 + 2]] = E_ON;
+  st2.e[P2.ed[(2 * 5 + 2) * 4 + 2]] = E_ON;
+  st2.e[P2.ed[(3 * 5 + 2) * 4 + 1]] = E_ON;
+  st2.e[P2.ed[(0 * 5 + 2) * 4 + 1]] = E_OFF;
+  assert.equal(findSbFarEndNext(P2, st2).length, 0, 'cannot force turn at Masyu WHITE circle');
+  assert.equal(findSbFarEndStop(P2, st2).length, 0, 'cannot force turn at Masyu WHITE circle');
+});

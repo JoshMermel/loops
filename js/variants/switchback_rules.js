@@ -274,12 +274,10 @@ export function findSbOppositeBlocker(P, st) {
     const sw = switchback[k];
     const run = inspectDrawnSwitchbackRun(P, e, sw);
     if (!run) continue;
-    const tips = [
-      { end: run.end1, dir: run.d1, turn: run.turn1 },
-      { end: run.end2, dir: run.d2, turn: run.turn2 },
-    ];
     for (let ti = 0; ti < 2; ti++) {
-      const { end, dir, turn } = tips[ti];
+      const end = ti === 0 ? run.end1 : run.end2;
+      const dir = ti === 0 ? run.d1 : run.d2;
+      const turn = ti === 0 ? run.turn1 : run.turn2;
       if (turn !== -1) continue;
       const x = ed[end * 4 + dir];
       if (x < 0 || e[x] !== E_UNKNOWN) continue;
@@ -709,7 +707,7 @@ function findSbAxisElimByMode(P, st, mode, opts = null) {
 }
 
 /**
- * Medium (weight 12): Single-stop axis — on an unresolved Switchback badge (or contiguous
+ * Medium (weight 14): Single-stop axis — on an unresolved Switchback badge (or contiguous
  * unresolved same-type line), running along one axis hits a single unique forced stop on each
  * side (wall, explicit ✕, or drawn turn — no opposite badge, no multi-stop "eventually") whose
  * bend directions contradict `U`/`Z`.
@@ -726,9 +724,12 @@ export function findSbOneSidedAxis(P, st) {
  *   - U: both end caps share the same shade.
  *   - Z: the two end caps have opposite shades.
  */
+const sbEndCapsEdgeSeen = createStampSet();
+const sbCapFaceSeen = createStampSet();
+
 export function findSbEndCaps(P, st, opts = null) {
   if (!P.hasSwitchback || !st.face || P.rows < 2 || P.cols < 2) return [];
-  const { switchback, switchbackAtCell, N } = P;
+  const { ed, switchback, switchbackAtCell } = P;
   const fr = P.rows - 1, fc = P.cols - 1, F = fr * fc, EXT = F;
   const e = st.e;
   const afv = getAutoFaceView(P, st, opts);
@@ -736,7 +737,7 @@ export function findSbEndCaps(P, st, opts = null) {
   const valOf = (cf) => (cf === EXT ? FACE_OUT : (faceView ? faceView[cf] : 0));
 
   const out = [];
-  const seenRun = new Set();
+  sbEndCapsEdgeSeen.next(P.numEdges);
 
   for (let k = 0; k < switchback.length; k++) {
     const sw = switchback[k];
@@ -748,8 +749,9 @@ export function findSbEndCaps(P, st, opts = null) {
     const fixed2 = run.turn2 >= 0 || isBlockedExit(P, st, run.end2, run.d2);
     if (!fixed1 || !fixed2) continue;
 
-    const rKey = run.end1 < run.end2 ? run.end1 * N + run.end2 : run.end2 * N + run.end1;
-    if (seenRun.has(rKey)) continue;
+    // Dedupe shared runs by the drawn edge entering run.end1 (unique per maximal straight run)
+    const runEdge = ed[run.end1 * 4 + (run.d1 ^ 2)];
+    if (runEdge >= 0 && sbEndCapsEdgeSeen.has(runEdge)) continue;
 
     const [f1a, f1b] = capFacesOf(P, run.end1, run.d1);
     const [f2a, f2b] = capFacesOf(P, run.end2, run.d2);
@@ -765,13 +767,13 @@ export function findSbEndCaps(P, st, opts = null) {
     const want1 = c1 || (sw.t === 'U' ? c2 : flipShade(c2));
     const want2 = c2 || (sw.t === 'U' ? c1 : flipShade(c1));
     const sets = [];
-    const seenF = new Set();
+    sbCapFaceSeen.next(F);
     const dstFaces = [];
 
     const addCapTargets = (fa, fb, want) => {
       const before = sets.length;
-      if (fa !== EXT && valOf(fa) === 0) pushFaceTarget(P, sets, seenF, faceView, fa, want);
-      if (fb !== EXT && valOf(fb) === 0) pushFaceTarget(P, sets, seenF, faceView, fb, want);
+      if (fa !== EXT && valOf(fa) === 0) pushFaceTarget(P, sets, sbCapFaceSeen, faceView, fa, want);
+      if (fb !== EXT && valOf(fb) === 0) pushFaceTarget(P, sets, sbCapFaceSeen, faceView, fb, want);
       for (let i = before; i < sets.length; i++) dstFaces.push(sets[i][1]);
       return sets.length > before;
     };
@@ -786,7 +788,7 @@ export function findSbEndCaps(P, st, opts = null) {
     }
     if (!sets.length) continue;
 
-    seenRun.add(rKey);
+    if (runEdge >= 0) sbEndCapsEdgeSeen.add(runEdge);
     const srcIs1 = srcIdx === 1;
     const srcFa = srcIs1 ? f1a : f2a;
     const srcFb = srcIs1 ? f1b : f2b;
@@ -847,6 +849,7 @@ function findSbFarEndStopByDepth(P, st, singleStepOnly) {
     const bad = req ^ 2;
     const eCont = ed[farEnd * 4 + farDir];
     if (eCont < 0 || e[eCont] !== E_UNKNOWN || sbFarStopSeen.has(eCont)) continue;
+    if (switchbackAtCell[farEnd] >= 0 || (clue && clue[farEnd] === WHITE)) continue;
     if (isBlockedExit(P, st, farEnd, req)) continue;
 
     // Check whether ANY vertex strictly past `farEnd` along `farDir` can still serve as a valid `req`-turning stop
@@ -887,7 +890,7 @@ function findSbFarEndStopByDepth(P, st, singleStepOnly) {
       if (onR || onB) break;
       if (clue && clue[v] === BLACK) break;
     }
-    if (canTurnLater) continue;
+    if (canTurnLater || openChecked === 0) continue;
 
     const isSingleStep = openChecked === 1 && nextCell >= 0 && switchbackAtCell[nextCell] < 0;
     if (singleStepOnly !== isSingleStep) continue;
@@ -912,7 +915,7 @@ function findSbFarEndStopByDepth(P, st, singleStepOnly) {
 }
 
 /**
- * Medium (weight 11): Blocked next step — once one end of an active Switchback run turns 90°,
+ * Medium (weight 14): Blocked next step — once one end of an active Switchback run turns 90°,
  * if extending 1 step past the far tip immediately hits a vertex that already turns the wrong way
  * (or is a dead end unable to continue or turn the required way), the run must turn at the tip.
  */
@@ -1128,13 +1131,11 @@ export function findSbUHairpin(P, st) {
 
     const perp = PERP_DIRS[rU.d1];
     const rEdges = rU.len1 + rU.len2;
-    const pairs = [
-      { linkEnd: rU.end1, farEnd: rU.end2, farDir: rU.d2 },
-      { linkEnd: rU.end2, farEnd: rU.end1, farDir: rU.d1 },
-    ];
 
     for (let pi = 0; pi < 2; pi++) {
-      const { linkEnd, farEnd, farDir } = pairs[pi];
+      const linkEnd = pi === 0 ? rU.end1 : rU.end2;
+      const farEnd = pi === 0 ? rU.end2 : rU.end1;
+      const farDir = pi === 0 ? rU.d2 : rU.d1;
       if (switchbackAtCell[linkEnd] >= 0 || switchbackAtCell[farEnd] >= 0) continue;
       if (!isBlockedExit(P, st, farEnd, farDir)) continue;
 
@@ -1275,19 +1276,14 @@ export function findSbCapStop(P, st, opts = null) {
     const run = inspectDrawnSwitchbackRun(P, e, sw);
     if (!run || run.turn1 === -2 || run.turn2 === -2) continue;
 
-    const pairs = [
-      {
-        srcEnd: run.end1, srcDir: run.d1, srcTurn: run.turn1,
-        farEnd: run.end2, farDir: run.d2, farTurn: run.turn2, farLen: run.len2,
-      },
-      {
-        srcEnd: run.end2, srcDir: run.d2, srcTurn: run.turn2,
-        farEnd: run.end1, farDir: run.d1, farTurn: run.turn1, farLen: run.len1,
-      },
-    ];
-
     for (let pi = 0; pi < 2; pi++) {
-      const { srcEnd, srcDir, srcTurn, farEnd, farDir, farTurn, farLen } = pairs[pi];
+      const srcEnd = pi === 0 ? run.end1 : run.end2;
+      const srcDir = pi === 0 ? run.d1 : run.d2;
+      const srcTurn = pi === 0 ? run.turn1 : run.turn2;
+      const farEnd = pi === 0 ? run.end2 : run.end1;
+      const farDir = pi === 0 ? run.d2 : run.d1;
+      const farTurn = pi === 0 ? run.turn2 : run.turn1;
+      const farLen = pi === 0 ? run.len2 : run.len1;
       if (farTurn !== -1) continue;
       const eCont = ed[farEnd * 4 + farDir];
       if (eCont < 0 || e[eCont] !== E_UNKNOWN || sbCapStopSeen.has(eCont)) continue;
@@ -1300,14 +1296,14 @@ export function findSbCapStop(P, st, opts = null) {
 
       const wantCap = sw.t === 'U' ? srcCap.shade : flipShade(srcCap.shade);
       const badCap = flipShade(wantCap);
-      const srcFaces = [];
-      if (srcCap.f0 !== EXT && srcCap.v0) srcFaces.push(srcCap.f0);
-      if (srcCap.f1 !== EXT && srcCap.f1 !== srcCap.f0 && srcCap.v1) srcFaces.push(srcCap.f1);
 
       // Mode A (Extend): far tip's own cap is already shaded `badCap` -> cannot stop at `farEnd`, must extend!
       if (switchbackAtCell[farEnd] < 0) {
         const farCap = capShadeOf(P, faceView, farEnd, farDir);
         if (!farCap.conflict && farCap.shade === badCap) {
+          const srcFaces = [];
+          if (srcCap.f0 !== EXT && srcCap.v0) srcFaces.push(srcCap.f0);
+          if (srcCap.f1 !== EXT && srcCap.f1 !== srcCap.f0 && srcCap.v1) srcFaces.push(srcCap.f1);
           const farFaces = [];
           if (farCap.f0 !== EXT && farCap.v0) farFaces.push(farCap.f0);
           if (farCap.f1 !== EXT && farCap.f1 !== farCap.f0 && farCap.v1) farFaces.push(farCap.f1);
@@ -1325,12 +1321,11 @@ export function findSbCapStop(P, st, opts = null) {
       }
 
       // Mode B (Stop): extending strictly past `farEnd` leaves NO reachable stop whose cap can be `wantCap`
+      if (switchbackAtCell[farEnd] >= 0 || (clue && clue[farEnd] === WHITE)) continue;
       const re = sw.rayE[farDir], rv = sw.rayV[farDir];
       const [p0, p1] = PERP_DIRS[farDir];
       let canFitLater = false;
-      const badLaterStops = [];
-      const badLaterWalls = [];
-      const badLaterFaces = [];
+      let badCount = 0;
       for (let len = farLen + 1; len <= re.length; len++) {
         if (e[re[len - 1]] === E_OFF) break;
         const v = rv[len];
@@ -1357,33 +1352,63 @@ export function findSbCapStop(P, st, opts = null) {
             canFitLater = true;
             break;
           }
-          if (vCap.shade === badCap) {
-            badLaterStops.push(v);
-            if (vCap.isWall) badLaterWalls.push(v);
-            if (vCap.f0 !== EXT && vCap.v0 && !badLaterFaces.includes(vCap.f0)) badLaterFaces.push(vCap.f0);
-            if (vCap.f1 !== EXT && vCap.v1 && !badLaterFaces.includes(vCap.f1)) badLaterFaces.push(vCap.f1);
-          }
+          if (vCap.shade === badCap) badCount++;
         }
         if (vCap.bothSame || on0 || on1) break;
         if (clue && clue[v] === BLACK) break;
       }
 
-      // Only claim sbCapStop Mode B when shading actually ruled out >= 1 stop past `farEnd`
-      if (!canFitLater && badLaterStops.length > 0) {
+      // Only claim sbCapStop Mode B when shading actually ruled out >= 1 stop past `farEnd`;
+      // defer diagnostic array allocation until a hit is actually emitted.
+      if (!canFitLater && badCount > 0) {
+        const srcFaces = [];
+        if (srcCap.f0 !== EXT && srcCap.v0) srcFaces.push(srcCap.f0);
+        if (srcCap.f1 !== EXT && srcCap.f1 !== srcCap.f0 && srcCap.v1) srcFaces.push(srcCap.f1);
+        const badLaterStops = [];
+        const badLaterWalls = [];
+        const badLaterFaces = [];
+        for (let len = farLen + 1; len <= re.length; len++) {
+          if (e[re[len - 1]] === E_OFF) break;
+          const v = rv[len];
+          if (st.cell && st.cell[v] === CELL_OFF) break;
+          const pk = switchbackAtCell[v];
+          if (pk >= 0) {
+            if (switchback[pk].t !== sw.t) break;
+            continue;
+          }
+          if (clue && clue[v] === WHITE) continue;
+          const ep0 = ed[v * 4 + p0], ep1 = ed[v * 4 + p1];
+          const on0 = ep0 >= 0 && e[ep0] === E_ON;
+          const on1 = ep1 >= 0 && e[ep1] === E_ON;
+          const contOn = len < re.length && e[re[len]] === E_ON;
+          if (contOn) {
+            if (on0 || on1) break;
+            continue;
+          }
+          const canTurn = (on0 && !on1) || (on1 && !on0)
+            || (!on0 && !on1 && (!isBlockedExit(P, st, v, p0) || !isBlockedExit(P, st, v, p1)));
+          const vCap = capShadeOf(P, faceView, v, farDir);
+          if (canTurn && vCap.shade === badCap) {
+            badLaterStops.push(v);
+            if (vCap.isWall) badLaterWalls.push(v);
+            if (vCap.f0 !== EXT && vCap.v0 && !badLaterFaces.includes(vCap.f0)) badLaterFaces.push(vCap.f0);
+            if (vCap.f1 !== EXT && vCap.v1 && !badLaterFaces.includes(vCap.f1)) badLaterFaces.push(vCap.f1);
+          }
+          if (vCap.bothSame || on0 || on1) break;
+          if (clue && clue[v] === BLACK) break;
+        }
         sbCapStopSeen.add(eCont);
         const sets = [['e', eCont, E_OFF]];
         const capShaded = [];
-        if (switchbackAtCell[farEnd] < 0) {
-          const [fc0, fc1] = capFacesOf(P, farEnd, farDir);
-          const seenF = new Set();
-          if (fc0 !== EXT && faceView[fc0] === 0) {
-            pushFaceTarget(P, sets, seenF, faceView, fc0, wantCap);
-            capShaded.push(fc0);
-          }
-          if (fc1 !== EXT && fc1 !== fc0 && faceView[fc1] === 0) {
-            pushFaceTarget(P, sets, seenF, faceView, fc1, wantCap);
-            capShaded.push(fc1);
-          }
+        const [fc0, fc1] = capFacesOf(P, farEnd, farDir);
+        sbCapFaceSeen.next(EXT);
+        if (fc0 !== EXT && faceView[fc0] === 0) {
+          pushFaceTarget(P, sets, sbCapFaceSeen, faceView, fc0, wantCap);
+          capShaded.push(fc0);
+        }
+        if (fc1 !== EXT && fc1 !== fc0 && faceView[fc1] === 0) {
+          pushFaceTarget(P, sets, sbCapFaceSeen, faceView, fc1, wantCap);
+          capShaded.push(fc1);
         }
         out.push({
           sets,
@@ -1453,8 +1478,8 @@ export const SWITCHBACK_RULES = [
   { id: 'sbOppositeBlocker', tier: 'Beginner', weight: 5, switchbackOnly: true, label: 'an active Switchback run cannot extend straight into an opposite badge directly ahead', find: findSbOppositeBlocker },
   { id: 'sbOppositeRuns', tier: 'Beginner', weight: 7, switchbackOnly: true, label: 'two active straight runs through opposite U and Z badges cannot join across a one-edge gap', find: findSbOppositeRuns },
   { id: 'sbFarEndTurn', tier: 'Medium', weight: 9, switchbackOnly: true, label: 'once one end of a Switchback run turns 90°, the far end cannot turn the forbidden way and extends past blocked turns', find: findSbFarEndTurn },
-  { id: 'sbOneSidedAxis', tier: 'Medium', weight: 12, switchbackOnly: true, label: 'an unresolved Switchback badge whose one axis hits a single forced stop on each side with conflicting turns must run along the other axis', find: findSbOneSidedAxis },
   { id: 'sbFarEndNext', tier: 'Medium', weight: 14, switchbackOnly: true, label: 'once one end of a Switchback run turns 90°, the far end cannot extend into an adjacent vertex that already turns the wrong way or is a dead end', find: findSbFarEndNext },
+  { id: 'sbOneSidedAxis', tier: 'Medium', weight: 14, switchbackOnly: true, label: 'an unresolved Switchback badge whose one axis hits a single forced stop on each side with conflicting turns must run along the other axis', find: findSbOneSidedAxis },
   { id: 'sbEndCaps', tier: 'Medium', weight: 15, switchbackOnly: true, label: 'a fixed Switchback run has matching end-cap shades for U and opposite end-cap shades for Z (board edges count as Outside)', find: findSbEndCaps },
   { id: 'sbFarEndStop', tier: 'Hard', weight: 16, switchbackOnly: true, label: 'once one end of a Switchback run turns, if scanning multiple steps past the far tip leaves no valid turn in the required direction, the tip is the only valid turning spot', find: findSbFarEndStop },
   { id: 'sbForcedEndSide', tier: 'Hard', weight: 17, switchbackOnly: true, label: 'when every reachable stop on one arm of a Switchback run bends the same way, the opposite arm’s bend direction is locked', find: findSbForcedEndSide },
