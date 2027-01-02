@@ -4516,7 +4516,7 @@
       "label": "●◆ Turncoat",
       "file": "data/turncoat-8x8.csv",
       "count": 520,
-      "v": "b9e41f2e7f",
+      "v": "fd83e62c5c",
       "tiers": {
         "Beginner": 50,
         "Medium": 200,
@@ -4533,7 +4533,7 @@
       "label": "◻️ Gray Double Agents (8×8)",
       "file": "data/turncoat-gray-8x8.csv",
       "count": 24,
-      "v": "2ec702644a",
+      "v": "1cf2b73d3a",
       "tiers": {
         "Beginner": 4,
         "Medium": 8,

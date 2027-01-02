@@ -1197,7 +1197,8 @@ export function findTcStraight(P, st) {
 
 /**
  * Beginner (weight 5): An active straight run through a Turncoat badge cannot extend straight
- * into an opposite-type badge directly ahead (or collinearly into an active opposite-type shaft).
+ * into an opposite-type badge directly ahead or merge collinearly across a 1-edge gap into
+ * an opposite-type straight shaft.
  */
 export function findTcOppositeBlocker(P, st) {
   if (!P.hasTurncoat) return [];
@@ -1216,19 +1217,55 @@ export function findTcOppositeBlocker(P, st) {
     if (!isV && !isH) continue;
     for (let di = 0; di < 2; di++) {
       const d = isV ? (di === 0 ? 0 : 2) : (di === 0 ? 1 : 3);
+      const [p0, p1] = PERP_DIRS[d];
       let cur = tc.cell;
       while (true) {
+        if (cur !== tc.cell) {
+          const ep0 = ed[cur * 4 + p0], ep1 = ed[cur * 4 + p1];
+          if ((ep0 >= 0 && e[ep0] === E_ON) || (ep1 >= 0 && e[ep1] === E_ON)) break;
+        }
         const x = ed[cur * 4 + d];
         if (x < 0 || e[x] === E_OFF) break;
         const nxt = nb[cur * 4 + d];
         if (e[x] === E_ON) { cur = nxt; continue; }
         const nk = turncoatAtCell[nxt];
-        if (nk >= 0 && effTcCode(st, turncoat[nk]) === oppCode && !tcEdgeSeen.testAndAdd(x)) {
+        if (nk >= 0 && effTcCode(st, turncoat[nk]) === oppCode) {
+          if (!tcEdgeSeen.testAndAdd(x)) {
+            out.push({
+              sets: [['e', x, E_OFF]],
+              info: {
+                mode: 'badge',
+                tcIdx: k, cell: tc.cell, t: codeToType(tCode),
+                otherIdx: nk, otherCell: nxt, otherT: codeToType(oppCode), edge: x,
+              },
+            });
+          }
+          break;
+        }
+        // Check for a collinear opposite-type straight shaft immediately past the 1-edge gap `x`
+        let w = nxt;
+        let oppHit = -1;
+        while (true) {
+          const w4 = w * 4;
+          const ep0 = ed[w4 + p0], ep1 = ed[w4 + p1];
+          if ((ep0 >= 0 && e[ep0] === E_ON) || (ep1 >= 0 && e[ep1] === E_ON)) break;
+          const wx = ed[w4 + d];
+          if (wx < 0 || e[wx] !== E_ON) break;
+          w = nb[w4 + d];
+          const wk = turncoatAtCell[w];
+          if (wk >= 0) {
+            const wc = effTcCode(st, turncoat[wk]);
+            if (wc === oppCode) oppHit = wk;
+            break;
+          }
+        }
+        if (oppHit >= 0 && !tcEdgeSeen.testAndAdd(x)) {
           out.push({
             sets: [['e', x, E_OFF]],
             info: {
+              mode: 'shafts',
               tcIdx: k, cell: tc.cell, t: codeToType(tCode),
-              otherIdx: nk, otherCell: nxt, otherT: codeToType(oppCode), edge: x,
+              otherIdx: oppHit, otherCell: turncoat[oppHit].cell, otherT: codeToType(oppCode), edge: x,
             },
           });
         }
@@ -1245,7 +1282,6 @@ export function findTcOppositeBlocker(P, st) {
  * Medium (weight 9): Signature Turncoat rule — once an open path leaves a clued straight segment
  * of type T and turns (or is about to turn 90°), it cannot step directly into a same-type badge T
  * or connect directly to another open-path endpoint whose last clued segment is also type T.
- * Also catches collinear opposite-type active shafts separated by 1 unknown edge.
  */
 export function findTcNoSameTurn(P, st, opts = null) {
   if (!P.hasTurncoat) return [];
@@ -1279,27 +1315,7 @@ export function findTcNoSameTurn(P, st, opts = null) {
       const afterTurn = turnedU || d !== inDirU;
       const wk = turncoatAtCell[w];
 
-      if (!afterTurn) {
-        if (epStamp[w] === stamp && epType[w] !== 0 && epType[w] !== tCode
-          && epTurned[w] === 0 && epInDir[w] === (d ^ 2)) {
-          tcEdgeSeen.add(x);
-          out.push({
-            sets: [['e', x, E_OFF]],
-            info: {
-              mode: 'collinearOpp',
-              tcIdx: lastIdxU,
-              cell: lastCellU,
-              t: tStr,
-              otherIdx: epLastIdx[w],
-              otherCell: epLastCell[w],
-              otherT: codeToType(epType[w]),
-              pivot: u,
-              edge: x,
-            },
-          });
-        }
-        continue;
-      }
+      if (!afterTurn) continue;
 
       if (wk >= 0 && effTcCode(st, turncoat[wk]) === tCode) {
         tcEdgeSeen.add(x);
@@ -1586,7 +1602,7 @@ export function findTcColorCorridor(P, st, opts = null) {
   const out = [];
   tcEdgeSeen.next(P.numEdges);
 
-  const traceCorridor = (u, d0, startCode, startType, startTcIdx, initTurned, epPathIdU, epSegCountU, forbidE1, forbidE2) => {
+  const traceCorridor = (u, d0, startCode, startType, startTcIdx, initTurned, epPathIdU, epSegCountU, forbidE1, forbidE2, trailOut = null) => {
     let cur = nb[u * 4 + d0];
     if (st.cell && st.cell[cur] === CELL_OFF) return null;
     let curDir = d0;
@@ -1663,7 +1679,10 @@ export function findTcColorCorridor(P, st, opts = null) {
           if (y >= 0 && e[y] === E_ON) { nextOnD = dd; break; }
         }
         if (nextOnD < 0) return null;
-        if (nextOnD !== curDir) turned = true;
+        if (nextOnD !== curDir) {
+          turned = true;
+          if (trailOut && trailOut.length < 4) trailOut.push(cur);
+        }
         curDir = nextOnD;
         cur = nb[c4 + nextOnD];
         steps++;
@@ -1681,7 +1700,10 @@ export function findTcColorCorridor(P, st, opts = null) {
         if (!isBlockedExit(P, st, cur, dd)) { nextD = dd; openCnt++; }
       }
       if (openCnt !== 1) return null;
-      if (nextD !== curDir) turned = true;
+      if (nextD !== curDir) {
+        turned = true;
+        if (trailOut && trailOut.length < 4) trailOut.push(cur);
+      }
       curDir = nextD;
       cur = nb[c4 + nextD];
       steps++;
@@ -1711,6 +1733,8 @@ export function findTcColorCorridor(P, st, opts = null) {
       );
       if (conflict && conflict.steps >= 2) {
         tcEdgeSeen.add(x0);
+        const trail = [];
+        traceCorridor(u, d0, tCode, tStr, -1, turnedU || (d0 !== inDirU), pathIdU, segCntU, -1, -1, trail);
         out.push({
           sets: [['e', x0, E_OFF]],
           info: {
@@ -1719,6 +1743,7 @@ export function findTcColorCorridor(P, st, opts = null) {
             t: tStr,
             pivot: u,
             edge: x0,
+            trail,
             ...conflict,
           },
         });
@@ -1745,6 +1770,8 @@ export function findTcColorCorridor(P, st, opts = null) {
       );
       if (conflict && conflict.steps >= 2) {
         tcEdgeSeen.add(x0);
+        const trail = [];
+        traceCorridor(tc.cell, d0, tCode, tStr, k, false, -1, 0, perp1, perp2, trail);
         out.push({
           sets: [['e', x0, E_OFF]],
           info: {
@@ -1753,6 +1780,7 @@ export function findTcColorCorridor(P, st, opts = null) {
             t: tStr,
             pivot: tc.cell,
             edge: x0,
+            trail,
             ...conflict,
           },
         });
@@ -2063,13 +2091,18 @@ export function findTcAxisColorReach(P, st, opts = null) {
   ensureTcBfsScratch(N);
   const out = [];
 
-  const sideCanReachOpp = (tc, tCode, dir, perpE1, perpE2) => {
+  const sideCanReachOpp = (tc, tCode, dir, perpE1, perpE2, blockersOut = null) => {
     const oppCode = 3 - tCode;
     const vStamp = tcVisSet.next(N);
     const vis = tcVisSet.raw;
     const q = tcBfsQBuf;
     vis[tc.cell] = vStamp;
     let qTail = 0;
+
+    const noteBlocker = (cell) => {
+      if (!blockersOut || cell < 0 || cell === tc.cell || blockersOut.length >= 4) return;
+      if (!blockersOut.includes(cell)) blockersOut.push(cell);
+    };
 
     const tryTarget = (w) => {
       const wk = turncoatAtCell[w];
@@ -2087,9 +2120,10 @@ export function findTcAxisColorReach(P, st, opts = null) {
     const isBarrier = (w) => {
       if (st.cell && st.cell[w] === CELL_OFF) return true;
       const wk = turncoatAtCell[w];
-      if (wk >= 0 && effTcCode(st, turncoat[wk]) === tCode) return true;
+      if (wk >= 0 && effTcCode(st, turncoat[wk]) === tCode) { noteBlocker(w); return true; }
       if (deg[w] >= 2) return true;
-      return epStamp[w] === stamp && epType[w] === tCode;
+      if (epStamp[w] === stamp && epType[w] === tCode) { noteBlocker(scan.epLastCell[w]); return true; }
+      return false;
     };
 
     let cur = tc.cell;
@@ -2099,7 +2133,7 @@ export function findTcAxisColorReach(P, st, opts = null) {
       const v = nb[cur * 4 + dir];
       if (v === tc.cell || (st.cell && st.cell[v] === CELL_OFF)) break;
       const vk = turncoatAtCell[v];
-      if (vk >= 0 && effTcCode(st, turncoat[vk]) === oppCode) break;
+      if (vk >= 0 && effTcCode(st, turncoat[vk]) === oppCode) { noteBlocker(v); break; }
 
       if (deg[v] >= 2) {
         // If walking along an already-drawn line that continues straight through `v`, keep walking!
@@ -2114,11 +2148,12 @@ export function findTcAxisColorReach(P, st, opts = null) {
       if (epStamp[v] === stamp) {
         const vt = epType[v];
         if (vt === oppCode) {
-          if (epTurned[v] === 0 && epInDir[v] === (dir ^ 2)) break;
+          if (epTurned[v] === 0 && epInDir[v] === (dir ^ 2)) { noteBlocker(scan.epLastCell[v]); break; }
           return true;
         }
         if (vt === tCode) {
           if (epTurned[v] === 0 && epInDir[v] === (dir ^ 2)) return true;
+          noteBlocker(scan.epLastCell[v]);
           break;
         }
         if (epSegCnt[v] > 0) return true; // all-gray clued path could be oppCode or same-shaft
@@ -2202,11 +2237,16 @@ export function findTcAxisColorReach(P, st, opts = null) {
     if (e0 < 0 || e1 < 0 || e2 < 0 || e3 < 0) continue;
     if (e[e0] === E_OFF || e[e1] === E_OFF || e[e2] === E_OFF || e[e3] === E_OFF) continue;
 
-    const vOk = sideCanReachOpp(tc, tCode, 0, e1, e3) && sideCanReachOpp(tc, tCode, 2, e1, e3);
-    const hOk = sideCanReachOpp(tc, tCode, 1, e0, e2) && sideCanReachOpp(tc, tCode, 3, e0, e2);
+    const v0 = sideCanReachOpp(tc, tCode, 0, e1, e3);
+    const v2 = v0 ? sideCanReachOpp(tc, tCode, 2, e1, e3) : true;
+    const vOk = v0 && v2;
+    const h1 = sideCanReachOpp(tc, tCode, 1, e0, e2);
+    const h3 = h1 ? sideCanReachOpp(tc, tCode, 3, e0, e2) : true;
+    const hOk = h1 && h3;
     if (vOk === hOk) continue;
 
     const liveVert = vOk;
+    const deadDir = liveVert ? (!h1 ? 1 : 3) : (!v0 ? 0 : 2);
     const d1 = liveVert ? 0 : 1, d2 = liveVert ? 2 : 3;
     const p0 = liveVert ? 1 : 0, p1 = liveVert ? 3 : 2;
     const sets = [];
@@ -2215,9 +2255,12 @@ export function findTcAxisColorReach(P, st, opts = null) {
     pushUniqueSet(sets, e, ed[c4 + p0], E_OFF);
     pushUniqueSet(sets, e, ed[c4 + p1], E_OFF);
     if (sets.length) {
+      // Lazily gather blocking badges only on an actual hit (zero hot-path allocation)
+      const blockers = [];
+      sideCanReachOpp(tc, tCode, deadDir, liveVert ? e0 : e1, liveVert ? e2 : e3, blockers);
       out.push({
         sets,
-        info: { tcIdx: k, cell: tc.cell, t: codeToType(tCode), liveVert, deadVert: !liveVert },
+        info: { tcIdx: k, cell: tc.cell, t: codeToType(tCode), liveVert, deadVert: !liveVert, deadDir, blockers },
       });
     }
   }
@@ -2245,7 +2288,7 @@ export function findTcColorReach(P, st, opts = null) {
   const out = [];
   tcEdgeSeen.next(numEdges);
 
-  const canReachOpp = (startCell, tCode, epPathIdU, epSegCountU, forbidCell, forbidEdge, recordPathEdges) => {
+  const canReachOpp = (startCell, tCode, epPathIdU, epSegCountU, forbidCell, forbidEdge, recordPathEdges, blockersOut = null) => {
     const oppCode = 3 - tCode;
     const vStamp = tcVisSet.next(N);
     const vis = tcVisSet.raw;
@@ -2254,6 +2297,11 @@ export function findTcColorReach(P, st, opts = null) {
     const q = tcBfsQBuf;
     let qTail = 0;
     if (forbidCell >= 0) vis[forbidCell] = vStamp;
+
+    const noteBlocker = (cell) => {
+      if (!blockersOut || cell < 0 || blockersOut.length >= 4) return;
+      if (!blockersOut.includes(cell)) blockersOut.push(cell);
+    };
 
     const tryTarget = (w) => {
       const wk = turncoatAtCell[w];
@@ -2271,9 +2319,10 @@ export function findTcColorReach(P, st, opts = null) {
     const isBarrier = (w) => {
       if (st.cell && st.cell[w] === CELL_OFF) return true;
       const wk = turncoatAtCell[w];
-      if (wk >= 0 && effTcCode(st, turncoat[wk]) === tCode) return true;
+      if (wk >= 0 && effTcCode(st, turncoat[wk]) === tCode) { noteBlocker(w); return true; }
       if (deg[w] >= 2) return true;
-      return epStamp[w] === stamp && epType[w] === tCode;
+      if (epStamp[w] === stamp && epType[w] === tCode) { noteBlocker(epLastCell[w]); return true; }
+      return false;
     };
 
     if (forbidCell >= 0 && startCell !== forbidCell) {
@@ -2356,9 +2405,11 @@ export function findTcColorReach(P, st, opts = null) {
       if (epStamp[w] === stamp && epType[w] === tCode) continue;
       if (!canReachOpp(w, tCode, pathIdU, segCntU, u, -1, null)) {
         tcEdgeSeen.add(x);
+        const blockers = [];
+        canReachOpp(w, tCode, pathIdU, segCntU, u, -1, null, blockers);
         out.push({
           sets: [['e', x, E_OFF]],
-          info: { mode: 'deadBranch', tcIdx: lastIdxU, cell: lastCellU, t: T, pivot: u, edge: x },
+          info: { mode: 'deadBranch', tcIdx: lastIdxU, cell: lastCellU, t: T, pivot: u, edge: x, blockers },
         });
       }
     }
@@ -2726,6 +2777,10 @@ export function findTcShaftBudget(P, st, opts = null) {
         pushUniqueSet(sets, e, ed[c4 + p0], E_OFF);
         pushUniqueSet(sets, e, ed[c4 + p1], E_OFF);
         if (sets.length) {
+          const oppCells = [];
+          for (let oi = 0; oi < tcLen && oppCells.length <= 10; oi++) {
+            if (effTcCode(st, turncoat[oi]) !== tCode) oppCells.push(turncoat[oi].cell);
+          }
           out.push({
             sets,
             info: {
@@ -2738,6 +2793,7 @@ export function findTcShaftBudget(P, st, opts = null) {
               needIfBad: liveVert ? covIfH : covIfV,
               liveVert,
               deadVert: !liveVert,
+              oppCells: oppCells.length <= 10 ? oppCells : null,
             },
           });
         }
@@ -2788,6 +2844,10 @@ export function findTcShaftBudget(P, st, opts = null) {
         pushUniqueSet(sets, e, ed[b.cell * 4 + p0], E_OFF);
         pushUniqueSet(sets, e, ed[b.cell * 4 + p1], E_OFF);
         if (sets.length) {
+          const oppCells = [];
+          for (let oi = 0; oi < tcLen && oppCells.length <= 10; oi++) {
+            if (effTcCode(st, turncoat[oi]) !== tCode) oppCells.push(turncoat[oi].cell);
+          }
           out.push({
             sets,
             info: {
@@ -2800,6 +2860,7 @@ export function findTcShaftBudget(P, st, opts = null) {
               maxO,
               needIfBad: covIfSplit,
               isVert,
+              oppCells: oppCells.length <= 10 ? oppCells : null,
             },
           });
         }
@@ -2912,7 +2973,7 @@ export const TURNCOAT_RULES = [
   { id: 'tcAdjOpposite', tier: 'Beginner', weight: 4, turncoatOnly: true, label: 'adjacent circle and diamond badges cannot share a straight segment, forcing both perpendicular', find: findTcAdjOpposite },
   { id: 'tcStraight', tier: 'Beginner', weight: 4, turncoatOnly: true, label: 'a Turncoat badge with one edge drawn or one axis blocked must go straight along the open axis', find: findTcStraight },
   { id: 'tcGrayPathTurn', tier: 'Beginner', weight: 4, turncoatOnly: true, grayTurncoatOnly: true, active: grayTcActive, noDoc: grayTcNoDoc, label: 'along a drawn path, the next badged segment after a turn from a circle or diamond must be the opposite type', find: findTcGrayPathTurn },
-  { id: 'tcOppositeBlocker', tier: 'Beginner', weight: 5, turncoatOnly: true, label: 'an active straight run through a Turncoat badge cannot extend straight into an opposite badge ahead', find: findTcOppositeBlocker },
+  { id: 'tcOppositeBlocker', tier: 'Beginner', weight: 5, turncoatOnly: true, label: 'an active straight run through a Turncoat badge cannot extend straight into an opposite badge or collinear opposite shaft ahead', find: findTcOppositeBlocker },
   { id: 'tcGrayAdjAxis', tier: 'Medium', weight: 7, turncoatOnly: true, grayTurncoatOnly: true, active: grayTcActive, noDoc: grayTcNoDoc, label: 'a gray badge forced to meet a colored badge or shaft along every viable axis must adopt the matching or alternating type', find: findTcGrayAdjAxis },
   { id: 'tcNoSameTurn', tier: 'Medium', weight: 9, turncoatOnly: true, label: 'after turning off a Turncoat segment, the path cannot enter a same-type badge or same-type open end without passing the other type first', find: findTcNoSameTurn },
   { id: 'tcSameAdjBridge', tier: 'Medium', weight: 10, turncoatOnly: true, label: 'adjacent same-type badges must share a straight segment when running parallel would force an immediate U-turn between them', find: findTcSameAdjBridge },
@@ -2979,7 +3040,7 @@ function describeTurncoatChainStep(P, step, { cellName, edgeName }) {
   }
 }
 
-function explainTurncoatStep(P, { rule, info, targets }, { cellName, describeMarks, roles, nudgeRoles }) {
+function explainTurncoatStep(P, { rule, info }, { cellName, roles, nudgeRoles }) {
   if (!info || info.cell === undefined) return null;
   const loc = cellName(P, info.cell);
   const lbl = tcLabel(info.t);
@@ -2993,7 +3054,7 @@ function explainTurncoatStep(P, { rule, info, targets }, { cellName, describeMar
       if (roles) { roles.focus.push(info.grayCell); nudgeRoles?.focus.push(info.grayCell); }
       return {
         nudge: `Trace the straight segment from the ${lbl} at ${loc} to the gray badge at ${gLoc}.`,
-        text: `The gray badge at ${gLoc} lies on the same drawn straight segment as the ${lbl} at ${loc}, so it must match: ${describeMarks(P, targets)}.`,
+        text: `The gray badge at ${gLoc} lies on the same drawn straight segment as the ${lbl} at ${loc}, so it must be a ${lbl}.`,
       };
     }
     case 'tcGrayPathTurn': {
@@ -3002,7 +3063,7 @@ function explainTurncoatStep(P, { rule, info, targets }, { cellName, describeMar
       if (roles) { roles.focus.push(info.grayCell); nudgeRoles?.focus.push(info.grayCell); }
       return {
         nudge: `Follow the drawn path from the ${lbl} at ${loc} around the turn to the gray badge at ${gLoc}.`,
-        text: `After turning off the ${lbl} segment at ${loc}, the next badge along the path at ${gLoc} must be the opposite type (${dedLbl}): ${describeMarks(P, targets)}.`,
+        text: `After turning off the ${lbl} segment at ${loc}, the next badge along the path at ${gLoc} must be a ${dedLbl}.`,
       };
     }
     case 'tcGrayAdjAxis': {
@@ -3016,7 +3077,7 @@ function explainTurncoatStep(P, { rule, info, targets }, { cellName, describeMar
         const s1 = cellName(P, info.src1), s2 = cellName(P, info.src2);
         return {
           nudge: `Check both straight axes through the gray badge at ${loc} against ${s1} and ${s2}.`,
-          text: `Whether the gray badge at ${loc} runs vertically or horizontally, it meets ${tcLabel(info.src1T)} ${s1} or ${tcLabel(info.src2T)} ${s2} in a way that forces it to be a ${lbl}: ${describeMarks(P, targets)}.`,
+          text: `Whether the gray badge at ${loc} runs vertically or horizontally, meeting ${tcLabel(info.src1T)} ${s1} or ${tcLabel(info.src2T)} ${s2} forces it to be a ${lbl}.`,
         };
       }
       const s1 = cellName(P, info.src1);
@@ -3024,8 +3085,8 @@ function explainTurncoatStep(P, { rule, info, targets }, { cellName, describeMar
         ? `connects around a turn to the ${tcLabel(info.src1T)} at ${s1}`
         : `shares a straight segment with the ${tcLabel(info.src1T)} at ${s1}`;
       return {
-        nudge: `Look at the gray badge at ${loc} along its only open axis toward ${s1}.`,
-        text: `Along its only open axis, the gray badge at ${loc} ${rel}, forcing it to be a ${lbl}: ${describeMarks(P, targets)}.`,
+        nudge: `Look at the gray badge at ${loc} along its open axis toward ${s1}.`,
+        text: `Along its only open axis, the gray badge at ${loc} ${rel}, forcing it to be a ${lbl}.`,
       };
     }
     case 'tcGrayOneColor': {
@@ -3058,8 +3119,8 @@ function explainTurncoatStep(P, { rule, info, targets }, { cellName, describeMar
       const vWhy = describeAxisFail(info.vReason, info.vOther, info.vOtherT);
       const hWhy = describeAxisFail(info.hReason, info.hOther, info.hOtherT);
       return {
-        nudge: `Test whether the gray badge at ${loc} could be a ${elim} vertically or horizontally.`,
-        text: `If the gray badge at ${loc} were a ${elim}, vertically it ${vWhy} and horizontally it ${hWhy}, so it must be a ${lbl}: ${describeMarks(P, targets)}.`,
+        nudge: `Check which badge type works along either axis through the gray badge at ${loc}.`,
+        text: `If the gray badge at ${loc} were a ${elim}, vertically it ${vWhy} and horizontally it ${hWhy} — so it must be a ${lbl}.`,
       };
     }
     case 'tcGrayColorReach': {
@@ -3133,14 +3194,14 @@ function explainTurncoatStep(P, { rule, info, targets }, { cellName, describeMar
         }
       }
       return {
-        nudge: `Check which colored badges the gray badge at ${loc} can reach next without crossing another badge.`,
-        text: `At the gray badge at ${loc}, ${body}: ${describeMarks(P, targets)}.`,
+        nudge: `Check which colored badges the gray badge at ${loc} can reach next.`,
+        text: `At the gray badge at ${loc}, ${body}.`,
       };
     }
     case 'tcBorder':
       return {
         nudge: `Look at the border ${lbl} at ${loc}.`,
-        text: `The ${lbl} at ${loc} sits on the edge of the board, so the loop must pass straight ${axisWord(info.isVert)} through it: ${describeMarks(P, targets)}.`,
+        text: `The ${lbl} at ${loc} sits on the edge of the board, so the loop must pass straight ${axisWord(info.isVert)} through it.`,
       };
     case 'tcAdjOpposite': {
       const otherLoc = cellName(P, info.otherCell);
@@ -3148,7 +3209,7 @@ function explainTurncoatStep(P, { rule, info, targets }, { cellName, describeMar
       if (nudgeRoles) nudgeRoles.clue.push(info.otherCell);
       return {
         nudge: `Look at the adjacent ${lbl} at ${loc} and ${tcLabel(info.otherT)} at ${otherLoc}.`,
-        text: `The ${lbl} at ${loc} and ${tcLabel(info.otherT)} at ${otherLoc} cannot share a straight segment, so both must run straight ${axisWord(info.perpVert)}: ${describeMarks(P, targets)}.`,
+        text: `The ${lbl} at ${loc} and ${tcLabel(info.otherT)} at ${otherLoc} cannot share a straight segment, so both must run straight ${axisWord(info.perpVert)}.`,
       };
     }
     case 'tcStraight': {
@@ -3157,15 +3218,21 @@ function explainTurncoatStep(P, { rule, info, targets }, { cellName, describeMar
         : `is blocked on the ${axisAdj(!info.isVert)} axis, so it must run straight ${axisWord(info.isVert)}`;
       return {
         nudge: `Look at the ${lbl} at ${loc}.`,
-        text: `The ${lbl} at ${loc} ${why}: ${describeMarks(P, targets)}.`,
+        text: `The ${lbl} at ${loc} ${why}.`,
       };
     }
     case 'tcOppositeBlocker': {
       const otherLoc = cellName(P, info.otherCell);
       if (roles) { roles.focus.push(info.otherCell); nudgeRoles?.focus.push(info.otherCell); }
+      if (info.mode === 'shafts') {
+        return {
+          nudge: `Trace the straight runs from ${lbl} ${loc} and ${tcLabel(info.otherT)} ${otherLoc}.`,
+          text: `The straight run from ${lbl} ${loc} cannot merge straight into the opposite ${tcLabel(info.otherT)} shaft from ${otherLoc}.`,
+        };
+      }
       return {
         nudge: `Trace the straight run from ${loc} toward the ${tcLabel(info.otherT)} at ${otherLoc}.`,
-        text: `The straight run through the ${lbl} at ${loc} cannot enter the opposite ${tcLabel(info.otherT)} at ${otherLoc}: ${describeMarks(P, targets)}.`,
+        text: `The straight run through the ${lbl} at ${loc} cannot enter the opposite ${tcLabel(info.otherT)} at ${otherLoc}.`,
       };
     }
     case 'tcNoSameTurn': {
@@ -3178,21 +3245,15 @@ function explainTurncoatStep(P, { rule, info, targets }, { cellName, describeMar
           if (info.pivot >= 0) nudgeRoles.focus.push(info.pivot);
         }
       }
-      if (info.mode === 'collinearOpp') {
-        return {
-          nudge: `Trace the straight runs from ${lbl} ${loc} and ${tcLabel(info.otherT)} ${otherLoc}.`,
-          text: `The straight run from ${lbl} ${loc} cannot merge straight into the opposite ${tcLabel(info.otherT)} shaft from ${otherLoc}: ${describeMarks(P, targets)}.`,
-        };
-      }
       if (info.mode === 'enterSameBadge') {
         return {
           nudge: `Check where the path leaving ${lbl} ${loc} would turn at ${cellName(P, info.pivot)}.`,
-          text: `After turning off ${lbl} ${loc}, the path cannot enter another ${lbl} at ${otherLoc} without passing a ${opp} first: ${describeMarks(P, targets)}.`,
+          text: `After turning off ${lbl} ${loc}, the path cannot enter another ${lbl} at ${otherLoc} without passing a ${opp} first.`,
         };
       }
       return {
         nudge: `Check the two open ends coming from ${lbl} ${loc} and ${lbl} ${otherLoc}.`,
-        text: `Joining those ends at ${cellName(P, info.pivot)} would connect ${lbl} ${loc} directly to ${lbl} ${otherLoc} around a turn with no ${opp} in between: ${describeMarks(P, targets)}.`,
+        text: `Joining those ends at ${cellName(P, info.pivot)} would connect ${lbl} ${loc} directly to ${lbl} ${otherLoc} around a turn with no ${opp} in between.`,
       };
     }
     case 'tcSameAdjBridge': {
@@ -3204,8 +3265,8 @@ function explainTurncoatStep(P, { rule, info, targets }, { cellName, describeMar
         if (nudgeRoles) { nudgeRoles.clue.push(info.otherCell); nudgeRoles.focus.push(info.pivot); }
       }
       return {
-        nudge: `Check what happens if the adjacent ${lbl}s at ${loc} and ${otherLoc} both run ${axisWord(info.perpVert)}.`,
-        text: `If the ${lbl}s at ${loc} and ${otherLoc} did not share this segment, both would run ${axisWord(info.perpVert)} and link around a U-turn through ${pLoc} with no ${opp} in between: ${describeMarks(P, targets)}.`,
+        nudge: `Look at the adjacent ${lbl}s at ${loc} and ${otherLoc} near ${pLoc}.`,
+        text: `If the ${lbl}s at ${loc} and ${otherLoc} did not share this segment, both would run ${axisWord(info.perpVert)} and link around a U-turn through ${pLoc} with no ${opp} in between.`,
       };
     }
     case 'tcOneSidedAxis': {
@@ -3225,14 +3286,20 @@ function explainTurncoatStep(P, { rule, info, targets }, { cellName, describeMar
         why = `running ${axisWord(info.deadVert)} hits a dead end at ${cellName(P, info.pivot)}`;
       }
       return {
-        nudge: `Test whether the ${lbl} at ${loc} can still run ${axisWord(info.deadVert)}.`,
-        text: `At the ${lbl} at ${loc}, ${why}, so the loop must run straight ${axisWord(info.liveVert)}: ${describeMarks(P, targets)}.`,
+        nudge: `Look at which straight axis is open through the ${lbl} at ${loc}.`,
+        text: `At the ${lbl} at ${loc}, ${why} — so it must run straight ${axisWord(info.liveVert)}.`,
       };
     }
     case 'tcColorCorridor': {
       const otherLoc = cellName(P, info.otherCell);
       if (roles) {
         roles.focus.push(info.pivot, info.otherCell);
+        if (Array.isArray(info.trail)) {
+          for (let i = 0; i < info.trail.length; i++) {
+            const c = info.trail[i];
+            if (c !== info.pivot && c !== info.otherCell && c !== info.cell) roles.focus.push(c);
+          }
+        }
         nudgeRoles?.focus.push(info.pivot, info.otherCell);
       }
       let why;
@@ -3243,37 +3310,59 @@ function explainTurncoatStep(P, { rule, info, targets }, { cellName, describeMar
       } else if (info.otherCell === info.cell) {
         why = `loops straight back to ${lbl} ${loc} without passing any ${opp}`;
       } else {
-        why = `forces a corridor straight into another ${lbl} at ${otherLoc} after turning, with no ${opp} in between`;
+        why = `forces a corridor into another ${lbl} at ${otherLoc} after turning, with no ${opp} in between`;
       }
-      const startPhrase = info.pivot === info.cell
+      const startUpper = info.pivot === info.cell
         ? `Leaving ${lbl} ${loc}`
         : `Leaving ${cellName(P, info.pivot)} from ${lbl} ${loc}`;
+      const startLower = info.pivot === info.cell
+        ? `leaving ${lbl} ${loc}`
+        : `leaving ${cellName(P, info.pivot)} from ${lbl} ${loc}`;
       return {
-        nudge: `Trace the forced corridor ${startPhrase.toLowerCase()}.`,
-        text: `${startPhrase} ${why}: ${describeMarks(P, targets)}.`,
+        nudge: `Trace the forced corridor ${startLower}.`,
+        text: `${startUpper} ${why}.`,
       };
     }
     case 'tcAxisColorReach': {
+      const endWord = info.deadDir === 0 ? 'top' : info.deadDir === 1 ? 'right' : info.deadDir === 2 ? 'bottom' : info.deadDir === 3 ? 'left' : null;
+      const blockers = Array.isArray(info.blockers) ? info.blockers : [];
+      if (roles && blockers.length) {
+        for (let i = 0; i < blockers.length; i++) {
+          roles.focus.push(blockers[i]);
+          nudgeRoles?.focus.push(blockers[i]);
+        }
+      }
+      const endPhrase = endWord ? `its ${endWord} end` : 'one end';
+      const byPhrase = blockers.length
+        ? ` by the highlighted ${blockers.length === 1 ? 'badge' : 'badges'}`
+        : '';
       return {
-        nudge: `Check whether running ${axisWord(info.deadVert)} through ${lbl} ${loc} lets both ends reach a ${opp}.`,
-        text: `If ${lbl} ${loc} ran ${axisWord(info.deadVert)}, one end would be sealed off from every ${opp} (without passing another ${lbl} around a turn first), so it must run ${axisWord(info.liveVert)}: ${describeMarks(P, targets)}.`,
+        nudge: `Check whether both ends of ${lbl} ${loc} can reach a ${opp} on either axis.`,
+        text: `If ${lbl} ${loc} ran ${axisWord(info.deadVert)}, ${endPhrase} would be sealed off from every ${opp}${byPhrase} — so it must run ${axisWord(info.liveVert)}.`,
       };
     }
     case 'tcColorReach': {
       const pLoc = cellName(P, info.pivot);
+      const blockers = Array.isArray(info.blockers) ? info.blockers : [];
       if (roles) {
         roles.focus.push(info.pivot);
         nudgeRoles?.focus.push(info.pivot);
+        for (let i = 0; i < blockers.length; i++) {
+          if (blockers[i] !== info.cell && blockers[i] !== info.pivot) {
+            roles.focus.push(blockers[i]);
+            nudgeRoles?.focus.push(blockers[i]);
+          }
+        }
       }
       if (info.mode === 'deadBranch') {
         return {
-          nudge: `Check whether the open end at ${pLoc} (leaving ${lbl} ${loc}) can reach any ${opp} that way.`,
-          text: `After turning off ${lbl} ${loc}, the path at ${pLoc} must reach a ${opp} before hitting another ${lbl} — that branch is sealed off from every ${opp}: ${describeMarks(P, targets)}.`,
+          nudge: `Check whether the open end at ${pLoc} (leaving ${lbl} ${loc}) can reach any ${opp}.`,
+          text: `After turning off ${lbl} ${loc}, that branch past ${pLoc} is sealed off from every ${opp} without hitting a ${lbl} first.`,
         };
       }
       return {
         nudge: `Look for the only way the open end at ${pLoc} (leaving ${lbl} ${loc}) can reach a ${opp}.`,
-        text: `After turning off ${lbl} ${loc}, every route from ${pLoc} to any ${opp} (without hitting a ${lbl} first) must cross this bridge: ${describeMarks(P, targets)}.`,
+        text: `After turning off ${lbl} ${loc}, every route from ${pLoc} to a ${opp} without hitting a ${lbl} first must cross this bridge.`,
       };
     }
     case 'tcShaftBudget': {
@@ -3282,7 +3371,7 @@ function explainTurncoatStep(P, { rule, info, targets }, { cellName, describeMar
         const gWord = info.grayCount === 1 ? 'remaining gray badge' : `${info.grayCount} remaining gray badges`;
         return {
           nudge: `Count the minimum ${opp} straight segments against the remaining ${lbl} and gray badges.`,
-          text: `The ${info.nT} ${opp}s require at least ${info.baseMin} ${segWord(info.baseMin)}, and even using every ${gWord} as a ${lbl} gives at most ${info.maxO} ${lbl} ${segWord(info.maxO)}: ${describeMarks(P, targets)}.`,
+          text: `The ${info.nT} ${opp}s require at least ${info.baseMin} ${segWord(info.baseMin)}, and even using every ${gWord} as a ${lbl} gives at most ${info.maxO}.`,
         };
       }
       if (info.mode === 'splitOpp') {
@@ -3296,8 +3385,13 @@ function explainTurncoatStep(P, { rule, info, targets }, { cellName, describeMar
           : `The ${info.nT} ${opp}s require at least ${info.baseMin} ${segWord(info.baseMin)}`;
         return {
           nudge: `Count how many ${opp} straight segments are needed versus how many ${lbl} segments remain.`,
-          text: `${needStr}, and the ${lbl}s can form at most ${info.maxO}. Merging the ${lbl}s at ${loc} and ${otherLoc} onto one line would drop that to ${info.maxO - 1}, so they must run separately: ${describeMarks(P, targets)}.`,
+          text: `${needStr}, and the ${lbl}s can form at most ${info.maxO}. Merging ${loc} and ${otherLoc} onto one line would drop that to ${info.maxO - 1}, so they must run separately.`,
         };
+      }
+      if (roles && Array.isArray(info.oppCells)) {
+        for (let i = 0; i < info.oppCells.length; i++) {
+          roles.focus.push(info.oppCells[i]);
+        }
       }
       if (info.mode === 'bridge') {
         const otherLoc = cellName(P, info.otherCell);
@@ -3309,16 +3403,16 @@ function explainTurncoatStep(P, { rule, info, targets }, { cellName, describeMar
           ? `leaves a ${lbl} with no valid straight line`
           : `would force at least ${info.needIfBad} ${lbl} ${segWord(info.needIfBad)}`;
         return {
-          nudge: `Count the ${opp}s and check whether the ${lbl}s at ${loc} and ${otherLoc} can afford to be on separate lines.`,
-          text: `With at most ${info.maxO} ${opp} ${segWord(info.maxO)}, the ${info.nT} ${lbl}s must fit into at most ${info.maxO} lines. Splitting ${loc} and ${otherLoc} ${needPhrase}, so they must share a ${axisAdj(info.isVert)} segment: ${describeMarks(P, targets)}.`,
+          nudge: `Count the ${opp}s and check whether the ${lbl}s at ${loc} and ${otherLoc} can afford separate lines.`,
+          text: `With at most ${info.maxO} ${opp} ${segWord(info.maxO)}, the ${info.nT} ${lbl}s must fit into at most ${info.maxO} lines — splitting ${loc} and ${otherLoc} ${needPhrase}, so they must share a ${axisAdj(info.isVert)} segment.`,
         };
       }
       const needPhrase = info.needIfBad < 0
         ? `leaves a ${lbl} with no valid straight line`
         : `would force at least ${info.needIfBad} ${lbl} ${segWord(info.needIfBad)}`;
       return {
-        nudge: `Count the ${opp}s and test whether ${lbl} ${loc} can afford to run ${axisWord(info.deadVert)}.`,
-        text: `With at most ${info.maxO} ${opp} ${segWord(info.maxO)}, the ${info.nT} ${lbl}s must fit into at most ${info.maxO} lines. Running ${loc} ${axisWord(info.deadVert)} ${needPhrase}, so it must run ${axisWord(info.liveVert)}: ${describeMarks(P, targets)}.`,
+        nudge: `Count the ${opp} straight segments against how many lines the ${lbl}s need, looking at ${lbl} ${loc}.`,
+        text: `With at most ${info.maxO} ${opp} ${segWord(info.maxO)}, the ${info.nT} ${lbl}s must fit into at most ${info.maxO} lines — running ${loc} ${axisWord(info.deadVert)} ${needPhrase}, so it must run ${axisWord(info.liveVert)}.`,
       };
     }
     default:

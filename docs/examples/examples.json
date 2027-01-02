@@ -2533,7 +2533,7 @@
     "cols": 6,
     "hints": 0,
     "edges": "000000000000000000000000000000000000000000000000000000000000000000000000",
-    "text": "The diamond at A2 sits on the edge of the board, so the loop must pass straight vertically through it: draw A1–A2 and A2–A3; cross out A2–B2.",
+    "text": "The diamond at A2 sits on the edge of the board, so the loop must pass straight vertically through it.",
     "roles": {
       "clue": [
         6
@@ -2570,7 +2570,7 @@
     "cols": 6,
     "hints": 2,
     "edges": "000000000000000000000001000000002001000000000000000200000000101000000000",
-    "text": "The circle at C2 and diamond at D2 cannot share a straight segment, so both must run straight vertically: draw 4 segments; cross out C2–D2, B2–C2, and D2–E2.",
+    "text": "The circle at C2 and diamond at D2 cannot share a straight segment, so both must run straight vertically.",
     "roles": {
       "clue": [
         8,
@@ -2612,7 +2612,7 @@
     "cols": 6,
     "hints": 3,
     "edges": "000000101200000000000000000000020000000010120000000010120000000010100000",
-    "text": "The diamond at E5 already has a segment entering it, so it must continue straight horizontally: draw E5–F5; cross out E4–E5 and E5–E6.",
+    "text": "The diamond at E5 already has a segment entering it, so it must continue straight horizontally.",
     "roles": {
       "clue": [
         28
@@ -2649,7 +2649,7 @@
     "cols": 6,
     "hints": 6,
     "edges": "000010120000000000000000000000020000000010120200000010121201000010101000",
-    "text": "The straight run through the diamond at D4 cannot enter the opposite circle at B4: cross out B4–C4.",
+    "text": "The straight run through the diamond at D4 cannot enter the opposite circle at B4.",
     "roles": {
       "clue": [
         21
@@ -6133,17 +6133,17 @@
     "name": "ARMORY-140",
     "rows": 8,
     "cols": 8,
-    "hints": 10,
-    "edges": "00000000101212010000000002000001000000101200200100000010120000000000001012000001010000000000200121000200000000001010100000000000",
-    "text": "The straight run from diamond H3 cannot merge straight into the opposite circle shaft from H6: cross out H4–H5.",
+    "hints": 13,
+    "edges": "00000000101212010000000002000001000000101200200100000010120010020000001012001001010000000000200121000200000000001010100000000000",
+    "text": "Joining those ends at G4 would connect diamond H3 directly to diamond E4 around a turn with no circle in between.",
     "roles": {
       "clue": [
         23
       ],
       "area": [],
       "focus": [
-        47,
-        31
+        28,
+        30
       ],
       "problem": [],
       "exit": [],
@@ -6152,7 +6152,7 @@
     "targets": {
       "segOn": [],
       "segOff": [
-        63
+        58
       ],
       "grayWhite": [],
       "grayBlack": [],
@@ -6172,7 +6172,7 @@
     "cols": 8,
     "hints": 20,
     "edges": "11120111000202001021212110121200222121211012000022210000101200000002000000000000101200000000000100000002000022010000101000101000",
-    "text": "If the diamonds at F6 and F7 did not share this segment, both would run horizontally and link around a U-turn through G7 with no circle in between: draw F6–F7.",
+    "text": "If the diamonds at F6 and F7 did not share this segment, both would run horizontally and link around a U-turn through G7 with no circle in between.",
     "roles": {
       "clue": [
         45,
@@ -6209,7 +6209,7 @@
     "cols": 8,
     "hints": 18,
     "edges": "00000010121210010100000000002001210000020200200121001012122001001200001012202100110000000020210021020000000000001010000000000000",
-    "text": "At the circle at C7, running horizontally connects around a turn directly to circle A7 with no diamond in between, so the loop must run straight vertically: draw C6–C7 and C7–C8; cross out C7–D7 and B7–C7.",
+    "text": "At the circle at C7, running horizontally connects around a turn directly to circle A7 with no diamond in between — so it must run straight vertically.",
     "roles": {
       "clue": [
         50
@@ -9750,7 +9750,7 @@
     "cols": 8,
     "hints": 16,
     "edges": "11000000000000002100000000000001000000000001200100000000202110020000000022211001010000121200200121021012120002011010000000101000",
-    "text": "Leaving G5 from diamond H6 forces a corridor straight into another diamond at E7 after turning, with no circle in between: cross out G5–G6.",
+    "text": "Leaving G5 from diamond H6 forces a corridor into another diamond at E7 after turning, with no circle in between.",
     "roles": {
       "clue": [
         47
@@ -9758,7 +9758,8 @@
       "area": [],
       "focus": [
         38,
-        52
+        52,
+        54
       ],
       "problem": [],
       "exit": [],
@@ -9787,13 +9788,17 @@
     "cols": 8,
     "hints": 33,
     "edges": "00000010121210010000001012122101000000001112000100000020011121010100000221212101210212122021120010121212211212012020202010101000",
-    "text": "If diamond C3 ran horizontally, one end would be sealed off from every circle (without passing another diamond around a turn first), so it must run vertically: draw C2–C3 and C3–C4; cross out C3–D3 and B3–C3.",
+    "text": "If diamond C3 ran horizontally, its right end would be sealed off from every circle by the highlighted badges — so it must run vertically.",
     "roles": {
       "clue": [
         18
       ],
       "area": [],
-      "focus": [],
+      "focus": [
+        12,
+        34,
+        25
+      ],
       "problem": [],
       "exit": [],
       "path": []
@@ -9825,7 +9830,7 @@
     "cols": 8,
     "hints": 17,
     "edges": "00020101101200001012222110120000011012001012000021101200000000010010120000012001001012002121010000000220212121000010100000000000",
-    "text": "After turning off circle B2, the path at C1 must reach a diamond before hitting another circle — that branch is sealed off from every diamond: cross out B1–C1.",
+    "text": "After turning off circle B2, that branch past C1 is sealed off from every diamond without hitting a circle first.",
     "roles": {
       "clue": [
         9
@@ -9861,13 +9866,23 @@
     "cols": 8,
     "hints": 26,
     "edges": "11000000020200002100001012100100210000121201210000000010212121000000002021210001022101010202220122212121111212000010001020202000",
-    "text": "With at most 6 diamond straight segments, the 10 circles must fit into at most 6 lines. Running B5 horizontally would force at least 7 circle straight segments, so it must run vertically: draw B4–B5 and B5–B6; cross out B5–C5 and A5–B5.",
+    "text": "With at most 6 diamond straight segments, the 10 circles must fit into at most 6 lines — running B5 horizontally would force at least 7 circle straight segments, so it must run vertically.",
     "roles": {
       "clue": [
         33
       ],
       "area": [],
-      "focus": [],
+      "focus": [
+        8,
+        16,
+        20,
+        22,
+        30,
+        36,
+        50,
+        53,
+        54
+      ],
       "problem": [],
       "exit": [],
       "path": []

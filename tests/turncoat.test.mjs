@@ -18,7 +18,8 @@ import { bestImagine } from '../js/imagine.js';
 import { rate } from '../js/rating.js';
 import { turncoatVariant, resolveTurncoatColorsFromLoop } from '../js/variants/turncoat.js';
 import {
-  TURNCOAT_RULES, findTcAxisColorReach, findTcGrayColorReach, findTcColorReach, turncoatContradiction,
+  TURNCOAT_RULES, findTcOppositeBlocker, findTcNoSameTurn, findTcColorCorridor,
+  findTcAxisColorReach, findTcGrayColorReach, findTcColorReach, turncoatContradiction,
 } from '../js/variants/turncoat_rules.js';
 import { explainStep } from '../js/explain.js';
 import { findSymmetry } from '../js/symmetry.js';
@@ -989,4 +990,57 @@ test('findSymmetry guards gray Turncoat color copy on all-gray boards and separa
     hybHits.some((h) => h.sets.some(([k, idx, v]) => k === 'tcg' && idx === 2 * 5 + 4 && v === BLACK)),
     'expected Turncoat gray symmetry copy at (2,4) even when Shingoki gray also copied there',
   );
+});
+
+test('tcOppositeBlocker catches collinear opposite shafts at Beginner while tcNoSameTurn stays pure same-color turn', () => {
+  // 1x6 row with horizontal Circle at B1 (0,1) and horizontal Diamond at E1 (0,4);
+  // gap C1-D1 (between B1-C1 ON and D1-E1 ON) must be crossed out by Beginner tcOppositeBlocker, not Medium tcNoSameTurn.
+  const P = compile({
+    name: 'TC-OPP-SHAFTS',
+    rows: 4,
+    cols: 6,
+    clues: [],
+    turncoat: [
+      { r: 0, c: 1, t: 'A' },
+      { r: 0, c: 4, t: 'B' },
+    ],
+  });
+  const st = initialState(P);
+  st.e[P.ed[(0 * 6 + 0) * 4 + 1]] = E_ON; // A1-B1
+  st.e[P.ed[(0 * 6 + 1) * 4 + 1]] = E_ON; // B1-C1
+  st.e[P.ed[(0 * 6 + 3) * 4 + 1]] = E_ON; // D1-E1
+  st.e[P.ed[(0 * 6 + 4) * 4 + 1]] = E_ON; // E1-F1
+  const gapEdge = P.ed[(0 * 6 + 2) * 4 + 1]; // C1-D1
+
+  const oppHits = findTcOppositeBlocker(P, st);
+  assert.equal(oppHits.length, 1);
+  assert.equal(oppHits[0].info.mode, 'shafts');
+  assert.deepEqual(oppHits[0].sets, [['e', gapEdge, E_OFF]]);
+  const sameTurnHits = findTcNoSameTurn(P, st);
+  assert.equal(sameTurnHits.length, 0, 'collinear opposite shafts belong in tcOppositeBlocker, not tcNoSameTurn');
+});
+
+test('tcColorCorridor preserves uppercase nudge coordinates and tcAxisColorReach names sealed end with blocker focus', () => {
+  const P = compile({
+    name: 'TC-EXPLAIN-POLISH',
+    rows: 5,
+    cols: 5,
+    clues: [],
+    turncoat: [
+      { r: 1, c: 1, t: 'A' }, // B2
+      { r: 2, c: 3, t: 'A' }, // D3
+    ],
+  });
+  // Synthetic corridor: B2 horizontal -> C2; C2-C3 forced -> C3-D3 into same-type A at D3
+  const st = initialState(P);
+  st.e[P.ed[(1 * 5 + 0) * 4 + 1]] = E_ON; // A2-B2
+  st.e[P.ed[(1 * 5 + 1) * 4 + 1]] = E_ON; // B2-C2
+  // Seal C3's other exits so stepping C2->C3 is forced to turn right into D3
+  st.e[P.ed[(2 * 5 + 1) * 4 + 1]] = E_OFF; // B3-C3
+  st.e[P.ed[(2 * 5 + 2) * 4 + 2]] = E_OFF; // C3-C4
+  const corrHits = findTcColorCorridor(P, st);
+  assert.ok(corrHits.length >= 1, 'expected tcColorCorridor hit');
+  const ex = explainStep(P, { rule: 'tcColorCorridor', ...corrHits[0] });
+  assert.ok(!/\b[a-e][1-5]\b/.test(ex.nudge), `nudge must not lowercase coordinates: "${ex.nudge}"`);
+  assert.ok(!ex.text.includes(': cross out'), `text should not repeat redundant move list: "${ex.text}"`);
 });
